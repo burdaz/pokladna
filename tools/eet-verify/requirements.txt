@@ -1,0 +1,4 @@
+# Ověřovací skripty (tools/eet-verify). Instalace do venv v kořeni repozitáře:
+#   python3 -m venv .venv && .venv/bin/pip install -r tools/eet-verify/requirements.txt
+lxml
+cryptography

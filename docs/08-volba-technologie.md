@@ -1,0 +1,70 @@
+# 08 – Volba technologie: Kotlin Multiplatform + Compose Multiplatform (ADR)
+
+**Stav:** přijato 7. 12. 2026. **Nahrazuje:** rozhodnutí „nativní Kotlin jen pro Android“ (06, verze 0.1).
+
+## Kontext
+
+Aplikace má běžet na Androidu i iPhonu. Rozhodují schopnosti:
+
+- tisk na Bluetooth termotiskárnu,
+- e-mail a sdílení PDF,
+- HTTPS/SOAP,
+- podpis RSA-SHA256 klíčem z legacy `.p12` uloženým bezpečně v zařízení,
+- offline fronta.
+
+Většina těchto věcí je „nativní práce“ v každé technologii. Dosavadní kód (PoC) nikdy neběžel, takže neovlivňoval volbu.
+
+## Rozhodnutí
+
+**Kotlin Multiplatform (KMP) + Compose Multiplatform (CMP)**, jeden kód pro Android i iOS:
+
+- **Logika EET, model, kanonická serializace, SHA-256 a parser** jsou v `commonMain`, testují se na JVM i iOS.
+- **Platformní API** (AndroidKeyStore, Security.framework, CoreBluetooth přes Kable) se volají přímo z Kotlinu (`expect/actual`). Žádné mosty přes Swift.
+- **UI** je sdílené v Compose Multiplatform (iOS stabilní od CMP 1.8.0, 5/2025).
+
+## Zvažované varianty
+
+| Varianta | Proč ne |
+|---|---|
+| Flutter | víc hotových balíčků pro tisk, ale bezpečné klíče (Keystore/Keychain) by stejně vyžadovaly nativní kód v Kotlinu + Swiftu; Epson/Star jen komunitní wrappery |
+| React Native | oficiální SDK Star, ale slabší kryptografie (p12 jen přes JS) |
+| 2× nativně (Kotlin + Swift) | dvojí práce na UI i logice |
+| .NET MAUI | hlášený problém s RC2 PKCS#12 na Androidu, slabý ekosystém BT tisku |
+| PWA | Safari na iOS neumí Web Bluetooth → žádný tisk |
+
+## Omezení iOS (platí pro jakoukoli technologii)
+
+1. **Tisk:** iPhone neumí klasický Bluetooth SPP bez MFi. Používáme **BLE** (ESC/POS přes GATT), případně MFi tiskárny Epson/Star s jejich SDK. **Testovací tiskárna musí umět BLE.**
+2. **Práce na pozadí:** BGTaskScheduler nic nezaručuje. Fronta EET se dosílá hlavně při běžící aplikaci (na stánku běží stále), při spuštění a při uzávěrce. Upozornění na neodeslané tržby.
+3. **Klíč certifikátu:** Secure Enclave umí jen EC P-256. RSA klíč EET bude v Keychain (`…WhenUnlockedThisDeviceOnly`).
+4. **Air Bank přes notifikace** jen na Androidu: iOS nedovolí číst notifikace jiných aplikací.
+5. **Distribuce:** Mac + Xcode. Zdarma s podpisem na 7 dní, za 99 USD/rok TestFlight a App Store.
+
+## Stack (verze k 12/2026, podle oficiální šablony JetBrains KMP-App-Template)
+
+| Oblast | Volba |
+|---|---|
+| Jazyk / build | Kotlin 2.4.10, Gradle 9.6.1, AGP 9.1.1 (`com.android.kotlin.multiplatform.library`) |
+| UI | Compose Multiplatform 1.11.1, Material 3 |
+| HTTP | Ktor 3.5.1 (OkHttp / Darwin) |
+| BLE | Kable 0.46.1 (JuulLabs, Apache-2.0) |
+| Soubory | FileKit 0.17.1 |
+| Čas, SHA-256, XML odpovědí | vlastní implementace v `commonMain` bez závislostí (ověřeno proti IANA tz a hashlib) |
+| DB | **SQLite přes SQLDelight 2.4.x** (rozhodnuto 11. 12. 2026) |
+| Android | minSdk 31 (Android 12), compile/target 37 |
+| iOS | deployment target 16.0 |
+
+## Struktura repozitáře
+
+```
+eet/         KMP knihovna: EET jádro (common + android/ios/jvm actual)
+shared/      KMP: sdílená aplikace (Compose UI, tisk, výběr souborů), iOS framework „Shared“
+androidApp/  Android aplikace (MainActivity, oprávnění)
+iosApp/      Xcode projekt (SwiftUI obal nad Compose)
+```
+
+## Důsledky
+
+- Gradle wrapper je potřeba vygenerovat Gradlem 9.6.1 (`gradle wrapper --gradle-version 9.6.1`).
+- iOS build jen na Macu. CI má macOS job.
+- Platformní kód (`expect/actual`) držet malý a dobře testovaný ověřovacími prototypy na skutečných zařízeních.

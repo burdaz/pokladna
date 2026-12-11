@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Minimální oprávnění GITHUB_TOKEN (veřejné repo, PR z forků)
+permissions:
+  contents: read
+
+# Gradle wrapper 9.6.1 je v repu (distributionSha256Sum v gradle-wrapper.properties);
+# gradle/actions/setup-gradle ověřuje gradle-wrapper.jar proti oficiálním součtům.
+# Testy proti playgroundu FS z GitHub runnerů neprojdou (playground nepřijímá cloudové IP).
+
+jobs:
+  jvm-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: EET jádro – testy na JVM (golden testy proti vzorům FS)
+        run: ./gradlew :eet:jvmTest --stacktrace
+      - name: Android – sestavení
+        run: ./gradlew :androidApp:assembleDebug --stacktrace
+      - name: Reporty testů
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-jvm-android
+          path: "**/build/reports/"
+
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: EET jádro – testy na iOS simulátoru
+        run: ./gradlew :eet:iosSimulatorArm64Test --stacktrace
+      - name: Shared framework pro iOS
+        run: ./gradlew :shared:linkDebugFrameworkIosSimulatorArm64 --stacktrace
+      - name: Xcode build (simulátor, bez podpisu)
+        run: |
+          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Reporty testů
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-ios
+          path: "**/build/reports/"
