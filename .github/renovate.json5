@@ -37,5 +37,17 @@
       matchUpdateTypes: ["patch"],
       automerge: true,
     },
+    {
+      // Skupina Kotlin + CMP nikdy automaticky: i „patch“ knihovny (Kable 0.46.0 → 0.46.1) může
+      // změnit verzi Kotlinu a rozbít iOS. Musí být ZA pravidlem pro patch (pozdější pravidlo vyhrává).
+      matchPackageNames: [
+        "/^org\\.jetbrains\\.kotlin/",
+        "/^org\\.jetbrains\\.compose/",
+        "/^com\\.google\\.devtools\\.ksp/",
+        "/^com\\.juul\\.kable/",
+        "/^io\\.github\\.vinceglb/",
+      ],
+      automerge: false,
+    },
   ],
 }
