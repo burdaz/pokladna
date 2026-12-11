@@ -57,8 +57,8 @@ class EetClientTest {
         // withTimeout v klientovi by v runTest běžel ve virtuálním čase, MockEngine ale na IO dispatcheru
         val pokus = withContext(Dispatchers.Default) { client.odeslat(TrzbaHlavicka.prvni(1_799_465_129), data) }
 
-        assertIs<EetResult.Prijato>(pokus.result)
-        assertEquals("abc123", (pokus.result as EetResult.Prijato).transactionId)
+        val prijato = assertIs<EetResult.Prijato>(pokus.result)
+        assertEquals("abc123", prijato.transactionId)
         assertEquals(EetXml.SOAP_ACTION, seenAction)
         assertEquals("text/xml; charset=utf-8", seenContentType)
         assertTrue(seenBody.contains("celk_trzba=\"450.00\""), seenBody)
