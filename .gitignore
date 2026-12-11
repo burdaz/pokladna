@@ -15,7 +15,7 @@ password*.txt
 # --- Gradle / Android ---
 .gradle/
 build/
-/local.properties
+local.properties
 /captures/
 .externalNativeBuild/
 .cxx/

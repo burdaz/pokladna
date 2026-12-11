@@ -7,7 +7,7 @@ Postup po fázích. Fáze se nepřeskakují: další stavíme až na ověřeném
 ## Fáze 1 – Rozchodit a ověřit (obě platformy)
 
 - [x] SECURITY.md, CONTRIBUTING.md, PRIVACY.md, šablony issue/PR, upozornění v README, pre-commit hook, Renovate, `permissions` v CI (11. 12. 2026)
-- [ ] `.claude/settings.json` vytvořit ručně podle `14`, `git config core.hooksPath tools/git-hooks`
+- [x] `.claude/settings.json` vytvořit ručně podle `14`, `git config core.hooksPath tools/git-hooks` (11. 12. 2026)
 - [ ] Před prvním pushem: `git status` bez `docs/zdroje/` a `.p12`
 - [ ] GitHub podle checklistu v `14` (repozitář už je veřejný): push protection, private vulnerability reporting, ruleset pro `main`, Actions, Renovate, milníky a štítky
 - [ ] Gradle wrapper 9.6.1 v repu (`CLAUDE.md`, Příkazy)
