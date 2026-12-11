@@ -47,8 +47,8 @@ Většina těchto věcí je „nativní práce“ v každé technologii. Dosavad
 | Jazyk / build | Kotlin 2.4.10, Gradle 9.6.1, AGP 9.1.1 (`com.android.kotlin.multiplatform.library`) |
 | UI | Compose Multiplatform 1.11.1, Material 3 |
 | HTTP | Ktor 3.5.1 (OkHttp / Darwin) |
-| BLE | Kable 0.46.1 (JuulLabs, Apache-2.0) |
-| Soubory | FileKit 0.17.1 |
+| BLE | Kable 0.46.0 (JuulLabs, Apache-2.0); 0.46.1 je postavená Kotlinem 2.5 a na iOS se s Kotlinem 2.4 nenačte |
+| Soubory | FileKit 0.15.0 (0.17 vyžaduje CMP 1.12) |
 | Čas, SHA-256, XML odpovědí | vlastní implementace v `commonMain` bez závislostí (ověřeno proti IANA tz a hashlib) |
 | DB | **SQLite přes SQLDelight 2.4.x** (rozhodnuto 11. 12. 2026) |
 | Android | minSdk 31 (Android 12), compile/target 37 |

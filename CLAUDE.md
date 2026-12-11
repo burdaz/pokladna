@@ -51,7 +51,7 @@ Open-source pokladna pro prodejce ve stánku (**Android + iPhone**) s evidencí 
   - veřejný repozitář, chráněný `main` (PR + zelené CI), Renovate, GitHub Issues + milník pro každou fázi;
   - SECURITY.md, CONTRIBUTING.md, PRIVACY.md (v repu), upozornění na odpovědnost v README i v aplikaci;
   - tržby uchovávat bez omezení + roční export; záloha nešifrovaná (bez klíče), verzovaný formát.
-- Stack: Kotlin 2.4.10, Gradle 9.6.1, AGP 9.1.1, CMP 1.11.1, Ktor 3.5.1, Kable 0.46.1, FileKit 0.17.1 (viz `gradle/libs.versions.toml`).
+- Stack: Kotlin 2.4.10, Gradle 9.6.1, AGP 9.1.1, CMP 1.11.1, Ktor 3.5.1, Kable 0.46.0, FileKit 0.15.0 (viz `gradle/libs.versions.toml`).
 - V `eet/commonMain` nepoužívat JVM API (`java.*`, `javax.*`) ani BigDecimal. Částky v haléřích (`Long`), čas v sekundách od epochy.
 - Klíč certifikátu jen v zařízení: AndroidKeyStore / iOS Keychain (Secure Enclave RSA neumí). DB bez SQLCipher. `allowBackup=false`.
 - Prodávající je **neplátce DPH**: žádné DPH v modelu. Účtenka jen na žádost (zákon o ochraně spotřebitele § 16).

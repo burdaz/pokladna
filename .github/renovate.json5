@@ -1,5 +1,7 @@
 // Renovate – automatické aktualizace závislostí (docs/13, bod 17).
 // Kotlin, Compose Multiplatform a KSP se mění společně (vazba na verzi kompilátoru), proto jedna skupina.
+// Patří do ní i KMP knihovny s nativními klib (Kable, FileKit): klib postavená novějším Kotlinem
+// (ABI) nebo proti novější CMP se na iOS nenačte (Kable 0.46.1 = Kotlin 2.5, FileKit 0.17 = CMP 1.12).
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   extends: ["config:recommended"],
@@ -10,7 +12,13 @@
   packageRules: [
     {
       groupName: "Kotlin + Compose Multiplatform",
-      matchPackageNames: ["/^org\\.jetbrains\\.kotlin/", "/^org\\.jetbrains\\.compose/", "/^com\\.google\\.devtools\\.ksp/"],
+      matchPackageNames: [
+        "/^org\\.jetbrains\\.kotlin/",
+        "/^org\\.jetbrains\\.compose/",
+        "/^com\\.google\\.devtools\\.ksp/",
+        "/^com\\.juul\\.kable/",
+        "/^io\\.github\\.vinceglb/",
+      ],
     },
     {
       groupName: "Android Gradle Plugin",
