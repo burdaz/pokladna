@@ -13,8 +13,8 @@ concurrency:
 permissions:
   contents: read
 
-# Pozn.: vyžaduje Gradle wrapper v repu (gradlew + gradle/wrapper/gradle-wrapper.jar),
-# vygenerujte jednou: `gradle wrapper --gradle-version 9.6.1` a commitněte.
+# Gradle wrapper 9.6.1 je v repu (distributionSha256Sum v gradle-wrapper.properties);
+# gradle/actions/setup-gradle ověřuje gradle-wrapper.jar proti oficiálním součtům.
 # Testy proti playgroundu FS z GitHub runnerů neprojdou (playground nepřijímá cloudové IP).
 
 jobs:
