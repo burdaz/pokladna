@@ -1,0 +1,80 @@
+# 09 – Ověřovací prototypy (spike): podpis certifikátem a BLE tisk
+
+Stav 7. 12. 2026: **kód je napsaný, ale zatím nebyl zkompilován ani spuštěn** (v Cowork sandboxu není Android SDK, Xcode ani přístup k Mavenu). Logiku ověřitelnou mimo zařízení jsem ověřil v Pythonu (viz kap. 4).
+
+## 1. Co se ověřuje
+
+| # | Riziko | Kde v kódu | Úspěch = |
+|---|---|---|---|
+| S1 | Android 12+ otevře **legacy `.p12`** od CA EET (RC2-40/3DES) a klíč jde do AndroidKeyStore | `eet/src/androidMain/.../P12Loader.android.kt` | import OK, úložiště „AndroidKeyStore, hardware: ano/ne“ |
+| S2 | iOS `SecPKCS12Import` otevře legacy `.p12`, `SecKeyCreateSignature` podepíše PKCS#1 v1.5 SHA-256 | `eet/src/iosMain/.../P12Loader.ios.kt` | import OK |
+| S3 | Podpis na zařízení je **bajtově shodný** se vzorem FS | diagnostika, sekce 2 | „SHODA se vzorem FS“ |
+| S4 | Odeslání na **playground** z telefonu (Ktor OkHttp/Darwin, TLS) | diagnostika, sekce 3 | `Prijato`, POK končí `-ff`; ověřovací mód → `OverenoOk` |
+| S5 | **BLE tisk** ESC/POS z iPhonu i Androidu na levnou 58mm tiskárnu | `shared/.../printing/BlePrinter.kt` | vytiskne se test: text, CP852, rastr |
+
+## 2. Postup na Macu
+
+```bash
+# jednorázově: Gradle wrapper (v prázdném adresáři, starší systémový Gradle neumí AGP 9)
+mkdir /tmp/w && cd /tmp/w && gradle wrapper --gradle-version 9.6.1
+cp -R gradlew gradlew.bat gradle ~/git/eet/ && cd ~/git/eet && chmod +x gradlew
+
+# testy jádra
+./gradlew :eet:jvmTest                     # JVM (golden testy, podpis testovacím p12)
+./gradlew :eet:iosSimulatorArm64Test       # stejné common testy na iOS simulátoru
+EET_PLAYGROUND=1 ./gradlew :eet:jvmTest --tests '*PlaygroundIT*'   # reálný playground (z ČR)
+
+# Android
+./gradlew :androidApp:installDebug         # na připojený telefon
+
+# iOS
+open iosApp/iosApp.xcodeproj               # v Xcode: Signing → Team (nebo TEAM_ID v Configuration/Config.xcconfig), Run na iPhone
+```
+
+Testovací `.p12` (`docs/zdroje/oficialni/rozbalene/CAEET_Playground_2026_v1/`) je potřeba dostat do telefonu, např. přes AirDrop, Soubory nebo Disk. Heslo je ve stejné složce.
+
+## 3. Diagnostická obrazovka (Android i iOS)
+
+1. **Pokladní certifikát:**
+   - vybrat `.p12`, zadat heslo, **Importovat**;
+   - zobrazí subjekt, EIČ a úložiště klíče (S1/S2).
+2. **Golden test podpisu:** podepíše vzorovou zprávu FS a porovná DigestValue a SignatureValue (S3). Funguje jen s testovacími certifikáty CZ00000019, CZ683555118 a CZ8551015704.
+3. **Playground FS:** ostrý mód a ověřovací mód, tržba 1,00 Kč (S4).
+4. **Tiskárna (BLE):**
+   - **Hledat tiskárny (8 s)**, pak klepnout na zařízení;
+   - vytiskne testovací účtenku (S5);
+   - log ukáže služby a charakteristiky tiskárny, zvolenou charakteristiku a velikost bloku (výchozí 20 B, viz `10-vyber-tiskarny.md`). **Log prosím pošlete** a výsledek zapište do tabulky v `10-vyber-tiskarny.md`.
+
+Testovací účtenka obsahuje:
+
+- ASCII text;
+- češtinu v kódové stránce CP852: zjistíme, zda ji tiskárna umí, jinak se bude tisknout jen rastrem;
+- rastrový obrázek (rámeček, šachovnice, diagonála): ověří rastrový tisk, na kterém bude stát účtenka s diakritikou.
+
+## 4. Co je ověřeno bez zařízení (sandbox, Python)
+
+| Kontrola | Skript | Výsledek |
+|---|---|---|
+| Kanonický Body a SignedInfo z `EetXml.kt` = lxml exc-c14n; podpis sedí; XSD | `tools/eet-verify/verify_template.py` | ✅ |
+| Vzory FS: digest, podpis, nový podpis testovacím p12 | `tools/eet-verify/verify_fs_samples.py` | ✅ 3/3 |
+| `Sha256.kt`: konstanty z FIPS 180-4, přepis algoritmu vs. hashlib | `tools/eet-verify/verify_sha256.py` | ✅ |
+| `PragueTime.kt` (SEČ/SELČ bez knihovny) vs. IANA `Europe/Prague`, 200 000 časů 2000–2050 + hrany přechodů | `tools/eet-verify/verify_prague_time.py` | ✅ 0 rozdílů |
+| Mapování CP852 v `EscPos.kt` | jednorázově (Python codec cp852) | ✅ 35/35 |
+| `FsVzory.kt` = hodnoty z originálních vzorů | jednorázově | ✅ |
+
+Statický review KMP kódu proti zdrojům Kable 0.46.1, FileKit 0.17.1, Ktor a šablony JetBrains provedl nezávislý agent. Nalezené problémy jsou opravené:
+
+- test s virtuálním časem;
+- pád při čtení souboru;
+- sdílený HTTP klient;
+- velikost BLE bloku;
+- čekání na dostupnost Bluetooth na iOS;
+- filtr přípon;
+- oprávnění po rotaci.
+
+## 5. Známá omezení prototypu
+
+- iOS klíč je jen v paměti, uložení do Keychain přijde po ověření S2.
+- Ověření podpisu potvrzovací zprávy FS (I.CA) zatím chybí.
+- Ikona aplikace chybí; pro TestFlight je potřeba 1024×1024.
+- `iosApp` je převzatý z oficiální šablony JetBrains (Apache-2.0) a upravený: bundle `cz.ok3nko.pokladna`, Bluetooth oprávnění, bez Preview Content.

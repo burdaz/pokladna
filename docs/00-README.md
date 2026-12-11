@@ -1,0 +1,76 @@
+# EET 2.0 – podklady pro Android pokladnu do stánku
+
+Pracovní složka projektu: open-source Android aplikace pro prodejce ve stánku (hotovost + okamžitá QR platba), s evidencí tržeb v EET 2.0 a s offline frontou, která se dosynchronizuje po obnovení připojení.
+
+Stav podkladů: **7. 12. 2026**. Ostrý provoz EET 2.0 začíná **1. 1. 2027**.
+
+## Obsah složky
+
+| Soubor | Obsah |
+|---|---|
+| `00-README.md` | tento přehled, klíčová zjištění, varianty architektury, otevřené otázky |
+| `01-rozhrani-soap-protokol.md` | protokol, struktura zprávy, podpis WS-Security, odpovědi, chybové kódy, stavový automat tržby |
+| `02-certifikaty-a-prostredi.md` | playground vs. produkce, endpointy, SLA, pokladní certifikát, CA EET API pro obnovu, uložení klíče na Androidu |
+| `03-polozky-zpravy-a-metodika.md` | věcný význam položek, co se eviduje, storna, zálohy, pověření, pravidla doposlání (metodika FS + seminář) |
+| `04-legislativa-zakon-180-2026.md` | rozbor zákona č. 180/2026 Sb.: povinnosti, lhůty, sankce, EET OFF, požadavky na aplikaci |
+| `05-pruzkum-reseni.md` | open-source knihovny a aplikace, QR platby (SPAYD, Fio API), komerční řešení jako inspirace |
+| `06-zadani-produktu.md` | **zadání produktu**: vize, zásady, MVP a další verze, scénáře, účtenka, tisk, e-mail, export, datový model, rizika, akceptační kritéria |
+| `07-prototyp-eet.md` | první prototyp EET (JVM, nahrazen): princip kanonické serializace a jeho ověření proti vzorům FS – stále platí |
+| `08-volba-technologie.md` | **ADR: Kotlin Multiplatform + Compose Multiplatform** (Android + iOS), omezení iOS, stack a verze |
+| `09-overovaci-prototypy.md` | ověřovací prototypy: legacy `.p12` + podpis na Androidu/iOS, playground, BLE tisk; postup testů na Macu |
+| `10-vyber-tiskarny.md` | výběr testovací 58mm BLE ESC/POS tiskárny (doporučeno GOOJPRT PT-210), čemu se vyhnout, GATT UUID, tabulka výsledků |
+| `11-vyvojove-prostredi.md` | vývojové prostředí na macOS: Android Studio, SDK 37, JDK, Gradle, telefon, iOS, Python venv |
+| `12-plan-vyvoje.md` | **plán vývoje** po fázích (ověření → základy → doménové jádro → MVP → zabezpečení → pilot), checklist |
+| `13-zakladni-rozhodnuti.md` | **ADR – 25 základních rozhodnutí** (podpis, distribuce, prostředí, moduly, architektura UI, DI, navigace, texty, vzhled, logy, migrace, kvalita kódu, verzování) |
+| `14-nastaveni-repozitare.md` | nastavení Claude Code (`.claude/settings.json`), gitu a GitHubu – checklist, pracovní postup commit/push |
+| `zdroje/oficialni/eet.gov.cz/` | originály z eet.gov.cz (PDF, XSD, WSDL, vzorové zprávy, CA certifikáty, testovací .p12) |
+| `zdroje/oficialni/txt/` | textové převody PDF (pdftotext), vhodné pro grep |
+| `zdroje/oficialni/rozbalene/` | rozbalené `caeetapi_jwt.yml` (OpenAPI CA EET) a testovací certifikáty pro playground |
+| `zdroje/legislativa/` | text zákona 180/2026 Sb. (zakonyprolidi.cz, včetně balastu webu) |
+
+## Klíčová zjištění
+
+1. **Hotová open-source Android aplikace ani Kotlin knihovna pro EET 2.0 neexistuje.** Psát se bude od nuly. Předlohy jsou k dispozici: `openeet-lite` (podpis bez závislostí), `finitoapp/eet-client`, `landsman/eet-client`, offline fronta podle `hospodskej-cz` a UI/DB ve stylu `openPOS` (Flutter). Viz 05.
+2. **Protokol je jednoduchý.** Jedna SOAP operace `OdeslaniTrzby`. Zpráva má 2 elementy jen s atributy (UUID, časy, EIČ, id_jednotky, id_pokl, pořadové číslo, částka). Celé `<soap:Body>` se podepisuje přes WS-Security (exc-c14n, SHA-256, RSA-SHA256). Limit zprávy je 12 kB. Viz 01.
+3. **Na rozdíl od EET 1.0 neexistuje PKP/BKP ani zjednodušený režim.** Offline znamená jen pozdější doslání. FS vrací **POK**. Zákon **nevyžaduje účtenku**, POK na dokladu ani informační oznámení. Viz 01, 04.
+4. **Offline pravidla (zákon § 19–20 + metodika):**
+   - při každé tržbě se musí okamžitě pokusit o odeslání; mezní doba odezvy je **≥ 2 s** a nastavuje ji poplatník;
+   - při selhání doslat **bezodkladně po pominutí příčiny, nejpozději do 48 h**, a odesílat i po uplynutí 48 h;
+   - při opakování se `Data` nemění; hlavička je **nová**: nové UUID, nový `dat_odesl`, `prvni_zaslani=false`;
+   - FS páruje duplicity podle `eic|jednotka|pokladna|porad_cis|dat_trzby|částka`;
+   - kontrola stáří tržby je jen **propustná** (varování), takže pozdní doslání server neodmítne.
+5. **QR platba na místě se eviduje** a okamžikem tržby je **vydání platebního příkazu** zákazníkem (§ 16 odst. 2). Prakticky se eviduje v okamžiku, kdy prodejce potvrdí „zaplaceno“. Automatické párování přes banku (Fio API, polling ≥ 30 s) je možné, ale je to jen doplněk. Viz 04, 05.
+6. **Certifikát** je vázaný jen na EIČ (ne na pokladnu ani jednotku). RSA 2048, platnost 366 dní, počet neomezený. Vydává ho CA EET přes MOJE daně / DIS+ jako `.p12` (legacy šifrování, 8znakové heslo). Obnova jde automatizovat přes REST API CA EET (JWT RS256 podepsaný starým klíčem, bez CSR). Podepisovat až při odeslání, protože certifikát musí být platný v okamžiku zpracování na serveru. Viz 02.
+7. **Konkurence: MOJE eet** (FS, zdarma, webová aplikace pro malé podnikatele, max. 2 jednotky). Oficiálně běží „s připojením k internetu“. Prostor pro nás je v **offline robustnosti, rychlosti, nativním UX a otevřenosti**. Nejbližší komerční vzor je eÚčtenka. Viz 05.
+8. **Sankce:** pokuta až **500 000 Kč** (§ 23, 24), mimo jiné za nezaslání údajů. Ztráta telefonu s neodeslanou frontou je reálné riziko, proto je potřeba záloha nebo export fronty.
+
+## Rozpory a nejasnosti ve zdrojích (k ověření u FS)
+
+| # | Rozpor | Kde | Pracovní řešení |
+|---|---|---|---|
+| 1 | Opakované zaslání: stejné, nebo nové UUID? | seminář s. 53 vs. s. 57 + metodika s. 5, 33 + rozhraní 3.3.3.1 | **nové UUID** (rozhraní i metodika jsou výslovné) |
+| 2 | Min. datum tržby v produkci: „1. 1. 2027 20:00“ vs. „1. 1. 2027 0:00“ | seminář s. 43 vs. přístupové informace pro produkci v1.2 (11. 11. 2026) | 0:00 podle novějšího dokumentu. Kontrola je navíc jen propustná. |
+| 3 | Co s tržbou odmítnutou kritickou chybou (3, 4, 6, 7): platí pro ni 48 h? | zákon to neřeší | opravit a doslat co nejdřív, v UI eskalovat |
+| 4 | JWT payload pro obnovu certifikátu: YAML vs. PDF | `caeetapi_jwt.yml` vs. `CAEET_postupy_zadost_certifikat_v2.pdf` | viz 02, kap. 6 |
+| 5 | Jak testovat obnovu certifikátu (CA na playgroundu neběží; `ca.test` a `ca.zkus` bez popisu) | 02 | dotaz na epodpora@fs.gov.cz |
+| 6 | Otevře Android legacy `.p12` (RC2-40 / 3DES)? | 02 | ověřit prototypem na API 26+ |
+| 7 | Tvrzení třetích stran o „BKP při výpadku“ | eet-2-0.cz | **neplatí** pro rozhraní v4.1 |
+
+## Technologie (rozhodnuto)
+
+**Kotlin Multiplatform + Compose Multiplatform, Android i iOS** – viz `08-volba-technologie.md`. Původní srovnání variant (nativní Kotlin / Flutter / PWA / tenký klient + server) je překonané; z něj platí, že řešení je **offline-first, bez vlastního serveru, klíč v zařízení**.
+
+## Další kroky
+
+Viz `12-plan-vyvoje.md`. Bez termínu – do provozu až po dokončení a ověření.
+
+## Upozornění k obsahu složky
+
+- Dokumenty „Přístupové a provozní informace“ (playground i produkce) jsou označené **TLP:AMBER** (omezené sdílení). Testovací `.p12` a jejich heslo jsou v `zdroje/oficialni/rozbalene/`. Celé `docs/zdroje/` je proto v `.gitignore` a do veřejného repozitáře se nedostane.
+
+## Hlavní zdroje
+
+- [eet.gov.cz – Pro vývojáře](https://eet.gov.cz/cs/pro-vyvojare), [Dokumenty ke stažení](https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-stazeni), [Harmonogram](https://eet.gov.cz/cs/o-eet/jaky-je-harmonogram-eet-2-0)
+- [Zákon č. 180/2026 Sb.](https://www.zakonyprolidi.cz/cs/2026-180)
+- [Tisková zpráva: prezident podepsal zákon o EET 2.0](https://eet.gov.cz/cs/pro-media/tiskove-zpravy/2026/prezident-podepsal-zakon-o-eet-2-0-evidence-trzeb-1315)
+- Repozitáře a komerční řešení: viz `05-pruzkum-reseni.md`

@@ -1,0 +1,4 @@
+// TEAM_ID: Apple Developer Team ID (Xcode → Signing & Capabilities). Prázdné = osobní tým, podpis na 7 dní.
+TEAM_ID=
+BUNDLE_ID=cz.ok3nko.pokladna
+APP_NAME=Pokladna
