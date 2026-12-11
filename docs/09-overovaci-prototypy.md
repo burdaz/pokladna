@@ -43,7 +43,9 @@ Testovací `.p12` (`docs/zdroje/oficialni/rozbalene/CAEET_Playground_2026_v1/`) 
 4. **Tiskárna (BLE):**
    - **Hledat tiskárny (8 s)**, pak klepnout na zařízení;
    - vytiskne testovací účtenku (S5);
-   - log ukáže služby a charakteristiky tiskárny, zvolenou charakteristiku a velikost bloku (výchozí 20 B, viz `10-vyber-tiskarny.md`). **Log prosím pošlete** a výsledek zapište do tabulky v `10-vyber-tiskarny.md`.
+   - log ukáže služby a charakteristiky tiskárny, zvolenou charakteristiku a velikost bloku (výchozí 20 B, viz `10-vyber-tiskarny.md`). **Log prosím pošlete** a výsledek zapište do tabulky v `10-vyber-tiskarny.md`;
+   - **stav Bluetooth** (`awaitBluetooth`), hlavně na iPhonu: první spuštění s dialogem oprávnění (odpověď do 60 s i po nich), zamítnuté oprávnění („nemá oprávnění“), vypnutý Bluetooth (hláška hned, bez systémového alertu), zapnutí Bluetooth mezi dvěma hledáními (druhé hledání projde); na Androidu vypnutý Bluetooth a zamítnuté `BLUETOOTH_SCAN`;
+   - **MTU:** Kable 0.46 při připojení vyjednává MTU 517; ověřit, že to tiskárně nevadí (bloky zůstávají 20 B).
 
 Testovací účtenka obsahuje:
 

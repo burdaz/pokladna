@@ -24,6 +24,7 @@ import platform.darwin.NSObject
  * Systémový alert „Zapněte Bluetooth“ je vypnutý, hlášku zobrazuje aplikace.
  */
 private class BluetoothStateHolder : NSObject(), CBCentralManagerDelegateProtocol {
+    // `state` musí být deklarovaný před `manager`: vytvoření manageru spustí callback delegáta.
     val state = MutableStateFlow<CBManagerState>(CBManagerStateUnknown)
     val manager = CBCentralManager(
         delegate = this,

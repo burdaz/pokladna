@@ -30,7 +30,8 @@
     {
       // Kotlin + CMP + knihovny s nativními klib: nikdy automaticky, i „patch“ (Kable 0.46.0 → 0.46.1)
       // může změnit verzi Kotlinu a rozbít iOS. Pravidlo je ZA pravidlem pro patch (pozdější vyhrává).
-      // kotlinx (coroutines, serialization) do skupiny nepatří: `kotlin[.:]` je vylučuje.
+      // kotlinx (coroutines, serialization) a Ktor jsou také klib, ale drží kompatibilitu se staršími
+      // kompilátory déle; před rozbitím iOS je chrání povinný check `ios` (ruleset main, docs/14).
       groupName: "Kotlin + Compose Multiplatform",
       matchPackageNames: [
         "/^org\\.jetbrains\\.kotlin[.:]/",
