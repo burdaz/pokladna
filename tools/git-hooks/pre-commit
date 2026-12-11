@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Pre-commit hook projektu Stánková pokladna.
+# Aktivace (jednorázově v klonu): git config core.hooksPath tools/git-hooks
+#
+# 1) Zablokuje tajemství a podklady FS (docs/zdroje/, .p12, keystore, hesla, privátní klíče).
+# 2) Při změně EetXml.kt spustí nezávislé ověření kanonických šablon (tools/eet-verify).
+# ktlint/detekt běží v CI (zavedení ve fázi 2), sem by zdržovaly každý commit.
+set -euo pipefail
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$staged" ] && exit 0
+
+fail=0
+while IFS= read -r f; do
+  case "$f" in
+    docs/zdroje/*|*.p12|*.pfx|*.jks|*.keystore|*password*.txt|*keystore.properties|*local.properties|.env|*.env)
+      echo "✖ Zakázaný soubor v commitu: $f" >&2
+      fail=1
+      ;;
+  esac
+done <<< "$staged"
+
+if git diff --cached -U0 | grep -E '^\+.*-----BEGIN ([A-Z]+ )*PRIVATE KEY-----' >/dev/null; then
+  echo "✖ Commit obsahuje privátní klíč (BEGIN … PRIVATE KEY)" >&2
+  fail=1
+fi
+
+if [ "$fail" -ne 0 ]; then
+  echo "Commit zastaven – tajemství a podklady FS nepatří do gitu (viz CLAUDE.md, sekce Git)." >&2
+  exit 1
+fi
+
+eetxml="eet/src/commonMain/kotlin/cz/ok3nko/eet/xml/EetXml.kt"
+if grep -qx "$eetxml" <<< "$staged"; then
+  if [ -x .venv/bin/python ] && [ -d docs/zdroje/oficialni ]; then
+    echo "→ EetXml.kt změněn: spouštím tools/eet-verify/verify_template.py"
+    .venv/bin/python tools/eet-verify/verify_template.py docs/zdroje/oficialni "$eetxml" || {
+      echo "✖ verify_template.py selhal – kanonické šablony neodpovídají vzorům FS" >&2
+      exit 1
+    }
+  else
+    echo "⚠ EetXml.kt změněn, ale chybí .venv nebo docs/zdroje/oficialni – ověření šablon přeskočeno" >&2
+  fi
+fi
+
+exit 0

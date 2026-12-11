@@ -1,0 +1,70 @@
+package cz.ok3nko.eet.crypto
+
+import android.security.keystore.KeyInfo
+import android.security.keystore.KeyProperties
+import android.security.keystore.KeyProtection
+import java.io.ByteArrayInputStream
+import java.security.KeyFactory
+import java.security.KeyStore
+import java.security.PrivateKey
+import java.security.Signature
+import java.security.cert.X509Certificate
+
+/**
+ * Android: .p12 se otevře systémovým PKCS12 KeyStore a klíč se přesune do AndroidKeyStore
+ * (nevyexportovatelný, pokud možno v hardwaru). Soubor ani heslo se neukládají.
+ *
+ * SPIKE: ověřujeme, že Android 12+ otevře legacy PKCS#12 od CA EET (RC2-40 + 3DES).
+ * Pokud ne, chyba se zobrazí v diagnostice a řešením bude vlastní parser / Bouncy Castle.
+ */
+actual object P12Loader {
+
+    const val KEY_ALIAS = "eet-pokladni-certifikat"
+    private const val ANDROID_KEYSTORE = "AndroidKeyStore"
+
+    actual fun load(p12: ByteArray, password: String): LoadedCertificate {
+        val pw = password.toCharArray()
+        val pkcs12 = try {
+            KeyStore.getInstance("PKCS12").apply { load(ByteArrayInputStream(p12), pw) }
+        } catch (e: Exception) {
+            throw IllegalStateException("Android neotevřel .p12 (legacy RC2/3DES?): ${e::class.simpleName}: ${e.message}", e)
+        }
+        val alias = pkcs12.aliases().toList().firstOrNull { pkcs12.isKeyEntry(it) }
+            ?: error("PKCS#12 neobsahuje privátní klíč")
+        val key = pkcs12.getKey(alias, pw) as PrivateKey
+        val chain = pkcs12.getCertificateChain(alias)
+        val cert = chain.first() as X509Certificate
+
+        val aks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        aks.setEntry(
+            KEY_ALIAS,
+            KeyStore.PrivateKeyEntry(key, chain),
+            KeyProtection.Builder(KeyProperties.PURPOSE_SIGN)
+                .setDigests(KeyProperties.DIGEST_SHA256)
+                .setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1)
+                .build(),
+        )
+
+        val storedKey = aks.getKey(KEY_ALIAS, null) as PrivateKey
+        @Suppress("DEPRECATION")
+        val hardware = runCatching {
+            KeyFactory.getInstance(storedKey.algorithm, ANDROID_KEYSTORE)
+                .getKeySpec(storedKey, KeyInfo::class.java).isInsideSecureHardware
+        }.getOrNull()
+
+        val signer = object : EetSigner {
+            override val certificateDer: ByteArray = cert.encoded
+            override fun sign(data: ByteArray): ByteArray {
+                val k = aks.getKey(KEY_ALIAS, null) as PrivateKey
+                return Signature.getInstance("SHA256withRSA").run { initSign(k); update(data); sign() }
+            }
+        }
+        val subject = cert.subjectX500Principal.name
+        val storage = "AndroidKeyStore, hardware: " + when (hardware) {
+            true -> "ano"
+            false -> "ne"
+            null -> "nezjištěno"
+        }
+        return LoadedCertificate(signer, subject, eicFromSubject(subject), cert.notAfter.toString(), storage)
+    }
+}
