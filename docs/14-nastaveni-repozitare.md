@@ -56,6 +56,31 @@ Soubor se mi z Cowork nepodařilo zapsat: zápis do nastavení Claude Code je z 
 - Deny pravidla porovnávají začátek příkazu a dají se obejít, proto platí i pravidla v `CLAUDE.md` (sekce Git) a ochrana `main` na GitHubu.
 - Osobní úpravy patří do `.claude/settings.local.json` (je v `.gitignore`).
 
+## 1b. Status line Claude Code (spotřeba, model, effort)
+
+Skript `tools/claude/statusline.sh` (vyžaduje `jq`) zobrazuje v jednom řádku:
+
+`🤖 model · effort high +think · ctx 42% (68k/200k) · 5h 63% ↻19:26 · 7d 81% ↻17.12. 10:33 · $1.23 · 1h15m · agent koder · wt core-fronta`
+
+- **ctx**: zaplnění kontextu vůči hranici auto-compactu, v závorce tokeny vůči celému oknu;
+- **5h / 7d**: čerpání limitů předplatného a čas resetu (jen Pro/Max/Ultra, po první odpovědi v session);
+- **$**: odhad ceny session podle ceníku API (u předplatného jen orientační), pak doba běhu session;
+- barvy: < 50 % zelená, < 80 % žlutá, jinak červená; agent a worktree jen pokud běží.
+
+Je to osobní nastavení, proto patří do **uživatelských** settings (`~/.claude/settings.json`), ne do repa:
+
+```json
+{
+  "statusLine": {
+    "type": "command",
+    "command": "~/git/eet/tools/claude/statusline.sh",
+    "refreshInterval": 30
+  }
+}
+```
+
+Nejjednodušší je napsat v Claude Code: `/statusline použij skript ~/git/eet/tools/claude/statusline.sh a refreshInterval 30`. Nastavení se zapíše samo. `refreshInterval` obnovuje řádek každých 30 s i během nečinnosti, například když řídicí session čeká na agenty.
+
 ## 2. Git lokálně (jednorázově v klonu)
 
 ```bash

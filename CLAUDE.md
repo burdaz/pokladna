@@ -19,6 +19,7 @@ Open-source pokladna pro prodejce ve stánku (**Android + iPhone**) s evidencí 
 - `docs/12-plan-vyvoje.md`: **plán vývoje po fázích s checklistem – postupovat podle něj a odškrtávat.**
 - `docs/13-zakladni-rozhodnuti.md`: **ADR – 25 základních rozhodnutí** (podpis, distribuce, prostředí FS podle buildu, moduly eet/core/shared, MVVM, Koin, navigace, texty, téma, logy, migrace, kvalita kódu, verzování).
 - `docs/14-nastaveni-repozitare.md`: nastavení GitHubu, gitu a Claude Code (checklist).
+- `docs/15-rizeni-agentu.md`: řídicí session, agenti (`.claude/agents/`), worktree, postup úkolu.
 - `docs/11-vyvojove-prostredi.md`: co nainstalovat na macOS (Android Studio, SDK 37, JDK, Gradle, telefon, Python venv).
 - `docs/01`–`05`: rozhraní EET, certifikáty, metodika, zákon 180/2026 Sb., průzkum trhu. `07` je historie (JVM prototyp).
 - `docs/zdroje/`: oficiální dokumenty FS a testovací `.p12` s heslem. **Je v `.gitignore` a nesmí do gitu** (část TLP:AMBER).
@@ -107,6 +108,16 @@ Playground nepřijímá spojení z cloudových CI. Integrační testy pouštět 
 
 Postupuje se podle `docs/12-plan-vyvoje.md` (fáze 1–6, checklist). Aktuálně **fáze 1**:
 **KMP kód zatím nikdo nezkompiloval** (vznikl v sandboxu bez SDK, prošel statickým review). Nejdřív wrapper, `./gradlew :eet:jvmTest`, `PlaygroundIT`, `:eet:iosSimulatorArm64Test`, `:androidApp:assembleDebug`, Xcode build, pak ověřovací prototypy na zařízeních (`docs/09`).
+
+## Řízení sessions a agentů
+
+Podrobně `docs/15-rizeni-agentu.md`. Stručně:
+- **Řídicí session** (hlavní kopie repa) plánuje podle `docs/12`, deleguje agentům, kontroluje výsledky, pouští testy před PR.
+- **Agenti** v `.claude/agents/`: `architekt` (návrh/ADR, jen docs), `oponent` (kritický review, nic nemění), `koder` (implementace, **worktree**), `tester` (jen testy), `kontrolor-eet` (soulad s EET, nic nemění), `dokumentarista` (docs, CLAUDE.md, checklist), `badatel` (rešerše se zdroji, nic nemění), `designer` (UI, od fáze 4, **worktree**), `bezpecak` (model hrozeb nad návrhem + bezpečnostní review kódu, OWASP MASVS, nic nemění).
+- **Postup úkolu:** architekt → oponent + bezpecak (model hrozeb) → schválení autorem → koder/designer → tester + kontrolor-eet → oponent + bezpecak (diff) → dokumentarista → autor push + PR.
+- `bezpecak` je povinný u změn v `eet`, certifikátu a klíčích, ukládání dat a záloh, síti, oprávněních, nových závislostech a CI/Actions.
+- Paralelní sessions jen pro nezávislé oblasti, každá ve vlastním worktree (`claude -w <oblast>`); do stejných souborů nikdy dva najednou.
+- `.worktreeinclude` kopíruje do worktree `docs/zdroje/` a `local.properties`; `.venv` ve worktree vytvořit znovu. Před koncem session commitnout.
 
 ## Git
 

@@ -23,6 +23,7 @@ Stav podkladů: **7. 12. 2026**. Ostrý provoz EET 2.0 začíná **1. 1. 2027**.
 | `12-plan-vyvoje.md` | **plán vývoje** po fázích (ověření → základy → doménové jádro → MVP → zabezpečení → pilot), checklist |
 | `13-zakladni-rozhodnuti.md` | **ADR – 25 základních rozhodnutí** (podpis, distribuce, prostředí, moduly, architektura UI, DI, navigace, texty, vzhled, logy, migrace, kvalita kódu, verzování) |
 | `14-nastaveni-repozitare.md` | nastavení Claude Code (`.claude/settings.json`), gitu a GitHubu – checklist, pracovní postup commit/push |
+| `15-rizeni-agentu.md` | řízení sessions a agentů Claude Code: role (architekt, oponent, koder, tester, kontrolor-eet, dokumentarista, badatel, designer), postup úkolu, worktree |
 | `zdroje/oficialni/eet.gov.cz/` | originály z eet.gov.cz (PDF, XSD, WSDL, vzorové zprávy, CA certifikáty, testovací .p12) |
 | `zdroje/oficialni/txt/` | textové převody PDF (pdftotext), vhodné pro grep |
 | `zdroje/oficialni/rozbalene/` | rozbalené `caeetapi_jwt.yml` (OpenAPI CA EET) a testovací certifikáty pro playground |
