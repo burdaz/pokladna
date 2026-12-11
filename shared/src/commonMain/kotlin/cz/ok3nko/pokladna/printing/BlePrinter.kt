@@ -57,7 +57,13 @@ object BlePrinter {
     /** Skenuje [millis] ms a vrací zařízení podle síly signálu. */
     suspend fun scan(millis: Long = 8_000, onUpdate: (List<FoundDevice>) -> Unit = {}): List<FoundDevice> {
         // iOS: dokud CoreBluetooth nehlásí „zapnuto“ (např. během dialogu s oprávněním), sken selže
-        check(awaitBluetoothOn(5_000)) { "Bluetooth není dostupný (vypnutý nebo bez oprávnění)" }
+        when (awaitBluetooth(5_000)) {
+            BluetoothStatus.On -> Unit
+            BluetoothStatus.Off -> error("Bluetooth je vypnutý – zapněte ho a hledejte znovu")
+            BluetoothStatus.Unauthorized -> error("Aplikace nemá oprávnění k Bluetooth – povolte ho v Nastavení")
+            BluetoothStatus.Unsupported -> error("Zařízení nepodporuje Bluetooth LE")
+            BluetoothStatus.Timeout -> error("Bluetooth neohlásil stav včas – zkuste to znovu")
+        }
         val found = LinkedHashMap<String, FoundDevice>()
         withTimeoutOrNull(millis) {
             Scanner().advertisements
