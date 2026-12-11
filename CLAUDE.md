@@ -114,6 +114,7 @@ Postupuje se podle `docs/12-plan-vyvoje.md` (fáze 1–6, checklist). Aktuálně
 Podrobně `docs/15-rizeni-agentu.md`. Stručně:
 - **Řídicí session** (hlavní kopie repa) plánuje podle `docs/12`, deleguje agentům, kontroluje výsledky, pouští testy před PR.
 - **Agenti** v `.claude/agents/`: `architekt` (návrh/ADR, jen docs), `oponent` (kritický review, nic nemění), `koder` (implementace, **worktree**), `tester` (jen testy), `kontrolor-eet` (soulad s EET, nic nemění), `dokumentarista` (docs, CLAUDE.md, checklist), `badatel` (rešerše se zdroji, nic nemění), `designer` (UI, od fáze 4, **worktree**), `bezpecak` (model hrozeb nad návrhem + bezpečnostní review kódu, OWASP MASVS, nic nemění).
+- **Autor vstupuje ve 3 bodech:** zadání → schválení návrhu (řídicí session na něj vždy počká) → push + PR. Rozsah postupu podle typu úkolu a příklady zadání: `docs/15`, „Pracovní postup autora“.
 - **Postup úkolu:** architekt → oponent + bezpecak (model hrozeb) → schválení autorem → koder/designer → tester + kontrolor-eet → oponent + bezpecak (diff) → dokumentarista → autor push + PR.
 - `bezpecak` je povinný u změn v `eet`, certifikátu a klíčích, ukládání dat a záloh, síti, oprávněních, nových závislostech a CI/Actions.
 - Paralelní sessions jen pro nezávislé oblasti, každá ve vlastním worktree (`claude -w <oblast>`); do stejných souborů nikdy dva najednou.

@@ -38,6 +38,39 @@ Definice jsou v `.claude/agents/<jméno>.md`: frontmatter `name`, `description`,
 
 `badatel` se volá kdykoli, když je potřeba ověřený fakt (verze, API, legislativa).
 
+## Pracovní postup autora
+
+Autor pracuje s **jednou řídicí session** a vstupuje jen ve **třech bodech**: zadání, schválení návrhu, push.
+
+1. **Start:** `cd ~/git/eet && claude` (hlavní kopie = řídicí session). Status line ukazuje model, effort a čerpání limitů (`docs/14`, 1b).
+2. **Zadání:** jeden úkol z `docs/12`, ideálně odpovídající jednomu issue. Například:
+   > „Fáze 2: zaveď modul `core` se SQLDelight. Postupuj podle `docs/15`. Před implementací mi ukaž návrh.“
+3. **Bod 1 – schválení návrhu:** řídicí session předloží návrh `architekta` s posudkem `oponenta` a `bezpecaka` (varianty, doporučení, nálezy) a **počká na rozhodnutí autora**. Nálezy [BLOKUJE] a [KRITICKÉ] musí být vyřešené před implementací.
+4. **Realizace bez autora:** `koder` (worktree) → `tester` + `kontrolor-eet` → `oponent` + `bezpecak` nad diffem → `dokumentarista`. Autor sleduje `/tasks`. Řídicí session se ptá jen při rozporu s `docs/13` (varianty + doporučení), nikdy nerozhoduje sama.
+5. **Bod 2 – převzetí:** řídicí session vrátí shrnutí: větev, commity, výsledky testů, nálezy a jejich řešení, co ověřit na zařízení. Autor projde `git log` a `git diff main...<větev>`, případně vyzkouší na telefonu.
+6. **Bod 3 – push a PR (jen autor):** `git push -u origin <větev>`, PR, po zeleném CI squash merge.
+
+### Rozsah postupu podle typu úkolu
+
+| Typ úkolu | Postup |
+|---|---|
+| nová funkce; změna v `eet`, datech, síti, klíčích, závislostech, CI | plný: architekt → oponent + bezpecak → schválení → koder → tester + kontrolor-eet → oponent + bezpecak → dokumentarista |
+| oprava chyby | koder → tester (+ kontrolor-eet / bezpecak, pokud se jich týká) → oponent |
+| dokumentace, drobnost | řídicí session sama, případně dokumentarista |
+| otázka „jak / co je lepší“ | badatel nebo architekt, bez kódu |
+| ověření na zařízení (tisk, certifikát, BLE) | autor na telefonu, výsledky zapíše dokumentarista do `docs/09` a `docs/10` |
+
+### Zásady
+
+- **Jeden úkol = jedna větev = jeden PR.** Další úkol až po pushi předchozího. Jinak roste kontext, náklady i míchání změn.
+- **Spotřeba:** plný postup znamená až 6 agentů na úkol. Při vysokém čerpání `5h` ve status line dělat menší úkoly nebo zkrácený postup.
+- **Paralelní sessions** (`claude -w <oblast>`) až od fáze 3–4 a jen pro nezávislé oblasti. Autor pushuje po jedné větvi.
+- **Konec fáze:** dokumentarista odškrtne `docs/12` a autor uzavře milník na GitHubu.
+
+### Příklad zadání pro fázi 1
+
+> „Fáze 1: vygeneruj Gradle wrapper, rozchoď `./gradlew :eet:jvmTest` a oprav chyby kompilace. Pak ať `kontrolor-eet` ověří, že opravy neporušily pravidla EET. Commity do větve `fix/build`, na konci shrnutí.“
+
 ## Nástroje Claude Code (přehled)
 
 | Potřeba | Příkaz / funkce |
