@@ -1,7 +1,6 @@
 package cz.ok3nko.pokladna.printing
 
 import com.juul.kable.Advertisement
-import com.juul.kable.Bluetooth
 import com.juul.kable.DiscoveredCharacteristic
 import com.juul.kable.Peripheral
 import com.juul.kable.Scanner
@@ -10,7 +9,6 @@ import com.juul.kable.write
 import com.juul.kable.writeWithoutResponse
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.cancellation.CancellationException
@@ -59,8 +57,7 @@ object BlePrinter {
     /** Skenuje [millis] ms a vrací zařízení podle síly signálu. */
     suspend fun scan(millis: Long = 8_000, onUpdate: (List<FoundDevice>) -> Unit = {}): List<FoundDevice> {
         // iOS: dokud CoreBluetooth nehlásí „zapnuto“ (např. během dialogu s oprávněním), sken selže
-        withTimeoutOrNull(5_000) { Bluetooth.availability.first { it is Bluetooth.Availability.Available } }
-            ?: error("Bluetooth není dostupný (vypnutý nebo bez oprávnění)")
+        check(awaitBluetoothOn(5_000)) { "Bluetooth není dostupný (vypnutý nebo bez oprávnění)" }
         val found = LinkedHashMap<String, FoundDevice>()
         withTimeoutOrNull(millis) {
             Scanner().advertisements
