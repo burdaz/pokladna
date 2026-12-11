@@ -52,11 +52,16 @@ doc=etree.fromstring(xml.encode())
 srv_body=etree.tostring(doc.find('.//soapenv:Body',NS),method='c14n',exclusive=True,inclusive_ns_prefixes=['v4']).decode()
 srv_si=etree.tostring(doc.find('.//ds:SignedInfo',NS),method='c14n',exclusive=True,inclusive_ns_prefixes=['soapenv','v4']).decode()
 print('body c14n == template:', srv_body==b)
+assert srv_body==b, 'c14n Body neodpovídá šabloně'
 print('signedinfo c14n == template:', srv_si==s)
+assert srv_si==s, 'c14n SignedInfo neodpovídá šabloně'
 cert.public_key().verify(base64.b64decode(sig), srv_si.encode(), padding.PKCS1v15(), hashes.SHA256()); print('signature verifies over server c14n: True')
 # XSD validace e-tržby
 xsd=etree.XMLSchema(etree.parse(os.path.join(SRC,'eet.gov.cz/EETXMLSchema.xsd.xml')))
 trzba=doc.find('.//v4:Trzba',NS)
-print('XSD valid:', xsd.validate(etree.fromstring(etree.tostring(trzba))), xsd.error_log.last_error)
+xsd_ok=xsd.validate(etree.fromstring(etree.tostring(trzba)))
+print('XSD valid:', xsd_ok, xsd.error_log.last_error)
+assert xsd_ok, 'e-tržba neprošla XSD'
 print('size bytes:', len(xml.encode()))
-open('/tmp/eetverify/our_message.xml','w').write(xml)
+assert len(xml.encode()) <= 12*1024, 'zpráva přesahuje 12 kB'
+print('OK')
