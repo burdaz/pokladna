@@ -12,9 +12,9 @@ Postup po fázích. Fáze se nepřeskakují: další stavíme až na ověřeném
 - [ ] GitHub podle checklistu v `14` (repozitář už je veřejný): push protection, private vulnerability reporting, ruleset pro `main`, Actions, Renovate, milníky a štítky
 - [x] Gradle wrapper 9.6.1 v repu (`CLAUDE.md`, Příkazy) (11. 12. 2026, jar ověřen proti oficiálnímu SHA-256)
 - [x] `./gradlew :eet:jvmTest` zelené (oprava chyb kompilace) (11. 12. 2026, kompilace bez chyb, 17 testů + 2 PlaygroundIT přeskočené bez `EET_PLAYGROUND=1`)
-- [ ] `./gradlew :eet:iosSimulatorArm64Test` zelené
-- [ ] `PlaygroundIT` z Macu: ostrý mód → POK `-ff`, opakování → POK, ověřovací mód → chyba 0
-- [ ] `:androidApp:assembleDebug` + Xcode build, CI zelené
+- [ ] `./gradlew :eet:iosSimulatorArm64Test` zelené – **blokuje chybějící Xcode** (jen Command Line Tools, link padá na `xcrun`); kompilace iOS zdrojů `eet` i testů prošla (12. 12. 2026)
+- [x] `PlaygroundIT` z Macu: ostrý mód → POK `-ff`, opakování → POK, ověřovací mód → chyba 0 (12. 12. 2026: oba pokusy POK `…-ff`, `test=true`, bez varování; ověřovací mód `OverenoOk`; odezva 290 / 43 / 31 ms)
+- [ ] `:androidApp:assembleDebug` + Xcode build, CI zelené – Android hotový (12. 12. 2026, `fix/platformy`: náhrada `Bluetooth.availability`, Kable 0.46.0, FileKit 0.15.0); Xcode build čeká na instalaci Xcode, CI na PR
 - [ ] Ověřovací prototypy S1–S5 z `09` na **Androidu**: import `.p12`, golden podpis, playground, BLE tisk
 - [ ] Totéž na **iPhonu**
 - [ ] Výsledky zapsat do `09` a `10` (tabulka tiskáren)
