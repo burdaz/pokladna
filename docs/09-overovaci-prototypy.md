@@ -68,7 +68,7 @@ Statický review KMP kódu proti zdrojům Kable 0.46.1, FileKit 0.17.1, Ktor a �
 - pád při čtení souboru;
 - sdílený HTTP klient;
 - velikost BLE bloku;
-- čekání na dostupnost Bluetooth na iOS;
+- čekání na dostupnost Bluetooth na iOS (od `fix/platformy` vlastní implementace `awaitBluetooth`, ne Kable `Bluetooth.availability`; kvůli iOS je Kable 0.46.0 a FileKit 0.15.0);
 - filtr přípon;
 - oprávnění po rotaci.
 
