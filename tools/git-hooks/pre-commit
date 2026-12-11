@@ -13,7 +13,7 @@ staged=$(git diff --cached --name-only --diff-filter=ACMR)
 fail=0
 while IFS= read -r f; do
   case "$f" in
-    docs/zdroje/*|*.p12|*.pfx|*.jks|*.keystore|*password*.txt|*keystore.properties|local.properties|.env|*.env)
+    docs/zdroje/*|*.p12|*.pfx|*.jks|*.keystore|*password*.txt|*keystore.properties|*local.properties|.env|*.env)
       echo "✖ Zakázaný soubor v commitu: $f" >&2
       fail=1
       ;;
