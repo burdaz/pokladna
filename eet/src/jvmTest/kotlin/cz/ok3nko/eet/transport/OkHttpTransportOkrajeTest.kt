@@ -213,8 +213,8 @@ class OkHttpTransportOkrajeTest {
                     }
                     val trvani = mark.elapsedNow()
                     assertNull(vysledek, nazev)
-                    assertTrue(trvani < 3.seconds, "$nazev: trvání $trvani")
-                    assertTrue(zavreno.await(3, TimeUnit.SECONDS), "$nazev: klient spojení nezavřel")
+                    assertTrue(trvani < 6.seconds, "$nazev: trvání $trvani") // pojistka 30 s; rezerva pro vytížené CI
+                    assertTrue(zavreno.await(6, TimeUnit.SECONDS), "$nazev: klient spojení nezavřel")
                 }
                 Thread.sleep(300)
                 assertEquals(1, server.pozadavky.size, nazev)

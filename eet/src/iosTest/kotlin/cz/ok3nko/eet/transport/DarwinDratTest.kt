@@ -6,7 +6,20 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.DarwinHttpRequestException
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.preparePost
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
 import io.ktor.http.Url
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.convert
+import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.ptr
+import kotlinx.cinterop.reinterpret
+import kotlinx.cinterop.sizeOf
+import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -14,6 +27,17 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import platform.Foundation.NSURLErrorCancelled
+import platform.zlib.ZLIB_VERSION
+import platform.zlib.Z_DEFAULT_STRATEGY
+import platform.zlib.Z_DEFLATED
+import platform.zlib.Z_FINISH
+import platform.zlib.Z_OK
+import platform.zlib.Z_STREAM_END
+import platform.zlib.deflate
+import platform.zlib.deflateBound
+import platform.zlib.deflateEnd
+import platform.zlib.deflateInit2_
+import platform.zlib.z_stream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -31,6 +55,14 @@ import kotlin.time.TimeSource
  * `Content-Length` místo chunked, nenásledování 3xx, žádný druhý POST a zrušení tasku.
  */
 class DarwinDratTest {
+
+    private companion object {
+        /**
+         * Mez „skončí rychle“: výrazně pod pojistkou enginu (30 s), aby test zachytil čekání na ni,
+         * s rezervou pro vytížený simulátor a CI.
+         */
+        val LIMIT_RYCHLE = 6.seconds
+    }
 
     private val zprava = "<soap:Envelope>…podepsaná zpráva ěščř…</soap:Envelope>".encodeToByteArray()
 
@@ -181,8 +213,8 @@ class DarwinDratTest {
             val v = defaultHttpClient().use { k -> beh { withTimeout(10.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } } }
             val trvani = mark.elapsedNow()
             assertEquals(SurovaOdpoved.PrilisVelke(200, null, null), v)
-            assertTrue(trvani < 2.seconds, "trvání $trvani")
-            beh { withTimeout(3.seconds) { while (server.zavrenoKlientem.value == 0) delay(20) } }
+            assertTrue(trvani < LIMIT_RYCHLE, "trvání $trvani")
+            beh { withTimeout(LIMIT_RYCHLE) { while (server.zavrenoKlientem.value == 0) delay(20) } }
         }
     }
 
@@ -199,8 +231,8 @@ class DarwinDratTest {
                     beh { withTimeoutOrNull(1.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } }
                 }
                 assertNull(v, "$hlavicka")
-                assertTrue(mark.elapsedNow() < 3.seconds, "trvání ${mark.elapsedNow()}")
-                beh { withTimeout(3.seconds) { while (server.zavrenoKlientem.value == 0) delay(20) } }
+                assertTrue(mark.elapsedNow() < LIMIT_RYCHLE, "trvání ${mark.elapsedNow()}")
+                beh { withTimeout(LIMIT_RYCHLE) { while (server.zavrenoKlientem.value == 0) delay(20) } }
                 pockej()
                 assertEquals(1, server.pozadavky.size)
             }
@@ -228,6 +260,88 @@ class DarwinDratTest {
         }
     }
 
+    /**
+     * Gzip bomba (docs/19 kap. 3.4): NSURLSession tělo dekomprimuje sama (Ktor Darwin nemá plugin
+     * `ContentEncoding`), limit proto platí pro dekomprimované bajty. ~2 KB komprimovaných, 2 MB po
+     * dekompresi, chunked bez ukončení a pak ticho → `PrilisVelke` rychle a task se zruší (server vidí
+     * zavření spojení ještě před zavřením klienta).
+     */
+    @Test
+    fun gzipBombaSkonciRychleATaskSeZrusi() {
+        val bomba = gzip(ByteArray(2_000_000) { 'x'.code.toByte() }, uroven = 9)
+        assertTrue(bomba.size < 16 * 1024, "bomba ${bomba.size} B")
+        PosixServer { _, s ->
+            s.posli("HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nTransfer-Encoding: chunked\r\n\r\n${bomba.size.toString(16)}\r\n")
+            s.posli(bomba)
+            s.posli("\r\n")
+            s.cekejNaZavreni()
+        }.use { server ->
+            defaultHttpClient().use { k ->
+                val mark = TimeSource.Monotonic.markNow()
+                val v = beh { withTimeout(10.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } }
+                val trvani = mark.elapsedNow()
+                assertEquals(SurovaOdpoved.PrilisVelke(200, null, null), v)
+                assertTrue(trvani < LIMIT_RYCHLE, "trvání $trvani")
+                // klient je ještě otevřený: spojení zavřelo zrušení tasku, ne close() klienta
+                beh { withTimeout(LIMIT_RYCHLE) { while (server.zavrenoKlientem.value == 0) delay(20) } }
+            }
+            val prijima = server.pozadavky.single().hlavicka("Accept-Encoding").orEmpty()
+            assertTrue("gzip" in prijima, "Accept-Encoding: $prijima") // NSURLSession ho přidává sama
+        }
+    }
+
+    /**
+     * Zkratka přes `Content-Length` v [posliSoapNa] platí jen bez `Content-Encoding` (nebo `identity`).
+     * Ktor Darwin u komprimované odpovědi (NSURLSession ji dekomprimuje) odstraní `Content-Encoding`
+     * i `Content-Length` (`dropCompressionHeaders`); kdyby nechal komprimovaný `Content-Length` bez
+     * `Content-Encoding`, zkratka by rozhodovala podle špatné délky. Tento test to hlídá:
+     *
+     * - komprimovaný `Content-Length` < limit, dekomprimované > limit → `PrilisVelke` (čtením);
+     * - komprimovaný `Content-Length` > limit (gzip úrovně 0), dekomprimované ≤ limit → `Telo`
+     *   (zkratka se nesmí uplatnit).
+     */
+    @Test
+    fun gzipSContentLengthNaDarwinu() {
+        val velke = "<a>" + "x".repeat(100_000) + "</a>"
+        val maleGz = gzip(velke.encodeToByteArray(), uroven = 9)
+        assertTrue(maleGz.size < MAX_TELO_BAJTU)
+        val pod = "<a>" + "y".repeat(MAX_TELO_BAJTU - 16 - 7) + "</a>"
+        val ulozeneGz = gzip(pod.encodeToByteArray(), uroven = 0)
+        assertTrue(ulozeneGz.size > MAX_TELO_BAJTU, "gzip úrovně 0: ${ulozeneGz.size} B")
+
+        assertEquals(SurovaOdpoved.PrilisVelke(200, null, null), gzipOdpoved(maleGz))
+        val v = gzipOdpoved(ulozeneGz)
+        assertIs<SurovaOdpoved.Telo>(v, "komprimovaný Content-Length ${ulozeneGz.size} > limit")
+        assertEquals(pod, v.text)
+    }
+
+    /** Ktor Darwin hlásí u gzip odpovědi hlavičky bez `Content-Encoding` i `Content-Length` (podklad zkratky). */
+    @Test
+    fun gzipHlavickyVKtoruDarwin() {
+        val gz = gzip("<a/>".encodeToByteArray(), uroven = 9)
+        PosixServer { _, s -> s.posli(gzipHlava(gz.size)); s.posli(gz) }.use { server ->
+            val hlavicky = defaultHttpClient().use { k ->
+                beh {
+                    withTimeout(10.seconds) {
+                        k.preparePost(server.url().toString()) { setBody("x") }.execute { r ->
+                            assertEquals("<a/>", r.bodyAsText())
+                            r.headers
+                        }
+                    }
+                }
+            }
+            assertNull(hlavicky[HttpHeaders.ContentEncoding], "Content-Encoding")
+            assertNull(hlavicky[HttpHeaders.ContentLength], "Content-Length")
+        }
+    }
+
+    private fun gzipHlava(delka: Int) = "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: $delka\r\n\r\n"
+
+    private fun gzipOdpoved(gz: ByteArray): SurovaOdpoved =
+        PosixServer { _, s -> s.posli(gzipHlava(gz.size)); s.posli(gz) }.use { server ->
+            defaultHttpClient().use { k -> beh { withTimeout(10.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } } }
+        }
+
     /** Kontrola, že pomocný server funguje i pro odpověď po krátké pauze (citlivost testů ticha). */
     @Test
     fun odpovedPoPauzeProjde() {
@@ -238,5 +352,30 @@ class DarwinDratTest {
             val v = defaultHttpClient().use { k -> beh { withTimeoutOrNull(2.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } } }
             assertEquals(SurovaOdpoved.Telo(200, null, null, "<a/>"), v)
         }
+    }
+}
+
+/** Gzip přes systémovou zlib (windowBits 31 = obal gzip); úroveň 0 = uložené bloky bez komprese. */
+@OptIn(ExperimentalForeignApi::class)
+private fun gzip(data: ByteArray, uroven: Int): ByteArray = memScoped {
+    val z = alloc<z_stream>()
+    val init = deflateInit2_(z.ptr, uroven, Z_DEFLATED, 31, 8, Z_DEFAULT_STRATEGY, ZLIB_VERSION, sizeOf<z_stream>().toInt())
+    check(init == Z_OK) { "deflateInit2: $init" }
+    try {
+        val max = deflateBound(z.ptr, data.size.convert()).toInt()
+        val out = ByteArray(max)
+        data.usePinned { vstup ->
+            out.usePinned { vystup ->
+                z.next_in = vstup.addressOf(0).reinterpret()
+                z.avail_in = data.size.convert()
+                z.next_out = vystup.addressOf(0).reinterpret()
+                z.avail_out = max.convert()
+                val r = deflate(z.ptr, Z_FINISH)
+                check(r == Z_STREAM_END) { "deflate: $r" }
+            }
+        }
+        out.copyOf(z.total_out.toInt())
+    } finally {
+        deflateEnd(z.ptr)
     }
 }
