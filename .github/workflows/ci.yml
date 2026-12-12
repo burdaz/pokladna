@@ -34,6 +34,8 @@ jobs:
         run: ./gradlew :core:jvmTest :core:compileAndroidMain :core:compileAndroidDeviceTest --stacktrace
       - name: Android – sestavení
         run: ./gradlew :androidApp:assembleDebug --stacktrace
+      - name: "shared: testy na JVM hostiteli (Android host test)"
+        run: ./gradlew :shared:testAndroidHostTest --stacktrace
       - name: Reporty testů
         if: failure()
         uses: actions/upload-artifact@v4
@@ -62,6 +64,8 @@ jobs:
           xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build
+      - name: "shared: testy na iOS simulátoru"
+        run: ./gradlew :shared:iosSimulatorArm64Test --stacktrace
       - name: Reporty testů
         if: failure()
         uses: actions/upload-artifact@v4
