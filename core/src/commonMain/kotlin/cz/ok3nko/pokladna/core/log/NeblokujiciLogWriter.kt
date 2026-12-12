@@ -92,6 +92,8 @@ internal class NeblokujiciLogWriter(
         append(zprava)
     }
 
+    // Záměrně obecně a bez použití výjimky: jsme logger, nemáme kam chybu zapsat; zahození se jen spočítá.
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
     private fun predej(severity: Severity, radek: String) {
         try {
             cil.log(severity, radek, "", null)

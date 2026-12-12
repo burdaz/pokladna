@@ -27,7 +27,12 @@ import kotlin.time.TimeSource
  * redakce). Zápis je asynchronní, proto se čeká na značku s časovým limitem.
  */
 class RotaceLogTest {
-    private fun logovani(adresar: Path, ladici: Boolean = false, hodiny: TestHodiny = TestHodiny(), platformni: TestLogWriter? = null) =
+    private fun logovani(
+        adresar: Path,
+        ladici: Boolean = false,
+        hodiny: TestHodiny = TestHodiny(),
+        platformni: TestLogWriter? = null,
+    ) =
         Logovani.vytvor(
             NastaveniLogu(adresar.toString(), ladiciBuild = ladici, velikostSouboru = 1024, pocetSouboru = 3),
             { checkNotNull(platformni) { "platformní writer se nesmí vytvořit" } },
@@ -97,9 +102,15 @@ class RotaceLogTest {
                 // stacktrace je delší než limit 1 kB, "konec" už může být po rotaci v novém souboru
                 val obsah = l.soubory().joinToString("") { cti(Path(it)) }
                 val radky = obsah.lines()
-                assertEquals("2026-12-12T09:15:30.123Z Info: (Fronta) pokus OK trzba=42 porad_cis=2610000123 http=200 312 ms", radky[0])
+                assertEquals(
+                    "2026-12-12T09:15:30.123Z Info: (Fronta) pokus OK trzba=42 porad_cis=2610000123 http=200 312 ms",
+                    radky[0],
+                )
                 assertEquals("2026-12-12T09:15:30.123Z Error: (Eet) selhání", radky[1])
-                assertTrue(radky[2].startsWith("\t| ") && radky[2].endsWith("IllegalStateException: adresát <email>"), radky[2])
+                assertTrue(
+                    radky[2].startsWith("\t| ") && radky[2].endsWith("IllegalStateException: adresát <email>"),
+                    radky[2],
+                )
                 assertFalse(obsah.contains("jan@example.cz"))
             } finally {
                 l.zavri()
@@ -172,15 +183,21 @@ class RotaceLogTest {
         val debug = Logovani.vytvor(NastaveniLogu(misto.toString(), ladiciBuild = true), { platformni }, TestHodiny())
         assertEquals(1, debug.writery.size) // jen platformní
         assertEquals(1, debug.problemy.size)
-        assertTrue(platformni.logs.single().message.startsWith("soubor logu nelze použít"), platformni.logs.single().message)
+        val zprava = platformni.logs.single().message
+        assertTrue(zprava.startsWith("soubor logu nelze použít"), zprava)
         debug.logger.e { "jde to dál" }
         assertEquals(0, debug.zahozeneZpravy)
         assertEquals(emptyList(), debug.soubory())
         // export bez souborů vysvětlí proč
-        val export = runBlocking { debug.pripravExport(HlavickaExportu("1", "OS", "m", "debug", "UTC"), Path(adr, "export-logu").toString()) }
-        assertTrue(cti(Path(export)).lines().any { it.startsWith("problémy logování: soubor logu nelze použít") }, cti(Path(export)))
+        val export = runBlocking {
+            debug.pripravExport(HlavickaExportu("1", "OS", "m", "debug", "UTC"), Path(adr, "export-logu").toString())
+        }
+        val obsahExportu = cti(Path(export))
+        val maProblem = obsahExportu.lines().any { it.startsWith("problémy logování: soubor logu nelze použít") }
+        assertTrue(maProblem, obsahExportu)
 
-        val release = Logovani.vytvor(NastaveniLogu(misto.toString(), ladiciBuild = false), { error("release") }, TestHodiny())
+        val nastaveniRelease = NastaveniLogu(misto.toString(), ladiciBuild = false)
+        val release = Logovani.vytvor(nastaveniRelease, { error("release") }, TestHodiny())
         assertEquals(0, release.writery.size)
         release.logger.e { "nikam" }
         release.zavri()

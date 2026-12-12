@@ -5,6 +5,9 @@ package cz.ok3nko.pokladna.core.log
  * milisekundy (`2026-12-12T09:15:30.123Z`), název exportu kompaktní tvar (`20261212T091530Z`).
  * Převod dnů ↔ kalendářní datum podle algoritmu H. Hinnanta (proleptický gregoriánský kalendář).
  */
+// Magická čísla jsou konstanty kalendářního algoritmu (Hinnant) a pevné šířky polí formátu;
+// pojmenování by čitelnost zhoršilo.
+@Suppress("MagicNumber")
 internal object UtcCas {
     private const val S_DEN = 86_400L
 
@@ -35,20 +38,30 @@ internal object UtcCas {
 
     /** Opak [kompaktni] i [kompaktniMs] (epoch s, milisekundy se zahodí); `null`, pokud text tvar nemá. */
     fun zKompaktniho(text: String): Long? {
-        val delka = text.length
-        if ((delka != 16 && delka != 19) || text[8] != 'T' || text[delka - 1] != 'Z') return null
-        if (delka == 19 && !text.substring(15, 18).all { it in '0'..'9' }) return null
+        if (!maTvarKompaktniho(text)) return null
         val cislice = text.substring(0, 8) + text.substring(9, 15)
-        if (!cislice.all { it in '0'..'9' }) return null
         val rok = cislice.substring(0, 4).toInt()
         val mesic = cislice.substring(4, 6).toInt()
         val den = cislice.substring(6, 8).toInt()
         val hod = cislice.substring(8, 10).toInt()
         val min = cislice.substring(10, 12).toInt()
         val sek = cislice.substring(12, 14).toInt()
-        if (mesic !in 1..12 || den !in 1..31 || hod > 23 || min > 59 || sek > 59) return null
-        return dnyOdEpochy(rok.toLong(), mesic, den) * S_DEN + hod * 3600L + min * 60L + sek
+        val platne = mesic in 1..12 && den in 1..31 && jeCas(hod, min, sek)
+        return if (platne) dnyOdEpochy(rok.toLong(), mesic, den) * S_DEN + hod * 3600L + min * 60L + sek else null
     }
+
+    private fun jeCas(hod: Int, min: Int, sek: Int) = hod <= 23 && min <= 59 && sek <= 59
+
+    /** `RRRRMMDDTHHMMSS[mmm]Z`: délka, písmena `T`/`Z` a jen číslice jinde. */
+    private fun maTvarKompaktniho(text: String): Boolean {
+        val delka = text.length
+        if (delka != 16 && delka != 19) return false
+        val pismenaOk = text[8] == 'T' && text[delka - 1] == 'Z'
+        val msOk = delka != 19 || jenCislice(text.substring(15, 18))
+        return pismenaOk && msOk && jenCislice(text.substring(0, 8) + text.substring(9, 15))
+    }
+
+    private fun jenCislice(text: String) = text.all { it in '0'..'9' }
 
     private fun StringBuilder.datumACas(epochS: Long, oddelovace: Boolean) {
         val dny = epochS.floorDiv(S_DEN)

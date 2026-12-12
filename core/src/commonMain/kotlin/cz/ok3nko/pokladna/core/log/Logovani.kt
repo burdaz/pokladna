@@ -23,6 +23,9 @@ import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.time.Clock
 
+private const val VYCHOZI_VELIKOST_SOUBORU = 512L * 1024
+private const val VYCHOZI_POCET_SOUBORU = 5
+
 /**
  * Konfigurace logu. Porovnatelná (`data class`): platformní vrstva podle ní hlídá, že se logování
  * v procesu neinicializuje dvakrát s jinými parametry.
@@ -34,8 +37,8 @@ import kotlin.time.Clock
 data class NastaveniLogu(
     val adresar: String,
     val ladiciBuild: Boolean,
-    val velikostSouboru: Long = 512L * 1024,
-    val pocetSouboru: Int = 5,
+    val velikostSouboru: Long = VYCHOZI_VELIKOST_SOUBORU,
+    val pocetSouboru: Int = VYCHOZI_POCET_SOUBORU,
 ) {
     init {
         require(velikostSouboru > 0) { "velikostSouboru musí být kladná" }
@@ -85,7 +88,8 @@ class Logovani internal constructor(
     }
 
     /** Existující soubory logu od nejstaršího po nejnovější (absolutní cesty). */
-    fun soubory(): List<String> = ExportLogu.souboryLogu(nastaveni).filter { SystemFileSystem.exists(it) }.map { it.toString() }
+    fun soubory(): List<String> =
+        ExportLogu.souboryLogu(nastaveni).filter { SystemFileSystem.exists(it) }.map { it.toString() }
 
     /**
      * Připraví soubor k odeslání: nejdřív uklidí staré exporty ([uklidExporty]), pak do
@@ -149,6 +153,8 @@ class Logovani internal constructor(
             platformniWriter: () -> LogWriter = { platformLogWriter() },
         ): Logovani = vytvor(nastaveni, platformniWriter, Clock.System)
 
+        // Obecný catch je záměrný: selhání logování (I/O, konfigurace Kermitu) nesmí shodit aplikaci.
+        @Suppress("TooGenericExceptionCaught")
         internal fun vytvor(nastaveni: NastaveniLogu, platformniWriter: () -> LogWriter, hodiny: Clock): Logovani {
             val problemy = mutableListOf<String>()
             val souborovy = try {
@@ -167,6 +173,7 @@ class Logovani internal constructor(
                 )
                 NeblokujiciLogWriter(rotacni, hodiny)
             } catch (e: Exception) {
+                // záměrně obecně: selhání logování (I/O, konfigurace Kermitu) nesmí shodit aplikaci
                 problemy += "soubor logu nelze použít (${e::class.simpleName}: ${e.message}), loguje se bez souboru"
                 null
             }

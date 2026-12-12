@@ -100,7 +100,10 @@ class RedakceTest {
 
     @Test
     fun heslaJenNaHraniciCastiIdentifikatoru() {
-        listOf("p12Heslo", "storePassword", "heslo_p12", "hesloP12", "PIN", "apiKey", "API_KEY_TOKEN", "db.password", "x.KLÍČ")
+        listOf(
+            "p12Heslo", "storePassword", "heslo_p12", "hesloP12", "PIN", "apiKey", "API_KEY_TOKEN",
+            "db.password", "x.KLÍČ",
+        )
             .forEach { assertEquals("$it=<skryto>", Redakce.redaguj("$it=tajne"), it) }
         listOf("Sleeping", "Mapping", "Bypass", "passed", "isPinned", "spinner", "typing", "PinEntryScreen.kt")
             .forEach { assertEquals("$it=1", Redakce.redaguj("$it=1"), it) }
@@ -278,9 +281,11 @@ class RedakceTest {
         val v = FsVzory.CZ00000019
         val odpovedi = listOf(
             "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\"><soapenv:Body>" +
-                "<v4:Odpoved><v4:Hlavicka bkp=\"x\" dic_popl=\"${v.eic}\"/></v4:Odpoved></soapenv:Body></soapenv:Envelope>",
+                "<v4:Odpoved><v4:Hlavicka bkp=\"x\" dic_popl=\"${v.eic}\"/></v4:Odpoved>" +
+                "</soapenv:Body></soapenv:Envelope>",
             "<env:Envelope xmlns:env=\"http://www.w3.org/2003/05/soap-envelope\"><env:Body><env:Fault>" +
-                "<env:Reason><env:Text>eic ${v.eic} cert ${v.certificateBase64}</env:Text></env:Reason></env:Fault></env:Body></env:Envelope>",
+                "<env:Reason><env:Text>eic ${v.eic} cert ${v.certificateBase64}</env:Text></env:Reason>" +
+                "</env:Fault></env:Body></env:Envelope>",
             "<SOAP-ENV:Envelope><SOAP-ENV:Body><SOAP-ENV:Fault><faultcode>SOAP-ENV:Client</faultcode>" +
                 "<faultstring>${v.eic}</faultstring></SOAP-ENV:Fault></SOAP-ENV:Body></SOAP-ENV:Envelope>",
         )
@@ -294,7 +299,8 @@ class RedakceTest {
         v.data["dic_poverujiciho"]?.let { assertFalse(it in r, "zůstalo DIČ pověřujícího") }
         assertFalse(v.signatureValue.take(20) in r, "zůstal podpis")
         assertFalse(v.certificateBase64.take(20) in r, "zůstal certifikát")
-        assertFalse(Regex("[A-Za-z0-9+/_-]{64,}").containsMatchIn(r.replace(Regex("[0-9a-fA-F-]{64,}"), "")), "zůstalo base64: $r")
+        val bezHexu = r.replace(Regex("[0-9a-fA-F-]{64,}"), "")
+        assertFalse(Regex("[A-Za-z0-9+/_-]{64,}").containsMatchIn(bezHexu), "zůstalo base64: $r")
     }
 
     private fun obalka(v: FsVzor): String {

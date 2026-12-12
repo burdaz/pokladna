@@ -67,7 +67,8 @@ class RedakceVykonTest {
     @Test
     fun nepratelskyVstupBezKatastrofalnihoNavraceni() {
         val doby = nepratelskeVstupy().mapValues { (_, v) -> nejdelsiRedakce(v) }
-        println("nejpomalejší redakce: " + doby.entries.sortedByDescending { it.value }.take(5).joinToString { "${it.key}=${it.value}" })
+        val nejpomalejsi = doby.entries.sortedByDescending { it.value }.take(5)
+        println("nejpomalejší redakce: " + nejpomalejsi.joinToString { "${it.key}=${it.value}" })
         doby.forEach { (nazev, doba) -> assertTrue(doba < 3.seconds, "$nazev: $doba") }
     }
 }

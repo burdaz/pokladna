@@ -28,6 +28,7 @@ internal object ExportLogu {
     const val PREDPONA = "pokladna-log-"
     const val PRIPONA = ".txt"
     const val MAX_STARI_S = 24L * 3600
+    private const val MAX_CIFER_PORADI = 6
 
     /** Soubory logu od nejstaršího (`pokladna-4.log`) po nejnovější (`pokladna.log`), i neexistující. */
     fun souboryLogu(n: NastaveniLogu): List<Path> = buildList {
@@ -45,13 +46,16 @@ internal object ExportLogu {
         if (!nazev.startsWith(PREDPONA) || !nazev.endsWith(pripona)) return null
         val stred = nazev.substring(PREDPONA.length, nazev.length - pripona.length)
         val pomlcka = stred.indexOf('-')
-        if (pomlcka >= 0) {
-            val poradi = stred.substring(pomlcka + 1)
-            if (poradi.isEmpty() || poradi.length > 6 || !poradi.all { it in '0'..'9' }) return null
-        }
-        return UtcCas.zKompaktniho(if (pomlcka >= 0) stred.substring(0, pomlcka) else stred)
+        val casovaCast = if (pomlcka >= 0) stred.substring(0, pomlcka) else stred
+        val poradiOk = pomlcka < 0 || jePoradi(stred.substring(pomlcka + 1))
+        return if (poradiOk) UtcCas.zKompaktniho(casovaCast) else null
     }
 
+    private fun jePoradi(poradi: String) =
+        poradi.isNotEmpty() && poradi.length <= MAX_CIFER_PORADI && poradi.all { it in '0'..'9' }
+
+    // Obecný catch je záměrný: při jakékoli chybě se smaže rozepsaný soubor a výjimka se znovu vyhodí.
+    @Suppress("TooGenericExceptionCaught")
     fun zapis(
         cilovyAdresar: Path,
         hlavicka: HlavickaExportu,

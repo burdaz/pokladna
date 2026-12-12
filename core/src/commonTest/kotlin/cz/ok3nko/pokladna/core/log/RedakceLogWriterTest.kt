@@ -24,7 +24,9 @@ class RedakceLogWriterTest {
 
     @Test
     fun vyjimkaSEmailemNaErrorRedigovanyStacktrace() {
-        w.log(Severity.Error, "selhalo pro jan@example.cz", Tagy.FRONTA, IllegalStateException("adresát jan@example.cz"))
+        w.log(
+            Severity.Error, "selhalo pro jan@example.cz", Tagy.FRONTA, IllegalStateException("adresát jan@example.cz"),
+        )
         val z = posledni()
         assertNull(z.throwable)
         assertEquals(Severity.Error, z.severity)

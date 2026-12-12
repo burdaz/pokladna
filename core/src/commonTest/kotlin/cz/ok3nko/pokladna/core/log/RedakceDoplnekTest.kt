@@ -68,7 +68,12 @@ class RedakceDoplnekTest {
     @Test
     fun zpravaJeVzdyJedenRadekBezRidicichZnaku() {
         val r = Redakce.zprava("a\u0085b c d\n e‮f⁦g\u0000h")
-        assertFalse(r.any { it == '\n' || it == '\r' || it.code in 0x80..0x9F || it.code in 0x2028..0x202E || it == '⁦' || it == '\u0000' })
+        assertFalse(
+            r.any {
+                it == '\n' || it == '\r' || it.code in 0x80..0x9F || it.code in 0x2028..0x202E ||
+                    it == '⁦' || it == '\u0000'
+            },
+        )
     }
 
     @Test
@@ -85,7 +90,8 @@ class RedakceDoplnekTest {
         val logy = Path(adr, "logs").also { SystemFileSystem.createDirectories(it) }
         zapis(
             Path(logy, "pokladna.log"),
-            "před\n<v4:Trzba a=\"CZ00000019\">\nstejný řádek\u001b[31m\nbidi ‮ konec\nuuid 03965780-6457-4842-bd80-5f919a8e11cd\n",
+            "před\n<v4:Trzba a=\"CZ00000019\">\nstejný řádek\u001b[31m\nbidi ‮ konec\n" +
+                "uuid 03965780-6457-4842-bd80-5f919a8e11cd\n",
         )
         val h = HlavickaExportu("1", "OS", "model", "release", "UTC")
         val cil = ExportLogu.zapis(
@@ -113,9 +119,12 @@ class RedakceDoplnekTest {
         val ted = Instant.fromEpochSeconds(1_797_066_930)
         val exp = Path(adr, "export-logu").also { SystemFileSystem.createDirectories(it) }
         val novy = Path(exp, ExportLogu.nazevSouboru(ted)).also { zapis(it, "n") }
-        val stary = Path(exp, ExportLogu.nazevSouboru(Instant.fromEpochSeconds(ted.epochSeconds - 100 * 3600))).also { zapis(it, "s") }
+        val stary = Path(exp, ExportLogu.nazevSouboru(Instant.fromEpochSeconds(ted.epochSeconds - 100 * 3600)))
+            .also { zapis(it, "s") }
         // špatná přípona / předpona / formát času = cizí soubory, i když jsou staré
-        val cizi = listOf("pokladna-log-20200101T000000Z.log", "log-20200101T000000Z.txt", "pokladna-log-vcera.txt", "pokladna.log")
+        val cizi = listOf(
+            "pokladna-log-20200101T000000Z.log", "log-20200101T000000Z.txt", "pokladna-log-vcera.txt", "pokladna.log",
+        )
             .map { Path(exp, it).also { p -> zapis(p, "c") } }
         ExportLogu.uklid(exp, ted)
         assertTrue(SystemFileSystem.exists(novy))

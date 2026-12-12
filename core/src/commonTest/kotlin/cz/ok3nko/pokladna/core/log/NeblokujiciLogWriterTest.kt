@@ -93,7 +93,13 @@ class NeblokujiciLogWriterTest {
             w.log(Severity.Info, "po uvolnění", "", null)
             cekej { dorucene.logs.any { it.message.endsWith("po uvolnění") } }
             val zpravy = dorucene.logs.map { it.message.substringAfter("Z ") }
-            assertEquals(listOf("Info: první", "Info: z0", "Info: z1", "Warn: (Log) zahozeno 8 zpráv logu (plná fronta)", "Info: po uvolnění"), zpravy)
+            assertEquals(
+                listOf(
+                    "Info: první", "Info: z0", "Info: z1", "Warn: (Log) zahozeno 8 zpráv logu (plná fronta)",
+                    "Info: po uvolnění",
+                ),
+                zpravy,
+            )
         } finally {
             cil.uvolni.complete(Unit)
             w.zavri()
@@ -134,7 +140,9 @@ class NeblokujiciLogWriterTest {
             cekej { dorucene.logs.any { it.message.endsWith("konec") } }
             val zpravy = dorucene.logs.map { it.message }
             val doruceno = zpravy.count { Regex("Info: v\\d+-\\d+$").containsMatchIn(it) }
-            val nahlaseno = zpravy.sumOf { Regex("zahozeno (\\d+) zpráv").find(it)?.groupValues?.get(1)?.toLong() ?: 0L }
+            val nahlaseno = zpravy.sumOf {
+                Regex("zahozeno (\\d+) zpráv").find(it)?.groupValues?.get(1)?.toLong() ?: 0L
+            }
             assertEquals((vlaken * naVlakno).toLong(), doruceno + nahlaseno, "doručeno $doruceno, nahlášeno $nahlaseno")
             assertEquals(w.zahozeneZpravy, nahlaseno)
         } finally {
@@ -153,7 +161,10 @@ class NeblokujiciLogWriterTest {
             hodiny.ms += 1_000
             w.log(Severity.Debug, "bez tagu", "", null)
             cekej { dorucene.logs.size == 2 }
-            assertEquals("2026-12-12T09:15:30.123Z Info: (Fronta) pokus OK porad_cis=2610000123", dorucene.logs[0].message)
+            assertEquals(
+                "2026-12-12T09:15:30.123Z Info: (Fronta) pokus OK porad_cis=2610000123",
+                dorucene.logs[0].message,
+            )
             assertEquals("2026-12-12T09:15:31.123Z Debug: bez tagu", dorucene.logs[1].message)
             assertEquals("", dorucene.logs[0].tag)
         } finally {

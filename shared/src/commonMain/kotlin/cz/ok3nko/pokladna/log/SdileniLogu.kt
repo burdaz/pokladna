@@ -1,3 +1,6 @@
+// Soubor patří ke sdílení logu (sdilejLog); PlatformaExportu je jen jeho pomocný typ.
+@file:Suppress("MatchingDeclarationName")
+
 package cz.ok3nko.pokladna.log
 
 import cz.ok3nko.pokladna.core.log.HlavickaExportu

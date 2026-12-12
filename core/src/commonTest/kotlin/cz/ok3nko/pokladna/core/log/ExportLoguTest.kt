@@ -73,7 +73,9 @@ class ExportLoguTest {
     fun chybejiciSouborSePreskoci() = vAdresari { adr ->
         val logy = Path(adr, "logs").also { SystemFileSystem.createDirectories(it) }
         zapis(Path(logy, "pokladna.log"), "jediný\n")
-        val cil = ExportLogu.zapis(Path(adr, "export-logu"), hlavicka, null, 0, ExportLogu.souboryLogu(nastaveni(logy)), ted)
+        val cil = ExportLogu.zapis(
+            Path(adr, "export-logu"), hlavicka, null, 0, ExportLogu.souboryLogu(nastaveni(logy)), ted,
+        )
         val obsah = cti(cil)
         assertTrue("prostředí: nezaznamenáno" in obsah)
         assertTrue("===== pokladna-2.log =====\n(soubor neexistuje)\n" in obsah)
@@ -97,7 +99,8 @@ class ExportLoguTest {
     fun uklidStarychExportu() = vAdresari { adr ->
         val exp = Path(adr, "export-logu").also { SystemFileSystem.createDirectories(it) }
         val h = 3600L
-        fun soubor(staroS: Long) = Path(exp, ExportLogu.nazevSouboru(Instant.fromEpochSeconds(ted.epochSeconds - staroS)))
+        fun soubor(staroS: Long) =
+            Path(exp, ExportLogu.nazevSouboru(Instant.fromEpochSeconds(ted.epochSeconds - staroS)))
         val s48 = soubor(48 * h).also { zapis(it, "a") }
         val s25 = soubor(25 * h).also { zapis(it, "b") }
         val s23 = soubor(23 * h).also { zapis(it, "c") }
@@ -184,15 +187,18 @@ class ExportLoguTest {
     fun pripravExportPresLogovani() = runTest {
         vAdresariS { adr ->
             val hodiny = TestHodiny()
-            val l = Logovani.vytvor(NastaveniLogu(Path(adr, "logs").toString(), ladiciBuild = false), { error("release") }, hodiny)
+            val nastaveniRelease = NastaveniLogu(Path(adr, "logs").toString(), ladiciBuild = false)
+            val l = Logovani.vytvor(nastaveniRelease, { error("release") }, hodiny)
             try {
                 l.logger.i(tag = Tagy.PRODEJ) { "prodej OK porad_cis=2610000123" }
                 cekej { ctiNeboPrazdne(Path(adr, "logs", "pokladna.log")).contains("prodej OK") }
                 // starý export (> 24 h) se při dalším exportu smaže
                 val exp = Path(adr, "export-logu")
                 SystemFileSystem.createDirectories(exp)
-                val stary = Path(exp, ExportLogu.nazevSouboru(Instant.fromEpochSeconds(hodiny.now().epochSeconds - 30 * 3600)))
-                val starsi = Path(exp, ExportLogu.nazevSouboru(Instant.fromEpochSeconds(hodiny.now().epochSeconds - 40 * 3600)))
+                val stary =
+                    Path(exp, ExportLogu.nazevSouboru(Instant.fromEpochSeconds(hodiny.now().epochSeconds - 30 * 3600)))
+                val starsi =
+                    Path(exp, ExportLogu.nazevSouboru(Instant.fromEpochSeconds(hodiny.now().epochSeconds - 40 * 3600)))
                 zapis(stary, "x")
                 zapis(starsi, "y")
 

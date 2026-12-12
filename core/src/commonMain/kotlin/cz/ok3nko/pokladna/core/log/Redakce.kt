@@ -33,8 +33,12 @@ object Redakce {
     const val UCET = "<ucet>"
     const val SKRYTO = "<skryto>"
 
-    private const val MIN_BASE64 = 64
+    internal const val MIN_BASE64 = 64
     private const val MAX_HEX = 128
+    private const val MIN_USEKU_CESTY = 3
+    private const val HEX_RADIX = 16
+    private const val SIRKA_UNICODE_ESCAPE = 4
+    private const val REZERVA_ESCAPOVANI = 16
 
     // Vlastní náhrady nesmí znovu chytit pravidlo XML (export rediguje podruhé).
     private const val NAHRADY = "xml odstraněno|pem|email|iban|eic|rc|ucet|skryto|base64 \\d+|hex \\d+"
@@ -59,7 +63,9 @@ object Redakce {
     private val reUsekCesty = Regex("[0-9A-Fa-f-]+|[A-Za-z][a-z0-9_]*(?:[A-Z][a-z0-9_]+)*")
     private val reEmail = Regex("[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\\.[A-Za-z]{2,24}")
     // kód země bez ohledu na velikost (`cz65…`), skupiny jen velkými – jinak by pohltily i další slovo
-    private val reIban = Regex("(?<![A-Za-z0-9])(?i:[A-Z]{2})\\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,4})?(?![A-Za-z0-9])")
+    private val reIban = Regex(
+        "(?<![A-Za-z0-9])(?i:[A-Z]{2})\\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,4})?(?![A-Za-z0-9])",
+    )
     private val reEic = Regex("(?i)(?<![A-Za-z0-9])CZ\\d{8,10}(?![0-9])")
     private val reRc = Regex("(?<![\\w/.-])\\d{6}/\\d{3,4}(?![\\w/])")
 
@@ -69,7 +75,7 @@ object Redakce {
 
     /** Jen pravidla redakce (bez limitů a escapování). */
     fun redaguj(text: String): String {
-        if (!potrebujeRedakci(text)) return text
+        if (!RychlaCesta.potrebujeRedakci(text)) return text
         var t = text
         t = rePem.replace(t, PEM)
         t = reXml.replace(t, XML)
@@ -79,7 +85,7 @@ object Redakce {
         t = reEic.replace(t, EIC)
         t = reRc.replace(t, RC)
         t = reUcet.replace(t, UCET)
-        t = skryjHesla(t)
+        t = SkryvaniHesel.skryj(t)
         return t
     }
 
@@ -106,18 +112,20 @@ object Redakce {
      */
     fun escapuj(text: String): String {
         if (text.none { jeRidici(it) }) return text
-        return buildString(text.length + 16) {
+        return buildString(text.length + REZERVA_ESCAPOVANI) {
             for (c in text) {
                 when {
                     !jeRidici(c) -> append(c)
                     c == '\n' -> append("\\n")
                     c == '\r' -> append("\\r")
-                    else -> append("\\u").append(c.code.toString(16).padStart(4, '0'))
+                    else -> append("\\u").append(c.code.toString(HEX_RADIX).padStart(SIRKA_UNICODE_ESCAPE, '0'))
                 }
             }
         }
     }
 
+    // Kódové body Unicode (C0/C1, oddělovače řádků, bidi) – pojmenování každého by čitelnost zhoršilo.
+    @Suppress("MagicNumber")
     private fun jeRidici(c: Char): Boolean {
         val k = c.code
         return (k < 0x20 && c != '\t') ||
@@ -151,159 +159,10 @@ object Redakce {
     private fun jeCesta(beh: String): Boolean {
         if (!beh.startsWith('/') || '+' in beh || '=' in beh) return false
         val useky = beh.split('/').filter { it.isNotEmpty() }
-        return useky.size >= 3 && useky.all { reUsekCesty.matches(it) }
+        return useky.size >= MIN_USEKU_CESTY && useky.all { reUsekCesty.matches(it) }
     }
 
     /** Malými písmeny psaný hex (gtid, otisk) není IBAN, i když tvarem vyhoví. */
     private fun jeHexMalymi(s: String): Boolean =
         s.any { it in 'a'..'f' } && s.all { it in '0'..'9' || it in 'a'..'f' || it == ' ' }
-
-    /**
-     * Hesla a tokeny: `identifikátor` + volitelně uvozovka + oddělovač + hodnota → `identifikátor=<skryto>`.
-     * Ruční lineární průchod (regex `[\w]*…[\w]*` je na dlouhých slovech kvadratický).
-     *
-     * - Identifikátor = písmena (i s diakritikou), číslice, `_`, `.`. Klíčové slovo ([KLICOVA_SLOVA],
-     *   bez ohledu na velikost i s diakritikou) musí ležet na hranici části: začíná na začátku
-     *   identifikátoru, za `_`/`.` nebo velkým písmenem; končí na konci, před `_` nebo před velkým
-     *   písmenem; a to v posledním úseku za tečkou (`db.password` ano, `PinEntryScreen.kt:12` ne).
-     *   Projde `p12Heslo`, `storePassword`, `heslo_p12`, `hesloP12`, `PIN`, `apiKey`;
-     *   neprojde `Sleeping`, `Mapping`, `Bypass`, `passed`, `isPinned`.
-     * - Oddělovač `=`, `:`, plnošířkové `＝`/`：`, i `:=` a `==`; mezery kolem přes `isWhitespace()`
-     *   (vč. NBSP), ale jen v rámci řádku.
-     * - Hodnota v uvozovkách: do uzavírací uvozovky (i přes řádky, `\x` se přeskakuje), bez ní do konce
-     *   textu. Bez uvozovek: do bílého znaku; `,` `)` `}` `]` ukončí jen před mezerou, koncem nebo
-     *   dalším uzavíracím znakem (`toString()` data class), jinak patří k hodnotě (`ab,cd`, `Pa$$)w0rd`).
-     * - Za `Bearer`/`Basic`/`Digest` se skryje i následující token (`Authorization: Bearer abc`).
-     *
-     * Známá mez: hodnota bez uvozovek s mezerou (`p12Heslo=žluťoučký kůň`) – skryje se jen první slovo.
-     */
-    private fun skryjHesla(text: String): String {
-        var vysledek: StringBuilder? = null
-        var zkopirovano = 0
-        var i = 0
-        while (i < text.length) {
-            if (!jeZnakId(text[i])) {
-                i++
-                continue
-            }
-            val zacatek = i
-            while (i < text.length && jeZnakId(text[i])) i++
-            val konecId = i
-            if (!obsahujeKlicoveSlovo(text, zacatek, konecId)) continue
-            val zacatekHodnoty = zaOddelovacem(text, konecId) ?: continue
-            val konec = konecHodnoty(text, zacatekHodnoty)
-            if (konec == zacatekHodnoty) continue // prázdná hodnota (`klíč:` na konci řádku) – není co skrýt
-            val sb = vysledek ?: StringBuilder(text.length).also { vysledek = it }
-            sb.append(text, zkopirovano, konecId).append('=').append(SKRYTO)
-            zkopirovano = konec
-            i = konec
-        }
-        val sb = vysledek ?: return text
-        sb.append(text, zkopirovano, text.length)
-        return sb.toString()
-    }
-
-    /** Klíčová slova malými písmeny; delší dřív (`password` před `pass`). */
-    private val KLICOVA_SLOVA = listOf(
-        "authorization", "passphrase", "password", "passwd", "apikey", "bearer", "cookie", "secret",
-        "heslo", "token", "pass", "klíč", "klič", "klíc", "klic", "pwd", "pin",
-    )
-    private val PREFIXY_TOKENU = setOf("bearer", "basic", "digest")
-
-    /** Jen v posledním úseku za tečkou: `db.password` ano, `PinEntryScreen.kt` (rámec stacktrace) ne. */
-    private fun obsahujeKlicoveSlovo(text: String, od: Int, doKonce: Int): Boolean {
-        var posledni = od
-        for (k in od until doKonce) if (text[k] == '.') posledni = k + 1
-        for (p in posledni until doKonce) {
-            val zacatekCasti = p == posledni || text[p - 1] == '_' || text[p].isUpperCase()
-            if (!zacatekCasti) continue
-            for (slovo in KLICOVA_SLOVA) {
-                val q = p + slovo.length
-                if (q > doKonce || !shodaBezVelikosti(text, p, slovo)) continue
-                if (q == doKonce || text[q] == '_' || text[q].isUpperCase()) return true
-            }
-        }
-        return false
-    }
-
-    private fun shodaBezVelikosti(text: String, od: Int, slovo: String): Boolean {
-        for (k in slovo.indices) if (text[od + k].lowercaseChar() != slovo[k]) return false
-        return true
-    }
-
-    /** Index začátku hodnoty za oddělovačem, nebo `null`, když za identifikátorem oddělovač není. */
-    private fun zaOddelovacem(text: String, konecId: Int): Int? {
-        var i = preskocMezery(text, konecId)
-        if (i < text.length && (text[i] == '"' || text[i] == '\'')) i = preskocMezery(text, i + 1)
-        if (i >= text.length || !jeOddelovac(text[i])) return null
-        i++
-        if (i < text.length && (text[i] == '=' || text[i] == '＝')) i++ // `:=`, `==`
-        return preskocMezery(text, i)
-    }
-
-    private fun jeOddelovac(c: Char) = c == '=' || c == ':' || c == '＝' || c == '：'
-
-    private fun jeZnakId(c: Char) = c.isLetterOrDigit() || c == '_' || c == '.'
-
-    /** Bílé znaky (i NBSP) v rámci řádku – hodnota se nehledá na dalším řádku. */
-    private fun preskocMezery(text: String, od: Int): Int {
-        var i = od
-        while (i < text.length && text[i].isWhitespace() && text[i] != '\n' && text[i] != '\r') i++
-        return i
-    }
-
-    private fun konecHodnoty(text: String, od: Int): Int {
-        if (od >= text.length) return od
-        val uvozovka = text[od]
-        if (uvozovka == '"' || uvozovka == '\'') {
-            var i = od + 1
-            while (i < text.length && text[i] != uvozovka) i += if (text[i] == '\\') 2 else 1
-            return minOf(i + 1, text.length)
-        }
-        val konec = konecSlova(text, od)
-        if (text.substring(od, konec).lowercase() !in PREFIXY_TOKENU) return konec
-        val token = preskocMezery(text, konec)
-        return if (token < text.length && !text[token].isWhitespace()) konecSlova(text, token) else konec
-    }
-
-    /** Konec hodnoty bez uvozovek: bílý znak, nebo `,)}]` před mezerou/koncem/dalším uzavíracím znakem. */
-    private fun konecSlova(text: String, od: Int): Int {
-        var i = od
-        while (i < text.length) {
-            val c = text[i]
-            if (c.isWhitespace()) break
-            if (c in UZAVIRACI) {
-                val dalsi = text.getOrNull(i + 1)
-                if (dalsi == null || dalsi.isWhitespace() || dalsi in UZAVIRACI) break
-            }
-            i++
-        }
-        return i
-    }
-
-    private const val UZAVIRACI = ",)}]"
-
-    /**
-     * Rychlá cesta: text bez `<`, `@`, `=`, `:` (i plnošířkových), `/`, `-----`, bez dvojice písmen následované
-     * číslicí (IBAN, EIČ) a bez běhu ≥ 64 znaků base64 nemůže nic z pravidel obsahovat.
-     */
-    private fun potrebujeRedakci(text: String): Boolean {
-        var beh = 0
-        for (i in text.indices) {
-            val c = text[i]
-            when (c) {
-                '<', '@', '=', ':', '/', '＝', '：' -> return true
-            }
-            if (c.isLetterOrDigit() && c.code < 0x80 || c == '+' || c == '-' || c == '_') {
-                beh++
-                if (beh >= MIN_BASE64) return true
-            } else {
-                beh = 0
-            }
-            if (c in '0'..'9' && i >= 2 && jePismenoAscii(text[i - 1]) && jePismenoAscii(text[i - 2])) return true
-        }
-        return text.contains("-----")
-    }
-
-    private fun jePismenoAscii(c: Char) = c in 'A'..'Z' || c in 'a'..'z'
 }

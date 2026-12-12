@@ -92,7 +92,8 @@ private fun pripravAdresarLogu(): Pair<String, List<String>> {
         problemy += "adresář logů nelze vyloučit ze zálohy"
     }
     fm.contentsOfDirectoryAtPath(cesta, error = null)?.forEach { nazev ->
-        if (nazev is String && nazev.endsWith(".log") && !fm.setAttributes(ochrana, ofItemAtPath = "$cesta/$nazev", error = null)) {
+        val jeLog = nazev is String && nazev.endsWith(".log")
+        if (jeLog && !fm.setAttributes(ochrana, ofItemAtPath = "$cesta/$nazev", error = null)) {
             problemy += "ochranu souboru $nazev nelze nastavit"
         }
     }
