@@ -64,6 +64,18 @@ Testovací účtenka obsahuje:
 | Mapování CP852 v `EscPos.kt` | jednorázově (Python codec cp852) | ✅ 35/35 |
 | `FsVzory.kt` = hodnoty z originálních vzorů | jednorázově | ✅ |
 
+### 4a. S2/S3 na iOS simulátoru (`SignatureIosTest`)
+
+Stav 12. 12. 2026: ✅ `./gradlew :eet:iosSimulatorArm64Test` (Xcode 27.2, simulátor iOS 27.2), `SignatureIosTest` 2/2.
+
+- `SecPKCS12Import` otevře všechny tři legacy `.p12` od CA EET (CZ00000019, CZ683555118, CZ8551015704) a EIČ z CN odpovídá názvu souboru (S2).
+- `SecKeyCreateSignature` podepíše kanonický SignedInfo každého vzoru FS **bajtově shodně** se `SignatureValue` vzoru, DigestValue sedí a certifikát = `BinarySecurityToken` vzoru (S3).
+- Podpisy vzorů se ověří veřejným klíčem ze vzoru (`SecKeyVerifySignature`) proti našemu SignedInfo.
+- Testovací `.p12` nejsou v gitu: Gradle předá cestu přes `SIMCTL_CHILD_EET_P12_DIR` jen tehdy, když `docs/zdroje/…/CAEET_Playground_2026_v1/` existuje. V CI se test přeskočí („PŘESKOČENO“).
+- Kontrola je společná s JVM testem (`commonTest/…/PodpisTestovacimP12.kt`).
+
+Na **fyzickém iPhonu** zůstává potvrzení S2/S3 přes diagnostickou obrazovku (sekce 3), protože Security.framework se na zařízení může chovat jinak než v simulátoru.
+
 Statický review KMP kódu proti zdrojům Kable 0.46.1, FileKit 0.17.1, Ktor a šablony JetBrains provedl nezávislý agent. Nalezené problémy jsou opravené:
 
 - test s virtuálním časem;
