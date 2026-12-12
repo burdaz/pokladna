@@ -11,8 +11,8 @@ compose-material3 = "1.11.0-alpha07"
 kotlin = "2.4.10"
 kotlinx-coroutines = "1.11.0"
 ktor = "3.5.1"
-kable = "0.46.1"
-filekit = "0.17.1"
+kable = "0.46.0"  # ne 0.46.1: klib postavená Kotlinem 2.5, s Kotlinem 2.4 se na iOS nenačte (docs/08)
+filekit = "0.15.0"  # ne 0.16+: vyžaduje Compose MP 1.12 (docs/08)
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
