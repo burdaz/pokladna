@@ -9,12 +9,12 @@ Souvisí s: #
 - [ ] Název PR podle Conventional Commits `typ(scope)?: popis` ([CONTRIBUTING.md](../CONTRIBUTING.md), kontroluje `pr-title`)
 - [ ] Větev `feat/`, `fix/`, `docs/`, `chore/` nebo `refactor/`
 - [ ] CI zelené (JVM + Android, iOS)
-- [ ] Lint (job `lint`) bez nových nálezů ve změněných souborech
+- [ ] Lint (job `lint`): detekt 0 nálezů (baseline), ktlint bez nových nálezů na změněných řádcích
 - [ ] Testy k nové logice (`commonTest`)
 - [ ] Lokálně spuštěné testy, které CI neumí (podpis s testovacím `.p12`, playground FS) – které:
 - [ ] Změna `EetXml` → golden testy + `tools/eet-verify/verify_template.py`
 - [ ] Změna schématu DB → migrace `.sqm` + `verifyMigrations`
-- [ ] Nová závislost → `gradle/verification-metadata.xml` + review `bezpecak`
+- [ ] Nová závislost → `gradle/verification-metadata.xml` (od jeho zavedení) + review `bezpecak`
 - [ ] Texty UI v Compose resources
 - [ ] Dokumentace (`docs/`, `CLAUDE.md`, checklist v `docs/12`) aktualizována
 - [ ] Žádná tajemství (`.p12`, hesla, keystore, `docs/zdroje/`)

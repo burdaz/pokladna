@@ -6,7 +6,6 @@
     <ID>CyclomaticComplexMethod:App.kt:@Composable fun DiagnostikaScreen</ID>
     <ID>CyclomaticComplexMethod:EetResponseParser.kt:EetResponseParser$private fun odpoved: EetResult</ID>
     <ID>CyclomaticComplexMethod:MiniXml.kt:MiniXml.Parser$private fun startTag</ID>
-    <ID>ForbiddenComment:EetResponseParser.kt:EetResponseParser$* Převod odpovědi společného technického zařízení na [EetResult] * (Popis rozhraní v1.2, kap. 3.4 a 3.5; pravidla docs/18, kap. 3). * * - `Prijato` jen s důkazem: platný POK, platné a věrohodné `dat_prij`, právě jedno `Potvrzeni`. * - `Odmitnuto` jen z jednoznačné `Chyby` s kanonickým kódem; Fault je [EetResult.SoapFault] (R28). * - Sporná nebo poškozená odpověď → [EetResult.NeplatnaOdpoved], tržba se zopakuje. * - O výsledku rozhoduje tělo, ne HTTP status (kromě 3xx). * - [parse] nikdy nevyhodí výjimku. * * TODO: ověřování podpisu potvrzení (certifikát GFŘ vydaný I.CA) – docs/02, kap. 1.1.</ID>
     <ID>FunctionNaming:MainViewController.kt:fun MainViewController</ID>
     <ID>LongMethod:App.kt:@Composable fun DiagnostikaScreen</ID>
     <ID>LongMethod:MiniXml.kt:MiniXml.Parser$private fun startTag</ID>
@@ -236,15 +235,11 @@
     <ID>ReturnCount:EetResponseParser.kt:EetResponseParser$private fun parseInner: EetResult</ID>
     <ID>ReturnCount:EetResponseParser.kt:EetResponseParser$private fun parseTest: Boolean?</ID>
     <ID>ReturnCount:EetResponseParser.kt:EetResponseParser$private fun soapFault: EetResult</ID>
-    <ID>SwallowedException:EetClient.kt:EetClient$e: TimeoutCancellationException</ID>
-    <ID>SwallowedException:EetResponseParser.kt:EetResponseParser$e: Exception</ID>
     <ID>ThrowingExceptionFromFinally:BlePrinter.kt:BlePrinter$throw e</ID>
     <ID>ThrowsCount:PredkontrolaDb.kt:PredkontrolaDb$fun proved</ID>
     <ID>TooGenericExceptionCaught:App.kt:e: Throwable</ID>
     <ID>TooGenericExceptionCaught:BlePrinter.kt:BlePrinter$e: Exception</ID>
     <ID>TooGenericExceptionCaught:DriverFactory.kt:t: Throwable</ID>
-    <ID>TooGenericExceptionCaught:EetClient.kt:EetClient$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:EetResponseParser.kt:EetResponseParser$e: Exception</ID>
     <ID>TooGenericExceptionCaught:P12Loader.android.kt:P12Loader$e: Exception</ID>
     <ID>TooGenericExceptionThrown:EetClientTest.kt:EetClientTest$throw RuntimeException("no network")</ID>
     <ID>TooManyFunctions:EscPos.kt:EscPos</ID>

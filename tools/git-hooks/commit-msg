@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # Commit-msg hook projektu Stánková pokladna: první řádek zprávy podle Conventional Commits.
 # Aktivace stejná jako u pre-commit (jednorázově v klonu): git config core.hooksPath tools/git-hooks
-# – platí ve všech worktree klonu (core.hooksPath je ve sdíleném .git/config).
+# – core.hooksPath je ve sdíleném .git/config, relativní cesta se ale vyhodnocuje vůči kořeni worktree:
+#   hook platí jen ve worktree, jejichž větev ho už obsahuje.
 # Stejný regex jako workflow .github/workflows/pr-title.yml (název PR = zpráva squash commitu).
 # Propouští zprávy, které tvoří git sám: Merge …, Revert "…", fixup!/squash!/amend! (autosquash).
 set -euo pipefail
 
 msg_file="$1"
 
-# Znak komentáře (git config core.commentChar, výchozí #); „auto“ = git volí sám, bereme #
-comment_char=$(git config --get core.commentChar 2>/dev/null || true)
+# Znak komentáře (git config core.commentString od gitu 2.45, jinak core.commentChar, výchozí #);
+# „auto“ = git volí sám, bereme #
+comment_char=$(git config --get core.commentString 2>/dev/null || git config --get core.commentChar 2>/dev/null || true)
 if [ -z "$comment_char" ] || [ "$comment_char" = "auto" ]; then
   comment_char="#"
 fi

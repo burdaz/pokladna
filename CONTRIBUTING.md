@@ -5,7 +5,7 @@ Díky za zájem. Projekt je ve vývoji: postup je v [docs/12-plan-vyvoje.md](doc
 ## Postup
 
 1. Ke změně nejdřív **issue** (chyba / návrh). U větších změn domluva předem.
-2. Práce ve **větvi** (`feat/…`, `fix/…`, `docs/…`), do `main` jen přes **pull request** se zeleným CI.
+2. Práce ve **větvi** (`feat/…`, `fix/…`, `docs/…`, `refactor/…`, `chore/…`), do `main` jen přes **pull request** se zeleným CI.
 3. Zprávy commitů podle **Conventional Commits** (viz níže).
 4. Merge je squash, takže název PR = výsledná zpráva commitu.
 
