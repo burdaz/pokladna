@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.androidMultiplatformLibrary)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.kotlinSerialization)
 }
 
 kotlin {
@@ -14,6 +15,8 @@ kotlin {
         iosArm64(),
         iosSimulatorArm64(),
     ).forEach { iosTarget ->
+        // R22: diagnostiku na iOS povoluje Platform.isDebugBinary → do release binárek nikdy
+        // "-g" ani debug build type; Archive v Xcode vždy v konfiguraci Release.
         iosTarget.binaries.framework {
             baseName = "Shared"
             isStatic = true
@@ -27,6 +30,12 @@ kotlin {
         compilerOptions {
             jvmTarget = JvmTarget.JVM_11
         }
+        // Compose resources (strings.xml) se do APK dostanou jen se zapnutými Android resources
+        androidResources {
+            enable = true
+        }
+        // commonTest i na JVM hostiteli: :shared:testAndroidHostTest
+        withHostTest {}
     }
 
     compilerOptions {
@@ -44,6 +53,12 @@ kotlin {
             implementation(libs.compose.material3)
             implementation(libs.compose.ui)
             implementation(libs.compose.uiToolingPreview)
+            implementation(libs.compose.components.resources)
+            implementation(libs.androidx.lifecycle.viewmodelCompose)
+            implementation(libs.androidx.lifecycle.runtimeCompose)
+            implementation(libs.androidx.navigation.compose)
+            implementation(libs.koin.core)
+            implementation(libs.koin.compose.viewmodel)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kable.core)
             implementation(libs.filekit.dialogs.compose)
@@ -54,8 +69,15 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.koin.test)
         }
     }
+}
+
+compose.resources {
+    packageOfResClass = "cz.ok3nko.pokladna.resources"
+    publicResClass = false
 }
 
 dependencies {

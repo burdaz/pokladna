@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Výchozí sada = čeština. Klíče anglicky snake_case s prefixem common_ / nav_ / home_. -->
+<resources>
+    <string name="common_app_name">Stánková pokladna</string>
+    <string name="nav_diagnostics">Diagnostika</string>
+</resources>

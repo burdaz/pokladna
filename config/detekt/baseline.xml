@@ -3,16 +3,16 @@
   <ManuallySuppressedIssues/>
   <CurrentIssues>
     <ID>ComplexCondition:EetResponseParser.kt:EetResponseParser$faultcodes.size &gt; 1 || faultstrings.size &gt; 1 || codes12.size &gt; 1 || values12.size &gt; 1</ID>
-    <ID>CyclomaticComplexMethod:App.kt:@Composable fun DiagnostikaScreen</ID>
+    <ID>CyclomaticComplexMethod:DiagnostikaScreen.kt:@Composable fun DiagnostikaScreen</ID>
     <ID>CyclomaticComplexMethod:EetResponseParser.kt:EetResponseParser$private fun odpoved: EetResult</ID>
     <ID>CyclomaticComplexMethod:MiniXml.kt:MiniXml.Parser$private fun startTag</ID>
     <ID>FunctionNaming:MainViewController.kt:fun MainViewController</ID>
-    <ID>LongMethod:App.kt:@Composable fun DiagnostikaScreen</ID>
+    <ID>LongMethod:DiagnostikaScreen.kt:@Composable fun DiagnostikaScreen</ID>
     <ID>LongMethod:MiniXml.kt:MiniXml.Parser$private fun startTag</ID>
     <ID>LoopWithTooManyJumpStatements:MiniXml.kt:MiniXml.Parser$while</ID>
     <ID>LoopWithTooManyJumpStatements:Ocisteni.kt:Ocisteni$while</ID>
-    <ID>MagicNumber:App.kt:384</ID>
-    <ID>MagicNumber:App.kt:60</ID>
+    <ID>MagicNumber:DiagnostikaScreen.kt:384</ID>
+    <ID>MagicNumber:DiagnostikaScreen.kt:60</ID>
     <ID>MagicNumber:BlePrinter.kt:BlePrinter$15</ID>
     <ID>MagicNumber:BlePrinter.kt:BlePrinter$500</ID>
     <ID>MagicNumber:BlePrinter.kt:BlePrinter$5_000</ID>
@@ -131,13 +131,13 @@
     <ID>MagicNumber:Sha256.kt:Sha256$7</ID>
     <ID>MagicNumber:Sha256.kt:Sha256$8</ID>
     <ID>MatchingDeclarationName:BluetoothState.kt:BluetoothStatus</ID>
-    <ID>MaxLineLength:App.kt:" (digest ${if (digestOk) "OK" else "chyba"}, podpis ${if (signatureOk) "OK" else "chyba"})"</ID>
-    <ID>MaxLineLength:App.kt:Button</ID>
-    <ID>MaxLineLength:App.kt:OutlinedButton</ID>
-    <ID>MaxLineLength:App.kt:Text("Odešle testovací tržbu 1,00 Kč. POK z playgroundu končí -ff a není platný.", style = MaterialTheme.typography.bodySmall)</ID>
-    <ID>MaxLineLength:App.kt:if (devices.isNotEmpty()) Text("Klepnutím na zařízení vytisknete testovací účtenku.", style = MaterialTheme.typography.bodySmall)</ID>
-    <ID>MaxLineLength:App.kt:say("✔ Import OK: ${loaded.subject}\n EIČ: ${loaded.eic}, platnost do: ${loaded.notAfter ?: "?"}\n úložiště: ${loaded.storage}")</ID>
-    <ID>MaxLineLength:App.kt:val client = EetClient(EetEnvironment.PLAYGROUND, cert.signer, httpClient = SharedHttp.client, timeoutMillis = 10_000)</ID>
+    <ID>MaxLineLength:DiagnostikaScreen.kt:" (digest ${if (digestOk) "OK" else "chyba"}, podpis ${if (signatureOk) "OK" else "chyba"})"</ID>
+    <ID>MaxLineLength:DiagnostikaScreen.kt:Button</ID>
+    <ID>MaxLineLength:DiagnostikaScreen.kt:OutlinedButton</ID>
+    <ID>MaxLineLength:DiagnostikaScreen.kt:Text("Odešle testovací tržbu 1,00 Kč. POK z playgroundu končí -ff a není platný.", style = MaterialTheme.typography.bodySmall)</ID>
+    <ID>MaxLineLength:DiagnostikaScreen.kt:if (devices.isNotEmpty()) Text("Klepnutím na zařízení vytisknete testovací účtenku.", style = MaterialTheme.typography.bodySmall)</ID>
+    <ID>MaxLineLength:DiagnostikaScreen.kt:say("✔ Import OK: ${loaded.subject}\n EIČ: ${loaded.eic}, platnost do: ${loaded.notAfter ?: "?"}\n úložiště: ${loaded.storage}")</ID>
+    <ID>MaxLineLength:DiagnostikaScreen.kt:val client = EetClient(EetEnvironment.PLAYGROUND, cert.signer, httpClient = SharedHttp.client, timeoutMillis = 10_000)</ID>
     <ID>MaxLineLength:BlePrinter.kt:BlePrinter$log("Služba ${s.serviceUuid}: " + s.characteristics.joinToString { "${it.characteristicUuid.toString().take(8)}[${it.properties}]" })</ID>
     <ID>MaxLineLength:EetClientOdpovedTest.kt:EetClientOdpovedTest$"&lt;faultcode&gt;soapenv:Server.Busy&lt;/faultcode&gt;&lt;faultstring&gt;Busy &amp;amp; down&lt;/faultstring&gt;&lt;/soapenv:Fault&gt;&lt;/soapenv:Body&gt;&lt;/soapenv:Envelope&gt;"</ID>
     <ID>MaxLineLength:EetClientOdpovedTest.kt:EetClientOdpovedTest$content</ID>
@@ -237,7 +237,7 @@
     <ID>ReturnCount:EetResponseParser.kt:EetResponseParser$private fun soapFault: EetResult</ID>
     <ID>ThrowingExceptionFromFinally:BlePrinter.kt:BlePrinter$throw e</ID>
     <ID>ThrowsCount:PredkontrolaDb.kt:PredkontrolaDb$fun proved</ID>
-    <ID>TooGenericExceptionCaught:App.kt:e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:DiagnostikaScreen.kt:e: Throwable</ID>
     <ID>TooGenericExceptionCaught:BlePrinter.kt:BlePrinter$e: Exception</ID>
     <ID>TooGenericExceptionCaught:DriverFactory.kt:t: Throwable</ID>
     <ID>TooGenericExceptionCaught:P12Loader.android.kt:P12Loader$e: Exception</ID>
