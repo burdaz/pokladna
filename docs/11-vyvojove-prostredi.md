@@ -177,9 +177,11 @@ tools/claude/gradle.sh :androidApp:dependencies --configuration debugRuntimeClas
 Podrobný postup, Keychain a pravidla: `21`. Release skript spouští **jen autor ve vlastním terminálu**, nikdy Claude Code ani `tools/claude/gradle.sh`; hesla se neexportují (skript je bere z Keychain).
 
 ```bash
-tools/release/check-version.sh               # verze ve výstupech = version.properties (Android, iOS)
-tools/release/build-release.sh               # podepsaný AAB + APK, ověření otisku; vyžaduje tag vX.Y.Z na HEAD
-./gradlew :androidApp:assembleRelease        # nepodepsaný release (bez údajů; tak i v CI)
+tools/release/check-version.sh               # jen version.properties a project.pbxproj
+tools/release/check-version.sh --android androidApp/build/outputs/apk/release/output-metadata.json
+tools/release/check-version.sh --ios <DerivedData>/Build/Products/Debug-iphonesimulator/Pokladna.app
+tools/release/build-release.sh               # jen autor: build/release/pokladna-X.Y.Z.aab/.apk, tag vX.Y.Z na HEAD
+./gradlew :androidApp:assembleRelease        # nepodepsaný release (bez hesel; cesta a alias nevadí; tak i v CI)
 ```
 
 ## Ostatní

@@ -24,10 +24,17 @@ Jediný zdroj pravdy je `version.properties` v kořeni repa: **jeden řádek** `
 ### check-version.sh
 
 ```bash
-tools/release/check-version.sh            # porovná verzi v sestavených výstupech s version.properties
+tools/release/check-version.sh            # jen version.properties a project.pbxproj
+tools/release/check-version.sh \
+  --android androidApp/build/outputs/apk/debug/output-metadata.json \
+  --android androidApp/build/outputs/apk/release/output-metadata.json
+tools/release/check-version.sh --ios <DerivedData>/Build/Products/Debug-iphonesimulator/Pokladna.app
 ```
 
-Android: `versionCode`/`versionName` z `build/outputs/apk/<variant>/output-metadata.json`; iOS: `plutil -extract` z `.app` (po `xcodebuild` s pevným `-derivedDataPath`); navíc kontroluje, že `project.pbxproj` neobsahuje `MARKETING_VERSION` ani `CURRENT_PROJECT_VERSION`. Negativní případy ověřeny ručně jednou (`0.1`, `0.100.0`, `01.0.0`) – chyba shodí konfiguraci.
+- Vždy: tvar `version.properties` (stejná pravidla jako Gradle) a že `project.pbxproj` neobsahuje `MARKETING_VERSION` ani `CURRENT_PROJECT_VERSION`.
+- `--android <output-metadata.json>`: `versionCode`/`versionName` z `build/outputs/apk/<varianta>/output-metadata.json`; release přesně, debug porovná prefix `X.Y.Z` (budoucí `versionNameSuffix`).
+- `--ios <.app>`: `plutil -extract` `CFBundleShortVersionString` a `CFBundleVersion` z `Info.plist` v `.app`. CI cestu k `.app` zjistí z `xcodebuild … -showBuildSettings -json` se stejnými argumenty jako Xcode build (target `iosApp`: `BUILT_PRODUCTS_DIR` + `FULL_PRODUCT_NAME`); lokálně stačí build s `-derivedDataPath <složka>` a cesta `<složka>/Build/Products/Debug-iphonesimulator/Pokladna.app`.
+- Negativní případy ověřeny ručně jednou (`0.1`, `0.100.0`, `01.0.0`, `0.0.0`, CRLF, `-beta`) – chyba shodí konfiguraci Gradlu i skript.
 
 ### Postup zvýšení verze
 
@@ -44,7 +51,7 @@ keytool -genkeypair -storetype PKCS12 -keyalg RSA -keysize 4096 -validity 10000 
 chmod 600 ~/.pokladna-signing/pokladna-release.p12
 ```
 
-- `keytool` z JDK ≥ 17. Hesla zadávat **interaktivně** (nikdy `-storepass`/`-keypass` na příkazové řádce – končí v historii a v seznamu procesů). Heslo ≥ 20 náhodných znaků ze správce hesel; PKCS12 má heslo klíče shodné s úložištěm.
+- `keytool` z JDK ≥ 17. Hesla zadávat **interaktivně** (nikdy `-storepass`/`-keypass` na příkazové řádce – končí v historii a v seznamu procesů). Heslo ≥ 20 náhodných znaků ze správce hesel, **jen tisknutelné ASCII znaky** (bez diakritiky a emoji – `security … -w` by jinak vrátil heslo hexadecimálně a podpis selže); PKCS12 má heslo klíče shodné s úložištěm.
 - Platnost 10000 dní (~2054, tj. po 22. 10. 2033, kdy Google Play vyžaduje platnost klíčů).
 - Umístění `~/.pokladna-signing/` (adresář 700, soubor 600), **mimo git repo a worktrees, mimo iCloud/Dropbox/CloudStorage**, přípona `.p12` (nebo `.jks`).
 - Zálohy (`13` #1): heslo i keystore ve správci hesel + **≥ 2 offline kopie** (např. šifrované USB na dvou místech), šifrovaný Time Machine. Ztráta = konec aktualizací mimo Play (kap. 8).
@@ -67,7 +74,7 @@ Release se sestavuje **jen lokálně** na autorově Macu, skriptem `tools/releas
 | `POKLADNA_KEYSTORE_PASSWORD` | – | heslo úložiště, **jen env** |
 | `POKLADNA_KEY_PASSWORD` | – | heslo klíče, volitelné (PKCS12 = shodné s úložištěm), **jen env** |
 
-Env má přednost před `local.properties`. **Hesla nikdy do `local.properties`** (agenti ho čtou), **nikdy přes `-P`**, `android.injected.signing.*` ani `-storepass`; v shellu je neexportovat – předává je skript z Keychain jen do prostředí jednoho příkazu.
+Env má přednost před `local.properties`. **Hesla nikdy do `local.properties`** (agenti ho čtou; klíč obsahující `password`/`passwd` nebo končící na `pw` shodí konfiguraci), **nikdy přes `-P`**, `android.injected.signing.*` ani `-storepass`; v shellu je neexportovat – předává je skript z Keychain jen do prostředí jednoho příkazu. Gradle hesla z prostředí čte **jen u release úloh** (název obsahuje `release`, nebo holé `assemble`/`bundle`/`build`); u ostatních (`assembleDebug`, `signingReport` …) je ignoruje a při nastaveném env vypíše varování – do položky configuration cache se tak nedostanou.
 
 ### Keychain (jednorázově)
 
@@ -76,38 +83,42 @@ security add-generic-password -s pokladna-keystore -a "$USER" -T "" -w     # hes
 security add-generic-password -s pokladna-key -a "$USER" -T "" -w          # volitelně, jen pokud se liší
 ```
 
-`-T ""` = žádná aplikace není předem důvěryhodná, **každý přístup vyvolá dialog**. V dialogu nikdy „Always Allow“.
+`-T ""` = žádná aplikace není předem důvěryhodná, **každý přístup vyvolá dialog**. V dialogu nikdy „Always Allow“. Účet je `$USER` (jiný lze nastavit proměnnou `POKLADNA_KEYCHAIN_ACCOUNT`). Heslo jen z tisknutelných ASCII znaků (viz kap. 2).
 
 ### Co skript dělá
 
-1. Ověří čistý pracovní strom, `HEAD` = tag `v$MARKETING_VERSION` a že verze je vyšší než poslední tag `v*` (monotónnost).
-2. Načte hesla z Keychain a předá je jen do prostředí jednoho příkazu Gradlu.
-3. Spustí `bundleRelease` + `assembleRelease` s `--no-daemon --no-configuration-cache --no-build-cache -Pkotlin.compiler.execution.strategy=in-process` (bez Kotlin daemonu; bez `set -x`, `--debug`, `--scan`).
-4. Ověří podpis a otisk **APK** (`apksigner verify --print-certs`) i **AAB** (`keytool -printcert -jarfile`) proti `tools/release/cert-sha256.txt`; chyba při neshodě, nepodepsaném výstupu, debug certifikátu nebo chybějícím otisku.
-5. Prohledá `build/`, `.gradle/` a `~/.gradle/caches/build-cache-1` na heslo; nález = chyba.
-6. Vypíše SHA-256 výstupních souborů (pro GitHub Release).
+1. Vyžaduje interaktivní terminál (odmítne i běh z Claude Code, `CLAUDECODE`); najde-li běžící proces s „claude“ v příkazu, vypíše ho a chce potvrzení „ano“.
+2. Odmítne init skripty Gradlu (`$GRADLE_USER_HOME/init.d/*`, `init.gradle(.kts)`) a `javaagent`/`agentlib`/`-Xbootclasspath` v `$GRADLE_USER_HOME/gradle.properties` (výchozí `~/.gradle`).
+3. Ověří čistý pracovní strom, `HEAD` = tag `v$MARKETING_VERSION` a že verze je vyšší než poslední tag `v*` (monotónnost); ověří `tools/release/cert-sha256.txt`, keystore, `apksigner`, `keytool`, `jarsigner`.
+4. Načte hesla z Keychain a předá je jen do prostředí jednoho příkazu Gradlu (bez `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS`, `GRADLE_OPTS`, `JAVA_OPTS`).
+5. Spustí `bundleRelease` + `assembleRelease` s `--no-daemon --no-configuration-cache --no-build-cache -Pkotlin.compiler.execution.strategy=in-process` (bez Kotlin daemonu; bez `set -x`, `--debug`, `--scan`).
+6. **Vždy, i když Gradle selhal**, prohledá na heslo `build/`, `.gradle/`, `androidApp/build/`, `$GRADLE_USER_HOME/caches/build-cache-1` a `$GRADLE_USER_HOME/daemon`; nález nebo chyba grepu (např. nečitelný soubor) = chyba. `$TMPDIR` se neprohledává.
+7. Ověří podpis a otisk **APK** (`apksigner verify --print-certs`) i **AAB** (`keytool -printcert -jarfile` + `jarsigner -verify -strict`; exit 4 = neověřený řetězec u samopodepsaného klíče je přípustný) proti `tools/release/cert-sha256.txt`; chyba při neshodě, nepodepsaném výstupu, debug certifikátu nebo chybějícím otisku.
+8. Zkopíruje výstupy do `build/release/pokladna-X.Y.Z.aab` (Google Play) a `build/release/pokladna-X.Y.Z.apk` (GitHub Releases) a vypíše jejich SHA-256.
 
 ### Proč takto
 
-- Hesla předaná Gradlu skončí v (šifrované) položce configuration cache v `rootDir/.gradle`, přičemž šifrovací klíč leží v `~/.gradle` – pro agenty se stejnými právy čitelné. Proto `--no-configuration-cache`; při úplných údajích je úloha podpisu navíc `notCompatibleWithConfigurationCache`.
+- Hesla předaná Gradlu by skončila v (šifrované) položce configuration cache v `rootDir/.gradle`, přičemž šifrovací klíč leží v `~/.gradle` – pro agenty se stejnými právy čitelné. Proto `--no-configuration-cache`; Gradle navíc čte hesla jen u release úloh a při načtených heslech je `checkReleaseSigning` `notCompatibleWithConfigurationCache` (položka CC se neuloží).
 - Env předané běžícímu daemonu jinými procesy stejného uživatele je viditelné; jednorázový `--no-daemon` + Kotlin in-process to omezuje.
 
-### Chování bez údajů (`checkReleaseSigning`)
+### Chování (`checkReleaseSigning`, před `preReleaseBuild`)
 
 | Stav | Výsledek |
 |---|---|
-| všechny údaje | podepsaný release |
+| cesta + alias + heslo úložiště | podepsaný release |
 | žádné údaje | **nepodepsaný** release + varování (tak běží i CI, kap. 7) |
-| neúplné údaje, neexistující soubor | chyba |
-| keystore uvnitř repa (kterýkoli předek obsahuje `.git`, i worktree), v cloudové složce (Mobile Documents, CloudStorage, Dropbox), přípona jiná než `.p12`/`.jks` | chyba |
-| práva ≠ 600/700 | varování |
+| cesta + alias bez hesel (např. v `local.properties`) | **nepodepsaný** release + varování „hesla chybí – podepsaný release jen přes `tools/release/build-release.sh`“ |
+| heslo bez cesty nebo aliasu; cesta bez aliasu nebo naopak; `POKLADNA_KEY_PASSWORD` bez `POKLADNA_KEYSTORE_PASSWORD` | chyba |
+| neplatná cesta (ověřuje se, kdykoli je zadaná): neabsolutní (`~/` se rozvine), neexistuje, přípona jiná než `.p12`/`.jks`, uvnitř repa (kterýkoli předek obsahuje `.git`, i worktree), v cloudové složce (Mobile Documents, CloudStorage, Dropbox) | chyba |
+| keystore v `~/Documents` nebo `~/Desktop` (iCloud „Plocha a Dokumenty“); práva ≠ 600/700 | varování |
+| heslo v env u úlohy, která nesestavuje release (`assembleDebug` …) | heslo se nepoužije, varování |
 
 Podpis: AGP v2 + v3 (minSdk 31, v1 vypnuto); schémata nenastavovat, jen ověřit.
 
 ## 4 Google Play
 
 - Play App Signing; při registraci aplikace **„Use existing app signing key“ → „Export and upload a key from Java keystore“** (`13` #1).
-- Nástroj PEPK stáhnout **jen z Play Console** (nikdy z jiného zdroje); hesla zadávat interaktivně. Výstupní zip uložit do `~/.pokladna-signing/` a **po nahrání smazat** (`pepk*.zip` je v `.gitignore`).
+- Nástroj PEPK stáhnout **jen z Play Console** (nikdy z jiného zdroje); hesla zadávat interaktivně. Výstup vždy explicitně `--output="$HOME/.pokladna-signing/pepk-app-signing.zip"` (výchozí `output.zip` v aktuálním adresáři `.gitignore` nehlídá) a **po nahrání smazat**.
 - Rozhodnutí U1: **upload klíč = app signing key** (jeden keystore). Později lze upload klíč v Play resetovat a oddělit (viz kap. 7, U2).
 - Účet Google Play Console: passkey/2FA. Google drží kopii app signing key.
 - Nahrává se AAB z `build-release.sh`.
@@ -149,20 +160,21 @@ Pravidla pro C (bezpečnostní nálezy; dodržet při zavedení):
 1. `main` zelený; změnit `version.properties` (PR), sloučit; `check-version.sh` OK.
 2. Aktualizovat `docs/12` (odškrtnout, datum, commit); v lokálním `main` čistý strom.
 3. Vytvořit tag `vX.Y.Z` (lokálně); push tagu dělá autor.
-4. V terminálu autora: `tools/release/build-release.sh`; potvrdit dialogy Keychain (bez „Always Allow“).
-5. Zkontrolovat výstup skriptu: otisk shodný, SHA-256 souborů zapsat.
-6. Google Play: nahrát AAB (interní test → produkce).
-7. GitHub Release: APK + SHA-256 + otisk certifikátu.
-8. iOS: Archive → TestFlight (nový PATCH pro každý upload).
-9. Po vydání: smazat případné dočasné soubory (`pepk*.zip`), ověřit `git status` (nic z `~/.pokladna-signing`).
+4. **Během release buildu neběží žádná session Claude Code** (ani agenti v pozadí).
+5. V terminálu autora: `tools/release/build-release.sh`; potvrdit dialogy Keychain (bez „Always Allow“).
+6. Zkontrolovat výstup skriptu: otisk shodný, SHA-256 souborů zapsat.
+7. Google Play: nahrát `build/release/pokladna-X.Y.Z.aab` (interní test → produkce).
+8. GitHub Release: `build/release/pokladna-X.Y.Z.apk` + SHA-256 + otisk certifikátu.
+9. iOS: Archive → TestFlight (nový PATCH pro každý upload).
+10. Po vydání: smazat případné dočasné soubory (`pepk*.zip`), ověřit `git status` (nic z `~/.pokladna-signing`).
 
 ### Ztráta nebo kompromitace klíče
 
 | Situace | Dopad / postup |
 |---|---|
 | Ztráta keystore **bez** zálohy | Při U1 (upload = app signing key) lze upload klíč resetovat v Play (žádost přes Play Console); app signing key drží Google, aktualizace v Play pokračují. **Mimo Play** (GitHub APK) konec aktualizací stejným podpisem: uživatelé musí přeinstalovat (ztráta lokálních dat – zálohovat). |
-| Kompromitace upload klíče | Okamžitě reset upload klíče v Play Console; zvážit U2. Staré APK z GitHubu už nedoporučovat. |
-| Kompromitace app signing key (podepisuje i APK na GitHubu) | Rotace podpisu v3 (`apksigner rotate` → lineage) a v Play „upgrade key“; zveřejnit nový otisk (README, ok3nko.cz). Instalace s původním podpisem zůstanou přijaty díky lineage. |
+| Kompromitace upload klíče | Při U1 je upload klíč = app signing key, kompromitace tedy **vždy** znamená řádek níže (útočník může podepsat APK pro GitHub). Teprve po oddělení (U2) stačí reset upload klíče v Play Console. |
+| Kompromitace app signing key (podepisuje i APK na GitHubu) | Rotace podpisu v3 (`apksigner rotate` → lineage) a v Play „upgrade key“; zveřejnit nový otisk (README, ok3nko.cz) a varovat před APK z jiných zdrojů. Instalace s původním podpisem přijmou aktualizaci díky lineage; **rotace nechrání zařízení, která ještě nemají aktualizaci s lineage** – ta dál přijmou APK podepsané kompromitovaným klíčem. |
 | Podezření na únik hesla | Změnit heslo úložiště (`keytool -storepasswd`), smazat položky Keychain a vytvořit znovu, zkontrolovat zálohy. |
 
 ## 9 Doporučení mimo tento úkol
