@@ -1,0 +1,32 @@
+name: PR title
+
+# Název PR = zpráva squash commitu v main → musí odpovídat Conventional Commits (CONTRIBUTING.md).
+# Stejný regex jako hook tools/git-hooks/commit-msg. Jen pull_request (nikdy pull_request_target),
+# bez checkoutu a bez akcí třetích stran; titulek jde do skriptu jen přes env a nevypisuje se
+# (ochrana před injekcí příkazů a workflow commands „::“).
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  pr-title:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Název PR podle Conventional Commits
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          re='^(feat|fix|docs|refactor|test|chore|revert)(\([a-z0-9-]+\))?!?: .+'
+          re_revert='^Revert ".+"'
+          if [[ $TITLE =~ $re ]] || [[ $TITLE =~ $re_revert ]]; then
+            echo "Název PR odpovídá Conventional Commits."
+            exit 0
+          fi
+          echo "Název PR neodpovídá Conventional Commits: typ(scope)?: popis"
+          echo "Typy: feat, fix, docs, refactor, test, chore, revert; scope malými písmeny, nepovinný."
+          echo "Příklad: feat(eet): doslání tržeb po obnovení spojení"
+          exit 1
