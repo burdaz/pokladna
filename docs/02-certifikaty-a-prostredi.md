@@ -51,6 +51,9 @@ Vše níže je převzato z oficiálních souborů FS. Naše závěry a doporuče
 - Povinně se používá HTTP/1.1. (ROZH 2.3.2)
 - Klient musí kontrolovat platnost TLS certifikátu serveru, důvěryhodnost vydavatele a shodu jména s hostem. (ROZH 5.1)
 - Produkce: FS doporučuje při navázání spojení kontrolovat atributy TLS certifikátu, tedy důvěryhodnou CA, typ EV a produkční doménu EET. Konkrétní certifikát se může kdykoli změnit. (PR-CZ 3.2) **[naše]** Proto nepinovat leaf certifikát ani SPKI. Android neumí EV ověřit přímo; stačí standardní ověření řetězce a hostname, případně kontrola vydavatele DigiCert.
+  - **[naše]** Rozhodnuto (`19` O1 A, 12. 12. 2026): bez pinningu, bez EV kontroly (CT ani EV neověřitelné na obou platformách) a bez detekce uživatelské CA (iOS ji nerozliší, `19` kap. 4). Integritu odpovědi má dát ověření podpisu FS ve fázi 5 (brána ostrého provozu).
+  - **[naše]** ALPN 12. 12. 2026 (`openssl s_client -alpn h2,http/1.1`, `curl --http2`): PG i produkce TLSv1.3, „No ALPN negotiated“, curl na PG HTTP/1.1, PG bez `Alt-Svc`; produkce na GET neodpověděla, její `Alt-Svc` neověřen. Server `CertificateRequest` neposílá. Zopakovat před ostrým provozem.
+  - **[naše]** Revokaci TLS certifikátu serveru Android nekontroluje, iOS jen částečně.
 - **DNS:** Produkce využívá DNS balancování a DNS vrací několik IP adres. Pokladna musí používat DNS jméno, respektovat TTL a u každého nového spojení znovu dotazovat DNS. (PR-CZ 2.1) Na PG se IP adresa během provozu změní, IP v URL se nedoporučuje. (PG-CZ 2.1)
 - Produkce běží ve dvou geograficky oddělených DC SPCSS v režimu Active-Active s globálním load balancingem a globálním DNS. (PR-CZ 4.1)
 - **Port:** výslovně neuveden. Ze schématu `https://` plyne 443. **[naše]**
