@@ -1,296 +1,394 @@
 # 20 – Návrh: API odesílání EET (PR 3b `refactor/eet-odesilani`, E5)
 
-**Verze 1, 12. 12. 2026 – NÁVRH**, čeká na review (`oponent`, `bezpecak`) a schválení autorem.
+**Verze 2, 12. 12. 2026 – NÁVRH**, review proběhlo (`oponent`, `bezpecak`, `kontrolor-eet`), čeká na schválení autorem.
 
-Rozsah: nález E5 z `16` kap. 10 – `EetOdesilac.priprav`/`odesli`, mezní doba přes `withTimeoutOrNull`, typované chyby podpisu (D-f, N14), náhrada `EetClient` a úprava diagnostického spiku v `shared` (R26 B; po `feat/shared-zaklad` v `DiagnostikaScreen.kt`, kap. 7.3).
+Rozsah: nález E5 z `16` kap. 10:
 
-Staví na **PR 3a** (`18`, větev `fix/eet-odpoved`, zatím nemergnuto): `EetResult` s `httpStatus`/`transactionId`, `Nedoruceno(DuvodNedoruceni)`, `EetResponseParser.parse` nikdy nevyhodí, `Ocisteni`.
+- `EetOdesilac.priprav`/`odesli`;
+- mezní doba přes `withTimeoutOrNull`;
+- typované chyby podpisu (D-f, N14);
+- náhrada `EetClient`;
+- úprava diagnostického spiku v `shared` (R26 B; po `feat/shared-zaklad` v `DiagnostikaScreen.kt`, kap. 7.3).
+
+Staví na **PR 3a** (`18`, zatím nemergnuto): `EetResult` s `httpStatus`/`transactionId`, `Nedoruceno(DuvodNedoruceni)`, `EetResponseParser.parse` nikdy nevyhodí, `Ocisteni`, zpevněný `MiniXml`.
 
 Závazný rámec: `CLAUDE.md` (EET – pravidla), `17` kap. 3–4, `16` kap. 3.4, 5.2–5.5, 5.10, 5.11, R5, R24, R27, D-f, N14.
 
-Omezení: šablony `EetXml` beze změny; bez nových závislostí; v `eet/commonMain` žádné JVM API; `eet` neloguje.
+Omezení:
 
-Označení **[ověřit]** = tvrzení o API Ktor/Android/iOS/coroutines, které není ověřené ve zdroji nebo testem; koder ho ověří testem z kap. 6 a výsledek zapíše do PR.
+- šablony `EetXml` se nemění;
+- bez nových závislostí;
+- v `eet/commonMain` žádné JVM API;
+- `eet` neloguje.
+
+**[ověřit]** = tvrzení o API Ktor/Android/iOS/coroutines, které není ověřené ve zdroji ani testem. Koder ho ověří testem z kap. 6 a výsledek zapíše do PR.
+
+**Předpoklad 3c** = rozhraní s PR 3c (`19` v1), které session 3c předběžně potvrdila, ale autor ho neschválil. Slaďuje se s 3c (kap. 7.2).
 
 ---
 
 ## 0. Změny
 
-- **v1** (12. 12. 2026): první verze. Rozhraní s PR 3c (`19` v1) je **předpoklad, slaďuje se s 3c** (session 3c ho předběžně potvrdila, autor ho neschválil), viz kap. 7.2:
-  - výměnu dělá `posliSoap` z 3c (SaveBody u `post()` načítá celé tělo);
-  - veřejné API nepřijímá `HttpClient`, klient vlastní `eet`;
-  - spike se upravuje v `DiagnostikaScreen.kt` po `feat/shared-zaklad`.
+### v2 (review kolo 1; O = oponent, B = bezpecak, K = kontrolor-eet)
+
+- **Kontrola Dat v `priprav`** (K1, B2, O4). Data se dál nemění. Přibyly tři kontroly: předběžná délka, zpětná kanonická kontrola přes `MiniXml` a `EetValidation`. Nový druh `SESTAVENI` vede na blokaci `SYSTEMOVA` (kap. 3.1).
+- **Signer v delegátu** (O3, O4 → B). Cizí výjimka signeru vede na `PODPIS`, chyba vlastního kódu a neplatná hlavička na `SESTAVENI` (kap. 3.1, 3.3, 4.1).
+- **Zaseknutý podpis** (B1, K2): pravidla pro `core` jsou v kap. 3.4 a v kap. 8. Pomocnou funkci doporučuji v `core`, ne v `eet` (D9).
+- **Mezní doba z DB** (O1, O2): `core` povinně volá `coerceIn`. CHECK a `SESTAVENI` jdou do PR 2 hned po schválení (kap. 8 „Pro PR 2 ihned“).
+- **Výměna** (O9, K3, O8):
+  - uvnitř `withTimeoutOrNull` je jen `posliSoap`;
+  - parse a mapování běží až za ním;
+  - hotová odpověď se nezahodí;
+  - `ensureActive` je jen pojistka (kap. 3.2).
+- **Jednorázovost atomicky** (B8, O10), stáří zprávy max. 60 s (B10, K8), `require(https)` v `init` (B12).
+- **Prostředí** (B3, O11): D2 je přejmenované. `ktorEetOdesilacFactory(povolena)` je jediné veřejné API odesílače. `EetPriprava` je jen pro testy. Prostředí certifikátu řeší PR 4.
+- **Síť** (B4, O16): `defaultHttpClient()` → `internal`, `api(ktor)` → `implementation`.
+- **Texty chyb sítě** (B7, B11): `message` jen z povoleného seznamu typů, u Darwinu doména a kód `NSError`, `puvod` maskou.
+- **Android** (B5, O13): `@RequiresApi(33) private object`, `LinkageError`, `klicNeexistuje`, opravené zdůvodnění.
+- **iOS** (B6): fakt „chráněná data nedostupná“; pravidlo pro PR 4, že `KLIC_CHYBI` nic nemaže.
+- **`TrzbaHlavicka.opakovani`** (B9, O14): parametr `overeni` je povinný.
+- **Testy** (O5, O6, O15, K7): testovací `TimeSource`, produkční OkHttp, `.p12` přes novou cestu, hranice 12 kB.
+- **Nové otázky:** O9 (12 288 vs. 12 000 B), O10 (zaseknutý podpis), O11 (`opakovani`), O12 (spike v release), O13 (brána B-2, předpoklad 3c). Rozšířená O6.
+- **Spike** (O7, K9, B13): Data si serializuje sám, v release jen `overeni=true`, brána releasu (kap. 7.3, 8).
+- **Sjednocení s 3c `19` v2:**
+  - `posliSoap(prostredi, ByteArray)` s tělem one-shot;
+  - 3xx → `Telo("")` → `REDIRECT` z parseru;
+  - `transactionId` ≤ 128 od 3c;
+  - `vymena` v interním konstruktoru pro `posliSoapNa` v testech (bez interceptoru);
+  - IAE i ISE propadnou;
+  - brána B-2 (O13);
+  - `internal` u `defaultHttpClient` mění 3b v `expect` i `actual`.
+- **Drobnosti:**
+  - `@Throws` (O16);
+  - `PRERUSENO` během podpisu jako úkol PR 6 (K4);
+  - `dat_odesl` (K6);
+  - grep v CI (B14);
+  - tělo jako `ByteArray` (O12, přijato v 3c).
+
+### v1
+
+První verze. Obsahovala rozhraní s 3c (`posliSoap`, klient vlastní `eet`) a spike v `DiagnostikaScreen.kt`.
 
 ---
 
 ## 1. Cíl a rozsah
 
-Cíl: `core` dostane jediné, typované a otestované rozhraní pro jeden pokus o odeslání:
+`core` dostane jediné typované rozhraní pro jeden pokus o odeslání:
 
-1. **`priprav`** podepíše zprávu až těsně před odesláním (nikdy ve frontě). Uložený `<v4:Data>` vloží bajtově beze změny, zkontroluje 12 kB a vrátí sealed výsledek. Nikdy nevyhodí výjimku.
-2. **`odesli`** odešle zprávu do prostředí, ke kterému je vázaná, s mezní dobou `timeoutMs ≥ 2000` (§ 19). Vrátí `EetResult` + metadata. Vyhodí jen `CancellationException` (vnější zrušení) a porušení předpokladů (`IllegalArgumentException`, chyba programu).
-3. Chyby podpisu jsou typované. „Klíč dočasně nedostupný“ vzniká **jen** z iOS `errSecInteractionNotAllowed` (−25308) a Android `isTransientFailure()` na API 33+ (D-f).
+1. **`priprav`** zkontroluje vstup a podepíše zprávu až těsně před odesláním. Uložený `<v4:Data>` vloží bajtově beze změny, zkontroluje 12 kB a vrátí sealed výsledek. Nikdy nevyhodí výjimku.
+2. **`odesli`** pošle zprávu do prostředí, ke kterému je vázaná, s mezní dobou 2–20 s (§ 19). Vyhodí jen `CancellationException` (vnější zrušení) a `IllegalArgumentException` (chyba programu).
+3. **Chyby podpisu jsou typované.** Druh „klíč dočasně nedostupný“ vznikne jen v těchto případech (D-f):
+   - iOS −25308;
+   - iOS „chráněná data nedostupná“;
+   - Android `isTransientFailure()` na API 33+.
 
 **Mimo rozsah:**
 
 | Co | Kam |
 |---|---|
-| konfigurace enginu, `followRedirects(false)`, `retryOnConnectionFailure(false)`, timeouty enginu, limit těla 64 kB | 3c (`19`) |
-| aliasy klíčů, `containsAlias`, ukládání klíče do Keychain/AndroidKeyStore pod aliasem, opakovaný import | PR 4 (E7, E9, N13) |
-| fronta, `Klasifikace`, `DuvodPokusu`, blokace, plánování | PR 6 (`core`) |
-| validace oblasti Data | `core` T1 a obnova (`16` kap. 5.4, 6.6.2); `priprav` Data jen vkládá |
+| engine, redirect, retry, timeouty enginu, limit těla, `posliSoap` | 3c (`19`) |
+| aliasy klíčů, Keychain a AndroidKeyStore pod aliasem, opakovaný import, prostředí certifikátu v signeru | PR 4 (E7, E9, N13, N-4) |
+| fronta, `Klasifikace`, `DuvodPokusu`, blokace, limit podpisu (kap. 3.4) | PR 6 (`core`) |
+| validace Dat při vzniku tržby a obnově | `core` T1, `16` kap. 6.6.2. `priprav` kontroluje znovu jako obranu do hloubky. |
 | ověření podpisu odpovědi FS | fáze 5 |
 
 ---
 
 ## 2. Typy a signatury
 
-Balíček **`cz.ok3nko.eet.odesilani`** (`eet/commonMain`). `core` závisí na `eet` (`api(project(":eet"))`), takže rozhraní vidí. Implementace je v `eet`, `shared` dodá jen `HttpClient` (kap. 3.5).
+Balíček **`cz.ok3nko.eet.odesilani`** (`eet/commonMain`). `core` má `api(project(":eet"))`.
 
 ```kotlin
 /** Jeden odesílač = jedno prostředí. Endpoint výhradně z [prostredi]. Bezstavový, vláknově bezpečný. */
 interface EetOdesilac {
     val prostredi: EetEnvironment
 
-    /**
-     * Sestaví a podepíše zprávu. BLOKUJÍCÍ (AndroidKeyStore = IPC), nevolat z hlavního vlákna.
-     * Nikdy nevyhodí výjimku (Error propadne). [dataElement] se vloží bajtově beze změny.
-     */
+    /** BLOKUJÍCÍ (AndroidKeyStore = IPC), volat mimo Main, s limitem podle kap. 3.4.
+     *  Nikdy nevyhodí výjimku (Error propadne). [dataElement] se vloží bajtově beze změny.
+     *  Výsledek odeslat ihned, neukládat (max. 60 s, kap. 3.2). */
     fun priprav(signer: EetSigner, hlavicka: TrzbaHlavicka, dataElement: String): Priprava
 
-    /**
-     * Jedna HTTP výměna s mezní dobou [timeoutMs]. Nikdy neopakuje.
-     * Vyhodí jen CancellationException (vnější zrušení) a IllegalArgumentException
-     * (timeoutMs mimo rozsah, zpráva z jiného prostředí, opakované použití zprávy).
-     */
+    /** Jedna HTTP výměna, nikdy neopakuje. Vyhodí jen CancellationException a IllegalArgumentException. */
     suspend fun odesli(zprava: PripravenaZprava, timeoutMs: Long): OdeslaniVysledek
 
     companion object {
-        const val MIN_TIMEOUT_MS = 2_000L          // § 19 ZoET
-        const val MAX_TIMEOUT_MS = MAX_MEZNI_DOBA_MS   // 20 000, konstanta z 3c transport/ (předpoklad); pojistka enginu 30 s
+        const val MIN_TIMEOUT_MS = 2_000L                 // § 19 ZoET
+        const val MAX_TIMEOUT_MS = MAX_MEZNI_DOBA_MS      // 20 000, konstanta z 3c transport/ (předpoklad 3c)
     }
 }
 
 fun interface EetOdesilacFactory { fun vytvor(prostredi: EetEnvironment): EetOdesilac }
 
-/** Výsledek přípravy (varianta B, kap. 5 D1). */
+/** Jediné veřejné API implementace. vytvor(p) pro p ∉ povolena → IAE. Množinu dodá shared podle buildu (debug nikdy PRODUKCE).
+ *  Brána B-2 (předpoklad 3c, O13): vytvor(PRODUKCE) → IAE, dokud OVERENI_PODPISU_ODPOVEDI == false. */
+fun ktorEetOdesilacFactory(povolena: Set<EetEnvironment>): EetOdesilacFactory
+
 sealed interface Priprava {
     class Ok(val zprava: PripravenaZprava) : Priprava
-    class Chyba(val druh: DruhChybyPripravy, val popis: String) : Priprava   // popis: kap. 3.3, max. 200
+    class Chyba(val druh: DruhChybyPripravy, val popis: String) : Priprava   // popis bez hodnot, max. 200
 }
+enum class DruhChybyPripravy { KLIC_DOCASNE_NEDOSTUPNY, KLIC_CHYBI, PODPIS, VELIKOST, SESTAVENI }
 
-enum class DruhChybyPripravy { KLIC_DOCASNE_NEDOSTUPNY, KLIC_CHYBI, PODPIS, VELIKOST }
-
-/**
- * Podepsaná zpráva vázaná na prostředí. Konstruktor internal: vzniká jen v [EetPriprava],
- * tedy vždy podepsaná a s kontrolou velikosti. Jednorázová (jedno uuid = jedno odeslání).
- */
+/** Podepsaná, zkontrolovaná zpráva vázaná na odesílač daného prostředí. Jednorázová. */
 class PripravenaZprava internal constructor(
     val prostredi: EetEnvironment,
     val uuidZpravy: String,
     val datOdesl: Long,
     val prvniZaslani: Boolean,
     val overeni: Boolean?,
-    internal val bytes: ByteArray,            // UTF-8 obálky = přesně to, co odejde
+    internal val bytes: ByteArray,                       // UTF-8 obálky = přesně to, co odejde
+    internal val vytvoreno: ComparableTimeMark,          // stáří max. 60 s (B10)
 ) {
+    internal val odeslana = AtomicBoolean(false)         // kotlin.concurrent.atomics, @ExperimentalAtomicApi [ověřit v 2.4]
     val velikostB: Int get() = bytes.size
-    override fun toString() = "PripravenaZprava($prostredi, $uuidZpravy, prvni=$prvniZaslani, $velikostB B)"  // bez Dat
+    override fun toString() = "PripravenaZprava($prostredi, $uuidZpravy, prvni=$prvniZaslani, $velikostB B)"   // bez Dat
 }
 
-/** = EetResult + metadata pokusu (18 kap. 8). Nahrazuje `Pokus`. */
+/** = EetResult + metadata pokusu (18 kap. 8). Nahrazuje Pokus. */
 data class OdeslaniVysledek(val result: EetResult, val durationMillis: Long, val requestBytes: Int)
 
-/** Čistá funkce přípravy (bez HTTP). Používá ji KtorEetOdesilac i fake odesílače v testech core. */
+/** Čistá příprava bez HTTP. JEN pro fake odesílače a testy; produkce volá EetOdesilac.priprav. */
 object EetPriprava {
     fun priprav(prostredi: EetEnvironment, signer: EetSigner, hlavicka: TrzbaHlavicka, dataElement: String): Priprava
+    internal fun priprav(…, cas: TimeSource.WithComparableMarks): Priprava   // testy
 }
 
-/** Veřejné API nepřijímá HttpClient (dohoda s 3c, kap. 3.5). */
-fun ktorEetOdesilac(prostredi: EetEnvironment): EetOdesilac       // klient = sdílený eetHttpClient
-fun ktorEetOdesilacFactory(): EetOdesilacFactory
-
-// internal:
+// internal
 internal val eetHttpClient: HttpClient by lazy { defaultHttpClient() }   // jeden na proces, nezavírá se (kap. 3.5)
-internal class KtorEetOdesilac(override val prostredi: EetEnvironment, private val http: HttpClient) : EetOdesilac {
-    init { require(http.zakazanePluginy().isEmpty()) { "Zakázané pluginy HttpClient" } }   // 3c: HttpRequestRetry, HttpRedirect, HttpTimeout
+internal class KtorEetOdesilac(
+    override val prostredi: EetEnvironment,
+    private val http: HttpClient = eetHttpClient,
+    private val cas: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+    private val vymena: suspend (ByteArray) -> SurovaOdpoved = { http.posliSoap(prostredi, it) },   // testy: posliSoapNa(url, …)
+) : EetOdesilac {
+    init {
+        require(prostredi.endpoint.startsWith("https://"))                     // B12 (https vynucuje i 3c)
+        require(prostredi != PRODUKCE || OVERENI_PODPISU_ODPOVEDI)              // brána B-2 (O13)
+        require(http.zakazanePluginy().isEmpty())     // 3c: Retry, Redirect, Timeout, Cookies, Cache, DefaultRequest
+    }
 }
 ```
 
 Podpis (`cz.ok3nko.eet.crypto`):
 
 ```kotlin
+interface EetSigner {
+    val certificateDer: ByteArray
+    @Throws(EetPodpisException::class) fun sign(data: ByteArray): ByteArray   // jen EetPodpisException, blokující
+}
 enum class DruhChybyPodpisu { KLIC_DOCASNE_NEDOSTUPNY, KLIC_CHYBI, PODPIS }
-
-/** Jediná výjimka, kterou smí vyhodit EetSigner.sign (kontrakt v KDoc EetSigner). Bez cause. */
 class EetPodpisException(
     val druh: DruhChybyPodpisu,
-    val platformniKod: Long?,       // OSStatus (iOS), KeyStoreException.numericErrorCode (Android 33+)
-    val puvod: String,              // simpleName řetězce příčin, max. 3 úrovně, např. "SignatureException<KeyStoreException"
-) : Exception("Podpis: $druh, kód ${platformniKod ?: "-"}, $puvod")
+    val platformniKod: Long?,        // OSStatus (iOS), numericErrorCode (Android 33+)
+    val puvod: String,               // simpleName řetězce příčin (max. 3), maska [A-Za-z0-9_$<.]{0,120}
+) : Exception("Podpis: $druh, kód ${platformniKod ?: "-"}, $puvod")          // bez cause
 
-/** Čistá klasifikace (commonMain, testovatelná na JVM i iOS); platformy jen dodají fakta. */
 internal object KlasifikacePodpisu {
-    fun android(sdkInt: Int, keystore: KeystoreFakta?, klicNenalezen: Boolean): DruhChybyPodpisu
-    fun ios(osStatus: Long?): DruhChybyPodpisu
+    fun android(sdkInt: Int, fakta: KeystoreFakta?, klicNenalezen: Boolean): DruhChybyPodpisu
+    fun ios(osStatus: Long?, chranenaDataNedostupna: Boolean?): DruhChybyPodpisu
 }
-internal class KeystoreFakta(val transient: Boolean, val numericCode: Int)
+internal class KeystoreFakta(val transient: Boolean, val klicNeexistuje: Boolean)
 ```
 
-Ostatní změny typů:
+Ostatní změny:
 
 | Typ | Změna |
 |---|---|
-| `EetClient`, `Pokus` | **odstranit** (kap. 5 D3) |
-| `expect fun defaultHttpClient()`, `expect fun epochSecondsNow()` | přesun z `EetClient.kt` do nového `eet/commonMain/.../Platform.kt`, signatury beze změny (actualy v `Platform.*.kt` patří 3c) |
-| `EetMessageBuilder` / `SignedMessage` | beze změny API (golden testy, spike sekce 2). **Odstranit `check` 12 kB** z `build` – kontrola je typovaná v `EetPriprava` |
-| `EetSigner` | jen KDoc: `sign` smí vyhodit jen `EetPodpisException`, je blokující |
-| `TrzbaHlavicka` | beze změny (`prvni`/`opakovani` zůstávají; UUID a `dat_odesl` v provozu dodává `core` z T4) |
+| `EetClient`, `Pokus`, `ktorEetOdesilac(prostredi)` | odstranit, resp. nezavádět veřejně (D3, B3) |
+| `defaultHttpClient()`, `epochSecondsNow()` | `expect` se přesune do nového `Platform.kt`. 3b v jednom kroku změní `defaultHttpClient()` v `expect` i ve všech `actual` (`Platform.*.kt`) na **`internal`** (B4; viditelnost musí být shodná). 3c nechává funkci veřejnou a mění jen těla actualů, kolize s 3c je triviální. |
+| `eet/build.gradle.kts` | `api(libs.ktor.client.core)` → `implementation`. Veřejné API typy Ktoru nevystavuje (`HttpClient` jen internal) [ověřit kompilací `core` a `shared`] |
+| `EetMessageBuilder` / `SignedMessage` | API beze změny (golden testy, spike). Odstranit `check` 12 kB, kontrola je typovaná v `priprav` |
+| `TrzbaHlavicka` | `prvni(now, overeni)` a `opakovani(now, overeni)` s **povinným** `overeni: Boolean?` (B9, O11) |
 
 ---
 
 ## 3. Pravidla
 
-### 3.1 `priprav` (`EetPriprava.priprav`)
+### 3.1 `priprav`
 
 ```
 priprav(prostredi, signer, h, dataElement):
+  if (dataElement.length > LIMIT_ZPRAVY_B)               → Chyba(VELIKOST, "Data > limit")        // bez parse, bez signeru
   try {
-    if (!EetValidation.UUID.matches(h.uuidZpravy)) → Chyba(PODPIS, "neplatná hlavička: uuid")   // chyba programu, O4
-    zprava = EetMessageBuilder(signer).build(EetXml.hlavickaAttributes(h), dataElement)   // náhodné MessageIds
-    bytes  = zprava.bytes
-    if (bytes.size > EetXml.MAX_MESSAGE_BYTES) → Chyba(VELIKOST, "zpráva ${bytes.size} B > 12288 B")
-    → Ok(PripravenaZprava(prostredi, h.uuidZpravy, h.datOdesl, h.prvniZaslani, h.overeni, bytes))
-  } catch (e: EetPodpisException) → Chyba(e.druh.naPripravu(), popis(e))
-    catch (e: Exception)          → Chyba(PODPIS, "sestavení: " + puvod(e))   // cizí výjimka signeru i chyba vlastního kódu
+    // kontrola vstupu (K1, B2, O4) – Data se NEMĚNÍ, jen se ověří
+    chyby = EetValidation.validate(EetXml.hlavickaAttributes(h), attrs)  // attrs z MiniXml níže
+    el = MiniXml.parse(dataElement)            // jediný kořen, lokální jméno Data, prefix v4, bez dětí a textu
+    el.attrs.keys ⊆ POVOLENE_ATRIBUTY_DAT      // eic_popl, eic_poverujiciho, povereni_vice_popl, id_jednotky,
+                                               // id_pokl, porad_cis, dat_trzby, celk_trzba, urceno_cerp_zuct, cerp_zuct
+    EetXml.dataElement(el.attrs) == dataElement   // kanonický tvar, zachytí `</v4:Trzba>`, pořadí, mezery, escapování
+    chyby.isEmpty()
+    jinak                                       → Chyba(SESTAVENI, "Data: <kategorie>; atributy: <jména>")   // bez hodnot
+    // podpis
+    z = EetMessageBuilder(ChranenySigner(signer)).build(EetXml.hlavickaAttributes(h), dataElement)
+    if (z.bytes.size > LIMIT_ZPRAVY_B)          → Chyba(VELIKOST, "zpráva ${size} B")
+    → Ok(PripravenaZprava(…, z.bytes, cas.markNow()))
+  } catch (e: EetPodpisException)             → Chyba(e.druh, popis(e))     // jen z ChranenySigner
+    catch (e: Exception)                      → Chyba(SESTAVENI, "sestavení: " + puvod(e))   // vlastní kód (MiniXml, EetXml…)
 ```
 
-- **Data beze změny:** `dataElement` se vloží do `EetXml.body` jako řetězec. Neparsuje se, nenormalizuje ani neescapuje. Opakování mění jen hlavičku (`uuid_zpravy`, `dat_odesl`, `prvni_zaslani` dodává `core` v `TrzbaHlavicka`).
-- **Podpis až zde:** fronta drží jen `data_xml`. Obálka vzniká pro každý pokus znovu (nové `MessageIds`, nový podpis aktuálním certifikátem).
-- **Velikost:** kontroluje se celá obálka v bajtech UTF-8 (`≤ 12 288`, `01` kap. 2). Hranice 12 288 projde, 12 289 → `VELIKOST`.
-- **Žádná síť, žádné korutiny:** funkce je čistá až na volání `signer` (a náhodu `MessageIds`). Proto ji fake odesílače v `core` volají s falešným signerem.
-- **Bez `Error`:** `OutOfMemoryError` apod. propadnou (nechytá se `Throwable`).
-- **`CancellationException` vzniknout nemůže** (ne-suspend). Kdyby ji cizí signer vyhodil, chytí ji `catch (e: Exception)` → `PODPIS`. To je správně, protože nejde o zrušení volající korutiny.
+- **`ChranenySigner`** (delegát) obalí `certificateDer` i `sign`. Cizí výjimka z nich se změní na `EetPodpisException(PODPIS)`. Do `catch (Exception)` se tedy dostane jen chyba vlastního kódu → `SESTAVENI`. Rozlišení nestojí na tom, že se cizí signer drží kontraktu (O3).
+- **`SESTAVENI`** = vstup nebo vlastní kód je vadný. Opakování nepomůže, proto blokace `SYSTEMOVA` (uvolní aktualizace nebo zásah). Data se nikdy neopravují (`16` kap. 1 cíl 2).
+- **`popis`** nikdy neobsahuje hodnoty (EIČ, částky, `porad_cis`). Zprávy `EetValidation` hodnotu obsahují (`'$v'`), proto se z nich bere jen jméno atributu. `MiniXml` zprávy bez vstupu má (3a).
+- **`MiniXml` API** po 3a (atributy, děti, text, prefix): **[ověřit]** při implementaci. Limity `MiniXml` (3a) a předběžná délka chrání před velkým vstupem.
+- **Data beze změny:** do `EetXml.body` jde původní řetězec `dataElement`, ne `EetXml.dataElement(attrs)`. Zpětná shoda jen dokládá, že jsou to stejné bajty.
+- **Podpis až zde.** Pro každý pokus vznikne nová obálka (nové `MessageIds`, aktuální certifikát).
+- **Limit** `LIMIT_ZPRAVY_B` (O9, doporučeno 12 000) se kontroluje na celé obálce v bajtech UTF-8.
+- Nechytá se `Throwable` (`Error` propadne). `CancellationException` nevzniká (ne-suspend).
 
-### 3.2 `odesli` (`KtorEetOdesilac`)
+### 3.2 `odesli`
 
 ```kotlin
 override suspend fun odesli(zprava: PripravenaZprava, timeoutMs: Long): OdeslaniVysledek {
-    require(zprava.prostredi == prostredi) { "Zpráva je pro jiné prostředí" }            // bez dat ve zprávě
-    require(timeoutMs in MIN_TIMEOUT_MS..MAX_TIMEOUT_MS) { "Mezní doba mimo 2–20 s (§ 19 ZoET)" }
-    zprava.oznacOdeslanou()                                                               // jednorázová, jinak IAE
-    val mark = TimeSource.Monotonic.markNow()
-    val r: EetResult = withTimeoutOrNull(timeoutMs) { vymena(zprava) }   // blok vrací EetResult (NE-null)
-        ?: Nedoruceno(TIMEOUT, "Překročena mezní doba odezvy $timeoutMs ms", httpStatus = null, transactionId = null)
+    require(zprava.prostredi == prostredi)                                   // nejdřív prostředí (B8)
+    require(timeoutMs in MIN_TIMEOUT_MS..MAX_TIMEOUT_MS)
+    require(zprava.vytvoreno.elapsedNow() <= 60.seconds)                     // B10, K8: neukládat
+    require(zprava.odeslana.compareAndSet(false, true))                      // jednorázová, atomicky (B8, O10)
+    val mark = cas.markNow()
+    var hotovo: SurovaOdpoved? = null
+    val blok: Vymena? = withTimeoutOrNull(timeoutMs) {                       // uvnitř JEN posliSoap (O9, K3)
+        try {
+            Vymena.Odpoved(vymena(zprava.bytes).also { hotovo = it })   // = http.posliSoap(prostredi, bytes), ne-null
+        } catch (e: IllegalArgumentException) { throw e }                     // chyba programu, ne SIT (B12)
+          catch (e: IllegalStateException) { throw e }                        // brána B-2 z posliSoap, chyba programu
+          catch (e: Exception) {
+            currentCoroutineContext().ensureActive()                          // pojistka (O-5)
+            Vymena.Vyjimka(e)
+        }
+    }
+    val r = when {
+        blok is Vymena.Odpoved -> mapuj(blok.o)
+        blok is Vymena.Vyjimka -> Nedoruceno(SIT, popisSite(blok.e), null, null)
+        hotovo != null         -> mapuj(hotovo!!)      // odpověď dorazila, timeout jen předběhl návrat → nezahodit (O8)
+        else                   -> Nedoruceno(TIMEOUT, "Překročena mezní doba odezvy $timeoutMs ms", null, null)
+    }
     return OdeslaniVysledek(r, mark.elapsedNow().inWholeMilliseconds, zprava.velikostB)
 }
 
-private suspend fun vymena(z: PripravenaZprava): EetResult = try {
-    // posliSoap = 3c (transport/EetTransport.kt): preparePost().execute { readRemaining(max+1) },
-    // SOAPAction, text/xml; charset=utf-8; předpoklad, slaďuje se s 3c
-    when (val o = http.posliSoap(prostredi.endpoint, z.bytes /* nebo xml: String, slaďuje se */)) {
-        is SurovaOdpoved.Telo -> EetResponseParser.parse(o.status, o.text, o.transactionId)   // parser čistí txId (3a)
-        is SurovaOdpoved.PrilisVelke -> Nedoruceno(TELO_PRILIS_VELKE, "tělo > 64 kB", o.status, Ocisteni.id(o.transactionId))
-        is SurovaOdpoved.NeplatneKodovani -> Nedoruceno(NENI_XML, "neplatné kódování těla", o.status, Ocisteni.id(o.transactionId))
-    }
-} catch (e: Exception) {
-    currentCoroutineContext().ensureActive()   // náš timeout i vnější zrušení propadnou jako CancellationException
-    Nedoruceno(SIT, popisVyjimky(e), httpStatus = null, transactionId = null)   // vč. „zbloudilé“ CancellationException z Ktoru
+private fun mapuj(o: SurovaOdpoved): EetResult = when (o) {                  // MIMO mezní dobu; parse je omezený (3a)
+    is SurovaOdpoved.Telo -> EetResponseParser.parse(o.status, o.text, o.transactionId)   // 3xx: Telo("") → parser vrátí REDIRECT (3a)
+    is SurovaOdpoved.PrilisVelke -> Nedoruceno(TELO_PRILIS_VELKE, "tělo > 64 kB", o.status, Ocisteni.id(o.transactionId))
+    is SurovaOdpoved.NeplatneKodovani -> Nedoruceno(NENI_XML, "neplatné kódování těla", o.status, Ocisteni.id(o.transactionId))
 }
 ```
 
-Předpoklad (slaďuje se s 3c, `19`): 3c dodá v `transport/` funkci `internal suspend fun HttpClient.posliSoap(url, xml, maxBajtu = 65_536): SurovaOdpoved`, sealed `SurovaOdpoved` (`Telo`/`PrilisVelke`/`NeplatneKodovani`, každá s `status`, surovým `transactionId` a `verze`), `MAX_MEZNI_DOBA_MS = 20_000`, `zakazanePluginy()` a `HttpClientConfig.eetZaklad()` (`followRedirects = false`, `expectSuccess = false`). 3b je jen použije, do `transport/`, `Platform.*.kt` ani `defaultHttpClient()` nesahá. Důvod: plugin SaveBody v Ktor 3.5.1 u `post()` načte celé tělo dřív, než ho volající dostane, takže účinný limit je jen v `execute { }`.
+**Předpoklad 3c** (`19` v2, balíček `cz.ok3nko.eet.transport`):
 
-Pravidla a důvody:
+- `internal suspend fun HttpClient.posliSoap(prostredi: EetEnvironment, telo: ByteArray, maxBajtu: Int = MAX_TELO_BAJTU): SurovaOdpoved`:
+  - URL, `https` a host bere z výčtu;
+  - tělo posílá jako one-shot, takže OkHttp nezopakuje POST (např. 503 + `Retry-After: 0`);
+  - čte přes `execute { }` s limitem, protože SaveBody v Ktor 3.5.1 u `post()` načte celé tělo do paměti.
+- `posliSoapNa(url: Url, …)` slouží jen testům.
+- `SurovaOdpoved` (sealed) má varianty `Telo(text)`, `PrilisVelke`, `NeplatneKodovani`. Každá nese `status`, `transactionId` (uříznutý na `MAX_TRANSACTION_ID = 128`, jinak surový) a `verze: String?` (na iOS `null`, 3b ji nepoužívá).
+- 3xx vrací `Telo("")` a parser 3a z toho udělá `REDIRECT`.
+- Konstanty: `MAX_TELO_BAJTU = 65_536`, `MAX_MEZNI_DOBA_MS = 20_000L`, `POJISTKA_MS = 30_000L` (test `POJISTKA_MS > MAX`), `OVERENI_PODPISU_ODPOVEDI = false`.
+- Pomocné funkce: `HttpClientConfig<*>.eetZaklad()`, `HttpClient.zakazanePluginy()`.
+- **Brána B-2:** `posliSoap` vyhodí `IllegalStateException` pro `PRODUKCE`, dokud platí `OVERENI_PODPISU_ODPOVEDI == false`. 3b odmítne `PRODUKCE` už při vytvoření odesílače (O13).
 
 | # | Pravidlo | Důvod |
 |---|---|---|
-| O-1 | `require(timeoutMs ≥ 2000)` v `odesli`, ne v konstruktoru | § 19; timeout se liší pro první pokus a opakování (R5) |
-| O-2 | `withTimeoutOrNull` obaluje **celou** výměnu: DNS, TCP, TLS, odeslání, hlavičky, čtení těla i parse | mezní doba = odezva na odeslanou zprávu. Připojení se počítá dovnitř, což je konzervativní. Parse je lineární a omezený (`18` kap. 8). |
-| O-3 | **Podpis není v mezní době** | `priprav` běží před `odesli`; `durationMillis` měří jen `odesli` |
-| O-4 | Blok `withTimeoutOrNull` má typ `EetResult` (ne-null) | **Past:** kdyby blok vracel `null`, splynul by s timeoutem. Každá varianta `SurovaOdpoved` se mapuje **uvnitř** bloku. Typ hlídá kompilátor. |
-| O-5 | `try/catch` je **uvnitř** bloku a začíná `ensureActive()` | **Past:** když engine po zrušení timeoutem vyhodí ne-cancellation výjimku (OkHttp `IOException("Canceled")`, Darwin `NSURLErrorCancelled`) [ověřit], `withTimeoutOrNull` ji vyhodí místo `null`. Job preferuje první výjimku, která není `CancellationException` [ověřit testem]. `ensureActive()` v zrušeném bloku vyhodí `TimeoutCancellationException` naší mezní doby, ze které je `null` → `TIMEOUT`. |
-| O-6 | **Vnější zrušení (T9) vždy propadne** | `ensureActive()` vyhodí `CancellationException` vnějšího jobu (i `TimeoutCancellationException` vnějšího `withTimeout` z `core`/BG tasku). `withTimeoutOrNull` ji nepřevede na `null`, protože nepatří jeho korutině. Tím se odstraňuje vada E5 (zachycení `TimeoutCancellationException`). |
-| O-7 | `CancellationException` z Ktoru při **aktivní** korutině → `SIT` | Neznamená zrušení volajícího. Kdyby se znovu vyhodila, tiše by ukončila pokus jako `PRERUSENO`. |
-| O-8 | Timeout naší mezní doby → `TIMEOUT`. Timeout enginu (OkHttp `SocketTimeoutException`, Darwin `NSURLErrorTimedOut`, případně `HttpRequestTimeoutException`, který je v Ktor 3 `IOException` [ověřit]) → `SIT` s `simpleName` v popisu | Dohoda s 3c: pojistka enginu > `MAX_TIMEOUT_MS`, bez pluginu `HttpTimeout`. Pro `core` je to stejné (`NEDORUCENO`, globální backoff). |
-| O-9 | Nikdy jiná výjimka. Chytá se `Exception`, ne `Throwable` | `Error` propadne. `parse` nevyhodí (3a). |
-| O-10 | `TIMEOUT` a `SIT` mají `httpStatus = null`, `transactionId = null`. Varianty `SurovaOdpoved` nesou status a txId, které 3b u variant bez parseru očistí přes `Ocisteni.id` | `posliSoap` je atomická, mezistav (hlavičky bez těla) 3b nevidí. Zjednodušení proti `18` kap. 2 je přijatelné. |
-| O-11 | Tělo požadavku = `PripravenaZprava.bytes`, `requestBytes = bytes.size` | Jedno kódování, velikost odpovídá kontrole 12 kB. Pokud `posliSoap` přijme `String`, `requestBytes` = délka UTF-8 téhož řetězce (slaďuje se). |
-| O-12 | Výměna jen přes `posliSoap` (3c) | Limit těla je účinný jen uvnitř `execute { }` (SaveBody), viz předpoklad výše |
-| O-13 | Klient vždy s `eetZaklad()` (`expectSuccess = false`, `followRedirects = false`) a kontrolou `zakazanePluginy()` v `init` | Klient s `expectSuccess = true` by u 4xx/5xx ztratil tělo (`Fault`, `Chyba`) → chybné `SIT`. `Logging` detekovat nejde, hlídá ho review. |
-| O-14 | Žádné opakování, žádný retry, jeden požadavek | `17` kap. 2; transport (3c) |
-| O-15 | Endpoint jen `prostredi.endpoint`; žádný parametr URL ani override | `16` kap. 7 vrstva 3 a 8. Testy s reálným enginem předají interním konstruktorem klient s interceptorem (kap. 6.3), produkční kód override nemá. |
+| O-1 | `require` 2–20 s v `eet` zůstává; `core` povinně `coerceIn(MIN, MAX)` (kap. 8) | § 19; vadná hodnota z DB nesmí vést na výjimku ve frontě (O1) |
+| O-2 | Mezní doba pokrývá celou výměnu v `posliSoap`: DNS, TLS, odeslání, čtení těla | konzervativní |
+| O-3 | Podpis ani parse v mezní době nejsou | `priprav` je před, `mapuj` za `withTimeoutOrNull` |
+| O-4 | Blok vrací ne-null `Vymena` | `null` znamená jen timeout |
+| O-5 | `ensureActive()` v `catch` je **jen pojistka** | Pokud engine po zrušení vyhodí ne-cancellation výjimku, má z ní být `TIMEOUT`, ne `SIT`. Že to tak skutečně je, **test 6.2/6 s `MockEngine` nedokazuje**, protože Ktor může výjimku zabalit jinak [ověřit]. Skutečné chování OkHttp ověří 6.3, Darwin ručně. |
+| O-6 | Vnější zrušení (T9), včetně vnějšího `withTimeout`, vždy propadne | `withTimeoutOrNull` převede na `null` jen vlastní timeout; odstraňuje vadu E5 |
+| O-7 | Zbloudilá `CancellationException` z Ktoru při aktivní korutině → `SIT` | volající scope zůstane aktivní (test 6.2/8) |
+| O-8 | Odpověď, která doběhla, se nezahodí (`hotovo`) | timeout může přijít i po doběhnutí bloku (dokumentace `withTimeoutOrNull`) |
+| O-9 | Chytá se `Exception`. `IllegalArgumentException` i `IllegalStateException` (brána B-2) propadnou. | `Error`, chyby programu a brána se nemaskují jako `SIT` |
+| O-10 | `TIMEOUT` a `SIT` mají `httpStatus = transactionId = null`. U variant bez parseru 3b čistí `transactionId` (≤ 128 od 3c) přes `Ocisteni.id` na 64. | `posliSoap` vrací výsledek najednou |
+| O-11 | Tělo = `PripravenaZprava.bytes` (one-shot `ByteArray`), `requestBytes = bytes.size` | jedno kódování, bez opakování POST |
+| O-12 | Endpoint jen z výčtu (`posliSoap(prostredi, …)`), `https://`, bez override v produkci | `16` kap. 7. Testy použijí `posliSoapNa(url)` přes parametr `vymena` interního konstruktoru. |
 
-**Popis výjimky** (`popisVyjimky`): `simpleName` řetězce příčin (max. 3) + `message` **jen nejvnější výjimky**, přes `Ocisteni.text(…, LIMIT_POPIS)`. Zprávy Ktoru a enginu obsahují nanejvýš URL a hostitele, ne tělo požadavku [ověřit].
+**Text chyby sítě** (`popisSite`, B7):
 
-**Souběh timeoutu a odpovědi:** timeout může nastat i po doběhnutí bloku, ale před návratem výsledku (dokumentace `withTimeoutOrNull`). Odpověď s POK se pak zahodí jako `TIMEOUT`. Je to přípustné, protože příští pokus dostane POK díky deduplikaci FS (`16` kap. 5.7). Riziko je uvedené v kap. 9.
+- `simpleName` řetězce příčin, max. 3, maskou `[A-Za-z0-9_$<.]{0,120}`;
+- `message` jen u typů z povoleného seznamu (`UnknownHostException`, `ConnectException`, `NoRouteToHostException`, `SocketTimeoutException`; rozhoduje `simpleName`);
+- Darwin (`DarwinHttpRequestException`): jen doména a kód `NSError` (malý `expect`/`actual` v `iosMain`) [ověřit pole `origin`];
+- jinak jen `simpleName`;
+- vše přes `Ocisteni.text(…, 200)`.
 
-### 3.3 Chyby podpisu a texty
+### 3.3 Chyby podpisu
 
-**Kde se mapuje:** v actual implementacích `EetSigner` (dnes v `P12Loader.{android,ios,jvm}.kt`). Tělo `sign()` se zabalí:
+Mapují se v actual signerech (`P12Loader.*`, jen tělo `sign()`). Fakta z platformy sbírají nové soubory `PodpisChyby.{android,ios}.kt`, rozhoduje čistá `KlasifikacePodpisu`. Úplně oddělit od E9 to nejde, protože podepisovače žijí v `P12Loader`. PR 4 převezme `chybaPodpisu*`.
 
-```kotlin
-override fun sign(data: ByteArray): ByteArray = try { /* stávající kód */ }
-    catch (e: EetPodpisException) { throw e }
-    catch (e: Exception) { throw chybaPodpisuAndroid(e) }   // resp. chybaPodpisuIos / Jvm
-```
-
-Fakta z platformy vytahují nové soubory `PodpisChyby.android.kt` / `PodpisChyby.ios.kt`. Rozhoduje čistá `KlasifikacePodpisu` v `commonMain`. Zásah do `P12Loader.*` je tím jen pár řádků v `sign()`, takže PR 4 (E9), který `P12Loader` přepíše na aliasy, převezme `chybaPodpisu*` beze změny. Úplně oddělit od E9 to nejde: podepisovače dnes žijí v `P12Loader.*`. Jiné místo pro mapování zatím neexistuje.
-
-**Android** (`chybaPodpisuAndroid`):
+**Android:**
 
 ```
-fakta:
-  klicNenalezen = getKey(alias) == null                     // dnes NPE z „null as PrivateKey“ → explicitní kontrola
-  ks = první android.security.KeyStoreException v řetězci cause (max. 8 úrovní, ochrana proti cyklu)
-       – POUZE když Build.VERSION.SDK_INT >= 33, v metodě @RequiresApi(33)
-       – na 31–32 se na třídu vůbec nesahá (NoClassDefFoundError při instanceof [ověřit]; lint NewApi)
-  KeystoreFakta(ks.isTransientFailure, ks.numericErrorCode)
+sign():
+  k = try { aks.getKey(alias, null) } catch (e: Exception) { throw chybaPodpisuAndroid(e) }
+      ?: throw EetPodpisException(KLIC_CHYBI, null, "getKey=null")
+  try { Signature…sign() } catch (e: Exception) { throw chybaPodpisuAndroid(e) }
+
+fakta (jen SDK_INT >= 33):
+  @RequiresApi(33) private object Api33 {
+    fun fakta(e: Throwable): KeystoreFakta? =
+      první android.security.KeyStoreException v cause (max. 8, ochrana proti cyklu)
+      → KeystoreFakta(isTransientFailure, numericErrorCode == ERROR_KEY_DOES_NOT_EXIST)
+  }
+  try { Api33.fakta(e) } catch (e: LinkageError) { null }      // pak PODPIS
+
 KlasifikacePodpisu.android(sdk, fakta, klicNenalezen):
-  klicNenalezen || fakta?.numericCode == 6 (ERROR_KEY_DOES_NOT_EXIST) → KLIC_CHYBI
-  sdk >= 33 && fakta?.transient == true                               → KLIC_DOCASNE_NEDOSTUPNY
-  jinak (vč. requiresUserAuthentication, API 31–32)                    → PODPIS
+  klicNenalezen || fakta?.klicNeexistuje == true → KLIC_CHYBI
+  sdk >= 33 && fakta?.transient == true          → KLIC_DOCASNE_NEDOSTUPNY
+  jinak (vč. requiresUserAuthentication, 31–32)  → PODPIS
 ```
 
-`android.security.KeyStoreException` (API 33) má `isTransientFailure()`, `getNumericErrorCode()`, `requiresUserAuthentication()` a `getRetryPolicy()` (ověřeno v referenci Android). Že ji `Signature.initSign/sign` a `KeyStore.getKey` nesou jako `cause` (`InvalidKeyException`, `SignatureException`, `ProviderException`, `UnrecoverableKeyException`), je **[ověřit]** na zařízení s API 33+. `requiresUserAuthentication` → `PODPIS`, ne dočasně: klíč nikdy nemá `setUserAuthenticationRequired` ani `setUnlockedDeviceRequired` (`16` kap. 5.10), takže tento stav znamená vadu (O8).
+- `android.security.KeyStoreException` na API 31–32 existuje jako skrytá třída, ale veřejné metody (`isTransientFailure`, `getNumericErrorCode`) chybí. Volání by skončilo `NoSuchMethodError`. Proto platí guard podle verze, `@RequiresApi(33)`, lint `NewApi` a `catch (LinkageError)`.
+- Že `Signature` a `KeyStore.getKey` nesou výjimku jako `cause`, je [ověřit]. Ověří se S-testem na emulátoru API 31 a API 33.
+- `requiresUserAuthentication` → `PODPIS` (O8): klíč nikdy nemá vazbu na odemčení (`16` 5.10).
 
-**iOS** (`chybaPodpisuIos`):
+**iOS:**
 
 ```
-fakta: osStatus = CFErrorGetCode(err), je-li CFErrorGetDomain(err) == kCFErrorDomainOSStatus [ověřit doménu]
-       (u SecKeyCreateSignature; v PR 4 i OSStatus z SecItemCopyMatching při načtení klíče)
-KlasifikacePodpisu.ios(osStatus):
-  −25308 errSecInteractionNotAllowed → KLIC_DOCASNE_NEDOSTUPNY
-  −25300 errSecItemNotFound          → KLIC_CHYBI        // relevantní až s Keychain (PR 4)
-  jinak                              → PODPIS
+fakta: osStatus z CFError (doména kCFErrorDomainOSStatus [ověřit]);
+       chranenaDataNedostupna – v 3b null (neznámo), v PR 4/7 ze sondy N-1 (Keychain položka AfterFirstUnlock → −25308)
+KlasifikacePodpisu.ios(osStatus, chranenaDataNedostupna):
+  chranenaDataNedostupna == true → KLIC_DOCASNE_NEDOSTUPNY      // vždy, bez ohledu na kód (B6)
+  −25308                          → KLIC_DOCASNE_NEDOSTUPNY
+  −25300                          → KLIC_CHYBI
+  jinak                           → PODPIS
 ```
 
-Dnes je klíč na iOS jen v paměti (spike). −25308 tedy v praxi vznikne až po PR 4 (Keychain `AfterFirstUnlockThisDeviceOnly`). 3b připravuje mapování a testuje ho přes `KlasifikacePodpisu`. Uvolnění `CFErrorRef` zůstává (`CFBridgingRelease`).
+`UIApplication.isProtectedDataAvailable` je MainActor, mimo hlavní vlákno ho proto nepoužívat. Navíc vrací `false` při každém zamčení (`16` kap. 3.5 N-1). Použije se sonda z N-1 [ověřit v PR 4/7]. Dnes je klíč jen v paměti, takže −25308 reálně nastane až po PR 4.
 
-**JVM:** vždy `PODPIS` (bez dočasné varianty), `platformniKod = null`.
+**JVM:** vždy `PODPIS`.
 
-**Co nesmí být v textu** (`EetPodpisException.message`, `Priprava.Chyba.popis`):
+**Pravidlo pro PR 4:** `KLIC_CHYBI` nikdy nemaže ani nepřepisuje alias a nedeaktivuje certifikát, jen blokuje (`PODPIS`, N14).
 
-- žádný klíč, heslo, certifikát, podepisovaná data (SignedInfo), Data tržby, EIČ ani alias;
-- žádný `message` cizí výjimky, jen `simpleName` řetězce (max. 3), `druh` a číselný kód; `CFError` description také ne;
-- `cause = null`, aby se cizí zpráva nedostala do logu ani přes stack trace;
-- délka: `Ocisteni.text(…, LIMIT_POPIS = 200)`.
+**Texty:**
 
-`popis` se ukládá do `pokus_odeslani.text` (≤ 300).
+- bez klíče, hesla, certifikátu, SignedInfo, Dat, EIČ a aliasu;
+- bez `message` cizí výjimky a bez popisu `CFError`;
+- `cause = null`;
+- max. 200 znaků.
 
-### 3.4 Dispatcher
+### 3.4 Dispatcher a zaseknutý podpis (B1, K2)
 
-- `priprav` je **ne-suspend a blokující**. `core` ho volá ve `withContext(Dispatchers.IO)` (na K/N dostupné od coroutines 1.7 [ověřit verzi v `libs.versions.toml`]), ne na dispatcheru zápisů DB (`limitedParallelism(1)`), aby podpis neblokoval zápisy.
-- Podpis nelze přerušit (IPC keystore, `SecKeyCreateSignature`). Případné zaseknutí AndroidKeyStore není kryté mezní dobou (O-3). Kryje ho až limit dávky nebo BG tasku v `core` (riziko v kap. 9).
-- `dat_odesl` vzniká v T4 před podpisem. Podpis trvá řádově desítky ms, odchylka je zanedbatelná.
-- Spike (`DiagnostikaScreen.kt`, kap. 7.3) volá `priprav` ve `withContext(Dispatchers.Default)` jako dnes `P12Loader.load`.
+`priprav` je ne-suspend a blokující a podpis nelze přerušit (IPC keystore). `withTimeoutOrNull` kolem `withContext(…) { priprav }` nepomůže: `withContext` čeká na doběhnutí blokujícího volání. **Pravidla pro `core` (PR 6):**
 
-### 3.5 Vlastnictví `HttpClient`, `shared`
+1. Podpis běží na vlastním jednovláknovém dispatcheru `Dispatchers.IO.limitedParallelism(1)`, odděleném od zápisů DB.
+2. Volá se přes `async` v dlouho žijícím scope `PokladnaCore`, čeká se `withTimeoutOrNull(LIMIT_PODPISU ≈ 10 s) { deferred.await() }`.
+3. Po vypršení:
+   - pokus → `LOKALNI_CHYBA/PODPIS`, blokace `PODPIS` s automatickým pokusem po 15 min (N14);
+   - zaseknuté vlákno se opustí, výsledek opožděného podpisu se zahodí;
+   - nový podpis se nespustí, dokud starý neskončí (příznak `podpisBezi` → hned `PODPIS` bez čekání ve frontě dispatcheru).
+4. **Proč `PODPIS`, ne dočasně:** D-f povoluje „dočasně“ jen pro konkrétní kódy. Zaseknutí na 10 s je vada úložiště, ne zamčený telefon. N14 přesto zajistí automatický pokus.
+5. UI prodeje na první pokus nečeká déle než mezní doba + rezerva (~1 s). Pak ukáže „odesílá se“ a pokus doběhne na pozadí.
+6. Test PR 6: signer, který nikdy neskončí, neblokuje dávku ani prodej. Druhý pokus nespustí druhý podpis.
 
-- **Veřejné API `HttpClient` nepřijímá** (předpoklad, slaďuje se s 3c). `shared` dodá přes Koin jen factory: `single<EetOdesilacFactory> { ktorEetOdesilacFactory() }`. Klient ze `shared` se do `eet` nedostane, takže tam nejde ani přidat plugin.
-- **Rozhodnutí:** jeden klient na proces (`internal val eetHttpClient by lazy { defaultHttpClient() }`), sdílený všemi odesílači a oběma prostředími (R22). **Nezavírá se**, žije s procesem (Android i iOS proces ukončí systém). Factory je bezstavová, takže `AutoCloseable` nepotřebuje. Alternativa „klient na factory + factory `AutoCloseable` + Koin `onClose`“ přináší jen kód navíc bez přínosu.
-- Interní konstruktor `KtorEetOdesilac(prostredi, http)` slouží jen testům. V `init` kontroluje `zakazanePluginy()` z 3c (`HttpRequestRetry`, `HttpRedirect`, `HttpTimeout`), test svůj klient zavírá sám.
-- Konfigurace klienta (engine, `eetZaklad()`, timeouty enginu jako pojistka 30 s) je výhradně ve `defaultHttpClient()` (3c).
-- `core` drží jeden `EetOdesilac` na `PokladnaCore` a kontroluje `odesilac.prostredi == prostrediDb` (`16` kap. 5.5).
+**D9 – pomocná funkce:** doporučuji ji v `core`, ne v `eet`. Potřebuje scope s životním cyklem `PokladnaCore` a stav `podpisBezi`, oboje patří `core`. `eet` zůstane bez scope a dispatcherů. Spike a testy volají `priprav` přímo (O10).
+
+`dat_odesl` vzniká v T4 před podpisem (K6). Běžně jde o desítky ms. Při limitu 10 s může `dat_odesl` předcházet skutečnému odeslání až o ~10 s. To je přípustné, kontrola stáří u FS je jen propustná.
+
+### 3.5 `HttpClient` a `shared`
+
+- **Veřejné API klient nepřijímá** (předpoklad 3c). `shared` dodá přes Koin jen `single<EetOdesilacFactory> { ktorEetOdesilacFactory(povolena) }`:
+  - `debug`: `{PLAYGROUND}`;
+  - `release`: `{PRODUKCE}`, ve vývojářském režimu navíc `{PLAYGROUND}` (R22);
+  - **brána B-2:** dokud platí `OVERENI_PODPISU_ODPOVEDI == false`, `vytvor(PRODUKCE)` vyhodí IAE. `shared` to v release musí ošetřit (stav „ostrý provoz zatím nepovolen“), aplikace nesmí spadnout.
+- **Jeden klient na proces** (`eetHttpClient`), sdílený oběma prostředími. **Nezavírá se**, žije s procesem. Factory je bezstavová.
+- Interní konstruktor je jen pro testy. Kontroluje `https` a `zakazanePluginy()`. `Logging` detekovat nejde, proto je v kap. 8 grep v CI.
+- `core` kontroluje `odesilac.prostredi == prostrediDb` (`16` 5.5). To je skutečná ochrana prostředí. `require` v `odesli` chrání jen vztah zpráva ↔ odesílač (D2).
 
 ---
 
@@ -298,115 +396,157 @@ Dnes je klíč na iOS jen v paměti (spike). −25308 tedy v praxi vznikne až p
 
 ### 4.1 Příprava → pokus (T4a)
 
-| `Priprava.Chyba.druh` | `pokus_odeslani` | `Vysledek` (`core`) | Tržba / blokace (`16` 5.2, 5.3) |
+| `druh` | `pokus_odeslani` | `Vysledek` | Tržba / blokace |
 |---|---|---|---|
 | `KLIC_DOCASNE_NEDOSTUPNY` | `LOKALNI_CHYBA` / `KLIC_DOCASNE_NEDOSTUPNY` | `KlicDocasneNedostupny` | `CEKA`, za 1 min; 2× v popředí odemčeno → `PODPIS` (D-f) |
-| `KLIC_CHYBI` | `LOKALNI_CHYBA` / `KLIC_CHYBI` | `LokalniChyba(KLIC_CHYBI)` | `CEKA`, blokace `PODPIS`, pokus po 15 min (N14) |
-| `PODPIS` | `LOKALNI_CHYBA` / `PODPIS` | `LokalniChyba(PODPIS)` | totéž |
-| `VELIKOST` | `LOKALNI_CHYBA` / `VELIKOST` | `LokalniChyba(VELIKOST)` | `CEKA`, blokace `SYSTEMOVA` |
+| `KLIC_CHYBI` | `LOKALNI_CHYBA` / `KLIC_CHYBI` | `LokalniChyba` | `CEKA`, `PODPIS`, pokus po 15 min (N14) |
+| `PODPIS` (i zaseknutý podpis, kap. 3.4) | `LOKALNI_CHYBA` / `PODPIS` | `LokalniChyba` | totéž |
+| `VELIKOST` | `LOKALNI_CHYBA` / `VELIKOST` | `LokalniChyba` | `CEKA`, `SYSTEMOVA` |
+| **`SESTAVENI`** | `LOKALNI_CHYBA` / **`SESTAVENI`** (nová hodnota CHECK) | `LokalniChyba` | `CEKA`, **`SYSTEMOVA`**; relevantní pokus pro blokace (N6) jako `VELIKOST` |
 
-`text` = `popis`. `prvni_zaslani` další pokus = `true` (R24: `LOKALNI_CHYBA` nic neodeslala). `DuvodPokusu.z(druh)` je mapování 1 : 1 jmen, bez heuristiky.
+`text` = `popis`. Další pokus má `prvni_zaslani = true` (R24). `DuvodPokusu.z(druh)` mapuje 1 : 1.
 
-### 4.2 Upravený pseudokód `odesliJednu` (náhrada řádků 842–848 v `16`)
+### 4.2 Pseudokód `odesliJednu` (náhrada `16` ř. 842–848)
 
 ```kotlin
-val pokus = repo.zabrat(...) ?: return UzBezi                                        // T4
-...
-val p = withContext(Dispatchers.IO) { odesilac.priprav(cert.signer, pokus.hlavicka, t.dataXml) }
+val p = podpis.priprav(odesilac, cert.signer, pokus.hlavicka, t.dataXml)   // kap. 3.4: async + limit, vrací Priprava
 val zprava = when (p) {
     is Priprava.Ok -> p.zprava
-    is Priprava.Chyba -> {
-        val d = DuvodPokusu.z(p.druh)
-        withContext(NonCancellable) { repo.naLokalniChybu(pokus.id, d, p.popis) }; zapsano = true   // T4a
-        return if (d == KLIC_DOCASNE_NEDOSTUPNY) KlicDocasneNedostupny else LokalniChyba(d)
-    }
+    is Priprava.Chyba -> { /* T4a: naLokalniChybu(DuvodPokusu.z(p.druh), p.popis) v NonCancellable */ }
 }
-val o = odesilac.odesli(zprava, timeoutMs)
-v = Klasifikace.vyhodnot(o.result, zprava.uuidZpravy, prostrediDb)   // 18 kap. 4
-// trvani_ms ← o.durationMillis, velikost_b ← o.requestBytes, http_status/transaction_id ← o.result
+val o = odesilac.odesli(zprava, mezniDoba.coerceIn(MIN_TIMEOUT_MS, MAX_TIMEOUT_MS))
+v = Klasifikace.vyhodnot(o.result, zprava.uuidZpravy, prostrediDb)          // 18 kap. 4
 ```
 
-- **Žádné `catch (e: Exception)` kolem `priprav`.** Odpadá riziko, že `core` spolkne `CancellationException` nebo vlastní chybu jako chybu podpisu.
-- Zrušení během `withContext(IO)` (podpis) propadne do `finally` → `PRERUSENO`. Nic přitom neodešlo, ale R24 to bere jako „mohlo odejít“, takže další pokus má `prvni_zaslani = false`. Je to vzácné (ms okno) a pro FS neškodné. Případné zpřesnění (příznak „odesláno“) patří do PR 6, ne do `eet`.
-- `odesli` vyhodí `IllegalArgumentException` jen při chybě programu. `core` ji nechytá (T9 → `PRERUSENO`, test v PR 6).
+- Kolem `priprav` není žádný `catch (Exception)`.
+- Zrušení během podpisu → `finally` → `PRERUSENO`. Další pokus pak má `prvni_zaslani = false`, i když nic neodešlo (K4). Úkol pro PR 6: příznak „odesílání zahájeno“ (kap. 8).
 
-### 4.3 Odeslání → klasifikace
+### 4.3 Odeslání
 
-`OdeslaniVysledek.result` jde do `Klasifikace.vyhodnot` podle `18` kap. 4 beze změny. Nové chování 3b: `Nedoruceno(TIMEOUT)` jen z naší mezní doby, `Nedoruceno(SIT)` z ostatních výjimek, `httpStatus` podle O-10. `core` nic dalšího nerozlišuje.
+`OdeslaniVysledek.result` → `Klasifikace.vyhodnot` podle `18` kap. 4 beze změny. `TIMEOUT` znamená jen naši mezní dobu, `SIT` ostatní výjimky.
 
 ---
 
 ## 5. Varianty a rozhodnutí
 
-| # | Otázka | Varianty | Doporučeno | Důvod / dopad |
-|---|---|---|---|---|
-| D1 | Chyby přípravy | A: sealed hierarchie výjimek z `priprav` (`16` 5.5, `DuvodPokusu.z(e)`); **B: sealed `Priprava` + jediná typovaná `EetPodpisException` jen mezi signerem a `priprav`**; C: `EetSigner.sign` vrací sealed výsledek | **B** | Exhaustivní `when` v `core`, žádný `catch (Exception)`, který by mohl spolknout zrušení nebo chybu programu. `VELIKOST` není výjimečný stav. Výjimka zůstává jen tam, kde ji vynucuje `EetSigner.sign(): ByteArray`. C mění rozhraní, na kterém stojí golden testy (`PodpisTestovacimP12`), bez přínosu. Dopad: úprava `16` 3.4 a 5.5 (kap. 8). |
-| D2 | Vazba zprávy na prostředí | **A: pole `prostredi` + `require` v `odesli` + internal konstruktor**; B: phantom typ `PripravenaZprava<P>`; C: zpráva drží referenci na instanci odesílače | **A** | Jednoduché a s testem. B nejde rozumně vyjádřit s výčtem `EetEnvironment`. C je přísnější, než vyžaduje R1 (stejné prostředí = stejný endpoint). |
-| D3 | Osud `EetClient` a `Pokus` | **A: odstranit**; B: tenká fasáda nad `EetOdesilac`; C: ponechat s `@Deprecated` | **A** | Jediná cesta k síti. Fasáda by byla druhé API se stejnými pastmi (timeout, podpis), které by šlo omylem použít v `shared`. Uživatelé jsou jen spike a dva testy. |
-| D4 | Dispatcher podpisu | **A: `priprav` ne-suspend, volající přepne na IO**; B: `suspend priprav` s `withContext(IO)` uvnitř | **A** | Shoda s `16` 3.4, čistá funkce, deterministické testy. B skryje volbu dispatcheru, ale nic neřeší (podpis stejně nejde přerušit). Riziko volání z Main hlídá KDoc a review `shared`. |
-| D5 | Konstrukce mezní doby | **A: `withTimeoutOrNull` + `catch` uvnitř s `ensureActive()`**; B: `withTimeout` + `catch TimeoutCancellationException` (dnešní, E5); C: Ktor `HttpTimeout.requestTimeoutMillis` | **A** | B spolkne i vnější `withTimeout` z `core` a T9 nepropadne. C hlásí `HttpRequestTimeoutException` (`IOException`), který nejde spolehlivě odlišit od timeoutu enginu, a je v rozporu s dohodou s 3c. |
-| D6 | Horní mez `timeoutMs` | A: bez meze; **B: 2–20 s, v `eet` i v CHECK `mezni_doba_ms`**; C: jen konstanta pro 3c | **B** | Pojistka enginu (3c, 30 s) musí být výš než každý `timeoutMs`. Jinak by se z `TIMEOUT` stalo `SIT`, což je funkčně stejné, ale zkresluje to audit. Neomezená mezní doba by blokovala dávku i BG task (~25 s). O2. |
-| D7 | Výměna a čtení odpovědi | `post` + `bodyAsText` ve 3b; **`posliSoap` z 3c (`execute { }` s limitem)** | **`posliSoap`** | SaveBody u `post()` načte celé tělo do paměti. Transport je pak na jednom místě (3c), 3b jen mapuje. |
-| D8 | Kdo vlastní `HttpClient` | A: `shared` (Koin) a předává ho; **B: `eet`, jeden na proces, nezavírá se** | **B** | `shared` nemůže přidat plugin. Interní konstruktor jen pro testy (kap. 3.5). |
+| # | Otázka | Doporučeno | Důvod |
+|---|---|---|---|
+| D1 | Chyby přípravy: A výjimky (`16` 5.5); **B sealed `Priprava` + `EetPodpisException` jen signer → `priprav`**; C `sign` vrací výsledek | **B** | Exhaustivní `when`, `core` nic nechytá. C by měnilo golden testy. |
+| D2 | **Vazba zpráva ↔ odesílač**: **A pole `prostredi` + `require` + internal konstruktor**; B phantom typ; C reference na odesílač | **A** | Chrání jen proti záměně zprávy mezi odesílači. Ochrana prostředí je `check` v `core`, `PolitikaProstredi` a `povolena` ve factory (B3). |
+| D3 | `EetClient`/`Pokus`: **odstranit**; fasáda; `@Deprecated` | **odstranit** | Jediná cesta k síti |
+| D4 | `priprav`: **ne-suspend**; `suspend` s IO uvnitř | **ne-suspend** | Čistá funkce. Limit a dispatcher řeší `core` (kap. 3.4). |
+| D5 | Mezní doba: **`withTimeoutOrNull` jen kolem `posliSoap`**; `withTimeout` + catch (E5); `HttpTimeout` | **první** | Vnější zrušení propadne a parse je mimo mezní dobu |
+| D6 | Mez 2–20 s v `eet` i v DB + `coerceIn` v `core` | ano | Pojistka enginu 30 s, BG task ~25 s (O2) |
+| D7 | Výměna přes `posliSoap` (3c) | ano | SaveBody |
+| D8 | Klient vlastní `eet`, jeden na proces, nezavírá se | ano | `shared` nemůže přidat plugin |
+| D9 | Limit zaseknutého podpisu: **v `core`**; pomocná funkce v `eet` | **`core`** | Kap. 3.4, O10 |
 
 ---
 
 ## 6. Testy
 
-Vše v `commonTest` (JVM + `iosSimulatorArm64`), pokud není uvedeno jinak. `MockEngine` v testech timeoutu dostane `dispatcher = StandardTestDispatcher(testScheduler)`, aby `delay` a `withTimeoutOrNull` běžely ve virtuálním čase [ověřit `MockEngineConfig.dispatcher`]. Jinak reálný čas s `timeoutMs = 2000`.
+`commonTest` (JVM + `iosSimulatorArm64`), pokud není uvedeno jinak.
 
-### 6.1 `EetPripravaTest` (nový)
+Čas:
 
-1. **Data bajtově beze změny:** stejný `dataElement`, hlavičky `prvni(t)` a `opakovani(t+60)` → v obou zprávách je úsek mezi `</v4:Hlavicka>` a `</v4:Trzba>` bajtově roven `dataElement.encodeToByteArray()`. Platí i pro Data s `&amp;`, `&quot;`, `&#xA;` a pro nepovinné atributy.
-2. **Opakování:** `uuid_zpravy` ve zprávě = `hlavicka.uuidZpravy`, liší se mezi pokusy; `prvni_zaslani="false"`; `dat_odesl` = `PragueTime` formát `t+60`; `overeni` chybí, když je null.
-3. **Nová obálka pro každý pokus:** `bodyId` a `SignatureValue` (fake signer vrací hash vstupu) se mezi pokusy liší; signer zavolán přesně jednou na `priprav`.
-4. **Velikost:** fake signer s certifikátem nastaveným tak, aby obálka měla 12 288 B → `Ok`; 12 289 B → `Chyba(VELIKOST)`. Pokud nejde trefit přesně kvůli Base64, pak `≤` a `>` a samostatný test interní kontroly na hranici.
-5. **Chyby signeru:** `EetPodpisException` každého `druh` → odpovídající `DruhChybyPripravy`; `RuntimeException("TAJNE-123")` → `PODPIS`, `popis` neobsahuje „TAJNE-123“; výjimka z `certificateDer` → `PODPIS`; `popis` ≤ 200.
-6. **Neplatné `uuid_zpravy`** → `Chyba(PODPIS)`, signer nezavolán.
-7. **Vazba:** `Ok.zprava.prostredi`, `prvniZaslani`, `datOdesl`, `velikostB == bytes.size`; `toString()` neobsahuje `eic_popl` ani `celk_trzba`.
+- interní konstruktor a `EetPriprava` přijímají `TimeSource.WithComparableMarks`; testy předají `testScheduler.timeSource` (virtuální čas pro `durationMillis`, stáří a timeout s `MockEngine` na testovacím dispatcheru [ověřit `MockEngineConfig.dispatcher`]);
+- testy v reálném čase běží ve `withContext(Dispatchers.Default)` s `timeoutMs = 2000`.
 
-### 6.2 `EetOdesilacTest` (náhrada `EetClientTest`, `MockEngine`)
+### 6.1 `EetPripravaTest`
 
-Odesílač vzniká interním konstruktorem `KtorEetOdesilac(prostredi, HttpClient(MockEngine) { eetZaklad() })`.
+1. **Data bajtově beze změny** při `prvni` i `opakovani` (úsek mezi `</v4:Hlavicka>` a `</v4:Trzba>` == `dataElement`), i s `&amp;`, `&quot;` a nepovinnými atributy.
+2. **Opakování:**
+   - nové UUID;
+   - `prvni_zaslani="false"`;
+   - `dat_odesl`;
+   - `opakovani(now, overeni = true)` zachová `overeni="true"` (B9);
+   - `null` → atribut chybí.
+3. Nová obálka pro každý pokus (`bodyId`, `SignatureValue`), signer se zavolá jednou.
+4. **Hranice limitu** se trefí délkou Dat: certifikát fake signeru nastaví velikost hrubě, `porad_cis`/`id_pokl` po 1 B v mezích masek. `= limit` → `Ok`, `+1` → `VELIKOST`. Data delší než limit → `VELIKOST` a signer se nezavolá.
+5. **Kontrola Dat** → `SESTAVENI` a signer se nezavolá v těchto případech:
+   - vložené `></v4:Data></v4:Trzba><v4:Trzba><v4:Data …`;
+   - nekanonické Data (jiné pořadí atributů, mezera navíc, `'` místo `"`, neescapované `>`);
+   - neznámý atribut;
+   - dva elementy, dítě, text;
+   - neplatné `celk_trzba` nebo `eic_popl`;
+   - neplatné UUID nebo `dat_odesl`.
 
-1. **Šťastná cesta:** `SOAPAction`, `Content-Type: text/xml; charset=utf-8`, tělo požadavku == `zprava.bytes`, `requestBytes == bytes.size`; mock vrátí `Potvrzeni` s UUID z požadavku → `Prijato`, `httpStatus = 200`, `transactionId`.
-2. **Hostitel a cesta** požadavku = `EetEnvironment.X.endpoint` pro oba výčty (`16` kap. 7 vrstva 8).
-3. **Jiné prostředí:** zpráva z `PLAYGROUND` do odesílače `PRODUKCE` → `IllegalArgumentException`, mock nezavolán.
-4. **`require` mezní doby:** 1999 → IAE; 2000 a 20 000 projdou; 20 001 → IAE. Mock není zavolán.
-5. **Timeout:** handler `awaitCancellation()` → `Nedoruceno(TIMEOUT, httpStatus = null, transactionId = null)`, `durationMillis ≥ timeoutMs`.
-6. **Timeout s „hlučným“ enginem:** handler při zrušení vyhodí `IOException("Canceled")` → stále `TIMEOUT` (past O-5).
-7. **Vnější zrušení:** `launch { odesli(…) }`, handler čeká, `job.cancel()` → job skončí zrušený, výsledek nevznikne. Totéž s handlerem, který při zrušení vyhodí `IOException`. Vnější `withTimeout(2500) { odesli(…, 10_000) }` → propadne `TimeoutCancellationException` vnějšího scope, ne `Nedoruceno`.
-8. **Výjimka enginu:** `RuntimeException("x")`, `IOException` → `Nedoruceno(SIT)`, `popis` začíná `simpleName`. Zbloudilá `CancellationException` z handleru při aktivní korutině → `SIT` [ověřit chování Ktoru].
-9. **Varianty `SurovaOdpoved`:** tělo > 64 kB → `Nedoruceno(TELO_PRILIS_VELKE, httpStatus = 200)`; neplatné kódování → `Nedoruceno(NENI_XML)`; `transactionId` s `\r\n` a 100 znaky je očištěný a zkrácený na 64 (O-10). Pomalé tělo → `TIMEOUT`.
-10. **Klient se zakázaným pluginem** (`HttpRequestRetry`, `HttpTimeout`, výchozí `HttpRedirect`) → interní konstruktor vyhodí IAE (O-13).
-11. **Jednorázovost:** druhé `odesli` se stejnou zprávou → IAE, mock zavolán jednou.
-12. **Výsledek beze změny:** `Prijato`, `Odmitnuto`, `SoapFault`, `NeplatnaOdpoved` a `Nedoruceno(REDIRECT)` projdou z parseru 1 : 1 (regrese 3a).
+   `popis` přitom neobsahuje hodnotu EIČ ani částku.
+6. **Signer:**
+   - `EetPodpisException` každého druhu → odpovídající `druh`;
+   - `RuntimeException("TAJNE-123")` ze `sign` i z `certificateDer` → `PODPIS` (delegát) a `popis` neobsahuje „TAJNE-123“;
+   - výjimka vlastního kódu (podstrčená přes interní hook) → `SESTAVENI`.
+7. `toString()` je bez Dat. `velikostB == bytes.size`.
+8. **JVM s testovacím `.p12`** (přes Gradle, `EET_P12_DIR`):
+   - `EetPriprava` → podpis ověřený veřejným klíčem certifikátu;
+   - obálka se zapíše do `build/eet-verify/obalka.xml` a `tools/eet-verify` ji ověří (c14n, digest, podpis). Případné rozšíření nástroje o vstupní soubor je [ověřit].
 
-### 6.3 Reálný engine (`jvmTest`, OkHttp = engine Androidu)
+### 6.2 `EetOdesilacTest` (`MockEngine` + `eetZaklad()`, interní konstruktor)
 
-Interní konstruktor s `HttpClient(OkHttp) { eetZaklad(); engine { addInterceptor(přepis URL na http://127.0.0.1:<port>) } }` a lokální `java.net.ServerSocket` (bez nové závislosti). Produkční kód override endpointu nemá (O-15).
+1. Šťastná cesta:
+   - `SOAPAction`;
+   - `Content-Type: text/xml; charset=utf-8`;
+   - tělo == `bytes`, `requestBytes`;
+   - výsledek `Prijato` s `httpStatus = 200` a `transactionId`.
+2. Hostitel a cesta = `endpoint` pro oba výčty.
+3. Jiné prostředí → IAE, mock nezavolán.
+4. Mez: 1999 a 20 001 → IAE; 2000 a 20 000 projdou.
+5. Timeout (virtuální čas) → `TIMEOUT`, `null`/`null`, `durationMillis == timeoutMs`.
+6. Handler při zrušení vyhodí `IOException` → `TIMEOUT`. Test ověřuje jen pojistku O-5, ne chování skutečného enginu.
+7. **Vnější zrušení:**
+   - `job.cancel()` → zrušeno, výsledek nevznikne;
+   - vnější `withTimeout(2500) { odesli(…, 10_000) }` → propadne `TimeoutCancellationException`.
+8. **Výjimka enginu** → `SIT`:
+   - zbloudilá `CancellationException` při aktivní korutině → `SIT` a **volající scope je po návratu aktivní** (`isActive`);
+   - `IOException(<text požadavku>)` → `popis` neobsahuje `eic_popl` ani `celk_trzba` (B7);
+   - `IllegalArgumentException` i `IllegalStateException` z `vymena` → propadnou, ne `SIT`.
+9. **`SurovaOdpoved`:**
+   - `PrilisVelke` → `TELO_PRILIS_VELKE` se statusem;
+   - `NeplatneKodovani` → `NENI_XML`;
+   - `transactionId` s `\r\n` a 100 znaky → očištěný na 64.
+10. **Odpověď těsně před timeoutem** (handler vrátí odpověď a hned se posune virtuální čas za limit) → výsledek z odpovědi, ne `TIMEOUT` (O-8) [ověřit proveditelnost].
+11. Zakázaný plugin, nebo endpoint bez `https` (podstrčený) → IAE v konstruktoru.
+12. **Jednorázovost:**
+    - druhé `odesli` → IAE;
+    - **dvě souběžná `odesli`** (`async` ×2) → přesně jedno projde, mock zavolán jednou.
+13. Stáří: zpráva starší než 60 s (virtuální čas) → IAE.
+14. Factory: `vytvor(PRODUKCE)` při `povolena = {PLAYGROUND}` → IAE.
+15. **Brána B-2:** `vytvor(PRODUKCE)` i při `povolena = {PRODUKCE}` → IAE, dokud `OVERENI_PODPISU_ODPOVEDI == false`; totéž interní konstruktor.
+16. 3xx (`Telo("")` se statusem 302) → `Nedoruceno(REDIRECT)` z parseru.
+17. Regrese 3a: typy výsledků projdou 1 : 1.
 
-- Server přijme spojení a mlčí → `TIMEOUT` po ~`timeoutMs` (± 500 ms), ne `SIT`. Ověřuje O-5 s výjimkou, kterou OkHttp opravdu vyhodí.
-- Server spojení resetuje → `SIT`.
-- Vnější `cancel()` během čekání → propadne.
-- iOS (Darwin) obdobně jen pokud jde lokální server v simulátoru bez výjimky ATS [ověřit]. Jinak ručně proti playgroundu (kap. 6.5).
+### 6.3 Reálný engine (`jvmTest`, OkHttp)
 
-### 6.4 `KlasifikacePodpisuTest` (commonTest)
+Interní konstruktor s **produkčním** klientem (`defaultHttpClient()`, JVM = OkHttp) a parametrem `vymena = { http.posliSoapNa(Url("http://127.0.0.1:<port>/…"), it) }`. Server je lokální `java.net.ServerSocket`. Bez interceptoru. Zda produkční klient pustí cleartext na localhost, je [ověřit s 3c]; jinak se doplní jen `CLEARTEXT` v testu.
 
-- Android: `(sdk 33, transient = true)` → `DOCASNE`; `(32, transient = true)` → `PODPIS` (na 31–32 nikdy dočasně); `(33, code 6)` → `KLIC_CHYBI`; `klicNenalezen` → `KLIC_CHYBI` (i na 31); `(33, transient = false)` → `PODPIS`; bez faktů → `PODPIS`.
-- iOS: −25308 → `DOCASNE`; −25300 → `KLIC_CHYBI`; −25293, −50, null → `PODPIS`.
-- `EetPodpisException.message`: jen `druh`, kód a `puvod`; `cause == null`; `puvod` ≤ 3 úrovně a ochrana proti cyklu v řetězci `cause`.
+- Server mlčí → `TIMEOUT` po ~`timeoutMs` (± 500 ms). Ověřuje O-5 na skutečném enginu.
+- Server resetuje spojení → `SIT`. Server viděl **1 spojení a 1 požadavek** (bez retry).
+- Vnější `cancel()` → propadne.
+- Darwin: ručně proti playgroundu.
 
-### 6.5 Regrese a integrace
+### 6.4 `KlasifikacePodpisuTest`
+
+- **Android:**
+  - `(33, transient)` → `DOCASNE`;
+  - `(32, transient)` → `PODPIS`;
+  - `klicNeexistuje` → `KLIC_CHYBI`;
+  - `klicNenalezen` → `KLIC_CHYBI` (i na 31);
+  - `fakta = null` → `PODPIS`.
+- **iOS:**
+  - `chranenaDataNedostupna = true` (s libovolným kódem) → `DOCASNE`;
+  - −25308 → `DOCASNE`;
+  - −25300 → `KLIC_CHYBI`;
+  - ostatní → `PODPIS`.
+- **`puvod`:** maska, ≤ 3 úrovně, cyklus v `cause`, `cause == null`.
+
+### 6.5 Regrese, integrace, S-testy
 
 | Test | Změna |
 |---|---|
-| `GoldenTest`, `PodpisTestovacimP12` (`SignatureJvmTest`, `SignatureIosTest`) | beze změny, musí projít (`EetMessageBuilder` API stejné) |
-| `verify_template.py`, `verify_fs_samples.py` | spustit, šablony `EetXml` se nemění |
-| `PlaygroundIT` (ručně, z ČR) | přepsat na `ktorEetOdesilac(PLAYGROUND)` + `priprav`/`odesli`; tvrzení z 3a zůstávají; navíc: 2. pokus má bajtově stejná Data, `requestBytes ≤ 12 288`, `prvniZaslani = false`; ověřovací mód s `timeoutMs = 2000` (min. mezní doba proti reálnému serveru) |
-| `shared` (`DiagnostikaScreen.kt`, po rebase na `feat/shared-zaklad`) | `:androidApp:assembleDebug`, iOS framework; ručně sekce „Playground FS“ (výstup ve stejném formátu jako dřív, srovnatelné S-testy) |
-
-Spouštět `tools/claude/gradle.sh :eet:jvmTest :eet:iosSimulatorArm64Test --rerun`.
+| `GoldenTest`, `PodpisTestovacimP12`, `verify_template.py`, `verify_fs_samples.py` | beze změny, musí projít |
+| `PlaygroundIT` (ručně, z ČR) | interní konstruktor `PLAYGROUND`. Tvrzení z 3a zůstávají. Navíc: 2. pokus má bajtově stejná Data, `requestBytes ≤ limit`; ověřovací mód s `timeoutMs = 10 000` |
+| S-test Android | emulátor API 31 a API 33: chyba keystore (smazaný alias → `KLIC_CHYBI`), na 31 bez pádu (`LinkageError`) |
+| `shared` | po rebase na `feat/shared-zaklad`: `:androidApp:assembleDebug`, iOS framework, ručně „Playground FS“ |
 
 ---
 
@@ -414,70 +554,88 @@ Spouštět `tools/claude/gradle.sh :eet:jvmTest :eet:iosSimulatorArm64Test --rer
 
 ### 7.1 PR 3a
 
-3b staví na typech z `18` kap. 2. Odstraňuje `EetClient.kt`, který 3a mění. Proto 3b vychází z větve 3a nebo z `main` po merge 3a. `EetClientTest.kt` a `PlaygroundIT.kt` z 3a se přepíšou (kap. 6).
+3b staví na typech z `18` kap. 2 a na `MiniXml` z 3a. Smaže `EetClient.kt` a přepíše `EetClientTest` a `PlaygroundIT`.
 
-### 7.2 PR 3c (`19`) – předpoklad, slaďuje se s 3c
+### 7.2 PR 3c – předpoklad, slaďuje se s 3c
 
-Předběžně potvrzeno session 3c, autor zatím neschválil:
+| `SurovaOdpoved` / stav | Mapování v 3b |
+|---|---|
+| `Telo` (vč. 3xx = `Telo("")` → `REDIRECT` z parseru) | `EetResponseParser.parse(status, text, txId)` (očištění v parseru) |
+| `PrilisVelke` | `Nedoruceno(TELO_PRILIS_VELKE, status, Ocisteni.id(txId))` |
+| `NeplatneKodovani` | `Nedoruceno(NENI_XML, status, Ocisteni.id(txId))` |
+| výjimka (kromě IAE a ISE) | `Nedoruceno(SIT)` |
+| `IllegalStateException` (brána B-2) | propadne; v praxi nenastane, protože odesílač `PRODUKCE` nevznikne |
+| `null` bez hotové odpovědi | `Nedoruceno(TIMEOUT)` |
 
-1. Mezní doba = jediný primární limit, vlastní ho 3b: `withTimeoutOrNull(timeoutMs) { http.posliSoap(...) }`.
-2. Timeouty enginu (OkHttp/Darwin) jsou jen pojistka 30 s, vždy výš než `MAX_MEZNI_DOBA_MS = 20_000`. Bez pluginu `HttpTimeout`. Pojistka → `Nedoruceno(SIT)`.
-3. Výměnu dělá 3c: `internal suspend fun HttpClient.posliSoap(url, xml, maxBajtu = 65_536): SurovaOdpoved` v `transport/EetTransport.kt`. 3b mapuje **uvnitř** bloku (O-4):
+`verze` 3b zatím nepoužívá.
 
-   | `SurovaOdpoved` | Mapování v 3b |
-   |---|---|
-   | `Telo` | `EetResponseParser.parse(status, text, transactionId)` (txId čistí parser) |
-   | `PrilisVelke` | `Nedoruceno(TELO_PRILIS_VELKE, status, Ocisteni.id(txId))` |
-   | `NeplatneKodovani` | `Nedoruceno(NENI_XML, status, Ocisteni.id(txId))` |
-   | výjimka | `Nedoruceno(SIT)` po `ensureActive()` |
-   | `null` z `withTimeoutOrNull` | `Nedoruceno(TIMEOUT)` |
+Od 3c (`19` v2) 3b použije:
 
-   Pole `verze` (HTTP protokol) 3b zatím nepoužívá. Případný sloupec v DB řeší PR 2 nebo 6.
-4. 3c dodá i `MAX_MEZNI_DOBA_MS`, `zakazanePluginy()` a `HttpClientConfig.eetZaklad()` (`followRedirects = false`, `expectSuccess = false`). Konfigurace enginu je jen v `Platform.*.kt` (actual), `defaultHttpClient()` má signaturu beze změny. 3b nesahá do `transport/`, `Platform.*.kt` ani do `defaultHttpClient()`. 3c nesahá do `EetClient.kt` ani do `odesilani/*`.
-5. **Pořadí merge 3a → 3c → `feat/shared-zaklad` → 3b**: 3c ho předloží autorovi jako otevřenou otázku, 3b doporučuje totéž (O6). Při opačném pořadí by 3c musela sahat do `KtorEetOdesilac.kt`. Pozici `feat/shared-zaklad` vysvětluje kap. 7.3.
+- `posliSoap(prostredi, ByteArray)` a `posliSoapNa` (testy);
+- `MAX_MEZNI_DOBA_MS`, `OVERENI_PODPISU_ODPOVEDI`;
+- `zakazanePluginy()` a `eetZaklad()`.
 
-**Soubory, aby se 3b a 3c nepotkaly:**
+Rozdělení souborů:
 
 | PR | Soubory |
 |---|---|
-| 3b | `odesilani/*.kt` (nové), `Platform.kt` (nový, common expect), smazat `EetClient.kt`, `xml/EetMessageBuilder.kt`, `crypto/EetSigner.kt` (KDoc), `crypto/EetPodpisException.kt`, `crypto/KlasifikacePodpisu.kt` (nové), `crypto/PodpisChyby.{android,ios}.kt` (nové), `crypto/P12Loader.{android,ios,jvm}.kt` (jen `sign()`), testy `EetPripravaTest`, `EetOdesilacTest`, `KlasifikacePodpisuTest`, `OdesilacOkHttpTest` (jvm), `PlaygroundIT`, `shared/.../DiagnostikaScreen.kt` (kap. 7.3; `App.kt` 3b nemění) |
-| 3c | `Platform.{android,ios,jvm}.kt` (actual), `transport/*.kt` (nové), vlastní testy v **samostatných** souborech (ne `EetClientTest`/`PlaygroundIT`) |
+| 3b | `odesilani/*` (nové); `Platform.kt` (nový expect); v `Platform.*.kt` jen modifikátor `internal` u `defaultHttpClient`; smazat `EetClient.kt`; `xml/EetMessageBuilder.kt`; `crypto/EetSigner.kt`; `crypto/EetPodpisException.kt`, `KlasifikacePodpisu.kt`, `PodpisChyby.{android,ios}.kt` (nové); `P12Loader.*` (jen `sign()`); `model/Trzba.kt` (`opakovani`); `eet/build.gradle.kts` (`implementation`); testy; `DiagnostikaScreen.kt` |
+| 3c | `Platform.{android,ios,jvm}.kt`, `transport/*`, vlastní testy |
 
-Jediný bod dotyku je volání `posliSoap` v `KtorEetOdesilac.kt`. Při pořadí 3c → 3b ho přidá 3b nad hotovou funkcí.
+3b změní `defaultHttpClient()` v `expect` i ve všech `actual` na `internal` a `api` → `implementation`. 3c mění jen těla actualů, kolize je triviální.
 
-### 7.3 `feat/shared-zaklad` (diagnostický spike)
+**Pořadí merge: 3a → 3c → `feat/shared-zaklad` → 3b** (O6).
 
-Větev `feat/shared-zaklad` přesouvá spike z `shared/App.kt` do `shared/commonMain/.../DiagnostikaScreen.kt`. Proto:
+### 7.3 `feat/shared-zaklad` a spike
 
-- 3b **nemění `App.kt`**. Úprava spiku (sekce „Playground FS“, náhrada `EetClient.odeslat`) se týká `DiagnostikaScreen.kt` a provede se **až po merge `feat/shared-zaklad`** (rebase 3b na `main`).
-- Úprava je malá: `ktorEetOdesilac(PLAYGROUND)` (`SharedHttp` ze spiku odpadá), `priprav` ve `withContext(Dispatchers.Default)`, `when (Priprava)`, `odesli(…, 10_000)`. Výpis zůstává `"Výsledek (… ms, … B): …"`. Sekce golden testu (`EetMessageBuilder`) se nemění.
-- Do té doby se 3b v `shared` nepřeloží. Implementaci `eet` a testy `:eet:*` to neblokuje, `:androidApp:assembleDebug` a iOS framework se ověří až po rebase.
-- Pořadí merge: **3a → 3c → `feat/shared-zaklad` → 3b** (3c a `feat/shared-zaklad` jsou na sobě nezávislé).
+- 3b **nemění `App.kt`**. Spike se upraví v `DiagnostikaScreen.kt` až po merge `feat/shared-zaklad`.
+- Spike:
+  - si Data serializuje sám (`EetXml.dataElement(EetXml.dataAttributes(data))`);
+  - používá `ktorEetOdesilacFactory(setOf(PLAYGROUND)).vytvor(PLAYGROUND)` (spike potřebuje odesílač, Koin ho jen dodá);
+  - volá `priprav` ve `withContext(Dispatchers.Default)` a `odesli(…, 10_000)`;
+  - výpis má stejný formát jako dřív.
+- **V release** smí spike odeslat jen `overeni = true` (R22). Ostrý mód na playground jen v `debug` (O12).
+- Když `feat/shared-zaklad` nebude včas mergnutý: **doporučuji počkat**. Záložně lze minimálně upravit `App.kt` (jen sekci „Playground FS“). Řídicí session si přeje `App.kt` neměnit, rozhodne autor (O6).
 
-### 7.4 PR 4 (E9) a PR 6 (`core`)
+### 7.4 PR 4 a PR 6
 
-- PR 4 převezme `chybaPodpisuAndroid/Ios` do nového načítání klíče podle aliasu: `getKey == null` → `KLIC_CHYBI`, `SecItemCopyMatching` −25308 → `DOCASNE`. Pro `CertifikatProvider.aktivni()` (`StavKlice`) použije stejnou `KlasifikacePodpisu`.
-- PR 6 implementuje kap. 4.2. Fake odesílač v testech `core` volá `EetPriprava.priprav` s falešným signerem a `odesli` simuluje. Interní konstruktor s `MockEngine` je z `core` nedostupný, takže integrační kontroly z `16` kap. 9 (host = prostředí, Data v těle = `data_xml`, ≤ 12 kB, bez retry a redirectů) pokrývají testy v `eet` (kap. 6.2, 6.3). `core` testuje proti fake odesílači.
+- **PR 4:**
+  - aliasy;
+  - `getKey == null` a −25300 → `KLIC_CHYBI` bez mazání čehokoli (kap. 3.3);
+  - sonda „chráněná data nedostupná“;
+  - **kontrola prostředí certifikátu v signeru** (B3 b, N-4).
+- **PR 6:**
+  - kap. 3.4 (limit podpisu), kap. 4.2, `coerceIn`;
+  - příznak „odesílání zahájeno“ (K4);
+  - fake odesílač s `EetPriprava`.
+  - Integrační kontroly s `MockEngine` zůstávají v `eet` (6.2, 6.3).
 
 ---
 
-## 8. Dopady na ostatní dokumenty (pro dokumentaristu, po merge 3a a schválení)
+## 8. Dopady na ostatní dokumenty
+
+### Pro PR 2 ihned (řídicí session předá hned po schválení autorem, ne až po merge 3a)
+
+- `mezni_doba_ms INTEGER NOT NULL CHECK (mezni_doba_ms BETWEEN 2000 AND 20000)`;
+- `pokus_odeslani.duvod` CHECK + `'SESTAVENI'`;
+- `SESTAVENI` v definici relevantního pokusu (N6) a blokace `SYSTEMOVA` (`16` kap. 5.3) vedle `VELIKOST`.
+
+### Pro dokumentaristu (po merge 3a a schválení)
 
 | Soubor | Změna |
 |---|---|
-| `16` kap. 3.4 | `EetOdesilac` podle kap. 2: `priprav(...) : Priprava`, `odesli(zprava: PripravenaZprava, …)`, `MIN/MAX_TIMEOUT_MS`, `EetOdesilacFactory`. Nadpis kapitoly upřesnit: implementace je v `eet` (balíček `odesilani`), `HttpClient` vlastní `eet` (jeden na proces, nezavírá se), `shared` dodá přes Koin jen `ktorEetOdesilacFactory()` |
-| `16` kap. 5.5 | řádky 842–848 nahradit kap. 4.2 (`when (Priprava)`, `DuvodPokusu.z(druh)`, `priprav` ve `withContext(Dispatchers.IO)`, `text = popis`); `trvani_ms`/`velikost_b` z `OdeslaniVysledek` |
-| `16` kap. 4.3 | podle O2: `mezni_doba_ms` `CHECK (mezni_doba_ms BETWEEN 2000 AND 20000)`; schéma v1 zatím není v `core` (PR 2), migrace není potřeba |
-| `16` kap. 5.11 | mezní doba měří celou HTTP výměnu (DNS, TLS, odeslání, odpověď, parse), ne podpis; rozsah 2–20 s; timeout naší mezní doby = `TIMEOUT`, pojistka enginu = `SIT` |
-| `16` kap. 5.2 | řádky klíče: zdroj „dočasně“ = `Priprava.Chyba(KLIC_DOCASNE_NEDOSTUPNY)`; Android `requiresUserAuthentication` = `PODPIS` |
-| `16` kap. 9 | fake odesílač: `EetPriprava.priprav` + falešný signer; řádek „Prostředí, integrace“ (`MockEngine`) přesunout do testů `eet` (kap. 6.2, 6.3), protože interní konstruktor je z `core` nedostupný |
+| `16` kap. 3.4 | `EetOdesilac`, `Priprava` (+ `SESTAVENI`), `PripravenaZprava`, `OdeslaniVysledek`, `ktorEetOdesilacFactory(povolena)`. Implementace i `HttpClient` jsou v `eet`, `shared` dodá jen factory. |
+| `16` kap. 5.2, 5.3 | řádek `SESTAVENI` → `SYSTEMOVA`; zaseknutý podpis → `PODPIS`; Android `requiresUserAuthentication` → `PODPIS`; iOS „chráněná data nedostupná“ → dočasně |
+| `16` kap. 5.5 | kap. 4.2; **pravidla zaseknutého podpisu** z kap. 3.4 (dispatcher `limitedParallelism(1)`, `async` v dlouho žijícím scope, `withTimeoutOrNull(LIMIT_PODPISU ≈ 10 s)`, po vypršení `PODPIS`, nový podpis až po doběhnutí starého, test „signer, který neskončí, neblokuje dávku ani prodej“); příznak „odesílání zahájeno“ pro `prvni_zaslani` (K4) |
+| `16` kap. 5.11 | `coerceIn(2000, 20000)` povinně s testem; mezní doba měří celou výměnu, ne podpis ani parse; UI prodeje nečeká déle než mezní doba + rezerva |
+| `16` kap. 9 | fake odesílač přes `EetPriprava`; integrační řádek s `MockEngine` → testy `eet` |
 | `16` kap. 10 | E5 → „řeší `20`, PR 3b“ |
-| `17` kap. 3 | + „podpis není součástí mezní doby; podepisuje se pro každý pokus znovu (nové `MessageIds`)“ → `20` kap. 3.1, 3.4 |
-| `17` kap. 4 | mezní doba: „měří celou HTTP výměnu, 2–20 s (O2); vnější zrušení nikdy nevede na výsledek pokusu“ → `20` kap. 3.2 |
-| `12` | PR 3b: odkaz na `20`; po merge odškrtnout E5 |
+| `01` kap. 2 | výklad limitu: 12 kB = [náš výklad] konzervativně 12 000 B celé obálky v UTF-8 (O9) |
+| `17` kap. 3, 4 | podpis není v mezní době; mezní doba 2–20 s; vnější zrušení nevede na výsledek; Data se před podpisem kontrolují, ale nemění |
+| `12` | PR 3b → `20`. **Brána ostrého provozu:** `OVERENI_PODPISU_ODPOVEDI = true` až po fázi 5 (O13). **Brána prvního releasu:** diagnostika jen v `debug` (v release jen `overeni=true`), heslo `.p12` nikdy do logu. **CI:** grep na `addInterceptor`/`CLEARTEXT` v `*Main` (B14); pojistka (detekt/Gradle) proti závislosti `ktor-client-logging` (B4) |
 | `00` | řádek `20-navrh-eet-odesilani.md` |
-| `CLAUDE.md` (Moduly, řádek `eet`) | `EetClient` (Ktor) → `EetOdesilac` (`priprav`/`odesli`, Ktor). Až po merge, dokumentarista, ne uprostřed jiného úkolu |
-| `18` kap. 8 | odkaz na `20` (názvy `OdeslaniVysledek`, `PripravenaZprava`) |
+| `CLAUDE.md` (Moduly) | `EetClient` → `EetOdesilac` (po merge, dokumentarista) |
+| `18` kap. 8 | odkaz na `20` |
 
 ---
 
@@ -485,33 +643,38 @@ Větev `feat/shared-zaklad` přesouvá spike z `shared/App.kt` do `shared/common
 
 | # | Otázka | Varianty | Doporučení |
 |---|---|---|---|
-| O1 | Výsledek přípravy | A: výjimky podle `16` 5.5; **B: sealed `Priprava`** | **B**: exhaustivní, `core` nic nechytá (D1); mění `16` 3.4 a 5.5 |
-| O2 | Horní mez mezní doby | A: bez meze; **B: 20 s** (eet + CHECK v DB, UI 2–20 s, pojistka 3c 30 s); C: 30 s (pojistka 45 s) | **B**: BG task na iOS má ~25 s, opakování používá 10 s (R5) |
-| O3 | `EetClient` a `Pokus` | **A: odstranit**; B: fasáda | **A** (D3) |
-| O4 | Neplatný vstup `priprav` (UUID) | **A: `PODPIS`**; B: nový `duvod` `SESTAVENI` v CHECK | **A**: jen chyba programu, stejná blokace; B jen pokud ho chceš v auditu rozlišit (PR 2 ještě nemergnuto, CHECK jde levně rozšířit) |
-| O5 | Neplatné kódování těla | – | **vyřešeno dohodou s 3c:** `NeplatneKodovani` → `Nedoruceno(NENI_XML)` |
-| O6 | Pořadí merge | **A: 3a → 3c → `feat/shared-zaklad` → 3b**; B: 3a → 3b → 3c | **A** (shodně s 3c): 3c pak nesahá do souborů 3b; spike je po `feat/shared-zaklad` v `DiagnostikaScreen.kt` (kap. 7.3) |
-| O7 | `cause` u `EetPodpisException` | **A: bez `cause`, jen `simpleName` řetězce + kód**; B: s `cause` (jen lokální log) | **A**: nic cizího se nedostane do logu ani do DB |
-| O8 | Android `requiresUserAuthentication()` | **A: `PODPIS`** (D-f striktně); B: dočasně | **A**: klíč nikdy nemá vazbu na odemčení (`16` 5.10), stav znamená vadu, N14 to zkusí za 15 min |
+| O1 | Výsledek přípravy | A: výjimky (`16` 5.5); **B: sealed `Priprava`** | **B** (D1) |
+| O2 | Mez mezní doby | A: bez meze; **B: 2–20 s** (eet + CHECK + `coerceIn`); C: 30 s | **B** |
+| O3 | `EetClient`, `Pokus` | **A: odstranit**; B: fasáda | **A** |
+| O4 | Neplatný vstup | – | **rozhodnuto v review:** `SESTAVENI` → `SYSTEMOVA` (CHECK v PR 2 ihned) |
+| O5 | Neplatné kódování těla | – | **vyřešeno s 3c:** `NENI_XML` |
+| O6 | Pořadí merge; `feat/shared-zaklad` nestihne | **A: 3a → 3c → `feat/shared-zaklad` → 3b**; při zpoždění **počkat**, záložně minimální úprava `App.kt` | **A + počkat** (řídicí session nechce měnit `App.kt`) |
+| O7 | `cause` u `EetPodpisException` | **A: bez `cause`**; B: s `cause` | **A** |
+| O8 | Android `requiresUserAuthentication` | **A: `PODPIS`**; B: dočasně | **A** |
+| O9 | Limit zprávy | A: 12 288 B (12 × 1024); **B: 12 000 B** | **B**: reálné zprávy mají ~4–5 kB, nejednoznačnost „kB“ nic nestojí. Výklad do `01` kap. 2 |
+| O10 | Zaseknutý podpis | **A: limit v `core` (≈ 10 s) → `PODPIS`**; B: → dočasně; C: pomocná funkce v `eet` | **A**: D-f, scope patří `core` (kap. 3.4) |
+| O11 | `TrzbaHlavicka.opakovani` | **A: povinný parametr `overeni`**; B: metoda instance `h.dalsiPokus(now)` | **A**: `core` skládá hlavičku z DB bez předchozí instance, povinný parametr je vidět u každého volání |
+| O12 | Spike v release | **A: v release jen `overeni=true`, ostrý mód na PG jen v `debug`**; B: celý spike jen v `debug` | **A** (R22); B je přísnější, pokud S-testy v release nepotřebuješ |
+| O13 | Brána B-2: `OVERENI_PODPISU_ODPOVEDI = false` blokuje `PRODUKCE` (v 3c otázka O10, schvaluje se tam) | **A: ano, `vytvor(PRODUKCE)` → IAE už při vytvoření + `posliSoap` ISE jako druhá vrstva**; B: jen `povolena` | **předpoklad, doporučení A**: technická brána ostrého provozu (`18` kap. 9) nezávislá na konfiguraci `shared`. `povolena` (R22) zůstává jako první vrstva; produkce musí projít oběma. |
 
 ### Rizika
 
-| Riziko | Dopad | Opatření |
-|---|---|---|
-| Ktor/engine po zrušení vyhodí jinou výjimku nebo zabalí zrušení (O-5–O-7) | `SIT` místo `TIMEOUT`, nebo zrušení nepropadne | `ensureActive()` v `catch`; testy 6.2/5–8 a s reálným OkHttp 6.3; Darwin ručně |
-| Timeout těsně po přijetí POK | POK zahozen, tržba `CEKA` | příští pokus dostane POK deduplikací FS (`16` 5.7) |
-| AndroidKeyStore se zasekne v `priprav` | dávka stojí bez mezní doby | IO dispatcher, limit dávky a BG tasku v `core`; mimo `eet` |
-| `android.security.KeyStoreException` na API 31–32 | `NoClassDefFoundError` | přístup jen za `SDK_INT >= 33` v metodě `@RequiresApi(33)`, lint `NewApi` |
-| −25308 dnes nevzniká (klíč v paměti) | mapování iOS bez reálného ověření | čistá `KlasifikacePodpisu` s testy; reálně v PR 4 a S-testu se zamčeným telefonem (`09`) |
-| Plugin v klientu (`HttpTimeout`, `HttpRequestRetry`, `Logging`) | rozbije D5 a pravidla transportu, `Logging` může logovat Data | veřejné API klient nepřijímá, `zakazanePluginy()` v `init`; `Logging` detekovat nejde, hlídá ho review `defaultHttpClient()` (3c) |
-| Dohoda s 3c se změní | přepis `vymena` a testů 6.2 | změny jen v `KtorEetOdesilac.kt`, mapování je v jedné tabulce (kap. 7.2) |
+| Riziko | Opatření |
+|---|---|
+| Engine po zrušení vyhodí jinou výjimku nebo zrušení zabalí | pojistka `ensureActive`; test 6.3 s OkHttp; Darwin ručně |
+| Zaseknutý AndroidKeyStore | limit podpisu v `core` (kap. 3.4), `PODPIS` + N14 |
+| `KeyStoreException` na API 31–32 | `@RequiresApi(33)`, guard, `LinkageError`, S-test API 31 |
+| −25308 a „chráněná data“ dnes nevznikají | čistá klasifikace s testy; reálně PR 4 a S-test se zamčeným telefonem |
+| `Logging` v klientu | `eet` klient nepřijímá; grep a detekt v CI (kap. 8) |
+| `SESTAVENI` zablokuje celou frontu kvůli jedné vadné tržbě | vědomě (vadná Data = vada programu nebo zálohy); uvolní aktualizace nebo zásah |
+| Dohoda s 3c se změní | změny jen v `KtorEetOdesilac.kt`, mapování v jedné tabulce (7.2) |
 
 ---
 
 ## Odkazy
 
-- `16` kap. 3.4, 5.2–5.5, 5.10, 5.11, 7, 9, 10; `17` kap. 2–4; `18` kap. 2, 4, 8; `19` (3c, souběžně)
-- Android `android.security.KeyStoreException` (API 33): https://developer.android.com/reference/android/security/KeyStoreException
-- kotlinx.coroutines `withTimeoutOrNull` (asynchronní timeout, kooperativní zrušení): https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines/with-timeout-or-null.html
-- Ktor `HttpStatement` (proudové čtení v `execute`), `HttpRequestTimeoutException` (Ktor 3: `IOException`): https://api.ktor.io/ktor-client-core/io.ktor.client.plugins/-http-request-timeout-exception/index.html
-- Apple Developer Forums k −25308 a `AfterFirstUnlockThisDeviceOnly` (vlákna 748434, 697263)
+- `16` kap. 3.4, 3.5, 5.2–5.5, 5.10, 5.11, 7, 9, 10; `17` kap. 2–4; `18` kap. 2, 4, 8; `19` (3c)
+- Android `android.security.KeyStoreException`: https://developer.android.com/reference/android/security/KeyStoreException
+- kotlinx.coroutines `withTimeoutOrNull`: https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines/with-timeout-or-null.html
+- Ktor `HttpRequestTimeoutException` (Ktor 3: `IOException`): https://api.ktor.io/ktor-client-core/io.ktor.client.plugins/-http-request-timeout-exception/index.html
+- Apple Developer Forums k −25308 (vlákna 748434, 697263)
