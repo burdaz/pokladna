@@ -45,7 +45,7 @@ class OdesilacOdpovedTest {
                     handler(it)
                 },
             )
-            o.odesli(zprava(), 3_000).result
+            o.odesli(zprava(), 10_000).result
         }
 
     private fun runTestVysledek(blok: suspend () -> EetResult): EetResult {

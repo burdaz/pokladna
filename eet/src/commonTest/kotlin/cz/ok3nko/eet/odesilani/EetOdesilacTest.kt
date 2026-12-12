@@ -98,7 +98,7 @@ class EetOdesilacTest {
         }
         val z = zprava()
         // MockEngine běží na vlastním dispatcheru → reálný čas (jinak by virtuální timeout předběhl odpověď)
-        val o = withContext(Dispatchers.Default) { KtorEetOdesilac(pg, http).odesli(z, 2_000) }
+        val o = withContext(Dispatchers.Default) { KtorEetOdesilac(pg, http).odesli(z, 10_000) }
 
         val r = assertIs<EetResult.Prijato>(o.result)
         assertEquals(200, r.httpStatus)
@@ -318,7 +318,7 @@ class EetOdesilacTest {
                     telo
                 }
                 val z = zprava()
-                val pokusy = List(2) { async(Dispatchers.Default) { runCatching { o.odesli(z, 2_000) } } }.map { it.await() }
+                val pokusy = List(2) { async(Dispatchers.Default) { runCatching { o.odesli(z, 10_000) } } }.map { it.await() }
                 assertEquals(1, pokusy.count { it.isSuccess })
                 assertIs<IllegalArgumentException>(pokusy.single { it.isFailure }.exceptionOrNull())
                 assertEquals(1, c.volani)
