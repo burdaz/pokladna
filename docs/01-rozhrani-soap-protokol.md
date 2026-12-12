@@ -135,7 +135,7 @@ Věcný popis položek, storna, zálohy a pověření jsou v `03-polozky-zpravy-
 - **[naše]** Jiný kladný kód (rezervované 1, 5, 9–999 nebo neznámý) → odmítnuto, zásah. Neznámé varování (rezervované 8–999 [ROZH 3.4.4]) nebrání přijetí: POK uložit, varování zobrazit. ROZH oba číselníky jen rezervuje, chování výslovně nepředepisuje.
 - U kódu 2 může server podle situace místo chybové zprávy vrátit SOAP Fault, nebo zprávu ignorovat [ROZH 3.5.4, pozn. ****].
 - Při podezření na útok server **neodpoví vůbec** (timeout) nebo vrátí SOAP Fault [ROZH 2.2.3, 3.5.4]. Klient tedy musí počítat s timeoutem, HTTP 5xx, SOAP Fault i chybovou zprávou.
-- **[naše]** SOAP Fault: `faultcode` `Server`/`Receiver` → dočasná chyba (jako −1), `Client`/`Sender` a nerozpoznaný → odmítnuto (`16` R20, kap. 6; dotaz na FS č. 5 v `16` kap. 15). EET používá SOAP 1.1: `faultcode` je QName, jehož lokální část může mít tečkovou příponu (`soap:Server.Busy`). Porovnává se lokální část po první tečku. `Sender`/`Receiver` (SOAP 1.2) jen obranně (`16` R28, E4; PR 3a).
+- **[naše]** SOAP Fault: `faultcode` `Server`/`Receiver` → dočasná chyba (jako −1), `Client`/`Sender` a nerozpoznaný → odmítnuto (`16` R20, R28, kap. 5.2; dotaz na FS č. 5 v `16` kap. 15). EET používá SOAP 1.1: `faultcode` je QName, jehož lokální část může mít tečkovou příponu (`soap:Server.Busy`). Porovnává se lokální část po první tečku. `Sender`/`Receiver` (SOAP 1.2) jen obranně (`16` R28, E4; PR 3a).
 - Pokladna by měla **ověřovat podpis potvrzení** (certifikát GFŘ vydaný I.CA, viz 02). Specifikace to výslovně nepřikazuje.
 
 ### 5.3 Matice odpovědí podle módu a prostředí [ROZH 2.2.2, tab. 1]

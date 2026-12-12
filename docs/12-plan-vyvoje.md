@@ -60,7 +60,7 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [ ] Prodej: částka a položky, předvolby, Hotově (vrácení)
 - [ ] QR platba (SPAYD, VS = číslo dokladu), Zaplaceno / Zrušit
 - [ ] Potvrzovací obrazovka se živým stavem EET, indikátor fronty
-- [ ] Historie, detail, storno (PIN)
+- [ ] Historie, detail, storno (PIN); ruční i hromadné zařazení odmítnutých tržeb zpět do fronty (`znovuZaraditVse`, R29, `16` kap. 5.3)
 - [ ] Účtenka na žádost: model, renderer rastr (tisk BLE) + PDF (sdílení/e-mail) + zobrazení na displeji, výchozí popis sortimentu, kopie
 - [ ] Uzávěrka
 - [ ] Schéma v1 doplnit o `predvolba`, `vydana_uctenka`, `uzaverka` (v1 zatím nezmrazená, R12; `16` kap. 4.4)
