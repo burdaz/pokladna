@@ -1,6 +1,6 @@
 # 16 – Návrh modulu `core`: datový model, fronta EET, číselná řada
 
-**Verze 3.1 – SCHVÁLENO autorem 12. 12. 2026** (rozhodnutí R1–R29, R26 varianta B; v3.1 = R27–R29 po review promítnutí kap. 14).
+**Verze 3.2 – SCHVÁLENO autorem 12. 12. 2026** (rozhodnutí R1–R29, R26 varianta B; v3.1 = R27–R29 po review promítnutí kap. 14; v3.2 = poznatky z PR 1, kap. 0.0a).
 
 **Verze 3**, 12. 12. 2026. Zapracovává druhé kolo review oponenta (K3, N1–N15) a bezpecaka (N-1 až N-4, D-a až D-g) nad verzí 2 (commit `ec81534`). Verze 1 = commit `3b421f8`.
 
@@ -11,6 +11,12 @@ Závazný rámec: `CLAUDE.md` (Rozhodnutí, EET – pravidla), `13` (body 3, 6, 
 ---
 
 ## 0. Změny
+
+### 0.0a Verze 3.2 oproti v3.1 (PR 1, 12. 12. 2026)
+
+- **`NevhodnaPlatforma`** (kap. 3.3): nový výsledek `otevri` při neshodě pragmat po otevření (rozhodnutí autora).
+- **Kap. 3.5:** předkontrola souborů DB je už v PR 1 (bez zápisu); Android specifika (WAL před otevřením, `android_metadata`, `allowDataLossOnRecovery(false)`, `onCorruption` nemaže). Ověřeno na zařízeních (`09` S7).
+- **D2 = B1:** neshoda pragmat se kontroluje v zápisové transakci (PR 2b/5): obnovit pragmy, jednou zopakovat, jinak zápis odmítnout s blokující chybou.
 
 ### 0.0 Verze 3.1 oproti v3 (rozhodnutí autora 12. 12. 2026 po review `kontrolor-eet`)
 
@@ -167,6 +173,7 @@ sealed interface OtevreniVysledek {
     data object Chybi : OtevreniVysledek                          // soubor prokazatelně neexistuje
     data class NovejsiSchema(val verze: Long) : OtevreniVysledek
     data class NesouladProstredi(val vDb: EetEnvironment) : OtevreniVysledek
+    data class NevhodnaPlatforma(val neshody: List<NeshodaPragmy>) : OtevreniVysledek   // v3.2: pragmy po otevření ≠ očekávané (např. foreign_keys, journal_mode)
 }
 
 interface ProdejService {
@@ -244,6 +251,7 @@ API je dostupné až po posledním kroku (K3). Kroky:
    I/O chyby (`SQLITE_IOERR*`, `SQLITE_CANTOPEN`, `SQLITE_PERM`, `SQLITE_AUTH`, `EPERM`) vedou na iOS na `NedostupnaDoOdemceni`, jinde na `ChybaIo`. **Nikdy** se nic nepřejmenovává a nevrací se `Chybi`. BG task skončí, aplikace čeká na `protectedDataDidBecomeAvailable`.
 
    Android: aplikace není direct-boot aware, takže DB v úložišti chráněném heslem je dostupná po prvním odemčení.
+   **Předkontrola souborů (PR 1, společná pro všechny platformy, před otevřením, bez zápisu):** vadný stav je soubor chybějící nebo 0 B s existujícím žurnálem (`-wal`/`-journal`) > 0 B, soubor 1–99 B, neplatná hlavička SQLite, záporná nebo novější `user_version`. Nic se nepřejmenuje ani nezapíše; PR 2b výsledek mapuje na `OtevreniVysledek` (`Poskozena`, `NovejsiSchema`, `Chybi`).
 2. **Poškození (K-1, N-3).** `Poskozena` vznikne jen ze tří příčin:
    - existuje příznak `pokladna-<prostredi>.poskozena` (soubor mimo DB) z minulého běhu;
    - otevření skončilo `SQLITE_CORRUPT`/`SQLITE_NOTADB`;
@@ -253,10 +261,10 @@ API je dostupné až po posledním kroku (K3). Kroky:
 
    **Za běhu:** Android `onCorruption` (výchozí implementace soubor maže!) se přepíše, stejně jako reakce na `SQLITE_CORRUPT` na všech platformách. Za běhu se **jen** zapíše příznak, zavře DB a `PokladnaCore`, `zdravi = POSKOZENA` a UI zastaví prodej i frontu viditelnou chybou. Soubor se přejmenuje až v tomto kroku při dalším otevření.
 3. **Pragmy (N8, D-e).**
-   - **Android:** `onConfigure`: `setForeignKeyConstraintsEnabled(true)`, `enableWriteAheadLogging()`; `onOpen`: `PRAGMA synchronous=FULL`, `PRAGMA recursive_triggers=ON`. `OpenParams` přes androidx helper dostupné nejsou.
+   - **Android:** `setWriteAheadLoggingEnabled(true)` **před otevřením** (jinak framework při každém otevření 2× přepíná žurnál a zapisuje hlavičku i do poškozené DB); `allowDataLossOnRecovery(false)`; framework zakládá `android_metadata` (tolerováno, mimo objekty schématu). `onConfigure`: `setForeignKeyConstraintsEnabled(true)`, `enableWriteAheadLogging()`; `onOpen`: `PRAGMA synchronous=FULL`, `PRAGMA recursive_triggers=ON`. `OpenParams` přes androidx helper dostupné nejsou.
    - **iOS:** `DatabaseConfiguration.Extended(foreignKeyConstraints = true, synchronousFlag = FULL)` + PRAGMA, `fullfsync` podle O4.
    - **JVM:** `Properties`.
-   - **Všude zpětné čtení** `foreign_keys=1`, `journal_mode=wal`, `synchronous=2`, `recursive_triggers=1`, při neshodě chyba. Ověřit na Androidu 12 (ručně nebo instrumentovaně).
+   - **Všude zpětné čtení** `foreign_keys=1`, `journal_mode=wal`, `synchronous=2`, `recursive_triggers=1`, při neshodě `NevhodnaPlatforma`. Ověřeno instrumentovaně na Androidu 12 a 15 (`09` S7). Kontrola za běhu (D2 = B1): v zápisové transakci, PR 2b/5.
 4. **`quick_check` (N9).** Při spuštění po příznaku nebo po migraci synchronně, jinak hned po otevření na pozadí. Selhání se řeší jako poškození za běhu (krok 2). Na roční vzorku dat změřit; je-li < 100 ms, smí běžet vždy synchronně (`06` kap. 11: start < 2 s).
 5. **Verze.** `user_version` > kód vede na `NovejsiSchema`. Nižší verze: snímek `VACUUM INTO ….db.pred-migraci-v<N>`, pak `Schema.migrate` v transakci a `udalost(MIGRACE)`.
 6. **Prostředí.** `Chybi` jen tehdy, když soubor prokazatelně neexistuje a adresář je čitelný. Produkční DB se **nezakládá potichu**: onboarding se zeptá na předchozí používání (obnova) a na Z. Debug a `JEN_OVERENI` se zakládají rovnou. `db_info.prostredi` ≠ očekávané vede na `NesouladProstredi`.

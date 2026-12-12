@@ -19,8 +19,15 @@ Stav 12. 12. 2026. Verze nástrojů v projektu: `gradle/libs.versions.toml` a `d
    export PATH="$PATH:$ANDROID_HOME/platform-tools"
    ```
 
-6. **Gradle** jen kvůli vygenerování wrapperu: `brew install gradle`, pak postup v sekci [Příkazy](#příkazy) (wrapper v prázdném adresáři). Dál se používá `./gradlew`.
-7. **Fyzický telefon** s Androidem 12+ a zapnutým ladicím režimem:
+6. **SDK cmdline-tools a emulátor** (pro `connectedAndroidDeviceTest`): cmdline-tools v `~/Library/Android/sdk/cmdline-tools/latest`, `JAVA_HOME` z JBR Android Studia (viz níže). AVD `Pokladna_API_31` (Android 12, ověření S7):
+
+   ```bash
+   sdkmanager "system-images;android-31;google_apis;arm64-v8a"
+   avdmanager create avd -n Pokladna_API_31 -k "system-images;android-31;google_apis;arm64-v8a"
+   ```
+
+7. **Gradle** jen kvůli vygenerování wrapperu: `brew install gradle`, pak postup v sekci [Příkazy](#příkazy) (wrapper v prázdném adresáři). Dál se používá `./gradlew`.
+8. **Fyzický telefon** s Androidem 12+ a zapnutým ladicím režimem:
    - Nastavení → O telefonu → 7× klepnout na číslo sestavení;
    - Možnosti pro vývojáře → Ladění přes USB.
 
@@ -74,9 +81,10 @@ python3 -m venv .venv
 ./gradlew :eet:iosSimulatorArm64Test         # totéž na iOS simulátoru
 ./gradlew :eet:allTests                      # všechny platformy
 EET_PLAYGROUND=1 ./gradlew :eet:jvmTest --tests '*PlaygroundIT*'   # reálně na playground, jen z ČR
-# modul core (od PR 1/2 podle 16 kap. 2 a 8; přesné názvy úloh doplnit po zavedení modulu)
+# modul core (podle 16 kap. 2 a 8)
 ./gradlew :core:jvmTest                      # doména a DB testy na JVM (JdbcSqliteDriver)
 ./gradlew :core:iosSimulatorArm64Test        # smoke test DB na iOS simulátoru
+./gradlew :core:connectedAndroidDeviceTest   # instrumentované testy DB na všech připojených zařízeních (emulátor i telefon)
 ./gradlew :core:verifySqlDelightMigration    # ověření migrací .sqm proti 1.db (název úlohy ověřit)
 ./gradlew :androidApp:assembleDebug          # sestavení Android aplikace (jako CI)
 ./gradlew :androidApp:installDebug           # instalace na připojený telefon / emulátor
@@ -93,7 +101,12 @@ Do konverzace jen exit kód, příčina chyby, stav úloh a souhrn testů. Gradl
 tools/claude/gradle.sh :eet:jvmTest                       # jedna nebo více úloh
 tools/claude/gradle.sh :eet:jvmTest :eet:iosSimulatorArm64Test --rerun
 tools/claude/gradle.sh :androidApp:assembleDebug
+tools/claude/gradle.sh :core:jvmTest :core:iosSimulatorArm64Test --rerun
+tools/claude/gradle.sh :core:connectedAndroidDeviceTest   # běží na všech připojených zařízeních
 ```
+
+- `--rerun` se píše **za každou testovací úlohu zvlášť** (platí jen pro úlohu před ním): `:core:jvmTest --rerun :core:iosSimulatorArm64Test --rerun`.
+- Výsledky instrumentovaných testů: `core/build/outputs/androidTest-results/connected/`.
 
 Skript (`tools/claude/gradle.sh`):
 - pouští Gradle **bez `-q`** (s `-q` Gradle u selhaného testu nevypíše název ani assert) a plný log ukládá do vlastního souboru `build/gradle-logs/g-XXXXXX` – souběžné běhy agentů si ho nepřepisují;

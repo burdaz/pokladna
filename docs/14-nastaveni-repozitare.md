@@ -138,7 +138,7 @@ Identita: `burdaz@users.noreply.github.com` (stejná jako v prvním commitu).
 
 - **Hosting:** GitHub `burdaz/pokladna`, veřejný repozitář (rozhodnutí `13`, bod 15). Push, PR a merge dělá jen autor.
 - **CI:** `.github/workflows/ci.yml`, dva joby (jejich názvy jsou povinné status checks v rulesetu, kap. 3):
-  - `jvm-android` na Ubuntu: `:eet:jvmTest`, `:androidApp:assembleDebug`;
-  - `ios` na macOS: `:eet:iosSimulatorArm64Test`, framework `Shared` pro simulátor, Xcode build pro simulátor bez podpisu.
+  - `jvm-android` na Ubuntu: `:eet:jvmTest`, `:core:jvmTest`, `:core:compileAndroidMain`, `:core:compileAndroidDeviceTest` (instrumentované testy se v CI jen kompilují, běží lokálně na zařízeních), `:androidApp:assembleDebug`;
+  - `ios` na macOS: `:eet:iosSimulatorArm64Test`, `:core:iosSimulatorArm64Test`, framework `Shared` pro simulátor, Xcode build pro simulátor bez podpisu.
 - **Playground z CI nejde:** nepřijímá spojení z cloudových CI. `PlaygroundIT` se v CI přeskočí (chybí `EET_PLAYGROUND=1`), pouští se lokálně (`11`, Příkazy).
 - **Renovate:** `.github/renovate.json5` (rozhodnutí `13`, bod 17), GitHub App nainstalovaná jen pro tento repozitář (kap. 3).

@@ -4,7 +4,7 @@ Stav 12. 12. 2026. **Bez termínu:** do provozu se jde, až bude aplikace hotov�
 
 Postup po fázích. Fáze se nepřeskakují: další stavíme až na ověřeném základu. Hotové položky odškrtávat (`[x]`) a doplnit datum nebo odkaz na commit.
 
-**Aktuálně:** fáze 1 čeká na S1–S5 na zařízeních. **Fáze 2 běží souběžně s výjimkou z brány fáze 1** (R21, R26 varianta B, schváleno 12. 12. 2026): PR 1, 2, 2b (`core`) a 3a–3c (`eet`: parser, API odesílání, transport) smí vzniknout před S1–S5. Ostatní PR z `16` kap. 2 až po S1–S5. Návrh modulu `core`: `16-navrh-modulu-core.md` (v3.1, schváleno 12. 12. 2026).
+**Aktuálně:** fáze 1 čeká na S1–S5 na zařízeních. **Fáze 2 běží souběžně s výjimkou z brány fáze 1** (R21, R26 varianta B, schváleno 12. 12. 2026): PR 1, 2, 2b (`core`) a 3a–3c (`eet`: parser, API odesílání, transport) smí vzniknout před S1–S5. Ostatní PR z `16` kap. 2 až po S1–S5. Návrh modulu `core`: `16-navrh-modulu-core.md` (v3.2, schváleno 12. 12. 2026). PR 1 hotov.
 
 ## Fáze 1 – Rozchodit a ověřit (obě platformy)
 
@@ -27,9 +27,9 @@ Postup po fázích. Fáze se nepřeskakují: další stavíme až na ověřeném
 
 Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je je zavést:
 
-- [ ] Modul `core` (KMP, bez Compose) + SQLDelight 2.4.x (drivery `android-driver` / `native-driver`, JVM driver pro testy), pragmy se zpětným čtením, `db_info`, CI `:core:jvmTest` + `:core:iosSimulatorArm64Test` – PR 1 `feat/core-modul` (`16` kap. 2, 3); na telefonu s Androidem 12 ověřit `09` S7 (pragmy, dialekt)
+- [x] (12. 12. 2026, S7 ověřeno na emulátoru API 31 a moto g06 API 35, viz `09`) Modul `core` (KMP, bez Compose) + SQLDelight 2.4.x (drivery `android-driver` / `native-driver`, JVM driver pro testy), pragmy se zpětným čtením, `db_info`, CI `:core:jvmTest` + `:core:iosSimulatorArm64Test` – PR 1 `feat/core-modul` (`16` kap. 2, 3); na telefonu s Androidem 12 ověřit `09` S7 (pragmy, dialekt)
 - [ ] Jádro schématu v1 a otevření DB podle `16`: tabulky, triggery, `1.db`, `verifyMigrations` v CI, test `sqlite_master`, grep „žádné OR REPLACE“, testy invariantů – PR 2 `feat/core-schema-jadro` (`16` kap. 4)
-- [ ] Otevření DB: dostupnost, poškození (odložit, nikdy nemazat), `quick_check`, migrace se snímkem, `Chybi`, detekce klonu a restartu řady proti fake trezoru, obnova po pádu – PR 2b `feat/core-otevreni` (`16` kap. 3.5, 6.6.1)
+- [ ] Otevření DB: dostupnost, poškození (odložit, nikdy nemazat), `quick_check`, migrace se snímkem, `Chybi`, detekce klonu a restartu řady proti fake trezoru, obnova po pádu – PR 2b `feat/core-otevreni` (`16` kap. 3.5, 6.6.1). Společná předkontrola souborů (osiřelý žurnál, hlavička, `user_version`) je už v PR 1; 2b ji jen mapuje na `OtevreniVysledek` a doplní `quick_check`
 - [ ] Změny `eet` E1–E6 (výjimka R26 B): PR 3a `fix/eet-odpoved` (E1–E4 parser), 3b `refactor/eet-odesilani` (E5 `priprav`/`odesli` + úprava diagnostického spiku v `shared`), 3c `fix/eet-transport` (E6) (`16` kap. 10)
 - [ ] `shared`: MVVM (lifecycle-viewmodel), Koin, Navigation Compose, Compose resources (cs), vlastní téma Material 3
 - [ ] Kermit + rotační lokální log + export logu
