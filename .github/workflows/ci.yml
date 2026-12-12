@@ -36,6 +36,12 @@ jobs:
         run: ./gradlew :androidApp:assembleDebug --stacktrace
       - name: "shared: testy na JVM hostiteli (Android host test)"
         run: ./gradlew :shared:testAndroidHostTest --stacktrace
+      - name: Kontrola SQL – samotest vzorů (docs/16 kap. 4.2)
+        run: tools/ci/kontrola-sql.sh --samotest
+      - name: Kontrola SQL – žádné REPLACE/IGNORE ani nebezpečná pragmata v produkčních zdrojích
+        run: tools/ci/kontrola-sql.sh
+      - name: Core – ověření schématu proti 1.db (verifyMigrations)
+        run: ./gradlew :core:verifySqlDelightMigration --stacktrace
       - name: Reporty testů
         if: failure()
         uses: actions/upload-artifact@v4
