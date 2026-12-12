@@ -97,35 +97,35 @@ git config commit.gpgsign true
 
 Identita: `burdaz@users.noreply.github.com` (stejná jako v prvním commitu).
 
-## 3. GitHub – checklist (ručně ve webovém rozhraní)
+## 3. GitHub – checklist (ručně ve webovém rozhraní; hotovo 12. 12. 2026, ověřeno přes `gh api`)
 
 **Settings → General**
-- [ ] Popis + topics: `eet`, `eet2`, `kotlin-multiplatform`, `compose-multiplatform`, `pos`, `android`, `ios`
-- [ ] Features: vypnout Wiki (a Projects, pokud se nepoužijí)
-- [ ] Pull Requests: povolit **jen „Allow squash merging“** (default message: PR title), zapnout **„Automatically delete head branches“**, zapnout „Allow auto-merge“ (pro Renovate)
+- [x] Popis + topics (výběr topics podle autora; návrh: `eet`, `eet2`, `kotlin-multiplatform`, `compose-multiplatform`, `pos`, `android`, `ios`)
+- [x] Features: **Wiki ponechat** – bude v ní uživatelská dokumentace (rozhodnutí autora 12. 12. 2026); Projects podle potřeby
+- [x] Pull Requests: povolit **jen „Allow squash merging“** (default message: PR title), zapnout **„Automatically delete head branches“**, zapnout „Allow auto-merge“ (pro Renovate)
 
 **Settings → Rules → Rulesets → New branch ruleset** (cíl: `main`)
-- [ ] Enforcement: Active, bypass: Repository admin
-- [ ] Restrict deletions, Block force pushes
-- [ ] Require a pull request before merging (0 approvals stačí – jediný vývojář)
-- [ ] Require status checks to pass: `jvm-android`, `ios` (objeví se po prvním běhu CI)
+- [x] Enforcement: Active, bypass: Repository admin
+- [x] Restrict deletions, Block force pushes
+- [x] Require a pull request before merging (0 approvals stačí – jediný vývojář)
+- [x] Require status checks to pass: `jvm-android`, `ios` (objeví se po prvním běhu CI)
 
 **Settings → Code security**
-- [ ] Private vulnerability reporting: **Enable** (odkazuje na něj `SECURITY.md`)
-- [ ] Dependabot alerts: **Enable** (jen upozornění na zranitelnosti; aktualizace dělá Renovate)
-- [ ] Dependabot security updates: vypnuto (aby se nepletl s Renovate)
-- [ ] Secret scanning + **Push protection**: Enable
+- [x] Private vulnerability reporting: **Enable** (odkazuje na něj `SECURITY.md`)
+- [x] Dependabot alerts: **Enable** (jen upozornění na zranitelnosti; aktualizace dělá Renovate)
+- [x] Dependabot security updates: vypnuto (aby se nepletl s Renovate)
+- [x] Secret scanning + **Push protection**: Enable
 
 **Settings → Actions → General**
-- [ ] Workflow permissions: **Read repository contents** (výchozí `GITHUB_TOKEN` jen čtení)
-- [ ] Fork pull request workflows: **Require approval for all external contributors**
+- [x] Workflow permissions: **Read repository contents** (výchozí `GITHUB_TOKEN` jen čtení)
+- [x] Fork pull request workflows: **Require approval for all external contributors**
 
 **Renovate**
-- [ ] Nainstalovat GitHub App „Renovate“ jen pro `burdaz/pokladna`. Konfigurace je v `.github/renovate.json5`.
+- [x] Nainstalovat GitHub App „Renovate“ jen pro `burdaz/pokladna`. Konfigurace je v `.github/renovate.json5`.
 
 **Issues a milníky**
-- [ ] Milníky „Fáze 1 – Ověření“ … „Fáze 6 – Pilot“ (podle `12`)
-- [ ] Štítky: `eet`, `tisk`, `ios`, `android`, `db`, `ui`, `docs`, `dependencies` (`bug` a `enhancement` jsou výchozí)
+- [x] Milníky „Fáze 1 – Ověření“ … „Fáze 6 – Pilot“ (podle `12`)
+- [x] Štítky: `eet`, `tisk`, `ios`, `android`, `db`, `ui`, `docs`, `dependencies` (`bug` a `enhancement` jsou výchozí)
 
 ## 4. Pracovní postup s Claude Code
 
