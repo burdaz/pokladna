@@ -23,6 +23,19 @@ Nejsou součástí brány fáze 1 (S1–S5). Ověřují se na zařízeních, až
 | S8 | **iOS se zamčeným telefonem po prvním odemčení**: BG task otevře DB (ochrana `CompleteUntilFirstUserAuthentication`) a podepíše klíčem z Keychain (`AfterFirstUnlockThisDeviceOnly`); před prvním odemčením po restartu `NedostupnaDoOdemceni` bez přejmenování či založení DB (`16` kap. 3.5, 5.12, R19, N-1) | PR 7 (fáze 3) | zamčeno po odemčení: dávka proběhne a tržba dostane POK; před odemčením: task skončí bez chyby, DB beze změny |
 | S9 | **HTTP/1.1 z iOS**: Darwin engine může vyjednat HTTP/2 přes ALPN; ověřit, že to playground přijímá (`16` kap. 13 O3, E6) | se S4 na iPhonu | protokol z logu / `X-Global-Transaction-Id`, POK `-ff` |
 
+**Výsledek S7 (12. 12. 2026, PR 1 `feat/core-modul`):** `tools/claude/gradle.sh :core:connectedAndroidDeviceTest`, 31/31 testů na obou zařízeních.
+
+| Zařízení | Android | SQLite | Výsledek |
+|---|---|---|---|
+| emulátor `Pokladna_API_31` | 12 (API 31) | 3.32.2 | 31/31 |
+| Motorola moto g06 power | 15 (API 35) | 3.44.3 | 31/31 |
+
+- Pragmy zpětným čtením OK: `foreign_keys=1`, `journal_mode=wal`, `synchronous=2`, `recursive_triggers=1`. Dialekt 3.30 se na SQLite 3.32.2 vytvoří.
+- Zjištění (a): framework bez `NO_LOCALIZED_COLLATORS` zakládá tabulku `android_metadata`. Tolerováno, testy ji vylučují přes `objektySchematu`. Zbytkové riziko: framework může zapsat locale při změně jazyka telefonu.
+- Zjištění (b): bez `setWriteAheadLoggingEnabled(true)` před otevřením framework při každém otevření 2× přepíná žurnál truncate↔WAL a zapisuje hlavičku i do poškozené nebo novější DB. Opraveno (WAL se zapíná před otevřením).
+- O9: DB z PR 1 mají `user_version = 1` jen s `db_info`; po PR 2 se zakládají znovu (v1 se rozšiřuje bez migrace).
+- Fyzický telefon s Androidem 12 zatím není; S7 ověřeno na emulátoru API 31 (rozhodnutí autora). Zopakovat po PR 2 a 2b.
+
 ## 2. Postup na Macu
 
 ```bash

@@ -1,0 +1,27 @@
+-- Identita DB: prostředí a režim, UUID instalace (docs/16 kap. 4.3). Jeden neměnný řádek id = 1.
+-- Řetězce jen v jednoduchých uvozovkách (SQLite 3.32 na Androidu 12, dialekt 3.30).
+--
+-- POZOR (O9): DB vzniklé kódem z PR 1 mají user_version = 1 jen s tabulkou db_info. PR 2 rozšíří
+-- schéma v1 bez migrace (v1 se zmrazí až podle R12). Takové DB jsou jen testovací: smazat je,
+-- nebo je neotevírat kódem z PR 2.
+
+CREATE TABLE db_info (
+  id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+  prostredi TEXT NOT NULL CHECK (prostredi IN ('PLAYGROUND', 'PRODUKCE')),
+  rezim TEXT NOT NULL CHECK (rezim IN ('PLNY', 'JEN_OVERENI')),
+  instalace TEXT NOT NULL,
+  vytvoreno INTEGER NOT NULL,
+  CHECK (rezim = 'PLNY' OR prostredi = 'PLAYGROUND')
+);
+CREATE TRIGGER db_info_nemenne BEFORE UPDATE OF id, prostredi, rezim, vytvoreno ON db_info
+BEGIN SELECT RAISE(ABORT, 'db_info je nemenne'); END;
+CREATE TRIGGER db_info_jediny BEFORE INSERT ON db_info WHEN EXISTS (SELECT 1 FROM db_info)
+BEGIN SELECT RAISE(ABORT, 'db_info uz existuje'); END;
+CREATE TRIGGER db_info_nemazat BEFORE DELETE ON db_info
+BEGIN SELECT RAISE(ABORT, 'db_info nelze smazat'); END;
+
+vlozit:
+INSERT INTO db_info (id, prostredi, rezim, instalace, vytvoreno) VALUES (1, ?, ?, ?, ?);
+
+nacist:
+SELECT prostredi, rezim, instalace, vytvoreno FROM db_info WHERE id = 1;
