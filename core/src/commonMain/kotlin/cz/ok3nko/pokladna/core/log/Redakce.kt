@@ -2,17 +2,22 @@ package cz.ok3nko.pokladna.core.log
 
 /**
  * Redakce textu logu – POJISTKA. Hlavní ochrana je nelogovat citlivá data vůbec (docs/16 D-3,
- * CLAUDE.md: nelogovat hesla, klíče, e-maily). Pořadí: tvrdý limit vstupu 64 kB → pravidla →
+ * CLAUDE.md: nelogovat hesla, klíče, e-maily). Pořadí: tvrdý limit vstupu 16 kB → pravidla →
  * escapování řídicích znaků → ořez (zpráva 8 kB, stacktrace 16 kB).
  *
- * Pravidla (v tomto pořadí): PEM → XML do konce řádku → base64 ≥ 64 znaků (vč. URL-safe, ne hex
- * a ne cesty) → e-mail → IBAN → EIČ/DIČ → rodné číslo s lomítkem → `heslo=…` a podobné.
- * Ponechává se: `porad_cis`, BKP, FIK/POK, X-Global-Transaction-Id, UUID, `trzba.id`, hex otisk.
+ * Pravidla (v tomto pořadí): PEM → XML do konce řádku → base64 ≥ 64 znaků (vč. URL-safe; ne hex
+ * do 128 znaků a ne cesty) → e-mail → IBAN → EIČ/DIČ → rodné číslo s lomítkem → tuzemské číslo
+ * účtu → `heslo=…` a podobné (i jako součást identifikátoru: `p12Heslo=`, `storePassword:`).
+ * Ponechává se: `porad_cis`, BKP, FIK/POK, X-Global-Transaction-Id, UUID, `trzba.id`, hex otisk,
+ * datum `12/2026`, cesty a URL, rámce stacktrace (`<init>`, generika).
+ *
+ * Výkon: všechny kvantifikátory jsou omezené nebo bez zpětného navracení (ReDoS – nepřátelský
+ * vstup o maximální délce se zpracuje v řádu milisekund), hesla se hledají ručním průchodem.
  *
  * Export logu rediguje znovu po řádcích ([radekExportu]), takže nová pravidla platí i pro staré logy.
  */
 object Redakce {
-    const val LIMIT_VSTUPU = 64 * 1024
+    const val LIMIT_VSTUPU = 16 * 1024
     const val LIMIT_ZPRAVY = 8 * 1024
     const val LIMIT_STACKTRACE = 16 * 1024
 
@@ -25,25 +30,42 @@ object Redakce {
     const val IBAN = "<iban>"
     const val EIC = "<eic>"
     const val RC = "<rc>"
+    const val UCET = "<ucet>"
     const val SKRYTO = "<skryto>"
 
     private const val MIN_BASE64 = 64
+    private const val MAX_HEX = 128
 
     // Vlastní náhrady nesmí znovu chytit pravidlo XML (export rediguje podruhé).
-    private const val NAHRADY = "(?!(?:xml odstraněno|pem|email|iban|eic|rc|skryto|base64 \\d+)>)"
+    private const val NAHRADY = "xml odstraněno|pem|email|iban|eic|rc|ucet|skryto|base64 \\d+|hex \\d+"
 
-    private val rePem = Regex("-----BEGIN[^\\r\\n]*?-----[\\s\\S]*?(?:-----END[^\\r\\n]*?-----|$)")
-    private val reXml = Regex("<$NAHRADY(?:\\?xml|[A-Za-z_][\\w.-]*(?::[\\w.-]+)?)[^\\r\\n]*")
+    // Názvy ze stacktrace JVM / Kotlin/Native, které nejsou XML (`at <anonymous>`).
+    private const val RAMCE = "init|clinit|anonymous|lambda"
+
+    private val rePem = Regex("-----BEGIN [A-Z0-9 ]{1,40}-----[\\s\\S]*?(?:-----END [A-Z0-9 ]{1,40}-----|$)")
+
+    /**
+     * XML: `<?xml`, jméno s prefixem (`<soap:`) kdekoli; jméno bez prefixu jen tam, kde nenavazuje
+     * na identifikátor (`List<String>`, `Foo.<init>`, `kfun:…#<init>`, `$<anonymous>` zůstanou).
+     */
+    private val reXml = Regex(
+        "(?:<(?!(?:$NAHRADY)>)(?:\\?xml|[A-Za-z_][\\w.-]{0,63}:[\\w.-]{1,64})" +
+            "|(?<![\\w\$.#])<(?!(?:$NAHRADY|$RAMCE)>)[A-Za-z_])[^\\r\\n]*",
+    )
     private val reBase64 = Regex("[A-Za-z0-9+/_-]{$MIN_BASE64,}={0,2}")
     private val reHex = Regex("[0-9A-Fa-f-]+")
-    private val reEmail = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
-    private val reIban = Regex("\\b[A-Z]{2}\\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,4})?\\b")
-    private val reEic = Regex("\\bCZ\\d{8,10}\\b")
-    private val reRc = Regex("\\b\\d{6}/\\d{3,4}\\b")
-    private val reHeslo = Regex(
-        "(?i)(?<![A-Za-z0-9_])(heslo|password|passwd|pass|pin|token|secret|klic)(?![A-Za-z0-9_])" +
-            "\\s*[\"']?\\s*[=:]\\s*(\"[^\"]*\"|'[^']*'|\\S+)",
-    )
+
+    // Cesta: úsek = hex/UUID nebo slovo (malá písmena; velké jen na začátku části: CoreSimulator).
+    private val reUsekCesty = Regex("[0-9A-Fa-f-]+|[A-Za-z][a-z0-9_]*(?:[A-Z][a-z0-9_]+)*")
+    private val reEmail = Regex("[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\\.[A-Za-z]{2,24}")
+    // kód země bez ohledu na velikost (`cz65…`), skupiny jen velkými – jinak by pohltily i další slovo
+    private val reIban = Regex("(?<![A-Za-z0-9])(?i:[A-Z]{2})\\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,4})?(?![A-Za-z0-9])")
+    private val reEic = Regex("(?i)(?<![A-Za-z0-9])CZ\\d{8,10}(?![0-9])")
+    private val reRc = Regex("(?<![\\w/.-])\\d{6}/\\d{3,4}(?![\\w/])")
+
+    // Základ účtu aspoň 4 číslice (datum 12/2026 zůstane); ne uvnitř cesty (`/2026/1234`).
+    private val reUcet = Regex("(?<![\\w/.-])(?:\\d{1,6}-)?\\d{4,10}/\\d{4}(?![\\w/])")
+    private val reHesloKlic = Regex("(?i)heslo|passphrase|password|passwd|pwd|pass|pin|token|secret|kl[ií][čc]|apikey")
     private val reKonecRadku = Regex("\\r\\n|\\r|\\n")
 
     /** Jen pravidla redakce (bez limitů a escapování). */
@@ -52,12 +74,13 @@ object Redakce {
         var t = text
         t = rePem.replace(t, PEM)
         t = reXml.replace(t, XML)
-        t = reBase64.replace(t) { m -> if (jeVyjimkaBase64(m.value)) m.value else "<base64 ${m.value.length}>" }
+        t = reBase64.replace(t, ::nahradBase64)
         t = reEmail.replace(t, EMAIL)
-        t = reIban.replace(t, IBAN)
+        t = reIban.replace(t) { m -> if (jeHexMalymi(m.value)) m.value else IBAN }
         t = reEic.replace(t, EIC)
         t = reRc.replace(t, RC)
-        t = reHeslo.replace(t) { m -> "${m.groupValues[1]}=$SKRYTO" }
+        t = reUcet.replace(t, UCET)
+        t = skryjHesla(t)
         return t
     }
 
@@ -113,21 +136,92 @@ object Redakce {
         return text.substring(0, konec) + "…[oříznuto ${text.length - konec} znaků]"
     }
 
-    /**
-     * Hex (otisk SHA-256, gtid, UUID se spojovníky) a cesty (`/` s krátkými úseky, bez `+`)
-     * nejsou base64. Náhodné base64 má `/` v průměru jednou za 64 znaků; cesta mnohem častěji.
-     */
-    private fun jeVyjimkaBase64(beh: String): Boolean {
-        if (reHex.matches(beh)) return true
-        if ('/' !in beh || '+' in beh || beh.endsWith('=')) return false
-        val useky = beh.split('/').filter { it.isNotEmpty() }
-        if (useky.isEmpty()) return true
-        return useky.sumOf { it.length } / useky.size < 24
+    private fun nahradBase64(m: MatchResult): String {
+        val beh = m.value
+        return when {
+            reHex.matches(beh) -> if (beh.length <= MAX_HEX) beh else "<hex ${beh.length}>"
+            jeCesta(beh) -> beh
+            else -> "<base64 ${beh.length}>"
+        }
     }
 
     /**
-     * Rychlá cesta: text bez `<`, `@`, `=`, `:`, `/`, `-----`, bez dvojice velkých písmen
-     * následované číslicí (IBAN, EIČ) a bez běhu ≥ 64 znaků base64 nemůže nic z pravidel obsahovat.
+     * Cesta (`/var/mobile/Containers/Data/Application/<UUID>/Library`): začíná `/`, má aspoň 3 úseky
+     * a každý je hex/UUID nebo slovo. Náhodné base64 tímto testem neprojde (test s pevným seedem).
+     */
+    private fun jeCesta(beh: String): Boolean {
+        if (!beh.startsWith('/') || '+' in beh || '=' in beh) return false
+        val useky = beh.split('/').filter { it.isNotEmpty() }
+        return useky.size >= 3 && useky.all { reUsekCesty.matches(it) }
+    }
+
+    /** Malými písmeny psaný hex (gtid, otisk) není IBAN, i když tvarem vyhoví. */
+    private fun jeHexMalymi(s: String): Boolean =
+        s.any { it in 'a'..'f' } && s.all { it in '0'..'9' || it in 'a'..'f' || it == ' ' }
+
+    /**
+     * `identifikátor s klíčovým slovem` + volitelně uvozovka + `=`/`:` + hodnota → `identifikátor=<skryto>`.
+     * Ruční průchod místo regexu s `[\w]*…[\w]*` (ten je na dlouhých slovech kvadratický).
+     * Hodnota: `"…"`, `'…'` (do konce řádku), jinak do mezery, `,`, `)`, `}`, `]`.
+     */
+    private fun skryjHesla(text: String): String {
+        var vysledek: StringBuilder? = null
+        var zkopirovano = 0
+        var hledejOd = 0
+        while (true) {
+            val klic = reHesloKlic.find(text, hledejOd) ?: break
+            var zacatek = klic.range.first
+            while (zacatek > 0 && jeZnakId(text[zacatek - 1])) zacatek--
+            var i = klic.range.last + 1
+            while (i < text.length && jeZnakId(text[i])) i++
+            val konecId = i
+            i = preskocMezery(text, i)
+            if (i < text.length && (text[i] == '"' || text[i] == '\'')) i = preskocMezery(text, i + 1)
+            if (i >= text.length || (text[i] != '=' && text[i] != ':') || zacatek < zkopirovano) {
+                hledejOd = maxOf(konecId, klic.range.last + 1)
+                continue
+            }
+            i = preskocMezery(text, i + 1)
+            val konecHodnoty = konecHodnoty(text, i)
+            if (konecHodnoty == i) { // prázdná hodnota (`klíč:` na konci řádku) – není co skrýt
+                hledejOd = maxOf(konecId, klic.range.last + 1)
+                continue
+            }
+            val sb = vysledek ?: StringBuilder(text.length).also { vysledek = it }
+            sb.append(text, zkopirovano, zacatek).append(text, zacatek, konecId).append('=').append(SKRYTO)
+            zkopirovano = konecHodnoty
+            hledejOd = maxOf(konecHodnoty, konecId)
+            if (hledejOd >= text.length) break
+        }
+        val sb = vysledek ?: return text
+        sb.append(text, zkopirovano, text.length)
+        return sb.toString()
+    }
+
+    private fun jeZnakId(c: Char) = c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9' || c == '_' || c == 'í' || c == 'č' || c == 'Í' || c == 'Č'
+
+    private fun preskocMezery(text: String, od: Int): Int {
+        var i = od
+        while (i < text.length && (text[i] == ' ' || text[i] == '\t')) i++
+        return i
+    }
+
+    private fun konecHodnoty(text: String, od: Int): Int {
+        if (od >= text.length) return od
+        val c = text[od]
+        if (c == '"' || c == '\'') {
+            var i = od + 1
+            while (i < text.length && text[i] != c && text[i] != '\n' && text[i] != '\r') i++
+            return if (i < text.length && text[i] == c) i + 1 else i
+        }
+        var i = od
+        while (i < text.length && !text[i].isWhitespace() && text[i] !in ",)}]") i++
+        return i
+    }
+
+    /**
+     * Rychlá cesta: text bez `<`, `@`, `=`, `:`, `/`, `-----`, bez dvojice písmen následované
+     * číslicí (IBAN, EIČ) a bez běhu ≥ 64 znaků base64 nemůže nic z pravidel obsahovat.
      */
     private fun potrebujeRedakci(text: String): Boolean {
         var beh = 0
@@ -142,8 +236,10 @@ object Redakce {
             } else {
                 beh = 0
             }
-            if (c in '0'..'9' && i >= 2 && text[i - 1] in 'A'..'Z' && text[i - 2] in 'A'..'Z') return true
+            if (c in '0'..'9' && i >= 2 && jePismenoAscii(text[i - 1]) && jePismenoAscii(text[i - 2])) return true
         }
         return text.contains("-----")
     }
+
+    private fun jePismenoAscii(c: Char) = c in 'A'..'Z' || c in 'a'..'z'
 }

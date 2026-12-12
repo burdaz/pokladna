@@ -4,6 +4,7 @@ import cz.ok3nko.eet.vzory.FsVzor
 import cz.ok3nko.eet.vzory.FsVzory
 import cz.ok3nko.eet.xml.EetXml
 import cz.ok3nko.eet.xml.MessageIds
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -80,8 +81,94 @@ class RedakceTest {
         assertEquals("{\"token=<skryto>}", Redakce.redaguj("{\"token\": \"abc\"}"))
         assertEquals("PIN=<skryto>", Redakce.redaguj("PIN = 1234"))
         assertEquals("klic=<skryto>", Redakce.redaguj("klic='x y'"))
-        // slovo uvnitř jiného slova se nebere
-        assertEquals("PassThrough=1", Redakce.redaguj("PassThrough=1"))
+        // klíčové slovo i jako součást identifikátoru (raději víc než míň)
+        assertEquals("PassThrough=<skryto>", Redakce.redaguj("PassThrough=1"))
+        assertEquals("p12Heslo=<skryto> dál", Redakce.redaguj("p12Heslo=tajne dál"))
+        assertEquals("hesloP12=<skryto>", Redakce.redaguj("hesloP12: tajne"))
+        assertEquals("heslo_p12=<skryto>", Redakce.redaguj("heslo_p12=tajne"))
+        assertEquals("storePassword=<skryto>", Redakce.redaguj("storePassword=tajne"))
+        assertEquals("klíč=<skryto>", Redakce.redaguj("klíč=tajne"))
+        assertEquals("pwd=<skryto>", Redakce.redaguj("pwd=tajne"))
+        assertEquals("apiKey=<skryto> x", Redakce.redaguj("apiKey = 'a b' x"))
+        assertEquals("Cert(p12Heslo=<skryto>)", Redakce.redaguj("Cert(p12Heslo=tajne)"))
+        assertEquals("Cert(alias=a, p12Heslo=<skryto>, b=1)", Redakce.redaguj("Cert(alias=a, p12Heslo=tajne, b=1)"))
+        assertEquals("{heslo=<skryto>}", Redakce.redaguj("{heslo=tajne}"))
+        // bez = / : jde o běžný text
+        assertEquals("PinEntryScreen.kt:12", Redakce.redaguj("PinEntryScreen.kt:12"))
+        assertEquals("zadejte heslo a PIN", Redakce.redaguj("zadejte heslo a PIN"))
+    }
+
+    @Test
+    fun ciloUctu() {
+        assertEquals("účet <ucet>", Redakce.redaguj("účet 123456789/0800"))
+        assertEquals("účet <ucet>.", Redakce.redaguj("účet 19-2000145399/0800."))
+        assertEquals("ucet=<ucet>", Redakce.redaguj("ucet=2000145399/2010"))
+        listOf("datum 12/2026", "1/2027", "/data/2026/1234", "porad_cis=2610000123", "poměr 3/4", "a/b/1234/5678/c")
+            .forEach { assertEquals(it, Redakce.redaguj(it), it) }
+    }
+
+    @Test
+    fun ibanAEicBezOhleduNaVelikostAPoPodtrzitku() {
+        assertEquals("iban_<iban>", Redakce.redaguj("iban_CZ6508000000192000145399"))
+        assertEquals("<iban>", Redakce.redaguj("cz6508000000192000145399"))
+        assertEquals("dic_popl_<eic>", Redakce.redaguj("dic_popl_CZ00000019"))
+        assertEquals("eic=<eic>", Redakce.redaguj("eic=cz12345678"))
+        // malými písmeny psaný hex (gtid) není IBAN
+        assertEquals("gtid=ab12cdef0123456789abcdef", Redakce.redaguj("gtid=ab12cdef0123456789abcdef"))
+    }
+
+    @Test
+    fun dlouhyHexSeNahradi() {
+        assertEquals("x ${"ab".repeat(64)}", Redakce.redaguj("x ${"ab".repeat(64)}"))
+        assertEquals("x <hex 130>", Redakce.redaguj("x ${"ab".repeat(65)}"))
+        assertEquals("<hex 130>", Redakce.redaguj(Redakce.redaguj("ab".repeat(65))))
+    }
+
+    @Test
+    fun nahodneBase64NeprojdeJakoCesta() {
+        val abeceda = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+        val nahoda = Random(20261212)
+        repeat(3000) { i ->
+            val delka = 64 + nahoda.nextInt(400)
+            var s = CharArray(delka) { abeceda[nahoda.nextInt(64)] }.concatToString()
+            when (i % 3) {
+                1 -> s = "/" + s // jako absolutní cesta
+                2 -> s = "/" + s.chunked(8).joinToString("/") // hodně úseků
+            }
+            val r = Redakce.redaguj("x $s")
+            assertFalse(Regex("[A-Za-z0-9+/_-]{64,}").containsMatchIn(r), "prošlo: $s → $r")
+        }
+    }
+
+    @Test
+    fun ramceStacktraceNejsouXml() {
+        val ramce = listOf(
+            "\tat cz.ok3nko.pokladna.Foo.<init>(Foo.kt:12)",
+            "\tat cz.ok3nko.pokladna.Foo.<clinit>(Foo.kt:3)",
+            "\tat cz.ok3nko.pokladna.Foo\$bar\$1.<anonymous>(Foo.kt:20)",
+            "    at 1   test.kexe   0x10293   kfun:kotlin.Throwable#<init>(kotlin.String?){} + 92",
+            "    at 2   test.kexe   0x10294   kfun:cz.ok3nko.Foo.<lambda>#internal + 12",
+            "    at <anonymous> (index.js:1)",
+            "očekáván List<String>, ne Map<String, List<Int>>",
+            "kotlin.collections.ArrayList<cz.ok3nko.Trzba>",
+        )
+        ramce.forEach { assertEquals(it, Redakce.redaguj(it), it) }
+        // skutečný stacktrace výjimky z konstruktoru (JVM i K/N)
+        val st = try {
+            Hazi()
+            error("nevyhodilo")
+        } catch (e: IllegalStateException) {
+            Redakce.stacktrace(e.stackTraceToString())
+        }
+        assertFalse(Redakce.XML in st, st)
+        // XML zůstává XML i za identifikátorem, má-li prefix
+        assertEquals("odpoved<xml odstraněno>", Redakce.redaguj("odpoved<soap:Envelope>"))
+    }
+
+    private class Hazi {
+        init {
+            throw IllegalStateException("v konstruktoru")
+        }
     }
 
     @Test
