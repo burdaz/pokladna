@@ -74,7 +74,8 @@ class PoskozenaDbTest {
         val bajty = platforma.cti(cesta(adresar, nazev))
         val o = offset(bajty)
         assertTrue(o in 1 until bajty.size)
-        assertTrue(bajty[o].toInt() == 0x0D, "na offsetu $o není list b-stromu tabulky (0x0D)")
+        // 0x0D list, 0x05 vnitřní stránka b-stromu tabulky (sqlite_master jádra v1 se na jednu stránku nevejde)
+        assertTrue(bajty[o].toInt() in setOf(0x0D, 0x05), "na offsetu $o není stránka b-stromu tabulky")
         bajty[o] = 0
         platforma.zapis(cesta(adresar, nazev), bajty)
         return bajty

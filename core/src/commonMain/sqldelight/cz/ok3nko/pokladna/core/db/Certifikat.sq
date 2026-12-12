@@ -1,0 +1,50 @@
+-- Certifikáty (docs/16 kap. 4.3, 5.10). Jen veřejná část a metadata, klíč nikdy (je v AndroidKeyStore
+-- / iOS Keychain pod `alias`). Alias = eet-{pg|prod}-{otisk16}; vydavatel = issuer DN,
+-- vydavatel_aki = authorityKeyIdentifier (hex), root_otisk = otisk kořene z řetězce .p12 (N-4),
+-- politika_oid = doplňkový znak prostředí.
+-- Evidence: neměnná a nesmazatelná (D2, D5); jediná měnitelná vlastnost je `aktivni`.
+
+CREATE TABLE certifikat (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  alias TEXT NOT NULL UNIQUE CHECK (alias GLOB 'eet-*'),
+  der BLOB NOT NULL CHECK (length(der) BETWEEN 300 AND 8192),
+  otisk_sha256 TEXT NOT NULL UNIQUE CHECK (length(otisk_sha256) = 64 AND otisk_sha256 NOT GLOB '*[^0-9a-f]*'),
+  subjekt TEXT NOT NULL,
+  eic TEXT,
+  vydavatel TEXT NOT NULL,
+  vydavatel_aki TEXT,
+  root_otisk TEXT,
+  politika_oid TEXT,
+  platny_od INTEGER NOT NULL,
+  platny_do INTEGER NOT NULL,
+  importovan INTEGER NOT NULL,
+  aktivni INTEGER NOT NULL DEFAULT 0 CHECK (aktivni IN (0, 1)),
+  CHECK (platny_do > platny_od)
+);
+
+CREATE UNIQUE INDEX certifikat_jeden_aktivni ON certifikat (aktivni) WHERE aktivni = 1;
+
+CREATE TRIGGER certifikat_nemenny
+BEFORE UPDATE OF alias, der, otisk_sha256, subjekt, eic, vydavatel, vydavatel_aki, root_otisk,
+                 politika_oid, platny_od, platny_do, importovan ON certifikat
+BEGIN SELECT RAISE(ABORT, 'certifikat je nemenny'); END;
+
+-- D5: UPDATE OF jde obejít přes SET rowid = (rowid je alias id)
+CREATE TRIGGER certifikat_id_nemenne BEFORE UPDATE ON certifikat WHEN new.id IS NOT old.id
+BEGIN SELECT RAISE(ABORT, 'id certifikatu je nemenne'); END;
+
+-- D2: na certifikát odkazují pokusy; mazání (i přes REPLACE) se odmítne vždy
+CREATE TRIGGER certifikat_nemazat BEFORE DELETE ON certifikat
+BEGIN SELECT RAISE(ABORT, 'certifikat nelze smazat'); END;
+
+-- D12 (Q2): alias odpovídá prostředí DB; fail-closed i bez db_info. Skutečné prostředí
+-- certifikátu (vydavatel) ověřuje N-4 v PR 4; alias eet-instalace-* sem nepatří.
+CREATE TRIGGER certifikat_prostredi BEFORE INSERT ON certifikat
+WHEN NOT EXISTS (SELECT 1 FROM db_info WHERE id = 1 AND (
+  (prostredi = 'PLAYGROUND' AND new.alias GLOB 'eet-pg-*') OR (prostredi = 'PRODUKCE' AND new.alias GLOB 'eet-prod-*')))
+BEGIN SELECT RAISE(ABORT, 'certifikat neodpovida prostredi databaze'); END;
+
+vlozit:
+INSERT INTO certifikat (alias, der, otisk_sha256, subjekt, eic, vydavatel, vydavatel_aki, root_otisk,
+                        politika_oid, platny_od, platny_do, importovan, aktivni)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);

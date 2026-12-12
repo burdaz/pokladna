@@ -1,0 +1,136 @@
+import cz.ok3nko.pokladna.core.model.DuvodPropadnuti;
+import cz.ok3nko.pokladna.core.model.StavCisla;
+import cz.ok3nko.pokladna.core.model.UcelCisla;
+
+-- Číselná řada RRZNNNNNNN (docs/16 kap. 4.3, 6; R8). Evidence: ve fázi 2 se nemaže vůbec (D1, Q1 a);
+-- roční mazání s exportem přidá fáze 4 změnou .sq. Pořadí ročního mazání (fáze 4):
+-- rezervace_polozka → rezervace_qr → trzba → cislo_dokladu → ciselna_rada.
+
+CREATE TABLE ciselna_rada (
+  rok INTEGER NOT NULL CHECK (rok BETWEEN 2026 AND 2099),
+  zarizeni INTEGER NOT NULL CHECK (zarizeni BETWEEN 0 AND 9),
+  posledni INTEGER NOT NULL CHECK (posledni BETWEEN 0 AND 9999999),
+  PRIMARY KEY (rok, zarizeni)
+);
+
+CREATE TRIGGER rada_neklesa BEFORE UPDATE OF posledni ON ciselna_rada
+WHEN (new.posledni >= old.posledni) IS NOT 1
+BEGIN SELECT RAISE(ABORT, 'ciselna rada nesmi klesnout'); END;
+
+-- D8 (M4): identita řady (rok, Z) je neměnná
+CREATE TRIGGER rada_identita_nemenna BEFORE UPDATE OF rok, zarizeni ON ciselna_rada
+BEGIN SELECT RAISE(ABORT, 'identita rady je nemenna'); END;
+
+-- D8: Z = 0 právě v playgroundu, fail-closed i bez db_info (jako pokladna_z_insert)
+CREATE TRIGGER rada_z_prostredi BEFORE INSERT ON ciselna_rada
+WHEN NOT EXISTS (SELECT 1 FROM db_info WHERE id = 1 AND (prostredi = 'PLAYGROUND') = (new.zarizeni = 0))
+BEGIN SELECT RAISE(ABORT, 'rada neodpovida prostredi'); END;
+
+-- D1: bez výjimky pro starší roky (uzavírá REPLACE i chybu max(rok), N12)
+CREATE TRIGGER rada_nemazat BEFORE DELETE ON ciselna_rada
+BEGIN SELECT RAISE(ABORT, 'radu nelze smazat'); END;
+
+CREATE TABLE cislo_dokladu (
+  porad_cis TEXT NOT NULL PRIMARY KEY,
+  rok INTEGER NOT NULL,
+  zarizeni INTEGER NOT NULL,
+  poradi INTEGER NOT NULL CHECK (poradi BETWEEN 1 AND 9999999),
+  ucel TEXT AS UcelCisla NOT NULL CHECK (ucel IN ('HOTOVE', 'QR', 'STORNO')),
+  stav TEXT AS StavCisla NOT NULL CHECK (stav IN ('REZERVOVANO', 'POUZITO', 'PROPADLO')),
+  pridelen INTEGER NOT NULL,
+  uzavren INTEGER,
+  duvod_propadnuti TEXT AS DuvodPropadnuti CHECK (duvod_propadnuti IN ('ZRUSENO', 'NEDOKONCENO', 'OBNOVA_ZALOHY')),
+  UNIQUE (rok, zarizeni, poradi),
+  FOREIGN KEY (rok, zarizeni) REFERENCES ciselna_rada (rok, zarizeni),
+  CHECK (porad_cis = printf('%02d%d%07d', rok % 100, zarizeni, poradi)),
+  CHECK ((stav = 'REZERVOVANO') = (uzavren IS NULL)),
+  CHECK ((stav = 'PROPADLO') = (duvod_propadnuti IS NOT NULL)),
+  CHECK (stav != 'REZERVOVANO' OR ucel = 'QR')
+);
+
+CREATE UNIQUE INDEX cislo_jedna_rezervace ON cislo_dokladu (stav) WHERE stav = 'REZERVOVANO';
+
+CREATE TRIGGER cislo_identita_nemenna
+BEFORE UPDATE OF porad_cis, rok, zarizeni, poradi, ucel, pridelen ON cislo_dokladu
+BEGIN SELECT RAISE(ABORT, 'identita cisla je nemenna'); END;
+
+CREATE TRIGGER cislo_konecny_stav BEFORE UPDATE OF stav, uzavren, duvod_propadnuti ON cislo_dokladu
+WHEN old.stav IS NOT 'REZERVOVANO'
+BEGIN SELECT RAISE(ABORT, 'cislo dokladu je uzavrene'); END;
+
+-- D1: bez výjimky (ani REZERVOVANO, ani starší rok)
+CREATE TRIGGER cislo_nemazat BEFORE DELETE ON cislo_dokladu
+BEGIN SELECT RAISE(ABORT, 'cislo nelze smazat'); END;
+
+-- QR rezervace (R-c, N3): castka_qr = částka v QR (jen část převodem), celkem = celá tržba
+CREATE TABLE rezervace_qr (
+  porad_cis TEXT NOT NULL PRIMARY KEY REFERENCES cislo_dokladu (porad_cis),
+  castka_qr INTEGER NOT NULL CHECK (castka_qr > 0),
+  celkem INTEGER NOT NULL,
+  CHECK (celkem >= castka_qr)
+);
+
+-- D4: rezervace vzniká jen k rezervovanému číslu s účelem QR
+CREATE TRIGGER rezervace_qr_vznik BEFORE INSERT ON rezervace_qr
+WHEN NOT EXISTS (SELECT 1 FROM cislo_dokladu WHERE porad_cis = new.porad_cis AND stav = 'REZERVOVANO' AND ucel = 'QR')
+BEGIN SELECT RAISE(ABORT, 'rezervace jen k rezervovanemu cislu QR'); END;
+
+-- D-c
+CREATE TRIGGER rezervace_qr_nemenna BEFORE UPDATE ON rezervace_qr
+BEGIN SELECT RAISE(ABORT, 'rezervace je nemenna'); END;
+
+-- D1
+CREATE TRIGGER rezervace_qr_nemazat BEFORE DELETE ON rezervace_qr
+BEGIN SELECT RAISE(ABORT, 'rezervaci nelze smazat'); END;
+
+CREATE TABLE rezervace_polozka (
+  porad_cis TEXT NOT NULL REFERENCES rezervace_qr (porad_cis) ON DELETE CASCADE,
+  poradi INTEGER NOT NULL,
+  nazev TEXT NOT NULL,
+  mnozstvi_tisicin INTEGER NOT NULL,
+  cena_jednotkova INTEGER NOT NULL,
+  cena_celkem INTEGER NOT NULL,
+  PRIMARY KEY (porad_cis, poradi)
+);
+
+-- D3: položky vznikají jen k rezervovanému číslu
+CREATE TRIGGER rezervace_polozka_vznik BEFORE INSERT ON rezervace_polozka
+WHEN (SELECT stav FROM cislo_dokladu WHERE porad_cis = new.porad_cis) IS NOT 'REZERVOVANO'
+BEGIN SELECT RAISE(ABORT, 'polozky jen k rezervovanemu cislu'); END;
+
+-- D3
+CREATE TRIGGER rezervace_polozka_nemenna BEFORE UPDATE ON rezervace_polozka
+BEGIN SELECT RAISE(ABORT, 'polozky rezervace jsou nemenne'); END;
+
+-- D3: smazat jen po uzavření čísla (T2a, T2b: nejdřív pouzitRezervaci/propadnout, pak smazat)
+CREATE TRIGGER rezervace_polozka_nemazat BEFORE DELETE ON rezervace_polozka
+WHEN (SELECT stav FROM cislo_dokladu WHERE porad_cis = old.porad_cis) IS 'REZERVOVANO'
+BEGIN SELECT RAISE(ABORT, 'polozky aktivni rezervace nelze smazat'); END;
+
+-- Založí řadu (rok, Z), pokud neexistuje. Bez konfliktní klauzule (kontrola SQL Z3, Z4).
+zalozitRadu:
+INSERT INTO ciselna_rada (rok, zarizeni, posledni)
+SELECT :rok, :zarizeni, 0
+WHERE NOT EXISTS (SELECT 1 FROM ciselna_rada WHERE rok = :rok AND zarizeni = :zarizeni);
+
+vlozitCislo:
+INSERT INTO cislo_dokladu (porad_cis, rok, zarizeni, poradi, ucel, stav, pridelen, uzavren)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+pouzitRezervaci:
+UPDATE cislo_dokladu SET stav = 'POUZITO', uzavren = :uzavren
+WHERE porad_cis = :poradCis AND stav = 'REZERVOVANO';
+
+propadnout:
+UPDATE cislo_dokladu SET stav = 'PROPADLO', uzavren = :uzavren, duvod_propadnuti = :duvod
+WHERE porad_cis = :poradCis AND stav = 'REZERVOVANO';
+
+vlozitRezervaci:
+INSERT INTO rezervace_qr (porad_cis, castka_qr, celkem) VALUES (?, ?, ?);
+
+vlozitRezervacniPolozku:
+INSERT INTO rezervace_polozka (porad_cis, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem)
+VALUES (?, ?, ?, ?, ?, ?);
+
+smazatRezervacniPolozky:
+DELETE FROM rezervace_polozka WHERE porad_cis = ?;

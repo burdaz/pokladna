@@ -9,12 +9,16 @@ import app.cash.sqldelight.db.SqlDriver
  * Čtecí spojení zapisovat nemohou, proto se nekontrolují.
  */
 internal object PragmyDb {
-    /** Očekávané hodnoty, jak je vrací `PRAGMA <název>` (synchronous 2 = FULL). */
+    /**
+     * Očekávané hodnoty, jak je vrací `PRAGMA <název>` (synchronous 2 = FULL).
+     * `ignore_check_constraints` se jen čte (výchozí 0): zapnutá by vypnula CHECK evidence (S5).
+     */
     val OCEKAVANE: Map<String, String> = linkedMapOf(
         "foreign_keys" to "1",
         "journal_mode" to "wal",
         "synchronous" to "2",
         "recursive_triggers" to "1",
+        "ignore_check_constraints" to "0",
     )
 
     /** Neshody proti [OCEKAVANE]; prázdný seznam = v pořádku. */

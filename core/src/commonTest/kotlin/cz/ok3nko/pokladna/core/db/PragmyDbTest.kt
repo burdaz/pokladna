@@ -5,7 +5,13 @@ import kotlin.test.assertEquals
 
 /** 13: porovnání pragmat (čistá funkce, O10). */
 class PragmyDbTest {
-    private val ok = mapOf("foreign_keys" to "1", "journal_mode" to "wal", "synchronous" to "2", "recursive_triggers" to "1")
+    private val ok = mapOf(
+        "foreign_keys" to "1",
+        "journal_mode" to "wal",
+        "synchronous" to "2",
+        "recursive_triggers" to "1",
+        "ignore_check_constraints" to "0",
+    )
 
     @Test
     fun shoda() = assertEquals(emptyList(), PragmyDb.porovnej(PragmyDb.OCEKAVANE, ok))
@@ -30,6 +36,13 @@ class PragmyDbTest {
     fun chybejiciKlicJeNeshoda() = assertEquals(
         listOf(NeshodaPragmy("recursive_triggers", "1", null)),
         PragmyDb.porovnej(PragmyDb.OCEKAVANE, ok - "recursive_triggers"),
+    )
+
+    /** S5: zapnuté ignore_check_constraints by vypnulo CHECK evidence → neshoda. */
+    @Test
+    fun ignoreCheckConstraintsJeNeshoda() = assertEquals(
+        listOf(NeshodaPragmy("ignore_check_constraints", "0", "1")),
+        PragmyDb.porovnej(PragmyDb.OCEKAVANE, ok + ("ignore_check_constraints" to "1")),
     )
 
     @Test
