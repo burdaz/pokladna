@@ -1,3 +1,7 @@
+import cz.ok3nko.pokladna.core.model.DuvodPokusu;
+import cz.ok3nko.pokladna.core.model.Spoustec;
+import cz.ok3nko.pokladna.core.model.StavPokusu;
+
 -- Pokusy o odeslání a varování (docs/16 kap. 4.3, 5). Hlavička pokusu (UUID, prvni_zaslani,
 -- dat_odesl …) vzniká při zabrání (T4) a je neměnná; ukončený pokus je neměnný bez výjimek (K3, D-b).
 -- pri_blokaci (R27) = první pokus při aktivní blokaci. Evidence: mazat jen kaskádou (D2).
@@ -9,12 +13,12 @@ CREATE TABLE pokus_odeslani (
   uuid_zpravy TEXT NOT NULL UNIQUE CHECK (length(uuid_zpravy) = 36),
   prvni_zaslani INTEGER NOT NULL CHECK (prvni_zaslani IN (0, 1)),
   dat_odesl INTEGER NOT NULL,
-  spoustec TEXT NOT NULL CHECK (spoustec IN ('PRODEJ', 'SIT', 'START', 'POPREDI', 'RUCNE', 'PLAN', 'POZADI', 'UZAVERKA')),
+  spoustec TEXT AS Spoustec NOT NULL CHECK (spoustec IN ('PRODEJ', 'SIT', 'START', 'POPREDI', 'RUCNE', 'PLAN', 'POZADI', 'UZAVERKA')),
   pri_blokaci INTEGER NOT NULL DEFAULT 0 CHECK (pri_blokaci IN (0, 1)),
   certifikat_id INTEGER REFERENCES certifikat (id),
-  stav TEXT NOT NULL CHECK (stav IN ('PROBIHA', 'PRIJATO', 'DOCASNA_CHYBA', 'NEDORUCENO',
+  stav TEXT AS StavPokusu NOT NULL CHECK (stav IN ('PROBIHA', 'PRIJATO', 'DOCASNA_CHYBA', 'NEDORUCENO',
                                      'NEPLATNA_ODPOVED', 'ODMITNUTO', 'PRERUSENO', 'LOKALNI_CHYBA')),
-  duvod TEXT CHECK (duvod IN (
+  duvod TEXT AS DuvodPokusu CHECK (duvod IN (
      'KLIC_DOCASNE_NEDOSTUPNY', 'KLIC_CHYBI', 'PODPIS', 'VELIKOST', 'SESTAVENI', 'ZASTARALA',
      'POK_NEPLATNY', 'UUID_NESOUHLASI', 'TEST_PRIZNAK', 'OVERENI_V_OSTREM', 'DAT_PRIJ_NEPLATNY', 'STRUKTURA',
      'FAULT_SERVER', 'FAULT_CLIENT',

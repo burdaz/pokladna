@@ -1,3 +1,7 @@
+import cz.ok3nko.pokladna.core.model.DuvodPropadnuti;
+import cz.ok3nko.pokladna.core.model.StavCisla;
+import cz.ok3nko.pokladna.core.model.UcelCisla;
+
 -- Číselná řada RRZNNNNNNN (docs/16 kap. 4.3, 6; R8). Evidence: ve fázi 2 se nemaže vůbec (D1, Q1 a);
 -- roční mazání s exportem přidá fáze 4 změnou .sq. Pořadí ročního mazání (fáze 4):
 -- rezervace_polozka → rezervace_qr → trzba → cislo_dokladu → ciselna_rada.
@@ -31,11 +35,11 @@ CREATE TABLE cislo_dokladu (
   rok INTEGER NOT NULL,
   zarizeni INTEGER NOT NULL,
   poradi INTEGER NOT NULL CHECK (poradi BETWEEN 1 AND 9999999),
-  ucel TEXT NOT NULL CHECK (ucel IN ('HOTOVE', 'QR', 'STORNO')),
-  stav TEXT NOT NULL CHECK (stav IN ('REZERVOVANO', 'POUZITO', 'PROPADLO')),
+  ucel TEXT AS UcelCisla NOT NULL CHECK (ucel IN ('HOTOVE', 'QR', 'STORNO')),
+  stav TEXT AS StavCisla NOT NULL CHECK (stav IN ('REZERVOVANO', 'POUZITO', 'PROPADLO')),
   pridelen INTEGER NOT NULL,
   uzavren INTEGER,
-  duvod_propadnuti TEXT CHECK (duvod_propadnuti IN ('ZRUSENO', 'NEDOKONCENO', 'OBNOVA_ZALOHY')),
+  duvod_propadnuti TEXT AS DuvodPropadnuti CHECK (duvod_propadnuti IN ('ZRUSENO', 'NEDOKONCENO', 'OBNOVA_ZALOHY')),
   UNIQUE (rok, zarizeni, poradi),
   FOREIGN KEY (rok, zarizeni) REFERENCES ciselna_rada (rok, zarizeni),
   CHECK (porad_cis = printf('%02d%d%07d', rok % 100, zarizeni, poradi)),

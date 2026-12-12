@@ -60,7 +60,7 @@ internal fun objektySchematu(d: SqlDriver): List<String> = d.executeQuery(
 
 internal fun SqlDriver.userVersion(): Long = SpravaVerze.userVersion(this)
 
-internal fun SqlDriver.dbInfo() = PokladnaDb(this).dbInfoQueries.nacist().executeAsOne()
+internal fun SqlDriver.dbInfo() = pokladnaDb(this).dbInfoQueries.nacist().executeAsOne()
 
 /** Všechny zprávy v řetězci příčin (formát se liší podle platformy, porovnává se podřetězec). */
 internal fun Throwable.zpravy(): String =

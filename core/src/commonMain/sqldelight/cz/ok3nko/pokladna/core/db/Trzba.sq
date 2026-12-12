@@ -1,11 +1,15 @@
+import cz.ok3nko.eet.api.EetEnvironment;
+import cz.ok3nko.pokladna.core.model.StavEet;
+import cz.ok3nko.pokladna.core.model.TypTrzby;
+
 -- Tržby (docs/16 kap. 4.3, 5). data_xml = <v4:Data> serializované jednou, autoritativní a neměnné
 -- (CLAUDE.md, EET – pravidla). Evidence: ve fázi 2 se nemaže (D1).
 -- Dotazy fronty (PR 6) musí mít podmínku částečného indexu ve WHERE literálem (S4): stav_eet = 'CEKA'.
 
 CREATE TABLE trzba (
   id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-  prostredi TEXT NOT NULL CHECK (prostredi IN ('PLAYGROUND', 'PRODUKCE')),
-  typ TEXT NOT NULL CHECK (typ IN ('PRODEJ', 'STORNO')),
+  prostredi TEXT AS EetEnvironment NOT NULL CHECK (prostredi IN ('PLAYGROUND', 'PRODUKCE')),
+  typ TEXT AS TypTrzby NOT NULL CHECK (typ IN ('PRODEJ', 'STORNO')),
   porad_cis TEXT NOT NULL UNIQUE REFERENCES cislo_dokladu (porad_cis),
   eic_popl TEXT NOT NULL,
   id_jednotky INTEGER NOT NULL,
@@ -16,7 +20,7 @@ CREATE TABLE trzba (
   castka_qr INTEGER NOT NULL,
   data_xml TEXT NOT NULL CHECK (substr(data_xml, 1, 9) = '<v4:Data ' AND length(data_xml) <= 2048),
   puvodni_trzba_id INTEGER REFERENCES trzba (id),
-  stav_eet TEXT NOT NULL DEFAULT 'CEKA' CHECK (stav_eet IN ('CEKA', 'POTVRZENA', 'ODMITNUTA')),
+  stav_eet TEXT AS StavEet NOT NULL DEFAULT 'CEKA' CHECK (stav_eet IN ('CEKA', 'POTVRZENA', 'ODMITNUTA')),
   pok TEXT,
   dat_prij INTEGER,
   dalsi_pokus_po INTEGER,

@@ -42,7 +42,7 @@ internal class ZalozeniDb(private val p: ParametryDb) : SpravaSchematu {
 
     override fun zaloz(driver: SqlDriver) {
         PokladnaDb.Schema.create(driver)
-        PokladnaDb(driver).dbInfoQueries.vlozit(p.prostredi.kodDb, p.rezim.kod, p.instalace, p.vytvoreno)
+        pokladnaDb(driver).dbInfoQueries.vlozit(p.prostredi.kodDb, p.rezim.kod, p.instalace, p.vytvoreno)
     }
 
     override fun migruj(driver: SqlDriver, z: Long, na: Long) = throw MigraceNepodporovanaException(z, na)
