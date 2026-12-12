@@ -93,11 +93,23 @@ Issuer a subject obou CA: `O=Správa státních služeb vytvářejících důvě
 
 Všechny CA certifikáty mají `basicConstraints CA:TRUE (critical)`, `keyUsage keyCertSign, cRLSign (critical)` a politiku `anyPolicy`. Rozšíření CDP ani AIA nemají. (OSSL)
 
+**Plné otisky pro kontrolu prostředí certifikátu při importu** (`16` kap. 5.10, N-4). SHA-256 z DER (ověřeno 12. 12. 2026 dvakrát nezávisle: `openssl x509 -noout -fingerprint -sha256` a `shasum -a 256` dekódovaného DER). Pokladní certifikát má AKI = SKI své SubCA, SubCA má AKI = SKI rootu. Do kódu se otisky přepíšou jako konstanty (zdrojem jsou veřejné soubory z eet.gov.cz; soubory z `docs/zdroje/` do gitu nepatří).
+
+| Prostředí | Certifikát | SHA-256 otisk (DER) | SKI |
+|---|---|---|---|
+| produkce | Root CA RSA 09/2026 | `63:95:54:D8:78:15:D6:89:3E:CA:44:19:EC:25:E8:C9:19:98:4A:3D:89:E9:2F:14:4C:EC:AE:B6:11:19:7A:2F` | `4F:C5:07:C8:11:E6:03:15:3F:B9:04:A7:35:D6:C2:F8:7F:DB:92:BA` |
+| produkce | SubCA RSA 10/2026 | `9F:54:D1:FE:6D:F6:86:9D:35:65:E1:5B:86:C4:EB:2D:9B:93:B5:58:42:0E:A1:A0:46:F1:BC:85:BC:88:4A:E0` | `4A:FE:CC:D2:3B:39:40:2C:91:75:63:DF:11:11:BC:96:E9:15:6B:64` |
+| playground | RootCA RSA 05/2026 | `61:C1:E3:C7:22:9E:9D:32:89:F5:6D:52:93:DB:2D:79:09:B8:49:FF:CE:87:1B:5E:A0:1C:69:0A:7C:60:46:19` | `27:62:6C:8F:48:9D:EF:37:F8:DE:84:13:87:E8:E5:28:0B:46:E5:41` |
+| playground | SubCA RSA 05/2026 | `46:4F:FC:1F:C4:81:0C:AE:F3:79:31:0C:85:7B:16:3B:E1:CA:32:88:EB:BE:3A:5D:E3:41:3E:24:D6:06:27:CA` | `9E:C2:3A:59:40:F8:DA:08:6D:AD:33:6B:45:1E:7B:62:48:49:51:77` |
+
+**[naše]** Kontrola prostředí se opírá primárně o vydavatele (issuer + AKI pokladního certifikátu proti SubCA z řetězce v `.p12`, otisk rootu nebo SubCA proti této tabulce), OID politiky je jen doplňkový znak. Při výměně CA (nový root nebo SubCA) je potřeba tabulku i konstanty v kódu doplnit, jinak import nového certifikátu skončí varováním nebo odmítnutím.
+
 ### 2.2 Profil pokladního certifikátu
 (CP s. 4–5, PR-CZ 3.1.2, PG-CZ 3.1.5)
 - `subject`: **CN = EIČ poplatníka** (resp. DIČ/RČ/VČP). Je to jediný povinný identifikátor. Dále `description` = volitelná poznámka poplatníka (max. 64 znaků, UTF-8, neověřuje se) a `C=CZ`.
 - `keyUsage` (kritické): `digitalSignature, nonRepudiation`.
 - `certificatePolicies`: produkce `1.2.203.19122063.10.1.102.x.y`, kde x.y je verze politiky. Playground `1.2.203.19122063.10.2.102.0.1` s userNotice „Toto je cert pouze pro testování EET2“.
+  **[naše]** OID skutečného produkčního pokladního certifikátu **není ověřené** (hodnoty x.y, možné změny). Ověřit na prvním produkčním certifikátu v S-testech a ve fázi 6 (DIS+), dotaz na FS (`16` kap. 13 O8, kap. 15 dotaz 8). Do té doby aplikace u produkčního vydavatele s neznámým OID jen varuje a chce výslovné potvrzení. Seminář uvádí pro playground `…10.4.102.*` (P s.45, `03` kap. 4.2); oba tvary se v PG akceptují.
 - Rozšíření dále obsahují `subjectKeyIdentifier` a `authorityKeyIdentifier`. **Distribuční body CRL v certifikátu nejsou.** (CP s. 3)
 - Certifikáty téhož poplatníka se liší jen sériovým číslem a poznámkou. Více certifikátů může mít stejný subject. (CP s. 4)
 

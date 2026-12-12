@@ -24,6 +24,7 @@ Stav podkladů: **7. 12. 2026**. Ostrý provoz EET 2.0 začíná **1. 1. 2027**.
 | `13-zakladni-rozhodnuti.md` | **ADR – 25 základních rozhodnutí** (podpis, distribuce, prostředí, moduly, architektura UI, DI, navigace, texty, vzhled, logy, migrace, kvalita kódu, verzování) |
 | `14-nastaveni-repozitare.md` | nastavení Claude Code (`.claude/settings.json`), gitu a GitHubu – checklist, pracovní postup commit/push, hosting a CI |
 | `15-rizeni-agentu.md` | řízení sessions a agentů Claude Code: role a modely agentů (architekt, oponent, bezpecak, koder, tester, kontrolor-eet, dokumentarista, badatel, designer), postup úkolu, worktree, zásady úspory |
+| `16-navrh-modulu-core.md` | **návrh modulu `core`** (v3.1, schváleno 12. 12. 2026): datový model a schéma v1, stavový automat fronty EET, blokace, číselná řada, oddělení prostředí, otevření a obnova DB, model hrozeb, rozhodnutí R1–R29, pořadí PR |
 | `17-eet-tahak.md` | **tahák pravidel EET**: rejstřík (položky, podpis, fronta, chyby, prostředí, storno, QR) s odkazem na kapitolu v `01`–`04` u každého bodu |
 | `zdroje/oficialni/eet.gov.cz/` | originály z eet.gov.cz (PDF, XSD, WSDL, vzorové zprávy, CA certifikáty, testovací .p12) |
 | `zdroje/oficialni/txt/` | textové převody PDF (pdftotext), vhodné pro grep |
@@ -52,7 +53,7 @@ Stav podkladů: **7. 12. 2026**. Ostrý provoz EET 2.0 začíná **1. 1. 2027**.
 |---|---|---|---|
 | 1 | Opakované zaslání: stejné, nebo nové UUID? | seminář s. 53 vs. s. 57 + metodika s. 5, 33 + rozhraní 3.3.3.1 | **nové UUID** (rozhraní i metodika jsou výslovné) |
 | 2 | Min. datum tržby: produkce „1. 1. 2027 20:00“ vs. „1. 1. 2027 0:00“, playground „1. 7. 2026 20:00“ vs. „1. 7. 2026 00:00“ | seminář s. 43 vs. přístupové informace pro produkci v1.2 (11. 11. 2026) a pro playground (kap. 4.1) | 0:00 podle přístupových informací (novější, provozní dokument). Kontrola je navíc jen propustná (varování 5). |
-| 3 | Co s tržbou odmítnutou kritickou chybou (2, 3, 4, 6, 7; kód 2 podle ROZH 3.5.4, místo něj může přijít i SOAP Fault nebo žádná odpověď): platí pro ni 48 h? | zákon to neřeší | opravit a doslat co nejdřív, v UI eskalovat |
+| 3 | Co s tržbou odmítnutou kritickou chybou (2, 3, 4, 6, 7; kód 2 podle ROZH 3.5.4, místo něj může přijít i SOAP Fault nebo žádná odpověď): platí pro ni 48 h? | zákon to neřeší | opravit a doslat co nejdřív, v UI eskalovat. Kód 4: tržba čeká, blokace do změny certifikátu; 2/3/6/7: do odpovědi FS jen ruční zařazení se stejnými Daty (R17, `16` kap. 15 dotaz 2). Do té doby tržba není zaevidovaná a hrozí § 24 (`04` kap. 7 bod 9); před ostrým provozem rozhodnout variantu nápravy (`12` fáze 6) |
 | 4 | JWT payload pro obnovu certifikátu: YAML vs. PDF | `caeetapi_jwt.yml` vs. `CAEET_postupy_zadost_certifikat_v2.pdf` | viz 02, kap. 6 |
 | 5 | Jak testovat obnovu certifikátu (CA na playgroundu neběží; `ca.test` a `ca.zkus` bez popisu) | 02 | dotaz na epodpora@fs.gov.cz |
 | 6 | Otevře Android legacy `.p12` (RC2-40 / 3DES)? | 02 | ověřit prototypem na API 26+ |

@@ -35,10 +35,11 @@ Většina těchto věcí je „nativní práce“ v každé technologii. Dosavad
 ## Omezení iOS (platí pro jakoukoli technologii)
 
 1. **Tisk:** iPhone neumí klasický Bluetooth SPP bez MFi. Používáme **BLE** (ESC/POS přes GATT), případně MFi tiskárny Epson/Star s jejich SDK. **Testovací tiskárna musí umět BLE.**
-2. **Práce na pozadí:** BGTaskScheduler nic nezaručuje. Fronta EET se dosílá hlavně při běžící aplikaci (na stánku běží stále), při spuštění a při uzávěrce. Upozornění na neodeslané tržby.
-3. **Klíč certifikátu:** Secure Enclave umí jen EC P-256. RSA klíč EET bude v Keychain (`…WhenUnlockedThisDeviceOnly`).
-4. **Air Bank přes notifikace** jen na Androidu: iOS nedovolí číst notifikace jiných aplikací.
-5. **Distribuce:** Mac + Xcode. Zdarma s podpisem na 7 dní, za 99 USD/rok TestFlight a App Store.
+2. **Práce na pozadí:** BGTaskScheduler nic nezaručuje. Fronta EET se dosílá hlavně při běžící aplikaci (na stánku běží stále), při spuštění a při uzávěrce. Upozornění na neodeslané tržby. BG task (`BGAppRefreshTask`, ≈ 25 s) může běžet se zamčeným telefonem: dostupnost DB a klíče se zjišťuje **sondou skutečného přístupu** (ne `isProtectedDataAvailable`); před prvním odemčením po restartu vrátí otevření DB `NedostupnaDoOdemceni` a task skončí bez chyby, nic se nezakládá ani nepřejmenovává (`16` kap. 3.5, 5.12).
+3. **Klíč certifikátu:** Secure Enclave umí jen EC P-256. RSA klíč EET bude v Keychain (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, R19), aby doslání fungovalo i se zamčeným telefonem po prvním odemčení. Soubory DB s ochranou `CompleteUntilFirstUserAuthentication`.
+4. **HTTP/1.1:** rozhraní EET vyžaduje HTTP/1.1, Darwin engine (URLSession) ho vynutit neumí a může vyjednat HTTP/2 přes ALPN. Ověřit proti playgroundu, dotaz na FS (`16` kap. 13 O3, kap. 15).
+5. **Air Bank přes notifikace** jen na Androidu: iOS nedovolí číst notifikace jiných aplikací.
+6. **Distribuce:** Mac + Xcode. Zdarma s podpisem na 7 dní, za 99 USD/rok TestFlight a App Store.
 
 ## Stack (verze k 12/2026, podle oficiální šablony JetBrains KMP-App-Template)
 
@@ -50,7 +51,7 @@ Většina těchto věcí je „nativní práce“ v každé technologii. Dosavad
 | BLE | Kable 0.46.0 (JuulLabs, Apache-2.0), postavená Kotlinem 2.4.21; 0.46.1 je postavená Kotlinem 2.5 a na iOS se s Kotlinem 2.4 nenačte. Kable tranzitivně zvedá `kotlin-stdlib` na 2.4.21; iOS link zatím neověřen (chybí Xcode). |
 | Soubory | FileKit 0.15.0 (0.16+ vyžaduje CMP 1.12) |
 | Čas, SHA-256, XML odpovědí | vlastní implementace v `commonMain` bez závislostí (ověřeno proti IANA tz a hashlib) |
-| DB | **SQLite přes SQLDelight 2.4.x** (rozhodnuto 11. 12. 2026) |
+| DB | **SQLite přes SQLDelight 2.4.x** (rozhodnuto 11. 12. 2026), dialekt `sqlite-3-30` (nejnižší společný: Android 12 má SQLite 3.32; podpora v 2.4.x k ověření), modul `core` (`16`) |
 | Android | minSdk 31 (Android 12), compile/target 37 |
 | iOS | deployment target 16.0 |
 
@@ -58,6 +59,7 @@ Většina těchto věcí je „nativní práce“ v každé technologii. Dosavad
 
 ```
 eet/         KMP knihovna: EET jádro (common + android/ios/jvm actual)
+core/        KMP: doména a data bez Compose (SQLDelight, fronta EET, číselná řada), fáze 2
 shared/      KMP: sdílená aplikace (Compose UI, tisk, výběr souborů), iOS framework „Shared“
 androidApp/  Android aplikace (MainActivity, oprávnění)
 iosApp/      Xcode projekt (SwiftUI obal nad Compose)

@@ -1,6 +1,6 @@
 # 16 – Návrh modulu `core`: datový model, fronta EET, číselná řada
 
-**Verze 3 – SCHVÁLENO autorem 12. 12. 2026** (všechna rozhodnutí R1–R26, R26 varianta B).
+**Verze 3.1 – SCHVÁLENO autorem 12. 12. 2026** (rozhodnutí R1–R29, R26 varianta B; v3.1 = R27–R29 po review promítnutí kap. 14).
 
 **Verze 3**, 12. 12. 2026. Zapracovává druhé kolo review oponenta (K3, N1–N15) a bezpecaka (N-1 až N-4, D-a až D-g) nad verzí 2 (commit `ec81534`). Verze 1 = commit `3b421f8`.
 
@@ -11,6 +11,12 @@ Závazný rámec: `CLAUDE.md` (Rozhodnutí, EET – pravidla), `13` (body 3, 6, 
 ---
 
 ## 0. Změny
+
+### 0.0 Verze 3.1 oproti v3 (rozhodnutí autora 12. 12. 2026 po review `kontrolor-eet`)
+
+- **R27 – první pokus při blokaci:** vynechá se jen u blokací, při nichž nejde podepsat nebo odeslat (`CERT_NEPOUZITELNY`, `PODPIS`, `PROSTREDI_NEPOVOLENO`). U ostatních (`CERTIFIKAT_ODMITNUT`, `EIC`, `SYSTEMOVA`, `ODPOVED_PROSTREDI`) se první pokus provede. Důvod: bez pokusu nevzniká překročení mezní doby (§ 19), nepoužije se § 20 a hrozí § 24 (`04` kap. 3.5, 6.1 bod 1). Přínos je jen šance na přijetí a případ timeoutu: odmítnutí bývá u těchto blokací deterministické a odmítnutá zpráva ochranu § 20 nemá (`04` kap. 7 bod 9), UI proto po odmítnutém prvním pokusu varuje stejně jako po vynechaném. Pokus při blokaci (`pokus_odeslani.pri_blokaci = 1`) blokaci **ruší jen výsledkem `PRIJATO`** a pak hned spustí doslání fronty; jiný výsledek blokace nemění (rozhodnutí autora po kontrole `kontrolor-eet`). Kap. 1, 4.3, 5.3, 5.4, 5.5, 9.
+- **R28 – `faultcode` (E4):** SOAP 1.1 QName, porovnává se lokální část před první tečkou (`soap:Server.Busy` = `Server`); `Sender`/`Receiver` (SOAP 1.2) jen obranně. Kap. 10.
+- **R29 – `SYSTEMOVA`:** sjednoceno podle kap. 5.3 – jen 2× po sobě stejný kód 2, 3, 7 nebo `FAULT_CLIENT` (+ `VELIKOST`); jiný kladný kód = `ODMITNUTA` bez systémové blokace. Vědomé riziko (nový kladný kód systémové chyby FS → fronta postupně do `ODMITNUTA`) kryje hromadné zařazení odmítnutých tržeb ve fázi 4 (`znovuZaraditVse`). Kap. 3.3, 5.2, 5.3.
 
 ### 0.1 Oproti v2
 
@@ -68,7 +74,7 @@ Závazný rámec: `CLAUDE.md` (Rozhodnutí, EET – pravidla), `13` (body 3, 6, 
 4. **Opakovat jen bez POK.** Potvrzená tržba se už nikdy neposílá.
 5. **Číselná řada** je unikátní a logická a mezery jsou dohledatelné.
 6. **Invarianty hlídá DB.** Chrání to před chybou vlastního kódu, **ne před vlastníkem s root/jailbreak** (U7).
-7. **Prodej nikdy neblokuje EET:** tržba vzniká vždy, blokuje se jen odesílání a uživatel dostane výrazné varování. Výjimka: nevěrohodné hodiny (D-d) a poškozená DB.
+7. **Prodej nikdy neblokuje EET:** tržba vzniká vždy, blokuje se jen odesílání a uživatel dostane výrazné varování. Výjimka: nevěrohodné hodiny (D-d) a poškozená DB. První pokus se vynechá jen tehdy, když nejde podepsat ani odeslat (R27).
 
 **Mimo rozsah:** UI, tisk, renderer účtenky, implementace zálohy a exportu (fáze 4; zde požadavky), WorkManager a BGTaskScheduler (fáze 3, `shared`), ověření podpisu odpovědi FS (fáze 5).
 
@@ -177,6 +183,7 @@ interface EetFronta {
     fun stavTrzby(id: TrzbaId): Flow<StavEetTrzby>
     suspend fun zpracuj(spoustec: Spoustec, limit: Duration? = null): VysledekDavky
     suspend fun znovuZaradit(id: TrzbaId)
+    suspend fun znovuZaraditVse(): Int                    // fáze 4, R29: všechny ODMITNUTA, jeden audit
     suspend fun uvolnitBlokaci(blokace: Blokace)
 }
 ```
@@ -550,6 +557,8 @@ CREATE TABLE pokus_odeslani (
   prvni_zaslani INTEGER NOT NULL CHECK (prvni_zaslani IN (0, 1)),
   dat_odesl INTEGER NOT NULL,
   spoustec TEXT NOT NULL CHECK (spoustec IN ('PRODEJ', 'SIT', 'START', 'POPREDI', 'RUCNE', 'PLAN', 'POZADI', 'UZAVERKA')),
+  pri_blokaci INTEGER NOT NULL DEFAULT 0 CHECK (pri_blokaci IN (0, 1)),   -- R27: první pokus při aktivní blokaci
+  CHECK (pri_blokaci = 0 OR (spoustec = 'PRODEJ' AND prvni_zaslani = 1)),
   certifikat_id INTEGER REFERENCES certifikat (id),
   stav TEXT NOT NULL CHECK (stav IN ('PROBIHA', 'PRIJATO', 'DOCASNA_CHYBA', 'NEDORUCENO',
                                      'NEPLATNA_ODPOVED', 'ODMITNUTO', 'PRERUSENO', 'LOKALNI_CHYBA')),
@@ -629,7 +638,7 @@ BEGIN SELECT RAISE(ABORT, 'udalost je jen pro pripis'); END;
 | `Konfigurace` | `prodejce`, `ulozitProdejce`, `pokladna`, `ulozitPokladnu`, `zmenitZarizeni`, `nastaveni`, `ulozitNastaveni` |
 | `Certifikat` | `vlozit`, `aktivni`, `deaktivovatVse`, `aktivovat`, `podleAliasu`, `podleOtisku`, `vsechny` |
 | `CiselnaRada` | `zalozitRadu`, `zvysitRadu`, `posledniVRade`, `stavRad`, `zarizeniVRoce`, `vlozitCislo`, `pouzitRezervaci`, `propadnout`, `otevrenaRezervace`, `vlozitRezervaci`, `vlozitRezervacniPolozku`, `smazatRezervacniPolozky`, `propadlaVObdobi`, `posledniDatTrzby` |
-| `Trzba` | `vlozit`, `posledniId`, `podleId`, `podlePoradCis`, `dalsiKOdeslani` a `dalsiKOdeslaniBezBackoffu` (obě s `NOT EXISTS … stav = 'PROBIHA'`, K2), `potvrdit` (`WHERE id = ? AND stav_eet = 'CEKA'`), `neuspech`, `odmitnout`, `znovuZaradit`, `zrusitBackoffKodu8` (N10), `souhrnFronty`, `historie`, `stornaKTrzbe`, `opravitZpusobPlatby` |
+| `Trzba` | `vlozit`, `posledniId`, `podleId`, `podlePoradCis`, `dalsiKOdeslani` a `dalsiKOdeslaniBezBackoffu` (obě s `NOT EXISTS … stav = 'PROBIHA'`, K2), `potvrdit` (`WHERE id = ? AND stav_eet = 'CEKA'`), `neuspech`, `odmitnout`, `znovuZaradit`, `znovuZaraditVse` (fáze 4), `zrusitBackoffKodu8` (N10), `souhrnFronty`, `historie`, `stornaKTrzbe`, `opravitZpusobPlatby` |
 | `Pokus` | `existujeOdeslany`, `bezi`, `zahajit`, `naLokalniChybu`, `ukoncit` (`… AND stav = 'PROBIHA'`), `prerusit`, `prerusitBezici`, `vlozitVarovani`, `posledniRelevantni` (N6), `posledniKlicDocasne`, `podleTrzby`, `pocetPokusu`, `posledniDatPrij` |
 | `Udalost` | `zapsat`, `posledniTypu`, `seznam`, `historieObnov` |
 
@@ -696,7 +705,7 @@ Předpokládá E1–E6.
 | `Nedoruceno` (timeout, síť, 5xx bez Fault, 3xx, ne-XML, tělo > 64 kB) | `NEDORUCENO` / … | `CEKA` | globální backoff, konec dávky |
 | `Odmitnuto` 4 | `ODMITNUTO` (4) | **`CEKA`** | konec dávky, blokace `CERTIFIKAT_ODMITNUT` |
 | `Odmitnuto` 6 | `ODMITNUTO` (6) | `ODMITNUTA` | konec dávky, blokace `EIC` |
-| `Odmitnuto` 2, 3, 7, jiný kladný kód, Fault `Client`/`Sender`/nerozpoznaný | `ODMITNUTO` (/ `FAULT_CLIENT`) | `ODMITNUTA` | konec dávky; 2× po sobě stejný kód → blokace `SYSTEMOVA` |
+| `Odmitnuto` 2, 3, 7, jiný kladný kód, Fault `Client`/`Sender`/nerozpoznaný | `ODMITNUTO` (/ `FAULT_CLIENT`) | `ODMITNUTA` | konec dávky; 2× po sobě stejný kód 2, 3, 7 nebo `FAULT_CLIENT` → blokace `SYSTEMOVA` (jiný kladný kód ne, R29) |
 | klíč dočasně nedostupný, **jen** iOS −25308 nebo Android `isTransientFailure` (API 33+) | bez pokusu, nebo `LOKALNI_CHYBA` / `KLIC_DOCASNE_NEDOSTUPNY` | `CEKA` | neblokuje; konec dávky, přeplánovat za 1 min. **Trvá-li i v popředí s odemčeným telefonem** (2 po sobě) → blokace `PODPIS` (D-f) |
 | klíč chybí, jiná chyba podpisu nebo AndroidKeyStore | `LOKALNI_CHYBA` / `KLIC_CHYBI`, `PODPIS` | `CEKA` | blokace `PODPIS` (s automatickým pokusem po 15 min, N14) |
 | zpráva > 12 kB | `LOKALNI_CHYBA` / `VELIKOST` | `CEKA` | blokace `SYSTEMOVA` |
@@ -706,7 +715,7 @@ Varování nebrání přijetí.
 
 ### 5.3 Blokace
 
-Blokace se odvozují z DB, takže přežijí restart. **Relevantní pokus (N6)** = ukončený pokus s rozhodnou odpovědí serveru (`PRIJATO`, `ODMITNUTO`, `NEPLATNA_ODPOVED` s `duvod` `TEST_PRIZNAK`/`OVERENI_V_OSTREM`), nebo s trvalou lokální chybou (`LOKALNI_CHYBA` s `KLIC_CHYBI`, `PODPIS`, `VELIKOST`), novější než poslední `udalost(ZASAH_BLOKACE)`. `NEDORUCENO`, `DOCASNA_CHYBA`, `PRERUSENO` a nekritická `NEPLATNA_ODPOVED` blokace nezakládají ani neruší. `PRIJATO` blokace ruší.
+Blokace se odvozují z DB, takže přežijí restart. **Relevantní pokus (N6)** = ukončený pokus s rozhodnou odpovědí serveru (`PRIJATO`, `ODMITNUTO`, `NEPLATNA_ODPOVED` s `duvod` `TEST_PRIZNAK`/`OVERENI_V_OSTREM`), nebo s trvalou lokální chybou (`LOKALNI_CHYBA` s `KLIC_CHYBI`, `PODPIS`, `VELIKOST`), novější než poslední `udalost(ZASAH_BLOKACE)`. `NEDORUCENO`, `DOCASNA_CHYBA`, `PRERUSENO` a nekritická `NEPLATNA_ODPOVED` blokace nezakládají ani neruší. `PRIJATO` blokace ruší. **Pokus s `pri_blokaci = 1` (R27) je relevantní jen se stavem `PRIJATO`**; jiný jeho výsledek blokaci nemění ani nenahrazuje (zapíše se jen `udalost(BLOKACE)` pro audit).
 
 | Blokace | Platí, když | Uvolní |
 |---|---|---|
@@ -718,13 +727,18 @@ Blokace se odvozují z DB, takže přežijí restart. **Relevantní pokus (N6)**
 | `ODPOVED_PROSTREDI` | poslední relevantní = kritická `NEPLATNA_ODPOVED` | zásah nebo aktualizace |
 | `PROSTREDI_NEPOVOLENO` | prostředí DB není v `PolitikaProstredi` | – |
 
-**Při blokaci tržba vzniká vždy.** Neprovede se ani první pokus: zapíše se `udalost(PRVNI_POKUS_BLOKOVAN)` a UI ukáže výrazné varování.
+**Při blokaci tržba vzniká vždy.** První pokus (R27):
+
+- **neprovede se** jen u `CERT_NEPOUZITELNY`, `PODPIS` a `PROSTREDI_NEPOVOLENO` (nejde podepsat ani odeslat): zapíše se `udalost(PRVNI_POKUS_BLOKOVAN)` a UI výrazně varuje, že tržba není evidovaná včas (§ 16, § 19);
+- **provede se** u `CERTIFIKAT_ODMITNUT`, `EIC`, `SYSTEMOVA` a `ODPOVED_PROSTREDI` (jeden požadavek s `pri_blokaci = 1`; nová tržba může projít). Výsledek se zapíše a vyhodnotí jako v dávce (`poVysledku`). Blokaci zruší jen `PRIJATO` a hned po něm se spustí dávka (`zpracuj(PRODEJ)`), aby se fronta doslala bezodkladně (§ 20). Jiný výsledek blokaci nemění a UI varuje stejně jako u vynechaného pokusu. Dávka (doslání fronty) zůstává při blokaci zastavená.
+- Audit `PRVNI_POKUS_BLOKOVAN` a varování se odvozují **z výsledku** (`Blokovano`, `KlicDocasneNedostupny`, `LokalniChyba` = nic neopustilo zařízení), ne jen z kontroly předem, aby je zachytil i souběh (certifikát mezitím přejde do rezervy 10 min).
+- **Hromadné zařazení (fáze 4, R29):** `znovuZaraditVse()` vrátí všechny `ODMITNUTA` do `CEKA` se stejnými Daty, jedním potvrzením v UI a jednou `udalost(ZASAH_ODMITNUTA)` se seznamem tržeb.
 
 ### 5.4 Přechody a transakce
 
 | # | Událost | Zápis do DB (jedna transakce) | Po commitu |
 |---|---|---|---|
-| T1 | Prodej hotově | kontrola hodin (D-d) → číslo `POUZITO` → `TrzbaData` → validace oblasti Data → `data_xml` → INSERT `trzba` + `polozka` | `trezor.ulozStavRady`; není-li blokace, T4 (`PRODEJ`) → `poVysledku` (N1) |
+| T1 | Prodej hotově | kontrola hodin (D-d) → číslo `POUZITO` → `TrzbaData` → validace oblasti Data → `data_xml` → INSERT `trzba` + `polozka` | `trezor.ulozStavRady`; není-li blokace bránící podpisu nebo odeslání (R27), T4 (`PRODEJ`, `pri_blokaci` podle blokace) → `poVysledku` (N1); `PRIJATO` při blokaci → `zpracuj(PRODEJ)` |
 | T2 | QR zobrazen | kontrola hodin → číslo `REZERVOVANO` + `rezervace_qr` (`castka_qr` = celkem − castHotove, `celkem`) + `rezervace_polozka` | – |
 | T2a | Zaplaceno | `celkem − castHotove == castka_qr` a `celkem == rezervace.celkem` (jinak chyba, N3) → `pouzitRezervaci` → INSERT `trzba` (`castka_qr`, `castka_hotove`, `dat_trzby` = teď) + `polozka` → smazat `rezervace_polozka` | jako T1 |
 | T2b | Zrušit | `propadnout(ZRUSENO)` + smazat `rezervace_polozka` + `udalost(CISLO_PROPADLO)` | – |
@@ -794,11 +808,17 @@ private fun poVysledku(v: Vysledek, posledniByla8: Boolean = false): Akce = when
 
 /** První pokus nové tržby (T1–T3): mimo zámek dávky, výsledek jako v dávce (N1). */
 suspend fun odesliPrvni(id: TrzbaId) {
-    if (blokace.vyhodnot() != null) { audit.prvniPokusBlokovan(id); return }
-    poVysledku(odesliJednu(repo.kOdeslani(id), PRODEJ, mezniDobaMs))
+    // R27: první pokus vynechat jen tam, kde nejde podepsat ani odeslat
+    val b = blokace.vyhodnot()
+    if (b in setOf(CERT_NEPOUZITELNY, PODPIS, PROSTREDI_NEPOVOLENO)) { audit.prvniPokusBlokovan(id, b); return }
+    val v = odesliJednu(repo.kOdeslani(id), PRODEJ, mezniDobaMs, priBlokaci = b != null)
+    if (v is Vysledek.Blokovano || v is Vysledek.KlicDocasneNedostupny || v is Vysledek.LokalniChyba)
+        audit.prvniPokusBlokovan(id, v)                                                    // z výsledku, i při souběhu
+    poVysledku(v)
+    if (b != null && v is Vysledek.Prijato) zpracuj(PRODEJ, limit = null)                   // blokace zrušena → doslat frontu (§ 20)
 }
 
-suspend fun odesliJednu(t: TrzbaKOdeslani, spoustec: Spoustec, timeoutMs: Long): Vysledek {
+suspend fun odesliJednu(t: TrzbaKOdeslani, spoustec: Spoustec, timeoutMs: Long, priBlokaci: Boolean = false): Vysledek {
     check(t.prostredi == prostrediDb && odesilac.prostredi == prostrediDb)
     if (prostrediDb !in politika.povolena) return Blokovano(PROSTREDI_NEPOVOLENO)
     val cert = when (val k = certifikaty.aktivni()) {
@@ -807,7 +827,7 @@ suspend fun odesliJednu(t: TrzbaKOdeslani, spoustec: Spoustec, timeoutMs: Long):
         StavKlice.Zadny -> return Blokovano(CERT_NEPOUZITELNY)
     }
     if (cert.platnyDo <= hodiny.ted() + REZERVA_PLATNOSTI_S) return Blokovano(CERT_NEPOUZITELNY)
-    val pokus = repo.zabrat(t.id, spoustec, cert.id, hodiny.ted()) ?: return UzBezi              // T4
+    val pokus = repo.zabrat(t.id, spoustec, cert.id, hodiny.ted(), priBlokaci) ?: return UzBezi              // T4
     var v: Vysledek? = null
     var zapsano = false
     try {
@@ -874,7 +894,7 @@ data class StavFronty(
 - **iOS:** Keychain `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`. **Android:** nikdy `setUnlockedDeviceRequired` ani `setUserAuthenticationRequired`.
 - **Kontrola prostředí při importu (N-4)**, primárně podle vydavatele:
   1. `.p12` obsahuje řetězec (pokladní → SubCA → root, `03` kap. 4.2). Ověří se, že issuer a AKI pokladního certifikátu odpovídají SubCA z řetězce a že **otisk rootu** (stabilnější) nebo SubCA je ze známé sady pro dané prostředí: produkce „EETv2 NCA Root CA RSA 09/2026“ / „SubCA RSA 10/2026“, playground „playground EETv2 NCA RootCA RSA 05/2026“ / „SubCA RSA 05/2026“ (`02` kap. 2.1). Otisky se zapíšou do kódu jako konstanty z veřejných souborů eet.gov.cz; soubory z `docs/zdroje` do gitu nepatří.
-  2. OID politiky je jen doplňkový znak: produkce `1.2.203.19122063.10.1.102.*`, playground `…10.2.102.*` (`02` ř. 100, 260; `03` uvádí `…10.4.102.*`).
+  2. OID politiky je jen doplňkový znak: produkce `1.2.203.19122063.10.1.102.*`, playground `…10.2.102.*` (`02` kap. 2.2, 4.3; seminář P s.45 uvádí `…10.4.102.*`, viz `03` kap. 4.2).
   3. **DB playgroundu** přijme jen certifikát se znaky playgroundu (root/SubCA, OID 10.2 nebo 10.4, CN vydavatele „playground …“).
   4. **Produkční DB** odmítne certifikát s jakýmkoli známým znakem testu. Neznámé OID u produkčního vydavatele vede na varování + výslovné potvrzení, ne odmítnutí, dokud se OID neověří na skutečném produkčním certifikátu (S-testy, kap. 15).
   5. Účel: chránit před omylem (záměna `.p12`), ne před útočníkem. Ten by řetězec dokázal napodobit, proto se nepočítá s plným ověřením podpisu řetězce.
@@ -1045,7 +1065,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 | Číselná řada | souvislost; přechod roku; **D-d:** hodiny před datem buildu nebo před poslední tržbou (víc než 5 min), rok > poslední `dat_prij` + 1 → `NeverohodnyCas`, žádné číslo; QR: `celkem − castHotove ≠ castka_qr` → chyba (N3), kombinovaná platba uloží správný rozpad; souběh 100 korutin |
 | Data | bajtově shodná Data u všech pokusů; UUID různé; `prvni_zaslani` po `LOKALNI_CHYBA` opět true |
 | Automat | tabulka 5.2 (každý řádek). **K1, K2.** **N1:** neúspěšný první pokus, síť beze změny → doslání naplánované. **N4:** spouštěč přijde těsně před `unlock` → další průchod proběhne; `RUCNE` během dávky ukončené `CEKA_NA_SIT` → nový průchod. **K6:** trvalý kód 8 nezablokuje ostatní. **N10:** `PRIJATO` zruší backoff kódu 8, ne backoff neplatné odpovědi. **T5r:** chyba zápisu `PRIJATO` → opakovaný zápis uspěje; trvalé selhání → `PRERUSENO` + audit, tržba `CEKA`. Kritická neplatná odpověď → konec + blokace; −1 bez UUID; Fault Server/Client; potvrzená tržba se nikdy neodešle. |
-| Blokace | každá blokace vzniká a uvolňuje se podle 5.3 a přežije restart; **N6:** `NEDORUCENO`/`DOCASNA_CHYBA` po kódu 4 blokaci neruší; **N14:** `PODPIS` → automatický pokus po 15 min; **D-f:** `KLIC_DOCASNE_NEDOSTUPNY` 2× v popředí odemčeno → `PODPIS`; při blokaci tržba vzniká a první pokus se neprovede |
+| Blokace | každá blokace vzniká a uvolňuje se podle 5.3 a přežije restart; **N6:** `NEDORUCENO`/`DOCASNA_CHYBA` po kódu 4 blokaci neruší; **N14:** `PODPIS` → automatický pokus po 15 min; **D-f:** `KLIC_DOCASNE_NEDOSTUPNY` 2× v popředí odemčeno → `PODPIS`; při blokaci tržba vzniká; **R27:** u `CERT_NEPOUZITELNY`, `PODPIS`, `PROSTREDI_NEPOVOLENO` se první pokus neprovede (`PRVNI_POKUS_BLOKOVAN`), u `CERTIFIKAT_ODMITNUT`, `EIC`, `SYSTEMOVA`, `ODPOVED_PROSTREDI` se provede a dávka přesto neběží; `PRIJATO` prvního pokusu blokaci zruší. **R29:** 2× jiný kladný kód → bez `SYSTEMOVA`. **R27 upřesnění:** pokus s `pri_blokaci = 1` a výsledkem kód 3 / kritická neplatná odpověď / kód 6 blokaci nezruší ani nenahradí (`ODPOVED_PROSTREDI`, `SYSTEMOVA`, `CERTIFIKAT_ODMITNUT` trvají); `PRIJATO` při blokaci → dávka doslala frontu; souběh (certifikát v rezervě mezi kontrolou a pokusem) → `PRVNI_POKUS_BLOKOVAN`; `znovuZaraditVse` (fáze 4) vrátí všechny `ODMITNUTA` se stejnými Daty a jedním auditem |
 | Certifikát (PR 4) | N-4: PG certifikát do produkční DB → odmítnut; produkční do PG → odmítnut; neznámé OID u produkčního vydavatele → varování + potvrzení; N13: A → B → A aktivuje původní řádek a obnoví klíč; parser DER: diferenciální test proti `X509Certificate`, fuzzing, BER odmítnut |
 | Lhůty a backoff | hranice 24/48 h, časovač, zrušení upozornění; `SIT` resetuje jen `NEDORUCENO`; `respektujeBackoff` |
 | Prostředí, integrace | odesílač jiného prostředí → výjimka; host = `EetEnvironment`; `MockEngine` + RSA klíč: Data v těle = `data_xml`, ≤ 12 kB, bez retry a redirectů |
@@ -1060,7 +1080,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 | E1 | parser nečte `uuid_zpravy` | `eet/src/commonMain/kotlin/cz/ok3nko/eet/xml/EetResponseParser.kt:33-46`; `EetResult.kt:12-31` | `uuidZpravy: String?` ve všech výsledcích, u `Chyba` volitelné (příklad 3 rozhraní) |
 | E2 | prázdný POK = `Prijato` | `EetResponseParser.kt:40` | `NeplatnaOdpoved(duvod, surovyPok)` |
 | E3 | `datPrij` je text | `EetResult.kt:14` | parser xsd:dateTime → epoch s |
-| E4 | chybí HTTP status a `faultcode` | `EetClient.kt:24-30`; `EetResponseParser.kt:25-29` | `httpStatus`; `faultcode` (`Server`/`Receiver` vs. `Client`/`Sender`) |
+| E4 | chybí HTTP status a `faultcode` | `EetClient.kt:24-30`; `EetResponseParser.kt:25-29` | `httpStatus`; `faultcode` (`Server`/`Receiver` vs. `Client`/`Sender`): SOAP 1.1 QName, porovnávat lokální část před první tečkou (`soap:Server.Busy` = `Server`), `Sender`/`Receiver` (SOAP 1.2) jen obranně, jinak nerozpoznaný (R28). Namespace prefixu se nekontroluje (`MiniXml` ho neřeší), záměrně. `ResponseParserTest`: bez prefixu, `Server.Busy`, jiná velikost písmen (→ nerozpoznaný), `Sender`, `Receiver` |
 | E5 | podpis mimo `try`, pevný timeout, zachytává `TimeoutCancellationException` | `EetClient.kt:42`, `:52-69` | `priprav(signer, …)` + `odesli(zprava, timeoutMs)` s `withTimeoutOrNull`; typované výjimky podpisu (dočasně nedostupný jen pro konkrétní kódy, D-f) |
 | E6 | transport | `Platform.android.kt:6`, JVM, `Platform.ios.kt:8` | `retryOnConnectionFailure(false)`, `followRedirects(false)`, HTTP/1.1, timeouty enginu, limit těla ~64 kB, bez `HttpRequestRetry` a Ktor `Logging` v release; Darwin bez background session, HTTP/1.1 nejde vynutit (O3) |
 | E7 | iOS nevrací `notAfter` | `P12Loader.ios.kt:95` | striktní parser DER v `commonMain` (validity, CN, issuer, AKI, certificatePolicies, otisk), limit ~8 kB, BER odmítnout, selhání = odmítnutý import; navíc otisky certifikátů řetězce z `.p12` (N-4) |
@@ -1145,6 +1165,9 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 | R24 | `prvni_zaslani` po lokální chybě | `true` | – | **SCHVÁLENO autorem 12. 12. 2026** |
 | R25 | Produkční záloha do `debug` | zakázat | – | **SCHVÁLENO autorem 12. 12. 2026** |
 | R26 | Rozšíření výjimky R21 o `eet` | A: 3a–3c až po S1–S5; **B: 3a–3c hned**; C: 3a (parser) a 3c (transport) hned, 3b (změna API `EetClient`) až po S1–S5 | C | **SCHVÁLENO autorem 12. 12. 2026: varianta B** (3a, 3b i 3c hned; změna API `EetClient` znamená úpravu diagnostického spiku v `shared`) |
+| R27 | První pokus při blokaci | A: vynechat při každé blokaci (v3); **B: vynechat jen u `CERT_NEPOUZITELNY`, `PODPIS`, `PROSTREDI_NEPOVOLENO`**. Upřesnění: pokus při blokaci ji **ruší jen `PRIJATO`** (pak hned doslání fronty), jiný výsledek ji nemění | B | **SCHVÁLENO autorem 12. 12. 2026: varianta B + „ruší jen PRIJATO“** |
+| R28 | `faultcode` | **lokální část QName před první tečkou; SOAP 1.2 obranně** | – | **SCHVÁLENO autorem 12. 12. 2026** |
+| R29 | Rozsah `SYSTEMOVA` | **A: podle 5.3 (2, 3, 7, `FAULT_CLIENT`, `VELIKOST`)**; B: i jiný kladný kód. Riziko A kryje hromadné zařazení `ODMITNUTA` ve fázi 4 | A | **SCHVÁLENO autorem 12. 12. 2026: varianta A + hromadné zařazení ve fázi 4** |
 
 **Zdůvodnění R26 (architekt doporučoval C, autor zvolil B):** 3a a 3c nemění veřejné API, nezávisí na zařízeních a jdou plně otestovat na JVM (`ResponseParserTest`, `MockEngine`). Navíc opravují vlastnosti, které mohou zkreslit výsledky S-testů: prázdný POK bere jako přijetí a transport může opakovat POST. 3b mění `EetClient`, který používá diagnostický spike pro S1–S5. Změna během testů na zařízeních by míchala dvě proměnné.
 
@@ -1158,14 +1181,16 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 2. **O2** Výchozí `id_pokl`: `MOBIL1`, nebo `MOBIL{Z}`?
 3. **O3** HTTP/1.1 na iOS (Darwin to vynutit neumí). Ověřit ALPN proti playgroundu, dotaz na FS.
 4. **O4** iOS `fullfsync`: změřit a rozhodnout.
-5. **O5** OID politiky playgroundu (`02` 10.2 vs. `03` 10.4): **vyřešeno N-4** (vydavatel primárně, obě OID akceptována v PG). `03` je stále potřeba opravit (kap. 14).
-6. **O6** `06` kap. 6 má Z 1–9, playground ale používá Z = 0: upravit `06`.
+5. **O5** OID politiky playgroundu (`02` 10.2 vs. `03` 10.4): **vyřešeno N-4** (vydavatel primárně, obě OID akceptována v PG). `03` kap. 4.2 opraveno 12. 12. 2026.
+6. **O6** `06` kap. 6 má Z 1–9, playground ale používá Z = 0: **vyřešeno**, `06` upraveno 12. 12. 2026.
 7. **O7** `podpis_overen` ve v1 (návrh), nebo migrací s fází 5?
 8. **O8** OID politiky skutečného produkčního pokladního certifikátu: ověřit v S-testech a fázi 6 (DIS+), do té doby varování + potvrzení (N-4).
 
 ---
 
 ## 14. Dopady na ostatní dokumenty (pro dokumentaristu, po schválení)
+
+**Stav 12. 12. 2026:** promítnuto do `CLAUDE.md`, `PRIVACY.md` a `docs/00`, `01`, `02`, `03`, `06`, `08`, `09`, `11`, `12`, `13`, `17`. Poslední tři řádky (manifest, `Info.plist`, `P12Loader`) jsou kód: zařazeny do `12` fáze 3 (PR 4 a PR 7).
 
 | Soubor | Co změnit |
 |---|---|

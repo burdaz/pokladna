@@ -2,7 +2,7 @@
 
 Výtah z oficiálního dokumentu **„EET 2.0 – Popis datového rozhraní“, verze 1.2 z 25. 8. 2026** (`zdroje/oficialni/eet.gov.cz/EET_popis_rozhrani_v1.2.pdf`, textová verze `zdroje/oficialni/txt/EET_popis_rozhrani_v1.2.txt`), dále z `EETXMLSchema.xsd` (verze 4.1), `EETServiceSOAP.wsdl` (verze 4.1) a vzorových zpráv `CZ*.eet.v4.req.xml`. Odkazy v hranatých závorkách vedou na kapitoly dokumentu [ROZH x.y].
 
-Stav k 7. 12. 2026. Naše poznámky jsou označené **[naše]**.
+Stav k 7. 12. 2026, kap. 6 podle návrhu `16` k 12. 12. 2026. Naše poznámky jsou označené **[naše]**.
 
 ---
 
@@ -135,6 +135,7 @@ Věcný popis položek, storna, zálohy a pověření jsou v `03-polozky-zpravy-
 - **[naše]** Jiný kladný kód (rezervované 1, 5, 9–999 nebo neznámý) → odmítnuto, zásah. Neznámé varování (rezervované 8–999 [ROZH 3.4.4]) nebrání přijetí: POK uložit, varování zobrazit. ROZH oba číselníky jen rezervuje, chování výslovně nepředepisuje.
 - U kódu 2 může server podle situace místo chybové zprávy vrátit SOAP Fault, nebo zprávu ignorovat [ROZH 3.5.4, pozn. ****].
 - Při podezření na útok server **neodpoví vůbec** (timeout) nebo vrátí SOAP Fault [ROZH 2.2.3, 3.5.4]. Klient tedy musí počítat s timeoutem, HTTP 5xx, SOAP Fault i chybovou zprávou.
+- **[naše]** SOAP Fault: `faultcode` `Server`/`Receiver` → dočasná chyba (jako −1), `Client`/`Sender` a nerozpoznaný → odmítnuto (`16` R20, R28, kap. 5.2; dotaz na FS č. 5 v `16` kap. 15). EET používá SOAP 1.1: `faultcode` je QName, jehož lokální část může mít tečkovou příponu (`soap:Server.Busy`). Porovnává se lokální část po první tečku. `Sender`/`Receiver` (SOAP 1.2) jen obranně (`16` R28, E4; PR 3a).
 - Pokladna by měla **ověřovat podpis potvrzení** (certifikát GFŘ vydaný I.CA, viz 02). Specifikace to výslovně nepřikazuje.
 
 ### 5.3 Matice odpovědí podle módu a prostředí [ROZH 2.2.2, tab. 1]
@@ -148,15 +149,30 @@ Věcný popis položek, storna, zálohy a pověření jsou v `03-polozky-zpravy-
 
 ---
 
-## 6. Doporučený stavový automat tržby **[naše]**
+## 6. Stavový automat tržby **[naše]**
+
+Závazně podle návrhu modulu `core` (`16` kap. 5, rozhodnutí R7, R17, R20, R24 v `16` kap. 12). Zde zjednodušeně:
 
 ```
-NOVA ──(serializace Data, uložení, porad_cis)──► CEKA
-CEKA ──pokus (nové UUID, prvni_zaslani=true jen u 1. pokusu)──►
-     ├─ potvrzení + POK ─────────────────► POTVRZENA (uložit POK, dat_prij, varování, X-Global-Transaction-Id)
-     ├─ chyba −1/8, timeout, síť, 5xx ───► CEKA (backoff, trigger na obnovení sítě)
-     └─ chyba 2/3/4/6/7, SOAP Fault ─────► ODMITNUTA (vyžaduje zásah; po opravě zpět do CEKA)
-CEKA starší než 40 h ─► upozornění; > 48 h ─► stále posílat, eskalovat v UI
+(prodej) ──(serializace Data, uložení, porad_cis – jedna transakce)──► CEKA
+CEKA ──pokus (nové UUID, nový dat_odesl; prvni_zaslani=true, dokud žádný pokus neopustil zařízení)──►
+     ├─ potvrzení + platný POK, shodné uuid_zpravy, test odpovídá prostředí
+     │                                ──► POTVRZENA (uložit POK, dat_prij, varování, X-Global-Transaction-Id)
+     ├─ chyba −1/8, SOAP Fault Server/Receiver, timeout, síť, 5xx
+     │                                ──► CEKA (backoff, trigger na obnovení sítě)
+     ├─ neplatná odpověď (prázdný POK, nesouhlasí UUID) ──► CEKA (backoff tržby)
+     ├─ chyba 4                       ──► CEKA + blokace odesílání do změny certifikátu nebo zásahu
+     └─ chyba 2/3/6/7, jiný kladný kód, SOAP Fault Client/Sender nebo nerozpoznaný
+                                      ──► ODMITNUTA (vyžaduje zásah)
+ODMITNUTA ──jen ruční zařazení, Data beze změny──► CEKA
+CEKA i ODMITNUTA starší než 24 h ─► upozornění; ≥ 48 h ─► kritické; CEKA se posílá dál, ODMITNUTA čeká na zásah
 ```
 
-Varianta „uncertain“ (spojení spadlo po odeslání): zůstává v CEKA. Další pokus s novým UUID a `prvni_zaslani=false` je správně podle metodiky. FS duplicitu rozpozná podle klíče z kap. 3.
+- **SOAP Fault** (R20): `Server`/`Receiver` = dočasná chyba (jako −1), `Client`/`Sender` a nerozpoznaný = odmítnuto.
+- **Kód 4** (R17): tržba zůstává `CEKA`, odesílání se zablokuje a po změně certifikátu se tržba odešle automaticky.
+- **Náprava odmítnuté tržby 2/3/6/7** (R17): do odpovědi FS (`16` kap. 15, dotaz 2) jen ruční zařazení se stejnými Daty. Pak buď (a) stejné `porad_cis` s opravenými Daty, nebo (b) nová tržba s novým `porad_cis` a lokální vazbou. **Riziko:** odmítnutá tržba není zaevidovaná, nemá ochranu 48 h a hrozí § 24; u kódů 3 a 6 stejná Data nikdy neprojdou (`04` kap. 7 bod 9).
+- **`uuid_zpravy`** v odpovědi `Chyba` může chybět (příklad 3 rozhraní); v potvrzení musí být a souhlasit s odeslanou zprávou.
+- **`test`** neodpovídající prostředí nebo kód 0 u ostré zprávy = neplatná odpověď a blokace (`16` kap. 5.2).
+- Úplná klasifikace, blokace a backoff: `16` kap. 5.2, 5.3 a 5.8.
+
+Varianta „uncertain“ (spojení spadlo po odeslání): zůstává v CEKA. Další pokus s novým UUID a `prvni_zaslani=false` je správně podle metodiky. FS duplicitu rozpozná podle klíče z kap. 3. Selže-li zápis přijatého POK, další pokus dostane POK díky téže deduplikaci (`16` kap. 5.7).
