@@ -27,7 +27,7 @@ class OcisteniTest {
         }
         // těsně za hranicemi zůstává (0x7E, NBSP 0xA0, 0xA1)
         assertEquals("a~b", t("a~b"))
-        assertEquals("a b", t("a b"))
+        assertEquals("a\u00A0b", t("a\u00A0b"))
         assertEquals("a¡b", t("a¡b"))
     }
 
@@ -36,7 +36,7 @@ class OcisteniTest {
         val nahradit = listOf(0x061C) + (0x200B..0x200F) + (0x202A..0x202E) + (0x2066..0x2069) + 0x2028 + 0x2029 + 0xFEFF
         for (k in nahradit) assertEquals("a b", t("a" + k.toChar() + "b"), "U+${k.toString(16)}")
         // sousední znaky mimo rozsahy zůstávají
-        for (k in listOf(0x200A, 0x2010, 0x202F, 0x2065, 0x206A, 0x2027, 0xFEFE, 0xFF00)) {
+        for (k in listOf(0x200A, 0x2010, 0x202F, 0x205F, 0x2070, 0x2027, 0xFEFE, 0xFF00)) {
             assertEquals("a${k.toChar()}b", t("a" + k.toChar() + "b"), "U+${k.toString(16)}")
         }
     }
@@ -69,10 +69,10 @@ class OcisteniTest {
     @Test
     fun slouceniAOrez() {
         assertEquals("a b c", t("  a \t\r\n b\u0000\u0001c  "))
-        assertEquals("", t(" \n\t‮﻿ "))
+        assertEquals("", t(" \n\t\u202E\uFEFF "))
         assertEquals("", t(""))
         // jen ASCII mezera a nahrazené znaky se slučují; NBSP zůstává obsahem
-        assertEquals("a   b", t("a   b"))
+        assertEquals("a \u00A0 b", t("a \u00A0 b"))
     }
 
     @Test
@@ -91,7 +91,7 @@ class OcisteniTest {
         assertEquals("", t("\u0001".repeat(1_000_000), 300))
         // výstup nikdy nepřekročí limit kódových bodů
         for (limit in listOf(1, 2, 63, 64, 100, 200, 300)) {
-            val r = t("a b‮c$emoji ".repeat(200), limit)
+            val r = t("a b\u202Ec$emoji ".repeat(200), limit)
             var body = 0
             var i = 0
             while (i < r.length) {
@@ -128,9 +128,37 @@ class OcisteniTest {
         assertNull(Ocisteni.id(null))
         assertNull(Ocisteni.id(""))
         assertNull(Ocisteni.id("  \r\n"))
-        assertEquals("???", Ocisteni.id("éé‮"))
+        assertEquals("???", Ocisteni.id("éé\u202E"))
         assertEquals("abc", Ocisteni.id(" abc "))
         assertEquals(64, Ocisteni.id("a".repeat(65))!!.length)
+    }
+
+    @Test
+    fun zkraceniNekonciMezerou() {
+        assertEquals("abcd", t("abcd efgh", 5))
+        assertEquals("abcd e", t("abcd efgh", 6))
+        assertEquals("abcd", t("abcd\u202E\u202Eefgh", 5))
+        assertEquals("a", t("a b", 2))
+        assertEquals("a b", t("a b", 3))
+        for (limit in 1..12) {
+            val r = t("ab cd\u0001ef\u00A0g h ".repeat(3), limit)
+            assertTrue(r.isEmpty() || (r.first() != ' ' && r.last() != ' '), "limit $limit: '$r'")
+        }
+    }
+
+    @Test
+    fun formatovaciZnakyCf() {
+        val cf = listOf(0x00AD, 0x180E) + (0x2060..0x2064) + (0x206A..0x206F) + (0xFFF9..0xFFFB)
+        for (k in cf) assertEquals("a b", t("a" + k.toChar() + "b"), "U+${k.toString(16)}")
+        // tagové znaky U+E0000–E007F (pár surrogátů U+DB40 U+DC00–DC7F)
+        assertEquals("a b", t("a\uDB40\uDC00b"))
+        assertEquals("a b", t("a\uDB40\uDC41\uDB40\uDC7Fb"))
+        // sousední znaky mimo rozsahy zůstávají
+        assertEquals("a\uDB40\uDC80b", t("a\uDB40\uDC80b"))
+        assertEquals("a\uDB3F\uDFFFb", t("a\uDB3F\uDFFFb"))
+        for (k in listOf(0x00AC, 0x00AE, 0x180D, 0x180F, 0xFFF8, 0xFFFC)) {
+            assertEquals("a${k.toChar()}b", t("a" + k.toChar() + "b"), "U+${k.toString(16)}")
+        }
     }
 
     @Test

@@ -118,12 +118,12 @@ class ResponseParserTest {
 
         val spatne = listOf(
             " $POK",
-            " $POK",
+            "\u00A0$POK",
             "987a6be5-6af5-14f3-b4fc-987654321000-02", // verze 1
             "987a6be5-6af5-44f3-b4fc-987654321000-2",
             "a".repeat(1000),
             "$POK\n",
-            "987a6be5-6af5-44f3-b4fc-98765432100٣-02", // arabsko-indická číslice
+            "987a6be5-6af5-44f3-b4fc-98765432100\u0663-02", // arabsko-indická číslice
         )
         spatne.forEach { pok ->
             val n = neplatna(parse(odpoved(hlavicka() + potvrzeni(pok))), DuvodNeplatnosti.POK_NEPLATNY)
@@ -155,8 +155,8 @@ class ResponseParserTest {
             "2027-03-04T18:25:21",
             "2019-12-31T23:59:59Z",
             "2100-01-01T00:00:00Z",
-            "２０２７-03-04T18:25:21+01:00",
-            "٢٠٢٧-03-04T18:25:21+01:00",
+            "\uFF12\uFF10\uFF12\uFF17-03-04T18:25:21+01:00",
+            "\u0662\u0660\u0662\u0667-03-04T18:25:21+01:00",
         )
         spatne.forEach { d ->
             val n = neplatna(parse(odpoved(hlavicka(datPrij = d) + potvrzeni())), DuvodNeplatnosti.DAT_PRIJ_NEPLATNY)
@@ -205,7 +205,7 @@ class ResponseParserTest {
             parse(odpoved(hlavicka() + potvrzeni() + "<eet:Varovani kod_varov=\"abc\">x</eet:Varovani><eet:Varovani kod_varov=\" 7 \">y</eet:Varovani>")),
         )
         assertEquals(listOf(0, 7), r1.varovani.map { it.kod })
-        for (spatny in listOf("0", "1000", "-1", "+1", "01", "３")) {
+        for (spatny in listOf("0", "1000", "-1", "+1", "01", "\uFF13")) {
             val r = assertIs<EetResult.Prijato>(parse(odpoved(hlavicka() + potvrzeni() + "<eet:Varovani kod_varov=\"$spatny\">x</eet:Varovani>")))
             assertEquals(0, r.varovani.single().kod, spatny)
         }
@@ -282,7 +282,7 @@ class ResponseParserTest {
 
     @Test
     fun neplatnyKodChyby() {
-        for (k in listOf(null, "abc", "1000", "+3", "-0", "008", "", "３", " 3", "3 3", "-")) {
+        for (k in listOf(null, "abc", "1000", "+3", "-0", "008", "", "\uFF13", "\u00A03", "3 3", "-")) {
             neplatna(parse(odpoved(hlavicka() + chyba(k))), DuvodNeplatnosti.STRUKTURA)
         }
         neplatna(parse(odpoved(hlavicka() + chyba("3", extra = " x:kod=\"-1\" xmlns:x=\"urn:x\""))), DuvodNeplatnosti.STRUKTURA)
@@ -420,8 +420,8 @@ class ResponseParserTest {
 
     @Test
     fun ocisteniTextu() {
-        val tx = "a".repeat(50) + "\r\n" + "‮" + "b".repeat(50)
-        val r = parse(fault11("soapenv:Server", "Chyba‮\u0085zprávy\uD800 konec"), tx = tx)
+        val tx = "a".repeat(50) + "\r\n" + "\u202E" + "b".repeat(50)
+        val r = parse(fault11("soapenv:Server", "Chyba\u202E\u0085zprávy\u2060 konec"), tx = tx)
         assertIs<EetResult.SoapFault>(r)
         val t = r.transactionId!!
         assertEquals(64, t.length)
@@ -494,7 +494,7 @@ class ResponseParserTest {
     @Test
     fun nahodnyVstupNevyhodi() {
         val rnd = Random(20261212)
-        val abeceda = "<>/=\"'&;:#x? \n\tabcAZ09-.! ‮\uD800"
+        val abeceda = "<>/=\"'&;:#x? \n\tabcAZ09-.!\u00A0\u202E\uD800"
         repeat(3_000) {
             val len = rnd.nextInt(0, 300)
             val s = buildString { repeat(len) { append(abeceda[rnd.nextInt(abeceda.length)]) } }

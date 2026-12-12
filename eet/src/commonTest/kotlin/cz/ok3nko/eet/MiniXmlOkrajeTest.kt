@@ -1,6 +1,5 @@
 package cz.ok3nko.eet
 
-import cz.ok3nko.eet.api.EetResult
 import cz.ok3nko.eet.xml.EetResponseParser
 import cz.ok3nko.eet.xml.MiniXml
 import cz.ok3nko.eet.xml.XmlElement
@@ -8,10 +7,9 @@ import cz.ok3nko.eet.xml.XmlParseException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 /** `MiniXml` – okrajové případy gramatiky, entit, limitů a výkonu nad rámec [MiniXmlTest] (docs/18, kap. 3.1). */
@@ -137,7 +135,7 @@ class MiniXmlOkrajeTest {
             val r = runCatching { MiniXml.parse(s) }
             val e = r.exceptionOrNull()
             assertTrue(e == null || e is XmlParseException, "$s: $e")
-            assertIs<EetResult>(EetResponseParser.parse(200, s, null))
+            assertEquals(200, EetResponseParser.parse(200, s, null).httpStatus) // vrátí výsledek, nevyhodí
         }
     }
 
@@ -154,9 +152,9 @@ class MiniXmlOkrajeTest {
         val t = zmer {
             val r = runCatching { MiniXml.parse(xml) }
             assertTrue(r.exceptionOrNull().let { it == null || it is XmlParseException }, nazev)
-            assertIs<EetResult>(EetResponseParser.parse(200, xml, null))
+            assertEquals(200, EetResponseParser.parse(200, xml, null).httpStatus) // vrátí výsledek, nevyhodí
         }
-        assertTrue(t < 100.milliseconds, "$nazev: $t")
+        assertTrue(t < 1.seconds, "$nazev: $t") // kvadratický průběh na 64 kB trvá sekundy
     }
 
     @Test

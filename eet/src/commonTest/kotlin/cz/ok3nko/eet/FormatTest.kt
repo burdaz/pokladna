@@ -117,8 +117,8 @@ class FormatTest {
             "2027-03-04t18:25:21Z", "2027-03-04T18:25:21z", "2027-3-4T18:25:21Z", "2027-03-04T18:25:21Zx",
             "x2027-03-04T18:25:21Z", "", "2027-03-04 18:25:21+01:00", "2027-03-04T18:25:21+0100",
             "2027-03-04T18:25:21.1234567890+01:00", "2027-03-04T18:25:21.+01:00",
-            "２０２７-03-04T18:25:21Z", "٢٠٢٧-03-04T18:25:21Z", "2027-03-04T18:25:21٠Z",
-            " 2027-03-04T18:25:21Z", "2027-03-04T18:25:21Z ",
+            "\uFF12\uFF10\uFF12\uFF17-03-04T18:25:21Z", "\u0662\u0660\u0662\u0667-03-04T18:25:21Z", "2027-03-04T18:25:21\u0660Z",
+            "\u00A02027-03-04T18:25:21Z", "2027-03-04T18:25:21Z\u00A0",
             "+2027-03-04T18:25:21Z", "-2027-03-04T18:25:21Z", "12027-03-04T18:25:21Z",
         )
         spatne.forEach {
@@ -140,10 +140,10 @@ class FormatTest {
 
     @Test
     fun validaceJenAsciiCislice() {
-        assertFalse(EetValidation.DATE_TIME.matches("２０２７-03-04T18:25:21+01:00"))
+        assertFalse(EetValidation.DATE_TIME.matches("\uFF12\uFF10\uFF12\uFF17-03-04T18:25:21+01:00"))
         assertTrue(EetValidation.DATE_TIME.matches("2027-03-04T18:25:21+01:00"))
-        assertFalse(EetValidation.CASTKA.matches("١.00"))
-        assertFalse(EetValidation.POK.matches("987a6be5-6af5-44f3-b4fc-98765432100٣-02"))
+        assertFalse(EetValidation.CASTKA.matches("\u0661.00"))
+        assertFalse(EetValidation.POK.matches("987a6be5-6af5-44f3-b4fc-98765432100\u0663-02"))
         assertTrue(EetValidation.POK.matches("987a6be5-6af5-44f3-b4fc-987654321000-02"))
     }
 

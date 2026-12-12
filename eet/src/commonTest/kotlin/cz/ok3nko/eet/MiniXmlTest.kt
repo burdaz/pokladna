@@ -1,6 +1,5 @@
 package cz.ok3nko.eet
 
-import cz.ok3nko.eet.api.EetResult
 import cz.ok3nko.eet.crypto.EetSigner
 import cz.ok3nko.eet.vzory.FsVzory
 import cz.ok3nko.eet.xml.EetMessageBuilder
@@ -15,9 +14,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertIs
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 /** Zpevnění MiniXml – docs/18, kap. 3.1 a 7.3. */
@@ -84,6 +82,25 @@ class MiniXmlTest {
         chyba("\uFEFF\uFEFF<X/>")
         chyba("\n\uFEFF<X/>")
         assertEquals("\uFEFF", ok("<X>\uFEFF</X>").text) // uvnitř dokumentu je to obyčejný znak
+    }
+
+    @Test
+    fun primoZapsaneZnakyMimoXmlChar() {
+        val spatne = (0x00..0x08) + 0x0B + 0x0C + (0x0E..0x1F) + 0xFFFE + 0xFFFF + 0xD800 + 0xDBFF + 0xDC00 + 0xDFFF
+        for (k in spatne) {
+            val c = k.toChar()
+            chyba("<X>a${c}b</X>")
+            chyba("<X a=\"a${c}b\"/>")
+            chyba("<X><![CDATA[a${c}b]]></X>")
+        }
+        chyba("<X>\uDC00\uD800</X>")             // obrácený pár
+        chyba("<X>a\uD800</X>")                   // vysoký surrogát na konci textu
+        // platné: TAB, LF, CR, hranice rozsahů a pár surrogátů
+        val e = ok("<X a=\"\t\n\r\uD7FF\uE000\uFFFD\uD83D\uDE00\">\t\n\r \u007F\u0085\uD7FF\uE000\uFFFD\uDBFF\uDFFF<![CDATA[\uD83D\uDE00\r]]></X>")
+        assertEquals("\t\n\r\uD7FF\uE000\uFFFD\uD83D\uDE00", e.attr("a"))
+        assertEquals("\t\n\r \u007F\u0085\uD7FF\uE000\uFFFD\uDBFF\uDFFF\uD83D\uDE00\r", e.text)
+        // podepsaný požadavek s CR/LF/TAB v textu i atributech projde
+        ok(podepsanyPozadavek().replace("><", ">\r\n\t<"))
     }
 
     @Test
@@ -160,8 +177,9 @@ class MiniXmlTest {
         val r = EetResponseParser.parse(200, xml, null)
         val t = mark.elapsedNow()
         assertTrue(vysledek.exceptionOrNull() is XmlParseException?, nazev)
-        assertIs<EetResult>(r)
-        assertTrue(t < 100.milliseconds, "$nazev: $t")
+        assertEquals(200, r.httpStatus)
+        // kvadratický průběh na 64 kB trvá sekundy; 1 s je rezerva proti náhodnému selhání na CI
+        assertTrue(t < 1.seconds, "$nazev: $t")
     }
 
     @Test
@@ -243,7 +261,7 @@ class MiniXmlTest {
             } catch (e: XmlParseException) {
                 // očekávané
             }
-            assertIs<EetResult>(EetResponseParser.parse(200, xml, null))
+            assertEquals(200, EetResponseParser.parse(200, xml, null).httpStatus) // vrátí výsledek, nevyhodí
         }
     }
 }

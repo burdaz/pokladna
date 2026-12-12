@@ -72,8 +72,8 @@ class ParseDateTimeOkrajeTest {
         assertNull(p("2027-03-04T17:25:21.Z"))
         assertNull(p("2027-03-04T17:25:21..5Z"))
         assertNull(p("2027-03-04T17:25:21.5.5Z"))
-        assertNull(p("2027-03-04T17:25:21.٥Z"))   // arabsko-indická číslice ve zlomku
-        assertNull(p("2027-03-04T17:25:21.５Z"))   // plnošířková
+        assertNull(p("2027-03-04T17:25:21.\u0665Z"))   // arabsko-indická číslice ve zlomku
+        assertNull(p("2027-03-04T17:25:21.\uFF15Z"))   // plnošířková
         assertNull(p("2027-03-04T17:25.5Z"))      // zlomek místo sekund
     }
 
@@ -105,8 +105,8 @@ class ParseDateTimeOkrajeTest {
             "2027-03-04T18:25:21+01:00\u0000",
             "\u000B2027-03-04T18:25:21+01:00",  // VT není XML whitespace
             "\u000C2027-03-04T18:25:21+01:00",  // FF
-            " 2027-03-04T18:25:21+01:00",  // figure space
-            "﻿2027-03-04T18:25:21+01:00",  // BOM
+            "\u20072027-03-04T18:25:21+01:00",  // figure space
+            "\uFEFF2027-03-04T18:25:21+01:00",  // BOM
             "2027-03-04T18:25:21+01:00\u0085", // NEL
             " ", "\n",
         )) {

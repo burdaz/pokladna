@@ -46,7 +46,8 @@ internal class XmlParseException(message: String) : Exception(message)
  * vstupu (docs/18, kap. 3.1):
  *  - jeden průchod vstupem, lineární čas, bez regexu a bez rekurze;
  *  - striktní gramatika tagu, koncový tag musí mít stejný QName;
- *  - jen pět předdefinovaných entit a znakové odkazy na XML Char, jinak výjimka;
+ *  - jen pět předdefinovaných entit a znakové odkazy na XML Char, přímo zapsané znaky v textu,
+ *    CDATA a hodnotách atributů také jen XML Char, jinak výjimka;
  *  - limity hloubky, počtu prvků, atributů a délky jmen;
  *  - DOCTYPE/DTD odmítne (XXE); komentáře a instrukce zpracování přeskočí, CDATA jako text.
  */
@@ -71,8 +72,8 @@ internal object MiniXml {
             throw XmlParseException("$kategorie (pozice $pozice)")
 
         fun parse(): XmlElement {
-            // jeden BOM na začátku je v XML povolený (Ktor bodyAsText ho ponechá jako U+FEFF)
-            if (s.isNotEmpty() && s[0] == '﻿') i = 1
+            // jeden BOM na začátku je v XML povolený (Ktor bodyAsText ho ponechá jako znak)
+            if (s.isNotEmpty() && s[0] == '\uFEFF') i = 1
             while (i < s.length) {
                 if (s[i] != '<') {
                     text()
@@ -114,6 +115,7 @@ internal object MiniXml {
             val parent = stack.lastOrNull() ?: fail("text mimo kořenový prvek")
             val end = s.indexOf("]]>", i + 9)
             if (end < 0) fail("neukončená CDATA")
+            overZnaky(i + 9, end)
             parent.appendText(s.subSequence(i + 9, end))
             i = end + 3
         }
@@ -231,8 +233,7 @@ internal object MiniXml {
             while (j < to) {
                 val c = s[j]
                 if (c != '&') {
-                    sb.append(c)
-                    j++
+                    j = pripojZnak(j, to, sb)
                     continue
                 }
                 val maxK = minOf(to - 1, j + 1 + MAX_DELKA_ENTITY)
@@ -249,6 +250,27 @@ internal object MiniXml {
                 }
                 j = k + 1
             }
+        }
+
+        /** Ověří, že úsek [from, to) obsahuje jen XML Char. */
+        private fun overZnaky(from: Int, to: Int) {
+            var j = from
+            while (j < to) j = pripojZnak(j, to, null)
+        }
+
+        /**
+         * Přímo zapsaný znak na pozici [j]: musí být XML Char (TAB, LF, CR, U+0020–D7FF, U+E000–FFFD,
+         * pár surrogátů), jinak výjimka. Připojí ho do [sb] a vrátí index dalšího znaku.
+         */
+        private fun pripojZnak(j: Int, to: Int, sb: StringBuilder?): Int {
+            val c = s[j]
+            if (c.isHighSurrogate() && j + 1 < to && s[j + 1].isLowSurrogate()) {
+                sb?.append(c)?.append(s[j + 1])
+                return j + 2
+            }
+            if (c.isSurrogate() || !isXmlChar(c.code)) fail("znak mimo XML Char", j)
+            sb?.append(c)
+            return j + 1
         }
 
         /** Znakový odkaz `&#[0-9]{1,7};` nebo `&#x[0-9a-fA-F]{1,6};` na XML Char; [from, to) je úsek za `&#`. */

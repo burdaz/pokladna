@@ -63,8 +63,9 @@ object EetResponseParser {
             EetResult.Nedoruceno(duvod, popis("HTTP $status: $text"), status, tx)
 
         if (status in 300..399) return nedoruceno(DuvodNedoruceni.REDIRECT, "přesměrování")
-        if (body == null || body.all { isXmlWs(it) }) return nedoruceno(DuvodNedoruceni.HTTP, "bez těla odpovědi")
+        if (body == null) return nedoruceno(DuvodNedoruceni.HTTP, "bez těla odpovědi")
         if (body.length > MAX_DELKA_TELA) return nedoruceno(DuvodNedoruceni.TELO_PRILIS_VELKE, "tělo odpovědi je příliš velké")
+        if (body.all { isXmlWs(it) }) return nedoruceno(DuvodNedoruceni.HTTP, "bez těla odpovědi")
 
         val root = try {
             MiniXml.parse(body)

@@ -92,7 +92,7 @@ class ResponseParserOkrajeTest {
             assertIs<EetResult.Prijato>(parse(odpoved(hlavicka(datPrij = "2027-03-04T18:25:21&#x2B;01:00") + potvrzeni()))).datPrij,
         )
         // NBSP / ideografická mezera nejsou XML whitespace → neplatné
-        for (d in listOf(" $DAT_PRIJ", "$DAT_PRIJ ", "　$DAT_PRIJ", "$DAT_PRIJ​")) {
+        for (d in listOf("\u00A0$DAT_PRIJ", "$DAT_PRIJ\u00A0", "\u3000$DAT_PRIJ", "$DAT_PRIJ\u200B")) {
             neplatna(parse(odpoved(hlavicka(datPrij = d) + potvrzeni())), DuvodNeplatnosti.DAT_PRIJ_NEPLATNY)
         }
     }
@@ -153,7 +153,7 @@ class ResponseParserOkrajeTest {
             "987a6be5_6af5-44f3-b4fc-987654321000-02",
             "987a6be5-6af5-44f3-b4fc-98765432100\n-02",
             "987a6be5-6af5-44f3-b4fc-9876543210000-2", // posunutá pomlčka
-            "987a6be5-6af5-44f3-b4fc-98765432100０-02", // plnošířková 0
+            "987a6be5-6af5-44f3-b4fc-98765432100\uFF10-02", // plnošířková 0
         )
         spatne.forEach { p ->
             assertEquals(39, p.length, p)
@@ -173,9 +173,9 @@ class ResponseParserOkrajeTest {
         neplatna(kod("-1000"), DuvodNeplatnosti.STRUKTURA)
         neplatna(kod("-01"), DuvodNeplatnosti.STRUKTURA)
         neplatna(kod("00"), DuvodNeplatnosti.STRUKTURA)
-        neplatna(kod("8 "), DuvodNeplatnosti.STRUKTURA)
+        neplatna(kod("8\u00A0"), DuvodNeplatnosti.STRUKTURA)
         neplatna(kod("−" + "1"), DuvodNeplatnosti.STRUKTURA) // typografické minus
-        neplatna(kod("٣"), DuvodNeplatnosti.STRUKTURA)
+        neplatna(kod("\u0663"), DuvodNeplatnosti.STRUKTURA)
         neplatna(kod("3.0"), DuvodNeplatnosti.STRUKTURA)
         neplatna(kod("0x3"), DuvodNeplatnosti.STRUKTURA)
         // -0 nesmí vést na OverenoOk; 0 s ořezem ano
@@ -190,7 +190,7 @@ class ResponseParserOkrajeTest {
 
     @Test
     fun chybaPoleVysledku() {
-        val r = parse(odpoved(hlavicka() + chyba("6", "Text‮chyby\u0007", " test=\"1\"")), 500, "a\nb")
+        val r = parse(odpoved(hlavicka() + chyba("6", "Text\u202Echyby\u0085", " test=\"1\"")), 500, "a\nb")
         val o = assertIs<EetResult.Odmitnuto>(r)
         assertEquals(6, o.kod)
         assertEquals("Text chyby", o.text)
@@ -221,7 +221,7 @@ class ResponseParserOkrajeTest {
         assertEquals((1..10).toList(), ok.varovani.map { it.kod })
         assertTrue(ok.varovaniZkracena)
         // varování nebrání přijetí ani při neplatném textu
-        val p = assertIs<EetResult.Prijato>(parse(odpoved(hlavicka() + potvrzeni() + "<eet:Varovani>‮</eet:Varovani>")))
+        val p = assertIs<EetResult.Prijato>(parse(odpoved(hlavicka() + potvrzeni() + "<eet:Varovani>\u202E</eet:Varovani>")))
         assertEquals(listOf(0), p.varovani.map { it.kod })
         assertEquals("", p.varovani.single().text)
     }
@@ -233,11 +233,13 @@ class ResponseParserOkrajeTest {
         fun uuid(u: String) = assertIs<EetResult.Prijato>(parse(odpoved(hlavicka(uuid = u) + potvrzeni()))).uuidZpravy
         assertEquals(64, uuid("a".repeat(200))!!.length)
         assertNull(uuid(""))
-        assertEquals("??", uuid("‮\u0001")) // nepovolené znaky se nahradí, nezahodí
+        assertEquals("??", uuid("\u202E\u0085")) // nepovolené znaky se nahradí, nezahodí
+        // znak mimo XML Char (\u0001) odmítne už MiniXml
+        nedoruceno(parse(odpoved(hlavicka(uuid = "$UUID\u0001") + potvrzeni())), DuvodNedoruceni.NENI_XML)
         assertEquals(UUID, uuid(" \r\n$UUID\t")) // ořez jen XML whitespace
         // vložený řídicí znak oddělí – po očištění se UUID s odeslaným neshoduje
-        assertNotEquals(UUID, uuid(UUID.substring(0, 10) + "\u0001" + UUID.substring(10)))
-        assertNotEquals(UUID, uuid(UUID.substring(0, 10) + "‮" + UUID.substring(10)))
+        assertNotEquals(UUID, uuid(UUID.substring(0, 10) + "\u0085" + UUID.substring(10)))
+        assertNotEquals(UUID, uuid(UUID.substring(0, 10) + "\u202E" + UUID.substring(10)))
         assertEquals(UUID.uppercase(), uuid(UUID.uppercase())) // velikost písmen řeší core
     }
 
@@ -248,13 +250,13 @@ class ResponseParserOkrajeTest {
      */
     @Test
     fun uuidSNeAsciiZnakemSeNesmiShodovatSOdeslanym() {
-        for (vlozeny in listOf(" ", "é", "́", "０")) {
+        for (vlozeny in listOf("\u00A0", "é", "\u0301", "\uFF10")) {
             val u = UUID.substring(0, 10) + vlozeny + UUID.substring(10)
             val r = assertIs<EetResult.Prijato>(parse(odpoved(hlavicka(uuid = u) + potvrzeni())))
             assertNotEquals(UUID, r.uuidZpravy, "vložený U+${vlozeny[0].code.toString(16)}")
         }
         // totéž pro řídicí/bidi znak na okraji, který očištění ořízne
-        for (u in listOf("\u202E$UUID", "$UUID\u0001", "\u00A0$UUID")) {
+        for (u in listOf("\u202E$UUID", "$UUID\u0085", "\u00A0$UUID", "$UUID\u200B")) {
             val r = assertIs<EetResult.Prijato>(parse(odpoved(hlavicka(uuid = u) + potvrzeni())))
             assertNotEquals(UUID, r.uuidZpravy, "okraj U+${u.first { it.code < 0x20 || it.code > 0x7E }.code.toString(16)}")
         }
@@ -289,7 +291,7 @@ class ResponseParserOkrajeTest {
     fun faultDruhOkraje() {
         fun druh(c: String) = assertIs<EetResult.SoapFault>(fault("<faultcode>$c</faultcode>")).druh
         // jen XML whitespace se ořízne; NBSP a jiné mezery → nerozpoznaný
-        for (c in listOf("soapenv:Server ", " Server", "Server​", "soapenv: Server", "Ｓerver", "Serve", "Servers", "ServerX.Busy")) {
+        for (c in listOf("soapenv:Server\u00A0", "\u00A0Server", "Server\u200B", "soapenv: Server", "\uFF33erver", "Serve", "Servers", "ServerX.Busy")) {
             assertEquals(DruhFaultu.NEROZPOZNANY, druh(c), c)
         }
         for (c in listOf("Receiver.Busy", "a:Server.", "x:Receiver")) assertEquals(DruhFaultu.SERVER, druh(c), c)
@@ -334,7 +336,7 @@ class ResponseParserOkrajeTest {
     @Test
     fun faultTextyOcistene() {
         val r = assertIs<EetResult.SoapFault>(
-            fault("<faultcode>soapenv:Server\u0085x</faultcode><faultstring>a⁦b c﻿d</faultstring>"),
+            fault("<faultcode>soapenv:Server\u0085x</faultcode><faultstring>a\u2066b\u2028c\uFEFFd</faultstring>"),
         )
         assertEquals("soapenv:Server x", r.faultcode)
         assertEquals("a b c d", r.faultstring)
@@ -363,8 +365,10 @@ class ResponseParserOkrajeTest {
 
     @Test
     fun teloAStatus() {
-        val r = nedoruceno(parse(" ".repeat(70_000), 200), DuvodNedoruceni.HTTP)
+        val r = nedoruceno(parse(" \r\n\t".repeat(1_000), 200), DuvodNedoruceni.HTTP)
         assertEquals(200, r.httpStatus)
+        // délka se kontroluje dřív než prázdnost (i samé mezery nad 64 kB)
+        nedoruceno(parse(" ".repeat(70_000), 200), DuvodNedoruceni.TELO_PRILIS_VELKE)
         val velke = nedoruceno(parse("<x>" + "a".repeat(70_000) + "</x>", 200), DuvodNedoruceni.TELO_PRILIS_VELKE)
         assertEquals(TX, velke.transactionId)
         // 3xx se vyhodnotí dřív než tělo – i prázdné nebo příliš velké
@@ -381,7 +385,7 @@ class ResponseParserOkrajeTest {
     fun transactionIdOkraje() {
         assertNull(parse(odpoved(hlavicka() + potvrzeni()), tx = "").transactionId)
         assertNull(parse(odpoved(hlavicka() + potvrzeni()), tx = " \r\n\t").transactionId)
-        assertEquals("?", parse(odpoved(hlavicka() + potvrzeni()), tx = " \r\n‮").transactionId)
+        assertEquals("?", parse(odpoved(hlavicka() + potvrzeni()), tx = " \r\n\u202E").transactionId)
         assertEquals("a?b", parse(odpoved(hlavicka() + potvrzeni()), tx = "aéb").transactionId)
         val dlouhy = "x".repeat(1_000_000)
         assertEquals(64, parse("neni xml", tx = dlouhy).transactionId!!.length)
