@@ -30,6 +30,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: EET jádro – testy na JVM (golden testy proti vzorům FS)
         run: ./gradlew :eet:jvmTest --stacktrace
+      - name: Core – testy na JVM a kompilace Android části (vč. device testů pro S7)
+        run: ./gradlew :core:jvmTest :core:compileAndroidMain :core:compileAndroidDeviceTest --stacktrace
       - name: Android – sestavení
         run: ./gradlew :androidApp:assembleDebug --stacktrace
       - name: Reporty testů
@@ -51,6 +53,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: EET jádro – testy na iOS simulátoru
         run: ./gradlew :eet:iosSimulatorArm64Test --stacktrace
+      - name: Core – testy na iOS simulátoru
+        run: ./gradlew :core:iosSimulatorArm64Test --stacktrace
       - name: Shared framework pro iOS
         run: ./gradlew :shared:linkDebugFrameworkIosSimulatorArm64 --stacktrace
       - name: Xcode build (simulátor, bez podpisu)

@@ -2,7 +2,8 @@
 # Pre-commit hook projektu Stánková pokladna.
 # Aktivace (jednorázově v klonu): git config core.hooksPath tools/git-hooks
 #
-# 1) Zablokuje tajemství a podklady FS (docs/zdroje/, .p12, keystore, hesla, privátní klíče).
+# 1) Zablokuje tajemství a podklady FS (docs/zdroje/, .p12, keystore, hesla, privátní klíče)
+#    a soubory SQLite (*.db, -wal, -shm, -journal, snímky) – mimo snímky schématu SQLDelight.
 # 2) Při změně EetXml.kt spustí nezávislé ověření kanonických šablon (tools/eet-verify).
 # ktlint/detekt běží v CI (zavedení ve fázi 2), sem by zdržovaly každý commit.
 set -euo pipefail
@@ -12,9 +13,17 @@ staged=$(git diff --cached --name-only --diff-filter=ACMR)
 
 fail=0
 while IFS= read -r f; do
+  # snímky schématu SQLDelight pro ověření migrací (core, PR 2) – jediné povolené *.db
+  if [[ "$f" =~ ^core/src/commonMain/sqldelight/databases/[^/]+\.db$ ]]; then
+    continue
+  fi
   case "$f" in
     docs/zdroje/*|*.p12|*.pfx|*.jks|*.keystore|*password*.txt|*keystore.properties|*local.properties|.env|*.env)
       echo "✖ Zakázaný soubor v commitu: $f" >&2
+      fail=1
+      ;;
+    *.db|*.db-wal|*.db-shm|*.db-journal|*.db.*)
+      echo "✖ Databáze SQLite v commitu: $f (může obsahovat tržby a údaje prodejce)" >&2
       fail=1
       ;;
   esac
@@ -26,7 +35,7 @@ if git diff --cached -U0 | grep -E '^\+.*-----BEGIN ([A-Z]+ )*PRIVATE KEY-----' 
 fi
 
 if [ "$fail" -ne 0 ]; then
-  echo "Commit zastaven – tajemství a podklady FS nepatří do gitu (viz CLAUDE.md, sekce Git)." >&2
+  echo "Commit zastaven – tajemství, podklady FS a databáze nepatří do gitu (viz CLAUDE.md, sekce Git)." >&2
   exit 1
 fi
 
