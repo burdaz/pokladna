@@ -1,6 +1,6 @@
 # 20 – Návrh: API odesílání EET (PR 3b `refactor/eet-odesilani`, E5)
 
-**Verze 2.2, 12. 12. 2026 – v2.1 SCHVÁLENA autorem 12. 12. 2026** (všechny otevřené otázky O1–O13 podle doporučení; doplňky v2.2 z implementace 3c čekají na schválení, nová otázka O14), review: `oponent` 2 kola, `bezpecak`, `kontrolor-eet`. Implementace po merge 3a (pořadí O6).
+**Verze 2.2, 12. 12. 2026 – v2.1 SCHVÁLENA autorem 12. 12. 2026** (O1–O13 podle doporučení); **v2.2 SCHVÁLENA 12. 12. 2026** (3c-1 kontrola v `odesli` před `try`, O14 A), review: `oponent` 2 kola, `bezpecak`, `kontrolor-eet`. Implementace po merge 3a (pořadí O6).
 
 Rozsah: nález E5 z `16` kap. 10:
 
@@ -29,7 +29,7 @@ Omezení:
 
 ## 0. Změny
 
-### 0.0a Verze 2.2 (nálezy z implementace 3c, `kontrolor-eet` v session 3c) – čeká na schválení
+### 0.0a Verze 2.2 (nálezy z implementace 3c, `kontrolor-eet` v session 3c) – schváleno autorem 12. 12. 2026
 
 - **3c-1 (ISE z brány B-2):** brána v `posliSoap` je obyčejné `check()` → `IllegalStateException`, nerozlišitelná od ISE enginu/okio. Obecný `catch (Exception)` by z ní udělal `SIT` → produkční tržba by visela v `NEDORUCENO` místo chyby programu. **Řešení (doporučené):** `odesli` ověří bránu B-2 **před** `try` (`check(prostredi != PRODUKCE || OVERENI_PODPISU_ODPOVEDI)`), ISE propadne; větev v `posliSoap` je pak nedosažitelná (stejná podmínka, stejné prostředí). Rozhraní 3c se nemění (kap. 3.2, O-9, 7.2, test 6.2/15). Varianta: 3c vyhodí vlastní podtyp `EetBranaException : IllegalStateException` a 3b ho propustí – testovatelné přes `vymena`, ale mění rozhraní 3c.
 - **3c-2 (`EetClient`):** starý `EetClient` (TextContent + `bodyAsText`) nemá ochrany 3c – na OkHttp hrozí druhý POST po 503 + `Retry-After: 0` (F18 potvrzeno testem 3c), tělo bez limitu, `EetClient(PRODUKCE)` jde vytvořit. Už v plánu: 3b ho **smaže** (D3, O3); do merge 3b ho nic nového nesmí volat.
@@ -665,7 +665,7 @@ Postup (dohoda s řídicí session): po schválení `20` autorem je přidá PR 2
 
 ## 9. Otevřené otázky pro autora
 
-**Rozhodnuto 12. 12. 2026:** autor schválil všechna doporučení (tučně) O1–O13. Autor schválil i `19` v2 (brána B-2 ve 3 vrstvách, O1 „B-2“), rozhraní 3c z kap. 3.2 a 7.2 tím platí.
+**Rozhodnuto 12. 12. 2026:** autor schválil všechna doporučení (tučně) O1–O13 a v2.2: 3c-1 kontrola brány v `odesli` před `try` (bez `EetBranaException`), O14 **A**. Autor schválil i `19` v2 (brána B-2 ve 3 vrstvách, O1 „B-2“), rozhraní 3c z kap. 3.2 a 7.2 tím platí.
 
 | # | Otázka | Varianty | Doporučení |
 |---|---|---|---|
