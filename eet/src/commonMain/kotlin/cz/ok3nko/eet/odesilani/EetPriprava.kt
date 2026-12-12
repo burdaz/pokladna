@@ -98,7 +98,7 @@ object EetPriprava {
         if (nezname.isNotEmpty()) return "Data: neznámý atribut; atributy: ${jmena(nezname)}"
 
         val chyby = EetValidation.validate(EetXml.hlavickaAttributes(hlavicka), el.attributes)
-        if (chyby.isNotEmpty()) return "Data: neplatné hodnoty; atributy: ${jmena(chyby.map { it.substringBefore(':') })}"
+        if (chyby.isNotEmpty()) return "Vstup: neplatné hodnoty; atributy: ${jmena(chyby.map { it.substringBefore(':') })}"
         el.attributes["povereni_vice_popl"]?.let {
             if (it != "true" && it != "false") return "Data: neplatné hodnoty; atributy: povereni_vice_popl"
         }
