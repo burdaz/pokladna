@@ -1,6 +1,6 @@
 # 20 – Návrh: API odesílání EET (PR 3b `refactor/eet-odesilani`, E5)
 
-**Verze 2.1, 12. 12. 2026 – SCHVÁLENO autorem 12. 12. 2026** (všechny otevřené otázky O1–O13 podle doporučení), review: `oponent` 2 kola, `bezpecak`, `kontrolor-eet`. Implementace po merge 3a (pořadí O6).
+**Verze 2.2, 12. 12. 2026 – v2.1 SCHVÁLENA autorem 12. 12. 2026** (všechny otevřené otázky O1–O13 podle doporučení; doplňky v2.2 z implementace 3c čekají na schválení, nová otázka O14), review: `oponent` 2 kola, `bezpecak`, `kontrolor-eet`. Implementace po merge 3a (pořadí O6).
 
 Rozsah: nález E5 z `16` kap. 10:
 
@@ -28,6 +28,13 @@ Omezení:
 ---
 
 ## 0. Změny
+
+### 0.0a Verze 2.2 (nálezy z implementace 3c, `kontrolor-eet` v session 3c) – čeká na schválení
+
+- **3c-1 (ISE z brány B-2):** brána v `posliSoap` je obyčejné `check()` → `IllegalStateException`, nerozlišitelná od ISE enginu/okio. Obecný `catch (Exception)` by z ní udělal `SIT` → produkční tržba by visela v `NEDORUCENO` místo chyby programu. **Řešení (doporučené):** `odesli` ověří bránu B-2 **před** `try` (`check(prostredi != PRODUKCE || OVERENI_PODPISU_ODPOVEDI)`), ISE propadne; větev v `posliSoap` je pak nedosažitelná (stejná podmínka, stejné prostředí). Rozhraní 3c se nemění (kap. 3.2, O-9, 7.2, test 6.2/15). Varianta: 3c vyhodí vlastní podtyp `EetBranaException : IllegalStateException` a 3b ho propustí – testovatelné přes `vymena`, ale mění rozhraní 3c.
+- **3c-2 (`EetClient`):** starý `EetClient` (TextContent + `bodyAsText`) nemá ochrany 3c – na OkHttp hrozí druhý POST po 503 + `Retry-After: 0` (F18 potvrzeno testem 3c), tělo bez limitu, `EetClient(PRODUKCE)` jde vytvořit. Už v plánu: 3b ho **smaže** (D3, O3); do merge 3b ho nic nového nesmí volat.
+- **3c-3 (ověřovací mód v produkci):** brána B-2 blokuje i `overeni=true` v produkci (onboarding krok 6, `06` F-10). Nová otázka **O14** (kap. 9).
+- 3c navíc přidal `internal expect fun verzeProtokolu(odpoved): String?` (OkHttp `HTTP/1.1`, Darwin `null`); 3b ho nepoužívá. PG ani produkce nenabízejí h2 v ALPN (12. 12. 2026).
 
 ### 0.0 Verze 2.1 (cílené ověření oponentem, kolo 2)
 
@@ -249,6 +256,7 @@ override suspend fun odesli(zprava: PripravenaZprava, timeoutMs: Long): Odeslani
     require(zprava.prostredi == prostredi)                                   // nejdřív prostředí (B8)
     require(timeoutMs in MIN_TIMEOUT_MS..MAX_TIMEOUT_MS)
     require(zprava.vytvoreno.elapsedNow() <= 60.seconds)                     // B10, K8: neukládat
+    check(prostredi != PRODUKCE || OVERENI_PODPISU_ODPOVEDI)                 // brána B-2 MIMO try: ISE propadne (v2.2, 3c-1)
     require(zprava.odeslana.compareAndSet(false, true))                      // jednorázová, atomicky (B8, O10)
     val mark = cas.markNow()
     var hotovo: SurovaOdpoved? = null
@@ -303,7 +311,7 @@ private fun mapuj(o: SurovaOdpoved): EetResult = when (o) {                  // 
 | O-6 | Vnější zrušení (T9), včetně vnějšího `withTimeout`, vždy propadne | `withTimeoutOrNull` převede na `null` jen vlastní timeout; odstraňuje vadu E5 |
 | O-7 | Zbloudilá `CancellationException` z Ktoru při aktivní korutině → `SIT` | volající scope zůstane aktivní (test 6.2/8) |
 | O-8 | Odpověď, která doběhla, se nezahodí (`hotovo`) | timeout může přijít i po doběhnutí bloku (dokumentace `withTimeoutOrNull`) |
-| O-9 | Pořadí `catch`: nejdřív `CancellationException` (`ensureActive()`, jinak `SIT`), pak `IllegalArgumentException` propadne, pak `Exception` → `SIT`. **`IllegalStateException` se nepropouští:** `CancellationException` je její podtřída a ISE hází i engine/okio („closed“). Bránu B-2 hlídá už konstruktor, `posliSoap(PRODUKCE)` se tedy nikdy nezavolá. | `Error` a chyby programu (IAE) se nemaskují jako `SIT`; zrušení se nespolkne ani nevydá za chybu programu (oponent k2-1) |
+| O-9 | Pořadí `catch`: nejdřív `CancellationException` (`ensureActive()`, jinak `SIT`), pak `IllegalArgumentException` propadne, pak `Exception` → `SIT`. **`IllegalStateException` se nepropouští:** `CancellationException` je její podtřída a ISE hází i engine/okio („closed“). Bránu B-2 hlídá už konstruktor a znovu `odesli` **před** `try` (ISE propadne jako chyba programu, ne `SIT`; v2.2, 3c-1), `posliSoap(PRODUKCE)` se tedy nikdy nezavolá. | `Error` a chyby programu (IAE) se nemaskují jako `SIT`; zrušení se nespolkne ani nevydá za chybu programu (oponent k2-1) |
 | O-10 | `TIMEOUT` a `SIT` mají `httpStatus = transactionId = null`. U variant bez parseru 3b čistí `transactionId` (≤ 128 od 3c) přes `Ocisteni.id` na 64. | `posliSoap` vrací výsledek najednou |
 | O-11 | Tělo = `PripravenaZprava.bytes` (one-shot `ByteArray`), `requestBytes = bytes.size` | jedno kódování, bez opakování POST |
 | O-12 | Endpoint jen z výčtu (`posliSoap(prostredi, …)`), `https://`, bez override v produkci | `16` kap. 7. Testy použijí `posliSoapNa(url)` přes parametr `vymena` interního konstruktoru. |
@@ -523,7 +531,7 @@ v = Klasifikace.vyhodnot(o.result, zprava.uuidZpravy, prostrediDb)          // 1
     - **dvě souběžná `odesli`** (`async` ×2) → přesně jedno projde, mock zavolán jednou.
 13. Stáří: zpráva starší než 60 s (virtuální čas) → IAE.
 14. Factory: `vytvor(PRODUKCE)` při `povolena = {PLAYGROUND}` → IAE; pořadí kontrol `povolena` → brána B-2, test ověří důvod (text výjimky „nepovolené prostředí“), aby se nezaměnil s 15.
-15. **Brána B-2:** `vytvor(PRODUKCE)` i při `povolena = {PRODUKCE}` → IAE, dokud `OVERENI_PODPISU_ODPOVEDI == false`; totéž interní konstruktor.
+15. **Brána B-2:** `vytvor(PRODUKCE)` i při `povolena = {PRODUKCE}` → IAE, dokud `OVERENI_PODPISU_ODPOVEDI == false`; totéž interní konstruktor. Kontrola v `odesli` (v2.2) je bez přepínače brány v testu nedosažitelná – kryje ji review (`kontrolor-eet`: `check` stojí před `try`).
 16. 3xx (`Telo("")` se statusem 302) → `Nedoruceno(REDIRECT)` z parseru.
 17. Regrese 3a: typy výsledků projdou 1 : 1.
 
@@ -576,7 +584,7 @@ Interní konstruktor s klientem z produkční konfigurace OkHttp (`eetOkHttp()` 
 | `PrilisVelke` | `Nedoruceno(TELO_PRILIS_VELKE, status, Ocisteni.id(txId))` |
 | `NeplatneKodovani` | `Nedoruceno(NENI_XML, status, Ocisteni.id(txId))` |
 | výjimka (kromě IAE; i ISE a zbloudilá CE při aktivní korutině) | `Nedoruceno(SIT)` |
-| `IllegalStateException` (brána B-2) z `posliSoap` | nenastane: odesílač `PRODUKCE` nevznikne (konstruktor/factory); kdyby přesto, skončí jako `SIT` a nic neodejde |
+| `IllegalStateException` (brána B-2) z `posliSoap` | nenastane: odesílač `PRODUKCE` nevznikne (konstruktor/factory) a `odesli` ověří bránu před `try` → ISE propadne, nikdy `SIT` (v2.2, 3c-1) |
 | `null` bez hotové odpovědi | `Nedoruceno(TIMEOUT)` |
 
 `verze` 3b zatím nepoužívá.
@@ -674,6 +682,7 @@ Postup (dohoda s řídicí session): po schválení `20` autorem je přidá PR 2
 | O11 | `TrzbaHlavicka.opakovani` | **A: povinný parametr `overeni`**; B: metoda instance `h.dalsiPokus(now)` | **A**: `core` skládá hlavičku z DB bez předchozí instance, povinný parametr je vidět u každého volání |
 | O12 | Spike v release | **A: v release jen `overeni=true`, ostrý mód na PG jen v `debug`**; B: celý spike jen v `debug` | **A** (R22); B je přísnější, pokud S-testy v release nepotřebuješ |
 | O13 | Brána B-2: `OVERENI_PODPISU_ODPOVEDI = false` blokuje `PRODUKCE` (v 3c součást O1 / otázka „B-2“, schváleno) | **A: ano, `vytvor(PRODUKCE)` → IAE už při vytvoření + `posliSoap` ISE jako druhá vrstva**; B: jen `povolena` | **předpoklad, doporučení A**: technická brána ostrého provozu (`18` kap. 9) nezávislá na konfiguraci `shared`. `povolena` (R22) zůstává jako první vrstva; produkce musí projít oběma. |
+| O14 | Ověřovací mód (`overeni=true`) v produkci před zrušením brány B-2 (3c-3; onboarding krok 6, `06` F-10) | **A: brána zůstává tvrdá** (žádný provoz na produkci, dokud `OVERENI_PODPISU_ODPOVEDI == false`); B: výjimka pro `overeni=true` (FS kladnou odpověď ověřovacího módu – chyba 0 – nepodepisuje, ověření podpisu odpovědi ji tedy nepotřebuje) | **A**: onboarding s produkcí má smysl až s ostrým provozem, tj. po zrušení B-2 ve fázi 5; B mění vrstvu 3c (`posliSoap` nezná `overeni`, musel by dostat příznak nebo bránu přesunout do 3b) a otvírá cestu na produkci dřív. Pokud chceš ověřit vlastní ostrý certifikát před fází 5, je to argument pro B – rozhodnutí lze odložit do fáze 5. |
 
 ### Rizika
 
