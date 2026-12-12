@@ -7,10 +7,7 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /** Napojení obrazovky Domů na ViewModel; navigace přichází lambdou z NavHostu. */
 @Composable
-fun DomuRoute(
-    onOtevritDiagnostiku: () -> Unit,
-    viewModel: DomuViewModel = koinViewModel(),
-) {
+fun DomuRoute(onOtevritDiagnostiku: () -> Unit, viewModel: DomuViewModel = koinViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     DomuObsah(
         uiState = uiState,

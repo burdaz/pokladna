@@ -11,12 +11,7 @@ import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 
 /** Hlavní akce obrazovky: celá šířka, výška PokladnaTheme.rozmery.hlavniAkceVyska (roste s písmem). */
 @Composable
-fun PrimaryActionButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
+fun PrimaryActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Button(
         onClick = onClick,
         enabled = enabled,

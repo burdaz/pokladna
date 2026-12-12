@@ -19,11 +19,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Bezstavový obsah obrazovky Domů (preview, testy). */
 @Composable
-fun DomuObsah(
-    uiState: DomuUiState,
-    onOtevritDiagnostiku: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun DomuObsah(uiState: DomuUiState, onOtevritDiagnostiku: () -> Unit, modifier: Modifier = Modifier) {
     val rozmery = PokladnaTheme.rozmery
     Column(
         modifier = modifier

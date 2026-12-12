@@ -102,10 +102,7 @@ private val PokladnaTvary = Shapes(
 )
 
 @Composable
-fun PokladnaTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit,
-) {
+fun PokladnaTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalPokladnaRozmery provides PokladnaRozmery()) {
         MaterialTheme(
             colorScheme = if (darkTheme) TmaveBarvy else SvetleBarvy,
