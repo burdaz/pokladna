@@ -41,10 +41,7 @@ class EetMessageBuilder(private val signer: EetSigner) {
             signatureBase64 = signature,
             body = body,
         )
-        val message = SignedMessage(xml, uuid, digest, ids)
-        check(message.bytes.size <= EetXml.MAX_MESSAGE_BYTES) {
-            "Zpráva má ${message.bytes.size} B, limit FS je ${EetXml.MAX_MESSAGE_BYTES} B"
-        }
-        return message
+        // Limit velikosti zprávy kontroluje typovaně EetOdesilac.priprav (docs/20 kap. 3.1, O9).
+        return SignedMessage(xml, uuid, digest, ids)
     }
 }

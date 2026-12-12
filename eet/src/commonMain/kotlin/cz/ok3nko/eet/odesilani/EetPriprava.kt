@@ -1,0 +1,138 @@
+package cz.ok3nko.eet.odesilani
+
+import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.eet.crypto.DruhChybyPodpisu
+import cz.ok3nko.eet.crypto.EetPodpisException
+import cz.ok3nko.eet.crypto.EetSigner
+import cz.ok3nko.eet.crypto.PuvodChyby
+import cz.ok3nko.eet.format.EetValidation
+import cz.ok3nko.eet.model.TrzbaHlavicka
+import cz.ok3nko.eet.xml.EetMessageBuilder
+import cz.ok3nko.eet.xml.EetXml
+import cz.ok3nko.eet.xml.MessageIds
+import cz.ok3nko.eet.xml.MiniXml
+import cz.ok3nko.eet.xml.Ocisteni
+import cz.ok3nko.eet.xml.XmlParseException
+import kotlin.time.TimeSource
+
+/**
+ * Čistá příprava zprávy bez HTTP (docs/20 kap. 3.1). JEN pro fake odesílače a testy;
+ * produkce volá [EetOdesilac.priprav].
+ */
+object EetPriprava {
+
+    /** Atributy `<v4:Data>` podle XSD `TrzbaDataType` (jiné → `SESTAVENI`). */
+    private val POVOLENE_ATRIBUTY_DAT = setOf(
+        "eic_popl", "eic_poverujiciho", "povereni_vice_popl", "id_jednotky", "id_pokl",
+        "porad_cis", "dat_trzby", "celk_trzba", "urceno_cerp_zuct", "cerp_zuct",
+    )
+
+    fun priprav(prostredi: EetEnvironment, signer: EetSigner, hlavicka: TrzbaHlavicka, dataElement: String): Priprava =
+        priprav(prostredi, signer, hlavicka, dataElement, TimeSource.Monotonic)
+
+    /**
+     * @param cas zdroj času pro stáří zprávy (testy: virtuální čas).
+     * @param ids identifikátory WS-Security; v testech hook pro podstrčení chyby vlastního kódu.
+     */
+    internal fun priprav(
+        prostredi: EetEnvironment,
+        signer: EetSigner,
+        hlavicka: TrzbaHlavicka,
+        dataElement: String,
+        cas: TimeSource.WithComparableMarks,
+        ids: () -> MessageIds = { MessageIds.random() },
+    ): Priprava {
+        // Předběžná délka: bez parse a bez signeru (znaky ≤ bajty UTF-8).
+        if (dataElement.length > LIMIT_ZPRAVY_B) {
+            return Priprava.Chyba(DruhChybyPripravy.VELIKOST, "Data delší než limit $LIMIT_ZPRAVY_B B")
+        }
+        return try {
+            val vadaVstupu = kontrolaVstupu(hlavicka, dataElement)
+            if (vadaVstupu != null) {
+                Priprava.Chyba(DruhChybyPripravy.SESTAVENI, popis(vadaVstupu))
+            } else {
+                // Data beze změny: do těla jde původní řetězec, ne znovu serializované atributy.
+                val z = EetMessageBuilder(ChranenySigner(signer))
+                    .build(EetXml.hlavickaAttributes(hlavicka), dataElement, ids())
+                val bytes = z.bytes
+                if (bytes.size > LIMIT_ZPRAVY_B) {
+                    Priprava.Chyba(DruhChybyPripravy.VELIKOST, "zpráva ${bytes.size} B, limit $LIMIT_ZPRAVY_B B")
+                } else {
+                    Priprava.Ok(
+                        PripravenaZprava(
+                            prostredi = prostredi,
+                            uuidZpravy = z.uuidZpravy,
+                            datOdesl = hlavicka.datOdesl,
+                            prvniZaslani = hlavicka.prvniZaslani,
+                            overeni = hlavicka.overeni,
+                            bytes = bytes,
+                            vytvoreno = cas.markNow(),
+                        ),
+                    )
+                }
+            }
+        } catch (e: EetPodpisException) {
+            // jen z ChranenySigner
+            Priprava.Chyba(druhPripravy(e.druh), popis(e.message.orEmpty()))
+        } catch (e: Exception) {
+            // vlastní kód (EetXml, MiniXml, EetMessageBuilder, hlavička…): opakování nepomůže
+            Priprava.Chyba(DruhChybyPripravy.SESTAVENI, popis("sestavení: " + PuvodChyby.z(e)))
+        }
+    }
+
+    /**
+     * Kontrola vstupu (K1, B2, O4); Data se NEMĚNÍ, jen ověří. Vrací kategorii vady se jmény atributů
+     * (nikdy hodnoty), nebo null. `EetValidation` hodnotu ve zprávě má, bere se z ní jen jméno atributu.
+     */
+    private fun kontrolaVstupu(hlavicka: TrzbaHlavicka, dataElement: String): String? {
+        val el = try {
+            MiniXml.parse(dataElement) // jediný kořen; zpráva MiniXml je bez obsahu vstupu (3a)
+        } catch (e: XmlParseException) {
+            return "Data: neplatné XML (${e.message})"
+        }
+        if (el.localName != "Data") return "Data: kořen není Data"
+        if (el.children.isNotEmpty()) return "Data: obsahuje prvky"
+        if (el.text.isNotEmpty()) return "Data: obsahuje text"
+        if (el.duplicitniAtributy.isNotEmpty()) return "Data: duplicitní atributy; atributy: ${jmena(el.duplicitniAtributy)}"
+        val nezname = el.attributes.keys - POVOLENE_ATRIBUTY_DAT
+        if (nezname.isNotEmpty()) return "Data: neznámý atribut; atributy: ${jmena(nezname)}"
+
+        val chyby = EetValidation.validate(EetXml.hlavickaAttributes(hlavicka), el.attributes)
+        if (chyby.isNotEmpty()) return "Data: neplatné hodnoty; atributy: ${jmena(chyby.map { it.substringBefore(':') })}"
+        el.attributes["povereni_vice_popl"]?.let {
+            if (it != "true" && it != "false") return "Data: neplatné hodnoty; atributy: povereni_vice_popl"
+        }
+        // Kanonický tvar: zachytí prefix, pořadí atributů, mezery, apostrofy, escapování, namespace navíc.
+        if (EetXml.dataElement(el.attributes) != dataElement) return "Data: nekanonický tvar"
+        return null
+    }
+
+    private fun jmena(j: Collection<String>) = j.joinToString(",")
+
+    private fun popis(text: String) = Ocisteni.text(text, Ocisteni.LIMIT_POPIS)
+
+    private fun druhPripravy(d: DruhChybyPodpisu): DruhChybyPripravy = when (d) {
+        DruhChybyPodpisu.KLIC_DOCASNE_NEDOSTUPNY -> DruhChybyPripravy.KLIC_DOCASNE_NEDOSTUPNY
+        DruhChybyPodpisu.KLIC_CHYBI -> DruhChybyPripravy.KLIC_CHYBI
+        DruhChybyPodpisu.PODPIS -> DruhChybyPripravy.PODPIS
+    }
+}
+
+/**
+ * Delegát signeru (O3): cizí výjimka z `certificateDer` i `sign` → [EetPodpisException] (`PODPIS`).
+ * Do `catch (Exception)` v [EetPriprava.priprav] se tak dostane jen chyba vlastního kódu → `SESTAVENI`,
+ * i když cizí signer nedrží kontrakt. `Error` propadne.
+ */
+internal class ChranenySigner(private val vnitrni: EetSigner) : EetSigner {
+    override val certificateDer: ByteArray get() = chran { vnitrni.certificateDer }
+
+    override fun sign(data: ByteArray): ByteArray = chran { vnitrni.sign(data) }
+
+    private inline fun <T> chran(blok: () -> T): T = try {
+        blok()
+    } catch (e: EetPodpisException) {
+        throw e
+    } catch (e: Exception) {
+        throw EetPodpisException(DruhChybyPodpisu.PODPIS, null, PuvodChyby.z(e))
+    }
+}

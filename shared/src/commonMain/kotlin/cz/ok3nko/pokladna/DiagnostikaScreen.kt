@@ -33,14 +33,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import cz.ok3nko.eet.EetClient
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.crypto.LoadedCertificate
 import cz.ok3nko.eet.crypto.P12Loader
-import cz.ok3nko.eet.defaultHttpClient
 import cz.ok3nko.eet.epochSecondsNow
 import cz.ok3nko.eet.model.TrzbaData
 import cz.ok3nko.eet.model.TrzbaHlavicka
+import cz.ok3nko.eet.odesilani.Priprava
+import cz.ok3nko.eet.odesilani.ktorEetOdesilacFactory
 import cz.ok3nko.eet.vzory.FsVzory
 import cz.ok3nko.eet.xml.EetMessageBuilder
 import cz.ok3nko.eet.xml.EetXml
@@ -55,6 +55,7 @@ import io.github.vinceglb.filekit.readBytes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koin.compose.koinInject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.TimeSource
 
@@ -63,9 +64,13 @@ import kotlin.time.TimeSource
  *  1. import legacy .p12 od CA EET a podpis RSA-SHA256 (Android KeyStore / iOS Security),
  *  2. tisk ESC/POS na 58mm tiskárnu přes BLE (Android i iPhone).
  * Plus odeslání testovací tržby na playground FS.
+ *
+ * R22 / docs/20 kap. 7.3 (O12 A): v release jen ověřovací mód (`overeni=true`), ostrý mód na playground jen
+ * v debug. Heslo k .p12 se nikdy nevypisuje do logu.
  */
 @Composable
 fun DiagnostikaScreen() {
+    val jeLadici = koinInject<SestaveniInfo>().jeLadici
     val scope = rememberCoroutineScope()
     val log = remember { mutableStateListOf<String>() }
     fun say(s: String) { log.add(0, s) }
@@ -177,10 +182,12 @@ fun DiagnostikaScreen() {
         Section("3. Playground FS") {
             Text("Odešle testovací tržbu 1,00 Kč. POK z playgroundu končí -ff a není platný.", style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(enabled = !busy && cert != null, onClick = { run("Playground – ostrý mód") { sendToPlayground(cert!!, false, ::say) } }) {
-                    Text("Ostrý mód")
+                if (jeLadici) {
+                    Button(enabled = !busy && cert != null, onClick = { run("Playground – ostrý mód") { sendToPlayground(cert!!, false, jeLadici, ::say) } }) {
+                        Text("Ostrý mód")
+                    }
                 }
-                OutlinedButton(enabled = !busy && cert != null, onClick = { run("Playground – ověřovací mód") { sendToPlayground(cert!!, true, ::say) } }) {
+                OutlinedButton(enabled = !busy && cert != null, onClick = { run("Playground – ověřovací mód") { sendToPlayground(cert!!, true, jeLadici, ::say) } }) {
                     Text("Ověřovací mód")
                 }
             }
@@ -219,7 +226,9 @@ fun DiagnostikaScreen() {
     }
 }
 
-private suspend fun sendToPlayground(cert: LoadedCertificate, overeni: Boolean, say: (String) -> Unit) {
+private suspend fun sendToPlayground(cert: LoadedCertificate, overeni: Boolean, jeLadici: Boolean, say: (String) -> Unit) {
+    // R22 (O12 A): ostrý mód na playground jen v debug, v release jen ověřovací zprávy
+    check(overeni || jeLadici) { "Ostrý mód je jen v ladicím sestavení" }
     val now = epochSecondsNow()
     val data = TrzbaData(
         eicPopl = cert.eic ?: "CZ00000019",
@@ -229,14 +238,22 @@ private suspend fun sendToPlayground(cert: LoadedCertificate, overeni: Boolean, 
         datTrzby = now,
         celkTrzbaHalere = 100,
     )
-    val client = EetClient(EetEnvironment.PLAYGROUND, cert.signer, httpClient = SharedHttp.client, timeoutMillis = 10_000)
-    val pokus = client.odeslat(TrzbaHlavicka.prvni(now, overeni = if (overeni) true else null), data)
-    say("Výsledek (${pokus.durationMillis} ms, ${pokus.requestBytes} B): ${pokus.result}")
+    val dataElement = EetXml.dataElement(EetXml.dataAttributes(data)) // Data serializuje spike sám (docs/20 kap. 7.3)
+    val hlavicka = TrzbaHlavicka.prvni(now, overeni = if (overeni) true else null)
+    val odesilac = SpikeEet.odesilac
+    val priprava = withContext(Dispatchers.Default) { odesilac.priprav(cert.signer, hlavicka, dataElement) }
+    when (priprava) {
+        is Priprava.Chyba -> say("✖ Příprava: ${priprava.druh}: ${priprava.popis}")
+        is Priprava.Ok -> {
+            val pokus = odesilac.odesli(priprava.zprava, 10_000)
+            say("Výsledek (${pokus.durationMillis} ms, ${pokus.requestBytes} B): ${pokus.result}")
+        }
+    }
 }
 
-/** Jeden HTTP klient pro celou aplikaci (pooly spojení, vlákna). */
-private object SharedHttp {
-    val client by lazy { defaultHttpClient() }
+/** Jeden odesílač playgroundu pro spike (klient EET je v `eet` jeden na proces). */
+private object SpikeEet {
+    val odesilac by lazy { ktorEetOdesilacFactory(setOf(EetEnvironment.PLAYGROUND)).vytvor(EetEnvironment.PLAYGROUND) }
 }
 
 @Composable
