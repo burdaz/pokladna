@@ -5,7 +5,7 @@ Open-source pokladna pro stánkaře (**Android + iPhone**) s EET 2.0 (ČR, ostr�
 ## Komunikace
 - Česky; dokumentace jako `.md` v `docs/`. Autor je senior: stručně, věcně.
 - **Otázka není pokyn:** odpovědět, neimplementovat; při nejistotě se na konci zeptat, zda realizovat.
-- Rozhodnutí: aktivně se ptát, varianty + doporučená.
+- Rozhodnutí: aktivně se ptát, varianty + doporučená. **Každý dotaz na autora klást dialogem (nástroj `AskUserQuestion`)**, ne jen textem: otázka srozumitelná sama o sobě, 2–4 varianty, doporučená jako první s „(Recommended)“. Agenti (subagenti) otázky vrací řídicí/své session, ta je položí dialogem.
 
 ## Dokumenty (`docs/`)
 - `00` rozcestník a klíčová zjištění – **číst první** · `17` **tahák pravidel EET** (rejstřík s odkazy do `01`–`04`)
@@ -15,6 +15,7 @@ Open-source pokladna pro stánkaře (**Android + iPhone**) s EET 2.0 (ČR, ostr�
 - `11` vývojové prostředí, **všechny příkazy**, Python/venv · `12` plán a checklist · `13` ADR – 25 základních rozhodnutí
 - `14` nastavení GitHubu, gitu, Claude Code, hosting a CI · `15` řízení agentů, postup úkolu, zásady úspory
 - `16` **návrh modulu `core`** (schéma, fronta EET, blokace, číselná řada, prostředí, obnova DB; R1–R29) – zdroj pro `core` a technické detaily
+- `18` **návrh parseru odpovědi FS** (PR 3a: `EetResult`, `NeplatnaOdpoved`, `SoapFault`, R28)
 - `docs/zdroje/` oficiální podklady FS + testovací `.p12` s heslem – **v `.gitignore`, nikdy do gitu** (část TLP:AMBER)
 - `tools/eet-verify/` nezávislé ověření c14n, podpisu, SHA-256 a času proti referencím (Python, lxml, cryptography)
 
@@ -50,8 +51,9 @@ Open-source pokladna pro stánkaře (**Android + iPhone**) s EET 2.0 (ČR, ostr�
 - Podepisuje se jen Body; žádný Timestamp ani WS-Addressing; zpráva nejvýš 12 kB.
 - `<v4:Data>` se serializuje jednou, uloží k tržbě a při opakování se **nemění**. Opakování = nové `uuid_zpravy`, nový `dat_odesl`, `prvni_zaslani=false`.
 - Mezní doba odezvy ≥ 2 s (§ 19 ZoET); doslat bezodkladně po obnovení spojení, nejpozději do 48 h, a pokračovat i po 48 h; upozornění na tržbu bez POK od 24 h (R7).
-- Chyby −1, 8 a SOAP Fault `Server`/`Receiver` → opakovat později; 2, 3, 6, 7, jiný kladný kód a Fault `Client`/`Sender`/nerozpoznaný → odmítnuto, zásah (R20); kód 4 → tržba čeká, odesílání blokované do změny certifikátu nebo zásahu (R17); varování nebrání přijetí.
+- Chyby −1, 8 a SOAP Fault `Server`/`Receiver` → opakovat později; 2, 3, 6, 7, jiný kladný kód a Fault `Client`/`Sender`/nerozpoznaný → odmítnuto, zásah (R20); kód 4 → tržba čeká, odesílání blokované do změny certifikátu nebo zásahu (R17); varování nebrání přijetí. Neplatná odpověď (`NeplatnaOdpoved`: POK, `dat_prij`, struktura – i Fault bez kódu) → tržba čeká, opakovat; o výsledku rozhoduje tělo, HTTP status ho jen doplňuje; 3xx = nedoručeno (`docs/18`).
 - Podepisovat až při odeslání (certifikát platný v okamžiku zpracování na serveru).
+- **Ověření podpisu odpovědi FS je podmínkou ostrého provozu** (fáze 5); do té doby se do PRODUKCE neodesílá (brána B-2, `docs/19`, `docs/20`).
 - Playground nepřijímá spojení z cloudových CI → integrační testy jen lokálně.
 
 ## Příkazy (všechny a jednorázové nastavení: `docs/11`)
