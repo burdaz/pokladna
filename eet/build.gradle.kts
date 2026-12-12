@@ -1,4 +1,6 @@
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 
 // EET 2.0 jádro: model, formáty, kanonická serializace, podpis (rozhraní), Ktor klient,
 // parser odpovědí. Platformně: import .p12 + podpis (AndroidKeyStore / iOS Security / JVM).
@@ -22,6 +24,19 @@ kotlin {
         }
     }
 
+    // Společný kód OkHttp pro android + jvm (docs/19 kap. 3.1). Výchozí šablona hierarchie se rozšiřuje,
+    // ne nahrazuje: dependsOn by ji vypnul a iosMain by se nepřekládal.
+    @OptIn(ExperimentalKotlinGradlePluginApi::class)
+    applyDefaultHierarchyTemplate {
+        common {
+            group("okhttp") {
+                withCompilations {
+                    it.target.platformType in setOf(KotlinPlatformType.jvm, KotlinPlatformType.androidJvm)
+                }
+            }
+        }
+    }
+
     compilerOptions {
         freeCompilerArgs.add("-Xexpect-actual-classes")
         optIn.addAll(
@@ -35,10 +50,7 @@ kotlin {
             api(libs.ktor.client.core)
             implementation(libs.kotlinx.coroutines.core)
         }
-        androidMain.dependencies {
-            implementation(libs.ktor.client.okhttp)
-        }
-        jvmMain.dependencies {
+        getByName("okhttpMain").dependencies {
             implementation(libs.ktor.client.okhttp)
         }
         iosMain.dependencies {
