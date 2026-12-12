@@ -51,3 +51,14 @@ kotlin {
         }
     }
 }
+
+// S2/S3 na iOS simulátoru (SignatureIosTest): testovací .p12 z CAEET_Playground_2026_v1 nejsou v gitu.
+// Simulátor vidí soubory Macu absolutní cestou; `xcrun simctl spawn` předá procesu testu jen proměnné
+// s prefixem SIMCTL_CHILD_ (bez prefixu). Nastavuje se jen, když adresář existuje – v CI se test přeskočí.
+val eetP12Dir = rootProject.layout.projectDirectory
+    .dir("docs/zdroje/oficialni/rozbalene/CAEET_Playground_2026_v1").asFile
+tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest>().configureEach {
+    if (eetP12Dir.isDirectory) {
+        environment("SIMCTL_CHILD_EET_P12_DIR", eetP12Dir.absolutePath)
+    }
+}
