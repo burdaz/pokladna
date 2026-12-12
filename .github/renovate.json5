@@ -9,6 +9,7 @@
   schedule: ["before 6am on monday"],
   labels: ["dependencies"],
   prConcurrentLimit: 5,
+  semanticCommits: "enabled", // PR „chore(deps): …“ projdou kontrolou názvu PR (workflow pr-title)
   packageRules: [
     {
       groupName: "Android Gradle Plugin",
@@ -57,6 +58,15 @@
       // výslovně jen kvůli kompilaci; jiná verze, než s jakou je driver postavený, se netestuje).
       matchPackageNames: ["/^androidx\\.sqlite[.:]/"],
       enabled: false,
+    },
+    {
+      // Lint (detekt, ktlint): nikdy automaticky. Detekt je prerelease (2.0.0-alpha.N → alpha.N+1 by
+      // Renovate bral jako patch a automergoval) a jeho verze je vázaná na verzi Kotlinu (kotlin-compiler
+      // „strictly“); Renovate navíc nepřegeneruje gradle/verification-metadata.xml (docs/11).
+      groupName: "Lint (detekt, ktlint)",
+      matchPackageNames: ["/^dev\\.detekt[.:]/", "/^com\\.pinterest\\.ktlint[.:]/", "/^io\\.github\\.ktlint/"],
+      automerge: false,
+      minimumReleaseAge: "14 days",
     },
   ],
 }
