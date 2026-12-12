@@ -63,7 +63,7 @@ Jediný úplný seznam příkazů projektu. `CLAUDE.md` obsahuje jen nejčastěj
 ### Jednorázově v klonu
 
 ```bash
-git config core.hooksPath tools/git-hooks     # pre-commit (tajemství, ověření EetXml) a pre-push (jen feat/fix/docs/…, ne main, mazání ani force); 14, kap. 2
+git config core.hooksPath "$PWD/tools/git-hooks"   # v hlavní kopii, ABSOLUTNÍ cesta: worktree pak spouští hooky hlavní kopie (na main), ne svou upravitelnou verzi; 14, kap. 2
 
 # Gradle wrapper – jen pokud v repu chybí (je commitnutý, 9.6.1). Generovat v prázdném adresáři:
 # starší systémový Gradle neumí AGP 9, v kořeni repa by build selhal. Pak commitnout.
@@ -153,7 +153,7 @@ Změna šablon v `EetXml` musí projít `verify_template.py` (a `GoldenTest`, `S
   3. SHA squash commitu do `.git-blame-ignore-revs`;
   4. přepnout `lintStrictDefault = true`, aktualizovat baseline detektu (`detektBaseline`);
   5. autor přidá kontroly `lint` a `pr-title` mezi povinné v rulesetu `main` (`14`, kap. 3 a 5).
-- **Zprávy commitů:** hook `tools/git-hooks/commit-msg` kontroluje Conventional Commits (stejný regex jako workflow `pr-title`, pravidla v `CONTRIBUTING.md`). Aktivuje ho stejný `git config core.hooksPath tools/git-hooks` (sdílený `.git/config`); relativní cesta se vyhodnocuje vůči kořeni worktree, takže platí jen ve worktree, jejichž větev už hook obsahuje (ostatní ho tiše přeskočí).
+- **Zprávy commitů:** hook `tools/git-hooks/commit-msg` kontroluje Conventional Commits (stejný regex jako workflow `pr-title`, pravidla v `CONTRIBUTING.md`). Aktivuje ho stejný `core.hooksPath` jako ostatní hooky (sdílený `.git/config`, absolutní cesta na `tools/git-hooks` hlavní kopie, oddíl „Jednorázově v klonu“ výše), takže platí ve všech worktree v podobě, kterou má hlavní kopie na `main`.
 
 ## Ostatní
 
