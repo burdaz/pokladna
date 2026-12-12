@@ -1,63 +1,210 @@
 package cz.ok3nko.eet.xml
 
+import cz.ok3nko.eet.api.DruhFaultu
+import cz.ok3nko.eet.api.DuvodNedoruceni
+import cz.ok3nko.eet.api.DuvodNeplatnosti
 import cz.ok3nko.eet.api.EetResult
 import cz.ok3nko.eet.api.Varovani
+import cz.ok3nko.eet.format.EetFormat
+import cz.ok3nko.eet.format.EetValidation
 
 /**
  * Převod odpovědi společného technického zařízení na [EetResult]
- * (Popis rozhraní v1.2, kap. 3.4 a 3.5).
+ * (Popis rozhraní v1.2, kap. 3.4 a 3.5; pravidla docs/18, kap. 3).
+ *
+ * - `Prijato` jen s důkazem: platný POK, platné a věrohodné `dat_prij`, právě jedno `Potvrzeni`.
+ * - `Odmitnuto` jen z jednoznačné `Chyby` s kanonickým kódem; Fault je [EetResult.SoapFault] (R28).
+ * - Sporná nebo poškozená odpověď → [EetResult.NeplatnaOdpoved], tržba se zopakuje.
+ * - O výsledku rozhoduje tělo, ne HTTP status (kromě 3xx).
+ * - [parse] nikdy nevyhodí výjimku.
  *
  * TODO: ověřování podpisu potvrzení (certifikát GFŘ vydaný I.CA) – docs/02, kap. 1.1.
  */
 object EetResponseParser {
 
+    /** Obrana do hloubky; limit v transportu doplní PR 3c (E6). */
+    const val MAX_DELKA_TELA = 65_536
+
+    /** Věrohodné `dat_prij`: 2020-01-01T00:00:00Z ≤ t < 2100-01-01T00:00:00Z. */
+    private const val DAT_PRIJ_OD = 1_577_836_800L
+    private const val DAT_PRIJ_DO = 4_102_444_800L
+
+    private const val MAX_VAROVANI = 10
+    private const val DELKA_POK = 39
+
+    private val KOD_CHYBY = Regex("0|-?[1-9][0-9]{0,2}")
+    private val KOD_VAROVANI = Regex("[1-9][0-9]{0,2}")
+
+    /** Atributy, jejichž zdvojení pod jiným QName (`pok` + `x:pok`) dělá odpověď spornou. */
+    private val SLEDOVANE_ATRIBUTY = setOf("uuid_zpravy", "dat_prij", "pok", "test", "kod")
+
     fun parse(status: Int, body: String?, transactionId: String?): EetResult {
-        if (body.isNullOrBlank()) return EetResult.Nedoruceno("HTTP $status bez těla odpovědi")
+        val tx = try {
+            Ocisteni.id(transactionId)
+        } catch (e: Exception) {
+            null
+        }
+        return try {
+            parseInner(status, body, tx)
+        } catch (e: Exception) {
+            EetResult.NeplatnaOdpoved(
+                duvod = DuvodNeplatnosti.STRUKTURA,
+                surovyPok = null,
+                uuidZpravy = null,
+                popis = popis("interní chyba parseru: ${e::class.simpleName}"),
+                httpStatus = status,
+                transactionId = tx,
+            )
+        }
+    }
+
+    private fun parseInner(status: Int, body: String?, tx: String?): EetResult {
+        fun nedoruceno(duvod: DuvodNedoruceni, text: String) =
+            EetResult.Nedoruceno(duvod, popis("HTTP $status: $text"), status, tx)
+
+        if (status in 300..399) return nedoruceno(DuvodNedoruceni.REDIRECT, "přesměrování")
+        if (body == null || body.all { isXmlWs(it) }) return nedoruceno(DuvodNedoruceni.HTTP, "bez těla odpovědi")
+        if (body.length > MAX_DELKA_TELA) return nedoruceno(DuvodNedoruceni.TELO_PRILIS_VELKE, "tělo odpovědi je příliš velké")
 
         val root = try {
             MiniXml.parse(body)
         } catch (e: XmlParseException) {
-            return EetResult.Nedoruceno("HTTP $status, odpověď není XML: ${e.message}")
+            return nedoruceno(DuvodNedoruceni.NENI_XML, "odpověď není XML: ${e.message}")
         }
-
-        val odpoved = root.first("Odpoved")
-        if (odpoved == null) {
-            val fault = root.first("Fault")
-            if (fault != null) {
-                val text = fault.first("faultstring")?.text?.trim().orEmpty().ifEmpty { "SOAP Fault" }
-                return EetResult.Odmitnuto(kod = null, text = text, transactionId = transactionId)
-            }
-            return EetResult.Nedoruceno("HTTP $status, odpověď neobsahuje <Odpoved>")
+        if (root.localName != "Envelope") return nedoruceno(DuvodNedoruceni.NENI_XML, "kořen není Envelope")
+        val body1 = root.deti("Body").singleOrNull()
+            ?: return nedoruceno(DuvodNedoruceni.NENI_XML, "Envelope nemá právě jedno Body")
+        val p = body1.children.filter { it.localName == "Odpoved" || it.localName == "Fault" }
+        return when {
+            p.isEmpty() -> nedoruceno(DuvodNedoruceni.NENI_XML, "Body neobsahuje Odpoved ani Fault")
+            p.size > 1 -> neplatna(DuvodNeplatnosti.STRUKTURA, "Body obsahuje více Odpoved/Fault", status, tx)
+            p[0].localName == "Fault" -> soapFault(p[0], status, tx)
+            else -> odpoved(p[0], status, tx)
         }
-
-        val hlavicka = odpoved.first("Hlavicka")
-        val varovani = odpoved.descendants("Varovani").map {
-            Varovani(kod = it.attr("kod_varov")?.toIntOrNull() ?: 0, text = it.text.trim())
-        }
-
-        odpoved.first("Potvrzeni")?.let { p ->
-            return EetResult.Prijato(
-                pok = p.attr("pok").orEmpty(),
-                datPrij = hlavicka?.attr("dat_prij"),
-                test = p.attr("test").toBool(),
-                varovani = varovani,
-                transactionId = transactionId,
-            )
-        }
-
-        odpoved.first("Chyba")?.let { ch ->
-            val kod = ch.attr("kod")?.toIntOrNull()
-                ?: return EetResult.Odmitnuto(null, "Chybová odpověď bez kódu", transactionId)
-            val text = ch.text.trim()
-            return when {
-                kod == 0 -> EetResult.OverenoOk(ch.attr("test").toBool(), varovani, transactionId)
-                kod < 0 || kod == 8 -> EetResult.DocasnaChyba(kod, text, transactionId)
-                else -> EetResult.Odmitnuto(kod, text, transactionId)
-            }
-        }
-
-        return EetResult.Nedoruceno("HTTP $status, <Odpoved> bez potvrzení i chyby")
     }
 
-    private fun String?.toBool(): Boolean = this == "true" || this == "1"
+    // ------------------------------------------------------------------ Odpoved
+
+    private fun odpoved(odpoved: XmlElement, status: Int, tx: String?): EetResult {
+        val hlavicky = odpoved.deti("Hlavicka")
+        val potvrzeni = odpoved.deti("Potvrzeni")
+        val chyby = odpoved.deti("Chyba")
+        val hlavicka = hlavicky.firstOrNull()
+        val uuid = Ocisteni.id(hlavicka?.attr("uuid_zpravy"))
+        val surovyPok = potvrzeni.firstOrNull()?.attr("pok")?.let { Ocisteni.text(it, Ocisteni.LIMIT_ID, jenAscii = true) }
+
+        fun neplatna(duvod: DuvodNeplatnosti, text: String, pok: String? = surovyPok) =
+            EetResult.NeplatnaOdpoved(duvod, pok, uuid, popis(text), status, tx)
+
+        if (hlavicky.size > 1) return neplatna(DuvodNeplatnosti.STRUKTURA, "více prvků Hlavicka")
+        if (potvrzeni.size + chyby.size != 1) {
+            return neplatna(DuvodNeplatnosti.STRUKTURA, "Odpoved nemá právě jedno Potvrzeni nebo Chyba")
+        }
+        if ((hlavicky + potvrzeni + chyby).any { e -> e.duplicitniAtributy.any { it in SLEDOVANE_ATRIBUTY } }) {
+            return neplatna(DuvodNeplatnosti.STRUKTURA, "zdvojený atribut pod jiným prefixem")
+        }
+
+        val (varovani, zkracena) = varovani(odpoved)
+        val prvek = potvrzeni.firstOrNull() ?: chyby.first()
+        val test = parseTest(prvek.attr("test"))
+            ?: return neplatna(DuvodNeplatnosti.STRUKTURA, "neplatná hodnota atributu test")
+
+        val p = potvrzeni.firstOrNull()
+        if (p != null) {
+            if (hlavicka == null) return neplatna(DuvodNeplatnosti.STRUKTURA, "Potvrzeni bez Hlavicka")
+            val pok = p.attr("pok")
+            if (pok == null || pok.length != DELKA_POK || !EetValidation.POK.matches(pok)) {
+                return neplatna(DuvodNeplatnosti.POK_NEPLATNY, "neplatný formát POK")
+            }
+            val datPrij = hlavicka.attr("dat_prij")?.let { EetFormat.parseDateTime(it) }
+            if (datPrij == null || datPrij < DAT_PRIJ_OD || datPrij >= DAT_PRIJ_DO) {
+                return neplatna(DuvodNeplatnosti.DAT_PRIJ_NEPLATNY, "chybějící, neplatné nebo nevěrohodné dat_prij")
+            }
+            return EetResult.Prijato(pok, uuid, datPrij, test, varovani, zkracena, status, tx)
+        }
+
+        val ch = chyby.first()
+        val kodText = ch.attr("kod")?.let { EetFormat.trimXmlWs(it) }
+        if (kodText == null || kodText.length > 4 || !KOD_CHYBY.matches(kodText)) {
+            return neplatna(DuvodNeplatnosti.STRUKTURA, "chybějící nebo neplatný kód chyby")
+        }
+        val kod = kodText.toInt()
+        val text = Ocisteni.text(ch.text, Ocisteni.LIMIT_TEXT)
+        return when {
+            kod == 0 -> EetResult.OverenoOk(test, uuid, varovani, zkracena, status, tx)
+            kod < 0 || kod == 8 -> EetResult.DocasnaChyba(kod, text, uuid, test, status, tx)
+            else -> EetResult.Odmitnuto(kod, text, uuid, test, status, tx)
+        }
+    }
+
+    /** `test`: chybí → false; `true`/`1` → true; `false`/`0` → false; jinak null (= STRUKTURA). */
+    private fun parseTest(raw: String?): Boolean? {
+        if (raw == null) return false
+        val t = EetFormat.trimXmlWs(raw)
+        if (t.length > 5) return null
+        return when (t) {
+            "true", "1" -> true
+            "false", "0" -> false
+            else -> null
+        }
+    }
+
+    /** Jen přímé děti `Odpoved`, nejvýš [MAX_VAROVANI]; neplatný `kod_varov` → 0. */
+    private fun varovani(odpoved: XmlElement): Pair<List<Varovani>, Boolean> {
+        val vsechna = odpoved.deti("Varovani")
+        val prvni = vsechna.take(MAX_VAROVANI).map { v ->
+            val kod = v.attr("kod_varov")?.let { EetFormat.trimXmlWs(it) }
+                ?.takeIf { it.length <= 3 && KOD_VAROVANI.matches(it) }
+                ?.toInt() ?: 0
+            Varovani(kod, Ocisteni.text(v.text, Ocisteni.LIMIT_TEXT))
+        }
+        return prvni to (vsechna.size > MAX_VAROVANI)
+    }
+
+    // ------------------------------------------------------------------ Fault (R28)
+
+    private fun soapFault(fault: XmlElement, status: Int, tx: String?): EetResult {
+        val faultcodes = fault.deti("faultcode")
+        val faultstrings = fault.deti("faultstring")
+        val code12 = fault.deti("Code").firstOrNull()
+        if (faultcodes.size > 1 || faultstrings.size > 1) {
+            return neplatna(DuvodNeplatnosti.STRUKTURA, "Fault se zdvojeným faultcode nebo faultstring", status, tx)
+        }
+        if (faultcodes.isNotEmpty() && code12 != null) {
+            return neplatna(DuvodNeplatnosti.STRUKTURA, "Fault s faultcode i Code", status, tx)
+        }
+        val code = faultcodes.firstOrNull()?.text
+            ?: code12?.deti("Value")?.firstOrNull()?.text
+        val reason = faultstrings.firstOrNull()?.text
+            ?: fault.deti("Reason").firstOrNull()?.deti("Text")?.firstOrNull()?.text
+        return EetResult.SoapFault(
+            druh = druhFaultu(code),
+            faultcode = Ocisteni.text(code.orEmpty(), Ocisteni.LIMIT_FAULTCODE),
+            faultstring = Ocisteni.text(reason.orEmpty(), Ocisteni.LIMIT_TEXT),
+            httpStatus = status,
+            transactionId = tx,
+        )
+    }
+
+    /** R28: lokální část QName před první tečkou, rozlišuje velikost písmen; prefix ani namespace se nekontrolují. */
+    internal fun druhFaultu(code: String?): DruhFaultu {
+        val q = code?.let { EetFormat.trimXmlWs(it) }
+        if (q.isNullOrEmpty()) return DruhFaultu.NEROZPOZNANY
+        val casti = q.split(':')
+        if (casti.size > 2) return DruhFaultu.NEROZPOZNANY
+        return when (casti.last().substringBefore('.')) {
+            "Server", "Receiver" -> DruhFaultu.SERVER
+            "Client", "Sender" -> DruhFaultu.CLIENT
+            else -> DruhFaultu.NEROZPOZNANY
+        }
+    }
+
+    // ------------------------------------------------------------------ pomocné
+
+    private fun neplatna(duvod: DuvodNeplatnosti, text: String, status: Int, tx: String?) =
+        EetResult.NeplatnaOdpoved(duvod, null, null, popis(text), status, tx)
+
+    private fun popis(text: String) = Ocisteni.text(text, Ocisteni.LIMIT_POPIS)
+
+    private fun isXmlWs(c: Char) = c == ' ' || c == '\t' || c == '\r' || c == '\n'
 }
