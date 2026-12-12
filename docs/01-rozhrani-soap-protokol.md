@@ -132,6 +132,8 @@ Věcný popis položek, storna, zálohy a pověření jsou v `03-polozky-zpravy-
 | 7 | zpráva > 12 kB | bug |
 | **8** | „nezpracováno kvůli technické chybě nebo chybě dat“ | podle metodiky opakovat později (viz 03) |
 
+- **[naše]** Jiný kladný kód (rezervované 1, 5, 9–999 nebo neznámý) → odmítnuto, zásah. Neznámé varování (rezervované 8–999 [ROZH 3.4.4]) nebrání přijetí: POK uložit, varování zobrazit. ROZH oba číselníky jen rezervuje, chování výslovně nepředepisuje.
+- U kódu 2 může server podle situace místo chybové zprávy vrátit SOAP Fault, nebo zprávu ignorovat [ROZH 3.5.4, pozn. ****].
 - Při podezření na útok server **neodpoví vůbec** (timeout) nebo vrátí SOAP Fault [ROZH 2.2.3, 3.5.4]. Klient tedy musí počítat s timeoutem, HTTP 5xx, SOAP Fault i chybovou zprávou.
 - Pokladna by měla **ověřovat podpis potvrzení** (certifikát GFŘ vydaný I.CA, viz 02). Specifikace to výslovně nepřikazuje.
 
