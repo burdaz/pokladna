@@ -127,6 +127,7 @@ Plný log a HTML reporty (`*/build/reports/tests/`) otevírat jen při ladění 
 .venv/bin/python tools/eet-verify/verify_fs_samples.py docs/zdroje/oficialni
 .venv/bin/python tools/eet-verify/verify_sha256.py eet/src/commonMain/kotlin/cz/ok3nko/eet/crypto/Sha256.kt
 .venv/bin/python tools/eet-verify/verify_prague_time.py
+.venv/bin/python tools/eet-verify/verify_envelope.py eet/build/eet-verify/obalka.xml   # obálku vytvoří :eet:jvmTest (test příprava s .p12); návratový kód 0 = OK, 1 = ověření selhalo, 2 = vadná struktura/vstup
 ```
 
 Změna šablon v `EetXml` musí projít `verify_template.py` (a `GoldenTest`, `SignatureJvmTest`).

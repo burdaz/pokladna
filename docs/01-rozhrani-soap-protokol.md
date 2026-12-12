@@ -34,7 +34,7 @@ Stav k 7. 12. 2026, kap. 6 podle návrhu `16` k 12. 12. 2026. Naše poznámky js
   - produkce: `https://trzbyeet.gov.cz/eet/services/EETServiceSOAP/v4`
 - Odpověď nese hlavičku `X-Global-Transaction-Id` (≤ 64 znaků). Je potřeba ji logovat kvůli podpoře [ROZH 5.4].
 - **CORS:** `Access-Control-Allow-Origin: *`, preflight `OPTIONS` → 204 [ROZH 2.3.3]. **[naše]** Umožňuje čistě webovou / PWA pokladnu bez backendu. Takto zřejmě funguje i státní MOJE eet.
-- Max. velikost celé zprávy včetně obálky je **12 kB** [ROZH 2.2.3/5].
+- Max. velikost celé zprávy včetně obálky je **12 kB** [ROZH 2.2.3/5]. **[náš výklad]** konzervativně 12 000 B celé obálky v UTF-8 (kB nemusí být 1024 B; reálné zprávy mají ~4–5 kB; `20` O9 B).
 - Verzování: minor (4.1 → 4.2) je kompatibilní, URL a namespace zůstávají `/v4`. Major mění `/v5` [ROZH 1.1].
 
 ---

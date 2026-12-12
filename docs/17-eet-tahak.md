@@ -26,7 +26,7 @@ Stav 12. 12. 2026. **Rejstřík, ne zdroj pravdy.** Každý bod odkazuje na kapi
 ## 3. Podpis a kanonizace
 - Podepisuje se **jen `<soap:Body>`** (s `wsu:Id`); Exclusive C14N s `InclusiveNamespaces PrefixList` (`soapenv v4` u SignedInfo, `v4` u Transform); digest SHA-256; RSA-SHA256 (`xmldsig-more#rsa-sha256`, tj. PKCS#1 v1.5); certifikát v `wsse:BinarySecurityToken` → `01` kap. 4
 - Žádný Timestamp, WS-Addressing ani jiná podepsaná část (hrozí odmítnutí jako útok) → `01` kap. 4, `02` kap. 1.3
-- Celá zpráva včetně obálky nejvýš **12 kB** (jinak chyba 7) → `01` kap. 2, `02` kap. 1.3
+- Celá zpráva včetně obálky nejvýš **12 kB** (jinak chyba 7); náš výklad: **12 000 B** celé obálky v UTF-8 (O9 B) → `01` kap. 2, `02` kap. 1.3, `20`
 - Podepisovat až při odeslání: certifikát musí platit při zpracování na serveru; mezitím expiroval → podepsat aktuálně platným → `01` kap. 4, `00` bod 6. Ve frontě nikdy podepsaná obálka; před pokusem `platny_do > teď + 10 min`, jinak blokace bez výjimky → `16` kap. 5.10. Neplatný nebo revokovaný certifikát → chyba 4 (K4: podpis, certifikát, CRL) → `03` kap. 3.2
 - Klíč pro podpis i se zamčeným telefonem: iOS Keychain `AfterFirstUnlockThisDeviceOnly`, Android nikdy `setUnlockedDeviceRequired` ani `setUserAuthenticationRequired` → `16` kap. 5.10, `08` Omezení iOS bod 3
 
@@ -54,7 +54,7 @@ Stav 12. 12. 2026. **Rejstřík, ne zdroj pravdy.** Každý bod odkazuje na kapi
 - Timeout, síť, HTTP 5xx → zůstává ve frontě → `01` kap. 5.2, kap. 6
 - **Neplatná odpověď** [naše]: prázdný nebo neplatný POK (`POK_NEPLATNY`), chybějící či mimo 2020–2099 `dat_prij` (`DAT_PRIJ_NEPLATNY`), porušená struktura, **SOAP Fault bez kódu** (`STRUKTURA`), chybějící či jiné `uuid_zpravy` v potvrzení → tržba `CEKA` s backoffem a opakuje se. O výsledku rozhoduje tělo, ne HTTP status; 3xx = nedoručeno (`18`); `test` neodpovídá prostředí nebo kód 0 u ostré zprávy → blokace `ODPOVED_PROSTREDI`. `uuid_zpravy` v `Chyba` může chybět → `16` kap. 5.2, `01` kap. 6
 - **Varování** nebrání přijetí: POK uložit, varování zobrazit. Kódy 1–7 → `01` kap. 5.1 (6 = formát `id_jednotky`, 7 = EIČ pověřujícího = EIČ poplatníka); neznámé (rezervované 8–999, ROZH 3.4.4) také nebrání přijetí [naše] → `01` kap. 5.1–5.2
-- Kód 0 jen v ověřovacím módu (`overeni=true`, neeviduje se, v ostrém provozu atribut vynechat) → `01` kap. 5.3, `03` kap. 3.4
+- Kód 0 jen v ověřovacím módu (`overeni=true`, neeviduje se, v ostrém provozu atribut vynechat; FS připouští i `false`, my vynecháváme) → `01` kap. 5.3, `03` kap. 3.4
 
 ## 6. Prostředí
 - Playground vs. produkce: endpointy, minimální datum, podpis odpovědí GFŘ → `02` kap. 1.1, `01` kap. 2

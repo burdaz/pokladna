@@ -1,5 +1,7 @@
 # 20 – Návrh: API odesílání EET (PR 3b `refactor/eet-odesilani`, E5)
 
+**Stav: implementováno** (commity na větvi `refactor/eet-odesilani`), návrh v2.2 + doplňky implementace (kap. 0.1).
+
 **Verze 2.2, 12. 12. 2026 – v2.1 SCHVÁLENA autorem 12. 12. 2026** (O1–O13 podle doporučení); **v2.2 SCHVÁLENA 12. 12. 2026** (3c-1 kontrola v `odesli` před `try`, O14 A), review: `oponent` 2 kola, `bezpecak`, `kontrolor-eet`. Implementace po merge 3a (pořadí O6).
 
 Rozsah: nález E5 z `16` kap. 10:
@@ -90,6 +92,21 @@ První verze. Obsahovala rozhraní s 3c (`posliSoap`, klient vlastní `eet`) a s
 
 ---
 
+## 0.1 Odchylky implementace (od v2.2)
+
+- **Stáří:** `jeCerstva()` ≤ 50 s (`MAX_STARI_CERSTVA`), `require` v `odesli` ≤ 60 s.
+- **`&`/`"` v Datech → `SESTAVENI`:** žádná maska XSD je nepřipouští, `priprav` je odmítne a neopravuje (test `escapovaneZnakyVDatechNeprojdouKontrolou`).
+- **`jeHttps`** se testuje přímo; `KeystoreFakta.kod` (kód chyby keystore pro klasifikaci); interní `priprav` má hook `ids` (testy, pevná `wsu:Id`).
+- **Android API 33:** `@TargetApi` + guard přímo v `Api33.fakta` místo `@RequiresApi` (bez nové závislosti; `LinkageError` zachycen tamtéž).
+- **Kontrola `povereni_vice_popl ∈ {true,false}`** v `priprav`.
+- **`popisSite`** ořízne zprávu výjimky od `" from "` (lokální IP a port zařízení na Androidu, B7).
+- **Limit zprávy:** `LIMIT_ZPRAVY_B = 12_000` (`internal`) vedle `EetXml.MAX_MESSAGE_BYTES = 12 * 1024` – dvě hodnoty, otevřená otázka na autora (kap. 8).
+- **Oprava `EetSigner.eicFromSubject`:** čte `CZ[0-9]{8,10}` jako celé tokeny (dříve se bralo 11 číslic a zkracovalo na 10). Dořešit v PR 4 (kap. 8).
+- **Pojistka `ensureActive` v `catch`** (O-5) je ekvivalentní mutant – nelze ji testem dokázat.
+- **Nový `tools/eet-verify/verify_envelope.py`:** nezávislé ověření struktury, vazeb referencí, algoritmů, digestu a podpisu obálky vytvořené testem (`docs/11`).
+
+---
+
 ## 1. Cíl a rozsah
 
 `core` dostane jediné typované rozhraní pro jeden pokus o odeslání:
@@ -156,11 +173,11 @@ class PripravenaZprava internal constructor(
     val prvniZaslani: Boolean,
     val overeni: Boolean?,
     internal val bytes: ByteArray,                       // UTF-8 obálky = přesně to, co odejde
-    internal val vytvoreno: ComparableTimeMark,          // stáří max. 60 s (B10)
+    internal val vytvoreno: ComparableTimeMark,          // jeCerstva ≤ 50 s, pojistka v odesli ≤ 60 s (B10)
 ) {
     internal val odeslana = AtomicBoolean(false)         // kotlin.concurrent.atomics, @ExperimentalAtomicApi [ověřit v 2.4]
     val velikostB: Int get() = bytes.size
-    fun jeCerstva(): Boolean = vytvoreno.elapsedNow() <= MAX_STARI   // 60 s; core kontroluje před odesli (kap. 4.2)
+    fun jeCerstva(): Boolean = vytvoreno.elapsedNow() <= MAX_STARI_CERSTVA   // 50 s (hystereze, kap. 0.1); core kontroluje před odesli (kap. 4.2)
     override fun toString() = "PripravenaZprava($prostredi, $uuidZpravy, prvni=$prvniZaslani, $velikostB B)"   // bez Dat
 }
 
@@ -313,10 +330,10 @@ private fun mapuj(o: SurovaOdpoved): EetResult = when (o) {                  // 
 | O-2 | Mezní doba pokrývá celou výměnu v `posliSoap`: DNS, TLS, odeslání, čtení těla | konzervativní |
 | O-3 | Podpis ani parse v mezní době nejsou | `priprav` je před, `mapuj` za `withTimeoutOrNull` |
 | O-4 | Blok vrací ne-null `Vymena` | `null` znamená jen timeout |
-| O-5 | `ensureActive()` v `catch` je **jen pojistka** | Pokud engine po zrušení vyhodí ne-cancellation výjimku, má z ní být `TIMEOUT`, ne `SIT`. Že to tak skutečně je, **test 6.2/6 s `MockEngine` nedokazuje**, protože Ktor může výjimku zabalit jinak [ověřit]. Skutečné chování OkHttp ověří 6.3, Darwin ručně. |
+| O-5 | `ensureActive()` v `catch` je **jen pojistka**; v implementaci je ekvivalentní mutant (tester): žádný test ji nedokazuje, je to obrana do hloubky | Pokud engine po zrušení vyhodí ne-cancellation výjimku, má z ní být `TIMEOUT`, ne `SIT`. Že to tak skutečně je, **test 6.2/6 s `MockEngine` nedokazuje**, protože Ktor může výjimku zabalit jinak [ověřit]. Skutečné chování OkHttp ověří 6.3, Darwin ručně. |
 | O-6 | Vnější zrušení (T9), včetně vnějšího `withTimeout`, vždy propadne | `withTimeoutOrNull` převede na `null` jen vlastní timeout; odstraňuje vadu E5 |
 | O-7 | Zbloudilá `CancellationException` z Ktoru při aktivní korutině → `SIT` | volající scope zůstane aktivní (test 6.2/8) |
-| O-8 | Odpověď, která doběhla, se nezahodí (`hotovo`) | timeout může přijít i po doběhnutí bloku (dokumentace `withTimeoutOrNull`) |
+| O-8 | Odpověď, která doběhla, se nezahodí (`hotovo`) | timeout může přijít i po doběhnutí bloku (dokumentace `withTimeoutOrNull`). Opačně: chyba sítě těsně před vypršením mezní doby skončí jako `TIMEOUT`, ne `SIT` – klasifikace v `core` musí obojí brát stejně (oponent N4) |
 | O-9 | Pořadí `catch`: nejdřív `CancellationException` (`ensureActive()`, jinak `SIT`), pak `IllegalArgumentException` propadne, pak `Exception` → `SIT`. **`IllegalStateException` se nepropouští:** `CancellationException` je její podtřída a ISE hází i engine/okio („closed“). Bránu B-2 hlídá už konstruktor a znovu `odesli` **před** `try` (ISE propadne jako chyba programu, ne `SIT`; v2.2, 3c-1), `posliSoap(PRODUKCE)` se tedy nikdy nezavolá. | `Error` a chyby programu (IAE) se nemaskují jako `SIT`; zrušení se nespolkne ani nevydá za chybu programu (oponent k2-1) |
 | O-10 | `TIMEOUT` a `SIT` mají `httpStatus = transactionId = null`. U variant bez parseru 3b čistí `transactionId` (≤ 128 od 3c) přes `Ocisteni.id` na 64. | `posliSoap` vrací výsledek najednou |
 | O-11 | Tělo = `PripravenaZprava.bytes` (one-shot `ByteArray`), `requestBytes = bytes.size` | jedno kódování, bez opakování POST |
@@ -443,7 +460,7 @@ v = Klasifikace.vyhodnot(o.result, zprava.uuidZpravy, prostrediDb)          // 1
 ```
 
 - Kolem `priprav` není žádný `catch (Exception)`.
-- **Stáří zprávy (v2.1, oponent k2-2):** stáří není chyba programu – iOS/Doze může proces mezi `priprav` a `odesli` uspat. `core` proto před `odesli` volá veřejné `PripravenaZprava.jeCerstva()` (≤ 60 s). Zastaralou zprávu neodešle: pokus → `LOKALNI_CHYBA` s `duvod = ZASTARALA` (neblokuje, `prvni_zaslani` zůstává `true` podle R24, protože nic neodešlo) a tržba se zkusí hned znovu s novým pokusem. `require` v `odesli` zůstává jen jako pojistka. Test v PR 6.
+- **Stáří zprávy (v2.1, oponent k2-2):** stáří není chyba programu – iOS/Doze může proces mezi `priprav` a `odesli` uspat. `core` proto před `odesli` volá veřejné `PripravenaZprava.jeCerstva()` (≤ 50 s, `MAX_STARI_CERSTVA`; `require` v `odesli` ≤ 60 s – hystereze proti uspání procesu mezi voláními). Zastaralou zprávu neodešle: pokus → `LOKALNI_CHYBA` s `duvod = ZASTARALA` (neblokuje, `prvni_zaslani` zůstává `true` podle R24, protože nic neodešlo) a tržba se zkusí hned znovu s novým pokusem. `require` v `odesli` zůstává jen jako pojistka. Test v PR 6.
 - Zrušení během podpisu → `finally` → `PRERUSENO`. Další pokus pak má `prvni_zaslani = false`, i když nic neodešlo (K4). Úkol pro PR 6: příznak „odesílání zahájeno“ (kap. 8).
 
 ### 4.3 Odeslání
@@ -517,7 +534,7 @@ v = Klasifikace.vyhodnot(o.result, zprava.uuidZpravy, prostrediDb)          // 1
 3. Jiné prostředí → IAE, mock nezavolán.
 4. Mez: 1999 a 20 001 → IAE; 2000 a 20 000 projdou.
 5. Timeout (virtuální čas) → `TIMEOUT`, `null`/`null`, `durationMillis == timeoutMs`.
-6. Handler při zrušení vyhodí `IOException` → `TIMEOUT`. Test ověřuje jen pojistku O-5, ne chování skutečného enginu.
+6. Handler při zrušení vyhodí `IOException` → `TIMEOUT`. Test ověřuje jen pojistku O-5, ne chování skutečného enginu; pojistka je ekvivalentní mutant (kap. 0.1).
 7. **Vnější zrušení:**
    - `job.cancel()` → zrušeno, výsledek nevznikne;
    - vnější `withTimeout(2500) { odesli(…, 10_000) }` → propadne `TimeoutCancellationException`.
@@ -536,9 +553,9 @@ v = Klasifikace.vyhodnot(o.result, zprava.uuidZpravy, prostrediDb)          // 1
 12. **Jednorázovost:**
     - druhé `odesli` → IAE;
     - **dvě souběžná `odesli`** (`async` ×2) → přesně jedno projde, mock zavolán jednou.
-13. Stáří: zpráva starší než 60 s (virtuální čas) → IAE.
+13. Stáří: zpráva starší než 60 s (virtuální čas) → IAE (`jeCerstva()` je false už od 50 s).
 14. Factory: `vytvor(PRODUKCE)` při `povolena = {PLAYGROUND}` → IAE; pořadí kontrol `povolena` → brána B-2, test ověří důvod (text výjimky „nepovolené prostředí“), aby se nezaměnil s 15.
-15. **Brána B-2:** `vytvor(PRODUKCE)` i při `povolena = {PRODUKCE}` → IAE, dokud `OVERENI_PODPISU_ODPOVEDI == false`; totéž interní konstruktor. Kontrola v `odesli` (v2.2) je bez přepínače brány v testu nedosažitelná – kryje ji review (`kontrolor-eet`: `check` stojí před `try`).
+15. **Brána B-2:** `vytvor(PRODUKCE)` i při `povolena = {PRODUKCE}` → IAE, dokud `OVERENI_PODPISU_ODPOVEDI == false`; totéž interní konstruktor. Kontrola v `odesli` (v2.2) je bez přepínače brány v testu nedosažitelná; implementace ji pokrývá `BranaB2OdesliJvmTest` (Unsafe + reflexe, jen `jvmTest`), review (`kontrolor-eet`) ověřilo, že `check` stojí před `try`.
 16. 3xx (`Telo("")` se statusem 302) → `Nedoruceno(REDIRECT)` z parseru.
 17. Regrese 3a: typy výsledků projdou 1 : 1.
 
@@ -672,6 +689,16 @@ Postup (dohoda s řídicí session): po schválení `20` autorem je přidá PR 2
 | `00` | řádek `20-navrh-eet-odesilani.md` |
 | `CLAUDE.md` (Moduly) | `EetClient` → `EetOdesilac` (po merge, dokumentarista) |
 | `18` kap. 8 | odkaz na `20` |
+
+### Úkoly z implementace 3b (stav po review; `12` a `16` mění řídicí session / PR 6, ne 3b)
+
+| Kam | Úkol |
+|---|---|
+| `16` (PR 6, `core`) | `jeCerstva` je 50 s (ne 60 s); chyba programu z `odesli` → blokace `SYSTEMOVA` (viz kap. 7.4); `IllegalArgumentException` z enginu po odeslání (kontrolor N4) – test nebo poznámka; klasifikace `TIMEOUT` ≡ `SIT` (O-8); **invariant:** serializace Dat (`EetXml.dataElement`, `escapeAttr`) je zmrazená – každá změna potřebuje test proti uloženým Datům, jinak čekající tržby skončí `SESTAVENI` (oponent N3). Ověřeno: `GoldenTest` hlídá přesný řetězec Body vč. `dataElement` jen pro vzory FS (bez `&`/`"`); `escapeAttr` s `&`/`"` golden nehlídá (jen `EetPripravaTest`, že takový vstup skončí `SESTAVENI`); `shared` musí u `vytvor` chytat obecně `Exception` |
+| PR 4 | `eicFromSubject`: číst přímo RDN CN a porovnat celé s `^CZ[0-9]{8,10}$` (kontrolor N3, tester N3) |
+| `12` (CI) | místo jen `ktor-client-logging`: zakázat `io.ktor` v build souborech `shared`/`core` a import `io.ktor.*` v jejich zdrojích (bezpecak N1b), detekt `ForbiddenImport` nebo grep; volitelně detekt `ForbiddenMethodCall` na `posliSoapNa` |
+| `CLAUDE.md` (po merge) | Moduly: `EetClient` → `EetOdesilac`; odkaz na `19`, `20` |
+| Otevřené otázky na autora (jen výčet) | kontrola stáří i podle reálného času / `TimeSource` počítající spánek (oponent S1, bezpecak N2); `EetMessageBuilder`/`SignedMessage` jako `internal` (bezpecak N1a); sjednocení limitu 12 000 vs 12 288; `LIMIT_ZPRAVY_B` veřejný pro `core`; zapojení odesílače do Koinu v PR s `core`/`shared` |
 
 ---
 
