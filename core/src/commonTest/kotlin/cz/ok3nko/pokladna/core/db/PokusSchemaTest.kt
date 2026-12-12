@@ -155,4 +155,80 @@ class PokusSchemaTest {
         t.odmitneSql("varovani nelze smazat", "DELETE FROM varovani WHERE poradi = 1", "varovani")
         t.odmitneSql("varovani nelze smazat", "DELETE FROM varovani", "varovani")
     }
+    /**
+     * D6, R24 (tester): po každém stavu, kterým zpráva mohla opustit zařízení (vše kromě
+     * LOKALNI_CHYBA), je další pokus `prvni_zaslani = 0` a hodnota 1 se odmítne.
+     */
+    @Test
+    fun prvniPoKazdemOdeslanemStavu() = sDb { t ->
+        val pr = "pokus_odeslani"
+        for (s in StavPokusu.entries.filter { it != StavPokusu.PROBIHA && it != StavPokusu.LOKALNI_CHYBA }) {
+            val tr = t.trzba()
+            val p = t.pokus(tr)
+            val duvod = if (s == StavPokusu.NEPLATNA_ODPOVED) DuvodPokusu.POK_NEPLATNY else null
+            val pok = if (s == StavPokusu.PRIJATO) pok(t.uuid(p)) else null
+            t.ukonci(p, s, duvod, pok, if (pok != null) t.cas else null)
+            t.odmitneSql(prvni, t.insert(pr, t.pokusRadek(tr, prvni = true)), pr)
+            t.vloz(pr, t.pokusRadek(tr, prvni = false))
+            assertEquals(listOf("1", "0"), t.d.radky("SELECT prvni_zaslani FROM $pr WHERE trzba_id = $tr ORDER BY id", 1), s.kod)
+        }
+    }
+
+    /** D6: víc LOKALNI_CHYBA za sebou → stále první; LOKALNI_CHYBA po odeslaném pokusu → už ne první. */
+    @Test
+    fun prvniPoOpakovaneLokalniChybe() = sDb { t ->
+        val tr = t.trzba()
+        val pr = "pokus_odeslani"
+        for (dv in listOf(DuvodPokusu.KLIC_DOCASNE_NEDOSTUPNY, DuvodPokusu.PODPIS, DuvodPokusu.SESTAVENI)) {
+            t.odmitneSql(prvni, t.insert(pr, t.pokusRadek(tr, prvni = false)), pr)
+            t.vloz(pr, t.pokusRadek(tr, prvni = true))
+            t.lokalniChyba(t.maxId(pr), dv)
+        }
+        t.vloz(pr, t.pokusRadek(tr, prvni = true))
+        t.ukonci(t.maxId(pr), StavPokusu.DOCASNA_CHYBA)
+        t.vloz(pr, t.pokusRadek(tr, prvni = false))
+        t.lokalniChyba(t.maxId(pr), DuvodPokusu.ZASTARALA)
+        t.odmitneSql(prvni, t.insert(pr, t.pokusRadek(tr, prvni = true)), pr)
+        t.vloz(pr, t.pokusRadek(tr, prvni = false))
+        assertEquals(listOf("1", "1", "1", "1", "0", "0"), t.d.radky("SELECT prvni_zaslani FROM $pr ORDER BY id", 1))
+    }
+
+    /** D6: historie se počítá jen v rámci jedné tržby. */
+    @Test
+    fun prvniPodleHistorieTeTrzby() = sDb { t ->
+        val a = t.trzba()
+        t.prerus(t.pokus(a))
+        val b = t.trzba()
+        val pr = "pokus_odeslani"
+        t.odmitneSql(prvni, t.insert(pr, t.pokusRadek(b, prvni = false)), pr)
+        t.vloz(pr, t.pokusRadek(b, prvni = true))
+        assertEquals(1L, t.pocet(pr, "trzba_id = $b AND prvni_zaslani = 1"))
+    }
+
+    /**
+     * D6 a pokus_jeden_bezici: běžící pokus se počítá jako odeslaný (druhý pokus má `prvni = 0`
+     * a zastaví ho až index); NULL a hodnoty mimo 0/1 odmítne stráž nebo CHECK.
+     */
+    @Test
+    fun prvniPriBezicimAMimoRozsah() = sDb { t ->
+        val tr = t.trzba()
+        t.pokus(tr)
+        val pr = "pokus_odeslani"
+        t.odmitneSql(prvni, t.insert(pr, t.pokusRadek(tr, prvni = true)), pr)
+        t.odmitneSql("UNIQUE constraint failed", t.insert(pr, t.pokusRadek(tr, prvni = false)), pr)
+        val tr2 = t.trzba()
+        for (h in listOf("NULL", "2", "-1", "'1x'")) t.selze(t.insert(pr, t.pokusRadek(tr2) + ("prvni_zaslani" to h)), pr)
+        t.odmitneSql(vznik, t.insert(pr, t.pokusRadek(tr2) + ("stav" to "NULL")), pr)
+        assertEquals(0L, t.pocet(pr, "trzba_id = $tr2"))
+    }
+
+    /** Hlavička: pokus s certifikátem; certifikat_id nejde dodatečně doplnit ani změnit. */
+    @Test
+    fun certifikatPokusuNemenny() = sDb { t ->
+        val c = t.certifikat()
+        val tr = t.trzba()
+        val p = t.pokus(tr)
+        t.odmitneSql("hlavicka pokusu je nemenna", "UPDATE pokus_odeslani SET certifikat_id = $c WHERE id = $p", "pokus_odeslani")
+        t.odmitneSql("hlavicka pokusu je nemenna", "UPDATE pokus_odeslani SET certifikat_id = NULL WHERE id = $p", "pokus_odeslani")
+    }
 }

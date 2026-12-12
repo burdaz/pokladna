@@ -142,4 +142,22 @@ class CiselnaRadaSchemaTest {
             "stav = 'PROPADLO'", "stav = 'REZERVOVANO'", "1 = 1"))
             t.odmitneSql("cislo nelze smazat", "DELETE FROM cislo_dokladu WHERE $kde", "cislo_dokladu")
     }
+    /** D8 (tester): každé Z 0–9 v obou prostředích, přímým INSERT i labelem. */
+    @Test
+    fun radaZVsechnyHodnoty() {
+        val msg = "rada neodpovida prostredi"
+        for (p in EetEnvironment.entries) sDb(p) { t ->
+            for (zz in 0..9) {
+                val ok = (p == EetEnvironment.PLAYGROUND) == (zz == 0)
+                if (ok) {
+                    t.vloz("ciselna_rada", rada(ROK, zz))
+                    t.rada(STARSI, zz)
+                } else {
+                    t.odmitneSql(msg, t.insert("ciselna_rada", rada(ROK, zz)), "ciselna_rada")
+                    t.odmitne(msg, "ciselna_rada") { t.rada(STARSI, zz) }
+                }
+            }
+            assertEquals(if (p == EetEnvironment.PLAYGROUND) 2L else 18L, t.pocet("ciselna_rada"))
+        }
+    }
 }

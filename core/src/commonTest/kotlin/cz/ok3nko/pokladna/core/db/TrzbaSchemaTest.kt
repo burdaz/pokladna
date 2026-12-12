@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.core.db
 
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.pokladna.core.model.DuvodPokusu
 import cz.ok3nko.pokladna.core.model.StavCisla
 import cz.ok3nko.pokladna.core.model.StavPokusu
 import cz.ok3nko.pokladna.core.model.UcelCisla
@@ -154,5 +155,56 @@ class TrzbaSchemaTest {
 
     private companion object {
         const val Uuid36 = "00000000-0000-4000-8000-000000000000"
+    }
+    /** D11 (tester): další cesty k potvrzení bez shodného přijatého pokusu. */
+    @Test
+    fun potvrzeniDalsiPripady() = sDb { t ->
+        val msg = "potvrzeni bez prijateho pokusu"
+        val a = t.trzba()
+        val p = t.pokus(a)
+        val pokA = pok(t.uuid(p))
+        t.ukonci(p, StavPokusu.PRIJATO, pok = pokA, datPrij = t.cas)
+        // jen stav bez POK a dat_prij
+        t.odmitneSql(msg, "UPDATE trzba SET stav_eet = 'POTVRZENA' WHERE id = $a", "trzba")
+        // POK jinou velikostí písmen (porovnání BINARY), dat_prij NULL
+        t.odmitne(msg, "trzba") { t.db.trzbaQueries.potvrdit(pokA.uppercase(), t.cas, a) }
+        t.odmitneSql(msg, "UPDATE trzba SET stav_eet = 'POTVRZENA', pok = '$pokA', dat_prij = NULL WHERE id = $a", "trzba")
+        // POK a dat_prij z pokusu jiného stavu (NEPLATNA_ODPOVED nemá POK) – POK cizí tržby se stejným dat_prij
+        val b = t.trzba()
+        val q = t.pokus(b)
+        t.ukonci(q, StavPokusu.NEPLATNA_ODPOVED, DuvodPokusu.POK_NEPLATNY)
+        t.odmitne(msg, "trzba") { t.db.trzbaQueries.potvrdit(pok(t.uuid(q)), t.cas, b) }
+        t.odmitne(msg, "trzba") { t.db.trzbaQueries.potvrdit(pokA, t.cas, b) }
+        // OR REPLACE nic nemění
+        t.odmitneSql(
+            msg,
+            "UPDATE OR REPLACE trzba SET stav_eet = 'POTVRZENA', pok = '${pok(Uuid36)}', dat_prij = ${t.cas} WHERE id = $a",
+            "trzba",
+        )
+        // správně
+        t.db.trzbaQueries.potvrdit(pokA, t.cas, a)
+        assertEquals("POTVRZENA", t.d.dotazString("SELECT stav_eet FROM trzba WHERE id = $a"))
+    }
+
+    /** Storno se potvrzuje stejně jako prodej (D11 nerozlišuje typ). */
+    @Test
+    fun potvrzeniStorna() = sDb { t ->
+        val prodej = t.trzba(celkem = 100)
+        val storno = t.storno(prodej, -100)
+        t.odmitne("potvrzeni bez prijateho pokusu", "trzba") { t.db.trzbaQueries.potvrdit(pok(Uuid36), t.cas, storno) }
+        t.potvrd(storno)
+        t.potvrd(prodej)
+        assertEquals(2L, t.pocet("trzba", "stav_eet = 'POTVRZENA'"))
+    }
+
+    /** Opakovaný `potvrdit` (WHERE stav_eet = 'CEKA') potvrzenou tržbu nezmění. */
+    @Test
+    fun opakovanePotvrzeniNicNezmeni() = sDb { t ->
+        val a = t.trzba()
+        val pokA = t.potvrd(a)
+        val pred = t.tabulka("trzba")
+        t.db.trzbaQueries.potvrdit(pokA, t.cas + 5, a)
+        t.db.trzbaQueries.potvrdit(pok(Uuid36), t.cas, a)
+        assertEquals(pred, t.tabulka("trzba"))
     }
 }

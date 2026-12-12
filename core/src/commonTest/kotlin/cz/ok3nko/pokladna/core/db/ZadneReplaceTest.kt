@@ -1,10 +1,14 @@
 package cz.ok3nko.pokladna.core.db
 
 import cz.ok3nko.pokladna.core.model.DuvodPokusu
+import cz.ok3nko.pokladna.core.model.DuvodPropadnuti
 import cz.ok3nko.pokladna.core.model.StavCisla
 import cz.ok3nko.pokladna.core.model.StavPokusu
 import cz.ok3nko.pokladna.core.model.UcelCisla
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFails
+import kotlin.test.assertTrue
 
 /**
  * REPLACE (konfliktní klauzule) nesmí přepsat evidenci (návrh PR 2 kap. 10, O11, V1; D1, D2):
@@ -213,5 +217,137 @@ class ZadneReplaceTest {
             "INSERT OR REPLACE INTO db_info (id, prostredi, rezim, instalace, vytvoreno) VALUES (1, 'PLAYGROUND', 'PLNY', 'x', 0)",
             "db_info uz existuje",
         )
+    }
+    /**
+     * Kolize skrytého `rowid` (tester): INSERT OR REPLACE s výslovným `rowid`/`_rowid_`/`oid`
+     * u tabulek bez INTEGER PRIMARY KEY (nový platný klíč, shoduje se jen rowid) i u tabulek,
+     * kde je `rowid` aliasem `id`. REPLACE smaže kolidující řádek → stráž mazání.
+     */
+    @Test
+    fun kolizeRowid() = sDb { t ->
+        val x = naplnit(t)
+        val rRada = t.rowid("ciselna_rada", "rok = $ROK")
+        for (rok in listOf(ROK, STARSI)) {
+            val rCislo = t.rowid("cislo_dokladu", "rok = $rok AND stav = 'POUZITO' AND ucel = 'HOTOVE'")
+            t.odmitnuto(t.insert("cislo_dokladu", mapOf("rowid" to "$rCislo") + t.cisloRadek(rok = rok), "INSERT OR REPLACE"), "cislo nelze smazat")
+        }
+        val rVar = t.rowid("varovani", "pokus_id = ${x.pokusTsPrijato}")
+        val rPol = t.rowid("rezervace_polozka", "poradi = 1")
+        for (sl in listOf("rowid", "_rowid_", "oid")) {
+            t.odmitnuto("INSERT OR REPLACE INTO ciselna_rada ($sl, rok, zarizeni, posledni) VALUES ($rRada, 2030, 0, 0)", "radu nelze smazat")
+            t.odmitnuto(
+                "INSERT OR REPLACE INTO varovani ($sl, pokus_id, poradi, kod, text) VALUES ($rVar, ${x.pokusTsPrijato}, 9, 1, 'x')",
+                "varovani nelze smazat",
+            )
+            t.odmitnuto(
+                "INSERT OR REPLACE INTO rezervace_polozka ($sl, porad_cis, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem) " +
+                    "VALUES ($rPol, '${x.rezervace}', 9, 'X', 1, 1, 1)",
+                "polozky aktivni rezervace nelze smazat",
+            )
+            // rowid = alias id
+            t.odmitnuto(t.insert("trzba", mapOf(sl to "${x.ts}") + t.trzbaRadek(), "INSERT OR REPLACE"), "trzbu nelze smazat")
+            t.odmitnuto(
+                "INSERT OR REPLACE INTO polozka ($sl, trzba_id, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem) " +
+                    "VALUES (${x.polozkaTr}, ${x.t3}, 9, 'X', 1, 1, 1)",
+                "polozku nelze smazat",
+            )
+            t.odmitnuto(t.insert("pokus_odeslani", mapOf(sl to "${x.pokusTsPrijato}") + t.pokusRadek(x.t3), "INSERT OR REPLACE"), "pokus nelze smazat")
+            t.odmitnuto(t.insert("certifikat", mapOf(sl to "${x.certA}") + t.certifikatRadek(), "INSERT OR REPLACE"), "certifikat nelze smazat")
+            t.odmitnuto("INSERT OR REPLACE INTO udalost ($sl, cas, typ) VALUES (${x.udalost}, 1, 'MIGRACE')", "udalost je jen pro pripis")
+        }
+    }
+
+    /** `rezervace_qr`: nová platná rezervace s rowid staré (stará po propadnutí čísla). */
+    @Test
+    fun kolizeRowidRezervace() = sDb { t ->
+        val x = naplnit(t)
+        val r = t.rowid("rezervace_qr", "porad_cis = '${x.rezervace}'")
+        t.db.ciselnaRadaQueries.propadnout(t.cas, DuvodPropadnuti.ZRUSENO, x.rezervace)
+        val nove = t.cislo(UcelCisla.QR, StavCisla.REZERVOVANO)
+        for (sl in listOf("rowid", "_rowid_", "oid")) {
+            t.odmitnuto(
+                "INSERT OR REPLACE INTO rezervace_qr ($sl, porad_cis, castka_qr, celkem) VALUES ($r, '$nove', 1, 1)",
+                "rezervaci nelze smazat",
+            )
+        }
+    }
+
+    /** Zkratka `REPLACE INTO` (= INSERT OR REPLACE) pro každou tabulku evidence. */
+    @Test
+    fun replaceIntoZkratka() = sDb { t ->
+        val x = naplnit(t)
+        val porad = t.d.dotazString("SELECT porad_cis FROM cislo_dokladu WHERE rok = $STARSI AND stav = 'POUZITO'")!!
+        val sloupceCisla = "porad_cis, rok, zarizeni, poradi, ucel, stav, pridelen, uzavren, duvod_propadnuti"
+        t.odmitnuto("REPLACE INTO ciselna_rada (rok, zarizeni, posledni) VALUES ($STARSI, 0, 9000)", "radu nelze smazat")
+        t.odmitnuto("REPLACE INTO cislo_dokladu ($sloupceCisla) SELECT $sloupceCisla FROM cislo_dokladu WHERE porad_cis = '$porad'", "cislo nelze smazat")
+        t.odmitnuto("REPLACE INTO rezervace_qr (porad_cis, castka_qr, celkem) VALUES ('${x.rezervace}', 1, 1)", "rezervaci nelze smazat")
+        t.odmitnuto(
+            "REPLACE INTO rezervace_polozka (porad_cis, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem) VALUES ('${x.rezervace}', 1, 'X', 1, 1, 1)",
+            "polozky aktivni rezervace nelze smazat",
+        )
+        t.odmitnuto(t.insert("trzba", mapOf("id" to "${x.ts}") + t.trzbaRadek(), "REPLACE"), "trzbu nelze smazat")
+        t.odmitnuto(
+            "REPLACE INTO polozka (trzba_id, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem) VALUES (${x.ts}, 1, 'X', 1, 1, 1)",
+            "polozku nelze smazat",
+        )
+        t.odmitnuto(t.insert("pokus_odeslani", t.pokusRadek(x.t3) + ("uuid_zpravy" to lit(t.uuid(x.pokusTsPrijato))), "REPLACE"), "pokus nelze smazat")
+        t.odmitnuto("REPLACE INTO varovani (pokus_id, poradi, kod, text) VALUES (${x.pokusTsPrijato}, 1, 2, 'X')", "varovani nelze smazat")
+        t.odmitnuto("REPLACE INTO certifikat SELECT * FROM certifikat WHERE id = ${x.certA}", "certifikat nelze smazat")
+        t.odmitnuto("REPLACE INTO udalost (id, cas, typ) VALUES (${x.udalost}, 1, 'MIGRACE')", "udalost je jen pro pripis")
+        t.odmitnuto("REPLACE INTO db_info (id, prostredi, rezim, instalace, vytvoreno) VALUES (1, 'PLAYGROUND', 'PLNY', 'x', 0)", "db_info uz existuje")
+    }
+
+    /**
+     * `pokus_jeden_prvni` jako druhá vrstva: se zrušeným `pokus_vznik` (testovací DB) zastaví druhý
+     * první pokus index; REPLACE na něm narazí na stráž mazání. Pokus s LOKALNI_CHYBA se nepočítá.
+     */
+    @Test
+    fun pokusJedenPrvniDruhaVrstva() = sDb { t ->
+        val tr = t.trzba()
+        t.prerus(t.pokus(tr)) // prvni = 1, odeslán (PRERUSENO)
+        t.sql("DROP TRIGGER pokus_vznik")
+        val pr = "pokus_odeslani"
+        t.odmitneSql("UNIQUE constraint failed", t.insert(pr, t.pokusRadek(tr, prvni = true)), *evidence)
+        t.odmitnuto(t.insert(pr, t.pokusRadek(tr, prvni = true), "INSERT OR REPLACE"), "pokus nelze smazat")
+        t.odmitnuto(t.insert(pr, t.pokusRadek(tr, prvni = true), "REPLACE"), "pokus nelze smazat")
+        // pozitivní kontrola: po LOKALNI_CHYBA index další první pokus pustí
+        val tr2 = t.trzba()
+        t.lokalniChyba(t.pokus(tr2), DuvodPokusu.PODPIS)
+        t.vloz(pr, t.pokusRadek(tr2, prvni = true))
+        assertEquals(2L, t.pocet(pr, "trzba_id = $tr2 AND prvni_zaslani = 1"))
+    }
+
+    /**
+     * DELETE + INSERT v jedné transakci (náhrada řádku „ručně“): smazání selže na stráži,
+     * transakce se odvolá a evidence je beze změny (i dočasná kopie zmizí).
+     */
+    @Test
+    fun smazaniAZnovuVlozeniVTransakci() = sDb { t ->
+        val x = naplnit(t)
+        val pred = evidence.map { t.tabulka(it) }
+        val pripady = listOf(
+            Triple("trzba", "id = ${x.ts}", "data_xml = '<v4:Data jina=\"1\"/>'"),
+            Triple("polozka", "trzba_id = ${x.ts}", "cena_celkem = 1"),
+            Triple("pokus_odeslani", "id = ${x.pokusTsPrijato}", "dat_prij = 1"),
+            Triple("varovani", "pokus_id = ${x.pokusTsPrijato}", "text = 'jine'"),
+            Triple("cislo_dokladu", "rok = $STARSI AND stav = 'POUZITO'", "pridelen = 1"),
+            Triple("ciselna_rada", "rok = $STARSI", "posledni = 0"),
+            Triple("certifikat", "id = ${x.certA}", "subjekt = 'CN=Jiny'"),
+            Triple("rezervace_qr", "1 = 1", "castka_qr = 1"),
+            Triple("udalost", "id = ${x.udalost}", "detail = 'jiny'"),
+        )
+        for ((tab, kde, zmena) in pripady) {
+            val z = assertFails {
+                vTransakci(t.d) {
+                    t.sql("CREATE TEMP TABLE kopie AS SELECT * FROM $tab WHERE $kde")
+                    t.sql("UPDATE kopie SET $zmena")
+                    t.sql("DELETE FROM $tab WHERE $kde")
+                    t.sql("INSERT INTO $tab SELECT * FROM kopie")
+                }
+            }.zpravy()
+            assertTrue(z.contains("nelze smazat") || z.contains("jen pro pripis"), "$tab: $z")
+            assertEquals(0L, t.d.dotazLong("SELECT count(*) FROM sqlite_temp_master WHERE name = 'kopie'"), "$tab: kopie po rollbacku")
+        }
+        assertEquals(pred, evidence.map { t.tabulka(it) })
     }
 }

@@ -86,4 +86,48 @@ class KonfiguraceSchemaTest {
         q.ulozitProdejce("B", "12345678", "Adresa 2", null, null, null, null, null, 2)
         assertEquals(listOf("1|B|12345678|2"), t.d.radky("SELECT id, jmeno, ico, zmeneno FROM prodejce", 4))
     }
+    /** R8, S7 (tester): každé Z 0–9 v obou prostředích pro INSERT, UPDATE i upsert. */
+    @Test
+    fun zVsechnyHodnoty() {
+        for (p in EetEnvironment.entries) sDb(p) { t ->
+            val povolene = if (p == EetEnvironment.PLAYGROUND) setOf(0) else (1..9).toSet()
+            for (zz in 0..9) if (zz !in povolene) {
+                t.odmitneSql(z, t.insert("pokladna", t.pokladnaRadek(zz)), "pokladna")
+                t.odmitne(z, "pokladna") { t.pokladna(z = zz) }
+            }
+            t.pokladna(z = povolene.first())
+            for (zz in 0..9) {
+                if (zz in povolene) {
+                    t.sql("UPDATE pokladna SET cislo_zarizeni = $zz")
+                    t.pokladna(z = zz)
+                } else {
+                    t.odmitneSql(z, "UPDATE pokladna SET cislo_zarizeni = $zz", "pokladna")
+                    t.odmitne(z, "pokladna") { t.pokladna(z = zz) }
+                }
+            }
+            assertEquals(povolene.last().toLong(), t.d.dotazLong("SELECT cislo_zarizeni FROM pokladna"))
+        }
+    }
+
+    /** Konfigurace není evidence: REPLACE se nemaže stráží, ale Z ↔ prostředí platí i pro něj. */
+    @Test
+    fun replacePokladnyNeobejdeZ() = sDb { t ->
+        t.pokladna()
+        t.odmitneSql(z, t.insert("pokladna", t.pokladnaRadek(3), "INSERT OR REPLACE"), "pokladna")
+        t.odmitneSql(z, "UPDATE OR REPLACE pokladna SET cislo_zarizeni = 3", "pokladna")
+        t.sql(t.insert("pokladna", t.pokladnaRadek(0) + ("id_pokl" to "'pokl-2'"), "INSERT OR REPLACE"))
+        assertEquals(listOf("0|pokl-2"), t.d.radky("SELECT cislo_zarizeni, id_pokl FROM pokladna", 2))
+    }
+    /** D5: jednořádkové tabulky (db_info, prodejce, pokladna) drží `CHECK (id = 1)` i proti `SET rowid=`/`_rowid_`/`oid`. */
+    @Test
+    fun idJednaIPresRowid() = sDb { t ->
+        t.pokladna()
+        t.vloz("prodejce", t.prodejceRadek())
+        for (sl in listOf("id", "rowid", "_rowid_", "oid")) {
+            for (tab in listOf("prodejce", "pokladna")) t.odmitneSql(chk, "UPDATE $tab SET $sl = 2", tab)
+            t.odmitneNekterou(listOf(chk, "db_info je nemenne"), "UPDATE db_info SET $sl = 2", "db_info")
+            t.odmitneNekterou(listOf(chk, "db_info je nemenne"), "UPDATE OR REPLACE db_info SET $sl = 2", "db_info")
+        }
+        assertEquals(listOf("1|1|1"), t.d.radky("SELECT (SELECT id FROM db_info), (SELECT id FROM prodejce), (SELECT id FROM pokladna)", 3))
+    }
 }
