@@ -17,10 +17,29 @@ class OtevreniDbTest {
         otevriDb(platforma.tovarna(adresar), parametry()).pouzij { d ->
             assertEquals(emptyList(), PragmyDb.over(d))
             val hodnoty = vTransakci(d) {
-                listOf("foreign_keys", "journal_mode", "synchronous", "recursive_triggers")
+                listOf("foreign_keys", "journal_mode", "synchronous", "recursive_triggers", "ignore_check_constraints")
                     .map { d.dotazString("PRAGMA $it")?.lowercase() }
             }
-            assertEquals(listOf("1", "wal", "2", "1"), hodnoty)
+            assertEquals(listOf("1", "wal", "2", "1", "0"), hodnoty)
+        }
+    }
+
+    /**
+     * S5: zapnuté ignore_check_constraints na zapisujícím spojení zpětné čtení odhalí. Nastaví se
+     * uvnitř transakce (spojení je připnuté), [PragmyDb.over] běží jako vnořená transakce.
+     */
+    @Test
+    fun ignoreCheckConstraintsJeNeshoda() = vAdresari { adresar ->
+        otevriDb(platforma.tovarna(adresar), parametry()).pouzij { d ->
+            vTransakci(d) {
+                d.exec("PRAGMA ignore_check_constraints = 1")
+                try {
+                    assertEquals(listOf(NeshodaPragmy("ignore_check_constraints", "0", "1")), PragmyDb.over(d))
+                } finally {
+                    d.exec("PRAGMA ignore_check_constraints = 0")
+                }
+            }
+            assertEquals(emptyList(), PragmyDb.over(d))
         }
     }
 

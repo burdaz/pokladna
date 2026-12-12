@@ -1,0 +1,153 @@
+#!/usr/bin/env perl
+# Kontrola SQL v produkčních zdrojích (docs/16 kap. 4.2; návrh PR 2 kap. 9, Z1–Z11).
+# Použití: perl tools/ci/kontrola-sql.pl <soubory…>
+#          perl tools/ci/kontrola-sql.pl --stdin0 < seznam   (názvy oddělené NUL, volá kontrola-sql.sh)
+# Exit: 0 = v pořádku, 1 = porušení, 2 = chyba (nečitelný soubor, prázdný seznam, chybný seznam výjimek).
+#
+# .sq/.sqm: komentáře (-- a /* */) se nahradí mezerou; řetězce '…' i identifikátory "…" zůstanou.
+# .kt: tokenizér zachová řetězce ("…", """…""", '…') a odstraní komentáře // a /* */ (i vnořené),
+#      kód za komentářem na témž řádku se kontroluje. V raw stringu se odstraní okraj trimMargin (|)
+#      a SQL komentáře /* */ uvnitř řetězců (SQLite by je ignorovalo).
+#      Zbytkové riziko: řetězcové šablony ${…} s uvozovkami uvnitř a vlastní prefix trimMargin.
+use strict;
+use warnings;
+
+my $povolene_soubor = $ENV{KONTROLA_SQL_POVOLENO} // 'tools/ci/kontrola-sql-povoleno.txt';
+
+# Z11: seznam povolených výjimek pro DROP TABLE/TRIGGER v .sqm: „cesta<TAB>důvod<TAB>odkaz na review“
+my %drop_povoleno;
+if (-e $povolene_soubor) {
+    open(my $p, '<:raw', $povolene_soubor) or do { print STDERR "kontrola-sql: nelze číst $povolene_soubor: $!\n"; exit 2 };
+    while (my $r = <$p>) {
+        next if $r =~ /^\s*(#|$)/;
+        chomp $r;
+        my @c = split /\t/, $r;
+        unless (@c == 3 && $c[0] =~ /\.sqm$/ && length $c[1] && length $c[2]) {
+            print STDERR "kontrola-sql: chybný řádek v $povolene_soubor (čekáno soubor.sqm<TAB>důvod<TAB>review): $r\n";
+            exit 2;
+        }
+        $drop_povoleno{$c[0]} = 1;
+    }
+    close $p;
+}
+
+sub zaklad { my ($f) = @_; $f =~ s{.*/}{}; return $f }
+
+my @ZAKAZY = (
+    { id => 'Z1',  re => qr/\bOR\s+(?:REPLACE|IGNORE|FAIL|ROLLBACK)\b(?!\s*\()/i, povoleno => sub { 0 } },
+    { id => 'Z2',  re => qr/\bREPLACE\s+INTO\b/i, povoleno => sub { 0 } },
+    { id => 'Z3',  re => qr/\bON\s+CONFLICT\b(?:\s*\([^)]*\)\s*DO\s+UPDATE\b)?/i,
+      povoleno => sub { my ($f, $m) = @_; zaklad($f) eq 'Konfigurace.sq' && $m =~ /\bDO\s+UPDATE\b/i } },
+    { id => 'Z4',  re => qr/\bDO\s+NOTHING\b/i, povoleno => sub { 0 } },
+    { id => 'Z5',  re => qr/\bRAISE\s*\(\s*IGNORE\b/i, povoleno => sub { 0 } },
+    { id => 'Z6',  re => qr/\bCONFLICT_(?:REPLACE|IGNORE|FAIL|ROLLBACK)\b|\b(?:insert|update)WithOnConflict\b|\breplaceOrThrow\b|\.replace\s*\(\s*"[^"]*"\s*,\s*null\b/i,
+      povoleno => sub { 0 } },
+    { id => 'Z7',  re => qr/\bOR\s*"\s*\+\s*"\s*(?:REPLACE|IGNORE|FAIL|ROLLBACK)\b|\bREPLACE\s*"\s*\+\s*"\s*INTO\b/i, povoleno => sub { 0 } },
+    # Z8: shoda včetně jednoho znaku kontextu; v PragmyDb.kt povolený jen přesný token
+    #     "ignore_check_constraints" (klíč mapy pro zpětné čtení), ne zápis ani spojování řetězců
+    { id => 'Z8',  re => qr/.?(?:ignore_check_constraints|writable_schema|defer_foreign_keys).?/is,
+      povoleno => sub { my ($f, $m) = @_; zaklad($f) eq 'PragmyDb.kt' && $m eq '"ignore_check_constraints"' } },
+    # Z9: zápis FK a rekurzivních triggerů jen v továrnách driverů; přesný klíč "foreign_keys" /
+    #     "recursive_triggers" i v PragmyDb.kt (mapa očekávaných hodnot pro zpětné čtení)
+    { id => 'Z9',  re => qr/\b(?:foreign_keys|recursive_triggers)(?:\s*[=(]|"\s*\+)|"(?:foreign_keys|recursive_triggers)"|\bsetForeignKeyConstraintsEnabled\b|\benforceForeignKeys\b|\bforeignKeyConstraints\s*=|\bSQLiteConfig\.Pragma\.FOREIGN_KEYS\b/i,
+      povoleno => sub {
+          my ($f, $m) = @_;
+          zaklad($f) =~ /DriverFactory\.kt$/ || (zaklad($f) eq 'PragmyDb.kt' && $m =~ /^"(?:foreign_keys|recursive_triggers)"$/);
+      } },
+    { id => 'Z10', re => qr/\bTEMP(?:ORARY)?\s+TRIGGER\b/i, povoleno => sub { 0 } },
+    # Z11: přestavba a mazání objektů schématu (S3, bezpecak S-1); ADD COLUMN povolený
+    { id => 'Z11', re => qr/\bDROP\s+(?:TABLE|TRIGGER|INDEX)\b|\bALTER\s+TABLE\b[^;]*?\b(?:RENAME|DROP)\b/i,
+      povoleno => sub { my ($f) = @_; $f =~ /\.sqm$/ && $drop_povoleno{$f} } },
+);
+
+# Komentáře v .kt pryč (nahradit mezerou, konce řádků zachovat kvůli číslům řádků), řetězce zachovat.
+sub mezery { my ($x) = @_; $x =~ s/[^\n]/ /g; return $x }
+
+sub retezec_kt {
+    my ($x, $raw) = @_;
+    $x =~ s{/\*.*?\*/}{mezery($&)}gse;                  # SQL komentář uvnitř řetězce
+    $x =~ s{\\(?:[ntrb]|u00(?:09|0[aAdD]|20))}{ }g unless $raw;   # escape bílých znaků ("OR\nREPLACE")
+    $x =~ s{(^|\n)([ \t]*)\|}{$1$2 }g if $raw;          # okraj trimMargin
+    return $x;
+}
+
+sub kt_bez_komentaru {
+    my ($t) = @_;
+    my ($o, $i, $n) = ('', 0, length $t);
+    while ($i < $n) {
+        my $c = substr($t, $i, 1);
+        my $c2 = substr($t, $i, 2);
+        if (substr($t, $i, 3) eq '"""') {
+            my $j = index($t, '"""', $i + 3);
+            $j = $j < 0 ? $n : $j + 3;
+            $j++ while $j < $n && substr($t, $j, 1) eq '"';    # """…"""" – uvozovky navíc patří do řetězce
+            $o .= retezec_kt(substr($t, $i, $j - $i), 1);
+            $i = $j;
+        } elsif ($c eq '"' || $c eq "'") {
+            my $j = $i + 1;
+            while ($j < $n) {
+                my $d = substr($t, $j, 1);
+                if ($d eq '\\') { $j += 2; next }
+                last if $d eq $c || $d eq "\n";
+                $j++;
+            }
+            $j++ if $j < $n && substr($t, $j, 1) eq $c;
+            $o .= retezec_kt(substr($t, $i, $j - $i), 0);
+            $i = $j;
+        } elsif ($c2 eq '//') {
+            my $j = index($t, "\n", $i);
+            $j = $n if $j < 0;
+            $o .= mezery(substr($t, $i, $j - $i));
+            $i = $j;
+        } elsif ($c2 eq '/*') {
+            my ($j, $hloubka) = ($i + 2, 1);
+            while ($j < $n && $hloubka > 0) {
+                if (substr($t, $j, 2) eq '/*') { $hloubka++; $j += 2 }
+                elsif (substr($t, $j, 2) eq '*/') { $hloubka--; $j += 2 }
+                else { $j++ }
+            }
+            $o .= mezery(substr($t, $i, $j - $i));
+            $i = $j;
+        } else {
+            $o .= $c;
+            $i++;
+        }
+    }
+    return $o;
+}
+
+my @soubory = @ARGV;
+if (@soubory && $soubory[0] eq '--stdin0') {
+    local $/ = "\0";
+    binmode STDIN, ':raw';
+    @soubory = grep { length } map { chomp; $_ } <STDIN>;
+    unless (@soubory) { print STDERR "kontrola-sql: prázdný seznam souborů\n"; exit 2 }
+}
+
+my $chyb = 0;
+for my $f (@soubory) {
+    # běžný soubor (ne adresář ani gitlink pojmenovaný *.kt); prázdný soubor vrací '' (definované)
+    -f $f or do { print STDERR "kontrola-sql: není běžný soubor: $f\n"; exit 2 };
+    open(my $fh, '<:raw', $f) or do { print STDERR "kontrola-sql: nelze číst $f: $!\n"; exit 2 };
+    my $t = do { local $/; <$fh> };
+    defined $t or do { print STDERR "kontrola-sql: nelze přečíst obsah $f: $!\n"; exit 2 };
+    close($fh) or do { print STDERR "kontrola-sql: chyba čtení $f: $!\n"; exit 2 };
+    if ($f =~ /\.sqm?$/) {
+        # chráněné: řetězce '…' a identifikátory "…", `…`, […]
+        $t =~ s{('(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\])|--[^\n]*|/\*.*?\*/}{defined $1 ? $1 : mezery($&)}gse;
+    } else {
+        $t = kt_bez_komentaru($t);
+    }
+    for my $z (@ZAKAZY) {
+        while ($t =~ /$z->{re}/g) {
+            my $m = $&;
+            next if $z->{povoleno}->($f, $m);
+            my $radek = 1 + (() = substr($t, 0, $-[0]) =~ /\n/g);
+            (my $ukazka = $m) =~ s/\s+/ /g;
+            print "kontrola-sql: $z->{id} $f:$radek: $ukazka\n";
+            $chyb++;
+        }
+    }
+}
+print "kontrola-sql: porušení: $chyb\n" if $chyb;
+exit($chyb ? 1 : 0);
