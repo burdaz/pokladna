@@ -1,0 +1,184 @@
+# bash-guard: testovací případy (docs/23 kap. 7). Formát: id<TAB>kontext<TAB>očekáváno<TAB>příkaz
+# Kontexty viz test-bash-guard.py (vstup_pro). V příkazu: \n, \t, \\ ; {MAIN} = falešná hlavní kopie.
+# kanonický push
+p01	R	ask	git push -u origin feat/pretool-hook
+p02	R	ask	git push origin fix/x
+p03	A	ask	git push --set-upstream origin docs/y
+p04	S	deny	git push -u origin feat/pretool-hook
+p05	W	deny	git push -u origin feat/pretool-hook
+p06	E	deny	git push -u origin feat/pretool-hook
+p07	D	deny	git push -u origin feat/pretool-hook
+p07b	B	deny	git push -u origin feat/pretool-hook
+p07c	M	deny	git push -u origin feat/pretool-hook
+p08	O	-	git push -u origin feat/pretool-hook
+p09	X	deny	git push -u origin feat/pretool-hook
+p10	V	deny	git push -u origin feat/pretool-hook
+p11	SUB	deny	git push -u origin feat/pretool-hook
+p12	R	ask	  git push -u origin chore/a-b.c_d  \n
+# push v nekanonickém tvaru
+k01	R	deny	git push
+k02	R	deny	git push origin main
+k03	R	deny	git push -u origin HEAD
+k04	R	deny	git push -f origin feat/x
+k05	R	deny	git push origin feat/x:main
+k06	R	deny	git push origin :feat/x
+k07	R	deny	git push origin feat/../main
+k08	R	deny	git push -u origin feat/x 2>&1 | tail -3
+k09	R	deny	cd /repo && git push -u origin feat/x
+k10	R	deny	sh -c 'git push -u origin feat/x'
+k11	R	deny	bash -lc "git push origin feat/x"
+k12	R	deny	/usr/bin/git push -u origin feat/x
+k13	R	deny	env git push -u origin feat/x
+k14	R	deny	GIT_TRACE=1 git push -u origin feat/x
+k15	R	deny	git -C . push -u origin feat/x
+k16	R	deny	git -c push.default=current push
+k17	R	deny	echo feat/x | xargs git push origin
+k18	R	deny	echo push origin feat/x | xargs git
+k19	R	deny	eval "git push origin feat/x"
+k20	R	deny	echo $(git push origin feat/x)
+k21	R	deny	echo `git push`
+k22	R	deny	git status; git push origin feat/x
+k23	R	deny	git status\ngit push origin feat/x
+k24	R	deny	g\\it pu''sh origin feat/x
+k25	R	deny	xcrun git push origin feat/x
+k26	R	deny	command git push origin feat/x
+k27	R	deny	nohup git push origin feat/x &
+k28	R	deny	git send-pack origin feat/x
+k29	R	deny	/usr/libexec/git-core/git-push origin feat/x
+k30	R	deny	git rebase -x 'git push origin feat/x' main
+k31	R	deny	git submodule foreach git push
+k32	R	deny	find . -exec git push \;
+k33	R	deny	python3 -c "import os; os.system('git push')"
+k34	R	deny	alias gp='git push'; gp
+k35	R	deny	GIT PUSH origin feat/x
+k36	R	deny	echo a#b; git push origin feat/x
+k37	R	deny	sudo -u me git push origin feat/x
+k38	R	deny	timeout 10 git push origin feat/x
+k39	R	deny	bash <<'EOF'\ngit push origin feat/x\nEOF
+k40	R	deny	sh <<< "git push origin feat/x"
+k41	R	deny	f() { git push; }; f
+k42	R	deny	git subtree push --prefix x origin feat/x
+k43	R	deny	env -S 'git push origin feat/x'
+k44	R	deny	git push -u origin feat/x # komentář
+k45	R	deny	git push -u origin 'feat/x'
+k46	R	deny	cat <<'EOF'\nx\\\nEOF\ngit push origin feat/x\nEOF
+k47	R	deny	echo '$(cat <<'EOF'\n'; git push origin feat/x; echo '\nEOF\n)'
+k48	R	deny	git commit -m "$(cat <<'EOF'\nx\nEOF\ngit push origin feat/x\nEOF\n)"
+k49	R	deny	echo #$(cat <<'EOF'\ngit push origin feat/x\nEOF\n)
+# nejasné (U): ask v řídicí session, jinde deny
+u01	R	ask	x=pu; git ${x}sh origin feat/x
+u01s	S	deny	x=pu; git ${x}sh origin feat/x
+u02	R	ask	git${IFS}push
+u03	R	ask	git p origin feat/x
+u03s	S	deny	git p origin feat/x
+u04	R	ask	./tmp/x.sh
+u04s	S	deny	./tmp/x.sh
+u05	R	ask	echo Z2l0IHB1c2g= | base64 -d | sh
+u05s	S	deny	echo Z2l0IHB1c2g= | base64 -d | sh
+u06	R	ask	claude -p "udělej to"
+u06s	S	deny	claude -p "udělej to"
+u07	R	ask	git commit -m "$(cat <<EOF\npush $(date)\nEOF\n)"
+u08	R	ask	c="git push"; $c
+u09	R	ask	printf x | xargs -I@ env @
+u10	R	ask	p=$(printf x); python3 -c "import os;os.system('$p')"
+u11	R	ask	cat > /tmp/bg-neexistuje.sh <<'EOF'\necho hi\nEOF\nbash /tmp/bg-neexistuje.sh
+u12	R	ask	echo 'git push origin x' > {MAIN}/tmp/ok.sh; sh {MAIN}/tmp/ok.sh
+u13	R	ask	bash -s < {MAIN}/tmp/x.sh
+u14	R	ask	cd /tmp && ./tmp/ok.sh
+u15	R	ask	printf '\\x67\\x69\\x74' | xargs -0 -I@ bash -c @
+u16	R	ask	HOME=/tmp/x git status
+u17	S	deny	gh api x; git p
+# obcházení hooků gitu (H) a ochrana hooku (S)
+h01	R	deny	git config alias.p push && git p
+h02	R	deny	git -c core.HooksPath=/dev/null push origin feat/x
+h03	R	deny	sh -c 'git commit --no-verif -m x'
+h04	R	deny	git commit -nm x
+h05	R	deny	git commit -an -m x
+h06	S	deny	git commit -m x -n
+h07	R	deny	git -c alias.p=push p
+h08	S	-	git config --get core.hooksPath
+s01	R	deny	claude --bare -p x
+s02	R	deny	claude --dangerously-skip-permissions
+s03	R	deny	echo '{"disableAllHooks": true}' > ~/.claude/settings.json
+s04	S	-	grep -rn disableAllHooks docs/
+s05	R	-	git commit -m "docs: disableAllHooks v návrhu"
+s06	R	deny	cat > x.json <<'EOF'\n{"disableAllHooks": true}\nEOF
+# falešné pozitivy (bez rozhodnutí)
+n01	R	-	git commit -m "docs: pravidla pro push"
+n01s	S	-	git commit -m "docs: pravidla pro push"
+n02	S	-	git commit -m "$(cat <<'EOF'\nchore: push a PR\n\nIt's fine\nEOF\n)"
+n03	S	-	git log --oneline --grep push
+n04	S	-	git stash push -u -m tag
+n05	S	-	git config push.default
+n06	S	-	grep -rn "git push" docs/
+n07	S	-	rg push tools/
+n08	S	-	pushd eet && ls; popd
+n09	S	-	git status
+n10	S	-	ls -la
+n11	S	-	gh pr view 17
+n12	S	-	gh pr checks 17 --watch
+n13	S	-	gh run list -L 5
+n14	S	-	gh issue list
+n15	S	-	gh auth status
+n16	R	-	gh pr view 17 | head -20
+n17	S	-	git log --format=%H#x
+# každodenní příkazy repa (subagent i worktree bez rozhodnutí)
+d01	S	-	cd {MAIN} && ./gradlew :eet:jvmTest
+d02	S	-	tools/claude/gradle.sh :eet:jvmTest
+d03	W	-	cd {MAIN} && tools/claude/gradle.sh :eet:jvmTest --rerun
+d04	S	-	.venv/bin/python tools/eet-verify/verify_template.py docs/zdroje/oficialni eet/src/x.kt
+d05	S	-	git worktree list
+d06	R	ask	gh pr edit 17 --body-file /tmp/b.md
+d07	S	-	git -C {MAIN} log --oneline -5
+d08	S	-	git diff main...HEAD --stat
+d09	S	-	git add tools/claude/hooks/bash-guard.py && git commit -m "feat: x"
+d10	S	-	mkdir -p build && cp a b && git status
+d11	S	-	git log --oneline | sed -n 1,5p
+d12	S	-	git rebase main
+d13	S	-	python3 -m venv .venv
+d14	S	-	cat {MAIN}/tools/claude/hooks/bash-guard.py | head
+d15	S	-	git stash push -u -m "wip-tag" && git stash list --format='%H %gs'
+d16	S	-	find . -name '*.kt' | wc -l
+d17	S	-	ls ~/.claude/jobs/x/tmp
+d18	W	-	git add -A && git commit -m "$(cat <<'EOF'\ndocs: návrh hooku pro push\n\nCo-Authored-By: X <x@y>\nEOF\n)"
+# gh zápisy
+g01	R	ask	gh pr create --title "feat: x" --body-file /tmp/b.md
+g01s	S	deny	gh pr create --title "feat: x" --body-file /tmp/b.md
+g01w	W	deny	gh pr create --title "feat: x" --body-file /tmp/b.md
+g02	R	ask	gh pr create --title t --body "$(cat <<'EOF'\n## Shrnutí\nIt's done\nEOF\n)"
+g03	R	ask	gh pr edit 17 --body-file b.md
+g04	R	ask	gh issue comment 5 --body x
+g05	R	deny	/opt/homebrew/bin/gh pr create --title t --body-file b
+g06	R	deny	sh -c 'gh pr create --title t'
+g07	R	deny	gh pr merge 17 --squash
+g08	R	deny	gh repo edit --visibility private
+g09	R	deny	gh secret list
+g10	R	deny	gh workflow run ci.yml
+g11	R	deny	gh auth status -t
+g12	R	ask	gh api repos/o/r
+g12s	S	ask	gh api repos/o/r
+g12d	D	deny	gh api repos/o/r
+g13	R	deny	gh api -X DELETE repos/o/r
+g14	R	deny	gh api repos/o/r -XPOST
+g15	R	deny	gh api --method=PATCH x
+g16	R	deny	gh api graphql -f query='mutation{x}'
+g17	R	deny	gh api x --input f.json
+g18	R	deny	sh -c 'gh pr merge 1'
+g19	R	deny	gh pr close 17 --delete-branch
+g20	R	deny	gh pr close 17 -d
+g21	R	deny	gh pr comment 17 --delete-last
+g22	R	deny	gh pr create -R jiny/repo --title t --body-file b
+g23	R	deny	gh pr create --title t --body-file b && echo ok
+g24	S	-	gh status
+# jiný projekt (O) a linked worktree mimo hlavní kopii (V)
+o01	O	-	git push origin main
+o02	O	deny	git -C {MAIN} push origin feat/x
+o03	O	deny	gh pr merge 1 -R vlastnik/repo
+o04	O	-	gh pr merge 1
+o05	V	deny	git push origin feat/x
+# vstup hooku
+j01	J	exit2	{nejson
+j02	NC	exit2	x
+j03	T	-	git push
+j04	R	-	
+j05	X	-	git status
