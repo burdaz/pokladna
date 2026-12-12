@@ -36,6 +36,12 @@ Omezení:
 - **3c-3 (ověřovací mód v produkci):** brána B-2 blokuje i `overeni=true` v produkci (onboarding krok 6, `06` F-10). Nová otázka **O14** (kap. 9).
 - 3c navíc přidal `internal expect fun verzeProtokolu(odpoved): String?` (OkHttp `HTTP/1.1`, Darwin `null`); 3b ho nepoužívá. PG ani produkce nenabízejí h2 v ALPN (12. 12. 2026).
 
+### 0.0b Doplnění po review 3c (12. 12. 2026, bez změny rozhodnutí)
+
+- **Kritérium přijetí 3b:** `EetClient` smazán (oponent i bezpecak 3c: [STŘEDNÍ] – obchází bránu B-2, one-shot tělo i limit těla) + test 6.2/15 (kap. 7.2).
+- **iOS, HTTP výzva 401** (3c, schváleno autorem): `handleChallenge` výzvy ruší → `DarwinHttpRequestException` (`NSURLErrorCancelled` −999) → v 3b `SIT`, ne zrušení korutiny; Android 401 → `Telo(401)` → parser. Test 6.2/8 (iOS), mapování 7.2.
+- **CI (volitelné):** detekt `ForbiddenMethodCall` na `posliSoapNa` mimo `EetTransport.kt` a testy (kap. 8).
+
 ### 0.0 Verze 2.1 (cílené ověření oponentem, kolo 2)
 
 - **[KRITICKÉ] k2-1:** `CancellationException` je podtřída `IllegalStateException` → ve výměně se chytá **první** (`ensureActive()`, jinak `SIT`); ISE se nepropouští (→ `SIT`), bránu B-2 hlídá konstruktor (kap. 3.2, O-9, 7.2, test 6.2/8).
@@ -519,7 +525,8 @@ v = Klasifikace.vyhodnot(o.result, zprava.uuidZpravy, prostrediDb)          // 1
    - zbloudilá `CancellationException` při aktivní korutině → `SIT` a **volající scope je po návratu aktivní** (`isActive`);
    - `IOException(<text požadavku>)` → `popis` neobsahuje `eic_popl` ani `celk_trzba` (B7);
    - `IllegalArgumentException` z `vymena` → propadne, ne `SIT`;
-   - `IllegalStateException("closed")` z `vymena` při aktivní korutině → `SIT`, volající scope aktivní (pořadí `catch`, O-9).
+   - `IllegalStateException("closed")` z `vymena` při aktivní korutině → `SIT`, volající scope aktivní (pořadí `catch`, O-9);
+   - **iOS (`iosTest`):** `DarwinHttpRequestException(NSError(NSURLErrorDomain, −999))` z `vymena` (zrušená HTTP výzva 401, 3c `handleChallenge`) při aktivní korutině → `SIT` (ne zrušení), volající scope aktivní, `popis` = doména + kód [ověřit veřejný konstruktor; jinak ručně proti mocku 401 s výzvou].
 9. **`SurovaOdpoved`:**
    - `PrilisVelke` → `TELO_PRILIS_VELKE` se statusem;
    - `NeplatneKodovani` → `NENI_XML`;
@@ -585,9 +592,13 @@ Interní konstruktor s klientem z produkční konfigurace OkHttp (`eetOkHttp()` 
 | `NeplatneKodovani` | `Nedoruceno(NENI_XML, status, Ocisteni.id(txId))` |
 | výjimka (kromě IAE; i ISE a zbloudilá CE při aktivní korutině) | `Nedoruceno(SIT)` |
 | `IllegalStateException` (brána B-2) z `posliSoap` | nenastane: odesílač `PRODUKCE` nevznikne (konstruktor/factory) a `odesli` ověří bránu před `try` → ISE propadne, nikdy `SIT` (v2.2, 3c-1) |
+| iOS: `DarwinHttpRequestException` −999 (`NSURLErrorCancelled`, 3c zrušila HTTP výzvu 401 v `handleChallenge`) | výjimka enginu → `Nedoruceno(SIT)`; **nezaměnit za zrušení korutiny** (propouští se jen `CancellationException` při neaktivní korutině) |
+| Android: HTTP 401 | `Telo(401)` → parser (jako ostatní stavy) |
 | `null` bez hotové odpovědi | `Nedoruceno(TIMEOUT)` |
 
-`verze` 3b zatím nepoužívá.
+`verze` 3b zatím nepoužívá. iOS 401 `Negotiate`: CFNetwork POST zopakuje bez dotazu delegáta – autor přijal jako známé riziko (3c).
+
+**Kritérium přijetí 3b** (review 3c, oponent + bezpecak [STŘEDNÍ]): `EetClient.kt` smazán, v `*Main` žádný výskyt `EetClient` (starý klient obchází bránu B-2, one-shot tělo i limit těla); test 6.2/15 (`PRODUKCE` odmítnuta při vytvoření) zelený.
 
 Od 3c (`19` v2) 3b použije:
 
@@ -657,7 +668,7 @@ Postup (dohoda s řídicí session): po schválení `20` autorem je přidá PR 2
 | `16` kap. 10 | E5 → „řeší `20`, PR 3b“ |
 | `01` kap. 2 | výklad limitu: 12 kB = [náš výklad] konzervativně 12 000 B celé obálky v UTF-8 (O9) |
 | `17` kap. 3, 4 | podpis není v mezní době; mezní doba 2–20 s; vnější zrušení nevede na výsledek; Data se před podpisem kontrolují, ale nemění |
-| `12` | PR 3b → `20`. **Brána ostrého provozu:** `OVERENI_PODPISU_ODPOVEDI = true` až po fázi 5 (O13). **Brána prvního releasu:** diagnostika jen v `debug` (v release jen `overeni=true`), heslo `.p12` nikdy do logu. **CI:** grep na `addInterceptor`/`CLEARTEXT` v `*Main` (B14); pojistka (detekt/Gradle) proti závislosti `ktor-client-logging` (B4) |
+| `12` | PR 3b → `20`. **Brána ostrého provozu:** `OVERENI_PODPISU_ODPOVEDI = true` až po fázi 5 (O13). **Brána prvního releasu:** diagnostika jen v `debug` (v release jen `overeni=true`), heslo `.p12` nikdy do logu. **CI:** grep na `addInterceptor`/`CLEARTEXT` v `*Main` (B14); pojistka (detekt/Gradle) proti závislosti `ktor-client-logging` (B4); volitelně detekt `ForbiddenMethodCall` na `posliSoapNa` mimo `EetTransport.kt` a testy (návrh 3c) |
 | `00` | řádek `20-navrh-eet-odesilani.md` |
 | `CLAUDE.md` (Moduly) | `EetClient` → `EetOdesilac` (po merge, dokumentarista) |
 | `18` kap. 8 | odkaz na `20` |
