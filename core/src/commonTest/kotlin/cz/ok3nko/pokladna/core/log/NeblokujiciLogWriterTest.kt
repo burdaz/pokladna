@@ -7,6 +7,9 @@ import co.touchlab.kermit.LogWriter
 import co.touchlab.kermit.Severity
 import co.touchlab.kermit.TestLogWriter
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlin.concurrent.atomics.AtomicInt
@@ -91,6 +94,49 @@ class NeblokujiciLogWriterTest {
             cekej { dorucene.logs.any { it.message.endsWith("po uvolnění") } }
             val zpravy = dorucene.logs.map { it.message.substringAfter("Z ") }
             assertEquals(listOf("Info: první", "Info: z0", "Info: z1", "Warn: (Log) zahozeno 8 zpráv logu (plná fronta)", "Info: po uvolnění"), zpravy)
+        } finally {
+            cil.uvolni.complete(Unit)
+            w.zavri()
+        }
+    }
+
+    @Test
+    fun soubeznyLogNicNezapocitaDvakrat() = runTest {
+        val cil = BlokujiciWriter()
+        val dorucene = TestLogWriter(Severity.Verbose)
+        val prvniBlokuje = object : LogWriter() {
+            override fun log(severity: Severity, message: String, tag: String, throwable: Throwable?) {
+                if (message.endsWith("první")) cil.log(severity, message, tag, throwable)
+                dorucene.log(severity, message, tag, throwable)
+            }
+        }
+        val w = NeblokujiciLogWriter(prvniBlokuje, TestHodiny(), kapacita = 4)
+        try {
+            w.log(Severity.Info, "první", "", null)
+            cekej { cil.volani.load() == 1 }
+            val vlaken = 4
+            val naVlakno = 500
+            coroutineScope {
+                repeat(vlaken) { v ->
+                    launch(Dispatchers.Default) {
+                        repeat(naVlakno) { i ->
+                            w.log(Severity.Info, "v$v-$i", "", null)
+                            // občas uvolnit místo, ať se značky střídají se zprávami
+                            if (i == naVlakno / 2 && v == 0) cil.uvolni.complete(Unit)
+                        }
+                    }
+                }
+            }
+            cil.uvolni.complete(Unit)
+            // poslední zpráva po vyprázdnění fronty odnese i zbylý čítač
+            cekej { dorucene.logs.size >= 2 && !w.frontaMaZpravy() }
+            w.log(Severity.Info, "konec", "", null)
+            cekej { dorucene.logs.any { it.message.endsWith("konec") } }
+            val zpravy = dorucene.logs.map { it.message }
+            val doruceno = zpravy.count { Regex("Info: v\\d+-\\d+$").containsMatchIn(it) }
+            val nahlaseno = zpravy.sumOf { Regex("zahozeno (\\d+) zpráv").find(it)?.groupValues?.get(1)?.toLong() ?: 0L }
+            assertEquals((vlaken * naVlakno).toLong(), doruceno + nahlaseno, "doručeno $doruceno, nahlášeno $nahlaseno")
+            assertEquals(w.zahozeneZpravy, nahlaseno)
         } finally {
             cil.uvolni.complete(Unit)
             w.zavri()

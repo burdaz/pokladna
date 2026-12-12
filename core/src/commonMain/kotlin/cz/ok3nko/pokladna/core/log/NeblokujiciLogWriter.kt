@@ -33,6 +33,10 @@ import kotlin.time.Clock
  *
  * Log je best-effort: při ukončení procesu se ztratí obsah obou front (≤ [kapacita] + 64 zpráv);
  * pravdou jsou data v DB.
+ *
+ * Známé omezení kermit-io 2.2.1: při `IOException` (zamčené zařízení, plný disk, chybějící adresář)
+ * a při chybě rotace píše `println`/`printStackTrace` na standardní výstup – v release tak do Logcatu
+ * (Android) / stderr (iOS) jde text výjimky s cestou k souboru logu. Obsah zpráv logu se tam nedostane.
  */
 internal class NeblokujiciLogWriter(
     private val cil: LogWriter,
@@ -60,10 +64,11 @@ internal class NeblokujiciLogWriter(
     override fun log(severity: Severity, message: String, tag: String, throwable: Throwable?) {
         val ted = hodiny.now().toEpochMilliseconds()
         // značka o zahozených zprávách jde do fronty na místo mezery, jakmile je ve frontě místo
-        val cekajici = zahozenoOdHlaseni.load()
+        // (exchange + vrácení při neúspěchu: dvě vlákna nikdy nenahlásí tytéž zahozené zprávy)
+        val cekajici = zahozenoOdHlaseni.exchange(0)
         if (cekajici > 0) {
             val znacka = radek(ted, Severity.Warn, Tagy.LOG, "zahozeno $cekajici zpráv logu (plná fronta)")
-            if (fronta.trySend(Zaznam(Severity.Warn, znacka)).isSuccess) zahozenoOdHlaseni.fetchAndAdd(-cekajici)
+            if (fronta.trySend(Zaznam(Severity.Warn, znacka)).isFailure) zahozenoOdHlaseni.fetchAndAdd(cekajici)
         }
         val text = if (throwable == null) message else "$message\n${throwable::class.simpleName}"
         if (fronta.trySend(Zaznam(severity, radek(ted, severity, tag, text))).isFailure) {
@@ -71,6 +76,9 @@ internal class NeblokujiciLogWriter(
             zahozenoCelkem.fetchAndIncrement()
         }
     }
+
+    /** Ve frontě čekají zprávy (testy). */
+    internal fun frontaMaZpravy(): Boolean = !fronta.isEmpty
 
     /** Ukončí předávání (testy). Zprávy ve frontě se ještě předají; vlákno skončí po nich. */
     fun zavri() {
