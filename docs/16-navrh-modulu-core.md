@@ -251,7 +251,7 @@ API je dostupné až po posledním kroku (K3). Kroky:
    I/O chyby (`SQLITE_IOERR*`, `SQLITE_CANTOPEN`, `SQLITE_PERM`, `SQLITE_AUTH`, `EPERM`) vedou na iOS na `NedostupnaDoOdemceni`, jinde na `ChybaIo`. **Nikdy** se nic nepřejmenovává a nevrací se `Chybi`. BG task skončí, aplikace čeká na `protectedDataDidBecomeAvailable`.
 
    Android: aplikace není direct-boot aware, takže DB v úložišti chráněném heslem je dostupná po prvním odemčení.
-   **Předkontrola souborů (PR 1, společná pro všechny platformy, před otevřením, bez zápisu):** vadný stav je soubor chybějící nebo 0 B s existujícím žurnálem (`-wal`/`-journal`) > 0 B, soubor 1–99 B, neplatná hlavička SQLite, záporná nebo novější `user_version`. Nic se nepřejmenuje ani nezapíše; PR 2b výsledek mapuje na `OtevreniVysledek` (`Poskozena`, `NovejsiSchema`, `Chybi`).
+   **Předkontrola souborů (PR 1, společná pro všechny platformy, před otevřením, bez zápisu):** vadný stav je soubor chybějící nebo 0 B s `-wal` > 0 B (rollback `-journal` k prázdné DB nic nenese a vzniká běžně při založení), soubor 1–99 B, neplatná hlavička SQLite, záporná nebo novější `user_version`. Nic se nepřejmenuje ani nezapíše; PR 2b výsledek mapuje na `OtevreniVysledek` (`Poskozena`, `NovejsiSchema`, `Chybi`).
 2. **Poškození (K-1, N-3).** `Poskozena` vznikne jen ze tří příčin:
    - existuje příznak `pokladna-<prostredi>.poskozena` (soubor mimo DB) z minulého běhu;
    - otevření skončilo `SQLITE_CORRUPT`/`SQLITE_NOTADB`;
