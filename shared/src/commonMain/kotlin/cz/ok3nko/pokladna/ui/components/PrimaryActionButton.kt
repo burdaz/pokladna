@@ -20,10 +20,11 @@ fun PrimaryActionButton(
     Button(
         onClick = onClick,
         enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = PokladnaTheme.rozmery.hlavniAkceVyska),
     ) {
-        Text(text = text, style = MaterialTheme.typography.titleMedium)
+        Text(text = text, style = MaterialTheme.typography.labelLarge)
     }
 }
