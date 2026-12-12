@@ -80,4 +80,35 @@ class KlasifikacePodpisuTest {
         assertNull(eicFromSubject("CN=CZ١٢٣٤٥٦٧٨")) // arabsko-indické číslice
         assertEquals("CZ00000019", eicFromSubject("O=CZ1, CN=CZ00000019"))
     }
+
+    /** Hranice 8–10 číslic a celé tokeny (doplněk testera). */
+    @Test
+    fun eicZeSubjektuHraniceATokeny() {
+        assertEquals("CZ683555118", eicFromSubject("CN=CZ683555118")) // 9 číslic
+        assertEquals("CZ12345678", eicFromSubject("CN=CZ12345678,O=x")) // 8 číslic, hned oddělovač
+        assertNull(eicFromSubject("CN=1CZ00000019")) // začíná uprostřed čísla
+        assertNull(eicFromSubject("CN=ČCZ00000019")) // začíná uprostřed slova (ne-ASCII písmeno)
+        assertNull(eicFromSubject("CN=cz00000019")) // jen velké CZ
+        assertNull(eicFromSubject("CN=CZ 00000019"))
+        assertNull(eicFromSubject(""))
+        // první platný token vyhrává, neplatné předchozí (11 číslic, uprostřed slova) se přeskočí
+        assertEquals("CZ683555118", eicFromSubject("OU=CZ12345678901, O=ACZ00000019, CN=CZ683555118, SN=CZ00000019"))
+    }
+
+    @Test
+    fun androidKlicChybiMaPrednostPredDocasnym() {
+        // klicNenalezen přebije i transient na 33+ (docs/20 kap. 3.3: pořadí pravidel)
+        assertEquals(KLIC_CHYBI, KlasifikacePodpisu.android(33, fakta(transient = true), klicNenalezen = true))
+        // hranice 32/33 i pro nulová fakta a staré API
+        assertEquals(PODPIS, KlasifikacePodpisu.android(32, null, false))
+    }
+
+    @Test
+    fun iosJenPresneKody() {
+        assertEquals(PODPIS, KlasifikacePodpisu.ios(25308, null)) // kladná varianta není errSecInteractionNotAllowed
+        assertEquals(PODPIS, KlasifikacePodpisu.ios(-25309, null))
+        assertEquals(PODPIS, KlasifikacePodpisu.ios(-25301, null))
+        assertEquals(KLIC_CHYBI, KlasifikacePodpisu.ios(-25300, false))
+        assertEquals(PODPIS, KlasifikacePodpisu.ios(null, false))
+    }
 }
