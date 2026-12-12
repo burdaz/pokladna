@@ -1,0 +1,129 @@
+package cz.ok3nko.eet
+
+import cz.ok3nko.eet.xml.Ocisteni
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Očištění textů ze sítě – docs/18, kap. 3.6. */
+class OcisteniTest {
+
+    private fun t(s: String, limit: Int = 300) = Ocisteni.text(s, limit)
+
+    @Test
+    fun limity() {
+        assertEquals(300, Ocisteni.LIMIT_TEXT)
+        assertEquals(100, Ocisteni.LIMIT_FAULTCODE)
+        assertEquals(200, Ocisteni.LIMIT_POPIS)
+        assertEquals(64, Ocisteni.LIMIT_ID)
+    }
+
+    @Test
+    fun ridiciZnakyNahradiMezerou() {
+        // C0, DEL, C1 – hranice rozsahů
+        for (k in (0x00..0x1F) + 0x7F + (0x80..0x9F)) {
+            assertEquals("a b", t("a" + k.toChar() + "b"), "U+${k.toString(16)}")
+        }
+        // těsně za hranicemi zůstává (0x7E, NBSP 0xA0, 0xA1)
+        assertEquals("a~b", t("a~b"))
+        assertEquals("a b", t("a b"))
+        assertEquals("a¡b", t("a¡b"))
+    }
+
+    @Test
+    fun bidiAFormatovaciZnaky() {
+        val nahradit = (0x200B..0x200F) + (0x202A..0x202E) + (0x2066..0x2069) + 0x2028 + 0x2029 + 0xFEFF
+        for (k in nahradit) assertEquals("a b", t("a" + k.toChar() + "b"), "U+${k.toString(16)}")
+        // sousední znaky mimo rozsahy zůstávají
+        for (k in listOf(0x200A, 0x2010, 0x202F, 0x2065, 0x206A, 0x2027, 0xFEFE, 0xFF00)) {
+            assertEquals("a${k.toChar()}b", t("a" + k.toChar() + "b"), "U+${k.toString(16)}")
+        }
+    }
+
+    @Test
+    fun surrogaty() {
+        val emoji = "😀"
+        assertEquals("a${emoji}b", t("a${emoji}b"))
+        assertEquals("a b", t("a\uD800b"))         // osamocený vysoký
+        assertEquals("a b", t("a\uDC00b"))         // osamocený nízký
+        assertEquals("a", t("a\uD800"))            // vysoký na konci
+        assertEquals("a b", t("a\uDE00\uD83Db"))  // obrácené pořadí = dva osamocené
+        assertEquals(emoji, t("\uD800$emoji"))     // osamocený před párem
+        // výsledek nikdy neobsahuje osamocený surrogát
+        val vstup = "\uD800x\uDC00😀\uD83D"
+        val vysledek = t(vstup)
+        var i = 0
+        while (i < vysledek.length) {
+            val c = vysledek[i]
+            if (c.isHighSurrogate()) {
+                assertTrue(i + 1 < vysledek.length && vysledek[i + 1].isLowSurrogate(), vysledek)
+                i += 2
+            } else {
+                assertTrue(!c.isSurrogate(), vysledek)
+                i++
+            }
+        }
+    }
+
+    @Test
+    fun slouceniAOrez() {
+        assertEquals("a b c", t("  a \t\r\n b\u0000\u0001c  "))
+        assertEquals("", t(" \n\t‮﻿ "))
+        assertEquals("", t(""))
+        // jen ASCII mezera a nahrazené znaky se slučují; NBSP zůstává obsahem
+        assertEquals("a   b", t("a   b"))
+    }
+
+    @Test
+    fun zkraceniPoKodovychBodech() {
+        val emoji = "😀"
+        // 3 kódové body = 6 UTF-16 jednotek
+        assertEquals(emoji.repeat(3), t(emoji.repeat(10), 3))
+        assertEquals("ab$emoji", t("ab$emoji$emoji", 3))
+        assertEquals("ab", t("ab$emoji", 2))
+        // přesně na limitu se nic neztratí
+        assertEquals("x".repeat(300), t("x".repeat(300)))
+        assertEquals("x".repeat(300), t("x".repeat(301)))
+        // řídicí znaky a mezery na začátku se do limitu nepočítají
+        assertEquals("abc", t("\u0001\u0002   abcdef", 3))
+        // dlouhý vstup ze samých řídicích znaků → prázdný výsledek, lineárně
+        assertEquals("", t("\u0001".repeat(1_000_000), 300))
+        // výstup nikdy nepřekročí limit kódových bodů
+        for (limit in listOf(1, 2, 63, 64, 100, 200, 300)) {
+            val r = t("a b‮c$emoji ".repeat(200), limit)
+            var body = 0
+            var i = 0
+            while (i < r.length) {
+                i += if (r[i].isHighSurrogate()) 2 else 1
+                body++
+            }
+            assertTrue(body <= limit, "limit $limit: $body")
+        }
+    }
+
+    @Test
+    fun jenAscii() {
+        fun a(s: String) = Ocisteni.text(s, 64, jenAscii = true)
+        assertEquals("abc", a("aéb😀c"))
+        assertEquals("a b", a("a\u0085b"))                // C1 → mezera, ne zahození
+        assertEquals("a b", a("a‮b"))                // bidi → mezera
+        assertEquals("ab", a("a b"))                 // NBSP (mimo ASCII) se zahodí
+        assertEquals("a b", a("a\uD800b"))               // osamocený surrogát → mezera
+        assertEquals("!~", a(" !~"))
+        assertTrue(a((0..0xFFFF).joinToString("") { it.toChar().toString() }).all { it.code in 0x20..0x7E })
+        assertEquals(64, a("x".repeat(100)).length)
+        // zahozené znaky se do limitu nepočítají
+        assertEquals("x".repeat(64), a("é".repeat(100) + "x".repeat(100)))
+    }
+
+    @Test
+    fun id() {
+        assertNull(Ocisteni.id(null))
+        assertNull(Ocisteni.id(""))
+        assertNull(Ocisteni.id("  \r\n"))
+        assertNull(Ocisteni.id("éé‮"))
+        assertEquals("abc", Ocisteni.id(" abc "))
+        assertEquals(64, Ocisteni.id("a".repeat(65))!!.length)
+    }
+}
