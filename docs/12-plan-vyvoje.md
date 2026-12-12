@@ -9,12 +9,12 @@ Postup po fázích. Fáze se nepřeskakují: další stavíme až na ověřeném
 - [x] SECURITY.md, CONTRIBUTING.md, PRIVACY.md, šablony issue/PR, upozornění v README, pre-commit hook, Renovate, `permissions` v CI (11. 12. 2026)
 - [x] `.claude/settings.json` vytvořit ručně podle `14`, `git config core.hooksPath tools/git-hooks` (11. 12. 2026)
 - [x] Před prvním pushem: `git status` bez `docs/zdroje/` a `.p12` (11. 12. 2026, ověřen strom `chore/bootstrap`)
-- [ ] GitHub podle checklistu v `14` (repozitář už je veřejný): push protection, private vulnerability reporting, ruleset pro `main`, Actions, Renovate, milníky a štítky
+- [x] GitHub podle checklistu v `14` (repozitář už je veřejný): push protection, private vulnerability reporting, ruleset pro `main`, Actions, Renovate, milníky a štítky (12. 12. 2026; Wiki ponechána pro uživatelskou dokumentaci)
 - [x] Gradle wrapper 9.6.1 v repu (`CLAUDE.md`, Příkazy) (11. 12. 2026, jar ověřen proti oficiálnímu SHA-256)
 - [x] `./gradlew :eet:jvmTest` zelené (oprava chyb kompilace) (11. 12. 2026, kompilace bez chyb, 17 testů + 2 PlaygroundIT přeskočené bez `EET_PLAYGROUND=1`)
 - [x] `./gradlew :eet:iosSimulatorArm64Test` zelené (12. 12. 2026, CI job `ios` na PR `fix/platformy`; lokálně čeká na runtime simulátoru)
 - [x] `PlaygroundIT` z Macu: ostrý mód → POK `-ff`, opakování → POK, ověřovací mód → chyba 0 (11. 12. 2026 23:56: oba pokusy POK `…-ff`, opakování s novým UUID a `prvni_zaslani=false` dostalo nový POK; ověřovací mód `OverenoOk`; odezva 290 / 43 / 31 ms. Assertem test hlídá jen `-ff` a `test` u 1. pokusu, zbytek je z výpisu)
-- [ ] `:androidApp:assembleDebug` + Xcode build, CI zelené – Android hotový (12. 12. 2026, `fix/platformy`: náhrada `Bluetooth.availability`, Kable 0.46.0, FileKit 0.15.0); Xcode build pro simulátor prošel lokálně (Xcode 27.2) po vynechání `x86_64` v `Config.xcconfig`; zbývá zelené CI na PR
+- [x] `:androidApp:assembleDebug` + Xcode build, CI zelené (12. 12. 2026, PR #3 `fix/platformy`: náhrada `Bluetooth.availability`, Kable 0.46.0, FileKit 0.15.0, bez `x86_64` pro simulátor; CI `jvm-android` i `ios` zelené)
 - [ ] Ověřovací prototypy S1–S5 z `09` na **Androidu**: import `.p12`, golden podpis, playground, BLE tisk
 - [ ] Totéž na **iPhonu**
 - [ ] Výsledky zapsat do `09` a `10` (tabulka tiskáren)
