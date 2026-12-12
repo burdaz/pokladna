@@ -1,28 +1,37 @@
 #!/usr/bin/env bash
 # Kontrola SQL (docs/16 kap. 4.2; návrh PR 2 kap. 9): žádné konfliktní klauzule (REPLACE, IGNORE …),
 # nebezpečná pragmata ani DROP TABLE/TRIGGER v produkčních *.kt, *.sq, *.sqm (testy vynechané).
-# Vzory Z1–Z11 a výjimky jsou v kontrola-sql.pl. Kompatibilní s bash 3.2 (macOS) a BSD xargs.
+# Vzory Z1–Z11 a výjimky jsou v kontrola-sql.pl. Kompatibilní s bash 3.2 (macOS) i Linuxem.
+# Exit: 0 = v pořádku, 1 = porušení, 2 = chyba (git, nečitelný soubor, žádné soubory).
 #
 # Použití:
 #   tools/ci/kontrola-sql.sh             # kontrola sledovaných souborů (git ls-files)
 #   tools/ci/kontrola-sql.sh --samotest  # ověří, že vzory chytají porušení a nehlásí povolené tvary
 set -euo pipefail
-cd "$(git rev-parse --show-toplevel)"
+if ! top=$(git rev-parse --show-toplevel 2>/dev/null) || [ -z "$top" ]; then
+  echo "kontrola-sql: není git repozitář (git rev-parse selhal)" >&2
+  exit 2
+fi
+cd "$top" || exit 2
 pl=tools/ci/kontrola-sql.pl
 
 if [ "${1:-}" != "--samotest" ]; then
   ps=( '*.kt' '*.sq' '*.sqm' ':(exclude,glob)**/src/*Test/**' )
-  n=$(git ls-files -z -- "${ps[@]}" | tr -cd '\0' | wc -c | tr -d ' ')
-  [ "$n" -gt 0 ] || { echo "kontrola-sql: žádné soubory"; exit 2; }
-  # -z: názvy s diakritikou bez quotování; xargs vrací 123/124/125 při chybě → převést na 1/2
+  seznam=$(mktemp)
+  trap 'rm -f "$seznam"' EXIT
+  # -z: názvy s diakritikou bez quotování; seznam jde perlu přes stdin (jeden proces, bez xargs:
+  # BSD a GNU xargs vracejí různé kódy a chybu čtení by nešlo odlišit od porušení)
+  git ls-files -z -- "${ps[@]}" > "$seznam" || { echo "kontrola-sql: git ls-files selhal" >&2; exit 2; }
+  n=$(tr -cd '\0' < "$seznam" | wc -c | tr -d ' ')
+  [ "$n" -gt 0 ] || { echo "kontrola-sql: žádné soubory" >&2; exit 2; }
   set +e
-  git ls-files -z -- "${ps[@]}" | xargs -0 perl "$pl"
+  perl "$pl" --stdin0 < "$seznam"
   rc=$?
   set -e
   case $rc in
     0) echo "kontrola-sql: OK ($n souborů)"; exit 0 ;;
-    123) exit 1 ;;   # některé volání perl skončilo nenulově (porušení)
-    *) echo "kontrola-sql: chyba ($rc)"; exit 2 ;;
+    1) exit 1 ;;
+    *) echo "kontrola-sql: chyba ($rc)" >&2; exit 2 ;;
   esac
 fi
 
@@ -123,14 +132,38 @@ ocekavej 1 "Z11 DROP TABLE přes konec řádku" "$(vzorek A.sq 'DROP
 ocekavej 1 "více porušení v jednom souboru" "$(vzorek A.sq 'x: REPLACE INTO t VALUES (1);
 y: DELETE FROM t; DROP TRIGGER t;')"
 
+# Obchvaty z review testera (musí hlásit)
+ocekavej 1 "kód za blokovým komentářem .kt" "$(vzorek A.kt '/* x */ val s = "INSERT OR REPLACE INTO t"')"
+ocekavej 1 "kód za KDoc na témž řádku .kt" "$(vzorek A.kt '/** doc */ fun f() = d.execute("REPLACE INTO t VALUES (1)")')"
+ocekavej 1 "kód za vnořeným komentářem .kt" "$(vzorek A.kt '/* a /* b */ c */ val s = "UPDATE OR IGNORE t SET a = 1"')"
+ocekavej 1 "trimMargin |REPLACE u UPDATE OR" "$(vzorek A.kt 'val s = """UPDATE OR
+    |REPLACE t SET a = 1""".trimMargin()')"
+ocekavej 1 "trimMargin |INTO u REPLACE"  "$(vzorek A.kt 'val s = """REPLACE
+    |INTO t VALUES (1)""".trimMargin()')"
+ocekavej 1 "SQL komentář v řetězci .kt"  "$(vzorek A.kt 'val s = "INSERT OR/**/REPLACE INTO t"')"
+ocekavej 1 "Z9 PRAGMA foreign_keys(0)"  "$(vzorek A.kt 'd.execute("PRAGMA foreign_keys(0)")')"
+ocekavej 1 "Z9 PRAGMA recursive_triggers (0)" "$(vzorek A.sq 'x: PRAGMA recursive_triggers (0);')"
+ocekavej 1 "\"--\" v .sq neskryje zbytek řádku" "$(vzorek A.sq 'x: SELECT "--" FROM t; INSERT OR REPLACE INTO t VALUES (1);')"
+ocekavej 1 "\"/*\" v .sq neskryje další řádky" "$(vzorek A.sq 'x: SELECT "/*" FROM t;
+y: INSERT OR REPLACE INTO t VALUES (1);
+z: SELECT "*/" FROM t;')"
+ocekavej 1 "Z8 zápis v PragmyDb.kt ="   "$(vzorek PragmyDb.kt 'd.execute("PRAGMA ignore_check_constraints = 1")')"
+ocekavej 1 "Z8 zápis v PragmyDb.kt ()"  "$(vzorek PragmyDb.kt 'd.execute("PRAGMA ignore_check_constraints(1)")')"
+ocekavej 1 "Z8 spojení v PragmyDb.kt"   "$(vzorek PragmyDb.kt 'val s = "PRAGMA ignore_check_constraints" + " = 1"')"
+ocekavej 1 "řetězec s // před porušením .kt" "$(vzorek A.kt 'val u = "http://x"; val s = "INSERT OR REPLACE INTO t"')"
+ocekavej 1 "znak apostrofu před porušením .kt" "$(vzorek A.kt "val c = '\"'; val s = \"INSERT OR REPLACE INTO t\"")"
+
 # Nesmí hlásit (exit 0)
+ocekavej 0 "komentář za kódem .kt"       "$(vzorek A.kt 'val s = 1 // INSERT OR REPLACE')"
+ocekavej 0 "blokový komentář uprostřed .kt" "$(vzorek A.kt 'val s = /* DROP TABLE x */ 1')"
+ocekavej 0 "PRAGMA foreign_key_list(t)"   "$(vzorek A.kt 'd.execute("PRAGMA foreign_key_list(t)")')"
 ocekavej 0 "funkce replace() v .sq"      "$(vzorek A.sq "x: SELECT replace(a, 'x', 'y') FROM t;")"
 ocekavej 0 "OR replace(…) ve výrazu"     "$(vzorek A.sq 'x: SELECT 1 FROM t WHERE x OR replace(a, b, c) = 1;')"
 ocekavej 0 "String.replace v .kt"        "$(vzorek A.kt 'val s = "a".replace("b", "c")')"
 ocekavej 0 "celořádkový komentář .sq"    "$(vzorek A.sq '-- žádné OR REPLACE')"
 ocekavej 0 "blokový komentář .sq"        "$(vzorek A.sq '/* INSERT OR REPLACE */ x: SELECT 1;')"
 ocekavej 0 "celořádkový komentář .kt"    "$(vzorek A.kt '// OR REPLACE zakázáno')"
-ocekavej 0 "KDoc řádek .kt"              "$(vzorek A.kt ' * nikdy INSERT OR REPLACE')"
+ocekavej 0 "KDoc řádek .kt"              "$(vzorek A.kt '/** nikdy INSERT OR REPLACE */')"
 ocekavej 0 "řetězec v .sq s -- uvnitř"   "$(vzorek A.sq "x: SELECT '--' || a FROM t;")"
 ocekavej 0 "upsert v Konfigurace.sq"     "$(vzorek Konfigurace.sq 'x: INSERT INTO t (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v;')"
 ocekavej 0 "ignore_check_constraints v PragmyDb.kt" "$(vzorek PragmyDb.kt '"ignore_check_constraints" to "0",')"
@@ -171,8 +204,8 @@ fi
 ocekavej 2 "neexistující soubor" "$tmp/neexistuje.sq"
 
 # Hlavní režim (V3) v dočasném git repu: git ls-files -z, diakritika v cestě, vynechání testů,
-# repo bez souborů. Porušení se ověřuje jako „nenulový kód“: BSD xargs (macOS) vrací při chybě
-# volání 1 místo 123 (GNU), skript pak hlásí „chyba (1)“ s kódem 2 – kontrola i tak selže.
+# repo bez souborů. Kódy jsou na macOS i Linuxu stejné (perl čte seznam ze stdin, bez xargs):
+# porušení = 1, chyba (nečitelný soubor, žádné soubory, mimo git) = 2.
 repo="$tmp/repo"
 mkdir -p "$repo/tools/ci" "$repo/core/src/commonMain/sqldelight/ř" "$repo/core/src/commonTest/kotlin" "$repo/core/src/jvmTest/kotlin"
 cp tools/ci/kontrola-sql.sh "$pl" "$repo/tools/ci/"
@@ -201,13 +234,35 @@ git -C "$repo" add core/src/commonMain/sqldelight/ř/ok.sq core/src/commonTest c
 hlavni 0 "porušení jen v src/*Test a v nesledovaném souboru"
 printf 'x: INSERT OR REPLACE INTO t VALUES (1);\n' > "$repo/core/src/commonMain/sqldelight/ř/příklad.sq"
 git -C "$repo" add "core/src/commonMain/sqldelight/ř/příklad.sq"
-hlavni nenula "porušení ve sledovaném souboru s diakritikou v cestě"
+hlavni 1 "porušení ve sledovaném souboru s diakritikou v cestě"
 git -C "$repo" rm -q --cached "core/src/commonMain/sqldelight/ř/příklad.sq"
 hlavni 0 "po odebrání porušení"
 if [ "$(id -u)" -ne 0 ]; then
   chmod 000 "$repo/core/src/commonMain/sqldelight/ř/ok.sq"
-  hlavni nenula "nečitelný sledovaný soubor"
+  hlavni 2 "nečitelný sledovaný soubor"
   chmod 644 "$repo/core/src/commonMain/sqldelight/ř/ok.sq"
+fi
+
+# nečitelný soubor a porušení v jiném souboru současně → 2 (chyba má přednost, nikdy tiché přeskočení)
+if [ "$(id -u)" -ne 0 ]; then
+  git -C "$repo" add "core/src/commonMain/sqldelight/ř/nesledovany.sq"
+  chmod 000 "$repo/core/src/commonMain/sqldelight/ř/ok.sq"
+  hlavni 2 "nečitelný soubor vedle porušení"
+  chmod 644 "$repo/core/src/commonMain/sqldelight/ř/ok.sq"
+  git -C "$repo" rm -q --cached "core/src/commonMain/sqldelight/ř/nesledovany.sq"
+fi
+
+# mimo git repozitář → 2 (dříve `cd ""` při selhání gitu)
+mimo="$tmp/mimo-git"
+mkdir -p "$mimo/tools/ci"
+cp tools/ci/kontrola-sql.sh "$pl" "$mimo/tools/ci/"
+set +e
+(cd "$mimo" && env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE GIT_CEILING_DIRECTORIES="$tmp" tools/ci/kontrola-sql.sh) >/dev/null 2>&1
+rc=$?
+set -e
+if [ "$rc" -ne 2 ]; then
+  echo "samotest SELHAL: mimo git repozitář (čekáno 2, bylo $rc)"
+  selhalo=$((selhalo + 1))
 fi
 
 if [ "$selhalo" -gt 0 ]; then
