@@ -6,3 +6,9 @@ APP_NAME=Pokladna
 // KMP sestavuje jen iosSimulatorArm64 (Apple Silicon); generický cíl simulátoru by chtěl i x86_64
 // a krok embedAndSignAppleFrameworkForXcode by selhal („Unknown iOS simulator arch: 'x86_64'“).
 EXCLUDED_ARCHS[sdk=iphonesimulator*] = x86_64
+
+// Verze aplikace (docs/21): jediný zdroj je version.properties v kořeni (MARKETING_VERSION=X.Y.Z).
+// CFBundleVersion = MARKETING_VERSION (každý upload do TestFlight = nový PATCH). Pole Version/Build
+// v Xcode nevyplňovat – zapsalo by se do project.pbxproj a přebilo tuto hodnotu (hlídá check-version.sh).
+#include "../../version.properties"
+CURRENT_PROJECT_VERSION = $(MARKETING_VERSION)
