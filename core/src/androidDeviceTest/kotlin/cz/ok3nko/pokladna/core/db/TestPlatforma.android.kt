@@ -13,6 +13,8 @@ internal actual fun testovaciPlatforma(): TestPlatforma = object : TestPlatforma
 
     override val nazev = "Android API ${android.os.Build.VERSION.SDK_INT} (${android.os.Build.MODEL})"
 
+    override val frameworkoveTabulky = setOf("android_metadata")
+
     override fun novyAdresar(): String {
         val dir = File(context.noBackupFilesDir, "core-test-" + UUID.randomUUID())
         check(dir.mkdirs())

@@ -50,7 +50,14 @@ class PoskozenaDbTest {
         nove.forEach { assertEquals(0, platforma.cti(cesta(adresar, it)).size, "$it není prázdný") }
     }
 
-    /** 16: platná hlavička, poškozená stránka tabulky db_info. */
+    /**
+     * 16: platná hlavička, poškozená stránka tabulky db_info.
+     *
+     * Android (S7, API 31 a 35): framework otevíral spojení s výchozím `journal_mode=TRUNCATE`
+     * a v `onConfigure` přepínal zpět na WAL – dva zápisy hlavičky (čítač změn +2). Řeší to
+     * `setWriteAheadLoggingEnabled(true)` před otevřením v `AndroidDriverFactory`; test proto
+     * zůstává přísný (soubor bajtově shodný). `android_metadata` se při stejném locale nepřepisuje.
+     */
     @Test
     fun poskozenaStrankaTabulkyZustane() = vAdresari { adresar ->
         val rootpage = vytvorDb(adresar) { d ->

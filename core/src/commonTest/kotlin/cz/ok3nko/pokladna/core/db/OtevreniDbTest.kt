@@ -107,17 +107,17 @@ class OtevreniDbTest {
         ocekavejChybu("umele selhani zalozeni") { otevriDb(f, p.soubor, selhavajici) }
         assertTrue(selhavajici.zalozVolano >= 1, "zaloz se nevolalo") // Android 2× (O5)
 
-        var objektu = -1L
+        var objekty: List<String>? = null
         var verzePredZalozenim = -1L
         val zaznamova = object : CitaciSprava(ZalozeniDb(p)) {
             override fun zaloz(driver: SqlDriver) {
-                objektu = driver.dotazLong("SELECT count(*) FROM sqlite_master")!!
+                objekty = objektySchematu(driver)
                 verzePredZalozenim = driver.userVersion()
                 super.zaloz(driver)
             }
         }
         otevriDb(f, p.soubor, zaznamova).pouzij { d ->
-            assertEquals(0L, objektu)
+            assertEquals(emptyList(), objekty)
             assertEquals(0L, verzePredZalozenim)
             assertEquals(1, zaznamova.zalozVolano)
             assertEquals(p.instalace, d.dbInfo().instalace)

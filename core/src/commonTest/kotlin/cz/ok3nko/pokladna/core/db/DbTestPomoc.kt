@@ -42,6 +42,22 @@ internal fun SqlDriver.dotazString(sql: String): String? =
 internal fun SqlDriver.dotazLong(sql: String): Long? =
     executeQuery(null, sql, { c -> QueryResult.Value(if (c.next().value) c.getLong(0) else null) }, 0).value
 
+/**
+ * Objekty schématu (`typ:název`) ze `sqlite_master` bez tabulek platformy
+ * ([TestPlatforma.frameworkoveTabulky]); jediné místo pro testy `sqlite_master` (i PR 2).
+ */
+internal fun objektySchematu(d: SqlDriver): List<String> = d.executeQuery(
+    null,
+    "SELECT type, name FROM sqlite_master ORDER BY type, name",
+    { c ->
+        val v = mutableListOf<Pair<String, String>>()
+        while (c.next().value) v += c.getString(0)!! to c.getString(1)!!
+        QueryResult.Value(v)
+    },
+    0,
+).value.filterNot { (typ, nazev) -> typ == "table" && nazev in platforma.frameworkoveTabulky }
+    .map { (typ, nazev) -> "$typ:$nazev" }
+
 internal fun SqlDriver.userVersion(): Long = SpravaVerze.userVersion(this)
 
 internal fun SqlDriver.dbInfo() = PokladnaDb(this).dbInfoQueries.nacist().executeAsOne()
