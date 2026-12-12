@@ -1,6 +1,6 @@
 # 22 – Návrh: otevření DB (PR 2b `feat/core-otevreni`)
 
-**Verze 2, 13. 12. 2026 – NÁVRH** (2. kolo: zapracováno review `oponent`, `bezpecak` a `kontrolor-eet` nad v1; čeká na rozhodnutí autora, otázky v kap. 14).
+**Verze 2.1, 13. 12. 2026 – NÁVRH** (v2 = review `oponent`, `bezpecak` a `kontrolor-eet` nad v1; v2.1 = 2. kolo oponenta, „schválit po drobných opravách“; čeká na rozhodnutí autora, otázky v kap. 14).
 
 Rozsah: `16` kap. 3.5 kroky 1–2 a 4–8 (krok 3 pragmy je hotový z PR 1, krok 9 = vrátit `Ok`). Dál body odložené z PR 1 a PR 2: mutex, `quick_check`, mapování výjimek, `android_metadata` a D2 = B1. Dál detekce klonu a restartu řady proti **fake** `ZarizeniTrezor` (`16` kap. 6.6.1; při [Q4 A] v navazujícím PR 2c) a obnova po pádu. Jen návrh: signatury a pseudokód, žádný produkční kód.
 
@@ -28,7 +28,15 @@ Závazný rámec: `CLAUDE.md`, `13` (body 3, 6, 7, 12), `16` v3.5 (kap. 3.3–3.
 
 Skutečný trezor, ochrana souborů na iOS a `dataExtractionRules` (PR 7). Nabídka Z a volby řešení klonu (PR 5). Služby prodeje a fronty. Kermit. Bundle ID `.debug` na iOS (kap. 17, samostatné issue). Požadavky na tato PR jsou v kap. 15.
 
-### 0.3 Změny oproti v1
+### 0.3 Změny ve v2.1 (2. kolo oponenta)
+
+- `NOVA_DB` se v kap. 8.1 vyhodnocuje jako první, nezávisle na trezoru (S1).
+- Trvalá chyba `CteciDb` u příznaku `ZJISTENO` vede na odložení, u snímku na nový `-n` (S2).
+- Stav „vyřešeno“ pro odložené DB jako požadavek pro fázi 4 a PR 6/7, zmíněno i v Q8 (S3).
+- Nízké nálezy N1–N9 zapracovány (kap. 16).
+- Q5 doplněna o šestici párování FS.
+
+### 0.4 Změny ve v2 oproti v1
 
 - **Zavírání a registr** (`op` V1, `bz` S1/S2, `ke` S1/S5): `zavri()` běží ve scope registru s `NonCancellable`, `cancelAndJoin` a zavřením na zápisovém dispečeru. Registr má zámek pro každý soubor, nezdravou instanci zavře a otevře znovu a porovná režim.
 - **Android pragmy** (`op` V2): `execPerConnectionSQL` v `onConfigure` i v `obnovPragmy`.
@@ -76,7 +84,7 @@ Skutečný trezor, ochrana souborů na iOS a `dataExtractionRules` (PR 7). Nabí
 2. **[chyba PR 1] Netypované chyby souborů** (`PredkontrolaDb.kt:46` `check` → `IllegalStateException`, iOS `IllegalStateException`, JVM `IOException`). Nová `ChybaSouboruException(kod, domena, pristup)` bez `cause` a bez cesty (`bz` N-d: `NoSuchFileException.message` obsahuje cestu).
 3. **[test PR 1]** `OtevreniDbTest.kt:181`: idempotence „snímek existuje → konec“ by přijala neúplný nebo cizí snímek. Produkční postup je v kap. 7.
 4. **[rozpor `16`]** kap. 3.5 krok 2 (příznak = jisté poškození) vs. krok 4 (po příznaku `quick_check`) → [Q1].
-5. **[rozpor `16`]** kap. 6.6.1 nabízí „původní telefon (Z beze změny)“ i u `RestartRady` a u nové DB po ztrátě staré. To vede na opakované `porad_cis` ve stejném `(rok, Z)` (zdůvodnění kap. 0.3, poslední bod) → [Q5].
+5. **[rozpor `16`]** kap. 6.6.1 nabízí „původní telefon (Z beze změny)“ i u `RestartRady` a u nové DB po ztrátě staré. To vede na opakované `porad_cis` ve stejném `(rok, Z)` (zdůvodnění kap. 0.4, poslední bod) → [Q5].
 6. **[rozpor `16`]** kap. 6.6.1 řeší klon jen přes `cislo_zarizeni`, kap. 6.5 ale chce pro každé zařízení vlastní `id_pokl` → [Q6].
 7. **[nepřesnost `16`]** kap. 3.5 krok 1 míchá kódy SQLite s errno (`EPERM`). Kap. 4 je odděluje.
 8. **[`16` 3.1 vs. kód]** `core` nemá `kotlinx-coroutines-core` → nová závislost modulu. Bezpecak: bez námitek (verze 1.11.0 už je v `eet` i `shared`, Apache-2.0, bez CVE).
@@ -180,6 +188,13 @@ internal interface CteciDb : AutoCloseable {   // otevření jen pro čtení BEZ
 
 U DB ve WAL je nutné **ověřit** čtení se stávajícím `-shm` (`bz` S4).
 
+**Trvalá chyba `CteciDb`** (`op` S2 2. kola) = `CANTOPEN` nebo `READONLY` u **existujícího** souboru, například WAL bez `-shm`, který spojení jen pro čtení nevytvoří. Nejde o přechodnou I/O chybu a vyhodnocuje se jako „nelze potvrdit“:
+
+- u příznaku `ZJISTENO` → odložit (jinak trvalé `ChybaIo` a stojící produkce);
+- u existujícího snímku → „nevyhovuje“, vznikne nový s dalším `-n`.
+
+Ostatní I/O (`IOERR`, `PERM`, `BUSY`) se mapují podle kap. 4.
+
 ### 2.2 Platformní rozhraní (`core.platform`, implementuje PR 7; v 2b/2c jen fake)
 
 `Hodiny`, `Trezor<T>` a `ZarizeniTrezor` podle `16` kap. 3.4 **[R]**, se smlouvou doplněnou pro PR 7:
@@ -219,7 +234,7 @@ enum class DuvodPoskozeni { /* PR 1 */ …, DB_INFO_CHYBI, DB_INFO_NEPLATNE, KON
 ```kotlin
 suspend fun otevri(p): OtevreniVysledek {
     val z = RegistrDb.zaznam(p.uloziste.klic + "/" + SouborDb(p.prostredi).nazev)
-    return z.mutex.withLock {                                     // čekání na zámek je zrušitelné
+    return z.zamkni {                                             // kap. 5.1; čekání na zámek je zrušitelné
         withContext(Dispatchers.IO + NonCancellable) {           // otevírání a přesuny se nepřeruší v půli (op S10)
             z.instance?.let { c ->
                 if (c.zdravi.value == OK) {
@@ -300,7 +315,7 @@ fun poOtevreni(d, sprava): OtevreniVysledek = d.zavritKromeOk {
 `SpravaSchematu.overIdentitu(driver)` je jen čtení: `SELECT prostredi, rezim, instalace FROM db_info WHERE id = 1`. Tabulka `db_info` se nepřestavuje (kap. 8 `16`), dotaz proto funguje v každé verzi ≥ 1. Volá se:
 
 - iOS/JVM: `SpravaVerze.proved` pro `z ≥ 1` hned po `over(z)`, před `predMigraci`;
-- Android: `onConfigure` pro `db.version ≥ 1`, před `predMigraci`;
+- Android: `onConfigure` pro `db.version ≥ 1`, **až po** výslovné kontrole `z > verze` → `sprava.novejsi()` → `NovejsiSchema` (jako iOS/JVM; helper by `onDowngrade` volal až po `onConfigure`, `op` N1 2. kola), před `predMigraci`;
 - znovu v `poOtevreni`, kde to pokrývá DB právě založenou nebo bez migrace (levné).
 
 | Stav | Výsledek |
@@ -374,7 +389,7 @@ Mapování je čistá funkce v `commonMain` s parametrem `jeIos`. Tabulkový tes
 
 - **Pod zámkem záznamu běží:** `OtevreniDb.proved` (příznak, předkontrola, otevření, migrace, synchronní kontrola, odložení), `zavriPodZamkem`, zavření po poškození. Přejmenovává se jen se zavřeným driverem a jen pod zámkem.
 - **Druhé otevření** vrátí tutéž zdravou instanci, pokud souhlasí režim; jinak `NesouladRezimu`. Odvozená upozornění se přepočítají. Nezdravou instanci zavře a otevře znovu (kap. 3.1).
-- **Zámek není reentrantní** (`op` N9): `otevri` ani `zavri` se nesmí volat pod zámkem záznamu. `withLock(owner = this)` to hlídá a v testech selže.
+- **Zámek není reentrantní** (`op` N9; sjednoceno podle `op` N4 2. kola): `otevri` i `zavri` zamykají jen přes jeden pomocník `Zaznam.zamkni { }`. Ten přidá do kontextu korutiny prvek `DrzitelZamku(klic)` a před zamčením zkontroluje, že tentýž klíč v kontextu není. Jinak hodí `IllegalStateException`, v testech to selže. `Mutex.withLock(owner)` se nepoužívá: se společným vlastníkem by souběžný volající místo čekání spadl.
 - **Zrušení volajícího:** čekání na zámek je zrušitelné. Samotné otevírání běží v `NonCancellable` (blokující I/O se přerušit nedá, přesuny se nesmí zastavit v půli). Instance registrovaná po zrušení volajícího zůstane v registru a další `otevri` ji dostane (test).
 - **Mezi procesy** neřešeno, **předpoklad je jeden proces**. Kontrolu hlavního procesu (`Application.getProcessName()`) přidá PR 7 (`bz` N-k).
 
@@ -386,7 +401,7 @@ Testy schématu obcházejí registr přes interní `otevriDb` (`JvmOtevreniDbTes
 
 ```text
 zavri():                         veřejné; idempotentní
-  zaznam.mutex.withLock(owner) { if (zaznam.instance === this) { zavriPodZamkem(); zaznam.instance = null } }
+  zaznam.zamkni { if (zaznam.instance === this) { zavriPodZamkem(); zaznam.instance = null } }
 
 zavriPodZamkem():                withContext(NonCancellable)
   1. brana.zavri()               nové operace selžou (DbZavrenaException; zdravi = ZAVRENA, POSKOZENA zůstane)
@@ -444,7 +459,10 @@ internal interface UpravySouboruDb {
 
 - **Přesun bez přepsání:** Android/JVM `Files.move` **bez** `REPLACE_EXISTING` i `ATOMIC_MOVE` (`ATOMIC_MOVE` na Unixu cíl potichu přepíše), iOS `moveItemAtPath`. Kontrolu a přesun uvnitř procesu kryje zámek.
 - **Statická kontrola** (`bz` pož. 2): v produkčním `core` žádné `delete`/`deleteDatabase`/`REPLACE_EXISTING`/`ATOMIC_MOVE` mimo `smaz` a zápis příznaku. Hlídá to grep v `tools/ci/kontrola-sql.sh` (nový vzor) nebo pravidlo detektu.
-- **fsync:** fsync příznaku, snímku a adresáře je povinný. Selhání vede na `ChybaIo` a nic dalšího se neprovede.
+- **fsync** příznaku, snímku a adresáře je povinný. Selhání (sjednoceno, `op` N5 2. kola):
+  - u snímku → `ChybaIo`, bez migrace;
+  - při zápisu příznaku (krok 1 odložení) → nic nepřesouvat, `Poskozena(T, false)`;
+  - v krocích 2–4 odložení → `Poskozena(T, false)`, příznak zůstane a další otevření pokračuje.
 - **iOS ochrana souborů** (`bz` S6): příznak, jeho `.tmp` i `.tmp` snímku zapisuje `core` výslovně s `NSDataWritingFileProtectionCompleteUntilFirstUserAuthentication`. Třída `Complete` by BG tasku vracela `EPERM` a vedla trvale na `NedostupnaDoOdemceni`. `isExcludedFromBackup` pro celý adresář a S-test třídy ochrany přidá PR 7 (kap. 15).
 
 ### 6.3 Příznak a odložení (krok 2; pod zámkem, driver zavřený)
@@ -488,7 +506,7 @@ odloz(duvod):
 | `ODKLADANI` | – | dokončit odložení → `Poskozena` |
 | `ZJISTENO` | `.db` neexistuje | smazat příznak, standardní cesta (→ `Chybi` / založení) (`op` S6) |
 | `ZJISTENO` | `user_version` z hlavičky < verze kódu | odložit bez kontroly (`op` S6): kombinace poškození a aktualizace je vzácná a migrace nad podezřelou DB by byla zápis |
-| `ZJISTENO` | jinak, [Q1 A] | `otevriJenProCteni(.db)` → `integrity_check` **bez správy schématu a bez zápisu** (`bz` S4). `ok` → smazat příznak a pokračovat standardní cestou; po otevření `udalost(POSKOZENI_NEPOTVRZENO)` + upozornění `PoskozeniNepotvrzeno(opakovane)`. Druhé nepotvrzené poškození do 30 dní (`posledniTypu`) → `opakovane = true`: trvalé upozornění s nabídkou odložení (`bz`). Selže nebo CORRUPT → odložit. I/O → mapovat (kap. 4), příznak zůstane |
+| `ZJISTENO` | jinak, [Q1 A] | `otevriJenProCteni(.db)` → `integrity_check` **bez správy schématu a bez zápisu** (`bz` S4). `ok` → smazat příznak a pokračovat standardní cestou; po otevření `udalost(POSKOZENI_NEPOTVRZENO)` + upozornění `PoskozeniNepotvrzeno(opakovane)`. Druhé nepotvrzené poškození do 30 dní (`posledniTypu`) → `opakovane = true`: trvalé upozornění s nabídkou odložení (`bz`). Selže, CORRUPT nebo trvalá chyba `CteciDb` (kap. 2.1) → odložit. Jiná I/O → mapovat (kap. 4), příznak zůstane |
 | `ZJISTENO` | [Q1 B] | odložit |
 
 ### 6.4 Poškození za běhu [R]
@@ -503,15 +521,19 @@ Postup je v kap. 5.3: příznak `ZJISTENO`, `zdravi = POSKOZENA`, zavření ve s
 
 **Android `onCorruption`** volá framework i během otevírání (`SQLiteDatabase.open` → `onCorruption` → nový pokus). Před vznikem instance háček jen nastaví `brana.poskozeniPriOtevirani` a nikdy nic nemaže ani nezavírá (D5). Projeví se buď výjimka (→ mapování), nebo úspěšné znovuotevření (→ kap. 3.1, zavřít, příznak `ZJISTENO`, krok 2a).
 
+- **Režim otevírání** (`op` N2 2. kola): dokud instance nevznikla, `BranaDb.hlasPoskozeni` nic nezavírá ani nespouští ve scope registru. Jen nastaví `poskozeniPriOtevirani` a výjimku nechá projít do `mapuj`.
+- **Druhé `onCorruption` v témže `otevri`** (`op` N7 2. kola): například znovu při kontrole jen pro čtení po příznaku. Rovnou odložit bez další kontroly.
+
 ### 6.5 Android `android_metadata` – [Q3]
 
 Fakta jsou v kap. 1, nález 9. Zápis po změně locale proběhne před jakoukoli naší kontrolou, a to i do souboru, který pak odmítneme (`bz` N-m). Testy „bez zápisu“ na Androidu tabulku tolerují. `REINDEX LOCALIZED` u nás nic nepřestaví. `checkDatabaseWiped` běží jen s `debug.sqlite.wipecheck`. Nezávisle na [Q3] se pragmy na Androidu nastavují přes `execPerConnectionSQL` (kap. 10). `CteciDb` (kap. 2.1) locale nezapisuje díky `NO_LOCALIZED_COLLATORS`, a proto je i základem varianty [Q3 B].
 
 ### 6.6 Odložené soubory a neodeslané tržby (`ke` V1, `bz` V1)
 
-- `OdlozeneDb(nazvy)` se přepočítá při **každém** `otevri` (i při vrácení instance z registru) z `vypisOdlozene`. Potvrdit nejde, trvá, dokud soubory existují.
+- `OdlozeneDb(nazvy)` se přepočítá při **každém** `otevri` (i při vrácení instance z registru) z `vypisOdlozene`. V 2b potvrdit nejde.
+- **Ukončení varování** (`op` S3 2. kola): soubory se nikdy nemažou, varování proto potřebuje stav „vyřešeno“ pro každý odložený soubor. Ten vznikne buď po doslání jeho tržeb `CEKA` (fáze 4, [Q8 A]), nebo výslovným potvrzením uživatele s auditem (`udalost` s názvem souboru, například „vyřešeno mimo aplikaci, ověřeno v DIS+“). Vyřešené soubory se ve výpisu dál ukazují, ale bez kritického varování a bez blokace notifikace. Požadavek pro fázi 4 a PR 6/7 (kap. 15). 2b žádný stav „vyřešeno“ nemá.
 - V produkci jde o **kritické** varování: odložená DB může obsahovat tržby `CEKA`, včetně tržeb vzniklých během kontroly na pozadí, které nikdo nedošle (§ 20, § 24).
-- Požadavky na PR 6/7 (kap. 15): notifikaci 24 h nerušit, dokud odložené soubory existují; nová prázdná DB ji nesmí zrušit (`16` kap. 5.9). Doslání z odložené DB řeší [Q8].
+- Požadavky na PR 6/7 (kap. 15): notifikaci 24 h nerušit, dokud existují nevyřešené odložené soubory; nová prázdná DB ji nesmí zrušit (`16` kap. 5.9). Doslání z odložené DB řeší [Q8].
 - `Chybi(odlozene ≠ ∅)` a `OdlozeneDb` jsou pro onboarding i kap. 8 signál „DB se dříve používala“ (`ke` V2, [Q5]).
 
 ---
@@ -542,7 +564,7 @@ Snimkovac.snimek(d, z): NazevSouboru.Snimek
         otevriJenProCteni(s).use { c ->
             if (c.userVersion() == z && c.dbInfo()?.instalace == instalaceZdroje(d) && c.otiskObsahu() == otiskZdroje(d)) return s
         }
-    }                                                              // nevyhovuje → nový s dalším n
+    }                                                              // nevyhovuje nebo trvalá chyba CteciDb (kap. 2.1) → nový s dalším n
     check(PRAGMA synchronous na d == 2) else throw NeshodaPragmatException   // bz N-g: fsync VACUUM INTO jen při FULL/NORMAL
     if (u.volneMisto() < 2 * velikostDb + 10 MiB) throw ChybaMista            // → ChybaIo(13) (bz N-g)
     val tmp = SnimekTmp(z, n); u.smaz(tmp)                         // zbytek po pádu, není evidence
@@ -573,11 +595,13 @@ Vstupy:
 - aktivní certifikát a `existujeAlias`;
 - `stavyRady` (kap. 2.2) vs. `posledniVRade`.
 
+**Pořadí vyhodnocení** (`op` S1 2. kola): řádek 1 (krok 1). Pak **vždy řádek 3** (`NOVA_DB`): nezávisí na trezoru, odložené soubory jsou z disku a evidence z DB, a nedostupný trezor ho proto nesmí přebít. Teprve potom řádky 2 a 4–11. Při `NOVA_DB` a nedostupném trezoru platí oba závěry (`NOVA_DB` + `TrezorNedostupny`).
+
 | # | Značka | Další podmínka | Závěr | Zápis (jen `udalost`, trezor) |
 |---|---|---|---|---|
 | 1 | `Nedostupny(−25308)` | – | krok 1: `NedostupnaDoOdemceni` | – |
-| 2 | `Nedostupny(jiný)` | – | přeskočit, `TrezorNedostupny`; trvá-li N dní → neblokující varování (`bz` N-h) | `TREZOR_NEDOSTUPNY` (1× za 24 h na kód a operaci podle `detail`, `op` N6) |
-| 3 | libovolná | `odlozene ≠ ∅` a evidence prázdná | **`NOVA_DB`** (`op` V4, `bz` V1, `ke` V2) | – (značka se nemění do vyřešení) |
+| 2 | `Nedostupny(jiný)` | – | přeskočit zbytek detekce (ne řádek 3), `TrezorNedostupny`; trvá-li N dní → neblokující varování (`bz` N-h) | `TREZOR_NEDOSTUPNY` (1× za 24 h na kód a operaci podle `detail`, `op` N6) |
+| 3 | libovolná (i `Nedostupny`) | `odlozene ≠ ∅` a evidence prázdná | **`NOVA_DB`** (`op` V4, `bz` V1, `ke` V2) | – (značka se nemění do vyřešení) |
 | 4 | `Nalezeno` ≠ instalace | evidence prázdná (iOS přeinstalace, `ke` N-c, `bz` N-h) | **`NOVA_DB`** | – |
 | 5 | `Nalezeno` ≠ instalace | evidence neprázdná | `JINA_INSTALACE` | – |
 | 6 | `Nalezeno` = instalace | – | OK → restart (8.2) | – |
@@ -667,6 +691,7 @@ internal class ZapisDb(
     private val neshody: (SqlDriver) -> List<NeshodaPragmy> = PragmyDb::porovnejNaSpojeni,   // bez vlastní transakce; test hák
 ) {
     val dispatcher = Dispatchers.IO.limitedParallelism(1)        // 16 kap. 3.1; na něm se i zavírá driver (kap. 5.3)
+    private var obnoveno = false                                  // obnovPragmy nejvýš 1× (op N6 2. kola)
     suspend fun <T> zapis(blok: PokladnaDb.() -> T): T = withContext(dispatcher) { zapisovaTransakce(blok) }
 
     fun <T> zapisovaTransakce(blok: PokladnaDb.() -> T): T {
@@ -679,14 +704,22 @@ internal class ZapisDb(
                 if (n.isEmpty()) Hotovo(db.blok()) else Neshoda(n)  // při neshodě se nic nezapsalo
             } }
             when (r) { is Hotovo -> return r.hodnota
-                       is Neshoda -> { posledni = r.neshody; if (pokus == 0) obnovPragmy(d) } }   // mimo transakci
+                       is Neshoda -> { posledni = r.neshody
+                                       if (pokus == 0 && !obnoveno) { obnoveno = true; obnovPragmy(d) } else throw NeshodaPragmatZapisException(posledni) } }
+                                       // mimo transakci; nejvýš 1× za život instance (op N6 2. kola)
         }
         throw NeshodaPragmatZapisException(posledni)               // → NevhodnaPlatforma při otevření; za běhu blokující chyba
     }
 }
 ```
 
-- **Android** (`op` V2): v `onConfigure` `db.execPerConnectionSQL("PRAGMA synchronous=FULL", null)` a `("PRAGMA recursive_triggers=ON", null)` (androidx.sqlite ≥ 2.3, katalog 2.7.1, API ≥ 30; minSdk 31). `foreign_keys` dál `setForeignKeyConstraintsEnabled`. `obnovPragmy` = `execPerConnectionSQL` všech tří včetně `foreign_keys=ON`. Platí pro existující i budoucí spojení. `setForeignKeyConstraintsEnabled` mimo `onConfigure` je bez účinku a `execSQL` může skončit na jiném spojení. Ověřuje se device testem se skutečným driftem (kap. 11).
+- **Android** (`op` V2): v `onConfigure` `db.execPerConnectionSQL("PRAGMA synchronous=FULL", null)` a `("PRAGMA recursive_triggers=ON", null)` (androidx.sqlite ≥ 2.3, katalog 2.7.1, API ≥ 30; minSdk 31). `foreign_keys` dál `setForeignKeyConstraintsEnabled`. `obnovPragmy` = `execPerConnectionSQL` všech tří včetně `foreign_keys=ON`. Platí pro existující i budoucí spojení. Opravené tvrzení z v2 (`op` N6 2. kola):
+
+- `setForeignKeyConstraintsEnabled(true)` neselže, ale při driftu nepomůže: konfigurace už `true` obsahuje, a framework proto spojení nepřenastaví.
+- `execSQL` může skončit na jiném spojení.
+- `execPerConnectionSQL` každým voláním **přidá** příkaz do seznamu, který framework spouští na každém novém spojení. `obnovPragmy` se proto volá nejvýš jednou za život instance. Další neshoda vede rovnou na `NeshodaPragmatZapisException`.
+
+Ověřuje se device testem se skutečným driftem (kap. 11).
 - **iOS:** `PRAGMA …` mimo transakci (zapisovací spojení SQLiteru). **JVM:** spojení vzniká z `Properties`, `obnovPragmy` provede pragmy.
 - **V 2b přes `ZapisDb`:** krok 8, audit `POSKOZENI_NEPOTVRZENO`, značka R5. V 2c `potvrdPuvodniTelefon` a audit detekce. Založení a migrace běží v callbacku nebo ve `SpravaVerze`, pragmy se zpětně čtou hned po nich (krok 3). DDL a `udalost` na `foreign_keys` nezávisí. Přijato.
 - **PR 5+:** zapisovat jen přes `core.zapis`. Mimo `ZapisDb` žádné `transaction {}` (review, případně pravidlo detektu).
@@ -712,18 +745,18 @@ Společné testy (`commonTest`) běží na JVM, iOS simulátoru i Android zaří
 | `MapovaniVyjimekTest` (čistý) | každý řádek kap. 4.1 pro `jeIos` true/false; rozšířené kódy (267, 523, 779, 8458); holá `SQLiteException("Failed to change locale")` obalující CORRUPT → `Poskozena` (`op` S1); `MigraceException(FULL)` → `ChybaIo(13)`; `NeshodaPragmatZapisException` → `NevhodnaPlatforma`; neznámá → `NeocekavanaChyba`; `CancellationException` propaguje |
 | `PlatformniKodyTest` | skutečná poškozená stránka → 11; nesmysl přes továrnu bez předkontroly → 26/11; neexistující adresář → 14 |
 | `PoskozeniTest` | každý `DuvodPoskozeni` → T* bajtově shodné (důvody z předkontroly), příznak pryč, další otevření → `Chybi([T])`; porucha na každé operaci odložení → další otevření dokončí se stejným T; kolize → `T-2`; vadný nebo dlouhý (> 256 B) příznak → nový T; pád při zápisu příznaku (`.tmp` zůstal) → zdravá DB se neodloží; `ODKLADANI` se nepřepíše na `ZJISTENO` |
-| `PriznakKontrolaTest` ([Q1 A]) | `ZJISTENO` + zdravá DB → kontrola jen pro čtení, `user_version` i bajty `.db` beze změny před rozhodnutím, pak `Ok` + `PoskozeniNepotvrzeno`; 2× do 30 dní → `opakovane`; poškozená → odložení; nižší `user_version` → odložení bez kontroly; chybějící `.db` → `Chybi` |
+| `PriznakKontrolaTest` ([Q1 A]) | `ZJISTENO` + zdravá DB → kontrola jen pro čtení, `user_version` i bajty `.db` beze změny před rozhodnutím, pak `Ok` + `PoskozeniNepotvrzeno`; 2× do 30 dní → `opakovane`; poškozená → odložení; nižší `user_version` → odložení bez kontroly; chybějící `.db` → `Chybi`; **WAL bez `-shm` (trvalá chyba `CteciDb`) → odložení**, ne trvalé `ChybaIo` (`op` S2 2. kola) |
 | `PoskozeniZaBehuTest` | `hlasPoskozeni` → příznak, `zdravi = POSKOZENA`, **registr prázdný a driver zavřený** (`bz` S1); okamžité `otevri` → odložení/kontrola, ne `Ok` (`op` V1); 2× hlášení idempotentní; Android `onCorruption` (device) nic nemaže ani nezavírá; po `Poskozena` žádný otevřený popisovač DB (`/proc/self/fd`) před přesunem (`bz` pož. 9) |
 | `ZavreniTest` (3 platformy, `bz` S2, `op` S10) | `zavri()` během zápisu → zápis doběhne, pak zavření; během `quick_check` na pozadí → počká; souběžné `zavri()` + `otevri` → bez use-after-close; zrušení volajícího `otevri` po registraci → instance v registru |
 | `KontrolaIntegrityTest` | po migraci synchronně, jinak na pozadí (`StandardTestDispatcher`); ≠ `ok` → poškození za běhu; I/O → `zdravi = OK`; značka R5 zůstane, když kontrola po migraci neproběhla → další start synchronně |
-| `MigraceTest` | snímek + `udalost(MIGRACE)` + upozornění; selhání → `MigraceSelhala`, `user_version = 1`, snímek zůstal; zbytek `.tmp`; existující **cizí** snímek (jiná instalace, jiný otisk) → nový `-2` (`bz` S3); `synchronous ≠ 2` → bez snímku a bez migrace; málo místa (fake `volneMisto`) → `ChybaIo(13)`; Android dvojí callback (O5) |
+| `MigraceTest` | snímek + `udalost(MIGRACE)` + upozornění; selhání → `MigraceSelhala`, `user_version = 1`, snímek zůstal; zbytek `.tmp`; existující **cizí** snímek (jiná instalace, jiný otisk) → nový `-2` (`bz` S3); snímek, který `CteciDb` neotevře (WAL bez `-shm`), → nový `-2`; `synchronous ≠ 2` → bez snímku a bez migrace; málo místa (fake `volneMisto`) → `ChybaIo(13)`; Android dvojí callback (O5) |
 | `UpozorneniTest` | jednorázová upozornění drží do `potvrd`, i když první `Ok` dostala BG úloha (`bz` S5, `ke` V4); `NedokoncenaQr` a `OdlozeneDb` při každém `otevri` (i z registru), potvrdit nejdou |
 | `ZapisovaTransakceTest` | neshoda napoprvé → `obnovPragmy` 1×, `blok` 1×; trvalá → výjimka, `blok` 0×, nic nezapsáno; vnořené → `IllegalStateException`; **device: skutečný drift** (`PRAGMA synchronous=NORMAL` přes `execPerConnectionSQL`) → obnova na primárním spojení (`op` V2, `bz` pož. 9) |
 | `ObnovaPoPaduTest` | 2× `PROBIHA` → `PRERUSENO` + 2× audit, další pokus `prvni_zaslani = 0`; vše před `Ok` |
 | `VypisyTest` (`bz` pož. 5) | `toString`/stack trace výsledků, upozornění, výjimek, `Trezor.Nalezeno` bez cesty, instalace, značky a situace |
 | `AndroidLocaleTest` (device, [Q3 A]) | jiný `Locale.setDefault` → znovuotevření → `android_metadata` přepsaná, zlatý seznam beze změny, `quick_check = ok` |
 | `MereniKontrolyTest` (opt-in) | roční (50 000 tržeb) a pětiletý vzorek → doba `quick_check`/`integrity_check`, velikost; výsledek do `09` |
-| 2c: `KlonRestartTest` | všechny řádky 8.1/8.2; PG bez dialogu; potlačení `situace`; `potvrdPuvodniTelefon` jen u povolených důvodů a jen s `r === value`; **SHA-256 tabulek evidence a `pokladna` před = po**; `ulozStavRady` 0×; kontraktní testy fake trezoru pro PR 7 |
+| 2c: `KlonRestartTest` | všechny řádky 8.1/8.2; **odložené soubory + prázdná evidence + trezor `Nedostupny` → `NOVA_DB`** (pořadí, `op` S1 2. kola); PG bez dialogu; potlačení `situace`; `potvrdPuvodniTelefon` jen u povolených důvodů a jen s `r === value`; **SHA-256 tabulek evidence a `pokladna` před = po**; `ulozStavRady` 0×; kontraktní testy fake trezoru pro PR 7 |
 
 iOS ochranu dat simulátor neumí. Pokrývají ji fake a S-test na zařízení s PR 7.
 
@@ -768,6 +801,7 @@ iOS ochranu dat simulátor neumí. Pokrývají ji fake a S-test na zařízení s
 | R11 | Disk: snímky a odložené soubory se nemažou | kontrola místa před snímkem, retence s první migrací, velikosti z měření |
 | R12 | `zavri()` čeká na dlouhý `quick_check` | zámek jen pro záznam (jedno prostředí), doba podle měření |
 | R13 | Checkpoint WAL při zavření poškozené DB | přijato (`op` S5), drivery to vypnout neumí |
+| R14 | Jednorázová upozornění (`Migrace`, `PrerusenePokusy`, `PoskozeniNepotvrzeno`) se ztratí, když proces skončí před potvrzením v UI | přijato (`op` N8 2. kola): události jsou trvale v `udalost` (audit) a historie je ukáže; trvalá upozornění (`NedokoncenaQr`, `OdlozeneDb`) se odvozují znovu |
 
 ---
 
@@ -804,7 +838,7 @@ iOS ochranu dat simulátor neumí. Pokrývají ji fake a S-test na zařízení s
 - B: jedno PR 2b podle tohoto návrhu (kroky 1–8).
 - C: krok 7 až v PR 5 (po S1–S5).
 
-**Q5 – Jak pokračovat v číslování, když nová DB nenavazuje na čísla předchozí?** Týká se restartu řady, nové produkční DB vedle odložené a nové DB s cizí značkou (iOS přeinstalace). Pokračování od 1 ve stejném `(rok, Z)` opakuje čísla dokladů a VS v QR a logickou řadu nejde prokázat. FS takovou tržbu přijme, protože páruje podle šestice.
+**Q5 – Jak pokračovat v číslování, když nová DB nenavazuje na čísla předchozí?** Týká se restartu řady, nové produkční DB vedle odložené a nové DB s cizí značkou (iOS přeinstalace). Pokračování od 1 ve stejném `(rok, Z)` opakuje čísla dokladů a VS v QR a logickou řadu nejde prokázat. FS takovou tržbu přijme, protože duplicity páruje podle šestice `eic|jednotka|pokladna|porad_cis|dat_trzby|částka` a tržba s jinými Daty se v ní liší.
 
 - **A (doporučeno, kontrolor):** jen „nové Z“. Volba „původní telefon“ ani posun řady se nenabízí.
   - Vyloučená Z: z odložených DB (čtení jen pro čtení) a ze všech stavů řady v trezoru.
@@ -828,8 +862,9 @@ iOS ochranu dat simulátor neumí. Pokrývají ji fake a S-test na zařízení s
 - **A (doporučeno, kontrolor + bezpecak):**
   - v 2b trvalé kritické `OdlozeneDb` a notifikace 24 h se nezruší, dokud odložené soubory existují;
   - doslání z odloženého souboru (jen pro čtení, Data beze změny, `prvni_zaslani = false`) ve fázi 4 jako podmínka ostrého provozu;
+  - po doslání, nebo po výslovném potvrzení uživatele s auditem, se soubor označí „vyřešeno“ a varování skončí (soubor se nemaže);
   - nová O14 v `16` kap. 13.
-- B: jen trvalé varování, obnova ručně (export, DIS+).
+- B: jen trvalé varování, ukončit ho jde výslovným potvrzením s auditem; obnova ručně (export, DIS+).
 - C: doslání už v 2b.
 
 **Q9 – iOS: má každá I/O chyba znamenat „nedostupné do odemčení“?** Podle `16` ano, trvale vadný disk pak ale vypadá jako zamčený telefon a uživatel nedostane chybu.
@@ -854,7 +889,9 @@ iOS ochranu dat simulátor neumí. Pokrývají ji fake a S-test na zařízení s
 | PR 5 | `NedokoncenaQr`: UI ukáže čas `pridelen` (`dat_trzby` při dokončení = teď, T2a); upozornění přepočítat po každé změně rezervace | `ke` N-e |
 | PR 5 | dialog klonu upozorní na možné neodeslané tržby v předchozí instalaci (DIS+, obnova zálohy) | `ke` |
 | PR 6 | `zavri()` počká na doběhnutí fronty (pokus s běžícím HTTP zapíše výsledek); fronta stojí při `zdravi ≠ OK` | `ke` S5 |
-| PR 6/7 | notifikace 24 h se nezruší, dokud existují odložené DB (`16` kap. 5.9) | `ke` V1 |
+| PR 6/7 | notifikace 24 h se nezruší, dokud existují **nevyřešené** odložené DB (`16` kap. 5.9) | `ke` V1 |
+| fáze 4, PR 6/7 | stav „vyřešeno“ pro odložený soubor: po doslání jeho `CEKA`, nebo výslovným potvrzením s auditem (kap. 6.6); pak bez kritického varování a bez blokace notifikace | `op` S3 2. kola |
+| PR 5 | `BranaDb` počítá rozběhnuté operace **včetně čtení** (Flow dotazů) a `zavri()` na ně počká, nejen na zápisy | `op` N3 2. kola |
 | PR 7 / `shared` | trvalý kritický stav „evidence neběží“ při každém výsledku ≠ `Ok` v PRODUKCI, notifikace nezávislá na otevřené DB | `ke` S6 |
 | PR 7 | `dataExtractionRules` (`cloud-backup` i `device-transfer`, vše vyloučit); **brána: žádná produkční DB na zařízení před PR 7** | `bz` S6 |
 | PR 7 | iOS: ochrana `CompleteUntilFirstUserAuthentication` a `isExcludedFromBackup` pro celý adresář a všechny názvy z `NazevSouboru`; S-test třídy ochrany | `bz` S6, `op` N8 |
@@ -892,7 +929,7 @@ iOS ochranu dat simulátor neumí. Pokrývají ji fake a S-test na zařízení s
 | `op` N6 – `TREZOR_NEDOSTUPNY` 1× za 24 h | zapracováno: label `posledniTypuSDetailem` (kap. 8.1, 9) |
 | `op` N7 – 0 B `.db` | zapracováno: `Chybi.prazdnySouborExistoval` |
 | `op` N8 – zálohy snímků | požadavek PR 7 (kap. 15) |
-| `op` N9 – reentrance zámku | zapracováno: `withLock(owner)`, zákaz (kap. 5.1) |
+| `op` N9 – reentrance zámku | zapracováno: `Zaznam.zamkni` s prvkem kontextu, zákaz (kap. 5.1; v2.1 místo `withLock(owner)`) |
 | `op` N10, `bz` N-i – `r === value` | zapracováno: kap. 8.3 |
 | `op` N11 – potlačení po „nové Z“ | požadavek PR 5 (kap. 15) |
 | `op` N12, Q11 – rozsah | [Q4] |
@@ -915,9 +952,27 @@ iOS ochranu dat simulátor neumí. Pokrývají ji fake a S-test na zařízení s
 | `ke` S3 – podmínky „původní telefon“ | zapracováno: kap. 8.3, požadavek PR 5 |
 | `ke` S6 – „evidence neběží“ | požadavek PR 7 (kap. 15) |
 | `ke` S7 – posun řady | zapracováno v doporučení [Q5 A] (posun řady se nenabízí) |
-| `ke` N-a – zdůvodnění duplicity | zapracováno: kap. 0.3, Q5 |
+| `ke` N-a – zdůvodnění duplicity | zapracováno: kap. 0.4, Q5 |
 | `ke` N-b, N-e | požadavky PR 5 (kap. 15) |
 | `op` Q1–Q7, `bz` a `ke` stanoviska | promítnuto do doporučení kap. 14; v1 Q6 (retence) se teď nerozhoduje (shoda na A) |
+
+**2. kolo oponenta (nad v2): „schválit po drobných opravách“, všech 11 VYSOKÝCH vyřešeno, 3. kolo nebude.**
+
+| Nález | Vypořádání (v2.1) |
+|---|---|
+| S1 – `Nedostupny` přebije `NOVA_DB` | zapracováno: kap. 8.1 pořadí (řádek 3 vždy první), test v `KlonRestartTest` |
+| S2 – trvalá chyba `CteciDb` | zapracováno: kap. 2.1 (definice), 6.3 (`ZJISTENO` → odložit), 7 (snímek → nový `-n`), testy |
+| S3 – `OdlozeneDb` nejde ukončit | zapracováno: kap. 6.6 stav „vyřešeno“, kap. 15 (fáze 4, PR 6/7), Q8 |
+| N1 – Android identita před kontrolou novější verze | zapracováno: kap. 3.3 |
+| N2 – `BranaDb` při otevírání | zapracováno: kap. 6.4 |
+| N3 – brána počítá i čtení | požadavek PR 5 (kap. 15) |
+| N4 – `owner` u zámku | zapracováno: `Zaznam.zamkni` s prvkem kontextu (kap. 5.1, 5.3, 3.1) |
+| N5 – selhání fsync | sjednoceno: kap. 6.2 |
+| N6 – `execPerConnectionSQL` se hromadí; `setForeignKeyConstraintsEnabled` | zapracováno: kap. 10 (nejvýš 1×, opravené tvrzení) |
+| N7 – druhé `onCorruption` | zapracováno: kap. 6.4 (rovnou odložit) |
+| N8 – ztráta jednorázových upozornění | přijato: riziko R14 (kap. 13) |
+| N9 – iOS bundle ID | kap. 17: výslovně mimo 2b, samostatné issue |
+| Q5 – šestice | doplněno |
 
 **Spory mezi recenzenty:**
 
@@ -948,7 +1003,7 @@ iOS ochranu dat simulátor neumí. Pokrývají ji fake a S-test na zařízení s
 | `docs/11` | příkaz měření (`MereniKontrolyTest`, opt-in) |
 | `docs/00`, `CLAUDE.md` | řádek `22` v seznamu dokumentů; jinak beze změny |
 | `docs/13` | beze změny (kromě [Q2 D]) |
-| **samostatně (issue, mimo 2b)** | **iOS bundle ID pro Debug** (`ke` S2, N1): `Config.xcconfig` a `project.pbxproj` (ř. 322, 348) mají pro Debug i Release stejné ID. To porušuje `13` bod 3 (`.debug`): debug sdílí kontejner i Keychain s release, takže má přístup k produkční DB a klíčům a playground DB `PLNY` se potká s vývojářským režimem release. Otázka pro autora: A `.debug` podle `13` bod 3 (doporučeno); B ponechat a spolehnout se na [Q2 A]; C samostatný soubor pro `JEN_OVERENI` |
+| **samostatně – NENÍ součástí PR 2b ani jeho otázek** (issue; řídicí session položí autorovi zvlášť, `op` N9 2. kola) | **iOS bundle ID pro Debug** (`ke` S2, N1): `Config.xcconfig` a `project.pbxproj` (ř. 322, 348) mají pro Debug i Release stejné ID. To porušuje `13` bod 3 (`.debug`): debug sdílí kontejner i Keychain s release, takže má přístup k produkční DB a klíčům a playground DB `PLNY` se potká s vývojářským režimem release. Otázka pro autora: A `.debug` podle `13` bod 3 (doporučeno); B ponechat a spolehnout se na [Q2 A]; C samostatný soubor pro `JEN_OVERENI` |
 | kód (komentáře) | odkazy „PR 2b“ (kap. 1) nahradit skutečným stavem |
 
 ---
