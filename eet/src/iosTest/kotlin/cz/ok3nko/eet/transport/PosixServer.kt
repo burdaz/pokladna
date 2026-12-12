@@ -13,6 +13,7 @@ import kotlinx.cinterop.sizeOf
 import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
@@ -89,7 +90,10 @@ class Spojeni(private val fd: Int) {
 class PosixServer(private val obsluha: (DratPozadavek, Spojeni) -> Unit) : AutoCloseable {
     private val fd: Int = socket(AF_INET, SOCK_STREAM, 0)
     private val bezi = AtomicInt(1)
-    private val klientske = AtomicReference<List<Int>>(emptyList())
+
+    /** Otevřená klientská spojení; čte a mění se jen pod [zamek] spolu s `close`/`shutdown` deskriptoru. */
+    private val klientske = mutableSetOf<Int>()
+    private val zamek = AtomicInt(0)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val zachycene = AtomicReference<List<DratPozadavek>>(emptyList())
     val spojeni = AtomicInt(0)
@@ -129,8 +133,12 @@ class PosixServer(private val obsluha: (DratPozadavek, Spojeni) -> Unit) : AutoC
                 if (c < 0) continue
                 nastav(c, SO_NOSIGPIPE)
                 spojeni.incrementAndGet()
-                pridej(klientske, c)
-                scope.launch { obsluz(c) }
+                val prijato = zamceno {
+                    // close() už mohl proběhnout: spojení by nikdo neobsloužil ani nezavřel
+                    if (bezi.value == 1) klientske.add(c) else false
+                }
+                // ATOMIC: obsluz() se spustí i po scope.cancel() a deskriptor zavře
+                if (prijato) scope.launch(start = CoroutineStart.ATOMIC) { obsluz(c) } else close(c)
             }
         }
         close(fd)
@@ -150,7 +158,12 @@ class PosixServer(private val obsluha: (DratPozadavek, Spojeni) -> Unit) : AutoC
                 obsluha(p, s)
             }
         } finally {
-            close(c)
+            // Odebrat a zavřít atomicky vůči close(): uvolněné číslo deskriptoru může hned dostat jiný socket
+            // a shutdown() by pak zasáhl cizí spojení.
+            zamceno {
+                klientske.remove(c)
+                close(c)
+            }
         }
     }
 
@@ -177,9 +190,23 @@ class PosixServer(private val obsluha: (DratPozadavek, Spojeni) -> Unit) : AutoC
     }
 
     override fun close() {
-        bezi.value = 0
-        klientske.value.forEach { shutdown(it, SHUT_RDWR) }
+        zamceno {
+            bezi.value = 0
+            klientske.forEach { shutdown(it, SHUT_RDWR) } // jen ještě otevřená; close() udělá obsluz()
+        }
         scope.cancel()
+    }
+
+    /** Jednoduchý spinlock (testy, krátké kritické sekce bez blokujících volání). */
+    private inline fun <T> zamceno(blok: () -> T): T {
+        while (!zamek.compareAndSet(0, 1)) {
+            // čekání
+        }
+        try {
+            return blok()
+        } finally {
+            zamek.value = 0
+        }
     }
 
     private companion object {
