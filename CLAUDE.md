@@ -14,7 +14,7 @@ Open-source pokladna pro stánkaře (**Android + iPhone**) s EET 2.0 (ČR, ostr�
 - `09` ověřovací prototypy · `10` tiskárny (PT-210, GATT UUID, výsledky tisku)
 - `11` vývojové prostředí, **všechny příkazy**, Python/venv · `12` plán a checklist · `13` ADR – 25 základních rozhodnutí
 - `14` nastavení GitHubu, gitu, Claude Code, hosting a CI · `15` řízení agentů, postup úkolu, zásady úspory
-- `16` **návrh modulu `core`** (schéma, fronta EET, blokace, číselná řada, prostředí, obnova DB; R1–R26) – zdroj pro `core` a technické detaily
+- `16` **návrh modulu `core`** (schéma, fronta EET, blokace, číselná řada, prostředí, obnova DB; R1–R29) – zdroj pro `core` a technické detaily
 - `docs/zdroje/` oficiální podklady FS + testovací `.p12` s heslem – **v `.gitignore`, nikdy do gitu** (část TLP:AMBER)
 - `tools/eet-verify/` nezávislé ověření c14n, podpisu, SHA-256 a času proti referencím (Python, lxml, cryptography)
 

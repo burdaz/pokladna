@@ -98,7 +98,7 @@ Jednoduchá, rychlá, open-source Android pokladna pro prodejce ve stánku. Umí
 - Neuskutečněný prodej (QR nezaplaceno) se neeviduje vůbec, viz 5.2.
 
 ### 5.5 Výpadek sítě
-- První pokus o odeslání proběhne vždy, i bez signálu, s mezní dobou odezvy (výchozí 3 s, minimum 2 s podle § 19 ZoET). **Výjimka:** při blokaci odesílání (např. prošlý certifikát, `16` kap. 5.3) tržba vznikne, ale první pokus se neprovede a aplikace výrazně varuje, že tržba není evidovaná včas (riziko podle ZoET, `04` kap. 3.5 a 6.1 bod 1).
+- První pokus o odeslání proběhne vždy, i bez signálu, s mezní dobou odezvy (výchozí 3 s, minimum 2 s podle § 19 ZoET). **Výjimka:** když nejde podepsat ani odeslat (chybí nebo prošel certifikát, chyba klíče, nepovolené prostředí; `16` kap. 5.3, R27), tržba vznikne, ale první pokus se neprovede a aplikace výrazně varuje, že tržba není evidovaná včas (riziko podle ZoET, `04` kap. 3.5 a 6.1 bod 1).
 - Při neúspěchu jde tržba do fronty. Doslání se spustí **při obnovení konektivity** (Android: síťový callback + WorkManager; iOS: při běhu aplikace, při spuštění a oportunisticky BGTaskScheduler – iOS práci na pozadí nezaručuje) a dále s backoffem.
 - Indikátor stavu na hlavní obrazovce. Od 24 h bez POK výrazné upozornění, po 48 h kritické (odesílá se dál).
 - Pravidla opakování: data tržby se nemění; nové UUID, nový `dat_odesl`, `prvni_zaslani=false` (viz 01, kap. 6).

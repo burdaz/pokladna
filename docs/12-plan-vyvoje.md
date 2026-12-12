@@ -4,7 +4,7 @@ Stav 12. 12. 2026. **Bez termínu:** do provozu se jde, až bude aplikace hotov�
 
 Postup po fázích. Fáze se nepřeskakují: další stavíme až na ověřeném základu. Hotové položky odškrtávat (`[x]`) a doplnit datum nebo odkaz na commit.
 
-**Aktuálně:** fáze 1 čeká na S1–S5 na zařízeních. **Fáze 2 běží souběžně s výjimkou z brány fáze 1** (R21, R26 varianta B, schváleno 12. 12. 2026): PR 1, 2, 2b (`core`) a 3a–3c (`eet`: parser, API odesílání, transport) smí vzniknout před S1–S5. Ostatní PR z `16` kap. 2 až po S1–S5. Návrh modulu `core`: `16-navrh-modulu-core.md` (v3, schváleno 12. 12. 2026).
+**Aktuálně:** fáze 1 čeká na S1–S5 na zařízeních. **Fáze 2 běží souběžně s výjimkou z brány fáze 1** (R21, R26 varianta B, schváleno 12. 12. 2026): PR 1, 2, 2b (`core`) a 3a–3c (`eet`: parser, API odesílání, transport) smí vzniknout před S1–S5. Ostatní PR z `16` kap. 2 až po S1–S5. Návrh modulu `core`: `16-navrh-modulu-core.md` (v3.1, schváleno 12. 12. 2026).
 
 ## Fáze 1 – Rozchodit a ověřit (obě platformy)
 
