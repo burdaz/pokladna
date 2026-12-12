@@ -30,7 +30,7 @@ Omezení:
 - **Varování:** nejvýš 10, příznak `varovaniZkracena` (bezpecak 7).
 - **Očištění textů** rozšířeno (C1, bidi, BOM, osamocené surrogáty) a zkracuje se po kódových bodech. `popis` max. 200 znaků, text Faultu se ořezává až po spojení (kap. 3.6, bezpecak 4, oponent 7, 8).
 - **`-ff` bez ohledu na velikost písmen** (kap. 4, oponent 2).
-- **Testy doplněné** (kap. 7, oponent 3, bezpecak 1, 5). Výkonnostní testy mají limit < 100 ms na JVM i na iOS simulátoru.
+- **Testy doplněné** (kap. 7, oponent 3, bezpecak 1, 5). Výkonnostní testy mají limit 1 s na vzor na JVM i na iOS simulátoru (kap. 11).
 - **Kap. 9 doplněna** o body pro dokumentaristu (bezpecak 3, oponent 9, 10).
 - **Otázky (kap. 10):** zapracovány názory obou reviewerů, nová O7 (rozsah PR).
 
@@ -457,7 +457,7 @@ Vše v `commonTest`, tedy na JVM i na `iosSimulatorArm64`. Odpovědi podle pří
   - neznámá entita, jméno > 10 znaků, `&` bez `;`, odkaz mimo XML Char → výjimka.
 - **Limity:** hloubka 33, 1001 prvků, 17 atributů → výjimka. Hraniční hodnoty 32 / 1000 / 16 projdou.
 - **Zprávy výjimek:** neobsahují vstup (testovací vstup s jedinečným řetězcem se nesmí objevit v `message`).
-- **Výkon** (každý případ < 100 ms na JVM i iOS simulátoru, měřeno `TimeSource.Monotonic`):
+- **Výkon** (každý případ < 1 s na JVM i iOS simulátoru, kap. 11; měřeno `TimeSource.Monotonic`):
   - 64 kB `&`;
   - 64 kB `&a` bez `;`;
   - 64 kB názvu tagu;
@@ -540,4 +540,4 @@ Autor schválil doporučené varianty: **O1 A, O2 A, O3 A, O4 B, O5 B, O6 A, O7 
 - **`MiniXml`:** jména jen ASCII `[A-Za-z_][A-Za-z0-9_.-]*` s nejvýš jednou dvojtečkou.
 - **Chybějící `faultstring`** = `""`; prázdné `transactionId` = `null`.
 - **Pořadí kontrol:** tělo > 64 kB se kontroluje před „samé mezery“.
-- **Výkonnostní testy:** limit 1 s na vzor (místo 100 ms z kap. 0 a 7.3), aby nebyly křehké na CI.
+- **Výkonnostní testy:** limit 1 s na vzor (návrh v1 počítal se 100 ms), aby nebyly křehké na CI.
