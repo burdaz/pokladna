@@ -81,12 +81,18 @@ jobs:
       # Stejné argumenty jako krok výše → stejná složka výstupu (BUILT_PRODUCTS_DIR v DerivedData).
       - name: iOS – kontrola verze (version.properties)
         run: |
-          settings=$(xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
+          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
             -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO -showBuildSettings)
-          dir=$(sed -n 's/^ *BUILT_PRODUCTS_DIR = //p' <<< "$settings" | head -1)
-          app=$(sed -n 's/^ *FULL_PRODUCT_NAME = //p' <<< "$settings" | head -1)
-          tools/release/check-version.sh --ios "$dir/$app"
+            CODE_SIGNING_ALLOWED=NO -showBuildSettings -json > "$RUNNER_TEMP/build-settings.json"
+          app=$(python3 -I -c '
+          import json, sys
+          targets = [e["buildSettings"] for e in json.load(open(sys.argv[1]))
+                     if e["buildSettings"].get("TARGET_NAME") == "iosApp"]
+          if len(targets) != 1:
+              sys.exit("čeká se právě jeden target iosApp, nalezeno %d" % len(targets))
+          print(targets[0]["BUILT_PRODUCTS_DIR"] + "/" + targets[0]["FULL_PRODUCT_NAME"])
+          ' "$RUNNER_TEMP/build-settings.json")
+          tools/release/check-version.sh --ios "$app"
       - name: "shared: testy na iOS simulátoru"
         run: ./gradlew :shared:iosSimulatorArm64Test --stacktrace
       - name: Reporty testů
