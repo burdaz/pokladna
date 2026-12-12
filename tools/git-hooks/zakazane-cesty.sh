@@ -5,8 +5,14 @@
 # Vrátí 1 a na stdout vypíše důvod, když cesta do gitu nepatří: tajemství a podklady FS
 # (docs/zdroje/, .p12, keystore, hesla, .env) a soubory SQLite (*.db, -wal, -shm, -journal,
 # snímky) – mimo snímky schématu SQLDelight pro ověření migrací. Jinak vrátí 0.
+# Cesty čtou volající z gitu oddělené NUL (-z), tedy bez escapování; cesta začínající `"` znamená
+# escapovaný výstup (core.quotePath, diakritika) nebo podezřelé jméno – odmítne se (fail-closed).
 zakazana_cesta() {
   local f=$1 rc=0
+  if [ "${f:0:1}" = '"' ]; then
+    echo "Cesta v uvozovkách (nelze ověřit – hook musí číst cesty s -z)"
+    return 1
+  fi
   # snímky schématu SQLDelight (core: 1.db, 2.db, …) – jediné povolené *.db;
   # porovnání s rozlišením velikosti písmen, zbytek kontrol bez něj (.DB, .P12 …)
   shopt -u nocasematch

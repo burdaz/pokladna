@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Pre-commit hook projektu Stánková pokladna.
-# Aktivace (jednorázově v klonu): git config core.hooksPath tools/git-hooks
+# Aktivace (jednorázově v hlavní kopii, absolutní cesta – docs/14, kap. 2):
+#   git config core.hooksPath "$PWD/tools/git-hooks"
 #
 # 1) Zablokuje tajemství a podklady FS (docs/zdroje/, .p12, keystore, hesla, privátní klíče)
 #    a soubory SQLite (*.db, -wal, -shm, -journal, snímky) – mimo snímky schématu SQLDelight.
@@ -11,16 +12,24 @@ set -euo pipefail
 
 . "$(dirname "$0")/zakazane-cesty.sh"   # zakazana_cesta, obsahuje_privatni_klic (sdílí pre-push)
 
-staged=$(git diff --cached --name-only --diff-filter=ACMR)
-[ -z "$staged" ] && exit 0
+eetxml="eet/src/commonMain/kotlin/cz/ok3nko/eet/xml/EetXml.kt"
+
+# Cesty oddělené NUL (-z): bez escapování diakritiky (core.quotePath), jinak by "docs/zdroje/P\305\231…"
+# nesedlo na žádný vzor. Do souboru, aby chyba gitu ukončila hook (set -e) => fail-closed.
+staged_z=$(mktemp)
+trap 'rm -f "$staged_z"' EXIT
+git diff --cached -z --name-only --diff-filter=ACMR > "$staged_z"
+[ -s "$staged_z" ] || exit 0
 
 fail=0
-while IFS= read -r f; do
+eet_zmenen=0
+while IFS= read -r -d '' f; do
+  [ "$f" = "$eetxml" ] && eet_zmenen=1
   if ! duvod=$(zakazana_cesta "$f"); then
     echo "✖ $duvod v commitu: $f" >&2
     fail=1
   fi
-done <<< "$staged"
+done < "$staged_z"
 
 if git diff --cached -U0 | obsahuje_privatni_klic; then
   echo "✖ Commit obsahuje privátní klíč (BEGIN … PRIVATE KEY)" >&2
@@ -32,8 +41,7 @@ if [ "$fail" -ne 0 ]; then
   exit 1
 fi
 
-eetxml="eet/src/commonMain/kotlin/cz/ok3nko/eet/xml/EetXml.kt"
-if grep -qx "$eetxml" <<< "$staged"; then
+if [ "$eet_zmenen" -eq 1 ]; then
   if [ -x .venv/bin/python ] && [ -d docs/zdroje/oficialni ]; then
     echo "→ EetXml.kt změněn: spouštím tools/eet-verify/verify_template.py"
     .venv/bin/python tools/eet-verify/verify_template.py docs/zdroje/oficialni "$eetxml" || {

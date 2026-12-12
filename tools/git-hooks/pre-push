@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # Pre-push hook projektu Stánková pokladna – technická hranice pro push (nastavení
-# Claude Code je jen první síto, dá se obejít). Aktivace: git config core.hooksPath tools/git-hooks
+# Claude Code je jen první síto, dá se obejít). Aktivace v hlavní kopii absolutní cestou
+# (docs/14, kap. 2): git config core.hooksPath "$PWD/tools/git-hooks"
 #
 # Odmítne (exit 1):
 #  - push do main a do jakékoli větve mimo feat/ fix/ docs/ chore/ refactor/ test/ (i tagy);
 #  - mazání vzdálené větve;
 #  - non-fast-forward (force), i když vzdálený commit lokálně chybí;
 #  - odesílané commity se zakázanými soubory (stejný seznam jako pre-commit) nebo privátním klíčem.
+# Omezení: u nové větve se odesílané commity určují proti lokálním refs/remotes/origin/* –
+# hook jim věří (kdo je přepíše, zúží kontrolu); ruleset na GitHubu chrání main nezávisle.
 # Nouzový obchvat jen autor ručně mimo Claude Code: git push --no-verify (docs/14, kap. 2).
 set -euo pipefail
 
@@ -18,6 +21,9 @@ chyba() {
   echo "✖ $*" >&2
   fail=1
 }
+cesty_z=$(mktemp)
+cesty_u=$(mktemp)
+trap 'rm -f "$cesty_z" "$cesty_u"' EXIT
 
 # stdin: <local_ref> <local_sha> <remote_ref> <remote_sha>, jeden řádek na ref
 while read -r local_ref local_sha remote_ref remote_sha; do
@@ -37,8 +43,8 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   fi
 
   if [[ "$remote_sha" =~ ^0+$ ]]; then
-    # nová větev: commity, které ještě nejsou v žádné vzdálené větvi
-    rozsah=("$local_sha" --not --remotes)
+    # nová větev: commity, které ještě nejsou v žádné větvi origin
+    rozsah=("$local_sha" --not --remotes=origin)
   else
     if ! git cat-file -e "${remote_sha}^{commit}" 2>/dev/null; then
       chyba "Vzdálený stav $remote_ref (${remote_sha:0:12}) lokálně chybí – nelze ověřit fast-forward; nejdřív git fetch"
@@ -51,14 +57,16 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     rozsah=("$remote_sha..$local_sha")
   fi
 
-  # při chybě gitu skončí skript díky set -e nenulově => push odmítnut (fail-closed)
-  cesty=$(git log -m --format= --name-only --diff-filter=ACMRT "${rozsah[@]}")
-  while IFS= read -r f; do
+  # cesty oddělené NUL (-z): bez escapování diakritiky (core.quotePath); do souboru, aby chyba
+  # gitu ukončila skript (set -e) => push odmítnut (fail-closed)
+  git log -m -z --format= --name-only --diff-filter=ACMRT "${rozsah[@]}" > "$cesty_z"
+  sort -zu "$cesty_z" > "$cesty_u"
+  while IFS= read -r -d '' f; do
     [ -z "$f" ] && continue
     if ! duvod=$(zakazana_cesta "$f"); then
       chyba "$duvod v odesílaných commitech: $f ($remote_ref)"
     fi
-  done <<< "$(sort -u <<< "$cesty")"
+  done < "$cesty_u"
 
   diff=$(git log -m -p --format= "${rozsah[@]}")
   if obsahuje_privatni_klic <<< "$diff"; then
