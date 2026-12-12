@@ -36,6 +36,13 @@ if git diff --cached -U0 | obsahuje_privatni_klic; then
   fail=1
 fi
 
+if vzory=$(git diff --cached -U0 | obsahuje_heslo_natvrdo); then
+  while IFS= read -r p; do
+    echo "✖ Commit obsahuje podpisové heslo zapsané natvrdo (vzor: $p) – hesla jen z Keychain/prostředí (docs/21)" >&2
+  done <<< "$vzory"
+  fail=1
+fi
+
 if [ "$fail" -ne 0 ]; then
   echo "Commit zastaven – tajemství, podklady FS a databáze nepatří do gitu (viz CLAUDE.md, sekce Git)." >&2
   exit 1

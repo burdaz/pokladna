@@ -72,6 +72,9 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   if obsahuje_privatni_klic <<< "$diff"; then
     chyba "Odesílané commity obsahují privátní klíč (BEGIN … PRIVATE KEY): $remote_ref"
   fi
+  if vzory=$(obsahuje_heslo_natvrdo <<< "$diff"); then
+    chyba "Odesílané commity obsahují podpisové heslo zapsané natvrdo (vzory: $(tr '\n' ' ' <<< "$vzory")– docs/21): $remote_ref"
+  fi
 done
 
 if [ "$fail" -ne 0 ]; then

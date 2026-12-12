@@ -25,6 +25,12 @@ zakazana_cesta() {
       echo "Zakázaný soubor"
       rc=1
       ;;
+    # podpisové soubory release (docs/21): App Store Connect API klíč, profily, keystore s jinou příponou,
+    # výstup PEPK, podpisová konfigurace, keystore zakódovaný pro CI secrets
+    *.p8|*.mobileprovision|*.ks|*.pkcs12|pepk*.zip|*/pepk*.zip|*signing*.properties|*.b64|*.base64)
+      echo "Podpisový soubor (docs/21)"
+      rc=1
+      ;;
     *.db|*.db-wal|*.db-shm|*.db-journal|*.db.*)
       echo "Databáze SQLite (může obsahovat tržby a údaje prodejce)"
       rc=1
@@ -42,4 +48,31 @@ obsahuje_privatni_klic() {
   local n
   n=$(grep -cE '^\+.*-----BEGIN ([A-Z]+ )*PRIVATE KEY-----' || true)
   [ "${n:-0}" -gt 0 ]
+}
+
+# obsahuje_heslo_natvrdo < DIFF
+# Vrátí 0 a na stdout vypíše nalezené vzory (jeden na řádek), když přidané řádky diffu na stdin
+# obsahují podpisové heslo zapsané natvrdo (docs/21). Povolené jsou odkazy na proměnné
+# (storePassword = s.storePw, …PASSWORD="$heslo", …PASSWORD: ${{ secrets.X }}) a názvy bez hodnoty.
+# Vstup se čte celý (bez SIGPIPE u zapisovatele, viz obsahuje_privatni_klic).
+obsahuje_heslo_natvrdo() {
+  local pridane p n nalez=1
+  # lit = doslovná hodnota: nezačíná $ ani "$ (ani '$), není prázdná
+  local lit="(\"[^\$\"]|'[^\$']|[^\$\"'[:space:]])"
+  local vzory=(
+    "(storePassword|keyPassword)[[:space:]]*=[[:space:]]*\"[^\$\"]"
+    "POKLADNA_[A-Z_]*PASSWORD(=|:[[:space:]]*)$lit"
+    'android\.injected\.signing\.[a-z.]*password'
+    "signing\.[A-Za-z.]*[Pp]assword[[:space:]]*[=:][[:space:]]*$lit"
+    "-(storepass|keypass)[[:space:]]+([^-\$\"'[:space:]]|\"[^\$\"]|'[^\$'])"
+  )
+  pridane=$(grep -E '^\+' | grep -vE '^\+\+\+ ' || true)
+  for p in "${vzory[@]}"; do
+    n=$(grep -cE -e "$p" <<< "$pridane" || true)
+    if [ "${n:-0}" -gt 0 ]; then
+      echo "$p"
+      nalez=0
+    fi
+  done
+  return $nalez
 }
