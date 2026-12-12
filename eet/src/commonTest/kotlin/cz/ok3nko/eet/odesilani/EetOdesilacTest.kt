@@ -340,8 +340,27 @@ class EetOdesilacTest {
 
         val z2 = zprava(cas = cas)
         cas += 60.seconds
-        assertTrue(z2.jeCerstva())
-        assertIs<EetResult.Prijato>(o.odesli(z2, 2_000).result)
+        assertFalse(z2.jeCerstva()) // core by ji neodeslal (50 s)
+        assertIs<EetResult.Prijato>(o.odesli(z2, 2_000).result) // pojistka v odesli až nad 60 s
+    }
+
+    // Hystereze stáří: co core uzná za čerstvé, nespadne v odesli na IAE ani po uspání mezi voláními.
+    @Test
+    fun cerstvaZpravaProjdeOdesliIPoUspani() = runTest {
+        assertTrue(MAX_STARI - MAX_STARI_CERSTVA >= 10.seconds, "rezerva na uspání")
+        val cas = TestTimeSource()
+        val c = Citac()
+        val o = odesilac(cas, c) { telo }
+        val z = zprava(cas = cas)
+        cas += 50.seconds
+        assertTrue(z.jeCerstva())
+        cas += 9.seconds // uspání mezi jeCerstva a odesli
+        assertIs<EetResult.Prijato>(o.odesli(z, 2_000).result)
+        assertEquals(1, c.volani)
+
+        val z2 = zprava(cas = cas)
+        cas += 50.seconds + 1.milliseconds
+        assertFalse(z2.jeCerstva(), "nad 50 s už core neodesílá")
     }
 
     // 6.2/14

@@ -17,8 +17,19 @@ import kotlin.time.Duration.Companion.seconds
 /** Limit celé obálky v bajtech UTF-8: „12 kB“ vykládáme konzervativně jako 12 000 B (docs/20 O9 B). */
 internal const val LIMIT_ZPRAVY_B = 12_000
 
-/** Nejvyšší stáří připravené zprávy před odesláním (B10, K8). */
+/**
+ * Nejvyšší stáří připravené zprávy v [EetOdesilac.odesli] (B10, K8) – jen pojistka (`require`, chyba programu).
+ * Musí být větší než [MAX_STARI_CERSTVA], viz tam.
+ */
 internal val MAX_STARI = 60.seconds
+
+/**
+ * Hranice [PripravenaZprava.jeCerstva] (docs/20 kap. 4.2). Hystereze vůči [MAX_STARI]: `core` volá `jeCerstva()`
+ * a hned potom `odesli`; mezi tím může systém proces uspat (Doze, iOS na pozadí). Rezerva
+ * `MAX_STARI − MAX_STARI_CERSTVA` (10 s) zajistí, že zpráva, kterou `core` uznal za čerstvou, v `odesli`
+ * nespadne na `IllegalArgumentException` (stáří není chyba programu, oponent k2-2). Delší uspání → IAE zůstává.
+ */
+internal val MAX_STARI_CERSTVA = 50.seconds
 
 /** Jeden odesílač = jedno prostředí. Endpoint výhradně z [prostredi]. Bezstavový, vláknově bezpečný. */
 interface EetOdesilac {
@@ -29,7 +40,7 @@ interface EetOdesilac {
      *
      * BLOKUJÍCÍ (AndroidKeyStore = IPC): volat mimo Main, s limitem podle docs/20 kap. 3.4.
      * Nikdy nevyhodí výjimku (`Error` propadne). [dataElement] se vloží bajtově beze změny.
-     * Výsledek odeslat ihned, neukládat (max. 60 s, [PripravenaZprava.jeCerstva]).
+     * Výsledek odeslat ihned, neukládat (před odesláním [PripravenaZprava.jeCerstva], pojistka v `odesli` 60 s).
      */
     fun priprav(signer: EetSigner, hlavicka: TrzbaHlavicka, dataElement: String): Priprava
 
@@ -51,7 +62,13 @@ interface EetOdesilac {
 
 /** Továrna odesílačů; `shared` ji dodá přes Koin (docs/20 kap. 3.5). */
 fun interface EetOdesilacFactory {
-    /** @throws IllegalArgumentException prostředí není povolené nebo je zavřená brána B-2 (produkce). */
+    /**
+     * @throws IllegalArgumentException prostředí není povolené nebo je zavřená brána B-2 (produkce).
+     *
+     * Propadnout může i jiná výjimka: první volání líně vytváří sdílený HTTP klient (`eetHttpClient by lazy`,
+     * konstrukce enginu OkHttp/Darwin) a jeho selhání se nepřevádí. `shared` proto chytá obecně (`Exception`),
+     * ne jen IAE, a aplikace nesmí spadnout.
+     */
     fun vytvor(prostredi: EetEnvironment): EetOdesilac
 }
 
@@ -96,8 +113,11 @@ class PripravenaZprava internal constructor(
 
     val velikostB: Int get() = bytes.size
 
-    /** Stáří ≤ 60 s; `core` kontroluje před `odesli` (zastaralou zprávu neodešle, docs/20 kap. 4.2). */
-    fun jeCerstva(): Boolean = vytvoreno.elapsedNow() <= MAX_STARI
+    /**
+     * Stáří ≤ 50 s ([MAX_STARI_CERSTVA]); `core` kontroluje před `odesli` (zastaralou zprávu neodešle,
+     * docs/20 kap. 4.2). Pojistka v `odesli` je 60 s ([MAX_STARI]) – rezerva 10 s na uspání mezi voláními.
+     */
+    fun jeCerstva(): Boolean = vytvoreno.elapsedNow() <= MAX_STARI_CERSTVA
 
     /** Bez Dat. */
     override fun toString() = "PripravenaZprava($prostredi, $uuidZpravy, prvni=$prvniZaslani, $velikostB B)"

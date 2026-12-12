@@ -30,6 +30,8 @@ import kotlin.time.TimeSource
  * `vytvor(p)` pro `p ∉ povolena` → `IllegalArgumentException` („nepovolené prostředí“). Množinu dodá `shared`
  * podle buildu (debug nikdy `PRODUKCE`, R22). Brána B-2 (O13): `vytvor(PRODUKCE)` → `IllegalArgumentException`,
  * dokud [OVERENI_PODPISU_ODPOVEDI] == false – `shared` to v release musí ošetřit, aplikace nesmí spadnout.
+ * Při prvním `vytvor` se líně staví [eetHttpClient]; selhání enginu propadne jako jiná výjimka než IAE
+ * (`shared` chytá obecně, viz [EetOdesilacFactory.vytvor]).
  */
 fun ktorEetOdesilacFactory(povolena: Set<EetEnvironment>): EetOdesilacFactory {
     val kopie = povolena.toSet()

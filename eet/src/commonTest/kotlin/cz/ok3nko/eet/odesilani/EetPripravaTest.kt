@@ -267,10 +267,10 @@ class EetPripravaTest {
         val cas = TestTimeSource()
         val z = ok(EetPriprava.priprav(pg, FakeSigner(), hlavicka(), dataEl, cas))
         assertTrue(z.jeCerstva())
-        cas += 60.seconds
+        cas += 50.seconds
         assertTrue(z.jeCerstva())
         cas += 1.milliseconds
-        assertFalse(z.jeCerstva())
+        assertFalse(z.jeCerstva()) // hystereze: 50 s, pojistka v odesli až 60 s
     }
 
     @Test
