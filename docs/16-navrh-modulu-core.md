@@ -965,7 +965,7 @@ Blokace se odvozují z DB, takže přežijí restart. **Relevantní pokus (N6)**
 | `EIC` | poslední relevantní = `ODMITNUTO` kód 6 a `eic_popl` tržby = `pokladna.eic_popl` | změna EIČ nebo zásah |
 | `SYSTEMOVA` | poslední 2 relevantní `ODMITNUTO` se stejným kódem (2/3/7/`FAULT_CLIENT`), nebo poslední relevantní pokus je `LOKALNI_CHYBA` s `VELIKOST` či `SESTAVENI` (pozdější `PRIJATO` ji ruší); verze aplikace v `udalost(BLOKACE)` = aktuální | aktualizace aplikace nebo zásah |
 | `ODPOVED_PROSTREDI` | poslední relevantní = kritická `NEPLATNA_ODPOVED` | zásah nebo aktualizace |
-| `PROSTREDI_NEPOVOLENO` | prostředí DB není v `PolitikaProstredi` | – |
+| `PROSTREDI_NEPOVOLENO` | prostředí DB není v `PolitikaProstredi`; **do fáze 5 je produkce nepovolená** (brána B-2, viz kap. 7) | – |
 
 **Při blokaci tržba vzniká vždy.** První pokus (R27):
 
@@ -1158,13 +1158,13 @@ data class StavFronty(
 
 ### 5.11 Mezní doba odezvy
 
-První pokus používá `pokladna.mezni_doba_ms` (≥ 2000, výchozí 3000). Opakování `max(mezni_doba_ms, 10 000)` (R5). `withTimeoutOrNull` v `odesli` (E5).
+První pokus používá `pokladna.mezni_doba_ms` (≥ 2000, výchozí 3000). Opakování `max(mezni_doba_ms, 10 000)` (R5). `withTimeoutOrNull` v `odesli` (E5). Mezní doba je v aplikaci 2–20 s (`MAX_MEZNI_DOBA_MS`, `19`); engine má vlastní pojistku 30 s, která je vždy větší než maximum mezní doby (test T9a).
 
 ### 5.12 Práce na pozadí (rozhraní)
 
 - `fronta.zpracuj(spoustec, limit)`, vynucené zrušení řeší T9.
 - **Android:** síťový callback → `SIT`; WorkManager s jedinečným jménem pro každé prostředí, `CONNECTED`, `setInitialDelay`.
-- **iOS:** `START`/`POPREDI`, `NWPathMonitor`, `BGAppRefreshTask` (`limit` ≈ 25 s). `PokladnaCore.otevri` může vrátit `NedostupnaDoOdemceni`, task pak skončí bez chyby. Jen výchozí URLSession.
+- **iOS:** `START`/`POPREDI`, `NWPathMonitor`, `BGAppRefreshTask` (`limit` ≈ 25 s). `PokladnaCore.otevri` může vrátit `NedostupnaDoOdemceni`, task pak skončí bez chyby. Session z Ktor + `eetDarwin()` (ne background session; `19` kap. 3.3).
 
 ### 5.13 Hlídání času
 
@@ -1277,6 +1277,8 @@ Samostatná DB pro každé prostředí + `trzba.prostredi` + triggery.
 | `release` | produkce, `PLNY` | jen produkce |
 | `release` + vývojářský režim (dočasný) | navíc playground `JEN_OVERENI`: konfigurace, certifikát, ověřovací zprávy, žádný prodej | ověřovací zprávy na PG |
 
+**Brána B-2 (`19` kap. 3.7):** konstanta `OVERENI_PODPISU_ODPOVEDI` je do fáze 5 `false`. `posliSoap(PRODUKCE)` pak hází `IllegalStateException` a aktivace produkční DB končí blokací `PROSTREDI_NEPOVOLENO`. Brána platí i pro ověřovací mód (O14 v `20`): v release nejde do fáze 5 ani test spojení v onboardingu, první produkční odpověď (a test spojení) lze ověřit až po přepnutí brány.
+
 Vrstvy ochrany:
 
 1. neměnné `db_info` (prostředí, režim), ochrana proti INSERT/DELETE;
@@ -1332,7 +1334,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 | E3 | **HOTOVO (`18`, PR 3a)** `datPrij` je text | `EetResult.kt:14` | parser xsd:dateTime → epoch s |
 | E4 | **HOTOVO (`18`, PR 3a)** chybí HTTP status a `faultcode` | `EetClient.kt:24-30`; `EetResponseParser.kt:25-29` | `httpStatus`; `faultcode` (`Server`/`Receiver` vs. `Client`/`Sender`): SOAP 1.1 QName, porovnávat lokální část před první tečkou (`soap:Server.Busy` = `Server`), `Sender`/`Receiver` (SOAP 1.2) jen obranně, jinak nerozpoznaný (R28); Fault bez kódu = `NeplatnaOdpoved(STRUKTURA)`. Namespace prefixu se nekontroluje (`MiniXml` ho neřeší), záměrně. `ResponseParserTest`: bez prefixu, `Server.Busy`, jiná velikost písmen (→ nerozpoznaný), `Sender`, `Receiver` |
 | E5 | podpis mimo `try`, pevný timeout, zachytává `TimeoutCancellationException` | `EetClient.kt:42`, `:52-69` | `priprav(signer, …)` + `odesli(zprava, timeoutMs)` s `withTimeoutOrNull`; typované výjimky podpisu (dočasně nedostupný jen pro konkrétní kódy, D-f). **Ve 3b doplnit (bezpecak k PR 3a):** `EetSigner.kt:41` `Regex("CZ\\d{8,10}").find` → `[0-9]` a `matchEntire`/kotvení |
-| E6 | transport | `Platform.android.kt:6`, JVM, `Platform.ios.kt:8` | `retryOnConnectionFailure(false)`, `followRedirects(false)`, HTTP/1.1, timeouty enginu, limit těla ~64 kB, bez `HttpRequestRetry` a Ktor `Logging` v release; Darwin bez background session, HTTP/1.1 nejde vynutit (O3). **Doplnit (bezpecak k PR 3a):** `bodyAsText()` bez limitu → limit při čtení těla; `followRedirects(false)` i pro Darwin a ověřit chování NSURLSession u 307/308 POST; pinning bezpecak navrhuje zvážit, ale `02` kap. 1.2 a `17` kap. 2 říkají „nepinovat“ → **rozhodne autor v 3c** |
+| E6 | **vyřešeno v `19`, PR 3c (implementováno 12. 12. 2026).** F1 (OkHttp `retryOnConnectionFailure`), F8 (`SaveBody` → limit v `execute { }`), F18 (503 + `Retry-After: 0`) ošetřeny; iOS `handleChallenge` ruší HTTP výzvy 401. Původní zadání: transport | `Platform.android.kt:6`, JVM, `Platform.ios.kt:8` | `retryOnConnectionFailure(false)`, `followRedirects(false)`, HTTP/1.1, timeouty enginu, limit těla ~64 kB, bez `HttpRequestRetry` a Ktor `Logging` v release; Darwin bez background session, HTTP/1.1 nejde vynutit (O3). **Doplnit (bezpecak k PR 3a):** `bodyAsText()` bez limitu → limit při čtení těla; `followRedirects(false)` i pro Darwin a ověřit chování NSURLSession u 307/308 POST; pinning bezpecak navrhuje zvážit, ale `02` kap. 1.2 a `17` kap. 2 říkají „nepinovat“ → **rozhodne autor v 3c** |
 | E7 | iOS nevrací `notAfter` | `P12Loader.ios.kt:95` | striktní parser DER v `commonMain` (validity, CN, issuer, AKI, certificatePolicies, otisk), limit ~8 kB, BER odmítnout, selhání = odmítnutý import; navíc otisky certifikátů řetězce z `.p12` (N-4) |
 | E8 | `PragueTime` nemá veřejný rok | `PragueTime.kt:53` | `PragueTime.rok(epoch)` |
 | E9 | pevný alias | `P12Loader.android.kt:22`, `:39-48`, `:58` | alias jako parametr, `containsAlias`, nepřepisovat; opakovaný import podle otisku (N13); iOS `AfterFirstUnlockThisDeviceOnly` (`P12Loader.ios.kt:50`); Android mapovat přechodné chyby (`KeyStoreException.isTransientFailure`, API 33+) na „dočasně nedostupný“ (N14) |
@@ -1376,7 +1378,12 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 | Falešný poplachem vyvolaná změna Z | A4 | `Nedostupny` → bez dialogu, heuristika aliasu, volba „toto je původní telefon“ |
 | Záměna `.p12` mezi prostředími | A6 | kontrola vydavatele (N-4) |
 | Nevěrohodné hodiny → špatné `dat_trzby` a rok čísla | A3, A4 | kontrola D-d, `ODCHYLKA_CASU` |
-| U2 podvržená odpověď | A2 | TLS bez výjimek, kontrola POK/UUID/`test`, ověření podpisu odpovědi ve fázi 5 |
+| U2 podvržená odpověď | A2 | TLS bez výjimek, kontrola POK/UUID/`test`; ověření podpisu odpovědi je brána v kódu (B-2, kap. 7), do fáze 5 produkce nepovolená |
+| U2 nepodepsané záporné odpovědi (B-3) | A2 | **podvrhnutelné i po fázi 5** (Chyba/Fault nejsou podepsané). UX zásahu: „Zkusit znovu (stejná Data)“ první volba, zobrazit `transactionId` |
+| U2 obří tělo, slowloris | A2 | limit 64 KiB po dekompresi, pojistka enginu 30 s; na Darwinu omezeno časem do zrušení |
+| HTTP/3 (`Alt-Svc`) | A2 | produkce neověřeno, zopakovat před ostrým provozem (O3) |
+| iOS 401 `Negotiate` | A2 | CFNetwork zopakuje POST, `handleChallenge` nepomůže; **přijaté riziko**, hlídač test `znamaChyba401NegotiatePosilaPostDvakrat` |
+| Uživatelská CA na iOS | A2 | přijaté riziko A (Android: NSC bez uživatelských CA) |
 | Transport zopakuje POST | A2 | E6 |
 | Vadný certifikát, přechodné chyby úložiště klíčů | A2 | blokace (5.3) s automatickým pokusem, import s kontrolou |
 | Únik osobních údajů z logů, exportu, zálohy | A5 | D-3, upozornění u zálohy, neutralizace vzorců v CSV |
@@ -1429,7 +1436,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 
 1. **O1** Údaje prodávajícího na kopii účtenky: aktuální, nebo snímek z doby prodeje? (fáze 4)
 2. **O2** Výchozí `id_pokl`: `MOBIL1`, nebo `MOBIL{Z}`?
-3. **O3** HTTP/1.1 na iOS (Darwin to vynutit neumí). Ověřit ALPN proti playgroundu, dotaz na FS.
+3. **O3** HTTP/1.1 na iOS (Darwin to vynutit neumí): **ověřeno 12. 12. 2026** (ALPN nevyjednán, PG bez `Alt-Svc`), uzavřít variantou A s podmínkou zopakovat ALPN/`Alt-Svc` před ostrým provozem (fáze 6); CIO vyloučeno (F12), `19` kap. 5.
 4. **O4** iOS `fullfsync`: změřit a rozhodnout.
 5. **O5** OID politiky playgroundu (`02` 10.2 vs. `03` 10.4): **vyřešeno N-4** (vydavatel primárně, obě OID akceptována v PG). `03` kap. 4.2 opraveno 12. 12. 2026.
 6. **O6** `06` kap. 6 má Z 1–9, playground ale používá Z = 0: **vyřešeno**, `06` upraveno 12. 12. 2026.
@@ -1473,7 +1480,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 3. **Propadlá čísla** z nezaplacených QR: je mezera přípustná a stačí lokální evidence (číslo, čas, důvod, částka)?
 4. **Opakované zaslání přijaté tržby:** původní, nebo nový POK? Párování podle klíče [ROZH 4]?
 5. **SOAP Fault `Server`:** dočasná chyba? Kdy server vrací Fault místo `Chyba`? Vrací brána (hlavička `X-Global-Transaction-Id` naznačuje IBM DataPower) při přetížení nebo porušení politiky `env:Client`? Podle R20 by šlo o odmítnutí a hrozila by lhůta 48 h. A jaký HTTP status a tvar odpovědi FS vrací při neplatném podpisu (kód 4 nebo Fault; související `18` O5 B)?
-6. **HTTP/1.1:** odmítá server HTTP/2 vyjednané přes ALPN?
+6. **HTTP/1.1:** nabízí server h2/h3? Je h2 přípustné? (zůstává jako potvrzení u FS)
 7. **`prvni_zaslani`** u tržby, jejíž první pokus selhal ještě v zařízení: je správně `true`?
 8. **OID politiky produkčního pokladního certifikátu** (`1.2.203.19122063.10.1.102.x.y`): jaké hodnoty x.y lze očekávat a mohou se měnit? Rozpor PG OID 10.2 (certifikáty) vs. 10.4 (seminář P s.45).
 9. Převzato z `00`: **minimální datum tržby** v produkci, **obnova certifikátu** na testu.

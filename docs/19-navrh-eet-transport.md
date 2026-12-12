@@ -484,16 +484,16 @@ Signatury z kap. 3.4 jsou závazné pro obě pořadí.
 
 ## 10. Dopady na dokumenty
 
-Stav 12. 12. 2026: **provedeno dokumentaristou v PR 3c:** `17` kap. 2, `02` kap. 1.2, `08` (omezení iOS bod 4), `09` (S9, S10, výsledky), `00` (řádek `19`, klíčové zjištění 9), `01` kap. 2, `19`. **Čeká na řídicí session** (`16` a `12` se v PR 3c nemění):
+Stav 12. 12. 2026: **provedeno dokumentaristou v PR 3c:** `17` kap. 2, `02` kap. 1.2, `08` (omezení iOS bod 4), `09` (S9, S10, výsledky), `00` (řádek `19`, klíčové zjištění 9), `01` kap. 2, `19`. **`16` a `17` provedeno dokumentaristou (PR 3c, dodatečně); čeká na řídicí session** `12` (a `20`):
 
 | Soubor | Změna |
 |---|---|
-| `16` kap. 10, E6 | „vyřešeno v `19`, PR 3c (implementováno)“; F1 (OkHttp `retryOnConnectionFailure`), F8 (`SaveBody` → limit v `execute { }`), F18 (503 + `Retry-After: 0`) jednou větou; iOS `handleChallenge` ruší HTTP výzvy 401 |
-| `16` kap. 5.11 | pojistka enginu 30 s, mezní doba 2–20 s (`MAX_MEZNI_DOBA_MS`) |
-| `16` kap. 5.12 | iOS: session z Ktor + `eetDarwin()` (ne background) |
-| `16` kap. 7 / 5.3 | brána `OVERENI_PODPISU_ODPOVEDI`: `posliSoap(PRODUKCE)` hází `IllegalStateException`; aktivace produkční DB → `PROSTREDI_NEPOVOLENO` do fáze 5; brána platí i pro ověřovací mód (O14), v release tedy ani test spojení v onboardingu |
-| `16` kap. 11 | U2: podpis odpovědi = brána v kódu; **nepodepsané záporné odpovědi podvrhnutelné i po fázi 5** (B-3), UX „Zkusit znovu (stejná Data)“ první + zobrazit `transactionId`; obří tělo/slowloris (limit 64 KiB po dekompresi, pojistka 30 s); HTTP/3 (`Alt-Svc` produkce neověřeno); **iOS 401 `Negotiate`: CFNetwork zopakuje POST, `handleChallenge` nepomůže – přijato autorem** (hlídač: test `znamaChyba401NegotiatePosilaPostDvakrat`); uživatelská CA na iOS (přijaté riziko A) |
-| `16` kap. 13 O3, kap. 15 dotaz 6 | O3 ověřeno 12. 12. 2026 (ALPN nevyjednán, PG bez `Alt-Svc`), uzavřít variantou A s podmínkou zopakovat ALPN/`Alt-Svc` před ostrým provozem; CIO vyloučeno (F12); dotaz 6 „Nabízí server h2/h3? Je h2 přípustné?“ zůstává jako potvrzení u FS |
+| `16` kap. 10, E6 | „vyřešeno v `19`, PR 3c (implementováno)“; F1 (OkHttp `retryOnConnectionFailure`), F8 (`SaveBody` → limit v `execute { }`), F18 (503 + `Retry-After: 0`) jednou větou; iOS `handleChallenge` ruší HTTP výzvy 401 – **provedeno** |
+| `16` kap. 5.11 | pojistka enginu 30 s, mezní doba 2–20 s (`MAX_MEZNI_DOBA_MS`) – **provedeno** |
+| `16` kap. 5.12 | iOS: session z Ktor + `eetDarwin()` (ne background) – **provedeno** |
+| `16` kap. 7 / 5.3 | brána `OVERENI_PODPISU_ODPOVEDI`: `posliSoap(PRODUKCE)` hází `IllegalStateException`; aktivace produkční DB → `PROSTREDI_NEPOVOLENO` do fáze 5; brána platí i pro ověřovací mód (O14), v release tedy ani test spojení v onboardingu – **provedeno** |
+| `16` kap. 11 | U2: podpis odpovědi = brána v kódu; **nepodepsané záporné odpovědi podvrhnutelné i po fázi 5** (B-3), UX „Zkusit znovu (stejná Data)“ první + zobrazit `transactionId`; obří tělo/slowloris (limit 64 KiB po dekompresi, pojistka 30 s); HTTP/3 (`Alt-Svc` produkce neověřeno); **iOS 401 `Negotiate`: CFNetwork zopakuje POST, `handleChallenge` nepomůže – přijato autorem** (hlídač: test `znamaChyba401NegotiatePosilaPostDvakrat`); uživatelská CA na iOS (přijaté riziko A) – **provedeno** |
+| `16` kap. 13 O3, kap. 15 dotaz 6 | O3 ověřeno 12. 12. 2026 (ALPN nevyjednán, PG bez `Alt-Svc`), uzavřít variantou A s podmínkou zopakovat ALPN/`Alt-Svc` před ostrým provozem; CIO vyloučeno (F12); dotaz 6 „Nabízí server h2/h3? Je h2 přípustné?“ zůstává jako potvrzení u FS – **provedeno** |
 | `12` fáze 2 | PR 3c odškrtnout (`19`, implementováno 12. 12. 2026, commit podle merge); pořadí 3a → 3c → 3b |
 | `12` fáze 3 (PR 7) | NSC bez `debug-overrides`, ATS bez výjimek; ruční test s proxy/user CA (Android selže, iOS projde = přijaté riziko); CI kontrola `plutil` a NSC |
 | `12` fáze 4 | Nastavení mezní doby 2–20 s; UX zásahu podle B-3 |
