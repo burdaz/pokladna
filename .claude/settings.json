@@ -2,6 +2,7 @@
   "permissions": {
     "allow": [
       "Bash(./gradlew:*)",
+      "Bash(tools/claude/gradle.sh:*)",
       "Bash(.venv/bin/python:*)",
       "Bash(.venv/bin/pip install -r:*)",
       "Bash(python3 -m venv .venv)",
