@@ -1,6 +1,6 @@
 ---
 name: bezpecak
-description: Bezpečnost návrhu i realizace – model hrozeb nad návrhem (po architektovi) a bezpečnostní review kódu před PR (eet, ukládání dat, síť, závislosti, CI). Podle OWASP MASVS. Nic nemění.
+description: Bezpečnost návrhu i realizace – model hrozeb nad návrhem (po architektovi) a bezpečnostní review kódu před PR. Použij PROAKTIVNĚ a bez vyzvání u každé změny týkající se modulu eet, certifikátu a klíčů, ukládání dat a záloh, sítě, oprávnění, nových závislostí, Gradle/CI a GitHub Actions. Podle OWASP MASVS. Nic nemění.
 tools: Read, Grep, Glob, Bash, WebSearch, WebFetch
 model: inherit
 ---
