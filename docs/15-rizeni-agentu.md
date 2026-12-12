@@ -7,7 +7,7 @@ Stav 12. 12. 2026. Údaje o funkcích Claude Code pocházejí z oficiální doku
 - **Řídicí session** běží v hlavní kopii repa (`~/git/eet`). Plánuje podle `12-plan-vyvoje.md`, deleguje práci agentům, kontroluje výsledky a pouští testy před PR. Sama kód nepíše, nanejvýš drobnosti.
 - **Agenti** (subagenti v `.claude/agents/`) dělají vymezenou práci a vrací shrnutí. Agenti, kteří mění kód (`koder`, `designer`), pracují ve vlastním **git worktree a větvi** (`isolation: worktree`).
 - **Paralelní samostatné sessions** spouštět jen pro nezávislé oblasti a dlouhé práce, každou ve vlastním worktree: `claude -w core-fronta`, `claude -w ui-prodej`. Do stejných souborů nikdy dvě sessions nebo agenti současně.
-- **Push a PR dělá jen autor.** Agenti i sessions commitují do své větve.
+- **Push a PR dělá řídicí session, jen po odsouhlasení autorem** (dialog; `git push` a `gh pr create` jsou v `.claude/settings.json` jako `ask`). Agenti i ostatní sessions jen commitují do své větve. Merge dělá autor.
 
 ## Agenti
 
@@ -39,13 +39,13 @@ Definice jsou v `.claude/agents/<jméno>.md`: frontmatter `name`, `description`,
 5. **tester** → doplnění testů a běhy. **kontrolor-eet** → u všeho, co se týká EET.
 6. **oponent** → review diffu (`git diff main…<větev>`), **bezpecak** → bezpečnostní review. Povinný u změn v `eet`, certifikátu a klíčích, ukládání dat a záloh, síti, oprávněních, nových závislostech a CI/Actions.
 7. **dokumentarista** → `docs/12` (odškrtnout), `docs/13`, `CLAUDE.md`.
-8. Řídicí session shrne větev a commity, autor pushne a založí PR. Po zeleném CI squash merge.
+8. Řídicí session shrne větev a commity, po odsouhlasení autorem pushne a založí PR. Autor po zeleném CI udělá squash merge.
 
 `badatel` se volá kdykoli, když je potřeba ověřený fakt (verze, API, legislativa).
 
 ## Pracovní postup autora
 
-Autor pracuje s **jednou řídicí session** a vstupuje jen ve **třech bodech**: zadání, schválení návrhu, push.
+Autor pracuje s **jednou řídicí session** a vstupuje jen ve **třech bodech**: zadání, schválení návrhu, odsouhlasení pushe a PR (a merge).
 
 1. **Start:** `cd ~/git/eet && claude` (hlavní kopie = řídicí session). Status line ukazuje model, effort a čerpání limitů (`docs/14`, 1b).
 2. **Zadání:** jeden úkol z `docs/12`, ideálně odpovídající jednomu issue. Například:
@@ -53,7 +53,7 @@ Autor pracuje s **jednou řídicí session** a vstupuje jen ve **třech bodech**
 3. **Bod 1 – schválení návrhu:** řídicí session předloží návrh `architekta` s posudkem `oponenta` a `bezpecaka` (varianty, doporučení, nálezy) a **počká na rozhodnutí autora**. Nálezy [BLOKUJE] a [KRITICKÉ] musí být vyřešené před implementací.
 4. **Realizace bez autora:** `koder` (worktree) → `tester` + `kontrolor-eet` → `oponent` + `bezpecak` nad diffem → `dokumentarista`. Autor sleduje `/tasks`. Řídicí session se ptá jen při rozporu s `docs/13` (varianty + doporučení), nikdy nerozhoduje sama.
 5. **Bod 2 – převzetí:** řídicí session vrátí shrnutí: větev, commity, výsledky testů, co ověřit na zařízení a **sekci „Agenti“** (kdo byl použit, závěry a jejich řešení, u každého vynechaného agenta, který měl být podle tohoto postupu použit (zejm. `oponent`, `bezpecak`, `kontrolor-eet`), důvod). Když sekce chybí nebo vynechání není zdůvodněné, autor úkol vrátí. Autor projde `git log` a `git diff main...<větev>`, případně vyzkouší na telefonu.
-6. **Bod 3 – push a PR (jen autor):** `git push -u origin <větev>`, PR, po zeleném CI squash merge.
+6. **Bod 3 – push a PR:** autor odsouhlasí v dialogu, řídicí session provede `git push -u origin <větev>` a `gh pr create`; autor po zeleném CI udělá squash merge.
 
 ### Rozsah postupu podle typu úkolu
 
@@ -75,7 +75,7 @@ Autor pracuje s **jednou řídicí session** a vstupuje jen ve **třech bodech**
 - **Neměnit `CLAUDE.md` ani `.claude/agents/` uprostřed jiného úkolu:** zneplatní cache promptu a mění chování běžících agentů. Úpravy pravidel jako samostatný úkol.
 - **Formát a styl řeší nástroje** (ktlint, detekt – až budou v CI, fáze 2). `oponent` se soustředí na logiku a rizika.
 - **Výstup buildů** podle `11`, Příkazy (log do souboru, do konverzace exit kód a filtr; plný log jen při ladění).
-- **Paralelní sessions** (`claude -w <oblast>`) až od fáze 3–4 a jen pro nezávislé oblasti. Autor pushuje po jedné větvi.
+- **Paralelní sessions** (`claude -w <oblast>`) až od fáze 3–4 a jen pro nezávislé oblasti. Pushuje se po jedné větvi (řídicí session, po odsouhlasení).
 - **Konec fáze:** dokumentarista odškrtne `docs/12` a autor uzavře milník na GitHubu.
 
 ### Příklad zadání pro fázi 1

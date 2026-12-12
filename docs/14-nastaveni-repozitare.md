@@ -29,9 +29,22 @@ Soubor se mi z Cowork nepodařilo zapsat: zápis do nastavení Claude Code je z 
       "Bash(gh run list:*)",
       "Bash(gh run view:*)"
     ],
-    "deny": [
+    "ask": [
       "Bash(git push:*)",
-      "Bash(gh pr create:*)",
+      "Bash(gh pr create:*)"
+    ],
+    "deny": [
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push --force-with-lease:*)",
+      "Bash(git push --delete:*)",
+      "Bash(git push --mirror:*)",
+      "Bash(git push origin --force:*)",
+      "Bash(git push origin -f:*)",
+      "Bash(git push origin --force-with-lease:*)",
+      "Bash(git push origin --delete:*)",
+      "Bash(git push origin main:*)",
+      "Bash(git push origin HEAD:main:*)",
       "Bash(gh pr merge:*)",
       "Bash(gh repo edit:*)",
       "Bash(gh release:*)",
@@ -131,7 +144,7 @@ Identita: `burdaz@users.noreply.github.com` (stejná jako v prvním commitu).
 
 1. Claude Code založí větev, provede změny, spustí testy a commitne (Conventional Commits).
 2. Shrne větev, commity a co otestovat.
-3. Autor zkontroluje (`git log`, `git diff main…`), pak `git push -u origin <větev>` a založí PR.
+3. Autor zkontroluje (`git log`, `git diff main…`) a odsouhlasí v dialogu; řídicí session pak `git push -u origin <větev>` a `gh pr create` (oprávnění `ask` – potvrzení ještě jednou). Force push, mazání vzdálených větví a push do `main` jsou `deny`; `main` navíc chrání ruleset na GitHubu.
 4. Po zeleném CI squash merge do `main`. Větev se smaže automaticky.
 
 ## 5. Hosting a CI
