@@ -1,6 +1,6 @@
 # 15 – Řízení sessions a agentů Claude Code
 
-Stav 11. 12. 2026. Údaje o funkcích Claude Code pocházejí z oficiální dokumentace (code.claude.com) zprostředkovaně přes vyhledávání. Funkce označené *research preview* nebo *experimentální* ověřte přes `claude --help` na vlastní verzi.
+Stav 12. 12. 2026. Údaje o funkcích Claude Code pocházejí z oficiální dokumentace (code.claude.com) zprostředkovaně přes vyhledávání. Funkce označené *research preview* nebo *experimentální* ověřte přes `claude --help` na vlastní verzi.
 
 ## Model řízení
 
@@ -11,19 +11,24 @@ Stav 11. 12. 2026. Údaje o funkcích Claude Code pocházejí z oficiální doku
 
 ## Agenti
 
-| Agent | Role | Smí měnit | Worktree |
-|---|---|---|---|
-| `architekt` | návrh řešení, ADR, rozhraní, datový model | jen `docs/` | ne |
-| `oponent` | kritický review návrhů a kódu | nic | ne |
-| `koder` | implementace + testy, commity | kód v rozsahu úkolu | **ano** |
-| `tester` | testy, běhy testů a ověřovacích skriptů | jen testy | ne |
-| `kontrolor-eet` | soulad s EET (rozhraní, zákon, metodika) | nic | ne |
-| `dokumentarista` | `docs/`, `CLAUDE.md`, checklist plánu | jen dokumentace | ne |
-| `badatel` | webové rešerše s ověřením zdrojů | nic | ne |
-| `designer` | UX a UI v Compose (od fáze 4) | UI kód + resources | **ano** |
-| `bezpecak` | model hrozeb nad návrhem (STRIDE), bezpečnostní review kódu (OWASP MASVS), závislosti a CI | nic | ne |
+| Agent | Role | Smí měnit | Worktree | Model |
+|---|---|---|---|---|
+| `architekt` | návrh řešení, ADR, rozhraní, datový model | jen `docs/` | ne | opus |
+| `oponent` | kritický review návrhů a kódu | nic | ne | opus |
+| `koder` | implementace + testy, commity | kód v rozsahu úkolu | **ano** | opus; rutina sonnet (parametrem) |
+| `tester` | testy, běhy testů a ověřovacích skriptů | jen testy | ne | sonnet; kritické testy opus (parametrem) |
+| `kontrolor-eet` | soulad s EET (rozhraní, zákon, metodika) | nic | ne | opus |
+| `dokumentarista` | `docs/`, `CLAUDE.md`, checklist plánu | jen dokumentace | ne | sonnet |
+| `badatel` | webové rešerše s ověřením zdrojů | nic | ne | sonnet |
+| `designer` | UX a UI v Compose (od fáze 4) | UI kód + resources | **ano** | sonnet |
+| `bezpecak` | model hrozeb nad návrhem (STRIDE), bezpečnostní review kódu (OWASP MASVS), nové závislosti a CI/Actions | nic | ne | opus |
 
 Definice jsou v `.claude/agents/<jméno>.md`: frontmatter `name`, `description`, `tools`, `model`, případně `isolation`. Všichni dodržují `CLAUDE.md`.
+
+**Model** je ve frontmatteru (`model:`). Řídicí session ho může pro jedno volání změnit parametrem `model` nástroje Agent (jen alias: `sonnet`, `opus`, `haiku`); parametr má přednost před frontmatterem (ověřeno v https://code.claude.com/docs/en/sub-agents.md, 12. 12. 2026). Použití:
+- `koder` výchozí opus; u rutiny (UI drobnosti, Gradle, dokumentace v kódu, mechanické úpravy) volat s `model: sonnet`. Zapomenutý parametr tak nesníží kvalitu.
+- `tester` výchozí sonnet; testy pro modul `eet` a kritické části `core` volat s `model: opus`.
+- **Kritické části** (opus, model nesnižovat): modul `eet`; v `core` fronta EET, číselná řada, klíče a certifikáty, migrace `.sqm` a otevření/obnova DB, záloha a obnova, oddělení prostředí, storno. Agent spuštěný se sonnet na takovou změnu se zastaví a vrátí úkol řídicí session.
 
 ## Standardní postup úkolu
 
@@ -32,7 +37,7 @@ Definice jsou v `.claude/agents/<jméno>.md`: frontmatter `name`, `description`,
 3. Autor návrh schválí (u rozhodnutí podle `CLAUDE.md`: varianty, doporučená).
 4. **koder** (případně **designer**) → implementace ve worktree, testy, commity.
 5. **tester** → doplnění testů a běhy. **kontrolor-eet** → u všeho, co se týká EET.
-6. **oponent** → review diffu (`git diff main…<větev>`), **bezpecak** → bezpečnostní review. Povinný u změn v `eet`, certifikátu a klíčích, ukládání dat a záloh, síti, oprávněních, závislostech a CI.
+6. **oponent** → review diffu (`git diff main…<větev>`), **bezpecak** → bezpečnostní review. Povinný u změn v `eet`, certifikátu a klíčích, ukládání dat a záloh, síti, oprávněních, nových závislostech a CI/Actions.
 7. **dokumentarista** → `docs/12` (odškrtnout), `docs/13`, `CLAUDE.md`.
 8. Řídicí session shrne větev a commity, autor pushne a založí PR. Po zeleném CI squash merge.
 
@@ -47,7 +52,7 @@ Autor pracuje s **jednou řídicí session** a vstupuje jen ve **třech bodech**
    > „Fáze 2: zaveď modul `core` se SQLDelight. Postupuj podle `docs/15`. Před implementací mi ukaž návrh.“
 3. **Bod 1 – schválení návrhu:** řídicí session předloží návrh `architekta` s posudkem `oponenta` a `bezpecaka` (varianty, doporučení, nálezy) a **počká na rozhodnutí autora**. Nálezy [BLOKUJE] a [KRITICKÉ] musí být vyřešené před implementací.
 4. **Realizace bez autora:** `koder` (worktree) → `tester` + `kontrolor-eet` → `oponent` + `bezpecak` nad diffem → `dokumentarista`. Autor sleduje `/tasks`. Řídicí session se ptá jen při rozporu s `docs/13` (varianty + doporučení), nikdy nerozhoduje sama.
-5. **Bod 2 – převzetí:** řídicí session vrátí shrnutí: větev, commity, výsledky testů, co ověřit na zařízení a **sekci „Agenti“** (kdo byl použit, závěry a jejich řešení, u vynechaných `oponent`/`bezpecak`/`kontrolor-eet` důvod). Když sekce chybí nebo vynechání není zdůvodněné, autor úkol vrátí. Autor projde `git log` a `git diff main...<větev>`, případně vyzkouší na telefonu.
+5. **Bod 2 – převzetí:** řídicí session vrátí shrnutí: větev, commity, výsledky testů, co ověřit na zařízení a **sekci „Agenti“** (kdo byl použit, závěry a jejich řešení, u každého vynechaného agenta, který měl být podle tohoto postupu použit (zejm. `oponent`, `bezpecak`, `kontrolor-eet`), důvod). Když sekce chybí nebo vynechání není zdůvodněné, autor úkol vrátí. Autor projde `git log` a `git diff main...<větev>`, případně vyzkouší na telefonu.
 6. **Bod 3 – push a PR (jen autor):** `git push -u origin <větev>`, PR, po zeleném CI squash merge.
 
 ### Rozsah postupu podle typu úkolu
@@ -63,7 +68,13 @@ Autor pracuje s **jednou řídicí session** a vstupuje jen ve **třech bodech**
 ### Zásady
 
 - **Jeden úkol = jedna větev = jeden PR.** Další úkol až po pushi předchozího. Jinak roste kontext, náklady i míchání změn.
-- **Spotřeba:** plný postup znamená až 6 agentů na úkol. Při vysokém čerpání `5h` ve status line dělat menší úkoly nebo zkrácený postup.
+- **Spotřeba:** plný postup znamená až 6 agentů na úkol a každý čerpá vlastní tokeny (opus výrazně víc než sonnet). Při vysokém čerpání `5h` ve status line dělat menší úkoly, zkrácený postup podle tabulky výše a levnější model **jen u rutiny**. U `eet`, kritických částí `core` (viz Agenti) a u review (`oponent`, `bezpecak`, `kontrolor-eet`) model nesnižovat a kroky nevynechávat – raději počkat na reset limitu nebo úkol zmenšit (kvalita před rychlostí).
+- **Review kódu jednou na konci:** `oponent`, `bezpecak` a `kontrolor-eet` reviewují kód jednou nad celým diffem úkolu (`git diff main…<větev>`), ne po jednotlivých commitech. Po opravě nálezů [BLOKUJE]/[KRITICKÉ] jen cílené ověření opravy. Návrh se dál reviewuje před implementací (krok 2).
+- **Nejvýš 2 kola architekt ↔ oponent.** Pak rozhoduje autor; zbylé nálezy předložit jako varianty s doporučením.
+- **Jeden úkol na session;** po pushi úkolu `/clear`, další úkol v čistém kontextu.
+- **Neměnit `CLAUDE.md` ani `.claude/agents/` uprostřed jiného úkolu:** zneplatní cache promptu a mění chování běžících agentů. Úpravy pravidel jako samostatný úkol.
+- **Formát a styl řeší nástroje** (ktlint, detekt – až budou v CI, fáze 2). `oponent` se soustředí na logiku a rizika.
+- **Výstup buildů** podle `11`, Příkazy (log do souboru, do konverzace exit kód a filtr; plný log jen při ladění).
 - **Paralelní sessions** (`claude -w <oblast>`) až od fáze 3–4 a jen pro nezávislé oblasti. Autor pushuje po jedné větvi.
 - **Konec fáze:** dokumentarista odškrtne `docs/12` a autor uzavře milník na GitHubu.
 

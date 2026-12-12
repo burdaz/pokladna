@@ -1,6 +1,6 @@
 # 11 – Vývojové prostředí (macOS)
 
-Stav 11. 12. 2026. Verze nástrojů v projektu: `gradle/libs.versions.toml` a `docs/08`.
+Stav 12. 12. 2026. Verze nástrojů v projektu: `gradle/libs.versions.toml` a `docs/08`.
 
 ## Android
 
@@ -19,7 +19,7 @@ Stav 11. 12. 2026. Verze nástrojů v projektu: `gradle/libs.versions.toml` a `d
    export PATH="$PATH:$ANDROID_HOME/platform-tools"
    ```
 
-6. **Gradle** jen kvůli vygenerování wrapperu: `brew install gradle`, pak postup v `CLAUDE.md` (sekce Příkazy). Dál se používá `./gradlew`.
+6. **Gradle** jen kvůli vygenerování wrapperu: `brew install gradle`, pak postup v sekci [Příkazy](#příkazy) (wrapper v prázdném adresáři). Dál se používá `./gradlew`.
 7. **Fyzický telefon** s Androidem 12+ a zapnutým ladicím režimem:
    - Nastavení → O telefonu → 7× klepnout na číslo sestavení;
    - Možnosti pro vývojáře → Ladění přes USB.
@@ -42,9 +42,68 @@ python3 -m venv .venv                                    # Python 3.9+ (kvůli z
 .venv/bin/python tools/eet-verify/verify_prague_time.py  # kontrola, že vše funguje
 ```
 
+- Nikdy `pip install` do systémového Pythonu ani `--break-system-packages`.
+- Skripty spouštět přímo `.venv/bin/python …`, **bez `source .venv/bin/activate`**: v Claude Code běží každý příkaz ve vlastním shellu, aktivace se nepřenese.
+- Nové balíčky přidávat do `tools/eet-verify/requirements.txt` a instalovat přes `.venv/bin/pip install -r tools/eet-verify/requirements.txt`.
+- Když `.venv` chybí, vytvořit ho podle bloku výše. Platí i pro každý nový worktree – `.venv` se do worktree nekopíruje (`15`, Pravidla a úskalí).
 - `.venv/` je v `.gitignore`.
-- Nové balíčky přidávat do `tools/eet-verify/requirements.txt`.
 - V nastavení Claude Code lze trvale povolit příkazy `.venv/bin/python` a `.venv/bin/pip`, aby se neptal na každé spuštění.
+
+## Příkazy
+
+Jediný úplný seznam příkazů projektu. `CLAUDE.md` obsahuje jen nejčastější.
+
+### Jednorázově v klonu
+
+```bash
+git config core.hooksPath tools/git-hooks     # pre-commit hook (tajemství, ověření EetXml); další nastavení gitu v 14, kap. 2
+
+# Gradle wrapper – jen pokud v repu chybí (je commitnutý, 9.6.1). Generovat v prázdném adresáři:
+# starší systémový Gradle neumí AGP 9, v kořeni repa by build selhal. Pak commitnout.
+mkdir /tmp/w && cd /tmp/w && gradle wrapper --gradle-version 9.6.1 && cp -R gradlew gradlew.bat gradle ~/git/eet/
+
+# Python venv (i v každém novém worktree)
+python3 -m venv .venv
+.venv/bin/pip install -r tools/eet-verify/requirements.txt
+```
+
+### Gradle
+
+```bash
+./gradlew :eet:jvmTest                       # jádro EET na JVM (golden testy, podpis testovacím p12)
+./gradlew :eet:iosSimulatorArm64Test         # totéž na iOS simulátoru
+./gradlew :eet:allTests                      # všechny platformy
+EET_PLAYGROUND=1 ./gradlew :eet:jvmTest --tests '*PlaygroundIT*'   # reálně na playground, jen z ČR
+./gradlew :androidApp:assembleDebug          # sestavení Android aplikace (jako CI)
+./gradlew :androidApp:installDebug           # instalace na připojený telefon / emulátor
+open iosApp/iosApp.xcodeproj                 # iOS: Team v Signing nebo TEAM_ID v iosApp/Configuration/Config.xcconfig
+```
+
+- **Playground jen lokálně.** Playground nepřijímá spojení z cloudových CI, `PlaygroundIT` se pouští jen z Macu v ČR. Bez `EET_PLAYGROUND=1` se testy přeskočí.
+
+### Výstup buildů (Claude Code a agenti)
+
+Do konverzace jen exit kód, chyby a souhrn testů. Testy **bez `-q`** (s `-q` Gradle u selhaného testu nevypíše název ani assert a úspěšný běh nejde odlišit od přeskočeného), log do souboru, exit kód zvlášť (`| tail` by ho zamaskoval):
+
+```bash
+./gradlew <úloha> --console=plain > build/g.log 2>&1; echo "exit=$?"; grep -E 'FAILED|BUILD (SUCCESSFUL|FAILED)|^e: |error:|tests completed|PŘESKOČ' build/g.log | tail -60
+```
+
+- V čistém klonu nebo novém worktree adresář `build/` ještě nemusí existovat a přesměrování by selhalo dřív, než Gradle začne: nejdřív `mkdir -p build`.
+- Platí pro `:eet:jvmTest`, `:eet:iosSimulatorArm64Test`, `:eet:allTests` i `PlaygroundIT`.
+- U samotného sestavení (`:androidApp:assembleDebug`) stačí `./gradlew -q --console=plain <úloha>` – exit kód a chyby kompilace.
+- Plný log (`build/g.log`, HTML reporty v `*/build/reports/tests/`) otevírat jen při ladění konkrétní chyby.
+
+### Ověřovací skripty (Python)
+
+```bash
+.venv/bin/python tools/eet-verify/verify_template.py docs/zdroje/oficialni eet/src/commonMain/kotlin/cz/ok3nko/eet/xml/EetXml.kt
+.venv/bin/python tools/eet-verify/verify_fs_samples.py docs/zdroje/oficialni
+.venv/bin/python tools/eet-verify/verify_sha256.py eet/src/commonMain/kotlin/cz/ok3nko/eet/crypto/Sha256.kt
+.venv/bin/python tools/eet-verify/verify_prague_time.py
+```
+
+Změna šablon v `EetXml` musí projít `verify_template.py` (a `GoldenTest`, `SignatureJvmTest`).
 
 ## Ostatní
 
