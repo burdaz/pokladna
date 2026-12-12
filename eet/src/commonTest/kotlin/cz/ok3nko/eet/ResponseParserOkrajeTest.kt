@@ -314,11 +314,9 @@ class ResponseParserOkrajeTest {
         assertEquals(DruhFaultu.SERVER, r.druh)
         assertEquals("env:Receiver", r.faultcode)
         assertEquals("t", r.faultstring)
-        // Code bez Value → nerozpoznaný, faultcode prázdný
-        val bez = assertIs<EetResult.SoapFault>(fault("<Code/>"))
-        assertEquals(DruhFaultu.NEROZPOZNANY, bez.druh)
-        assertEquals("", bez.faultcode)
-        assertEquals("", bez.faultstring)
+        // Code bez Value → neplatná odpověď (rozhodnutí autora: Fault bez kódu = STRUKTURA)
+        neplatna(fault("<Code/>"), DuvodNeplatnosti.STRUKTURA)
+        neplatna(fault("<Code><Value> </Value></Code>"), DuvodNeplatnosti.STRUKTURA)
         // prázdný faultcode spolu s Code je pořád spor 1.1 × 1.2
         neplatna(fault("<faultcode/><Code><Value>env:Receiver</Value></Code>"), DuvodNeplatnosti.STRUKTURA)
     }

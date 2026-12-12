@@ -177,6 +177,11 @@ object EetResponseParser {
         }
         val code = faultcodes.firstOrNull()?.text
             ?: values12.firstOrNull()?.text
+        // rozhodnutí autora (12. 12. 2026): Fault bez kódu nebo s prázdným kódem je neplatná odpověď,
+        // NEROZPOZNANY jen pro přítomný neprázdný neznámý QName
+        if (code == null || EetFormat.trimXmlWs(code).isEmpty()) {
+            return neplatna(DuvodNeplatnosti.STRUKTURA, "Fault bez kódu", status, tx)
+        }
         val reason = faultstrings.firstOrNull()?.text
             ?: fault.deti("Reason").firstOrNull()?.deti("Text")?.firstOrNull()?.text
         return EetResult.SoapFault(
@@ -188,7 +193,10 @@ object EetResponseParser {
         )
     }
 
-    /** R28: lokální část QName před první tečkou, rozlišuje velikost písmen; prefix ani namespace se nekontrolují. */
+    /**
+     * R28: lokální část QName před první tečkou, rozlišuje velikost písmen; prefix ani namespace se nekontrolují.
+     * Prázdný kód sem nedojde (Fault bez kódu je NeplatnaOdpoved); pro jistotu dává NEROZPOZNANY.
+     */
     internal fun druhFaultu(code: String?): DruhFaultu {
         val q = code?.let { EetFormat.trimXmlWs(it) }
         if (q.isNullOrEmpty()) return DruhFaultu.NEROZPOZNANY

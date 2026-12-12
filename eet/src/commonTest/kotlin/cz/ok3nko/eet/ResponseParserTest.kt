@@ -322,14 +322,34 @@ class ResponseParserTest {
 
     @Test
     fun faultNerozpoznany() {
-        for (c in listOf("server", "SERVER", "soapenv:client", "VersionMismatch", "soapenv:MustUnderstand", "", "  ", "a:b:Server", ".Server", "Ser ver")) {
+        for (c in listOf("server", "SERVER", "soapenv:client", "VersionMismatch", "soapenv:MustUnderstand", "a:b:Server", ".Server", "Ser ver")) {
             assertEquals(DruhFaultu.NEROZPOZNANY, druh(c), c)
         }
-        val bez = assertIs<EetResult.SoapFault>(parse(fault11(null)))
-        assertEquals(DruhFaultu.NEROZPOZNANY, bez.druh)
-        assertEquals("", bez.faultcode)
-        val vDetailu = assertIs<EetResult.SoapFault>(parse(fault11(null, extra = "<detail><faultcode>soapenv:Server</faultcode></detail>")))
-        assertEquals(DruhFaultu.NEROZPOZNANY, vDetailu.druh)
+    }
+
+    /** Rozhodnutí autora (12. 12. 2026): Fault bez kódu nebo s prázdným kódem → NeplatnaOdpoved(STRUKTURA). */
+    @Test
+    fun faultBezKoduJeNeplatnaOdpoved() {
+        val pripady = listOf(
+            soap("<soapenv:Fault/>"),
+            fault11(null),
+            fault11(null, null),
+            fault11(""),
+            fault11(" \t\r\n "),
+            fault11(null, extra = "<detail><faultcode>soapenv:Server</faultcode></detail>"),
+            soap("<env:Fault><env:Code/><env:Reason><env:Text>x</env:Text></env:Reason></env:Fault>"),
+            soap("<env:Fault><env:Code><env:Value/></env:Code></env:Fault>"),
+            soap("<env:Fault><env:Code><env:Value>\n </env:Value></env:Code></env:Fault>"),
+            soap("<env:Fault><env:Code><env:Subcode><env:Value>env:Receiver</env:Value></env:Subcode></env:Code></env:Fault>"),
+        )
+        for (f in pripady) {
+            val n = neplatna(parse(f, 500), DuvodNeplatnosti.STRUKTURA)
+            assertEquals(500, n.httpStatus)
+            assertEquals(TX, n.transactionId)
+        }
+        // přítomný neprázdný, ale neznámý kód zůstává NEROZPOZNANY
+        assertEquals(DruhFaultu.NEROZPOZNANY, druh("soapenv:"))
+        assertEquals(DruhFaultu.NEROZPOZNANY, druh("&#x2E;"))
     }
 
     @Test
