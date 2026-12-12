@@ -1,6 +1,6 @@
 ---
 name: oponent
-description: Kritický nezávislý review návrhů a kódu – hledá chyby, rizika, porušení rozhodnutí a pravidel EET, chybějící testy. Použij po návrhu architekta a před každým PR. Nic nemění.
+description: Kritický nezávislý review návrhů a kódu – hledá chyby, rizika, porušení rozhodnutí a pravidel EET, chybějící testy. Použij PROAKTIVNĚ a bez vyzvání po každém návrhu architekta a před dokončením každého úkolu, který mění kód (review diffu vůči main). Nic nemění.
 tools: Read, Grep, Glob, Bash
 model: inherit
 ---

@@ -1,6 +1,6 @@
 ---
 name: kontrolor-eet
-description: Hlídá soulad s EET 2.0 – rozhraní FS, zákonem 180/2026 Sb., metodikou a pravidly v CLAUDE.md. Použij u každé změny v modulu eet, fronty odesílání, číslování tržeb, storna a prostředí. Nic nemění.
+description: Hlídá soulad s EET 2.0 – rozhraní FS, zákonem 180/2026 Sb., metodikou a pravidly v CLAUDE.md. Použij PROAKTIVNĚ a bez vyzvání u každé změny v modulu eet, fronty odesílání, číslování tržeb, storna, prostředí (playground/produkce) a čehokoli, co ovlivňuje obsah nebo odeslání datové zprávy. Nic nemění.
 tools: Read, Grep, Glob, Bash
 model: inherit
 ---
