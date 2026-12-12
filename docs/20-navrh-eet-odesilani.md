@@ -628,6 +628,8 @@ Rozdělení souborů:
 
 ### Pro PR 2 ihned (řídicí session předá hned po schválení autorem, ne až po merge 3a)
 
+Postup (dohoda s řídicí session): po schválení `20` autorem je přidá PR 2, pokud bude ještě otevřený. Jinak je doplní 3b přímo v `.sq` a přegeneruje `core/src/commonMain/sqldelight/databases/1.db`. v1 není zmrazená, migrace není potřeba; musí projít `verifyMigrations` a test `sqlite_master` (zlatý seznam). V tom případě 3b mění i `core/` (jen schéma).
+
 - `mezni_doba_ms INTEGER NOT NULL CHECK (mezni_doba_ms BETWEEN 2000 AND 20000)`;
 - `pokus_odeslani.duvod` CHECK + `'SESTAVENI'` a `'ZASTARALA'` (zpráva starší 60 s neodeslána, kap. 4.2; nezakládá blokaci, není relevantní pokus N6);
 - `SESTAVENI` v definici relevantního pokusu (N6) a blokace `SYSTEMOVA` (`16` kap. 5.3) vedle `VELIKOST`.
