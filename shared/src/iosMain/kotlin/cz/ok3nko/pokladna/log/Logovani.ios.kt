@@ -40,15 +40,15 @@ private val platformaRef = AtomicReference<PlatformaExportu?>(null)
  * Logy: `Application Support/logs` – při KAŽDÉM startu vyloučené ze zálohy (`NSURLIsExcludedFromBackupKey`)
  * a s ochranou `CompleteUntilFirstUserAuthentication` (adresář i existující soubory; nové ji zdědí),
  * aby šlo zapisovat i na pozadí při zamčeném zařízení. Exporty: `NSTemporaryDirectory()/export-logu`.
- * Debug podle `Platform.isDebugBinary`: od Verbose + OSLog; release: od Info, jen soubor.
+ * Debug podle [ladiciBuild] (výchozí `Platform.isDebugBinary`, fail-closed): od Verbose + OSLog; release: od Info, jen soubor.
  * Globální Kermit dostane stejné writery jen jako pojistku – kód má používat [Logovani.logger].
  * Chyby souborů aplikaci neshodí (viz [Logovani.problemy]).
  *
  * @throws IllegalStateException při opakovaném volání s jinými parametry
  */
-fun inicializujLogovani(): Logovani {
+fun inicializujLogovani(ladiciBuild: Boolean = jeLadiciSestaveni()): Logovani {
     val (adresar, problemy) = pripravAdresarLogu()
-    val nastaveni = NastaveniLogu(adresar = adresar, ladiciBuild = Platform.isDebugBinary)
+    val nastaveni = NastaveniLogu(adresar = adresar, ladiciBuild = ladiciBuild)
     return instance.ziskej(nastaveni) { n ->
         val logovani = Logovani.vytvor(n)
         Logger.setLogWriters(logovani.writery)
@@ -63,6 +63,9 @@ fun inicializujLogovani(): Logovani {
         logovani
     }
 }
+
+/** Typ Kotlin binárky (debug/release framework); fail-closed – při jakékoli nejistotě release. */
+fun jeLadiciSestaveni(): Boolean = runCatching { Platform.isDebugBinary }.getOrDefault(false)
 
 internal actual fun platformaExportu(): PlatformaExportu =
     checkNotNull(platformaRef.load()) { "Nejdřív zavolej inicializujLogovani()" }

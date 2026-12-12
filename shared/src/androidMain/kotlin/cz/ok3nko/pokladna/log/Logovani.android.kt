@@ -22,17 +22,17 @@ private val platformaRef = AtomicReference<PlatformaExportu?>(null)
  * Inicializuje logování procesu a vrátí jedinou instanci (idempotentní, vláknově bezpečné).
  * Logy: `noBackupFilesDir/logs` (vždy mimo cloudovou zálohu i přenos zařízení), exporty:
  * `cacheDir/export-logu` (sdílí je FileKitFileProvider, cesta v `res/xml/filekit_file_paths.xml`).
- * Debug podle `FLAG_DEBUGGABLE`: od Verbose + Logcat; release: od Info, jen soubor.
+ * Debug podle [ladiciBuild] (výchozí `FLAG_DEBUGGABLE`, fail-closed): od Verbose + Logcat; release: od Info, jen soubor.
  * Globální Kermit dostane stejné writery jen jako pojistku – kód má používat [Logovani.logger].
  * Chyby souborů aplikaci neshodí (viz [Logovani.problemy]).
  *
  * @throws IllegalStateException při opakovaném volání s jinými parametry
  */
-fun inicializujLogovani(kontext: Context): Logovani {
+fun inicializujLogovani(kontext: Context, ladiciBuild: Boolean = jeLadiciSestaveni(kontext)): Logovani {
     val app = kontext.applicationContext
     val nastaveni = NastaveniLogu(
         adresar = File(app.noBackupFilesDir, "logs").absolutePath,
-        ladiciBuild = (app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0,
+        ladiciBuild = ladiciBuild,
     )
     return instance.ziskej(nastaveni) { n ->
         val logovani = Logovani.vytvor(n)
@@ -47,6 +47,11 @@ fun inicializujLogovani(kontext: Context): Logovani {
         logovani
     }
 }
+
+/** Fail-closed: při jakékoli nejistotě release (stejná logika jako SestaveniInfo ve startPokladnaDi). */
+fun jeLadiciSestaveni(kontext: Context): Boolean =
+    runCatching { (kontext.applicationContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0 }
+        .getOrDefault(false)
 
 internal actual fun platformaExportu(): PlatformaExportu =
     checkNotNull(platformaRef.load()) { "Nejdřív zavolej inicializujLogovani(kontext)" }
