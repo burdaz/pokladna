@@ -26,9 +26,18 @@ internal object UtcCas {
         append('Z')
     }
 
-    /** Opak [kompaktni]; `null`, pokud text tvar nemá. */
+    /** `20261212T091530123Z` z epoch milisekund (název souboru exportu – unikátní i při rychlém opakování). */
+    fun kompaktniMs(epochMs: Long): String = buildString(19) {
+        datumACas(epochMs.floorDiv(1000L), oddelovace = false)
+        append(epochMs.mod(1000L).toString().padStart(3, '0'))
+        append('Z')
+    }
+
+    /** Opak [kompaktni] i [kompaktniMs] (epoch s, milisekundy se zahodí); `null`, pokud text tvar nemá. */
     fun zKompaktniho(text: String): Long? {
-        if (text.length != 16 || text[8] != 'T' || text[15] != 'Z') return null
+        val delka = text.length
+        if ((delka != 16 && delka != 19) || text[8] != 'T' || text[delka - 1] != 'Z') return null
+        if (delka == 19 && !text.substring(15, 18).all { it in '0'..'9' }) return null
         val cislice = text.substring(0, 8) + text.substring(9, 15)
         if (!cislice.all { it in '0'..'9' }) return null
         val rok = cislice.substring(0, 4).toInt()

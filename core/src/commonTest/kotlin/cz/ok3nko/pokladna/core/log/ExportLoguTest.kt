@@ -1,5 +1,9 @@
 package cz.ok3nko.pokladna.core.log
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -36,7 +40,9 @@ class ExportLoguTest {
             soubory = ExportLogu.souboryLogu(nastaveni(logy)),
             ted = ted,
         )
-        assertEquals("pokladna-log-20261212T091530Z.txt", cil.name)
+        assertEquals("pokladna-log-20261212T091530123Z.txt", cil.name)
+        // rozpracovaný .tmp po přejmenování nezůstal
+        assertEquals(setOf(cil.name), nazvy(Path(adr, "export-logu")))
         val radky = cti(cil).lines()
         assertEquals("Stánková pokladna – export logu", radky[0])
         listOf(
@@ -107,6 +113,59 @@ class ExportLoguTest {
     }
 
     @Test
+    fun uklidSmazeJenStareRozpracovane() = vAdresari { adr ->
+        val exp = Path(adr, "export-logu").also { SystemFileSystem.createDirectories(it) }
+        fun tmp(staroS: Long) = Path(
+            exp,
+            ExportLogu.nazevSouboru(Instant.fromEpochSeconds(ted.epochSeconds - staroS)).removeSuffix(".txt") + ".tmp",
+        )
+        val stary = tmp(25 * 3600).also { zapis(it, "a") }
+        val cerstvy = tmp(10).also { zapis(it, "b") }
+        ExportLogu.uklid(exp, ted)
+        assertFalse(SystemFileSystem.exists(stary))
+        assertTrue(SystemFileSystem.exists(cerstvy))
+    }
+
+    @Test
+    fun nazevSPoradimSeParsujeIUklidi() = vAdresari { adr ->
+        val exp = Path(adr, "export-logu").also { SystemFileSystem.createDirectories(it) }
+        val stary = Instant.fromEpochSeconds(ted.epochSeconds - 30 * 3600)
+        val prvni = ExportLogu.zapis(exp, hlavicka, null, 0, emptyList(), stary)
+        val druhy = ExportLogu.zapis(exp, hlavicka, null, 0, emptyList(), stary)
+        assertEquals(prvni.name.removeSuffix(".txt") + "-2.txt", druhy.name)
+        assertEquals(stary.epochSeconds, ExportLogu.casZNazvu(druhy.name))
+        ExportLogu.zapis(exp, hlavicka, null, 0, emptyList(), ted)
+        ExportLogu.uklid(exp, ted)
+        assertFalse(SystemFileSystem.exists(prvni))
+        assertFalse(SystemFileSystem.exists(druhy))
+    }
+
+    @Test
+    fun soubezneExportyMajiRuznaJmenaAJsouCele() = runTest {
+        vAdresariS { adr ->
+            val hodiny = TestHodiny()
+            val logy = Path(adr, "logs")
+            val l = Logovani.vytvor(NastaveniLogu(logy.toString(), ladiciBuild = false), { error("release") }, hodiny)
+            try {
+                SystemFileSystem.createDirectories(logy)
+                zapis(Path(logy, "pokladna.log"), (1..2000).joinToString("") { "řádek $it\n" })
+                val exp = Path(adr, "export-logu").toString()
+                val cesty = coroutineScope {
+                    (0 until 5).map {
+                        // stejný čas: název se odliší pořadím (-2, -3 …)
+                        async(Dispatchers.Default) { l.pripravExport(hlavicka, exp) }
+                    }.awaitAll()
+                }
+                assertEquals(5, cesty.toSet().size)
+                cesty.forEach { assertTrue(cti(Path(it)).contains("řádek 2000\n"), it) }
+                assertTrue(nazvy(Path(exp)).none { it.endsWith(".tmp") })
+            } finally {
+                l.zavri()
+            }
+        }
+    }
+
+    @Test
     fun uklidPonechaPosledniExportIStary() = vAdresari { adr ->
         val exp = Path(adr, "export-logu").also { SystemFileSystem.createDirectories(it) }
         val stary = Path(exp, ExportLogu.nazevSouboru(Instant.fromEpochSeconds(ted.epochSeconds - 72 * 3600)))
@@ -138,7 +197,7 @@ class ExportLoguTest {
 
                 val cesta = l.pripravExport(hlavicka, exp.toString())
 
-                assertEquals(Path(exp, "pokladna-log-20261212T091530Z.txt").toString(), cesta)
+                assertEquals(Path(exp, "pokladna-log-20261212T091530123Z.txt").toString(), cesta)
                 assertTrue("2026-12-12T09:15:30.123Z Info: (Prodej) prodej OK porad_cis=2610000123" in cti(Path(cesta)))
                 // úklid proběhl před zápisem: nejnovější starý export zůstal, starší zmizel
                 assertTrue(SystemFileSystem.exists(stary))

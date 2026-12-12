@@ -11,6 +11,12 @@ import co.touchlab.kermit.io.RollingFileLogWriter
 import co.touchlab.kermit.io.RollingFileLogWriterConfig
 import co.touchlab.kermit.platformLogWriter
 import cz.ok3nko.eet.api.EetEnvironment
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.io.IOException
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlin.concurrent.atomics.AtomicReference
@@ -48,15 +54,19 @@ class Logovani internal constructor(
     val writery: List<LogWriter>,
     /** Nejnižší zapisovaná úroveň: debug Verbose, release Info. */
     val minUroven: Severity,
-    private val souborovy: NeblokujiciLogWriter,
+    private val souborovy: NeblokujiciLogWriter?,
     private val hodiny: Clock,
+    /** Problémy při sestavení (např. adresář logů nelze vytvořit → bez souboru). Prázdné = vše v pořádku. */
+    val problemy: List<String>,
 ) {
     val logger: Logger = Logger(StaticConfig(minSeverity = minUroven, logWriterList = writery), "")
+
+    private val zamekExportu = Mutex()
 
     private val prostrediRef = AtomicReference<String?>(null)
 
     /** Zprávy zahozené kvůli plné frontě (diagnostika; uvádí se i v hlavičce exportu). */
-    val zahozeneZpravy: Long get() = souborovy.zahozeneZpravy
+    val zahozeneZpravy: Long get() = souborovy?.zahozeneZpravy ?: 0
 
     /** Prostředí zaznamenané [zaznamenejProstredi], jinak `null`. */
     val prostredi: String? get() = prostrediRef.load()
@@ -80,35 +90,48 @@ class Logovani internal constructor(
     /**
      * Připraví soubor k odeslání: nejdřív uklidí staré exporty ([uklidExporty]), pak do
      * [cilovyAdresar] zapíše `pokladna-log-<UTC>.txt` s hlavičkou a obsahem souborů logu od
-     * nejstaršího, každý řádek znovu redigovaný. Blokující I/O – volat mimo hlavní vlákno.
+     * nejstaršího, každý řádek znovu redigovaný. Zapisuje se do `.tmp` a přejmenuje atomicMove,
+     * sdílení tak nikdy nedostane rozepsaný soubor; souběžné exporty se řadí za sebou (Mutex).
+     * I/O běží na `Dispatchers.IO`.
      *
      * @param cilovyAdresar musí končit `export-logu` (Android `cacheDir/export-logu`, iOS `tmp/export-logu`)
      * @return absolutní cesta k vytvořenému souboru
+     * @throws kotlinx.io.IOException když export nejde zapsat (volající zobrazí chybu)
      */
-    fun pripravExport(hlavicka: HlavickaExportu, cilovyAdresar: String): String {
-        logger.i(tag = Tagy.LOG) { "export logu" }
-        uklidExporty(cilovyAdresar)
-        return ExportLogu.zapis(
-            cilovyAdresar = Path(cilovyAdresar),
-            hlavicka = hlavicka,
-            prostredi = prostredi,
-            zahozeno = zahozeneZpravy,
-            soubory = ExportLogu.souboryLogu(nastaveni),
-            ted = hodiny.now(),
-        ).toString()
-    }
+    suspend fun pripravExport(hlavicka: HlavickaExportu, cilovyAdresar: String): String =
+        zamekExportu.withLock {
+            withContext(Dispatchers.IO) {
+                uklidExporty(cilovyAdresar)
+                ExportLogu.zapis(
+                    cilovyAdresar = Path(cilovyAdresar),
+                    hlavicka = hlavicka,
+                    prostredi = prostredi,
+                    zahozeno = zahozeneZpravy,
+                    soubory = ExportLogu.souboryLogu(nastaveni),
+                    ted = hodiny.now(),
+                ).toString()
+            }
+        }
 
     /**
      * Smaže staré exporty: jen `pokladna-log-*.txt` přímo v [cilovyAdresar] (nerekurzivně), starší
      * 24 h; nejnovější vždy ponechá (sdílení na Androidu čte soubor až po návratu `startActivity`).
-     * Volat při startu a před exportem.
+     * Volat při startu a před exportem. Chyba I/O se jen zapíše do logu (úklid je best-effort).
+     *
+     * @throws IllegalArgumentException když [cilovyAdresar] nekončí `export-logu` (chyba programu)
      */
     fun uklidExporty(cilovyAdresar: String) {
-        ExportLogu.uklid(Path(cilovyAdresar), hodiny.now())
+        try {
+            ExportLogu.uklid(Path(cilovyAdresar), hodiny.now())
+        } catch (e: IOException) {
+            logger.w(e, tag = Tagy.LOG) { "úklid exportů logu selhal" }
+        }
     }
 
     /** Ukončí neblokující frontu (testy). */
-    internal fun zavri() = souborovy.zavri()
+    internal fun zavri() {
+        souborovy?.zavri()
+    }
 
     companion object {
         /** Základ názvu souborů: `pokladna.log`, `pokladna-1.log`, … */
@@ -117,6 +140,8 @@ class Logovani internal constructor(
         /**
          * Sestaví logování. Release: jen soubor, od Info. Debug: soubor + [platformniWriter], od Verbose.
          * Platformní writer se v release vůbec nevytvoří (OEM bugreporty sbírají Logcat).
+         * Nikdy nevyhodí kvůli souborům: nejde-li adresář vytvořit, pokračuje bez souborového writeru
+         * (v release pak bez logu) a problém uvede v [problemy] a zapíše platformnímu writeru (debug).
          */
         fun vytvor(
             nastaveni: NastaveniLogu,
@@ -124,26 +149,67 @@ class Logovani internal constructor(
         ): Logovani = vytvor(nastaveni, platformniWriter, Clock.System)
 
         internal fun vytvor(nastaveni: NastaveniLogu, platformniWriter: () -> LogWriter, hodiny: Clock): Logovani {
-            val adresar = Path(nastaveni.adresar)
-            SystemFileSystem.createDirectories(adresar)
-            val rotacni = RollingFileLogWriter(
-                config = RollingFileLogWriterConfig(
-                    logFileName = NAZEV,
-                    logFilePath = adresar,
-                    rollOnSize = nastaveni.velikostSouboru,
-                    maxLogFiles = nastaveni.pocetSouboru,
-                    logTag = false,
-                    prependTimestamp = false,
-                ),
-                messageStringFormatter = SimpleFormatter,
-            )
-            val souborovy = NeblokujiciLogWriter(rotacni, hodiny)
+            val problemy = mutableListOf<String>()
+            val souborovy = try {
+                val adresar = Path(nastaveni.adresar)
+                SystemFileSystem.createDirectories(adresar)
+                val rotacni = RollingFileLogWriter(
+                    config = RollingFileLogWriterConfig(
+                        logFileName = NAZEV,
+                        logFilePath = adresar,
+                        rollOnSize = nastaveni.velikostSouboru,
+                        maxLogFiles = nastaveni.pocetSouboru,
+                        logTag = false,
+                        prependTimestamp = false,
+                    ),
+                    messageStringFormatter = SimpleFormatter,
+                )
+                NeblokujiciLogWriter(rotacni, hodiny)
+            } catch (e: Exception) {
+                problemy += "soubor logu nelze použít (${e::class.simpleName}: ${e.message}), loguje se bez souboru"
+                null
+            }
             val writery = buildList {
-                add(RedakceLogWriter(souborovy))
+                if (souborovy != null) add(RedakceLogWriter(souborovy))
                 if (nastaveni.ladiciBuild) add(RedakceLogWriter(platformniWriter()))
             }
             val minUroven = if (nastaveni.ladiciBuild) Severity.Verbose else Severity.Info
-            return Logovani(nastaveni, writery, minUroven, souborovy, hodiny)
+            return Logovani(nastaveni, writery, minUroven, souborovy, hodiny, problemy).also { l ->
+                problemy.forEach { l.logger.w(tag = Tagy.LOG) { it } }
+            }
         }
     }
 }
+
+/**
+ * Jedna instance [Logovani] na proces: platformní vrstva (`shared`) ji drží jako `private val` na
+ * nejvyšší úrovni. Vláknově bezpečné; opakované volání se stejným nastavením vrátí tutéž instanci,
+ * s jiným vyhodí `IllegalStateException` (dvě instance nad jedním adresářem by se praly o soubory).
+ */
+class InstanceLogovani {
+    private val zamek = zamekLogu()
+    private var instance: Logovani? = null
+
+    /** Dosud vytvořená instance, nebo `null`. */
+    val aktualni: Logovani? get() = zamek.drz { instance }
+
+    /** [vytvor] se volá nejvýš jednou a pod zámkem – může tedy i nastavit platformní okolí. */
+    fun ziskej(nastaveni: NastaveniLogu, vytvor: (NastaveniLogu) -> Logovani = { Logovani.vytvor(it) }): Logovani =
+        zamek.drz {
+            val existujici = instance
+            if (existujici != null) {
+                check(existujici.nastaveni == nastaveni) { "Logování už je inicializované s jinými parametry" }
+                existujici
+            } else {
+                vytvor(nastaveni).also { instance = it }
+            }
+        }
+}
+
+/** Zámek pro [InstanceLogovani]. */
+internal interface ZamekLogu {
+    fun <T> drz(blok: () -> T): T
+}
+
+/** JVM/Android `synchronized`, iOS `NSRecursiveLock`. */
+internal expect fun zamekLogu(): ZamekLogu

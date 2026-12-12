@@ -5,13 +5,21 @@ package cz.ok3nko.pokladna.core.log
 import co.touchlab.kermit.ExperimentalKermitApi
 import co.touchlab.kermit.Severity
 import co.touchlab.kermit.TestLogWriter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertSame
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /**
  * Celé logování nad skutečným souborem (kermit-io `RollingFileLogWriter` + neblokující fronta +
@@ -145,10 +153,59 @@ class RotaceLogTest {
             try {
                 // adresář zmizí: kermit-io dostane IOException a zprávy zahazuje, volající neblokuje
                 smazStrom(adr)
+                val start = TimeSource.Monotonic.markNow()
                 repeat(200) { l.logger.i { "zpráva $it" } }
+                assertTrue(start.elapsedNow() < 2.seconds, "200× log() trvalo ${start.elapsedNow()}")
                 assertFalse(SystemFileSystem.exists(Path(adr, "pokladna.log")))
             } finally {
                 l.zavri()
+            }
+        }
+    }
+
+    @Test
+    fun adresarNejdeVytvoritAplikaceBeziDal() = vAdresari { adr ->
+        // místo adresáře logů je soubor → createDirectories selže
+        val misto = Path(adr, "logs").also { zapis(it, "soubor") }
+        val platformni = TestLogWriter(Severity.Verbose)
+        val debug = Logovani.vytvor(NastaveniLogu(misto.toString(), ladiciBuild = true), { platformni }, TestHodiny())
+        assertEquals(1, debug.writery.size) // jen platformní
+        assertEquals(1, debug.problemy.size)
+        assertTrue(platformni.logs.single().message.startsWith("soubor logu nelze použít"), platformni.logs.single().message)
+        debug.logger.e { "jde to dál" }
+        assertEquals(0, debug.zahozeneZpravy)
+        assertEquals(emptyList(), debug.soubory())
+
+        val release = Logovani.vytvor(NastaveniLogu(misto.toString(), ladiciBuild = false), { error("release") }, TestHodiny())
+        assertEquals(0, release.writery.size)
+        release.logger.e { "nikam" }
+        release.zavri()
+        debug.zavri()
+    }
+
+    @Test
+    fun instanceJeJednaNaProces() = runTest {
+        vAdresariS { adr ->
+            val drzak = InstanceLogovani()
+            var vytvoreno = 0
+            val n = NastaveniLogu(adr.toString(), ladiciBuild = false)
+            val vytvor: (NastaveniLogu) -> Logovani = {
+                vytvoreno++
+                Logovani.vytvor(it, { error("release") }, TestHodiny())
+            }
+            val instance = coroutineScope {
+                (0 until 8).map { async(Dispatchers.Default) { drzak.ziskej(n, vytvor) } }.awaitAll()
+            }
+            try {
+                assertEquals(1, vytvoreno)
+                assertEquals(1, instance.toSet().size)
+                assertSame(instance[0], drzak.aktualni)
+                assertSame(instance[0], drzak.ziskej(NastaveniLogu(adr.toString(), ladiciBuild = false), vytvor))
+                assertFailsWith<IllegalStateException> { drzak.ziskej(n.copy(ladiciBuild = true), vytvor) }
+                assertFailsWith<IllegalStateException> { drzak.ziskej(n.copy(adresar = "$adr/jinde"), vytvor) }
+                assertEquals(1, vytvoreno)
+            } finally {
+                instance[0].zavri()
             }
         }
     }

@@ -5,9 +5,6 @@ import cz.ok3nko.pokladna.core.log.Logovani
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.shareFile
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
-import kotlinx.coroutines.withContext
 
 /**
  * Platformní údaje pro export logu: cílový adresář (`…/export-logu`, mimo zálohy) a hlavička.
@@ -25,9 +22,11 @@ internal expect fun platformaExportu(): PlatformaExportu
  * Připraví export logu (úklid starých exportů → soubor `pokladna-log-<UTC>.txt` se znovu
  * redigovaným obsahem) a otevře systémové sdílení (FileKit). Export se nemaže hned: na Androidu
  * cílová aplikace čte soubor až po návratu; smaže ho úklid při dalším exportu nebo startu (po 24 h).
+ *
+ * @throws kotlinx.io.IOException export nejde zapsat; `FileKitDialogException` sdílení nejde spustit
  */
 suspend fun Logovani.sdilejLog() {
     val platforma = platformaExportu()
-    val cesta = withContext(Dispatchers.IO) { pripravExport(platforma.hlavicka(), platforma.adresar) }
+    val cesta = pripravExport(platforma.hlavicka(), platforma.adresar)
     FileKit.shareFile(PlatformFile(cesta))
 }

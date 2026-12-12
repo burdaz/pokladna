@@ -35,12 +35,21 @@ internal object ExportLogu {
         add(Path(n.adresar, "${Logovani.NAZEV}.log"))
     }
 
-    fun nazevSouboru(ted: Instant): String = PREDPONA + UtcCas.kompaktni(ted.epochSeconds) + PRIPONA
+    /** Rozpracovaný export; na [PRIPONA] se přejmenuje až po úplném zápisu (atomicMove). */
+    const val PRIPONA_TMP = ".tmp"
 
-    /** Čas exportu z názvu souboru (epoch s); `null` pro cizí soubory. */
-    fun casZNazvu(nazev: String): Long? {
-        if (!nazev.startsWith(PREDPONA) || !nazev.endsWith(PRIPONA)) return null
-        return UtcCas.zKompaktniho(nazev.substring(PREDPONA.length, nazev.length - PRIPONA.length))
+    fun nazevSouboru(ted: Instant): String = PREDPONA + UtcCas.kompaktniMs(ted.toEpochMilliseconds()) + PRIPONA
+
+    /** Čas exportu z názvu souboru (epoch s), i s pořadím `…Z-2.txt`; `null` pro cizí soubory. */
+    fun casZNazvu(nazev: String, pripona: String = PRIPONA): Long? {
+        if (!nazev.startsWith(PREDPONA) || !nazev.endsWith(pripona)) return null
+        val stred = nazev.substring(PREDPONA.length, nazev.length - pripona.length)
+        val pomlcka = stred.indexOf('-')
+        if (pomlcka >= 0) {
+            val poradi = stred.substring(pomlcka + 1)
+            if (poradi.isEmpty() || poradi.length > 6 || !poradi.all { it in '0'..'9' }) return null
+        }
+        return UtcCas.zKompaktniho(if (pomlcka >= 0) stred.substring(0, pomlcka) else stred)
     }
 
     fun zapis(
@@ -54,7 +63,35 @@ internal object ExportLogu {
     ): Path {
         overAdresar(cilovyAdresar)
         fs.createDirectories(cilovyAdresar)
-        val cil = Path(cilovyAdresar, nazevSouboru(ted))
+        // stejná milisekunda (souběžné nebo rychle opakované exporty) → pořadí -2, -3 …
+        val zaklad = nazevSouboru(ted).removeSuffix(PRIPONA)
+        var cil = Path(cilovyAdresar, zaklad + PRIPONA)
+        var poradi = 2
+        while (fs.exists(cil)) cil = Path(cilovyAdresar, "$zaklad-${poradi++}$PRIPONA")
+        val docasny = Path(cilovyAdresar, cil.name.removeSuffix(PRIPONA) + PRIPONA_TMP)
+        try {
+            zapisObsah(fs, docasny, hlavicka, prostredi, zahozeno, soubory, ted)
+            fs.atomicMove(docasny, cil)
+        } catch (e: Exception) {
+            try {
+                fs.delete(docasny, mustExist = false)
+            } catch (_: IOException) {
+                // zbytek smaže úklid po 24 h
+            }
+            throw e
+        }
+        return cil
+    }
+
+    private fun zapisObsah(
+        fs: FileSystem,
+        cil: Path,
+        hlavicka: HlavickaExportu,
+        prostredi: String?,
+        zahozeno: Long,
+        soubory: List<Path>,
+        ted: Instant,
+    ) {
         fs.sink(cil).buffered().use { out ->
             val radky = listOf(
                 "Stánková pokladna – export logu",
@@ -76,7 +113,6 @@ internal object ExportLogu {
                 pripojSoubor(fs, soubor, out)
             }
         }
-        return cil
     }
 
     private fun pripojSoubor(fs: FileSystem, soubor: Path, out: Sink) {
@@ -98,12 +134,14 @@ internal object ExportLogu {
     fun uklid(cilovyAdresar: Path, ted: Instant, fs: FileSystem = SystemFileSystem) {
         overAdresar(cilovyAdresar)
         if (!fs.exists(cilovyAdresar)) return
-        val exporty = fs.list(cilovyAdresar)
-            .filter { fs.metadataOrNull(it)?.isRegularFile == true }
+        val soubory = fs.list(cilovyAdresar).filter { fs.metadataOrNull(it)?.isRegularFile == true }
+        val exporty = soubory
             .mapNotNull { p -> casZNazvu(p.name)?.let { p to it } }
             .sortedBy { it.second }
         val nejnovejsi = exporty.lastOrNull()?.first
-        for ((soubor, cas) in exporty) {
+        // rozpracované exporty (pád uprostřed zápisu) – jen staré, ať se nesmaže právě zapisovaný
+        val docasne = soubory.mapNotNull { p -> casZNazvu(p.name, PRIPONA_TMP)?.let { p to it } }
+        for ((soubor, cas) in exporty + docasne) {
             if (soubor == nejnovejsi) continue
             if (ted.epochSeconds - cas > MAX_STARI_S) {
                 try {

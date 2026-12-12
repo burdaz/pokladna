@@ -29,6 +29,14 @@ class UtcCasTest {
     }
 
     @Test
+    fun kompaktniSMilisekundami() {
+        assertEquals("20261212T091530123Z", UtcCas.kompaktniMs(CAS_MS))
+        assertEquals("19691231T235959999Z", UtcCas.kompaktniMs(-1))
+        assertEquals(1_797_066_930L, UtcCas.zKompaktniho("20261212T091530123Z"))
+        assertNull(UtcCas.zKompaktniho("20261212T0915301x3Z"))
+    }
+
+    @Test
     fun neplatnyKompaktniTvar() {
         listOf("", "20261212T091530", "20261312T091530Z", "2026121xT091530Z", "20261212 091530Z", "20261212T246030Z")
             .forEach { assertNull(UtcCas.zKompaktniho(it), it) }

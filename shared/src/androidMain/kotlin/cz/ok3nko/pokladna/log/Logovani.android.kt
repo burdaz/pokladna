@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalAtomicApi::class)
+
 package cz.ok3nko.pokladna.log
 
 import android.content.Context
@@ -5,16 +7,16 @@ import android.content.pm.ApplicationInfo
 import android.os.Build
 import co.touchlab.kermit.Logger
 import cz.ok3nko.pokladna.core.log.HlavickaExportu
+import cz.ok3nko.pokladna.core.log.InstanceLogovani
 import cz.ok3nko.pokladna.core.log.Logovani
 import cz.ok3nko.pokladna.core.log.NastaveniLogu
 import java.io.File
 import java.util.TimeZone
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
-private object DrzakLogovani {
-    val zamek = Any()
-    var logovani: Logovani? = null
-    var platforma: PlatformaExportu? = null
-}
+private val instance = InstanceLogovani()
+private val platformaRef = AtomicReference<PlatformaExportu?>(null)
 
 /**
  * Inicializuje logování procesu a vrátí jedinou instanci (idempotentní, vláknově bezpečné).
@@ -22,6 +24,7 @@ private object DrzakLogovani {
  * `cacheDir/export-logu` (sdílí je FileKitFileProvider, cesta v `res/xml/filekit_file_paths.xml`).
  * Debug podle `FLAG_DEBUGGABLE`: od Verbose + Logcat; release: od Info, jen soubor.
  * Globální Kermit dostane stejné writery jen jako pojistku – kód má používat [Logovani.logger].
+ * Chyby souborů aplikaci neshodí (viz [Logovani.problemy]).
  *
  * @throws IllegalStateException při opakovaném volání s jinými parametry
  */
@@ -31,29 +34,22 @@ fun inicializujLogovani(kontext: Context): Logovani {
         adresar = File(app.noBackupFilesDir, "logs").absolutePath,
         ladiciBuild = (app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0,
     )
-    synchronized(DrzakLogovani.zamek) {
-        DrzakLogovani.logovani?.let { existujici ->
-            check(existujici.nastaveni == nastaveni) { "Logování už je inicializované s jinými parametry" }
-            return existujici
-        }
-        val logovani = Logovani.vytvor(nastaveni)
+    return instance.ziskej(nastaveni) { n ->
+        val logovani = Logovani.vytvor(n)
         Logger.setLogWriters(logovani.writery)
         Logger.setMinSeverity(logovani.minUroven)
         val platforma = PlatformaExportu(
             adresar = File(app.cacheDir, "export-logu").absolutePath,
-            hlavicka = { hlavicka(app, nastaveni.ladiciBuild) },
+            hlavicka = { hlavicka(app, n.ladiciBuild) },
         )
         logovani.uklidExporty(platforma.adresar)
-        DrzakLogovani.platforma = platforma
-        DrzakLogovani.logovani = logovani
-        return logovani
+        platformaRef.store(platforma)
+        logovani
     }
 }
 
 internal actual fun platformaExportu(): PlatformaExportu =
-    synchronized(DrzakLogovani.zamek) {
-        checkNotNull(DrzakLogovani.platforma) { "Nejdřív zavolej inicializujLogovani(kontext)" }
-    }
+    checkNotNull(platformaRef.load()) { "Nejdřív zavolej inicializujLogovani(kontext)" }
 
 private fun hlavicka(app: Context, ladici: Boolean): HlavickaExportu {
     val balicek = app.packageManager.getPackageInfo(app.packageName, 0)
