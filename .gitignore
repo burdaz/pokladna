@@ -11,6 +11,16 @@
 *.pem
 *.key
 password*.txt
+# podpis release a App Store (docs/21): klíče App Store Connect API, profily, keystore v jiných
+# formátech, export PEPK pro Google Play, soubory s podpisovými údaji a zakódované klíče
+*.p8
+*.mobileprovision
+*.ks
+*.pkcs12
+pepk*.zip
+*signing*.properties
+*.b64
+*.base64
 
 # --- SQLite DB (lokální, testovací, snímky a odložené poškozené soubory) ---
 # Výjimka: snímky schématu SQLDelight pro ověření migrací (core, PR 2). Hlídá i tools/git-hooks/pre-commit.
