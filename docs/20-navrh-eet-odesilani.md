@@ -31,7 +31,7 @@ Omezení:
 
 ### 0.0a Verze 2.2 (nálezy z implementace 3c, `kontrolor-eet` v session 3c) – schváleno autorem 12. 12. 2026
 
-- **3c-1 (ISE z brány B-2):** brána v `posliSoap` je obyčejné `check()` → `IllegalStateException`, nerozlišitelná od ISE enginu/okio. Obecný `catch (Exception)` by z ní udělal `SIT` → produkční tržba by visela v `NEDORUCENO` místo chyby programu. **Řešení (doporučené):** `odesli` ověří bránu B-2 **před** `try` (`check(prostredi != PRODUKCE || OVERENI_PODPISU_ODPOVEDI)`), ISE propadne; větev v `posliSoap` je pak nedosažitelná (stejná podmínka, stejné prostředí). Rozhraní 3c se nemění (kap. 3.2, O-9, 7.2, test 6.2/15). Varianta: 3c vyhodí vlastní podtyp `EetBranaException : IllegalStateException` a 3b ho propustí – testovatelné přes `vymena`, ale mění rozhraní 3c.
+- **3c-1 (ISE z brány B-2):** brána v `posliSoap` je obyčejné `check()` → `IllegalStateException`, nerozlišitelná od ISE enginu/okio. Obecný `catch (Exception)` by z ní udělal `SIT` → produkční tržba by visela v `NEDORUCENO` místo chyby programu. **Řešení (doporučené):** `odesli` ověří bránu B-2 **před** `try` (`check(prostredi != PRODUKCE || OVERENI_PODPISU_ODPOVEDI)`), ISE propadne; větev v `posliSoap` je pak nedosažitelná (stejná podmínka, stejné prostředí). Jde o **obranu do hloubky**: už v2.1 byla větev nedosažitelná díky `require` v `init`; kontrola v `odesli` je dnes nedosažitelná ze stejného důvodu a chrání pro případ, že by se `require` v `init` změnil (proto ji test 15 nepokryje; oponent v2.2 [NÍZKÉ] 2). Rozhraní 3c se nemění (kap. 3.2, O-9, 7.2, test 6.2/15). Varianta: 3c vyhodí vlastní podtyp `EetBranaException : IllegalStateException` a 3b ho propustí – testovatelné přes `vymena`, ale mění rozhraní 3c.
 - **3c-2 (`EetClient`):** starý `EetClient` (TextContent + `bodyAsText`) nemá ochrany 3c – na OkHttp hrozí druhý POST po 503 + `Retry-After: 0` (F18 potvrzeno testem 3c), tělo bez limitu, `EetClient(PRODUKCE)` jde vytvořit. Už v plánu: 3b ho **smaže** (D3, O3); do merge 3b ho nic nového nesmí volat.
 - **3c-3 (ověřovací mód v produkci):** brána B-2 blokuje i `overeni=true` v produkci (onboarding krok 6, `06` F-10). Nová otázka **O14** (kap. 9).
 - 3c navíc přidal `internal expect fun verzeProtokolu(odpoved): String?` (OkHttp `HTTP/1.1`, Darwin `null`); 3b ho nepoužívá. PG ani produkce nenabízejí h2 v ALPN (12. 12. 2026).
@@ -89,7 +89,7 @@ První verze. Obsahovala rozhraní s 3c (`posliSoap`, klient vlastní `eet`) a s
 `core` dostane jediné typované rozhraní pro jeden pokus o odeslání:
 
 1. **`priprav`** zkontroluje vstup a podepíše zprávu až těsně před odesláním. Uložený `<v4:Data>` vloží bajtově beze změny, zkontroluje 12 kB a vrátí sealed výsledek. Nikdy nevyhodí výjimku.
-2. **`odesli`** pošle zprávu do prostředí, ke kterému je vázaná, s mezní dobou 2–20 s (§ 19). Vyhodí jen `CancellationException` (vnější zrušení) a `IllegalArgumentException` (chyba programu).
+2. **`odesli`** pošle zprávu do prostředí, ke kterému je vázaná, s mezní dobou 2–20 s (§ 19). Vyhodí jen `CancellationException` (vnější zrušení) a `IllegalArgumentException`/`IllegalStateException` (chyba programu, vč. brány B-2; nikdy po odeslání).
 3. **Chyby podpisu jsou typované.** Druh „klíč dočasně nedostupný“ vznikne jen v těchto případech (D-f):
    - iOS −25308;
    - iOS „chráněná data nedostupná“;
@@ -121,7 +121,7 @@ interface EetOdesilac {
      *  Výsledek odeslat ihned, neukládat (max. 60 s, kap. 3.2). */
     fun priprav(signer: EetSigner, hlavicka: TrzbaHlavicka, dataElement: String): Priprava
 
-    /** Jedna HTTP výměna, nikdy neopakuje. Vyhodí jen CancellationException a IllegalArgumentException. */
+    /** Jedna HTTP výměna, nikdy neopakuje. Vyhodí jen CancellationException a IllegalArgumentException/IllegalStateException (chyba programu, vč. brány B-2; nikdy po odeslání). */
     suspend fun odesli(zprava: PripravenaZprava, timeoutMs: Long): OdeslaniVysledek
 
     companion object {
@@ -681,7 +681,7 @@ Postup (dohoda s řídicí session): po schválení `20` autorem je přidá PR 2
 | O10 | Zaseknutý podpis | **A: limit v `core` (≈ 10 s) → `PODPIS`**; B: → dočasně; C: pomocná funkce v `eet` | **A**: D-f, scope patří `core` (kap. 3.4) |
 | O11 | `TrzbaHlavicka.opakovani` | **A: povinný parametr `overeni`**; B: metoda instance `h.dalsiPokus(now)` | **A**: `core` skládá hlavičku z DB bez předchozí instance, povinný parametr je vidět u každého volání |
 | O12 | Spike v release | **A: v release jen `overeni=true`, ostrý mód na PG jen v `debug`**; B: celý spike jen v `debug` | **A** (R22); B je přísnější, pokud S-testy v release nepotřebuješ |
-| O13 | Brána B-2: `OVERENI_PODPISU_ODPOVEDI = false` blokuje `PRODUKCE` (v 3c součást O1 / otázka „B-2“, schváleno) | **A: ano, `vytvor(PRODUKCE)` → IAE už při vytvoření + `posliSoap` ISE jako druhá vrstva**; B: jen `povolena` | **předpoklad, doporučení A**: technická brána ostrého provozu (`18` kap. 9) nezávislá na konfiguraci `shared`. `povolena` (R22) zůstává jako první vrstva; produkce musí projít oběma. |
+| O13 | Brána B-2: `OVERENI_PODPISU_ODPOVEDI = false` blokuje `PRODUKCE` (v 3c součást O1 / otázka „B-2“, schváleno) | **A: ano, `vytvor(PRODUKCE)` → IAE už při vytvoření + `posliSoap` ISE jako druhá vrstva** (v2.2: navíc `odesli` před `try`, kap. 0.0a); B: jen `povolena` | **předpoklad, doporučení A**: technická brána ostrého provozu (`18` kap. 9) nezávislá na konfiguraci `shared`. `povolena` (R22) zůstává jako první vrstva; produkce musí projít oběma. |
 | O14 | Ověřovací mód (`overeni=true`) v produkci před zrušením brány B-2 (3c-3; onboarding krok 6, `06` F-10) | **A: brána zůstává tvrdá** (žádný provoz na produkci, dokud `OVERENI_PODPISU_ODPOVEDI == false`); B: výjimka pro `overeni=true` (FS kladnou odpověď ověřovacího módu – chyba 0 – nepodepisuje, ověření podpisu odpovědi ji tedy nepotřebuje) | **A**: onboarding s produkcí má smysl až s ostrým provozem, tj. po zrušení B-2 ve fázi 5; B mění vrstvu 3c (`posliSoap` nezná `overeni`, musel by dostat příznak nebo bránu přesunout do 3b) a otvírá cestu na produkci dřív. Pokud chceš ověřit vlastní ostrý certifikát před fází 5, je to argument pro B – rozhodnutí lze odložit do fáze 5. |
 
 ### Rizika
