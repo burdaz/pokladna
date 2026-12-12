@@ -5,7 +5,7 @@ Open-source pokladna pro stánkaře (**Android + iPhone**) s EET 2.0 (ČR, ostr�
 ## Komunikace
 - Česky; dokumentace jako `.md` v `docs/`. Autor je senior: stručně, věcně.
 - **Otázka není pokyn:** odpovědět, neimplementovat; při nejistotě se na konci zeptat, zda realizovat.
-- Rozhodnutí: aktivně se ptát, varianty + doporučená.
+- Rozhodnutí: aktivně se ptát, varianty + doporučená. **Každý dotaz na autora klást dialogem (nástroj `AskUserQuestion`)**, ne jen textem: otázka srozumitelná sama o sobě, 2–4 varianty, doporučená jako první s „(Recommended)“. Agenti (subagenti) otázky vrací řídicí/své session, ta je položí dialogem.
 
 ## Dokumenty (`docs/`)
 - `00` rozcestník a klíčová zjištění – **číst první** · `17` **tahák pravidel EET** (rejstřík s odkazy do `01`–`04`)
