@@ -85,7 +85,9 @@ EET_PLAYGROUND=1 ./gradlew :eet:jvmTest --tests '*PlaygroundIT*'   # reálně na
 ./gradlew :core:jvmTest                      # doména a DB testy na JVM (JdbcSqliteDriver)
 ./gradlew :core:iosSimulatorArm64Test        # smoke test DB na iOS simulátoru
 ./gradlew :core:connectedAndroidDeviceTest   # instrumentované testy DB na všech připojených zařízeních (emulátor i telefon)
-./gradlew :core:verifySqlDelightMigration    # ověření migrací .sqm proti 1.db (název úlohy ověřit)
+./gradlew :core:verifySqlDelightMigration    # ověření schématu a migrací .sqm proti 1.db (= :core:verifyCommonMainPokladnaDbMigration)
+rm core/src/commonMain/sqldelight/databases/1.db && ./gradlew :core:generateCommonMainPokladnaDbSchema   # přegenerovat 1.db po změně DDL v .sq (samostatný běh Gradlu)
+tools/ci/kontrola-sql.sh --samotest && tools/ci/kontrola-sql.sh   # kontrola SQL (Z1–Z11, docs/16 kap. 4.2) jako v CI; bash 3.2 i Linux
 ./gradlew :androidApp:assembleDebug          # sestavení Android aplikace (jako CI)
 ./gradlew :androidApp:installDebug           # instalace na připojený telefon / emulátor
 open iosApp/iosApp.xcodeproj                 # iOS: Team v Signing nebo TEAM_ID v iosApp/Configuration/Config.xcconfig
