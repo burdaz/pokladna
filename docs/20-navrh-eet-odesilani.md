@@ -1,6 +1,6 @@
 # 20 – Návrh: API odesílání EET (PR 3b `refactor/eet-odesilani`, E5)
 
-**Verze 2.1, 12. 12. 2026 – NÁVRH**, review proběhlo (`oponent` 2 kola, `bezpecak`, `kontrolor-eet`), čeká na schválení autorem.
+**Verze 2.1, 12. 12. 2026 – SCHVÁLENO autorem 12. 12. 2026** (všechny otevřené otázky O1–O13 podle doporučení), review: `oponent` 2 kola, `bezpecak`, `kontrolor-eet`. Implementace po merge 3a (pořadí O6).
 
 Rozsah: nález E5 z `16` kap. 10:
 
@@ -654,6 +654,8 @@ Postup (dohoda s řídicí session): po schválení `20` autorem je přidá PR 2
 ---
 
 ## 9. Otevřené otázky pro autora
+
+**Rozhodnuto 12. 12. 2026:** autor schválil všechna doporučení (tučně) O1–O13. O13 platí za předpokladu schválení brány B-2 v 3c (`19` O10).
 
 | # | Otázka | Varianty | Doporučení |
 |---|---|---|---|
