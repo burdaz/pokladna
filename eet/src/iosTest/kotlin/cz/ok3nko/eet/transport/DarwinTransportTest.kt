@@ -79,19 +79,24 @@ class DarwinTransportTest {
         assertEquals(3L, telo.contentLength)
     }
 
-    /** ServerTrust zůstává na systémovém ověření; vše ostatní se zruší (docs/19 kap. 3.3). */
+    /**
+     * Výzvy TLS (ServerTrust, ClientCertificate) zůstávají na výchozím zpracování; výzvy HTTP, neznámé
+     * metody a `null` se zruší (docs/19 kap. 3.3).
+     */
     @Test
     fun rozhodnutiVyzvy() {
-        assertEquals(NSURLSessionAuthChallengePerformDefaultHandling, rozhodniVyzvu(NSURLAuthenticationMethodServerTrust))
+        for (m in listOf(NSURLAuthenticationMethodServerTrust, NSURLAuthenticationMethodClientCertificate)) {
+            assertEquals(NSURLSessionAuthChallengePerformDefaultHandling, rozhodniVyzvu(m), m)
+        }
         val zrusit = listOf(
             NSURLAuthenticationMethodHTTPBasic,
             NSURLAuthenticationMethodHTTPDigest,
             NSURLAuthenticationMethodNTLM,
             NSURLAuthenticationMethodNegotiate,
-            NSURLAuthenticationMethodClientCertificate,
             NSURLAuthenticationMethodDefault,
             NSURLAuthenticationMethodHTMLForm,
             "NeznamaMetoda",
+            "",
             null,
         )
         for (m in zrusit) assertEquals(NSURLSessionAuthChallengeCancelAuthenticationChallenge, rozhodniVyzvu(m), "$m")
@@ -112,7 +117,12 @@ class DarwinTransportTest {
                 NSURLAuthenticationMethodServerTrust to NSURLSessionAuthChallengePerformDefaultHandling,
                 NSURLAuthenticationMethodHTTPBasic to NSURLSessionAuthChallengeCancelAuthenticationChallenge,
                 NSURLAuthenticationMethodNegotiate to NSURLSessionAuthChallengeCancelAuthenticationChallenge,
-                NSURLAuthenticationMethodClientCertificate to NSURLSessionAuthChallengeCancelAuthenticationChallenge,
+                NSURLAuthenticationMethodClientCertificate to NSURLSessionAuthChallengePerformDefaultHandling,
+                NSURLAuthenticationMethodHTTPDigest to NSURLSessionAuthChallengeCancelAuthenticationChallenge,
+                NSURLAuthenticationMethodNTLM to NSURLSessionAuthChallengeCancelAuthenticationChallenge,
+                NSURLAuthenticationMethodDefault to NSURLSessionAuthChallengeCancelAuthenticationChallenge,
+                NSURLAuthenticationMethodHTMLForm to NSURLSessionAuthChallengeCancelAuthenticationChallenge,
+                "NeznamaMetoda" to NSURLSessionAuthChallengeCancelAuthenticationChallenge,
             )) {
                 val prostor = NSURLProtectionSpace(
                     host = "127.0.0.1",
