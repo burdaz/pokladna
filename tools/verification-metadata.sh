@@ -24,6 +24,8 @@ ULOHY_JVM_ANDROID=(:eet:jvmTest :core:jvmTest :core:compileAndroidMain :core:com
 # přes :shared:embedAndSignAppleFrameworkForXcode (krok Xcode build v ci.yml); samotné linkDebugFramework… ho nezachytí.
 ULOHY_IOS=(:eet:iosSimulatorArm64Test :core:iosSimulatorArm64Test :shared:linkDebugFrameworkIosSimulatorArm64
   :shared:iosArm64ResolveResourcesFromDependencies :shared:iosSimulatorArm64ResolveResourcesFromDependencies)
+# Job lint v ci.yml (ubuntu): ktlintCheck, detekt (JavaExec konfigurace detektCli/ktlintCli resolvují při exekuci).
+ULOHY_LINT=(ktlintCheck detekt)
 # Image nástroje generování připnutý na digest (tag 17-jdk, digest k 12. 12. 2026).
 # Obnovit ručně (docker buildx imagetools inspect eclipse-temurin:17-jdk); Renovate ho v .sh neaktualizuje.
 IMAGE='eclipse-temurin:17-jdk@sha256:1d0ac6d98a063ae0e3971141faa815077dbf7a76aff7759fd1123d7256307ca9'
@@ -89,7 +91,7 @@ if [ "$PRUNE" = 1 ]; then
 fi
 
 echo "== Krok 1: macOS – generování checksumů"
-./gradlew --write-verification-metadata sha256 --console=plain "${ULOHY_JVM_ANDROID[@]}" "${ULOHY_IOS[@]}" ${DALSI[@]+"${DALSI[@]}"} --rerun-tasks
+./gradlew --write-verification-metadata sha256 --console=plain "${ULOHY_JVM_ANDROID[@]}" "${ULOHY_IOS[@]}" "${ULOHY_LINT[@]}" ${DALSI[@]+"${DALSI[@]}"} --rerun-tasks
 
 if [ "$DOCKER" = 1 ]; then
   echo "== Krok 2: Linux amd64 v Dockeru (pod emulací trvá cca 20 minut, log jen při chybě)"
@@ -108,7 +110,7 @@ if [ "$DOCKER" = 1 ]; then
     mkdir -p /sdk/licenses
     printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee" > /sdk/licenses/android-sdk-license
     ./gradlew --no-daemon --console=plain --write-verification-metadata sha256 "$@"
-  ' bash --rerun-tasks "${ULOHY_JVM_ANDROID[@]}" ${DALSI[@]+"${DALSI[@]}"})
+  ' bash --rerun-tasks "${ULOHY_JVM_ANDROID[@]}" "${ULOHY_LINT[@]}" ${DALSI[@]+"${DALSI[@]}"})
   docker cp "$SRC/." "$KONTEJNER:/src"
   if ! docker start -a "$KONTEJNER" >"$TMP/docker.log" 2>&1; then
     echo "CHYBA: Gradle v kontejneru selhal, konec logu:" >&2
@@ -159,7 +161,7 @@ if [ "$CHYBY" = 1 ]; then
 fi
 
 echo "== Krok 4: ověřovací běh (strict, bez zápisu)"
-./gradlew --console=plain "${ULOHY_JVM_ANDROID[@]}" "${ULOHY_IOS[@]}" ${DALSI[@]+"${DALSI[@]}"}
+./gradlew --console=plain "${ULOHY_JVM_ANDROID[@]}" "${ULOHY_IOS[@]}" "${ULOHY_LINT[@]}" ${DALSI[@]+"${DALSI[@]}"}
 
 echo "== Hotovo. Změny:"
 git diff --stat "$VM" || true
