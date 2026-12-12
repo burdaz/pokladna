@@ -5,23 +5,16 @@ import android.os.Build
 
 /**
  * Převod výjimky AndroidKeyStore / `Signature` na [EetPodpisException] (docs/20 kap. 3.3).
- * Fakta se čtou jen na API 33+ (veřejné `isTransientFailure` / `getNumericErrorCode`); na API 31–32
- * jsou metody skryté → `NoSuchMethodError`, proto guard podle verze a `catch (LinkageError)`.
- * Text bez `message` cizí výjimky, bez aliasu; `cause` null.
+ * Fakta čte [Api33.fakta] (bezpečné na každém API). Text bez `message` cizí výjimky, bez aliasu; `cause` null.
  */
 internal fun chybaPodpisuAndroid(e: Throwable): EetPodpisException {
     if (e is EetPodpisException) return e
-    val sdk = Build.VERSION.SDK_INT
-    val fakta = if (sdk >= Build.VERSION_CODES.TIRAMISU) {
-        try {
-            Api33.fakta(e)
-        } catch (_: LinkageError) {
-            null
-        }
-    } else {
-        null
-    }
-    return EetPodpisException(KlasifikacePodpisu.android(sdk, fakta, klicNenalezen = false), fakta?.kod, PuvodChyby.z(e))
+    val fakta = Api33.fakta(e)
+    return EetPodpisException(
+        KlasifikacePodpisu.android(Build.VERSION.SDK_INT, fakta, klicNenalezen = false),
+        fakta?.kod,
+        PuvodChyby.z(e),
+    )
 }
 
 /** `getKey` vrátil null: klíč pod aliasem chybí (PR 4: nic nemazat, jen blokovat). */
@@ -29,15 +22,27 @@ internal fun chybaKlicNenalezenAndroid(): EetPodpisException =
     EetPodpisException(KlasifikacePodpisu.android(Build.VERSION.SDK_INT, null, klicNenalezen = true), null, "getKeyNull")
 
 /**
- * Jen API 33+ (volá se až po kontrole `SDK_INT`). `@RequiresApi` z androidx by byla nová závislost,
- * proto `@TargetApi` + explicitní guard u jediného volajícího.
+ * Veřejné `KeyStoreException.isTransientFailure` / `getNumericErrorCode` existují až od API 33; na API 31–32
+ * jsou skryté → `NoSuchMethodError`. Jediný vstup [fakta] je proto bezpečný sám o sobě (guard podle verze
+ * a `catch (LinkageError)` uvnitř), nezávisle na volajícím. `@RequiresApi` z androidx by byla nová závislost,
+ * proto `@TargetApi` jen na privátní [najdi].
  */
-@TargetApi(Build.VERSION_CODES.TIRAMISU)
 private object Api33 {
     private const val MAX_PRICIN = 8
 
-    /** První `android.security.KeyStoreException` v řetězci `cause` (max. 8 úrovní, ochrana proti cyklu). */
+    /** Fakta z řetězce příčin; pod API 33 nebo při `LinkageError` null (klasifikace bez faktů). */
     fun fakta(e: Throwable): KeystoreFakta? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+        return try {
+            najdi(e)
+        } catch (_: LinkageError) {
+            null
+        }
+    }
+
+    /** První `android.security.KeyStoreException` v řetězci `cause` (max. 8 úrovní, ochrana proti cyklu). */
+    @TargetApi(Build.VERSION_CODES.TIRAMISU)
+    private fun najdi(e: Throwable): KeystoreFakta? {
         var t: Throwable? = e
         var n = 0
         while (t != null && n < MAX_PRICIN) {
