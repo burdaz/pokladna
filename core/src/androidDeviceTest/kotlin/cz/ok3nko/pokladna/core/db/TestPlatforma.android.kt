@@ -1,0 +1,30 @@
+package cz.ok3nko.pokladna.core.db
+
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.util.UUID
+
+/**
+ * S7 (docs/09): společné testy na zařízení / emulátoru přes `:core:connectedAndroidDeviceTest`.
+ * Adresáře v `noBackupFilesDir` testovací aplikace – stejný typ úložiště jako v aplikaci (B3, PR 7).
+ */
+internal actual fun testovaciPlatforma(): TestPlatforma = object : TestPlatforma {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    override val nazev = "Android API ${android.os.Build.VERSION.SDK_INT} (${android.os.Build.MODEL})"
+
+    override fun novyAdresar(): String {
+        val dir = File(context.noBackupFilesDir, "core-test-" + UUID.randomUUID())
+        check(dir.mkdirs())
+        return dir.absolutePath
+    }
+
+    override fun tovarna(adresar: String): DriverFactory = AndroidDriverFactory(context, File(adresar))
+    override fun existuje(cesta: String) = File(cesta).exists()
+    override fun cti(cesta: String): ByteArray = File(cesta).readBytes()
+    override fun zapis(cesta: String, data: ByteArray) = File(cesta).writeBytes(data)
+    override fun vypis(adresar: String): Set<String> = File(adresar).list()!!.toSet()
+    override fun smaz(adresar: String) {
+        File(adresar).deleteRecursively()
+    }
+}
