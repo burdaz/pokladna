@@ -1,167 +1,297 @@
 package cz.ok3nko.eet.xml
 
 /**
- * Minimální XML parser pro odpovědi EET (malé, pevně dané dokumenty).
- * Namespace se neřeší – prvky se hledají podle lokálního jména (bez prefixu).
- * Nepodporuje DTD (DOCTYPE odmítne – ochrana proti XXE), CDATA zpracuje jako text.
+ * Prvek dokumentu z [MiniXml]. Namespace se neřeší – prvky i atributy jsou podle lokálního jména.
+ *
+ * [duplicitniAtributy]: lokální jména, která se v tagu opakují pod různými QName (`pok` + `x:pok`);
+ * v [attributes] je hodnota prvního z nich.
  */
 internal class XmlElement(
     val localName: String,
     val attributes: Map<String, String>,
-    val children: MutableList<XmlElement> = mutableListOf(),
+    val duplicitniAtributy: Set<String> = emptySet(),
 ) {
+    val children: MutableList<XmlElement> = mutableListOf()
+
     private val textBuilder = StringBuilder()
     val text: String get() = textBuilder.toString()
-    internal fun appendText(t: String) { textBuilder.append(t) }
+    internal fun appendText(t: CharSequence) { textBuilder.append(t) }
 
     fun attr(localName: String): String? = attributes[localName]
 
+    /** Přímé děti s daným lokálním jménem. */
+    fun deti(localName: String): List<XmlElement> = children.filter { it.localName == localName }
+
+    /** Tento prvek a všichni potomci s daným jménem v pořadí dokumentu (bez rekurze). */
     fun descendants(localName: String): List<XmlElement> {
         val out = mutableListOf<XmlElement>()
-        fun walk(e: XmlElement) {
-            for (c in e.children) {
-                if (c.localName == localName) out += c
-                walk(c)
-            }
+        val stack = ArrayList<XmlElement>()
+        stack.add(this)
+        while (stack.isNotEmpty()) {
+            val e = stack.removeAt(stack.lastIndex)
+            if (e.localName == localName) out += e
+            for (k in e.children.indices.reversed()) stack.add(e.children[k])
         }
-        if (this.localName == localName) out += this
-        walk(this)
         return out
     }
 
     fun first(localName: String): XmlElement? = descendants(localName).firstOrNull()
 }
 
+/** Chyba parsování. Zpráva obsahuje jen kategorii a pozici, nikdy obsah vstupu. */
 internal class XmlParseException(message: String) : Exception(message)
 
+/**
+ * Minimální XML parser pro odpovědi EET (malé, pevně dané dokumenty), odolný proti nepřátelskému
+ * vstupu (docs/18, kap. 3.1):
+ *  - jeden průchod vstupem, lineární čas, bez regexu a bez rekurze;
+ *  - striktní gramatika tagu, koncový tag musí mít stejný QName;
+ *  - jen pět předdefinovaných entit a znakové odkazy na XML Char, jinak výjimka;
+ *  - limity hloubky, počtu prvků, atributů a délky jmen;
+ *  - DOCTYPE/DTD odmítne (XXE); komentáře a instrukce zpracování přeskočí, CDATA jako text.
+ */
 internal object MiniXml {
 
-    fun parse(xml: String): XmlElement {
-        var i = 0
-        val stack = ArrayDeque<XmlElement>()
-        var root: XmlElement? = null
+    const val MAX_HLOUBKA = 32
+    const val MAX_PRVKU = 1000
+    const val MAX_ATRIBUTU = 16
+    const val MAX_DELKA_JMENA = 64
+    const val MAX_DELKA_ENTITY = 10
 
-        fun fail(msg: String): Nothing = throw XmlParseException("$msg (pozice $i)")
+    fun parse(xml: String): XmlElement = Parser(xml).parse()
 
-        while (i < xml.length) {
-            val c = xml[i]
-            if (c != '<') {
-                val end = xml.indexOf('<', i).let { if (it < 0) xml.length else it }
-                val text = xml.substring(i, end)
-                stack.lastOrNull()?.appendText(decodeEntities(text))
-                i = end
-                continue
+    private class Parser(private val s: String) {
+        private var i = 0
+        private val stack = ArrayList<XmlElement>()
+        private val qnames = ArrayList<String>()
+        private var root: XmlElement? = null
+        private var pocetPrvku = 0
+
+        private fun fail(kategorie: String, pozice: Int = i): Nothing =
+            throw XmlParseException("$kategorie (pozice $pozice)")
+
+        fun parse(): XmlElement {
+            while (i < s.length) {
+                if (s[i] != '<') {
+                    text()
+                    continue
+                }
+                when {
+                    s.startsWith("<?", i) -> skipPast(i + 2, "?>", "neukončená instrukce zpracování")
+                    s.startsWith("<!--", i) -> skipPast(i + 4, "-->", "neukončený komentář")
+                    s.startsWith("<![CDATA[", i) -> cdata()
+                    s.startsWith("<!", i) -> fail("DTD/DOCTYPE není podporováno")
+                    s.startsWith("</", i) -> endTag()
+                    else -> startTag()
+                }
             }
-            when {
-                xml.startsWith("<?", i) -> i = xml.indexOf("?>", i).takeIf { it >= 0 }?.plus(2) ?: fail("Neukončená deklarace")
-                xml.startsWith("<!--", i) -> i = xml.indexOf("-->", i).takeIf { it >= 0 }?.plus(3) ?: fail("Neukončený komentář")
-                xml.startsWith("<![CDATA[", i) -> {
-                    val end = xml.indexOf("]]>", i).takeIf { it >= 0 } ?: fail("Neukončená CDATA")
-                    stack.lastOrNull()?.appendText(xml.substring(i + 9, end))
-                    i = end + 3
+            if (stack.isNotEmpty()) fail("neukončený prvek")
+            return root ?: fail("prázdný dokument")
+        }
+
+        private fun skipPast(from: Int, terminator: String, kategorie: String) {
+            val end = s.indexOf(terminator, from)
+            if (end < 0) fail(kategorie)
+            i = end + terminator.length
+        }
+
+        private fun text() {
+            val end = s.indexOf('<', i).let { if (it < 0) s.length else it }
+            val parent = stack.lastOrNull()
+            if (parent == null) {
+                for (k in i until end) if (!isWs(s[k])) fail("text mimo kořenový prvek", k)
+            } else {
+                val sb = StringBuilder(end - i)
+                decode(i, end, sb)
+                parent.appendText(sb)
+            }
+            i = end
+        }
+
+        private fun cdata() {
+            val parent = stack.lastOrNull() ?: fail("text mimo kořenový prvek")
+            val end = s.indexOf("]]>", i + 9)
+            if (end < 0) fail("neukončená CDATA")
+            parent.appendText(s.subSequence(i + 9, end))
+            i = end + 3
+        }
+
+        private fun startTag() {
+            i++ // '<'
+            val qName = readName()
+            if (stack.isEmpty() && root != null) fail("více kořenových prvků")
+            if (++pocetPrvku > MAX_PRVKU) fail("překročen počet prvků")
+            if (stack.size + 1 > MAX_HLOUBKA) fail("překročena hloubka zanoření")
+
+            val attrs = LinkedHashMap<String, String>()
+            val qnamesAtributu = HashSet<String>()
+            val duplicitni = LinkedHashSet<String>()
+            var pocetAtributu = 0
+            val selfClosing: Boolean
+            while (true) {
+                val mezera = skipWs()
+                if (i >= s.length) fail("neukončený tag")
+                val c = s[i]
+                if (c == '>') {
+                    i++
+                    selfClosing = false
+                    break
                 }
-                xml.startsWith("<!", i) -> fail("DTD/DOCTYPE není podporováno")
-                xml.startsWith("</", i) -> {
-                    val end = xml.indexOf('>', i).takeIf { it >= 0 } ?: fail("Neukončený koncový tag")
-                    val name = localName(xml.substring(i + 2, end).trim())
-                    val open = stack.removeLastOrNull() ?: fail("Koncový tag bez počátečního")
-                    if (open.localName != name) fail("Nepárový tag </$name>, očekáváno </${open.localName}>")
-                    i = end + 1
-                }
-                else -> {
-                    val end = findTagEnd(xml, i) ?: fail("Neukončený tag")
-                    val selfClosing = xml[end - 1] == '/'
-                    val inner = xml.substring(i + 1, if (selfClosing) end - 1 else end)
-                    val element = parseStartTag(inner)
-                    val parent = stack.lastOrNull()
-                    if (parent == null) {
-                        if (root != null) fail("Více kořenových elementů")
-                        root = element
-                    } else {
-                        parent.children += element
+                if (c == '/') {
+                    if (i + 1 < s.length && s[i + 1] == '>') {
+                        i += 2
+                        selfClosing = true
+                        break
                     }
-                    if (!selfClosing) stack.addLast(element)
-                    i = end + 1
+                    fail("neplatný tag")
                 }
+                if (!mezera) fail("neplatný tag")
+                val an = readName()
+                if (++pocetAtributu > MAX_ATRIBUTU) fail("překročen počet atributů")
+                skipWs()
+                if (i >= s.length || s[i] != '=') fail("neplatný atribut")
+                i++
+                skipWs()
+                if (i >= s.length) fail("neukončený tag")
+                val quote = s[i]
+                if (quote != '"' && quote != '\'') fail("hodnota atributu bez uvozovek")
+                i++
+                val valStart = i
+                while (i < s.length && s[i] != quote) {
+                    if (s[i] == '<') fail("znak < v hodnotě atributu")
+                    i++
+                }
+                if (i >= s.length) fail("neukončená hodnota atributu", valStart)
+                val valEnd = i
+                i++ // uzavírací uvozovka
+                if (!qnamesAtributu.add(an)) fail("duplicitní atribut", valStart)
+                val sb = StringBuilder(valEnd - valStart)
+                decode(valStart, valEnd, sb)
+                if (an == "xmlns" || an.startsWith("xmlns:")) continue
+                val local = localName(an)
+                if (local in attrs) duplicitni += local else attrs[local] = sb.toString()
+            }
+
+            val element = XmlElement(localName(qName), attrs, duplicitni)
+            val parent = stack.lastOrNull()
+            if (parent == null) root = element else parent.children += element
+            if (!selfClosing) {
+                stack.add(element)
+                qnames.add(qName)
             }
         }
-        if (stack.isNotEmpty()) throw XmlParseException("Neukončený element <${stack.last().localName}>")
-        return root ?: throw XmlParseException("Prázdný dokument")
-    }
 
-    /** Index znaku `>` konce tagu, s ohledem na uvozovky v hodnotách atributů. */
-    private fun findTagEnd(xml: String, start: Int): Int? {
-        var quote: Char? = null
-        var j = start + 1
-        while (j < xml.length) {
-            val ch = xml[j]
-            if (quote != null) {
-                if (ch == quote) quote = null
-            } else if (ch == '"' || ch == '\'') {
-                quote = ch
-            } else if (ch == '>') {
-                return j
+        private fun endTag() {
+            i += 2 // '</'
+            val qName = readName()
+            skipWs()
+            if (i >= s.length || s[i] != '>') fail("neplatný koncový tag")
+            i++
+            if (stack.isEmpty()) fail("koncový tag bez počátečního")
+            if (qnames[qnames.lastIndex] != qName) fail("nepárový koncový tag")
+            stack.removeAt(stack.lastIndex)
+            qnames.removeAt(qnames.lastIndex)
+        }
+
+        /** QName = Name (':' Name)?, Name = [A-Za-z_][A-Za-z0-9_.-]*, celkem nejvýš [MAX_DELKA_JMENA] znaků. */
+        private fun readName(): String {
+            val start = i
+            if (i >= s.length || !isNameStart(s[i])) fail("neplatné jméno")
+            i++
+            var dvojtecka = false
+            while (i < s.length) {
+                val c = s[i]
+                if (isNameChar(c)) {
+                    i++
+                } else if (c == ':' && !dvojtecka) {
+                    dvojtecka = true
+                    i++
+                    if (i >= s.length || !isNameStart(s[i])) fail("neplatné jméno")
+                    i++
+                } else {
+                    break
+                }
+                if (i - start > MAX_DELKA_JMENA) fail("příliš dlouhé jméno", start)
             }
-            j++
+            return s.substring(start, i)
         }
-        return null
+
+        /** Přeskočí whitespace; vrací true, pokud nějaký byl. */
+        private fun skipWs(): Boolean {
+            val start = i
+            while (i < s.length && isWs(s[i])) i++
+            return i > start
+        }
+
+        /** Dekóduje entity v úseku [from, to) vstupu do [sb]. Jméno entity se hledá jen v okně [MAX_DELKA_ENTITY] znaků. */
+        private fun decode(from: Int, to: Int, sb: StringBuilder) {
+            var j = from
+            while (j < to) {
+                val c = s[j]
+                if (c != '&') {
+                    sb.append(c)
+                    j++
+                    continue
+                }
+                val maxK = minOf(to - 1, j + 1 + MAX_DELKA_ENTITY)
+                var k = j + 1
+                while (k <= maxK && s[k] != ';') k++
+                if (k > maxK) fail("neukončená nebo příliš dlouhá entita", j)
+                when (val name = s.substring(j + 1, k)) {
+                    "lt" -> sb.append('<')
+                    "gt" -> sb.append('>')
+                    "amp" -> sb.append('&')
+                    "quot" -> sb.append('"')
+                    "apos" -> sb.append('\'')
+                    else -> if (name.startsWith("#")) appendCodePoint(sb, charRef(j + 2, k, j)) else fail("neznámá entita", j)
+                }
+                j = k + 1
+            }
+        }
+
+        /** Znakový odkaz `&#[0-9]{1,7};` nebo `&#x[0-9a-fA-F]{1,6};` na XML Char; [from, to) je úsek za `&#`. */
+        private fun charRef(from: Int, to: Int, pozice: Int): Int {
+            val hex = from < to && s[from] == 'x'
+            val start = if (hex) from + 1 else from
+            val pocet = to - start
+            if (pocet < 1 || pocet > (if (hex) 6 else 7)) fail("neplatný znakový odkaz", pozice)
+            var v = 0
+            for (k in start until to) {
+                val d = digit(s[k], hex)
+                if (d < 0) fail("neplatný znakový odkaz", pozice)
+                v = v * (if (hex) 16 else 10) + d
+            }
+            if (!isXmlChar(v)) fail("znakový odkaz mimo XML Char", pozice)
+            return v
+        }
     }
 
-    private val ATTR = Regex("""([A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?)\s*=\s*("([^"]*)"|'([^']*)')""")
-
-    private fun parseStartTag(inner: String): XmlElement {
-        val trimmed = inner.trim()
-        val nameEnd = trimmed.indexOfFirst { it.isWhitespace() }.let { if (it < 0) trimmed.length else it }
-        val name = localName(trimmed.substring(0, nameEnd))
-        val attrs = LinkedHashMap<String, String>()
-        ATTR.findAll(trimmed.substring(nameEnd)).forEach { m ->
-            val qName = m.groupValues[1]
-            if (qName == "xmlns" || qName.startsWith("xmlns:")) return@forEach
-            val raw = m.groups[3]?.value ?: m.groups[4]?.value ?: ""
-            attrs[localName(qName)] = decodeEntities(raw)
-        }
-        return XmlElement(name, attrs)
+    private fun digit(c: Char, hex: Boolean): Int = when (c) {
+        in '0'..'9' -> c - '0'
+        in 'a'..'f' -> if (hex) c - 'a' + 10 else -1
+        in 'A'..'F' -> if (hex) c - 'A' + 10 else -1
+        else -> -1
     }
+
+    private fun isXmlChar(cp: Int): Boolean =
+        cp == 0x9 || cp == 0xA || cp == 0xD ||
+            cp in 0x20..0xD7FF || cp in 0xE000..0xFFFD || cp in 0x10000..0x10FFFF
+
+    private fun isWs(c: Char) = c == ' ' || c == '\t' || c == '\r' || c == '\n'
+
+    private fun isNameStart(c: Char) = c in 'A'..'Z' || c in 'a'..'z' || c == '_'
+
+    private fun isNameChar(c: Char) = isNameStart(c) || c in '0'..'9' || c == '.' || c == '-'
 
     private fun localName(qName: String): String = qName.substringAfter(':')
 
-    fun decodeEntities(s: String): String {
-        if ('&' !in s) return s
-        val sb = StringBuilder(s.length)
-        var i = 0
-        while (i < s.length) {
-            val c = s[i]
-            if (c == '&') {
-                val semi = s.indexOf(';', i)
-                if (semi > i) {
-                    val ent = s.substring(i + 1, semi)
-                    val decoded = when {
-                        ent == "lt" -> "<"
-                        ent == "gt" -> ">"
-                        ent == "amp" -> "&"
-                        ent == "quot" -> "\""
-                        ent == "apos" -> "'"
-                        ent.startsWith("#x") -> ent.substring(2).toIntOrNull(16)?.let { codePointToString(it) }
-                        ent.startsWith("#") -> ent.substring(1).toIntOrNull()?.let { codePointToString(it) }
-                        else -> null
-                    }
-                    if (decoded != null) {
-                        sb.append(decoded)
-                        i = semi + 1
-                        continue
-                    }
-                }
-            }
-            sb.append(c)
-            i++
-        }
-        return sb.toString()
-    }
-
-    private fun codePointToString(cp: Int): String =
-        if (cp < 0x10000) cp.toChar().toString()
-        else {
+    private fun appendCodePoint(sb: StringBuilder, cp: Int) {
+        if (cp < 0x10000) {
+            sb.append(cp.toChar())
+        } else {
             val v = cp - 0x10000
-            charArrayOf((0xD800 + (v shr 10)).toChar(), (0xDC00 + (v and 0x3FF)).toChar()).concatToString()
+            sb.append((0xD800 + (v shr 10)).toChar())
+            sb.append((0xDC00 + (v and 0x3FF)).toChar())
         }
+    }
 }
