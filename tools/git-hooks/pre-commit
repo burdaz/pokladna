@@ -13,10 +13,13 @@ staged=$(git diff --cached --name-only --diff-filter=ACMR)
 
 fail=0
 while IFS= read -r f; do
-  # snímky schématu SQLDelight pro ověření migrací (core, PR 2) – jediné povolené *.db
-  if [[ "$f" =~ ^core/src/commonMain/sqldelight/databases/[^/]+\.db$ ]]; then
+  # snímky schématu SQLDelight pro ověření migrací (core, PR 2: 1.db, 2.db, …) – jediné povolené *.db;
+  # porovnání s rozlišením velikosti písmen, zbytek kontrol bez něj (.DB, .P12 …)
+  shopt -u nocasematch
+  if [[ "$f" =~ ^core/src/commonMain/sqldelight/databases/[0-9]+\.db$ ]]; then
     continue
   fi
+  shopt -s nocasematch
   case "$f" in
     docs/zdroje/*|*.p12|*.pfx|*.jks|*.keystore|*password*.txt|*keystore.properties|*local.properties|.env|*.env)
       echo "✖ Zakázaný soubor v commitu: $f" >&2
@@ -28,6 +31,7 @@ while IFS= read -r f; do
       ;;
   esac
 done <<< "$staged"
+shopt -u nocasematch
 
 if git diff --cached -U0 | grep -E '^\+.*-----BEGIN ([A-Z]+ )*PRIVATE KEY-----' >/dev/null; then
   echo "✖ Commit obsahuje privátní klíč (BEGIN … PRIVATE KEY)" >&2

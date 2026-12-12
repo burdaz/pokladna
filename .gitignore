@@ -19,7 +19,7 @@ password*.txt
 *.db-shm
 *.db-journal
 *.db.*
-!core/src/commonMain/sqldelight/databases/*.db
+!core/src/commonMain/sqldelight/databases/[0-9]*.db
 
 # --- Gradle / Android ---
 .gradle/
