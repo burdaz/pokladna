@@ -628,6 +628,7 @@ Rozdělení souborů:
   - kap. 3.4 (limit podpisu), kap. 4.2, `coerceIn`;
   - příznak „odesílání zahájeno“ (K4);
   - fake odesílač s `EetPriprava`.
+  - **chyba programu z `odesli`** (výjimka mimo zrušení, tj. IAE/ISE vč. brány B-2): `core` ji zaloguje bez dat a nastaví na prostředí blokaci `SYSTEMOVA` (uvolní aktualizace nebo zásah) – žádná smyčka `PRERUSENO` při každém spouštěči (oponent v2.2 [NÍZKÉ] 3, schváleno autorem 12. 12. 2026);
   - Integrační kontroly s `MockEngine` zůstávají v `eet` (6.2, 6.3).
 
 ---
