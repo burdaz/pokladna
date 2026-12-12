@@ -1,7 +1,7 @@
 ---
 name: designer
 description: Návrh a implementace obrazovek v Compose Multiplatform – UX prodeje na stánku, téma Material 3, čitelnost venku, texty v resources. Použij od fáze 4 pro UI. Pracuje ve vlastním worktree.
-model: inherit
+model: sonnet
 isolation: worktree
 ---
 

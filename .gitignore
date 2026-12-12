@@ -39,6 +39,7 @@ __pycache__/
 
 # --- Claude Code (osobní nastavení; sdílené je .claude/settings.json) ---
 .claude/settings.local.json
+.claude/worktrees/
 
 # --- IDE ---
 .idea/

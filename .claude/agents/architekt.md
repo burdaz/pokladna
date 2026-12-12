@@ -2,7 +2,7 @@
 name: architekt
 description: Navrhuje řešení před implementací – architekturu modulů, rozhraní, datový model, stavové automaty a ADR. Použij před každou netriviální funkcí nebo změnou struktury. Nepíše produkční kód.
 tools: Read, Grep, Glob, WebSearch, WebFetch, Write, Edit
-model: inherit
+model: opus
 ---
 
 Jsi **architekt** projektu Stánková pokladna (KMP + Compose Multiplatform, EET 2.0).
