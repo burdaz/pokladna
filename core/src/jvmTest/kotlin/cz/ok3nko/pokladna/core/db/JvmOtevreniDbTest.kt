@@ -11,6 +11,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 /** Testy jen pro JVM (11, 12, 19). */
 class JvmOtevreniDbTest {
@@ -96,5 +97,47 @@ class JvmOtevreniDbTest {
             d.close()
             chybaZavreni?.let { throw it }
         }
+    }
+
+    /**
+     * Bod 2 review: dvě souběžná otevření nové DB (dva drivery = dvě spojení) ji nezaloží dvakrát.
+     * `user_version` se čte znovu uvnitř transakce; pozdější zápis nad starým snímkem skončí
+     * `SQLITE_BUSY`, nikdy druhým založením. Opakuje se kvůli načasování.
+     */
+    @Test
+    fun soubezneOtevreniNezaloziDvakrat() {
+        var selhani = 0
+        repeat(25) {
+            vAdresari { adresar ->
+                val dir = File(adresar)
+                val pp = listOf(parametry(), parametry())
+                val start = CountDownLatch(1)
+                val pool = Executors.newFixedThreadPool(2)
+                val vysledky = try {
+                    val ulohy = pp.map { p ->
+                        pool.submit<Result<String>> {
+                            start.await()
+                            runCatching { otevriDb(JvmDriverFactory(dir), p).pouzij { d -> d.dbInfo().instalace } }
+                        }
+                    }
+                    start.countDown()
+                    ulohy.map { it.get(60, TimeUnit.SECONDS) }
+                } finally {
+                    pool.shutdownNow()
+                }
+                val ok = vysledky.mapNotNull { it.getOrNull() }
+                selhani += vysledky.size - ok.size
+                vysledky.mapNotNull { it.exceptionOrNull() }.forEach { e ->
+                    assertTrue(e.zpravy().contains("SQLITE_BUSY"), "nečekaná chyba: ${e.zpravy()}")
+                }
+                otevriDb(JvmDriverFactory(dir), pp[0]).pouzij { d ->
+                    assertEquals(1L, d.dotazLong("SELECT count(*) FROM db_info"))
+                    val instalace = d.dbInfo().instalace
+                    assertTrue(instalace in pp.map { it.instalace })
+                    ok.forEach { assertEquals(instalace, it) }
+                }
+            }
+        }
+        println("souběžné otevření: $selhani z 50 pokusů skončilo SQLITE_BUSY")
     }
 }

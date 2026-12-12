@@ -78,6 +78,7 @@ internal open class CitaciSprava(private val d: SpravaSchematu) : SpravaSchematu
     var zalozVolano = 0
     var migrujVolano = 0
     override val verze: Long get() = d.verze
+    override val prostredi get() = d.prostredi
     override fun predMigraci(driver: SqlDriver, z: Long, na: Long) {
         predMigraciVolano++
         d.predMigraci(driver, z, na)
@@ -96,6 +97,7 @@ internal open class CitaciSprava(private val d: SpravaSchematu) : SpravaSchematu
 /** Jen schéma bez řádku `db_info` (test CHECK). */
 internal object JenSchema : SpravaSchematu {
     override val verze: Long get() = PokladnaDb.Schema.version
+    override val prostredi: EetEnvironment? = null
     override fun predMigraci(driver: SqlDriver, z: Long, na: Long) = Unit
     override fun zaloz(driver: SqlDriver) {
         PokladnaDb.Schema.create(driver)
@@ -106,18 +108,41 @@ internal object JenSchema : SpravaSchematu {
 
 internal fun cesta(adresar: String, nazev: String) = "$adresar/$nazev"
 
-/** user_version z hlavičky souboru (offset 60, big-endian). */
-internal fun userVersionZHlavicky(bajty: ByteArray): Long = beInt(bajty, 60).toLong()
+internal inline fun <reified T : Throwable> ocekavejVyjimku(blok: () -> Unit): T {
+    val t = assertFails(blok)
+    return t.najdi<T>() ?: throw AssertionError("Čekáno ${T::class.simpleName}, bylo: ${t.zpravy()}", t)
+}
+
+/**
+ * DB v [zdroj] s potvrzenými rámci ve WAL zkopíruje do [kopie] (`.db` a `-wal`, simulace pádu).
+ * Čtecí kurzor druhého driveru drží snímek, aby zavření spojení zapisujícího driveru WAL
+ * necheckpointovalo (JVM zavírá spojení po každém příkazu). Vrací název souboru.
+ */
+internal fun kopieSWalem(zdroj: String, kopie: String, p: ParametryDb): String {
+    val f = platforma.tovarna(zdroj)
+    val nazev = p.soubor.nazev
+    otevriDb(f, p).pouzij { zapisujici ->
+        otevriDb(f, p).pouzij { ctouci ->
+            ctouci.executeQuery(null, "SELECT instalace FROM db_info", { c ->
+                c.next()
+                zapisujici.exec("UPDATE db_info SET instalace = 'z-walu'")
+                for (n in listOf(nazev, "$nazev-wal")) platforma.zapis(cesta(kopie, n), platforma.cti(cesta(zdroj, n)))
+                QueryResult.Unit
+            }, 0)
+        }
+    }
+    assertTrue(platforma.cti(cesta(kopie, "$nazev-wal")).isNotEmpty(), "WAL bez rámců – simulace pádu neplatí")
+    return nazev
+}
+
+/** user_version z hlavičky souboru (offset 60, big-endian, se znaménkem). */
+internal fun userVersionZHlavicky(bajty: ByteArray): Long = PredkontrolaDb.userVersionZHlavicky(bajty)
 
 /** Velikost stránky z hlavičky (offset 16; hodnota 1 = 65536). */
 internal fun velikostStranky(bajty: ByteArray): Int {
     val v = ((bajty[16].toInt() and 0xFF) shl 8) or (bajty[17].toInt() and 0xFF)
     return if (v == 1) 65536 else v
 }
-
-private fun beInt(b: ByteArray, o: Int): Int =
-    ((b[o].toInt() and 0xFF) shl 24) or ((b[o + 1].toInt() and 0xFF) shl 16) or
-        ((b[o + 2].toInt() and 0xFF) shl 8) or (b[o + 3].toInt() and 0xFF)
 
 /** Deterministické „nesmyslné“ bajty (LCG), nezačínají hlavičkou SQLite. */
 internal fun deterministickeBajty(velikost: Int, seed: Long): ByteArray {

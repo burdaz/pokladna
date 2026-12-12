@@ -16,6 +16,8 @@ internal class JvmDriverFactory(
     private val pragmy: Map<String, String> = VYCHOZI,
     private val vytvorDriver: (String, Properties) -> SqlDriver = { url, props -> JdbcSqliteDriver(url, props) },
 ) : DriverFactory {
+    override val soubory: SouboryDb = SouboryDbFile(adresar)
+
     override fun otevri(soubor: SouborDb, sprava: SpravaSchematu): SqlDriver =
         vytvorDriver("jdbc:sqlite:" + File(adresar, soubor.nazev).absolutePath, Properties().apply { putAll(pragmy) })
             .zavritPriChybe { d ->
@@ -31,5 +33,21 @@ internal class JvmDriverFactory(
             "journal_mode" to "WAL",
             "busy_timeout" to "5000",
         )
+    }
+}
+
+/** [SouboryDb] nad `java.io.File` (jen čtení). */
+internal class SouboryDbFile(private val adresar: File) : SouboryDb {
+    override fun velikost(nazev: String): Long? = File(adresar, nazev).let { if (it.exists()) it.length() else null }
+
+    override fun ctiZacatek(nazev: String, n: Int): ByteArray = File(adresar, nazev).inputStream().use { vstup ->
+        val b = ByteArray(n)
+        var precteno = 0
+        while (precteno < n) {
+            val r = vstup.read(b, precteno, n - precteno)
+            if (r < 0) break
+            precteno += r
+        }
+        b.copyOf(precteno)
     }
 }

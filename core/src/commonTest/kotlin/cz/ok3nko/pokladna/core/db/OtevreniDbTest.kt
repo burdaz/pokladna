@@ -24,29 +24,38 @@ class OtevreniDbTest {
         }
     }
 
-    /** 2: db_info po založení odpovídá ParametryDb i názvu souboru (O3). */
+    /** 2: db_info po založení odpovídá ParametryDb i názvu souboru (O3); očekávané hodnoty jako literály. */
     @Test
     fun dbInfoPoZalozeni() {
-        val kombinace = listOf(
-            EetEnvironment.PLAYGROUND to RezimDb.PLNY,
-            EetEnvironment.PRODUKCE to RezimDb.PLNY,
-            EetEnvironment.PLAYGROUND to RezimDb.JEN_OVERENI,
+        data class Pripad(val prostredi: EetEnvironment, val rezim: RezimDb, val kod: String, val kodRezimu: String, val soubor: String)
+        val pripady = listOf(
+            Pripad(EetEnvironment.PLAYGROUND, RezimDb.PLNY, "PLAYGROUND", "PLNY", "pokladna-playground.db"),
+            Pripad(EetEnvironment.PRODUKCE, RezimDb.PLNY, "PRODUKCE", "PLNY", "pokladna-produkce.db"),
+            Pripad(EetEnvironment.PLAYGROUND, RezimDb.JEN_OVERENI, "PLAYGROUND", "JEN_OVERENI", "pokladna-playground.db"),
         )
-        for ((prostredi, rezim) in kombinace) vAdresari { adresar ->
-            val p = parametry(prostredi, rezim)
+        for (c in pripady) vAdresari { adresar ->
+            val p = parametry(c.prostredi, c.rezim)
             otevriDb(platforma.tovarna(adresar), p).pouzij { d ->
                 assertEquals(1L, d.dotazLong("SELECT count(*) FROM db_info"))
                 val info = d.dbInfo()
-                assertEquals(p.prostredi.name, info.prostredi)
-                assertEquals(p.soubor.prostredi.name, info.prostredi)
-                assertEquals(rezim.name, info.rezim)
+                assertEquals(c.kod, info.prostredi)
+                assertEquals(c.kodRezimu, info.rezim)
                 assertEquals(p.instalace, info.instalace)
                 assertEquals(36, info.instalace.length)
                 assertEquals(VYTVORENO, info.vytvoreno)
                 assertEquals(1L, d.userVersion())
             }
-            assertTrue(platforma.existuje(cesta(adresar, "pokladna-${prostredi.name.lowercase()}.db")))
+            assertEquals(setOf(c.soubor), platforma.vypis(adresar).filter { it.endsWith(".db") }.toSet())
         }
+    }
+
+    /** O3: přetížení se správou jiného prostředí, než má soubor, se odmítne dřív, než cokoli vznikne. */
+    @Test
+    fun spravaJinehoProstrediSeOdmitne() = vAdresari { adresar ->
+        assertFailsWith<IllegalArgumentException> {
+            otevriDb(platforma.tovarna(adresar), SouborDb(EetEnvironment.PRODUKCE), ZalozeniDb(parametry(EetEnvironment.PLAYGROUND)))
+        }
+        assertEquals(emptySet(), platforma.vypis(adresar))
     }
 
     /** 3: znovuotevření nezakládá a nemění instalaci. */
@@ -63,7 +72,11 @@ class OtevreniDbTest {
         }
     }
 
-    /** 8: novější schéma → typovaná výjimka na všech platformách (O10), soubor beze změny. */
+    /**
+     * 8: novější schéma → typovaná výjimka na všech platformách (O10), soubor beze změny.
+     * Rychle ji vyhodí už předkontrola z hlavičky; kontrola v SQLite (verze jen ve WAL) se ověří
+     * přímým otevřením továrnou bez předkontroly.
+     */
     @Test
     fun novejsiSchemaSeNeotevre() = vAdresari { adresar ->
         val f = platforma.tovarna(adresar)
@@ -76,9 +89,11 @@ class OtevreniDbTest {
         val e = assertFailsWith<NovejsiSchemaException> { otevriDb(f, p) }
         assertEquals(99L, e.verzeVDb)
         assertEquals(PokladnaDb.Schema.version, e.verzeKodu)
-        val po = platforma.cti(db)
-        assertEquals(99L, userVersionZHlavicky(po))
-        assertContentEquals(pred, po)
+        assertContentEquals(pred, platforma.cti(db))
+
+        val e2 = ocekavejVyjimku<NovejsiSchemaException> { f.otevri(p.soubor, ZalozeniDb(p)).pouzij { PragmyDb.over(it) } }
+        assertEquals(99L, e2.verzeVDb)
+        assertEquals(99L, userVersionZHlavicky(platforma.cti(db)))
     }
 
     /** 9: verze SQLite na platformě (S7: Android 12 = 3.32), dialekt 3.30. */
@@ -139,6 +154,7 @@ class OtevreniDbTest {
             var predMigraci = 0
             var migruj = 0
             override val verze = 2L
+            override val prostredi: EetEnvironment? = null
             override fun predMigraci(driver: SqlDriver, z: Long, na: Long) {
                 predMigraci++
                 assertEquals(1L, z)

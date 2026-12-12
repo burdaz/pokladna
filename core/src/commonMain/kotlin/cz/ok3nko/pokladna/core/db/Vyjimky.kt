@@ -1,6 +1,6 @@
 package cz.ok3nko.pokladna.core.db
 
-// Zprávy výjimek obsahují jen názvy pragmat, hodnoty a verze schématu – nikdy `instalace`,
+// Zprávy výjimek obsahují jen názvy pragmat, hodnoty, verze schématu a důvody – nikdy `instalace`,
 // cesty k souborům ani data (B7).
 
 /** Neshoda jedné pragmy při zpětném čtení (docs/16 3.5 krok 3); `skutecne = null` = hodnota chybí. */
@@ -15,6 +15,29 @@ internal class NeshodaPragmatException(val neshody: List<NeshodaPragmy>) : Illeg
 /** `user_version` v DB je vyšší než verze schématu v kódu (docs/16 3.5 krok 5, `NovejsiSchema`). */
 internal class NovejsiSchemaException(val verzeVDb: Long, val verzeKodu: Long) : IllegalStateException(
     "Schéma DB má verzi $verzeVDb, kód podporuje nejvýš $verzeKodu",
+)
+
+/** Proč je soubor DB považován za poškozený nebo cizí (docs/16 3.5 krok 2). */
+internal enum class DuvodPoskozeni {
+    /** `.db` chybí nebo má 0 B, ale `-wal` nebo `-journal` má data – SQLite by je zahodil. */
+    OSIRELY_ZURNAL,
+
+    /** 0 < velikost < 100 B (kratší než hlavička SQLite). */
+    KRATKY_SOUBOR,
+
+    /** Hlavička není `SQLite format 3\0`. */
+    HLAVICKA,
+
+    /** Záporná `user_version`. */
+    ZAPORNA_VERZE,
+
+    /** `user_version = 0`, ale `sqlite_master` není prázdné (cizí soubor nebo vynulovaná verze). */
+    NEPRAZDNE_SCHEMA,
+}
+
+/** Soubor DB je poškozený nebo cizí; nic se nemaže ani nepřepisuje (D5). Mapování na výsledek v PR 2b. */
+internal class PoskozenaDbException(val duvod: DuvodPoskozeni) : IllegalStateException(
+    "DB je poškozená nebo cizí: $duvod",
 )
 
 /** PR 1 migrace nemá (v1 je jediná verze); migrace se snímkem přijde s PR 2b. */

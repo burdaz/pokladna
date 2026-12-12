@@ -6,6 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
@@ -17,13 +18,9 @@ class PoskozenaDbTest {
     private val nazev = p.soubor.nazev
 
     /**
-     * 15: nesmyslný soubor + existující -wal a -shm s náhodným obsahem.
-     *
-     * `.db` zůstane bajtově beze změny a nic se nepřejmenuje. `-wal` a `-shm` ale spravuje SQLite sám
-     * (odchylka od návrhu PR 1, B1): neplatný WAL (bez platných rámců) při zavření posledního spojení
-     * smaže (JVM/xerial), `-shm` (wal-index, jen odvozená data) přepíše (iOS) nebo smaže (JVM).
-     * Náš kód ani androidx je nemažou. Zachování `-wal`/`-shm` beze změny vyžaduje kontrolu hlavičky
-     * před otevřením (PR 2b, krok 2).
+     * 15: nesmyslný soubor + existující -wal a -shm s náhodným obsahem. Předkontrola hlavičky
+     * soubor přes SQLite vůbec neotevře, takže `.db`, `-wal` i `-shm` zůstanou bajtově beze změny
+     * (bez ní SQLite neplatný `-wal` při zavření smazal a `-shm` přepsal).
      */
     @Test
     fun nesmyslnySouborZustane() = vAdresari { adresar ->
@@ -35,19 +32,13 @@ class PoskozenaDbTest {
         platforma.zapis(cesta(adresar, "$nazev-shm"), shm)
         val pred = platforma.vypis(adresar)
 
-        val e = assertFails { otevriDb(platforma.tovarna(adresar), p).close() }
-        val po = platforma.vypis(adresar)
-        println("15 ${platforma.nazev}: ${e.zpravy()}; soubory po: $po")
+        val e = assertFailsWith<PoskozenaDbException> { otevriDb(platforma.tovarna(adresar), p) }
+        assertEquals(DuvodPoskozeni.HLAVICKA, e.duvod)
 
+        assertEquals(pred, platforma.vypis(adresar))
         assertContentEquals(db, platforma.cti(cesta(adresar, nazev)))
-        if ("$nazev-wal" in po) {
-            assertContentEquals(wal, platforma.cti(cesta(adresar, "$nazev-wal")), "-wal přepsán")
-        } else {
-            println("15 ${platforma.nazev}: SQLite smazal neplatný -wal")
-        }
-        val nove = po - pred
-        assertTrue(nove.all { it == "$nazev-journal" }, "nečekané soubory: $nove")
-        nove.forEach { assertEquals(0, platforma.cti(cesta(adresar, it)).size, "$it není prázdný") }
+        assertContentEquals(wal, platforma.cti(cesta(adresar, "$nazev-wal")))
+        assertContentEquals(shm, platforma.cti(cesta(adresar, "$nazev-shm")))
     }
 
     /**
