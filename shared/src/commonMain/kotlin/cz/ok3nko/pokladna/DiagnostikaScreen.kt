@@ -143,7 +143,10 @@ fun DiagnostikaScreen() {
             )
             Button(enabled = !busy && p12Bytes != null, onClick = {
                 run("Import .p12") {
-                    val loaded = withContext(Dispatchers.Default) { P12Loader.load(p12Bytes!!, password) }
+                    // heslo ze stavu hned pryč – po úspěchu, chybě i zrušení (nezůstane v UI ani ve stavu)
+                    val heslo = password
+                    password = ""
+                    val loaded = withContext(Dispatchers.Default) { P12Loader.load(p12Bytes!!, heslo) }
                     cert = loaded
                     say("✔ Import OK: ${loaded.subject}\n  EIČ: ${loaded.eic}, platnost do: ${loaded.notAfter ?: "?"}\n  úložiště: ${loaded.storage}")
                 }
