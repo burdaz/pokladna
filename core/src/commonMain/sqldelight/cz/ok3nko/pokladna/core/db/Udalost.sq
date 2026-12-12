@@ -1,0 +1,22 @@
+-- Audit (docs/16 kap. 4.3): jen pro připis. Detail nesmí obsahovat hesla, klíče ani e-maily (CLAUDE.md).
+
+CREATE TABLE udalost (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  cas INTEGER NOT NULL,
+  typ TEXT NOT NULL CHECK (typ IN (
+    'ZMENA_POKLADNY', 'ZMENA_PRODEJCE', 'CERTIFIKAT_IMPORT', 'CERTIFIKAT_AKTIVACE',
+    'OBNOVA_ZALOHY', 'KLON_INSTALACE', 'RESTART_RADY', 'ROZHODNUTI_ZARIZENI', 'TREZOR_NEDOSTUPNY',
+    'TREZOR_ZNACKA_OBNOVENA', 'CISLO_PROPADLO', 'OPRAVA_PLATBY', 'PRERUSENY_POKUS', 'BLOKACE',
+    'ZASAH_BLOKACE', 'ZASAH_ODMITNUTA', 'PRVNI_POKUS_BLOKOVAN', 'NEPLATNA_ODPOVED',
+    'ZAPIS_POK_SELHAL', 'ODCHYLKA_CASU', 'NEVEROHODNY_CAS', 'MIGRACE')),
+  detail TEXT
+);
+
+CREATE TRIGGER udalost_append_only_u BEFORE UPDATE ON udalost
+BEGIN SELECT RAISE(ABORT, 'udalost je jen pro pripis'); END;
+
+CREATE TRIGGER udalost_append_only_d BEFORE DELETE ON udalost
+BEGIN SELECT RAISE(ABORT, 'udalost je jen pro pripis'); END;
+
+zapsat:
+INSERT INTO udalost (cas, typ, detail) VALUES (?, ?, ?);

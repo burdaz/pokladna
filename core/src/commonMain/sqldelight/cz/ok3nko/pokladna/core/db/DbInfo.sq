@@ -1,9 +1,9 @@
 -- Identita DB: prostředí a režim, UUID instalace (docs/16 kap. 4.3). Jeden neměnný řádek id = 1.
 -- Řetězce jen v jednoduchých uvozovkách (SQLite 3.32 na Androidu 12, dialekt 3.30).
 --
--- POZOR (O9): DB vzniklé kódem z PR 1 mají user_version = 1 jen s tabulkou db_info. PR 2 rozšíří
--- schéma v1 bez migrace (v1 se zmrazí až podle R12). Takové DB jsou jen testovací: smazat je,
--- nebo je neotevírat kódem z PR 2.
+-- Pravidlo (O9): v1 není zmrazená (R12). Schéma se do zmrazení mění bez .sqm: 1.db se přegeneruje
+-- (nejdřív smazat, pak :core:generateCommonMainPokladnaDbSchema) a vývojové DB se smažou.
+-- DB z PR 1 (user_version = 1 jen s db_info) nejsou podporované.
 
 CREATE TABLE db_info (
   id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),

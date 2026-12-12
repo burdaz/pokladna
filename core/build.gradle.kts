@@ -2,7 +2,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // Doména a data pokladny (docs/16): SQLDelight (DB pro každé prostředí), fronta EET, číselná řada.
 // Bez Compose a Koinu; DI ručně. Cíl jvm() slouží pro rychlé DB testy (JdbcSqliteDriver).
-// Android část používá nové DSL `android {}` (D3; `androidLibrary {}` je od AGP 9.1 deprecated).
+// Android část používá nové DSL `android {}` (`androidLibrary {}` je od AGP 9.1 deprecated).
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidMultiplatformLibrary)
@@ -67,7 +67,8 @@ sqldelight {
             dialect(libs.sqldelight.dialect.sqlite330)
             schemaOutputDirectory.set(file("src/commonMain/sqldelight/databases"))
             deriveSchemaFromMigrations.set(false)
-            // verifyMigrations.set(true) – PR 2 spolu s 1.db (docs/16 kap. 8)
+            // 1.db = schéma v1 (docs/16 kap. 8); bez .sqm ho úloha porovná s čerstvou DB z .sq
+            verifyMigrations.set(true)
         }
     }
 }
