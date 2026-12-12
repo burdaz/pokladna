@@ -1,3 +1,5 @@
+@file:Suppress("MatchingDeclarationName") // adaptéry výčtů + pokladnaDb, ne jen KodAdapter
+
 package cz.ok3nko.pokladna.core.db
 
 import app.cash.sqldelight.ColumnAdapter
