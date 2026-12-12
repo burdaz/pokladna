@@ -1,5 +1,7 @@
 # 16 – Návrh modulu `core`: datový model, fronta EET, číselná řada
 
+**Verze 3 – SCHVÁLENO autorem 12. 12. 2026** (všechna rozhodnutí R1–R26, R26 varianta B).
+
 **Verze 3**, 12. 12. 2026. Zapracovává druhé kolo review oponenta (K3, N1–N15) a bezpecaka (N-1 až N-4, D-a až D-g) nad verzí 2 (commit `ec81534`). Verze 1 = commit `3b421f8`.
 
 Ukázky SQL a Kotlinu jsou návrh, ne hotový kód: syntaxi ověří implementace proti dialektu SQLDelight. Ostatní dokumenty tento návrh nemění. Co je v nich potřeba upravit, je v kap. 14.
@@ -42,7 +44,7 @@ Závazný rámec: `CLAUDE.md` (Rozhodnutí, EET – pravidla), `13` (body 3, 6, 
   - kontrola věrohodnosti hodin před přidělením čísla (D-d);
   - mazání podle `max(rok)` je známé omezení, potvrzuje se v UI (N12).
 - **Obnova přes ATTACH** zpřesněná (D-a). `dataExtractionRules` vylučuje vše (D-g).
-- **PR:** nové PR 2b `feat/core-otevreni` ve fázi 2. Nové rozhodnutí **R26** (vzít 3a a 3c do výjimky R21) **k potvrzení**.
+- **PR:** nové PR 2b `feat/core-otevreni` ve fázi 2. Rozhodnutí **R26**: autor schválil variantu B (3a, 3b i 3c hned, v rámci výjimky R21).
 
 ### 0.2 Oproti v1 (souhrn, podrobně v `ec81534`)
 
@@ -86,9 +88,9 @@ Závazný rámec: `CLAUDE.md` (Rozhodnutí, EET – pravidla), `13` (body 3, 6, 
 | 1 | `feat/core-modul` | modul, Gradle, drivery, pragmy se zpětným čtením (kap. 3.5 krok 3), `db_info`, CI (`:core:jvmTest`, `:core:iosSimulatorArm64Test`) | 2 |
 | 2 | `feat/core-schema-jadro` | jádro schématu v1, triggery, `1.db`, ověření migrací, test `sqlite_master`, grep „žádné OR REPLACE“ v CI, testy invariantů | 2 |
 | 2b | `feat/core-otevreni` | kap. 3.5 kroky 1–2 a 4–8: dostupnost, poškození (odložit, nikdy nemazat), `quick_check`, migrace se snímkem, `Chybi`, detekce klonu a restartu řady proti **fake** `ZarizeniTrezor`, obnova po pádu | 2 |
-| 3a | `fix/eet-odpoved` | E1–E4 (parser) | 3, nebo dřív podle R26 |
-| 3b | `refactor/eet-odesilani` | E5 (`priprav`/`odesli`, `withTimeoutOrNull`) | 3 (po S1–S5, mění API používané spikem) |
-| 3c | `fix/eet-transport` | E6 | 3, nebo dřív podle R26 |
+| 3a | `fix/eet-odpoved` | E1–E4 (parser) | 2 (R26 B) |
+| 3b | `refactor/eet-odesilani` | E5 (`priprav`/`odesli`, `withTimeoutOrNull`) + úprava diagnostického spiku v `shared` | 2 (R26 B) |
+| 3c | `fix/eet-transport` | E6 | 2 (R26 B) |
 | 4 | `feat/eet-certifikat` | E7, E9, kontrola prostředí certifikátu (N-4), opakovaný import (N13) | 3 |
 | 5 | `feat/core-prodej` | číselná řada, kontrola hodin (D-d), QR rezervace, `ProdejService`, storno, audit | 3 |
 | 6 | `feat/core-fronta` | fronta (kap. 5), blokace, `StavFronty` | 3 |
@@ -1117,23 +1119,23 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 
 | # | Otázka | Varianty | Doporučeno / schváleno | Stav |
 |---|---|---|---|---|
-| R1 | Oddělení prostředí | A: jedna DB + sloupec; **B: DB pro každé prostředí + triggery** | B | k potvrzení (R22 s B počítá) |
-| R2 | Uložení Data | **řetězec autoritativní + sloupce + trigger** | – | k potvrzení |
-| R3 | Odesílání v běhu | **pokus `PROBIHA` + částečný index** | – | k potvrzení |
-| R4 | Souběh | **zámek dávky bez ztráty probuzení (N4) + nárok v DB; první pokus mimo dávku přes `poVysledku` (N1)** | – | k potvrzení |
-| R5 | Timeout opakování | **`max(mezní doba, 10 s)`** | – | k potvrzení |
-| R6 | Backoff | **exponenciální 15 s → 10 min; síť resetuje jen `NEDORUCENO`; backoff tržby u 8 a neplatné odpovědi; `PRIJATO` ruší backoff kódu 8** | – | k potvrzení |
+| R1 | Oddělení prostředí | A: jedna DB + sloupec; **B: DB pro každé prostředí + triggery** | B | **SCHVÁLENO autorem 12. 12. 2026** (varianta B) |
+| R2 | Uložení Data | **řetězec autoritativní + sloupce + trigger** | – | **SCHVÁLENO autorem 12. 12. 2026** |
+| R3 | Odesílání v běhu | **pokus `PROBIHA` + částečný index** | – | **SCHVÁLENO autorem 12. 12. 2026** |
+| R4 | Souběh | **zámek dávky bez ztráty probuzení (N4) + nárok v DB; první pokus mimo dávku přes `poVysledku` (N1)** | – | **SCHVÁLENO autorem 12. 12. 2026** |
+| R5 | Timeout opakování | **`max(mezní doba, 10 s)`** | – | **SCHVÁLENO autorem 12. 12. 2026** |
+| R6 | Backoff | **exponenciální 15 s → 10 min; síť resetuje jen `NEDORUCENO`; backoff tržby u 8 a neplatné odpovědi; `PRIJATO` ruší backoff kódu 8** | – | **SCHVÁLENO autorem 12. 12. 2026** |
 | R7 | Upozornění bez POK | 24 h | 24 h | **SCHVÁLENO autorem 12. 12. 2026** |
 | R8 | Z pro playground | Z = 0 | – | **SCHVÁLENO autorem 12. 12. 2026** |
 | R9 | Z po obnově, klonu, přeinstalaci | nabídka Z, historie obnov, varování u opakované obnovy, potvrzení; PG Z = 0. Zpřesněno v v3 (6.6.1): volba „toto je původní telefon“, `Nedostupny` bez dialogu, užší výběr vyloučených Z | – | **SCHVÁLENO autorem 12. 12. 2026** (zpřesnění v3 k informaci) |
-| R10 | QR rezervace | **nejvýš jedna, neměnná, s `castka_qr` (část převodem) a `celkem`, po pádu ji vyřeší uživatel** | – | k potvrzení |
-| R11 | Zdroj pravdy schématu | **`.sq` + `.sqm` + ověření migrací + test `sqlite_master`** | – | k potvrzení |
+| R10 | QR rezervace | **nejvýš jedna, neměnná, s `castka_qr` (část převodem) a `celkem`, po pádu ji vyřeší uživatel** | – | **SCHVÁLENO autorem 12. 12. 2026** |
+| R11 | Zdroj pravdy schématu | **`.sq` + `.sqm` + ověření migrací + test `sqlite_master`** | – | **SCHVÁLENO autorem 12. 12. 2026** |
 | R12 | Zmrazení v1 | při prvním distribuovaném buildu | – | **SCHVÁLENO autorem 12. 12. 2026** |
-| R13 | Konfigurace | **typované jednořádkové tabulky + klíč–hodnota pro UI** | – | k potvrzení |
-| R14 | PIN | **mimo DB** | – | k potvrzení |
-| R15 | Trvanlivost | **`synchronous=FULL` se zpětným čtením; iOS `fullfsync` po změření (O4)** | – | k potvrzení |
-| R16 | Množství | **tisíciny; `ext_*` v2** | – | k potvrzení |
-| R17 | Odmítnutá tržba | kód 4: `CEKA` a automaticky po změně certifikátu; 2/3/6/7: `ODMITNUTA`, jen ruční zařazení se stejnými Daty; náprava po odpovědi FS: (a) stejné `porad_cis` s opravenými Daty, nebo (b) nová tržba s novým `porad_cis` a lokální vazbou | do odpovědi FS jen ruční zařazení | k potvrzení |
+| R13 | Konfigurace | **typované jednořádkové tabulky + klíč–hodnota pro UI** | – | **SCHVÁLENO autorem 12. 12. 2026** |
+| R14 | PIN | **mimo DB** | – | **SCHVÁLENO autorem 12. 12. 2026** |
+| R15 | Trvanlivost | **`synchronous=FULL` se zpětným čtením; iOS `fullfsync` po změření (O4)** | – | **SCHVÁLENO autorem 12. 12. 2026** |
+| R16 | Množství | **tisíciny; `ext_*` v2** | – | **SCHVÁLENO autorem 12. 12. 2026** |
+| R17 | Odmítnutá tržba | kód 4: `CEKA` a automaticky po změně certifikátu; 2/3/6/7: `ODMITNUTA`, jen ruční zařazení se stejnými Daty; náprava po odpovědi FS: (a) stejné `porad_cis` s opravenými Daty, nebo (b) nová tržba s novým `porad_cis` a lokální vazbou | do odpovědi FS jen ruční zařazení | **SCHVÁLENO autorem 12. 12. 2026** |
 | R18 | Schéma ve fázi 2 | jádro; zbytek v1 ve fázi 4 | – | **SCHVÁLENO autorem 12. 12. 2026** |
 | R19 | iOS Keychain | `AfterFirstUnlockThisDeviceOnly`, `KlicDocasneNedostupny`, ochrana souborů. V3 mění způsob zjištění dostupnosti (sonda místo `isProtectedDataAvailable`, N-1) | – | **SCHVÁLENO autorem 12. 12. 2026** (oprava v3 k informaci) |
 | R20 | SOAP Fault | Server → dočasná, Client → odmítnuto | – | **SCHVÁLENO autorem 12. 12. 2026** |
@@ -1142,9 +1144,9 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 | R23 | Záloha | v1 nešifrovaná s upozorněním, systémový výběr nebo sdílení, heslo ve v1.x | – | **SCHVÁLENO autorem 12. 12. 2026** |
 | R24 | `prvni_zaslani` po lokální chybě | `true` | – | **SCHVÁLENO autorem 12. 12. 2026** |
 | R25 | Produkční záloha do `debug` | zakázat | – | **SCHVÁLENO autorem 12. 12. 2026** |
-| R26 | Rozšíření výjimky R21 o `eet` | A: 3a–3c až po S1–S5; B: 3a–3c hned; **C: 3a (parser) a 3c (transport) hned, 3b (změna API `EetClient`) až po S1–S5** | **C** | **k potvrzení** |
+| R26 | Rozšíření výjimky R21 o `eet` | A: 3a–3c až po S1–S5; **B: 3a–3c hned**; C: 3a (parser) a 3c (transport) hned, 3b (změna API `EetClient`) až po S1–S5 | C | **SCHVÁLENO autorem 12. 12. 2026: varianta B** (3a, 3b i 3c hned; změna API `EetClient` znamená úpravu diagnostického spiku v `shared`) |
 
-**Zdůvodnění R26:** 3a a 3c nemění veřejné API, nezávisí na zařízeních a jdou plně otestovat na JVM (`ResponseParserTest`, `MockEngine`). Navíc opravují vlastnosti, které mohou zkreslit výsledky S-testů: prázdný POK bere jako přijetí a transport může opakovat POST. 3b mění `EetClient`, který používá diagnostický spike pro S1–S5. Změna během testů na zařízeních by míchala dvě proměnné.
+**Zdůvodnění R26 (architekt doporučoval C, autor zvolil B):** 3a a 3c nemění veřejné API, nezávisí na zařízeních a jdou plně otestovat na JVM (`ResponseParserTest`, `MockEngine`). Navíc opravují vlastnosti, které mohou zkreslit výsledky S-testů: prázdný POK bere jako přijetí a transport může opakovat POST. 3b mění `EetClient`, který používá diagnostický spike pro S1–S5. Změna během testů na zařízeních by míchala dvě proměnné.
 
 **Vypuštěno v3 (N15):** výjimka R-6 (pokus s certifikátem prošlým podle posunutých hodin) a pozdní zápis POK do ukončeného pokusu.
 
