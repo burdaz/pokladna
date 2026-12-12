@@ -1,6 +1,6 @@
 # 06 – Zadání produktu: pokladna do stánku s EET 2.0
 
-Verze 0.1, 7. 12. 2026. Shrnutí požadavků z diskuse a závěrů z podkladů 01–05. **[ověřit]** = tvrzení, které je ještě potřeba ověřit.
+Verze 0.2, 12. 12. 2026 (0.1 ze 7. 12. 2026; 0.2 promítá schválený návrh modulu `core`, `16`). Shrnutí požadavků z diskuse a závěrů z podkladů 01–05. **[ověřit]** = tvrzení, které je ještě potřeba ověřit.
 
 ---
 
@@ -49,7 +49,7 @@ Jednoduchá, rychlá, open-source Android pokladna pro prodejce ve stánku. Umí
 | F-09 | Export transakcí (CSV) a záloha celé DB včetně fronty (nešifrovaná, bez klíče), obnova zálohy |
 | F-10 | Onboarding: údaje prodávajícího → evidenční jednotka → certifikát → test ověřovacím módem → ostrý režim |
 | F-11 | Stavový indikátor EET (vše odesláno / N čeká / blíží se 48 h / chyba) a ruční „Odeslat nyní“ |
-| F-12 | Nastavení: mezní doba odezvy, tiskárna, texty účtenky, PIN, prostředí (playground / produkce) |
+| F-12 | Nastavení: mezní doba odezvy, tiskárna, texty účtenky, PIN. Prostředí určuje build (`debug` = playground, `release` = produkce); release umí playground jen v **dočasném** skrytém vývojářském režimu a jen pro ověřovací zprávy, bez prodeje (`13` bod 3, `16` kap. 7, R22) |
 
 ### 4.2 Další verze
 
@@ -81,7 +81,8 @@ Jednoduchá, rychlá, open-source Android pokladna pro prodejce ve stánku. Umí
 1. Částka → **QR**. Aplikace zobrazí velký QR kód (SPAYD: IBAN, částka, VS, zpráva) a pod ním částku a VS čitelně.
 2. Zákazník zaplatí a ukáže potvrzení.
 3. **Zaplaceno** → vznikne tržba (`dat_trzby` = okamžik potvrzení) a pokračuje se jako v 5.1. **Zrušit** → nic se neeviduje.
-4. Varianta: zákazník platí část hotově a část QR. Výsledkem je **jedna tržba s celkovou částkou** (metodika FS); způsob platby se ukládá jen lokálně.
+4. Varianta: zákazník platí část hotově a část QR. Výsledkem je **jedna tržba s celkovou částkou** (metodika FS); způsob platby se ukládá jen lokálně. QR nese **jen část placenou převodem** (celkem − hotově); při „Zaplaceno“ se kontroluje, že rozpad sedí (`16` kap. 6.3).
+5. Číslo (VS) se přidělí při zobrazení QR a QR rezervace je neměnná. **Změna částky = zrušit a nová rezervace** (nové číslo i částka v QR). Po pádu aplikace se rezervace nezneplatní, aplikace nabídne „Nedokončená QR platba č. X, Y Kč“ k dokončení nebo zrušení.
 
 **Právní poznámka:** okamžikem tržby je vydání platebního příkazu zákazníkem (§ 16 odst. 2 ZoET). Potvrzení „Zaplaceno“ po předložení odeslané platby to prakticky splňuje. Ověření připsání na účet je čistě kontrola prodejce.
 
@@ -108,7 +109,10 @@ Jednoduchá, rychlá, open-source Android pokladna pro prodejce ve stánku. Umí
 
 ### 5.7 Nový telefon / ztráta telefonu
 - **Záloha:** ručně a volitelně automaticky po uzávěrce, jako soubor (nešifrovaný – rozhodnuto 11. 12. 2026) sdílený přes systém (Disk, e-mail, USB); aplikace upozorní, že obsahuje obchodní data. Obsahuje DB včetně fronty a číselných řad, **neobsahuje privátní klíč**.
-- **Obnova:** import zálohy, znovu import `.p12` (nebo nový certifikát z DIS+, jejich počet není omezen). Pak pokračuje číselná řada a doslání fronty.
+- **Záloha (upřesněno, `16` kap. 6.6.2, R23):** rozšířené upozornění, že soubor obsahuje EIČ (u fyzické osoby bez DIČ může jít o rodné číslo), IBAN, adresu a tržby; uložit jen přes systémový výběr umístění nebo sdílení. Heslo (AES-GCM) až ve v1.x.
+- **Obnova:** import zálohy, znovu import `.p12` (nebo nový certifikát z DIS+, jejich počet není omezen). Obnova je nedůvěryhodný vstup: záloha se před převzetím kontroluje a nahrazovaná DB zůstane jako snímek. U staré zálohy aplikace varuje (s datem zálohy), u opakované obnovy téže zálohy výrazně. Produkční zálohu nelze obnovit do `debug` buildu (R25).
+- **Číslo zařízení po obnově (R9):** aplikace před prvním prodejem nabídne volbu „Toto je původní telefon“ (Z beze změny), nebo **nové Z**, které v aktuálním roce ještě nebylo použito. Číselná řada pak pokračuje (s novým Z) a dosílá se fronta. Totéž při zjištěném klonu nebo přeinstalaci (`16` kap. 6.6.1).
+- **Ztráta telefonu:** zneplatnit certifikát v DIS+ (Obslužný portál EET) a v novém telefonu použít nový.
 
 ### 5.8 Onboarding
 1. Údaje prodávajícího pro účtenku: jméno, IČO, adresa / sídlo, provozovna, text „Neplátce DPH“.
@@ -127,12 +131,12 @@ Jednoduchá, rychlá, open-source Android pokladna pro prodejce ve stánku. Umí
 
 | Údaj | Návrh | Důvod |
 |---|---|---|
-| `porad_cis` (= číslo účtenky) | 10 číslic `RRZNNNNNNN`: RR = rok, Z = číslo zařízení (1–9), NNNNNNN = pořadí v roce | povolené znaky splněny, unikátní pro zařízení, **použitelné přímo jako VS** |
+| `porad_cis` (= číslo účtenky) | 10 číslic `RRZNNNNNNN`: RR = rok, Z = číslo zařízení (**0 = playground, 1–9 = produkce**, R8), NNNNNNN = pořadí v roce | povolené znaky splněny, unikátní pro zařízení, **použitelné přímo jako VS** |
 | VS v QR | = `porad_cis` | platbu dohledáte v My Air podle čísla účtenky |
 | `id_pokl` | konfigurovatelné, výchozí `MOBIL1` | – |
 | Storno | vlastní `porad_cis` z téže řady | – |
 
-**Rozhodnuto (7. 12. 2026):** `porad_cis` (= VS) se přiděluje **už při zobrazení QR**. Pokud zákazník nezaplatí, číslo propadne a v řadě vznikne mezera. Mezery jsou podle všeho přípustné, protože FS vyžaduje unikátnost, ne souvislost **[ověřit v metodice]**. Propadlá čísla se lokálně evidují se stavem „zrušeno“, aby byla mezera dohledatelná.
+**Rozhodnuto (7. 12. 2026):** `porad_cis` (= VS) se přiděluje **už při zobrazení QR**. Pokud zákazník nezaplatí, číslo propadne a v řadě vznikne mezera. Mezery jsou podle všeho přípustné, protože FS vyžaduje unikátnost a logickou řadu, kterou poplatník umí prokázat, ne souvislost (PP str. 10) **[náš výklad]**; dotaz na FS (`16` kap. 15, dotaz 3). Propadlá čísla se lokálně evidují s důvodem, časem a částkou, aby byla mezera dohledatelná a šla exportovat.
 
 ---
 
@@ -186,9 +190,10 @@ EJ 181 · pokladna MOBIL1
 ## 10. Export a záloha
 
 - **CSV** (UTF-8 s BOM, oddělovač `;`, aby se otevřelo v českém Excelu): datum a čas, `porad_cis`, částka, způsob platby, VS, stav EET, POK, `dat_prij`, počet pokusů, storno odkaz, položky (zřetězené).
+- **Neutralizace vzorců v CSV:** textová pole začínající `=`, `+`, `-` nebo `@` dostanou prefix `'` (ochrana před CSV injection v tabulkovém procesoru).
 - Volitelně XLSX (v1.x).
 - Filtr období. Export uzávěrky.
-- **Záloha:** nešifrovaný archiv s verzovaným formátem (DB + nastavení, bez klíče certifikátu). Viz 5.7.
+- **Záloha:** nešifrovaný archiv s verzovaným formátem (DB + nastavení, bez klíče certifikátu), s rozšířeným upozorněním, jen přes systémový výběr umístění nebo sdílení; heslo ve v1.x. Viz 5.7.
 
 ---
 
@@ -197,9 +202,9 @@ EJ 181 · pokladna MOBIL1
 | Oblast | Požadavek |
 |---|---|
 | Rychlost | start aplikace do prodejní obrazovky < 2 s; dokončení prodeje bez čekání na síť |
-| Spolehlivost | tržba je v DB dřív, než odejde první požadavek; idempotentní doslání; žádný ztracený záznam ani při pádu |
+| Spolehlivost | tržba je v DB dřív, než odejde první požadavek; idempotentní doslání; žádný ztracený záznam ani při pádu; poškozená nebo nedostupná DB se nikdy potichu nenahradí prázdnou ani nesmaže (`16` kap. 3.5) |
 | Bezpečnost | privátní klíč v Android Keystore, nevyexportovatelný; DB **bez vlastního šifrování**, spoléhá na šifrování zařízení (povinné od Androidu 10, tedy vždy) a izolaci aplikace (rozhodnuto); záloha nešifrovaná (bez klíče), s upozorněním; PIN na citlivé akce; nic citlivého v logu |
-| Čas | kontrola odchylky hodin proti `dat_prij` z odpovědi FS; při rozdílu > 2 min varování |
+| Čas | kontrola odchylky hodin proti `dat_prij` z odpovědi FS; při rozdílu > 2 min varování. **Prodej odmítne nevěrohodné hodiny** (před datem buildu, víc než 5 min před poslední tržbou nebo rok o víc než 1 za posledním `dat_prij`) s výzvou „Zkontrolujte datum a čas telefonu“ (`16` kap. 6.2) |
 | Platforma | **Android 12+ (minSdk 31) a iOS 16+** (rozhodnuto, viz `08-volba-technologie.md`); ověřit import legacy .p12 na obou |
 | Jazyk | čeština (v1), architektura připravená na další jazyky |
 | Diagnostika | log komunikace s EET (bez klíče), `X-Global-Transaction-Id`, export logu pro podporu |
@@ -210,7 +215,8 @@ EJ 181 · pokladna MOBIL1
 **Kotlin Multiplatform + Compose Multiplatform** (Android i iOS z jednoho kódu) – rozhodnutí a zdůvodnění v `08-volba-technologie.md`.
 
 - `eet/` – KMP knihovna EET: model, formáty, kanonická serializace, SHA-256, Ktor klient, parser odpovědí; platformně import `.p12` a podpis (AndroidKeyStore / iOS Security.framework / JVM pro testy). **Kandidát na samostatnou open-source knihovnu.**
-- `shared/` – sdílená aplikace: Compose UI, tisk (BLE ESC/POS přes Kable), výběr souborů (FileKit); později fronta, DB (SQLite přes SQLDelight – rozhodnuto), účtenka (renderer bitmapy a PDF), QR platba (SPAYD).
+- `core/` – doména a data bez Compose: DB (SQLite přes SQLDelight), fronta EET, číselná řada, model účtenky; testy na JVM. Návrh v `16-navrh-modulu-core.md`.
+- `shared/` – sdílená aplikace: Compose UI, ViewModely, tisk (BLE ESC/POS přes Kable), výběr souborů (FileKit), platformní integrace (práce na pozadí, úložiště klíčů a trezor zařízení), renderer účtenky (bitmapa a PDF), QR platba (SPAYD).
 - `androidApp/`, `iosApp/` – tenké platformní obaly (oprávnění, start aplikace).
 - Platformně odlišné: úložiště klíče (AndroidKeyStore vs. Keychain), práce na pozadí (WorkManager vs. BGTaskScheduler), sdílení PDF/e-mailu, později čtení notifikací Air Bank (jen Android).
 
@@ -220,13 +226,20 @@ EJ 181 · pokladna MOBIL1
 |---|---|
 | `Prodejce` | jméno, IČO, adresa, text účtenky, EIČ |
 | `Pokladna` | `id_jednotky`, `id_pokl`, číslo zařízení, prostředí, mezní doba odezvy |
-| `Certifikat` | alias v Keystore, subject, platnost od–do, otisk |
+| `Certifikat` | alias v Keystore, subject, vydavatel, OID politiky, platnost od–do, otisk (klíč nikdy) |
 | `Trzba` | id, `porad_cis`, `dat_trzby`, `celk_trzba`, způsob platby (lokálně), VS, serializovaná `Data` (neměnná), stav EET, POK, `dat_prij`, varování, odkaz na storno |
 | `Polozka` | trzba_id, název, množství, jednotková cena, (později `ext_product_id`, `ext_variant_id`, zdroj) |
 | `PokusOdeslani` | trzba_id, UUID, `dat_odesl`, `prvni_zaslani`, výsledek (POK / kód chyby / timeout / síť), HTTP status, `X-Global-Transaction-Id`, trvání |
 | `VydanaUctenka` | trzba_id, kanál (tisk / e-mail / PDF / displej), čas, kopie |
 | `Uzaverka` | od–do, součty, hotovost počáteční / koncová |
 | `CiselnaRada` | rok, zařízení, poslední číslo |
+| `CisloDokladu` | `porad_cis`, rok, Z, pořadí, účel (prodej / QR / storno), stav (rezervováno / použito / propadlo + důvod), čas |
+| `RezervaceQr` | `porad_cis`, `castka_qr`, celkem, čas; neměnná, nejvýš jedna otevřená (+ položky rezervace) |
+| `Varovani` | pokus_id, kód a text varování z potvrzení |
+| `Udalost` | audit (append-only): blokace, zásahy, propadlá čísla, obnovy, odchylka času, změna Z |
+| `DbInfo` | prostředí a režim DB (neměnné), UUID instalace |
+
+Mapování na tabulky, DDL a fáze zavedení: `16` kap. 4. Každé prostředí má vlastní DB (R1).
 
 ---
 
@@ -287,5 +300,5 @@ Zbývá:
 - [ ] Storno vytvoří zápornou tržbu, která se zaeviduje.
 - [ ] Uzávěrka sedí se součtem tržeb.
 - [ ] Export CSV se správně otevře v českém Excelu.
-- [ ] Záloha → obnova na jiném telefonu → pokračuje číselná řada a doslání fronty.
+- [ ] Záloha → obnova na jiném telefonu → pokračuje číselná řada (s novým Z) a doslání fronty.
 - [ ] Aplikace upozorní na tržby starší 24 h bez POK.

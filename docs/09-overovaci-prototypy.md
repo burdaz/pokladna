@@ -12,6 +12,17 @@ Stav 7. 12. 2026: **kód je napsaný, ale zatím nebyl zkompilován ani spuště
 | S4 | Odeslání na **playground** z telefonu (Ktor OkHttp/Darwin, TLS) | diagnostika, sekce 3 | `Prijato`, POK končí `-ff`; ověřovací mód → `OverenoOk` |
 | S5 | **BLE tisk** ESC/POS z iPhonu i Androidu na levnou 58mm tiskárnu | `shared/.../printing/BlePrinter.kt` | vytiskne se test: text, CP852, rastr |
 
+### 1a. Doplňková ověření pro modul `core` (návrh `16`)
+
+Nejsou součástí brány fáze 1 (S1–S5). Ověřují se na zařízeních, až bude příslušný kód (sloupec Kdy).
+
+| # | Riziko | Kdy | Úspěch = |
+|---|---|---|---|
+| S6 | **OID politiky a řetězec v produkčním `.p12`**: skutečný produkční pokladní certifikát má OID `1.2.203.19122063.10.1.102.x.y` a `.p12` obsahuje SubCA a root s otisky z `02` kap. 2.1 (`16` kap. 5.10, O8) | fáze 6 (první produkční certifikát z DIS+), dříve jen pokud bude k dispozici | OID a otisky zapsané do `02` kap. 2.2; import do produkční DB bez varování |
+| S7 | **Android 12: pragmy SQLite** se nastaví v `onConfigure`/`onOpen` a zpětné čtení vrátí `foreign_keys=1`, `journal_mode=wal`, `synchronous=2`, `recursive_triggers=1`; SQLite 3.32 zvládne dialekt 3.30 (`16` kap. 3.1, 3.5) | PR 1–2b (fáze 2), smoke test na telefonu s Androidem 12 | zpětné čtení pragmat bez neshody, schéma a triggery se vytvoří |
+| S8 | **iOS se zamčeným telefonem po prvním odemčení**: BG task otevře DB (ochrana `CompleteUntilFirstUserAuthentication`) a podepíše klíčem z Keychain (`AfterFirstUnlockThisDeviceOnly`); před prvním odemčením po restartu `NedostupnaDoOdemceni` bez přejmenování či založení DB (`16` kap. 3.5, 5.12, R19, N-1) | PR 7 (fáze 3) | zamčeno po odemčení: dávka proběhne a tržba dostane POK; před odemčením: task skončí bez chyby, DB beze změny |
+| S9 | **HTTP/1.1 z iOS**: Darwin engine může vyjednat HTTP/2 přes ALPN; ověřit, že to playground přijímá (`16` kap. 13 O3, E6) | se S4 na iPhonu | protokol z logu / `X-Global-Transaction-Id`, POK `-ff` |
+
 ## 2. Postup na Macu
 
 ```bash
@@ -94,7 +105,7 @@ Statický review KMP kódu proti zdrojům Kable 0.46.1, FileKit 0.17.1, Ktor a �
 
 ## 5. Známá omezení prototypu
 
-- iOS klíč je jen v paměti, uložení do Keychain přijde po ověření S2.
+- iOS klíč je jen v paměti, uložení do Keychain (`AfterFirstUnlockThisDeviceOnly`, `16` kap. 5.10, E9) přijde po ověření S2.
 - Ověření podpisu potvrzovací zprávy FS (I.CA) zatím chybí.
 - Ikona aplikace chybí; pro TestFlight je potřeba 1024×1024.
 - `iosApp` je převzatý z oficiální šablony JetBrains (Apache-2.0) a upravený: bundle `cz.ok3nko.pokladna`, Bluetooth oprávnění, bez Preview Content.

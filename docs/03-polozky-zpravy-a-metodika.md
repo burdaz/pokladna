@@ -541,7 +541,10 @@ Toto je nutné ověřit v textu zákona č. 180/2026 Sb. nebo v dalších materi
 - **API CA EET** umožňuje automatickou obnovu před koncem platnosti [P s.32].
 - Správa certifikátů (generování, zneplatnění, přehled žádostí) je dostupná z DIS+ [P s.31].
 - Hierarchie: Root CA (RSA 4096, 10 let) → SubCA (RSA 2048, 4 roky) → pokladní certifikát.
-  OID politiky: PROD `1.2.203.19122063.10.1.102.x.y`, PG `…10.4.102.x.y` [P s.45].
+  OID politiky: PROD `1.2.203.19122063.10.1.102.x.y`, PG podle skutečných certifikátů `…10.2.102.*`
+  (`02` kap. 2.2, 4.3; PG-CZ 3.1.5). **Rozpor:** snímek [P s.45] uvádí pro PG `…10.4.102.x.y`.
+  **[naše]** Aplikace v PG akceptuje oba tvary a prostředí certifikátu určuje primárně podle vydavatele
+  (`02` kap. 2.1, `16` kap. 5.10); produkční OID ověřit (`16` kap. 13 O8).
 - **SSL certifikát serveru:** komerční EV (DigiCert), **bez klientské TLS autentizace**. Kontrolovat atributy
   (CA, typ EV, doména) [P s.44].
 - **Cloud:** odesílání přes server poskytovatele je možné. Soukromý klíč však musí být chráněn (§ 14 ZoET)

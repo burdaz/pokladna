@@ -1,8 +1,10 @@
 # 12 – Plán vývoje
 
-Stav 11. 12. 2026. **Bez termínu:** do provozu se jde, až bude aplikace hotová a ověřená. Do té doby se neprodává. Kvalita a ověření mají přednost před rychlostí.
+Stav 12. 12. 2026. **Bez termínu:** do provozu se jde, až bude aplikace hotová a ověřená. Do té doby se neprodává. Kvalita a ověření mají přednost před rychlostí.
 
 Postup po fázích. Fáze se nepřeskakují: další stavíme až na ověřeném základu. Hotové položky odškrtávat (`[x]`) a doplnit datum nebo odkaz na commit.
+
+**Aktuálně:** fáze 1 čeká na S1–S5 na zařízeních. **Fáze 2 běží souběžně s výjimkou z brány fáze 1** (R21, R26 varianta B, schváleno 12. 12. 2026): PR 1, 2, 2b (`core`) a 3a–3c (`eet`: parser, API odesílání, transport) smí vzniknout před S1–S5. Ostatní PR z `16` kap. 2 až po S1–S5. Návrh modulu `core`: `16-navrh-modulu-core.md` (v3, schváleno 12. 12. 2026).
 
 ## Fáze 1 – Rozchodit a ověřit (obě platformy)
 
@@ -19,16 +21,19 @@ Postup po fázích. Fáze se nepřeskakují: další stavíme až na ověřeném
 - [ ] Totéž na **iPhonu**
 - [ ] Výsledky zapsat do `09` a `10` (tabulka tiskáren)
 
-**Brána:** pokud S1/S2 (legacy `.p12`) nebo S5 (BLE tisk z iPhonu) selže, nejdřív vyřešit, až pak fáze 2.
+**Brána:** pokud S1/S2 (legacy `.p12`) nebo S5 (BLE tisk z iPhonu) selže, nejdřív vyřešit, až pak fáze 2. Výjimka: PR 1, 2, 2b a 3a–3c (R21, R26 B, viz výše).
 
 ## Fáze 2 – Architektonické základy
 
 Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je je zavést:
 
-- [ ] Modul `core` (KMP, bez Compose) + SQLDelight 2.4.x (drivery `android-driver` / `native-driver`, JVM driver pro testy), první schéma `.sq`, `verifyMigrations` v CI
+- [ ] Modul `core` (KMP, bez Compose) + SQLDelight 2.4.x (drivery `android-driver` / `native-driver`, JVM driver pro testy), pragmy se zpětným čtením, `db_info`, CI `:core:jvmTest` + `:core:iosSimulatorArm64Test` – PR 1 `feat/core-modul` (`16` kap. 2, 3)
+- [ ] Jádro schématu v1 a otevření DB podle `16`: tabulky, triggery, `1.db`, `verifyMigrations` v CI, test `sqlite_master`, grep „žádné OR REPLACE“, testy invariantů – PR 2 `feat/core-schema-jadro` (`16` kap. 4)
+- [ ] Otevření DB: dostupnost, poškození (odložit, nikdy nemazat), `quick_check`, migrace se snímkem, `Chybi`, detekce klonu a restartu řady proti fake trezoru, obnova po pádu – PR 2b `feat/core-otevreni` (`16` kap. 3.5, 6.6.1)
+- [ ] Změny `eet` E1–E6 (výjimka R26 B): PR 3a `fix/eet-odpoved` (E1–E4 parser), 3b `refactor/eet-odesilani` (E5 `priprav`/`odesli` + úprava diagnostického spiku v `shared`), 3c `fix/eet-transport` (E6) (`16` kap. 10)
 - [ ] `shared`: MVVM (lifecycle-viewmodel), Koin, Navigation Compose, Compose resources (cs), vlastní téma Material 3
 - [ ] Kermit + rotační lokální log + export logu
-- [ ] Oddělení prostředí: `debug` = playground, `release` = produkce, skrytý vývojářský režim, pruh „TEST“ v UI
+- [ ] Oddělení prostředí: `debug` = playground, `release` = produkce, skrytý dočasný vývojářský režim (playground jen pro ověřovací zprávy, R22), pruh „TEST“ v UI; v datech samostatná DB pro každé prostředí (`16` kap. 7)
 - [ ] ktlint + detekt v CI, šablona PR, Conventional Commits
 
 - [ ] Verzování: SemVer v jednom místě v Gradle → `versionCode` a iOS verze
@@ -37,12 +42,14 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 
 ## Fáze 3 – Doménové jádro (s testy)
 
-- [ ] Datový model podle `06`, kap. 12.1 → schéma SQLDelight (tržba, položka, pokus o odeslání, vydaná účtenka, uzávěrka, číselná řada, nastavení)
-- [ ] Číselná řada `RRZNNNNNNN` (= `porad_cis` = VS), přidělení při zobrazení QR, evidence propadlých čísel
+- [ ] Certifikát v `eet`: E7 (striktní parser DER, otisky řetězce), E9 (alias jako parametr, opakovaný import, iOS `AfterFirstUnlockThisDeviceOnly`, přechodné chyby AndroidKeyStore), kontrola prostředí podle vydavatele (N-4), opakovaný import (N13) – PR 4 `feat/eet-certifikat` (`16` kap. 5.10, 10)
+- [ ] `PragueTime.rok` (E8) – s PR 5
+- [ ] Číselná řada `RRZNNNNNNN` (= `porad_cis` = VS, Z = 0 playground), kontrola věrohodnosti hodin, přidělení při zobrazení QR, QR rezervace, evidence propadlých čísel, `ProdejService`, audit – PR 5 `feat/core-prodej` (`16` kap. 6)
 - [ ] Tržba: vznik, uložení `<v4:Data>` (neměnné), storno jako záporná tržba s vazbou
-- [ ] Fronta EET – stavový automat z `01`, kap. 6: první pokus, opakování (nové UUID, `prvni_zaslani=false`), klasifikace chyb, backoff, lhůta 48 h (upozornění od 24 h, posílat i po 48 h)
-- [ ] Práce na pozadí: Android WorkManager + síťový callback; iOS při spuštění, v popředí a oportunisticky BGTaskScheduler
-- [ ] Hlídání času zařízení proti `dat_prij`
+- [ ] Fronta EET – stavový automat z `16` kap. 5 (zjednodušeně `01` kap. 6): první pokus, opakování (nové UUID, `prvni_zaslani=false`), klasifikace chyb, blokace, backoff, lhůta 48 h (upozornění od 24 h, posílat i po 48 h), `StavFronty` – PR 6 `feat/core-fronta`
+- [ ] Práce na pozadí: Android WorkManager + síťový callback; iOS při spuštění, v popředí a oportunisticky BGTaskScheduler; skutečný `ZarizeniTrezor` (Keychain / AndroidKeyStore), iOS ochrana souborů, sonda dostupnosti – PR 7 `feat/shared-pozadi`
+- [ ] Ochrana dat v aplikaci (`16` kap. 14): Android `dataExtractionRules` (vše vyloučit v `cloud-backup` i `device-transfer`), `networkSecurityConfig` bez cleartext, `allowBackup=false`; iOS ATS bez výjimek, bez sdílení souborů, DB v Application Support s `isExcludedFromBackup` a `CompleteUntilFirstUserAuthentication` – s PR 7
+- [ ] Hlídání času zařízení proti `dat_prij` – PR 8 `feat/core-cas`
 
 ## Fáze 4 – MVP (podle `06`, kap. 4.1 a 5)
 
@@ -55,18 +62,19 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [ ] Historie, detail, storno (PIN)
 - [ ] Účtenka na žádost: model, renderer rastr (tisk BLE) + PDF (sdílení/e-mail) + zobrazení na displeji, výchozí popis sortimentu, kopie
 - [ ] Uzávěrka
-- [ ] Roční připomenutí exportu, ruční mazání starých let jen po exportu
-- [ ] Export CSV (UTF-8 BOM, `;`), záloha a obnova (nešifrovaná, verzovaný formát, bez klíče)
+- [ ] Schéma v1 doplnit o `predvolba`, `vydana_uctenka`, `uzaverka` (v1 zatím nezmrazená, R12; `16` kap. 4.4)
+- [ ] Roční připomenutí exportu, ruční mazání jen potvrzených tržeb z let před aktuálním, po exportu a potvrzení v UI
+- [ ] Export CSV (UTF-8 BOM, `;`, neutralizace vzorců `=`, `+`, `-`, `@`), záloha a obnova (nešifrovaná s rozšířeným upozorněním, verzovaný formát, bez klíče; obnova jako nedůvěryhodný vstup podle `16` kap. 6.6.2)
 - [ ] Nastavení: mezní doba odezvy, tiskárna, texty účtenky, PIN, prostředí
 
 ## Fáze 5 – Zabezpečení a odolnost
 
-- [ ] iOS: trvalé uložení klíče do Keychain (`WhenUnlockedThisDeviceOnly`)
-- [ ] Ověření podpisu potvrzovacích zpráv FS (certifikát GFŘ / I.CA)
+- [ ] iOS: trvalé uložení klíče do Keychain (`AfterFirstUnlockThisDeviceOnly`; kód v PR 4, E9) – ověřit na zařízení (`09` S8)
+- [ ] Ověření podpisu potvrzovacích zpráv FS (certifikát GFŘ / I.CA), `podpis_overen` (`16` kap. 13 O7) – samostatné issue
 - [ ] Automatická obnova pokladního certifikátu přes API CA EET (`02`, kap. 3), upozornění na expiraci
 - [ ] Čitelnost venku (kontrast, velikosti), ovládání jednou rukou
 - [ ] Odolnost: pád aplikace, restart, vybitá baterie, výpadek sítě uprostřed odeslání (duplicitní doručení)
-- [ ] Dotaz na FS k rozporům (`00`, Rozpory a nejasnosti)
+- [ ] Dotaz na FS k rozporům (`00`, Rozpory a nejasnosti; `16` kap. 15)
 
 ## Fáze 6 – Pilot a provoz
 

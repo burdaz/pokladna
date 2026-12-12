@@ -74,6 +74,10 @@ python3 -m venv .venv
 ./gradlew :eet:iosSimulatorArm64Test         # totéž na iOS simulátoru
 ./gradlew :eet:allTests                      # všechny platformy
 EET_PLAYGROUND=1 ./gradlew :eet:jvmTest --tests '*PlaygroundIT*'   # reálně na playground, jen z ČR
+# modul core (od PR 1/2 podle 16 kap. 2 a 8; přesné názvy úloh doplnit po zavedení modulu)
+./gradlew :core:jvmTest                      # doména a DB testy na JVM (JdbcSqliteDriver)
+./gradlew :core:iosSimulatorArm64Test        # smoke test DB na iOS simulátoru
+./gradlew :core:verifySqlDelightMigration    # ověření migrací .sqm proti 1.db (název úlohy ověřit)
 ./gradlew :androidApp:assembleDebug          # sestavení Android aplikace (jako CI)
 ./gradlew :androidApp:installDebug           # instalace na připojený telefon / emulátor
 open iosApp/iosApp.xcodeproj                 # iOS: Team v Signing nebo TEAM_ID v iosApp/Configuration/Config.xcconfig

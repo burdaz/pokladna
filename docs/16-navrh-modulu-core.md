@@ -1158,14 +1158,16 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 2. **O2** Výchozí `id_pokl`: `MOBIL1`, nebo `MOBIL{Z}`?
 3. **O3** HTTP/1.1 na iOS (Darwin to vynutit neumí). Ověřit ALPN proti playgroundu, dotaz na FS.
 4. **O4** iOS `fullfsync`: změřit a rozhodnout.
-5. **O5** OID politiky playgroundu (`02` 10.2 vs. `03` 10.4): **vyřešeno N-4** (vydavatel primárně, obě OID akceptována v PG). `03` je stále potřeba opravit (kap. 14).
-6. **O6** `06` kap. 6 má Z 1–9, playground ale používá Z = 0: upravit `06`.
+5. **O5** OID politiky playgroundu (`02` 10.2 vs. `03` 10.4): **vyřešeno N-4** (vydavatel primárně, obě OID akceptována v PG). `03` kap. 4.2 opraveno 12. 12. 2026.
+6. **O6** `06` kap. 6 má Z 1–9, playground ale používá Z = 0: **vyřešeno**, `06` upraveno 12. 12. 2026.
 7. **O7** `podpis_overen` ve v1 (návrh), nebo migrací s fází 5?
 8. **O8** OID politiky skutečného produkčního pokladního certifikátu: ověřit v S-testech a fázi 6 (DIS+), do té doby varování + potvrzení (N-4).
 
 ---
 
 ## 14. Dopady na ostatní dokumenty (pro dokumentaristu, po schválení)
+
+**Stav 12. 12. 2026:** dokumenty (`CLAUDE.md`, `docs/00`–`17`, `PRIVACY.md`) promítnuty ve větvi `docs/core-kap14`. Poslední tři řádky (manifest, `Info.plist`, `P12Loader`) jsou kód: zařazeny do `12` fáze 3 (PR 4 a PR 7).
 
 | Soubor | Co změnit |
 |---|---|

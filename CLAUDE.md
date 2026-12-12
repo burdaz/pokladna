@@ -14,6 +14,7 @@ Open-source pokladna pro stánkaře (**Android + iPhone**) s EET 2.0 (ČR, ostr�
 - `09` ověřovací prototypy · `10` tiskárny (PT-210, GATT UUID, výsledky tisku)
 - `11` vývojové prostředí, **všechny příkazy**, Python/venv · `12` plán a checklist · `13` ADR – 25 základních rozhodnutí
 - `14` nastavení GitHubu, gitu, Claude Code, hosting a CI · `15` řízení agentů, postup úkolu, zásady úspory
+- `16` **návrh modulu `core`** (schéma, fronta EET, blokace, číselná řada, prostředí, obnova DB; R1–R26) – zdroj pro `core` a technické detaily
 - `docs/zdroje/` oficiální podklady FS + testovací `.p12` s heslem – **v `.gitignore`, nikdy do gitu** (část TLP:AMBER)
 - `tools/eet-verify/` nezávislé ověření c14n, podpisu, SHA-256 a času proti referencím (Python, lxml, cryptography)
 
@@ -21,7 +22,7 @@ Open-source pokladna pro stánkaře (**Android + iPhone**) s EET 2.0 (ČR, ostr�
 | Modul | Typ | Obsah |
 |---|---|---|
 | `eet` | KMP (android, iosArm64, iosSimulatorArm64, jvm) | model (haléře, epoch s), `PragueTime`, `EetFormat`, `EetXml` (kanonická serializace), `Sha256` (čistý Kotlin), `MiniXml` + `EetResponseParser`, `EetClient` (Ktor), `P12Loader` expect/actual, `FsVzory` (golden data) |
-| `core` | KMP bez Compose (fáze 2) | doména a data: SQLDelight, fronta EET, číselná řada, model účtenky |
+| `core` | KMP bez Compose (fáze 2) | doména a data podle `docs/16`: SQLDelight (DB pro každé prostředí), fronta EET, číselná řada, model účtenky |
 | `shared` | KMP + Compose MP, iOS framework `Shared` | `App()` (zatím diagnostika), `printing/EscPos`, `printing/BlePrinter` (Kable) |
 | `androidApp` / `iosApp` | aplikace `cz.ok3nko.pokladna` | `MainActivity`, BLE oprávnění / Xcode (šablona JetBrains), SwiftUI obal, `Info.plist`, `Config.xcconfig` (TEAM_ID) |
 
@@ -39,7 +40,7 @@ Open-source pokladna pro stánkaře (**Android + iPhone**) s EET 2.0 (ČR, ostr�
 - Tržby bez omezení + roční export; záloha nešifrovaná (bez klíče), verzovaný formát.
 - Stack: Kotlin 2.4.10, Gradle 9.6.1, AGP 9.1.1, CMP 1.11.1, Ktor 3.5.1, Kable 0.46.0, FileKit 0.15.0 (`gradle/libs.versions.toml`).
 - V `eet/commonMain` žádné JVM API (`java.*`, `javax.*`, JVM-only funkce stdlib) ani BigDecimal; částky v haléřích (`Long`), čas v sekundách od epochy.
-- Klíč certifikátu jen v AndroidKeyStore / iOS Keychain (Secure Enclave RSA neumí); DB bez SQLCipher; `allowBackup=false`.
+- Klíč certifikátu jen v AndroidKeyStore / iOS Keychain `AfterFirstUnlockThisDeviceOnly` (Secure Enclave RSA neumí); DB bez SQLCipher; `allowBackup=false`.
 - **Neplátce DPH** (žádné DPH v modelu); účtenka jen na žádost (zákon o ochraně spotřebitele § 16).
 - Číslo účtenky = `porad_cis` = VS v QR: 10 číslic `RRZNNNNNNN`, přidělí se při zobrazení QR. QR platba: tržba vzniká ručním „Zaplaceno“; ověření v bance v1 není (později Air Bank přes notifikace, jen Android).
 - Tisk **BLE + ESC/POS**, účtenka rastrem (diakritika); iPhone neumí SPP bez MFi; BLE paket výchozí 20 B (větší jen po ověření tiskárny). E-mail v1 = sdílení PDF.
@@ -48,8 +49,8 @@ Open-source pokladna pro stánkaře (**Android + iPhone**) s EET 2.0 (ČR, ostr�
 - `<soap:Body>` a `<ds:SignedInfo>` **přímo v kanonickém tvaru exc-c14n** (`EetXml`); změna šablon musí projít `GoldenTest`, `SignatureJvmTest` a `verify_template.py`.
 - Podepisuje se jen Body; žádný Timestamp ani WS-Addressing; zpráva nejvýš 12 kB.
 - `<v4:Data>` se serializuje jednou, uloží k tržbě a při opakování se **nemění**. Opakování = nové `uuid_zpravy`, nový `dat_odesl`, `prvni_zaslani=false`.
-- Mezní doba odezvy ≥ 2 s (§ 19 ZoET); doslat bezodkladně po obnovení spojení, nejpozději do 48 h, a pokračovat i po 48 h.
-- Chyby −1 a 8 → opakovat později; 2, 3, 4, 6, 7 a SOAP Fault → odmítnuto, zásah; varování nebrání přijetí.
+- Mezní doba odezvy ≥ 2 s (§ 19 ZoET); doslat bezodkladně po obnovení spojení, nejpozději do 48 h, a pokračovat i po 48 h; upozornění na tržbu bez POK od 24 h (R7).
+- Chyby −1, 8 a SOAP Fault `Server`/`Receiver` → opakovat později; 2, 3, 6, 7 a Fault `Client`/`Sender` → odmítnuto, zásah (R20); kód 4 → tržba čeká, odesílání blokované do změny certifikátu (R17); varování nebrání přijetí.
 - Podepisovat až při odeslání (certifikát platný v okamžiku zpracování na serveru).
 - Playground nepřijímá spojení z cloudových CI → integrační testy jen lokálně.
 
