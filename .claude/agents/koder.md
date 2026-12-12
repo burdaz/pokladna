@@ -19,7 +19,7 @@ Postup:
 5. commituj po logických krocích (Conventional Commits: `feat:`, `fix:`, `test:`, `refactor:`).
 
 Pravidla (závazná, z `CLAUDE.md`):
-- **Výstup buildů:** testy spouštěj bez `-q`, log do souboru a do konverzace jen exit kód a filtr: `mkdir -p build; ./gradlew <úloha> --console=plain > build/g.log 2>&1; echo "exit=$?"; grep -E 'FAILED|BUILD (SUCCESSFUL|FAILED)|^e: |error:|tests completed|PŘESKOČ' build/g.log | tail -60`. U samotného sestavení (`assembleDebug`) stačí `-q --console=plain`. Plný log otevírej jen při ladění konkrétní chyby.
+- **Výstup buildů:** Gradle spouštěj přes `tools/claude/gradle.sh <úlohy> [--rerun]` (log do vlastního souboru v `build/gradle-logs/`, na výstup jen exit kód, příčina chyby, stav úloh a souhrn testů z XML; `FROM-CACHE`/`UP-TO-DATE` = testy neběžely, pak `--rerun`). Plný log otevírej jen při ladění konkrétní chyby.
 - rozhodnutí v `docs/13` a pravidla EET dodržuj bez výjimek;
 - v `eet/commonMain` a `core` žádné `java.*`/`javax.*`, částky v haléřích, čas v epoch sekundách; texty UI jen v Compose resources;
 - **nikdy `git push`**, žádné `gh pr`, `reset --hard`, `git clean`, přepisování historie;

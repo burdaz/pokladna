@@ -55,14 +55,13 @@ Open-source pokladna pro stánkaře (**Android + iPhone**) s EET 2.0 (ČR, ostr�
 
 ## Příkazy (všechny a jednorázové nastavení: `docs/11`)
 ```bash
-mkdir -p build; ./gradlew :eet:jvmTest --console=plain > build/g.log 2>&1; echo "exit=$?"; grep -E 'FAILED|BUILD (SUCCESSFUL|FAILED)|^e: |error:|tests completed|PŘESKOČ' build/g.log | tail -60
-# totéž pro :eet:iosSimulatorArm64Test, :androidApp:assembleDebug
+tools/claude/gradle.sh :eet:jvmTest                      # i :eet:iosSimulatorArm64Test, :androidApp:assembleDebug; --rerun
 EET_PLAYGROUND=1 ./gradlew :eet:jvmTest --tests '*PlaygroundIT*'     # reálný playground, jen z ČR
 python3 -m venv .venv && .venv/bin/pip install -r tools/eet-verify/requirements.txt   # chybí-li .venv (i ve worktree)
 .venv/bin/python tools/eet-verify/verify_template.py docs/zdroje/oficialni eet/src/commonMain/kotlin/cz/ok3nko/eet/xml/EetXml.kt
 .venv/bin/python tools/eet-verify/verify_fs_samples.py docs/zdroje/oficialni
 ```
-- **Výstup buildů:** do konverzace jen exit kód, chyby a souhrn testů (viz vzor); plné logy jen při ladění konkrétní chyby.
+- **Výstup buildů:** Gradle přes `tools/claude/gradle.sh` – do konverzace jen exit kód, příčina chyby, stav úloh a souhrn testů (`FROM-CACHE`/`UP-TO-DATE` = testy neběžely → `--rerun`); plný log (`build/gradle-logs/`) jen při ladění konkrétní chyby.
 - **Python jen přes `.venv` v kořeni:** `.venv/bin/python …`, `.venv/bin/pip install -r …`; nikdy do systémového Pythonu ani `--break-system-packages`.
 
 ## Agenti a úspora (podrobně `docs/15`)

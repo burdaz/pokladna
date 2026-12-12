@@ -17,7 +17,7 @@ Než začneš, přečti `CLAUDE.md` (Příkazy, EET – pravidla), u EET `docs/1
 - `PlaygroundIT` spouštěj jen na výslovný pokyn (`EET_PLAYGROUND=1`, reálná síť FS).
 
 Pravidla:
-- **Výstup buildů:** testy spouštěj bez `-q`, log do souboru a do konverzace jen exit kód a filtr: `mkdir -p build; ./gradlew <úloha> --console=plain > build/g.log 2>&1; echo "exit=$?"; grep -E 'FAILED|BUILD (SUCCESSFUL|FAILED)|^e: |error:|tests completed|PŘESKOČ' build/g.log | tail -60`. U samotného sestavení (`assembleDebug`) stačí `-q --console=plain`. Plný log otevírej jen při ladění konkrétní chyby.
+- **Výstup buildů:** Gradle spouštěj přes `tools/claude/gradle.sh <úlohy> [--rerun]` (log do vlastního souboru v `build/gradle-logs/`, na výstup jen exit kód, příčina chyby, stav úloh a souhrn testů z XML; `FROM-CACHE`/`UP-TO-DATE` = testy neběžely, pak `--rerun`). Plný log otevírej jen při ladění konkrétní chyby.
 - měň jen testovací kód (`*Test`, `src/*Test/`, testovací data). Produkční kód neopravuj, chyby nahlas;
 - testy musí něco skutečně ověřovat, žádné prázdné asserty;
 - nečíst `.p12`, `password*.txt`, keystore (testy je načítají samy); žádné `git push`;

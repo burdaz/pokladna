@@ -83,16 +83,22 @@ open iosApp/iosApp.xcodeproj                 # iOS: Team v Signing nebo TEAM_ID 
 
 ### Výstup buildů (Claude Code a agenti)
 
-Do konverzace jen exit kód, chyby a souhrn testů. Testy **bez `-q`** (s `-q` Gradle u selhaného testu nevypíše název ani assert a úspěšný běh nejde odlišit od přeskočeného), log do souboru, exit kód zvlášť (`| tail` by ho zamaskoval):
+Do konverzace jen exit kód, příčina chyby, stav úloh a souhrn testů. Gradle se spouští přes skript:
 
 ```bash
-./gradlew <úloha> --console=plain > build/g.log 2>&1; echo "exit=$?"; grep -E 'FAILED|BUILD (SUCCESSFUL|FAILED)|^e: |error:|tests completed|PŘESKOČ' build/g.log | tail -60
+tools/claude/gradle.sh :eet:jvmTest                       # jedna nebo více úloh
+tools/claude/gradle.sh :eet:jvmTest :eet:iosSimulatorArm64Test --rerun
+tools/claude/gradle.sh :androidApp:assembleDebug
 ```
 
-- V čistém klonu nebo novém worktree adresář `build/` ještě nemusí existovat a přesměrování by selhalo dřív, než Gradle začne: nejdřív `mkdir -p build`.
-- Platí pro `:eet:jvmTest`, `:eet:iosSimulatorArm64Test`, `:eet:allTests` i `PlaygroundIT`.
-- U samotného sestavení (`:androidApp:assembleDebug`) stačí `./gradlew -q --console=plain <úloha>` – exit kód a chyby kompilace.
-- Plný log (`build/g.log`, HTML reporty v `*/build/reports/tests/`) otevírat jen při ladění konkrétní chyby.
+Skript (`tools/claude/gradle.sh`):
+- pouští Gradle **bez `-q`** (s `-q` Gradle u selhaného testu nevypíše název ani assert) a plný log ukládá do vlastního souboru `build/gradle-logs/g-XXXXXX` – souběžné běhy agentů si ho nepřepisují;
+- vrací a vypíše exit kód Gradlu (roura přes `tail` by ho zamaskovala);
+- vypíše příčinu chyby (`* What went wrong` s kontextem), chyby kompilace a selhané testy;
+- vypíše stav testovacích úloh – **`FROM-CACHE` nebo `UP-TO-DATE` znamená, že testy tímto během neběžely**; pro nový běh `--rerun`;
+- sečte výsledky z JUnit XML vzniklých tímto během (testy, přeskočeno, selhalo, chyby), vypíše testy, které se samy přeskočily výpisem „PŘESKOČENO“ (projdou, ale nic neověří), a řádky „OVĚŘENO …“.
+
+Plný log a HTML reporty (`*/build/reports/tests/`) otevírat jen při ladění konkrétní chyby. Bez skriptu (ručně) stačí `./gradlew <úloha>`.
 
 ### Ověřovací skripty (Python)
 

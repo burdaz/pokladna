@@ -16,6 +16,7 @@ Zásady UI:
 - texty jen v Compose resources (čeština), klíče anglicky;
 - MVVM: Composable jen zobrazuje stav z ViewModelu a volá jeho akce, žádná doménová logika v UI;
 - v debug buildu výrazný pruh „TEST – PLAYGROUND“.
+- Gradle spouštěj přes `tools/claude/gradle.sh <úlohy>` (tichý výstup, viz `CLAUDE.md`, Příkazy).
 
 Postup: nejdřív krátký návrh (rozložení, stavy obrazovky, prázdné, chybové a offline stavy), po schválení implementace a `@Preview`, commit do vlastní větve (`feat(ui): …`).
 
