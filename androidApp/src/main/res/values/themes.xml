@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Okno před první kompozicí; v tmavém režimu values-night (bez bílého bliknutí) -->
+    <style name="Theme.Pokladna" parent="@android:style/Theme.Material.Light.NoActionBar" />
+</resources>

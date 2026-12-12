@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna
 
 import android.Manifest
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -20,6 +21,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) permissionRequest.launch(requiredPermissions)
+        // Navigation Compose zpracuje intent Activity jako deep link (i explicitní extras
+        // android-support-nav:*, exported Activity) → aplikace se vždy otevře na startovní trase.
+        setIntent(Intent(Intent.ACTION_MAIN))
         setContent { App() }
     }
 }
