@@ -5,6 +5,7 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.content.OutgoingContent
+import platform.Foundation.NSURLAuthenticationMethodClientCertificate
 import platform.Foundation.NSURLAuthenticationMethodServerTrust
 import platform.Foundation.NSURLRequestReloadIgnoringLocalCacheData
 import platform.Foundation.NSURLSessionAuthChallengeCancelAuthenticationChallenge
@@ -38,25 +39,31 @@ internal fun NSURLSessionConfiguration.eetDarwin() {
  * Rozhodnutí o výzvě autentizace NSURLSession (docs/19 kap. 3.3, invariant „transport neopakuje POST“,
  * docs/17 kap. 2).
  *
- * - `NSURLAuthenticationMethodServerTrust` → `PerformDefaultHandling`: systémové ověření řetězce a jména
- *   serveru beze změny (žádný pinning, žádné vlastní vyhodnocení `SecTrust`, nic se nepovoluje navíc).
- * - Cokoli jiného (HTTP Basic/Digest/NTLM/Negotiate, ClientCertificate, …) → `CancelAuthenticationChallenge`:
- *   task skončí chybou `NSURLErrorCancelled` (-999, `DarwinHttpRequestException`), 3b z ní udělá
- *   `Nedoruceno(SIT)`.
+ * - Výzvy vrstvy TLS → `PerformDefaultHandling`. Přicházejí při navazování spojení, kdy POST ještě
+ *   neodešel, takže nemohou vést k jeho opakování:
+ *   - `NSURLAuthenticationMethodServerTrust`: systémové ověření řetězce a jména serveru beze změny
+ *     (žádný pinning, žádné vlastní vyhodnocení `SecTrust`, nic se nepovoluje navíc);
+ *   - `NSURLAuthenticationMethodClientCertificate` (server žádá klientský certifikát TLS): pokračuje se
+ *     bez něj (EET klientský certifikát TLS nepoužívá, zpráva je podepsaná v XML), validace serveru
+ *     se tím nemění. Zrušení by spojení zbytečně shodilo (rozhodnutí autora, review PR 3c).
+ * - Výzvy vrstvy HTTP (Basic, Digest, NTLM, Negotiate, HTMLForm, Default), neznámé metody a `null`
+ *   → `CancelAuthenticationChallenge`: task skončí chybou `NSURLErrorCancelled` (-999,
+ *   `DarwinHttpRequestException`), 3b z ní udělá `Nedoruceno(SIT)`.
  *
- * Důvod: při `PerformDefaultHandling` (Ktor bez `handleChallenge`) CFNetwork na 401 s výzvou `Basic`,
- * `Digest` nebo `Negotiate` pošle **stejný podepsaný POST podruhé** (nové spojení, bez `Authorization`)
- * a teprve pak vrátí 401. Nepomůže `URLCredentialStorage = null` ani `RejectProtectionSpace`.
- * Server EET autentizaci HTTP nepoužívá, takže zrušení nic legitimního nerozbije.
+ * Důvod zrušení HTTP výzev: při `PerformDefaultHandling` (Ktor bez `handleChallenge`) CFNetwork na 401
+ * s výzvou `Basic`, `Digest` nebo `Negotiate` pošle **stejný podepsaný POST podruhé** (nové spojení,
+ * bez `Authorization`) a teprve pak vrátí 401. Nepomůže `URLCredentialStorage = null` ani
+ * `RejectProtectionSpace`. Server EET autentizaci HTTP nepoužívá, takže zrušení nic legitimního nerozbije.
  *
  * Omezení: na samotnou výzvu `Negotiate` CFNetwork POST zopakuje **bez konzultace delegáta** – sem se
  * nedostane (test `znamaChyba401NegotiatePosilaPostDvakrat`, otevřená otázka PR 3c).
  */
 internal fun rozhodniVyzvu(metoda: String?): NSURLSessionAuthChallengeDisposition =
-    if (metoda == NSURLAuthenticationMethodServerTrust) {
-        NSURLSessionAuthChallengePerformDefaultHandling
-    } else {
-        NSURLSessionAuthChallengeCancelAuthenticationChallenge
+    when (metoda) {
+        NSURLAuthenticationMethodServerTrust,
+        NSURLAuthenticationMethodClientCertificate,
+        -> NSURLSessionAuthChallengePerformDefaultHandling
+        else -> NSURLSessionAuthChallengeCancelAuthenticationChallenge
     }
 
 /**
