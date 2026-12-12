@@ -47,7 +47,7 @@ Autor pracuje s **jednou řídicí session** a vstupuje jen ve **třech bodech**
    > „Fáze 2: zaveď modul `core` se SQLDelight. Postupuj podle `docs/15`. Před implementací mi ukaž návrh.“
 3. **Bod 1 – schválení návrhu:** řídicí session předloží návrh `architekta` s posudkem `oponenta` a `bezpecaka` (varianty, doporučení, nálezy) a **počká na rozhodnutí autora**. Nálezy [BLOKUJE] a [KRITICKÉ] musí být vyřešené před implementací.
 4. **Realizace bez autora:** `koder` (worktree) → `tester` + `kontrolor-eet` → `oponent` + `bezpecak` nad diffem → `dokumentarista`. Autor sleduje `/tasks`. Řídicí session se ptá jen při rozporu s `docs/13` (varianty + doporučení), nikdy nerozhoduje sama.
-5. **Bod 2 – převzetí:** řídicí session vrátí shrnutí: větev, commity, výsledky testů, nálezy a jejich řešení, co ověřit na zařízení. Autor projde `git log` a `git diff main...<větev>`, případně vyzkouší na telefonu.
+5. **Bod 2 – převzetí:** řídicí session vrátí shrnutí: větev, commity, výsledky testů, co ověřit na zařízení a **sekci „Agenti“** (kdo byl použit, závěry a jejich řešení, u vynechaných `oponent`/`bezpecak`/`kontrolor-eet` důvod). Když sekce chybí nebo vynechání není zdůvodněné, autor úkol vrátí. Autor projde `git log` a `git diff main...<větev>`, případně vyzkouší na telefonu.
 6. **Bod 3 – push a PR (jen autor):** `git push -u origin <větev>`, PR, po zeleném CI squash merge.
 
 ### Rozsah postupu podle typu úkolu
@@ -83,6 +83,8 @@ Autor pracuje s **jednou řídicí session** a vstupuje jen ve **třech bodech**
 | skriptované spuštění | `claude -p "…" --output-format json` |
 
 ## Pravidla a úskalí
+
+- **Spolehlivost delegace:** agenti se volají podle svého `description`. `oponent`, `bezpecak` a `kontrolor-eet` mají v popisu „Použij PROAKTIVNĚ“. Model je přesto může vynechat, proto je povinná sekce „Agenti“ ve shrnutí. Pro jistotu je lze v zadání jmenovat přímo.
 
 - **`.worktreeinclude`** kopíruje do nových worktree `docs/zdroje/` a `local.properties`, aby v nich fungovaly testy s testovacím `.p12`. Vše zůstává na tomto Macu.
 - **`.venv` se nekopíruje.** Ve worktree ho vytvořit znovu (`python3 -m venv .venv && .venv/bin/pip install -r tools/eet-verify/requirements.txt`).

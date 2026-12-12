@@ -126,7 +126,8 @@ Podrobně `docs/15-rizeni-agentu.md`. Stručně:
   - povoleno: `git status/diff/log/show/branch/switch/add/commit`;
   - zakázáno: `git push` (jakkoli, i `-C`, `--force`), `gh pr create/merge`, `gh release`, `gh repo edit`, `git reset --hard`, `git clean`, přepisování historie (`rebase`/`commit --amend` už pushnutých commitů, `filter-branch`).
 - Práce ve větvích (`feat/…`, `fix/…`, `docs/…`), nikdy commit přímo do `main`. Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`). Merge do `main` = squash přes PR se zeleným CI.
-- Po dokončení práce shrnout: větev, commity, co otestovat; autor pak `git push -u origin <větev>` a založí PR.
+- Po dokončení práce shrnout: větev, commity, výsledky testů, co otestovat; autor pak `git push -u origin <větev>` a založí PR.
+- **Shrnutí úkolu musí obsahovat sekci „Agenti“**: kteří agenti byli použiti, jejich hlavní závěry/nálezy a jak byly vyřešeny. U každého agenta, který měl být podle `docs/15` použit (zejména `oponent`, `bezpecak`, `kontrolor-eet`) a nebyl, uvést důvod vynechání. Bez této sekce není úkol hotový.
 - **Nikdy necommitovat** `docs/zdroje/`, `*.p12`, keystore, hesla, `local.properties`. Hlídá to pre-commit hook (`tools/git-hooks/pre-commit`).
 - Nečíst soubory s tajemstvími (`.p12`, `password*.txt`, keystore) – testy je používají přes Gradle, obsah nepatří do konverzace.
 - Nastavení Claude Code pro projekt: `.claude/settings.json` (obsah v `docs/14-nastaveni-repozitare.md`); osobní `.claude/settings.local.json` je v `.gitignore`.
