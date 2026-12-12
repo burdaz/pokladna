@@ -1,6 +1,6 @@
 # 14 – Nastavení repozitáře, gitu a Claude Code
 
-Stav 11. 12. 2026. Repozitář `github.com/burdaz/pokladna` je veřejný. Rozhodnutí v `13`, body 13 a 15–19.
+Stav 12. 12. 2026. Repozitář `github.com/burdaz/pokladna` je veřejný. Rozhodnutí v `13`, body 13 a 15–19.
 
 ## 1. Claude Code – `.claude/settings.json` (vytvořit ručně)
 
@@ -133,3 +133,12 @@ Identita: `burdaz@users.noreply.github.com` (stejná jako v prvním commitu).
 2. Shrne větev, commity a co otestovat.
 3. Autor zkontroluje (`git log`, `git diff main…`), pak `git push -u origin <větev>` a založí PR.
 4. Po zeleném CI squash merge do `main`. Větev se smaže automaticky.
+
+## 5. Hosting a CI
+
+- **Hosting:** GitHub `burdaz/pokladna`, veřejný repozitář (rozhodnutí `13`, bod 15). Push, PR a merge dělá jen autor.
+- **CI:** `.github/workflows/ci.yml`, dva joby (jejich názvy jsou povinné status checks v rulesetu, kap. 3):
+  - `jvm-android` na Ubuntu: `:eet:jvmTest`, `:androidApp:assembleDebug`;
+  - `ios` na macOS: `:eet:iosSimulatorArm64Test`, framework `Shared` pro simulátor, Xcode build pro simulátor bez podpisu.
+- **Playground z CI nejde:** nepřijímá spojení z cloudových CI. `PlaygroundIT` se v CI přeskočí (chybí `EET_PLAYGROUND=1`), pouští se lokálně (`11`, Příkazy).
+- **Renovate:** `.github/renovate.json5` (rozhodnutí `13`, bod 17), GitHub App nainstalovaná jen pro tento repozitář (kap. 3).

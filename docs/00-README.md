@@ -19,11 +19,12 @@ Stav podkladů: **7. 12. 2026**. Ostrý provoz EET 2.0 začíná **1. 1. 2027**.
 | `08-volba-technologie.md` | **ADR: Kotlin Multiplatform + Compose Multiplatform** (Android + iOS), omezení iOS, stack a verze |
 | `09-overovaci-prototypy.md` | ověřovací prototypy: legacy `.p12` + podpis na Androidu/iOS, playground, BLE tisk; postup testů na Macu |
 | `10-vyber-tiskarny.md` | výběr testovací 58mm BLE ESC/POS tiskárny (doporučeno GOOJPRT PT-210), čemu se vyhnout, GATT UUID, tabulka výsledků |
-| `11-vyvojove-prostredi.md` | vývojové prostředí na macOS: Android Studio, SDK 37, JDK, Gradle, telefon, iOS, Python venv |
+| `11-vyvojove-prostredi.md` | vývojové prostředí na macOS: Android Studio, SDK 37, JDK, Gradle, telefon, iOS, Python venv; **všechny příkazy** (testy, výstup buildů, ověřovací skripty) |
 | `12-plan-vyvoje.md` | **plán vývoje** po fázích (ověření → základy → doménové jádro → MVP → zabezpečení → pilot), checklist |
 | `13-zakladni-rozhodnuti.md` | **ADR – 25 základních rozhodnutí** (podpis, distribuce, prostředí, moduly, architektura UI, DI, navigace, texty, vzhled, logy, migrace, kvalita kódu, verzování) |
-| `14-nastaveni-repozitare.md` | nastavení Claude Code (`.claude/settings.json`), gitu a GitHubu – checklist, pracovní postup commit/push |
-| `15-rizeni-agentu.md` | řízení sessions a agentů Claude Code: role (architekt, oponent, koder, tester, kontrolor-eet, dokumentarista, badatel, designer), postup úkolu, worktree |
+| `14-nastaveni-repozitare.md` | nastavení Claude Code (`.claude/settings.json`), gitu a GitHubu – checklist, pracovní postup commit/push, hosting a CI |
+| `15-rizeni-agentu.md` | řízení sessions a agentů Claude Code: role a modely agentů (architekt, oponent, bezpecak, koder, tester, kontrolor-eet, dokumentarista, badatel, designer), postup úkolu, worktree, zásady úspory |
+| `17-eet-tahak.md` | **tahák pravidel EET**: rejstřík (položky, podpis, fronta, chyby, prostředí, storno, QR) s odkazem na kapitolu v `01`–`04` u každého bodu |
 | `zdroje/oficialni/eet.gov.cz/` | originály z eet.gov.cz (PDF, XSD, WSDL, vzorové zprávy, CA certifikáty, testovací .p12) |
 | `zdroje/oficialni/txt/` | textové převody PDF (pdftotext), vhodné pro grep |
 | `zdroje/oficialni/rozbalene/` | rozbalené `caeetapi_jwt.yml` (OpenAPI CA EET) a testovací certifikáty pro playground |
@@ -50,8 +51,8 @@ Stav podkladů: **7. 12. 2026**. Ostrý provoz EET 2.0 začíná **1. 1. 2027**.
 | # | Rozpor | Kde | Pracovní řešení |
 |---|---|---|---|
 | 1 | Opakované zaslání: stejné, nebo nové UUID? | seminář s. 53 vs. s. 57 + metodika s. 5, 33 + rozhraní 3.3.3.1 | **nové UUID** (rozhraní i metodika jsou výslovné) |
-| 2 | Min. datum tržby v produkci: „1. 1. 2027 20:00“ vs. „1. 1. 2027 0:00“ | seminář s. 43 vs. přístupové informace pro produkci v1.2 (11. 11. 2026) | 0:00 podle novějšího dokumentu. Kontrola je navíc jen propustná. |
-| 3 | Co s tržbou odmítnutou kritickou chybou (3, 4, 6, 7): platí pro ni 48 h? | zákon to neřeší | opravit a doslat co nejdřív, v UI eskalovat |
+| 2 | Min. datum tržby: produkce „1. 1. 2027 20:00“ vs. „1. 1. 2027 0:00“, playground „1. 7. 2026 20:00“ vs. „1. 7. 2026 00:00“ | seminář s. 43 vs. přístupové informace pro produkci v1.2 (11. 11. 2026) a pro playground (kap. 4.1) | 0:00 podle přístupových informací (novější, provozní dokument). Kontrola je navíc jen propustná (varování 5). |
+| 3 | Co s tržbou odmítnutou kritickou chybou (2, 3, 4, 6, 7; kód 2 podle ROZH 3.5.4, místo něj může přijít i SOAP Fault nebo žádná odpověď): platí pro ni 48 h? | zákon to neřeší | opravit a doslat co nejdřív, v UI eskalovat |
 | 4 | JWT payload pro obnovu certifikátu: YAML vs. PDF | `caeetapi_jwt.yml` vs. `CAEET_postupy_zadost_certifikat_v2.pdf` | viz 02, kap. 6 |
 | 5 | Jak testovat obnovu certifikátu (CA na playgroundu neběží; `ca.test` a `ca.zkus` bez popisu) | 02 | dotaz na epodpora@fs.gov.cz |
 | 6 | Otevře Android legacy `.p12` (RC2-40 / 3DES)? | 02 | ověřit prototypem na API 26+ |

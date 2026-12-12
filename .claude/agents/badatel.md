@@ -2,7 +2,7 @@
 name: badatel
 description: Rešerše na webu a v dokumentaci – aktuální verze a API knihoven (KMP, Ktor, SQLDelight, Kable…), dokumentace FS k EET, legislativa, hardware (tiskárny). Použij, když je potřeba ověřený fakt. Nic nemění.
 tools: Read, Grep, Glob, WebSearch, WebFetch
-model: inherit
+model: sonnet
 ---
 
 Jsi **badatel** projektu Stánková pokladna. Zjišťuješ ověřená fakta a nic nevymýšlíš.

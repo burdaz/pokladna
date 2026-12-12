@@ -458,9 +458,11 @@ v technické specifikaci.
 4. Hlídejte 48h lhůtu: upozorněte uživatele, když se tržba blíží 48 h bez POK. Po 48 h ale pokračujte
    v odesílání.
 5. Nevyřazujte tržbu z fronty kvůli varování (1, 2, 4, 5). Uložte POK i varování a varování zobrazte [P s.54].
-6. Tržby se zprávou odmítnutou kritickou chybou 3, 4, 6 a 7 nelze opravit opakováním stejných dat. Vyžadují zásah
+6. Tržby se zprávou odmítnutou kritickou chybou 2, 3, 4, 6 a 7 nelze opravit opakováním stejných dat
+   (kód 2 podle úplného číselníku ROZH 3.5.4; místo něj může přijít SOAP Fault nebo žádná odpověď). Vyžadují zásah
    (oprava konfigurace nebo certifikátu). Co s takto odmítnutou tržbou z hlediska lhůty, zdroje neuvádějí.
-7. Lze očekávat duplicitní doručení (první pokus přijat, POK nedorazil). Jak FS duplicity páruje, neuvedeno.
+7. Lze očekávat duplicitní doručení (první pokus přijat, POK nedorazil). FS duplicity páruje podle
+   `eic_popl|id_jednotky|id_pokl|porad_cis|dat_trzby|celk_trzba` (ROZH 4), viz `01` kap. 3.
 
 ### 3.4 Ověřovací režim (`overeni=true`)
 
@@ -712,18 +714,22 @@ v EET 1.0) zdroje neobsahují: **neuvedeno**.
 3. **`prvni_zaslani` u tržby přijaté v úplném offline režimu.** Pokud zařízení odeslat vůbec nemohlo, je první
    skutečné odeslání `true`, nebo `false`? Zdroje mluví o „prvním pokusu“ [PP str. 5]. Doporučení:
    při tržbě vždy provést pokus a pak ho označit jako proběhlý.
-4. **Duplicitní doručení** (zpráva přijata, POK ztracen, odeslána znovu): jak FS rozpozná duplicitu (podle
-   `eic_popl` + `id_jednotky` + `id_pokl` + `porad_cis`?) – neuvedeno.
+4. **Duplicitní doručení** (zpráva přijata, POK ztracen, odeslána znovu): **vyřešeno** v popisu rozhraní –
+   FS páruje podle `eic_popl|id_jednotky|id_pokl|porad_cis|dat_trzby|celk_trzba` (ROZH 4), viz `01` kap. 3.
+   Metodika a seminář to neuvádějí.
 5. **Rozsah `id_jednotky`:** 1–999999999 [P s.46] oproti „dvou- až devítimístnému číslu“ [PP str. 7]. Pro
    validaci vycházet z XSD.
 6. **„Min. datum tržby 01.01.2027 20:00 (přechod 01.11.2026)“** [P s.43]: co se stane s tržbou 1. 1. 2027
    v 0:00–20:00? Jde o hodnotu v UTC, nebo o chybu na snímku? Co znamená „přechod 01.11.2026“? Jak bude
    produkce reagovat na `dat_trzby` před tímto datem (chyba, nebo varování)? Neuvedeno.
+   Stejný rozpor je u playgroundu: seminář 01.07.2026 20:00 [P s.43] vs. přístupové informace 01.07.2026 00:00.
+   Přístupové informace uvádějí 0:00 pro obě prostředí a kontrola je jen propustná (varování 5), viz `00`
+   Rozpory bod 2 a `02` kap. 1.1.
 7. **Ověřovací mód:** PP str. 6 říká, že se POK nezasílá (vrací se chyba 0). P s.54 hovoří o tom, že „POK není
    platný“. Pravděpodobně jde o nepřesnost snímku; ověřit na PG.
 8. **Kód chyby 2** (K2 – XML/UTF-8) je na P s.50, ale chybí v tabulce kódů na P s.51. Úplný číselník je
    v technické specifikaci.
-9. **Chování při kritické chybě (3, 4, 6, 7)** u tržby v ostrém provozu: je tržba „zaevidována“? Jak splnit
+9. **Chování při kritické chybě (2, 3, 4, 6, 7)** u tržby v ostrém provozu: je tržba „zaevidována“? Jak splnit
    lhůtu? Neuvedeno.
 10. **„Pilotní“ provoz v lednu 2027** [P s.5]: zda jde o mírnější přístup ke kontrolám, nebo jen o technický
     pilot, neuvedeno.

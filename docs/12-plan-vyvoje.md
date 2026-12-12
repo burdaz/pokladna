@@ -10,7 +10,7 @@ Postup po fázích. Fáze se nepřeskakují: další stavíme až na ověřeném
 - [x] `.claude/settings.json` vytvořit ručně podle `14`, `git config core.hooksPath tools/git-hooks` (11. 12. 2026)
 - [x] Před prvním pushem: `git status` bez `docs/zdroje/` a `.p12` (11. 12. 2026, ověřen strom `chore/bootstrap`)
 - [x] GitHub podle checklistu v `14` (repozitář už je veřejný): push protection, private vulnerability reporting, ruleset pro `main`, Actions, Renovate, milníky a štítky (12. 12. 2026; Wiki ponechána pro uživatelskou dokumentaci)
-- [x] Gradle wrapper 9.6.1 v repu (`CLAUDE.md`, Příkazy) (11. 12. 2026, jar ověřen proti oficiálnímu SHA-256)
+- [x] Gradle wrapper 9.6.1 v repu (`11`, Příkazy) (11. 12. 2026, jar ověřen proti oficiálnímu SHA-256)
 - [x] `./gradlew :eet:jvmTest` zelené (oprava chyb kompilace) (11. 12. 2026, kompilace bez chyb, 17 testů + 2 PlaygroundIT přeskočené bez `EET_PLAYGROUND=1`)
 - [x] `./gradlew :eet:iosSimulatorArm64Test` zelené (12. 12. 2026, CI job `ios` na PR `fix/platformy`; lokálně čeká na runtime simulátoru)
 - [x] `PlaygroundIT` z Macu: ostrý mód → POK `-ff`, opakování → POK, ověřovací mód → chyba 0 (11. 12. 2026 23:56: oba pokusy POK `…-ff`, opakování s novým UUID a `prvni_zaslani=false` dostalo nový POK; ověřovací mód `OverenoOk`; odezva 290 / 43 / 31 ms. Assertem test hlídá jen `-ff` a `test` u 1. pokusu, zbytek je z výpisu)
