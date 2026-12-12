@@ -20,6 +20,7 @@ Stav 12. 12. 2026. **Rejstřík, ne zdroj pravdy.** Každý bod odkazuje na kapi
 - Transport (`eet/transport`, `19`): **jeden POST bez opakování a bez follow-up** (`retryOnConnectionFailure(false)`, `followRedirects(false)`, `Authenticator.NONE`, bez poolu; tělo na OkHttp jednorázové, jinak by 503 + `Retry-After: 0`, 408, 401 a 407 vedly na druhý POST); 3xx se nesleduje (`REDIRECT`); bez `HttpTimeout`, `Logging` a interceptorů; pojistka enginu 30 s, mezní doba 2–20 s → `19` kap. 3, F18
 - Tělo odpovědi max. **64 KiB po dekompresi** (streamem, ne přes `SaveBody`); neplatné UTF-8 → `NENI_XML`. Odpověď a HTTP status se hodnotí až v parseru → `19` kap. 3.4, `18`
 - iOS: HTTP/1.1 vynutit nelze, v testu ALPN 12. 12. 2026 server h2 nenabídl (PG i produkce „No ALPN negotiated“; `Alt-Svc` produkce neověřeno, zopakovat před ostrým provozem – O3). `handleChallenge`: TLS výzvy default, HTTP výzvy 401 → zrušit (−999 → `Nedoruceno(SIT)`); 401 `Negotiate` CFNetwork zopakuje (přijaté riziko) → `19` kap. 0b
+- **B-3:** nepodepsané záporné odpovědi (Chyba, Fault) jsou podvrhnutelné i po fázi 5 → UX „Zkusit znovu (stejná Data)“ první, zobrazit `transactionId` → `19` kap. 6
 - **Brána B-2:** `posliSoap(PRODUKCE)` hází výjimku, dokud `OVERENI_PODPISU_ODPOVEDI = false` (do fáze 5), i pro ověřovací mód → `19` kap. 3.7
 
 ## 3. Podpis a kanonizace
