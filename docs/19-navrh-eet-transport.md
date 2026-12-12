@@ -1,6 +1,6 @@
 # 19 – Návrh: transport EET (PR 3c `fix/eet-transport`, E6)
 
-**Verze 2, 12. 12. 2026 – SCHVÁLENO autorem 12. 12. 2026:** O1 A (nepinovat), brána B-2 ve 3 vrstvách (kap. 3.7), O2 A (pořadí 3a → 3c → 3b), O3–O11 podle doporučení v kap. 9; v2 bez dalšího kola review, kontrola až nad diffem implementace. Implementace až po merge PR 3a do `main`. Verze 2 zapracovává 2. kolo review (`oponent` O-1 až O-11, `bezpecak` B-1 až B-11). Změny oproti v1 jsou v kap. 0.
+**Verze 2, 12. 12. 2026 – SCHVÁLENO autorem 12. 12. 2026, implementováno 12. 12. 2026 (PR 3c; odchylky a zjištění v kap. 0b):** O1 A (nepinovat), brána B-2 ve 3 vrstvách (kap. 3.7), O2 A (pořadí 3a → 3c → 3b), O3–O11 podle doporučení v kap. 9; v2 bez dalšího kola review, kontrola až nad diffem implementace. Implementace až po merge PR 3a do `main`. Text níže je schválený návrh; kde implementace odchylně, platí kap. 0b. Verze 2 zapracovává 2. kolo review (`oponent` O-1 až O-11, `bezpecak` B-1 až B-11). Změny oproti v1 jsou v kap. 0.
 
 Rozsah: nález E6 z `16` kap. 10. Jde o konfiguraci HTTP klienta (OkHttp na Androidu a JVM, Darwin na iOS), limit těla odpovědi a ochranu před opakováním POST a přesměrováním. Rozhraní 3b ↔ 3c vychází z návrhu PR 3b (`20`), odchylky jsou zdůvodněné v kap. 3.4.
 
@@ -66,6 +66,27 @@ Omezení:
 
 ---
 
+## 0b. Stav implementace a odchylky (12. 12. 2026)
+
+Implementováno v PR 3c (větev `fix/eet-transport`). Nad schváleným návrhem platí:
+
+1. **iOS `handleChallenge` (odchylka od kap. 3.3, F10, 5):** Darwin po 401 s výzvou Basic/Digest/NTLM zopakoval POST (porušení „jeden POST“). Autor schválil `rozhodniVyzvu`/`eetVyzva` v `EetDarwin.kt`:
+   - `ServerTrust` a `ClientCertificate` → `PerformDefaultHandling` (TLS vrstva; `ClientCertificate` jako `ServerTrust`, FS klientský certifikát nežádá);
+   - HTTP výzvy a neznámé → `Cancel` → `DarwinHttpRequestException` −999 → v 3b `Nedoruceno(SIT)`;
+   - Android: 401 → `Telo(401)` → parser (bez follow-up, `Authenticator.NONE`).
+2. **401 `Negotiate` na iOS (zbytkové riziko, kap. 6):** CFNetwork zopakuje POST bez dotazu delegáta, `handleChallenge` nepomůže. `HTTPBodyStream` by vedl na visící task, vlastní delegát by obešel Ktor. **Autor přijal jako známé riziko** (FS Negotiate neposílá); hlídač je test `znamaChyba401NegotiatePosilaPostDvakrat` (selže, až se chování změní).
+3. **F19 se nepotvrdilo** na OkHttp 5.3.2 / Ktor 3.5.1 (koder ověřil: čekání na writer po normálním návratu z `execute { }` nenastalo). **F19: neověřeno pro OkHttp.** Ukončení výjimkou (`Ukonceno`) zůstává jako neškodná obrana.
+4. **Nová `internal expect fun verzeProtokolu(odpoved): String?`:** OkHttp `"HTTP/1.1"`, Darwin `null` (F17).
+5. **Gzip na Darwinu:** Ktor Darwin 3.5.1 (`dropCompressionHeaders`) odstraní `Content-Encoding` i `Content-Length`. Zkratka přes `Content-Length` se u gzip neuplatní, limit platí na dekomprimované bajty. Hlídá test `gzipHlavickyVKtoruDarwin`.
+6. **O3 (HTTP/1.1 na iOS) – ověřeno kontrolorem EET 12. 12. 2026** (`openssl s_client -alpn h2,http/1.1`, `curl --http2`): PG i produkce TLSv1.3, „No ALPN negotiated“; curl na PG HTTP/1.1; PG bez `Alt-Svc`. Produkce na GET neodpověděla → **`Alt-Svc` produkce neověřeno**. Server `CertificateRequest` neposílá (oponent, `openssl -msg`). **O3 lze uzavřít variantou A s podmínkou zopakovat kontrolu ALPN/`Alt-Svc` před ostrým provozem** (fáze 6).
+7. **Ověření proti PG:** `PlaygroundIT` (JVM) 3/3, včetně nového `transportPosliSoapNaPlayground` (`posliSoap(PLAYGROUND)` → `Telo` 200, verze HTTP/1.1, `Prijato` s POK `-ff`) a starých testů přes `EetClient` s novou konfigurací enginu.
+8. **Brána B-2 je tvrdá i pro ověřovací mód** (autor schválil ve 3b jako O14 = A): v release nejde do fáze 5 ani test spojení v onboardingu. Fáze 5 musí počítat s ověřením produkční odpovědi až po přepnutí brány (nález kontrolora EET 1).
+9. **Bezpečnost (bezpecak, info):** `MODERN_TLS` obsahuje i slabší sady (CBC-SHA1, RSA bez FS, 3DES). Volitelně `RESTRICTED_TLS` po ověření sad s FS (testssl) na PG i produkci. EV kontrola vědomě neprovedena (kap. 4).
+10. **Pro 3b (převzato v `20`):** odstranění `EetClient`, −999 → `SIT`, `defaultHttpClient()` → `internal`, `api` → `implementation`.
+11. **Nepokryto, ruční S-testy:** viz `09` kap. 1a (S10) a seznam v kap. 10.
+
+---
+
 ## 1. Ověřená fakta (12. 12. 2026)
 
 Zdroje: Ktor `3.5.1` (`https://github.com/ktorio/ktor/blob/3.5.1/…`) a OkHttp **5.3.2** (`ktor-client-okhttp-jvm-3.5.1.pom` ř. 47–49). Fakta F17–F19 doložili oponent a bezpecak ve 2. kole.
@@ -81,7 +102,7 @@ Zdroje: Ktor `3.5.1` (`https://github.com/ktorio/ktor/blob/3.5.1/…`) a OkHttp 
 | F7 | `HttpRedirect` sleduje jen GET a HEAD (`checkHttpMethod = true`) | `plugins/HttpRedirect.kt` ř. 17, 39, 109–116 | POST se nenásleduje ani dnes (T5 je regresní test) |
 | F8 | `SaveBody` načte u `client.post()` celé tělo do paměti; jediná cesta je `prepareRequest(…).execute { }` | `plugins/SaveBody.kt` ř. 34–54, 134–142 | limit musí běžet uvnitř `execute { }` |
 | F9 | Darwin: `defaultSessionConfiguration()`, `setHTTPCookieStorage(null)`, `sessionConfig` se aplikuje jako poslední, background session se nevytváří | `ktor-client-darwin/.../internal/DarwinSession.kt` ř. 86–104 | `URLCache` vypnout v `configureSession` |
-| F10 | Darwin redirect: `completionHandler(null)`; TLS bez `handleChallenge` = `PerformDefaultHandling` | `KtorNSURLSessionDelegate.kt` ř. 139–147, 154–171 | redirect se nenásleduje |
+| F10 | Darwin redirect: `completionHandler(null)`; TLS bez `handleChallenge` = `PerformDefaultHandling`; **HTTP výzva 401 bez `handleChallenge` → Darwin zopakuje POST** (zjištěno v implementaci, kap. 0b bod 1) | `KtorNSURLSessionDelegate.kt` ř. 139–147, 154–171 | redirect se nenásleduje |
 | F11 | Darwin z `HttpTimeout` mapuje jen `socketTimeout` → `timeoutInterval`; výchozí request 60 s, resource 7 dní | `darwin/TimeoutUtils.kt` ř. 14–23; Apple `URLSessionConfiguration` | pojistku nastavit v session i v požadavku |
 | F12 | Ktor CIO na Kotlin/Native nemá TLS | kotlinlang Slack (JetBrains), viz kap. 11 | CIO pro iOS odpadá |
 | F13 | `PLUGIN_INSTALLED_LIST` je `internal`; veřejné je jen `pluginOrNull` | `plugins/HttpClientPlugin.kt` ř. 11, 46 | `Logging` a interceptory nejde v `eet` zjistit |
@@ -90,7 +111,7 @@ Zdroje: Ktor `3.5.1` (`https://github.com/ktorio/ktor/blob/3.5.1/…`) a OkHttp 
 | F16 | NSURLSession vyjednává h2 přes ALPN, veřejné API k vypnutí není | Apple URL Loading System | O3 trvá |
 | F17 | Ktor Darwin hlásí `HttpProtocolVersion.HTTP_1_1` natvrdo; tělo jde přes `Channel.UNLIMITED` | `ktor-client-darwin/.../DarwinTaskHandler.kt` ř. 94, 31 (oponent, bezpecak) | `verze` na iOS = `null`; buffer bez zpětného tlaku do zrušení tasku |
 | F18 | OkHttp `RetryAndFollowUpInterceptor.followUpRequest` zopakuje POST při 503 + `Retry-After: 0` nezávisle na `retryOnConnectionFailure`; 408 jen s ním; 401 a 407 přes autentikátor. Výjimka je jednorázové tělo (`isOneShot`). Ktor `ByteArrayContent`/`TextContent` → `toRequestBody` jednorázové není, `WriteChannelContent` → `StreamRequestBody` ano. | OkHttp 5.3.2 `RetryAndFollowUpInterceptor.kt`; Ktor `OkHttpEngine.kt` ř. 212–243 (bezpecak) | jednorázové tělo na OkHttp, `authenticator = NONE` |
-| F19 | Normální návrat z `execute { }` → `cleanup(null)` → `job.complete()` + `join()` čeká na writer. OkHttp blokuje v `source.read`, Darwin ruší task jen s `cause != null`. | `HttpStatement.kt`, `OkHttpEngine.kt` ř. 166–183 (oponent) | předčasné ukončení jen výjimkou |
+| F19 | **(neověřeno pro OkHttp 5.3.2 / Ktor 3.5.1, kap. 0b bod 3)** Normální návrat z `execute { }` → `cleanup(null)` → `job.complete()` + `join()` čeká na writer. OkHttp blokuje v `source.read`, Darwin ruší task jen s `cause != null`. | `HttpStatement.kt`, `OkHttpEngine.kt` ř. 166–183 (oponent) | předčasné ukončení jen výjimkou |
 
 Neověřeno, ověří S-test (kap. 7):
 
@@ -200,7 +221,7 @@ internal fun NSURLSessionConfiguration.eetDarwin() {
 actual fun defaultHttpClient() = HttpClient(Darwin) {
     eetZaklad()
     engine { configureSession { eetDarwin() }; configureRequest { setTimeoutInterval(POJISTKA_S) } }
-    // bez handleChallenge, bez usePreconfiguredSession
+    // handleChallenge = rozhodniVyzvu (kap. 0b bod 1), bez usePreconfiguredSession
 }
 ```
 
@@ -324,7 +345,7 @@ Hrozba: síťový útočník s CA, které zařízení důvěřuje (na iOS stač�
 
 **iOS:**
 
-- **3c:** bez `handleChallenge`.
+- **3c:** `handleChallenge` jen pro TLS výzvy (default handling), HTTP výzvy `Cancel` (kap. 0b bod 1); 401 `Negotiate` CFNetwork zopakuje (zbytkové riziko, kap. 0b bod 2).
 - **PR 7:** ATS bez výjimek.
 - Ruční test s proxy na iOS **projde**. Je to přijaté riziko varianty A do fáze 5.
 - CI kontrola v PR 7: `plutil` bez výjimek ATS, NSC bez `user` a `debug-overrides`.
@@ -355,7 +376,7 @@ Hrozba: síťový útočník s CA, které zařízení důvěřuje (na iOS stač�
 | S | Přesměrování jinam | `followRedirects=false`, Darwin delegate, 3xx bez čtení těla | – |
 | S | Revokovaný certifikát serveru | Android revokaci TLS nekontroluje, iOS jen částečně | integritu kryje fáze 5 |
 | T | Změna požadavku | podepsané Body | zahození → `Nedoruceno` |
-| T | Tichý druhý POST | `retryOnConnectionFailure(false)`, jednorázové tělo (503 + `Retry-After`), `Authenticator.NONE`, bez poolu, bez `HttpRequestRetry` | iOS reuse a CFNetwork → S-test (O9) |
+| T | Tichý druhý POST | `retryOnConnectionFailure(false)`, jednorázové tělo (503 + `Retry-After`), `Authenticator.NONE`, bez poolu, bez `HttpRequestRetry`; iOS `handleChallenge` ruší HTTP výzvy 401 | iOS reuse a CFNetwork → S-test (O9); **401 `Negotiate` na iOS zopakuje POST bez dotazu delegáta – přijato autorem** (kap. 0b bod 2) |
 | R | Nedohledatelnost | `status`, `transactionId`, `verze` (OkHttp) → `pokus_odeslani` | – |
 | I | Únik EIČ a částek | TLS 1.2+, bez cleartext, cache, cookies a `Logging`; `Telo.toString()` bez obsahu | MITM s uživatelskou CA na iOS (A) |
 | I | VPN nebo systémová proxy | TLS end-to-end, proxy bez MITM CA nic nevidí | – |
@@ -457,28 +478,24 @@ Signatury z kap. 3.4 jsou závazné pro obě pořadí.
 
 ---
 
-## 10. Dopady na dokumenty (pro dokumentaristu, po schválení)
+## 10. Dopady na dokumenty
 
-V rámci 3c se jiné dokumenty nemění.
+Stav 12. 12. 2026: **provedeno dokumentaristou v PR 3c:** `17` kap. 2, `02` kap. 1.2, `08` (omezení iOS bod 4), `09` (S9, S10, výsledky), `00` (řádek `19`, klíčové zjištění 9), `01` kap. 2, `19`. **Čeká na řídicí session** (`16` a `12` se v PR 3c nemění):
 
 | Soubor | Změna |
 |---|---|
-| `16` kap. 10, E6 | „řeší `19`, PR 3c“; F1, F8, F18 jednou větou |
-| `16` kap. 5.11 | pojistka 30 s, mezní doba 2–20 s |
+| `16` kap. 10, E6 | „vyřešeno v `19`, PR 3c (implementováno)“; F1 (OkHttp `retryOnConnectionFailure`), F8 (`SaveBody` → limit v `execute { }`), F18 (503 + `Retry-After: 0`) jednou větou; iOS `handleChallenge` ruší HTTP výzvy 401 |
+| `16` kap. 5.11 | pojistka enginu 30 s, mezní doba 2–20 s (`MAX_MEZNI_DOBA_MS`) |
 | `16` kap. 5.12 | iOS: session z Ktor + `eetDarwin()` (ne background) |
-| `16` kap. 7 / 5.3 | brána `OVERENI_PODPISU_ODPOVEDI`: aktivace produkční DB → `PROSTREDI_NEPOVOLENO` do fáze 5 |
-| `16` kap. 11 | U2: podpis odpovědi = brána v kódu; **nepodepsané záporné odpovědi podvrhnutelné i po fázi 5** (B-3), UX „Zkusit znovu (stejná Data)“ první + `transactionId`; obří tělo/slowloris; HTTP/3 |
-| `16` kap. 13 O3, kap. 15 dotaz 6 | postup ALPN (kap. 5), CIO vyloučeno; dotaz: „Nabízí server h2/h3? Je h2 přípustné?“ |
-| `17` kap. 2 | jednorázové tělo (503 + `Retry-After`), bez poolu, limit 64 KiB streamem, bez `HttpTimeout`/`Logging`, TLS 1.2+, nepinovat, integrita = podpis odpovědi (brána) |
-| `12` fáze 2 | PR 3c → `19`, pořadí 3a → 3c → 3b |
-| `12` fáze 3 (PR 7) | NSC bez `debug-overrides`; ruční test s proxy (Android selže, iOS projde = přijaté riziko); CI kontrola `plutil` a NSC |
+| `16` kap. 7 / 5.3 | brána `OVERENI_PODPISU_ODPOVEDI`: `posliSoap(PRODUKCE)` hází `IllegalStateException`; aktivace produkční DB → `PROSTREDI_NEPOVOLENO` do fáze 5; brána platí i pro ověřovací mód (O14), v release tedy ani test spojení v onboardingu |
+| `16` kap. 11 | U2: podpis odpovědi = brána v kódu; **nepodepsané záporné odpovědi podvrhnutelné i po fázi 5** (B-3), UX „Zkusit znovu (stejná Data)“ první + zobrazit `transactionId`; obří tělo/slowloris (limit 64 KiB po dekompresi, pojistka 30 s); HTTP/3 (`Alt-Svc` produkce neověřeno); **iOS 401 `Negotiate`: CFNetwork zopakuje POST, `handleChallenge` nepomůže – přijato autorem** (hlídač: test `znamaChyba401NegotiatePosilaPostDvakrat`); uživatelská CA na iOS (přijaté riziko A) |
+| `16` kap. 13 O3, kap. 15 dotaz 6 | O3 ověřeno 12. 12. 2026 (ALPN nevyjednán, PG bez `Alt-Svc`), uzavřít variantou A s podmínkou zopakovat ALPN/`Alt-Svc` před ostrým provozem; CIO vyloučeno (F12); dotaz 6 „Nabízí server h2/h3? Je h2 přípustné?“ zůstává jako potvrzení u FS |
+| `12` fáze 2 | PR 3c odškrtnout (`19`, implementováno 12. 12. 2026, commit podle merge); pořadí 3a → 3c → 3b |
+| `12` fáze 3 (PR 7) | NSC bez `debug-overrides`, ATS bez výjimek; ruční test s proxy/user CA (Android selže, iOS projde = přijaté riziko); CI kontrola `plutil` a NSC |
 | `12` fáze 4 | Nastavení mezní doby 2–20 s; UX zásahu podle B-3 |
-| `12` fáze 5 | ověření podpisu odpovědi = **brána ostrého provozu**, požadavky 1–5 z kap. 4, přepnutí `OVERENI_PODPISU_ODPOVEDI` |
-| `02` kap. 1.2 | [naše] uživatelská CA na iOS, CIO bez TLS, revokace TLS se na Androidu nekontroluje |
-| `08` | omezení iOS: HTTP/1.1 nejde vynutit, Ktor Darwin hlásí verzi natvrdo |
-| `09` | výsledek ALPN a `Alt-Svc`; S-test iOS reuse; testovací iPhone bez CA profilu a proxy |
-| `00` | řádek `19-navrh-eet-transport.md` |
-| `20` (3b) | volat `posliSoap(prostredi, zprava.bytes)` v `withTimeoutOrNull`; mapování z kap. 3.4; `require(timeoutMs in 2_000..MAX_MEZNI_DOBA_MS)`; brána při vytvoření; veřejné API bez `HttpClient` |
+| `12` fáze 5 | ověření podpisu odpovědi = **brána ostrého provozu**, požadavky 1–5 z kap. 4, přepnutí `OVERENI_PODPISU_ODPOVEDI`; ověření první produkční odpovědi (a testu spojení v onboardingu) je možné až po přepnutí brány |
+| `12` fáze 6 | před ostrým provozem zopakovat kontrolu ALPN a `Alt-Svc` produkce (`09` S9); volitelně `RESTRICTED_TLS` po ověření sad s FS (testssl); ruční S10 na zařízeních |
+| `20` (3b) | už převzato: `posliSoap(prostredi, zprava.bytes)` v `withTimeoutOrNull`, mapování z kap. 3.4, −999 → `SIT`, `require(timeoutMs in 2_000..MAX_MEZNI_DOBA_MS)`, brána při vytvoření, odstranění `EetClient`, `defaultHttpClient()` → `internal`, `api` → `implementation` |
 
 Postup podle `15`: schválení → koder → tester + kontrolor-eet → oponent + bezpecak nad diffem.
 
