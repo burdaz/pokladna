@@ -40,6 +40,8 @@
         "/^com\\.google\\.devtools\\.ksp/",
         "/^com\\.juul\\.kable/",
         "/^io\\.github\\.vinceglb/",
+        "/^org\\.jetbrains\\.androidx/",
+        "/^io\\.insert-koin/",
       ],
       automerge: false,
     },
