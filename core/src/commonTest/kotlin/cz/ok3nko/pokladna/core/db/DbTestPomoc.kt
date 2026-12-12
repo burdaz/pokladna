@@ -58,6 +58,43 @@ internal fun objektySchematu(d: SqlDriver): List<String> = d.executeQuery(
 ).value.filterNot { (typ, nazev) -> typ == "table" && nazev in platforma.frameworkoveTabulky }
     .map { (typ, nazev) -> "$typ:$nazev" }
 
+/** Jeden objekt `sqlite_master`; [sql] normalizované ([normalizujSql]), [sqlSurove] beze změny. */
+internal data class ObjektSchematu(val typ: String, val nazev: String, val tabulka: String, val sqlSurove: String?) {
+    val klic: String get() = "$typ:$nazev:$tabulka"
+    val sql: String? get() = sqlSurove?.let(::normalizujSql)
+}
+
+/** SQL bez komentářů `--` a se sloučenými bílými znaky (jako VerifyMigrationTask, bez změny velikosti písmen). */
+internal fun normalizujSql(sql: String): String =
+    sql.lines().joinToString(" ") { it.substringBefore("--") }.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+
+/**
+ * Snímek schématu (PR 2, docs/16 kap. 9): `type, name, tbl_name, sql` ze `sqlite_master`
+ * bez interních objektů `sqlite_%` a bez tabulek platformy, `ORDER BY type, name`.
+ */
+internal fun snimekSchematu(d: SqlDriver): List<ObjektSchematu> = d.executeQuery(
+    null,
+    "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY type, name",
+    { c ->
+        val v = mutableListOf<ObjektSchematu>()
+        while (c.next().value) v += ObjektSchematu(c.getString(0)!!, c.getString(1)!!, c.getString(2)!!, c.getString(3))
+        QueryResult.Value(v)
+    },
+    0,
+).value.filterNot { it.typ == "table" && it.nazev in platforma.frameworkoveTabulky }
+
+/** Řádky dotazu jako seznam řetězců (sloupce oddělené `|`, NULL = `∅`); [sloupcu] = počet sloupců. */
+internal fun SqlDriver.radky(sql: String, sloupcu: Int): List<String> = executeQuery(
+    null,
+    sql,
+    { c ->
+        val v = mutableListOf<String>()
+        while (c.next().value) v += (0 until sloupcu).joinToString("|") { c.getString(it) ?: "∅" }
+        QueryResult.Value(v)
+    },
+    0,
+).value
+
 internal fun SqlDriver.userVersion(): Long = SpravaVerze.userVersion(this)
 
 internal fun SqlDriver.dbInfo() = pokladnaDb(this).dbInfoQueries.nacist().executeAsOne()

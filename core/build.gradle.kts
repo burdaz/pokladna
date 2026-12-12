@@ -72,3 +72,10 @@ sqldelight {
         }
     }
 }
+
+// Schema1DbJvmTest: 1.db z repa (docs/16 kap. 8); změna 1.db = nový běh testu
+tasks.named<Test>("jvmTest") {
+    val databases = layout.projectDirectory.dir("src/commonMain/sqldelight/databases")
+    inputs.files(databases).withPropertyName("schemaDatabases").withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("pokladna.schema1db", databases.file("1.db").asFile.absolutePath)
+}
