@@ -1,105 +1,166 @@
 # 19 – Návrh: transport EET (PR 3c `fix/eet-transport`, E6)
 
-**Verze 1, 12. 12. 2026 – NÁVRH**, čeká na schválení autorem.
+**Verze 2, 12. 12. 2026 – NÁVRH**, čeká na schválení autorem. Verze 2 zapracovává 2. kolo review (`oponent` O-1 až O-11, `bezpecak` B-1 až B-11). Změny oproti v1 jsou v kap. 0.
 
-Rozsah: nález E6 z `16` kap. 10. Jde o konfiguraci HTTP klienta (OkHttp na Androidu a JVM, Darwin na iOS), limit těla odpovědi a ochranu před opakováním POST a přesměrováním. Zapracováno rozhraní 3b ↔ 3c podle návrhu PR 3b (`20`). Kde se od něj návrh liší, je to zdůvodněné (kap. 3.4).
+Rozsah: nález E6 z `16` kap. 10. Jde o konfiguraci HTTP klienta (OkHttp na Androidu a JVM, Darwin na iOS), limit těla odpovědi a ochranu před opakováním POST a přesměrováním. Rozhraní 3b ↔ 3c vychází z návrhu PR 3b (`20`), odchylky jsou zdůvodněné v kap. 3.4.
 
 Závazný rámec:
 
-- `CLAUDE.md` (EET – pravidla);
-- `17` kap. 2;
-- `01` kap. 2;
-- `02` kap. 1.2–1.3 (TLS 1.2+, HTTP/1.1, DNS a TTL, nepinovat leaf ani SPKI, EV DigiCert, certifikát se může kdykoli změnit, při útoku FS neodpoví);
+- `CLAUDE.md` (EET – pravidla), `17` kap. 2, `01` kap. 2;
+- `02` kap. 1.2–1.3:
+  - TLS 1.2+ a HTTP/1.1;
+  - DNS a TTL;
+  - nepinovat leaf ani SPKI;
+  - EV DigiCert, certifikát se může kdykoli změnit;
+  - při útoku FS neodpoví;
 - `16` kap. 5.2, 5.7, 5.11, 10, 11;
-- `18` kap. 2 (typy `EetResult`, `DuvodNedoruceni.TELO_PRILIS_VELKE`, `REDIRECT`), 3.7 a 8.
+- `18` kap. 2 (`EetResult`, `TELO_PRILIS_VELKE`, `REDIRECT`), 3.0, 3.7, 8.
 
 Omezení:
 
-- 3c nesahá na `EetClient.kt`, `EetResponseParser.kt`, `MiniXml.kt`, `EetResult.kt` ani do `core/`;
-- bez nových závislostí;
-- `eet/commonMain` bez JVM API;
+- 3c nesahá na `EetClient.kt`, soubory PR 3a ani `core/`;
+- bez nových závislostí, `eet/commonMain` bez JVM API;
 - veřejná signatura `defaultHttpClient()` se nemění;
-- volání `EetClient` ve spiku `shared` se nemění.
+- spike v `shared` se nemění.
+
+---
+
+## 0. Změny ve v2
+
+- **POST bez follow-up v OkHttp (B-1):**
+  - OkHttp zopakuje POST při 503 + `Retry-After: 0` bez ohledu na `retryOnConnectionFailure`; 408, 401 a 407 také vedou na follow-up (F18);
+  - tělo se proto na OkHttp posílá jako **jednorázové** (`isOneShot`, kap. 3.4);
+  - `authenticator` a `proxyAuthenticator` jsou `NONE`;
+  - nové testy na drátě (T13).
+- **Rozhraní pro 3b:**
+  - `posliSoap(prostredi: EetEnvironment, telo: ByteArray)`: posílají se přesně podepsané bajty (O-5) a hosty určuje enum (B-9);
+  - testy používají interní `posliSoapNa(url, …)` (O-6).
+- **Ukončení výjimkou (O-3, B-7):** `PrilisVelke`, zkratka přes `Content-Length` a 3xx ukončí `execute { }` interní výjimkou. Ta zruší OkHttp call nebo Darwin task. Normální návrat by čekal na writer, a pokud server zmlkne, skončil by `TIMEOUT`.
+- **3xx (O-8):** tělo se nečte, výsledek je `Telo("")`, ze kterého parser 3a vrátí `REDIRECT`.
+- **`verze` (O-1, B-5):**
+  - na iOS je `null`, protože Ktor Darwin hlásí natvrdo HTTP/1.1 (F17);
+  - O3 se ověří jen přes ALPN (curl, openssl, `CFNETWORK_DIAGNOSTICS`), jen lokálně, a kontroluje se i `Alt-Svc` (h3).
+- **iOS `HTTPMaximumConnectionsPerHost` (O-4):** zůstává výchozí. Hodnota 1 jen serializovala požadavky, takže první pokus prodeje by čekal za dosláním (O9).
+- **Source set `okhttp` (O-2):** přes `applyDefaultHierarchyTemplate` s `group("okhttp")` jako povinná podoba, ne přes `dependsOn` (kap. 3.1).
+- **Brána ostrého provozu v kódu (B-2):** konstanta `OVERENI_PODPISU_ODPOVEDI = false`. `posliSoap` (poslední obrana) i 3b/`core` (dříve) odmítnou `PRODUKCE` (kap. 3.7).
+- **Fáze 5 (B-4):** požadavky na ověření podpisu odpovědi jsou v kap. 4 a v dopadech.
+- **Zbytková rizika (B-3):** podvrhnutelné záporné odpovědi, revokace, VPN a proxy, HTTP/3 (kap. 6).
+- **Zakázané pluginy (B-6, O-10):**
+  - seznam doplněn;
+  - spolehlivá je jen varianta O3 A (veřejné API bez `HttpClient`);
+  - F6 doplněno o `DefaultTransformers`, `HttpPlainText` a validaci.
+- **Drobnosti:**
+  - `MAX_MEZNI_DOBA_MS` a `POJISTKA_S` výslovně v kap. 3.2;
+  - `transactionId` se v 3c ořízne na 128 znaků;
+  - `Telo.toString()` bez těla (O-9, B-8);
+  - `fastFallback` (O-7);
+  - T4 doplněno o surrogát a overlong (B-11);
+  - testy T2, T5, T6, T10 a T13 přepracovány (O-6), přibyl test gzip bomby.
+- **Návaznost na 3b (session 3b):**
+  - `defaultHttpClient()` zůstává v 3c veřejné; na `internal` ho změní 3b v jednom kroku spolu s `api` → `implementation`;
+  - 3b uvnitř `withTimeoutOrNull` volá jen `posliSoap`;
+  - nový test T9a (`POJISTKA_MS > MAX_MEZNI_DOBA_MS`);
+  - podrobně v kap. 8.
+- **Nové otázky:** O9 (spojení na iOS), O10 (`Accept-Encoding`), O11 (kontrola https a hostu). CT a EV kontrola zamítnuty (kap. 4).
+- **Pokyn pro kodera a testera:** Gradle jen přes `tools/claude/gradle.sh`, **nikdy `./gradlew --stop`, `pkill java` ani nic, co zastaví daemony** (sdílí je víc sessions), viz kap. 7.
 
 ---
 
 ## 1. Ověřená fakta (12. 12. 2026)
 
-Zdroje Ktor jsou ze značky `3.5.1` (`https://github.com/ktorio/ktor/blob/3.5.1/…`, níže zkráceně `ktor:`). OkHttp je ve verzi **5.3.2**, jak ji táhne `ktor-client-okhttp-jvm-3.5.1.pom` ř. 47–49 (`https://github.com/square/okhttp/blob/parent-5.3.2/…`, zkráceně `okhttp:`).
+Zdroje: Ktor `3.5.1` (`https://github.com/ktorio/ktor/blob/3.5.1/…`) a OkHttp **5.3.2** (`ktor-client-okhttp-jvm-3.5.1.pom` ř. 47–49). Fakta F17–F19 doložili oponent a bezpecak ve 2. kole.
 
-| # | Fakt | Zdroj | Dopad / odchylka od zadání |
+| # | Fakt | Zdroj | Dopad |
 |---|---|---|---|
-| F1 | Ktor OkHttp engine má výchozí `config = { followRedirects(false); followSslRedirects(false); retryOnConnectionFailure(true) }`. `config { }` se řetězí za tuto výchozí konfiguraci. | `ktor:…/ktor-client-okhttp/jvm/src/io/ktor/client/engine/okhttp/OkHttpConfig.kt` ř. 17–22, 81–87 | **Redirect OkHttp nenásleduje už dnes, ale `retryOnConnectionFailure` je výslovně `true`.** `false` se proto musí nastavit v `engine { config { … } }`. |
-| F2 | `createOkHttpClient`: `(preconfigured ?: prototyp).newBuilder()`, pak `apply(config.config)`, `proxy`, `dns` a nakonec timeouty z `HttpTimeout`. | `ktor:…/okhttp/OkHttpEngine.kt` ř. 149–161 | **`preconfigured` klient s `retryOnConnectionFailure(false)` by Ktor přepsal na `true`.** `preconfigured` proto nepoužívat a konfigurovat jen přes `config { }`. |
-| F3 | `HttpTimeout` mění u OkHttp jen `connectTimeout` a `readTimeout`/`writeTimeout` (ze `socketTimeout`). `requestTimeout` řeší Ktor korutinou, `callTimeout` nenastavuje. Klient se kešuje podle konfigurace timeoutu. | `OkHttpEngine.kt` ř. 66–67, 247–257 | `HttpTimeout` neinstalovat (kap. 3.5). |
-| F4 | Výchozí OkHttp: connect, read a write 10 s, `callTimeout` 0 (bez limitu), `connectionSpecs = [MODERN_TLS, CLEARTEXT]`, pool 5 nečinných spojení / 5 min, `CookieJar.NO_COOKIES`, bez cache. | OkHttp `OkHttpClient.Builder` (dokumentace API 5.x) | **Bez úprav by read timeout 10 s vystřelil dřív než mezní doba > 10 s.** |
-| F5 | `MODERN_TLS` = TLS 1.3 a 1.2 se schválenými šiframi. `CLEARTEXT` = bez TLS. | `okhttp:okhttp/src/commonJvmAndroid/kotlin/okhttp3/ConnectionSpec.kt` ř. 358–363, 380 | `connectionSpecs(listOf(MODERN_TLS))` dá TLS 1.2+ a zakáže `http://`. |
-| F6 | `HttpClient` instaluje vždy `HttpRequestLifecycle`, `BodyProgress`, `SaveBody`, `HttpSend` a `HttpCallValidator`, a `HttpRedirect` jen při `followRedirects`. `HttpRequestRetry` ani `Logging` se automaticky neinstalují. | `ktor:…/ktor-client-core/common/src/io/ktor/client/HttpClient.kt`, blok `init` | `followRedirects = false` odstraní i plugin `HttpRedirect`. |
-| F7 | `HttpRedirect` sleduje jen GET a HEAD (`checkHttpMethod = true`), takže POST nenásleduje. | `ktor:…/plugins/HttpRedirect.kt` ř. 17, 39, 109–116 | Potvrzuje `18` kap. 3.7: 3xx dorazí do parseru už dnes. `followRedirects = false` je obrana do hloubky. |
-| F8 | **`SaveBody` (vždy instalovaný) načte u ne-streamovaných volání (`client.post(…)`) celé tělo do paměti dřív, než volající dostane `HttpResponse`.** `skipSavingBody()` je zastaralé a nic nedělá. Jediná cesta je `prepareRequest(…).execute { }`. | `ktor:…/plugins/SaveBody.kt` ř. 34–54, 134–142 | **Odchylka od návrhu 3b:** `HttpResponse.teloOmezene()` po `post()` by limit jen předstírala, protože tělo už je v paměti celé. Limit musí běžet uvnitř `preparePost(…).execute { }` (kap. 3.4). |
-| F9 | Darwin: `NSURLSessionConfiguration.defaultSessionConfiguration()`, `setHTTPCookieStorage(null)`. `config.sessionConfig` se aplikuje jako poslední, background session se nevytváří. | `ktor:…/ktor-client-darwin/darwin/src/io/ktor/client/engine/darwin/internal/DarwinSession.kt` ř. 86–104 | Session není ephemeral, `URLCache` je výchozí. Nastavit v `configureSession` (kap. 3.3). |
-| F10 | Darwin delegate na `willPerformHTTPRedirection` volá `completionHandler(null)`, takže redirect nenásleduje. Bez `handleChallenge` se TLS ověřuje výchozím způsobem (`PerformDefaultHandling`). | `ktor:…/darwin/KtorNSURLSessionDelegate.kt` ř. 139–147, 154–171 | Na iOS stačí `followRedirects = false` v klientu. |
-| F11 | Darwin mapuje z `HttpTimeout` jen `socketTimeout` → `NSMutableURLRequest.timeoutInterval`. Výchozí `timeoutIntervalForRequest` je 60 s a `timeoutIntervalForResource` 7 dní. | `ktor:…/darwin/TimeoutUtils.kt` ř. 14–23; Apple `NSURLSessionConfiguration` (developer.apple.com/documentation/foundation/urlsessionconfiguration) | Pojistku nastavit v `configureSession` i v `configureRequest`. |
-| F12 | Ktor CIO na Kotlin/Native **neumí TLS** („TLS sessions are not supported on Native platform“). | kotlinlang Slack, vyjádření JetBrains: https://slack-chats.kotlinlang.org/t/27555790/hi-folks-i-understand-that-the-cio-client-engine-for-ktor-su, https://slack-chats.kotlinlang.org/t/15512483/is-there-any-kmm-projects-that-support-websockets-given-ktor | Varianta „CIO na iOS“ pro O3 odpadá. |
-| F13 | `PLUGIN_INSTALLED_LIST` je `internal`. Veřejné je jen `pluginOrNull(plugin)`. | `ktor:…/plugins/HttpClientPlugin.kt` ř. 11, 46 | **`Logging` (artefakt `ktor-client-logging`, na který `eet` nezávisí) nejde v `eet` zjistit.** Kontrolovat jde jen `HttpRequestRetry`, `HttpRedirect` a `HttpTimeout` (kap. 3.6). |
-| F14 | Android od targetSdk 24 ve výchozím stavu důvěřuje jen systémovým CA (uživatelské CA ne) a od API 28 nepovoluje cleartext. OkHttp na Androidu používá platformní `TrustManager`, takže `networkSecurityConfig` respektuje. | developer.android.com/privacy-and-security/security-config | `targetSdk = 37`, takže 3c v enginu nic nevynucuje. Explicitní konfiguraci dodá PR 7. |
-| F15 | iOS: CA z uživatelem nainstalovaného profilu se po zapnutí „plné důvěry“ v Nastavení přidá k důvěryhodným a použije ji i NSURLSession/ATS. Veřejné API, které by odlišilo uživatelskou kotvu od systémové, neexistuje. | support.apple.com/en-us/102390 | Detekce (varianta D) není možná. Zbývá jen omezení kotev (B) nebo spoléhat na fázi 5. |
-| F16 | NSURLSession vyjednává HTTP/2 přes ALPN automaticky. Veřejné API pro vypnutí h2 není. | Apple URL Loading System; `16` O3 | Beze změny: O3 platí (kap. 5). |
+| F1 | Ktor OkHttp: výchozí `config = { followRedirects(false); followSslRedirects(false); retryOnConnectionFailure(true) }`, `config { }` se řetězí za ni | `ktor-client-okhttp/jvm/.../OkHttpConfig.kt` ř. 17–22, 81–87 | `retryOnConnectionFailure(false)` nastavit v `engine { config { } }` |
+| F2 | `createOkHttpClient`: `(preconfigured ?: prototyp).newBuilder()` → `apply(config.config)` → timeouty z `HttpTimeout` | `OkHttpEngine.kt` ř. 149–161 | `preconfigured` by Ktor přepsal; nepoužívat |
+| F3 | `HttpTimeout` u OkHttp nastavuje jen connect, read a write, `callTimeout` ne; klienti se kešují podle timeoutu | `OkHttpEngine.kt` ř. 66–67, 247–257 | `HttpTimeout` neinstalovat |
+| F4 | Výchozí OkHttp: connect, read a write 10 s; `callTimeout` 0; `[MODERN_TLS, CLEARTEXT]`; pool 5 spojení / 5 min | OkHttp `OkHttpClient.Builder` 5.x | read 10 s by zkracoval mezní dobu |
+| F5 | `MODERN_TLS` = TLS 1.3 + 1.2; `CLEARTEXT` = bez TLS | `okhttp3/ConnectionSpec.kt` ř. 358–363, 380 | TLS 1.2+ a zákaz `http://` |
+| F6 | `HttpClient` vždy instaluje `HttpRequestLifecycle`, `BodyProgress`, `SaveBody`, `DefaultTransformers`, `HttpSend`, `HttpCallValidator`, `HttpPlainText` a výchozí validaci odpovědi (jen s `expectSuccess`); `HttpRedirect` jen při `followRedirects`. `HttpRequestRetry` ani `Logging` ne. | `ktor-client-core/.../HttpClient.kt`, `init` | `followRedirects = false` odstraní `HttpRedirect` |
+| F7 | `HttpRedirect` sleduje jen GET a HEAD (`checkHttpMethod = true`) | `plugins/HttpRedirect.kt` ř. 17, 39, 109–116 | POST se nenásleduje ani dnes (T5 je regresní test) |
+| F8 | `SaveBody` načte u `client.post()` celé tělo do paměti; jediná cesta je `prepareRequest(…).execute { }` | `plugins/SaveBody.kt` ř. 34–54, 134–142 | limit musí běžet uvnitř `execute { }` |
+| F9 | Darwin: `defaultSessionConfiguration()`, `setHTTPCookieStorage(null)`, `sessionConfig` se aplikuje jako poslední, background session se nevytváří | `ktor-client-darwin/.../internal/DarwinSession.kt` ř. 86–104 | `URLCache` vypnout v `configureSession` |
+| F10 | Darwin redirect: `completionHandler(null)`; TLS bez `handleChallenge` = `PerformDefaultHandling` | `KtorNSURLSessionDelegate.kt` ř. 139–147, 154–171 | redirect se nenásleduje |
+| F11 | Darwin z `HttpTimeout` mapuje jen `socketTimeout` → `timeoutInterval`; výchozí request 60 s, resource 7 dní | `darwin/TimeoutUtils.kt` ř. 14–23; Apple `URLSessionConfiguration` | pojistku nastavit v session i v požadavku |
+| F12 | Ktor CIO na Kotlin/Native nemá TLS | kotlinlang Slack (JetBrains), viz kap. 11 | CIO pro iOS odpadá |
+| F13 | `PLUGIN_INSTALLED_LIST` je `internal`; veřejné je jen `pluginOrNull` | `plugins/HttpClientPlugin.kt` ř. 11, 46 | `Logging` a interceptory nejde v `eet` zjistit |
+| F14 | Android (targetSdk ≥ 24) důvěřuje jen systémovým CA; od API 28 bez cleartext; OkHttp respektuje NSC | developer.android.com/privacy-and-security/security-config | 3c v enginu nic nevynucuje, NSC dodá PR 7 |
+| F15 | iOS: uživatelská CA s „plnou důvěrou“ platí i pro NSURLSession/ATS; API k odlišení od systémové kotvy neexistuje | support.apple.com/en-us/102390 | detekce nejde |
+| F16 | NSURLSession vyjednává h2 přes ALPN, veřejné API k vypnutí není | Apple URL Loading System | O3 trvá |
+| F17 | Ktor Darwin hlásí `HttpProtocolVersion.HTTP_1_1` natvrdo; tělo jde přes `Channel.UNLIMITED` | `ktor-client-darwin/.../DarwinTaskHandler.kt` ř. 94, 31 (oponent, bezpecak) | `verze` na iOS = `null`; buffer bez zpětného tlaku do zrušení tasku |
+| F18 | OkHttp `RetryAndFollowUpInterceptor.followUpRequest` zopakuje POST při 503 + `Retry-After: 0` nezávisle na `retryOnConnectionFailure`; 408 jen s ním; 401 a 407 přes autentikátor. Výjimka je jednorázové tělo (`isOneShot`). Ktor `ByteArrayContent`/`TextContent` → `toRequestBody` jednorázové není, `WriteChannelContent` → `StreamRequestBody` ano. | OkHttp 5.3.2 `RetryAndFollowUpInterceptor.kt`; Ktor `OkHttpEngine.kt` ř. 212–243 (bezpecak) | jednorázové tělo na OkHttp, `authenticator = NONE` |
+| F19 | Normální návrat z `execute { }` → `cleanup(null)` → `job.complete()` + `join()` čeká na writer. OkHttp blokuje v `source.read`, Darwin ruší task jen s `cause != null`. | `HttpStatement.kt`, `OkHttpEngine.kt` ř. 166–183 (oponent) | předčasné ukončení jen výjimkou |
 
-Neověřeno (ověří `koder` nebo S-test):
+Neověřeno, ověří S-test (kap. 7):
 
-- zda Darwin engine bufferuje mezi `didReceiveData` a kanálem bez zpětného tlaku (vliv jen na paměť do zrušení tasku, kap. 3.4);
-- zda CFNetwork tiše opakuje POST na zastaralém znovupoužitém spojení. Podle dostupných informací ne, výsledkem je chyba `-1005`.
+- zda CFNetwork tiše zopakuje POST na zastaralém spojení;
+- zda NSURLSession respektuje `Accept-Encoding` nastavené aplikací (O10).
 
 ---
 
-## 2. Cíl a rozsah
+## 2. Rozsah
 
 **V 3c:**
 
 1. konfigurace `defaultHttpClient()` po platformách;
-2. funkce výměny SOAP s limitem těla (nový soubor, volá ji 3b);
-3. pomocná kontrola zakázaných pluginů;
-4. testy.
+2. `posliSoap` s limitem těla;
+3. `zakazanePluginy()`;
+4. konstanta brány `OVERENI_PODPISU_ODPOVEDI`;
+5. testy.
 
-**Mimo 3c (cílové PR):**
+**Mimo 3c:**
 
 | Co | Kam |
 |---|---|
-| `withTimeoutOrNull` a mezní doba, mapování na `EetResult`, podpis, `priprav`/`odesli`, úprava spiku | 3b |
-| `res/xml/network_security_config.xml`, manifest, iOS ATS v `Info.plist` | PR 7 (`12` fáze 3, Ochrana dat) |
-| Ověření podpisu odpovědi FS (GFŘ / I.CA), `podpis_overen` | fáze 5 (samostatné issue) |
-| Horní mez mezní doby v nastavení | fáze 4 (Nastavení), viz O6 |
-| Dotaz na FS k HTTP/2 | `16` kap. 15 dotaz 6 (existuje), doplnění kap. 9 |
+| `withTimeoutOrNull`, mapování na `EetResult`, podpis, `EetOdesilac` bez `HttpClient` ve veřejném API, kontrola brány při vytvoření | 3b |
+| kontrola brány při aktivaci produkční DB, UX zásahu (B-3) | `core` (PR 6), `shared` (fáze 4) |
+| NSC, manifest, ATS, CI kontrola konfigurace | PR 7 |
+| ověření podpisu odpovědi FS (podle kap. 4) | fáze 5 |
+| mezní doba v Nastavení 2–20 s | fáze 4 |
 
 ---
 
 ## 3. Návrh
 
-### 3.1 Soubory
+### 3.1 Soubory a source set
 
 | Soubor | Obsah |
 |---|---|
-| `eet/src/commonMain/kotlin/cz/ok3nko/eet/transport/EetTransport.kt` (nový) | konstanty, `eetZaklad()`, `SurovaOdpoved`, `posliSoap()`, `zakazanePluginy()` |
-| `eet/src/okhttpMain/kotlin/cz/ok3nko/eet/transport/EetOkHttp.kt` (nový, mezilehlý source set pro `android` a `jvm`, viz O5) | `OkHttpClient.Builder.eetOkHttp()` |
+| `eet/src/commonMain/kotlin/cz/ok3nko/eet/transport/EetTransport.kt` (nový) | konstanty, `eetZaklad()`, `SurovaOdpoved`, `posliSoap`, `posliSoapNa`, `zakazanePluginy()` |
+| `…/transport/JednorazoveTelo.kt` (`expect`) a `actual` v `okhttpMain` a `iosMain` | tělo požadavku podle enginu (kap. 3.4) |
+| `eet/src/okhttpMain/kotlin/cz/ok3nko/eet/transport/EetOkHttp.kt` (nový) | `OkHttpClient.Builder.eetOkHttp()` |
 | `eet/src/iosMain/kotlin/cz/ok3nko/eet/transport/EetDarwin.kt` (nový) | `NSURLSessionConfiguration.eetDarwin()` |
-| `Platform.android.kt`, `Platform.jvm.kt`, `Platform.ios.kt` | jen tělo `defaultHttpClient()` (signatura beze změny) |
-| `eet/build.gradle.kts` | jen mezilehlý source set `okhttpMain` (O5), **žádná nová závislost** |
+| `Platform.{android,jvm,ios}.kt` | jen tělo `defaultHttpClient()` |
+| `eet/build.gradle.kts` | source set `okhttp` a přesun `ktor-client-okhttp` do `okhttpMain`, žádná nová závislost |
 
-### 3.2 Společný základ (`commonMain`)
+**Povinná podoba source setu** (O-2, ověřeno buildem oponentem). `dependsOn` vypne výchozí šablonu hierarchie a `iosMain` by se nepřekládal. `withAndroidTarget()` neodpovídá AGP 9 `android {}`.
 
 ```kotlin
-internal const val MAX_TELO_BAJTU = 65_536          // 64 KiB; parser 3a kontroluje > 65 536 znaků (obrana do hloubky)
-internal const val POJISTKA_MS = 30_000L            // timeouty enginu; > max. mezní doby (O6)
-
-internal fun HttpClientConfig<*>.eetZaklad() {
-    followRedirects = false     // odinstaluje HttpRedirect (F6)
-    expectSuccess = false       // 4xx/5xx nejsou výjimka, rozhoduje tělo (18 kap. 3.7)
-    // žádné install(...): HttpRequestRetry, HttpTimeout, Logging, ContentEncoding, HttpCookies, HttpCache
+applyDefaultHierarchyTemplate {
+    common { group("okhttp") { withCompilations { it.target.platformType in setOf(KotlinPlatformType.jvm, KotlinPlatformType.androidJvm) } } }
 }
+// okhttpMain.dependencies { implementation(libs.ktor.client.okhttp) }  (místo androidMain + jvmMain)
 ```
 
-`eetZaklad()` se volá v každém `defaultHttpClient()` i v testech (`HttpClient(MockEngine) { eetZaklad() }`), takže `MockEngine` testuje stejné nastavení klienta.
+Kontrola: build bez varování „Unused Kotlin Source Sets“ a „Default Kotlin Hierarchy Template Not Applied“.
+
+### 3.2 Konstanty a společný základ (`commonMain`)
+
+```kotlin
+internal const val MAX_TELO_BAJTU = 65_536            // parser 3a: > 65 536 znaků (obrana do hloubky)
+const val MAX_MEZNI_DOBA_MS = 20_000L                 // veřejné: 3b require, core a Nastavení (O6)
+internal const val POJISTKA_MS = 30_000L              // > MAX_MEZNI_DOBA_MS
+internal const val POJISTKA_S = 30.0                  // Darwin (sekundy)
+internal const val MAX_TRANSACTION_ID = 128           // ořez už v 3c, očištění 3a (64) dělá 3b
+const val OVERENI_PODPISU_ODPOVEDI = false            // brána ostrého provozu (kap. 3.7); přepne PR fáze 5
+
+internal fun HttpClientConfig<*>.eetZaklad() {
+    followRedirects = false   // odinstaluje HttpRedirect
+    expectSuccess = false     // 4xx/5xx nejsou výjimka (18 kap. 3.7)
+    // žádné install(...)
+}
+```
 
 ### 3.3 Engine
 
@@ -107,21 +168,21 @@ internal fun HttpClientConfig<*>.eetZaklad() {
 
 ```kotlin
 internal fun OkHttpClient.Builder.eetOkHttp(): OkHttpClient.Builder = apply {
-    followRedirects(false); followSslRedirects(false)          // už výchozí v Ktor (F1), výslovně
-    retryOnConnectionFailure(false)                            // Ktor dává true (F1) → tichý druhý POST se stejným UUID
-    protocols(listOf(Protocol.HTTP_1_1))                       // ALPN nabídne jen http/1.1 (ROZH 2.3.2)
-    connectionSpecs(listOf(ConnectionSpec.MODERN_TLS))         // TLS 1.3/1.2, bez CLEARTEXT (F5)
-    connectTimeout(POJISTKA_MS, MILLISECONDS); readTimeout(…); writeTimeout(…); callTimeout(…)
-    connectionPool(ConnectionPool(0, 1, SECONDS))              // bez znovupoužití spojení (O4)
+    followRedirects(false); followSslRedirects(false)
+    retryOnConnectionFailure(false)                         // F1; 408 a obnova spojení
+    authenticator(Authenticator.NONE); proxyAuthenticator(Authenticator.NONE)   // 401/407 bez follow-up (F18)
+    protocols(listOf(Protocol.HTTP_1_1))
+    connectionSpecs(listOf(ConnectionSpec.MODERN_TLS))
+    connectTimeout/readTimeout/writeTimeout/callTimeout(POJISTKA_MS, MILLISECONDS)
+    connectionPool(ConnectionPool(0, 1, SECONDS))           // bez reuse (O4)
+    fastFallback(true)                                      // víc IP z DNS (O-7), výchozí, výslovně
     cache(null); cookieJar(CookieJar.NO_COOKIES)
-    // NIKDY: sslSocketFactory, hostnameVerifier, certificatePinner (varianta A, kap. 4), dns, interceptory
+    // NIKDY: sslSocketFactory, hostnameVerifier, certificatePinner, dns, interceptory
 }
-
-actual fun defaultHttpClient(): HttpClient = HttpClient(OkHttp) {
-    eetZaklad()
-    engine { config { eetOkHttp() } }   // ne preconfigured (F2)
-}
+actual fun defaultHttpClient() = HttpClient(OkHttp) { eetZaklad(); engine { config { eetOkHttp() } } }
 ```
+
+Proti 503 + `Retry-After: 0` chrání jednorázové tělo (kap. 3.4). Síťový interceptor, který by mazal `Retry-After`, se nepoužije, protože by šel proti zásadě „žádné interceptory“.
 
 **Darwin (iOS):**
 
@@ -129,282 +190,307 @@ actual fun defaultHttpClient(): HttpClient = HttpClient(OkHttp) {
 internal fun NSURLSessionConfiguration.eetDarwin() {
     URLCache = null; requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData
     HTTPCookieStorage = null; HTTPShouldSetCookies = false; URLCredentialStorage = null
-    timeoutIntervalForRequest = POJISTKA_S; timeoutIntervalForResource = POJISTKA_S   // výchozí 60 s / 7 dní (F11)
-    waitsForConnectivity = false            // bez sítě hned chyba, ne čekání
-    allowsCellularAccess = true; allowsExpensiveNetworkAccess = true
-    allowsConstrainedNetworkAccess = true   // „Úsporný režim dat“ nesmí blokovat EET
+    timeoutIntervalForRequest = POJISTKA_S; timeoutIntervalForResource = POJISTKA_S
+    waitsForConnectivity = false
+    allowsCellularAccess = true; allowsExpensiveNetworkAccess = true; allowsConstrainedNetworkAccess = true
     TLSMinimumSupportedProtocolVersion = tls_protocol_version_TLSv12
-    HTTPMaximumConnectionsPerHost = 1; HTTPShouldUsePipelining = false
+    HTTPShouldUsePipelining = false
+    // HTTPMaximumConnectionsPerHost: výchozí (O9)
 }
-
-actual fun defaultHttpClient(): HttpClient = HttpClient(Darwin) {
+actual fun defaultHttpClient() = HttpClient(Darwin) {
     eetZaklad()
-    engine {
-        configureSession { eetDarwin() }
-        configureRequest { setTimeoutInterval(POJISTKA_S) }
-        // bez handleChallenge (varianta A), bez usePreconfiguredSession (žádná background session)
-    }
+    engine { configureSession { eetDarwin() }; configureRequest { setTimeoutInterval(POJISTKA_S) } }
+    // bez handleChallenge, bez usePreconfiguredSession
 }
 ```
 
-HTTP/1.1 na Darwinu vynutit nejde (kap. 5). Spojení se na iOS znovu používají; omezení je `HTTPMaximumConnectionsPerHost = 1` (O4).
-
-**DNS:** OkHttp bez poolu otevře pro každý požadavek nové spojení a `Dns.SYSTEM` se zeptá systémového resolveru, který respektuje TTL (`02` kap. 1.2). Na iOS řeší DNS systém u každého nového spojení. Výjimkou je jen JVM: `InetAddress` tam drží kladné výsledky ~30 s, ale JVM slouží jen pro testy.
+**DNS:** OkHttp bez poolu dělá nové spojení, a tedy i nový dotaz na systémový resolver (TTL), u každého POST. iOS spojení znovu používá (O9).
 
 ### 3.4 Výměna a limit těla (rozhraní pro 3b)
-
-Návrh 3b (`20`) počítá s `HttpResponse.teloOmezene(maxBajtu): String?` volanou po `post()`. To nestačí, protože `SaveBody` by tělo načetlo celé (F8). **Doporučení:** 3c dodá celou výměnu jako jednu funkci a 3b ji jen zavolá uvnitř `withTimeoutOrNull`.
 
 ```kotlin
 internal sealed interface SurovaOdpoved {
     val status: Int
-    val transactionId: String?      // surové (první hodnota hlavičky); očistí volající funkcí z 3a (18 kap. 3.6)
-    val verze: String               // "HTTP/1.1" / "HTTP/2.0": diagnostika O3, PlaygroundIT
-    data class Telo(val text: String, …) : SurovaOdpoved
-    data class PrilisVelke(…) : SurovaOdpoved           // → Nedoruceno(TELO_PRILIS_VELKE)
-    data class NeplatneKodovani(…) : SurovaOdpoved      // → Nedoruceno(NENI_XML)
+    val transactionId: String?      // první hodnota hlavičky, ořez 128; očištění (3a, 64) dělá 3b
+    val verze: String?              // "HTTP/1.1"/"HTTP/2.0" jen OkHttp; iOS null (F17)
+    data class Telo(val text: String, …) : SurovaOdpoved { override fun toString() = "Telo(status, ${text.length} znaků)" }
+    data class PrilisVelke(…) : SurovaOdpoved          // → Nedoruceno(TELO_PRILIS_VELKE)
+    data class NeplatneKodovani(…) : SurovaOdpoved     // → Nedoruceno(NENI_XML)
 }
 
-/** Jeden POST bez opakování. Výjimky sítě propouští (3b → SIT), CancellationException beze změny. */
-internal suspend fun HttpClient.posliSoap(url: String, xml: String, maxBajtu: Int = MAX_TELO_BAJTU): SurovaOdpoved
+/** Jeden POST bez opakování. Výjimky sítě propouští, CancellationException beze změny. */
+internal suspend fun HttpClient.posliSoap(prostredi: EetEnvironment, telo: ByteArray, maxBajtu: Int = MAX_TELO_BAJTU): SurovaOdpoved
+/** Jen pro posliSoap a testy (lokální server přes http). */
+internal suspend fun HttpClient.posliSoapNa(url: Url, telo: ByteArray, maxBajtu: Int): SurovaOdpoved
+
+internal expect fun jednorazoveTelo(bajty: ByteArray, typ: ContentType): OutgoingContent
+//   okhttpMain: WriteChannelContent se známým contentLength → StreamRequestBody, isOneShot = true, Content-Length (ne chunked)
+//   iosMain:    ByteArrayContent → NSData, Content-Length (WriteChannelContent by na Darwinu šel jako HTTPBodyStream = chunked)
 ```
 
 ```
-posliSoap(url, xml, max):
-  require(url.startsWith("https://"))                      // obrana; endpoint je z EetEnvironment
-  preparePost(url) {
-      header("SOAPAction", EetXml.SOAP_ACTION)
-      setBody(TextContent(xml, text/xml; charset=utf-8))
-  }.execute { r ->                                         // streamování, SaveBody se nepoužije (F8)
-      meta = (r.status.value, r.headers["X-Global-Transaction-Id"], r.version.toString())
-      if r.contentLength() > max && Content-Encoding chybí/identity → PrilisVelke   // bez čtení těla
-      b = r.bodyAsChannel().readRemaining(max + 1L).readByteArray()
-      if b.size > max → PrilisVelke                        // konec execute{} zruší zbytek a zavře spojení
-      b = bez UTF-8 BOM (EF BB BF) na začátku
-      text = b.decodeToString(throwOnInvalidSequence = true)   // common stdlib
-             catch CharacterCodingException → NeplatneKodovani
-      Telo(text)
-  }
+posliSoap(prostredi, telo, max):
+  check(prostredi != PRODUKCE || OVERENI_PODPISU_ODPOVEDI)   // brána (kap. 3.7), před jakýmkoli spojením
+  posliSoapNa(Url(prostredi.endpoint), telo, max)            // https + host plynou z enumu (test T9)
+
+posliSoapNa(url, telo, max):
+  try {
+    preparePost(url) { header("SOAPAction", …); setBody(jednorazoveTelo(telo, text/xml; charset=utf-8)) }
+      .execute { r ->
+        meta = (r.status.value, r.headers["X-Global-Transaction-Id"]?.take(128), verze)
+        if r.status in 300..399 → throw Ukonceno(Telo("", meta))           // tělo se nečte (O-8), parser → REDIRECT
+        if Content-Length > max && Content-Encoding chybí/identity → throw Ukonceno(PrilisVelke(meta))
+        b = r.bodyAsChannel().readRemaining(max + 1L).readByteArray()
+        if b.size > max → throw Ukonceno(PrilisVelke(meta))
+        dekóduj UTF-8 striktně (bez BOM) → Telo | NeplatneKodovani          // tělo dočteno do EOF, normální návrat
+      }
+  } catch (u: Ukonceno) { u.vysledek }      // interní výjimka bez stack trace; cleanup(cause) zruší call/task (F19)
 ```
 
-- **Chunked bez délky:** pokrývá čtení s limitem `max + 1`. Kontrola `Content-Length` je jen zkratka.
-- **Komprese:** OkHttp (`BridgeInterceptor`) i NSURLSession dekomprimují gzip transparentně. Limit se proto počítá z **dekomprimovaných** bajtů, takže gzip bomba skončí na 64 KiB + 1. Předběžnou kontrolu `Content-Length` lze použít jen bez `Content-Encoding`, protože OkHttp po dekompresi `Content-Length` odstraní.
-- **Kódování:** vždy UTF-8 bez ohledu na `charset` v `Content-Type`, protože FS odpovídá v UTF-8. Neplatné UTF-8 je nesprávně utvořené XML, takže `NENI_XML` (stejně jako by rozhodl parser). Náhrada znakem U+FFFD se nepoužije, aby se poškozená odpověď nikdy nedostala do parseru jako zdánlivě platná.
-- **Darwin:** data chodí průběžně přes `didReceiveData`. Po překročení limitu se task zruší. Mezi delegátem a kanálem může být krátce v paměti víc než 64 KiB (neověřeno, viz kap. 1). Shora to omezuje zrušení a pojistka 30 s.
-- **3xx:** tělo se přečte s limitem a jde do parseru, který vrátí `Nedoruceno(REDIRECT)` (`18` kap. 3.0).
+- **Chunked bez délky** pokrývá čtení s limitem `max + 1`. Kontrola `Content-Length` je jen zkratka.
+- **Komprese:** limit se počítá z dekomprimovaných bajtů, gzip bomba skončí na 64 KiB + 1 (O10).
+- **UTF-8:** `decodeToString(throwOnInvalidSequence = true)`. Neplatná sekvence, osamocený surrogát (`ED A0 80`) i overlong (`C0 AF`) vedou na `NeplatneKodovani`.
+- **Darwin:** `Channel.UNLIMITED` (F17). Do zrušení tasku může být v paměti víc než 64 KiB. Shora to omezuje rychlost sítě × čas do zrušení a pojistka 30 s.
 
-**Mapování v 3b** (pro úplnost, implementuje 3b):
+**Mapování v 3b:**
 
 | Vstup | `EetResult` |
 |---|---|
-| `Telo` | `EetResponseParser.parse(status, text, transactionId)` |
-| `PrilisVelke` | `Nedoruceno(TELO_PRILIS_VELKE, popis = "tělo odpovědi > 64 KiB", httpStatus = status, transactionId = očištěné)` |
-| `NeplatneKodovani` | `Nedoruceno(NENI_XML, popis = "neplatné UTF-8", httpStatus = status, …)` |
+| `Telo` | `EetResponseParser.parse(status, text, transactionId)` (3xx → `REDIRECT`) |
+| `PrilisVelke` | `Nedoruceno(TELO_PRILIS_VELKE, httpStatus = status, transactionId = očištěné)` |
+| `NeplatneKodovani` | `Nedoruceno(NENI_XML, httpStatus = status, …)` |
 | `withTimeoutOrNull` → null | `Nedoruceno(TIMEOUT, httpStatus = null)` |
-| výjimka (včetně pojistky enginu: OkHttp `InterruptedIOException`/`SocketTimeoutException`, Darwin `NSURLErrorTimedOut`, chyba TLS, `UnknownServiceException` pro cleartext) | `Nedoruceno(SIT, httpStatus = null)` |
+| jiná výjimka (pojistka enginu, TLS, síť) | `Nedoruceno(SIT, httpStatus = null)` |
+| `IllegalStateException` z brány | nevolat: 3b/`core` musí `PRODUKCE` odmítnout dřív (kap. 3.7) |
 
-**Varianta B (podle `20`):** 3c dodá jen `internal suspend fun HttpResponse.teloOmezene(max): SurovaOdpoved` a 3b napíše `preparePost(…).execute { it.teloOmezene(…) }` sám. Kolize jsou stejně malé, ale povinnost volat funkci uvnitř `execute { }` hlídá jen review a test „nekonečné tělo“ (kap. 7, T2). Proto se doporučuje A.
+**Proč ne `HttpResponse.teloOmezene()` z `20`:** po `post()` je tělo kvůli `SaveBody` celé v paměti (F8). Předčasné ukončení navíc musí jít výjimkou z `execute` (F19) a jednorázové tělo z podepsaných bajtů (F18). Všechno to drží jedna funkce.
 
-### 3.5 Timeouty: primární vs. pojistka
+### 3.5 Timeouty
 
-- **Primární limit = mezní doba**, vlastní ji 3b: `withTimeoutOrNull(timeoutMs)` kolem celého `posliSoap` (connect + POST + čtení těla), `TIMEOUT`.
-- **Pojistka enginu = 30 s** (OkHttp connect, read, write a call; Darwin request, resource a `timeoutInterval` požadavku). Je vždy větší než nejdelší `timeoutMs` (opakování `max(mez, 10 s)`). Uplatní se, jen když zrušení korutiny nezabere. Vystřelí-li, výsledek je `SIT`.
-- **`HttpTimeout` plugin se neinstaluje:**
-  - u OkHttp by přepsal connect/read/write (F3);
-  - u Darwinu by přepsal `timeoutInterval` (F11);
-  - druhý mechanismus by zbytečně vedl ke sporu `TIMEOUT` vs. `SIT`.
-- **Podmínka:** horní mez mezní doby (`20 s`, O6) musí být menší než pojistka. Jinak by pojistka zkracovala mezní dobu nastavenou uživatelem.
+- **Primární limit = mezní doba** v 3b: `withTimeoutOrNull` kolem celého `posliSoap` → `TIMEOUT`.
+- **Pojistka enginu 30 s** → `SIT`. Je větší než `MAX_MEZNI_DOBA_MS`; to platí i pro opakování, protože `max(mez, 10 s)` ≤ 20 s.
+- **`HttpTimeout` se neinstaluje** (F3, F11).
 
-### 3.6 Zakázané pluginy (Retry, Logging)
-
-- `eet` nezávisí na `ktor-client-logging`, takže `defaultHttpClient()` `Logging` mít nemůže. Retry se instaluje jen výslovně (F6).
-- **Riziko je jen v klientovi předaném zvenku** (`EetClient(httpClient = …)` ve spiku, později `EetOdesilac`).
-- 3c dodá kontrolu:
+### 3.6 Zakázané pluginy
 
 ```kotlin
-/** Názvy zakázaných pluginů nainstalovaných v klientovi; prázdné = OK. */
-internal fun HttpClient.zakazanePluginy(): List<String> =
-    listOfNotNull(
-        "HttpRequestRetry".takeIf { pluginOrNull(HttpRequestRetry) != null },
-        "HttpRedirect".takeIf { pluginOrNull(HttpRedirect) != null },
-        "HttpTimeout".takeIf { pluginOrNull(HttpTimeout) != null },
-    )
+internal fun HttpClient.zakazanePluginy(): List<String>
+//  HttpRequestRetry, HttpRedirect, HttpTimeout, HttpCookies, HttpCache, DefaultRequest (pluginOrNull; vše v ktor-client-core)
 ```
 
-`Logging` takto zjistit nejde (F13). **Doporučení pro 3b (O3):** veřejné API `EetOdesilac` `HttpClient` nepřijímá a vytváří si ho samo přes `defaultHttpClient()` (jeden na proces). `internal` konstruktor s `HttpClient` slouží jen testům a v `init` volá `require(zakazanePluginy().isEmpty())`. Spike `shared` předává `SharedHttp.client = defaultHttpClient()`, takže 3b parametr jen odstraní. Do té doby (3c před 3b) platí dokumentovaná povinnost v KDoc `EetClient`/`defaultHttpClient`. `Logging` se v `eet` nepoužije **ani v debug**: tělo nese EIČ a částky, logujeme vlastním souhrnem přes Kermit (ROZH 13 bod 10).
+Nezachytí `Logging`, `ContentEncoding` (jiné artefakty), interceptory `sendPipeline`/`HttpSend` ani `config { install }` (F13, B-6). **Spolehlivá ochrana je jen O3 A:** veřejné API 3b `HttpClient` nepřijímá. Jakmile spike přestane předávat klienta, `defaultHttpClient()` se v 3b změní na `internal` a zváží se `api(ktor-client-core)` → `implementation`. `zakazanePluginy()` zůstává jako `require` v interním konstruktoru pro testy. `Logging` se v `eet` nepoužije ani v debug buildu.
+
+### 3.7 Brána ostrého provozu v kódu (B-2)
+
+- `OVERENI_PODPISU_ODPOVEDI = false`, dokud fáze 5 neověřuje podpis odpovědi (kap. 4).
+- **Kontroly ve třech vrstvách:**
+  1. `posliSoap` vyhodí `IllegalStateException` pro `PRODUKCE`, ještě před spojením (poslední obrana, 3c);
+  2. `EetOdesilac` (3b) odmítne `PRODUKCE` už při vytvoření;
+  3. `core` (PR 6) odmítne aktivaci produkční DB s blokací `PROSTREDI_NEPOVOLENO`.
+- Testy jsou v 3c i 3b. Konstantu přepne PR fáze 5.
+- **Nepoužije se** „`Prijato` bez podpisu → `NeplatnaOdpoved`“: vedlo by na nekonečné opakování.
+- Dopad: release s produkcí nic neodešle, dokud není fáze 5. Odpovídá to R22 (vývojářský režim jen PG) a `12` (ostrý provoz až po dokončení).
 
 ---
 
-## 4. Pinning – rozhodnutí autora (O1)
+## 4. Pinning (O1)
 
-Hrozba: síťový útočník (U2) s CA, které zařízení důvěřuje. Na iOS stačí uživatelský profil s plnou důvěrou (F15), na Androidu by šlo jen o root nebo kompromitovanou veřejnou CA. Útočník podvrhne `Prijato`, tržba je `POTVRZENA` bez skutečného POK a už se nikdy neodešle (`16` kap. 1). Kontrola formátu POK, UUID a `test` v `core` tomu nezabrání, protože útočník vidí odeslané UUID.
+Hrozba: síťový útočník s CA, které zařízení důvěřuje (na iOS stačí uživatelský profil, F15). Podvrhne `Prijato`, tržba je `POTVRZENA` bez POK a už se nepošle. Útočník vidí odeslané UUID, takže kontroly `core` tomu nezabrání.
 
-| Var. | Popis | Pro | Proti |
-|---|---|---|---|
-| **A** | Nepinovat. Systémová validace řetězce a hostname. **Ověření podpisu odpovědi FS (fáze 5) je podmínkou ostrého provozu.** | V souladu s `02` kap. 1.2 a `17` kap. 2. Žádné riziko výpadku při změně certifikátu nebo CA. Podpis GFŘ chrání integritu i proti kompromitované veřejné CA. Podvrhnout podepsanou odpověď s naším novým UUID nejde. | Do fáze 5 je iOS s uživatelskou CA zranitelný (jen PG a vývoj, žádný ostrý provoz). Důvěrnost (EIČ, částky) proti MITM s uživatelskou CA nechrání. |
-| B | Omezit kotvy na sadu kořenů DigiCert (~6: Global Root G2/G3, Global Root CA, High Assurance EV Root, TLS RSA4096 Root G5, TLS ECC P384 Root G5). iOS: `handleChallenge` + `SecTrustSetAnchorCertificates` + `SecTrustSetAnchorCertificatesOnly(true)` + `SecTrustEvaluateWithError`. OkHttp: `CertificatePinner` na SPKI kořenů a intermediátů DigiCert. | Odolá uživatelské CA na iOS i kompromitaci jiné CA. Odpovídá „důvěryhodná CA“ z PR-CZ 3.2. | Při změně dodavatele TLS u FS (veřejná zakázka) nebo nového kořene DigiCert výpadek všech instalací do aktualizace z obchodu (review iOS dny), tedy riziko lhůty 48 h. Nutná údržba seznamu. Nový kód v `iosMain` s cinteropem Security. Je to rozporné s „nepinovat“, i když nejde o leaf ani SPKI serveru. |
-| C | Pin leaf nebo SPKI serveru | – | Výslovně zakázáno (`02` kap. 1.2). Certifikát se může kdykoli změnit. **Vyloučeno.** |
-| D | Jen detekce nebo varování uživatelské CA | – | Na iOS neexistuje API (F15). Na Androidu zbytečné (F14). **Vyloučeno.** |
+| Var. | Popis | Hodnocení |
+|---|---|---|
+| **A** | Nepinovat. Systémová validace. **Ověření podpisu odpovědi FS (fáze 5) je brána ostrého provozu, vynucená v kódu (kap. 3.7).** | **doporučeno**; souhlasí oponent i bezpecak (podmíněno B-2, B-4) |
+| B | Kotvy jen kořeny DigiCert. iOS: `SecTrustSetAnchorCertificates` + `…Only(true)`; OkHttp: `CertificatePinner` na SPKI DigiCert. | záloha, pokud fáze 5 nepůjde. Při změně CA u FS výpadek všech instalací do aktualizace, riziko lhůty 48 h. |
+| C | Pin leaf nebo SPKI serveru | vyloučeno (`02` kap. 1.2) |
+| D | Detekce uživatelské CA | nejde (F15) |
+| – | CT (`NSRequiresCertificateTransparency`), EV (`kSecTrustExtendedValidation`) | zamítnuto bezpecakem: CT neplatí pro vlastní CA, EV na iOS 16+ neověřené |
 
-**Doporučení: A.** Integritu výsledku má chránit podpis odpovědi FS, ne TLS. Ten platí i při kompromitaci veřejné CA a nezavádí riziko výpadku. Dopady:
+**Požadavky na fázi 5 (B-4, pro `12`):**
 
-- v `12` přesunout „Ověření podpisu potvrzovacích zpráv FS“ z „samostatné issue“ na **bránu ostrého provozu** (release s produkcí nesmí jít k uživatelům bez něj);
-- B zůstává připravená záloha, kdyby ověření podpisu ve fázi 5 nešlo realizovat.
+1. kotva = vložený kořen I.CA (Public CA/RSA 06/2022) se `SecTrustSetAnchorCertificatesOnly(true)`, případně vlastní ověření řetězce, ne systémové úložiště;
+2. subjekt `O=GFŘ` a **CN podle prostředí**: PG `NEOSTRE - playground prostredi EET`, produkce `Spolecne technicke zarizeni spravce dane EET` (`02` kap. 1.1);
+3. keyUsage podpisu, platnost certifikátu k `dat_prij`;
+4. ochrana proti XML Signature Wrapping (podepsaný prvek = ten, ze kterého se čte);
+5. podpis kryje `uuid_zpravy`, `pok` a `test`.
 
 ---
 
 ## 5. Android, iOS a O3 (HTTP/1.1 na iOS)
 
-**Android (rozdělení 3c × PR 7):**
+**Android:**
 
-- **3c:** engine nepřebírá `TrustManager`, `HostnameVerifier`, `SSLSocketFactory` ani `CertificatePinner`, takže platí `networkSecurityConfig` aplikace (F14). Cleartext zakáže `connectionSpecs` i bez manifestu. JVM test (T10) kontroluje, že nic z toho není přenastavené.
-- **PR 7:** `res/xml/network_security_config.xml` obsahuje `<base-config cleartextTrafficPermitted="false"><trust-anchors><certificates src="system"/></trust-anchors></base-config>`, **bez `<debug-overrides>`** (ani v debug, aby se PG chovalo jako produkce) a s `android:networkSecurityConfig` v manifestu. Kontrola: review a ruční ověření s proxy a uživatelskou CA, kdy se spojení musí odmítnout.
+- **3c:** engine nepřenastavuje důvěru (F14). Cleartext zakáže `connectionSpecs`.
+- **PR 7:** `network_security_config.xml` s `base-config cleartextTrafficPermitted="false"` a jen `system` kotvami, **bez `debug-overrides`**. Ruční test s proxy a uživatelskou CA musí na Androidu selhat.
 
 **iOS:**
 
-- **3c:** bez `handleChallenge` (A), TLS 1.2+.
-- **PR 7:** ATS bez výjimek v `Info.plist`.
-- **Fáze 5:** ověření podpisu odpovědi (kap. 4).
+- **3c:** bez `handleChallenge`.
+- **PR 7:** ATS bez výjimek.
+- Ruční test s proxy na iOS **projde**. Je to přijaté riziko varianty A do fáze 5.
+- CI kontrola v PR 7: `plutil` bez výjimek ATS, NSC bez `user` a `debug-overrides`.
 
-**O3: HTTP/1.1 na iOS.** NSURLSession nabízí v ALPN `h2` a HTTP/1.1 vynutit neumí (F16). Server, který h2 nenabízí, vyjedná http/1.1 a problém nevznikne.
+**O3 – ověření ALPN** (lokálně, bez POST, jen handshake, PG i produkce):
 
-Postup ověření (lokálně, bez POST, jen TLS handshake):
-
-1. `curl -sv --http2 -o /dev/null https://pg.trzbyeet.gov.cz/eet/services/EETServiceSOAP/v4 2>&1 | grep -i ALPN`, totéž pro `trzbyeet.gov.cz`;
+1. `curl -sv --http2 -o /dev/null https://pg.trzbyeet.gov.cz/eet/services/EETServiceSOAP/v4 2>&1 | grep -iE 'ALPN|alt-svc'`;
 2. `openssl s_client -connect pg.trzbyeet.gov.cz:443 -alpn h2,http/1.1 </dev/null | grep -i ALPN`;
-3. výsledek (server vybral `h2` / `http/1.1` / bez ALPN) a datum zapsat do `09`.
+3. když server vybere `h2` nebo hlásí `Alt-Svc: h3`: na iPhonu `CFNETWORK_DIAGNOSTICS=3` v lokálním Xcode schématu (**`.xcscheme` necommitovat**) a jedna ověřovací zpráva na PG;
+4. výsledek a datum zapsat do `09`.
 
-Pokud server vybere `h2`:
-
-- spike na iPhonu proti PG (ostrá i ověřovací zpráva) a zaznamenat `SurovaOdpoved.verze`;
-- spolehlivější zdroj: `CFNETWORK_DIAGNOSTICS=3` v Xcode schématu, kde log ukazuje vyjednaný protokol.
+`SurovaOdpoved.verze` na iOS nic nedokazuje (F17).
 
 | Var. | Popis | Hodnocení |
 |---|---|---|
-| **A** | Přijmout h2 na iOS, dokud FS neodpoví na dotaz 6 (`16` kap. 15). Uvést v `08` (omezení iOS). | doporučeno; nulový kód |
-| B | Ktor CIO na iOS | **nejde**, CIO na Native nemá TLS (F12) |
-| C | Vlastní HTTP/1.1 klient nad Network.framework (`NWConnection` + `sec_protocol_options_add_tls_application_protocol("http/1.1")`) | stovky řádků (rámování, chunked, cinterop), nové riziko; jen pokud FS h2 odmítá |
-
-**Doporučení:** nejdřív krok 1–3. Když server h2 nenabízí, O3 se uzavře. Jinak A a dotaz na FS. C jen při odpovědi „h2 nepodporujeme / odmítáme“.
+| **A** | Server h2 nenabízí → O3 uzavřít. Jinak přijmout h2 na iOS do odpovědi FS (dotaz 6), uvést v `08`. | doporučeno |
+| B | Ktor CIO na iOS | nejde (F12) |
+| C | Vlastní HTTP/1.1 nad Network.framework (ALPN `http/1.1`) | jen při odpovědi FS „h2 odmítáme“ |
 
 ---
 
-## 6. Model hrozeb transportu (STRIDE, pro bezpecaka)
-
-Aktiva podle `16` kap. 11: A2 fronta a tržby, A3 neměnnost Dat, A5 údaje, A6 oddělení prostředí.
+## 6. Model hrozeb transportu (STRIDE)
 
 | | Hrozba | Opatření v 3c | Zbytkové riziko → kde |
 |---|---|---|---|
-| S | Podvržený server (MITM s uživatelskou CA, kompromitovaná CA) vrátí `Prijato` | systémová validace řetězce a hostname, nic se nepřenastavuje | iOS s uživatelskou CA → **fáze 5 (podpis odpovědi), brána ostrého provozu** (kap. 4) |
-| S | Přesměrování na jiný host | `followRedirects=false`, Darwin delegate (F7, F10), parser → `REDIRECT` | – |
-| T | Změna požadavku | Body podepsané (WS-Security), změna = chyba 4/Fault | jen zahození → `Nedoruceno` |
-| T | Tichý druhý POST (stejné UUID a `dat_odesl`) | `retryOnConnectionFailure(false)`, bez `HttpRequestRetry`, bez pool (O4) | Darwin: CFNetwork POST neopakuje (neověřeno → S-test) |
-| R | Nedohledatelnost pokusu | `transactionId`, `status`, `verze` v `SurovaOdpoved` → `pokus_odeslani` | – |
-| I | Únik EIČ a částek | TLS 1.2+, bez cleartext, bez cache a cookies, bez `Logging`, výjimky bez obsahu těla | MITM s uživatelskou CA (iOS) → A přijímá |
-| D | Obří nebo nekonečné tělo, gzip bomba | limit 64 KiB streamováním (dekomprimované bajty) | Darwin krátký buffer do zrušení |
-| D | Pomalé kapání (slowloris), FS při útoku neodpoví | `withTimeoutOrNull` (3b) + pojistka 30 s | – |
-| D | `waitsForConnectivity`, Low Data Mode | vypnuto / povoleno | – |
-| E | – | žádné vykonávání obsahu; parser 3a | – |
+| S | MITM s důvěryhodnou CA vrátí `Prijato` | systémová validace, nic nepřenastaveno; brána v kódu | iOS s uživatelskou CA → fáze 5 |
+| S | **MITM podvrhne zápornou odpověď**: nepodepsanou `Chybu` 2/3/4/6/7, Fault `Client`, neshodu `test` (B-3) | – | i po fázi 5 (záporné odpovědi FS nepodepisuje): `ODMITNUTA` nebo blokace. Přijato v A. Do `16` kap. 11; UX: „Zkusit znovu (stejná Data)“ na prvním místě a zobrazit `transactionId` (`core`/`shared`) |
+| S | Přesměrování jinam | `followRedirects=false`, Darwin delegate, 3xx bez čtení těla | – |
+| S | Revokovaný certifikát serveru | Android revokaci TLS nekontroluje, iOS jen částečně | integritu kryje fáze 5 |
+| T | Změna požadavku | podepsané Body | zahození → `Nedoruceno` |
+| T | Tichý druhý POST | `retryOnConnectionFailure(false)`, jednorázové tělo (503 + `Retry-After`), `Authenticator.NONE`, bez poolu, bez `HttpRequestRetry` | iOS reuse a CFNetwork → S-test (O9) |
+| R | Nedohledatelnost | `status`, `transactionId`, `verze` (OkHttp) → `pokus_odeslani` | – |
+| I | Únik EIČ a částek | TLS 1.2+, bez cleartext, cache, cookies a `Logging`; `Telo.toString()` bez obsahu | MITM s uživatelskou CA na iOS (A) |
+| I | VPN nebo systémová proxy | TLS end-to-end, proxy bez MITM CA nic nevidí | – |
+| D | Obří nebo nekonečné tělo, gzip bomba, 64 KiB + ticho | limit streamováním + ukončení výjimkou (zruší call) | Darwin buffer do zrušení |
+| D | Slowloris, FS neodpoví | `withTimeoutOrNull` (3b) + pojistka 30 s | – |
+| D | HTTP/3 přes `Alt-Svc` (iOS) | – | ověřit v O3 kroku 1 |
+| E | – | parser 3a | – |
 
 ---
 
 ## 7. Testy
 
-**`commonTest`** (JVM i `iosSimulatorArm64`, `HttpClient(MockEngine) { eetZaklad() }`), soubor `EetTransportTest`:
+**Pokyn pro kodera a testera:**
+
+- Gradle jen přes `tools/claude/gradle.sh`;
+- **nikdy `./gradlew --stop`, `pkill java` ani nic, co zastaví Gradle daemony** (sdílí je víc sessions);
+- lokální servery v testech jen na `127.0.0.1` s náhodným portem a s uzavřením v `finally`.
+
+**`commonTest`** (JVM i iOS simulátor; `HttpClient(MockEngine) { eetZaklad() }` + `posliSoapNa`):
 
 | # | Test |
 |---|---|
-| T1 | tělo přesně 65 536 B → `Telo`; 65 537 B → `PrilisVelke`; obojí s `Content-Length` i bez (`ByteReadChannel` bez délky = chunked) |
-| T2 | **nekonečné tělo** (writer bez konce) → `PrilisVelke` do 1 s, tedy důkaz, že se `SaveBody` nepoužije |
-| T3 | `Content-Length: 10000000` bez `Content-Encoding` → `PrilisVelke` bez čtení těla; s `Content-Encoding: gzip` se rozhoduje až čtením |
-| T4 | neplatné UTF-8 (`C3 28`, osamocené `80`) → `NeplatneKodovani`; BOM se odstraní; vícebajtový znak přes hranici bloků (`ByteReadChannel` po 1 B) se dekóduje správně |
-| T5 | 302 i 307 s `Location` → `Telo(status=302/307)`, **počet požadavků v MockEngine = 1** |
-| T6 | engine vyhodí `IOException` → výjimka propadne, **počet požadavků = 1** |
-| T7 | 500 a 503 s tělem → `Telo` (žádná výjimka, `expectSuccess=false`) |
-| T8 | požadavek: `SOAPAction`, `Content-Type: text/xml; charset=utf-8`, tělo beze změny; odpověď: `transactionId` surový, `verze` |
-| T9 | `http://…` → `IllegalArgumentException` (require) bez požadavku; `zakazanePluginy()`: čistý klient → prázdné, s `HttpRequestRetry`/`HttpTimeout` nebo `followRedirects=true` → názvy |
+| T1 | tělo 65 536 B → `Telo`; 65 537 B → `PrilisVelke`; s `Content-Length` i bez něj |
+| T2 | nekonečné tělo (`GlobalScope.writer`, počítá zapsané bajty) → `PrilisVelke`; čas `TimeSource.Monotonic` na `Dispatchers.Default` < 1 s; zapsaných bajtů ≤ několik násobků limitu |
+| T3 | `Content-Length: 10000000` bez `Content-Encoding` → `PrilisVelke` bez čtení; s `gzip` se čte |
+| T4 | neplatné UTF-8 (`C3 28`, `80`, `ED A0 80`, `C0 AF`) → `NeplatneKodovani`; BOM odstraněn; vícebajtový znak přes hranici bloků (kanál po 1 B) v pořádku |
+| T5 | regresní: 302 a 307 → `Telo("", 302/307)`, tělo nečteno, 1 požadavek; navíc klient s `followRedirects=true` POST stejně nesleduje (F7) |
+| T6 | engine vyhodí `IOException` → výjimka propadne; **vlastní čítač volání handleru = 1** (`requestHistory` se plní až po úspěchu) |
+| T7 | 500 a 503 s tělem → `Telo` |
+| T8 | `SOAPAction`, `Content-Type: text/xml; charset=utf-8`, odeslané bajty == `telo`; `transactionId` 200 znaků → 128; `Telo.toString()` neobsahuje text |
+| T9a | `POJISTKA_MS > MAX_MEZNI_DOBA_MS` a `POJISTKA_S * 1000 == POJISTKA_MS` (hlídá vztah konstant) |
+| T9 | `posliSoap(PRODUKCE)` → `IllegalStateException`, 0 požadavků (brána); oba endpointy `EetEnvironment` jsou `https` s hosty `pg.trzbyeet.gov.cz` a `trzbyeet.gov.cz`; `zakazanePluginy()`: čistý klient prázdný, `HttpRequestRetry`, `HttpTimeout`, `HttpCookies`, `HttpCache`, `DefaultRequest`, `followRedirects=true` → názvy |
 
-**`jvmTest`** (skutečný OkHttp, bez nových závislostí):
-
-| # | Test |
-|---|---|
-| T10 | `OkHttpClient.Builder().followRedirects(true).retryOnConnectionFailure(true).eetOkHttp().build()` (simulace výchozí konfigurace Ktor, F1) → `protocols == [HTTP_1_1]`, `!retryOnConnectionFailure`, `!followRedirects`, `!followSslRedirects`, 4× timeout = 30 s, `connectionSpecs == [MODERN_TLS]`, `certificatePinner == CertificatePinner.DEFAULT`, `hostnameVerifier is OkHostnameVerifier`, `cache == null`, `cookieJar == NO_COOKIES`, `connectionPool.idleConnectionCount() == 0` po požadavku |
-| T11 | `defaultHttpClient()`: `zakazanePluginy().isEmpty()`, `pluginOrNull(HttpRedirect) == null` |
-| T12 | klient z `eetOkHttp()` (přímo `OkHttpClient`, mimo `posliSoap`) na `http://127.0.0.1:…` → `UnknownServiceException` (cleartext zakázán `connectionSpecs`) |
-| T13 | Lokální `java.net.ServerSocket` (jvmTest smí JVM API): přijme požadavek a zavře socket bez odpovědi → výjimka a **server viděl 1 spojení a 1 požadavek**. Varianta: 302 → klient vrátí 302, server viděl 1 požadavek. Klient = `eetOkHttp()` + v testu navíc `CLEARTEXT` (jediná odchylka; TLS pokrývá T10). |
-
-**`iosTest`** (`iosSimulatorArm64Test`):
+**`jvmTest`** (skutečný OkHttp, lokální `ServerSocket`, bez nových závislostí):
 
 | # | Test |
 |---|---|
-| T14 | `defaultSessionConfiguration().apply { eetDarwin() }` → `URLCache == null`, `HTTPCookieStorage == null`, `!HTTPShouldSetCookies`, timeouty 30, `!waitsForConnectivity`, `allowsConstrainedNetworkAccess`, TLS min 1.2, max. spojení 1 |
-| T15 | `defaultHttpClient()`: `zakazanePluginy().isEmpty()` |
+| T10 | `OkHttpClient.Builder().followRedirects(true).retryOnConnectionFailure(true).eetOkHttp().build()`: `protocols == [HTTP_1_1]`, `!retryOnConnectionFailure`, `!followRedirects`, `!followSslRedirects`, `authenticator`/`proxyAuthenticator == NONE`, `fastFallback`, 4× 30 s, `connectionSpecs == [MODERN_TLS]`, `certificatePinner == DEFAULT`, `hostnameVerifier is OkHostnameVerifier`, `cache == null`, `cookieJar == NO_COOKIES` |
+| T11 | `defaultHttpClient()`: `zakazanePluginy().isEmpty()` |
+| T12 | čistý `eetOkHttp()` na `http://127.0.0.1` → `UnknownServiceException` |
+| T13 | `HttpClient(OkHttp) { eetZaklad(); engine { config { eetOkHttp(); connectionSpecs(MODERN_TLS + CLEARTEXT) } } }` (ověří i F2) + `posliSoapNa`. Server vidí přesně 1 požadavek, když: (a) zavře socket bez odpovědi; (b) vrátí 503 + `Retry-After: 0`; (c) 408; (d) 401; (e) 302. Dále: (f) na drátě `SOAPAction`, `Content-Type`, `Content-Length` == velikost, bez `Transfer-Encoding: chunked`; (g) 70 KiB a pak ticho → `PrilisVelke` do 2 s; (h) gzip bomba (1 MB nul, `Content-Encoding: gzip`) → `PrilisVelke`; (i) po požadavku `connectionPool.idleConnectionCount() == 0`; (j) `dns` vrátí [nedostupná IP, 127.0.0.1] → úspěch, 1 požadavek |
 
-**Ručně (lokálně, z ČR):**
+**`iosTest`:**
 
-- `PlaygroundIT`: `SurovaOdpoved.verze == "HTTP/1.1"` (OkHttp);
-- spike na iPhonu, kde se zaznamená `verze` a ALPN (kap. 5);
-- O3 kroky 1–3 → `09`.
+| # | Test |
+|---|---|
+| T14 | `defaultSessionConfiguration().apply { eetDarwin() }`: `URLCache == null`, cookies vypnuté, timeouty 30, `!waitsForConnectivity`, `allowsConstrainedNetworkAccess`, TLS min 1.2 |
+| T15 | `defaultHttpClient()`: `zakazanePluginy().isEmpty()`; `jednorazoveTelo` je `ByteArrayContent` |
+
+**Ručně / S-testy (`09`):**
+
+- `PlaygroundIT` přes `posliSoapNa`: `verze == "HTTP/1.1"`;
+- O3 kroky 1–4;
+- iOS reuse: lokální server zavře keep-alive spojení bez odpovědi, spočítat požadavky. Zopakuje-li CFNetwork POST, nová session pro každou dávku (O9);
+- na testovacím iPhonu žádný CA profil ani proxy.
 
 Spouštět `:eet:jvmTest`, `:eet:iosSimulatorArm64Test` (`--rerun`), `:androidApp:assembleDebug` a iOS framework.
-
-Před merge 3b je `posliSoap` volaná jen z testů. Spike se nemění.
 
 ---
 
 ## 8. Pořadí 3a → 3b / 3c (O2)
 
-Závislosti:
+3c z 3a nic nepotřebuje, 3b potřebuje 3a (typy) a 3c (`posliSoap`).
 
-- 3c z 3a nic nepotřebuje. `SurovaOdpoved` je vlastní typ, mapování na `EetResult` dělá 3b.
-- 3b potřebuje 3a (typy) a z 3c `posliSoap`.
-
-| Pořadí | Co se stane |
+| Pořadí | Důsledek |
 |---|---|
-| **3a → 3c → 3b** (doporučeno) | 3c je malé a nezávislé, konfigurace enginu (bez retry, timeouty, TLS) platí hned i pro současný `EetClient` a spike, ještě před S-testy (R26). `posliSoap` do merge 3b nikdo nevolá, limit těla tedy začne platit až s 3b. 3b pak volá `posliSoap` rovnou, bez dočasného kódu. |
-| 3a → 3b → 3c | 3b dočasně `post()` + `bodyAsText()`. 3c pak v souboru 3b (`EetOdesilac`) změní jedno volání na `posliSoap` a mapování `SurovaOdpoved`, tedy malá kolize v cizím souboru. Limit začne platit až s 3c. |
-| 3c paralelně s 3b | Bez kolize souborů (3c nesahá na `EetClient.kt`). 3b se musí dohodnout jen na signatuře z kap. 3.4, která je tímto dokumentem zafixovaná. |
+| **3a → 3c → 3b** (doporučeno, oba reviewři souhlasí) | konfigurace enginu platí hned i pro dnešní `EetClient` a spike (před S-testy, R26); `posliSoap` volají do 3b jen testy; 3b ho volá rovnou |
+| 3a → 3b → 3c | 3b dočasně `post()` + `bodyAsText()` (bez limitu, s `SaveBody`); 3c pak změní volání v `EetOdesilac` (kolize v cizím souboru) |
 
-3c **nemusí čekat na merge 3a** (nepoužívá typy z 3a). Doporučení zachovat 3a → 3c kvůli pořadí review a `16` R26.
+Signatury z kap. 3.4 jsou závazné pro obě pořadí.
+
+**Návaznost na 3b (dohodnuto se session 3b):**
+
+- **Viditelnost:** 3c nechá `defaultHttpClient()` (expect i všechny actualy) **veřejné**, protože ho volá spike v `shared`. 3b pak v jednom kroku:
+  - změní expect i všechny actualy na `internal` (expect a actual musí mít shodnou viditelnost, proto vše v jednom PR);
+  - změní `api(libs.ktor.client.core)` na `implementation`;
+  - upraví spike, aby nepředával `HttpClient` (O3 A).
+- **Uvnitř `withTimeoutOrNull` volá 3b jen `posliSoap`.** Parse a mapování na `EetResult` až po něm, mimo zrušitelný úsek (parser 3a je omezený a nikdy nevyhodí).
+- **`posliSoap` bere `EetEnvironment`, ne `url`** (odchylka od `20`, O11 A): https a host plynou z enumu, kontrola brány má prostředí přímo. Pro testy s lokálním serverem je `posliSoapNa(url, …)`. 3b volá `posliSoap(prostredi, zprava.bytes)`.
+- `MAX_MEZNI_DOBA_MS` (kap. 3.2) používá 3b v `require(timeoutMs in 2_000..MAX_MEZNI_DOBA_MS)`.
 
 ---
 
 ## 9. Otevřené otázky pro autora
 
-| # | Otázka | Varianty | Doporučení |
-|---|---|---|---|
-| O1 | Pinning | **A: nepinovat + podpis odpovědi (fáze 5) jako brána ostrého provozu**; B: kotvy DigiCert; C: leaf/SPKI (vyloučeno); D: detekce (nejde) | A (kap. 4) |
-| O2 | Pořadí merge | **A: 3a → 3c → 3b**; B: 3a → 3b → 3c (3b dočasně `bodyAsText`) | A (kap. 8) |
-| O3 | Ochrana před klientem s `Logging`/`Retry` zvenku | **A: veřejné API 3b bez `HttpClient`, `internal` konstruktor pro testy + `zakazanePluginy()` v `init`**; B: jen kontrola `zakazanePluginy()` a KDoc; C: jen KDoc | A (realizuje 3b, spike se tím zjednoduší) |
-| O4 | Znovupoužití spojení (OkHttp) | **A: bez poolu (`ConnectionPool(0, …)`)**: nové spojení i DNS u každého POST, žádné zastaralé spojení, cena 1 TLS handshake (~100–300 ms, při nízkém provozu EET zanedbatelné); B: keep-alive 10–30 s, rychlejší dávka, ale zastaralé spojení → první pokus `SIT` bez opakování | A |
-| O5 | Sdílení kódu OkHttp mezi `android` a `jvm` | **A: mezilehlý source set `okhttpMain`** (jen změna `build.gradle.kts`, test T10 na JVM pokrývá i Android); B: duplicita ~15 řádků ve dvou souborech | A, nepůjde-li s AGP 9 KMP pluginem čistě, B s komentářem |
-| O6 | Horní mez mezní doby | **A: 20 s** (pojistka 30 s, iOS BG task ~25 s), konstanta `MAX_MEZNI_DOBA_MS` v `eet`, `require` v 3b, omezení v Nastavení (fáze 4); B: bez meze, pojistka 60 s | A |
-| O7 | Rozhraní limitu těla | **A: celá výměna `posliSoap` v 3c**; B: `HttpResponse.teloOmezene` (návrh `20`), 3b volá v `execute { }` | A (F8, kap. 3.4) |
-| O8 | Neplatné UTF-8 v odpovědi | **A: `Nedoruceno(NENI_XML)` bez parseru**; B: náhrada U+FFFD a parser | A |
+| # | Otázka | Varianty | Doporučení | Reviewer |
+|---|---|---|---|---|
+| O1 | Pinning | **A: nepinovat + podpis odpovědi (fáze 5) jako brána v kódu**; B: kotvy DigiCert; C, D vyloučeno | A | oba A (bezpecak s B-2, B-4) |
+| O2 | Pořadí merge | **A: 3a → 3c → 3b**; B: 3a → 3b → 3c | A | oba A |
+| O3 | Klient zvenku (`Logging`, interceptory) | **A: veřejné API 3b bez `HttpClient`, později `defaultHttpClient()` `internal`**; B: jen `zakazanePluginy()`; C: KDoc | A | oba A |
+| O4 | Pool OkHttp | **A: bez reuse**; B: keep-alive 10–30 s | A | oba A |
+| O5 | Kód OkHttp pro android + jvm | **A: `group("okhttp")` podle kap. 3.1**; B: duplicita | A | oponent (ověřeno buildem) |
+| O6 | Horní mez mezní doby | **A: 20 s** (`MAX_MEZNI_DOBA_MS`), pojistka 30 s; B: bez meze, pojistka 60 s | A | oba A |
+| O7 | Rozhraní limitu | **A: `posliSoap(prostredi, ByteArray)`**; B: `HttpResponse.teloOmezene` | A | oba A |
+| O8 | Neplatné UTF-8 | **A: `NENI_XML` bez parseru**; B: U+FFFD a parser | A | oba A |
+| O9 | Spojení na iOS | **A: výchozí `HTTPMaximumConnectionsPerHost`, reuse přijmout, S-test**; B: 1 (serializuje → první pokus čeká za dosláním); C: nová session pro každou dávku | A; C jen podle S-testu | oponent A |
+| O10 | `Accept-Encoding: identity` | A: posílat (odpadne gzip bomba a dekomprese, `Content-Length` spolehlivý; u NSURLSession neověřeno); **B: výchozí, limit z dekomprimovaných bajtů + test T13h** | B: stejné chování na obou platformách, bomba je pokrytá limitem a testem | oponent: zvážit |
+| O11 | Kde kontrolovat https a host | **A: `posliSoap` bere `EetEnvironment`, test enumu, `posliSoapNa(url)` jen pro testy**; B: `URLProtocol.HTTPS` + seznam hostů za běhu; C: `startsWith("https://")` (v1) | A | bezpecak B-9, oponent O-6 |
 
 ---
 
 ## 10. Dopady na dokumenty (pro dokumentaristu, po schválení)
 
-Jiné dokumenty než tento se v rámci 3c nemění. Seznam pro pozdější promítnutí:
+V rámci 3c se jiné dokumenty nemění.
 
 | Soubor | Změna |
 |---|---|
-| `16` kap. 10, E6 | „řeší `19`, PR 3c“; doplnit: Ktor OkHttp výchozí `retryOnConnectionFailure(true)` (F1), `SaveBody` → limit jen ve streamovaném `execute` (F8) |
-| `16` kap. 5.11 | pojistka enginu 30 s, horní mez mezní doby 20 s (O6) |
-| `16` kap. 5.12 | iOS: session z Ktor (default, ne background) + `eetDarwin()`, ne „jen výchozí URLSession“ bez úprav |
-| `16` kap. 11 | řádek „U2 podvržená odpověď“: podpis odpovědi = brána ostrého provozu (O1); nové řádky „obří tělo / slowloris“ → limit + timeouty |
-| `16` kap. 13, O3 | postup ověření ALPN (kap. 5), CIO vyloučeno (F12) |
-| `16` kap. 15, dotaz 6 | doplnit: „Nabízí server v ALPN h2? Je h2 přípustné, když iOS HTTP/1.1 vynutit neumí?“ |
-| `16` kap. 12, zdůvodnění R26 | 3c nemění veřejné API (platí); `posliSoap` je `internal` |
-| `17` kap. 2 | doplnit: bez poolu spojení; limit 64 KiB z dekomprimovaných bajtů ve streamu; bez `HttpTimeout` a `Logging` (ani v debug); TLS 1.2+ přes `MODERN_TLS`/`TLSMinimumSupportedProtocolVersion`; pinning ne, integrita = podpis odpovědi (fáze 5) |
-| `12` fáze 2 | PR 3c odkaz na `19`, pořadí podle O2 |
-| `12` fáze 5 | „Ověření podpisu potvrzovacích zpráv FS“ → **podmínka ostrého provozu** (O1) |
-| `12` fáze 3 (Ochrana dat, PR 7) | `network_security_config.xml` bez `debug-overrides`; ruční test s proxy a uživatelskou CA |
-| `12` fáze 4 (Nastavení) | mezní doba 2–20 s (O6) |
-| `02` kap. 1.2 | [naše] doplnit: uživatelská CA na iOS je důvěryhodná (F15), proto podpis odpovědi; CIO na iOS bez TLS |
-| `08` (omezení iOS) | HTTP/1.1 nejde vynutit, výsledek ověření ALPN |
-| `09` | výsledek ALPN (curl/openssl) pro PG i produkci; `verze` ze spiku na iPhonu; S-test „zastaralé spojení na iOS“ |
+| `16` kap. 10, E6 | „řeší `19`, PR 3c“; F1, F8, F18 jednou větou |
+| `16` kap. 5.11 | pojistka 30 s, mezní doba 2–20 s |
+| `16` kap. 5.12 | iOS: session z Ktor + `eetDarwin()` (ne background) |
+| `16` kap. 7 / 5.3 | brána `OVERENI_PODPISU_ODPOVEDI`: aktivace produkční DB → `PROSTREDI_NEPOVOLENO` do fáze 5 |
+| `16` kap. 11 | U2: podpis odpovědi = brána v kódu; **nepodepsané záporné odpovědi podvrhnutelné i po fázi 5** (B-3), UX „Zkusit znovu (stejná Data)“ první + `transactionId`; obří tělo/slowloris; HTTP/3 |
+| `16` kap. 13 O3, kap. 15 dotaz 6 | postup ALPN (kap. 5), CIO vyloučeno; dotaz: „Nabízí server h2/h3? Je h2 přípustné?“ |
+| `17` kap. 2 | jednorázové tělo (503 + `Retry-After`), bez poolu, limit 64 KiB streamem, bez `HttpTimeout`/`Logging`, TLS 1.2+, nepinovat, integrita = podpis odpovědi (brána) |
+| `12` fáze 2 | PR 3c → `19`, pořadí 3a → 3c → 3b |
+| `12` fáze 3 (PR 7) | NSC bez `debug-overrides`; ruční test s proxy (Android selže, iOS projde = přijaté riziko); CI kontrola `plutil` a NSC |
+| `12` fáze 4 | Nastavení mezní doby 2–20 s; UX zásahu podle B-3 |
+| `12` fáze 5 | ověření podpisu odpovědi = **brána ostrého provozu**, požadavky 1–5 z kap. 4, přepnutí `OVERENI_PODPISU_ODPOVEDI` |
+| `02` kap. 1.2 | [naše] uživatelská CA na iOS, CIO bez TLS, revokace TLS se na Androidu nekontroluje |
+| `08` | omezení iOS: HTTP/1.1 nejde vynutit, Ktor Darwin hlásí verzi natvrdo |
+| `09` | výsledek ALPN a `Alt-Svc`; S-test iOS reuse; testovací iPhone bez CA profilu a proxy |
 | `00` | řádek `19-navrh-eet-transport.md` |
+| `20` (3b) | volat `posliSoap(prostredi, zprava.bytes)` v `withTimeoutOrNull`; mapování z kap. 3.4; `require(timeoutMs in 2_000..MAX_MEZNI_DOBA_MS)`; brána při vytvoření; veřejné API bez `HttpClient` |
 
-Postup podle `15`: oponent + **bezpecak (povinný: síť, `eet`)** nad tímto návrhem → schválení → koder → tester + kontrolor-eet → oponent + bezpecak nad diffem.
+Postup podle `15`: schválení → koder → tester + kontrolor-eet → oponent + bezpecak nad diffem.
+
+---
+
+## 11. Zdroje mimo repo
+
+- Ktor 3.5.1: https://github.com/ktorio/ktor/tree/3.5.1
+- OkHttp 5.3.2: https://github.com/square/okhttp/blob/parent-5.3.2/okhttp/src/commonJvmAndroid/kotlin/okhttp3/ConnectionSpec.kt
+- CIO bez TLS na Native:
+  - https://slack-chats.kotlinlang.org/t/27555790/hi-folks-i-understand-that-the-cio-client-engine-for-ktor-su
+  - https://slack-chats.kotlinlang.org/t/15512483/is-there-any-kmm-projects-that-support-websockets-given-ktor
+- Android NSC: https://developer.android.com/privacy-and-security/security-config
+- iOS důvěra profilům: https://support.apple.com/en-us/102390
+- Apple `URLSessionConfiguration`: https://developer.apple.com/documentation/foundation/urlsessionconfiguration
