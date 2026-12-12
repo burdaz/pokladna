@@ -8,8 +8,10 @@ android-targetSdk = "37"
 androidx-activity = "1.13.0"
 compose-multiplatform = "1.11.1"
 compose-material3 = "1.11.0-alpha07"
+detekt = "2.0.0-alpha.6"  # alpha: stabilní 2.0 zatím není; alpha.6 = tabulka kompatibility Gradle 9.6.1 / Kotlin 2.4.10 (1.23.x stojí na Kotlinu 2.0)
 kotlin = "2.4.10"
 kotlinx-coroutines = "1.11.0"
+ktlint = "1.8.0"  # ne 2.0.0 (7. 12. 2026): příliš čerstvá, nová group
 ktor = "3.5.1"
 kable = "0.46.0"  # ne 0.46.1: klib postavená Kotlinem 2.5, s Kotlinem 2.4 se na iOS nenačte (docs/08)
 filekit = "0.15.0"  # ne 0.16+: vyžaduje Compose MP 1.12 (docs/08)
@@ -27,9 +29,13 @@ compose-uiTooling = { module = "org.jetbrains.compose.ui:ui-tooling", version.re
 compose-uiToolingPreview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "compose-multiplatform" }
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-material3" }
 
+detekt-cli = { module = "dev.detekt:detekt-cli", version.ref = "detekt" }  # lint: CLI přes JavaExec, ne plugin (docs/11)
+
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinx-coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
+
+ktlint-cli = { module = "com.pinterest.ktlint:ktlint-cli", version.ref = "ktlint" }  # lint: CLI přes JavaExec (docs/11)
 
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
