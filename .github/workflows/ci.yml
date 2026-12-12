@@ -28,6 +28,10 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+      - name: Kontrola SQL – samotest vzorů (docs/16 kap. 4.2)
+        run: tools/ci/kontrola-sql.sh --samotest
+      - name: Kontrola SQL – žádné REPLACE/IGNORE ani nebezpečná pragmata v produkčních zdrojích
+        run: tools/ci/kontrola-sql.sh
       - name: EET jádro – testy na JVM (golden testy proti vzorům FS)
         run: ./gradlew :eet:jvmTest --stacktrace
       - name: Core – testy na JVM a kompilace Android části (vč. device testů pro S7)
@@ -36,10 +40,6 @@ jobs:
         run: ./gradlew :androidApp:assembleDebug --stacktrace
       - name: "shared: testy na JVM hostiteli (Android host test)"
         run: ./gradlew :shared:testAndroidHostTest --stacktrace
-      - name: Kontrola SQL – samotest vzorů (docs/16 kap. 4.2)
-        run: tools/ci/kontrola-sql.sh --samotest
-      - name: Kontrola SQL – žádné REPLACE/IGNORE ani nebezpečná pragmata v produkčních zdrojích
-        run: tools/ci/kontrola-sql.sh
       - name: Core – ověření schématu proti 1.db (verifyMigrations)
         run: ./gradlew :core:verifySqlDelightMigration --stacktrace
       - name: Reporty testů

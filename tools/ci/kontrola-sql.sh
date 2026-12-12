@@ -153,7 +153,44 @@ ocekavej 1 "Z8 spojení v PragmyDb.kt"   "$(vzorek PragmyDb.kt 'val s = "PRAGMA 
 ocekavej 1 "řetězec s // před porušením .kt" "$(vzorek A.kt 'val u = "http://x"; val s = "INSERT OR REPLACE INTO t"')"
 ocekavej 1 "znak apostrofu před porušením .kt" "$(vzorek A.kt "val c = '\"'; val s = \"INSERT OR REPLACE INTO t\"")"
 
+# Závěrečné review (bezpecak S-1, Z8, Z9, escape, identifikátory .sq) – musí hlásit
+ocekavej 1 "Z11 DROP INDEX"              "$(vzorek A.sq 'DROP INDEX trzba_porad_cis;')"
+ocekavej 1 "Z11 ALTER TABLE RENAME TO"   "$(vzorek A.sq 'ALTER TABLE trzba RENAME TO trzba_stara;')"
+ocekavej 1 "Z11 ALTER TABLE RENAME COLUMN" "$(vzorek 4.sqm 'ALTER TABLE trzba RENAME COLUMN pok TO x;')"
+ocekavej 1 "Z11 ALTER TABLE DROP COLUMN" "$(vzorek A.kt 'd.execute("ALTER TABLE polozka DROP COLUMN nazev")')"
+ocekavej 1 "Z11 ALTER TABLE přes řádky"  "$(vzorek A.sq 'ALTER TABLE trzba
+  RENAME TO x;')"
+ocekavej 1 "Z9 spojení \"foreign_keys\" + \" = 0\"" "$(vzorek A.kt 'val s = "PRAGMA foreign_keys" + " = 0"')"
+ocekavej 1 "Z9 spojení recursive_triggers" "$(vzorek A.kt 'val s = "PRAGMA recursive_triggers" + "=0"')"
+ocekavej 1 "Z9 setForeignKeyConstraintsEnabled" "$(vzorek A.kt 'db.setForeignKeyConstraintsEnabled(false)')"
+ocekavej 1 "Z9 enforceForeignKeys"       "$(vzorek A.kt 'config.enforceForeignKeys(false)')"
+ocekavej 1 "Z9 foreignKeyConstraints ="  "$(vzorek A.kt 'cfg.foreignKeyConstraints = false')"
+ocekavej 1 "Z9 SQLiteConfig.Pragma.FOREIGN_KEYS" "$(vzorek A.kt 'p[SQLiteConfig.Pragma.FOREIGN_KEYS.pragmaName] = "false"')"
+ocekavej 1 "Z9 klíč \"foreign_keys\" mimo továrnu" "$(vzorek A.kt 'props["foreign_keys"] = "false"')"
+ocekavej 1 "Z9 klíč \"recursive_triggers\" mimo továrnu" "$(vzorek A.kt 'mapOf("recursive_triggers" to "false")')"
+ocekavej 1 "Z8 spojení s mezerou v PragmyDb.kt" "$(vzorek PragmyDb.kt 'val s = "PRAGMA ignore_check_constraints " + "= 1"')"
+ocekavej 1 "Z8 tabulátor v PragmyDb.kt"  "$(vzorek PragmyDb.kt "$(printf 'val s = "PRAGMA ignore_check_constraints\t= 1"')")"
+ocekavej 1 "Z8 escape \\t v PragmyDb.kt" "$(vzorek PragmyDb.kt 'val s = "PRAGMA ignore_check_constraints\t= 1"')"
+ocekavej 1 "Z8 bez uvozovek v PragmyDb.kt" "$(vzorek PragmyDb.kt 'val s = "PRAGMA ignore_check_constraints"')"
+ocekavej 1 "escape \\n mezi OR a REPLACE .kt" "$(vzorek A.kt 'val s = "INSERT OR\nREPLACE INTO t"')"
+ocekavej 1 "escape \\t mezi REPLACE a INTO .kt" "$(vzorek A.kt 'val s = "REPLACE\tINTO t"')"
+ocekavej 1 "escape \\u0020 .kt"         "$(vzorek A.kt 'val s = "UPDATE OR\u0020IGNORE t SET a = 1"')"
+ocekavej 1 "escape \\u000A .kt"         "$(vzorek A.kt 'val s = "INSERT OR\u000AREPLACE INTO t"')"
+ocekavej 1 "\`--\` v .sq neskryje zbytek řádku" "$(vzorek A.sq 'x: SELECT `--` FROM t; INSERT OR REPLACE INTO t VALUES (1);')"
+ocekavej 1 "[/*] v .sq neskryje další řádky" "$(vzorek A.sq 'x: SELECT [/*] FROM t;
+y: INSERT OR REPLACE INTO t VALUES (1);
+z: SELECT [*/] FROM t;')"
+d=$(vzorek X.txt 'x'); mkdir "$(dirname "$d")/Adresar.kt"
+ocekavej 2 "adresář pojmenovaný *.kt"    "$(dirname "$d")/Adresar.kt"
+ocekavej 0 "prázdný soubor"              "$(n=$((n + 1)); mkdir -p "$tmp/$n"; : > "$tmp/$n/E.sq"; echo "$tmp/$n/E.sq")"
+
 # Nesmí hlásit (exit 0)
+ocekavej 0 "ALTER TABLE ADD COLUMN"      "$(vzorek 5.sqm 'ALTER TABLE polozka ADD COLUMN predvolba_id INTEGER;')"
+ocekavej 0 "setForeignKeyConstraintsEnabled v AndroidDriverFactory.kt" "$(vzorek AndroidDriverFactory.kt 'db.setForeignKeyConstraintsEnabled(true)')"
+ocekavej 0 "klíče pragmat v PragmyDb.kt" "$(vzorek PragmyDb.kt '"foreign_keys" to "1",
+"recursive_triggers" to "1",
+"ignore_check_constraints" to "0",')"
+ocekavej 0 "escape \\n jinde v .kt"     "$(vzorek A.kt 'val s = "a\nb OR c"')"
 ocekavej 0 "komentář za kódem .kt"       "$(vzorek A.kt 'val s = 1 // INSERT OR REPLACE')"
 ocekavej 0 "blokový komentář uprostřed .kt" "$(vzorek A.kt 'val s = /* DROP TABLE x */ 1')"
 ocekavej 0 "PRAGMA foreign_key_list(t)"   "$(vzorek A.kt 'd.execute("PRAGMA foreign_key_list(t)")')"
@@ -191,6 +228,10 @@ ocekavej 0 "IGNORE jako identifikátor"   "$(vzorek A.kt 'val ignoreList = listO
 sqm=$(vzorek 3.sqm 'DROP TRIGGER stary;')
 printf '%s\t%s\t%s\n' "$sqm" "přejmenování triggeru" "review PR X" > "$tmp/povoleno.txt"
 ocekavej 0 "Z11 DROP v .sqm se záznamem" "$sqm"
+sqm2=$(vzorek 6.sqm 'DROP INDEX trzba_porad_cis;
+ALTER TABLE x RENAME TO y;')
+printf '%s\t%s\t%s\n' "$sqm2" "náprava R17 (a)" "review PR Y" >> "$tmp/povoleno.txt"
+ocekavej 0 "Z11 DROP INDEX a ALTER v .sqm se záznamem" "$sqm2"
 printf '%s\n' "$sqm" > "$tmp/povoleno.txt"
 ocekavej 2 "chybný seznam výjimek"       "$sqm"
 : > "$tmp/povoleno.txt"

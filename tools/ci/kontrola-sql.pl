@@ -43,13 +43,20 @@ my @ZAKAZY = (
     { id => 'Z6',  re => qr/\bCONFLICT_(?:REPLACE|IGNORE|FAIL|ROLLBACK)\b|\b(?:insert|update)WithOnConflict\b|\breplaceOrThrow\b|\.replace\s*\(\s*"[^"]*"\s*,\s*null\b/i,
       povoleno => sub { 0 } },
     { id => 'Z7',  re => qr/\bOR\s*"\s*\+\s*"\s*(?:REPLACE|IGNORE|FAIL|ROLLBACK)\b|\bREPLACE\s*"\s*\+\s*"\s*INTO\b/i, povoleno => sub { 0 } },
-    # Z8: v PragmyDb.kt jen čtecí tvar ignore_check_constraints – bez = , ( a bez spojení řetězců
-    { id => 'Z8',  re => qr/(?:ignore_check_constraints|writable_schema|defer_foreign_keys)(?:\s*[=(]|"\s*\+)?/i,
-      povoleno => sub { my ($f, $m) = @_; zaklad($f) eq 'PragmyDb.kt' && lc($m) eq 'ignore_check_constraints' } },
-    { id => 'Z9',  re => qr/\bforeign_keys\s*[=(]|\brecursive_triggers\s*[=(]/i,
-      povoleno => sub { my ($f) = @_; zaklad($f) =~ /DriverFactory\.kt$/ } },
+    # Z8: shoda včetně jednoho znaku kontextu; v PragmyDb.kt povolený jen přesný token
+    #     "ignore_check_constraints" (klíč mapy pro zpětné čtení), ne zápis ani spojování řetězců
+    { id => 'Z8',  re => qr/.?(?:ignore_check_constraints|writable_schema|defer_foreign_keys).?/is,
+      povoleno => sub { my ($f, $m) = @_; zaklad($f) eq 'PragmyDb.kt' && $m eq '"ignore_check_constraints"' } },
+    # Z9: zápis FK a rekurzivních triggerů jen v továrnách driverů; přesný klíč "foreign_keys" /
+    #     "recursive_triggers" i v PragmyDb.kt (mapa očekávaných hodnot pro zpětné čtení)
+    { id => 'Z9',  re => qr/\b(?:foreign_keys|recursive_triggers)(?:\s*[=(]|"\s*\+)|"(?:foreign_keys|recursive_triggers)"|\bsetForeignKeyConstraintsEnabled\b|\benforceForeignKeys\b|\bforeignKeyConstraints\s*=|\bSQLiteConfig\.Pragma\.FOREIGN_KEYS\b/i,
+      povoleno => sub {
+          my ($f, $m) = @_;
+          zaklad($f) =~ /DriverFactory\.kt$/ || (zaklad($f) eq 'PragmyDb.kt' && $m =~ /^"(?:foreign_keys|recursive_triggers)"$/);
+      } },
     { id => 'Z10', re => qr/\bTEMP(?:ORARY)?\s+TRIGGER\b/i, povoleno => sub { 0 } },
-    { id => 'Z11', re => qr/\bDROP\s+(?:TABLE|TRIGGER)\b/i,
+    # Z11: přestavba a mazání objektů schématu (S3, bezpecak S-1); ADD COLUMN povolený
+    { id => 'Z11', re => qr/\bDROP\s+(?:TABLE|TRIGGER|INDEX)\b|\bALTER\s+TABLE\b[^;]*?\b(?:RENAME|DROP)\b/i,
       povoleno => sub { my ($f) = @_; $f =~ /\.sqm$/ && $drop_povoleno{$f} } },
 );
 
@@ -59,6 +66,7 @@ sub mezery { my ($x) = @_; $x =~ s/[^\n]/ /g; return $x }
 sub retezec_kt {
     my ($x, $raw) = @_;
     $x =~ s{/\*.*?\*/}{mezery($&)}gse;                  # SQL komentář uvnitř řetězce
+    $x =~ s{\\(?:[ntrb]|u00(?:09|0[aAdD]|20))}{ }g unless $raw;   # escape bílých znaků ("OR\nREPLACE")
     $x =~ s{(^|\n)([ \t]*)\|}{$1$2 }g if $raw;          # okraj trimMargin
     return $x;
 }
@@ -118,12 +126,15 @@ if (@soubory && $soubory[0] eq '--stdin0') {
 
 my $chyb = 0;
 for my $f (@soubory) {
+    # běžný soubor (ne adresář ani gitlink pojmenovaný *.kt); prázdný soubor vrací '' (definované)
+    -f $f or do { print STDERR "kontrola-sql: není běžný soubor: $f\n"; exit 2 };
     open(my $fh, '<:raw', $f) or do { print STDERR "kontrola-sql: nelze číst $f: $!\n"; exit 2 };
     my $t = do { local $/; <$fh> };
+    defined $t or do { print STDERR "kontrola-sql: nelze přečíst obsah $f: $!\n"; exit 2 };
     close($fh) or do { print STDERR "kontrola-sql: chyba čtení $f: $!\n"; exit 2 };
-    $t = '' unless defined $t;
     if ($f =~ /\.sqm?$/) {
-        $t =~ s{('(?:[^']|'')*'|"(?:[^"]|"")*")|--[^\n]*|/\*.*?\*/}{defined $1 ? $1 : mezery($&)}gse;
+        # chráněné: řetězce '…' a identifikátory "…", `…`, […]
+        $t =~ s{('(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\])|--[^\n]*|/\*.*?\*/}{defined $1 ? $1 : mezery($&)}gse;
     } else {
         $t = kt_bez_komentaru($t);
     }
