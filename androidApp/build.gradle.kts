@@ -19,18 +19,21 @@ dependencies {
 
 // --- Podpis release (docs/21) ---
 // Cesta ke keystore a alias: proměnná prostředí, jinak local.properties (ne-tajné údaje).
-// Hesla JEN z prostředí (build-release.sh je bere z Keychain pro jeden příkaz), nikdy local.properties ani -P.
-// Bez údajů vznikne nepodepsaný release s varováním; kontroly dělá úloha checkReleaseSigning až při release buildu.
+// Hesla JEN z prostředí (build-release.sh je bere z Keychain pro jeden příkaz), nikdy local.properties ani -P,
+// a čtou se jen tehdy, když požadované úlohy obsahují release – u assembleDebug, signingReport apod.
+// se tak hesla nedostanou do položky configuration cache.
+// Bez hesel vznikne nepodepsaný release s varováním; kontroly dělá úloha checkReleaseSigning až při release buildu.
 // Hesla se nikdy nevypisují (ani v hláškách) a nejsou vstupem žádné úlohy.
 class ReleaseSigning(
     val storeFile: String?,
     val keyAlias: String?,
     val storePw: String?,
-    val keyPw: String?,
-    val keyPwExplicit: Boolean,
+    keyPwEnv: String?,
 ) {
+    val hasStorePw = storePw != null
+    val hasKeyPw = keyPwEnv != null
+    val keyPw: String? = keyPwEnv ?: storePw
     val complete = storeFile != null && keyAlias != null && storePw != null
-    val anyGiven = storeFile != null || keyAlias != null || storePw != null || keyPwExplicit
     val storeType: String? = when (storeFile?.substringAfterLast('.', "")?.lowercase()) {
         "p12" -> "pkcs12"
         "jks" -> "jks"
@@ -38,17 +41,26 @@ class ReleaseSigning(
     }
 }
 
+// Jen zjistí, zda jsou hesla v prostředí nastavená. Čtení uvnitř ValueSource není vstupem configuration
+// cache – do položky CC se uloží jen výsledek (true/false), ne hodnoty.
+abstract class SigningPasswordEnvSet : ValueSource<Boolean, ValueSourceParameters.None> {
+    override fun obtain(): Boolean =
+        listOf("POKLADNA_KEYSTORE_PASSWORD", "POKLADNA_KEY_PASSWORD").any { !System.getenv(it).isNullOrEmpty() }
+}
+
 val releaseSigning: ReleaseSigning = run {
     val local = Properties()
     providers.fileContents(rootProject.layout.projectDirectory.file("local.properties")).asText.orNull
         ?.let { text -> local.load(text.reader()) }
-    val passwordKeys = local.stringPropertyNames()
-        .filter { it.startsWith("pokladna.signing.") && it.endsWith("password", ignoreCase = true) }
+    val passwordKeys = local.stringPropertyNames().filter {
+        it.contains("password", ignoreCase = true) || it.contains("passwd", ignoreCase = true) ||
+            it.endsWith("pw", ignoreCase = true)
+    }
     if (passwordKeys.isNotEmpty()) {
         throw GradleException(
-            "local.properties obsahuje podpisové heslo (${passwordKeys.sorted().joinToString()}). " +
+            "local.properties obsahuje klíč s heslem (${passwordKeys.sorted().joinToString()}). " +
                 "Hesla patří jen do proměnných prostředí POKLADNA_KEYSTORE_PASSWORD a POKLADNA_KEY_PASSWORD " +
-                "(viz docs/21); řádek z local.properties smaž.",
+                "pro jeden příkaz (tools/release/build-release.sh, viz docs/21); řádek z local.properties smaž.",
         )
     }
     fun env(name: String): String? = providers.environmentVariable(name).orNull?.takeIf { it.isNotEmpty() }
@@ -58,14 +70,23 @@ val releaseSigning: ReleaseSigning = run {
     val home = System.getProperty("user.home")
     val storeFile = value("POKLADNA_KEYSTORE_FILE", "pokladna.signing.storeFile")
         ?.let { if (it.startsWith("~/")) home + it.substring(1) else it }
-    val storePw = env("POKLADNA_KEYSTORE_PASSWORD")
-    val keyPw = env("POKLADNA_KEY_PASSWORD")
+    // Release = název úlohy obsahuje „release“, nebo holé assemble/bundle/build (sestaví i release).
+    val releaseRequested = gradle.startParameter.taskNames.any { requested ->
+        val task = requested.substringAfterLast(':')
+        task.contains("release", ignoreCase = true) || task in setOf("assemble", "bundle", "build")
+    }
+    if (!releaseRequested && providers.of(SigningPasswordEnvSet::class) {}.get()) {
+        logger.warn(
+            "VAROVÁNÍ: POKLADNA_KEYSTORE_PASSWORD / POKLADNA_KEY_PASSWORD jsou nastavené, ale pro tyto úlohy " +
+                "se nepoužijí (čtou se jen u release). Hesla neexportuj do shellu – build-release.sh je předává " +
+                "jen jednomu příkazu Gradle (docs/21).",
+        )
+    }
     ReleaseSigning(
         storeFile = storeFile,
         keyAlias = value("POKLADNA_KEY_ALIAS", "pokladna.signing.keyAlias"),
-        storePw = storePw,
-        keyPw = keyPw ?: storePw,
-        keyPwExplicit = keyPw != null,
+        storePw = if (releaseRequested) env("POKLADNA_KEYSTORE_PASSWORD") else null,
+        keyPwEnv = if (releaseRequested) env("POKLADNA_KEY_PASSWORD") else null,
     )
 }
 
@@ -112,48 +133,58 @@ android {
 }
 
 // Kontrola údajů pro podpis release; běží před každým release buildem (preReleaseBuild).
-// Vstupy jsou jen cesta, alias a příznaky úplnosti – hesla nikdy.
+// Vstupy jsou jen cesta, alias a příznaky přítomnosti hesel – hesla nikdy.
+// Chování (docs/21): nic nebo jen cesta + alias = nepodepsaný release s varováním; cesta bez aliasu
+// (nebo naopak), heslo bez cesty a aliasu a neplatná cesta = chyba; vše = podepsaný release.
 val checkReleaseSigning = tasks.register("checkReleaseSigning") {
     group = "verification"
-    description = "Ověří údaje pro podpis release (docs/21); bez údajů jen varuje, že release bude nepodepsaný."
+    description = "Ověří údaje pro podpis release (docs/21); bez hesel jen varuje, že release bude nepodepsaný."
     val storeFile = releaseSigning.storeFile
     val keyAlias = releaseSigning.keyAlias
-    val hasStorePw = releaseSigning.storePw != null
-    val anyGiven = releaseSigning.anyGiven
-    val complete = releaseSigning.complete
+    val hasStorePw = releaseSigning.hasStorePw
+    val hasKeyPw = releaseSigning.hasKeyPw
+    val home = System.getProperty("user.home")
     inputs.property("storeFile", storeFile ?: "").optional(true)
     inputs.property("keyAlias", keyAlias ?: "").optional(true)
     inputs.property("hasStorePassword", hasStorePw)
-    inputs.property("anyGiven", anyGiven)
-    if (complete) {
+    inputs.property("hasKeyPassword", hasKeyPw)
+    if (hasStorePw || hasKeyPw) {
         notCompatibleWithConfigurationCache("podpisová hesla – položka CC se neuloží")
     }
     doLast {
-        if (!anyGiven) {
-            logger.warn(
-                """
-                |
-                |==================================================================================
-                |  VAROVÁNÍ: release se sestaví NEPODEPSANÝ – chybí údaje pro podpis (docs/21).
-                |  Takový APK/AAB nejde nainstalovat ani nahrát, Google Play ho odmítne.
-                |  Podepsaný release sestavuje jen autor přes tools/release/build-release.sh.
-                |==================================================================================
-                """.trimMargin(),
+        fun banner(vararg lines: String) = logger.warn(
+            (listOf("", "=".repeat(86)) + lines.map { "  $it" } + "=".repeat(86)).joinToString("\n"),
+        )
+        val pwGiven = hasStorePw || hasKeyPw
+        if (storeFile == null && keyAlias == null && !pwGiven) {
+            banner(
+                "VAROVÁNÍ: release se sestaví NEPODEPSANÝ – chybí údaje pro podpis (docs/21).",
+                "Takový APK/AAB nejde nainstalovat ani nahrát, Google Play ho odmítne.",
+                "Podepsaný release sestavuje jen autor přes tools/release/build-release.sh.",
             )
             return@doLast
         }
-        val missing = buildList {
-            if (storeFile == null) add("POKLADNA_KEYSTORE_FILE / pokladna.signing.storeFile")
-            if (keyAlias == null) add("POKLADNA_KEY_ALIAS / pokladna.signing.keyAlias")
-            if (!hasStorePw) add("POKLADNA_KEYSTORE_PASSWORD (jen prostředí)")
-        }
-        if (missing.isNotEmpty()) {
+        if (pwGiven && (storeFile == null || keyAlias == null)) {
             throw GradleException(
-                "Neúplné údaje pro podpis release – chybí: ${missing.joinToString()}. " +
-                    "Doplň je, nebo odstraň všechny (pak vznikne nepodepsaný release). Viz docs/21.",
+                "Heslo pro podpis je zadané, ale chybí " +
+                    listOfNotNull(
+                        "cesta ke keystore (POKLADNA_KEYSTORE_FILE / pokladna.signing.storeFile)".takeIf { storeFile == null },
+                        "alias (POKLADNA_KEY_ALIAS / pokladna.signing.keyAlias)".takeIf { keyAlias == null },
+                    ).joinToString(" a ") + ". Viz docs/21.",
             )
         }
-        val file = File(storeFile!!)
+        if (storeFile == null || keyAlias == null) {
+            throw GradleException(
+                if (storeFile == null) {
+                    "Alias klíče je zadaný bez cesty ke keystore (POKLADNA_KEYSTORE_FILE / pokladna.signing.storeFile). " +
+                        "Zadej obojí, nebo nic. Viz docs/21."
+                } else {
+                    "Cesta ke keystore je zadaná bez aliasu (POKLADNA_KEY_ALIAS / pokladna.signing.keyAlias). " +
+                        "Zadej obojí, nebo nic. Viz docs/21."
+                },
+            )
+        }
+        val file = File(storeFile)
         if (!file.isAbsolute) {
             throw GradleException("Cesta ke keystore musí být absolutní (lze ~/…): $storeFile")
         }
@@ -181,6 +212,14 @@ val checkReleaseSigning = tasks.register("checkReleaseSigning") {
         if (cloud) {
             throw GradleException("Keystore leží v cloudové složce (iCloud, CloudStorage, Dropbox) – přesuň ho mimo ni: $canonical")
         }
+        // ~/Documents a ~/Desktop synchronizuje iCloud („Plocha a Dokumenty“), pokud je zapnutý.
+        val synced = listOf("Documents", "Desktop").map { File(home, it).canonicalPath + File.separator }
+        if (synced.any { path.startsWith(it) }) {
+            logger.warn(
+                "VAROVÁNÍ: keystore leží v ~/Documents nebo ~/Desktop – při zapnuté iCloud „Plocha a Dokumenty“ " +
+                    "se nahrává do cloudu. Doporučeno ~/.pokladna-signing/: $canonical",
+            )
+        }
         val view = Files.getFileAttributeView(canonical.toPath(), PosixFileAttributeView::class.java)
         if (view != null) {
             val filePerms = PosixFilePermissions.toString(Files.getPosixFilePermissions(canonical.toPath()))
@@ -192,6 +231,16 @@ val checkReleaseSigning = tasks.register("checkReleaseSigning") {
             if (dirPerms != "rwx------") {
                 logger.warn("VAROVÁNÍ: adresář keystore má práva $dirPerms, doporučeno 700 (chmod 700 '$parent').")
             }
+        }
+        if (!hasStorePw) {
+            if (hasKeyPw) {
+                throw GradleException("POKLADNA_KEY_PASSWORD je zadané bez POKLADNA_KEYSTORE_PASSWORD. Viz docs/21.")
+            }
+            banner(
+                "VAROVÁNÍ: release se sestaví NEPODEPSANÝ – hesla chybí (keystore $canonical, alias $keyAlias).",
+                "Podepsaný release jen přes tools/release/build-release.sh (hesla z Keychain, docs/21).",
+            )
+            return@doLast
         }
         logger.lifecycle("Podpis release: $canonical, alias $keyAlias.")
     }
