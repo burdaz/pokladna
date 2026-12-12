@@ -33,7 +33,7 @@ class OcisteniTest {
 
     @Test
     fun bidiAFormatovaciZnaky() {
-        val nahradit = (0x200B..0x200F) + (0x202A..0x202E) + (0x2066..0x2069) + 0x2028 + 0x2029 + 0xFEFF
+        val nahradit = listOf(0x061C) + (0x200B..0x200F) + (0x202A..0x202E) + (0x2066..0x2069) + 0x2028 + 0x2029 + 0xFEFF
         for (k in nahradit) assertEquals("a b", t("a" + k.toChar() + "b"), "U+${k.toString(16)}")
         // sousední znaky mimo rozsahy zůstávají
         for (k in listOf(0x200A, 0x2010, 0x202F, 0x2065, 0x206A, 0x2027, 0xFEFE, 0xFF00)) {
@@ -103,18 +103,24 @@ class OcisteniTest {
     }
 
     @Test
-    fun jenAscii() {
-        fun a(s: String) = Ocisteni.text(s, 64, jenAscii = true)
-        assertEquals("abc", a("aéb😀c"))
-        assertEquals("a b", a("a\u0085b"))                // C1 → mezera, ne zahození
-        assertEquals("a b", a("a‮b"))                // bidi → mezera
-        assertEquals("ab", a("a b"))                 // NBSP (mimo ASCII) se zahodí
-        assertEquals("a b", a("a\uD800b"))               // osamocený surrogát → mezera
+    fun identifikator() {
+        fun a(s: String) = Ocisteni.identifikator(s)
+        // nic se nezahazuje ani neslučuje: každý kódový bod mimo 0x20–0x7E → '?'
+        assertEquals("a??c", a("aé😀c"))                // pár surrogátů = jeden kódový bod
+        assertEquals("a?b", a("a\u0085b"))
+        assertEquals("a?b", a("a\u202Eb"))
+        assertEquals("a?b", a("a\u00A0b"))
+        assertEquals("a?b", a("a\uD800b"))               // osamocený surrogát
+        assertEquals("a?b", a("a\u0301b"))               // kombinující znak
+        assertEquals("a?b", a("a\nb"))                   // XML whitespace uvnitř se neořezává
+        assertEquals("a  b", a("a  b"))                  // mezery se neslučují
+        assertEquals("?abc?", a("\u202Eabc\u0001"))      // řídicí a bidi znak na okraji zůstane vidět
+        assertEquals("?abc", a("\u00A0abc"))             // NBSP není XML whitespace
+        assertEquals("abc", a(" \t\r\nabc\n\r\t "))      // ořez jen [ \t\r\n]
         assertEquals("!~", a(" !~"))
         assertTrue(a((0..0xFFFF).joinToString("") { it.toChar().toString() }).all { it.code in 0x20..0x7E })
         assertEquals(64, a("x".repeat(100)).length)
-        // zahozené znaky se do limitu nepočítají
-        assertEquals("x".repeat(64), a("é".repeat(100) + "x".repeat(100)))
+        assertEquals("?".repeat(64), a("é".repeat(100) + "x".repeat(100)))
     }
 
     @Test
@@ -122,8 +128,15 @@ class OcisteniTest {
         assertNull(Ocisteni.id(null))
         assertNull(Ocisteni.id(""))
         assertNull(Ocisteni.id("  \r\n"))
-        assertNull(Ocisteni.id("éé‮"))
+        assertEquals("???", Ocisteni.id("éé‮"))
         assertEquals("abc", Ocisteni.id(" abc "))
         assertEquals(64, Ocisteni.id("a".repeat(65))!!.length)
+    }
+
+    @Test
+    fun arabskaZnackaJeBidi() {
+        assertEquals("a b", t("a\u061Cb"))
+        assertEquals("a\u061Bb", t("a\u061Bb"))
+        assertEquals("a\u061Db", t("a\u061Db"))
     }
 }

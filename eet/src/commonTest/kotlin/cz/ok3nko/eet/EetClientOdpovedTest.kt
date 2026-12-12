@@ -129,8 +129,7 @@ class EetClientOdpovedTest {
 
     /**
      * UTF-8 BOM na začátku těla: `bodyAsText` ho (ověřeno 12. 12. 2026, Ktor 3.5.1, MockEngine) nechá
-     * jako znak U+FEFF a `MiniXml` odpověď odmítne (`NENI_XML`) – bezpečný směr (tržba čeká), ale
-     * při BOM od FS by žádná odpověď nebyla přijata. Povolené jsou jen tyto dva výsledky.
+     * jako znak U+FEFF; `MiniXml` jeden BOM na pozici 0 přeskočí, odpověď se tedy přijme.
      */
     @Test
     fun bomNaZacatkuTela() = runTest {
@@ -142,11 +141,8 @@ class EetClientOdpovedTest {
                 headers = headersOf(HttpHeaders.ContentType, "text/xml; charset=utf-8"),
             )
         }
-        val r = odeslat(engine).result
-        assertTrue(
-            r is EetResult.Prijato || (r is EetResult.Nedoruceno && r.duvod == DuvodNedoruceni.NENI_XML),
-            "BOM nesmí vést na jiný výsledek: $r",
-        )
+        val r = assertIs<EetResult.Prijato>(odeslat(engine).result)
+        assertEquals(200, r.httpStatus)
     }
 
     @Test

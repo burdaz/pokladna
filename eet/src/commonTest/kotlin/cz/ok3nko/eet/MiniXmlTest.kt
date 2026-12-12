@@ -76,6 +76,17 @@ class MiniXmlTest {
     }
 
     @Test
+    fun bomNaZacatku() {
+        val e = ok("\uFEFF<?xml version=\"1.0\" encoding=\"UTF-8\"?><X a=\"1\">t</X>")
+        assertEquals("X", e.localName)
+        assertEquals("t", e.text)
+        chyba("\uFEFF")              // jen BOM = prázdný dokument
+        chyba("\uFEFF\uFEFF<X/>")
+        chyba("\n\uFEFF<X/>")
+        assertEquals("\uFEFF", ok("<X>\uFEFF</X>").text) // uvnitř dokumentu je to obyčejný znak
+    }
+
+    @Test
     fun textKomentareACdata() {
         val e = ok("<?xml version=\"1.0\"?>\n<!-- c --><X>a<!-- x -->b<![CDATA[<&>]]><?pi x?><Y/>c</X>\n ")
         assertEquals("ab<&>c", e.text)

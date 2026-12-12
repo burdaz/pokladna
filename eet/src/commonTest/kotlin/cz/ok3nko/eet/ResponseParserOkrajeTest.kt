@@ -5,7 +5,6 @@ import cz.ok3nko.eet.api.DuvodNedoruceni
 import cz.ok3nko.eet.api.DuvodNeplatnosti
 import cz.ok3nko.eet.api.EetResult
 import cz.ok3nko.eet.xml.EetResponseParser
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -198,7 +197,7 @@ class ResponseParserOkrajeTest {
         assertEquals(UUID, o.uuidZpravy)
         assertTrue(o.test)
         assertEquals(500, o.httpStatus)
-        assertEquals("a b", o.transactionId)
+        assertEquals("a?b", o.transactionId)
 
         val d = assertIs<EetResult.DocasnaChyba>(parse(odpoved(chyba("-1", "x".repeat(500)))))
         assertEquals(300, d.text.length)
@@ -234,7 +233,8 @@ class ResponseParserOkrajeTest {
         fun uuid(u: String) = assertIs<EetResult.Prijato>(parse(odpoved(hlavicka(uuid = u) + potvrzeni()))).uuidZpravy
         assertEquals(64, uuid("a".repeat(200))!!.length)
         assertNull(uuid(""))
-        assertNull(uuid("‮\u0001"))
+        assertEquals("??", uuid("‮\u0001")) // nepovolené znaky se nahradí, nezahodí
+        assertEquals(UUID, uuid(" \r\n$UUID\t")) // ořez jen XML whitespace
         // vložený řídicí znak oddělí – po očištění se UUID s odeslaným neshoduje
         assertNotEquals(UUID, uuid(UUID.substring(0, 10) + "\u0001" + UUID.substring(10)))
         assertNotEquals(UUID, uuid(UUID.substring(0, 10) + "‮" + UUID.substring(10)))
@@ -242,13 +242,10 @@ class ResponseParserOkrajeTest {
     }
 
     /**
-     * Nález N1: `Ocisteni.id(…, jenAscii = true)` znaky mimo ASCII (NBSP, `é`, kombinující znaky)
-     * **zahodí**, místo aby je nahradil. UUID odpovědi, které se od odeslaného liší jen vloženým
-     * ne-ASCII znakem, je po očištění s odeslaným shodné, a `core` (porovnání `equals`) tak sporné UUID
-     * neodhalí – v rozporu s docs/18, kap. 3.2 („porovnání v core odhalí i neplatný“). Totéž platí pro
-     * řídicí a bidi znaky na okraji, které se po náhradě mezerou oříznou.
+     * Nález N1 (opraveno): UUID odpovědi, které se od odeslaného liší jen vloženým ne-ASCII, řídicím
+     * nebo bidi znakem (i na okraji), se po očištění s odeslaným nesmí shodovat – `core` porovnává
+     * `equals` (docs/18, kap. 3.2). [Ocisteni.identifikator] znaky nahrazuje `?`, ořezává jen XML whitespace.
      */
-    @Ignore
     @Test
     fun uuidSNeAsciiZnakemSeNesmiShodovatSOdeslanym() {
         for (vlozeny in listOf(" ", "é", "́", "０")) {
@@ -325,11 +322,9 @@ class ResponseParserOkrajeTest {
     }
 
     /**
-     * Nález N2: u SOAP 1.2 se bere první `Code` a první `Value` („první vyhrává“). Dva `Code`
-     * (nebo dvě `Value`) s různým druhem jsou stejný spor jako `faultcode` + `Code` (docs/18, kap. 3.4)
-     * a mohou vést na nevratné `CLIENT`. Návrh: `Code` > 1 nebo `Value` > 1 → `STRUKTURA`.
+     * Nález N2 (opraveno): dva `Code` (nebo dvě `Value`) jsou stejný spor jako `faultcode` + `Code`
+     * (docs/18, kap. 3.4) a mohly by vést na nevratné `CLIENT` → `STRUKTURA`, ne „první vyhrává“.
      */
-    @Ignore
     @Test
     fun fault12ZdvojenyCodeJeStruktura() {
         neplatna(fault("<Code><Value>env:Sender</Value></Code><Code><Value>env:Receiver</Value></Code>"), DuvodNeplatnosti.STRUKTURA)
@@ -385,8 +380,9 @@ class ResponseParserOkrajeTest {
     @Test
     fun transactionIdOkraje() {
         assertNull(parse(odpoved(hlavicka() + potvrzeni()), tx = "").transactionId)
-        assertNull(parse(odpoved(hlavicka() + potvrzeni()), tx = " \r\n‮").transactionId)
-        assertEquals("ab", parse(odpoved(hlavicka() + potvrzeni()), tx = "aéb").transactionId)
+        assertNull(parse(odpoved(hlavicka() + potvrzeni()), tx = " \r\n\t").transactionId)
+        assertEquals("?", parse(odpoved(hlavicka() + potvrzeni()), tx = " \r\n‮").transactionId)
+        assertEquals("a?b", parse(odpoved(hlavicka() + potvrzeni()), tx = "aéb").transactionId)
         val dlouhy = "x".repeat(1_000_000)
         assertEquals(64, parse("neni xml", tx = dlouhy).transactionId!!.length)
     }

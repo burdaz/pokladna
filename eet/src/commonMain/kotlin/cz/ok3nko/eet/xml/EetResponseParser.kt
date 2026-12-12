@@ -91,7 +91,7 @@ object EetResponseParser {
         val chyby = odpoved.deti("Chyba")
         val hlavicka = hlavicky.firstOrNull()
         val uuid = Ocisteni.id(hlavicka?.attr("uuid_zpravy"))
-        val surovyPok = potvrzeni.firstOrNull()?.attr("pok")?.let { Ocisteni.text(it, Ocisteni.LIMIT_ID, jenAscii = true) }
+        val surovyPok = potvrzeni.firstOrNull()?.attr("pok")?.let { Ocisteni.identifikator(it) }
 
         fun neplatna(duvod: DuvodNeplatnosti, text: String, pok: String? = surovyPok) =
             EetResult.NeplatnaOdpoved(duvod, pok, uuid, popis(text), status, tx)
@@ -166,15 +166,16 @@ object EetResponseParser {
     private fun soapFault(fault: XmlElement, status: Int, tx: String?): EetResult {
         val faultcodes = fault.deti("faultcode")
         val faultstrings = fault.deti("faultstring")
-        val code12 = fault.deti("Code").firstOrNull()
-        if (faultcodes.size > 1 || faultstrings.size > 1) {
-            return neplatna(DuvodNeplatnosti.STRUKTURA, "Fault se zdvojeným faultcode nebo faultstring", status, tx)
+        val codes12 = fault.deti("Code")
+        val values12 = codes12.firstOrNull()?.deti("Value").orEmpty()
+        if (faultcodes.size > 1 || faultstrings.size > 1 || codes12.size > 1 || values12.size > 1) {
+            return neplatna(DuvodNeplatnosti.STRUKTURA, "Fault se zdvojeným faultcode, faultstring, Code nebo Value", status, tx)
         }
-        if (faultcodes.isNotEmpty() && code12 != null) {
+        if (faultcodes.isNotEmpty() && codes12.isNotEmpty()) {
             return neplatna(DuvodNeplatnosti.STRUKTURA, "Fault s faultcode i Code", status, tx)
         }
         val code = faultcodes.firstOrNull()?.text
-            ?: code12?.deti("Value")?.firstOrNull()?.text
+            ?: values12.firstOrNull()?.text
         val reason = faultstrings.firstOrNull()?.text
             ?: fault.deti("Reason").firstOrNull()?.deti("Text")?.firstOrNull()?.text
         return EetResult.SoapFault(

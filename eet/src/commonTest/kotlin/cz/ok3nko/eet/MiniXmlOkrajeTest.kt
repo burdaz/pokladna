@@ -80,7 +80,11 @@ class MiniXmlOkrajeTest {
         ok("<?xml version=\"1.0\"?><!-- a --><?b?><X/>")
         chyba("<X/>&amp;")
         chyba("<X/><![CDATA[ ]]>")
-        chyba("\uFEFF<X/>")       // BOM jako znak (bodyAsText ho neodstraní – viz EetClientOdpovedTest)
+        assertEquals("X", ok("\uFEFF<X/>").localName)  // jeden BOM na začátku je povolený
+        assertEquals("X", ok("\uFEFF<?xml version=\"1.0\"?><X/>").localName)
+        chyba("\uFEFF\uFEFF<X/>")  // druhý BOM už je text mimo kořen
+        chyba(" \uFEFF<X/>")       // BOM jen na pozici 0
+        chyba("<X/>\uFEFF")
         chyba("\u00A0<X/>")       // NBSP není XML whitespace
         chyba("<X/><Y/>")
         chyba("<?neukončená")

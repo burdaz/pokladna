@@ -71,6 +71,8 @@ internal object MiniXml {
             throw XmlParseException("$kategorie (pozice $pozice)")
 
         fun parse(): XmlElement {
+            // jeden BOM na začátku je v XML povolený (Ktor bodyAsText ho ponechá jako U+FEFF)
+            if (s.isNotEmpty() && s[0] == '﻿') i = 1
             while (i < s.length) {
                 if (s[i] != '<') {
                     text()
