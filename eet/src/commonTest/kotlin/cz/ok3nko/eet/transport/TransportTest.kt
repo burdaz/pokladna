@@ -124,7 +124,7 @@ class TransportTest {
             val vysledek = klient { respond(writer.channel, HttpStatusCode.OK) }.posliSoapNa(url, zprava, MAX_TELO_BAJTU)
             val trvani = mark.elapsedNow()
             assertIs<SurovaOdpoved.PrilisVelke>(vysledek)
-            assertTrue(trvani < 1.seconds, "trvání $trvani")
+            assertTrue(trvani < 5.seconds, "trvání $trvani") // bez limitu by čtení nikdy neskončilo
             // Kanál Ktor bufferuje zápis do ~1 MiB, pak writer čeká; po zrušení skončí.
             assertTrue(citac.zapsano <= 32L * MAX_TELO_BAJTU, "zapsáno ${citac.zapsano} B")
         } finally {

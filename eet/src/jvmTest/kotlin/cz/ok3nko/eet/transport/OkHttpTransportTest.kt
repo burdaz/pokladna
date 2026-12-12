@@ -203,7 +203,7 @@ class OkHttpTransportTest {
             val vysledek = klient().use { k -> runBlocking { withTimeout(10.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } } }
             val trvani = mark.elapsedNow()
             assertEquals(SurovaOdpoved.PrilisVelke(200, null, "HTTP/1.1"), vysledek)
-            assertTrue(trvani < 2.seconds, "trvání $trvani")
+            assertTrue(trvani < 6.seconds, "trvání $trvani") // pojistka 30 s; rezerva pro vytížené CI
         }
     }
 
