@@ -13,6 +13,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 // Vždy izolovaná koinApplication {} – nikdy startKoin/startPokladnaDi (globální stav mezi testy).
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -36,6 +37,18 @@ class KoinModulyTest {
         try {
             val vm = app.koin.get<DomuViewModel>()
             assertFalse(vm.uiState.value.diagnostikaDostupna)
+        } finally {
+            app.close()
+        }
+    }
+
+    @Test
+    fun grafVLadicimSestaveniNabizDiagnostiku() {
+        val app = koinApplication {
+            modules(pokladnaModuly + module { single { SestaveniInfo(jeLadici = true) } })
+        }
+        try {
+            assertTrue(app.koin.get<DomuViewModel>().uiState.value.diagnostikaDostupna)
         } finally {
             app.close()
         }
