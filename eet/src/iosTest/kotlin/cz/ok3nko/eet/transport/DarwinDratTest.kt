@@ -3,6 +3,7 @@ package cz.ok3nko.eet.transport
 import cz.ok3nko.eet.defaultHttpClient
 import cz.ok3nko.eet.xml.EetXml
 import io.ktor.client.HttpClient
+import io.ktor.client.engine.darwin.DarwinHttpRequestException
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.Url
@@ -12,9 +13,11 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import platform.Foundation.NSURLErrorCancelled
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -70,16 +73,20 @@ class DarwinDratTest {
         }
     }
 
-    private fun pocetPozadavku(status: String, vararg hlavicky: String): Pair<SurovaOdpoved, Int> =
+    private fun pocetPozadavku(status: String, vararg hlavicky: String): Pair<Result<SurovaOdpoved>, Int> =
         PosixServer { _, s -> s.posli(odpoved(status, "<a/>", *hlavicky)) }.use { server ->
-            val v = defaultHttpClient().use { k -> beh { withTimeout(10.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } } }
+            val v = defaultHttpClient().use { k ->
+                runCatching { beh { withTimeout(10.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } } }
+            }
             pockej()
             v to server.pozadavky.size
         }
 
     /**
      * 503 + Retry-After: 0, 408, 401 bez výzvy a s `Bearer`, 407, 302 a 307: server vidí přesně 1 požadavek;
-     * 3xx bez čtení těla. 401 s výzvou `Basic`/`Digest`/`Negotiate` viz [znamaChyba401SVyzvouPosilaPostDvakrat].
+     * 3xx bez čtení těla. 401 s výzvou `Basic`/`Digest`/`NTLM`: `handleChallenge` ([eetVyzva]) výzvu
+     * zruší → `DarwinHttpRequestException` s `NSURLErrorCancelled` a **žádný druhý POST** (bez něj
+     * CFNetwork POST zopakoval, nález testera v PR 3c). `Negotiate` viz [znamaChyba401NegotiatePosilaPostDvakrat].
      */
     @Test
     fun followUpOdpovediSeNeopakuji() {
@@ -97,25 +104,32 @@ class DarwinDratTest {
             val (v, pocet) = pocetPozadavku(status, *p.drop(1).toTypedArray())
             val kod = status.substringBefore(' ').toInt()
             val text = if (kod in 300..399) "" else "<a/>"
-            assertEquals(SurovaOdpoved.Telo(kod, null, null, text), v, status)
+            assertEquals(SurovaOdpoved.Telo(kod, null, null, text), v.getOrThrow(), status)
             assertEquals(1, pocet, status)
+        }
+        for (vyzva in listOf("Basic realm=\"eet\"", "Digest realm=\"eet\", nonce=\"abc\"", "NTLM")) {
+            val (v, pocet) = pocetPozadavku("401 Unauthorized", "WWW-Authenticate: $vyzva")
+            val chyba = assertFailsWith<DarwinHttpRequestException>(vyzva) { v.getOrThrow() }
+            assertEquals(NSURLErrorCancelled, chyba.origin.code, vyzva)
+            assertEquals(1, pocet, "$vyzva: CFNetwork POST zopakoval")
         }
     }
 
     /**
-     * ZNÁMÁ CHYBA (nahlášeno, produkční kód 3c nezměněn): na 401 s výzvou `Basic`, `Digest` nebo `Negotiate`
-     * CFNetwork při `PerformDefaultHandling` (Ktor bez `handleChallenge`) pošle **stejný POST podruhé**
-     * (nové spojení, bez `Authorization`) a teprve pak vrátí 401. Nepomůže `URLCredentialStorage` ani
-     * `RejectProtectionSpace`; pomůže jen `CancelAuthenticationChallenge` pro jiné metody než ServerTrust.
-     * Test popisuje současný stav: po opravě selže a má se změnit na 1 požadavek (a přesunout do testu výše).
+     * ZNÁMÁ CHYBA (nahlášeno, otevřená otázka): na 401 s výzvou `Negotiate` CFNetwork pošle stejný POST
+     * podruhé (nové spojení, bez `Authorization`) **bez konzultace delegáta** – `handleChallenge` se nezavolá,
+     * takže [eetVyzva] nepomůže. U `Negotiate, Basic` POST zopakuje a teprve pak předá výzvu `Basic`
+     * (ta se zruší). Test popisuje současný stav; po opravě selže a má se změnit na 1 požadavek.
      */
     @Test
-    fun znamaChyba401SVyzvouPosilaPostDvakrat() {
-        for (vyzva in listOf("Basic realm=\"eet\"", "Digest realm=\"eet\", nonce=\"abc\"", "Negotiate")) {
-            val (v, pocet) = pocetPozadavku("401 Unauthorized", "WWW-Authenticate: $vyzva")
-            assertEquals(SurovaOdpoved.Telo(401, null, null, "<a/>"), v, vyzva)
-            assertEquals(2, pocet, "$vyzva: CFNetwork POST zopakoval? (po opravě má být 1)")
-        }
+    fun znamaChyba401NegotiatePosilaPostDvakrat() {
+        val (v, pocet) = pocetPozadavku("401 Unauthorized", "WWW-Authenticate: Negotiate")
+        assertEquals(SurovaOdpoved.Telo(401, null, null, "<a/>"), v.getOrThrow())
+        assertEquals(2, pocet, "Negotiate: CFNetwork POST zopakoval? (po opravě má být 1)")
+        val (v2, pocet2) = pocetPozadavku("401 Unauthorized", "WWW-Authenticate: Negotiate, Basic realm=\"eet\"")
+        val chyba = assertFailsWith<DarwinHttpRequestException> { v2.getOrThrow() }
+        assertEquals(NSURLErrorCancelled, chyba.origin.code)
+        assertEquals(2, pocet2, "Negotiate, Basic: CFNetwork POST zopakoval? (po opravě má být 1)")
     }
 
     /** Server zavře spojení bez odpovědi: výjimka a 1 požadavek (CFNetwork POST na novém spojení neopakuje). */
