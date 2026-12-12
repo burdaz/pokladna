@@ -63,7 +63,7 @@ Jediný úplný seznam příkazů projektu. `CLAUDE.md` obsahuje jen nejčastěj
 ### Jednorázově v klonu
 
 ```bash
-git config core.hooksPath tools/git-hooks     # pre-commit hook (tajemství, ověření EetXml); další nastavení gitu v 14, kap. 2
+git config core.hooksPath tools/git-hooks     # pre-commit (tajemství, ověření EetXml) a pre-push (jen feat/fix/docs/…, ne main, mazání ani force); 14, kap. 2
 
 # Gradle wrapper – jen pokud v repu chybí (je commitnutý, 9.6.1). Generovat v prázdném adresáři:
 # starší systémový Gradle neumí AGP 9, v kořeni repa by build selhal. Pak commitnout.

@@ -7,7 +7,7 @@ Stav 12. 12. 2026. Údaje o funkcích Claude Code pocházejí z oficiální doku
 - **Řídicí session** běží v hlavní kopii repa (`~/git/eet`). Plánuje podle `12-plan-vyvoje.md`, deleguje práci agentům, kontroluje výsledky a pouští testy před PR. Sama kód nepíše, nanejvýš drobnosti.
 - **Agenti** (subagenti v `.claude/agents/`) dělají vymezenou práci a vrací shrnutí. Agenti, kteří mění kód (`koder`, `designer`), pracují ve vlastním **git worktree a větvi** (`isolation: worktree`).
 - **Paralelní samostatné sessions** spouštět jen pro nezávislé oblasti a dlouhé práce, každou ve vlastním worktree: `claude -w core-fronta`, `claude -w ui-prodej`. Do stejných souborů nikdy dvě sessions nebo agenti současně.
-- **Push a PR dělá řídicí session, jen po odsouhlasení autorem** (dialog; `git push` a `gh pr create` jsou v `.claude/settings.json` jako `ask`). Agenti i ostatní sessions jen commitují do své větve. Merge dělá autor.
+- **Push a PR dělá řídicí session, jen po odsouhlasení autorem** (dialog; `git push` a `gh pr create` jsou v `.claude/settings.json` jako `ask`). Agenti i ostatní sessions jen commitují do své větve; jejich výzvu k pushi autor vždy odmítne. Merge dělá autor. Technickou hranici tvoří pre-push hook a ruleset na GitHubu (`14`, kap. 1–3).
 
 ## Agenti
 
@@ -45,7 +45,7 @@ Definice jsou v `.claude/agents/<jméno>.md`: frontmatter `name`, `description`,
 
 ## Pracovní postup autora
 
-Autor pracuje s **jednou řídicí session** a vstupuje jen ve **třech bodech**: zadání, schválení návrhu, odsouhlasení pushe a PR (a merge).
+Autor pracuje s **jednou řídicí session** a vstupuje jen ve **čtyřech bodech**: zadání, schválení návrhu, odsouhlasení pushe a PR, merge.
 
 1. **Start:** `cd ~/git/eet && claude` (hlavní kopie = řídicí session). Status line ukazuje model, effort a čerpání limitů (`docs/14`, 1b).
 2. **Zadání:** jeden úkol z `docs/12`, ideálně odpovídající jednomu issue. Například:
