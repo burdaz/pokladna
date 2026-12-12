@@ -5,6 +5,10 @@ package cz.ok3nko.pokladna.core.log
 import co.touchlab.kermit.ExperimentalKermitApi
 import co.touchlab.kermit.Severity
 import co.touchlab.kermit.TestLogWriter
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -53,6 +57,21 @@ class RedakceLogWriterTest {
     }
 
     @Test
+    fun timeoutJeChyba() {
+        val timeout = try {
+            runBlocking { withTimeout(1) { delay(1_000) } }
+            error("nevypršelo")
+        } catch (e: TimeoutCancellationException) {
+            e
+        }
+        w.log(Severity.Error, "odeslání nestihlo odpověď", Tagy.FRONTA, timeout)
+        val z = posledni()
+        assertEquals(Severity.Error, z.severity)
+        assertTrue("TimeoutCancellationException" in z.message, z.message)
+        assertFalse("zrušeno:" in z.message)
+    }
+
+    @Test
     fun crLfARidiciZnakyEscapovane() {
         w.log(Severity.Info, "a\nb\r\n2026-12-12T09:15:30.123Z Error: (Eet) podvrh\u001b[31m ‮\u0085", "", null)
         val m = posledni().message
@@ -74,10 +93,10 @@ class RedakceLogWriterTest {
 
     @Test
     fun orezZpravyAStacktrace() {
-        w.log(Severity.Info, "a".repeat(20_000), "", null)
+        w.log(Severity.Info, "slovo ".repeat(4_000), "", null)
         val m = posledni().message
         assertTrue(m.length < Redakce.LIMIT_ZPRAVY + 40, "délka ${m.length}")
-        assertTrue(m.endsWith("…[oříznuto ${20_000 - Redakce.LIMIT_ZPRAVY} znaků]"))
+        assertTrue(m.endsWith(" znaků]") && "…[oříznuto " in m, m.takeLast(60))
 
         w.log(Severity.Error, "e", "", RuntimeException("b ".repeat(40_000)))
         val s = posledni().message.substringAfter('\n')

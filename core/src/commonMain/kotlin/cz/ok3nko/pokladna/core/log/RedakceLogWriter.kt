@@ -2,6 +2,7 @@ package cz.ok3nko.pokladna.core.log
 
 import co.touchlab.kermit.LogWriter
 import co.touchlab.kermit.Severity
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -11,7 +12,8 @@ import kotlin.coroutines.cancellation.CancellationException
  * - zpráva: jeden řádek (escapované CR/LF), nejvýš 8 kB;
  * - výjimka na Warn a výš: celý stacktrace (16 kB, řádky s předponou `\t| `);
  *   na nižší úrovni jen `třída: zpráva`;
- * - `CancellationException` není chyba: úroveň nejvýš Info, bez stacktrace.
+ * - `CancellationException` není chyba: úroveň nejvýš Info, bez stacktrace. Výjimka:
+ *   `TimeoutCancellationException` (vypršel čas, např. odeslání) se loguje jako chyba.
  *
  * Chyba redakce nesmí shodit volajícího: místo zprávy se zapíše jen název třídy chyby.
  */
@@ -31,7 +33,7 @@ class RedakceLogWriter(private val cil: LogWriter) : LogWriter() {
         val zprava = Redakce.zprava(message)
         return when {
             throwable == null -> severity to zprava
-            throwable is CancellationException -> {
+            throwable is CancellationException && throwable !is TimeoutCancellationException -> {
                 val uroven = if (severity > Severity.Info) Severity.Info else severity
                 uroven to "$zprava\n${Redakce.PREDPONA_STACKTRACE}zrušeno: ${throwable::class.simpleName}"
             }
