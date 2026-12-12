@@ -30,7 +30,7 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [x] (12. 12. 2026, S7 ověřeno na emulátoru API 31 a moto g06 API 35, viz `09`) Modul `core` (KMP, bez Compose) + SQLDelight 2.4.x (drivery `android-driver` / `native-driver`, JVM driver pro testy), pragmy se zpětným čtením, `db_info`, CI `:core:jvmTest` + `:core:iosSimulatorArm64Test` – PR 1 `feat/core-modul` (`16` kap. 2, 3); na telefonu s Androidem 12 ověřit `09` S7 (pragmy, dialekt)
 - [ ] Jádro schématu v1 a otevření DB podle `16`: tabulky, triggery, `1.db`, `verifyMigrations` v CI, test `sqlite_master`, grep „žádné OR REPLACE“, testy invariantů – PR 2 `feat/core-schema-jadro` (`16` kap. 4)
 - [ ] Otevření DB: dostupnost, poškození (odložit, nikdy nemazat), `quick_check`, migrace se snímkem, `Chybi`, detekce klonu a restartu řady proti fake trezoru, obnova po pádu – PR 2b `feat/core-otevreni` (`16` kap. 3.5, 6.6.1). Společná předkontrola souborů (osiřelý `-wal`, hlavička, `user_version`) je už v PR 1; 2b ji jen mapuje na `OtevreniVysledek` a doplní `quick_check`
-- [ ] Změny `eet` E1–E6 (výjimka R26 B): PR 3a `fix/eet-odpoved` (E1–E4 parser), 3b `refactor/eet-odesilani` (E5 `priprav`/`odesli` + úprava diagnostického spiku v `shared`), 3c `fix/eet-transport` (E6) (`16` kap. 10)
+- [ ] Změny `eet` E1–E6 (výjimka R26 B): [x] (12. 12. 2026, návrh `18`; zpevněný `MiniXml`, tester + kontrolor-eet, `PlaygroundIT` 2/2) PR 3a `fix/eet-odpoved` (E1–E4 parser), 3b `refactor/eet-odesilani` (E5 `priprav`/`odesli` + úprava diagnostického spiku v `shared`), 3c `fix/eet-transport` (E6) (`16` kap. 10)
 - [ ] `shared`: MVVM (lifecycle-viewmodel), Koin, Navigation Compose, Compose resources (cs), vlastní téma Material 3
 - [ ] Kermit + rotační lokální log + export logu
 - [ ] Oddělení prostředí: `debug` = playground, `release` = produkce, skrytý dočasný vývojářský režim (playground jen pro ověřovací zprávy, R22), pruh „TEST“ v UI; v datech samostatná DB pro každé prostředí (`16` kap. 7)
@@ -81,6 +81,7 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 
 - [ ] DIS+: oznámit evidenční jednotku, vygenerovat produkční certifikát (platí 366 dní – až teď); ověřit `09` S6 (OID a řetězec produkčního `.p12`, O8)
 - [ ] Náprava odmítnuté tržby 2/3/6/7 (R17): odpověď FS na dotaz 2 (`16` kap. 15), nebo rozhodnutí autora o variantě (a)/(b) – před ostrým provozem
+- [ ] **Brána ostrého provozu: ověření podpisu odpovědi FS** (certifikát GFŘ / I.CA). Bez něj MITM s uživatelsky nainstalovanou CA (iOS) může podvrhnout `Prijato` (bezpecak k PR 3a [VYSOKÉ]). Na Androidu `network_security_config` bez `user` CA a bez `debug-overrides` v release. Pinning rozhodne autor v 3c (rozpor s „nepinovat“, `02` kap. 1.2, `17` kap. 2)
 - [ ] Produkce v **ověřovacím módu** z telefonu (nic se neeviduje)
 - [ ] Zkušební den na stánku, kontrola výpisu tržeb v DIS+ proti exportu z aplikace
 - [ ] Ostrý provoz

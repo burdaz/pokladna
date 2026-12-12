@@ -48,7 +48,7 @@ Stav 12. 12. 2026. **Rejstřík, ne zdroj pravdy.** Každý bod odkazuje na kapi
 - **4** → tržba zůstává `CEKA`, odesílání blokované do změny certifikátu nebo zásahu; po změně se odešle automaticky (R17) → `01` kap. 6, `16` kap. 5.2–5.3
 - U kódu 2 (a při podezření na útok) může server místo chybové zprávy vrátit SOAP Fault nebo neodpovědět vůbec (ROZH 3.5.4) → `01` kap. 5.2, `02` kap. 1.3
 - Timeout, síť, HTTP 5xx → zůstává ve frontě → `01` kap. 5.2, kap. 6
-- **Neplatná odpověď** [naše]: prázdný nebo neplatný POK, chybějící či jiné `uuid_zpravy` v potvrzení → tržba `CEKA` s backoffem; `test` neodpovídá prostředí nebo kód 0 u ostré zprávy → blokace `ODPOVED_PROSTREDI`. `uuid_zpravy` v `Chyba` může chybět → `16` kap. 5.2, `01` kap. 6
+- **Neplatná odpověď** [naše]: prázdný nebo neplatný POK (`POK_NEPLATNY`), chybějící či mimo 2020–2099 `dat_prij` (`DAT_PRIJ_NEPLATNY`), porušená struktura, **SOAP Fault bez kódu** (`STRUKTURA`), chybějící či jiné `uuid_zpravy` v potvrzení → tržba `CEKA` s backoffem a opakuje se. O výsledku rozhoduje tělo, ne HTTP status; 3xx = nedoručeno (`18`); `test` neodpovídá prostředí nebo kód 0 u ostré zprávy → blokace `ODPOVED_PROSTREDI`. `uuid_zpravy` v `Chyba` může chybět → `16` kap. 5.2, `01` kap. 6
 - **Varování** nebrání přijetí: POK uložit, varování zobrazit. Kódy 1–7 → `01` kap. 5.1 (6 = formát `id_jednotky`, 7 = EIČ pověřujícího = EIČ poplatníka); neznámé (rezervované 8–999, ROZH 3.4.4) také nebrání přijetí [naše] → `01` kap. 5.1–5.2
 - Kód 0 jen v ověřovacím módu (`overeni=true`, neeviduje se, v ostrém provozu atribut vynechat) → `01` kap. 5.3, `03` kap. 3.4
 

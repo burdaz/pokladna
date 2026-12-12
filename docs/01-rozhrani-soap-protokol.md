@@ -136,6 +136,7 @@ Věcný popis položek, storna, zálohy a pověření jsou v `03-polozky-zpravy-
 - U kódu 2 může server podle situace místo chybové zprávy vrátit SOAP Fault, nebo zprávu ignorovat [ROZH 3.5.4, pozn. ****].
 - Při podezření na útok server **neodpoví vůbec** (timeout) nebo vrátí SOAP Fault [ROZH 2.2.3, 3.5.4]. Klient tedy musí počítat s timeoutem, HTTP 5xx, SOAP Fault i chybovou zprávou.
 - **[naše]** SOAP Fault: `faultcode` `Server`/`Receiver` → dočasná chyba (jako −1), `Client`/`Sender` a nerozpoznaný → odmítnuto (`16` R20, R28, kap. 5.2; dotaz na FS č. 5 v `16` kap. 15). EET používá SOAP 1.1: `faultcode` je QName, jehož lokální část může mít tečkovou příponu (`soap:Server.Busy`). Porovnává se lokální část po první tečku. `Sender`/`Receiver` (SOAP 1.2) jen obranně (`16` R28, E4; PR 3a).
+- **[naše]** O výsledku rozhoduje **tělo odpovědi, ne HTTP status** (`500` + `Chyba` se zpracuje podle kódu; `4xx`/`5xx` s HTML = nedoručeno). **3xx = nedoručeno** (POST se nenásleduje). **Neplatná odpověď** (`STRUKTURA`, `DAT_PRIJ_NEPLATNY` = `dat_prij` chybí/neplatné/mimo roky 2020–2099, `POK_NEPLATNY`) i **SOAP Fault bez kódu** = tržba zůstává `CEKA` a opakuje se (opakování stejných Dat je bezpečné díky deduplikaci). Podrobně `18` kap. 3.
 - Pokladna by měla **ověřovat podpis potvrzení** (certifikát GFŘ vydaný I.CA, viz 02). Specifikace to výslovně nepřikazuje.
 
 ### 5.3 Matice odpovědí podle módu a prostředí [ROZH 2.2.2, tab. 1]
@@ -172,6 +173,7 @@ CEKA i ODMITNUTA starší než 24 h ─► upozornění; ≥ 48 h ─► kritick
 - **Kód 4** (R17): tržba zůstává `CEKA`, odesílání se zablokuje a po změně certifikátu se tržba odešle automaticky.
 - **Náprava odmítnuté tržby 2/3/6/7** (R17): do odpovědi FS (`16` kap. 15, dotaz 2) jen ruční zařazení se stejnými Daty. Pak buď (a) stejné `porad_cis` s opravenými Daty, nebo (b) nová tržba s novým `porad_cis` a lokální vazbou. **Riziko:** odmítnutá tržba není zaevidovaná, nemá ochranu 48 h a hrozí § 24; u kódů 3 a 6 stejná Data nikdy neprojdou (`04` kap. 7 bod 9).
 - **`uuid_zpravy`** v odpovědi `Chyba` může chybět (příklad 3 rozhraní); v potvrzení musí být a souhlasit s odeslanou zprávou.
+- **Neplatná odpověď** (struktura, `dat_prij`, POK, Fault bez kódu) = `CEKA` a opakovat; o výsledku rozhoduje tělo, ne HTTP status (`18`).
 - **`test`** neodpovídající prostředí nebo kód 0 u ostré zprávy = neplatná odpověď a blokace (`16` kap. 5.2).
 - Úplná klasifikace, blokace a backoff: `16` kap. 5.2, 5.3 a 5.8.
 

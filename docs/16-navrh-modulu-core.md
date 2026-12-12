@@ -699,7 +699,16 @@ stateDiagram-v2
 
 ### 5.2 Klasifikace výsledku
 
-Předpokládá E1–E6.
+Předpokládá E1–E6. E1–E4 (typy výsledku a parser) jsou hotové v PR 3a, podrobně `18` kap. 3–4. Pořadí kontrol ve `Klasifikace.vyhodnot`: prostředí (`test`, `-ff`, kód 0) → UUID → kód. Typy: `Prijato`, `OverenoOk`, `DocasnaChyba`, `Odmitnuto`, `SoapFault(druh)`, `NeplatnaOdpoved(duvod)`, `Nedoruceno(duvod)`.
+
+- **`-ff`** se porovnává bez ohledu na velikost písmen (`equals(ignoreCase = true)`; maska povoluje `-FF`): POK končící `-ff` v produkci, nebo nekončící `-ff` v PG = `TEST_PRIZNAK`.
+- **`Prijato.uuidZpravy == null`** nebo jiné než odeslané = `UUID_NESOUHLASI`. UUID kontrolovat i u `DocasnaChyba`/`Odmitnuto`/`OverenoOk`, je-li uvedené: odpověď jiné zprávy nesmí vést na `ODMITNUTA` ani blokaci (`CEKA`).
+- **`test` u Chyby (O3 A):** jen `test=true` v produkci → `NEPLATNA_ODPOVED` / `TEST_PRIZNAK`, blokace `ODPOVED_PROSTREDI`.
+- **`NeplatnaOdpoved`:** `POK_NEPLATNY`, `DAT_PRIJ_NEPLATNY` (chybí, neplatné, rok mimo 2020–2099) a `STRUKTURA` → `NEPLATNA_ODPOVED` s `duvod` 1 : 1, tržba `CEKA`, backoff tržby. **SOAP Fault bez kódu nebo s prázdným kódem = `NeplatnaOdpoved(STRUKTURA)`** (rozhodnutí autora 12. 12. 2026); `SoapFault(NEROZPOZNANY)` je jen přítomný neprázdný neznámý QName → `FAULT_CLIENT`.
+- **O4 B:** 2× po sobě nekritická `NeplatnaOdpoved` (i `UUID_NESOUHLASI` u Chyby) → konec dávky + globální backoff (jinak by systémová vada FS poslala požadavek za každou tržbu).
+- **`dat_prij` jako referenční čas** (D-d, kap. 5.13) se smí použít až po shodě UUID a prostředí.
+- **Text pokusu** u Faultu `faultcode: faultstring` se ořízne na 300 až po spojení (až 402 znaků).
+- **Texty z FS** (`text`, varování) v CSV exportu neutralizovat: buňka začínající `= + - @ \t \r` se prefixuje (vzorce). Na účtence jen validovaný `pok`, nikdy `surovyPok` (ten je jen pro audit).
 
 | Výsledek | Pokus (stav / `duvod`) | Tržba | Dávka a blokace |
 |---|---|---|---|
@@ -1085,12 +1094,12 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 
 | # | Nález | Místo | Návrh |
 |---|---|---|---|
-| E1 | parser nečte `uuid_zpravy` | `eet/src/commonMain/kotlin/cz/ok3nko/eet/xml/EetResponseParser.kt:33-46`; `EetResult.kt:12-31` | `uuidZpravy: String?` ve všech výsledcích, u `Chyba` volitelné (příklad 3 rozhraní) |
-| E2 | prázdný POK = `Prijato` | `EetResponseParser.kt:40` | `NeplatnaOdpoved(duvod, surovyPok)` |
-| E3 | `datPrij` je text | `EetResult.kt:14` | parser xsd:dateTime → epoch s |
-| E4 | chybí HTTP status a `faultcode` | `EetClient.kt:24-30`; `EetResponseParser.kt:25-29` | `httpStatus`; `faultcode` (`Server`/`Receiver` vs. `Client`/`Sender`): SOAP 1.1 QName, porovnávat lokální část před první tečkou (`soap:Server.Busy` = `Server`), `Sender`/`Receiver` (SOAP 1.2) jen obranně, jinak nerozpoznaný (R28). Namespace prefixu se nekontroluje (`MiniXml` ho neřeší), záměrně. `ResponseParserTest`: bez prefixu, `Server.Busy`, jiná velikost písmen (→ nerozpoznaný), `Sender`, `Receiver` |
-| E5 | podpis mimo `try`, pevný timeout, zachytává `TimeoutCancellationException` | `EetClient.kt:42`, `:52-69` | `priprav(signer, …)` + `odesli(zprava, timeoutMs)` s `withTimeoutOrNull`; typované výjimky podpisu (dočasně nedostupný jen pro konkrétní kódy, D-f) |
-| E6 | transport | `Platform.android.kt:6`, JVM, `Platform.ios.kt:8` | `retryOnConnectionFailure(false)`, `followRedirects(false)`, HTTP/1.1, timeouty enginu, limit těla ~64 kB, bez `HttpRequestRetry` a Ktor `Logging` v release; Darwin bez background session, HTTP/1.1 nejde vynutit (O3) |
+| E1 | **HOTOVO (`18`, PR 3a)** parser nečte `uuid_zpravy` | `eet/src/commonMain/kotlin/cz/ok3nko/eet/xml/EetResponseParser.kt:33-46`; `EetResult.kt:12-31` | `uuidZpravy: String?` ve všech výsledcích, u `Chyba` volitelné (příklad 3 rozhraní) |
+| E2 | **HOTOVO (`18`, PR 3a)** prázdný POK = `Prijato` | `EetResponseParser.kt:40` | `NeplatnaOdpoved(duvod, surovyPok)` |
+| E3 | **HOTOVO (`18`, PR 3a)** `datPrij` je text | `EetResult.kt:14` | parser xsd:dateTime → epoch s |
+| E4 | **HOTOVO (`18`, PR 3a)** chybí HTTP status a `faultcode` | `EetClient.kt:24-30`; `EetResponseParser.kt:25-29` | `httpStatus`; `faultcode` (`Server`/`Receiver` vs. `Client`/`Sender`): SOAP 1.1 QName, porovnávat lokální část před první tečkou (`soap:Server.Busy` = `Server`), `Sender`/`Receiver` (SOAP 1.2) jen obranně, jinak nerozpoznaný (R28); Fault bez kódu = `NeplatnaOdpoved(STRUKTURA)`. Namespace prefixu se nekontroluje (`MiniXml` ho neřeší), záměrně. `ResponseParserTest`: bez prefixu, `Server.Busy`, jiná velikost písmen (→ nerozpoznaný), `Sender`, `Receiver` |
+| E5 | podpis mimo `try`, pevný timeout, zachytává `TimeoutCancellationException` | `EetClient.kt:42`, `:52-69` | `priprav(signer, …)` + `odesli(zprava, timeoutMs)` s `withTimeoutOrNull`; typované výjimky podpisu (dočasně nedostupný jen pro konkrétní kódy, D-f). **Ve 3b doplnit (bezpecak k PR 3a):** `EetSigner.kt:41` `Regex("CZ\\d{8,10}").find` → `[0-9]` a `matchEntire`/kotvení |
+| E6 | transport | `Platform.android.kt:6`, JVM, `Platform.ios.kt:8` | `retryOnConnectionFailure(false)`, `followRedirects(false)`, HTTP/1.1, timeouty enginu, limit těla ~64 kB, bez `HttpRequestRetry` a Ktor `Logging` v release; Darwin bez background session, HTTP/1.1 nejde vynutit (O3). **Doplnit (bezpecak k PR 3a):** `bodyAsText()` bez limitu → limit při čtení těla; `followRedirects(false)` i pro Darwin a ověřit chování NSURLSession u 307/308 POST; pinning bezpecak navrhuje zvážit, ale `02` kap. 1.2 a `17` kap. 2 říkají „nepinovat“ → **rozhodne autor v 3c** |
 | E7 | iOS nevrací `notAfter` | `P12Loader.ios.kt:95` | striktní parser DER v `commonMain` (validity, CN, issuer, AKI, certificatePolicies, otisk), limit ~8 kB, BER odmítnout, selhání = odmítnutý import; navíc otisky certifikátů řetězce z `.p12` (N-4) |
 | E8 | `PragueTime` nemá veřejný rok | `PragueTime.kt:53` | `PragueTime.rok(epoch)` |
 | E9 | pevný alias | `P12Loader.android.kt:22`, `:39-48`, `:58` | alias jako parametr, `containsAlias`, nepřepisovat; opakovaný import podle otisku (N13); iOS `AfterFirstUnlockThisDeviceOnly` (`P12Loader.ios.kt:50`); Android mapovat přechodné chyby (`KeyStoreException.isTransientFailure`, API 33+) na „dočasně nedostupný“ (N14) |
@@ -1177,7 +1186,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 | R28 | `faultcode` | **lokální část QName před první tečkou; SOAP 1.2 obranně** | – | **SCHVÁLENO autorem 12. 12. 2026** |
 | R29 | Rozsah `SYSTEMOVA` | **A: podle 5.3 (2, 3, 7, `FAULT_CLIENT`, `VELIKOST`)**; B: i jiný kladný kód. Riziko A kryje hromadné zařazení `ODMITNUTA` ve fázi 4 | A | **SCHVÁLENO autorem 12. 12. 2026: varianta A + hromadné zařazení ve fázi 4** |
 
-**Zdůvodnění R26 (architekt doporučoval C, autor zvolil B):** 3a a 3c nemění veřejné API, nezávisí na zařízeních a jdou plně otestovat na JVM (`ResponseParserTest`, `MockEngine`). Navíc opravují vlastnosti, které mohou zkreslit výsledky S-testů: prázdný POK bere jako přijetí a transport může opakovat POST. 3b mění `EetClient`, který používá diagnostický spike pro S1–S5. Změna během testů na zařízeních by míchala dvě proměnné.
+**Zdůvodnění R26 (architekt doporučoval C, autor zvolil B):** 3a mění typy výsledku (`EetResult`, `18`), ne způsob volání `EetClient` (spike se nemění); 3c veřejné API nemění. Obě nezávisí na zařízeních a jdou plně otestovat na JVM (`ResponseParserTest`, `MockEngine`). Navíc opravují vlastnosti, které mohou zkreslit výsledky S-testů: prázdný POK bere jako přijetí a transport může opakovat POST. 3b mění `EetClient`, který používá diagnostický spike pro S1–S5. Změna během testů na zařízeních by míchala dvě proměnné.
 
 **Vypuštěno v3 (N15):** výjimka R-6 (pokus s certifikátem prošlým podle posunutých hodin) a pozdní zápis POK do ukončeného pokusu.
 
@@ -1226,7 +1235,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 2. **Odmítnutí 2, 3, 6, 7:** doslat opravená Data se stejným `porad_cis`, nebo novou tržbu s novým `porad_cis`? Platí lhůta 48 h od původního `dat_trzby`?
 3. **Propadlá čísla** z nezaplacených QR: je mezera přípustná a stačí lokální evidence (číslo, čas, důvod, částka)?
 4. **Opakované zaslání přijaté tržby:** původní, nebo nový POK? Párování podle klíče [ROZH 4]?
-5. **SOAP Fault `Server`:** dočasná chyba? Kdy server vrací Fault místo `Chyba`?
+5. **SOAP Fault `Server`:** dočasná chyba? Kdy server vrací Fault místo `Chyba`? Vrací brána (hlavička `X-Global-Transaction-Id` naznačuje IBM DataPower) při přetížení nebo porušení politiky `env:Client`? Podle R20 by šlo o odmítnutí a hrozila by lhůta 48 h. A jaký HTTP status a tvar odpovědi FS vrací při neplatném podpisu (kód 4 nebo Fault; související `18` O5 B)?
 6. **HTTP/1.1:** odmítá server HTTP/2 vyjednané přes ALPN?
 7. **`prvni_zaslani`** u tržby, jejíž první pokus selhal ještě v zařízení: je správně `true`?
 8. **OID politiky produkčního pokladního certifikátu** (`1.2.203.19122063.10.1.102.x.y`): jaké hodnoty x.y lze očekávat a mohou se měnit? Rozpor PG OID 10.2 (certifikáty) vs. 10.4 (seminář P s.45).
