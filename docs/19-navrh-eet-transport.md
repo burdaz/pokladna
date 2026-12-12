@@ -286,6 +286,10 @@ posliSoapNa(url, telo, max):
 
 **Proč ne `HttpResponse.teloOmezene()` z `20`:** po `post()` je tělo kvůli `SaveBody` celé v paměti (F8). Předčasné ukončení navíc musí jít výjimkou z `execute` (F19) a jednorázové tělo z podepsaných bajtů (F18). Všechno to drží jedna funkce.
 
+**Darwin – limit platí pro čtení, ne pro paměť (bezpecak, cílené ověření 12. 12. 2026, [NÍZKÉ], přijato):** Ktor 3.5.1 `DarwinTaskHandler` řadí data od NSURLSession do `Channel.UNLIMITED` bez zpětného tlaku. Po překročení limitu se task zruší (`DarwinSession.kt` `invokeOnCompletion` → `task.cancel()`), do té doby se ale nahromadí, co CFNetwork stihne dekomprimovat. U gzip bomby od serveru s platným certifikátem tak přechodně řádově desítky MB; dopad nanejvýš ukončení aplikace systémem, tržba zůstává ve frontě. Test `gzipBombaSkonciRychleATaskSeZrusi` (2 MB) ověřuje výsledek a zrušení, ne strop paměti.
+
+**Požadavek do budoucna (bezpecak, PR 4 / fáze 5):** pokladní identita (`kSecClassIdentity`) v keychainu se nesmí dostat do `NSURLCredentialStorage` a `eetDarwin()` musí dál nastavovat `URLCredentialStorage = null`. Výzva `ClientCertificate` má `PerformDefaultHandling` s credential `null`, takže dnes se žádný klientský certifikát nepošle.
+
 ### 3.5 Timeouty
 
 - **Primární limit = mezní doba** v 3b: `withTimeoutOrNull` kolem celého `posliSoap` → `TIMEOUT`.
