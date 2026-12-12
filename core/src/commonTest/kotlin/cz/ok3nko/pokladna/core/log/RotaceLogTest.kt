@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -175,6 +176,9 @@ class RotaceLogTest {
         debug.logger.e { "jde to dál" }
         assertEquals(0, debug.zahozeneZpravy)
         assertEquals(emptyList(), debug.soubory())
+        // export bez souborů vysvětlí proč
+        val export = runBlocking { debug.pripravExport(HlavickaExportu("1", "OS", "m", "debug", "UTC"), Path(adr, "export-logu").toString()) }
+        assertTrue(cti(Path(export)).lines().any { it.startsWith("problémy logování: soubor logu nelze použít") }, cti(Path(export)))
 
         val release = Logovani.vytvor(NastaveniLogu(misto.toString(), ladiciBuild = false), { error("release") }, TestHodiny())
         assertEquals(0, release.writery.size)

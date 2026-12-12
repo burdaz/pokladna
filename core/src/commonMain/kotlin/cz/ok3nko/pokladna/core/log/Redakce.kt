@@ -65,7 +65,6 @@ object Redakce {
 
     // Základ účtu aspoň 4 číslice (datum 12/2026 zůstane); ne uvnitř cesty (`/2026/1234`).
     private val reUcet = Regex("(?<![\\w/.-])(?:\\d{1,6}-)?\\d{4,10}/\\d{4}(?![\\w/])")
-    private val reHesloKlic = Regex("(?i)heslo|passphrase|password|passwd|pwd|pass|pin|token|secret|kl[ií][čc]|apikey")
     private val reKonecRadku = Regex("\\r\\n|\\r|\\n")
 
     /** Jen pravidla redakce (bez limitů a escapování). */
@@ -160,67 +159,132 @@ object Redakce {
         s.any { it in 'a'..'f' } && s.all { it in '0'..'9' || it in 'a'..'f' || it == ' ' }
 
     /**
-     * `identifikátor s klíčovým slovem` + volitelně uvozovka + `=`/`:` + hodnota → `identifikátor=<skryto>`.
-     * Ruční průchod místo regexu s `[\w]*…[\w]*` (ten je na dlouhých slovech kvadratický).
-     * Hodnota: `"…"`, `'…'` (do konce řádku), jinak do mezery, `,`, `)`, `}`, `]`.
+     * Hesla a tokeny: `identifikátor` + volitelně uvozovka + oddělovač + hodnota → `identifikátor=<skryto>`.
+     * Ruční lineární průchod (regex `[\w]*…[\w]*` je na dlouhých slovech kvadratický).
+     *
+     * - Identifikátor = písmena (i s diakritikou), číslice, `_`, `.`. Klíčové slovo ([KLICOVA_SLOVA],
+     *   bez ohledu na velikost i s diakritikou) musí ležet na hranici části: začíná na začátku
+     *   identifikátoru, za `_`/`.` nebo velkým písmenem; končí na konci, před `_` nebo před velkým
+     *   písmenem; a to v posledním úseku za tečkou (`db.password` ano, `PinEntryScreen.kt:12` ne).
+     *   Projde `p12Heslo`, `storePassword`, `heslo_p12`, `hesloP12`, `PIN`, `apiKey`;
+     *   neprojde `Sleeping`, `Mapping`, `Bypass`, `passed`, `isPinned`.
+     * - Oddělovač `=`, `:`, plnošířkové `＝`/`：`, i `:=` a `==`; mezery kolem přes `isWhitespace()`
+     *   (vč. NBSP), ale jen v rámci řádku.
+     * - Hodnota v uvozovkách: do uzavírací uvozovky (i přes řádky, `\x` se přeskakuje), bez ní do konce
+     *   textu. Bez uvozovek: do bílého znaku; `,` `)` `}` `]` ukončí jen před mezerou, koncem nebo
+     *   dalším uzavíracím znakem (`toString()` data class), jinak patří k hodnotě (`ab,cd`, `Pa$$)w0rd`).
+     * - Za `Bearer`/`Basic`/`Digest` se skryje i následující token (`Authorization: Bearer abc`).
+     *
+     * Známá mez: hodnota bez uvozovek s mezerou (`p12Heslo=žluťoučký kůň`) – skryje se jen první slovo.
      */
     private fun skryjHesla(text: String): String {
         var vysledek: StringBuilder? = null
         var zkopirovano = 0
-        var hledejOd = 0
-        while (true) {
-            val klic = reHesloKlic.find(text, hledejOd) ?: break
-            var zacatek = klic.range.first
-            while (zacatek > 0 && jeZnakId(text[zacatek - 1])) zacatek--
-            var i = klic.range.last + 1
+        var i = 0
+        while (i < text.length) {
+            if (!jeZnakId(text[i])) {
+                i++
+                continue
+            }
+            val zacatek = i
             while (i < text.length && jeZnakId(text[i])) i++
             val konecId = i
-            i = preskocMezery(text, i)
-            if (i < text.length && (text[i] == '"' || text[i] == '\'')) i = preskocMezery(text, i + 1)
-            if (i >= text.length || (text[i] != '=' && text[i] != ':') || zacatek < zkopirovano) {
-                hledejOd = maxOf(konecId, klic.range.last + 1)
-                continue
-            }
-            i = preskocMezery(text, i + 1)
-            val konecHodnoty = konecHodnoty(text, i)
-            if (konecHodnoty == i) { // prázdná hodnota (`klíč:` na konci řádku) – není co skrýt
-                hledejOd = maxOf(konecId, klic.range.last + 1)
-                continue
-            }
+            if (!obsahujeKlicoveSlovo(text, zacatek, konecId)) continue
+            val zacatekHodnoty = zaOddelovacem(text, konecId) ?: continue
+            val konec = konecHodnoty(text, zacatekHodnoty)
+            if (konec == zacatekHodnoty) continue // prázdná hodnota (`klíč:` na konci řádku) – není co skrýt
             val sb = vysledek ?: StringBuilder(text.length).also { vysledek = it }
-            sb.append(text, zkopirovano, zacatek).append(text, zacatek, konecId).append('=').append(SKRYTO)
-            zkopirovano = konecHodnoty
-            hledejOd = maxOf(konecHodnoty, konecId)
-            if (hledejOd >= text.length) break
+            sb.append(text, zkopirovano, konecId).append('=').append(SKRYTO)
+            zkopirovano = konec
+            i = konec
         }
         val sb = vysledek ?: return text
         sb.append(text, zkopirovano, text.length)
         return sb.toString()
     }
 
-    private fun jeZnakId(c: Char) = c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9' || c == '_' || c == 'í' || c == 'č' || c == 'Í' || c == 'Č'
+    /** Klíčová slova malými písmeny; delší dřív (`password` před `pass`). */
+    private val KLICOVA_SLOVA = listOf(
+        "authorization", "passphrase", "password", "passwd", "apikey", "bearer", "cookie", "secret",
+        "heslo", "token", "pass", "klíč", "klič", "klíc", "klic", "pwd", "pin",
+    )
+    private val PREFIXY_TOKENU = setOf("bearer", "basic", "digest")
 
+    /** Jen v posledním úseku za tečkou: `db.password` ano, `PinEntryScreen.kt` (rámec stacktrace) ne. */
+    private fun obsahujeKlicoveSlovo(text: String, od: Int, doKonce: Int): Boolean {
+        var posledni = od
+        for (k in od until doKonce) if (text[k] == '.') posledni = k + 1
+        for (p in posledni until doKonce) {
+            val zacatekCasti = p == posledni || text[p - 1] == '_' || text[p].isUpperCase()
+            if (!zacatekCasti) continue
+            for (slovo in KLICOVA_SLOVA) {
+                val q = p + slovo.length
+                if (q > doKonce || !shodaBezVelikosti(text, p, slovo)) continue
+                if (q == doKonce || text[q] == '_' || text[q].isUpperCase()) return true
+            }
+        }
+        return false
+    }
+
+    private fun shodaBezVelikosti(text: String, od: Int, slovo: String): Boolean {
+        for (k in slovo.indices) if (text[od + k].lowercaseChar() != slovo[k]) return false
+        return true
+    }
+
+    /** Index začátku hodnoty za oddělovačem, nebo `null`, když za identifikátorem oddělovač není. */
+    private fun zaOddelovacem(text: String, konecId: Int): Int? {
+        var i = preskocMezery(text, konecId)
+        if (i < text.length && (text[i] == '"' || text[i] == '\'')) i = preskocMezery(text, i + 1)
+        if (i >= text.length || !jeOddelovac(text[i])) return null
+        i++
+        if (i < text.length && (text[i] == '=' || text[i] == '＝')) i++ // `:=`, `==`
+        return preskocMezery(text, i)
+    }
+
+    private fun jeOddelovac(c: Char) = c == '=' || c == ':' || c == '＝' || c == '：'
+
+    private fun jeZnakId(c: Char) = c.isLetterOrDigit() || c == '_' || c == '.'
+
+    /** Bílé znaky (i NBSP) v rámci řádku – hodnota se nehledá na dalším řádku. */
     private fun preskocMezery(text: String, od: Int): Int {
         var i = od
-        while (i < text.length && (text[i] == ' ' || text[i] == '\t')) i++
+        while (i < text.length && text[i].isWhitespace() && text[i] != '\n' && text[i] != '\r') i++
         return i
     }
 
     private fun konecHodnoty(text: String, od: Int): Int {
         if (od >= text.length) return od
-        val c = text[od]
-        if (c == '"' || c == '\'') {
+        val uvozovka = text[od]
+        if (uvozovka == '"' || uvozovka == '\'') {
             var i = od + 1
-            while (i < text.length && text[i] != c && text[i] != '\n' && text[i] != '\r') i++
-            return if (i < text.length && text[i] == c) i + 1 else i
+            while (i < text.length && text[i] != uvozovka) i += if (text[i] == '\\') 2 else 1
+            return minOf(i + 1, text.length)
         }
+        val konec = konecSlova(text, od)
+        if (text.substring(od, konec).lowercase() !in PREFIXY_TOKENU) return konec
+        val token = preskocMezery(text, konec)
+        return if (token < text.length && !text[token].isWhitespace()) konecSlova(text, token) else konec
+    }
+
+    /** Konec hodnoty bez uvozovek: bílý znak, nebo `,)}]` před mezerou/koncem/dalším uzavíracím znakem. */
+    private fun konecSlova(text: String, od: Int): Int {
         var i = od
-        while (i < text.length && !text[i].isWhitespace() && text[i] !in ",)}]") i++
+        while (i < text.length) {
+            val c = text[i]
+            if (c.isWhitespace()) break
+            if (c in UZAVIRACI) {
+                val dalsi = text.getOrNull(i + 1)
+                if (dalsi == null || dalsi.isWhitespace() || dalsi in UZAVIRACI) break
+            }
+            i++
+        }
         return i
     }
 
+    private const val UZAVIRACI = ",)}]"
+
     /**
-     * Rychlá cesta: text bez `<`, `@`, `=`, `:`, `/`, `-----`, bez dvojice písmen následované
+     * Rychlá cesta: text bez `<`, `@`, `=`, `:` (i plnošířkových), `/`, `-----`, bez dvojice písmen následované
      * číslicí (IBAN, EIČ) a bez běhu ≥ 64 znaků base64 nemůže nic z pravidel obsahovat.
      */
     private fun potrebujeRedakci(text: String): Boolean {
@@ -228,7 +292,7 @@ object Redakce {
         for (i in text.indices) {
             val c = text[i]
             when (c) {
-                '<', '@', '=', ':', '/' -> return true
+                '<', '@', '=', ':', '/', '＝', '：' -> return true
             }
             if (c.isLetterOrDigit() && c.code < 0x80 || c == '+' || c == '-' || c == '_') {
                 beh++

@@ -99,6 +99,49 @@ class RedakceTest {
     }
 
     @Test
+    fun heslaJenNaHraniciCastiIdentifikatoru() {
+        listOf("p12Heslo", "storePassword", "heslo_p12", "hesloP12", "PIN", "apiKey", "API_KEY_TOKEN", "db.password", "x.KLÍČ")
+            .forEach { assertEquals("$it=<skryto>", Redakce.redaguj("$it=tajne"), it) }
+        listOf("Sleeping", "Mapping", "Bypass", "passed", "isPinned", "spinner", "typing", "PinEntryScreen.kt")
+            .forEach { assertEquals("$it=1", Redakce.redaguj("$it=1"), it) }
+        assertEquals("at Foo.bar(PinEntryScreen.kt:12)", Redakce.redaguj("at Foo.bar(PinEntryScreen.kt:12)"))
+    }
+
+    @Test
+    fun hodnotyHesel() {
+        // , ) } ] uvnitř hodnoty, toString() data class
+        assertEquals("password=<skryto>", Redakce.redaguj("password=ab,cd"))
+        assertEquals("heslo=<skryto>", Redakce.redaguj("heslo=ab)cd"))
+        assertEquals("pass=<skryto>", Redakce.redaguj("pass=Pa\$\$)w0rd"))
+        assertEquals("Cert(alias=a, heslo=<skryto>)", Redakce.redaguj("Cert(alias=a, heslo=x,y)"))
+        assertEquals("[Cert(heslo=<skryto>)]", Redakce.redaguj("[Cert(heslo=tajne)]"))
+        // escapovaná uvozovka, víceřádková a neuzavřená hodnota
+        assertEquals("{\"password=<skryto>}", Redakce.redaguj("{\"password\":\"a\\\"b c\"}"))
+        assertEquals("heslo=<skryto> konec", Redakce.redaguj("heslo=\"řádek1\nřádek2\" konec"))
+        assertEquals("x heslo=<skryto>", Redakce.redaguj("x heslo='bez konce\na dál"))
+        // oddělovače := == plnošířkové, mezery vč. NBSP
+        assertEquals("heslo=<skryto> x", Redakce.redaguj("heslo := tajne x"))
+        assertEquals("pin=<skryto>", Redakce.redaguj("pin==1234"))
+        assertEquals("heslo=<skryto>", Redakce.redaguj("heslo＝tajne"))
+        assertEquals("heslo=<skryto>", Redakce.redaguj("heslo：tajne"))
+        assertEquals("heslo=<skryto>", Redakce.redaguj("heslo\u00A0=\u00A0tajne"))
+        // diakritika a velikost
+        assertEquals("KLÍČ=<skryto>", Redakce.redaguj("KLÍČ=tajne"))
+        // hodnota na dalším řádku se nebere
+        assertEquals("heslo:\nobyčejný text", Redakce.redaguj("heslo:\nobyčejný text"))
+        // známá mez: hodnota s mezerou bez uvozovek
+        assertEquals("p12Heslo=<skryto> kůň", Redakce.redaguj("p12Heslo=žluťoučký kůň"))
+    }
+
+    @Test
+    fun autorizaceACookie() {
+        assertEquals("Authorization=<skryto>", Redakce.redaguj("Authorization: Bearer abc.def"))
+        assertEquals("Authorization=<skryto> dál", Redakce.redaguj("Authorization: Basic dXNlcjpwYXNz dál"))
+        assertEquals("Cookie=<skryto> x", Redakce.redaguj("Cookie: SESSION=abc x"))
+        assertEquals("bearer=<skryto>", Redakce.redaguj("bearer=xyz"))
+    }
+
+    @Test
     fun ciloUctu() {
         assertEquals("účet <ucet>", Redakce.redaguj("účet 123456789/0800"))
         assertEquals("účet <ucet>.", Redakce.redaguj("účet 19-2000145399/0800."))

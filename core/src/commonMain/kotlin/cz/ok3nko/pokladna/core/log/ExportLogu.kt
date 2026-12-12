@@ -60,6 +60,7 @@ internal object ExportLogu {
         soubory: List<Path>,
         ted: Instant,
         fs: FileSystem = SystemFileSystem,
+        problemy: List<String> = emptyList(),
     ): Path {
         overAdresar(cilovyAdresar)
         fs.createDirectories(cilovyAdresar)
@@ -70,7 +71,7 @@ internal object ExportLogu {
         while (fs.exists(cil)) cil = Path(cilovyAdresar, "$zaklad-${poradi++}$PRIPONA")
         val docasny = Path(cilovyAdresar, cil.name.removeSuffix(PRIPONA) + PRIPONA_TMP)
         try {
-            zapisObsah(fs, docasny, hlavicka, prostredi, zahozeno, soubory, ted)
+            zapisObsah(fs, docasny, hlavicka, prostredi, zahozeno, soubory, ted, problemy)
             fs.atomicMove(docasny, cil)
         } catch (e: Exception) {
             try {
@@ -91,6 +92,7 @@ internal object ExportLogu {
         zahozeno: Long,
         soubory: List<Path>,
         ted: Instant,
+        problemy: List<String>,
     ) {
         fs.sink(cil).buffered().use { out ->
             val radky = listOf(
@@ -103,6 +105,7 @@ internal object ExportLogu {
                 "prostředí: ${prostredi ?: "nezaznamenáno"}",
                 "časové pásmo zařízení: ${hlavicka.pasmo} (časy v logu jsou v UTC)",
                 "zahozené zprávy (plná fronta): $zahozeno",
+                "problémy logování: ${if (problemy.isEmpty()) "žádné" else problemy.joinToString("; ")}",
                 "upozornění: log se zapisuje i během exportu; při rotaci souborů může část záznamů chybět " +
                     "nebo se opakovat. Citlivé údaje jsou nahrazené značkami <…>.",
             )

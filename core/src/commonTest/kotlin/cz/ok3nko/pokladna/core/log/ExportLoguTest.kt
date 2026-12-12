@@ -54,6 +54,7 @@ class ExportLoguTest {
             "prostředí: playground",
             "časové pásmo zařízení: Europe/Prague (časy v logu jsou v UTC)",
             "zahozené zprávy (plná fronta): 3",
+            "problémy logování: žádné",
         ).forEach { assertTrue(it in radky, "chybí řádek hlavičky: $it") }
         assertTrue(radky.any { it.startsWith("upozornění:") && "chybět" in it })
 

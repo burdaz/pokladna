@@ -109,6 +109,7 @@ class Logovani internal constructor(
                     zahozeno = zahozeneZpravy,
                     soubory = ExportLogu.souboryLogu(nastaveni),
                     ted = hodiny.now(),
+                    problemy = problemy,
                 ).toString()
             }
         }
