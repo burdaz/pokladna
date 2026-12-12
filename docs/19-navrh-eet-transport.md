@@ -1,6 +1,6 @@
 # 19 – Návrh: transport EET (PR 3c `fix/eet-transport`, E6)
 
-**Verze 2, 12. 12. 2026 – NÁVRH**, čeká na schválení autorem. Verze 2 zapracovává 2. kolo review (`oponent` O-1 až O-11, `bezpecak` B-1 až B-11). Změny oproti v1 jsou v kap. 0.
+**Verze 2, 12. 12. 2026 – SCHVÁLENO autorem 12. 12. 2026:** O1 A (nepinovat), brána B-2 ve 3 vrstvách (kap. 3.7), O2 A (pořadí 3a → 3c → 3b), O3–O11 podle doporučení v kap. 9; v2 bez dalšího kola review, kontrola až nad diffem implementace. Implementace až po merge PR 3a do `main`. Verze 2 zapracovává 2. kolo review (`oponent` O-1 až O-11, `bezpecak` B-1 až B-11). Změny oproti v1 jsou v kap. 0.
 
 Rozsah: nález E6 z `16` kap. 10. Jde o konfiguraci HTTP klienta (OkHttp na Androidu a JVM, Darwin na iOS), limit těla odpovědi a ochranu před opakováním POST a přesměrováním. Rozhraní 3b ↔ 3c vychází z návrhu PR 3b (`20`), odchylky jsou zdůvodněné v kap. 3.4.
 
