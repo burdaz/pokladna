@@ -172,6 +172,16 @@ tools/claude/gradle.sh :androidApp:dependencies --configuration debugRuntimeClas
 - Na Androidu `koin-compose-viewmodel` tranzitivně táhne `koin-android` (+ appcompat, fragment-ktx, androidx lifecycle 2.10.x); na iOS je lifecycle 2.9.6. Přijato (12. 12. 2026), verze hlídá Renovate ve skupině Kotlin + CMP bez automerge.
 - Diagnostika (spike) je v navigaci jen v ladicím sestavení (Android `FLAG_DEBUGGABLE`, iOS `Platform.isDebugBinary`), v release trasa v grafu neexistuje (R22). Ruční ověření release: tlačítko chybí a `adb shell am start -n cz.ok3nko.pokladna/cz.ok3nko.pokladna.MainActivity --eia android-support-nav:controller:deepLinkIds 0,-749578250` zůstane na Domů.
 
+### Release build a kontrola verze
+
+Podrobný postup, Keychain a pravidla: `21`. Release skript spouští **jen autor ve vlastním terminálu**, nikdy Claude Code ani `tools/claude/gradle.sh`; hesla se neexportují (skript je bere z Keychain).
+
+```bash
+tools/release/check-version.sh               # verze ve výstupech = version.properties (Android, iOS)
+tools/release/build-release.sh               # podepsaný AAB + APK, ověření otisku; vyžaduje tag vX.Y.Z na HEAD
+./gradlew :androidApp:assembleRelease        # nepodepsaný release (bez údajů; tak i v CI)
+```
+
 ## Ostatní
 
 - Git: `brew install git` nebo Command Line Tools.
