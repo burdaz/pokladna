@@ -19,6 +19,9 @@
 #   - tools/release/cert-sha256.txt: SHA-256 otisk podpisového certifikátu (64 hex, jeden řádek).
 #
 # Hesla jdou jen do prostředí jednoho příkazu Gradle (ne export, ne -P, ne argumenty).
+# Skript vyžaduje interaktivní terminál, odmítne init skripty a javaagenty v Gradle user home
+# a spouští Gradle bez JAVA_TOOL_OPTIONS, _JAVA_OPTIONS, GRADLE_OPTS a JAVA_OPTS.
+# Výstupy: build/release/pokladna-X.Y.Z.aab (Google Play) a .apk (GitHub Releases).
 # Gradle běží s jednorázovým daemonem (--no-daemon), bez configuration cache a build cache,
 # Kotlin kompilátor v procesu (žádný Kotlin daemon). Sdílené daemony se NEZASTAVUJÍ
 # (žádné --stop ani pkill – běží v nich jiné sessions).
@@ -26,6 +29,11 @@ set -euo pipefail
 
 if [ -n "${CLAUDECODE:-}" ]; then
   echo "✖ build-release.sh nespouštěj z Claude Code ani agentem – jen autor ve vlastním terminálu." >&2
+  exit 1
+fi
+# CLAUDECODE jde obejít (env -u); interaktivní terminál agent nemá.
+if ! { [ -t 0 ] && [ -t 2 ]; }; then
+  echo "✖ build-release.sh vyžaduje interaktivní terminál (spouští jen autor ručně)." >&2
   exit 1
 fi
 
@@ -38,6 +46,22 @@ local_prop() {
   [ -f local.properties ] || return 0
   sed -n "s/^[[:space:]]*${1//./\\.}[[:space:]]*[=:][[:space:]]*//p" local.properties | tail -1 | sed 's/[[:space:]]*$//'
 }
+
+# --- 0) prostředí: žádná session Claude Code, žádné init skripty ani javaagenty v Gradlu ---
+others=$(pgrep -fl claude 2>/dev/null | grep -v 'build-release\.sh' || true)
+if [ -n "$others" ]; then
+  echo "⚠ Běží procesy s „claude“ v příkazu:" >&2
+  echo "$others" >&2
+  read -r -p "Během release buildu nemá běžet žádná session Claude Code. Přesto pokračovat? Napiš „ano“: " answer
+  [ "$answer" = "ano" ] || die "Přerušeno – ukonči sessions Claude Code a spusť znovu."
+fi
+guh=${GRADLE_USER_HOME:-$HOME/.gradle}
+for f in "$guh"/init.d/* "$guh/init.gradle" "$guh/init.gradle.kts"; do
+  [ -e "$f" ] && die "Nalezen init skript Gradlu $f – mohl by číst hesla z prostředí. Přesuň ho pryč a spusť znovu."
+done
+if [ -f "$guh/gradle.properties" ] && grep -qE 'javaagent|agentlib|-Xbootclasspath' "$guh/gradle.properties"; then
+  die "$guh/gradle.properties obsahuje javaagent/agentlib/-Xbootclasspath – odstraň je a spusť znovu."
+fi
 
 # --- 1) verze a git ---
 tools/release/check-version.sh >/dev/null || die "Neplatná verze nebo project.pbxproj (spusť tools/release/check-version.sh)."
@@ -82,6 +106,7 @@ bt=$(ls "$sdk/build-tools" | sort -V | tail -1)
 apksigner="$sdk/build-tools/$bt/apksigner"
 [ -x "$apksigner" ] || die "Nenalezen apksigner v $sdk/build-tools/$bt."
 command -v keytool >/dev/null || die "Nenalezen keytool (JDK ≥ 17 v PATH)."
+command -v jarsigner >/dev/null || die "Nenalezen jarsigner (JDK ≥ 17 v PATH)."
 
 # --- 3) hesla z Keychain (jen do proměnných tohoto shellu, bez exportu) ---
 account=${POKLADNA_KEYCHAIN_ACCOUNT:-$USER}
@@ -96,15 +121,17 @@ key_pw=$(security find-generic-password -s pokladna-key -a "$account" -w 2>/dev/
 
 # --- 4) build ---
 echo "→ Release $version ($tag), keystore $store_file, alias $key_alias"
+gradle_rc=0
 POKLADNA_KEYSTORE_FILE="$store_file" POKLADNA_KEY_ALIAS="$key_alias" \
   POKLADNA_KEYSTORE_PASSWORD="$store_pw" POKLADNA_KEY_PASSWORD="$key_pw" \
+  env -u JAVA_TOOL_OPTIONS -u _JAVA_OPTIONS -u GRADLE_OPTS -u JAVA_OPTS \
   ./gradlew --no-daemon --no-configuration-cache --no-build-cache \
   -Pkotlin.compiler.execution.strategy=in-process \
-  :androidApp:bundleRelease :androidApp:assembleRelease
+  :androidApp:bundleRelease :androidApp:assembleRelease || gradle_rc=$?
 
-# --- 5) hesla nesmí zůstat v souborech buildu, cache ani logu daemonu ---
+# --- 5) hesla nesmí zůstat v souborech buildu, cache ani logu daemonu (i když Gradle selhal) ---
 dirs=()
-for d in build .gradle androidApp/build "$HOME/.gradle/caches/build-cache-1" "$HOME/.gradle/daemon"; do
+for d in build .gradle androidApp/build "$guh/caches/build-cache-1" "$guh/daemon"; do
   [ -e "$d" ] && dirs+=("$d")
 done
 leak=0
@@ -120,12 +147,16 @@ if [ ${#dirs[@]} -gt 0 ]; then
   case $rc in
     0) leak=1 ;;
     1) ;;
-    *) die "Kontrola úniku hesla selhala (grep $rc) – výstupy nepoužívej, prověř ručně." ;;
+    *) die "Kontrola úniku hesla selhala (grep $rc, např. nečitelný soubor) – výstupy nepoužívej, prověř ručně." ;;
   esac
 fi
 cleanup
 [ "$leak" -eq 0 ] || die "Heslo se objevilo v souborech buildu/cache (${dirs[*]}) – výstupy nepoužívej,
   najdi a smaž výskyt (grep -rlF) a zvaž změnu hesla."
+if [ "$gradle_rc" -ne 0 ]; then
+  echo "✖ Gradle selhal (exit $gradle_rc); kontrola úniku hesla prošla." >&2
+  exit "$gradle_rc"
+fi
 
 # --- 6) ověření výstupů ---
 apk=androidApp/build/outputs/apk/release/androidApp-release.apk
@@ -145,10 +176,27 @@ if grep -q 'CN=Android Debug' <<< "$aab_info"; then die "AAB je podepsaný ladic
 aab_sha=$(sed -n 's/^[[:space:]]*SHA256: //p' <<< "$aab_info" | tr -d ':[:space:]' | tr 'A-F' 'a-f' | sort -u)
 [ -n "$aab_sha" ] || die "AAB není podepsaný (keytool nevypsal SHA256)."
 [ "$aab_sha" = "$expected" ] || die "Otisk certifikátu AAB ($aab_sha) nesouhlasí s $certfile ($expected)."
+# jarsigner -strict ověří podpis všech položek AAB. Exit 4 (neověřený řetězec certifikátu) nastane
+# u každého samopodepsaného klíče Androidu vždy, proto je přípustný; cokoli jiného je chyba.
+set +e
+js_out=$(jarsigner -verify -strict "$aab" 2>&1)
+js_rc=$?
+set -e
+if grep -q 'jar is unsigned' <<< "$js_out" || { [ "$js_rc" -ne 0 ] && [ "$js_rc" -ne 4 ]; }; then
+  echo "$js_out" >&2
+  die "jarsigner: AAB není platně podepsaný (exit $js_rc)."
+fi
+
+# --- 7) výstupy s verzí v názvu ---
+mkdir -p build/release
+out_aab="build/release/pokladna-$version.aab"
+out_apk="build/release/pokladna-$version.apk"
+cp "$aab" "$out_aab"
+cp "$apk" "$out_apk"
 
 echo
 echo "✔ Release $version podepsán certifikátem SHA-256 $expected"
-echo "  AAB (Google Play):      $aab"
-echo "  APK (GitHub Releases):  $apk"
+echo "  AAB (Google Play):      $out_aab"
+echo "  APK (GitHub Releases):  $out_apk"
 echo "SHA-256 souborů (do popisu GitHub Release):"
-shasum -a 256 "$aab" "$apk"
+shasum -a 256 "$out_aab" "$out_apk"
