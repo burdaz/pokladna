@@ -38,7 +38,7 @@ data class TrzbaHlavicka(
     /** true jen při prvním pokusu o odeslání dané tržby. */
     val prvniZaslani: Boolean,
     /** true = ověřovací mód (tržba se neeviduje); null = atribut se neuvede (ostrý mód). */
-    val overeni: Boolean? = null,
+    val overeni: Boolean?,
 ) {
     companion object {
         /**

@@ -204,10 +204,10 @@ class EetPripravaTest {
     @Test
     fun neplatnaHlavickaJeSestaveni() {
         val vadne = listOf(
-            TrzbaHlavicka("neplatne-uuid", NOW, prvniZaslani = true),
-            TrzbaHlavicka("", NOW, prvniZaslani = true),
-            TrzbaHlavicka(hlavicka().uuidZpravy, Long.MAX_VALUE, prvniZaslani = true),
-            TrzbaHlavicka(hlavicka().uuidZpravy, -400_000_000_000L, prvniZaslani = true),
+            TrzbaHlavicka("neplatne-uuid", NOW, prvniZaslani = true, overeni = null),
+            TrzbaHlavicka("", NOW, prvniZaslani = true, overeni = null),
+            TrzbaHlavicka(hlavicka().uuidZpravy, Long.MAX_VALUE, prvniZaslani = true, overeni = null),
+            TrzbaHlavicka(hlavicka().uuidZpravy, -400_000_000_000L, prvniZaslani = true, overeni = null),
         )
         vadne.forEach { h ->
             val s = FakeSigner()
