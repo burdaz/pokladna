@@ -176,7 +176,7 @@ tools/claude/gradle.sh :androidApp:dependencies --configuration debugRuntimeClas
 
 Kermit, rotační lokální log, žádná telemetrie. Kód: `core/…/core/log/` (logika, bez globálního stavu), `shared/…/pokladna/log/` (inicializace a sdílení).
 
-- **Inicializace:** `inicializujLogovani(kontext)` (Android) / `inicializujLogovani()` (iOS) v `shared` vrátí jedinou `Logovani` (idempotentní; s jinými parametry `IllegalStateException`). Volá se co nejdřív při startu (`Application` / vstup iOS aplikace; zapojení patří do „shared základu“). Globální Kermit dostane stejné writery jen jako pojistku.
+- **Inicializace:** `inicializujLogovani(kontext)` (Android) / `inicializujLogovani()` (iOS) v `shared` vrátí jedinou `Logovani` (idempotentní; s jinými parametry `IllegalStateException`). Volá ji jako první krok `startPokladnaDi` (Android `PokladnaApplication.onCreate`, iOS `iOSApp.init()`), tedy před startem Koinu; `Logovani` a `Logger` jsou v platformním modulu Koinu. Globální Kermit dostane stejné writery jen jako pojistku.
 - **Kde jsou soubory:** Android `noBackupFilesDir/logs` (mimo zálohu i přenos), iOS `Application Support/logs` (vyloučeno ze zálohy při každém startu, ochrana `CompleteUntilFirstUserAuthentication`). Soubory `pokladna.log`, `pokladna-1.log`, …
 - **Rotace:** 5 souborů × 512 kB (≤ 2,5 MB).
 - **Úrovně:** debug od Verbose + Logcat/OSLog; release od Info, **jen soubor**, žádný platformní writer. Debug se pozná podle `FLAG_DEBUGGABLE` / `Platform.isDebugBinary`.
