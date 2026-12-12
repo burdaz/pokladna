@@ -87,6 +87,7 @@ Testovací účtenka obsahuje:
 | `PragueTime.kt` (SEČ/SELČ bez knihovny) vs. IANA `Europe/Prague`, 200 000 časů 2000–2050 + hrany přechodů | `tools/eet-verify/verify_prague_time.py` | ✅ 0 rozdílů |
 | Mapování CP852 v `EscPos.kt` | jednorázově (Python codec cp852) | ✅ 35/35 |
 | `FsVzory.kt` = hodnoty z originálních vzorů | jednorázově | ✅ |
+| `PlaygroundIT` proti reálnému playgroundu po PR 3a (kontrolor-eet, 12. 12. 2026, z ČR) | `EET_PLAYGROUND=1 ./gradlew :eet:jvmTest --tests '*PlaygroundIT*'` | ✅ 2/2: podepsaná odpověď FS projde zpevněným `MiniXml`, POK `-ff`, shoda UUID, `test=true`, opakování s novým UUID a `prvni_zaslani=false`, ověřovací mód `OverenoOk`. První pokus 1851 ms (blízko mezní doby 2 s, výchozí timeout 3 s) – podklad pro R5 a nastavení mezní doby v `core` |
 
 ### 4a. S2/S3 na iOS simulátoru (`SignatureIosTest`)
 

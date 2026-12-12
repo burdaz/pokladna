@@ -1,6 +1,6 @@
 # 18 – Návrh: parser odpovědi FS (PR 3a `fix/eet-odpoved`, E1–E4)
 
-**Verze 2, 12. 12. 2026 – NÁVRH**, čeká na schválení autorem. Verze 2 zapracovává 2. kolo review (`oponent` 1–10, `bezpecak` 1–8). Změny oproti v1 jsou v kap. 0.
+**Verze 2, 12. 12. 2026 – SCHVÁLENO autorem 12. 12. 2026 (v2), implementováno v PR 3a** (O1 A, O2 A, O3 A, O4 B, O5 B, O6 A, O7 A, O8 A; kap. 10). Po review diffu přibylo rozhodnutí autora a odchylky implementace od textu níže (kap. 11). Verze 2 zapracovává 2. kolo review (`oponent` 1–10, `bezpecak` 1–8). Změny oproti v1 jsou v kap. 0.
 
 Rozsah: nálezy E1–E4 z `16` kap. 10, rozhodnutí R28 a zpevnění `MiniXml` (parser, na kterém E1–E4 stojí). E5 (`priprav`/`odesli`, `withTimeoutOrNull`, typované výjimky podpisu) patří do PR 3b, E6 (transport) do PR 3c. Zde jsou jen rozhraní, na která navážou (kap. 8).
 
@@ -104,7 +104,7 @@ sealed interface EetResult {
     /** E4: SOAP Fault. Druh určí parser podle R28, dočasnost a odmítnutí rozhodne core (R20). */
     data class SoapFault(
         val druh: DruhFaultu,
-        val faultcode: String,            // surový, očištěný, max. 100 znaků; "" když chybí
+        val faultcode: String,            // surový, očištěný, max. 100 znaků; neprázdný (prázdný = NeplatnaOdpoved(STRUKTURA))
         val faultstring: String,          // očištěný, max. 300 znaků
         override val httpStatus: Int,
         override val transactionId: String?,
@@ -228,14 +228,17 @@ Hledají se jen přímé děti `Fault` (oponent 4): `faultcode`, `faultstring`, 
 faultcode > 1 nebo faultstring > 1                   → NeplatnaOdpoved(STRUKTURA)
 faultcode i Code současně                            → NeplatnaOdpoved(STRUKTURA)   // spor 1.1 × 1.2, ne „první vyhrává“
 code = faultcode ?: Code/Value (SOAP 1.2, obranně)
+code chybí nebo je po ořezu prázdný                  → NeplatnaOdpoved(STRUKTURA)   // rozhodnutí autora 12. 12. 2026
 druh(code):
-  q = orez(code) ?: return NEROZPOZNANY              // xs:QName: collapse
+  q = orez(code)                                     // xs:QName: collapse
   casti = q.split(':'); casti.size > 2 → NEROZPOZNANY
   zaklad = casti.last().substringBefore('.')         // soap:Server.Busy → Server
   "Server", "Receiver" → SERVER                       // rozlišuje velikost písmen
   "Client", "Sender"   → CLIENT
-  jinak (server, SERVER, VersionMismatch, MustUnderstand, "", …) → NEROZPOZNANY
+  jinak (server, SERVER, VersionMismatch, MustUnderstand, …) → NEROZPOZNANY
 ```
+
+**Rozhodnutí autora (12. 12. 2026, po review diffu):** SOAP Fault bez kódu nebo s prázdným kódem je `NeplatnaOdpoved(STRUKTURA)` (tržba `CEKA`, opakovat), ne odmítnutí. `NEROZPOZNANY` (→ `Odmitnuto` podle R20) je jen pro přítomný neprázdný, neznámý QName.
 
 Prefix ani jeho namespace se nekontrolují (R28). Na druh nemá vliv HTTP status.
 
@@ -265,7 +268,7 @@ Prefix ani jeho namespace se nekontrolují (R28). Na druh nemá vliv HTTP status
    - osamocené surrogáty.
 2. Sloučit běhy mezer a ořezat okraje.
 3. Zkrátit na limit **po kódových bodech** (nikdy nerozdělit pár surrogátů).
-4. U `surovyPok`, `uuidZpravy` a `transactionId` ponechat jen tisknutelné ASCII.
+4. U `surovyPok`, `uuidZpravy` a `transactionId` (přes `Ocisteni.identifikator`) se znaky mimo 0x20–0x7E nahradí `?`, nic se nezahazuje. Pozměněné UUID se tak nikdy nesloučí s odeslaným (nález N1 testera).
 
 Limity:
 
@@ -307,11 +310,11 @@ Limity:
 | `OverenoOk` u ostré zprávy | `NEPLATNA_ODPOVED` / `OVERENI_V_OSTREM` | blokace `ODPOVED_PROSTREDI` | beze změny |
 | `NeplatnaOdpoved(POK_NEPLATNY)` | `NEPLATNA_ODPOVED` / `POK_NEPLATNY`, `text` = `surovyPok` | `CEKA`, backoff tržby | beze změny |
 | `NeplatnaOdpoved(DAT_PRIJ_NEPLATNY)` | `NEPLATNA_ODPOVED` / **`DAT_PRIJ_NEPLATNY`** | `CEKA`, backoff tržby | **nová hodnota CHECK** |
-| `NeplatnaOdpoved(STRUKTURA)` | `NEPLATNA_ODPOVED` / **`STRUKTURA`** | `CEKA`, backoff tržby | **nová hodnota CHECK** |
+| `NeplatnaOdpoved(STRUKTURA)` (vč. Faultu bez kódu) | `NEPLATNA_ODPOVED` / **`STRUKTURA`** | `CEKA`, backoff tržby | **nová hodnota CHECK** |
 | `DocasnaChyba` −1…−999 | `DOCASNA_CHYBA`, `kod_chyby` | `CEKA`, globální backoff | beze změny |
 | `DocasnaChyba` 8 | `DOCASNA_CHYBA`, 8 | `CEKA` + backoff tržby (K6) | beze změny |
 | `SoapFault(SERVER)` | `DOCASNA_CHYBA` / `FAULT_SERVER` | jako −1 | R20 |
-| `SoapFault(CLIENT)`, `SoapFault(NEROZPOZNANY)` | `ODMITNUTO` / `FAULT_CLIENT`, `text` = `faultcode: faultstring` (≤ 300 po spojení) | `ODMITNUTA`; 2× po sobě → `SYSTEMOVA` (R29) | nerozpoznaný = Client (R20) |
+| `SoapFault(CLIENT)`, `SoapFault(NEROZPOZNANY)` (jen přítomný neprázdný neznámý QName) | `ODMITNUTO` / `FAULT_CLIENT`, `text` = `faultcode: faultstring` (≤ 300 po spojení) | `ODMITNUTA`; 2× po sobě → `SYSTEMOVA` (R29) | nerozpoznaný = Client (R20) |
 | `Odmitnuto(4)` | `ODMITNUTO`, 4 | **`CEKA`**, `CERTIFIKAT_ODMITNUT` | `kod` není null |
 | `Odmitnuto(6)` | `ODMITNUTO`, 6 | `ODMITNUTA`, `EIC` | beze změny |
 | `Odmitnuto(2, 3, 7, jiný)` | `ODMITNUTO`, kód | `ODMITNUTA` (`SYSTEMOVA` jen 2, 3, 7) | R29 |
@@ -495,7 +498,7 @@ Spouštět `:eet:jvmTest` a `:eet:iosSimulatorArm64Test` (`--rerun`) a ručně `
 
 | Soubor | Změna |
 |---|---|
-| `16` kap. 4.3 | `pokus_odeslani.duvod` CHECK + `STRUKTURA`, `DAT_PRIJ_NEPLATNY` |
+| `16` kap. 4.3 | `pokus_odeslani.duvod` CHECK + `STRUKTURA`, `DAT_PRIJ_NEPLATNY` – **řeší PR 2** (dohoda s řídicí session, v PR 3a se nemění) |
 | `16` kap. 5.2 | řádky z kap. 4: `-ff` (bez ohledu na velikost písmen), `SoapFault(NEROZPOZNANY)` → `FAULT_CLIENT`, UUID u Chyby, `test` u Chyby (O3), pořadí kontrol, `dat_prij` jako reference až po shodě UUID, ořez `text` po spojení; O4 podle rozhodnutí |
 | `16` kap. 10 | E1–E4 → „řeší `18`, PR 3a“ |
 | `16` kap. 12, zdůvodnění R26 | věta „3a a 3c nemění veřejné API“ neplatí: 3a mění `EetResult` (oponent 9). Opravit na „3a mění typy výsledku, ne způsob volání `EetClient`; spike se nemění“ |
@@ -510,7 +513,9 @@ Postup podle `15`: po implementaci `tester` + `kontrolor-eet`, pak `oponent` + `
 
 ---
 
-## 10. Otevřené otázky pro autora
+## 10. Otázky pro autora – rozhodnuto 12. 12. 2026
+
+Autor schválil doporučené varianty: **O1 A, O2 A, O3 A, O4 B, O5 B, O6 A, O7 A, O8 A** (tučně v tabulce). Dodatečné rozhodnutí po review diffu: Fault bez kódu = `STRUKTURA` (kap. 3.4).
 
 | # | Otázka | Varianty | Doporučení | Reviewer |
 |---|---|---|---|---|
@@ -522,3 +527,17 @@ Postup podle `15`: po implementaci `tester` + `kontrolor-eet`, pak `oponent` + `
 | O6 | SOAP 1.2 `Code/Value` jako záloha | **A: ano, jen bez `faultcode`; obojí současně = `STRUKTURA`**; B: jen jména `Sender`/`Receiver` ve `faultcode` | A | oponent ano, bezpecak (spor = `STRUKTURA`) |
 | O7 | Zpevnění `MiniXml` (kap. 3.1, ≈ 200 řádků + testy) | **A: v 3a**; B: samostatné PR těsně před 3a; C: později | A: tentýž parser, striktní pravidla bez něj nedrží; větší PR je přijatelný | řídicí session A |
 | O8 | Limit `popis` | **A: 200** (místo pro prefix v DB `text` ≤ 300); B: 300 | A | bezpecak 200, oponent 300 |
+
+---
+
+## 11. Odchylky implementace od textu (PR 3a)
+
+- **ID pole** (`uuidZpravy`, `surovyPok`, `transactionId`) přes `Ocisteni.identifikator`: znaky mimo 0x20–0x7E → `?`, nic se nezahazuje (kap. 3.6 bod 4).
+- **SOAP 1.2:** dvakrát `Code` nebo `Value` → `STRUKTURA`. **SOAP Fault bez kódu / s prázdným kódem → `STRUKTURA`** (rozhodnutí autora, kap. 3.4).
+- **BOM** na pozici 0 se přeskočí. Přímo zapsané znaky mimo XML Char → `NENI_XML`.
+- **`Ocisteni`** nahrazuje navíc U+061C, U+00AD, U+180E, U+2060–206F, U+FFF9–FFFB a tagové znaky U+E0000–E007F. Zkrácení textu nekončí mezerou.
+- **Masky:** `CASTKA` také `[0-9]`. `kod_varov` se ořezává (kap. 3.3).
+- **`MiniXml`:** jména jen ASCII `[A-Za-z_][A-Za-z0-9_.-]*` s nejvýš jednou dvojtečkou.
+- **Chybějící `faultstring`** = `""`; prázdné `transactionId` = `null`.
+- **Pořadí kontrol:** tělo > 64 kB se kontroluje před „samé mezery“.
+- **Výkonnostní testy:** limit 1 s na vzor (místo 100 ms z kap. 0 a 7.3), aby nebyly křehké na CI.
