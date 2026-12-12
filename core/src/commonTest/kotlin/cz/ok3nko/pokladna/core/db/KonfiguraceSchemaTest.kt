@@ -130,4 +130,22 @@ class KonfiguraceSchemaTest {
         }
         assertEquals(listOf("1|1|1"), t.d.radky("SELECT (SELECT id FROM db_info), (SELECT id FROM prodejce), (SELECT id FROM pokladna)", 3))
     }
+
+    /** Kontrolor bod 7: EIČ = CZ + 8–10 číslic, id_pokl jen znaky string20 z XSD. */
+    @Test
+    fun formatEicAIdPokl() = sDb { t ->
+        val r = t.pokladnaRadek()
+        for (prepis in listOf(
+            "eic_popl" to "'CZ0000001A'", "eic_popl" to "'CZ 0000019'", "eic_popl" to "'CZ00000019 '",
+            "eic_popl" to "'cz00000019'",
+            "id_pokl" to "'pokl+1'", "id_pokl" to "'pokladnaá'", "id_pokl" to "'a\"b'", "id_pokl" to "'a[1]'",
+            "id_pokl" to "'a^b'", "id_pokl" to "'a\\b'", "id_pokl" to "'a&b'", "id_pokl" to "'a<b'",
+        )) t.odmitneSql(chk, t.insert("pokladna", r + prepis), "pokladna")
+        for (ok in listOf("CZ00000019", "CZ0000001900", "CZ699001182")) {
+            t.vloz("pokladna", r + ("eic_popl" to "'$ok'"))
+            t.sql("DELETE FROM pokladna")
+        }
+        t.vloz("pokladna", r + ("id_pokl" to "'Aa0.,:;/#-_ z'"))
+        assertEquals(1L, t.pocet("pokladna"))
+    }
 }

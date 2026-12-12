@@ -12,6 +12,7 @@ internal val ZLATY_SEZNAM_V1: List<String> = listOf(
     "index:pokus_trzba:pokus_odeslani",
     "index:trzba_cas:trzba",
     "index:trzba_fronta:trzba",
+    "index:trzba_porad_cis:trzba",
     "index:trzba_storna:trzba",
     "table:certifikat:certifikat",
     "table:ciselna_rada:ciselna_rada",

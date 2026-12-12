@@ -83,19 +83,37 @@ class VycetCheckTest {
         for (s in Spoustec.entries) t.pokus(t.trzba(), s)
         for (s in StavPokusu.entries.filter { it != StavPokusu.PROBIHA }) {
             val p = t.pokus(t.trzba())
-            val duvod = if (s == StavPokusu.LOKALNI_CHYBA || s == StavPokusu.NEPLATNA_ODPOVED) DuvodPokusu.PODPIS else null
+            val duvod = t.vychoziDuvod(s)
             val pok = if (s == StavPokusu.PRIJATO) pok(t.uuid(p)) else null
             t.ukonci(p, s, duvod, pok, if (pok != null) t.cas else null)
             assertEquals(s.kod, t.d.dotazString("SELECT stav FROM pokus_odeslani WHERE id = $p"))
         }
+        // každý důvod ve stavu své skupiny (CHECK konzistence pokusu, docs/16 kap. 5.2)
         val trzba = t.trzba()
-        for (dv in DuvodPokusu.entries) t.lokalniChyba(t.pokus(trzba), dv)
-        assertEquals(20L, t.pocet("pokus_odeslani", "trzba_id = $trzba AND stav = 'LOKALNI_CHYBA'"))
+        for (dv in DuvodPokusu.entries) {
+            val p = t.pokus(trzba)
+            when (val s = stavDuvodu(dv)) {
+                StavPokusu.LOKALNI_CHYBA -> t.lokalniChyba(p, dv)
+                else -> t.ukonci(p, s, dv)
+            }
+        }
+        assertEquals(20L, t.pocet("pokus_odeslani", "trzba_id = $trzba AND duvod IS NOT NULL"))
         val p = t.pokus(t.trzba())
         t.selze("UPDATE pokus_odeslani SET stav = 'JINY', ukonceno = 1 WHERE id = $p", "pokus_odeslani")
         t.selze("UPDATE pokus_odeslani SET stav = 'LOKALNI_CHYBA', duvod = 'JINY', ukonceno = 1 WHERE id = $p", "pokus_odeslani")
         val r = t.pokusRadek(t.trzba())
         t.selze("INSERT INTO pokus_odeslani (${r.keys.joinToString()}) VALUES (${(r + ("spoustec" to "'JINY'")).values.joinToString()})", "pokus_odeslani")
+    }
+
+    private fun stavDuvodu(d: DuvodPokusu): StavPokusu = when (d) {
+        DuvodPokusu.KLIC_DOCASNE_NEDOSTUPNY, DuvodPokusu.KLIC_CHYBI, DuvodPokusu.PODPIS, DuvodPokusu.VELIKOST,
+        DuvodPokusu.SESTAVENI, DuvodPokusu.ZASTARALA -> StavPokusu.LOKALNI_CHYBA
+        DuvodPokusu.POK_NEPLATNY, DuvodPokusu.DAT_PRIJ_NEPLATNY, DuvodPokusu.STRUKTURA, DuvodPokusu.UUID_NESOUHLASI,
+        DuvodPokusu.TEST_PRIZNAK, DuvodPokusu.OVERENI_V_OSTREM -> StavPokusu.NEPLATNA_ODPOVED
+        DuvodPokusu.FAULT_SERVER -> StavPokusu.DOCASNA_CHYBA
+        DuvodPokusu.FAULT_CLIENT -> StavPokusu.ODMITNUTO
+        DuvodPokusu.TIMEOUT, DuvodPokusu.SIT, DuvodPokusu.HTTP, DuvodPokusu.REDIRECT, DuvodPokusu.NENI_XML,
+        DuvodPokusu.TELO_PRILIS_VELKE -> StavPokusu.NEDORUCENO
     }
 
     @Test

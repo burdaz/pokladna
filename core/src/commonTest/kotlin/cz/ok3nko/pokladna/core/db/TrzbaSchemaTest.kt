@@ -53,26 +53,56 @@ class TrzbaSchemaTest {
 
     @Test
     fun check() = sDb { t ->
-        for (prepis in listOf(
-            mapOf("castka_qr" to "1"),
-            mapOf("celk_trzba" to "0", "castka_hotove" to "0"),
-            mapOf("castka_hotove" to "10001", "castka_qr" to "-1"),
-            mapOf("puvodni_trzba_id" to "1"),
-            mapOf("celk_trzba" to "10000000000", "castka_hotove" to "10000000000"),
-            mapOf("data_xml" to lit("<v4:Data/>")),
-            mapOf("data_xml" to lit("<v4:Data " + "x".repeat(2040))),
-        )) t.odmitneSql(chk, t.insert("trzba", t.trzbaRadek() + prepis), "trzba")
-        t.vloz("trzba", t.trzbaRadek() + ("data_xml" to lit("<v4:Data " + "x".repeat(2039))))
-        t.vloz("trzba", t.trzbaRadek() + ("celk_trzba" to "9999999999") + ("castka_hotove" to "9999999999"))
+        // data_xml odpovídá sloupcům (dataXml), mění se jen jedna vlastnost
+        val dlouha = { porad: String, delka: Int ->
+            val x = dataXml(porad, 10_000)
+            x.replaceFirst("<v4:Data ", "<v4:Data " + " ".repeat(delka - x.length))
+        }
+        for (radek in listOf(
+            t.trzbaRadek() + ("castka_qr" to "1"),
+            t.trzbaRadek(celkem = 0),
+            t.trzbaRadek() + mapOf("castka_hotove" to "10001", "castka_qr" to "-1"),
+            t.trzbaRadek() + ("puvodni_trzba_id" to "1"),
+            t.trzbaRadek(celkem = 10_000_000_000),
+            t.trzbaRadek() + ("data_xml" to lit("<v4:Data/>")),
+            t.cislo().let { t.trzbaRadek(it) + ("data_xml" to lit(dlouha(it, 2049))) },
+        )) t.odmitneSql(chk, t.insert("trzba", radek), "trzba")
+        t.cislo().let { t.vloz("trzba", t.trzbaRadek(it) + ("data_xml" to lit(dlouha(it, 2048)))) }
+        t.vloz("trzba", t.trzbaRadek(celkem = 9_999_999_999))
         val id = t.maxId("trzba")
         // pok ⇔ dat_prij a stav ⇔ pok (bez potvrzení)
         t.odmitneSql(chk, "UPDATE trzba SET dat_prij = 1 WHERE id = $id", "trzba")
         t.odmitneSql(chk, "UPDATE trzba SET pok = '${pok(Uuid36)}', dat_prij = 1 WHERE id = $id", "trzba")
-        // POK délky 38 s odpovídajícím přijatým pokusem: projde trigger, zastaví CHECK
+        // POK délky 38: pokus ho nepřijme (CHECK pokusu); CHECK tržby jako druhá vrstva bez triggeru
         val p = t.pokus(id)
         val kratky = pok(t.uuid(p)).dropLast(1)
-        t.ukonci(p, StavPokusu.PRIJATO, pok = kratky, datPrij = t.cas)
+        t.odmitne(chk, "pokus_odeslani") { t.ukonci(p, StavPokusu.PRIJATO, pok = kratky, datPrij = t.cas) }
+        t.sql("DROP TRIGGER trzba_potvrzeni")
         t.odmitne(chk, "trzba") { t.db.trzbaQueries.potvrdit(kratky, t.cas, id) }
+    }
+
+    /** Bod 8 (kontrolor): data_xml musí obsahovat eic_popl, id_jednotky, id_pokl, porad_cis a celk_trzba sloupců. */
+    @Test
+    fun dataXmlOdpovidaSloupcum() = sDb { t ->
+        val jine = listOf<(String) -> String>(
+            { dataXml(it, 10_000, eic = "CZ00000027") },
+            { dataXml(it, 10_000, idJednotky = 2) },
+            { dataXml(it, 10_000, idPokl = "pokl-2") },
+            { dataXml(poradCis(ROK, 0, 9_999_999), 10_000) },
+            { dataXml(it, 10_001) },
+            { dataXml(it, -10_000) },
+            { dataXml(it, 10_000).replace(" porad_cis=", " xporad_cis=") },
+        )
+        for (f in jine) {
+            val porad = t.cislo()
+            t.odmitneSql(chk, t.insert("trzba", t.trzbaRadek(porad) + ("data_xml" to lit(f(porad)))), "trzba")
+        }
+        // celk_trzba s haléři a záporná (storno) projdou
+        t.vloz("trzba", t.trzbaRadek(celkem = 1))
+        val prodej = t.maxId("trzba")
+        t.storno(prodej, -1)
+        t.vloz("trzba", t.trzbaRadek(celkem = 12_345))
+        assertEquals(3L, t.pocet("trzba"))
     }
 
     @Test
@@ -151,6 +181,63 @@ class TrzbaSchemaTest {
         for (id in listOf(cek, odm, pot, starsi))
             t.odmitneSql("trzbu nelze smazat", "DELETE FROM trzba WHERE id = $id", "trzba", "pokus_odeslani")
         t.odmitneSql("trzbu nelze smazat", "DELETE FROM trzba", "trzba", "pokus_odeslani")
+    }
+
+    /** Kontrolor bod 5: potvrzení jen s odpovědí, jejíž `test` a koncovka POK odpovídají prostředí DB. */
+    @Test
+    fun potvrzeniPodleProstredi() {
+        val msg = "potvrzeni bez prijateho pokusu"
+        // (POK z uuid, test) → projde?
+        val pripady = mapOf(
+            EetEnvironment.PLAYGROUND to listOf(
+                Triple({ u: String -> pok(u) }, 1L, true),
+                Triple({ u: String -> pok(u).dropLast(2) + "FF" }, 1L, true),
+                Triple({ u: String -> pok(u) }, null, false),
+                Triple({ u: String -> pok(u) }, 0L, false),
+                Triple({ u: String -> pokProdukce(u) }, 1L, false),
+            ),
+            EetEnvironment.PRODUKCE to listOf(
+                Triple({ u: String -> pokProdukce(u) }, null, true),
+                Triple({ u: String -> pokProdukce(u) }, 0L, true),
+                Triple({ u: String -> pokProdukce(u) }, 1L, false),
+                Triple({ u: String -> pok(u) }, null, false),
+                Triple({ u: String -> pok(u).dropLast(2) + "FF" }, 0L, false),
+            ),
+        )
+        for ((prostredi, seznam) in pripady) sDb(prostredi) { t ->
+            for ((f, test, projde) in seznam) {
+                val id = t.trzba()
+                val p = t.pokus(id)
+                val pk = f(t.uuid(p))
+                t.ukonci(p, StavPokusu.PRIJATO, pok = pk, datPrij = t.cas, test = test)
+                if (projde) {
+                    t.db.trzbaQueries.potvrdit(pk, t.cas, id)
+                    assertEquals("POTVRZENA", t.d.dotazString("SELECT stav_eet FROM trzba WHERE id = $id"), "$prostredi $pk $test")
+                } else {
+                    t.odmitne(msg, "trzba") { t.db.trzbaQueries.potvrdit(pk, t.cas, id) }
+                }
+            }
+        }
+    }
+
+    /** Fail-closed: bez db_info se potvrzení odmítne i se správným pokusem. */
+    @Test
+    fun potvrzeniBezDbInfo() = sDb { t ->
+        val id = t.trzba()
+        val p = t.pokus(id)
+        val pk = pok(t.uuid(p))
+        t.ukonci(p, StavPokusu.PRIJATO, pok = pk, datPrij = t.cas)
+        t.sql("DROP TRIGGER db_info_nemazat")
+        t.sql("DELETE FROM db_info")
+        t.odmitne("potvrzeni bez prijateho pokusu", "trzba") { t.db.trzbaQueries.potvrdit(pk, t.cas, id) }
+    }
+
+    /** Kontrolor bod 1: jedno číslo = jedna tržba přes index trzba_porad_cis. */
+    @Test
+    fun jednoCisloJednaTrzba() = sDb { t ->
+        val porad = t.cislo()
+        t.vloz("trzba", t.trzbaRadek(porad))
+        t.odmitneSql("UNIQUE constraint failed: trzba.porad_cis", t.insert("trzba", t.trzbaRadek(porad)), "trzba")
     }
 
     private companion object {

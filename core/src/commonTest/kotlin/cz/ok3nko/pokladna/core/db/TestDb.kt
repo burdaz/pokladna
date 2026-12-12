@@ -2,6 +2,8 @@ package cz.ok3nko.pokladna.core.db
 
 import app.cash.sqldelight.db.SqlDriver
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.eet.format.EetFormat
+import cz.ok3nko.eet.xml.EetXml
 import cz.ok3nko.pokladna.core.model.DuvodPokusu
 import cz.ok3nko.pokladna.core.model.DuvodPropadnuti
 import cz.ok3nko.pokladna.core.model.Spoustec
@@ -24,10 +26,37 @@ import kotlin.uuid.Uuid
 internal const val ROK = 2027
 internal const val STARSI = 2026
 internal const val EIC = "CZ00000019"
-internal const val DATA_XML = "<v4:Data dic_popl=\"CZ00000019\" id_provoz=\"1\" id_pokl=\"pokl-1\" porad_cis=\"x\"/>"
+internal const val ID_POKL = "pokl-1"
 
-/** Syntetický POK délky 39 (36 znaků UUID + „-ff“). */
+/** Částka jako EetFormat.amount, ale i mimo rozsah EET (testy hranic CHECK). */
+internal fun castkaXml(halere: Long): String {
+    val abs = if (halere < 0) -halere else halere
+    return (if (halere < 0) "-" else "") + (abs / 100) + "." + (abs % 100).toString().padStart(2, '0')
+}
+
+/**
+ * `<v4:Data>` skutečnou serializací `EetXml.dataElement` (řazení atributů, escapování), konzistentní
+ * se sloupci tržby (CHECK shody data_xml, PR 2).
+ */
+internal fun dataXml(
+    porad: String,
+    celkem: Long,
+    eic: String = EIC,
+    idJednotky: Long = 1,
+    idPokl: String = ID_POKL,
+    datTrzby: Long = 1_800_000_000L,
+): String = EetXml.dataElement(
+    mapOf(
+        "eic_popl" to eic, "id_jednotky" to "$idJednotky", "id_pokl" to idPokl, "porad_cis" to porad,
+        "dat_trzby" to EetFormat.dateTime(datTrzby), "celk_trzba" to castkaXml(celkem),
+    ),
+)
+
+/** Syntetický POK z playgroundu: délka 39 (36 znaků UUID + „-ff“). */
 internal fun pok(uuid: String) = "$uuid-ff"
+
+/** Syntetický POK z produkce (nekončí „-ff“). */
+internal fun pokProdukce(uuid: String) = "$uuid-01"
 
 internal fun lit(s: String?) = if (s == null) "NULL" else "'" + s.replace("'", "''") + "'"
 
@@ -53,6 +82,13 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
     val zVychozi: Int = if (prostredi == EetEnvironment.PRODUKCE) 1 else 0
     val cas: Long = 1_800_000_000L
     private var poradiCert = 0
+
+    /** Certifikát pro pokusy (certifikat_id je povinné), vznikne při prvním pokusu, neaktivní. */
+    val certPokusu: Long by lazy { certifikat(aktivni = false) }
+
+    /** POK a příznak `test` odpovídající prostředí DB (docs/18 kap. 4). */
+    fun pokProstredi(uuid: String) = if (prostredi == EetEnvironment.PRODUKCE) pokProdukce(uuid) else pok(uuid)
+    val testProstredi: Long? get() = if (prostredi == EetEnvironment.PRODUKCE) null else 1
     private var poradiPolozky = 0L
 
     fun sql(s: String) = d.exec(s)
@@ -191,14 +227,14 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
 
     fun trzbaRadek(porad: String = cislo(), celkem: Long = 10_000) = mapOf(
         "prostredi" to lit(prostredi?.kodDb ?: "PLAYGROUND"), "typ" to lit("PRODEJ"), "porad_cis" to lit(porad),
-        "eic_popl" to lit(EIC), "id_jednotky" to "1", "id_pokl" to lit("pokl-1"), "dat_trzby" to "$cas",
-        "celk_trzba" to "$celkem", "castka_hotove" to "$celkem", "castka_qr" to "0", "data_xml" to lit(DATA_XML),
-        "puvodni_trzba_id" to "NULL", "vytvoreno" to "$cas",
+        "eic_popl" to lit(EIC), "id_jednotky" to "1", "id_pokl" to lit(ID_POKL), "dat_trzby" to "$cas",
+        "celk_trzba" to "$celkem", "castka_hotove" to "$celkem", "castka_qr" to "0",
+        "data_xml" to lit(dataXml(porad, celkem)), "puvodni_trzba_id" to "NULL", "vytvoreno" to "$cas",
     )
 
     fun trzba(celkem: Long = 10_000, hotove: Long = celkem, qr: Long = 0, porad: String = cislo()): Long {
         db.trzbaQueries.vlozit(
-            prostredi!!, TypTrzby.PRODEJ, porad, EIC, 1, "pokl-1", cas, celkem, hotove, qr, DATA_XML, null, cas,
+            prostredi!!, TypTrzby.PRODEJ, porad, EIC, 1, ID_POKL, cas, celkem, hotove, qr, dataXml(porad, celkem), null, cas,
         )
         return maxId("trzba")
     }
@@ -206,7 +242,7 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
     fun storno(puvodni: Long, castka: Long, rok: Int = ROK): Long {
         val porad = cislo(UcelCisla.STORNO, rok = rok)
         db.trzbaQueries.vlozit(
-            prostredi!!, TypTrzby.STORNO, porad, EIC, 1, "pokl-1", cas, castka, castka, 0, DATA_XML, puvodni, cas,
+            prostredi!!, TypTrzby.STORNO, porad, EIC, 1, ID_POKL, cas, castka, castka, 0, dataXml(porad, castka), puvodni, cas,
         )
         return maxId("trzba")
     }
@@ -222,7 +258,7 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
     fun pokus(trzbaId: Long, spoustec: Spoustec = Spoustec.PRODEJ, priBlokaci: Boolean = false): Long {
         db.pokusQueries.zahajit(
             trzbaId, Uuid.random().toString(), if (prvniOcekavane(trzbaId)) 1 else 0, cas, spoustec,
-            if (priBlokaci) 1 else 0, null,
+            if (priBlokaci) 1 else 0, certPokusu,
         )
         return maxId("pokus_odeslani")
     }
@@ -232,7 +268,8 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
 
     fun pokusRadek(trzbaId: Long, prvni: Boolean = prvniOcekavane(trzbaId)) = mapOf(
         "trzba_id" to "$trzbaId", "uuid_zpravy" to lit(Uuid.random().toString()), "prvni_zaslani" to if (prvni) "1" else "0",
-        "dat_odesl" to "$cas", "spoustec" to lit("PRODEJ"), "pri_blokaci" to "0", "stav" to lit("PROBIHA"),
+        "dat_odesl" to "$cas", "spoustec" to lit("PRODEJ"), "pri_blokaci" to "0", "certifikat_id" to "$certPokusu",
+        "stav" to lit("PROBIHA"),
     )
 
     fun ukonci(
@@ -243,11 +280,29 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
         datPrij: Long? = null,
         text: String? = null,
         transactionId: String? = null,
+        kodChyby: Long? = vychoziKod(stav, duvod),
+        test: Long? = if (stav == StavPokusu.PRIJATO) testProstredi else null,
     ) = db.pokusQueries.ukoncit(
-        stav = stav, duvod = duvod, kodChyby = null, text = text, pok = pok, datPrij = datPrij, test = null,
+        stav = stav, duvod = duvod, kodChyby = kodChyby, text = text, pok = pok, datPrij = datPrij, test = test,
         httpStatus = null, transactionId = transactionId, trvaniMs = null, velikostB = null, odchylkaCasuS = null,
         podpisOveren = null, ukonceno = cas, id = pokusId,
     )
+
+    /** Důvod konzistentní se stavem (CHECK pokusu, docs/16 kap. 5.2): skupina podle stavu. */
+    fun vychoziDuvod(stav: StavPokusu): DuvodPokusu? = when (stav) {
+        StavPokusu.LOKALNI_CHYBA -> DuvodPokusu.PODPIS
+        StavPokusu.NEPLATNA_ODPOVED -> DuvodPokusu.POK_NEPLATNY
+        StavPokusu.NEDORUCENO -> DuvodPokusu.TIMEOUT
+        else -> null
+    }
+
+    /** Kód chyby konzistentní se stavem (CHECK pokusu): ODMITNUTO 3, DOCASNA_CHYBA −1; s Faultem bez kódu. */
+    fun vychoziKod(stav: StavPokusu, duvod: DuvodPokusu?): Long? = when {
+        duvod == DuvodPokusu.FAULT_CLIENT || duvod == DuvodPokusu.FAULT_SERVER -> null
+        stav == StavPokusu.ODMITNUTO -> 3
+        stav == StavPokusu.DOCASNA_CHYBA -> -1
+        else -> null
+    }
 
     fun lokalniChyba(pokusId: Long, duvod: DuvodPokusu) = db.pokusQueries.naLokalniChybu(duvod, null, cas, pokusId)
 
@@ -258,7 +313,7 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
     /** Pokus → PRIJATO (pok, dat_prij) → potvrdit (T5). Vrací POK. */
     fun potvrd(trzbaId: Long): String {
         val p = pokus(trzbaId)
-        val pok = pok(uuid(p))
+        val pok = pokProstredi(uuid(p))
         ukonci(p, StavPokusu.PRIJATO, pok = pok, datPrij = cas)
         db.trzbaQueries.potvrdit(pok, cas, trzbaId)
         assertEquals("POTVRZENA", d.dotazString("SELECT stav_eet FROM trzba WHERE id = $trzbaId"))

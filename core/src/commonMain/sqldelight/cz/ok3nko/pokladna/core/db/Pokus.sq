@@ -6,6 +6,10 @@ import cz.ok3nko.pokladna.core.model.StavPokusu;
 -- dat_odesl …) vzniká při zabrání (T4) a je neměnná; ukončený pokus je neměnný bez výjimek (K3, D-b).
 -- pri_blokaci (R27) = první pokus při aktivní blokaci. Evidence: mazat jen kaskádou (D2).
 -- Hodnoty duvod: PR 3a (STRUKTURA, DAT_PRIJ_NEPLATNY), PR 3b (SESTAVENI, ZASTARALA; docs/20).
+-- Konzistence stav × kod_chyby × duvod podle docs/16 kap. 5.2 a docs/18 kap. 4: ODMITNUTO = kladný kód
+-- kromě 8, nebo FAULT_CLIENT bez kódu; DOCASNA_CHYBA = −1…−999 nebo 8, nebo FAULT_SERVER bez kódu;
+-- NEDORUCENO, LOKALNI_CHYBA a NEPLATNA_ODPOVED jen s důvodem z vlastní skupiny; PROBIHA, PRERUSENO
+-- a PRIJATO bez důvodu. certifikat_id je povinné (pokus vzniká až s aktivním certifikátem).
 
 CREATE TABLE pokus_odeslani (
   id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
@@ -15,7 +19,7 @@ CREATE TABLE pokus_odeslani (
   dat_odesl INTEGER NOT NULL,
   spoustec TEXT AS Spoustec NOT NULL CHECK (spoustec IN ('PRODEJ', 'SIT', 'START', 'POPREDI', 'RUCNE', 'PLAN', 'POZADI', 'UZAVERKA')),
   pri_blokaci INTEGER NOT NULL DEFAULT 0 CHECK (pri_blokaci IN (0, 1)),
-  certifikat_id INTEGER REFERENCES certifikat (id),
+  certifikat_id INTEGER NOT NULL REFERENCES certifikat (id),
   stav TEXT AS StavPokusu NOT NULL CHECK (stav IN ('PROBIHA', 'PRIJATO', 'DOCASNA_CHYBA', 'NEDORUCENO',
                                      'NEPLATNA_ODPOVED', 'ODMITNUTO', 'PRERUSENO', 'LOKALNI_CHYBA')),
   duvod TEXT AS DuvodPokusu CHECK (duvod IN (
@@ -39,7 +43,21 @@ CREATE TABLE pokus_odeslani (
   CHECK ((stav = 'PROBIHA') = (ukonceno IS NULL)),
   CHECK ((stav = 'PRIJATO') = (pok IS NOT NULL)),
   CHECK (stav != 'PRIJATO' OR dat_prij IS NOT NULL),
-  CHECK (stav NOT IN ('LOKALNI_CHYBA', 'NEPLATNA_ODPOVED') OR duvod IS NOT NULL)
+  CHECK (pok IS NULL OR length(pok) = 39),
+  CHECK (stav NOT IN ('PROBIHA', 'PRERUSENO', 'PRIJATO') OR duvod IS NULL),
+  CHECK (stav != 'ODMITNUTO'
+         OR (coalesce(kod_chyby > 0 AND kod_chyby != 8, 0) AND duvod IS NULL)
+         OR (kod_chyby IS NULL AND duvod IS 'FAULT_CLIENT')),
+  CHECK (stav != 'DOCASNA_CHYBA'
+         OR (coalesce(kod_chyby BETWEEN -999 AND -1 OR kod_chyby = 8, 0) AND duvod IS NULL)
+         OR (kod_chyby IS NULL AND duvod IS 'FAULT_SERVER')),
+  CHECK (stav != 'NEDORUCENO'
+         OR coalesce(duvod IN ('TIMEOUT', 'SIT', 'HTTP', 'REDIRECT', 'NENI_XML', 'TELO_PRILIS_VELKE'), 0)),
+  CHECK (stav != 'LOKALNI_CHYBA'
+         OR coalesce(duvod IN ('KLIC_DOCASNE_NEDOSTUPNY', 'KLIC_CHYBI', 'PODPIS', 'VELIKOST', 'SESTAVENI', 'ZASTARALA'), 0)),
+  CHECK (stav != 'NEPLATNA_ODPOVED'
+         OR coalesce(duvod IN ('POK_NEPLATNY', 'DAT_PRIJ_NEPLATNY', 'STRUKTURA', 'UUID_NESOUHLASI', 'TEST_PRIZNAK',
+                               'OVERENI_V_OSTREM'), 0))
 );
 
 CREATE UNIQUE INDEX pokus_jeden_bezici ON pokus_odeslani (trzba_id) WHERE stav = 'PROBIHA';

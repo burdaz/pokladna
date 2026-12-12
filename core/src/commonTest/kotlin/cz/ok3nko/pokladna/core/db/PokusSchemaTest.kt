@@ -107,7 +107,7 @@ class PokusSchemaTest {
         val konecne = StavPokusu.entries.filter { it != StavPokusu.PROBIHA }
         for (s in konecne) {
             val p = t.pokus(t.trzba())
-            val duvod = if (s == StavPokusu.LOKALNI_CHYBA || s == StavPokusu.NEPLATNA_ODPOVED) DuvodPokusu.PODPIS else null
+            val duvod = t.vychoziDuvod(s)
             val pok = if (s == StavPokusu.PRIJATO) pok(t.uuid(p)) else null
             t.ukonci(p, s, duvod, pok, if (pok != null) t.cas else null)
             for (sql in listOf("stav = stav", "text = 'x'", "kod_chyby = 1", "ukonceno = ukonceno"))
@@ -165,7 +165,7 @@ class PokusSchemaTest {
         for (s in StavPokusu.entries.filter { it != StavPokusu.PROBIHA && it != StavPokusu.LOKALNI_CHYBA }) {
             val tr = t.trzba()
             val p = t.pokus(tr)
-            val duvod = if (s == StavPokusu.NEPLATNA_ODPOVED) DuvodPokusu.POK_NEPLATNY else null
+            val duvod = t.vychoziDuvod(s)
             val pok = if (s == StavPokusu.PRIJATO) pok(t.uuid(p)) else null
             t.ukonci(p, s, duvod, pok, if (pok != null) t.cas else null)
             t.odmitneSql(prvni, t.insert(pr, t.pokusRadek(tr, prvni = true)), pr)
@@ -230,5 +230,66 @@ class PokusSchemaTest {
         val p = t.pokus(tr)
         t.odmitneSql("hlavicka pokusu je nemenna", "UPDATE pokus_odeslani SET certifikat_id = $c WHERE id = $p", "pokus_odeslani")
         t.odmitneSql("hlavicka pokusu je nemenna", "UPDATE pokus_odeslani SET certifikat_id = NULL WHERE id = $p", "pokus_odeslani")
+    }
+
+    private data class P(val stav: StavPokusu, val kod: Long?, val duvod: DuvodPokusu?)
+
+    /** Kontrolor bod 3: stav × kod_chyby × duvod (docs/16 kap. 5.2, docs/18 kap. 4). */
+    @Test
+    fun konzistenceStavuKoduADuvodu() = sDb { t ->
+        val pr = "pokus_odeslani"
+        val platne = listOf(
+            P(StavPokusu.ODMITNUTO, 2L, null), P(StavPokusu.ODMITNUTO, 4L, null), P(StavPokusu.ODMITNUTO, 6L, null),
+            P(StavPokusu.ODMITNUTO, 99L, null), P(StavPokusu.ODMITNUTO, null, DuvodPokusu.FAULT_CLIENT),
+            P(StavPokusu.DOCASNA_CHYBA, -1L, null), P(StavPokusu.DOCASNA_CHYBA, -999L, null), P(StavPokusu.DOCASNA_CHYBA, 8L, null),
+            P(StavPokusu.DOCASNA_CHYBA, null, DuvodPokusu.FAULT_SERVER),
+            P(StavPokusu.NEDORUCENO, null, DuvodPokusu.TIMEOUT), P(StavPokusu.NEDORUCENO, null, DuvodPokusu.TELO_PRILIS_VELKE),
+            P(StavPokusu.NEPLATNA_ODPOVED, null, DuvodPokusu.STRUKTURA), P(StavPokusu.NEPLATNA_ODPOVED, 3L, DuvodPokusu.UUID_NESOUHLASI),
+            P(StavPokusu.LOKALNI_CHYBA, null, DuvodPokusu.ZASTARALA), P(StavPokusu.LOKALNI_CHYBA, null, DuvodPokusu.SESTAVENI),
+            P(StavPokusu.PRERUSENO, null, null),
+        )
+        val neplatne = listOf(
+            P(StavPokusu.ODMITNUTO, null, null), P(StavPokusu.ODMITNUTO, 0L, null), P(StavPokusu.ODMITNUTO, 8L, null),
+            P(StavPokusu.ODMITNUTO, -1L, null), P(StavPokusu.ODMITNUTO, 3L, DuvodPokusu.FAULT_CLIENT), P(StavPokusu.ODMITNUTO, null, DuvodPokusu.FAULT_SERVER),
+            P(StavPokusu.ODMITNUTO, 3L, DuvodPokusu.TIMEOUT),
+            P(StavPokusu.DOCASNA_CHYBA, null, null), P(StavPokusu.DOCASNA_CHYBA, 0L, null), P(StavPokusu.DOCASNA_CHYBA, -1000L, null),
+            P(StavPokusu.DOCASNA_CHYBA, 7L, null), P(StavPokusu.DOCASNA_CHYBA, -1L, DuvodPokusu.FAULT_SERVER),
+            P(StavPokusu.DOCASNA_CHYBA, null, DuvodPokusu.FAULT_CLIENT),
+            P(StavPokusu.NEDORUCENO, null, null), P(StavPokusu.NEDORUCENO, null, DuvodPokusu.PODPIS), P(StavPokusu.NEDORUCENO, null, DuvodPokusu.FAULT_SERVER),
+            P(StavPokusu.NEPLATNA_ODPOVED, null, null), P(StavPokusu.NEPLATNA_ODPOVED, null, DuvodPokusu.TIMEOUT),
+            P(StavPokusu.NEPLATNA_ODPOVED, null, DuvodPokusu.ZASTARALA),
+            P(StavPokusu.LOKALNI_CHYBA, null, null), P(StavPokusu.LOKALNI_CHYBA, null, DuvodPokusu.POK_NEPLATNY),
+            P(StavPokusu.LOKALNI_CHYBA, null, DuvodPokusu.SIT),
+            P(StavPokusu.PRERUSENO, null, DuvodPokusu.TIMEOUT),
+        )
+        for ((stav, kod, duvod) in neplatne) {
+            val p = t.pokus(t.trzba())
+            t.odmitne(chk, pr) { t.ukonci(p, stav, duvod, kodChyby = kod) }
+        }
+        for ((stav, kod, duvod) in platne) {
+            val p = t.pokus(t.trzba())
+            t.ukonci(p, stav, duvod, kodChyby = kod)
+            assertEquals(stav.kod, t.d.dotazString("SELECT stav FROM $pr WHERE id = $p"))
+        }
+        // PRIJATO a PROBIHA bez důvodu
+        val p = t.pokus(t.trzba())
+        t.odmitne(chk, pr) { t.ukonci(p, StavPokusu.PRIJATO, DuvodPokusu.TIMEOUT, pok(t.uuid(p)), t.cas) }
+        t.odmitneSql(chk, "UPDATE $pr SET duvod = 'PODPIS' WHERE id = $p", pr)
+        t.odmitne(chk, pr) { t.lokalniChyba(p, DuvodPokusu.FAULT_SERVER) }
+    }
+
+    /** Kontrolor bod 4: certifikat_id je povinné; bod 5: POK pokusu má délku 39. */
+    @Test
+    fun certifikatPovinnyAPokDelka() = sDb { t ->
+        val pr = "pokus_odeslani"
+        val tr = t.trzba()
+        t.odmitneSql("NOT NULL constraint failed", t.insert(pr, t.pokusRadek(tr) + ("certifikat_id" to "NULL")), pr)
+        t.odmitneSql("FOREIGN KEY constraint failed", t.insert(pr, t.pokusRadek(tr) + ("certifikat_id" to "9999")), pr)
+        val p = t.pokus(tr)
+        val u = t.uuid(p)
+        t.odmitne(chk, pr) { t.ukonci(p, StavPokusu.PRIJATO, pok = pok(u) + "0", datPrij = t.cas) }
+        t.odmitne(chk, pr) { t.ukonci(p, StavPokusu.PRIJATO, pok = pok(u).dropLast(1), datPrij = t.cas) }
+        t.ukonci(p, StavPokusu.PRIJATO, pok = pok(u), datPrij = t.cas)
+        assertEquals(39L, t.d.dotazLong("SELECT length(pok) FROM $pr WHERE id = $p"))
     }
 }

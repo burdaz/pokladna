@@ -16,11 +16,13 @@ CREATE TABLE prodejce (
   zmeneno INTEGER NOT NULL
 );
 
+-- eic_popl = CZ + 8–10 číslic, id_pokl = string20 z XSD [0-9a-zA-Z.,:;/#-_ ] (EetValidation).
 CREATE TABLE pokladna (
   id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
-  eic_popl TEXT NOT NULL CHECK (substr(eic_popl, 1, 2) = 'CZ' AND length(eic_popl) BETWEEN 10 AND 12),
+  eic_popl TEXT NOT NULL CHECK (substr(eic_popl, 1, 2) = 'CZ' AND length(eic_popl) BETWEEN 10 AND 12
+                                 AND substr(eic_popl, 3) NOT GLOB '*[^0-9]*'),
   id_jednotky INTEGER NOT NULL CHECK (id_jednotky BETWEEN 1 AND 999999999),
-  id_pokl TEXT NOT NULL CHECK (length(id_pokl) BETWEEN 1 AND 20),
+  id_pokl TEXT NOT NULL CHECK (length(id_pokl) BETWEEN 1 AND 20 AND id_pokl NOT GLOB '*[^0-9a-zA-Z.,:;/#_ -]*'),
   cislo_zarizeni INTEGER NOT NULL CHECK (cislo_zarizeni BETWEEN 0 AND 9),
   mezni_doba_ms INTEGER NOT NULL CHECK (mezni_doba_ms BETWEEN 2000 AND 20000),
   zmeneno INTEGER NOT NULL
