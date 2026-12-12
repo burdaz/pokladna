@@ -19,7 +19,7 @@ internal class NovejsiSchemaException(val verzeVDb: Long, val verzeKodu: Long) :
 
 /** Proč je soubor DB považován za poškozený nebo cizí (docs/16 3.5 krok 2). */
 internal enum class DuvodPoskozeni {
-    /** `.db` chybí nebo má 0 B, ale `-wal` nebo `-journal` má data – SQLite by je zahodil. */
+    /** `.db` chybí nebo má 0 B, ale `-wal` má data – SQLite by ho zahodil. */
     OSIRELY_ZURNAL,
 
     /** 0 < velikost < 100 B (kratší než hlavička SQLite). */

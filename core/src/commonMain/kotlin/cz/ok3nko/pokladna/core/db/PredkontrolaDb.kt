@@ -21,6 +21,9 @@ internal interface SouboryDb {
  * stavu, pokud je poslední změna verze jen ve WAL. Rozhoduje proto znovu kontrola v SQLite
  * ([SpravaVerze], Android callback).
  *
+ * Mezi předkontrolou a otevřením je okno (TOCTOU): v jednom procesu ho uzavře serializace [otevriDb]
+ * pro každý soubor (mutex, jediný driver na soubor – PR 2b, `PokladnaCore`).
+ *
  * PR 2b sem přidá `quick_check` po příznaku poškození nebo po migraci a mapování na `OtevreniVysledek`.
  */
 internal object PredkontrolaDb {
@@ -31,9 +34,11 @@ internal object PredkontrolaDb {
         val nazev = soubor.nazev
         val velikost = soubory.velikost(nazev)
         if (velikost == null || velikost == 0L) {
-            // prázdná nebo chybějící DB smí vzniknout jen bez žurnálu s daty
-            val zurnal = listOf("-wal", "-journal").any { (soubory.velikost(nazev + it) ?: 0L) > 0L }
-            if (zurnal) throw PoskozenaDbException(DuvodPoskozeni.OSIRELY_ZURNAL)
+            // Osiřelý je jen -wal s daty (SQLite by ho u prázdné DB smazal). Rollback -journal u 0B DB
+            // nenese nic, co by šlo ztratit (návrat = zase prázdný soubor), a je běžným přechodným
+            // stavem při založení a přepnutí na WAL – souběžné otevření nebo pád v tom okně nesmí
+            // vést na trvale „poškozenou“ DB (review oponenta, 4696× při 300 založeních).
+            if ((soubory.velikost("$nazev-wal") ?: 0L) > 0L) throw PoskozenaDbException(DuvodPoskozeni.OSIRELY_ZURNAL)
             return
         }
         if (velikost < DELKA_HLAVICKY) throw PoskozenaDbException(DuvodPoskozeni.KRATKY_SOUBOR)

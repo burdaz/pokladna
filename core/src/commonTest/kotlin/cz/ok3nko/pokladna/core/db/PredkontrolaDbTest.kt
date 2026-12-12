@@ -5,6 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 /** Společná předkontrola souborů před otevřením přes SQLite a kontrola před založením (review PR 1). */
 class PredkontrolaDbTest {
@@ -39,15 +40,20 @@ class PredkontrolaDbTest {
         }
     }
 
-    /** (a) chybějící `.db` + `-journal` s daty → poškozená, nic nevznikne. */
+    /**
+     * Chybějící nebo 0B `.db` + `-journal` s daty → normální založení: rollback žurnál k prázdné DB
+     * nenese data a vzniká běžně při založení a přepnutí na WAL (review oponenta).
+     */
     @Test
-    fun chybejiciDbSJournalemSeNeotevre() = vAdresari { adresar ->
-        val journal = Random(17).nextBytes(512)
-        platforma.zapis(cesta(adresar, "$nazev-journal"), journal)
-        val e = assertFailsWith<PoskozenaDbException> { otevri(adresar) }
-        assertEquals(DuvodPoskozeni.OSIRELY_ZURNAL, e.duvod)
-        assertEquals(setOf("$nazev-journal"), platforma.vypis(adresar))
-        assertContentEquals(journal, platforma.cti(cesta(adresar, "$nazev-journal")))
+    fun prazdnaDbSJournalemSeZalozi() {
+        for (prazdna in listOf(false, true)) vAdresari { adresar ->
+            if (prazdna) platforma.zapis(cesta(adresar, nazev), ByteArray(0))
+            platforma.zapis(cesta(adresar, "$nazev-journal"), Random(17).nextBytes(512))
+            otevri(adresar).pouzij { d ->
+                assertEquals(p.instalace, d.dbInfo().instalace)
+                assertEquals(1L, d.userVersion())
+            }
+        }
     }
 
     /** 0 B `.db` bez žurnálu → normální založení. */
@@ -119,6 +125,52 @@ class PredkontrolaDbTest {
         val e = assertFailsWith<PoskozenaDbException> { otevri(adresar) }
         assertEquals(DuvodPoskozeni.NEPRAZDNE_SCHEMA, e.duvod)
         assertContentEquals(pred, platforma.cti(db))
+    }
+
+    /**
+     * Záporná nebo nulová `user_version` jen ve WAL (hlavička platná, 1): předkontrola projde,
+     * rozhodne kontrola v SQLite. Data se neztratí: buď zůstanou `.db` i `-wal` beze změny, nebo
+     * SQLite při zavření spojení potvrzené rámce zapíše do `.db` (checkpoint, verze z WAL v hlavičce).
+     */
+    @Test
+    fun zapornaVerzeJenVeWal() = vAdresari { zdroj ->
+        vAdresari { kopie ->
+            kopieSWalem(zdroj, kopie, p, "PRAGMA user_version = -1")
+            val e = overJenVeWal(kopie, -1L)
+            assertEquals(DuvodPoskozeni.ZAPORNA_VERZE, e.duvod)
+        }
+    }
+
+    @Test
+    fun nulovaVerzeJenVeWalNezalozi() = vAdresari { zdroj ->
+        vAdresari { kopie ->
+            kopieSWalem(zdroj, kopie, p, "PRAGMA user_version = 0")
+            val e = overJenVeWal(kopie, 0L)
+            assertEquals(DuvodPoskozeni.NEPRAZDNE_SCHEMA, e.duvod)
+        }
+    }
+
+    private fun overJenVeWal(kopie: String, verzeVeWal: Long): PoskozenaDbException {
+        val db = cesta(kopie, nazev)
+        val wal = cesta(kopie, "$nazev-wal")
+        val dbPred = platforma.cti(db)
+        val walPred = platforma.cti(wal)
+        assertEquals(1L, userVersionZHlavicky(dbPred))
+        val pred = platforma.vypis(kopie)
+
+        val e = ocekavejVyjimku<PoskozenaDbException> { otevri(kopie) }
+
+        val nove = platforma.vypis(kopie) - pred
+        assertTrue(nove.all { it == "$nazev-shm" || it == "$nazev-journal" }, "nečekané soubory: $nove")
+        val walPo = if (platforma.existuje(wal)) platforma.cti(wal) else ByteArray(0)
+        if (walPo.contentEquals(walPred)) {
+            assertContentEquals(dbPred, platforma.cti(db))
+            println("jen ve WAL ${platforma.nazev}: .db i -wal beze změny")
+        } else {
+            assertEquals(verzeVeWal, userVersionZHlavicky(platforma.cti(db)), "rámce z WAL nejsou v .db")
+            println("jen ve WAL ${platforma.nazev}: SQLite při zavření provedl checkpoint")
+        }
+        return e
     }
 
     /** user_version v hlavičce je se znaménkem (big-endian). */

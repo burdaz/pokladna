@@ -7,6 +7,9 @@ import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.NoSuchFileException
+import java.nio.file.attribute.BasicFileAttributes
 
 /**
  * Android: `AndroidSqliteDriver` nad androidx `FrameworkSQLiteOpenHelper`. Helper verzi vynucuje
@@ -84,18 +87,27 @@ internal class AndroidDriverFactory(private val context: Context, private val ad
     }
 }
 
-/** [SouboryDb] nad `java.io.File` (jen čtení). */
+/**
+ * [SouboryDb] nad `java.nio.file` (jen čtení). Chyba přístupu je výjimka, ne „neexistuje“ / 0 B.
+ * Stejná třída je v `jvmMain` i `androidMain` (vlastní sdílená zdrojová sada JVM + Android by
+ * vypnula výchozí hierarchii KMP; při změně upravit obě kopie).
+ */
 internal class SouboryDbFile(private val adresar: File) : SouboryDb {
-    override fun velikost(nazev: String): Long? = File(adresar, nazev).let { if (it.exists()) it.length() else null }
-
-    override fun ctiZacatek(nazev: String, n: Int): ByteArray = File(adresar, nazev).inputStream().use { vstup ->
-        val b = ByteArray(n)
-        var precteno = 0
-        while (precteno < n) {
-            val r = vstup.read(b, precteno, n - precteno)
-            if (r < 0) break
-            precteno += r
-        }
-        b.copyOf(precteno)
+    override fun velikost(nazev: String): Long? = try {
+        Files.readAttributes(File(adresar, nazev).toPath(), BasicFileAttributes::class.java).size()
+    } catch (_: NoSuchFileException) {
+        null
     }
+
+    override fun ctiZacatek(nazev: String, n: Int): ByteArray =
+        Files.newInputStream(File(adresar, nazev).toPath()).use { vstup ->
+            val b = ByteArray(n)
+            var precteno = 0
+            while (precteno < n) {
+                val r = vstup.read(b, precteno, n - precteno)
+                if (r < 0) break
+                precteno += r
+            }
+            b.copyOf(precteno)
+        }
 }

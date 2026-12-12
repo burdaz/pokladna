@@ -21,6 +21,8 @@ internal interface DriverFactory {
  * předkontrola souborů bez zápisu, otevření, zpětné čtení pragmat; při chybě driver zavře (O6).
  * PR 1 zakládá vždy: kontrola `Chybi` (PR 2b) musí proběhnout **před** [DriverFactory.otevri],
  * protože helper i SQLiter soubor vytvoří. Nesoulad `db_info.prostredi` je krok 6 (PR 2b).
+ * Okno mezi předkontrolou a otevřením (TOCTOU) uzavře v PR 2b serializace volání pro každý
+ * soubor (mutex, jediný driver na soubor v procesu).
  */
 internal fun otevriDb(f: DriverFactory, p: ParametryDb): SqlDriver = otevriDb(f, p.soubor, ZalozeniDb(p))
 

@@ -114,18 +114,24 @@ internal inline fun <reified T : Throwable> ocekavejVyjimku(blok: () -> Unit): T
 }
 
 /**
- * DB v [zdroj] s potvrzenými rámci ve WAL zkopíruje do [kopie] (`.db` a `-wal`, simulace pádu).
+ * DB v [zdroj] s potvrzenými rámci ve WAL (příkaz [zapis]) zkopíruje do [kopie] (`.db` a `-wal`, simulace pádu).
  * Čtecí kurzor druhého driveru drží snímek, aby zavření spojení zapisujícího driveru WAL
  * necheckpointovalo (JVM zavírá spojení po každém příkazu). Vrací název souboru.
  */
-internal fun kopieSWalem(zdroj: String, kopie: String, p: ParametryDb): String {
+internal fun kopieSWalem(
+    zdroj: String,
+    kopie: String,
+    p: ParametryDb,
+    zapis: String = "UPDATE db_info SET instalace = 'z-walu'",
+): String {
     val f = platforma.tovarna(zdroj)
     val nazev = p.soubor.nazev
+    otevriDb(f, p).close() // založení checkpointem do .db (iOS drží spojení a WAL by obsahoval i založení)
     otevriDb(f, p).pouzij { zapisujici ->
         otevriDb(f, p).pouzij { ctouci ->
             ctouci.executeQuery(null, "SELECT instalace FROM db_info", { c ->
                 c.next()
-                zapisujici.exec("UPDATE db_info SET instalace = 'z-walu'")
+                zapisujici.exec(zapis)
                 for (n in listOf(nazev, "$nazev-wal")) platforma.zapis(cesta(kopie, n), platforma.cti(cesta(zdroj, n)))
                 QueryResult.Unit
             }, 0)
