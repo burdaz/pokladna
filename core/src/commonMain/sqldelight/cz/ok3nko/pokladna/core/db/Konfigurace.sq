@@ -16,7 +16,7 @@ CREATE TABLE prodejce (
   zmeneno INTEGER NOT NULL
 );
 
--- eic_popl = CZ + 8–10 číslic, id_pokl = string20 z XSD [0-9a-zA-Z.,:;/#-_ ] (EetValidation).
+-- eic_popl = CZ + 8–10 číslic, id_pokl = string20 z XSD [0-9a-zA-Z.,:;/#\-_ ] (EetValidation; v GLOB je - na konci třídy).
 CREATE TABLE pokladna (
   id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
   eic_popl TEXT NOT NULL CHECK (substr(eic_popl, 1, 2) = 'CZ' AND length(eic_popl) BETWEEN 10 AND 12

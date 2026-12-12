@@ -28,8 +28,9 @@ internal const val STARSI = 2026
 internal const val EIC = "CZ00000019"
 internal const val ID_POKL = "pokl-1"
 
-/** Částka jako EetFormat.amount, ale i mimo rozsah EET (testy hranic CHECK). */
+/** Částka v Datech: skutečné EetFormat.amount; mimo rozsah EET (jen testy hranic CHECK) stejný tvar ručně. */
 internal fun castkaXml(halere: Long): String {
+    if (halere > -10_000_000_000L && halere < 10_000_000_000L) return EetFormat.amount(halere)
     val abs = if (halere < 0) -halere else halere
     return (if (halere < 0) "-" else "") + (abs / 100) + "." + (abs % 100).toString().padStart(2, '0')
 }
@@ -88,7 +89,7 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
 
     /** POK a příznak `test` odpovídající prostředí DB (docs/18 kap. 4). */
     fun pokProstredi(uuid: String) = if (prostredi == EetEnvironment.PRODUKCE) pokProdukce(uuid) else pok(uuid)
-    val testProstredi: Long? get() = if (prostredi == EetEnvironment.PRODUKCE) null else 1
+    val testProstredi: Long get() = if (prostredi == EetEnvironment.PRODUKCE) 0 else 1
     private var poradiPolozky = 0L
 
     fun sql(s: String) = d.exec(s)

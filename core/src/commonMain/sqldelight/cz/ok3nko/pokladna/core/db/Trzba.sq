@@ -92,13 +92,14 @@ BEGIN SELECT RAISE(ABORT, 'potvrzena trzba je konecna'); END;
 
 -- D11: potvrdit jen z CEKA a jen s přijatým pokusem téže tržby se stejným POK a dat_prij;
 -- odpověď odpovídá prostředí DB (docs/18 kap. 4): PG test = 1 a POK končí -ff, produkce
--- test ≠ 1 a POK nekončí -ff (bez ohledu na velikost písmen). Fail-closed bez db_info.
+-- test = 0 (parser: chybějící test = false) a POK nekončí -ff (bez ohledu na velikost písmen).
+-- Fail-closed bez db_info.
 CREATE TRIGGER trzba_potvrzeni BEFORE UPDATE OF stav_eet, pok, dat_prij ON trzba
 WHEN new.stav_eet IS 'POTVRZENA' AND (old.stav_eet IS NOT 'CEKA' OR NOT EXISTS (
   SELECT 1 FROM pokus_odeslani p, db_info i WHERE i.id = 1 AND p.trzba_id = new.id AND p.stav = 'PRIJATO'
      AND p.pok = new.pok AND p.dat_prij IS new.dat_prij
      AND ((i.prostredi = 'PLAYGROUND' AND p.test IS 1 AND lower(substr(p.pok, -3)) = '-ff')
-       OR (i.prostredi = 'PRODUKCE' AND p.test IS NOT 1 AND lower(substr(p.pok, -3)) != '-ff'))))
+       OR (i.prostredi = 'PRODUKCE' AND p.test IS 0 AND lower(substr(p.pok, -3)) != '-ff'))))
 BEGIN SELECT RAISE(ABORT, 'potvrzeni bez prijateho pokusu'); END;
 
 -- D1: bez výjimky (roční mazání přidá fáze 4)

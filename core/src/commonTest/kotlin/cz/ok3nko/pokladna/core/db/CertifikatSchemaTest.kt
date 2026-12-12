@@ -14,6 +14,8 @@ class CertifikatSchemaTest {
     fun check() = sDb { t ->
         for (prepis in listOf(
             "der" to "zeroblob(299)", "der" to "zeroblob(8193)", "otisk_sha256" to "'${"a".repeat(63)}'",
+            "otisk_sha256" to "'${"A".repeat(64)}'", "otisk_sha256" to "'${"g".repeat(64)}'",
+            "otisk_sha256" to "'${"a".repeat(63)} '",
             "platny_do" to "1700000000", "aktivni" to "2",
         )) t.odmitneSql(chk, t.insert("certifikat", t.certifikatRadek() + prepis), "certifikat")
         t.vloz("certifikat", t.certifikatRadek() + ("der" to "zeroblob(300)"))

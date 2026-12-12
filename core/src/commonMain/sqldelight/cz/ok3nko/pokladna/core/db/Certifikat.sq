@@ -8,7 +8,7 @@ CREATE TABLE certifikat (
   id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
   alias TEXT NOT NULL UNIQUE CHECK (alias GLOB 'eet-*'),
   der BLOB NOT NULL CHECK (length(der) BETWEEN 300 AND 8192),
-  otisk_sha256 TEXT NOT NULL UNIQUE CHECK (length(otisk_sha256) = 64),
+  otisk_sha256 TEXT NOT NULL UNIQUE CHECK (length(otisk_sha256) = 64 AND otisk_sha256 NOT GLOB '*[^0-9a-f]*'),
   subjekt TEXT NOT NULL,
   eic TEXT,
   vydavatel TEXT NOT NULL,

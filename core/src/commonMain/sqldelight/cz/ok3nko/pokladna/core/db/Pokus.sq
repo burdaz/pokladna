@@ -42,7 +42,7 @@ CREATE TABLE pokus_odeslani (
   CHECK (pri_blokaci = 0 OR (spoustec = 'PRODEJ' AND prvni_zaslani = 1)),
   CHECK ((stav = 'PROBIHA') = (ukonceno IS NULL)),
   CHECK ((stav = 'PRIJATO') = (pok IS NOT NULL)),
-  CHECK (stav != 'PRIJATO' OR dat_prij IS NOT NULL),
+  CHECK (stav != 'PRIJATO' OR (dat_prij IS NOT NULL AND test IS NOT NULL)),
   CHECK (pok IS NULL OR length(pok) = 39),
   CHECK (stav NOT IN ('PROBIHA', 'PRERUSENO', 'PRIJATO') OR duvod IS NULL),
   CHECK (stav != 'ODMITNUTO'

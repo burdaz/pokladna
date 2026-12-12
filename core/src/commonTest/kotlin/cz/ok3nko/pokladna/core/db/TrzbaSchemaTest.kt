@@ -1,12 +1,14 @@
 package cz.ok3nko.pokladna.core.db
 
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.eet.format.EetFormat
 import cz.ok3nko.pokladna.core.model.DuvodPokusu
 import cz.ok3nko.pokladna.core.model.StavCisla
 import cz.ok3nko.pokladna.core.model.StavPokusu
 import cz.ok3nko.pokladna.core.model.UcelCisla
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** `trzba` (docs/16 kap. 4.3, 5, 7; D1, D5, D11). */
 class TrzbaSchemaTest {
@@ -197,8 +199,8 @@ class TrzbaSchemaTest {
                 Triple({ u: String -> pokProdukce(u) }, 1L, false),
             ),
             EetEnvironment.PRODUKCE to listOf(
-                Triple({ u: String -> pokProdukce(u) }, null, true),
                 Triple({ u: String -> pokProdukce(u) }, 0L, true),
+                Triple({ u: String -> pokProdukce(u) }, null, false),
                 Triple({ u: String -> pokProdukce(u) }, 1L, false),
                 Triple({ u: String -> pok(u) }, null, false),
                 Triple({ u: String -> pok(u).dropLast(2) + "FF" }, 0L, false),
@@ -209,6 +211,13 @@ class TrzbaSchemaTest {
                 val id = t.trzba()
                 val p = t.pokus(id)
                 val pk = f(t.uuid(p))
+                if (test == null) {
+                    // PRIJATO bez příznaku test nevznikne (parser: chybějící test = false)
+                    t.odmitne("CHECK constraint failed", "pokus_odeslani") {
+                        t.ukonci(p, StavPokusu.PRIJATO, pok = pk, datPrij = t.cas, test = null)
+                    }
+                    continue
+                }
                 t.ukonci(p, StavPokusu.PRIJATO, pok = pk, datPrij = t.cas, test = test)
                 if (projde) {
                     t.db.trzbaQueries.potvrdit(pk, t.cas, id)
@@ -238,6 +247,30 @@ class TrzbaSchemaTest {
         val porad = t.cislo()
         t.vloz("trzba", t.trzbaRadek(porad))
         t.odmitneSql("UNIQUE constraint failed: trzba.porad_cis", t.insert("trzba", t.trzbaRadek(porad)), "trzba")
+    }
+
+    /** CHECK celk_trzba v data_xml (printf v SQL) = skutečné EetFormat.amount, i haléře a záporné částky. */
+    @Test
+    fun castkaDataXmlJakoEetFormat() = sDb { t ->
+        val kladne = listOf(1L, 99L, 100L, 12_345L, 9_999_999_999L)
+        val zaporne = listOf(-1L, -5L, -100L, -12_345L, -9_999_999_999L)
+        for (v in kladne) {
+            val porad = t.cislo()
+            t.odmitneSql(chk, t.insert("trzba", t.trzbaRadek(porad, v) + ("data_xml" to lit(dataXml(porad, v + 1)))), "trzba")
+            t.vloz("trzba", t.trzbaRadek(porad, v) + ("data_xml" to lit(dataXml(porad, v).also {
+                assertTrue(" celk_trzba=\"${EetFormat.amount(v)}\"" in it)
+            })))
+        }
+        for (v in zaporne) {
+            val prodej = t.trzba(celkem = -v)
+            val porad = t.cislo(UcelCisla.STORNO)
+            val radek = t.trzbaRadek(porad, v) + ("typ" to "'STORNO'") + ("puvodni_trzba_id" to "$prodej")
+            t.odmitneSql(chk, t.insert("trzba", radek + ("data_xml" to lit(dataXml(porad, -v)))), "trzba")
+            t.vloz("trzba", radek + ("data_xml" to lit(dataXml(porad, v))))
+        }
+        assertEquals(15L, t.pocet("trzba"))
+        assertEquals(listOf("-0.01", "-0.05", "-1.00", "0.01", "0.99", "1.00", "123.45", "99999999.99"),
+            listOf(-1L, -5L, -100L, 1L, 99L, 100L, 12_345L, 9_999_999_999L).map { EetFormat.amount(it) })
     }
 
     private companion object {
