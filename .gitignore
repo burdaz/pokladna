@@ -12,6 +12,15 @@
 *.key
 password*.txt
 
+# --- SQLite DB (lokální, testovací, snímky a odložené poškozené soubory) ---
+# Výjimka: snímky schématu SQLDelight pro ověření migrací (core, PR 2). Hlídá i tools/git-hooks/pre-commit.
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.db.*
+!core/src/commonMain/sqldelight/databases/[0-9]*.db
+
 # --- Gradle / Android ---
 .gradle/
 build/

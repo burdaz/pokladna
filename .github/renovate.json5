@@ -42,5 +42,21 @@
       ],
       automerge: false,
     },
+    {
+      // SQLDelight: plugin, runtime a drivery musí mít stejnou verzi; klib jsou postavené konkrétní
+      // verzí Kotlinu (2.4.1 = Kotlin 2.3.10) a mění se generovaný kód. Nikdy automaticky;
+      // pravidlo je ZA pravidlem pro patch.
+      // Regex zachytí knihovny (app.cash.sqldelight:runtime) i plugin
+      // (app.cash.sqldelight:app.cash.sqldelight.gradle.plugin) – ověřit v Dependency Dashboardu.
+      groupName: "SQLDelight",
+      matchPackageNames: ["/^app\\.cash\\.sqldelight[.:]/"],
+      automerge: false,
+    },
+    {
+      // androidx.sqlite: měnit ručně spolu s SQLDelight podle POM android-driveru (core ho má
+      // výslovně jen kvůli kompilaci; jiná verze, než s jakou je driver postavený, se netestuje).
+      matchPackageNames: ["/^androidx\\.sqlite[.:]/"],
+      enabled: false,
+    },
   ],
 }

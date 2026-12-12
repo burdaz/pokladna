@@ -1,0 +1,73 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+// Doména a data pokladny (docs/16): SQLDelight (DB pro každé prostředí), fronta EET, číselná řada.
+// Bez Compose a Koinu; DI ručně. Cíl jvm() slouží pro rychlé DB testy (JdbcSqliteDriver).
+// Android část používá nové DSL `android {}` (D3; `androidLibrary {}` je od AGP 9.1 deprecated).
+plugins {
+    alias(libs.plugins.kotlinMultiplatform)
+    alias(libs.plugins.androidMultiplatformLibrary)
+    alias(libs.plugins.sqldelight)
+}
+
+kotlin {
+    iosArm64()
+    iosSimulatorArm64()
+    jvm()
+
+    android {
+        namespace = "cz.ok3nko.pokladna.core"
+        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk.get().toInt()
+        compilerOptions {
+            jvmTarget = JvmTarget.JVM_11
+        }
+        // S7: společné testy (commonTest) i na zařízení – :core:connectedAndroidDeviceTest (docs/09)
+        withDeviceTestBuilder {
+            sourceSetTreeName = "test"
+        }.configure {
+            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        }
+    }
+
+    compilerOptions {
+        optIn.add("kotlin.uuid.ExperimentalUuidApi")
+    }
+
+    sourceSets {
+        commonMain.dependencies {
+            api(projects.eet)
+            api(libs.sqldelight.runtime)
+        }
+        androidMain.dependencies {
+            implementation(libs.sqldelight.android.driver)
+            // FrameworkSQLiteOpenHelperFactory: android-driver ho má jen v runtime scope
+            implementation(libs.androidx.sqlite.framework)
+        }
+        iosMain.dependencies {
+            implementation(libs.sqldelight.native.driver)
+        }
+        jvmMain.dependencies {
+            // xerial sqlite-jdbc jen tady: nesmí se dostat do aplikace (B5, kontrola :androidApp:dependencies)
+            implementation(libs.sqldelight.sqlite.driver)
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+        }
+        getByName("androidDeviceTest").dependencies {
+            implementation(libs.androidx.test.runner)
+        }
+    }
+}
+
+sqldelight {
+    databases {
+        create("PokladnaDb") {
+            packageName.set("cz.ok3nko.pokladna.core.db")
+            // Android 12 (API 31–33) má SQLite 3.32 → dialekt 3.30 hlídá syntaxi (docs/16 3.1)
+            dialect(libs.sqldelight.dialect.sqlite330)
+            schemaOutputDirectory.set(file("src/commonMain/sqldelight/databases"))
+            deriveSchemaFromMigrations.set(false)
+            // verifyMigrations.set(true) – PR 2 spolu s 1.db (docs/16 kap. 8)
+        }
+    }
+}

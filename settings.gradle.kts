@@ -33,9 +33,11 @@ plugins {
 }
 
 // :eet        – EET 2.0 jádro (Kotlin Multiplatform: Android, iOS, JVM pro testy)
+// :core       – doména a data (KMP bez Compose): SQLDelight, fronta EET, číselná řada (docs/16)
 // :shared     – sdílená aplikace (Compose Multiplatform UI, tisk, platformní integrace)
 // :androidApp – Android aplikace (tenká vrstva nad :shared)
 // iosApp/     – Xcode projekt (tenká vrstva nad frameworkem Shared)
 include(":eet")
+include(":core")
 include(":shared")
 include(":androidApp")
