@@ -162,8 +162,10 @@ listOf(false, true).forEach { createBaseline ->
 // (komentář .properties „#“ by xcconfig nepřečetl). Kontrola běží při každé konfiguraci,
 // tedy i v kroku embedAndSignAppleFrameworkForXcode při buildu z Xcode.
 // Známé omezení: předání přes rootProject.extra není kompatibilní s Isolated Projects.
-val appVersionText = providers.fileContents(layout.projectDirectory.file("version.properties")).asText
-    .orNull ?: throw GradleException("Chybí soubor version.properties v kořeni projektu (obsah: MARKETING_VERSION=X.Y.Z).")
+val appVersionText = providers.fileContents(layout.projectDirectory.file("version.properties")).asText.orNull
+    ?: throw GradleException(
+        "Chybí soubor version.properties v kořeni projektu (obsah: MARKETING_VERSION=X.Y.Z).",
+    )
 val appVersionMatch = Regex("MARKETING_VERSION=(0|[1-9]\\d?)\\.(0|[1-9]\\d?)\\.(0|[1-9]\\d?)\\n?")
     .matchEntire(appVersionText)
     ?: throw GradleException(
@@ -173,7 +175,9 @@ val appVersionMatch = Regex("MARKETING_VERSION=(0|[1-9]\\d?)\\.(0|[1-9]\\d?)\\.(
 val (appVersionMajor, appVersionMinor, appVersionPatch) = appVersionMatch.destructured.toList().map { it.toInt() }
 val appVersionCode = appVersionMajor * 10000 + appVersionMinor * 100 + appVersionPatch
 if (appVersionCode < 1) {
-    throw GradleException("Neplatný version.properties: verze 0.0.0 dává versionCode 0, Android vyžaduje ≥ 1 (např. 0.0.1).")
+    throw GradleException(
+        "Neplatný version.properties: verze 0.0.0 dává versionCode 0, Android vyžaduje ≥ 1 (např. 0.0.1).",
+    )
 }
 extra["appVersionName"] = "$appVersionMajor.$appVersionMinor.$appVersionPatch"
 extra["appVersionCode"] = appVersionCode

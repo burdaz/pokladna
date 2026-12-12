@@ -24,12 +24,7 @@ dependencies {
 // se tak hesla nedostanou do položky configuration cache.
 // Bez hesel vznikne nepodepsaný release s varováním; kontroly dělá úloha checkReleaseSigning až při release buildu.
 // Hesla se nikdy nevypisují (ani v hláškách) a nejsou vstupem žádné úlohy.
-class ReleaseSigning(
-    val storeFile: String?,
-    val keyAlias: String?,
-    val storePw: String?,
-    keyPwEnv: String?,
-) {
+class ReleaseSigning(val storeFile: String?, val keyAlias: String?, val storePw: String?, keyPwEnv: String?) {
     val hasStorePw = storePw != null
     val hasKeyPw = keyPwEnv != null
     val keyPw: String? = keyPwEnv ?: storePw
@@ -64,9 +59,8 @@ val releaseSigning: ReleaseSigning = run {
         )
     }
     fun env(name: String): String? = providers.environmentVariable(name).orNull?.takeIf { it.isNotEmpty() }
-    fun value(envName: String, localKey: String): String? =
-        env(envName)?.trim()?.takeIf { it.isNotEmpty() }
-            ?: local.getProperty(localKey)?.trim()?.takeIf { it.isNotEmpty() }
+    fun value(envName: String, localKey: String): String? = env(envName)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: local.getProperty(localKey)?.trim()?.takeIf { it.isNotEmpty() }
     val home = System.getProperty("user.home")
     val storeFile = value("POKLADNA_KEYSTORE_FILE", "pokladna.signing.storeFile")
         ?.let { if (it.startsWith("~/")) home + it.substring(1) else it }
@@ -168,7 +162,9 @@ val checkReleaseSigning = tasks.register("checkReleaseSigning") {
             throw GradleException(
                 "Heslo pro podpis je zadané, ale chybí " +
                     listOfNotNull(
-                        "cesta ke keystore (POKLADNA_KEYSTORE_FILE / pokladna.signing.storeFile)".takeIf { storeFile == null },
+                        "cesta ke keystore (POKLADNA_KEYSTORE_FILE / pokladna.signing.storeFile)".takeIf {
+                            storeFile == null
+                        },
                         "alias (POKLADNA_KEY_ALIAS / pokladna.signing.keyAlias)".takeIf { keyAlias == null },
                     ).joinToString(" a ") + ". Viz docs/21.",
             )
@@ -176,7 +172,8 @@ val checkReleaseSigning = tasks.register("checkReleaseSigning") {
         if (storeFile == null || keyAlias == null) {
             throw GradleException(
                 if (storeFile == null) {
-                    "Alias klíče je zadaný bez cesty ke keystore (POKLADNA_KEYSTORE_FILE / pokladna.signing.storeFile). " +
+                    "Alias klíče je zadaný bez cesty ke keystore " +
+                        "(POKLADNA_KEYSTORE_FILE / pokladna.signing.storeFile). " +
                         "Zadej obojí, nebo nic. Viz docs/21."
                 } else {
                     "Cesta ke keystore je zadaná bez aliasu (POKLADNA_KEY_ALIAS / pokladna.signing.keyAlias). " +
@@ -210,7 +207,9 @@ val checkReleaseSigning = tasks.register("checkReleaseSigning") {
         val cloud = path.contains("/Library/Mobile Documents/") || path.contains("/Library/CloudStorage/") ||
             generateSequence(canonical.parentFile) { it.parentFile }.any { it.name.startsWith("Dropbox") }
         if (cloud) {
-            throw GradleException("Keystore leží v cloudové složce (iCloud, CloudStorage, Dropbox) – přesuň ho mimo ni: $canonical")
+            throw GradleException(
+                "Keystore leží v cloudové složce (iCloud, CloudStorage, Dropbox) – přesuň ho mimo ni: $canonical",
+            )
         }
         // ~/Documents a ~/Desktop synchronizuje iCloud („Plocha a Dokumenty“), pokud je zapnutý.
         val synced = listOf("Documents", "Desktop").map { File(home, it).canonicalPath + File.separator }
