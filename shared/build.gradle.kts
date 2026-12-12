@@ -20,7 +20,7 @@ kotlin {
         }
     }
 
-    androidLibrary {
+    android {
         namespace = "cz.ok3nko.pokladna.shared"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
