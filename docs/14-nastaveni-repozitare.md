@@ -142,3 +142,9 @@ Identita: `burdaz@users.noreply.github.com` (stejná jako v prvním commitu).
   - `ios` na macOS: `:eet:iosSimulatorArm64Test`, `:core:iosSimulatorArm64Test`, framework `Shared` pro simulátor, Xcode build pro simulátor bez podpisu.
 - **Playground z CI nejde:** nepřijímá spojení z cloudových CI. `PlaygroundIT` se v CI přeskočí (chybí `EET_PLAYGROUND=1`), pouští se lokálně (`11`, Příkazy).
 - **Renovate:** `.github/renovate.json5` (rozhodnutí `13`, bod 17), GitHub App nainstalovaná jen pro tento repozitář (kap. 3).
+
+### Kontroly `lint` a `pr-title` (zatím nepovinné)
+
+- **`lint`** (job v `ci.yml`, Ubuntu): `ktlintCheck` a `detekt`. Fáze A – nálezy job neshodí (souhrn v Job Summary, reporty v artefaktu `reports-lint`), pád nástroje ano. SARIF se do code scanning nenahrává. Podrobnosti a přechod do blokujícího režimu: `11`, „Lint: ktlint a detekt“.
+- **`pr-title`** (`.github/workflows/pr-title.yml`): název PR podle Conventional Commits (název PR = zpráva squash commitu). Jen `pull_request`, `permissions: {}`, bez checkoutu a bez akcí; titulek se nevypisuje.
+- **Povinné kontroly:** zatím jen `jvm-android` a `ios`. `pr-title` a `lint` přidá autor do rulesetu `main` (kap. 3) až po jednorázovém přeformátování a přepnutí lintu do blokujícího režimu (`11`); `pr-title` lze přidat dřív, jakmile projde na několika PR včetně Renovate (`semanticCommits`).

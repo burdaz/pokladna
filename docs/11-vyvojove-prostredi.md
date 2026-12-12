@@ -128,6 +128,30 @@ Plný log a HTML reporty (`*/build/reports/tests/`) otevírat jen při ladění 
 
 Změna šablon v `EetXml` musí projít `verify_template.py` (a `GoldenTest`, `SignatureJvmTest`).
 
+### Lint: ktlint a detekt
+
+```bash
+./gradlew ktlintCheck              # formát Kotlinu (ktlint 1.8.0, styl intellij_idea z .editorconfig)
+./gradlew detekt                   # statická analýza (detekt 2.0.0-alpha.6, light mode, baseline)
+./gradlew ktlintCheck detekt -Plint.strict=true   # blokující režim (nálezy shodí build)
+./gradlew detektBaseline           # přegenerovat config/detekt/baseline.xml (jen při přechodu / po aktualizaci detektu)
+./gradlew ktlintFormat             # oprava formátu – JEN v plánovaném jednorázovém PR (viz níže), nikdy plošně v jiné větvi
+```
+
+- **Reporty:** `build/reports/ktlint/` (`ktlint.txt`, `ktlint-summary.txt` – počty podle pravidel, `ktlint.sarif`), `build/reports/detekt/` (`detekt.html`, `.md`, `.sarif`, `.xml`). V CI job `lint`: souhrn v Job Summary, reporty jako artefakt `reports-lint` (7 dní).
+- **Rozsah:** ktlint `*/src/**/*.kt` a skripty `*.gradle.kts` (bez `build/`, `EetXml.kt` – kanonické šablony exc-c14n – a `vzory/` – golden data FS); detekt `eet/src`, `core/src`, `shared/src`, `androidApp/src`. Konfigurace: `.editorconfig` (sekce `[*.{kt,kts}]`), `config/detekt/detekt.yml` (jen odchylky od výchozí konfigurace).
+- **Fáze A (neblokující):** nálezy build neshodí (jen varování s počtem a odkazem na report), pád nástroje ano (detekt exit 1 nebo 3 = chyba nebo neplatná konfigurace; ktlint exit 1 bez nálezů v reportu, nečitelný soubor nebo interní chyba pravidla; nevyřešená závislost). Přepnutí: `-Plint.strict=true`, trvale `lintStrictDefault = true` v kořenovém `build.gradle.kts`.
+- **Proč CLI přes `JavaExec`, ne Gradle pluginy:** detekt 2.0 je zatím alpha; jeho plugin (i ktlint pluginy třetích stran) by na classpath buildscriptu přinesl vlastní Kotlin a závislosti vedle KGP a AGP. CLI běží v samostatném JVM s vlastní konfigurací (`ktlintCli`, `detektCli`), classpath buildscriptu se nemění (`./gradlew buildEnvironment`). ktlint-cli publikuje i fat jar (varianta `shadowed`) – konfigurace proto vyžaduje `Bundling.EXTERNAL`.
+- **Verze:** detekt `2.0.0-alpha.6` (tabulka kompatibility Gradle 9.6.1 / Kotlin 2.4.10; `kotlin-compiler` má „strictly“ 2.4.10) → po vydání stabilní 2.0.0 přejít. ktlint `1.8.0` (2.0.0 má novou group, zatím příliš čerstvá). Aktualizace jen ručně (Renovate skupina „Lint (detekt, ktlint)“, bez automerge, 14 dní); po aktualizaci ručně přegenerovat `gradle/verification-metadata.xml`, až bude zaveden (Renovate ho nepřegeneruje), a ověřit `./gradlew detekt` (neznámé klíče konfigurace detekt odmítne).
+- **Baseline:** detekt páruje nálezy podle signatury (pravidlo, soubor, deklarace), ne podle řádků – posun kódu baseline nerozbije. ktlint baseline nemá; jeho nálezy odstraní jednorázový `ktlintFormat`.
+- **Přechod do blokujícího režimu:**
+  1. až bude otevřená nejvýš jedna kódová větev, samostatný PR s jednorázovým `./gradlew ktlintFormat` (a ručními opravami toho, co formátovač neumí);
+  2. `kontrolor-eet` ověří, že se v `eet` změnily jen bílé znaky, a projdou `GoldenTest`, `SignatureJvmTest` a `verify_template.py`;
+  3. SHA squash commitu do `.git-blame-ignore-revs`;
+  4. přepnout `lintStrictDefault = true`, aktualizovat baseline detektu (`detektBaseline`);
+  5. autor přidá kontroly `lint` a `pr-title` mezi povinné v rulesetu `main` (`14`, kap. 3 a 5).
+- **Zprávy commitů:** hook `tools/git-hooks/commit-msg` kontroluje Conventional Commits (stejný regex jako workflow `pr-title`, pravidla v `CONTRIBUTING.md`). Aktivuje ho stejný `git config core.hooksPath tools/git-hooks`; po merge do `main` platí ve všech worktree klonu (sdílený `.git/config`).
+
 ## Ostatní
 
 - Git: `brew install git` nebo Command Line Tools.
