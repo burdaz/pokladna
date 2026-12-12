@@ -18,7 +18,7 @@ Postup po fázích. Fáze se nepřeskakují: další stavíme až na ověřeném
 - [x] `PlaygroundIT` z Macu: ostrý mód → POK `-ff`, opakování → POK, ověřovací mód → chyba 0 (11. 12. 2026 23:56: oba pokusy POK `…-ff`, opakování s novým UUID a `prvni_zaslani=false` dostalo nový POK; ověřovací mód `OverenoOk`; odezva 290 / 43 / 31 ms. Assertem test hlídá jen `-ff` a `test` u 1. pokusu, zbytek je z výpisu)
 - [x] `:androidApp:assembleDebug` + Xcode build, CI zelené (12. 12. 2026, PR #3 `fix/platformy`: náhrada `Bluetooth.availability`, Kable 0.46.0, FileKit 0.15.0, bez `x86_64` pro simulátor; CI `jvm-android` i `ios` zelené)
 - [ ] Ověřovací prototypy S1–S5 z `09` na **Androidu**: import `.p12`, golden podpis, playground, BLE tisk
-- [ ] Totéž na **iPhonu**
+- [ ] Totéž na **iPhonu**, se S4 i S9 (HTTP/1.1 z Darwin, O3)
 - [ ] Výsledky zapsat do `09` a `10` (tabulka tiskáren)
 
 **Brána:** pokud S1/S2 (legacy `.p12`) nebo S5 (BLE tisk z iPhonu) selže, nejdřív vyřešit, až pak fáze 2. Výjimka: PR 1, 2, 2b a 3a–3c (R21, R26 B, viz výše).
@@ -27,7 +27,7 @@ Postup po fázích. Fáze se nepřeskakují: další stavíme až na ověřeném
 
 Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je je zavést:
 
-- [ ] Modul `core` (KMP, bez Compose) + SQLDelight 2.4.x (drivery `android-driver` / `native-driver`, JVM driver pro testy), pragmy se zpětným čtením, `db_info`, CI `:core:jvmTest` + `:core:iosSimulatorArm64Test` – PR 1 `feat/core-modul` (`16` kap. 2, 3)
+- [ ] Modul `core` (KMP, bez Compose) + SQLDelight 2.4.x (drivery `android-driver` / `native-driver`, JVM driver pro testy), pragmy se zpětným čtením, `db_info`, CI `:core:jvmTest` + `:core:iosSimulatorArm64Test` – PR 1 `feat/core-modul` (`16` kap. 2, 3); na telefonu s Androidem 12 ověřit `09` S7 (pragmy, dialekt)
 - [ ] Jádro schématu v1 a otevření DB podle `16`: tabulky, triggery, `1.db`, `verifyMigrations` v CI, test `sqlite_master`, grep „žádné OR REPLACE“, testy invariantů – PR 2 `feat/core-schema-jadro` (`16` kap. 4)
 - [ ] Otevření DB: dostupnost, poškození (odložit, nikdy nemazat), `quick_check`, migrace se snímkem, `Chybi`, detekce klonu a restartu řady proti fake trezoru, obnova po pádu – PR 2b `feat/core-otevreni` (`16` kap. 3.5, 6.6.1)
 - [ ] Změny `eet` E1–E6 (výjimka R26 B): PR 3a `fix/eet-odpoved` (E1–E4 parser), 3b `refactor/eet-odesilani` (E5 `priprav`/`odesli` + úprava diagnostického spiku v `shared`), 3c `fix/eet-transport` (E6) (`16` kap. 10)
@@ -48,7 +48,8 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [ ] Tržba: vznik, uložení `<v4:Data>` (neměnné), storno jako záporná tržba s vazbou
 - [ ] Fronta EET – stavový automat z `16` kap. 5 (zjednodušeně `01` kap. 6): první pokus, opakování (nové UUID, `prvni_zaslani=false`), klasifikace chyb, blokace, backoff, lhůta 48 h (upozornění od 24 h, posílat i po 48 h), `StavFronty` – PR 6 `feat/core-fronta`
 - [ ] Práce na pozadí: Android WorkManager + síťový callback; iOS při spuštění, v popředí a oportunisticky BGTaskScheduler; skutečný `ZarizeniTrezor` (Keychain / AndroidKeyStore), iOS ochrana souborů, sonda dostupnosti – PR 7 `feat/shared-pozadi`
-- [ ] Ochrana dat v aplikaci (`16` kap. 14): Android `dataExtractionRules` (vše vyloučit v `cloud-backup` i `device-transfer`), `networkSecurityConfig` bez cleartext, `allowBackup=false`; iOS ATS bez výjimek, bez sdílení souborů, DB v Application Support s `isExcludedFromBackup` a `CompleteUntilFirstUserAuthentication` – s PR 7
+- [ ] Ochrana dat v aplikaci (`16` kap. 14): Android `dataExtractionRules` (vše vyloučit v `cloud-backup` i `device-transfer`), `networkSecurityConfig` bez cleartext a jen systémové CA, `allowBackup=false`, aplikace není direct-boot aware; iOS ATS bez výjimek, bez `UIFileSharingEnabled`/`LSSupportsOpeningDocumentsInPlace`, DB v Application Support s `isExcludedFromBackup` a `CompleteUntilFirstUserAuthentication` pro `.db`, `-wal`, `-shm` i adresář; totéž pro snímky (`…pred-migraci-*`, `…poskozena-*`, `…pred-obnovou-*`) a příznak poškození – s PR 7
+- [ ] Ověřit tvrzení `PRIVACY.md` (vyloučení DB ze záloh a přenosu) proti implementaci a na zařízení (Android cloud i přenos zařízení, iOS) – s PR 7
 - [ ] Hlídání času zařízení proti `dat_prij` – PR 8 `feat/core-cas`
 
 ## Fáze 4 – MVP (podle `06`, kap. 4.1 a 5)
@@ -65,7 +66,7 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [ ] Schéma v1 doplnit o `predvolba`, `vydana_uctenka`, `uzaverka` (v1 zatím nezmrazená, R12; `16` kap. 4.4)
 - [ ] Roční připomenutí exportu, ruční mazání jen potvrzených tržeb z let před aktuálním, po exportu a potvrzení v UI
 - [ ] Export CSV (UTF-8 BOM, `;`, neutralizace vzorců `=`, `+`, `-`, `@`), záloha a obnova (nešifrovaná s rozšířeným upozorněním, verzovaný formát, bez klíče; obnova jako nedůvěryhodný vstup podle `16` kap. 6.6.2)
-- [ ] Nastavení: mezní doba odezvy, tiskárna, texty účtenky, PIN, prostředí
+- [ ] Nastavení: mezní doba odezvy, tiskárna, texty účtenky, PIN, skrytý vývojářský režim (R22; prostředí určuje build)
 
 ## Fáze 5 – Zabezpečení a odolnost
 
@@ -78,7 +79,8 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 
 ## Fáze 6 – Pilot a provoz
 
-- [ ] DIS+: oznámit evidenční jednotku, vygenerovat produkční certifikát (platí 366 dní – až teď)
+- [ ] DIS+: oznámit evidenční jednotku, vygenerovat produkční certifikát (platí 366 dní – až teď); ověřit `09` S6 (OID a řetězec produkčního `.p12`, O8)
+- [ ] Náprava odmítnuté tržby 2/3/6/7 (R17): odpověď FS na dotaz 2 (`16` kap. 15), nebo rozhodnutí autora o variantě (a)/(b) – před ostrým provozem
 - [ ] Produkce v **ověřovacím módu** z telefonu (nic se neeviduje)
 - [ ] Zkušební den na stánku, kontrola výpisu tržeb v DIS+ proti exportu z aplikace
 - [ ] Ostrý provoz

@@ -27,7 +27,7 @@ Stav 12. 12. 2026. **Rejstřík, ne zdroj pravdy.** Každý bod odkazuje na kapi
 - Klíč pro podpis i se zamčeným telefonem: iOS Keychain `AfterFirstUnlockThisDeviceOnly`, Android nikdy `setUnlockedDeviceRequired` ani `setUserAuthenticationRequired` → `16` kap. 5.10, `08` Omezení iOS bod 3
 
 ## 4. Fronta a opakování
-- Při každé tržbě **vždy okamžitý první pokus** (`prvni_zaslani=true`, § 16) → `04` kap. 3.3; i při zdánlivě nedostupné síti → `04` kap. 6.1 bod 1, `03` kap. 3.3. Výjimka [naše]: při aktivní blokaci tržba vznikne, první pokus se neprovede a UI výrazně varuje → `16` kap. 5.3
+- Při každé tržbě **vždy okamžitý první pokus** (`prvni_zaslani=true`, § 16) → `04` kap. 3.3; i při zdánlivě nedostupné síti → `04` kap. 6.1 bod 1, `03` kap. 3.3. Výjimka [naše]: při aktivní blokaci tržba vznikne, první pokus se neprovede a UI výrazně varuje → `16` kap. 5.3. **Právní riziko:** bez pokusu nevzniká překročení mezní doby (§ 19), nepoužije se § 20 (48 h) a tržba není evidovaná včas → `04` kap. 3.5, kap. 6.1 bod 1
 - `prvni_zaslani=true`, dokud žádný pokus neopustil zařízení (po lokální chybě podpisu nebo sestavení opět `true`, R24) → `16` kap. 5.4, kap. 15 dotaz 7
 - Mezní doba odezvy **≥ 2 s**, nastavuje poplatník (§ 19) → `04` kap. 3.5, `03` kap. 3.1
 - Po překročení doslat **bezodkladně po pominutí příčiny, nejpozději do 48 h** od tržby; **posílat i po 48 h** (§ 20) → `04` kap. 3.5, `03` kap. 3.3, `00` bod 4
@@ -43,8 +43,8 @@ Stav 12. 12. 2026. **Rejstřík, ne zdroj pravdy.** Každý bod odkazuje na kapi
 ## 5. Klasifikace odpovědí
 - POK 39 znaků (`UUIDv4-XX`); uložit POK, `dat_prij`, varování, `X-Global-Transaction-Id` → `01` kap. 5.1
 - **−1 a 8** (a rezervované −2…−999) → dočasné, opakovat později, nezahlcovat → `01` kap. 5.2, `03` kap. 3.2–3.3
-- **SOAP Fault `Server`/`Receiver`** → dočasné (jako −1); **`Client`/`Sender` a nerozpoznaný** → odmítnuto (R20) → `01` kap. 5.2, kap. 6, `16` kap. 5.2
-- **2, 3, 6, 7** → `ODMITNUTA`, vyžaduje zásah; opakování stejných dat nepomůže → `01` kap. 5.2, kap. 6, `03` kap. 3.3 bod 6. Jiný (rezervovaný, neznámý) kladný kód → odmítnuto [naše] → `01` kap. 5.2. Zpět do fronty jen ručně se stejnými Daty; náprava po odpovědi FS: (a) stejné `porad_cis` s opravenými Daty, nebo (b) nová tržba s novým `porad_cis` a lokální vazbou (R17) → `16` kap. 15 dotaz 2. Kód 6 = blokace `EIC`; 2× po sobě stejný kód = blokace `SYSTEMOVA` → `16` kap. 5.3
+- **SOAP Fault `Server`/`Receiver`** → dočasné (jako −1); **`Client`/`Sender` a nerozpoznaný** → odmítnuto (R20); SOAP 1.1 `faultcode` porovnávat podle lokální části před první tečkou (`Server.Busy` = `Server`) → `01` kap. 5.2, kap. 6, `16` kap. 5.2
+- **2, 3, 6, 7** → `ODMITNUTA`, vyžaduje zásah; opakování stejných dat nepomůže → `01` kap. 5.2, kap. 6, `03` kap. 3.3 bod 6. Jiný (rezervovaný, neznámý) kladný kód → odmítnuto [naše] → `01` kap. 5.2. Zpět do fronty jen ručně se stejnými Daty; náprava po odpovědi FS: (a) stejné `porad_cis` s opravenými Daty, nebo (b) nová tržba s novým `porad_cis` a lokální vazbou (R17) → `16` kap. 15 dotaz 2. **Riziko:** odmítnutá tržba není zaevidovaná, nemá ochranu 48 h, hrozí § 24; kódy 3 a 6 se stejnými Daty neprojdou → `04` kap. 7 bod 9. Kód 6 = blokace `EIC`; 2× po sobě stejný kód 2, 3, 7 nebo Fault `Client` = blokace `SYSTEMOVA` → `16` kap. 5.3
 - **4** → tržba zůstává `CEKA`, odesílání blokované do změny certifikátu nebo zásahu; po změně se odešle automaticky (R17) → `01` kap. 6, `16` kap. 5.2–5.3
 - U kódu 2 (a při podezření na útok) může server místo chybové zprávy vrátit SOAP Fault nebo neodpovědět vůbec (ROZH 3.5.4) → `01` kap. 5.2, `02` kap. 1.3
 - Timeout, síť, HTTP 5xx → zůstává ve frontě → `01` kap. 5.2, kap. 6

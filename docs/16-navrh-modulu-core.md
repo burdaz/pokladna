@@ -874,7 +874,7 @@ data class StavFronty(
 - **iOS:** Keychain `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`. **Android:** nikdy `setUnlockedDeviceRequired` ani `setUserAuthenticationRequired`.
 - **Kontrola prostředí při importu (N-4)**, primárně podle vydavatele:
   1. `.p12` obsahuje řetězec (pokladní → SubCA → root, `03` kap. 4.2). Ověří se, že issuer a AKI pokladního certifikátu odpovídají SubCA z řetězce a že **otisk rootu** (stabilnější) nebo SubCA je ze známé sady pro dané prostředí: produkce „EETv2 NCA Root CA RSA 09/2026“ / „SubCA RSA 10/2026“, playground „playground EETv2 NCA RootCA RSA 05/2026“ / „SubCA RSA 05/2026“ (`02` kap. 2.1). Otisky se zapíšou do kódu jako konstanty z veřejných souborů eet.gov.cz; soubory z `docs/zdroje` do gitu nepatří.
-  2. OID politiky je jen doplňkový znak: produkce `1.2.203.19122063.10.1.102.*`, playground `…10.2.102.*` (`02` ř. 100, 260; `03` uvádí `…10.4.102.*`).
+  2. OID politiky je jen doplňkový znak: produkce `1.2.203.19122063.10.1.102.*`, playground `…10.2.102.*` (`02` kap. 2.2, 4.3; seminář P s.45 uvádí `…10.4.102.*`, viz `03` kap. 4.2).
   3. **DB playgroundu** přijme jen certifikát se znaky playgroundu (root/SubCA, OID 10.2 nebo 10.4, CN vydavatele „playground …“).
   4. **Produkční DB** odmítne certifikát s jakýmkoli známým znakem testu. Neznámé OID u produkčního vydavatele vede na varování + výslovné potvrzení, ne odmítnutí, dokud se OID neověří na skutečném produkčním certifikátu (S-testy, kap. 15).
   5. Účel: chránit před omylem (záměna `.p12`), ne před útočníkem. Ten by řetězec dokázal napodobit, proto se nepočítá s plným ověřením podpisu řetězce.
@@ -1167,7 +1167,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 
 ## 14. Dopady na ostatní dokumenty (pro dokumentaristu, po schválení)
 
-**Stav 12. 12. 2026:** dokumenty (`CLAUDE.md`, `docs/00`–`17`, `PRIVACY.md`) promítnuty ve větvi `docs/core-kap14`. Poslední tři řádky (manifest, `Info.plist`, `P12Loader`) jsou kód: zařazeny do `12` fáze 3 (PR 4 a PR 7).
+**Stav 12. 12. 2026:** promítnuto do `CLAUDE.md`, `PRIVACY.md` a `docs/00`, `01`, `02`, `03`, `06`, `08`, `09`, `11`, `12`, `13`, `17`. Poslední tři řádky (manifest, `Info.plist`, `P12Loader`) jsou kód: zařazeny do `12` fáze 3 (PR 4 a PR 7).
 
 | Soubor | Co změnit |
 |---|---|

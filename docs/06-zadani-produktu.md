@@ -98,7 +98,7 @@ Jednoduchá, rychlá, open-source Android pokladna pro prodejce ve stánku. Umí
 - Neuskutečněný prodej (QR nezaplaceno) se neeviduje vůbec, viz 5.2.
 
 ### 5.5 Výpadek sítě
-- První pokus o odeslání proběhne vždy, i bez signálu, s mezní dobou odezvy (výchozí 3 s, minimum 2 s podle § 19 ZoET).
+- První pokus o odeslání proběhne vždy, i bez signálu, s mezní dobou odezvy (výchozí 3 s, minimum 2 s podle § 19 ZoET). **Výjimka:** při blokaci odesílání (např. prošlý certifikát, `16` kap. 5.3) tržba vznikne, ale první pokus se neprovede a aplikace výrazně varuje, že tržba není evidovaná včas (riziko podle ZoET, `04` kap. 3.5 a 6.1 bod 1).
 - Při neúspěchu jde tržba do fronty. Doslání se spustí **při obnovení konektivity** (Android: síťový callback + WorkManager; iOS: při běhu aplikace, při spuštění a oportunisticky BGTaskScheduler – iOS práci na pozadí nezaručuje) a dále s backoffem.
 - Indikátor stavu na hlavní obrazovce. Od 24 h bez POK výrazné upozornění, po 48 h kritické (odesílá se dál).
 - Pravidla opakování: data tržby se nemění; nové UUID, nový `dat_odesl`, `prvni_zaslani=false` (viz 01, kap. 6).
@@ -108,16 +108,15 @@ Jednoduchá, rychlá, open-source Android pokladna pro prodejce ve stánku. Umí
 - Připomínka „X tržeb čeká na odeslání“, pokud existují.
 
 ### 5.7 Nový telefon / ztráta telefonu
-- **Záloha:** ručně a volitelně automaticky po uzávěrce, jako soubor (nešifrovaný – rozhodnuto 11. 12. 2026) sdílený přes systém (Disk, e-mail, USB); aplikace upozorní, že obsahuje obchodní data. Obsahuje DB včetně fronty a číselných řad, **neobsahuje privátní klíč**.
-- **Záloha (upřesněno, `16` kap. 6.6.2, R23):** rozšířené upozornění, že soubor obsahuje EIČ (u fyzické osoby bez DIČ může jít o rodné číslo), IBAN, adresu a tržby; uložit jen přes systémový výběr umístění nebo sdílení. Heslo (AES-GCM) až ve v1.x.
+- **Záloha** (`16` kap. 6.6.2, R23): ručně jako soubor (nešifrovaný – rozhodnuto 11. 12. 2026), uložený jen přes systémový výběr umístění nebo sdílení (Disk, e-mail, USB). Rozšířené upozornění, že soubor obsahuje EIČ (u fyzické osoby obvykle s rodným číslem), IBAN, adresu a tržby. Obsahuje DB včetně fronty a číselných řad, **neobsahuje privátní klíč**. Heslo (AES-GCM) až ve v1.x. **Otevřené pro fázi 4:** automatická záloha po uzávěrce jen do umístění jednou zvoleného systémovým výběrem (trvalé oprávnění), nikdy do úložiště aplikace.
 - **Obnova:** import zálohy, znovu import `.p12` (nebo nový certifikát z DIS+, jejich počet není omezen). Obnova je nedůvěryhodný vstup: záloha se před převzetím kontroluje a nahrazovaná DB zůstane jako snímek. U staré zálohy aplikace varuje (s datem zálohy), u opakované obnovy téže zálohy výrazně. Produkční zálohu nelze obnovit do `debug` buildu (R25).
-- **Číslo zařízení po obnově (R9):** aplikace před prvním prodejem nabídne volbu „Toto je původní telefon“ (Z beze změny), nebo **nové Z**, které v aktuálním roce ještě nebylo použito. Číselná řada pak pokračuje (s novým Z) a dosílá se fronta. Totéž při zjištěném klonu nebo přeinstalaci (`16` kap. 6.6.1).
-- **Ztráta telefonu:** zneplatnit certifikát v DIS+ (Obslužný portál EET) a v novém telefonu použít nový.
+- **Číslo zařízení po obnově (R9):** aplikace před prvním prodejem nabídne volbu „Toto je původní telefon“ (Z beze změny), nebo **nové Z** (nepoužité v aktuálním roce, jiné než Z ze zálohy a z historie obnov, `16` kap. 6.6.1). S novým Z začíná nová řada (NNNNNNN od 1), přechod se eviduje v auditu, aby šla logická řada prokázat (`16` kap. 15 dotaz 3). Dosílá se fronta. Totéž při zjištěném klonu nebo přeinstalaci (`16` kap. 6.6.1).
+- **Ztráta telefonu:** oznámit správci daně bez zbytečného odkladu (§ 14 odst. 4 písm. b, `04` kap. 6.1 bod 7), zneplatnit certifikát v DIS+ (Obslužný portál EET) a v novém telefonu použít nový. Neodeslaná fronta je ztracená, pokud neexistuje záloha (kap. 15).
 
 ### 5.8 Onboarding
 1. Údaje prodávajícího pro účtenku: jméno, IČO, adresa / sídlo, provozovna, text „Neplátce DPH“.
 2. EIČ (DIČ) a číslo **evidenční jednotky** z DIS+ (MOJE daně). Kontrola formátu: poslední cifra 1–4.
-3. `id_pokl`: předvyplněno (např. `MOBIL1`), lze změnit.
+3. `id_pokl`: předvyplněno (např. `MOBIL1`), lze změnit. Otázka „Používali jste aplikaci dříve?“ (Android po přeinstalaci) a případně volba čísla zařízení Z (`16` kap. 3.5, 6.6.1).
 4. Import certifikátu `.p12` + heslo (8 znaků). Klíč se uloží do Android Keystore jako nevyexportovatelný. Zobrazí se platnost.
 5. Bankovní účet pro QR (IBAN nebo číslo účtu Air Bank) a volitelný text zprávy.
 6. **Test spojení** ověřovacím módem (očekává se chyba 0).
@@ -224,8 +223,8 @@ EJ 181 · pokladna MOBIL1
 
 | Entita | Klíčové atributy |
 |---|---|
-| `Prodejce` | jméno, IČO, adresa, text účtenky, EIČ |
-| `Pokladna` | `id_jednotky`, `id_pokl`, číslo zařízení, prostředí, mezní doba odezvy |
+| `Prodejce` | jméno, IČO, adresa, text účtenky, IBAN pro QR |
+| `Pokladna` | EIČ, `id_jednotky`, `id_pokl`, číslo zařízení, mezní doba odezvy (prostředí je v `DbInfo`) |
 | `Certifikat` | alias v Keystore, subject, vydavatel, OID politiky, platnost od–do, otisk (klíč nikdy) |
 | `Trzba` | id, `porad_cis`, `dat_trzby`, `celk_trzba`, způsob platby (lokálně), VS, serializovaná `Data` (neměnná), stav EET, POK, `dat_prij`, varování, odkaz na storno |
 | `Polozka` | trzba_id, název, množství, jednotková cena, (později `ext_product_id`, `ext_variant_id`, zdroj) |
@@ -264,7 +263,7 @@ Mapování na tabulky, DDL a fáze zavedení: `16` kap. 4. Každé prostředí m
 |---|---|---|
 | Android neotevře legacy `.p12` (RC2-40) | nelze importovat certifikát | prototyp jako první úkol; fallback Bouncy Castle pro parsování |
 | Chyba c14n nebo podpisu | chyba 4, žádný POK | golden testy proti vzorům FS, playground |
-| Ztráta telefonu s neodeslanou frontou | přestupek § 24 (až 500 000 Kč) | upozornění, automatická záloha po uzávěrce |
+| Ztráta telefonu s neodeslanou frontou | přestupek § 24 (až 500 000 Kč) | upozornění, záloha (kap. 5.7; automatická otevřená pro fázi 4) |
 | Špatný čas v telefonu | varování 4/5, sporné `dat_trzby` | síťový čas, kontrola proti `dat_prij` |
 | Nekompatibilní tiskárna | nelze tisknout | rastrový tisk, seznam ověřených modelů, PDF / displej jako záloha |
 | Změna rozhraní FS (4.x → 5) | nefunkční odesílání | sledovat eet.gov.cz (odběr notifikací pro vývojáře), verzovaný klient |
@@ -300,5 +299,5 @@ Zbývá:
 - [ ] Storno vytvoří zápornou tržbu, která se zaeviduje.
 - [ ] Uzávěrka sedí se součtem tržeb.
 - [ ] Export CSV se správně otevře v českém Excelu.
-- [ ] Záloha → obnova na jiném telefonu → pokračuje číselná řada (s novým Z) a doslání fronty.
+- [ ] Záloha → obnova na jiném telefonu → nová řada s novým Z (přechod v auditu) a doslání fronty.
 - [ ] Aplikace upozorní na tržby starší 24 h bez POK.

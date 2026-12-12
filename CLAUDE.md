@@ -33,14 +33,14 @@ Open-source pokladna pro stánkaře (**Android + iPhone**) s EET 2.0 (ČR, ostr�
 - Moduly `eet` · `core` (bez Compose, testy na JVM) · `shared` (Compose UI, ViewModely, tisk). MVVM (ViewModel + `StateFlow`, jen Compose, jedna Activity); DI ručně v `eet`/`core`, Koin jen v `shared`; Navigation Compose.
 - Texty jen v Compose resources (čeština); vlastní téma Material 3 (velká tlačítka, kontrast).
 - Logy Kermit lokálně, **žádná telemetrie**, nelogovat hesla, klíče, e-maily.
-- **`debug` = playground, `release` = produkce** (playground v release jen ve skrytém vývojářském režimu); tržba se nikdy neodešle do jiného prostředí, než ve kterém vznikla.
+- **`debug` = playground, `release` = produkce** (playground v release jen v dočasném skrytém vývojářském režimu: jen ověřovací zprávy, bez prodeje – R22); tržba se nikdy neodešle do jiného prostředí, než ve kterém vznikla.
 - ID `cz.ok3nko.pokladna` je konečné; vlastní podpisový keystore, nikdy do gitu.
 - ktlint + detekt v CI; SemVer 0.x, `versionCode = MAJOR*10000+MINOR*100+PATCH`.
 - Veřejné repo, chráněný `main` (PR + zelené CI), Renovate, Issues + milník pro každou fázi; SECURITY.md, CONTRIBUTING.md, PRIVACY.md v repu; upozornění na odpovědnost v README i v aplikaci.
 - Tržby bez omezení + roční export; záloha nešifrovaná (bez klíče), verzovaný formát.
 - Stack: Kotlin 2.4.10, Gradle 9.6.1, AGP 9.1.1, CMP 1.11.1, Ktor 3.5.1, Kable 0.46.0, FileKit 0.15.0 (`gradle/libs.versions.toml`).
 - V `eet/commonMain` žádné JVM API (`java.*`, `javax.*`, JVM-only funkce stdlib) ani BigDecimal; částky v haléřích (`Long`), čas v sekundách od epochy.
-- Klíč certifikátu jen v AndroidKeyStore / iOS Keychain `AfterFirstUnlockThisDeviceOnly` (Secure Enclave RSA neumí); DB bez SQLCipher; `allowBackup=false`.
+- Klíč certifikátu jen v AndroidKeyStore / iOS Keychain `AfterFirstUnlockThisDeviceOnly` (Secure Enclave RSA neumí); DB bez SQLCipher; `allowBackup=false` + `dataExtractionRules` vše vyloučit (cloud i přenos zařízení).
 - **Neplátce DPH** (žádné DPH v modelu); účtenka jen na žádost (zákon o ochraně spotřebitele § 16).
 - Číslo účtenky = `porad_cis` = VS v QR: 10 číslic `RRZNNNNNNN`, přidělí se při zobrazení QR. QR platba: tržba vzniká ručním „Zaplaceno“; ověření v bance v1 není (později Air Bank přes notifikace, jen Android).
 - Tisk **BLE + ESC/POS**, účtenka rastrem (diakritika); iPhone neumí SPP bez MFi; BLE paket výchozí 20 B (větší jen po ověření tiskárny). E-mail v1 = sdílení PDF.
@@ -50,7 +50,7 @@ Open-source pokladna pro stánkaře (**Android + iPhone**) s EET 2.0 (ČR, ostr�
 - Podepisuje se jen Body; žádný Timestamp ani WS-Addressing; zpráva nejvýš 12 kB.
 - `<v4:Data>` se serializuje jednou, uloží k tržbě a při opakování se **nemění**. Opakování = nové `uuid_zpravy`, nový `dat_odesl`, `prvni_zaslani=false`.
 - Mezní doba odezvy ≥ 2 s (§ 19 ZoET); doslat bezodkladně po obnovení spojení, nejpozději do 48 h, a pokračovat i po 48 h; upozornění na tržbu bez POK od 24 h (R7).
-- Chyby −1, 8 a SOAP Fault `Server`/`Receiver` → opakovat později; 2, 3, 6, 7 a Fault `Client`/`Sender` → odmítnuto, zásah (R20); kód 4 → tržba čeká, odesílání blokované do změny certifikátu (R17); varování nebrání přijetí.
+- Chyby −1, 8 a SOAP Fault `Server`/`Receiver` → opakovat později; 2, 3, 6, 7, jiný kladný kód a Fault `Client`/`Sender`/nerozpoznaný → odmítnuto, zásah (R20); kód 4 → tržba čeká, odesílání blokované do změny certifikátu nebo zásahu (R17); varování nebrání přijetí.
 - Podepisovat až při odeslání (certifikát platný v okamžiku zpracování na serveru).
 - Playground nepřijímá spojení z cloudových CI → integrační testy jen lokálně.
 
