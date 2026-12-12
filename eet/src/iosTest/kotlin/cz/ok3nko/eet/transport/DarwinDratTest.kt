@@ -1,0 +1,228 @@
+package cz.ok3nko.eet.transport
+
+import cz.ok3nko.eet.defaultHttpClient
+import cz.ok3nko.eet.xml.EetXml
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.Url
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFails
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
+
+/**
+ * Transport EET nad skutečným Darwin enginem (`defaultHttpClient()` z Platform.ios.kt) a lokálním
+ * POSIX serverem na 127.0.0.1 (doplněk T14–T15, docs/19 kap. 3.3–3.4, 7). Ověřuje na drátě
+ * `Content-Length` místo chunked, nenásledování 3xx, žádný druhý POST a zrušení tasku.
+ */
+class DarwinDratTest {
+
+    private val zprava = "<soap:Envelope>…podepsaná zpráva ěščř…</soap:Envelope>".encodeToByteArray()
+
+    private fun PosixServer.url() = Url("http://127.0.0.1:$port/eet/services/EETServiceSOAP/v4")
+
+    private fun odpoved(status: String, telo: String = "<a/>", vararg hlavicky: String) = buildString {
+        append("HTTP/1.1 $status\r\n")
+        hlavicky.forEach { append(it).append("\r\n") }
+        append("Content-Length: ${telo.encodeToByteArray().size}\r\n\r\n")
+        append(telo)
+    }
+
+    private fun <T> beh(blok: suspend () -> T): T = runBlocking { withContext(Dispatchers.Default) { blok() } }
+
+    /** Chvíli počká, zda server neuvidí další (opakovaný) požadavek. */
+    private fun pockej() = beh { delay(300) }
+
+    @Test
+    fun verzeJeNaIosNull() = beh {
+        val v = HttpClient(MockEngine { respond("<a/>") }) { eetZaklad() }
+            .posliSoapNa(Url("https://pg.trzbyeet.gov.cz/x"), zprava, MAX_TELO_BAJTU)
+        assertIs<SurovaOdpoved.Telo>(v)
+        assertNull(v.verze)
+    }
+
+    @Test
+    fun hlavickyNaDratuBezChunked() {
+        PosixServer { _, s -> s.posli(odpoved("200 OK", hlavicky = arrayOf("X-Global-Transaction-Id: ios-1"))) }.use { server ->
+            val v = defaultHttpClient().use { k -> beh { withTimeout(10.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } } }
+            assertEquals(SurovaOdpoved.Telo(200, "ios-1", null, "<a/>"), v)
+            val p = server.pozadavky.single()
+            assertEquals("POST /eet/services/EETServiceSOAP/v4 HTTP/1.1", p.radek)
+            assertEquals(EetXml.SOAP_ACTION, p.hlavicka("SOAPAction"))
+            assertEquals("text/xml; charset=utf-8", p.hlavicka("Content-Type"))
+            assertEquals(zprava.size.toString(), p.hlavicka("Content-Length"))
+            assertNull(p.hlavicka("Transfer-Encoding"))
+            assertNull(p.hlavicka("Cookie"))
+            assertNull(p.hlavicka("Authorization"))
+            assertTrue(zprava.contentEquals(p.telo))
+        }
+    }
+
+    private fun pocetPozadavku(status: String, vararg hlavicky: String): Pair<SurovaOdpoved, Int> =
+        PosixServer { _, s -> s.posli(odpoved(status, "<a/>", *hlavicky)) }.use { server ->
+            val v = defaultHttpClient().use { k -> beh { withTimeout(10.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } } }
+            pockej()
+            v to server.pozadavky.size
+        }
+
+    /**
+     * 503 + Retry-After: 0, 408, 401 bez výzvy a s `Bearer`, 407, 302 a 307: server vidí přesně 1 požadavek;
+     * 3xx bez čtení těla. 401 s výzvou `Basic`/`Digest`/`Negotiate` viz [znamaChyba401SVyzvouPosilaPostDvakrat].
+     */
+    @Test
+    fun followUpOdpovediSeNeopakuji() {
+        val pripady = listOf(
+            arrayOf("503 Service Unavailable", "Retry-After: 0"),
+            arrayOf("408 Request Timeout"),
+            arrayOf("401 Unauthorized"),
+            arrayOf("401 Unauthorized", "WWW-Authenticate: Bearer"),
+            arrayOf("407 Proxy Authentication Required", "Proxy-Authenticate: Basic realm=\"eet\""),
+            arrayOf("302 Found", "Location: /jinam"),
+            arrayOf("307 Temporary Redirect", "Location: /jinam"),
+        )
+        for (p in pripady) {
+            val status = p.first()
+            val (v, pocet) = pocetPozadavku(status, *p.drop(1).toTypedArray())
+            val kod = status.substringBefore(' ').toInt()
+            val text = if (kod in 300..399) "" else "<a/>"
+            assertEquals(SurovaOdpoved.Telo(kod, null, null, text), v, status)
+            assertEquals(1, pocet, status)
+        }
+    }
+
+    /**
+     * ZNÁMÁ CHYBA (nahlášeno, produkční kód 3c nezměněn): na 401 s výzvou `Basic`, `Digest` nebo `Negotiate`
+     * CFNetwork při `PerformDefaultHandling` (Ktor bez `handleChallenge`) pošle **stejný POST podruhé**
+     * (nové spojení, bez `Authorization`) a teprve pak vrátí 401. Nepomůže `URLCredentialStorage` ani
+     * `RejectProtectionSpace`; pomůže jen `CancelAuthenticationChallenge` pro jiné metody než ServerTrust.
+     * Test popisuje současný stav: po opravě selže a má se změnit na 1 požadavek (a přesunout do testu výše).
+     */
+    @Test
+    fun znamaChyba401SVyzvouPosilaPostDvakrat() {
+        for (vyzva in listOf("Basic realm=\"eet\"", "Digest realm=\"eet\", nonce=\"abc\"", "Negotiate")) {
+            val (v, pocet) = pocetPozadavku("401 Unauthorized", "WWW-Authenticate: $vyzva")
+            assertEquals(SurovaOdpoved.Telo(401, null, null, "<a/>"), v, vyzva)
+            assertEquals(2, pocet, "$vyzva: CFNetwork POST zopakoval? (po opravě má být 1)")
+        }
+    }
+
+    /** Server zavře spojení bez odpovědi: výjimka a 1 požadavek (CFNetwork POST na novém spojení neopakuje). */
+    @Test
+    fun zavreneSpojeniBezOdpovediSeNeopakuje() {
+        PosixServer { _, s -> s.zavri() }.use { server ->
+            defaultHttpClient().use { k ->
+                assertFails { beh { withTimeout(10.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } } }
+            }
+            pockej()
+            assertEquals(1, server.pozadavky.size, "spojení ${server.spojeni.value}")
+        }
+    }
+
+    /**
+     * S-test O9 (docs/19 kap. 7): NSURLSession spojení znovu používá; server zavře keep-alive spojení
+     * u druhého požadavku bez odpovědi. Zopakuje-li CFNetwork POST na novém spojení, server uvidí 3.
+     */
+    @Test
+    fun zastaraleSpojeniSeNeopakuje() {
+        PosixServer { _, s ->
+            if (s.cislo == 1) s.posli(odpoved("200 OK")) else s.zavri()
+        }.use { server ->
+            defaultHttpClient().use { k ->
+                beh {
+                    withTimeout(10.seconds) {
+                        assertIs<SurovaOdpoved.Telo>(k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU))
+                        assertFails { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) }
+                    }
+                }
+            }
+            pockej()
+            assertEquals(2, server.pozadavky.size, "spojení ${server.spojeni.value}")
+            assertEquals(1, server.spojeni.value, "druhý POST měl jít po znovu použitém spojení")
+        }
+    }
+
+    /** 70 KiB a ticho → PrilisVelke rychle; task se zruší a spojení zavře (Channel.UNLIMITED, F17). */
+    @Test
+    fun velkeTeloATichoSkonciRychle() {
+        val kus = ByteArray(70 * 1024) { 'x'.code.toByte() }
+        PosixServer { _, s ->
+            s.posli("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n${kus.size.toString(16)}\r\n")
+            s.posli(kus)
+            s.posli("\r\n")
+            s.cekejNaZavreni()
+        }.use { server ->
+            val mark = TimeSource.Monotonic.markNow()
+            val v = defaultHttpClient().use { k -> beh { withTimeout(10.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } } }
+            val trvani = mark.elapsedNow()
+            assertEquals(SurovaOdpoved.PrilisVelke(200, null, null), v)
+            assertTrue(trvani < 2.seconds, "trvání $trvani")
+            beh { withTimeout(3.seconds) { while (server.zavrenoKlientem.value == 0) delay(20) } }
+        }
+    }
+
+    /** Mezní doba (`withTimeoutOrNull` v 3b) zruší task a zavře spojení: před hlavičkami i uprostřed těla. */
+    @Test
+    fun mezniDobaZrusiTask() {
+        for (hlavicka in listOf(null, "HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n<a>část")) {
+            PosixServer { _, s ->
+                if (hlavicka != null) s.posli(hlavicka)
+                s.cekejNaZavreni()
+            }.use { server ->
+                val mark = TimeSource.Monotonic.markNow()
+                val v = defaultHttpClient().use { k ->
+                    beh { withTimeoutOrNull(1.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } }
+                }
+                assertNull(v, "$hlavicka")
+                assertTrue(mark.elapsedNow() < 3.seconds, "trvání ${mark.elapsedNow()}")
+                beh { withTimeout(3.seconds) { while (server.zavrenoKlientem.value == 0) delay(20) } }
+                pockej()
+                assertEquals(1, server.pozadavky.size)
+            }
+        }
+    }
+
+    /** Hranice limitu na Darwinu: chunked 65 536 → Telo, 65 537 → PrilisVelke. */
+    @Test
+    fun hraniceLimituChunked() {
+        for ((delka, vejdeSe) in listOf(MAX_TELO_BAJTU to true, MAX_TELO_BAJTU + 1 to false)) {
+            val telo = "<a>" + "x".repeat(delka - 7) + "</a>"
+            PosixServer { _, s ->
+                s.posli("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n${delka.toString(16)}\r\n$telo\r\n0\r\n\r\n")
+            }.use { server ->
+                val v = defaultHttpClient().use { k ->
+                    beh { withTimeout(10.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } }
+                }
+                if (vejdeSe) {
+                    assertIs<SurovaOdpoved.Telo>(v, "$delka")
+                    assertEquals(delka, v.text.length)
+                } else {
+                    assertEquals(SurovaOdpoved.PrilisVelke(200, null, null), v, "$delka")
+                }
+            }
+        }
+    }
+
+    /** Kontrola, že pomocný server funguje i pro odpověď po krátké pauze (citlivost testů ticha). */
+    @Test
+    fun odpovedPoPauzeProjde() {
+        PosixServer { _, s ->
+            runBlocking { delay(200.milliseconds) }
+            s.posli(odpoved("200 OK"))
+        }.use { server ->
+            val v = defaultHttpClient().use { k -> beh { withTimeoutOrNull(2.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } } }
+            assertEquals(SurovaOdpoved.Telo(200, null, null, "<a/>"), v)
+        }
+    }
+}
