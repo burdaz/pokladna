@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Pre-push hook projektu Stánková pokladna – technická hranice pro push (nastavení
+# Claude Code je jen první síto, dá se obejít). Aktivace v hlavní kopii absolutní cestou
+# (docs/14, kap. 2): git config core.hooksPath "$PWD/tools/git-hooks"
+#
+# Odmítne (exit 1):
+#  - push do main a do jakékoli větve mimo feat/ fix/ docs/ chore/ refactor/ test/ (i tagy);
+#  - mazání vzdálené větve;
+#  - non-fast-forward (force), i když vzdálený commit lokálně chybí;
+#  - odesílané commity se zakázanými soubory (stejný seznam jako pre-commit) nebo privátním klíčem.
+# Omezení: u nové větve se odesílané commity určují proti lokálním refs/remotes/origin/* –
+# hook jim věří (kdo je přepíše, zúží kontrolu); ruleset na GitHubu chrání main nezávisle.
+# Nouzový obchvat jen autor ručně mimo Claude Code: git push --no-verify (docs/14, kap. 2).
+set -euo pipefail
+
+. "$(dirname "$0")/zakazane-cesty.sh"
+
+vzor_vetve='^refs/heads/(feat|fix|docs|chore|refactor|test)/[A-Za-z0-9._/-]+$'
+fail=0
+chyba() {
+  echo "✖ $*" >&2
+  fail=1
+}
+cesty_z=$(mktemp)
+cesty_u=$(mktemp)
+trap 'rm -f "$cesty_z" "$cesty_u"' EXIT
+
+# stdin: <local_ref> <local_sha> <remote_ref> <remote_sha>, jeden řádek na ref
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ -z "${local_ref:-}" ] && continue
+
+  if [[ "$local_sha" =~ ^0+$ ]]; then
+    chyba "Mazání vzdálené větve je zakázané: $remote_ref"
+    continue
+  fi
+  if [ "$remote_ref" = refs/heads/main ]; then
+    chyba "Push do main je zakázaný – změny do main jen přes PR: $local_ref → $remote_ref"
+    continue
+  fi
+  if ! [[ "$remote_ref" =~ $vzor_vetve ]]; then
+    chyba "Cíl mimo povolené větve (feat|fix|docs|chore|refactor|test)/…: $remote_ref"
+    continue
+  fi
+
+  if [[ "$remote_sha" =~ ^0+$ ]]; then
+    # nová větev: commity, které ještě nejsou v žádné větvi origin
+    rozsah=("$local_sha" --not --remotes=origin)
+  else
+    if ! git cat-file -e "${remote_sha}^{commit}" 2>/dev/null; then
+      chyba "Vzdálený stav $remote_ref (${remote_sha:0:12}) lokálně chybí – nelze ověřit fast-forward; nejdřív git fetch"
+      continue
+    fi
+    if ! git merge-base --is-ancestor "$remote_sha" "$local_sha"; then
+      chyba "Push není fast-forward (přepis historie / force) – zakázáno: $remote_ref"
+      continue
+    fi
+    rozsah=("$remote_sha..$local_sha")
+  fi
+
+  # cesty oddělené NUL (-z): bez escapování diakritiky (core.quotePath); do souboru, aby chyba
+  # gitu ukončila skript (set -e) => push odmítnut (fail-closed)
+  git log -m -z --format= --name-only --diff-filter=ACMRT "${rozsah[@]}" > "$cesty_z"
+  sort -zu "$cesty_z" > "$cesty_u"
+  while IFS= read -r -d '' f; do
+    [ -z "$f" ] && continue
+    if ! duvod=$(zakazana_cesta "$f"); then
+      chyba "$duvod v odesílaných commitech: $f ($remote_ref)"
+    fi
+  done < "$cesty_u"
+
+  diff=$(git log -m -p --format= "${rozsah[@]}")
+  if obsahuje_privatni_klic <<< "$diff"; then
+    chyba "Odesílané commity obsahují privátní klíč (BEGIN … PRIVATE KEY): $remote_ref"
+  fi
+done
+
+if [ "$fail" -ne 0 ]; then
+  echo "Push zastaven (tools/git-hooks/pre-push). Povolený tvar: git push -u origin <feat|fix|docs|…>/<název>; viz CLAUDE.md, sekce Git." >&2
+  exit 1
+fi
+exit 0
