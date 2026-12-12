@@ -2,9 +2,7 @@ package cz.ok3nko.eet
 
 import cz.ok3nko.eet.crypto.P12Loader
 import cz.ok3nko.eet.vzory.FsVzory
-import cz.ok3nko.eet.xml.EetMessageBuilder
 import cz.ok3nko.eet.xml.EetXml
-import cz.ok3nko.eet.xml.MessageIds
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.security.Signature
@@ -12,7 +10,6 @@ import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.util.Base64
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
@@ -41,19 +38,14 @@ class SignatureJvmTest {
 
     @Test
     fun podpisTestovacimP12JeShodnySeVzorem() {
-        val pwFile = File(p12Dir, "password_pokladni_cert_playground.txt")
+        val pwFile = File(p12Dir, PodpisTestovacimP12.PASSWORD_FILE)
         if (!pwFile.exists()) {
             println("PŘESKOČENO: chybí $p12Dir (docs/zdroje není v gitu)")
             return
         }
         val password = pwFile.readText().trim()
-        FsVzory.ALL.forEach { v ->
-            val loaded = P12Loader.load(File(p12Dir, "CA_EET-Playground-${v.eic}.p12").readBytes(), password)
-            assertEquals(v.eic, loaded.eic)
-            val msg = EetMessageBuilder(loaded.signer)
-                .build(v.hlavicka, EetXml.dataElement(v.data), MessageIds(v.bodyId, "X509-T", "SIG-T", "KI-T", "STR-T"))
-            assertEquals(v.digestValue, msg.digestBase64)
-            assertTrue(msg.xml.contains("<ds:SignatureValue>${v.signatureValue}</ds:SignatureValue>"), v.eic)
+        PodpisTestovacimP12.overVsechnyVzory { v ->
+            P12Loader.load(File(p12Dir, PodpisTestovacimP12.p12FileName(v.eic)).readBytes(), password)
         }
     }
 }
