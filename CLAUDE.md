@@ -8,7 +8,7 @@ Open-source pokladna pro stánkaře (**Android + iPhone**) s EET 2.0 (ČR, ostr�
 - Rozhodnutí: aktivně se ptát, varianty + doporučená.
 
 ## Dokumenty (`docs/`)
-- `00` rozcestník a klíčová zjištění – **číst první**
+- `00` rozcestník a klíčová zjištění – **číst první** · `17` **tahák pravidel EET** (rejstřík s odkazy do `01`–`04`)
 - `01`–`05` rozhraní EET, certifikáty, metodika, zákon 180/2026 Sb., průzkum trhu · `07` historie (JVM prototyp)
 - `06` zadání (MVP, scénáře, datový model, rozhodnutí, otevřené otázky) · `08` ADR technologie (KMP, omezení iOS)
 - `09` ověřovací prototypy · `10` tiskárny (PT-210, GATT UUID, výsledky tisku)
@@ -44,7 +44,7 @@ Open-source pokladna pro stánkaře (**Android + iPhone**) s EET 2.0 (ČR, ostr�
 - Číslo účtenky = `porad_cis` = VS v QR: 10 číslic `RRZNNNNNNN`, přidělí se při zobrazení QR. QR platba: tržba vzniká ručním „Zaplaceno“; ověření v bance v1 není (později Air Bank přes notifikace, jen Android).
 - Tisk **BLE + ESC/POS**, účtenka rastrem (diakritika); iPhone neumí SPP bez MFi; BLE paket výchozí 20 B (větší jen po ověření tiskárny). E-mail v1 = sdílení PDF.
 
-## EET – pravidla, která kód musí dodržet
+## EET – pravidla, která kód musí dodržet (rejstřík: `docs/17`)
 - `<soap:Body>` a `<ds:SignedInfo>` **přímo v kanonickém tvaru exc-c14n** (`EetXml`); změna šablon musí projít `GoldenTest`, `SignatureJvmTest` a `verify_template.py`.
 - Podepisuje se jen Body; žádný Timestamp ani WS-Addressing; zpráva nejvýš 12 kB.
 - `<v4:Data>` se serializuje jednou, uloží k tržbě a při opakování se **nemění**. Opakování = nové `uuid_zpravy`, nový `dat_odesl`, `prvni_zaslani=false`.
