@@ -13,7 +13,7 @@ kotlin {
     iosSimulatorArm64()
     jvm()
 
-    androidLibrary {
+    android {
         namespace = "cz.ok3nko.eet"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
