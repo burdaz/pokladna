@@ -52,13 +52,32 @@ kotlin {
     }
 }
 
-// S2/S3 na iOS simulátoru (SignatureIosTest): testovací .p12 z CAEET_Playground_2026_v1 nejsou v gitu.
+// S2/S3 (SignatureJvmTest, SignatureIosTest): testovací .p12 z CAEET_Playground_2026_v1 nejsou v gitu.
+// Adresář existuje → cesta jde testům v EET_P12_DIR a všechny soubory jsou povinné (chybějící = selhání).
+// Adresář chybí (CI) → test s .p12 se vynechá filtrem a build vypíše lifecycle hlášku.
 // Simulátor vidí soubory Macu absolutní cestou; `xcrun simctl spawn` předá procesu testu jen proměnné
-// s prefixem SIMCTL_CHILD_ (bez prefixu). Nastavuje se jen, když adresář existuje – v CI se test přeskočí.
-val eetP12Dir = rootProject.layout.projectDirectory
+// s prefixem SIMCTL_CHILD_ (prefix odebere).
+val eetP12Dir: File = rootProject.layout.projectDirectory
     .dir("docs/zdroje/oficialni/rozbalene/CAEET_Playground_2026_v1").asFile
-tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest>().configureEach {
-    if (eetP12Dir.isDirectory) {
-        environment("SIMCTL_CHILD_EET_P12_DIR", eetP12Dir.absolutePath)
+val eetP12DirExists = eetP12Dir.isDirectory
+
+fun AbstractTestTask.eetP12(setEnv: (String) -> Unit) {
+    inputs.property("eetP12DirExists", eetP12DirExists)
+    if (eetP12DirExists) {
+        inputs.dir(eetP12Dir).optional().withPathSensitivity(PathSensitivity.RELATIVE)
+            .withPropertyName("eetP12Dir")
+        setEnv(eetP12Dir.absolutePath)
+    } else {
+        filter.excludeTestsMatching("*podpisTestovacimP12*")
+        val msg = "S2/S3 (podpis testovacími .p12) přeskočeny: chybí docs/zdroje/oficialni/rozbalene/" +
+            "CAEET_Playground_2026_v1"
+        doFirst { logger.quiet(msg) } // quiet: viditelné i s -q
     }
+}
+
+tasks.named<Test>("jvmTest") {
+    eetP12 { environment("EET_P12_DIR", it) }
+}
+tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest>().configureEach {
+    eetP12 { environment("SIMCTL_CHILD_EET_P12_DIR", it) }
 }

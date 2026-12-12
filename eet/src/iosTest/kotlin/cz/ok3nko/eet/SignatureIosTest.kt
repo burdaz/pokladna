@@ -39,9 +39,8 @@ import kotlin.test.fail
  *    (SecKeyVerifySignature, veřejný klíč ze vzoru),
  *  - S2/S3: import testovacích `.p12` přes SecPKCS12Import ([P12Loader]) a bajtová shoda podpisu se vzory FS.
  *
- * Adresář s `.p12` předává Gradle v proměnné [PodpisTestovacimP12.P12_DIR_ENV] (jen když existuje,
- * viz eet/build.gradle.kts). Bez ní (CI) se druhý test viditelně přeskočí; je-li nastavená
- * a soubor chybí nebo import selže, test selže.
+ * Adresář s `.p12` předává Gradle v proměnné [PodpisTestovacimP12.P12_DIR_ENV] (jen když existuje);
+ * bez adresáře Gradle test s `.p12` vynechá (viz eet/build.gradle.kts). Chybějící soubor = selhání.
  */
 class SignatureIosTest {
 
@@ -74,11 +73,7 @@ class SignatureIosTest {
 
     @Test
     fun podpisTestovacimP12JeShodnySeVzorem() {
-        val dir = getenv(PodpisTestovacimP12.P12_DIR_ENV)?.toKString()
-        if (dir.isNullOrEmpty()) {
-            println("PŘESKOČENO: není nastavena ${PodpisTestovacimP12.P12_DIR_ENV} (docs/zdroje není v gitu)")
-            return
-        }
+        val dir = PodpisTestovacimP12.adresar(getenv(PodpisTestovacimP12.P12_DIR_ENV)?.toKString())
         val password = readFile("$dir/${PodpisTestovacimP12.PASSWORD_FILE}").decodeToString().trim()
         PodpisTestovacimP12.overVsechnyVzory { v ->
             P12Loader.load(readFile("$dir/${PodpisTestovacimP12.p12FileName(v.eic)}"), password)

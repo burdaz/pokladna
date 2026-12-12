@@ -9,6 +9,7 @@ import cz.ok3nko.eet.xml.MessageIds
 import kotlin.io.encoding.Base64
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 /**
  * Sdílená kontrola podpisu testovacími `.p12` z CAEET_Playground_2026_v1 (S2/S3 v docs/09).
@@ -18,10 +19,18 @@ import kotlin.test.assertTrue
  */
 internal object PodpisTestovacimP12 {
 
-    /** Proměnná prostředí s absolutní cestou k adresáři s testovacími `.p12` (iOS simulátor). */
+    /**
+     * Proměnná prostředí s absolutní cestou k adresáři s testovacími `.p12`. Nastavuje ji Gradle
+     * (eet/build.gradle.kts), jen když adresář existuje; jinak test s `.p12` vůbec nespustí.
+     */
     const val P12_DIR_ENV = "EET_P12_DIR"
 
     const val PASSWORD_FILE = "password_pokladni_cert_playground.txt"
+
+    /** Hodnota [P12_DIR_ENV]; chybí-li, test selže (spouštět přes Gradle). */
+    fun adresar(hodnota: String?): String =
+        hodnota?.takeIf { it.isNotEmpty() }
+            ?: fail("Není nastavena $P12_DIR_ENV – spouštět přes Gradle (bez docs/zdroje ho Gradle vynechá)")
 
     /** Název souboru odpovídá EIČ v CN certifikátu. */
     fun p12FileName(eic: String): String = "CA_EET-Playground-$eic.p12"
