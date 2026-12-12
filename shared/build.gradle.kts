@@ -15,6 +15,8 @@ kotlin {
         iosArm64(),
         iosSimulatorArm64(),
     ).forEach { iosTarget ->
+        // R22: diagnostiku na iOS povoluje Platform.isDebugBinary → do release binárek nikdy
+        // "-g" ani debug build type; Archive v Xcode vždy v konfiguraci Release.
         iosTarget.binaries.framework {
             baseName = "Shared"
             isStatic = true

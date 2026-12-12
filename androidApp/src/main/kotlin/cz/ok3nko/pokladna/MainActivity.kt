@@ -23,6 +23,8 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) permissionRequest.launch(requiredPermissions)
         // Navigation Compose zpracuje intent Activity jako deep link (i explicitní extras
         // android-support-nav:*, exported Activity) → aplikace se vždy otevře na startovní trase.
+        // Platí i pro budoucí onNewIntent / singleTop: legitimní vstupy (notifikace, sdílení) číst
+        // a validovat explicitně PŘED tímto řádkem, nikdy je nepředávat do handleDeepLink.
         setIntent(Intent(Intent.ACTION_MAIN))
         setContent { App() }
     }

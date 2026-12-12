@@ -155,6 +155,20 @@ Změna šablon v `EetXml` musí projít `verify_template.py` (a `GoldenTest`, `S
   5. autor přidá kontroly `lint` a `pr-title` mezi povinné v rulesetu `main` (`14`, kap. 3 a 5).
 - **Zprávy commitů:** hook `tools/git-hooks/commit-msg` kontroluje Conventional Commits (stejný regex jako workflow `pr-title`, pravidla v `CONTRIBUTING.md`). Aktivuje ho stejný `git config core.hooksPath tools/git-hooks` (sdílený `.git/config`); relativní cesta se vyhodnocuje vůči kořeni worktree, takže platí jen ve worktree, jejichž větev už hook obsahuje (ostatní ho tiše přeskočí).
 
+### Modul `shared` (UI základ)
+
+```bash
+tools/claude/gradle.sh :shared:testAndroidHostTest :shared:iosSimulatorArm64Test --rerun   # commonTest na JVM hostu i iOS simulátoru
+tools/claude/gradle.sh :shared:linkDebugFrameworkIosSimulatorArm64                          # iOS framework
+tools/claude/gradle.sh :androidApp:dependencies --configuration debugRuntimeClasspath      # graf závislostí Androidu
+```
+
+- Bez `jvm()` targetu: testy `commonTest` běží v `androidHostTest` (`withHostTest {}`) a na iOS simulátoru; bez UI testů na hostu (vyžadovaly by Robolectric).
+- Compose resources: `shared/src/commonMain/composeResources/values/` = čeština (výchozí sada), třída `cz.ok3nko.pokladna.resources.Res` (internal). V `android {}` musí zůstat `androidResources { enable = true }`, jinak texty v APK chybí.
+- Koin startuje jednou za proces: Android `PokladnaApplication.onCreate` → `startPokladnaDi(app)`, iOS `iOSApp.init()` → `PokladnaDi_iosKt.startPokladnaDi()`. V testech jen `koinApplication {}`.
+- Na Androidu `koin-compose-viewmodel` tranzitivně táhne `koin-android` (+ appcompat, fragment-ktx, androidx lifecycle 2.10.x); na iOS je lifecycle 2.9.6. Přijato (12. 12. 2026), verze hlídá Renovate ve skupině Kotlin + CMP bez automerge.
+- Diagnostika (spike) je v navigaci jen v ladicím sestavení (Android `FLAG_DEBUGGABLE`, iOS `Platform.isDebugBinary`), v release trasa v grafu neexistuje (R22). Ruční ověření release: tlačítko chybí a `adb shell am start -n cz.ok3nko.pokladna/cz.ok3nko.pokladna.MainActivity --eia android-support-nav:controller:deepLinkIds 0,-749578250` zůstane na Domů.
+
 ## Ostatní
 
 - Git: `brew install git` nebo Command Line Tools.
