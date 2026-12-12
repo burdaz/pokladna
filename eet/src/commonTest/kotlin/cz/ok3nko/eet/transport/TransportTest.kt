@@ -125,8 +125,9 @@ class TransportTest {
             val trvani = mark.elapsedNow()
             assertIs<SurovaOdpoved.PrilisVelke>(vysledek)
             assertTrue(trvani < 5.seconds, "trvání $trvani") // bez limitu by čtení nikdy neskončilo
-            // Kanál Ktor bufferuje zápis do ~1 MiB, pak writer čeká; po zrušení skončí.
-            assertTrue(citac.zapsano <= 32L * MAX_TELO_BAJTU, "zapsáno ${citac.zapsano} B")
+            // Kanál Ktor bufferuje zápis do ~1 MiB, pak writer čeká; po zrušení skončí. Mezi koncem čtení
+            // a zrušením writer ještě chvíli zapisuje (na iOS simulátoru naměřeno 2,09 MiB), proto 64× limit.
+            assertTrue(citac.zapsano <= 64L * MAX_TELO_BAJTU, "zapsáno ${citac.zapsano} B")
         } finally {
             writer.job.cancel()
         }
