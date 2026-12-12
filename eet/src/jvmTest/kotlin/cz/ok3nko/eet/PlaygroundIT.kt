@@ -8,8 +8,12 @@ import cz.ok3nko.eet.model.TrzbaHlavicka
 import cz.ok3nko.eet.xml.EetXml
 import kotlinx.coroutines.runBlocking
 import java.io.File
+import kotlin.math.abs
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -50,15 +54,21 @@ class PlaygroundIT {
 
         val prvni = c.odeslat(TrzbaHlavicka.prvni(now), dataElement)
         println("1. pokus: $prvni")
-        val r = prvni.result
-        assertIs<EetResult.Prijato>(r)
+        val r = assertIs<EetResult.Prijato>(prvni.result)
         assertTrue(r.test)
-        assertTrue(r.pok.endsWith("-ff"), "POK z playgroundu končí -ff: ${r.pok}")
+        assertTrue(r.pok.endsWith("-ff", ignoreCase = true), "POK z playgroundu končí -ff: ${r.pok}")
+        assertEquals(prvni.uuidZpravy, r.uuidZpravy)
+        assertTrue(abs(r.datPrij - now) < 300, "dat_prij ${r.datPrij} vs. $now")
+        assertEquals(200, r.httpStatus)
+        assertNotNull(r.transactionId)
 
         // opakované zaslání téže tržby: nové UUID, prvni_zaslani=false, stejná Data
         val druhy = c.odeslat(TrzbaHlavicka.opakovani(epochSecondsNow()), dataElement)
         println("2. pokus: $druhy")
-        assertIs<EetResult.Prijato>(druhy.result)
+        val r2 = assertIs<EetResult.Prijato>(druhy.result)
+        assertNotEquals(prvni.uuidZpravy, druhy.uuidZpravy)
+        assertEquals(druhy.uuidZpravy, r2.uuidZpravy)
+        assertEquals(200, r2.httpStatus)
     }
 
     @Test
@@ -67,6 +77,8 @@ class PlaygroundIT {
         val now = epochSecondsNow()
         val p = c.odeslat(TrzbaHlavicka.prvni(now, overeni = true), data(now))
         println("ověřovací mód: $p")
-        assertIs<EetResult.OverenoOk>(p.result)
+        val r = assertIs<EetResult.OverenoOk>(p.result)
+        assertTrue(r.test)
+        assertEquals(200, r.httpStatus)
     }
 }

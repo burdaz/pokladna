@@ -1,5 +1,6 @@
 package cz.ok3nko.eet
 
+import cz.ok3nko.eet.api.DuvodNedoruceni
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.api.EetResult
 import cz.ok3nko.eet.crypto.EetSigner
@@ -45,9 +46,11 @@ class EetClientTest {
             seenBody = request.body.toByteArray().decodeToString()
             seenAction = request.headers["SOAPAction"]
             seenContentType = request.body.contentType?.toString()
+            val uuid = Regex("uuid_zpravy=\"([^\"]+)\"").find(seenBody)!!.groupValues[1]
             respond(
                 content = "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body>" +
-                    "<Odpoved xmlns=\"http://fs.gov.cz/eet/schema/v4\"><Hlavicka dat_prij=\"2027-01-09T04:25:29+01:00\"/>" +
+                    "<Odpoved xmlns=\"http://fs.gov.cz/eet/schema/v4\">" +
+                    "<Hlavicka uuid_zpravy=\"$uuid\" dat_prij=\"2027-01-09T04:25:29+01:00\"/>" +
                     "<Potvrzeni pok=\"b3a09b52-7c87-4014-a496-4c7a53cf9125-ff\" test=\"true\"/></Odpoved></s:Body></s:Envelope>",
                 status = HttpStatusCode.OK,
                 headers = headersOf("X-Global-Transaction-Id", "abc123"),
@@ -58,6 +61,9 @@ class EetClientTest {
         val pokus = withContext(Dispatchers.Default) { client.odeslat(TrzbaHlavicka.prvni(1_799_465_129), data) }
 
         val prijato = assertIs<EetResult.Prijato>(pokus.result)
+        assertEquals(pokus.uuidZpravy, prijato.uuidZpravy)
+        assertEquals(200, prijato.httpStatus)
+        assertEquals(1_799_465_129L, prijato.datPrij)
         assertEquals("abc123", prijato.transactionId)
         assertEquals(EetXml.SOAP_ACTION, seenAction)
         assertEquals("text/xml; charset=utf-8", seenContentType)
@@ -73,7 +79,10 @@ class EetClientTest {
             EetClient(EetEnvironment.PLAYGROUND, signer, HttpClient(engine))
                 .odeslat(TrzbaHlavicka.opakovani(1_799_465_200), data)
         }
-        assertIs<EetResult.Nedoruceno>(pokus.result)
+        val r = assertIs<EetResult.Nedoruceno>(pokus.result)
+        assertEquals(DuvodNedoruceni.SIT, r.duvod)
+        assertEquals(null, r.httpStatus)
+        assertTrue(r.popis.startsWith("RuntimeException"), r.popis)
         assertEquals(false, pokus.prvniZaslani)
     }
 }

@@ -6,32 +6,110 @@ enum class EetEnvironment(val endpoint: String) {
     PRODUKCE("https://trzbyeet.gov.cz/eet/services/EETServiceSOAP/v4"),
 }
 
-/** Výsledek jednoho pokusu o odeslání (docs/01, kap. 5 a 6). */
+/**
+ * Výsledek jednoho pokusu o odeslání (docs/01, kap. 5 a 6; docs/18, kap. 2).
+ *
+ * Parser kontroluje jen to, co nezávisí na prostředí a na odeslané zprávě (formát POK,
+ * `dat_prij`, kód chyby, strukturu). Shodu `uuid_zpravy`, `test` a `-ff` s prostředím
+ * a kód 0 u ostré zprávy kontroluje `core` (docs/18, kap. 4).
+ *
+ * Všechny texty jsou očištěné (řídicí a bidi znaky) a zkrácené (docs/18, kap. 3.6).
+ */
 sealed interface EetResult {
-    /** Potvrzení s POK; varování (propustné chyby) nebrání přijetí. */
+    /** HTTP status; null jen tehdy, když nepřišla žádná HTTP odpověď (timeout, síť). */
+    val httpStatus: Int?
+
+    /** X-Global-Transaction-Id, očištěné, jen tisknutelné ASCII, max. 64 znaků. */
+    val transactionId: String?
+
+    /** Potvrzení: POK odpovídá EetValidation.POK, `dat_prij` je platné a věrohodné. UUID ani `test` proti prostředí parser nekontroluje. */
     data class Prijato(
         val pok: String,
-        val datPrij: String?,
+        /** Surové `uuid_zpravy` z hlavičky (max. 64 znaků); porovná `core`. */
+        val uuidZpravy: String?,
+        /** `dat_prij` v sekundách od epochy, rok 2020–2099. */
+        val datPrij: Long,
+        /** Chybí = false. */
         val test: Boolean,
+        /** Nejvýš 10 (XSD maxOccurs). */
         val varovani: List<Varovani>,
-        val transactionId: String?,
+        /** Přišlo víc než 10 varování. */
+        val varovaniZkracena: Boolean,
+        override val httpStatus: Int,
+        override val transactionId: String?,
     ) : EetResult
 
-    /** Ověřovací mód: chyba 0 = zpráva by byla přijata. */
+    /** Chyba 0 (ověřovací mód). Zda byla zpráva ověřovací, rozhodne `core`. */
     data class OverenoOk(
         val test: Boolean,
+        val uuidZpravy: String?,
         val varovani: List<Varovani>,
-        val transactionId: String?,
+        val varovaniZkracena: Boolean,
+        override val httpStatus: Int,
+        override val transactionId: String?,
     ) : EetResult
 
-    /** Chyba −1, 8 (a rezervované záporné kódy): opakovat později. */
-    data class DocasnaChyba(val kod: Int, val text: String, val transactionId: String?) : EetResult
+    /** Chyba −1…−999 a 8: opakovat později. */
+    data class DocasnaChyba(
+        val kod: Int,
+        /** Max. 300 znaků. */
+        val text: String,
+        /** V Chybě volitelné (ROZH 3.5.3). */
+        val uuidZpravy: String?,
+        val test: Boolean,
+        override val httpStatus: Int,
+        override val transactionId: String?,
+    ) : EetResult
 
-    /** Kritická chyba (2, 3, 4, 6, 7, SOAP Fault): opakování stejných dat nepomůže. */
-    data class Odmitnuto(val kod: Int?, val text: String, val transactionId: String?) : EetResult
+    /** Chyba s kladným kódem kromě 8 (2, 3, 4, 6, 7, rezervované). Kód 4 rozliší `core` (R17). */
+    data class Odmitnuto(
+        val kod: Int,
+        val text: String,
+        val uuidZpravy: String?,
+        val test: Boolean,
+        override val httpStatus: Int,
+        override val transactionId: String?,
+    ) : EetResult
 
-    /** Timeout, výpadek sítě, HTTP chyba bez odpovědi EET: stav neznámý, tržba zůstává ve frontě. */
-    data class Nedoruceno(val reason: String) : EetResult
+    /** SOAP Fault. Druh určí parser podle R28, dočasnost a odmítnutí rozhodne `core` (R20). */
+    data class SoapFault(
+        val druh: DruhFaultu,
+        /** Surový, očištěný, max. 100 znaků; "" když chybí. */
+        val faultcode: String,
+        /** Očištěný, max. 300 znaků. */
+        val faultstring: String,
+        override val httpStatus: Int,
+        override val transactionId: String?,
+    ) : EetResult
+
+    /** Odpověď, která porušuje kontrakt, nebo selhání parseru. Tržba zůstává CEKA. */
+    data class NeplatnaOdpoved(
+        val duvod: DuvodNeplatnosti,
+        /** Max. 64 znaků, jen tisknutelné ASCII; pro audit. */
+        val surovyPok: String?,
+        val uuidZpravy: String?,
+        /** Technický popis bez obsahu těla, max. 200 znaků. */
+        val popis: String,
+        override val httpStatus: Int,
+        override val transactionId: String?,
+    ) : EetResult
+
+    /** Odpověď nelze přičíst službě EET: timeout, síť, 3xx, prázdné nebo příliš velké tělo, ne-XML či ne-SOAP. */
+    data class Nedoruceno(
+        val duvod: DuvodNedoruceni,
+        /** Max. 200 znaků. */
+        val popis: String,
+        override val httpStatus: Int?,
+        override val transactionId: String?,
+    ) : EetResult
 }
 
+/** Druh SOAP Faultu podle R28 (lokální část `faultcode` před první tečkou, rozlišuje velikost písmen). */
+enum class DruhFaultu { SERVER, CLIENT, NEROZPOZNANY }
+
+enum class DuvodNeplatnosti { POK_NEPLATNY, DAT_PRIJ_NEPLATNY, STRUKTURA }
+
+enum class DuvodNedoruceni { TIMEOUT, SIT, HTTP, REDIRECT, NENI_XML, TELO_PRILIS_VELKE }
+
+/** Varování (propustná chyba); neplatný `kod_varov` = 0, text max. 300 znaků. */
 data class Varovani(val kod: Int, val text: String)
