@@ -8,7 +8,7 @@ Stav 7. 12. 2026: **kód je napsaný, ale zatím nebyl zkompilován ani spuště
 |---|---|---|---|
 | S1 | Android 12+ otevře **legacy `.p12`** od CA EET (RC2-40/3DES) a klíč jde do AndroidKeyStore | `eet/src/androidMain/.../P12Loader.android.kt` | import OK, úložiště „AndroidKeyStore, hardware: ano/ne“ |
 | S2 | iOS `SecPKCS12Import` otevře legacy `.p12`, `SecKeyCreateSignature` podepíše PKCS#1 v1.5 SHA-256 | `eet/src/iosMain/.../P12Loader.ios.kt` | import OK |
-| S3 | Podpis na zařízení je **bajtově shodný** se vzorem FS | diagnostika, sekce 2 | „SHODA se vzorem FS“ |
+| S3 | Podpis na zařízení je **bajtově shodný** se vzorem FS | diagnostika, sekce 3 | „SHODA se vzorem FS“ |
 | S4 | Odeslání na **playground** z telefonu (Ktor OkHttp/Darwin, TLS) | diagnostika, sekce 3 | `Prijato`, POK končí `-ff`; ověřovací mód → `OverenoOk` |
 | S5 | **BLE tisk** ESC/POS z iPhonu i Androidu na levnou 58mm tiskárnu | `shared/.../printing/BlePrinter.kt` | vytiskne se test: text, CP852, rastr |
 
@@ -66,13 +66,19 @@ Testovací účtenka obsahuje:
 
 ### 4a. S2/S3 na iOS simulátoru (`SignatureIosTest`)
 
-Stav 12. 12. 2026: ✅ `./gradlew :eet:iosSimulatorArm64Test` (Xcode 27.2, simulátor iOS 27.2), `SignatureIosTest` 2/2.
+Stav 12. 12. 2026: ✅ `./gradlew :eet:iosSimulatorArm64Test` (Xcode 27.2, simulátor iOS 27.2). Test `podpisTestovacimP12JeShodnySeVzorem` vypsal „OVĚŘENO: SecPKCS12Import + SecKeyCreateSignature, 3 vzory FS bajtově shodné“ (`eet/build/test-results/iosSimulatorArm64Test/…SignatureIosTest.xml`).
 
 - `SecPKCS12Import` otevře všechny tři legacy `.p12` od CA EET (CZ00000019, CZ683555118, CZ8551015704) a EIČ z CN odpovídá názvu souboru (S2).
 - `SecKeyCreateSignature` podepíše kanonický SignedInfo každého vzoru FS **bajtově shodně** se `SignatureValue` vzoru, DigestValue sedí a certifikát = `BinarySecurityToken` vzoru (S3).
 - Podpisy vzorů se ověří veřejným klíčem ze vzoru (`SecKeyVerifySignature`) proti našemu SignedInfo.
-- Testovací `.p12` nejsou v gitu: Gradle předá cestu přes `SIMCTL_CHILD_EET_P12_DIR` jen tehdy, když `docs/zdroje/…/CAEET_Playground_2026_v1/` existuje. V CI se test přeskočí („PŘESKOČENO“).
-- Kontrola je společná s JVM testem (`commonTest/…/PodpisTestovacimP12.kt`).
+- Kontrola je společná s JVM testem (`commonTest/…/PodpisTestovacimP12.kt`), ten vypisuje „OVĚŘENO: JVM PKCS12 + SHA256withRSA, …“.
+
+Testovací `.p12` nejsou v gitu. Gradle (`eet/build.gradle.kts`) postupuje takto:
+
+- **adresář `docs/zdroje/oficialni/rozbalene/CAEET_Playground_2026_v1/` existuje:** předá jeho absolutní cestu v `EET_P12_DIR` (iOS přes `SIMCTL_CHILD_EET_P12_DIR`) a všechny soubory jsou povinné, chybějící soubor = selhání;
+- **adresář chybí (CI):** `jvmTest` i `iosSimulatorArm64Test` test s `.p12` vynechají (v reportu není) a v logu buildu je hláška „S2/S3 (podpis testovacími .p12) přeskočeny: chybí docs/zdroje/…“ (viditelná i s `-q`). Je-li úloha UP-TO-DATE nebo z cache, hláška se nevypíše.
+
+Výsledek se tedy ověřuje podle výpisu „OVĚŘENO …“ v XML reportu, ne podle počtu prošlých testů.
 
 Na **fyzickém iPhonu** zůstává potvrzení S2/S3 přes diagnostickou obrazovku (sekce 3), protože Security.framework se na zařízení může chovat jinak než v simulátoru.
 
