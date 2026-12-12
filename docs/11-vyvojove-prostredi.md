@@ -93,6 +93,7 @@ tools/ci/kontrola-sql.sh --samotest && tools/ci/kontrola-sql.sh   # kontrola SQL
 open iosApp/iosApp.xcodeproj                 # iOS: Team v Signing nebo TEAM_ID v iosApp/Configuration/Config.xcconfig
 ```
 
+- **Kontrola SQL** (`tools/ci/kontrola-sql.sh`): exit 0 = v pořádku, 1 = porušení, 2 = chyba (mimo git, nečitelný soubor, žádné soubory). V `.kt` odstraňuje jen komentáře (řetězce zachová, okraj `trimMargin` s `|` a SQL komentáře uvnitř řetězců odstraní). **Známé zbytkové riziko:** řetězcové šablony `${…}` s uvozovkami uvnitř (`"${f("x")} OR REPLACE"`) tokenizér nerozliší, stejně jako vlastní prefix `trimMargin` nebo SQL složené z proměnných; zakázané SQL proto psát jen jako souvislý literál.
 - **Playground jen lokálně.** Playground nepřijímá spojení z cloudových CI, `PlaygroundIT` se pouští jen z Macu v ČR. Bez `EET_PLAYGROUND=1` se testy přeskočí.
 
 ### Výstup buildů (Claude Code a agenti)

@@ -1,6 +1,6 @@
 # 16 – Návrh modulu `core`: datový model, fronta EET, číselná řada
 
-**Verze 3.2 – SCHVÁLENO autorem 12. 12. 2026** (rozhodnutí R1–R29, R26 varianta B; v3.1 = R27–R29 po review promítnutí kap. 14; v3.2 = poznatky z PR 1, kap. 0.0a; v3.3 = schéma v1 podle implementace PR 2, kap. 0.0b).
+**Verze 3.2 – SCHVÁLENO autorem 12. 12. 2026** (rozhodnutí R1–R29, R26 varianta B; v3.1 = R27–R29 po review promítnutí kap. 14; v3.2 = poznatky z PR 1, kap. 0.0a; v3.3 = schéma v1 podle implementace PR 2, kap. 0.0b; v3.4 = review `kontrolor-eet` PR 2, kap. 0.0b).
 
 **Verze 3**, 12. 12. 2026. Zapracovává druhé kolo review oponenta (K3, N1–N15) a bezpecaka (N-1 až N-4, D-a až D-g) nad verzí 2 (commit `ec81534`). Verze 1 = commit `3b421f8`.
 
@@ -12,7 +12,7 @@ Závazný rámec: `CLAUDE.md` (Rozhodnutí, EET – pravidla), `13` (body 3, 6, 
 
 ## 0. Změny
 
-### 0.0b Verze 3.3 oproti v3.2 (PR 2, 12. 12. 2026)
+### 0.0b Verze 3.3 a 3.4 oproti v3.2 (PR 2, 12. 12. 2026)
 
 Rozhodnutí autora k implementačnímu návrhu PR 2: Q1 a, Q2 A, Q3 A, Q4 A, Q5 (D2–D11 přijaty), Q6 ano, Q7 podle doporučení. R1–R29 se nemění.
 
@@ -24,6 +24,7 @@ Rozhodnutí autora k implementačnímu návrhu PR 2: Q1 a, Q2 A, Q3 A, Q4 A, Q5 
 - **Kap. 6.6.2:** obnova přehrává tržby a pokusy v pořadí `id` (D6).
 - **Kap. 8:** ověřené názvy úloh, negativní kontrola, pravidlo migrací (Q3 A: evidence jen `ADD COLUMN`), test upgradu hashuje všechny tabulky evidence.
 - **Kap. 9:** testy PR 2.
+- **v3.4 – review `kontrolor-eet` (rozhodnutí autora):** index `trzba_porad_cis` místo `UNIQUE` ve sloupci (kap. 4.6, náprava R17 bez přestavby); CHECK konzistence pokusu (`ODMITNUTO` = kladný kód kromě 8, nebo `FAULT_CLIENT` bez kódu; `DOCASNA_CHYBA` = −1…−999 nebo 8, nebo `FAULT_SERVER` bez kódu; `NEDORUCENO`/`LOKALNI_CHYBA`/`NEPLATNA_ODPOVED` jen důvod své skupiny; `PROBIHA`/`PRERUSENO`/`PRIJATO` bez důvodu); `pokus_odeslani.certifikat_id` NOT NULL (platnost certifikátu hlídá aplikace, PR 6); POK pokusu 39 znaků; `trzba_potvrzeni` ověřuje `test` a koncovku `-ff` podle prostředí `db_info` (`18` kap. 4); `pokladna.eic_popl` = CZ + číslice, `id_pokl` jen znaky string20 z XSD (`EetValidation`); CHECK shody `data_xml` se sloupci (kap. 4.6); kap. 5.2 a 5.3: `SESTAVENI` → `SYSTEMOVA` a relevantní pokus, `ZASTARALA` bez blokace (`20` kap. 4); kap. 13 O9 (K4) a O10 (storno bez vazby).
 
 ### 0.0a Verze 3.2 oproti v3.1 (PR 1, 12. 12. 2026)
 
@@ -318,7 +319,7 @@ API je dostupné až po posledním kroku (K3). Kroky:
 
 ### 4.3 DDL – jádro (fáze 2)
 
-**Upraveno v PR 2 (v3.3):** DDL odpovídá implementaci, zdrojem pravdy jsou soubory `.sq` v `core/src/commonMain/sqldelight/…/core/db/` (zde bez labelů a importů). Sloupce výčtů jsou v `.sq` zapsané jako `TEXT AS <Výčet>` (adaptéry `KodAdapter`, kap. 4.5); do `sqlite_master` se typ nepropisuje. Změny proti v3.2: invarianty D1–D12 a fail-closed stráže (kap. 0.0b), `duvod` z PR 3a (`DAT_PRIJ_NEPLATNY`, `STRUKTURA`, `docs/18`) a PR 3b (`SESTAVENI`, `ZASTARALA`, `docs/20`), `mezni_doba_ms BETWEEN 2000 AND 20000` (PR 3b).
+**Upraveno v PR 2 (v3.3):** DDL odpovídá implementaci, zdrojem pravdy jsou soubory `.sq` v `core/src/commonMain/sqldelight/…/core/db/` (zde bez labelů a importů). Sloupce výčtů jsou v `.sq` zapsané jako `TEXT AS <Výčet>` (adaptéry `KodAdapter`, kap. 4.5); do `sqlite_master` se typ nepropisuje. Změny proti v3.2: invarianty D1–D12 a fail-closed stráže (kap. 0.0b), `duvod` z PR 3a (`DAT_PRIJ_NEPLATNY`, `STRUKTURA`, `docs/18`) a PR 3b (`SESTAVENI`, `ZASTARALA`, `docs/20`), `mezni_doba_ms BETWEEN 2000 AND 20000` (PR 3b); po review `kontrolor-eet` (v3.4) index `trzba_porad_cis`, konzistence `stav` × `kod_chyby` × `duvod` pokusu, povinné `certifikat_id`, POK pokusu 39 znaků, potvrzení jen s `test` a koncovkou `-ff` podle prostředí, formát `eic_popl` a `id_pokl` a shoda `data_xml` se sloupci.
 
 - **sql-psi (SQLDelight 2.4.1) rozpozná `NEW`/`OLD` v triggerech jen malými písmeny** (`new.x`, `old.x`); velkými hlásí „No table found with name NEW“. SQLite je na velikost písmen necitlivé.
 - **Evidence se ve fázi 2 nemaže vůbec (D1, Q1 a):** stráže mazání evidence jsou bez `WHEN`, potomci (`polozka`, `pokus_odeslani`, `varovani`) jdou smazat jen kaskádou (D2). Tím je odmítnut i každý REPLACE (konfliktní klauzule maže kolidující řádek, `recursive_triggers=ON`).
@@ -372,11 +373,13 @@ CREATE TABLE prodejce (
   zmeneno INTEGER NOT NULL
 );
 
+-- eic_popl = CZ + 8–10 číslic, id_pokl = string20 z XSD [0-9a-zA-Z.,:;/#-_ ] (EetValidation).
 CREATE TABLE pokladna (
   id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
-  eic_popl TEXT NOT NULL CHECK (substr(eic_popl, 1, 2) = 'CZ' AND length(eic_popl) BETWEEN 10 AND 12),
+  eic_popl TEXT NOT NULL CHECK (substr(eic_popl, 1, 2) = 'CZ' AND length(eic_popl) BETWEEN 10 AND 12
+                                 AND substr(eic_popl, 3) NOT GLOB '*[^0-9]*'),
   id_jednotky INTEGER NOT NULL CHECK (id_jednotky BETWEEN 1 AND 999999999),
-  id_pokl TEXT NOT NULL CHECK (length(id_pokl) BETWEEN 1 AND 20),
+  id_pokl TEXT NOT NULL CHECK (length(id_pokl) BETWEEN 1 AND 20 AND id_pokl NOT GLOB '*[^0-9a-zA-Z.,:;/#_ -]*'),
   cislo_zarizeni INTEGER NOT NULL CHECK (cislo_zarizeni BETWEEN 0 AND 9),
   mezni_doba_ms INTEGER NOT NULL CHECK (mezni_doba_ms BETWEEN 2000 AND 20000),
   zmeneno INTEGER NOT NULL
@@ -567,13 +570,15 @@ BEGIN SELECT RAISE(ABORT, 'polozky aktivni rezervace nelze smazat'); END;
 ```sql
 -- Tržby (docs/16 kap. 4.3, 5). data_xml = <v4:Data> serializované jednou, autoritativní a neměnné
 -- (CLAUDE.md, EET – pravidla). Evidence: ve fázi 2 se nemaže (D1).
+-- CHECK shody data_xml se sloupci: atributy eic_popl, id_jednotky, id_pokl, porad_cis, celk_trzba
+-- (EetXml.dataAttributes, EetFormat.amount; povolené znaky se neescapují). dat_trzby kontroluje aplikace.
 -- Dotazy fronty (PR 6) musí mít podmínku částečného indexu ve WHERE literálem (S4): stav_eet = 'CEKA'.
 
 CREATE TABLE trzba (
   id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
   prostredi TEXT AS EetEnvironment NOT NULL CHECK (prostredi IN ('PLAYGROUND', 'PRODUKCE')),
   typ TEXT AS TypTrzby NOT NULL CHECK (typ IN ('PRODEJ', 'STORNO')),
-  porad_cis TEXT NOT NULL UNIQUE REFERENCES cislo_dokladu (porad_cis),
+  porad_cis TEXT NOT NULL REFERENCES cislo_dokladu (porad_cis),
   eic_popl TEXT NOT NULL,
   id_jednotky INTEGER NOT NULL,
   id_pokl TEXT NOT NULL,
@@ -595,8 +600,18 @@ CREATE TABLE trzba (
   ),
   CHECK ((stav_eet = 'POTVRZENA') = (pok IS NOT NULL)),
   CHECK (pok IS NULL OR length(pok) = 39),
-  CHECK ((pok IS NULL) = (dat_prij IS NULL))
+  CHECK ((pok IS NULL) = (dat_prij IS NULL)),
+  CHECK (instr(data_xml, ' eic_popl="' || eic_popl || '"') > 0),
+  CHECK (instr(data_xml, ' id_jednotky="' || id_jednotky || '"') > 0),
+  CHECK (instr(data_xml, ' id_pokl="' || id_pokl || '"') > 0),
+  CHECK (instr(data_xml, ' porad_cis="' || porad_cis || '"') > 0),
+  CHECK (instr(data_xml, ' celk_trzba="' || printf('%s%d.%02d', CASE WHEN celk_trzba < 0 THEN '-' ELSE '' END,
+                                                    abs(celk_trzba) / 100, abs(celk_trzba) % 100) || '"') > 0)
 );
+
+-- Jedno číslo = jedna tržba. Samostatný index místo UNIQUE ve sloupci: náprava R17 (a) ho může
+-- nahradit (DROP INDEX + nový) bez přestavby tabulky evidence (kap. 8).
+CREATE UNIQUE INDEX trzba_porad_cis ON trzba (porad_cis);
 
 CREATE INDEX trzba_fronta ON trzba (dat_trzby, id) WHERE stav_eet = 'CEKA';
 CREATE INDEX trzba_cas ON trzba (dat_trzby, id);
@@ -641,11 +656,15 @@ CREATE TRIGGER trzba_potvrzena_konecna BEFORE UPDATE OF stav_eet, pok, dat_prij 
 WHEN old.stav_eet IS 'POTVRZENA'
 BEGIN SELECT RAISE(ABORT, 'potvrzena trzba je konecna'); END;
 
--- D11: potvrdit jen z CEKA a jen s přijatým pokusem téže tržby se stejným POK a dat_prij
+-- D11: potvrdit jen z CEKA a jen s přijatým pokusem téže tržby se stejným POK a dat_prij;
+-- odpověď odpovídá prostředí DB (docs/18 kap. 4): PG test = 1 a POK končí -ff, produkce
+-- test ≠ 1 a POK nekončí -ff (bez ohledu na velikost písmen). Fail-closed bez db_info.
 CREATE TRIGGER trzba_potvrzeni BEFORE UPDATE OF stav_eet, pok, dat_prij ON trzba
 WHEN new.stav_eet IS 'POTVRZENA' AND (old.stav_eet IS NOT 'CEKA' OR NOT EXISTS (
-  SELECT 1 FROM pokus_odeslani p WHERE p.trzba_id = new.id AND p.stav = 'PRIJATO'
-     AND p.pok = new.pok AND p.dat_prij IS new.dat_prij))
+  SELECT 1 FROM pokus_odeslani p, db_info i WHERE i.id = 1 AND p.trzba_id = new.id AND p.stav = 'PRIJATO'
+     AND p.pok = new.pok AND p.dat_prij IS new.dat_prij
+     AND ((i.prostredi = 'PLAYGROUND' AND p.test IS 1 AND lower(substr(p.pok, -3)) = '-ff')
+       OR (i.prostredi = 'PRODUKCE' AND p.test IS NOT 1 AND lower(substr(p.pok, -3)) != '-ff'))))
 BEGIN SELECT RAISE(ABORT, 'potvrzeni bez prijateho pokusu'); END;
 
 -- D1: bez výjimky (roční mazání přidá fáze 4)
@@ -692,6 +711,10 @@ BEGIN SELECT RAISE(ABORT, 'polozku nelze smazat'); END;
 -- dat_odesl …) vzniká při zabrání (T4) a je neměnná; ukončený pokus je neměnný bez výjimek (K3, D-b).
 -- pri_blokaci (R27) = první pokus při aktivní blokaci. Evidence: mazat jen kaskádou (D2).
 -- Hodnoty duvod: PR 3a (STRUKTURA, DAT_PRIJ_NEPLATNY), PR 3b (SESTAVENI, ZASTARALA; docs/20).
+-- Konzistence stav × kod_chyby × duvod podle docs/16 kap. 5.2 a docs/18 kap. 4: ODMITNUTO = kladný kód
+-- kromě 8, nebo FAULT_CLIENT bez kódu; DOCASNA_CHYBA = −1…−999 nebo 8, nebo FAULT_SERVER bez kódu;
+-- NEDORUCENO, LOKALNI_CHYBA a NEPLATNA_ODPOVED jen s důvodem z vlastní skupiny; PROBIHA, PRERUSENO
+-- a PRIJATO bez důvodu. certifikat_id je povinné (pokus vzniká až s aktivním certifikátem).
 
 CREATE TABLE pokus_odeslani (
   id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
@@ -701,7 +724,7 @@ CREATE TABLE pokus_odeslani (
   dat_odesl INTEGER NOT NULL,
   spoustec TEXT AS Spoustec NOT NULL CHECK (spoustec IN ('PRODEJ', 'SIT', 'START', 'POPREDI', 'RUCNE', 'PLAN', 'POZADI', 'UZAVERKA')),
   pri_blokaci INTEGER NOT NULL DEFAULT 0 CHECK (pri_blokaci IN (0, 1)),
-  certifikat_id INTEGER REFERENCES certifikat (id),
+  certifikat_id INTEGER NOT NULL REFERENCES certifikat (id),
   stav TEXT AS StavPokusu NOT NULL CHECK (stav IN ('PROBIHA', 'PRIJATO', 'DOCASNA_CHYBA', 'NEDORUCENO',
                                      'NEPLATNA_ODPOVED', 'ODMITNUTO', 'PRERUSENO', 'LOKALNI_CHYBA')),
   duvod TEXT AS DuvodPokusu CHECK (duvod IN (
@@ -725,7 +748,21 @@ CREATE TABLE pokus_odeslani (
   CHECK ((stav = 'PROBIHA') = (ukonceno IS NULL)),
   CHECK ((stav = 'PRIJATO') = (pok IS NOT NULL)),
   CHECK (stav != 'PRIJATO' OR dat_prij IS NOT NULL),
-  CHECK (stav NOT IN ('LOKALNI_CHYBA', 'NEPLATNA_ODPOVED') OR duvod IS NOT NULL)
+  CHECK (pok IS NULL OR length(pok) = 39),
+  CHECK (stav NOT IN ('PROBIHA', 'PRERUSENO', 'PRIJATO') OR duvod IS NULL),
+  CHECK (stav != 'ODMITNUTO'
+         OR (coalesce(kod_chyby > 0 AND kod_chyby != 8, 0) AND duvod IS NULL)
+         OR (kod_chyby IS NULL AND duvod IS 'FAULT_CLIENT')),
+  CHECK (stav != 'DOCASNA_CHYBA'
+         OR (coalesce(kod_chyby BETWEEN -999 AND -1 OR kod_chyby = 8, 0) AND duvod IS NULL)
+         OR (kod_chyby IS NULL AND duvod IS 'FAULT_SERVER')),
+  CHECK (stav != 'NEDORUCENO'
+         OR coalesce(duvod IN ('TIMEOUT', 'SIT', 'HTTP', 'REDIRECT', 'NENI_XML', 'TELO_PRILIS_VELKE'), 0)),
+  CHECK (stav != 'LOKALNI_CHYBA'
+         OR coalesce(duvod IN ('KLIC_DOCASNE_NEDOSTUPNY', 'KLIC_CHYBI', 'PODPIS', 'VELIKOST', 'SESTAVENI', 'ZASTARALA'), 0)),
+  CHECK (stav != 'NEPLATNA_ODPOVED'
+         OR coalesce(duvod IN ('POK_NEPLATNY', 'DAT_PRIJ_NEPLATNY', 'STRUKTURA', 'UUID_NESOUHLASI', 'TEST_PRIZNAK',
+                               'OVERENI_V_OSTREM'), 0))
 );
 
 CREATE UNIQUE INDEX pokus_jeden_bezici ON pokus_odeslani (trzba_id) WHERE stav = 'PROBIHA';
@@ -843,6 +880,8 @@ WHERE stav_eet = 'CEKA' AND dalsi_pokus_po IS NOT NULL
 - **`data_xml` je autoritativní**: při odeslání se nikdy znovu neserializuje. Shodu se sloupci hlídá test, při obnově se kontroluje parsováním.
 - **Stav tržby je souhrn, detail je v pokusech.** `pok`/`dat_prij` na tržbě kryje trigger D-1.
 - **Storno** odkazuje na původní tržbu jen lokálně (`03` kap. 2.3).
+- **`data_xml` ↔ sloupce (v3.4):** CHECK hlídá atributy `eic_popl`, `id_jednotky`, `id_pokl`, `porad_cis` a `celk_trzba` (formát `EetFormat.amount`; povolené znaky polí se neescapují). `dat_trzby` (čas v `Europe/Prague`) CHECK neověřuje, hlídá ho aplikace a obnova (kap. 6.6.2).
+- **Jedno číslo = jedna tržba** přes samostatný index `trzba_porad_cis`, ne `UNIQUE` ve sloupci: náprava odmítnuté tržby podle R17 nebude potřebovat přestavbu tabulky evidence (kap. 8). Varianta (a) „stejné `porad_cis` s opravenými Daty“ nahradí index (`DROP INDEX` + např. částečný index nad nenahrazenými tržbami), varianta (b) „nová tržba s novým `porad_cis` a lokální vazbou“ přidá `ADD COLUMN nahrazuje_trzba_id INTEGER REFERENCES trzba (id)` a úpravu triggeru `trzba_storno` (storno nahrazené tržby). Rozhodne se po odpovědi FS (kap. 15).
 - **Neplatná odpověď** se ukládá s `duvod` a surovým POK (zkráceným) v `text`.
 
 ---
@@ -906,13 +945,15 @@ Předpokládá E1–E6. E1–E4 (typy výsledku a parser) jsou hotové v PR 3a, 
 | klíč dočasně nedostupný, **jen** iOS −25308 nebo Android `isTransientFailure` (API 33+) | bez pokusu, nebo `LOKALNI_CHYBA` / `KLIC_DOCASNE_NEDOSTUPNY` | `CEKA` | neblokuje; konec dávky, přeplánovat za 1 min. **Trvá-li i v popředí s odemčeným telefonem** (2 po sobě) → blokace `PODPIS` (D-f) |
 | klíč chybí, jiná chyba podpisu nebo AndroidKeyStore | `LOKALNI_CHYBA` / `KLIC_CHYBI`, `PODPIS` | `CEKA` | blokace `PODPIS` (s automatickým pokusem po 15 min, N14) |
 | zpráva > 12 kB | `LOKALNI_CHYBA` / `VELIKOST` | `CEKA` | blokace `SYSTEMOVA` |
+| chyba sestavení zprávy nebo nekanonická Data (`Priprava.Chyba`, `20` kap. 4.1) | `LOKALNI_CHYBA` / `SESTAVENI` | `CEKA` | blokace `SYSTEMOVA` (jako `VELIKOST`) |
+| připravená zpráva starší 60 s se neodešle (`20` kap. 4.2) | `LOKALNI_CHYBA` / `ZASTARALA` | `CEKA`, další pokus hned (nové UUID a `dat_odesl`, `prvni_zaslani` podle R24) | bez blokace, není relevantní pokus (N6) |
 | (bez pokusu) chybí aktivní certifikát nebo `platny_do ≤ ted + 10 min` | – | `CEKA` | blokace `CERT_NEPOUZITELNY` (bez výjimky, N15) |
 
 Varování nebrání přijetí.
 
 ### 5.3 Blokace
 
-Blokace se odvozují z DB, takže přežijí restart. **Relevantní pokus (N6)** = ukončený pokus s rozhodnou odpovědí serveru (`PRIJATO`, `ODMITNUTO`, `NEPLATNA_ODPOVED` s `duvod` `TEST_PRIZNAK`/`OVERENI_V_OSTREM`), nebo s trvalou lokální chybou (`LOKALNI_CHYBA` s `KLIC_CHYBI`, `PODPIS`, `VELIKOST`), novější než poslední `udalost(ZASAH_BLOKACE)`. `NEDORUCENO`, `DOCASNA_CHYBA`, `PRERUSENO` a nekritická `NEPLATNA_ODPOVED` blokace nezakládají ani neruší. `PRIJATO` blokace ruší. **Pokus s `pri_blokaci = 1` (R27) je relevantní jen se stavem `PRIJATO`**; jiný jeho výsledek blokaci nemění ani nenahrazuje (zapíše se jen `udalost(BLOKACE)` pro audit).
+Blokace se odvozují z DB, takže přežijí restart. **Relevantní pokus (N6)** = ukončený pokus s rozhodnou odpovědí serveru (`PRIJATO`, `ODMITNUTO`, `NEPLATNA_ODPOVED` s `duvod` `TEST_PRIZNAK`/`OVERENI_V_OSTREM`), nebo s trvalou lokální chybou (`LOKALNI_CHYBA` s `KLIC_CHYBI`, `PODPIS`, `VELIKOST`, `SESTAVENI`; `ZASTARALA` ani `KLIC_DOCASNE_NEDOSTUPNY` ne), novější než poslední `udalost(ZASAH_BLOKACE)`. `NEDORUCENO`, `DOCASNA_CHYBA`, `PRERUSENO` a nekritická `NEPLATNA_ODPOVED` blokace nezakládají ani neruší. `PRIJATO` blokace ruší. **Pokus s `pri_blokaci = 1` (R27) je relevantní jen se stavem `PRIJATO`**; jiný jeho výsledek blokaci nemění ani nenahrazuje (zapíše se jen `udalost(BLOKACE)` pro audit).
 
 | Blokace | Platí, když | Uvolní |
 |---|---|---|
@@ -920,7 +961,7 @@ Blokace se odvozují z DB, takže přežijí restart. **Relevantní pokus (N6)**
 | `CERTIFIKAT_ODMITNUT` | poslední relevantní = `ODMITNUTO` kód 4 s `certifikat_id` = aktivní | změna aktivního certifikátu nebo zásah |
 | `PODPIS` | poslední relevantní = `LOKALNI_CHYBA` (`KLIC_CHYBI`, `PODPIS`) s `certifikat_id` = aktivní; nebo 2 po sobě `KLIC_DOCASNE_NEDOSTUPNY` v popředí s odemčeným telefonem (D-f) | změna certifikátu, zásah, nebo **automaticky jeden pokus 15 min po posledním** (N14) |
 | `EIC` | poslední relevantní = `ODMITNUTO` kód 6 a `eic_popl` tržby = `pokladna.eic_popl` | změna EIČ nebo zásah |
-| `SYSTEMOVA` | poslední 2 relevantní `ODMITNUTO` se stejným kódem (2/3/7/`FAULT_CLIENT`), nebo `VELIKOST`; verze aplikace v `udalost(BLOKACE)` = aktuální | aktualizace aplikace nebo zásah |
+| `SYSTEMOVA` | poslední 2 relevantní `ODMITNUTO` se stejným kódem (2/3/7/`FAULT_CLIENT`), nebo `VELIKOST` či `SESTAVENI`; verze aplikace v `udalost(BLOKACE)` = aktuální | aktualizace aplikace nebo zásah |
 | `ODPOVED_PROSTREDI` | poslední relevantní = kritická `NEPLATNA_ODPOVED` | zásah nebo aktualizace |
 | `PROSTREDI_NEPOVOLENO` | prostředí DB není v `PolitikaProstredi` | – |
 
@@ -1259,7 +1300,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 |---|---|
 | Otevření DB | pragmy zpět, při neshodě chyba. **N-1:** zamčeno po prvním odemčení (trezor dostupný, soubory dostupné) → DB se otevře a dávka proběhne; před prvním odemčením (−25308, `EPERM`) → `NedostupnaDoOdemceni`, nic se nepřejmenuje ani nezaloží; obecná I/O chyba → `ChybaIo`, ne `Poskozena`/`Chybi`. **K-1:** poškozený soubor se nesmaže, jen odloží. **N-3:** poškození za běhu → příznak, zavření, `zdravi = POSKOZENA`, prodej i fronta stojí, přejmenování až při dalším otevření. Chybějící produkční DB → `Chybi`; novější schéma → odmítnuto; obnova po pádu dřív, než je API dostupné. |
 | Klon a restart | všechny řádky tabulky 6.6.1; `Nedostupny` → bez dialogu; „toto je původní telefon“ → Z beze změny + audit; selhání zápisu trezoru → situace se znovu nehlásí; porovnání podle `(rok, Z)`; výběr Z ignoruje starší roky, vylučuje Z ze zálohy a z historie obnov; opakovaná obnova téže zálohy → varování |
-| Schéma a triggery | CHECK, UNIQUE, FK; neměnnost Dat, položek (a `SET NULL` na jiném sloupci projde, N11), certifikátu, identity čísla, `rezervace_qr` (D-c), `db_info`; `INSERT OR REPLACE` a DELETE `db_info` selžou; tržba jen `CEKA` s číslem `POUZITO` a účelem; `JEN_OVERENI` bez tržeb; `POTVRZENA` bez pokusu `PRIJATO` selže; ukončený pokus nejde změnit; `udalost` append-only; ~~mazání jen starších roků~~ evidence se ve fázi 2 nemaže (D1); Z = 0 jen v PG. **PR 2 (commonTest: JVM, iOS, Android):** `SchemaSnimekTest` (zlatý seznam 63 objektů, žádná konfliktní klauzule ani komentář v DDL, triggery jen `BEFORE` a jen `SELECT RAISE(ABORT …)`, `integrity_check`, `foreign_key_check`, cíle FK = PK/UNIQUE); `VycetCheckTest` (kódy výčtů = literály CHECK, každý kód projde, cizí selže, `KodAdapter`); `KonfiguraceSchemaTest` (CHECK, mezní doba 1999/2000/20000/20001, Z podle prostředí i upsertem, bez `db_info` fail-closed); `CertifikatSchemaTest` (neměnnost 12 sloupců, `id`/`rowid`, jeden aktivní, alias podle prostředí D12); `CiselnaRadaSchemaTest` (rozsahy, řada neklesá, identita, `rada_z_prostredi`, formát `printf`, `poradi` ≤ 9 999 999, přechody, nemazat v každém stavu i roce); `RezervaceSchemaTest` (D3, D4); `TrzbaSchemaTest` (vznik, `JEN_OVERENI`, CHECK, neměnnost, potvrzení D11 vč. cizího pokusu, jiného POK, jiného `dat_prij` a z `ODMITNUTA`); `StornoSchemaTest`; `PolozkaSchemaTest` (N11 `ADD COLUMN` + `SET NULL`); `PokusSchemaTest` (`pokus_vznik`, `prvni_zaslani` po `LOKALNI_CHYBA`/`PRERUSENO`/`NEDORUCENO`, hlavička, ukončený pokus, varování); `UdalostSchemaTest`; `ZadneReplaceTest` (`INSERT OR REPLACE`, `REPLACE INTO`, `UPDATE OR REPLACE` i `SET rowid =` pro každý klíč včetně částečných indexů, u aktuálního i staršího roku; žádná tabulka evidence se nezmění); `KaskadyTest` (simulace fáze 4 bez `trzba_nemazat`: potomci jen kaskádou, prodej se stornem v jednom DELETE, storno přes rok blokuje smazání staršího roku). Pragmy: `ignore_check_constraints = 0` ve zpětném čtení. |
+| Schéma a triggery | CHECK, UNIQUE, FK; neměnnost Dat, položek (a `SET NULL` na jiném sloupci projde, N11), certifikátu, identity čísla, `rezervace_qr` (D-c), `db_info`; `INSERT OR REPLACE` a DELETE `db_info` selžou; tržba jen `CEKA` s číslem `POUZITO` a účelem; `JEN_OVERENI` bez tržeb; `POTVRZENA` bez pokusu `PRIJATO` selže; ukončený pokus nejde změnit; `udalost` append-only; ~~mazání jen starších roků~~ evidence se ve fázi 2 nemaže (D1); Z = 0 jen v PG. **PR 2 (commonTest: JVM, iOS, Android):** `SchemaSnimekTest` (zlatý seznam 64 objektů, žádná konfliktní klauzule ani komentář v DDL, triggery jen `BEFORE` a jen `SELECT RAISE(ABORT …)`, `integrity_check`, `foreign_key_check`, cíle FK = PK/UNIQUE); `VycetCheckTest` (kódy výčtů = literály CHECK, každý kód projde, cizí selže, `KodAdapter`); `KonfiguraceSchemaTest` (CHECK, mezní doba 1999/2000/20000/20001, Z podle prostředí i upsertem, bez `db_info` fail-closed); `CertifikatSchemaTest` (neměnnost 12 sloupců, `id`/`rowid`, jeden aktivní, alias podle prostředí D12); `CiselnaRadaSchemaTest` (rozsahy, řada neklesá, identita, `rada_z_prostredi`, formát `printf`, `poradi` ≤ 9 999 999, přechody, nemazat v každém stavu i roce); `RezervaceSchemaTest` (D3, D4); `TrzbaSchemaTest` (vznik, `JEN_OVERENI`, CHECK, neměnnost, potvrzení D11 vč. cizího pokusu, jiného POK, jiného `dat_prij` a z `ODMITNUTA`); `StornoSchemaTest`; `PolozkaSchemaTest` (N11 `ADD COLUMN` + `SET NULL`); `PokusSchemaTest` (`pokus_vznik`, `prvni_zaslani` po `LOKALNI_CHYBA`/`PRERUSENO`/`NEDORUCENO`, hlavička, ukončený pokus, varování); `UdalostSchemaTest`; `ZadneReplaceTest` (`INSERT OR REPLACE`, `REPLACE INTO`, `UPDATE OR REPLACE` i `SET rowid =` pro každý klíč včetně částečných indexů, u aktuálního i staršího roku; žádná tabulka evidence se nezmění); `KaskadyTest` (simulace fáze 4 bez `trzba_nemazat`: potomci jen kaskádou, prodej se stornem v jednom DELETE, storno přes rok blokuje smazání staršího roku). Pragmy: `ignore_check_constraints = 0` ve zpětném čtení. **v3.4 (kontrolor):** konzistence `stav` × `kod_chyby` × `duvod` (platné i neplatné kombinace každé skupiny), `certifikat_id` NOT NULL a FK, POK 39 znaků, potvrzení podle prostředí (`test` 1/NULL/0, `-ff`/`-FF`/jiná koncovka v PG i produkci, bez `db_info`), `trzba_porad_cis`, formát `eic_popl`/`id_pokl`, shoda `data_xml` (každý atribut zvlášť, haléře, záporné storno). |
 | Migrace | ověření migrací (`verifySqlDelightMigration`, negativní kontrola kap. 8); `Schema1DbJvmTest` (jen JVM: text SQL v `1.db` = čerstvá DB = zlatý seznam, žádná data, `freelist_count = 0`); upgrade ze vzorku (`sqlite_master`, počty a SHA-256 všech tabulek evidence); snímek |
 | Číselná řada | souvislost; přechod roku; **D-d:** hodiny před datem buildu nebo před poslední tržbou (víc než 5 min), rok > poslední `dat_prij` + 1 → `NeverohodnyCas`, žádné číslo; QR: `celkem − castHotove ≠ castka_qr` → chyba (N3), kombinovaná platba uloží správný rozpad; souběh 100 korutin |
 | Data | bajtově shodná Data u všech pokusů; UUID různé; `prvni_zaslani` po `LOKALNI_CHYBA` opět true |
@@ -1384,6 +1425,8 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 6. **O6** `06` kap. 6 má Z 1–9, playground ale používá Z = 0: **vyřešeno**, `06` upraveno 12. 12. 2026.
 7. **O7** `podpis_overen` ve v1 (návrh), nebo migrací s fází 5?
 8. **O8** OID politiky skutečného produkčního pokladního certifikátu: ověřit v S-testech a fázi 6 (DIS+), do té doby varování + potvrzení (N-4).
+9. **O9 (K4, review `kontrolor-eet` PR 2) – rozhodnout před zmrazením v1 (R12):** pokus `PRERUSENO` před skutečným odesláním (zrušení během podpisu, pád před `odesli`) se v `pokus_vznik` počítá jako první zaslání, další pokus má `prvni_zaslani = false`, i když nic neodešlo. Řešit v PR 6: sloupec `odeslani_zahajeno` (`ADD COLUMN`, `pokus_vznik` ho zohlední), nebo zvláštní hodnota `duvod` u `PRERUSENO`. Souvisí s dotazem FS č. 7 (kap. 15) a s `20` kap. 4.2.
+10. **O10 (review `kontrolor-eet` PR 2) – rozhodnout s ročním mazáním (N11), před zmrazením v1 (R12):** storno bez vazby na prodej v této DB (vratné obaly, prodej z jiného zařízení, prodej ze smazaného roku). Schéma dnes vyžaduje `puvodni_trzba_id` na prodej (CHECK, `trzba_storno`); varianta: `puvodni_trzba_id` nepovinné jen s výslovným důvodem a limitem z UI.
 
 ---
 
