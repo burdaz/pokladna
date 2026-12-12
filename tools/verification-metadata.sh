@@ -8,8 +8,8 @@
 #                používat zřídka); zbylé checksumy se porovnají s původním souborem
 #   další úlohy  (např. detekt/ktlint z jiné větve) se přidají k oběma krokům
 #
-# Kroky: 1) macOS: --write-verification-metadata sha256 nad úlohami obou jobů CI
-#        2) Linux amd64 v Dockeru nad čistou kopií `git ls-files` (bez bind mountů): úlohy jobu jvm-android
+# Kroky: 1) macOS: --write-verification-metadata sha256 nad úlohami všech jobů CI + lokální úlohy (ULOHY_LOKALNI)
+#        2) Linux amd64 v Dockeru nad čistou kopií `git ls-files` (bez bind mountů): úlohy jobů jvm-android a lint
 #        3) kontrola, že se žádný existující sha256 nezměnil/nezmizel a nepřibyl <also-trust>
 #        4) ověřovací běh strict bez zápisu
 # Nikdy nepoužívat `--dependency-verification lenient` ani ho nezapisovat do gradle.properties.
@@ -19,13 +19,18 @@ ROOT=$(pwd)
 VM=gradle/verification-metadata.xml
 
 # Udržovat shodně s .github/workflows/ci.yml (job jvm-android, job ios).
-ULOHY_JVM_ANDROID=(:eet:jvmTest :core:jvmTest :core:compileAndroidMain :core:compileAndroidDeviceTest :androidApp:assembleDebug)
+ULOHY_JVM_ANDROID=(:eet:jvmTest :core:jvmTest :core:compileAndroidMain :core:compileAndroidDeviceTest :androidApp:assembleDebug
+  :shared:testAndroidHostTest :core:verifySqlDelightMigration)
 # Poslední dvě úlohy pokrývají resolvování zdrojů (kotlin_resources.zip), které si vyžádá xcodebuild
 # přes :shared:embedAndSignAppleFrameworkForXcode (krok Xcode build v ci.yml); samotné linkDebugFramework… ho nezachytí.
 ULOHY_IOS=(:eet:iosSimulatorArm64Test :core:iosSimulatorArm64Test :shared:linkDebugFrameworkIosSimulatorArm64
+  :shared:iosSimulatorArm64Test
   :shared:iosArm64ResolveResourcesFromDependencies :shared:iosSimulatorArm64ResolveResourcesFromDependencies)
 # Job lint v ci.yml (ubuntu): ktlintCheck, detekt (JavaExec konfigurace detektCli/ktlintCli resolvují při exekuci).
 ULOHY_LINT=(ktlintCheck detekt)
+# Lokální úlohy mimo CI (docs/11): release build a Android lint stahují nástroje lintu (groovy, lint-*),
+# které úlohy CI neresolvují; bez nich by lokální build padal na verifikaci. Jen krok 1 a 4 (macOS).
+ULOHY_LOKALNI=(:androidApp:assembleRelease :androidApp:lintDebug :core:assembleAndroidDeviceTest)
 # Image nástroje generování připnutý na digest (tag 17-jdk, digest k 12. 12. 2026).
 # Obnovit ručně (docker buildx imagetools inspect eclipse-temurin:17-jdk); Renovate ho v .sh neaktualizuje.
 IMAGE='eclipse-temurin:17-jdk@sha256:1d0ac6d98a063ae0e3971141faa815077dbf7a76aff7759fd1123d7256307ca9'
@@ -45,7 +50,13 @@ TMP=$(mktemp -d)
 ZALOHA="$TMP/puvodni.xml"
 KONTEJNER=""
 cleanup() {
+  rc=$?
   [ -n "$KONTEJNER" ] && docker rm -f "$KONTEJNER" >/dev/null 2>&1 || true
+  # Při selhání vrátit původní soubor (jinak by po --prune nebo napůl dokončeném běhu zůstal neúplný).
+  if [ "$rc" != 0 ] && [ -f "$ZALOHA" ]; then
+    cp "$ZALOHA" "$VM"
+    echo "Selhání (exit $rc): $VM vrácen do původního stavu." >&2
+  fi
   rm -rf "$TMP"
 }
 trap cleanup EXIT
@@ -91,7 +102,7 @@ if [ "$PRUNE" = 1 ]; then
 fi
 
 echo "== Krok 1: macOS – generování checksumů"
-./gradlew --write-verification-metadata sha256 --console=plain "${ULOHY_JVM_ANDROID[@]}" "${ULOHY_IOS[@]}" "${ULOHY_LINT[@]}" ${DALSI[@]+"${DALSI[@]}"} --rerun-tasks
+./gradlew --write-verification-metadata sha256 --console=plain "${ULOHY_JVM_ANDROID[@]}" "${ULOHY_IOS[@]}" "${ULOHY_LINT[@]}" "${ULOHY_LOKALNI[@]}" ${DALSI[@]+"${DALSI[@]}"} --rerun-tasks
 
 if [ "$DOCKER" = 1 ]; then
   echo "== Krok 2: Linux amd64 v Dockeru (pod emulací trvá cca 20 minut, log jen při chybě)"
@@ -155,13 +166,13 @@ if ! grep -q '<verify-metadata>true</verify-metadata>' "$VM"; then
   CHYBY=1
 fi
 if [ "$CHYBY" = 1 ]; then
-  echo "Původní soubor je v $ZALOHA – po ukončení skriptu se smaže, proto ho vracím z git/zálohy:" >&2
+  echo "Vracím původní soubor." >&2
   cp "$ZALOHA" "$VM"
   exit 1
 fi
 
 echo "== Krok 4: ověřovací běh (strict, bez zápisu)"
-./gradlew --console=plain "${ULOHY_JVM_ANDROID[@]}" "${ULOHY_IOS[@]}" "${ULOHY_LINT[@]}" ${DALSI[@]+"${DALSI[@]}"}
+./gradlew --console=plain "${ULOHY_JVM_ANDROID[@]}" "${ULOHY_IOS[@]}" "${ULOHY_LINT[@]}" "${ULOHY_LOKALNI[@]}" ${DALSI[@]+"${DALSI[@]}"}
 
 echo "== Hotovo. Změny:"
 git diff --stat "$VM" || true
