@@ -55,7 +55,7 @@ Open-source pokladna pro stánkaře (**Android + iPhone**) s EET 2.0 (ČR, ostr�
 
 ## Příkazy (všechny a jednorázové nastavení: `docs/11`)
 ```bash
-./gradlew :eet:jvmTest --console=plain > build/g.log 2>&1; echo "exit=$?"; grep -E 'FAILED|BUILD (SUCCESSFUL|FAILED)|^e: |error:|tests completed|PŘESKOČ' build/g.log | tail -60
+mkdir -p build; ./gradlew :eet:jvmTest --console=plain > build/g.log 2>&1; echo "exit=$?"; grep -E 'FAILED|BUILD (SUCCESSFUL|FAILED)|^e: |error:|tests completed|PŘESKOČ' build/g.log | tail -60
 # totéž pro :eet:iosSimulatorArm64Test, :androidApp:assembleDebug
 EET_PLAYGROUND=1 ./gradlew :eet:jvmTest --tests '*PlaygroundIT*'     # reálný playground, jen z ČR
 python3 -m venv .venv && .venv/bin/pip install -r tools/eet-verify/requirements.txt   # chybí-li .venv (i ve worktree)
