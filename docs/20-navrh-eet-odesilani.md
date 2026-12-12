@@ -657,7 +657,7 @@ Postup (dohoda s řídicí session): po schválení `20` autorem je přidá PR 2
 
 ## 9. Otevřené otázky pro autora
 
-**Rozhodnuto 12. 12. 2026:** autor schválil všechna doporučení (tučně) O1–O13. O13 platí za předpokladu schválení brány B-2 v 3c (`19` O10).
+**Rozhodnuto 12. 12. 2026:** autor schválil všechna doporučení (tučně) O1–O13. Autor schválil i `19` v2 (brána B-2 ve 3 vrstvách, O1 „B-2“), rozhraní 3c z kap. 3.2 a 7.2 tím platí.
 
 | # | Otázka | Varianty | Doporučení |
 |---|---|---|---|
@@ -673,7 +673,7 @@ Postup (dohoda s řídicí session): po schválení `20` autorem je přidá PR 2
 | O10 | Zaseknutý podpis | **A: limit v `core` (≈ 10 s) → `PODPIS`**; B: → dočasně; C: pomocná funkce v `eet` | **A**: D-f, scope patří `core` (kap. 3.4) |
 | O11 | `TrzbaHlavicka.opakovani` | **A: povinný parametr `overeni`**; B: metoda instance `h.dalsiPokus(now)` | **A**: `core` skládá hlavičku z DB bez předchozí instance, povinný parametr je vidět u každého volání |
 | O12 | Spike v release | **A: v release jen `overeni=true`, ostrý mód na PG jen v `debug`**; B: celý spike jen v `debug` | **A** (R22); B je přísnější, pokud S-testy v release nepotřebuješ |
-| O13 | Brána B-2: `OVERENI_PODPISU_ODPOVEDI = false` blokuje `PRODUKCE` (v 3c otázka O10, schvaluje se tam) | **A: ano, `vytvor(PRODUKCE)` → IAE už při vytvoření + `posliSoap` ISE jako druhá vrstva**; B: jen `povolena` | **předpoklad, doporučení A**: technická brána ostrého provozu (`18` kap. 9) nezávislá na konfiguraci `shared`. `povolena` (R22) zůstává jako první vrstva; produkce musí projít oběma. |
+| O13 | Brána B-2: `OVERENI_PODPISU_ODPOVEDI = false` blokuje `PRODUKCE` (v 3c součást O1 / otázka „B-2“, schváleno) | **A: ano, `vytvor(PRODUKCE)` → IAE už při vytvoření + `posliSoap` ISE jako druhá vrstva**; B: jen `povolena` | **předpoklad, doporučení A**: technická brána ostrého provozu (`18` kap. 9) nezávislá na konfiguraci `shared`. `povolena` (R22) zůstává jako první vrstva; produkce musí projít oběma. |
 
 ### Rizika
 
