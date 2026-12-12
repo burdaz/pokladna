@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Commit-msg hook projektu Stánková pokladna: první řádek zprávy podle Conventional Commits.
+# Aktivace stejná jako u pre-commit (jednorázově v hlavní kopii, absolutní cesta – docs/14, kap. 2):
+#   git config core.hooksPath "$PWD/tools/git-hooks" – všechny worktree pak spouští hooky hlavní kopie.
+# Stejný regex jako workflow .github/workflows/pr-title.yml (název PR = zpráva squash commitu).
+# Propouští zprávy, které tvoří git sám: Merge …, Revert "…", fixup!/squash!/amend! (autosquash).
+set -euo pipefail
+
+msg_file="$1"
+
+# Znak komentáře (git config core.commentString od gitu 2.45, jinak core.commentChar, výchozí #);
+# „auto“ = git volí sám, bereme #
+comment_char=$(git config --get core.commentString 2>/dev/null || git config --get core.commentChar 2>/dev/null || true)
+if [ -z "$comment_char" ] || [ "$comment_char" = "auto" ]; then
+  comment_char="#"
+fi
+scissors="$comment_char ------------------------ >8 ------------------------"
+
+# První neprázdný ne-komentářový řádek nad řádkem nůžek (git commit -v)
+subject=""
+while IFS= read -r line || [ -n "$line" ]; do
+  line=${line%$'\r'}
+  [ "$line" = "$scissors" ] && break
+  [ "${line:0:${#comment_char}}" = "$comment_char" ] && continue
+  if [[ $line =~ [^[:space:]] ]]; then
+    subject=$line
+    break
+  fi
+done < "$msg_file"
+
+# Prázdnou zprávu odmítne git sám („Aborting commit due to empty commit message“)
+[ -z "$subject" ] && exit 0
+
+re='^(feat|fix|docs|refactor|test|chore|revert)(\([a-z0-9-]+\))?!?: .+'
+re_revert='^Revert ".+"'
+re_git='^(Merge |(fixup|squash|amend)! )'
+
+if [[ $subject =~ $re ]] || [[ $subject =~ $re_revert ]] || [[ $subject =~ $re_git ]]; then
+  exit 0
+fi
+
+{
+  echo "✖ Zpráva commitu neodpovídá Conventional Commits: typ(scope)?: popis"
+  echo "  Typy: feat, fix, docs, refactor, test, chore, revert; scope malými písmeny, nepovinný; ! = nekompatibilní změna."
+  echo "  Příklad: feat(eet): doslání tržeb po obnovení spojení"
+  echo "  Podrobnosti: CONTRIBUTING.md, „Zprávy commitů“."
+} >&2
+exit 1

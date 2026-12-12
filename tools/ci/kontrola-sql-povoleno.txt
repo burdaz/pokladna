@@ -1,0 +1,2 @@
+# Povolené výjimky kontroly SQL Z11 (DROP TABLE/TRIGGER jen v .sqm; docs/16 kap. 8, návrh PR 2 kap. 9).
+# Řádek: cesta/k/souboru.sqm<TAB>důvod<TAB>odkaz na review. Evidence se nepřestavuje (jen ADD COLUMN).

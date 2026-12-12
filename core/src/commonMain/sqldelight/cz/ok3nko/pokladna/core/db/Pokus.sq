@@ -1,0 +1,140 @@
+import cz.ok3nko.pokladna.core.model.DuvodPokusu;
+import cz.ok3nko.pokladna.core.model.Spoustec;
+import cz.ok3nko.pokladna.core.model.StavPokusu;
+
+-- Pokusy o odeslání a varování (docs/16 kap. 4.3, 5). Hlavička pokusu (UUID, prvni_zaslani,
+-- dat_odesl …) vzniká při zabrání (T4) a je neměnná; ukončený pokus je neměnný bez výjimek (K3, D-b).
+-- pri_blokaci (R27) = první pokus při aktivní blokaci. Evidence: mazat jen kaskádou (D2).
+-- Hodnoty duvod: PR 3a (STRUKTURA, DAT_PRIJ_NEPLATNY), PR 3b (SESTAVENI, ZASTARALA; docs/20).
+-- Konzistence stav × kod_chyby × duvod podle docs/16 kap. 5.2 a docs/18 kap. 4: ODMITNUTO = kladný kód
+-- kromě 8, nebo FAULT_CLIENT bez kódu; DOCASNA_CHYBA = −1…−999 nebo 8, nebo FAULT_SERVER bez kódu;
+-- NEDORUCENO, LOKALNI_CHYBA a NEPLATNA_ODPOVED jen s důvodem z vlastní skupiny; PROBIHA, PRERUSENO
+-- a PRIJATO bez důvodu. certifikat_id je povinné (pokus vzniká až s aktivním certifikátem).
+
+CREATE TABLE pokus_odeslani (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  trzba_id INTEGER NOT NULL REFERENCES trzba (id) ON DELETE CASCADE,
+  uuid_zpravy TEXT NOT NULL UNIQUE CHECK (length(uuid_zpravy) = 36),
+  prvni_zaslani INTEGER NOT NULL CHECK (prvni_zaslani IN (0, 1)),
+  dat_odesl INTEGER NOT NULL,
+  spoustec TEXT AS Spoustec NOT NULL CHECK (spoustec IN ('PRODEJ', 'SIT', 'START', 'POPREDI', 'RUCNE', 'PLAN', 'POZADI', 'UZAVERKA')),
+  pri_blokaci INTEGER NOT NULL DEFAULT 0 CHECK (pri_blokaci IN (0, 1)),
+  certifikat_id INTEGER NOT NULL REFERENCES certifikat (id),
+  stav TEXT AS StavPokusu NOT NULL CHECK (stav IN ('PROBIHA', 'PRIJATO', 'DOCASNA_CHYBA', 'NEDORUCENO',
+                                     'NEPLATNA_ODPOVED', 'ODMITNUTO', 'PRERUSENO', 'LOKALNI_CHYBA')),
+  duvod TEXT AS DuvodPokusu CHECK (duvod IN (
+     'KLIC_DOCASNE_NEDOSTUPNY', 'KLIC_CHYBI', 'PODPIS', 'VELIKOST', 'SESTAVENI', 'ZASTARALA',
+     'POK_NEPLATNY', 'UUID_NESOUHLASI', 'TEST_PRIZNAK', 'OVERENI_V_OSTREM', 'DAT_PRIJ_NEPLATNY', 'STRUKTURA',
+     'FAULT_SERVER', 'FAULT_CLIENT',
+     'TIMEOUT', 'SIT', 'HTTP', 'REDIRECT', 'NENI_XML', 'TELO_PRILIS_VELKE')),
+  kod_chyby INTEGER,
+  text TEXT CHECK (text IS NULL OR length(text) <= 300),
+  pok TEXT,
+  dat_prij INTEGER,
+  test INTEGER CHECK (test IN (0, 1)),
+  http_status INTEGER,
+  transaction_id TEXT CHECK (transaction_id IS NULL OR length(transaction_id) <= 64),
+  trvani_ms INTEGER,
+  velikost_b INTEGER,
+  odchylka_casu_s INTEGER,
+  podpis_overen INTEGER CHECK (podpis_overen IN (0, 1)),
+  ukonceno INTEGER,
+  CHECK (pri_blokaci = 0 OR (spoustec = 'PRODEJ' AND prvni_zaslani = 1)),
+  CHECK ((stav = 'PROBIHA') = (ukonceno IS NULL)),
+  CHECK ((stav = 'PRIJATO') = (pok IS NOT NULL)),
+  CHECK (stav != 'PRIJATO' OR (dat_prij IS NOT NULL AND test IS NOT NULL)),
+  CHECK (pok IS NULL OR length(pok) = 39),
+  CHECK (stav NOT IN ('PROBIHA', 'PRERUSENO', 'PRIJATO') OR duvod IS NULL),
+  CHECK (stav != 'ODMITNUTO'
+         OR (coalesce(kod_chyby > 0 AND kod_chyby != 8, 0) AND duvod IS NULL)
+         OR (kod_chyby IS NULL AND duvod IS 'FAULT_CLIENT')),
+  CHECK (stav != 'DOCASNA_CHYBA'
+         OR (coalesce(kod_chyby BETWEEN -999 AND -1 OR kod_chyby = 8, 0) AND duvod IS NULL)
+         OR (kod_chyby IS NULL AND duvod IS 'FAULT_SERVER')),
+  CHECK (stav != 'NEDORUCENO'
+         OR coalesce(duvod IN ('TIMEOUT', 'SIT', 'HTTP', 'REDIRECT', 'NENI_XML', 'TELO_PRILIS_VELKE'), 0)),
+  CHECK (stav != 'LOKALNI_CHYBA'
+         OR coalesce(duvod IN ('KLIC_DOCASNE_NEDOSTUPNY', 'KLIC_CHYBI', 'PODPIS', 'VELIKOST', 'SESTAVENI', 'ZASTARALA'), 0)),
+  CHECK (stav != 'NEPLATNA_ODPOVED'
+         OR coalesce(duvod IN ('POK_NEPLATNY', 'DAT_PRIJ_NEPLATNY', 'STRUKTURA', 'UUID_NESOUHLASI', 'TEST_PRIZNAK',
+                               'OVERENI_V_OSTREM'), 0))
+);
+
+CREATE UNIQUE INDEX pokus_jeden_bezici ON pokus_odeslani (trzba_id) WHERE stav = 'PROBIHA';
+CREATE UNIQUE INDEX pokus_jeden_prvni ON pokus_odeslani (trzba_id)
+  WHERE prvni_zaslani = 1 AND stav != 'LOKALNI_CHYBA';
+CREATE INDEX pokus_trzba ON pokus_odeslani (trzba_id, id);
+
+-- D6: pokus vzniká jen jako PROBIHA k čekající tržbě; prvni_zaslani = žádný pokus, který mohl
+-- opustit zařízení (R24, docs/16 kap. 5.4). Obnova (kap. 6.6.2) proto přehrává pokusy v pořadí id.
+CREATE TRIGGER pokus_vznik BEFORE INSERT ON pokus_odeslani
+BEGIN
+  SELECT RAISE(ABORT, 'pokus vznika jen jako PROBIHA k cekajici trzbe')
+   WHERE new.stav IS NOT 'PROBIHA' OR (SELECT stav_eet FROM trzba WHERE id = new.trzba_id) IS NOT 'CEKA';
+  SELECT RAISE(ABORT, 'prvni_zaslani neodpovida historii pokusu')
+   WHERE new.prvni_zaslani IS NOT (NOT EXISTS (SELECT 1 FROM pokus_odeslani p
+                                               WHERE p.trzba_id = new.trzba_id AND p.stav != 'LOKALNI_CHYBA'));
+END;
+
+-- D7 (M3): hlavička je neměnná i u běžícího pokusu
+CREATE TRIGGER pokus_hlavicka_nemenna
+BEFORE UPDATE OF trzba_id, uuid_zpravy, prvni_zaslani, dat_odesl, spoustec, pri_blokaci, certifikat_id
+ON pokus_odeslani
+BEGIN SELECT RAISE(ABORT, 'hlavicka pokusu je nemenna'); END;
+
+-- D5
+CREATE TRIGGER pokus_id_nemenne BEFORE UPDATE ON pokus_odeslani WHEN new.id IS NOT old.id
+BEGIN SELECT RAISE(ABORT, 'id pokusu je nemenne'); END;
+
+-- ukončený pokus je neměnný, bez výjimek (K3, D-b)
+CREATE TRIGGER pokus_konecny BEFORE UPDATE ON pokus_odeslani WHEN old.stav IS NOT 'PROBIHA'
+BEGIN SELECT RAISE(ABORT, 'ukonceny pokus je nemenny'); END;
+
+-- D2: jen kaskádou
+CREATE TRIGGER pokus_nemazat BEFORE DELETE ON pokus_odeslani
+WHEN EXISTS (SELECT 1 FROM trzba WHERE id = old.trzba_id)
+BEGIN SELECT RAISE(ABORT, 'pokus nelze smazat'); END;
+
+-- Varování z odpovědi FS; délku textu drží parser (PR 3a)
+CREATE TABLE varovani (
+  pokus_id INTEGER NOT NULL REFERENCES pokus_odeslani (id) ON DELETE CASCADE,
+  poradi INTEGER NOT NULL,
+  kod INTEGER NOT NULL,
+  text TEXT NOT NULL,
+  PRIMARY KEY (pokus_id, poradi)
+);
+
+-- D10
+CREATE TRIGGER varovani_nemenne BEFORE UPDATE ON varovani
+BEGIN SELECT RAISE(ABORT, 'varovani je nemenne'); END;
+
+-- D2: jen kaskádou
+CREATE TRIGGER varovani_nemazat BEFORE DELETE ON varovani
+WHEN EXISTS (SELECT 1 FROM pokus_odeslani WHERE id = old.pokus_id)
+BEGIN SELECT RAISE(ABORT, 'varovani nelze smazat'); END;
+
+-- T4: zabrání (K1); prvni_zaslani podle historie (D6)
+zahajit:
+INSERT INTO pokus_odeslani (trzba_id, uuid_zpravy, prvni_zaslani, dat_odesl, spoustec, pri_blokaci, certifikat_id, stav)
+VALUES (?, ?, ?, ?, ?, ?, ?, 'PROBIHA');
+
+-- T5–T7
+ukoncit:
+UPDATE pokus_odeslani SET
+  stav = :stav, duvod = :duvod, kod_chyby = :kodChyby, text = :text, pok = :pok, dat_prij = :datPrij,
+  test = :test, http_status = :httpStatus, transaction_id = :transactionId, trvani_ms = :trvaniMs,
+  velikost_b = :velikostB, odchylka_casu_s = :odchylkaCasuS, podpis_overen = :podpisOveren, ukonceno = :ukonceno
+WHERE id = :id AND stav = 'PROBIHA';
+
+-- T4a
+naLokalniChybu:
+UPDATE pokus_odeslani SET stav = 'LOKALNI_CHYBA', duvod = :duvod, text = :text, ukonceno = :ukonceno
+WHERE id = :id AND stav = 'PROBIHA';
+
+-- T9, T5r
+prerusit:
+UPDATE pokus_odeslani SET stav = 'PRERUSENO', ukonceno = :ukonceno
+WHERE id = :id AND stav = 'PROBIHA';
+
+vlozitVarovani:
+INSERT INTO varovani (pokus_id, poradi, kod, text) VALUES (?, ?, ?, ?);

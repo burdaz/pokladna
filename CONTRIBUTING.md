@@ -5,14 +5,33 @@ Díky za zájem. Projekt je ve vývoji: postup je v [docs/12-plan-vyvoje.md](doc
 ## Postup
 
 1. Ke změně nejdřív **issue** (chyba / návrh). U větších změn domluva předem.
-2. Práce ve **větvi** (`feat/…`, `fix/…`, `docs/…`), do `main` jen přes **pull request** se zeleným CI.
-3. Zprávy commitů podle **Conventional Commits**: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`.
+2. Práce ve **větvi** (`feat/…`, `fix/…`, `docs/…`, `refactor/…`, `chore/…`), do `main` jen přes **pull request** se zeleným CI.
+3. Zprávy commitů podle **Conventional Commits** (viz níže).
 4. Merge je squash, takže název PR = výsledná zpráva commitu.
+
+### Zprávy commitů
+
+Formát prvního řádku: `typ(scope)?: popis`
+
+- **Typy:** `feat` (nová funkce), `fix` (oprava), `docs`, `refactor`, `test`, `chore` (build, CI, závislosti, nástroje), `revert`.
+- **Scope** je nepovinný, malými písmeny: `eet`, `core`, `shared`, `android`, `ios`, `db`, `build`, `ci`, `deps`.
+- **Nekompatibilní změna:** `!` před dvojtečkou (`feat(core)!: …`) nebo patička `BREAKING CHANGE: …` v těle.
+- **Popis** česky, v rozkazovacím nebo popisném tvaru, bez tečky na konci, první řádek do ~72 znaků.
+
+```
+feat(eet): doslání tržeb po obnovení spojení
+fix(core): zachovat číselnou řadu po obnově zálohy
+chore(ci): job lint
+docs: návrh modulu core
+refactor(shared)!: nové rozhraní tiskárny
+```
+
+Merge je squash, proto **název PR = zpráva commitu v `main`**; kontroluje ho workflow `pr-title`. Lokálně totéž hlídá hook `commit-msg` (aktivuje ho stejný `git config core.hooksPath tools/git-hooks` jako pre-commit níže). Propouští zprávy, které tvoří git sám (`Merge …`, `Revert "…"`, `fixup!`/`squash!`/`amend!`).
 
 ## Kód
 
 - Kotlin Multiplatform. V `eet/commonMain` a `core` nepoužívat JVM API (`java.*`, `javax.*`).
-- Styl: ktlint + detekt (běží v CI). Texty UI jen v Compose resources.
+- Styl: ktlint + detekt běží v CI (job `lint`), zatím **neblokující** – nálezy se jen hlásí; lokálně `./gradlew ktlintCheck detekt` (reporty v `build/reports/`). Nové nálezy ve změněných souborech prosím nepřidávat. Plošné `ktlintFormat` **nespouštět** – jednorázové přeformátování celého repa je plánovaný samostatný PR. Texty UI jen v Compose resources.
 - Testy: nová logika s unit testy v `commonTest`.
 - **Pravidla EET** jsou v [CLAUDE.md](CLAUDE.md), sekce „EET – pravidla“. Změny kanonické serializace (`EetXml`) musí projít golden testy a `tools/eet-verify/verify_template.py`.
 
@@ -30,4 +49,4 @@ Příspěvky jsou pod licencí [Apache-2.0](LICENSE).
 
 ---
 
-*English:* contributions are welcome. Open an issue first, work in a branch, use Conventional Commits, and open a PR with green CI. Never commit certificates, keystores, passwords or `docs/zdroje/`. Code and docs are in Czech.
+*English:* contributions are welcome. Open an issue first, work in a branch, use Conventional Commits (`type(scope)?: description`; types `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `revert`; the PR title becomes the squash commit and is checked by the `pr-title` workflow), and open a PR with green CI. ktlint and detekt run in CI (non-blocking for now); please do not run `ktlintFormat` over the whole repository. Never commit certificates, keystores, passwords or `docs/zdroje/`. Code and docs are in Czech.

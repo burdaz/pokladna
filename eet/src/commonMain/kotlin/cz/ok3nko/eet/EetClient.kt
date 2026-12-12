@@ -1,5 +1,6 @@
 package cz.ok3nko.eet
 
+import cz.ok3nko.eet.api.DuvodNedoruceni
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.api.EetResult
 import cz.ok3nko.eet.crypto.EetSigner
@@ -8,6 +9,7 @@ import cz.ok3nko.eet.model.TrzbaHlavicka
 import cz.ok3nko.eet.xml.EetMessageBuilder
 import cz.ok3nko.eet.xml.EetResponseParser
 import cz.ok3nko.eet.xml.EetXml
+import cz.ok3nko.eet.xml.Ocisteni
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -65,11 +67,22 @@ class EetClient(
                 )
             }
         } catch (e: TimeoutCancellationException) {
-            EetResult.Nedoruceno("Překročena mezní doba odezvy ${timeoutMillis} ms")
+            EetResult.Nedoruceno(
+                duvod = DuvodNedoruceni.TIMEOUT,
+                popis = "Překročena mezní doba odezvy $timeoutMillis ms",
+                httpStatus = null,
+                transactionId = null,
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            EetResult.Nedoruceno("${e::class.simpleName}: ${e.message}")
+            // EetResponseParser.parse výjimku nevyhodí – sem patří jen chyby sítě a transportu.
+            EetResult.Nedoruceno(
+                duvod = DuvodNedoruceni.SIT,
+                popis = Ocisteni.text("${e::class.simpleName}: ${e.message.orEmpty()}", Ocisteni.LIMIT_POPIS),
+                httpStatus = null,
+                transactionId = null,
+            )
         }
         return Pokus(
             uuidZpravy = message.uuidZpravy,

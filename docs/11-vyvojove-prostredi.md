@@ -63,7 +63,7 @@ Jediný úplný seznam příkazů projektu. `CLAUDE.md` obsahuje jen nejčastěj
 ### Jednorázově v klonu
 
 ```bash
-git config core.hooksPath tools/git-hooks     # pre-commit hook (tajemství, ověření EetXml); další nastavení gitu v 14, kap. 2
+git config core.hooksPath "$PWD/tools/git-hooks"   # v hlavní kopii, ABSOLUTNÍ cesta: worktree pak spouští hooky hlavní kopie (na main), ne svou upravitelnou verzi; 14, kap. 2
 
 # Gradle wrapper – jen pokud v repu chybí (je commitnutý, 9.6.1). Generovat v prázdném adresáři:
 # starší systémový Gradle neumí AGP 9, v kořeni repa by build selhal. Pak commitnout.
@@ -85,12 +85,15 @@ EET_PLAYGROUND=1 ./gradlew :eet:jvmTest --tests '*PlaygroundIT*'   # reálně na
 ./gradlew :core:jvmTest                      # doména a DB testy na JVM (JdbcSqliteDriver)
 ./gradlew :core:iosSimulatorArm64Test        # smoke test DB na iOS simulátoru
 ./gradlew :core:connectedAndroidDeviceTest   # instrumentované testy DB na všech připojených zařízeních (emulátor i telefon)
-./gradlew :core:verifySqlDelightMigration    # ověření migrací .sqm proti 1.db (název úlohy ověřit)
+./gradlew :core:verifySqlDelightMigration    # ověření schématu a migrací .sqm proti 1.db (= :core:verifyCommonMainPokladnaDbMigration)
+rm core/src/commonMain/sqldelight/databases/1.db && ./gradlew :core:generateCommonMainPokladnaDbSchema   # přegenerovat 1.db po změně DDL v .sq (samostatný běh Gradlu)
+tools/ci/kontrola-sql.sh --samotest && tools/ci/kontrola-sql.sh   # kontrola SQL (Z1–Z11, docs/16 kap. 4.2) jako v CI; bash 3.2 i Linux
 ./gradlew :androidApp:assembleDebug          # sestavení Android aplikace (jako CI)
 ./gradlew :androidApp:installDebug           # instalace na připojený telefon / emulátor
 open iosApp/iosApp.xcodeproj                 # iOS: Team v Signing nebo TEAM_ID v iosApp/Configuration/Config.xcconfig
 ```
 
+- **Kontrola SQL** (`tools/ci/kontrola-sql.sh`): exit 0 = v pořádku, 1 = porušení, 2 = chyba (mimo git, nečitelný soubor, žádné soubory). V `.kt` odstraňuje jen komentáře (řetězce zachová, okraj `trimMargin` s `|` a SQL komentáře uvnitř řetězců odstraní). **Známé zbytkové riziko:** řetězcové šablony `${…}` s uvozovkami uvnitř (`"${f("x")} OR REPLACE"`) tokenizér nerozliší, stejně jako vlastní prefix `trimMargin` nebo SQL složené z proměnných; zakázané SQL proto psát jen jako souvislý literál.
 - **Playground jen lokálně.** Playground nepřijímá spojení z cloudových CI, `PlaygroundIT` se pouští jen z Macu v ČR. Bez `EET_PLAYGROUND=1` se testy přeskočí.
 
 ### Výstup buildů (Claude Code a agenti)
@@ -127,6 +130,47 @@ Plný log a HTML reporty (`*/build/reports/tests/`) otevírat jen při ladění 
 ```
 
 Změna šablon v `EetXml` musí projít `verify_template.py` (a `GoldenTest`, `SignatureJvmTest`).
+
+### Lint: ktlint a detekt
+
+```bash
+./gradlew ktlintCheck              # formát Kotlinu (ktlint 1.8.0, styl intellij_idea z .editorconfig)
+./gradlew detekt                   # statická analýza (detekt 2.0.0-alpha.6, light mode, baseline)
+./gradlew ktlintCheck detekt -Plint.strict=true   # blokující režim (nálezy shodí build)
+./gradlew detektBaseline           # přegenerovat config/detekt/baseline.xml (jen při přechodu / po aktualizaci detektu)
+./gradlew ktlintFormat             # oprava formátu – JEN v plánovaném jednorázovém PR (viz níže), nikdy plošně v jiné větvi
+```
+
+- **Reporty:** `build/reports/ktlint/` (`ktlint.txt`, `ktlint-summary.txt` – počty podle pravidel, `ktlint.sarif`), `build/reports/detekt/` (`detekt.html`, `.md`, `.sarif`, `.xml`). V CI job `lint`: souhrn v Job Summary, reporty jako artefakt `reports-lint` (7 dní).
+- **Rozsah:** ktlint `*/src/**/*.kt` a skripty `*.gradle.kts` (bez `build/`, `EetXml.kt` – kanonické šablony exc-c14n – a `vzory/` – golden data FS); detekt `eet/src`, `core/src`, `shared/src`, `androidApp/src`. Konfigurace: `.editorconfig` (sekce `[*.{kt,kts}]`), `config/detekt/detekt.yml` (jen odchylky od výchozí konfigurace).
+- **Fáze A (neblokující):** nálezy build neshodí (jen varování s počtem a odkazem na report), pád nástroje ano (detekt exit 1 nebo 3 = chyba nebo neplatná konfigurace; ktlint exit 1 bez nálezů v reportu, nečitelný soubor nebo interní chyba pravidla; nevyřešená závislost). Přepnutí: `-Plint.strict=true`, trvale `lintStrictDefault = true` v kořenovém `build.gradle.kts`.
+- **Proč CLI přes `JavaExec`, ne Gradle pluginy:** detekt 2.0 je zatím alpha; jeho plugin (i ktlint pluginy třetích stran) by na classpath buildscriptu přinesl vlastní Kotlin a závislosti vedle KGP a AGP. CLI běží v samostatném JVM s vlastní konfigurací (`ktlintCli`, `detektCli`), classpath buildscriptu se nemění (`./gradlew buildEnvironment`). ktlint-cli publikuje i fat jar (varianta `shadowed`) – konfigurace proto vyžaduje `Bundling.EXTERNAL`.
+- **Verze:** detekt `2.0.0-alpha.6` (tabulka kompatibility Gradle 9.6.1 / Kotlin 2.4.10; `kotlin-compiler` má „strictly“ 2.4.10) → po vydání stabilní 2.0.0 přejít. ktlint `1.8.0` (2.0.0 má novou group, zatím příliš čerstvá). Aktualizace jen ručně (Renovate skupina „Lint (detekt, ktlint)“, bez automerge, 14 dní); po aktualizaci ručně přegenerovat `gradle/verification-metadata.xml`, až bude zaveden (Renovate ho nepřegeneruje), a ověřit `./gradlew detekt` (neznámé klíče konfigurace detekt odmítne).
+- **Baseline:** detekt páruje nálezy podle signatury (pravidlo, soubor, deklarace; u některých pravidel i text výrazu, např. `ComplexCondition`), ne podle řádků – posun kódu baseline nerozbije, úprava výrazu nález znovu vyvolá. ktlint baseline nemá; jeho nálezy odstraní jednorázový `ktlintFormat`.
+- **Baseline a `eet`:** v baseline nesmí být nálezy `TooGenericExceptionCaught`, `SwallowedException` a `ForbiddenComment` z `eet/` (`EetClient`, `EetResponseParser`). Signatura je hrubá (`třída$e: Exception`), takže by potichu potlačila i nový `catch`, který spolkne `CancellationException` nebo chybu podpisu (klasifikace R20). Po každém `detektBaseline` je z baseline odstranit; zůstávají viditelné v reportu a před blokujícím režimem se vyřeší v kódu nebo `@Suppress` s komentářem přímo u místa po review `kontrolor-eet`.
+- **Nečitelný soubor** (chyba syntaxe) hlásí jen ktlint jako pád; detekt v light mode ho tiše přeskočí (zachytí ho i kompilace v ostatních jobech).
+- **`EetXml.kt` a `vzory/` jsou z formátování vyloučené trvale** – platí i pro přeformátování v IDE.
+- **Přechod do blokujícího režimu:**
+  1. až bude otevřená nejvýš jedna kódová větev, samostatný PR s jednorázovým `./gradlew ktlintFormat` (a ručními opravami toho, co formátovač neumí); výstup se před commitem ručně projde (ošklivá zalomení opravit);
+  2. `kontrolor-eet` ověří, že v `eet` jde jen o formátování (bílé znaky, `,`, `;`, `{}`, zalomení) a že se nezměnil žádný řetězcový literál ani identifikátor; projdou `GoldenTest`, `SignatureJvmTest` a `verify_template.py`;
+  3. SHA squash commitu do `.git-blame-ignore-revs`;
+  4. přepnout `lintStrictDefault = true`, aktualizovat baseline detektu (`detektBaseline`);
+  5. autor přidá kontroly `lint` a `pr-title` mezi povinné v rulesetu `main` (`14`, kap. 3 a 5).
+- **Zprávy commitů:** hook `tools/git-hooks/commit-msg` kontroluje Conventional Commits (stejný regex jako workflow `pr-title`, pravidla v `CONTRIBUTING.md`). Aktivuje ho stejný `core.hooksPath` jako ostatní hooky (sdílený `.git/config`, absolutní cesta na `tools/git-hooks` hlavní kopie, oddíl „Jednorázově v klonu“ výše), takže platí ve všech worktree v podobě, kterou má hlavní kopie na `main`.
+
+### Modul `shared` (UI základ)
+
+```bash
+tools/claude/gradle.sh :shared:testAndroidHostTest :shared:iosSimulatorArm64Test --rerun   # commonTest na JVM hostu i iOS simulátoru
+tools/claude/gradle.sh :shared:linkDebugFrameworkIosSimulatorArm64                          # iOS framework
+tools/claude/gradle.sh :androidApp:dependencies --configuration debugRuntimeClasspath      # graf závislostí Androidu
+```
+
+- Bez `jvm()` targetu: testy `commonTest` běží v `androidHostTest` (`withHostTest {}`) a na iOS simulátoru; bez UI testů na hostu (vyžadovaly by Robolectric).
+- Compose resources: `shared/src/commonMain/composeResources/values/` = čeština (výchozí sada), třída `cz.ok3nko.pokladna.resources.Res` (internal). V `android {}` musí zůstat `androidResources { enable = true }`, jinak texty v APK chybí.
+- Koin startuje jednou za proces: Android `PokladnaApplication.onCreate` → `startPokladnaDi(app)`, iOS `iOSApp.init()` → `PokladnaDi_iosKt.startPokladnaDi()`. V testech jen `koinApplication {}`.
+- Na Androidu `koin-compose-viewmodel` tranzitivně táhne `koin-android` (+ appcompat, fragment-ktx, androidx lifecycle 2.10.x); na iOS je lifecycle 2.9.6. Přijato (12. 12. 2026), verze hlídá Renovate ve skupině Kotlin + CMP bez automerge.
+- Diagnostika (spike) je v navigaci jen v ladicím sestavení (Android `FLAG_DEBUGGABLE`, iOS `Platform.isDebugBinary`), v release trasa v grafu neexistuje (R22). Ruční ověření release: tlačítko chybí a `adb shell am start -n cz.ok3nko.pokladna/cz.ok3nko.pokladna.MainActivity --eia android-support-nav:controller:deepLinkIds 0,-749578250` zůstane na Domů.
 
 ## Ostatní
 

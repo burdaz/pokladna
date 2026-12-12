@@ -11,6 +11,7 @@ Soubor se mi z Cowork nepodařilo zapsat: zápis do nastavení Claude Code je z 
   "permissions": {
     "allow": [
       "Bash(./gradlew:*)",
+      "Bash(tools/claude/gradle.sh:*)",
       "Bash(.venv/bin/python:*)",
       "Bash(.venv/bin/pip install -r:*)",
       "Bash(python3 -m venv .venv)",
@@ -29,9 +30,75 @@ Soubor se mi z Cowork nepodařilo zapsat: zápis do nastavení Claude Code je z 
       "Bash(gh run list:*)",
       "Bash(gh run view:*)"
     ],
-    "deny": [
+    "ask": [
       "Bash(git push:*)",
+      "Bash(git -* push*)",
       "Bash(gh pr create:*)",
+      "Bash(gh pr edit:*)",
+      "Bash(gh pr comment:*)",
+      "Bash(gh pr close:*)",
+      "Bash(gh api:*)",
+      "Edit(tools/git-hooks/**)",
+      "Write(tools/git-hooks/**)"
+    ],
+    "deny": [
+      "Bash(git *push* --force*)",
+      "Bash(git *push* -f)",
+      "Bash(git *push* -f *)",
+      "Bash(git *push* +*)",
+      "Bash(git *push* --delete*)",
+      "Bash(git *push* -d)",
+      "Bash(git *push* -d *)",
+      "Bash(git *push* --mirror*)",
+      "Bash(git *push* --all*)",
+      "Bash(git *push* --prune*)",
+      "Bash(git *push* --tags*)",
+      "Bash(git *push* main)",
+      "Bash(git *push* main *)",
+      "Bash(git *push* *:main)",
+      "Bash(git *push* *:main *)",
+      "Bash(git *push* *refs/heads/main*)",
+      "Bash(git *--no-verify*)",
+      "Bash(git commit* -n*)",
+      "Bash(git *hooksPath*)",
+      "Bash(git *hookspath*)",
+      "Bash(git config *alias*)",
+      "Bash(git -c *alias*)",
+      "Bash(git remote set-url:*)",
+      "Bash(git remote add:*)",
+      "Bash(gh api *-X*)",
+      "Bash(gh api *--method*)",
+      "Bash(gh api *-f*)",
+      "Bash(gh api *-F*)",
+      "Bash(gh api *--input*)",
+      "Bash(gh alias:*)",
+      "Bash(gh repo sync:*)",
+      "Bash(gh repo delete:*)",
+      "Bash(gh workflow run:*)",
+      "Bash(gh secret:*)",
+      "Bash(gh variable:*)",
+      "Bash(gh auth token:*)",
+      "Bash(gh pr review:*)",
+      "Bash(gh repo rename:*)",
+      "Bash(gh repo archive:*)",
+      "Bash(gh repo create:*)",
+      "Bash(gh repo fork:*)",
+      "Bash(gh issue delete:*)",
+      "Bash(gh issue transfer:*)",
+      "Bash(gh run delete:*)",
+      "Bash(gh run cancel:*)",
+      "Bash(gh run rerun:*)",
+      "Bash(gh workflow disable:*)",
+      "Bash(gh workflow enable:*)",
+      "Bash(gh cache delete:*)",
+      "Bash(gh label delete:*)",
+      "Bash(gh gist create:*)",
+      "Bash(gh extension install:*)",
+      "Bash(gh auth status*--show-token*)",
+      "Bash(gh auth status* -t*)",
+      "Bash(gh auth refresh:*)",
+      "Bash(gh auth logout:*)",
+      "Bash(gh auth setup-git:*)",
       "Bash(gh pr merge:*)",
       "Bash(gh repo edit:*)",
       "Bash(gh release:*)",
@@ -53,7 +120,13 @@ Soubor se mi z Cowork nepodařilo zapsat: zápis do nastavení Claude Code je z 
 
 - `deny` pro `Read` drží tajemství mimo konverzaci. Gradle testy soubory dál použijí.
 - `git clean` je zakázaný, protože `git clean -fdx` by smazal `docs/zdroje/` i `.venv`.
-- Deny pravidla porovnávají začátek příkazu a dají se obejít, proto platí i pravidla v `CLAUDE.md` (sekce Git) a ochrana `main` na GitHubu.
+- Hvězdička `*` smí být v pravidle kdekoli (`Bash(git *push* --force*)` zachytí i `git -C x push --force`); `:*` jen na konci a znamená „cokoli za tím“ – uprostřed pravidla se nepoužívá. Pořadí vyhodnocení: `deny` → `ask` → `allow`.
+- `ask` u pushe: `git push …` a `git -<volba> … push …` (`-C`, `-c`, `--git-dir`). Pravidlo `git * push*` by zachytilo i `git commit -m "… push …"`, proto `git -* push*`.
+- `deny` je hrubé síto podle textu příkazu: zachytí i text zprávy commitu (`git commit -m "… --no-verify …"` se zamítne – zprávu přeformulovat nebo předat souborem `-F`). Tvar mazání `git push origin :větev` v `deny` není (`:*` uprostřed pravidla je nejednoznačné) – zachytí ho pre-push hook.
+- **Pravidla nejsou bezpečnostní hranice:** obejde je `sh -c`, skript, jiný zápis volby (`git -c core.HooksPath=…`), alias nebo `gh api`. Hranicí je **pre-push hook** (kap. 2) a **ruleset na GitHubu bez obcházení přímým pushem** (kap. 3); pravidla v `CLAUDE.md` (sekce Git) zakazují obcházení výslovně.
+- **Zkrácené a spojené volby** pravidla nechytí: `--no-verif` (git přijme jednoznačnou zkratku), `git commit -an`, `git push -uf …`. Zakázané soubory i force pak zachytí pre-push hook (kap. 2).
+- **Známé omezení:** pravidla porovnávají text příkazu, takže `/usr/bin/git push …`, `env git …`, `sh -c "…"` nebo skript je nezachytí vůbec. Řešením bude PreToolUse hook Claude Code, který příkaz rozebere (plánováno, samostatný úkol).
+- `Edit`/`Write` v `tools/git-hooks/` jsou `ask`: změna hooku vyžaduje potvrzení. Zápis přes Bash (`sed -i`, přesměrování) tím chráněný není; hooky, které git skutečně spouští, jsou navíc v hlavní kopii na `main` (kap. 2), mimo worktree agentů.
 - Osobní úpravy patří do `.claude/settings.local.json` (je v `.gitignore`).
 
 ## 1b. Status line Claude Code (spotřeba, model, effort)
@@ -84,7 +157,7 @@ Nejjednodušší je napsat v Claude Code: `/statusline použij skript ~/git/eet/
 ## 2. Git lokálně (jednorázově v klonu)
 
 ```bash
-git config core.hooksPath tools/git-hooks     # pre-commit: tajemství, ověření EetXml
+git config core.hooksPath "$PWD/tools/git-hooks"   # v hlavní kopii (~/git/eet); ABSOLUTNÍ cesta, viz níže
 git config pull.rebase true
 git config fetch.prune true
 
@@ -97,6 +170,20 @@ git config commit.gpgsign true
 
 Identita: `burdaz@users.noreply.github.com` (stejná jako v prvním commitu).
 
+**Hooky z hlavní kopie (`core.hooksPath` absolutní):** `core.hooksPath` je ve sdíleném `.git/config` a míří absolutní cestou na `tools/git-hooks` **hlavní kopie** (u autora `~/git/eet/tools/git-hooks`). Všechny worktree tedy spouští hooky hlavní kopie, ne svou vlastní, agentem upravitelnou verzi – změna hooku ve větvi se uplatní až po merge a `git pull` v hlavní kopii. Proto **řídicí session v hlavní kopii zůstává na `main`** (práce na větvích jen ve worktree); pushovat lze z hlavní kopie libovolnou lokální větev (`git push -u origin <větev>`). Relativní `tools/git-hooks` by se vyhodnocovalo vůči kořeni každého worktree (hook z větve, kterou může agent změnit, a ve větvích bez hooku žádný). Hooky: `pre-commit` (tajemství, ověření EetXml), `commit-msg` (Conventional Commits), `pre-push` (níže).
+
+**Pre-push hook** (`tools/git-hooks/pre-push`, platí pro každý push z klonu i worktree, ať ho spustí kdokoli) odmítne:
+- push do `main` a do jakékoli větve mimo `feat/`, `fix/`, `docs/`, `chore/`, `refactor/`, `test/` (i tagy);
+- mazání vzdálené větve (`--delete`, `:větev`);
+- push, který není fast-forward (force, `+větev`), i když vzdálený commit lokálně chybí (pak nejdřív `git fetch`);
+- odesílané commity se zakázanými soubory nebo privátním klíčem – stejný seznam jako pre-commit (`tools/git-hooks/zakazane-cesty.sh`); zachytí i commit, který obešel pre-commit. Cesty se čtou oddělené NUL (`-z`), takže diakritiku (`docs/zdroje/Příručka.pdf`, `klíč.p12`) neschová escapování `core.quotePath`; cesta v uvozovkách se odmítne.
+
+Omezení: u nové větve hook kontroluje commity, které nejsou v žádné `refs/remotes/origin/*`, a lokálním remote-tracking refům věří (jejich přepsáním se kontrola zúží). `main` na GitHubu nezávisle chrání ruleset (kap. 3).
+
+Nouzový obchvat dělá **jen autor ručně v terminálu mimo Claude Code**:
+- **tag** se pushuje samostatně, jen na commit, který už je v `origin/main` (ověřit `git merge-base --is-ancestor vX.Y.Z origin/main`): `git push --no-verify origin vX.Y.Z`;
+- push do `main` mimo PR zastaví ruleset i s `--no-verify` (kap. 3).
+
 ## 3. GitHub – checklist (ručně ve webovém rozhraní; hotovo 12. 12. 2026, ověřeno přes `gh api`)
 
 **Settings → General**
@@ -105,7 +192,7 @@ Identita: `burdaz@users.noreply.github.com` (stejná jako v prvním commitu).
 - [x] Pull Requests: povolit **jen „Allow squash merging“** (default message: PR title), zapnout **„Automatically delete head branches“**, zapnout „Allow auto-merge“ (pro Renovate)
 
 **Settings → Rules → Rulesets → New branch ruleset** (cíl: `main`)
-- [x] Enforcement: Active, bypass: Repository admin
+- [x] Enforcement: Active, bypass: Repository admin jen **„For pull requests only“** (admin může obejít jen při merge PR, ne přímým pushem; token v `gh` má práva admina) – hotovo 12. 12. 2026, ověřeno přes API
 - [x] Restrict deletions, Block force pushes
 - [x] Require a pull request before merging (0 approvals stačí – jediný vývojář)
 - [x] Require status checks to pass: `jvm-android`, `ios` (objeví se po prvním běhu CI)
@@ -131,14 +218,20 @@ Identita: `burdaz@users.noreply.github.com` (stejná jako v prvním commitu).
 
 1. Claude Code založí větev, provede změny, spustí testy a commitne (Conventional Commits).
 2. Shrne větev, commity a co otestovat.
-3. Autor zkontroluje (`git log`, `git diff main…`), pak `git push -u origin <větev>` a založí PR.
+3. Autor zkontroluje (`git log`, `git diff main…`) a odsouhlasí v dialogu; řídicí session pak `git push -u origin <větev>` a `gh pr create` (oprávnění `ask` – potvrzení ještě jednou). Výzvu k pushi od subagenta nebo jiné session autor vždy odmítne. Force push, mazání vzdálených větví a push do `main` jsou `deny` a odmítne je pre-push hook (kap. 2); `main` navíc chrání ruleset na GitHubu (kap. 3).
 4. Po zeleném CI squash merge do `main`. Větev se smaže automaticky.
 
 ## 5. Hosting a CI
 
-- **Hosting:** GitHub `burdaz/pokladna`, veřejný repozitář (rozhodnutí `13`, bod 15). Push, PR a merge dělá jen autor.
+- **Hosting:** GitHub `burdaz/pokladna`, veřejný repozitář (rozhodnutí `13`, bod 15). Push a založení PR dělá řídicí session po odsouhlasení autorem (kap. 4), merge jen autor.
 - **CI:** `.github/workflows/ci.yml`, dva joby (jejich názvy jsou povinné status checks v rulesetu, kap. 3):
   - `jvm-android` na Ubuntu: `:eet:jvmTest`, `:core:jvmTest`, `:core:compileAndroidMain`, `:core:compileAndroidDeviceTest` (instrumentované testy se v CI jen kompilují, běží lokálně na zařízeních), `:androidApp:assembleDebug`;
   - `ios` na macOS: `:eet:iosSimulatorArm64Test`, `:core:iosSimulatorArm64Test`, framework `Shared` pro simulátor, Xcode build pro simulátor bez podpisu.
 - **Playground z CI nejde:** nepřijímá spojení z cloudových CI. `PlaygroundIT` se v CI přeskočí (chybí `EET_PLAYGROUND=1`), pouští se lokálně (`11`, Příkazy).
 - **Renovate:** `.github/renovate.json5` (rozhodnutí `13`, bod 17), GitHub App nainstalovaná jen pro tento repozitář (kap. 3).
+
+### Kontroly `lint` a `pr-title` (zatím nepovinné)
+
+- **`lint`** (job v `ci.yml`, Ubuntu): `ktlintCheck` a `detekt`. Fáze A – nálezy job neshodí (souhrn v Job Summary, reporty v artefaktu `reports-lint`), pád nástroje ano. SARIF se do code scanning nenahrává. Podrobnosti a přechod do blokujícího režimu: `11`, „Lint: ktlint a detekt“.
+- **`pr-title`** (`.github/workflows/pr-title.yml`): název PR podle Conventional Commits (název PR = zpráva squash commitu). Jen `pull_request`, `permissions: {}`, bez checkoutu a bez akcí; titulek se nevypisuje.
+- **Povinné kontroly:** zatím jen `jvm-android` a `ios`. `pr-title` a `lint` přidá autor do rulesetu `main` (kap. 3) až po jednorázovém přeformátování a přepnutí lintu do blokujícího režimu (`11`); `pr-title` lze přidat dřív, jakmile projde na několika PR včetně Renovate (`semanticCommits`).

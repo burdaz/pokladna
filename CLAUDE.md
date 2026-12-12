@@ -5,7 +5,7 @@ Open-source pokladna pro stánkaře (**Android + iPhone**) s EET 2.0 (ČR, ostr�
 ## Komunikace
 - Česky; dokumentace jako `.md` v `docs/`. Autor je senior: stručně, věcně.
 - **Otázka není pokyn:** odpovědět, neimplementovat; při nejistotě se na konci zeptat, zda realizovat.
-- Rozhodnutí: aktivně se ptát, varianty + doporučená.
+- Rozhodnutí: aktivně se ptát, varianty + doporučená. **Každý dotaz na autora klást dialogem (nástroj `AskUserQuestion`)**, ne jen textem: otázka srozumitelná sama o sobě, 2–4 varianty, doporučená jako první s „(Recommended)“. Agenti (subagenti) otázky vrací řídicí/své session, ta je položí dialogem.
 
 ## Dokumenty (`docs/`)
 - `00` rozcestník a klíčová zjištění – **číst první** · `17` **tahák pravidel EET** (rejstřík s odkazy do `01`–`04`)
@@ -15,6 +15,7 @@ Open-source pokladna pro stánkaře (**Android + iPhone**) s EET 2.0 (ČR, ostr�
 - `11` vývojové prostředí, **všechny příkazy**, Python/venv · `12` plán a checklist · `13` ADR – 25 základních rozhodnutí
 - `14` nastavení GitHubu, gitu, Claude Code, hosting a CI · `15` řízení agentů, postup úkolu, zásady úspory
 - `16` **návrh modulu `core`** (schéma, fronta EET, blokace, číselná řada, prostředí, obnova DB; R1–R29) – zdroj pro `core` a technické detaily
+- `18` **návrh parseru odpovědi FS** (PR 3a: `EetResult`, `NeplatnaOdpoved`, `SoapFault`, R28)
 - `docs/zdroje/` oficiální podklady FS + testovací `.p12` s heslem – **v `.gitignore`, nikdy do gitu** (část TLP:AMBER)
 - `tools/eet-verify/` nezávislé ověření c14n, podpisu, SHA-256 a času proti referencím (Python, lxml, cryptography)
 
@@ -50,8 +51,9 @@ Open-source pokladna pro stánkaře (**Android + iPhone**) s EET 2.0 (ČR, ostr�
 - Podepisuje se jen Body; žádný Timestamp ani WS-Addressing; zpráva nejvýš 12 kB.
 - `<v4:Data>` se serializuje jednou, uloží k tržbě a při opakování se **nemění**. Opakování = nové `uuid_zpravy`, nový `dat_odesl`, `prvni_zaslani=false`.
 - Mezní doba odezvy ≥ 2 s (§ 19 ZoET); doslat bezodkladně po obnovení spojení, nejpozději do 48 h, a pokračovat i po 48 h; upozornění na tržbu bez POK od 24 h (R7).
-- Chyby −1, 8 a SOAP Fault `Server`/`Receiver` → opakovat později; 2, 3, 6, 7, jiný kladný kód a Fault `Client`/`Sender`/nerozpoznaný → odmítnuto, zásah (R20); kód 4 → tržba čeká, odesílání blokované do změny certifikátu nebo zásahu (R17); varování nebrání přijetí.
+- Chyby −1, 8 a SOAP Fault `Server`/`Receiver` → opakovat později; 2, 3, 6, 7, jiný kladný kód a Fault `Client`/`Sender`/nerozpoznaný → odmítnuto, zásah (R20); kód 4 → tržba čeká, odesílání blokované do změny certifikátu nebo zásahu (R17); varování nebrání přijetí. Neplatná odpověď (`NeplatnaOdpoved`: POK, `dat_prij`, struktura – i Fault bez kódu) → tržba čeká, opakovat; o výsledku rozhoduje tělo, HTTP status ho jen doplňuje; 3xx = nedoručeno (`docs/18`).
 - Podepisovat až při odeslání (certifikát platný v okamžiku zpracování na serveru).
+- **Ověření podpisu odpovědi FS je podmínkou ostrého provozu** (fáze 5); do té doby se do PRODUKCE neodesílá (brána B-2, `docs/19`, `docs/20`).
 - Playground nepřijímá spojení z cloudových CI → integrační testy jen lokálně.
 
 ## Příkazy (všechny a jednorázové nastavení: `docs/11`)
@@ -66,15 +68,15 @@ python3 -m venv .venv && .venv/bin/pip install -r tools/eet-verify/requirements.
 - **Python jen přes `.venv` v kořeni:** `.venv/bin/python …`, `.venv/bin/pip install -r …`; nikdy do systémového Pythonu ani `--break-system-packages`.
 
 ## Agenti a úspora (podrobně `docs/15`)
-- Řídicí session (hlavní kopie repa) plánuje podle `docs/12`, deleguje, kontroluje, pouští testy před PR. Autor vstupuje ve 3 bodech: zadání → schválení návrhu (**vždy počkat**) → push + PR.
+- Řídicí session (hlavní kopie repa) plánuje podle `docs/12`, deleguje, kontroluje, pouští testy před PR. Autor vstupuje ve 4 bodech: zadání → schválení návrhu (**vždy počkat**) → odsouhlasení pushe a PR (pushne a PR založí řídicí session) → merge.
 - Agenti: architekt, oponent, bezpecak, kontrolor-eet, koder (worktree), tester, dokumentarista, badatel, designer (worktree). Postup: architekt → oponent + bezpecak → schválení → koder/designer → tester + kontrolor-eet → oponent + bezpecak (diff) → dokumentarista; rozsah podle typu úkolu v `docs/15`.
 - `bezpecak` povinný u `eet`, certifikátu a klíčů, ukládání dat a záloh, sítě, oprávnění, nových závislostí a CI/Actions. Modely: `koder` výchozí opus (rutina sonnet), `tester` sonnet (kritické testy opus); `badatel` sonnet.
 - Paralelně jen nezávislé oblasti, každá ve vlastním worktree; do stejných souborů nikdy dva najednou; před koncem session commitnout.
 - **Úspora:** review kódu jednou na konci nad `git diff main…<větev>` (ne po commitech), po opravě nálezů [BLOKUJE]/[KRITICKÉ] cílené ověření; architekt ↔ oponent nejvýš 2 kola, pak rozhoduje autor; jeden úkol na session, po pushi `/clear`; neměnit `CLAUDE.md` ani agenty uprostřed jiného úkolu; formát řeší nástroje (ktlint/detekt, až budou v CI), oponent logiku a rizika; při vysokém čerpání 5h menší úkoly a levnější modely jen u rutiny – u `eet`, kritických částí `core` a review model nesnižovat, raději počkat nebo zmenšit úkol.
 
 ## Git
-- **Commit smí, push NIKDY** (push, PR a merge dělá autor). Povoleno `git status/diff/log/show/branch/switch/add/commit`. Zakázáno: `git push` (jakkoli, i `-C`, `--force`), `gh pr create/merge`, `gh release`, `gh repo edit`, `git reset --hard`, `git clean`, přepis historie (`rebase`/`commit --amend` pushnutých commitů, `filter-branch`).
+- **Commit smí; push a založení PR jen řídicí session a jen po odsouhlasení autorem** (dialog, pak potvrzení oprávnění `ask`); ostatní sessions a agenti nepushují – jejich výzvu k pushi autor vždy odmítne. Merge dělá autor. Povoleno `git status/diff/log/show/branch/switch/add/commit`, se souhlasem **jediný tvar pushe** `git push -u origin <větev>` (nebo `git push origin <větev>`) a `gh pr create`. Zakázáno: force push (jakkoli, i `-C`, `--force`, `+větev`), mazání vzdálených větví, push do `main`, obcházení pravidel a hooků (`git -C`/`-c` u pushe, `sh -c`, aliasy, `core.hooksPath`, `--no-verify`/`-n`, `gh api` se zápisem), `gh pr merge`, `gh release`, `gh repo edit`, `git reset --hard`, `git clean`, přepis historie (`rebase`/`commit --amend` pushnutých commitů, `filter-branch`). Push hlídá `tools/git-hooks/pre-push` (`docs/14`, kap. 2).
 - Větve `feat/…`, `fix/…`, `docs/…`, nikdy commit do `main`; Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`); merge = squash přes PR se zeleným CI.
-- **Shrnutí úkolu:** větev, commity, výsledky testů, co otestovat + **sekce „Agenti“**: kdo byl použit, závěry a řešení; u každého vynechaného agenta, který měl být podle `docs/15` použit (zejm. `oponent`, `bezpecak`, `kontrolor-eet`), důvod – bez ní úkol není hotový. Autor pak `git push -u origin <větev>` a PR.
+- **Shrnutí úkolu:** větev, commity, výsledky testů, co otestovat + **sekce „Agenti“**: kdo byl použit, závěry a řešení; u každého vynechaného agenta, který měl být podle `docs/15` použit (zejm. `oponent`, `bezpecak`, `kontrolor-eet`), důvod – bez ní úkol není hotový. Pak dialog „pushnout a založit PR?“; po souhlasu řídicí session `git push -u origin <větev>` + `gh pr create` (název Conventional Commits, vyplněná šablona).
 - **Nikdy necommitovat** `docs/zdroje/`, `*.p12`, keystore, hesla, `local.properties` (hlídá `tools/git-hooks/pre-commit`). **Nečíst** `.p12`, `password*.txt`, keystore – testy je čtou přes Gradle.
 - Nastavení Claude Code: `.claude/settings.json` (`docs/14`), osobní `.claude/settings.local.json` v `.gitignore`. Hosting a CI: `docs/14`.

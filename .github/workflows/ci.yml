@@ -28,12 +28,20 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+      - name: Kontrola SQL – samotest vzorů (docs/16 kap. 4.2)
+        run: tools/ci/kontrola-sql.sh --samotest
+      - name: Kontrola SQL – žádné REPLACE/IGNORE ani nebezpečná pragmata v produkčních zdrojích
+        run: tools/ci/kontrola-sql.sh
       - name: EET jádro – testy na JVM (golden testy proti vzorům FS)
         run: ./gradlew :eet:jvmTest --stacktrace
       - name: Core – testy na JVM a kompilace Android části (vč. device testů pro S7)
         run: ./gradlew :core:jvmTest :core:compileAndroidMain :core:compileAndroidDeviceTest --stacktrace
       - name: Android – sestavení
         run: ./gradlew :androidApp:assembleDebug --stacktrace
+      - name: "shared: testy na JVM hostiteli (Android host test)"
+        run: ./gradlew :shared:testAndroidHostTest --stacktrace
+      - name: Core – ověření schématu proti 1.db (verifyMigrations)
+        run: ./gradlew :core:verifySqlDelightMigration --stacktrace
       - name: Reporty testů
         if: failure()
         uses: actions/upload-artifact@v4
@@ -62,9 +70,55 @@ jobs:
           xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build
+      - name: "shared: testy na iOS simulátoru"
+        run: ./gradlew :shared:iosSimulatorArm64Test --stacktrace
       - name: Reporty testů
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: reports-ios
           path: "**/build/reports/"
+
+  # Lint (ktlint + detekt) – fáze A, neblokující: nálezy úlohy jen hlásí (souhrn a reporty níže),
+  # pád nástroje (neplatná konfigurace, chyba, nevyřešená závislost) job shodí.
+  # Přechod do blokujícího režimu: docs/11, „Lint: ktlint a detekt“.
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: ktlint
+        run: ./gradlew ktlintCheck --stacktrace
+      - name: detekt
+        if: ${{ !cancelled() }}  # i po pádu ktlintu, ať je v jednom běhu vidět oboje
+        run: ./gradlew detekt --stacktrace
+      - name: Souhrn nálezů
+        if: always()
+        run: |
+          {
+            echo "## Lint (neblokující)"
+            if [ -f build/reports/ktlint/ktlint-summary.txt ]; then
+              echo "### ktlint – $(grep -cE '^.+:[0-9]+:[0-9]+: ' build/reports/ktlint/ktlint.txt || true) nálezů"
+              echo '```'
+              cat build/reports/ktlint/ktlint-summary.txt
+              echo '```'
+            fi
+            for f in build/reports/detekt/*.md; do
+              if [ -f "$f" ]; then cat "$f"; fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Reporty lintu
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-lint
+          path: |
+            build/reports/detekt/
+            build/reports/ktlint/
+          retention-days: 7
+          if-no-files-found: ignore

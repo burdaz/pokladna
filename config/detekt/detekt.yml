@@ -1,0 +1,37 @@
+# detekt 2.x – jen odchylky od výchozí konfigurace (úlohy běží s --build-upon-default-config).
+# Výchozí konfiguraci aktuální verze vypíše: detekt-cli --generate-config <soubor>.
+# Neznámé klíče detekt odmítne (validace konfigurace, exit 3) → po aktualizaci detektu ověřit během.
+# Testové zdrojové sady KMP (commonTest, jvmTest, iosTest, androidDeviceTest …) pokrývá vzor '**/*Test/**'.
+
+complexity:
+  LongMethod:
+    excludes: ['**/*Test/**', '**/test/**']
+  LargeClass:
+    excludes: ['**/*Test/**', '**/test/**']
+  LongParameterList:
+    # composable funkce mají přirozeně mnoho parametrů (modifier, stav, callbacky)
+    ignoreAnnotated: ['Composable']
+  TooManyFunctions:
+    excludes: ['**/*Test/**', '**/test/**']
+
+naming:
+  FunctionNaming:
+    # výchozí výjimky testů rozšířené o androidDeviceTest atd.; composable funkce se píší PascalCase
+    excludes: ['**/*Test/**', '**/test/**']
+    ignoreAnnotated: ['Composable']
+
+style:
+  ForbiddenComment:
+    # TODO s odkazem na issue je povolené: TODO(#123): …
+    allowedPatterns: 'TODO\(#\d+\)'
+  MagicNumber:
+    # výchozí seznam doplněný o všechny testové sady KMP; skripty Gradle jako ve výchozím
+    excludes: ['**/*Test/**', '**/test/**', '**/*.kts']
+  MaxLineLength:
+    # shodně s .editorconfig (max_line_length = 120); vzory/ = golden data FS (dlouhé řetězce XML)
+    maxLineLength: 120
+    excludeRawStrings: true
+    excludes: ['**/vzory/**']
+  UnusedPrivateFunction:
+    # v detektu 2.x nahrazuje UnusedPrivateMember; náhledy Compose volá jen IDE
+    ignoreAnnotated: ['Preview']

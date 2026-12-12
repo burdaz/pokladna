@@ -1,0 +1,69 @@
+-- Konfigurace (docs/16 kap. 4.3): prodejce a pokladna (jeden řádek id = 1), nastavení UI.
+-- Jediné místo s ON CONFLICT: konfigurace se ukládá jen upsertem ON CONFLICT (…) DO UPDATE
+-- (docs/16 kap. 4.2, kontrola SQL Z3). Komentáře jen nad příkazy (S2: komentář uvnitř CREATE
+-- by se uložil do sqlite_master).
+
+CREATE TABLE prodejce (
+  id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+  jmeno TEXT NOT NULL,
+  ico TEXT CHECK (ico IS NULL OR (length(ico) = 8 AND ico NOT GLOB '*[^0-9]*')),
+  adresa TEXT NOT NULL,
+  provozovna TEXT,
+  text_paticka TEXT,
+  vychozi_popis TEXT,
+  iban TEXT CHECK (iban IS NULL OR length(iban) BETWEEN 15 AND 34),
+  qr_zprava TEXT CHECK (qr_zprava IS NULL OR (instr(qr_zprava, '*') = 0 AND length(qr_zprava) <= 60)),
+  zmeneno INTEGER NOT NULL
+);
+
+-- eic_popl = CZ + 8–10 číslic, id_pokl = string20 z XSD [0-9a-zA-Z.,:;/#\-_ ] (EetValidation; v GLOB je - na konci třídy).
+CREATE TABLE pokladna (
+  id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+  eic_popl TEXT NOT NULL CHECK (substr(eic_popl, 1, 2) = 'CZ' AND length(eic_popl) BETWEEN 10 AND 12
+                                 AND substr(eic_popl, 3) NOT GLOB '*[^0-9]*'),
+  id_jednotky INTEGER NOT NULL CHECK (id_jednotky BETWEEN 1 AND 999999999),
+  id_pokl TEXT NOT NULL CHECK (length(id_pokl) BETWEEN 1 AND 20 AND id_pokl NOT GLOB '*[^0-9a-zA-Z.,:;/#_ -]*'),
+  cislo_zarizeni INTEGER NOT NULL CHECK (cislo_zarizeni BETWEEN 0 AND 9),
+  mezni_doba_ms INTEGER NOT NULL CHECK (mezni_doba_ms BETWEEN 2000 AND 20000),
+  zmeneno INTEGER NOT NULL
+);
+
+-- Z = 0 právě v playgroundu (R8). Fail-closed (S7, N1): bez db_info se odmítne každé Z.
+CREATE TRIGGER pokladna_z_insert BEFORE INSERT ON pokladna
+WHEN NOT EXISTS (SELECT 1 FROM db_info WHERE id = 1 AND (prostredi = 'PLAYGROUND') = (new.cislo_zarizeni = 0))
+BEGIN SELECT RAISE(ABORT, 'cislo zarizeni neodpovida prostredi'); END;
+
+CREATE TRIGGER pokladna_z_update BEFORE UPDATE OF cislo_zarizeni ON pokladna
+WHEN NOT EXISTS (SELECT 1 FROM db_info WHERE id = 1 AND (prostredi = 'PLAYGROUND') = (new.cislo_zarizeni = 0))
+BEGIN SELECT RAISE(ABORT, 'cislo zarizeni neodpovida prostredi'); END;
+
+CREATE TABLE nastaveni (klic TEXT NOT NULL PRIMARY KEY, hodnota TEXT NOT NULL);
+
+ulozitProdejce:
+INSERT INTO prodejce (id, jmeno, ico, adresa, provozovna, text_paticka, vychozi_popis, iban, qr_zprava, zmeneno)
+VALUES (1, :jmeno, :ico, :adresa, :provozovna, :textPaticka, :vychoziPopis, :iban, :qrZprava, :zmeneno)
+ON CONFLICT (id) DO UPDATE SET
+  jmeno = excluded.jmeno,
+  ico = excluded.ico,
+  adresa = excluded.adresa,
+  provozovna = excluded.provozovna,
+  text_paticka = excluded.text_paticka,
+  vychozi_popis = excluded.vychozi_popis,
+  iban = excluded.iban,
+  qr_zprava = excluded.qr_zprava,
+  zmeneno = excluded.zmeneno;
+
+ulozitPokladnu:
+INSERT INTO pokladna (id, eic_popl, id_jednotky, id_pokl, cislo_zarizeni, mezni_doba_ms, zmeneno)
+VALUES (1, :eicPopl, :idJednotky, :idPokl, :cisloZarizeni, :mezniDobaMs, :zmeneno)
+ON CONFLICT (id) DO UPDATE SET
+  eic_popl = excluded.eic_popl,
+  id_jednotky = excluded.id_jednotky,
+  id_pokl = excluded.id_pokl,
+  cislo_zarizeni = excluded.cislo_zarizeni,
+  mezni_doba_ms = excluded.mezni_doba_ms,
+  zmeneno = excluded.zmeneno;
+
+ulozitNastaveni:
+INSERT INTO nastaveni (klic, hodnota) VALUES (:klic, :hodnota)
+ON CONFLICT (klic) DO UPDATE SET hodnota = excluded.hodnota;
