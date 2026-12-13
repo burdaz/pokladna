@@ -42,9 +42,6 @@ object EetXml {
 
     const val SOAP_ACTION = "http://fs.gov.cz/eet/OdeslaniTrzby"
 
-    /** Maximální velikost celé zprávy včetně obálky (kritická kontrola FS). */
-    const val MAX_MESSAGE_BYTES = 12 * 1024
-
     // ---------------------------------------------------------------- atributy z modelu
 
     fun hlavickaAttributes(h: TrzbaHlavicka): Map<String, String> = buildMap {
