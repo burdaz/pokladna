@@ -190,6 +190,18 @@ Kermit, rotační lokální log, žádná telemetrie. Kód: `core/…/core/log/`
 - **Best-effort:** zápis je neblokující (fronta 256 zpráv, při přetečení se zprávy zahazují a počítají – počet je v hlavičce exportu); při ukončení procesu se poslední zprávy mohou ztratit. `kermit-io` při `IOException` jen vypíše `println` na standardní výstup (v release tedy i do Logcatu, bez obsahu zprávy). Pravdou je DB, ne log. Selhání souborů aplikaci neshodí (`Logovani.problemy`; bez souboru se v release neloguje nic).
 - **Pravidla pro kód:** nelogovat citlivé (hesla, klíče, PIN, e-maily zákazníků, celé XML/PEM) – redakce je pojistka, ne omluva. Používat **předanou instanci `Logger`** (konstruktorem), ne globální `Logger`/`Logger.Companion`. Výjimky logovat přes `logger.w/e(throwable)`; `CancellationException` není chyba (kromě `TimeoutCancellationException`).
 
+### Release build a kontrola verze
+
+Podrobný postup, Keychain a pravidla: `21`. Release skript spouští **jen autor ve vlastním terminálu**, nikdy Claude Code ani `tools/claude/gradle.sh`; hesla se neexportují (skript je bere z Keychain).
+
+```bash
+tools/release/check-version.sh               # jen version.properties a project.pbxproj
+tools/release/check-version.sh --android androidApp/build/outputs/apk/release/output-metadata.json
+tools/release/check-version.sh --ios <DerivedData>/Build/Products/Debug-iphonesimulator/Pokladna.app
+tools/release/build-release.sh               # jen autor: build/release/pokladna-X.Y.Z.aab/.apk, tag vX.Y.Z na HEAD
+./gradlew :androidApp:assembleRelease        # nepodepsaný release (bez hesel; cesta a alias nevadí; tak i v CI)
+```
+
 ## Ostatní
 
 - Git: `brew install git` nebo Command Line Tools.

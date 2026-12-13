@@ -1,1 +1,3 @@
 *.db binary
+# Zdroj verze se čte jako .properties (Gradle) i jako .xcconfig (Xcode) – vždy LF (CRLF by Gradle odmítl).
+version.properties text eol=lf
