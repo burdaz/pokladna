@@ -147,8 +147,10 @@ class TransportOkrajeTest {
     }
 
     /**
-     * Tělo nad limitem a pak ticho bez zavření spojení → `PrilisVelke` hned, ne až po pojistce enginu.
-     * Hlídá i přesně limit + 1 bajt jedním `flush()`, kde Ktor `readRemaining(max + 1)` čekal na další data.
+     * Tělo nad limitem a pak ticho bez zavření spojení → `PrilisVelke`, ne čekání na mezní dobu či pojistku.
+     * Zaseknutí Ktor `readRemaining(max + 1)` deterministicky vyvolá jen délka limit + 1 jedním `flush()`
+     * (limit na hranici bloku → čekal na další data, MockEngine nemá pojistku, visel by donekonečna);
+     * limit + 2 a 70 KiB jsou regresní pokrytí. Timeout 5 s jen kvůli studené JVM a vytíženému CI.
      * Hranici (přesně limit a konec proudu → `Telo`) kontroluje [limitVBajtechNeVeZnacich].
      */
     @Test
@@ -158,7 +160,7 @@ class TransportOkrajeTest {
             kanal.writeFully(ByteArray(delka) { 'x'.code.toByte() })
             kanal.flush() // kanál se nezavírá: server mlčí a spojení drží
             try {
-                val v = withTimeoutOrNull(1.seconds) {
+                val v = withTimeoutOrNull(5.seconds) {
                     klient { respond(kanal, HttpStatusCode.OK) }.posliSoapNa(url, zprava, MAX_TELO_BAJTU)
                 }
                 assertIs<SurovaOdpoved.PrilisVelke>(v, "délka $delka")
@@ -168,6 +170,31 @@ class TransportOkrajeTest {
             }
         }
     }
+
+    /**
+     * Spojení přerušené uprostřed těla (kanál zavřený s chybou) → výjimka sítě, ne useknuté `Telo`.
+     * Přes MockEngine závisí na souběhu kopie v `DefaultTransform`, proto i přímo nad [prectiNejvys]:
+     * `readAvailable` u kanálu s `closedCause` vrátí -1 bez výjimky (nález bezpecaka a oponenta).
+     */
+    @Test
+    fun preruseniUprostredTelaVyhodiVyjimku() = test {
+        for (primo in listOf(true, false)) {
+            val kanal = ByteChannel()
+            kanal.writeFully("<a>část".encodeToByteArray())
+            kanal.flush()
+            kanal.cancel(PreruseneSpojeni())
+            val chyba = assertFailsWith<Throwable>("přímo=$primo") {
+                if (primo) {
+                    kanal.prectiNejvys(MAX_TELO_BAJTU + 1)
+                } else {
+                    klient { respond(kanal, HttpStatusCode.OK) }.posliSoapNa(url, zprava, MAX_TELO_BAJTU)
+                }
+            }
+            assertTrue(generateSequence(chyba) { it.cause }.any { it is PreruseneSpojeni }, "přímo=$primo: $chyba")
+        }
+    }
+
+    private class PreruseneSpojeni : Exception("přerušené spojení")
 
     /** Prázdné tělo, neplatný a záporný `Content-Length`: čte se tělo, nespadne. */
     @Test

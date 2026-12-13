@@ -147,18 +147,25 @@ internal suspend fun HttpClient.posliSoapNa(url: Url, telo: ByteArray, maxBajtu:
 /**
  * Přečte nejvýš [max] bajtů: skončí koncem proudu, nebo hned po naplnění [max] bajtů (dál už nečeká).
  *
- * Ne Ktor `readRemaining(max)`: ten po dosažení limitu ještě volá `awaitContent()` a čeká na další bajt
- * nebo konec proudu, takže server, který po těle mlčí a spojení nezavře, by `PrilisVelke` oddálil
- * až na pojistku enginu (na Darwinu k tomu nestabilně vede i souběh v getteru `readBuffer`, kvůli kterému
- * `readRemaining` přepočítá zbytek pod nulu). docs/19 kap. 3.4: `PrilisVelke` rychle.
+ * Ne Ktor `readRemaining(max)`: padne-li limit na hranici bloku (buffer prázdný), ještě volá `awaitContent()`
+ * a čeká na další bajt nebo konec proudu. Server, který po těle mlčí a spojení nezavře, by tak místo rychlého
+ * `PrilisVelke` nechal vypršet mezní dobu volajícího nebo pojistku enginu (na Darwinu k tomu nestabilně vede
+ * i souběh v getteru `readBuffer`, kvůli kterému `readRemaining` přepočítá zbytek pod nulu).
+ * docs/19 kap. 3.4: `PrilisVelke` rychle.
+ *
+ * Kanál zavřený s chybou (přerušené spojení uprostřed těla) vyhodí její příčinu, nevrátí useknuté tělo:
+ * `readAvailable` vrací -1 i při `closedCause` a výjimku sám nevyhodí.
  */
-private suspend fun ByteReadChannel.prectiNejvys(max: Int): ByteArray {
+internal suspend fun ByteReadChannel.prectiNejvys(max: Int): ByteArray {
     val pole = ByteArray(max)
     var n = 0
     while (n < max) {
         // -1 = konec proudu; jinak čeká na ≥ 1 bajt (0 při souběhu je neškodné, další volání znovu čeká).
         val precteno = readAvailable(pole, n, max - n)
-        if (precteno < 0) break
+        if (precteno < 0) {
+            closedCause?.let { throw it }
+            break
+        }
         n += precteno
     }
     return if (n == max) pole else pole.copyOf(n)
