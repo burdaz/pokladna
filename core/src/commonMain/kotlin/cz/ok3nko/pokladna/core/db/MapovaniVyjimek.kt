@@ -36,6 +36,9 @@ internal object KodSqlite {
     /** I/O ve smyslu Q9 (iOS: bez ochrany dat → `NedostupnaDoOdemceni`). */
     val IO = setOf(IOERR, CANTOPEN, PERM, AUTH, READONLY)
 
+    /** Příčiny `MigraceException`, které zůstanou `ChybaIo` (I/O, plný disk, přechodné BUSY); jinak `MigraceSelhala`. */
+    val MIGRACE_IO = IO + setOf(FULL, BUSY)
+
     /** Chyba programu ([Q10 A] → `NeocekavanaChyba`). */
     val PROGRAM = setOf(CONSTRAINT, MISUSE, RANGE)
 }
@@ -106,9 +109,11 @@ private fun typovana(x: Throwable, jeIos: Boolean, chranena: () -> Boolean?): Ma
     is ChybaMistaException -> Mapovani.ChybaIo(KodSqlite.FULL)
 
     is MigraceException -> {
-        // rozhoduje příčina: I/O nebo FULL → ChybaIo, CORRUPT → odložit, jinak MigraceSelhala
+        // rozhoduje příčina (docs/22 kap. 4.1, tester 1): I/O, FULL a BUSY (přechodné) → ChybaIo,
+        // CORRUPT → odložit; chyba SQL (ERROR), LOCKED a ostatní → MigraceSelhala
         when (val m = x.cause?.let { mapuj(it, jeIos, chranena) }) {
-            is Mapovani.ChybaIo, Mapovani.NedostupnaDoOdemceni, is Mapovani.Odlozit -> m
+            is Mapovani.ChybaIo -> if (m.kod in KodSqlite.MIGRACE_IO) m else Mapovani.MigraceSelhala(x.z, x.na)
+            Mapovani.NedostupnaDoOdemceni, is Mapovani.Odlozit -> m
             else -> Mapovani.MigraceSelhala(x.z, x.na)
         }
     }

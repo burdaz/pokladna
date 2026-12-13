@@ -2,11 +2,9 @@ package cz.ok3nko.pokladna.core.db
 
 import cz.ok3nko.eet.api.EetEnvironment
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertTrue
 
 /**
  * Tabulka mapování (docs/22 kap. 4.1) po řádcích pro všechny kombinace `jeIos` × `chranenaDataDostupna`
@@ -153,11 +151,9 @@ class MapovaniTabulkaTest {
     }
 
     /**
-     * NÁLEZ testera (docs/22 kap. 4.1: „MigraceException … I/O nebo FULL → ChybaIo, CORRUPT → Poskozena,
-     * jinak MigraceSelhala“): chyba DDL migrace nese SQLITE_ERROR (1) – „no such table“, syntaxe – a dnes se
-     * mapuje na `ChybaIo(1)`. Odstranit `@Ignore` po opravě `typovana()` v `MapovaniVyjimek.kt`.
+     * Tester 1 (docs/22 kap. 4.1): chyba DDL migrace nese SQLITE_ERROR (1) – „no such table“, syntaxe –
+     * a je to `MigraceSelhala`, ne `ChybaIo(1)`.
      */
-    @Ignore
     @Test
     fun migraceSChybouSqlJeMigraceSelhala() {
         for ((ios, ch) in varianty) {
@@ -166,12 +162,15 @@ class MapovaniTabulkaTest {
         }
     }
 
-    /** Dnešní chování nálezu výše: aspoň fail-closed (žádné odložení ani `Chybi`). */
+    /** BUSY (5) je přechodné → `ChybaIo(5)`; LOCKED (6) a jiné kódy mimo I/O a FULL → `MigraceSelhala`. */
     @Test
-    fun migraceSChybouSqlNeniDestruktivni() {
+    fun migraceBusyJeChybaIoOstatniMigraceSelhala() {
         for ((ios, ch) in varianty) {
-            val v = m(MigraceException(1, 2, SqliteKodException(1)), ios, ch)
-            assertTrue(v is Mapovani.MigraceSelhala || v == Mapovani.ChybaIo(1), "$v")
+            val s = "ios=$ios chranena=$ch"
+            assertEquals(Mapovani.ChybaIo(5), m(MigraceException(1, 2, SqliteKodException(5)), ios, ch), s)
+            assertEquals(Mapovani.ChybaIo(5), m(MigraceException(1, 2, SqliteKodException(261)), ios, ch), s)
+            assertEquals(Mapovani.MigraceSelhala(1, 2), m(MigraceException(1, 2, SqliteKodException(6)), ios, ch), s)
+            assertEquals(Mapovani.MigraceSelhala(1, 2), m(MigraceException(1, 2, SqliteKodException(7)), ios, ch), s)
         }
     }
 

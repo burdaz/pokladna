@@ -3,7 +3,6 @@ package cz.ok3nko.pokladna.core.db
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.model.TypUdalosti
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -44,12 +43,7 @@ class MigraceDoplnekTest {
         overNezmeneno(adresar, pred)
     }
 
-    /**
-     * NÁLEZ testera: chyba DDL migrace (SQLITE_ERROR, „no such table“) → dnes `ChybaIo(1)`, návrh
-     * (docs/22 kap. 4.1) `MigraceSelhala`. Data jsou v obou případech beze změny – to ověřuje
-     * [chybaSqlVMigraciNeniDestruktivni]; tento test odstranit z `@Ignore` po opravě mapování.
-     */
-    @Ignore
+    /** Tester 1: chyba DDL migrace (SQLITE_ERROR, „no such table“) → `MigraceSelhala` (docs/22 kap. 4.1). */
     @Test
     fun chybaSqlVMigraciJeMigraceSelhala() = sCore { adresar ->
         pripravDb(adresar)
@@ -71,8 +65,7 @@ class MigraceDoplnekTest {
                 d.execute(null, "ALTER TABLE neexistuje ADD COLUMN x", 0)
             }),
         )
-        println("MigraceDoplnek ${platforma.nazev} SQLITE_ERROR: $r (návrh: MigraceSelhala(1, 2))")
-        assertTrue(r == OtevreniVysledek.MigraceSelhala(1, 2) || r == OtevreniVysledek.ChybaIo(1), "$r")
+        assertEquals(OtevreniVysledek.MigraceSelhala(1, 2), r)
         overNezmeneno(adresar, pred)
         // opakované otevření s opravenou migrací použije tentýž snímek (bz S3) a projde
         val c = Otevirac(adresar).ok(
