@@ -1,6 +1,12 @@
 // TEAM_ID: Apple Developer Team ID (Xcode → Signing & Capabilities). Prázdné = osobní tým, podpis na 7 dní.
 TEAM_ID=
+// Bundle ID (docs/13 #3, #4): Release = cz.ok3nko.pokladna (konečné, neměnit), Debug = …pokladna.debug
+// (jako Android applicationIdSuffix) – debug = playground má vlastní kontejner (DB, logy) i Keychain
+// a nikdy nevidí produkční data. TEAM_ID do bundle ID nepatří (jen DEVELOPMENT_TEAM v pbxproj).
+// Bundle Identifier ani Team v Xcode (Signing & Capabilities) neměnit – zapsalo by se do pbxproj (hlídá CI).
 BUNDLE_ID=cz.ok3nko.pokladna
+BUNDLE_ID_SUFFIX=
+BUNDLE_ID_SUFFIX[config=Debug]=.debug
 APP_NAME=Pokladna
 
 // KMP sestavuje jen iosSimulatorArm64 (Apple Silicon); generický cíl simulátoru by chtěl i x86_64
