@@ -100,6 +100,7 @@ security add-generic-password -s pokladna-key -a "$USER" -T "" -w          # vol
 
 - Hesla předaná Gradlu by skončila v (šifrované) položce configuration cache v `rootDir/.gradle`, přičemž šifrovací klíč leží v `~/.gradle` – pro agenty se stejnými právy čitelné. Proto `--no-configuration-cache`; Gradle navíc čte hesla jen u release úloh a při načtených heslech je `checkReleaseSigning` `notCompatibleWithConfigurationCache` (položka CC se neuloží).
 - Env předané běžícímu daemonu jinými procesy stejného uživatele je viditelné; jednorázový `--no-daemon` + Kotlin in-process to omezuje.
+- **Claude Code má čtení klíče a hesel zakázané pravidly (hrubé síto):** `.claude/settings.json` má `deny` na čtení `~/.pokladna-signing/**`, `*.p8`, `.gradle/configuration-cache/**`, klíče CC v `~/.gradle/caches/*/cc-keystore/**` a `~/Library/Keychains/**`, na zmínky těchto cest v Bashi, čtení Keychain (`find-generic-password` aj.), `keytool`, `build-release.sh` a nástroje na výrobu TTY (`script`, `expect`, `unbuffer`) – podrobně `14`, kap. 1. Pravidla nejsou bezpečnostní hranice (obejde je skript nebo jiný zápis). Hranicí je dialog Keychain (`-T ""`, nikdy „Always Allow“), review Gradle kódu v tagu a release bez běžící session (ani procesů na pozadí z worktrees: `ps -axo pid,command | grep -F .claude/worktrees`); kontrola TTY a `CLAUDECODE` ve skriptu jen brání omylu (obejde je `script`/`env -u`).
 
 ### Chování (`checkReleaseSigning`, před `preReleaseBuild`)
 
@@ -182,6 +183,6 @@ Pravidla pro C (bezpečnostní nálezy; dodržet při zavedení):
 
 ## 9 Doporučení mimo tento úkol
 
-- Deny pravidla v `.claude/settings.json` (`~/.pokladna-signing/**`, `*.p8`, `.gradle/configuration-cache/**`, `security find-generic-password`, `keytool`, `build-release.sh`, `printenv`/`env`) – předáno řídicí session jako samostatný úkol; stejně připnutí akcí na SHA v `ci.yml`.
+- ~~Deny pravidla v `.claude/settings.json`~~ – hotovo 13. 12. 2026 (`chore/claude-deny-podpis`, viz kap. 3 „Proč takto“ a `14` kap. 1); `printenv`/`env` záměrně ne (hesla nejsou v prostředí Claude Code). Zbývá připnutí akcí na SHA v `ci.yml`.
 - GitHub secret scanning + push protection (`13` #15).
 - `.gitignore` a hooky `pre-commit` a `pre-push` (sdílené kontroly v `tools/git-hooks/zakazane-cesty.sh`) hlídají `*.p8`, `*.mobileprovision`, `*.ks`, `*.pkcs12`, `*.pk8`, `*.der`, `*.key`, `*.bks`, `*.keychain(-db)`, `pepk*.zip`, `*signing*.properties`, `*.b64`/`*.base64` a obsah s hesly podpisu zapsanými natvrdo (`obsahuje_heslo_natvrdo`: Gradle, `POKLADNA_…PASSWORD` i v YAML, `android.injected.signing`, `keytool -storepass`, `apksigner --ks-pass` / `openssl -passin` s doslovnou hodnotou `pass:…`, `security … -P`); odkazy na proměnné (`"$PW"`, `${{ secrets.X }}`) projdou.

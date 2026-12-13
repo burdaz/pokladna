@@ -76,7 +76,7 @@ Zápisové `gh` (komentáře, issues, `gh api`, nastavení repa) vrstvy 3 a 4 ne
 | mody (`tool.check`) běží po hooku a mohou schválit, co hook zablokoval | neinstalovat |
 | shell snapshoty `~/.claude/shell-snapshots/*.sh` a `~/.zshenv` s funkcí `git(){…}`: hook vidí `git status`, shell spustí funkci | třída S chytí textové zmínky; jinak mimo dosah |
 | teammates mimo proces nemají `agent_id`: v MAIN dostanou kontext R (ask místo deny) | autor u promptu; dokumentovat v `15` |
-| Edit/Write `~/.claude/settings.json`, skriptu hooku nebo `.git/config` (hook hlídá jen Bash) | ask `Edit/Write(tools/claude/hooks/**)` (O13); tvrdě jen C' (O1) |
+| Edit/Write `~/.claude/settings.json`, skriptu hooku nebo `.git/config` (hook hlídá jen Bash) | ask `Edit/Write(//**/tools/claude/**)` (O13, provedeno 13. 12. 2026 v `chore/claude-deny-podpis`, rozšířeno na celé `tools/claude/` a na hlavní kopii); tvrdě jen C' (O1) |
 | `disableAllHooks`, `--bare`, `--settings` zadané autorem | záměrně |
 | chyba parseru | fail-closed: nejasné → U, výjimka → exit 2 |
 
