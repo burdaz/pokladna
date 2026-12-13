@@ -21,7 +21,7 @@ interface EetSigner {
 }
 
 /** Výsledek importu pokladního certifikátu. */
-class LoadedCertificate(
+class LoadedCertificate internal constructor(
     val signer: EetSigner,
     /** Čitelný popis subjektu (typicky obsahuje EIČ). */
     val subject: String,
