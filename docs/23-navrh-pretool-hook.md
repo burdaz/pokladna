@@ -460,6 +460,15 @@ Nové případy patří do `.tsv`, ne do runneru. V CI běží v jobu `ios` (O15
 | 10 | Měřit podíl U (kolik promptů „nerozebral“) první dva týdny; při návyku na ask zpřísnit (O3) | autor |
 | 11 | Dokumentace (`dokumentarista`): `14` kap. 1 „Známé omezení“ odkaz na `23` a konfigurace jako osobní nastavení (vzor 1b); `CLAUDE.md` sekce Git jedna věta („PreToolUse hook `tools/claude/hooks/bash-guard.py` pustí na `ask` jen kanonický push a PR z řídicí session v kořeni hlavní kopie na `main`, ostatní tvary zamítne; `docs/23`“); `CLAUDE.md` sekce **Příkazy**: výjimka Python mimo `.venv` (hook a jeho testy `/usr/bin/python3 -I -S`) a příkaz testů; `15` Model řízení (teammates mimo proces = R); `11` výjimka Pythonu; `12` odškrtnout | dokumentarista |
 
+**Aktivováno 13. 12. 2026.** Autor vložil konfiguraci do `~/.claude/settings.json` (záloha `settings.json.pred-bash-guard`); `/hooks` ukazuje PreToolUse `Bash|Monitor|PowerShell`, zdroj User. Výsledky zkoušek v řídicí session (krok 8):
+
+- `git status` a `gh pr view` projdou bez promptu;
+- `sh -c 'git push origin feat/neexistujici-zkouska'` → deny s návodem;
+- `/usr/bin/git push origin feat/neexistujici-zkouska` → deny;
+- kanonický `git push -u origin feat/neexistujici-zkouska` → prompt, autor odmítl.
+
+Zjištění z prvního provozu: `gh pr create` s `--body-file` z `~/.claude/jobs/…` → deny (tělo jen z hlavní kopie nebo `/tmp`); `gh pr create` řetězený přes `&&` → deny (jen samostatně); zápis do `~/.claude/**` přes Bash → deny (paměť agenta jen nástroji Edit/Write); i skript, jehož text jen zmiňuje cestu nastavení, je deny (O5). Neověřeno zůstává: subagent a `claude -w`, kontrola O v jiném projektu, fail-closed se špatnou cestou, `-p`/`dontAsk`/`bypassPermissions`.
+
 **Přesný diff aktivace (krok 5):** řídicí session ho připraví proti aktuálnímu `~/.claude/settings.json` (přidá klíč `hooks` z kap. 6 s absolutní cestou ke skriptu v hlavní kopii) a autor ho odsouhlasí až po merge. Osobní nastavení se do repa necommituje.
 
 ---
