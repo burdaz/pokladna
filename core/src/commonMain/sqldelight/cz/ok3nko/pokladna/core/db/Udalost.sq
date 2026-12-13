@@ -30,3 +30,24 @@ SELECT id, cas, detail FROM udalost WHERE typ = :typ ORDER BY id DESC LIMIT 1;
 -- docs/22 kap. 6.3: eskalace [Q1 A] (≥ 2 nepotvrzená poškození za 30 dní); cas > teď (hodiny zpět) je v okně
 pocetTypuOd:
 SELECT count(*) FROM udalost WHERE typ = :typ AND cas >= :od;
+
+-- docs/24 kap. 7.1: rate-limit TREZOR_NEDOSTUPNY (1× za 24 h na detail)
+posledniTypuSDetailem:
+SELECT cas FROM udalost WHERE typ = :typ AND detail = :detail ORDER BY id DESC LIMIT 1;
+
+-- docs/24 K5 A: počet záznamů téže chyby trezoru v okně (cas > teď – hodiny zpět – se počítá do okna)
+pocetTypuSDetailemOd:
+SELECT count(*) FROM udalost WHERE typ = :typ AND detail = :detail AND cas >= :od;
+
+-- docs/24 kap. 7.3: vyřešená situace; prefix = 'situace=<16 hex>;' (25 znaků)
+rozhodnutiSituace:
+SELECT count(*) FROM udalost
+WHERE typ IN ('ROZHODNUTI_ZARIZENI', 'KLON_INSTALACE', 'RESTART_RADY') AND substr(detail, 1, 25) = :prefix;
+
+-- docs/24 K2 A: zjištěný klon bez pozdějšího vyřešení (záznam s prefixem situace=)
+nevyresenyKlon:
+SELECT EXISTS (
+  SELECT 1 FROM udalost z WHERE z.typ = 'KLON_INSTALACE' AND substr(z.detail, 1, 9) = 'zjisteno;'
+  AND NOT EXISTS (SELECT 1 FROM udalost v WHERE v.id > z.id
+                  AND v.typ IN ('ROZHODNUTI_ZARIZENI', 'KLON_INSTALACE', 'RESTART_RADY')
+                  AND substr(v.detail, 1, 8) = 'situace='));

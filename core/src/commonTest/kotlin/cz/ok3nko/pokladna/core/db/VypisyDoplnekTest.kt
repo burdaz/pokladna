@@ -11,11 +11,13 @@ import cz.ok3nko.pokladna.core.PokladnaCore
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.Zalozeni
 import cz.ok3nko.pokladna.core.platform.FakeHodiny
+import cz.ok3nko.pokladna.core.platform.StavRady
 import cz.ok3nko.pokladna.core.platform.Trezor
 import cz.ok3nko.pokladna.core.platform.ZarizeniTrezor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
@@ -120,23 +122,46 @@ class VypisyDoplnekTest {
         } finally {
             platforma.chmod(a3, 0x1C0)
         }
-        // [Q10 A]: neočekávaná chyba se zprávou obsahující cestu → NeocekavanaChyba(typ) bez zprávy
+        // docs/24 nález 14: výjimka trezoru se zprávou s cestou → Nedostupny(KOD_VYJIMKA_TREZORU), otevření pokračuje
         val zlyTrezor = object : ZarizeniTrezor {
             override fun znackaInstalace(prostredi: EetEnvironment): Trezor<String> =
                 throw IllegalStateException("Keychain $adresar/$znacka")
-            override fun ulozZnackuInstalace(prostredi: EetEnvironment, uuid: String) = false
+            override fun ulozZnackuInstalace(prostredi: EetEnvironment, uuid: String) =
+                throw IllegalStateException("Keychain $adresar/$znacka")
+            override val podporujeStavRady = true
+            override fun stavyRady(prostredi: EetEnvironment): Trezor<List<StavRady>> =
+                throw IllegalStateException("Keychain $adresar/$znacka")
+            override fun ulozStavRady(prostredi: EetEnvironment, stav: StavRady) = false
+            override fun existujeAlias(alias: String, instalace: String): Trezor<Boolean> =
+                throw IllegalStateException("Keychain $adresar/$znacka")
         }
-        val r = PokladnaCore.otevri(
-            OtevreniParametry(
-                EetEnvironment.PLAYGROUND,
-                RezimDb.PLNY,
-                platforma.uloziste(cesta(adresar, "q10")),
-                zlyTrezor,
-                FakeHodiny(),
-                Zalozeni.ZALOZIT,
-                logger = logger,
-            ),
-        )
+        for (prostredi in EetEnvironment.entries) {
+            val rt = PokladnaCore.otevri(
+                OtevreniParametry(
+                    prostredi,
+                    RezimDb.PLNY,
+                    platforma.uloziste(cesta(adresar, "trezor")),
+                    zlyTrezor,
+                    FakeHodiny(),
+                    Zalozeni.ZALOZIT,
+                    logger = logger,
+                ),
+            )
+            val c2 = assertIs<OtevreniVysledek.Ok>(rt, "$prostredi").core
+            zakazane += c2.driver.dbInfo().instalace
+            overText(rt.toString(), zakazane)
+            c2.zavri()
+        }
+        // [Q10 A]: neočekávaná chyba se zprávou obsahující cestu → NeocekavanaChyba(typ) bez zprávy
+        val zlaTovarna = Otevirac(cesta(adresar, "q10"), logger = logger)
+        zlaTovarna.tovarna = { f ->
+            object : DriverFactory by f {
+                override fun otevri(soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit) =
+                    throw IllegalStateException("Driver $adresar/$znacka")
+            }
+        }
+        platforma.mkdir(cesta(adresar, "q10"))
+        val r = zlaTovarna.otevri()
         assertEquals(OtevreniVysledek.NeocekavanaChyba("IllegalStateException"), r)
         overText(r.toString(), zakazane)
         assertTrue(zachyt.zaznamy.size >= 6, "málo záznamů: ${zachyt.zaznamy.size}")

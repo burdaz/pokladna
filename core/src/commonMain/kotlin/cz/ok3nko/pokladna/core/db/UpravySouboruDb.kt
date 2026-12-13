@@ -62,8 +62,15 @@ internal interface UpravySouboruDb {
     /** Absolutní cesta jen pro `VACUUM INTO ?` (nikdy do logu ani výsledku). */
     fun cestaProSqlite(n: NazevSouboru.Smazatelny.SnimekTmp): String
 
+    /**
+     * Velikost souboru bez následování odkazu (lstat; docs/24 kap. 5.3): `null` = neexistuje,
+     * [NENI_REGULARNI] = symbolický odkaz, adresář nebo jiný typ. Chyba čtení = [ChybaSouboruException].
+     */
+    fun velikostRegularniho(n: NazevSouboru): Long?
+
     companion object {
         const val MAX_CTENI = 257
+        const val NENI_REGULARNI = -1L
     }
 }
 
@@ -113,3 +120,45 @@ internal class CteciDb(private val s: CteciSpojeni) : AutoCloseable {
 internal fun otiskObsahu(dotaz: (String) -> String): String =
     listOf("trzba", "pokus_odeslani", "udalost", "cislo_dokladu")
         .joinToString(";") { t -> "$t=" + dotaz("SELECT max(rowid), count(*) FROM $t") }
+
+/** Zpevněné čtení vyčerpalo časový rozpočet (docs/24 kap. 5.3) → `CASOVY_LIMIT`. */
+internal class CasovyLimitCteniException : Exception("Časový limit čtení odložené DB")
+
+/** Pragmy zpevněného spojení (docs/24 kap. 5.3, bz N-b): před prvním dotazem, který čte schéma. */
+internal val PRAGMY_NEDUVERYHODNE = listOf(
+    "PRAGMA trusted_schema=OFF",
+    "PRAGMA cell_size_check=ON",
+    "PRAGMA mmap_size=0",
+)
+
+/**
+ * Limity zpevněného spojení (bz 2: DoS pamětí podvrženou hodnotou nebo SQL): `SQLITE_LIMIT_LENGTH` 1 MiB,
+ * `SQLITE_LIMIT_SQL_LENGTH` 64 KiB (iOS `sqlite3_limit`, JVM xerial `limit_*`; Android framework je nevystavuje).
+ */
+internal const val MAX_DELKA_HODNOTY: Int = 1 shl 20
+internal const val MAX_DELKA_SQL: Int = 64 * 1024
+
+/** Zpětné čtení `trusted_schema` (musí být `0`, jinak chyba čtení). */
+internal const val PRAGMA_TRUSTED_SCHEMA = "PRAGMA trusted_schema"
+
+/**
+ * URI `file:…?immutable=1` (iOS, JVM; docs/24 kap. 5.3): cesta procentově kódovaná (mezera v
+ * `Application Support`, `?`, `#`, `%`); necháno jen `A–Z a–z 0–9 / . _ ~ -`.
+ */
+internal fun uriImmutable(cesta: String): String = buildString {
+    append("file:")
+    for (b in cesta.encodeToByteArray()) {
+        val c = b.toInt() and 0xFF
+        val ch = c.toChar()
+        if (ch in 'A'..'Z' || ch in 'a'..'z' || ch in '0'..'9' || ch in "/._~-") {
+            append(ch)
+        } else {
+            append('%')
+            append(HEX[c shr 4])
+            append(HEX[c and 0xF])
+        }
+    }
+    append("?immutable=1")
+}
+
+private const val HEX = "0123456789ABCDEF"

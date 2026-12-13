@@ -48,3 +48,7 @@ vlozit:
 INSERT INTO certifikat (alias, der, otisk_sha256, subjekt, eic, vydavatel, vydavatel_aki, root_otisk,
                         politika_oid, platny_od, platny_do, importovan, aktivni)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- Detekce zařízení (docs/24 kap. 2.4): alias aktivního certifikátu (existujeAlias v trezoru)
+aktivniAlias:
+SELECT alias FROM certifikat WHERE aktivni = 1;

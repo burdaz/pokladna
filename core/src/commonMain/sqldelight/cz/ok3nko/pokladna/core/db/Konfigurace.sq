@@ -71,3 +71,7 @@ ON CONFLICT (klic) DO UPDATE SET hodnota = excluded.hodnota;
 -- Značka kontroly po migraci (R5, docs/22 kap. 3.4); zápis upsertem ulozitNastaveni
 nastaveni:
 SELECT hodnota FROM nastaveni WHERE klic = :klic;
+
+-- Detekce zařízení (docs/24 kap. 2.4): Z aktuální DB; žádný řádek = nenakonfigurováno
+cisloZarizeni:
+SELECT cislo_zarizeni FROM pokladna WHERE id = 1;

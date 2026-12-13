@@ -15,4 +15,8 @@ internal fun ulozisteDbVAdresari(
     upravy = upravy,
     cteni = { n -> CteciSpojeniJdbc(File(adresar, n.nazev).absolutePath) },
     jeIos = false,
+    // NOFOLLOW odmítá odkaz v kterékoli části cesty (macOS /var → /private/var): adresář kanonicky
+    neduveryhodne = { n, immutable, rozpocet ->
+        CteciSpojeniJdbcNeduveryhodne(File(adresar.canonicalFile, n.nazev).path, immutable, rozpocet)
+    },
 )

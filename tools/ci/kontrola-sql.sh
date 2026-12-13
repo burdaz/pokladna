@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Kontrola SQL (docs/16 kap. 4.2; návrh PR 2 kap. 9): žádné konfliktní klauzule (REPLACE, IGNORE …),
 # nebezpečná pragmata ani DROP TABLE/TRIGGER v produkčních *.kt, *.sq, *.sqm (testy vynechané).
-# Vzory Z1–Z12b a výjimky (u Z12/Z12b vázané na přesné cesty) jsou v kontrola-sql.pl. Kompatibilní s bash 3.2 (macOS) i Linuxem.
+# Vzory Z1–Z14d a výjimky (u Z12/Z12b vázané na přesné cesty) jsou v kontrola-sql.pl. Kompatibilní s bash 3.2 (macOS) i Linuxem.
 # Exit: 0 = v pořádku, 1 = porušení, 2 = chyba (git, nečitelný soubor, žádné soubory).
 #
 # Použití:
@@ -230,6 +230,56 @@ ocekavej 1 "Z13 ParametryDb.kt pod jiným adresářem" "$(vzorekCesta "x/$PD" 'N
 ocekavej 1 "Z13 mezera před závorkou"    "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'Db.zeSouboruDb (n)')"
 ocekavej 1 "Z13 reference ::zeSouboruDb" "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'val f = NazevSouboru.Db.Companion::zeSouboruDb')"
 ocekavej 0 "Z13 komentář"                "$(vzorekCesta shared/src/commonMain/kotlin/A.kt '// zeSouboruDb(n) volá jen SouborDb')"
+# Z14a–d: čtení nedůvěryhodné DB (docs/24 kap. 5.3, 11)
+CZ=core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/zarizeni/CteniZarizeni.kt
+UD=core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/UlozisteDb.kt
+ocekavej 0 "Z14a literál"                "$(vzorekCesta "$CZ" 'c.dotaz("SELECT rok FROM ciselna_rada LIMIT 2")')"
+ocekavej 0 "Z14a literál na dalším řádku" "$(vzorekCesta "$CZ" 'c.dotaz(
+    "SELECT rok FROM ciselna_rada LIMIT 2",
+)')"
+ocekavej 1 "Z14a proměnná"               "$(vzorekCesta "$CZ" 'c.dotaz(sql)')"
+ocekavej 1 "Z14a šablona bez literálu"   "$(vzorekCesta "$CZ" 'c.dotaz(SQL + x)')"
+ocekavej 1 "Z14a šablona v literálu"     "$(vzorekCesta "$CZ" 'c.dotaz("SELECT a FROM t WHERE b = $x")')"
+ocekavej 1 "Z14a šablona \${} v literálu" "$(vzorekCesta "$CZ" 'c.dotaz("SELECT ${x} FROM t")')"
+ocekavej 1 "Z14a literál + proměnná"     "$(vzorekCesta "$CZ" 'c.dotaz("SELECT a FROM t " + x)')"
+ocekavej 1 "Z14a literál.plus()"         "$(vzorekCesta "$CZ" 'c.dotaz("SELECT a FROM t ".plus(x))')"
+ocekavej 1 "Z14a reference ::dotaz"      "$(vzorekCesta "$CZ" 'val f = c::dotaz; f(sql)')"
+ocekavej 0 "Z14a spojení literálů"       "$(vzorekCesta "$CZ" 'c.dotaz("SELECT a " +
+    "FROM t LIMIT 2")')"
+ocekavej 0 "Z14a proměnná jinde (CteciDb)" "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruDb.kt 's.dotaz(sql)')"
+ocekavej 1 "Z14b INSERT v literálu"      "$(vzorekCesta "$CZ" 'c.dotaz("INSERT INTO udalost VALUES (1)")')"
+ocekavej 1 "Z14b ATTACH"                 "$(vzorekCesta "$CZ" 'c.dotaz("ATTACH DATABASE x AS y")')"
+ocekavej 1 "Z14b VACUUM malými"          "$(vzorekCesta "$CZ" 'c.dotaz("vacuum")')"
+ocekavej 1 "Z14b DELETE v raw stringu"   "$(vzorekCesta "$CZ" 'c.dotaz("""DELETE FROM trzba""")')"
+ocekavej 1 "Z14b PRAGMA mimo allowlist"  "$(vzorekCesta "$CZ" 'c.dotaz("PRAGMA writable_schema=1")')"
+ocekavej 1 "Z14b PRAGMA trusted_schema=ON" "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruDb.kt 'val p = "PRAGMA trusted_schema=ON"')"
+ocekavej 1 "Z14b PRAGMA user_version=" "$(vzorekCesta core/src/iosMain/kotlin/cz/ok3nko/pokladna/core/db/CteciSpojeniIosNeduveryhodne.kt 'val p = "PRAGMA user_version = 3"')"
+ocekavej 1 "Z14b UPDATE v JDBC"          "$(vzorekCesta core/src/jvmMain/kotlin/cz/ok3nko/pokladna/core/db/CteciSpojeniJdbc.kt 'st.execute("UPDATE t SET a = 1")')"
+ocekavej 0 "Z14b povolené PRAGMA"        "$(vzorekCesta "$CZ" 'c.dotaz("PRAGMA user_version"); x("PRAGMA integrity_check(10)"); y("PRAGMA trusted_schema=OFF", "PRAGMA cell_size_check=ON", "PRAGMA mmap_size=0", "PRAGMA trusted_schema")')"
+ocekavej 0 "Z14b kód mimo literál"       "$(vzorekCesta "$CZ" 'val s = sql.replace(Regex("\\s+"), " ") // update, delete')"
+ocekavej 0 "Z14b jiný soubor"            "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/Jiny.kt 'val s = "UPDATE t SET a = 1"')"
+ocekavej 1 "Z14b ATTACH rozdělený +"     "$(vzorekCesta "$CZ" 'c.dotaz("ATT" + "ACH DATABASE x AS y")')"
+ocekavej 1 "Z14b VACUUM rozdělený přes řádky" "$(vzorekCesta core/src/jvmMain/kotlin/cz/ok3nko/pokladna/core/db/CteciSpojeniJdbc.kt 'st.execute("VAC" +
+    "UUM INTO x")')"
+ocekavej 1 "Z14b PRAGMA rozdělená +"     "$(vzorekCesta "$CZ" 'c.dotaz("PRAGMA writable_" + "schema=1")')"
+ocekavej 0 "Z14b spojení bez zákazu"     "$(vzorekCesta "$CZ" 'c.dotaz("SELECT a " + "FROM t LIMIT 2")')"
+ocekavej 1 "Z14b load_extension"        "$(vzorekCesta "$CZ" 'c.dotaz("SELECT load_extension(x)")')"
+ocekavej 1 "Z14b readfile"               "$(vzorekCesta "$CZ" 'c.dotaz("SELECT readfile(a) FROM t LIMIT 1")')"
+ocekavej 1 "Z14b sqlite_dbpage"          "$(vzorekCesta core/src/jvmMain/kotlin/cz/ok3nko/pokladna/core/db/CteciSpojeniJdbc.kt 'st.executeQuery("SELECT data FROM sqlite_dbpage")')"
+ocekavej 1 "Z14b writefile a fts3_tokenizer" "$(vzorekCesta core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/db/CteciSpojeniAndroid.kt 'q("SELECT writefile(a, b)"); q("SELECT fts3_tokenizer(x)")')"
+ocekavej 1 "Z14c ulozStavRady v core"    "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/zarizeni/KrokZarizeni.kt 'trezor.ulozStavRady(p, s)')"
+ocekavej 1 "Z14c reference ::ulozStavRady" "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/PokladnaCore.kt 'val f = t::ulozStavRady')"
+ocekavej 1 "Z14c přes .t."               "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/PokladnaCore.kt 'trezor.t.ulozStavRady(p, s)')"
+ocekavej 1 "Z14d platformní konstruktor mimo Uloziste" "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/PokladnaCore.kt 'CteciSpojeniJdbcNeduveryhodne(c, true, 1)')"
+ocekavej 1 "Z14d reference ::CteciSpojeni…Neduveryhodne" "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'val f = ::CteciSpojeniIosNeduveryhodne')"
+ocekavej 0 "Z14d konstruktor v UlozisteJvm.kt" "$(vzorekCesta core/src/jvmMain/kotlin/cz/ok3nko/pokladna/core/db/UlozisteJvm.kt 'CteciSpojeniJdbcNeduveryhodne(c, i, r)')"
+ocekavej 0 "Z14d deklarace třídy"        "$(vzorekCesta core/src/jvmMain/kotlin/cz/ok3nko/pokladna/core/db/CteciSpojeniJdbc.kt 'internal class CteciSpojeniJdbcNeduveryhodne(cesta: String) : CteciSpojeni')"
+ocekavej 0 "Z14c deklarace"              "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/platform/Platforma.kt 'fun ulozStavRady(prostredi: EetEnvironment, stav: StavRady): Boolean')"
+ocekavej 0 "Z14c mimo core (shared)"     "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'override fun ulozStavRady(p: E, s: S) = x.ulozStavRady(p, s)')"
+ocekavej 0 "Z14d CteniZarizeni"          "$(vzorekCesta "$CZ" 'u.otevriNeduveryhodnou(n, i, r)')"
+ocekavej 0 "Z14d UlozisteDb"             "$(vzorekCesta "$UD" 'internal abstract fun otevriNeduveryhodnou(n: N): C')"
+ocekavej 1 "Z14d PokladnaCore"           "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/PokladnaCore.kt 'uloziste.otevriNeduveryhodnou(n, true, 1)')"
+ocekavej 1 "Z14d reference"              "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'val f = u::otevriNeduveryhodnou')"
 # Z12b: přepis obsahu, zkrácení, kopie a přesun (bz 1)
 ocekavej 1 "Z12b writeBytes"             "$(vzorek A.kt 'File(c).writeBytes(b)')"
 ocekavej 1 "Z12b writeText"              "$(vzorek A.kt 'File(c).writeText("x")')"
