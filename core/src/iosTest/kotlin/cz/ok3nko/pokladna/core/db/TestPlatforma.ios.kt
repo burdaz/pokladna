@@ -49,6 +49,19 @@ internal actual fun testovaciPlatforma(): TestPlatforma = object : TestPlatforma
         fm.contentsOfDirectoryAtPath(adresar, error = null)!!.map { it as String }.toSet()
 
     override fun smaz(adresar: String) {
+        fm.subpathsOfDirectoryAtPath(adresar, error = null)?.forEach { platform.posix.chmod("$adresar/$it", 0x1C0.toUShort()) }
         fm.removeItemAtPath(adresar, error = null)
+    }
+
+    override fun mkdir(cesta: String) {
+        check(fm.createDirectoryAtPath(cesta, withIntermediateDirectories = true, attributes = null, error = null))
+    }
+
+    override fun symlink(cesta: String, cil: String) {
+        check(fm.createSymbolicLinkAtPath(cesta, withDestinationPath = cil, error = null)) { "symlink $cesta" }
+    }
+
+    override fun chmod(cesta: String, prava: Int) {
+        check(platform.posix.chmod(cesta, prava.toUShort()) == 0) { "chmod $cesta" }
     }
 }

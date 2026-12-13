@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.core.db
 
+import android.system.Os
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.UUID
@@ -27,6 +28,12 @@ internal actual fun testovaciPlatforma(): TestPlatforma = object : TestPlatforma
     override fun zapis(cesta: String, data: ByteArray) = File(cesta).writeBytes(data)
     override fun vypis(adresar: String): Set<String> = File(adresar).list()!!.toSet()
     override fun smaz(adresar: String) {
+        File(adresar).walkTopDown().forEach { runCatching { Os.chmod(it.absolutePath, 0x1C0) } }
         File(adresar).deleteRecursively()
     }
+    override fun mkdir(cesta: String) {
+        check(File(cesta).mkdirs())
+    }
+    override fun symlink(cesta: String, cil: String) = Os.symlink(cil, cesta)
+    override fun chmod(cesta: String, prava: Int) = Os.chmod(cesta, prava)
 }

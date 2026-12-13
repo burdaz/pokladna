@@ -43,7 +43,9 @@ internal object PredkontrolaDb {
         }
         if (velikost < DELKA_HLAVICKY) throw PoskozenaDbException(DuvodPoskozeni.KRATKY_SOUBOR)
         val h = soubory.ctiZacatek(nazev, DELKA_HLAVICKY)
-        check(h.size == DELKA_HLAVICKY) { "Neúplné čtení hlavičky DB" } // I/O, ne poškození
+        if (h.size != DELKA_HLAVICKY) { // I/O, ne poškození
+            throw ChybaSouboruException(ChybaSouboruException.KOD_NEUPLNE_CTENI, ChybaSouboruException.CORE, pristup = false)
+        }
         if (!h.copyOf(MAGIE.size).contentEquals(MAGIE)) throw PoskozenaDbException(DuvodPoskozeni.HLAVICKA)
         overVerzi(userVersionZHlavicky(h), verzeKodu)
         // PR 2b: quick_check (po příznaku poškození nebo po migraci)

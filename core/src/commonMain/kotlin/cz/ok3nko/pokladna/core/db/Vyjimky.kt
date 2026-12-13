@@ -44,3 +44,29 @@ internal class PoskozenaDbException(val duvod: DuvodPoskozeni) : IllegalStateExc
 internal class MigraceNepodporovanaException(val z: Long, val na: Long) : IllegalStateException(
     "Migrace schématu z verze $z na $na není podporovaná",
 )
+
+/**
+ * Chyba přístupu k souboru nebo adresáři DB (docs/22 kap. 1 nález 2, kap. 4): typovaná, **bez `cause`
+ * a bez cesty** (zpráva platformní výjimky cestu obsahuje – B7). [pristup] = chybí oprávnění
+ * (`EPERM`, `EACCES`, `NSFileReadNoPermissionError`). Nikdy nevede na `Chybi` ani `Poskozena`.
+ */
+internal class ChybaSouboruException(val kod: Int, val domena: String, val pristup: Boolean) :
+    Exception("Chyba souboru DB: $domena $kod") {
+    companion object {
+        const val POSIX = "POSIX"
+        const val CORE = "core"
+        const val EPERM = 1
+        const val ENOENT = 2
+        const val EIO = 5
+        const val EACCES = 13
+        const val EEXIST = 17
+
+        /** Symbolický odkaz místo souboru nebo adresáře DB (lstat, bz N-c). */
+        const val KOD_SYMLINK = 1
+
+        /** Soubor kratší, než ukázala velikost (neúplné čtení hlavičky). */
+        const val KOD_NEUPLNE_CTENI = 2
+
+        fun symlink() = ChybaSouboruException(KOD_SYMLINK, CORE, pristup = false)
+    }
+}

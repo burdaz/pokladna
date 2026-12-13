@@ -2,6 +2,7 @@ package cz.ok3nko.pokladna.core.db
 
 import java.io.File
 import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 
 internal actual fun testovaciPlatforma(): TestPlatforma = object : TestPlatforma {
     override val nazev = "JVM"
@@ -12,6 +13,20 @@ internal actual fun testovaciPlatforma(): TestPlatforma = object : TestPlatforma
     override fun zapis(cesta: String, data: ByteArray) = File(cesta).writeBytes(data)
     override fun vypis(adresar: String): Set<String> = File(adresar).list()!!.toSet()
     override fun smaz(adresar: String) {
+        File(adresar).walkTopDown().forEach { it.setReadable(true); it.setWritable(true); it.setExecutable(true) }
         File(adresar).deleteRecursively()
     }
+    override fun mkdir(cesta: String) {
+        check(File(cesta).mkdirs())
+    }
+    override fun symlink(cesta: String, cil: String) {
+        Files.createSymbolicLink(File(cesta).toPath(), File(cil).toPath())
+    }
+    override fun chmod(cesta: String, prava: Int) {
+        Files.setPosixFilePermissions(File(cesta).toPath(), PosixFilePermissions.fromString(rwx(prava)))
+    }
 }
+
+/** Oktalová práva (např. 0x1C0 = 0700) jako `rwx------`. */
+internal fun rwx(prava: Int): String =
+    (8 downTo 0).joinToString("") { i -> if (prava and (1 shl i) != 0) "rwx"[(8 - i) % 3].toString() else "-" }

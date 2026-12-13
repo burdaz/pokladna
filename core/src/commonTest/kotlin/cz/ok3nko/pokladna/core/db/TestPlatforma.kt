@@ -19,6 +19,14 @@ internal interface TestPlatforma {
     fun zapis(cesta: String, data: ByteArray)
     fun vypis(adresar: String): Set<String>
     fun smaz(adresar: String)
+
+    fun mkdir(cesta: String)
+
+    /** Symbolický odkaz [cesta] → [cil] (test lstat, docs/22 kap. 6.2). */
+    fun symlink(cesta: String, cil: String)
+
+    /** Práva souboru nebo adresáře (např. `0` = nepřístupný, `0x1C0` = 0700). */
+    fun chmod(cesta: String, prava: Int)
 }
 
 internal expect fun testovaciPlatforma(): TestPlatforma

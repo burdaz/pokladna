@@ -52,6 +52,10 @@ kotlin {
         iosMain.dependencies {
             implementation(libs.sqldelight.native.driver)
         }
+        // Kód nad java.nio společný pro JVM a Android: stejný adresář v obou kompilacích, ne vlastní
+        // zdrojová sada (ta by vypnula výchozí hierarchii KMP; dříve dvě ruční kopie)
+        jvmMain { kotlin.srcDir("src/jvmCommon/kotlin") }
+        androidMain { kotlin.srcDir("src/jvmCommon/kotlin") }
         jvmMain.dependencies {
             // xerial sqlite-jdbc jen tady: nesmí se dostat do aplikace (B5, kontrola :androidApp:dependencies)
             implementation(libs.sqldelight.sqlite.driver)
