@@ -1,0 +1,85 @@
+package cz.ok3nko.pokladna.core
+
+import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.pokladna.core.db.NeshodaPragmy
+import cz.ok3nko.pokladna.core.db.RezimDb
+
+// Veřejné typy otevření DB (docs/22 kap. 2.1). Kontrakt výpisů: toString() výsledků a upozornění
+// neobsahuje cestu, instalaci, značku ani otisk (bz N-d, pož. 5; hlídá VypisyTest).
+
+/** Krok 6 (docs/16 kap. 3.5): produkční DB se nezakládá potichu. */
+enum class Zalozeni {
+    /** Chybějící DB → `Chybi`, nic nevznikne (PRODUKCE před onboardingem). */
+    NEZAKLADAT,
+
+    /** Chybějící DB se založí (playground, `JEN_OVERENI`, PRODUKCE po onboardingu). */
+    ZALOZIT,
+}
+
+/** Krok 4: `quick_check` podle pravidel (po migraci synchronně, jinak na pozadí), nebo vždy synchronně. */
+enum class KontrolaDb {
+    PODLE_PRAVIDEL,
+
+    /** Výchozí hodnota se přepne, pokud měření ukáže < 100 ms na Androidu 12 (docs/22 kap. 3.4). */
+    VZDY_SYNCHRONNE,
+}
+
+/** Zdraví otevřené DB (N-3): `POSKOZENA` → UI zastaví prodej i frontu; `ZAVRENA` po `zavri()`. */
+enum class ZdraviDb { OK, POSKOZENA, ZAVRENA }
+
+/** Výsledek `PokladnaCore.otevri` (docs/22 kap. 2.1, mapování kap. 4). */
+sealed interface OtevreniVysledek {
+    /** [upozorneni] = `core.upozorneni.value` v okamžiku otevření. */
+    data class Ok(val core: PokladnaCore, val upozorneni: List<UpozorneniPriOtevreni>) : OtevreniVysledek
+
+    /** iOS před prvním odemčením: nic se nezakládá ani nepřejmenovává (N-1). */
+    data object NedostupnaDoOdemceni : OtevreniVysledek
+
+    /**
+     * DB byla odložena jako [odlozenySoubor] (název, ne cesta). `odlozeniDokonceno = false`: příznak
+     * zůstal a další otevření odložení dokončí.
+     */
+    data class Poskozena(val odlozenySoubor: String, val odlozeniDokonceno: Boolean) : OtevreniVysledek
+
+    /** I/O a ostatní chyby bez poškození ([kod] = primární kód SQLite nebo 3/10 u chyb souborů): nic neměnit, zkusit později. */
+    data class ChybaIo(val kod: Int) : OtevreniVysledek
+
+    /** DB neexistuje a zakládat se nemá; [odlozene] = dříve odložené soubory (signál „DB se používala“). */
+    data class Chybi(val odlozene: List<String>, val prazdnySouborExistoval: Boolean) : OtevreniVysledek
+
+    data class NovejsiSchema(val verze: Long) : OtevreniVysledek
+
+    /** Migrace se vrátila (rollback); DB zůstala ve verzi [z], snímek před migrací zůstává. */
+    data class MigraceSelhala(val z: Long, val na: Long) : OtevreniVysledek
+
+    data class NesouladProstredi(val vDb: EetEnvironment) : OtevreniVysledek
+
+    /** [Q2 A]: plná shoda režimu, ověřená před migrací i u instance z registru. */
+    data class NesouladRezimu(val vDb: RezimDb) : OtevreniVysledek
+
+    data class NevhodnaPlatforma(val neshody: List<NeshodaPragmy>) : OtevreniVysledek
+
+    /** [Q10 A]: chyba programu; [typ] = jen název třídy výjimky, bez zprávy. Soubory beze změny. */
+    data class NeocekavanaChyba(val typ: String) : OtevreniVysledek
+}
+
+/** Upozornění při otevření (docs/22 kap. 2.1): trvalá se odvozují při každém otevření, jednorázová drží do `potvrd`. */
+sealed interface UpozorneniPriOtevreni {
+    /** Trvalé: nedokončená QR platba (číslo přidělené, rezervace otevřená). */
+    data class NedokoncenaQr(val poradCis: String, val pridelen: Long, val castkaQr: Long?, val celkem: Long?) :
+        UpozorneniPriOtevreni
+
+    /** Trvalé: odložené (poškozené) DB tohoto prostředí; v PRODUKCI kritické – mohou obsahovat tržby `CEKA` (kap. 6.6). */
+    data class OdlozeneDb(val nazvy: List<String>) : UpozorneniPriOtevreni
+
+    /** Jednorázové: pokusy `PROBIHA` z minulého běhu změněné na `PRERUSENO` (krok 8). */
+    data class PrerusenePokusy(val pocet: Int) : UpozorneniPriOtevreni
+
+    /** Jednorázové: proběhla migrace, [snimek] = název snímku před migrací. */
+    data class Migrace(val z: Long, val na: Long, val snimek: String) : UpozorneniPriOtevreni
+
+    /** Jednorázové [Q1 A]: příznak poškození, `integrity_check` prošel; [opakovane] = 2. do 30 dní. */
+    data class PoskozeniNepotvrzeno(val opakovane: Boolean) : UpozorneniPriOtevreni
+
+    val trvale: Boolean get() = this is NedokoncenaQr || this is OdlozeneDb
+}

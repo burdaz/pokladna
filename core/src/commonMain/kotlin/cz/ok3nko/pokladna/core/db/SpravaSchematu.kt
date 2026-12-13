@@ -45,7 +45,7 @@ internal class ZalozeniDb(private val p: ParametryDb) : SpravaSchematu {
         pokladnaDb(driver).dbInfoQueries.vlozit(p.prostredi.kodDb, p.rezim.kod, p.instalace, p.vytvoreno)
     }
 
-    override fun migruj(driver: SqlDriver, z: Long, na: Long) = throw MigraceNepodporovanaException(z, na)
+    override fun migruj(driver: SqlDriver, z: Long, na: Long) = throw MigraceException(z, na, IllegalStateException("migrace bez snímku"))
 
     override fun novejsi(z: Long, na: Long): Nothing = throw NovejsiSchemaException(z, na)
 }

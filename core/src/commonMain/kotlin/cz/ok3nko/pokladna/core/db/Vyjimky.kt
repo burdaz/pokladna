@@ -1,12 +1,14 @@
 package cz.ok3nko.pokladna.core.db
 
+import cz.ok3nko.eet.api.EetEnvironment
+
 // Zprávy výjimek obsahují jen názvy pragmat, hodnoty, verze schématu a důvody – nikdy `instalace`,
 // cesty k souborům ani data (B7).
 
 /** Neshoda jedné pragmy při zpětném čtení (docs/16 3.5 krok 3); `skutecne = null` = hodnota chybí. */
 data class NeshodaPragmy(val pragma: String, val ocekavano: String, val skutecne: String?)
 
-/** Spojení nemá požadované pragmy; DB se nepoužije (v PR 2b výsledek `NevhodnaPlatforma`). */
+/** Spojení nemá požadované pragmy; DB se nepoužije (výsledek `NevhodnaPlatforma`). */
 internal class NeshodaPragmatException(val neshody: List<NeshodaPragmy>) : IllegalStateException(
     "Neshoda pragmat DB: " +
         neshody.joinToString { "${it.pragma} očekáváno ${it.ocekavano}, skutečně ${it.skutecne}" },
@@ -33,16 +35,26 @@ internal enum class DuvodPoskozeni {
 
     /** `user_version = 0`, ale `sqlite_master` není prázdné (cizí soubor nebo vynulovaná verze). */
     NEPRAZDNE_SCHEMA,
+
+    /** Verze ≥ 1 bez řádku nebo tabulky `db_info` (trigger `db_info_nemazat` → cizí nebo poškozený soubor). */
+    DB_INFO_CHYBI,
+
+    /** `db_info` s neznámým kódem prostředí nebo režimu (porušený CHECK). */
+    DB_INFO_NEPLATNE,
+
+    /** `quick_check` / `integrity_check` nevrátil `ok`. */
+    KONTROLA,
+
+    /** SQLite hlásilo `SQLITE_CORRUPT` / `SQLITE_NOTADB` (i Android `onCorruption`). */
+    SQLITE_CORRUPT,
+
+    /** Neplatný příznak poškození (docs/22 kap. 6.3). */
+    PRIZNAK,
 }
 
-/** Soubor DB je poškozený nebo cizí; nic se nemaže ani nepřepisuje (D5). Mapování na výsledek v PR 2b. */
+/** Soubor DB je poškozený nebo cizí; nic se nemaže ani nepřepisuje (D5); mapuje se na odložení (docs/22 kap. 4). */
 internal class PoskozenaDbException(val duvod: DuvodPoskozeni) : IllegalStateException(
     "DB je poškozená nebo cizí: $duvod",
-)
-
-/** PR 1 migrace nemá (v1 je jediná verze); migrace se snímkem přijde s PR 2b. */
-internal class MigraceNepodporovanaException(val z: Long, val na: Long) : IllegalStateException(
-    "Migrace schématu z verze $z na $na není podporovaná",
 )
 
 /**
@@ -70,3 +82,30 @@ internal class ChybaSouboruException(val kod: Int, val domena: String, val prist
         fun symlink() = ChybaSouboruException(KOD_SYMLINK, CORE, pristup = false)
     }
 }
+
+/** `db_info.prostredi` ≠ očekávané (docs/22 kap. 3.3); ověřuje se před migrací, nic se nezapíše. */
+internal class NesouladProstrediException(val vDb: EetEnvironment) : IllegalStateException("Prostředí DB neodpovídá: $vDb")
+
+/** `db_info.rezim` ≠ očekávaný ([Q2 A], plná shoda); ověřuje se před migrací. */
+internal class NesouladRezimuException(val vDb: RezimDb) : IllegalStateException("Režim DB neodpovídá: ${vDb.kod}")
+
+/** Pragmy zapisujícího spojení se nepodařilo obnovit (D2 = B1, docs/22 kap. 10). */
+internal class NeshodaPragmatZapisException(val neshody: List<NeshodaPragmy>) : IllegalStateException(
+    "Neshoda pragmat v zápisové transakci: " + neshody.joinToString { "${it.pragma}=${it.skutecne}" },
+)
+
+/** `Zalozeni.NEZAKLADAT` a `user_version = 0` (prázdný soubor, pád při zakládání): nezakládat (op S3). */
+internal class ZalozeniZakazanoException : IllegalStateException("Založení DB není povolené")
+
+/** Migrace selhala (rollback); výsledek rozhoduje kód příčiny (docs/22 kap. 4.1). */
+internal class MigraceException(val z: Long, val na: Long, cause: Throwable) :
+    IllegalStateException("Migrace schématu z verze $z na $na selhala", cause)
+
+/** Málo místa pro snímek před migrací (bz N-g) → `ChybaIo(13)`. */
+internal class ChybaMistaException : IllegalStateException("Málo místa pro snímek DB")
+
+/** Operace nad zavřenou nebo poškozenou instancí (docs/22 kap. 5.3). */
+internal class DbZavrenaException : IllegalStateException("DB je zavřená")
+
+/** Chyba SQLite s kódem z vlastního volání C API (iOS čtení jen pro čtení) nebo z testů. */
+internal class SqliteKodException(val kod: Int, cause: Throwable? = null) : IllegalStateException("SQLite chyba (code $kod)", cause)
