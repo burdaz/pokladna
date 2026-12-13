@@ -198,6 +198,8 @@ ocekavej 1 "Z12 v jiném souboru továrny" "$(vzorek AndroidDriverFactory.kt 'Fi
 ocekavej 0 "Z12 v UpravySouboruFile.kt"  "$(vzorek UpravySouboruFile.kt 'Files.deleteIfExists(p); Files.move(a, b, StandardCopyOption.ATOMIC_MOVE)')"
 ocekavej 0 "Z12 v UpravySouboruIos.kt"   "$(vzorek UpravySouboruIos.kt 'fm.removeItemAtPath(c, e); rename(a, b)')"
 ocekavej 0 "Z12 SQL DELETE v .sq"        "$(vzorek A.sq 'x: DELETE FROM t WHERE a = (SELECT 1);')"
+ocekavej 0 "Z12 v core/log (adresář logů)" "$(n=$((n + 1)); mkdir -p "$tmp/$n/pokladna/core/log"; printf '%s\n' 'fs.delete(p)' > "$tmp/$n/pokladna/core/log/ExportLogu.kt"; echo "$tmp/$n/pokladna/core/log/ExportLogu.kt")"
+ocekavej 1 "Z12 v core/db"               "$(n=$((n + 1)); mkdir -p "$tmp/$n/pokladna/core/db"; printf '%s\n' 'fs.delete(p)' > "$tmp/$n/pokladna/core/db/A.kt"; echo "$tmp/$n/pokladna/core/db/A.kt")"
 ocekavej 0 "Z12 MutableList.remove"      "$(vzorek A.kt 'seznam.remove(x)')"
 ocekavej 0 "Z12 komentář"                "$(vzorek A.kt '// nikdy File.delete()')"
 d=$(vzorek X.txt 'x'); mkdir "$(dirname "$d")/Adresar.kt"

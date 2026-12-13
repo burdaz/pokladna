@@ -60,9 +60,10 @@ my @ZAKAZY = (
     { id => 'Z11', re => qr/\bDROP\s+(?:TABLE|TRIGGER|INDEX)\b|\bALTER\s+TABLE\b[^;]*?\b(?:RENAME|DROP)\b/i,
       povoleno => sub { my ($f) = @_; $f =~ /\.sqm$/ && $drop_povoleno{$f} } },
     # Z12: mazání a přepis souborů (bz pož. 2, docs/22 kap. 6.2) jen v implementacích UpravySouboruDb
-    #      (smaz, zápis příznaku); jen .kt (SQL DELETE v .sq řeší triggery)
+    #      (smaz, zápis příznaku); jen .kt (SQL DELETE v .sq řeší triggery). Výjimka: balíček core/log
+    #      (rotace a úklid exportu logu ve vlastním adresáři logs/export-logu, nikdy adresář DB)
     { id => 'Z12', re => qr/\bdelete\w*\s*\(|\bREPLACE_EXISTING\b|\bATOMIC_MOVE\b|\bremoveItemAt(?:Path|URL)\b|\breplaceItemAt\w*|\brenameTo\s*\(|\b(?:rename|renameat|unlink|unlinkat|rmdir)\s*\(|\bplatform\.posix\.(?:rename\w*|unlink\w*|remove|rmdir|\*)|\bOs\.(?:remove|unlink|rename|rmdir)\b/,
-      povoleno => sub { my ($f) = @_; $f !~ /\.kt$/ || zaklad($f) =~ /^UpravySouboru\w*\.kt$/ } },
+      povoleno => sub { my ($f) = @_; $f !~ /\.kt$/ || zaklad($f) =~ /^UpravySouboru\w*\.kt$/ || $f =~ m{/pokladna/core/log/[^/]+\.kt$} } },
 );
 
 # Komentáře v .kt pryč (nahradit mezerou, konce řádků zachovat kvůli číslům řádků), řetězce zachovat.
