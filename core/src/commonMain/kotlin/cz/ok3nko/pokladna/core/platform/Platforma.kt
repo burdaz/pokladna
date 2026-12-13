@@ -2,10 +2,8 @@ package cz.ok3nko.pokladna.core.platform
 
 import cz.ok3nko.eet.api.EetEnvironment
 
-/**
- * Platformní rozhraní, která implementuje `shared` (docs/16 kap. 3.4, docs/22 kap. 2.2).
- * V PR 2b jen v rozsahu kroku 1a otevření; stav řady a aliasy přidá PR 2c (aditivně).
- */
+// Platformní rozhraní, která implementuje `shared` (docs/16 kap. 3.4, docs/22 kap. 2.2).
+// Zatím jen v rozsahu kroku 1a otevření; stav řady a aliasy přidá PR 2c (aditivně).
 
 /** Hodiny: [ted] = epoch sekundy (čas tržeb, auditu), [monotonicMs] = monotónní milisekundy (měření). */
 interface Hodiny {

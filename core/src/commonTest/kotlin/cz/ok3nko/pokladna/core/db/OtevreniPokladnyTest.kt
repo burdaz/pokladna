@@ -92,7 +92,12 @@ class OtevreniPokladnyTest {
             platforma.zapis(cesta(adresar, prod.nazev), platforma.cti(cesta(jinde, pg.nazev)))
         }
         val pred = platforma.cti(cesta(adresar, prod.nazev))
-        val r = Otevirac(adresar).otevri(EetEnvironment.PRODUKCE, haky = HakyOtevreni(verze = 2, migrace = { _, _, _ -> error("ne") }))
+        val r = Otevirac(adresar).otevri(
+            EetEnvironment.PRODUKCE,
+            haky = HakyOtevreni(verze = 2, migrace = { _, _, _ ->
+                error("ne")
+            }),
+        )
         assertEquals(OtevreniVysledek.NesouladProstredi(EetEnvironment.PLAYGROUND), r)
         assertContentEquals(pred, platforma.cti(cesta(adresar, prod.nazev)))
         assertTrue(platforma.vypis(adresar).none { "pred-migraci" in it }, "vznikl snímek")
@@ -111,7 +116,10 @@ class OtevreniPokladnyTest {
     /** Smazaný řádek `db_info` → `Poskozena` (cizí nebo poškozený soubor), odloženo bajtově shodné. */
     @Test
     fun bezDbInfoJePoskozena() = sCore { adresar ->
-        pripravDb(adresar) { t -> t.sql("DROP TRIGGER db_info_nemazat"); t.sql("DELETE FROM db_info") }
+        pripravDb(adresar) { t ->
+            t.sql("DROP TRIGGER db_info_nemazat")
+            t.sql("DELETE FROM db_info")
+        }
         val pred = otiskyAdresare(adresar)
         val r = assertIs<OtevreniVysledek.Poskozena>(Otevirac(adresar).otevri())
         assertTrue(r.odlozeniDokonceno)
@@ -141,8 +149,17 @@ class OtevreniPokladnyTest {
         pripravDb(adresar)
         platforma.symlink(cesta(adresar, prod.nazev), cesta(adresar, pg.nazev))
         val o = Otevirac(adresar)
-        assertEquals(OtevreniVysledek.ChybaIo(10), o.otevri(EetEnvironment.PRODUKCE, zalozeni = Zalozeni.NEZAKLADAT, chranena = true))
-        val ocekavano = if (platforma.nazev == "iOS") OtevreniVysledek.NedostupnaDoOdemceni else OtevreniVysledek.ChybaIo(10)
+        assertEquals(
+            OtevreniVysledek.ChybaIo(10),
+            o.otevri(EetEnvironment.PRODUKCE, zalozeni = Zalozeni.NEZAKLADAT, chranena = true),
+        )
+        val ocekavano = if (platforma.nazev ==
+            "iOS"
+        ) {
+            OtevreniVysledek.NedostupnaDoOdemceni
+        } else {
+            OtevreniVysledek.ChybaIo(10)
+        }
         assertEquals(ocekavano, o.otevri(EetEnvironment.PRODUKCE, zalozeni = Zalozeni.NEZAKLADAT, chranena = null))
         platforma.mkdir(cesta(adresar, "jinde"))
         platforma.symlink(cesta(adresar, "jinde/odkaz"), adresar)

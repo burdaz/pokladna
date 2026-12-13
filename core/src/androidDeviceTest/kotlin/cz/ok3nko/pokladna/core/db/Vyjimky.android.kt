@@ -19,4 +19,5 @@ internal actual fun platformniSqliteVyjimka(kod: Int): Throwable = when (kod and
 }
 
 /** Framework: „Failed to change locale for db …“ bez kódu, s příčinou (docs/22 kap. 4.1, op S1). */
-internal actual fun holaPlatformniVyjimka(cause: Throwable): Throwable = SQLiteException("Failed to change locale for db", cause)
+internal actual fun holaPlatformniVyjimka(cause: Throwable): Throwable =
+    SQLiteException("Failed to change locale for db", cause)

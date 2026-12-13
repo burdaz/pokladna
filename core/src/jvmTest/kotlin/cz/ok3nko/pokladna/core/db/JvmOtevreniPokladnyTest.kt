@@ -14,9 +14,18 @@ class JvmOtevreniPokladnyTest {
     fun snimekBezFullSynchronous() = vAdresari { adresar ->
         val p = parametry()
         otevriDb(JvmDriverFactory(File(adresar)), p).close()
-        val d = JdbcSqliteDriver("jdbc:sqlite:" + File(adresar, p.soubor.nazev).absolutePath, Properties().apply { put("synchronous", "NORMAL") })
+        val d =
+            JdbcSqliteDriver(
+                "jdbc:sqlite:" + File(adresar, p.soubor.nazev).absolutePath,
+                Properties().apply {
+                    put("synchronous", "NORMAL")
+                },
+            )
         try {
-            val e = assertFailsWith<NeshodaPragmatException> { Snimkovac(ulozisteDbVAdresari(File(adresar)), p.soubor).snimek(d, 1) }
+            val e =
+                assertFailsWith<NeshodaPragmatException> {
+                    Snimkovac(ulozisteDbVAdresari(File(adresar)), p.soubor).snimek(d, 1)
+                }
             assertEquals("synchronous", e.neshody.single().pragma)
         } finally {
             d.close()

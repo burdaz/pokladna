@@ -22,7 +22,11 @@ internal class Snimkovac(private val u: UlozisteDb, private val s: SouborDb) {
             if (vyhovuje(kandidat, z, instalace, otisk)) return kandidat
             n++
         }
-        if (n > SouborDb.MAX_N) throw ChybaSouboruException(ChybaSouboruException.EEXIST, ChybaSouboruException.POSIX, false)
+        if (n >
+            SouborDb.MAX_N
+        ) {
+            throw ChybaSouboruException(ChybaSouboruException.EEXIST, ChybaSouboruException.POSIX, false)
+        }
         val sync = d.jedenString("PRAGMA synchronous")
         if (sync != "2") throw NeshodaPragmatException(listOf(NeshodaPragmy("synchronous", "2", sync)))
         val velikost = (u.soubory.velikost(s.nazev) ?: 0L) + (u.soubory.velikost("${s.nazev}-wal") ?: 0L)
@@ -33,7 +37,13 @@ internal class Snimkovac(private val u: UlozisteDb, private val s: SouborDb) {
         d.execute(null, "VACUUM INTO ?", 1) { bindString(0, u.upravy.cestaProSqlite(tmp)) }
         u.upravy.ochranSnimek(tmp)
         u.upravy.fsyncSouboru(tmp)
-        if (!u.upravy.presun(tmp, cil)) throw ChybaSouboruException(ChybaSouboruException.ENOENT, ChybaSouboruException.POSIX, false)
+        if (!u.upravy.presun(
+                tmp,
+                cil,
+            )
+        ) {
+            throw ChybaSouboruException(ChybaSouboruException.ENOENT, ChybaSouboruException.POSIX, false)
+        }
         u.upravy.fsyncAdresare()
         return cil
     }

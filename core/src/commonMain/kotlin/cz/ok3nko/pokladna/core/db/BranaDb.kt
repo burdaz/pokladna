@@ -103,6 +103,7 @@ internal class ZapisDb(
             }
             when (r) {
                 is Vysledek.Hotovo -> return r.hodnota
+
                 is Vysledek.Neshoda -> {
                     posledni = r.neshody
                     if (pokus == 0 && !obnoveno) {

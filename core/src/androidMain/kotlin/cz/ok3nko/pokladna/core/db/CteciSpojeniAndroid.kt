@@ -21,7 +21,9 @@ internal class CteciSpojeniAndroid(cesta: String) : CteciSpojeni {
     )
 
     override fun dotaz(sql: String): List<List<String?>> = db.rawQuery(sql, null).use { c ->
-        buildList { while (c.moveToNext()) add((0 until c.columnCount).map { if (c.isNull(it)) null else c.getString(it) }) }
+        buildList {
+            while (c.moveToNext()) add((0 until c.columnCount).map { if (c.isNull(it)) null else c.getString(it) })
+        }
     }
 
     override fun close() = db.close()
@@ -36,7 +38,11 @@ internal fun fsyncAdresareAndroid(adresar: File) {
     val fd = try {
         Os.open(adresar.absolutePath, OsConstants.O_RDONLY, 0)
     } catch (e: ErrnoException) {
-        throw ChybaSouboruException(e.errno, ChybaSouboruException.POSIX, e.errno == OsConstants.EACCES || e.errno == OsConstants.EPERM)
+        throw ChybaSouboruException(
+            e.errno,
+            ChybaSouboruException.POSIX,
+            e.errno == OsConstants.EACCES || e.errno == OsConstants.EPERM,
+        )
     }
     try {
         Os.fsync(fd)

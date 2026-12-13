@@ -31,7 +31,8 @@ import platform.Foundation.fileHandleForReadingFromURL
  * proto se existence zjišťuje jen z `attributesOfItemAtPath` (lstat: odkaz se nenásleduje).
  */
 internal class SouboryDbIos(private val adresar: String) : SouboryDb {
-    override fun velikost(nazev: String): Long? = atributy("$adresar/$nazev")?.let { (it[NSFileSize] as NSNumber).longLongValue }
+    override fun velikost(nazev: String): Long? =
+        atributy("$adresar/$nazev")?.let { (it[NSFileSize] as NSNumber).longLongValue }
 
     override fun ctiZacatek(nazev: String, n: Int): ByteArray = memScoped {
         val chyba = alloc<ObjCObjectVar<NSError?>>()

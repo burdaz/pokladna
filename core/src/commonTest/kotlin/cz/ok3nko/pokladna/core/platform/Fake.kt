@@ -14,10 +14,8 @@ internal class FakeHodiny(var cas: Long = 1_800_000_000L) : Hodiny {
 }
 
 /** Programovatelný trezor (docs/22 kap. 11): vrací nastavené hodnoty, počítá čtení i zápisy. */
-internal class FakeTrezor(
-    var znacka: Trezor<String> = Trezor.Chybi,
-    var zapisUspeje: Boolean = true,
-) : ZarizeniTrezor {
+internal class FakeTrezor(var znacka: Trezor<String> = Trezor.Chybi, var zapisUspeje: Boolean = true) :
+    ZarizeniTrezor {
     var cteni = 0
     val zapisy = mutableListOf<Pair<EetEnvironment, String>>()
 

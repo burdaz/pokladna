@@ -12,7 +12,10 @@ import platform.Foundation.NSUserDomainMask
 
 /** Úložiště DB aplikace: `Application Support/pokladna` (ochrana a vyloučení ze zálohy: PR 7). */
 fun ulozisteDb(): UlozisteDb {
-    val podpora = NSFileManager.defaultManager.URLsForDirectory(NSApplicationSupportDirectory, NSUserDomainMask).first() as NSURL
+    val podpora = NSFileManager.defaultManager.URLsForDirectory(
+        NSApplicationSupportDirectory,
+        NSUserDomainMask,
+    ).first() as NSURL
     return ulozisteDbVAdresari(checkNotNull(podpora.path) + "/pokladna")
 }
 

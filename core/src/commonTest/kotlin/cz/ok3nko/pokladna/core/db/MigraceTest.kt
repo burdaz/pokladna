@@ -15,7 +15,8 @@ import kotlin.test.assertTrue
 /** Migrace se snímkem (docs/22 kap. 7, 11 `MigraceTest`); verze 2 jen testovacím DDL. */
 class MigraceTest {
     private val s = SouborDb(EetEnvironment.PLAYGROUND)
-    private val v2 = HakyOtevreni(verze = 2, migrace = { d, _, _ -> d.execute(null, "CREATE TABLE test_v2 (a INTEGER)", 0) })
+    private val v2 =
+        HakyOtevreni(verze = 2, migrace = { d, _, _ -> d.execute(null, "CREATE TABLE test_v2 (a INTEGER)", 0) })
 
     @Test
     fun migraceSeSnimkem() = sCore { adresar ->
@@ -25,8 +26,12 @@ class MigraceTest {
         val snimek = s.snimek(1, 1).nazev
         assertEquals(listOf<UpozorneniPriOtevreni>(UpozorneniPriOtevreni.Migrace(1, 2, snimek)), c.upozorneni.value)
         assertEquals(2L, c.driver.userVersion())
-        assertEquals("z=1;na=2;snimek=$snimek", c.db.udalostQueries.posledniTypu(TypUdalosti.MIGRACE).executeAsOne().detail)
-        assertEquals("0", c.db.konfiguraceQueries.nastaveni(ZalozeniDb.KONTROLA_PO_MIGRACI).executeAsOne()) // R5 po kontrole
+        assertEquals(
+            "z=1;na=2;snimek=$snimek",
+            c.db.udalostQueries.posledniTypu(TypUdalosti.MIGRACE).executeAsOne().detail,
+        )
+        // R5: značka vynulovaná po úspěšné kontrole
+        assertEquals("0", c.db.konfiguraceQueries.nastaveni(ZalozeniDb.KONTROLA_PO_MIGRACI).executeAsOne())
         val sn = platforma.cti(cesta(adresar, snimek))
         assertEquals(1L, userVersionZHlavicky(sn))
         assertTrue(platforma.vypis(adresar).none { it.endsWith(".tmp") })
@@ -42,10 +47,12 @@ class MigraceTest {
     @Test
     fun selhaniMigrace() = sCore { adresar ->
         pripravDb(adresar)
-        val r = Otevirac(adresar).otevri(haky = HakyOtevreni(verze = 2, migrace = { d, _, _ ->
-            d.execute(null, "CREATE TABLE test_v2 (a INTEGER)", 0)
-            error("chyba migrace")
-        }))
+        val r = Otevirac(adresar).otevri(
+            haky = HakyOtevreni(verze = 2, migrace = { d, _, _ ->
+                d.execute(null, "CREATE TABLE test_v2 (a INTEGER)", 0)
+                error("chyba migrace")
+            }),
+        )
         assertEquals(OtevreniVysledek.MigraceSelhala(1, 2), r)
         assertEquals(1L, userVersionZHlavicky(platforma.cti(cesta(adresar, s.nazev))))
         assertTrue(platforma.existuje(cesta(adresar, s.snimek(1, 1).nazev)))
@@ -99,7 +106,11 @@ class MigraceTest {
     @Test
     fun maloMista() = sCore { adresar ->
         pripravDb(adresar)
-        val o = Otevirac(adresar, upravy = { u -> object : UpravySouboruDb by u { override fun volneMisto() = 1024L } })
+        val o = Otevirac(adresar, upravy = { u ->
+            object : UpravySouboruDb by u {
+                override fun volneMisto() = 1024L
+            }
+        })
         assertEquals(OtevreniVysledek.ChybaIo(13), o.otevri(haky = v2))
         assertEquals(1L, userVersionZHlavicky(platforma.cti(cesta(adresar, s.nazev))))
         assertTrue(platforma.vypis(adresar).none { "pred-migraci" in it })

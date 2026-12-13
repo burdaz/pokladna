@@ -2,11 +2,12 @@
 
 package cz.ok3nko.pokladna.core.db
 
+import cnames.structs.sqlite3
+import cnames.structs.sqlite3_stmt
 import co.touchlab.sqliter.sqlite3.SQLITE_NULL
 import co.touchlab.sqliter.sqlite3.SQLITE_OK
 import co.touchlab.sqliter.sqlite3.SQLITE_OPEN_READONLY
 import co.touchlab.sqliter.sqlite3.SQLITE_ROW
-import cnames.structs.sqlite3
 import co.touchlab.sqliter.sqlite3.sqlite3_close_v2
 import co.touchlab.sqliter.sqlite3.sqlite3_column_count
 import co.touchlab.sqliter.sqlite3.sqlite3_column_text
@@ -16,7 +17,6 @@ import co.touchlab.sqliter.sqlite3.sqlite3_finalize
 import co.touchlab.sqliter.sqlite3.sqlite3_open_v2
 import co.touchlab.sqliter.sqlite3.sqlite3_prepare_v2
 import co.touchlab.sqliter.sqlite3.sqlite3_step
-import cnames.structs.sqlite3_stmt
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.CPointer
@@ -73,7 +73,9 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
         val a = atributy(adresar)
         when {
             a == null -> StavAdresare.Neexistuje
+
             a[NSFileType] != NSFileTypeDirectory -> StavAdresare.Necitelny(ENOTDIR, ChybaSouboruException.POSIX, false)
+
             else -> {
                 vypis()
                 StavAdresare.Citelny
@@ -106,7 +108,8 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
         val h = NSFileHandle.fileHandleForReadingFromURL(NSURL.fileURLWithPath(cesta(n)), e.ptr)
             ?: throw e.value.naChybuSouboru()
         try {
-            val data = h.readDataUpToLength(UpravySouboruDb.MAX_CTENI.toULong(), e.ptr) ?: throw e.value.naChybuSouboru()
+            val data =
+                h.readDataUpToLength(UpravySouboruDb.MAX_CTENI.toULong(), e.ptr) ?: throw e.value.naChybuSouboru()
             val delka = data.length.toInt()
             if (delka == 0) ByteArray(0) else data.bytes!!.readBytes(delka)
         } finally {
@@ -115,11 +118,18 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
     }
 
     override fun zapisNovy(n: NazevSouboru.Smazatelny, obsah: ByteArray) {
-        val data = if (obsah.isEmpty()) NSData() else obsah.usePinned { NSData.create(bytes = it.addressOf(0), length = obsah.size.toULong()) }
+        val data = if (obsah.isEmpty()) {
+            NSData()
+        } else {
+            obsah.usePinned {
+                NSData.create(bytes = it.addressOf(0), length = obsah.size.toULong())
+            }
+        }
         sChybou { e ->
             data.writeToFile(
                 cesta(n),
-                options = NSDataWritingWithoutOverwriting or NSDataWritingFileProtectionCompleteUntilFirstUserAuthentication,
+                options =
+                NSDataWritingWithoutOverwriting or NSDataWritingFileProtectionCompleteUntilFirstUserAuthentication,
                 error = e,
             )
         }
@@ -128,7 +138,11 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
 
     // rename(2): atomická náhrada cíle; jen přechod ZJISTENO → ODKLADANI (Odkladani.zapisAtomicky)
     override fun nahradPriznak(tmp: NazevSouboru.Smazatelny.PriznakTmp, cil: NazevSouboru.Smazatelny.Priznak) {
-        if (rename(cesta(tmp), cesta(cil)) != 0) throw ChybaSouboruException(errno, ChybaSouboruException.POSIX, errno in PRISTUP)
+        if (rename(cesta(tmp), cesta(cil)) !=
+            0
+        ) {
+            throw ChybaSouboruException(errno, ChybaSouboruException.POSIX, errno in PRISTUP)
+        }
     }
 
     override fun smaz(n: NazevSouboru.Smazatelny) {
@@ -138,7 +152,11 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
 
     override fun presun(z: NazevSouboru, na: NazevSouboru): Boolean {
         if (atributy(cesta(z)) == null) return false
-        if (atributy(cesta(na)) != null) throw ChybaSouboruException(ChybaSouboruException.EEXIST, ChybaSouboruException.POSIX, false)
+        if (atributy(cesta(na)) !=
+            null
+        ) {
+            throw ChybaSouboruException(ChybaSouboruException.EEXIST, ChybaSouboruException.POSIX, false)
+        }
         sChybou { e -> fm.moveItemAtPath(cesta(z), toPath = cesta(na), error = e) } // cíl nikdy nepřepíše
         return true
     }
@@ -154,7 +172,11 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
     }
 
     override fun ochranSnimek(n: NazevSouboru.Smazatelny.SnimekTmp) = sChybou { e ->
-        fm.setAttributes(mapOf<Any?, Any?>(NSFileProtectionKey to NSFileProtectionCompleteUntilFirstUserAuthentication), ofItemAtPath = cesta(n), error = e)
+        fm.setAttributes(
+            mapOf<Any?, Any?>(NSFileProtectionKey to NSFileProtectionCompleteUntilFirstUserAuthentication),
+            ofItemAtPath = cesta(n),
+            error = e,
+        )
     }
 
     override fun cestaProSqlite(n: NazevSouboru.Smazatelny.SnimekTmp): String = cesta(n)
@@ -207,18 +229,32 @@ internal class CteciSpojeniIos(cesta: String) : CteciSpojeni {
 
     override fun dotaz(sql: String): List<List<String?>> = memScoped {
         val st = alloc<CPointerVar<sqlite3_stmt>>()
-        if (sqlite3_prepare_v2(db, sql.cstr.ptr, -1, st.ptr, null) != SQLITE_OK) throw SqliteKodException(sqlite3_extended_errcode(db))
+        if (sqlite3_prepare_v2(db, sql.cstr.ptr, -1, st.ptr, null) !=
+            SQLITE_OK
+        ) {
+            throw SqliteKodException(sqlite3_extended_errcode(db))
+        }
         val s = st.value
         try {
             val radky = mutableListOf<List<String?>>()
             while (true) {
                 val rc = sqlite3_step(s)
                 if (rc != SQLITE_ROW) {
-                    if (rc != co.touchlab.sqliter.sqlite3.SQLITE_DONE) throw SqliteKodException(sqlite3_extended_errcode(db))
+                    if (rc !=
+                        co.touchlab.sqliter.sqlite3.SQLITE_DONE
+                    ) {
+                        throw SqliteKodException(sqlite3_extended_errcode(db))
+                    }
                     break
                 }
                 radky += (0 until sqlite3_column_count(s)).map { i ->
-                    if (sqlite3_column_type(s, i) == SQLITE_NULL) null else sqlite3_column_text(s, i)?.reinterpret<ByteVar>()?.toKString()
+                    if (sqlite3_column_type(s, i) ==
+                        SQLITE_NULL
+                    ) {
+                        null
+                    } else {
+                        sqlite3_column_text(s, i)?.reinterpret<ByteVar>()?.toKString()
+                    }
                 }
             }
             radky

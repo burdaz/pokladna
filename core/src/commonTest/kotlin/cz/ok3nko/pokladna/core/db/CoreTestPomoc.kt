@@ -38,15 +38,25 @@ internal class Otevirac(
         haky: HakyOtevreni = HakyOtevreni(),
         chranena: Boolean? = true,
     ): OtevreniVysledek = PokladnaCore.otevri(
-        OtevreniParametry(prostredi, rezim, platforma.uloziste(adresar, upravy), trezor, hodiny, zalozeni, kontrola, { chranena }),
+        OtevreniParametry(prostredi, rezim, platforma.uloziste(adresar, upravy), trezor, hodiny, zalozeni, kontrola, {
+            chranena
+        }),
         haky,
     )
 
-    suspend fun ok(prostredi: EetEnvironment = EetEnvironment.PLAYGROUND, rezim: RezimDb = RezimDb.PLNY, haky: HakyOtevreni = HakyOtevreni()) =
-        assertIs<OtevreniVysledek.Ok>(otevri(prostredi, rezim, haky = haky)).core
+    suspend fun ok(
+        prostredi: EetEnvironment = EetEnvironment.PLAYGROUND,
+        rezim: RezimDb = RezimDb.PLNY,
+        haky: HakyOtevreni = HakyOtevreni(),
+    ) = assertIs<OtevreniVysledek.Ok>(otevri(prostredi, rezim, haky = haky)).core
 }
 
 /** DB prostředí připravená přímo (bez registru) a zavřená; [blok] dostane TestDb. */
-internal fun pripravDb(adresar: String, prostredi: EetEnvironment = EetEnvironment.PLAYGROUND, rezim: RezimDb = RezimDb.PLNY, blok: (TestDb) -> Unit = {}) {
+internal fun pripravDb(
+    adresar: String,
+    prostredi: EetEnvironment = EetEnvironment.PLAYGROUND,
+    rezim: RezimDb = RezimDb.PLNY,
+    blok: (TestDb) -> Unit = {},
+) {
     otevriDb(platforma.tovarna(adresar), parametry(prostredi, rezim)).pouzij { blok(TestDb(it, prostredi)) }
 }

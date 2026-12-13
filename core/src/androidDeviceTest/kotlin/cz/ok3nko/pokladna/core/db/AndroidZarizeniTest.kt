@@ -41,7 +41,10 @@ class AndroidZarizeniTest {
             assertEquals(listOf(NeshodaPragmy("synchronous", "2", "1")), PragmyDb.over(d))
             var obnoveno = 0
             val brana = BranaDb(Odkladani(platforma.uloziste(adresar).upravy, parametry().soubor, { 0 }))
-            val z = ZapisDb(d, pokladnaDb(d), { obnoveno++; f.obnovPragmy(it) }, brana)
+            val z = ZapisDb(d, pokladnaDb(d), {
+                obnoveno++
+                f.obnovPragmy(it)
+            }, brana)
             z.zapisovaTransakce { udalostQueries.zapsat(1, TypUdalosti.MIGRACE, null) }
             assertEquals(1, obnoveno)
             assertEquals(emptyList(), PragmyDb.over(d))

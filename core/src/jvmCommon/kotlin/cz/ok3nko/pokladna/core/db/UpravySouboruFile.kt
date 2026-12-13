@@ -15,10 +15,8 @@ import java.nio.file.StandardOpenOption
  *
  * @param fsyncAdresare platformní fsync adresáře (Android `Os.fsync`, JVM `FileChannel.force`)
  */
-internal class UpravySouboruFile(
-    private val adresar: File,
-    private val fsyncAdresare: (File) -> Unit,
-) : UpravySouboruDb {
+internal class UpravySouboruFile(private val adresar: File, private val fsyncAdresare: (File) -> Unit) :
+    UpravySouboruDb {
     private fun cesta(n: NazevSouboru): Path = File(adresar, n.nazev).toPath()
 
     override fun stavAdresare(): StavAdresare = try {
@@ -49,7 +47,12 @@ internal class UpravySouboruFile(
     }
 
     override fun zapisNovy(n: NazevSouboru.Smazatelny, obsah: ByteArray) = souborovaOperace {
-        FileChannel.open(cesta(n), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS).use { k ->
+        FileChannel.open(
+            cesta(n),
+            StandardOpenOption.CREATE_NEW,
+            StandardOpenOption.WRITE,
+            LinkOption.NOFOLLOW_LINKS,
+        ).use { k ->
             val b = ByteBuffer.wrap(obsah)
             while (b.hasRemaining()) k.write(b)
             k.force(true)
@@ -70,7 +73,11 @@ internal class UpravySouboruFile(
 
     override fun presun(z: NazevSouboru, na: NazevSouboru): Boolean = souborovaOperace {
         if (lstat(cesta(z)) == null) return false
-        if (lstat(cesta(na)) != null) throw ChybaSouboruException(ChybaSouboruException.EEXIST, ChybaSouboruException.POSIX, false)
+        if (lstat(cesta(na)) !=
+            null
+        ) {
+            throw ChybaSouboruException(ChybaSouboruException.EEXIST, ChybaSouboruException.POSIX, false)
+        }
         Files.move(cesta(z), cesta(na)) // bez REPLACE_EXISTING i ATOMIC_MOVE: existující cíl = výjimka
         true
     }
@@ -84,7 +91,8 @@ internal class UpravySouboruFile(
     // File.usableSpace (statvfs): Android zakazuje Files.getFileStore (SecurityException); 0 = chyba → málo místa
     override fun volneMisto(): Long = adresar.usableSpace
 
-    override fun ochranSnimek(n: NazevSouboru.Smazatelny.SnimekTmp) = Unit // Android: úložiště aplikace, bez tříd ochrany
+    override fun ochranSnimek(n: NazevSouboru.Smazatelny.SnimekTmp) =
+        Unit // Android: úložiště aplikace, bez tříd ochrany
 
     override fun cestaProSqlite(n: NazevSouboru.Smazatelny.SnimekTmp): String = File(adresar, n.nazev).absolutePath
 

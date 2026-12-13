@@ -88,14 +88,23 @@ private fun typ(t: Throwable): String = t::class.simpleName ?: "Throwable"
 
 private fun typovana(x: Throwable, jeIos: Boolean, chranena: () -> Boolean?): Mapovani? = when (x) {
     is PoskozenaDbException -> Mapovani.Odlozit(x.duvod)
+
     is NovejsiSchemaException -> Mapovani.NovejsiSchema(x.verzeVDb)
+
     is NesouladProstrediException -> Mapovani.NesouladProstredi(x.vDb)
+
     is NesouladRezimuException -> Mapovani.NesouladRezimu(x.vDb)
+
     is NeshodaPragmatException -> Mapovani.NevhodnaPlatforma(x.neshody)
+
     is NeshodaPragmatZapisException -> Mapovani.NevhodnaPlatforma(x.neshody)
+
     is ZalozeniZakazanoException -> Mapovani.ChybiPrazdny
+
     is ChybaSouboruException -> io(if (x.pristup) KodSqlite.PERM else KodSqlite.IOERR, jeIos, chranena)
+
     is ChybaMistaException -> Mapovani.ChybaIo(KodSqlite.FULL)
+
     is MigraceException -> {
         // rozhoduje příčina: I/O nebo FULL → ChybaIo, CORRUPT → odložit, jinak MigraceSelhala
         when (val m = x.cause?.let { mapuj(it, jeIos, chranena) }) {
@@ -103,6 +112,7 @@ private fun typovana(x: Throwable, jeIos: Boolean, chranena: () -> Boolean?): Ma
             else -> Mapovani.MigraceSelhala(x.z, x.na)
         }
     }
+
     else -> null
 }
 
@@ -119,8 +129,10 @@ private fun io(kod: Int, jeIos: Boolean, chranena: () -> Boolean?): Mapovani =
     if (jeIos && chranena() != true) Mapovani.NedostupnaDoOdemceni else Mapovani.ChybaIo(kod)
 
 /** CORRUPT / NOTADB kdekoli v řetězci příčin (poškození za běhu, kontrola jen pro čtení). */
-internal fun jeKorupce(t: Throwable): Boolean =
-    retezec(t).any { it is PoskozenaDbException || sqliteKod(it)?.let { k -> (k and 0xFF) in setOf(KodSqlite.CORRUPT, KodSqlite.NOTADB) } == true }
+internal fun jeKorupce(t: Throwable): Boolean = retezec(t).any {
+    it is PoskozenaDbException ||
+        sqliteKod(it)?.let { k -> (k and 0xFF) in setOf(KodSqlite.CORRUPT, KodSqlite.NOTADB) } == true
+}
 
 /**
  * Trvalá chyba čtení jen pro čtení (docs/22 kap. 2.1, op S2 2. kola): `CANTOPEN` nebo `READONLY`

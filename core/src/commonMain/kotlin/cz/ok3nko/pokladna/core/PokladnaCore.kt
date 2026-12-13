@@ -53,7 +53,9 @@ class OtevreniParametry(
     val logger: Logger? = null,
 ) {
     init {
-        require(rezim == RezimDb.PLNY || prostredi == EetEnvironment.PLAYGROUND) { "Režim ${rezim.kod} je povolený jen v prostředí PLAYGROUND" }
+        require(rezim == RezimDb.PLNY || prostredi == EetEnvironment.PLAYGROUND) {
+            "Režim ${rezim.kod} je povolený jen v prostředí PLAYGROUND"
+        }
     }
 }
 
@@ -138,7 +140,12 @@ class PokladnaCore internal constructor(
     internal fun spustKontroluNaPozadi() {
         kontrola = scope.launch {
             try {
-                if (!brana.hlidej { KontrolaIntegrity.quickCheckOk(driver) }) brana.hlasPoskozeni(DuvodPoskozeni.KONTROLA)
+                if (!brana.hlidej {
+                        KontrolaIntegrity.quickCheckOk(driver)
+                    }
+                ) {
+                    brana.hlasPoskozeni(DuvodPoskozeni.KONTROLA)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -165,7 +172,8 @@ class PokladnaCore internal constructor(
                 withContext(Dispatchers.IO + NonCancellable) {
                     z.instance?.let { c ->
                         if (c.zdravi.value == ZdraviDb.OK) {
-                            if (c.rezim != p.rezim) return@withContext OtevreniVysledek.NesouladRezimu(c.rezim) // [Q2 A]
+                            // [Q2 A]: plná shoda režimu i u instance z registru
+                            if (c.rezim != p.rezim) return@withContext OtevreniVysledek.NesouladRezimu(c.rezim)
                             val obnoveno = runCatching { c.obnovOdvozenaUpozorneni() }
                             if (obnoveno.isSuccess && c.zdravi.value == ZdraviDb.OK) {
                                 return@withContext OtevreniVysledek.Ok(c, c.upozorneni.value)

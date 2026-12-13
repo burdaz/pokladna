@@ -11,13 +11,26 @@ import kotlin.test.assertTrue
 internal fun otiskyAdresare(adresar: String): List<String> = platforma.vypis(adresar)
     .filterNot { it.endsWith(".poskozena") || it.endsWith(".tmp") || it.endsWith("-shm") }
     .filter { platforma.jeSoubor(cesta(adresar, it)) }
-    .map { Sha256.digest(platforma.cti(cesta(adresar, it))).joinToString("") { b -> (b.toInt() and 0xFF).toString(16).padStart(2, '0') } }
+    .map {
+        Sha256.digest(platforma.cti(cesta(adresar, it))).joinToString("") { b ->
+            (b.toInt() and 0xFF).toString(16).padStart(2, '0')
+        }
+    }
     .sorted()
 
 /** Před ⊆ po (multimnožina). */
 internal fun overNicSeNesmazalo(pred: List<String>, po: List<String>) {
     val zbyva = po.groupingBy { it }.eachCount().toMutableMap()
-    val chybi = pred.filter { h -> (zbyva[h] ?: 0).let { if (it > 0) { zbyva[h] = it - 1; false } else true } }
+    val chybi = pred.filter { h ->
+        (zbyva[h] ?: 0).let {
+            if (it > 0) {
+                zbyva[h] = it - 1
+                false
+            } else {
+                true
+            }
+        }
+    }
     assertTrue(chybi.isEmpty(), "ztracený obsah souborů: ${chybi.size}")
 }
 
@@ -28,10 +41,28 @@ internal class PoruchoveUpravy(private val d: UpravySouboruDb, var k: Int = 0) :
         operaci++
         if (operaci == k) throw ChybaSouboruException(ChybaSouboruException.EIO, ChybaSouboruException.POSIX, false)
     }
-    override fun zapisNovy(n: NazevSouboru.Smazatelny, obsah: ByteArray) { krok(); d.zapisNovy(n, obsah) }
-    override fun nahradPriznak(tmp: NazevSouboru.Smazatelny.PriznakTmp, cil: NazevSouboru.Smazatelny.Priznak) { krok(); d.nahradPriznak(tmp, cil) }
-    override fun smaz(n: NazevSouboru.Smazatelny) { krok(); d.smaz(n) }
-    override fun presun(z: NazevSouboru, na: NazevSouboru): Boolean { krok(); return d.presun(z, na) }
-    override fun fsyncSouboru(n: NazevSouboru) { krok(); d.fsyncSouboru(n) }
-    override fun fsyncAdresare() { krok(); d.fsyncAdresare() }
+    override fun zapisNovy(n: NazevSouboru.Smazatelny, obsah: ByteArray) {
+        krok()
+        d.zapisNovy(n, obsah)
+    }
+    override fun nahradPriznak(tmp: NazevSouboru.Smazatelny.PriznakTmp, cil: NazevSouboru.Smazatelny.Priznak) {
+        krok()
+        d.nahradPriznak(tmp, cil)
+    }
+    override fun smaz(n: NazevSouboru.Smazatelny) {
+        krok()
+        d.smaz(n)
+    }
+    override fun presun(z: NazevSouboru, na: NazevSouboru): Boolean {
+        krok()
+        return d.presun(z, na)
+    }
+    override fun fsyncSouboru(n: NazevSouboru) {
+        krok()
+        d.fsyncSouboru(n)
+    }
+    override fun fsyncAdresare() {
+        krok()
+        d.fsyncAdresare()
+    }
 }

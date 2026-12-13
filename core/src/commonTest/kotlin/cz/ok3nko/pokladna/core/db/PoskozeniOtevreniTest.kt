@@ -44,11 +44,19 @@ class PoskozeniOtevreniTest {
             priprav(a)
             val pred = otiskyAdresare(a)
             val o = Otevirac(a)
-            val r = assertIs<OtevreniVysledek.Poskozena>(o.otevri(EetEnvironment.PRODUKCE, zalozeni = Zalozeni.NEZAKLADAT), duvod)
+            val r =
+                assertIs<OtevreniVysledek.Poskozena>(
+                    o.otevri(EetEnvironment.PRODUKCE, zalozeni = Zalozeni.NEZAKLADAT),
+                    duvod,
+                )
             assertTrue(r.odlozeniDokonceno, duvod)
             overNicSeNesmazalo(pred, otiskyAdresare(a))
             assertFalse(platforma.existuje(cesta(a, s.priznak.nazev)), duvod)
-            assertEquals(OtevreniVysledek.Chybi(listOf(r.odlozenySoubor), false), o.otevri(EetEnvironment.PRODUKCE, zalozeni = Zalozeni.NEZAKLADAT), duvod)
+            assertEquals(
+                OtevreniVysledek.Chybi(listOf(r.odlozenySoubor), false),
+                o.otevri(EetEnvironment.PRODUKCE, zalozeni = Zalozeni.NEZAKLADAT),
+                duvod,
+            )
             // nová DB vedle odložené: trvalé OdlozeneDb
             val c = assertIs<OtevreniVysledek.Ok>(o.otevri(EetEnvironment.PRODUKCE, zalozeni = Zalozeni.ZALOZIT)).core
             assertEquals(listOf(UpozorneniPriOtevreni.OdlozeneDb(listOf(r.odlozenySoubor))), c.upozorneni.value)
@@ -95,9 +103,15 @@ class PoskozeniOtevreniTest {
             when (r2) {
                 is OtevreniVysledek.Poskozena -> {
                     assertTrue(r2.odlozeniDokonceno, "k=$k")
-                    if (t != null && r1 is OtevreniVysledek.Poskozena && platforma.existuje(cesta(a, t))) assertEquals(t, r2.odlozenySoubor, "k=$k")
+                    if (t != null && r1 is OtevreniVysledek.Poskozena &&
+                        platforma.existuje(cesta(a, t))
+                    ) {
+                        assertEquals(t, r2.odlozenySoubor, "k=$k")
+                    }
                 }
+
                 is OtevreniVysledek.Chybi -> assertEquals(1, r2.odlozene.size, "k=$k: $r1")
+
                 else -> error("k=$k: $r1 → $r2")
             }
             overNicSeNesmazalo(pred, otiskyAdresare(a))
@@ -116,13 +130,19 @@ class PoskozeniOtevreniTest {
         val o = Otevirac(adresar)
         platforma.zapis(cesta(adresar, pg.priznak.nazev), zjisteno)
         val c1 = assertIs<OtevreniVysledek.Ok>(o.otevri()).core
-        assertEquals(listOf<UpozorneniPriOtevreni>(UpozorneniPriOtevreni.PoskozeniNepotvrzeno(false)), c1.upozorneni.value)
+        assertEquals(
+            listOf<UpozorneniPriOtevreni>(UpozorneniPriOtevreni.PoskozeniNepotvrzeno(false)),
+            c1.upozorneni.value,
+        )
         assertEquals(1, c1.db.udalostQueries.posledniTypu(TypUdalosti.POSKOZENI_NEPOTVRZENO).executeAsList().size)
         c1.zavri()
         o.hodiny.posun(10 * 86_400)
         platforma.zapis(cesta(adresar, pg.priznak.nazev), zjisteno)
         val c2 = assertIs<OtevreniVysledek.Ok>(o.otevri()).core
-        assertEquals(listOf<UpozorneniPriOtevreni>(UpozorneniPriOtevreni.PoskozeniNepotvrzeno(true)), c2.upozorneni.value)
+        assertEquals(
+            listOf<UpozorneniPriOtevreni>(UpozorneniPriOtevreni.PoskozeniNepotvrzeno(true)),
+            c2.upozorneni.value,
+        )
         c2.potvrd(c2.upozorneni.value.single())
         assertEquals(emptyList(), c2.upozorneni.value)
     }
@@ -144,7 +164,11 @@ class PoskozeniOtevreniTest {
         assertEquals(listOf<UpozorneniPriOtevreni>(UpozorneniPriOtevreni.PoskozeniNepotvrzeno(false)), r.upozorneni)
         assertEquals(ZdraviDb.POSKOZENA, c.zdravi.value) // POSKOZENA zůstane i po zavření
         var cekani = 0
-        while (RegistrDb.zaznam(platforma.uloziste(adresar).klic + "/PLAYGROUND").instance !== r.core && cekani++ < 50) delay(10)
+        while (RegistrDb.zaznam(platforma.uloziste(adresar).klic + "/PLAYGROUND").instance !== r.core &&
+            cekani++ < 50
+        ) {
+            delay(10)
+        }
         assertTrue(RegistrDb.zaznam(platforma.uloziste(adresar).klic + "/PLAYGROUND").instance === r.core)
     }
 

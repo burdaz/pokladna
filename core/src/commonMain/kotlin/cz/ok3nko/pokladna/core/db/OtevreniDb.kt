@@ -101,7 +101,11 @@ internal class OtevreniDb(
         }
         when (v) {
             is OtevreniVysledek.Ok -> log?.i { "Otevření DB ${p.prostredi}: Ok, upozornění ${v.upozorneni.size}" }
-            is OtevreniVysledek.Poskozena -> log?.e { "Otevření DB ${p.prostredi}: poškozená, odložena (dokončeno ${v.odlozeniDokonceno})" }
+
+            is OtevreniVysledek.Poskozena -> log?.e {
+                "Otevření DB ${p.prostredi}: poškozená, odložena (dokončeno ${v.odlozeniDokonceno})"
+            }
+
             else -> log?.w { "Otevření DB ${p.prostredi}: $v" }
         }
         return v
@@ -110,7 +114,11 @@ internal class OtevreniDb(
     private fun kroky(): OtevreniVysledek {
         // 1a dostupnost: Keychain AfterFirstUnlock (N-1); nic se nezakládá ani nepřejmenovává
         val znacka = p.trezor.znackaInstalace(p.prostredi)
-        if (znacka is Trezor.Nedostupny && znacka.kod == ERR_SEC_INTERACTION_NOT_ALLOWED) return OtevreniVysledek.NedostupnaDoOdemceni
+        if (znacka is Trezor.Nedostupny &&
+            znacka.kod == ERR_SEC_INTERACTION_NOT_ALLOWED
+        ) {
+            return OtevreniVysledek.NedostupnaDoOdemceni
+        }
         // 1b adresář (lstat; odkaz → chyba, bz N-c); adresář odvozuje core (bz N-l)
         when (val a = u.upravy.stavAdresare()) {
             StavAdresare.Citelny -> Unit
@@ -196,15 +204,20 @@ internal class OtevreniDb(
     }
 
     private fun kontrolaPoMigraciCeka(db: PokladnaDb): Boolean =
-        db.konfiguraceQueries.nastaveni(ZalozeniDb.KONTROLA_PO_MIGRACI).executeAsOneOrNull().let { it != null && it != "0" }
+        db.konfiguraceQueries.nastaveni(ZalozeniDb.KONTROLA_PO_MIGRACI).executeAsOneOrNull().let {
+            it != null &&
+                it != "0"
+        }
 
     private fun reakce(t: Throwable): OtevreniVysledek = when (val m = mapuj(t, u.jeIos, p.chranenaDataDostupna)) {
         is Mapovani.Odlozit -> {
             log?.e { "Poškození DB ${p.prostredi}: ${m.duvod}" }
             odloz(m.duvod, null)
         }
+
         Mapovani.ChybiPrazdny -> runCatching { OtevreniVysledek.Chybi(odkladani.odlozene(), true) }
             .getOrElse { OtevreniVysledek.ChybaIo(KodSqlite.IOERR) }
+
         else -> m.naVysledek()
     }
 
@@ -212,7 +225,10 @@ internal class OtevreniDb(
     private fun odloz(duvod: DuvodPoskozeni, priznak: Priznak?): OtevreniVysledek {
         val rozpracovany = priznak ?: runCatching { odkladani.nactiPriznak() }.getOrNull()
         return try {
-            val (t, hotovo) = odkladani.odloz(duvod, rozpracovany?.takeIf { it.stav == StavPriznaku.ODKLADANI } ?: rozpracovany)
+            val (t, hotovo) = odkladani.odloz(
+                duvod,
+                rozpracovany?.takeIf { it.stav == StavPriznaku.ODKLADANI } ?: rozpracovany,
+            )
             OtevreniVysledek.Poskozena(t, hotovo)
         } catch (e: Exception) {
             when (val m = mapuj(e, u.jeIos, p.chranenaDataDostupna)) {
@@ -244,8 +260,16 @@ internal object ObnovaPoPadu {
     fun proved(zapis: ZapisDb, ted: Long): UpozorneniPriOtevreni.PrerusenePokusy? {
         val n = zapis.zapisovaTransakce {
             val bezici = pokusQueries.vsechnyBezici().executeAsList()
-            for (b in bezici) udalostQueries.zapsat(ted, TypUdalosti.PRERUSENY_POKUS, "pokus=${b.id};trzba=${b.trzba_id}")
-            check(pokusQueries.prerusitBezici(ted).value == bezici.size.toLong()) { "Obnova po pádu: nesouhlasí počet pokusů" }
+            for (b in bezici) {
+                udalostQueries.zapsat(
+                    ted,
+                    TypUdalosti.PRERUSENY_POKUS,
+                    "pokus=${b.id};trzba=${b.trzba_id}",
+                )
+            }
+            check(pokusQueries.prerusitBezici(ted).value == bezici.size.toLong()) {
+                "Obnova po pádu: nesouhlasí počet pokusů"
+            }
             bezici.size
         }
         return if (n > 0) UpozorneniPriOtevreni.PrerusenePokusy(n) else null

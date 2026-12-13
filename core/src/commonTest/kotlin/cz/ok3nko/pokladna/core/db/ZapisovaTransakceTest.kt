@@ -8,15 +8,16 @@ import kotlin.test.assertFailsWith
 
 /** D2 = B1 (docs/22 kap. 10, 11 `ZapisovaTransakceTest`). */
 class ZapisovaTransakceTest {
-    private fun sZapisem(neshody: (Int) -> List<NeshodaPragmy>, blok: (ZapisDb, () -> Int, () -> Long) -> Unit) = vAdresari { adresar ->
-        otevriDb(platforma.tovarna(adresar), parametry()).pouzij { d ->
-            var cteni = 0
-            var obnoveno = 0
-            val brana = BranaDb(Odkladani(platforma.uloziste(adresar).upravy, parametry().soubor, { 0 }))
-            val z = ZapisDb(d, pokladnaDb(d), { obnoveno++ }, brana, { neshody(cteni++) })
-            blok(z, { obnoveno }) { d.dotazLong("SELECT count(*) FROM udalost")!! }
+    private fun sZapisem(neshody: (Int) -> List<NeshodaPragmy>, blok: (ZapisDb, () -> Int, () -> Long) -> Unit) =
+        vAdresari { adresar ->
+            otevriDb(platforma.tovarna(adresar), parametry()).pouzij { d ->
+                var cteni = 0
+                var obnoveno = 0
+                val brana = BranaDb(Odkladani(platforma.uloziste(adresar).upravy, parametry().soubor, { 0 }))
+                val z = ZapisDb(d, pokladnaDb(d), { obnoveno++ }, brana, { neshody(cteni++) })
+                blok(z, { obnoveno }) { d.dotazLong("SELECT count(*) FROM udalost")!! }
+            }
         }
-    }
 
     private val neshoda = listOf(NeshodaPragmy("synchronous", "2", "1"))
 

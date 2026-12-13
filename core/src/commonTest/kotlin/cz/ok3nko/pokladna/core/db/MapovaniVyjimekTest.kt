@@ -63,13 +63,19 @@ class MapovaniVyjimekTest {
     fun typovaneVyjimky() {
         assertEquals(Mapovani.ChybiPrazdny, m(ZalozeniZakazanoException()))
         assertEquals(Mapovani.NovejsiSchema(7), m(NovejsiSchemaException(7, 1)))
-        assertEquals(Mapovani.NesouladProstredi(EetEnvironment.PRODUKCE), m(NesouladProstrediException(EetEnvironment.PRODUKCE)))
+        assertEquals(
+            Mapovani.NesouladProstredi(EetEnvironment.PRODUKCE),
+            m(NesouladProstrediException(EetEnvironment.PRODUKCE)),
+        )
         assertEquals(Mapovani.NesouladRezimu(RezimDb.JEN_OVERENI), m(NesouladRezimuException(RezimDb.JEN_OVERENI)))
         val n = listOf(NeshodaPragmy("synchronous", "2", "1"))
         assertEquals(Mapovani.NevhodnaPlatforma(n), m(NeshodaPragmatException(n)))
         assertEquals(Mapovani.NevhodnaPlatforma(n), m(NeshodaPragmatZapisException(n)))
         // typovaná výjimka v řetězci má přednost před kódem nad ní
-        assertEquals(Mapovani.Odlozit(DuvodPoskozeni.HLAVICKA), m(obal(SqliteKodException(10), PoskozenaDbException(DuvodPoskozeni.HLAVICKA))))
+        assertEquals(
+            Mapovani.Odlozit(DuvodPoskozeni.HLAVICKA),
+            m(obal(SqliteKodException(10), PoskozenaDbException(DuvodPoskozeni.HLAVICKA))),
+        )
     }
 
     @Test

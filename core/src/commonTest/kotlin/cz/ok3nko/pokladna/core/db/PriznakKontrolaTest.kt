@@ -13,7 +13,13 @@ class PriznakKontrolaTest {
     private val s = p.soubor
     private val zjisteno = Priznak(StavPriznaku.ZJISTENO, 1, 1, DuvodPoskozeni.SQLITE_CORRUPT, 1)
 
-    private fun vyhodnot(adresar: String, verze: Long = PokladnaDb.Schema.version, cteni: ((NazevSouboru) -> CteciSpojeni)? = null): PoPriznaku {
+    private fun vyhodnot(
+        adresar: String,
+        verze: Long = PokladnaDb.Schema.version,
+        cteni: (
+            (NazevSouboru) -> CteciSpojeni
+        )? = null,
+    ): PoPriznaku {
         val u = platforma.uloziste(adresar)
         val o = Odkladani(u.upravy, s, { 1 })
         platforma.zapis(cesta(adresar, s.priznak.nazev), zjisteno.bajty())

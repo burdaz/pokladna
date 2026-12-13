@@ -93,7 +93,18 @@ class OdkladaniTest {
                 }
                 assertTrue(hotovo2, "k=$k")
                 assertNull(o2.nactiPriznak(), "k=$k")
-                puvodni.forEach { (n, b) -> assertContentEquals(b, platforma.cti(cesta(adresar, t2 + n.removePrefix(nazev))), "k=$k $n") }
+                puvodni.forEach { (n, b) ->
+                    assertContentEquals(
+                        b,
+                        platforma.cti(
+                            cesta(
+                                adresar,
+                                t2 + n.removePrefix(nazev),
+                            ),
+                        ),
+                        "k=$k $n",
+                    )
+                }
                 overNicSeNesmazalo(pred, otiskyAdresare(adresar))
             }
             if (konec) break
@@ -111,11 +122,14 @@ class OdkladaniTest {
             "", "v2;stav=ZJISTENO;cil=1;duvod=KONTROLA;cas=1", "v1;stav=JINY;cil=1;duvod=KONTROLA;cas=1",
             "v1;stav=ZJISTENO;cil=../x;duvod=KONTROLA;cas=1", "v1;stav=ZJISTENO;cil=1;duvod=NEZNAMY;cas=1",
             "v1;stav=ZJISTENO;cil=1-0;duvod=KONTROLA;cas=1", "v1;stav=ZJISTENO;cil=1234567890123;duvod=KONTROLA;cas=1",
-            "v1;stav=ZJISTENO;cil=1;duvod=KONTROLA;cas=1\n", "v1;stav=ZJISTENO;cil=1;duvod=KONTROLA;cas=1" + " ".repeat(300),
-        )) assertNull(Priznak.parse(spatny.encodeToByteArray()), spatny)
+            "v1;stav=ZJISTENO;cil=1;duvod=KONTROLA;cas=1\n",
+            "v1;stav=ZJISTENO;cil=1;duvod=KONTROLA;cas=1" + " ".repeat(300),
+        )) {
+            assertNull(Priznak.parse(spatny.encodeToByteArray()), spatny)
+        }
     }
 
-    /** Vadný nebo dlouhý příznak = ZJISTENO s důvodem PRIZNAK a novým cílem; ODKLADANI se na ZJISTENO nepřepíše. */
+    /** Vadný nebo dlouhý příznak = ZJISTENO s důvodem PRIZNAK; ODKLADANI se na ZJISTENO nepřepíše. */
     @Test
     fun vadnyPriznakAZjisteno() = vAdresari { adresar ->
         val (o, _) = odkladani(adresar)
@@ -157,7 +171,8 @@ class OdkladaniTest {
     fun vypisOdlozenych() {
         val v = listOf(
             "$nazev.poskozena-12", "$nazev.poskozena-12-wal", "$nazev.poskozena-13-2-shm", "$nazev.poskozena-14-wal",
-            "pokladna-produkce.db.poskozena-15", "$nazev.poskozena-x", "x$nazev.poskozena-16", "$nazev.poskozena-17.bak",
+            "pokladna-produkce.db.poskozena-15", "$nazev.poskozena-x", "x$nazev.poskozena-16",
+            "$nazev.poskozena-17.bak",
             "$nazev.poskozena-1234567890123",
         )
         assertEquals(

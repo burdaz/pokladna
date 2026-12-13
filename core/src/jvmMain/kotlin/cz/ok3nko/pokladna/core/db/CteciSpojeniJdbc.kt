@@ -12,7 +12,12 @@ import java.util.Properties
  * `SQLiteConfig` je jen v runtime scope), bez pragmat a správy schématu.
  */
 internal class CteciSpojeniJdbc(cesta: String) : CteciSpojeni {
-    private val c: Connection = DriverManager.getConnection("jdbc:sqlite:$cesta", Properties().apply { put("open_mode", "1") })
+    private val c: Connection = DriverManager.getConnection(
+        "jdbc:sqlite:$cesta",
+        Properties().apply {
+            put("open_mode", "1")
+        },
+    )
 
     override fun dotaz(sql: String): List<List<String?>> = c.createStatement().use { st ->
         st.executeQuery(sql).use { rs ->

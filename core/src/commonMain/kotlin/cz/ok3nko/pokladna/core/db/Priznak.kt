@@ -37,7 +37,13 @@ internal data class Priznak(
             val n = m.groupValues[3].ifEmpty { "1" }.toInt()
             if (n !in 1..SouborDb.MAX_N) return null
             val duvod = DuvodPoskozeni.entries.firstOrNull { it.name == m.groupValues[4] } ?: return null
-            return Priznak(StavPriznaku.valueOf(m.groupValues[1]), m.groupValues[2].toLong(), n, duvod, m.groupValues[5].toLong())
+            return Priznak(
+                StavPriznaku.valueOf(m.groupValues[1]),
+                m.groupValues[2].toLong(),
+                n,
+                duvod,
+                m.groupValues[5].toLong(),
+            )
         }
     }
 }

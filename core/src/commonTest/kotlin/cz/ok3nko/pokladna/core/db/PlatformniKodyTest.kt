@@ -10,7 +10,10 @@ class PlatformniKodyTest {
     private val p = parametry()
     private val nazev = p.soubor.nazev
 
-    private fun kody(t: Throwable) = generateSequence(t) { it.cause }.take(16).map { it::class.simpleName to sqliteKod(it) }.toList()
+    private fun kody(t: Throwable) = generateSequence(t) { it.cause }.take(16).map {
+        it::class.simpleName to
+            sqliteKod(it)
+    }.toList()
 
     /** Poškozená stránka `db_info` → CORRUPT (11) → odložit. */
     @Test
