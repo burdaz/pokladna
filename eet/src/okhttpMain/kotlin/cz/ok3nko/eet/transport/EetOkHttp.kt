@@ -17,7 +17,8 @@ import java.util.concurrent.TimeUnit
  * Konfigurace OkHttp pro EET (Android a JVM, docs/19 kap. 3.3). Volá se v `engine { config { } }`,
  * které Ktor řetězí za své výchozí nastavení (F1); `preconfigured` se nepoužívá (F2).
  *
- * NIKDY: sslSocketFactory, hostnameVerifier, certificatePinner, dns, interceptory.
+ * NIKDY: vlastní továrna TLS socketů, ověřovač jména hostitele, pinning, vlastní DNS, interceptory
+ * (hlídá tools/ci/kontrola-site.sh, S3).
  */
 internal fun OkHttpClient.Builder.eetOkHttp(): OkHttpClient.Builder = apply {
     followRedirects(false)

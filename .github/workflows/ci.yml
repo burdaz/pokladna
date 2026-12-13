@@ -28,10 +28,17 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+        with:
+          # Cache zapisuje jen main; PR (i z forků) ji jen čtou – ochrana proti otrávení cache (bezpecak, #28)
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - name: Kontrola SQL – samotest vzorů (docs/16 kap. 4.2)
         run: tools/ci/kontrola-sql.sh --samotest
       - name: Kontrola SQL – žádné REPLACE/IGNORE ani nebezpečná pragmata v produkčních zdrojích
         run: tools/ci/kontrola-sql.sh
+      - name: Kontrola sítě – samotest vzorů
+        run: tools/ci/kontrola-site.sh --samotest
+      - name: Kontrola sítě – Ktor jen v eet, bez logování Ktoru, interceptorů a cleartextu (docs/20 kap. 8)
+        run: tools/ci/kontrola-site.sh
       - name: EET jádro – testy na JVM (golden testy proti vzorům FS)
         run: ./gradlew :eet:jvmTest --stacktrace
       - name: Core – testy na JVM a kompilace Android části (vč. device testů pro S7)
@@ -67,6 +74,9 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+        with:
+          # Cache zapisuje jen main; PR (i z forků) ji jen čtou – ochrana proti otrávení cache (bezpecak, #28)
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - name: EET jádro – testy na iOS simulátoru
         run: ./gradlew :eet:iosSimulatorArm64Test --stacktrace
       - name: Core – testy na iOS simulátoru
@@ -117,6 +127,9 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+        with:
+          # Cache zapisuje jen main; PR (i z forků) ji jen čtou – ochrana proti otrávení cache (bezpecak, #28)
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - name: ktlint
         run: ./gradlew ktlintCheck --stacktrace
       - name: detekt
