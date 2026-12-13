@@ -4,6 +4,7 @@ import cz.ok3nko.pokladna.core.model.TypUdalosti
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Testy jen na zařízení (docs/22 kap. 11: `AndroidLocaleTest`, drift pragmat `ZapisovaTransakceTest`). */
 class AndroidZarizeniTest {
@@ -20,7 +21,7 @@ class AndroidZarizeniTest {
                 println("AndroidLocale: android_metadata = ${d.dotazString("SELECT locale FROM android_metadata")}")
                 assertEquals("de_DE", d.dotazString("SELECT locale FROM android_metadata"))
                 assertEquals(ZLATY_SEZNAM_V1, snimekSchematu(d).map { "${it.typ}:${it.nazev}:${it.tabulka}" })
-                assertEquals("ok", d.dotazString("PRAGMA quick_check"))
+                assertTrue(PragmySchematu.quickCheckOk(d))
                 assertEquals(p.instalace, d.dbInfo().instalace)
             }
         } finally {

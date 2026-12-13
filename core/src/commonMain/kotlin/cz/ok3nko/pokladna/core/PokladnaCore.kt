@@ -136,7 +136,10 @@ class PokladnaCore internal constructor(
         log?.i { "DB $prostredi zavřena (${zdravi.value})" }
     }
 
-    /** `quick_check` na pozadí na čtecím spojení; I/O, BUSY a zrušení tiše skončí (kap. 3.4). */
+    /**
+     * `quick_check` na pozadí na čtecím spojení; I/O, BUSY a zrušení tiše skončí (kap. 3.4).
+     * Záměrně mimo transakci – pravidlo #26: rozhodnutí autora čeká, viz docs/22 (oponent V1).
+     */
     internal fun spustKontroluNaPozadi() {
         kontrola = scope.launch {
             try {

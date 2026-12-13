@@ -63,6 +63,12 @@ internal class Snimkovac(private val u: UlozisteDb, private val s: SouborDb) {
 
 /** `quick_check` (krok 4, docs/22 kap. 3.4): jediný řádek `ok`. */
 internal object KontrolaIntegrity {
+    /**
+     * Kontrola **na pozadí** (`PokladnaCore.spustKontroluNaPozadi`) – záměrně **mimo transakci**.
+     * Pravidlo #26: rozhodnutí autora čeká, viz docs/22 (oponent V1: transakce by na Androidu držela
+     * zápisový zámek primárního spojení po celou kontrolu a blokovala prodej; `quick_check` schéma
+     * ověřuje sám přes schema cookie).
+     */
     fun quickCheckOk(d: SqlDriver): Boolean = d.executeQuery(
         null,
         "PRAGMA quick_check(10)",
@@ -74,9 +80,9 @@ internal object KontrolaIntegrity {
         0,
     ).value == listOf("ok")
 
-    /** Synchronní kontrola: ≠ `ok` → [PoskozenaDbException] (`KONTROLA`). */
+    /** Synchronní kontrola (po migraci, R5, `VZDY_SYNCHRONNE`) přes [PragmySchematu] v transakci; ≠ `ok` → [PoskozenaDbException]. */
     fun quickCheck(d: SqlDriver) {
-        if (!quickCheckOk(d)) throw PoskozenaDbException(DuvodPoskozeni.KONTROLA)
+        if (!PragmySchematu.quickCheckOk(d)) throw PoskozenaDbException(DuvodPoskozeni.KONTROLA)
     }
 }
 

@@ -35,17 +35,23 @@ class MereniKontrolyTest {
                 }
                 val velikost = platforma.cti(cesta(adresar, p.soubor.nazev)).size
                 otevriDb(platforma.tovarna(adresar), p).pouzij { d ->
+                    // synchronní kontrola přes pomocník v transakci (pravidlo #26) i varianta na pozadí (bez transakce)
                     val z1 = TimeSource.Monotonic.markNow()
-                    val quick = KontrolaIntegrity.quickCheckOk(d)
+                    val quick = PragmySchematu.quickCheckOk(d)
                     val tq = z1.elapsedNow()
+                    val z0 = TimeSource.Monotonic.markNow()
+                    val quickPozadi = KontrolaIntegrity.quickCheckOk(d)
+                    val tp = z0.elapsedNow()
                     val z2 = TimeSource.Monotonic.markNow()
-                    val integrity = d.dotazString("PRAGMA integrity_check")
+                    val integrity = PragmySchematu.integrityCheckOk(d)
                     val ti = z2.elapsedNow()
                     println(
-                        "MereniKontroly ${platforma.nazev} $nazev vzorek: ${velikost / 1024} KiB, quick_check $tq, integrity_check $ti",
+                        "MereniKontroly ${platforma.nazev} $nazev vzorek: ${velikost / 1024} KiB, quick_check $tq " +
+                            "(na pozadí $tp), integrity_check $ti",
                     )
                     assertTrue(quick)
-                    assertTrue(integrity == "ok")
+                    assertTrue(quickPozadi)
+                    assertTrue(integrity)
                 }
             }
         }
