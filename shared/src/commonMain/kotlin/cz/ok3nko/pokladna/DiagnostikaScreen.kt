@@ -41,10 +41,8 @@ import cz.ok3nko.eet.model.TrzbaData
 import cz.ok3nko.eet.model.TrzbaHlavicka
 import cz.ok3nko.eet.odesilani.Priprava
 import cz.ok3nko.eet.odesilani.ktorEetOdesilacFactory
-import cz.ok3nko.eet.vzory.FsVzory
-import cz.ok3nko.eet.xml.EetMessageBuilder
+import cz.ok3nko.eet.vzory.EetDiagnostika
 import cz.ok3nko.eet.xml.EetXml
-import cz.ok3nko.eet.xml.MessageIds
 import cz.ok3nko.pokladna.printing.BlePrinter
 import cz.ok3nko.pokladna.printing.EscPos
 import cz.ok3nko.pokladna.printing.FoundDevice
@@ -163,20 +161,11 @@ fun DiagnostikaScreen() {
             Button(enabled = !busy && cert != null, onClick = {
                 run("Golden test") {
                     val c = cert!!
-                    val vzor = FsVzory.ALL.firstOrNull { it.eic == c.eic }
+                    val v = withContext(Dispatchers.Default) { EetDiagnostika.goldenTest(c.signer, c.eic) }
                         ?: error("Certifikát ${c.eic} není testovací certifikát ze vzorů FS")
-                    val msg = withContext(Dispatchers.Default) {
-                        EetMessageBuilder(c.signer).build(
-                            vzor.hlavicka,
-                            EetXml.dataElement(vzor.data),
-                            MessageIds(vzor.bodyId, "X509-T", "SIG-T", "KI-T", "STR-T"),
-                        )
-                    }
-                    val digestOk = msg.digestBase64 == vzor.digestValue
-                    val signatureOk = msg.xml.contains("<ds:SignatureValue>${vzor.signatureValue}</ds:SignatureValue>")
                     say(
-                        (if (digestOk && signatureOk) "✔ SHODA se vzorem FS" else "✖ NESHODA") +
-                            " (digest ${if (digestOk) "OK" else "chyba"}, podpis ${if (signatureOk) "OK" else "chyba"})",
+                        (if (v.shoda) "✔ SHODA se vzorem FS" else "✖ NESHODA") +
+                            " (digest ${if (v.digestOk) "OK" else "chyba"}, podpis ${if (v.podpisOk) "OK" else "chyba"})",
                     )
                 }
             }) { Text("Spustit golden test") }
