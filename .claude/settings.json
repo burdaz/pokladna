@@ -3,7 +3,7 @@
     "allow": [
       "Bash(./gradlew:*)",
       "Bash(tools/claude/gradle.sh:*)",
-      "Bash(.venv/bin/python:*)",
+      "Bash(.venv/bin/python tools/eet-verify/*)",
       "Bash(.venv/bin/pip install -r:*)",
       "Bash(python3 -m venv .venv)",
       "Bash(git status:*)",
@@ -30,7 +30,10 @@
       "Bash(gh pr close:*)",
       "Bash(gh api:*)",
       "Edit(tools/git-hooks/**)",
-      "Write(tools/git-hooks/**)"
+      "Write(tools/git-hooks/**)",
+      "Bash(.venv/bin/python *..*)",
+      "Edit(tools/claude/hooks/**)",
+      "Write(tools/claude/hooks/**)"
     ],
     "deny": [
       "Bash(git *push* --force*)",
@@ -103,7 +106,21 @@
       "Read(**/password*.txt)",
       "Read(**/keystore.properties)",
       "Read(**/local.properties)",
-      "Read(**/.env)"
+      "Read(**/.env)",
+      "Read(**/*.p8)",
+      "Read(~/.pokladna-signing/**)",
+      "Read(**/.gradle/configuration-cache/**)",
+      "Read(~/.gradle/caches/*/cc-keystore/**)",
+      "Bash(*.pokladna-signing*)",
+      "Bash(*.gradle/configuration-cache*)",
+      "Bash(*cc-keystore*)",
+      "Bash(security find-generic-password*)",
+      "Bash(security find-internet-password*)",
+      "Bash(security dump-keychain*)",
+      "Bash(security export*)",
+      "Bash(keytool*)",
+      "Bash(*/keytool*)",
+      "Bash(*build-release.sh*)"
     ]
   }
 }
