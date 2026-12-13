@@ -24,7 +24,7 @@ VM=gradle/verification-metadata.xml
 
 # Udržovat shodně s .github/workflows/ci.yml (job jvm-android, job ios).
 ULOHY_JVM_ANDROID=(:eet:jvmTest :core:jvmTest :core:compileAndroidMain :core:compileAndroidDeviceTest :androidApp:assembleDebug
-  :shared:testAndroidHostTest :core:verifySqlDelightMigration)
+  :shared:testAndroidHostTest :core:verifySqlDelightMigration :androidApp:assembleRelease)
 # Poslední dvě úlohy pokrývají resolvování zdrojů (kotlin_resources.zip), které si vyžádá xcodebuild
 # přes :shared:embedAndSignAppleFrameworkForXcode (krok Xcode build v ci.yml); samotné linkDebugFramework… ho nezachytí.
 ULOHY_IOS=(:eet:iosSimulatorArm64Test :core:iosSimulatorArm64Test :shared:linkDebugFrameworkIosSimulatorArm64
@@ -32,10 +32,10 @@ ULOHY_IOS=(:eet:iosSimulatorArm64Test :core:iosSimulatorArm64Test :shared:linkDe
   :shared:iosArm64ResolveResourcesFromDependencies :shared:iosSimulatorArm64ResolveResourcesFromDependencies)
 # Job lint v ci.yml (ubuntu): ktlintCheck, detekt (JavaExec konfigurace detektCli/ktlintCli resolvují při exekuci).
 ULOHY_LINT=(ktlintCheck detekt)
-# Lokální úlohy mimo CI (docs/11): release build a Android lint stahují nástroje lintu (groovy, lint-*),
-# které úlohy CI neresolvují; bez nich by lokální build padal na verifikaci. Jen krok 1 a 4 (macOS) –
-# do kontejneru nikdy (release bude číst podpisový keystore).
-ULOHY_LOKALNI=(:androidApp:assembleRelease :androidApp:lintDebug :core:assembleAndroidDeviceTest)
+# Lokální úlohy mimo CI (docs/11): Android lint a APK instrumentovaných testů (connectedAndroidDeviceTest)
+# resolvují artefakty, které úlohy CI nepotřebují; bez nich by lokální build padal na verifikaci.
+# Jen krok 1 a 4 (macOS) – do kontejneru se lokální úlohy neposílají.
+ULOHY_LOKALNI=(:androidApp:lintDebug :core:assembleAndroidDeviceTest)
 # Image nástroje generování připnutý na digest (tag 17-jdk, digest k 12. 12. 2026).
 # Obnovit ručně (docker buildx imagetools inspect eclipse-temurin:17-jdk); Renovate ho v .sh neaktualizuje.
 IMAGE='eclipse-temurin:17-jdk@sha256:1d0ac6d98a063ae0e3971141faa815077dbf7a76aff7759fd1123d7256307ca9'
@@ -204,7 +204,10 @@ main() {
       set -e
       mkdir -p /sdk/licenses
       printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee" > /sdk/licenses/android-sdk-license
-      ./gradlew --no-daemon --console=plain --write-verification-metadata sha256 "$@"
+      # Testy pod emulací amd64 jsou pomalé a časově citlivé (OkHttp transport, mezní doba odezvy) –
+      # tady jde jen o resolvování závislostí, testy reálně pouští CI; selhání testu krok nezastaví.
+      printf "allprojects { tasks.withType(Test).configureEach { ignoreFailures = true } }\n" > /tmp/testy.init.gradle
+      ./gradlew --no-daemon --console=plain -I /tmp/testy.init.gradle --write-verification-metadata sha256 "$@"
     ' bash --rerun-tasks "${ULOHY_JVM_ANDROID[@]}" "${ULOHY_LINT[@]}" ${DALSI[@]+"${DALSI[@]}"})
     docker cp "$SRC/." "$KONTEJNER:/src"
     if ! docker start -a "$KONTEJNER" >"$TMP/docker.log" 2>&1; then
