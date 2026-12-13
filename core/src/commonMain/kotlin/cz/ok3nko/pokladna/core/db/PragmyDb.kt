@@ -22,9 +22,11 @@ internal object PragmyDb {
     )
 
     /** Neshody proti [OCEKAVANE]; prázdný seznam = v pořádku. */
-    fun over(driver: SqlDriver): List<NeshodaPragmy> = vTransakci(driver) {
+    fun over(driver: SqlDriver): List<NeshodaPragmy> = vTransakci(driver) { porovnejNaSpojeni(driver) }
+
+    /** Jako [over], ale **bez vlastní transakce** – volající je v zápisové transakci (D2 = B1, `ZapisDb`). */
+    fun porovnejNaSpojeni(driver: SqlDriver): List<NeshodaPragmy> =
         porovnej(OCEKAVANE, OCEKAVANE.keys.associateWith { cti(driver, it) })
-    }
 
     /** Čistá funkce: `journal_mode` bez ohledu na velikost písmen, chybějící hodnota = neshoda. */
     fun porovnej(ocekavane: Map<String, String>, skutecne: Map<String, String?>): List<NeshodaPragmy> =

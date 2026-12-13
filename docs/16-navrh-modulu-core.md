@@ -1,6 +1,6 @@
 # 16 – Návrh modulu `core`: datový model, fronta EET, číselná řada
 
-**Verze 3.2 – SCHVÁLENO autorem 12. 12. 2026** (rozhodnutí R1–R29, R26 varianta B; v3.1 = R27–R29 po review promítnutí kap. 14; v3.2 = poznatky z PR 1, kap. 0.0a; v3.3 = schéma v1 podle implementace PR 2, kap. 0.0b; v3.4 = review `kontrolor-eet` PR 2; v3.5 = závěrečné review PR 2, kap. 0.0b).
+**Verze 3.2 – SCHVÁLENO autorem 12. 12. 2026** (rozhodnutí R1–R29, R26 varianta B; v3.1 = R27–R29 po review promítnutí kap. 14; v3.2 = poznatky z PR 1, kap. 0.0a; v3.3 = schéma v1 podle implementace PR 2, kap. 0.0b; v3.4 = review `kontrolor-eet` PR 2; v3.5 = závěrečné review PR 2, kap. 0.0b; v3.6 = otevření DB podle implementace PR 2b, kap. 0.0c, podrobně `22`).
 
 **Verze 3**, 12. 12. 2026. Zapracovává druhé kolo review oponenta (K3, N1–N15) a bezpecaka (N-1 až N-4, D-a až D-g) nad verzí 2 (commit `ec81534`). Verze 1 = commit `3b421f8`.
 
@@ -11,6 +11,17 @@ Závazný rámec: `CLAUDE.md` (Rozhodnutí, EET – pravidla), `13` (body 3, 6, 
 ---
 
 ## 0. Změny
+
+### 0.0c Verze 3.6 oproti v3.5 (PR 2b `feat/core-otevreni`, 13. 12. 2026)
+
+Návrh a implementace otevření DB: `22-navrh-core-otevreni.md` (v2.1, schváleno 13. 12. 2026). Rozhodnutí autora: **Q1–Q10 vše varianta A**; Q4 A: PR 2b = kroky 1–6, 8, D2 = B1, upozornění a zavírání, **detekce klonu a restartu řady (krok 7) = PR 2c** (zatím neimplementováno). R1–R29 se nemění.
+
+- **Kap. 3.3:** minimální `PokladnaCore` (`prostredi`, `rezim`, `zdravi`, `upozorneni` jako `StateFlow` + `potvrd`, `zavri()`), nové výsledky `Chybi(odlozene, prazdnySouborExistoval)`, `Poskozena(…, odlozeniDokonceno)`, `MigraceSelhala`, `NesouladRezimu`, `NeocekavanaChyba`; `OtevreniParametry`, `Zalozeni`, `UlozisteDb` (adresář odvozuje `core`).
+- **Kap. 3.5:** pořadí kroků podle `22` kap. 3.1 (identita před migrací, `povolitZalozeni`), příznak poškození jako atomický žurnál odložení a [Q1 A], mapování výjimek `22` kap. 4, iOS [Q9 A], pravidlo pragmat nad schématem upřesněno (krok 4, výjimka `quick_check`/`integrity_check`).
+- **Kap. 5.6, 5.9:** registr instancí (jeden driver na soubor, jeden proces), notifikace 24 h se nezruší, dokud existují nevyřešené odložené DB ([Q8 A], O14).
+- **Kap. 6.6.1, 6.6.2:** `NOVA_DB`, stavy řady v trezoru, [Q5]–[Q7] jako **PR 2c**; pravidlo pragmat v kopii zálohy.
+- **Kap. 8:** snímek před migrací (místo, `synchronous`, `.tmp` + fsync + přejmenování, ověření existujícího).
+- **Kap. 9, 11, 13:** testy PR 2b, hrozby (`android_metadata` [Q3 A], checkpoint při zavření), O13 a O14.
 
 ### 0.0b Verze 3.3–3.5 oproti v3.2 (PR 2, 12. 12. 2026)
 
@@ -133,7 +144,7 @@ PR 3a–4 mění `eet`, proto plný postup s `kontrolor-eet` a `bezpecak`.
 ### 3.1 Gradle
 
 - Cíle jako `eet` (namespace `cz.ok3nko.pokladna.core`).
-- Závislosti: `api(project(":eet"))`, SQLDelight `runtime` + `coroutines-extensions`, `kotlinx-coroutines-core`, Kermit; drivery `android-driver`, `native-driver`, `sqlite-driver` (JVM).
+- Závislosti: `api(project(":eet"))`, SQLDelight `runtime` + `coroutines-extensions`, `kotlinx-coroutines-core` (`implementation`; od PR 2b), Kermit; drivery `android-driver`, `native-driver`, `sqlite-driver` (JVM).
 - Bez Compose a Koinu. Synchronní API, zápisy přes `Dispatchers.IO.limitedParallelism(1)`.
 
 ```kotlin
@@ -167,12 +178,16 @@ Datové třídy s `data_xml`, EIČ, IBAN nebo adresou mají `toString()` bez tě
 ### 3.3 Veřejné API pro `shared`
 
 ```kotlin
-class PokladnaCore private constructor(/* … */) {
+class PokladnaCore internal constructor(/* … */) {
     companion object { suspend fun otevri(parametry: OtevreniParametry): OtevreniVysledek }
     val prostredi: EetEnvironment
-    val rezim: RezimDb                              // PLNY | JEN_OVERENI (R22)
-    val zdravi: StateFlow<ZdraviDb>                 // OK | POSKOZENA (N-3) → UI zastaví prodej a frontu
-    val rozhodnutiZarizeni: StateFlow<RozhodnutiZarizeni?>   // klon / restart řady: dialog před 1. prodejem (N-2)
+    val rezim: RezimDb                              // PLNY | JEN_OVERENI (R22); public
+    val zdravi: StateFlow<ZdraviDb>                 // OK | POSKOZENA (N-3) | ZAVRENA → UI zastaví prodej a frontu
+    val upozorneni: StateFlow<List<UpozorneniPriOtevreni>>   // trvalá odvozená + jednorázová do potvrd() (PR 2b)
+    fun potvrd(u: UpozorneniPriOtevreni)
+    suspend fun zavri()                             // idempotentní; počká na rozběhnuté operace (PR 2b)
+    // PR 2c: val rozhodnutiZarizeni: StateFlow<RozhodnutiZarizeni?>  – klon / restart řady: dialog před 1. prodejem (N-2)
+    // PR 5+: služby níže jako aditivní vlastnosti
     val prodej: ProdejService
     val fronta: EetFronta
     val historie: HistorieRepository
@@ -183,13 +198,18 @@ class PokladnaCore private constructor(/* … */) {
 sealed interface OtevreniVysledek {
     data class Ok(val core: PokladnaCore, val upozorneni: List<UpozorneniPriOtevreni>) : OtevreniVysledek
     data object NedostupnaDoOdemceni : OtevreniVysledek          // N-1: nic se nezakládá ani nepřejmenovává
-    data class Poskozena(val odlozenySoubor: String) : OtevreniVysledek   // jen SQLITE_CORRUPT/NOTADB, quick_check, příznak
-    data class ChybaIo(val kod: Int) : OtevreniVysledek          // ostatní I/O: nic neměnit, zkusit později
-    data object Chybi : OtevreniVysledek                          // soubor prokazatelně neexistuje
+    data class Poskozena(val odlozenySoubor: String, val odlozeniDokonceno: Boolean) : OtevreniVysledek   // jen SQLITE_CORRUPT/NOTADB, quick_check, příznak
+    data class ChybaIo(val kod: Int, val cekaPriznak: Boolean = false) : OtevreniVysledek   // ostatní I/O: nic neměnit, zkusit později; cekaPriznak = čeká příznak ZJISTENO bez provedené/potvrzené kontroly (22 kap. 15)
+    data class Chybi(val odlozene: List<String>, val prazdnySouborExistoval: Boolean) : OtevreniVysledek   // soubor prokazatelně neexistuje (nebo je prázdný)
     data class NovejsiSchema(val verze: Long) : OtevreniVysledek
+    data class MigraceSelhala(val z: Long, val na: Long) : OtevreniVysledek   // chyba SQL v migraci; rollback, snímek zůstává
     data class NesouladProstredi(val vDb: EetEnvironment) : OtevreniVysledek
+    data class NesouladRezimu(val vDb: RezimDb) : OtevreniVysledek            // [Q2 A]
     data class NevhodnaPlatforma(val neshody: List<NeshodaPragmy>) : OtevreniVysledek   // v3.2: pragmy po otevření ≠ očekávané (např. foreign_keys, journal_mode)
+    data class NeocekavanaChyba(val typ: String) : OtevreniVysledek           // [Q10 A]; jen simpleName
 }
+// OtevreniParametry(prostredi, rezim, uloziste: UlozisteDb, trezor, hodiny, zalozeni: Zalozeni, kontrola) – podrobně 22 kap. 2.1
+// UlozisteDb je neprůhledný: adresář odvozuje core (Android noBackupFilesDir/pokladna, iOS Application Support/pokladna)
 
 interface ProdejService {
     suspend fun prodejHotove(polozky: List<NovaPolozka>, celkem: Halere): TrzbaId
@@ -244,6 +264,12 @@ interface ZarizeniTrezor {
     fun ulozStavRady(prostredi: EetEnvironment, stav: StavRady): Boolean
     fun existujeAlias(alias: String): Trezor<Boolean>
 }
+// Smlouva doplněná v PR 2b/2c (22 kap. 2.2; skutečný trezor PR 7, v 2b/2c jen fake):
+//  - ulozZnackuInstalace NAHRADÍ předchozí značku prostředí (Android: založí nový alias, ostatní eet-instalace-{prostredi}-* smaže);
+//  - znackaInstalace při více aliasech vrátí nejnovější, nebo Chybi, nikdy výjimku;
+//  - Nedostupny(−25308) = ERR_SEC_INTERACTION_NOT_ALLOWED (konstanta v core);
+//  - [Q5 A, PR 2c] stavyRady(prostredi): Trezor<List<StavRady>> = všechna (rok, Z, posledni) za aktuální a předchozí rok;
+//    ulozStavRady přidá nebo zvýší položku, nikdy nesníží; detekce do trezoru nezapisuje.
 
 interface PlanovacOdesilani {
     fun naplanuj(prostredi: EetEnvironment, nejdrive: Duration)   // jedinečné jméno práce pro každé prostředí
@@ -263,30 +289,40 @@ API je dostupné až po posledním kroku (K3). Kroky:
    - (b) ověřit čitelnost adresáře DB (soubory mají `CompleteUntilFirstUserAuthentication`);
    - (c) otevřít DB.
 
-   I/O chyby (`SQLITE_IOERR*`, `SQLITE_CANTOPEN`, `SQLITE_PERM`, `SQLITE_AUTH`, `EPERM`) vedou na iOS na `NedostupnaDoOdemceni`, jinde na `ChybaIo`. **Nikdy** se nic nepřejmenovává a nevrací se `Chybi`. BG task skončí, aplikace čeká na `protectedDataDidBecomeAvailable`.
+   I/O chyby (`SQLITE_IOERR*`, `SQLITE_CANTOPEN`, `SQLITE_PERM`, `SQLITE_AUTH`, `EPERM`) vedou na iOS na `NedostupnaDoOdemceni`, jinde na `ChybaIo`. **[Q9 A, PR 2b]:** `shared` předá `chranenaDataDostupna(): Boolean?` (jen upřesnění, ne sonda); `true` + I/O chyba → `ChybaIo`, jinak `NedostupnaDoOdemceni`. **Nikdy** se nic nepřejmenovává a nevrací se `Chybi`. BG task skončí, aplikace čeká na `protectedDataDidBecomeAvailable`.
 
    Android: aplikace není direct-boot aware, takže DB v úložišti chráněném heslem je dostupná po prvním odemčení.
+   **Pořadí kroků v kódu** je v `22` kap. 3.1 (`Chybi` se zjišťuje před otevřením, identita DB před migrací, `povolitZalozeni` v `ZalozeniDb`, mapování výjimek `22` kap. 4).
    **Předkontrola souborů (PR 1, společná pro všechny platformy, před otevřením, bez zápisu):** vadný stav je soubor chybějící nebo 0 B s `-wal` > 0 B (rollback `-journal` k prázdné DB nic nenese a vzniká běžně při založení), soubor 1–99 B, neplatná hlavička SQLite, záporná nebo novější `user_version`. Nic se nepřejmenuje ani nezapíše; PR 2b výsledek mapuje na `OtevreniVysledek` (`Poskozena`, `NovejsiSchema`, `Chybi`).
 2. **Poškození (K-1, N-3).** `Poskozena` vznikne jen ze tří příčin:
    - existuje příznak `pokladna-<prostredi>.poskozena` (soubor mimo DB) z minulého běhu;
    - otevření skončilo `SQLITE_CORRUPT`/`SQLITE_NOTADB`;
    - selhal `quick_check` (krok 4).
 
-   Pak se soubor (+ `-wal`, `-shm`) přejmenuje na `….db.poskozena-<čas>`, smaže se příznak a vrátí se `Poskozena`.
+   Pak se soubor (+ `-wal`, `-shm`, `-journal`) přejmenuje na `….db.poskozena-<čas>` (nikdy se nemaže), smaže se příznak a vrátí se `Poskozena`. Příznak je atomický žurnál odložení (`22` kap. 6.3): `.tmp` + přejmenování, přechod jen `ZJISTENO → ODKLADANI`, pád mezi kroky dokončí další otevření.
+
+   **Příznak ze `ZJISTENO` se [Q1 A, 13. 12. 2026] neodkládá slepě:** `integrity_check` přes spojení jen pro čtení bez správy schématu a bez zápisu. Projde → pokračovat, jednorázové upozornění `PoskozeniNepotvrzeno(false)` a `udalost(POSKOZENI_NEPOTVRZENO)` (nový `TypUdalosti`); příznak se smaže až po commitu události. **≥ 2× nepotvrzené poškození za 30 dní** → trvalé upozornění `PoskozeniNepotvrzeno(true)` odvozené z `udalost` při každém otevření (nejde potvrdit, zmizí samo), nabídka odložení v UI je požadavek PR 5/7. Selže-li kontrola, nižší `user_version` nebo trvalá chyba čtení (`22` kap. 2.1) → odložit; jiná I/O chyba → `ChybaIo`, příznak zůstane.
 
    **Za běhu:** Android `onCorruption` (výchozí implementace soubor maže!) se přepíše, stejně jako reakce na `SQLITE_CORRUPT` na všech platformách. Za běhu se **jen** zapíše příznak, zavře DB a `PokladnaCore`, `zdravi = POSKOZENA` a UI zastaví prodej i frontu viditelnou chybou. Soubor se přejmenuje až v tomto kroku při dalším otevření.
 3. **Pragmy (N8, D-e).**
-   - **Android:** `setWriteAheadLoggingEnabled(true)` **před otevřením** (jinak framework při každém otevření 2× přepíná žurnál a zapisuje hlavičku i do poškozené DB); `allowDataLossOnRecovery(false)`; framework zakládá `android_metadata` (tolerováno, mimo objekty schématu). `onConfigure`: `setForeignKeyConstraintsEnabled(true)`, `enableWriteAheadLogging()`; `onOpen`: `PRAGMA synchronous=FULL`, `PRAGMA recursive_triggers=ON`. `OpenParams` přes androidx helper dostupné nejsou.
+   - **Android:** `setWriteAheadLoggingEnabled(true)` **před otevřením** (jinak framework při každém otevření 2× přepíná žurnál a zapisuje hlavičku i do poškozené DB); `allowDataLossOnRecovery(false)`; framework zakládá `android_metadata` (tolerováno, mimo objekty schématu). `onConfigure`: `setForeignKeyConstraintsEnabled(true)`, `enableWriteAheadLogging()`; `onOpen`: `PRAGMA synchronous=FULL`, `PRAGMA recursive_triggers=ON`; od PR 2b se `synchronous` a `recursive_triggers` nastavují přes `execPerConnectionSQL` (API 30, v `onConfigure`), takže je obnoví každé nově vytvořené spojení (drift pragmat na zařízení, `09` kap. 6). `OpenParams` přes androidx helper dostupné nejsou.
    - **iOS:** `DatabaseConfiguration.Extended(foreignKeyConstraints = true, synchronousFlag = FULL)` + PRAGMA, `fullfsync` podle O4.
    - **JVM:** `Properties`.
-   - **Všude zpětné čtení** `foreign_keys=1`, `journal_mode=wal`, `synchronous=2`, `recursive_triggers=1`, při neshodě `NevhodnaPlatforma`. Ověřeno instrumentovaně na Androidu 12 a 15 (`09` S7). Kontrola za běhu (D2 = B1): v zápisové transakci, PR 2b/5.
+   - **Všude zpětné čtení** `foreign_keys=1`, `journal_mode=wal`, `synchronous=2`, `recursive_triggers=1`, při neshodě `NevhodnaPlatforma`. Ověřeno instrumentovaně na Androidu 12 a 15 (`09` S7). Kontrola za běhu (D2 = B1, **PR 2b hotovo**): `ZapisDb.zapisovaTransakce { }` přečte pragmy v transakci, při neshodě je obnoví (`execPerConnectionSQL` na Androidu, jinde pragmy mimo transakci) a jednou zopakuje, jinak `NevhodnaPlatforma` (`22` kap. 10).
 4. **`quick_check` (N9).** Při spuštění po příznaku nebo po migraci synchronně, jinak hned po otevření na pozadí. Selhání se řeší jako poškození za běhu (krok 2). Na roční vzorku dat změřit; je-li < 100 ms, smí běžet vždy synchronně (`06` kap. 11: start < 2 s).
 
-   **Pravidlo (13. 12. 2026, rozhodnutí autora):** pragmy nad schématem (`foreign_key_check`, `table_info`, `index_list`, `foreign_key_list`, pro jistotu i `quick_check`/`integrity_check`) se v produkci čtou **jen uvnitř transakce** (na Androidu = primární spojení poolu). Důvod: na Androidu 12 (SQLite 3.32) tyto pragmy na čtecím spojení WAL po DDL na jiném spojení (založení, migrace) vracejí výsledek podle zastaralého schématu – `table_info` prázdné, `foreign_key_check` **falešně bez porušení**; `quick_check`/`integrity_check` schéma ověří a vrátily správně (ověřeno na AVD API 31, PR `fix/core-api31-testy`). Požadavek: společný produkční pomocník (jako testovací `SqlDriver.pragma`) zavést s PR 2b nebo s obnovou zálohy; čtení těchto pragmat mimo něj je chyba.
-5. **Verze.** `user_version` > kód vede na `NovejsiSchema`. Nižší verze: snímek `VACUUM INTO ….db.pred-migraci-v<N>`, pak `Schema.migrate` v transakci a `udalost(MIGRACE)`.
-6. **Prostředí.** `Chybi` jen tehdy, když soubor prokazatelně neexistuje a adresář je čitelný. Produkční DB se **nezakládá potichu**: onboarding se zeptá na předchozí používání (obnova) a na Z. Debug a `JEN_OVERENI` se zakládají rovnou. `db_info.prostredi` ≠ očekávané vede na `NesouladProstredi`.
-7. **Klon a restart řady (N-2, N7).** Vyhodnotí se podle kap. 6.6.1. Výsledkem je `rozhodnutiZarizeni` (dialog před prvním prodejem), nikdy změna dat. Při `Nedostupny` se detekce přeskočí a zapíše `udalost`.
-8. **Obnova po pádu.** `prerusitBezici` + `udalost(PRERUSENY_POKUS)` za každý pokus. Nedokončená QR rezervace → upozornění `NedokoncenaQr`.
+   **Pravidlo (13. 12. 2026, rozhodnutí autora; upřesněno 13. 12. 2026 po review oponenta V1):** pragmy nad schématem se v produkci čtou **jen uvnitř transakce** (na Androidu = primární spojení poolu) přes produkční pomocník `PragmySchematu` (analogie testovacího `SqlDriver.pragma`). Povinně pro `table_info`, `index_list`, `foreign_key_list` a `foreign_key_check`. Důvod: na Androidu 12 (SQLite 3.32) tyto pragmy na čtecím spojení WAL po DDL na jiném spojení (založení, migrace) vracejí výsledek podle zastaralého schématu – `table_info` prázdné, `foreign_key_check` **falešně bez porušení** (ověřeno na AVD API 31, PR `fix/core-api31-testy`).
+
+   **Výjimka: `quick_check` a `integrity_check`.** Ověřují schema cookie a při změně schématu se připraví znovu, proto na API 31 vracejí správný výsledek i na čtecím spojení. Povinná transakce by je naopak poškodila: na Androidu (`BEGIN IMMEDIATE` na primárním spojení) i na iOS by blokovala prodej po celou dobu kontroly, a čerstvé spojení jen pro čtení na Androidu < 35 transakci neumí (`BEGIN EXCLUSIVE` → `SQLITE_READONLY`). Proto:
+   - **synchronní `quick_check` po migraci** jde přes pomocník v transakci (běží před zpřístupněním API, prodej neblokuje);
+   - **kontrola na pozadí** běží na čtecím spojení (ve WAL zápisy neblokuje);
+   - **`integrity_check` po příznaku** ([Q1 A]) běží na čerstvém spojení jen pro čtení před otevřením, mimo pravidlo.
+
+   Čtení ostatních pragmat nad schématem mimo pomocník je chyba (hlídá test `PragmySchematuTest`).
+5. **Verze.** `user_version` > kód vede na `NovejsiSchema`. Nižší verze: snímek `VACUUM INTO ….db.pred-migraci-v<N>` (podrobnosti kap. 8, `22` kap. 7), pak `Schema.migrate` v transakci a `udalost(MIGRACE)`; chyba SQL v migraci → `MigraceSelhala` (rollback, snímek zůstává). Identita DB (`db_info`: prostředí, režim) se ověřuje **před** migrací (háček `overIdentitu`), bez zápisu a bez snímku.
+6. **Prostředí.** `Chybi` jen tehdy, když soubor prokazatelně neexistuje a adresář je čitelný. Produkční DB se **nezakládá potichu**: onboarding se zeptá na předchozí používání (obnova) a na Z. Debug a `JEN_OVERENI` se zakládají rovnou (`Zalozeni.ZALOZIT`; `zalozeno` se odvozuje ze skutečného volání `zaloz()`, `povolitZalozeni`). `db_info.prostredi` ≠ očekávané vede na `NesouladProstredi`, `rezim` ≠ očekávaný na `NesouladRezimu` ([Q2 A], i u instance z registru).
+7. **Klon a restart řady (N-2, N7) – PR 2c, zatím neimplementováno** (`22` kap. 8, [Q4 A]). Vyhodnotí se podle kap. 6.6.1. Výsledkem je `rozhodnutiZarizeni` (dialog před prvním prodejem), nikdy změna dat. Při `Nedostupny` se detekce přeskočí a zapíše `udalost`.
+8. **Obnova po pádu (PR 2b hotovo).** `prerusitBezici` + `udalost(PRERUSENY_POKUS)` za každý pokus (další pokus má `prvni_zaslani = 0`). Nedokončená QR rezervace → trvalé upozornění `NedokoncenaQr`; odložené soubory → trvalé `OdlozeneDb` (v produkci kritické). Obě se odvozují při každém otevření z disku a z DB.
 9. Vrátit `Ok`. `shared` spustí `fronta.zpracuj(START)`.
 
 ---
@@ -869,6 +905,8 @@ BEGIN SELECT RAISE(ABORT, 'udalost je jen pro pripis'); END;
 | `Polozka` | `vlozit` |
 | `Udalost` | `zapsat`, `posledniTypu`, `seznam`, `historieObnov` |
 
+**PR 2b doplnil labely pro otevření a obnovu po pádu (`22` kap. 9):** `Udalost.posledniTypu` a `pocetTypuOd` (eskalace [Q1 A]), `CiselnaRada.otevrenaRezervace` (nedokončená QR), `Konfigurace.nastaveni` (značka `kontrola_po_migraci`, R5), `Pokus.vsechnyBezici` a `prerusitBezici` a typ `TypUdalosti.POSKOZENI_NEPOTVRZENO` ([Q1 A]); `1.db` přegenerováno.
+
 **PR 2 obsahuje jen labely pro fixture testů a ty, jejichž SQL tento dokument předepisuje:** `Konfigurace` (`ulozitPokladnu`, `ulozitProdejce`, `ulozitNastaveni` – upsert `ON CONFLICT (id|klic) DO UPDATE`), `Certifikat.vlozit`, `CiselnaRada` (`zalozitRadu` – `INSERT … SELECT … WHERE NOT EXISTS`, bez konfliktní klauzule; `vlozitCislo`, `pouzitRezervaci`, `propadnout` – oba jen `WHERE … AND stav = 'REZERVOVANO'`; `vlozitRezervaci`, `vlozitRezervacniPolozku`, `smazatRezervacniPolozky`), `Trzba` (`vlozit`, `potvrdit`), `Polozka.vlozit`, `Pokus` (`zahajit`, `ukoncit`, `naLokalniChybu`, `prerusit` – vše `… AND stav = 'PROBIHA'`; `vlozitVarovani`), `Udalost.zapsat`; `DbInfo` beze změny. Ostatní labely přidají PR 2b, 5 a 6. Výčty mají adaptéry `KodAdapter` přes výslovný `kod` (ne `name`), `trzba.prostredi` přes `kodDb`; `PokladnaDb` vzniká jen v `pokladnaDb(driver)`. Generovaná třída `core.db.Varovani` koliduje jménem s `cz.ok3nko.eet.api.Varovani` (PR 3a) – v doméně import s aliasem.
 
 ```sql
@@ -1107,7 +1145,7 @@ suspend fun odesliJednu(t: TrzbaKOdeslani, spoustec: Spoustec, timeoutMs: Long, 
 - Na tržbu nejvýš jeden běžící pokus (T4 + `pokus_jeden_bezici`). Prohra = `UzBezi`.
 - Výběr k odeslání vylučuje tržby s `PROBIHA` (K2).
 - Nejvýš jedna dávka. Spouštěče se slévají bez ztráty probuzení (N4): čekající spouštěč se vyzvedne po každém průchodu i po `unlock`, uchovává se nejsilnější a `RUCNE`/`SIT` během dávky vždy vyvolá další průchod.
-- Jeden proces, `PokladnaCore` jako singleton na každou DB. Nárok v DB a testy souběhu platí i přes `limitedParallelism(1)`.
+- Jeden proces, `PokladnaCore` jako singleton na každou DB. **Od PR 2b registr instancí** (`RegistrDb`, zámek pro každý soubor): zdravá instance se vrací znovu při shodném režimu, nezdravá se pod zámkem zavře a soubor se otevře znovu. `zavri()` běží ve scope registru, zavře bránu, počká na rozběhnuté operace a kontrolu na pozadí (`cancelAndJoin`) a zavře driver na zápisovém dispečeru; počkání na doběhnutí fronty (HTTP pokus) je požadavek PR 6 (`22` kap. 15). Nárok v DB a testy souběhu platí i přes `limitedParallelism(1)`.
 
 ### 5.7 Obnova po pádu a duplicita
 
@@ -1128,7 +1166,7 @@ suspend fun odesliJednu(t: TrzbaKOdeslani, spoustec: Spoustec, timeoutMs: Long, 
 
 ### 5.9 Lhůty 24 / 48 h
 
-Od `dat_trzby`: `< 24 h` OK, `24–48 h` VAROVÁNÍ, `≥ 48 h` KRITICKÉ, posílá se dál (R7). `ODMITNUTA` se počítá také. Časovač na nejbližší hranici; notifikace na hranici 24 h, zrušená po zmizení tržeb bez POK, pro playground potlačená.
+Od `dat_trzby`: `< 24 h` OK, `24–48 h` VAROVÁNÍ, `≥ 48 h` KRITICKÉ, posílá se dál (R7). `ODMITNUTA` se počítá také. Časovač na nejbližší hranici; notifikace na hranici 24 h, zrušená po zmizení tržeb bez POK, pro playground potlačená. **[Q8 A, 13. 12. 2026]:** notifikace se **nezruší, dokud existují nevyřešené odložené DB** (`pokladna-<p>.db.poskozena-*`), protože tržby `CEKA` v odloženém souboru nikdo nedošle (§ 20, § 24) a prázdná nová DB by jinak varování zrušila. Odložený soubor je „vyřešený“ po doslání jeho `CEKA` nebo po výslovném potvrzení uživatele s auditem; soubor se nemaže. Doslání z odložené DB (jen pro čtení, Data beze změny, `prvni_zaslani = false`) je **podmínkou ostrého provozu (fáze 4)**, viz O14. Do té doby (PR 2b) je v produkci trvalé kritické upozornění `OdlozeneDb`.
 
 ```kotlin
 data class StavFronty(
@@ -1225,9 +1263,17 @@ U hotovosti a storna proběhne přidělení ve stejné transakci jako vznik trž
 
 V1 je jedno zařízení na provozovnu. Každé zařízení má vlastní Z a `id_pokl` a nikdy nesdílí počítadlo.
 
+**PR 2c (zatím neimplementováno; návrh `22` kap. 8, rozhodnutí autora 13. 12. 2026):** [Q5 A] nová DB, která nenavazuje na dříve použitá čísla (restart řady, nová DB vedle odložené, nová DB s cizí značkou), dostane jen **„nové Z“**; volba „původní telefon“ ani posun řady se nenabízí. Vyloučená Z se čtou z odložených DB (jen pro čtení) a ze všech stavů řady v trezoru. [Q6 A] dialog se zeptá „Prodává se na původním telefonu dál?“: ano → nové Z i nové `id_pokl`, ne → nové Z, `id_pokl` beze změny (implementace PR 5, souvisí s O2).
+
 ### 6.6 Obnova ze zálohy, klon, přeinstalace
 
 #### 6.6.1 Detekce (kap. 3.5 krok 7; N-2, N7)
+
+**Stav: PR 2c, neimplementováno.** Podle `22` kap. 8 (v2.1) se doplňují tyto změny (nemění tabulku níže pro Android/iOS, jen ji zpřesňují):
+- nový důvod **`NOVA_DB`** se vyhodnocuje jako **první**, nezávisle na trezoru (i při `Nedostupny`): existují odložené soubory a evidence nové DB je prázdná, nebo značka `Nalezeno` ≠ `instalace` při prázdné evidenci (iOS přeinstalace);
+- `Chybi` + `pokladna` nenakonfigurována **a** prázdné `ciselna_rada` i `trzba` → značku zapsat bez dialogu ([Q7 A], `TREZOR_ZNACKA_OBNOVENA(bezKonfigurace)`);
+- volba „Toto je původní telefon“ jen u `JINA_INSTALACE` a `ZNACKA_CHYBI` s podmínkami z `22` kap. 8.3 a nikdy bez „nového Z“ ([Q5 A]); stavy řady jako seznam `(rok, Z, posledni)` za aktuální a předchozí rok (kap. 3.4);
+- v playgroundu bez dialogu, jen zapsat chybějící značku; detekce do trezoru stav řady nezapisuje.
 
 | Značka v trezoru | Alias aktivního certifikátu v úložišti klíčů | Závěr | Akce |
 |---|---|---|---|
@@ -1252,7 +1298,7 @@ V1 je jedno zařízení na provozovnu. Každé zařízení má vlastní Z a `id_
 
 1. **Manifest:** `formatZalohy`, `verzeSchematu`, `prostredi`, `id_zalohy`, `vytvoreno`. U staré zálohy varování s datem. Prostředí musí odpovídat cílové DB. Produkční zálohu do debug buildu nelze obnovit (R25).
 2. **Příprava:** `PokladnaCore` zavřít, WorkManager a BGTask zastavit (zrušit naplánované práce).
-3. **Kopie zálohy:** dočasná kopie, starší schéma nejdřív migrovat v ní. `integrity_check`, `foreign_key_check` – **uvnitř transakce** (pravidlo v kap. 3.5 krok 4; jinak na Androidu 12 po migraci kopie falešně „bez porušení“).
+3. **Kopie zálohy:** dočasná kopie, starší schéma nejdřív migrovat v ní. `integrity_check`, `foreign_key_check`: `foreign_key_check` **uvnitř transakce přes pomocník `PragmySchematu`** (pravidlo v kap. 3.5 krok 4; jinak na Androidu 12 po migraci kopie falešně „bez porušení“). `integrity_check` je z pravidla vyňat (ověřuje schema cookie, přepíná se na čerstvé spojení jen pro čtení nebo běží před zpřístupněním API), jinak by transakce blokovala prodej.
 4. **Nová DB** (nový soubor) ze schématu aplikace. Na připojení, které dělá `ATTACH`, nastavit `trusted_schema=OFF`, `cell_size_check=ON`, `mmap_size=0` a připojit kopii jen pro čtení jako `zaloha`. V `zaloha.sqlite_master` ověřit, že každý zdroj je `type='table'` s očekávanými sloupci (žádné views ani triggery místo tabulek). Používat **jen plně kvalifikované názvy** (`zaloha.trzba`). Schéma a triggery zálohy se nikdy nespouštějí.
 5. **Přenos přes `INSERT … SELECT`:**
    - **pořadí přehrání (D6, PR 2):** každá tržba vznikne jako `CEKA` (`trzba_vznik`), pak její pokusy **v pořadí `id`**, každý vznikne jako `PROBIHA` (`pokus_vznik`: jen `PROBIHA` k `CEKA`, `prvni_zaslani` podle historie) a hned se ukončí původním stavem (pokus `PROBIHA` ze zálohy jako `PRERUSENO`), pak varování, nakonec konečný stav tržby (`UPDATE` na `POTVRZENA` ověří trigger `trzba_potvrzeni`, `ODMITNUTA`);
@@ -1300,7 +1346,7 @@ Vrstvy ochrany:
 - **Do zmrazení v1 (R12)** se schéma mění bez `.sqm`: `1.db` se v každém commitu se změnou DDL přegeneruje (nejdřív smazat, pak generovat) a vývojové DB se smažou. DB z PR 1 nejsou podporované. Generování spouštět **samostatně**, ne v jednom běhu Gradlu s `generateCommonMainPokladnaDbInterface` (výstup leží ve zdrojové složce SQLDelight a validace Gradlu ohlásí implicitní závislost).
 - Bez `.sqm` úloha porovná `1.db` s čerstvou DB z `.sq`; definice normalizuje (komentáře, bílé znaky, velikost písmen). **Negativní kontrola (PR 2):** změna triggeru `rada_nemazat` (`… WHEN 0`) bez přegenerování → úloha selže (`/tables[ciselna_rada]/triggers[ciselna_rada.rada_nemazat]/actionStatement - CHANGED`), stejně jako `Schema1DbJvmTest` a testy mazání. `1.db` se nikdy neporovnává bajtově (hlavička závisí na verzi sqlite-jdbc); `Schema1DbJvmTest` porovnává normalizovaný text SQL a ověřuje, že `1.db` nemá data ani volné stránky.
 - **Test upgradu:** vzorek `v<N>-vzorek.db`, migrace, srovnání normalizovaného `sqlite_master` (včetně triggerů) s čerstvou DB, **počty řádků a SHA-256 obsahu všech tabulek evidence** (ne jen `data_xml`), integrita.
-- **Na zařízení:** snímek `VACUUM INTO` před migrací.
+- **Na zařízení:** snímek `VACUUM INTO` před migrací (**PR 2b hotovo**, `22` kap. 7): nejdřív identita DB (bez zápisu a snímku), kontrola `synchronous = FULL` (jinak bez migrace) a volného místa (`2 × velikost + 10 MiB`, jinak `ChybaIo(13)`); `VACUUM INTO` do `.tmp` → fsync souboru → přejmenování na `….db.pred-migraci-v<N>` → fsync adresáře. `N` = verze **před** migrací. Existující snímek se znovu použije jen po ověření přes `CteciDb` (`user_version`, `instalace`, otisk obsahu `max(id)`/`count(*)` tabulek evidence); jinak vznikne nový s pořadím `-2`, `-3`. Migrace běží v transakci s `udalost(MIGRACE)` a značkou R5, pak synchronní `quick_check` (přes pomocník, kap. 3.5 krok 4). Chyba SQL v migraci → `MigraceSelhala` (rollback, snímek zůstává). **Retence:** snímky se nemažou; pravidlo se rozhodne s první skutečnou migrací po zmrazení v1, mazat jen snímek, jehož migrovaná DB prošla `integrity_check`.
 - **Pravidla (Q3 A, PR 2):** nikdy neměnit Data, žádné destruktivní migrace. **Tabulky evidence** (`ciselna_rada`, `cislo_dokladu`, `rezervace_qr`, `trzba`, `polozka`, `pokus_odeslani`, `varovani`, `certifikat`, `udalost`, `db_info`) **se nepřestavují**: povolené je jen `ADD COLUMN` a nové tabulky, triggery a indexy. Důvody: `DROP TABLE` rodičovské tabulky při zapnutých FK provede implicitní `DELETE` s kaskádou na evidenci, aniž se spustí triggery mazání; `PRAGMA foreign_keys` uvnitř transakce nemá účinek (Android `onUpgrade` běží v transakci). Přestavbu lze provést jen zvláštním postupem mimo transakci se snímkem, rozhodne se, až bude potřeba. `DROP TABLE`/`DROP TRIGGER`/`DROP INDEX` a `ALTER TABLE … RENAME/DROP` v `.sqm` kontrola SQL odmítne bez záznamu v `tools/ci/kontrola-sql-povoleno.txt` (soubor, důvod, odkaz na review).
 - **Zmrazení v1** při prvním distribuovaném buildu (R12). Novější DB se neotevře.
 
@@ -1313,7 +1359,8 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 | Oblast | Co testovat |
 |---|---|
 | Otevření DB | pragmy zpět, při neshodě chyba. **N-1:** zamčeno po prvním odemčení (trezor dostupný, soubory dostupné) → DB se otevře a dávka proběhne; před prvním odemčením (−25308, `EPERM`) → `NedostupnaDoOdemceni`, nic se nepřejmenuje ani nezaloží; obecná I/O chyba → `ChybaIo`, ne `Poskozena`/`Chybi`. **K-1:** poškozený soubor se nesmaže, jen odloží. **N-3:** poškození za běhu → příznak, zavření, `zdravi = POSKOZENA`, prodej i fronta stojí, přejmenování až při dalším otevření. Chybějící produkční DB → `Chybi`; novější schéma → odmítnuto; obnova po pádu dřív, než je API dostupné. |
-| Klon a restart | všechny řádky tabulky 6.6.1; `Nedostupny` → bez dialogu; „toto je původní telefon“ → Z beze změny + audit; selhání zápisu trezoru → situace se znovu nehlásí; porovnání podle `(rok, Z)`; výběr Z ignoruje starší roky, vylučuje Z ze zálohy a z historie obnov; opakovaná obnova téže zálohy → varování |
+| Otevření DB – PR 2b | `22` kap. 11: poruchy na k-té souborové operaci (odložení, snímek, čtení), invariant „nic se nesmaže“ (multimnožina SHA-256), tabulka mapování výjimek, registr a zavírání (`ZavreniTest`), příznak a [Q1 A] (`PriznakKontrolaTest`), `NedokoncenaQr` a `OdlozeneDb`, obnova po pádu, `ZapisovaTransakceTest` (drift pragmat), `VypisyTest` (bez cest, značek a otisků), `PragmySchematuTest`; na zařízení `AndroidLocaleTest` ([Q3 A]) a drift `synchronous`/`foreign_keys`/`recursive_triggers`; opt-in `MereniKontrolyTest` (`09` kap. 6, `11`) |
+| Klon a restart (**PR 2c**) | všechny řádky tabulky 6.6.1; `Nedostupny` → bez dialogu; „toto je původní telefon“ → Z beze změny + audit; selhání zápisu trezoru → situace se znovu nehlásí; porovnání podle `(rok, Z)`; výběr Z ignoruje starší roky, vylučuje Z ze zálohy a z historie obnov; opakovaná obnova téže zálohy → varování |
 | Schéma a triggery | CHECK, UNIQUE, FK; neměnnost Dat, položek (a `SET NULL` na jiném sloupci projde, N11), certifikátu, identity čísla, `rezervace_qr` (D-c), `db_info`; `INSERT OR REPLACE` a DELETE `db_info` selžou; tržba jen `CEKA` s číslem `POUZITO` a účelem; `JEN_OVERENI` bez tržeb; `POTVRZENA` bez pokusu `PRIJATO` selže; ukončený pokus nejde změnit; `udalost` append-only; ~~mazání jen starších roků~~ evidence se ve fázi 2 nemaže (D1); Z = 0 jen v PG. **PR 2 (commonTest: JVM, iOS, Android):** `SchemaSnimekTest` (zlatý seznam 64 objektů, žádná konfliktní klauzule ani komentář v DDL, triggery jen `BEFORE` a jen `SELECT RAISE(ABORT …)`, `integrity_check`, `foreign_key_check`, cíle FK = PK/UNIQUE); `VycetCheckTest` (kódy výčtů = literály CHECK, každý kód projde, cizí selže, `KodAdapter`); `KonfiguraceSchemaTest` (CHECK, mezní doba 1999/2000/20000/20001, Z podle prostředí i upsertem, bez `db_info` fail-closed); `CertifikatSchemaTest` (neměnnost 12 sloupců, `id`/`rowid`, jeden aktivní, alias podle prostředí D12); `CiselnaRadaSchemaTest` (rozsahy, řada neklesá, identita, `rada_z_prostredi`, formát `printf`, `poradi` ≤ 9 999 999, přechody, nemazat v každém stavu i roce); `RezervaceSchemaTest` (D3, D4); `TrzbaSchemaTest` (vznik, `JEN_OVERENI`, CHECK, neměnnost, potvrzení D11 vč. cizího pokusu, jiného POK, jiného `dat_prij` a z `ODMITNUTA`); `StornoSchemaTest`; `PolozkaSchemaTest` (N11 `ADD COLUMN` + `SET NULL`); `PokusSchemaTest` (`pokus_vznik`, `prvni_zaslani` po `LOKALNI_CHYBA`/`PRERUSENO`/`NEDORUCENO`, hlavička, ukončený pokus, varování); `UdalostSchemaTest`; `ZadneReplaceTest` (`INSERT OR REPLACE`, `REPLACE INTO`, `UPDATE OR REPLACE` i `SET rowid =` pro každý klíč včetně částečných indexů, u aktuálního i staršího roku; žádná tabulka evidence se nezmění); `KaskadyTest` (simulace fáze 4 bez `trzba_nemazat`: potomci jen kaskádou, prodej se stornem v jednom DELETE, storno přes rok blokuje smazání staršího roku). Pragmy: `ignore_check_constraints = 0` ve zpětném čtení. **v3.4 (kontrolor):** konzistence `stav` × `kod_chyby` × `duvod` (platné i neplatné kombinace každé skupiny), `certifikat_id` NOT NULL a FK, POK 39 znaků, potvrzení podle prostředí (`test` 1/NULL/0, `-ff`/`-FF`/jiná koncovka v PG i produkci, bez `db_info`), `trzba_porad_cis`, formát `eic_popl`/`id_pokl`, shoda `data_xml` (každý atribut zvlášť, haléře, záporné storno). |
 | Migrace | ověření migrací (`verifySqlDelightMigration`, negativní kontrola kap. 8); `Schema1DbJvmTest` (jen JVM: text SQL v `1.db` = čerstvá DB = zlatý seznam, žádná data, `freelist_count = 0`); upgrade ze vzorku (`sqlite_master`, počty a SHA-256 všech tabulek evidence); snímek |
 | Číselná řada | souvislost; přechod roku; **D-d:** hodiny před datem buildu nebo před poslední tržbou (víc než 5 min), rok > poslední `dat_prij` + 1 → `NeverohodnyCas`, žádné číslo; QR: `celkem − castHotove ≠ castka_qr` → chyba (N3), kombinovaná platba uloží správný rozpad; souběh 100 korutin |
@@ -1377,6 +1424,9 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 | Zamčený telefon zastaví doslání na iOS | A2 | sonda skutečného přístupu, `AfterFirstUnlock`, `CompleteUntilFirstUserAuthentication` (N-1, R19) |
 | U4 škodlivá záloha (views, triggery, nekonzistence) | A2–A5 | kap. 6.6.2 (R-2, D-a) |
 | U6 klon DB, kolize řady | A4 | `dataExtractionRules` (vše), `isExcludedFromBackup`, detekce 6.6.1 |
+| Android přepíše `android_metadata` po změně jazyka telefonu dřív, než se DB zkontroluje (u skrytě poškozené DB zápis do poškozeného souboru) | A2 | riziko přijato ([Q3 A]), ověřeno `AndroidLocaleTest` (schéma i `quick_check` beze změny), odložení data zachová |
+| Poškození za běhu: zápis příznaku a odložení při dalším otevření | A2, A4 | příznak = atomický žurnál, vše bez přepisu a mazání (`22` kap. 6), invariant v testech; zavření DB při `zavri()` provede checkpoint WAL, test porovnává stav po zavření |
+| Tržby `CEKA` v odložené DB nikdo nedošle | A2 | trvalé kritické `OdlozeneDb`, notifikace 24 h se nezruší (kap. 5.9), doslání z odložené DB před ostrým provozem (O14) |
 | Falešný poplachem vyvolaná změna Z | A4 | `Nedostupny` → bez dialogu, heuristika aliasu, volba „toto je původní telefon“ |
 | Záměna `.p12` mezi prostředími | A6 | kontrola vydavatele (N-4) |
 | Nevěrohodné hodiny → špatné `dat_trzby` a rok čísla | A3, A4 | kontrola D-d, `ODCHYLKA_CASU` |
@@ -1448,6 +1498,8 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 10. **O10 (review `kontrolor-eet` PR 2) – rozhodnout s ročním mazáním (N11), před zmrazením v1 (R12):** storno bez vazby na prodej v této DB (vratné obaly, prodej z jiného zařízení, prodej ze smazaného roku). Schéma dnes vyžaduje `puvodni_trzba_id` na prodej (CHECK, `trzba_storno`); varianta: `puvodni_trzba_id` nepovinné jen s výslovným důvodem a limitem z UI.
 11. **O11 (závěrečné review PR 2, rozhodnutí autora) – rozhodnout před zmrazením v1 (R12), nejpozději s PR 6:** výčty a konzistence v CHECK tabulek evidence (`udalost.typ`, `pokus_odeslani.spoustec`, `stav`, `duvod`, CHECK `stav` × `kod_chyby` × `duvod`, `trzba.stav_eet` …) nejdou po zmrazení změnit bez přestavby tabulky, kterou pravidlo migrací (kap. 8, Q3 A) zakazuje. Varianty: (a) přesunout výčty a konzistenci z CHECK do vyměnitelných triggerů (`BEFORE INSERT/UPDATE`, fail-closed `NOT IN`; výměna `DROP TRIGGER` + `CREATE TRIGGER` v `.sqm` se záznamem v seznamu povolených výjimek Z11); (b) ponechat CHECK a popsat zvláštní postup přestavby mimo transakci se snímkem (kap. 8).
 12. **O12 (závěrečné review PR 2) – rozhodnout před zmrazením v1 (R12):** DB v režimu `JEN_OVERENI` (R22) nemá kam zapsat ověřovací zprávy: `pokus_odeslani.trzba_id` je `NOT NULL` a tržba v tomto režimu nevznikne (`trzba_vznik`), typ události pro ověření chybí. Varianty: vlastní tabulka ověřovacích zpráv, nebo typ `udalost` s výsledkem v `detail`.
+13. **O13 ([Q5 A], PR 2c, `22` kap. 8) – rozhodnuto 13. 12. 2026:** číslování po restartu řady, nové DB vedle odložené a nové DB s cizí značkou: jen „nové Z“ (9 na rok, přeinstalace jsou vzácné), nikdy posun řady. Důvod: čísla mezi DB a trezorem byla použita, trezor smí být pozadu (zápis po commitu může selhat) a Android stav řady nemá. FS duplicitní `porad_cis` s jinými Daty přijme (páruje šestici `eic|jednotka|pokladna|porad_cis|dat_trzby|částka`), škoda je v neprokazatelné logické řadě a v duplicitním VS v QR i čísle dokladu. Implementace detekce PR 2c, volba Z a `id_pokl` ([Q6 A]) PR 5.
+14. **O14 ([Q8 A], fáze 4) – rozhodnuto 13. 12. 2026:** doslání tržeb `CEKA` z odložené (poškozené) DB. Odložený soubor se otevře jen pro čtení (`CteciDb`, Data beze změny, `prvni_zaslani = false`) a tržby se dosílají. Po doslání, nebo po výslovném potvrzení uživatele s auditem (`udalost` s názvem souboru), je soubor „vyřešený“, varování `OdlozeneDb` a blokace notifikace 24 h končí; soubor se nemaže. **Podmínka ostrého provozu** (fáze 4/6). V PR 2b je jen trvalé kritické varování, stav „vyřešeno“ zatím neexistuje.
 
 ---
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Kontrola SQL (docs/16 kap. 4.2; návrh PR 2 kap. 9): žádné konfliktní klauzule (REPLACE, IGNORE …),
 # nebezpečná pragmata ani DROP TABLE/TRIGGER v produkčních *.kt, *.sq, *.sqm (testy vynechané).
-# Vzory Z1–Z11 a výjimky jsou v kontrola-sql.pl. Kompatibilní s bash 3.2 (macOS) i Linuxem.
+# Vzory Z1–Z12b a výjimky (u Z12/Z12b vázané na přesné cesty) jsou v kontrola-sql.pl. Kompatibilní s bash 3.2 (macOS) i Linuxem.
 # Exit: 0 = v pořádku, 1 = porušení, 2 = chyba (git, nečitelný soubor, žádné soubory).
 #
 # Použití:
@@ -16,6 +16,7 @@ cd "$top" || exit 2
 pl=tools/ci/kontrola-sql.pl
 
 if [ "${1:-}" != "--samotest" ]; then
+  unset KONTROLA_SQL_KOREN # odříznutí prefixu jen v samotestu; v hlavním režimu cesty od kořene repa
   ps=( '*.kt' '*.sq' '*.sqm' ':(exclude,glob)**/src/*Test/**' )
   seznam=$(mktemp)
   trap 'rm -f "$seznam"' EXIT
@@ -44,7 +45,7 @@ selhalo=0
 ocekavej() {
   local kod=$1 popis=$2 soubor=$3 rc
   set +e
-  KONTROLA_SQL_POVOLENO="$tmp/povoleno.txt" perl "$pl" "$soubor" >/dev/null 2>&1
+  KONTROLA_SQL_POVOLENO="$tmp/povoleno.txt" KONTROLA_SQL_KOREN="$tmp" perl "$pl" "$soubor" >/dev/null 2>&1
   rc=$?
   set -e
   if [ "$rc" -ne "$kod" ]; then
@@ -61,6 +62,18 @@ vzorek() {
   printf '%s\n' "$2" > "$tmp/$n/$1"
   echo "$tmp/$n/$1"
 }
+
+# vzorekCesta <relativní cesta> <obsah>; vrátí cestu (výjimky Z12/Z12b podle cesty)
+vzorekCesta() {
+  n=$((n + 1))
+  mkdir -p "$tmp/$n/$(dirname "$1")"
+  printf '%s\n' "$2" > "$tmp/$n/$1"
+  echo "$tmp/$n/$1"
+}
+UF=core/src/jvmCommon/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruFile.kt
+UI=core/src/iosMain/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruIos.kt
+LOG=core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/log/ExportLogu.kt
+PD=core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/ParametryDb.kt
 
 : > "$tmp/povoleno.txt"
 
@@ -180,6 +193,88 @@ ocekavej 1 "\`--\` v .sq neskryje zbytek řádku" "$(vzorek A.sq 'x: SELECT `--`
 ocekavej 1 "[/*] v .sq neskryje další řádky" "$(vzorek A.sq 'x: SELECT [/*] FROM t;
 y: INSERT OR REPLACE INTO t VALUES (1);
 z: SELECT [*/] FROM t;')"
+# Z12: mazání a přepis souborů DB jen v UpravySouboru*.kt (docs/22 kap. 6.2, bz pož. 2)
+ocekavej 1 "Z12 Files.delete"            "$(vzorek A.kt 'Files.delete(p)')"
+ocekavej 1 "Z12 File.delete()"           "$(vzorek A.kt 'File(a, n).delete()')"
+ocekavej 1 "Z12 deleteIfExists"          "$(vzorek A.kt 'Files.deleteIfExists(p)')"
+ocekavej 1 "Z12 deleteRecursively"       "$(vzorek A.kt 'dir.deleteRecursively()')"
+ocekavej 1 "Z12 deleteDatabase"          "$(vzorek A.kt 'context.deleteDatabase(n)')"
+ocekavej 1 "Z12 REPLACE_EXISTING"        "$(vzorek A.kt 'Files.move(a, b, StandardCopyOption.REPLACE_EXISTING)')"
+ocekavej 1 "Z12 ATOMIC_MOVE"             "$(vzorek A.kt 'Files.move(a, b, ATOMIC_MOVE)')"
+ocekavej 1 "Z12 removeItemAtPath"        "$(vzorek A.kt 'fm.removeItemAtPath(c, null)')"
+ocekavej 1 "Z12 renameTo"                "$(vzorek A.kt 'File(a).renameTo(File(b))')"
+ocekavej 1 "Z12 posix rename"            "$(vzorek A.kt 'rename(a, b)')"
+ocekavej 1 "Z12 import posix unlink"     "$(vzorek A.kt 'import platform.posix.unlink')"
+ocekavej 1 "Z12 import posix *"          "$(vzorek A.kt 'import platform.posix.*')"
+ocekavej 1 "Z12 Os.remove"               "$(vzorek A.kt 'Os.remove(c)')"
+ocekavej 1 "Z12 v jiném souboru továrny" "$(vzorek AndroidDriverFactory.kt 'File(a).delete()')"
+ocekavej 0 "Z12 v UpravySouboruFile.kt (přesná cesta)" "$(vzorekCesta "$UF" 'Files.deleteIfExists(p); Files.move(a, b, StandardCopyOption.ATOMIC_MOVE)')"
+ocekavej 0 "Z12 v UpravySouboruIos.kt (přesná cesta)" "$(vzorekCesta "$UI" 'fm.removeItemAtPath(c, e); rename(a, b); unlink(c)')"
+ocekavej 0 "Z12 SQL DELETE v .sq"        "$(vzorek A.sq 'x: DELETE FROM t WHERE a = (SELECT 1);')"
+ocekavej 0 "Z12 v core/log (adresář logů)" "$(vzorekCesta "$LOG" 'fs.delete(p)')"
+ocekavej 1 "Z12 v core/db"               "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/A.kt 'fs.delete(p)')"
+# bz 2: výjimka jen pro přesnou cestu, ne pro název souboru ani jiný source set
+ocekavej 1 "Z12 UpravySouboruFile.kt jinde" "$(vzorek UpravySouboruFile.kt 'Files.deleteIfExists(p)')"
+ocekavej 1 "Z12 UpravySouboruX.kt v core/db" "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruX.kt 'File(a).delete()')"
+ocekavej 1 "Z12 UpravySouboruIos.kt v jiném source setu" "$(vzorekCesta core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruIos.kt 'unlink(c)')"
+ocekavej 1 "Z12 log mimo core/commonMain" "$(vzorekCesta shared/src/commonMain/kotlin/cz/ok3nko/pokladna/core/log/A.kt 'fs.delete(p)')"
+ocekavej 1 "Z12 log v podadresáři" "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/log/x/A.kt 'fs.delete(p)')"
+# bz (ověření oprav 2b): výjimka kotvená ^ od kořene repa, ne podle konce cesty
+ocekavej 1 "Z12 přesná cesta pod jiným adresářem" "$(vzorekCesta "x/$UF" 'Files.deleteIfExists(p)')"
+ocekavej 1 "Z12b core/log pod jiným adresářem" "$(vzorekCesta "shared/$LOG" 'SystemFileSystem.sink(p)')"
+# Z13: zeSouboruDb( jen v ParametryDb.kt (přesná cesta)
+ocekavej 0 "Z13 v ParametryDb.kt"        "$(vzorekCesta "$PD" 'fun zeSouboruDb(nazev: String) = Db(nazev); NazevSouboru.Db.zeSouboruDb(nazev)')"
+ocekavej 1 "Z13 v jiném souboru core/db" "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/Priznak.kt 'NazevSouboru.Odlozeny.zeSouboruDb("../x", 1, 1)')"
+ocekavej 1 "Z13 ParametryDb.kt jinde"    "$(vzorek ParametryDb.kt 'NazevSouboru.Db.zeSouboruDb(n)')"
+ocekavej 1 "Z13 ParametryDb.kt pod jiným adresářem" "$(vzorekCesta "x/$PD" 'NazevSouboru.Db.zeSouboruDb(n)')"
+ocekavej 1 "Z13 mezera před závorkou"    "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'Db.zeSouboruDb (n)')"
+ocekavej 1 "Z13 reference ::zeSouboruDb" "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'val f = NazevSouboru.Db.Companion::zeSouboruDb')"
+ocekavej 0 "Z13 komentář"                "$(vzorekCesta shared/src/commonMain/kotlin/A.kt '// zeSouboruDb(n) volá jen SouborDb')"
+# Z12b: přepis obsahu, zkrácení, kopie a přesun (bz 1)
+ocekavej 1 "Z12b writeBytes"             "$(vzorek A.kt 'File(c).writeBytes(b)')"
+ocekavej 1 "Z12b writeText"              "$(vzorek A.kt 'File(c).writeText("x")')"
+ocekavej 1 "Z12b appendBytes"            "$(vzorek A.kt 'File(c).appendBytes(b)')"
+ocekavej 1 "Z12b FileOutputStream"       "$(vzorek A.kt 'FileOutputStream(c).use { }')"
+ocekavej 1 "Z12b FileWriter"             "$(vzorek A.kt 'FileWriter(c)')"
+ocekavej 1 "Z12b RandomAccessFile"       "$(vzorek A.kt 'RandomAccessFile(c, "rw")')"
+ocekavej 1 "Z12b Files.write"            "$(vzorek A.kt 'Files.write(p, b)')"
+ocekavej 1 "Z12b Files.writeString"      "$(vzorek A.kt 'Files.writeString(p, s)')"
+ocekavej 1 "Z12b Files.copy"             "$(vzorek A.kt 'Files.copy(a, b)')"
+ocekavej 1 "Z12b Files.move bez voleb"   "$(vzorek A.kt 'Files.move(a, b)')"
+ocekavej 1 "Z12b newOutputStream"        "$(vzorek A.kt 'Files.newOutputStream(p)')"
+ocekavej 1 "Z12b newBufferedWriter"      "$(vzorek A.kt 'Files.newBufferedWriter(p)')"
+ocekavej 1 "Z12b TRUNCATE_EXISTING"      "$(vzorek A.kt 'StandardOpenOption.TRUNCATE_EXISTING')"
+ocekavej 1 "Z12b setLength"              "$(vzorek A.kt 'raf.setLength(0)')"
+ocekavej 1 "Z12b truncate"               "$(vzorek A.kt 'ch.truncate(0)')"
+ocekavej 1 "Z12b O_TRUNC"                "$(vzorek A.kt 'open(c, O_WRONLY or O_TRUNC)')"
+ocekavej 1 "Z12b ftruncate"              "$(vzorek A.kt 'ftruncate(fd, 0)')"
+ocekavej 1 "Z12b writeToFile"            "$(vzorek A.kt 'data.writeToFile(c, true)')"
+ocekavej 1 "Z12b writeToURL"             "$(vzorek A.kt 'data.writeToURL(u, true)')"
+ocekavej 1 "Z12b createFileAtPath"       "$(vzorek A.kt 'fm.createFileAtPath(c, d, null)')"
+ocekavej 1 "Z12b moveItemAtPath"         "$(vzorek A.kt 'fm.moveItemAtPath(a, toPath = b, error = e)')"
+ocekavej 1 "Z12b copyItemAtPath"         "$(vzorek A.kt 'fm.copyItemAtPath(a, toPath = b, error = e)')"
+ocekavej 1 "Z12b trashItemAtURL"         "$(vzorek A.kt 'fm.trashItemAtURL(u, null, e)')"
+ocekavej 1 "Z12b copyTo"                 "$(vzorek A.kt 'File(a).copyTo(File(b), overwrite = true)')"
+ocekavej 1 "Z12b copyRecursively"        "$(vzorek A.kt 'dir.copyRecursively(cil)')"
+ocekavej 1 "Z12b atomicMove (kotlinx-io)" "$(vzorek A.kt 'fs.atomicMove(a, b)')"
+ocekavej 1 "Z12b sink() (kotlinx-io)"    "$(vzorek A.kt 'SystemFileSystem.sink(p).buffered()')"
+ocekavej 1 "Z12b openFileOutput"         "$(vzorek A.kt 'context.openFileOutput(n, 0)')"
+ocekavej 1 "Z12b sqlite3_backup_init"    "$(vzorek A.kt 'sqlite3_backup_init(d, "main", s, "main")')"
+ocekavej 1 "Z12b reference ::delete"     "$(vzorek A.kt 'seznam.forEach(File::delete)')"
+ocekavej 1 "Z12b reference ::renameTo"   "$(vzorek A.kt 'val f = File::renameTo')"
+ocekavej 1 "Z12b creat("                 "$(vzorek A.kt 'creat(c, 420u)')"
+ocekavej 1 "Z12b fopen("                 "$(vzorek A.kt 'fopen(c, "w")')"
+ocekavej 1 "Z12b restore from"           "$(vzorek A.kt 'd.execute(".restore from x")')"
+ocekavej 1 "Z12b backup to"              "$(vzorek A.kt 'val s = "backup to x"')"
+ocekavej 0 "Z12b v UpravySouboruFile.kt" "$(vzorekCesta "$UF" 'Files.newOutputStream(p, CREATE_NEW); Files.move(a, b)')"
+ocekavej 0 "Z12b v UpravySouboruIos.kt"  "$(vzorekCesta "$UI" 'data.writeToFile(c, options = 0u, error = e); fm.moveItemAtPath(a, toPath = b, error = e)')"
+ocekavej 0 "Z12b v core/log"             "$(vzorekCesta "$LOG" 'SystemFileSystem.sink(p); fs.atomicMove(a, b)')"
+ocekavej 1 "Z12b UpravySouboruFile.kt jinde" "$(vzorek UpravySouboruFile.kt 'Files.write(p, b)')"
+ocekavej 0 "Z12b appendText (MiniXml)"   "$(vzorek A.kt 'sb.appendText(x)')"
+ocekavej 0 "Z12b komentář"               "$(vzorek A.kt '// nikdy File.writeBytes()')"
+ocekavej 0 "Z12b slova v textu řetězce bez vzoru" "$(vzorek A.kt 'val s = "kopie dat"')"
+ocekavej 0 "Z12 MutableList.remove"      "$(vzorek A.kt 'seznam.remove(x)')"
+ocekavej 0 "Z12 komentář"                "$(vzorek A.kt '// nikdy File.delete()')"
 d=$(vzorek X.txt 'x'); mkdir "$(dirname "$d")/Adresar.kt"
 ocekavej 2 "adresář pojmenovaný *.kt"    "$(dirname "$d")/Adresar.kt"
 ocekavej 0 "prázdný soubor"              "$(n=$((n + 1)); mkdir -p "$tmp/$n"; : > "$tmp/$n/E.sq"; echo "$tmp/$n/E.sq")"
@@ -234,6 +329,7 @@ printf '%s\t%s\t%s\n' "$sqm2" "náprava R17 (a)" "review PR Y" >> "$tmp/povoleno
 ocekavej 0 "Z11 DROP INDEX a ALTER v .sqm se záznamem" "$sqm2"
 printf '%s\n' "$sqm" > "$tmp/povoleno.txt"
 ocekavej 2 "chybný seznam výjimek"       "$sqm"
+
 : > "$tmp/povoleno.txt"
 
 # Nečitelný soubor → exit 2 (nikdy tiché přeskočení); root čte i bez práv
@@ -278,6 +374,29 @@ git -C "$repo" add "core/src/commonMain/sqldelight/ř/příklad.sq"
 hlavni 1 "porušení ve sledovaném souboru s diakritikou v cestě"
 git -C "$repo" rm -q --cached "core/src/commonMain/sqldelight/ř/příklad.sq"
 hlavni 0 "po odebrání porušení"
+# KONTROLA_SQL_KOREN v hlavním režimu nic neodřízne (výjimka jen od kořene repa)
+mkdir -p "$repo/x/1/core/src/jvmCommon/kotlin/cz/ok3nko/pokladna/core/db"
+printf 'fun f() = Files.deleteIfExists(p)\n' > "$repo/x/1/core/src/jvmCommon/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruFile.kt"
+git -C "$repo" add x
+set +e
+(cd "$repo" && env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE KONTROLA_SQL_KOREN=x tools/ci/kontrola-sql.sh) >/dev/null 2>&1
+rc=$?
+set -e
+if [ "$rc" -ne 1 ]; then
+  echo "samotest SELHAL (hlavní režim): KONTROLA_SQL_KOREN obešel výjimku (čekáno 1, bylo $rc)"
+  selhalo=$((selhalo + 1))
+fi
+git -C "$repo" rm -q -r --cached x
+# Z13 v hlavním režimu: ParametryDb.kt na přesné cestě projde, jinde ne
+mkdir -p "$repo/core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db"
+printf 'val d = NazevSouboru.Db.zeSouboruDb(n)\n' > "$repo/core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/ParametryDb.kt"
+git -C "$repo" add core/src/commonMain/kotlin
+hlavni 0 "Z13 v ParametryDb.kt"
+printf 'val d = NazevSouboru.Db.zeSouboruDb(n)\n' > "$repo/core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/Jiny.kt"
+git -C "$repo" add core/src/commonMain/kotlin
+hlavni 1 "Z13 mimo ParametryDb.kt"
+git -C "$repo" rm -q --cached core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/Jiny.kt
+hlavni 0 "Z13 po odebrání"
 if [ "$(id -u)" -ne 0 ]; then
   chmod 000 "$repo/core/src/commonMain/sqldelight/ř/ok.sq"
   hlavni 2 "nečitelný sledovaný soubor"

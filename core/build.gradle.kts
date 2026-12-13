@@ -40,7 +40,8 @@ kotlin {
             // logování (core/log): Logger ve veřejném API, rotační soubor jen interně
             api(libs.kermit)
             implementation(libs.kermit.io)
-            // core/log (Mutex, Channel, Dispatchers): dřív jen tranzitivně přes `api` Ktoru z eet (3b → implementation)
+            // core/log (Mutex, Channel, Dispatchers); StateFlow (zdraví, upozornění), Mutex registru
+            // a zápisový dispečer otevření DB (docs/22 kap. 5, 10)
             implementation(libs.kotlinx.coroutines.core)
         }
         androidMain.dependencies {
@@ -51,6 +52,10 @@ kotlin {
         iosMain.dependencies {
             implementation(libs.sqldelight.native.driver)
         }
+        // Kód nad java.nio společný pro JVM a Android: stejný adresář v obou kompilacích, ne vlastní
+        // zdrojová sada (ta by vypnula výchozí hierarchii KMP; dříve dvě ruční kopie)
+        jvmMain { kotlin.srcDir("src/jvmCommon/kotlin") }
+        androidMain { kotlin.srcDir("src/jvmCommon/kotlin") }
         jvmMain.dependencies {
             // xerial sqlite-jdbc jen tady: nesmí se dostat do aplikace (B5, kontrola :androidApp:dependencies)
             implementation(libs.sqldelight.sqlite.driver)

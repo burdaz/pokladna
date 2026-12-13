@@ -1,5 +1,17 @@
 #!/usr/bin/env perl
-# Kontrola SQL v produkčních zdrojích (docs/16 kap. 4.2; návrh PR 2 kap. 9, Z1–Z11).
+# Kontrola SQL v produkčních zdrojích (docs/16 kap. 4.2; návrh PR 2 kap. 9, Z1–Z11) a souborů DB (Z12, Z12b,
+# docs/22 kap. 6.2: žádné mazání, přesun ani přepis obsahu souborů mimo implementace UpravySouboruDb).
+#
+# Rozsah Z12/Z12b: všechny produkční *.kt v repu (ne jen core/src) – mazání nebo přepis souboru DB by
+# mohl přidat i shared nebo aplikace. Výjimky jsou vázané na přesné cesty (bz 2), ne na název souboru:
+#   core/src/jvmCommon/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruFile.kt  (Android a JVM)
+#   core/src/iosMain/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruIos.kt     (iOS)
+#   core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/log/*.kt               (rotace a export logu ve vlastním
+#                                                                             adresáři logs/export-logu, nikdy adresář DB)
+# Cesta se porovnává od kořene repa, kotveně ^ (git ls-files dává relativní cesty). Samotest předá
+# KONTROLA_SQL_KOREN = dočasný adresář; z cesty se pak odřízne prefix „<koren>/<číslo vzorku>/“.
+#
+# Z13: tovární funkce NazevSouboru.*.zeSouboruDb( jen v core/.../db/ParametryDb.kt (SouborDb, bz 3).
 # Použití: perl tools/ci/kontrola-sql.pl <soubory…>
 #          perl tools/ci/kontrola-sql.pl --stdin0 < seznam   (názvy oddělené NUL, volá kontrola-sql.sh)
 # Exit: 0 = v pořádku, 1 = porušení, 2 = chyba (nečitelný soubor, prázdný seznam, chybný seznam výjimek).
@@ -33,6 +45,25 @@ if (-e $povolene_soubor) {
 
 sub zaklad { my ($f) = @_; $f =~ s{.*/}{}; return $f }
 
+# Cesta od kořene repa: v hlavním režimu beze změny, v samotestu bez prefixu dočasného adresáře.
+my $koren = $ENV{KONTROLA_SQL_KOREN};
+sub relativni {
+    my ($f) = @_;
+    $f =~ s{^\Q$koren\E/\d+/}{} if defined $koren && length $koren;
+    return $f;
+}
+
+# Z12/Z12b: jen .kt; výjimky vázané na přesné cesty (viz hlavička)
+my $BALICEK = 'kotlin/cz/ok3nko/pokladna/core';
+sub vyjimka_souboru {
+    my ($f) = @_;
+    return 1 if $f !~ /\.kt$/;
+    my $r = relativni($f);
+    return $r =~ m{^core/src/jvmCommon/\Q$BALICEK\E/db/UpravySouboruFile\.kt$}
+        || $r =~ m{^core/src/iosMain/\Q$BALICEK\E/db/UpravySouboruIos\.kt$}
+        || $r =~ m{^core/src/commonMain/\Q$BALICEK\E/log/[^/]+\.kt$};
+}
+
 my @ZAKAZY = (
     { id => 'Z1',  re => qr/\bOR\s+(?:REPLACE|IGNORE|FAIL|ROLLBACK)\b(?!\s*\()/i, povoleno => sub { 0 } },
     { id => 'Z2',  re => qr/\bREPLACE\s+INTO\b/i, povoleno => sub { 0 } },
@@ -58,6 +89,17 @@ my @ZAKAZY = (
     # Z11: přestavba a mazání objektů schématu (S3, bezpecak S-1); ADD COLUMN povolený
     { id => 'Z11', re => qr/\bDROP\s+(?:TABLE|TRIGGER|INDEX)\b|\bALTER\s+TABLE\b[^;]*?\b(?:RENAME|DROP)\b/i,
       povoleno => sub { my ($f) = @_; $f =~ /\.sqm$/ && $drop_povoleno{$f} } },
+    # Z12: mazání a přepis souborů (bz pož. 2, docs/22 kap. 6.2) jen v implementacích UpravySouboruDb
+    #      (smaz, zápis příznaku); jen .kt (SQL DELETE v .sq řeší triggery). Výjimky: viz hlavička.
+    { id => 'Z12', re => qr/\bdelete\w*\s*\(|\bREPLACE_EXISTING\b|\bATOMIC_MOVE\b|\bremoveItemAt(?:Path|URL)\b|\breplaceItemAt\w*|\brenameTo\s*\(|\b(?:rename|renameat|unlink|unlinkat|rmdir)\s*\(|\bplatform\.posix\.(?:rename\w*|unlink\w*|remove|rmdir|\*)|\bOs\.(?:remove|unlink|rename|rmdir)\b/,
+      povoleno => \&vyjimka_souboru },
+    # Z12b: přepis obsahu, zkrácení, kopie a přesun souborů (bz 1); stejné výjimky jako Z12.
+    #       appendText záměrně ne (koliduje s MiniXml / StringBuilder).
+    { id => 'Z12b', re => qr/\b(?:writeBytes|writeText|appendBytes|FileOutputStream|FileWriter|RandomAccessFile|newOutputStream|newBufferedWriter|setLength|truncate\w*|TRUNCATE_EXISTING|O_TRUNC|ftruncate|writeToFile|writeToURL|createFileAtPath|atomicMove|copyTo|copyRecursively|copyItemAt\w*|moveItemAt\w*|trashItemAt\w*|openFileOutput|sqlite3_backup_\w+)\b|\.sink\s*\(|\bFiles\.(?:write\w*|copy|move)\s*\(|::(?:delete\w*|renameTo)\b|\b(?:creat|fopen)\s*\(|\b(?:restore\s+from|backup\s+to)\b/,
+      povoleno => \&vyjimka_souboru },
+    # Z13: typované názvy souborů DB vznikají jen v SouborDb (bz 3, ověření oprav 2b); přesná cesta
+    { id => 'Z13', re => qr/\bzeSouboruDb\s*\(|::\s*zeSouboruDb\b/,
+      povoleno => sub { relativni($_[0]) =~ m{^core/src/commonMain/\Q$BALICEK\E/db/ParametryDb\.kt$} } },
 );
 
 # Komentáře v .kt pryč (nahradit mezerou, konce řádků zachovat kvůli číslům řádků), řetězce zachovat.

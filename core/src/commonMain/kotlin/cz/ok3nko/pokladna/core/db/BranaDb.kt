@@ -1,0 +1,179 @@
+package cz.ok3nko.pokladna.core.db
+
+import app.cash.sqldelight.db.SqlDriver
+import co.touchlab.kermit.Logger
+import cz.ok3nko.pokladna.core.ZdraviDb
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+
+/**
+ * Brána přístupu k DB (docs/22 kap. 5.3, 6.4): zdraví instance a poškození za běhu. Spouštěče
+ * poškození: výjimka CORRUPT/NOTADB ([hlidej]), selhaný `quick_check`, Android `onCorruption`.
+ *
+ * **Režim otevírání** (op N2 2. kola): dokud instance nevznikla, [hlasPoskozeni] nic nezavírá ani
+ * nespouští – jen nastaví [poskozeniPriOtevirani]. Režim končí [spust] až po posledním kroku otevření,
+ * který může selhat (op S1). Za běhu: `OK → POSKOZENA` (idempotentně přes `compareAndSet`, op N4),
+ * příznak `ZJISTENO` (jen kde žádný není) a [poHlaseni] = zavření ve scope registru, nikdy ve scope
+ * instance (bz S1). Soubor se přejmenuje až při dalším otevření.
+ */
+@OptIn(ExperimentalAtomicApi::class)
+internal class BranaDb(private val odkladani: Odkladani) {
+    /** Zápis příznaku právě jedním vláknem naráz (op nový 2): souběžná hlášení sdílejí `.tmp`. */
+    private val zapisuje = AtomicBoolean(false)
+
+    /** Poslední nevyřízené hlášení; vyřídí ho vlákno, které právě zapisuje (nebo další, kdo zámek získá). */
+    private val cekajici = AtomicReference<DuvodPoskozeni?>(null)
+
+    private val _zdravi = MutableStateFlow(ZdraviDb.OK)
+    val zdravi: StateFlow<ZdraviDb> = _zdravi.asStateFlow()
+
+    @Volatile
+    var poskozeniPriOtevirani = false
+        private set
+
+    @Volatile
+    private var otevirani = true
+
+    @Volatile
+    private var poHlaseni: (() -> Unit)? = null
+
+    /** Konec režimu otevírání; [poHlaseni] spustí zavření instance ve scope registru. */
+    fun spust(poHlaseni: () -> Unit) {
+        this.poHlaseni = poHlaseni
+        otevirani = false
+    }
+
+    fun overOk() {
+        if (_zdravi.value != ZdraviDb.OK) throw DbZavrenaException()
+    }
+
+    /** Výjimka s CORRUPT/NOTADB → [hlasPoskozeni]; výjimka se vždy předá dál. */
+    fun <T> hlidej(blok: () -> T): T = try {
+        blok()
+    } catch (t: Throwable) {
+        if (jeKorupce(t)) hlasPoskozeni(DuvodPoskozeni.SQLITE_CORRUPT)
+        throw t
+    }
+
+    /**
+     * Příznak `ZJISTENO` se zapisuje **vždy** (i ve stavu `ZAVRENA` nebo při opakovaném hlášení, op N1);
+     * idempotentní je jen přechod stavu a zavření. Požadavek PR 5 (docs/22 kap. 15): počítadlo operací
+     * brány musí krýt i dobu tohoto volání (zápis příznaku bez zámku × odložení pod zámkem, bz 6).
+     */
+    fun hlasPoskozeni(duvod: DuvodPoskozeni) {
+        if (otevirani) {
+            poskozeniPriOtevirani = true
+            return
+        }
+        val prechod = _zdravi.compareAndSet(ZdraviDb.OK, ZdraviDb.POSKOZENA)
+        zapisPriznak(duvod)
+        if (prechod) poHlaseni?.invoke()
+    }
+
+    /**
+     * Serializovaný zápis `ZJISTENO` (op nový 2): hlášení se uloží do [cekajici]; kdo získá [zapisuje], zapisuje,
+     * ostatní se vrátí hned a jejich hlášení vyřídí držitel v další obrátce smyčky. Zápis tak nikdy neběží
+     * dvakrát souběžně (sdílený `.tmp`) a žádné hlášení se neztratí. Selhání zápisu nebrání zavření: další
+     * otevření najde nezdravou instanci a kontrolu provede znovu.
+     */
+    private fun zapisPriznak(duvod: DuvodPoskozeni) {
+        cekajici.store(duvod)
+        while (cekajici.load() != null) {
+            if (!zapisuje.compareAndSet(expectedValue = false, newValue = true)) return
+            try {
+                cekajici.exchange(null)?.let { d -> runCatching { odkladani.zapisZjisteno(d) } }
+            } finally {
+                zapisuje.store(false)
+            }
+        }
+    }
+
+    /** Krok 1 zavření: nové operace selžou; `POSKOZENA` zůstane. */
+    fun zavri() {
+        _zdravi.compareAndSet(ZdraviDb.OK, ZdraviDb.ZAVRENA)
+    }
+}
+
+/**
+ * Zápisová transakce s kontrolou pragmat (D2 = B1, docs/22 kap. 10): pragmy se čtou **uvnitř**
+ * transakce na zapisujícím spojení; při neshodě se nic nezapíše, pragmy se obnoví (nejvýš 1× za život
+ * instance, op N6 2. kola) a transakce se jednou zopakuje, jinak [NeshodaPragmatZapisException].
+ * Mimo `ZapisDb` žádné `transaction {}` (PR 5+).
+ */
+internal class ZapisDb(
+    private val d: SqlDriver,
+    private val db: PokladnaDb,
+    private val obnovPragmy: (SqlDriver) -> Unit,
+    private val brana: BranaDb,
+    private val neshody: (SqlDriver) -> List<NeshodaPragmy> = PragmyDb::porovnejNaSpojeni,
+) {
+    /** docs/16 kap. 3.1: zápisy sériově; na něm se i zavírá driver (kap. 5.3). */
+    val dispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
+
+    @Volatile
+    private var obnoveno = false
+
+    suspend fun <T> zapis(blok: PokladnaDb.() -> T): T = withContext(dispatcher) { zapisovaTransakce(blok) }
+
+    fun <T> zapisovaTransakce(blok: PokladnaDb.() -> T): T {
+        brana.overOk()
+        check(d.currentTransaction() == null) { "Vnořená zápisová transakce" }
+        var posledni = emptyList<NeshodaPragmy>()
+        repeat(2) { pokus ->
+            val r: Vysledek<T> = brana.hlidej {
+                db.transactionWithResult {
+                    val n = neshody(d)
+                    if (n.isEmpty()) Vysledek.Hotovo(db.blok()) else Vysledek.Neshoda(n)
+                }
+            }
+            when (r) {
+                is Vysledek.Hotovo -> return r.hodnota
+
+                is Vysledek.Neshoda -> {
+                    posledni = r.neshody
+                    if (pokus == 0 && !obnoveno) {
+                        obnoveno = true
+                        obnovPragmy(d) // mimo transakci
+                    } else {
+                        throw NeshodaPragmatZapisException(posledni)
+                    }
+                }
+            }
+        }
+        throw NeshodaPragmatZapisException(posledni)
+    }
+
+    private sealed interface Vysledek<out T> {
+        class Hotovo<T>(val hodnota: T) : Vysledek<T>
+        class Neshoda(val neshody: List<NeshodaPragmy>) : Vysledek<Nothing>
+    }
+}
+
+/**
+ * Driver se zavírá **právě jednou** (op S1, bz 5): při chybě otevření i při zavření instance.
+ * Výjimka z `close()` se nepropaguje (Q10: `otevri` nikdy nevyhodí výjimku ze zavírání), loguje se
+ * jen typ – zpráva může obsahovat cestu.
+ */
+@OptIn(ExperimentalAtomicApi::class)
+internal class ZaviracDriveru(private val d: SqlDriver, private val log: Logger?) {
+    private val zavreno = AtomicBoolean(false)
+
+    fun zavri() {
+        if (!zavreno.compareAndSet(expectedValue = false, newValue = true)) return
+        runCatching { d.close() }.onFailure { log?.w { "Zavření driveru selhalo: ${it::class.simpleName}" } }
+    }
+}
+
+/** Obsluha nezachycených výjimek korutin DB (bz 5): jen typ, bez zprávy (může obsahovat cestu). */
+internal fun obsluhaVyjimek(log: Logger?): CoroutineExceptionHandler =
+    CoroutineExceptionHandler { _, t -> log?.e { "Nezachycená výjimka DB: ${t::class.simpleName}" } }

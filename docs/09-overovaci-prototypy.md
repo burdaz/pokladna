@@ -39,7 +39,7 @@ Nejsou součástí brány fáze 1 (S1–S5). Ověřují se na zařízeních, až
 - Zjištění (a): framework bez `NO_LOCALIZED_COLLATORS` zakládá tabulku `android_metadata`. Tolerováno, testy ji vylučují přes `objektySchematu`. Zbytkové riziko: framework může zapsat locale při změně jazyka telefonu.
 - Zjištění (b): bez `setWriteAheadLoggingEnabled(true)` před otevřením framework při každém otevření 2× přepíná žurnál truncate↔WAL a zapisuje hlavičku i do poškozené nebo novější DB. Opraveno (WAL se zapíná před otevřením).
 - O9: DB z PR 1 mají `user_version = 1` jen s `db_info`; po PR 2 se zakládají znovu (v1 se rozšiřuje bez migrace).
-- Fyzický telefon s Androidem 12 zatím není; S7 ověřeno na emulátoru API 31 (rozhodnutí autora). Zopakovat po PR 2 a 2b.
+- Fyzický telefon s Androidem 12 zatím není; S7 ověřeno na emulátoru API 31 (rozhodnutí autora). Po PR 2b zopakováno na API 31 i 35, viz kap. 6.
 
 ## 2. Postup na Macu
 
@@ -128,3 +128,34 @@ Statický review KMP kódu proti zdrojům Kable 0.46.1, FileKit 0.17.1, Ktor a �
 - Ověření podpisu potvrzovací zprávy FS (I.CA) zatím chybí.
 - Ikona aplikace chybí; pro TestFlight je potřeba 1024×1024.
 - `iosApp` je převzatý z oficiální šablony JetBrains (Apache-2.0) a upravený: bundle `cz.ok3nko.pokladna`, Bluetooth oprávnění, bez Preview Content.
+
+## 6. Otevření DB v modulu `core` (PR 2b `feat/core-otevreni`, 13. 12. 2026)
+
+Návrh a rozhodnutí: `22`. Výsledky po opravách z review (poslední commit `c6f5082`):
+
+| Platforma | Příkaz | Testů | Selhání |
+|---|---|---|---|
+| JVM | `:core:jvmTest` | 363 | 0 |
+| iOS simulátor | `:core:iosSimulatorArm64Test` | 356 | 0 |
+| Android Motorola moto g06 power (Android 15, API 35) | `:core:connectedAndroidDeviceTest` | 359 | 0 |
+| Android AVD `Pokladna_API_31` (Android 12, SQLite 3.32) | `:core:connectedAndroidDeviceTest` | 359 | 0 |
+
+Rozdíl v počtech je dán testy jen pro danou platformu (`jvmTest`, `iosTest`, `androidDeviceTest`). S7 (pragmy na Androidu 12) je po PR 2b zopakován a prošel, včetně pomocníka `PragmySchematu` (`table_info`, `index_list`, `foreign_key_list`, `foreign_key_check` v transakci; `16` kap. 3.5 krok 4).
+
+**Měření `quick_check` / `integrity_check`** (JVM, Mac s procesorem řady M, opt-in `MereniKontrolyTest`, příkaz v `11`; syntetický vzorek 50 000 tržeb za rok):
+
+| Vzorek | Velikost DB | `quick_check` | `integrity_check` |
+|---|---|---|---|
+| roční | 33 MB | 300 ms | 409 ms |
+| pětiletý | 169 MB | 1,43 s | 2,0 s |
+
+- **Na zařízení neměřeno (otevřené).** Hodnoty z Macu jsou dolní odhad; na telefonu budou násobně vyšší. Týká se hlavně `integrity_check` po příznaku poškození ([Q1 A], běží před otevřením) a limitu času BG tasku na iOS. Změřit na telefonu a iPhonu (nejpozději s PR 7).
+- Ani roční vzorek nesplňuje cíl `< 100 ms` z `22` kap. 3.4, proto zůstává výchozí `KontrolaDb.PODLE_PRAVIDEL` (synchronně jen po migraci a po příznaku, jinak na pozadí na čtecím spojení). `VZDY_SYNCHRONNE` se nepřepíná.
+
+**`AndroidLocaleTest` ([Q3 A], zařízení):** po změně `Locale.setDefault` a znovuotevření framework přepíše `android_metadata`, ale zlatý seznam objektů schématu zůstane beze změny a `quick_check = ok`. Riziko zápisu do DB při změně jazyka telefonu je tedy přijaté (`16` kap. 11) a ověřené na API 31 i 35.
+
+**Drift pragmat (zařízení):** po `PRAGMA synchronous = NORMAL`, `foreign_keys = OFF` a `recursive_triggers = OFF` na jednom spojení zápisová transakce (D2 = B1) neshodu zjistí a pragmy obnoví přes `execPerConnectionSQL`; další zápisy běží se správnými hodnotami. Ověřeno na API 31 i 35.
+
+**Zjištění z testů na zařízení a simulátoru:**
+- WAL bez souboru `-shm` trvalou chybou čtení není: spojení jen pro čtení `-shm` založí (JVM, iOS simulátor, Android API 31 i 35). Trvalá chyba byla ověřena jen na iOS simulátoru: DB ve WAL bez `-wal` → `CANTOPEN` s `errno` `ENOENT`. `errno` (`sqlite3_system_errno`) zná jen iOS (`22` kap. 2.1).
+- Neověřeno (zbývá): iOS ochrana souborů a `F_FULLFSYNC` adresáře na zařízení (PR 7, S8), Android 12 na fyzickém telefonu.
