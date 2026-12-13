@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Kontrola SQL (docs/16 kap. 4.2; návrh PR 2 kap. 9): žádné konfliktní klauzule (REPLACE, IGNORE …),
 # nebezpečná pragmata ani DROP TABLE/TRIGGER v produkčních *.kt, *.sq, *.sqm (testy vynechané).
-# Vzory Z1–Z11 a výjimky jsou v kontrola-sql.pl. Kompatibilní s bash 3.2 (macOS) i Linuxem.
+# Vzory Z1–Z12b a výjimky (u Z12/Z12b vázané na přesné cesty) jsou v kontrola-sql.pl. Kompatibilní s bash 3.2 (macOS) i Linuxem.
 # Exit: 0 = v pořádku, 1 = porušení, 2 = chyba (git, nečitelný soubor, žádné soubory).
 #
 # Použití:
@@ -61,6 +61,17 @@ vzorek() {
   printf '%s\n' "$2" > "$tmp/$n/$1"
   echo "$tmp/$n/$1"
 }
+
+# vzorekCesta <relativní cesta> <obsah>; vrátí cestu (výjimky Z12/Z12b podle cesty)
+vzorekCesta() {
+  n=$((n + 1))
+  mkdir -p "$tmp/$n/$(dirname "$1")"
+  printf '%s\n' "$2" > "$tmp/$n/$1"
+  echo "$tmp/$n/$1"
+}
+UF=core/src/jvmCommon/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruFile.kt
+UI=core/src/iosMain/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruIos.kt
+LOG=core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/log/ExportLogu.kt
 
 : > "$tmp/povoleno.txt"
 
@@ -195,11 +206,60 @@ ocekavej 1 "Z12 import posix unlink"     "$(vzorek A.kt 'import platform.posix.u
 ocekavej 1 "Z12 import posix *"          "$(vzorek A.kt 'import platform.posix.*')"
 ocekavej 1 "Z12 Os.remove"               "$(vzorek A.kt 'Os.remove(c)')"
 ocekavej 1 "Z12 v jiném souboru továrny" "$(vzorek AndroidDriverFactory.kt 'File(a).delete()')"
-ocekavej 0 "Z12 v UpravySouboruFile.kt"  "$(vzorek UpravySouboruFile.kt 'Files.deleteIfExists(p); Files.move(a, b, StandardCopyOption.ATOMIC_MOVE)')"
-ocekavej 0 "Z12 v UpravySouboruIos.kt"   "$(vzorek UpravySouboruIos.kt 'fm.removeItemAtPath(c, e); rename(a, b)')"
+ocekavej 0 "Z12 v UpravySouboruFile.kt (přesná cesta)" "$(vzorekCesta "$UF" 'Files.deleteIfExists(p); Files.move(a, b, StandardCopyOption.ATOMIC_MOVE)')"
+ocekavej 0 "Z12 v UpravySouboruIos.kt (přesná cesta)" "$(vzorekCesta "$UI" 'fm.removeItemAtPath(c, e); rename(a, b); unlink(c)')"
 ocekavej 0 "Z12 SQL DELETE v .sq"        "$(vzorek A.sq 'x: DELETE FROM t WHERE a = (SELECT 1);')"
-ocekavej 0 "Z12 v core/log (adresář logů)" "$(n=$((n + 1)); mkdir -p "$tmp/$n/pokladna/core/log"; printf '%s\n' 'fs.delete(p)' > "$tmp/$n/pokladna/core/log/ExportLogu.kt"; echo "$tmp/$n/pokladna/core/log/ExportLogu.kt")"
-ocekavej 1 "Z12 v core/db"               "$(n=$((n + 1)); mkdir -p "$tmp/$n/pokladna/core/db"; printf '%s\n' 'fs.delete(p)' > "$tmp/$n/pokladna/core/db/A.kt"; echo "$tmp/$n/pokladna/core/db/A.kt")"
+ocekavej 0 "Z12 v core/log (adresář logů)" "$(vzorekCesta "$LOG" 'fs.delete(p)')"
+ocekavej 1 "Z12 v core/db"               "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/A.kt 'fs.delete(p)')"
+# bz 2: výjimka jen pro přesnou cestu, ne pro název souboru ani jiný source set
+ocekavej 1 "Z12 UpravySouboruFile.kt jinde" "$(vzorek UpravySouboruFile.kt 'Files.deleteIfExists(p)')"
+ocekavej 1 "Z12 UpravySouboruX.kt v core/db" "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruX.kt 'File(a).delete()')"
+ocekavej 1 "Z12 UpravySouboruIos.kt v jiném source setu" "$(vzorekCesta core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruIos.kt 'unlink(c)')"
+ocekavej 1 "Z12 log mimo core/commonMain" "$(vzorekCesta shared/src/commonMain/kotlin/cz/ok3nko/pokladna/core/log/A.kt 'fs.delete(p)')"
+ocekavej 1 "Z12 log v podadresáři" "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/log/x/A.kt 'fs.delete(p)')"
+# Z12b: přepis obsahu, zkrácení, kopie a přesun (bz 1)
+ocekavej 1 "Z12b writeBytes"             "$(vzorek A.kt 'File(c).writeBytes(b)')"
+ocekavej 1 "Z12b writeText"              "$(vzorek A.kt 'File(c).writeText("x")')"
+ocekavej 1 "Z12b appendBytes"            "$(vzorek A.kt 'File(c).appendBytes(b)')"
+ocekavej 1 "Z12b FileOutputStream"       "$(vzorek A.kt 'FileOutputStream(c).use { }')"
+ocekavej 1 "Z12b FileWriter"             "$(vzorek A.kt 'FileWriter(c)')"
+ocekavej 1 "Z12b RandomAccessFile"       "$(vzorek A.kt 'RandomAccessFile(c, "rw")')"
+ocekavej 1 "Z12b Files.write"            "$(vzorek A.kt 'Files.write(p, b)')"
+ocekavej 1 "Z12b Files.writeString"      "$(vzorek A.kt 'Files.writeString(p, s)')"
+ocekavej 1 "Z12b Files.copy"             "$(vzorek A.kt 'Files.copy(a, b)')"
+ocekavej 1 "Z12b Files.move bez voleb"   "$(vzorek A.kt 'Files.move(a, b)')"
+ocekavej 1 "Z12b newOutputStream"        "$(vzorek A.kt 'Files.newOutputStream(p)')"
+ocekavej 1 "Z12b newBufferedWriter"      "$(vzorek A.kt 'Files.newBufferedWriter(p)')"
+ocekavej 1 "Z12b TRUNCATE_EXISTING"      "$(vzorek A.kt 'StandardOpenOption.TRUNCATE_EXISTING')"
+ocekavej 1 "Z12b setLength"              "$(vzorek A.kt 'raf.setLength(0)')"
+ocekavej 1 "Z12b truncate"               "$(vzorek A.kt 'ch.truncate(0)')"
+ocekavej 1 "Z12b O_TRUNC"                "$(vzorek A.kt 'open(c, O_WRONLY or O_TRUNC)')"
+ocekavej 1 "Z12b ftruncate"              "$(vzorek A.kt 'ftruncate(fd, 0)')"
+ocekavej 1 "Z12b writeToFile"            "$(vzorek A.kt 'data.writeToFile(c, true)')"
+ocekavej 1 "Z12b writeToURL"             "$(vzorek A.kt 'data.writeToURL(u, true)')"
+ocekavej 1 "Z12b createFileAtPath"       "$(vzorek A.kt 'fm.createFileAtPath(c, d, null)')"
+ocekavej 1 "Z12b moveItemAtPath"         "$(vzorek A.kt 'fm.moveItemAtPath(a, toPath = b, error = e)')"
+ocekavej 1 "Z12b copyItemAtPath"         "$(vzorek A.kt 'fm.copyItemAtPath(a, toPath = b, error = e)')"
+ocekavej 1 "Z12b trashItemAtURL"         "$(vzorek A.kt 'fm.trashItemAtURL(u, null, e)')"
+ocekavej 1 "Z12b copyTo"                 "$(vzorek A.kt 'File(a).copyTo(File(b), overwrite = true)')"
+ocekavej 1 "Z12b copyRecursively"        "$(vzorek A.kt 'dir.copyRecursively(cil)')"
+ocekavej 1 "Z12b atomicMove (kotlinx-io)" "$(vzorek A.kt 'fs.atomicMove(a, b)')"
+ocekavej 1 "Z12b sink() (kotlinx-io)"    "$(vzorek A.kt 'SystemFileSystem.sink(p).buffered()')"
+ocekavej 1 "Z12b openFileOutput"         "$(vzorek A.kt 'context.openFileOutput(n, 0)')"
+ocekavej 1 "Z12b sqlite3_backup_init"    "$(vzorek A.kt 'sqlite3_backup_init(d, "main", s, "main")')"
+ocekavej 1 "Z12b reference ::delete"     "$(vzorek A.kt 'seznam.forEach(File::delete)')"
+ocekavej 1 "Z12b reference ::renameTo"   "$(vzorek A.kt 'val f = File::renameTo')"
+ocekavej 1 "Z12b creat("                 "$(vzorek A.kt 'creat(c, 420u)')"
+ocekavej 1 "Z12b fopen("                 "$(vzorek A.kt 'fopen(c, "w")')"
+ocekavej 1 "Z12b restore from"           "$(vzorek A.kt 'd.execute(".restore from x")')"
+ocekavej 1 "Z12b backup to"              "$(vzorek A.kt 'val s = "backup to x"')"
+ocekavej 0 "Z12b v UpravySouboruFile.kt" "$(vzorekCesta "$UF" 'Files.newOutputStream(p, CREATE_NEW); Files.move(a, b)')"
+ocekavej 0 "Z12b v UpravySouboruIos.kt"  "$(vzorekCesta "$UI" 'data.writeToFile(c, options = 0u, error = e); fm.moveItemAtPath(a, toPath = b, error = e)')"
+ocekavej 0 "Z12b v core/log"             "$(vzorekCesta "$LOG" 'SystemFileSystem.sink(p); fs.atomicMove(a, b)')"
+ocekavej 1 "Z12b UpravySouboruFile.kt jinde" "$(vzorek UpravySouboruFile.kt 'Files.write(p, b)')"
+ocekavej 0 "Z12b appendText (MiniXml)"   "$(vzorek A.kt 'sb.appendText(x)')"
+ocekavej 0 "Z12b komentář"               "$(vzorek A.kt '// nikdy File.writeBytes()')"
+ocekavej 0 "Z12b slova v textu řetězce bez vzoru" "$(vzorek A.kt 'val s = "kopie dat"')"
 ocekavej 0 "Z12 MutableList.remove"      "$(vzorek A.kt 'seznam.remove(x)')"
 ocekavej 0 "Z12 komentář"                "$(vzorek A.kt '// nikdy File.delete()')"
 d=$(vzorek X.txt 'x'); mkdir "$(dirname "$d")/Adresar.kt"
@@ -256,6 +316,17 @@ printf '%s\t%s\t%s\n' "$sqm2" "náprava R17 (a)" "review PR Y" >> "$tmp/povoleno
 ocekavej 0 "Z11 DROP INDEX a ALTER v .sqm se záznamem" "$sqm2"
 printf '%s\n' "$sqm" > "$tmp/povoleno.txt"
 ocekavej 2 "chybný seznam výjimek"       "$sqm"
+# vzorekCesta <relativní cesta> <obsah>; vrátí cestu (výjimky Z12/Z12b podle cesty)
+vzorekCesta() {
+  n=$((n + 1))
+  mkdir -p "$tmp/$n/$(dirname "$1")"
+  printf '%s\n' "$2" > "$tmp/$n/$1"
+  echo "$tmp/$n/$1"
+}
+UF=core/src/jvmCommon/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruFile.kt
+UI=core/src/iosMain/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruIos.kt
+LOG=core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/log/ExportLogu.kt
+
 : > "$tmp/povoleno.txt"
 
 # Nečitelný soubor → exit 2 (nikdy tiché přeskočení); root čte i bez práv
