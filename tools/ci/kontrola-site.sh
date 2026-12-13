@@ -5,9 +5,15 @@
 #       `libs.bundles.ktor…`, `ktor-client…` (závislost ani import / plně kvalifikované jméno)
 #   S2  kdekoli mimo dokumentaci: žádný `ktor-client-logging` (katalog, build, verification-metadata,
 #       přístupový objekt `libs.ktor.client.logging`, import `io.ktor.client.plugins.logging`)
-#   S3  produkční zdroje (`src/*Main`, `src/main`) a iOS plisty: žádné `addInterceptor`,
-#       `addNetworkInterceptor`, `CLEARTEXT`, `usesCleartextTraffic`, `cleartextTrafficPermitted`,
-#       `NSAllowsArbitraryLoads`, `NSExceptionAllowsInsecureHTTPLoads`
+#   S3  produkční zdroje (`src/**` kromě `src/*Test`, `src/test`; i `src/debug`, `src/release`) a `iosApp`
+#       (`*.plist`, `*.swift`): žádné interceptory (`addInterceptor`, `interceptors()` …), cleartext
+#       (`CLEARTEXT`, `usesCleartextTraffic`, `cleartextTrafficPermitted`), vlastní TLS (`sslSocketFactory`,
+#       `hostnameVerifier`, `certificatePinner`, `X509TrustManager`, `credentialForTrust`,
+#       `URLCredential(trust:`), uživatelské CA
+#       a výjimky NSC (`src="user"`, `debug-overrides`, `overridePins`), klíč `NSAppTransportSecurity`
+#       (ATS bez výjimek, pokryje všechny `NS…` výjimky)
+#   S4  plisty v `iosApp` jen jako XML v UTF-8 (začínají `<?xml`) – binární/UTF-16 by grep neviděl
+# `git grep` bez `-I`: shoda v souboru, který `.gitattributes` označí za binární, je také porušení.
 # Komentáře se nevynechávají (zákaz platí i pro ně – stačí je přeformulovat).
 # Exit: 0 = v pořádku, 1 = porušení, 2 = chyba (git, žádné soubory v rozsahu pravidla).
 #
@@ -23,10 +29,10 @@ cd "$top" || exit 2
 
 S1_VZOR='io\.ktor|libs\.(bundles\.)?ktor|ktor-client'
 S2_VZOR='ktor-client-logging|ktor\.client\.logging|client\.plugins\.logging'
-S3_VZOR='addInterceptor|addNetworkInterceptor|CLEARTEXT|usesCleartextTraffic|cleartextTrafficPermitted|NSAllowsArbitraryLoads|NSExceptionAllowsInsecureHTTPLoads'
+S3_VZOR='addInterceptor|addNetworkInterceptor|[iI]nterceptors\(\)|CLEARTEXT|usesCleartextTraffic|cleartextTrafficPermitted|sslSocketFactory|hostnameVerifier|certificatePinner|X509TrustManager|credentialForTrust|URLCredential\(trust|debug-overrides|src=.user|overridePins|NSAppTransportSecurity'
 
 S2_CESTY=( '.' ':(exclude)docs/**' ':(exclude,glob)**/*.md' ':(exclude)tools/ci/kontrola-site.sh' )
-S3_CESTY=( ':(glob)**/src/*Main/**' ':(glob)**/src/main/**' ':(glob)iosApp/**/*.plist' )
+S3_CESTY=( ':(glob)**/src/**' ':(exclude,glob)**/src/*Test/**' ':(exclude,glob)**/src/test/**' ':(glob)iosApp/**/*.plist' ':(glob)iosApp/**/*.swift' )
 
 poruseni=0
 
@@ -38,7 +44,7 @@ pravidlo() {
   pocet=$(git ls-files -- "$@" | wc -l | tr -d ' ') || { echo "kontrola-site: git ls-files selhal ($nazev)" >&2; exit 2; }
   [ "$pocet" -gt 0 ] || { echo "kontrola-site: $nazev – žádné soubory v rozsahu" >&2; exit 2; }
   set +e
-  git grep -n -I -E -e "$vzor" -- "$@"
+  git grep -n -E -e "$vzor" -- "$@"
   rc=$?
   set -e
   case $rc in
@@ -52,13 +58,24 @@ if [ "${1:-}" != "--samotest" ]; then
   pravidlo S1 "Ktor v shared (síť jen přes eet, docs/20 kap. 8)" "$S1_VZOR" shared/
   pravidlo S1 "Ktor v core (síť jen přes eet, docs/20 kap. 8)" "$S1_VZOR" core/
   pravidlo S2 "ktor-client-logging (B4)" "$S2_VZOR" "${S2_CESTY[@]}"
-  pravidlo S3 "interceptor nebo cleartext v produkčním kódu (B14)" "$S3_VZOR" "${S3_CESTY[@]}"
+  pravidlo S3 "interceptor, cleartext, vlastní TLS nebo výjimka ATS/NSC v produkčním kódu (B14)" "$S3_VZOR" "${S3_CESTY[@]}"
+  # S4: plist jen jako XML (binární nebo UTF-16 plist by S3 neviděla)
+  plisty=$(git ls-files -- ':(glob)iosApp/**/*.plist') || { echo "kontrola-site: git ls-files selhal (S4)" >&2; exit 2; }
+  [ -n "$plisty" ] || { echo "kontrola-site: S4 – žádné soubory v rozsahu" >&2; exit 2; }
+  while IFS= read -r p; do
+    zacatek=$(head -c 5 "$p") || { echo "kontrola-site: nečitelný $p" >&2; exit 2; }
+    if [ "$zacatek" != '<?xml' ]; then
+      echo "kontrola-site: PORUŠENÍ S4 – $p není XML plist v UTF-8 (plutil -convert xml1)" >&2
+      poruseni=$((poruseni + 1))
+    fi
+  done <<< "$plisty"
   if [ "$poruseni" -gt 0 ]; then exit 1; fi
   echo "kontrola-site: OK"
   exit 0
 fi
 
 # --- samotest: dočasné git repo s minimální strukturou, každý případ zvlášť ---
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY  # nikdy nesahat na index skutečného repa (hooky)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 repo="$tmp/repo"
@@ -77,7 +94,7 @@ zaklad() {
   printf 'connectionSpecs(listOf(ConnectionSpec.MODERN_TLS)) // TLS 1.2+, bez cleartext\n' > "$repo/eet/src/okhttpMain/kotlin/T.kt"
   printf 'ktor-client-core = { module = "io.ktor:ktor-client-core" }\n' > "$repo/gradle/libs.versions.toml"
   printf '<manifest/>\n' > "$repo/androidApp/src/main/AndroidManifest.xml"
-  printf '<plist><dict/></plist>\n' > "$repo/iosApp/iosApp/Info.plist"
+  printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist><dict/></plist>\n' > "$repo/iosApp/iosApp/Info.plist"
   printf 'zákaz ktor-client-logging, addInterceptor, CLEARTEXT\n' > "$repo/docs/20.md"
   git -C "$repo" add -A
 }
@@ -97,7 +114,7 @@ pripad() {
     selhalo=$((selhalo + 1))
   fi
   git -C "$repo" rm -rq --cached . && rm -rf "$repo/shared" "$repo/core" "$repo/eet" "$repo/androidApp" \
-    "$repo/iosApp" "$repo/gradle" "$repo/docs" "$repo/x"
+    "$repo/iosApp" "$repo/gradle" "$repo/docs" "$repo/x" "$repo/.gitattributes"
   zaklad
 }
 
@@ -125,6 +142,21 @@ pripad 1 "S3 ConnectionSpec.CLEARTEXT"       eet/src/okhttpMain/kotlin/C.kt 'con
 pripad 1 "S3 usesCleartextTraffic"           androidApp/src/main/AndroidManifest.xml '<application android:usesCleartextTraffic="true"/>'
 pripad 1 "S3 cleartextTrafficPermitted"      androidApp/src/main/res/xml/nsc.xml '<base-config cleartextTrafficPermitted="true"/>'
 pripad 1 "S3 NSAllowsArbitraryLoads"         iosApp/iosApp/Info.plist '<key>NSAllowsArbitraryLoads</key><true/>'
+pripad 1 "S3 interceptors() +=" eet/src/okhttpMain/kotlin/C.kt 'b.apply { interceptors() += i }'
+pripad 1 "S3 networkInterceptors()"     eet/src/okhttpMain/kotlin/C.kt 'b.networkInterceptors().add(i)'
+pripad 1 "S3 hostnameVerifier"            eet/src/jvmMain/kotlin/C.kt 'b.hostnameVerifier { _, _ -> true }'
+pripad 1 "S3 X509TrustManager"            eet/src/androidMain/kotlin/C.kt 'object T : X509TrustManager'
+pripad 1 "S3 credentialForTrust v iosMain" eet/src/iosMain/kotlin/C.kt 'NSURLCredential.credentialForTrust(t)'
+pripad 1 "S3 credentialForTrust ve Swiftu" iosApp/iosApp/A.swift 'completion(.useCredential, URLCredential(trust: t))'
+pripad 1 "S3 debug source set NSC"        androidApp/src/debug/res/xml/nsc.xml '<base-config cleartextTrafficPermitted="true"/>'
+pripad 1 "S3 uživatelské CA"              androidApp/src/main/res/xml/nsc.xml '<certificates src="user"/>'
+pripad 1 "S3 debug-overrides"             androidApp/src/release/res/xml/nsc.xml '<debug-overrides/>'
+pripad 1 "S3 NSAppTransportSecurity"      iosApp/iosApp/Info.plist '<?xml version="1.0"?><plist><dict><key>NSAppTransportSecurity</key><dict/></dict></plist>'
+pripad 1 "S4 binární plist"               iosApp/iosApp/Info.plist 'bplist00'
+pripad 0 "S3 v src/test povolen"          androidApp/src/test/kotlin/C.kt 'b.hostnameVerifier { _, _ -> true }'
+# .gitattributes -diff nesmí kontrolu vypnout (git grep bez -I)
+printf 'shared/** -diff\n' > "$repo/.gitattributes"
+pripad 1 "S1 i se shared/** -diff v .gitattributes" shared/src/commonMain/kotlin/C.kt 'import io.ktor.client.HttpClient'
 pripad 0 "S3 interceptor v testu povolen"    eet/src/jvmTest/kotlin/C.kt 'b.addInterceptor(i)'
 # chyba: prázdný rozsah pravidla (chybějící modul nesmí pravidlo tiše vypnout)
 git -C "$repo" rm -rq --cached core && rm -rf "$repo/core"
