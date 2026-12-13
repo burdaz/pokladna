@@ -13,7 +13,7 @@ Soubor se mi z Cowork nepodařilo zapsat: zápis do nastavení Claude Code je z 
       "Bash(./gradlew:*)",
       "Bash(tools/claude/gradle.sh:*)",
       "Bash(.venv/bin/python tools/eet-verify/*)",
-      "Bash(.venv/bin/pip install -r:*)",
+      "Bash(.venv/bin/pip install -r tools/eet-verify/requirements.txt)",
       "Bash(python3 -m venv .venv)",
       "Bash(git status:*)",
       "Bash(git diff:*)",
@@ -38,11 +38,11 @@ Soubor se mi z Cowork nepodařilo zapsat: zápis do nastavení Claude Code je z 
       "Bash(gh pr comment:*)",
       "Bash(gh pr close:*)",
       "Bash(gh api:*)",
-      "Edit(tools/git-hooks/**)",
-      "Write(tools/git-hooks/**)",
+      "Edit(//**/tools/git-hooks/**)",
+      "Write(//**/tools/git-hooks/**)",
       "Bash(.venv/bin/python *..*)",
-      "Edit(tools/claude/hooks/**)",
-      "Write(tools/claude/hooks/**)"
+      "Edit(//**/tools/claude/**)",
+      "Write(//**/tools/claude/**)"
     ],
     "deny": [
       "Bash(git *push* --force*)",
@@ -108,34 +108,40 @@ Soubor se mi z Cowork nepodařilo zapsat: zápis do nastavení Claude Code je z 
       "Bash(git reset --hard:*)",
       "Bash(git clean:*)",
       "Bash(git filter-branch:*)",
-      "Read(**/*.p12)",
-      "Read(**/*.pfx)",
-      "Read(**/*.jks)",
-      "Read(**/*.keystore)",
-      "Read(**/password*.txt)",
-      "Read(**/keystore.properties)",
-      "Read(**/local.properties)",
-      "Read(**/.env)",
-      "Read(**/*.p8)",
+      "Read(//**/*.p12)",
+      "Read(//**/*.pfx)",
+      "Read(//**/*.jks)",
+      "Read(//**/*.keystore)",
+      "Read(//**/password*.txt)",
+      "Read(//**/keystore.properties)",
+      "Read(//**/local.properties)",
+      "Read(//**/.env)",
+      "Read(//**/*.p8)",
       "Read(~/.pokladna-signing/**)",
-      "Read(**/.gradle/configuration-cache/**)",
+      "Read(//**/.gradle/configuration-cache/**)",
       "Read(~/.gradle/caches/*/cc-keystore/**)",
       "Bash(*.pokladna-signing*)",
       "Bash(*.gradle/configuration-cache*)",
       "Bash(*cc-keystore*)",
-      "Bash(security find-generic-password*)",
-      "Bash(security find-internet-password*)",
-      "Bash(security dump-keychain*)",
-      "Bash(security export*)",
+      "Read(~/Library/Keychains/**)",
+      "Bash(*Library/Keychains*)",
+      "Bash(*find-generic-password*)",
+      "Bash(*find-internet-password*)",
+      "Bash(*dump-keychain*)",
+      "Bash(*security *export*)",
       "Bash(keytool*)",
       "Bash(*/keytool*)",
-      "Bash(*build-release.sh*)"
+      "Bash(*build-release.sh*)",
+      "Bash(script *)",
+      "Bash(*/script *)",
+      "Bash(expect*)",
+      "Bash(unbuffer*)"
     ]
   }
 }
 ```
 
-- `deny` pro `Read` drží tajemství mimo konverzaci. Gradle testy soubory dál použijí.
+- `deny` pro `Read` drží tajemství mimo konverzaci. Gradle testy soubory dál použijí. Tvar `//**/…` platí kdekoli v souborovém systému; `**/…` bez prefixu by se kotvil k pracovnímu adresáři session, takže session ve worktree by absolutní cestou přečetla `.p12`, hesla nebo `local.properties` hlavní kopie. Read deny blokuje i Grep/Glob, Edit/Write (i nový soubor) a v Bashi rozpoznané `cat`/`head`/`tail`/`sed`/`tee` (ověřeno sondou, viz níže); nečte-li příkaz soubor jménem (`grep -r`, skript), neplatí.
 - `git clean` je zakázaný, protože `git clean -fdx` by smazal `docs/zdroje/` i `.venv`.
 - Hvězdička `*` smí být v pravidle kdekoli (`Bash(git *push* --force*)` zachytí i `git -C x push --force`); `:*` jen na konci a znamená „cokoli za tím“ – uprostřed pravidla se nepoužívá. Pořadí vyhodnocení: `deny` → `ask` → `allow`.
 - `ask` u pushe: `git push …` a `git -<volba> … push …` (`-C`, `-c`, `--git-dir`). Pravidlo `git * push*` by zachytilo i `git commit -m "… push …"`, proto `git -* push*`.
@@ -143,11 +149,12 @@ Soubor se mi z Cowork nepodařilo zapsat: zápis do nastavení Claude Code je z 
 - **Pravidla nejsou bezpečnostní hranice:** obejde je `sh -c`, skript, jiný zápis volby (`git -c core.HooksPath=…`), alias nebo `gh api`. Hranicí je **pre-push hook** (kap. 2) a **ruleset na GitHubu bez obcházení přímým pushem** (kap. 3); pravidla v `CLAUDE.md` (sekce Git) zakazují obcházení výslovně.
 - **Zkrácené a spojené volby** pravidla nechytí: `--no-verif` (git přijme jednoznačnou zkratku), `git commit -an`, `git push -uf …`. Zakázané soubory i force pak zachytí pre-push hook (kap. 2).
 - **Známé omezení:** pravidla porovnávají text příkazu, takže `/usr/bin/git push …`, `env git …`, `sh -c "…"` nebo skript je nezachytí vůbec. Řešením bude PreToolUse hook Claude Code, který příkaz rozebere (plánováno, samostatný úkol).
-- `Edit`/`Write` v `tools/git-hooks/` a `tools/claude/hooks/` (PreToolUse hook, `docs/23` O13) jsou `ask`: změna hooku vyžaduje potvrzení. Zápis přes Bash (`sed -i`, přesměrování) tím chráněný není; hooky, které git skutečně spouští, jsou navíc v hlavní kopii na `main` (kap. 2), mimo worktree agentů.
-- **Python:** `allow` jen `.venv/bin/python tools/eet-verify/*` (ověřovací skripty); `-c`, jiné skripty a cesty s `..` (`tools/eet-verify/../x.py`) jdou přes `ask`. Pravidlo neomezí nový soubor zapsaný do `tools/eet-verify/` – ten projde až review.
-- **Podpis release (`docs/21`):** `Read` deny na `~/.pokladna-signing/**`, `*.p8`, `.gradle/configuration-cache/**` (šifrované položky CC v repu, kotví se k pracovnímu adresáři session) a `~/.gradle/caches/*/cc-keystore/**` (klíč CC); Read deny blokuje i Edit/Write a rozpoznané `cat`/`head`/`tail`/`sed`/`tee` v Bashi. Textová Bash pravidla `*.pokladna-signing*`, `*.gradle/configuration-cache*`, `*cc-keystore*` zachytí jakoukoli zmínku (i `$HOME/…`, `echo`, `git commit -m "…"`); hledat v dokumentaci nástrojem Grep. Dále `security find-generic-password`/`find-internet-password`/`dump-keychain`/`export`, `keytool` (i `/cesta/keytool`) a `*build-release.sh*` (i `git diff -- tools/release/build-release.sh`; diff bez cesty nebo nástroj Read projdou). Release spouští jen autor ve vlastním terminálu.
-- Ověřeno 13. 12. 2026 (Claude Code 2.1.346) neinteraktivním `claude -p --permission-mode dontAsk` ve worktree: zakázané tvary zamítnuty (i `FOO=1 keytool`, `/usr/bin/keytool`, `cd tools/release && ./build-release.sh`), `verify_template.py`, `verify_fs_samples.py`, `tools/claude/gradle.sh`, `git status`, `git commit` povoleny. Čtení `.gradle/configuration-cache` **hlavní kopie** ze session ve worktree pravidlo nepokryje (kotva = worktree) – chrání jen šifrování a klíč v `~/.gradle`.
-- Uživatelské `~/.claude/settings.json` se slučuje s projektovým: **deny kdekoli vyhraje, ale `allow` z uživatelského souboru platí také** (např. široké `Bash(.venv/bin/python:*)` zúžení v projektu obejde) – udržovat sladěné.
+- `Edit`/`Write` kdekoli v `tools/git-hooks/` a `tools/claude/` (PreToolUse hook `docs/23` O13, `statusline.sh` spouštěná každých 30 s, `gradle.sh`) jsou `ask`, i v hlavní kopii ze session ve worktree. Zápis přes Bash (`sed -i`, přesměrování) tím chráněný není; hooky, které git skutečně spouští, jsou navíc v hlavní kopii na `main` (kap. 2), mimo worktree agentů.
+- **Python a pip:** `allow` jen `.venv/bin/python tools/eet-verify/*` (ověřovací skripty) a přesně `.venv/bin/pip install -r tools/eet-verify/requirements.txt`; cesta s `..` je výslovně `ask`. Ostatní (`-c`, jiný skript, jiná instalace) nemá pravidlo – zeptá se, v režimu `auto` rozhodne klasifikátor. Neomezí nový soubor zapsaný do `tools/eet-verify/` (projde až review); libovolný kód stejně pustí `./gradlew` – jde o úklid, ne hranici.
+- **Podpis release (`docs/21`):** `Read` deny na `~/.pokladna-signing/**`, `*.p8`, `.gradle/configuration-cache/**` (šifrované položky CC), `~/.gradle/caches/*/cc-keystore/**` (klíč CC) a `~/Library/Keychains/**`. Textová Bash pravidla `*.pokladna-signing*`, `*.gradle/configuration-cache*`, `*cc-keystore*`, `*Library/Keychains*`, `*find-generic-password*`, `*find-internet-password*`, `*dump-keychain*`, `*security *export*`, `keytool*`/`*/keytool*`, `*build-release.sh*` zachytí jakoukoli zmínku (i `$HOME/…`, `/usr/bin/security -q …`, `cd tools/release && ./build-release.sh`). `script`, `expect`, `unbuffer` (výroba TTY, obejde kontrolu terminálu v release skriptu) jsou zakázané.
+- **Falešná zamítnutí textových pravidel** (záměrně): `git add`/`git diff --`/`git log -p --`/`bash -n`/`shellcheck` s cestou release skriptu, zpráva commitu s jeho názvem nebo s chráněnou cestou, `grep` v Bashi se slovem `cc-keystore` apod., `rm -rf .gradle/configuration-cache`. Postup: `git add tools/release/`, zprávu bez názvu (nebo `-F soubor`), hledat nástrojem Grep, soubor číst nástrojem Read, mazání CC udělá autor.
+- Ověřeno 13. 12. 2026 (Claude Code 2.1.346) neinteraktivním `claude -p --permission-mode dontAsk` ve worktree (sondy s neškodnými soubory): zamítnuto `echo ~/.pokladna-signing/a`, `echo $HOME/…`, `keytool`, `/usr/bin/keytool`, `FOO=1 keytool`, `security find-generic-password`, `cd tools/release && echo ./build-release.sh`, `.venv/bin/python tools/eet-verify/../x.py`, `.venv/bin/python -c …` (s `--setting-sources project,local`), Read/`cat`/`head`/Edit/Write na chráněný soubor, `//**/…` i `~/**/…` mimo pracovní adresář (`**/…` mimo něj neplatí), `echo /usr/bin/security -q find-generic-password`, `script -q /dev/null true`, zmínka `~/Library/Keychains`, Read `local.properties` a `.p12` v hlavní kopii, Write do `…/tools/claude/`, `pip install -r` jiného souboru; povoleno `pip install -r tools/eet-verify/requirements.txt`, `verify_template.py`, `verify_fs_samples.py`, `tools/claude/gradle.sh`, `git status`, `git commit`.
+- Uživatelské `~/.claude/settings.json` se slučuje s projektovým: **deny kdekoli vyhraje, ale `allow` z uživatelského souboru platí také** – široké `Bash(.venv/bin/python:*)` nebo `Bash(.venv/bin/pip install -r:*)` v uživatelském souboru zúžení v projektu obejde (13. 12. 2026 tam byly). Udržovat sladěné; deny na podpis patří i do uživatelského souboru (session spuštěná mimo repo projektové nastavení nenačte).
 - Osobní úpravy patří do `.claude/settings.local.json` (je v `.gitignore`).
 
 ## 1b. Status line Claude Code (spotřeba, model, effort)
