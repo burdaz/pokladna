@@ -39,7 +39,7 @@ Open-source pokladna pro stánkaře (**Android + iPhone**) s EET 2.0 (ČR, ostr�
 - ktlint + detekt v CI; SemVer 0.x, `versionCode = MAJOR*10000+MINOR*100+PATCH`.
 - Veřejné repo, chráněný `main` (PR + zelené CI), Renovate, Issues + milník pro každou fázi; SECURITY.md, CONTRIBUTING.md, PRIVACY.md v repu; upozornění na odpovědnost v README i v aplikaci.
 - Tržby bez omezení + roční export; záloha nešifrovaná (bez klíče), verzovaný formát.
-- Stack: Kotlin 2.4.10, Gradle 9.6.1, AGP 9.1.1, CMP 1.11.1, Ktor 3.5.1, Kable 0.46.0, FileKit 0.15.0 (`gradle/libs.versions.toml`).
+- Stack: Kotlin 2.4.21, Gradle 9.6.1, AGP 9.1.1, CMP 1.11.1, Ktor 3.5.1, Kable 0.46.0, FileKit 0.15.0 (`gradle/libs.versions.toml`).
 - V `eet/commonMain` žádné JVM API (`java.*`, `javax.*`, JVM-only funkce stdlib) ani BigDecimal; částky v haléřích (`Long`), čas v sekundách od epochy.
 - Klíč certifikátu jen v AndroidKeyStore / iOS Keychain `AfterFirstUnlockThisDeviceOnly` (Secure Enclave RSA neumí); DB bez SQLCipher; `allowBackup=false` + `dataExtractionRules` vše vyloučit (cloud i přenos zařízení).
 - **Neplátce DPH** (žádné DPH v modelu); účtenka jen na žádost (zákon o ochraně spotřebitele § 16).
