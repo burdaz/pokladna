@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 /**
@@ -25,7 +26,14 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
  * příznak `ZJISTENO` (jen kde žádný není) a [poHlaseni] = zavření ve scope registru, nikdy ve scope
  * instance (bz S1). Soubor se přejmenuje až při dalším otevření.
  */
+@OptIn(ExperimentalAtomicApi::class)
 internal class BranaDb(private val odkladani: Odkladani) {
+    /** Zápis příznaku právě jedním vláknem naráz (op nový 2): souběžná hlášení sdílejí `.tmp`. */
+    private val zapisuje = AtomicBoolean(false)
+
+    /** Poslední nevyřízené hlášení; vyřídí ho vlákno, které právě zapisuje (nebo další, kdo zámek získá). */
+    private val cekajici = AtomicReference<DuvodPoskozeni?>(null)
+
     private val _zdravi = MutableStateFlow(ZdraviDb.OK)
     val zdravi: StateFlow<ZdraviDb> = _zdravi.asStateFlow()
 
@@ -68,9 +76,26 @@ internal class BranaDb(private val odkladani: Odkladani) {
             return
         }
         val prechod = _zdravi.compareAndSet(ZdraviDb.OK, ZdraviDb.POSKOZENA)
-        // selhání zápisu příznaku nebrání zavření: další otevření najde nezdravou instanci a kontrolu provede znovu
-        runCatching { odkladani.zapisZjisteno(duvod) }
+        zapisPriznak(duvod)
         if (prechod) poHlaseni?.invoke()
+    }
+
+    /**
+     * Serializovaný zápis `ZJISTENO` (op nový 2): hlášení se uloží do [cekajici]; kdo získá [zapisuje], zapisuje,
+     * ostatní se vrátí hned a jejich hlášení vyřídí držitel v další obrátce smyčky. Zápis tak nikdy neběží
+     * dvakrát souběžně (sdílený `.tmp`) a žádné hlášení se neztratí. Selhání zápisu nebrání zavření: další
+     * otevření najde nezdravou instanci a kontrolu provede znovu.
+     */
+    private fun zapisPriznak(duvod: DuvodPoskozeni) {
+        cekajici.store(duvod)
+        while (cekajici.load() != null) {
+            if (!zapisuje.compareAndSet(expectedValue = false, newValue = true)) return
+            try {
+                cekajici.exchange(null)?.let { d -> runCatching { odkladani.zapisZjisteno(d) } }
+            } finally {
+                zapisuje.store(false)
+            }
+        }
     }
 
     /** Krok 1 zavření: nové operace selžou; `POSKOZENA` zůstane. */
