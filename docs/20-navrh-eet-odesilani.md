@@ -2,7 +2,7 @@
 
 **Stav: implementováno** (commity na větvi `refactor/eet-odesilani`), návrh v2.2 + doplňky implementace (kap. 0.1).
 
-**Verze 2.2, 12. 12. 2026 – v2.1 SCHVÁLENA autorem 12. 12. 2026** (O1–O13 podle doporučení); **v2.2 SCHVÁLENA 12. 12. 2026** (3c-1 kontrola v `odesli` před `try`, O14 A), review: `oponent` 2 kola, `bezpecak`, `kontrolor-eet`. Implementace po merge 3a (pořadí O6).
+**Verze 2.3, 13. 12. 2026 – v2.3 SCHVÁLENA autorem 13. 12. 2026** (kap. 0.0c: stáří i podle reálného času, `EetMessageBuilder` internal, jediný limit 12 000 B). **v2.1 SCHVÁLENA autorem 12. 12. 2026** (O1–O13 podle doporučení); **v2.2 SCHVÁLENA 12. 12. 2026** (3c-1 kontrola v `odesli` před `try`, O14 A), review: `oponent` 2 kola, `bezpecak`, `kontrolor-eet`. Implementace po merge 3a (pořadí O6).
 
 Rozsah: nález E5 z `16` kap. 10:
 
@@ -30,6 +30,13 @@ Omezení:
 ---
 
 ## 0. Změny
+
+### 0.0c Verze 2.3 (nálezy review implementace) – schváleno autorem 13. 12. 2026
+
+- **S1 (oponent [STŘEDNÍ], bezpecak N2) – stáří i podle reálného času:** `TimeSource.Monotonic` na Androidu (a nejspíš iOS) v hlubokém spánku stojí. Zpráva je **zastaralá, pokud ji za zastaralou označí monotónní hodiny NEBO reálné hodiny** (`epochSecondsNow() − dat_odesl` mimo povolený rozsah; hodiny posunuté dopředu i dozadu). Platí pro `jeCerstva()` (hystereze 50 s) i pojistku v `odesli` (60 s). Zastaralá zpráva → `core` `ZASTARALA` a nové sestavení (kap. 4.2). Testy: spánek (monotónní stojí, reálný čas běží), posun hodin dopředu i dozadu.
+- **Bezpecak N1a – `EetMessageBuilder` a `SignedMessage` jsou `internal`:** podepsanou obálku lze vytvořit jen přes `EetPriprava`. Pro golden test ve spiku úzká veřejná funkce v `eet`. CI zákaz `io.ktor` v build souborech a importech `shared`/`core` → úkol pro CI (kap. 8).
+- **Jediný limit zprávy 12 000 B:** `EetXml.MAX_MESSAGE_BYTES` (12 288) se odstraní; `GoldenTest` a `verify_template.py` na 12 000 (`LIMIT_ZPRAVY_B`). Změna `EetXml.kt` musí projít `GoldenTest`, `SignatureJvmTest` a `verify_template.py`.
+- **Potvrzeno:** všechna noční rozhodnutí z kap. 0.1 (oprava `EetSigner`, `LIMIT_ZPRAVY_B` internal, formáty popisů chyb, `povereni_vice_popl`, `&`/`"` → `SESTAVENI`, hystereze 50/60 s, `popisSite` bez lokální adresy); zapojení odesílače do Koinu až v PR s `core`+`shared`.
 
 ### 0.0a Verze 2.2 (nálezy z implementace 3c, `kontrolor-eet` v session 3c) – schváleno autorem 12. 12. 2026
 
@@ -703,6 +710,8 @@ Postup (dohoda s řídicí session): po schválení `20` autorem je přidá PR 2
 ---
 
 ## 9. Otevřené otázky pro autora
+
+**Rozhodnuto 13. 12. 2026:** v2.3 (kap. 0.0c) – stáří i podle reálného času, `EetMessageBuilder` internal + CI zákaz `io.ktor`, jediný limit 12 000 B, noční rozhodnutí potvrzena.
 
 **Rozhodnuto 12. 12. 2026:** autor schválil všechna doporučení (tučně) O1–O13 a v2.2: 3c-1 kontrola brány v `odesli` před `try` (bez `EetBranaException`), O14 **A**. Autor schválil i `19` v2 (brána B-2 ve 3 vrstvách, O1 „B-2“), rozhraní 3c z kap. 3.2 a 7.2 tím platí.
 
