@@ -131,6 +131,13 @@ internal val PRAGMY_NEDUVERYHODNE = listOf(
     "PRAGMA mmap_size=0",
 )
 
+/**
+ * Limity zpevněného spojení (bz 2: DoS pamětí podvrženou hodnotou nebo SQL): `SQLITE_LIMIT_LENGTH` 1 MiB,
+ * `SQLITE_LIMIT_SQL_LENGTH` 64 KiB (iOS `sqlite3_limit`, JVM xerial `limit_*`; Android framework je nevystavuje).
+ */
+internal const val MAX_DELKA_HODNOTY: Int = 1 shl 20
+internal const val MAX_DELKA_SQL: Int = 64 * 1024
+
 /** Zpětné čtení `trusted_schema` (musí být `0`, jinak chyba čtení). */
 internal const val PRAGMA_TRUSTED_SCHEMA = "PRAGMA trusted_schema"
 

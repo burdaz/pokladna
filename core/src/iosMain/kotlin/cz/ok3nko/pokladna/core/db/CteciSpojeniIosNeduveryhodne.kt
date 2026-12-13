@@ -5,6 +5,10 @@ package cz.ok3nko.pokladna.core.db
 import cnames.structs.sqlite3
 import co.touchlab.sqliter.sqlite3.SQLITE_DBCONFIG_DEFENSIVE
 import co.touchlab.sqliter.sqlite3.SQLITE_DBCONFIG_TRUSTED_SCHEMA
+import co.touchlab.sqliter.sqlite3.SQLITE_LIMIT_LENGTH
+import co.touchlab.sqliter.sqlite3.SQLITE_LIMIT_SQL_LENGTH
+import co.touchlab.sqliter.sqlite3.sqlite3_limit
+import kotlinx.cinterop.IntVar
 import co.touchlab.sqliter.sqlite3.SQLITE_OK
 import co.touchlab.sqliter.sqlite3.SQLITE_OPEN_NOFOLLOW
 import co.touchlab.sqliter.sqlite3.SQLITE_OPEN_READONLY
@@ -64,8 +68,12 @@ internal class CteciSpojeniIosNeduveryhodne(cesta: String, immutable: Boolean, r
         }
         spojeni = CteciSpojeniIos(db)
         try {
+            // bz 2: podvržený soubor nesmí načíst obří hodnotu ani SQL do paměti (→ SQLITE_TOOBIG = chyba čtení)
+            sqlite3_limit(db, SQLITE_LIMIT_LENGTH, MAX_DELKA_HODNOTY)
+            sqlite3_limit(db, SQLITE_LIMIT_SQL_LENGTH, MAX_DELKA_SQL)
             check(sqlite3_db_config(db, SQLITE_DBCONFIG_DEFENSIVE, 1, null) == SQLITE_OK) { "DEFENSIVE" }
             check(sqlite3_db_config(db, SQLITE_DBCONFIG_TRUSTED_SCHEMA, 0, null) == SQLITE_OK) { "TRUSTED_SCHEMA" }
+            check(konfigurace() == (1 to 0)) { "DEFENSIVE/TRUSTED_SCHEMA se nenastavily" } // bz 3: zpětné čtení
             PRAGMY_NEDUVERYHODNE.forEach { spojeni.dotaz(it) }
             check(spojeni.dotaz(PRAGMA_TRUSTED_SCHEMA) == listOf(listOf<String?>("0"))) { "trusted_schema není 0" }
             sqlite3_progress_handler(db, KROKU, PRERUSENI, ref.asCPointer())
@@ -74,6 +82,21 @@ internal class CteciSpojeniIosNeduveryhodne(cesta: String, immutable: Boolean, r
             throw t
         }
     }
+
+    /** Zpětné čtení `(DEFENSIVE, TRUSTED_SCHEMA)` přes `sqlite3_db_config(db, op, -1, &v)`; očekává se `(1, 0)`. */
+    internal fun konfigurace(): Pair<Int, Int> = memScoped {
+        val d = alloc<IntVar>()
+        val t = alloc<IntVar>()
+        d.value = -1
+        t.value = -1
+        sqlite3_db_config(db, SQLITE_DBCONFIG_DEFENSIVE, -1, d.ptr)
+        sqlite3_db_config(db, SQLITE_DBCONFIG_TRUSTED_SCHEMA, -1, t.ptr)
+        d.value to t.value
+    }
+
+    /** Aktuální limity `(LENGTH, SQL_LENGTH)` (`sqlite3_limit(…, -1)` jen čte). */
+    internal fun limity(): Pair<Int, Int> =
+        sqlite3_limit(db, SQLITE_LIMIT_LENGTH, -1) to sqlite3_limit(db, SQLITE_LIMIT_SQL_LENGTH, -1)
 
     override fun dotaz(sql: String): List<List<String?>> {
         if (termin.vyprsel()) throw CasovyLimitCteniException()

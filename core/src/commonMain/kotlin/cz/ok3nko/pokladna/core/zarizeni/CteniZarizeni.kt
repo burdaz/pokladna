@@ -98,19 +98,23 @@ internal class CteniZarizeni(
     private fun cti(c: CteciSpojeni, prostredi: EetEnvironment): CteniZ {
         val uv = c.dotaz("PRAGMA user_version").singleOrNull()?.singleOrNull()?.toLongOrNull()
         if (uv == null || uv != verze) return CteniZ.Necitelne(DuvodNecitelnosti.NEZNAME_SCHEMA)
+        // bz 2: každá čtená hodnota omezená (substr, typeof); delší sql než 8192 znaků → neznámé schéma
         val schema = c.dotaz(
-            "SELECT type, name, tbl_name, sql FROM sqlite_master " +
+            "SELECT substr(type, 1, 16), substr(name, 1, 128), substr(tbl_name, 1, 128), substr(sql, 1, 8192), " +
+                "length(sql) > 8192 FROM sqlite_master " +
                 "WHERE tbl_name IN ('db_info', 'pokladna', 'ciselna_rada', 'cislo_dokladu', 'trzba') LIMIT 64",
         )
         if (!schemaZnama(schema)) return CteniZ.Necitelne(DuvodNecitelnosti.NEZNAME_SCHEMA)
-        val p = c.dotaz("SELECT prostredi FROM db_info WHERE id = 1 LIMIT 2")
+        val p = c.dotaz("SELECT substr(prostredi, 1, 16) FROM db_info WHERE id = 1 LIMIT 2")
         if (p.size != 1 || p[0].singleOrNull() != prostredi.kodDb) {
             return CteniZ.Necitelne(DuvodNecitelnosti.JINE_PROSTREDI)
         }
 
         var neverohodne = false
         val zPokladna = mutableSetOf<Int>()
-        val pokladna = c.dotaz("SELECT cislo_zarizeni FROM pokladna LIMIT 2")
+        val pokladna = c.dotaz(
+            "SELECT CASE WHEN typeof(cislo_zarizeni) = 'integer' THEN cislo_zarizeni END FROM pokladna LIMIT 2",
+        )
         if (pokladna.size > 1) neverohodne = true
         for (r in pokladna) {
             val z = r.singleOrNull()?.toIntOrNull()
@@ -130,9 +134,26 @@ internal class CteniZarizeni(
             val z = r.getOrNull(1)?.toIntOrNull()
             if (r.size == 2 && rok != null && z != null) rok to z else null
         }
-        pridej(c.dotaz("SELECT DISTINCT rok, zarizeni FROM ciselna_rada LIMIT 200"), rokZ)
-        pridej(c.dotaz("SELECT DISTINCT rok, zarizeni FROM cislo_dokladu LIMIT 200"), rokZ)
-        pridej(c.dotaz("SELECT DISTINCT substr(porad_cis, 1, 3) FROM trzba LIMIT 200")) { r ->
+        pridej(
+            c.dotaz(
+                "SELECT DISTINCT CASE WHEN typeof(rok) = 'integer' THEN rok END, " +
+                    "CASE WHEN typeof(zarizeni) = 'integer' THEN zarizeni END FROM ciselna_rada LIMIT 200",
+            ),
+            rokZ,
+        )
+        pridej(
+            c.dotaz(
+                "SELECT DISTINCT CASE WHEN typeof(rok) = 'integer' THEN rok END, " +
+                    "CASE WHEN typeof(zarizeni) = 'integer' THEN zarizeni END FROM cislo_dokladu LIMIT 200",
+            ),
+            rokZ,
+        )
+        pridej(
+            c.dotaz(
+                "SELECT DISTINCT CASE WHEN typeof(porad_cis) = 'text' THEN substr(porad_cis, 1, 3) END " +
+                    "FROM trzba LIMIT 200",
+            ),
+        ) { r ->
             val t = r.singleOrNull()
             if (t != null && t.length == 3 && t.all { it in '0'..'9' }) {
                 (2000 + t.take(2).toInt()) to (t[2] - '0')
@@ -150,7 +171,10 @@ internal class CteniZarizeni(
      */
     private fun schemaZnama(radky: List<List<String?>>): Boolean {
         if (radky.size >= LIMIT_SCHEMATU) return false
-        val objekty = radky.map { r -> if (r.size != 4) return false else ObjektDdl.z(r[0], r[1], r[2], r[3]) }
+        val objekty = radky.map { r ->
+            if (r.size != 5 || r[4] == "1") return false // sql delší než 8192 znaků (bz 2)
+            ObjektDdl.z(r[0], r[1], r[2], r[3])
+        }
         if (!objekty.all { it in allowlist }) return false
         return TABULKY.all { t -> objekty.any { it.typ == "table" && it.nazev == t && it.tabulka == t } }
     }

@@ -48,7 +48,12 @@ internal class CteciSpojeniJdbcNeduveryhodne(cesta: String, immutable: Boolean, 
     private val termin = System.nanoTime() + rozpocetMs * 1_000_000
     private val c: Connection = DriverManager.getConnection(
         "jdbc:sqlite:" + if (immutable) uriImmutable(cesta) else cesta,
-        Properties().apply { put("open_mode", (OPEN_READONLY or OPEN_URI or OPEN_NOFOLLOW).toString()) },
+        Properties().apply {
+            put("open_mode", (OPEN_READONLY or OPEN_URI or OPEN_NOFOLLOW).toString())
+            // bz 2: limity délky hodnoty a SQL (xerial je nastaví sqlite3_limit při otevření)
+            put("limit_length", MAX_DELKA_HODNOTY.toString())
+            put("limit_sql_length", MAX_DELKA_SQL.toString())
+        },
     )
 
     init {

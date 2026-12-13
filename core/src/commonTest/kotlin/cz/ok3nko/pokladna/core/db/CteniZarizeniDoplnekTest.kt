@@ -136,7 +136,7 @@ class CteniZarizeniDoplnekTest {
         val t = prod.odlozeny(9, 1)
         platforma.zapis(cesta(adresar, t.nazev), ByteArray(4096))
         val allow = allowlistVzoru(adresar)
-        val schema = allow.map { listOf(it.typ, it.nazev, it.tabulka, it.sql) }
+        val schema = allow.map { listOf(it.typ, it.nazev, it.tabulka, it.sql, "0") }
         fun precti(
             uv: List<List<String?>> = listOf(listOf("${PokladnaDb.Schema.version}")),
             sch: List<List<String?>> = schema,

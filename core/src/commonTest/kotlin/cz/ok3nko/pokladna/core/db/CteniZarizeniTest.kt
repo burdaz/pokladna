@@ -16,6 +16,7 @@ import cz.ok3nko.pokladna.core.zarizeni.CteniZarizeni
 import cz.ok3nko.pokladna.core.zarizeni.ObjektDdl
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -234,7 +235,7 @@ class CteniZarizeniTest {
         val t = prod.odlozeny(9, 1)
         platforma.zapis(cesta(adresar, t.nazev), ByteArray(4096))
         val allow = allowlistVzoru(adresar)
-        val schema = allow.map { listOf(it.typ, it.nazev, it.tabulka, it.sql) }
+        val schema = allow.map { listOf(it.typ, it.nazev, it.tabulka, it.sql, "0") }
         fun spoj(pokladna: List<List<String?>>, rady: List<List<String?>>, trzby: List<List<String?>> = emptyList()) =
             sFalesnymSpojenim(adresar) { sql ->
                 when {
@@ -279,6 +280,51 @@ class CteniZarizeniTest {
             assertEquals(listOf(listOf<String?>("1")), c.dotaz("PRAGMA cell_size_check"))
             assertEquals(listOf(listOf<String?>("0")), c.dotaz("PRAGMA mmap_size"))
         }
+    }
+
+    /**
+     * bz 2: obří hodnota v podvrženém souboru se do paměti nenačte – iOS a JVM `SQLITE_LIMIT_LENGTH` 1 MiB
+     * (Android framework limity nevystavuje, chrání ho okno kurzoru). Čtení Z obří hodnotu v nečtené tabulce
+     * nevadí.
+     */
+    @Test
+    fun limityPameti() = sCore { adresar ->
+        val obri = "x".repeat(2 * MAX_DELKA_HODNOTY)
+        val t = odlozKopii(adresar, 12) { db ->
+            db.provoz(z = 4)
+            db.db.konfiguraceQueries.ulozitNastaveni("obri", obri)
+        }
+        val android = platforma.nazev.startsWith("Android")
+        platforma.uloziste(adresar).otevriNeduveryhodnou(t, false, 2_000).use { c ->
+            if (android) {
+                println("limityPameti: Android – limit délky framework nevystavuje")
+            } else {
+                assertFails { c.dotaz("SELECT hodnota FROM nastaveni WHERE klic = 'obri'") }
+                assertFails { c.dotaz("SELECT length(zeroblob(${2 * MAX_DELKA_HODNOTY}))") }
+            }
+        }
+        val v = assertIs<CteniZ.Precteno>(cteni(adresar).precti(t, PROD, 2_000))
+        assertEquals(setOf(4), v.zPokladna)
+    }
+
+    /** bz 2: `sql` v `sqlite_master` delší než 8192 znaků → `NEZNAME_SCHEMA` (podvržená odpověď). */
+    @Test
+    fun dlouheSqlSchematu() = sCore { adresar ->
+        val t = prod.odlozeny(13, 1)
+        platforma.zapis(cesta(adresar, t.nazev), ByteArray(4096))
+        val allow = allowlistVzoru(adresar)
+        val schema = allow.map { listOf(it.typ, it.nazev, it.tabulka, it.sql, "0") }
+        val u = sFalesnymSpojenim(adresar) { sql ->
+            when {
+                sql.startsWith("PRAGMA user_version") -> listOf(listOf("${PokladnaDb.Schema.version}"))
+                "sqlite_master" in sql -> schema.mapIndexed { i, r -> if (i == 0) r.take(4) + "1" else r }
+                else -> emptyList()
+            }
+        }
+        assertEquals(
+            CteniZ.Necitelne(DuvodNecitelnosti.NEZNAME_SCHEMA),
+            CteniZarizeni(u, prod, allow, PokladnaDb.Schema.version).precti(t, PROD, 2_000),
+        )
     }
 
     /** Rozpočet vyčerpán → `CASOVY_LIMIT` (rozpočet 0: první dotaz po pragmách). */
