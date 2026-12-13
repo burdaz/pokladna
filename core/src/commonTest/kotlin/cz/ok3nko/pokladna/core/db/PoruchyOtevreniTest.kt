@@ -70,7 +70,9 @@ class PoruchyOtevreniTest {
                     r2.odlozenySoubor
                 }
 
-                is OtevreniVysledek.Chybi -> r2.odlozene.single() // r1 přesunulo vše, selhal až úklid
+                is OtevreniVysledek.Chybi -> r2.odlozene.single()
+
+                // r1 přesunulo vše, selhal až úklid
 
                 else -> error("k=$k (${porucha.operace[k - 1]}): $r1 → $r2")
             }
@@ -80,7 +82,10 @@ class PoruchyOtevreniTest {
             assertFalse(platforma.existuje(cesta(a, prod.nazev)), "k=$k: .db zůstal")
             assertFalse(platforma.existuje(cesta(a, prod.priznak.nazev)), "k=$k: příznak zůstal")
             // právě jedno odložení, žádný druhý T
-            assertEquals(OtevreniVysledek.Chybi(listOf(t), false), o.otevri(EetEnvironment.PRODUKCE, zalozeni = Zalozeni.NEZAKLADAT))
+            assertEquals(
+                OtevreniVysledek.Chybi(listOf(t), false),
+                o.otevri(EetEnvironment.PRODUKCE, zalozeni = Zalozeni.NEZAKLADAT),
+            )
             overNicSeNesmazalo(pred, otiskyAdresare(a))
             k++
         }
@@ -105,7 +110,10 @@ class PoruchyOtevreniTest {
             val b = platforma.cti(cesta(a, pg.nazev))
             b[((root - 1) * velikostStranky(b)).toInt()] = 0
             platforma.zapis(cesta(a, pg.nazev), b)
-            platforma.zapis(cesta(a, pg.priznak.nazev), Priznak(StavPriznaku.ZJISTENO, 7, 1, DuvodPoskozeni.SQLITE_CORRUPT, 7).bajty())
+            platforma.zapis(
+                cesta(a, pg.priznak.nazev),
+                Priznak(StavPriznaku.ZJISTENO, 7, 1, DuvodPoskozeni.SQLITE_CORRUPT, 7).bajty(),
+            )
             val pred = otiskyAdresare(a)
             val porucha = PoruchoveUpravyVse(platforma.uloziste(a).upravy, k)
             val o = Otevirac(a, upravy = { porucha })
@@ -116,7 +124,12 @@ class PoruchyOtevreniTest {
             }
             overVysledekPoruchy(r1, k, porucha.operace)
             overNicSeNesmazalo(pred, otiskyAdresare(a))
-            if (platforma.existuje(cesta(a, pg.nazev))) assertContentEquals(b, platforma.cti(cesta(a, pg.nazev)), "k=$k")
+            if (platforma.existuje(
+                    cesta(a, pg.nazev),
+                )
+            ) {
+                assertContentEquals(b, platforma.cti(cesta(a, pg.nazev)), "k=$k")
+            }
             o.upravy = { it }
             val t = when (val r2 = o.otevri(zalozeni = Zalozeni.NEZAKLADAT)) {
                 is OtevreniVysledek.Poskozena -> r2.odlozenySoubor.also { assertTrue(r2.odlozeniDokonceno, "k=$k") }
@@ -138,7 +151,8 @@ class PoruchyOtevreniTest {
      */
     @Test
     fun snimekPoruchaNaKazdeOperaci() = sCore { adresar ->
-        val v2 = HakyOtevreni(verze = 2, migrace = { d, _, _ -> d.execute(null, "CREATE TABLE test_v2 (a INTEGER)", 0) })
+        val v2 =
+            HakyOtevreni(verze = 2, migrace = { d, _, _ -> d.execute(null, "CREATE TABLE test_v2 (a INTEGER)", 0) })
         var k = 1
         var posledniPocet = 0
         while (k < 80) {
@@ -178,9 +192,17 @@ class PoruchyOtevreniTest {
             o.upravy = { it }
             val c = o.ok(haky = v2)
             assertEquals(2L, c.driver.userVersion(), "k=$k")
-            assertEquals(1L, c.driver.dotazLong("SELECT count(*) FROM udalost WHERE typ = '${TypUdalosti.MIGRACE}'"), "k=$k")
+            assertEquals(
+                1L,
+                c.driver.dotazLong("SELECT count(*) FROM udalost WHERE typ = '${TypUdalosti.MIGRACE}'"),
+                "k=$k",
+            )
             val migrace = c.upozorneni.value.filterIsInstance<UpozorneniPriOtevreni.Migrace>()
-            if (verze == 1L) assertEquals(listOf(UpozorneniPriOtevreni.Migrace(1, 2, pg.snimek(1, 1).nazev)), migrace, "k=$k")
+            if (verze ==
+                1L
+            ) {
+                assertEquals(listOf(UpozorneniPriOtevreni.Migrace(1, 2, pg.snimek(1, 1).nazev)), migrace, "k=$k")
+            }
             // evidence beze změny migrací (testovací DDL jen přidá tabulku); PROBIHA → PRERUSENO až v kroku 8
             assertEquals(5L, c.driver.dotazLong("SELECT count(*) FROM trzba"), "k=$k")
             assertEquals(5L, c.driver.dotazLong("SELECT count(*) FROM pokus_odeslani"), "k=$k")

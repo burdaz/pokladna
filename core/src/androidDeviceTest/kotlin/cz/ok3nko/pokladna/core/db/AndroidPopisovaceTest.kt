@@ -16,7 +16,9 @@ import kotlin.test.assertTrue
  */
 class AndroidPopisovaceTest {
     private fun otevrenePopisovace(adresar: String): List<String> =
-        File("/proc/self/fd").listFiles().orEmpty().mapNotNull { runCatching { Os.readlink(it.absolutePath) }.getOrNull() }
+        File("/proc/self/fd").listFiles().orEmpty().mapNotNull {
+            runCatching { Os.readlink(it.absolutePath) }.getOrNull()
+        }
             .filter { adresar.substringAfterLast("/") in it } // jedinečný core-test-<uuid>; /data/user/0 ↔ /data/data
 
     @Test

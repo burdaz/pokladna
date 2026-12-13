@@ -45,8 +45,10 @@ class IosPopisovaceTest {
         )
         assertEquals(emptyList(), otevrenePopisovace(adresar))
         val wal = cesta(adresar, "${prod.nazev}-wal")
-        println("IosPopisovace: -wal po NesouladProstredi existuje=${platforma.existuje(wal)} " +
-            "velikost=${if (platforma.existuje(wal)) platforma.cti(wal).size else -1}")
+        println(
+            "IosPopisovace: -wal po NesouladProstredi existuje=${platforma.existuje(wal)} " +
+                "velikost=${if (platforma.existuje(wal)) platforma.cti(wal).size else -1}",
+        )
         if (platforma.existuje(wal)) assertEquals(0, platforma.cti(wal).size, "-wal s daty po odmítnutí")
     }
 
@@ -59,7 +61,10 @@ class IosPopisovaceTest {
         val b = platforma.cti(cesta(adresar, s.nazev))
         b[((root - 1) * velikostStranky(b)).toInt()] = 0
         platforma.zapis(cesta(adresar, s.nazev), b)
-        val r = assertIs<OtevreniVysledek.Poskozena>(Otevirac(adresar).otevri(EetEnvironment.PRODUKCE, zalozeni = Zalozeni.NEZAKLADAT))
+        val r =
+            assertIs<OtevreniVysledek.Poskozena>(
+                Otevirac(adresar).otevri(EetEnvironment.PRODUKCE, zalozeni = Zalozeni.NEZAKLADAT),
+            )
         assertTrue(r.odlozeniDokonceno)
         assertEquals(emptyList(), otevrenePopisovace(adresar), "po odložení")
         val c = Otevirac(adresar).ok()

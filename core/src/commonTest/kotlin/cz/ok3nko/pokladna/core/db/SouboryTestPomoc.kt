@@ -78,7 +78,11 @@ internal class PoruchoveUpravyVse(private val d: UpravySouboruDb, var k: Int = 0
 
     private fun <T> krok(nazev: String, blok: () -> T): T {
         operace += nazev
-        if (operace.size == k) throw ChybaSouboruException(ChybaSouboruException.EIO, ChybaSouboruException.POSIX, false)
+        if (operace.size ==
+            k
+        ) {
+            throw ChybaSouboruException(ChybaSouboruException.EIO, ChybaSouboruException.POSIX, false)
+        }
         return blok()
     }
 
@@ -87,7 +91,8 @@ internal class PoruchoveUpravyVse(private val d: UpravySouboruDb, var k: Int = 0
     override fun vypis() = krok("vypis") { d.vypis() }
     override fun existuje(n: NazevSouboru) = krok("existuje ${n.nazev}") { d.existuje(n) }
     override fun ctiPriznak(n: NazevSouboru.Smazatelny.Priznak) = krok("ctiPriznak") { d.ctiPriznak(n) }
-    override fun zapisNovy(n: NazevSouboru.Smazatelny, obsah: ByteArray) = krok("zapisNovy ${n.nazev}") { d.zapisNovy(n, obsah) }
+    override fun zapisNovy(n: NazevSouboru.Smazatelny, obsah: ByteArray) =
+        krok("zapisNovy ${n.nazev}") { d.zapisNovy(n, obsah) }
     override fun nahradPriznak(tmp: NazevSouboru.Smazatelny.PriznakTmp, cil: NazevSouboru.Smazatelny.Priznak) =
         krok("nahradPriznak") { d.nahradPriznak(tmp, cil) }
     override fun smaz(n: NazevSouboru.Smazatelny) = krok("smaz ${n.nazev}") { d.smaz(n) }

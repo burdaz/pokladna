@@ -14,8 +14,9 @@ import kotlin.test.assertTrue
  * z DB při každém otevření (ke V4). Data tržby se nemění (CLAUDE.md: `<v4:Data>` se při opakování nemění).
  */
 class ObnovaPoPaduTest {
-    private val trzbaSloupce = "id, prostredi, typ, porad_cis, eic_popl, id_jednotky, id_pokl, dat_trzby, celk_trzba, " +
-        "castka_hotove, castka_qr, data_xml, puvodni_trzba_id, stav_eet, pok, dat_prij, dalsi_pokus_po, vytvoreno"
+    private val trzbaSloupce =
+        "id, prostredi, typ, porad_cis, eic_popl, id_jednotky, id_pokl, dat_trzby, celk_trzba, " +
+            "castka_hotove, castka_qr, data_xml, puvodni_trzba_id, stav_eet, pok, dat_prij, dalsi_pokus_po, vytvoreno"
 
     /** Každý `PROBIHA` → `PRERUSENO` (`ukonceno` = teď, `duvod` NULL) + audit s pokusem a tržbou; ostatní pokusy a tržby beze změny. */
     @Test
@@ -32,7 +33,9 @@ class ObnovaPoPaduTest {
             bezici += t.pokus(t2) to t2
             bezici += t.pokus(t3) to t3
         }
-        val trzbyPred = otevriDb(platforma.tovarna(adresar), parametry()).pouzij { it.radky("SELECT $trzbaSloupce FROM trzba ORDER BY id", 18) }
+        val trzbyPred = otevriDb(platforma.tovarna(adresar), parametry()).pouzij {
+            it.radky("SELECT $trzbaSloupce FROM trzba ORDER BY id", 18)
+        }
         val o = Otevirac(adresar)
         o.hodiny.cas = 1_900_000_123L
         val c = o.ok()
@@ -40,7 +43,9 @@ class ObnovaPoPaduTest {
         assertEquals(
             bezici.map { (p, _) -> "$p|PRERUSENO|1900000123|∅" },
             c.driver.radky(
-                "SELECT id, stav, ukonceno, duvod FROM pokus_odeslani WHERE id IN (${bezici.joinToString { "${it.first}" }}) ORDER BY id",
+                "SELECT id, stav, ukonceno, duvod FROM pokus_odeslani WHERE id IN (${bezici.joinToString {
+                    "${it.first}"
+                }}) ORDER BY id",
                 4,
             ),
         )
@@ -52,7 +57,11 @@ class ObnovaPoPaduTest {
             bezici.map { (p, t) -> "1900000123|pokus=$p;trzba=$t" },
             c.driver.radky("SELECT cas, detail FROM udalost WHERE typ = 'PRERUSENY_POKUS' ORDER BY id", 2),
         )
-        assertEquals(trzbyPred, c.driver.radky("SELECT $trzbaSloupce FROM trzba ORDER BY id", 18), "tržby (vč. Data) se změnily")
+        assertEquals(
+            trzbyPred,
+            c.driver.radky("SELECT $trzbaSloupce FROM trzba ORDER BY id", 18),
+            "tržby (vč. Data) se změnily",
+        )
         // další otevření (po zavření) nic nepřerušuje ani neaudituje znovu
         c.zavri()
         val c2 = o.ok()
@@ -93,7 +102,9 @@ class ObnovaPoPaduTest {
         c.zapis.zapis { bezRezervace = TestDb(c.driver, c.prostredi).cislo(UcelCisla.QR, StavCisla.REZERVOVANO) }
         assertTrue(o.ok() === c)
         assertEquals(
-            listOf<UpozorneniPriOtevreni>(UpozorneniPriOtevreni.NedokoncenaQr(bezRezervace, 1_800_000_000L, null, null)),
+            listOf<UpozorneniPriOtevreni>(
+                UpozorneniPriOtevreni.NedokoncenaQr(bezRezervace, 1_800_000_000L, null, null),
+            ),
             c.upozorneni.value,
         )
         // jednorázová vedle trvalých zůstávají do potvrd, trvalá se přepočítají

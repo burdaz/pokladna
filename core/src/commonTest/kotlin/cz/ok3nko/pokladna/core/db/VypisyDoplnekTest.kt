@@ -93,7 +93,11 @@ class VypisyDoplnekTest {
         o.trezor.znacka = Trezor.Nalezeno(znacka)
         // Ok + migrace
         pripravDb(adresar) { t -> t.trzba() }
-        val c = o.ok(haky = HakyOtevreni(verze = 2, migrace = { d, _, _ -> d.execute(null, "CREATE TABLE test_v2 (a INTEGER)", 0) }))
+        val c = o.ok(
+            haky = HakyOtevreni(verze = 2, migrace = { d, _, _ ->
+                d.execute(null, "CREATE TABLE test_v2 (a INTEGER)", 0)
+            }),
+        )
         zakazane += c.driver.dbInfo().instalace
         c.zavri()
         // nesoulad režimu, novější schéma
@@ -118,13 +122,19 @@ class VypisyDoplnekTest {
         }
         // [Q10 A]: neočekávaná chyba se zprávou obsahující cestu → NeocekavanaChyba(typ) bez zprávy
         val zlyTrezor = object : ZarizeniTrezor {
-            override fun znackaInstalace(prostredi: EetEnvironment): Trezor<String> = throw IllegalStateException("Keychain $adresar/$znacka")
+            override fun znackaInstalace(prostredi: EetEnvironment): Trezor<String> =
+                throw IllegalStateException("Keychain $adresar/$znacka")
             override fun ulozZnackuInstalace(prostredi: EetEnvironment, uuid: String) = false
         }
         val r = PokladnaCore.otevri(
             OtevreniParametry(
-                EetEnvironment.PLAYGROUND, RezimDb.PLNY, platforma.uloziste(cesta(adresar, "q10")), zlyTrezor, FakeHodiny(),
-                Zalozeni.ZALOZIT, logger = logger,
+                EetEnvironment.PLAYGROUND,
+                RezimDb.PLNY,
+                platforma.uloziste(cesta(adresar, "q10")),
+                zlyTrezor,
+                FakeHodiny(),
+                Zalozeni.ZALOZIT,
+                logger = logger,
             ),
         )
         assertEquals(OtevreniVysledek.NeocekavanaChyba("IllegalStateException"), r)

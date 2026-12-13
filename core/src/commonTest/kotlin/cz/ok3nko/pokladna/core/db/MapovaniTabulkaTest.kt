@@ -16,7 +16,14 @@ class MapovaniTabulkaTest {
     private val korupce = Mapovani.Odlozit(DuvodPoskozeni.SQLITE_CORRUPT)
 
     /** (jeIos, chranena) – všechny větve. */
-    private val varianty = listOf(false to null, false to false, false to true, true to null, true to false, true to true)
+    private val varianty = listOf(
+        false to null,
+        false to false,
+        false to true,
+        true to null,
+        true to false,
+        true to true,
+    )
 
     private fun m(t: Throwable, jeIos: Boolean, chranena: Boolean?) = mapuj(t, jeIos) { chranena }
 
@@ -26,7 +33,13 @@ class MapovaniTabulkaTest {
 
     /** Výsledek nezávislý na platformě (typované výjimky, korupce, FULL, BUSY …). */
     private fun vsude(t: () -> Throwable, ocekavano: Mapovani) {
-        for ((ios, ch) in varianty) assertEquals(ocekavano, m(t(), ios, ch), "${t()::class.simpleName} jeIos=$ios chranena=$ch")
+        for ((ios, ch) in varianty) {
+            assertEquals(
+                ocekavano,
+                m(t(), ios, ch),
+                "${t()::class.simpleName} jeIos=$ios chranena=$ch",
+            )
+        }
     }
 
     @Test
@@ -34,7 +47,9 @@ class MapovaniTabulkaTest {
         for (d in DuvodPoskozeni.entries) vsude({ PoskozenaDbException(d) }, Mapovani.Odlozit(d))
         vsude({ ZalozeniZakazanoException() }, Mapovani.ChybiPrazdny)
         vsude({ NovejsiSchemaException(3, 1) }, Mapovani.NovejsiSchema(3))
-        vsude({ NesouladProstrediException(EetEnvironment.PLAYGROUND) }, Mapovani.NesouladProstredi(EetEnvironment.PLAYGROUND))
+        vsude({
+            NesouladProstrediException(EetEnvironment.PLAYGROUND)
+        }, Mapovani.NesouladProstredi(EetEnvironment.PLAYGROUND))
         vsude({ NesouladRezimuException(RezimDb.PLNY) }, Mapovani.NesouladRezimu(RezimDb.PLNY))
         val n = listOf(NeshodaPragmy("foreign_keys", "1", "0"))
         vsude({ NeshodaPragmatException(n) }, Mapovani.NevhodnaPlatforma(n))
@@ -53,12 +68,24 @@ class MapovaniTabulkaTest {
         // IOERR_READ 266, IOERR_FSYNC 1034, IOERR_CORRUPTFS 8458 (I/O, nikdy poškození), CANTOPEN_NOTEMPDIR 270,
         // CANTOPEN_ISDIR 526, PERM 3, AUTH 23, READONLY_RECOVERY 264, READONLY_DBMOVED 1032
         for (k in listOf(10, 266, 1034, 8458, 14, 270, 526, 3, 23, 8, 264, 1032)) {
-            for ((ios, ch) in varianty) assertEquals(io(k and 0xFF, ios, ch), m(SqliteKodException(k), ios, ch), "kód $k jeIos=$ios ch=$ch")
+            for ((ios, ch) in varianty) {
+                assertEquals(
+                    io(k and 0xFF, ios, ch),
+                    m(SqliteKodException(k), ios, ch),
+                    "kód $k jeIos=$ios ch=$ch",
+                )
+            }
         }
         // FULL, BUSY (BUSY_RECOVERY 261, BUSY_SNAPSHOT 517), LOCKED (LOCKED_SHAREDCACHE 262), NOMEM, INTERRUPT, PROTOCOL
-        for (k in listOf(13, 5, 261, 517, 6, 262, 7, 9, 15)) vsude({ SqliteKodException(k) }, Mapovani.ChybaIo(k and 0xFF))
+        for (k in listOf(13, 5, 261, 517, 6, 262, 7, 9, 15)) {
+            vsude({ SqliteKodException(k) }, Mapovani.ChybaIo(k and 0xFF))
+        }
         // chyby programu: CONSTRAINT_UNIQUE 2067, CONSTRAINT_TRIGGER 1811, MISUSE, RANGE
-        for (k in listOf(19, 2067, 1811, 21, 25)) vsude({ SqliteKodException(k) }, Mapovani.NeocekavanaChyba("SqliteKodException"))
+        for (k in listOf(19, 2067, 1811, 21, 25)) {
+            vsude({
+                SqliteKodException(k)
+            }, Mapovani.NeocekavanaChyba("SqliteKodException"))
+        }
         // neznámý primární kód → ChybaIo(kód), nikdy poškození ani Chybi
         for (k in listOf(99, 200, 255, 0x1FF)) vsude({ SqliteKodException(k) }, Mapovani.ChybaIo(k and 0xFF))
         // ERROR (1) a jeho rozšířené kódy (ERROR_MISSING_COLLSEQ 257, ERROR_RETRY 513) jen jako poslední záloha
@@ -78,7 +105,10 @@ class MapovaniTabulkaTest {
         fun retezec(delka: Int, posledni: Throwable): Throwable =
             (1 until delka).fold(posledni) { pricina, _ -> IllegalStateException("obal", pricina) }
         assertEquals(korupce, m(retezec(16, SqliteKodException(11)), false, null))
-        assertEquals(Mapovani.NeocekavanaChyba("IllegalStateException"), m(retezec(17, SqliteKodException(11)), false, null))
+        assertEquals(
+            Mapovani.NeocekavanaChyba("IllegalStateException"),
+            m(retezec(17, SqliteKodException(11)), false, null),
+        )
         assertEquals(
             Mapovani.Odlozit(DuvodPoskozeni.HLAVICKA),
             m(retezec(16, PoskozenaDbException(DuvodPoskozeni.HLAVICKA)), true, null),
@@ -88,7 +118,9 @@ class MapovaniTabulkaTest {
     /** Typovaná výjimka hlouběji v řetězci má přednost před kódem výše (i před I/O na iOS). */
     @Test
     fun typovanaMaPrednost() {
-        vsude({ SqliteKodException(10, NesouladRezimuException(RezimDb.JEN_OVERENI)) }, Mapovani.NesouladRezimu(RezimDb.JEN_OVERENI))
+        vsude({
+            SqliteKodException(10, NesouladRezimuException(RezimDb.JEN_OVERENI))
+        }, Mapovani.NesouladRezimu(RezimDb.JEN_OVERENI))
         vsude({ SqliteKodException(14, ZalozeniZakazanoException()) }, Mapovani.ChybiPrazdny)
         vsude({ SqliteKodException(11, NovejsiSchemaException(5, 1)) }, Mapovani.NovejsiSchema(5))
         // kód 1 výše a konkrétní kód níž: rozhoduje konkrétní
@@ -112,7 +144,11 @@ class MapovaniTabulkaTest {
             assertEquals(Mapovani.MigraceSelhala(1, 2), m(MigraceException(1, 2, SqliteKodException(2067)), ios, ch), s)
             assertEquals(Mapovani.MigraceSelhala(1, 2), m(MigraceException(1, 2, RuntimeException("x")), ios, ch), s)
             // příčina obalená holou výjimkou bez kódu
-            assertEquals(Mapovani.ChybaIo(13), m(MigraceException(1, 2, holaPlatformniVyjimka(SqliteKodException(13))), ios, ch), s)
+            assertEquals(
+                Mapovani.ChybaIo(13),
+                m(MigraceException(1, 2, holaPlatformniVyjimka(SqliteKodException(13))), ios, ch),
+                s,
+            )
         }
     }
 
@@ -159,7 +195,14 @@ class MapovaniTabulkaTest {
             assertEquals(korupce, m(platformniSqliteVyjimka(26), ios, ch))
             assertEquals(Mapovani.ChybaIo(13), m(platformniSqliteVyjimka(13), ios, ch))
             assertEquals(Mapovani.ChybaIo(5), m(platformniSqliteVyjimka(5), ios, ch))
-            for (k in listOf(10, 14, 3, 8)) assertEquals(io(k, ios, ch), m(platformniSqliteVyjimka(k), ios, ch), "kód $k")
+            for (k in listOf(
+                10,
+                14,
+                3,
+                8,
+            )) {
+                assertEquals(io(k, ios, ch), m(platformniSqliteVyjimka(k), ios, ch), "kód $k")
+            }
             assertEquals(korupce, m(holaPlatformniVyjimka(platformniSqliteVyjimka(11)), ios, ch))
         }
     }
@@ -167,7 +210,16 @@ class MapovaniTabulkaTest {
     /** `jeTrvalaChybaCteni` jen CANTOPEN/READONLY (vč. rozšířených), ne IOERR, BUSY, CORRUPT. */
     @Test
     fun trvalaChybaCteni() {
-        for (k in listOf(14, 270, 8, 264, 520, 1032)) assertEquals(true, jeTrvalaChybaCteni(SqliteKodException(k)), "kód $k")
+        for (k in listOf(
+            14,
+            270,
+            8,
+            264,
+            520,
+            1032,
+        )) {
+            assertEquals(true, jeTrvalaChybaCteni(SqliteKodException(k)), "kód $k")
+        }
         for (k in listOf(10, 5, 11, 26, 13, 1)) assertEquals(false, jeTrvalaChybaCteni(SqliteKodException(k)), "kód $k")
         assertEquals(true, jeKorupce(IllegalStateException("x", SqliteKodException(779))))
         assertEquals(false, jeKorupce(SqliteKodException(8458)))

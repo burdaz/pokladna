@@ -11,25 +11,36 @@ import kotlin.test.assertIs
 class ZapisDbDoplnekTest {
     private val neshoda = listOf(NeshodaPragmy("recursive_triggers", "1", "0"))
 
-    private fun sZapisem(neshody: (Int) -> List<NeshodaPragmy>, blok: (ZapisDb, BranaDb, () -> Int, () -> Long) -> Unit) =
-        vAdresari { adresar ->
-            otevriDb(platforma.tovarna(adresar), parametry()).pouzij { d ->
-                var cteni = 0
-                var obnoveno = 0
-                val brana = BranaDb(Odkladani(platforma.uloziste(adresar).upravy, parametry().soubor, { 0 }))
-                val z = ZapisDb(d, pokladnaDb(d), { obnoveno++ }, brana, { neshody(cteni++) })
-                blok(z, brana, { obnoveno }) { d.dotazLong("SELECT count(*) FROM udalost")!! }
-            }
+    private fun sZapisem(
+        neshody: (Int) -> List<NeshodaPragmy>,
+        blok: (ZapisDb, BranaDb, () -> Int, () -> Long) -> Unit,
+    ) = vAdresari { adresar ->
+        otevriDb(platforma.tovarna(adresar), parametry()).pouzij { d ->
+            var cteni = 0
+            var obnoveno = 0
+            val brana = BranaDb(Odkladani(platforma.uloziste(adresar).upravy, parametry().soubor, { 0 }))
+            val z = ZapisDb(d, pokladnaDb(d), { obnoveno++ }, brana, { neshody(cteni++) })
+            blok(z, brana, { obnoveno }) { d.dotazLong("SELECT count(*) FROM udalost")!! }
         }
+    }
 
     /** op N6 2. kola: `obnovPragmy` nejvýš 1× za život instance – druhá neshoda (později) rovnou výjimka, nic se nezapíše. */
     @Test
-    fun obnovaJenJednou() = sZapisem({ i -> if (i == 0 || i == 2) neshoda else emptyList() }) { z, _, obnoveno, udalosti ->
+    fun obnovaJenJednou() = sZapisem({ i ->
+        if (i == 0 ||
+            i == 2
+        ) {
+            neshoda
+        } else {
+            emptyList()
+        }
+    }) { z, _, obnoveno, udalosti ->
         z.zapisovaTransakce { udalostQueries.zapsat(1, TypUdalosti.MIGRACE, null) } // čtení 0 (neshoda), 1 (ok)
         assertEquals(1, obnoveno())
         var bloku = 0
         val e = assertFailsWith<NeshodaPragmatZapisException> {
-            z.zapisovaTransakce { // čtení 2 (neshoda) → bez druhé obnovy
+            z.zapisovaTransakce {
+                // čtení 2 (neshoda) → bez druhé obnovy
                 bloku++
                 udalostQueries.zapsat(2, TypUdalosti.MIGRACE, null)
             }
@@ -58,7 +69,9 @@ class ZapisDbDoplnekTest {
             runCatching { z.zapisovaTransakce { throw SqliteKodException(KodSqlite.NOTADB) } }.exceptionOrNull(),
         )
         assertEquals(ZdraviDb.POSKOZENA, brana.zdravi.value)
-        assertFailsWith<DbZavrenaException> { z.zapisovaTransakce { udalostQueries.zapsat(1, TypUdalosti.MIGRACE, null) } }
+        assertFailsWith<DbZavrenaException> {
+            z.zapisovaTransakce { udalostQueries.zapsat(1, TypUdalosti.MIGRACE, null) }
+        }
         // I/O v bloku není poškození
     }
 

@@ -20,7 +20,10 @@ class MigraceDoplnekTest {
         otevriDb(platforma.tovarna(adresar), parametry()).pouzij { d ->
             assertEquals(0L, d.dotazLong("SELECT count(*) FROM sqlite_master WHERE name = 'test_v2'"))
             assertEquals(0L, d.dotazLong("SELECT count(*) FROM udalost WHERE typ = '${TypUdalosti.MIGRACE}'"))
-            assertEquals(null, d.dotazString("SELECT hodnota FROM nastaveni WHERE klic = '${ZalozeniDb.KONTROLA_PO_MIGRACI}'"))
+            assertEquals(
+                null,
+                d.dotazString("SELECT hodnota FROM nastaveni WHERE klic = '${ZalozeniDb.KONTROLA_PO_MIGRACI}'"),
+            )
         }
         assertTrue(pred.isNotEmpty())
     }
@@ -51,7 +54,9 @@ class MigraceDoplnekTest {
     fun chybaSqlVMigraciJeMigraceSelhala() = sCore { adresar ->
         pripravDb(adresar)
         val r = Otevirac(adresar).otevri(
-            haky = HakyOtevreni(verze = 2, migrace = { d, _, _ -> d.execute(null, "ALTER TABLE neexistuje ADD COLUMN x", 0) }),
+            haky = HakyOtevreni(verze = 2, migrace = { d, _, _ ->
+                d.execute(null, "ALTER TABLE neexistuje ADD COLUMN x", 0)
+            }),
         )
         assertEquals(OtevreniVysledek.MigraceSelhala(1, 2), r)
     }
@@ -71,18 +76,23 @@ class MigraceDoplnekTest {
         overNezmeneno(adresar, pred)
         // opakované otevření s opravenou migrací použije tentýž snímek (bz S3) a projde
         val c = Otevirac(adresar).ok(
-            haky = HakyOtevreni(verze = 2, migrace = { d, _, _ -> d.execute(null, "CREATE TABLE test_v2 (a INTEGER)", 0) }),
+            haky = HakyOtevreni(verze = 2, migrace = { d, _, _ ->
+                d.execute(null, "CREATE TABLE test_v2 (a INTEGER)", 0)
+            }),
         )
         assertEquals(2L, c.driver.userVersion())
         assertEquals(listOf(s.snimek(1, 1).nazev), platforma.vypis(adresar).filter { "pred-migraci" in it })
-        CteciDb(platforma.uloziste(adresar).otevriJenProCteni(s.snimek(1, 1))).use { assertEquals(1L, it.userVersion()) }
+        CteciDb(platforma.uloziste(adresar).otevriJenProCteni(s.snimek(1, 1))).use {
+            assertEquals(1L, it.userVersion())
+        }
     }
 
     /** Snímek se nemaže ani po úspěšné migraci a dalších otevřeních (retence v 2b: nic se nemaže). */
     @Test
     fun snimekZustava() = sCore { adresar ->
         pripravDb(adresar) { t -> t.trzba() }
-        val v2 = HakyOtevreni(verze = 2, migrace = { d, _, _ -> d.execute(null, "CREATE TABLE test_v2 (a INTEGER)", 0) })
+        val v2 =
+            HakyOtevreni(verze = 2, migrace = { d, _, _ -> d.execute(null, "CREATE TABLE test_v2 (a INTEGER)", 0) })
         val o = Otevirac(adresar)
         o.ok(haky = v2).zavri()
         val sn = platforma.cti(cesta(adresar, s.snimek(1, 1).nazev))
