@@ -83,8 +83,18 @@ internal fun snimekSchematu(d: SqlDriver): List<ObjektSchematu> = d.executeQuery
     0,
 ).value.filterNot { it.typ == "table" && it.nazev in platforma.frameworkoveTabulky }
 
-/** Řádky dotazu jako seznam řetězců (sloupce oddělené `|`, NULL = `∅`); [sloupcu] = počet sloupců. */
-internal fun SqlDriver.radky(sql: String, sloupcu: Int): List<String> = executeQuery(
+/**
+ * Řádky dotazu jako seznam řetězců (sloupce oddělené `|`, NULL = `∅`); [sloupcu] = počet sloupců.
+ * Pragmy nad schématem jen přes [pragma].
+ */
+internal fun SqlDriver.radky(sql: String, sloupcu: Int): List<String> {
+    require(!SCHEMATOVA_PRAGMA.containsMatchIn(sql)) { "pragma nad schématem jen přes pragma(): $sql" }
+    return radkyBezKontroly(sql, sloupcu)
+}
+
+private val SCHEMATOVA_PRAGMA = Regex("""^\s*PRAGMA\s+(table_|index_|foreign_key)""", RegexOption.IGNORE_CASE)
+
+private fun SqlDriver.radkyBezKontroly(sql: String, sloupcu: Int): List<String> = executeQuery(
     null,
     sql,
     { c ->
@@ -98,14 +108,16 @@ internal fun SqlDriver.radky(sql: String, sloupcu: Int): List<String> = executeQ
 /**
  * Výsledek `PRAGMA` jako [radky], ale **uvnitř transakce** – na spojení, které zapisuje (jako [PragmyDb]).
  * Pragmy nad schématem (`table_info`, `index_list`, `foreign_key_list`, `foreign_key_check` …)
- * na Androidu 12 (SQLite 3.32) neověřují `schema_version`: po DDL na primárním spojení (založení
- * v `onCreate`, migrace, DDL v testu) vrací na čtecím spojení poolu výsledek podle zastaralého
- * schématu – prázdný, dokud na tom spojení neproběhne běžný dotaz (`foreign_key_check` pak
- * falešně „v pořádku“). Ověřeno na AVD `Pokladna_API_31`; na API 35, JVM a iOS testy procházejí.
+ * vrací na Androidu 12 (SQLite 3.32) po DDL na primárním spojení (založení v `onCreate`, DDL
+ * v testu; stejně zřejmě i migrace) na čtecím spojení poolu výsledek podle zastaralého schématu,
+ * dokud na tom spojení neproběhne běžný dotaz: po založení prázdný (`foreign_key_check` falešně
+ * „v pořádku“), po `ALTER TABLE` by chyběly nové sloupce. V transakci i přes
+ * `SELECT … FROM pragma_table_info('t')` je výsledek správný. Ověřeno na AVD `Pokladna_API_31`;
+ * na API 35, JVM a iOS testy procházejí i bez toho.
  */
 internal fun SqlDriver.pragma(sql: String, sloupcu: Int): List<String> {
     require(sql.startsWith("PRAGMA ")) { "jen PRAGMA: $sql" }
-    return vTransakci(this) { radky(sql, sloupcu) }
+    return vTransakci(this) { radkyBezKontroly(sql, sloupcu) }
 }
 
 internal fun SqlDriver.userVersion(): Long = SpravaVerze.userVersion(this)
