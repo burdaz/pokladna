@@ -152,7 +152,7 @@ sealed interface OtevreniVysledek {
     data class Ok(val core: PokladnaCore, val upozorneni: List<UpozorneniPriOtevreni>) : OtevreniVysledek  // = core.upozorneni.value
     data object NedostupnaDoOdemceni : OtevreniVysledek
     data class Poskozena(val odlozenySoubor: String, val odlozeniDokonceno: Boolean) : OtevreniVysledek
-    data class ChybaIo(val kod: Int) : OtevreniVysledek                             // kód SQLite (kap. 4)
+    data class ChybaIo(val kod: Int, val cekaPriznak: Boolean = false) : OtevreniVysledek  // kód SQLite (kap. 4); cekaPriznak = čeká příznak ZJISTENO (kap. 15, PR 7)
     data class Chybi(val odlozene: List<String>, val prazdnySouborExistoval: Boolean) : OtevreniVysledek   // [D] op N7
     data class NovejsiSchema(val verze: Long) : OtevreniVysledek
     data class MigraceSelhala(val z: Long, val na: Long) : OtevreniVysledek
