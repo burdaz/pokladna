@@ -69,6 +69,18 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # Testy PreToolUse hooku bash-guard (docs/23, O15 A) systémovým /usr/bin/python3 (Xcode),
+      # stejně jako ostré nasazení; python3 v PATH runneru je jiný (Homebrew) a nepoužívá se.
+      # Jiná verze než 3.9 job neshodí: vypíše se varování a test proběhne (docs/14 kap. 5).
+      - name: Hook bash-guard – testy (systémový /usr/bin/python3)
+        run: |
+          verze=$(/usr/bin/python3 -I -S -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])')
+          echo "/usr/bin/python3 $verze ($(xcrun -f python3)), $(xcodebuild -version | tr '\n' ' ')"
+          case "$verze" in
+            3.9.*) ;;
+            *) echo "::warning title=bash-guard::/usr/bin/python3 je $verze, hook cílí na 3.9 (Xcode CLT) – test pokračuje" ;;
+          esac
+          tools/claude/hooks/test-bash-guard.sh
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
