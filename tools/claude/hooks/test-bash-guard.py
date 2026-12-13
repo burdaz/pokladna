@@ -64,7 +64,7 @@ def priprav(t):
         "tools/eet-verify/verify_template.py": "import sys\nprint(sys.argv)\n",
         "tmp/redos.sh": "gi" + "t " * 70000 + "\n",
         "tmp/redos2.sh": "gi" + "t " * 70000 + slovo + "\n",
-        "tools/git-hooks/pre-push": "#!/bin/sh\n# gi" + "t " + slovo + " -u origin\n",
+        "tools/git-hooks/pre-" + slovo: "#!/bin/sh\n# gi" + "t " + slovo + " -u origin\n",
         "tools/claude/hooks/test-bash-guard.sh": "#!/bin/sh\necho test\n",
         "tmp/nul.sh": "#!/bin/sh\n\0\ngi" + "t " + slovo + " origin feat/x\n",
     }
