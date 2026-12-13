@@ -261,7 +261,7 @@ posliSoapNa(url, telo, max):
         meta = (r.status.value, r.headers["X-Global-Transaction-Id"]?.take(128), verze)
         if r.status in 300..399 → throw Ukonceno(Telo("", meta))           // tělo se nečte (O-8), parser → REDIRECT
         if Content-Length > max && Content-Encoding chybí/identity → throw Ukonceno(PrilisVelke(meta))
-        b = r.bodyAsChannel().readRemaining(max + 1L).readByteArray()
+        b = r.bodyAsChannel().prectiNejvys(max + 1)   // readAvailable do pole; po naplnění už nečeká
         if b.size > max → throw Ukonceno(PrilisVelke(meta))
         dekóduj UTF-8 striktně (bez BOM) → Telo | NeplatneKodovani          // tělo dočteno do EOF, normální návrat
       }
@@ -269,6 +269,7 @@ posliSoapNa(url, telo, max):
 ```
 
 - **Chunked bez délky** pokrývá čtení s limitem `max + 1`. Kontrola `Content-Length` je jen zkratka.
+- **Čtení bez Ktor `readRemaining(max)`:** ten po dosažení limitu ještě volá `awaitContent()`, takže při tichu serveru bez zavření spojení by `PrilisVelke` přišlo až po mezní době nebo pojistce 30 s. Na Darwinu k tomu nestabilně vedl i souběh v getteru `readBuffer` (nestabilní `DarwinDratTest.velkeTeloATichoSkonciRychle`; pod zátěží CPU 13/3000 zaseknutí, po opravě 0/3000). `prectiNejvys` čte `readAvailable` do pole `max + 1` B a po jeho naplnění skončí (test `nadLimitemATichoVratiPrilisVelkeHned`).
 - **Komprese:** limit se počítá z dekomprimovaných bajtů, gzip bomba skončí na 64 KiB + 1 (O10).
 - **UTF-8:** `decodeToString(throwOnInvalidSequence = true)`. Neplatná sekvence, osamocený surrogát (`ED A0 80`) i overlong (`C0 AF`) vedou na `NeplatneKodovani`.
 - **Darwin:** `Channel.UNLIMITED` (F17). Do zrušení tasku může být v paměti víc než 64 KiB. Shora to omezuje rychlost sítě × čas do zrušení a pojistka 30 s.
