@@ -199,7 +199,7 @@ sealed interface OtevreniVysledek {
     data class Ok(val core: PokladnaCore, val upozorneni: List<UpozorneniPriOtevreni>) : OtevreniVysledek
     data object NedostupnaDoOdemceni : OtevreniVysledek          // N-1: nic se nezakládá ani nepřejmenovává
     data class Poskozena(val odlozenySoubor: String, val odlozeniDokonceno: Boolean) : OtevreniVysledek   // jen SQLITE_CORRUPT/NOTADB, quick_check, příznak
-    data class ChybaIo(val kod: Int) : OtevreniVysledek          // ostatní I/O: nic neměnit, zkusit později
+    data class ChybaIo(val kod: Int, val cekaPriznak: Boolean = false) : OtevreniVysledek   // ostatní I/O: nic neměnit, zkusit později; cekaPriznak = čeká příznak ZJISTENO bez provedené/potvrzené kontroly (22 kap. 15)
     data class Chybi(val odlozene: List<String>, val prazdnySouborExistoval: Boolean) : OtevreniVysledek   // soubor prokazatelně neexistuje (nebo je prázdný)
     data class NovejsiSchema(val verze: Long) : OtevreniVysledek
     data class MigraceSelhala(val z: Long, val na: Long) : OtevreniVysledek   // chyba SQL v migraci; rollback, snímek zůstává

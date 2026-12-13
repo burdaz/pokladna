@@ -920,6 +920,7 @@ iOS ochranu dat simulátor neumí. Pokrývají ji fake a S-test na zařízení s
 | PR 5 | `BranaDb` počítá rozběhnuté operace **včetně čtení** (Flow dotazů) a `zavri()` na ně počká, nejen na zápisy | `op` N3 2. kola |
 | PR 5 | počítadlo operací v `BranaDb` kryje i dobu `hlasPoskozeni` (zápis příznaku `ZJISTENO` bez zámku × odložení pod zámkem) | `bz` 6 (review kódu 2b) |
 | PR 5/7 | u trvalého `PoskozeniNepotvrzeno(true)` nabídnout v UI odložení DB (výslovné rozhodnutí obsluhy, audit) | `ke` [Q1 A] (review kódu 2b) |
+| PR 7 | při `ChybaIo(cekaPriznak = true)` (čeká příznak `ZJISTENO`, kontrola neproběhla nebo se nepotvrdila – např. trvalé `READONLY_ROLLBACK` u horkého žurnálu, `READONLY_RECOVERY`, `CANTLOCK`) nabídnout **výslovné odložení obsluhou s auditem**; žádné automatické odložení | `op` nový 1 (ověření oprav 2b) |
 | PR 7 / `shared` | trvalý kritický stav „evidence neběží“ při každém výsledku ≠ `Ok` v PRODUKCI, notifikace nezávislá na otevřené DB | `ke` S6 |
 | PR 7 | `dataExtractionRules` (`cloud-backup` i `device-transfer`, vše vyloučit); **brána: žádná produkční DB na zařízení před PR 7** | `bz` S6 |
 | PR 7 | iOS: ochrana `CompleteUntilFirstUserAuthentication` a `isExcludedFromBackup` pro celý adresář a všechny názvy z `NazevSouboru`; S-test třídy ochrany | `bz` S6, `op` N8 |
