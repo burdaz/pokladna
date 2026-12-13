@@ -91,6 +91,22 @@ sealed interface UpozorneniPriOtevreni {
      */
     data class PoskozeniNepotvrzeno(val opakovane: Boolean) : UpozorneniPriOtevreni
 
+    /**
+     * TRVALÉ (z posledního běhu kroku 7, docs/24 kap. 2.1): trezor nedostupný, detekce neúplná. [dlouhodobe] =
+     * [K5 A] chyba trvá > 72 h (kritické upozornění); [blokuje] = navíc evidence neprázdná a kód není známý
+     * přechodný → prodej stojí, odesílání a doslání běží.
+     */
+    data class TrezorNedostupny(val kod: Int, val dlouhodobe: Boolean = false, val blokuje: Boolean = false) :
+        UpozorneniPriOtevreni
+
+    /**
+     * TRVALÉ: značka instalace není zapsaná (docs/24 kap. 7.1). [blokuje] = `true` u ř. 7/8 (první konfigurace
+     * pokladny stojí), po vyřešení rozhodnutí a po potlačení (prodej stojí) a [K5 A] po > 72 h; `false` u ř. 9
+     * (jen opakovat). Zápis se zkouší při každém `otevri`.
+     */
+    data class ZnackaNezapsana(val blokuje: Boolean) : UpozorneniPriOtevreni
+
     val trvale: Boolean
-        get() = this is NedokoncenaQr || this is OdlozeneDb || (this is PoskozeniNepotvrzeno && opakovane)
+        get() = this is NedokoncenaQr || this is OdlozeneDb || (this is PoskozeniNepotvrzeno && opakovane) ||
+            this is TrezorNedostupny || this is ZnackaNezapsana
 }

@@ -10,7 +10,7 @@ Stav 12. 12. 2026. **Rejstřík, ne zdroj pravdy.** Každý bod odkazuje na kapi
 - `eic_popl` `CZ[0-9]{8,10}`, má odpovídat CN certifikátu (jinak varování 1) → `01` kap. 3
 - `id_jednotky` `[1-9][0-9]{0,8}` (číslo EJ z DIS+); méně než 2 cifry nebo poslední cifra mimo 1–4 → varování 6 → `01` kap. 3, kap. 5.1
 - `id_pokl` `[0-9a-zA-Z.,:;/#\-_ ]{1,20}`, unikátní v EJ a čase (dva telefony nesmí sdílet) → `01` kap. 3, `03` kap. 1.3
-- `porad_cis` `[0-9a-zA-Z.,:;/#\-_ ]{1,25}`, logická řada prokazatelná správci daně, storno má vlastní číslo → `01` kap. 3, `03` kap. 1.3
+- `porad_cis` `[0-9a-zA-Z.,:;/#\-_ ]{1,25}`, logická řada prokazatelná správci daně, storno má vlastní číslo → `01` kap. 3, `03` kap. 1.3. Klon DB, restart řady, nová DB vedle odložené → jen nové Z (nikdy posun řady), prodej stojí do rozhodnutí, fronta EET běží → `16` kap. 6.6.1, `24`
 
 ## 2. Transport a odpověď
 - HTTPS **TLS 1.2+** bez klientského certifikátu; ověřit certifikát serveru (řetězec + hostname); **nepinovat** leaf ani SPKI → `01` kap. 2, `02` kap. 1.2

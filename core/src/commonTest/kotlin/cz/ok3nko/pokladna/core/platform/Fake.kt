@@ -13,20 +13,112 @@ internal class FakeHodiny(var cas: Long = 1_800_000_000L) : Hodiny {
     }
 }
 
-/** Programovatelný trezor (docs/22 kap. 11): vrací nastavené hodnoty, počítá čtení i zápisy. */
-internal class FakeTrezor(var znacka: Trezor<String> = Trezor.Chybi, var zapisUspeje: Boolean = true) :
-    ZarizeniTrezor {
-    var cteni = 0
+/**
+ * Programovatelný trezor (docs/22 kap. 11, docs/24 kap. 10): vrací nastavené hodnoty, počítá čtení
+ * i zápisy a plní smlouvu [ZarizeniTrezor] (`FakeTrezorKontraktTest`).
+ *
+ * - [znacka] = značka pro prostředí bez vlastního zápisu; nastavení zahodí zapsané značky;
+ * - [hazet] = názvy metod (i `podporujeStavRady`), které vyhodí výjimku se zprávou obsahující [TAJEMSTVI]
+ *   (test logů);
+ * - smlouva bz 6: zápis značky jen s UUID, alias mimo vzor `eet-<prostředí>-<16 hex>` = `Nalezeno(false)`.
+ */
+internal class FakeTrezor(
+    znacka: Trezor<String> = Trezor.Chybi,
+    var zapisUspeje: Boolean = true,
+    var podpora: Boolean = true,
+) : ZarizeniTrezor {
+    var znacka: Trezor<String> = znacka
+        set(v) {
+            field = v
+            zapsane.clear()
+        }
+    private val zapsane = mutableMapOf<EetEnvironment, Trezor<String>>()
+
+    /** Stavy řady podle prostředí v pořadí prvního zápisu. */
+    val stavy = mutableMapOf<EetEnvironment, MutableList<StavRady>>()
+
+    /** Přepíše výsledek [stavyRady] (např. `Nedostupny`). */
+    var stavyVysledek: Trezor<List<StavRady>>? = null
+
+    /** Alias → výsledek [existujeAlias]; neznámý alias = `Nalezeno(false)`. */
+    val aliasy = mutableMapOf<String, Trezor<Boolean>>()
+    var hazet: Set<String> = emptySet()
+    override var prechodneKody: Set<Int> = emptySet()
+
+    var cteniZnacky = 0
+    var zapisyZnacky = 0
+    var cteniStavu = 0
+    var zapisyStavu = 0
+    var dotazyAlias = 0
     val zapisy = mutableListOf<Pair<EetEnvironment, String>>()
 
+    /** Před vrácením značky (souběh mezi detekcí a potvrzením). */
+    var priCteniZnacky: (() -> Unit)? = null
+
+    /** Při zápisu značky (pořadí audit → trezor). */
+    var priZapisuZnacky: (() -> Unit)? = null
+
+    private fun hod(metoda: String) {
+        if (metoda in hazet) throw IllegalStateException("Trezor $metoda: $TAJEMSTVI")
+    }
+
     override fun znackaInstalace(prostredi: EetEnvironment): Trezor<String> {
-        cteni++
+        cteniZnacky++
+        priCteniZnacky?.invoke()
+        hod("znackaInstalace")
+        zapsane[prostredi]?.let { return it }
         return znacka
     }
 
     override fun ulozZnackuInstalace(prostredi: EetEnvironment, uuid: String): Boolean {
+        zapisyZnacky++
         zapisy += prostredi to uuid
-        if (zapisUspeje) znacka = Trezor.Nalezeno(uuid)
+        priZapisuZnacky?.invoke()
+        hod("ulozZnackuInstalace")
+        if (!UUID.matches(uuid)) return false
+        if (zapisUspeje) zapsane[prostredi] = Trezor.Nalezeno(uuid)
         return zapisUspeje
+    }
+
+    override val podporujeStavRady: Boolean
+        get() {
+            hod("podporujeStavRady")
+            return podpora
+        }
+
+    override fun stavyRady(prostredi: EetEnvironment): Trezor<List<StavRady>> {
+        cteniStavu++
+        hod("stavyRady")
+        if (!podpora) return Trezor.Nalezeno(emptyList())
+        stavyVysledek?.let { return it }
+        return Trezor.Nalezeno(stavy[prostredi].orEmpty().toList())
+    }
+
+    override fun ulozStavRady(prostredi: EetEnvironment, stav: StavRady): Boolean {
+        zapisyStavu++
+        hod("ulozStavRady")
+        if (!podpora) return false
+        val l = stavy.getOrPut(prostredi) { mutableListOf() }
+        val i = l.indexOfFirst { it.rok == stav.rok && it.z == stav.z }
+        if (i >= 0) {
+            if (stav.posledni > l[i].posledni) l[i] = stav // nikdy nesníží, pořadí prvního zápisu zůstane
+        } else {
+            l += stav
+            while (l.size > ZarizeniTrezor.MAX_STAVU_RADY) l.removeAt(0) // odpadne nejdříve založená
+        }
+        return true
+    }
+
+    override fun existujeAlias(alias: String, instalace: String): Trezor<Boolean> {
+        dotazyAlias++
+        hod("existujeAlias")
+        if (!ALIAS.matches(alias)) return Trezor.Nalezeno(false)
+        return aliasy[alias] ?: Trezor.Nalezeno(false)
+    }
+
+    companion object {
+        const val TAJEMSTVI = "/tajna/cesta"
+        private val UUID = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+        private val ALIAS = Regex("^eet-(?:pg|prod)-[0-9a-f]{16}$")
     }
 }

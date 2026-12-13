@@ -45,9 +45,20 @@ internal class Otevirac(
     /** Obal čtení jen pro čtení (porucha kontroly po příznaku). */
     var cteni: ((NazevSouboru) -> CteciSpojeni) -> (NazevSouboru) -> CteciSpojeni = { it },
 ) {
+    /** Počet zpevněných otevření odložených DB (docs/24 kap. 5.3; `otevri` je nesmí otevřít). */
+    var neduveryhodnych = 0
+
+    /** Obal zpevněného čtení (porucha, souběh). */
+    var neduveryhodne: ((NazevSouboru.Odlozeny, Boolean, Long) -> CteciSpojeni) -> (NazevSouboru.Odlozeny, Boolean, Long) -> CteciSpojeni =
+        { it }
+
     fun uloziste(): UlozisteDb {
         val u = platforma.uloziste(adresar, upravy)
-        return UlozisteDbImpl(u.klic, tovarna(u.tovarna), u.upravy, cteni(u::otevriJenProCteni), u.jeIos)
+        val zpevnene = neduveryhodne(u::otevriNeduveryhodnou)
+        return UlozisteDbImpl(u.klic, tovarna(u.tovarna), u.upravy, cteni(u::otevriJenProCteni), u.jeIos) { n, i, r ->
+            neduveryhodnych++
+            zpevnene(n, i, r)
+        }
     }
 
     suspend fun otevri(

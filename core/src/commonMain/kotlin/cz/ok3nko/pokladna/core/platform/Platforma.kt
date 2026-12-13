@@ -2,8 +2,7 @@ package cz.ok3nko.pokladna.core.platform
 
 import cz.ok3nko.eet.api.EetEnvironment
 
-// Platformní rozhraní, která implementuje `shared` (docs/16 kap. 3.4, docs/22 kap. 2.2).
-// Zatím jen v rozsahu kroku 1a otevření; stav řady a aliasy přidá PR 2c (aditivně).
+// Platformní rozhraní, která implementuje `shared` (docs/16 kap. 3.4, docs/22 kap. 2.2, docs/24 kap. 2.2).
 
 /** Hodiny: [ted] = epoch sekundy (čas tržeb, auditu), [monotonicMs] = monotónní milisekundy (měření). */
 interface Hodiny {
@@ -26,17 +25,59 @@ sealed interface Trezor<out T> {
     data class Nedostupny(val kod: Int) : Trezor<Nothing>
 }
 
+/** Kód [Trezor.Nedostupny] pro výjimku z trezoru (obal v `core`, docs/24 kap. 2.2); jen `simpleName` do logu. */
+const val KOD_VYJIMKA_TREZORU: Int = Int.MIN_VALUE
+
 /**
- * Značka instalace pro prostředí (docs/16 kap. 6.6.1, docs/22 kap. 2.2). Smlouva pro PR 7:
- * - [znackaInstalace] při více aliasech vrátí nejnovější, nebo [Trezor.Chybi]; **nikdy výjimku**;
- *   iOS před prvním odemčením [Trezor.Nedostupny] s kódem [ERR_SEC_INTERACTION_NOT_ALLOWED];
- * - [ulozZnackuInstalace] **nahradí** předchozí značku prostředí (Android: založí
- *   `eet-instalace-{prostredi}-{uuid}`, ostatní `eet-instalace-{prostredi}-*` smaže); `false` = nezapsáno.
+ * Stav číselné řady v trezoru: (rok, Z, poslední přidělené pořadí) – **jen PRODUKCE** (Z 1–9,
+ * docs/24 kap. 2.2, op N2). Hodnoty nejsou citlivé (jsou i v čísle účtenky).
+ */
+data class StavRady(val rok: Int, val z: Int, val posledni: Long) {
+    init {
+        require(rok in 2026..2099 && z in 1..9 && posledni in 1..9_999_999) { "Neplatný stav řady" }
+    }
+}
+
+/**
+ * Trezor zařízení (Keystore/Keychain, ThisDeviceOnly; docs/16 kap. 6.6.1, docs/22 kap. 2.2, docs/24 kap. 2.2).
  *
- * PR 2b čte jen [znackaInstalace] (krok 1a: dostupnost). Zápis značky a stav řady (`stavyRady`,
- * `ulozStavRady`, `existujeAlias`, docs/22 kap. 2.2 [Q5 A]) přidá PR 2c s detekcí klonu.
+ * Smlouva pro PR 7 (**podmínka merge: kontraktní test `ZarizeniTrezorKontrakt` na zařízení**):
+ * - **žádná metoda nehází výjimku**; `core` přesto každé volání obalí (výjimka → [Trezor.Nedostupny]
+ *   s [KOD_VYJIMKA_TREZORU], u zápisu `false`);
+ * - [znackaInstalace] při více aliasech vrátí nejnovější, nebo [Trezor.Chybi]; iOS před prvním odemčením
+ *   [Trezor.Nedostupny] s kódem [ERR_SEC_INTERACTION_NOT_ALLOWED];
+ * - [ulozZnackuInstalace] **nahradí** předchozí značku prostředí (Android: založí
+ *   `eet-instalace-{prostredi}-{uuid}`, ostatní `eet-instalace-{prostredi}-*` smaže); `false` = nezapsáno;
+ * - [stavyRady] vrací **všechny** uložené položky (nejvýš [MAX_STAVU_RADY]); neplatná uložená položka →
+ *   [Trezor.Nedostupny]; bez podpory ([podporujeStavRady] = `false`) `Nalezeno(∅)`;
+ * - [ulozStavRady] serializovaný read-modify-write: přidá nebo zvýší `(rok, Z)`, **nikdy nesníží**; nic
+ *   se nemaže podle roku, jen strop [MAX_STAVU_RADY] podle pořadí **prvního zápisu** (odpadne nejdříve
+ *   založená položka). Bez podpory `false` bez účinku. Volá ji jen PR 5 a jen v PRODUKCI; detekce
+ *   (krok 7) **nikdy**;
+ * - [existujeAlias] bez načtení klíče (Android `containsAlias`, iOS `SecItemCopyMatching` bez
+ *   `kSecReturnData`); iOS `true` jen s aktuální [instalace] v `kSecAttrGeneric` položky certifikátu
+ *   (K2 A, chrání jen před přeinstalací), Android [instalace] nepoužije;
+ * - [prechodneKody] = známé přechodné kódy [Trezor.Nedostupny] (Android `isTransientFailure`, iOS …; K5 A,
+ *   dodá PR 7): trvalá nedostupnost s takovým kódem jen varuje, jinak po > 72 h zastaví prodej.
+ *
+ * Úložiště (PR 7): iOS `AfterFirstUnlockThisDeviceOnly`, `Synchronizable = false`, bez sdílené access
+ * group, `kSecAttrService` podle prostředí; Android bez autentizace uživatele a bez StrongBox, stav řady
+ * v souboru mimo DB (K6 A).
  */
 interface ZarizeniTrezor {
     fun znackaInstalace(prostredi: EetEnvironment): Trezor<String>
     fun ulozZnackuInstalace(prostredi: EetEnvironment, uuid: String): Boolean
+    val podporujeStavRady: Boolean
+    fun stavyRady(prostredi: EetEnvironment): Trezor<List<StavRady>>
+    fun ulozStavRady(prostredi: EetEnvironment, stav: StavRady): Boolean
+
+    /** `Nalezeno(true/false)` | `Nedostupny(kod)`; bez načtení klíče. */
+    fun existujeAlias(alias: String, instalace: String): Trezor<Boolean>
+
+    val prechodneKody: Set<Int> get() = emptySet()
+
+    companion object {
+        /** Strop počtu stavů řady v trezoru (3 roky × 9 Z; docs/24 kap. 2.2). */
+        const val MAX_STAVU_RADY = 27
+    }
 }

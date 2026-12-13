@@ -18,6 +18,19 @@ abstract class UlozisteDb internal constructor() {
     internal val soubory: SouboryDb get() = tovarna.soubory
     internal abstract val upravy: UpravySouboruDb
     internal abstract fun otevriJenProCteni(n: NazevSouboru): CteciSpojeni
+
+    /**
+     * Zpevněné spojení pro **nedůvěryhodný** odložený soubor (docs/24 kap. 5.3): jen pro čtení, bez
+     * následování odkazu (iOS, JVM), `trusted_schema=OFF` (ověřeno zpětným čtením), `cell_size_check=ON`,
+     * `mmap_size=0`, iOS navíc `DEFENSIVE`; [immutable] = URI `immutable=1` (iOS, JVM; jen bez rámců WAL
+     * a bez žurnálu – rozhodne volající). Dotazy po [rozpocetMs] od otevření skončí
+     * [cz.ok3nko.pokladna.core.db.CasovyLimitCteniException]. Volá jen `CteniZarizeni` (kontrola SQL).
+     */
+    internal abstract fun otevriNeduveryhodnou(
+        n: NazevSouboru.Odlozeny,
+        immutable: Boolean,
+        rozpocetMs: Long,
+    ): CteciSpojeni
     internal abstract val jeIos: Boolean
 
     override fun toString(): String = "UlozisteDb"
@@ -29,6 +42,10 @@ internal class UlozisteDbImpl(
     override val upravy: UpravySouboruDb,
     private val cteni: (NazevSouboru) -> CteciSpojeni,
     override val jeIos: Boolean,
+    private val neduveryhodne: (NazevSouboru.Odlozeny, Boolean, Long) -> CteciSpojeni,
 ) : UlozisteDb() {
     override fun otevriJenProCteni(n: NazevSouboru): CteciSpojeni = cteni(n)
+
+    override fun otevriNeduveryhodnou(n: NazevSouboru.Odlozeny, immutable: Boolean, rozpocetMs: Long): CteciSpojeni =
+        neduveryhodne(n, immutable, rozpocetMs)
 }
