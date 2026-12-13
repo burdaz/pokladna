@@ -108,8 +108,14 @@ internal class SouborDb(val prostredi: EetEnvironment) {
  * [Smazatelny] (příznak, jeho `.tmp` a `.tmp` snímku) – typově, žádný jiný soubor (bz pož. 2).
  * Konstruktory jsou soukromé, tovární funkce `zeSouboruDb` volá **jen [SouborDb]** (bz 3); u
  * [Smazatelny] navíc běhová kontrola tvaru názvu kotveným regexem. `toString` = název (ne cesta).
+ * Každý název musí mít tvar [TVAR] bez `..` (bz, ověření oprav 2b): žádné `/` ani odkaz mimo adresář DB
+ * (např. `Odlozeny.zeSouboruDb("../x")` by přes `presun` vyvedl DB mimo adresář).
  */
 internal sealed class NazevSouboru(val nazev: String) {
+    init {
+        require(TVAR.matches(nazev) && ".." !in nazev) { "Neplatný název souboru DB" }
+    }
+
     override fun toString(): String = nazev
 
     class Db private constructor(nazev: String) : NazevSouboru(nazev) {
@@ -165,5 +171,9 @@ internal sealed class NazevSouboru(val nazev: String) {
             val SNIMEK_TMP =
                 Regex("""^pokladna-(?:playground|produkce)\.db\.pred-migraci-v\d{1,19}(?:-\d{1,4})?\.tmp$""")
         }
+    }
+
+    private companion object {
+        val TVAR = Regex("""^pokladna-(?:playground|produkce)\.[A-Za-z0-9.\-]+$""")
     }
 }

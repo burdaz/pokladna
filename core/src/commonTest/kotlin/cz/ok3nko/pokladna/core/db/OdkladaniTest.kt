@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.core.db
 
+import cz.ok3nko.eet.api.EetEnvironment
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -167,6 +168,34 @@ class OdkladaniTest {
     }
 
     /** Výpis odložených: kotvený regex, jen toto prostředí, i osiřelý T-wal. */
+    /** Bz (ověření oprav 2b): každý typovaný název má tvar `pokladna-<p>.…` bez `/` a bez `..`. */
+    @Test
+    fun nazevSouboruJenVAdresariDb() {
+        val spatne = listOf(
+            "../x",
+            "pokladna-playground.db/../x",
+            "pokladna-playground..db",
+            "pokladna-playground.db.poskozena-1/x",
+            "pokladna-jine.db",
+            "x/pokladna-playground.db",
+            "pokladna-playground.",
+            "pokladna-playground.db ",
+            "",
+        )
+        for (n in spatne) {
+            assertFailsWith<IllegalArgumentException>(n) { NazevSouboru.Odlozeny.zeSouboruDb(n, 1, 1) }
+            assertFailsWith<IllegalArgumentException>(n) { NazevSouboru.Db.zeSouboruDb(n) }
+            assertFailsWith<IllegalArgumentException>(n) { NazevSouboru.Pomocny.zeSouboruDb(n) }
+            assertFailsWith<IllegalArgumentException>(n) { NazevSouboru.Snimek.zeSouboruDb(n, 1, 1) }
+        }
+        // všechny názvy ze SouborDb tvar splňují
+        for (sd in listOf(s, SouborDb(EetEnvironment.PRODUKCE))) {
+            val vse = sd.sPomocnymi(sd.db) + sd.sPomocnymi(sd.odlozeny(SouborDb.MAX_CAS, SouborDb.MAX_N)) +
+                sd.snimek(Long.MAX_VALUE, SouborDb.MAX_N) + sd.snimekTmp(1, 2) + sd.priznak + sd.priznakTmp
+            assertEquals(12, vse.size)
+        }
+    }
+
     @Test
     fun vypisOdlozenych() {
         val v = listOf(
