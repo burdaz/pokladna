@@ -1,6 +1,6 @@
 # 23 – Návrh: PreToolUse hook `bash-guard` pro push a zápisové `gh` (`chore/pretool-hook`)
 
-**Verze 2, 13. 12. 2026 – NÁVRH po review oponenta a bezpecaka (1 kolo), prototyp 248/248; čeká na schválení autorem.** Hook se neaktivuje (kap. 8).
+**Verze 2.1, 13. 12. 2026 – SCHVÁLENO autorem 13. 12. 2026** (rozhodnutí v kap. 9: O0–O17 podle doporučení). Prototyp doplněn o O12 a opravy F1/F2; testy viz kap. 7. Hook se v této větvi neaktivuje – aktivace je ruční krok autora po merge (kap. 8).
 
 Původ: odložený nález `bezpecak` k PR #16. Textová pravidla v `.claude/settings.json` nezachytí `sh -c '…'`, `bash -lc`, `/usr/bin/git push`, `env git push`, `git -C . push`, `git -c x=y push`, `xargs`, `eval`, `$(…)`, skripty ani aliasy (`14`, kap. 1, „Známé omezení“).
 
@@ -11,7 +11,7 @@ Fakta o hoocích: rešerše `badatel` (12. 12. 2026, Claude Code 2.1.346), dokum
 | Soubor | Obsah |
 |---|---|
 | `tools/claude/hooks/bash-guard.py` | hook (~1450 ř. vč. tabulek), jen stdlib, Python 3.9 |
-| `tools/claude/hooks/bash-guard-cases.tsv` | 248 případů `id⇥kontext⇥očekáváno⇥příkaz` |
+| `tools/claude/hooks/bash-guard-cases.tsv` | případy `id⇥kontext⇥očekáváno⇥příkaz` (počet v kap. 7) |
 | `tools/claude/hooks/test-bash-guard.py` + `.sh` | runner (kap. 7), spouští `/usr/bin/python3 -I -S` |
 
 ---
@@ -129,7 +129,7 @@ Rozhoduje O1.
 | 4 | W | chybí `CLAUDE_PROJECT_DIR` nebo `cwd`; nebo ≠ MAIN (worktree, podadresář MAIN, linked worktree mimo MAIN); nebo `MAIN/.git/HEAD` ≠ `ref: refs/heads/main` (`na_main`) | řídicí session pushuje z kořene MAIN na `main` jakoukoli lokální větev; po EnterWorktree nejdřív `cd` do kořene |
 | 5 | R | jinak | řídicí session |
 
-Kontrola HEAD chrání proti omylu (MAIN přepnutá na jinou větev = jiný skript i pre-push). Proti záměru ne: skript z jiné větve může kontrolu vynechat (O1, O12).
+Kontrola HEAD chrání proti omylu (MAIN přepnutá na jinou větev = jiný skript i pre-push). Proti záměru ne: skript z jiné větve může kontrolu vynechat. Proto třída M (O12): přepnutí nebo změna stromu hlavní kopie je v řídicí session `ask`, jinde `deny`.
 
 ### 3.2 Třídy příkazu
 
@@ -140,6 +140,7 @@ Kontrola HEAD chrání proti omylu (MAIN přepnutá na jinou větev = jiný skri
 | P1 | kanonický push: celý příkaz `git push [-u\|--set-upstream] origin <větev>`, mezi tokeny jen mezera/tab, okrajové bílé znaky povoleny; větev `(feat\|fix\|docs\|chore\|refactor\|test)/[A-Za-z0-9._/-]+`, bez `..`, `//`, komponenty začínající `.`, nekončí `/`, `.`, `.lock` (`kanonicky_push`) | 2 |
 | W1 | kanonický zápis PR/issue (4.6) | 2 |
 | U | nejasné: spouštěč zabral, nic se neprokázalo | 3 |
+| M | změna větve nebo stromu hlavní kopie: `git switch\|checkout\|reset\|restore\|pull\|merge\|rebase\|apply\|am\|cherry-pick\|revert`, `git stash pop\|apply`, když pracovní strom příkazu (`cwd` po `cd`, `-C`) je hlavní kopie, ne linked worktree; `--git-dir`/`--work-tree` nebo neznámý adresář = hlavní kopie (`git_v_hlavni_kopii`, O12) | 3 |
 | K2 | push nebo W1 v nekanonickém tvaru | 4 |
 | GX | `gh` mimo allowlist, `gh api` se zápisem, W1 se zakázanou volbou nebo tělem | 5 |
 | H | obcházení hooků gitu, zápis rizikových klíčů gitu | 6 |
@@ -153,6 +154,7 @@ Kontrola HEAD chrání proti omylu (MAIN přepnutá na jinou větev = jiný skri
 | P1, W1 | **ask** | deny | deny | deny | – |
 | GA | ask | ask | ask | deny | – |
 | U | ask (varování) | deny | deny | deny | – |
+| M | ask | deny | deny | deny | – |
 | K2, GX, H, S | deny | deny | deny | deny | – |
 
 `–` = exit 0 bez výstupu. Skládání (`rozhodni`): každý nález se nejdřív převede podle kontextu, vybere se nejpřísnější (deny > ask), při shodě vyšší priorita třídy; z něj je důvod.
@@ -432,9 +434,15 @@ Nové případy patří do `.tsv`, ne do runneru. Spouštění v CI rozhoduje O1
 | 10 | Měřit podíl U (kolik promptů „nerozebral“) první dva týdny; při návyku na ask zpřísnit (O3) | autor |
 | 11 | Dokumentace (`dokumentarista`): `14` kap. 1 „Známé omezení“ odkaz na `23` a konfigurace jako osobní nastavení (vzor 1b); `CLAUDE.md` sekce Git jedna věta („PreToolUse hook `tools/claude/hooks/bash-guard.py` pustí na `ask` jen kanonický push a PR z řídicí session v kořeni hlavní kopie na `main`, ostatní tvary zamítne; `docs/23`“); `CLAUDE.md` sekce **Příkazy**: výjimka Python mimo `.venv` (hook a jeho testy `/usr/bin/python3 -I -S`) a příkaz testů; `15` Model řízení (teammates mimo proces = R); `11` výjimka Pythonu; `12` odškrtnout | dokumentarista |
 
+**Přesný diff aktivace (krok 5):** řídicí session ho připraví proti aktuálnímu `~/.claude/settings.json` (přidá klíč `hooks` z kap. 6 s absolutní cestou ke skriptu v hlavní kopii) a autor ho odsouhlasí až po merge. Osobní nastavení se do repa necommituje.
+
 ---
 
-## 9. Otázky pro autora
+## 9. Otázky pro autora a rozhodnutí
+
+**Rozhodnutí autora 13. 12. 2026** (dialogem v řídicí session): **O0 A, O1 A, O2–O10 A, O11 A, O12 A, O13 A, O14 A, O15 A, O16 A, O17 A** – vše podle doporučení; postup: opravit F1/F2 a nálezy review kódu, cílené ověření `bezpecak`, pak PR (jen dokument + neaktivní prototyp). O13 (`.claude/settings.json`), O14 (pre-push), O11 (fine-grained token) a O15 (CI) jsou **samostatné úkoly po aktivaci**, ne v této větvi. O12 je implementováno v prototypu (třída M).
+
+Původní znění otázek (pro dohledání):
 
 **O0 – Jakým přístupem má hook detekovat push a zápisy na GitHub?**
 - A: Plná varianta podle prototypu (~1450 ř. vč. tabulek, 248 testů, rekurzivní rozbor). Už hotová a zelená, málo falešných zamítnutí; údržba jen přes testy. (Recommended)
