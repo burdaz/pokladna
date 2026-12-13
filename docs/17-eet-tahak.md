@@ -42,7 +42,7 @@ Stav 12. 12. 2026. **Rejstřík, ne zdroj pravdy.** Každý bod odkazuje na kapi
 - FS páruje duplicity podle `eic_popl|id_jednotky|id_pokl|porad_cis|dat_trzby|celk_trzba` (ROZH 4) → `01` kap. 3, `00` bod 4
 - Kontrola stáří tržby je jen propustná (varování 4, 5), pozdní doslání server neodmítne → `01` kap. 5.1, `02` kap. 1.3
 - Minimální datum tržby: produkce 1. 1. 2027 0:00 (seminář 20:00), playground 1. 7. 2026 0:00 (`02`) vs. 20:00 (`03`); i pod ním jen varování 5 → `00` Rozpory bod 2, `02` kap. 1.1, `03` kap. 1.3 (`dat_trzby`)
-- Stavový automat tržby → `16` kap. 5 (zjednodušeně `01` kap. 6). Upozornění na tržbu bez POK od **24 h**, kritické od **48 h**, posílá se dál; počítají se i `ODMITNUTA` (R7); pro playground bez notifikace → `16` kap. 5.9, `04` kap. 6.1, `06` kap. 5.5
+- Stavový automat tržby → `16` kap. 5 (zjednodušeně `01` kap. 6). Upozornění na tržbu bez POK od **24 h**, kritické od **48 h**, posílá se dál; počítají se i `ODMITNUTA` (R7); pro playground bez notifikace. **Notifikace 24 h se nezruší, dokud existují nevyřešené odložené (poškozené) DB** s tržbami `CEKA`; doslání z odložené DB je podmínka ostrého provozu (fáze 4) [naše, Q8 A] → `16` kap. 5.9, 13 O14, `22` kap. 6.6, `04` kap. 6.1, `06` kap. 5.5
 
 ## 5. Klasifikace odpovědí
 - POK 39 znaků (`UUIDv4-XX`); uložit POK, `dat_prij`, varování, `X-Global-Transaction-Id` → `01` kap. 5.1

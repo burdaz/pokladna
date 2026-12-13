@@ -4,6 +4,8 @@
 
 Rozsah: `16` kap. 3.5 kroky 1–2 a 4–8 (krok 3 pragmy je hotový z PR 1, krok 9 = vrátit `Ok`). Dál body odložené z PR 1 a PR 2: mutex, `quick_check`, mapování výjimek, `android_metadata` a D2 = B1. Dál detekce klonu a restartu řady proti **fake** `ZarizeniTrezor` (`16` kap. 6.6.1; při [Q4 A] v navazujícím PR 2c) a obnova po pádu. Jen návrh: signatury a pseudokód, žádný produkční kód.
 
+**Stav 13. 12. 2026: PR 2b implementován** (větev `feat/core-otevreni`, kroky 1–6, 8, D2 = B1; odchylky kap. 0.5). Klon a restart řady (kap. 8, krok 7) = **PR 2c, zatím neimplementováno**.
+
 Závazný rámec: `CLAUDE.md`, `13` (body 3, 6, 7, 12), `16` v3.5 (kap. 3.3–3.5, 5.9, 6.5, 6.6.1, 7, 8, 9, 11, 12, 13). `docs/16` se tímto PR nemění; navržené změny jsou v kap. 17.
 
 **Značení:** **[R]** rozhodnuto v `16`/`13`, jen se implementuje · **[D]** implementační drobnost, zvolena doporučená varianta · **[Q n]** rozhodne autor (kap. 14) · **[rev X]** zdroj z review (kap. 16: `op` oponent, `bz` bezpecak, `ke` kontrolor-eet).
@@ -35,6 +37,20 @@ Skutečný trezor, ochrana souborů na iOS a `dataExtractionRules` (PR 7). Nabí
 - Stav „vyřešeno“ pro odložené DB jako požadavek pro fázi 4 a PR 6/7, zmíněno i v Q8 (S3).
 - Nízké nálezy N1–N9 zapracovány (kap. 16).
 - Q5 doplněna o šestici párování FS.
+
+### 0.5 Implementace: odchylky od návrhu (13. 12. 2026)
+
+- **iOS `VACUUM INTO`:** cílový `.tmp` se nepředzakládá (`VACUUM INTO` vyžaduje neexistující cíl); ochrana dat se na hotový snímek nastaví až po vytvoření (`ochranSnimek`).
+- **Android místo:** `File.usableSpace` (ne `StatFs`); JVM stejně, iOS `NSFileSystemFreeSize`.
+- **`src/jvmCommon`:** společné zdroje JVM a Androidu (`UpravySouboruFile`, `CteciDb` přes `File`) jako `srcDir` v `jvmMain` i `androidMain`.
+- **Výpis odložených souborů** rozpoznává i příslušenství odloženého souboru (`T-wal`, `T-shm`, `T-journal`), nejen `T`.
+- **Invariant testů** („nic se nesmaže“) počítá bez `-shm` (SQLite ho zakládá a přepisuje při každém otevření).
+- **`kotlinx-coroutines`** jako `implementation` (ne `api`): `shared` si `kotlinx-coroutines-core` deklaruje sám. Veřejné API `core` přesto vystavuje `StateFlow` a `suspend` – konzumenti ho tedy musejí mít na classpath (viz nekonzistence v hlášení, `16` kap. 3.1).
+- **`MigraceNepodporovanaException` zrušena:** novější schéma řeší `NovejsiSchema`, chyba SQL v migraci jde na `MigraceSelhala`, `BUSY` na `ChybaIo` (oprava po testerovi, `601f83c`).
+- **Trvalá chyba `CteciDb`** zúžena na `jeTrvalaChybaCteni` (kap. 2.1, N5).
+- **Pomocník `PragmySchematu`** (pravidlo #26, kap. 3.4, `16` kap. 3.5 krok 4) je produkční; `quick_check`/`integrity_check` jsou z pravidla vyňaty (rozhodnutí autora 13. 12. 2026, oponent V1).
+- **Commity 6–9 z kap. 12** (OtevreniDb, migrace + quick_check, zápisová transakce, obnova po pádu) sloučeny do jednoho commitu `4d85ac6`; samostatně zůstaly `3beb2a1` (pomocník pragmat) a `fix(ci)` pro Z12/Z12b.
+- **Kontrola SQL:** přibyla Z12b (přepis obsahu, kopie a přesun souborů), výjimky Z12/Z12b jsou vázané na přesné cesty (`UpravySouboru*.kt`, `core/log`), viz `11`.
 
 ### 0.4 Změny ve v2 oproti v1
 
@@ -190,7 +206,12 @@ internal interface CteciDb : AutoCloseable {   // otevření jen pro čtení BEZ
 
 U DB ve WAL je nutné **ověřit** čtení se stávajícím `-shm` (`bz` S4).
 
-**Trvalá chyba `CteciDb`** (`op` S2 2. kola) = `CANTOPEN` nebo `READONLY` u **existujícího** souboru, například WAL bez `-shm`, který spojení jen pro čtení nevytvoří. Nejde o přechodnou I/O chybu a vyhodnocuje se jako „nelze potvrdit“:
+**Trvalá chyba `CteciDb`** (`op` S2 2. kola, zúžená opravou N5; `jeTrvalaChybaCteni` v `MapovaniVyjimek.kt`) = u **existujícího** souboru jen:
+
+- `READONLY_CANTINIT`, `READONLY_DIRECTORY`, `READONLY_DBMOVED`;
+- `CANTOPEN` se známým `errno` mimo `EPERM`, `EINTR`, `EIO`, `ENOMEM`, `EACCES`, `ENFILE`, `EMFILE`, `EAGAIN`. `errno` (`sqlite3_system_errno`) zná jen iOS, jinde je `CANTOPEN` vždy přechodné.
+
+Ostatní kódy (prosté `READONLY`, `READONLY_RECOVERY`, `READONLY_CANTLOCK`, `CANTOPEN` bez `errno`, `IOERR`, `PERM`, `BUSY`) jsou `ChybaIo` a příznak zůstane. Na iOS bez dostupných chráněných dat ([Q9 A]) není chyba nikdy trvalá. **WAL bez `-shm` trvalou chybou není** a reálně nenastane: spojení jen pro čtení `-shm` založí (ověřeno JVM, iOS simulátor, Android API 31 i 35). Ověřený případ trvalé chyby: iOS, DB ve WAL bez souboru `-wal` (`CANTOPEN`, `errno` `ENOENT`). Trvalá chyba je „nelze potvrdit“, nikoli přechodná I/O chyba:
 
 - u příznaku `ZJISTENO` → odložit (jinak trvalé `ChybaIo` a stojící produkce);
 - u existujícího snímku → „nevyhovuje“, vznikne nový s dalším `-n`.
@@ -747,11 +768,11 @@ Společné testy (`commonTest`) běží na JVM, iOS simulátoru i Android zaří
 | `MapovaniVyjimekTest` (čistý) | každý řádek kap. 4.1 pro `jeIos` true/false; rozšířené kódy (267, 523, 779, 8458); holá `SQLiteException("Failed to change locale")` obalující CORRUPT → `Poskozena` (`op` S1); `MigraceException(FULL)` → `ChybaIo(13)`; `NeshodaPragmatZapisException` → `NevhodnaPlatforma`; neznámá → `NeocekavanaChyba`; `CancellationException` propaguje |
 | `PlatformniKodyTest` | skutečná poškozená stránka → 11; nesmysl přes továrnu bez předkontroly → 26/11; neexistující adresář → 14 |
 | `PoskozeniTest` | každý `DuvodPoskozeni` → T* bajtově shodné (důvody z předkontroly), příznak pryč, další otevření → `Chybi([T])`; porucha na každé operaci odložení → další otevření dokončí se stejným T; kolize → `T-2`; vadný nebo dlouhý (> 256 B) příznak → nový T; pád při zápisu příznaku (`.tmp` zůstal) → zdravá DB se neodloží; `ODKLADANI` se nepřepíše na `ZJISTENO` |
-| `PriznakKontrolaTest` ([Q1 A]) | `ZJISTENO` + zdravá DB → kontrola jen pro čtení, `user_version` i bajty `.db` beze změny před rozhodnutím, pak `Ok` + `PoskozeniNepotvrzeno`; 2× do 30 dní → `opakovane`; poškozená → odložení; nižší `user_version` → odložení bez kontroly; chybějící `.db` → `Chybi`; **WAL bez `-shm` (trvalá chyba `CteciDb`) → odložení**, ne trvalé `ChybaIo` (`op` S2 2. kola) |
+| `PriznakKontrolaTest` ([Q1 A]) | `ZJISTENO` + zdravá DB → kontrola jen pro čtení, `user_version` i bajty `.db` beze změny před rozhodnutím, pak `Ok` + `PoskozeniNepotvrzeno`; 2× do 30 dní → `opakovane`; poškozená → odložení; nižší `user_version` → odložení bez kontroly; chybějící `.db` → `Chybi`; **trvalá chyba `CteciDb` (`jeTrvalaChybaCteni`: `READONLY_CANTINIT`/`DIRECTORY`/`DBMOVED`, iOS `CANTOPEN` se známým `errno` mimo přechodné) → odložení**, ne trvalé `ChybaIo`; ostatní chyby čtení (prosté `READONLY`, `CANTOPEN` bez `errno`, `IOERR`) → `ChybaIo`, příznak zůstane (`op` S2 2. kola, N5); WAL bez `-shm` se nezakládá do testu (SQLite `-shm` založí) |
 | `PoskozeniZaBehuTest` | `hlasPoskozeni` → příznak, `zdravi = POSKOZENA`, **registr prázdný a driver zavřený** (`bz` S1); okamžité `otevri` → odložení/kontrola, ne `Ok` (`op` V1); 2× hlášení idempotentní; Android `onCorruption` (device) nic nemaže ani nezavírá; po `Poskozena` žádný otevřený popisovač DB (`/proc/self/fd`) před přesunem (`bz` pož. 9) |
 | `ZavreniTest` (3 platformy, `bz` S2, `op` S10) | `zavri()` během zápisu → zápis doběhne, pak zavření; během `quick_check` na pozadí → počká; souběžné `zavri()` + `otevri` → bez use-after-close; zrušení volajícího `otevri` po registraci → instance v registru |
 | `KontrolaIntegrityTest` | po migraci synchronně, jinak na pozadí (`StandardTestDispatcher`); ≠ `ok` → poškození za běhu; I/O → `zdravi = OK`; značka R5 zůstane, když kontrola po migraci neproběhla → další start synchronně |
-| `MigraceTest` | snímek + `udalost(MIGRACE)` + upozornění; selhání → `MigraceSelhala`, `user_version = 1`, snímek zůstal; zbytek `.tmp`; existující **cizí** snímek (jiná instalace, jiný otisk) → nový `-2` (`bz` S3); snímek, který `CteciDb` neotevře (WAL bez `-shm`), → nový `-2`; `synchronous ≠ 2` → bez snímku a bez migrace; málo místa (fake `volneMisto`) → `ChybaIo(13)`; Android dvojí callback (O5) |
+| `MigraceTest` | snímek + `udalost(MIGRACE)` + upozornění; selhání → `MigraceSelhala`, `user_version = 1`, snímek zůstal; zbytek `.tmp`; existující **cizí** snímek (jiná instalace, jiný otisk) → nový `-2` (`bz` S3); snímek, který `CteciDb` neotevře (trvalá chyba čtení), → nový `-2`; `synchronous ≠ 2` → bez snímku a bez migrace; málo místa (fake `volneMisto`) → `ChybaIo(13)`; Android dvojí callback (O5) |
 | `UpozorneniTest` | jednorázová upozornění drží do `potvrd`, i když první `Ok` dostala BG úloha (`bz` S5, `ke` V4); `NedokoncenaQr` a `OdlozeneDb` při každém `otevri` (i z registru), potvrdit nejdou |
 | `ZapisovaTransakceTest` | neshoda napoprvé → `obnovPragmy` 1×, `blok` 1×; trvalá → výjimka, `blok` 0×, nic nezapsáno; vnořené → `IllegalStateException`; **device: skutečný drift** (`PRAGMA synchronous=NORMAL` přes `execPerConnectionSQL`) → obnova na primárním spojení (`op` V2, `bz` pož. 9) |
 | `ObnovaPoPaduTest` | 2× `PROBIHA` → `PRERUSENO` + 2× audit, další pokus `prvni_zaslani = 0`; vše před `Ok` |
@@ -991,6 +1012,8 @@ iOS ochranu dat simulátor neumí. Pokrývají ji fake a S-test na zařízení s
 
 ## 17. Dopady na ostatní dokumenty (po schválení, pro dokumentaristu)
 
+**Provedeno 13. 12. 2026** (dokumentarista, commit `docs:` na větvi `feat/core-otevreni`): `16`, `17`, `09`, `11`, `00`, `22`. Výjimky: `12` odškrtává řídicí session; části o klonu a restartu řady (kap. 8, `16` kap. 3.4 `stavyRady`, 6.5, 6.6.1) jsou zapsány jako **PR 2c, neimplementováno**.
+
 | Soubor | Změna |
 |---|---|
 | `docs/16` kap. 0 | v3.6: PR 2b (odkaz na `22`), rozhodnutí Q1–Q10 |
@@ -1000,14 +1023,16 @@ iOS ochranu dat simulátor neumí. Pokrývají ji fake a S-test na zařízení s
 | `docs/16` kap. 3.1, 5.6 | `kotlinx-coroutines-core` v `core`; registr instancí, předpoklad jednoho procesu, `zavri()` počká na frontu |
 | `docs/16` kap. 3.5 krok 3 | Android pragmy přes `execPerConnectionSQL` |
 | `docs/16` kap. 4.5 | labely `22` kap. 9; `TypUdalosti` + `POSKOZENI_NEPOTVRZENO` při [Q1 A] |
-| `docs/16` kap. 5.9 | notifikace 24 h se nezruší, dokud existují odložené DB |
+| `docs/16` kap. 5.9, `docs/17` (ř. 24/48 h) | notifikace 24 h se nezruší, dokud existují nevyřešené odložené DB ([Q8 A]); doslání z odložené DB = podmínka ostrého provozu (fáze 4); v `17` jednořádkový výtah s odkazem na `16` kap. 5.9 a 13 O14 |
+| `docs/16` kap. 3.5 krok 4, 6.6.2 | pravidlo #26 upřesněno (rozhodnutí autora 13. 12. 2026, oponent V1): pomocník `PragmySchematu` povinný pro `table_info`, `index_list`, `foreign_key_list`, `foreign_key_check`; `quick_check`/`integrity_check` výjimka |
+| `docs/16` kap. 3.5 krok 2 | příznak za běhu: [Q1 A] (`integrity_check` jen pro čtení, `POSKOZENI_NEPOTVRZENO`, ≥ 2× za 30 dní trvalé upozornění) |
 | `docs/16` kap. 6.5, 6.6.1 | `NOVA_DB`, podmínky „původní telefon“, jen „nové Z“ ([Q5]), `id_pokl` ([Q6]), [Q7] |
 | `docs/16` kap. 8 | snímek: místo, `synchronous`, `.tmp` + fsync + přejmenování, ověření existujícího, `N` = verze před migrací, retence až s první migrací |
 | `docs/16` kap. 9, 11, 13 | testy (`22` kap. 11); hrozby `android_metadata` ([Q3]), checkpoint při zavření; O13 (číslování, [Q5]), O14 (doslání z odložené DB, [Q8]) |
 | `docs/12` ř. 32 | odkaz na `22`; při [Q4 A] nový řádek PR 2c; po merge odškrtnout s výsledky (JVM, iOS, Android API 31 a 35) |
 | `docs/12` fáze 3 (PR 7), fáze 6 | požadavky kap. 15: brána „žádná produkční DB před PR 7“, „evidence neběží“, doslání z odložené DB před ostrým provozem |
 | `docs/09` | výsledky měření (roční a pětiletý vzorek), `AndroidLocaleTest`, drift pragmat |
-| `docs/11` | příkaz měření (`MereniKontrolyTest`, opt-in) |
+| `docs/11` | příkaz měření (`MereniKontrolyTest`, opt-in), pravidla kontroly SQL Z12/Z12b |
 | `docs/00`, `CLAUDE.md` | řádek `22` v seznamu dokumentů; jinak beze změny |
 | `docs/13` | beze změny (kromě [Q2 D]) |
 | **samostatně – NENÍ součástí PR 2b ani jeho otázek** (issue; řídicí session položí autorovi zvlášť, `op` N9 2. kola) | **iOS bundle ID pro Debug** (`ke` S2, N1): `Config.xcconfig` a `project.pbxproj` (ř. 322, 348) mají pro Debug i Release stejné ID. To porušuje `13` bod 3 (`.debug`): debug sdílí kontejner i Keychain s release, takže má přístup k produkční DB a klíčům a playground DB `PLNY` se potká s vývojářským režimem release. Otázka pro autora: A `.debug` podle `13` bod 3 (doporučeno); B ponechat a spolehnout se na [Q2 A]; C samostatný soubor pro `JEN_OVERENI` |
