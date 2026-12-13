@@ -136,7 +136,8 @@ shasum -a 256 pokladna-X.Y.Z.apk
 
 ## 6 iOS
 
-- Automatic signing, `TEAM_ID` v `iosApp/Configuration/Config.xcconfig` (žádný tým v pbxproj).
+- Automatic signing, `TEAM_ID` v `iosApp/Configuration/Config.xcconfig` (žádný tým v pbxproj). `TEAM_ID` je jen tým podpisu, do bundle ID se nepřidává.
+- Bundle ID (`13` #3, #4): **Release `cz.ok3nko.pokladna`** (Archive používá Release), **Debug `cz.ok3nko.pokladna.debug`** (playground; vlastní kontejner, DB i Keychain). Nastavuje se jen v `Config.xcconfig` (`BUNDLE_ID`, `BUNDLE_ID_SUFFIX[config=Debug]`); pole Bundle Identifier v Xcode neměnit – zapsalo by se do `project.pbxproj`. Hlídá `tools/release/check-bundle-id.sh` (v CI).
 - Product → Archive → Distribute App → TestFlight / App Store Connect; „Manage Version and Build Number“ vypnout (kap. 1). Verze bere z `version.properties`.
 - Pouze ruční postup na Macu autora; v CI nic (žádné Apple secrets).
 
