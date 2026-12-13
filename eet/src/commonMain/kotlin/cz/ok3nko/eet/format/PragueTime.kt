@@ -40,6 +40,14 @@ object PragueTime {
         }
     }
 
+    /**
+     * Kalendářní rok v ČR (SEČ/SELČ) pro daný okamžik – stejnou cestou jako [format], takže vždy
+     * `rok(t) == format(t).take(4).toInt()` (docs/16 kap. 10 E8, docs/24 kap. 6.1). Např.
+     * 31. 12. 23:00:00 UTC je už 1. 1. následujícího roku.
+     */
+    fun rok(epochSeconds: Long): Int =
+        civilFromDays(floorDiv(epochSeconds + offsetSeconds(epochSeconds), SECONDS_PER_DAY))[0]
+
     // ------------------------------------------------------------------ kalendář
 
     /** Den (od 1970-01-01) poslední neděle v měsíci (březen/říjen mají 31 dní). */

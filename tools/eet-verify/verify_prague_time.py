@@ -57,3 +57,23 @@ bad = [e for e in samples if fmt(e) != ref(e)]
 print("vzorků:", len(samples), "rozdílů:", len(bad), bad[:5])
 for e in (1799465128, 1812597928, 1806195600, 1824944400):
     print(e, fmt(e), ref(e))
+
+# E8 (docs/24 kap. 6.1): PragueTime.rok – doslovný přepis, stejná cesta jako fmt
+def rok(epoch):
+    return civil_from_days(fdiv(epoch + offset(epoch), 86400))[0]
+
+def ref_rok(epoch): return datetime.datetime.fromtimestamp(epoch, tz).year
+
+rok_vzorky = list(samples)
+for y in range(2026, 2100):  # silvestr SEČ: 31. 12. 22:59:59 a 23:00:00 UTC
+    t = days_from_civil(y + 1, 1, 1) * 86400 - 3600
+    rok_vzorky += [t - 1, t, t + 1]
+    for mth in (3, 10):
+        t = last_sunday(y, mth) * 86400 + 3600
+        rok_vzorky += [t - 1, t, t + 1]
+spatne_rok = [e for e in rok_vzorky if rok(e) != ref_rok(e) or rok(e) != int(fmt(e)[:4])]
+print("rok – vzorků:", len(rok_vzorky), "rozdílů:", len(spatne_rok), spatne_rok[:5])
+for e in (1798757999, 1798758000, 4102441199, 4102441200):
+    print(e, rok(e), ref_rok(e))
+if bad or spatne_rok:
+    raise SystemExit(1)
