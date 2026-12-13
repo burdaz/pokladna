@@ -6,7 +6,10 @@ import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.Zalozeni
 import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.model.TypUdalosti
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -143,8 +146,16 @@ class PoskozeniOtevreniTest {
             listOf<UpozorneniPriOtevreni>(UpozorneniPriOtevreni.PoskozeniNepotvrzeno(true)),
             c2.upozorneni.value,
         )
+        // trvalé: potvrdit nejde, drží se i při dalším otevření bez příznaku
         c2.potvrd(c2.upozorneni.value.single())
-        assertEquals(emptyList(), c2.upozorneni.value)
+        assertEquals(listOf<UpozorneniPriOtevreni>(UpozorneniPriOtevreni.PoskozeniNepotvrzeno(true)), c2.upozorneni.value)
+        c2.zavri()
+        val c3 = o.ok()
+        assertEquals(listOf<UpozorneniPriOtevreni>(UpozorneniPriOtevreni.PoskozeniNepotvrzeno(true)), c3.upozorneni.value)
+        c3.zavri()
+        // zmizí samo, až v okně 30 dní zbude < 2 (první událost vypadne)
+        o.hodiny.posun(21 * 86_400)
+        assertEquals(emptyList(), o.ok().upozorneni.value)
     }
 
     /** Poškození za běhu: příznak, `POSKOZENA`, zavření ve scope registru; okamžité `otevri` → kontrola, ne stará instance. */
@@ -163,28 +174,25 @@ class PoskozeniOtevreniTest {
         assertTrue(r.core !== c)
         assertEquals(listOf<UpozorneniPriOtevreni>(UpozorneniPriOtevreni.PoskozeniNepotvrzeno(false)), r.upozorneni)
         assertEquals(ZdraviDb.POSKOZENA, c.zdravi.value) // POSKOZENA zůstane i po zavření
-        var cekani = 0
-        while (RegistrDb.zaznam(platforma.uloziste(adresar).klic + "/PLAYGROUND").instance !== r.core &&
-            cekani++ < 50
-        ) {
-            delay(10)
-        }
-        assertTrue(RegistrDb.zaznam(platforma.uloziste(adresar).klic + "/PLAYGROUND").instance === r.core)
+        // zavření staré instance ve scope registru nesmí z registru vyřadit novou
+        withContext(Dispatchers.Default) { delay(200) }
+        assertTrue(RegistrDb.zaznam(o.klicRegistru()).instance === r.core)
     }
 
     /** Selhaný `quick_check` na pozadí → poškození za běhu (kap. 3.4). */
     @Test
     fun kontrolaNaPozadiHlasiPoskozeni() = sCore { adresar ->
         pripravDb(adresar) { t -> repeat(200) { t.udalost() } }
-        val c = Otevirac(adresar).ok()
-        c.pockejNaKontrolu()
+        val poskozeno = CompletableDeferred<Unit>()
+        // kontrola na pozadí počká, až test soubor poškodí (spustit ji podruhé nejde, op N7)
+        val c = Otevirac(adresar).ok(haky = HakyOtevreni(kontrolaNaPozadi = { poskozeno.await() }))
         assertEquals(ZdraviDb.OK, c.zdravi.value)
         // poškodit list tabulky udalost v souboru (čtecí spojení čte z disku)
         val root = c.driver.dotazLong("SELECT rootpage FROM sqlite_master WHERE type = 'table' AND name = 'udalost'")!!
         val b = platforma.cti(cesta(adresar, SouborDb(EetEnvironment.PLAYGROUND).nazev))
         b[((root - 1) * velikostStranky(b)).toInt()] = 0
         platforma.zapis(cesta(adresar, SouborDb(EetEnvironment.PLAYGROUND).nazev), b)
-        c.spustKontroluNaPozadi()
+        poskozeno.complete(Unit)
         c.pockejNaKontrolu()
         println("Kontrola na pozadí ${platforma.nazev}: ${c.zdravi.value}")
         // iOS a Android: otevřená spojení drží stránky v cache (WAL index beze změny) a změnu souboru mimo

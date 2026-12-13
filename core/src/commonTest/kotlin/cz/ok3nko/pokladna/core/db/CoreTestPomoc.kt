@@ -11,10 +11,16 @@ import cz.ok3nko.pokladna.core.UlozisteDbImpl
 import cz.ok3nko.pokladna.core.Zalozeni
 import cz.ok3nko.pokladna.core.platform.FakeHodiny
 import cz.ok3nko.pokladna.core.platform.FakeTrezor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.test.assertIs
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /** Test nad čerstvým adresářem s registrem: po testu se zavřou všechny instance (R10). */
@@ -59,7 +65,26 @@ internal class Otevirac(
         rezim: RezimDb = RezimDb.PLNY,
         haky: HakyOtevreni = HakyOtevreni(),
     ) = assertIs<OtevreniVysledek.Ok>(otevri(prostredi, rezim, haky = haky)).core
+
+    /** Klíč registru jako v produkci (adresář + název souboru ze `SouborDb`). */
+    fun klicRegistru(prostredi: EetEnvironment = EetEnvironment.PLAYGROUND) =
+        platforma.uloziste(adresar).klic + "/" + SouborDb(prostredi).nazev
 }
+
+/**
+ * Čekání v **reálném** čase (runTest má virtuální čas; korutiny DB běží na `Dispatchers.IO`, op N7):
+ * [blok] s timeoutem na `Dispatchers.Default`; timeout = selhání testu.
+ */
+internal suspend fun <T> realne(timeout: Duration = 10.seconds, blok: suspend () -> T): T =
+    withContext(Dispatchers.Default) { withTimeout(timeout) { blok() } }
+
+/** Jako [realne], ale timeout = `null` (ověření, že něco **ne**skončilo). */
+internal suspend fun <T> realneNeboNull(timeout: Duration, blok: suspend () -> T): T? =
+    withContext(Dispatchers.Default) { withTimeoutOrNull(timeout) { blok() } }
+
+/** Počká v reálném čase, až [podminka] platí (nejvýš [timeout]). */
+internal suspend fun cekejNa(timeout: Duration = 10.seconds, podminka: suspend () -> Boolean) =
+    realne(timeout) { while (!podminka()) delay(10) }
 
 /** DB prostředí připravená přímo (bez registru) a zavřená; [blok] dostane TestDb. */
 internal fun pripravDb(

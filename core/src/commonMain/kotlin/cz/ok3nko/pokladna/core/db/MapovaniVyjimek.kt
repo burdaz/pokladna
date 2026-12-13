@@ -39,6 +39,9 @@ internal object KodSqlite {
     /** Příčiny `MigraceException`, které zůstanou `ChybaIo` (I/O, plný disk, přechodné BUSY); jinak `MigraceSelhala`. */
     val MIGRACE_IO = IO + setOf(FULL, BUSY)
 
+    /** Rozšířené READONLY, které spojení jen pro čtení nepřekoná (op N5): CANTINIT, DIRECTORY, DBMOVED. */
+    val TRVALE_CTENI = setOf(1288, 1544, 1032)
+
     /** Chyba programu ([Q10 A] → `NeocekavanaChyba`). */
     val PROGRAM = setOf(CONSTRAINT, MISUSE, RANGE)
 }
@@ -140,8 +143,26 @@ internal fun jeKorupce(t: Throwable): Boolean = retezec(t).any {
 }
 
 /**
- * Trvalá chyba čtení jen pro čtení (docs/22 kap. 2.1, op S2 2. kola): `CANTOPEN` nebo `READONLY`
- * u existujícího souboru (např. WAL bez `-shm`) = „nelze potvrdit“, ne přechodné I/O.
+ * Trvalá chyba čtení jen pro čtení (docs/22 kap. 2.1, op S2 2. kola, zúženo op N5) = „nelze potvrdit“,
+ * ne přechodné I/O. Jen ověřené případy, které spojení jen pro čtení nepřekoná:
+ * - rozšířené `READONLY_CANTINIT` (1288), `READONLY_DIRECTORY` (1544), `READONLY_DBMOVED` (1032);
+ * - `CANTOPEN` u existujícího souboru (volající existenci ověřil) jen se známým `errno`, které není
+ *   vyčerpání prostředků ani oprávnění (`EMFILE`, `ENFILE`, `EPERM`, `EACCES` …) – `errno` zná jen iOS
+ *   (`sqlite3_system_errno`). Ověřený případ: iOS, DB v režimu WAL bez souboru `-wal` → spojení jen pro
+ *   čtení `-wal` nezaloží, `CANTOPEN` s `errno` `ENOENT` (iOS simulátor; JVM a Android API 35 `-wal` i `-shm` založí).
+ * Prosté `READONLY`, `READONLY_RECOVERY`, `READONLY_CANTLOCK` a `CANTOPEN` bez `errno` jsou přechodné
+ * (mapování kap. 4, příznak zůstane). WAL bez `-shm` trvalou chybou není: spojení jen pro čtení `-shm`
+ * založí (ověřeno JVM, iOS simulátor, Android API 35). Na iOS bez dostupných chráněných dat ([Q9 A])
+ * nikdy trvalá – rozhodne mapování (`NedostupnaDoOdemceni`).
  */
-internal fun jeTrvalaChybaCteni(t: Throwable): Boolean =
-    retezec(t).any { x -> sqliteKod(x)?.let { (it and 0xFF) in setOf(KodSqlite.CANTOPEN, KodSqlite.READONLY) } == true }
+internal fun jeTrvalaChybaCteni(t: Throwable, jeIos: Boolean, chranenaDataDostupna: () -> Boolean?): Boolean {
+    if (jeIos && chranenaDataDostupna() != true) return false
+    return retezec(t).any { x ->
+        val k = sqliteKod(x) ?: return@any false
+        k in KodSqlite.TRVALE_CTENI ||
+            (k and 0xFF == KodSqlite.CANTOPEN && (x as? SqliteKodException)?.errno?.let { it !in PRECHODNE_ERRNO } == true)
+    }
+}
+
+/** `errno` (Darwin), u kterých `CANTOPEN` není trvalé: EPERM, EINTR, EIO, ENOMEM, EACCES, ENFILE, EMFILE, EAGAIN. */
+private val PRECHODNE_ERRNO = setOf(1, 4, 5, 12, 13, 23, 24, 35)

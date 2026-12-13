@@ -11,7 +11,6 @@ import cz.ok3nko.pokladna.core.model.TypUdalosti
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -272,7 +271,7 @@ class OtevreniDoplnekTest {
     // --- registr s nezdravou instancí (kap. 3.1, 5.1, 6.4) ---
 
     private suspend fun instanceVRegistru(adresar: String, prostredi: EetEnvironment = EetEnvironment.PLAYGROUND) =
-        RegistrDb.zaznam(platforma.uloziste(adresar).klic + "/" + prostredi.name).instance
+        RegistrDb.zaznam(platforma.uloziste(adresar).klic + "/" + SouborDb(prostredi).nazev).instance
 
     /**
      * Nezdravá instance v registru (driver ještě otevřený) + příznak `ZJISTENO` + skutečně poškozená stránka:
@@ -332,8 +331,7 @@ class OtevreniDoplnekTest {
                 c.zapis.zapis { udalostQueries.zapsat(1, TypUdalosti.MIGRACE, null) }
             }.exceptionOrNull(),
         )
-        var cekani = 0
-        while (instanceVRegistru(adresar) != null && cekani++ < 200) delay(10)
+        cekejNa { instanceVRegistru(adresar) == null }
         assertEquals(null, instanceVRegistru(adresar), "registr se nevyprázdnil")
         assertEquals(ZdraviDb.POSKOZENA, c.zdravi.value, "POSKOZENA zůstane i po zavření")
         // soubor je teď zavřený: skutečně poškodit
@@ -466,6 +464,24 @@ class OtevreniDoplnekTest {
         }
     }
 
+    /** Tester 5: hodiny posunuté zpět – událost „v budoucnosti“ se počítá do okna (fail-safe), i daleko zpět. */
+    @Test
+    fun opakovaneNepotvrzeniHodinyZpet() = sCore { adresar ->
+        pripravDb(adresar)
+        val o = Otevirac(adresar)
+        val zjisteno = Priznak(StavPriznaku.ZJISTENO, 1, 1, DuvodPoskozeni.SQLITE_CORRUPT, 1).bajty()
+        platforma.zapis(cesta(adresar, pg.priznak.nazev), zjisteno)
+        o.ok().zavri()
+        o.hodiny.posun(-100L * 86_400)
+        platforma.zapis(cesta(adresar, pg.priznak.nazev), zjisteno)
+        val c = o.ok()
+        assertEquals(
+            listOf<UpozorneniPriOtevreni>(UpozorneniPriOtevreni.PoskozeniNepotvrzeno(true)),
+            c.upozorneni.value,
+        )
+        assertTrue(c.upozorneni.value.single().trvale)
+    }
+
     // --- Android onCorruption při otevírání (simulace továrnou, kap. 6.4, op S5 / N7 2. kola) ---
 
     private class KorupcniTovarna(private val d: DriverFactory, private val kolikrat: Int) : DriverFactory by d {
@@ -532,8 +548,7 @@ class OtevreniDoplnekTest {
         val c = o.ok()
         c.pockejNaKontrolu()
         assertEquals(ZdraviDb.POSKOZENA, c.zdravi.value)
-        var cekani = 0
-        while (instanceVRegistru(adresar) != null && cekani++ < 200) delay(10)
+        cekejNa { instanceVRegistru(adresar) == null }
         assertEquals(null, instanceVRegistru(adresar))
         val r = assertIs<OtevreniVysledek.Poskozena>(o.otevri())
         assertContentEquals(b, platforma.cti(cesta(adresar, r.odlozenySoubor)))

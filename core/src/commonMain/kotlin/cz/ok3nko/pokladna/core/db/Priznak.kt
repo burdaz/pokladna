@@ -141,10 +141,13 @@ internal class Odkladani(private val u: UpravySouboruDb, private val s: SouborDb
 
 /** Rozhodnutí po příznaku poškození (docs/22 kap. 6.3, [Q1 A]). */
 internal sealed interface PoPriznaku {
-    /** `.db` neexistuje: příznak smazán, standardní cesta (→ `Chybi` / založení). */
+    /** `.db` neexistuje nebo má 0 B bez `-wal` s daty: příznak smazán, standardní cesta (→ `Chybi` / založení). */
     data object Pokracovat : PoPriznaku
 
-    /** `integrity_check` prošel: příznak smazán; po otevření `udalost(POSKOZENI_NEPOTVRZENO)` + upozornění. */
+    /**
+     * `integrity_check` prošel. Příznak **zůstává** a smaže se až po commitu `udalost(POSKOZENI_NEPOTVRZENO)`
+     * (op N2) – selže-li otevření dřív, příští otevření kontrolu i audit zopakuje.
+     */
     data object Nepotvrzeno : PoPriznaku
 
     /** Odložit (dokončit odložení u `ODKLADANI`). */
@@ -152,11 +155,13 @@ internal sealed interface PoPriznaku {
 }
 
 /**
- * Krok 2a (docs/22 kap. 6.3): `ODKLADANI` → dokončit odložení; `ZJISTENO` a `.db` chybí → smazat příznak;
- * hlavička neplatná nebo `user_version` < verze kódu → odložit **bez kontroly** (migrace nad podezřelou DB
- * by byla zápis); jinak `integrity_check` přes spojení jen pro čtení **bez správy schématu a bez zápisu**.
- * Selže, CORRUPT/NOTADB nebo trvalá chyba čtení (`CANTOPEN`/`READONLY`) → odložit; jiná chyba (I/O) se
- * předá k mapování a příznak zůstane.
+ * Krok 2a (docs/22 kap. 6.3): `ODKLADANI` → dokončit odložení; `ZJISTENO` a `.db` chybí, nebo má 0 B bez
+ * `-wal` s daty (tester 6) → smazat příznak, nic neodkládat; hlavička neplatná nebo `user_version` < verze
+ * kódu → odložit **bez kontroly** (migrace nad podezřelou DB by byla zápis). `user_version` se čte
+ * z hlavičky, jen když `-wal` neexistuje nebo je prázdný; jinak přes spojení jen pro čtení (ve WAL může být
+ * novější, op N3).
+ * Pak `integrity_check` přes spojení jen pro čtení **bez správy schématu a bez zápisu**. Selže, CORRUPT/NOTADB
+ * nebo trvalá chyba čtení ([trvalaChybaCteni]) → odložit; jiná chyba (I/O) se předá k mapování a příznak zůstane.
  */
 internal fun vyhodnotPriznak(
     prz: Priznak,
@@ -166,6 +171,7 @@ internal fun vyhodnotPriznak(
     odkladani: Odkladani,
     verzeKodu: Long,
     otevriJenProCteni: (NazevSouboru) -> CteciSpojeni,
+    trvalaChybaCteni: (Throwable) -> Boolean,
 ): PoPriznaku {
     if (prz.stav == StavPriznaku.ODKLADANI) return PoPriznaku.Odlozit(prz.duvod, prz)
     if (!upravy.existuje(s.db)) {
@@ -173,16 +179,36 @@ internal fun vyhodnotPriznak(
         return PoPriznaku.Pokracovat
     }
     val velikost = soubory.velikost(s.nazev) ?: 0L
+    val wal = soubory.velikost("${s.nazev}-wal")
+    if (velikost == 0L) {
+        if ((wal ?: 0L) > 0L) return PoPriznaku.Odlozit(DuvodPoskozeni.OSIRELY_ZURNAL, prz)
+        odkladani.smazPriznak() // prázdný soubor nenese data: standardní cesta (Chybi s prazdnySouborExistoval)
+        return PoPriznaku.Pokracovat
+    }
     if (velikost < PredkontrolaDb.DELKA_HLAVICKY) return PoPriznaku.Odlozit(DuvodPoskozeni.KRATKY_SOUBOR, prz)
     val h = soubory.ctiZacatek(s.nazev, PredkontrolaDb.DELKA_HLAVICKY)
-    if (!PredkontrolaDb.jeHlavickaSqlite(h)) return PoPriznaku.Odlozit(DuvodPoskozeni.HLAVICKA, prz)
-    if (PredkontrolaDb.userVersionZHlavicky(h) < verzeKodu) return PoPriznaku.Odlozit(prz.duvod, prz)
-    val ok = try {
-        CteciDb(otevriJenProCteni(s.db)).use { it.integrityCheck() }
-    } catch (t: Exception) {
-        if (jeKorupce(t) || jeTrvalaChybaCteni(t)) false else throw t
+    if (h.size != PredkontrolaDb.DELKA_HLAVICKY) { // I/O, ne poškození (op N4)
+        throw ChybaSouboruException(ChybaSouboruException.KOD_NEUPLNE_CTENI, ChybaSouboruException.CORE, pristup = false)
     }
-    if (!ok) return PoPriznaku.Odlozit(DuvodPoskozeni.KONTROLA, prz)
-    odkladani.smazPriznak()
-    return PoPriznaku.Nepotvrzeno
+    if (!PredkontrolaDb.jeHlavickaSqlite(h)) return PoPriznaku.Odlozit(DuvodPoskozeni.HLAVICKA, prz)
+    val walSDaty = (wal ?: 0L) > 0L // prázdný -wal (iOS ho po zavření nechává) rámce nenese
+    if (!walSDaty && PredkontrolaDb.userVersionZHlavicky(h) < verzeKodu) return PoPriznaku.Odlozit(prz.duvod, prz)
+    val v = try {
+        CteciDb(otevriJenProCteni(s.db)).use { c ->
+            when {
+                walSDaty && c.userVersion() < verzeKodu -> Kontrola.NIZSI_VERZE
+                c.integrityCheck() -> Kontrola.OK
+                else -> Kontrola.SELHALA
+            }
+        }
+    } catch (t: Exception) {
+        if (jeKorupce(t) || trvalaChybaCteni(t)) Kontrola.SELHALA else throw t
+    }
+    return when (v) {
+        Kontrola.OK -> PoPriznaku.Nepotvrzeno
+        Kontrola.NIZSI_VERZE -> PoPriznaku.Odlozit(prz.duvod, prz)
+        Kontrola.SELHALA -> PoPriznaku.Odlozit(DuvodPoskozeni.KONTROLA, prz)
+    }
 }
+
+private enum class Kontrola { OK, NIZSI_VERZE, SELHALA }

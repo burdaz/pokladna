@@ -63,7 +63,7 @@ class PragmySchematuTest {
         }
     }
 
-    /** Výjimka (oponent V1, čeká na autora): kontrola na pozadí transakci nezačíná. */
+    /** Výjimka z pravidla (rozhodnutí autora 13. 12. 2026, oponent V1): kontrola na pozadí transakci nezačíná. */
     @Test
     fun kontrolaNaPozadiNezacinaTransakci() = vAdresari { adresar ->
         otevriDb(platforma.tovarna(adresar), parametry()).pouzij { d ->
@@ -74,7 +74,7 @@ class PragmySchematuTest {
         }
     }
 
-    /** Výjimka (oponent V1): `CteciDb.integrityCheck` na spojení jen pro čtení transakci nezačíná. */
+    /** Výjimka z pravidla (rozhodnutí autora, oponent V1): `CteciDb.integrityCheck` na spojení jen pro čtení transakci nezačíná. */
     @Test
     fun kontrolaPresCteciDbNezacinaTransakci() {
         val sql = mutableListOf<String>()

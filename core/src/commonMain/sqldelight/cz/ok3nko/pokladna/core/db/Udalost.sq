@@ -24,6 +24,9 @@ BEGIN SELECT RAISE(ABORT, 'udalost je jen pro pripis'); END;
 zapsat:
 INSERT INTO udalost (cas, typ, detail) VALUES (?, ?, ?);
 
--- docs/22 kap. 9: eskalace [Q1 A] (2. nepotvrzené poškození do 30 dní)
 posledniTypu:
 SELECT id, cas, detail FROM udalost WHERE typ = :typ ORDER BY id DESC LIMIT 1;
+
+-- docs/22 kap. 6.3: eskalace [Q1 A] (≥ 2 nepotvrzená poškození za 30 dní); cas > teď (hodiny zpět) je v okně
+pocetTypuOd:
+SELECT count(*) FROM udalost WHERE typ = :typ AND cas >= :od;

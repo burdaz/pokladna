@@ -96,9 +96,10 @@ internal class CteciDb(private val s: CteciSpojeni) : AutoCloseable {
     fun otiskObsahu(): String = otiskObsahu { sql -> s.dotaz(sql).single().joinToString("/") { it ?: "-" } }
 
     /**
-     * `PRAGMA integrity_check` = jediný řádek `ok` ([Q1 A]; úplnější než `quick_check`). **Bez transakce**
-     * (spojení jen pro čtení: Android < 35 by transakci začal `BEGIN EXCLUSIVE` → READONLY; spojení je
-     * vždy čerstvé, zastaralá cache schématu nevzniká). Pravidlo #26: rozhodnutí autora čeká, viz docs/22.
+     * `PRAGMA integrity_check` = jediný řádek `ok` ([Q1 A]; úplnější než `quick_check`). **Bez transakce**:
+     * výjimka z pravidla docs/16 kap. 3.5 krok 4 – rozhodnutí autora 13. 12. 2026 (oponent V1). Důvod:
+     * na spojení jen pro čtení by Android < 35 transakci začal `BEGIN EXCLUSIVE` → READONLY; spojení je
+     * vždy čerstvé (zastaralá cache schématu nevzniká) a `integrity_check` ověřuje schema cookie.
      */
     fun integrityCheck(): Boolean = s.dotaz("PRAGMA integrity_check(10)").map { it.firstOrNull() } == listOf("ok")
 

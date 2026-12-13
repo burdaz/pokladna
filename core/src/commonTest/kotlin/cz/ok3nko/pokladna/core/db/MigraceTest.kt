@@ -94,7 +94,7 @@ class MigraceTest {
         val u = platforma.uloziste(adresar)
         val d = otevriDb(platforma.tovarna(adresar), parametry())
         try {
-            val sn = Snimkovac(u, s)
+            val sn = Snimkovac(u, s) { false }
             assertEquals(s.snimek(1, 1).nazev, sn.snimek(d, 1).nazev)
             assertEquals(s.snimek(1, 1).nazev, sn.snimek(d, 1).nazev)
         } finally {

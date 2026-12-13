@@ -181,6 +181,10 @@ class OtevreniPokladnyTest {
         val z = Zaznam("x")
         assertFailsWith<IllegalStateException> { z.zamkni { z.zamkni { } } }
         assertEquals(1, z.zamkni { 1 })
+        // op N6: vnoření A → B → A se pozná (prvek kontextu drží množinu klíčů); A → B samo projde
+        val b = Zaznam("y")
+        assertFailsWith<IllegalStateException> { z.zamkni { b.zamkni { z.zamkni { } } } }
+        assertEquals(2, z.zamkni { b.zamkni { 2 } })
     }
 
     /** Souběžná otevření a zavírání: jedna instance, bez use-after-close. */

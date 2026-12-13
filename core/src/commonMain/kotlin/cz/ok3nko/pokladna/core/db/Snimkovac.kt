@@ -11,7 +11,12 @@ import cz.ok3nko.pokladna.core.UlozisteDb
  * `VACUUM INTO` do `.tmp` (iOS pak třída ochrany), fsync `.tmp`, přejmenování bez přepsání,
  * fsync adresáře (op V3) – existence snímku = úplný a trvalý. Snímky se v 2b nikdy nemažou.
  */
-internal class Snimkovac(private val u: UlozisteDb, private val s: SouborDb) {
+internal class Snimkovac(
+    private val u: UlozisteDb,
+    private val s: SouborDb,
+    /** Trvalá chyba čtení jen pro čtení ([jeTrvalaChybaCteni] s platformou a Q9). */
+    private val trvalaChybaCteni: (Throwable) -> Boolean,
+) {
     fun snimek(d: SqlDriver, z: Long): NazevSouboru.Snimek {
         val instalace = d.jedenString("SELECT instalace FROM db_info WHERE id = 1")
         val otisk = otiskObsahu { sql -> d.radek(sql) }
@@ -53,7 +58,7 @@ internal class Snimkovac(private val u: UlozisteDb, private val s: SouborDb) {
             c.userVersion() == z && c.dbInfo()?.instalace == instalace && c.otiskObsahu() == otisk
         }
     } catch (t: Exception) {
-        if (jeTrvalaChybaCteni(t) || jeKorupce(t)) false else throw t
+        if (trvalaChybaCteni(t) || jeKorupce(t)) false else throw t
     }
 
     private companion object {
@@ -64,10 +69,10 @@ internal class Snimkovac(private val u: UlozisteDb, private val s: SouborDb) {
 /** `quick_check` (krok 4, docs/22 kap. 3.4): jediný řádek `ok`. */
 internal object KontrolaIntegrity {
     /**
-     * Kontrola **na pozadí** (`PokladnaCore.spustKontroluNaPozadi`) – záměrně **mimo transakci**.
-     * Pravidlo #26: rozhodnutí autora čeká, viz docs/22 (oponent V1: transakce by na Androidu držela
-     * zápisový zámek primárního spojení po celou kontrolu a blokovala prodej; `quick_check` schéma
-     * ověřuje sám přes schema cookie).
+     * Kontrola **na pozadí** (`PokladnaCore.spustKontroluNaPozadi`) na čtecím spojení, **mimo transakci**:
+     * výjimka z pravidla docs/16 kap. 3.5 krok 4 – rozhodnutí autora 13. 12. 2026 (oponent V1). Důvod:
+     * transakce by na Androidu držela zápisový zámek primárního spojení po celou kontrolu a blokovala
+     * prodej; `quick_check` ověřuje schema cookie a při změně schématu se připraví znovu.
      */
     fun quickCheckOk(d: SqlDriver): Boolean = d.executeQuery(
         null,

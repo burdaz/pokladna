@@ -25,10 +25,15 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.Uuid
 
-/** Testovací háky otevření (migrace bez skutečné v2, docs/22 kap. 7). */
+/**
+ * Testovací háky otevření (migrace bez skutečné v2, docs/22 kap. 7; op N7): [priOtevirani] na začátku
+ * otevírání pod zámkem, [kontrolaNaPozadi] v kontrole na pozadí před `quick_check`.
+ */
 internal class HakyOtevreni(
     val verze: Long = PokladnaDb.Schema.version,
     val migrace: ((SqlDriver, Long, Long) -> Unit)? = null,
+    val priOtevirani: (() -> Unit)? = null,
+    val kontrolaNaPozadi: (suspend () -> Unit)? = null,
 )
 
 /**
@@ -37,7 +42,8 @@ internal class HakyOtevreni(
  * (zavírání po poškození za běhu, bz S1). Předpoklad jednoho procesu (kontrola hlavního procesu PR 7).
  */
 internal object RegistrDb {
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /** Výjimku ze zavírání loguje obsluha předaná při `launch` (logger instance); tady jen pojistka bez logu (bz 5). */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + obsluhaVyjimek(null))
     private val zamekMapy = Mutex()
     private val mapa = mutableMapOf<String, Zaznam>()
 
@@ -62,15 +68,17 @@ internal class Zaznam(private val klic: String) {
 
     /**
      * Jediný způsob zamčení (op N4 2. kola). Zámek **není reentrantní**: vnoření pro tentýž klíč
-     * odhalí prvek kontextu [DrzitelZamku] a skončí [IllegalStateException] (op N9).
+     * odhalí prvek kontextu [DrzitelZamku] a skončí [IllegalStateException] (op N9). Prvek drží
+     * **všechny** zamčené klíče, takže se pozná i vnoření A → B → A (op N6; hlídat u 2c).
      */
     suspend fun <T> zamkni(blok: suspend () -> T): T {
-        check(currentCoroutineContext()[DrzitelZamku]?.klic != klic) { "Vnořené zamčení záznamu DB" }
-        return mutex.withLock { withContext(DrzitelZamku(klic)) { blok() } }
+        val drzene = currentCoroutineContext()[DrzitelZamku]?.klice.orEmpty()
+        check(klic !in drzene) { "Vnořené zamčení záznamu DB" }
+        return mutex.withLock { withContext(DrzitelZamku(drzene + klic)) { blok() } }
     }
 }
 
-internal class DrzitelZamku(val klic: String) : AbstractCoroutineContextElement(Key) {
+internal class DrzitelZamku(val klice: Set<String>) : AbstractCoroutineContextElement(Key) {
     companion object Key : CoroutineContext.Key<DrzitelZamku>
 }
 
@@ -93,6 +101,7 @@ internal class OtevreniDb(
     private var nepotvrzenePoskozeni = false
 
     fun proved(): OtevreniVysledek {
+        haky.priOtevirani?.invoke()
         val v = try {
             kroky()
         } catch (t: Throwable) {
@@ -131,7 +140,8 @@ internal class OtevreniDb(
     private fun otevriSoubor(pokus: Int): OtevreniVysledek {
         // 2a příznak (kap. 6.3, [Q1 A])
         odkladani.nactiPriznak()?.let { prz ->
-            when (val r = vyhodnotPriznak(prz, u.soubory, u.upravy, s, odkladani, haky.verze, u::otevriJenProCteni)) {
+            val trvala = { t: Throwable -> jeTrvalaChybaCteni(t, u.jeIos, p.chranenaDataDostupna) }
+            when (val r = vyhodnotPriznak(prz, u.soubory, u.upravy, s, odkladani, haky.verze, u::otevriJenProCteni, trvala)) {
                 PoPriznaku.Pokracovat -> Unit
                 PoPriznaku.Nepotvrzeno -> nepotvrzenePoskozeni = true
                 is PoPriznaku.Odlozit -> return odloz(r.duvod, r.priznak)
@@ -149,7 +159,7 @@ internal class OtevreniDb(
             ParametryDb(p.prostredi, p.rezim, Uuid.random().toString(), ted),
             povolitZalozeni = p.zalozeni == Zalozeni.ZALOZIT,
             ocekavanyRezim = p.rezim,
-            snimkovac = Snimkovac(u, s),
+            snimkovac = Snimkovac(u, s) { t -> jeTrvalaChybaCteni(t, u.jeIos, p.chranenaDataDostupna) },
             ted = p.hodiny::ted,
             verze = haky.verze,
             migrace = haky.migrace ?: { d, z, na -> PokladnaDb.Schema.migrate(d, z, na).value },
@@ -158,7 +168,7 @@ internal class OtevreniDb(
         if (brana.poskozeniPriOtevirani) {
             // Android onCorruption + úspěšné znovuotevření (op S5): zavřít, příznak ZJISTENO, krok 2a;
             // druhé onCorruption v témže otevření → rovnou odložit (op N7 2. kola)
-            d.close()
+            ZaviracDriveru(d, log).zavri()
             if (pokus > 0) return odloz(DuvodPoskozeni.SQLITE_CORRUPT, null)
             odkladani.zapisZjisteno(DuvodPoskozeni.SQLITE_CORRUPT)
             return otevriSoubor(pokus + 1)
@@ -166,41 +176,67 @@ internal class OtevreniDb(
         return poOtevreni(d, sprava, brana)
     }
 
-    private fun poOtevreni(d: SqlDriver, sprava: ZalozeniDb, brana: BranaDb): OtevreniVysledek = d.zavritPriChybe {
-        val db = pokladnaDb(d)
-        // 6b identita: u nové DB a bez migrace (jinak už v háku správy, kap. 3.3)
-        sprava.overIdentitu(d)
-        // 4 quick_check: po migraci, dokud značka R5 trvá, nebo vždy; nad právě založenou DB ne
-        val ceka = kontrolaPoMigraciCeka(db)
-        val synchronne = sprava.provedena != null || ceka || p.kontrola == KontrolaDb.VZDY_SYNCHRONNE
-        if (synchronne && !sprava.zalozeno) KontrolaIntegrity.quickCheck(d)
-        val zapis = ZapisDb(d, db, u.tovarna::obnovPragmy, brana)
-        if (synchronne && ceka) {
-            zapis.zapisovaTransakce { konfiguraceQueries.ulozitNastaveni(ZalozeniDb.KONTROLA_PO_MIGRACI, "0") }
+    /**
+     * Kroky 4–9 nad otevřeným driverem. Při chybě se driver zavře právě jednou ([ZaviracDriveru]); brána
+     * přejde z režimu otevírání ([BranaDb.spust]) až po posledním kroku, který může selhat – poškození
+     * zjištěné dřív tak nenaplánuje zavření instance, která nevznikla (op S1, bz 5).
+     */
+    private fun poOtevreni(d: SqlDriver, sprava: ZalozeniDb, brana: BranaDb): OtevreniVysledek {
+        val zavirac = ZaviracDriveru(d, log)
+        try {
+            val db = pokladnaDb(d)
+            // 6b identita: u nové DB a bez migrace (jinak už v háku správy, kap. 3.3)
+            sprava.overIdentitu(d)
+            // 4 quick_check: po migraci, dokud značka R5 trvá, nebo vždy; nad právě založenou DB ne
+            val ceka = kontrolaPoMigraciCeka(db)
+            val synchronne = sprava.provedena != null || ceka || p.kontrola == KontrolaDb.VZDY_SYNCHRONNE
+            if (synchronne && !sprava.zalozeno) KontrolaIntegrity.quickCheck(d)
+            val zapis = ZapisDb(d, db, u.tovarna::obnovPragmy, brana)
+            if (synchronne && ceka) {
+                zapis.zapisovaTransakce { konfiguraceQueries.ulozitNastaveni(ZalozeniDb.KONTROLA_PO_MIGRACI, "0") }
+            }
+            val jednorazova = mutableListOf<UpozorneniPriOtevreni>()
+            sprava.provedena?.let { jednorazova += UpozorneniPriOtevreni.Migrace(it.z, it.na, it.snimek) }
+            if (nepotvrzenePoskozeni) {
+                zapisNepotvrzene(db, zapis)?.let { jednorazova += it }
+                // příznak až po commitu události (op N2): pád nebo chyba dřív → příště kontrola i audit znovu
+                runCatching { odkladani.smazPriznak() }.onFailure {
+                    log?.w { "Smazání příznaku po kontrole selhalo: ${it::class.simpleName}" }
+                }
+            }
+            // 7 klon a restart řady: PR 2c
+            // 8 obnova po pádu (T8)
+            ObnovaPoPadu.proved(zapis, p.hodiny.ted())?.let { jednorazova += it }
+            // 9
+            val core = PokladnaCore(
+                zaznam, p.prostredi, p.rezim, d, db, zapis, brana, odkladani, zavirac, p.hodiny::ted,
+                jednorazova, p.logger, haky.kontrolaNaPozadi,
+            )
+            core.obnovOdvozenaUpozorneni() // ještě v režimu otevírání: CORRUPT → výjimka a odložení
+            val obsluha = obsluhaVyjimek(log)
+            brana.spust { RegistrDb.scope.launch(obsluha) { core.zavri() } }
+            if (!synchronne && !sprava.zalozeno) core.spustKontroluNaPozadi()
+            return OtevreniVysledek.Ok(core, core.upozorneni.value)
+        } catch (t: Throwable) {
+            zavirac.zavri()
+            throw t
         }
-        val jednorazova = mutableListOf<UpozorneniPriOtevreni>()
-        sprava.provedena?.let { jednorazova += UpozorneniPriOtevreni.Migrace(it.z, it.na, it.snimek) }
-        if (nepotvrzenePoskozeni) jednorazova += zapisNepotvrzene(db, zapis)
-        // 7 klon a restart řady: PR 2c
-        // 8 obnova po pádu (T8)
-        ObnovaPoPadu.proved(zapis, p.hodiny.ted())?.let { jednorazova += it }
-        // 9
-        val core = PokladnaCore(zaznam, p.prostredi, p.rezim, d, db, zapis, brana, odkladani, jednorazova, p.logger)
-        brana.spust { RegistrDb.scope.launch { core.zavri() } }
-        core.obnovOdvozenaUpozorneni()
-        if (!synchronne && !sprava.zalozeno) core.spustKontroluNaPozadi()
-        OtevreniVysledek.Ok(core, core.upozorneni.value)
     }
 
-    /** [Q1 A]: audit a upozornění; druhé nepotvrzené poškození do 30 dní → `opakovane`. */
-    private fun zapisNepotvrzene(db: PokladnaDb, zapis: ZapisDb): UpozorneniPriOtevreni.PoskozeniNepotvrzeno {
+    /**
+     * [Q1 A]: audit `POSKOZENI_NEPOTVRZENO` a jednorázové upozornění. Je-li s touto událostí v okně 30 dní
+     * aspoň [PokladnaCore.OPAKOVANI_POCET] událostí, jednorázové se nevrací – trvalé `opakovane = true`
+     * odvodí [PokladnaCore.obnovOdvozenaUpozorneni].
+     */
+    private fun zapisNepotvrzene(db: PokladnaDb, zapis: ZapisDb): UpozorneniPriOtevreni.PoskozeniNepotvrzeno? {
         val ted = p.hodiny.ted()
-        val minule = db.udalostQueries.posledniTypu(TypUdalosti.POSKOZENI_NEPOTVRZENO).executeAsOneOrNull()
-        val opakovane = minule != null && ted - minule.cas in 0..OPAKOVANI_S
-        zapis.zapisovaTransakce {
+        val pocet = zapis.zapisovaTransakce {
+            val pred = PokladnaCore.pocetNepotvrzenychVOkne(this, ted)
+            val opakovane = pred + 1 >= PokladnaCore.OPAKOVANI_POCET
             udalostQueries.zapsat(ted, TypUdalosti.POSKOZENI_NEPOTVRZENO, if (opakovane) "opakovane=1" else null)
+            pred + 1
         }
-        return UpozorneniPriOtevreni.PoskozeniNepotvrzeno(opakovane)
+        return if (pocet >= PokladnaCore.OPAKOVANI_POCET) null else UpozorneniPriOtevreni.PoskozeniNepotvrzeno(false)
     }
 
     private fun kontrolaPoMigraciCeka(db: PokladnaDb): Boolean =
@@ -238,9 +274,6 @@ internal class OtevreniDb(
         }
     }
 
-    private companion object {
-        const val OPAKOVANI_S = 30L * 86_400
-    }
 }
 
 private fun Mapovani.naVysledek(): OtevreniVysledek = when (this) {

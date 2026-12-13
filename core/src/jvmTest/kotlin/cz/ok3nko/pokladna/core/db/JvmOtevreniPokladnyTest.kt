@@ -24,7 +24,7 @@ class JvmOtevreniPokladnyTest {
         try {
             val e =
                 assertFailsWith<NeshodaPragmatException> {
-                    Snimkovac(ulozisteDbVAdresari(File(adresar)), p.soubor).snimek(d, 1)
+                    Snimkovac(ulozisteDbVAdresari(File(adresar)), p.soubor) { false }.snimek(d, 1)
                 }
             assertEquals("synchronous", e.neshody.single().pragma)
         } finally {

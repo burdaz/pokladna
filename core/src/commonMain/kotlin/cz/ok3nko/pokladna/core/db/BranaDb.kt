@@ -1,8 +1,10 @@
 package cz.ok3nko.pokladna.core.db
 
 import app.cash.sqldelight.db.SqlDriver
+import co.touchlab.kermit.Logger
 import cz.ok3nko.pokladna.core.ZdraviDb
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,15 +12,18 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 /**
  * Brána přístupu k DB (docs/22 kap. 5.3, 6.4): zdraví instance a poškození za běhu. Spouštěče
  * poškození: výjimka CORRUPT/NOTADB ([hlidej]), selhaný `quick_check`, Android `onCorruption`.
  *
  * **Režim otevírání** (op N2 2. kola): dokud instance nevznikla, [hlasPoskozeni] nic nezavírá ani
- * nespouští – jen nastaví [poskozeniPriOtevirani]. Za běhu: `OK → POSKOZENA` (idempotentně přes
- * `compareAndSet`, op N4), příznak `ZJISTENO` (jen kde žádný není) a [poHlaseni] = zavření ve scope
- * registru, nikdy ve scope instance (bz S1). Soubor se přejmenuje až při dalším otevření.
+ * nespouští – jen nastaví [poskozeniPriOtevirani]. Režim končí [spust] až po posledním kroku otevření,
+ * který může selhat (op S1). Za běhu: `OK → POSKOZENA` (idempotentně přes `compareAndSet`, op N4),
+ * příznak `ZJISTENO` (jen kde žádný není) a [poHlaseni] = zavření ve scope registru, nikdy ve scope
+ * instance (bz S1). Soubor se přejmenuje až při dalším otevření.
  */
 internal class BranaDb(private val odkladani: Odkladani) {
     private val _zdravi = MutableStateFlow(ZdraviDb.OK)
@@ -52,15 +57,20 @@ internal class BranaDb(private val odkladani: Odkladani) {
         throw t
     }
 
+    /**
+     * Příznak `ZJISTENO` se zapisuje **vždy** (i ve stavu `ZAVRENA` nebo při opakovaném hlášení, op N1);
+     * idempotentní je jen přechod stavu a zavření. Požadavek PR 5 (docs/22 kap. 15): počítadlo operací
+     * brány musí krýt i dobu tohoto volání (zápis příznaku bez zámku × odložení pod zámkem, bz 6).
+     */
     fun hlasPoskozeni(duvod: DuvodPoskozeni) {
         if (otevirani) {
             poskozeniPriOtevirani = true
             return
         }
-        if (!_zdravi.compareAndSet(ZdraviDb.OK, ZdraviDb.POSKOZENA)) return
+        val prechod = _zdravi.compareAndSet(ZdraviDb.OK, ZdraviDb.POSKOZENA)
         // selhání zápisu příznaku nebrání zavření: další otevření najde nezdravou instanci a kontrolu provede znovu
         runCatching { odkladani.zapisZjisteno(duvod) }
-        poHlaseni?.invoke()
+        if (prechod) poHlaseni?.invoke()
     }
 
     /** Krok 1 zavření: nové operace selžou; `POSKOZENA` zůstane. */
@@ -123,3 +133,22 @@ internal class ZapisDb(
         class Neshoda(val neshody: List<NeshodaPragmy>) : Vysledek<Nothing>
     }
 }
+
+/**
+ * Driver se zavírá **právě jednou** (op S1, bz 5): při chybě otevření i při zavření instance.
+ * Výjimka z `close()` se nepropaguje (Q10: `otevri` nikdy nevyhodí výjimku ze zavírání), loguje se
+ * jen typ – zpráva může obsahovat cestu.
+ */
+@OptIn(ExperimentalAtomicApi::class)
+internal class ZaviracDriveru(private val d: SqlDriver, private val log: Logger?) {
+    private val zavreno = AtomicBoolean(false)
+
+    fun zavri() {
+        if (!zavreno.compareAndSet(expectedValue = false, newValue = true)) return
+        runCatching { d.close() }.onFailure { log?.w { "Zavření driveru selhalo: ${it::class.simpleName}" } }
+    }
+}
+
+/** Obsluha nezachycených výjimek korutin DB (bz 5): jen typ, bez zprávy (může obsahovat cestu). */
+internal fun obsluhaVyjimek(log: Logger?): CoroutineExceptionHandler =
+    CoroutineExceptionHandler { _, t -> log?.e { "Nezachycená výjimka DB: ${t::class.simpleName}" } }

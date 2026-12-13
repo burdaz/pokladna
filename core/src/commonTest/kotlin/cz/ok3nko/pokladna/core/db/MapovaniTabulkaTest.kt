@@ -206,20 +206,29 @@ class MapovaniTabulkaTest {
         }
     }
 
-    /** `jeTrvalaChybaCteni` jen CANTOPEN/READONLY (vč. rozšířených), ne IOERR, BUSY, CORRUPT. */
+    /**
+     * `jeTrvalaChybaCteni` zúžené (op N5): jen READONLY_CANTINIT/DIRECTORY/DBMOVED a CANTOPEN se známým
+     * `errno` mimo vyčerpání prostředků a oprávnění; na iOS bez dostupných chráněných dat nikdy ([Q9 A]).
+     */
     @Test
     fun trvalaChybaCteni() {
-        for (k in listOf(
-            14,
-            270,
-            8,
-            264,
-            520,
-            1032,
-        )) {
-            assertEquals(true, jeTrvalaChybaCteni(SqliteKodException(k)), "kód $k")
+        val trvala = { t: Throwable -> jeTrvalaChybaCteni(t, jeIos = false) { null } }
+        for (k in listOf(1288, 1544, 1032)) assertEquals(true, trvala(SqliteKodException(k)), "kód $k")
+        // CANTOPEN jen se známým errno, které není EMFILE/ENFILE/EPERM/EACCES …
+        assertEquals(true, trvala(SqliteKodException(14, errno = 21)), "EISDIR")
+        assertEquals(true, trvala(SqliteKodException(14, errno = 2)), "ENOENT (iOS: WAL bez -wal)")
+        assertEquals(true, trvala(IllegalStateException("x", SqliteKodException(14, errno = 62))), "ELOOP v řetězci")
+        for (e in listOf(1, 4, 5, 12, 13, 23, 24, 35)) {
+            assertEquals(false, trvala(SqliteKodException(14, errno = e)), "CANTOPEN errno $e")
         }
-        for (k in listOf(10, 5, 11, 26, 13, 1)) assertEquals(false, jeTrvalaChybaCteni(SqliteKodException(k)), "kód $k")
+        for (k in listOf(14, 270, 8, 264, 520, 10, 5, 11, 26, 13, 1)) {
+            assertEquals(false, trvala(SqliteKodException(k)), "kód $k")
+        }
+        // iOS: Q9 dřív – bez potvrzených chráněných dat nic není trvalé; s nimi platí stejná pravidla
+        for (ch in listOf(null, false)) {
+            assertEquals(false, jeTrvalaChybaCteni(SqliteKodException(1288), jeIos = true) { ch }, "iOS chranena=$ch")
+        }
+        assertEquals(true, jeTrvalaChybaCteni(SqliteKodException(1288), jeIos = true) { true })
         assertEquals(true, jeKorupce(IllegalStateException("x", SqliteKodException(779))))
         assertEquals(false, jeKorupce(SqliteKodException(8458)))
     }

@@ -63,7 +63,7 @@ sealed interface OtevreniVysledek {
     data class NeocekavanaChyba(val typ: String) : OtevreniVysledek
 }
 
-/** Upozornění při otevření (docs/22 kap. 2.1): trvalá se odvozují při každém otevření, jednorázová drží do `potvrd`. */
+/** Upozornění při otevření (docs/22 kap. 2.1): trvalá ([trvale]) se odvozují při každém otevření, jednorázová drží do `potvrd`. */
 sealed interface UpozorneniPriOtevreni {
     /** Trvalé: nedokončená QR platba (číslo přidělené, rezervace otevřená). */
     data class NedokoncenaQr(val poradCis: String, val pridelen: Long, val castkaQr: Long?, val celkem: Long?) :
@@ -78,8 +78,12 @@ sealed interface UpozorneniPriOtevreni {
     /** Jednorázové: proběhla migrace, [snimek] = název snímku před migrací. */
     data class Migrace(val z: Long, val na: Long, val snimek: String) : UpozorneniPriOtevreni
 
-    /** Jednorázové [Q1 A]: příznak poškození, `integrity_check` prošel; [opakovane] = 2. do 30 dní. */
+    /**
+     * [Q1 A]: příznak poškození, `integrity_check` prošel. `opakovane = false` = jednorázové (do `potvrd`);
+     * `opakovane = true` = **trvalé**, odvozené při každém otevření z `udalost`: ≥ 2× `POSKOZENI_NEPOTVRZENO`
+     * za posledních 30 dní (čas v budoucnosti se počítá do okna); zmizí samo, až v okně zbude < 2.
+     */
     data class PoskozeniNepotvrzeno(val opakovane: Boolean) : UpozorneniPriOtevreni
 
-    val trvale: Boolean get() = this is NedokoncenaQr || this is OdlozeneDb
+    val trvale: Boolean get() = this is NedokoncenaQr || this is OdlozeneDb || (this is PoskozeniNepotvrzeno && opakovane)
 }
