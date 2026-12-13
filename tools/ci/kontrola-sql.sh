@@ -16,6 +16,7 @@ cd "$top" || exit 2
 pl=tools/ci/kontrola-sql.pl
 
 if [ "${1:-}" != "--samotest" ]; then
+  unset KONTROLA_SQL_KOREN # odříznutí prefixu jen v samotestu; v hlavním režimu cesty od kořene repa
   ps=( '*.kt' '*.sq' '*.sqm' ':(exclude,glob)**/src/*Test/**' )
   seznam=$(mktemp)
   trap 'rm -f "$seznam"' EXIT
@@ -44,7 +45,7 @@ selhalo=0
 ocekavej() {
   local kod=$1 popis=$2 soubor=$3 rc
   set +e
-  KONTROLA_SQL_POVOLENO="$tmp/povoleno.txt" perl "$pl" "$soubor" >/dev/null 2>&1
+  KONTROLA_SQL_POVOLENO="$tmp/povoleno.txt" KONTROLA_SQL_KOREN="$tmp" perl "$pl" "$soubor" >/dev/null 2>&1
   rc=$?
   set -e
   if [ "$rc" -ne "$kod" ]; then
@@ -72,6 +73,7 @@ vzorekCesta() {
 UF=core/src/jvmCommon/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruFile.kt
 UI=core/src/iosMain/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruIos.kt
 LOG=core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/log/ExportLogu.kt
+PD=core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/ParametryDb.kt
 
 : > "$tmp/povoleno.txt"
 
@@ -217,6 +219,17 @@ ocekavej 1 "Z12 UpravySouboruX.kt v core/db" "$(vzorekCesta core/src/commonMain/
 ocekavej 1 "Z12 UpravySouboruIos.kt v jiném source setu" "$(vzorekCesta core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruIos.kt 'unlink(c)')"
 ocekavej 1 "Z12 log mimo core/commonMain" "$(vzorekCesta shared/src/commonMain/kotlin/cz/ok3nko/pokladna/core/log/A.kt 'fs.delete(p)')"
 ocekavej 1 "Z12 log v podadresáři" "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/log/x/A.kt 'fs.delete(p)')"
+# bz (ověření oprav 2b): výjimka kotvená ^ od kořene repa, ne podle konce cesty
+ocekavej 1 "Z12 přesná cesta pod jiným adresářem" "$(vzorekCesta "x/$UF" 'Files.deleteIfExists(p)')"
+ocekavej 1 "Z12b core/log pod jiným adresářem" "$(vzorekCesta "shared/$LOG" 'SystemFileSystem.sink(p)')"
+# Z13: zeSouboruDb( jen v ParametryDb.kt (přesná cesta)
+ocekavej 0 "Z13 v ParametryDb.kt"        "$(vzorekCesta "$PD" 'fun zeSouboruDb(nazev: String) = Db(nazev); NazevSouboru.Db.zeSouboruDb(nazev)')"
+ocekavej 1 "Z13 v jiném souboru core/db" "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/Priznak.kt 'NazevSouboru.Odlozeny.zeSouboruDb("../x", 1, 1)')"
+ocekavej 1 "Z13 ParametryDb.kt jinde"    "$(vzorek ParametryDb.kt 'NazevSouboru.Db.zeSouboruDb(n)')"
+ocekavej 1 "Z13 ParametryDb.kt pod jiným adresářem" "$(vzorekCesta "x/$PD" 'NazevSouboru.Db.zeSouboruDb(n)')"
+ocekavej 1 "Z13 mezera před závorkou"    "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'Db.zeSouboruDb (n)')"
+ocekavej 1 "Z13 reference ::zeSouboruDb" "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'val f = NazevSouboru.Db.Companion::zeSouboruDb')"
+ocekavej 0 "Z13 komentář"                "$(vzorekCesta shared/src/commonMain/kotlin/A.kt '// zeSouboruDb(n) volá jen SouborDb')"
 # Z12b: přepis obsahu, zkrácení, kopie a přesun (bz 1)
 ocekavej 1 "Z12b writeBytes"             "$(vzorek A.kt 'File(c).writeBytes(b)')"
 ocekavej 1 "Z12b writeText"              "$(vzorek A.kt 'File(c).writeText("x")')"
@@ -316,16 +329,6 @@ printf '%s\t%s\t%s\n' "$sqm2" "náprava R17 (a)" "review PR Y" >> "$tmp/povoleno
 ocekavej 0 "Z11 DROP INDEX a ALTER v .sqm se záznamem" "$sqm2"
 printf '%s\n' "$sqm" > "$tmp/povoleno.txt"
 ocekavej 2 "chybný seznam výjimek"       "$sqm"
-# vzorekCesta <relativní cesta> <obsah>; vrátí cestu (výjimky Z12/Z12b podle cesty)
-vzorekCesta() {
-  n=$((n + 1))
-  mkdir -p "$tmp/$n/$(dirname "$1")"
-  printf '%s\n' "$2" > "$tmp/$n/$1"
-  echo "$tmp/$n/$1"
-}
-UF=core/src/jvmCommon/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruFile.kt
-UI=core/src/iosMain/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruIos.kt
-LOG=core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/log/ExportLogu.kt
 
 : > "$tmp/povoleno.txt"
 
@@ -371,6 +374,29 @@ git -C "$repo" add "core/src/commonMain/sqldelight/ř/příklad.sq"
 hlavni 1 "porušení ve sledovaném souboru s diakritikou v cestě"
 git -C "$repo" rm -q --cached "core/src/commonMain/sqldelight/ř/příklad.sq"
 hlavni 0 "po odebrání porušení"
+# KONTROLA_SQL_KOREN v hlavním režimu nic neodřízne (výjimka jen od kořene repa)
+mkdir -p "$repo/x/1/core/src/jvmCommon/kotlin/cz/ok3nko/pokladna/core/db"
+printf 'fun f() = Files.deleteIfExists(p)\n' > "$repo/x/1/core/src/jvmCommon/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruFile.kt"
+git -C "$repo" add x
+set +e
+(cd "$repo" && env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE KONTROLA_SQL_KOREN=x tools/ci/kontrola-sql.sh) >/dev/null 2>&1
+rc=$?
+set -e
+if [ "$rc" -ne 1 ]; then
+  echo "samotest SELHAL (hlavní režim): KONTROLA_SQL_KOREN obešel výjimku (čekáno 1, bylo $rc)"
+  selhalo=$((selhalo + 1))
+fi
+git -C "$repo" rm -q -r --cached x
+# Z13 v hlavním režimu: ParametryDb.kt na přesné cestě projde, jinde ne
+mkdir -p "$repo/core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db"
+printf 'val d = NazevSouboru.Db.zeSouboruDb(n)\n' > "$repo/core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/ParametryDb.kt"
+git -C "$repo" add core/src/commonMain/kotlin
+hlavni 0 "Z13 v ParametryDb.kt"
+printf 'val d = NazevSouboru.Db.zeSouboruDb(n)\n' > "$repo/core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/Jiny.kt"
+git -C "$repo" add core/src/commonMain/kotlin
+hlavni 1 "Z13 mimo ParametryDb.kt"
+git -C "$repo" rm -q --cached core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/Jiny.kt
+hlavni 0 "Z13 po odebrání"
 if [ "$(id -u)" -ne 0 ]; then
   chmod 000 "$repo/core/src/commonMain/sqldelight/ř/ok.sq"
   hlavni 2 "nečitelný sledovaný soubor"
