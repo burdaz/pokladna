@@ -4,6 +4,8 @@
 
 Rozsah: `16` kap. 3.5 kroky 1–2 a 4–8 (krok 3 pragmy je hotový z PR 1, krok 9 = vrátit `Ok`). Dál body odložené z PR 1 a PR 2: mutex, `quick_check`, mapování výjimek, `android_metadata` a D2 = B1. Dál detekce klonu a restartu řady proti **fake** `ZarizeniTrezor` (`16` kap. 6.6.1; při [Q4 A] v navazujícím PR 2c) a obnova po pádu. Jen návrh: signatury a pseudokód, žádný produkční kód.
 
+**Pozn. (13. 12. 2026, PR 2c):** kap. 8 (klon a restart řady) je **nahrazena `24-navrh-core-klon.md`** (v3, implementováno; odchylky kap. 0.5). Rozhodnutí K2 A mění kap. 8.3: detekce **zapisuje** `KLON_INSTALACE(zjisteno)` („zjištěno, nevyřešeno“), dřív „detekce sama nic nezapisuje“. Dále platí podle `24`: ř. 3 jen při značce ≠ `instalace`; potlačení jen u `CIZI_ZNACKA`; `ZnackaNezapsana` je trvalé upozornění; testy `KlonRestartTest` → `24` kap. 10; požadavky 2c v kap. 15 → `24` kap. 14. Kap. 8 níže zůstává jako historický výchozí bod.
+
 **Stav 13. 12. 2026: PR 2b implementován** (větev `feat/core-otevreni`, kroky 1–6, 8, D2 = B1; odchylky kap. 0.5). Klon a restart řady (kap. 8, krok 7) = **PR 2c, zatím neimplementováno**.
 
 Závazný rámec: `CLAUDE.md`, `13` (body 3, 6, 7, 12), `16` v3.5 (kap. 3.3–3.5, 5.9, 6.5, 6.6.1, 7, 8, 9, 11, 12, 13). `docs/16` se tímto PR nemění; navržené změny jsou v kap. 17.
@@ -606,6 +608,8 @@ Snimkovac.snimek(d, z): NazevSouboru.Snimek
 ---
 
 ## 8. Klon a restart řady (krok 7; při [Q4 A] v PR 2c)
+
+> **Nahrazeno `24`** (PR 2c, implementováno 13. 12. 2026). Platí `24` kap. 4–7; K2 A mění kap. 8.3 (detekce zapisuje `KLON_INSTALACE(zjisteno)`). Text níže je historický.
 
 ### 8.1 Rozhodovací tabulka (PRODUKCE; v PG bez dialogu [D], jen zapsat chybějící značku)
 

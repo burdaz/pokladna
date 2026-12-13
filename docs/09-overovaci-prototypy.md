@@ -159,3 +159,21 @@ Rozdíl v počtech je dán testy jen pro danou platformu (`jvmTest`, `iosTest`, 
 **Zjištění z testů na zařízení a simulátoru:**
 - WAL bez souboru `-shm` trvalou chybou čtení není: spojení jen pro čtení `-shm` založí (JVM, iOS simulátor, Android API 31 i 35). Trvalá chyba byla ověřena jen na iOS simulátoru: DB ve WAL bez `-wal` → `CANTOPEN` s `errno` `ENOENT`. `errno` (`sqlite3_system_errno`) zná jen iOS (`22` kap. 2.1).
 - Neověřeno (zbývá): iOS ochrana souborů a `F_FULLFSYNC` adresáře na zařízení (PR 7, S8), Android 12 na fyzickém telefonu.
+
+## 6a. Klon a restart řady, zpevněné čtení odložených DB (PR 2c `feat/core-klon`, 13. 12. 2026)
+
+Návrh a rozhodnutí: `24` (K1–K6 vše A). Zpevněné čtení nedůvěryhodné (odložené) DB: `immutable=1`, `NOFOLLOW`, `DEFENSIVE`, `trusted_schema=0`, `cell_size_check=1`, `mmap_size=0`, limity a časový rozpočet (`24` kap. 5.3).
+
+**Měření `MereniCteniOdlozenychTest`** (opt-in, příkaz v `11`; tester 13. 12. 2026; rozpočty 2 s na soubor a 5 s celkem):
+
+| Platforma | Vzorek | Velikost | Doba čtení |
+|---|---|---|---|
+| JVM (MacBook) | roční | 19 124 KiB | 13,6 ms |
+| JVM (MacBook) | pětiletý | 95 944 KiB | 17,1 ms |
+| Android API 35 (Motorola moto g06 power) | roční | 19 152 KiB | 60,6 ms |
+| Android API 35 (Motorola moto g06 power) | pětiletý | 96 068 KiB | 118,8 ms |
+
+- Rozpočty 2 s/soubor a 5 s celkem mají velkou rezervu (nejhorší změřené 118,8 ms). Dřívější hrubé JVM měření v `24` kap. 0.5 (9 ms / 17 ms) je touto tabulkou nahrazeno.
+- **iOS neměřeno** (simulátor ani iPhone); změřit nejpozději s PR 7. Android API 31 neměřeno.
+
+**Ověření na zařízení:** Android API 35 (moto g06 power) `:core:connectedAndroidDeviceTest` **498/498**. Zpevňující pragmy `trusted_schema=0`, `cell_size_check=1`, `mmap_size=0` zpětně přečteny. `CancellationSignal` přeruší dotaz po ~300 ms. **Neověřeno:** Android API 31 (emulátor) a fyzický iPhone (iOS: `immutable=1` nad WAL DB bez `-wal`, `sqlite3_progress_handler`, `realpath` kontejneru; `24` nález 15, kap. 5.3).
