@@ -167,7 +167,6 @@ class OdkladaniTest {
         assertFalse(u.presun(s.snimek(1, 1), s.snimek(1, 2)))
     }
 
-    /** Výpis odložených: kotvený regex, jen toto prostředí, i osiřelý T-wal. */
     /** Bz (ověření oprav 2b): každý typovaný název má tvar `pokladna-<p>.…` bez `/` a bez `..`. */
     @Test
     fun nazevSouboruJenVAdresariDb() {
@@ -196,6 +195,7 @@ class OdkladaniTest {
         }
     }
 
+    /** Výpis odložených: kotvený regex, jen toto prostředí, i osiřelý T-wal. */
     @Test
     fun vypisOdlozenych() {
         val v = listOf(
