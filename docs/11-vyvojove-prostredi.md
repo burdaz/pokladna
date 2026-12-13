@@ -136,6 +136,47 @@ Plný log a HTML reporty (`*/build/reports/tests/`) otevírat jen při ladění 
 
 Změna šablon v `EetXml` musí projít `verify_template.py` (a `GoldenTest`, `SignatureJvmTest`).
 
+### Ověření závislostí (verification-metadata)
+
+Soubor `gradle/verification-metadata.xml` (v repu) obsahuje sha256 všech závislostí a pluginů. Platí **lokálně i v CI, strict**: neznámý nebo změněný artefakt shodí build. Konfigurace: jen `sha256` (`verify-signatures=false`, bez PGP; pro kritické skupiny přehodnotit před 1.0), `verify-metadata=true`, `trusted-artifacts` jen `-sources`/`-javadoc` (kvůli IDE). Důvěra = stav artefaktu při prvním zápisu; pozdější změna obsahu stejné verze se odhalí. Verifikace nepokrývá, co jde mimo Gradle resolution: Konan LLVM/sysroot (download.jetbrains.com), JDK, Android SDK.
+
+**Kdy přegenerovat:**
+- nová nebo změněná závislost či plugin (`gradle/libs.versions.toml`, build skripty), **i změna typu závislosti bez nové knihovny** (`api` → `implementation`, přesun mezi source sety): změní se rozlišení verzí v jiných modulech (příklad: Ktor v `eet` jako `implementation` → `core` resolvuje kotlinx-io 0.8.0 místo 0.9.0);
+- nová Gradle úloha v CI: přidat ji do polí `ULOHY_*` v `tools/verification-metadata.sh` (udržovat shodně s `ci.yml`), jednorázově lze předat jako argument (jen úlohy běžící i na Linuxu – argument jde do obou kroků; úlohy jen pro macOS/iOS patří do `ULOHY_IOS`);
+- rebase na `main`, kde se metadata změnila (viz níže);
+- Renovate PR s červeným CI (Renovate přegeneruje jen úlohou `dependencies` kořenového projektu na Linuxu s `--dependency-verification lenient`, a to jen když má hostovaná App povolené spouštění wrapperu; závislosti modulů, iOS a aapt2 proto obvykle chybí).
+
+```bash
+tools/verification-metadata.sh               # výchozí: macOS + Docker linux/amd64
+tools/verification-metadata.sh --jen-docker  # jen Docker + kontrola (první krok u Renovate PR)
+tools/verification-metadata.sh --no-docker   # jen nouzově
+tools/verification-metadata.sh --prune       # úklid starých verzí, zřídka
+tools/verification-metadata.sh :modul:uloha  # další úlohy (jen názvy úloh, přepínače Gradlu skript odmítne)
+tools/verification-metadata.sh --help
+```
+
+- **Výchozí běh:** (1) macOS: `--write-verification-metadata sha256` nad úlohami všech jobů CI (jvm-android, ios, lint) a lokálními úlohami mimo CI (`ULOHY_LOKALNI`: `:androidApp:lintDebug`, `:core:assembleAndroidDeviceTest` – Android lint a APK instrumentovaných testů resolvují vlastní artefakty; do kontejneru se neposílají), vždy `--rerun-tasks`; (2) Linux amd64 v Dockeru nad čistou kopií `git ls-files` (bez bind mountů, `docker cp` tam i zpět, ven jen metadata; kopie se kontroluje stejným seznamem zakázaných cest jako hooky – `tools/git-hooks/zakazane-cesty.sh`): úlohy jobů jvm-android a lint; (3) kontrola: blok `<configuration>` musí být přesně povolená konfigurace (`KONFIGURACE` ve skriptu), žádný existující sha256 se nesmí změnit ani zmizet, žádné `also-trust`/`trusted-key`/`ignored-key`/`pgp`, počet extrahovaných checksumů musí sedět (změna formátu souboru kontrolu nevyřadí); vypíše nové komponenty; (4) ověřovací běh strict bez zápisu – **jen macOS**, Linux ověří až CI. Při porušení nebo jakémkoli selhání skript vrátí původní soubor. Zápis je přírůstkový. Docker se ověří (a image stáhne) před krokem 1. Pod emulací trvá krok 2 cca 20–40 min; **jen jeden Docker běh naráz** (souběžné emulace amd64 se navzájem zpomalují na dvojnásobek a víc).
+- Linux potřebuje navíc `aapt2-…-linux.jar` a `kotlin-native-prebuilt-…-linux-x86_64.tar.gz`; iOS build z Xcode (`:shared:embedAndSignAppleFrameworkForXcode`) potřebuje úlohy `…ResolveResourcesFromDependencies` (jsou ve skriptu).
+- **`--no-docker`:** Linuxové artefakty se nedoplní; checksum z výpisu selhaného CI = přijetí bez ověření, uvést v PR.
+- **`--prune`:** vyprázdní `<components>` a vygeneruje znovu (znovu-TOFU všeho); zbylé checksumy se porovnají s původním souborem.
+- **Režim zápisu** (krok 1 i 2) sám na nesouhlas checksumu nepadá: artefakt z poškozené cache se spustí dřív, než ho krok 3 odhalí (zbytkové riziko TOFU).
+- **Docker image** skriptu je připnutý na digest (`IMAGE` ve skriptu), Renovate ho neaktualizuje: obnovovat ručně (`docker buildx imagetools inspect eclipse-temurin:17-jdk`).
+
+**Konflikt v metadatech při rebase na `main`:** při `git rebase main` je `--ours` = `main` (`--theirs` = přenášený commit; při `git merge main` je to obráceně). Během rebase skript nespouštět (soubor je nesloučený a konflikt se může opakovat u každého commitu):
+
+```bash
+git checkout --ours gradle/verification-metadata.xml   # verze z main (u každého konfliktního commitu)
+git add gradle/verification-metadata.xml && git rebase --continue
+# po dokončení rebase, jen když větev přidává nebo mění závislosti či úlohy CI:
+tools/verification-metadata.sh                         # přírůstkově doplní jen nové artefakty větve
+git diff gradle/verification-metadata.xml              # jen očekávané přírůstky
+git commit -m "chore(build): přegenerovat verification-metadata" gradle/verification-metadata.xml
+```
+
+**Renovate PR:** (1) projít diff PR (jen očekávané skupiny a verze, žádné nečekané změny v `ci.yml`, build skriptech nebo `renovate.json5`); (2) `git switch <větev Renovate>` → `tools/verification-metadata.sh --jen-docker` – nový kód poběží jen v kontejneru, skript vypíše nové komponenty; smí přibýt jen nové verze aktualizované skupiny, nečekaná skupina nebo tranzitivní závislost = zastavit a prověřit; (3) teprve pak plný běh `tools/verification-metadata.sh` (macOS doplní iOS a lokální úlohy; nový kód tím poběží na stroji s tajemstvími); (4) kontrola diffu → commit → push (dělá řídicí session po souhlasu autora). Automerge je vypnutý, každý PR se kontroluje ručně.
+
+**Experiment bez metadat:** `./gradlew … --dependency-verification lenient` jen lokálně; nikdy do CI, skriptů ani `gradle.properties`.
+
 ### Lint: ktlint a detekt
 
 ```bash
@@ -150,7 +191,7 @@ Změna šablon v `EetXml` musí projít `verify_template.py` (a `GoldenTest`, `S
 - **Rozsah:** ktlint `*/src/**/*.kt` a skripty `*.gradle.kts` (bez `build/`, `EetXml.kt` – kanonické šablony exc-c14n – a `vzory/` – golden data FS); detekt `eet/src`, `core/src`, `shared/src`, `androidApp/src`. Konfigurace: `.editorconfig` (sekce `[*.{kt,kts}]`), `config/detekt/detekt.yml` (jen odchylky od výchozí konfigurace).
 - **Fáze A (neblokující):** nálezy build neshodí (jen varování s počtem a odkazem na report), pád nástroje ano (detekt exit 1 nebo 3 = chyba nebo neplatná konfigurace; ktlint exit 1 bez nálezů v reportu, nečitelný soubor nebo interní chyba pravidla; nevyřešená závislost). Přepnutí: `-Plint.strict=true`, trvale `lintStrictDefault = true` v kořenovém `build.gradle.kts`.
 - **Proč CLI přes `JavaExec`, ne Gradle pluginy:** detekt 2.0 je zatím alpha; jeho plugin (i ktlint pluginy třetích stran) by na classpath buildscriptu přinesl vlastní Kotlin a závislosti vedle KGP a AGP. CLI běží v samostatném JVM s vlastní konfigurací (`ktlintCli`, `detektCli`), classpath buildscriptu se nemění (`./gradlew buildEnvironment`). ktlint-cli publikuje i fat jar (varianta `shadowed`) – konfigurace proto vyžaduje `Bundling.EXTERNAL`.
-- **Verze:** detekt `2.0.0-alpha.6` (tabulka kompatibility Gradle 9.6.1 / Kotlin 2.4.10; `kotlin-compiler` má „strictly“ 2.4.10) → po vydání stabilní 2.0.0 přejít. ktlint `1.8.0` (2.0.0 má novou group, zatím příliš čerstvá). Aktualizace jen ručně (Renovate skupina „Lint (detekt, ktlint)“, bez automerge, 14 dní); po aktualizaci ručně přegenerovat `gradle/verification-metadata.xml`, až bude zaveden (Renovate ho nepřegeneruje), a ověřit `./gradlew detekt` (neznámé klíče konfigurace detekt odmítne).
+- **Verze:** detekt `2.0.0-alpha.6` (tabulka kompatibility Gradle 9.6.1 / Kotlin 2.4.10; `kotlin-compiler` má „strictly“ 2.4.10) → po vydání stabilní 2.0.0 přejít. ktlint `1.8.0` (2.0.0 má novou group, zatím příliš čerstvá). Aktualizace jen ručně (Renovate skupina „Lint (detekt, ktlint)“, bez automerge, 14 dní); po aktualizaci přegenerovat `gradle/verification-metadata.xml` (Renovate ho pro tyto úlohy nepřegeneruje; viz „Ověření závislostí“ výše) a ověřit `./gradlew detekt` (neznámé klíče konfigurace detekt odmítne).
 - **Baseline:** detekt páruje nálezy podle signatury (pravidlo, soubor, deklarace; u některých pravidel i text výrazu, např. `ComplexCondition`), ne podle řádků – posun kódu baseline nerozbije, úprava výrazu nález znovu vyvolá. ktlint baseline nemá; jeho nálezy odstraní jednorázový `ktlintFormat`.
 - **Baseline a `eet`:** v baseline nesmí být nálezy `TooGenericExceptionCaught`, `SwallowedException` a `ForbiddenComment` z `eet/` (`EetClient`, `EetResponseParser`). Signatura je hrubá (`třída$e: Exception`), takže by potichu potlačila i nový `catch`, který spolkne `CancellationException` nebo chybu podpisu (klasifikace R20). Po každém `detektBaseline` je z baseline odstranit; zůstávají viditelné v reportu a před blokujícím režimem se vyřeší v kódu nebo `@Suppress` s komentářem přímo u místa po review `kontrolor-eet`.
 - **Nečitelný soubor** (chyba syntaxe) hlásí jen ktlint jako pád; detekt v light mode ho tiše přeskočí (zachytí ho i kompilace v ostatních jobech).
