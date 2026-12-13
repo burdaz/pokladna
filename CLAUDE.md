@@ -15,16 +15,16 @@ Open-source pokladna pro stánkaře (**Android + iPhone**) s EET 2.0 (ČR, ostr�
 - `11` vývojové prostředí, **všechny příkazy**, Python/venv · `12` plán a checklist · `13` ADR – 25 základních rozhodnutí
 - `14` nastavení GitHubu, gitu, Claude Code, hosting a CI · `15` řízení agentů, postup úkolu, zásady úspory
 - `16` **návrh modulu `core`** (schéma, fronta EET, blokace, číselná řada, prostředí, obnova DB; R1–R29) – zdroj pro `core` a technické detaily
-- `18` **návrh parseru odpovědi FS** (PR 3a: `EetResult`, `NeplatnaOdpoved`, `SoapFault`, R28)
+- `18` **návrh parseru odpovědi FS** (PR 3a: `EetResult`, `NeplatnaOdpoved`, `SoapFault`, R28) · `19` transport EET (PR 3c, brána B-2) · `20` odesílání `EetOdesilac` (PR 3b) · `21` verzování, podpis a vydání · `22` otevření DB (PR 2b/2c) · `23` PreToolUse hook `bash-guard`
 - `docs/zdroje/` oficiální podklady FS + testovací `.p12` s heslem – **v `.gitignore`, nikdy do gitu** (část TLP:AMBER)
 - `tools/eet-verify/` nezávislé ověření c14n, podpisu, SHA-256 a času proti referencím (Python, lxml, cryptography)
 
 ## Moduly
 | Modul | Typ | Obsah |
 |---|---|---|
-| `eet` | KMP (android, iosArm64, iosSimulatorArm64, jvm) | model (haléře, epoch s), `PragueTime`, `EetFormat`, `EetXml` (kanonická serializace), `Sha256` (čistý Kotlin), `MiniXml` + `EetResponseParser`, `EetClient` (Ktor), `P12Loader` expect/actual, `FsVzory` (golden data) |
-| `core` | KMP bez Compose (fáze 2) | doména a data podle `docs/16`: SQLDelight (DB pro každé prostředí), fronta EET, číselná řada, model účtenky |
-| `shared` | KMP + Compose MP, iOS framework `Shared` | `App()` (zatím diagnostika), `printing/EscPos`, `printing/BlePrinter` (Kable) |
+| `eet` | KMP (android, iosArm64, iosSimulatorArm64, jvm) | model (haléře, epoch s), `PragueTime`, `EetFormat`, `EetXml` (kanonická serializace), `Sha256` (čistý Kotlin), `MiniXml` + `EetResponseParser`, `EetOdesilac` (`priprav`/`odesli`, transport `posliSoap` – Ktor OkHttp/Darwin), `P12Loader` expect/actual, `FsVzory` (golden data) |
+| `core` | KMP bez Compose (fáze 2) | doména a data podle `docs/16`: SQLDelight (schéma v1, DB pro každé prostředí), `log` (Kermit, redakce), fronta EET, číselná řada, model účtenky |
+| `shared` | KMP + Compose MP, iOS framework `Shared` | MVVM, Koin, navigace, téma M3, `log`, `DiagnostikaScreen`, `printing/EscPos`, `printing/BlePrinter` (Kable) |
 | `androidApp` / `iosApp` | aplikace `cz.ok3nko.pokladna` | `MainActivity`, BLE oprávnění / Xcode (šablona JetBrains), SwiftUI obal, `Info.plist`, `Config.xcconfig` (TEAM_ID) |
 
 ## Rozhodnutí (nepřehodnocovat bez důvodu; podrobně `docs/13`)

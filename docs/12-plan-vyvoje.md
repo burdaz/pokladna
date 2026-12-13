@@ -4,7 +4,7 @@ Stav 12. 12. 2026. **Bez termínu:** do provozu se jde, až bude aplikace hotov�
 
 Postup po fázích. Fáze se nepřeskakují: další stavíme až na ověřeném základu. Hotové položky odškrtávat (`[x]`) a doplnit datum nebo odkaz na commit.
 
-**Aktuálně:** fáze 1 čeká na S1–S5 na zařízeních. **Fáze 2 běží souběžně s výjimkou z brány fáze 1** (R21, R26 varianta B, schváleno 12. 12. 2026): PR 1, 2, 2b (`core`) a 3a–3c (`eet`: parser, API odesílání, transport) smí vzniknout před S1–S5. Ostatní PR z `16` kap. 2 až po S1–S5. Návrh modulu `core`: `16-navrh-modulu-core.md` (v3.2, schváleno 12. 12. 2026). PR 1 hotov.
+**Aktuálně:** fáze 1 čeká na S1–S5 na zařízeních. **Fáze 2 běží souběžně s výjimkou z brány fáze 1** (R21, R26 varianta B, schváleno 12. 12. 2026): PR 1, 2, 2b (`core`) a 3a–3c (`eet`: parser, API odesílání, transport) smí vzniknout před S1–S5. Ostatní PR z `16` kap. 2 až po S1–S5. Návrh modulu `core`: `16-navrh-modulu-core.md` (v3.2, schváleno 12. 12. 2026). Výjimku z brány dostaly navíc (autor 12. 12. 2026) ktlint + detekt, Kermit, verzování + podpis a základ `shared`. PR 1, 2, 3a, 3b, 3c hotové (13. 12. 2026); PR 2b běží, 2c (klon a restart řady) po něm.
 
 ## Fáze 1 – Rozchodit a ověřit (obě platformy)
 
@@ -30,14 +30,19 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [x] (12. 12. 2026, S7 ověřeno na emulátoru API 31 a moto g06 API 35, viz `09`) Modul `core` (KMP, bez Compose) + SQLDelight 2.4.x (drivery `android-driver` / `native-driver`, JVM driver pro testy), pragmy se zpětným čtením, `db_info`, CI `:core:jvmTest` + `:core:iosSimulatorArm64Test` – PR 1 `feat/core-modul` (`16` kap. 2, 3); na telefonu s Androidem 12 ověřit `09` S7 (pragmy, dialekt)
 - [x] (12. 12. 2026, `16` v3.5; `:core:jvmTest` 159/159, `:core:iosSimulatorArm64Test` 153/153, `:core:connectedAndroidDeviceTest` na moto g06 API 35 152/152, `verifyCommonMainPokladnaDbMigration` včetně negativní kontroly, `tools/ci/kontrola-sql.sh` + `--samotest`; review oponent, bezpecak, kontrolor-eet bez BLOKUJE/KRITICKÉ/VYSOKÉ; **neověřeno na Androidu 12 (API 31, SQLite 3.32)** – spustit `:core:connectedAndroidDeviceTest`; otevřené otázky O9–O12 v `16` kap. 13 rozhodnout před zmrazením v1) Jádro schématu v1 a otevření DB podle `16`: tabulky, triggery, `1.db`, `verifyMigrations` v CI, test `sqlite_master`, grep „žádné OR REPLACE“, testy invariantů – PR 2 `feat/core-schema-jadro` (`16` kap. 4)
 - [ ] Otevření DB: dostupnost, poškození (odložit, nikdy nemazat), `quick_check`, migrace se snímkem, `Chybi`, detekce klonu a restartu řady proti fake trezoru, obnova po pádu – PR 2b `feat/core-otevreni` (`16` kap. 3.5, 6.6.1). Společná předkontrola souborů (osiřelý `-wal`, hlavička, `user_version`) je už v PR 1; 2b ji jen mapuje na `OtevreniVysledek` a doplní `quick_check`
-- [ ] Změny `eet` E1–E6 (výjimka R26 B): [x] (12. 12. 2026, návrh `18`; zpevněný `MiniXml`, tester + kontrolor-eet, `PlaygroundIT` 2/2) PR 3a `fix/eet-odpoved` (E1–E4 parser), 3b `refactor/eet-odesilani` (E5 `priprav`/`odesli` + úprava diagnostického spiku v `shared`), 3c `fix/eet-transport` (E6) (`16` kap. 10)
-- [ ] `shared`: MVVM (lifecycle-viewmodel), Koin, Navigation Compose, Compose resources (cs), vlastní téma Material 3
-- [ ] Kermit + rotační lokální log + export logu
+- [x] (13. 12. 2026) Změny `eet` E1–E6 (výjimka R26 B): PR 3a #12 (E1–E4 parser odpovědi, návrh `18`), 3c #18 (E6 transport: bez opakování POST, HTTP/1.1, limit těla 64 KiB, brána B-2, návrh `19`), 3b #21 (E5 `EetOdesilac` `priprav`/`odesli`, typované chyby podpisu, stáří zprávy podle monotónních i reálných hodin, limit 12 000 B, návrh `20` v2.3) (`16` kap. 10). Na zařízení zbývá `09` S10 (iPhone: skutečné TLS, proxy/user CA)
+- [x] (12. 12. 2026, #15) `shared`: MVVM (lifecycle-viewmodel), Koin, Navigation Compose, Compose resources (cs), vlastní téma Material 3 (kontrast AAA), diagnostika v `DiagnostikaScreen.kt`
+- [x] (13. 12. 2026, #19) Kermit + rotační lokální log + export logu (redakce citlivých hodnot, `docs/11` Logování, `PRIVACY.md`); na zařízení ověřit export a umístění logů
 - [ ] Oddělení prostředí: `debug` = playground, `release` = produkce, skrytý dočasný vývojářský režim (playground jen pro ověřovací zprávy, R22), pruh „TEST“ v UI; v datech samostatná DB pro každé prostředí (`16` kap. 7)
-- [ ] ktlint + detekt v CI, šablona PR, Conventional Commits
+  - [ ] iOS Debug bundle ID `cz.ok3nko.pokladna.debug` + kontrola v CI – PR #23 `fix/ios-debug-bundle-id` (13. 12. 2026); na iPhonu odinstalovat starý debug, v týmu registrovat obě App ID
+  - [ ] Runtime pojistka (fail-closed): typ Kotlin binárky (`Platform.isDebugBinary` / `FLAG_DEBUGGABLE`) musí souhlasit s bundle ID / packageName, jinak neotevřít DB ani neodesílat EET (rozhodnutí autora 13. 12. 2026, z PR #23)
+- [x] (12. 12. 2026, #14) ktlint + detekt v CI (zatím neblokující), šablona PR, kontrola názvu PR, Conventional Commits (hook `commit-msg`)
+- [ ] Lint blokující: až bude otevřená nejvýš jedna kódová větev → PR `ktlintFormat` → `.git-blame-ignore-revs` → `lintStrictDefault=true` → `lint` a `pr-title` do rulesetu; baseline detektu po merge eet větví přegenerovat (`docs/11`)
+- [ ] CI pojistky z PR 3b/3c (`20` kap. 8): zakázat `io.ktor` v build souborech `shared`/`core` a import `io.ktor.*` v jejich zdrojích (detekt `ForbiddenImport` nebo grep), grep na `addInterceptor`/`CLEARTEXT` v `*Main`, pojistka proti `ktor-client-logging`; volitelně detekt `ForbiddenMethodCall` na `posliSoapNa`
+- [ ] Údržba z 12.–13. 12. 2026: B9 Actions na SHA + `verification-metadata.xml` (běží); Kotlin ≥ 2.4.20 (CVE-2026-53914, po B9); nestabilní test `DarwinDratTest.velkeTeloATichoSkonciRychle` (limit 10 s); `.claude/settings.json` deny pro podpis release a zúžení `.venv/bin/python` (běží); PreToolUse hook `bash-guard` – PR #22, aktivace v `~/.claude/settings.json` podle `23` kap. 8; pre-push kontrola URL cíle a `local_ref = remote_ref` (`23` O14); fine-grained token `gh` jen pro tento repozitář (`23` O11); testy hooku v CI (`23` O15)
 
-- [ ] Verzování: SemVer v jednom místě v Gradle → `versionCode` a iOS verze
-- [ ] Podpis release: vlastní keystore mimo repo, dokumentace postupu (Play „Use existing app signing key“), CI secrets
+- [x] (13. 12. 2026, #20) Verzování: `version.properties` → Android `versionCode`/`versionName` a iOS verze, `check-version.sh` v CI
+- [x] (13. 12. 2026, #20) Podpis release: keystore mimo repo (`~/.pokladna-signing`), `tools/release/build-release.sh` (jen autor v terminálu), hooky na podpisové soubory a hesla, postup Play a iOS v `21`; podepsaný release v CI při tagu (varianta C, `21` kap. 7) zatím jen popsán
 - [ ] Testovací strategie: unit testy v `commonTest`, DB testy na JVM driveru, test upgradu DB, UI smoke testy, ruční testy na zařízeních – krátký dokument
 
 ## Fáze 3 – Doménové jádro (s testy)
@@ -48,7 +53,7 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [ ] Tržba: vznik, uložení `<v4:Data>` (neměnné), storno jako záporná tržba s vazbou
 - [ ] Fronta EET – stavový automat z `16` kap. 5 (zjednodušeně `01` kap. 6): první pokus, opakování (nové UUID, `prvni_zaslani=false`), klasifikace chyb, blokace, backoff, lhůta 48 h (upozornění od 24 h, posílat i po 48 h), `StavFronty` – PR 6 `feat/core-fronta`
 - [ ] Práce na pozadí: Android WorkManager + síťový callback; iOS při spuštění, v popředí a oportunisticky BGTaskScheduler; skutečný `ZarizeniTrezor` (Keychain / AndroidKeyStore), iOS ochrana souborů, sonda dostupnosti – PR 7 `feat/shared-pozadi`
-- [ ] Ochrana dat v aplikaci (`16` kap. 14): Android `dataExtractionRules` (vše vyloučit v `cloud-backup` i `device-transfer`), `networkSecurityConfig` bez cleartext a jen systémové CA, `allowBackup=false`, aplikace není direct-boot aware; iOS ATS bez výjimek, bez `UIFileSharingEnabled`/`LSSupportsOpeningDocumentsInPlace`, DB v Application Support s `isExcludedFromBackup` a `CompleteUntilFirstUserAuthentication` pro `.db`, `-wal`, `-shm` i adresář; totéž pro snímky (`…pred-migraci-*`, `…poskozena-*`, `…pred-obnovou-*`) a příznak poškození – s PR 7
+- [ ] Ochrana dat v aplikaci (`16` kap. 14): Android `dataExtractionRules` (vše vyloučit v `cloud-backup` i `device-transfer`), `networkSecurityConfig` bez cleartext a jen systémové CA, `allowBackup=false`, aplikace není direct-boot aware; iOS ATS bez výjimek, bez `UIFileSharingEnabled`/`LSSupportsOpeningDocumentsInPlace`, DB v Application Support s `isExcludedFromBackup` a `CompleteUntilFirstUserAuthentication` pro `.db`, `-wal`, `-shm` i adresář; totéž pro snímky (`…pred-migraci-*`, `…poskozena-*`, `…pred-obnovou-*`) a příznak poškození – s PR 7; navíc z PR 3c (`19` kap. 10): NSC bez `debug-overrides`, ATS bez výjimek, ruční test s proxy/user CA (Android selže, iOS projde = přijaté riziko), CI kontrola `plutil` a NSC
 - [ ] Ověřit tvrzení `PRIVACY.md` (vyloučení DB ze záloh a přenosu) proti implementaci a na zařízení (Android cloud i přenos zařízení, iOS) – s PR 7
 - [ ] Hlídání času zařízení proti `dat_prij` – PR 8 `feat/core-cas`
 
@@ -66,12 +71,13 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [ ] Schéma v1 doplnit o `predvolba`, `vydana_uctenka`, `uzaverka` (v1 zatím nezmrazená, R12; `16` kap. 4.4)
 - [ ] Roční připomenutí exportu, ruční mazání jen potvrzených tržeb z let před aktuálním, po exportu a potvrzení v UI
 - [ ] Export CSV (UTF-8 BOM, `;`, neutralizace vzorců `=`, `+`, `-`, `@`), záloha a obnova (nešifrovaná s rozšířeným upozorněním, verzovaný formát, bez klíče; obnova jako nedůvěryhodný vstup podle `16` kap. 6.6.2)
-- [ ] Nastavení: mezní doba odezvy, tiskárna, texty účtenky, PIN, skrytý vývojářský režim (R22; prostředí určuje build)
+- [ ] Nastavení: mezní doba odezvy, tiskárna, texty účtenky, PIN, skrytý vývojářský režim (R22; prostředí určuje build); mezní doba 2–20 s (`19`, `20`), UX zásahu podle B-3 (`19`)
+- [ ] Brána prvního releasu (`20` kap. 8): diagnostika jen v `debug` (v release jen `overeni=true`), heslo `.p12` nikdy do logu
 
 ## Fáze 5 – Zabezpečení a odolnost
 
 - [ ] iOS: trvalé uložení klíče do Keychain (`AfterFirstUnlockThisDeviceOnly`; kód v PR 4, E9) – ověřit na zařízení (`09` S8)
-- [ ] Ověření podpisu potvrzovacích zpráv FS (certifikát GFŘ / I.CA), `podpis_overen` (`16` kap. 13 O7) – samostatné issue
+- [ ] Ověření podpisu potvrzovacích zpráv FS (certifikát GFŘ / I.CA), `podpis_overen` (`16` kap. 13 O7) = **brána ostrého provozu** (přepne `OVERENI_PODPISU_ODPOVEDI`, B-2, `19`, `20`). Požadavky (B-4, `19` kap. 4): 1) kotva = vložený kořen I.CA (Public CA/RSA 06/2022) se `SecTrustSetAnchorCertificatesOnly(true)`, případně vlastní ověření řetězce, ne systémové úložiště; 2) subjekt `O=GFŘ` a CN podle prostředí: PG `NEOSTRE - playground prostredi EET`, produkce `Spolecne technicke zarizeni spravce dane EET` (`02` kap. 1.1); 3) keyUsage podpisu, platnost certifikátu k `dat_prij`; 4) ochrana proti XML Signature Wrapping (podepsaný prvek = ten, ze kterého se čte); 5) podpis kryje `uuid_zpravy`, `pok` a `test`. Ověření první produkční odpovědi a testu spojení v onboardingu je možné až po přepnutí brány
 - [ ] Automatická obnova pokladního certifikátu přes API CA EET (`02`, kap. 3), upozornění na expiraci
 - [ ] Čitelnost venku (kontrast, velikosti), ovládání jednou rukou
 - [ ] Odolnost: pád aplikace, restart, vybitá baterie, výpadek sítě uprostřed odeslání (duplicitní doručení)
@@ -81,7 +87,8 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 
 - [ ] DIS+: oznámit evidenční jednotku, vygenerovat produkční certifikát (platí 366 dní – až teď); ověřit `09` S6 (OID a řetězec produkčního `.p12`, O8)
 - [ ] Náprava odmítnuté tržby 2/3/6/7 (R17): odpověď FS na dotaz 2 (`16` kap. 15), nebo rozhodnutí autora o variantě (a)/(b) – před ostrým provozem
-- [ ] **Brána ostrého provozu: ověření podpisu odpovědi FS** (certifikát GFŘ / I.CA). Bez něj MITM s uživatelsky nainstalovanou CA (iOS) může podvrhnout `Prijato` (bezpecak k PR 3a [VYSOKÉ]). Na Androidu `network_security_config` bez `user` CA a bez `debug-overrides` v release. Pinning rozhodne autor v 3c (rozpor s „nepinovat“, `02` kap. 1.2, `17` kap. 2)
+- [ ] **Brána ostrého provozu: ověření podpisu odpovědi FS** – viz fáze 5 (B-4); do té doby se do PRODUKCE neodesílá (B-2 ve 3 vrstvách: 3c, 3b, `core` PR 6). Android `network_security_config` bez `user` CA a bez `debug-overrides` v release. Pinning: rozhodnuto nepinovat (3c O1 A, 12. 12. 2026)
+- [ ] Před ostrým provozem zopakovat kontrolu ALPN a `Alt-Svc` produkce (`09` S9); volitelně `RESTRICTED_TLS` po ověření sad s FS (testssl); ruční S10 na zařízeních (`19` kap. 10)
 - [ ] Produkce v **ověřovacím módu** z telefonu (nic se neeviduje)
 - [ ] Zkušební den na stánku, kontrola výpisu tržeb v DIS+ proti exportu z aplikace
 - [ ] Ostrý provoz
