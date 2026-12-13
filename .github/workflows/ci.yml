@@ -72,8 +72,11 @@ jobs:
       # Testy PreToolUse hooku bash-guard (docs/23, O15 A) systémovým /usr/bin/python3 (Xcode),
       # stejně jako ostré nasazení; python3 v PATH runneru je jiný (Homebrew) a nepoužívá se.
       # Jiná verze než 3.9 job neshodí: vypíše se varování a test proběhne (docs/14 kap. 5).
+      # Prostředí jako v ostrém nasazení: bez DEVELOPER_DIR/SDKROOT/TOOLCHAINS (docs/23 kap. 6).
       - name: Hook bash-guard – testy (systémový /usr/bin/python3)
+        timeout-minutes: 5  # runner má 10 s na případ; zamrzlý hook nesmí vyčerpat limit jobu
         run: |
+          unset DEVELOPER_DIR SDKROOT TOOLCHAINS
           verze=$(/usr/bin/python3 -I -S -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])')
           echo "/usr/bin/python3 $verze ($(xcrun -f python3)), $(xcodebuild -version | tr '\n' ' ')"
           case "$verze" in
