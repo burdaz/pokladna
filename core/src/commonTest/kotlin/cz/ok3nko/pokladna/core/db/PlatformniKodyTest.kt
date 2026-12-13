@@ -38,11 +38,20 @@ class PlatformniKodyTest {
         assertEquals(Mapovani.Odlozit(DuvodPoskozeni.SQLITE_CORRUPT), mapuj(e, jeIos = false) { true })
     }
 
-    /** Neexistující adresář → CANTOPEN (14) → `ChybaIo`, nikdy `Chybi` ani odložení. */
+    /**
+     * Neexistující adresář → CANTOPEN (14) → `ChybaIo`, nikdy `Chybi` ani odložení. Android framework
+     * (`ContextImpl.getDatabasePath`) adresář sám založí a otevření projde – v aplikaci ho stejně
+     * zakládá krok 1b.
+     */
     @Test
     fun neexistujiciAdresarJeCantopen() = vAdresari { adresar ->
-        val e = assertFails {
+        val r = runCatching {
             platforma.tovarna(cesta(adresar, "neni/a")).otevri(p.soubor, ZalozeniDb(p)).pouzij { PragmyDb.over(it) }
+        }
+        val e = r.exceptionOrNull()
+        if (e == null) {
+            assertTrue(platforma.nazev.startsWith("Android"), "čekána chyba otevření")
+            return@vAdresari
         }
         println("PlatformniKody ${platforma.nazev} adresář: ${kody(e)}")
         val m = mapuj(e, jeIos = false) { true }
