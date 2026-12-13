@@ -62,8 +62,8 @@ class SchemaSnimekTest {
 
     @Test
     fun integritaACiziKlice() = sCerstvouDb { d ->
-        assertEquals(listOf("ok"), d.radky("PRAGMA integrity_check", 1))
-        assertEquals(emptyList(), d.radky("PRAGMA foreign_key_check", 4))
+        assertEquals(listOf("ok"), d.pragma("PRAGMA integrity_check", 1))
+        assertEquals(emptyList(), d.pragma("PRAGMA foreign_key_check", 4))
     }
 
     /** Cíl každého FK je PK nebo UNIQUE bez podmínky (jinak SQLite hlásí chybu až při DML). */
@@ -73,7 +73,7 @@ class SchemaSnimekTest {
         var pocet = 0
         for (t in tabulky) {
             // id|seq|table|from|to
-            val fk = d.radky("PRAGMA foreign_key_list($t)", 5).map { it.split("|") }
+            val fk = d.pragma("PRAGMA foreign_key_list($t)", 5).map { it.split("|") }
             for ((_, sloupce) in fk.groupBy { it[0] }) {
                 val cil = sloupce.first()[2]
                 val cilove = sloupce.sortedBy { it[1].toInt() }.map { it[4] }
@@ -93,12 +93,12 @@ class SchemaSnimekTest {
     /** Množiny sloupců klíčů tabulky: první = PK, pak UNIQUE indexy bez podmínky. */
     private fun kliceTabulky(d: SqlDriver, t: String): List<Set<String>> {
         // cid|name|type|notnull|dflt_value|pk
-        val pk = d.radky("PRAGMA table_info($t)", 6).map { it.split("|") }.filter { it[5] != "0" }
+        val pk = d.pragma("PRAGMA table_info($t)", 6).map { it.split("|") }.filter { it[5] != "0" }
             .sortedBy { it[5].toInt() }.map { it[1] }.toSet()
         // seq|name|unique|origin|partial
-        val unikatni = d.radky("PRAGMA index_list($t)", 5).map { it.split("|") }
+        val unikatni = d.pragma("PRAGMA index_list($t)", 5).map { it.split("|") }
             .filter { it[2] == "1" && it[4] == "0" }
-            .map { i -> d.radky("PRAGMA index_info(${i[1]})", 3).map { it.split("|")[2] }.toSet() }
+            .map { i -> d.pragma("PRAGMA index_info(${i[1]})", 3).map { it.split("|")[2] }.toSet() }
         return listOf(pk) + unikatni
     }
 
