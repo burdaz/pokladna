@@ -1,6 +1,6 @@
 # 20 – Návrh: API odesílání EET (PR 3b `refactor/eet-odesilani`, E5)
 
-**Stav: implementováno** (commity na větvi `refactor/eet-odesilani`), návrh v2.2 + doplňky implementace (kap. 0.1).
+**Stav: implementováno** (commity na větvi `refactor/eet-odesilani`), návrh v2.3 + doplňky implementace (kap. 0.1).
 
 **Verze 2.3, 13. 12. 2026 – v2.3 SCHVÁLENA autorem 13. 12. 2026** (kap. 0.0c: stáří i podle reálného času, `EetMessageBuilder` internal, jediný limit 12 000 B). **v2.1 SCHVÁLENA autorem 12. 12. 2026** (O1–O13 podle doporučení); **v2.2 SCHVÁLENA 12. 12. 2026** (3c-1 kontrola v `odesli` před `try`, O14 A), review: `oponent` 2 kola, `bezpecak`, `kontrolor-eet`. Implementace po merge 3a (pořadí O6).
 
@@ -708,7 +708,8 @@ Postup (dohoda s řídicí session): po schválení `20` autorem je přidá PR 2
 | Kam | Úkol |
 |---|---|
 | `16` (PR 6, `core`) | `jeCerstva` je 50 s (ne 60 s) a od v2.3 i podle reálného času (`dat_odesl`; chybná hodnota `dat_odesl` z `core` → zpráva hned zastaralá); chyba programu z `odesli` → blokace `SYSTEMOVA` (viz kap. 7.4); `IllegalArgumentException` z enginu po odeslání (kontrolor N4) – test nebo poznámka; klasifikace `TIMEOUT` ≡ `SIT` (O-8); **invariant:** serializace Dat (`EetXml.dataElement`, `escapeAttr`) je zmrazená – každá změna potřebuje test proti uloženým Datům, jinak čekající tržby skončí `SESTAVENI` (oponent N3). Ověřeno: `GoldenTest` hlídá přesný řetězec Body vč. `dataElement` jen pro vzory FS (bez `&`/`"`); `escapeAttr` s `&`/`"` golden nehlídá (jen `EetPripravaTest`, že takový vstup skončí `SESTAVENI`); `shared` musí u `vytvor` chytat obecně `Exception` |
-| `16` (PR 6) – kontrolor v2.3 | ř. ~951: „starší 60 s“ → „starší 50 s (`jeCerstva`, monotónní i reálné hodiny; pojistka `odesli` 60 s)“; ř. ~1171 odchylka hodin `dat_prij − (dat_odesl + trvani/2)` je zkreslená až o 50 s (zpráva čeká po `dat_odesl`) → měřit od reálného času na začátku `odesli`, nebo zkreslení zapsat; **skok reálných hodin mezi `jeCerstva` a `odesli`** (> +10 s nebo za −15 s) vyvolá IAE → nesmí vést na blokaci `SYSTEMOVA` (řešení rozhodne autor, kap. 9) |
+| `16` (PR 6) – kontrolor v2.3 | ř. ~951: „starší 60 s“ → „starší 50 s (`jeCerstva`, monotónní i reálné hodiny; pojistka `odesli` 60 s)“; ř. ~1171 odchylka hodin `dat_prij − (dat_odesl + trvani/2)` je zkreslená až o 50 s (zpráva čeká po `dat_odesl`) → měřit od reálného času na začátku `odesli`, nebo zkreslení zapsat; **skok reálných hodin mezi `jeCerstva` a `odesli`** (> ~+10 s nebo za −15 s) vyvolá IAE → **rozhodnuto 13. 12.:** když `odesli` vyhodí IAE, `core` znovu zavolá `zprava.jeCerstva()`; `false` → `LOKALNI_CHYBA/ZASTARALA` bez blokace a nové sestavení, jinak chyba programu → `SYSTEMOVA` (zpráva se nespotřebuje, `require` stáří stojí před `compareAndSet`) |
+| `16` (PR 6) – oponent v2.3 | **smyčka ZASTARALA** (rozhodnuto 13. 12.): `dat_odesl` výhradně z `epochSecondsNow()` těsně před `priprav` (s testem) + pojistka: 3× po sobě `ZASTARALA` bez odeslání → odklad a log, při opakování blokace s upozorněním |
 | PR 4 | `eicFromSubject`: číst přímo RDN CN a porovnat celé s `^CZ[0-9]{8,10}$` (kontrolor N3, tester N3) |
 | `12` (CI) | místo jen `ktor-client-logging`: zakázat `io.ktor` v build souborech `shared`/`core` a import `io.ktor.*` v jejich zdrojích (bezpecak N1b), detekt `ForbiddenImport` nebo grep; volitelně detekt `ForbiddenMethodCall` na `posliSoapNa` |
 | `CLAUDE.md` (po merge) | Moduly: `EetClient` → `EetOdesilac`; odkaz na `19`, `20` |
@@ -717,6 +718,8 @@ Postup (dohoda s řídicí session): po schválení `20` autorem je přidá PR 2
 ---
 
 ## 9. Otevřené otázky pro autora
+
+**Rozhodnuto 13. 12. 2026 (cílené ověření v2.3):** potvrzeny detaily kodera (tolerance zpět 5 s / pojistka 15 s, stáří od `dat_odesl`, `EetDiagnostika` v `vzory`; `goldenTest` bere celý načtený certifikát); `EetXml.body`/`signedInfo`/`envelope`/`hlavickaElement` → `internal` (dokončení N1a); pro PR 6: IAE z `odesli` → znovu `jeCerstva()` → `ZASTARALA` místo `SYSTEMOVA`; zdroj `dat_odesl` + pojistka proti smyčce `ZASTARALA` (kap. 8).
 
 **Rozhodnuto 13. 12. 2026:** v2.3 (kap. 0.0c) – stáří i podle reálného času, `EetMessageBuilder` internal + CI zákaz `io.ktor`, jediný limit 12 000 B, noční rozhodnutí potvrzena.
 
