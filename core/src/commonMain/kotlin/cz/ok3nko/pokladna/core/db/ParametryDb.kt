@@ -3,7 +3,7 @@ package cz.ok3nko.pokladna.core.db
 import cz.ok3nko.eet.api.EetEnvironment
 
 /** Režim DB (docs/16 kap. 7, R22): `JEN_OVERENI` jen v playgroundu, bez prodeje. [kod] = hodnota v `db_info`. */
-internal enum class RezimDb(val kod: String) {
+enum class RezimDb(val kod: String) {
     PLNY("PLNY"),
     JEN_OVERENI("JEN_OVERENI"),
 }

@@ -4,7 +4,7 @@ package cz.ok3nko.pokladna.core.db
 // cesty k souborům ani data (B7).
 
 /** Neshoda jedné pragmy při zpětném čtení (docs/16 3.5 krok 3); `skutecne = null` = hodnota chybí. */
-internal data class NeshodaPragmy(val pragma: String, val ocekavano: String, val skutecne: String?)
+data class NeshodaPragmy(val pragma: String, val ocekavano: String, val skutecne: String?)
 
 /** Spojení nemá požadované pragmy; DB se nepoužije (v PR 2b výsledek `NevhodnaPlatforma`). */
 internal class NeshodaPragmatException(val neshody: List<NeshodaPragmy>) : IllegalStateException(
