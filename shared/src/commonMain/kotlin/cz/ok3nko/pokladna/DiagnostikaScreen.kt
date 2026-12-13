@@ -161,7 +161,7 @@ fun DiagnostikaScreen() {
             Button(enabled = !busy && cert != null, onClick = {
                 run("Golden test") {
                     val c = cert!!
-                    val v = withContext(Dispatchers.Default) { EetDiagnostika.goldenTest(c.signer, c.eic) }
+                    val v = withContext(Dispatchers.Default) { EetDiagnostika.goldenTest(c) }
                         ?: error("Certifikát ${c.eic} není testovací certifikát ze vzorů FS")
                     say(
                         (if (v.shoda) "✔ SHODA se vzorem FS" else "✖ NESHODA") +

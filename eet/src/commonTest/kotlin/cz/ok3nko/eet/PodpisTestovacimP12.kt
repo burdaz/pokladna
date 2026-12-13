@@ -76,7 +76,7 @@ internal object PodpisTestovacimP12 {
             "${v.eic}: BinarySecurityToken ve zprávě",
         )
 
-        val golden = assertNotNull(EetDiagnostika.goldenTest(loaded.signer, v.eic), "${v.eic}: vzor nenalezen")
+        val golden = assertNotNull(EetDiagnostika.goldenTest(loaded), "${v.eic}: vzor nenalezen")
         assertTrue(golden.digestOk && golden.podpisOk && golden.shoda, "${v.eic}: golden test diagnostiky $golden")
     }
 }
