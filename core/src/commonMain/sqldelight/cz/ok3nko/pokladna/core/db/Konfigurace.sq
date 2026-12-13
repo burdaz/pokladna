@@ -67,3 +67,7 @@ ON CONFLICT (id) DO UPDATE SET
 ulozitNastaveni:
 INSERT INTO nastaveni (klic, hodnota) VALUES (:klic, :hodnota)
 ON CONFLICT (klic) DO UPDATE SET hodnota = excluded.hodnota;
+
+-- Značka kontroly po migraci (R5, docs/22 kap. 3.4); zápis upsertem ulozitNastaveni
+nastaveni:
+SELECT hodnota FROM nastaveni WHERE klic = :klic;

@@ -1,0 +1,314 @@
+package cz.ok3nko.pokladna.core.db
+
+import app.cash.sqldelight.db.SqlDriver
+import cz.ok3nko.pokladna.core.KontrolaDb
+import cz.ok3nko.pokladna.core.OtevreniParametry
+import cz.ok3nko.pokladna.core.OtevreniVysledek
+import cz.ok3nko.pokladna.core.PokladnaCore
+import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
+import cz.ok3nko.pokladna.core.Zalozeni
+import cz.ok3nko.pokladna.core.log.Tagy
+import cz.ok3nko.pokladna.core.model.TypUdalosti
+import cz.ok3nko.pokladna.core.platform.ERR_SEC_INTERACTION_NOT_ALLOWED
+import cz.ok3nko.pokladna.core.platform.Trezor
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.uuid.Uuid
+
+/**
+ * Testovací háky otevření (migrace bez skutečné v2, docs/22 kap. 7; op N7): [priOtevirani] na začátku
+ * otevírání pod zámkem, [kontrolaNaPozadi] v kontrole na pozadí před `quick_check`.
+ */
+internal class HakyOtevreni(
+    val verze: Long = PokladnaDb.Schema.version,
+    val migrace: ((SqlDriver, Long, Long) -> Unit)? = null,
+    val priOtevirani: (() -> Unit)? = null,
+    val kontrolaNaPozadi: (suspend () -> Unit)? = null,
+)
+
+/**
+ * Registr instancí (docs/22 kap. 5.1): jeden driver na soubor v procesu. Krátký zámek chrání jen
+ * mapu; otevírání, zavírání a odkládání běží pod zámkem záznamu. [scope] je nezávislý na instancích
+ * (zavírání po poškození za běhu, bz S1). Předpoklad jednoho procesu (kontrola hlavního procesu PR 7).
+ */
+internal object RegistrDb {
+    /** Výjimku ze zavírání loguje obsluha předaná při `launch` (logger instance); tady jen pojistka bez logu (bz 5). */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + obsluhaVyjimek(null))
+    private val zamekMapy = Mutex()
+    private val mapa = mutableMapOf<String, Zaznam>()
+
+    suspend fun zaznam(klic: String): Zaznam = zamekMapy.withLock { mapa.getOrPut(klic) { Zaznam(klic) } }
+
+    /** Testy: zavře všechny instance a vyčistí mapu (R10). */
+    suspend fun vycistiProTesty() {
+        val zaznamy = zamekMapy.withLock { mapa.values.toList().also { mapa.clear() } }
+        zaznamy.forEach { z ->
+            z.zamkni {
+                z.instance?.zavriPodZamkem()
+                z.instance = null
+            }
+        }
+    }
+}
+
+/** Záznam registru: zámek a instance jednoho souboru. */
+internal class Zaznam(private val klic: String) {
+    private val mutex = Mutex()
+    var instance: PokladnaCore? = null
+
+    /**
+     * Jediný způsob zamčení (op N4 2. kola). Zámek **není reentrantní**: vnoření pro tentýž klíč
+     * odhalí prvek kontextu [DrzitelZamku] a skončí [IllegalStateException] (op N9). Prvek drží
+     * **všechny** zamčené klíče, takže se pozná i vnoření A → B → A (op N6; hlídat u 2c).
+     */
+    suspend fun <T> zamkni(blok: suspend () -> T): T {
+        val drzene = currentCoroutineContext()[DrzitelZamku]?.klice.orEmpty()
+        check(klic !in drzene) { "Vnořené zamčení záznamu DB" }
+        return mutex.withLock { withContext(DrzitelZamku(drzene + klic)) { blok() } }
+    }
+}
+
+internal class DrzitelZamku(val klice: Set<String>) : AbstractCoroutineContextElement(Key) {
+    companion object Key : CoroutineContext.Key<DrzitelZamku>
+}
+
+/**
+ * Orchestrace otevření (docs/22 kap. 3.1; docs/16 kap. 3.5 kroky 1–6 a 8), pod zámkem záznamu.
+ * Pořadí: 1a trezor → 1b adresář → 2a příznak → 1c předkontrola a 6a `Chybi` (před otevřením –
+ * helper i SQLiter soubor založí) → 3 otevření a pragmy, 6b identita a 5 migrace se snímkem (v háku
+ * správy schématu) → 4 `quick_check` → 8 obnova po pádu → 9 `Ok`. Krok 7 (klon a restart řady) je PR 2c.
+ * Každá chyba se mapuje fail-closed (kap. 4); odkládá se jen se zavřeným driverem.
+ */
+internal class OtevreniDb(
+    private val p: OtevreniParametry,
+    private val zaznam: Zaznam,
+    private val haky: HakyOtevreni = HakyOtevreni(),
+) {
+    private val u = p.uloziste
+    private val s = SouborDb(p.prostredi)
+    private val odkladani = Odkladani(u.upravy, s, p.hodiny::ted)
+    private val log = p.logger?.withTag(Tagy.DB)
+    private var nepotvrzenePoskozeni = false
+
+    /** Příznak `ZJISTENO` načtený v kroku 2a a dosud nesmazaný (kontrola neproběhla nebo se nepotvrdila, op nový 1). */
+    private var cekaPriznak = false
+
+    fun proved(): OtevreniVysledek {
+        haky.priOtevirani?.invoke()
+        val v = try {
+            kroky()
+        } catch (t: Throwable) {
+            if (t is CancellationException) throw t
+            reakce(t)
+        }.let { if (it is OtevreniVysledek.ChybaIo && cekaPriznak) it.copy(cekaPriznak = true) else it }
+        when (v) {
+            is OtevreniVysledek.Ok -> log?.i { "Otevření DB ${p.prostredi}: Ok, upozornění ${v.upozorneni.size}" }
+
+            is OtevreniVysledek.Poskozena -> log?.e {
+                "Otevření DB ${p.prostredi}: poškozená, odložena (dokončeno ${v.odlozeniDokonceno})"
+            }
+
+            else -> log?.w { "Otevření DB ${p.prostredi}: $v" }
+        }
+        return v
+    }
+
+    private fun kroky(): OtevreniVysledek {
+        // 1a dostupnost: Keychain AfterFirstUnlock (N-1); nic se nezakládá ani nepřejmenovává
+        val znacka = p.trezor.znackaInstalace(p.prostredi)
+        if (znacka is Trezor.Nedostupny &&
+            znacka.kod == ERR_SEC_INTERACTION_NOT_ALLOWED
+        ) {
+            return OtevreniVysledek.NedostupnaDoOdemceni
+        }
+        // 1b adresář (lstat; odkaz → chyba, bz N-c); adresář odvozuje core (bz N-l)
+        when (val a = u.upravy.stavAdresare()) {
+            StavAdresare.Citelny -> Unit
+            StavAdresare.Neexistuje -> u.upravy.zalozAdresar()
+            is StavAdresare.Necitelny -> throw ChybaSouboruException(a.kod, a.domena, a.pristup)
+        }
+        return otevriSoubor(pokus = 0)
+    }
+
+    private fun otevriSoubor(pokus: Int): OtevreniVysledek {
+        // 2a příznak (kap. 6.3, [Q1 A])
+        odkladani.nactiPriznak()?.let { prz ->
+            cekaPriznak = prz.stav == StavPriznaku.ZJISTENO
+            val trvala = { t: Throwable -> jeTrvalaChybaCteni(t, u.jeIos, p.chranenaDataDostupna) }
+            val r = vyhodnotPriznak(prz, u.soubory, u.upravy, s, odkladani, haky.verze, u::otevriJenProCteni, trvala)
+            when (r) {
+                PoPriznaku.Pokracovat -> cekaPriznak = false
+                PoPriznaku.Nepotvrzeno -> nepotvrzenePoskozeni = true
+                is PoPriznaku.Odlozit -> return odloz(r.duvod, r.priznak)
+            }
+        }
+        // 1c předkontrola bez zápisu + 6a Chybi
+        val stav = PredkontrolaDb.proved(u.soubory, s, haky.verze)
+        if (stav != StavSouboru.EXISTUJE && p.zalozeni == Zalozeni.NEZAKLADAT) {
+            return OtevreniVysledek.Chybi(odkladani.odlozene(), stav == StavSouboru.PRAZDNY)
+        }
+        // 3 + 5 + 6b
+        val brana = BranaDb(odkladani)
+        val ted = p.hodiny.ted()
+        val sprava = ZalozeniDb(
+            ParametryDb(p.prostredi, p.rezim, Uuid.random().toString(), ted),
+            povolitZalozeni = p.zalozeni == Zalozeni.ZALOZIT,
+            ocekavanyRezim = p.rezim,
+            snimkovac = Snimkovac(u, s) { t -> jeTrvalaChybaCteni(t, u.jeIos, p.chranenaDataDostupna) },
+            ted = p.hodiny::ted,
+            verze = haky.verze,
+            migrace = haky.migrace ?: { d, z, na -> PokladnaDb.Schema.migrate(d, z, na).value },
+        )
+        val d = otevriBezPredkontroly(u.tovarna, s, sprava) { brana.hlasPoskozeni(DuvodPoskozeni.SQLITE_CORRUPT) }
+        if (brana.poskozeniPriOtevirani) {
+            // Android onCorruption + úspěšné znovuotevření (op S5): zavřít, příznak ZJISTENO, krok 2a;
+            // druhé onCorruption v témže otevření → rovnou odložit (op N7 2. kola)
+            ZaviracDriveru(d, log).zavri()
+            if (pokus > 0) return odloz(DuvodPoskozeni.SQLITE_CORRUPT, null)
+            odkladani.zapisZjisteno(DuvodPoskozeni.SQLITE_CORRUPT)
+            return otevriSoubor(pokus + 1)
+        }
+        return poOtevreni(d, sprava, brana)
+    }
+
+    /**
+     * Kroky 4–9 nad otevřeným driverem. Při chybě se driver zavře právě jednou ([ZaviracDriveru]); brána
+     * přejde z režimu otevírání ([BranaDb.spust]) až po posledním kroku, který může selhat – poškození
+     * zjištěné dřív tak nenaplánuje zavření instance, která nevznikla (op S1, bz 5).
+     */
+    private fun poOtevreni(d: SqlDriver, sprava: ZalozeniDb, brana: BranaDb): OtevreniVysledek {
+        val zavirac = ZaviracDriveru(d, log)
+        try {
+            val db = pokladnaDb(d)
+            // 6b identita: u nové DB a bez migrace (jinak už v háku správy, kap. 3.3)
+            sprava.overIdentitu(d)
+            // 4 quick_check: po migraci, dokud značka R5 trvá, nebo vždy; nad právě založenou DB ne
+            val ceka = kontrolaPoMigraciCeka(db)
+            val synchronne = sprava.provedena != null || ceka || p.kontrola == KontrolaDb.VZDY_SYNCHRONNE
+            if (synchronne && !sprava.zalozeno) KontrolaIntegrity.quickCheck(d)
+            val zapis = ZapisDb(d, db, u.tovarna::obnovPragmy, brana)
+            if (synchronne && ceka) {
+                zapis.zapisovaTransakce { konfiguraceQueries.ulozitNastaveni(ZalozeniDb.KONTROLA_PO_MIGRACI, "0") }
+            }
+            val jednorazova = mutableListOf<UpozorneniPriOtevreni>()
+            sprava.provedena?.let { jednorazova += UpozorneniPriOtevreni.Migrace(it.z, it.na, it.snimek) }
+            if (nepotvrzenePoskozeni) {
+                zapisNepotvrzene(db, zapis)?.let { jednorazova += it }
+                // příznak až po commitu události (op N2): pád nebo chyba dřív → příště kontrola i audit znovu
+                runCatching { odkladani.smazPriznak() }
+                    .onSuccess { cekaPriznak = false }
+                    .onFailure { log?.w { "Smazání příznaku po kontrole selhalo: ${it::class.simpleName}" } }
+            }
+            // 7 klon a restart řady: PR 2c
+            // 8 obnova po pádu (T8)
+            ObnovaPoPadu.proved(zapis, p.hodiny.ted())?.let { jednorazova += it }
+            // 9
+            val core = PokladnaCore(
+                zaznam, p.prostredi, p.rezim, d, db, zapis, brana, odkladani, zavirac, p.hodiny::ted,
+                jednorazova, p.logger, haky.kontrolaNaPozadi,
+            )
+            core.obnovOdvozenaUpozorneni() // ještě v režimu otevírání: CORRUPT → výjimka a odložení
+            val obsluha = obsluhaVyjimek(log)
+            brana.spust { RegistrDb.scope.launch(obsluha) { core.zavri() } }
+            if (!synchronne && !sprava.zalozeno) core.spustKontroluNaPozadi()
+            return OtevreniVysledek.Ok(core, core.upozorneni.value)
+        } catch (t: Throwable) {
+            zavirac.zavri()
+            throw t
+        }
+    }
+
+    /**
+     * [Q1 A]: audit `POSKOZENI_NEPOTVRZENO` a jednorázové upozornění. Je-li s touto událostí v okně 30 dní
+     * aspoň [PokladnaCore.OPAKOVANI_POCET] událostí, jednorázové se nevrací – trvalé `opakovane = true`
+     * odvodí [PokladnaCore.obnovOdvozenaUpozorneni].
+     */
+    private fun zapisNepotvrzene(db: PokladnaDb, zapis: ZapisDb): UpozorneniPriOtevreni.PoskozeniNepotvrzeno? {
+        val ted = p.hodiny.ted()
+        val pocet = zapis.zapisovaTransakce {
+            val pred = PokladnaCore.pocetNepotvrzenychVOkne(this, ted)
+            val opakovane = pred + 1 >= PokladnaCore.OPAKOVANI_POCET
+            udalostQueries.zapsat(ted, TypUdalosti.POSKOZENI_NEPOTVRZENO, if (opakovane) "opakovane=1" else null)
+            pred + 1
+        }
+        return if (pocet >= PokladnaCore.OPAKOVANI_POCET) null else UpozorneniPriOtevreni.PoskozeniNepotvrzeno(false)
+    }
+
+    private fun kontrolaPoMigraciCeka(db: PokladnaDb): Boolean =
+        db.konfiguraceQueries.nastaveni(ZalozeniDb.KONTROLA_PO_MIGRACI).executeAsOneOrNull().let {
+            it != null &&
+                it != "0"
+        }
+
+    private fun reakce(t: Throwable): OtevreniVysledek = when (val m = mapuj(t, u.jeIos, p.chranenaDataDostupna)) {
+        is Mapovani.Odlozit -> {
+            log?.e { "Poškození DB ${p.prostredi}: ${m.duvod}" }
+            odloz(m.duvod, null)
+        }
+
+        Mapovani.ChybiPrazdny -> runCatching { OtevreniVysledek.Chybi(odkladani.odlozene(), true) }
+            .getOrElse { OtevreniVysledek.ChybaIo(KodSqlite.IOERR) }
+
+        else -> m.naVysledek()
+    }
+
+    /** Odložení pod zámkem se zavřeným driverem (kap. 6.3); chyba výpočtu cíle = I/O, nic se nepřesunulo. */
+    private fun odloz(duvod: DuvodPoskozeni, priznak: Priznak?): OtevreniVysledek {
+        val rozpracovany = priznak ?: runCatching { odkladani.nactiPriznak() }.getOrNull()
+        return try {
+            val (t, hotovo) = odkladani.odloz(
+                duvod,
+                rozpracovany?.takeIf { it.stav == StavPriznaku.ODKLADANI } ?: rozpracovany,
+            )
+            OtevreniVysledek.Poskozena(t, hotovo)
+        } catch (e: Exception) {
+            when (val m = mapuj(e, u.jeIos, p.chranenaDataDostupna)) {
+                is Mapovani.Odlozit, Mapovani.ChybiPrazdny -> OtevreniVysledek.ChybaIo(KodSqlite.IOERR)
+                else -> m.naVysledek()
+            }
+        }
+    }
+}
+
+private fun Mapovani.naVysledek(): OtevreniVysledek = when (this) {
+    is Mapovani.ChybaIo -> OtevreniVysledek.ChybaIo(kod)
+    Mapovani.NedostupnaDoOdemceni -> OtevreniVysledek.NedostupnaDoOdemceni
+    is Mapovani.NovejsiSchema -> OtevreniVysledek.NovejsiSchema(verze)
+    is Mapovani.MigraceSelhala -> OtevreniVysledek.MigraceSelhala(z, na)
+    is Mapovani.NesouladProstredi -> OtevreniVysledek.NesouladProstredi(vDb)
+    is Mapovani.NesouladRezimu -> OtevreniVysledek.NesouladRezimu(vDb)
+    is Mapovani.NevhodnaPlatforma -> OtevreniVysledek.NevhodnaPlatforma(neshody)
+    is Mapovani.NeocekavanaChyba -> OtevreniVysledek.NeocekavanaChyba(typ)
+    is Mapovani.Odlozit, Mapovani.ChybiPrazdny -> error("řeší volající")
+}
+
+/** Obnova po pádu (krok 8, T8; docs/22 kap. 9): `PROBIHA` → `PRERUSENO` + audit za každý pokus, jedna transakce. */
+internal object ObnovaPoPadu {
+    fun proved(zapis: ZapisDb, ted: Long): UpozorneniPriOtevreni.PrerusenePokusy? {
+        val n = zapis.zapisovaTransakce {
+            val bezici = pokusQueries.vsechnyBezici().executeAsList()
+            for (b in bezici) {
+                udalostQueries.zapsat(
+                    ted,
+                    TypUdalosti.PRERUSENY_POKUS,
+                    "pokus=${b.id};trzba=${b.trzba_id}",
+                )
+            }
+            check(pokusQueries.prerusitBezici(ted).value == bezici.size.toLong()) {
+                "Obnova po pádu: nesouhlasí počet pokusů"
+            }
+            bezici.size
+        }
+        return if (n > 0) UpozorneniPriOtevreni.PrerusenePokusy(n) else null
+    }
+}

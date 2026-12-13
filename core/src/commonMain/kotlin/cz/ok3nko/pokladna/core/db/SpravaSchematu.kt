@@ -4,6 +4,7 @@ import app.cash.sqldelight.TransacterImpl
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.pokladna.core.model.TypUdalosti
 
 /**
  * Správa verze schématu nezávislá na platformě (D1 A). iOS a JVM ji volají přes [SpravaVerze],
@@ -30,24 +31,95 @@ internal interface SpravaSchematu {
 
     /** DB má novější schéma, než zná kód. */
     fun novejsi(z: Long, na: Long): Nothing
+
+    /**
+     * Identita DB **před** migrací a snímkem (docs/22 kap. 3.3, op V5): jen čtení `db_info`.
+     * Volá se pro `user_version ≥ 1` (iOS/JVM [SpravaVerze], Android `onConfigure`) a znovu po otevření.
+     */
+    fun overIdentitu(driver: SqlDriver) = Unit
 }
 
-/** Založení DB z [ParametryDb]: `db_info` vzniká ze stejného prostředí jako název souboru (O3). */
-internal class ZalozeniDb(private val p: ParametryDb) : SpravaSchematu {
-    override val verze: Long get() = PokladnaDb.Schema.version
+/** Proběhlá migrace (pro upozornění `Migrace`). */
+internal class ProvedenaMigrace(val z: Long, val na: Long, val snimek: String)
 
+/**
+ * Založení, identita a migrace DB (docs/22 kap. 3.3, 7). `db_info` vzniká ze stejného prostředí jako
+ * název souboru (O3). [povolitZalozeni] = `false` → [zaloz] hodí [ZalozeniZakazanoException]
+ * (produkce se nezakládá potichu, op S3); [zalozeno] se odvozuje ze skutečného volání.
+ *
+ * @param ocekavanyRezim [Q2 A]: plná shoda režimu (`null` = nekontrolovat, jen testy schématu)
+ * @param snimkovac snímek před migrací; bez něj migrace selže (`MigraceSelhala`)
+ * @param ted čas auditu `udalost(MIGRACE)` (epoch s)
+ * @param migrace testovací háček (verze 2 bez skutečné v2, docs/22 kap. 7)
+ */
+internal class ZalozeniDb(
+    private val p: ParametryDb,
+    private val povolitZalozeni: Boolean = true,
+    private val ocekavanyRezim: RezimDb? = p.rezim,
+    private val snimkovac: Snimkovac? = null,
+    private val ted: () -> Long = { p.vytvoreno },
+    override val verze: Long = PokladnaDb.Schema.version,
+    private val migrace: (SqlDriver, Long, Long) -> Unit = { d, z, na -> PokladnaDb.Schema.migrate(d, z, na).value },
+) : SpravaSchematu {
     override val prostredi: EetEnvironment get() = p.prostredi
 
-    override fun predMigraci(driver: SqlDriver, z: Long, na: Long) = Unit // PR 1: v1 je jediná verze
+    var zalozeno = false
+        private set
+    var provedena: ProvedenaMigrace? = null
+        private set
+    private var snimek: NazevSouboru.Snimek? = null
 
-    override fun zaloz(driver: SqlDriver) {
-        PokladnaDb.Schema.create(driver)
-        pokladnaDb(driver).dbInfoQueries.vlozit(p.prostredi.kodDb, p.rezim.kod, p.instalace, p.vytvoreno)
+    override fun overIdentitu(driver: SqlDriver) {
+        val tabulka = driver.executeQuery(
+            null,
+            "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'db_info'",
+            { c -> QueryResult.Value(if (c.next().value) c.getLong(0) else null) },
+            0,
+        ).value
+        if (tabulka != 1L) throw PoskozenaDbException(DuvodPoskozeni.DB_INFO_CHYBI)
+        val r = pokladnaDb(driver).dbInfoQueries.nacist().executeAsOneOrNull()
+            ?: throw PoskozenaDbException(DuvodPoskozeni.DB_INFO_CHYBI)
+        val vDb = EetEnvironment.entries.firstOrNull { it.kodDb == r.prostredi }
+            ?: throw PoskozenaDbException(DuvodPoskozeni.DB_INFO_NEPLATNE)
+        val rezim = RezimDb.entries.firstOrNull { it.kod == r.rezim } ?: throw PoskozenaDbException(DuvodPoskozeni.DB_INFO_NEPLATNE)
+        if (vDb != p.prostredi) throw NesouladProstrediException(vDb)
+        if (ocekavanyRezim != null && rezim != ocekavanyRezim) throw NesouladRezimuException(rezim)
     }
 
-    override fun migruj(driver: SqlDriver, z: Long, na: Long) = throw MigraceNepodporovanaException(z, na)
+    // mimo transakci, idempotentní (Android ho může volat 2×, O5): existující vyhovující snímek se použije znovu
+    // – i bez nového fsync adresáře, pokud ten v prvním pokusu selhal (tester 2, docs/22 kap. 13 R15)
+    override fun predMigraci(driver: SqlDriver, z: Long, na: Long) {
+        val s = snimkovac ?: throw MigraceException(z, na, IllegalStateException("Migrace bez snímku"))
+        snimek = s.snimek(driver, z)
+    }
+
+    override fun zaloz(driver: SqlDriver) {
+        if (!povolitZalozeni) throw ZalozeniZakazanoException()
+        PokladnaDb.Schema.create(driver)
+        pokladnaDb(driver).dbInfoQueries.vlozit(p.prostredi.kodDb, p.rezim.kod, p.instalace, p.vytvoreno)
+        zalozeno = true
+    }
+
+    // v transakci volajícího: migrace + udalost(MIGRACE) + značka R5 atomicky
+    override fun migruj(driver: SqlDriver, z: Long, na: Long) {
+        val sn = snimek ?: throw MigraceException(z, na, IllegalStateException("Migrace bez snímku"))
+        try {
+            migrace(driver, z, na)
+        } catch (t: Throwable) {
+            throw MigraceException(z, na, t)
+        }
+        val db = pokladnaDb(driver)
+        db.udalostQueries.zapsat(ted(), TypUdalosti.MIGRACE, "z=$z;na=$na;snimek=${sn.nazev}")
+        db.konfiguraceQueries.ulozitNastaveni(KONTROLA_PO_MIGRACI, "$na")
+        provedena = ProvedenaMigrace(z, na, sn.nazev)
+    }
 
     override fun novejsi(z: Long, na: Long): Nothing = throw NovejsiSchemaException(z, na)
+
+    companion object {
+        /** Klíč v `nastaveni`: ≠ "0" = kontrola integrity po migraci ještě neproběhla (R5). */
+        const val KONTROLA_PO_MIGRACI = "kontrola_po_migraci"
+    }
 }
 
 /**
@@ -63,6 +135,7 @@ internal object SpravaVerze {
     fun proved(driver: SqlDriver, s: SpravaSchematu) {
         val z = userVersion(driver)
         over(z, s)
+        if (z >= 1L) s.overIdentitu(driver) // před snímkem a migrací (docs/22 kap. 3.3)
         if (z == s.verze) return
         if (z > 0L) s.predMigraci(driver, z, s.verze) // mimo transakci (VACUUM INTO), jen 0 < z < na
         vTransakci(driver) {

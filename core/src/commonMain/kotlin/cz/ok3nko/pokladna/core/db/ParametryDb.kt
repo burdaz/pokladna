@@ -3,7 +3,7 @@ package cz.ok3nko.pokladna.core.db
 import cz.ok3nko.eet.api.EetEnvironment
 
 /** Režim DB (docs/16 kap. 7, R22): `JEN_OVERENI` jen v playgroundu, bez prodeje. [kod] = hodnota v `db_info`. */
-internal enum class RezimDb(val kod: String) {
+enum class RezimDb(val kod: String) {
     PLNY("PLNY"),
     JEN_OVERENI("JEN_OVERENI"),
 }
@@ -40,14 +40,140 @@ internal class ParametryDb(
 }
 
 /**
- * Soubor DB jednoho prostředí. Název vzniká jen výslovným mapováním z enumu (B5), nikdy ze vstupu.
- * Snímky před migrací, odložené poškozené soubory a příznak poškození (PR 2b) leží ve stejném
- * adresáři (B3).
+ * Soubor DB jednoho prostředí. Názvy vznikají jen výslovným mapováním z enumu (B5), nikdy ze vstupu
+ * (docs/22 kap. 6.1). Snímky před migrací, odložené poškozené soubory a příznak poškození leží ve
+ * stejném adresáři (B3):
+ * - `pokladna-<p>.db` (+ `-wal`, `-shm`, `-journal`);
+ * - příznak `pokladna-<p>.poskozena` (+ `.tmp` pro atomický zápis);
+ * - odložený `pokladna-<p>.db.poskozena-<epoch s>[-n]` (+ pomocné soubory se stejnými příponami);
+ * - snímek `pokladna-<p>.db.pred-migraci-v<z>[-n]` (+ `.tmp`).
+ * Pořadí `n` začíná 1 (bez přípony), kolize → `-2`, `-3` … (nejvýš [MAX_N]).
  */
 internal class SouborDb(val prostredi: EetEnvironment) {
-    val nazev: String
+    private val zaklad: String
         get() = when (prostredi) {
-            EetEnvironment.PLAYGROUND -> "pokladna-playground.db"
-            EetEnvironment.PRODUKCE -> "pokladna-produkce.db"
+            EetEnvironment.PLAYGROUND -> "pokladna-playground"
+            EetEnvironment.PRODUKCE -> "pokladna-produkce"
         }
+
+    val nazev: String get() = "$zaklad.db"
+
+    val db: NazevSouboru.Db get() = NazevSouboru.Db.zeSouboruDb(nazev)
+    val priznak: NazevSouboru.Smazatelny.Priznak
+        get() = NazevSouboru.Smazatelny.Priznak.zeSouboruDb("$zaklad.poskozena")
+    val priznakTmp: NazevSouboru.Smazatelny.PriznakTmp
+        get() = NazevSouboru.Smazatelny.PriznakTmp.zeSouboruDb("$zaklad.poskozena.tmp")
+
+    fun odlozeny(cas: Long, n: Int): NazevSouboru.Odlozeny {
+        require(cas in 0..MAX_CAS && n in 1..MAX_N) { "Neplatný název odloženého souboru" }
+        return NazevSouboru.Odlozeny.zeSouboruDb("$nazev.poskozena-$cas${pripona(n)}", cas, n)
+    }
+
+    fun snimek(z: Long, n: Int): NazevSouboru.Snimek {
+        require(z >= 1 && n in 1..MAX_N) { "Neplatný název snímku" }
+        return NazevSouboru.Snimek.zeSouboruDb("$nazev.pred-migraci-v$z${pripona(n)}", z, n)
+    }
+
+    fun snimekTmp(z: Long, n: Int): NazevSouboru.Smazatelny.SnimekTmp =
+        NazevSouboru.Smazatelny.SnimekTmp.zeSouboruDb(snimek(z, n).nazev + ".tmp")
+
+    /** Hlavní soubor DB nebo odložený soubor a jeho `-wal`, `-shm`, `-journal` (pořadí přesunu, kap. 6.3). */
+    fun sPomocnymi(hlavni: NazevSouboru): List<NazevSouboru> =
+        listOf(hlavni) + POMOCNE.map { NazevSouboru.Pomocny.zeSouboruDb(hlavni.nazev + it) }
+
+    /** Odložené soubory tohoto prostředí z výpisu adresáře (kotvený regex, bz N-b, op N2). */
+    fun odlozeneZVypisu(nazvy: Collection<String>): List<NazevSouboru.Odlozeny> = nazvy.mapNotNull { n ->
+        val m = ODLOZENY.matchEntire(n) ?: return@mapNotNull null
+        if (m.groupValues[1] != zaklad) return@mapNotNull null
+        val cas = m.groupValues[2].toLong()
+        val poradi = m.groupValues[3].ifEmpty { "1" }.toInt()
+        if (poradi !in 1..MAX_N) null else odlozeny(cas, poradi)
+    }.distinctBy { it.nazev }.sortedWith(compareBy({ it.cas }, { it.n }))
+
+    companion object {
+        const val MAX_N = 9999
+        const val MAX_CAS = 999_999_999_999L
+        val POMOCNE = listOf("-wal", "-shm", "-journal")
+
+        // hlavní soubor i jeho pomocné (u OSIRELY_ZURNAL existuje jen T-wal) → jeden záznam (cas, n)
+        private val ODLOZENY =
+            Regex("""^(pokladna-(?:playground|produkce))\.db\.poskozena-(\d{1,12})(?:-(\d{1,4}))?(?:-wal|-shm|-journal)?$""")
+
+        private fun pripona(n: Int) = if (n == 1) "" else "-$n"
+    }
+}
+
+/**
+ * Typovaný název souboru v adresáři DB (docs/22 kap. 6.1); vzniká jen ze [SouborDb]. Mazat lze jen
+ * [Smazatelny] (příznak, jeho `.tmp` a `.tmp` snímku) – typově, žádný jiný soubor (bz pož. 2).
+ * Konstruktory jsou soukromé, tovární funkce `zeSouboruDb` volá **jen [SouborDb]** (bz 3); u
+ * [Smazatelny] navíc běhová kontrola tvaru názvu kotveným regexem. `toString` = název (ne cesta).
+ * Každý název musí mít tvar [TVAR] bez `..` (bz, ověření oprav 2b): žádné `/` ani odkaz mimo adresář DB
+ * (např. `Odlozeny.zeSouboruDb("../x")` by přes `presun` vyvedl DB mimo adresář).
+ */
+internal sealed class NazevSouboru(val nazev: String) {
+    init {
+        require(TVAR.matches(nazev) && ".." !in nazev) { "Neplatný název souboru DB" }
+    }
+
+    override fun toString(): String = nazev
+
+    class Db private constructor(nazev: String) : NazevSouboru(nazev) {
+        internal companion object {
+            fun zeSouboruDb(nazev: String) = Db(nazev)
+        }
+    }
+
+    class Pomocny private constructor(nazev: String) : NazevSouboru(nazev) {
+        internal companion object {
+            fun zeSouboruDb(nazev: String) = Pomocny(nazev)
+        }
+    }
+
+    class Odlozeny private constructor(nazev: String, val cas: Long, val n: Int) : NazevSouboru(nazev) {
+        internal companion object {
+            fun zeSouboruDb(nazev: String, cas: Long, n: Int) = Odlozeny(nazev, cas, n)
+        }
+    }
+
+    class Snimek private constructor(nazev: String, val z: Long, val n: Int) : NazevSouboru(nazev) {
+        internal companion object {
+            fun zeSouboruDb(nazev: String, z: Long, n: Int) = Snimek(nazev, z, n)
+        }
+    }
+
+    sealed class Smazatelny(nazev: String, tvar: Regex) : NazevSouboru(nazev) {
+        init {
+            require(tvar.matches(nazev)) { "Neplatný název smazatelného souboru" }
+        }
+
+        class Priznak private constructor(nazev: String) : Smazatelny(nazev, PRIZNAK) {
+            internal companion object {
+                fun zeSouboruDb(nazev: String) = Priznak(nazev)
+            }
+        }
+
+        class PriznakTmp private constructor(nazev: String) : Smazatelny(nazev, PRIZNAK_TMP) {
+            internal companion object {
+                fun zeSouboruDb(nazev: String) = PriznakTmp(nazev)
+            }
+        }
+
+        class SnimekTmp private constructor(nazev: String) : Smazatelny(nazev, SNIMEK_TMP) {
+            internal companion object {
+                fun zeSouboruDb(nazev: String) = SnimekTmp(nazev)
+            }
+        }
+
+        private companion object {
+            val PRIZNAK = Regex("""^pokladna-(?:playground|produkce)\.poskozena$""")
+            val PRIZNAK_TMP = Regex("""^pokladna-(?:playground|produkce)\.poskozena\.tmp$""")
+            val SNIMEK_TMP =
+                Regex("""^pokladna-(?:playground|produkce)\.db\.pred-migraci-v\d{1,19}(?:-\d{1,4})?\.tmp$""")
+        }
+    }
+
+    private companion object {
+        val TVAR = Regex("""^pokladna-(?:playground|produkce)\.[A-Za-z0-9.\-]+$""")
+    }
 }

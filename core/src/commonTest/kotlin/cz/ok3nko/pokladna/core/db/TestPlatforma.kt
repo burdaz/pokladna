@@ -12,13 +12,28 @@ internal interface TestPlatforma {
      * (locale, framework ji založí při otevření zapisovatelného spojení). Jinde prázdné.
      */
     val frameworkoveTabulky: Set<String> get() = emptySet()
+
+    /** Opt-in měření (`MereniKontrolyTest`): JVM/iOS proměnná `POKLADNA_MERENI=1`, Android argument `mereni=1`. */
+    val mereni: Boolean
     fun novyAdresar(): String
     fun tovarna(adresar: String): DriverFactory
+
+    /** Úložiště nad [adresar]; [upravy] obalí platformní zápis souborů (poruchy, počítání). */
+    fun uloziste(adresar: String, upravy: (UpravySouboruDb) -> UpravySouboruDb = { it }): cz.ok3nko.pokladna.core.UlozisteDb
     fun existuje(cesta: String): Boolean
+    fun jeSoubor(cesta: String): Boolean
     fun cti(cesta: String): ByteArray
     fun zapis(cesta: String, data: ByteArray)
     fun vypis(adresar: String): Set<String>
     fun smaz(adresar: String)
+
+    fun mkdir(cesta: String)
+
+    /** Symbolický odkaz [cesta] → [cil] (test lstat, docs/22 kap. 6.2). */
+    fun symlink(cesta: String, cil: String)
+
+    /** Práva souboru nebo adresáře (např. `0` = nepřístupný, `0x1C0` = 0700). */
+    fun chmod(cesta: String, prava: Int)
 }
 
 internal expect fun testovaciPlatforma(): TestPlatforma

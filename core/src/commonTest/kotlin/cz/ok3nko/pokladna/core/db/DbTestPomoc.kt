@@ -113,11 +113,11 @@ private fun SqlDriver.radkyBezKontroly(sql: String, sloupcu: Int): List<String> 
  * dokud na tom spojení neproběhne běžný dotaz: po založení prázdný (`foreign_key_check` falešně
  * „v pořádku“), po `ALTER TABLE` by chyběly nové sloupce. V transakci i přes
  * `SELECT … FROM pragma_table_info('t')` je výsledek správný. Ověřeno na AVD `Pokladna_API_31`;
- * na API 35, JVM a iOS testy procházejí i bez toho.
+ * na API 35, JVM a iOS testy procházejí i bez toho. Deleguje na produkční [PragmySchematu] (pravidlo #26).
  */
 internal fun SqlDriver.pragma(sql: String, sloupcu: Int): List<String> {
     require(sql.startsWith("PRAGMA ")) { "jen PRAGMA: $sql" }
-    return vTransakci(this) { radkyBezKontroly(sql, sloupcu) }
+    return PragmySchematu.radky(this, sql, sloupcu).map { r -> r.joinToString("|") { it ?: "∅" } }
 }
 
 internal fun SqlDriver.userVersion(): Long = SpravaVerze.userVersion(this)

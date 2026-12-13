@@ -1,0 +1,227 @@
+package cz.ok3nko.pokladna.core
+
+import app.cash.sqldelight.db.SqlDriver
+import co.touchlab.kermit.Logger
+import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.pokladna.core.db.BranaDb
+import cz.ok3nko.pokladna.core.db.DuvodPoskozeni
+import cz.ok3nko.pokladna.core.db.HakyOtevreni
+import cz.ok3nko.pokladna.core.db.KontrolaIntegrity
+import cz.ok3nko.pokladna.core.db.Odkladani
+import cz.ok3nko.pokladna.core.db.OtevreniDb
+import cz.ok3nko.pokladna.core.db.PokladnaDb
+import cz.ok3nko.pokladna.core.db.RegistrDb
+import cz.ok3nko.pokladna.core.db.RezimDb
+import cz.ok3nko.pokladna.core.db.SouborDb
+import cz.ok3nko.pokladna.core.db.ZapisDb
+import cz.ok3nko.pokladna.core.db.ZaviracDriveru
+import cz.ok3nko.pokladna.core.db.Zaznam
+import cz.ok3nko.pokladna.core.db.obsluhaVyjimek
+import cz.ok3nko.pokladna.core.log.Tagy
+import cz.ok3nko.pokladna.core.model.TypUdalosti
+import cz.ok3nko.pokladna.core.platform.Hodiny
+import cz.ok3nko.pokladna.core.platform.ZarizeniTrezor
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
+
+/**
+ * Parametry otevření (docs/22 kap. 2.1). `JEN_OVERENI` jen v playgroundu (R22).
+ *
+ * @param zalozeni krok 6: produkci nezakládat potichu (`NEZAKLADAT` před onboardingem)
+ * @param chranenaDataDostupna [Q9 A]: iOS – `true` = chráněná data dostupná, I/O je pak `ChybaIo`;
+ *   jinak (`false`/`null`) `NedostupnaDoOdemceni`. Jen upřesnění, ne sonda; mimo iOS se nepoužije.
+ * @param logger volitelný (Kermit): jen typ výsledku, důvod a kódy – nikdy cesty, instalace ani značky
+ */
+class OtevreniParametry(
+    val prostredi: EetEnvironment,
+    val rezim: RezimDb,
+    val uloziste: UlozisteDb,
+    val trezor: ZarizeniTrezor,
+    val hodiny: Hodiny,
+    val zalozeni: Zalozeni,
+    val kontrola: KontrolaDb = KontrolaDb.PODLE_PRAVIDEL,
+    val chranenaDataDostupna: () -> Boolean? = { null },
+    val logger: Logger? = null,
+) {
+    init {
+        require(rezim == RezimDb.PLNY || prostredi == EetEnvironment.PLAYGROUND) {
+            "Režim ${rezim.kod} je povolený jen v prostředí PLAYGROUND"
+        }
+    }
+}
+
+/**
+ * Otevřená DB jednoho prostředí (docs/22 kap. 2.1): v procesu nejvýš jedna instance na soubor
+ * (registr se zámkem pro každý soubor, kap. 5). Veřejné API je minimální; služby (prodej, fronta,
+ * historie, konfigurace) přidají PR 5–6, rozhodnutí o zařízení (klon, restart řady) PR 2c – aditivně.
+ */
+class PokladnaCore internal constructor(
+    private val zaznam: Zaznam,
+    val prostredi: EetEnvironment,
+    /** Z `db_info`; shoda s parametry ověřena ([Q2 A]). */
+    val rezim: RezimDb,
+    internal val driver: SqlDriver,
+    internal val db: PokladnaDb,
+    internal val zapis: ZapisDb,
+    internal val brana: BranaDb,
+    private val odkladani: Odkladani,
+    private val zavirac: ZaviracDriveru,
+    private val ted: () -> Long,
+    jednorazova: List<UpozorneniPriOtevreni>,
+    logger: Logger?,
+    /** Test: běží v kontrole na pozadí před `quick_check` (docs/22 kap. 11, op N7). */
+    private val hakKontroly: (suspend () -> Unit)? = null,
+) {
+    private val log = logger?.withTag(Tagy.DB)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + obsluhaVyjimek(log))
+    private var kontrola: Job? = null
+    private var zavreno = false
+
+    /** `OK` | `POSKOZENA` (UI zastaví prodej i frontu) | `ZAVRENA`. */
+    val zdravi: StateFlow<ZdraviDb> get() = brana.zdravi
+
+    private val _upozorneni = MutableStateFlow(jednorazova)
+
+    /**
+     * Trvalá (odvozená při každém `otevri`: `OdlozeneDb`, `NedokoncenaQr`, `PoskozeniNepotvrzeno(opakovane = true)`)
+     * i jednorázová upozornění; jednorázová drží do [potvrd] – i když první `Ok` dostala úloha na pozadí
+     * (bz S5, ke V4). Jednorázová se ztratí, když proces skončí před potvrzením, nebo když po zápisu
+     * jejich události selže pozdější krok otevření (tester 4; audit v `udalost` zůstane, docs/22 kap. 13 R14).
+     */
+    val upozorneni: StateFlow<List<UpozorneniPriOtevreni>> = _upozorneni.asStateFlow()
+
+    /** Potvrdí jednorázové upozornění; trvalá potvrdit nejdou. */
+    fun potvrd(u: UpozorneniPriOtevreni) {
+        if (u.trvale) return
+        _upozorneni.update { l -> l.indexOf(u).let { i -> if (i < 0) l else l.toMutableList().apply { removeAt(i) } } }
+    }
+
+    /**
+     * Přepočítá trvalá upozornění z disku a DB (kap. 3.1, 6.3, 6.6, 9). [Q1 A]: ≥ 2× `POSKOZENI_NEPOTVRZENO`
+     * za posledních 30 dní → trvalé `PoskozeniNepotvrzeno(opakovane = true)`; zmizí samo, až v okně zbude
+     * méně než 2. Událost s časem v budoucnosti (hodiny posunuté zpět) se počítá do okna (fail-safe).
+     */
+    internal fun obnovOdvozenaUpozorneni() {
+        val odlozene = odkladani.odlozene()
+        val qr = brana.hlidej { db.ciselnaRadaQueries.otevrenaRezervace().executeAsList() }
+        val opakovane = brana.hlidej { pocetNepotvrzenychVOkne(db, ted()) } >= OPAKOVANI_POCET
+        val trvala = buildList {
+            if (odlozene.isNotEmpty()) add(UpozorneniPriOtevreni.OdlozeneDb(odlozene))
+            qr.forEach { add(UpozorneniPriOtevreni.NedokoncenaQr(it.porad_cis, it.pridelen, it.castka_qr, it.celkem)) }
+            if (opakovane) add(UpozorneniPriOtevreni.PoskozeniNepotvrzeno(opakovane = true))
+        }
+        _upozorneni.update { l -> trvala + l.filterNot { it.trvale } }
+        if (odlozene.isNotEmpty()) log?.w { "Odložené DB: ${odlozene.size}" }
+    }
+
+    /**
+     * Zavře DB pro všechny držitele (kap. 5.3); idempotentní; instance je pak nepoužitelná
+     * (`zdravi = ZAVRENA`, `POSKOZENA` zůstane) a další `otevri` vytvoří novou.
+     */
+    suspend fun zavri() {
+        zaznam.zamkni {
+            zavriPodZamkem()
+            if (zaznam.instance === this) zaznam.instance = null
+        }
+    }
+
+    /**
+     * Pod zámkem záznamu: brána → počkat na kontrolu na pozadí (blokující `quick_check` nejde přerušit)
+     * → (PR 6: fronta) → zavření driveru na zápisovém dispečeru (po rozběhnutém zápisu) → scope.
+     */
+    internal suspend fun zavriPodZamkem() = withContext(NonCancellable) {
+        if (zavreno) return@withContext
+        zavreno = true
+        brana.zavri()
+        kontrola?.cancelAndJoin()
+        withContext(zapis.dispatcher) { zavirac.zavri() } // právě jednou, výjimka se nepropaguje (op S1)
+        scope.cancel()
+        log?.i { "DB $prostredi zavřena (${zdravi.value})" }
+    }
+
+    /**
+     * `quick_check` na pozadí na čtecím spojení; I/O, BUSY a zrušení tiše skončí (kap. 3.4).
+     * Mimo transakci: výjimka z pravidla docs/16 kap. 3.5 krok 4 – rozhodnutí autora 13. 12. 2026
+     * (oponent V1); transakce by po celou kontrolu blokovala prodej, `quick_check` ověřuje schema cookie.
+     */
+    internal fun spustKontroluNaPozadi() {
+        check(kontrola == null) { "Kontrola na pozadí už běží" }
+        kontrola = scope.launch {
+            try {
+                hakKontroly?.invoke()
+                if (!brana.hlidej {
+                        KontrolaIntegrity.quickCheckOk(driver)
+                    }
+                ) {
+                    brana.hlasPoskozeni(DuvodPoskozeni.KONTROLA)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // CORRUPT ohlásila brána; ostatní chyby: kontrola proběhne při dalším startu
+            }
+        }
+    }
+
+    /** Pro testy: počká na kontrolu na pozadí. */
+    internal suspend fun pockejNaKontrolu() {
+        kontrola?.join()
+    }
+
+    companion object {
+        /** [Q1 A]: okno a počet nepotvrzených poškození pro trvalé upozornění. */
+        internal const val OPAKOVANI_OKNO_S = 30L * 86_400
+        internal const val OPAKOVANI_POCET = 2L
+
+        /** Počet `POSKOZENI_NEPOTVRZENO` s `cas ≥ teď − 30 dní` (i budoucí – hodiny zpět, tester 5). */
+        internal fun pocetNepotvrzenychVOkne(db: PokladnaDb, ted: Long): Long =
+            db.udalostQueries.pocetTypuOd(TypUdalosti.POSKOZENI_NEPOTVRZENO, ted - OPAKOVANI_OKNO_S).executeAsOne()
+
+        /**
+         * Otevře DB prostředí (docs/16 kap. 3.5 kroky 1–6 a 8, docs/22 kap. 3). Volatelné z libovolného
+         * vlákna; vnitřně `Dispatchers.IO`. Čekání na zámek je zrušitelné, samotné otevírání ne.
+         */
+        suspend fun otevri(p: OtevreniParametry): OtevreniVysledek = otevri(p, HakyOtevreni())
+
+        internal suspend fun otevri(p: OtevreniParametry, haky: HakyOtevreni): OtevreniVysledek {
+            val z = RegistrDb.zaznam(klicRegistru(p))
+            return z.zamkni {
+                withContext(Dispatchers.IO + NonCancellable) {
+                    z.instance?.let { c ->
+                        if (c.zdravi.value == ZdraviDb.OK) {
+                            // [Q2 A]: plná shoda režimu i u instance z registru
+                            if (c.rezim != p.rezim) return@withContext OtevreniVysledek.NesouladRezimu(c.rezim)
+                            // přechodná chyba přepočtu (I/O) zdravou instanci nezavírá: Ok s posledními
+                            // upozorněními (tester 3); CORRUPT přepne bránu na POSKOZENA → znovu od kroku 1
+                            runCatching { c.obnovOdvozenaUpozorneni() }.onFailure {
+                                c.log?.w { "Přepočet upozornění selhal: ${it::class.simpleName}" }
+                            }
+                            if (c.zdravi.value == ZdraviDb.OK) {
+                                return@withContext OtevreniVysledek.Ok(c, c.upozorneni.value)
+                            }
+                        }
+                        c.zavriPodZamkem() // POSKOZENA/ZAVRENA → znovu od kroku 1 (op V1, bz N-f)
+                        z.instance = null
+                    }
+                    OtevreniDb(p, z, haky).proved().also { if (it is OtevreniVysledek.Ok) z.instance = it.core }
+                }
+            }
+        }
+
+        /** Klíč registru: adresář + název souboru ze [SouborDb] (výslovné mapování, ne `name` – kontrolor). */
+        internal fun klicRegistru(p: OtevreniParametry): String = p.uloziste.klic + "/" + SouborDb(p.prostredi).nazev
+    }
+}

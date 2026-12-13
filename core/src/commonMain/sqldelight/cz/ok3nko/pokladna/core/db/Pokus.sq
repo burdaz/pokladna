@@ -138,3 +138,10 @@ WHERE id = :id AND stav = 'PROBIHA';
 
 vlozitVarovani:
 INSERT INTO varovani (pokus_id, poradi, kod, text) VALUES (?, ?, ?, ?);
+
+-- docs/16 kap. 3.5 krok 8, T8 (obnova po pádu, docs/22 kap. 9)
+vsechnyBezici:
+SELECT id, trzba_id FROM pokus_odeslani WHERE stav = 'PROBIHA' ORDER BY id;
+
+prerusitBezici:
+UPDATE pokus_odeslani SET stav = 'PRERUSENO', ukonceno = :ukonceno WHERE stav = 'PROBIHA';

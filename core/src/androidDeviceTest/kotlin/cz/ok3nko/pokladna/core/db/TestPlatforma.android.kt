@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.core.db
 
+import android.system.Os
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.UUID
@@ -15,6 +16,7 @@ internal actual fun testovaciPlatforma(): TestPlatforma = object : TestPlatforma
 
     override val frameworkoveTabulky = setOf("android_metadata")
 
+    override val mereni = InstrumentationRegistry.getArguments().getString("mereni") == "1"
     override fun novyAdresar(): String {
         val dir = File(context.noBackupFilesDir, "core-test-" + UUID.randomUUID())
         check(dir.mkdirs())
@@ -22,11 +24,20 @@ internal actual fun testovaciPlatforma(): TestPlatforma = object : TestPlatforma
     }
 
     override fun tovarna(adresar: String): DriverFactory = AndroidDriverFactory(context, File(adresar))
+    override fun uloziste(adresar: String, upravy: (UpravySouboruDb) -> UpravySouboruDb) =
+        ulozisteDbVAdresari(context, File(adresar), upravy(UpravySouboruFile(File(adresar), ::fsyncAdresareAndroid)))
+    override fun jeSoubor(cesta: String) = File(cesta).isFile
     override fun existuje(cesta: String) = File(cesta).exists()
     override fun cti(cesta: String): ByteArray = File(cesta).readBytes()
     override fun zapis(cesta: String, data: ByteArray) = File(cesta).writeBytes(data)
     override fun vypis(adresar: String): Set<String> = File(adresar).list()!!.toSet()
     override fun smaz(adresar: String) {
+        File(adresar).walkTopDown().forEach { runCatching { Os.chmod(it.absolutePath, 0x1C0) } }
         File(adresar).deleteRecursively()
     }
+    override fun mkdir(cesta: String) {
+        check(File(cesta).mkdirs())
+    }
+    override fun symlink(cesta: String, cil: String) = Os.symlink(cil, cesta)
+    override fun chmod(cesta: String, prava: Int) = Os.chmod(cesta, prava)
 }

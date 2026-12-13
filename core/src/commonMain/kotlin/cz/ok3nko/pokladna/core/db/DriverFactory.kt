@@ -11,18 +11,25 @@ internal interface DriverFactory {
      * Otevře nebo založí [soubor] v adresáři továrny. Pragmy nastaví na každém novém spojení
      * a verzi řeší podle [sprava]. Předkontrolu souborů ani zavření driveru při každé chybě
      * nezaručuje: Android otevírá DB a hlásí chyby callbacků až při prvním přístupu k driveru.
-     * Obojí zaručuje až [otevriDb] – mimo testy otevírat jen přes něj.
+     * Obojí zaručuje až [otevriDb] – mimo testy otevírat jen přes něj (v aplikaci přes `OtevreniDb`).
+     *
+     * @param priPoskozeni Android `onCorruption` (docs/22 kap. 6.4): jen hlásí, nikdy nemaže ani nezavírá
      */
-    fun otevri(soubor: SouborDb, sprava: SpravaSchematu): SqlDriver
+    fun otevri(soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit = {}): SqlDriver
+
+    /**
+     * D2 = B1 (docs/22 kap. 10): obnoví pragmy zapisujícího spojení po zjištěné neshodě. Android
+     * `execPerConnectionSQL` (každé volání přidá příkaz pro všechna budoucí spojení – volat nejvýš 1×
+     * za život driveru), iOS a JVM `PRAGMA …` mimo transakci.
+     */
+    fun obnovPragmy(driver: SqlDriver)
 }
 
 /**
- * Otevření DB (docs/16 3.5 kroky 2 částečně a 3; z něj v PR 2b vznikne `OtevreniDb`):
- * předkontrola souborů bez zápisu, otevření, zpětné čtení pragmat; při chybě driver zavře (O6).
- * PR 1 zakládá vždy: kontrola `Chybi` (PR 2b) musí proběhnout **před** [DriverFactory.otevri],
- * protože helper i SQLiter soubor vytvoří. Nesoulad `db_info.prostredi` je krok 6 (PR 2b).
- * Okno mezi předkontrolou a otevřením (TOCTOU) uzavře v PR 2b serializace volání pro každý
- * soubor (mutex, jediný driver na soubor v procesu).
+ * Otevření DB pro testy schématu a nástroje (bez registru): předkontrola souborů bez zápisu,
+ * otevření, zpětné čtení pragmat; při chybě driver zavře (O6). V aplikaci se otevírá jen přes
+ * `PokladnaCore.otevri` (`OtevreniDb`: příznak, `Chybi` před otevřením, registr se zámkem pro každý
+ * soubor, který uzavírá okno mezi předkontrolou a otevřením – docs/22 kap. 3, 5).
  */
 internal fun otevriDb(f: DriverFactory, p: ParametryDb): SqlDriver = otevriDb(f, p.soubor, ZalozeniDb(p))
 
@@ -30,20 +37,24 @@ internal fun otevriDb(f: DriverFactory, p: ParametryDb): SqlDriver = otevriDb(f,
  * Jádro [otevriDb]. Správa s `prostredi = null` (bez `db_info`) je **jen pro testy**; správa
  * s prostředím musí odpovídat souboru (O3).
  */
-internal fun otevriDb(f: DriverFactory, soubor: SouborDb, sprava: SpravaSchematu): SqlDriver {
+internal fun otevriDb(f: DriverFactory, soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit = {}): SqlDriver {
     sprava.prostredi?.let { require(it == soubor.prostredi) { "Prostředí správy neodpovídá souboru DB" } }
     PredkontrolaDb.proved(f.soubory, soubor, sprava.verze)
-    return f.otevri(soubor, sprava).zavritPriChybe { d ->
+    return otevriBezPredkontroly(f, soubor, sprava, priPoskozeni)
+}
+
+/** Otevření a zpětné čtení pragmat (krok 3); předkontrolu provedl volající. */
+internal fun otevriBezPredkontroly(f: DriverFactory, soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit): SqlDriver =
+    f.otevri(soubor, sprava, priPoskozeni).zavritPriChybe { d ->
         try {
             val neshody = PragmyDb.over(d) // na Androidu první přístup = skutečné otevření a callbacky
             if (neshody.isNotEmpty()) throw NeshodaPragmatException(neshody)
             d
         } catch (t: Throwable) {
-            // Android: androidx může výjimku z callbacku vrátit jako cause
+            // Android: androidx může výjimku z callbacku vrátit jako cause; typované mají přednost
             throw t.najdi<NovejsiSchemaException>() ?: t.najdi<PoskozenaDbException>() ?: t
         }
     }
-}
 
 /** Při výjimce z [blok] driver zavře; chybu zavření připojí jako potlačenou (O6). */
 internal inline fun <T> SqlDriver.zavritPriChybe(blok: (SqlDriver) -> T): T =
