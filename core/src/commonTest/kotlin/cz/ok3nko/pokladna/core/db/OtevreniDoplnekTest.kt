@@ -482,6 +482,42 @@ class OtevreniDoplnekTest {
         assertTrue(c.upozorneni.value.single().trvale)
     }
 
+    /**
+     * Op nový 1: příznak `ZJISTENO` + kontrola jen pro čtení selže přechodnou I/O (READONLY_ROLLBACK, IOERR)
+     * → `ChybaIo(cekaPriznak = true)`, příznak i `.db` beze změny; bez příznaku `cekaPriznak = false`;
+     * po odeznění poruchy `Ok` + `PoskozeniNepotvrzeno`. Výpis bez citlivých dat.
+     */
+    @Test
+    fun chybaIoSCekajicimPriznakem() = sCore { adresar ->
+        pripravDb(adresar) { t -> t.trzba() }
+        val db = platforma.cti(cesta(adresar, pg.nazev))
+        val zjisteno = Priznak(StavPriznaku.ZJISTENO, 1, 1, DuvodPoskozeni.SQLITE_CORRUPT, 1).bajty()
+        platforma.zapis(cesta(adresar, pg.priznak.nazev), zjisteno)
+        var chyba: Int? = 776
+        val o = Otevirac(adresar, cteni = { c -> { n -> chyba?.let { throw SqliteKodException(it) } ?: c(n) } })
+        for (k in listOf(776, 10, 266)) {
+            chyba = k
+            val r = assertIs<OtevreniVysledek.ChybaIo>(o.otevri(), "kód $k")
+            assertEquals(OtevreniVysledek.ChybaIo(k and 0xFF, cekaPriznak = true), r, "kód $k")
+            assertEquals("ChybaIo(kod=${k and 0xFF}, cekaPriznak=true)", r.toString())
+            assertContentEquals(zjisteno, platforma.cti(cesta(adresar, pg.priznak.nazev)), "kód $k")
+            assertContentEquals(db, platforma.cti(cesta(adresar, pg.nazev)), "kód $k")
+        }
+        chyba = null
+        val c = o.ok()
+        assertEquals(
+            listOf<UpozorneniPriOtevreni>(UpozorneniPriOtevreni.PoskozeniNepotvrzeno(false)),
+            c.upozorneni.value,
+        )
+        assertFalse(platforma.existuje(cesta(adresar, pg.priznak.nazev)))
+        c.zavri()
+        // bez příznaku: stejná porucha čtení (tady I/O adresáře) nenastaví cekaPriznak
+        RegistrDb.vycistiProTesty()
+        val bez = Otevirac(adresar, upravy = { PoruchoveUpravyVse(it, 1) })
+        val r = assertIs<OtevreniVysledek.ChybaIo>(bez.otevri())
+        assertFalse(r.cekaPriznak)
+    }
+
     // --- Android onCorruption při otevírání (simulace továrnou, kap. 6.4, op S5 / N7 2. kola) ---
 
     private class KorupcniTovarna(private val d: DriverFactory, private val kolikrat: Int) : DriverFactory by d {

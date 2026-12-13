@@ -25,7 +25,7 @@ class PoruchyOtevreniTest {
     /** Výsledky, které smí vrátit otevření s poruchou souboru (nikdy Ok, Chybi ani NeocekavanaChyba). */
     private fun overVysledekPoruchy(r: OtevreniVysledek, k: Int, operace: List<String>) {
         assertTrue(
-            r is OtevreniVysledek.Poskozena || r == OtevreniVysledek.ChybaIo(KodSqlite.IOERR),
+            r is OtevreniVysledek.Poskozena || (r is OtevreniVysledek.ChybaIo && r.kod == KodSqlite.IOERR),
             "k=$k (${operace.getOrNull(k - 1)}): $r",
         )
     }

@@ -41,8 +41,14 @@ sealed interface OtevreniVysledek {
      */
     data class Poskozena(val odlozenySoubor: String, val odlozeniDokonceno: Boolean) : OtevreniVysledek
 
-    /** I/O a ostatní chyby bez poškození ([kod] = primární kód SQLite nebo 3/10 u chyb souborů): nic neměnit, zkusit později. */
-    data class ChybaIo(val kod: Int) : OtevreniVysledek
+    /**
+     * I/O a ostatní chyby bez poškození ([kod] = primární kód SQLite nebo 3/10 u chyb souborů): nic neměnit,
+     * zkusit později. [cekaPriznak] = `true`: na disku zůstal příznak poškození `ZJISTENO` a kontrola po něm
+     * neproběhla nebo se nepotvrdila (op nový 1) – trvalá chyba čtení (např. READONLY_ROLLBACK u horkého
+     * žurnálu) se jinak opakuje bez východu; UI (PR 7) nabídne výslovné odložení obsluhou s auditem, nikdy
+     * automaticky (docs/22 kap. 15).
+     */
+    data class ChybaIo(val kod: Int, val cekaPriznak: Boolean = false) : OtevreniVysledek
 
     /** DB neexistuje a zakládat se nemá; [odlozene] = dříve odložené soubory (signál „DB se používala“). */
     data class Chybi(val odlozene: List<String>, val prazdnySouborExistoval: Boolean) : OtevreniVysledek

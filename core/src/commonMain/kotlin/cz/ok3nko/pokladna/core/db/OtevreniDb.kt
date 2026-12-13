@@ -100,6 +100,9 @@ internal class OtevreniDb(
     private val log = p.logger?.withTag(Tagy.DB)
     private var nepotvrzenePoskozeni = false
 
+    /** Příznak `ZJISTENO` načtený v kroku 2a a dosud nesmazaný (kontrola neproběhla nebo se nepotvrdila, op nový 1). */
+    private var cekaPriznak = false
+
     fun proved(): OtevreniVysledek {
         haky.priOtevirani?.invoke()
         val v = try {
@@ -107,7 +110,7 @@ internal class OtevreniDb(
         } catch (t: Throwable) {
             if (t is CancellationException) throw t
             reakce(t)
-        }
+        }.let { if (it is OtevreniVysledek.ChybaIo && cekaPriznak) it.copy(cekaPriznak = true) else it }
         when (v) {
             is OtevreniVysledek.Ok -> log?.i { "Otevření DB ${p.prostredi}: Ok, upozornění ${v.upozorneni.size}" }
 
@@ -140,10 +143,11 @@ internal class OtevreniDb(
     private fun otevriSoubor(pokus: Int): OtevreniVysledek {
         // 2a příznak (kap. 6.3, [Q1 A])
         odkladani.nactiPriznak()?.let { prz ->
+            cekaPriznak = prz.stav == StavPriznaku.ZJISTENO
             val trvala = { t: Throwable -> jeTrvalaChybaCteni(t, u.jeIos, p.chranenaDataDostupna) }
             val r = vyhodnotPriznak(prz, u.soubory, u.upravy, s, odkladani, haky.verze, u::otevriJenProCteni, trvala)
             when (r) {
-                PoPriznaku.Pokracovat -> Unit
+                PoPriznaku.Pokracovat -> cekaPriznak = false
                 PoPriznaku.Nepotvrzeno -> nepotvrzenePoskozeni = true
                 is PoPriznaku.Odlozit -> return odloz(r.duvod, r.priznak)
             }
@@ -201,9 +205,9 @@ internal class OtevreniDb(
             if (nepotvrzenePoskozeni) {
                 zapisNepotvrzene(db, zapis)?.let { jednorazova += it }
                 // příznak až po commitu události (op N2): pád nebo chyba dřív → příště kontrola i audit znovu
-                runCatching { odkladani.smazPriznak() }.onFailure {
-                    log?.w { "Smazání příznaku po kontrole selhalo: ${it::class.simpleName}" }
-                }
+                runCatching { odkladani.smazPriznak() }
+                    .onSuccess { cekaPriznak = false }
+                    .onFailure { log?.w { "Smazání příznaku po kontrole selhalo: ${it::class.simpleName}" } }
             }
             // 7 klon a restart řady: PR 2c
             // 8 obnova po pádu (T8)

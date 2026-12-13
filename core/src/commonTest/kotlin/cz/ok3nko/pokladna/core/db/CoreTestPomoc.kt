@@ -42,10 +42,12 @@ internal class Otevirac(
     /** Obal továrny driveru (simulace Android `onCorruption`, docs/22 kap. 6.4). */
     var tovarna: (DriverFactory) -> DriverFactory = { it },
     var logger: Logger? = null,
+    /** Obal čtení jen pro čtení (porucha kontroly po příznaku). */
+    var cteni: ((NazevSouboru) -> CteciSpojeni) -> (NazevSouboru) -> CteciSpojeni = { it },
 ) {
     fun uloziste(): UlozisteDb {
         val u = platforma.uloziste(adresar, upravy)
-        return UlozisteDbImpl(u.klic, tovarna(u.tovarna), u.upravy, u::otevriJenProCteni, u.jeIos)
+        return UlozisteDbImpl(u.klic, tovarna(u.tovarna), u.upravy, cteni(u::otevriJenProCteni), u.jeIos)
     }
 
     suspend fun otevri(
