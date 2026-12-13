@@ -26,8 +26,10 @@ zakazana_cesta() {
       rc=1
       ;;
     # podpisové soubory release (docs/21): App Store Connect API klíč, profily, keystore s jinou příponou,
-    # výstup PEPK, podpisová konfigurace, keystore zakódovaný pro CI secrets
-    *.p8|*.mobileprovision|*.ks|*.pkcs12|pepk*.zip|*/pepk*.zip|*signing*.properties|*.b64|*.base64)
+    # výstup PEPK, podpisová konfigurace, keystore zakódovaný pro CI secrets, binární klíče (BEGIN je nevidí)
+    # a dočasný keychain z iOS CI
+    *.p8|*.mobileprovision|*.ks|*.pkcs12|pepk*.zip|*/pepk*.zip|*signing*.properties|*.b64|*.base64\
+      |*.pk8|*.der|*.key|*.bks|*.keychain|*.keychain-db)
       echo "Podpisový soubor (docs/21)"
       rc=1
       ;;
@@ -46,7 +48,7 @@ zakazana_cesta() {
 # a s `pipefail` by se nález ztratil.
 obsahuje_privatni_klic() {
   local n
-  n=$(grep -cE '^\+.*-----BEGIN ([A-Z]+ )*PRIVATE KEY-----' || true)
+  n=$(LC_ALL=C grep -acE '^\+.*-----BEGIN ([A-Z]+ )*PRIVATE KEY-----' || true)
   [ "${n:-0}" -gt 0 ]
 }
 
@@ -59,16 +61,21 @@ obsahuje_heslo_natvrdo() {
   local pridane p n nalez=1
   # lit = doslovná hodnota: nezačíná $ ani "$ (ani '$), není prázdná
   local lit="(\"[^\$\"]|'[^\$']|[^\$\"'[:space:]])"
+  # android.injected.signing.*password se blokuje vždy, i s odkazem na proměnnou (docs/21: nikdy -P).
+  # POKLADNA_…PASSWORD uvnitř ${…} (kontrola :? / výchozí :-) není zápis hesla.
   local vzory=(
-    "(storePassword|keyPassword)[[:space:]]*=[[:space:]]*\"[^\$\"]"
-    "POKLADNA_[A-Z_]*PASSWORD(=|:[[:space:]]*)$lit"
+    "(storePassword|keyPassword)[[:space:]]*=[[:space:]]*\"+[^\$\"]"
+    "(^|[^{A-Za-z0-9_])POKLADNA_[A-Z_]*PASSWORD[[:space:]]*(=[[:space:]]*|:[[:space:]]*)$lit"
     'android\.injected\.signing\.[a-z.]*password'
     "signing\.[A-Za-z.]*[Pp]assword[[:space:]]*[=:][[:space:]]*$lit"
     "-(storepass|keypass)[[:space:]]+([^-\$\"'[:space:]]|\"[^\$\"]|'[^\$'])"
+    "(--ks-pass|--key-pass|-pass(in|out|word))[[:space:]=]+[\"']?pass:[^\$]"
+    "security[[:space:]].*[[:space:]]-P[[:space:]]+$lit"
   )
-  pridane=$(grep -E '^\+' | grep -vE '^\+\+\+ ' || true)
+  # LC_ALL=C + -a: neplatné UTF-8 ani binární obsah nesmí řádek skrýt
+  pridane=$(LC_ALL=C grep -aE '^\+' | LC_ALL=C grep -avE '^\+\+\+ ' || true)
   for p in "${vzory[@]}"; do
-    n=$(grep -cE -e "$p" <<< "$pridane" || true)
+    n=$(LC_ALL=C grep -acE -e "$p" <<< "$pridane" || true)
     if [ "${n:-0}" -gt 0 ]; then
       echo "$p"
       nalez=0

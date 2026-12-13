@@ -21,6 +21,11 @@ pepk*.zip
 *signing*.properties
 *.b64
 *.base64
+*.pk8
+*.der
+*.bks
+*.keychain
+*.keychain-db
 
 # --- SQLite DB (lokální, testovací, snímky a odložené poškozené soubory) ---
 # Výjimka: snímky schématu SQLDelight pro ověření migrací (core, PR 2). Hlídá i tools/git-hooks/pre-commit.

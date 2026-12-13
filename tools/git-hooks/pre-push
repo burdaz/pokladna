@@ -68,7 +68,8 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     fi
   done < "$cesty_u"
 
-  diff=$(git log -m -p --format= "${rozsah[@]}")
+  # --text a bez textconv/externího diffu/barev: obsah nesmí skrýt .gitattributes, binární soubor ani color.diff
+  diff=$(git log -m -p --format= --text --no-textconv --no-ext-diff --no-color "${rozsah[@]}")
   if obsahuje_privatni_klic <<< "$diff"; then
     chyba "Odesílané commity obsahují privátní klíč (BEGIN … PRIVATE KEY): $remote_ref"
   fi
