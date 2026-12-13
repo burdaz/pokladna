@@ -37,6 +37,9 @@ kotlin {
         commonMain.dependencies {
             api(projects.eet)
             api(libs.sqldelight.runtime)
+            // logování (core/log): Logger ve veřejném API, rotační soubor jen interně
+            api(libs.kermit)
+            implementation(libs.kermit.io)
         }
         androidMain.dependencies {
             implementation(libs.sqldelight.android.driver)
@@ -52,6 +55,8 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
+            implementation(libs.kermit.test)
+            implementation(libs.kotlinx.coroutines.test)
         }
         getByName("androidDeviceTest").dependencies {
             implementation(libs.androidx.test.runner)

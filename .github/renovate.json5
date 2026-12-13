@@ -42,6 +42,7 @@
         "/^io\\.github\\.vinceglb/",
         "/^org\\.jetbrains\\.androidx/",
         "/^io\\.insert-koin/",
+        "/^co\\.touchlab:kermit/",
       ],
       automerge: false,
     },
