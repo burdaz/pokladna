@@ -7,6 +7,7 @@ import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.api.EetResult
 import cz.ok3nko.eet.crypto.EetSigner
 import cz.ok3nko.eet.defaultHttpClient
+import cz.ok3nko.eet.epochSecondsNow
 import cz.ok3nko.eet.model.TrzbaHlavicka
 import cz.ok3nko.eet.odesilani.EetOdesilac.Companion.MAX_TIMEOUT_MS
 import cz.ok3nko.eet.odesilani.EetOdesilac.Companion.MIN_TIMEOUT_MS
@@ -56,12 +57,13 @@ internal val eetHttpClient: HttpClient by lazy { defaultHttpClient() }
 
 /**
  * Odesílač nad Ktor a transportem 3c (`posliSoap`). Interní konstruktor jen pro testy:
- * [cas] (virtuální čas) a [vymena] (`posliSoapNa` na lokální server / podstrčená výjimka).
+ * [cas] a [realnyCas] (virtuální čas) a [vymena] (`posliSoapNa` na lokální server / podstrčená výjimka).
  */
 internal class KtorEetOdesilac(
     override val prostredi: EetEnvironment,
     private val http: HttpClient = eetHttpClient,
     private val cas: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+    private val realnyCas: () -> Long = ::epochSecondsNow,
     private val vymena: suspend (ByteArray) -> SurovaOdpoved = { http.posliSoap(prostredi, it) },
 ) : EetOdesilac {
 
@@ -73,12 +75,13 @@ internal class KtorEetOdesilac(
     }
 
     override fun priprav(signer: EetSigner, hlavicka: TrzbaHlavicka, dataElement: String): Priprava =
-        EetPriprava.priprav(prostredi, signer, hlavicka, dataElement, cas)
+        EetPriprava.priprav(prostredi, signer, hlavicka, dataElement, cas, realnyCas)
 
     override suspend fun odesli(zprava: PripravenaZprava, timeoutMs: Long): OdeslaniVysledek {
         require(zprava.prostredi == prostredi) { "Zpráva pro ${zprava.prostredi}, odesílač pro $prostredi" } // B8
         require(timeoutMs in MIN_TIMEOUT_MS..MAX_TIMEOUT_MS) { "Mezní doba $timeoutMs ms mimo 2–20 s (§ 19 ZoET)" }
-        require(zprava.vytvoreno.elapsedNow() <= MAX_STARI) { "Zpráva starší než $MAX_STARI" } // B10, K8: neukládat
+        // B10, K8: neukládat; monotónní i reálné hodiny (S1, v2.3)
+        require(zprava.stariVMezich(MAX_STARI, TOLERANCE_ZPET)) { "Zpráva starší než $MAX_STARI nebo posun hodin" }
         // Brána B-2 MIMO try: ISE propadne jako chyba programu, nikdy SIT (v2.2, 3c-1). Dnes nedosažitelné (init).
         check(branaOtevrena(prostredi)) { ZPRAVA_BRANA }
         require(zprava.odeslana.compareAndSet(false, true)) { "Zpráva už byla odeslána (jednorázová)" } // B8, O10

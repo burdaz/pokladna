@@ -37,6 +37,7 @@ class BranaB2OdesliJvmTest {
         nastav("prostredi", EetEnvironment.PRODUKCE)
         nastav("http", mockKlient { error("nevolat") })
         nastav("cas", TimeSource.Monotonic)
+        nastav("realnyCas", { Pripravky.NOW })
         nastav("vymena", vymena)
         return o
     }

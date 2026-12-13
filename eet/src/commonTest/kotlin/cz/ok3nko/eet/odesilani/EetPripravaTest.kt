@@ -243,7 +243,7 @@ class EetPripravaTest {
     fun chybaVlastnihoKoduJeSestaveni() {
         val s = FakeSigner()
         val c = chyba(
-            EetPriprava.priprav(pg, s, hlavicka(), dataEl, TimeSource.Monotonic, ids = { error("TAJNE-123") }),
+            EetPriprava.priprav(pg, s, hlavicka(), dataEl, TimeSource.Monotonic, { NOW }, ids = { error("TAJNE-123") }),
             DruhChybyPripravy.SESTAVENI,
         )
         assertFalse(c.popis.contains("TAJNE"), c.popis)
@@ -265,7 +265,7 @@ class EetPripravaTest {
     @Test
     fun cerstvostZpravy() {
         val cas = TestTimeSource()
-        val z = ok(EetPriprava.priprav(pg, FakeSigner(), hlavicka(), dataEl, cas))
+        val z = ok(EetPriprava.priprav(pg, FakeSigner(), hlavicka(), dataEl, cas, { NOW }))
         assertTrue(z.jeCerstva())
         cas += 50.seconds
         assertTrue(z.jeCerstva())

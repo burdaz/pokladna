@@ -34,13 +34,14 @@ internal object Pripravky {
 
     fun hlavicka(overeni: Boolean? = null) = TrzbaHlavicka.prvni(NOW, overeni)
 
-    /** Připravená zpráva (fake signer); selže, pokud příprava neprojde. */
+    /** Připravená zpráva (fake signer); selže, pokud příprava neprojde. Reálné hodiny stojí na [NOW] = `dat_odesl`. */
     fun zprava(
         prostredi: EetEnvironment = EetEnvironment.PLAYGROUND,
         cas: TimeSource.WithComparableMarks = TimeSource.Monotonic,
         signer: EetSigner = FakeSigner(),
+        realnyCas: () -> Long = { NOW },
     ): PripravenaZprava =
-        assertIs<Priprava.Ok>(EetPriprava.priprav(prostredi, signer, hlavicka(), dataEl, cas)).zprava
+        assertIs<Priprava.Ok>(EetPriprava.priprav(prostredi, signer, hlavicka(), dataEl, cas, realnyCas)).zprava
 
     /** Úsek mezi `</v4:Hlavicka>` a `</v4:Trzba>` (= vložená Data). */
     fun dataVObalce(xml: String): String =

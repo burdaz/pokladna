@@ -10,6 +10,7 @@ import cz.ok3nko.eet.transport.MAX_MEZNI_DOBA_MS
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.time.ComparableTimeMark
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 // API odesílání EET (docs/20, PR 3b): příprava (kontrola + podpis) a jedna HTTP výměna s mezní dobou.
@@ -19,7 +20,8 @@ internal const val LIMIT_ZPRAVY_B = 12_000
 
 /**
  * Nejvyšší stáří připravené zprávy v [EetOdesilac.odesli] (B10, K8) – jen pojistka (`require`, chyba programu).
- * Musí být větší než [MAX_STARI_CERSTVA], viz tam.
+ * Platí pro monotónní i reálné hodiny ([PripravenaZprava.stariVMezich]). Musí být větší než
+ * [MAX_STARI_CERSTVA], viz tam.
  */
 internal val MAX_STARI = 60.seconds
 
@@ -30,6 +32,24 @@ internal val MAX_STARI = 60.seconds
  * nespadne na `IllegalArgumentException` (stáří není chyba programu, oponent k2-2). Delší uspání → IAE zůstává.
  */
 internal val MAX_STARI_CERSTVA = 50.seconds
+
+/**
+ * Tolerance reálných hodin posunutých dozadu v [PripravenaZprava.jeCerstva]: `dat_odesl` smí být nejvýš o 5 s
+ * „v budoucnosti“ vůči `epochSecondsNow()` (docs/20 kap. 0.0c, S1).
+ *
+ * Proč ne 0: `dat_odesl` i reálný čas jsou celé sekundy (kvantování ±1 s) a NTP/síť operátora může hodiny
+ * mezi sestavením hlavičky a kontrolou krokově opravit o jednotky sekund – to není důvod zprávu zahodit.
+ * Proč ne víc: větší posun dozadu znamená ruční změnu hodin nebo přepnutí zdroje času; tehdy reálnému měření
+ * stáří nelze věřit a monotónní hodiny mohly během spánku stát – bezpečnější je zprávu sestavit znovu
+ * (nové `uuid_zpravy`, `dat_odesl`), což je levné a nic neodešlo.
+ */
+internal val TOLERANCE_ZPET_CERSTVA = 5.seconds
+
+/**
+ * Tolerance posunu dozadu v pojistce [EetOdesilac.odesli]. Hystereze jako u [MAX_STARI] (+10 s): zpráva, kterou
+ * `jeCerstva()` uznala, nespadne v `odesli` na IAE kvůli drobné korekci hodin (NTP) mezi oběma voláními.
+ */
+internal val TOLERANCE_ZPET = 15.seconds
 
 /** Jeden odesílač = jedno prostředí. Endpoint výhradně z [prostredi]. Bezstavový, vláknově bezpečný. */
 interface EetOdesilac {
@@ -101,12 +121,16 @@ enum class DruhChybyPripravy {
 class PripravenaZprava internal constructor(
     val prostredi: EetEnvironment,
     val uuidZpravy: String,
+    /** `dat_odesl` z hlavičky (s od epochy); referenční bod stáří podle reálných hodin. */
     val datOdesl: Long,
     val prvniZaslani: Boolean,
     val overeni: Boolean?,
     /** UTF-8 obálky = přesně to, co odejde. */
     internal val bytes: ByteArray,
+    /** Monotónní značka konce přípravy (po podpisu). */
     internal val vytvoreno: ComparableTimeMark,
+    /** Reálné hodiny (s od epochy); produkce `epochSecondsNow`, testy virtuální čas. */
+    internal val realnyCas: () -> Long,
 ) {
     /** Nastaví první [EetOdesilac.odesli]; druhé odeslání téže zprávy je chyba programu. */
     internal val odeslana = AtomicBoolean(false)
@@ -114,10 +138,26 @@ class PripravenaZprava internal constructor(
     val velikostB: Int get() = bytes.size
 
     /**
-     * Stáří ≤ 50 s ([MAX_STARI_CERSTVA]); `core` kontroluje před `odesli` (zastaralou zprávu neodešle,
-     * docs/20 kap. 4.2). Pojistka v `odesli` je 60 s ([MAX_STARI]) – rezerva 10 s na uspání mezi voláními.
+     * Stáří ≤ 50 s ([MAX_STARI_CERSTVA]) podle monotónních i reálných hodin, posun reálných hodin dozadu nejvýš
+     * 5 s ([TOLERANCE_ZPET_CERSTVA]); `core` kontroluje před `odesli` (zastaralou zprávu neodešle, docs/20
+     * kap. 4.2). Pojistka v `odesli` je 60 s / 15 s ([MAX_STARI], [TOLERANCE_ZPET]) – rezerva na uspání
+     * a korekci hodin mezi voláními.
      */
-    fun jeCerstva(): Boolean = vytvoreno.elapsedNow() <= MAX_STARI_CERSTVA
+    fun jeCerstva(): Boolean = stariVMezich(MAX_STARI_CERSTVA, TOLERANCE_ZPET_CERSTVA)
+
+    /**
+     * Zpráva je zastaralá, pokud to řeknou monotónní hodiny NEBO reálné hodiny (docs/20 kap. 0.0c, S1):
+     * - monotónní ([vytvoreno]) ve hlubokém spánku zařízení stojí (Android, iOS) → samy by spánek nepoznaly;
+     * - reálné (`realnyCas() − datOdesl`) běží i ve spánku, ale dají se posunout; posun dopředu se projeví jako
+     *   stáří, posun dozadu nad [zpet] jako zastaralost.
+     *
+     * Reálné stáří se měří od `dat_odesl` (vzniká před podpisem, docs/20 kap. 3.4), zahrnuje tedy i dobu podpisu.
+     */
+    internal fun stariVMezich(max: Duration, zpet: Duration): Boolean {
+        if (vytvoreno.elapsedNow() > max) return false
+        val realne = realnyCas() - datOdesl
+        return realne >= -zpet.inWholeSeconds && realne <= max.inWholeSeconds
+    }
 
     /** Bez Dat. */
     override fun toString() = "PripravenaZprava($prostredi, $uuidZpravy, prvni=$prvniZaslani, $velikostB B)"

@@ -5,6 +5,7 @@ import cz.ok3nko.eet.crypto.DruhChybyPodpisu
 import cz.ok3nko.eet.crypto.EetPodpisException
 import cz.ok3nko.eet.crypto.EetSigner
 import cz.ok3nko.eet.crypto.PuvodChyby
+import cz.ok3nko.eet.epochSecondsNow
 import cz.ok3nko.eet.format.EetValidation
 import cz.ok3nko.eet.model.TrzbaHlavicka
 import cz.ok3nko.eet.xml.EetMessageBuilder
@@ -28,10 +29,11 @@ object EetPriprava {
     )
 
     fun priprav(prostredi: EetEnvironment, signer: EetSigner, hlavicka: TrzbaHlavicka, dataElement: String): Priprava =
-        priprav(prostredi, signer, hlavicka, dataElement, TimeSource.Monotonic)
+        priprav(prostredi, signer, hlavicka, dataElement, TimeSource.Monotonic, ::epochSecondsNow)
 
     /**
-     * @param cas zdroj času pro stáří zprávy (testy: virtuální čas).
+     * @param cas monotónní zdroj času pro stáří zprávy (testy: virtuální čas).
+     * @param realnyCas reálné hodiny v s od epochy pro stáří podle `dat_odesl` (testy: virtuální čas).
      * @param ids identifikátory WS-Security; v testech hook pro podstrčení chyby vlastního kódu.
      */
     internal fun priprav(
@@ -40,6 +42,7 @@ object EetPriprava {
         hlavicka: TrzbaHlavicka,
         dataElement: String,
         cas: TimeSource.WithComparableMarks,
+        realnyCas: () -> Long,
         ids: () -> MessageIds = { MessageIds.random() },
     ): Priprava {
         // Předběžná délka: bez parse a bez signeru (znaky ≤ bajty UTF-8).
@@ -67,6 +70,7 @@ object EetPriprava {
                             overeni = hlavicka.overeni,
                             bytes = bytes,
                             vytvoreno = cas.markNow(),
+                            realnyCas = realnyCas,
                         ),
                     )
                 }
