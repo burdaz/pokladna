@@ -40,7 +40,8 @@ kotlin {
             // logování (core/log): Logger ve veřejném API, rotační soubor jen interně
             api(libs.kermit)
             implementation(libs.kermit.io)
-            // core/log (Mutex, Channel, Dispatchers): dřív jen tranzitivně přes `api` Ktoru z eet (3b → implementation)
+            // core/log (Mutex, Channel, Dispatchers); StateFlow (zdraví, upozornění), Mutex registru
+            // a zápisový dispečer otevření DB (docs/22 kap. 5, 10)
             implementation(libs.kotlinx.coroutines.core)
         }
         androidMain.dependencies {
