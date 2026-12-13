@@ -4,8 +4,8 @@ import cz.ok3nko.eet.crypto.EetSigner
 import cz.ok3nko.eet.crypto.Sha256
 import kotlin.io.encoding.Base64
 
-/** Podepsaná SOAP zpráva připravená k odeslání. */
-class SignedMessage(
+/** Podepsaná SOAP zpráva. `internal`: mimo `eet` vzniká obálka jen přes `EetPriprava` (bezpecak N1a, docs/20 v2.3). */
+internal class SignedMessage(
     val xml: String,
     val uuidZpravy: String,
     val digestBase64: String,
@@ -21,8 +21,12 @@ class SignedMessage(
  *  3. obálka s certifikátem v `BinarySecurityToken`.
  *
  * Podepisovat až těsně před odesláním: certifikát musí být platný v okamžiku zpracování na serveru.
+ *
+ * `internal` (bezpecak N1a, docs/20 v2.3), stejně jako fragmenty `EetXml.body`, `signedInfo`, `envelope`
+ * a `hlavickaElement`: podepsanou obálku lze mimo `eet` vytvořit jen přes `EetPriprava` (kontrola vstupu
+ * a limitu); golden test pro diagnostiku nabízí [cz.ok3nko.eet.vzory.EetDiagnostika].
  */
-class EetMessageBuilder(private val signer: EetSigner) {
+internal class EetMessageBuilder(private val signer: EetSigner) {
 
     fun build(
         hlavickaAttributes: Map<String, String>,
@@ -41,10 +45,7 @@ class EetMessageBuilder(private val signer: EetSigner) {
             signatureBase64 = signature,
             body = body,
         )
-        val message = SignedMessage(xml, uuid, digest, ids)
-        check(message.bytes.size <= EetXml.MAX_MESSAGE_BYTES) {
-            "Zpráva má ${message.bytes.size} B, limit FS je ${EetXml.MAX_MESSAGE_BYTES} B"
-        }
-        return message
+        // Limit velikosti zprávy kontroluje typovaně EetOdesilac.priprav (docs/20 kap. 3.1, O9).
+        return SignedMessage(xml, uuid, digest, ids)
     }
 }

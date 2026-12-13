@@ -1,5 +1,8 @@
 package cz.ok3nko.eet.vzory
 
+import cz.ok3nko.eet.xml.EetXml
+import cz.ok3nko.eet.xml.MessageIds
+
 /**
  * Vzorové podepsané zprávy Finanční správy (veřejně ke stažení: eet.gov.cz → Pro vývojáře →
  * Dokumenty ke stažení, soubory CZ*.eet.v4.req.xml). Podepsány testovacími certifikáty
@@ -16,7 +19,21 @@ data class FsVzor(
     val digestValue: String,
     val signatureValue: String,
     val certificateBase64: String,
-)
+) {
+    /**
+     * Celá podepsaná obálka vzoru FS (podpis a certifikát jsou součástí vzoru, nic se nepodepisuje).
+     * Jen pro testy mimo `eet` (např. redakce logů v `core`); obálku s vlastními Daty lze vytvořit
+     * výhradně přes `EetPriprava` (docs/20 kap. 0.0c, `EetXml` je internal).
+     */
+    fun obalka(ids: MessageIds = MessageIds.random()): String =
+        EetXml.envelope(
+            ids,
+            certificateBase64,
+            EetXml.signedInfo(bodyId, digestValue),
+            signatureValue,
+            EetXml.body(bodyId, EetXml.hlavickaElement(hlavicka), EetXml.dataElement(data)),
+        )
+}
 
 object FsVzory {
     val CZ00000019 = FsVzor(

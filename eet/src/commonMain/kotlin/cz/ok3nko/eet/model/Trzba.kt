@@ -38,14 +38,18 @@ data class TrzbaHlavicka(
     /** true jen při prvním pokusu o odeslání dané tržby. */
     val prvniZaslani: Boolean,
     /** true = ověřovací mód (tržba se neeviduje); null = atribut se neuvede (ostrý mód). */
-    val overeni: Boolean? = null,
+    val overeni: Boolean?,
 ) {
     companion object {
-        fun prvni(now: Long, overeni: Boolean? = null) =
+        /**
+         * První zaslání. [overeni] je povinný (docs/20 O11 A): `true` = ověřovací mód, `null` = ostrý mód
+         * (atribut se neuvede); musí odpovídat režimu tržby uloženému v DB.
+         */
+        fun prvni(now: Long, overeni: Boolean?) =
             TrzbaHlavicka(EetFormat.newUuid(), now, prvniZaslani = true, overeni = overeni)
 
-        /** Opakované zaslání: NOVÉ UUID, nový čas, prvni_zaslani=false. */
-        fun opakovani(now: Long) =
-            TrzbaHlavicka(EetFormat.newUuid(), now, prvniZaslani = false)
+        /** Opakované zaslání: NOVÉ UUID, nový čas, prvni_zaslani=false, stejný režim [overeni] jako první pokus. */
+        fun opakovani(now: Long, overeni: Boolean?) =
+            TrzbaHlavicka(EetFormat.newUuid(), now, prvniZaslani = false, overeni = overeni)
     }
 }

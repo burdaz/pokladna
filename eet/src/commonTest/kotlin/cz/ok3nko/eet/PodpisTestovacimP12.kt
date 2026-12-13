@@ -1,6 +1,7 @@
 package cz.ok3nko.eet
 
 import cz.ok3nko.eet.crypto.LoadedCertificate
+import cz.ok3nko.eet.vzory.EetDiagnostika
 import cz.ok3nko.eet.vzory.FsVzor
 import cz.ok3nko.eet.vzory.FsVzory
 import cz.ok3nko.eet.xml.EetMessageBuilder
@@ -8,6 +9,7 @@ import cz.ok3nko.eet.xml.EetXml
 import cz.ok3nko.eet.xml.MessageIds
 import kotlin.io.encoding.Base64
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
@@ -40,7 +42,8 @@ internal object PodpisTestovacimP12 {
      *  - EIČ z CN certifikátu = EIČ v názvu souboru,
      *  - certifikát (DER) = `BinarySecurityToken` vzoru,
      *  - podpis kanonického SignedInfo = `SignatureValue` vzoru bajtově (RSA PKCS#1 v1.5 je deterministický),
-     *  - sestavená zpráva má DigestValue, SignatureValue i BinarySecurityToken vzoru.
+     *  - sestavená zpráva má DigestValue, SignatureValue i BinarySecurityToken vzoru,
+     *  - veřejný golden test diagnostiky ([EetDiagnostika]) hlásí shodu.
      */
     fun overVsechnyVzory(nacti: (FsVzor) -> LoadedCertificate) {
         FsVzory.ALL.forEach { v -> overVzor(v, nacti(v)) }
@@ -72,5 +75,8 @@ internal object PodpisTestovacimP12 {
             msg.xml.contains("\">${v.certificateBase64}</wsse:BinarySecurityToken>"),
             "${v.eic}: BinarySecurityToken ve zprávě",
         )
+
+        val golden = assertNotNull(EetDiagnostika.goldenTest(loaded), "${v.eic}: vzor nenalezen")
+        assertTrue(golden.digestOk && golden.podpisOk && golden.shoda, "${v.eic}: golden test diagnostiky $golden")
     }
 }
