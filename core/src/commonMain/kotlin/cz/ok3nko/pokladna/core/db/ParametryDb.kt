@@ -59,8 +59,10 @@ internal class SouborDb(val prostredi: EetEnvironment) {
     val nazev: String get() = "$zaklad.db"
 
     val db: NazevSouboru.Db get() = NazevSouboru.Db.zeSouboruDb(nazev)
-    val priznak: NazevSouboru.Smazatelny.Priznak get() = NazevSouboru.Smazatelny.Priznak.zeSouboruDb("$zaklad.poskozena")
-    val priznakTmp: NazevSouboru.Smazatelny.PriznakTmp get() = NazevSouboru.Smazatelny.PriznakTmp.zeSouboruDb("$zaklad.poskozena.tmp")
+    val priznak: NazevSouboru.Smazatelny.Priznak
+        get() = NazevSouboru.Smazatelny.Priznak.zeSouboruDb("$zaklad.poskozena")
+    val priznakTmp: NazevSouboru.Smazatelny.PriznakTmp
+        get() = NazevSouboru.Smazatelny.PriznakTmp.zeSouboruDb("$zaklad.poskozena.tmp")
 
     fun odlozeny(cas: Long, n: Int): NazevSouboru.Odlozeny {
         require(cas in 0..MAX_CAS && n in 1..MAX_N) { "Neplatný název odloženého souboru" }
@@ -160,7 +162,8 @@ internal sealed class NazevSouboru(val nazev: String) {
         private companion object {
             val PRIZNAK = Regex("""^pokladna-(?:playground|produkce)\.poskozena$""")
             val PRIZNAK_TMP = Regex("""^pokladna-(?:playground|produkce)\.poskozena\.tmp$""")
-            val SNIMEK_TMP = Regex("""^pokladna-(?:playground|produkce)\.db\.pred-migraci-v\d{1,19}(?:-\d{1,4})?\.tmp$""")
+            val SNIMEK_TMP =
+                Regex("""^pokladna-(?:playground|produkce)\.db\.pred-migraci-v\d{1,19}(?:-\d{1,4})?\.tmp$""")
         }
     }
 }

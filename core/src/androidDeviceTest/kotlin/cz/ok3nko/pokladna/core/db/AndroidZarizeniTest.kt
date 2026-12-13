@@ -67,7 +67,8 @@ class AndroidZarizeniTest {
             vAdresari { adresar ->
                 val f = platforma.tovarna(adresar)
                 otevriDb(f, parametry()).pouzij { d ->
-                    (d as AndroidDriverSHelperem).helper.writableDatabase.execPerConnectionSQL("PRAGMA $pragma=OFF", null)
+                    val db = (d as AndroidDriverSHelperem).helper.writableDatabase
+                    db.execPerConnectionSQL("PRAGMA $pragma=OFF", null)
                     assertEquals(listOf(NeshodaPragmy(pragma, ocekavano, skutecne)), PragmyDb.over(d), pragma)
                     var obnoveno = 0
                     var bloku = 0
@@ -106,5 +107,6 @@ class AndroidZarizeniTest {
         }
     }
 
-    private fun brana(adresar: String) = BranaDb(Odkladani(platforma.uloziste(adresar).upravy, parametry().soubor, { 0 }))
+    private fun brana(adresar: String) =
+        BranaDb(Odkladani(platforma.uloziste(adresar).upravy, parametry().soubor, { 0 }))
 }

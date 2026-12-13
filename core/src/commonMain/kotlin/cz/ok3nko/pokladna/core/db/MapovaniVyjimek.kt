@@ -159,8 +159,9 @@ internal fun jeTrvalaChybaCteni(t: Throwable, jeIos: Boolean, chranenaDataDostup
     if (jeIos && chranenaDataDostupna() != true) return false
     return retezec(t).any { x ->
         val k = sqliteKod(x) ?: return@any false
+        val errno = (x as? SqliteKodException)?.errno
         k in KodSqlite.TRVALE_CTENI ||
-            (k and 0xFF == KodSqlite.CANTOPEN && (x as? SqliteKodException)?.errno?.let { it !in PRECHODNE_ERRNO } == true)
+            (k and 0xFF == KodSqlite.CANTOPEN && errno != null && errno !in PRECHODNE_ERRNO)
     }
 }
 

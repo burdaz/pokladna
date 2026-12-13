@@ -188,7 +188,11 @@ internal fun vyhodnotPriznak(
     if (velikost < PredkontrolaDb.DELKA_HLAVICKY) return PoPriznaku.Odlozit(DuvodPoskozeni.KRATKY_SOUBOR, prz)
     val h = soubory.ctiZacatek(s.nazev, PredkontrolaDb.DELKA_HLAVICKY)
     if (h.size != PredkontrolaDb.DELKA_HLAVICKY) { // I/O, ne poškození (op N4)
-        throw ChybaSouboruException(ChybaSouboruException.KOD_NEUPLNE_CTENI, ChybaSouboruException.CORE, pristup = false)
+        throw ChybaSouboruException(
+            ChybaSouboruException.KOD_NEUPLNE_CTENI,
+            ChybaSouboruException.CORE,
+            pristup = false,
+        )
     }
     if (!PredkontrolaDb.jeHlavickaSqlite(h)) return PoPriznaku.Odlozit(DuvodPoskozeni.HLAVICKA, prz)
     val walSDaty = (wal ?: 0L) > 0L // prázdný -wal (iOS ho po zavření nechává) rámce nenese

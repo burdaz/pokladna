@@ -137,7 +137,9 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
         if (a[NSFileType] != NSFileTypeRegular) throw ChybaSouboruException.neniSoubor()
         if (unlink(cesta(n)) != 0) {
             val e = errno
-            if (e != ChybaSouboruException.ENOENT) throw ChybaSouboruException(e, ChybaSouboruException.POSIX, e in PRISTUP)
+            if (e != ChybaSouboruException.ENOENT) {
+                throw ChybaSouboruException(e, ChybaSouboruException.POSIX, e in PRISTUP)
+            }
         }
     }
 

@@ -85,5 +85,6 @@ sealed interface UpozorneniPriOtevreni {
      */
     data class PoskozeniNepotvrzeno(val opakovane: Boolean) : UpozorneniPriOtevreni
 
-    val trvale: Boolean get() = this is NedokoncenaQr || this is OdlozeneDb || (this is PoskozeniNepotvrzeno && opakovane)
+    val trvale: Boolean
+        get() = this is NedokoncenaQr || this is OdlozeneDb || (this is PoskozeniNepotvrzeno && opakovane)
 }

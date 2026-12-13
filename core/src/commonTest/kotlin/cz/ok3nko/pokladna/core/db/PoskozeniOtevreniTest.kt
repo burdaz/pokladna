@@ -148,10 +148,11 @@ class PoskozeniOtevreniTest {
         )
         // trvalé: potvrdit nejde, drží se i při dalším otevření bez příznaku
         c2.potvrd(c2.upozorneni.value.single())
-        assertEquals(listOf<UpozorneniPriOtevreni>(UpozorneniPriOtevreni.PoskozeniNepotvrzeno(true)), c2.upozorneni.value)
+        val trvale = listOf<UpozorneniPriOtevreni>(UpozorneniPriOtevreni.PoskozeniNepotvrzeno(true))
+        assertEquals(trvale, c2.upozorneni.value)
         c2.zavri()
         val c3 = o.ok()
-        assertEquals(listOf<UpozorneniPriOtevreni>(UpozorneniPriOtevreni.PoskozeniNepotvrzeno(true)), c3.upozorneni.value)
+        assertEquals(trvale, c3.upozorneni.value)
         c3.zavri()
         // zmizí samo, až v okně 30 dní zbude < 2 (první událost vypadne)
         o.hodiny.posun(21 * 86_400)

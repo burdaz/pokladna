@@ -141,7 +141,8 @@ internal class OtevreniDb(
         // 2a příznak (kap. 6.3, [Q1 A])
         odkladani.nactiPriznak()?.let { prz ->
             val trvala = { t: Throwable -> jeTrvalaChybaCteni(t, u.jeIos, p.chranenaDataDostupna) }
-            when (val r = vyhodnotPriznak(prz, u.soubory, u.upravy, s, odkladani, haky.verze, u::otevriJenProCteni, trvala)) {
+            val r = vyhodnotPriznak(prz, u.soubory, u.upravy, s, odkladani, haky.verze, u::otevriJenProCteni, trvala)
+            when (r) {
                 PoPriznaku.Pokracovat -> Unit
                 PoPriznaku.Nepotvrzeno -> nepotvrzenePoskozeni = true
                 is PoPriznaku.Odlozit -> return odloz(r.duvod, r.priznak)
@@ -273,7 +274,6 @@ internal class OtevreniDb(
             }
         }
     }
-
 }
 
 private fun Mapovani.naVysledek(): OtevreniVysledek = when (this) {

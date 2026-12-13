@@ -57,11 +57,13 @@ class PriznakKontrolaTest {
     @Test
     fun trvalaChybaCteniOdlozi() = vAdresari { adresar ->
         otevriDb(platforma.tovarna(adresar), p).close()
-        for (e in listOf(SqliteKodException(1288), SqliteKodException(1544), SqliteKodException(1032), SqliteKodException(14, errno = 21))) {
+        val trvale = listOf(1288, 1544, 1032).map { SqliteKodException(it) } + SqliteKodException(14, errno = 21)
+        for (e in trvale) {
             val r = vyhodnot(adresar) { throw e }
             assertEquals(PoPriznaku.Odlozit(DuvodPoskozeni.KONTROLA, zjisteno), r, "kód ${e.kod}")
         }
-        for (e in listOf(SqliteKodException(10), SqliteKodException(8), SqliteKodException(520), SqliteKodException(264), SqliteKodException(14), SqliteKodException(14, errno = 24))) {
+        val prechodne = listOf(10, 8, 520, 264, 14).map { SqliteKodException(it) } + SqliteKodException(14, errno = 24)
+        for (e in prechodne) {
             val x = runCatching { vyhodnot(adresar) { throw e } }.exceptionOrNull()
             assertIs<SqliteKodException>(x, "kód ${e.kod}")
             assertTrue(platforma.existuje(cesta(adresar, s.priznak.nazev)), "příznak musí zůstat")
@@ -151,7 +153,8 @@ class PriznakKontrolaTest {
     fun odkladaniSeDokonci() = vAdresari { adresar ->
         val u = platforma.uloziste(adresar)
         val prz = zjisteno.copy(stav = StavPriznaku.ODKLADANI)
-        val r = vyhodnotPriznak(prz, u.soubory, u.upravy, s, Odkladani(u.upravy, s, { 1 }), 1, { error("ne") }) { false }
+        val o = Odkladani(u.upravy, s, { 1 })
+        val r = vyhodnotPriznak(prz, u.soubory, u.upravy, s, o, 1, { error("ne") }) { false }
         assertEquals(PoPriznaku.Odlozit(prz.duvod, prz), r)
     }
 }

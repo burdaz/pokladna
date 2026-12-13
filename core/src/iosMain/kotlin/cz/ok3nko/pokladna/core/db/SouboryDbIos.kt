@@ -5,22 +5,13 @@ package cz.ok3nko.pokladna.core.db
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCObjectVar
+import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
+import kotlinx.cinterop.convert
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
-import kotlinx.cinterop.addressOf
-import kotlinx.cinterop.convert
 import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
-import platform.posix.EINTR
-import platform.posix.O_NOFOLLOW
-import platform.posix.O_RDONLY
-import platform.posix.close
-import platform.posix.errno
-import platform.posix.fstat
-import platform.posix.open
-import platform.posix.read
-import platform.posix.stat
 import platform.Foundation.NSCocoaErrorDomain
 import platform.Foundation.NSError
 import platform.Foundation.NSFileManager
@@ -30,6 +21,15 @@ import platform.Foundation.NSFileTypeSymbolicLink
 import platform.Foundation.NSNumber
 import platform.Foundation.NSPOSIXErrorDomain
 import platform.Foundation.NSUnderlyingErrorKey
+import platform.posix.EINTR
+import platform.posix.O_NOFOLLOW
+import platform.posix.O_RDONLY
+import platform.posix.close
+import platform.posix.errno
+import platform.posix.fstat
+import platform.posix.open
+import platform.posix.read
+import platform.posix.stat
 
 /**
  * [SouboryDb] nad Foundation (jen čtení). Chyba přístupu (např. ochrana dat) = [ChybaSouboruException]

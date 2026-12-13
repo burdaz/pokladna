@@ -1,9 +1,9 @@
 package cz.ok3nko.pokladna.core.db
 
+import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.model.TypUdalosti
-import cz.ok3nko.eet.api.EetEnvironment
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -82,7 +82,8 @@ class ZavreniTest {
         c.pockejNaKontrolu()
         assertTrue(volano)
         assertEquals(ZdraviDb.OK, c.zdravi.value)
-        assertEquals(null, Odkladani(platforma.uloziste(adresar).upravy, SouborDb(EetEnvironment.PLAYGROUND), { 0 }).nactiPriznak())
+        val odkladani = Odkladani(platforma.uloziste(adresar).upravy, SouborDb(EetEnvironment.PLAYGROUND), { 0 })
+        assertEquals(null, odkladani.nactiPriznak())
     }
 
     /** Kontrolu na pozadí nejde spustit podruhé (op N7). */
@@ -115,7 +116,10 @@ class ZavreniTest {
         j.cancel()
         pustit.complete(Unit)
         j.join()
-        val vRegistru = assertNotNull(RegistrDb.zaznam(o.klicRegistru()).instance, "instance po zrušení není v registru")
+        val vRegistru = assertNotNull(
+            RegistrDb.zaznam(o.klicRegistru()).instance,
+            "instance po zrušení není v registru",
+        )
         val c = o.ok()
         assertSame(vRegistru, c)
         // výsledek volající buď nedostal (zrušení po dokončení), nebo je to tatáž instance
