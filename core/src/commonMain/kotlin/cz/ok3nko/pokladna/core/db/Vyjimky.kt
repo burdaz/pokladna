@@ -79,7 +79,12 @@ internal class ChybaSouboruException(val kod: Int, val domena: String, val prist
         /** Soubor kratší, než ukázala velikost (neúplné čtení hlavičky). */
         const val KOD_NEUPLNE_CTENI = 2
 
+        /** Na místě souboru DB je jiný typ než regulární soubor (adresář …; iOS `fstat`, bz 4). */
+        const val KOD_NENI_SOUBOR = 3
+
         fun symlink() = ChybaSouboruException(KOD_SYMLINK, CORE, pristup = false)
+
+        fun neniSoubor() = ChybaSouboruException(KOD_NENI_SOUBOR, CORE, pristup = false)
     }
 }
 
@@ -107,5 +112,9 @@ internal class ChybaMistaException : IllegalStateException("Málo místa pro sn�
 /** Operace nad zavřenou nebo poškozenou instancí (docs/22 kap. 5.3). */
 internal class DbZavrenaException : IllegalStateException("DB je zavřená")
 
-/** Chyba SQLite s kódem z vlastního volání C API (iOS čtení jen pro čtení) nebo z testů. */
-internal class SqliteKodException(val kod: Int, cause: Throwable? = null) : IllegalStateException("SQLite chyba (code $kod)", cause)
+/**
+ * Chyba SQLite s kódem z vlastního volání C API (iOS čtení jen pro čtení) nebo z testů.
+ * [errno] = `sqlite3_system_errno` (jen kde je k dispozici, iOS); `null` = neznámé.
+ */
+internal class SqliteKodException(val kod: Int, cause: Throwable? = null, val errno: Int? = null) :
+    IllegalStateException("SQLite chyba (code $kod)", cause)

@@ -17,6 +17,7 @@ import co.touchlab.sqliter.sqlite3.sqlite3_finalize
 import co.touchlab.sqliter.sqlite3.sqlite3_open_v2
 import co.touchlab.sqliter.sqlite3.sqlite3_prepare_v2
 import co.touchlab.sqliter.sqlite3.sqlite3_step
+import co.touchlab.sqliter.sqlite3.sqlite3_system_errno
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.CPointer
@@ -28,7 +29,6 @@ import kotlinx.cinterop.alloc
 import kotlinx.cinterop.cstr
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
-import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
@@ -37,26 +37,23 @@ import platform.Foundation.NSData
 import platform.Foundation.NSDataWritingFileProtectionCompleteUntilFirstUserAuthentication
 import platform.Foundation.NSDataWritingWithoutOverwriting
 import platform.Foundation.NSError
-import platform.Foundation.NSFileHandle
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileProtectionCompleteUntilFirstUserAuthentication
 import platform.Foundation.NSFileProtectionKey
 import platform.Foundation.NSFileSystemFreeSize
 import platform.Foundation.NSFileType
 import platform.Foundation.NSFileTypeDirectory
+import platform.Foundation.NSFileTypeRegular
 import platform.Foundation.NSNumber
-import platform.Foundation.NSURL
 import platform.Foundation.create
-import platform.Foundation.fileHandleForReadingFromURL
 import platform.Foundation.writeToFile
 import platform.posix.F_FULLFSYNC
-import platform.posix.O_RDONLY
 import platform.posix.close
 import platform.posix.errno
 import platform.posix.fcntl
 import platform.posix.fsync
-import platform.posix.open
 import platform.posix.rename
+import platform.posix.unlink
 
 /**
  * [UpravySouboruDb] nad Foundation a POSIX (docs/22 kap. 6.2). Jediný produkční soubor iOS, kde smí
@@ -102,20 +99,9 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
 
     override fun existuje(n: NazevSouboru): Boolean = atributy(cesta(n)) != null
 
-    override fun ctiPriznak(n: NazevSouboru.Smazatelny.Priznak): ByteArray? = memScoped {
-        if (atributy(cesta(n)) == null) return null
-        val e = alloc<ObjCObjectVar<NSError?>>()
-        val h = NSFileHandle.fileHandleForReadingFromURL(NSURL.fileURLWithPath(cesta(n)), e.ptr)
-            ?: throw e.value.naChybuSouboru()
-        try {
-            val data =
-                h.readDataUpToLength(UpravySouboruDb.MAX_CTENI.toULong(), e.ptr) ?: throw e.value.naChybuSouboru()
-            val delka = data.length.toInt()
-            if (delka == 0) ByteArray(0) else data.bytes!!.readBytes(delka)
-        } finally {
-            h.closeAndReturnError(null)
-        }
-    }
+    /** `open(O_NOFOLLOW)` + `fstat` jen regulární soubor (bz 4: bez TOCTOU po lstat). */
+    override fun ctiPriznak(n: NazevSouboru.Smazatelny.Priznak): ByteArray? =
+        ctiRegularni(cesta(n), UpravySouboruDb.MAX_CTENI)
 
     override fun zapisNovy(n: NazevSouboru.Smazatelny, obsah: ByteArray) {
         val data = if (obsah.isEmpty()) {
@@ -145,9 +131,14 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
         }
     }
 
+    /** Jen regulární soubor přes `unlink(2)` (bz 4): adresář se nikdy nemaže rekurzivně; neexistuje = nic. */
     override fun smaz(n: NazevSouboru.Smazatelny) {
-        if (atributy(cesta(n)) == null) return
-        sChybou { e -> fm.removeItemAtPath(cesta(n), e) }
+        val a = atributy(cesta(n)) ?: return
+        if (a[NSFileType] != NSFileTypeRegular) throw ChybaSouboruException.neniSoubor()
+        if (unlink(cesta(n)) != 0) {
+            val e = errno
+            if (e != ChybaSouboruException.ENOENT) throw ChybaSouboruException(e, ChybaSouboruException.POSIX, e in PRISTUP)
+        }
     }
 
     override fun presun(z: NazevSouboru, na: NazevSouboru): Boolean {
@@ -161,9 +152,9 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
         return true
     }
 
-    override fun fsyncSouboru(n: NazevSouboru) = fsyncCesty(cesta(n))
+    override fun fsyncSouboru(n: NazevSouboru) = fsyncCesty(cesta(n), adresar = false)
 
-    override fun fsyncAdresare() = fsyncCesty(adresar)
+    override fun fsyncAdresare() = fsyncCesty(adresar, adresar = true)
 
     override fun volneMisto(): Long = memScoped {
         val e = alloc<ObjCObjectVar<NSError?>>()
@@ -181,10 +172,12 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
 
     override fun cestaProSqlite(n: NazevSouboru.Smazatelny.SnimekTmp): String = cesta(n)
 
-    /** `F_FULLFSYNC` (zápis až na médium); kde ho souborový systém neumí (adresář), záložně `fsync`. */
-    private fun fsyncCesty(c: String) {
-        val fd = open(c, O_RDONLY)
-        if (fd < 0) throw ChybaSouboruException(errno, ChybaSouboruException.POSIX, errno in PRISTUP)
+    /**
+     * `F_FULLFSYNC` (zápis až na médium); kde ho souborový systém neumí (adresář), záložně `fsync`.
+     * `open(O_NOFOLLOW)` + `fstat`: jen regulární soubor, resp. adresář (bz 4).
+     */
+    private fun fsyncCesty(c: String, adresar: Boolean) {
+        val fd = checkNotNull(otevriBezOdkazu(c, ocekavanyTyp = if (adresar) S_IFDIR_ else S_IFREG_))
         try {
             if (fcntl(fd, F_FULLFSYNC) != 0 && fsync(fd) != 0) {
                 throw ChybaSouboruException(errno, ChybaSouboruException.POSIX, false)
@@ -220,8 +213,9 @@ internal class CteciSpojeniIos(cesta: String) : CteciSpojeni {
             val d = pp.value
             if (rc != SQLITE_OK || d == null) {
                 val kod = if (d != null) sqlite3_extended_errcode(d) else rc
+                val chyba = if (d != null) sqlite3_system_errno(d) else null
                 sqlite3_close_v2(d)
-                throw SqliteKodException(kod)
+                throw SqliteKodException(kod, errno = chyba) // errno pro jeTrvalaChybaCteni (op N5), 0 = bez chyby OS
             }
             d
         }
@@ -232,7 +226,7 @@ internal class CteciSpojeniIos(cesta: String) : CteciSpojeni {
         if (sqlite3_prepare_v2(db, sql.cstr.ptr, -1, st.ptr, null) !=
             SQLITE_OK
         ) {
-            throw SqliteKodException(sqlite3_extended_errcode(db))
+            throw chyba()
         }
         val s = st.value
         try {
@@ -243,7 +237,7 @@ internal class CteciSpojeniIos(cesta: String) : CteciSpojeni {
                     if (rc !=
                         co.touchlab.sqliter.sqlite3.SQLITE_DONE
                     ) {
-                        throw SqliteKodException(sqlite3_extended_errcode(db))
+                        throw chyba()
                     }
                     break
                 }
@@ -266,4 +260,7 @@ internal class CteciSpojeniIos(cesta: String) : CteciSpojeni {
     override fun close() {
         sqlite3_close_v2(db)
     }
+
+    /** Kód a `errno` poslední chyby spojení (0 = bez chyby OS; RO spojení bez `-wal` → ENOENT). */
+    private fun chyba() = SqliteKodException(sqlite3_extended_errcode(db), errno = sqlite3_system_errno(db))
 }
