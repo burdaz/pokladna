@@ -118,7 +118,7 @@ Sémantika K1–K6 a `22` se nemění; jde o upřesnění a nutné technické ú
 **Potvrzení a registr**
 
 - `potvrdPuvodniTelefon`: trezor (značka, alias **aktivního certifikátu přečteného předem**) se čte před transakcí; změní-li se mezitím aktivní certifikát, výsledek je `Neaktualni`. `require` je uvnitř `try` → `Chyba("IllegalArgumentException")` (jako pseudokód). Zavře-li se DB po commitu auditu, značka se zapíše přímo do trezoru (bez auditu selhání; kap. 8).
-- Opakování kroku 7 u instance z registru běží celé na `zapis.dispatcher` **včetně čtení trezoru** (kap. 8 předpokládala čtení předem). Před prvním odemčením (iOS −25308) se neopakuje.
+- Opakování kroku 7 u instance z registru běží celé na `zapis.dispatcher` **včetně čtení trezoru** (kap. 8 předpokládala čtení předem) – přijato řídicí session jako [D] (vzácná cesta, krátká volání Keychain/KeyStore). Před prvním odemčením (iOS −25308) se neopakuje.
 
 **CI a testy**
 
