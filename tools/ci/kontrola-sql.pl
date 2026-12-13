@@ -12,6 +12,9 @@
 # KONTROLA_SQL_KOREN = dočasný adresář; z cesty se pak odřízne prefix „<koren>/<číslo vzorku>/“.
 #
 # Z13: tovární funkce NazevSouboru.*.zeSouboruDb( jen v core/.../db/ParametryDb.kt (SouborDb, bz 3).
+# Z14a–d: čtení nedůvěryhodné DB (docs/24 kap. 5.3, 11): v CteniZarizeni.kt jen dotaz("literál"); v literálech
+#      souborů zpevněného čtení žádný zápis ani PRAGMA mimo allowlist; ulozStavRady( se v core nevolá;
+#      otevriNeduveryhodnou jen z CteniZarizeni.kt (deklarace v UlozisteDb.kt).
 # Použití: perl tools/ci/kontrola-sql.pl <soubory…>
 #          perl tools/ci/kontrola-sql.pl --stdin0 < seznam   (názvy oddělené NUL, volá kontrola-sql.sh)
 # Exit: 0 = v pořádku, 1 = porušení, 2 = chyba (nečitelný soubor, prázdný seznam, chybný seznam výjimek).
@@ -64,6 +67,8 @@ sub vyjimka_souboru {
         || $r =~ m{^core/src/commonMain/\Q$BALICEK\E/log/[^/]+\.kt$};
 }
 
+my $CTENI_ZARIZENI = "core/src/commonMain/\Q$BALICEK\E/zarizeni/CteniZarizeni\\.kt";
+
 my @ZAKAZY = (
     { id => 'Z1',  re => qr/\bOR\s+(?:REPLACE|IGNORE|FAIL|ROLLBACK)\b(?!\s*\()/i, povoleno => sub { 0 } },
     { id => 'Z2',  re => qr/\bREPLACE\s+INTO\b/i, povoleno => sub { 0 } },
@@ -100,7 +105,25 @@ my @ZAKAZY = (
     # Z13: typované názvy souborů DB vznikají jen v SouborDb (bz 3, ověření oprav 2b); přesná cesta
     { id => 'Z13', re => qr/\bzeSouboruDb\s*\(|::\s*zeSouboruDb\b/,
       povoleno => sub { relativni($_[0]) =~ m{^core/src/commonMain/\Q$BALICEK\E/db/ParametryDb\.kt$} } },
+    # Z14a: čtení nedůvěryhodné DB (docs/24 kap. 5.3, 11; bz N6) – v CteniZarizeni.kt jen dotaz("literál")
+    { id => 'Z14a', re => qr/\bdotaz\s*\((?!\s*")/,
+      povoleno => sub { relativni($_[0]) !~ m{^$CTENI_ZARIZENI$} } },
+    # Z14c: stav řady v trezoru zapisuje jen PR 5, nikdy detekce (krok 7); deklarace v rozhraní povolena
+    { id => 'Z14c', re => qr/(?<!fun )\bulozStavRady\s*\(/,
+      povoleno => sub { relativni($_[0]) !~ m{^core/src/} } },
+    # Z14d: zpevněné spojení otevírá jen CteniZarizeni (deklarace a implementace v UlozisteDb.kt)
+    { id => 'Z14d', re => qr/\botevriNeduveryhodnou\b/,
+      povoleno => sub { relativni($_[0]) =~ m{^(?:$CTENI_ZARIZENI|core/src/commonMain/\Q$BALICEK\E/UlozisteDb\.kt)$} } },
 );
+
+# Z14b: v řetězcových literálech souborů čtení nedůvěryhodné DB žádný zápis ani nepovolené PRAGMA
+# (allowlist: user_version, integrity_check, trusted_schema=OFF, cell_size_check=ON, mmap_size=0 a jejich čtení)
+my $Z14B_ZAPIS = qr/\b(?:VACUUM|ATTACH|INSERT|UPDATE|DELETE|REPLACE|CREATE|DROP|ALTER)\b/i;
+my $Z14B_PRAGMA = qr/\bPRAGMA\s+(?!(?:user_version|integrity_check(?:\(\d+\))?|trusted_schema(?:=OFF)?|cell_size_check(?:=ON)?|mmap_size(?:=0)?)"*\z)/i;
+sub z14b_soubor {
+    my $r = relativni($_[0]);
+    return $r =~ m{^(?:$CTENI_ZARIZENI|core/src/commonMain/\Q$BALICEK\E/db/UpravySouboruDb\.kt|core/src/iosMain/\Q$BALICEK\E/db/CteciSpojeniIos\w*\.kt|core/src/jvmMain/\Q$BALICEK\E/db/CteciSpojeniJdbc\.kt|core/src/androidMain/\Q$BALICEK\E/db/CteciSpojeniAndroid\.kt)$};
+}
 
 # Komentáře v .kt pryč (nahradit mezerou, konce řádků zachovat kvůli číslům řádků), řetězce zachovat.
 sub mezery { my ($x) = @_; $x =~ s/[^\n]/ /g; return $x }
@@ -187,6 +210,17 @@ for my $f (@soubory) {
             my $radek = 1 + (() = substr($t, 0, $-[0]) =~ /\n/g);
             (my $ukazka = $m) =~ s/\s+/ /g;
             print "kontrola-sql: $z->{id} $f:$radek: $ukazka\n";
+            $chyb++;
+        }
+    }
+    if ($f =~ /\.kt$/ && z14b_soubor($f)) {
+        # literály po sobě (""" … """ i "…"), komentáře už jsou pryč
+        while ($t =~ /("""(?s:.*?)"""|"(?:[^"\\\n]|\\.)*")/g) {
+            my ($lit, $zac) = ($1, $-[0]);
+            next unless $lit =~ $Z14B_ZAPIS || $lit =~ $Z14B_PRAGMA;
+            my $radek = 1 + (() = substr($t, 0, $zac) =~ /\n/g);
+            (my $ukazka = $lit) =~ s/\s+/ /g;
+            print "kontrola-sql: Z14b $f:$radek: $ukazka\n";
             $chyb++;
         }
     }
