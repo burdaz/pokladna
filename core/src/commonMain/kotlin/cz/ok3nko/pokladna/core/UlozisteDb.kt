@@ -26,7 +26,11 @@ abstract class UlozisteDb internal constructor() {
      * a bez žurnálu – rozhodne volající). Dotazy po [rozpocetMs] od otevření skončí
      * [cz.ok3nko.pokladna.core.db.CasovyLimitCteniException]. Volá jen `CteniZarizeni` (kontrola SQL).
      */
-    internal abstract fun otevriNeduveryhodnou(n: NazevSouboru.Odlozeny, immutable: Boolean, rozpocetMs: Long): CteciSpojeni
+    internal abstract fun otevriNeduveryhodnou(
+        n: NazevSouboru.Odlozeny,
+        immutable: Boolean,
+        rozpocetMs: Long,
+    ): CteciSpojeni
     internal abstract val jeIos: Boolean
 
     override fun toString(): String = "UlozisteDb"

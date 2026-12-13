@@ -184,7 +184,11 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
             if (chyba.neexistuje()) return null
             throw chyba.naChybuSouboru()
         }
-        if (a[NSFileType] != NSFileTypeRegular) UpravySouboruDb.NENI_REGULARNI else (a[NSFileSize] as NSNumber).longLongValue
+        if (a[NSFileType] != NSFileTypeRegular) {
+            UpravySouboruDb.NENI_REGULARNI
+        } else {
+            (a[NSFileSize] as NSNumber).longLongValue
+        }
     }
 
     /**

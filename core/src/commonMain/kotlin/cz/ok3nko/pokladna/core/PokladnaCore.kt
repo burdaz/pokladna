@@ -149,7 +149,8 @@ class PokladnaCore internal constructor(
         }
         val s = SouborDb(prostredi)
         val cteni = CteniZarizeni(uloziste, s, allowlistVlastniDb(), PokladnaDb.Schema.version)
-        val odl = s.odlozeneZVypisu(uloziste.upravy.vypis()).sortedWith(compareByDescending<NazevSouboru.Odlozeny> { it.cas }.thenByDescending { it.n })
+        val odl = s.odlozeneZVypisu(uloziste.upravy.vypis())
+            .sortedWith(compareByDescending<NazevSouboru.Odlozeny> { it.cas }.thenByDescending { it.n })
         val zacatek = TimeSource.Monotonic.markNow()
         for ((i, n) in odl.withIndex()) {
             val zbyva = CteniZarizeni.ROZPOCET_CELKEM_MS - zacatek.elapsedNow().inWholeMilliseconds
@@ -164,7 +165,9 @@ class PokladnaCore internal constructor(
             when (val c = cteni.precti(n, prostredi, minOf(CteniZarizeni.ROZPOCET_SOUBORU_MS, zbyva))) {
                 is CteniZ.Precteno -> {
                     nalezy += c.nalezy(rok)
-                    if (c.neverohodne) neuplnost += Neuplnost.OdlozenaNecitelna(n.nazev, DuvodNecitelnosti.NEVEROHODNA_DATA)
+                    if (c.neverohodne) {
+                        neuplnost += Neuplnost.OdlozenaNecitelna(n.nazev, DuvodNecitelnosti.NEVEROHODNA_DATA)
+                    }
                 }
                 is CteniZ.Necitelne -> neuplnost += Neuplnost.OdlozenaNecitelna(n.nazev, c.duvod)
             }
@@ -324,7 +327,9 @@ class PokladnaCore internal constructor(
     private fun aktualizujUpozorneniZarizeni() {
         val nova = upozorneniZarizeni()
         _upozorneni.update { l ->
-            l.filterNot { it is UpozorneniPriOtevreni.TrezorNedostupny || it is UpozorneniPriOtevreni.ZnackaNezapsana } + nova
+            l.filterNot {
+                it is UpozorneniPriOtevreni.TrezorNedostupny || it is UpozorneniPriOtevreni.ZnackaNezapsana
+            } + nova
         }
     }
 

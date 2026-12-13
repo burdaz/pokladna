@@ -19,5 +19,7 @@ internal fun ulozisteDbVAdresari(
     upravy = upravy,
     cteni = { n -> CteciSpojeniAndroid(File(adresar, n.nazev).absolutePath) },
     jeIos = false,
-    neduveryhodne = { n, _, rozpocet -> CteciSpojeniAndroidNeduveryhodne(File(adresar, n.nazev).absolutePath, rozpocet) },
+    neduveryhodne = { n, _, rozpocet ->
+        CteciSpojeniAndroidNeduveryhodne(File(adresar, n.nazev).absolutePath, rozpocet)
+    },
 )

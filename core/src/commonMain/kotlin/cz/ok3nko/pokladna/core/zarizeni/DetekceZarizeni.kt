@@ -24,8 +24,9 @@ internal class VstupyZarizeni(
     val nevyresenyKlon: Boolean,
     val jeIos: Boolean,
 ) {
-    override fun toString() = "VstupyZarizeni(zalozeno=$zalozeno, odlozene=${odlozene.size}, prazdna=$evidencePrazdna, " +
-        "konfigurace=$nakonfigurovano, certifikat=$maAktivniCertifikat, klon=$nevyresenyKlon, ios=$jeIos)"
+    override fun toString() =
+        "VstupyZarizeni(zalozeno=$zalozeno, odlozene=${odlozene.size}, prazdna=$evidencePrazdna, " +
+            "konfigurace=$nakonfigurovano, certifikat=$maAktivniCertifikat, klon=$nevyresenyKlon, ios=$jeIos)"
 }
 
 /** Důvod auditu `TREZOR_ZNACKA_OBNOVENA("duvod=…")` (docs/24 kap. 7.1). */

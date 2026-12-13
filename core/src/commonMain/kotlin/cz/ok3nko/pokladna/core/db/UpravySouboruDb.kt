@@ -125,7 +125,11 @@ internal fun otiskObsahu(dotaz: (String) -> String): String =
 internal class CasovyLimitCteniException : Exception("Časový limit čtení odložené DB")
 
 /** Pragmy zpevněného spojení (docs/24 kap. 5.3, bz N-b): před prvním dotazem, který čte schéma. */
-internal val PRAGMY_NEDUVERYHODNE = listOf("PRAGMA trusted_schema=OFF", "PRAGMA cell_size_check=ON", "PRAGMA mmap_size=0")
+internal val PRAGMY_NEDUVERYHODNE = listOf(
+    "PRAGMA trusted_schema=OFF",
+    "PRAGMA cell_size_check=ON",
+    "PRAGMA mmap_size=0",
+)
 
 /** Zpětné čtení `trusted_schema` (musí být `0`, jinak chyba čtení). */
 internal const val PRAGMA_TRUSTED_SCHEMA = "PRAGMA trusted_schema"

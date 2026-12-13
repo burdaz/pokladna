@@ -64,11 +64,12 @@ internal class CteciSpojeniAndroidNeduveryhodne(cesta: String, rozpocetMs: Long)
         }
     }
 
-    private fun cti(sql: String, signal: CancellationSignal?): List<List<String?>> = db.rawQuery(sql, null, signal).use { c ->
-        buildList {
-            while (c.moveToNext()) add((0 until c.columnCount).map { if (c.isNull(it)) null else c.getString(it) })
+    private fun cti(sql: String, signal: CancellationSignal?): List<List<String?>> =
+        db.rawQuery(sql, null, signal).use { c ->
+            buildList {
+                while (c.moveToNext()) add((0 until c.columnCount).map { if (c.isNull(it)) null else c.getString(it) })
+            }
         }
-    }
 
     override fun dotaz(sql: String): List<List<String?>> {
         val zbyva = (termin - System.nanoTime()) / 1_000_000

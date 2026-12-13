@@ -77,7 +77,8 @@ internal class ZdrojDetekceDb(private val db: PokladnaDb, private val brana: Bra
         brana.hlidej { db.konfiguraceQueries.cisloZarizeni().executeAsOneOrNull()?.toInt() }
     override fun aktivniAlias(): String? = brana.hlidej { db.certifikatQueries.aktivniAlias().executeAsOneOrNull() }
     override fun radyOd(rok: Int): List<Triple<Int, Int, Long>> = brana.hlidej {
-        db.ciselnaRadaQueries.radyOd(rok.toLong()).executeAsList().map { Triple(it.rok.toInt(), it.zarizeni.toInt(), it.posledni) }
+        db.ciselnaRadaQueries.radyOd(rok.toLong()).executeAsList()
+            .map { Triple(it.rok.toInt(), it.zarizeni.toInt(), it.posledni) }
     }
     override fun nevyresenyKlon(): Boolean = brana.hlidej { db.udalostQueries.nevyresenyKlon().executeAsOne() }
     override fun potlaceno(situace: String): Boolean =
@@ -130,7 +131,11 @@ internal class KrokZarizeni(
                 if (zaver.podklad.potlacitelny && zdroj.potlaceno(situace)) {
                     // potlačená situace ukončí vyhodnocení, zbývá jen opakovaný zápis značky (kap. 3.3)
                     audit = DuvodObnovy.PO_ROZHODNUTI
-                    stav = if (zapisZnacku(inst, DuvodObnovy.PO_ROZHODNUTI, ted)) StavZnacky.ZAPSANA else StavZnacky.CEKA_BLOKUJE
+                    stav = if (zapisZnacku(inst, DuvodObnovy.PO_ROZHODNUTI, ted)) {
+                        StavZnacky.ZAPSANA
+                    } else {
+                        StavZnacky.CEKA_BLOKUJE
+                    }
                 } else {
                     if (zaver.zapsatZjisteni && !klon) {
                         zapis.zapisovaTransakce {
@@ -163,7 +168,10 @@ internal class KrokZarizeni(
 
             ZaverZarizeni.Ok -> rozhodnuti = kontrolaRady(inst, z, rok, ted)
         }
-        log?.i { "Krok 7: ${zaver::class.simpleName}, rozhodnutí ${rozhodnuti?.duvod}, značka $stav, chyby trezoru ${chyby.size}" }
+        log?.i {
+            "Krok 7: ${zaver::class.simpleName}, rozhodnutí ${rozhodnuti?.duvod}, značka $stav, " +
+                "chyby trezoru ${chyby.size}"
+        }
         return vysledek(rozhodnuti, stav, ev, ted, audit)
     }
 
@@ -179,8 +187,13 @@ internal class KrokZarizeni(
         val aktivni = zdroj.aktivniAlias()
         val klon = zdroj.nevyresenyKlon()
         if (aktivni != aktivniPred) return null
-        val a = if (DetekceZarizeni.zjistovatAlias(znacka, false, z != null, ev, klon, aktivni != null)) alias ?: return null else null
-        val v = VstupyZarizeni(znacka, inst, false, odkladani.odlozene(), ev, z != null, a, aktivni != null, klon, jeIos)
+        val a = if (DetekceZarizeni.zjistovatAlias(znacka, false, z != null, ev, klon, aktivni != null)) {
+            alias ?: return null
+        } else {
+            null
+        }
+        val odl = odkladani.odlozene()
+        val v = VstupyZarizeni(znacka, inst, false, odl, ev, z != null, a, aktivni != null, klon, jeIos)
         val zaver = DetekceZarizeni.vyhodnot(v) as? ZaverZarizeni.Rozhodnuti ?: return null
         return zaver.duvod to Situace.spocti(zaver.podklad)
     }
@@ -244,7 +257,8 @@ internal class KrokZarizeni(
         chyby += op to kod
         val detail = detail(op, kod)
         zapis.zapisovaTransakce {
-            val posledni = udalostQueries.posledniTypuSDetailem(TypUdalosti.TREZOR_NEDOSTUPNY, detail).executeAsOneOrNull()
+            val posledni = udalostQueries.posledniTypuSDetailem(TypUdalosti.TREZOR_NEDOSTUPNY, detail)
+                .executeAsOneOrNull()
             if (posledni == null || posledni <= ted - DEN_S || posledni > ted) {
                 udalostQueries.zapsat(ted, TypUdalosti.TREZOR_NEDOSTUPNY, detail)
             }
@@ -283,8 +297,14 @@ internal class KrokZarizeni(
         }
         if (blokujeCteni || znackaDlouhodobe) log?.e { "Trezor nedostupný > 72 h: prodej stojí (K5)" }
         return VysledekKroku7(
-            rozhodnuti, cteni.firstOrNull()?.second, stav, uplny = cteni.isEmpty(),
-            dlouhodobe = dlouhodobe, k5BlokujeCteni = blokujeCteni, znackaDlouhodobe = znackaDlouhodobe, auditZnacky = audit,
+            rozhodnuti,
+            cteni.firstOrNull()?.second,
+            stav,
+            uplny = cteni.isEmpty(),
+            dlouhodobe = dlouhodobe,
+            k5BlokujeCteni = blokujeCteni,
+            znackaDlouhodobe = znackaDlouhodobe,
+            auditZnacky = audit,
         )
     }
 

@@ -35,8 +35,12 @@ internal sealed interface CteniZ {
      * @param radyNeverohodne některé řady mimo rozsah nebo dosažený `LIMIT` (řady nejde plně přečíst)
      * @param neverohodne jakákoli nevěrohodná data → navíc `OdlozenaNecitelna(NEVEROHODNA_DATA)`
      */
-    class Precteno(val zPokladna: Set<Int>, val rady: Set<Pair<Int, Int>>, val radyNeverohodne: Boolean, val neverohodne: Boolean) :
-        CteniZ {
+    class Precteno(
+        val zPokladna: Set<Int>,
+        val rady: Set<Pair<Int, Int>>,
+        val radyNeverohodne: Boolean,
+        val neverohodne: Boolean,
+    ) : CteniZ {
         /** Nálezy pro aktuální rok [rok] (`null` = nevěrohodné hodiny). */
         fun nalezy(rok: Int?): List<NalezZ> {
             val tvrde = radyNeverohodne || rok == null || rady.any { it.first >= rok - 1 }
@@ -74,7 +78,9 @@ internal class CteniZarizeni(
             return CteniZ.Necitelne(DuvodNecitelnosti.CHYBA_CTENI)
         }
         val vDb = velikosti[0] ?: return CteniZ.Necitelne(DuvodNecitelnosti.CHYBI_HLAVNI_SOUBOR)
-        if (velikosti.any { it == UpravySouboruDb.NENI_REGULARNI }) return CteniZ.Necitelne(DuvodNecitelnosti.NENI_SOUBOR)
+        if (velikosti.any { it == UpravySouboruDb.NENI_REGULARNI }) {
+            return CteniZ.Necitelne(DuvodNecitelnosti.NENI_SOUBOR)
+        }
         val vWal = velikosti[1]
         if (vDb + (vWal ?: 0L) > MAX_VELIKOST) return CteniZ.Necitelne(DuvodNecitelnosti.PRILIS_VELKY)
         // immutable=1 jen bez rámců WAL a bez žurnálu (op N-N6, bz N-c): jinak by obsah potichu ignoroval
@@ -98,7 +104,9 @@ internal class CteniZarizeni(
         )
         if (!schemaZnama(schema)) return CteniZ.Necitelne(DuvodNecitelnosti.NEZNAME_SCHEMA)
         val p = c.dotaz("SELECT prostredi FROM db_info WHERE id = 1 LIMIT 2")
-        if (p.size != 1 || p[0].singleOrNull() != prostredi.kodDb) return CteniZ.Necitelne(DuvodNecitelnosti.JINE_PROSTREDI)
+        if (p.size != 1 || p[0].singleOrNull() != prostredi.kodDb) {
+            return CteniZ.Necitelne(DuvodNecitelnosti.JINE_PROSTREDI)
+        }
 
         var neverohodne = false
         val zPokladna = mutableSetOf<Int>()
@@ -126,7 +134,11 @@ internal class CteniZarizeni(
         pridej(c.dotaz("SELECT DISTINCT rok, zarizeni FROM cislo_dokladu LIMIT 200"), rokZ)
         pridej(c.dotaz("SELECT DISTINCT substr(porad_cis, 1, 3) FROM trzba LIMIT 200")) { r ->
             val t = r.singleOrNull()
-            if (t != null && t.length == 3 && t.all { it in '0'..'9' }) (2000 + t.take(2).toInt()) to (t[2] - '0') else null
+            if (t != null && t.length == 3 && t.all { it in '0'..'9' }) {
+                (2000 + t.take(2).toInt()) to (t[2] - '0')
+            } else {
+                null
+            }
         }
         return CteniZ.Precteno(zPokladna, rady, radyNeverohodne, neverohodne || radyNeverohodne)
     }
