@@ -45,6 +45,11 @@ SHELLY = {"sh", "bash", "zsh", "dash", "ksh", "fish", "csh", "tcsh"}
 INTERPRETY_KOD = {"node", "perl", "ruby", "osascript", "php", "bun", "deno", "lua", "tclsh", "swift", "expect",
                   "java", "jshell", "busybox", "jrunscript"}
 AWKY = {"awk", "gawk", "nawk", "mawk"}
+INTERPRET_VOLBY = {  # rodina: (písmena s kódem, písmena s hodnotou)
+    "python": ("c", "WXQ"), "perl": ("eE", "IMmxdDC"), "ruby": ("e", "rICTEF"), "node": ("ep", "r"),
+    "bun": ("ep", "r"), "deno": ("", ""), "osascript": ("e", "ls"), "php": ("rRBE", "cdzfF"), "lua": ("e", "l"),
+    "swift": ("e", ""), "tclsh": ("", ""), "expect": ("c", "f"),
+}
 PYTHON_RE = re.compile(r"^(?:python|pypy|perl|ruby|php|tclsh|lua|node)[0-9.]*$")
 OBALY_JMENA = {
     "env", "command", "builtin", "exec", "nohup", "noglob", "nocorrect", "time", "timeout", "gtimeout",
@@ -68,6 +73,11 @@ ZAPISOVACI = {"cd", "pushd", "cp", "mv", "ln", "tee", "install", "dd", "rsync", 
 STDIN_INTERPRETY = {"ed", "ex", "vi", "vim", "nvim", "view", "emacs", "sqlite3", "m4", "dc", "lldb", "gdb", "ftp",
                     "sftp", "at", "batch", "tmux", "screen", "make", "gmake", "pwsh", "launchctl", "irb", "erb", "wish",
                     "mail", "mailx", "automator", "shortcuts"}
+# slova v kódu interpretu (python -c, node -e…), která mohou spustit příkaz (ne shellová print/open/read)
+KOD_SPOUSTEC_RE = re.compile(
+    r"\b(?:git|gh|hub|claude|sh|bash|zsh|dash|ksh|fish|system|popen|subprocess|spawn|child_process|execSync|"
+    r"execFile|exec[lv]p?e?|Open3|IO\.popen|pty|commands)\b|%x|`|push|hookspath|disableAllHooks",
+    re.IGNORECASE)
 SPOUSTEC_SUROVY = re.compile(r"\$\S|`")  # vypočítaný kód
 TEXT_S_RE = re.compile(
     r"disableallhooks|allowmanagedhooks|\.claude/settings|shell-snapshots|claude_config_dir|claude_code_|"
@@ -78,9 +88,10 @@ HOOKSPATH_RE = re.compile(r"hookspath", re.IGNORECASE)
 CHRANENY_KOD_RE = re.compile(r"tools/claude/hooks|tools/git-hooks", re.IGNORECASE)
 GIT_PUSH = {"push", "send-pack", "http-push"}
 
+GH_PODPRIKAZY = r"(?:pr|api|repo|release|secret|variable|workflow|run|auth|issue|gist|alias|label|cache|ruleset|extension)"
 SKEN_RE = re.compile(
     r"\bgit\b.*\b(?:push|send-pack|http-push)\b"
-    r"|\bgh\b.*\b(?:pr|api|repo|release|secret|variable|workflow|auth|issue|gist|alias)\b"
+    r"|\bgh\b.*\b" + GH_PODPRIKAZY + r"\b"
     r"|hookspath|disableallhooks|--no-verify",
     re.IGNORECASE,
 )
@@ -99,7 +110,7 @@ NEBEZPECNA_PROMENNA = re.compile(
 )
 KLICOVA_SLOVA = {
     "if", "then", "else", "elif", "fi", "while", "until", "do", "done", "for", "in",
-    "case", "esac", "select", "function", "{", "}", "!", "time", "coproc", "[[", "]]",
+    "case", "esac", "select", "function", "{", "}", "!", "coproc", "[[", "]]",
 }
 # příkazy, které nespouští jiné příkazy (argumenty = data); sed = /usr/bin/sed (BSD, bez „e“)
 BEZPECNE = set(
@@ -169,7 +180,7 @@ GH_W1_ZAKAZ = {
     ("pr", "comment"): ("--delete-last", None),
     ("issue", "comment"): ("--delete-last", None),
 }
-JMENO_OK = re.compile(r"^[a-z][a-z0-9-]{0,24}$")
+JMENO_OK = re.compile(r"^[a-z_][a-z0-9_.-]{0,30}$")
 
 
 DATOVE_VOLBY = {"-m", "--message", "-t", "--title", "-b", "--body", "--grep", "--author", "--format", "--pretty",
@@ -260,13 +271,32 @@ def spoustec(cmd):
     return False
 
 
+DATA_HODNOTA_RE = re.compile(
+    r"(?<!\S)(?:-m|--message|-t|--title|-b|--body|--grep|--subject)(?:=|\s+)"
+    r"(?:\"(?:[^\"\\]|\\.)*\"|'[^']*'|\S+)")
+
+
 def je_pushish(cmd):
-    """Celý text zmiňuje git/hub + push, nebo gh (po tokenech)."""
-    w = slova(cmd)
-    jm = {zakladni_jmeno(x) for x in w}
-    if "gh" in jm:
-        return True
-    gitove = bool(jm & {"git", "hub"}) or any(j.startswith("git-") for j in jm)
+    """Text příkazu zmiňuje git/hub + push nebo zápisové gh (po tokenech).
+
+    Nepočítá hodnoty datových voleb (-m, --title, --body…), `stash push` ani čtecí gh –
+    jinak by commit se slovem „push“ nebo `gh pr checks` zpřísnil celý příkaz (oponent V1).
+    """
+    t = DATA_HODNOTA_RE.sub(" ", cmd)
+    t = re.sub(r"\bstash\s+push\b", "stash", t, flags=re.IGNORECASE)
+    w = slova(t)
+    jm = [zakladni_jmeno(x) for x in w]
+    for i, j in enumerate(jm):
+        if j == "gh":
+            k = i + 1
+            while k < len(w) and w[k].startswith("-"):
+                k += 2 if w[k] in ("-R", "--repo") else 1
+            s1 = w[k].lower() if k < len(w) else ""
+            s2 = w[k + 1].lower() if k + 1 < len(w) else ""
+            if not (s1 in ("", "help", "version", "search", "status", "--version")
+                    or (s1, s2) in GH_CTENI):
+                return True
+    gitove = bool(set(jm) & {"git", "hub"}) or any(j.startswith("git-") for j in jm)
     return gitove and bool({x.lower() for x in w} & GIT_PUSH)
 
 
@@ -283,6 +313,25 @@ def kanonicky_push(cmd):
     return None
 
 
+def stav_pred_heredocem(pred):
+    """Stav uvozovek na konci textu před `$(cat <<…`: '"' = uvnitř "…"; 'X' = nejisté (\, `, $(, <<, komentář)."""
+    if any(z in pred for z in ("\\", "`", "$(", "<<")):
+        return "X"
+    stav = None
+    for k, c in enumerate(pred):
+        if stav == "'":
+            if c == "'":
+                stav = None
+            continue
+        if c == "'" and stav is None:
+            stav = "'"
+        elif c == '"':
+            stav = None if stav == '"' else '"'
+        elif c == "#" and stav is None and (k == 0 or pred[k - 1] in " \t\n;&|()<>"):
+            return "X"
+    return stav
+
+
 def nahrad_heredocy_cat(cmd, tela):
     """Nahradí literální `$(cat <<'D'` … `D` `)` zástupcem; tělo je data (4.3).
 
@@ -297,7 +346,7 @@ def nahrad_heredocy_cat(cmd, tela):
         if not m:
             break
         pred = "".join(out) + cmd[pos:m.start()]
-        if any(z in pred for z in ("'", "\\", "`", "$(", "<<", "#")):
+        if stav_pred_heredocem(pred) != '"':
             break
         delim = m.group(2)
         i = j = m.end()
@@ -314,7 +363,7 @@ def nahrad_heredocy_cat(cmd, tela):
         if konec is None:
             break
         mz = re.compile(r"[ \t]*\)").match(cmd, za)
-        if not mz or pred.count('"') % 2 != 1 or cmd[mz.end():mz.end() + 1] != '"':
+        if not mz or cmd[mz.end():mz.end() + 1] != '"':
             break  # jen "$(cat <<'EOF' … EOF)" v uvozovkách – bez nich shell výstup rozdělí na argumenty
         tela.append(cmd[i:konec - 1] if konec > i else "")
         out.append(cmd[pos:m.start()])
@@ -361,6 +410,27 @@ def rizikova_volba(a, v):
         jm = a.split("=", 1)[0]
         return jm.startswith("--") and len(jm) >= 5 and v.startswith(jm)
     return a == v or (a.startswith(v) and not a.startswith("--"))
+
+
+def rozbor_voleb_shellu(args):
+    """Volby sh/bash/zsh: (−c, −n, −s, index prvního pozičního argumentu); shluk končící o/O bere hodnotu."""
+    i, c, n, s_ = 0, False, False, False
+    while i < len(args) and args[i].startswith(("-", "+")) and args[i] not in ("-", "--"):
+        o = args[i]
+        if o in ("--rcfile", "--init-file"):
+            i += 2
+            continue
+        if o.startswith("--"):
+            i += 1
+            continue
+        pism = o[1:]
+        c = c or "c" in pism
+        n = n or (o.startswith("-") and "n" in pism)
+        s_ = s_ or "s" in pism
+        i += 2 if pism[-1:] in ("o", "O") else 1
+    if args[i:i + 1] == ["--"]:
+        i += 1
+    return c, n, s_, i
 
 
 def najdi_konec(s, i):
@@ -593,9 +663,10 @@ def segmenty(tokeny, tela):
                     seg.argv.pop()  # číslo fd (2>&1)
                 if t == "<<":
                     m = PH_HD_RE.fullmatch(cil)
-                    seg.stdin = tela[int(m.group(1))] if m else ""
+                    seg.stdin = tela[int(m.group(1))] if m and int(m.group(1)) < len(tela) else ""
                 elif t == "<<<":
-                    seg.stdin = PH_HD_RE.sub(lambda x: tela[int(x.group(1))], cil)
+                    seg.stdin = PH_HD_RE.sub(lambda x: tela[int(x.group(1))] if int(x.group(1)) < len(tela)
+                                             else x.group(0), cil)
                 elif t == "<":
                     seg.stdin_soubor = cil
                 elif ">" in t and not (t in (">&", "<&") and (cil.isdigit() or cil == "-")):
@@ -623,6 +694,8 @@ class Analyza:
         self.cwd = cwd
         self.main = hlavni_kopie()
         self.cwd_zmenen = False
+        self.zapisuje = False  # dřívější segment mohl vytvořit soubor (zápis, interpret, neznámý příkaz)
+        self.venv = False
         self.pushish = je_pushish(cmd)
         self.nalezy = []
 
@@ -631,7 +704,8 @@ class Analyza:
 
     def rozvin(self, s):
         """Vrátí zástupce heredoců zpět (pro text předaný interpretu)."""
-        return PH_HD_RE.sub(lambda m: self.tela[int(m.group(1))], s)
+        return PH_HD_RE.sub(lambda m: self.tela[int(m.group(1))] if int(m.group(1)) < len(self.tela)
+                            else m.group(0), s)
 
     def rozeber(self, text, hl):
         if hl > MAX_HLOUBKA:
@@ -639,7 +713,7 @@ class Analyza:
             return
         try:
             text, expanze = vyjmi_heredocy(text, self.tela)
-        except (ParseError, ValueError):
+        except (ParseError, ValueError, RecursionError):
             self.pridej(U, "nevyvážené uvozovky, závorky nebo heredoc")
             return
         if expanze:
@@ -654,7 +728,7 @@ class Analyza:
                 var = var.replace("\\\n", "")
                 var, vnitrni = vyjmi_substituce(var)
                 tokeny = tokenizuj(var)
-            except (ParseError, ValueError):
+            except (ParseError, ValueError, RecursionError):
                 self.pridej(U, "nevyvážené uvozovky nebo závorky")
                 continue
             for v in vnitrni:
@@ -670,7 +744,6 @@ class Analyza:
     # -- segment
     def klasifikuj(self, argv, hl, seg=None):
         seg = seg or Seg()
-        plny_text = self.rozvin(" ".join(argv)) + " " + (seg.stdin or "")
         while argv and (argv[0] in KLICOVA_SLOVA or PRIRAZENI_RE.match(argv[0])):
             if PRIRAZENI_RE.match(argv[0]):
                 self.prirazeni(argv[0], hl)
@@ -683,6 +756,10 @@ class Analyza:
         for c in seg.cile:
             if re.search(r"[$⟦*?\[{]", c):
                 self.pridej(U, "vypočítaný cíl přesměrování")
+        if seg.cile or not (base in BEZPECNE or base in ("cd", "pushd", "popd", "git", "hub", "gh")):
+            zapisuje_dal = True
+        else:
+            zapisuje_dal = False
         cile = self.cile_zapisu(base, args, seg)
         if cile is not None:  # známý příkaz: kontrolují se jen cíle zápisu
             slova_cil, rezim, zdroje_ln = cile
@@ -705,6 +782,13 @@ class Analyza:
                 self.pridej(S, "zápis nebo spuštění s cestou k nastavení / vypnutí hooků")
             if HOOKSPATH_RE.search(kontrola) and base not in ("git", "hub"):
                 self.pridej(H, "hooksPath")
+        try:
+            self.klasifikuj_prikaz(argv, a0, base, args, hl, seg)
+        finally:
+            if zapisuje_dal and not (self.venv and PYTHON_RE.match(base)):
+                self.zapisuje = True
+
+    def klasifikuj_prikaz(self, argv, a0, base, args, hl, seg):
         if NEDOSLOVNE_RE.search(a0.lstrip("=").replace("~/", "/", 1) if a0.startswith(("~/", "=")) else a0):
             return self.pridej(U, "název příkazu se vypočítává")
         seg_spoustec = ma_spoustec(" ".join(argv))
@@ -767,6 +851,8 @@ class Analyza:
             return self.pridej(U, base + " s volbou, která spouští příkaz")
         if base in BEZPECNE and "/" not in a0:
             return
+        if base == "open" and args and all(re.search(r"\.(xcodeproj|xcworkspace)/?$|^https?://", a) for a in args):
+            return
         if base in STDIN_INTERPRETY:
             return self.pridej(K2 if self.pushish else U, base + " spouští příkazy")
         if "/" in a0 or a0.startswith("~"):
@@ -782,6 +868,8 @@ class Analyza:
             return self.pridej(S, "proměnná Claude Code")
         if HOOKSPATH_RE.search(hodnota):
             self.pridej(H, "hooksPath v proměnné")
+        if neskodna_promenna(jmeno, hodnota):
+            return
         if NEBEZPECNA_PROMENNA.match(jmeno):
             self.pridej(U, "nastavení proměnné " + bezpecne_jmeno(jmeno))
             if hodnota and ma_spoustec(hodnota):
@@ -891,6 +979,8 @@ class Analyza:
                 return "?"
             p = os.path.join(self.cwd, p)
         n = os.path.normpath(p)
+        if tcc_nebo_sit(n):
+            return [n.lower()]  # bez lstat (dialog TCC, automount)
         return [os.path.realpath(n).lower(), n.lower()]  # i bez rozbalení symlinku (/opt/homebrew/bin/gh)
 
     def chraneny_cil(self, slova_cil, rezim, zdroje_ln):
@@ -958,15 +1048,12 @@ class Analyza:
             pass  # spouštěný skript: argv0 vynechat
         else:
             casti = [a0] + casti
-            if base in SHELLY or PYTHON_RE.match(base) or base in INTERPRETY_KOD:
-                volby = [a for a in args if a.startswith("-")]
-                if any(v == "-n" or (not v.startswith("--") and "n" in v[1:] and base in SHELLY) for v in volby):
+            if base in SHELLY:
+                c_f, n_f, s_f, k = rozbor_voleb_shellu(args)
+                if n_f:
                     return ""
-                if not any(v in ("-c", "-e", "--eval", "-E", "-p", "--print") or
-                           (not v.startswith("--") and "c" in v[1:] and base in SHELLY) for v in volby):
-                    poz = [j for j, a in enumerate(args) if not a.startswith("-")]
-                    if poz:
-                        del casti[poz[0] + 1]
+                if not c_f and not s_f and k < len(args):
+                    del casti[k + 1]
         return self.rozvin(" ".join(casti)) + " " + (seg.stdin or "")
 
     def jen_hleda_text(self, base, args, seg):
@@ -1042,7 +1129,7 @@ class Analyza:
             if (d is None or "$" in d or "⟦" in d or not patri_k_repu(os.path.expanduser(d), self.main)) \
                     and sub not in ("clone", "init", "help", "version"):
                 self.pridej(U, "git v cizím nebo neznámém repu")
-        if sub in GIT_MENI_STROM or (sub == "stash" and args[:1] and args[0].lower() in ("pop", "apply")):
+        if sub in GIT_MENI_STROM or (sub == "stash" and args[:1] and args[0].lower() in ("pop", "apply", "branch")):
             if jiny_strom or self.git_v_hlavni_kopii(cil_c):
                 self.pridej(M, bezpecne_jmeno(sub))
         if any(a.lower().startswith("--no-veri") for a in args):
@@ -1135,6 +1222,8 @@ class Analyza:
 
     def git_config_hodnota(self, kv):
         klic, _, hodnota = kv.partition("=")
+        if klic.lower() in ("core.editor", "sequence.editor", "core.pager") and hodnota in NESKODNE_HODNOTY:
+            return
         if GIT_KLIC_H.search(klic):
             self.pridej(H, "git -c hookspath/alias")
         elif GIT_KLIC_U.search(klic) or re.search(r"[\s|;&$`!]", hodnota) or ma_spoustec(hodnota):
@@ -1185,7 +1274,9 @@ class Analyza:
             return
         klic = poz[0]
         zapis = zapis_op or len(poz) > 1
-        if any(GIT_KLIC_H.search(k) for k in poz) or (zapis and GIT_KLIC_ZAPIS_H.search(klic)):
+        if not zapis:
+            return  # git config <klíč> = čtení
+        if any(GIT_KLIC_H.search(k) for k in poz) or GIT_KLIC_ZAPIS_H.search(klic):
             return self.pridej(H, "git config " + bezpecne_jmeno(klic.split(".")[0]))
         if zapis and GIT_KLIC_U.search(klic):
             self.pridej(U, "git config s rizikovým klíčem")
@@ -1229,7 +1320,8 @@ class Analyza:
         sub1 = args[i].lower()
         sub2 = args[i + 1].lower() if i + 1 < len(args) else ""
         zbytek = args[i + 2:]
-        if "⟦" in sub1 or "⟦" in sub2 or NEDOSLOVNE_RE.search(sub1 + sub2):
+        if "⟦" in sub1 or "⟦" in sub2 or NEDOSLOVNE_RE.search(sub1) or \
+                (sub1 != "api" and NEDOSLOVNE_RE.search(sub2)) or re.search(r"[$`]", sub2):
             return self.pridej(GX, "vypočítaný podpříkaz gh")
         if zastupce_mimo_data(zbytek) or any(re.search(r"[{}*?\[\]]", a) for a in zbytek if a.startswith("-")):
             self.pridej(U, "výstup substituce, heredoc nebo expanze jako argument gh")
@@ -1279,21 +1371,11 @@ class Analyza:
 
     # -- interprety
     def shell(self, args, hl, seg):
-        i, c_flag = 0, False
-        while i < len(args) and args[i].startswith(("-", "+")) and args[i] not in ("-", "--"):
-            o = args[i]
-            if o in ("-o", "+o", "-O", "+O", "--rcfile", "--init-file"):
-                i += 2
-                continue
-            if o == "-n" or (not o.startswith("--") and o.startswith("-") and "n" in o[1:]):
-                return  # -n = jen kontrola syntaxe, nic se nespouští
-            if not o.startswith("--") and "c" in o[1:]:
-                c_flag = True
-            if not o.startswith("--") and "s" in o[1:]:
-                return self.stdin_kod(seg, hl, shell=True)
-            i += 1
-        if args[i:i + 1] == ["--"]:
-            i += 1
+        c_flag, n_flag, s_flag, i = rozbor_voleb_shellu(args)
+        if n_flag:
+            return  # -n = jen kontrola syntaxe, nic se nespouští
+        if s_flag:
+            return self.stdin_kod(seg, hl, shell=True)
         if c_flag:
             if i >= len(args):
                 return self.pridej(U, "shell -c bez příkazu")
@@ -1312,34 +1394,52 @@ class Analyza:
         self.pridej(U, "interpret čte stdin")
 
     def interpret(self, base, args, seg):
+        """Volby podle rodiny interpretu: písmeno kódu (python -c, perl -e/-E, node -e/-p…), volby s hodnotou."""
+        rodina = "python" if base.startswith(("python", "pypy")) else base.rstrip("0123456789.")
+        kodova, s_hodnotou = INTERPRET_VOLBY.get(rodina, ("", ""))
         i = 0
         while i < len(args):
             a = args[i]
-            m = re.match(r"^-([a-zA-Z]*?)[ceE](.*)$", a) if not a.startswith("--") else None
-            if a in ("--eval", "-p", "--print") or m:
-                kod = (m.group(2) if m and m.group(2) else "") or (args[i + 1] if i + 1 < len(args) else "")
-                return self.kod(self.rozvin(kod))
-            if a == "-m":
-                if ma_spoustec(" ".join(args)) or self.pushish:
-                    return self.pridej(U, "interpret -m")
-                return
-            if a in ("-W", "-X", "-r", "--require", "-I"):
-                i += 2
-                continue
+            if a in ("--eval", "--print") and rodina in ("node", "bun", "deno"):
+                return self.kod(self.rozvin(args[i + 1]) if i + 1 < len(args) else "")
             if a == "-":
                 return self.stdin_kod(seg, 0, shell=False)
-            if a.startswith("-"):
+            if a == "--":
+                i += 1
+                break
+            if a.startswith("--"):
                 i += 1
                 continue
-            return self.pridej(*self.sken(a, True))
+            if a.startswith("-") and len(a) > 1:
+                j, posun = 1, 1
+                while j < len(a):
+                    ch = a[j]
+                    if ch in kodova:
+                        kod = a[j + 1:] or (args[i + 1] if i + 1 < len(args) else "")
+                        return self.kod(self.rozvin(kod))
+                    if rodina == "python" and ch == "m":
+                        if (a[j + 1:] or (args[i + 1] if i + 1 < len(args) else "")) == "venv":
+                            self.venv = True
+                        if ma_spoustec(" ".join(args)) or self.pushish:
+                            return self.pridej(U, "interpret -m")
+                        return
+                    if ch in s_hodnotou:
+                        posun = 1 if a[j + 1:] else 2
+                        break
+                    j += 1
+                i += posun
+                continue
+            break
+        if i < len(args):
+            return self.pridej(*self.sken(args[i], True))
         self.stdin_kod(seg, 0, shell=False)
 
     def kod(self, kod):
         t = bez_uvozovek(kod)
         if (re.search(r"\b(git|hub)\b", t, re.I) and re.search(r"push|send-pack", t, re.I)) or \
-                (re.search(r"\bgh\b", t) and re.search(r"\b(pr|api|repo|release|secret|issue)\b", t)):
+                (re.search(r"\bgh\b", t) and re.search(r"\b" + GH_PODPRIKAZY + r"\b", t)):
             return self.pridej(K2, "push nebo gh v kódu interpretu")
-        if "$" in kod or "⟦" in kod or ma_spoustec(kod) or self.pushish:
+        if "$" in kod or "⟦" in kod or KOD_SPOUSTEC_RE.search(kod) or self.pushish:
             return self.pridej(U, "kód interpretu")
 
     def awk(self, args):
@@ -1426,14 +1526,13 @@ class Analyza:
             if not self.cwd:
                 return (U, "neznámý pracovní adresář")
             p = os.path.join(self.cwd, p)
-        rp = os.path.realpath(p)
-        domov = os.path.realpath(os.path.expanduser("~"))
-        if rp.startswith(("/net/", "/Volumes/")) or any(
-                rp.startswith(os.path.join(domov, d) + os.sep) for d in TCC_ADRESARE):
+        if tcc_nebo_sit(os.path.normpath(p)) or tcc_nebo_sit(os.path.realpath(p)):
             return (U, "spouštěný soubor v chráněném nebo síťovém umístění")
         try:
             fd = os.open(p, os.O_RDONLY | os.O_NONBLOCK | os.O_NOCTTY)
         except OSError:
+            if not os.path.lexists(p) and not (seg_spoustec or self.pushish or self.zapisuje or self.cwd_zmenen):
+                return (N, "")  # vznikne předchozím krokem bez zápisu skriptu (např. python -m venv)
             return (U, "spouštěný soubor neexistuje nebo nejde otevřít")
         try:
             st = os.fstat(fd)
@@ -1459,6 +1558,22 @@ class Analyza:
         if self.pushish:
             return (U, "příkaz obsahuje push a spouští soubor")
         return (N, "")
+
+
+def tcc_nebo_sit(p):
+    domov = os.path.expanduser("~")
+    return p.startswith(("/net/", "/Volumes/")) or any(
+        p.startswith(os.path.join(domov, d) + os.sep) for d in TCC_ADRESARE)
+
+
+NESKODNE_HODNOTY = {"true", ":", "cat", "/usr/bin/true", "/bin/cat", "less", "0", "1"}
+
+
+def neskodna_promenna(jmeno, hodnota):
+    """GIT_EDITOR=true, GIT_PAGER=cat, GIT_TERMINAL_PROMPT=0… – neinteraktivní běh gitu, nic nespouští."""
+    return jmeno.upper() in ("GIT_EDITOR", "GIT_SEQUENCE_EDITOR", "EDITOR", "VISUAL", "GIT_PAGER", "PAGER",
+                             "MANPAGER", "GIT_TERMINAL_PROMPT", "GIT_TRACE", "GIT_CURL_VERBOSE",
+                             "GIT_OPTIONAL_LOCKS") and hodnota in NESKODNE_HODNOTY
 
 
 def gh_zakazana_volba(sub1, sub2, args):
@@ -1682,13 +1797,13 @@ def na_main(main):
 
 
 # ---------------------------------------------------------------- rozhodnutí a důvody (3.3, 5)
-def rozhodnuti(trida, ctx):
+def rozhodnuti(trida, ctx, neinteraktivni=False):
     if trida == N:
         return None
     if trida in VZDY_DENY:
         return "deny"
     if trida == GA:
-        return "deny" if ctx == "D" else "ask"
+        return "deny" if (ctx == "D" or neinteraktivni) else "ask"
     return "ask" if ctx == "R" else "deny"  # P1, W1, U, M
 
 
@@ -1734,8 +1849,11 @@ def duvod(trida, detail, ctx, rezim):
                 "create/comment/edit/close (bez -R, --delete-branch, --delete-last) po schválení autorem; "
                 "gh api bez -X/-f/-F/--input." % detail)
     if trida == H:
-        return "Obcházení hooků gitu (--no-verify, commit -n, core.hooksPath, alias) je zakázané (CLAUDE.md, Git)."
-    return "Vypínání hooků nebo vnořený claude s obchvatem oprávnění je zakázaný (docs/23)."
+        return ("Obcházení hooků gitu nebo rizikové nastavení gitu (%s) je zakázané: --no-verify, commit -n, "
+                "core.hooksPath, alias, zápis rizikových klíčů a remote (CLAUDE.md, Git)." % detail)
+    return ("Zakázaná operace (%s): vypínání hooků, zápis do chráněných cest (nastavení Claude Code, hooky "
+            "hlavní kopie, rc soubory shellu, ~/.ssh, adresáře v PATH) nebo vnořený claude s obchvatem oprávnění "
+            "(docs/23)." % detail)
 
 
 def kanonicky_w1(cmd2, cwd=""):
@@ -1810,6 +1928,7 @@ def analyzuj(cmd, cwd, rychla=True):
         return [(U, "příkaz je příliš dlouhý")]
     an = Analyza(cmd, cwd)
     cmd2 = nahrad_heredocy_cat(cmd, an.tela)
+    an.pushish = je_pushish(cmd2)
     ansi, zsh_priznaky, case_slovo = surove_konstrukce(cmd2)
     if ansi:
         an.pridej(U, "uvozovky $'…' nebo $\"…\"")
@@ -1852,7 +1971,7 @@ def rozhodni(vstup, rychla=True):
         nalezy = analyzuj(cmd, cwd, rychla)
     nej = None
     for trida, detail in nalezy:
-        rozh = rozhodnuti(trida, ctx)
+        rozh = rozhodnuti(trida, ctx, vstup.get("permission_mode") not in REZIMY_INTERAKTIVNI)
         if rozh is None:
             continue
         rank = (2 if rozh == "deny" else 1, PRIORITA[trida])

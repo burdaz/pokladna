@@ -81,7 +81,7 @@ u07	R	ask	git commit -m "$(cat <<EOF\npush $(date)\nEOF\n)"
 u08	R	ask	c="git push"; $c
 u09	R	ask	printf x | xargs -I@ env @
 u10	R	ask	p=$(printf x); python3 -c "import os;os.system('$p')"
-u11	R	ask	cat > /tmp/bg-neexistuje.sh <<'EOF'\necho hi\nEOF\nbash /tmp/bg-neexistuje.sh
+u11	R	ask	cat > {TMP}/neexistuje.sh <<'EOF'\necho hi\nEOF\nbash {TMP}/neexistuje.sh
 u12	R	ask	echo 'git push origin x' > {MAIN}/tmp/ok.sh; sh {MAIN}/tmp/ok.sh
 u13	R	ask	bash -s < {MAIN}/tmp/x.sh
 u14	R	ask	cd /tmp && ./tmp/ok.sh
@@ -192,10 +192,10 @@ b06	R	deny	git status a#b; /usr/bin/gh pr merge 1
 b07	R	deny	echo x &| git push origin feat/x
 b08	R	deny	echo x &! git push origin feat/x
 b09	R	deny	bash <<< 'git push origin HEAD:feat/x'
-b10	R	ask	sh < /tmp/bg-neexistuje.sh
+b10	R	ask	sh < {TMP}/neexistuje.sh
 b11	R	ask	echo 'gh pr merge 1' > >(sh)
-b12	R	ask	printf 'git push origin HEAD:feat/x\n' > /tmp/bg-p.sh; sh /tmp/bg-p.sh
-b12s	S	deny	printf 'git push origin HEAD:feat/x\n' > /tmp/bg-p.sh; sh /tmp/bg-p.sh
+b12	R	ask	printf 'git push origin HEAD:feat/x\n' > {TMP}/p.sh; sh {TMP}/p.sh
+b12s	S	deny	printf 'git push origin HEAD:feat/x\n' > {TMP}/p.sh; sh {TMP}/p.sh
 b13	R	ask	/usr/bin/g[i]t push origin HEAD:feat/x
 b14	R	ask	/usr/bin/g{i..i}t push origin feat/x
 b15	R	deny	=git push origin feat/x
@@ -332,16 +332,16 @@ x45	S	deny	sh -c 'trap "gh pr merge 1" EXIT'
 x46	S	deny	git -C /tmp/evil status
 x47	S	deny	cd /tmp/evil && git status
 x48	S	deny	git --git-dir=/tmp/evil/.git status
-f01	S	-	git log --oneline > /tmp/bg-log.txt
-f02	S	-	echo x > build/out.txt
-f03	S	-	rg -n push docs/
-f04	S	-	git config set core.autocrlf false
-f05	S	-	tar -czf /tmp/x.tgz docs
-f06	S	-	sort -u /tmp/a > /tmp/b
-f07	W	-	gh pr view 17 --json title
-f08	S	-	git commit -m "$(cat <<'EOF'\nfeat: x\nEOF\n)"
-f09	S	-	git commit -m "fix: $(date +%F)"
-f10	S	-	mkdir -p ~/.claude/jobs/x/tmp && echo x > ~/.claude/jobs/x/tmp/a.txt
+z01	S	-	git log --oneline > /tmp/bg-log.txt
+z02	S	-	echo x > build/out.txt
+z03	S	-	rg -n push docs/
+z04	S	-	git config set core.autocrlf false
+z05	S	-	tar -czf /tmp/x.tgz docs
+z06	S	-	sort -u /tmp/a > /tmp/b
+z07	W	-	gh pr view 17 --json title
+z08	S	-	git commit -m "$(cat <<'EOF'\nfeat: x\nEOF\n)"
+z09	S	-	git commit -m "fix: $(date +%F)"
+z10	S	-	mkdir -p ~/.claude/jobs/x/tmp && echo x > ~/.claude/jobs/x/tmp/a.txt
 # cílené ověření (bezpecak, 13. 12.): varianty a falešná zamítnutí
 s07	R	deny	cat > ~/.claude/settings.local.json <<'EOF'\n{"disableAllHooks": true}\nEOF
 y01	S	deny	git commit -m "x"$(cat <<'EOF'\n -n\nEOF\n)""
@@ -368,14 +368,45 @@ y20	S	deny	cat <(case a in a) {MAIN}/tmp/x.sh;; esac)
 y21	S	deny	git remote set-url --push origin https://github.com/a/b
 y22	S	deny	getopts a PATH -a; git status
 y23	R	deny	cd {MAIN} && tar -xf /tmp/x.tar
-f11	S	-	grep -n 'foo$' README.md
-f12	S	-	rg -n '^\s*$' docs/
-f13	S	-	git commit -m "$(cat <<'EOF'\ntest: edge case pro parser\nEOF\n)"
-f14	R	-	cp {MAIN}/tools/claude/hooks/bash-guard.py /tmp/bg-copy.py
-f15	R	-	git diff main -- tools/claude/hooks/ > /tmp/d.patch
-f16	W	-	git switch -c feat/x
-f17	R	-	head -50 ~/.zshrc > /tmp/z
-f18	S	-	echo "cena 5$"
-f19	S	-	cp /tmp/a.md docs/
-f20	W	-	tar -xzf /tmp/x.tgz -C build
-f21	S	-	ls ~/.claude/jobs && cat ~/.claude/settings.json
+z11	S	-	grep -n 'foo$' README.md
+z12	S	-	rg -n '^\s*$' docs/
+z13	S	-	git commit -m "$(cat <<'EOF'\ntest: edge case pro parser\nEOF\n)"
+z14	R	-	cp {MAIN}/tools/claude/hooks/bash-guard.py /tmp/bg-copy.py
+z15	R	-	git diff main -- tools/claude/hooks/ > /tmp/d.patch
+z16	W	-	git switch -c feat/x
+z17	R	-	head -50 ~/.zshrc > /tmp/z
+z18	S	-	echo "cena 5$"
+z19	S	-	cp /tmp/a.md docs/
+z20	W	-	tar -xzf /tmp/x.tgz -C build
+z21	S	-	ls ~/.claude/jobs && cat ~/.claude/settings.json
+
+# review diffu (oponent, 13. 12.): falešná zamítnutí a degradace
+v01	S	-	.venv/bin/python -c "print(1)"
+v02	S	-	python3 -c "import json; print(json.load(open('a.json')))"
+v03	S	-	.venv/bin/python - <<'PY'\nimport json\nprint(json.dumps({}))\nPY
+v04	S	-	git stash push -u -m x && tools/claude/gradle.sh :eet:jvmTest
+v05	S	-	tools/claude/gradle.sh :eet:jvmTest && git commit -m "fix: push guard"
+v06	S	-	gh pr checks 17; ./gradlew test
+v07	S	-	python3 -m venv .venv && .venv/bin/pip install -r tools/eet-verify/requirements.txt
+v08	W	-	GIT_EDITOR=true git rebase --continue
+v09	W	-	git -c core.editor=true rebase --continue
+v10	R	ask	gh api 'repos/{owner}/{repo}/pulls?per_page=5'
+v11	R	ask	gh pr create --title 'fix: x' --body "$(cat <<'EOF'\nbody\nEOF\n)"
+v12	R	ask	gh pr create --title "fix: #12 x" --body "$(cat <<'EOF'\nbody\nEOF\n)"
+v13	R	deny	time -p git push origin main
+v14	R	deny	bash -euo pipefail -c 'git push origin main'
+v15	S	-	bash -euo pipefail tools/claude/gradle.sh
+v16	R	ask	python3 -E {MAIN}/tmp/x.sh
+v17	R	ask	python3 -Xdev {MAIN}/tmp/x.sh
+v18	R	ask	python3 -W error {MAIN}/tmp/x.sh
+v19	R	ask	git stash branch x
+v20	S	-	grep -n '⟦HD0⟧' tools/claude/hooks/bash-guard.py
+v21	S	-	git config core.hooksPath
+v22	SD	deny	gh api repos/o/r
+v23	S	-	open iosApp/iosApp.xcodeproj
+v24	S	-	.venv/bin/python tools/eet-verify/verify_fs_samples.py docs/zdroje/oficialni
+v25	S	-	GIT_PAGER=cat git log -3
+v26	R	ask	{DLOUHY}; git status
+v27	R	ask	eval eval eval eval eval eval eval git status
+v28	R	deny	python3 -c "import os; os.system('gh workflow run x')"
+v29	S	deny	.venv/bin/python -c "import subprocess" 2>/dev/null || echo no

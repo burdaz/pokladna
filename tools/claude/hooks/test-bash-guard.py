@@ -62,6 +62,7 @@ def priprav(t):
         "gradlew": "#!/bin/sh\necho gradle \"$@\"\n",
         "tools/claude/gradle.sh": "#!/bin/bash\n./gradlew \"$@\"\n",
         "tools/eet-verify/verify_template.py": "import sys\nprint(sys.argv)\n",
+        "tools/eet-verify/verify_fs_samples.py": "import sys\nprint(sys.argv)\n",
         "tmp/redos.sh": "gi" + "t " * 70000 + "\n",
         "tmp/redos2.sh": "gi" + "t " * 70000 + slovo + "\n",
         "tools/git-hooks/pre-" + slovo: "#!/bin/sh\n# gi" + "t " + slovo + " -u origin\n",
@@ -109,7 +110,10 @@ def vstup_pro(ktx, prikaz, main, wt, t):
         proj = cwd = os.path.join(os.path.dirname(main), "MAIN")
     elif ktx in ("MONS",):
         agent = "a123"
-    prikaz = prikaz.replace("{MAIN}", main)
+    elif ktx == "SD":
+        agent, rezim = "a123", "dontAsk"
+    prikaz = prikaz.replace("{MAIN}", main).replace("{TMP}", os.path.join(t, "tmp-neexistuje"))
+    prikaz = prikaz.replace("{DLOUHY}", "echo " + "a" * 70000)
     env = {"PATH": "/usr/bin:/bin", "HOME": os.path.expanduser("~"), "CLAUDE_PROJECT_DIR": proj}
     if ktx == "NOPROJ":
         del env["CLAUDE_PROJECT_DIR"]
@@ -135,10 +139,19 @@ def vstup_pro(ktx, prikaz, main, wt, t):
     return json.dumps(d).encode("utf-8"), env, hook, d
 
 
+OCEKAVANY_EXIT2 = ("bash-guard: neplatný vstup hooku", "bash-guard: chyba ValueError")
+
+
 def spust(stdin, env, hook):
-    p = subprocess.run([PY, "-I", "-S", hook], input=stdin, env=env, capture_output=True, timeout=10)
+    try:
+        p = subprocess.run([PY, "-I", "-S", hook], input=stdin, env=env, capture_output=True, timeout=10)
+    except subprocess.TimeoutExpired:
+        return "timeout", ""
     if p.returncode == 2:
-        return "exit2", ""
+        err = p.stderr.decode("utf-8", "replace").strip()
+        if err in OCEKAVANY_EXIT2:
+            return "exit2", ""
+        return "exit2!", err[:200]  # neočekávaný pád hooku
     if p.returncode != 0:
         return "exit%d" % p.returncode, p.stderr.decode("utf-8", "replace")
     if not p.stdout.strip():
@@ -160,7 +173,7 @@ def main():
     try:
         main_dir, wt = priprav(t)
         mod = nacti_modul(os.path.join(main_dir, "tools", "claude", "hooks", "bash-guard.py"))
-        chyby, celkem, casy, invariant = 0, 0, [], 0
+        chyby, celkem, casy, invariant, idcka = 0, 0, [], 0, set()
         with open(CASES, encoding="utf-8") as f:
             for cislo, radek in enumerate(f, 1):
                 radek = radek.rstrip("\n")
@@ -172,6 +185,10 @@ def main():
                     chyby += 1
                     continue
                 cid, ktx, ocek, prikaz = casti
+                if cid in idcka:
+                    print("✖ ř. %d: duplicitní id %s" % (cislo, cid))
+                    chyby += 1
+                idcka.add(cid)
                 prikaz = odescapuj(prikaz)
                 stdin, env, hook, d = vstup_pro(ktx, prikaz, main_dir, wt, t)
                 t0 = time.time()
@@ -192,7 +209,7 @@ def main():
                         bez = r[0] if r else "-"
                     except Exception as e:  # noqa: BLE001
                         bez = "exit2(%s)" % type(e).__name__
-                    if bez != vysl and not (vysl == "-" and bez == "-"):
+                    if bez != vysl:
                         invariant += 1
                         print("⚠ invariant %s [%s]: s rychlou cestou %s, bez ní %s – %r"
                               % (cid, ktx, vysl, bez, prikaz[:90]))
