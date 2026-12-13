@@ -12,6 +12,8 @@ import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.platform.BezpecnyTrezor
 import cz.ok3nko.pokladna.core.platform.ERR_SEC_INTERACTION_NOT_ALLOWED
 import cz.ok3nko.pokladna.core.platform.Trezor
+import cz.ok3nko.pokladna.core.zarizeni.KrokZarizeni
+import cz.ok3nko.pokladna.core.zarizeni.ZdrojDetekceDb
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -35,6 +37,9 @@ internal class HakyOtevreni(
     val migrace: ((SqlDriver, Long, Long) -> Unit)? = null,
     val priOtevirani: (() -> Unit)? = null,
     val kontrolaNaPozadi: (suspend () -> Unit)? = null,
+    /** Invariant kroku 7 (docs/24 kap. 10, op N4): těsně před a po kroku 7 nad otevřeným driverem. */
+    val predKrokem7: ((SqlDriver) -> Unit)? = null,
+    val poKroku7: ((SqlDriver) -> Unit)? = null,
 )
 
 /**
@@ -87,7 +92,7 @@ internal class DrzitelZamku(val klice: Set<String>) : AbstractCoroutineContextEl
  * Orchestrace otevření (docs/22 kap. 3.1; docs/16 kap. 3.5 kroky 1–6 a 8), pod zámkem záznamu.
  * Pořadí: 1a trezor → 1b adresář → 2a příznak → 1c předkontrola a 6a `Chybi` (před otevřením –
  * helper i SQLiter soubor založí) → 3 otevření a pragmy, 6b identita a 5 migrace se snímkem (v háku
- * správy schématu) → 4 `quick_check` → 8 obnova po pádu → 9 `Ok`. Krok 7 (klon a restart řady) je PR 2c.
+ * správy schématu) → 4 `quick_check` → 7 klon a restart řady (docs/24) → 8 obnova po pádu → 9 `Ok`.
  * Každá chyba se mapuje fail-closed (kap. 4); odkládá se jen se zavřeným driverem.
  */
 internal class OtevreniDb(
@@ -216,13 +221,19 @@ internal class OtevreniDb(
                     .onSuccess { cekaPriznak = false }
                     .onFailure { log?.w { "Smazání příznaku po kontrole selhalo: ${it::class.simpleName}" } }
             }
-            // 7 klon a restart řady: PR 2c
+            // 7 klon a restart řady (docs/24 kap. 3): pod zámkem, v režimu otevírání brány (CORRUPT → odložení)
+            haky.predKrokem7?.invoke(d)
+            val k7 = KrokZarizeni(
+                p.prostredi, trezor, odkladani, ZdrojDetekceDb(db, brana), zapis, p.hodiny::ted, u.jeIos, log,
+            ).proved(znacka, sprava.zalozeno)
+            haky.poKroku7?.invoke(d)
             // 8 obnova po pádu (T8)
             ObnovaPoPadu.proved(zapis, p.hodiny.ted())?.let { jednorazova += it }
             // 9
             val core = PokladnaCore(
                 zaznam, p.prostredi, p.rezim, d, db, zapis, brana, odkladani, zavirac, p.hodiny::ted,
                 jednorazova, p.logger, haky.kontrolaNaPozadi,
+                trezor = trezor, uloziste = u, krok7 = k7,
             )
             core.obnovOdvozenaUpozorneni() // ještě v režimu otevírání: CORRUPT → výjimka a odložení
             val obsluha = obsluhaVyjimek(log)

@@ -141,3 +141,11 @@ SELECT c.porad_cis, c.pridelen, r.castka_qr, r.celkem
 FROM cislo_dokladu c LEFT JOIN rezervace_qr r ON r.porad_cis = c.porad_cis
 WHERE c.stav = 'REZERVOVANO'
 ORDER BY c.pridelen, c.porad_cis;
+
+-- Detekce zařízení (docs/24 kap. 2.4): řady od roku (restart řady, vyloučená Z)
+radyOd:
+SELECT rok, zarizeni, posledni FROM ciselna_rada WHERE rok >= :od ORDER BY rok, zarizeni;
+
+-- docs/24 kap. 2.4: evidence prázdná = žádná řada ani tržba (řádky 3, 4, 8 rozhodovací tabulky)
+evidencePrazdna:
+SELECT NOT EXISTS (SELECT 1 FROM ciselna_rada) AND NOT EXISTS (SELECT 1 FROM trzba);

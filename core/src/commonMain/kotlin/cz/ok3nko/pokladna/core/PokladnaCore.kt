@@ -20,7 +20,9 @@ import cz.ok3nko.pokladna.core.db.obsluhaVyjimek
 import cz.ok3nko.pokladna.core.log.Tagy
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.platform.Hodiny
+import cz.ok3nko.pokladna.core.platform.BezpecnyTrezor
 import cz.ok3nko.pokladna.core.platform.ZarizeniTrezor
+import cz.ok3nko.pokladna.core.zarizeni.VysledekKroku7
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -35,6 +37,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -84,7 +87,17 @@ class PokladnaCore internal constructor(
     logger: Logger?,
     /** Test: běží v kontrole na pozadí před `quick_check` (docs/22 kap. 11, op N7). */
     private val hakKontroly: (suspend () -> Unit)? = null,
+    /** Trezor s obranným obalem (docs/24 kap. 2.2). */
+    internal val trezor: BezpecnyTrezor,
+    internal val uloziste: UlozisteDb,
+    /** Výsledek kroku 7 při otevření (docs/24 kap. 3). */
+    krok7: VysledekKroku7,
 ) {
+    /** Poslední výsledek kroku 7 (otevření, registr); mění se jen na `zapis.dispatcher` (docs/24 kap. 8). */
+    @Volatile
+    internal var krok7: VysledekKroku7 = krok7
+        private set
+
     private val log = logger?.withTag(Tagy.DB)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + obsluhaVyjimek(log))
     private var kontrola: Job? = null
