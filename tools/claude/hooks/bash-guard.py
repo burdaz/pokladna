@@ -22,9 +22,9 @@ import stat
 import sys
 
 # ---------------------------------------------------------------- třídy (docs/23 3.2)
-N, GA, P1, W1, U, K2, GX, H, S = "N", "GA", "P1", "W1", "U", "K2", "GX", "H", "S"
+N, GA, P1, W1, U, M, K2, GX, H, S = "N", "GA", "P1", "W1", "U", "M", "K2", "GX", "H", "S"
 VZDY_DENY = (K2, GX, H, S)
-PRIORITA = {GA: 1, P1: 2, W1: 2, U: 3, K2: 4, GX: 5, H: 6, S: 7}  # výběr důvodu
+PRIORITA = {GA: 1, P1: 2, W1: 2, U: 3, M: 3, K2: 4, GX: 5, H: 6, S: 7}  # výběr důvodu
 
 MAX_DELKA = 64 * 1024
 MAX_HLOUBKA = 5
@@ -108,6 +108,8 @@ GIT_SAFE = set(
     "difftool whatchanged cherry check-ref-format check-attr hash-object mktree write-tree read-tree "
     "update-index diff-index diff-files merge-file merge-tree show-branch verify-commit verify-tag".split()
 )
+GIT_MENI_STROM = {"switch", "checkout", "reset", "restore", "pull", "merge", "rebase", "apply", "am",
+                  "cherry-pick", "revert"}  # v hlavní kopii → M (O12)
 GIT_CTECI_PRO_S = {"log", "grep", "show", "diff", "blame", "commit", "add", "status", "ls-files"}
 GIT_GLOB_HODNOTA = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env",
                     "--super-prefix", "--exec-path", "--attr-source", "--list-cmds"}
@@ -563,12 +565,13 @@ class Analyza:
         a0 = argv[0]
         base = zakladni_jmeno(a0)
         args = argv[1:]
-        if not self.jen_hleda_text(base, args, seg) and not self.chranene_spusteni(a0, args):
-            if self.zminuje_chraneny_kod(plny_text):
+        kontrola = self.text_bez_spousteneho(a0, base, args, seg)
+        if kontrola and not self.jen_hleda_text(base, args, seg):
+            if self.zminuje_chraneny_kod(kontrola):
                 self.pridej(S, "zápis do skriptu hooku nebo git hooků v hlavní kopii")
-            if TEXT_S_RE.search(plny_text):
+            if TEXT_S_RE.search(kontrola):
                 self.pridej(S, "zápis nebo spuštění s cestou k nastavení / vypnutí hooků")
-            if HOOKSPATH_RE.search(plny_text) and base not in ("git", "hub"):
+            if HOOKSPATH_RE.search(kontrola) and base not in ("git", "hub"):
                 self.pridej(H, "hooksPath")
         if NEDOSLOVNE_RE.search(a0.lstrip("=").replace("~/", "/", 1) if a0.startswith(("~/", "=")) else a0):
             return self.pridej(U, "název příkazu se vypočítává")
@@ -648,22 +651,51 @@ class Analyza:
         self.cwd = cil
 
     def zminuje_chraneny_kod(self, text):
+        """Text odkazuje do MAIN/tools/claude/hooks nebo MAIN/tools/git-hooks (i relativně, ../, ~)."""
         t = text.lower()
         m = self.main.lower()
+        chranene = [os.path.join(self.main, "tools", "claude", "hooks"), os.path.join(self.main, "tools", "git-hooks")]
         for rel in ("tools/claude/hooks", "tools/git-hooks"):
             if (m + "/" + rel) in t:
                 return True
-            if rel in t and self.cwd and stejny(self.cwd, self.main):
+        for w in re.split(r"[\s'\"=:;|&<>()]+", text):
+            if not CHRANENY_KOD_RE.search(w):
+                continue
+            p = os.path.expanduser(w)
+            if not os.path.isabs(p):
+                if not self.cwd:
+                    return True  # neznámý adresář – raději ano
+                p = os.path.join(self.cwd, p)
+            p = os.path.realpath(p)
+            if any(uvnitr(p, k) or p.lower().startswith(k.lower()) for k in chranene):
                 return True
         return False
 
-    @staticmethod
-    def chranene_spusteni(a0, args):
-        """Spuštění skriptu (argv0 je cesta, nebo sh/bash -n skript) není zápis."""
-        if "/" in a0:
-            return True
-        b = zakladni_jmeno(a0)
-        return b in SHELLY and bool(args) and args[0] == "-n"
+    def text_bez_spousteneho(self, a0, base, args, seg):
+        """Text segmentu pro kontrolu S/H bez cesty spouštěného skriptu (spuštění není zápis).
+
+        Vynechá se jen argv0 neznámého spustitelného souboru, resp. soubor skriptu u shellu
+        či interpretu bez -c/-e; `sh -n` (jen syntaxe) → nic. Příkaz zadaný plnou cestou
+        (/bin/cp, /usr/bin/python3 -c) se kontroluje celý.
+        """
+        znamy = (base in BEZPECNE or base in SHELLY or base in INTERPRETY_KOD or PYTHON_RE.match(base)
+                 or base in OBALY or base in AWKY or base in ("git", "hub", "gh", "claude", "eval", "xargs",
+                                                              "parallel", "find", "watch", "ssh", "source", "."))
+        casti = list(args)
+        if "/" in a0 and not znamy:
+            pass  # spouštěný skript: argv0 vynechat
+        else:
+            casti = [a0] + casti
+            if base in SHELLY or PYTHON_RE.match(base) or base in INTERPRETY_KOD:
+                volby = [a for a in args if a.startswith("-")]
+                if any(v == "-n" or (not v.startswith("--") and "n" in v[1:] and base in SHELLY) for v in volby):
+                    return ""
+                if not any(v in ("-c", "-e", "--eval", "-E", "-p", "--print") or
+                           (not v.startswith("--") and "c" in v[1:] and base in SHELLY) for v in volby):
+                    poz = [j for j, a in enumerate(args) if not a.startswith("-")]
+                    if poz:
+                        del casti[poz[0] + 1]
+        return self.rozvin(" ".join(casti)) + " " + (seg.stdin or "")
 
     def jen_hleda_text(self, base, args, seg):
         """grep/rg nebo čtecí git bez výstupu do souboru smí obsahovat text o hoocích."""
@@ -693,7 +725,8 @@ class Analyza:
         args = argv[1:]
         if base.startswith("git-"):
             sub = base[4:]
-        else:
+        cil_c, jiny_strom = None, False
+        if not base.startswith("git-"):
             i = 0
             while i < len(args) and args[i].startswith("-"):
                 o, hodnota = args[i], None
@@ -714,10 +747,17 @@ class Analyza:
                     self.git_config_hodnota(hodnota)
                 if o == "--exec-path" and hodnota:
                     self.pridej(U, "git --exec-path")
+                if o == "-C" and hodnota is not None:
+                    cil_c = hodnota if cil_c is None or os.path.isabs(hodnota) else os.path.join(cil_c, hodnota)
+                if o in ("--git-dir", "--work-tree"):
+                    jiny_strom = True
             if i >= len(args):
                 return
             sub = args[i].lower()
             args = args[i + 1:]
+        if sub in GIT_MENI_STROM or (sub == "stash" and args[:1] and args[0].lower() in ("pop", "apply")):
+            if jiny_strom or self.git_v_hlavni_kopii(cil_c):
+                self.pridej(M, bezpecne_jmeno(sub))
         if any(a.lower().startswith("--no-veri") for a in args):
             self.pridej(H, "--no-verify")
         if sub == "commit" and self.commit_n(args):
@@ -759,6 +799,29 @@ class Analyza:
         if sub in GIT_SAFE:
             return
         self.pridej(U, "neznámý podpříkaz gitu (alias?) " + bezpecne_jmeno(sub))
+
+    def git_v_hlavni_kopii(self, cil_c):
+        """Pracovní strom příkazu gitu je hlavní kopie (ne linked worktree pod ní); neznámý → ano."""
+        d = self.cwd
+        if cil_c is not None:
+            c = os.path.expanduser(cil_c)
+            if "$" in c or "⟦" in c:
+                return True
+            d = c if os.path.isabs(c) else (os.path.join(d, c) if d else None)
+        if not d:
+            return True
+        d = os.path.realpath(d)
+        for _ in range(256):
+            g = os.path.join(d, ".git")
+            if os.path.isdir(g):
+                return stejny(d, self.main)
+            if os.path.exists(g):
+                return False  # linked worktree / submodul
+            nad = os.path.dirname(d)
+            if nad == d:
+                return False
+            d = nad
+        return True
 
     @staticmethod
     def commit_n(args):
@@ -1277,14 +1340,14 @@ def rozhodnuti(trida, ctx):
         return "deny"
     if trida == GA:
         return "deny" if ctx == "D" else "ask"
-    return "ask" if ctx == "R" else "deny"  # P1, W1, U
+    return "ask" if ctx == "R" else "deny"  # P1, W1, U, M
 
 
 KANON = "git push -u origin <feat|fix|docs|chore|refactor|test>/<název>"
 
 
 def duvod(trida, detail, ctx, rezim):
-    if trida in (P1, W1, U, GA) and ctx == "D":
+    if trida in (P1, W1, U, M, GA) and ctx == "D":
         return ("V režimu %s nelze push ani zápis na GitHub schválit; jen v interaktivní řídicí session "
                 "(docs/23)." % bezpecne_jmeno(str(rezim or "neuveden")))
     if trida in (P1, W1) and ctx == "S":
@@ -1292,6 +1355,12 @@ def duvod(trida, detail, ctx, rezim):
     if trida in (P1, W1) and ctx == "W":
         return ("Push a PR smí jen řídicí session z kořene hlavní kopie (CLAUDE_PROJECT_DIR i cwd = kořen; "
                 "případně nejdřív cd do kořene). Tato session nebo cwd je mimo něj (CLAUDE.md, Git).")
+    if trida == M:
+        if ctx == "R":
+            return ("Změna větve nebo stromu hlavní kopie (git %s): mění i skript hooku a pre-push. Schval jen "
+                    "po souhlasu autora (docs/23, O12)." % detail)
+        return ("Změnu větve nebo stromu hlavní kopie (git %s) smí jen řídicí session po souhlasu autora "
+                "(docs/23, O12)." % detail)
     if trida == U and ctx in ("S", "W"):
         return ("Hook příkaz nerozebral (%s) a v této session (%s) ho nelze schválit. Příkaz zjednoduš nebo "
                 "rozděl; push a PR jen řídicí session (CLAUDE.md, Git; docs/23)."

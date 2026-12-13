@@ -134,7 +134,7 @@ d08	S	-	git diff main...HEAD --stat
 d09	S	-	git add tools/claude/hooks/bash-guard.py && git commit -m "feat: x"
 d10	S	-	mkdir -p build && cp a b && git status
 d11	S	-	git log --oneline | sed -n 1,5p
-d12	S	-	git rebase main
+d12	W	-	git rebase main
 d13	S	-	python3 -m venv .venv
 d14	S	-	cat {MAIN}/tools/claude/hooks/bash-guard.py | head
 d15	S	-	git stash push -u -m "wip-tag" && git stash list --format='%H %gs'
@@ -258,3 +258,23 @@ b67	NOPROJ	deny	git push -u origin feat/x
 b68	S	-	tools/claude/hooks/test-bash-guard.sh -v
 b69	S	-	bash -n tools/git-hooks/pre-push
 b70	S	-	git add tools/claude/hooks/bash-guard.py tools/git-hooks/pre-push
+# O12: změna větve/stromu hlavní kopie (M)
+m01	R	ask	git switch --detach feat/x
+m02	R	ask	git checkout feat/x
+m03	S	deny	git pull
+m04	S	deny	git rebase main
+m05	W	deny	git -C {MAIN} switch feat/x
+m06	W	deny	cd {MAIN} && git reset --hard HEAD
+m07	R	ask	git stash pop
+m08	R	-	git stash push -m x
+m09	W	-	git -C {MAIN}/.claude/worktrees/x checkout feat/y
+m10	R	ask	git -C . pull
+m11	E	-	git merge feat/x
+# F1/F2 (architekt v2): plná cesta a relativní cesta do hlavní kopie
+f01	R	deny	/bin/cp /tmp/x ~/.claude/settings.json
+f02	R	deny	/usr/bin/tee {MAIN}/tools/claude/hooks/bash-guard.py
+f03	R	deny	/usr/bin/python3 -c "open('/Users/x/.claude/settings.json','w')"
+f04	S	deny	.venv/bin/python -c "open('/Users/x/.claude/settings.json','w')"
+f05	S	-	bash tools/claude/hooks/test-bash-guard.sh
+f06	W	deny	cp /tmp/x ../../../tools/git-hooks/pre-push
+f07	W	deny	cd ../../.. && cp /tmp/x tools/git-hooks/pre-push
