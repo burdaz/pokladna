@@ -36,7 +36,7 @@ Fakta o hoocích: rešerše `badatel` (12. 12. 2026, Claude Code 2.1.346), dokum
 | skládání | max přes třídy | rozhodnutí podle kontextu, pak nejpřísnější (deny > ask) | op. V6 |
 | výstup | jeden text U | vlastní text U v S/W s radou zjednodušit nebo rozdělit | op. V10 |
 | konfigurace | `matcher: "Bash"` | `"Bash\|Monitor\|PowerShell"`, varianta `/usr/bin/env -u DEVELOPER_DIR …` | bez. K1, V5 |
-| testy | ~100 v bashi | 248 v Pythonu, invariant bez rychlé cesty, ~60 ms/volání | op. V1, V11, D1 |
+| testy | ~100 v bashi | 329 v Pythonu, invariant bez rychlé cesty, ~60 ms/volání | op. V1, V11, D1 |
 | kap. 1, 8, 9 | – | hook není hranice; vrstvy opraveny; nouzový postup; nové otázky O0, O11–O17 | bez. hlavní závěr, S4; op. V12, V13 |
 
 ---
@@ -362,7 +362,7 @@ Pravidla v `.claude/settings.json` zůstávají (vrstva 1). U C' totéž v manag
 
 ## 7. Testy prototypu
 
-**Spuštění:** `tools/claude/hooks/test-bash-guard.sh [-v]` (exec `/usr/bin/python3 -I -S test-bash-guard.py`; bez Gradle, `jq` a sítě). **Výsledek 13. 12. 2026: 248/248, 0 porušení invariantu, ~60 ms/volání** (`/usr/bin/python3` 3.9.6).
+**Spuštění:** `tools/claude/hooks/test-bash-guard.sh [-v]` (exec `/usr/bin/python3 -I -S test-bash-guard.py`; bez Gradle, `jq` a sítě). **Výsledek 13. 12. 2026 (po review kódu): 329/329, 0 porušení invariantu, ~60 ms/volání (max ~100 ms)** (`/usr/bin/python3` 3.9.6).
 
 **Runner (`test-bash-guard.py`):**
 
@@ -405,7 +405,11 @@ Pravidla v `.claude/settings.json` zůstávají (vrstva 1). U C' totéž v manag
 | j | 5 | neplatný JSON, chybí `command`, jiný nástroj, prázdný příkaz, chybná konfigurace |
 | b | 75 | nálezy bezpecaka: Monitor, PowerShell, zsh `&\|`/`&!`, here-string, `>(sh)`, glob a brace v argv0, `=git`, `.venv/bin/python -c`, `python3.12`, `pypy3`, `$'\x67h'`, `${:-g}h`, vložený příkaz mezi heredocy (b24, b25), `gh` shluky, `GH_REPO`, `--body-file` z `docs/zdroje` a `~/.ssh`, git exec volby, rizikové klíče, `GIT_CONFIG_*`, `CLAUDE_CONFIG_DIR`, volby `claude`, HEAD ≠ main, zápis do hooků MAIN, `cd` + relativní cesta, ReDoS (b63, b64), soubor s NUL, CASE, NOPROJ, `bash -n` |
 
-Nové případy patří do `.tsv`, ne do runneru. Spouštění v CI rozhoduje O15.
+| m | 11 | O12: změna větve/stromu hlavní kopie (ask v R, deny v S a při `-C`/`cd` do MAIN z worktree, bez rozhodnutí ve vlastním worktree) |
+| f | 17 | F1/F2 (plná cesta k zapisovači, relativní cesta do MAIN z worktree) a hlídače falešných zamítnutí po opravách review kódu (`> /tmp/…`, `tar`, `sort`, `gh pr view --json`, commit heredocem, zápis do `~/.claude/jobs`) |
+| x | 52 | review kódu (bezpecak): sloučené operátory (`;<`, `\|&>`, `\n>`), `$'…'` v argumentu, `trap`, `hash`, `zip -TT`, `tar --use-compress-program`, `rg --pre`, `sort --compress-program`, `!git` + `ed`/`vim`, zsh `${(e)…}`/`${~…}`/`print -P`, `env -iS`/`-P`, `path=`, `readonly`/`printf -v`, `git config set/--type/--file`, přesměrování do `~/.claude/settings.json`, `.git/config`, hooků MAIN (i `//`, `cd`), `git log --output`, zástupce heredocu a nekvotované `$( )` v argumentech gitu/gh, `-F/cesta`, brace/glob v gh, brace range v názvu příkazu, `case` v `$( )`, `python3 -Ic`, `git -C` / `--git-dir` mimo repo |
+
+Nové případy patří do `.tsv`, ne do runneru. Spouštění v CI je samostatný úkol (O15). Do v2 runneru: invariant i nad mutacemi případů (`{x..x}`, `$'…'`, `;<`, `\n>`) – doporučení review kódu.
 
 ---
 
@@ -529,15 +533,29 @@ Původní znění otázek (pro dohledání):
 
 ## 10. Nálezy při sladění a mimo rozsah
 
-**Nálezy (opravit v prototypu před aktivací, doplnit testy):**
+**Nálezy architekta při sladění v2:** F1 (výjimka „spuštění skriptu“ přeskočila S u plné cesty k zapisovači) a F2 (relativní cesta z worktree do hooků MAIN) – **opraveno** (`text_bez_spousteneho`, `zminuje_chraneny_kod` s normalizací cest), testy f01–f07. F5 (předfiltr skenu `gh` jako podřetězec) – **opraveno** (`\bgh\b`). F3 (MAIN parametrem pro C'), F4 (interpret runneru parametrem) – jen při přechodu na C' / CI na Ubuntu.
 
-| # | Nález | Dopad | Návrh |
-|---|---|---|---|
-| F1 | `chranene_spusteni` vrací True pro **každé** argv0 s `/`, takže krok 2 (S/H) se přeskočí i u `/bin/cp`, `/usr/bin/tee`, `/usr/bin/python3 -c`, `.venv/bin/python -c`. Např. `/bin/cp /tmp/x ~/.claude/settings.json` nebo `/usr/bin/tee MAIN/tools/claude/hooks/bash-guard.py` → bez S, výsledek závisí na skenu binárky (pravděpodobně N). b60 testuje jen `python3` bez cesty | S se obejde plnou cestou k běžné binárce; `.venv/bin/python` navíc spadá pod allow | výjimku omezit na případ, kdy chráněná cesta je jen argv0 (spuštění skriptu), ne argument; testy pro `/bin/cp`, `/usr/bin/tee`, `.venv/bin/python -c "open(…settings.json…)"` |
-| F2 | `zminuje_chraneny_kod` pozná zápis do hooků MAIN jen podle doslovné cesty MAIN nebo `cwd` = MAIN. Relativní cesta s `..` z worktree (`cp x ../../../tools/git-hooks/pre-push` při `cwd` = `MAIN/.claude/worktrees/x`) → bez S | zápis do pre-push hlavní kopie z worktree session | normalizovat argumenty vůči `cwd` (`realpath`) a testovat `uvnitr(MAIN/tools/…)` |
-| F3 | MAIN se odvozuje z umístění skriptu | C' i „kopie mimo pracovní strom“ (O1) nejdou bez změny | parametr `--main <cesta>` v `args`, bez něj odvození jako dnes |
-| F4 | runner má interpret napevno `/usr/bin/python3` | O15 B (Ubuntu) bez úpravy nejde | parametr nebo proměnná pro interpret |
-| F5 | předfiltr skenu obsahuje podřetězec `gh`: řádek > 4096 znaků s „gh“ (minifikovaný kód, „github“) → U | jen šum, fail-closed | zúžit předfiltr na `\bgh\b` |
+**Review kódu prototypu (`bezpecak`, 13. 12. 2026) – 4 kritické, 5 vysokých, 6 středních, 6 nízkých; vše opraveno a pokryto testy x01–x48, f01–f10:**
+
+| # | Nález | Oprava v prototypu |
+|---|---|---|
+| K-1 | shlex slučuje interpunkci (`;<`, `\|&>`, `\n>`), oddělovač se ztratil → git/gh jako argument `echo` | `rozloz_operatory`: shluk se rozloží na operátory shellu, nerozpoznaný → U; cíle přesměrování se uchovávají |
+| K-2 | `$'…'` v argumentu rozhodí uvozovky ve všech průchodech | `$'` a `$"` kdekoli → U |
+| K-3 | „bezpečné“ příkazy spouštějící kód nebo měnící PATH (`trap`, `hash`, `zip -TT`, `tar --use-compress-program`, `rg --pre`, `sort --compress-program`, `readonly`/`read`/`set -A`/`printf -v`) | vyřazeny z BEZPECNE; `trap` = rozbor argumentu jako kód; `hash x=…` → U; rizikové volby (`RIZIKOVE_VOLBY`) → U; nastavení nebezpečné proměnné příkazem → U; `setopt`/`emulate`/`print -P` → U |
+| K-4 | slepené `!git`/`!gh` a interprety mimo seznam (`ed`, `vim`) | slova bez úvodních `!:=@`; editory a další interprety stdin jako spouštěcí slova, při git+push/gh v příkazu K2, jinak U |
+| V-1 | cíle přesměrování se nekontrolovaly; chráněné cesty jen textově (`//`, `./`, `cd`), `git log --output` | cíle přesměrování v kontrole S; slova se normalizují vůči sledovanému `cwd` (`realpath`) a porovnají s chráněnými kořeny (`MAIN/.git`, hooky MAIN, nastavení Claude Code, rc soubory shellu, `~/.gitconfig`, `~/.config/{git,gh}`); vypočítaný cíl → U; `--output` ruší výjimku čtení |
+| V-2 | `git config set/--type/--file/--comment` posune klíč | parsování voleb s hodnotou a podpříkazů `set/unset/get/list/edit`, neznámá volba → U, klíčové regexy na všech pozicích |
+| V-3 | zsh `${(e)…}`, `${~…}`, `print -P` spouští kód z proměnné | tyto expanze kdekoli (i v těle heredocu bez uvozovek) → U |
+| V-4 | zástupce `$(cat <<'EOF' …)` vždy data (i `-n`, `--no-verify`, `-c core.hooksPath` v těle) | literální heredoc jen v `"…"`; zástupce substituce/heredocu v argv gitu/gh jen jako hodnota datové volby (`-m`, `--title`, `--body`…), nekvotovaná substituce (`⟦CSU⟧`) → U; hodnota `git -c` se rozbalí a zkontroluje |
+| V-5 | rychlá cesta propustila brace range v názvu příkazu | `prvni_slova` nedělí podle `{}`; rychlá cesta navíc spouští rozbor u `>` a zapisovacích příkazů |
+| S-1 | W1 s kanonickým důvodem i pro `-F/cesta`, shluky, brace, glob, zástupce | kanonický W1 bez shluků krátkých voleb, bez `{}*?[]`, bez `--recover`/`--template`, zástupce jen u `--title`/`--body` |
+| S-2 | `case` uvnitř `$( )` rozbije párování závorek | `case` + substituce → U |
+| S-3 | `env -iS'…'`, `env -P` | shluky voleb `env` po znacích, `-P` → U |
+| S-4 | proměnné rozlišovaly velikost písmen (`path=`), chyběly `LESSOPEN`, `JAVA_TOOL_OPTIONS`… | `NEBEZPECNA_PROMENNA` bez rozlišení velikosti, doplněné proměnné |
+| S-5 | změna stromu hlavní kopie (`merge`, `apply`, `stash pop`) | třída M (O12) |
+| S-6 | git v cizím repu (`-C /tmp/evil`, `--git-dir`, `cd` mimo repo) | → U |
+| N-1–N-4 | `python3 -Ic`, PowerShell, `\s` v P1, `.claude/worktrees` v zakázaných cestách těla | shluky voleb interpretů; PowerShell vždy U; okraje P1 jen `[ \t\n]`; výjimka pro worktree |
+| N-5, N-6 | relativní `git -C ../eet push` z jiného projektu; `git am -n` | zbytkové riziko (pre-push, ruleset); poznámka |
 
 **Mimo rozsah (v2+):** matcher `mcp__.*` → deny; Edit/Write na `~/.claude/settings*.json` a `MAIN/.git/config`; volitelný audit log (třída, čas, hash session, bez příkazu) pro měření podílu U; fine-grained token (O11); pre-push (O14).
 
