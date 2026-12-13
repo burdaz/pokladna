@@ -12,7 +12,7 @@ compose-multiplatform = "1.11.1"
 compose-material3 = "1.11.0-alpha07"
 detekt = "2.0.0-alpha.6"  # alpha: stabilní 2.0 zatím není; alpha.6 = tabulka kompatibility Gradle 9.6.1 / Kotlin 2.4.10 (1.23.x stojí na Kotlinu 2.0)
 koin = "4.2.2"
-kotlin = "2.4.10"
+kotlin = "2.4.21"  # ≥ 2.4.20 kvůli CVE-2026-53914 (build cache, CWE-502); 2.4.20+ = oficiální podpora Gradle 9.6.1
 kotlinx-coroutines = "1.11.0"
 ktlint = "1.8.0"  # ne 2.0.0 (7. 12. 2026): příliš čerstvá, nová group
 ktor = "3.5.1"
