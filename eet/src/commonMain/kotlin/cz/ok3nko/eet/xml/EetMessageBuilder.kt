@@ -22,8 +22,9 @@ internal class SignedMessage(
  *
  * Podepisovat až těsně před odesláním: certifikát musí být platný v okamžiku zpracování na serveru.
  *
- * `internal` (bezpecak N1a, docs/20 v2.3): podepsanou obálku lze mimo `eet` vytvořit jen přes `EetPriprava`
- * (kontrola vstupu a limitu); golden test pro diagnostiku nabízí [cz.ok3nko.eet.vzory.EetDiagnostika].
+ * `internal` (bezpecak N1a, docs/20 v2.3), stejně jako fragmenty `EetXml.body`, `signedInfo`, `envelope`
+ * a `hlavickaElement`: podepsanou obálku lze mimo `eet` vytvořit jen přes `EetPriprava` (kontrola vstupu
+ * a limitu); golden test pro diagnostiku nabízí [cz.ok3nko.eet.vzory.EetDiagnostika].
  */
 internal class EetMessageBuilder(private val signer: EetSigner) {
 
