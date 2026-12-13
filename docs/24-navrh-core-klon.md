@@ -1,6 +1,6 @@
 # 24 – Návrh: detekce klonu a restartu řady (PR 2c `feat/core-klon`)
 
-**Verze 2.1, 13. 12. 2026 – NÁVRH** (v1 = architekt; v2 = 1. kolo review `oponent`, `bezpecak`, `kontrolor-eet` a rozhodnutí řídicí session, commit `db0ee1d`; v2.1 = 2. kolo review, kap. 0.4 a 15). Čeká na schválení autorem (otázky K1–K6, kap. 13).
+**Verze 3, 13. 12. 2026 – SCHVÁLENO autorem 13. 12. 2026** (v1 = architekt; v2 = 1. kolo review `oponent`, `bezpecak`, `kontrolor-eet` a rozhodnutí řídicí session, commit `db0ee1d`; v2.1 = 2. kolo review, kap. 0.4 a 15; v3 = schválení). Rozhodnutí autora: **K1–K6 vše varianta A** (kap. 13). K2 A výslovně mění `22` kap. 8.3: první zjištění klonu se zapíše do auditu jako „zjištěno, nevyřešeno“ (`KLON_INSTALACE`, bez změny schématu). K5 A: po > 72 h prodej stojí, odesílání a doslání běží. K6 A: stav řady na Androidu v souboru mimo DB, implementace PR 7.
 
 **Vazby:**
 
@@ -769,6 +769,8 @@ Na zařízení: `:core:connectedAndroidDeviceTest` (API 31 a 35) a iOS simuláto
 ---
 
 ## 13. Otázky pro autora
+
+**Rozhodnuto autorem 13. 12. 2026 (dialog v řídicí session): K1 A, K2 A, K3 A, K4 A, K5 A, K6 A.** Níže původní znění otázek.
 
 **K1 – Má jít potvrdit „je to pořád tentýž telefon“ a ponechat číslo zařízení?** Aplikace pozná, že databáze možná pochází z jiného telefonu (klon). Pak nabídne nové číslo zařízení (Z, jedna číslice v čísle účtenky). Na Androidu ale může stejný stav nastat i bez přenosu: systém občas ztratí uložené klíče na tomtéž telefonu. Chybná odpověď „tentýž telefon“ vede na duplicitní čísla účtenek. Zbytečně nové Z jen spotřebuje jedno z devíti Z na rok.
 
