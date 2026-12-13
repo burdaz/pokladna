@@ -172,6 +172,24 @@ tools/claude/gradle.sh :androidApp:dependencies --configuration debugRuntimeClas
 - Na Androidu `koin-compose-viewmodel` tranzitivně táhne `koin-android` (+ appcompat, fragment-ktx, androidx lifecycle 2.10.x); na iOS je lifecycle 2.9.6. Přijato (12. 12. 2026), verze hlídá Renovate ve skupině Kotlin + CMP bez automerge.
 - Diagnostika (spike) je v navigaci jen v ladicím sestavení (Android `FLAG_DEBUGGABLE`, iOS `Platform.isDebugBinary`), v release trasa v grafu neexistuje (R22). Ruční ověření release: tlačítko chybí a `adb shell am start -n cz.ok3nko.pokladna/cz.ok3nko.pokladna.MainActivity --eia android-support-nav:controller:deepLinkIds 0,-749578250` zůstane na Domů.
 
+### Logování
+
+Kermit, rotační lokální log, žádná telemetrie. Kód: `core/…/core/log/` (logika, bez globálního stavu), `shared/…/pokladna/log/` (inicializace a sdílení).
+
+- **Inicializace:** `inicializujLogovani(kontext)` (Android) / `inicializujLogovani()` (iOS) v `shared` vrátí jedinou `Logovani` (idempotentní; s jinými parametry `IllegalStateException`). Volá ji jako první krok `startPokladnaDi` (Android `PokladnaApplication.onCreate`, iOS `iOSApp.init()`), tedy před startem Koinu; `Logovani` a `Logger` jsou v platformním modulu Koinu. Globální Kermit dostane stejné writery jen jako pojistku.
+- **Kde jsou soubory:** Android `noBackupFilesDir/logs` (mimo zálohu i přenos), iOS `Application Support/logs` (vyloučeno ze zálohy při každém startu, ochrana `CompleteUntilFirstUserAuthentication`). Soubory `pokladna.log`, `pokladna-1.log`, …
+- **Rotace:** 5 souborů × 512 kB (≤ 2,5 MB).
+- **Úrovně:** debug od Verbose + Logcat/OSLog; release od Info, **jen soubor**, žádný platformní writer. Debug se pozná podle `FLAG_DEBUGGABLE` / `Platform.isDebugBinary`.
+- **Zobrazení na Androidu** (debug má `applicationIdSuffix = ".debug"`; `run-as` jen u debuggable):
+  ```bash
+  adb shell run-as cz.ok3nko.pokladna.debug ls -l no_backup/logs
+  adb shell run-as cz.ok3nko.pokladna.debug cat no_backup/logs/pokladna.log
+  ```
+- **Redakce** (`RedakceLogWriter`, před zápisem i při exportu): skrývá XML do konce řádku (`<xml odstraněno>`), PEM, base64 ≥ 64 znaků, e-mail, IBAN, číslo účtu, EIČ/DIČ, rodné číslo s lomítkem, hodnoty za `heslo`/`password`/`pin`/`token`/`secret`/`klíč`; escapuje řídicí a bidi znaky, ořezává zprávu (8 kB) a stacktrace (16 kB, řádky s předponou `\t| `). **Ponechává** `porad_cis`, `trzba.id`, UUID, BKP, FIK/POK, `X-Global-Transaction-Id`, hex otisky, kódy chyb, HTTP status, částky a časy. Log tedy obsahuje čísla účtenek, částky a časy.
+- **Export:** `Logovani.pripravExport` zapíše `pokladna-log-<UTC čas>.txt` do `cacheDir/export-logu` (Android) / `NSTemporaryDirectory()/export-logu` (iOS), s hlavičkou (verze, OS, model, prostředí, pásmo), každý řádek znovu redigovaný (nová pravidla platí i pro staré logy). Zápis přes `.tmp` + atomické přejmenování. Úklid maže jen `pokladna-log-*.txt` starší 24 h (nejnovější zůstane), při startu a před exportem. Sdílení: `FileKit.shareFile`; `filekit_file_paths.xml` zpřístupňuje jen `cache/export-logu/`.
+- **Best-effort:** zápis je neblokující (fronta 256 zpráv, při přetečení se zprávy zahazují a počítají – počet je v hlavičce exportu); při ukončení procesu se poslední zprávy mohou ztratit. `kermit-io` při `IOException` jen vypíše `println` na standardní výstup (v release tedy i do Logcatu, bez obsahu zprávy). Pravdou je DB, ne log. Selhání souborů aplikaci neshodí (`Logovani.problemy`; bez souboru se v release neloguje nic).
+- **Pravidla pro kód:** nelogovat citlivé (hesla, klíče, PIN, e-maily zákazníků, celé XML/PEM) – redakce je pojistka, ne omluva. Používat **předanou instanci `Logger`** (konstruktorem), ne globální `Logger`/`Logger.Companion`. Výjimky logovat přes `logger.w/e(throwable)`; `CancellationException` není chyba (kromě `TimeoutCancellationException`).
+
 ### Release build a kontrola verze
 
 Podrobný postup, Keychain a pravidla: `21`. Release skript spouští **jen autor ve vlastním terminálu**, nikdy Claude Code ani `tools/claude/gradle.sh`; hesla se neexportují (skript je bere z Keychain).
