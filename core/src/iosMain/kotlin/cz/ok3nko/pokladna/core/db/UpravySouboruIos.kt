@@ -1,0 +1,229 @@
+@file:OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+
+package cz.ok3nko.pokladna.core.db
+
+import co.touchlab.sqliter.sqlite3.SQLITE_NULL
+import co.touchlab.sqliter.sqlite3.SQLITE_OK
+import co.touchlab.sqliter.sqlite3.SQLITE_OPEN_READONLY
+import co.touchlab.sqliter.sqlite3.SQLITE_ROW
+import cnames.structs.sqlite3
+import co.touchlab.sqliter.sqlite3.sqlite3_close_v2
+import co.touchlab.sqliter.sqlite3.sqlite3_column_count
+import co.touchlab.sqliter.sqlite3.sqlite3_column_text
+import co.touchlab.sqliter.sqlite3.sqlite3_column_type
+import co.touchlab.sqliter.sqlite3.sqlite3_extended_errcode
+import co.touchlab.sqliter.sqlite3.sqlite3_finalize
+import co.touchlab.sqliter.sqlite3.sqlite3_open_v2
+import co.touchlab.sqliter.sqlite3.sqlite3_prepare_v2
+import co.touchlab.sqliter.sqlite3.sqlite3_step
+import cnames.structs.sqlite3_stmt
+import kotlinx.cinterop.BetaInteropApi
+import kotlinx.cinterop.ByteVar
+import kotlinx.cinterop.CPointer
+import kotlinx.cinterop.CPointerVar
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.ObjCObjectVar
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.cstr
+import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.ptr
+import kotlinx.cinterop.readBytes
+import kotlinx.cinterop.reinterpret
+import kotlinx.cinterop.toKString
+import kotlinx.cinterop.usePinned
+import kotlinx.cinterop.value
+import platform.Foundation.NSData
+import platform.Foundation.NSDataWritingFileProtectionCompleteUntilFirstUserAuthentication
+import platform.Foundation.NSDataWritingWithoutOverwriting
+import platform.Foundation.NSError
+import platform.Foundation.NSFileHandle
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSFileProtectionCompleteUntilFirstUserAuthentication
+import platform.Foundation.NSFileProtectionKey
+import platform.Foundation.NSFileSystemFreeSize
+import platform.Foundation.NSFileType
+import platform.Foundation.NSFileTypeDirectory
+import platform.Foundation.NSNumber
+import platform.Foundation.NSURL
+import platform.Foundation.create
+import platform.Foundation.fileHandleForReadingFromURL
+import platform.Foundation.writeToFile
+import platform.posix.F_FULLFSYNC
+import platform.posix.O_RDONLY
+import platform.posix.close
+import platform.posix.errno
+import platform.posix.fcntl
+import platform.posix.fsync
+import platform.posix.open
+import platform.posix.rename
+
+/**
+ * [UpravySouboruDb] nad Foundation a POSIX (docs/22 kap. 6.2). Jediný produkční soubor iOS, kde smí
+ * být mazání ([smaz]) a přepis ([nahradPriznak], `rename(2)`) – kontrola SQL Z12. Nové soubory
+ * (příznak, `.tmp`) i adresář výslovně s třídou ochrany `CompleteUntilFirstUserAuthentication`
+ * (třída `Complete` by BG tasku vracela `EPERM`, bz S6).
+ */
+internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
+    private val fm = NSFileManager.defaultManager
+
+    private fun cesta(n: NazevSouboru) = "$adresar/${n.nazev}"
+
+    override fun stavAdresare(): StavAdresare = try {
+        val a = atributy(adresar)
+        when {
+            a == null -> StavAdresare.Neexistuje
+            a[NSFileType] != NSFileTypeDirectory -> StavAdresare.Necitelny(ENOTDIR, ChybaSouboruException.POSIX, false)
+            else -> {
+                vypis()
+                StavAdresare.Citelny
+            }
+        }
+    } catch (e: ChybaSouboruException) {
+        StavAdresare.Necitelny(e.kod, e.domena, e.pristup)
+    }
+
+    override fun zalozAdresar() = sChybou { e ->
+        fm.createDirectoryAtPath(
+            adresar,
+            withIntermediateDirectories = true,
+            attributes = mapOf<Any?, Any?>(NSFileProtectionKey to NSFileProtectionCompleteUntilFirstUserAuthentication),
+            error = e,
+        )
+    }
+
+    override fun vypis(): List<String> = memScoped {
+        val e = alloc<ObjCObjectVar<NSError?>>()
+        val v = fm.contentsOfDirectoryAtPath(adresar, e.ptr) ?: throw e.value.naChybuSouboru()
+        v.map { it as String }
+    }
+
+    override fun existuje(n: NazevSouboru): Boolean = atributy(cesta(n)) != null
+
+    override fun ctiPriznak(n: NazevSouboru.Smazatelny.Priznak): ByteArray? = memScoped {
+        if (atributy(cesta(n)) == null) return null
+        val e = alloc<ObjCObjectVar<NSError?>>()
+        val h = NSFileHandle.fileHandleForReadingFromURL(NSURL.fileURLWithPath(cesta(n)), e.ptr)
+            ?: throw e.value.naChybuSouboru()
+        try {
+            val data = h.readDataUpToLength(UpravySouboruDb.MAX_CTENI.toULong(), e.ptr) ?: throw e.value.naChybuSouboru()
+            val delka = data.length.toInt()
+            if (delka == 0) ByteArray(0) else data.bytes!!.readBytes(delka)
+        } finally {
+            h.closeAndReturnError(null)
+        }
+    }
+
+    override fun zapisNovy(n: NazevSouboru.Smazatelny, obsah: ByteArray) {
+        val data = if (obsah.isEmpty()) NSData() else obsah.usePinned { NSData.create(bytes = it.addressOf(0), length = obsah.size.toULong()) }
+        sChybou { e ->
+            data.writeToFile(
+                cesta(n),
+                options = NSDataWritingWithoutOverwriting or NSDataWritingFileProtectionCompleteUntilFirstUserAuthentication,
+                error = e,
+            )
+        }
+        fsyncSouboru(n)
+    }
+
+    // rename(2): atomická náhrada cíle; jen přechod ZJISTENO → ODKLADANI (Odkladani.zapisAtomicky)
+    override fun nahradPriznak(tmp: NazevSouboru.Smazatelny.PriznakTmp, cil: NazevSouboru.Smazatelny.Priznak) {
+        if (rename(cesta(tmp), cesta(cil)) != 0) throw ChybaSouboruException(errno, ChybaSouboruException.POSIX, errno in PRISTUP)
+    }
+
+    override fun smaz(n: NazevSouboru.Smazatelny) {
+        if (atributy(cesta(n)) == null) return
+        sChybou { e -> fm.removeItemAtPath(cesta(n), e) }
+    }
+
+    override fun presun(z: NazevSouboru, na: NazevSouboru): Boolean {
+        if (atributy(cesta(z)) == null) return false
+        if (atributy(cesta(na)) != null) throw ChybaSouboruException(ChybaSouboruException.EEXIST, ChybaSouboruException.POSIX, false)
+        sChybou { e -> fm.moveItemAtPath(cesta(z), toPath = cesta(na), error = e) } // cíl nikdy nepřepíše
+        return true
+    }
+
+    override fun fsyncSouboru(n: NazevSouboru) = fsyncCesty(cesta(n))
+
+    override fun fsyncAdresare() = fsyncCesty(adresar)
+
+    override fun volneMisto(): Long = memScoped {
+        val e = alloc<ObjCObjectVar<NSError?>>()
+        val a = fm.attributesOfFileSystemForPath(adresar, e.ptr) ?: throw e.value.naChybuSouboru()
+        (a[NSFileSystemFreeSize] as NSNumber).longLongValue
+    }
+
+    override fun cestaProSqlite(n: NazevSouboru.Smazatelny.SnimekTmp): String = cesta(n)
+
+    /** `F_FULLFSYNC` (zápis až na médium); kde ho souborový systém neumí (adresář), záložně `fsync`. */
+    private fun fsyncCesty(c: String) {
+        val fd = open(c, O_RDONLY)
+        if (fd < 0) throw ChybaSouboruException(errno, ChybaSouboruException.POSIX, errno in PRISTUP)
+        try {
+            if (fcntl(fd, F_FULLFSYNC) != 0 && fsync(fd) != 0) {
+                throw ChybaSouboruException(errno, ChybaSouboruException.POSIX, false)
+            }
+        } finally {
+            close(fd)
+        }
+    }
+
+    private inline fun sChybou(blok: (kotlinx.cinterop.CPointer<ObjCObjectVar<NSError?>>) -> Boolean) = memScoped {
+        val e = alloc<ObjCObjectVar<NSError?>>()
+        if (!blok(e.ptr)) throw e.value.naChybuSouboru()
+    }
+
+    private companion object {
+        const val ENOTDIR = 20
+        val PRISTUP = setOf(ChybaSouboruException.EPERM, ChybaSouboruException.EACCES)
+    }
+}
+
+/**
+ * Čtení jen pro čtení přímo přes C API SQLite (cinterop SQLiteru): `SQLITE_OPEN_READONLY`, bez
+ * správy schématu a pragmat (SQLiter by při otevření nastavoval `journal_mode`). Chyby =
+ * [SqliteKodException] s rozšířeným kódem.
+ */
+internal class CteciSpojeniIos(cesta: String) : CteciSpojeni {
+    private val db: CPointer<sqlite3>
+
+    init {
+        db = memScoped {
+            val pp = alloc<CPointerVar<sqlite3>>()
+            val rc = sqlite3_open_v2(cesta, pp.ptr, SQLITE_OPEN_READONLY, null)
+            val d = pp.value
+            if (rc != SQLITE_OK || d == null) {
+                val kod = if (d != null) sqlite3_extended_errcode(d) else rc
+                sqlite3_close_v2(d)
+                throw SqliteKodException(kod)
+            }
+            d
+        }
+    }
+
+    override fun dotaz(sql: String): List<List<String?>> = memScoped {
+        val st = alloc<CPointerVar<sqlite3_stmt>>()
+        if (sqlite3_prepare_v2(db, sql.cstr.ptr, -1, st.ptr, null) != SQLITE_OK) throw SqliteKodException(sqlite3_extended_errcode(db))
+        val s = st.value
+        try {
+            val radky = mutableListOf<List<String?>>()
+            while (true) {
+                val rc = sqlite3_step(s)
+                if (rc != SQLITE_ROW) {
+                    if (rc != co.touchlab.sqliter.sqlite3.SQLITE_DONE) throw SqliteKodException(sqlite3_extended_errcode(db))
+                    break
+                }
+                radky += (0 until sqlite3_column_count(s)).map { i ->
+                    if (sqlite3_column_type(s, i) == SQLITE_NULL) null else sqlite3_column_text(s, i)?.reinterpret<ByteVar>()?.toKString()
+                }
+            }
+            radky
+        } finally {
+            sqlite3_finalize(s)
+        }
+    }
+
+    override fun close() {
+        sqlite3_close_v2(db)
+    }
+}

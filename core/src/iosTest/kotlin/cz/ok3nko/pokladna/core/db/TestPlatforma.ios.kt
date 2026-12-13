@@ -28,6 +28,11 @@ internal actual fun testovaciPlatforma(): TestPlatforma = object : TestPlatforma
 
     override fun tovarna(adresar: String): DriverFactory = IosDriverFactory(adresar)
 
+    override fun uloziste(adresar: String, upravy: (UpravySouboruDb) -> UpravySouboruDb) =
+        ulozisteDbVAdresari(adresar, upravy(UpravySouboruIos(adresar)))
+
+    override fun jeSoubor(cesta: String) = atributy(cesta)?.get(platform.Foundation.NSFileType) == platform.Foundation.NSFileTypeRegular
+
     override fun existuje(cesta: String) = fm.fileExistsAtPath(cesta)
 
     override fun cti(cesta: String): ByteArray {

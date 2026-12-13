@@ -1,0 +1,103 @@
+package cz.ok3nko.pokladna.core.db
+
+/** Stav adresáře DB (krok 1b). Symbolický odkaz = [Necitelny] (bz N-c). */
+internal sealed interface StavAdresare {
+    data object Citelny : StavAdresare
+    data object Neexistuje : StavAdresare
+    data class Necitelny(val kod: Int, val domena: String, val pristup: Boolean) : StavAdresare
+}
+
+/**
+ * Zápis souborů v adresáři DB (docs/22 kap. 6.2) – jediné úzké, typované rozhraní; [SouboryDb]
+ * zůstává jen pro čtení. **Nic se nemaže** kromě [NazevSouboru.Smazatelny] a **nic se nepřepisuje**:
+ * [presun] cíl nikdy nepřepíše (Android/JVM `Files.move` bez `REPLACE_EXISTING` i `ATOMIC_MOVE`,
+ * iOS `moveItemAtPath`); jediná výjimka je [nahradPriznak] (přechod `ZJISTENO → ODKLADANI`).
+ * Chyby = [ChybaSouboruException]. Implementace jsou jediné soubory produkčního `core`, kde smí být
+ * mazání a přepis (statická kontrola Z12 v `tools/ci/kontrola-sql.pl`).
+ */
+internal interface UpravySouboruDb {
+    fun stavAdresare(): StavAdresare
+
+    /** Založí adresář DB (iOS s ochranou `CompleteUntilFirstUserAuthentication`, bz S6). */
+    fun zalozAdresar()
+
+    /** Názvy souborů v adresáři (jen názvy, pro [SouborDb.odlozeneZVypisu]). */
+    fun vypis(): List<String>
+
+    /** lstat: `false` jen při ENOENT; symbolický odkaz → výjimka (bz N-c). */
+    fun existuje(n: NazevSouboru): Boolean
+
+    /** Obsah příznaku, nejvýš [MAX_CTENI] B (delší = neplatný); `null` = příznak neexistuje. */
+    fun ctiPriznak(n: NazevSouboru.Smazatelny.Priznak): ByteArray?
+
+    /**
+     * Založí [n] s `CREATE_NEW` (existuje-li → výjimka), zapíše [obsah] a provede fsync.
+     * iOS výslovně s třídou ochrany `CompleteUntilFirstUserAuthentication` (bz S6).
+     */
+    fun zapisNovy(n: NazevSouboru.Smazatelny, obsah: ByteArray)
+
+    /** Atomicky přejmenuje `.tmp` na příznak **s přepsáním** – jen pro přechod `ZJISTENO → ODKLADANI` (kap. 6.3). */
+    fun nahradPriznak(tmp: NazevSouboru.Smazatelny.PriznakTmp, cil: NazevSouboru.Smazatelny.Priznak)
+
+    /** Smaže jen typově smazatelný soubor; neexistující = nic. */
+    fun smaz(n: NazevSouboru.Smazatelny)
+
+    /** Přesun **bez přepsání**: `false` = zdroj neexistuje; cíl existuje → výjimka. */
+    fun presun(z: NazevSouboru, na: NazevSouboru): Boolean
+
+    fun fsyncSouboru(n: NazevSouboru)
+
+    fun fsyncAdresare()
+
+    /** Volné místo pro aplikaci v bajtech (bz N-g). */
+    fun volneMisto(): Long
+
+    /** Absolutní cesta jen pro `VACUUM INTO ?` (nikdy do logu ani výsledku). */
+    fun cestaProSqlite(n: NazevSouboru.Smazatelny.SnimekTmp): String
+
+    companion object {
+        const val MAX_CTENI = 257
+    }
+}
+
+/**
+ * Spojení jen pro čtení **bez správy schématu a bez zápisu** (docs/22 kap. 2.1): Android
+ * `OPEN_READONLY | NO_LOCALIZED_COLLATORS` s prázdným `DatabaseErrorHandler`, iOS `sqlite3_open_v2`
+ * s `SQLITE_OPEN_READONLY`, JVM xerial `open_mode` = READONLY. Chyby nesou kód SQLite ([sqliteKod]).
+ */
+internal interface CteciSpojeni : AutoCloseable {
+    /** Řádky dotazu jako řetězce (NULL = `null`). */
+    fun dotaz(sql: String): List<List<String?>>
+}
+
+/** Ze `db_info` jen to, co potřebuje ověření snímku (docs/22 kap. 7). `toString` bez instalace. */
+internal class DbInfoCteni(val prostredi: String, val rezim: String, val instalace: String) {
+    override fun toString(): String = "DbInfoCteni($prostredi, $rezim)"
+}
+
+/** Čtení DB přes [CteciSpojeni] (kontrola po příznaku, ověření existujícího snímku). */
+internal class CteciDb(private val s: CteciSpojeni) : AutoCloseable {
+    fun userVersion(): Long = s.dotaz("PRAGMA user_version").single().single()!!.toLong()
+
+    fun dbInfo(): DbInfoCteni? {
+        val tabulka = s.dotaz("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'db_info'")
+        if (tabulka.single().single() == "0") return null
+        return s.dotaz("SELECT prostredi, rezim, instalace FROM db_info WHERE id = 1").singleOrNull()
+            ?.let { DbInfoCteni(it[0]!!, it[1]!!, it[2]!!) }
+    }
+
+    fun otiskObsahu(): String = otiskObsahu { sql -> s.dotaz(sql).single().joinToString("/") { it ?: "-" } }
+
+    /** `PRAGMA integrity_check` = jediný řádek `ok` ([Q1 A]; úplnější než `quick_check`). */
+    fun integrityCheck(): Boolean = s.dotaz("PRAGMA integrity_check(10)").map { it.firstOrNull() } == listOf("ok")
+
+    override fun close() = s.close()
+}
+
+/**
+ * Otisk obsahu pro ověření snímku (docs/22 kap. 7, [D]): `max(rowid)` a `count(*)` tabulek
+ * `trzba`, `pokus_odeslani`, `udalost`, `cislo_dokladu`. [dotaz] vrátí jeden řádek jako řetězec.
+ */
+internal fun otiskObsahu(dotaz: (String) -> String): String =
+    listOf("trzba", "pokus_odeslani", "udalost", "cislo_dokladu")
+        .joinToString(";") { t -> "$t=" + dotaz("SELECT max(rowid), count(*) FROM $t") }

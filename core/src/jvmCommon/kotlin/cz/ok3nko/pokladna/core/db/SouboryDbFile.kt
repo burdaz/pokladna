@@ -2,6 +2,7 @@ package cz.ok3nko.pokladna.core.db
 
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.nio.file.AccessDeniedException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
@@ -19,19 +20,22 @@ internal class SouboryDbFile(private val adresar: File) : SouboryDb {
     override fun velikost(nazev: String): Long? = souborovaOperace { lstat(cesta(nazev))?.size() }
 
     override fun ctiZacatek(nazev: String, n: Int): ByteArray = souborovaOperace {
-        Files.newInputStream(cesta(nazev), LinkOption.NOFOLLOW_LINKS).use { vstup ->
-            val b = ByteArray(n)
-            var precteno = 0
-            while (precteno < n) {
-                val r = vstup.read(b, precteno, n - precteno)
-                if (r < 0) break
-                precteno += r
-            }
-            b.copyOf(precteno)
-        }
+        Files.newInputStream(cesta(nazev), LinkOption.NOFOLLOW_LINKS).use { ctiNejvys(it, n) }
     }
 
     private fun cesta(nazev: String): Path = File(adresar, nazev).toPath()
+}
+
+/** Nejvýš [n] bajtů ze začátku proudu (`readNBytes` je na Androidu až od API 33). */
+internal fun ctiNejvys(vstup: InputStream, n: Int): ByteArray {
+    val b = ByteArray(n)
+    var precteno = 0
+    while (precteno < n) {
+        val r = vstup.read(b, precteno, n - precteno)
+        if (r < 0) break
+        precteno += r
+    }
+    return b.copyOf(precteno)
 }
 
 /** Atributy bez následování odkazu; `null` = neexistuje (ENOENT); odkaz = výjimka. */

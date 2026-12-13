@@ -14,7 +14,11 @@ internal interface TestPlatforma {
     val frameworkoveTabulky: Set<String> get() = emptySet()
     fun novyAdresar(): String
     fun tovarna(adresar: String): DriverFactory
+
+    /** Úložiště nad [adresar]; [upravy] obalí platformní zápis souborů (poruchy, počítání). */
+    fun uloziste(adresar: String, upravy: (UpravySouboruDb) -> UpravySouboruDb = { it }): cz.ok3nko.pokladna.core.UlozisteDb
     fun existuje(cesta: String): Boolean
+    fun jeSoubor(cesta: String): Boolean
     fun cti(cesta: String): ByteArray
     fun zapis(cesta: String, data: ByteArray)
     fun vypis(adresar: String): Set<String>

@@ -23,6 +23,9 @@ internal actual fun testovaciPlatforma(): TestPlatforma = object : TestPlatforma
     }
 
     override fun tovarna(adresar: String): DriverFactory = AndroidDriverFactory(context, File(adresar))
+    override fun uloziste(adresar: String, upravy: (UpravySouboruDb) -> UpravySouboruDb) =
+        ulozisteDbVAdresari(context, File(adresar), upravy(UpravySouboruFile(File(adresar), ::fsyncAdresareAndroid)))
+    override fun jeSoubor(cesta: String) = File(cesta).isFile
     override fun existuje(cesta: String) = File(cesta).exists()
     override fun cti(cesta: String): ByteArray = File(cesta).readBytes()
     override fun zapis(cesta: String, data: ByteArray) = File(cesta).writeBytes(data)

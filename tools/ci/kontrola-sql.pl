@@ -1,5 +1,6 @@
 #!/usr/bin/env perl
-# Kontrola SQL v produkčních zdrojích (docs/16 kap. 4.2; návrh PR 2 kap. 9, Z1–Z11).
+# Kontrola SQL v produkčních zdrojích (docs/16 kap. 4.2; návrh PR 2 kap. 9, Z1–Z11) a souborů DB (Z12,
+# docs/22 kap. 6.2: žádné mazání ani přepis souborů mimo implementace UpravySouboruDb).
 # Použití: perl tools/ci/kontrola-sql.pl <soubory…>
 #          perl tools/ci/kontrola-sql.pl --stdin0 < seznam   (názvy oddělené NUL, volá kontrola-sql.sh)
 # Exit: 0 = v pořádku, 1 = porušení, 2 = chyba (nečitelný soubor, prázdný seznam, chybný seznam výjimek).
@@ -58,6 +59,10 @@ my @ZAKAZY = (
     # Z11: přestavba a mazání objektů schématu (S3, bezpecak S-1); ADD COLUMN povolený
     { id => 'Z11', re => qr/\bDROP\s+(?:TABLE|TRIGGER|INDEX)\b|\bALTER\s+TABLE\b[^;]*?\b(?:RENAME|DROP)\b/i,
       povoleno => sub { my ($f) = @_; $f =~ /\.sqm$/ && $drop_povoleno{$f} } },
+    # Z12: mazání a přepis souborů (bz pož. 2, docs/22 kap. 6.2) jen v implementacích UpravySouboruDb
+    #      (smaz, zápis příznaku); jen .kt (SQL DELETE v .sq řeší triggery)
+    { id => 'Z12', re => qr/\bdelete\w*\s*\(|\bREPLACE_EXISTING\b|\bATOMIC_MOVE\b|\bremoveItemAt(?:Path|URL)\b|\breplaceItemAt\w*|\brenameTo\s*\(|\b(?:rename|renameat|unlink|unlinkat|rmdir)\s*\(|\bplatform\.posix\.(?:rename\w*|unlink\w*|remove|rmdir|\*)|\bOs\.(?:remove|unlink|rename|rmdir)\b/,
+      povoleno => sub { my ($f) = @_; $f !~ /\.kt$/ || zaklad($f) =~ /^UpravySouboru\w*\.kt$/ } },
 );
 
 # Komentáře v .kt pryč (nahradit mezerou, konce řádků zachovat kvůli číslům řádků), řetězce zachovat.
