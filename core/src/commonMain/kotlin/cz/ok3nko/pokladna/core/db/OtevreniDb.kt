@@ -9,6 +9,7 @@ import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.Zalozeni
 import cz.ok3nko.pokladna.core.log.Tagy
 import cz.ok3nko.pokladna.core.model.TypUdalosti
+import cz.ok3nko.pokladna.core.platform.BezpecnyTrezor
 import cz.ok3nko.pokladna.core.platform.ERR_SEC_INTERACTION_NOT_ALLOWED
 import cz.ok3nko.pokladna.core.platform.Trezor
 import kotlinx.coroutines.CoroutineScope
@@ -98,7 +99,11 @@ internal class OtevreniDb(
     private val s = SouborDb(p.prostredi)
     private val odkladani = Odkladani(u.upravy, s, p.hodiny::ted)
     private val log = p.logger?.withTag(Tagy.DB)
+    private val trezor = BezpecnyTrezor(p.trezor, log)
     private var nepotvrzenePoskozeni = false
+
+    /** Značka z kroku 1a (výjimka trezoru = `Nedostupny(KOD_VYJIMKA_TREZORU)`, docs/24 nález 14); krok 7 ji použije. */
+    private var znacka: Trezor<String> = Trezor.Chybi
 
     /** Příznak `ZJISTENO` načtený v kroku 2a a dosud nesmazaný (kontrola neproběhla nebo se nepotvrdila, op nový 1). */
     private var cekaPriznak = false
@@ -124,8 +129,10 @@ internal class OtevreniDb(
     }
 
     private fun kroky(): OtevreniVysledek {
-        // 1a dostupnost: Keychain AfterFirstUnlock (N-1); nic se nezakládá ani nepřejmenovává
-        val znacka = p.trezor.znackaInstalace(p.prostredi)
+        // 1a dostupnost: Keychain AfterFirstUnlock (N-1); nic se nezakládá ani nepřejmenovává.
+        // Výjimka z trezoru = Nedostupny(KOD_VYJIMKA_TREZORU), ne NeocekavanaChyba (docs/24 nález 14)
+        val znacka = trezor.znackaInstalace(p.prostredi)
+        this.znacka = znacka
         if (znacka is Trezor.Nedostupny &&
             znacka.kod == ERR_SEC_INTERACTION_NOT_ALLOWED
         ) {
