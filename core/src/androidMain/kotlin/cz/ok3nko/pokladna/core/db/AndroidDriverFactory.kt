@@ -17,19 +17,24 @@ import java.io.File
  *   s výchozím `journal_mode` (TRUNCATE), tím DB přepne z WAL a v `onConfigure` zpět – dva zápisy
  *   hlavičky při každém otevření, i u poškozené nebo novější DB (zjištěno při S7 na API 31 a 35).
  * - `onConfigure`: FK a WAL (konfigurace frameworku pro všechna spojení), hned potom
- *   `synchronous=FULL` a `recursive_triggers=ON` na primárním spojení (B4 – `onCreate`/`onUpgrade`
- *   běží před `onOpen`); záporná `user_version` → [PoskozenaDbException]; háček
- *   [SpravaSchematu.predMigraci] mimo transakci jen pro `0 < z < na` (O2).
+ *   `synchronous=FULL` a `recursive_triggers=ON` přes `execPerConnectionSQL` (všechna spojení i po
+ *   přenastavení, docs/22 kap. 10; B4 – `onCreate`/`onUpgrade` běží před `onOpen`); záporná
+ *   `user_version` → [PoskozenaDbException]; novější → [SpravaSchematu.novejsi]; identita
+ *   ([SpravaSchematu.overIdentitu]) pro `z ≥ 1`; háček [SpravaSchematu.predMigraci] mimo transakci
+ *   jen pro `0 < z < na` (O2).
  * - `onCreate`: nejdřív [overPrazdneSchema], pak založení (helper ho volá v `BEGIN EXCLUSIVE`).
  * - `onOpen`: pragmy znovu.
- * - `onCorruption`: **nikdy nemazat** (D5; výchozí implementace maže `.db`, `-wal` i `-shm`).
+ * - `onCorruption`: **nikdy nemazat** (D5; výchozí implementace maže `.db`, `-wal` i `-shm`), jen háček
+ *   `priPoskozeni` (docs/22 kap. 6.4).
  * - Po selhání otevření helper za 500 ms zkusí otevřít znovu, callbacky tedy můžou proběhnout 2× (O5).
  *
- * **Zbytkové riziko (`android_metadata`):** framework při otevření zapisovatelného spojení založí
- * tabulku `android_metadata` (chybí-li) a při **změně jazyka systému** do ní zapíše nové locale
- * a provede `REINDEX LOCALIZED` (v transakci). androidx helper `NO_LOCALIZED_COLLATORS` nastavit
- * neumožňuje. U zdravé DB je to neškodné; DB s poškozením, které předkontrola (hlavička,
- * `user_version`) neodhalí, ale tak může dostat zápis ještě před `quick_check` (PR 2b).
+ * **Přijaté riziko [Q3 A] (`android_metadata`):** framework při otevření zapisovatelného spojení
+ * (`SQLiteConnection.open` → `setLocaleFromConfiguration`, ještě před `onConfigure`) založí tabulku
+ * `android_metadata` (chybí-li) a při **změně jazyka systému** do ní zapíše nové locale a provede
+ * `REINDEX LOCALIZED` (v transakci) – i do souboru, který pak odmítneme. androidx helper
+ * `NO_LOCALIZED_COLLATORS` nastavit neumožňuje. U zdravé DB neškodné (ověřuje `AndroidLocaleTest`);
+ * DB s poškozením, které předkontrola neodhalí, tak může dostat zápis před `quick_check`.
+ * Čtení jen pro čtení (`CteciSpojeniAndroid`) locale nezapisuje.
  *
  * `AndroidSqliteDriver(db)` v callbacku je jen obal a nezavírá se (zavřel by `db` helperu).
  * DB se helperem skutečně otevře až při prvním přístupu k driveru.
@@ -39,14 +44,17 @@ import java.io.File
 internal class AndroidDriverFactory(private val context: Context, private val adresar: File) : DriverFactory {
     override val soubory: SouboryDb = SouboryDbFile(adresar)
 
-    override fun otevri(soubor: SouborDb, sprava: SpravaSchematu): SqlDriver {
+    override fun otevri(soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit): SqlDriver {
         val cb = object : SupportSQLiteOpenHelper.Callback(sprava.verze.toInt()) {
             override fun onConfigure(db: SupportSQLiteDatabase) {
                 db.setForeignKeyConstraintsEnabled(true)
                 db.enableWriteAheadLogging()
-                nastavPragmy(db)
+                nastavPragmy(db, vsechnaSpojeni = true)
                 val z = db.version.toLong()
                 if (z < 0L) throw PoskozenaDbException(DuvodPoskozeni.ZAPORNA_VERZE)
+                // novější verze výslovně před identitou (helper by onDowngrade volal až po onConfigure, op N1 2. kola)
+                if (z > sprava.verze) sprava.novejsi(z, sprava.verze)
+                if (z >= 1L) sprava.overIdentitu(AndroidSqliteDriver(db)) // před snímkem a migrací (docs/22 kap. 3.3)
                 if (z in 1 until sprava.verze) sprava.predMigraci(AndroidSqliteDriver(db), z, sprava.verze)
             }
 
@@ -62,10 +70,12 @@ internal class AndroidDriverFactory(private val context: Context, private val ad
             override fun onDowngrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) =
                 sprava.novejsi(oldVersion.toLong(), newVersion.toLong())
 
-            override fun onOpen(db: SupportSQLiteDatabase) = nastavPragmy(db)
+            override fun onOpen(db: SupportSQLiteDatabase) = nastavPragmy(db, vsechnaSpojeni = false)
 
             override fun onCorruption(db: SupportSQLiteDatabase) {
-                // NIKDY nemazat (D5, docs/16 3.5 krok 2); příznak a zavření přijdou s PR 2b
+                // NIKDY nemazat ani nezavírat (D5): jen háček – při otevírání nastaví příznak v BranaDb,
+                // za běhu zapíše příznak ZJISTENO a zavře instanci ve scope registru (docs/22 kap. 6.4)
+                priPoskozeni()
             }
         }
         val cfg = SupportSQLiteOpenHelper.Configuration.builder(context)
@@ -75,12 +85,30 @@ internal class AndroidDriverFactory(private val context: Context, private val ad
             .build()
         val helper = FrameworkSQLiteOpenHelperFactory().create(cfg)
         helper.setWriteAheadLoggingEnabled(true) // otevřít rovnou ve WAL, bez přepínání žurnálu
-        return AndroidSqliteDriver(helper)
+        return AndroidDriverSHelperem(helper)
     }
 
-    private fun nastavPragmy(db: SupportSQLiteDatabase) {
-        db.execSQL("PRAGMA synchronous=FULL")
-        db.execSQL("PRAGMA recursive_triggers=ON")
+    /**
+     * D2 = B1 (docs/22 kap. 10): `execPerConnectionSQL` provede příkaz na všech existujících spojeních
+     * a uloží ho pro všechna budoucí – i po přenastavení spojení frameworkem (`reconfigure` vrací
+     * `synchronous` na výchozí NORMAL). Každé volání příkaz přidá, proto nejvýš 1× za život instance.
+     * `setForeignKeyConstraintsEnabled(true)` při driftu nepomůže (konfigurace už `true` má).
+     */
+    override fun obnovPragmy(driver: SqlDriver) {
+        val db = (driver as AndroidDriverSHelperem).helper.writableDatabase
+        for (sql in listOf("PRAGMA foreign_keys=ON", "PRAGMA synchronous=FULL", "PRAGMA recursive_triggers=ON")) {
+            db.execPerConnectionSQL(sql, null)
+        }
+    }
+
+    // onConfigure: na všech spojeních (execPerConnectionSQL), onOpen: ještě na primárním (S7, API 31 a 35)
+    private fun nastavPragmy(db: SupportSQLiteDatabase, vsechnaSpojeni: Boolean) {
+        for (sql in listOf("PRAGMA synchronous=FULL", "PRAGMA recursive_triggers=ON")) {
+            if (vsechnaSpojeni) db.execPerConnectionSQL(sql, null) else db.execSQL(sql)
+        }
     }
 }
+
+/** Driver nad helperem; helper je potřeba pro [AndroidDriverFactory.obnovPragmy]. */
+internal class AndroidDriverSHelperem(val helper: SupportSQLiteOpenHelper) : SqlDriver by AndroidSqliteDriver(helper)
 

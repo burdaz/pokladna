@@ -18,12 +18,19 @@ internal class JvmDriverFactory(
 ) : DriverFactory {
     override val soubory: SouboryDb = SouboryDbFile(adresar)
 
-    override fun otevri(soubor: SouborDb, sprava: SpravaSchematu): SqlDriver =
+    override fun otevri(soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit): SqlDriver =
         vytvorDriver("jdbc:sqlite:" + File(adresar, soubor.nazev).absolutePath, Properties().apply { putAll(pragmy) })
             .zavritPriChybe { d ->
                 SpravaVerze.proved(d, sprava)
                 d
             }
+
+    /** Spojení vznikají z [Properties]; pragmy se provedou na aktuálním spojení vlákna (D2 = B1). */
+    override fun obnovPragmy(driver: SqlDriver) {
+        for (sql in listOf("PRAGMA foreign_keys = ON", "PRAGMA recursive_triggers = ON", "PRAGMA synchronous = FULL")) {
+            driver.execute(null, sql, 0)
+        }
+    }
 
     companion object {
         val VYCHOZI: Map<String, String> = mapOf(

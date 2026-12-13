@@ -81,7 +81,10 @@ internal class UpravySouboruFile(
 
     override fun fsyncAdresare() = souborovaOperace { fsyncAdresare(adresar) }
 
-    override fun volneMisto(): Long = souborovaOperace { Files.getFileStore(adresar.toPath()).usableSpace }
+    // File.usableSpace (statvfs): Android zakazuje Files.getFileStore (SecurityException); 0 = chyba → málo místa
+    override fun volneMisto(): Long = adresar.usableSpace
+
+    override fun ochranSnimek(n: NazevSouboru.Smazatelny.SnimekTmp) = Unit // Android: úložiště aplikace, bez tříd ochrany
 
     override fun cestaProSqlite(n: NazevSouboru.Smazatelny.SnimekTmp): String = File(adresar, n.nazev).absolutePath
 

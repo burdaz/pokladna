@@ -153,6 +153,10 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
         (a[NSFileSystemFreeSize] as NSNumber).longLongValue
     }
 
+    override fun ochranSnimek(n: NazevSouboru.Smazatelny.SnimekTmp) = sChybou { e ->
+        fm.setAttributes(mapOf<Any?, Any?>(NSFileProtectionKey to NSFileProtectionCompleteUntilFirstUserAuthentication), ofItemAtPath = cesta(n), error = e)
+    }
+
     override fun cestaProSqlite(n: NazevSouboru.Smazatelny.SnimekTmp): String = cesta(n)
 
     /** `F_FULLFSYNC` (zápis až na médium); kde ho souborový systém neumí (adresář), záložně `fsync`. */

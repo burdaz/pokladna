@@ -11,7 +11,8 @@ import kotlin.test.assertTrue
 
 /**
  * Poškozená DB se nikdy nemaže ani nepřejmenovává (D5, docs/16 3.5 krok 2; testy 15–17).
- * Odložení a příznak přijdou s PR 2b; tady se ověřuje jen, že soubory zůstanou.
+ * Tady přímé `otevriDb` (bez odložení): soubory zůstanou beze změny. Odložení a příznak ověřují
+ * `OdkladaniTest`, `PoskozeniOtevreniTest` a `PriznakKontrolaTest`.
  */
 class PoskozenaDbTest {
     private val p = parametry()

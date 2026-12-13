@@ -22,7 +22,14 @@ import kotlinx.cinterop.ExperimentalForeignApi
 internal class IosDriverFactory(private val adresar: String) : DriverFactory {
     override val soubory: SouboryDb = SouboryDbIos(adresar)
 
-    override fun otevri(soubor: SouborDb, sprava: SpravaSchematu): SqlDriver = NativeSqliteDriver(
+    /** Pragmy mimo transakci = zapisovací spojení SQLiteru (D2 = B1, docs/22 kap. 10). */
+    override fun obnovPragmy(driver: SqlDriver) {
+        for (sql in listOf("PRAGMA foreign_keys = ON", "PRAGMA recursive_triggers = ON", "PRAGMA synchronous = FULL")) {
+            driver.execute(null, sql, 0)
+        }
+    }
+
+    override fun otevri(soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit): SqlDriver = NativeSqliteDriver(
         DatabaseConfiguration(
             name = soubor.nazev,
             version = NO_VERSION_CHECK,

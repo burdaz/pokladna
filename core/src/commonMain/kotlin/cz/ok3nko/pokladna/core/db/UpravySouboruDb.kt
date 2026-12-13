@@ -52,6 +52,13 @@ internal interface UpravySouboruDb {
     /** Volné místo pro aplikaci v bajtech (bz N-g). */
     fun volneMisto(): Long
 
+    /**
+     * Snímek `.tmp` po `VACUUM INTO` (soubor zakládá SQLite; iOS systémová SQLite odmítá i prázdný
+     * existující cíl): iOS nastaví třídu ochrany `CompleteUntilFirstUserAuthentication` (bz S6),
+     * jinde nic.
+     */
+    fun ochranSnimek(n: NazevSouboru.Smazatelny.SnimekTmp)
+
     /** Absolutní cesta jen pro `VACUUM INTO ?` (nikdy do logu ani výsledku). */
     fun cestaProSqlite(n: NazevSouboru.Smazatelny.SnimekTmp): String
 
