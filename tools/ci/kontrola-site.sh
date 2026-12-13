@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Kontrola síťových pojistek (docs/20 kap. 8; bezpecak N1b, B4, B14). Blokující krok CI.
 # Síť smí jít jen přes modul `eet` (EetOdesilac); `shared` a `core` Ktor nepoužívají.
-#   S1  `shared/`, `core/` (build soubory i zdroje, vč. testů): žádné `io.ktor`, `libs.ktor…`,
+#   S1  `shared/`, `core/`, `androidApp/` (build soubory i zdroje, vč. testů): žádné `io.ktor`, `libs.ktor…`,
 #       `libs.bundles.ktor…`, `ktor-client…` (závislost ani import / plně kvalifikované jméno)
+#   S1b `shared/`, `core/`, `androidApp/`, `iosApp/`: žádná síť přes API platformy (`java.net.`, `javax.net.`,
+#       `okhttp3`, `NSURLSession`, `NSURLConnection`, `URLSession`)
 #   S2  kdekoli mimo dokumentaci: žádný `ktor-client-logging` (katalog, build, verification-metadata,
 #       přístupový objekt `libs.ktor.client.logging`, import `io.ktor.client.plugins.logging`)
 #   S3  produkční zdroje (`src/**` kromě `src/*Test`, `src/test`; i `src/debug`, `src/release`) a `iosApp`
@@ -28,6 +30,7 @@ fi
 cd "$top" || exit 2
 
 S1_VZOR='io\.ktor|libs\.(bundles\.)?ktor|ktor-client'
+S1B_VZOR='java\.net\.|javax\.net\.|okhttp3|NSURLSession|NSURLConnection|URLSession'
 S2_VZOR='ktor-client-logging|ktor\.client\.logging|client\.plugins\.logging'
 S3_VZOR='addInterceptor|addNetworkInterceptor|[iI]nterceptors\(\)|CLEARTEXT|usesCleartextTraffic|cleartextTrafficPermitted|sslSocketFactory|hostnameVerifier|certificatePinner|X509TrustManager|credentialForTrust|URLCredential\(trust|debug-overrides|src=.user|overridePins|NSAppTransportSecurity'
 
@@ -57,6 +60,10 @@ pravidlo() {
 if [ "${1:-}" != "--samotest" ]; then
   pravidlo S1 "Ktor v shared (síť jen přes eet, docs/20 kap. 8)" "$S1_VZOR" shared/
   pravidlo S1 "Ktor v core (síť jen přes eet, docs/20 kap. 8)" "$S1_VZOR" core/
+  pravidlo S1 "Ktor v androidApp (síť jen přes eet, docs/20 kap. 8)" "$S1_VZOR" androidApp/
+  for m in shared core androidApp iosApp; do
+    pravidlo S1b "síť přes API platformy v $m (síť jen přes eet)" "$S1B_VZOR" "$m/"
+  done
   pravidlo S2 "ktor-client-logging (B4)" "$S2_VZOR" "${S2_CESTY[@]}"
   pravidlo S3 "interceptor, cleartext, vlastní TLS nebo výjimka ATS/NSC v produkčním kódu (B14)" "$S3_VZOR" "${S3_CESTY[@]}"
   # S4: plist jen jako XML (binární nebo UTF-16 plist by S3 neviděla)
@@ -129,6 +136,14 @@ pripad 1 "S1 libs.bundles.ktor v build core" core/build.gradle.kts 'dependencies
 pripad 1 "S1 souřadnice v build core"        core/build.gradle.kts 'dependencies { implementation("io.ktor:ktor-client-core:3.5.1") }'
 pripad 1 "S1 findLibrary v build shared"     shared/build.gradle.kts 'val k = libs.findLibrary("ktor-client-core")'
 pripad 0 "S1 Ktor v eet povolen"             eet/src/commonMain/kotlin/C.kt 'import io.ktor.client.HttpClient'
+pripad 1 "S1 libs.ktor v build androidApp"  androidApp/build.gradle.kts 'dependencies { implementation(libs.ktor.client.okhttp) }'
+pripad 1 "S1b java.net v shared/androidMain" shared/src/androidMain/kotlin/C.kt 'val c = java.net.URL(u).openConnection()'
+pripad 1 "S1b javax.net v core"            core/src/jvmMain/kotlin/C.kt 'import javax.net.ssl.HttpsURLConnection'
+pripad 1 "S1b okhttp3 v androidApp"        androidApp/src/main/kotlin/C.kt 'import okhttp3.OkHttpClient'
+pripad 1 "S1b okhttp v build androidApp"   androidApp/build.gradle.kts 'dependencies { implementation("com.squareup.okhttp3:okhttp:5.0.0") }'
+pripad 1 "S1b NSURLSession v shared/iosMain" shared/src/iosMain/kotlin/C.kt 'import platform.Foundation.NSURLSession'
+pripad 1 "S1b URLSession ve Swiftu"        iosApp/iosApp/A.swift 'let t = URLSession.shared.dataTask(with: u)'
+pripad 0 "S1b java.net v eet povolen"      eet/src/jvmMain/kotlin/C.kt 'import java.net.SocketTimeoutException'
 # S2
 pripad 1 "S2 katalog"                        gradle/libs.versions.toml 'ktor-client-logging = { module = "io.ktor:ktor-client-logging" }'
 pripad 1 "S2 přístupový objekt v eet"        eet/build.gradle.kts 'dependencies { implementation(libs.ktor.client.logging) }'
