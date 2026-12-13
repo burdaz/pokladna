@@ -1,6 +1,6 @@
 # 22 – Návrh: otevření DB (PR 2b `feat/core-otevreni`)
 
-**Verze 2.1, 13. 12. 2026 – NÁVRH** (v2 = review `oponent`, `bezpecak` a `kontrolor-eet` nad v1; v2.1 = 2. kolo oponenta, „schválit po drobných opravách“; čeká na rozhodnutí autora, otázky v kap. 14).
+**Verze 2.1, 13. 12. 2026 – SCHVÁLENO autorem 13. 12. 2026** (v2 = review `oponent`, `bezpecak` a `kontrolor-eet` nad v1; v2.1 = 2. kolo oponenta). Rozhodnutí autora: **Q1–Q10 vše varianta A** (kap. 14). Podle [Q4 A] tento PR 2b = kroky 1–6 a 8, D2 = B1, upozornění a zavírání; kap. 8 (klon a restart řady) je **PR 2c**. iOS bundle ID `.debug` řeší řídicí session samostatně (kap. 17).
 
 Rozsah: `16` kap. 3.5 kroky 1–2 a 4–8 (krok 3 pragmy je hotový z PR 1, krok 9 = vrátit `Ok`). Dál body odložené z PR 1 a PR 2: mutex, `quick_check`, mapování výjimek, `android_metadata` a D2 = B1. Dál detekce klonu a restartu řady proti **fake** `ZarizeniTrezor` (`16` kap. 6.6.1; při [Q4 A] v navazujícím PR 2c) a obnova po pádu. Jen návrh: signatury a pseudokód, žádný produkční kód.
 
@@ -806,6 +806,8 @@ iOS ochranu dat simulátor neumí. Pokrývají ji fake a S-test na zařízení s
 ---
 
 ## 14. Otázky pro autora
+
+**Rozhodnuto autorem 13. 12. 2026 (dialog): Q1 A, Q2 A, Q3 A, Q4 A, Q5 A, Q6 A, Q7 A, Q8 A, Q9 A, Q10 A.** Níže původní znění otázek.
 
 **Q1 – Příznak poškození zapsaný za běhu: ověřit, nebo rovnou odložit?** `16` kap. 3.5 si odporuje: krok 2 bere příznak jako jisté poškození, krok 4 po něm chce kontrolu. Falešné odložení zastaví produkci včetně doslání tržeb.
 
