@@ -141,7 +141,7 @@ Změna šablon v `EetXml` musí projít `verify_template.py` (a `GoldenTest`, `S
 Soubor `gradle/verification-metadata.xml` (v repu) obsahuje sha256 všech závislostí a pluginů. Platí **lokálně i v CI, strict**: neznámý nebo změněný artefakt shodí build. Konfigurace: jen `sha256` (`verify-signatures=false`, bez PGP; pro kritické skupiny přehodnotit před 1.0), `verify-metadata=true`, `trusted-artifacts` jen `-sources`/`-javadoc` (kvůli IDE). Důvěra = stav artefaktu při prvním zápisu; pozdější změna obsahu stejné verze se odhalí. Verifikace nepokrývá, co jde mimo Gradle resolution: Konan LLVM/sysroot (download.jetbrains.com), JDK, Android SDK.
 
 **Kdy přegenerovat:**
-- nová nebo změněná závislost či plugin (`gradle/libs.versions.toml`, build skripty);
+- nová nebo změněná závislost či plugin (`gradle/libs.versions.toml`, build skripty), **i změna typu závislosti bez nové knihovny** (`api` → `implementation`, přesun mezi source sety): změní se rozlišení verzí v jiných modulech (příklad: Ktor v `eet` jako `implementation` → `core` resolvuje kotlinx-io 0.8.0 místo 0.9.0);
 - nová Gradle úloha v CI: přidat ji do polí `ULOHY_*` v `tools/verification-metadata.sh` (udržovat shodně s `ci.yml`), jednorázově lze předat jako argument (jen úlohy běžící i na Linuxu – argument jde do obou kroků; úlohy jen pro macOS/iOS patří do `ULOHY_IOS`);
 - rebase na `main`, kde se metadata změnila (viz níže);
 - Renovate PR s červeným CI (Renovate přegeneruje jen úlohou `dependencies` kořenového projektu na Linuxu s `--dependency-verification lenient`, a to jen když má hostovaná App povolené spouštění wrapperu; závislosti modulů, iOS a aapt2 proto obvykle chybí).
