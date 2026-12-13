@@ -87,6 +87,7 @@ internal class ZalozeniDb(
     }
 
     // mimo transakci, idempotentní (Android ho může volat 2×, O5): existující vyhovující snímek se použije znovu
+    // – i bez nového fsync adresáře, pokud ten v prvním pokusu selhal (tester 2, docs/22 kap. 13 R15)
     override fun predMigraci(driver: SqlDriver, z: Long, na: Long) {
         val s = snimkovac ?: throw MigraceException(z, na, IllegalStateException("Migrace bez snímku"))
         snimek = s.snimek(driver, z)

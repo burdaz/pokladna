@@ -108,7 +108,7 @@ class PokladnaCore internal constructor(/* zaznam registru, driver, db, zapis, b
     val zdravi: StateFlow<ZdraviDb>
     /** Trvalá (odvozená) i jednorázová upozornění; jednorázová drží do potvrd() z UI ([rev] všichni tři). */
     val upozorneni: StateFlow<List<UpozorneniPriOtevreni>>
-    fun potvrd(u: UpozorneniPriOtevreni)                        // trvalá (NedokoncenaQr, OdlozeneDb) potvrdit nejdou
+    fun potvrd(u: UpozorneniPriOtevreni)                        // trvalá (NedokoncenaQr, OdlozeneDb, PoskozeniNepotvrzeno(true)) potvrdit nejdou
     /** Zavře pro všechny držitele (kap. 5.3); idempotentní; instance je pak nepoužitelná. */
     suspend fun zavri()
     // 2c ([Q4 A]): val rozhodnutiZarizeni: StateFlow<RozhodnutiZarizeni?>; suspend fun potvrdPuvodniTelefon(r)
@@ -153,7 +153,9 @@ sealed interface UpozorneniPriOtevreni {
     // jednorázová, do potvrd()
     data class PrerusenePokusy(val pocet: Int) : UpozorneniPriOtevreni
     data class Migrace(val z: Long, val na: Long, val snimek: String) : UpozorneniPriOtevreni
-    data class PoskozeniNepotvrzeno(val opakovane: Boolean) : UpozorneniPriOtevreni  // [Q1 A]; opakovane = 2. do 30 dní
+    // [Q1 A]: opakovane = false jednorázové; true = TRVALÉ, odvozené při každém otevření z udalost:
+    // ≥ 2× POSKOZENI_NEPOTVRZENO za posledních 30 dní (čas v budoucnosti = v okně), zmizí samo, až zbude < 2
+    data class PoskozeniNepotvrzeno(val opakovane: Boolean) : UpozorneniPriOtevreni
     data class TrezorNedostupny(val kod: Int) : UpozorneniPriOtevreni               // 2c
     data object ZnackaNezapsana : UpozorneniPriOtevreni                             // 2c
 }
@@ -506,7 +508,7 @@ odloz(duvod):
 | `ODKLADANI` | – | dokončit odložení → `Poskozena` |
 | `ZJISTENO` | `.db` neexistuje | smazat příznak, standardní cesta (→ `Chybi` / založení) (`op` S6) |
 | `ZJISTENO` | `user_version` z hlavičky < verze kódu | odložit bez kontroly (`op` S6): kombinace poškození a aktualizace je vzácná a migrace nad podezřelou DB by byla zápis |
-| `ZJISTENO` | jinak, [Q1 A] | `otevriJenProCteni(.db)` → `integrity_check` **bez správy schématu a bez zápisu** (`bz` S4). `ok` → smazat příznak a pokračovat standardní cestou; po otevření `udalost(POSKOZENI_NEPOTVRZENO)` + upozornění `PoskozeniNepotvrzeno(opakovane)`. Druhé nepotvrzené poškození do 30 dní (`posledniTypu`) → `opakovane = true`: trvalé upozornění s nabídkou odložení (`bz`). Selže, CORRUPT nebo trvalá chyba `CteciDb` (kap. 2.1) → odložit. Jiná I/O → mapovat (kap. 4), příznak zůstane |
+| `ZJISTENO` | jinak, [Q1 A] | `otevriJenProCteni(.db)` → `integrity_check` **bez správy schématu a bez zápisu** (`bz` S4). `ok` → pokračovat standardní cestou; po otevření `udalost(POSKOZENI_NEPOTVRZENO)` a **až po jejím commitu** smazat příznak (`op` N2) + jednorázové upozornění `PoskozeniNepotvrzeno(false)`. ≥ 2 nepotvrzená poškození za posledních 30 dní (`pocetTypuOd`, čas v budoucnosti = v okně) → **trvalé** `PoskozeniNepotvrzeno(true)`, odvozené při každém otevření, nejde potvrdit a zmizí samo; nabídka odložení v UI je požadavek PR 5/7 (kap. 15). Selže, CORRUPT nebo trvalá chyba `CteciDb` (kap. 2.1) → odložit. Jiná I/O → mapovat (kap. 4), příznak zůstane |
 | `ZJISTENO` | [Q1 B] | odložit |
 
 ### 6.4 Poškození za běhu [R]
@@ -801,7 +803,8 @@ iOS ochranu dat simulátor neumí. Pokrývají ji fake a S-test na zařízení s
 | R11 | Disk: snímky a odložené soubory se nemažou | kontrola místa před snímkem, retence s první migrací, velikosti z měření |
 | R12 | `zavri()` čeká na dlouhý `quick_check` | zámek jen pro záznam (jedno prostředí), doba podle měření |
 | R13 | Checkpoint WAL při zavření poškozené DB | přijato (`op` S5), drivery to vypnout neumí |
-| R14 | Jednorázová upozornění (`Migrace`, `PrerusenePokusy`, `PoskozeniNepotvrzeno`) se ztratí, když proces skončí před potvrzením v UI | přijato (`op` N8 2. kola): události jsou trvale v `udalost` (audit) a historie je ukáže; trvalá upozornění (`NedokoncenaQr`, `OdlozeneDb`) se odvozují znovu |
+| R14 | Jednorázová upozornění (`Migrace`, `PrerusenePokusy`, `PoskozeniNepotvrzeno(false)`) se ztratí, když proces skončí před potvrzením v UI, **nebo když po commitu jejich události selže pozdější krok otevření** (např. výpis adresáře → `ChybaIo`; tester 4) | přijato (`op` N8 2. kola): události jsou trvale v `udalost` (audit) a historie je ukáže; trvalá upozornění (`NedokoncenaQr`, `OdlozeneDb`, `PoskozeniNepotvrzeno(true)`) se odvozují znovu |
+| R15 | Android helper po chybě callbacku zkusí otevření za 500 ms znovu (O5): jednorázová chyba v háčku snímku skončí při 2. pokusu migrací; po selhaném fsync adresáře 2. pokus použije přejmenovaný snímek bez nového fsync (tester 2) | přijato: data snímku jsou po fsync `.tmp` trvalá, nejistá je jen trvalost přejmenování; KDoc `AndroidDriverFactory`, `ZalozeniDb.predMigraci` |
 
 ---
 
@@ -894,6 +897,8 @@ iOS ochranu dat simulátor neumí. Pokrývají ji fake a S-test na zařízení s
 | PR 6/7 | notifikace 24 h se nezruší, dokud existují **nevyřešené** odložené DB (`16` kap. 5.9) | `ke` V1 |
 | fáze 4, PR 6/7 | stav „vyřešeno“ pro odložený soubor: po doslání jeho `CEKA`, nebo výslovným potvrzením s auditem (kap. 6.6); pak bez kritického varování a bez blokace notifikace | `op` S3 2. kola |
 | PR 5 | `BranaDb` počítá rozběhnuté operace **včetně čtení** (Flow dotazů) a `zavri()` na ně počká, nejen na zápisy | `op` N3 2. kola |
+| PR 5 | počítadlo operací v `BranaDb` kryje i dobu `hlasPoskozeni` (zápis příznaku `ZJISTENO` bez zámku × odložení pod zámkem) | `bz` 6 (review kódu 2b) |
+| PR 5/7 | u trvalého `PoskozeniNepotvrzeno(true)` nabídnout v UI odložení DB (výslovné rozhodnutí obsluhy, audit) | `ke` [Q1 A] (review kódu 2b) |
 | PR 7 / `shared` | trvalý kritický stav „evidence neběží“ při každém výsledku ≠ `Ok` v PRODUKCI, notifikace nezávislá na otevřené DB | `ke` S6 |
 | PR 7 | `dataExtractionRules` (`cloud-backup` i `device-transfer`, vše vyloučit); **brána: žádná produkční DB na zařízení před PR 7** | `bz` S6 |
 | PR 7 | iOS: ochrana `CompleteUntilFirstUserAuthentication` a `isExcludedFromBackup` pro celý adresář a všechny názvy z `NazevSouboru`; S-test třídy ochrany | `bz` S6, `op` N8 |

@@ -27,6 +27,10 @@ import java.io.File
  * - `onCorruption`: **nikdy nemazat** (D5; výchozí implementace maže `.db`, `-wal` i `-shm`), jen háček
  *   `priPoskozeni` (docs/22 kap. 6.4).
  * - Po selhání otevření helper za 500 ms zkusí otevřít znovu, callbacky tedy můžou proběhnout 2× (O5).
+ *   Přijaté důsledky (tester 2, docs/22 kap. 13 R15): jednorázová chyba v háčku snímku (např. fsync
+ *   adresáře) se při druhém pokusu nemusí opakovat a migrace proběhne; druhý pokus najde vyhovující
+ *   snímek (přejmenovaný, ale po selhaném fsync adresáře) a použije ho **bez nového fsync** – trvalost
+ *   přejmenování tak není zaručená, data snímku ano (fsync `.tmp` proběhl).
  *
  * **Přijaté riziko [Q3 A] (`android_metadata`):** framework při otevření zapisovatelného spojení
  * (`SQLiteConnection.open` → `setLocaleFromConfiguration`, ještě před `onConfigure`) založí tabulku
