@@ -236,11 +236,14 @@ for my $f (@soubory) {
         }
     }
     if ($f =~ /\.kt$/ && z14b_soubor($f)) {
+        # literály spojené „+“ nejdřív slít ("ATT" + "ACH …" = "ATTACH …", bz); řádky se pak mohou posunout
+        my $s = $t;
+        1 while $s =~ s/("(?:[^"\\\n]|\\.)*)"\s*\+\s*"/$1/;
         # literály po sobě (""" … """ i "…"), komentáře už jsou pryč
-        while ($t =~ /("""(?s:.*?)"""|"(?:[^"\\\n]|\\.)*")/g) {
+        while ($s =~ /("""(?s:.*?)"""|"(?:[^"\\\n]|\\.)*")/g) {
             my ($lit, $zac) = ($1, $-[0]);
             next unless $lit =~ $Z14B_ZAPIS || $lit =~ $Z14B_PRAGMA;
-            my $radek = 1 + (() = substr($t, 0, $zac) =~ /\n/g);
+            my $radek = 1 + (() = substr($s, 0, $zac) =~ /\n/g);
             (my $ukazka = $lit) =~ s/\s+/ /g;
             print "kontrola-sql: Z14b $f:$radek: $ukazka\n";
             $chyb++;

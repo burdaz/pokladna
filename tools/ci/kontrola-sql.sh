@@ -258,7 +258,12 @@ ocekavej 1 "Z14b UPDATE v JDBC"          "$(vzorekCesta core/src/jvmMain/kotlin/
 ocekavej 0 "Z14b povolené PRAGMA"        "$(vzorekCesta "$CZ" 'c.dotaz("PRAGMA user_version"); x("PRAGMA integrity_check(10)"); y("PRAGMA trusted_schema=OFF", "PRAGMA cell_size_check=ON", "PRAGMA mmap_size=0", "PRAGMA trusted_schema")')"
 ocekavej 0 "Z14b kód mimo literál"       "$(vzorekCesta "$CZ" 'val s = sql.replace(Regex("\\s+"), " ") // update, delete')"
 ocekavej 0 "Z14b jiný soubor"            "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/Jiny.kt 'val s = "UPDATE t SET a = 1"')"
-ocekavej 1 "Z14b load_extension"         "$(vzorekCesta "$CZ" 'c.dotaz("SELECT load_extension(x)")')"
+ocekavej 1 "Z14b ATTACH rozdělený +"     "$(vzorekCesta "$CZ" 'c.dotaz("ATT" + "ACH DATABASE x AS y")')"
+ocekavej 1 "Z14b VACUUM rozdělený přes řádky" "$(vzorekCesta core/src/jvmMain/kotlin/cz/ok3nko/pokladna/core/db/CteciSpojeniJdbc.kt 'st.execute("VAC" +
+    "UUM INTO x")')"
+ocekavej 1 "Z14b PRAGMA rozdělená +"     "$(vzorekCesta "$CZ" 'c.dotaz("PRAGMA writable_" + "schema=1")')"
+ocekavej 0 "Z14b spojení bez zákazu"     "$(vzorekCesta "$CZ" 'c.dotaz("SELECT a " + "FROM t LIMIT 2")')"
+ocekavej 1 "Z14b load_extension"        "$(vzorekCesta "$CZ" 'c.dotaz("SELECT load_extension(x)")')"
 ocekavej 1 "Z14b readfile"               "$(vzorekCesta "$CZ" 'c.dotaz("SELECT readfile(a) FROM t LIMIT 1")')"
 ocekavej 1 "Z14b sqlite_dbpage"          "$(vzorekCesta core/src/jvmMain/kotlin/cz/ok3nko/pokladna/core/db/CteciSpojeniJdbc.kt 'st.executeQuery("SELECT data FROM sqlite_dbpage")')"
 ocekavej 1 "Z14b writefile a fts3_tokenizer" "$(vzorekCesta core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/db/CteciSpojeniAndroid.kt 'q("SELECT writefile(a, b)"); q("SELECT fts3_tokenizer(x)")')"
