@@ -33,9 +33,17 @@ def priprav(t):
     wt = os.path.join(main, ".claude", "worktrees", "x")
     for d in (os.path.join(main, ".git"), wt, os.path.join(main, "tools", "claude", "hooks"),
               os.path.join(main, "tmp"), os.path.join(main, ".venv", "bin"),
-              os.path.join(main, "tools", "eet-verify"), os.path.join(t, "jiny"),
+              os.path.join(main, "tools", "eet-verify"), os.path.join(main, "tools", "git-hooks"), os.path.join(t, "jiny"),
               os.path.join(t, "linked", "tools", "claude", "hooks"), os.path.join(t, "venku")):
         os.makedirs(d, exist_ok=True)
+    with open(os.path.join(main, ".git", "HEAD"), "w") as f:
+        f.write("ref: refs/heads/main\n")
+    main2 = os.path.join(t, "main2")  # hlavní kopie na jiné větvi
+    os.makedirs(os.path.join(main2, ".git"), exist_ok=True)
+    os.makedirs(os.path.join(main2, "tools", "claude", "hooks"), exist_ok=True)
+    with open(os.path.join(main2, ".git", "HEAD"), "w") as f:
+        f.write("ref: refs/heads/feat/x\n")
+    shutil.copy(HOOK, os.path.join(main2, "tools", "claude", "hooks", "bash-guard.py"))
     with open(os.path.join(main, ".git", "config"), "w") as f:
         f.write('[remote "origin"]\n\turl = git@github.com:vlastnik/repo.git\n')
     os.makedirs(os.path.join(main, ".git", "worktrees", "venku"), exist_ok=True)
@@ -54,6 +62,11 @@ def priprav(t):
         "gradlew": "#!/bin/sh\necho gradle \"$@\"\n",
         "tools/claude/gradle.sh": "#!/bin/bash\n./gradlew \"$@\"\n",
         "tools/eet-verify/verify_template.py": "import sys\nprint(sys.argv)\n",
+        "tmp/redos.sh": "gi" + "t " * 70000 + "\n",
+        "tmp/redos2.sh": "gi" + "t " * 70000 + slovo + "\n",
+        "tools/git-hooks/pre-push": "#!/bin/sh\n# gi" + "t " + slovo + " -u origin\n",
+        "tools/claude/hooks/test-bash-guard.sh": "#!/bin/sh\necho test\n",
+        "tmp/nul.sh": "#!/bin/sh\n\0\ngi" + "t " + slovo + " origin feat/x\n",
     }
     for cesta, obsah in soubory.items():
         with open(os.path.join(main, cesta), "w") as f:
@@ -89,8 +102,17 @@ def vstup_pro(ktx, prikaz, main, wt, t):
         proj = cwd = main
     elif ktx == "SUB":
         cwd = os.path.join(main, "tools")
+    elif ktx == "HB":
+        hook = os.path.join(t, "main2", "tools", "claude", "hooks", "bash-guard.py")
+        proj = cwd = os.path.join(t, "main2")
+    elif ktx == "CASE":
+        proj = cwd = os.path.join(os.path.dirname(main), "MAIN")
+    elif ktx in ("MONS",):
+        agent = "a123"
     prikaz = prikaz.replace("{MAIN}", main)
     env = {"PATH": "/usr/bin:/bin", "HOME": os.path.expanduser("~"), "CLAUDE_PROJECT_DIR": proj}
+    if ktx == "NOPROJ":
+        del env["CLAUDE_PROJECT_DIR"]
     if ktx == "J":
         return prikaz.encode("utf-8"), env, hook, None
     d = {"session_id": "s", "transcript_path": "/dev/null", "cwd": cwd, "hook_event_name": "PreToolUse",
@@ -104,6 +126,12 @@ def vstup_pro(ktx, prikaz, main, wt, t):
         d["tool_input"] = {"description": "x"}
     if ktx == "T":
         d["tool_name"] = "Read"
+    if ktx in ("MON", "MONS", "MONWS"):
+        d["tool_name"] = "Monitor"
+        if ktx == "MONWS":
+            d["tool_input"] = {"ws": "wss://x", "description": "x"}
+    if ktx == "PS":
+        d["tool_name"] = "PowerShell"
     return json.dumps(d).encode("utf-8"), env, hook, d
 
 
@@ -157,7 +185,7 @@ def main():
                 elif verbose:
                     print("✓ %s [%s] %s%s" % (cid, ktx, vysl, (" | " + duvod[:100]) if duvod else ""))
                 # invariant: bez rychlé cesty stejný výsledek (jen kontexty s JSON vstupem)
-                if d is not None and ktx not in ("X", "NC", "T"):
+                if d is not None and ktx not in ("X", "NC", "T", "HB", "NOPROJ"):
                     os.environ["CLAUDE_PROJECT_DIR"] = env["CLAUDE_PROJECT_DIR"]
                     try:
                         r = mod.rozhodni(d, rychla=False)
