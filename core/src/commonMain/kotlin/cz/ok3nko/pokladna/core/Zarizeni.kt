@@ -51,3 +51,56 @@ sealed interface PotvrzeniZarizeni {
     /** Jiná výjimka; [typ] = jen název třídy (jako docs/22 Q10 A). */
     data class Chyba(val typ: String) : PotvrzeniZarizeni
 }
+
+/** Zdroj vyloučeného Z (docs/24 kap. 5.2); fáze 4 přidá historii obnov a zálohy (aditivně). */
+enum class ZdrojZ { DB_POKLADNA, DB_RADA, TREZOR, ODLOZENA_POKLADNA, ODLOZENA_RADA }
+
+/** Vyloučené Z (docs/24 kap. 5.2): [tvrda] = nikdy nenabízet; měkké jen, dokud zbývá volné Z ([K4 A]). */
+data class VyloucenaZ(val z: Int, val rok: Int?, val zdroj: ZdrojZ, val tvrda: Boolean)
+
+/** Proč odložená DB nešla přečíst (docs/24 kap. 2.1, 5.3). */
+enum class DuvodNecitelnosti {
+    CHYBI_HLAVNI_SOUBOR,
+    NENI_SOUBOR,
+    PRILIS_VELKY,
+    CASOVY_LIMIT,
+    CHYBA_CTENI,
+    NEZNAME_SCHEMA,
+    JINE_PROSTREDI,
+    NEVEROHODNA_DATA,
+
+    /** K souboru existuje příznak nedokončeného odložení (op N-V2). */
+    ODKLADANI_NEDOKONCENO,
+}
+
+/** Neúplnost volby Z ([K3 A]: PR 5 pak Z automaticky nenabídne, prodejce potvrdí výslovně). */
+sealed interface Neuplnost {
+    /** [nazev] = název souboru (ne cesta). */
+    data class OdlozenaNecitelna(val nazev: String, val duvod: DuvodNecitelnosti) : Neuplnost
+
+    data class TrezorNedostupny(val kod: Int) : Neuplnost
+
+    data object HodinyNeverohodne : Neuplnost
+
+    /** Nepřečtené odložené DB (strop počtu souborů nebo celkový časový rozpočet). */
+    data class Limit(val neprectenych: Int) : Neuplnost
+}
+
+/** Výsledek `PokladnaCore.nactiVolbuZ` (docs/24 kap. 2.1, 5). */
+sealed interface VolbaZVysledek {
+    class Volba(val vyloucena: List<VyloucenaZ>, val neuplnost: List<Neuplnost>) : VolbaZVysledek {
+        val uplne: Boolean get() = neuplnost.isEmpty()
+
+        /** 1–9 bez tvrdě i měkce vyloučených; když nic nezbude, jen bez tvrdě vyloučených ([K4 A]). */
+        val volnaZ: List<Int>
+            get() {
+                val bez = (1..9) - vyloucena.map { it.z }.toSet()
+                return bez.ifEmpty { (1..9) - vyloucena.filter { it.tvrda }.map { it.z }.toSet() }
+            }
+
+        override fun toString() = "Volba(vyloučeno=${vyloucena.size}, neúplnost=$neuplnost, volná=$volnaZ)"
+    }
+
+    /** `r` už není aktuální rozhodnutí. */
+    data object Neaktualni : VolbaZVysledek
+}

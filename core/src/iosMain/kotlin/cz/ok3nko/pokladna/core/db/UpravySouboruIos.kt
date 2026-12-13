@@ -40,6 +40,7 @@ import platform.Foundation.NSError
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileProtectionCompleteUntilFirstUserAuthentication
 import platform.Foundation.NSFileProtectionKey
+import platform.Foundation.NSFileSize
 import platform.Foundation.NSFileSystemFreeSize
 import platform.Foundation.NSFileType
 import platform.Foundation.NSFileTypeDirectory
@@ -174,6 +175,18 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
 
     override fun cestaProSqlite(n: NazevSouboru.Smazatelny.SnimekTmp): String = cesta(n)
 
+    // attributesOfItemAtPath koncový odkaz nenásleduje (lstat)
+    override fun velikostRegularniho(n: NazevSouboru): Long? = memScoped {
+        val e = alloc<ObjCObjectVar<NSError?>>()
+        val a = fm.attributesOfItemAtPath(cesta(n), e.ptr)
+        if (a == null) {
+            val chyba = e.value
+            if (chyba.neexistuje()) return null
+            throw chyba.naChybuSouboru()
+        }
+        if (a[NSFileType] != NSFileTypeRegular) UpravySouboruDb.NENI_REGULARNI else (a[NSFileSize] as NSNumber).longLongValue
+    }
+
     /**
      * `F_FULLFSYNC` (zápis až na médium); kde ho souborový systém neumí (adresář), záložně `fsync`.
      * `open(O_NOFOLLOW)` + `fstat`: jen regulární soubor, resp. adresář (bz 4).
@@ -205,11 +218,14 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
  * správy schématu a pragmat (SQLiter by při otevření nastavoval `journal_mode`). Chyby =
  * [SqliteKodException] s rozšířeným kódem.
  */
-internal class CteciSpojeniIos(cesta: String) : CteciSpojeni {
-    private val db: CPointer<sqlite3>
+internal class CteciSpojeniIos(
+    /** Otevřené spojení (i zpevněné, [CteciSpojeniIosNeduveryhodne]); [close] ho zavře. */
+    private val db: CPointer<sqlite3>,
+) : CteciSpojeni {
+    constructor(cesta: String) : this(otevri(cesta))
 
-    init {
-        db = memScoped {
+    private companion object {
+        fun otevri(cesta: String): CPointer<sqlite3> = memScoped {
             val pp = alloc<CPointerVar<sqlite3>>()
             val rc = sqlite3_open_v2(cesta, pp.ptr, SQLITE_OPEN_READONLY, null)
             val d = pp.value

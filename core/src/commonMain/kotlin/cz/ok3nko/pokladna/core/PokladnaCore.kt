@@ -1,5 +1,15 @@
 package cz.ok3nko.pokladna.core
 
+import app.cash.sqldelight.db.QueryResult
+import cz.ok3nko.pokladna.core.db.NazevSouboru
+import cz.ok3nko.pokladna.core.platform.Trezor
+import cz.ok3nko.pokladna.core.zarizeni.CteniZ
+import cz.ok3nko.pokladna.core.zarizeni.CteniZarizeni
+import cz.ok3nko.pokladna.core.zarizeni.NalezZ
+import cz.ok3nko.pokladna.core.zarizeni.ObjektDdl
+import cz.ok3nko.pokladna.core.zarizeni.ZdrojDetekceDb
+import cz.ok3nko.pokladna.core.zarizeni.vyloucena
+import kotlin.time.TimeSource
 import app.cash.sqldelight.db.SqlDriver
 import co.touchlab.kermit.Logger
 import cz.ok3nko.eet.api.EetEnvironment
@@ -98,6 +108,83 @@ class PokladnaCore internal constructor(
     internal var krok7: VysledekKroku7 = krok7
         private set
 
+    private val _rozhodnuti = MutableStateFlow(if (prostredi == EetEnvironment.PRODUKCE) krok7.rozhodnuti else null)
+
+    /**
+     * Krok 7 (docs/16 kap. 3.5, 6.6.1; docs/24): `null` = bez rozhodnutí. V PRODUKCI blokuje prodej (PR 5),
+     * frontu (doslání `CEKA`) nikdy. Mění se jen na `zapis.dispatcher`; nová instance jen při změně
+     * (důvod, situace, rozdíly, `trezorNedostupny`) – stabilní pro `===` (op N-N1). V PLAYGROUNDU vždy `null`.
+     */
+    val rozhodnutiZarizeni: StateFlow<RozhodnutiZarizeni?> = _rozhodnuti.asStateFlow()
+
+    /**
+     * Vyloučená a volná Z pro volbu (docs/24 kap. 5; PR 5). Čte vlastní DB, trezor a odložené DB (zpevněně,
+     * kap. 5.3) na `Dispatchers.IO` s časovým rozpočtem, **pod zámkem záznamu registru** (op N-V2;
+     * nereentrantní – volání zevnitř `otevri`/`zavri` skončí `IllegalStateException`). Neplatí-li
+     * `r === rozhodnutiZarizeni.value`, vrátí [VolbaZVysledek.Neaktualni].
+     */
+    suspend fun nactiVolbuZ(r: RozhodnutiZarizeni): VolbaZVysledek =
+        zaznam.zamkni { withContext(Dispatchers.IO) { volbaPodZamkem(r) } }
+
+    private fun volbaPodZamkem(r: RozhodnutiZarizeni): VolbaZVysledek {
+        if (r !== _rozhodnuti.value) return VolbaZVysledek.Neaktualni
+        brana.overOk()
+        val priznak = runCatching { odkladani.nactiPriznak() }.getOrNull() // jakýkoli stav (op N-V2)
+        val rok = r.rok
+        val nalezy = mutableListOf<NalezZ>()
+        val neuplnost = mutableListOf<Neuplnost>()
+        val zdroj = ZdrojDetekceDb(db, brana)
+        zdroj.cisloZarizeni()?.takeIf { it in 1..9 }?.let { nalezy += NalezZ(it, null, ZdrojZ.DB_POKLADNA) }
+        zdroj.radyOd(rok?.minus(1) ?: ROK_MIN).filter { it.second in 1..9 }
+            .forEach { (rr, z, _) -> nalezy += NalezZ(z, rr, ZdrojZ.DB_RADA) }
+        when (val t = trezor.stavyRady(prostredi)) {
+            is Trezor.Nalezeno -> t.hodnota.forEach { nalezy += NalezZ(it.z, it.rok, ZdrojZ.TREZOR) }
+            is Trezor.Nedostupny -> neuplnost += Neuplnost.TrezorNedostupny(t.kod)
+            Trezor.Chybi -> Unit
+        }
+        val s = SouborDb(prostredi)
+        val cteni = CteniZarizeni(uloziste, s, allowlistVlastniDb(), PokladnaDb.Schema.version)
+        val odl = s.odlozeneZVypisu(uloziste.upravy.vypis()).sortedWith(compareByDescending<NazevSouboru.Odlozeny> { it.cas }.thenByDescending { it.n })
+        val zacatek = TimeSource.Monotonic.markNow()
+        for ((i, n) in odl.withIndex()) {
+            val zbyva = CteniZarizeni.ROZPOCET_CELKEM_MS - zacatek.elapsedNow().inWholeMilliseconds
+            if (i >= CteniZarizeni.MAX_ODLOZENYCH || zbyva <= 0) {
+                neuplnost += Neuplnost.Limit(odl.size - i)
+                break
+            }
+            if (priznak != null && priznak.cilCas == n.cas && priznak.cilN == n.n) { // nedokončené odložení
+                neuplnost += Neuplnost.OdlozenaNecitelna(n.nazev, DuvodNecitelnosti.ODKLADANI_NEDOKONCENO)
+                continue
+            }
+            when (val c = cteni.precti(n, prostredi, minOf(CteniZarizeni.ROZPOCET_SOUBORU_MS, zbyva))) {
+                is CteniZ.Precteno -> {
+                    nalezy += c.nalezy(rok)
+                    if (c.neverohodne) neuplnost += Neuplnost.OdlozenaNecitelna(n.nazev, DuvodNecitelnosti.NEVEROHODNA_DATA)
+                }
+                is CteniZ.Necitelne -> neuplnost += Neuplnost.OdlozenaNecitelna(n.nazev, c.duvod)
+            }
+        }
+        if (rok == null) neuplnost += Neuplnost.HodinyNeverohodne
+        val v = VolbaZVysledek.Volba(vyloucena(nalezy, rok), neuplnost)
+        log?.i { "Volba Z: vyloučeno ${v.vyloucena.size}, neúplnost ${neuplnost.size}, volná ${v.volnaZ.size}" }
+        return v
+    }
+
+    /** Objekty schématu čtených tabulek vlastní DB (allowlist DDL pro odložené DB téže verze, docs/24 kap. 5.3). */
+    private fun allowlistVlastniDb(): Set<ObjektDdl> = brana.hlidej {
+        driver.executeQuery(
+            null,
+            "SELECT type, name, tbl_name, sql FROM sqlite_master " +
+                "WHERE tbl_name IN ('db_info', 'pokladna', 'ciselna_rada', 'cislo_dokladu', 'trzba')",
+            { c ->
+                val v = mutableSetOf<ObjektDdl>()
+                while (c.next().value) v += ObjektDdl.z(c.getString(0), c.getString(1), c.getString(2), c.getString(3))
+                QueryResult.Value(v)
+            },
+            0,
+        ).value
+    }
+
     private val log = logger?.withTag(Tagy.DB)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + obsluhaVyjimek(log))
     private var kontrola: Job? = null
@@ -195,6 +282,8 @@ class PokladnaCore internal constructor(
     }
 
     companion object {
+        private const val ROK_MIN = 2026
+
         /** [Q1 A]: okno a počet nepotvrzených poškození pro trvalé upozornění. */
         internal const val OPAKOVANI_OKNO_S = 30L * 86_400
         internal const val OPAKOVANI_POCET = 2L

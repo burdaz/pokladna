@@ -2,10 +2,15 @@ package cz.ok3nko.pokladna.core.db
 
 import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
+import android.os.CancellationSignal
+import android.os.OperationCanceledException
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
 import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
 
 /**
  * Čtení jen pro čtení přes framework (docs/22 kap. 2.1): `OPEN_READONLY | NO_LOCALIZED_COLLATORS`
@@ -30,6 +35,61 @@ internal class CteciSpojeniAndroid(cesta: String) : CteciSpojeni {
 
     private companion object {
         val NIKDY_NEMAZAT = DatabaseErrorHandler { }
+    }
+}
+
+/**
+ * Zpevněné spojení pro nedůvěryhodný odložený soubor (docs/24 kap. 5.3): `OPEN_READONLY |
+ * NO_LOCALIZED_COLLATORS`, prázdný `DatabaseErrorHandler`, pragmy [PRAGMY_NEDUVERYHODNE] se zpětným čtením
+ * `trusted_schema = 0` (Android `DEFENSIVE` ani URI `immutable=1` nevystavuje). Rozpočet: `CancellationSignal`
+ * zrušený časovačem po [rozpocetMs] od otevření → [CasovyLimitCteniException]. Bez `-wal` založí `T-wal`
+ * a `T-shm` (0 B), přijato (docs/24 kap. 5.3).
+ */
+internal class CteciSpojeniAndroidNeduveryhodne(cesta: String, rozpocetMs: Long) : CteciSpojeni {
+    private val termin = System.nanoTime() + rozpocetMs * 1_000_000
+    private val db: SQLiteDatabase = SQLiteDatabase.openDatabase(
+        cesta,
+        null,
+        SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
+        DatabaseErrorHandler { },
+    )
+
+    init {
+        try {
+            PRAGMY_NEDUVERYHODNE.forEach { p -> db.rawQuery(p, null).use { it.moveToFirst() } }
+            check(cti(PRAGMA_TRUSTED_SCHEMA, null) == listOf(listOf<String?>("0"))) { "trusted_schema není 0" }
+        } catch (t: Throwable) {
+            runCatching { db.close() }
+            throw t
+        }
+    }
+
+    private fun cti(sql: String, signal: CancellationSignal?): List<List<String?>> = db.rawQuery(sql, null, signal).use { c ->
+        buildList {
+            while (c.moveToNext()) add((0 until c.columnCount).map { if (c.isNull(it)) null else c.getString(it) })
+        }
+    }
+
+    override fun dotaz(sql: String): List<List<String?>> {
+        val zbyva = (termin - System.nanoTime()) / 1_000_000
+        if (zbyva <= 0) throw CasovyLimitCteniException()
+        val signal = CancellationSignal()
+        val ukol = CASOVAC.schedule({ signal.cancel() }, zbyva, TimeUnit.MILLISECONDS)
+        return try {
+            cti(sql, signal)
+        } catch (e: OperationCanceledException) {
+            throw CasovyLimitCteniException()
+        } finally {
+            ukol.cancel(false)
+        }
+    }
+
+    override fun close() = db.close()
+
+    private companion object {
+        val CASOVAC: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r ->
+            Thread(r, "pokladna-casovac-cteni").apply { isDaemon = true }
+        }
     }
 }
 

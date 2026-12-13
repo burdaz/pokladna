@@ -5,9 +5,11 @@ import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.LinkOption
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
+import java.nio.file.attribute.BasicFileAttributes
 
 /**
  * [UpravySouboruDb] nad `java.nio.file` pro JVM a Android (`src/jvmCommon`). Jediný produkční soubor
@@ -95,6 +97,15 @@ internal class UpravySouboruFile(private val adresar: File, private val fsyncAdr
         Unit // Android: úložiště aplikace, bez tříd ochrany
 
     override fun cestaProSqlite(n: NazevSouboru.Smazatelny.SnimekTmp): String = File(adresar, n.nazev).absolutePath
+
+    override fun velikostRegularniho(n: NazevSouboru): Long? = souborovaOperace {
+        val a = try {
+            Files.readAttributes(cesta(n), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+        } catch (_: NoSuchFileException) {
+            return null
+        }
+        if (a.isRegularFile) a.size() else UpravySouboruDb.NENI_REGULARNI
+    }
 
     private companion object {
         const val ENOTDIR = 20

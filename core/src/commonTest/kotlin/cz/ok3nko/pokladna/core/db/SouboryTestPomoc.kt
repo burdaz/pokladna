@@ -102,6 +102,7 @@ internal class PoruchoveUpravyVse(private val d: UpravySouboruDb, var k: Int = 0
     override fun volneMisto() = krok("volneMisto") { d.volneMisto() }
     override fun ochranSnimek(n: NazevSouboru.Smazatelny.SnimekTmp) = krok("ochranSnimek") { d.ochranSnimek(n) }
     override fun cestaProSqlite(n: NazevSouboru.Smazatelny.SnimekTmp) = krok("cestaProSqlite") { d.cestaProSqlite(n) }
+    override fun velikostRegularniho(n: NazevSouboru) = krok("velikostRegularniho") { d.velikostRegularniho(n) }
 }
 
 /** SHA-256 jako hex (bajtová shoda bez porovnávání celých polí ve výpisu chyby). */

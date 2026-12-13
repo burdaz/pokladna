@@ -6,6 +6,10 @@ import java.nio.file.StandardOpenOption
 import java.sql.Connection
 import java.sql.DriverManager
 import java.util.Properties
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Čtení jen pro čtení přes JDBC (xerial): `open_mode` = `SQLITE_OPEN_READONLY` (= `SQLiteConfig.setReadOnly`,
@@ -32,4 +36,67 @@ internal class CteciSpojeniJdbc(cesta: String) : CteciSpojeni {
 /** JVM: fsync adresáře přes `FileChannel.force` (Linux i macOS otevřou adresář `O_RDONLY`). */
 internal fun fsyncAdresareJvm(adresar: File) {
     FileChannel.open(adresar.toPath(), StandardOpenOption.READ).use { it.force(true) }
+}
+
+/**
+ * Zpevněné spojení pro nedůvěryhodný odložený soubor (docs/24 kap. 5.3): `open_mode` = READONLY | URI |
+ * NOFOLLOW, při [immutable] URI `immutable=1`; pragmy [PRAGMY_NEDUVERYHODNE] se zpětným čtením
+ * `trusted_schema = 0`. Rozpočet: po [rozpocetMs] od otevření dotaz přeruší `Statement.cancel()`
+ * (xerial → `sqlite3_interrupt`), další dotaz rovnou [CasovyLimitCteniException].
+ */
+internal class CteciSpojeniJdbcNeduveryhodne(cesta: String, immutable: Boolean, rozpocetMs: Long) : CteciSpojeni {
+    private val termin = System.nanoTime() + rozpocetMs * 1_000_000
+    private val c: Connection = DriverManager.getConnection(
+        "jdbc:sqlite:" + if (immutable) uriImmutable(cesta) else cesta,
+        Properties().apply { put("open_mode", (OPEN_READONLY or OPEN_URI or OPEN_NOFOLLOW).toString()) },
+    )
+
+    init {
+        try {
+            c.createStatement().use { st -> PRAGMY_NEDUVERYHODNE.forEach { st.execute(it) } }
+            check(dotazBezLimitu(PRAGMA_TRUSTED_SCHEMA) == listOf(listOf<String?>("0"))) { "trusted_schema není 0" }
+        } catch (t: Throwable) {
+            runCatching { c.close() }
+            throw t
+        }
+    }
+
+    private fun dotazBezLimitu(sql: String): List<List<String?>> = c.createStatement().use { st -> cti(st, sql) }
+
+    private fun cti(st: java.sql.Statement, sql: String): List<List<String?>> = st.executeQuery(sql).use { rs ->
+        val n = rs.metaData.columnCount
+        buildList { while (rs.next()) add((1..n).map { rs.getString(it) }) }
+    }
+
+    override fun dotaz(sql: String): List<List<String?>> {
+        val zbyva = (termin - System.nanoTime()) / 1_000_000
+        if (zbyva <= 0) throw CasovyLimitCteniException()
+        return c.createStatement().use { st ->
+            val preruseno = AtomicBoolean(false)
+            val ukol = CASOVAC.schedule({
+                preruseno.set(true)
+                runCatching { st.cancel() }
+            }, zbyva, TimeUnit.MILLISECONDS)
+            try {
+                cti(st, sql)
+            } catch (e: Exception) {
+                if (preruseno.get()) throw CasovyLimitCteniException()
+                throw e
+            } finally {
+                ukol.cancel(false)
+            }
+        }
+    }
+
+    override fun close() = c.close()
+
+    private companion object {
+        const val OPEN_READONLY = 0x00000001
+        const val OPEN_URI = 0x00000040
+        const val OPEN_NOFOLLOW = 0x01000000
+
+        val CASOVAC: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r ->
+            Thread(r, "pokladna-casovac-cteni").apply { isDaemon = true }
+        }
+    }
 }
