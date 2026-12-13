@@ -36,8 +36,11 @@ Stav 12. 12. 2026. Verze nástrojů v projektu: `gradle/libs.versions.toml` a `d
 ## iOS (až bude potřeba)
 
 - **Xcode** z App Store a `xcode-select --install`.
-- Apple ID v Xcode → Settings → Accounts. Team doplnit v projektu (Signing) nebo do `iosApp/Configuration/Config.xcconfig` (`TEAM_ID`).
+- Apple ID v Xcode → Settings → Accounts. Team **jen** do `iosApp/Configuration/Config.xcconfig` (`TEAM_ID`); výběr týmu v Signing & Capabilities by ho zapsal do `project.pbxproj` (hlídá `tools/release/check-bundle-id.sh`).
 - Bez placeného účtu platí podpis na zařízení 7 dní.
+- Debug (Run z Xcode) má bundle ID `cz.ok3nko.pokladna.debug`, Release/Archive `cz.ok3nko.pokladna` – instalují se vedle sebe, každá s vlastními daty a Keychain. Bundle Identifier v Xcode neměnit (jen `Config.xcconfig`; `tools/release/check-bundle-id.sh`).
+- App ID je unikátní napříč všemi týmy Apple: obě ID (`cz.ok3nko.pokladna`, `cz.ok3nko.pokladna.debug`) zaregistrovat v placeném týmu autora; Release na zařízení spouštět jen z něj (ne z osobního týmu).
+- Do 13. 12. 2026 se Debug instaloval jako `cz.ok3nko.pokladna` – takovou aplikaci před první instalací Release/TestFlight **smazat** (kontejner s daty playgroundu a ladicími logy by převzal Release). Položky Keychain smazání aplikace přežijí.
 
 ## Python (ověřovací skripty `tools/eet-verify`)
 
@@ -90,7 +93,8 @@ rm core/src/commonMain/sqldelight/databases/1.db && ./gradlew :core:generateComm
 tools/ci/kontrola-sql.sh --samotest && tools/ci/kontrola-sql.sh   # kontrola SQL (Z1–Z11, docs/16 kap. 4.2) jako v CI; bash 3.2 i Linux
 ./gradlew :androidApp:assembleDebug          # sestavení Android aplikace (jako CI)
 ./gradlew :androidApp:installDebug           # instalace na připojený telefon / emulátor
-open iosApp/iosApp.xcodeproj                 # iOS: Team v Signing nebo TEAM_ID v iosApp/Configuration/Config.xcconfig
+open iosApp/iosApp.xcodeproj                 # iOS: tým jen přes TEAM_ID v iosApp/Configuration/Config.xcconfig
+tools/release/check-bundle-id.sh             # iOS: bundle ID (Release cz.ok3nko.pokladna, Debug …pokladna.debug), konfigurace, tým (jako CI)
 ```
 
 - **Kontrola SQL** (`tools/ci/kontrola-sql.sh`): exit 0 = v pořádku, 1 = porušení, 2 = chyba (mimo git, nečitelný soubor, žádné soubory). V `.kt` odstraňuje jen komentáře (řetězce zachová, okraj `trimMargin` s `|` a SQL komentáře uvnitř řetězců odstraní). **Známé zbytkové riziko:** řetězcové šablony `${…}` s uvozovkami uvnitř (`"${f("x")} OR REPLACE"`) tokenizér nerozliší, stejně jako vlastní prefix `trimMargin` nebo SQL složené z proměnných; zakázané SQL proto psát jen jako souvislý literál.

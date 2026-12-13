@@ -57,7 +57,7 @@ EET_PLAYGROUND=1 ./gradlew :eet:jvmTest --tests '*PlaygroundIT*'   # reálný pl
 ./gradlew :androidApp:installDebug         # na připojený telefon
 
 # iOS
-open iosApp/iosApp.xcodeproj               # v Xcode: Signing → Team (nebo TEAM_ID v Configuration/Config.xcconfig), Run na iPhone
+open iosApp/iosApp.xcodeproj               # tým jen přes TEAM_ID v Configuration/Config.xcconfig (ne Signing → Team), Run na iPhone
 ```
 
 Testovací `.p12` (`docs/zdroje/oficialni/rozbalene/CAEET_Playground_2026_v1/`) je potřeba dostat do telefonu, např. přes AirDrop, Soubory nebo Disk. Heslo je ve stejné složce.

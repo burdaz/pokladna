@@ -93,6 +93,8 @@ jobs:
           print(targets[0]["BUILT_PRODUCTS_DIR"] + "/" + targets[0]["FULL_PRODUCT_NAME"])
           ' "$RUNNER_TEMP/build-settings.json")
           tools/release/check-version.sh --ios "$app"
+      - name: iOS – kontrola bundle ID (Release konečné, Debug .debug)
+        run: tools/release/check-bundle-id.sh
       - name: "shared: testy na iOS simulátoru"
         run: ./gradlew :shared:iosSimulatorArm64Test --stacktrace
       - name: Reporty testů

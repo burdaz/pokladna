@@ -136,7 +136,10 @@ shasum -a 256 pokladna-X.Y.Z.apk
 
 ## 6 iOS
 
-- Automatic signing, `TEAM_ID` v `iosApp/Configuration/Config.xcconfig` (žádný tým v pbxproj).
+- Automatic signing, `TEAM_ID` v `iosApp/Configuration/Config.xcconfig` (žádný tým v pbxproj). `TEAM_ID` je jen tým podpisu, do bundle ID se nepřidává.
+- Bundle ID (`13` #3, #4): **Release `cz.ok3nko.pokladna`** (Archive používá Release), **Debug `cz.ok3nko.pokladna.debug`** (playground; vlastní kontejner, DB i Keychain). Nastavuje se jen v `Config.xcconfig` (`BUNDLE_ID`, `BUNDLE_ID_SUFFIX[config=Debug]`); pole Bundle Identifier v Xcode neměnit – zapsalo by se do `project.pbxproj`. Hlídá `tools/release/check-bundle-id.sh` (v CI): obě ID pro `iphoneos` i `iphonesimulator`, právě konfigurace Debug a Release (přípona i typ Kotlin binárky – playground/produkce – se řídí názvem konfigurace), bez `KOTLIN_FRAMEWORK_BUILD_TYPE` a bez týmu v pbxproj.
+- Před Archive spustit `tools/release/check-bundle-id.sh`; po Archive ověřit ID archivu: `/usr/libexec/PlistBuddy -c "Print :ApplicationProperties:CFBundleIdentifier" <archiv>.xcarchive/Info.plist` = `cz.ok3nko.pokladna`.
+- Budoucí entitlements (Keychain Sharing, App Groups) **nikdy s napevno zapsaným ID**: jen z `$(PRODUCT_BUNDLE_IDENTIFIER)` (nebo oddělené podle konfigurace) a `kSecAttrAccessGroup` v kódu nenastavovat napevno – jinak by se Debug znovu propojil s produkčním Keychain a daty.
 - Product → Archive → Distribute App → TestFlight / App Store Connect; „Manage Version and Build Number“ vypnout (kap. 1). Verze bere z `version.properties`.
 - Pouze ruční postup na Macu autora; v CI nic (žádné Apple secrets).
 
