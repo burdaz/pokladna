@@ -27,6 +27,7 @@ Stav podkladů: **7. 12. 2026**. Ostrý provoz EET 2.0 začíná **1. 1. 2027**.
 | `16-navrh-modulu-core.md` | **návrh modulu `core`** (v3.2, schváleno 12. 12. 2026): datový model a schéma v1, stavový automat fronty EET, blokace, číselná řada, oddělení prostředí, otevření a obnova DB, model hrozeb, rozhodnutí R1–R29, pořadí PR |
 | `17-eet-tahak.md` | **tahák pravidel EET**: rejstřík (položky, podpis, fronta, chyby, prostředí, storno, QR) s odkazem na kapitolu v `01`–`04` u každého bodu |
 | `18-navrh-eet-odpoved.md` | **návrh parseru odpovědi FS** (PR 3a, schváleno 12. 12. 2026, implementováno): typy `EetResult`, pravidla `EetResponseParser` a zpevněného `MiniXml`, Fault bez kódu, mapování na klasifikaci `16` kap. 5.2, odchylky implementace |
+| `19-navrh-eet-transport.md` | **návrh transportu EET** (PR 3c, schváleno a implementováno 12. 12. 2026): konfigurace OkHttp a Darwin, jeden POST bez opakování, limit těla 64 KiB, brána ostrého provozu B-2, pinning (O1), HTTP/1.1 na iOS (O3), model hrozeb, odchylky implementace |
 | `zdroje/oficialni/eet.gov.cz/` | originály z eet.gov.cz (PDF, XSD, WSDL, vzorové zprávy, CA certifikáty, testovací .p12) |
 | `zdroje/oficialni/txt/` | textové převody PDF (pdftotext), vhodné pro grep |
 | `zdroje/oficialni/rozbalene/` | rozbalené `caeetapi_jwt.yml` (OpenAPI CA EET) a testovací certifikáty pro playground |
@@ -47,6 +48,7 @@ Stav podkladů: **7. 12. 2026**. Ostrý provoz EET 2.0 začíná **1. 1. 2027**.
 6. **Certifikát** je vázaný jen na EIČ (ne na pokladnu ani jednotku). RSA 2048, platnost 366 dní, počet neomezený. Vydává ho CA EET přes MOJE daně / DIS+ jako `.p12` (legacy šifrování, 8znakové heslo). Obnova jde automatizovat přes REST API CA EET (JWT RS256 podepsaný starým klíčem, bez CSR). Podepisovat až při odeslání, protože certifikát musí být platný v okamžiku zpracování na serveru. Viz 02.
 7. **Konkurence: MOJE eet** (FS, zdarma, webová aplikace pro malé podnikatele, max. 2 jednotky). Oficiálně běží „s připojením k internetu“. Prostor pro nás je v **offline robustnosti, rychlosti, nativním UX a otevřenosti**. Nejbližší komerční vzor je eÚčtenka. Viz 05.
 8. **Sankce:** pokuta až **500 000 Kč** (§ 23, 24), mimo jiné za nezaslání údajů. Ztráta telefonu s neodeslanou frontou je reálné riziko, proto je potřeba záloha nebo export fronty.
+9. **Transport:** Zpráva se nesmí odeslat podruhé bez vědomí aplikace (opakování = nové UUID). HTTP klienti ale POST tiše opakují (OkHttp po 503 + `Retry-After: 0`, 408, 401, 407; Darwin po 401), proto je transport zvláštní konfigurace s jednorázovým tělem a bez follow-up. Ostrý provoz je v kódu zablokovaný, dokud fáze 5 neověřuje podpis odpovědi. Viz 19.
 
 ## Rozpory a nejasnosti ve zdrojích (k ověření u FS)
 

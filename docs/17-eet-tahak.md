@@ -17,7 +17,11 @@ Stav 12. 12. 2026. **Rejstřík, ne zdroj pravdy.** Každý bod odkazuje na kapi
 - HTTP/1.1; `Content-Type: text/xml; charset=utf-8`, `SOAPAction: http://fs.gov.cz/eet/OdeslaniTrzby` → `01` kap. 2
 - Vždy DNS jméno (ne IP), respektovat TTL, u každého nového spojení znovu DNS → `02` kap. 1.2
 - Logovat `X-Global-Transaction-Id`; ověřovat podpis potvrzení (certifikát GFŘ, atribut O) → `01` kap. 2, kap. 5.2, `03` kap. 3.1
-- Transport **neopakuje POST** a nenásleduje přesměrování (bez `HttpRequestRetry`, `retryOnConnectionFailure(false)`, `followRedirects(false)`); tělo odpovědi max. ~64 kB. Darwin HTTP/1.1 vynutit neumí (O3) → `16` kap. 5.7, kap. 10 E6
+- Transport (`eet/transport`, `19`): **jeden POST bez opakování a bez follow-up** (`retryOnConnectionFailure(false)`, `followRedirects(false)`, `Authenticator.NONE`, bez poolu; tělo na OkHttp jednorázové, jinak by 503 + `Retry-After: 0`, 408, 401 a 407 vedly na druhý POST); 3xx se nesleduje (`REDIRECT`); bez `HttpTimeout`, `Logging` a interceptorů; pojistka enginu 30 s, mezní doba 2–20 s → `19` kap. 3, F18
+- Tělo odpovědi max. **64 KiB po dekompresi** (streamem, ne přes `SaveBody`); neplatné UTF-8 → `NENI_XML`. Odpověď a HTTP status se hodnotí až v parseru → `19` kap. 3.4, `18`
+- iOS: HTTP/1.1 vynutit nelze, v testu ALPN 12. 12. 2026 server h2 nenabídl (PG i produkce „No ALPN negotiated“; `Alt-Svc` produkce neověřeno, zopakovat před ostrým provozem – O3). `handleChallenge`: TLS výzvy default, HTTP výzvy 401 → zrušit (−999 → `Nedoruceno(SIT)`); 401 `Negotiate` CFNetwork zopakuje (přijaté riziko) → `19` kap. 0b
+- **B-3:** nepodepsané záporné odpovědi (Chyba, Fault) jsou podvrhnutelné i po fázi 5 → UX „Zkusit znovu (stejná Data)“ první, zobrazit `transactionId` → `19` kap. 6
+- **Brána B-2:** `posliSoap(PRODUKCE)` hází výjimku, dokud `OVERENI_PODPISU_ODPOVEDI = false` (do fáze 5), i pro ověřovací mód → `19` kap. 3.7
 
 ## 3. Podpis a kanonizace
 - Podepisuje se **jen `<soap:Body>`** (s `wsu:Id`); Exclusive C14N s `InclusiveNamespaces PrefixList` (`soapenv v4` u SignedInfo, `v4` u Transform); digest SHA-256; RSA-SHA256 (`xmldsig-more#rsa-sha256`, tj. PKCS#1 v1.5); certifikát v `wsse:BinarySecurityToken` → `01` kap. 4

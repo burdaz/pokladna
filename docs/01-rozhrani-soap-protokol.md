@@ -27,6 +27,7 @@ Stav k 7. 12. 2026, kap. 6 podle návrhu `16` k 12. 12. 2026. Naše poznámky js
 - SOAP 1.1, WS-Security 1.1, document/literal [ROZH 1; WSDL].
 - HTTPS, **TLS 1.2+**, **bez klientského certifikátu** [ROZH 2.3.1]. Klient musí ověřit TLS certifikát serveru (řetězec + hostname) [ROZH 5.1].
 - HTTP/1.1 povinně [ROZH 2.3.2].
+- **[naše]** Klient posílá každou zprávu jedním POST bez opakování a bez následování přesměrování; odpověď čte s limitem 64 KiB (`19`, `17` kap. 2).
 - Hlavičky požadavku: `Content-Type: text/xml; charset=utf-8`, `SOAPAction: http://fs.gov.cz/eet/OdeslaniTrzby` (podle WSDL). Bez Content-Type musí zpráva začínat `<?xml version="1.0" encoding="UTF-8"?>` [ROZH 3.1].
 - Endpointy (podrobně viz `02-certifikaty-a-prostredi.md`):
   - playground: `https://pg.trzbyeet.gov.cz/eet/services/EETServiceSOAP/v4`
