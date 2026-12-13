@@ -132,7 +132,7 @@ Sémantika K1–K6 a `22` se nemění; jde o upřesnění a nutné technické ú
 - Rozpočty volby Z (`rozpocetSouboruMs`, `rozpocetCelkemMs`) jsou interní proměnné `PokladnaCore` s výchozími 2 s / 5 s, aby test celkového rozpočtu nečekal sekundy.
 - Testy 2b prošly beze změny kromě `VypisyDoplnekTest` (výjimka trezoru v kroku 1a už není `NeocekavanaChyba`; `NeocekavanaChyba` se zprávou s cestou se ověřuje přes továrnu driveru). Režim `FakeTrezor.znackaJakoDb` je připraven, testy 2b ho nepotřebovaly.
 - Názvy testů podle kap. 10 jsou sloučené: `KlonOtevreniTest` (+ restart, K5), `PotlaceniTest` (+ import certifikátu, playground), `RozhodnutiZarizeniTest` (zápis značky, potvrzení, souběh, upozornění), `CteniZarizeniTest`, `VolbaZSoubehTest`, `VypisyZarizeniTest`, `DetekceZarizeniTest`, `VyloucenaZTest`, `ZarizeniTrezorKontrakt`, `PragueTimeRokTest`, opt-in `MereniCteniOdlozenychTest`.
-- Měření JVM (MacBook, SSD): roční odložená DB (19 MiB) 9 ms, pětiletá (94 MiB) 17 ms. Android 12 a iPhone neměřeny.
+- Měření JVM (MacBook, SSD): roční odložená DB (19 MiB) 9 ms, pětiletá (94 MiB) 17 ms (koder); tester: JVM 13,6 / 17,1 ms, Android API 35 (moto g06 power) 60,6 / 118,8 ms (`09` kap. 6a). Android 12 a iPhone neměřeny.
 
 ---
 
@@ -779,9 +779,9 @@ Na zařízení: `:core:connectedAndroidDeviceTest` (API 31 a 35) a iOS simuláto
 | 3 | `feat(core): detekce klonu a restartu řady (krok 7)` | `DetekceZarizeni`, `KrokZarizeni`, `ZdrojDetekce`, `Situace`, labely kap. 2.4, audit, rate-limit, PG, háky |
 | 4 | `feat(core): zpevněné čtení odložených DB a volba Z` | `otevriNeduveryhodnou` ×3, `CteniZarizeni`, `nactiVolbuZ`, `velikostRegularniho` |
 | 5 | `feat(core): rozhodnutí zařízení v API` | `rozhodnutiZarizeni`, `potvrdPuvodniTelefon` (dle [K1]), `StavZnacky`, `zkusZapsatZnacku` (odmítnutí při rozhodnutí), K5, upozornění, opakování z registru, `overZarizeniProProdej` |
-| 6 | `chore(ci): kontrola čtení nedůvěryhodné DB` | `tools/ci/kontrola-sql.sh`, nové pravidlo Z13 (viz níže) |
+| 6 | `chore(ci): kontrola čtení nedůvěryhodné DB` | `tools/ci/kontrola-sql.sh`, nové pravidlo Z13 (viz níže; implementováno jako **Z14a–d**, kap. 0.5) |
 
-**Pravidlo Z13** (`bz` N6):
+**Pravidlo Z13** (`bz` N6; implementováno jako **Z14a–d**, kap. 0.5):
 
 - `dotaz(` jen s řetězcovými literály;
 - v těch literálech zakázáno `VACUUM`, `ATTACH`, `INSERT`, `UPDATE`, `DELETE`, `REPLACE`, `CREATE`, `DROP`, `ALTER` a `PRAGMA` mimo allowlist (`user_version`, `integrity_check`, `trusted_schema=OFF`, `cell_size_check=ON`, `mmap_size=0`);
@@ -1015,7 +1015,7 @@ Návrhy textu, nic se teď nemění.
 | `docs/22` | kap. 0.1 a 8: „podrobně a s odchylkami v `24`“ (ř. 3 jen při značce ≠ instalace; potlačení jen `CIZI_ZNACKA`; `KLON_INSTALACE(zjisteno)` při K2 A; `ZnackaNezapsana` trvalé); kap. 11 `KlonRestartTest` → `24` kap. 10; kap. 15 řádek 2c → `24` kap. 14 |
 | `docs/17` | k ř. 13 (`porad_cis`): „klon, restart, nová DB vedle odložené → jen nové Z, prodej stojí do rozhodnutí → `16` 6.6.1, `24`“ |
 | `docs/12` | ř. 32: vypustit detekci klonu z 2b; nový řádek PR 2c `feat/core-klon` (`24`); po merge odškrtnout s výsledky (JVM, iOS, Android API 31/35, iPhone) |
-| `docs/11` | pravidlo kontroly SQL Z13; opt-in `MereniCteniOdlozenychTest` |
+| `docs/11` | pravidlo kontroly SQL Z14a–d; opt-in `MereniCteniOdlozenychTest` |
 | `docs/09` | výsledky měření čtení odložených DB; iOS `immutable=1` |
 | `docs/00`, `CLAUDE.md` | řádek `24` v seznamu dokumentů (CLAUDE.md jen dokumentarista po dokončení úkolu) |
 | `docs/13` | beze změny |
