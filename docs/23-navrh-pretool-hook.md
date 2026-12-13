@@ -431,7 +431,7 @@ Pravidla v `.claude/settings.json` zůstávají (vrstva 1). U C' totéž v manag
 | v | 29 | review oponenta: Python `print/open`, `python - <<'PY'`, stash push/commit se slovem push + Gradle, `gh pr checks` + Gradle, venv + pip, `GIT_EDITOR=true`, `core.editor=true`, `gh api {owner}/{repo}`, titulek PR s `'` a `#`, `time -p`, `bash -euo pipefail`, `python3 -E/-Xdev/-W`, `stash branch`, doslovné `⟦HD0⟧`, `git config <klíč>`, GA v neinteraktivním subagentovi (kontext SD), `open *.xcodeproj`, `GIT_PAGER=cat`, > 64 KiB, hloubka vnoření, `gh workflow run` v kódu |
 | x | 53 | review kódu (bezpecak): sloučené operátory (`;<`, `\|&>`, `\n>`), `$'…'` v argumentu, `trap`, `hash`, `zip -TT`, `tar --use-compress-program`, `rg --pre`, `sort --compress-program`, `!git` + `ed`/`vim`, zsh `${(e)…}`/`${~…}`/`print -P`, `env -iS`/`-P`, `path=`, `readonly`/`printf -v`, `git config set/--type/--file`, přesměrování do `~/.claude/settings.json`, `.git/config`, hooků MAIN (i `//`, `cd`), `git log --output`, zástupce heredocu a nekvotované `$( )` v argumentech gitu/gh, `-F/cesta`, brace/glob v gh, brace range v názvu příkazu, `case` v `$( )`, `python3 -Ic`, `git -C` / `--git-dir` mimo repo |
 
-Nové případy patří do `.tsv`, ne do runneru. Spouštění v CI je samostatný úkol (O15). Do v2 runneru: invariant i nad mutacemi případů (`{x..x}`, `$'…'`, `;<`, `\n>`) – doporučení review kódu.
+Nové případy patří do `.tsv`, ne do runneru. V CI běží v jobu `ios` (O15, provedeno – `14` kap. 5). Do v2 runneru: invariant i nad mutacemi případů (`{x..x}`, `$'…'`, `;<`, `\n>`) – doporučení review kódu.
 
 ---
 
@@ -542,6 +542,7 @@ Původní znění otázek (pro dohledání):
 - A: Ano, jako krok v existujícím jobu `ios` (macOS, systémový `/usr/bin/python3`, bez nové akce). **[neověřeno: verze Pythonu na runneru]**, runner ji vypíše. (Recommended)
 - B: Ano, nový job na Ubuntu s `actions/setup-python` 3.9 (pin na SHA); runner potřebuje parametr interpretu.
 - C: Ne, jen lokálně před PR.
+- **Provedeno** (`chore/ci-hook-testy`, 13. 12. 2026): krok „Hook bash-guard – testy“ v jobu `ios` hned po checkoutu, `test-bash-guard.sh` beze změny skriptů. Runner: `macos-latest` = obraz `macos-26-arm64` (20261207.0551), výchozí Xcode 26.6; `/usr/bin/python3` očekávaně 3.9.6 **[neověřeno do prvního běhu CI]**, krok verzi vypíše a při jiné než 3.9.x přidá varování, test proběhne. Podrobně `14` kap. 5.
 
 **O16 – Potvrzuješ odchylky prototypu od v1, rozhodnuté v noci?** Název `bash-guard`; obecné heredocy (tělo s uvozovkami = data, pro interpret kód) a komentáře ve dvou variantách; GX místo K2 u W1 se zakázanou volbou a `gh auth status --json` → deny; `sed` (BSD) a `jq` mezi bezpečnými; R jen při HEAD hlavní kopie = `main`; spuštění souboru v příkazu se zmínkou git+push nebo `gh` → U; neznámý příkaz → U jen se spouštěcím slovem v segmentu nebo push v celém příkazu; `sh/bash -n` a `git config --get` → N.
 - A: Ano, všechny. (Recommended)
