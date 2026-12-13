@@ -33,6 +33,7 @@ internal enum class StavZnacky { ZAPSANA, CEKA_NEBLOKUJE, CEKA_BLOKUJE, NEZJISTE
  * @param k5BlokujeCteni [K5 A]: [dlouhodobe], evidence neprázdná a kód není známý přechodný → prodej stojí
  * @param znackaDlouhodobe [K5 A]: zápis značky selhává > 72 h a evidence je neprázdná → prodej stojí
  * @param auditZnacky audit při opakovaném zápisu čekající značky (ř. 8, 9, potlačení); `null` = bez auditu
+ * @param vyreseno značka čeká po vyřešení rozhodnutí v běžícím procesu (potvrzení, PR 5 „nové Z“)
  */
 internal class VysledekKroku7(
     val rozhodnuti: RozhodnutiZarizeni?,
@@ -43,13 +44,21 @@ internal class VysledekKroku7(
     val k5BlokujeCteni: Boolean = false,
     val znackaDlouhodobe: Boolean = false,
     val auditZnacky: DuvodObnovy? = null,
+    val vyreseno: Boolean = false,
 ) {
     /** [K5 A]: prodej stojí (fronta běží). */
     val k5Blokuje: Boolean get() = k5BlokujeCteni || znackaDlouhodobe
 
+    /**
+     * Stav po vyřešení rozhodnutí (potvrzení, potlačení `CIZI_ZNACKA`): opakování z registru jen zapíše značku
+     * a celou detekci nepřepočítává (op 2). U ř. 7–9 se po neúplném běhu opakuje celý krok 7.
+     */
+    val poVyreseni: Boolean get() = vyreseno || auditZnacky == DuvodObnovy.PO_ROZHODNUTI
+
     /** Kopie po vyřešení rozhodnutí: bez rozhodnutí, s novým stavem značky (příznaky čtení zůstanou). */
-    fun sZnackou(stav: StavZnacky, audit: DuvodObnovy?) =
-        VysledekKroku7(null, trezorNedostupny, stav, uplny, dlouhodobe, k5BlokujeCteni, znackaDlouhodobe, audit)
+    fun sZnackou(stav: StavZnacky, audit: DuvodObnovy?) = VysledekKroku7(
+        null, trezorNedostupny, stav, uplny, dlouhodobe, k5BlokujeCteni, znackaDlouhodobe, audit, vyreseno = true,
+    )
 
     override fun toString() = "VysledekKroku7($rozhodnuti, trezor=$trezorNedostupny, $znacka, uplny=$uplny, " +
         "dlouhodobe=$dlouhodobe, k5=$k5Blokuje)"
@@ -336,6 +345,7 @@ internal class KrokZarizeni(
             k5BlokujeCteni = predchozi.k5BlokujeCteni,
             znackaDlouhodobe = zapisovy.znackaDlouhodobe,
             auditZnacky = predchozi.auditZnacky,
+            vyreseno = predchozi.vyreseno,
         )
     }
 

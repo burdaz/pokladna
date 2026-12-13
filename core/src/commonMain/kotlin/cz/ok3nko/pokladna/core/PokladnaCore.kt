@@ -286,9 +286,10 @@ class PokladnaCore internal constructor(
     }
 
     /**
-     * Vrácení instance z registru (docs/24 kap. 8, op S6), pod zámkem záznamu. Přednost má čekající značka bez
-     * rozhodnutí (op 2, tester 3): jen nový pokus o zápis – po vyřešení v běžícím procesu se celá detekce
-     * nepřepočítává. Jinak se krok 7 zopakuje celý jen po neúplném běhu (trezor nedostupný). Stav se čte až na
+     * Vrácení instance z registru (docs/24 kap. 8, op S6), pod zámkem záznamu. Čekající značka bez rozhodnutí
+     * **po vyřešení** (potvrzení, potlačení) nebo po úplném běhu: jen nový pokus o zápis – celá detekce se
+     * nepřepočítává (op 2, tester 3). Po neúplném běhu (trezor nedostupný, i u ř. 7–9 s čekající značkou) se
+     * krok 7 zopakuje celý: zapíše značku a zopakuje i kontrolu restartu řady. Stav se čte až na
      * `zapis.dispatcher` (souběh se `zkusZapsatZnacku`); instance rozhodnutí se mění jen při změně situace (op N-N1).
      */
     internal suspend fun opakujKrok7() {
@@ -296,7 +297,9 @@ class PokladnaCore internal constructor(
             val k = krok7
             val cekaZnacka = k.znacka == StavZnacky.CEKA_BLOKUJE || k.znacka == StavZnacky.CEKA_NEBLOKUJE
             val novy = when {
-                cekaZnacka && _rozhodnuti.value == null -> {
+                // jen zápis značky: po vyřešení (op 2), nebo když minulý běh byl úplný; ř. 7–9 po neúplném běhu
+                // (např. nedostupné stavy řady) → celý krok 7 (zapíše značku i zopakuje kontrolu restartu)
+                cekaZnacka && _rozhodnuti.value == null && (k.uplny || k.poVyreseni) -> {
                     brana.overOk()
                     val krok = krokZarizeni(db)
                     val ok = krok.zapisZnackuZnovu(k.auditZnacky)

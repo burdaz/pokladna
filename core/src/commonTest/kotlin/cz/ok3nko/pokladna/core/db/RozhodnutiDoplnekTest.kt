@@ -83,16 +83,51 @@ class RozhodnutiDoplnekTest {
         assertTrue(c.upozorneni.value.none { it is UpozorneniPriOtevreni.ZnackaNezapsana })
     }
 
-    /** op 2: z registru má přednost samotný zápis čekající značky (žádné nové čtení značky ani detekce). */
+    /**
+     * ř. 9 + selhávající zápis značky + nedostupné stavy řady: opakování z registru spustí celý krok 7 –
+     * znovu čte stavy (kontrola restartu se zopakuje), i když zápis značky dál selhává; po obnovení stavů
+     * se restart řady zjistí v běžícím procesu.
+     */
     @Test
-    fun registrNejdrivZapisZnacky() = sCore { adresar ->
+    fun registrPoNeuplnemBehuZnovuCteStavy() = sCore { adresar ->
         val (o, c) = radek9BezStavu(adresar)
+        val stavy = o.trezor.cteniStavu
+        assertSame(c, o.prod())
+        assertTrue(o.trezor.cteniStavu > stavy, "opakování z registru musí znovu číst stavy řady")
+        assertEquals(StavZnacky.CEKA_NEBLOKUJE, c.krok7.znacka)
+        assertFalse(c.krok7.uplny)
+        // stavy zase dostupné a zápis značky projde → restart řady se zjistí
+        o.trezor.stavyVysledek = null
+        o.trezor.stavy[PROD] = mutableListOf(cz.ok3nko.pokladna.core.platform.StavRady(ROK, 1, 50))
+        o.trezor.zapisUspeje = true
+        assertSame(c, o.prod())
+        assertEquals(StavZnacky.ZAPSANA, c.krok7.znacka)
+        assertTrue(c.krok7.uplny)
+        assertEquals(DuvodRozhodnuti.RESTART_RADY, c.rozhodnutiZarizeni.value?.duvod)
+        assertEquals(1, c.udalosti().count { it == "TREZOR_ZNACKA_OBNOVENA|duvod=ALIAS" })
+    }
+
+    /** op 2: po vyřešení (potlačení `CIZI_ZNACKA`) se z registru jen zapisuje značka, detekce se nepřepočítává. */
+    @Test
+    fun registrPoVyreseniJenZapisZnacky() = sCore { adresar ->
+        val o = Otevirac(adresar)
+        o.trezor.znacka = Trezor.Nalezeno("cizi")
+        val inst = o.prod().let { c ->
+            c.driver.dbInfo().instalace.also { c.zavri() }
+        }
+        pripravDb(adresar, PROD) { t ->
+            t.vyreseni(cz.ok3nko.pokladna.core.zarizeni.Podklad.CiziZnacka(inst, "cizi"), "NOVA_DB")
+        }
+        o.trezor.zapisUspeje = false
+        val c = o.prod()
+        assertEquals(StavZnacky.CEKA_BLOKUJE, c.krok7.znacka)
+        assertTrue(c.krok7.poVyreseni)
         o.trezor.zapisUspeje = true
         val cteni = o.trezor.cteniZnacky
         assertSame(c, o.prod())
         assertEquals(cteni, o.trezor.cteniZnacky, "jen zápis značky, ne celá detekce")
         assertEquals(StavZnacky.ZAPSANA, c.krok7.znacka)
-        assertEquals(1, c.udalosti().count { it == "TREZOR_ZNACKA_OBNOVENA|duvod=ALIAS" })
+        assertEquals(1, c.udalosti().count { it == "TREZOR_ZNACKA_OBNOVENA|duvod=PO_ROZHODNUTI" })
     }
 
     /** op 2: souběh vrácení z registru a `zkusZapsatZnacku` – jeden audit, stav se nevrací ze ZAPSANA. */
