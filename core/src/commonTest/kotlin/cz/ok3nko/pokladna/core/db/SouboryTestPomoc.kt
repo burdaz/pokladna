@@ -66,3 +66,39 @@ internal class PoruchoveUpravy(private val d: UpravySouboruDb, var k: Int = 0) :
         d.fsyncAdresare()
     }
 }
+
+/**
+ * Porucha na **každé** operaci úprav souborů včetně čtení (stav adresáře, výpis, `existuje`, čtení
+ * příznaku, volné místo, cesta pro `VACUUM INTO`): operace číslo [k] (od 1) hodí chybu I/O; [k] = 0
+ * nikdy. [operace] = názvy provedených operací v pořadí (diagnostika).
+ */
+internal class PoruchoveUpravyVse(private val d: UpravySouboruDb, var k: Int = 0) : UpravySouboruDb {
+    val operace = mutableListOf<String>()
+    val nastala: Boolean get() = k in 1..operace.size
+
+    private fun <T> krok(nazev: String, blok: () -> T): T {
+        operace += nazev
+        if (operace.size == k) throw ChybaSouboruException(ChybaSouboruException.EIO, ChybaSouboruException.POSIX, false)
+        return blok()
+    }
+
+    override fun stavAdresare() = krok("stavAdresare") { d.stavAdresare() }
+    override fun zalozAdresar() = krok("zalozAdresar") { d.zalozAdresar() }
+    override fun vypis() = krok("vypis") { d.vypis() }
+    override fun existuje(n: NazevSouboru) = krok("existuje ${n.nazev}") { d.existuje(n) }
+    override fun ctiPriznak(n: NazevSouboru.Smazatelny.Priznak) = krok("ctiPriznak") { d.ctiPriznak(n) }
+    override fun zapisNovy(n: NazevSouboru.Smazatelny, obsah: ByteArray) = krok("zapisNovy ${n.nazev}") { d.zapisNovy(n, obsah) }
+    override fun nahradPriznak(tmp: NazevSouboru.Smazatelny.PriznakTmp, cil: NazevSouboru.Smazatelny.Priznak) =
+        krok("nahradPriznak") { d.nahradPriznak(tmp, cil) }
+    override fun smaz(n: NazevSouboru.Smazatelny) = krok("smaz ${n.nazev}") { d.smaz(n) }
+    override fun presun(z: NazevSouboru, na: NazevSouboru) = krok("presun ${z.nazev}") { d.presun(z, na) }
+    override fun fsyncSouboru(n: NazevSouboru) = krok("fsyncSouboru ${n.nazev}") { d.fsyncSouboru(n) }
+    override fun fsyncAdresare() = krok("fsyncAdresare") { d.fsyncAdresare() }
+    override fun volneMisto() = krok("volneMisto") { d.volneMisto() }
+    override fun ochranSnimek(n: NazevSouboru.Smazatelny.SnimekTmp) = krok("ochranSnimek") { d.ochranSnimek(n) }
+    override fun cestaProSqlite(n: NazevSouboru.Smazatelny.SnimekTmp) = krok("cestaProSqlite") { d.cestaProSqlite(n) }
+}
+
+/** SHA-256 jako hex (bajtová shoda bez porovnávání celých polí ve výpisu chyby). */
+internal fun sha(b: ByteArray): String =
+    cz.ok3nko.eet.crypto.Sha256.digest(b).joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }

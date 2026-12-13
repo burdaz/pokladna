@@ -1,10 +1,13 @@
 package cz.ok3nko.pokladna.core.db
 
+import co.touchlab.kermit.Logger
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.KontrolaDb
 import cz.ok3nko.pokladna.core.OtevreniParametry
 import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.PokladnaCore
+import cz.ok3nko.pokladna.core.UlozisteDb
+import cz.ok3nko.pokladna.core.UlozisteDbImpl
 import cz.ok3nko.pokladna.core.Zalozeni
 import cz.ok3nko.pokladna.core.platform.FakeHodiny
 import cz.ok3nko.pokladna.core.platform.FakeTrezor
@@ -30,7 +33,15 @@ internal class Otevirac(
     val hodiny: FakeHodiny = FakeHodiny(),
     val trezor: FakeTrezor = FakeTrezor(),
     var upravy: (UpravySouboruDb) -> UpravySouboruDb = { it },
+    /** Obal továrny driveru (simulace Android `onCorruption`, docs/22 kap. 6.4). */
+    var tovarna: (DriverFactory) -> DriverFactory = { it },
+    var logger: Logger? = null,
 ) {
+    fun uloziste(): UlozisteDb {
+        val u = platforma.uloziste(adresar, upravy)
+        return UlozisteDbImpl(u.klic, tovarna(u.tovarna), u.upravy, u::otevriJenProCteni, u.jeIos)
+    }
+
     suspend fun otevri(
         prostredi: EetEnvironment = EetEnvironment.PLAYGROUND,
         rezim: RezimDb = RezimDb.PLNY,
@@ -39,9 +50,7 @@ internal class Otevirac(
         haky: HakyOtevreni = HakyOtevreni(),
         chranena: Boolean? = true,
     ): OtevreniVysledek = PokladnaCore.otevri(
-        OtevreniParametry(prostredi, rezim, platforma.uloziste(adresar, upravy), trezor, hodiny, zalozeni, kontrola, {
-            chranena
-        }),
+        OtevreniParametry(prostredi, rezim, uloziste(), trezor, hodiny, zalozeni, kontrola, { chranena }, logger),
         haky,
     )
 
