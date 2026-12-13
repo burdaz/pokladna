@@ -1,6 +1,11 @@
 package cz.ok3nko.pokladna.core
 
 import app.cash.sqldelight.db.QueryResult
+import cz.ok3nko.pokladna.core.db.DbZavrenaException
+import cz.ok3nko.pokladna.core.platform.ERR_SEC_INTERACTION_NOT_ALLOWED
+import cz.ok3nko.pokladna.core.zarizeni.KrokZarizeni
+import cz.ok3nko.pokladna.core.zarizeni.StavZnacky
+import cz.ok3nko.pokladna.core.zarizeni.ZarizeniNeovereneException
 import cz.ok3nko.pokladna.core.db.NazevSouboru
 import cz.ok3nko.pokladna.core.platform.Trezor
 import cz.ok3nko.pokladna.core.zarizeni.CteniZ
@@ -170,6 +175,159 @@ class PokladnaCore internal constructor(
         return v
     }
 
+    /**
+     * [K1 A]: „Tentýž telefon, data nebyla přenesena“ – Z beze změny (docs/24 kap. 7.2). Jen
+     * `r.puvodniTelefonPovolen` (`ZNACKA_CHYBI`, Android), nikdy jako výchozí volba. Platí jen za dvou podmínek
+     * (docs/22 kap. 8.3, docs/16 kap. 6.6.1): (a) s touto DB se na jiném zařízení neprodává; (b) DB obsahuje
+     * všechna čísla, která toto zařízení přidělilo. Detekce se v transakci zopakuje s čerstvými vstupy (op S7);
+     * pořadí audit `ROZHODNUTI_ZARIZENI(volba=PUVODNI)` → rozhodnutí `null` → teprve potom zápis značky.
+     * `instalace` se nemění. Selže-li zápis značky, prodej stojí a příští otevření se zeptá znovu (fail-closed).
+     */
+    suspend fun potvrdPuvodniTelefon(r: RozhodnutiZarizeni): PotvrzeniZarizeni = try {
+        require(r.puvodniTelefonPovolen) { "Volba „původní telefon“ není povolena" }
+        val (aktivni, inst) = withContext(zapis.dispatcher) {
+            brana.overOk()
+            ZdrojDetekceDb(db, brana).let { it.aktivniAlias() to it.instalace() }
+        }
+        // trezor čerstvě a mimo zápisový dispečer (op N5)
+        val (znacka, alias) = withContext(Dispatchers.IO) {
+            trezor.znackaInstalace(prostredi) to aktivni?.let { trezor.existujeAlias(it, inst) }
+        }
+        val v = withContext(zapis.dispatcher) {
+            if (r !== _rozhodnuti.value) return@withContext PotvrzeniZarizeni.Neaktualni
+            val ted = ted()
+            val p = zapis.zapisovaTransakce {
+                val znovu = krokZarizeni(this).znovu(znacka, aktivni, alias)
+                if (znovu == null || znovu.first != r.duvod || znovu.second != r.situace) {
+                    return@zapisovaTransakce PotvrzeniZarizeni.Neaktualni
+                }
+                udalostQueries.zapsat(
+                    ted,
+                    TypUdalosti.ROZHODNUTI_ZARIZENI,
+                    "situace=${r.situace};duvod=${r.duvod};volba=PUVODNI",
+                )
+                PotvrzeniZarizeni.Potvrzeno(false)
+            }
+            if (p is PotvrzeniZarizeni.Potvrzeno) {
+                _rozhodnuti.value = null
+                krok7 = krok7.sZnackou(StavZnacky.CEKA_BLOKUJE, audit = null)
+                aktualizujUpozorneniZarizeni()
+            }
+            p
+        }
+        if (v !is PotvrzeniZarizeni.Potvrzeno) {
+            v
+        } else {
+            // zavření mezitím: rozběhnuté potvrzení doběhne, značka nezávisí na DB (docs/24 kap. 8)
+            val ok = try {
+                zkusZapsatZnacku()
+            } catch (e: DbZavrenaException) {
+                trezor.ulozZnackuInstalace(prostredi, inst).ok
+            }
+            PotvrzeniZarizeni.Potvrzeno(ok)
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: DbZavrenaException) {
+        PotvrzeniZarizeni.Zavreno
+    } catch (e: Exception) {
+        log?.w { "Potvrzení zařízení selhalo: ${e::class.simpleName}" }
+        PotvrzeniZarizeni.Chyba(e::class.simpleName ?: "?")
+    }
+
+    /**
+     * Opakovaný zápis čekající značky (docs/24 kap. 2.3, 7.1): PR 5 před první konfigurací (ř. 7/8), po vyřešení
+     * rozhodnutí („nové Z“, potvrzení) a vrácení instance z registru. **Odmítne** (`false` bez volání trezoru),
+     * dokud trvá rozhodnutí (op N-V1): zápis by u `NOVA_DB` (ř. 3) nebo cizí značky rozhodnutí zrušil bez volby Z.
+     * Při přeskočené detekci (`NEZJISTENO`) nezapisuje nic (zápis by obešel detekci klonu).
+     * @return `true` = značka je zapsaná
+     */
+    internal suspend fun zkusZapsatZnacku(): Boolean = withContext(zapis.dispatcher) {
+        if (_rozhodnuti.value != null) return@withContext false
+        val k = krok7
+        when (k.znacka) {
+            StavZnacky.ZAPSANA -> return@withContext true
+            StavZnacky.NEZJISTENO -> return@withContext false
+            StavZnacky.CEKA_BLOKUJE, StavZnacky.CEKA_NEBLOKUJE -> Unit
+        }
+        brana.overOk()
+        val krok = krokZarizeni(db)
+        val ok = krok.zapisZnackuZnovu(k.auditZnacky)
+        krok7 = krok.poZapisu(null, if (ok) StavZnacky.ZAPSANA else k.znacka, k.auditZnacky)
+        aktualizujUpozorneniZarizeni()
+        ok
+    }
+
+    /**
+     * PR 5: volat **uvnitř `zapis {}`** na jediném místě přidělení čísla (docs/24 kap. 14). V PRODUKCI vyhodí
+     * [ZarizeniNeovereneException], trvá-li rozhodnutí, čeká-li blokující značka nebo [K5 A] blokace; fronta
+     * (doslání) se nekontroluje nikdy.
+     */
+    internal fun overZarizeniProProdej() {
+        if (prostredi != EetEnvironment.PRODUKCE) return
+        val k = krok7
+        if (_rozhodnuti.value != null || k.znacka == StavZnacky.CEKA_BLOKUJE || k.k5Blokuje) {
+            throw ZarizeniNeovereneException()
+        }
+    }
+
+    /**
+     * Vrácení instance z registru (docs/24 kap. 8, op S6), pod zámkem záznamu: krok 7 se zopakuje celý jen
+     * po neúplném běhu (trezor nedostupný), jinak jen nový pokus o zápis čekající značky (a jen bez rozhodnutí).
+     * Běží na `zapis.dispatcher`; instance rozhodnutí se mění jen při změně situace (op N-N1).
+     */
+    internal suspend fun opakujKrok7() {
+        val k = krok7
+        val cekaZnacka = k.znacka == StavZnacky.CEKA_BLOKUJE || k.znacka == StavZnacky.CEKA_NEBLOKUJE
+        if (k.uplny && !(cekaZnacka && _rozhodnuti.value == null)) return
+        withContext(zapis.dispatcher) {
+            brana.overOk()
+            val krok = krokZarizeni(db)
+            val novy = if (!k.uplny) {
+                val znacka = trezor.znackaInstalace(prostredi)
+                if (znacka is Trezor.Nedostupny && znacka.kod == ERR_SEC_INTERACTION_NOT_ALLOWED) return@withContext
+                krok.proved(znacka, zalozeno = false)
+            } else {
+                val ok = krok.zapisZnackuZnovu(k.auditZnacky)
+                krok.poZapisu(null, if (ok) StavZnacky.ZAPSANA else k.znacka, k.auditZnacky)
+            }
+            krok7 = novy
+            nastavRozhodnuti(novy.rozhodnuti)
+        }
+        aktualizujUpozorneniZarizeni()
+    }
+
+    /** Nová instance jen při změně (duvod, situace, rozdíly, trezorNedostupny) – op N-N1; v PG vždy `null`. */
+    private fun nastavRozhodnuti(n: RozhodnutiZarizeni?) {
+        val cur = _rozhodnuti.value
+        _rozhodnuti.value = when {
+            prostredi != EetEnvironment.PRODUKCE || n == null -> null
+            cur != null && cur.stejne(n) -> cur
+            else -> n
+        }
+    }
+
+    private fun krokZarizeni(d: PokladnaDb) =
+        KrokZarizeni(prostredi, trezor, odkladani, ZdrojDetekceDb(d, brana), zapis, ted, uloziste.jeIos, log)
+
+    /** Trvalá upozornění z posledního kroku 7 (docs/24 kap. 2.1). */
+    private fun upozorneniZarizeni(): List<UpozorneniPriOtevreni> = buildList {
+        val k = krok7
+        k.trezorNedostupny?.let { add(UpozorneniPriOtevreni.TrezorNedostupny(it, k.dlouhodobe, k.k5BlokujeCteni)) }
+        when (k.znacka) {
+            StavZnacky.CEKA_BLOKUJE -> add(UpozorneniPriOtevreni.ZnackaNezapsana(blokuje = true))
+            StavZnacky.CEKA_NEBLOKUJE -> add(UpozorneniPriOtevreni.ZnackaNezapsana(blokuje = k.znackaDlouhodobe))
+            StavZnacky.ZAPSANA, StavZnacky.NEZJISTENO -> Unit
+        }
+    }
+
+    private fun aktualizujUpozorneniZarizeni() {
+        val nova = upozorneniZarizeni()
+        _upozorneni.update { l ->
+            l.filterNot { it is UpozorneniPriOtevreni.TrezorNedostupny || it is UpozorneniPriOtevreni.ZnackaNezapsana } + nova
+        }
+    }
+
     /** Objekty schématu čtených tabulek vlastní DB (allowlist DDL pro odložené DB téže verze, docs/24 kap. 5.3). */
     private fun allowlistVlastniDb(): Set<ObjektDdl> = brana.hlidej {
         driver.executeQuery(
@@ -220,6 +378,7 @@ class PokladnaCore internal constructor(
         val opakovane = brana.hlidej { pocetNepotvrzenychVOkne(db, ted()) } >= OPAKOVANI_POCET
         val trvala = buildList {
             if (odlozene.isNotEmpty()) add(UpozorneniPriOtevreni.OdlozeneDb(odlozene))
+            addAll(upozorneniZarizeni())
             qr.forEach { add(UpozorneniPriOtevreni.NedokoncenaQr(it.porad_cis, it.pridelen, it.castka_qr, it.celkem)) }
             if (opakovane) add(UpozorneniPriOtevreni.PoskozeniNepotvrzeno(opakovane = true))
         }
@@ -310,6 +469,11 @@ class PokladnaCore internal constructor(
                             // upozorněními (tester 3); CORRUPT přepne bránu na POSKOZENA → znovu od kroku 1
                             runCatching { c.obnovOdvozenaUpozorneni() }.onFailure {
                                 c.log?.w { "Přepočet upozornění selhal: ${it::class.simpleName}" }
+                            }
+                            // krok 7 znovu jen po neúplném běhu nebo s čekající značkou (docs/24 kap. 8);
+                            // přechodná chyba instanci nezavírá, CORRUPT přepne bránu (jako přepočet výše)
+                            runCatching { c.opakujKrok7() }.onFailure {
+                                c.log?.w { "Opakování kroku 7 selhalo: ${it::class.simpleName}" }
                             }
                             if (c.zdravi.value == ZdraviDb.OK) {
                                 return@withContext OtevreniVysledek.Ok(c, c.upozorneni.value)

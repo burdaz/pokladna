@@ -59,6 +59,9 @@ internal class FakeTrezor(
     /** Před vrácením značky (souběh mezi detekcí a potvrzením). */
     var priCteniZnacky: (() -> Unit)? = null
 
+    /** Při zápisu značky (pořadí audit → trezor). */
+    var priZapisuZnacky: (() -> Unit)? = null
+
     private fun hod(metoda: String) {
         if (metoda in hazet) throw IllegalStateException("Trezor $metoda: $tajemstvi")
     }
@@ -75,6 +78,7 @@ internal class FakeTrezor(
     override fun ulozZnackuInstalace(prostredi: EetEnvironment, uuid: String): Boolean {
         zapisyZnacky++
         zapisy += prostredi to uuid
+        priZapisuZnacky?.invoke()
         hod("ulozZnackuInstalace")
         if (zapisUspeje) zapsane[prostredi] = Trezor.Nalezeno(uuid)
         return zapisUspeje

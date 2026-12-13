@@ -270,6 +270,17 @@ class CteniZarizeniTest {
         assertFalse(precti(spoj(listOf(listOf("4")), listOf(listOf("2027", "4")))).neverohodne)
     }
 
+    /** Zpevňující pragmy platí (zpětné čtení; Android API 31 a 35 – device test, bz N-b). */
+    @Test
+    fun zpevnujiciPragmy() = sCore { adresar ->
+        val t = odlozKopii(adresar, 11) { db -> db.provoz() }
+        platforma.uloziste(adresar).otevriNeduveryhodnou(t, false, 2_000).use { c ->
+            assertEquals(listOf(listOf<String?>("0")), c.dotaz("PRAGMA trusted_schema"))
+            assertEquals(listOf(listOf<String?>("1")), c.dotaz("PRAGMA cell_size_check"))
+            assertEquals(listOf(listOf<String?>("0")), c.dotaz("PRAGMA mmap_size"))
+        }
+    }
+
     /** Rozpočet vyčerpán → `CASOVY_LIMIT` (rozpočet 0: první dotaz po pragmách). */
     @Test
     fun casovyLimit() = sCore { adresar ->
