@@ -118,4 +118,7 @@ enum class TypUdalosti(override val kod: String) : KodDb {
     ODCHYLKA_CASU("ODCHYLKA_CASU"),
     NEVEROHODNY_CAS("NEVEROHODNY_CAS"),
     MIGRACE("MIGRACE"),
+
+    /** [Q1 A]: příznak poškození, `integrity_check` prošel (docs/22 kap. 6.3). */
+    POSKOZENI_NEPOTVRZENO("POSKOZENI_NEPOTVRZENO"),
 }

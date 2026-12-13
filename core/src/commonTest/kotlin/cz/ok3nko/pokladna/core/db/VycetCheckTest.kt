@@ -45,7 +45,7 @@ class VycetCheckTest {
             assertEquals(s.kody, literaly, "${s.tabulka}.${s.sloupec}")
         }
         assertEquals(20, DuvodPokusu.entries.size)
-        assertEquals(22, TypUdalosti.entries.size)
+        assertEquals(23, TypUdalosti.entries.size)
     }
 
     @Test
@@ -119,7 +119,7 @@ class VycetCheckTest {
     @Test
     fun kodyUdalostiProjdou() = sDb { t ->
         for (typ in TypUdalosti.entries) t.udalost(typ)
-        assertEquals(22L, t.pocet("udalost"))
+        assertEquals(23L, t.pocet("udalost"))
         t.odmitneSql("CHECK constraint failed", "INSERT INTO udalost (cas, typ) VALUES (1, 'JINY')", "udalost")
     }
 

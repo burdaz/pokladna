@@ -134,3 +134,10 @@ VALUES (?, ?, ?, ?, ?, ?);
 
 smazatRezervacniPolozky:
 DELETE FROM rezervace_polozka WHERE porad_cis = ?;
+
+-- Nedokončená QR (docs/22 kap. 9): LEFT JOIN – hlásí se i rezervované číslo bez rezervace
+otevrenaRezervace:
+SELECT c.porad_cis, c.pridelen, r.castka_qr, r.celkem
+FROM cislo_dokladu c LEFT JOIN rezervace_qr r ON r.porad_cis = c.porad_cis
+WHERE c.stav = 'REZERVOVANO'
+ORDER BY c.pridelen, c.porad_cis;

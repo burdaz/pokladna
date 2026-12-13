@@ -10,7 +10,8 @@ CREATE TABLE udalost (
     'OBNOVA_ZALOHY', 'KLON_INSTALACE', 'RESTART_RADY', 'ROZHODNUTI_ZARIZENI', 'TREZOR_NEDOSTUPNY',
     'TREZOR_ZNACKA_OBNOVENA', 'CISLO_PROPADLO', 'OPRAVA_PLATBY', 'PRERUSENY_POKUS', 'BLOKACE',
     'ZASAH_BLOKACE', 'ZASAH_ODMITNUTA', 'PRVNI_POKUS_BLOKOVAN', 'NEPLATNA_ODPOVED',
-    'ZAPIS_POK_SELHAL', 'ODCHYLKA_CASU', 'NEVEROHODNY_CAS', 'MIGRACE')),
+    'ZAPIS_POK_SELHAL', 'ODCHYLKA_CASU', 'NEVEROHODNY_CAS', 'MIGRACE',
+    'POSKOZENI_NEPOTVRZENO')),
   detail TEXT
 );
 
@@ -22,3 +23,7 @@ BEGIN SELECT RAISE(ABORT, 'udalost je jen pro pripis'); END;
 
 zapsat:
 INSERT INTO udalost (cas, typ, detail) VALUES (?, ?, ?);
+
+-- docs/22 kap. 9: eskalace [Q1 A] (2. nepotvrzené poškození do 30 dní)
+posledniTypu:
+SELECT id, cas, detail FROM udalost WHERE typ = :typ ORDER BY id DESC LIMIT 1;
