@@ -55,7 +55,7 @@ class CiziKliceTest {
         t.db.ciselnaRadaQueries.propadnout(t.cas, DuvodPropadnuti.ZRUSENO, r)
         t.sql("DELETE FROM rezervace_qr WHERE porad_cis = '$r'")
         assertEquals(listOf(0L, 0L), listOf(t.pocet("rezervace_qr"), t.pocet("rezervace_polozka")))
-        assertEquals(emptyList(), t.d.radky("PRAGMA foreign_key_check", 4))
+        assertEquals(emptyList(), t.d.pragma("PRAGMA foreign_key_check", 4))
     }
 
     /** trzba.porad_cis → cislo_dokladu (zakryto `trzba_vznik`) a smazání použitého čísla. */

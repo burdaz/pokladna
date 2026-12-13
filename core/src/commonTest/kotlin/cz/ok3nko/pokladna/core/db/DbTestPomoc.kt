@@ -95,6 +95,19 @@ internal fun SqlDriver.radky(sql: String, sloupcu: Int): List<String> = executeQ
     0,
 ).value
 
+/**
+ * Výsledek `PRAGMA` jako [radky], ale **uvnitř transakce** – na spojení, které zapisuje (jako [PragmyDb]).
+ * Pragmy nad schématem (`table_info`, `index_list`, `foreign_key_list`, `foreign_key_check` …)
+ * na Androidu 12 (SQLite 3.32) neověřují `schema_version`: po DDL na primárním spojení (založení
+ * v `onCreate`, migrace, DDL v testu) vrací na čtecím spojení poolu výsledek podle zastaralého
+ * schématu – prázdný, dokud na tom spojení neproběhne běžný dotaz (`foreign_key_check` pak
+ * falešně „v pořádku“). Ověřeno na AVD `Pokladna_API_31`; na API 35, JVM a iOS testy procházejí.
+ */
+internal fun SqlDriver.pragma(sql: String, sloupcu: Int): List<String> {
+    require(sql.startsWith("PRAGMA ")) { "jen PRAGMA: $sql" }
+    return vTransakci(this) { radky(sql, sloupcu) }
+}
+
 internal fun SqlDriver.userVersion(): Long = SpravaVerze.userVersion(this)
 
 internal fun SqlDriver.dbInfo() = pokladnaDb(this).dbInfoQueries.nacist().executeAsOne()

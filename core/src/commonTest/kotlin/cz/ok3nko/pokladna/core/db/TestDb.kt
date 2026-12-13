@@ -108,7 +108,7 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
 
     /** Snímek řádků podle podmínky [klic] (všechny sloupce + `rowid`, `quote`). */
     fun radek(tabulka: String, klic: String): String {
-        val sloupce = listOf("rowid") + d.radky("PRAGMA table_info($tabulka)", 6).map { it.split("|")[1] }
+        val sloupce = listOf("rowid") + d.pragma("PRAGMA table_info($tabulka)", 6).map { it.split("|")[1] }
         val vyraz = sloupce.joinToString(" || '|' || ") { "quote($it)" }
         return d.radky("SELECT $vyraz FROM $tabulka WHERE $klic ORDER BY rowid", 1).joinToString("\n")
     }
