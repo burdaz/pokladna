@@ -17,9 +17,13 @@ eetxml="eet/src/commonMain/kotlin/cz/ok3nko/eet/xml/EetXml.kt"
 # Cesty oddělené NUL (-z): bez escapování diakritiky (core.quotePath), jinak by "docs/zdroje/P\305\231…"
 # nesedlo na žádný vzor. Do souboru, aby chyba gitu ukončila hook (set -e) => fail-closed.
 staged_z=$(mktemp)
-trap 'rm -f "$staged_z"' EXIT
+diff_f=$(mktemp)
+trap 'rm -f "$staged_z" "$diff_f"' EXIT
 git diff --cached -z --name-only --diff-filter=ACMR > "$staged_z"
 [ -s "$staged_z" ] || exit 0
+# Obsah pro kontroly klíče a hesel: --text (ani .gitattributes -diff, ani binární soubor nic neskryje),
+# bez textconv, externího diffu a barev; do souboru, aby chyba gitu ukončila hook (fail-closed).
+git diff --cached -U0 --text --no-textconv --no-ext-diff --no-color > "$diff_f"
 
 fail=0
 eet_zmenen=0
@@ -31,8 +35,15 @@ while IFS= read -r -d '' f; do
   fi
 done < "$staged_z"
 
-if git diff --cached -U0 | obsahuje_privatni_klic; then
+if obsahuje_privatni_klic < "$diff_f"; then
   echo "✖ Commit obsahuje privátní klíč (BEGIN … PRIVATE KEY)" >&2
+  fail=1
+fi
+
+if vzory=$(obsahuje_heslo_natvrdo < "$diff_f"); then
+  while IFS= read -r p; do
+    echo "✖ Commit obsahuje podpisové heslo zapsané natvrdo (vzor: $p) – hesla jen z Keychain/prostředí (docs/21)" >&2
+  done <<< "$vzory"
   fail=1
 fi
 
