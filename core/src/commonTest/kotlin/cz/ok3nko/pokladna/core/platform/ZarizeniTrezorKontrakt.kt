@@ -87,6 +87,21 @@ internal abstract class ZarizeniTrezorKontrakt {
         assertEquals(Trezor.Nalezeno(false), novy().existujeAlias("eet-prod-0000000000000000", "x"))
     }
 
+    /** bz 6: neplatné vstupy se odmítnou bez účinku – značka jen jako UUID, alias jen ve vzoru `eet-…`. */
+    @Test
+    fun neplatneVstupy() {
+        val t = novy()
+        for (p in EetEnvironment.entries) {
+            assertFalse(t.ulozZnackuInstalace(p, ""))
+            assertFalse(t.ulozZnackuInstalace(p, "nevalidni uuid / .."))
+            assertFalse(t.ulozZnackuInstalace(p, "../eet-instalace-x"))
+            assertEquals(Trezor.Chybi, t.znackaInstalace(p))
+        }
+        for (a in listOf("", "../../x", "eet-instalace-produkce-1", "eet-prod-xyz", "eet-prod-0000000000000000/..")) {
+            assertEquals(Trezor.Nalezeno(false), t.existujeAlias(a, "i"), a)
+        }
+    }
+
     /** Žádná metoda nehází (podmínka merge PR 7), ani pro podivné vstupy. */
     @Test
     fun zadnaMetodaNehazi() {

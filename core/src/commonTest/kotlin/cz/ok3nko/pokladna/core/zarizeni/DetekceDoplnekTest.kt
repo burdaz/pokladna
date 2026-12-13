@@ -198,7 +198,7 @@ class DetekceDoplnekTest {
         val w = b.ulozZnackuInstalace(p, "u")
         assertFalse(w.ok)
         assertEquals(KOD_VYJIMKA_TREZORU, w.kod)
-        assertFalse(b.podporujeStavRady)
+        assertNull(b.podporujeStavRady)
         assertEquals(emptySet(), b.prechodneKody)
         assertEquals(6, zaznamy.size)
         zaznamy.forEach { assertFalse(tajne in it, it) }

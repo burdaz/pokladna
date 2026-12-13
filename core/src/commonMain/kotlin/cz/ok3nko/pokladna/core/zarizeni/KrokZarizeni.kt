@@ -11,6 +11,7 @@ import cz.ok3nko.pokladna.core.db.PokladnaDb
 import cz.ok3nko.pokladna.core.db.ZapisDb
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.platform.BezpecnyTrezor
+import cz.ok3nko.pokladna.core.platform.KOD_VYJIMKA_TREZORU
 import cz.ok3nko.pokladna.core.platform.Trezor
 
 /**
@@ -46,9 +47,9 @@ internal class VysledekKroku7(
     /** [K5 A]: prodej stojí (fronta běží). */
     val k5Blokuje: Boolean get() = k5BlokujeCteni || znackaDlouhodobe
 
-    /** Kopie s jiným stavem značky (po vyřešení rozhodnutí). */
+    /** Kopie po vyřešení rozhodnutí: bez rozhodnutí, s novým stavem značky (příznaky čtení zůstanou). */
     fun sZnackou(stav: StavZnacky, audit: DuvodObnovy?) =
-        VysledekKroku7(rozhodnuti, trezorNedostupny, stav, uplny, dlouhodobe, k5BlokujeCteni, znackaDlouhodobe, audit)
+        VysledekKroku7(null, trezorNedostupny, stav, uplny, dlouhodobe, k5BlokujeCteni, znackaDlouhodobe, audit)
 
     override fun toString() = "VysledekKroku7($rozhodnuti, trezor=$trezorNedostupny, $znacka, uplny=$uplny, " +
         "dlouhodobe=$dlouhodobe, k5=$k5Blokuje)"
@@ -218,7 +219,17 @@ internal class KrokZarizeni(
 
     /** Restart řady (docs/24 kap. 6.2): jen s podporou stavů, nastaveným Z a věrohodným rokem. */
     private fun kontrolaRady(inst: String, z: Int?, rok: Int?, ted: Long): RozhodnutiZarizeni? {
-        if (z == null || !trezor.podporujeStavRady || rok == null) return null
+        if (z == null || rok == null) return null
+        when (trezor.podporujeStavRady) {
+            false -> return null
+
+            null -> { // výjimka (bz 5): neúplný běh, ne tiché „bez podpory“
+                auditNedostupny(OperaceTrezoru.STAVY, KOD_VYJIMKA_TREZORU, ted)
+                return null
+            }
+
+            true -> Unit
+        }
         val stavy = when (val s = trezor.stavyRady(prostredi)) {
             is Trezor.Nalezeno -> s.hodnota
             Trezor.Chybi -> emptyList()
@@ -308,13 +319,25 @@ internal class KrokZarizeni(
         )
     }
 
-    /** Výsledek po opakovaném zápisu značky (stav značky a audit dodá volající). */
-    fun poZapisu(rozhodnuti: RozhodnutiZarizeni?, stav: StavZnacky, audit: DuvodObnovy?): VysledekKroku7 =
-        if (prostredi == EetEnvironment.PLAYGROUND) {
-            VysledekKroku7(null, null, stav, uplny = true)
-        } else {
-            vysledek(rozhodnuti, stav, zdroj.evidencePrazdna(), ted(), audit)
-        }
+    /**
+     * Výsledek po opakovaném zápisu značky (ke N1): příznaky čtení trezoru (`uplny`, `trezorNedostupny`,
+     * `dlouhodobe`, `k5BlokujeCteni`) a rozhodnutí se převezmou z [predchozi]; přepočítá se jen část zápisu
+     * (stav značky a [K5 A] trvale nezapsaná značka).
+     */
+    fun poZapisu(predchozi: VysledekKroku7, stav: StavZnacky): VysledekKroku7 {
+        if (prostredi == EetEnvironment.PLAYGROUND) return VysledekKroku7(null, null, stav, uplny = true)
+        val zapisovy = vysledek(null, stav, zdroj.evidencePrazdna(), ted(), predchozi.auditZnacky)
+        return VysledekKroku7(
+            null, // značka se zapisuje jen bez rozhodnutí; vyřešené rozhodnutí se nesmí vrátit (op 2)
+            predchozi.trezorNedostupny,
+            stav,
+            uplny = predchozi.uplny,
+            dlouhodobe = predchozi.dlouhodobe,
+            k5BlokujeCteni = predchozi.k5BlokujeCteni,
+            znackaDlouhodobe = zapisovy.znackaDlouhodobe,
+            auditZnacky = predchozi.auditZnacky,
+        )
+    }
 
     companion object {
         const val DEN_S = 86_400L

@@ -6,26 +6,29 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Obranný obal [ZarizeniTrezor] (docs/24 kap. 2.2, nález 14): výjimka z trezoru → [Trezor.Nedostupny]
- * s [KOD_VYJIMKA_TREZORU], u zápisu `false`. Loguje se jen `simpleName` výjimky (bz N1) – zpráva může
- * obsahovat cestu, alias nebo značku. Krok 1a otevření i krok 7 volají trezor jen přes tento obal.
+ * s [KOD_VYJIMKA_TREZORU], u zápisu `false`. Chytá každý `Throwable` kromě zrušení korutiny (i `Error`
+ * z nativní vrstvy – fail-closed: detekce je pak neúplná a audit ji hlásí, docs/24 kap. 0.5). Loguje se
+ * jen `simpleName` výjimky (bz N1) – zpráva může obsahovat cestu, alias nebo značku. Krok 1a otevření
+ * i krok 7 volají trezor jen přes tento obal; podkladový trezor je soukromý (bz 4).
  */
-internal class BezpecnyTrezor(val t: ZarizeniTrezor, private val log: Logger?) {
+internal class BezpecnyTrezor(private val t: ZarizeniTrezor, private val log: Logger?) {
     /** Výsledek zápisu: [ok], [kod] = 0 pro `false` z trezoru, [KOD_VYJIMKA_TREZORU] pro výjimku. */
     class Zapis(val ok: Boolean, val kod: Int)
 
-    val podporujeStavRady: Boolean
+    /** `null` = výjimka (bz 5: volající ji zaznamená jako nedostupné stavy, ne tiché „bez podpory“). */
+    val podporujeStavRady: Boolean?
         get() = try {
             t.podporujeStavRady
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             if (e is CancellationException) throw e
             vyjimka("podporujeStavRady", e)
-            false
+            null
         }
 
     val prechodneKody: Set<Int>
         get() = try {
             t.prechodneKody
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             if (e is CancellationException) throw e
             vyjimka("prechodneKody", e)
             emptySet()
@@ -41,7 +44,7 @@ internal class BezpecnyTrezor(val t: ZarizeniTrezor, private val log: Logger?) {
     fun ulozZnackuInstalace(p: EetEnvironment, uuid: String): Zapis = try {
         val ok = t.ulozZnackuInstalace(p, uuid)
         Zapis(ok, if (ok) 0 else KOD_ZAPIS_ODMITNUT)
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
         if (e is CancellationException) throw e
         vyjimka("ulozZnackuInstalace", e)
         Zapis(false, KOD_VYJIMKA_TREZORU)
@@ -49,13 +52,13 @@ internal class BezpecnyTrezor(val t: ZarizeniTrezor, private val log: Logger?) {
 
     private inline fun <T> cti(op: String, blok: () -> Trezor<T>): Trezor<T> = try {
         blok()
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
         if (e is CancellationException) throw e
         vyjimka(op, e)
         Trezor.Nedostupny(KOD_VYJIMKA_TREZORU)
     }
 
-    private fun vyjimka(op: String, e: Exception) {
+    private fun vyjimka(op: String, e: Throwable) {
         log?.w { "Trezor $op: výjimka ${e::class.simpleName}" }
     }
 

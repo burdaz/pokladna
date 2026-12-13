@@ -18,9 +18,9 @@ internal class FakeHodiny(var cas: Long = 1_800_000_000L) : Hodiny {
  * i zápisy a plní smlouvu [ZarizeniTrezor] (`FakeTrezorKontraktTest`).
  *
  * - [znacka] = značka pro prostředí bez vlastního zápisu; nastavení zahodí zapsané značky;
- * - [znackaJakoDb] = režim „značka = instalace DB“ pro testy 2b: [znackaInstalace] vrátí
- *   `Nalezeno(instalaceDb())`, je-li známá (jinak [znacka]);
- * - [hazet] = názvy metod, které vyhodí výjimku (se zprávou obsahující [tajemstvi] – test logů).
+ * - [hazet] = názvy metod (i `podporujeStavRady`), které vyhodí výjimku se zprávou obsahující [TAJEMSTVI]
+ *   (test logů);
+ * - smlouva bz 6: zápis značky jen s UUID, alias mimo vzor `eet-<prostředí>-<16 hex>` = `Nalezeno(false)`.
  */
 internal class FakeTrezor(
     znacka: Trezor<String> = Trezor.Chybi,
@@ -34,9 +34,6 @@ internal class FakeTrezor(
         }
     private val zapsane = mutableMapOf<EetEnvironment, Trezor<String>>()
 
-    var znackaJakoDb: Boolean = false
-    var instalaceDb: () -> String? = { null }
-
     /** Stavy řady podle prostředí v pořadí prvního zápisu. */
     val stavy = mutableMapOf<EetEnvironment, MutableList<StavRady>>()
 
@@ -46,7 +43,6 @@ internal class FakeTrezor(
     /** Alias → výsledek [existujeAlias]; neznámý alias = `Nalezeno(false)`. */
     val aliasy = mutableMapOf<String, Trezor<Boolean>>()
     var hazet: Set<String> = emptySet()
-    var tajemstvi: String = "/tajna/cesta"
     override var prechodneKody: Set<Int> = emptySet()
 
     var cteniZnacky = 0
@@ -63,7 +59,7 @@ internal class FakeTrezor(
     var priZapisuZnacky: (() -> Unit)? = null
 
     private fun hod(metoda: String) {
-        if (metoda in hazet) throw IllegalStateException("Trezor $metoda: $tajemstvi")
+        if (metoda in hazet) throw IllegalStateException("Trezor $metoda: $TAJEMSTVI")
     }
 
     override fun znackaInstalace(prostredi: EetEnvironment): Trezor<String> {
@@ -71,7 +67,6 @@ internal class FakeTrezor(
         priCteniZnacky?.invoke()
         hod("znackaInstalace")
         zapsane[prostredi]?.let { return it }
-        if (znackaJakoDb) instalaceDb()?.let { return Trezor.Nalezeno(it) }
         return znacka
     }
 
@@ -80,11 +75,16 @@ internal class FakeTrezor(
         zapisy += prostredi to uuid
         priZapisuZnacky?.invoke()
         hod("ulozZnackuInstalace")
+        if (!UUID.matches(uuid)) return false
         if (zapisUspeje) zapsane[prostredi] = Trezor.Nalezeno(uuid)
         return zapisUspeje
     }
 
-    override val podporujeStavRady: Boolean get() = podpora
+    override val podporujeStavRady: Boolean
+        get() {
+            hod("podporujeStavRady")
+            return podpora
+        }
 
     override fun stavyRady(prostredi: EetEnvironment): Trezor<List<StavRady>> {
         cteniStavu++
@@ -112,6 +112,13 @@ internal class FakeTrezor(
     override fun existujeAlias(alias: String, instalace: String): Trezor<Boolean> {
         dotazyAlias++
         hod("existujeAlias")
+        if (!ALIAS.matches(alias)) return Trezor.Nalezeno(false)
         return aliasy[alias] ?: Trezor.Nalezeno(false)
+    }
+
+    companion object {
+        const val TAJEMSTVI = "/tajna/cesta"
+        private val UUID = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+        private val ALIAS = Regex("^eet-(?:pg|prod)-[0-9a-f]{16}$")
     }
 }

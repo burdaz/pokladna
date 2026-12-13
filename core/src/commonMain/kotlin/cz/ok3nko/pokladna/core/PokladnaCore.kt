@@ -132,10 +132,15 @@ class PokladnaCore internal constructor(
         zaznam.zamkni { withContext(Dispatchers.IO) { volbaPodZamkem(r) } }
 
     private fun volbaPodZamkem(r: RozhodnutiZarizeni): VolbaZVysledek {
-        if (r !== _rozhodnuti.value) return VolbaZVysledek.Neaktualni
+        // po zavri()/poškození: rozhodnutí už neplatí (op 4)
+        if (r !== _rozhodnuti.value || brana.zdravi.value != ZdraviDb.OK) return VolbaZVysledek.Neaktualni
         brana.overOk()
         val priznak = runCatching { odkladani.nactiPriznak() }.getOrNull() // jakýkoli stav (op N-V2)
-        val rok = r.rok
+        // op 1: rok podle hodin teď; liší-li se od roku detekce (oprava hodin), základ je menší z obou
+        // (řady od min − 1, tvrdě od min) a volba je neúplná
+        val rokTed = KrokZarizeni.rokZ(ted())
+        val rok = if (r.rok == null || rokTed == null) null else minOf(r.rok, rokTed)
+        val hodinySeZmenily = r.rok != rokTed
         val nalezy = mutableListOf<NalezZ>()
         val neuplnost = mutableListOf<Neuplnost>()
         val zdroj = ZdrojDetekceDb(db, brana)
@@ -172,7 +177,7 @@ class PokladnaCore internal constructor(
                 is CteniZ.Necitelne -> neuplnost += Neuplnost.OdlozenaNecitelna(n.nazev, c.duvod)
             }
         }
-        if (rok == null) neuplnost += Neuplnost.HodinyNeverohodne
+        if (rok == null || hodinySeZmenily) neuplnost += Neuplnost.HodinyNeverohodne
         val v = VolbaZVysledek.Volba(vyloucena(nalezy, rok), neuplnost)
         log?.i { "Volba Z: vyloučeno ${v.vyloucena.size}, neúplnost ${neuplnost.size}, volná ${v.volnaZ.size}" }
         return v
@@ -221,11 +226,17 @@ class PokladnaCore internal constructor(
         if (v !is PotvrzeniZarizeni.Potvrzeno) {
             v
         } else {
-            // zavření mezitím: rozběhnuté potvrzení doběhne, značka nezávisí na DB (docs/24 kap. 8)
+            // audit je zapsaný: odtud už jen Potvrzeno (op 3). Zavření mezitím: rozběhnuté potvrzení doběhne,
+            // značka nezávisí na DB (docs/24 kap. 8); jiná chyba → značka nezapsaná, prodej stojí
             val ok = try {
                 zkusZapsatZnacku()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: DbZavrenaException) {
                 trezor.ulozZnackuInstalace(prostredi, inst).ok
+            } catch (e: Exception) {
+                log?.w { "Zápis značky po potvrzení selhal: ${e::class.simpleName}" }
+                false
             }
             PotvrzeniZarizeni.Potvrzeno(ok)
         }
@@ -256,7 +267,7 @@ class PokladnaCore internal constructor(
         brana.overOk()
         val krok = krokZarizeni(db)
         val ok = krok.zapisZnackuZnovu(k.auditZnacky)
-        krok7 = krok.poZapisu(null, if (ok) StavZnacky.ZAPSANA else k.znacka, k.auditZnacky)
+        krok7 = krok.poZapisu(k, if (ok) StavZnacky.ZAPSANA else k.znacka)
         aktualizujUpozorneniZarizeni()
         ok
     }
@@ -275,29 +286,36 @@ class PokladnaCore internal constructor(
     }
 
     /**
-     * Vrácení instance z registru (docs/24 kap. 8, op S6), pod zámkem záznamu: krok 7 se zopakuje celý jen
-     * po neúplném běhu (trezor nedostupný), jinak jen nový pokus o zápis čekající značky (a jen bez rozhodnutí).
-     * Běží na `zapis.dispatcher`; instance rozhodnutí se mění jen při změně situace (op N-N1).
+     * Vrácení instance z registru (docs/24 kap. 8, op S6), pod zámkem záznamu. Přednost má čekající značka bez
+     * rozhodnutí (op 2, tester 3): jen nový pokus o zápis – po vyřešení v běžícím procesu se celá detekce
+     * nepřepočítává. Jinak se krok 7 zopakuje celý jen po neúplném běhu (trezor nedostupný). Stav se čte až na
+     * `zapis.dispatcher` (souběh se `zkusZapsatZnacku`); instance rozhodnutí se mění jen při změně situace (op N-N1).
      */
     internal suspend fun opakujKrok7() {
-        val k = krok7
-        val cekaZnacka = k.znacka == StavZnacky.CEKA_BLOKUJE || k.znacka == StavZnacky.CEKA_NEBLOKUJE
-        if (k.uplny && !(cekaZnacka && _rozhodnuti.value == null)) return
         withContext(zapis.dispatcher) {
-            brana.overOk()
-            val krok = krokZarizeni(db)
-            val novy = if (!k.uplny) {
-                val znacka = trezor.znackaInstalace(prostredi)
-                if (znacka is Trezor.Nedostupny && znacka.kod == ERR_SEC_INTERACTION_NOT_ALLOWED) return@withContext
-                krok.proved(znacka, zalozeno = false)
-            } else {
-                val ok = krok.zapisZnackuZnovu(k.auditZnacky)
-                krok.poZapisu(null, if (ok) StavZnacky.ZAPSANA else k.znacka, k.auditZnacky)
+            val k = krok7
+            val cekaZnacka = k.znacka == StavZnacky.CEKA_BLOKUJE || k.znacka == StavZnacky.CEKA_NEBLOKUJE
+            val novy = when {
+                cekaZnacka && _rozhodnuti.value == null -> {
+                    brana.overOk()
+                    val krok = krokZarizeni(db)
+                    val ok = krok.zapisZnackuZnovu(k.auditZnacky)
+                    krok.poZapisu(k, if (ok) StavZnacky.ZAPSANA else k.znacka)
+                }
+
+                !k.uplny -> {
+                    brana.overOk()
+                    val znacka = trezor.znackaInstalace(prostredi)
+                    if (znacka is Trezor.Nedostupny && znacka.kod == ERR_SEC_INTERACTION_NOT_ALLOWED) return@withContext
+                    krokZarizeni(db).proved(znacka, zalozeno = false)
+                }
+
+                else -> return@withContext
             }
             krok7 = novy
             nastavRozhodnuti(novy.rozhodnuti)
+            aktualizujUpozorneniZarizeni()
         }
-        aktualizujUpozorneniZarizeni()
     }
 
     /** Nová instance jen při změně (duvod, situace, rozdíly, trezorNedostupny) – op N-N1; v PG vždy `null`. */
@@ -316,6 +334,7 @@ class PokladnaCore internal constructor(
     /** Trvalá upozornění z posledního kroku 7 (docs/24 kap. 2.1). */
     private fun upozorneniZarizeni(): List<UpozorneniPriOtevreni> = buildList {
         val k = krok7
+        if (prostredi != EetEnvironment.PRODUKCE) return@buildList // PG nic neblokuje ani nehlásí (kap. 9, op 8)
         k.trezorNedostupny?.let { add(UpozorneniPriOtevreni.TrezorNedostupny(it, k.dlouhodobe, k.k5BlokujeCteni)) }
         when (k.znacka) {
             StavZnacky.CEKA_BLOKUJE -> add(UpozorneniPriOtevreni.ZnackaNezapsana(blokuje = true))
