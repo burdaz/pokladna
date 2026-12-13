@@ -12,12 +12,16 @@ interface EetSigner {
     /** X.509 certifikát v DER pro `wsse:BinarySecurityToken`. */
     val certificateDer: ByteArray
 
-    /** Podpis dat (zprávu si hashuje implementace: SHA256withRSA). */
+    /**
+     * Podpis dat (zprávu si hashuje implementace: SHA256withRSA). BLOKUJÍCÍ (AndroidKeyStore = IPC).
+     * Vyhazuje jen [EetPodpisException] (docs/20 kap. 2); jinou výjimku převede `ChranenySigner` na `PODPIS`.
+     */
+    @Throws(EetPodpisException::class)
     fun sign(data: ByteArray): ByteArray
 }
 
 /** Výsledek importu pokladního certifikátu. */
-class LoadedCertificate(
+class LoadedCertificate internal constructor(
     val signer: EetSigner,
     /** Čitelný popis subjektu (typicky obsahuje EIČ). */
     val subject: String,
@@ -37,5 +41,12 @@ expect object P12Loader {
     fun load(p12: ByteArray, password: String): LoadedCertificate
 }
 
+/**
+ * EIČ z textu subjektu: první samostatný token `CZ` + 8–10 číslic ASCII. Token nesmí pokračovat další
+ * číslicí ani začínat uprostřed slova – `CZ12345678901` (11 číslic) se nezkrátí na 10 (dříve `\d` + `find`).
+ */
 internal fun eicFromSubject(subject: String): String? =
-    Regex("CZ\\d{8,10}").find(subject)?.value
+    Regex("CZ[0-9]+").findAll(subject).firstOrNull { m ->
+        val pred = m.range.first - 1
+        m.value.length in 10..12 && (pred < 0 || !subject[pred].isLetterOrDigit())
+    }?.value

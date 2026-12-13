@@ -6,6 +6,10 @@ import cz.ok3nko.eet.crypto.EetSigner
 import cz.ok3nko.eet.crypto.P12Loader
 import cz.ok3nko.eet.model.TrzbaData
 import cz.ok3nko.eet.model.TrzbaHlavicka
+import cz.ok3nko.eet.odesilani.KtorEetOdesilac
+import cz.ok3nko.eet.odesilani.LIMIT_ZPRAVY_B
+import cz.ok3nko.eet.odesilani.Priprava
+import cz.ok3nko.eet.odesilani.PripravenaZprava
 import cz.ok3nko.eet.transport.SurovaOdpoved
 import cz.ok3nko.eet.transport.posliSoap
 import cz.ok3nko.eet.xml.EetMessageBuilder
@@ -43,8 +47,8 @@ class PlaygroundIT {
         return P12Loader.load(p12.readBytes(), pw.readText().trim()).signer
     }
 
-    private fun client(): EetClient? =
-        signer()?.let { EetClient(EetEnvironment.PLAYGROUND, it, timeoutMillis = 10_000) }
+    private fun odesilac(): Pair<KtorEetOdesilac, EetSigner>? =
+        signer()?.let { KtorEetOdesilac(EetEnvironment.PLAYGROUND) to it }
 
     private fun data(now: Long) = TrzbaData(
         eicPopl = "CZ00000019",
@@ -55,37 +59,54 @@ class PlaygroundIT {
         celkTrzbaHalere = 12_300,
     )
 
+    private fun KtorEetOdesilac.pripravOk(s: EetSigner, h: TrzbaHlavicka, dataElement: String): PripravenaZprava =
+        assertIs<Priprava.Ok>(priprav(s, h, dataElement), "příprava").zprava
+
+    /** Úsek `<v4:Data …>` z odeslaných bajtů obálky. */
+    private fun PripravenaZprava.dataVObalce(): String {
+        val xml = bytes.decodeToString()
+        return xml.substring(xml.indexOf("</v4:Hlavicka>") + "</v4:Hlavicka>".length, xml.indexOf("</v4:Trzba>"))
+    }
+
     @Test
     fun ostryModNaPlaygrounduVratiFiktivniPok() = runBlocking<Unit> {
-        val c = client() ?: return@runBlocking
+        val (o, s) = odesilac() ?: return@runBlocking
         val now = epochSecondsNow()
         val dataElement = EetXml.dataElement(EetXml.dataAttributes(data(now)))
 
-        val prvni = c.odeslat(TrzbaHlavicka.prvni(now), dataElement)
-        println("1. pokus: $prvni")
+        val z1 = o.pripravOk(s, TrzbaHlavicka.prvni(now, overeni = null), dataElement)
+        val prvni = o.odesli(z1, 10_000)
+        println("1. pokus: $z1 → $prvni")
         val r = assertIs<EetResult.Prijato>(prvni.result)
         assertTrue(r.test)
         assertTrue(r.pok.endsWith("-ff", ignoreCase = true), "POK z playgroundu končí -ff: ${r.pok}")
-        assertEquals(prvni.uuidZpravy, r.uuidZpravy)
+        assertEquals(z1.uuidZpravy, r.uuidZpravy)
         assertTrue(abs(r.datPrij - now) < 300, "dat_prij ${r.datPrij} vs. $now")
         assertEquals(200, r.httpStatus)
         assertNotNull(r.transactionId)
+        assertTrue(prvni.requestBytes <= LIMIT_ZPRAVY_B, "${prvni.requestBytes} B")
 
-        // opakované zaslání téže tržby: nové UUID, prvni_zaslani=false, stejná Data
-        val druhy = c.odeslat(TrzbaHlavicka.opakovani(epochSecondsNow()), dataElement)
-        println("2. pokus: $druhy")
+        // opakované zaslání téže tržby: nové UUID, prvni_zaslani=false, bajtově stejná Data
+        val z2 = o.pripravOk(s, TrzbaHlavicka.opakovani(epochSecondsNow(), overeni = null), dataElement)
+        val druhy = o.odesli(z2, 10_000)
+        println("2. pokus: $z2 → $druhy")
         val r2 = assertIs<EetResult.Prijato>(druhy.result)
-        assertNotEquals(prvni.uuidZpravy, druhy.uuidZpravy)
-        assertEquals(druhy.uuidZpravy, r2.uuidZpravy)
+        assertNotEquals(z1.uuidZpravy, z2.uuidZpravy)
+        assertEquals(z2.uuidZpravy, r2.uuidZpravy)
         assertEquals(200, r2.httpStatus)
+        assertEquals(dataElement, z1.dataVObalce())
+        assertEquals(z1.dataVObalce(), z2.dataVObalce())
+        assertTrue(druhy.requestBytes <= LIMIT_ZPRAVY_B, "${druhy.requestBytes} B")
     }
 
     @Test
     fun overovaciModVratiChybu0() = runBlocking<Unit> {
-        val c = client() ?: return@runBlocking
+        val (o, s) = odesilac() ?: return@runBlocking
         val now = epochSecondsNow()
-        val p = c.odeslat(TrzbaHlavicka.prvni(now, overeni = true), data(now))
-        println("ověřovací mód: $p")
+        val dataElement = EetXml.dataElement(EetXml.dataAttributes(data(now)))
+        val z = o.pripravOk(s, TrzbaHlavicka.prvni(now, overeni = true), dataElement)
+        val p = o.odesli(z, 10_000)
+        println("ověřovací mód: $z → $p")
         val r = assertIs<EetResult.OverenoOk>(p.result)
         assertTrue(r.test)
         assertEquals(200, r.httpStatus)
@@ -100,7 +121,7 @@ class PlaygroundIT {
         val s = signer() ?: return@runBlocking
         val now = epochSecondsNow()
         val zprava = EetMessageBuilder(s).build(
-            EetXml.hlavickaAttributes(TrzbaHlavicka.prvni(now)),
+            EetXml.hlavickaAttributes(TrzbaHlavicka.prvni(now, overeni = null)),
             EetXml.dataElement(EetXml.dataAttributes(data(now))),
         )
         val odpoved = defaultHttpClient().use { k ->

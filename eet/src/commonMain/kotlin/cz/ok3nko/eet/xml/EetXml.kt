@@ -22,6 +22,10 @@ import kotlin.random.Random
  *  - prázdné elementy jako pár `<a></a>`,
  *  - escapování hodnot atributů: `& < "` a `\t \n \r`,
  *  - žádné bílé znaky mezi elementy.
+ *
+ * Fragmenty obálky ([hlavickaElement], [body], [signedInfo], [envelope]) jsou `internal`: podepsaná
+ * obálka vzniká mimo `eet` jen přes `EetPriprava` (bezpecak N1a, docs/20 v2.3). Veřejné zůstávají
+ * atributy a [dataElement] – `<v4:Data>` serializuje `core` a ukládá k tržbě.
  */
 object EetXml {
 
@@ -41,9 +45,6 @@ object EetXml {
         "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-x509-token-profile-1.0#X509v3"
 
     const val SOAP_ACTION = "http://fs.gov.cz/eet/OdeslaniTrzby"
-
-    /** Maximální velikost celé zprávy včetně obálky (kritická kontrola FS). */
-    const val MAX_MESSAGE_BYTES = 12 * 1024
 
     // ---------------------------------------------------------------- atributy z modelu
 
@@ -70,20 +71,20 @@ object EetXml {
     // ---------------------------------------------------------------- kanonické fragmenty
 
     /** `<v4:Hlavicka …></v4:Hlavicka>` */
-    fun hlavickaElement(attributes: Map<String, String>): String = v4Element("Hlavicka", attributes)
+    internal fun hlavickaElement(attributes: Map<String, String>): String = v4Element("Hlavicka", attributes)
 
     /** `<v4:Data …></v4:Data>` – ukládá se k tržbě, při opakování se nemění. */
     fun dataElement(attributes: Map<String, String>): String = v4Element("Data", attributes)
 
     /** Kanonický `<soapenv:Body>` s e-tržbou; jeho SHA-256 je DigestValue. */
-    fun body(bodyId: String, hlavickaElement: String, dataElement: String): String =
+    internal fun body(bodyId: String, hlavickaElement: String, dataElement: String): String =
         "<soapenv:Body xmlns:soapenv=\"$NS_SOAP\" xmlns:v4=\"$NS_V4\" xmlns:wsu=\"$NS_WSU\" " +
             "wsu:Id=\"${escapeAttr(bodyId)}\">" +
             "<v4:Trzba>$hlavickaElement$dataElement</v4:Trzba>" +
             "</soapenv:Body>"
 
     /** Kanonický `<ds:SignedInfo>` (InclusiveNamespaces jako ve vzorech FS). */
-    fun signedInfo(bodyId: String, digestBase64: String): String =
+    internal fun signedInfo(bodyId: String, digestBase64: String): String =
         "<ds:SignedInfo xmlns:ds=\"$NS_DS\" xmlns:soapenv=\"$NS_SOAP\" xmlns:v4=\"$NS_V4\">" +
             "<ds:CanonicalizationMethod Algorithm=\"$ALG_EXC_C14N\">" +
             "<ec:InclusiveNamespaces xmlns:ec=\"$NS_EC\" PrefixList=\"soapenv v4\"></ec:InclusiveNamespaces>" +
@@ -99,7 +100,7 @@ object EetXml {
             "</ds:SignedInfo>"
 
     /** Kompletní SOAP obálka s WS-Security hlavičkou (bez Timestamp a WS-Addressing). */
-    fun envelope(
+    internal fun envelope(
         ids: MessageIds,
         certificateBase64: String,
         signedInfo: String,

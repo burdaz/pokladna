@@ -63,5 +63,5 @@ xsd_ok=xsd.validate(etree.fromstring(etree.tostring(trzba)))
 print('XSD valid:', xsd_ok, xsd.error_log.last_error)
 assert xsd_ok, 'e-tržba neprošla XSD'
 print('size bytes:', len(xml.encode()))
-assert len(xml.encode()) <= 12*1024, 'zpráva přesahuje 12 kB'
+assert len(xml.encode()) <= 12000, 'zpráva přesahuje 12 000 B (LIMIT_ZPRAVY_B)'
 print('OK')

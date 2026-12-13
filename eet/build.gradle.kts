@@ -2,7 +2,7 @@ import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 
-// EET 2.0 jádro: model, formáty, kanonická serializace, podpis (rozhraní), Ktor klient,
+// EET 2.0 jádro: model, formáty, kanonická serializace, podpis (rozhraní), odesílání (Ktor, internal),
 // parser odpovědí. Platformně: import .p12 + podpis (AndroidKeyStore / iOS Security / JVM).
 // Cíl jvm() slouží pro rychlé testy (golden testy proti vzorům FS, playground z PC).
 plugins {
@@ -47,7 +47,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            api(libs.ktor.client.core)
+            implementation(libs.ktor.client.core) // veřejné API typy Ktoru nevystavuje (docs/20 B4)
             implementation(libs.kotlinx.coroutines.core)
         }
         getByName("okhttpMain").dependencies {

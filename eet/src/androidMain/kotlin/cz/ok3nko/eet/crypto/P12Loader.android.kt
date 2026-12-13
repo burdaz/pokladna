@@ -54,9 +54,20 @@ actual object P12Loader {
 
         val signer = object : EetSigner {
             override val certificateDer: ByteArray = cert.encoded
+            // Chyby jen jako EetPodpisException (docs/20 kap. 3.3); klasifikace v PodpisChyby.android.kt.
             override fun sign(data: ByteArray): ByteArray {
-                val k = aks.getKey(KEY_ALIAS, null) as PrivateKey
-                return Signature.getInstance("SHA256withRSA").run { initSign(k); update(data); sign() }
+                val klic = try {
+                    aks.getKey(KEY_ALIAS, null)
+                } catch (e: Exception) {
+                    throw chybaPodpisuAndroid(e)
+                } ?: throw chybaKlicNenalezenAndroid()
+                val k = klic as? PrivateKey
+                    ?: throw EetPodpisException(DruhChybyPodpisu.PODPIS, null, klic::class.simpleName ?: "Key")
+                return try {
+                    Signature.getInstance("SHA256withRSA").run { initSign(k); update(data); sign() }
+                } catch (e: Exception) {
+                    throw chybaPodpisuAndroid(e)
+                }
             }
         }
         val subject = cert.subjectX500Principal.name

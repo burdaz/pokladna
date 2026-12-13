@@ -3,6 +3,7 @@ package cz.ok3nko.eet
 import cz.ok3nko.eet.crypto.EetSigner
 import cz.ok3nko.eet.crypto.Sha256
 import cz.ok3nko.eet.format.EetValidation
+import cz.ok3nko.eet.odesilani.LIMIT_ZPRAVY_B
 import cz.ok3nko.eet.vzory.FsVzory
 import cz.ok3nko.eet.xml.EetMessageBuilder
 import cz.ok3nko.eet.xml.EetXml
@@ -55,6 +56,6 @@ class GoldenTest {
         val root = MiniXml.parse(msg.xml)
         assertEquals("Envelope", root.localName)
         assertEquals(msg.digestBase64, root.first("DigestValue")?.text)
-        assertTrue(msg.bytes.size < EetXml.MAX_MESSAGE_BYTES, "zpráva ${msg.bytes.size} B")
+        assertTrue(msg.bytes.size <= LIMIT_ZPRAVY_B, "zpráva ${msg.bytes.size} B")
     }
 }

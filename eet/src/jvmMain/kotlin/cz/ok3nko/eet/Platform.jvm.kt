@@ -5,7 +5,7 @@ import cz.ok3nko.eet.transport.eetZaklad
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 
-actual fun defaultHttpClient(): HttpClient = HttpClient(OkHttp) {
+internal actual fun defaultHttpClient(): HttpClient = HttpClient(OkHttp) {
     eetZaklad()
     engine { config { eetOkHttp() } } // ne preconfigured: Ktor by ho přepsal (docs/19 F2)
 }

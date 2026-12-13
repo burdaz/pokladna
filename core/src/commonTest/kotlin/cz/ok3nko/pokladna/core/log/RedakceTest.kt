@@ -2,8 +2,6 @@ package cz.ok3nko.pokladna.core.log
 
 import cz.ok3nko.eet.vzory.FsVzor
 import cz.ok3nko.eet.vzory.FsVzory
-import cz.ok3nko.eet.xml.EetXml
-import cz.ok3nko.eet.xml.MessageIds
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -303,16 +301,7 @@ class RedakceTest {
         assertFalse(Regex("[A-Za-z0-9+/_-]{64,}").containsMatchIn(bezHexu), "zůstalo base64: $r")
     }
 
-    private fun obalka(v: FsVzor): String {
-        val body = EetXml.body(v.bodyId, EetXml.hlavickaElement(v.hlavicka), EetXml.dataElement(v.data))
-        return EetXml.envelope(
-            MessageIds.random(),
-            v.certificateBase64,
-            EetXml.signedInfo(v.bodyId, v.digestValue),
-            v.signatureValue,
-            body,
-        )
-    }
+    private fun obalka(v: FsVzor): String = v.obalka()
 
     /** XML rozdělené na řádky s odsazením (atributy na samostatných řádcích, jak ho vypíše formátovač). */
     private fun hezkyFormat(xml: String): String =

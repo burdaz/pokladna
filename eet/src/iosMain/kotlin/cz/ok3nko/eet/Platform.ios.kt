@@ -9,7 +9,7 @@ import io.ktor.client.engine.darwin.Darwin
 import platform.Foundation.NSDate
 import platform.Foundation.timeIntervalSince1970
 
-actual fun defaultHttpClient(): HttpClient = HttpClient(Darwin) {
+internal actual fun defaultHttpClient(): HttpClient = HttpClient(Darwin) {
     eetZaklad()
     engine {
         configureSession { eetDarwin() }

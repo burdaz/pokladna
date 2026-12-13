@@ -25,6 +25,7 @@ import platform.CoreFoundation.kCFTypeDictionaryValueCallBacks
 import platform.Foundation.CFBridgingRelease
 import platform.Foundation.CFBridgingRetain
 import platform.Foundation.NSData
+import platform.Foundation.NSError
 import platform.Foundation.create
 import platform.Security.SecCertificateCopyData
 import platform.Security.SecCertificateCopySubjectSummary
@@ -102,15 +103,24 @@ private class IosKeySigner(
     private val key: SecKeyRef,
     override val certificateDer: ByteArray,
 ) : EetSigner {
-    override fun sign(data: ByteArray): ByteArray = memScoped {
+    // Chyby jen jako EetPodpisException (docs/20 kap. 3.3); klasifikace v PodpisChyby.ios.kt.
+    override fun sign(data: ByteArray): ByteArray = try {
+        podepis(data)
+    } catch (e: EetPodpisException) {
+        throw e
+    } catch (e: Exception) {
+        throw EetPodpisException(DruhChybyPodpisu.PODPIS, null, PuvodChyby.z(e))
+    }
+
+    private fun podepis(data: ByteArray): ByteArray = memScoped {
         val errVar = alloc<CFErrorRefVar>()
         @Suppress("UNCHECKED_CAST")
         val dataRef = CFBridgingRetain(data.toNSData()) as CFDataRef?
         val signature = SecKeyCreateSignature(key, kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA256, dataRef, errVar.ptr)
         dataRef?.let { CFRelease(it) }
         if (signature == null) {
-            val err = errVar.value?.let { CFBridgingRelease(it) }
-            throw IllegalStateException("SecKeyCreateSignature selhal: $err")
+            val err = errVar.value?.let { CFBridgingRelease(it) } as? NSError
+            throw chybaPodpisuIos(err, "SecKeyCreateSignature")
         }
         (CFBridgingRelease(signature) as NSData).toByteArray()
     }
