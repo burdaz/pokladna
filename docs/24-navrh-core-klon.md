@@ -1,76 +1,106 @@
 # 24 – Návrh: detekce klonu a restartu řady (PR 2c `feat/core-klon`)
 
-**Verze 1, 13. 12. 2026 – NÁVRH** (architekt; čeká na review `oponent`, `bezpecak`, `kontrolor-eet` a schválení autorem).
+**Verze 2, 13. 12. 2026 – NÁVRH** (v1 = architekt; v2 = 1. kolo review `oponent`, `bezpecak`, `kontrolor-eet` a rozhodnutí řídicí session ke sporným bodům, kap. 0.3 a 15). Čeká na schválení autorem (otázky K1–K6, kap. 13).
 
-Vazby:
+**Vazby:**
 
-- `22` v2.1 (schváleno 13. 12. 2026). Výchozí bod je kap. 8 a rozhodnutí `22` Q4–Q7 A (kap. 14).
-- `16` v3.6: kap. 3.4, 3.5 krok 7, 6.5, 6.6.1, 9, 11, 13 O13.
+- `22` v2.1 (schváleno 13. 12. 2026): kap. 8 je výchozí bod, `22` Q4–Q7 A jsou závazné.
+- `16` v3.6: kap. 3.4, 3.5 krok 7, 6.2, 6.5, 6.6.1, 9, 11, 13 O13.
 
-**Závislost:** PR 2b zatím není v `main`. Návrh vychází z kódu větve `feat/core-otevreni-oprava2`, commit `2183636`. Implementace 2c začne až po merge 2b (`feat/core-klon` se přebuduje na `main`). Kde se kód 2b liší od `22`, platí kód (kap. 1.2).
+**Výchozí kód:** `main` `6765a4b` (PR 2b #32, kód `core` = `2183636`). Kde se kód liší od `22`, platí kód (kap. 1.2).
 
-Rozsah: krok 7 otevření DB (`16` kap. 3.5), tedy detekce, `rozhodnutiZarizeni`, případné potvrzení a audit, proti **fake** `ZarizeniTrezor`. Jen návrh: signatury, pseudokód, tabulky a testy, žádný produkční kód. `docs/16` se tímto PR nemění, navržené změny jsou v kap. 16.
+Rozsah: krok 7 otevření DB (`16` kap. 3.5) proti **fake** `ZarizeniTrezor`:
 
-**Značení:** **[R]** rozhodnuto v `16`/`22`/`13`, jen se implementuje · **[D]** drobnost, zvolena doporučená varianta · **[Q n]** rozhodne autor (kap. 13) · **[rev X]** zdroj z review (kap. 15).
+- detekce a `rozhodnutiZarizeni`;
+- načtení vyloučených Z pro volbu v PR 5;
+- potvrzení „tentýž telefon“ (podle K1);
+- audit.
+
+Jen návrh: signatury, pseudokód, tabulky a testy, žádný produkční kód. `docs/16` se tímto PR nemění, navržené změny jsou v kap. 16.
+
+**Značení:** **[R]** rozhodnuto v `16`/`22`/`13`, jen se implementuje · **[D]** drobnost, zvolena doporučená varianta · **[K n]** rozhodne autor (kap. 13; „K“ kvůli kolizi s `22` Q1–Q10) · **[rev X]** nález review (kap. 15: `op` oponent, `bz` bezpecak, `ke` kontrolor-eet) · **[ŘS]** rozhodnutí řídicí session k spornému bodu.
 
 ---
 
-## 0. Shrnutí a rozsah
+## 0. Shrnutí, rozsah a změny
 
 ### 0.1 Shrnutí
 
-- **Krok 7 = čistá rozhodovací funkce + sběr vstupů.** `DetekceZarizeni.vyhodnot(vstupy)` je bez I/O a tabulkový test pokrývá každý řádek kap. 4. `KrokZarizeni` sbírá vstupy z DB, trezoru a disku a provádí jen povolené zápisy: značku do trezoru a `udalost` (kap. 7).
-- **Pořadí podle `22` kap. 8.1 (op S1):** nejdřív `NOVA_DB` z odložených souborů (nezávisle na trezoru), pak trezor.
-- **Výsledek:** veřejné `rozhodnutiZarizeni: StateFlow<RozhodnutiZarizeni?>`. Rozhodnutí nese důvod, vyloučená Z (se zdrojem a rokem), volná Z, neúplnost (nečitelný zdroj) a rozdíly řady.
-- **Rozsah 2c a PR 5:** výběr Z a jeho zápis (`pokladna.cislo_zarizeni`, `id_pokl`) dělá PR 5 (`22` Q4 A). 2c dodá vstupy a internou bránu prodeje.
-- **Detekce nikdy nemění data evidence, `pokladna`, `db_info` ani stav řady v trezoru** (`ulozStavRady` 0×). Hlídá to invariant v testech.
-- **Odložené DB a snímky** se čtou jen pro čtení přes `CteciDb` (rozšíření v `commonMain`, kap. 5.3). Čte se jen tehdy, když rozhodnutí vzniká. Nečitelný zdroj je fail-closed: rozhodnutí je „neúplné“ ([Q2]).
-- **Restart řady** (jen `podporujeStavRady`, tj. iOS) se porovnává podle `(rok, Z)` pro aktuální Z. Blokuje jen aktuální a budoucí rok ([Q3]). Potřebuje E8 (`PragueTime.rok`).
-- **Rozpor `22` Q6 A × `22` kap. 8.3** (volba „původní telefon“) se řeší zúžením významu ([Q1]).
-- **Playground a `JEN_OVERENI`:** bez rozhodnutí a bez zápisu do DB, jen se doplní chybějící nebo cizí značka (kap. 9).
+- **Krok 7 v `otevri` zjistí jen důvod a `situace`.** Potřebuje k tomu značku z kroku 1a, výpis disku (odložené soubory), vlastní DB a trezor (alias, stavy řady). Rozhoduje čistá funkce `DetekceZarizeni.vyhodnot` (kap. 4), tabulkově testovaná.
+- **Vyloučená Z načítá zvlášť suspend funkce `nactiVolbuZ(r)`**, kterou volá UI/PR 5 při zobrazení volby (kap. 5). Odložené (poškozené) DB se otevírají jen tam: zpevněné spojení jen pro čtení, limit velikosti, časový rozpočet. `otevri` je nikdy neotevírá (`bz` S3).
+- **Potlačení opakovaného dotazu jen s hodnotou vázanou na zařízení** [ŘS 1]. Potlačit jde jen situaci „cizí značka“ (ř. 4, 5), jejíž podklad obsahuje značku z trezoru. `ZNACKA_CHYBI`, `NOVA_DB` z odložených souborů ani `RESTART_RADY` se nepotlačují nikdy. Po vyřešení se zapíše značka (→ ř. 6), a když zápis selže, otázka přijde znovu (fail-closed).
+- **„Tentýž telefon“ (Z beze změny)** nejvýš u `ZNACKA_CHYBI` na Androidu, nikdy výchozí ([K1], [ŘS 3]).
+- **Import certifikátu nesmí „vyprat“ klon** ([K2], `op` V1). Zjištěný a nevyřešený klon se zapíše do `udalost` a ř. 9 se pak nepoužije.
+- **Detekce nikdy nemění data evidence, `pokladna`, `db_info` ani stav řady v trezoru** (`ulozStavRady` 0×). Do `udalost` přibývají jen typy `TREZOR_*`, `ROZHODNUTI_ZARIZENI` a (při [K2 A]) `KLON_INSTALACE` se záznamem zjištění.
+- **Restart řady** (jen `podporujeStavRady`) se porovnává podle `(rok, Z)` pro aktuální Z a blokuje jen aktuální a budoucí rok. E8 `PragueTime.rok` vznikne v 2c [D].
+- **Playground a `JEN_OVERENI`:** bez rozhodnutí a bez zápisu do DB, jen se doplní značka (kap. 9).
 
 ### 0.2 Mimo rozsah
 
-- Nabídka a zápis Z, `id_pokl` a dialogy (PR 5).
-- Onboardingová otázka „používali jste aplikaci dříve?“ (Android, PR 5).
-- Skutečný trezor (PR 7).
-- Zdroje Z z historie obnov a ze zálohy (fáze 4).
-- Kontrola hodin D-d (PR 5).
-- Doslání z odložené DB (fáze 4, O14).
+Do PR 5 patří:
 
-Požadavky na tato PR jsou v kap. 14.
+- výběr a zápis Z a `id_pokl`;
+- dialogy;
+- onboardingová otázka na dřívější používání;
+- blokace v místě přidělení čísla;
+- kontrola hodin D-d.
+
+Do PR 7 patří skutečný trezor. Do fáze 4 patří snímky `pred-migraci-*` jako zdroj Z, historie obnov a doslání z odložené DB (O14). Požadavky jsou v kap. 14.
+
+### 0.3 Změny ve v2 (1. kolo review)
+
+1. Potlačení jen pro podklad se značkou. `ZNACKA_CHYBI`, `NOVA_DB` (ř. 3) a `RESTART_RADY` se nepotlačují nikdy. Ř. 3 platí jen při značce ≠ `instalace` (kap. 4, 7.3; `ke` B1, `bz` V1, `op` V2, S1).
+2. Ř. 4 a 5 mají společný podklad `CIZI_ZNACKA` (`ke` S1, `op` S1).
+3. „Tentýž telefon“ jen u `ZNACKA_CHYBI` na Androidu ([K1]; `ke` V1, `bz` S1, `op` S8).
+4. Záznam „zjištěno, nevyřešeno“ zabrání vyprání klonu importem certifikátu ([K2]; `op` V1, `bz` N7, `ke` N1).
+5. Čtení odložených DB přesunuto z `otevri` do `nactiVolbuZ`: zpevněné spojení, limity, rozpočet, iOS bez `-wal` (kap. 5; `bz` S2, S3, N4–N6, `op` V3, N8).
+6. Snímky `pred-migraci-*` z 2c vypuštěny (`op` S5, `ke` V2).
+7. Pravidla vylučování Z: Z aktuální DB vždy tvrdě, nastavené Z odložené DB podle jejích řad ([K4]; `op` S3, S4).
+8. Trvale nedostupný trezor jako otázka [K5] (`bz` S4). Obal výjimky trezoru sjednocen i v kroku 1a [D].
+9. Android bez zdroje Z mimo DB jako otázka [K6] (`ke` V3).
+10. E8 jako [D] (bývalá Q3), ověření v `verify_prague_time.py` (`op` N9, `ke` N3).
+11. Potvrzení vyhodnotí detekci znovu s čerstvými vstupy, nový výsledek `Chyba` (`op` S7).
+12. Rate-limit: čas v budoucnosti = mimo okno (`bz` N2, `op` N1).
+13. Retence stavů v trezoru odolná proti skoku hodin (`bz` N3, `op` N3, `ke` N2).
+14. Invariant se měří jen kolem kroku 7 (`op` N4).
+15. Požadavky PR 5/PR 7 doplněny (kap. 14).
+16. Otázky přečíslovány na K1–K6 a přepsány pro autora (`op` N7).
 
 ---
 
-## 1. Výchozí stav (2b)
+## 1. Výchozí stav (2b v `main`)
 
 ### 1.1 Co 2c použije
 
 | Hotovo v 2b | Kde | Použití v 2c |
 |---|---|---|
-| krok 1a čte `znackaInstalace` (`−25308` → `NedostupnaDoOdemceni`) | `OtevreniDb.kroky` | hodnota se předá do kroku 7 (dnes se zahazuje) |
+| krok 1a čte `znackaInstalace` (`−25308` → `NedostupnaDoOdemceni`) | `OtevreniDb.kroky` | hodnota se předá do kroku 7 (dnes se zahazuje); obal výjimky [D] (kap. 2.2) |
 | `poOtevreni` s místem `// 7 klon a restart řady: PR 2c` | `OtevreniDb.kt` | krok 7 mezi auditem `POSKOZENI_NEPOTVRZENO` a krokem 8 |
-| `sprava.zalozeno` (skutečné volání `zaloz()`) | `ZalozeniDb` | vstup `zalozeno` |
-| `odkladani.odlozene()`, `SouborDb.odlozeneZVypisu` (typované, kotvený regex) | `Priznak.kt`, `ParametryDb.kt` | vstup `odlozene` a čtení Z |
-| `CteciSpojeni` (platformní, `dotaz(sql)`) + `CteciDb` (společná třída) | `UpravySouboruDb.kt`, `CteciSpojeni*.kt` | rozšíření `CteciDb.zarizeni()`, **bez platformního kódu** |
-| `ZapisDb.zapisovaTransakce` / `zapis` (dispečer s paralelismem 1) | `BranaDb.kt` | audit, potvrzení, změny `_rozhodnuti` |
+| `sprava.zalozeno`, `ParametryDb.instalace` | `ZalozeniDb`, `OtevreniDb` | vstupy |
+| `odkladani.odlozene()`, `SouborDb.odlozeneZVypisu` (kotvený regex, typované `Odlozeny`) | `Priznak.kt`, `ParametryDb.kt` | vstup `odlozene`, seznam ke čtení |
+| platformní `CteciSpojeni.dotaz(sql)` + společné `CteciDb` | `UpravySouboruDb.kt`, `CteciSpojeni*.kt` | nový zpevněný konstruktor pro nedůvěryhodný soubor (kap. 5.3) |
+| `ZapisDb.zapisovaTransakce` / `zapis` (paralelismus 1) | `BranaDb.kt` | audit, potvrzení, změny `_rozhodnuti` |
 | `Trezor.Nalezeno.toString() = "Nalezeno(***)"` | `Platforma.kt` | kontrakt výpisů |
-| `TypUdalosti`: `KLON_INSTALACE`, `RESTART_RADY`, `ROZHODNUTI_ZARIZENI`, `TREZOR_NEDOSTUPNY`, `TREZOR_ZNACKA_OBNOVENA` | `Vycty.kt`, `Udalost.sq` | **beze změny schématu**, žádný nový typ [D] |
-| `FakeTrezor` (značka, počet čtení, zápisy, `zapisUspeje`), `Otevirac`, `sCore` | `commonTest` | rozšíření (kap. 10) |
+| `TypUdalosti`: `KLON_INSTALACE`, `RESTART_RADY`, `ROZHODNUTI_ZARIZENI`, `TREZOR_NEDOSTUPNY`, `TREZOR_ZNACKA_OBNOVENA` | `Vycty.kt`, `Udalost.sq` | **beze změny schématu**, žádný nový typ (ověřeno i pro [K2 A]) |
+| `FakeTrezor`, `Otevirac`, `sCore`, `HakyOtevreni` | `commonTest` | rozšíření (kap. 10) |
 
 ### 1.2 Nálezy: kód 2b × `22`/`16`
 
-1. **[`22` 2.1 × kód] `CteciDb`:** v `22` je to rozhraní s platformní implementací, v kódu platformní `CteciSpojeni.dotaz(sql)` + společná třída `CteciDb`. 2c proto rozšiřuje jen `commonMain` (výhoda: jedna implementace, testy na třech platformách).
-2. **[`22` kap. 9 × kód] Chybějící labely:** labely uvedené jako „2c“ (`posledniVRade`, `aktivni`, `pokladna`, `evidencePrazdna`, `posledniTypuSDetailem`) v `.sq` nejsou. Nejsou ani v `16` kap. 4.5, kde je `DbInfo.novaInstalace`. 2c je přidá (kap. 2.4). Labely schéma nemění, `1.db` se nepřegeneruje.
-3. **[`22` 2.1 × kód] Upozornění:** `UpozorneniPriOtevreni.TrezorNedostupny` a `ZnackaNezapsana` v kódu nejsou. 2c je přidá a rozšíří `trvale` (kap. 2.1).
-4. **[`16` kap. 10 E8] `PragueTime.rok` neexistuje** (`eet/format/PragueTime.kt` má jen `offsetSeconds` a `format`). Restart řady a vyloučená Z podle roku ho potřebují ([Q3]).
-5. **[`16` 3.4] Nekonzistence uvnitř `16`:** blok kódu stále uvádí `posledniStavRady`, komentář pod ním `stavyRady` (`22` Q5 A). Opravit podle kap. 2.2.
-6. **[`16` 6.6.1] „Po vyřešení se přepíše značka i stav řady v trezoru“** odporuje smlouvě `ulozStavRady` (přidá nebo zvýší, nikdy nesníží). Opravit (kap. 16).
-7. **[`16` 6.6.1 × `22` Q5 A] Starší roky:** podle `16` starší roky Z nevylučují, podle `22` Q5 A se vylučují Z „ze všech stavů řady v trezoru“, tedy i z předchozího roku → [Q4].
-8. **[`22` Q6 A × `22` 8.3] Volba „původní telefon“:** podle `22` Q6 A dostane klon nové Z v obou odpovědích, `22` 8.3 a `22` Q4 A přitom ponechávají `potvrdPuvodniTelefon` → [Q1].
-9. **[`22` 8.3] `situace` se stejným vstupem pro všechny důvody** (značka, rok, Z) by u `NOVA_DB` znovu vyvolala dialog po vyřešení: PR 5 nastaví Z a zapíše značku, změní se tím vstup a s ním i `situace`. Navíc nepopisuje, co následuje po potlačení: řádky 8–10 by mohly hned vyvolat `ZNACKA_CHYBI`. Řeší kap. 7.3 (`situace` podle důvodu, po potlačení jen opakovaný zápis značky).
-10. **[`16` kap. 9] Řádek „Klon a restart (PR 2c)“** obsahuje i výběr Z, historii obnov a opakovanou obnovu téže zálohy, tedy věci PR 5 a fáze 4. Zúžit (kap. 16).
-11. **[testy 2b] `FakeTrezor` má výchozí `Chybi`.** Po 2c zapíše otevření existující nenakonfigurované produkční DB `TREZOR_ZNACKA_OBNOVENA` (řádek 8), tedy změní obsah DB. Dotčené testy 2b se upraví (kap. 11, commit 2). PG testy se nemění: PG do DB nezapisuje (kap. 9).
+1. **[`22` 2.1 × kód] `CteciDb`:** v `22` je to rozhraní, v kódu platformní `CteciSpojeni.dotaz(sql)` + společná třída `CteciDb`. 2c přidá jen zpevněnou továrnu spojení (platformní) a společnou logiku čtení Z.
+2. **[`22` kap. 9 × kód] Chybějící labely:** labely „2c“ v `.sq` nejsou, `DbInfo.novaInstalace` z `16` 4.5 také ne. 2c je přidá (kap. 2.4) bez změny DDL.
+3. **[`22` 2.1 × kód] Upozornění:** `TrezorNedostupny` a `ZnackaNezapsana` v kódu nejsou. Ve v2 jsou obě trvalá (kap. 2.1), `22` uvádí `ZnackaNezapsana` jako jednorázové.
+4. **[`16` 10 E8] `PragueTime.rok` neexistuje** → 2c [D] (kap. 6.1).
+5. **[`16` 3.4] Nekonzistence uvnitř `16`:** blok kódu uvádí `posledniStavRady`, komentář pod ním `stavyRady`.
+6. **[`16` 6.6.1] „Po vyřešení se přepíše značka i stav řady“** odporuje smlouvě `ulozStavRady` (nikdy nesníží).
+7. **[`16` 6.6.1 × `22` Q5 A] Starší roky Z:** `16` je nevylučuje, `22` Q5 A je vylučuje „ze všech stavů řady“ → [K4].
+8. **[`22` Q6 A × `22` 8.3] Volba „původní telefon“** → [K1].
+9. **[`22` 8.3] Potlačení podle `situace`:** s podkladem bez hodnoty vázané na zařízení se kopíruje s DB, takže se klon další kopie potichu potlačí. Proto ve v2 potlačení jen s podkladem se značkou (kap. 7.3).
+10. **[`22` 8.1 ř. 3] „Značka libovolná“:** po vyřešení `NOVA_DB` by ř. 3 platil dál až do prvního prodeje. Ve v2 je podmínkou ř. 3 značka ≠ `instalace` (`Nedostupny` = nelze vyloučit → platí).
+11. **[`22` 8.3 × v2] „Detekce sama `KLON_INSTALACE` nezapisuje“:** při [K2 A] detekce zapíše `KLON_INSTALACE` se záznamem `zjisteno;…` (jiný prefix než vyřešení).
+12. **[`16` 9] Řádek „Klon a restart (PR 2c)“** obsahuje i věci PR 5 a fáze 4.
+13. **[testy 2b] `FakeTrezor` má výchozí `Chybi`:** otevření existující nenakonfigurované produkční DB po 2c zapíše `TREZOR_ZNACKA_OBNOVENA`. PG testy se nemění (kap. 9), PRODUKCE dostane režim „značka = instalace“.
+14. **[2b kód] Výjimka ze `znackaInstalace` v kroku 1a** vede dnes přes `mapuj` na `NeocekavanaChyba`: otevření selže a zastaví i doslání. Ve v2 se sjednocuje na `Nedostupny(KOD_VYJIMKA_TREZORU)` [D] (kap. 2.2). Jde o malou změnu chování 2b.
+15. **[`MapovaniVyjimek.kt` KDoc] iOS: spojení jen pro čtení nad WAL DB bez `-wal`** skončí `CANTOPEN`/`ENOENT`. JVM a Android `-wal` i `-shm` založí → kap. 5.3 (`op` V3).
 
 ---
 
@@ -82,133 +112,176 @@ Požadavky na tato PR jsou v kap. 14.
 class PokladnaCore {
     // … 2b …
     /**
-     * Krok 7 (16 kap. 3.5, 6.6.1; 24): null = bez rozhodnutí. V PRODUKCI blokuje prodej (PR 5),
-     * frontu (doslání CEKA) nikdy. Mění se jen na zapis.dispatcher (kap. 8). V PLAYGROUNDU vždy null.
+     * Krok 7 (16 kap. 3.5, 6.6.1; 24): null = bez rozhodnutí. V PRODUKCI blokuje prodej a první konfiguraci
+     * pokladny bez zapsané značky (PR 5), frontu (doslání CEKA) nikdy. Mění se jen na zapis.dispatcher;
+     * nová instance jen při změně (duvod, situace, rozdily) – stabilní pro ===. V PLAYGROUNDU vždy null.
      */
     val rozhodnutiZarizeni: StateFlow<RozhodnutiZarizeni?>
 
     /**
-     * [Q1 A]: „Tentýž telefon, data nebyla přenesena“ – Z beze změny. Jen JINA_INSTALACE a ZNACKA_CHYBI
-     * (r.puvodniTelefonPovolen), jen r === rozhodnutiZarizeni.value. Podmínky (22 kap. 8.3, v KDoc):
-     * (a) s touto DB se na jiném zařízení neprodává; (b) DB obsahuje všechna čísla, která zařízení přidělilo.
-     * Pořadí: udalost(ROZHODNUTI_ZARIZENI) → rozhodnutí null → ulozZnackuInstalace (kap. 7).
+     * Vyloučená a volná Z pro volbu (PR 5). Čte vlastní DB, trezor a odložené DB (zpevněně, kap. 5.3)
+     * na Dispatchers.IO s časovým rozpočtem; zámek registru nebere. Neplatí-li r === rozhodnutiZarizeni.value,
+     * vrátí Neaktualni.
+     */
+    suspend fun nactiVolbuZ(r: RozhodnutiZarizeni): VolbaZVysledek
+
+    /**
+     * [K1 A]: „Tentýž telefon, data nebyla přenesena“ – Z beze změny. Jen r.puvodniTelefonPovolen
+     * (ZNACKA_CHYBI, Android). Podmínky v KDoc (22 8.3): (a) s DB se jinde neprodává; (b) DB obsahuje všechna
+     * čísla tohoto zařízení. Detekce se v transakci zopakuje s čerstvými vstupy (op S7).
      */
     suspend fun potvrdPuvodniTelefon(r: RozhodnutiZarizeni): PotvrzeniZarizeni
 }
 
 sealed interface PotvrzeniZarizeni {
-    data class Potvrzeno(val znackaZapsana: Boolean) : PotvrzeniZarizeni   // false → i ZnackaNezapsana v upozornění
-    data object Neaktualni : PotvrzeniZarizeni   // r !== value nebo se změnila situace → UI načte nové rozhodnutí
-    data object Zavreno : PotvrzeniZarizeni      // DB zavřená / poškozená; nic se nezapsalo
+    data class Potvrzeno(val znackaZapsana: Boolean) : PotvrzeniZarizeni   // false → ZnackaNezapsana, prodej stojí
+    data object Neaktualni : PotvrzeniZarizeni       // r !== value nebo se změnil důvod/situace
+    data object Zavreno : PotvrzeniZarizeni          // DbZavrenaException; nic se nezapsalo
+    data class Chyba(val typ: String) : PotvrzeniZarizeni   // jiná výjimka; jen simpleName (jako 22 Q10 A)
 }
 
 enum class DuvodRozhodnuti { NOVA_DB, JINA_INSTALACE, ZNACKA_CHYBI, RESTART_RADY }
-enum class ZdrojZ { DB_POKLADNA, DB_RADA, TREZOR, ODLOZENA_POKLADNA, ODLOZENA_RADA, SNIMEK }
 
-/** tvrda = vylučuje vždy; měkká = jen pokud po ní zbude volné Z ([Q4 A]). Bez tajemství → data class. */
+/** Záměrně ne data class: identita (===) je součást kontraktu. */
+class RozhodnutiZarizeni internal constructor(
+    val duvod: DuvodRozhodnuti,
+    val rok: Int?,                        // aktuální rok podle hodin; null = nevěrohodné
+    val aktualniZ: Int?,                  // pokladna.cislo_zarizeni; null = nenakonfigurováno
+    val rozdily: List<RozdilRady>,        // jen RESTART_RADY
+    val trezorNedostupny: Boolean,        // NOVA_DB při Nedostupny (22 op S1)
+    val puvodniTelefonPovolen: Boolean,   // [K1 A]: duvod == ZNACKA_CHYBI && !jeIos
+    internal val situace: String,         // 16 hex (kap. 7.3); nikdy do výpisu
+) {
+    override fun toString() = "RozhodnutiZarizeni($duvod, rok=$rok, z=$aktualniZ, rozdily=${rozdily.size}, trezor=${!trezorNedostupny})"
+}
+
+sealed interface VolbaZVysledek {
+    class Volba(val vyloucena: List<VyloucenaZ>, val neuplnost: List<Neuplnost>) : VolbaZVysledek {
+        val uplne: Boolean get() = neuplnost.isEmpty()
+        val volnaZ: List<Int>             // 1..9 bez tvrdých a měkkých; prázdné → bez tvrdých ([K4 A])
+    }
+    data object Neaktualni : VolbaZVysledek
+}
+enum class ZdrojZ { DB_POKLADNA, DB_RADA, TREZOR, ODLOZENA_POKLADNA, ODLOZENA_RADA }
 data class VyloucenaZ(val z: Int, val rok: Int?, val zdroj: ZdrojZ, val tvrda: Boolean)
-
-/** Proč množina vyloučených Z nemusí být úplná ([Q2]). */
 sealed interface Neuplnost {
-    data class OdlozenaNecitelna(val nazev: String, val duvod: DuvodNecitelnosti) : Neuplnost  // název, ne cesta
+    data class OdlozenaNecitelna(val nazev: String, val duvod: DuvodNecitelnosti) : Neuplnost   // název, ne cesta
     data class TrezorNedostupny(val kod: Int) : Neuplnost
     data object HodinyNeverohodne : Neuplnost
     data class Limit(val neprectenych: Int) : Neuplnost
 }
-enum class DuvodNecitelnosti { CHYBI_HLAVNI_SOUBOR, CHYBA_CTENI, CHYBI_TABULKY, JINE_PROSTREDI, NEVEROHODNA_DATA }
-
-data class RozdilRady(val rok: Int, val z: Int, val vDb: Long?, val vTrezoru: Long)
-
-/** Záměrně ne data class: identita (===) je součást kontraktu potvrzení. */
-class RozhodnutiZarizeni internal constructor(
-    val duvod: DuvodRozhodnuti,
-    val rok: Int?,                       // aktuální rok podle hodin; null = nevěrohodné
-    val aktualniZ: Int?,                 // pokladna.cislo_zarizeni; null = nenakonfigurováno
-    val vyloucena: List<VyloucenaZ>,
-    val neuplnost: List<Neuplnost>,
-    val rozdily: List<RozdilRady>,       // jen RESTART_RADY
-    internal val situace: String,        // 16 hex (kap. 7.3); nikdy do výpisu
-) {
-    val uplne: Boolean get() = neuplnost.isEmpty()
-    /** 1..9 bez tvrdých a měkkých; je-li prázdné, 1..9 bez tvrdých ([Q4 A]). Výběr a zápis = PR 5. */
-    val volnaZ: List<Int>
-    val puvodniTelefonPovolen: Boolean get() = duvod == JINA_INSTALACE || duvod == ZNACKA_CHYBI   // [Q1 A]
-    override fun toString() =
-        "RozhodnutiZarizeni($duvod, rok=$rok, z=$aktualniZ, vyloucena=${vyloucena.map { it.z }.distinct().sorted()}, " +
-        "neuplne=${neuplnost.size}, rozdily=${rozdily.size})"     // bez značky, instalace, situace a názvů
+enum class DuvodNecitelnosti {
+    CHYBI_HLAVNI_SOUBOR, NENI_SOUBOR, PRILIS_VELKY, CASOVY_LIMIT, CHYBA_CTENI,
+    NEZNAME_SCHEMA, JINE_PROSTREDI, NEVEROHODNA_DATA,
 }
+data class RozdilRady(val rok: Int, val z: Int, val vDb: Long?, val vTrezoru: Long)
 
 sealed interface UpozorneniPriOtevreni {
     // … 2b …
-    /** TRVALÉ (odvozené z posledního běhu kroku 7): trezor nedostupný, detekce neúplná (22 ř. 2, 11). */
+    /** TRVALÉ (z posledního běhu kroku 7): trezor nedostupný, detekce neúplná. */
     data class TrezorNedostupny(val kod: Int) : UpozorneniPriOtevreni
-    /** Jednorázové: značku instalace se nepodařilo zapsat (ř. 7–9, potvrzení). */
+    /** TRVALÉ: značka instalace není zapsaná tam, kde je podmínkou (kap. 7.1); v PRODUKCI prodej stojí. */
     data object ZnackaNezapsana : UpozorneniPriOtevreni
-    // trvale: + this is TrezorNedostupny
+    // trvale: + TrezorNedostupny, ZnackaNezapsana
 }
 ```
 
-[D] Rozhodnutí má jeden důvod, ne množinu. Při `JINA_INSTALACE` a `ZNACKA_CHYBI` se restart nekontroluje (`22` 8.2) a `NOVA_DB` se vyhodnocuje jako první. Souběh s nedostupným trezorem nese `TrezorNedostupny` (upozornění) a `Neuplnost`.
+[D] Rozhodnutí má jeden důvod. Při `JINA_INSTALACE` a `ZNACKA_CHYBI` se restart nekontroluje (`22` 8.2), `NOVA_DB` se vyhodnocuje jako první.
 
-### 2.2 Platformní (`core.platform`, aditivně k `Platforma.kt` 2b)
+### 2.2 Platformní (`core.platform`, aditivně k `Platforma.kt`)
 
 ```kotlin
-/** (rok, Z, poslední přidělené pořadí). Bez tajemství. */
+/** (rok, Z, poslední přidělené pořadí) – jen PRODUKCE (op N2: Z 1..9 sjednoceno). */
 data class StavRady(val rok: Int, val z: Int, val posledni: Long) {
-    init { require(rok in 2026..2099 && z in 0..9 && posledni in 0..9_999_999) }
+    init { require(rok in 2026..2099 && z in 1..9 && posledni in 1..9_999_999) }
 }
 
 interface ZarizeniTrezor {
     fun znackaInstalace(prostredi: EetEnvironment): Trezor<String>                 // 2b
     fun ulozZnackuInstalace(prostredi: EetEnvironment, uuid: String): Boolean      // 2b
-    /** iOS true (Keychain přežije přeinstalaci), Android false. */
     val podporujeStavRady: Boolean
-    /** Všechna (rok, Z, posledni) pro rok ≥ (nejvyšší uložený rok − 1); ≤ 18 položek. Android: Nalezeno(emptyList()). */
     fun stavyRady(prostredi: EetEnvironment): Trezor<List<StavRady>>
-    /** Přidá nebo zvýší (rok, Z); nikdy nesníží; starší než (max rok − 1) odstraní. Android: false bez účinku. */
     fun ulozStavRady(prostredi: EetEnvironment, stav: StavRady): Boolean
-    /** Nalezeno(true/false) | Nedostupny(kod); Chybi se nepoužívá. */
+    /** Nalezeno(true/false) | Nedostupny(kod); bez načtení klíče. */
     fun existujeAlias(alias: String): Trezor<Boolean>
 }
+const val KOD_VYJIMKA_TREZORU: Int = Int.MIN_VALUE
 ```
 
-Smlouva pro PR 7 (doplňuje `22` 2.2):
+**Smlouva (pro PR 7; doplňuje `22` 2.2)**
 
-- Žádná metoda nehází výjimku. [D] Obranně: výjimku z volání v kroku 7 `core` zachytí a bere ji jako `Nedostupny(KOD_VYJIMKA_TREZORU = Int.MIN_VALUE)`, u zápisu jako `false`. Krok 1a (2b) se nemění.
-- [D] **Retence stavů se řídí uloženými daty, ne hodinami.** Trezor nezná čas a posunuté hodiny tak nemohou smazat platné záznamy.
-- [D] Bez výchozích implementací: PR 7 nesmí žádnou metodu zapomenout.
-- `ulozStavRady` volá jen PR 5 (po commitu přidělení čísla, `16` 6.2). **Krok 7 ji nikdy nevolá.**
+Chování metod:
+
+- **Žádná metoda nehází výjimku.** Pro PR 7 je to podmínka merge (kontraktní test, `op` N10).
+- Obranně `core` obalí každé volání trezoru, **i v kroku 1a** (nález 14, [D]): výjimka → `Nedostupny(KOD_VYJIMKA_TREZORU)`, u zápisu `false`. Loguje se jen `simpleName` (`bz` N1).
+- `stavyRady`:
+  - vrací položky s rokem ≥ (nejvyšší uložený rok − 1), nejvýš 27;
+  - neplatná uložená položka → `Nedostupny`, ne výjimka (`bz` S6);
+  - bez podpory (`podporujeStavRady = false`) → `Nalezeno(∅)` a `ulozStavRady` vrátí `false` bez účinku.
+- `ulozStavRady`:
+  - serializovaný read-modify-write (`bz` S6), přidá nebo zvýší `(rok, Z)`, nikdy nesníží;
+  - **retence:** je-li nový rok ≤ dosavadní maximum + 1, smaže roky < nové maximum − 1; **při skoku o víc než rok nic nemaže** (posunuté hodiny nesmažou historii; `bz` N3, `op` N3, `ke` N2);
+  - pojistka: nejvýš 27 položek (nejstarší pryč);
+  - **krok 7 ji nikdy nevolá** (statická kontrola, kap. 11).
+- `existujeAlias`: Android `containsAlias`, iOS `SecItemCopyMatching` bez `kSecReturnData` (`bz` S6). Při [K2 A] na iOS `true` jen tehdy, když položka certifikátu nese aktuální `instalace` v `kSecAttrGeneric` (`bz` N7). Rozhraní se kvůli tomu mění na `existujeAlias(alias, instalace)` (rozhodne se s K2).
+
+Úložiště (`bz` S6):
+
+- **iOS:**
+  - `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, `kSecAttrSynchronizable = false`;
+  - bez sdílené access group;
+  - `kSecAttrService` podle prostředí.
+- **Android:**
+  - značka = alias bez autentizace uživatele a bez StrongBox;
+  - stav řady podle [K6].
 
 ### 2.3 Interní
 
 ```kotlin
+/** Ne data class; toString bez značky a instalace (bz N1). */
 internal class VstupyZarizeni(
     val znacka: Trezor<String>, val instalace: String, val zalozeno: Boolean,
-    val odlozene: Boolean, val evidencePrazdna: Boolean, val nakonfigurovano: Boolean,
-    val alias: Trezor<Boolean>?,          // null = nezjišťováno (ne Chybi, nebo zalozeno, nebo ř. 8)
-    val maAktivniCertifikat: Boolean,
+    val odlozene: List<String>, val evidencePrazdna: Boolean, val nakonfigurovano: Boolean,
+    val alias: Trezor<Boolean>?, val maAktivniCertifikat: Boolean,
+    val nevyresenyKlon: Boolean,          // [K2 A]
+    val jeIos: Boolean,
 )
 internal sealed interface ZaverZarizeni {
-    data class Rozhodnuti(val duvod: DuvodRozhodnuti, val varianta: VariantaSituace) : ZaverZarizeni
-    data class ZapsatZnacku(val audit: DuvodObnovy?, val kontrolaRady: Boolean) : ZaverZarizeni   // audit null = ř. 7
+    data class Rozhodnuti(val duvod: DuvodRozhodnuti, val podklad: Podklad, val zapsatZjisteni: Boolean) : ZaverZarizeni
+    data class ZapsatZnacku(val audit: DuvodObnovy?, val kontrolaRady: Boolean) : ZaverZarizeni
     data class Preskoceno(val operace: OperaceTrezoru, val kod: Int) : ZaverZarizeni
-    data object Ok : ZaverZarizeni                                          // ř. 6 → kontrola řady
+    data object Ok : ZaverZarizeni
 }
+internal sealed interface Podklad { val potlacitelny: Boolean }   // jen CiziZnacka = true (kap. 7.3)
 internal enum class DuvodObnovy { BEZ_KONFIGURACE, ALIAS, PO_ROZHODNUTI }
 internal enum class OperaceTrezoru { ZNACKA, ALIAS, STAVY }
+
 internal object DetekceZarizeni {
-    fun vyhodnot(v: VstupyZarizeni): ZaverZarizeni                                         // kap. 4, čistá
-    fun porovnejRadu(stavy: List<StavRady>, radyDb: Map<Pair<Int, Int>, Long>, z: Int, rok: Int): List<RozdilRady>  // kap. 6
-    fun vyloucena(zdroje: List<NalezZ>, rok: Int?): List<VyloucenaZ>                       // kap. 5
+    fun vyhodnot(v: VstupyZarizeni): ZaverZarizeni                                    // kap. 4, čistá
+    fun porovnejRadu(stavy: List<StavRady>, radyDb: Map<Pair<Int, Int>, Long>, z: Int, rok: Int): List<RozdilRady>
+    fun vyloucena(nalezy: List<NalezZ>, rok: Int?): List<VyloucenaZ>                  // kap. 5.2
 }
-internal class KrokZarizeni(p: OtevreniParametry, s: SouborDb, u: UlozisteDb, db: PokladnaDb, zapis: ZapisDb) {
-    fun proved(znacka: Trezor<String>, zalozeno: Boolean): VysledekKroku7                  // kap. 3
+/** Úzká fasáda místo celého PokladnaDb (bz N6): jen dotazy kap. 2.4 a tři zápisy udalost. */
+internal interface ZdrojDetekce {
+    fun instalace(): String; fun evidencePrazdna(): Boolean; fun cisloZarizeni(): Int?
+    fun aktivniAlias(): String?; fun radyOd(rok: Int): List<Triple<Int, Int, Long>>
+    fun nevyresenyKlon(): Boolean; fun potlaceno(situace: String): Boolean
+    fun posledniNedostupny(detail: String): Long?
+    fun zapisAudit(typ: TypUdalosti, detail: String, ted: Long)     // jen v zapisovaTransakce
 }
-internal class VysledekKroku7(val rozhodnuti: RozhodnutiZarizeni?, val trezorNedostupny: Int?, val jednorazova: List<UpozorneniPriOtevreni>, val uplny: Boolean)
-internal object Situace { fun spocti(duvod: DuvodRozhodnuti, podklad: String): String }  // 16 hex SHA-256 (eet Sha256)
-internal fun CteciDb.zarizeni(prostredi: EetEnvironment): CteniZ                             // kap. 5.3
-internal fun PokladnaCore.overZarizeniProProdej()   // PR 5 volá uvnitř zapis {}; PRODUKCE && rozhodnutí ≠ null → ZarizeniNerozhodnutoException
+internal class KrokZarizeni(p: OtevreniParametry, s: SouborDb, u: UlozisteDb, zdroj: ZdrojDetekce, zapis: ZapisDb) {
+    fun proved(znacka: Trezor<String>, zalozeno: Boolean): VysledekKroku7            // kap. 3
+}
+internal class VysledekKroku7(val rozhodnuti: RozhodnutiZarizeni?, val trezorNedostupny: Int?, val znackaCeka: Boolean, val uplny: Boolean)
+internal object Situace { fun spocti(p: Podklad): String }                            // 16 hex SHA-256 (eet Sha256)
+internal class CteniZarizeni(u: UlozisteDb, s: SouborDb) {                             // kap. 5.3
+    suspend fun precti(n: NazevSouboru.Odlozeny, prostredi: EetEnvironment, rozpocetMs: Long): CteniZ
+}
+internal fun PokladnaCore.overZarizeniProProdej()   // PR 5: v zapis {}; PRODUKCE && (rozhodnutí ≠ null || znackaCeka) → výjimka
+internal suspend fun PokladnaCore.zkusZapsatZnacku(): Boolean   // PR 5 (první konfigurace, op S2) a opakované otevření
 ```
+
+Konstruktor `PokladnaCore` (`op` N6) navíc dostane `trezor`, `instalace`, `jeIos`, `s`/`u` (pro `nactiVolbuZ`) a `krok7: VysledekKroku7`.
 
 ### 2.4 Labely (`.sq`, bez změny DDL)
 
@@ -228,173 +301,242 @@ SELECT cislo_zarizeni FROM pokladna WHERE id = 1;
 aktivniAlias:
 SELECT alias FROM certifikat WHERE aktivni = 1;
 
--- Udalost.sq – rate-limit TREZOR_NEDOSTUPNY (22 op N6)
+-- Udalost.sq – rate-limit TREZOR_NEDOSTUPNY
 posledniTypuSDetailem:
 SELECT cas FROM udalost WHERE typ = :typ AND detail = :detail ORDER BY id DESC LIMIT 1;
 
--- Udalost.sq – potlačení situace (kap. 7.3); prefix = 'situace=<16 hex>;' (25 znaků)
+-- Udalost.sq – potlačení (kap. 7.3); prefix = 'situace=<16 hex>;' (25 znaků)
 rozhodnutiSituace:
 SELECT count(*) FROM udalost
 WHERE typ IN ('ROZHODNUTI_ZARIZENI', 'KLON_INSTALACE', 'RESTART_RADY') AND substr(detail, 1, 25) = :prefix;
+
+-- Udalost.sq – [K2 A] zjištěný a nevyřešený klon
+nevyresenyKlon:
+SELECT EXISTS (
+  SELECT 1 FROM udalost z WHERE z.typ = 'KLON_INSTALACE' AND substr(z.detail, 1, 9) = 'zjisteno;'
+  AND NOT EXISTS (SELECT 1 FROM udalost v WHERE v.id > z.id
+                  AND v.typ IN ('ROZHODNUTI_ZARIZENI', 'KLON_INSTALACE', 'RESTART_RADY')
+                  AND substr(v.detail, 1, 8) = 'situace='));
 ```
 
-Literály v `IN` u sloupce s adaptérem `TypUdalosti`: syntaxi ověří implementace. Záložní varianta je `typ IN (:a, :b, :c)`. [D] Index nad `udalost.typ` se nepřidává (změna DDL), plný průchod se počítá jednou za otevření, stejně jako `pocetTypuOd` v 2b.
+Syntaxi literálů u sloupce s adaptérem ověří implementace. Záloha jsou parametry.
 
 ---
 
-## 3. Algoritmus kroku 7
+## 3. Algoritmus kroku 7 (v `otevri`)
 
 ### 3.1 Místo v otevření
 
 ```kotlin
-// OtevreniDb.kroky(): val znacka = p.trezor.znackaInstalace(p.prostredi)  – 2b; NOVĚ se předá dál
+// OtevreniDb.kroky(): val znacka = bezpecne { p.trezor.znackaInstalace(p.prostredi) }   – obal [D], předá se dál
 // poOtevreni(d, sprava, brana, znacka):
-//   4 quick_check … audit POSKOZENI_NEPOTVRZENO + smazání příznaku (2b)
-//   7: val k7 = KrokZarizeni(p, s, u, db, zapis).proved(znacka, sprava.zalozeno)     // výjimka → mapuj (22 kap. 4)
-//      jednorazova += k7.jednorazova
+//   4 quick_check … audit POSKOZENI_NEPOTVRZENO (2b)
+//   haky.predKrokem7?.invoke(d)                                                        // invariant (op N4)
+//   7: val k7 = KrokZarizeni(p, s, u, ZdrojDetekceDb(db), zapis).proved(znacka, sprava.zalozeno)
+//   haky.poKroku7?.invoke(d)
 //   8 obnova po pádu (2b)
-//   9 PokladnaCore(…, krok7 = k7)  → _rozhodnuti = k7.rozhodnuti; obnovOdvozenaUpozorneni() přidá TrezorNedostupny
+//   9 PokladnaCore(…, krok7 = k7)
 ```
 
-Krok 7 běží pod zámkem záznamu registru, v režimu otevírání brány (CORRUPT → výjimka → odložení, `22` 6.4) a před vznikem instance. Proto smí volat `zapis.zapisovaTransakce` přímo, stejně jako 2b. Značka se čte jen jednou (krok 1a) [D].
+Krok 7 běží pod zámkem záznamu, v režimu otevírání brány (CORRUPT vlastní DB → výjimka → odložení) a před vznikem instance. Zapisuje proto přímo přes `zapisovaTransakce`.
 
 ### 3.2 Pseudokód
 
 ```kotlin
 fun KrokZarizeni.proved(znacka, zalozeno): VysledekKroku7 {
-    if (p.prostredi == PLAYGROUND) return playground(znacka)                        // kap. 9
-    val inst = db.dbInfoQueries.nacist().executeAsOne().instalace
-    val ted = p.hodiny.ted(); val rok = PragueTime.rok(ted).takeIf { it in 2026..2099 }   // [Q3 A] E8
-    val odl = s.odlozeneZVypisu(u.upravy.vypis())
-    val ev = db.ciselnaRadaQueries.evidencePrazdna().executeAsOne()
-    val z = db.konfiguraceQueries.cisloZarizeni().executeAsOneOrNull()?.toInt()
-    val aktivni = db.certifikatQueries.aktivniAlias().executeAsOneOrNull()
-    val alias = if (znacka is Chybi && !zalozeno && !(z == null && ev) && aktivni != null)
-                    bezpecne { p.trezor.existujeAlias(aktivni) } else null
-    val v = VstupyZarizeni(znacka, inst, zalozeno, odl.isNotEmpty(), ev, z != null, alias, aktivni != null)
-
+    if (p.prostredi == PLAYGROUND) return playground(znacka)                    // kap. 9
+    val inst = zdroj.instalace(); val ted = p.hodiny.ted()
+    val rok = PragueTime.rok(ted).takeIf { it in 2026..2099 }
+    val odl = odkladani.odlozene()                                              // jen výpis disku, nic se neotevírá
+    val ev = zdroj.evidencePrazdna(); val z = zdroj.cisloZarizeni()
+    val aktivni = zdroj.aktivniAlias(); val klon = zdroj.nevyresenyKlon()
+    val alias = if (znacka is Chybi && !zalozeno && !(z == null && ev) && !klon && aktivni != null)
+                    bezpecne { p.trezor.existujeAlias(aktivni /*, inst – K2 A iOS */) } else null
+    val v = VstupyZarizeni(znacka, inst, zalozeno, odl, ev, z != null, alias, aktivni != null, klon, u.jeIos)
     return when (val zaver = DetekceZarizeni.vyhodnot(v)) {
-        is Rozhodnuti   -> rozhodnuti(zaver, inst, z, rok, odl, znacka)              // kap. 3.3
-        is ZapsatZnacku -> { val ok = zapisZnacku(inst, zaver.audit)                  // kap. 7.1
-                             val r = if (zaver.kontrolaRady) kontrolaRady(inst, z, rok) else Bez
-                             r.plus(if (ok) emptyList() else listOf(ZnackaNezapsana)) }
+        is Rozhodnuti   -> rozhodnuti(zaver, z, rok, ted)                          // kap. 3.3
+        is ZapsatZnacku -> zapisZnacku(inst, zaver.audit, ted)                    // kap. 7.1; ok=false → znackaCeka
+                               .plus(if (zaver.kontrolaRady) kontrolaRady(inst, z, rok, ted) else Bez)
         is Preskoceno   -> { auditNedostupny(zaver.operace, zaver.kod, ted); neuplny(zaver.kod) }
-        Ok              -> kontrolaRady(inst, z, rok)                                  // kap. 6
+        Ok              -> kontrolaRady(inst, z, rok, ted)                         // kap. 6; může dát RESTART_RADY
     }
-    // NOVA_DB + Nedostupny(značka): vyhodnot vrátí Rozhodnuti(NOVA_DB); rozhodnuti() navíc auditNedostupny(ZNACKA)
 }
 
-fun rozhodnuti(zaver, inst, z, rok, odl, znacka): VysledekKroku7 {
-    val situace = Situace.spocti(zaver.duvod, podklad(zaver.varianta, inst, odl, znacka, …))    // kap. 7.3
-    if (db.udalostQueries.rozhodnutiSituace("situace=$situace;").executeAsOne() > 0) {
-        val ok = if (znacka !is Nedostupny && znacka != Nalezeno(inst)) zapisZnacku(inst, PO_ROZHODNUTI) else true
-        return VysledekKroku7(null, …, if (ok) emptyList() else listOf(ZnackaNezapsana))       // potlačeno: dál nic
+fun rozhodnuti(zaver, z, rok, ted): VysledekKroku7 {
+    val situace = Situace.spocti(zaver.podklad)
+    if (zaver.podklad.potlacitelny && zdroj.potlaceno(situace)) {                 // jen CIZI_ZNACKA
+        val ok = zapisZnacku(inst, PO_ROZHODNUTI, ted)                           // opakovaný pokus
+        return VysledekKroku7(null, …, znackaCeka = !ok, …)                      // dál se nevyhodnocuje
     }
-    val zdroje = vlastniDb(z, rok) + trezorStavy(rok) + odlozeneASnimky(odl, rok)            // kap. 5 – líně, jen tady
-    return VysledekKroku7(RozhodnutiZarizeni(zaver.duvod, rok, z, DetekceZarizeni.vyloucena(zdroje.nalezy, rok),
-                                             zdroje.neuplnost, rozdily = …, situace), …)
+    if (zaver.zapsatZjisteni && !klon)                                            // [K2 A], jednou za epizodu
+        zapis.zapisovaTransakce { zdroj.zapisAudit(KLON_INSTALACE, "zjisteno;duvod=${zaver.duvod}", ted) }
+    if (znacka is Nedostupny) auditNedostupny(ZNACKA, znacka.kod, ted)             // NOVA_DB + Nedostupny
+    return VysledekKroku7(RozhodnutiZarizeni(zaver.duvod, rok, z, rozdily = …, znacka is Nedostupny,
+                          zaver.duvod == ZNACKA_CHYBI && !u.jeIos, situace), …)
 }
 ```
 
 ### 3.3 Pravidla
 
-- **Potlačená situace ukončí vyhodnocení** (nález 9). Žádné další řádky, jen opakovaný pokus o zápis značky, pokud chybí nebo je cizí. Audit `TREZOR_ZNACKA_OBNOVENA(PO_ROZHODNUTI)` jen po úspěchu.
-- **Vstupy pro vyloučená Z se čtou líně:** jen při nepotlačeném rozhodnutí. Běžný start tak odložené DB neotevírá (doba startu, `06` kap. 11).
-- **Výjimky:** čtení vlastní DB a audit jdou přes `zapis`/`db` v režimu otevírání a mapují se podle `22` kap. 4 (I/O → `ChybaIo`, CORRUPT → odložení). Chyby čtení **odložených souborů a snímků** se nikdy nepropagují (kap. 5.3). Volání trezoru jsou obalená (`bezpecne`, kap. 2.2).
+- **Potlačená situace ukončí vyhodnocení.** Zbývá jen opakovaný zápis značky. Když selže, `znackaCeka = true` (trvalé `ZnackaNezapsana`, prodej stojí, kap. 7.1).
+- **V `otevri` se neotevírá žádný cizí soubor.** Odložené DB čte jen `nactiVolbuZ` (`bz` S3).
+- **Výjimky:**
+  - čtení vlastní DB a audit se mapují podle `22` kap. 4 (I/O → `ChybaIo`, CORRUPT → odložení);
+  - zápisy auditu se nespolykají (jako 2b);
+  - volání trezoru jsou obalená (kap. 2.2).
+- **Logy** (`bz` N1): jen důvod, kód a `simpleName` výjimky, nikdy značka, instalace, alias, podklad ani `situace`.
 
 ---
 
 ## 4. Rozhodovací tabulka (PRODUKCE)
 
-Číslování řádků podle `22` 8.1. **Pořadí vyhodnocení:** P → 1 (krok 1a) → **3** → 2 → 4 → 5 → 6 → 7 → 8 → 9/10/11 (`22` op S1).
+Číslování podle `22` 8.1. **Pořadí:** P → 1 (krok 1a) → **3** → 2 → 4/5 → 6 → 7 → 8 → 9/10/11.
 
-| # | Podmínka | Typicky Android | Typicky iOS | Závěr | Zápis |
-|---|---|---|---|---|---|
-| P | prostředí PLAYGROUND (`PLNY` i `JEN_OVERENI`) | debug | debug, vývojářský režim | bez rozhodnutí | kap. 9 |
-| 1 | značka `Nedostupny(−25308)` | – | před 1. odemčením | krok 1a: `NedostupnaDoOdemceni` | – |
-| 3 | `odlozene ≠ ∅` ∧ evidence prázdná (značka libovolná, i `Nedostupny`) | nová DB po odložení | totéž | **`NOVA_DB`** | –; při `Nedostupny` i audit ř. 2 |
-| 2 | značka `Nedostupny(jiný)` | chyba KeyStore | chyba Keychain | přeskočit; trvalé `TrezorNedostupny` | `TREZOR_NEDOSTUPNY(op=ZNACKA)` 1×/24 h |
-| 4 | `Nalezeno ≠ instalace` ∧ evidence prázdná | prakticky ne (alias zmizí s aplikací) | přeinstalace (Keychain přežije) | **`NOVA_DB`** | – |
-| 5 | `Nalezeno ≠ instalace` ∧ evidence neprázdná | cizí soubor DB (root, ruční zásah) | DB přenesená na zařízení s vlastní instalací | **`JINA_INSTALACE`** | – |
-| 6 | `Nalezeno = instalace` | běžný start | běžný start | OK → restart (kap. 6) | – |
-| 7 | `Chybi` ∧ `zalozeno` | 1. instalace, přeinstalace | 1. instalace | OK | značka; `false` → `ZnackaNezapsana` |
-| 8 | `Chybi` ∧ ¬nakonfigurováno ∧ evidence prázdná (`22` Q7 A) | pád mezi založením a zápisem značky | totéž | OK (restart bez Z nemá co porovnat) | značka → `TREZOR_ZNACKA_OBNOVENA(BEZ_KONFIGURACE)` |
-| 9 | `Chybi` ∧ alias aktivního `Nalezeno(true)` | značka ztracena, klíč ne | totéž | OK → restart | značka → `TREZOR_ZNACKA_OBNOVENA(ALIAS)` |
-| 10 | `Chybi` ∧ (alias `Nalezeno(false)` ∨ bez aktivního certifikátu) | ztráta KeyStore na **témže** telefonu (falešný klon) | přenos dat na nový telefon (Keychain `ThisDeviceOnly` se nepřenáší) | **`ZNACKA_CHYBI`** | – |
-| 11 | `Chybi` ∧ alias `Nedostupny` | | | přeskočit; trvalé `TrezorNedostupny` | `TREZOR_NEDOSTUPNY(op=ALIAS)` 1×/24 h |
+| # | Podmínka | Typicky Android | Typicky iOS | Závěr | Podklad (kap. 7.3) | Zápis |
+|---|---|---|---|---|---|---|
+| P | prostředí PLAYGROUND (`PLNY` i `JEN_OVERENI`) | debug | debug, vývojářský režim | bez rozhodnutí | – | kap. 9 |
+| 1 | značka `Nedostupny(−25308)` | – | před 1. odemčením | krok 1a: `NedostupnaDoOdemceni` | – | – |
+| 3 | `odlozene ≠ ∅` ∧ evidence prázdná ∧ značka ≠ `Nalezeno(instalace)` (i `Nedostupny`) | nová DB po odložení | totéž | **`NOVA_DB`** | `NOVA_DB_ODLOZENE` – **nepotlačitelný** | při `Nedostupny` audit ř. 2 |
+| 2 | značka `Nedostupny(jiný)` nebo výjimka | chyba KeyStore | chyba Keychain | přeskočit; trvalé `TrezorNedostupny` | – | `TREZOR_NEDOSTUPNY(op=ZNACKA)` 1×/24 h |
+| 4 | `Nalezeno ≠ instalace` ∧ evidence prázdná | prakticky ne (alias zmizí s aplikací) | přeinstalace (Keychain přežije) | **`NOVA_DB`** | `CIZI_ZNACKA` – potlačitelný | – |
+| 5 | `Nalezeno ≠ instalace` ∧ evidence neprázdná | cizí soubor DB | DB přenesená na zařízení s vlastní instalací | **`JINA_INSTALACE`** | `CIZI_ZNACKA` – potlačitelný | [K2 A] `KLON_INSTALACE(zjisteno)` |
+| 6 | `Nalezeno = instalace` | běžný start | běžný start | OK → restart (kap. 6) | – | – |
+| 7 | `Chybi` ∧ `zalozeno` | 1. instalace, přeinstalace | 1. instalace | OK | – | značka; `false` → `znackaCeka` |
+| 8 | `Chybi` ∧ ¬nakonfigurováno ∧ evidence prázdná (`22` Q7 A) | pád mezi založením a zápisem značky | totéž | OK | – | značka → `TREZOR_ZNACKA_OBNOVENA(BEZ_KONFIGURACE)` |
+| 9 | `Chybi` ∧ ¬nevyřešený klon ([K2 A]) ∧ alias aktivního `Nalezeno(true)` | značka ztracena, klíč ne | totéž (při [K2 A] jen s `instalace` v položce) | OK → restart | – | značka → `TREZOR_ZNACKA_OBNOVENA(ALIAS)` |
+| 10 | `Chybi` ∧ (nevyřešený klon ∨ alias `Nalezeno(false)` ∨ bez aktivního certifikátu) | ztráta KeyStore na **témže** telefonu (falešný klon) | přenos dat na nový telefon | **`ZNACKA_CHYBI`** | `ZNACKA_CHYBI` – **nepotlačitelný** | [K2 A] `KLON_INSTALACE(zjisteno)` |
+| 11 | `Chybi` ∧ ¬nevyřešený klon ∧ alias `Nedostupny` | | | přeskočit; trvalé `TrezorNedostupny` | – | `TREZOR_NEDOSTUPNY(op=ALIAS)` 1×/24 h |
 
 Poznámky:
 
-- `zalozeno ⇒ evidence prázdná`, takže `zalozeno` s odloženými soubory skončí na řádku 3 (podmínka „bez odložených“ z `22` ř. 7 je nadbytečná). `zalozeno` s cizí značkou končí na řádku 4.
-- **Android přeinstalace** (bez odložených, alias zmizí s aplikací) skončí na řádku 7 a nic nezjistí. Restart řady pokrývá onboardingová otázka v PR 5 (kap. 14).
-- **iOS přeinstalace:** po `Chybi` → onboarding → `ZALOZIT` vznikne nová DB s novou `instalace` a cizí značkou v Keychainu → řádek 4. Rozhodnutí `NOVA_DB` je **krok onboardingu** (volba Z z `volnaZ`), ne samostatný dialog (kap. 14). Pokladna je nenakonfigurovaná, ale řádek 8 neplatí, protože značka není `Chybi`.
-- Podmínka „evidence prázdná“ = prázdné `ciselna_rada` i `trzba` (`cislo_dokladu` bez řady nevznikne, FK).
-- Prodej blokuje (PR 5) každé rozhodnutí ≠ `null`. Řádky 2 a 11 prodej neblokují (`16` 6.6.1: „R9 nikdy“, přijaté riziko `22` bz N-h).
+- **Proč ř. 3 jen při značce ≠ `instalace`** (nález 10): po vyřešení PR 5 zapíše značku → ř. 6. Když zápis selže, přijde otázka znovu (fail-closed). Potlačení tu není potřeba. Klon nové DB s auditem vyřešení na jiné zařízení skončí na ř. 3 (jsou-li tam odložené soubory), nebo na ř. 8–10.
+- **Restart řady** (ř. 6, 9 → kap. 6): podklad je bez hodnoty vázané na zařízení, proto se nepotlačuje. Po „novém Z“ se staré Z už nesrovnává a rozhodnutí zmizí samo.
+- `zalozeno ⇒ evidence prázdná`.
+- **Android přeinstalace** skončí na ř. 7 a nic nezjistí. Řeší ji onboarding (PR 5) a [K6].
+- **iOS přeinstalace:** po onboardingu `ZALOZIT` vede cizí značka na ř. 4. Rozhodnutí `NOVA_DB` je **krok onboardingu** (volba Z), ne samostatný dialog (kap. 14). Po prvním prodeji by ř. 4 přešel na ř. 5 se **stejným podkladem**, takže zůstane potlačený (`op` S1).
+- Prodej blokuje (PR 5) rozhodnutí ≠ `null` a `znackaCeka`. Ř. 2 a 11 ho neblokují (`22` bz N-h) – viz [K5].
 
 ---
 
-## 5. Vyloučená Z a odložené DB
+## 5. Vyloučená Z (`nactiVolbuZ`)
 
-### 5.1 Zdroje
-
-| Zdroj | Data | Kdy | Rok |
-|---|---|---|---|
-| `DB_POKLADNA` | `pokladna.cislo_zarizeni` aktuální DB | `JINA_INSTALACE`, `ZNACKA_CHYBI`, `RESTART_RADY` | – (tvrdá) |
-| `DB_RADA` | `ciselna_rada` aktuální DB, `rok ≥ rok − 1` (`radyOd`) | vždy (u `NOVA_DB` prázdné) | podle řádku |
-| `TREZOR` | `stavyRady` (jen `podporujeStavRady`) | vždy; `Nedostupny` → `Neuplnost.TrezorNedostupny` + audit `op=STAVY` | podle položky |
-| `ODLOZENA_POKLADNA` / `ODLOZENA_RADA` | odložené DB přes `CteciDb.zarizeni()` | vždy | konfigurované Z tvrdě; řady podle roku |
-| `SNIMEK` | snímky `pred-migraci-v*` (stejné čtení) | vždy, jen jako záloha | jako odložené |
-
-**Pravidlo roku ([Q4 A]):** řady roku ≥ `rok` (aktuální a budoucí) jsou tvrdé, řady roku `rok − 1` měkké. Při `rok == null` (nevěrohodné hodiny) je tvrdé vše a přidá se `Neuplnost.HodinyNeverohodne`. Starší roky se ignorují (`RR` je jiné).
-
-**Proč snímky:** jde o kopie historie aktuální nebo odložené DB, takže nic nového nevyloučí, ale pomohou, když je odložená DB nečitelná (snímek před migrací nese stejné Z). Nečitelný snímek **nezakládá** neúplnost (jeho historii pokrývá aktuální nebo odložená DB) [D].
-
-**Z z historie obnov a ze zálohy** (`16` 6.6.1) přidá fáze 4 jako další `ZdrojZ` (aditivně).
-
-### 5.2 Limit a pořadí čtení [D]
-
-Čte se nejvýš **16 souborů**: nejdřív odložené od nejnovějšího, pak snímky od nejnovějšího. Nepřečtené odložené soubory nad limit → `Neuplnost.Limit(n)`. Odložený záznam bez hlavního souboru (jen `T-wal`, typicky po `OSIRELY_ZURNAL`) → `OdlozenaNecitelna(CHYBI_HLAVNI_SOUBOR)`.
-
-Výpis snímků: nový `SouborDb.snimkyZVypisu(nazvy)` s kotveným regexem `^pokladna-produkce\.db\.pred-migraci-v(\d{1,19})(?:-(\d{1,4}))?$`. Výsledek je typovaný `NazevSouboru.Snimek`. Cesty ani vstup zvenku se nepoužijí.
-
-### 5.3 Čtení (`CteciDb.zarizeni`, `commonMain`)
+### 5.1 Průběh
 
 ```kotlin
-internal sealed interface CteniZ {
-    class Precteno(val z: Int?, val rady: List<Pair<Int, Int>>, val neverohodne: Boolean) : CteniZ   // (rok, Z)
-    data class Necitelne(val duvod: DuvodNecitelnosti) : CteniZ
+suspend fun nactiVolbuZ(r): VolbaZVysledek = withContext(Dispatchers.IO) {
+    if (r !== rozhodnutiZarizeni.value) return Neaktualni
+    brana.overOk()
+    val rok = r.rok; val nalezy = mutableListOf<NalezZ>(); val neuplnost = mutableListOf<Neuplnost>()
+    nalezy += vlastniDb(rok)                                            // DB_POKLADNA, DB_RADA (čtecí dotazy přes bránu)
+    when (val t = bezpecne { trezor.stavyRady(prostredi) }) {           // TREZOR
+        is Nalezeno -> nalezy += t.hodnota.map { TREZOR(it) }
+        is Nedostupny -> neuplnost += Neuplnost.TrezorNedostupny(t.kod)
+    }
+    val odl = s.odlozeneZVypisu(u.upravy.vypis()).sortedByDescending { it.cas }
+    for ((i, n) in odl.withIndex()) {
+        if (i >= MAX_ODLOZENYCH) { neuplnost += Limit(odl.size - i); break }
+        when (val c = cteni.precti(n, prostredi, ROZPOCET_SOUBORU_MS)) {   // kap. 5.3
+            is Precteno -> { nalezy += c.nalezy(n); if (c.neverohodne) neuplnost += OdlozenaNecitelna(n.nazev, NEVEROHODNA_DATA) }
+            is Necitelne -> neuplnost += OdlozenaNecitelna(n.nazev, c.duvod)
+        }
+    }
+    if (rok == null) neuplnost += HodinyNeverohodne
+    Volba(DetekceZarizeni.vyloucena(nalezy, rok), neuplnost)
 }
-internal fun CteciDb.zarizeni(prostredi: EetEnvironment): CteniZ   // jen SELECT, žádné PRAGMA, žádná transakce
-//  1. SELECT name, type FROM sqlite_master WHERE name IN ('db_info','pokladna','ciselna_rada')
-//       → všechny tři type = 'table', jinak CHYBI_TABULKY (view/trigger místo tabulky = nevěrohodné)
-//  2. SELECT prostredi FROM db_info WHERE id = 1     → = prostredi.kodDb, jinak JINE_PROSTREDI
-//  3. SELECT cislo_zarizeni FROM pokladna WHERE id = 1 → 0–1 řádek; Z ∉ 1..9 → neverohodne, hodnota se zahodí
-//  4. SELECT DISTINCT rok, zarizeni FROM ciselna_rada LIMIT 1000 → řádky mimo 2026..2099 × 1..9 → neverohodne
 ```
 
-- **Otevření** přes `u.otevriJenProCteni(NazevSouboru.Odlozeny/Snimek)`, tedy platformní `CteciSpojeni` z 2b: Android `OPEN_READONLY | NO_LOCALIZED_COLLATORS` s prázdným `DatabaseErrorHandler`, iOS `SQLITE_OPEN_READONLY`, JVM `READONLY`. Soubor se nikdy nezakládá ani nemění. U WAL smí SQLite založit `T-shm` (`22` 2.1, ověřeno); výpis ho přiřadí k témuž záznamu (regex 2b). Invariant testů ho vyjímá.
-- **Bez správy schématu, bez `BranaDb`:** CORRUPT z odloženého souboru nesmí přepnout zdraví **aktuální** DB. Každá výjimka kromě `CancellationException` → `Necitelne(CHYBA_CTENI)`, zavřít, pokračovat dalším souborem.
-- `neverohodne = true` → věrohodná Z se přidají a navíc `OdlozenaNecitelna(NEVEROHODNA_DATA)`.
-- **Fail-closed ([Q2 A]):** neúplné rozhodnutí smí PR 5 vyřešit až po výslovném potvrzení obsluhou (kap. 14).
+[D] `MAX_ODLOZENYCH = 8`, `ROZPOCET_SOUBORU_MS = 2 000`, celkový rozpočet 5 s (nevyčerpané soubory → `Limit`). Hodnoty potvrdí měření na zařízení (Android 12, iPhone; opt-in test jako `MereniKontrolyTest`). Zámek registru se nebere: odložené soubory se nikdy nepřejmenovávají ani nemažou, `.db` se do nového jména přesouvá jen se zavřeným driverem.
+
+**Snímky `pred-migraci-*` se v 2c nečtou** [D] (`op` S5, `ke` V2): k odloženým DB nic nepřidají. Patří do obnovy (fáze 4).
+
+### 5.2 Pravidla vylučování
+
+| Zdroj | Data | Tvrdost |
+|---|---|---|
+| `DB_POKLADNA` | `pokladna.cislo_zarizeni` aktuální DB, je-li nastaveno | **vždy tvrdě, u všech důvodů včetně `NOVA_DB`** (`op` S3) |
+| `DB_RADA` | `ciselna_rada` aktuální DB, `rok ≥ rok − 1` | rok ≥ aktuální tvrdě, předchozí měkce ([K4 A]) |
+| `TREZOR` | `stavyRady` | stejně |
+| `ODLOZENA_RADA` | `ciselna_rada`, `cislo_dokladu (rok, zarizeni)` a `substr(trzba.porad_cis, 1, 3)` odložené DB (`op` N8, `bz`) | stejně |
+| `ODLOZENA_POKLADNA` | nastavené Z odložené DB | **tvrdě, pokud řady odložené DB nejdou přečíst nebo obsahují rok ≥ aktuální − 1**; jinak (jen starší roky, nebo žádné řady) nevylučuje ([K4 A], `op` S4) |
+
+- `rok == null` → vše tvrdě + `HodinyNeverohodne`.
+- Starší roky než předchozí se ignorují (`RR` je jiné).
+- Z z historie obnov a ze zálohy přidá fáze 4 (aditivní `ZdrojZ`).
+
+### 5.3 Čtení nedůvěryhodné DB (`CteniZarizeni.precti`)
+
+Odložená DB je z definice poškozená a může být i podvržená (vnější zásah do adresáře, `22` R7). Před otevřením:
+
+1. `lstat`: jen regulární soubor (symlink, adresář nebo jiný typ → `NENI_SOUBOR`). Nová metoda `UpravySouboruDb.velikostRegularniho(n): Long?`.
+2. `.db` chybí (záznam jen s `T-wal`) → `CHYBI_HLAVNI_SOUBOR`.
+3. Velikost `.db` + `-wal` > 512 MiB [D] → `PRILIS_VELKY`. Otevření, tedy obnovu WAL indexu, nejde přerušit.
+
+**Zpevněné spojení** (nová platformní továrna `UlozisteDb.otevriNeduveryhodnou(n, rozpocetMs): CteciSpojeni`):
+
+| | Android | iOS | JVM |
+|---|---|---|---|
+| otevření | `OPEN_READONLY \| NO_LOCALIZED_COLLATORS`, prázdný `DatabaseErrorHandler` (2b) | `sqlite3_open_v2(READONLY \| NOFOLLOW)`; **bez `-wal`: URI `file:…?immutable=1` + `SQLITE_OPEN_URI`** | xerial `READONLY`; bez `-wal`: URI `immutable=1` |
+| konfigurace spojení | `PRAGMA trusted_schema=OFF`, `cell_size_check=ON`, `mmap_size=0` | `sqlite3_db_config(DEFENSIVE=1, TRUSTED_SCHEMA=0)` + stejné pragmy | stejné pragmy |
+| časový rozpočet | `rawQuery(…, CancellationSignal)` + časovač | `sqlite3_progress_handler` s termínem | `Statement.setQueryTimeout` nebo `ProgressHandler` |
+
+U všech položek s „ověřit“ v implementaci platí: dostupnost v cinteropu SQLiteru (`NOFOLLOW`, `db_config`, `progress_handler`), URI na JVM, rozlišení časovače, **iOS `immutable=1` bez `-wal` na simulátoru i zařízení** (`op` V3). Fallback: když `immutable=1` nefunguje, iOS bez `-wal` → `Necitelne(CHYBA_CTENI)`, tedy neúplnost a [K3]. Android `DEFENSIVE` nemá (framework `sqlite3_db_config` nevystavuje), stačí pragmy.
+
+**Soubory, které vznikají:**
+
+- **Android a JVM:** čtení bez `-wal` založí `T-wal` a `T-shm` (0 B), čtení s `-wal` založí `T-shm` (2b ověřeno). Výpis 2b je přiřadí k témuž záznamu.
+- **Invariant testů** (`op` V3): bajty `.db` a existujícího `-wal` se nemění. Vyjímají se jen `-wal`/`-shm` nově založené během čtení (0 B, resp. `-shm`).
+
+**Dotazy** (jen literály, každý s `LIMIT`, hodnoty přes `toIntOrNull`/`toLongOrNull`; `bz` N4, N5):
+
+```kotlin
+//  0. PRAGMA user_version                 → > verze kódu nebo < 1 → NEZNAME_SCHEMA
+//  1. SELECT type, name, sql FROM sqlite_master WHERE name IN ('db_info','pokladna','ciselna_rada','cislo_dokladu','trzba') LIMIT 10
+//       → každý type = 'table' a normalizované sql ∈ allowlist známých DDL dané verze (ze zlatého seznamu .sq;
+//         po zmrazení i jejich rozšíření ADD COLUMN); view, virtuální tabulka, generovaný sloupec → NEZNAME_SCHEMA
+//  2. SELECT prostredi FROM db_info WHERE id = 1 LIMIT 2       → ≠ kodDb prostředí → JINE_PROSTREDI
+//  3. SELECT cislo_zarizeni FROM pokladna LIMIT 2               → 2 řádky nebo Z ∉ 1..9 → neverohodne
+//  4. SELECT DISTINCT rok, zarizeni FROM ciselna_rada LIMIT 200
+//  5. SELECT DISTINCT rok, zarizeni FROM cislo_dokladu LIMIT 200
+//  6. SELECT DISTINCT substr(porad_cis, 1, 3) FROM trzba LIMIT 200   → RR + Z (rok = 2000 + RR)
+//     řádky mimo 2026..2099 × 1..9 → neverohodne; dosažený LIMIT → neverohodne
+```
+
+- **Bez `BranaDb`:** CORRUPT z odloženého souboru nesmí přepnout zdraví aktuální DB. Každá výjimka kromě `CancellationException` → `Necitelne(CHYBA_CTENI)` (u přerušení `CASOVY_LIMIT`), zavřít, další soubor.
+- `neverohodne` → věrohodná Z se přidají a navíc `OdlozenaNecitelna(NEVEROHODNA_DATA)`.
+- **Neúplná volba** se řeší podle [K3]: doporučeno, aby PR 5 nenabídl Z automaticky.
 
 ---
 
 ## 6. Restart řady (jen `podporujeStavRady`)
 
-Běží po řádcích 6 a 9 (u řádku 8 bez Z nemá co porovnat), jen když `z != null`.
+### 6.1 Rok (E8) [D]
+
+`PragueTime.rok(epochSeconds): Int` v `eet` je samostatný commit (`op` N9: blokace jen aktuálního roku je rozhodnutá v `22` kap. 15).
+
+- Počítá se **stejnou cestou jako `format`**: `civilFromDays(floorDiv(t + offsetSeconds(t), 86 400))[0]`.
+- Testy:
+  - `rok(t) == format(t).take(4).toInt()` na vzorku;
+  - hranice 31. 12. 22:59:59 a 23:00:00 UTC (CET);
+  - letní čas;
+  - záporný epoch.
+- `tools/eet-verify/verify_prague_time.py` se rozšíří o rok (`ke` N3).
+- Spustit `:eet:jvmTest --rerun` včetně `GoldenTest`.
+
+### 6.2 Tabulka
+
+Restart se kontroluje po ř. 6 a 9, jen když `z != null`.
 
 | Stav | Výsledek |
 |---|---|
-| `podporujeStavRady == false` (Android) | nic |
-| `rok == null` (`PragueTime.rok` mimo 2026–2099) | přeskočit; prodej v PR 5 zastaví kontrola hodin D-d (`16` 6.2) |
+| `podporujeStavRady == false` | nic (`cteniStavu == 0`) |
+| `rok == null` | přeskočit; prodej v PR 5 zastaví kontrola hodin D-d |
 | `stavyRady` → `Nedostupny(k)` | přeskočit, `TREZOR_NEDOSTUPNY(op=STAVY;kod=k)` 1×/24 h, trvalé `TrezorNedostupny` |
-| položka `s.z == z`, `s.rok ≥ rok`, DB `posledni` chybí nebo `< s.posledni` | **`RESTART_RADY`**, `rozdily += RozdilRady(s.rok, z, vDb, s.posledni)` |
-| `s.z == z`, `s.rok == rok − 1`, nesoulad | **nehlásí se** ([Q3 A]; po ročním mazání ve fázi 4 by šlo o falešný poplach) |
-| DB `posledni ≥ s.posledni` | OK (trezor smí být pozadu, zápis po commitu může selhat) |
-| položky s jiným Z | nesrovnávají se (nové Z po přeinstalaci nechá v trezoru staré Z; `16` 6.6.1), slouží jen k vyloučení (kap. 5) |
-| položka s `z ∉ 1..9` | ignorovat (obrana; smlouva `StavRady` ji vyloučí) |
+| `s.z == z`, `s.rok ≥ rok`, `(vDb ?: 0) < s.posledni` (`op` N2) | **`RESTART_RADY`**, `rozdily += …` |
+| `s.z == z`, `s.rok == rok − 1`, nesoulad | nehlásí se (po ročním mazání ve fázi 4 by šlo o falešný poplach; `22` kap. 15) |
+| `vDb ≥ s.posledni` | OK (trezor smí být pozadu) |
+| jiné Z | nesrovnává se (staré Z po přeinstalaci), slouží jen k vyloučení |
 
-Rok `s.rok > rok` (hodiny vrácené proti dřívějšímu použití) se porovnává jako aktuální (fail-closed) [D]. Restart se hlásí jen u stavu „DB pozadu za trezorem“, nikdy obráceně.
+`s.rok > rok` (hodiny vrácené) se porovnává jako aktuální (fail-closed).
 
 ---
 
@@ -404,111 +546,119 @@ Rok `s.rok > rok` (hodiny vrácené proti dřívějšímu použití) se porovná
 
 | Zápis | Kdy | Pořadí | Selhání |
 |---|---|---|---|
-| `ulozZnackuInstalace(PRODUKCE, instalace)` | ř. 7, 8, 9; potlačená situace | **první** | `false` / výjimka → jednorázové `ZnackaNezapsana`, bez auditu; další otevření to zkusí znovu (ř. 7 přejde na ř. 8, ř. 9 zůstane) |
-| `udalost(TREZOR_ZNACKA_OBNOVENA, "duvod=…")` | ř. 8, 9, potlačení | **až po úspěšném zápisu značky** (audit = fakt) | výjimka → mapování `22` kap. 4, otevření selže; značka už je správně zapsaná, audit chybí (přijato, jako `22` R14) |
-| `udalost(TREZOR_NEDOSTUPNY, "op=<ZNACKA\|ALIAS\|STAVY>;kod=<n>")` | ř. 2, 3 s `Nedostupny`, ř. 11, stavy | jen když `posledniTypuSDetailem` je `null`, nebo `cas < ted − 86 400`; čas v budoucnosti = v okně (jako [Q1 A] v 2b) | jako výše |
-| `udalost(ROZHODNUTI_ZARIZENI, "situace=<16hex>;duvod=<D>;volba=PUVODNI")` | `potvrdPuvodniTelefon` ([Q1 A]) | **před** zápisem značky (rozhodnutí je fakt, na něm stojí potlačení) | výjimka/`DbZavrenaException` → `Zavreno`, trezor se nezapisuje |
+| `ulozZnackuInstalace(prostredi, instalace)` | ř. 7, 8, 9; potlačená situace; potvrzení; `zkusZapsatZnacku` | **první** | `false` → `znackaCeka = true` (trvalé `ZnackaNezapsana`, v PRODUKCI prodej i první konfigurace pokladny stojí) a nový pokus při každém `otevri` (i vrácení instance) a v `zkusZapsatZnacku`. Bez opakování by se ř. 7 po onboardingu stal ř. 9/10, tedy falešným `ZNACKA_CHYBI` (`op` S2) |
+| `TREZOR_ZNACKA_OBNOVENA("duvod=…")` | ř. 8, 9, potlačení | po úspěšném zápisu značky | výjimka → mapování `22` kap. 4; značka je zapsaná správně, audit chybí (přijato) |
+| `TREZOR_NEDOSTUPNY("op=…;kod=…")` | ř. 2, ř. 3 s `Nedostupny`, ř. 11, stavy | jen když poslední stejný `detail` chybí, nebo jeho `cas ≤ ted − 86 400` **nebo `cas > ted`** (budoucí = mimo okno → zapsat; `bz` N2, `op` N1) | jako výše |
+| `KLON_INSTALACE("zjisteno;duvod=<D>")` | [K2 A]: ř. 5, 10, jen bez nevyřešeného záznamu | před nastavením rozhodnutí | jako výše |
+| `ROZHODNUTI_ZARIZENI("situace=<16hex>;duvod=ZNACKA_CHYBI;volba=PUVODNI")` | `potvrdPuvodniTelefon` | **před** zápisem značky | `Zavreno`/`Chyba`, trezor se nezapisuje |
 
-**Nikdy:** `pokladna`, `db_info`, `ciselna_rada`, `cislo_dokladu`, `trzba` a další tabulky evidence, `nastaveni`, `ulozStavRady`. Žádná nová hodnota `TypUdalosti` a žádná změna DDL [D].
+**Nikdy:** `pokladna`, `db_info`, `ciselna_rada`, `cislo_dokladu`, `trzba` a ostatní evidence, `nastaveni`, `ulozStavRady`. Žádný nový `TypUdalosti`, žádná změna DDL. Detail nikdy neobsahuje značku, instalaci, alias ani cestu.
 
-Detail nikdy neobsahuje značku, instalaci, alias ani cestu. [D] Ani alias certifikátu (je to otisk, ne tajemství, ale zbytečný).
+**Formát vyřešení** (2c i PR 5): `situace=<16hex>;duvod=<D>;volba=<PUVODNI|NOVE_Z>[;z=<a>-><b>]`. Prefix `situace=` znamená „vyřešeno“ (pro [K2 A]); potlačení ho používá jen u podkladu `CIZI_ZNACKA`.
 
-### 7.2 Potvrzení „tentýž telefon“ ([Q1 A])
+### 7.2 Potvrzení „tentýž telefon“ ([K1 A])
 
 ```kotlin
-suspend fun potvrdPuvodniTelefon(r): PotvrzeniZarizeni {
-    require(r.puvodniTelefonPovolen)                                   // chyba programu, ne stav
-    val znacka = bezpecne { trezor.znackaInstalace(PRODUKCE) }         // mimo transakci
-    val v = try {
-        withContext(zapis.dispatcher) {                                // změny _rozhodnuti jen zde (kap. 8)
-            if (r !== _rozhodnuti.value) return@withContext Neaktualni
-            zapis.zapisovaTransakce {
-                if (situaceZDb(znacka) != r.situace) return@zapisovaTransakce Neaktualni   // znovu ověřit (22 op N10, bz N-i)
-                udalostQueries.zapsat(ted, ROZHODNUTI_ZARIZENI, "situace=${r.situace};duvod=${r.duvod};volba=PUVODNI")
-                Potvrzeno(false)
-            }.also { if (it is Potvrzeno) _rozhodnuti.value = null }
-        }
-    } catch (e: DbZavrenaException) { return Zavreno }
-    if (v !is Potvrzeno) return v
-    val ok = bezpecneZapis { trezor.ulozZnackuInstalace(PRODUKCE, instalace) }
-    if (!ok) pridejJednorazove(ZnackaNezapsana)
-    return Potvrzeno(ok)
-}
+suspend fun potvrdPuvodniTelefon(r): PotvrzeniZarizeni = try {
+    require(r.puvodniTelefonPovolen)
+    val t = withContext(Dispatchers.IO) { ctiTrezor(prostredi) }          // značka, alias – čerstvě (op N5)
+    val v = withContext(zapis.dispatcher) {
+        if (r !== _rozhodnuti.value) return@withContext Neaktualni
+        zapis.zapisovaTransakce {
+            val zaver = DetekceZarizeni.vyhodnot(vstupyZDb(this) + t)        // op S7: čerstvé vstupy
+            if (zaver !is Rozhodnuti || zaver.duvod != r.duvod || Situace.spocti(zaver.podklad) != r.situace)
+                return@zapisovaTransakce Neaktualni
+            zapisAudit(ROZHODNUTI_ZARIZENI, "situace=${r.situace};duvod=${r.duvod};volba=PUVODNI", ted)
+            Potvrzeno(false)
+        }.also { if (it is Potvrzeno) { _rozhodnuti.value = null; znackaCeka = true } }
+    }
+    if (v !is Potvrzeno) v
+    else Potvrzeno(zkusZapsatZnacku())                                     // IO; úspěch → znackaCeka = false
+} catch (e: CancellationException) { throw e
+} catch (e: DbZavrenaException) { Zavreno
+} catch (e: Exception) { Chyba(e::class.simpleName ?: "?") }
 ```
 
-Zápis značky po zavření DB je v pořádku: trezor na DB nezávisí. Selže-li zápis značky, situace se při dalším otevření potlačí (kap. 7.3) a zápis se zopakuje.
+`ZNACKA_CHYBI` se nepotlačuje. Když zápis značky selže, další otevření se zeptá znovu (fail-closed), v aktuálním běhu prodej stojí na `znackaCeka`.
 
 ### 7.3 `situace` a potlačení
 
-`situace` = prvních 16 hex `Sha256("v1|" + podklad)` (UTF-8, `cz.ok3nko.eet.crypto.Sha256`). Podklad se liší podle důvodu (nález 9):
+`situace` = prvních 16 hex `Sha256("v1|" + podklad)`.
 
-| Důvod | Podklad | Proč |
+| Podklad | Text | Potlačitelný |
 |---|---|---|
-| `NOVA_DB` (ř. 3) | `NOVA_DB\|O\|<instalace>\|<názvy odložených, seřazené, „,“>` | bez značky a Z: PR 5 je při vyřešení mění. Nový odložený soubor = nová situace |
-| `NOVA_DB` (ř. 4) | `NOVA_DB\|Z\|<instalace>\|<značka>` | po úspěšném zápisu značky už ř. 4 neplatí |
-| `JINA_INSTALACE` | `JINA_INSTALACE\|<instalace>\|<značka>` | `16` 6.6.1: „stejná dvojice značka/instalace“ |
-| `ZNACKA_CHYBI` | `ZNACKA_CHYBI\|<instalace>` | |
-| `RESTART_RADY` | `RESTART_RADY\|<instalace>\|<z>\|<rok:vDb:vTrezoru;…>` | po „nové Z“ (PR 5) se staré Z nesrovnává |
+| `CIZI_ZNACKA` (ř. 4, 5) | `CIZI_ZNACKA\|<instalace>\|<značka>` | **ano**: značka je vázaná na trezor zařízení, klon na jiném zařízení má jinou nebo žádnou |
+| `NOVA_DB_ODLOZENE` (ř. 3) | `NOVA_DB\|O\|<instalace>\|<názvy odložených>` | ne (ř. 3 se ukončí zápisem značky) |
+| `ZNACKA_CHYBI` (ř. 10) | `ZNACKA_CHYBI\|<instalace>` | **nikdy** [ŘS 1]: podklad se kopíruje s DB a klon další kopie by se potichu potlačil (duplicitní `porad_cis`) |
+| `RESTART_RADY` | `RESTART_RADY\|<instalace>\|<z>\|<rozdíly>` | ne (po „novém Z“ zmizí samo) |
 
-- **Potlačeno**, pokud existuje `udalost` typu `ROZHODNUTI_ZARIZENI`, `KLON_INSTALACE` nebo `RESTART_RADY` s detailem začínajícím `situace=<s>;`. Zapisuje ji 2c (`PUVODNI`) a PR 5 („nové Z“, `22` op N11) **v téže transakci jako změnu Z**.
-- **Rozhodnutí zmizí:** po potvrzení (2c), po volbě PR 5, při dalším otevření s potlačenou situací, nebo když podmínka pomine.
-- **Prodej:** dokud trvá rozhodnutí, prodej neběží (PR 5). Evidence nové DB proto zůstane prázdná a `NOVA_DB` nezmizí „sama“.
-- 16 hex = 64 bitů: kolize je zanedbatelná, z hodnoty se nedá nic zpětně zjistit. `situace` nejde do výpisů (kontrakt `22` 2.1).
+- **Obecné pravidlo:** potlačit smí jen podklad s hodnotou vázanou na zařízení. `situace` se počítá u všech důvodů (vazba auditu vyřešení na rozhodnutí).
+- **Rozhodnutí zmizí:** po vyřešení (2c potvrzení, PR 5 „nové Z“) v běžící instanci, po zápisu značky (→ ř. 6), po potlačení `CIZI_ZNACKA`, nebo když podmínka pomine (restart po novém Z).
 
 ---
 
 ## 8. Souběh
 
-- **Otevření:** krok 7 běží pod zámkem záznamu před vznikem instance. Zápisy jdou přímo přes `zapisovaTransakce` (jako 2b).
-- **Instance z registru** (`otevri` vrací existující) [D]: krok 7 se zopakuje jen tehdy, když minulý běh nebyl úplný (`TrezorNedostupny`, `uplny = false`). Trezor mezitím mohl začít odpovídat. Jinak se rozhodnutí nepřepočítává: data k němu mění jen tato instance. Opakování běží pod zámkem záznamu. DB část (čtení, kontrola potlačení, nastavení `_rozhodnuti`) běží celá na `zapis.dispatcher` (`withContext`), aby se nestřetla s `potvrdPuvodniTelefon` ani se zápisy PR 5. Čtení trezoru a odložených DB probíhá předem, mimo dispečer.
-- **`_rozhodnuti` se mění jen na `zapis.dispatcher`** (paralelismus 1). `r === value` a zápis auditu se tak nedají proložit. PR 5 kontroluje `overZarizeniProProdej()` uvnitř `zapis {}` a TOCTOU s potvrzením tím nevzniká.
-- **`zavri()` × potvrzení:** `brana.zavri()` → další `zapisovaTransakce` hodí `DbZavrenaException` → `Zavreno`, nic se nezapsalo. Rozběhnutá transakce doběhne (2b, `22` 5.3), potvrzení tedy skončí `Potvrzeno` a zápis značky proběhne i po zavření.
-- **Zámek není reentrantní** (2b): `potvrdPuvodniTelefon` zámek registru nebere. Opakování kroku 7 při vrácení instance běží uvnitř už drženého zámku a znovu ho nezamyká.
-- `rozhodnutiZarizeni` je `StateFlow`. Hodnota z dokončeného `otevri` je konzistentní s `OtevreniVysledek.Ok`.
+- **Otevření:** krok 7 běží pod zámkem záznamu před vznikem instance.
+- **Instance z registru** [D] (`op` S6): krok 7 se zopakuje jen tehdy, když minulý běh měl `Nedostupny` (trezor, alias, stavy), nebo když platí `znackaCeka` (jen nový pokus o zápis). Běží uvnitř drženého zámku. Trezor se čte předem, DB část (vstupy, potlačení, audit, nastavení `_rozhodnuti`) běží na `zapis.dispatcher`. **Nová instance `RozhodnutiZarizeni` vznikne jen při změně `(duvod, situace, rozdily)`**, jinak zůstane stejná (stabilní pro `===`).
+- **`_rozhodnuti` a `znackaCeka` se mění jen na `zapis.dispatcher`** (paralelismus 1). PR 5 volá `overZarizeniProProdej()` uvnitř `zapis {}`, takže TOCTOU nevzniká.
+- **`zavri()` × potvrzení:** nová transakce → `DbZavrenaException` → `Zavreno`. Rozběhnutá transakce doběhne a zápis značky proběhne i po zavření (trezor na DB nezávisí).
+- **`nactiVolbuZ` × `zavri()`:** čtení odložených DB nepoužívá driver instance. Čtení vlastní DB jde přes bránu (`DbZavrenaException` → výjimka do UI). `zavri()` na `nactiVolbuZ` nečeká. Počítadlo operací brány je požadavek PR 5 (`22` kap. 15).
+- Zámek registru není reentrantní: `potvrd…` ani `nactiVolbuZ` ho neberou.
 
 ---
 
 ## 9. Playground a `JEN_OVERENI`
 
-[D] Pro obě (prostředí PLAYGROUND, Z = 0, R8):
+[D] Pro obě (Z = 0, R8):
 
-- Rozhodnutí je vždy `null`, restart se nekontroluje, odložené DB se nečtou.
-- Značka `Chybi` nebo `Nalezeno ≠ instalace` → `ulozZnackuInstalace(PLAYGROUND, instalace)`. Selhání se ignoruje (bez upozornění).
-- `Nedostupny(jiný)` → nic.
-- **Do DB se nic nezapisuje** (ani `TREZOR_*`). Testy 2b nad PG proto zůstanou beze změny (nález 11) a `JEN_OVERENI` nedostane žádné záznamy kromě O12.
-- Debug `PLNY` a release `JEN_OVERENI` sdílejí značku prostředí PLAYGROUND jen při stejném bundle ID (iOS, `22` kap. 17). Soubor pak hlídá `22` Q2 A (`NesouladRezimu`), značka nemá vliv.
+- rozhodnutí je vždy `null`, restart ani `nactiVolbuZ` se neprovádí;
+- značka `Chybi` nebo `≠ instalace` → `ulozZnackuInstalace(PLAYGROUND, instalace)`, selhání se ignoruje;
+- `znackaCeka` se v PG nenastavuje;
+- **do DB se nic nezapisuje**, testy 2b nad PG proto zůstanou beze změny.
+
+Debug `PLNY` a release `JEN_OVERENI` se při stejném bundle ID (iOS, `22` kap. 17) hlídají přes `22` Q2 A.
 
 ---
 
 ## 10. Testy
 
-Společné testy (`commonTest`) běží na JVM, iOS simulátoru i Android zařízení. Fake:
+Společné testy (`commonTest`) běží na JVM, iOS simulátoru a Android zařízení.
 
-- **`FakeTrezor`**, rozšířený:
-  - `stavy: Trezor<List<StavRady>>`, `aliasy: Map<String, Trezor<Boolean>>`, `podporujeStavRady`;
+**Fake a háky:**
+
+- **`FakeTrezor`:**
+  - `stavy`, `aliasy`, `podporujeStavRady`;
   - počítadla `cteniZnacky`, `zapisyZnacky`, `cteniStavu`, `zapisyStavu`, `dotazyAlias`;
-  - vkládání chyb: `zapisUspeje`, `vyjimka` pro každou metodu;
-  - režim „značka = instalace DB“ pro testy 2b (nález 11).
-- **`FakeHodiny`** (rok podle `ted`).
+  - `zapisUspeje`, výjimka pro každou metodu;
+  - režim „značka = instalace DB“ pro testy 2b.
+- **`HakyOtevreni.predKrokem7` / `poKroku7`** pro invariant (`op` N4).
 
-**Invariant (`bz`):** v každém testu kroku 7 se před a po porovná SHA-256 obsahu všech tabulek kromě `udalost` (`db_info`, `pokladna`, `prodejce`, `nastaveni`, `certifikat`, evidence). `udalost` smí jen přibývat, a to jen typy `TREZOR_*` a `ROZHODNUTI_ZARIZENI`. Dál platí `zapisyStavu == 0` a bajty odložených souborů a snímků se nezmění (bez `-shm`).
+**Invariant** (`bz`, měřený jen kolem kroku 7):
+
+- SHA-256 obsahu všech tabulek kromě `udalost` se nemění;
+- `udalost` jen přibývá, a to jen typy `TREZOR_*`, `ROZHODNUTI_ZARIZENI`, `KLON_INSTALACE(zjisteno)`;
+- `zapisyStavu == 0`;
+- u `nactiVolbuZ` se nemění bajty odložených `.db` a existujících `-wal` (kromě nově založených `-wal`/`-shm`, kap. 5.3).
 
 | Třída | Co ověřuje |
 |---|---|
-| `DetekceZarizeniTest` (čistá) | každý řádek kap. 4 a pořadí: ř. 3 před ř. 2 (`Nedostupny` + odložené + prázdná → `NOVA_DB`), ř. 4 před ř. 8; ř. 8 jen s prázdnou evidencí **a** nenakonfigurovanou pokladnou (konfigurace bez prodeje → ř. 9/10, `22` Q7 A); `zalozeno` × značka; alias se zjišťuje jen u `Chybi` ∧ ¬`zalozeno` ∧ ¬ř. 8 |
-| `RestartRadyTest` (čistá + integrační) | `(rok, Z)`; jiné Z se nesrovnává; předchozí rok se nehlásí ([Q3 A]); budoucí rok = aktuální; DB napřed = OK; chybějící řádek v DB = restart; `rok == null` → přeskočit; Android `podporujeStavRady = false` → `cteniStavu == 0`; `Nedostupny` → audit + `TrezorNedostupny` |
-| `VyloucenaZTest` (čistá) | tvrdé a měkké ([Q4 A]); `volnaZ` při vyčerpání měkkých; `rok == null` → vše tvrdé + `HodinyNeverohodne`; zdroje a roky ve výsledku |
-| `CteniZOdlozenychTest` | čitelná odložená DB → Z a řady; náhodné bajty, zkrácený soubor, jen `T-wal`, `db_info` PG pod produkčním jménem, chybějící tabulka, view místo tabulky, Z = 0 nebo 12, rok 2100 → správný `DuvodNecitelnosti` a neúplnost; **CORRUPT v odloženém souboru nepřepne `zdravi` aktuální DB**; limit 16 → `Limit(n)`; snímek nahradí nečitelnou odloženou; nečitelný snímek neúplnost nezakládá; odložené se čtou jen při rozhodnutí (u ř. 6 žádné otevření, počítadlo v obalu `cteni`) |
-| `KlonOtevreniTest` (integrační, PRODUKCE) | každý řádek end-to-end přes `Otevirac`; invariant; `TREZOR_NEDOSTUPNY` nejvýš 1× za 24 h podle `op` a `kod` (posun hodin o 86 399 a 86 401 s, čas zpět); `TREZOR_ZNACKA_OBNOVENA` jen po úspěšném zápisu; `zapisUspeje = false` → `ZnackaNezapsana` a další otevření zkusí znovu; výjimka z trezoru = `Nedostupny`/`false`, ne pád; iOS přeinstalace (cizí značka, nová DB) → `NOVA_DB` s vyloučenými Z z trezoru; Android přeinstalace → ř. 7 bez rozhodnutí |
-| `PotlaceniTest` | stejná situace po `PUVODNI` (2c) i po simulovaném auditu „nové Z“ (PR 5, `KLON_INSTALACE`/`RESTART_RADY`) → `null` + opakovaný zápis značky; potlačení ukončí vyhodnocení (bez ř. 8–10); nový odložený soubor = nová situace; `NOVA_DB` (ř. 3) zůstane potlačená po změně Z a zápisu značky |
-| `PotvrzeniZarizeniTest` ([Q1 A]) | jen `JINA_INSTALACE`/`ZNACKA_CHYBI` (`require`); `r !==` aktuální → `Neaktualni`; změna značky mezi detekcí a potvrzením → `Neaktualni`; pořadí audit → `null` → trezor; trezor `false` → `Potvrzeno(false)` + `ZnackaNezapsana`, další otevření potlačeno; `zavri()` před potvrzením → `Zavreno`, audit 0×, trezor 0× |
-| `RozhodnutiSoubehTest` | vrácení instance z registru: úplný běh se nepřepočítá (`cteniZnacky` beze změny), neúplný ano a `TrezorNedostupny` zmizí; 100× souběžně `potvrd` + `otevri` + `zavri` bez dvojího auditu; `overZarizeniProProdej` hází v PRODUKCI při ≠ `null`, v PG nikdy |
-| `PlaygroundZarizeniTest` | PG `PLNY` a `JEN_OVERENI`: rozhodnutí `null`, značka doplněna, **žádný nový řádek `udalost`**, odložené se nečtou, `cteniStavu == 0` |
-| `ZarizeniTrezorKontrakt` (abstraktní) + `FakeTrezorKontraktTest` | nahrazení značky; oddělená prostředí; prázdný → `Chybi`; `ulozStavRady` přidá, zvýší, nesníží; retence podle `max(rok) − 1`; ≤ 18 položek; Android: `podporujeStavRady = false` → `Nalezeno(∅)`, `ulozStavRady = false`; `existujeAlias` neznámého → `Nalezeno(false)`; žádná metoda nehází. **PR 7 jen dodá podtřídu** v `androidDeviceTest`/`iosTest` |
-| `VypisyTest` (rozšíření) | `RozhodnutiZarizeni`, `PotvrzeniZarizeni`, `VyloucenaZ`, `Neuplnost`, `StavRady`, nová upozornění: bez instalace, značky, situace a cest |
-| `PragueTimeRokTest` (`eet`, [Q3 A]) | přelom roku v UTC × Praha (31. 12. 23:30 UTC = 1. 1. Praha), CET/CEST, záporný epoch |
+| `DetekceZarizeniTest` (čistá) | každý řádek kap. 4 a pořadí; ř. 3 jen při značce ≠ `instalace` (`Nedostupny` → `NOVA_DB`); ř. 8 jen bez konfigurace **a** s prázdnou evidencí; nevyřešený klon vypne ř. 9 ([K2 A]); alias se zjišťuje jen u `Chybi` ∧ ¬`zalozeno` ∧ ¬ř. 8 ∧ ¬klon; `puvodniTelefonPovolen` jen `ZNACKA_CHYBI` ∧ Android |
+| `PotlaceniTest` | **klon DB s auditem `PUVODNI` i `NOVE_Z` → `ZNACKA_CHYBI` znovu** (`op` V2, `ke` B1); ř. 4 → vyřešení → prodej → ř. 5 se stejným podkladem potlačen (`op` S1); potlačení `CIZI_ZNACKA` ukončí vyhodnocení a zkusí zapsat značku; ř. 3 po zápisu značky zmizí, po selhání se ptá znovu; jiná značka = jiná situace |
+| `ImportCertifikatuTest` ([K2 A], `op` V1) | `ZNACKA_CHYBI` → simulovaný import (alias `Nalezeno(true)`) → znovu `ZNACKA_CHYBI`; po auditu vyřešení ř. 9 znovu platí; záznam zjištění se nezdvojí |
+| `RestartRadyTest` | `(rok, Z)`; `(vDb ?: 0)`; předchozí rok se nehlásí; budoucí = aktuální; Android `cteniStavu == 0`; `Nedostupny` → audit + `TrezorNedostupny`; `rok == null` → přeskočit |
+| `VyloucenaZTest` (čistá) | `DB_POKLADNA` tvrdě i u `NOVA_DB`; měkký předchozí rok, `volnaZ` při vyčerpání; Z odložené DB podle jejích řad ([K4 A]); `rok == null` → vše tvrdě |
+| `CteniZarizeniTest` (3 platformy) | čitelná odložená DB → Z z `pokladna`, `ciselna_rada`, `cislo_dokladu`, `trzba`; **odložená bez `-wal`** (`op` V3): iOS `immutable=1` přečte, jinak `CHYBA_CTENI` + neúplnost; Android/JVM nové `-wal`/`-shm` 0 B, `.db` beze změny; náhodné bajty, zkrácený soubor, jen `T-wal`, symlink, adresář, > 512 MiB (fake velikost), PG `db_info`, view/trigger/virtuální tabulka místo tabulky, cizí DDL, `user_version` 0 a 99, 2 řádky `pokladna`, Z = 0/12, rok 2100, dosažený `LIMIT` → správný `DuvodNecitelnosti`; časový limit (fake progress) → `CASOVY_LIMIT`; **CORRUPT neovlivní `zdravi`**; limit 8 souborů → `Limit` |
+| `KlonOtevreniTest` (integrační, PRODUKCE) | každý řádek end-to-end; invariant; **`otevri` neotevře žádný odložený soubor** (obal `cteni` počítá 0×); rate-limit `TREZOR_NEDOSTUPNY` (86 399 s / 86 400 s / čas v budoucnosti → zápis); `TREZOR_ZNACKA_OBNOVENA` jen po úspěchu; `zapisUspeje = false` → `ZnackaNezapsana`, `overZarizeniProProdej` hází, další `otevri` zkusí znovu; výjimka trezoru v kroku 1a i v kroku 7 → `Nedostupny`, ne `NeocekavanaChyba`; iOS přeinstalace → `NOVA_DB`; Android přeinstalace → ř. 7 |
+| `PotvrzeniZarizeniTest` ([K1 A], `op` S7) | jen `ZNACKA_CHYBI` na Androidu (`require`); `r !==` → `Neaktualni`; **změna aliasu nebo značky mezi detekcí a potvrzením → `Neaktualni`**; pořadí audit → `null` → trezor; trezor `false` → `Potvrzeno(false)`, `znackaCeka`, další otevření → `ZNACKA_CHYBI` znovu; `zavri()` → `Zavreno`; jiná výjimka → `Chyba` |
+| `RozhodnutiSoubehTest` (`op` S6) | vrácení z registru: úplný běh se nepřepočítá (`cteniZnacky` beze změny), běh s `Nedostupny` ano; beze změny situace **tatáž instance** (`===`); souběh `potvrd` + `otevri` + `zavri` bez dvojího auditu; `nactiVolbuZ` s neaktuálním `r` → `Neaktualni` |
+| `PlaygroundZarizeniTest` | PG `PLNY` a `JEN_OVERENI`: rozhodnutí `null`, značka doplněna, žádný nový řádek `udalost`, `cteniStavu == 0` |
+| `ZarizeniTrezorKontrakt` (abstraktní) + `FakeTrezorKontraktTest` | nahrazení značky; oddělená prostředí; `ulozStavRady` přidá, zvýší, nesníží; retence `max − 1`, **skok o víc než rok nic nemaže**, ≤ 27; Android `Nalezeno(∅)`/`false`; `existujeAlias` neznámého → `Nalezeno(false)`; **žádná metoda nehází** (podmínka merge PR 7) |
+| `VypisyTest` + log (`bz` N1) | `RozhodnutiZarizeni`, `VolbaZVysledek`, `VyloucenaZ`, `Neuplnost`, `StavRady`, `VstupyZarizeni`, `PotvrzeniZarizeni`, nová upozornění, **zachycený výstup loggeru** při každém řádku: bez instalace, značky, aliasu, podkladu, situace a cest |
+| `PragueTimeRokTest` (`eet`) | kap. 6.1 |
+| `MereniCteniOdlozenychTest` (opt-in) | doba otevření a čtení roční a pětileté odložené DB (Android 12, iPhone) → `09` |
 
-Na zařízení: `:core:connectedAndroidDeviceTest` (API 31 a 35) kvůli `CteciSpojeniAndroid` nad poškozeným souborem (prázdný `DatabaseErrorHandler`, soubor zůstane) a iOS simulátor.
+Na zařízení: `:core:connectedAndroidDeviceTest` (API 31 a 35) a iOS simulátor. Před merge ještě iPhone kvůli `immutable=1` a `DEFENSIVE` (kap. 5.3).
 
 ---
 
@@ -516,19 +666,27 @@ Na zařízení: `:core:connectedAndroidDeviceTest` (API 31 a 35) kvůli `CteciSp
 
 | # | Commit | Obsah |
 |---|---|---|
-| 1 | `feat(eet): PragueTime.rok (E8)` | veřejná funkce, test ([Q3 A]) |
-| 2 | `feat(core): ZarizeniTrezor – stav řady a aliasy` | `StavRady`, rozšíření rozhraní, `FakeTrezor`, `ZarizeniTrezorKontrakt`, úprava testů 2b (nález 11) |
-| 3 | `feat(core): čtení Z z odložených DB a snímků` | `CteciDb.zarizeni`, `SouborDb.snimkyZVypisu`, labely kap. 2.4, `CteniZOdlozenychTest` |
-| 4 | `feat(core): detekce klonu a restartu řady (krok 7)` | `DetekceZarizeni`, `KrokZarizeni`, `Situace`, audit a rate-limit, PG, místo v `poOtevreni`, testy kap. 10 kromě potvrzení |
-| 5 | `feat(core): rozhodnutí zařízení v API` | `rozhodnutiZarizeni`, `potvrdPuvodniTelefon` (dle [Q1]), upozornění, opakování při vrácení z registru, `overZarizeniProProdej`, `PotvrzeniZarizeniTest`, `RozhodnutiSoubehTest`, `VypisyTest` |
+| 1 | `feat(eet): PragueTime.rok (E8)` | funkce, test, `verify_prague_time.py` |
+| 2 | `feat(core): ZarizeniTrezor – stav řady a aliasy` | `StavRady`, rozhraní, obal výjimek (i krok 1a), `FakeTrezor`, `ZarizeniTrezorKontrakt`, úprava testů 2b |
+| 3 | `feat(core): detekce klonu a restartu řady (krok 7)` | `DetekceZarizeni`, `KrokZarizeni`, `ZdrojDetekce`, `Situace`, labely kap. 2.4, audit, rate-limit, PG, háky |
+| 4 | `feat(core): zpevněné čtení odložených DB a volba Z` | `otevriNeduveryhodnou` ×3, `CteniZarizeni`, `nactiVolbuZ`, `velikostRegularniho` |
+| 5 | `feat(core): rozhodnutí zařízení v API` | `rozhodnutiZarizeni`, `potvrdPuvodniTelefon` (dle [K1]), `znackaCeka`, `zkusZapsatZnacku`, upozornění, opakování z registru, `overZarizeniProProdej` |
+| 6 | `chore(ci): kontrola čtení nedůvěryhodné DB` | `tools/ci/kontrola-sql.sh`, nové pravidlo Z13 (viz níže) |
 
-**Odhad:** ≈ 450–600 řádků kódu + 800–1 000 řádků testů (víc než odhad v `22`: čtení odložených DB, kontraktní testy, neúplnost). Při [Q1 B/C] zhruba −80 kódu a −150 testů.
+**Pravidlo Z13** (`bz` N6):
+
+- `dotaz(` jen s řetězcovými literály;
+- v těch literálech zakázáno `VACUUM`, `ATTACH`, `INSERT`, `UPDATE`, `DELETE`, `REPLACE`, `CREATE`, `DROP`, `ALTER` a `PRAGMA` mimo allowlist (`user_version`, `integrity_check`, `trusted_schema=OFF`, `cell_size_check=ON`, `mmap_size=0`);
+- `ulozStavRady(` se v produkčním `core` nevolá;
+- `otevriNeduveryhodnou` jen z `CteniZarizeni`.
+
+**Odhad:** ≈ 600–800 řádků kódu + 1 000–1 300 řádků testů. Zpevněné čtení a [K2] znamenají víc kódu, snímky ubyly. Při [K1 B] zhruba −60 kódu a −120 testů.
 
 **Agenti:**
 
-- plný postup; `bezpecak` povinný (trezor, ukládání, čtení poškozených souborů);
-- `kontrolor-eet` k číselné řadě, E8 a [Q2]–[Q4];
-- `oponent` ke kap. 4, 7.3 a 8.
+- plný postup; `bezpecak` povinný (trezor, nedůvěryhodný soubor, CI);
+- `kontrolor-eet` (číselná řada, E8, K2–K4);
+- `oponent`.
 
 ---
 
@@ -536,50 +694,63 @@ Na zařízení: `:core:connectedAndroidDeviceTest` (API 31 a 35) kvůli `CteciSp
 
 | # | Riziko | Opatření |
 |---|---|---|
-| K1 | Klon DB → duplicitní `porad_cis` a VS v QR. FS duplicitu podle šestice `eic\|jednotka\|pokladna\|porad_cis\|dat_trzby\|částka` přijme, škodou je neprokazatelná logická řada (`22` 0.4) | detekce kap. 4, jen „nové Z“ (`22` Q5 A), blokace prodeje do vyřešení (PR 5) |
-| K2 | Potlačená situace po selhání zápisu značky + pozdější klon téže DB: klon nese stejnou `instalace` i audit, takže se nezjistí | vyžaduje dvě vzácné události; zápis značky se při každém otevření opakuje, po úspěchu riziko na původním telefonu mizí; přijato (`16` 6.6.1 „znovu nehlásí“) |
-| K3 | Falešný klon (Android: ztráta KeyStore na témže telefonu, ř. 10) | [Q1 A] „tentýž telefon“; certifikát se stejně musí importovat znovu |
-| K4 | Nečitelná odložená DB → neznámé Z → kolize | [Q2 A] neúplné rozhodnutí, výslovné potvrzení obsluhou (PR 5) |
-| K5 | Vyčerpání Z (9 za rok; tvrdá vyloučení) | měkký předchozí rok ([Q4 A]); úplné vyčerpání → požadavek PR 5 (kap. 14) |
-| K6 | Smlouva fake ≠ skutečný trezor | `ZarizeniTrezorKontrakt` spustí PR 7 nad skutečnou implementací |
-| K7 | Trvale `Nedostupny` trezor → detekce stále přeskočena, prodej běží | trvalé `TrezorNedostupny`, audit 1×/24 h (`22` bz N-h, přijato) |
-| K8 | iOS přímý přenos zařízení přenese DB, i když je `isExcludedFromBackup` (neověřeno) | ř. 10 to zachytí (Keychain `ThisDeviceOnly` se nepřenáší); ověřit v PR 7 |
-| K9 | Doba startu při mnoha odložených souborech | líné čtení, limit 16 souborů, jen `SELECT` nad malými tabulkami |
-| K10 | Testy 2b po zapnutí kroku 7 (nález 11) | PG beze změny; PRODUKCE: režim `FakeTrezor` „značka = instalace“ |
+| K1r | Klon DB → duplicitní `porad_cis` a VS v QR. FS přijme duplicitu s jinými Daty (šestice `22` 0.4), škodou je neprokazatelná logická řada | detekce kap. 4, jen „nové Z“, blokace prodeje do vyřešení (PR 5) |
+| K2r | Potlačení vyřešení se kopíruje s DB. **Stačí jedno dřívější vyřešení** (i úspěšné) a klon další kopie by se potichu potlačil, pokud podklad nenese hodnotu vázanou na zařízení | [ŘS 1]: potlačitelný jen `CIZI_ZNACKA` (obsahuje značku z trezoru); `ZNACKA_CHYBI`, ř. 3 a restart nikdy; test `PotlaceniTest` |
+| K3r | Import certifikátu „vypere“ nevyřešený klon (ř. 9; alias je deterministický `eet-prod-{otisk16}`, na iOS položka certifikátu přežije přeinstalaci) | [K2 A] |
+| K4r | Stejný `.p12` na více zařízeních → stejný alias všude (`ke` N1, `bz` N7) | ř. 9 jen bez nevyřešeného klonu; iOS vazba na `instalace` ([K2 A]) |
+| K5r | Falešný klon na Androidu (ztráta KeyStore na témže telefonu) | [K1 A]; certifikát se stejně musí importovat znovu |
+| K6r | Nečitelná odložená DB (poškozená, iOS bez `-wal`, limit, čas) → neznámé Z | [K3 A] výslovné potvrzení obsluhou |
+| K7r | Smlouva fake ≠ skutečný trezor; výjimka ze skutečného trezoru | `ZarizeniTrezorKontrakt` (včetně „žádná metoda nehází“) je **podmínka merge PR 7**; obal výjimek v `core` |
+| K8r | Trvale nedostupný trezor → detekce stále přeskočena, prodej běží | [K5] |
+| K9r | Vyčerpání Z (9 za rok) | měkký předchozí rok ([K4 A]); úplné vyčerpání → PR 5, O15 |
+| K10r | Podvržený nebo poškozený soubor v adresáři DB (cílená chyba SQLite parseru, nekonečné čtení) | `lstat`, limit velikosti, `DEFENSIVE`/`trusted_schema=OFF`/`cell_size_check`, allowlist DDL, rozpočet, jen literální `SELECT` s `LIMIT`, mimo `otevri` |
+| K11r | iOS přímý přenos zařízení přenese DB i s `isExcludedFromBackup` (neověřeno) | ř. 10 (Keychain `ThisDeviceOnly` se nepřenáší); ověřit v PR 7 |
+| K12r | Android bez zdroje Z mimo DB → po přeinstalaci restart řady nezjistitelný | onboarding PR 5 (povinná otázka); [K6] |
+| K13r | Úprava testů 2b, změna chování kroku 1a (nález 14) | režim `FakeTrezor`; test výjimky v 1a |
 
 ---
 
 ## 13. Otázky pro autora
 
-**Q1 – Zůstane v 2c volba „Toto je původní telefon“ (Z beze změny)?** Kontext:
+**K1 – Má jít potvrdit „je to pořád tentýž telefon“ a ponechat číslo zařízení?** Aplikace pozná, že databáze možná pochází z jiného telefonu (klon). Pak nabídne nové číslo zařízení (Z, jedna číslice v čísle účtenky). Na Androidu ale může stejný stav nastat i bez přenosu: systém občas ztratí uložené klíče na tomtéž telefonu. Chybná odpověď „tentýž telefon“ vede na duplicitní čísla účtenek. Zbytečně nové Z jen spotřebuje jedno z devíti Z na rok.
 
-- `22` Q4 A ji do 2c zařadilo u `JINA_INSTALACE` a `ZNACKA_CHYBI`.
-- `22` Q6 A ale u klonu dává nové Z v obou odpovědích na otázku „Prodává se na původním telefonu dál?“.
-- Typický falešný klon je Android, kde KeyStore ztratí aliasy na témže telefonu: značka i klíč certifikátu chybí, DB je neporušená → `ZNACKA_CHYBI`.
-- Skutečný klon na iOS (přenos na nový telefon) vypadá stejně.
-- Chybná odpověď „tentýž telefon“ vede na duplicitní čísla. Zbytečné „nové Z“ jen spotřebuje jedno z 9 Z v roce.
+- **A (doporučeno):** nabídnout jen na Androidu a jen tehdy, když zmizely klíče (ne když je v telefonu značka jiné instalace). Nikdy jako výchozí volbu, nikdy na iPhonu (tam stejný stav znamená přenos na nový telefon).
+- B: nenabízet vůbec. Při každém podezření na klon nové Z.
 
-- **A (doporučeno):** ponechat, ale zúžit význam na „tentýž telefon, data nebyla přenesena“. `22` Q6 A pak platí pro skutečný přenos. PR 5 se nejdřív zeptá „Byla data přenesena z jiného telefonu?“: ne → `potvrdPuvodniTelefon`; ano → otázka z Q6 A. Volba nikdy není výchozí a nikdy u `NOVA_DB`/`RESTART_RADY`.
-- B: zrušit. Každý `JINA_INSTALACE`/`ZNACKA_CHYBI` dostane nové Z (doslovně `22` Q6 A). Jednodušší, bez lidské chyby, ale falešný klon spotřebuje Z a při vyčerpání Z nezbude úniková cesta.
-- C: v 2c jen detekce, `potvrdPuvodniTelefon` i „nové Z“ až v PR 5.
+**K2 – Může nový import certifikátu „smazat“ podezření na klon?** Když databáze přijde na jiný telefon, chybí v něm značka instalace i klíč certifikátu a aplikace ohlásí možný klon. Kdyby uživatel před vyřešením znovu importoval tentýž certifikát (`.p12`), klíč by se objevil a aplikace by klon přestala hlásit, bez volby a bez záznamu.
 
-**Q2 – Co když nejde přečíst Z z odložené (poškozené) DB?** Odložená DB je z definice poškozená. Pokud z ní nejde přečíst `pokladna.cislo_zarizeni` a `ciselna_rada`, množina vyloučených Z je neúplná a nabídnuté Z může kolidovat s čísly, která stará DB už přidělila.
+- **A (doporučeno):** první zjištění klonu se zapíše do auditu jako „zjištěno, nevyřešeno“ (stávající typ události, žádná změna schématu). Dokud nepřijde vyřešení, přítomnost klíče se jako důkaz „tentýž telefon“ nebere. Na iPhonu navíc klíč certifikátu ponese značku instalace (PR 7).
+- B: brát klíč jako důkaz jen tehdy, když je starší než poslední import certifikátu v DB.
+- C: zakázat import certifikátu, dokud se podezření nevyřeší.
 
-- **A (doporučeno):** rozhodnutí nese `neuplnost` (stejně jako při nedostupném trezoru nebo nevěrohodných hodinách). PR 5 nenabídne Z automaticky: obsluha výslovně potvrdí, případně zadá dříve používaná Z, s auditem.
-- B: pokračovat s tím, co je známo, a jen zobrazit varování.
-- C: volbu Z zablokovat, dokud se odložená DB nevyřeší (doslání ve fázi 4, O14).
+**K3 – Co když nejde zjistit, která čísla zařízení už byla použita?** Při volbě nového Z se čtou i staré poškozené (odložené) databáze. Některá nemusí jít přečíst: je poškozená, na iPhonu chybí její pomocný soubor, nebo je příliš velká či pomalá. Nabídnuté Z pak může kolidovat s čísly, která stará databáze už vydala.
 
-**Q3 – Restart řady: který rok a odkud ho brát?** `22` 8.2 říká „hlásit jen aktuální rok až s E8 v PR 5“. `PragueTime.rok` (E8) v `eet` zatím neexistuje, 2c ho ale potřebuje i pro vyloučená Z. Nesoulad v předchozím roce by po ročním mazání (fáze 4) dával falešné poplachy.
+- **A (doporučeno):** aplikace Z automaticky nenabídne. Prodejce musí výslovně potvrdit volbu, případně zadat dříve používaná Z nebo poslední číslo účtenky. Uloží se do auditu.
+- B: nabídnout podle toho, co je známo, a jen varovat.
+- C: volbu Z zablokovat, dokud se stará databáze nevyřeší (doslání ve fázi 4).
 
-- **A (doporučeno):** E8 přidat v 2c jako samostatný commit (aditivní veřejná funkce v `eet` + test, `kontrolor-eet`). `RESTART_RADY` blokuje jen aktuální a budoucí rok, předchozí rok se nehlásí.
-- B: `eet` neměnit, rok v `core` dočasně z `PragueTime.format(…).take(4)`, jinak jako A. E8 zůstane v PR 5.
-- C: restart v 2c jen detekovat do `rozdily` bez blokace, blokaci řeší PR 5.
+**K4 – Která dřívější čísla zařízení vyloučit?** Číslo účtenky obsahuje rok, takže se Z z minulých let s letošními čísly nesrazí. Výjimkou jsou hodiny telefonu nastavené zpět do loňska. Každé vyloučené Z ale zmenšuje zásobu (9 na rok).
 
-**Q4 – Vylučují se Z použitá v předchozím roce?** `16` 6.6.1 říká „starší roky Z nevylučují“ (`RR` je jiné). `22` Q5 A vylučuje Z „ze všech stavů řady v trezoru“, tedy i z předchozího roku. Kolize v předchozím roce hrozí jen při hodinách posunutých zpět přes přelom roku u nové DB (kontrola D-d nová DB bez tržeb nezachytí).
+- **A (doporučeno):**
+  - letošní Z vyloučit vždy;
+  - loňská Z jen tehdy, když ještě zbývá volné Z;
+  - Z nastavené ve staré databázi vyloučit, jen pokud z ní nejde přečíst řady, nebo pokud vydávala čísla letos či loni;
+  - Z aktuální databáze vyloučit vždy.
+- B: vylučovat letošní i loňská Z vždy.
+- C: vylučovat jen letošní Z.
 
-- **A (doporučeno):** předchozí rok vylučovat měkce: vyloučit, pokud zbude volné Z, jinak jen aktuální rok. Aktuální a budoucí rok tvrdě.
-- B: vylučovat tvrdě i předchozí rok (rychlejší vyčerpání 9 Z).
-- C: nevylučovat předchozí rok (podle `16` 6.6.1).
+**K5 – Co když trezor telefonu (KeyStore, Keychain) dlouhodobě nejde přečíst?** Bez trezoru aplikace klon nepozná. Dnes (přijaté riziko z PR 2b) jen upozorní a prodej běží dál. Podepisování účtenek ale stejný trezor potřebuje, takže dlouhodobá chyba se projeví i jinde.
+
+- **A (doporučeno):** pokud v databázi už jsou tržby a chyba trvá přes 72 h (podle auditu), zobrazit kritické, ale neblokující upozornění s doporučením vyřešit to (restart, servis).
+- B: po 72 h prodej zablokovat, dokud se trezor nepřečte.
+- C: ponechat jako dnes (jen běžné upozornění).
+
+**K6 – Má si Android pamatovat čísla zařízení i mimo databázi?** iPhone si ukládá stav číselné řady do Keychainu, který přežije i přeinstalaci. Android to neumí. Když se databáze poškodí a stará kopie nejde přečíst, Android neví, která Z už byla použita.
+
+- **A (doporučeno):** na Androidu ukládat stav řady do malého samostatného souboru aplikace mimo databázi (stejné rozhraní jako Keychain, PR 7). Přežije poškození databáze, ne odinstalaci. 2c se tím nemění.
+- B: ne. Spolehnout se na povinnou otázku v onboardingu (PR 5).
+
+Ve všech variantách platí: onboarding v PRODUKCI se povinně zeptá na dřívější používání (bez výchozího „ne“) a umožní zadat poslední číslo účtenky nebo dříve použitá Z. Totéž platí u neúplné volby ([K3 A]).
 
 ---
 
@@ -587,24 +758,64 @@ Na zařízení: `:core:connectedAndroidDeviceTest` (API 31 a 35) kvůli `CteciSp
 
 | PR | Požadavek | Zdroj |
 |---|---|---|
-| PR 5 | `ProdejService` v PRODUKCI volá `overZarizeniProProdej()` **uvnitř** `zapis {}`; fronta, konfigurace a import certifikátu běží dál (onboarding nesmí uváznout) | `22` kap. 15, kap. 8 |
-| PR 5 | „nové Z“: zápis `pokladna.cislo_zarizeni` (+ `id_pokl` podle `22` Q6 A) a `udalost(KLON_INSTALACE \| RESTART_RADY \| ROZHODNUTI_ZARIZENI, "situace=<s>;duvod=…;volba=NOVE_Z;z=<a>-><b>")` v **jedné** transakci; pak `ulozZnackuInstalace`; `_rozhodnuti = null` na `zapis.dispatcher` | kap. 7.3, `22` op N11 |
-| PR 5 | `NOVA_DB` u nenakonfigurované pokladny = krok onboardingu (volba Z z `volnaZ`), ne samostatný dialog; první konfigurace pokladny při ≠ `null` musí zapsat audit se `situace` | kap. 4 |
-| PR 5 | neúplné rozhodnutí ([Q2 A]): bez automatické nabídky, výslovné potvrzení nebo zadání dříve používaných Z, audit | kap. 5.3 |
-| PR 5 | vyčerpání Z (`volnaZ` prázdné): srozumitelný stav, prodej stojí; úniková cesta se rozhodne v PR 5 | K5 |
-| PR 5 | Android přeinstalace (ř. 7 nic nezjistí): onboarding „Používali jste aplikaci dříve?“ → obsluha zadá dříve používané Z → vyloučit (`16` 6.6.1) | kap. 4 |
-| PR 5 | dialog klonu: varování na možné neodeslané tržby předchozí instalace (DIS+, obnova zálohy) | `22` kap. 15 |
-| PR 5 | po zápisu čísla `ulozStavRady` (jen iOS, po commitu, chyba prodej neruší, `16` 6.2) | kap. 2.2 |
-| PR 5 (zvážit) | při klonu („nové Z“ po `JINA_INSTALACE`/`ZNACKA_CHYBI`) nová `db_info.instalace` (trigger `db_info_nemenne` ji nekryje), aby se identity obou zařízení rozdělily | K2 |
-| PR 7 | skutečný `ZarizeniTrezor` podle kap. 2.2; podtřída `ZarizeniTrezorKontrakt` na Androidu (device) i iOS | K6 |
-| PR 7 | ověřit, zda iOS přímý přenos zařízení (Quick Start) přenáší soubory s `isExcludedFromBackup` | K8 |
-| fáze 4 | zdroje Z z historie obnov a ze zálohy (`ZdrojZ` aditivně); obnova = nová `instalace` + značka | `16` 6.6.1, 6.6.2 |
+| PR 5 | **jediné místo přidělení čísla** (hotově, rezervace QR, storno) volá `overZarizeniProProdej()` uvnitř `zapis {}`; totéž `zaplacenoQr` u rezervace přišlé s klonem; test každé cesty + statická kontrola labelů přidělení (`zalozitRadu`, `vlozitCislo` jen z jednoho souboru); fronta běží dál | `ke` S3, `bz` S5, `22` kap. 15 |
+| PR 5 | rezervace QR z klonu: po „novém Z“ s odpovědí „originál prodává dál“ rezervaci propadnout, při „ne“ smí klon dokončit | `ke` S3 |
+| PR 5 | `prideleni` odmítne `(rok, Z, n)`, je-li `n ≤ posledni` v trezoru (všechny roky); `kontrolaHodin`: `rok(ted) < max(rok)` v trezoru nebo v řadách odložených DB → `NeverohodnyCas` | `ke` S2 |
+| PR 5 | „nové Z“: zápis Z (+ `id_pokl`) a audit `situace=…;volba=NOVE_Z;z=a->b` v jedné transakci; Z ∈ `volnaZ` aktuální `nactiVolbuZ(r)` a `r === value`; pak `zkusZapsatZnacku`; dokud značka není zapsaná, prodej nepovolit (opakovaný pokus) | [ŘS 2], `22` op N11 |
+| PR 5 | „Prodává se na původním dál?“ ano → nové `id_pokl` ≠ původní; ne → upozornit, že na originálu se už prodávat nesmí; zvážit výchozí `id_pokl` odvozené od Z (O2); onboarding umí zadat hodnoty používané jinde | `ke` S4, `22` Q6 A |
+| PR 5 | dialog klonu: „opravy odmítnutých tržeb řešit jen na jednom zařízení“; varování na možné neodeslané tržby předchozí instalace (DIS+, obnova zálohy) | `ke` N4, `22` kap. 15 |
+| PR 5 | `NOVA_DB` u nenakonfigurované pokladny = krok onboardingu; **první konfigurace pokladny nejdřív zopakuje zápis značky (`zkusZapsatZnacku`) a bez úspěchu nepokračuje** | `op` S2 |
+| PR 5 | neúplná volba ([K3 A]) a povinná otázka onboardingu PRODUKCE (dřívější používání, poslední číslo účtenky/VS, dříve použitá Z → vyloučit; bez výchozího „ne“) | [K3], [K6], `ke` V3 |
+| PR 5 | vyčerpání Z (`volnaZ` prázdné): srozumitelný stav, prodej stojí; úniková cesta → O15 | K9r |
+| PR 5 | po zápisu čísla `ulozStavRady` (po commitu, chyba prodej neruší, `16` 6.2); nikdy rok > `rok(ted)` | `bz` N3 |
+| PR 5 (zvážit) | při „novém Z“ po klonu nová `db_info.instalace` (trigger ji nekryje) | K2r |
+| PR 5 | `BranaDb` počítá i `nactiVolbuZ` (čtení vlastní DB) | `22` kap. 15 |
+| PR 7 | skutečný `ZarizeniTrezor` podle kap. 2.2 (iOS `AfterFirstUnlockThisDeviceOnly`, `Synchronizable=false`, bez access group, `service` podle prostředí; Android bez autentizace a StrongBox; `existujeAlias` bez načtení klíče; serializovaný `ulozStavRady`; neplatná položka → `Nedostupny`); podtřída `ZarizeniTrezorKontrakt` na zařízení – **podmínka merge** | `bz` S6, `op` N10 |
+| PR 7 | při [K2 A] iOS: položka certifikátu s `kSecAttrGeneric = instalace`; při [K6 A] Android: soubor stavu řady (atomický zápis, `noBackupFilesDir`, `dataExtractionRules`) | [K2], [K6], `bz` N7 |
+| PR 7 | ověřit iOS přímý přenos zařízení × `isExcludedFromBackup` | K11r |
+| fáze 4 | doslání z odložené DB kontroluje `db_info.prostredi` odloženého souboru; čtení zpevněnou továrnou kap. 5.3; snímky a historie obnov jako zdroje Z | `ke`, `op` S5 |
 
 ---
 
-## 15. Vypořádání review
+## 15. Vypořádání review (v1 → v2)
 
-Zatím prázdné.
+| Nález | Vypořádání |
+|---|---|
+| `ke` B1, `bz` V1, `op` V2 – potlačení `ZNACKA_CHYBI` kopírované s DB | [ŘS 1]: nikdy se nepotlačuje, obecné pravidlo potlačení (kap. 7.3), K2r, `PotlaceniTest` |
+| `ke` S1, `op` S1 – ř. 4 → ř. 5 po prvním prodeji | [ŘS 2]: společný podklad `CIZI_ZNACKA` (kap. 4, 7.3), PR 5 prodej až po zápisu značky (kap. 14) |
+| `ke` V1, `bz` S1, `op` S8 – „původní telefon“ | [ŘS 3]: jen `ZNACKA_CHYBI` na Androidu, [K1] |
+| `op` V1, `bz` N7, `ke` N1 – vyprání klonu importem, společný alias | [ŘS 4]: [K2], ř. 9/10, label `nevyresenyKlon` (bez nového `TypUdalosti`), K3r, K4r, `ImportCertifikatuTest` |
+| `op` S5, `ke` V2, `op` (rozsah) – snímky | [ŘS 5]: vypuštěny z 2c (kap. 5.1), fáze 4 |
+| `op` V3 – iOS bez `-wal` | [ŘS 6]: kap. 5.3 (`immutable=1`, ověřit, fallback), invariant, test na 3 platformách, [K3] |
+| `bz` S3 – čtení v `otevri` | [ŘS 7]: `nactiVolbuZ` mimo `otevri`, limity, rozpočet, měření (kap. 5.1, 5.3) |
+| `bz` S2, N4, N5, N6, `op` N8 – zpevnění | [ŘS 8]: kap. 5.3, `ZdrojDetekce` (kap. 2.3), Z13 (kap. 11), Z i z `porad_cis` |
+| `op` S3, S4 – vylučování | [ŘS 9]: kap. 5.2, [K4] |
+| `bz` S4 – trvale nedostupný trezor | [ŘS 10]: [K5]; obal výjimky i v kroku 1a [D] (nález 14) |
+| `ke` V3 – Android bez zdroje Z | [ŘS 11]: [K6], požadavek PR 5 |
+| `op` N9, `ke` N3 – rok restartu | [ŘS 12]: [D] E8 v 2c (kap. 6.1) |
+| `op` N7 – číslování otázek | [ŘS 13]: K1–K6 |
+| `op` S6 – opakované čtení u instance z registru | kap. 8: jen při `Nedostupny`/`znackaCeka`, stabilní instance |
+| `op` S7 – potvrzení s čerstvými vstupy, jiné výjimky | kap. 7.2, `Chyba`, test |
+| `op` S2 – text 7.1, první konfigurace | kap. 7.1 (`znackaCeka`), kap. 14 |
+| `ke` S2, S3, S4, N4, `bz` S5 | kap. 14 (PR 5) |
+| `ke` (fáze 4 `db_info.prostredi`) | kap. 14 |
+| `bz` S6 – smlouva PR 7 | kap. 2.2, 14 |
+| `bz` N1 – logy a výpisy | kap. 2.3, 3.3, `VypisyTest` + test logu |
+| `bz` N2, `op` N1 – rate-limit a budoucí čas | kap. 7.1: budoucí = mimo okno, zapsat |
+| `bz` N3, `op` N3, `ke` N2 – retence stavů | kap. 2.2: skok → nic nemazat, ≤ 27; PR 5 nikdy rok > `rok(ted)` |
+| `op` N2 – `(vDb ?: 0)`, `StavRady` Z | kap. 6.2; `StavRady.z ∈ 1..9`, `posledni ≥ 1` |
+| `op` N4 – invariant | háky `predKrokem7`/`poKroku7` (kap. 3.1, 10) |
+| `op` N5 – trezor na IO, prostředí | kap. 7.2 |
+| `op` N6 – konstruktor `PokladnaCore` | kap. 2.3 |
+| `op` N10 – kontrakt PR 7 | K7r, kap. 14 |
+| `op` – chybějící testy (V1, V2, V3, S1, S6, S7) | kap. 10 |
+
+**Nepřijato nebo upraveno:**
+
+1. **Retence stavů „≤ 18“ → ≤ 27.** Při skoku hodin se nic nemaže, takže 9 Z × 2 roky nestačí.
+2. **Android `DEFENSIVE`:** framework `sqlite3_db_config` nevystavuje, na Androidu proto jen pragmy.
+3. **`immutable=1` na Androidu** neověřeno (URI ve frameworku); přijímá se založení `-wal`/`-shm` a invariant ho vyjímá.
+4. **Nad rámec [ŘS 1]:** ř. 3 (`NOVA_DB` z odložených) se nepotlačuje, ale **platí jen při značce ≠ `instalace`** (nález 10). Jinak by po vyřešení platil až do prvního prodeje.
 
 ---
 
@@ -614,23 +825,23 @@ Návrhy textu, nic se teď nemění.
 
 | Soubor | Změna |
 |---|---|
-| `docs/16` kap. 0 | nové 0.0d „Verze 3.7 (PR 2c, `24`)“: rozhodnutí Q1–Q4 z `24`, krok 7 implementován |
-| `docs/16` kap. 3.3 | `rozhodnutiZarizeni: StateFlow<RozhodnutiZarizeni?>`, `potvrdPuvodniTelefon` (dle [Q1]), typy `RozhodnutiZarizeni`, `DuvodRozhodnuti`, `VyloucenaZ`, `Neuplnost`, `PotvrzeniZarizeni`; upozornění `TrezorNedostupny` (trvalé), `ZnackaNezapsana` (jednorázové); odkaz `24` kap. 2.1 |
-| `docs/16` kap. 3.4 | v bloku kódu nahradit `posledniStavRady` za `stavyRady` + `StavRady`; smlouva: retence podle nejvyššího uloženého roku (ne hodin), ≤ 18 položek, Android `Nalezeno(∅)` / `false`, `existujeAlias` `Nalezeno(false)` = neexistuje, žádná výjimka (výjimka = `Nedostupny`), krok 7 `ulozStavRady` nevolá (nález 5) |
-| `docs/16` kap. 3.5 krok 7 | „**PR 2c** (`24`)“: pořadí (`NOVA_DB` první), PG bez rozhodnutí a bez zápisu do DB, rozhodnutí blokuje prodej (ne frontu), zapisuje se jen značka a `udalost` |
-| `docs/16` kap. 4.5 | labely `24` kap. 2.4; `DbInfo.novaInstalace` označit jako fáze 4 (v kódu není, nález 2) |
-| `docs/16` kap. 6.5 | odkaz na `24` místo „zatím neimplementováno“ |
-| `docs/16` kap. 6.6.1 | tabulku nahradit souhrnem a odkazem na `24` kap. 4 (Android/iOS příčiny); „Po vyřešení se přepíše značka i stav řady“ → „zapíše se značka; stav řady se jen přidává nebo zvyšuje (PR 5), nikdy nesnižuje“ (nález 6); „Nabídka Z“ → zdroje `24` kap. 5.1, pravidlo roku podle [Q4], neúplnost podle [Q2]; historie obnov a Z ze zálohy = fáze 4 (aditivní zdroj); volba „původní telefon“ podle [Q1] |
-| `docs/16` kap. 9 | řádek „Klon a restart“: odkaz na `24` kap. 10; výběr Z, historie obnov a opakovaná obnova → PR 5 / fáze 4 (nález 10) |
-| `docs/16` kap. 10 E8 | při [Q3 A]: „HOTOVO v PR 2c“ |
-| `docs/16` kap. 11 | řádek „Falešný poplach…“ doplnit o [Q1]; nové hrozby K2 (klon po potlačení), K4 (nečitelná odložená DB), K8 (iOS přenos) z `24` kap. 12 |
-| `docs/16` kap. 12 R9 | „zpřesněno v `24` (Q1–Q4)“ |
-| `docs/16` kap. 13 | O13 doplnit „implementováno v PR 2c (`24`)“; nová **O15** (vyčerpání Z: úniková cesta, rozhodne PR 5) |
-| `docs/22` | kap. 0.1 a 8: „podrobný návrh a odchylky v `24`“; kap. 2.1 komentář `// 2c` → odkaz na `24` 2.1; kap. 11 řádek `KlonRestartTest` → `24` kap. 10; kap. 15 řádek „2c / PR 5“ → `24` kap. 14 |
-| `docs/17` | k řádku o `porad_cis` (ř. 13) doplnit: „klon, restart řady, nová DB vedle odložené → jen nové Z, nikdy posun řady; prodej stojí do rozhodnutí → `16` 6.6.1, `24`“ |
-| `docs/12` | ř. 32 (PR 2b): vypustit „detekce klonu a restartu řady proti fake trezoru“; nový řádek „PR 2c `feat/core-klon`: detekce klonu a restartu řady (krok 7) proti fake trezoru, kontraktní testy trezoru (`24`)“; po merge odškrtnout s výsledky (JVM, iOS, Android API 31 a 35) |
-| `docs/00`, `CLAUDE.md` | řádek `24` v seznamu dokumentů (CLAUDE.md jen dokumentarista po dokončení úkolu, ne uprostřed) |
-| `docs/11` | beze změny (testy běží v `:core:jvmTest`, `:core:iosSimulatorArm64Test`, `:core:connectedAndroidDeviceTest`) |
+| `docs/16` kap. 0 | nové 0.0d „Verze 3.7 (PR 2c, `24`)“: K1–K6, krok 7 |
+| `docs/16` kap. 3.3 | `rozhodnutiZarizeni`, `nactiVolbuZ`, `potvrdPuvodniTelefon` (dle K1), typy z `24` 2.1; `TrezorNedostupny` a `ZnackaNezapsana` jako trvalá upozornění |
+| `docs/16` kap. 3.4 | `posledniStavRady` → `stavyRady` + `StavRady` (Z 1–9); smlouva `24` 2.2 (žádná výjimka, retence a skok, ≤ 27, Android, `existujeAlias`, iOS/Android atributy) (nález 5) |
+| `docs/16` kap. 3.5 krok 1, 7 | krok 1a: výjimka trezoru = `Nedostupny` (nález 14); krok 7 „PR 2c (`24`)“: pořadí, potlačení jen s hodnotou vázanou na zařízení, odložené DB jen v `nactiVolbuZ`, PG bez zápisu |
+| `docs/16` kap. 4.5 | labely `24` 2.4; `DbInfo.novaInstalace` = fáze 4 |
+| `docs/16` kap. 6.5, 6.6.1 | odkaz na `24`; tabulku nahradit souhrnem a odkazem na `24` kap. 4; „Po vyřešení se přepíše značka i stav řady“ → „zapíše se značka; stav řady se jen přidává/zvyšuje“ (nález 6); „situace se znovu nehlásí“ → „jen u cizí značky“ (`24` 7.3); nabídka Z → `24` kap. 5.2 a K4; volba „původní telefon“ dle K1 |
+| `docs/16` kap. 6.6.2 | obnova a doslání čtou odložené/zálohové DB zpevněnou továrnou (`24` 5.3) |
+| `docs/16` kap. 9 | řádek „Klon a restart“ → `24` kap. 10; výběr Z, historie obnov, opakovaná obnova → PR 5/fáze 4 (nález 12) |
+| `docs/16` kap. 10 E8 | HOTOVO v PR 2c |
+| `docs/16` kap. 11 | nové hrozby K2r, K3r, K4r, K6r, K10r, K11r; „Falešný poplach…“ dle K1 |
+| `docs/16` kap. 12 R9, 13 | R9 „zpřesněno v `24`“; O13 „implementováno v PR 2c“; nová **O15** (vyčerpání Z) |
+| `docs/22` | kap. 0.1 a 8: „podrobně a s odchylkami v `24`“ (ř. 3 jen při značce ≠ instalace; potlačení jen `CIZI_ZNACKA`; `KLON_INSTALACE(zjisteno)` při K2 A; `ZnackaNezapsana` trvalé); kap. 11 `KlonRestartTest` → `24` kap. 10; kap. 15 řádek 2c → `24` kap. 14 |
+| `docs/17` | k ř. 13 (`porad_cis`): „klon, restart, nová DB vedle odložené → jen nové Z, prodej stojí do rozhodnutí → `16` 6.6.1, `24`“ |
+| `docs/12` | ř. 32: vypustit detekci klonu z 2b; nový řádek PR 2c `feat/core-klon` (`24`); po merge odškrtnout s výsledky (JVM, iOS, Android API 31/35, iPhone) |
+| `docs/11` | pravidlo kontroly SQL Z13; opt-in `MereniCteniOdlozenychTest` |
+| `docs/09` | výsledky měření čtení odložených DB; iOS `immutable=1` |
+| `docs/00`, `CLAUDE.md` | řádek `24` v seznamu dokumentů (CLAUDE.md jen dokumentarista po dokončení úkolu) |
 | `docs/13` | beze změny |
 
 ---
@@ -638,8 +849,9 @@ Návrhy textu, nic se teď nemění.
 ## Odkazy
 
 - `CLAUDE.md` (číslo účtenky `RRZNNNNNNN`, EET pravidla); `13` body 3, 6, 7, 12; `15`
-- `22` v2.1: kap. 0, 1 (nálezy 5, 6, 10), 2.1–2.3, 3.1, 6.6, 8, 14 (Q4–Q7), 15, 16
-- `16` v3.6: kap. 3.3, 3.4, 3.5 krok 7, 4.3, 6.2, 6.5, 6.6.1, 7, 9, 10 (E8), 11, 12 (R9), 13 (O13)
-- Kód 2b (`feat/core-otevreni-oprava2`, `2183636`): `core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/{Otevreni,PokladnaCore,UlozisteDb}.kt`, `platform/Platforma.kt`, `db/{OtevreniDb,UpravySouboruDb,ParametryDb,Priznak,BranaDb}.kt`, `model/Vycty.kt`, `.sq` (`DbInfo`, `Konfigurace`, `CiselnaRada`, `Certifikat`, `Udalost`), `androidMain/…/CteciSpojeniAndroid.kt`, `commonTest/…/platform/Fake.kt`, `commonTest/…/db/CoreTestPomoc.kt`
-- `eet/src/commonMain/kotlin/cz/ok3nko/eet/{format/PragueTime,crypto/Sha256}.kt`
-- `03` kap. 1.3 (`id_pokl`, logická řada); `01` kap. 3 (párování duplicit, `00` bod 4)
+- `22` v2.1: kap. 0, 1, 2.1–2.3, 3.1, 6.6, 8, 14 (Q4–Q7), 15, 16, 17
+- `16` v3.6: kap. 3.3, 3.4, 3.5, 4.3, 4.5, 6.2, 6.5, 6.6, 7, 9, 10 (E8), 11, 12 (R9), 13
+- Kód `main` `6765a4b` (core `2183636`): `core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/{Otevreni,PokladnaCore,UlozisteDb}.kt`, `platform/Platforma.kt`, `db/{OtevreniDb,UpravySouboruDb,ParametryDb,Priznak,BranaDb,MapovaniVyjimek}.kt`, `model/Vycty.kt`, `.sq` (`DbInfo`, `Konfigurace`, `CiselnaRada`, `Certifikat`, `Udalost`), `{androidMain,iosMain,jvmMain}/…/CteciSpojeni*`/`UpravySouboruIos.kt`, `commonTest/…/platform/Fake.kt`, `commonTest/…/db/CoreTestPomoc.kt`
+- `eet/src/commonMain/kotlin/cz/ok3nko/eet/{format/PragueTime,crypto/Sha256}.kt`; `tools/eet-verify/verify_prague_time.py`; `tools/ci/kontrola-sql.sh`
+- SQLite: URI `immutable=1`, `SQLITE_OPEN_NOFOLLOW`, `SQLITE_DBCONFIG_DEFENSIVE`/`TRUSTED_SCHEMA`, `sqlite3_progress_handler`, `cell_size_check`; Android `CancellationSignal`
+- `03` kap. 1.3 (`id_pokl`, logická řada); `01` kap. 3 (párování duplicit)
