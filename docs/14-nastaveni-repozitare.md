@@ -229,7 +229,7 @@ Nouzový obchvat dělá **jen autor ručně v terminálu mimo Claude Code**:
   - `ios` na macOS: `:eet:iosSimulatorArm64Test`, `:core:iosSimulatorArm64Test`, framework `Shared` pro simulátor, Xcode build pro simulátor bez podpisu.
 - **Playground z CI nejde:** nepřijímá spojení z cloudových CI. `PlaygroundIT` se v CI přeskočí (chybí `EET_PLAYGROUND=1`), pouští se lokálně (`11`, Příkazy).
 - **Renovate:** `.github/renovate.json5` (rozhodnutí `13`, bod 17), GitHub App nainstalovaná jen pro tento repozitář (kap. 3).
-- **Akce na SHA:** všechny `uses:` v `ci.yml` jsou připnuté na plnou SHA s komentářem verze (`# v4.4.0`); SHA aktualizuje Renovate (`helpers:pinGitHubActionDigests`, skupina „GitHub Actions“, bez automerge, `minimumReleaseAge` 7 dní).
+- **Akce na SHA:** všechny `uses:` v `ci.yml` jsou připnuté na plnou SHA s komentářem verze (`# v4.4.0`); SHA aktualizuje Renovate (`helpers:pinGitHubActionDigests`, skupina „GitHub Actions“, bez automerge, `minimumReleaseAge` 7 dní). Po prvním běhu Renovate s `minimumReleaseAge` zkontrolovat v Dependency Dashboardu, že jsou navržené i AGP a pluginy z Gradle Plugin Portalu (výchozí `minimumReleaseAgeBehaviour: timestamp-required` u zdroje bez času vydání aktualizaci tiše odkládá).
 - **Dependency verification:** `gradle/verification-metadata.xml` (sha256, strict i v CI); kdy a jak přegenerovat: `11`, „Ověření závislostí“. Mimo Gradle resolution zůstává zbytkové riziko (Konan LLVM/sysroot, JDK, Android SDK).
 - **Odloženo** (samostatná PR): `persist-credentials: false` u `actions/checkout`; `FAIL_ON_PROJECT_REPOS`; odebrat nepoužívaný foojay plugin; `setup-gradle` v6 s `cache-provider: basic` (výchozí „Enhanced Caching“ je proprietární); PGP pro kritické skupiny závislostí před 1.0.
 

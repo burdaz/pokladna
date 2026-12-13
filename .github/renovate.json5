@@ -62,9 +62,10 @@
       enabled: false,
     },
     {
-      // Lint (detekt, ktlint): nikdy automaticky. Detekt je prerelease (2.0.0-alpha.N → alpha.N+1 by
-      // Renovate bral jako patch a automergoval) a jeho verze je vázaná na verzi Kotlinu (kotlin-compiler
-      // „strictly“); Renovate navíc nepřegeneruje gradle/verification-metadata.xml (docs/11).
+      // Lint (detekt, ktlint): nikdy automaticky (pojistka i pro případ, že se automerge jinde znovu zapne).
+      // Detekt je prerelease (2.0.0-alpha.N → alpha.N+1 by Renovate bral jako patch) a jeho verze je vázaná
+      // na verzi Kotlinu (kotlin-compiler „strictly“); Renovate gradle/verification-metadata.xml úplně
+      // nepřegeneruje (jen úloha `dependencies` kořenového projektu, docs/11) – přegenerovat skriptem.
       groupName: "Lint (detekt, ktlint)",
       matchPackageNames: ["/^dev\\.detekt[.:]/", "/^com\\.pinterest\\.ktlint[.:]/", "/^io\\.github\\.ktlint/"],
       automerge: false,

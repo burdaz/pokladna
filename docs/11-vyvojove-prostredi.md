@@ -142,33 +142,38 @@ Soubor `gradle/verification-metadata.xml` (v repu) obsahuje sha256 všech závis
 
 **Kdy přegenerovat:**
 - nová nebo změněná závislost či plugin (`gradle/libs.versions.toml`, build skripty);
-- nová Gradle úloha v CI: přidat ji do polí `ULOHY_*` v `tools/verification-metadata.sh` (udržovat shodně s `ci.yml`) nebo předat jako argument;
+- nová Gradle úloha v CI: přidat ji do polí `ULOHY_*` v `tools/verification-metadata.sh` (udržovat shodně s `ci.yml`), jednorázově lze předat jako argument (jen úlohy běžící i na Linuxu – argument jde do obou kroků; úlohy jen pro macOS/iOS patří do `ULOHY_IOS`);
 - rebase na `main`, kde se metadata změnila (viz níže);
-- Renovate PR s červeným CI (Renovate přegeneruje jen úlohou `dependencies` kořenového projektu na Linuxu v lenient režimu, takže závislosti modulů, iOS a aapt2 obvykle chybí).
+- Renovate PR s červeným CI (Renovate přegeneruje jen úlohou `dependencies` kořenového projektu na Linuxu s `--dependency-verification lenient`, a to jen když má hostovaná App povolené spouštění wrapperu; závislosti modulů, iOS a aapt2 proto obvykle chybí).
 
 ```bash
 tools/verification-metadata.sh               # výchozí: macOS + Docker linux/amd64
+tools/verification-metadata.sh --jen-docker  # jen Docker + kontrola (první krok u Renovate PR)
 tools/verification-metadata.sh --no-docker   # jen nouzově
 tools/verification-metadata.sh --prune       # úklid starých verzí, zřídka
-tools/verification-metadata.sh :modul:uloha  # další úlohy se přidají k oběma krokům
+tools/verification-metadata.sh :modul:uloha  # další úlohy (jen názvy úloh, přepínače Gradlu skript odmítne)
+tools/verification-metadata.sh --help
 ```
 
-- **Výchozí běh:** (1) macOS: `--write-verification-metadata sha256` nad úlohami všech jobů CI (jvm-android, ios, lint) a lokálními úlohami mimo CI (`ULOHY_LOKALNI`: `:androidApp:assembleRelease`, `:androidApp:lintDebug`, `:core:assembleAndroidDeviceTest` – release a Android lint stahují vlastní nástroje), vždy `--rerun-tasks`; (2) Linux amd64 v Dockeru nad čistou kopií `git ls-files` (bez bind mountů, `docker cp` tam i zpět; bez `docs/zdroje`, `*.p12`, `local.properties`, `password*`): úlohy jobů jvm-android a lint; (3) kontrola: žádný existující sha256 se nesmí změnit ani zmizet, nesmí přibýt `<also-trust>`; při porušení nebo selhání skript vrátí původní soubor; (4) ověřovací běh strict bez zápisu. Zápis je přírůstkový. Pod emulací trvá ~20–40 min; **jen jeden Docker běh naráz**.
+- **Výchozí běh:** (1) macOS: `--write-verification-metadata sha256` nad úlohami všech jobů CI (jvm-android, ios, lint) a lokálními úlohami mimo CI (`ULOHY_LOKALNI`: `:androidApp:assembleRelease`, `:androidApp:lintDebug`, `:core:assembleAndroidDeviceTest` – release a Android lint stahují vlastní nástroje; do kontejneru nikdy), vždy `--rerun-tasks`; (2) Linux amd64 v Dockeru nad čistou kopií `git ls-files` (bez bind mountů, `docker cp` tam i zpět, ven jen metadata; kopie se kontroluje stejným seznamem zakázaných cest jako hooky – `tools/git-hooks/zakazane-cesty.sh`): úlohy jobů jvm-android a lint; (3) kontrola: blok `<configuration>` musí být přesně povolená konfigurace (`KONFIGURACE` ve skriptu), žádný existující sha256 se nesmí změnit ani zmizet, žádné `also-trust`/`trusted-key`/`ignored-key`/`pgp`, počet extrahovaných checksumů musí sedět (změna formátu souboru kontrolu nevyřadí); vypíše nové komponenty; (4) ověřovací běh strict bez zápisu – **jen macOS**, Linux ověří až CI. Při porušení nebo jakémkoli selhání skript vrátí původní soubor. Zápis je přírůstkový. Docker se ověří (a image stáhne) před krokem 1. Pod emulací trvá krok 2 cca 20–40 min; **jen jeden Docker běh naráz** (souběžné emulace amd64 se navzájem zpomalují na dvojnásobek a víc).
 - Linux potřebuje navíc `aapt2-…-linux.jar` a `kotlin-native-prebuilt-…-linux-x86_64.tar.gz`; iOS build z Xcode (`:shared:embedAndSignAppleFrameworkForXcode`) potřebuje úlohy `…ResolveResourcesFromDependencies` (jsou ve skriptu).
 - **`--no-docker`:** Linuxové artefakty se nedoplní; checksum z výpisu selhaného CI = přijetí bez ověření, uvést v PR.
 - **`--prune`:** vyprázdní `<components>` a vygeneruje znovu (znovu-TOFU všeho); zbylé checksumy se porovnají s původním souborem.
+- **Režim zápisu** (krok 1 i 2) sám na nesouhlas checksumu nepadá: artefakt z poškozené cache se spustí dřív, než ho krok 3 odhalí (zbytkové riziko TOFU).
 - **Docker image** skriptu je připnutý na digest (`IMAGE` ve skriptu), Renovate ho neaktualizuje: obnovovat ručně (`docker buildx imagetools inspect eclipse-temurin:17-jdk`).
 
-**Konflikt v metadatech při rebase na `main`:** při `git rebase main` je `--ours` = `main` (`--theirs` = přenášený commit), proto:
+**Konflikt v metadatech při rebase na `main`:** při `git rebase main` je `--ours` = `main` (`--theirs` = přenášený commit; při `git merge main` je to obráceně). Během rebase skript nespouštět (soubor je nesloučený a konflikt se může opakovat u každého commitu):
 
 ```bash
-git checkout --ours gradle/verification-metadata.xml   # verze z main
+git checkout --ours gradle/verification-metadata.xml   # verze z main (u každého konfliktního commitu)
+git add gradle/verification-metadata.xml && git rebase --continue
+# po dokončení rebase, jen když větev přidává nebo mění závislosti či úlohy CI:
 tools/verification-metadata.sh                         # přírůstkově doplní jen nové artefakty větve
 git diff gradle/verification-metadata.xml              # jen očekávané přírůstky
-git add gradle/verification-metadata.xml && git rebase --continue
+git commit -m "chore(build): přegenerovat verification-metadata" gradle/verification-metadata.xml
 ```
 
-**Renovate PR:** nejdřív projít diff PR (jen očekávané skupiny a verze, žádné nečekané změny v `ci.yml`, build skriptech nebo `renovate.json5`), teprve pak spustit skript (kód z PR běží na stroji s tajemstvími; skript dělá macOS krok první). Kontrola diffu metadat: smí přibýt jen nové verze aktualizované skupiny; nečekaná skupina nebo tranzitivní závislost = zastavit a prověřit. Postup: `git switch <větev Renovate>` → skript → kontrola diffu → commit → push (push dělá autor). Automerge je vypnutý, každý PR se kontroluje ručně.
+**Renovate PR:** (1) projít diff PR (jen očekávané skupiny a verze, žádné nečekané změny v `ci.yml`, build skriptech nebo `renovate.json5`); (2) `git switch <větev Renovate>` → `tools/verification-metadata.sh --jen-docker` – nový kód poběží jen v kontejneru, skript vypíše nové komponenty; smí přibýt jen nové verze aktualizované skupiny, nečekaná skupina nebo tranzitivní závislost = zastavit a prověřit; (3) teprve pak plný běh `tools/verification-metadata.sh` (macOS doplní iOS a lokální úlohy; nový kód tím poběží na stroji s tajemstvími); (4) kontrola diffu → commit → push (dělá řídicí session po souhlasu autora). Automerge je vypnutý, každý PR se kontroluje ručně.
 
 **Experiment bez metadat:** `./gradlew … --dependency-verification lenient` jen lokálně; nikdy do CI, skriptů ani `gradle.properties`.
 
