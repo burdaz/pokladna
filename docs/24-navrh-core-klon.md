@@ -89,7 +89,8 @@ Sémantika K1–K6 a `22` se nemění; jde o upřesnění a nutné technické ú
 
 - `existujeAlias(alias, instalace)` (kap. 2.2 to nechávala na K2; při K2 A s instalací). Android `instalace` nepoužije.
 - `ZarizeniTrezor.prechodneKody: Set<Int>` (výchozí ∅, dodá PR 7) pro K5 A. Dokud je prázdná, je každý kód „neočekávaný“ (fail-closed). Strop `MAX_STAVU_RADY = 27` v `companion`.
-- Obal trezoru je třída `BezpecnyTrezor` (místo `bezpecne {}`). Zápis značky `false` bez výjimky → `TREZOR_NEDOSTUPNY("op=ZAPIS;kod=0")`, výjimka → `kod=KOD_VYJIMKA_TREZORU`. `ulozStavRady` obal nemá (core ji nevolá, Z14c).
+- Obal trezoru je třída `BezpecnyTrezor` (místo `bezpecne {}`), podkladový trezor je soukromý. Chytá **každý `Throwable` kromě zrušení korutiny** (i `Error` z nativní vrstvy; fail-closed: detekce neúplná a hlášená). Zápis značky `false` bez výjimky → `TREZOR_NEDOSTUPNY("op=ZAPIS;kod=0")`, výjimka → `kod=KOD_VYJIMKA_TREZORU`. Výjimka z `podporujeStavRady` → `TREZOR_NEDOSTUPNY("op=STAVY;kod=KOD_VYJIMKA_TREZORU")` a neúplný běh (ne tiché „bez podpory“). `ulozStavRady` obal nemá (core ji nevolá, Z14c).
+- Smlouva trezoru navíc (`bz` 6): `ulozZnackuInstalace` s hodnotou, která není UUID → `false`; `existujeAlias` mimo vzor `eet-<prostředí>-<16 hex>` → `Nalezeno(false)` (kontraktní test).
 - `StavZnacky.NEZJISTENO` navíc: detekce přeskočena (ř. 2, 11) nebo trvá rozhodnutí. Značka se v tomto stavu **nezapisuje** (ani `zkusZapsatZnacku`, ani registr) – zápis by obešel detekci klonu; sám prodej neblokuje (rozhodnutí ano, K5 po > 72 h).
 - `VysledekKroku7` nese navíc `auditZnacky` (audit pro opakovaný zápis: ř. 8 `BEZ_KONFIGURACE`, ř. 9 `ALIAS`, potlačení `PO_ROZHODNUTI`, po potvrzení bez auditu), `dlouhodobe`, `k5BlokujeCteni`, `znackaDlouhodobe`.
 - Upozornění K5 A: `TrezorNedostupny(kod, dlouhodobe = false, blokuje = false)` (rozšířeno), `ZnackaNezapsana(blokuje)` je `true` i při trvale nezapsané značce (> 72 h). Obě jsou trvalá.
@@ -110,6 +111,8 @@ Sémantika K1–K6 a `22` se nemění; jde o upřesnění a nutné technické ú
 - `velikostRegularniho` vrací `null` (neexistuje) nebo `NENI_REGULARNI = -1` (odkaz, adresář, jiný typ). Kontroluje se `T`, `T-wal`, `T-shm` i `T-journal`.
 - Allowlist DDL = řádky `sqlite_master` čtených tabulek z **vlastní (aktuální) DB** téže verze kódu (normalizované bílé znaky). Odložená DB s jinou `user_version` (i nižší ≥ 1) → `NEZNAME_SCHEMA` (do zmrazení v1 existuje jen verze 1; starší allowlisty přidá první migrace). Vadí jen neznámý objekt; chybějící (např. smazaný trigger) ne – čtení nic nespouští.
 - `db_info` bez řádku → `JINE_PROSTREDI`.
+- Limity paměti (`bz` 2): iOS `sqlite3_limit` a JVM xerial `limit_length`/`limit_sql_length` hned po otevření (`SQLITE_LIMIT_LENGTH` 1 MiB, `SQLITE_LIMIT_SQL_LENGTH` 64 KiB); dotazy čtou jen ohraničené hodnoty (`substr`, `CASE WHEN typeof(…)`), `sql` schématu delší než 8192 znaků → `NEZNAME_SCHEMA`. Android limity nevystavuje (K18r). iOS zpětně čte `DEFENSIVE = 1` a `TRUSTED_SCHEMA = 0` (`sqlite3_db_config(db, op, -1, &v)`, `bz` 3).
+- Rok volby Z (`op` 1): `nactiVolbuZ` bere rok podle hodin **teď**; liší-li se od roku detekce (`r.rok`), základ je menší z obou (řady od min − 1, tvrdě od min) a volba je neúplná (`HodinyNeverohodne`). Po `zavri()` nebo poškození vrací `Neaktualni`.
 - Časový rozpočet: termín od otevření spojení; JVM `Statement.cancel()` z časovače (`org.sqlite` není v compile classpath), Android `CancellationSignal` + časovač, iOS `sqlite3_progress_handler`. Dotaz po termínu → `CASOVY_LIMIT` bez spuštění; otevření a pragmy přerušit nejde. Celkový rozpočet měří `TimeSource.Monotonic`.
 - `CteniZarizeni.precti` není `suspend` (blokující, volá se na `Dispatchers.IO` pod zámkem).
 - `ODLOZENA_POKLADNA` je tvrdě i při nevěrohodných řadách odložené DB.
@@ -118,11 +121,15 @@ Sémantika K1–K6 a `22` se nemění; jde o upřesnění a nutné technické ú
 **Potvrzení a registr**
 
 - `potvrdPuvodniTelefon`: trezor (značka, alias **aktivního certifikátu přečteného předem**) se čte před transakcí; změní-li se mezitím aktivní certifikát, výsledek je `Neaktualni`. `require` je uvnitř `try` → `Chyba("IllegalArgumentException")` (jako pseudokód). Zavře-li se DB po commitu auditu, značka se zapíše přímo do trezoru (bez auditu selhání; kap. 8).
-- Opakování kroku 7 u instance z registru běží celé na `zapis.dispatcher` **včetně čtení trezoru** (kap. 8 předpokládala čtení předem) – přijato řídicí session jako [D] (vzácná cesta, krátká volání Keychain/KeyStore). Před prvním odemčením (iOS −25308) se neopakuje.
+- Opakování kroku 7 u instance z registru běží celé na `zapis.dispatcher` **včetně čtení trezoru** (kap. 8 předpokládala čtení předem) – přijato řídicí session jako [D] (vzácná cesta, krátká volání Keychain/KeyStore). Před prvním odemčením (iOS −25308) se neopakuje. Stav se čte až na `zapis.dispatcher`; **přednost má samotný zápis čekající značky bez rozhodnutí** (po vyřešení v běžícím procesu se celá detekce nepřepočítává), celá detekce jen po neúplném běhu (`op` 2, tester 3).
+- Opakovaný zápis značky (`poZapisu`) převezme příznaky čtení trezoru z předchozího běhu (`uplny`, `trezorNedostupny`, `dlouhodobe`, `k5BlokujeCteni`) a přepočítá jen část zápisu (`ke` N1); vyřešené rozhodnutí se nikdy nevrátí (zápis značky jen bez rozhodnutí).
+- `potvrdPuvodniTelefon`: po commitu auditu vede jakákoli chyba zápisu značky na `Potvrzeno(false)` (prodej stojí, `op` 3).
+- Playground nehlásí `TrezorNedostupny` ani `ZnackaNezapsana` (kap. 9, `op` 8).
 
 **CI a testy**
 
-- Pravidlo kap. 11 „Z13“ má číslo **Z14a–d** (Z13 už používá 2b pro `zeSouboruDb`): Z14a `dotaz(` jen s literálem v `CteniZarizeni.kt`; Z14b zakázaná slova a PRAGMA mimo allowlist v literálech souborů zpevněného čtení (`CteniZarizeni.kt`, `UpravySouboruDb.kt`, `CteciSpojeniIos*.kt`, `CteciSpojeniJdbc.kt`, `CteciSpojeniAndroid.kt`); Z14c `ulozStavRady(` v `core/src` jen deklarace; Z14d `otevriNeduveryhodnou` jen v `CteniZarizeni.kt` a `UlozisteDb.kt`. Samotest rozšířen.
+- Pravidlo kap. 11 „Z13“ má číslo **Z14a–d** (Z13 už používá 2b pro `zeSouboruDb`): Z14a `dotaz(` jen s literálem v `CteniZarizeni.kt`; Z14b zakázaná slova a PRAGMA mimo allowlist v literálech souborů zpevněného čtení (`CteniZarizeni.kt`, `UpravySouboruDb.kt`, `CteciSpojeniIos*.kt`, `CteciSpojeniJdbc.kt`, `CteciSpojeniAndroid.kt`); Z14c `ulozStavRady(` v `core/src` jen deklarace; Z14d `otevriNeduveryhodnou` jen v `CteniZarizeni.kt` a `UlozisteDb.kt`. Samotest rozšířen. Po review (`bz` 1, `op` 6) bez obcházení: Z14a jen celý literál bez `$` (nebo spojení literálů `+`) a hned `,`/`)`, zakázáno `::dotaz`; Z14b navíc `load_extension`, `sqlite_dbpage`, `fts3_tokenizer`, `readfile`, `writefile`; Z14c každá zmínka `ulozStavRady` v `core/src` kromě deklarace (i `::ulozStavRady`); Z14d i konstruktory `CteciSpojeni*Neduveryhodne` jen v `Uloziste*.kt`.
+- Rozpočty volby Z (`rozpocetSouboruMs`, `rozpocetCelkemMs`) jsou interní proměnné `PokladnaCore` s výchozími 2 s / 5 s, aby test celkového rozpočtu nečekal sekundy.
 - Testy 2b prošly beze změny kromě `VypisyDoplnekTest` (výjimka trezoru v kroku 1a už není `NeocekavanaChyba`; `NeocekavanaChyba` se zprávou s cestou se ověřuje přes továrnu driveru). Režim `FakeTrezor.znackaJakoDb` je připraven, testy 2b ho nepotřebovaly.
 - Názvy testů podle kap. 10 jsou sloučené: `KlonOtevreniTest` (+ restart, K5), `PotlaceniTest` (+ import certifikátu, playground), `RozhodnutiZarizeniTest` (zápis značky, potvrzení, souběh, upozornění), `CteniZarizeniTest`, `VolbaZSoubehTest`, `VypisyZarizeniTest`, `DetekceZarizeniTest`, `VyloucenaZTest`, `ZarizeniTrezorKontrakt`, `PragueTimeRokTest`, opt-in `MereniCteniOdlozenychTest`.
 - Měření JVM (MacBook, SSD): roční odložená DB (19 MiB) 9 ms, pětiletá (94 MiB) 17 ms. Android 12 a iPhone neměřeny.
@@ -811,6 +818,8 @@ Na zařízení: `:core:connectedAndroidDeviceTest` (API 31 a 35) a iOS simuláto
 | K14r | Podklad `CIZI_ZNACKA` není plně vázaný na zařízení: s rootem (Android) nebo zásahem do Keychainu jde zkopírovat i značku (`bz` N-a) | přijato [D]: bez vlastního `idZarizeni` (byl by to identifikátor zařízení navíc), root/jailbreak je mimo rozsah (`16` U7) |
 | K15r | Osamělý odlehlý rok v trezoru (nemaže se podle roku) | vylučuje jen svá Z; kontrolu hodin ani restart neblokuje bez potvrzení (kap. 6.2, 14) |
 | K16r | `nactiVolbuZ` drží zámek záznamu až 5 s | volba Z je vzácná; měření (kap. 10) |
+| K17r | Android: `CancellationSignal` nepokrývá přípravu dotazu (`prepare`, včetně načtení schématu); podvržené schéma může čtení zdržet nad rozpočet (`bz` 7) | jen literální dotazy, limit velikosti souboru, allowlist schématu až po prvním dotazu; přijato, měření na zařízení (kap. 10) |
+| K18r | Android framework nevystavuje `sqlite3_limit` → obří hodnota v podvrženém souboru (`bz` 2) | dotazy čtou jen ohraničené hodnoty (`substr`, `typeof`), okno kurzoru (2 MiB) omezí řádek; iOS a JVM `SQLITE_LIMIT_LENGTH` 1 MiB |
 
 ---
 
@@ -901,6 +910,12 @@ Ve všech variantách platí: onboarding v PRODUKCI se povinně zeptá na dřív
 | PR 7 | při [K2 A] iOS: položka certifikátu s `kSecAttrGeneric = instalace` (jen proti přeinstalaci, ochranu před klonem nenese); při [K6 A] Android: soubor stavu řady (atomický zápis, `noBackupFilesDir`, `dataExtractionRules`) | [K2], [K6], `bz` N7 |
 | PR 7 | ověřit iOS přímý přenos zařízení × `isExcludedFromBackup` | K11r |
 | fáze 4 | doslání z odložené DB kontroluje `db_info.prostredi` odloženého souboru; čtení zpevněnou továrnou kap. 5.3; snímky a historie obnov jako zdroje Z | `ke`, `op` S5 |
+| PR 5 | **volba Z i bez rozhodnutí**: první konfigurace po ř. 7/8 a změna Z v nastavení používají stejné čtení vyloučených Z pod zámkem (jako `nactiVolbuZ`); nebo ř. 7/8 s neprázdnými `stavyRady` v trezoru → `NOVA_DB` (rozhodne návrh PR 5) | review kódu 2c, `ke` S1 |
+| PR 5 | po potlačení `CIZI_ZNACKA` a po `potvrdPuvodniTelefon` se restart řady v témže běhu nekontroluje → `prideleni` odmítne `(rok, Z, n)` s `n ≤ posledni` v trezoru (řádek výše) je **podmínka merge PR 5** s testy obou cest | review kódu 2c, `ke` S2 |
+| PR 5 | identitu `r` (`r === rozhodnutiZarizeni.value`) a `volnaZ` ověřit znovu **v transakci** zápisu nového Z | review kódu 2c, tester 2 |
+| PR 5 | Z vybírat náhodně z `volnaZ` (ne nejnižší – dvě kopie by si vybraly stejné); `id_pokl` po klonu neodvozovat ze Z | review kódu 2c, `ke` N3 |
+| PR 7 | vadná (neplatná) položka trezoru nesmí zastavit prodej natrvalo: vlastní kód `Nedostupny` mimo `prechodneKody` a cesta opravy (smazání položky) s auditem | review kódu 2c, `op` 5 |
+| PR 7 | poznámka: K5 by šlo měřit robustněji jako „nejstarší neukončená chyba > 72 h“ (dnes ≥ 4 záznamy za 96 h, kap. 15.2 bod 3); rozhodnout s kódy trezoru | review kódu 2c, `ke` N2 |
 
 ---
 
@@ -995,7 +1010,7 @@ Návrhy textu, nic se teď nemění.
 | `docs/16` kap. 9 | řádek „Klon a restart“ → `24` kap. 10; výběr Z, historie obnov, opakovaná obnova → PR 5/fáze 4 (nález 12) |
 | `docs/16` kap. 10 E8 | HOTOVO v PR 2c |
 | `docs/16` kap. 11 | nové hrozby K2r, K3r, K4r, K6r, K8r, K10r, K11r, K14r, K15r; „Falešný poplach…“ dle K1 |
-| `docs/16` kap. 6.2 | `kontrolaHodin`: potvrzený rok (`24` kap. 14), `prideleni` proti stavu v trezoru |
+| `docs/16` kap. 6.2 | `kontrolaHodin`: potvrzený rok (`24` kap. 14), `prideleni` proti stavu v trezoru; „stav řady v trezoru jen iOS“ → podle K6 A i Android (soubor mimo DB, PR 7) |
 | `docs/16` kap. 12 R9, 13 | R9 „zpřesněno v `24`“; O13 „implementováno v PR 2c“; nová **O15** (vyčerpání Z) |
 | `docs/22` | kap. 0.1 a 8: „podrobně a s odchylkami v `24`“ (ř. 3 jen při značce ≠ instalace; potlačení jen `CIZI_ZNACKA`; `KLON_INSTALACE(zjisteno)` při K2 A; `ZnackaNezapsana` trvalé); kap. 11 `KlonRestartTest` → `24` kap. 10; kap. 15 řádek 2c → `24` kap. 14 |
 | `docs/17` | k ř. 13 (`porad_cis`): „klon, restart, nová DB vedle odložené → jen nové Z, prodej stojí do rozhodnutí → `16` 6.6.1, `24`“ |
