@@ -46,6 +46,8 @@ Stav 12. 12. 2026. Verze nástrojů v projektu: `gradle/libs.versions.toml` a `d
 
 Jen ve **venv v kořeni repozitáře**. Do systémového Pythonu nic neinstalovat; Homebrew Python to stejně odmítne (PEP 668).
 
+**Výjimka:** PreToolUse hook `bash-guard` (`23`) a jeho testy běží systémovým `/usr/bin/python3 -I -S` (Python 3.9 z Xcode CLT, jen standardní knihovna, nic se neinstaluje): `tools/claude/hooks/test-bash-guard.sh`. CI ho testuje v jobu `ios`; jiná verze než 3.9 job shodí (`14` kap. 5).
+
 ```bash
 python3 -m venv .venv                                    # Python 3.9+ (kvůli zoneinfo)
 .venv/bin/pip install -r tools/eet-verify/requirements.txt

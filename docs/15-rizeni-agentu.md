@@ -7,6 +7,7 @@ Stav 12. 12. 2026. Údaje o funkcích Claude Code pocházejí z oficiální doku
 - **Řídicí session** běží v hlavní kopii repa (`~/git/eet`). Plánuje podle `12-plan-vyvoje.md`, deleguje práci agentům, kontroluje výsledky a pouští testy před PR. Sama kód nepíše, nanejvýš drobnosti.
 - **Agenti** (subagenti v `.claude/agents/`) dělají vymezenou práci a vrací shrnutí. Agenti, kteří mění kód (`koder`, `designer`), pracují ve vlastním **git worktree a větvi** (`isolation: worktree`).
 - **Paralelní samostatné sessions** spouštět jen pro nezávislé oblasti a dlouhé práce, každou ve vlastním worktree: `claude -w core-fronta`, `claude -w ui-prodej`. Do stejných souborů nikdy dvě sessions nebo agenti současně.
+- **Hook `bash-guard`** (`23`, aktivní od 13. 12. 2026): push a PR pustí na `ask` jen řídicí session v kořeni hlavní kopie na `main`; subagentům, sessions ve worktree a samostatným sessions mimo proces (teammates) je zamítne.
 - **Push a PR dělá řídicí session, jen po odsouhlasení autorem** (dialog; `git push` a `gh pr create` jsou v `.claude/settings.json` jako `ask`). Agenti i ostatní sessions jen commitují do své větve; jejich výzvu k pushi autor vždy odmítne. Merge dělá autor. Technickou hranici tvoří pre-push hook a ruleset na GitHubu (`14`, kap. 1–3).
 
 ## Agenti
