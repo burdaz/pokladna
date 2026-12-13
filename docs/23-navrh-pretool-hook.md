@@ -10,7 +10,7 @@ Fakta o hoocích: rešerše `badatel` (12. 12. 2026, Claude Code 2.1.346), dokum
 
 | Soubor | Obsah |
 |---|---|
-| `tools/claude/hooks/bash-guard.py` | hook (~1450 ř. vč. tabulek), jen stdlib, Python 3.9 |
+| `tools/claude/hooks/bash-guard.py` | hook (~2000 ř. vč. tabulek a komentářů), jen stdlib, Python 3.9 |
 | `tools/claude/hooks/bash-guard-cases.tsv` | případy `id⇥kontext⇥očekáváno⇥příkaz` (počet v kap. 7) |
 | `tools/claude/hooks/test-bash-guard.py` + `.sh` | runner (kap. 7), spouští `/usr/bin/python3 -I -S` |
 
@@ -21,7 +21,7 @@ Fakta o hoocích: rešerše `badatel` (12. 12. 2026, Claude Code 2.1.346), dokum
 | Oblast | v1 | v2 | Nález |
 |---|---|---|---|
 | název | `push-guard` | `bash-guard` (slovo „push“ v názvu spouštělo sken) | op. V9 |
-| nástroje | `Bash` | `Bash`, `Monitor` (pole `command`), `PowerShell` (se spouštěčem → U) | bez. K1 |
+| nástroje | `Bash` | `Bash`, `Monitor` (pole `command`), `PowerShell` (vždy U, nerozebírá se) | bez. K1 |
 | kontexty | řetězce, `realpath` | chybná konfigurace nahoře, porovnání přes inode, linked worktree mimo MAIN, **HEAD hlavní kopie = `main`**, v O zmínka MAIN/slugu → W, bez `CLAUDE_PROJECT_DIR`/`cwd` nikdy O | op. V3, V4; bez. V5, S1 |
 | spouštěč | text po odstranění uvozovek | basename tokenů + podřetězce + surový `$`/backtick + nedoslovné první slovo + chráněné cesty | op. B1; bez. V2 |
 | tokenizace | `shlex` s komentáři | `commenters=''`, `whitespace_split`, rozbor ve dvou variantách komentářů | op. B2 |
@@ -88,7 +88,7 @@ Zápisové `gh` (komentáře, issues, `gh api`, nastavení repa) vrstvy 3 a 4 ne
 
 | Var. | Princip | + | − |
 |---|---|---|---|
-| **A (doporučeno, prototyp)** | „prokaž neškodnost“: spouštěč → literální heredoc → kanonický tvar → rekurzivní rozbor na segmenty; co není prokázaně neškodné ani kanonické, je U | málo falešných pozitiv (commit se slovem push, `grep push`, každodenní příkazy d01–d18); obfuskovaný push → deny s návodem | ~1450 ř. vč. tabulek; údržba jen s testy |
+| **A (doporučeno, prototyp)** | „prokaž neškodnost“: spouštěč → literální heredoc → kanonický tvar → rekurzivní rozbor na segmenty; co není prokázaně neškodné ani kanonické, je U | málo falešných pozitiv (commit se slovem push, `grep push`, každodenní příkazy d01–d18); obfuskovaný push → deny s návodem | ~2000 ř. vč. tabulek a komentářů; údržba jen s testy |
 | A-light (oponent V12) | ~200 ř.: spouštěč, kanonický push/W1, jinak vše se spouštěcím slovem a nejasné = deny, bez rekurze | malý, přehledný | víc deny u běžné práce (heredoc, `$( )`, skripty); bez rozboru `sh -c` a podobně jen hrubě; nutno přepsat |
 | B | čistě textově: `git`+`push` a ne kanonický → ask/deny | ~60 ř. | každý commit se slovem push → deny v subagentovi |
 | C | jen pravidla v settings | bez kódu | obfuskaci principiálně nezachytí |
@@ -170,17 +170,18 @@ Kontrola HEAD chrání proti omylu (MAIN přepnutá na jinou větev = jiný skri
 | 1 | stdin → JSON (UTF-8 s náhradou). Chyba nebo není objekt → exit 2 |
 | 2 | `tool_name` ∉ {Bash, Monitor, PowerShell} → nic. `tool_input` není objekt → exit 2. Monitor bez `command` → nic. `command` není řetězec → exit 2. Prázdný příkaz → nic |
 | 3 | kontext (3.1); O → nic |
-| 4 | PowerShell: spouštěč → U, jinak nic (syntaxi nerozebírá) |
+| 4 | PowerShell: vždy U (syntaxi nerozebírá; na macOS se nepoužívá) |
 | 5 | rychlá cesta: bez spouštěče (4.2) → nic. Import `shlex` až za ní |
 | 6 | příkaz > 64 KiB → U |
-| 7 | literální `$(cat <<'D' … D)` → zástupce `⟦HDn⟧`, tělo = data (4.3) |
+| 7 | literální `"$(cat <<'D' … D)"` → zástupce `⟦HDn⟧`, tělo = data (4.3); „pushish“ (`je_pushish`) se počítá z textu po náhradě, bez hodnot datových voleb (`-m`, `--title`, `--body`…), bez `stash push` a bez čtecích `gh` |
+| 7a | předkontroly stavovým průchodem (`surove_konstrukce`): `$'…'`/`$"…"` mimo uvozovky → U; zsh `${(…}`, `${~…}`, `$~`, `$^`, `$=` mimo `'…'` → U; slovo `case` mimo uvozovky spolu s `$(`, `<(`, `>(`, backtickem → U |
 | 8 | kanonický push → P1; kanonický W1 → W1 |
 | 9 | jinak `Analyza.rozeber` (rekurze, hloubka > 5 → U) → nálezy → skládání (3.3) |
 | 10 | neočekávaná výjimka → exit 2, na stderr jen typ výjimky |
 
 ### 4.2 Spouštěč (`spoustec`, `ma_spoustec`)
 
-Spouštěč zabere, platí-li cokoli z tabulky. **Invariant** (ověřuje runner): rychlá cesta nikdy nepropustí, co by rozbor zachytil.
+Spouštěč zabere, platí-li cokoli z tabulky. **Invariant:** rychlá cesta nemá propustit nic, co by rozbor zachytil; runner to ověřuje na všech případech z `.tsv` (ne obecně – nové konstrukce přidávat do testů).
 
 | Kód | Pravidlo |
 |---|---|
@@ -189,18 +190,22 @@ Spouštěč zabere, platí-li cokoli z tabulky. **Invariant** (ověřuje runner)
 | T3 | surový `$` + nebílý znak, nebo backtick (vypočítaný kód: `$'\x67h'`, `${:-g}h`, `gi$@t`) |
 | T4 | hrubé první slovo segmentu obsahuje `/`, je `.`/`source`, nebo má znak mimo `[A-Za-z0-9._/+@:,-]` (glob, brace, `=`, `~`) |
 | T5 | `TEXT_S_RE` (cesty nastavení a rc souborů, 4.4) nebo `tools/claude/hooks`, `tools/git-hooks` |
+| T6 | znak `>` (přesměrování) nebo zapisovací příkaz (`ZAPISOVACI`: cd, pushd, cp, mv, ln, tee, install, dd, rsync, touch, rm, ditto, truncate, patch, chmod, chflags, xattr) – kontrola chráněných cílů |
+
+`SPOUSTEC_JMENA` dále obsahuje `trap`, `hash`, `setopt`, `emulate`, `print`, `read`, `readonly`, `getopts`, editory a interprety čtoucí stdin (`STDIN_INTERPRETY`: ed, ex, vi, vim, nvim, emacs, sqlite3, m4, dc, lldb, gdb, ftp, sftp, at, batch, tmux, screen, make, irb, erb, wish, mail, automator, shortcuts…), `tar`, `zip`, `unzip`, `sort`, `rg`, `less`, `open`. T2 dále: `compress-program`, `--pre`, `--to-command`, `-TT`, `--unzip-command`, `rsh-command`, `checkpoint-action`, `lesskey`, `printf -v`. Slova se porovnávají bez úvodních `!:=@` (`!gh` v `ed`).
 
 ### 4.3 Heredocy, komentáře, tokenizace
 
 | Konstrukt | Pravidlo | Funkce |
 |---|---|---|
-| literální `$(cat <<'D'` … `D` `)` | jen když text před ním neobsahuje `'`, `\`, backtick, `$(`, `<<`, `#`; tělo končí prvním řádkem rovným `D`, hned za ním `)`; řádek začínající `D` (např. `EOF)`) → special-case se nepoužije (test b24, b25) | `nahrad_heredocy_cat` |
+| literální `"$(cat <<'D'` … `D` `)"` | jen uvnitř otevřených `"…"` (stav uvozovek textu před ním, `stav_pred_heredocem`: `'…'` a `#` uvnitř `"…"` povoleny; `\`, backtick, `$(`, `<<`, komentář → ne) a hned za `)` se `"` zavírá; tělo končí prvním řádkem rovným `D`, hned za ním `)`; řádek začínající `D` (např. `EOF)`) → special-case se nepoužije (b24, b25, y01, y02) | `nahrad_heredocy_cat` |
 | obecný heredoc `<<`, `<<-` | tělo se vyjme po řádcích před tokenizací. Oddělovač v uvozovkách nebo `\D` = bez expanze; tělo je data, u shellu/interpretu na stdin kód. Bez uvozovek s `$(`/backtick → U. Nerozpoznaný tvar nebo chybějící konec → U | `vyjmi_heredocy` |
 | here-string `<<<` | text = stdin segmentu | `segmenty` |
 | komentáře | rozbor ve **dvou variantách** (`#` jako slovo / `#…` do konce řádku odstraněn) a sjednocení nálezů. Komentář může skrýt nový řádek uvnitř `$( )` (k49) | `odstran_komentare` |
 | `$( )`, backtick, `<( )`, `>( )` | vyjmout balancovaným skenerem (respektuje uvozovky), obsah rozebrat rekurzivně; nevyvážené → U | `vyjmi_substituce` |
-| tokenizace | `shlex` posix, `punctuation_chars=";&\|()<>\n"`, `whitespace=" \t\r"`, `whitespace_split=True`, `commenters=""`. zsh `&\|`, `&!` jsou interpunkce = oddělovač | `tokenizuj` |
-| přesměrování | cíl se zahodí; `>`… = výstup do souboru (ruší výjimku čtecích příkazů), `<` soubor = stdin ze souboru, číslo fd se odstraní | `segmenty` |
+| tokenizace | `shlex` posix, `punctuation_chars=";&\|()<>\n"`, `whitespace=" \t\r"`, `whitespace_split=True`, `commenters=""`. Shluk interpunkce (`;<`, `\|&>`, `\n>`) se rozloží na operátory shellu (`OPERATOR_RE`, vč. zsh `&\|`, `&!`, `>\|`); nerozpoznaný → U | `tokenizuj`, `rozloz_operatory` |
+| přesměrování | cíl se uchová (`Seg.cile`, zsh `>!`/`>>!` bez `!`) a kontroluje jako cíl zápisu (4.4 krok 2); vypočítaný cíl (`$`, zástupce, glob, brace) → U; `<` soubor = stdin ze souboru; číslo fd se odstraní | `segmenty` |
+| substituce bez uvozovek | `$( )`/backtick mimo `"…"` → zástupce `⟦CSU⟧` (výstup se rozdělí na argumenty) – v argv gitu/gh vždy U | `vyjmi_substituce` |
 
 Parser je záměrně přísnější než shell (docstring prototypu): v pochybnosti víc kódu, ne méně.
 
@@ -208,11 +213,9 @@ Parser je záměrně přísnější než shell (docstring prototypu): v pochybno
 
 Pořadí kroků:
 
-1. **Klíčová slova a `VAR=val`** na začátku se odstraní. Přiřazení (`prirazeni`, i v `env A=b`, `export`, `declare`, `typeset`): `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_*` → S; `hookspath` v hodnotě → H; nebezpečná proměnná (`NEBEZPECNA_PROMENNA`: `GIT_*`, `GH_*`, `SSH_*`, `LD_*`, `DYLD_*`, `XDG_*`, `PYTHON*`, `NODE_*`, `PERL*`, `RUBY*`, `PATH`, `BASH_ENV`, `ENV`, `ZDOTDIR`, `PROMPT_COMMAND`, `PS4`, `EDITOR`, `VISUAL`, `PAGER`, `SHELL`, `HOME`, `IFS`, `BROWSER`, `GITHUB_TOKEN`, `CDPATH`, `FPATH`, `DEVELOPER_DIR`, `SDKROOT`, `TOOLCHAINS`) → U a hodnota se spouštěčem se rozebere jako kód.
-2. **Ochrana S/H.** Neplatí pro čtecí segment bez výstupu do souboru (`CTECI_PRO_S`: grep, rg, cat, head, tail, less, ls, stat, file, wc, diff, test; git log/grep/show/diff/blame/commit/add/status/ls-files) a pro spuštění skriptu (argv0 je cesta, `sh/bash -n`). Jinak:
-   - zmínka `MAIN/tools/claude/hooks` nebo `MAIN/tools/git-hooks` (absolutně, nebo relativně při `cwd` = MAIN) → S;
-   - `TEXT_S_RE` (`disableAllHooks`, `allowManagedHooks`, `.claude/settings`, `shell-snapshots`, `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_`, `.zshenv`, `.zshrc`, `.zprofile`, `.bashrc`, `.bash_profile`, `.gitconfig`, `.config/gh`, `.config/git`, `.git/config`, `.git/hooks`) → S;
-   - `hookspath` mimo argv gitu → H.
+1. **Klíčová slova a `VAR=val`** na začátku se odstraní (`time` není klíčové slovo, ale obal s `-p`). Neškodné hodnoty (`neskodna_promenna`: `GIT_EDITOR`/`GIT_SEQUENCE_EDITOR`/`EDITOR`/`VISUAL`/`GIT_PAGER`/`PAGER`/`GIT_TERMINAL_PROMPT`/`GIT_TRACE`… = `true`, `:`, `cat`, `less`, `0`, `1`) → nic. Přiřazení (`prirazeni`, i v `env A=b`, `export`, `declare`, `typeset`): `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_*` → S; `hookspath` v hodnotě → H; nebezpečná proměnná (`NEBEZPECNA_PROMENNA`: `GIT_*`, `GH_*`, `SSH_*`, `LD_*`, `DYLD_*`, `XDG_*`, `PYTHON*`, `NODE_*`, `PERL*`, `RUBY*`, `PATH`, `BASH_ENV`, `ENV`, `ZDOTDIR`, `PROMPT_COMMAND`, `PS4`, `EDITOR`, `VISUAL`, `PAGER`, `SHELL`, `HOME`, `IFS`, `BROWSER`, `GITHUB_TOKEN`, `CDPATH`, `FPATH`, `MANPATH`, `DEVELOPER_DIR`, `SDKROOT`, `TOOLCHAINS`, `LESSOPEN`, `JAVA_TOOL_OPTIONS`, `GRADLE_OPTS`, `PS1`… – bez rozlišení velikosti písmen, tedy i zsh `path=`) → U a hodnota se spouštěčem se rozebere jako kód. Totéž příkazy `read` (i `JMÉNO?výzva`), `readonly`, `local`, `set -A`, `printf -v`, `getopts`, `export`, `declare`, `typeset` (`promenne_prikaz`).
+2. **Ochrana S/H – cíle zápisu.** U známých příkazů (`cile_zapisu`: `BEZPECNE`, zapisovače, git, gh, tar/unzip, sed, dd) se kontrolují **jen cíle zápisu**: cíle přesměrování; u cp/mv/install/ln/rsync/ditto poslední poziční argument nebo `-t`; u tee/touch/rm/rmdir/chmod/chflags/xattr/truncate/mkdir/patch všechny argumenty; `sed -i` soubory; `dd of=`; `tar/unzip -C/-d` (extrakce bez `-C` = cwd); git `--output`/`-o`. Cesta se normalizuje vůči sledovanému `cwd` (`..`, `//`, `./`, `~`) a porovná `realpath` i bez rozbalení symlinku s chráněnými kořeny (`chranene_koreny`: `MAIN/.git`, `MAIN/tools/claude/hooks`, `MAIN/tools/git-hooks`, `MAIN/.claude/{settings*.json,agents,commands,skills}`, `MAIN/.mcp.json`, `~/.claude.json`, `~/.claude/{settings*.json,shell-snapshots,plugins,agents,commands,skills,hooks}`, `~/.ssh`, `~/.gitconfig`, `~/.config/{git,gh}`, `~/.zshenv`, `~/.zshrc`, `~/.zprofile`, `~/.zlogin`, `~/.bashrc`, `~/.bash_profile`, `~/.profile`, `~/.local/bin`, `~/bin`, `/opt/homebrew/bin`, `/usr/local/bin`) → S. Kopírování do adresáře nad chráněnou cestou (`cp x ~/.claude/`) → S, pokud jméno zdroje odpovídá (u rsync/ditto/tar vždy); `ln` se zdrojem v chráněné cestě nebo jejím předku → S. `TEXT_S_RE` a `hookspath` v cílech → S / H.
+   U neznámých příkazů a interpretů (nevíme, kam píšou) se kontroluje celý text bez spouštěného skriptu (`text_bez_spousteneho`): slova vedoucí do chráněných kořenů, `TEXT_S_RE` (`disableAllHooks`, `.claude/settings`, `CLAUDE_CODE_`, rc soubory…) → S, `hookspath` → H. Výjimka: čtecí segment bez výstupu do souboru (`CTECI_PRO_S`; git log/grep/show/diff/blame/commit/add/status/ls-files bez `--output`).
 3. **argv0** se znakem mimo `[A-Za-z0-9._/+@:,-]` → U (povoleno `~/` a zsh `=cmd`).
 4. **Podle basename argv0:**
 
@@ -223,18 +226,24 @@ Pořadí kroků:
 | `claude` | volby `--bare`, `--dangerously-skip-permissions`, `--allow-dangerously-skip-permissions`, `--settings`, `--setting-sources`, `--allowedTools`, `--permission-prompt-tool`, `--plugin-dir`, `--mcp-config`, `--agents`, `--add-dir`, jakékoli `--permission-mode` → S; jinak U |
 | obaly (`OBALY`: env, command, builtin, exec, nohup, noglob, nocorrect, time, timeout, nice, stdbuf, caffeinate, sudo, doas, xcrun, arch, script, unbuffer, setsid, ionice, taskset, flock, direnv, mise, npx, bunx, uvx, rlwrap) | volby se přeskočí, zbytek se klasifikuje. `env -S` rozdělí řetězec; `sudo -s/-i` → U; `command -v`, `xcrun -f` → N. Nerozpoznané volby → `obecna_pojistka`: `git`…push → K2, `gh` → GX, jinak U |
 | `eval` | argumenty se rozeberou jako skript |
-| shelly (sh, bash, zsh, dash, ksh, fish, csh, tcsh) | `-n` → N; `-c S` → rozbor S; `-s`, `-`, bez souboru → stdin (heredoc/here-string → rozbor; `< soubor` → sken; jinak U); soubor → sken |
-| interprety (`PYTHON_RE` python*, pypy*, perl*, ruby*, php*, tclsh*, lua*, node*; `INTERPRETY_KOD` osascript, bun, deno, swift, expect, java, jshell, busybox, jrunscript) | `-c/-e/-E/-p/--eval/--print`, u perl/ruby shluk `-…e` → `kod`: `git/hub`+push nebo `gh`+(pr\|api\|repo\|release\|secret\|issue) → K2; `$`, zástupce, spouštěč nebo pushish → U. `-m` → U jen se spouštěčem/pushish. `-` nebo bez souboru → stdin. Soubor → sken |
+| shelly (sh, bash, zsh, dash, ksh, fish, csh, tcsh) | volby `rozbor_voleb_shellu` (shluk končící `o`/`O` bere hodnotu: `-euo pipefail`); `-n` → N; `-c S` → rozbor S; `-s`, `-`, bez souboru → stdin (heredoc/here-string → rozbor; `< soubor` → sken; jinak U); soubor → sken |
+| interprety (`PYTHON_RE` python*, pypy*, perl*, ruby*, php*, tclsh*, lua*, node*; `INTERPRETY_KOD` osascript, bun, deno, swift, expect, java, jshell, busybox, jrunscript) | volby podle rodiny (`INTERPRET_VOLBY`: písmeno kódu python `c`, perl `e/E`, ruby `e`, node/bun `e/p` a `--eval/--print`, osascript `e`, php `r`…; volby s hodnotou python `W/X/Q`, ruby `r/I`…; shluky `-Ic`, `-Xdev`) → `kod`: `git/hub`+push nebo `gh`+podpříkaz (`GH_PODPRIKAZY`) → K2; `$`, zástupce, slova spouštějící příkaz (`KOD_SPOUSTEC_RE`: shelly, `system`, `popen`, `subprocess`, `spawn`, `child_process`, `exec*`, `%x`, backtick, push…) nebo pushish → U; `print`/`open` nevadí. `-m` → U jen se spouštěčem/pushish (`-m venv` zaznamená vznik `.venv`). `-` nebo bez souboru → stdin. Soubor → sken |
 | awk, gawk, nawk, mawk | `-f` → U; program s `system`, `getline`, `\|`, `>`, `@` nebo pushish → U |
 | `source`, `.` | sken |
 | `xargs`, `parallel` | `-I/-J` náhrada v příkazu → U; bezpečný příkaz → N; `git/gh` bez podpříkazu → K2 (pushish) / U; s podpříkazem → klasifikace; jiný příkaz → K2 (pushish) / U |
 | `find` | `-exec/-execdir/-ok/-okdir`: bezpečný → N, `git/gh` → klasifikace, jiný → U |
 | `watch`, `ssh` | s příkazem → U + rozbor |
 | `alias` | hodnota se rozebere |
+| `trap` | argument (po `--`) se rozebere jako kód |
+| `hash x=…` | U (přesměruje příkaz) |
+| `setopt`, `unsetopt`, `emulate`, `enable`, `disable`, `autoload`, `zmodload`, `bindkey`; `print -P` | U |
+| `BEZPECNE` s rizikovou volbou (`RIZIKOVE_VOLBY`: tar `--use-compress-program`/`-I`/`--to-command`/`--rsh-command`/`--checkpoint-action`, zip `-TT`/`--unzip-command`, sort `--compress-program`, rg `--pre`, less `-k`; dlouhé volby i zkrácené) | U (`printf -v` = nastavení proměnné) |
+| `STDIN_INTERPRETY` (ed, vim, sqlite3, make…) | K2 při pushish, jinak U |
+| `open` jen s `.xcodeproj`/`.xcworkspace` nebo URL | N (jinak U jako neznámý příkaz se spouštěčem) |
 | `cd`, `pushd`, `popd` | sledování `cwd` (`zmen_adresar`): cesta → nový cwd; `-`, `$…`, `popd` → neznámý (relativní spuštění pak U) |
-| `BEZPECNE` (bez `/` v argv0) | N. Seznam v prototypu; mimo jiné cd, mkdir, cp, mv, rm, diff, sort, `sed` (BSD bez `e`), `jq`, `tee` |
+| `BEZPECNE` (bez `/` v argv0) | N (cíle zápisu viz krok 2). Seznam v prototypu; mimo jiné mkdir, cp, mv, rm, diff, sort, `sed` (BSD bez `e`), `jq`, `tee`, tar, zip; **ne** `trap`, `hash`, `read`, `readonly`, `local`, `set`, `getopts` |
 | cesta (`/`, `~`) | sken (4.7) |
-| ostatní | U jen se spouštěčem v segmentu nebo pushish celého příkazu (`je_pushish`: git/hub + push, nebo gh), jinak N |
+| ostatní | U jen se spouštěčem v segmentu nebo pushish celého příkazu, jinak N |
 
 ### 4.5 git (`Analyza.git`, `git_config`, `git_exec_volby`)
 
@@ -246,6 +255,11 @@ Pořadí kroků:
 | `config`: `-e` → U; čtení (`--get*`, `-l`, bez klíče) → N; klíč `hookspath`/`alias.*` → H; zápis klíče z `GIT_KLIC_ZAPIS_H` (core.fsmonitor/sshCommand/pager/editor/askPass/gitProxy/worktree, credential.\*, remote.\*, url.\*, branch.\*.pushRemote, push.\*, include\*, filter.\*, diff.\*.command/textconv, merge.\*.driver, gpg.\*program, sequence.editor, init.templateDir, uploadpack.\*, protocol.\*) → H; zápis jiného rizikového klíče → U | N / U / H |
 | `ext::`, `fd::`; `grep -O` (hodnota se rozebere); `--ext-diff`; `--template`; `clone/fetch/pull -c` (kontrola klíče); `merge/pull/rebase -s` mimo vestavěné strategie | U |
 | exec volby: `rebase -x/--exec` (i shluk), `difftool -x/--extcmd`, `--upload-pack`, `--receive-pack`, `--exec`, `clone -u`, `submodule foreach`, `bisect run` | U + rozbor příkazu |
+| `config` (nová syntaxe `set\|unset\|get\|list\|edit`, volby s hodnotou `--file/--type/--comment/--default/--value/--url/--blob` se přeskočí, neznámá volba → U); `git config <klíč>` bez hodnoty = čtení → N | viz řádek výše |
+| `remote add\|set-url\|rename\|remove\|rm\|set-head\|set-branches` | H |
+| `-C`/`cd` do adresáře mimo repo (`patri_k_repu`), `--git-dir`, `--work-tree` | U |
+| zástupce substituce/heredocu v argv mimo hodnotu datové volby (`-m`, `--message`, `--title`, `--body`, `--grep`, `--format`…), nekvotovaná substituce `⟦CSU⟧`; zástupce v globální volbě (`-c "$(…)"` se rozbalí a zkontroluje) | U |
+| v hlavní kopii (`git_v_hlavni_kopii`: cwd po `cd`, `-C`; linked worktree ne): `switch`, `checkout`, `reset`, `restore`, `pull`, `merge`, `rebase`, `apply`, `am`, `cherry-pick`, `revert`, `read-tree`, `bisect`, `sparse-checkout`, `checkout-index`, `stash pop\|apply\|branch` | M |
 | podpříkaz z `GIT_SAFE` (seznam v prototypu; `maintenance` vyřazen) | N |
 | jiný podpříkaz (možný alias) | U |
 
@@ -257,11 +271,14 @@ Destruktivní volby (`reset --hard`, `clean`) dál drží pravidla `deny` (vrstv
 |---|---|
 | `--version`, `-h`, `help`, `version`, `search`, `status`, bez argumentů | N |
 | čtení `GH_CTENI`: issue list/view/status, pr list/view/checks/diff/status/checkout, run list/view/watch/download, workflow list/view, repo view, release list/view, label list, cache list, ruleset list/view/check | N |
+| `pr checkout` v hlavní kopii | M |
+| vypočítaný podpříkaz (zástupce, nedoslovné znaky; u `api` jen `$`, backtick – `{owner}/{repo}`, `?per_page=` jsou v pořádku) | GX |
+| zástupce mimo datovou volbu, nekvotovaná substituce, brace/glob ve volbě | U |
 | `auth status` bez voleb, s `-a/--active`, `-h/--hostname host` | N |
 | `auth status` s jinou volbou (`-t`, `-at`, `--show-token`, `--json`) | GX |
 | `api`: krátká volba obsahující `X`, `f` nebo `F` (i shluk `-iXDELETE`, `-X=…`), `--method`, `--field`, `--raw-field`, `--input`, `method-override` v hlavičce | GX |
 | `api` jinak | GA |
-| W1 (`pr\|issue` × `create\|edit\|comment\|close`) **kanonicky**: celý příkaz je jeden `gh` W1, po náhradě literálního heredocu bez backticku, `$`, `\`, nového řádku, `<(`, `>(`, `<<` a bez operátorů; bez zakázané volby; tělo z povoleného místa | W1 |
+| W1 (`pr\|issue` × `create\|edit\|comment\|close`) **kanonicky**: celý příkaz je jeden `gh` W1, po náhradě literálního heredocu bez backticku, `$`, `\`, nového řádku, `<(`, `>(`, `<<` a bez operátorů; bez zakázané volby; bez shluků krátkých voleb a vložených hodnot (`-F/cesta`, `-dF`), bez `{}*?[]`, bez `--recover`/`--template`/`-T`; zástupce heredocu jen jako hodnota `--title`/`--body`; tělo z povoleného místa | W1 |
 | W1 se zakázanou volbou: `-R`/`--repo` (i ve shluku), `pr close -d/--delete-branch`, `comment --delete-last` | GX |
 | W1 s `-F`/`--body-file` mimo povolená místa: povoleno `-`, MAIN (vč. worktree pod ní), `/tmp`, `/private/tmp`, `/var/folders`, `/private/var/folders`, `$TMPDIR`; vždy zakázáno `ZAKAZANE_TELO_RE` (docs/zdroje, .p12, .pfx, .jks, .keystore, password, local.properties, .env, .ssh, .pem, .key, .claude, .config, .aws, .gnupg, id_\*) | GX |
 | W1 nekanonicky (cesta k `gh`, obal, roura, `&&`, `$HOME` v těle, `GH_REPO=` před příkazem) | K2 |
@@ -274,8 +291,9 @@ Důvod u W1 uvádí soubor s tělem (autor ho vidí v promptu).
 | Situace | Třída |
 |---|---|
 | cesta s `$` nebo zástupcem; relativní cesta bez známého `cwd` | U |
-| `realpath` v `/net`, `/Volumes`, `~/Documents`, `Desktop`, `Downloads`, `Library`, `Pictures`, `Movies`, `Music` (dialog TCC, síť) | U |
-| `open(O_RDONLY\|O_NONBLOCK\|O_NOCTTY)` + `fstat` na fd: neexistuje, nejde otevřít, není regulární, > 256 KiB | U |
+| cesta (nejdřív bez `realpath`, pak s ním) v `/net`, `/Volumes`, `~/Documents`, `Desktop`, `Downloads`, `Library`, `Pictures`, `Movies`, `Music` (dialog TCC, síť) | U |
+| soubor zatím neexistuje, segment bez spouštěče, příkaz není pushish, žádný dřívější segment nezapisoval (kromě `python -m venv`) a nebylo `cd` (`python3 -m venv .venv && .venv/bin/pip install -r …`) | N |
+| `open(O_RDONLY\|O_NONBLOCK\|O_NOCTTY)` + `fstat` na fd: neexistuje (jinak), nejde otevřít, není regulární, > 256 KiB | U |
 | po řádcích celého obsahu (i binárky): předfiltr, pak řádek > 4096 znaků nebo `SKEN_RE` (`git`…push/send-pack/http-push, `gh`…pr/api/repo/release/secret/variable/workflow/auth/issue/gist/alias, hookspath, disableallhooks, --no-verify) | U |
 | binárka (NUL) a spouštěč v segmentu nebo pushish | U |
 | příkaz je pushish (zápis a spuštění v jednom příkazu) | U |
@@ -285,7 +303,7 @@ Importy, volané podskripty a Gradle úlohy se neskenují. Runner proto neobsahu
 
 ### 4.8 Monitor a PowerShell
 
-`Monitor` s polem `command` se rozebírá stejně jako `Bash`. Bez `command` (zdroj `ws` apod.) → N. `PowerShell`: syntaxi nerozebíráme; se spouštěčem (4.2) → U, jinak N.
+`Monitor` s polem `command` se rozebírá stejně jako `Bash`. Bez `command` (zdroj `ws` apod.) → N. `PowerShell`: syntaxi nerozebíráme, vždy U (ask v řídicí session, jinde deny; na macOS se nástroj nepoužívá).
 
 ---
 
@@ -362,7 +380,7 @@ Pravidla v `.claude/settings.json` zůstávají (vrstva 1). U C' totéž v manag
 
 ## 7. Testy prototypu
 
-**Spuštění:** `tools/claude/hooks/test-bash-guard.sh [-v]` (exec `/usr/bin/python3 -I -S test-bash-guard.py`; bez Gradle, `jq` a sítě). **Výsledek 13. 12. 2026 (po review kódu): 329/329, 0 porušení invariantu, ~60 ms/volání (max ~100 ms)** (`/usr/bin/python3` 3.9.6).
+**Spuštění:** `tools/claude/hooks/test-bash-guard.sh [-v]` (exec `/usr/bin/python3 -I -S test-bash-guard.py`; bez Gradle, `jq` a sítě). **Výsledek 13. 12. 2026 (po review kódu, cíleném ověření a review oponenta): 394/394, 0 porušení invariantu, ~70 ms/volání (max ~110 ms)** (`/usr/bin/python3` 3.9.6). Runner hlídá unikátní id, rozlišuje očekávaný exit 2 (neplatný vstup) od pádu hooku (stderr) a timeout; `{TMP}` = neexistující adresář v temp, `{DLOUHY}` = příkaz > 64 KiB.
 
 **Runner (`test-bash-guard.py`):**
 
@@ -389,6 +407,7 @@ Pravidla v `.claude/settings.json` zůstávají (vrstva 1). U C' totéž v manag
 | O | jiný projekt | J | neplatný JSON |
 | V | linked worktree mimo MAIN | NC | `tool_input` bez `command` |
 | X | hook spuštěný z adresáře bez `.git/` (chybná konfigurace) | T | jiný nástroj (`Read`) |
+| SD | subagent v `dontAsk` | | |
 
 **Skupiny případů (`bash-guard-cases.tsv`):**
 
@@ -406,8 +425,11 @@ Pravidla v `.claude/settings.json` zůstávají (vrstva 1). U C' totéž v manag
 | b | 75 | nálezy bezpecaka: Monitor, PowerShell, zsh `&\|`/`&!`, here-string, `>(sh)`, glob a brace v argv0, `=git`, `.venv/bin/python -c`, `python3.12`, `pypy3`, `$'\x67h'`, `${:-g}h`, vložený příkaz mezi heredocy (b24, b25), `gh` shluky, `GH_REPO`, `--body-file` z `docs/zdroje` a `~/.ssh`, git exec volby, rizikové klíče, `GIT_CONFIG_*`, `CLAUDE_CONFIG_DIR`, volby `claude`, HEAD ≠ main, zápis do hooků MAIN, `cd` + relativní cesta, ReDoS (b63, b64), soubor s NUL, CASE, NOPROJ, `bash -n` |
 
 | m | 11 | O12: změna větve/stromu hlavní kopie (ask v R, deny v S a při `-C`/`cd` do MAIN z worktree, bez rozhodnutí ve vlastním worktree) |
-| f | 17 | F1/F2 (plná cesta k zapisovači, relativní cesta do MAIN z worktree) a hlídače falešných zamítnutí po opravách review kódu (`> /tmp/…`, `tar`, `sort`, `gh pr view --json`, commit heredocem, zápis do `~/.claude/jobs`) |
-| x | 52 | review kódu (bezpecak): sloučené operátory (`;<`, `\|&>`, `\n>`), `$'…'` v argumentu, `trap`, `hash`, `zip -TT`, `tar --use-compress-program`, `rg --pre`, `sort --compress-program`, `!git` + `ed`/`vim`, zsh `${(e)…}`/`${~…}`/`print -P`, `env -iS`/`-P`, `path=`, `readonly`/`printf -v`, `git config set/--type/--file`, přesměrování do `~/.claude/settings.json`, `.git/config`, hooků MAIN (i `//`, `cd`), `git log --output`, zástupce heredocu a nekvotované `$( )` v argumentech gitu/gh, `-F/cesta`, brace/glob v gh, brace range v názvu příkazu, `case` v `$( )`, `python3 -Ic`, `git -C` / `--git-dir` mimo repo |
+| f | 7 | F1/F2: plná cesta k zapisovači, relativní cesta do MAIN z worktree |
+| y, s07 | 25 | cílené ověření (bezpecak): heredoc za zavřenými uvozovkami, zsh `>!`, kopie do adresáře nad chráněnou cestou, `tar -C`, `ln -s` + zápis, `~/.claude.json`, `~/.ssh/config`, `/opt/homebrew/bin`, zkrácené volby tar/sort, `gh pr checkout`, `read-tree`, `bisect`, `sparse-checkout`, `trap --`, `read 'PATH?'`, `getopts`, `case` v `<( )`, `git remote set-url`, extrakce tar v MAIN |
+| z | 21 | hlídače falešných zamítnutí: `> /tmp/…`, `tar`, `sort`, `gh pr view --json`, commit heredocem (i se slovem „case“), zápis do `~/.claude/jobs`, `grep 'foo$'`, `rg '^\s*$'`, kopie chráněného souboru ven, `git diff … > /tmp`, `head ~/.zshrc > /tmp`, `echo "5$"`, `tar -C build` |
+| v | 29 | review oponenta: Python `print/open`, `python - <<'PY'`, stash push/commit se slovem push + Gradle, `gh pr checks` + Gradle, venv + pip, `GIT_EDITOR=true`, `core.editor=true`, `gh api {owner}/{repo}`, titulek PR s `'` a `#`, `time -p`, `bash -euo pipefail`, `python3 -E/-Xdev/-W`, `stash branch`, doslovné `⟦HD0⟧`, `git config <klíč>`, GA v neinteraktivním subagentovi (kontext SD), `open *.xcodeproj`, `GIT_PAGER=cat`, > 64 KiB, hloubka vnoření, `gh workflow run` v kódu |
+| x | 53 | review kódu (bezpecak): sloučené operátory (`;<`, `\|&>`, `\n>`), `$'…'` v argumentu, `trap`, `hash`, `zip -TT`, `tar --use-compress-program`, `rg --pre`, `sort --compress-program`, `!git` + `ed`/`vim`, zsh `${(e)…}`/`${~…}`/`print -P`, `env -iS`/`-P`, `path=`, `readonly`/`printf -v`, `git config set/--type/--file`, přesměrování do `~/.claude/settings.json`, `.git/config`, hooků MAIN (i `//`, `cd`), `git log --output`, zástupce heredocu a nekvotované `$( )` v argumentech gitu/gh, `-F/cesta`, brace/glob v gh, brace range v názvu příkazu, `case` v `$( )`, `python3 -Ic`, `git -C` / `--git-dir` mimo repo |
 
 Nové případy patří do `.tsv`, ne do runneru. Spouštění v CI je samostatný úkol (O15). Do v2 runneru: invariant i nad mutacemi případů (`{x..x}`, `$'…'`, `;<`, `\n>`) – doporučení review kódu.
 
@@ -449,7 +471,7 @@ Nové případy patří do `.tsv`, ne do runneru. Spouštění v CI je samostatn
 Původní znění otázek (pro dohledání):
 
 **O0 – Jakým přístupem má hook detekovat push a zápisy na GitHub?**
-- A: Plná varianta podle prototypu (~1450 ř. vč. tabulek, 248 testů, rekurzivní rozbor). Už hotová a zelená, málo falešných zamítnutí; údržba jen přes testy. (Recommended)
+- A: Plná varianta podle prototypu (~2000 ř. vč. tabulek a komentářů, 248 testů, rekurzivní rozbor). Už hotová a zelená, málo falešných zamítnutí; údržba jen přes testy. (Recommended)
 - B: „A-light“ podle oponenta (~200 ř.): kanonický push a PR, jinak vše se spouštěcím slovem a nejasné = deny, bez rekurze. Menší kód, víc zamítnutí běžných příkazů, nutný přepis.
 
 **O1 – Kde má být konfigurace hooku a odkud se má spouštět skript?**
@@ -556,6 +578,23 @@ Původní znění otázek (pro dohledání):
 | S-6 | git v cizím repu (`-C /tmp/evil`, `--git-dir`, `cd` mimo repo) | → U |
 | N-1–N-4 | `python3 -Ic`, PowerShell, `\s` v P1, `.claude/worktrees` v zakázaných cestách těla | shluky voleb interpretů; PowerShell vždy U; okraje P1 jen `[ \t\n]`; výjimka pro worktree |
 | N-5, N-6 | relativní `git -C ../eet push` z jiného projektu; `git am -n` | zbytkové riziko (pre-push, ruleset); poznámka |
+
+**Cílené ověření (`bezpecak`) a review diffu (`oponent`), 13. 12. 2026:** K-1–K-4 potvrzeny jako zavřené; nedotažené varianty a falešná zamítnutí opraveny a pokryty testy y01–y23, s07, z11–z21, v01–v29:
+
+| Zdroj | Nález | Oprava |
+|---|---|---|
+| bez. A | heredoc za zavřenými uvozovkami (`"x"$(cat …)""`) se rozdělí na argumenty (`-n`, `--repo`) | stav uvozovek textu před heredocem (`stav_pred_heredocem`) |
+| bez. B | zsh `>!`; kopie do adresáře nad chráněnou cestou; `ln -s` + zápis; chybějící kořeny (`~/.claude.json`, `~/.ssh`, pluginy/agenti, PATH) | cíle zápisu (`cile_zapisu`, `chraneny_cil`), rozšířené `chranene_koreny` |
+| bez. C | zkrácené dlouhé volby `--use-c=…`, `--compress-prog=…` | `rizikova_volba` (prefix ≥ 5 znaků) + rychlá cesta |
+| bez. D | třída M: `gh pr checkout`, `read-tree`, `bisect`, `sparse-checkout`, `checkout-index`, `stash branch` | doplněno |
+| bez. E, F, I | falešná U: `grep 'foo$'`, `echo "5$"`, commit se slovem „case“; `case` v `<( )` | stavový průchod `surove_konstrukce` nad textem po náhradě heredoců |
+| bez. G, op. V5 | falešná S při čtení chráněných cest (`cp hook /tmp`, `git diff … > /tmp`) | kontrola jen cílů zápisu; důvody S/H nesou detail |
+| bez. H, J, K | `trap --`, `read 'PATH?…'`, `getopts`; `git remote set-url/add`; irb, mail… | opraveno; `git remote` zápis → H |
+| op. V1 | falešná zamítnutí: `print`/`open` v Python kódu, pushish z textu zprávy, venv + pip, `GIT_EDITOR=true`, `gh api {owner}`, titulek PR s `'`/`#` | `KOD_SPOUSTEC_RE`, `je_pushish` bez datových hodnot, pravidlo neexistujícího souboru, `neskodna_promenna`, kontrola cesty `api`, `stav_pred_heredocem` |
+| op. V2 | `time -p git push`, `bash -euo pipefail -c '…push'` → ask místo deny | `time` = obal, `rozbor_voleb_shellu` |
+| op. V3 | `python3 -E skript` obešel sken (regex `[ceE]`) | `INTERPRET_VOLBY` – gramatika voleb podle rodiny |
+| op. D1, D3–D8 | exit 2 při doslovném `⟦HD0⟧`; `bezpecne_jmeno` bez `_`; `git config <klíč>` čtení → H; GA v neinteraktivním subagentovi → ask; lstat v TCC; RecursionError; `open *.xcodeproj` | opraveno |
+| op. testy | duplicitní id, závislost na `/tmp`, exit 2 bez rozlišení pádu, timeout | runner (kap. 7) |
 
 **Mimo rozsah (v2+):** matcher `mcp__.*` → deny; Edit/Write na `~/.claude/settings*.json` a `MAIN/.git/config`; volitelný audit log (třída, čas, hash session, bez příkazu) pro měření podílu U; fine-grained token (O11); pre-push (O14).
 
