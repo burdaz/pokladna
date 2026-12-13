@@ -6,6 +6,7 @@ import java.nio.file.attribute.PosixFilePermissions
 
 internal actual fun testovaciPlatforma(): TestPlatforma = object : TestPlatforma {
     override val nazev = "JVM"
+    override val mereni = System.getenv("POKLADNA_MERENI") == "1"
     override fun novyAdresar(): String = Files.createTempDirectory("core-test-").toFile().absolutePath
     override fun tovarna(adresar: String): DriverFactory = JvmDriverFactory(File(adresar))
     override fun uloziste(adresar: String, upravy: (UpravySouboruDb) -> UpravySouboruDb) =

@@ -12,6 +12,9 @@ internal interface TestPlatforma {
      * (locale, framework ji založí při otevření zapisovatelného spojení). Jinde prázdné.
      */
     val frameworkoveTabulky: Set<String> get() = emptySet()
+
+    /** Opt-in měření (`MereniKontrolyTest`): JVM/iOS proměnná `POKLADNA_MERENI=1`, Android argument `mereni=1`. */
+    val mereni: Boolean
     fun novyAdresar(): String
     fun tovarna(adresar: String): DriverFactory
 

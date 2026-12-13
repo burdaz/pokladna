@@ -6,6 +6,7 @@ import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.readBytes
+import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
 import platform.Foundation.NSData
 import platform.Foundation.NSFileManager
@@ -19,6 +20,8 @@ internal actual fun testovaciPlatforma(): TestPlatforma = object : TestPlatforma
     private val fm = NSFileManager.defaultManager
 
     override val nazev = "iOS"
+
+    override val mereni = platform.posix.getenv("POKLADNA_MERENI")?.toKString() == "1"
 
     override fun novyAdresar(): String {
         val cesta = NSTemporaryDirectory().trimEnd('/') + "/core-test-" + Uuid.random()

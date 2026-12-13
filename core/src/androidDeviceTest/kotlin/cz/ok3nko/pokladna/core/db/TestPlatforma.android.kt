@@ -16,6 +16,7 @@ internal actual fun testovaciPlatforma(): TestPlatforma = object : TestPlatforma
 
     override val frameworkoveTabulky = setOf("android_metadata")
 
+    override val mereni = InstrumentationRegistry.getArguments().getString("mereni") == "1"
     override fun novyAdresar(): String {
         val dir = File(context.noBackupFilesDir, "core-test-" + UUID.randomUUID())
         check(dir.mkdirs())

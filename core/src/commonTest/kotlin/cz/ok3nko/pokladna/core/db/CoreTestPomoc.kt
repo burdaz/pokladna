@@ -9,12 +9,13 @@ import cz.ok3nko.pokladna.core.Zalozeni
 import cz.ok3nko.pokladna.core.platform.FakeHodiny
 import cz.ok3nko.pokladna.core.platform.FakeTrezor
 import kotlinx.coroutines.test.TestResult
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlin.test.assertIs
 import kotlin.time.Duration.Companion.seconds
 
 /** Test nad čerstvým adresářem s registrem: po testu se zavřou všechny instance (R10). */
-internal fun sCore(blok: suspend (String) -> Unit): TestResult = runTest(timeout = 60.seconds) {
+internal fun sCore(blok: suspend TestScope.(String) -> Unit): TestResult = runTest(timeout = 60.seconds) {
     val adresar = platforma.novyAdresar()
     try {
         blok(adresar)
