@@ -111,6 +111,7 @@ První verze. Obsahovala rozhraní s 3c (`posliSoap`, klient vlastní `eet`) a s
 - **Oprava `EetSigner.eicFromSubject`:** čte `CZ[0-9]{8,10}` jako celé tokeny (dříve se bralo 11 číslic a zkracovalo na 10). Dořešit v PR 4 (kap. 8).
 - **Pojistka `ensureActive` v `catch`** (O-5) je ekvivalentní mutant – nelze ji testem dokázat.
 - **Nový `tools/eet-verify/verify_envelope.py`:** nezávislé ověření struktury, vazeb referencí, algoritmů, digestu a podpisu obálky vytvořené testem (`docs/11`).
+- **Po merge main (#19 Kermit), 13. 12.:** `core/log` potřebuje coroutines, které dřív dostával jen tranzitivně přes `api` Ktoru z `eet` → `core` deklaruje `kotlinx-coroutines-core` výslovně (bez nové závislosti v grafu). `RedakceTest` v `core` skládal obálku přes `EetXml` (teď internal) → nová úzká funkce `FsVzor.obalka()` (jen hotové vzory FS, nic nepodepisuje).
 
 ---
 
