@@ -65,7 +65,7 @@ class KaskadyTest {
         assertEquals(0L, t.pocet("trzba", "id = ${a.trzba}"))
         assertEquals(predB, snimekB())
         assertEquals(listOf(2L, 3L, 2L), t.potomku(b.trzba))
-        assertEquals(emptyList(), t.d.radky("PRAGMA foreign_key_check", 4))
+        assertEquals(emptyList(), t.d.pragma("PRAGMA foreign_key_check", 4))
     }
 
     @Test
@@ -79,7 +79,7 @@ class KaskadyTest {
         t.sql("DELETE FROM trzba WHERE id IN ($prodej, $storno)")
         assertEquals(0L, t.pocet("trzba"))
         assertEquals(0L, t.pocet("polozka"))
-        assertEquals(emptyList(), t.d.radky("PRAGMA foreign_key_check", 4))
+        assertEquals(emptyList(), t.d.pragma("PRAGMA foreign_key_check", 4))
     }
 
     /** N11/O8: storno z roku 2027 k prodeji z 2026 zablokuje smazání samotného roku 2026 (FK NO ACTION). */
