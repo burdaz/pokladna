@@ -149,10 +149,10 @@ internal fun jeKorupce(t: Throwable): Boolean = retezec(t).any {
  * - `CANTOPEN` u existujícího souboru (volající existenci ověřil) jen se známým `errno`, které není
  *   vyčerpání prostředků ani oprávnění (`EMFILE`, `ENFILE`, `EPERM`, `EACCES` …) – `errno` zná jen iOS
  *   (`sqlite3_system_errno`). Ověřený případ: iOS, DB v režimu WAL bez souboru `-wal` → spojení jen pro
- *   čtení `-wal` nezaloží, `CANTOPEN` s `errno` `ENOENT` (iOS simulátor; JVM a Android API 35 `-wal` i `-shm` založí).
+ *   čtení `-wal` nezaloží, `CANTOPEN` s `errno` `ENOENT` (iOS simulátor; JVM a Android API 31 i 35 `-wal` i `-shm` založí).
  * Prosté `READONLY`, `READONLY_RECOVERY`, `READONLY_CANTLOCK` a `CANTOPEN` bez `errno` jsou přechodné
  * (mapování kap. 4, příznak zůstane). WAL bez `-shm` trvalou chybou není: spojení jen pro čtení `-shm`
- * založí (ověřeno JVM, iOS simulátor, Android API 35). Na iOS bez dostupných chráněných dat ([Q9 A])
+ * založí (ověřeno JVM, iOS simulátor, Android API 31 a 35). Na iOS bez dostupných chráněných dat ([Q9 A])
  * nikdy trvalá – rozhodne mapování (`NedostupnaDoOdemceni`).
  */
 internal fun jeTrvalaChybaCteni(t: Throwable, jeIos: Boolean, chranenaDataDostupna: () -> Boolean?): Boolean {

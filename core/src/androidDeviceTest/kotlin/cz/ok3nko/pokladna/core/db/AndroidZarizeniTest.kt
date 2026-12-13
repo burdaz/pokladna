@@ -4,6 +4,7 @@ import cz.ok3nko.pokladna.core.model.TypUdalosti
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /** Testy jen na zařízení (docs/22 kap. 11: `AndroidLocaleTest`, drift pragmat `ZapisovaTransakceTest`). */
@@ -52,4 +53,58 @@ class AndroidZarizeniTest {
             assertEquals(1L, d.dotazLong("SELECT count(*) FROM udalost"))
         }
     }
+
+    /**
+     * Kontrolor: skutečný drift `foreign_keys=OFF` a `recursive_triggers=OFF` přes
+     * `execPerConnectionSQL` → zápisová transakce ho zachytí, pragmy obnoví a blok proběhne právě jednou.
+     */
+    @Test
+    fun driftFkARecursiveTriggers() {
+        for ((pragma, ocekavano, skutecne) in listOf(
+            Triple("foreign_keys", "1", "0"),
+            Triple("recursive_triggers", "1", "0"),
+        )) {
+            vAdresari { adresar ->
+                val f = platforma.tovarna(adresar)
+                otevriDb(f, parametry()).pouzij { d ->
+                    (d as AndroidDriverSHelperem).helper.writableDatabase.execPerConnectionSQL("PRAGMA $pragma=OFF", null)
+                    assertEquals(listOf(NeshodaPragmy(pragma, ocekavano, skutecne)), PragmyDb.over(d), pragma)
+                    var obnoveno = 0
+                    var bloku = 0
+                    val z = ZapisDb(d, pokladnaDb(d), {
+                        obnoveno++
+                        f.obnovPragmy(it)
+                    }, brana(adresar))
+                    z.zapisovaTransakce {
+                        bloku++
+                        udalostQueries.zapsat(1, TypUdalosti.MIGRACE, null)
+                    }
+                    assertEquals(1, obnoveno, pragma)
+                    assertEquals(1, bloku, pragma)
+                    assertEquals(emptyList(), PragmyDb.over(d), pragma)
+                    assertEquals(1L, d.dotazLong("SELECT count(*) FROM udalost"), pragma)
+                }
+            }
+        }
+    }
+
+    /** Drift, který obnova neopraví → `NeshodaPragmatZapisException`, blok neproběhne, nic se nezapíše. */
+    @Test
+    fun driftBezObnovyNicNezapise() = vAdresari { adresar ->
+        otevriDb(platforma.tovarna(adresar), parametry()).pouzij { d ->
+            (d as AndroidDriverSHelperem).helper.writableDatabase.execPerConnectionSQL("PRAGMA foreign_keys=OFF", null)
+            var bloku = 0
+            val z = ZapisDb(d, pokladnaDb(d), { /* obnova selže potichu */ }, brana(adresar))
+            assertFailsWith<NeshodaPragmatZapisException> {
+                z.zapisovaTransakce {
+                    bloku++
+                    udalostQueries.zapsat(1, TypUdalosti.MIGRACE, null)
+                }
+            }
+            assertEquals(0, bloku)
+            assertEquals(0L, d.dotazLong("SELECT count(*) FROM udalost"))
+        }
+    }
+
+    private fun brana(adresar: String) = BranaDb(Odkladani(platforma.uloziste(adresar).upravy, parametry().soubor, { 0 }))
 }

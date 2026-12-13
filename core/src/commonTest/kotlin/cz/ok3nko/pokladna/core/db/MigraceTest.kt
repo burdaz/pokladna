@@ -2,8 +2,10 @@ package cz.ok3nko.pokladna.core.db
 
 import app.cash.sqldelight.db.SqlDriver
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.eet.crypto.Sha256
 import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
+import cz.ok3nko.pokladna.core.model.StavPokusu
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -41,6 +43,51 @@ class MigraceTest {
             assertEquals(1, cdb.otiskObsahu().split("trzba=1/1").size - 1)
         }
         assertTrue(pred.isNotEmpty())
+    }
+
+    /**
+     * Kontrolor (docs/16 kap. 8): obsah tabulek evidence (vč. `data_xml`) má po migraci stejný SHA-256 jako
+     * před ní; jediná změna je nový řádek `udalost(MIGRACE)`.
+     */
+    @Test
+    fun migraceNemeniEvidenci() = sCore { adresar ->
+        var pred = ""
+        pripravDb(adresar) { t ->
+            t.certifikat()
+            val id = t.trzba()
+            t.polozka(id)
+            t.potvrd(id)
+            val id2 = t.trzba()
+            t.polozka(id2)
+            val pokus = t.pokus(id2)
+            t.varovani(pokus)
+            // ukončený pokus: PROBIHA by krok 8 (obnova po pádu) legitimně změnil
+            t.ukonci(pokus, StavPokusu.NEDORUCENO, t.vychoziDuvod(StavPokusu.NEDORUCENO))
+            t.rezervace()
+            t.udalost(TypUdalosti.RESTART_RADY)
+            pred = otiskEvidence(t)
+        }
+        val c = Otevirac(adresar).ok(haky = v2)
+        val t = TestDb(c.driver, EetEnvironment.PLAYGROUND)
+        assertEquals(pred, otiskEvidence(t))
+        assertEquals(1L, t.pocet("udalost", "typ = 'MIGRACE'"))
+        assertTrue(t.tabulka("trzba").contains("v4:Data"), "data_xml chybí v otisku")
+    }
+
+    private fun otiskEvidence(t: TestDb): String {
+        val obsah = EVIDENCE.map { "$it:" + t.tabulka(it) } + ("udalost:" + t.radek("udalost", "typ <> 'MIGRACE'"))
+        check(obsah.none { it.endsWith(":") }) { "prázdná tabulka evidence v otisku: $obsah" }
+        return Sha256.digest(obsah.joinToString("\n#\n").encodeToByteArray()).joinToString("") {
+            (it.toInt() and 0xFF).toString(16).padStart(2, '0')
+        }
+    }
+
+    private companion object {
+        /** Tabulky evidence (docs/16 kap. 8) kromě `udalost` (ta dostane řádek MIGRACE). */
+        val EVIDENCE = listOf(
+            "ciselna_rada", "cislo_dokladu", "rezervace_qr", "trzba", "polozka", "pokus_odeslani", "varovani",
+            "certifikat", "db_info",
+        )
     }
 
     /** Selhání migrace → rollback, `user_version = 1`, snímek zůstal, `MigraceSelhala`. */
