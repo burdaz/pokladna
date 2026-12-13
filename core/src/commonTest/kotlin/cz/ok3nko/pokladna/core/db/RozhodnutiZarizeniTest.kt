@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.core.db
 
+import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.DuvodRozhodnuti
 import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.PotvrzeniZarizeni
@@ -122,8 +123,11 @@ class RozhodnutiZarizeniTest {
         val o = Otevirac(adresar)
         val c = o.prod()
         val r = c.rozhodnutiZarizeni.value!!
-        if (!r.puvodniTelefonPovolen) return@sCore
         o.trezor.zapisUspeje = false
+        if (!r.puvodniTelefonPovolen) { // iOS: volba se nenabízí → Chyba, nic se nezapíše
+            iosOdmitne(o, c, r)
+            return@sCore
+        }
         assertEquals(PotvrzeniZarizeni.Potvrzeno(false), c.potvrdPuvodniTelefon(r))
         assertNull(c.rozhodnutiZarizeni.value)
         assertEquals(StavZnacky.CEKA_BLOKUJE, c.krok7.znacka)
@@ -140,16 +144,39 @@ class RozhodnutiZarizeniTest {
         val o = Otevirac(adresar)
         val c = o.prod()
         val r = c.rozhodnutiZarizeni.value!!
-        if (!r.puvodniTelefonPovolen) return@sCore
+        if (!r.puvodniTelefonPovolen) {
+            iosOdmitne(o, c, r)
+            return@sCore
+        }
         // [K2 A]: alias se s nevyřešeným klonem nezjišťuje → změna aliasu výsledek nemění; značka ano
         o.trezor.znacka = Trezor.Nalezeno("cizi")
         assertEquals(PotvrzeniZarizeni.Neaktualni, c.potvrdPuvodniTelefon(r))
         assertSame(r, c.rozhodnutiZarizeni.value)
         assertEquals(0, o.trezor.zapisyZnacky)
         assertTrue(c.udalosti().none { it.startsWith("ROZHODNUTI_ZARIZENI") })
-        // vstupy zase odpovídají → potvrzení projde
+        // změna aktivního certifikátu **mezi** čtením trezoru a transakcí (op 7, tester 4) → Neaktualni
         o.trezor.znacka = Trezor.Chybi
+        o.trezor.priCteniZnacky = {
+            o.trezor.priCteniZnacky = null
+            val t = TestDb(c.driver, PROD)
+            t.sql("UPDATE certifikat SET aktivni = 0")
+            t.certifikat("eet-prod-00000000000000aa", aktivni = true)
+        }
+        assertEquals(PotvrzeniZarizeni.Neaktualni, c.potvrdPuvodniTelefon(r))
+        assertSame(r, c.rozhodnutiZarizeni.value)
+        assertTrue(c.udalosti().none { it.startsWith("ROZHODNUTI_ZARIZENI") })
+        // vstupy zase odpovídají (certifikát se čte znovu) → potvrzení projde
         assertIs<PotvrzeniZarizeni.Potvrzeno>(c.potvrdPuvodniTelefon(r))
+    }
+
+    /** iOS: „původní telefon“ se nenabízí → `Chyba(IllegalArgumentException)`, rozhodnutí trvá, nic se nezapíše. */
+    private suspend fun iosOdmitne(o: Otevirac, c: cz.ok3nko.pokladna.core.PokladnaCore, r: cz.ok3nko.pokladna.core.RozhodnutiZarizeni) {
+        assertTrue(o.uloziste().jeIos)
+        assertEquals(PotvrzeniZarizeni.Chyba("IllegalArgumentException"), c.potvrdPuvodniTelefon(r))
+        assertSame(r, c.rozhodnutiZarizeni.value)
+        assertEquals(0, o.trezor.zapisyZnacky)
+        assertTrue(c.udalosti().none { it.startsWith("ROZHODNUTI_ZARIZENI") })
+        assertFailsWith<ZarizeniNeovereneException> { c.overZarizeniProProdej() }
     }
 
     @Test
@@ -158,9 +185,14 @@ class RozhodnutiZarizeniTest {
         val o = Otevirac(adresar)
         val c = o.prod()
         val r = c.rozhodnutiZarizeni.value!!
-        if (!r.puvodniTelefonPovolen) return@sCore
-        c.zavri()
-        assertEquals(PotvrzeniZarizeni.Zavreno, c.potvrdPuvodniTelefon(r))
+        if (r.puvodniTelefonPovolen) {
+            c.zavri()
+            assertEquals(PotvrzeniZarizeni.Zavreno, c.potvrdPuvodniTelefon(r))
+        } else {
+            iosOdmitne(o, c, r)
+            c.zavri()
+            assertEquals(PotvrzeniZarizeni.Chyba("IllegalArgumentException"), c.potvrdPuvodniTelefon(r))
+        }
         // jiná volba než ZNACKA_CHYBI (require) → Chyba
         val a2 = cesta(adresar, "nova")
         platforma.mkdir(a2)
@@ -216,7 +248,6 @@ class RozhodnutiZarizeniTest {
         val o = Otevirac(adresar)
         val c = o.prod()
         val r = c.rozhodnutiZarizeni.value!!
-        if (!r.puvodniTelefonPovolen) return@sCore
         val v = realne {
             coroutineScope {
                 listOf(
@@ -229,6 +260,10 @@ class RozhodnutiZarizeniTest {
         }
         val potvrzeni = v.take(2)
         assertTrue(potvrzeni.count { it is PotvrzeniZarizeni.Potvrzeno } <= 1, "$potvrzeni")
+        if (!r.puvodniTelefonPovolen) { // iOS: obě volání odmítnuta
+            assertEquals(List(2) { PotvrzeniZarizeni.Chyba("IllegalArgumentException") }, potvrzeni)
+            assertEquals(0, o.trezor.zapisyZnacky)
+        }
         assertTrue(v[2] is OtevreniVysledek.Ok)
         assertTrue(udalostiProdukce(adresar).count { it.startsWith("ROZHODNUTI_ZARIZENI") } <= 1)
     }
@@ -259,14 +294,22 @@ class RozhodnutiZarizeniTest {
         assertTrue(UpozorneniPriOtevreni.ZnackaNezapsana(false).trvale)
     }
 
-    /** Playground nic neblokuje (kap. 9). */
+    /** Playground nic neblokuje ani nehlásí (kap. 9, op 8): odložená DB playgroundu, selhávající zápis značky. */
     @Test
     fun playgroundNeblokuje() = sCore { adresar ->
-        odlozProdukci(adresar)
+        platforma.zapis(cesta(adresar, SouborDb(EetEnvironment.PLAYGROUND).odlozeny(1, 1).nazev), ByteArray(10))
         val o = Otevirac(adresar)
         o.trezor.zapisUspeje = false
+        o.trezor.znacka = Trezor.Nedostupny(-34018)
         val c = o.ok()
         assertNull(c.rozhodnutiZarizeni.value)
         c.overZarizeniProProdej()
+        assertTrue(c.upozorneni.value.none { it is UpozorneniPriOtevreni.ZnackaNezapsana || it is UpozorneniPriOtevreni.TrezorNedostupny })
+        c.zavri()
+        o.trezor.znacka = Trezor.Chybi // zápis selže → v PG stále bez upozornění
+        val c2 = o.ok()
+        assertEquals(StavZnacky.CEKA_NEBLOKUJE, c2.krok7.znacka)
+        assertTrue(c2.upozorneni.value.none { it is UpozorneniPriOtevreni.ZnackaNezapsana }, "${c2.upozorneni.value}")
+        c2.overZarizeniProProdej()
     }
 }

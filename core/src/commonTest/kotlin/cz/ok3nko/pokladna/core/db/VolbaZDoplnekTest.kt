@@ -114,8 +114,9 @@ class VolbaZDoplnekTest {
     }
 
     /**
-     * Celkový rozpočet 5 s ([D] kap. 5.1): rozpočet souboru = min(2 s, zbytek); po vyčerpání zbylé soubory
-     * → `Limit`. Čtení „trvá“ 1,7 s (reálný čas): 3. soubor dostane < 2 s, 4. se nečte.
+     * Celkový rozpočet ([D] kap. 5.1): rozpočet souboru = min(soubor, zbytek); po vyčerpání zbylé soubory
+     * → `Limit`. Rozpočty zkrácené na 200 ms / 500 ms (výchozí 2 s / 5 s), čtení „trvá“ 170 ms (reálný čas):
+     * 3. soubor dostane < 200 ms, 4. se nečte.
      */
     @Test
     fun celkovyRozpocet() = sCore { adresar ->
@@ -127,15 +128,19 @@ class VolbaZDoplnekTest {
             { n, i, r ->
                 rozpocty += r
                 val z = TimeSource.Monotonic.markNow()
-                while (z.elapsedNow().inWholeMilliseconds < 1_700) Unit
+                while (z.elapsedNow().inWholeMilliseconds < 170) Unit
                 puvodni(n, i, r)
             }
         }
         val c = o.prod()
+        c.rozpocetSouboruMs = 200
+        c.rozpocetCelkemMs = 500
         val v = assertIs<VolbaZVysledek.Volba>(c.nactiVolbuZ(c.rozhodnutiZarizeni.value!!))
         assertEquals(3, o.neduveryhodnych, "$rozpocty")
-        assertEquals(listOf(CteniZarizeni.ROZPOCET_SOUBORU_MS, CteniZarizeni.ROZPOCET_SOUBORU_MS), rozpocty.take(2))
-        assertTrue(rozpocty[2] in 1 until CteniZarizeni.ROZPOCET_SOUBORU_MS, "$rozpocty")
+        assertEquals(listOf(200L, 200L), rozpocty.take(2))
+        assertTrue(rozpocty[2] in 1 until 200, "$rozpocty")
+        assertEquals(CteniZarizeni.ROZPOCET_SOUBORU_MS, 2_000L)
+        assertEquals(CteniZarizeni.ROZPOCET_CELKEM_MS, 5_000L)
         assertTrue(Neuplnost.Limit(1) in v.neuplnost, "${v.neuplnost}")
         // nepřečtený je nejstarší soubor (čte se od nejnovějšího)
         assertTrue(v.neuplnost.filterIsInstance<Neuplnost.OdlozenaNecitelna>().none { it.nazev == prod.odlozeny(1, 1).nazev })

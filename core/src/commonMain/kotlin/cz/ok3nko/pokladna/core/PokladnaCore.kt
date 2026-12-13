@@ -158,7 +158,7 @@ class PokladnaCore internal constructor(
             .sortedWith(compareByDescending<NazevSouboru.Odlozeny> { it.cas }.thenByDescending { it.n })
         val zacatek = TimeSource.Monotonic.markNow()
         for ((i, n) in odl.withIndex()) {
-            val zbyva = CteniZarizeni.ROZPOCET_CELKEM_MS - zacatek.elapsedNow().inWholeMilliseconds
+            val zbyva = rozpocetCelkemMs - zacatek.elapsedNow().inWholeMilliseconds
             if (i >= CteniZarizeni.MAX_ODLOZENYCH || zbyva <= 0) {
                 neuplnost += Neuplnost.Limit(odl.size - i)
                 break
@@ -167,7 +167,7 @@ class PokladnaCore internal constructor(
                 neuplnost += Neuplnost.OdlozenaNecitelna(n.nazev, DuvodNecitelnosti.ODKLADANI_NEDOKONCENO)
                 continue
             }
-            when (val c = cteni.precti(n, prostredi, minOf(CteniZarizeni.ROZPOCET_SOUBORU_MS, zbyva))) {
+            when (val c = cteni.precti(n, prostredi, minOf(rozpocetSouboruMs, zbyva))) {
                 is CteniZ.Precteno -> {
                     nalezy += c.nalezy(rok)
                     if (c.neverohodne) {
@@ -367,8 +367,12 @@ class PokladnaCore internal constructor(
         ).value
     }
 
+    /** Rozpočty čtení odložených DB ve volbě Z (docs/24 kap. 5.1); testy je zkracují (bez čekání v sekundách). */
+    internal var rozpocetSouboruMs: Long = CteniZarizeni.ROZPOCET_SOUBORU_MS
+    internal var rozpocetCelkemMs: Long = CteniZarizeni.ROZPOCET_CELKEM_MS
+
     private val log = logger?.withTag(Tagy.DB)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + obsluhaVyjimek(log))
+    private val scope =CoroutineScope(SupervisorJob() + Dispatchers.IO + obsluhaVyjimek(log))
     private var kontrola: Job? = null
     private var zavreno = false
 

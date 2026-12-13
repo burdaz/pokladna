@@ -98,4 +98,64 @@ class VolbaZSoubehTest {
         assertEquals(0, prekryv.load())
         assertFalse(cteniBezi.load())
     }
+
+    /**
+     * `nactiVolbuZ` × souběžné **odložení** aktuální DB (s `-wal`; op 7, tester 4): rozběhnuté odložení
+     * (příznak `ODKLADANI`) dokončí až další `otevri`, které čeká na zámek; přesun souborů se s čtením nepřekryje
+     * a příznak doběhne (smaže se).
+     */
+    @Test
+    fun soubehSOdlozenim() = sCore { adresar ->
+        platforma.zapis(cesta(adresar, prod.odlozeny(5, 1).nazev), deterministickeBajty(4096, 1))
+        val cteniBezi = AtomicBoolean(false)
+        val prekryv = AtomicInt(0)
+        val presunu = AtomicInt(0)
+        val o = Otevirac(adresar)
+        o.upravy = { d ->
+            object : UpravySouboruDb by d {
+                override fun presun(z: NazevSouboru, na: NazevSouboru): Boolean {
+                    if (cteniBezi.load()) prekryv.addAndFetch(1)
+                    return d.presun(z, na).also { if (it) presunu.addAndFetch(1) }
+                }
+            }
+        }
+        o.neduveryhodne = { puvodni ->
+            { n, i, r ->
+                cteniBezi.store(true)
+                try {
+                    val konec = kotlin.time.TimeSource.Monotonic.markNow()
+                    while (konec.elapsedNow().inWholeMilliseconds < 300) Unit
+                    puvodni(n, i, r)
+                } finally {
+                    cteniBezi.store(false)
+                }
+            }
+        }
+        val c = o.prod()
+        c.zapis.zapis { udalostQueries.zapsat(1, cz.ok3nko.pokladna.core.model.TypUdalosti.MIGRACE, null) } // rámec ve WAL
+        val r = c.rozhodnutiZarizeni.value!!
+        val cil = prod.odlozeny(7, 1)
+        val vysledek = realne {
+            coroutineScope {
+                val volba = async { c.nactiVolbuZ(r) }
+                while (!cteniBezi.load()) delay(1)
+                // rozběhnuté odložení jiným během: příznak ODKLADANI s cílem T(7)
+                platforma.zapis(
+                    cesta(adresar, prod.priznak.nazev),
+                    Priznak(StavPriznaku.ODKLADANI, 7, 1, DuvodPoskozeni.KONTROLA, 7).bajty(),
+                )
+                // poškození za běhu: instance se zavře ve scope registru (čeká na zámek), otevri odložení dokončí
+                c.brana.hlasPoskozeni(DuvodPoskozeni.KONTROLA)
+                val otevreni = async { o.otevri(PROD) }
+                assertIs<VolbaZVysledek.Volba>(volba.await())
+                otevreni.await()
+            }
+        }
+        assertEquals(OtevreniVysledek.Poskozena(cil.nazev, true), vysledek)
+        assertEquals(0, prekryv.load(), "přesun souborů během čtení odložené DB")
+        assertTrue(presunu.load() >= 1)
+        assertFalse(platforma.existuje(cesta(adresar, prod.priznak.nazev)), "příznak doběhl")
+        assertTrue(platforma.existuje(cesta(adresar, cil.nazev)))
+        assertFalse(platforma.existuje(cesta(adresar, prod.nazev)))
+    }
 }

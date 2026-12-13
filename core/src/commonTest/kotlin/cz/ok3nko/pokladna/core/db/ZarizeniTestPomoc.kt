@@ -82,18 +82,22 @@ internal class InvariantKroku7 {
 
     fun haky() = HakyOtevreni(
         predKrokem7 = { d ->
-            pred = obsah(d)
             maxPred = d.dotazLong("SELECT coalesce(max(id), 0) FROM udalost")!!
+            pred = obsah(d) + "\nudalost≤max:" + starsiUdalosti(d)
         },
         poKroku7 = { d ->
-            po = obsah(d)
+            po = obsah(d) + "\nudalost≤max:" + starsiUdalosti(d)
             nove = d.radky("SELECT typ, detail FROM udalost WHERE id > $maxPred ORDER BY id", 2)
         },
     )
 
+    /** Otisk starších řádků `udalost` (id ≤ max před krokem 7): nesmí se změnit (op 7). */
+    private fun starsiUdalosti(d: SqlDriver): String =
+        sha(d.radky("SELECT id, cas, typ, detail FROM udalost WHERE id <= $maxPred ORDER BY id", 4).joinToString("\n").encodeToByteArray())
+
     fun over(trezor: FakeTrezor) {
         assertTrue(pred != null && po != null, "háky kroku 7 neproběhly")
-        assertEquals(pred, po, "krok 7 změnil data mimo udalost")
+        assertEquals(pred, po, "krok 7 změnil data mimo nové řádky udalost")
         for (u in nove) {
             val typ = u.substringBefore('|')
             assertTrue(

@@ -81,13 +81,14 @@ class PotlaceniTest {
     /** Ř. 3 se nepotlačuje: audit vyřešení nestačí, zmizí až zápisem značky (nález 10). */
     @Test
     fun novaDbOdlozeneJenZnackou() = sCore { adresar ->
-        odlozProdukci(adresar)
+        val odlozeny = odlozProdukci(adresar)
         val o = Otevirac(adresar)
         val c = o.prod()
         assertEquals(DuvodRozhodnuti.NOVA_DB, c.krok7.rozhodnuti!!.duvod)
         val inst = c.driver.dbInfo().instalace
         c.zavri()
-        pripravDb(adresar, PROD) { t -> t.vyreseni(Podklad.NovaDbOdlozene(inst, listOf("x")), "NOVA_DB") }
+        // audit vyřešení s **přesně** touto situací (podklad z instalace a skutečného odloženého souboru)
+        pripravDb(adresar, PROD) { t -> t.vyreseni(Podklad.NovaDbOdlozene(inst, listOf(odlozeny)), "NOVA_DB") }
         assertEquals(DuvodRozhodnuti.NOVA_DB, o.krok7Prod().rozhodnuti!!.duvod)
         o.trezor.znacka = Trezor.Nalezeno(inst)
         assertNull(o.krok7Prod().rozhodnuti)
