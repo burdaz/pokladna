@@ -101,13 +101,13 @@ První verze. Obsahovala rozhraní s 3c (`posliSoap`, klient vlastní `eet`) a s
 
 ## 0.1 Odchylky implementace (od v2.2)
 
-- **Stáří:** `jeCerstva()` ≤ 50 s (`MAX_STARI_CERSTVA`), `require` v `odesli` ≤ 60 s.
+- **Stáří:** `jeCerstva()` ≤ 50 s (`MAX_STARI_CERSTVA`), `require` v `odesli` ≤ 60 s. Od v2.3 podle monotónních **i** reálných hodin (kap. 2, 4.2).
 - **`&`/`"` v Datech → `SESTAVENI`:** žádná maska XSD je nepřipouští, `priprav` je odmítne a neopravuje (test `escapovaneZnakyVDatechNeprojdouKontrolou`).
 - **`jeHttps`** se testuje přímo; `KeystoreFakta.kod` (kód chyby keystore pro klasifikaci); interní `priprav` má hook `ids` (testy, pevná `wsu:Id`).
 - **Android API 33:** `@TargetApi` + guard přímo v `Api33.fakta` místo `@RequiresApi` (bez nové závislosti; `LinkageError` zachycen tamtéž).
 - **Kontrola `povereni_vice_popl ∈ {true,false}`** v `priprav`.
 - **`popisSite`** ořízne zprávu výjimky od `" from "` (lokální IP a port zařízení na Androidu, B7).
-- **Limit zprávy:** `LIMIT_ZPRAVY_B = 12_000` (`internal`) vedle `EetXml.MAX_MESSAGE_BYTES = 12 * 1024` – dvě hodnoty, otevřená otázka na autora (kap. 8).
+- **Limit zprávy:** `LIMIT_ZPRAVY_B = 12_000` (`internal`) – jediná hodnota; `EetXml.MAX_MESSAGE_BYTES` (12 288) v2.3 odstraněn, `GoldenTest` i `verify_template.py` kontrolují 12 000 B.
 - **Oprava `EetSigner.eicFromSubject`:** čte `CZ[0-9]{8,10}` jako celé tokeny (dříve se bralo 11 číslic a zkracovalo na 10). Dořešit v PR 4 (kap. 8).
 - **Pojistka `ensureActive` v `catch`** (O-5) je ekvivalentní mutant – nelze ji testem dokázat.
 - **Nový `tools/eet-verify/verify_envelope.py`:** nezávislé ověření struktury, vazeb referencí, algoritmů, digestu a podpisu obálky vytvořené testem (`docs/11`).
@@ -180,11 +180,15 @@ class PripravenaZprava internal constructor(
     val prvniZaslani: Boolean,
     val overeni: Boolean?,
     internal val bytes: ByteArray,                       // UTF-8 obálky = přesně to, co odejde
-    internal val vytvoreno: ComparableTimeMark,          // jeCerstva ≤ 50 s, pojistka v odesli ≤ 60 s (B10)
+    internal val vytvoreno: ComparableTimeMark,          // monotónní značka konce přípravy
+    internal val realnyCas: () -> Long,                  // reálné hodiny (s od epochy), produkce epochSecondsNow (v2.3)
 ) {
     internal val odeslana = AtomicBoolean(false)         // kotlin.concurrent.atomics, @ExperimentalAtomicApi [ověřit v 2.4]
     val velikostB: Int get() = bytes.size
-    fun jeCerstva(): Boolean = vytvoreno.elapsedNow() <= MAX_STARI_CERSTVA   // 50 s (hystereze, kap. 0.1); core kontroluje před odesli (kap. 4.2)
+    fun jeCerstva(): Boolean = stariVMezich(MAX_STARI_CERSTVA, TOLERANCE_ZPET_CERSTVA)   // 50 s / −5 s; core kontroluje před odesli (kap. 4.2)
+    // v2.3 (S1): zastaralá, pokud to řeknou monotónní hodiny (vytvoreno > max) NEBO reálné (realnyCas() − datOdesl mimo −zpet..max);
+    // pojistka v odesli: stariVMezich(MAX_STARI = 60 s, TOLERANCE_ZPET = 15 s) – hystereze +10 s v obou směrech
+    internal fun stariVMezich(max: Duration, zpet: Duration): Boolean
     override fun toString() = "PripravenaZprava($prostredi, $uuidZpravy, prvni=$prvniZaslani, $velikostB B)"   // bez Dat
 }
 
@@ -194,7 +198,7 @@ data class OdeslaniVysledek(val result: EetResult, val durationMillis: Long, val
 /** Čistá příprava bez HTTP. JEN pro fake odesílače a testy; produkce volá EetOdesilac.priprav. */
 object EetPriprava {
     fun priprav(prostredi: EetEnvironment, signer: EetSigner, hlavicka: TrzbaHlavicka, dataElement: String): Priprava
-    internal fun priprav(…, cas: TimeSource.WithComparableMarks): Priprava   // testy
+    internal fun priprav(…, cas: TimeSource.WithComparableMarks, realnyCas: () -> Long): Priprava   // testy (virtuální čas)
 }
 
 // internal
@@ -203,6 +207,7 @@ internal class KtorEetOdesilac(
     override val prostredi: EetEnvironment,
     private val http: HttpClient = eetHttpClient,
     private val cas: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+    private val realnyCas: () -> Long = ::epochSecondsNow,                                          // v2.3, testy: virtuální čas
     private val vymena: suspend (ByteArray) -> SurovaOdpoved = { http.posliSoap(prostredi, it) },   // testy: posliSoapNa(url, …)
 ) : EetOdesilac {
     init {
@@ -241,7 +246,8 @@ Ostatní změny:
 | `EetClient`, `Pokus`, `ktorEetOdesilac(prostredi)` | odstranit, resp. nezavádět veřejně (D3, B3) |
 | `defaultHttpClient()`, `epochSecondsNow()` | `expect` se přesune do nového `Platform.kt`. 3b v jednom kroku změní `defaultHttpClient()` v `expect` i ve všech `actual` (`Platform.*.kt`) na **`internal`** (B4; viditelnost musí být shodná). 3c nechává funkci veřejnou a mění jen těla actualů, kolize s 3c je triviální. |
 | `eet/build.gradle.kts` | `api(libs.ktor.client.core)` → `implementation`. Veřejné API typy Ktoru nevystavuje (`HttpClient` jen internal) [ověřit kompilací `core` a `shared`] |
-| `EetMessageBuilder` / `SignedMessage` | API beze změny (golden testy, spike). Odstranit `check` 12 kB, kontrola je typovaná v `priprav` |
+| `EetMessageBuilder` / `SignedMessage` | **`internal`** (v2.3, N1a); odstranit `check` 12 kB, kontrola je typovaná v `priprav`. Spike volá úzké veřejné `EetDiagnostika.goldenTest(signer, eic): GoldenVysledek?` (`vzory/`, jen `digestOk`/`podpisOk`, bez dat zprávy; `null` = EIČ není vzor FS) |
+| `EetXml.MAX_MESSAGE_BYTES` | odstraněno (v2.3); jediný limit `LIMIT_ZPRAVY_B` = 12 000 B |
 | `TrzbaHlavicka` | `prvni(now, overeni)` a `opakovani(now, overeni)` s **povinným** `overeni: Boolean?` (B9, O11) |
 
 ---
@@ -285,7 +291,7 @@ priprav(prostredi, signer, h, dataElement):
 override suspend fun odesli(zprava: PripravenaZprava, timeoutMs: Long): OdeslaniVysledek {
     require(zprava.prostredi == prostredi)                                   // nejdřív prostředí (B8)
     require(timeoutMs in MIN_TIMEOUT_MS..MAX_TIMEOUT_MS)
-    require(zprava.vytvoreno.elapsedNow() <= 60.seconds)                     // B10, K8: neukládat
+    require(zprava.stariVMezich(MAX_STARI, TOLERANCE_ZPET))                 // B10, K8: neukládat; 60 s / −15 s, monotónní i reálné hodiny (v2.3)
     check(prostredi != PRODUKCE || OVERENI_PODPISU_ODPOVEDI)                 // brána B-2 MIMO try: ISE propadne (v2.2, 3c-1)
     require(zprava.odeslana.compareAndSet(false, true))                      // jednorázová, atomicky (B8, O10)
     val mark = cas.markNow()
@@ -467,7 +473,7 @@ v = Klasifikace.vyhodnot(o.result, zprava.uuidZpravy, prostrediDb)          // 1
 ```
 
 - Kolem `priprav` není žádný `catch (Exception)`.
-- **Stáří zprávy (v2.1, oponent k2-2):** stáří není chyba programu – iOS/Doze může proces mezi `priprav` a `odesli` uspat. `core` proto před `odesli` volá veřejné `PripravenaZprava.jeCerstva()` (≤ 50 s, `MAX_STARI_CERSTVA`; `require` v `odesli` ≤ 60 s – hystereze proti uspání procesu mezi voláními). Zastaralou zprávu neodešle: pokus → `LOKALNI_CHYBA` s `duvod = ZASTARALA` (neblokuje, `prvni_zaslani` zůstává `true` podle R24, protože nic neodešlo) a tržba se zkusí hned znovu s novým pokusem. `require` v `odesli` zůstává jen jako pojistka. Test v PR 6.
+- **Stáří zprávy (v2.1, oponent k2-2):** stáří není chyba programu – iOS/Doze může proces mezi `priprav` a `odesli` uspat. `core` proto před `odesli` volá veřejné `PripravenaZprava.jeCerstva()` (≤ 50 s, `MAX_STARI_CERSTVA`; `require` v `odesli` ≤ 60 s – hystereze proti uspání procesu mezi voláními). **v2.3 (S1):** stáří se měří monotónními hodinami (stojí ve spánku zařízení) **i** reálnými (`epochSecondsNow() − dat_odesl`, běží ve spánku, zahrnuje i dobu podpisu); zastaralá je zpráva, kterou za zastaralou označí kterékoli z nich. Hodiny posunuté dozadu: `jeCerstva` toleruje 5 s (`TOLERANCE_ZPET_CERSTVA`: kvantování na celé sekundy, krokové korekce NTP), pojistka 15 s (`TOLERANCE_ZPET`, hystereze); větší posun dozadu i posun dopředu → zastaralá. Zastaralou zprávu neodešle: pokus → `LOKALNI_CHYBA` s `duvod = ZASTARALA` (neblokuje, `prvni_zaslani` zůstává `true` podle R24, protože nic neodešlo) a tržba se zkusí hned znovu s novým pokusem. `require` v `odesli` zůstává jen jako pojistka. Test v PR 6.
 - Zrušení během podpisu → `finally` → `PRERUSENO`. Další pokus pak má `prvni_zaslani = false`, i když nic neodešlo (K4). Úkol pro PR 6: příznak „odesílání zahájeno“ (kap. 8).
 
 ### 4.3 Odeslání
@@ -498,7 +504,7 @@ v = Klasifikace.vyhodnot(o.result, zprava.uuidZpravy, prostrediDb)          // 1
 
 Čas:
 
-- interní konstruktor a `EetPriprava` přijímají `TimeSource.WithComparableMarks`; testy předají `testScheduler.timeSource` (virtuální čas pro `durationMillis`, stáří a timeout s `MockEngine` na testovacím dispatcheru [ověřit `MockEngineConfig.dispatcher`]);
+- interní konstruktor a `EetPriprava` přijímají `TimeSource.WithComparableMarks` a reálné hodiny `() -> Long` (v2.3); testy předají `testScheduler.timeSource` (virtuální čas pro `durationMillis`, stáří a timeout s `MockEngine` na testovacím dispatcheru [ověřit `MockEngineConfig.dispatcher`]);
 - testy v reálném čase běží ve `withContext(Dispatchers.Default)` s `timeoutMs = 2000`.
 
 ### 6.1 `EetPripravaTest`
@@ -560,7 +566,7 @@ v = Klasifikace.vyhodnot(o.result, zprava.uuidZpravy, prostrediDb)          // 1
 12. **Jednorázovost:**
     - druhé `odesli` → IAE;
     - **dvě souběžná `odesli`** (`async` ×2) → přesně jedno projde, mock zavolán jednou.
-13. Stáří: zpráva starší než 60 s (virtuální čas) → IAE (`jeCerstva()` je false už od 50 s).
+13. Stáří: zpráva starší než 60 s (virtuální čas) → IAE (`jeCerstva()` je false už od 50 s). **v2.3 (`StariZpravyTest`, monotónní i reálné hodiny virtuální):** spánek (monotónní stojí, reálný +2 h) → `jeCerstva` false, `odesli` IAE, výměna se nezavolá, zpráva se nespotřebuje; posun dopředu (reálný +61 s, monotónní +1 s) → zastaralá; posun dozadu −4/−5 s čerstvá, −6/−10 s zastaralá, pojistka −15 s projde, −16 s IAE; hranice reálného času 50/51 s (`jeCerstva`) a 60/61 s (`odesli`); monotónní hranice beze změny; odesílač předá své reálné hodiny přípravě; veřejná `EetPriprava.priprav` měří podle `epochSecondsNow`.
 14. Factory: `vytvor(PRODUKCE)` při `povolena = {PLAYGROUND}` → IAE; pořadí kontrol `povolena` → brána B-2, test ověří důvod (text výjimky „nepovolené prostředí“), aby se nezaměnil s 15.
 15. **Brána B-2:** `vytvor(PRODUKCE)` i při `povolena = {PRODUKCE}` → IAE, dokud `OVERENI_PODPISU_ODPOVEDI == false`; totéž interní konstruktor. Kontrola v `odesli` (v2.2) je bez přepínače brány v testu nedosažitelná; implementace ji pokrývá `BranaB2OdesliJvmTest` (Unsafe + reflexe, jen `jvmTest`), review (`kontrolor-eet`) ověřilo, že `check` stojí před `try`.
 16. 3xx (`Telo("")` se statusem 302) → `Nedoruceno(REDIRECT)` z parseru.
@@ -677,7 +683,7 @@ Postup (dohoda s řídicí session): po schválení `20` autorem je přidá PR 2
 **Stav 12. 12. 2026:** PR 2 byl ještě otevřený, řídicí session všechny tři změny předala koderovi PR 2 (vč. `16` kap. 4.3). 3b je v `.sq` nedoplňuje; při implementaci jen ověřit, že jsou v main.
 
 - `mezni_doba_ms INTEGER NOT NULL CHECK (mezni_doba_ms BETWEEN 2000 AND 20000)`;
-- `pokus_odeslani.duvod` CHECK + `'SESTAVENI'` a `'ZASTARALA'` (zpráva starší 60 s neodeslána, kap. 4.2; nezakládá blokaci, není relevantní pokus N6);
+- `pokus_odeslani.duvod` CHECK + `'SESTAVENI'` a `'ZASTARALA'` (zastaralá zpráva podle `jeCerstva` neodeslána, kap. 4.2; nezakládá blokaci, není relevantní pokus N6);
 - `SESTAVENI` v definici relevantního pokusu (N6) a blokace `SYSTEMOVA` (`16` kap. 5.3) vedle `VELIKOST`.
 
 ### Pro dokumentaristu (po merge 3a a schválení)
@@ -701,11 +707,11 @@ Postup (dohoda s řídicí session): po schválení `20` autorem je přidá PR 2
 
 | Kam | Úkol |
 |---|---|
-| `16` (PR 6, `core`) | `jeCerstva` je 50 s (ne 60 s); chyba programu z `odesli` → blokace `SYSTEMOVA` (viz kap. 7.4); `IllegalArgumentException` z enginu po odeslání (kontrolor N4) – test nebo poznámka; klasifikace `TIMEOUT` ≡ `SIT` (O-8); **invariant:** serializace Dat (`EetXml.dataElement`, `escapeAttr`) je zmrazená – každá změna potřebuje test proti uloženým Datům, jinak čekající tržby skončí `SESTAVENI` (oponent N3). Ověřeno: `GoldenTest` hlídá přesný řetězec Body vč. `dataElement` jen pro vzory FS (bez `&`/`"`); `escapeAttr` s `&`/`"` golden nehlídá (jen `EetPripravaTest`, že takový vstup skončí `SESTAVENI`); `shared` musí u `vytvor` chytat obecně `Exception` |
+| `16` (PR 6, `core`) | `jeCerstva` je 50 s (ne 60 s) a od v2.3 i podle reálného času (`dat_odesl`; chybná hodnota `dat_odesl` z `core` → zpráva hned zastaralá); chyba programu z `odesli` → blokace `SYSTEMOVA` (viz kap. 7.4); `IllegalArgumentException` z enginu po odeslání (kontrolor N4) – test nebo poznámka; klasifikace `TIMEOUT` ≡ `SIT` (O-8); **invariant:** serializace Dat (`EetXml.dataElement`, `escapeAttr`) je zmrazená – každá změna potřebuje test proti uloženým Datům, jinak čekající tržby skončí `SESTAVENI` (oponent N3). Ověřeno: `GoldenTest` hlídá přesný řetězec Body vč. `dataElement` jen pro vzory FS (bez `&`/`"`); `escapeAttr` s `&`/`"` golden nehlídá (jen `EetPripravaTest`, že takový vstup skončí `SESTAVENI`); `shared` musí u `vytvor` chytat obecně `Exception` |
 | PR 4 | `eicFromSubject`: číst přímo RDN CN a porovnat celé s `^CZ[0-9]{8,10}$` (kontrolor N3, tester N3) |
 | `12` (CI) | místo jen `ktor-client-logging`: zakázat `io.ktor` v build souborech `shared`/`core` a import `io.ktor.*` v jejich zdrojích (bezpecak N1b), detekt `ForbiddenImport` nebo grep; volitelně detekt `ForbiddenMethodCall` na `posliSoapNa` |
 | `CLAUDE.md` (po merge) | Moduly: `EetClient` → `EetOdesilac`; odkaz na `19`, `20` |
-| Otevřené otázky na autora (jen výčet) | kontrola stáří i podle reálného času / `TimeSource` počítající spánek (oponent S1, bezpecak N2); `EetMessageBuilder`/`SignedMessage` jako `internal` (bezpecak N1a); sjednocení limitu 12 000 vs 12 288; `LIMIT_ZPRAVY_B` veřejný pro `core`; zapojení odesílače do Koinu v PR s `core`/`shared` |
+| Otevřené otázky na autora (jen výčet) | ~~stáří i podle reálného času (S1, N2)~~, ~~`EetMessageBuilder`/`SignedMessage` `internal` (N1a)~~, ~~sjednocení limitu 12 000 vs 12 288~~ – rozhodnuto a implementováno v2.3 (kap. 0.0c); `LIMIT_ZPRAVY_B` veřejný pro `core`; zapojení odesílače do Koinu v PR s `core`/`shared` |
 
 ---
 
