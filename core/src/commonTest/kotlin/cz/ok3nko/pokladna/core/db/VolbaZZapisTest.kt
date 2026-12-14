@@ -264,6 +264,11 @@ class VolbaZZapisTest {
             c.udalosti().last(),
         )
         assertEquals("2720000001", c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok().poradCis)
+        // vyřešené rozhodnutí se z výsledku kroku 7 nevrátí ani při vrácení instance z registru
+        assertNull(c.krok7.rozhodnuti)
+        val zRegistru = o.prod()
+        assertTrue(zRegistru === c)
+        assertNull(zRegistru.rozhodnutiZarizeni.value)
     }
 
     /**

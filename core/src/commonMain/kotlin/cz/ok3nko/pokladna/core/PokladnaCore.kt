@@ -254,7 +254,12 @@ class PokladnaCore internal constructor(
     internal fun poVyreseniVolby(znacka: Boolean) {
         _rozhodnutiZarizeni.value = null
         generaceVolby++
-        if (znacka) krok7 = krok7.sZnackou(StavZnacky.CEKA_BLOKUJE, audit = null)
+        // RESTART_RADY z kroku 7: vyřešené rozhodnutí se z výsledku kroku 7 nesmí vrátit (op 2); značka beze změny
+        krok7 = when {
+            znacka -> krok7.sZnackou(StavZnacky.CEKA_BLOKUJE, audit = null)
+            krok7.rozhodnuti != null -> krok7.sZnackou(krok7.znacka, krok7.auditZnacky)
+            else -> krok7
+        }
         aktualizujUpozorneniZarizeni()
         runCatching { obnovOdvozenaUpozorneni() }.onFailure {
             log?.w { "Přepočet upozornění po volbě Z selhal: ${it::class.simpleName}" }
