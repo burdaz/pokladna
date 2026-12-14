@@ -59,7 +59,7 @@ internal inline fun <T> souborovaOperace(blok: () -> T): T = try {
 } catch (e: ChybaSouboruException) {
     throw e
 } catch (@Suppress("SwallowedException") _: AccessDeniedException) {
-    // typ výjimky se převede na errno (viz KDoc)
+    // bez cause: zpráva NIO výjimky obsahuje cestu (B7, viz KDoc); typ → errno
     throw ChybaSouboruException(ChybaSouboruException.EACCES, ChybaSouboruException.POSIX, pristup = true)
 } catch (@Suppress("SwallowedException") _: FileAlreadyExistsException) {
     throw ChybaSouboruException(ChybaSouboruException.EEXIST, ChybaSouboruException.POSIX, pristup = false)
