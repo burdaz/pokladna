@@ -111,6 +111,7 @@ První verze. Obsahovala rozhraní s 3c (`posliSoap`, klient vlastní `eet`) a s
 - **Oprava `EetSigner.eicFromSubject`:** čte `CZ[0-9]{8,10}` jako celé tokeny (dříve se bralo 11 číslic a zkracovalo na 10). Dořešit v PR 4 (kap. 8).
 - **Pojistka `ensureActive` v `catch`** (O-5) je ekvivalentní mutant – nelze ji testem dokázat.
 - **Nový `tools/eet-verify/verify_envelope.py`:** nezávislé ověření struktury, vazeb referencí, algoritmů, digestu a podpisu obálky vytvořené testem (`docs/11`).
+- **PR 5a (14. 12. 2026, `25` kap. 0.8, P6 A):** `LIMIT_ZPRAVY_B` zůstává `internal`; `core` ho **nepotřebuje** (Data kontroluje vlastním limitem 512 B v `DataTrzby` a veřejnou `EetPriprava.kontrolaDat`). Ta je volaná z `priprav` (co projde jí, projde i v `priprav`, kromě hlavičky a podpisu), vrací `null` nebo popis vady **jen se jmény atributů, nikdy s hodnotami** (smí se logovat a ukládat), sama odmítne vstup delší než 12 000 znaků a Data nemění. `EetValidation` je rozdělena na `validateHlavicka`/`validateData`; popis vady Dat začíná `Data:`, hlavičky `Hlavička:`. KDoc `EetPriprava` to uvádí; test `KontrolaDatTest`.
 - **Po merge main (#19 Kermit), 13. 12.:** `core/log` potřebuje coroutines, které dřív dostával jen tranzitivně přes `api` Ktoru z `eet` → `core` deklaruje `kotlinx-coroutines-core` výslovně (bez nové závislosti v grafu). `RedakceTest` v `core` skládal obálku přes `EetXml` (teď internal) → nová úzká funkce `FsVzor.obalka()` (jen hotové vzory FS, nic nepodepisuje).
 
 ---
@@ -714,7 +715,7 @@ Postup (dohoda s řídicí session): po schválení `20` autorem je přidá PR 2
 | PR 4 | `eicFromSubject`: číst přímo RDN CN a porovnat celé s `^CZ[0-9]{8,10}$` (kontrolor N3, tester N3) |
 | `12` (CI) | místo jen `ktor-client-logging`: zakázat `io.ktor` v build souborech `shared`/`core` a import `io.ktor.*` v jejich zdrojích (bezpecak N1b), detekt `ForbiddenImport` nebo grep; volitelně detekt `ForbiddenMethodCall` na `posliSoapNa` |
 | `CLAUDE.md` (po merge) | Moduly: `EetClient` → `EetOdesilac`; odkaz na `19`, `20` |
-| Otevřené otázky na autora (jen výčet) | ~~stáří i podle reálného času (S1, N2)~~, ~~`EetMessageBuilder`/`SignedMessage` `internal` (N1a)~~, ~~sjednocení limitu 12 000 vs 12 288~~ – rozhodnuto a implementováno v2.3 (kap. 0.0c); `LIMIT_ZPRAVY_B` veřejný pro `core`; zapojení odesílače do Koinu v PR s `core`/`shared` |
+| Otevřené otázky na autora (jen výčet) | ~~stáří i podle reálného času (S1, N2)~~, ~~`EetMessageBuilder`/`SignedMessage` `internal` (N1a)~~, ~~sjednocení limitu 12 000 vs 12 288~~ – rozhodnuto a implementováno v2.3 (kap. 0.0c); ~~`LIMIT_ZPRAVY_B` veřejný pro `core`~~ (zůstal `internal`, `core` ho nepotřebuje – kap. 0.1, PR 5a); zapojení odesílače do Koinu v PR s `core`/`shared` |
 
 ---
 

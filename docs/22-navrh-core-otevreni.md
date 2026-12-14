@@ -911,6 +911,8 @@ iOS ochranu dat simulátor neumí. Pokrývají ji fake a S-test na zařízení s
 
 ## 15. Požadavky na další PR
 
+**Stav splnění řádků „PR 5“ (PR 5a #48, PR 5b) vede `25` kap. 15.2;** tabulka níže je zdroj požadavků, ne jejich stav.
+
 | PR | Požadavek | Zdroj |
 |---|---|---|
 | 2c / PR 5 | `ProdejService` v PRODUKCI odmítne prodej uvnitř `zapis {}`, dokud `rozhodnutiZarizeni != null`; **fronta (doslání `CEKA`) běží dál** | `bz` S7, `ke` S4 |

@@ -293,6 +293,7 @@ Chování metod:
 - `ulozStavRady`:
   - serializovaný read-modify-write (`bz` S6), přidá nebo zvýší `(rok, Z)`, nikdy nesníží;
   - **retence (v2.1, `bz` S-b):** nic se nemaže podle roku. Platí jen strop 27 položek podle **pořadí prvního zápisu**: při překročení odpadne nejdříve založená položka. Posunuté hodiny tak nemohou smazat historii. Kontraktní test: zápis roku 2099, pak 2027 → položky 2027 i dřívější 2026 zůstanou;
+  - **[ODCHYLKA podle `25` kap. 2.2, PR 5a, 14. 12. 2026] pořadí vyklízení při stropu 27 je podle roku:** (1) roky < rok zapisované položky − 1, nejstarší první; (2) budoucí roky > rok položky, nejvzdálenější první (osamělý rok 2099 nezůstane navždy); (3) rok − 1. Rok zapisované položky se nevyklízí nikdy; v rámci roku odpadne dříve založená položka. Platí místo předchozího bodu „podle pořadí prvního zápisu“. KDoc `Platforma.kt`, `FakeTrezor` a `ZarizeniTrezorKontrakt` už odpovídají; skutečný trezor (PR 7) to musí dodržet. Smlouva se v 5a rozšířila i o `casFs`/`ulozCasFs` (`25` kap. 2.2);
   - volá ji jen PR 5 a **jen v PRODUKCI** (`StavRady.z ∈ 1..9`, v PG by `require` selhal; `ke` N-b);
   - **krok 7 ji nikdy nevolá** (statická kontrola, kap. 11).
 - Spotřebitelé stavů (krok 7, `kontrolaHodin` v PR 5) musí počítat s osamělým odlehlým rokem (kap. 6.2, 14).
@@ -887,6 +888,8 @@ Ve všech variantách platí: onboarding v PRODUKCI se povinně zeptá na dřív
 ---
 
 ## 14. Požadavky na další PR
+
+**Stav splnění řádků „PR 5“ (PR 5a #48, PR 5b) vede `25` kap. 15.1;** tabulka níže je zdroj požadavků, ne jejich stav.
 
 | PR | Požadavek | Zdroj |
 |---|---|---|
