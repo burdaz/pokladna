@@ -1,0 +1,5 @@
+# Commity jen s formátováním, které má `git blame` přeskočit (docs/11, „Lint: ktlint a detekt“).
+# Lokálně: git config blame.ignoreRevsFile .git-blame-ignore-revs (GitHub soubor čte sám).
+
+# chore: jednorázový ktlintFormat a ruční opravy formátu (#41)
+5ab2f278388a4f7991e75379c4dc4c533ab34e80

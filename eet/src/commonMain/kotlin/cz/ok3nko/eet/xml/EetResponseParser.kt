@@ -18,7 +18,8 @@ import cz.ok3nko.eet.format.EetValidation
  * - O výsledku rozhoduje tělo, ne HTTP status (kromě 3xx).
  * - [parse] nikdy nevyhodí výjimku.
  *
- * TODO: ověřování podpisu potvrzení (certifikát GFŘ vydaný I.CA) – docs/02, kap. 1.1.
+ * Ověřování podpisu potvrzení (certifikát GFŘ vydaný I.CA, docs/02, kap. 1.1) zatím chybí:
+ * fáze 5, brána B-2 (docs/19) – do té doby se do PRODUKCE neodesílá.
  */
 object EetResponseParser {
 
@@ -41,12 +42,14 @@ object EetResponseParser {
     fun parse(status: Int, body: String?, transactionId: String?): EetResult {
         val tx = try {
             Ocisteni.id(transactionId)
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
+            // vadné X-Global-Transaction-Id nesmí ovlivnit výsledek; id je jen diagnostika
             null
         }
         return try {
             parseInner(status, body, tx)
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // [parse] nikdy nevyhodí (viz KDoc): jakákoli chyba parseru = NeplatnaOdpoved, tržba se zopakuje
             EetResult.NeplatnaOdpoved(
                 duvod = DuvodNeplatnosti.STRUKTURA,
                 surovyPok = null,

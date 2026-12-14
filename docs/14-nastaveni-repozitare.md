@@ -266,6 +266,6 @@ Nouzový obchvat dělá **jen autor ručně v terminálu mimo Claude Code**:
 
 ### Kontroly `lint` a `pr-title` (zatím nepovinné)
 
-- **`lint`** (job v `ci.yml`, Ubuntu): `ktlintCheck` a `detekt`. Fáze A – nálezy job neshodí (souhrn v Job Summary, reporty v artefaktu `reports-lint`), pád nástroje ano. SARIF se do code scanning nenahrává. Podrobnosti a přechod do blokujícího režimu: `11`, „Lint: ktlint a detekt“.
+- **`lint`** (job v `ci.yml`, Ubuntu): `ktlintCheck` a `detekt`, blokující – nález i pád nástroje job shodí (`lintStrictDefault = true`); souhrn v Job Summary, reporty v artefaktu `reports-lint`. SARIF se do code scanning nenahrává. Podrobnosti: `11`, „Lint: ktlint a detekt“.
 - **`pr-title`** (`.github/workflows/pr-title.yml`): název PR podle Conventional Commits (název PR = zpráva squash commitu). Jen `pull_request`, `permissions: {}`, bez checkoutu a bez akcí; titulek se nevypisuje.
-- **Povinné kontroly:** zatím jen `jvm-android` a `ios`. `pr-title` a `lint` přidá autor do rulesetu `main` (kap. 3) až po jednorázovém přeformátování a přepnutí lintu do blokujícího režimu (`11`); `pr-title` lze přidat dřív, jakmile projde na několika PR včetně Renovate (`semanticCommits`).
+- **Povinné kontroly:** zatím jen `jvm-android` a `ios`. `pr-title` a `lint` přidá autor do rulesetu `main` (kap. 3) – lint je od PR „lint-strict“ blokující (`11`), obě kontroly lze přidat.

@@ -129,9 +129,9 @@ jobs:
           name: reports-ios
           path: "**/build/reports/"
 
-  # Lint (ktlint + detekt) – fáze A, neblokující: nálezy úlohy jen hlásí (souhrn a reporty níže),
-  # pád nástroje (neplatná konfigurace, chyba, nevyřešená závislost) job shodí.
-  # Přechod do blokujícího režimu: docs/11, „Lint: ktlint a detekt“.
+  # Lint (ktlint + detekt) – blokující (lintStrictDefault = true v build.gradle.kts): nález i pád nástroje
+  # (neplatná konfigurace, chyba, nevyřešená závislost) job shodí; souhrn a reporty níže i po pádu.
+  # Podrobnosti: docs/11, „Lint: ktlint a detekt“.
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -146,15 +146,15 @@ jobs:
           # Cache zapisuje jen main; PR (i z forků) ji jen čtou – ochrana proti otrávení cache (bezpecak, #28)
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - name: ktlint
-        run: ./gradlew ktlintCheck --stacktrace
+        run: ./gradlew ktlintCheck -Plint.strict=true --stacktrace  # explicitně: nezávisí na výchozí hodnotě (bezpecak)
       - name: detekt
         if: ${{ !cancelled() }}  # i po pádu ktlintu, ať je v jednom běhu vidět oboje
-        run: ./gradlew detekt --stacktrace
+        run: ./gradlew detekt -Plint.strict=true --stacktrace
       - name: Souhrn nálezů
         if: always()
         run: |
           {
-            echo "## Lint (neblokující)"
+            echo "## Lint"
             if [ -f build/reports/ktlint/ktlint-summary.txt ]; then
               echo "### ktlint – $(grep -cE '^.+:[0-9]+:[0-9]+: ' build/reports/ktlint/ktlint.txt || true) nálezů"
               echo '```'

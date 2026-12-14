@@ -26,7 +26,8 @@ actual object P12Loader {
         val pw = password.toCharArray()
         val pkcs12 = try {
             KeyStore.getInstance("PKCS12").apply { load(ByteArrayInputStream(p12), pw) }
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // KeyStore.load hází různé typy (IOException, NoSuchAlgorithmException…); každá = nečitelný .p12
             throw IllegalStateException(
                 "Android neotevřel .p12 (legacy RC2/3DES?): ${e::class.simpleName}: ${e.message}",
                 e,
@@ -63,7 +64,8 @@ actual object P12Loader {
             override fun sign(data: ByteArray): ByteArray {
                 val klic = try {
                     aks.getKey(KEY_ALIAS, null)
-                } catch (e: Exception) {
+                } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                    // každá chyba Keystore → EetPodpisException, druh určí chybaPodpisuAndroid
                     throw chybaPodpisuAndroid(e)
                 } ?: throw chybaKlicNenalezenAndroid()
                 val k = klic as? PrivateKey
@@ -74,7 +76,8 @@ actual object P12Loader {
                         update(data)
                         sign()
                     }
-                } catch (e: Exception) {
+                } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                    // každá chyba Signature → EetPodpisException, druh určí chybaPodpisuAndroid
                     throw chybaPodpisuAndroid(e)
                 }
             }

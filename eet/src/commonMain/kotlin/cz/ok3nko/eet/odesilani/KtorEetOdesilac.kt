@@ -99,7 +99,7 @@ internal class KtorEetOdesilac(
                 Vymena.Vyjimka(e) // zbloudilá CE při aktivní korutině → SIT (O-7)
             } catch (e: IllegalArgumentException) {
                 throw e // chyba programu, ne SIT (B12)
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
                 // vč. IllegalStateException z enginu/okio → SIT (O-9)
                 currentCoroutineContext().ensureActive() // pojistka (O-5)
                 Vymena.Vyjimka(e)
