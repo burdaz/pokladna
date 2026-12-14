@@ -252,9 +252,9 @@ class PokladnaCore internal constructor(
                 zkusZapsatZnacku()
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: DbZavrenaException) {
+            } catch (@Suppress("SwallowedException") e: DbZavrenaException) {
                 trezor.ulozZnackuInstalace(prostredi, inst).ok
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
                 log?.w { "Zápis značky po potvrzení selhal: ${e::class.simpleName}" }
                 false
             }
@@ -262,9 +262,11 @@ class PokladnaCore internal constructor(
         }
     } catch (e: CancellationException) {
         throw e
-    } catch (e: DbZavrenaException) {
+    } catch (@Suppress("SwallowedException") e: DbZavrenaException) {
+        // zavřená DB je očekávaný stav, ne chyba
         PotvrzeniZarizeni.Zavreno
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // CancellationException výše; jiná chyba → výsledek Chyba, ne pád
         log?.w { "Potvrzení zařízení selhalo: ${e::class.simpleName}" }
         PotvrzeniZarizeni.Chyba(e::class.simpleName ?: "?")
     }

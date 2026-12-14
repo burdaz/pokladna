@@ -73,7 +73,8 @@ internal class CteniZarizeni(
         val (hlavni, wal, shm, zurnal) = s.sPomocnymi(n)
         val velikosti = try {
             listOf(hlavni, wal, shm, zurnal).map { u.upravy.velikostRegularniho(it) }
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // cizí soubor: jakákoli chyba = nečitelný
             if (e is CancellationException) throw e
             return CteniZ.Necitelne(DuvodNecitelnosti.CHYBA_CTENI)
         }
@@ -87,9 +88,10 @@ internal class CteniZarizeni(
         val immutable = (vWal == null || vWal == 0L) && velikosti[3] == null
         return try {
             u.otevriNeduveryhodnou(n, immutable, rozpocetMs).use { c -> cti(c, prostredi) }
-        } catch (e: CasovyLimitCteniException) {
+        } catch (@Suppress("SwallowedException") e: CasovyLimitCteniException) {
             CteniZ.Necitelne(DuvodNecitelnosti.CASOVY_LIMIT)
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // cizí soubor: jakákoli chyba = nečitelný
             if (e is CancellationException) throw e
             CteniZ.Necitelne(DuvodNecitelnosti.CHYBA_CTENI)
         }
