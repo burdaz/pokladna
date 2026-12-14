@@ -79,7 +79,8 @@ internal class KtorEetOdesilac(
         EetPriprava.priprav(prostredi, signer, hlavicka, dataElement, cas, realnyCas)
 
     override suspend fun odesli(zprava: PripravenaZprava, timeoutMs: Long): OdeslaniVysledek {
-        // Kontroly PŘED I/O (F10, docs/28 kap. 4.3): jen ony smí vyhodit IAE/ISE; nic neodešlo. Vše za nimi
+        // Kontroly PŘED I/O (F10, docs/20 kap. 0.0d): jen ony smí vyhodit IAE/ISE; toto volání nic neodeslalo
+        // (jednorázovost: zpráva mohla odejít dřívějším voláním). Vše za nimi
         // (výměna) končí výsledkem, nikdy IAE/ISE – volající by jinak nepoznal, zda zpráva odešla (R24).
         require(zprava.prostredi == prostredi) { "Zpráva pro ${zprava.prostredi}, odesílač pro $prostredi" } // B8
         require(timeoutMs in MIN_TIMEOUT_MS..MAX_TIMEOUT_MS) { "Mezní doba $timeoutMs ms mimo 2–20 s (§ 19 ZoET)" }
@@ -101,7 +102,8 @@ internal class KtorEetOdesilac(
                 Vymena.Vyjimka(e) // zbloudilá CE při aktivní korutině → SIT (O-7)
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
                 // Cokoli z výměny → SIT, vč. IllegalStateException z enginu/okio (O-9) a IllegalArgumentException
-                // (F10, docs/28 kap. 4.3: POST mohl začít, další pokus musí mít prvni_zaslani=false). `Error` propadne.
+                // (F10, docs/20 kap. 0.0d: POST mohl začít, další pokus musí mít prvni_zaslani=false).
+                // `Error` propadne.
                 currentCoroutineContext().ensureActive() // pojistka (O-5)
                 Vymena.Vyjimka(e)
             }
@@ -125,7 +127,7 @@ internal class KtorEetOdesilac(
         return OdeslaniVysledek(r, mark.elapsedNow().inWholeMilliseconds, zprava.velikostB)
     }
 
-    /** MIMO mezní dobu; parse je omezený (3a) a nikdy nevyhodí. */
+    /** MIMO mezní dobu; parse je omezený (3a) a nikdy nevyhodí – podmínka kontraktu F10 (stejně `popisSite`). */
     private fun mapuj(o: SurovaOdpoved): EetResult = when (o) {
         // 3xx: Telo("") → parser vrátí REDIRECT (3a); očištění transactionId dělá parser
         is SurovaOdpoved.Telo -> EetResponseParser.parse(o.status, o.text, o.transactionId)

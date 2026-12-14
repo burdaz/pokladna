@@ -326,7 +326,7 @@ class TransportTest {
     }
 
     /**
-     * F10 (docs/28 kap. 4.3): `require`, `Url` a hlavičky v [posliSoapNa] běží uvnitř výměny – jejich selhání by
+     * F10 (docs/20 kap. 0.0d): `require`, `Url` a hlavičky v [posliSoapNa] běží uvnitř výměny – jejich selhání by
      * odesílač ohlásil jako `SIT`. Vstupy jsou v produkci jen konstanty, proto se ověří celý řetězec bez sítě:
      * pro každé prostředí požadavek dojde do enginu na endpoint z výčtu s hlavičkou `SOAPAction`.
      */

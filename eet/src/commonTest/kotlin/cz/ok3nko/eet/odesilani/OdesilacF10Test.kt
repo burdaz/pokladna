@@ -35,7 +35,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Doplňky testera k F10 (docs/20 kap. 0.0d, O-9; docs/28 kap. 4.3): IAE zevnitř výměny je vždy výsledek
+ * Doplňky testera k F10 (docs/20 kap. 0.0d, O-9): IAE zevnitř výměny je vždy výsledek
  * (`SIT`, při mezní době `TIMEOUT`), nikdy výjimka; zrušení má přednost před IAE; popis nenese text IAE.
  * Hlídá: propuštění IAE z výměny (i podtřídy, i při timeoutu a zrušení), převzetí `message` z IAE do popisu,
  * `Error` maskovaný jako `SIT`. Pozn.: přednost zrušení zajišťuje už `withTimeoutOrNull` (zrušený blok zahodí
@@ -191,7 +191,7 @@ class OdesilacF10Test {
 
     /**
      * IAE až po části výměny (virtuální čas 1,5 s): `SIT` s měřenou dobou výměny. `core` podle doby ≥ 1 s
-     * pozná, že I/O proběhlo (docs/28 kap. 4.3, `MEZ_BEZ_IO_MS`) – po F10 sem ale výjimka vůbec nedojde.
+     * pozná, že I/O proběhlo (návrh PR 6, `MEZ_BEZ_IO_MS`) – po F10 sem ale výjimka vůbec nedojde.
      */
     @Test
     fun iaePoCastiVymenyJeSitSDobou() = runTest {

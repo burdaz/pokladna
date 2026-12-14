@@ -110,7 +110,7 @@ class OdesilacOkHttpTest {
     }
 
     /**
-     * F10 (docs/28 kap. 4.3): IAE až PO odeslání požadavku na drát (server má celé tělo, odpověď drží) → `SIT`,
+     * F10 (docs/20 kap. 0.0d): IAE až PO odeslání požadavku na drát (server má celé tělo, odpověď drží) → `SIT`,
      * ne výjimka. Právě tady by propuštěná IAE vedla `core` k chybnému `prvni_zaslani=true` (R24).
      */
     @Test
@@ -126,8 +126,11 @@ class OdesilacOkHttpTest {
                     }
                 }
                 val z = zprava()
-                val v = withTimeout(15.seconds) { o.odesli(z, 10_000) }
-                drz.countDown()
+                val v = try {
+                    withTimeout(15.seconds) { o.odesli(z, 10_000) }
+                } finally {
+                    drz.countDown() // uvolnit vlákno serveru i při selhání
+                }
                 val r = assertIs<EetResult.Nedoruceno>(v.result)
                 assertEquals(DuvodNedoruceni.SIT, r.duvod, r.popis)
                 // přes hranici korutin obnoví kotlinx (stack trace recovery) kopii s originálem jako příčinou

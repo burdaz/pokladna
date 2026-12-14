@@ -229,7 +229,7 @@ class EetOdesilacTest {
         assertEquals("IOException<UnknownHostException: pg.trzbyeet.gov.cz", r.popis)
     }
 
-    // 6.2/8 obráceno (F10, docs/28 kap. 4.3): IAE z výměny už nepropadne – POST mohl začít, výsledek je SIT
+    // 6.2/8 obráceno (F10, docs/20 kap. 0.0d): IAE z výměny už nepropadne – POST mohl začít, výsledek je SIT
     @Test
     fun illegalArgumentZVymenyJeSit() = runTest {
         val c = Citac()
@@ -247,9 +247,9 @@ class EetOdesilacTest {
     }
 
     /**
-     * F10: IAE/ISE smí z `odesli` jen z kontrol před I/O – výměna se nezavolá. Že odmítnutá zpráva zůstane
-     * nespotřebovaná, ověřují `OdesilacOkrajeTest.odmitnuteVolaniZpravuNespotrebuje` a `StariZpravyTest`.
-     * Brána B-2 (ISE) je v `BranaB2OdesliJvmTest` (vyžaduje reflexi, jen JVM).
+     * F10: IAE/ISE smí z `odesli` jen z kontrol před I/O – výměna se nezavolá a odmítnutá zpráva zůstane
+     * nespotřebovaná (`compareAndSet` až za kontrolami: po návratu hodin projde). Brána B-2 (ISE) je
+     * v `BranaB2OdesliJvmTest` (vyžaduje reflexi, jen JVM).
      */
     @Test
     fun kontrolyPredIoPropadnouBezVymeny() = runTest {
@@ -268,16 +268,18 @@ class EetOdesilacTest {
         assertFailsWith<IllegalArgumentException>("reálné hodiny dozadu") { o.odesli(z, 2_000) }
         realne = NOW + MAX_STARI.inWholeSeconds + 1
         assertFailsWith<IllegalArgumentException>("stáří podle reálných hodin") { o.odesli(z, 2_000) }
+        assertEquals(0, c.volani, "žádná kontrola před I/O nesmí zavolat výměnu")
+
+        // odmítnutá z zůstala nespotřebovaná: po návratu reálných hodin projde, pak už jen jednou
+        realne = NOW
+        assertIs<EetResult.Prijato>(o.odesli(z, 2_000).result)
+        assertFailsWith<IllegalArgumentException>("jednorázovost") { o.odesli(z, 2_000) }
+        assertEquals(1, c.volani)
+
         val stara = zprava(cas = cas)
         cas += MAX_STARI + 1.milliseconds
         assertFailsWith<IllegalArgumentException>("stáří podle monotónních hodin") { o.odesli(stara, 2_000) }
-        assertEquals(0, c.volani, "žádná kontrola před I/O nesmí zavolat výměnu")
-
-        realne = NOW
-        val cerstva = zprava(cas = cas, realnyCas = { realne })
-        assertIs<EetResult.Prijato>(o.odesli(cerstva, 2_000).result)
-        assertFailsWith<IllegalArgumentException>("jednorázovost") { o.odesli(cerstva, 2_000) }
-        assertEquals(1, c.volani)
+        assertEquals(1, c.volani, "kontrola monotónního stáří nesmí zavolat výměnu")
     }
 
     @Test

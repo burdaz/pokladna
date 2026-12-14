@@ -100,8 +100,10 @@ internal sealed interface SurovaOdpoved {
  * Výjimky sítě propouští, `CancellationException` beze změny; mezní dobu hlídá volající (`withTimeoutOrNull`).
  *
  * Vstupy [posliSoapNa] jsou v produkci jen konstanty (URL z [EetEnvironment.endpoint], [MAX_TELO_BAJTU],
- * [EetXml.SOAP_ACTION]). Jejich `require`, `Url` a hlavičky běží až uvnitř výměny, takže selhání by v 3b
- * skončilo jako `SIT` (F10, docs/28 kap. 4.3) – proto je hlídá test konstant (`TransportTest`).
+ * [EetXml.SOAP_ACTION]). Jejich `require`, `Url` a hlavičky běží až uvnitř výměny (stejně jako líné sestavení
+ * klienta enginu, např. `eetOkHttp()`), takže selhání by v 3b skončilo jako `SIT` (F10, docs/20 kap. 0.0d) –
+ * proto je hlídá test konstant (`TransportTest`) a testy enginů. Totéž platí pro `check` brány B-2 výše:
+ * je to 3. vrstva, dnes nedosažitelná; kdyby se k ní došlo, skončí `SIT` bez spojení (nic neodejde).
  */
 internal suspend fun HttpClient.posliSoap(
     prostredi: EetEnvironment,
