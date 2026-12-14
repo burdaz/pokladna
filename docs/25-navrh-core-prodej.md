@@ -1,6 +1,6 @@
 # 25 – Návrh: prodej, číselná řada a volba Z (PR 5 `feat/core-prodej`)
 
-**Stav: v3 – SCHVÁLENO autorem 14. 12. 2026 (P1–P8 = A, kap. 0.7). Implementace: PR 5a (odchylky kap. 0.8), pak 5b.**
+**Stav: v3 – SCHVÁLENO autorem 14. 12. 2026 (P1–P8 = A, kap. 0.7). Implementace: PR 5a (odchylky kap. 0.8), PR 5b (odchylky kap. 0.9; otevřená otázka „zaplacená QR + `RESTART_RADY`“).**
 
 - v1 = architekt.
 - v2 = 1. kolo review (`oponent`, `bezpecak`, `kontrolor-eet`).
@@ -239,6 +239,51 @@ Chování a schéma podle v3; jde o upřesnění a nutné technické úpravy. Vo
 - Fixture `TestDb.pokladna` zapisuje audit změny Z (`prvni;z=-><b>` / `zmena;z=<a>-><b>`) s koncovkou `;test=fixture`; pomůcka `udalosti()` ji vynechá. Testy schématu 2b/2c, kterým nové triggery zakryjí testované omezení (CHECK, FK, `trzba_vznik`), triggery v testovací DB ruší (`DROP TRIGGER`, `bezAudituZ()`), nebo přijmou kteroukoli z hlášek (`odmitneNekterou`). `kopieSWalem` zapíše předem audit `OBNOVA_ZALOHY`.
 - `TransakceNonCancellableTest` ověřuje výjimku z háčku PR 6; výjimku přímo ze `stavRady.poCommitu` bez úpravy produkčního kódu vyvolat nejde (zápis do trezoru je asynchronní a chyby nepropaguje). Část `zvolZ` je 5b.
 - `MereniProdejeTest` (opt-in, zařízení) v 5a není.
+
+### 0.9 Implementace 5b: odchylky od návrhu (14. 12. 2026)
+
+Chování podle v3 a kap. 0.8; schéma beze změny (labely a triggery z 5a stačí). Kód: `rada/VolbaZ.kt` (jediné místo `zmenitZarizeni`, `novaInstalace` a auditu volby – Z15b, Z17), `rada/PrepocetVolby.kt`, `rada/ValidacePokladny.kt`, `Konfigurace.kt`.
+
+**Otevřené (nerozhodnuto, neimplementováno):** zaplacená QR + `RESTART_RADY` (kap. 5.4, 17 „PR 5b“). Návrh neurčuje tvar API ani to, jak core pozná, že platba už byla přijata (T2a s `RestartRady` dnes nic nezaznamená). Rozhodne autor; do té doby rezervace při volbě Z po `RESTART_RADY` jen propadne (`NEDOKONCENO`, `CISLO_PROPADLO`, částky v `rezervace_qr` zůstávají).
+
+**API**
+
+- `RucniVylouceni` se ověří už při vzniku (`require`: Z 1–9, `posledniCislo` = `RRZNNNNNNN` produkce – rok 26–99, Z 1–9, pořadí ≥ 1; veřejné `RucniVylouceni.platneCislo` pro UI). Neověřená hodnota tak nikdy nedojde do auditu (bezpecak); neplatný vstup = `IllegalArgumentException`, ne `ZmenaZVysledek`.
+- **`OdpovediOnboardingu.potvrzeniNeuplne: Boolean = false`** navíc: API kap. 2.1 nemělo pro `zalozPokladnu` cestu, jak potvrdit neúplnou volbu (nečitelná odložená DB, nedostupný trezor, „dříve používáno“ bez údajů) – onboarding by nešel dokončit.
+- `zalozPokladnu` sloučí ruční vyloučení z volby a z onboardingu; audit `posledni=` proto smí nést až 2 čísla oddělená čárkou (parser je čte zpět).
+- `nactiVolbuZ(rucne)` bez rozhodnutí: trvá-li rozhodnutí, nebo v PLAYGROUNDU → `Neaktualni`.
+- `navrhZ` vrací `null` i u neúplné volby (kap. 6.2: Z se nenabídne jako výchozí).
+- `zvolZ`: bez pokladny → `Nepovoleno` (první konfigurace = `zalozPokladnu`); u klonu bez odpovědi `puvodniProdava` → `NeplatneUdaje(["puvodniProdava"])`; `id_pokl` mimo STRING20 → `NeplatneUdaje(["idPokl"])`.
+- Výsledek `Zmeneno(znackaZapsana)` bez zápisu značky (`RESTART_RADY`, nastavení, onboarding bez rozhodnutí) = `krok7.znacka ≠ CEKA_BLOKUJE` (pseudokód kap. 6.3 vracel `Zmeneno(false)`, což podle KDoc znamená „prodej stojí“). `upravPokladnu` a PLAYGROUND vracejí `Zmeneno(true)`.
+- `zalozPokladnu` v PRODUKCI bez rozhodnutí se stavem značky `NEZJISTENO` (detekce přeskočena, trezor nečitelný) → `ZnackaNezapsana` (fail-closed; kap. 6.5 bod 2 řešil jen `CEKA_BLOKUJE`).
+- PLAYGROUND: `zalozPokladnu` s volbou → `Nepovoleno`, Z ≠ 0 → `NeplatneUdaje(["z"])`; PRODUKCE Z mimo 1–9 → totéž. `JEN_OVERENI`: konfigurace i úprava ano.
+- `KonfiguracePokladny.pokladna()`: chyba čtení → výjimka (`DbZavrenaException`), nikdy `null` (null = nenakonfigurováno).
+- `upravPokladnu`: beze změny → `Zmeneno(true)` bez auditu; varování jen pro změněná pole; `VyzadujePotvrzeniUdaju` nese všechna nepotvrzená varování najednou.
+- Kontrolní součet EIČ: 8 číslic = IČO (mod 11), 9 číslic = RČ před 1954 (bez kontroly), 10 číslic = RČ dělitelné 11 nebo výjimka (zbytek prvních 9 číslic 10, poslední 0); jinak varování. Datum v RČ se neověřuje.
+
+**Volba a transakce**
+
+- **`NOVA_DB` (a)–(c) už v `nactiVolbuZ`:** jinak by UI stávající Z nemělo jak nabídnout (`DB_POKLADNA` je tvrdě). V transakci `zvolZ` se (a)–(c) ověří znovu; (b) „evidence přestala být prázdná“ se v praxi projeví už jako změna situace (`Neaktualni`).
+- **Kontrola hodin volby** (`PrideleniCisla.hodinyVolby`): stejná pravidla jako prodej + rok odložených DB z tokenu, ale rozhodují jen **nepotvrditelné** důvody (1, 2, 4, 5 s rokem nejen z vlastních čísel). Potvrditelné (3, 5 jen z vlastních čísel, 6 `OVERIT_DATUM`) by volbu zablokovaly bez tokenu (prodej při rozhodnutí stojí dřív, než token vznikne); ověří je první prodej po volbě. `zvolZ` s rokem pod rokem odložených → `NeverohodnyCas(ROK_PRED_POTVRZENYM)`.
+- Po vyřešení `RESTART_RADY` z kroku 7 se vynuluje i rozhodnutí ve výsledku kroku 7 (`sZnackou` se stejnou značkou), aby se při vrácení instance z registru nevrátilo.
+- Propadnutí rezervace při volbě maže položky rezervace (jako `zrusQr`, D3).
+- `zvolZ` čte před transakcí `stavRady.nactiJednou()` (čas FS a stavy pro kontrolu hodin, jako prodej).
+
+**Audit (kap. 8)**
+
+- Audit nového Z navíc `;konec=<RRZNNNNNNN>` = poslední číslo staré řady (docs/26 D6). První číslo nové řady se neuvádí: vznikne až prvním prodejem (i v jiném roce) a plyne z `cislo_dokladu`.
+- `;idPokl=NOVE|BEZE_ZMENY` u každého nového Z (návrh jen u klonu).
+- `AuditVolby.zapis` ověří ASCII a ≤ 200 znaků (jinak výjimka → rollback → `Chyba`); nejdelší možný detail test hlídá (klon, 8 ručních Z – 9 = vyčerpání, 2 čísla, `rokOdl`, `konec`).
+
+**Lint**
+
+- `PrideleniCisla`: `@Suppress("TooManyFunctions")` (jediný soubor přidělení a vstupů kontroly hodin); `volbaVOperaci`: `@Suppress("CyclomaticComplexMethod")` (čtení zdrojů volby, dřív v baseline jako `volbaPodZamkem`). Baseline beze změny.
+
+**Testy (kap. 11)**
+
+- `VolbaZRucneTest`, `VolbaZZapisTest`, `ZJenPresVolbuTest` (triggery samotné kryje `SchemaPr5Test` z 5a), `PrvniKonfiguraceTest`, `RezervaceKlonTest`, `ValidacePokladnyTest`, `AuditVolbyTest` (formát a výpisy 5b).
+- Části jiných tříd: `zvolZ` zrušené po commitu = `VolbaZZapisTest.zruseniPoCommitu`; `zvolZ` s rokem pod odloženými = `KontrolaHodinDbTest.zvolZSRokemPodOdlozenymi`; `zavri` během `nactiVolbuZ` = `VolbaZSoubehTest.zavriBehemVolby`.
+- Testovací háček `VolbaZ.hakPoCommitu` (mezi commitem a značkou).
 
 ---
 
