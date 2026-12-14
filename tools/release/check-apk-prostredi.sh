@@ -92,7 +92,12 @@ application-debuggable"
 application-debuggable"
   ocekavej 1 "cizí ID (P4)"                       --release "package: name='org.fork.pokladna' versionCode='1'"
   ocekavej 1 "ID s velkými písmeny"               --release "package: name='CZ.ok3nko.pokladna' versionCode='1'"
-  ocekavej 2 "chybí řádek package"                --release "application: label='Pokladna'"
+  ocekavej 1 "ID se sufixem pokladnax"            --release "package: name='cz.ok3nko.pokladnax' versionCode='1'"
+  ocekavej 1 "debug ID .debug.test"               --debug "package: name='cz.ok3nko.pokladna.debug.test' versionCode='1'
+application-debuggable"
+  ocekavej 1 "debuggable jen podřetězcem (debug)"  --debug "package: name='cz.ok3nko.pokladna.debug' versionCode='1'
+application-debuggable-x"
+  ocekavej 2 "chybí řádek package"               --release "application: label='Pokladna'"
   ocekavej 2 "dva řádky package"                  --release "$REL
 $REL"
   printf '%s\n' "$REL" > "$tmp/chyba.apk"
@@ -105,7 +110,22 @@ $REL"
   rc3=$?
   AAPT2="$tmp/neexistuje-aapt2" "$0" --release "$tmp/1.apk" >/dev/null 2>&1
   rc4=$?
+  # vícenásobné přepínače: platný pár OK, jeden špatný => 1; neznámý přepínač a chybějící cesta => 2
+  printf '%s\n' "$DBG" > "$tmp/dbg.apk"
+  printf '%s\n' "$REL" > "$tmp/rel.apk"
+  AAPT2="$tmp/aapt2" "$0" --release "$tmp/rel.apk" --debug "$tmp/dbg.apk" >/dev/null 2>&1
+  rc5=$?
+  AAPT2="$tmp/aapt2" "$0" --release "$tmp/rel.apk" --debug "$tmp/rel.apk" >/dev/null 2>&1
+  rc6=$?
+  AAPT2="$tmp/aapt2" "$0" --foo "$tmp/rel.apk" >/dev/null 2>&1
+  rc7=$?
+  AAPT2="$tmp/aapt2" "$0" --release >/dev/null 2>&1
+  rc8=$?
   set -e
+  [ "$rc5" -eq 0 ] || { echo "samotest SELHAL: release+debug pár (čekáno 0, bylo $rc5)"; selhalo=$((selhalo + 1)); }
+  [ "$rc6" -eq 1 ] || { echo "samotest SELHAL: druhý APK špatně (čekáno 1, bylo $rc6)"; selhalo=$((selhalo + 1)); }
+  [ "$rc7" -eq 2 ] || { echo "samotest SELHAL: neznámý přepínač (čekáno 2, bylo $rc7)"; selhalo=$((selhalo + 1)); }
+  [ "$rc8" -eq 2 ] || { echo "samotest SELHAL: přepínač bez cesty (čekáno 2, bylo $rc8)"; selhalo=$((selhalo + 1)); }
   [ "$rc" -eq 2 ] || { echo "samotest SELHAL: aapt2 vrátí chybu (čekáno 2, bylo $rc)"; selhalo=$((selhalo + 1)); }
   [ "$rc2" -eq 2 ] || { echo "samotest SELHAL: neexistující APK (čekáno 2, bylo $rc2)"; selhalo=$((selhalo + 1)); }
   [ "$rc3" -eq 2 ] || { echo "samotest SELHAL: bez argumentů (čekáno 2, bylo $rc3)"; selhalo=$((selhalo + 1)); }

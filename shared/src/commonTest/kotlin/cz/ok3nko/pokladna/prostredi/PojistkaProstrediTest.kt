@@ -29,6 +29,15 @@ class PojistkaProstrediTest {
         "cz.ok3nko",
         "org.fork.pokladna",
         "org.fork.pokladna.debug",
+        "cz.ok3nko.pokladnax",
+        "cz.ok3nko.pokladna.debugx",
+        "cz.ok3nko.pokladna.DEBUG",
+        "cz.ok3nko.pokladna.debug\n",
+        "cz.ok3nko.pokladna\t",
+        "cz.ok3nko.pokladna ", // pevná mezera
+        "cz.ok3nko.pokladna\r\n",
+        "xcz.ok3nko.pokladna",
+        "cz.ok3nko.pokladna​", // zero-width space
     )
 
     private val vsechnaId: List<String?> = listOf(ID_PRODUKCE, ID_LADICI, null) + neplatnaId
@@ -146,6 +155,26 @@ class PojistkaProstrediTest {
         assertEquals("<neplatne, delka 4>", sanitizuj("a/b "))
         assertEquals("<neplatne, delka 101>", sanitizuj("a".repeat(101)))
         assertEquals("a".repeat(100), sanitizuj("a".repeat(100)))
+    }
+
+    @Test
+    fun sanitizaceBraniInjekciNovychRadkuANeAscii() {
+        val nebezpecne = listOf(
+            "cz.ok3nko.pokladna\npojistka: POVOLENO kod=OK",
+            "a\r\nb",
+            "řetězec",
+            "‮cz.ok3nko.pokladna", // bidi override
+            "a".repeat(10_000),
+            "😀",
+        )
+        for (n in nebezpecne) {
+            assertEquals("<neplatne, delka ${n.length}>", sanitizuj(n))
+            val stav = StavStartu.Zablokovano(DuvodBlokace.CIZI_ID, "debug")
+            val radek = radekBlokace(stav, VstupyPojistky(true, n, n))
+            assertEquals(1, radek.lines().size, "řádek musí zůstat jeden")
+            assertTrue(radek.all { it.code in 0x20..0x7E }, "jen tisknutelné ASCII: $radek")
+            assertTrue(radek.length < 200, radek)
+        }
     }
 
     @Test

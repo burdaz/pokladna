@@ -201,4 +201,62 @@ class ProvedStartTest {
         assertNull(app.koin.getOrNull<SestaveniInfo>())
         assertNull(app.koin.getOrNull<OvereneProstredi>())
     }
+
+    @Test
+    fun vyjimkaKoinuVPovolenoPropadne() {
+        assertFailsWith<IllegalStateException> {
+            provedStart(
+                vstupy = VstupyPojistky(true, ID_LADICI),
+                initLogu = { _, _ -> logovaniProTest(udalosti) },
+                platformniModul = { _, _ -> module { } },
+                spustKoin = { error("koin") },
+            )
+        }
+    }
+
+    @Test
+    fun vyjimkaKoinuPriBlokaciPropadneAPredanyGrafJeMinimalni() {
+        var predaneModuly: List<Module> = emptyList()
+        assertFailsWith<IllegalStateException> {
+            provedStart(
+                vstupy = VstupyPojistky(true, ID_PRODUKCE),
+                initLogu = { _, _ -> logovaniProTest(udalosti) },
+                platformniModul = { _, _ -> module { } },
+                spustKoin = { moduly ->
+                    predaneModuly = moduly
+                    error("koin")
+                },
+            )
+        }
+        val app = koinApplication { modules(predaneModuly) }.also { aplikace += it }
+        assertNull(app.koin.getOrNull<OvereneProstredi>())
+        assertNull(app.koin.getOrNull<DomuViewModel>())
+        assertNotNull(app.koin.getOrNull<ChybaProstrediViewModel>())
+    }
+
+    @Test
+    fun blokacePoradiInitWarnModulKoin() {
+        spust(VstupyPojistky(false, ID_LADICI))
+        val poradi = udalosti.map {
+            when {
+                it.startsWith("initLogu") -> "init"
+                it.startsWith("log:Warn") -> "warn"
+                it.startsWith("platformniModul") -> "modul"
+                it == "koin" -> "koin"
+                else -> "jine:$it"
+            }
+        }
+        assertEquals(listOf("init", "warn", "modul", "koin"), poradi)
+    }
+
+    @Test
+    fun cizieIdSInjekciSeVLoguNeobjevi() {
+        spust(VstupyPojistky(true, "x\npojistka: Povoleno"))
+        val warn = udalosti.filter { it.startsWith("log:Warn:") }
+        assertEquals(1, warn.size)
+        // značku „<neplatne, delka N>“ redakce logu (core) nahrazuje „<xml odstraněno>“ – proto jen invarianty
+        assertTrue(warn.single().startsWith("log:Warn:Prostredi:pojistka: ZABLOKOVANO kod=P4 binarka=debug id="), warn.single())
+        assertTrue(!warn.single().contains("Povoleno"), warn.single())
+        assertTrue(!warn.single().contains('\n'), warn.single())
+    }
 }
