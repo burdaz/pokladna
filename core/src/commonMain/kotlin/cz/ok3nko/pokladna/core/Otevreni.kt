@@ -106,7 +106,15 @@ sealed interface UpozorneniPriOtevreni {
      */
     data class ZnackaNezapsana(val blokuje: Boolean) : UpozorneniPriOtevreni
 
+    /**
+     * TRVALÉ (docs/25 kap. 0.9, Q4 A): QR propadlá po restartu řady, u které obsluha stiskla Zaplaceno, čeká na
+     * rozhodnutí – zaevidovat (`ProdejService.zaevidujPropadlouQr`) nebo odmítnout (`odmitniPropadlouQr`). Odvozuje se
+     * z DB, takže přežije restart aplikace.
+     */
+    data class PropadlaQrPoRestartu(val poradCis: String, val pridelen: Long, val castkaQr: Long, val celkem: Long) :
+        UpozorneniPriOtevreni
+
     val trvale: Boolean
         get() = this is NedokoncenaQr || this is OdlozeneDb || (this is PoskozeniNepotvrzeno && opakovane) ||
-            this is TrezorNedostupny || this is ZnackaNezapsana
+            this is TrezorNedostupny || this is ZnackaNezapsana || this is PropadlaQrPoRestartu
 }

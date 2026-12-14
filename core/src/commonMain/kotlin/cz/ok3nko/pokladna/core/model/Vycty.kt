@@ -121,4 +121,10 @@ enum class TypUdalosti(override val kod: String) : KodDb {
 
     /** [Q1 A]: příznak poškození, `integrity_check` prošel (docs/22 kap. 6.3). */
     POSKOZENI_NEPOTVRZENO("POSKOZENI_NEPOTVRZENO"),
+
+    /**
+     * QR zaplacená před restartem řady (docs/25 kap. 0.9; rozhodnutí autora 14. 12. 2026, Q3–Q5 A): stisk Zaplaceno
+     * s `RestartRady`, vazba na nové číslo, nebo odmítnutí. Hlídá trigger `qr_po_restartu`.
+     */
+    QR_PO_RESTARTU("QR_PO_RESTARTU"),
 }

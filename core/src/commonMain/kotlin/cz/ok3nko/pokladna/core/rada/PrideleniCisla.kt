@@ -43,6 +43,7 @@ internal sealed interface Prideleni {
  * Vše běží **uvnitř** `ZapisDb.zapisovaTransakce` na `zapis.dispatcher`; prvním krokem je [predProdejem]
  * (rozhodnutí o zařízení, značka, K5, `TREZOR_BEZ_PODPORY`, kontrola hodin) – bez TOCTOU.
  */
+@Suppress("TooManyFunctions") // jediný soubor přidělení a vstupů kontroly hodin (kontrola Z15) – záměrně pohromadě
 internal class PrideleniCisla(private val core: PokladnaCore, private val stavRady: StavRadyTrezor) {
 
     /** Krok 1–3b (kap. 3.5): zařízení, pokladna, hodiny a varování. */
@@ -121,6 +122,17 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
     }
 
     /**
+     * Kontrola hodin se stejnými vstupy jako [predProdejem], ale **bez auditu** (rozhodnutí autora 14. 12. 2026, Q7 A:
+     * záznam stisku Zaplaceno při trvajícím `RESTART_RADY` nesmí nic zapsat, když čas není věrohodný). `null` = čas
+     * věrohodný, jinak výsledek s tokenem potvrzení (lze-li potvrdit). [ted] = tentýž čas, kterým se pak zapíše stisk.
+     */
+    fun PokladnaDb.hodinyBezAuditu(ted: Long): ProdejVysledek.NeverohodnyCas? {
+        val v = KontrolaHodin.vyhodnot(ted, vstupyHodin(ted)) as? VerdiktHodin.Neverohodne ?: return null
+        val token = if (v.potvrditLze) TokenPotvrzeni(ted, v.duvod, core.prostredi) else null
+        return ProdejVysledek.NeverohodnyCas(v.duvod, token)
+    }
+
+    /**
      * Potvrzení času obsluhou (P2 A, P1 A; kap. 4.5): verdikt se přepočítá s čerstvým časem; zapíše se jen
      * při stejném důvodu, který lze potvrdit, a |teď − token| ≤ 600 s. Jinak nový verdikt s novým tokenem.
      */
@@ -140,6 +152,24 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
         return null
     }
 
+    /**
+     * Kontrola hodin pro volbu Z a první konfiguraci (docs/25 kap. 4.3, 6.3): stejná pravidla jako prodej, navíc
+     * rok odložených DB z tokenu volby ([rokOdl]; `zvolZ` odmítne `rok(teď) <` rok odložených). Rozhodují jen
+     * **nepotvrditelné** důvody: potvrditelné (pravidla 3, 5 jen z vlastních čísel, 6) by volbu zablokovaly bez
+     * tokenu (prodej při rozhodnutí stojí dřív, než token vznikne) – ověří je až první prodej po volbě.
+     * Stavy řady a čas FS bere z čerstvého čtení trezoru před transakcí ([stavy], [casFs]; review 5b bezpecak 5),
+     * ne ze snímku `StavRadyTrezor`.
+     * @return důvod, nebo `null` = volbu lze zapsat
+     */
+    fun PokladnaDb.hodinyVolby(ted: Long, rokOdl: Int?, stavy: List<StavRady>, casFs: Long?): DuvodNeverohodnehoCasu? {
+        val vstupy = vstupyHodin(ted, rokOdl, CerstvyTrezor(stavy, casFs))
+        val v = KontrolaHodin.vyhodnot(ted, vstupy) as? VerdiktHodin.Neverohodne ?: return null
+        return if (v.potvrditLze) null else v.duvod
+    }
+
+    /** Čerstvě přečtené stavy řady a čas FS (volba Z) místo snímku `StavRadyTrezor`. */
+    private class CerstvyTrezor(val stavy: List<StavRady>, val casFs: Long?)
+
     private fun PokladnaDb.pokladna(): Pokladna? = konfiguraceQueries.pokladna().executeAsOneOrNull()?.let {
         Pokladna(it.eic_popl, it.id_jednotky.toInt(), it.id_pokl, it.cislo_zarizeni.toInt(), it.mezni_doba_ms)
     }
@@ -153,19 +183,32 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
         if (v.predMinimalnimDatem) add(VarovaniProdeje.PredMinimalnimDatem)
     }
 
-    /** Vstupy kontroly hodin (kap. 4.1) čtené v transakci; po potvrzení času podle snímku (kap. 4.5). */
-    private fun PokladnaDb.vstupyHodin(ted: Long): VstupyHodin {
+    /**
+     * Vstupy kontroly hodin (kap. 4.1) čtené v transakci; po potvrzení času podle snímku (kap. 4.5). [rokOdlNavic] =
+     * rok odložených DB z tokenu volby Z (kap. 4.3; stejný filtr ≤ rok(teď) + 1).
+     */
+    private fun PokladnaDb.vstupyHodin(
+        ted: Long,
+        rokOdlNavic: Int? = null,
+        cerstvy: CerstvyTrezor? = null,
+    ): VstupyHodin {
         val prod = core.prostredi == EetEnvironment.PRODUKCE
         val (casDb, rokDb) = vlastniZaznamy()
-        val casFs = if (prod) stavRady.casFs else null
+        val casFs = when {
+            !prod -> null
+            cerstvy != null -> cerstvy.casFs
+            else -> stavRady.casFs
+        }
+        val stavy = if (!prod) emptyList() else cerstvy?.stavy ?: stavRady.stavy
+        val rok = PragueTime.rok(ted)
         return VstupyHodin(
             prostredi = core.prostredi,
             posledniCasDb = casDb,
             rokyVlastni = rokDb,
             datPrijOvereny = pokusQueries.datPrijOvereny().executeAsOneOrNull()?.dat_prij,
             casFs = casFs,
-            rokOdlozenych = rokOdlozenych(PragueTime.rok(ted)),
-            stavyTrezoru = if (prod) stavRady.stavy else emptyList(),
+            rokOdlozenych = listOfNotNull(rokOdlozenych(rok), rokOdlNavic?.takeIf { it <= rok + 1 }).maxOrNull(),
+            stavyTrezoru = stavy,
             datumOvereno = prod && (casFs != null || datumOverenoVDb()),
             evidencePrazdna = ciselnaRadaQueries.evidencePrazdna().executeAsOne(),
         )

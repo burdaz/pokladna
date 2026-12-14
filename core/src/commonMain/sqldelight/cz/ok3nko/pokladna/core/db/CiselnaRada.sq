@@ -238,7 +238,45 @@ SELECT poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem
 FROM rezervace_polozka WHERE porad_cis = :poradCis ORDER BY poradi;
 
 propadlaVObdobi:
-SELECT c.porad_cis, c.duvod_propadnuti, c.pridelen, c.uzavren, r.castka_qr, r.celkem
+SELECT c.porad_cis, c.duvod_propadnuti, c.pridelen, c.uzavren, r.castka_qr, r.celkem,
+  EXISTS (SELECT 1 FROM udalost p WHERE p.typ = 'CISLO_PROPADLO'
+          AND p.detail = 'porad=' || c.porad_cis || ';duvod=NEDOKONCENO;restart=1') AS po_restartu,
+  (SELECT substr(u.detail, 7, 10) FROM udalost u WHERE u.typ = 'QR_PO_RESTARTU' AND substr(u.detail, 1, 6) = 'porad='
+   AND substr(u.detail, -10) = c.porad_cis LIMIT 1) AS zaevidovano_jako
 FROM cislo_dokladu c LEFT JOIN rezervace_qr r ON r.porad_cis = c.porad_cis
 WHERE c.stav = 'PROPADLO' AND c.uzavren >= :od AND c.uzavren < :doExkl
 ORDER BY c.rok, c.zarizeni, c.poradi;
+
+-- docs/25 kap. 0.9 (Q1, Q3, Q4 A): QR propadlá při volbě Z po RESTART_RADY – čas stisku Zaplaceno (první záznam
+-- 'zaplaceno'), vyřízení (vazba na nové číslo / odmítnutí). Podmínky způsobilosti shodně s triggerem qr_po_restartu.
+propadlaPoRestartu:
+SELECT c.porad_cis, c.pridelen, r.castka_qr, r.celkem,
+  (SELECT max(x.cas) FROM (SELECT z.cas FROM udalost z WHERE z.typ = 'QR_PO_RESTARTU'
+   AND z.detail = 'zaplaceno;porad=' || c.porad_cis ORDER BY z.id LIMIT 1) x) AS stisk,
+  (SELECT substr(u.detail, 7, 10) FROM udalost u WHERE u.typ = 'QR_PO_RESTARTU' AND substr(u.detail, 1, 6) = 'porad='
+   AND substr(u.detail, -10) = c.porad_cis LIMIT 1) AS zaevidovano,
+  EXISTS (SELECT 1 FROM udalost u WHERE u.typ = 'QR_PO_RESTARTU' AND u.detail = 'odmitnuto;puvodni=' || c.porad_cis)
+   AS odmitnuto
+FROM cislo_dokladu c JOIN rezervace_qr r ON r.porad_cis = c.porad_cis
+WHERE c.porad_cis = :poradCis AND c.ucel = 'QR' AND c.stav = 'PROPADLO' AND c.duvod_propadnuti = 'NEDOKONCENO'
+  AND EXISTS (SELECT 1 FROM udalost pr JOIN udalost v ON v.id = pr.id + 1
+              WHERE pr.typ = 'CISLO_PROPADLO' AND pr.detail = 'porad=' || c.porad_cis || ';duvod=NEDOKONCENO;restart=1'
+                AND v.typ = 'RESTART_RADY' AND substr(v.detail, 1, 8) = 'situace=');
+
+-- Q4 A: způsobilé a dosud nevyřízené propadlé QR po restartu (trvalé upozornění, odvozené z DB)
+propadleQrCekajici:
+SELECT c.porad_cis, c.pridelen, r.castka_qr, r.celkem
+FROM cislo_dokladu c JOIN rezervace_qr r ON r.porad_cis = c.porad_cis
+WHERE c.ucel = 'QR' AND c.stav = 'PROPADLO' AND c.duvod_propadnuti = 'NEDOKONCENO'
+  AND EXISTS (SELECT 1 FROM udalost pr JOIN udalost v ON v.id = pr.id + 1
+              WHERE pr.typ = 'CISLO_PROPADLO' AND pr.detail = 'porad=' || c.porad_cis || ';duvod=NEDOKONCENO;restart=1'
+                AND v.typ = 'RESTART_RADY' AND substr(v.detail, 1, 8) = 'situace=')
+  AND EXISTS (SELECT 1 FROM udalost z WHERE z.typ = 'QR_PO_RESTARTU' AND z.detail = 'zaplaceno;porad=' || c.porad_cis)
+  AND NOT EXISTS (SELECT 1 FROM udalost u WHERE u.typ = 'QR_PO_RESTARTU'
+                  AND (u.detail = 'odmitnuto;puvodni=' || c.porad_cis
+                       OR (substr(u.detail, 1, 6) = 'porad=' AND substr(u.detail, -10) = c.porad_cis)))
+ORDER BY c.pridelen, c.porad_cis;
+
+-- Q3 A: záznam stisku Zaplaceno s RestartRady už existuje (zapisuje se jednou)
+zaplacenoPredRestartem:
+SELECT EXISTS (SELECT 1 FROM udalost WHERE typ = 'QR_PO_RESTARTU' AND detail = 'zaplaceno;porad=' || :poradCis);
