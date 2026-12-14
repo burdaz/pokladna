@@ -454,7 +454,12 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
      */
     private fun PokladnaDb.propadniRezervaci(propadnout: Boolean, poRestartu: Boolean, ted: Long): List<String> {
         if (!propadnout) return emptyList()
-        return ciselnaRadaQueries.otevrenaRezervace().executeAsList().map { o ->
+        val otevrene = ciselnaRadaQueries.otevrenaRezervace().executeAsList()
+        // review 5b bezpecak D2: propadnutí s ;restart=1 musí být hned před auditem vyřešení (trigger qr_po_restartu:
+        // id + 1) – víc rezervací by vložilo další záznam mezi ně; DB pustí nejvýš jednu (cislo_jedna_rezervace),
+        // tady pojistka: jinak výjimka a rollback celé volby
+        check(!poRestartu || otevrene.size <= 1) { "Víc otevřených rezervací" }
+        return otevrene.map { o ->
             val p = o.porad_cis
             check(ciselnaRadaQueries.propadnout(ted, DuvodPropadnuti.NEDOKONCENO, p).value == 1L) { "Rezervace" }
             val zaplaceno = poRestartu && ciselnaRadaQueries.zaplacenoPredRestartem(p).executeAsOne()

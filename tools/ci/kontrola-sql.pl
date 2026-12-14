@@ -177,6 +177,10 @@ my @ZAKAZY = (
     #      Q5 A: audit QR po restartu řady (stisk, vazba, odmítnutí) jen AuditProdeje.kt; výčet v model/Vycty.kt
     { id => 'Z17', jen_kt => 1, re => qr/\bQR_PO_RESTARTU\b/,
       povoleno => sub { relativni($_[0]) =~ m{^$CORE/(?:prodej/AuditProdeje|model/Vycty)\.kt$} } },
+    #      review 5b (bezpecak D3): zápis auditu QR po restartu (stisk, vazba, odmítnutí) volá jen prodej;
+    #      label ciselnaRadaQueries.zaplacenoPredRestartem (čtení) je volný
+    { id => 'Z17', jen_kt => 1, re => qr/\bAuditProdeje\s*\.\s*(?:zaplacenoPredRestartem|qrPoRestartu\w+)\b|::\s*(?:zaplacenoPredRestartem|qrPoRestartu\w+)\b/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/prodej/ProdejServiceImpl\.kt$} } },
     # Z14d: zpevněné spojení otevírá jen CteniZarizeni (deklarace a implementace v UlozisteDb.kt)
     { id => 'Z14d', re => qr/\botevriNeduveryhodnou\b/,
       povoleno => sub { relativni($_[0]) =~ m{^(?:$CTENI_ZARIZENI|core/src/commonMain/\Q$BALICEK\E/UlozisteDb\.kt)$} } },

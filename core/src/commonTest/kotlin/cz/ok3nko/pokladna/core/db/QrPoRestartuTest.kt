@@ -297,16 +297,23 @@ class QrPoRestartuTest {
         for (d in tvary) {
             odmitne(d)
         }
-        // platná vazba projde jednou; pak ani druhá, ani odmítnutí, ani jiná vazba téhož nového čísla
-        t.sql(zapis("porad=$n;puvodni=$p"))
+        // bezpecak D1: n je QR POUZITO s tržbou, ale po něm vznikla další čísla → nevzniklo v téže transakci
         odmitne("porad=$n;puvodni=$p")
-        odmitne("odmitnuto;puvodni=$p")
+        // druhé způsobilé propadlé číslo připravené předem (izolovaný test „jiná vazba téhož nového čísla“)
         val p2 = t.rezervace()
         t.sql(zapis("zaplaceno;porad=$p2"))
         propadni(p2)
         audit(TypUdalosti.CISLO_PROPADLO, "porad=$p2;duvod=NEDOKONCENO;restart=1")
         vyreseni()
-        odmitne("porad=$n;puvodni=$p2")
+        // nové číslo jako poslední (rowid): platná vazba projde jednou; pak ani druhá, ani odmítnutí, ani vazba téhož
+        // nového čísla na jiné propadlé číslo
+        val n2 = t.rezervace()
+        q.pouzitRezervaci(t.cas, n2)
+        t.trzba(10_000, 0, 10_000, n2)
+        t.sql(zapis("porad=$n2;puvodni=$p"))
+        odmitne("porad=$n2;puvodni=$p")
+        odmitne("odmitnuto;puvodni=$p")
+        odmitne("porad=$n2;puvodni=$p2")
         t.sql(zapis("odmitnuto;puvodni=$p2"))
         odmitne("odmitnuto;puvodni=$p2")
     }

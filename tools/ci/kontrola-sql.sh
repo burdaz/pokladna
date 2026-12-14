@@ -365,6 +365,12 @@ ocekavej 0 "Z17 QR_PO_RESTARTU v AuditProdeje" "$(vzorekCesta $K/prodej/AuditPro
 ocekavej 0 "Z17 QR_PO_RESTARTU ve výčtu" "$(vzorekCesta $K/model/Vycty.kt 'QR_PO_RESTARTU("QR_PO_RESTARTU"),')"
 ocekavej 1 "Z17 QR_PO_RESTARTU v ProdejServiceImpl" "$(vzorekCesta $K/prodej/ProdejServiceImpl.kt 'udalostQueries.zapsat(t, TypUdalosti.QR_PO_RESTARTU, d)')"
 ocekavej 1 "Z17 QR_PO_RESTARTU ve VolbaZ" "$(vzorekCesta $K/rada/VolbaZ.kt 'val t = TypUdalosti.QR_PO_RESTARTU')"
+# review 5b (bezpecak D3): zápis auditu QR po restartu jen z ProdejServiceImpl.kt; čtecí label je volný
+ocekavej 0 "Z17 AuditProdeje.qrPoRestartu* v ProdejServiceImpl" "$(vzorekCesta $K/prodej/ProdejServiceImpl.kt 'AuditProdeje.zaplacenoPredRestartem(this, p, t); AuditProdeje.qrPoRestartuOdmitnuta(this, p, t)')"
+ocekavej 1 "Z17 AuditProdeje.qrPoRestartuZaevidovana ve VolbaZ" "$(vzorekCesta $K/rada/VolbaZ.kt 'AuditProdeje.qrPoRestartuZaevidovana(this, n, p, t)')"
+ocekavej 1 "Z17 AuditProdeje.zaplacenoPredRestartem v PrideleniCisla" "$(vzorekCesta $K/rada/PrideleniCisla.kt 'AuditProdeje . zaplacenoPredRestartem(this, p, t)')"
+ocekavej 1 "Z17 reference ::qrPoRestartuOdmitnuta" "$(vzorekCesta $K/PokladnaCore.kt 'val f = AuditProdeje::qrPoRestartuOdmitnuta')"
+ocekavej 0 "Z17 label zaplacenoPredRestartem ve VolbaZ" "$(vzorekCesta $K/rada/VolbaZ.kt 'ciselnaRadaQueries.zaplacenoPredRestartem(p).executeAsOne()')"
 ocekavej 0 "Z14c parametr poCommitu mimo prodej/" "$(vzorekCesta $K/rada/A.kt 'fun f(poCommitu: () -> Unit) = poCommitu()')"
 ocekavej 1 "Z14c reference ::poCommitu"  "$(vzorekCesta $K/zarizeni/A.kt 'val f = stavRady::poCommitu')"
 

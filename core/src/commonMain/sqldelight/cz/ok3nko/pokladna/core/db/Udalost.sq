@@ -27,7 +27,8 @@ BEGIN SELECT RAISE(ABORT, 'udalost je jen pro pripis'); END;
 -- Rozhodnutí autora 14. 12. 2026 (docs/25 kap. 0.9, Q1, Q3–Q5 A; review 5b bezpecak 1): QR zaplacená před restartem řady.
 -- Projde jen jeden ze tří tvarů:
 --  'zaplaceno;porad=<P>' (26 zn.): stisk Zaplaceno s RestartRady, P je rezervované číslo QR;
---  'porad=<N>;puvodni=<P>' (35 zn.): vazba – N je QR POUZITO s tržbou a bez jiné vazby;
+--  'porad=<N>;puvodni=<P>' (35 zn.): vazba – N je QR POUZITO s tržbou, bez jiné vazby a poslední číslo podle rowid
+--    (vzniklo v téže transakci, review 5b bezpecak D1);
 --  'odmitnuto;puvodni=<P>' (28 zn.): obsluha platbu odmítla.
 -- U vazby a odmítnutí je P (posledních 10 znaků) QR PROPADLO NEDOKONCENO, má CISLO_PROPADLO s ';restart=1', po kterém
 -- hned následuje vyřešení RESTART_RADY (situace=…), před ním záznam 'zaplaceno', a ještě není vyřízené.
@@ -44,6 +45,8 @@ WHEN new.typ = 'QR_PO_RESTARTU' AND NOT coalesce(
       AND EXISTS (SELECT 1 FROM cislo_dokladu c WHERE c.porad_cis = substr(new.detail, 7, 10)
                   AND c.ucel = 'QR' AND c.stav = 'POUZITO')
       AND EXISTS (SELECT 1 FROM trzba t WHERE t.porad_cis = substr(new.detail, 7, 10))
+      AND substr(new.detail, 7, 10) IS (SELECT c.porad_cis FROM cislo_dokladu c
+                                        WHERE c.rowid = (SELECT max(rowid) FROM cislo_dokladu))
       AND NOT EXISTS (SELECT 1 FROM udalost u WHERE u.typ = 'QR_PO_RESTARTU'
                       AND substr(u.detail, 1, 17) = substr(new.detail, 1, 17)))
      OR (length(new.detail) = 28
