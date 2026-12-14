@@ -47,6 +47,9 @@ internal class FakeTrezor(
     /** Před vrácením stavů (souběh `nactiJednou`). */
     var priCteniStavu: (() -> Unit)? = null
 
+    /** Na začátku [ulozStavRady] (zaseklý nebo pomalý zápis stavu × `zavri`). */
+    var priZapisuStavu: (() -> Unit)? = null
+
     /** Alias → výsledek [existujeAlias]; neznámý alias = `Nalezeno(false)`. */
     val aliasy = mutableMapOf<String, Trezor<Boolean>>()
     var hazet: Set<String> = emptySet()
@@ -105,6 +108,7 @@ internal class FakeTrezor(
     @Suppress("ReturnCount") // fake: bez podpory, selhání, zápis
     override fun ulozStavRady(prostredi: EetEnvironment, stav: StavRady): Boolean {
         zapisyStavu++
+        priZapisuStavu?.invoke()
         hod("ulozStavRady")
         if (!podpora) return false
         if (!zapisStavuUspeje) return false

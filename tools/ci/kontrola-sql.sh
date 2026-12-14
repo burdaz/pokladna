@@ -327,6 +327,53 @@ ocekavej 1 "Z16 .transaction{ v prodej/" "$(vzorekCesta $K/prodej/A.kt 'db.trans
 ocekavej 1 "Z16 transactionWithResult (" "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'db.transactionWithResult (false) { x() }')"
 ocekavej 0 "Z16 BranaDb"                 "$(vzorekCesta $K/db/BranaDb.kt 'db.transactionWithResult { x() }')"
 ocekavej 0 "Z16 SpravaSchematu"          "$(vzorekCesta $K/db/SpravaSchematu.kt 'x.transactionWithResult { blok() }')"
+# Tester 5a: další tvary, které Z15c/Z15d/Z16 chytají (regrese)
+ocekavej 1 "Z15c identifikátor v uvozovkách" "$(vzorekCesta $K/prodej/A.kt 'val s = "UPDATE \"ciselna_rada\" SET posledni = 0"')"
+ocekavej 1 "Z15c main.tabulka"           "$(vzorekCesta $K/prodej/A.kt 'val s = "UPDATE main.ciselna_rada SET posledni = 0"')"
+ocekavej 1 "Z15c [tabulka]"              "$(vzorekCesta $K/prodej/A.kt 'val s = "DELETE FROM [cislo_dokladu]"')"
+ocekavej 1 "Z15c escape \\u0020"         "$(vzorekCesta $K/rada/A.kt 'val s = "INSERT INTO udalost VALUES (1)"')"
+ocekavej 1 "Z15c velká písmena tabulky"  "$(vzorekCesta $K/prodej/A.kt 'val s = "update CISELNA_RADA set posledni = 0"')"
+ocekavej 1 "Z15c END TRANSACTION"        "$(vzorekCesta $K/prodej/A.kt 'val s = "END TRANSACTION"')"
+ocekavej 1 "Z15c COMMIT;"                "$(vzorekCesta $K/prodej/A.kt 'val s = "COMMIT;"')"
+ocekavej 1 "Z15c ROLLBACK TO / RELEASE"  "$(vzorekCesta $K/prodej/A.kt 'val a = "ROLLBACK TO sp"; val b = "RELEASE sp"')"
+ocekavej 1 "Z15c raw BEGIN přes řádky"   "$(vzorekCesta $K/prodej/A.kt 'val s = """
+BEGIN IMMEDIATE
+"""')"
+ocekavej 1 "Z15d executeQuery s mezerou" "$(vzorekCesta $K/prodej/A.kt 'd.executeQuery (null, s, m, 0)')"
+ocekavej 1 "Z16 transaction(noEnclosing)" "$(vzorekCesta $K/prodej/A.kt 'db.transaction(noEnclosing = true) { x() }')"
+ocekavej 0 "Z15c/d/16 bez hlášení: executeAsOne, zapisovaTransakce, oddělené literály" "$(vzorekCesta $K/prodej/A.kt 'val x = q.executeAsOne(); zapis.zapisovaTransakce { }; val s = "INSERT_KEY"; val p = "pokladna"; val t = "Updated: pokladna"')"
+
+# Známé chyby kontroly (tester 5a, obdoba @Ignore): obejití Z15c/Z15d/Z16 a falešná hlášení. Nepočítají se do
+# selhání; když se kontrola opraví, samotest vyzve přesunout vzorek do ocekavej. Hlavní ochrana jsou triggery DB.
+zname=0
+znamaChyba() {
+  local kod=$1 popis=$2 soubor=$3 rc
+  set +e
+  KONTROLA_SQL_POVOLENO="$tmp/povoleno.txt" KONTROLA_SQL_KOREN="$tmp" perl "$pl" "$soubor" >/dev/null 2>&1
+  rc=$?
+  set -e
+  if [ "$rc" -eq "$kod" ]; then
+    echo "samotest: známá chyba opravena, přesuň vzorek do ocekavej: $popis"
+  else
+    zname=$((zname + 1))
+  fi
+}
+# obejití (správně má hlásit = 1)
+znamaChyba 1 "Z15d pojmenované argumenty + šablona tabulky" "$(vzorekCesta $K/prodej/A.kt 'd.execute(identifier = null, sql = "UPDATE $t SET posledni = 0", parameters = 0)')"
+znamaChyba 1 "Z15d execute bez tečky (with(driver))" "$(vzorekCesta $K/prodej/A.kt 'with(driver) { execute(null, sql, 0) }')"
+znamaChyba 1 "Z15d identifikátor v proměnné" "$(vzorekCesta $K/prodej/A.kt 'val id: Int? = null; d.execute(id, sql, 0)')"
+znamaChyba 1 "Z15d reference SqlDriver::execute" "$(vzorekCesta $K/prodej/A.kt 'val e = SqlDriver::execute')"
+znamaChyba 1 "Z16 driver.newTransaction()" "$(vzorekCesta $K/prodej/A.kt 'val tx = driver.newTransaction()')"
+znamaChyba 1 "Z16 reference ::transaction" "$(vzorekCesta $K/prodej/A.kt 'val f = db::transaction')"
+znamaChyba 1 "Z16 transactionWithResult<T> {" "$(vzorekCesta $K/prodej/A.kt 'db.transactionWithResult<Int> { 1 }')"
+znamaChyba 1 "Z15c šablona s literálem \${\"…\"}" "$(vzorekCesta $K/prodej/A.kt 'val s = "UPDATE ${"ciselna_rada"} SET posledni = 0"')"
+znamaChyba 1 "Z15c .plus()" "$(vzorekCesta $K/prodej/A.kt 'val s = "UPDATE ".plus("ciselna_rada SET posledni = 0")')"
+znamaChyba 1 "Z15c buildString/append" "$(vzorekCesta $K/prodej/A.kt 'val s = buildString { append("UPDATE "); append("ciselna_rada") }')"
+znamaChyba 1 "Z15c tabulka v proměnné" "$(vzorekCesta $K/prodej/A.kt 'val s = "UPDATE " + tabulka + " SET posledni = 0"')"
+znamaChyba 1 "Z15c BEGIN; s dalším příkazem" "$(vzorekCesta $K/prodej/A.kt 'val s = "BEGIN; UPDATE x SET a = 1"')"
+# falešná hlášení (správně nemá hlásit = 0)
+znamaChyba 0 "Z15c český log „Update pokladna …“" "$(vzorekCesta $K/prodej/A.kt 'log.w { "Update pokladna selhal" }')"
+znamaChyba 0 "Z15d .execute(1, …) jiného API" "$(vzorekCesta $K/prodej/A.kt 'fun f() = job.execute(1, 2)')"
 ocekavej 0 "Z14d CteniZarizeni"          "$(vzorekCesta "$CZ" 'u.otevriNeduveryhodnou(n, i, r)')"
 ocekavej 0 "Z14d UlozisteDb"             "$(vzorekCesta "$UD" 'internal abstract fun otevriNeduveryhodnou(n: N): C')"
 ocekavej 1 "Z14d PokladnaCore"           "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/PokladnaCore.kt 'uloziste.otevriNeduveryhodnou(n, true, 1)')"
@@ -530,4 +577,4 @@ if [ "$selhalo" -gt 0 ]; then
   echo "kontrola-sql --samotest: selhalo $selhalo"
   exit 1
 fi
-echo "kontrola-sql --samotest: OK"
+echo "kontrola-sql --samotest: OK (známé chyby kontroly: $zname)"
