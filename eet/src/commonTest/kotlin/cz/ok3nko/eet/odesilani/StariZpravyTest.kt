@@ -167,8 +167,9 @@ class StariZpravyTest {
     // Produkce: veřejná příprava měří reálné stáří od dat_odesl podle epochSecondsNow.
     @Test
     fun produkcniPripravaPouzivaEpochSecondsNow() {
-        fun z(datOdesl: Long) =
-            assertIs<Priprava.Ok>(EetPriprava.priprav(pg, FakeSigner(), TrzbaHlavicka.prvni(datOdesl, null), dataEl)).zprava
+        fun z(datOdesl: Long) = assertIs<Priprava.Ok>(
+            EetPriprava.priprav(pg, FakeSigner(), TrzbaHlavicka.prvni(datOdesl, null), dataEl),
+        ).zprava
         assertTrue(z(epochSecondsNow()).jeCerstva())
         assertFalse(z(epochSecondsNow() - 2.hours.inWholeSeconds).jeCerstva(), "dat_odesl před 2 h")
         assertFalse(z(epochSecondsNow() + 60).jeCerstva(), "dat_odesl v budoucnosti")

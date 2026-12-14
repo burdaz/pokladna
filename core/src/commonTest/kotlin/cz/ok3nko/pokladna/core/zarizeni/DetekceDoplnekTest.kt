@@ -48,8 +48,13 @@ class DetekceDoplnekTest {
         StavRady(2026, 1, 1)
         StavRady(2099, 9, 9_999_999)
         for ((rok, z, posledni) in listOf(
-            Triple(2025, 1, 1L), Triple(2100, 1, 1L), Triple(2027, 0, 1L), Triple(2027, 10, 1L),
-            Triple(2027, 1, 0L), Triple(2027, 1, 10_000_000L), Triple(2027, 1, -1L),
+            Triple(2025, 1, 1L),
+            Triple(2100, 1, 1L),
+            Triple(2027, 0, 1L),
+            Triple(2027, 10, 1L),
+            Triple(2027, 1, 0L),
+            Triple(2027, 1, 10_000_000L),
+            Triple(2027, 1, -1L),
         )) {
             assertFailsWith<IllegalArgumentException>("$rok/$z/$posledni") { StavRady(rok, z, posledni) }
         }
@@ -96,7 +101,9 @@ class DetekceDoplnekTest {
         )
         assertEquals(
             DuvodRozhodnuti.JINA_INSTALACE,
-            assertIs<ZaverZarizeni.Rozhodnuti>(DetekceZarizeni.vyhodnot(v(Trezor.Nalezeno("cizi"), odlozene = odl))).duvod,
+            assertIs<ZaverZarizeni.Rozhodnuti>(
+                DetekceZarizeni.vyhodnot(v(Trezor.Nalezeno("cizi"), odlozene = odl)),
+            ).duvod,
         )
         assertEquals(ZaverZarizeni.Ok, DetekceZarizeni.vyhodnot(v(odlozene = odl, prazdna = false)))
         // ř. 3 i při nevyřešeném klonu a bez certifikátu (nezávisí na trezoru ani aliasu)
@@ -117,8 +124,14 @@ class DetekceDoplnekTest {
     fun situaceRozlisuje() {
         fun s(p: Podklad) = Situace.spocti(p)
         val r1 = listOf(RozdilRady(2027, 1, 5, 10))
-        assertNotEquals(s(Podklad.RestartRady(inst, 1, r1)), s(Podklad.RestartRady(inst, 1, listOf(RozdilRady(2027, 1, 5, 11)))))
-        assertNotEquals(s(Podklad.RestartRady(inst, 1, r1)), s(Podklad.RestartRady(inst, 1, listOf(RozdilRady(2027, 1, null, 10)))))
+        assertNotEquals(
+            s(Podklad.RestartRady(inst, 1, r1)),
+            s(Podklad.RestartRady(inst, 1, listOf(RozdilRady(2027, 1, 5, 11)))),
+        )
+        assertNotEquals(
+            s(Podklad.RestartRady(inst, 1, r1)),
+            s(Podklad.RestartRady(inst, 1, listOf(RozdilRady(2027, 1, null, 10)))),
+        )
         assertNotEquals(s(Podklad.RestartRady(inst, 1, r1)), s(Podklad.RestartRady(inst, 2, r1)))
         assertNotEquals(s(Podklad.RestartRady(inst, 1, r1)), s(Podklad.RestartRady("jina", 1, r1)))
         assertNotEquals(s(Podklad.NovaDbOdlozene(inst, listOf("a"))), s(Podklad.NovaDbOdlozene(inst, listOf("a", "b"))))
@@ -137,7 +150,9 @@ class DetekceDoplnekTest {
     @Test
     fun porovnaniViceRozdilu() {
         val stavy = listOf(
-            StavRady(2029, 1, 2), StavRady(2028, 1, 7), StavRady(2027, 1, 3),
+            StavRady(2029, 1, 2),
+            StavRady(2028, 1, 7),
+            StavRady(2027, 1, 3),
             StavRady(2029, 4, 1), // potvrzuje 2029 (dvě různá Z)
             StavRady(2030, 1, 1), // osamělý
         )
@@ -148,7 +163,12 @@ class DetekceDoplnekTest {
         // DB napřed ve všech rocích → bez rozdílu
         assertEquals(
             emptyList(),
-            DetekceZarizeni.porovnejRadu(stavy, mapOf((2027 to 1) to 3L, (2028 to 1) to 7L, (2029 to 1) to 2L), 1, 2027),
+            DetekceZarizeni.porovnejRadu(
+                stavy,
+                mapOf((2027 to 1) to 3L, (2028 to 1) to 7L, (2029 to 1) to 2L),
+                1,
+                2027,
+            ),
         )
         assertEquals(emptyList(), DetekceZarizeni.porovnejRadu(emptyList(), mapOf((2027 to 1) to 3L), 1, 2027))
     }
@@ -172,11 +192,14 @@ class DetekceDoplnekTest {
         val tajne = "/var/tajne/eet-prod-0123456789abcdef"
         val hazejici = object : ZarizeniTrezor {
             override fun znackaInstalace(prostredi: EetEnvironment): Trezor<String> = throw IllegalStateException(tajne)
-            override fun ulozZnackuInstalace(prostredi: EetEnvironment, uuid: String): Boolean = throw IllegalStateException(tajne)
+            override fun ulozZnackuInstalace(prostredi: EetEnvironment, uuid: String): Boolean =
+                throw IllegalStateException(tajne)
             override val podporujeStavRady: Boolean get() = throw IllegalStateException(tajne)
             override fun stavyRady(prostredi: EetEnvironment): Trezor<List<StavRady>> = throw RuntimeException(tajne)
-            override fun ulozStavRady(prostredi: EetEnvironment, stav: StavRady): Boolean = throw IllegalStateException(tajne)
-            override fun existujeAlias(alias: String, instalace: String): Trezor<Boolean> = throw IllegalArgumentException(tajne)
+            override fun ulozStavRady(prostredi: EetEnvironment, stav: StavRady): Boolean =
+                throw IllegalStateException(tajne)
+            override fun existujeAlias(alias: String, instalace: String): Trezor<Boolean> =
+                throw IllegalArgumentException(tajne)
             override val prechodneKody: Set<Int> get() = throw IllegalStateException(tajne)
         }
         val zaznamy = mutableListOf<String>()

@@ -14,12 +14,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Nalezené BLE zařízení. */
-class FoundDevice(
-    val advertisement: Advertisement,
-    val name: String,
-    val id: String,
-    val rssi: Int,
-)
+class FoundDevice(val advertisement: Advertisement, val name: String, val id: String, val rssi: Int)
 
 /**
  * Tisk na termotiskárnu přes Bluetooth Low Energy (Kable – Android i iOS).
@@ -85,7 +80,12 @@ object BlePrinter {
             peripheral.connect()
             val services = peripheral.services.value ?: error("Služby nebyly nalezeny")
             services.forEach { s ->
-                log("Služba ${s.serviceUuid}: " + s.characteristics.joinToString { "${it.characteristicUuid.toString().take(8)}[${it.properties}]" })
+                log(
+                    "Služba ${s.serviceUuid}: " +
+                        s.characteristics.joinToString {
+                            "${it.characteristicUuid.toString().take(8)}[${it.properties}]"
+                        },
+                )
             }
             val target = pickCharacteristic(services.flatMap { it.characteristics })
                 ?: error("Nenalezena zapisovatelná charakteristika – tiskárna asi nepodporuje BLE tisk")

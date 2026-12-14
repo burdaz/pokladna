@@ -176,7 +176,9 @@ class RedakceTest {
             val delka = 64 + nahoda.nextInt(400)
             var s = CharArray(delka) { abeceda[nahoda.nextInt(64)] }.concatToString()
             when (i % 3) {
-                1 -> s = "/" + s // jako absolutní cesta
+                // jako absolutní cesta
+                1 -> s = "/" + s
+
                 2 -> s = "/" + s.chunked(8).joinToString("/") // hodně úseků
             }
             val r = Redakce.redaguj("x $s")
@@ -304,6 +306,5 @@ class RedakceTest {
     private fun obalka(v: FsVzor): String = v.obalka()
 
     /** XML rozdělené na řádky s odsazením (atributy na samostatných řádcích, jak ho vypíše formátovač). */
-    private fun hezkyFormat(xml: String): String =
-        xml.replace("><", ">\n  <").replace("\" ", "\"\n    ")
+    private fun hezkyFormat(xml: String): String = xml.replace("><", ">\n  <").replace("\" ", "\"\n    ")
 }

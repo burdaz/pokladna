@@ -14,7 +14,10 @@ class VyloucenaZTest {
 
     @Test
     fun dbPokladnaVzdyTvrde() {
-        assertEquals(listOf(VyloucenaZ(3, null, ZdrojZ.DB_POKLADNA, true)), vyloucena(listOf(NalezZ(3, null, ZdrojZ.DB_POKLADNA)), 2027))
+        assertEquals(
+            listOf(VyloucenaZ(3, null, ZdrojZ.DB_POKLADNA, true)),
+            vyloucena(listOf(NalezZ(3, null, ZdrojZ.DB_POKLADNA)), 2027),
+        )
     }
 
     @Test
@@ -25,7 +28,11 @@ class VyloucenaZTest {
                 2027,
             )
             assertEquals(
-                listOf(VyloucenaZ(1, 2027, zdroj, true), VyloucenaZ(2, 2026, zdroj, false), VyloucenaZ(4, 2099, zdroj, true)),
+                listOf(
+                    VyloucenaZ(1, 2027, zdroj, true),
+                    VyloucenaZ(2, 2026, zdroj, false),
+                    VyloucenaZ(4, 2099, zdroj, true),
+                ),
                 v,
                 "$zdroj: starší rok se ignoruje, budoucí tvrdě",
             )
@@ -37,7 +44,12 @@ class VyloucenaZTest {
         val c = CteniZ.Precteno(setOf(5), emptySet(), radyNeverohodne = false, neverohodne = false)
         assertEquals(listOf(NalezZ(5, null, ZdrojZ.ODLOZENA_POKLADNA, false)), c.nalezy(2027), "bez řad → měkce")
         val stare = CteniZ.Precteno(setOf(5), setOf(2025 to 5), radyNeverohodne = false, neverohodne = false)
-        assertFalse(stare.nalezy(2027).single { it.zdroj == ZdrojZ.ODLOZENA_POKLADNA }.vynutitTvrde, "jen starší roky → měkce")
+        assertFalse(
+            stare.nalezy(2027).single {
+                it.zdroj == ZdrojZ.ODLOZENA_POKLADNA
+            }.vynutitTvrde,
+            "jen starší roky → měkce",
+        )
         val lonske = CteniZ.Precteno(setOf(5), setOf(2026 to 5), radyNeverohodne = false, neverohodne = false)
         assertTrue(lonske.nalezy(2027).single { it.zdroj == ZdrojZ.ODLOZENA_POKLADNA }.vynutitTvrde)
         val necitelne = CteniZ.Precteno(setOf(5), emptySet(), radyNeverohodne = true, neverohodne = true)

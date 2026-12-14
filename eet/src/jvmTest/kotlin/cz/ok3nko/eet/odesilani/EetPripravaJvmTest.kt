@@ -29,7 +29,9 @@ class EetPripravaJvmTest {
     @Test
     fun podpisTestovacimP12PripravaOverenaVerejnymKlicem() {
         val dir = File(PodpisTestovacimP12.adresar(System.getenv(PodpisTestovacimP12.P12_DIR_ENV)))
-        val heslo = File(dir, PodpisTestovacimP12.PASSWORD_FILE).also { if (!it.isFile) fail("Chybí $it") }.readText().trim()
+        val heslo = File(dir, PodpisTestovacimP12.PASSWORD_FILE).also {
+            if (!it.isFile) fail("Chybí $it")
+        }.readText().trim()
         val p12 = File(dir, PodpisTestovacimP12.p12FileName("CZ00000019")).also { if (!it.isFile) fail("Chybí $it") }
         val signer = P12Loader.load(p12.readBytes(), heslo).signer
 
@@ -38,15 +40,28 @@ class EetPripravaJvmTest {
         assertEquals(dataEl, dataVObalce(xml))
 
         // Body a SignedInfo jsou v obálce přímo v kanonickém tvaru (EetXml) → podepsané bajty = podřetězce.
-        val body = xml.substring(xml.indexOf("<soapenv:Body "), xml.indexOf("</soapenv:Body>") + "</soapenv:Body>".length)
-        val signedInfo = xml.substring(xml.indexOf("<ds:SignedInfo "), xml.indexOf("</ds:SignedInfo>") + "</ds:SignedInfo>".length)
+        val body = xml.substring(
+            xml.indexOf("<soapenv:Body "),
+            xml.indexOf("</soapenv:Body>") + "</soapenv:Body>".length,
+        )
+        val signedInfo = xml.substring(
+            xml.indexOf("<ds:SignedInfo "),
+            xml.indexOf("</ds:SignedInfo>") + "</ds:SignedInfo>".length,
+        )
         val digest = xml.substringAfter("<ds:DigestValue>").substringBefore("</ds:DigestValue>")
-        assertEquals(Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(body.toByteArray())), digest)
-        val certB64 = xml.substringAfter("ValueType=\"http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-x509-token-profile-1.0#X509v3\" wsu:Id=\"")
+        assertEquals(
+            Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(body.toByteArray())),
+            digest,
+        )
+        val certB64 = xml.substringAfter(
+            "ValueType=\"http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-x509-token-profile-1.0#X509v3\" wsu:Id=\"",
+        )
             .substringAfter("\">").substringBefore("</wsse:BinarySecurityToken>")
         val cert = CertificateFactory.getInstance("X.509")
             .generateCertificate(ByteArrayInputStream(Base64.getDecoder().decode(certB64))) as X509Certificate
-        val sig = Base64.getDecoder().decode(xml.substringAfter("<ds:SignatureValue>").substringBefore("</ds:SignatureValue>"))
+        val sig = Base64.getDecoder().decode(
+            xml.substringAfter("<ds:SignatureValue>").substringBefore("</ds:SignatureValue>"),
+        )
         val ok = Signature.getInstance("SHA256withRSA").run {
             initVerify(cert.publicKey)
             update(signedInfo.toByteArray())

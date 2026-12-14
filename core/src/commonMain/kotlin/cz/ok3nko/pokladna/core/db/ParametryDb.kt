@@ -97,7 +97,9 @@ internal class SouborDb(val prostredi: EetEnvironment) {
 
         // hlavní soubor i jeho pomocné (u OSIRELY_ZURNAL existuje jen T-wal) → jeden záznam (cas, n)
         private val ODLOZENY =
-            Regex("""^(pokladna-(?:playground|produkce))\.db\.poskozena-(\d{1,12})(?:-(\d{1,4}))?(?:-wal|-shm|-journal)?$""")
+            Regex(
+                """^(pokladna-(?:playground|produkce))\.db\.poskozena-(\d{1,12})(?:-(\d{1,4}))?(?:-wal|-shm|-journal)?$""",
+            )
 
         private fun pripona(n: Int) = if (n == 1) "" else "-$n"
     }

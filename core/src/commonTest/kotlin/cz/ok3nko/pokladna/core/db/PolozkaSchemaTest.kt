@@ -7,8 +7,12 @@ import kotlin.test.assertEquals
 class PolozkaSchemaTest {
 
     private fun radek(trzbaId: Long, poradi: Int = 1) = mapOf(
-        "trzba_id" to "$trzbaId", "poradi" to "$poradi", "nazev" to "'Káva'", "mnozstvi_tisicin" to "1000",
-        "cena_jednotkova" to "5000", "cena_celkem" to "5000",
+        "trzba_id" to "$trzbaId",
+        "poradi" to "$poradi",
+        "nazev" to "'Káva'",
+        "mnozstvi_tisicin" to "1000",
+        "cena_jednotkova" to "5000",
+        "cena_celkem" to "5000",
     )
 
     @Test
@@ -29,10 +33,12 @@ class PolozkaSchemaTest {
     @Test
     fun nemennaANesmazatelna() = sDb { t ->
         val p = t.polozka(t.trzba())
-        for (s in listOf("trzba_id", "poradi", "nazev", "mnozstvi_tisicin", "cena_jednotkova", "cena_celkem"))
+        for (s in listOf("trzba_id", "poradi", "nazev", "mnozstvi_tisicin", "cena_jednotkova", "cena_celkem")) {
             t.odmitneSql("polozky jsou nemenne", "UPDATE polozka SET $s = $s WHERE id = $p", "polozka")
-        for (s in listOf("id", "rowid", "_rowid_", "oid"))
+        }
+        for (s in listOf("id", "rowid", "_rowid_", "oid")) {
             t.odmitneSql("id polozky je nemenne", "UPDATE polozka SET $s = 99 WHERE id = $p", "polozka")
+        }
         t.odmitneSql("polozku nelze smazat", "DELETE FROM polozka WHERE id = $p", "polozka")
         t.odmitneSql("polozku nelze smazat", "DELETE FROM polozka", "polozka")
     }

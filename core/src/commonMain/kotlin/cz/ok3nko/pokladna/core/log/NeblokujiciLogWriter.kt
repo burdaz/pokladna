@@ -38,11 +38,8 @@ import kotlin.time.Clock
  * a při chybě rotace píše `println`/`printStackTrace` na standardní výstup – v release tak do Logcatu
  * (Android) / stderr (iOS) jde text výjimky s cestou k souboru logu. Obsah zpráv logu se tam nedostane.
  */
-internal class NeblokujiciLogWriter(
-    private val cil: LogWriter,
-    private val hodiny: Clock,
-    kapacita: Int = KAPACITA,
-) : LogWriter() {
+internal class NeblokujiciLogWriter(private val cil: LogWriter, private val hodiny: Clock, kapacita: Int = KAPACITA) :
+    LogWriter() {
     private class Zaznam(val severity: Severity, val radek: String)
 
     private val fronta = Channel<Zaznam>(kapacita)

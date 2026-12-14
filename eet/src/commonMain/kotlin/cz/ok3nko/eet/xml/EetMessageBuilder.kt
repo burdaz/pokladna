@@ -5,12 +5,7 @@ import cz.ok3nko.eet.crypto.Sha256
 import kotlin.io.encoding.Base64
 
 /** Podepsaná SOAP zpráva. `internal`: mimo `eet` vzniká obálka jen přes `EetPriprava` (bezpecak N1a, docs/20 v2.3). */
-internal class SignedMessage(
-    val xml: String,
-    val uuidZpravy: String,
-    val digestBase64: String,
-    val ids: MessageIds,
-) {
+internal class SignedMessage(val xml: String, val uuidZpravy: String, val digestBase64: String, val ids: MessageIds) {
     val bytes: ByteArray by lazy { xml.encodeToByteArray() }
 }
 

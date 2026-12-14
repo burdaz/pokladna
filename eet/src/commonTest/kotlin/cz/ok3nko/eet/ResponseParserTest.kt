@@ -25,11 +25,10 @@ class ResponseParserTest {
         const val TX = "452ba7806a71df6100036b61"
     }
 
-    private fun soap(inner: String) =
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
-            "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\">" +
-            "<soapenv:Header><!-- podpis --></soapenv:Header>" +
-            "<soapenv:Body>$inner</soapenv:Body></soapenv:Envelope>"
+    private fun soap(inner: String) = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
+        "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\">" +
+        "<soapenv:Header><!-- podpis --></soapenv:Header>" +
+        "<soapenv:Body>$inner</soapenv:Body></soapenv:Envelope>"
 
     private fun odpoved(inner: String) =
         soap("<eet:Odpoved xmlns:eet=\"http://fs.gov.cz/eet/schema/v4\">$inner</eet:Odpoved>")
@@ -80,7 +79,8 @@ class ResponseParserTest {
             odpoved(
                 "<eet:Hlavicka uuid_zpravy='$UUID' dat_prij='$DAT_PRIJ'/>" +
                     "<eet:Potvrzeni pok=\"$POK_PG\" test=\"true\"/>" +
-                    "<eet:Varovani kod_varov=\"1\">EIC poplatnika v datove zprave se neshoduje s EIC v certifikatu</eet:Varovani>" +
+                    "<eet:Varovani kod_varov=\"1\">" +
+                    "EIC poplatnika v datove zprave se neshoduje s EIC v certifikatu</eet:Varovani>" +
                     "<eet:Varovani kod_varov=\"2\">Chybny format\n  EIC poverujiciho\tpoplatnika</eet:Varovani>",
             ),
             tx = null,
@@ -107,7 +107,10 @@ class ResponseParserTest {
             parse(odpoved(hlavicka() + potvrzeni(extra = " test=\"false\" x:test=\"true\" xmlns:x=\"urn:x\""))),
             DuvodNeplatnosti.STRUKTURA,
         )
-        nedoruceno(parse(odpoved(hlavicka() + potvrzeni(extra = " test=\"true\" test=\"true\""))), DuvodNedoruceni.NENI_XML)
+        nedoruceno(
+            parse(odpoved(hlavicka() + potvrzeni(extra = " test=\"true\" test=\"true\""))),
+            DuvodNedoruceni.NENI_XML,
+        )
         nedoruceno(parse(odpoved(hlavicka() + potvrzeni(extra = " test=true"))), DuvodNedoruceni.NENI_XML)
     }
 
@@ -132,8 +135,14 @@ class ResponseParserTest {
             assertTrue(s.all { it.code in 0x20..0x7E }, s)
             assertEquals(UUID, n.uuidZpravy)
         }
-        assertEquals("a".repeat(64), neplatna(parse(odpoved(hlavicka() + potvrzeni("a".repeat(1000)))), DuvodNeplatnosti.POK_NEPLATNY).surovyPok)
-        assertEquals(POK, neplatna(parse(odpoved(hlavicka() + potvrzeni(" $POK"))), DuvodNeplatnosti.POK_NEPLATNY).surovyPok)
+        assertEquals(
+            "a".repeat(64),
+            neplatna(parse(odpoved(hlavicka() + potvrzeni("a".repeat(1000)))), DuvodNeplatnosti.POK_NEPLATNY).surovyPok,
+        )
+        assertEquals(
+            POK,
+            neplatna(parse(odpoved(hlavicka() + potvrzeni(" $POK"))), DuvodNeplatnosti.POK_NEPLATNY).surovyPok,
+        )
 
         // velikost písmen -ff řeší core
         val ff = assertIs<EetResult.Prijato>(parse(odpoved(hlavicka() + potvrzeni(POK.dropLast(2) + "FF"))))
@@ -163,8 +172,18 @@ class ResponseParserTest {
             assertEquals(POK, n.surovyPok, d)
         }
         // hranice věrohodnosti
-        assertEquals(1_577_836_800L, assertIs<EetResult.Prijato>(parse(odpoved(hlavicka(datPrij = "2020-01-01T00:00:00Z") + potvrzeni()))).datPrij)
-        assertEquals(4_102_444_799L, assertIs<EetResult.Prijato>(parse(odpoved(hlavicka(datPrij = "2099-12-31T23:59:59Z") + potvrzeni()))).datPrij)
+        assertEquals(
+            1_577_836_800L,
+            assertIs<EetResult.Prijato>(
+                parse(odpoved(hlavicka(datPrij = "2020-01-01T00:00:00Z") + potvrzeni())),
+            ).datPrij,
+        )
+        assertEquals(
+            4_102_444_799L,
+            assertIs<EetResult.Prijato>(
+                parse(odpoved(hlavicka(datPrij = "2099-12-31T23:59:59Z") + potvrzeni())),
+            ).datPrij,
+        )
     }
 
     @Test
@@ -188,30 +207,54 @@ class ResponseParserTest {
     @Test
     fun ostatniStruktura() {
         // Odpoved v jiném namespace se zpracuje (D6)
-        val jiny = soap("<x:Odpoved xmlns:x=\"urn:jiny\"><x:Hlavicka uuid_zpravy=\"$UUID\" dat_prij=\"$DAT_PRIJ\"/><x:Potvrzeni pok=\"$POK\"/></x:Odpoved>")
+        val jiny =
+            soap(
+                "<x:Odpoved xmlns:x=\"urn:jiny\"><x:Hlavicka uuid_zpravy=\"$UUID\" dat_prij=\"$DAT_PRIJ\"/><x:Potvrzeni pok=\"$POK\"/></x:Odpoved>",
+            )
         assertIs<EetResult.Prijato>(parse(jiny))
 
         val vHeader = "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\"><soapenv:Header>" +
             "<Odpoved><Hlavicka uuid_zpravy=\"$UUID\" dat_prij=\"$DAT_PRIJ\"/><Potvrzeni pok=\"$POK\"/></Odpoved>" +
             "</soapenv:Header><soapenv:Body/></soapenv:Envelope>"
         nedoruceno(parse(vHeader), DuvodNedoruceni.NENI_XML)
-        nedoruceno(parse("<Odpoved><Hlavicka uuid_zpravy=\"$UUID\" dat_prij=\"$DAT_PRIJ\"/><Potvrzeni pok=\"$POK\"/></Odpoved>"), DuvodNedoruceni.NENI_XML)
-        nedoruceno(parse(soap("<obal>" + "<Odpoved>" + hlavicka() + potvrzeni() + "</Odpoved></obal>")), DuvodNedoruceni.NENI_XML)
+        nedoruceno(
+            parse(
+                "<Odpoved><Hlavicka uuid_zpravy=\"$UUID\" dat_prij=\"$DAT_PRIJ\"/><Potvrzeni pok=\"$POK\"/></Odpoved>",
+            ),
+            DuvodNedoruceni.NENI_XML,
+        )
+        nedoruceno(
+            parse(soap("<obal>" + "<Odpoved>" + hlavicka() + potvrzeni() + "</Odpoved></obal>")),
+            DuvodNedoruceni.NENI_XML,
+        )
     }
 
     @Test
     fun varovani() {
         val r1 = assertIs<EetResult.Prijato>(
-            parse(odpoved(hlavicka() + potvrzeni() + "<eet:Varovani kod_varov=\"abc\">x</eet:Varovani><eet:Varovani kod_varov=\" 7 \">y</eet:Varovani>")),
+            parse(
+                odpoved(
+                    hlavicka() + potvrzeni() +
+                        "<eet:Varovani kod_varov=\"abc\">x</eet:Varovani><eet:Varovani kod_varov=\" 7 \">y</eet:Varovani>",
+                ),
+            ),
         )
         assertEquals(listOf(0, 7), r1.varovani.map { it.kod })
         for (spatny in listOf("0", "1000", "-1", "+1", "01", "\uFF13")) {
-            val r = assertIs<EetResult.Prijato>(parse(odpoved(hlavicka() + potvrzeni() + "<eet:Varovani kod_varov=\"$spatny\">x</eet:Varovani>")))
+            val r =
+                assertIs<EetResult.Prijato>(
+                    parse(odpoved(hlavicka() + potvrzeni() + "<eet:Varovani kod_varov=\"$spatny\">x</eet:Varovani>")),
+                )
             assertEquals(0, r.varovani.single().kod, spatny)
         }
 
         val uvnitr = assertIs<EetResult.Prijato>(
-            parse(odpoved(hlavicka() + "<eet:Potvrzeni pok=\"$POK\"><eet:Varovani kod_varov=\"1\">x</eet:Varovani></eet:Potvrzeni>")),
+            parse(
+                odpoved(
+                    hlavicka() +
+                        "<eet:Potvrzeni pok=\"$POK\"><eet:Varovani kod_varov=\"1\">x</eet:Varovani></eet:Potvrzeni>",
+                ),
+            ),
         )
         assertEquals(emptyList(), uvnitr.varovani)
 
@@ -223,7 +266,14 @@ class ResponseParserTest {
         assertEquals(10, r10.varovani.size)
         assertFalse(r10.varovaniZkracena)
 
-        val dlouhe = assertIs<EetResult.Prijato>(parse(odpoved(hlavicka() + potvrzeni() + "<eet:Varovani kod_varov=\"1\">${"x".repeat(1000)}</eet:Varovani>")))
+        val dlouhe =
+            assertIs<EetResult.Prijato>(
+                parse(
+                    odpoved(
+                        hlavicka() + potvrzeni() + "<eet:Varovani kod_varov=\"1\">${"x".repeat(1000)}</eet:Varovani>",
+                    ),
+                ),
+            )
         assertEquals(300, dlouhe.varovani.single().text.length)
     }
 
@@ -250,13 +300,21 @@ class ResponseParserTest {
         assertNull(r3.uuidZpravy)
 
         val docasna = parse(
-            odpoved("<eet:Hlavicka dat_odmit=\"$DAT_PRIJ\"/>" + chyba("-1", "Docasna technicka chyba zpracovani –\n  odeslete prosim datovou zpravu pozdeji")),
+            odpoved(
+                "<eet:Hlavicka dat_odmit=\"$DAT_PRIJ\"/>" +
+                    chyba("-1", "Docasna technicka chyba zpracovani –\n  odeslete prosim datovou zpravu pozdeji"),
+            ),
         )
         assertIs<EetResult.DocasnaChyba>(docasna)
         assertEquals(-1, docasna.kod)
         assertEquals("Docasna technicka chyba zpracovani – odeslete prosim datovou zpravu pozdeji", docasna.text)
 
-        val pg = parse(odpoved("<eet:Hlavicka uuid_zpravy=\"$UUID\" dat_odmit=\"$DAT_PRIJ\"/>" + chyba("4", "Neplatny certifikat", " test=\"true\"")))
+        val pg = parse(
+            odpoved(
+                "<eet:Hlavicka uuid_zpravy=\"$UUID\" dat_odmit=\"$DAT_PRIJ\"/>" +
+                    chyba("4", "Neplatny certifikat", " test=\"true\""),
+            ),
+        )
         assertIs<EetResult.Odmitnuto>(pg)
         assertTrue(pg.test)
     }
@@ -270,7 +328,12 @@ class ResponseParserTest {
 
         val ok = parse(
             odpoved(
-                hlavicka() + chyba("0", "Datovou zpravu evidovane trzby v overovacim modu se podarilo zpracovat", " test=\"true\"") +
+                hlavicka() +
+                    chyba(
+                        "0",
+                        "Datovou zpravu evidovane trzby v overovacim modu se podarilo zpracovat",
+                        " test=\"true\"",
+                    ) +
                     "<eet:Varovani kod_varov=\"5\">Datum a cas prijeti trzby je novejsi nez datum a cas prijeti zpravy</eet:Varovani>",
             ),
         )
@@ -285,7 +348,10 @@ class ResponseParserTest {
         for (k in listOf(null, "abc", "1000", "+3", "-0", "008", "", "\uFF13", "\u00A03", "3 3", "-")) {
             neplatna(parse(odpoved(hlavicka() + chyba(k))), DuvodNeplatnosti.STRUKTURA)
         }
-        neplatna(parse(odpoved(hlavicka() + chyba("3", extra = " x:kod=\"-1\" xmlns:x=\"urn:x\""))), DuvodNeplatnosti.STRUKTURA)
+        neplatna(
+            parse(odpoved(hlavicka() + chyba("3", extra = " x:kod=\"-1\" xmlns:x=\"urn:x\""))),
+            DuvodNeplatnosti.STRUKTURA,
+        )
         assertEquals(3, assertIs<EetResult.Odmitnuto>(parse(odpoved(hlavicka() + chyba(" 3 ")))).kod)
         assertEquals(3, assertIs<EetResult.Odmitnuto>(parse(odpoved(hlavicka() + chyba("3\n")))).kod)
         assertEquals(3, assertIs<EetResult.Odmitnuto>(parse(odpoved(hlavicka() + chyba("3&#xA;")))).kod)
@@ -308,7 +374,15 @@ class ResponseParserTest {
 
     @Test
     fun faultServer() {
-        for (c in listOf("soapenv:Server", "Server", "soap:Server.Busy", "env:Receiver", "x:Server", " soapenv:Server ", "\nServer\t")) {
+        for (c in listOf(
+            "soapenv:Server",
+            "Server",
+            "soap:Server.Busy",
+            "env:Receiver",
+            "x:Server",
+            " soapenv:Server ",
+            "\nServer\t",
+        )) {
             assertEquals(DruhFaultu.SERVER, druh(c), c)
         }
     }
@@ -322,7 +396,16 @@ class ResponseParserTest {
 
     @Test
     fun faultNerozpoznany() {
-        for (c in listOf("server", "SERVER", "soapenv:client", "VersionMismatch", "soapenv:MustUnderstand", "a:b:Server", ".Server", "Ser ver")) {
+        for (c in listOf(
+            "server",
+            "SERVER",
+            "soapenv:client",
+            "VersionMismatch",
+            "soapenv:MustUnderstand",
+            "a:b:Server",
+            ".Server",
+            "Ser ver",
+        )) {
             assertEquals(DruhFaultu.NEROZPOZNANY, druh(c), c)
         }
     }
@@ -340,7 +423,9 @@ class ResponseParserTest {
             soap("<env:Fault><env:Code/><env:Reason><env:Text>x</env:Text></env:Reason></env:Fault>"),
             soap("<env:Fault><env:Code><env:Value/></env:Code></env:Fault>"),
             soap("<env:Fault><env:Code><env:Value>\n </env:Value></env:Code></env:Fault>"),
-            soap("<env:Fault><env:Code><env:Subcode><env:Value>env:Receiver</env:Value></env:Subcode></env:Code></env:Fault>"),
+            soap(
+                "<env:Fault><env:Code><env:Subcode><env:Value>env:Receiver</env:Value></env:Subcode></env:Code></env:Fault>",
+            ),
         )
         for (f in pripady) {
             val n = neplatna(parse(f, 500), DuvodNeplatnosti.STRUKTURA)
@@ -370,7 +455,8 @@ class ResponseParserTest {
         val f = soap(
             "<env:Fault xmlns:env=\"http://www.w3.org/2003/05/soap-envelope\">" +
                 "<env:Code><env:Value>env:Receiver</env:Value></env:Code>" +
-                "<env:Reason><env:Text xml:lang=\"en\">Docasne nedostupne</env:Text><env:Text xml:lang=\"cs\">jiny</env:Text></env:Reason>" +
+                "<env:Reason><env:Text xml:lang=\"en\">Docasne nedostupne</env:Text>" +
+                "<env:Text xml:lang=\"cs\">jiny</env:Text></env:Reason>" +
                 "</env:Fault>",
         )
         val r = assertIs<EetResult.SoapFault>(parse(f, 500))
@@ -381,11 +467,24 @@ class ResponseParserTest {
 
     @Test
     fun faultStruktura() {
-        neplatna(parse(fault11("soapenv:Server", extra = "<faultcode>soapenv:Client</faultcode>")), DuvodNeplatnosti.STRUKTURA)
-        neplatna(parse(fault11("soapenv:Server", extra = "<faultstring>dalsi</faultstring>")), DuvodNeplatnosti.STRUKTURA)
-        neplatna(parse(fault11("soapenv:Client", extra = "<Code><Value>env:Receiver</Value></Code>")), DuvodNeplatnosti.STRUKTURA)
         neplatna(
-            parse(soap("<soapenv:Fault><faultcode>soapenv:Server</faultcode></soapenv:Fault><Odpoved>${hlavicka()}${potvrzeni()}</Odpoved>")),
+            parse(fault11("soapenv:Server", extra = "<faultcode>soapenv:Client</faultcode>")),
+            DuvodNeplatnosti.STRUKTURA,
+        )
+        neplatna(
+            parse(fault11("soapenv:Server", extra = "<faultstring>dalsi</faultstring>")),
+            DuvodNeplatnosti.STRUKTURA,
+        )
+        neplatna(
+            parse(fault11("soapenv:Client", extra = "<Code><Value>env:Receiver</Value></Code>")),
+            DuvodNeplatnosti.STRUKTURA,
+        )
+        neplatna(
+            parse(
+                soap(
+                    "<soapenv:Fault><faultcode>soapenv:Server</faultcode></soapenv:Fault><Odpoved>${hlavicka()}${potvrzeni()}</Odpoved>",
+                ),
+            ),
             DuvodNeplatnosti.STRUKTURA,
         )
     }
@@ -483,7 +582,9 @@ class ResponseParserTest {
 
     private val vzory = listOf(
         odpoved(hlavicka() + potvrzeni()),
-        odpoved("<eet:Hlavicka uuid_zpravy=\"$UUID\" dat_prij=\"$DAT_PRIJ\"/><eet:Potvrzeni pok=\"$POK_PG\" test=\"true\"/><eet:Varovani kod_varov=\"1\">EIC</eet:Varovani>"),
+        odpoved(
+            "<eet:Hlavicka uuid_zpravy=\"$UUID\" dat_prij=\"$DAT_PRIJ\"/><eet:Potvrzeni pok=\"$POK_PG\" test=\"true\"/><eet:Varovani kod_varov=\"1\">EIC</eet:Varovani>",
+        ),
         odpoved("<eet:Hlavicka uuid_zpravy=\"$UUID\" dat_odmit=\"$DAT_PRIJ\"/>" + chyba("7", "Datova zprava")),
         odpoved("<eet:Hlavicka dat_odmit=\"$DAT_PRIJ\"/>" + chyba("-1", "Docasna &amp; chyba")),
         fault11("soapenv:Server", "Bad &amp; wrong &#x10FFFF;"),

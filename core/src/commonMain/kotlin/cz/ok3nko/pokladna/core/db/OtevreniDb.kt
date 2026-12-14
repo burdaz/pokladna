@@ -138,9 +138,7 @@ internal class OtevreniDb(
         // Výjimka z trezoru = Nedostupny(KOD_VYJIMKA_TREZORU), ne NeocekavanaChyba (docs/24 nález 14)
         val znacka = trezor.znackaInstalace(p.prostredi)
         this.znacka = znacka
-        if (znacka is Trezor.Nedostupny &&
-            znacka.kod == ERR_SEC_INTERACTION_NOT_ALLOWED
-        ) {
+        if (znacka is Trezor.Nedostupny && znacka.kod == ERR_SEC_INTERACTION_NOT_ALLOWED) {
             return OtevreniVysledek.NedostupnaDoOdemceni
         }
         // 1b adresář (lstat; odkaz → chyba, bz N-c); adresář odvozuje core (bz N-l)
@@ -224,7 +222,14 @@ internal class OtevreniDb(
             // 7 klon a restart řady (docs/24 kap. 3): pod zámkem, v režimu otevírání brány (CORRUPT → odložení)
             haky.predKrokem7?.invoke(d)
             val k7 = KrokZarizeni(
-                p.prostredi, trezor, odkladani, ZdrojDetekceDb(db, brana), zapis, p.hodiny::ted, u.jeIos, log,
+                p.prostredi,
+                trezor,
+                odkladani,
+                ZdrojDetekceDb(db, brana),
+                zapis,
+                p.hodiny::ted,
+                u.jeIos,
+                log,
             ).proved(znacka, sprava.zalozeno)
             haky.poKroku7?.invoke(d)
             // 8 obnova po pádu (T8)

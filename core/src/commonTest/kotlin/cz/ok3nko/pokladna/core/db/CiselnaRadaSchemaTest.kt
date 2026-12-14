@@ -17,8 +17,9 @@ class CiselnaRadaSchemaTest {
 
     @Test
     fun rozsahyRady() = sDb(EetEnvironment.PRODUKCE) { t ->
-        for (r in listOf(rada(2025, 1), rada(2100, 1), rada(ROK, 10), rada(ROK, 1, -1), rada(ROK, 1, 10_000_000)))
+        for (r in listOf(rada(2025, 1), rada(2100, 1), rada(ROK, 10), rada(ROK, 1, -1), rada(ROK, 1, 10_000_000))) {
             t.odmitneSql(chk, t.insert("ciselna_rada", r), "ciselna_rada")
+        }
         t.vloz("ciselna_rada", rada(2026, 1, 9_999_999))
         t.vloz("ciselna_rada", rada(2099, 9))
         assertEquals(2L, t.pocet("ciselna_rada"))
@@ -61,8 +62,9 @@ class CiselnaRadaSchemaTest {
     fun radaNemazat() = sDb { t ->
         t.rada(STARSI)
         t.cislo(rok = ROK)
-        for (kde in listOf("rok = $STARSI", "rok = $ROK", "1 = 1"))
+        for (kde in listOf("rok = $STARSI", "rok = $ROK", "1 = 1")) {
             t.odmitneSql("radu nelze smazat", "DELETE FROM ciselna_rada WHERE $kde", "ciselna_rada")
+        }
     }
 
     @Test
@@ -70,18 +72,32 @@ class CiselnaRadaSchemaTest {
         val r = t.cisloRadek()
         t.odmitneSql(chk, t.insert("cislo_dokladu", r + ("porad_cis" to "'2701000001'")), "cislo_dokladu")
         t.odmitneSql(chk, t.insert("cislo_dokladu", r + ("porad_cis" to "'27000000001'")), "cislo_dokladu")
-        t.odmitneSql(chk, t.insert("cislo_dokladu", r + ("poradi" to "0") + ("porad_cis" to "'${poradCis(ROK, 0, 0)}'")), "cislo_dokladu")
+        t.odmitneSql(
+            chk,
+            t.insert("cislo_dokladu", r + ("poradi" to "0") + ("porad_cis" to "'${poradCis(ROK, 0, 0)}'")),
+            "cislo_dokladu",
+        )
         // D9: 10 000 000 se do 7 číslic nevejde
         t.odmitneSql(
             chk,
-            t.insert("cislo_dokladu", r + ("poradi" to "10000000") + ("porad_cis" to "'${poradCis(ROK, 0, 10_000_000)}'")),
+            t.insert(
+                "cislo_dokladu",
+                r + ("poradi" to "10000000") + ("porad_cis" to "'${poradCis(ROK, 0, 10_000_000)}'"),
+            ),
             "cislo_dokladu",
         )
         // FK (rok, zarizeni) → ciselna_rada: řada roku STARSI neexistuje
-        t.odmitneSql("FOREIGN KEY constraint failed", t.insert("cislo_dokladu", t.cisloRadek(rok = STARSI, poradi = 1)), "cislo_dokladu")
+        t.odmitneSql(
+            "FOREIGN KEY constraint failed",
+            t.insert("cislo_dokladu", t.cisloRadek(rok = STARSI, poradi = 1)),
+            "cislo_dokladu",
+        )
         t.vloz("cislo_dokladu", r)
         t.vloz("cislo_dokladu", t.cisloRadek(poradi = 9_999_999))
-        assertEquals(listOf(poradCis(ROK, 0, 1), "2709999999"), t.d.radky("SELECT porad_cis FROM cislo_dokladu ORDER BY poradi", 1))
+        assertEquals(
+            listOf(poradCis(ROK, 0, 1), "2709999999"),
+            t.d.radky("SELECT porad_cis FROM cislo_dokladu ORDER BY poradi", 1),
+        )
     }
 
     @Test
@@ -92,7 +108,9 @@ class CiselnaRadaSchemaTest {
             mapOf("stav" to "'PROPADLO'"),
             mapOf("duvod_propadnuti" to "'ZRUSENO'"),
             mapOf("stav" to "'REZERVOVANO'", "uzavren" to "NULL"),
-        )) t.odmitneSql(chk, t.insert("cislo_dokladu", t.cisloRadek() + prepis), "cislo_dokladu")
+        )) {
+            t.odmitneSql(chk, t.insert("cislo_dokladu", t.cisloRadek() + prepis), "cislo_dokladu")
+        }
         t.vloz("cislo_dokladu", t.cisloRadek(ucel = "QR", stav = "REZERVOVANO"))
         t.vloz("cislo_dokladu", t.cisloRadek(stav = "PROPADLO") + ("duvod_propadnuti" to "'OBNOVA_ZALOHY'"))
     }
@@ -112,11 +130,27 @@ class CiselnaRadaSchemaTest {
         q.propadnout(t.cas, DuvodPropadnuti.NEDOKONCENO, b)
         assertEquals(listOf("POUZITO", "PROPADLO"), t.d.radky("SELECT stav FROM cislo_dokladu ORDER BY poradi", 1))
         val uz = "cislo dokladu je uzavrene"
-        t.odmitneSql(uz, "UPDATE cislo_dokladu SET stav = 'PROPADLO', duvod_propadnuti = 'ZRUSENO' WHERE porad_cis = '$a'", "cislo_dokladu")
-        t.odmitneSql(uz, "UPDATE cislo_dokladu SET stav = 'POUZITO', duvod_propadnuti = NULL WHERE porad_cis = '$b'", "cislo_dokladu")
-        t.odmitneSql(uz, "UPDATE cislo_dokladu SET stav = 'REZERVOVANO', uzavren = NULL WHERE porad_cis = '$a'", "cislo_dokladu")
+        t.odmitneSql(
+            uz,
+            "UPDATE cislo_dokladu SET stav = 'PROPADLO', duvod_propadnuti = 'ZRUSENO' WHERE porad_cis = '$a'",
+            "cislo_dokladu",
+        )
+        t.odmitneSql(
+            uz,
+            "UPDATE cislo_dokladu SET stav = 'POUZITO', duvod_propadnuti = NULL WHERE porad_cis = '$b'",
+            "cislo_dokladu",
+        )
+        t.odmitneSql(
+            uz,
+            "UPDATE cislo_dokladu SET stav = 'REZERVOVANO', uzavren = NULL WHERE porad_cis = '$a'",
+            "cislo_dokladu",
+        )
         t.odmitneSql(uz, "UPDATE cislo_dokladu SET uzavren = 1 WHERE porad_cis = '$a'", "cislo_dokladu")
-        t.odmitneSql(uz, "UPDATE cislo_dokladu SET duvod_propadnuti = 'ZRUSENO' WHERE porad_cis = '$b'", "cislo_dokladu")
+        t.odmitneSql(
+            uz,
+            "UPDATE cislo_dokladu SET duvod_propadnuti = 'ZRUSENO' WHERE porad_cis = '$b'",
+            "cislo_dokladu",
+        )
         // labely mění jen REZERVOVANO
         q.pouzitRezervaci(1, b)
         q.propadnout(1, DuvodPropadnuti.ZRUSENO, a)
@@ -126,8 +160,13 @@ class CiselnaRadaSchemaTest {
     @Test
     fun identitaCisla() = sDb { t ->
         val c = t.cislo(UcelCisla.QR, StavCisla.REZERVOVANO)
-        for (s in listOf("porad_cis", "rok", "zarizeni", "poradi", "ucel", "pridelen"))
-            t.odmitneSql("identita cisla je nemenna", "UPDATE cislo_dokladu SET $s = $s WHERE porad_cis = '$c'", "cislo_dokladu")
+        for (s in listOf("porad_cis", "rok", "zarizeni", "poradi", "ucel", "pridelen")) {
+            t.odmitneSql(
+                "identita cisla je nemenna",
+                "UPDATE cislo_dokladu SET $s = $s WHERE porad_cis = '$c'",
+                "cislo_dokladu",
+            )
+        }
     }
 
     /** D1: číslo se nemaže v žádném stavu ani roce. */
@@ -138,26 +177,36 @@ class CiselnaRadaSchemaTest {
         t.cislo()
         t.cislo(UcelCisla.QR, StavCisla.PROPADLO)
         t.cislo(UcelCisla.QR, StavCisla.REZERVOVANO)
-        for (kde in listOf("rok = $STARSI AND stav = 'POUZITO'", "rok = $STARSI AND stav = 'PROPADLO'", "stav = 'POUZITO'",
-            "stav = 'PROPADLO'", "stav = 'REZERVOVANO'", "1 = 1"))
+        for (kde in listOf(
+            "rok = $STARSI AND stav = 'POUZITO'",
+            "rok = $STARSI AND stav = 'PROPADLO'",
+            "stav = 'POUZITO'",
+            "stav = 'PROPADLO'",
+            "stav = 'REZERVOVANO'",
+            "1 = 1",
+        )) {
             t.odmitneSql("cislo nelze smazat", "DELETE FROM cislo_dokladu WHERE $kde", "cislo_dokladu")
+        }
     }
+
     /** D8 (tester): každé Z 0–9 v obou prostředích, přímým INSERT i labelem. */
     @Test
     fun radaZVsechnyHodnoty() {
         val msg = "rada neodpovida prostredi"
-        for (p in EetEnvironment.entries) sDb(p) { t ->
-            for (zz in 0..9) {
-                val ok = (p == EetEnvironment.PLAYGROUND) == (zz == 0)
-                if (ok) {
-                    t.vloz("ciselna_rada", rada(ROK, zz))
-                    t.rada(STARSI, zz)
-                } else {
-                    t.odmitneSql(msg, t.insert("ciselna_rada", rada(ROK, zz)), "ciselna_rada")
-                    t.odmitne(msg, "ciselna_rada") { t.rada(STARSI, zz) }
+        for (p in EetEnvironment.entries) {
+            sDb(p) { t ->
+                for (zz in 0..9) {
+                    val ok = (p == EetEnvironment.PLAYGROUND) == (zz == 0)
+                    if (ok) {
+                        t.vloz("ciselna_rada", rada(ROK, zz))
+                        t.rada(STARSI, zz)
+                    } else {
+                        t.odmitneSql(msg, t.insert("ciselna_rada", rada(ROK, zz)), "ciselna_rada")
+                        t.odmitne(msg, "ciselna_rada") { t.rada(STARSI, zz) }
+                    }
                 }
+                assertEquals(if (p == EetEnvironment.PLAYGROUND) 2L else 18L, t.pocet("ciselna_rada"))
             }
-            assertEquals(if (p == EetEnvironment.PLAYGROUND) 2L else 18L, t.pocet("ciselna_rada"))
         }
     }
 }

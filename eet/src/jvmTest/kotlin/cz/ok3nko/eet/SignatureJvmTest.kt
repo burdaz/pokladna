@@ -26,7 +26,9 @@ class SignatureJvmTest {
     fun podpisVzoruSediNaNasSignedInfo() {
         FsVzory.ALL.forEach { v ->
             val cert = CertificateFactory.getInstance("X.509")
-                .generateCertificate(ByteArrayInputStream(Base64.getDecoder().decode(v.certificateBase64))) as X509Certificate
+                .generateCertificate(
+                    ByteArrayInputStream(Base64.getDecoder().decode(v.certificateBase64)),
+                ) as X509Certificate
             val ok = Signature.getInstance("SHA256withRSA").run {
                 initVerify(cert.publicKey)
                 update(EetXml.signedInfo(v.bodyId, v.digestValue).encodeToByteArray())

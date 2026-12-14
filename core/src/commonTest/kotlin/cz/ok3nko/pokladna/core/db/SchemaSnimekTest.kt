@@ -28,7 +28,11 @@ class SchemaSnimekTest {
     /** S2: žádná konfliktní klauzule v DDL (ON CONFLICT, OR REPLACE …). */
     @Test
     fun zadnaKonfliktniKlauzuleVDdl() = sCerstvouDb { d ->
-        val konflikt = Regex("""\bON\s+CONFLICT\b|\bOR\s+(REPLACE|IGNORE|FAIL|ROLLBACK)\b|\bREPLACE\s+INTO\b""", RegexOption.IGNORE_CASE)
+        val konflikt =
+            Regex(
+                """\bON\s+CONFLICT\b|\bOR\s+(REPLACE|IGNORE|FAIL|ROLLBACK)\b|\bREPLACE\s+INTO\b""",
+                RegexOption.IGNORE_CASE,
+            )
         val porusene = snimekSchematu(d).filter { o -> o.sql?.let { konflikt.containsMatchIn(it) } == true }
         assertEquals(emptyList(), porusene.map { it.nazev })
     }
@@ -44,7 +48,11 @@ class SchemaSnimekTest {
     @Test
     fun triggeryJenSelectRaise() = sCerstvouDb { d ->
         val prikaz = Regex("""^SELECT RAISE\(ABORT, '[^']*'\)( WHERE .+)?$""")
-        val zakazane = Regex("""\b(INSERT|UPDATE|DELETE|REPLACE|DROP|CREATE|ALTER|PRAGMA|ATTACH|IGNORE)\b""", RegexOption.IGNORE_CASE)
+        val zakazane =
+            Regex(
+                """\b(INSERT|UPDATE|DELETE|REPLACE|DROP|CREATE|ALTER|PRAGMA|ATTACH|IGNORE)\b""",
+                RegexOption.IGNORE_CASE,
+            )
         val triggery = snimekSchematu(d).filter { it.typ == "trigger" }
         assertTrue(triggery.isNotEmpty())
         for (t in triggery) {

@@ -74,7 +74,12 @@ class ExportLoguTest {
         val logy = Path(adr, "logs").also { SystemFileSystem.createDirectories(it) }
         zapis(Path(logy, "pokladna.log"), "jediný\n")
         val cil = ExportLogu.zapis(
-            Path(adr, "export-logu"), hlavicka, null, 0, ExportLogu.souboryLogu(nastaveni(logy)), ted,
+            Path(adr, "export-logu"),
+            hlavicka,
+            null,
+            0,
+            ExportLogu.souboryLogu(nastaveni(logy)),
+            ted,
         )
         val obsah = cti(cil)
         assertTrue("prostředí: nezaznamenáno" in obsah)

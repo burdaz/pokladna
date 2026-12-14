@@ -46,12 +46,14 @@ class PredkontrolaDbTest {
      */
     @Test
     fun prazdnaDbSJournalemSeZalozi() {
-        for (prazdna in listOf(false, true)) vAdresari { adresar ->
-            if (prazdna) platforma.zapis(cesta(adresar, nazev), ByteArray(0))
-            platforma.zapis(cesta(adresar, "$nazev-journal"), Random(17).nextBytes(512))
-            otevri(adresar).pouzij { d ->
-                assertEquals(p.instalace, d.dbInfo().instalace)
-                assertEquals(1L, d.userVersion())
+        for (prazdna in listOf(false, true)) {
+            vAdresari { adresar ->
+                if (prazdna) platforma.zapis(cesta(adresar, nazev), ByteArray(0))
+                platforma.zapis(cesta(adresar, "$nazev-journal"), Random(17).nextBytes(512))
+                otevri(adresar).pouzij { d ->
+                    assertEquals(p.instalace, d.dbInfo().instalace)
+                    assertEquals(1L, d.userVersion())
+                }
             }
         }
     }
@@ -69,13 +71,15 @@ class PredkontrolaDbTest {
     /** (b) 1–99 B → poškozená (i když začíná hlavičkou SQLite), soubor beze změny. */
     @Test
     fun kratkySouborSeNeotevre() {
-        for (delka in listOf(1, 16, 99)) vAdresari { adresar ->
-            val bajty = "SQLite format 3\u0000".encodeToByteArray().copyOf(delka)
-            platforma.zapis(cesta(adresar, nazev), bajty)
-            val e = assertFailsWith<PoskozenaDbException> { otevri(adresar) }
-            assertEquals(DuvodPoskozeni.KRATKY_SOUBOR, e.duvod)
-            assertContentEquals(bajty, platforma.cti(cesta(adresar, nazev)))
-            assertEquals(setOf(nazev), platforma.vypis(adresar))
+        for (delka in listOf(1, 16, 99)) {
+            vAdresari { adresar ->
+                val bajty = "SQLite format 3\u0000".encodeToByteArray().copyOf(delka)
+                platforma.zapis(cesta(adresar, nazev), bajty)
+                val e = assertFailsWith<PoskozenaDbException> { otevri(adresar) }
+                assertEquals(DuvodPoskozeni.KRATKY_SOUBOR, e.duvod)
+                assertContentEquals(bajty, platforma.cti(cesta(adresar, nazev)))
+                assertEquals(setOf(nazev), platforma.vypis(adresar))
+            }
         }
     }
 
@@ -92,7 +96,8 @@ class PredkontrolaDbTest {
         assertEquals(DuvodPoskozeni.ZAPORNA_VERZE, e.duvod)
         assertContentEquals(pred, platforma.cti(db))
 
-        val e2 = ocekavejVyjimku<PoskozenaDbException> { f.otevri(p.soubor, ZalozeniDb(p)).pouzij { PragmyDb.over(it) } }
+        val e2 =
+            ocekavejVyjimku<PoskozenaDbException> { f.otevri(p.soubor, ZalozeniDb(p)).pouzij { PragmyDb.over(it) } }
         assertEquals(DuvodPoskozeni.ZAPORNA_VERZE, e2.duvod)
         assertEquals(-1L, userVersionZHlavicky(platforma.cti(db)))
     }
@@ -177,9 +182,15 @@ class PredkontrolaDbTest {
     @Test
     fun verzeZHlavickySeZnamenkem() {
         val h = ByteArray(100)
-        h[60] = 0xFF.toByte(); h[61] = 0xFF.toByte(); h[62] = 0xFF.toByte(); h[63] = 0xFE.toByte()
+        h[60] = 0xFF.toByte()
+        h[61] = 0xFF.toByte()
+        h[62] = 0xFF.toByte()
+        h[63] = 0xFE.toByte()
         assertEquals(-2L, PredkontrolaDb.userVersionZHlavicky(h))
-        h[60] = 0; h[61] = 0; h[62] = 1; h[63] = 2
+        h[60] = 0
+        h[61] = 0
+        h[62] = 1
+        h[63] = 2
         assertEquals(258L, PredkontrolaDb.userVersionZHlavicky(h))
     }
 }

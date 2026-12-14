@@ -42,9 +42,7 @@ class OtevreniDoplnekTest {
         val root = otevriDb(
             platforma.tovarna(adresar),
             parametry(
-                if (nazev ==
-                    prod.nazev
-                ) {
+                if (nazev == prod.nazev) {
                     EetEnvironment.PRODUKCE
                 } else {
                     EetEnvironment.PLAYGROUND
@@ -192,9 +190,7 @@ class OtevreniDoplnekTest {
         try {
             assertEquals(OtevreniVysledek.ChybaIo(KodSqlite.PERM), Otevirac(a).otevri(chranena = true))
             assertEquals(
-                if (platforma.nazev ==
-                    "iOS"
-                ) {
+                if (platforma.nazev == "iOS") {
                     OtevreniVysledek.NedostupnaDoOdemceni
                 } else {
                     OtevreniVysledek.ChybaIo(KodSqlite.PERM)

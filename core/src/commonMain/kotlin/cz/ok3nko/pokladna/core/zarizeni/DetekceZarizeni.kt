@@ -102,10 +102,12 @@ internal object DetekceZarizeni {
             )
         }
         return when (z) {
-            is Trezor.Nedostupny -> ZaverZarizeni.Preskoceno(OperaceTrezoru.ZNACKA, z.kod) // ř. 2
+            // ř. 2
+            is Trezor.Nedostupny -> ZaverZarizeni.Preskoceno(OperaceTrezoru.ZNACKA, z.kod)
 
             is Trezor.Nalezeno -> when {
-                vlastni -> ZaverZarizeni.Ok // ř. 6
+                // ř. 6
+                vlastni -> ZaverZarizeni.Ok
 
                 v.evidencePrazdna -> ZaverZarizeni.Rozhodnuti( // ř. 4
                     DuvodRozhodnuti.NOVA_DB,
@@ -144,7 +146,8 @@ internal object DetekceZarizeni {
                 znackaChybi // ř. 10
             }
 
-            is Trezor.Nedostupny -> ZaverZarizeni.Preskoceno(OperaceTrezoru.ALIAS, a.kod) // ř. 11
+            // ř. 11
+            is Trezor.Nedostupny -> ZaverZarizeni.Preskoceno(OperaceTrezoru.ALIAS, a.kod)
 
             // alias se nezjišťoval, ač měl (chyba volajícího) → fail-closed jako ř. 10
             Trezor.Chybi, null -> znackaChybi
@@ -185,9 +188,8 @@ internal object DetekceZarizeni {
 
 /** `situace` = prvních 16 hex `Sha256("v1|" + podklad)` (docs/24 kap. 7.3). */
 internal object Situace {
-    fun spocti(p: Podklad): String =
-        Sha256.digest(("v1|" + p.text).encodeToByteArray()).take(8)
-            .joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
+    fun spocti(p: Podklad): String = Sha256.digest(("v1|" + p.text).encodeToByteArray()).take(8)
+        .joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
 
     /** Prefix vyřešení v detailu auditu (25 znaků, `rozhodnutiSituace`). */
     fun prefix(situace: String): String = "situace=$situace;"

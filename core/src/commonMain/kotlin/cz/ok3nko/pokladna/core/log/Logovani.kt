@@ -4,8 +4,8 @@ package cz.ok3nko.pokladna.core.log
 
 import co.touchlab.kermit.LogWriter
 import co.touchlab.kermit.Logger
-import co.touchlab.kermit.SimpleFormatter
 import co.touchlab.kermit.Severity
+import co.touchlab.kermit.SimpleFormatter
 import co.touchlab.kermit.StaticConfig
 import co.touchlab.kermit.io.RollingFileLogWriter
 import co.touchlab.kermit.io.RollingFileLogWriterConfig
@@ -102,21 +102,20 @@ class Logovani internal constructor(
      * @return absolutní cesta k vytvořenému souboru
      * @throws kotlinx.io.IOException když export nejde zapsat (volající zobrazí chybu)
      */
-    suspend fun pripravExport(hlavicka: HlavickaExportu, cilovyAdresar: String): String =
-        zamekExportu.withLock {
-            withContext(Dispatchers.IO) {
-                uklidExporty(cilovyAdresar)
-                ExportLogu.zapis(
-                    cilovyAdresar = Path(cilovyAdresar),
-                    hlavicka = hlavicka,
-                    prostredi = prostredi,
-                    zahozeno = zahozeneZpravy,
-                    soubory = ExportLogu.souboryLogu(nastaveni),
-                    ted = hodiny.now(),
-                    problemy = problemy,
-                ).toString()
-            }
+    suspend fun pripravExport(hlavicka: HlavickaExportu, cilovyAdresar: String): String = zamekExportu.withLock {
+        withContext(Dispatchers.IO) {
+            uklidExporty(cilovyAdresar)
+            ExportLogu.zapis(
+                cilovyAdresar = Path(cilovyAdresar),
+                hlavicka = hlavicka,
+                prostredi = prostredi,
+                zahozeno = zahozeneZpravy,
+                soubory = ExportLogu.souboryLogu(nastaveni),
+                ted = hodiny.now(),
+                problemy = problemy,
+            ).toString()
         }
+    }
 
     /**
      * Smaže staré exporty: jen `pokladna-log-*.txt` přímo v [cilovyAdresar] (nerekurzivně), starší
@@ -148,10 +147,8 @@ class Logovani internal constructor(
          * Nikdy nevyhodí kvůli souborům: nejde-li adresář vytvořit, pokračuje bez souborového writeru
          * (v release pak bez logu) a problém uvede v [problemy] a zapíše platformnímu writeru (debug).
          */
-        fun vytvor(
-            nastaveni: NastaveniLogu,
-            platformniWriter: () -> LogWriter = { platformLogWriter() },
-        ): Logovani = vytvor(nastaveni, platformniWriter, Clock.System)
+        fun vytvor(nastaveni: NastaveniLogu, platformniWriter: () -> LogWriter = { platformLogWriter() }): Logovani =
+            vytvor(nastaveni, platformniWriter, Clock.System)
 
         // Obecný catch je záměrný: selhání logování (I/O, konfigurace Kermitu) nesmí shodit aplikaci.
         @Suppress("TooGenericExceptionCaught")

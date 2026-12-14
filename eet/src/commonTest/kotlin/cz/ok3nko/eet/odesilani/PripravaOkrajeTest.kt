@@ -51,7 +51,10 @@ class PripravaOkrajeTest {
     /** Dlouhý původ a extrémní kód: popis i tak nejvýš 200 znaků, bez řídicích znaků. */
     @Test
     fun popisChybyPodpisuOmezeny() {
-        val s = FakeSigner(chybaSign = { EetPodpisException(DruhChybyPodpisu.KLIC_DOCASNE_NEDOSTUPNY, Long.MIN_VALUE, "X\r\n".repeat(300)) })
+        val s =
+            FakeSigner(chybaSign = {
+                EetPodpisException(DruhChybyPodpisu.KLIC_DOCASNE_NEDOSTUPNY, Long.MIN_VALUE, "X\r\n".repeat(300))
+            })
         val c = assertIs<Priprava.Chyba>(EetPriprava.priprav(pg, s, hlavicka(), dataEl))
         assertEquals(DruhChybyPripravy.KLIC_DOCASNE_NEDOSTUPNY, c.druh)
         assertTrue(c.popis.length <= 200, "${c.popis.length}")
@@ -69,7 +72,7 @@ class PripravaOkrajeTest {
             "komentář za Daty" to "$dataEl<!-- x -->",
             "komentář uvnitř" to "$bezKonce><!-- x --></v4:Data>",
             "instrukce zpracování" to "<?x y?>$dataEl",
-            "BOM" to "﻿$dataEl",
+            "BOM" to "\uFEFF$dataEl",
             "mezera na začátku" to " $dataEl",
             "nový řádek na konci" to "$dataEl\n",
             "samouzavírací tag" to "$bezKonce/>",
@@ -86,7 +89,10 @@ class PripravaOkrajeTest {
             val c = assertIs<Priprava.Chyba>(EetPriprava.priprav(pg, s, hlavicka(), el), nazev)
             assertEquals(DruhChybyPripravy.SESTAVENI, c.druh, "$nazev: ${c.popis}")
             assertEquals(0, s.volaniSign, nazev)
-            assertFalse(c.popis.contains(EIC) || c.popis.contains(CASTKA) || c.popis.contains("2710000123"), "$nazev: ${c.popis}")
+            assertFalse(
+                c.popis.contains(EIC) || c.popis.contains(CASTKA) || c.popis.contains("2710000123"),
+                "$nazev: ${c.popis}",
+            )
         }
     }
 
@@ -102,7 +108,12 @@ class PripravaOkrajeTest {
         assertFalse(nezname.popis.contains("TAJNE"), nezname.popis)
 
         val neplatne = assertIs<Priprava.Chyba>(
-            EetPriprava.priprav(pg, FakeSigner(), hlavicka(), dataEl.replace("id_pokl=\"MOBIL1\"", "id_pokl=\"TAJNE+$EIC\"")),
+            EetPriprava.priprav(
+                pg,
+                FakeSigner(),
+                hlavicka(),
+                dataEl.replace("id_pokl=\"MOBIL1\"", "id_pokl=\"TAJNE+$EIC\""),
+            ),
         )
         assertEquals(DruhChybyPripravy.SESTAVENI, neplatne.druh)
         assertTrue(neplatne.popis.contains("id_pokl"), neplatne.popis)
@@ -123,6 +134,8 @@ class PripravaOkrajeTest {
         assertEquals(zpravy.size, zpravy.map { it.uuidZpravy }.toSet().size, "UUID se neopakuje")
         assertEquals(hlavicky.map { it.datOdesl }, zpravy.map { it.datOdesl })
         assertEquals(listOf(true, false, false, false, false, false), zpravy.map { it.prvniZaslani })
-        zpravy.zip(hlavicky).forEach { (z, h) -> assertTrue(z.bytes.decodeToString().contains("uuid_zpravy=\"${h.uuidZpravy}\"")) }
+        zpravy.zip(hlavicky).forEach { (z, h) ->
+            assertTrue(z.bytes.decodeToString().contains("uuid_zpravy=\"${h.uuidZpravy}\""))
+        }
     }
 }

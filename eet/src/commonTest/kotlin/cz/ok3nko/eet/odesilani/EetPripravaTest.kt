@@ -150,7 +150,10 @@ class EetPripravaTest {
 
         val presne = ok(EetPriprava.priprav(pg, FakeSigner(ByteArray(c)), hlavicka(), el(porad, pokl)))
         assertEquals(LIMIT_ZPRAVY_B, presne.velikostB)
-        chyba(EetPriprava.priprav(pg, FakeSigner(ByteArray(c)), hlavicka(), el(porad, pokl + 1)), DruhChybyPripravy.VELIKOST)
+        chyba(
+            EetPriprava.priprav(pg, FakeSigner(ByteArray(c)), hlavicka(), el(porad, pokl + 1)),
+            DruhChybyPripravy.VELIKOST,
+        )
     }
 
     private fun el(porad: Int, pokl: Int) =
@@ -187,7 +190,8 @@ class EetPripravaTest {
             "neplatné celk_trzba" to dataEl.replace("celk_trzba=\"$CASTKA\"", "celk_trzba=\"$CASTKA.5\""),
             "neplatné eic_popl" to dataEl.replace("eic_popl=\"$EIC\"", "eic_popl=\"${EIC}0000\""),
             "chybí celk_trzba" to dataEl.replace(" celk_trzba=\"$CASTKA\"", ""),
-            "povereni_vice_popl" to "<v4:Data" + (prerazene + " povereni_vice_popl=\"1\"").sorted().joinToString("") + "></v4:Data>",
+            "povereni_vice_popl" to
+                "<v4:Data" + (prerazene + " povereni_vice_popl=\"1\"").sorted().joinToString("") + "></v4:Data>",
             "prázdné" to "",
             "ne-XML" to "<v4:Data",
         )

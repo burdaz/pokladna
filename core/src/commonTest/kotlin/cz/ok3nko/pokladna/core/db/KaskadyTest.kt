@@ -34,7 +34,14 @@ class KaskadyTest {
     @Test
     fun produkcniSchemaNicNesmaze() = sDb { t ->
         val a = strom(t)
-        t.odmitneSql("trzbu nelze smazat", "DELETE FROM trzba WHERE id = ${a.trzba}", "trzba", "polozka", "pokus_odeslani", "varovani")
+        t.odmitneSql(
+            "trzbu nelze smazat",
+            "DELETE FROM trzba WHERE id = ${a.trzba}",
+            "trzba",
+            "polozka",
+            "pokus_odeslani",
+            "varovani",
+        )
         assertEquals(listOf(2L, 3L, 2L), t.potomku(a.trzba))
     }
 

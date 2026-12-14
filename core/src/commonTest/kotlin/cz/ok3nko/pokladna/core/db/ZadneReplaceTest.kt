@@ -74,7 +74,11 @@ class ZadneReplaceTest {
             t.odmitnuto("INSERT OR REPLACE INTO ciselna_rada (rok, zarizeni, posledni) VALUES ($rok, 0, 9000)", msg)
             t.odmitnuto("REPLACE INTO ciselna_rada (rok, zarizeni, posledni) VALUES ($rok, 0, 9000)", msg)
             val jiny = if (rok == ROK) STARSI else ROK
-            t.odmitnuto("UPDATE OR REPLACE ciselna_rada SET rok = $rok WHERE rok = $jiny", "identita rady je nemenna", msg)
+            t.odmitnuto(
+                "UPDATE OR REPLACE ciselna_rada SET rok = $rok WHERE rok = $jiny",
+                "identita rady je nemenna",
+                msg,
+            )
             t.odmitnuto(
                 "UPDATE OR REPLACE ciselna_rada SET rowid = ${t.rowid("ciselna_rada", "rok = $rok")} WHERE rok = $jiny",
                 msg,
@@ -90,10 +94,14 @@ class ZadneReplaceTest {
             val kde = "rok = $rok AND stav = 'POUZITO' AND ucel = 'HOTOVE'"
             val porad = t.d.dotazString("SELECT porad_cis FROM cislo_dokladu WHERE $kde LIMIT 1")!!
             val sloupce = "porad_cis, rok, zarizeni, poradi, ucel, stav, pridelen, uzavren, duvod_propadnuti"
-            t.odmitnuto("INSERT OR REPLACE INTO cislo_dokladu ($sloupce) SELECT $sloupce FROM cislo_dokladu WHERE porad_cis = '$porad'", msg)
+            t.odmitnuto(
+                "INSERT OR REPLACE INTO cislo_dokladu ($sloupce) SELECT $sloupce FROM cislo_dokladu WHERE porad_cis = '$porad'",
+                msg,
+            )
             t.odmitnuto(
                 "UPDATE OR REPLACE cislo_dokladu SET porad_cis = '$porad' WHERE rok = $rok AND stav = 'PROPADLO'",
-                "identita cisla je nemenna", msg,
+                "identita cisla je nemenna",
+                msg,
             )
             t.odmitnuto(
                 "UPDATE OR REPLACE cislo_dokladu SET rowid = ${t.rowid("cislo_dokladu", "porad_cis = '$porad'")} " +
@@ -103,27 +111,38 @@ class ZadneReplaceTest {
             t.odmitnuto(
                 "UPDATE OR REPLACE cislo_dokladu SET stav = 'REZERVOVANO', uzavren = NULL, duvod_propadnuti = NULL " +
                     "WHERE rok = $rok AND stav = 'PROPADLO'",
-                "cislo dokladu je uzavrene", msg,
+                "cislo dokladu je uzavrene",
+                msg,
             )
         }
         // částečný index cislo_jedna_rezervace: druhá rezervace přes REPLACE
         val n = t.dalsiPoradi()
-        t.odmitnuto(t.insert("cislo_dokladu", t.cisloRadek(poradi = n, ucel = "QR", stav = "REZERVOVANO"), "INSERT OR REPLACE"), msg)
+        t.odmitnuto(
+            t.insert("cislo_dokladu", t.cisloRadek(poradi = n, ucel = "QR", stav = "REZERVOVANO"), "INSERT OR REPLACE"),
+            msg,
+        )
     }
 
     @Test
     fun rezervace() = sDb { t ->
         val x = naplnit(t)
-        t.odmitnuto("INSERT OR REPLACE INTO rezervace_qr (porad_cis, castka_qr, celkem) VALUES ('${x.rezervace}', 1, 1)", "rezervaci nelze smazat")
+        t.odmitnuto(
+            "INSERT OR REPLACE INTO rezervace_qr (porad_cis, castka_qr, celkem) VALUES ('${x.rezervace}', 1, 1)",
+            "rezervaci nelze smazat",
+        )
         t.odmitnuto("UPDATE OR REPLACE rezervace_qr SET rowid = 99", "rezervace je nemenna")
         t.odmitnuto(
-            "INSERT OR REPLACE INTO rezervace_polozka (porad_cis, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem) " +
-                "VALUES ('${x.rezervace}', 1, 'X', 1, 1, 1)",
+            "INSERT OR REPLACE INTO rezervace_polozka (porad_cis, poradi, nazev, mnozstvi_tisicin, " +
+                "cena_jednotkova, cena_celkem) VALUES ('${x.rezervace}', 1, 'X', 1, 1, 1)",
             "polozky aktivni rezervace nelze smazat",
         )
-        t.odmitnuto("UPDATE OR REPLACE rezervace_polozka SET poradi = 2 WHERE poradi = 1", "polozky rezervace jsou nemenne")
         t.odmitnuto(
-            "UPDATE OR REPLACE rezervace_polozka SET rowid = ${t.rowid("rezervace_polozka", "poradi = 2")} WHERE poradi = 1",
+            "UPDATE OR REPLACE rezervace_polozka SET poradi = 2 WHERE poradi = 1",
+            "polozky rezervace jsou nemenne",
+        )
+        t.odmitnuto(
+            "UPDATE OR REPLACE rezervace_polozka SET rowid = ${t.rowid("rezervace_polozka", "poradi = 2")} " +
+                "WHERE poradi = 1",
             "polozky rezervace jsou nemenne",
         )
     }
@@ -137,7 +156,10 @@ class ZadneReplaceTest {
             // UNIQUE porad_cis: číslo tržby je POUZITO a HOTOVE, trzba_vznik projde
             t.odmitnuto(t.insert("trzba", t.trzbaRadek(t.porad(id)), "INSERT OR REPLACE"), msg)
             val jina = if (id == x.ts) x.tr else x.ts
-            t.odmitnuto("UPDATE OR REPLACE trzba SET porad_cis = '${t.porad(id)}' WHERE id = $jina", "data trzby jsou nemenna")
+            t.odmitnuto(
+                "UPDATE OR REPLACE trzba SET porad_cis = '${t.porad(id)}' WHERE id = $jina",
+                "data trzby jsou nemenna",
+            )
             t.odmitnuto("UPDATE OR REPLACE trzba SET rowid = $id WHERE id = $jina", "id trzby je nemenne")
             t.odmitnuto("UPDATE OR REPLACE trzba SET id = $id WHERE id = $jina", "id trzby je nemenne")
         }
@@ -153,8 +175,14 @@ class ZadneReplaceTest {
             val id = t.d.dotazLong("SELECT id FROM polozka WHERE trzba_id = $tr AND poradi = 1")!!
             t.odmitnuto("INSERT OR REPLACE INTO polozka (id, $sloupce) VALUES ($id, ${x.t3}, 1, 'X', 1, 1, 1)", msg)
         }
-        t.odmitnuto("UPDATE OR REPLACE polozka SET poradi = 1 WHERE trzba_id = ${x.tr} AND poradi = 2", "polozky jsou nemenne")
-        t.odmitnuto("UPDATE OR REPLACE polozka SET rowid = ${x.polozkaTr} WHERE trzba_id = ${x.tr} AND poradi = 2", "id polozky je nemenne")
+        t.odmitnuto(
+            "UPDATE OR REPLACE polozka SET poradi = 1 WHERE trzba_id = ${x.tr} AND poradi = 2",
+            "polozky jsou nemenne",
+        )
+        t.odmitnuto(
+            "UPDATE OR REPLACE polozka SET rowid = ${x.polozkaTr} WHERE trzba_id = ${x.tr} AND poradi = 2",
+            "id polozky je nemenne",
+        )
     }
 
     @Test
@@ -170,20 +198,36 @@ class ZadneReplaceTest {
             t.odmitnuto(t.insert(pr, mapOf("id" to "$p") + t.pokusRadek(x.t3), "INSERT OR REPLACE"), msg)
         }
         // pokus_jeden_prvni: prvni = 1 při existujícím odeslaném prvním pokusu zastaví už pokus_vznik
-        t.odmitnuto(t.insert(pr, t.pokusRadek(x.tr, prvni = true), "INSERT OR REPLACE"), "prvni_zaslani neodpovida historii pokusu")
-        t.odmitnuto(t.insert(pr, t.pokusRadek(x.ts), "INSERT OR REPLACE"), "pokus vznika jen jako PROBIHA k cekajici trzbe")
-        t.odmitnuto("UPDATE OR REPLACE pokus_odeslani SET prvni_zaslani = 1 WHERE id = ${x.pokusTrBezi}", "hlavicka pokusu je nemenna")
-        t.odmitnuto("UPDATE OR REPLACE pokus_odeslani SET rowid = ${x.pokusTrPreruseno} WHERE id = ${x.pokusTrBezi}", "id pokusu je nemenne")
+        t.odmitnuto(
+            t.insert(pr, t.pokusRadek(x.tr, prvni = true), "INSERT OR REPLACE"),
+            "prvni_zaslani neodpovida historii pokusu",
+        )
+        t.odmitnuto(
+            t.insert(pr, t.pokusRadek(x.ts), "INSERT OR REPLACE"),
+            "pokus vznika jen jako PROBIHA k cekajici trzbe",
+        )
+        t.odmitnuto(
+            "UPDATE OR REPLACE pokus_odeslani SET prvni_zaslani = 1 WHERE id = ${x.pokusTrBezi}",
+            "hlavicka pokusu je nemenna",
+        )
+        t.odmitnuto(
+            "UPDATE OR REPLACE pokus_odeslani SET rowid = ${x.pokusTrPreruseno} WHERE id = ${x.pokusTrBezi}",
+            "id pokusu je nemenne",
+        )
         t.odmitnuto(
             "UPDATE OR REPLACE pokus_odeslani SET rowid = ${x.pokusTsPrijato} WHERE id = ${x.pokusTrPreruseno}",
-            "id pokusu je nemenne", "ukonceny pokus je nemenny",
+            "id pokusu je nemenne",
+            "ukonceny pokus je nemenny",
         )
         t.odmitnuto(
             "UPDATE OR REPLACE pokus_odeslani SET stav = 'PROBIHA', ukonceno = NULL WHERE id = ${x.pokusTrPreruseno}",
             "ukonceny pokus je nemenny",
         )
         // varování
-        t.odmitnuto("INSERT OR REPLACE INTO varovani (pokus_id, poradi, kod, text) VALUES (${x.pokusTsPrijato}, 1, 2, 'X')", "varovani nelze smazat")
+        t.odmitnuto(
+            "INSERT OR REPLACE INTO varovani (pokus_id, poradi, kod, text) VALUES (${x.pokusTsPrijato}, 1, 2, 'X')",
+            "varovani nelze smazat",
+        )
         t.varovani(x.pokusTsPrijato, 2)
         t.odmitnuto("UPDATE OR REPLACE varovani SET poradi = 1 WHERE poradi = 2", "varovani je nemenne")
         t.odmitnuto("UPDATE OR REPLACE varovani SET rowid = 1 WHERE poradi = 2", "varovani je nemenne")
@@ -201,23 +245,40 @@ class ZadneReplaceTest {
         t.odmitnuto(t.insert("certifikat", t.certifikatRadek(aktivni = true), "INSERT OR REPLACE"), msg)
         val aliasA = t.d.dotazString("SELECT alias FROM certifikat WHERE id = ${x.certA}")!!
         val otiskA = t.d.dotazString("SELECT otisk_sha256 FROM certifikat WHERE id = ${x.certA}")!!
-        t.odmitnuto(t.insert("certifikat", t.certifikatRadek(aliasA) + ("otisk_sha256" to lit("f".repeat(64))), "INSERT OR REPLACE"), msg)
-        t.odmitnuto(t.insert("certifikat", t.certifikatRadek() + ("otisk_sha256" to lit(otiskA)), "INSERT OR REPLACE"), msg)
+        t.odmitnuto(
+            t.insert(
+                "certifikat",
+                t.certifikatRadek(aliasA) + ("otisk_sha256" to lit("f".repeat(64))),
+                "INSERT OR REPLACE",
+            ),
+            msg,
+        )
+        t.odmitnuto(
+            t.insert("certifikat", t.certifikatRadek() + ("otisk_sha256" to lit(otiskA)), "INSERT OR REPLACE"),
+            msg,
+        )
         t.odmitnuto(t.insert("certifikat", mapOf("id" to "${x.certA}") + t.certifikatRadek(), "INSERT OR REPLACE"), msg)
-        t.odmitnuto("UPDATE OR REPLACE certifikat SET rowid = ${x.certA} WHERE id = ${x.certB}", "id certifikatu je nemenne")
+        t.odmitnuto(
+            "UPDATE OR REPLACE certifikat SET rowid = ${x.certA} WHERE id = ${x.certB}",
+            "id certifikatu je nemenne",
+        )
         t.odmitnuto("UPDATE OR REPLACE certifikat SET alias = '$aliasA' WHERE id = ${x.certB}", "certifikat je nemenny")
     }
 
     @Test
     fun udalostADbInfo() = sDb { t ->
         val x = naplnit(t)
-        t.odmitnuto("INSERT OR REPLACE INTO udalost (id, cas, typ) VALUES (${x.udalost}, 1, 'MIGRACE')", "udalost je jen pro pripis")
+        t.odmitnuto(
+            "INSERT OR REPLACE INTO udalost (id, cas, typ) VALUES (${x.udalost}, 1, 'MIGRACE')",
+            "udalost je jen pro pripis",
+        )
         t.odmitnuto("UPDATE OR REPLACE udalost SET rowid = 99", "udalost je jen pro pripis")
         t.odmitnuto(
             "INSERT OR REPLACE INTO db_info (id, prostredi, rezim, instalace, vytvoreno) VALUES (1, 'PLAYGROUND', 'PLNY', 'x', 0)",
             "db_info uz existuje",
         )
     }
+
     /**
      * Kolize skrytého `rowid` (tester): INSERT OR REPLACE s výslovným `rowid`/`_rowid_`/`oid`
      * u tabulek bez INTEGER PRIMARY KEY (nový platný klíč, shoduje se jen rowid) i u tabulek,
@@ -229,31 +290,53 @@ class ZadneReplaceTest {
         val rRada = t.rowid("ciselna_rada", "rok = $ROK")
         for (rok in listOf(ROK, STARSI)) {
             val rCislo = t.rowid("cislo_dokladu", "rok = $rok AND stav = 'POUZITO' AND ucel = 'HOTOVE'")
-            t.odmitnuto(t.insert("cislo_dokladu", mapOf("rowid" to "$rCislo") + t.cisloRadek(rok = rok), "INSERT OR REPLACE"), "cislo nelze smazat")
+            t.odmitnuto(
+                t.insert("cislo_dokladu", mapOf("rowid" to "$rCislo") + t.cisloRadek(rok = rok), "INSERT OR REPLACE"),
+                "cislo nelze smazat",
+            )
         }
         val rVar = t.rowid("varovani", "pokus_id = ${x.pokusTsPrijato}")
         val rPol = t.rowid("rezervace_polozka", "poradi = 1")
         for (sl in listOf("rowid", "_rowid_", "oid")) {
-            t.odmitnuto("INSERT OR REPLACE INTO ciselna_rada ($sl, rok, zarizeni, posledni) VALUES ($rRada, 2030, 0, 0)", "radu nelze smazat")
+            t.odmitnuto(
+                "INSERT OR REPLACE INTO ciselna_rada ($sl, rok, zarizeni, posledni) VALUES ($rRada, 2030, 0, 0)",
+                "radu nelze smazat",
+            )
             t.odmitnuto(
                 "INSERT OR REPLACE INTO varovani ($sl, pokus_id, poradi, kod, text) VALUES ($rVar, ${x.pokusTsPrijato}, 9, 1, 'x')",
                 "varovani nelze smazat",
             )
             t.odmitnuto(
-                "INSERT OR REPLACE INTO rezervace_polozka ($sl, porad_cis, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem) " +
-                    "VALUES ($rPol, '${x.rezervace}', 9, 'X', 1, 1, 1)",
+                "INSERT OR REPLACE INTO rezervace_polozka ($sl, porad_cis, poradi, nazev, mnozstvi_tisicin, " +
+                    "cena_jednotkova, cena_celkem) VALUES ($rPol, '${x.rezervace}', 9, 'X', 1, 1, 1)",
                 "polozky aktivni rezervace nelze smazat",
             )
             // rowid = alias id
-            t.odmitnuto(t.insert("trzba", mapOf(sl to "${x.ts}") + t.trzbaRadek(), "INSERT OR REPLACE"), "trzbu nelze smazat")
             t.odmitnuto(
-                "INSERT OR REPLACE INTO polozka ($sl, trzba_id, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem) " +
-                    "VALUES (${x.polozkaTr}, ${x.t3}, 9, 'X', 1, 1, 1)",
+                t.insert("trzba", mapOf(sl to "${x.ts}") + t.trzbaRadek(), "INSERT OR REPLACE"),
+                "trzbu nelze smazat",
+            )
+            t.odmitnuto(
+                "INSERT OR REPLACE INTO polozka ($sl, trzba_id, poradi, nazev, mnozstvi_tisicin, " +
+                    "cena_jednotkova, cena_celkem) VALUES (${x.polozkaTr}, ${x.t3}, 9, 'X', 1, 1, 1)",
                 "polozku nelze smazat",
             )
-            t.odmitnuto(t.insert("pokus_odeslani", mapOf(sl to "${x.pokusTsPrijato}") + t.pokusRadek(x.t3), "INSERT OR REPLACE"), "pokus nelze smazat")
-            t.odmitnuto(t.insert("certifikat", mapOf(sl to "${x.certA}") + t.certifikatRadek(), "INSERT OR REPLACE"), "certifikat nelze smazat")
-            t.odmitnuto("INSERT OR REPLACE INTO udalost ($sl, cas, typ) VALUES (${x.udalost}, 1, 'MIGRACE')", "udalost je jen pro pripis")
+            t.odmitnuto(
+                t.insert(
+                    "pokus_odeslani",
+                    mapOf(sl to "${x.pokusTsPrijato}") + t.pokusRadek(x.t3),
+                    "INSERT OR REPLACE",
+                ),
+                "pokus nelze smazat",
+            )
+            t.odmitnuto(
+                t.insert("certifikat", mapOf(sl to "${x.certA}") + t.certifikatRadek(), "INSERT OR REPLACE"),
+                "certifikat nelze smazat",
+            )
+            t.odmitnuto(
+                "INSERT OR REPLACE INTO udalost ($sl, cas, typ) VALUES (${x.udalost}, 1, 'MIGRACE')",
+                "udalost je jen pro pripis",
+            )
         }
     }
 
@@ -278,9 +361,18 @@ class ZadneReplaceTest {
         val x = naplnit(t)
         val porad = t.d.dotazString("SELECT porad_cis FROM cislo_dokladu WHERE rok = $STARSI AND stav = 'POUZITO'")!!
         val sloupceCisla = "porad_cis, rok, zarizeni, poradi, ucel, stav, pridelen, uzavren, duvod_propadnuti"
-        t.odmitnuto("REPLACE INTO ciselna_rada (rok, zarizeni, posledni) VALUES ($STARSI, 0, 9000)", "radu nelze smazat")
-        t.odmitnuto("REPLACE INTO cislo_dokladu ($sloupceCisla) SELECT $sloupceCisla FROM cislo_dokladu WHERE porad_cis = '$porad'", "cislo nelze smazat")
-        t.odmitnuto("REPLACE INTO rezervace_qr (porad_cis, castka_qr, celkem) VALUES ('${x.rezervace}', 1, 1)", "rezervaci nelze smazat")
+        t.odmitnuto(
+            "REPLACE INTO ciselna_rada (rok, zarizeni, posledni) VALUES ($STARSI, 0, 9000)",
+            "radu nelze smazat",
+        )
+        t.odmitnuto(
+            "REPLACE INTO cislo_dokladu ($sloupceCisla) SELECT $sloupceCisla FROM cislo_dokladu WHERE porad_cis = '$porad'",
+            "cislo nelze smazat",
+        )
+        t.odmitnuto(
+            "REPLACE INTO rezervace_qr (porad_cis, castka_qr, celkem) VALUES ('${x.rezervace}', 1, 1)",
+            "rezervaci nelze smazat",
+        )
         t.odmitnuto(
             "REPLACE INTO rezervace_polozka (porad_cis, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem) VALUES ('${x.rezervace}', 1, 'X', 1, 1, 1)",
             "polozky aktivni rezervace nelze smazat",
@@ -290,11 +382,27 @@ class ZadneReplaceTest {
             "REPLACE INTO polozka (trzba_id, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem) VALUES (${x.ts}, 1, 'X', 1, 1, 1)",
             "polozku nelze smazat",
         )
-        t.odmitnuto(t.insert("pokus_odeslani", t.pokusRadek(x.t3) + ("uuid_zpravy" to lit(t.uuid(x.pokusTsPrijato))), "REPLACE"), "pokus nelze smazat")
-        t.odmitnuto("REPLACE INTO varovani (pokus_id, poradi, kod, text) VALUES (${x.pokusTsPrijato}, 1, 2, 'X')", "varovani nelze smazat")
+        t.odmitnuto(
+            t.insert(
+                "pokus_odeslani",
+                t.pokusRadek(x.t3) + ("uuid_zpravy" to lit(t.uuid(x.pokusTsPrijato))),
+                "REPLACE",
+            ),
+            "pokus nelze smazat",
+        )
+        t.odmitnuto(
+            "REPLACE INTO varovani (pokus_id, poradi, kod, text) VALUES (${x.pokusTsPrijato}, 1, 2, 'X')",
+            "varovani nelze smazat",
+        )
         t.odmitnuto("REPLACE INTO certifikat SELECT * FROM certifikat WHERE id = ${x.certA}", "certifikat nelze smazat")
-        t.odmitnuto("REPLACE INTO udalost (id, cas, typ) VALUES (${x.udalost}, 1, 'MIGRACE')", "udalost je jen pro pripis")
-        t.odmitnuto("REPLACE INTO db_info (id, prostredi, rezim, instalace, vytvoreno) VALUES (1, 'PLAYGROUND', 'PLNY', 'x', 0)", "db_info uz existuje")
+        t.odmitnuto(
+            "REPLACE INTO udalost (id, cas, typ) VALUES (${x.udalost}, 1, 'MIGRACE')",
+            "udalost je jen pro pripis",
+        )
+        t.odmitnuto(
+            "REPLACE INTO db_info (id, prostredi, rezim, instalace, vytvoreno) VALUES (1, 'PLAYGROUND', 'PLNY', 'x', 0)",
+            "db_info uz existuje",
+        )
     }
 
     /**
@@ -346,7 +454,11 @@ class ZadneReplaceTest {
                 }
             }.zpravy()
             assertTrue(z.contains("nelze smazat") || z.contains("jen pro pripis"), "$tab: $z")
-            assertEquals(0L, t.d.dotazLong("SELECT count(*) FROM sqlite_temp_master WHERE name = 'kopie'"), "$tab: kopie po rollbacku")
+            assertEquals(
+                0L,
+                t.d.dotazLong("SELECT count(*) FROM sqlite_temp_master WHERE name = 'kopie'"),
+                "$tab: kopie po rollbacku",
+            )
         }
         assertEquals(pred, evidence.map { t.tabulka(it) })
     }

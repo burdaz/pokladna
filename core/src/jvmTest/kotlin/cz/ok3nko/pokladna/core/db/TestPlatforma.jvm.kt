@@ -17,7 +17,11 @@ internal actual fun testovaciPlatforma(): TestPlatforma = object : TestPlatforma
     override fun zapis(cesta: String, data: ByteArray) = File(cesta).writeBytes(data)
     override fun vypis(adresar: String): Set<String> = File(adresar).list()!!.toSet()
     override fun smaz(adresar: String) {
-        File(adresar).walkTopDown().forEach { it.setReadable(true); it.setWritable(true); it.setExecutable(true) }
+        File(adresar).walkTopDown().forEach {
+            it.setReadable(true)
+            it.setWritable(true)
+            it.setExecutable(true)
+        }
         File(adresar).deleteRecursively()
     }
     override fun mkdir(cesta: String) {

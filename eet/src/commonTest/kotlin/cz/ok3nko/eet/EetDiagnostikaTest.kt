@@ -46,7 +46,10 @@ class EetDiagnostikaTest {
     fun podpisVzoruJeShoda() {
         // Signer vrátí přesně SignatureValue vzoru → shoda (ověřuje porovnání, ne kryptografii).
         FsVzory.ALL.forEach { v ->
-            val r = assertNotNull(EetDiagnostika.goldenTest(cert(Base64.decode(v.signatureValue), v.certificateBase64, v.eic)))
+            val r =
+                assertNotNull(
+                    EetDiagnostika.goldenTest(cert(Base64.decode(v.signatureValue), v.certificateBase64, v.eic)),
+                )
             assertTrue(r.shoda, "${v.eic}: $r")
         }
     }

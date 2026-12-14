@@ -16,8 +16,8 @@ import kotlinx.io.files.SystemFileSystem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertSame
 import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -32,12 +32,11 @@ class RotaceLogTest {
         ladici: Boolean = false,
         hodiny: TestHodiny = TestHodiny(),
         platformni: TestLogWriter? = null,
-    ) =
-        Logovani.vytvor(
-            NastaveniLogu(adresar.toString(), ladiciBuild = ladici, velikostSouboru = 1024, pocetSouboru = 3),
-            { checkNotNull(platformni) { "platformní writer se nesmí vytvořit" } },
-            hodiny,
-        )
+    ) = Logovani.vytvor(
+        NastaveniLogu(adresar.toString(), ladiciBuild = ladici, velikostSouboru = 1024, pocetSouboru = 3),
+        { checkNotNull(platformni) { "platformní writer se nesmí vytvořit" } },
+        hodiny,
+    )
 
     @Test
     fun rotaceAPojmenovaniSouboru() = runTest {

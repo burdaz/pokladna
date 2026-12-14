@@ -129,7 +129,10 @@ class PotlaceniTest {
             o.trezor.stavy[EetEnvironment.PLAYGROUND] = mutableListOf()
             val c = o.ok(rezim = rezim)
             assertNull(c.krok7.rozhodnuti, rezim.kod)
-            assertEquals(Trezor.Nalezeno(c.driver.dbInfo().instalace), o.trezor.znackaInstalace(EetEnvironment.PLAYGROUND))
+            assertEquals(
+                Trezor.Nalezeno(c.driver.dbInfo().instalace),
+                o.trezor.znackaInstalace(EetEnvironment.PLAYGROUND),
+            )
             assertEquals(emptyList(), c.udalosti())
             assertEquals(0, o.trezor.cteniStavu)
             assertEquals(0, o.trezor.dotazyAlias)
@@ -140,7 +143,10 @@ class PotlaceniTest {
             val c2 = o.ok(rezim = rezim)
             assertNull(c2.krok7.rozhodnuti)
             assertEquals(emptyList(), c2.udalosti())
-            assertEquals(0, c2.driver.dotazLong("SELECT count(*) FROM udalost WHERE typ = '${TypUdalosti.TREZOR_NEDOSTUPNY.kod}'"))
+            assertEquals(
+                0,
+                c2.driver.dotazLong("SELECT count(*) FROM udalost WHERE typ = '${TypUdalosti.TREZOR_NEDOSTUPNY.kod}'"),
+            )
             c2.zavri()
         }
     }

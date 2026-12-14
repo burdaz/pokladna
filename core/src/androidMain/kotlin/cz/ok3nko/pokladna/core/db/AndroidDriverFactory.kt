@@ -115,4 +115,3 @@ internal class AndroidDriverFactory(private val context: Context, private val ad
 
 /** Driver nad helperem; helper je potřeba pro [AndroidDriverFactory.obnovPragmy]. */
 internal class AndroidDriverSHelperem(val helper: SupportSQLiteOpenHelper) : SqlDriver by AndroidSqliteDriver(helper)
-

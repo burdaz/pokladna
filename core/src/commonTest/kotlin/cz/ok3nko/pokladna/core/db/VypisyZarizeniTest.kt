@@ -50,12 +50,35 @@ class VypisyZarizeniTest {
             Podklad.RestartRady(instalace, 1, emptyList()),
         )
         val situace = Situace.spocti(podklady[0])
-        val r = RozhodnutiZarizeni(DuvodRozhodnuti.JINA_INSTALACE, 2027, 1, listOf(RozdilRady(2027, 1, 2, 3)), false, false, situace)
+        val r =
+            RozhodnutiZarizeni(
+                DuvodRozhodnuti.JINA_INSTALACE,
+                2027,
+                1,
+                listOf(RozdilRady(2027, 1, 2, 3)),
+                false,
+                false,
+                situace,
+            )
         val objekty: List<Any> = podklady + listOf(
             r,
             VysledekKroku7(r, -1, StavZnacky.NEZJISTENO, false),
-            VstupyZarizeni(Trezor.Nalezeno(znacka), instalace, false, listOf("$adresar/x"), false, true, Trezor.Nalezeno(true), true, false, false),
-            VolbaZVysledek.Volba(listOf(VyloucenaZ(1, 2027, ZdrojZ.TREZOR, true)), listOf(Neuplnost.OdlozenaNecitelna("pokladna-produkce.db.poskozena-1", DuvodNecitelnosti.CHYBA_CTENI))),
+            VstupyZarizeni(
+                Trezor.Nalezeno(znacka),
+                instalace,
+                false,
+                listOf("$adresar/x"),
+                false,
+                true,
+                Trezor.Nalezeno(true),
+                true,
+                false,
+                false,
+            ),
+            VolbaZVysledek.Volba(
+                listOf(VyloucenaZ(1, 2027, ZdrojZ.TREZOR, true)),
+                listOf(Neuplnost.OdlozenaNecitelna("pokladna-produkce.db.poskozena-1", DuvodNecitelnosti.CHYBA_CTENI)),
+            ),
             VolbaZVysledek.Neaktualni,
             Neuplnost.TrezorNedostupny(-1),
             Neuplnost.HodinyNeverohodne,
@@ -66,7 +89,12 @@ class VypisyZarizeniTest {
             UpozorneniPriOtevreni.TrezorNedostupny(-1, true, true),
             UpozorneniPriOtevreni.ZnackaNezapsana(true),
         )
-        for (o in objekty) over(o.toString(), listOf(instalace, znacka, situace, adresar, "CIZI_ZNACKA|", "ZNACKA_CHYBI|"))
+        for (o in objekty) {
+            over(
+                o.toString(),
+                listOf(instalace, znacka, situace, adresar, "CIZI_ZNACKA|", "ZNACKA_CHYBI|"),
+            )
+        }
     }
 
     /** Zachycený výstup loggeru přes řádky rozhodovací tabulky, volbu Z a potvrzení. */

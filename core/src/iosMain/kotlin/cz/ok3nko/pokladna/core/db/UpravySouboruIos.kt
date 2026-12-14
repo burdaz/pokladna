@@ -125,9 +125,7 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
 
     // rename(2): atomická náhrada cíle; jen přechod ZJISTENO → ODKLADANI (Odkladani.zapisAtomicky)
     override fun nahradPriznak(tmp: NazevSouboru.Smazatelny.PriznakTmp, cil: NazevSouboru.Smazatelny.Priznak) {
-        if (rename(cesta(tmp), cesta(cil)) !=
-            0
-        ) {
+        if (rename(cesta(tmp), cesta(cil)) != 0) {
             throw ChybaSouboruException(errno, ChybaSouboruException.POSIX, errno in PRISTUP)
         }
     }
@@ -146,9 +144,7 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
 
     override fun presun(z: NazevSouboru, na: NazevSouboru): Boolean {
         if (atributy(cesta(z)) == null) return false
-        if (atributy(cesta(na)) !=
-            null
-        ) {
+        if (atributy(cesta(na)) != null) {
             throw ChybaSouboruException(ChybaSouboruException.EEXIST, ChybaSouboruException.POSIX, false)
         }
         sChybou { e -> fm.moveItemAtPath(cesta(z), toPath = cesta(na), error = e) } // cíl nikdy nepřepíše
@@ -245,9 +241,7 @@ internal class CteciSpojeniIos(
 
     override fun dotaz(sql: String): List<List<String?>> = memScoped {
         val st = alloc<CPointerVar<sqlite3_stmt>>()
-        if (sqlite3_prepare_v2(db, sql.cstr.ptr, -1, st.ptr, null) !=
-            SQLITE_OK
-        ) {
+        if (sqlite3_prepare_v2(db, sql.cstr.ptr, -1, st.ptr, null) != SQLITE_OK) {
             throw chyba()
         }
         val s = st.value
@@ -256,17 +250,13 @@ internal class CteciSpojeniIos(
             while (true) {
                 val rc = sqlite3_step(s)
                 if (rc != SQLITE_ROW) {
-                    if (rc !=
-                        co.touchlab.sqliter.sqlite3.SQLITE_DONE
-                    ) {
+                    if (rc != co.touchlab.sqliter.sqlite3.SQLITE_DONE) {
                         throw chyba()
                     }
                     break
                 }
                 radky += (0 until sqlite3_column_count(s)).map { i ->
-                    if (sqlite3_column_type(s, i) ==
-                        SQLITE_NULL
-                    ) {
+                    if (sqlite3_column_type(s, i) == SQLITE_NULL) {
                         null
                     } else {
                         sqlite3_column_text(s, i)?.reinterpret<ByteVar>()?.toKString()

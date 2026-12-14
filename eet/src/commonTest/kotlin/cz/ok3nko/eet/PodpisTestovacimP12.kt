@@ -30,9 +30,8 @@ internal object PodpisTestovacimP12 {
     const val PASSWORD_FILE = "password_pokladni_cert_playground.txt"
 
     /** Hodnota [P12_DIR_ENV]; chybí-li, test selže (spouštět přes Gradle). */
-    fun adresar(hodnota: String?): String =
-        hodnota?.takeIf { it.isNotEmpty() }
-            ?: fail("Není nastavena $P12_DIR_ENV – spouštět přes Gradle (bez docs/zdroje ho Gradle vynechá)")
+    fun adresar(hodnota: String?): String = hodnota?.takeIf { it.isNotEmpty() }
+        ?: fail("Není nastavena $P12_DIR_ENV – spouštět přes Gradle (bez docs/zdroje ho Gradle vynechá)")
 
     /** Název souboru odpovídá EIČ v CN certifikátu. */
     fun p12FileName(eic: String): String = "CA_EET-Playground-$eic.p12"

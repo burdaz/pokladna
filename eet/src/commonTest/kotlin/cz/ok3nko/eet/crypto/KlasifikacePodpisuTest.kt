@@ -11,7 +11,8 @@ import kotlin.test.assertTrue
 /** Klasifikace chyb podpisu a bezpečný původ výjimky (docs/20 kap. 3.3, test 6.4). */
 class KlasifikacePodpisuTest {
 
-    private fun fakta(transient: Boolean = false, klicNeexistuje: Boolean = false) = KeystoreFakta(transient, klicNeexistuje)
+    private fun fakta(transient: Boolean = false, klicNeexistuje: Boolean = false) =
+        KeystoreFakta(transient, klicNeexistuje)
 
     @Test
     fun android() {

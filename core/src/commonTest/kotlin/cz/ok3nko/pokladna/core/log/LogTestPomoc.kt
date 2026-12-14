@@ -60,12 +60,11 @@ internal fun zapis(p: Path, text: String) {
 internal fun cti(p: Path): String = SystemFileSystem.source(p).buffered().use { it.readString() }
 
 /** Soubor může mezi kontrolou a čtením zmizet (rotace na vlákně writeru) → prázdný text, ne pád testu. */
-internal fun ctiNeboPrazdne(p: Path): String =
-    try {
-        if (SystemFileSystem.exists(p)) cti(p) else ""
-    } catch (_: kotlinx.io.IOException) {
-        ""
-    }
+internal fun ctiNeboPrazdne(p: Path): String = try {
+    if (SystemFileSystem.exists(p)) cti(p) else ""
+} catch (_: kotlinx.io.IOException) {
+    ""
+}
 
 internal fun nazvy(adresar: Path): Set<String> = SystemFileSystem.list(adresar).map { it.name }.toSet()
 

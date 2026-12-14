@@ -13,10 +13,7 @@ import io.github.vinceglb.filekit.dialogs.shareFile
  * Platformní údaje pro export logu: cílový adresář (`…/export-logu`, mimo zálohy) a hlavička.
  * Nastaví je `inicializujLogovani`.
  */
-internal class PlatformaExportu(
-    val adresar: String,
-    val hlavicka: () -> HlavickaExportu,
-)
+internal class PlatformaExportu(val adresar: String, val hlavicka: () -> HlavickaExportu)
 
 /** Údaje z `inicializujLogovani`; před inicializací vyhodí `IllegalStateException`. */
 internal expect fun platformaExportu(): PlatformaExportu

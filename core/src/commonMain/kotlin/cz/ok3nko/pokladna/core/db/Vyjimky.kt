@@ -9,15 +9,17 @@ import cz.ok3nko.eet.api.EetEnvironment
 data class NeshodaPragmy(val pragma: String, val ocekavano: String, val skutecne: String?)
 
 /** Spojení nemá požadované pragmy; DB se nepoužije (výsledek `NevhodnaPlatforma`). */
-internal class NeshodaPragmatException(val neshody: List<NeshodaPragmy>) : IllegalStateException(
-    "Neshoda pragmat DB: " +
-        neshody.joinToString { "${it.pragma} očekáváno ${it.ocekavano}, skutečně ${it.skutecne}" },
-)
+internal class NeshodaPragmatException(val neshody: List<NeshodaPragmy>) :
+    IllegalStateException(
+        "Neshoda pragmat DB: " +
+            neshody.joinToString { "${it.pragma} očekáváno ${it.ocekavano}, skutečně ${it.skutecne}" },
+    )
 
 /** `user_version` v DB je vyšší než verze schématu v kódu (docs/16 3.5 krok 5, `NovejsiSchema`). */
-internal class NovejsiSchemaException(val verzeVDb: Long, val verzeKodu: Long) : IllegalStateException(
-    "Schéma DB má verzi $verzeVDb, kód podporuje nejvýš $verzeKodu",
-)
+internal class NovejsiSchemaException(val verzeVDb: Long, val verzeKodu: Long) :
+    IllegalStateException(
+        "Schéma DB má verzi $verzeVDb, kód podporuje nejvýš $verzeKodu",
+    )
 
 /** Proč je soubor DB považován za poškozený nebo cizí (docs/16 3.5 krok 2). */
 internal enum class DuvodPoskozeni {
@@ -53,9 +55,10 @@ internal enum class DuvodPoskozeni {
 }
 
 /** Soubor DB je poškozený nebo cizí; nic se nemaže ani nepřepisuje (D5); mapuje se na odložení (docs/22 kap. 4). */
-internal class PoskozenaDbException(val duvod: DuvodPoskozeni) : IllegalStateException(
-    "DB je poškozená nebo cizí: $duvod",
-)
+internal class PoskozenaDbException(val duvod: DuvodPoskozeni) :
+    IllegalStateException(
+        "DB je poškozená nebo cizí: $duvod",
+    )
 
 /**
  * Chyba přístupu k souboru nebo adresáři DB (docs/22 kap. 1 nález 2, kap. 4): typovaná, **bez `cause`
@@ -89,15 +92,17 @@ internal class ChybaSouboruException(val kod: Int, val domena: String, val prist
 }
 
 /** `db_info.prostredi` ≠ očekávané (docs/22 kap. 3.3); ověřuje se před migrací, nic se nezapíše. */
-internal class NesouladProstrediException(val vDb: EetEnvironment) : IllegalStateException("Prostředí DB neodpovídá: $vDb")
+internal class NesouladProstrediException(val vDb: EetEnvironment) :
+    IllegalStateException("Prostředí DB neodpovídá: $vDb")
 
 /** `db_info.rezim` ≠ očekávaný ([Q2 A], plná shoda); ověřuje se před migrací. */
 internal class NesouladRezimuException(val vDb: RezimDb) : IllegalStateException("Režim DB neodpovídá: ${vDb.kod}")
 
 /** Pragmy zapisujícího spojení se nepodařilo obnovit (D2 = B1, docs/22 kap. 10). */
-internal class NeshodaPragmatZapisException(val neshody: List<NeshodaPragmy>) : IllegalStateException(
-    "Neshoda pragmat v zápisové transakci: " + neshody.joinToString { "${it.pragma}=${it.skutecne}" },
-)
+internal class NeshodaPragmatZapisException(val neshody: List<NeshodaPragmy>) :
+    IllegalStateException(
+        "Neshoda pragmat v zápisové transakci: " + neshody.joinToString { "${it.pragma}=${it.skutecne}" },
+    )
 
 /** `Zalozeni.NEZAKLADAT` a `user_version = 0` (prázdný soubor, pád při zakládání): nezakládat (op S3). */
 internal class ZalozeniZakazanoException : IllegalStateException("Založení DB není povolené")

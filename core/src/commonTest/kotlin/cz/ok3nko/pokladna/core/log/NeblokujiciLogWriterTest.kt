@@ -95,7 +95,10 @@ class NeblokujiciLogWriterTest {
             val zpravy = dorucene.logs.map { it.message.substringAfter("Z ") }
             assertEquals(
                 listOf(
-                    "Info: první", "Info: z0", "Info: z1", "Warn: (Log) zahozeno 8 zpráv logu (plná fronta)",
+                    "Info: první",
+                    "Info: z0",
+                    "Info: z1",
+                    "Warn: (Log) zahozeno 8 zpráv logu (plná fronta)",
                     "Info: po uvolnění",
                 ),
                 zpravy,

@@ -27,9 +27,7 @@ class ZapisDbDoplnekTest {
     /** op N6 2. kola: `obnovPragmy` nejvýš 1× za život instance – druhá neshoda (později) rovnou výjimka, nic se nezapíše. */
     @Test
     fun obnovaJenJednou() = sZapisem({ i ->
-        if (i == 0 ||
-            i == 2
-        ) {
+        if (i == 0 || i == 2) {
             neshoda
         } else {
             emptyList()

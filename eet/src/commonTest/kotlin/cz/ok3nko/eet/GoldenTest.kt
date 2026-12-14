@@ -42,7 +42,9 @@ class GoldenTest {
 
     @Test
     fun vzoryProjdouValidaci() {
-        FsVzory.ALL.forEach { v -> assertEquals(emptyList<String>(), EetValidation.validate(v.hlavicka, v.data), v.eic) }
+        FsVzory.ALL.forEach { v ->
+            assertEquals(emptyList<String>(), EetValidation.validate(v.hlavicka, v.data), v.eic)
+        }
     }
 
     @Test

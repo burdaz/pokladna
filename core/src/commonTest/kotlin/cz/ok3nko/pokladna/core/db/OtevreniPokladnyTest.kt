@@ -153,9 +153,7 @@ class OtevreniPokladnyTest {
             OtevreniVysledek.ChybaIo(10),
             o.otevri(EetEnvironment.PRODUKCE, zalozeni = Zalozeni.NEZAKLADAT, chranena = true),
         )
-        val ocekavano = if (platforma.nazev ==
-            "iOS"
-        ) {
+        val ocekavano = if (platforma.nazev == "iOS") {
             OtevreniVysledek.NedostupnaDoOdemceni
         } else {
             OtevreniVysledek.ChybaIo(10)

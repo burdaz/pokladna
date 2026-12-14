@@ -35,7 +35,11 @@ class DetekceZarizeniTest {
     fun radek3NovaDbVedleOdlozenych() {
         val odl = listOf("pokladna-produkce.db.poskozena-1")
         for (znacka in listOf(Trezor.Chybi, Trezor.Nedostupny(-34018), Trezor.Nalezeno("cizi"))) {
-            val r = rozhodnuti(DetekceZarizeni.vyhodnot(v(znacka, odlozene = odl, prazdna = true, zalozeno = true)), DuvodRozhodnuti.NOVA_DB)
+            val r =
+                rozhodnuti(
+                    DetekceZarizeni.vyhodnot(v(znacka, odlozene = odl, prazdna = true, zalozeno = true)),
+                    DuvodRozhodnuti.NOVA_DB,
+                )
             assertIs<Podklad.NovaDbOdlozene>(r.podklad)
             assertFalse(r.podklad.potlacitelny)
             assertFalse(r.zapsatZjisteni)
@@ -43,12 +47,19 @@ class DetekceZarizeniTest {
         // nález 10: značka = instalace → ř. 3 neplatí (po vyřešení a zápisu značky)
         assertEquals(ZaverZarizeni.Ok, DetekceZarizeni.vyhodnot(v(odlozene = odl, prazdna = true)))
         // neprázdná evidence → ř. 3 neplatí
-        assertIs<ZaverZarizeni.ZapsatZnacku>(DetekceZarizeni.vyhodnot(v(Trezor.Chybi, zalozeno = false, odlozene = odl, prazdna = false, alias = Trezor.Nalezeno(true))))
+        assertIs<ZaverZarizeni.ZapsatZnacku>(
+            DetekceZarizeni.vyhodnot(
+                v(Trezor.Chybi, zalozeno = false, odlozene = odl, prazdna = false, alias = Trezor.Nalezeno(true)),
+            ),
+        )
     }
 
     @Test
     fun radek2Nedostupny() {
-        assertEquals(ZaverZarizeni.Preskoceno(OperaceTrezoru.ZNACKA, -34018), DetekceZarizeni.vyhodnot(v(Trezor.Nedostupny(-34018))))
+        assertEquals(
+            ZaverZarizeni.Preskoceno(OperaceTrezoru.ZNACKA, -34018),
+            DetekceZarizeni.vyhodnot(v(Trezor.Nedostupny(-34018))),
+        )
         assertEquals(
             ZaverZarizeni.Preskoceno(OperaceTrezoru.ZNACKA, KOD_VYJIMKA_TREZORU),
             DetekceZarizeni.vyhodnot(v(Trezor.Nedostupny(KOD_VYJIMKA_TREZORU), prazdna = true)),
@@ -57,8 +68,13 @@ class DetekceZarizeniTest {
 
     @Test
     fun radky4a5CiziZnacka() {
-        val r4 = rozhodnuti(DetekceZarizeni.vyhodnot(v(Trezor.Nalezeno("cizi"), prazdna = true)), DuvodRozhodnuti.NOVA_DB)
-        val r5 = rozhodnuti(DetekceZarizeni.vyhodnot(v(Trezor.Nalezeno("cizi"), prazdna = false)), DuvodRozhodnuti.JINA_INSTALACE)
+        val r4 =
+            rozhodnuti(DetekceZarizeni.vyhodnot(v(Trezor.Nalezeno("cizi"), prazdna = true)), DuvodRozhodnuti.NOVA_DB)
+        val r5 =
+            rozhodnuti(
+                DetekceZarizeni.vyhodnot(v(Trezor.Nalezeno("cizi"), prazdna = false)),
+                DuvodRozhodnuti.JINA_INSTALACE,
+            )
         assertIs<Podklad.CiziZnacka>(r4.podklad)
         assertTrue(r4.podklad.potlacitelny)
         assertFalse(r4.zapsatZjisteni)
@@ -66,7 +82,8 @@ class DetekceZarizeniTest {
         // op S1: ř. 4 a ř. 5 mají stejný podklad (po prvním prodeji zůstane potlačený)
         assertEquals(Situace.spocti(r4.podklad), Situace.spocti(r5.podklad))
         // jiná značka = jiná situace
-        val jina = rozhodnuti(DetekceZarizeni.vyhodnot(v(Trezor.Nalezeno("jina"), prazdna = true)), DuvodRozhodnuti.NOVA_DB)
+        val jina =
+            rozhodnuti(DetekceZarizeni.vyhodnot(v(Trezor.Nalezeno("jina"), prazdna = true)), DuvodRozhodnuti.NOVA_DB)
         assertNotEquals(Situace.spocti(r4.podklad), Situace.spocti(jina.podklad))
     }
 
@@ -78,14 +95,23 @@ class DetekceZarizeniTest {
 
     @Test
     fun radky7a8() {
-        assertEquals(ZaverZarizeni.ZapsatZnacku(null, false), DetekceZarizeni.vyhodnot(v(Trezor.Chybi, zalozeno = true, prazdna = true, konfigurace = false)))
+        assertEquals(
+            ZaverZarizeni.ZapsatZnacku(null, false),
+            DetekceZarizeni.vyhodnot(v(Trezor.Chybi, zalozeno = true, prazdna = true, konfigurace = false)),
+        )
         assertEquals(
             ZaverZarizeni.ZapsatZnacku(DuvodObnovy.BEZ_KONFIGURACE, false),
             DetekceZarizeni.vyhodnot(v(Trezor.Chybi, prazdna = true, konfigurace = false, certifikat = false)),
         )
         // ř. 8 jen bez konfigurace **a** s prázdnou evidencí
-        rozhodnuti(DetekceZarizeni.vyhodnot(v(Trezor.Chybi, prazdna = true, konfigurace = true, certifikat = false)), DuvodRozhodnuti.ZNACKA_CHYBI)
-        rozhodnuti(DetekceZarizeni.vyhodnot(v(Trezor.Chybi, prazdna = false, konfigurace = false, certifikat = false)), DuvodRozhodnuti.ZNACKA_CHYBI)
+        rozhodnuti(
+            DetekceZarizeni.vyhodnot(v(Trezor.Chybi, prazdna = true, konfigurace = true, certifikat = false)),
+            DuvodRozhodnuti.ZNACKA_CHYBI,
+        )
+        rozhodnuti(
+            DetekceZarizeni.vyhodnot(v(Trezor.Chybi, prazdna = false, konfigurace = false, certifikat = false)),
+            DuvodRozhodnuti.ZNACKA_CHYBI,
+        )
     }
 
     @Test
@@ -103,7 +129,10 @@ class DetekceZarizeniTest {
         // bez aktivního certifikátu
         rozhodnuti(DetekceZarizeni.vyhodnot(v(Trezor.Chybi, certifikat = false)), DuvodRozhodnuti.ZNACKA_CHYBI)
         // [K2 A]: nevyřešený klon vypne ř. 9 i s nalezeným aliasem
-        rozhodnuti(DetekceZarizeni.vyhodnot(v(Trezor.Chybi, alias = Trezor.Nalezeno(true), klon = true)), DuvodRozhodnuti.ZNACKA_CHYBI)
+        rozhodnuti(
+            DetekceZarizeni.vyhodnot(v(Trezor.Chybi, alias = Trezor.Nalezeno(true), klon = true)),
+            DuvodRozhodnuti.ZNACKA_CHYBI,
+        )
         assertEquals(
             ZaverZarizeni.Preskoceno(OperaceTrezoru.ALIAS, -1),
             DetekceZarizeni.vyhodnot(v(Trezor.Chybi, alias = Trezor.Nedostupny(-1))),
@@ -149,7 +178,10 @@ class DetekceZarizeniTest {
     @Test
     fun restartPodleRokuAZ() {
         val stavy = listOf(StavRady(2027, 1, 10), StavRady(2027, 2, 50), StavRady(2026, 1, 99))
-        assertEquals(listOf(RozdilRady(2027, 1, 5, 10)), DetekceZarizeni.porovnejRadu(stavy, mapOf((2027 to 1) to 5L), 1, 2027))
+        assertEquals(
+            listOf(RozdilRady(2027, 1, 5, 10)),
+            DetekceZarizeni.porovnejRadu(stavy, mapOf((2027 to 1) to 5L), 1, 2027),
+        )
         // (vDb ?: 0): řada v DB chybí
         assertEquals(listOf(RozdilRady(2027, 1, null, 10)), DetekceZarizeni.porovnejRadu(stavy, emptyMap(), 1, 2027))
         // trezor smí být pozadu

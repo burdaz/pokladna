@@ -17,7 +17,8 @@ internal abstract class ZarizeniTrezorKontrakt {
     private val prod = EetEnvironment.PRODUKCE
     private val pg = EetEnvironment.PLAYGROUND
 
-    private fun ZarizeniTrezor.stavy(): List<StavRady> = assertIs<Trezor.Nalezeno<List<StavRady>>>(stavyRady(prod)).hodnota
+    private fun ZarizeniTrezor.stavy(): List<StavRady> =
+        assertIs<Trezor.Nalezeno<List<StavRady>>>(stavyRady(prod)).hodnota
 
     @Test
     fun znackaSeNahradiAProstrediJsouOddelena() {

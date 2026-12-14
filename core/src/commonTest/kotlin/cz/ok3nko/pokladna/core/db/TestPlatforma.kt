@@ -19,7 +19,10 @@ internal interface TestPlatforma {
     fun tovarna(adresar: String): DriverFactory
 
     /** Úložiště nad [adresar]; [upravy] obalí platformní zápis souborů (poruchy, počítání). */
-    fun uloziste(adresar: String, upravy: (UpravySouboruDb) -> UpravySouboruDb = { it }): cz.ok3nko.pokladna.core.UlozisteDb
+    fun uloziste(
+        adresar: String,
+        upravy: (UpravySouboruDb) -> UpravySouboruDb = { it },
+    ): cz.ok3nko.pokladna.core.UlozisteDb
     fun existuje(cesta: String): Boolean
     fun jeSoubor(cesta: String): Boolean
     fun cti(cesta: String): ByteArray

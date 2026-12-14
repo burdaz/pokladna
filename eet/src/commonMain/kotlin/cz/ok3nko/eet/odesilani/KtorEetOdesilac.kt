@@ -43,7 +43,8 @@ fun ktorEetOdesilacFactory(povolena: Set<EetEnvironment>): EetOdesilacFactory {
     }
 }
 
-private const val ZPRAVA_BRANA = "Brána B-2: produkce je zavřená, dokud se neověřuje podpis odpovědi FS (docs/19 kap. 3.7)"
+private const val ZPRAVA_BRANA =
+    "Brána B-2: produkce je zavřená, dokud se neověřuje podpis odpovědi FS (docs/19 kap. 3.7)"
 
 /** Brána B-2: do produkce až po ověření podpisu odpovědi FS (fáze 5). */
 private fun branaOtevrena(prostredi: EetEnvironment): Boolean =
@@ -107,9 +108,12 @@ internal class KtorEetOdesilac(
         val odpoved = hotovo
         val r = when {
             blok is Vymena.Odpoved -> mapuj(blok.o)
+
             blok is Vymena.Vyjimka -> EetResult.Nedoruceno(DuvodNedoruceni.SIT, popisSite(blok.e), null, null)
+
             // odpověď dorazila, timeout jen předběhl návrat bloku → nezahodit (O-8)
             odpoved != null -> mapuj(odpoved)
+
             else -> EetResult.Nedoruceno(
                 DuvodNedoruceni.TIMEOUT,
                 "Překročena mezní doba odezvy $timeoutMs ms",
@@ -124,10 +128,22 @@ internal class KtorEetOdesilac(
     private fun mapuj(o: SurovaOdpoved): EetResult = when (o) {
         // 3xx: Telo("") → parser vrátí REDIRECT (3a); očištění transactionId dělá parser
         is SurovaOdpoved.Telo -> EetResponseParser.parse(o.status, o.text, o.transactionId)
+
         is SurovaOdpoved.PrilisVelke ->
-            EetResult.Nedoruceno(DuvodNedoruceni.TELO_PRILIS_VELKE, "tělo > 64 kB", o.status, Ocisteni.id(o.transactionId))
+            EetResult.Nedoruceno(
+                DuvodNedoruceni.TELO_PRILIS_VELKE,
+                "tělo > 64 kB",
+                o.status,
+                Ocisteni.id(o.transactionId),
+            )
+
         is SurovaOdpoved.NeplatneKodovani ->
-            EetResult.Nedoruceno(DuvodNedoruceni.NENI_XML, "neplatné kódování těla", o.status, Ocisteni.id(o.transactionId))
+            EetResult.Nedoruceno(
+                DuvodNedoruceni.NENI_XML,
+                "neplatné kódování těla",
+                o.status,
+                Ocisteni.id(o.transactionId),
+            )
     }
 
     private sealed interface Vymena {

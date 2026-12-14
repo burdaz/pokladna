@@ -249,7 +249,8 @@ class CteniZarizeniTest {
                     else -> error(sql)
                 }
             }
-        fun precti(u: UlozisteDb) = assertIs<CteniZ.Precteno>(CteniZarizeni(u, prod, allow, PokladnaDb.Schema.version).precti(t, PROD, 2_000))
+        fun precti(u: UlozisteDb) =
+            assertIs<CteniZ.Precteno>(CteniZarizeni(u, prod, allow, PokladnaDb.Schema.version).precti(t, PROD, 2_000))
         // dva řádky pokladna, Z = 0 a 12
         val p = precti(spoj(listOf(listOf("0"), listOf("12")), emptyList()))
         assertTrue(p.neverohodne)
@@ -337,7 +338,12 @@ class CteniZarizeniTest {
     /** CORRUPT odložené DB neovlivní zdraví aktuální DB; strop 8 souborů → `Limit`. */
     @Test
     fun poskozeneAStrop() = sCore { adresar ->
-        for (i in 1..9) platforma.zapis(cesta(adresar, prod.odlozeny(i.toLong(), 1).nazev), deterministickeBajty(4096, i.toLong()))
+        for (i in 1..9) {
+            platforma.zapis(
+                cesta(adresar, prod.odlozeny(i.toLong(), 1).nazev),
+                deterministickeBajty(4096, i.toLong()),
+            )
+        }
         val o = Otevirac(adresar)
         val c = o.prod()
         val v = assertIs<VolbaZVysledek.Volba>(c.nactiVolbuZ(c.rozhodnutiZarizeni.value!!))
@@ -347,6 +353,8 @@ class CteniZarizeniTest {
         assertEquals(8, v.neuplnost.count { it is Neuplnost.OdlozenaNecitelna })
         assertFalse(v.uplne)
         // nejnovější soubory první: nepřečtený je nejstarší (cas = 1)
-        assertTrue(v.neuplnost.filterIsInstance<Neuplnost.OdlozenaNecitelna>().none { it.nazev == prod.odlozeny(1, 1).nazev })
+        assertTrue(
+            v.neuplnost.filterIsInstance<Neuplnost.OdlozenaNecitelna>().none { it.nazev == prod.odlozeny(1, 1).nazev },
+        )
     }
 }

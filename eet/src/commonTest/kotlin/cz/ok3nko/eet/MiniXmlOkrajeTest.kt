@@ -17,19 +17,21 @@ class MiniXmlOkrajeTest {
 
     private fun ok(xml: String): XmlElement = MiniXml.parse(xml)
 
-    private fun chyba(xml: String): XmlParseException = assertFailsWith<XmlParseException>(xml.take(80)) { MiniXml.parse(xml) }
+    private fun chyba(xml: String): XmlParseException = assertFailsWith<XmlParseException>(xml.take(80)) {
+        MiniXml.parse(xml)
+    }
 
     @Test
     fun znakoveOdkazyHraniceDelky() {
-        assertEquals("A", ok("<X>&#0000065;</X>").text)       // 7 desítkových číslic
-        chyba("<X>&#00000065;</X>")                           // 8
-        assertEquals("A", ok("<X>&#x000041;</X>").text)       // 6 hex číslic
-        chyba("<X>&#x0000041;</X>")                           // 7
+        assertEquals("A", ok("<X>&#0000065;</X>").text) // 7 desítkových číslic
+        chyba("<X>&#00000065;</X>") // 8
+        assertEquals("A", ok("<X>&#x000041;</X>").text) // 6 hex číslic
+        chyba("<X>&#x0000041;</X>") // 7
         assertEquals("\uD83D\uDE00", ok("<X>&#128512;</X>").text)
         assertEquals("\uFFFD", ok("<X>&#65533;</X>").text)
-        chyba("<X>&#65534;</X>")                              // U+FFFE není XML Char
-        chyba("<X>&#1114112;</X>")                            // 0x110000
-        chyba("<X>&#X41;</X>")                                // velké X není platné
+        chyba("<X>&#65534;</X>") // U+FFFE není XML Char
+        chyba("<X>&#1114112;</X>") // 0x110000
+        chyba("<X>&#X41;</X>") // velké X není platné
         chyba("<X>&#x 41;</X>")
         // odkazy na whitespace a znaky, které by jinak ukončily hodnotu / tag
         assertEquals("\"<'&", ok("<X a=\"&#34;&#60;&#39;&#38;\"/>").attr("a"))
@@ -59,7 +61,7 @@ class MiniXmlOkrajeTest {
         chyba("<a:-b/>")
         chyba("<.a/>")
         chyba("<-a/>")
-        chyba("<Odpověď/>")    // jen ASCII jména
+        chyba("<Odpověď/>") // jen ASCII jména
         chyba("< X/>")
         chyba("<X/ >")
         chyba("<>")
@@ -78,12 +80,12 @@ class MiniXmlOkrajeTest {
         ok("<?xml version=\"1.0\"?><!-- a --><?b?><X/>")
         chyba("<X/>&amp;")
         chyba("<X/><![CDATA[ ]]>")
-        assertEquals("X", ok("\uFEFF<X/>").localName)  // jeden BOM na začátku je povolený
+        assertEquals("X", ok("\uFEFF<X/>").localName) // jeden BOM na začátku je povolený
         assertEquals("X", ok("\uFEFF<?xml version=\"1.0\"?><X/>").localName)
-        chyba("\uFEFF\uFEFF<X/>")  // druhý BOM už je text mimo kořen
-        chyba(" \uFEFF<X/>")       // BOM jen na pozici 0
+        chyba("\uFEFF\uFEFF<X/>") // druhý BOM už je text mimo kořen
+        chyba(" \uFEFF<X/>") // BOM jen na pozici 0
         chyba("<X/>\uFEFF")
-        chyba("\u00A0<X/>")       // NBSP není XML whitespace
+        chyba("\u00A0<X/>") // NBSP není XML whitespace
         chyba("<X/><Y/>")
         chyba("<?neukončená")
         chyba("<X><![CDATA[neukončená</X>")
@@ -177,6 +179,10 @@ class MiniXmlOkrajeTest {
             "<Envelope><Body><Odpoved><Hlavicka dat_prij=\"2027-03-04T18:25:21+01:00\"/><Potvrzeni pok=\"$pok\"/>" +
                 "<Varovani kod_varov=\"1\">t</Varovani>".repeat(990) + "</Odpoved></Body></Envelope>",
         )
-        rychle("dlouhé dat_prij", "<Envelope><Body><Odpoved><Hlavicka dat_prij=\"" + " ".repeat(n) + "\"/><Potvrzeni pok=\"$pok\"/></Odpoved></Body></Envelope>")
+        rychle(
+            "dlouhé dat_prij",
+            "<Envelope><Body><Odpoved><Hlavicka dat_prij=\"" + " ".repeat(n) +
+                "\"/><Potvrzeni pok=\"$pok\"/></Odpoved></Body></Envelope>",
+        )
     }
 }
