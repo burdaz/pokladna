@@ -122,6 +122,18 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
     }
 
     /**
+     * Kontrola hodin se stejnými vstupy jako [predProdejem], ale **bez auditu** (rozhodnutí autora 14. 12. 2026, Q7 A:
+     * záznam stisku Zaplaceno při trvajícím `RESTART_RADY` nesmí nic zapsat, když čas není věrohodný). `null` = čas
+     * věrohodný, jinak výsledek s tokenem potvrzení (lze-li potvrdit).
+     */
+    fun PokladnaDb.hodinyBezAuditu(): ProdejVysledek.NeverohodnyCas? {
+        val ted = core.ted()
+        val v = KontrolaHodin.vyhodnot(ted, vstupyHodin(ted)) as? VerdiktHodin.Neverohodne ?: return null
+        val token = if (v.potvrditLze) TokenPotvrzeni(ted, v.duvod, core.prostredi) else null
+        return ProdejVysledek.NeverohodnyCas(v.duvod, token)
+    }
+
+    /**
      * Potvrzení času obsluhou (P2 A, P1 A; kap. 4.5): verdikt se přepočítá s čerstvým časem; zapíše se jen
      * při stejném důvodu, který lze potvrdit, a |teď − token| ≤ 600 s. Jinak nový verdikt s novým tokenem.
      */

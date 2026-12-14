@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.core.db
 
+import cz.ok3nko.pokladna.core.DuvodRozhodnuti
 import cz.ok3nko.pokladna.core.OdpovediVolby
 import cz.ok3nko.pokladna.core.PokladnaCore
 import cz.ok3nko.pokladna.core.RozdilRady
@@ -156,32 +157,93 @@ class QrPoRestartuTest {
         assertEquals(emptyList(), o.prod().upozorneniPropadle())
     }
 
-    /**
-     * Q3: bez záznamu stisku (restart zjištěný už při otevření, Zaplaceno → `ZarizeniNeovereno`) číslo propadne,
-     * položky se smažou a zaevidovat ani odmítnout nejde; upozornění není.
-     */
-    @Test
-    fun bezStiskuNelze() = sCore { adresar ->
+    /** Pokladna Z 1 s tržbou a rezervací z minulého běhu, značka = instalace; [stavy] = stavy řady v trezoru. */
+    private suspend fun Otevirac.sRezervaci(stavy: List<StavRady>): Pair<PokladnaCore, String> {
         var porad = ""
         val inst = pripravProdukci(adresar) { t ->
+            t.provoz(z = 1)
+            porad = t.rezervace(polozek = 2)
+        }
+        trezor.znacka = Trezor.Nalezeno(inst)
+        trezor.stavy[PROD] = stavy.toMutableList()
+        return prod() to porad
+    }
+
+    /**
+     * Q7 A: Zaplaceno při trvajícím `RESTART_RADY` (z otevření, resp. z prodeje) → záznam stisku bez `predProdejem`
+     * a `RestartRady`; druhý stisk nic nezdvojí; volba Z → upozornění → zaevidování s `dat_trzby` = stisk.
+     */
+    @Test
+    fun stiskPriRestartuZOtevreni() = sCore { adresar ->
+        val o = Otevirac(adresar)
+        val (c, porad) = o.sRezervaci(listOf(StavRady(ROK, 1, 5)))
+        val r = c.rozhodnutiZarizeni.value!!
+        o.hodiny.posun(300)
+        val stisk = o.hodiny.cas
+        assertEquals(ProdejVysledek.RestartRady, c.prodej.zaplacenoQr(porad, h(10_000), h(0)))
+        assertEquals("QR_PO_RESTARTU|zaplaceno;porad=$porad", c.udalosti().last())
+        assertTrue(r === c.rozhodnutiZarizeni.value, "rozhodnutí beze změny")
+        o.hodiny.posun(60)
+        assertEquals(ProdejVysledek.RestartRady, c.prodej.zaplacenoQr(porad, h(10_000), h(0)))
+        assertEquals(1, c.udalosti().count { it == "QR_PO_RESTARTU|zaplaceno;porad=$porad" }, "druhý stisk nezdvojí")
+        assertEquals(ProdejVysledek.RezervaceNeplatna, c.prodej.zaplacenoQr("2719999999", h(10_000), h(0)))
+        assertEquals(ZmenaZVysledek.Zmeneno(true), c.zvolZ(c.volba(r), 2, ID_POKL, OdpovediVolby(null, false)))
+        assertEquals(2L, c.driver.dotazLong("SELECT count(*) FROM rezervace_polozka WHERE porad_cis = '$porad'"))
+        assertEquals(listOf(porad), c.upozorneniPropadle().map { it.poradCis })
+        val t = c.prodej.zaevidujPropadlouQr(porad, h(10_000), h(0)).ok()
+        assertEquals(stisk, t.datTrzby)
+        assertEquals("QR_PO_RESTARTU|porad=${t.poradCis};puvodni=$porad", c.udalosti().last())
+        overInvariantRady(c.driver)
+    }
+
+    /** Q7 A: restart zjištěný v `prodejHotove` (kontrola (b)), pak Zaplaceno → záznam stisku; odmítnutí. */
+    @Test
+    fun stiskPriRestartuZProdeje() = sCore { adresar ->
+        val o = Otevirac(adresar)
+        val (c, porad) = o.sRezervaci(emptyList())
+        assertEquals(null, c.rozhodnutiZarizeni.value)
+        o.trezor.stavy[PROD] = mutableListOf(StavRady(ROK, 1, 5)) // načte se až před prvním prodejem
+        assertEquals(ProdejVysledek.RestartRady, c.prodej.prodejHotove(listOf(pol()), h(4_500)))
+        val r = c.rozhodnutiZarizeni.value!!
+        assertEquals(ProdejVysledek.RestartRady, c.prodej.zaplacenoQr(porad, h(10_000), h(0)))
+        assertEquals("QR_PO_RESTARTU|zaplaceno;porad=$porad", c.udalosti().last())
+        assertEquals(ZmenaZVysledek.Zmeneno(true), c.zvolZ(c.volba(r), 2, ID_POKL, OdpovediVolby(null, false)))
+        assertEquals(1, c.upozorneniPropadle().size)
+        c.prodej.odmitniPropadlouQr(porad).ok()
+        assertEquals(emptyList(), c.upozorneniPropadle())
+        assertEquals(0L, c.driver.dotazLong("SELECT count(*) FROM rezervace_polozka"))
+    }
+
+    /** Q7 A: nevěrohodný čas → `NeverohodnyCas`, nic se nezapíše (ani audit `NEVEROHODNY_CAS`). */
+    @Test
+    fun stiskPriRestartuNeverohodnyCas() = sCore { adresar ->
+        val o = Otevirac(adresar)
+        val (c, porad) = o.sRezervaci(listOf(StavRady(ROK, 1, 5)))
+        val pred = c.udalosti()
+        o.hodiny.cas -= 3_600
+        val v = c.prodej.zaplacenoQr(porad, h(10_000), h(0))
+        assertTrue(v is ProdejVysledek.NeverohodnyCas, "$v")
+        assertEquals(pred, c.udalosti())
+    }
+
+    /** Q7 A: jiné rozhodnutí než `RESTART_RADY` (klon) → `ZarizeniNeovereno`, nic se nezapíše. */
+    @Test
+    fun stiskPriJinemRozhodnuti() = sCore { adresar ->
+        var porad = ""
+        pripravProdukci(adresar) { t ->
             t.provoz(z = 1)
             porad = t.rezervace()
         }
         val o = Otevirac(adresar)
-        o.trezor.znacka = Trezor.Nalezeno(inst)
-        o.trezor.stavy[PROD] = mutableListOf(StavRady(ROK, 1, 5))
+        o.trezor.znacka = Trezor.Nalezeno("cizi-znacka")
         val c = o.prod()
-        val r = c.rozhodnutiZarizeni.value!!
+        assertEquals(DuvodRozhodnuti.JINA_INSTALACE, c.rozhodnutiZarizeni.value?.duvod)
+        val pred = c.udalosti()
         assertEquals(
             ProdejVysledek.ZarizeniNeovereno(DuvodBlokaceProdeje.ROZHODNUTI_ZARIZENI),
             c.prodej.zaplacenoQr(porad, h(10_000), h(0)),
         )
-        assertEquals(ZmenaZVysledek.Zmeneno(true), c.zvolZ(c.volba(r), 2, ID_POKL, OdpovediVolby(null, false)))
-        assertEquals("PROPADLO/NEDOKONCENO", c.stavCisla(porad))
-        assertEquals(0L, c.driver.dotazLong("SELECT count(*) FROM rezervace_polozka"))
-        assertEquals(ProdejVysledek.RezervaceNeplatna, c.prodej.zaevidujPropadlouQr(porad, h(10_000), h(0)))
-        assertEquals(ProdejVysledek.RezervaceNeplatna, c.prodej.odmitniPropadlouQr(porad))
-        assertEquals(emptyList(), c.upozorneniPropadle())
+        assertEquals(pred, c.udalosti())
     }
 
     /** Otevřená rezervace → `RezervaceExistuje`; trvající rozhodnutí → `ZarizeniNeovereno` (přes `prideleni`). */

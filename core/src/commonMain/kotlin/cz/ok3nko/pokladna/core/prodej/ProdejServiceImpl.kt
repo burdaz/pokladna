@@ -2,6 +2,8 @@
 
 package cz.ok3nko.pokladna.core.prodej
 
+import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.pokladna.core.DuvodRozhodnuti
 import cz.ok3nko.pokladna.core.PokladnaCore
 import cz.ok3nko.pokladna.core.RozdilRady
 import cz.ok3nko.pokladna.core.ZdraviDb
@@ -425,6 +427,13 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
     /** T2a (kap. 5.3): predProdejem → rezervace → kontrola proti trezoru → částky → Data → tržba. */
     @Suppress("ReturnCount") // kroky T2a v pořadí kap. 5.3, každý s vlastním výsledkem
     private fun PokladnaDb.zaplaceni(porad: String, celkem: Long, castHotove: Long): Interni<NovaTrzba> {
+        // Q7 A: trvající RESTART_RADY (zjištěný při otevření nebo jiným prodejem) – jen záznam stisku, bez predProdejem
+        // (čteno na dispečeru v transakci, bez TOCTOU; jiné rozhodnutí dál zastaví predProdejem)
+        if (core.prostredi == EetEnvironment.PRODUKCE &&
+            core.rozhodnutiZarizeni.value?.duvod == DuvodRozhodnuti.RESTART_RADY
+        ) {
+            return Interni.Odmitnuto(stiskPriRestartu(porad))
+        }
         val k = when (val pp = with(pc) { predProdejem() }) { // [MERGE]
             is Predprodej.Odmitnuto -> return Interni.Odmitnuto(pp.vysledek)
 
@@ -454,6 +463,22 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
         ciselnaRadaQueries.smazatRezervacniPolozky(porad)
         val pozde = VarovaniProdeje.DokoncenoPozde(r.pridelen).takeIf { k.ted - r.pridelen > POZDE_S }
         return Interni.Ok(NovaTrzba(TrzbaId(id), porad, k.ted, k.varovani + listOfNotNull(pozde)), trzba = TrzbaId(id))
+    }
+
+    /**
+     * Q7 A: Zaplaceno při trvajícím `RESTART_RADY` – kontrola hodin (stejné vstupy jako `predProdejem`, nevěrohodný čas
+     * → nic se nezapíše), rezervace musí být `REZERVOVANO`, pak záznam stisku `QR_PO_RESTARTU("zaplaceno;porad=…")`
+     * jen jednou (commitne se i s výsledkem `RestartRady`). Částky se nekontrolují – stejně jako v T2a, kde restart
+     * vyjde před kontrolou částek; zkontroluje je až `zaevidujPropadlouQr`.
+     */
+    @Suppress("ReturnCount") // hodiny / rezervace / zapsáno – každé s vlastním výsledkem
+    private fun PokladnaDb.stiskPriRestartu(porad: String): ProdejVysledek<Nothing> {
+        with(pc) { hodinyBezAuditu() }?.let { return it }
+        if (ciselnaRadaQueries.rezervace(porad).executeAsOneOrNull() == null) return ProdejVysledek.RezervaceNeplatna
+        if (!ciselnaRadaQueries.zaplacenoPredRestartem(porad).executeAsOne()) {
+            AuditProdeje.zaplacenoPredRestartem(this, porad, core.ted())
+        }
+        return ProdejVysledek.RestartRady
     }
 
     /** Po dokončení nebo zrušení rezervace: odebrat ze snímku běhu a přepočítat `NedokoncenaQr`. */
