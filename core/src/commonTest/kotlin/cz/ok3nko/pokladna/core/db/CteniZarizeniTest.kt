@@ -113,7 +113,14 @@ class CteniZarizeniTest {
         platforma.mkdir(kopie)
         val p = parametry(PROD)
         pripravDb(zdroj, PROD) { db -> db.provoz(z = 6) }
-        val nazev = kopieSWalem(zdroj, kopie, p, "UPDATE pokladna SET cislo_zarizeni = 7")
+        // změna Z jen s auditem těsně před ní (pokladna_z_audit, docs/25 kap. 2.5)
+        val nazev = kopieSWalem(
+            zdroj,
+            kopie,
+            p,
+            "UPDATE pokladna SET cislo_zarizeni = 7, zmeneno = 0",
+            "INSERT INTO udalost (cas, typ, detail) VALUES (0, 'ZMENA_POKLADNY', 'zmena;z=6->7')",
+        )
         val t = prod.odlozeny(1_700_000_001, 1)
         platforma.zapis(cesta(adresar, t.nazev), platforma.cti(cesta(kopie, nazev)))
         platforma.zapis(cesta(adresar, t.nazev + "-wal"), platforma.cti(cesta(kopie, "$nazev-wal")))

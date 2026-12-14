@@ -132,6 +132,8 @@ class VypisyDoplnekTest {
             override fun stavyRady(prostredi: EetEnvironment): Trezor<List<StavRady>> =
                 throw IllegalStateException("Keychain $adresar/$znacka")
             override fun ulozStavRady(prostredi: EetEnvironment, stav: StavRady) = false
+            override fun casFs(prostredi: EetEnvironment): Trezor<Long> = Trezor.Chybi
+            override fun ulozCasFs(prostredi: EetEnvironment, cas: Long) = false
             override fun existujeAlias(alias: String, instalace: String): Trezor<Boolean> =
                 throw IllegalStateException("Keychain $adresar/$znacka")
         }

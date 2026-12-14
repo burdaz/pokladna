@@ -86,6 +86,11 @@ class SchemaDbInfoTest {
             ocekavejChybu("db_info je nemenne") { d.exec("UPDATE db_info SET rezim = 'JEN_OVERENI'") }
             ocekavejChybu("db_info je nemenne") { d.exec("UPDATE db_info SET vytvoreno = 0") }
 
+            // změna instalace jen těsně po auditu (db_info_instalace_audit, docs/25 kap. 2.5)
+            ocekavejChybu("zmena instalace bez auditu") {
+                d.execute(null, "UPDATE db_info SET instalace = ?", 1) { bindString(0, "nova-instalace") }
+            }
+            d.exec(AUDIT_OBNOVY)
             d.execute(null, "UPDATE db_info SET instalace = ?", 1) { bindString(0, "nova-instalace") }
             assertEquals("nova-instalace", d.dbInfo().instalace)
 

@@ -37,6 +37,25 @@ CREATE TRIGGER pokladna_z_update BEFORE UPDATE OF cislo_zarizeni ON pokladna
 WHEN NOT EXISTS (SELECT 1 FROM db_info WHERE id = 1 AND (prostredi = 'PLAYGROUND') = (new.cislo_zarizeni = 0))
 BEGIN SELECT RAISE(ABORT, 'cislo zarizeni neodpovida prostredi'); END;
 
+-- docs/25 kap. 2.5 (bezpecak S4, N-2.2; oponent N2): Z se mění a poprvé nastavuje jen s auditem zapsaným
+-- těsně před změnou (poslední záznam udalost, stejný čas, ';z=<a>-><b>' / 'z=-><b>'). EXISTS db_info:
+-- bez db_info rozhoduje deterministicky fail-closed pokladna_z_insert / pokladna_z_update.
+CREATE TRIGGER pokladna_z_audit BEFORE UPDATE OF cislo_zarizeni ON pokladna
+WHEN new.cislo_zarizeni IS NOT old.cislo_zarizeni AND EXISTS (SELECT 1 FROM db_info WHERE id = 1)
+ AND NOT EXISTS (SELECT 1 FROM udalost u WHERE u.id = (SELECT max(id) FROM udalost)
+                 AND u.typ IN ('ROZHODNUTI_ZARIZENI', 'KLON_INSTALACE', 'RESTART_RADY', 'ZMENA_POKLADNY')
+                 AND u.cas = new.zmeneno
+                 AND instr(u.detail, ';z=' || old.cislo_zarizeni || '->' || new.cislo_zarizeni) > 0)
+BEGIN SELECT RAISE(ABORT, 'zmena cisla zarizeni bez auditu'); END;
+
+CREATE TRIGGER pokladna_z_audit_insert BEFORE INSERT ON pokladna
+WHEN EXISTS (SELECT 1 FROM db_info WHERE id = 1)
+ AND NOT EXISTS (SELECT 1 FROM udalost u WHERE u.id = (SELECT max(id) FROM udalost)
+                 AND u.typ IN ('ZMENA_POKLADNY', 'ROZHODNUTI_ZARIZENI')
+                 AND u.cas = new.zmeneno
+                 AND instr(u.detail, 'z=->' || new.cislo_zarizeni) > 0)
+BEGIN SELECT RAISE(ABORT, 'nastaveni cisla zarizeni bez auditu'); END;
+
 CREATE TABLE nastaveni (klic TEXT NOT NULL PRIMARY KEY, hodnota TEXT NOT NULL);
 
 ulozitProdejce:
@@ -75,3 +94,19 @@ SELECT hodnota FROM nastaveni WHERE klic = :klic;
 -- Detekce zařízení (docs/24 kap. 2.4): Z aktuální DB; žádný řádek = nenakonfigurováno
 cisloZarizeni:
 SELECT cislo_zarizeni FROM pokladna WHERE id = 1;
+
+-- docs/25 kap. 2.4: pokladna bez ON CONFLICT (ulozitPokladnu jen testy – kontrola Z15b). Z mění jen volba Z
+-- (zmenitZarizeni, trigger pokladna_z_audit); první nastavení zalozitPokladnu s auditem (pokladna_z_audit_insert).
+pokladna:
+SELECT eic_popl, id_jednotky, id_pokl, cislo_zarizeni, mezni_doba_ms FROM pokladna WHERE id = 1;
+
+zalozitPokladnu:
+INSERT INTO pokladna (id, eic_popl, id_jednotky, id_pokl, cislo_zarizeni, mezni_doba_ms, zmeneno)
+VALUES (1, :eicPopl, :idJednotky, :idPokl, :cisloZarizeni, :mezniDobaMs, :zmeneno);
+
+upravitPokladnu:
+UPDATE pokladna SET eic_popl = :eicPopl, id_jednotky = :idJednotky, id_pokl = :idPokl,
+                    mezni_doba_ms = :mezniDobaMs, zmeneno = :zmeneno WHERE id = 1;
+
+zmenitZarizeni:
+UPDATE pokladna SET cislo_zarizeni = :cisloZarizeni, id_pokl = :idPokl, zmeneno = :zmeneno WHERE id = 1;

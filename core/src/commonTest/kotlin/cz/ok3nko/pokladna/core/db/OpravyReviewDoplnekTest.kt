@@ -32,6 +32,8 @@ class OpravyReviewDoplnekTest {
         override fun ulozStavRady(prostredi: EetEnvironment, stav: StavRady): Boolean = throw chyba()
         override fun existujeAlias(alias: String, instalace: String): Trezor<Boolean> = throw chyba()
         override val prechodneKody: Set<Int> get() = throw chyba()
+        override fun casFs(prostredi: EetEnvironment): Trezor<Long> = throw chyba()
+        override fun ulozCasFs(prostredi: EetEnvironment, cas: Long): Boolean = throw chyba()
     }
 
     /** `Error` z trezoru (pahýl `TODO()` v PR 7, nativní vrstva) → `Nedostupny`/`false`/`null`, ne pád (66e53ca). */
@@ -44,6 +46,9 @@ class OpravyReviewDoplnekTest {
             assertEquals(Trezor.Nedostupny(KOD_VYJIMKA_TREZORU), b.stavyRady(p))
             assertEquals(Trezor.Nedostupny(KOD_VYJIMKA_TREZORU), b.existujeAlias("eet-prod-0000000000000001", "i"))
             assertEquals(KOD_VYJIMKA_TREZORU, b.ulozZnackuInstalace(p, "u").kod)
+            assertEquals(Trezor.Nedostupny(KOD_VYJIMKA_TREZORU), b.casFs(p))
+            assertEquals(KOD_VYJIMKA_TREZORU, b.ulozStavRady(p, StavRady(2027, 1, 1)).kod)
+            assertEquals(KOD_VYJIMKA_TREZORU, b.ulozCasFs(p, 1_800_000_000).kod)
             assertNull(b.podporujeStavRady)
             assertEquals(emptySet(), b.prechodneKody)
         }
@@ -58,6 +63,9 @@ class OpravyReviewDoplnekTest {
         assertFailsWith<CancellationException> { b.stavyRady(p) }
         assertFailsWith<CancellationException> { b.existujeAlias("a", "i") }
         assertFailsWith<CancellationException> { b.ulozZnackuInstalace(p, "u") }
+        assertFailsWith<CancellationException> { b.casFs(p) }
+        assertFailsWith<CancellationException> { b.ulozStavRady(p, StavRady(2027, 1, 1)) }
+        assertFailsWith<CancellationException> { b.ulozCasFs(p, 1_800_000_000) }
         assertFailsWith<CancellationException> { b.podporujeStavRady }
         assertFailsWith<CancellationException> { b.prechodneKody }
     }

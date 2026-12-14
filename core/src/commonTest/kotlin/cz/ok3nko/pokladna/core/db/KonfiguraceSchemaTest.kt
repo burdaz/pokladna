@@ -4,7 +4,10 @@ import cz.ok3nko.eet.api.EetEnvironment
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** `prodejce`, `pokladna`, `nastaveni` (docs/16 kap. 4.3; S7, R8; PR 3b mezní doba). */
+/**
+ * `prodejce`, `pokladna`, `nastaveni` (docs/16 kap. 4.3; S7, R8; PR 3b mezní doba). Testy CHECK a Z ↔ prostředí
+ * přímým SQL ruší triggery auditu změny Z (`bezAudituZ`), které by je zakryly; audit ověřuje `SchemaPr5Test`.
+ */
 class KonfiguraceSchemaTest {
 
     private val chk = "CHECK constraint failed"
@@ -35,6 +38,7 @@ class KonfiguraceSchemaTest {
 
     @Test
     fun checkPokladny() = sDb { t ->
+        t.bezAudituZ()
         val r = t.pokladnaRadek()
         for (prepis in listOf(
             "id" to "2", "eic_popl" to "'SK00000019'", "eic_popl" to "'CZ1234567'", "eic_popl" to "'CZ12345678901'",
@@ -61,6 +65,7 @@ class KonfiguraceSchemaTest {
 
     @Test
     fun zeroJenVPlaygroundu() = sDb { t ->
+        t.bezAudituZ()
         t.odmitneSql(z, t.insert("pokladna", t.pokladnaRadek(1)), "pokladna")
         t.odmitne(z, "pokladna") { t.pokladna(z = 1) }
         t.pokladna(z = 0)
@@ -72,6 +77,7 @@ class KonfiguraceSchemaTest {
 
     @Test
     fun produkceBezZeroAZDeset() = sDb(EetEnvironment.PRODUKCE) { t ->
+        t.bezAudituZ()
         t.odmitneSql(z, t.insert("pokladna", t.pokladnaRadek(0)), "pokladna")
         t.odmitne(z, "pokladna") { t.pokladna(z = 0) }
         t.odmitneSql(chk, t.insert("pokladna", t.pokladnaRadek(10)), "pokladna")
@@ -108,6 +114,7 @@ class KonfiguraceSchemaTest {
     fun zVsechnyHodnoty() {
         for (p in EetEnvironment.entries) {
             sDb(p) { t ->
+                t.bezAudituZ()
                 val povolene = if (p == EetEnvironment.PLAYGROUND) setOf(0) else (1..9).toSet()
                 for (zz in 0..9) {
                     if (zz !in povolene) {
@@ -133,6 +140,7 @@ class KonfiguraceSchemaTest {
     /** Konfigurace není evidence: REPLACE se nemaže stráží, ale Z ↔ prostředí platí i pro něj. */
     @Test
     fun replacePokladnyNeobejdeZ() = sDb { t ->
+        t.bezAudituZ()
         t.pokladna()
         t.odmitneSql(z, t.insert("pokladna", t.pokladnaRadek(3), "INSERT OR REPLACE"), "pokladna")
         t.odmitneSql(z, "UPDATE OR REPLACE pokladna SET cislo_zarizeni = 3", "pokladna")
@@ -159,6 +167,7 @@ class KonfiguraceSchemaTest {
     /** Kontrolor bod 7: EIČ = CZ + 8–10 číslic, id_pokl jen znaky string20 z XSD. */
     @Test
     fun formatEicAIdPokl() = sDb { t ->
+        t.bezAudituZ()
         val r = t.pokladnaRadek()
         for (prepis in listOf(
             "eic_popl" to "'CZ0000001A'", "eic_popl" to "'CZ 0000019'", "eic_popl" to "'CZ00000019 '",

@@ -18,6 +18,9 @@ CREATE TABLE udalost (
 CREATE TRIGGER udalost_append_only_u BEFORE UPDATE ON udalost
 BEGIN SELECT RAISE(ABORT, 'udalost je jen pro pripis'); END;
 
+-- review 5a (oponent N7): dotazy auditu podle typu (posledniTypu…, auditVolbyOd) bez plného průchodu
+CREATE INDEX udalost_typ ON udalost (typ, id);
+
 CREATE TRIGGER udalost_append_only_d BEFORE DELETE ON udalost
 BEGIN SELECT RAISE(ABORT, 'udalost je jen pro pripis'); END;
 
@@ -51,3 +54,19 @@ SELECT EXISTS (
   AND NOT EXISTS (SELECT 1 FROM udalost v WHERE v.id > z.id
                   AND v.typ IN ('ROZHODNUTI_ZARIZENI', 'KLON_INSTALACE', 'RESTART_RADY')
                   AND substr(v.detail, 1, 8) = 'situace='));
+
+-- docs/25 kap. 2.4: poslední záznam typu s prefixem detailu (potvrzení času, rate-limit podle důvodu)
+posledniTypuSPrefixem:
+SELECT id, cas, detail FROM udalost
+WHERE typ = :typ AND :prefix = substr(detail, 1, length(:prefix)) ORDER BY id DESC LIMIT 1;
+
+-- K5 pro stavy řady podle operace bez ohledu na kód (bezpecak N-2.3)
+pocetTypuSPrefixemOd:
+SELECT count(*) FROM udalost WHERE typ = :typ AND :prefix = substr(detail, 1, length(:prefix)) AND cas >= :od;
+
+-- Ruční vyloučení a rok odložených DB z auditu volby (oponent 15, 20)
+auditVolbyOd:
+SELECT cas, detail FROM udalost
+WHERE typ IN ('ROZHODNUTI_ZARIZENI', 'KLON_INSTALACE', 'RESTART_RADY', 'ZMENA_POKLADNY')
+  AND (instr(detail, ';rucne=') > 0 OR instr(detail, ';posledni=') > 0 OR instr(detail, ';rokOdl=') > 0)
+  AND cas >= :od;

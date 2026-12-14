@@ -1,0 +1,65 @@
+package cz.ok3nko.pokladna.core.prodej
+
+import cz.ok3nko.pokladna.core.model.Doplnek
+import cz.ok3nko.pokladna.core.model.Halere
+import cz.ok3nko.pokladna.core.model.NovaPolozka
+import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.core.model.ZpusobVraceni
+
+/**
+ * Prodej (docs/25 kap. 2.1, 5): hotově (T1), QR (T2, T2a, T2b), storno (T3). Tržba vzniká `CEKA` s Daty
+ * serializovanými jednou (první pokus o odeslání je PR 6). Výsledky jsou typované – ven propadá jen
+ * `CancellationException`, a to jen před vstupem do transakce; transakce a kroky po commitu běží
+ * v `NonCancellable` a po commitu je výsledek vždy [ProdejVysledek.Ok] (kap. 3.2).
+ *
+ * **Požadavek fáze 4:** UI volá prodej ve scope nezávislém na obrazovce; po zrušení nebo nejasném výsledku
+ * načte [posledniTrzba], aby nevznikl dvojí prodej.
+ */
+interface ProdejService {
+    /** T1: celá částka hotově; [doplnek] zaokrouhlení (spočítá `core`) nebo spropitné. */
+    suspend fun prodejHotove(
+        polozky: List<NovaPolozka>,
+        celkem: Halere,
+        doplnek: Doplnek? = null,
+    ): ProdejVysledek<NovaTrzba>
+
+    /** T2: přidělí číslo (= VS v QR) a rezervuje; [castHotove] = hotovostní část kombinované platby (N3). */
+    suspend fun rezervujQr(
+        polozky: List<NovaPolozka>,
+        celkem: Halere,
+        castHotove: Halere = Halere(0),
+        doplnek: Doplnek? = null,
+    ): ProdejVysledek<RezervaceQr>
+
+    /** T2a: ruční „Zaplaceno“ – tržba z rezervace; částky se musí shodovat s rezervací. */
+    suspend fun zaplacenoQr(poradCis: String, celkem: Halere, castHotove: Halere): ProdejVysledek<NovaTrzba>
+
+    /** T2b: zrušení rezervace (číslo propadne: `ZRUSENO` v tomto běhu, jinak `NEDOKONCENO`). */
+    suspend fun zrusQr(poradCis: String): ProdejVysledek<Unit>
+
+    /**
+     * T3: storno jako samostatná záporná tržba (`celk_trzba = −castka`). [doplnek] jen [Doplnek.Zaokrouhleni]
+     * a jen [ZpusobVraceni.HOTOVE] (kontrolor N5). P3 A: storno odmítnuté tržby jde (varování).
+     */
+    suspend fun storno(
+        puvodni: TrzbaId,
+        castka: Halere,
+        zpusob: ZpusobVraceni,
+        polozky: List<NovaPolozka> = emptyList(),
+        doplnek: Doplnek? = null,
+    ): ProdejVysledek<NovaTrzba>
+
+    /**
+     * Poslední tržba (id, číslo, čas) – UI ji načte po zrušeném nebo ztraceném výsledku prodeje (kap. 3.2).
+     * `Ok(null)` = žádná tržba; chyba čtení je `DbNedostupna`/`Chyba`, nikdy `null` (oponent S2).
+     */
+    suspend fun posledniTrzba(): ProdejVysledek<NovaTrzba?>
+
+    suspend fun otevrenaRezervace(): ProdejVysledek<RezervaceQr?>
+
+    /** Propadlá čísla uzavřená v `[od, doExkl)` (kap. 7); chyba čtení ≠ prázdný seznam. */
+    suspend fun propadlaCisla(od: Long, doExkl: Long): ProdejVysledek<List<PropadleCislo>>
+
+    /** P2 A / P1 A: potvrzení času nebo data obsluhou (UI za PINem); verdikt se v transakci přepočítá. */
+    suspend fun potvrdCasTelefonu(token: TokenPotvrzeni): ProdejVysledek<Unit>
+}

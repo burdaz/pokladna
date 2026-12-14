@@ -68,7 +68,11 @@ class RezimKonfliktuTest {
                 "UPDATE $k pokus_odeslani SET text = 'x' WHERE id = $p",
                 "pokus_odeslani",
             )
-            t.odmitneSql("ciselna rada nesmi klesnout", "UPDATE $k ciselna_rada SET posledni = 0", "ciselna_rada")
+            t.odmitneNekterou(
+                listOf("ciselna rada nesmi klesnout", "rada roste po jedne"),
+                "UPDATE $k ciselna_rada SET posledni = 0",
+                "ciselna_rada",
+            )
             t.odmitneSql("udalost je jen pro pripis", "UPDATE $k udalost SET detail = 'x'", "udalost")
         }
     }

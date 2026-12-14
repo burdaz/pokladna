@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Kontrola SQL (docs/16 kap. 4.2; návrh PR 2 kap. 9): žádné konfliktní klauzule (REPLACE, IGNORE …),
 # nebezpečná pragmata ani DROP TABLE/TRIGGER v produkčních *.kt, *.sq, *.sqm (testy vynechané).
-# Vzory Z1–Z14d a výjimky (u Z12/Z12b vázané na přesné cesty) jsou v kontrola-sql.pl. Kompatibilní s bash 3.2 (macOS) i Linuxem.
+# Vzory Z1–Z16 a výjimky (vázané na přesné cesty) jsou v kontrola-sql.pl. Kompatibilní s bash 3.2 (macOS) i Linuxem.
 # Exit: 0 = v pořádku, 1 = porušení, 2 = chyba (git, nečitelný soubor, žádné soubory).
 #
 # Použití:
@@ -275,7 +275,120 @@ ocekavej 1 "Z14d reference ::CteciSpojeni…Neduveryhodne" "$(vzorekCesta shared
 ocekavej 0 "Z14d konstruktor v UlozisteJvm.kt" "$(vzorekCesta core/src/jvmMain/kotlin/cz/ok3nko/pokladna/core/db/UlozisteJvm.kt 'CteciSpojeniJdbcNeduveryhodne(c, i, r)')"
 ocekavej 0 "Z14d deklarace třídy"        "$(vzorekCesta core/src/jvmMain/kotlin/cz/ok3nko/pokladna/core/db/CteciSpojeniJdbc.kt 'internal class CteciSpojeniJdbcNeduveryhodne(cesta: String) : CteciSpojeni')"
 ocekavej 0 "Z14c deklarace"              "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/platform/Platforma.kt 'fun ulozStavRady(prostredi: EetEnvironment, stav: StavRady): Boolean')"
-ocekavej 0 "Z14c mimo core (shared)"     "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'override fun ulozStavRady(p: E, s: S) = x.ulozStavRady(p, s)')"
+# docs/25 kap. 2.6: Z14c nově pro všechny produkční .kt – implementace (fun …) kdekoli, volání jen obal a StavRadyTrezor
+ocekavej 0 "Z14c implementace v shared"  "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'override fun ulozStavRady(p: E, s: S): Boolean = true')"
+ocekavej 1 "Z14c volání v shared"        "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'override fun ulozStavRady(p: E, s: S) = x.ulozStavRady(p, s)')"
+K=core/src/commonMain/kotlin/cz/ok3nko/pokladna/core
+ocekavej 0 "Z14c obal BezpecnyTrezor"    "$(vzorekCesta $K/platform/BezpecnyTrezor.kt 'fun ulozCasFs(p: E, c: Long) = zapis { t.ulozCasFs(p, c) }')"
+ocekavej 0 "Z14c StavRadyTrezor"         "$(vzorekCesta $K/rada/StavRadyTrezor.kt 'trezor.ulozStavRady(p, s); fun poCommitu(s: S) {}')"
+ocekavej 1 "Z14c ulozCasFs v zarizeni/"  "$(vzorekCesta $K/zarizeni/KrokZarizeni.kt 'trezor.ulozCasFs(p, t)')"
+ocekavej 1 "Z14c StavRadyTrezor v zarizeni/" "$(vzorekCesta $K/zarizeni/KrokZarizeni.kt 'val s: StavRadyTrezor = x')"
+ocekavej 1 "Z14c stavRady.poCommitu v zarizeni/" "$(vzorekCesta $K/zarizeni/KrokZarizeni.kt 'core.stavRady.poCommitu(s)')"
+ocekavej 0 "Z14c poCommitu v prodej/"    "$(vzorekCesta $K/prodej/ProdejServiceImpl.kt 'core.stavRady.poCommitu(s)')"
+ocekavej 0 "Z14c StavRadyTrezor v PokladnaCore" "$(vzorekCesta $K/PokladnaCore.kt 'val stavRady = StavRadyTrezor(t, p)')"
+# Z15 [MERGE]: jediné místo přidělení čísla (docs/25 kap. 2.6)
+ocekavej 0 "Z15 PrideleniCisla"          "$(vzorekCesta $K/rada/PrideleniCisla.kt 'core.overZarizeniProProdej(); q.zalozitRadu(r, z); q.zvysitRadu(r, z); q.vlozitCislo(a)')"
+ocekavej 1 "Z15 zvysitRadu v prodej/"    "$(vzorekCesta $K/prodej/ProdejServiceImpl.kt 'ciselnaRadaQueries.zvysitRadu(r, z)')"
+ocekavej 1 "Z15 vlozitCislo v shared"    "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'q.vlozitCislo(a)')"
+ocekavej 1 "Z15 overZarizeniProProdej mimo"  "$(vzorekCesta $K/prodej/ProdejServiceImpl.kt 'core.overZarizeniProProdej()')"
+ocekavej 1 "Z15 reference ::overZarizeniProProdej" "$(vzorekCesta $K/PokladnaCore.kt 'val f = this::overZarizeniProProdej')"
+ocekavej 0 "Z15 deklarace overZarizeniProProdej" "$(vzorekCesta $K/PokladnaCore.kt 'internal fun overZarizeniProProdej() {}')"
+ocekavej 0 "Z15 predProdejem v ProdejServiceImpl" "$(vzorekCesta $K/prodej/ProdejServiceImpl.kt 'with(pc) { predProdejem(); overRezervaciProtiTrezoru(r, z, t) }')"
+ocekavej 1 "Z15 predProdejem jinde"      "$(vzorekCesta $K/prodej/Jiny.kt 'with(pc) { predProdejem() }')"
+ocekavej 1 "Z15 overRezervaciProtiTrezoru v zarizeni/" "$(vzorekCesta $K/zarizeni/A.kt 'overRezervaciProtiTrezoru (r, z, t)')"
+# Z15b: zápisy evidence a konfigurace
+ocekavej 1 "Z15b ulozitPokladnu v core"  "$(vzorekCesta $K/rada/VolbaZ.kt 'konfiguraceQueries.ulozitPokladnu(a)')"
+ocekavej 0 "Z15b trzbaQueries.vlozit v prodej/" "$(vzorekCesta $K/prodej/ProdejServiceImpl.kt 'trzbaQueries.vlozit(a); q.pouzitRezervaci(t, p); q.propadnout(t, d, p)')"
+ocekavej 1 "Z15b trzbaQueries.vlozit jinde" "$(vzorekCesta $K/rada/PrideleniCisla.kt 'trzbaQueries . vlozit(a)')"
+ocekavej 1 "Z15b pouzitRezervaci v rada/" "$(vzorekCesta $K/rada/PrideleniCisla.kt 'q.pouzitRezervaci(t, p)')"
+ocekavej 0 "Z15b propadnout ve VolbaZ"   "$(vzorekCesta $K/rada/VolbaZ.kt 'q.propadnout(t, d, p); k.zmenitZarizeni(z, i, t); d.novaInstalace(u)')"
+ocekavej 1 "Z15b zmenitZarizeni mimo VolbaZ" "$(vzorekCesta $K/prodej/ProdejServiceImpl.kt 'k.zmenitZarizeni(z, i, t)')"
+ocekavej 1 "Z15b novaInstalace v PokladnaCore" "$(vzorekCesta $K/PokladnaCore.kt 'dbInfoQueries.novaInstalace(u)')"
+ocekavej 1 "Z15b PokladnaDb( v shared"   "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'val db = PokladnaDb(driver)')"
+ocekavej 1 "Z15b PokladnaDb.Schema v androidApp" "$(vzorekCesta androidApp/src/main/kotlin/A.kt 'PokladnaDb.Schema.create(d)')"
+ocekavej 1 "Z15b *Queries v shared"      "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'val q: TrzbaQueries = x')"
+# Z15c: surové SQL v literálech mimo db/ (i rozdělené „+“)
+ocekavej 1 "Z15c UPDATE ciselna_rada v prodej/" "$(vzorekCesta $K/prodej/A.kt 'd.x("UPDATE ciselna_rada SET posledni = 1")')"
+ocekavej 1 "Z15c rozdělený řetězec"      "$(vzorekCesta $K/prodej/A.kt 'val s = "UPDATE " + "ciselna_rada SET posledni = 1"')"
+ocekavej 1 "Z15c insert malými v raw"    "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'val s = """insert into trzba (a) values (1)"""')"
+ocekavej 1 "Z15c DELETE FROM udalost"    "$(vzorekCesta $K/zarizeni/A.kt 'val s = "DELETE FROM udalost"')"
+ocekavej 1 "Z15c BEGIN"                  "$(vzorekCesta $K/prodej/A.kt 'd.x("BEGIN IMMEDIATE")')"
+ocekavej 1 "Z15c SAVEPOINT"              "$(vzorekCesta $K/prodej/A.kt 'd.x("SAVEPOINT sp")')"
+ocekavej 0 "Z15c v db/"                  "$(vzorekCesta $K/db/A.kt 'd.x("UPDATE ciselna_rada SET posledni = 1"); d.x("BEGIN")')"
+ocekavej 0 "Z15c SELECT a release"       "$(vzorekCesta $K/prodej/A.kt 'val s = "SELECT * FROM trzba"; val b = "release"; val r = "Rollback selhal"')"
+# Z15d: driver.execute/executeQuery jen v db/ (výjimky PokladnaCore.kt, CteniZarizeni.kt)
+ocekavej 1 "Z15d driver.execute v prodej/" "$(vzorekCesta $K/prodej/A.kt 'driver.execute(null, sql, 0)')"
+ocekavej 1 "Z15d execute(null, …) jiným jménem" "$(vzorekCesta $K/rada/A.kt 'd.execute(null, sql, 0)')"
+ocekavej 1 "Z15d executeQuery v shared"  "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'd.executeQuery(null, sql, m, 0)')"
+ocekavej 0 "Z15d v db/"                  "$(vzorekCesta $K/db/A.kt 'driver.execute(null, sql, 0)')"
+ocekavej 0 "Z15d PokladnaCore allowlist" "$(vzorekCesta $K/PokladnaCore.kt 'driver.executeQuery(null, sql, m, 0)')"
+# Z16: transakce jen v ZapisDb (BranaDb.kt) a migracích (SpravaSchematu.kt)
+ocekavej 1 "Z16 .transaction{ v prodej/" "$(vzorekCesta $K/prodej/A.kt 'db.transaction{ x() }')"
+ocekavej 1 "Z16 transactionWithResult (" "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'db.transactionWithResult (false) { x() }')"
+ocekavej 0 "Z16 BranaDb"                 "$(vzorekCesta $K/db/BranaDb.kt 'db.transactionWithResult { x() }')"
+ocekavej 0 "Z16 SpravaSchematu"          "$(vzorekCesta $K/db/SpravaSchematu.kt 'x.transactionWithResult { blok() }')"
+# Tester 5a: další tvary, které Z15c/Z15d/Z16 chytají (regrese)
+ocekavej 1 "Z15c identifikátor v uvozovkách" "$(vzorekCesta $K/prodej/A.kt 'val s = "UPDATE \"ciselna_rada\" SET posledni = 0"')"
+ocekavej 1 "Z15c main.tabulka"           "$(vzorekCesta $K/prodej/A.kt 'val s = "UPDATE main.ciselna_rada SET posledni = 0"')"
+ocekavej 1 "Z15c [tabulka]"              "$(vzorekCesta $K/prodej/A.kt 'val s = "DELETE FROM [cislo_dokladu]"')"
+ocekavej 1 "Z15c escape \\u0020"         "$(vzorekCesta $K/rada/A.kt 'val s = "INSERT\u0020INTO\u0020udalost VALUES (1)"')"
+ocekavej 1 "Z15c velká písmena tabulky"  "$(vzorekCesta $K/prodej/A.kt 'val s = "update CISELNA_RADA set posledni = 0"')"
+ocekavej 1 "Z15c END TRANSACTION"        "$(vzorekCesta $K/prodej/A.kt 'val s = "END TRANSACTION"')"
+ocekavej 1 "Z15c COMMIT;"                "$(vzorekCesta $K/prodej/A.kt 'val s = "COMMIT;"')"
+ocekavej 1 "Z15c ROLLBACK TO / RELEASE"  "$(vzorekCesta $K/prodej/A.kt 'val a = "ROLLBACK TO sp"; val b = "RELEASE sp"')"
+ocekavej 1 "Z15c raw BEGIN přes řádky"   "$(vzorekCesta $K/prodej/A.kt 'val s = """
+BEGIN IMMEDIATE
+"""')"
+ocekavej 1 "Z15d executeQuery s mezerou" "$(vzorekCesta $K/prodej/A.kt 'd.executeQuery (null, s, m, 0)')"
+ocekavej 1 "Z16 transaction(noEnclosing)" "$(vzorekCesta $K/prodej/A.kt 'db.transaction(noEnclosing = true) { x() }')"
+ocekavej 0 "Z15c/d/16 bez hlášení: executeAsOne, zapisovaTransakce, oddělené literály" "$(vzorekCesta $K/prodej/A.kt 'val x = q.executeAsOne(); zapis.zapisovaTransakce { }; val s = "INSERT_KEY"; val p = "pokladna"; val t = "Updated: pokladna"')"
+
+# Review kódu 5a (bezpecak 1, 2; oponent N6): driver mimo db/, Z17 zápis auditu, Z14c jen stavRady.poCommitu
+ocekavej 1 "Z15d driver mimo db/"        "$(vzorekCesta $K/prodej/A.kt 'val d = core.driver')"
+ocekavej 1 "Z15d typ SqlDriver v shared" "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'fun f(d: SqlDriver) = d')"
+ocekavej 0 "Z15d driver v PrideleniCisla" "$(vzorekCesta $K/rada/PrideleniCisla.kt 'check(core.driver.currentTransaction() != null)')"
+ocekavej 1 "Z17 udalostQueries.zapsat v prodej/" "$(vzorekCesta $K/prodej/ProdejServiceImpl.kt 'udalostQueries.zapsat(t, typ, "potvrzeno")')"
+ocekavej 1 "Z17 reference ::zapsat"     "$(vzorekCesta $K/rada/PrideleniCisla.kt 'val f = udalostQueries::zapsat')"
+ocekavej 1 "Z17 literál potvrzeno; mimo AuditProdeje" "$(vzorekCesta $K/rada/PrideleniCisla.kt 'val p = "potvrzeno;duvod=X"')"
+ocekavej 0 "Z17 AuditProdeje"            "$(vzorekCesta $K/prodej/AuditProdeje.kt 'db.udalostQueries.zapsat(t, typ, d); const val P = "potvrzeno;"')"
+ocekavej 0 "Z17 KrokZarizeni"            "$(vzorekCesta $K/zarizeni/KrokZarizeni.kt 'udalostQueries.zapsat(t, typ, d)')"
+ocekavej 0 "Z14c parametr poCommitu mimo prodej/" "$(vzorekCesta $K/rada/A.kt 'fun f(poCommitu: () -> Unit) = poCommitu()')"
+ocekavej 1 "Z14c reference ::poCommitu"  "$(vzorekCesta $K/zarizeni/A.kt 'val f = stavRady::poCommitu')"
+
+# Známé chyby kontroly (tester 5a, obdoba @Ignore): obejití Z15c/Z15d/Z16 a falešná hlášení. Nepočítají se do
+# selhání; když se kontrola opraví, samotest vyzve přesunout vzorek do ocekavej. Hlavní ochrana jsou triggery DB.
+zname=0
+znamaChyba() {
+  local kod=$1 popis=$2 soubor=$3 rc
+  set +e
+  KONTROLA_SQL_POVOLENO="$tmp/povoleno.txt" KONTROLA_SQL_KOREN="$tmp" perl "$pl" "$soubor" >/dev/null 2>&1
+  rc=$?
+  set -e
+  if [ "$rc" -eq "$kod" ]; then
+    # opravená známá chyba = samotest selže, dokud se vzorek nepřesune do ocekavej (oponent N5)
+    echo "samotest SELHAL: známá chyba opravena, přesuň vzorek do ocekavej: $popis"
+    selhalo=$((selhalo + 1))
+  else
+    zname=$((zname + 1))
+  fi
+}
+# obejití (správně má hlásit = 1)
+znamaChyba 1 "Z15d pojmenované argumenty + šablona tabulky" "$(vzorekCesta $K/prodej/A.kt 'd.execute(identifier = null, sql = "UPDATE $t SET posledni = 0", parameters = 0)')"
+ocekavej 1 "Z15d execute bez tečky (with(driver))" "$(vzorekCesta $K/prodej/A.kt 'with(driver) { execute(null, sql, 0) }')"
+znamaChyba 1 "Z15d identifikátor v proměnné" "$(vzorekCesta $K/prodej/A.kt 'val id: Int? = null; d.execute(id, sql, 0)')"
+ocekavej 1 "Z15d reference SqlDriver::execute" "$(vzorekCesta $K/prodej/A.kt 'val e = SqlDriver::execute')"
+ocekavej 1 "Z16 driver.newTransaction()" "$(vzorekCesta $K/prodej/A.kt 'val tx = driver.newTransaction()')"
+ocekavej 1 "Z16 reference ::transaction" "$(vzorekCesta $K/prodej/A.kt 'val f = db::transaction')"
+ocekavej 1 "Z16 transactionWithResult<T> {" "$(vzorekCesta $K/prodej/A.kt 'db.transactionWithResult<Int> { 1 }')"
+znamaChyba 1 "Z15c šablona s literálem \${\"…\"}" "$(vzorekCesta $K/prodej/A.kt 'val s = "UPDATE ${"ciselna_rada"} SET posledni = 0"')"
+znamaChyba 1 "Z15c .plus()" "$(vzorekCesta $K/prodej/A.kt 'val s = "UPDATE ".plus("ciselna_rada SET posledni = 0")')"
+znamaChyba 1 "Z15c buildString/append" "$(vzorekCesta $K/prodej/A.kt 'val s = buildString { append("UPDATE "); append("ciselna_rada") }')"
+znamaChyba 1 "Z15c tabulka v proměnné" "$(vzorekCesta $K/prodej/A.kt 'val s = "UPDATE " + tabulka + " SET posledni = 0"')"
+znamaChyba 1 "Z14c poCommitu přes with(core.stavRady)" "$(vzorekCesta $K/zarizeni/A.kt 'with(core.stavRady) { poCommitu(s) }')"
+ocekavej 1 "Z15c BEGIN; s dalším příkazem" "$(vzorekCesta $K/prodej/A.kt 'val s = "BEGIN; UPDATE x SET a = 1"')"
+# falešná hlášení (správně nemá hlásit = 0)
+znamaChyba 0 "Z15c český log „Update pokladna …“" "$(vzorekCesta $K/prodej/A.kt 'log.w { "Update pokladna selhal" }')"
+znamaChyba 0 "Z15d .execute(1, …) jiného API" "$(vzorekCesta $K/prodej/A.kt 'fun f() = job.execute(1, 2)')"
 ocekavej 0 "Z14d CteniZarizeni"          "$(vzorekCesta "$CZ" 'u.otevriNeduveryhodnou(n, i, r)')"
 ocekavej 0 "Z14d UlozisteDb"             "$(vzorekCesta "$UD" 'internal abstract fun otevriNeduveryhodnou(n: N): C')"
 ocekavej 1 "Z14d PokladnaCore"           "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/PokladnaCore.kt 'uloziste.otevriNeduveryhodnou(n, true, 1)')"
@@ -479,4 +592,4 @@ if [ "$selhalo" -gt 0 ]; then
   echo "kontrola-sql --samotest: selhalo $selhalo"
   exit 1
 fi
-echo "kontrola-sql --samotest: OK"
+echo "kontrola-sql --samotest: OK (známé chyby kontroly: $zname)"

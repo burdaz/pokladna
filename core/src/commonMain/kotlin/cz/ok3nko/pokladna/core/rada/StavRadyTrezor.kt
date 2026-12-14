@@ -1,0 +1,291 @@
+@file:OptIn(ExperimentalAtomicApi::class)
+
+package cz.ok3nko.pokladna.core.rada
+
+import co.touchlab.kermit.Logger
+import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.eet.format.PragueTime
+import cz.ok3nko.pokladna.core.db.ZapisDb
+import cz.ok3nko.pokladna.core.model.TypUdalosti
+import cz.ok3nko.pokladna.core.platform.BezpecnyTrezor
+import cz.ok3nko.pokladna.core.platform.KOD_VYJIMKA_TREZORU
+import cz.ok3nko.pokladna.core.platform.StavRady
+import cz.ok3nko.pokladna.core.platform.Trezor
+import cz.ok3nko.pokladna.core.zarizeni.KrokZarizeni
+import cz.ok3nko.pokladna.core.zarizeni.OperaceTrezoru
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.concurrent.Volatile
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.update
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * Stav číselné řady v trezoru za běhu (docs/25 kap. 3.4) – **jen PRODUKCE**. Jediný soubor (vedle obalu
+ * trezoru), který stav řady zapisuje (kontrola Z14c).
+ *
+ * - [nactiJednou] před 1. prodejem v běhu (single-flight, IO, mimo zápisový dispečer); neúspěch → audit
+ *   `TREZOR_NEDOSTUPNY(op=STAVY;kod)` 1×/24 h, K5 (≥ 4 za 96 h bez ohledu na kód, evidence neprázdná, kód
+ *   mimo přechodné) → [k5Cteni] a prodej stojí (`TREZOR_DLOUHODOBE`); jinak další prodej zkusí znovu;
+ * - [podpora] `false` → prodej stojí (`TREZOR_BEZ_PODPORY`, fail-closed);
+ * - [poCommitu]: paměť hned (na dispečeru), trezor sloučeně a asynchronně, jeden zápis naráz; chyba →
+ *   `TREZOR_NEDOSTUPNY(op=ZAPIS_RADY;kod)` 1×/24 h a po K5 trvalé upozornění ([zapisDlouhodobe]), bez blokace;
+ * - [dokonci] při zavření počká na rozběhnutý zápis (limit 2 s).
+ */
+internal class StavRadyTrezor(
+    private val trezor: BezpecnyTrezor,
+    private val prostredi: EetEnvironment,
+    private val scope: CoroutineScope,
+    private val zapis: ZapisDb,
+    private val ted: () -> Long,
+    private val log: Logger?,
+    /** Po změně [zapisDlouhodobe] nebo [k5Cteni] (přepočet upozornění, na dispečeru). */
+    private val poZmene: () -> Unit = {},
+) {
+    private val cteni = Mutex()
+    private val zapisy = Mutex()
+
+    @Volatile
+    private var nacteno = false
+
+    /** `null` = zatím nenačteno nebo výjimka; `false` = trezor stav řady nepodporuje. */
+    @Volatile
+    var podpora: Boolean? = null
+        private set
+
+    @Volatile
+    private var nactene: Map<Pair<Int, Int>, Long> = emptyMap()
+
+    @Volatile
+    private var vBehu: Map<Pair<Int, Int>, Long> = emptyMap()
+
+    /** P1 A: čas FS z trezoru (načten se stavy). */
+    @Volatile
+    var casFs: Long? = null
+        private set
+
+    /** Kód chyby čtení, která podle K5 blokuje prodej; `null` = neblokuje. */
+    @Volatile
+    var k5Cteni: Int? = null
+        private set
+
+    /** Kód trvale selhávajícího zápisu stavu (K5) → trvalé upozornění; `null` = v pořádku. */
+    @Volatile
+    var zapisDlouhodobe: Int? = null
+        private set
+
+    private val cekajici = AtomicReference<Map<Pair<Int, Int>, Long>>(emptyMap())
+
+    @Volatile
+    private var posledniZapis: Job? = null
+
+    /** Maximum (rok, Z) = max(načteno z trezoru, zapsáno v běhu); `null` mimo PRODUKCI nebo bez záznamu. */
+    fun maximum(rok: Int, z: Int): Long? {
+        if (prostredi != EetEnvironment.PRODUKCE) return null
+        val k = rok to z
+        val a = nactene[k]
+        val b = vBehu[k]
+        return if (a == null) {
+            b
+        } else if (b == null) {
+            a
+        } else {
+            maxOf(a, b)
+        }
+    }
+
+    /** Všechny známé stavy (načtené ∪ zapsané v běhu) pro kontrolu hodin (kap. 4.3). */
+    val stavy: List<StavRady>
+        get() = (nactene.keys + vBehu.keys).mapNotNull { k ->
+            maximum(k.first, k.second)?.let { StavRady(k.first, k.second, it) }
+        }
+
+    /** Limit čtení trezoru (oponent N1): zaseklý Keychain/KeyStore nesmí zablokovat prodej ani Zrušit. */
+    internal var limitCteni: Duration = LIMIT_CTENI
+
+    /** Rozběhnuté (nebo dokončené, dosud nepoužité) čtení trezoru – single-flight i přes vypršení limitu. */
+    private var bezici: Deferred<Nacteni>? = null
+
+    @Suppress("ReturnCount") // jen PRODUKCE, single-flight, zavírání, vypršení
+    suspend fun nactiJednou() {
+        if (prostredi != EetEnvironment.PRODUKCE || nacteno) return
+        cteni.withLock {
+            if (nacteno) return
+            val blokovalo = k5Cteni != null
+            val d = cteniKPouziti()
+            val vysledek = try {
+                // časovač v reálném čase mimo IO: vyčerpaný IO pool limit neobejde (ani testovací plánovač)
+                withContext(Dispatchers.Default) { withTimeoutOrNull(limitCteni) { d.await() } }
+            } catch (@Suppress("SwallowedException") e: CancellationException) {
+                currentCoroutineContext().ensureActive() // zrušen volající → výjimka dál
+                null
+            }
+            // zrušený scope core = zavírání: nic nehlásit (do K5 se nesmí započítat, D2)
+            if (!scope.isActive) return
+            if (vysledek == null) {
+                nedostupne(KOD_CASOVY_LIMIT) // čtení dál běží; další volání počká na tentýž Deferred
+                return
+            }
+            bezici = null
+            pouzij(vysledek, blokovalo)
+        }
+    }
+
+    /**
+     * Single-flight (R1): běžící čtení se nespouští znovu; dokončené úspěšné (i pozdní) se použije. Dokončené
+     * neúspěšné nebo zrušené se nahradí novým čtením (neúspěch → zkusí další prodej). Volat pod [cteni].
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun cteniKPouziti(): Deferred<Nacteni> {
+        val b = bezici
+        // běží → počkat na tentýž; dokončené → jen úspěch (pozdní výsledek)
+        val pouzitelne = when {
+            b == null || b.isCancelled -> false
+            !b.isCompleted -> true
+            else -> b.getCompleted() is Nacteni.Ok
+        }
+        if (pouzitelne) return checkNotNull(b)
+        return scope.async(Dispatchers.IO) { cti() }.also { bezici = it }
+    }
+
+    private suspend fun pouzij(n: Nacteni, blokovalo: Boolean) {
+        when (n) {
+            is Nacteni.Chyba -> nedostupne(n.kod)
+
+            is Nacteni.Ok -> {
+                nactene = n.stavy.groupBy { it.rok to it.z }.mapValues { (_, l) -> l.maxOf { it.posledni } }
+                casFs = n.casFs
+                podpora = n.podpora
+                k5Cteni = null
+                nacteno = true
+                // zotavení: blokující upozornění K5 musí zmizet hned (ne až po restartu)
+                if (blokovalo) withContext(zapis.dispatcher) { poZmene() }
+            }
+        }
+    }
+
+    /** Výsledek čtení trezoru; stav se mění až v [nactiJednou] (pozdní úspěch se použije při dalším volání). */
+    private sealed interface Nacteni {
+        class Ok(val podpora: Boolean, val stavy: List<StavRady>, val casFs: Long?) : Nacteni
+
+        class Chyba(val kod: Int) : Nacteni
+    }
+
+    /** Přečte podporu, stavy a čas FS (blokující, IO). */
+    @Suppress("ReturnCount") // každé čtení trezoru může skončit nedostupností
+    private fun cti(): Nacteni {
+        val p = trezor.podporujeStavRady ?: return Nacteni.Chyba(KOD_VYJIMKA_TREZORU)
+        if (!p) return Nacteni.Ok(podpora = false, stavy = emptyList(), casFs = null)
+        val s = when (val r = trezor.stavyRady(prostredi)) {
+            is Trezor.Nalezeno -> r.hodnota
+            Trezor.Chybi -> emptyList()
+            is Trezor.Nedostupny -> return Nacteni.Chyba(r.kod)
+        }
+        val c = when (val r = trezor.casFs(prostredi)) {
+            is Trezor.Nalezeno -> r.hodnota
+            Trezor.Chybi -> null
+            is Trezor.Nedostupny -> return Nacteni.Chyba(r.kod)
+        }
+        return Nacteni.Ok(podpora = true, stavy = s, casFs = c)
+    }
+
+    /** Neúspěšné načtení: audit 1×/24 h a K5 (bezpecak S3, N-2.3). DB zavřená → jen log. */
+    private suspend fun nedostupne(kod: Int) {
+        log?.w { "Stav řady v trezoru nedostupný: kód $kod" }
+        val blokuje = auditAK5(OperaceTrezoru.STAVY, kod) && kod !in trezor.prechodneKody
+        if (blokuje && k5Cteni == null) {
+            k5Cteni = kod
+            withContext(zapis.dispatcher) { poZmene() }
+        }
+    }
+
+    /** Audit `TREZOR_NEDOSTUPNY` 1×/24 h; vrací, zda chyba trvá podle K5 (≥ 4 za 96 h, evidence neprázdná). */
+    private suspend fun auditAK5(op: OperaceTrezoru, kod: Int): Boolean = try {
+        val t = ted()
+        zapis.zapis {
+            val detail = KrokZarizeni.detail(op, kod)
+            val posledni = udalostQueries.posledniTypuSDetailem(TypUdalosti.TREZOR_NEDOSTUPNY, detail)
+                .executeAsOneOrNull()
+            if (posledni == null || posledni <= t - KrokZarizeni.DEN_S || posledni > t) {
+                udalostQueries.zapsat(t, TypUdalosti.TREZOR_NEDOSTUPNY, detail)
+            }
+            val pocet = udalostQueries.pocetTypuSPrefixemOd(
+                TypUdalosti.TREZOR_NEDOSTUPNY,
+                "op=$op;",
+                t - KrokZarizeni.K5_OKNO_S,
+            ).executeAsOne()
+            pocet >= KrokZarizeni.K5_POCET && !ciselnaRadaQueries.evidencePrazdna().executeAsOne()
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // audit je doplněk: zavřená nebo poškozená DB (DbZavrena, CORRUPT) nesmí shodit prodej ani zápis
+        log?.w { "Audit trezoru selhal: ${e::class.simpleName}" }
+        false
+    }
+
+    /**
+     * Po commitu přidělení (jen PRODUKCE, rok = rok(ted) přidělení): paměť ihned, zápis do trezoru sloučeně
+     * a asynchronně ve scope core. Volat na zápisovém dispečeru.
+     */
+    fun poCommitu(s: StavRady) {
+        require(prostredi == EetEnvironment.PRODUKCE) { "Stav řady jen v PRODUKCI" }
+        // bezpecak 3: rok přidělení (≤ rok(teď) – přidělení těsně před půlnocí 31. 12. zapisuje starý rok)
+        require(s.rok in KontrolaHodin.ROK_MIN..KontrolaHodin.ROK_MAX && s.rok <= PragueTime.rok(ted())) {
+            "Rok stavu řady"
+        }
+        val k = s.rok to s.z
+        vBehu = vBehu + (k to maxOf(s.posledni, vBehu[k] ?: 0))
+        cekajici.update { m -> m + (k to maxOf(s.posledni, m[k] ?: 0)) }
+        posledniZapis = scope.launch { zapisy.withLock { zapisCekajici() } }
+    }
+
+    private suspend fun zapisCekajici() {
+        val davka = cekajici.exchange(emptyMap())
+        for ((k, n) in davka) {
+            val w = withContext(Dispatchers.IO) { trezor.ulozStavRady(prostredi, StavRady(k.first, k.second, n)) }
+            val dlouhodobe = if (w.ok) {
+                null
+            } else {
+                log?.w { "Zápis stavu řady selhal: kód ${w.kod}" }
+                w.kod.takeIf { auditAK5(OperaceTrezoru.ZAPIS_RADY, it) } ?: zapisDlouhodobe
+            }
+            if (dlouhodobe != zapisDlouhodobe) {
+                zapisDlouhodobe = dlouhodobe
+                runCatching { withContext(zapis.dispatcher) { poZmene() } }
+            }
+        }
+    }
+
+    /** Zavření: počká na rozběhnutý zápis stavu (limit 2 s, docs/25 kap. 3.4). */
+    suspend fun dokonci() {
+        val j = posledniZapis ?: return
+        if (withTimeoutOrNull(LIMIT_DOKONCENI) { j.join() } == null) log?.w { "Zápis stavu řady nedoběhl do zavření" }
+    }
+
+    companion object {
+        val LIMIT_DOKONCENI = 2.seconds
+
+        /** Oponent N1: limit čtení trezoru před prodejem; vypršení = nedostupný trezor (audit, K5). */
+        val LIMIT_CTENI = 3.seconds
+
+        /** Kód `TREZOR_NEDOSTUPNY` pro vypršení [LIMIT_CTENI] (odlišný od výjimky trezoru). */
+        const val KOD_CASOVY_LIMIT: Int = Int.MIN_VALUE + 1
+    }
+}
