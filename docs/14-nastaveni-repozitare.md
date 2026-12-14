@@ -223,8 +223,11 @@ Nouzový obchvat dělá **jen autor ručně v terminálu mimo Claude Code**:
 - [x] Enforcement: Active, bypass: Repository admin jen **„For pull requests only“** (admin může obejít jen při merge PR, ne přímým pushem; token v `gh` má práva admina) – hotovo 12. 12. 2026, ověřeno přes API
 - [x] Restrict deletions, Block force pushes
 - [x] Require a pull request before merging (0 approvals stačí – jediný vývojář)
-- [x] Require status checks to pass: `jvm-android`, `ios` (objeví se po prvním běhu CI)
-- [ ] **Po merge PR s jobem `zmeny`:** povinné kontroly změnit na **`ci-ok`** a **`pr-title`** (místo `jvm-android` a `ios`; `ci-ok` se v nabídce objeví po prvním běhu). Přeskočený job se v rulesetu počítá jako splněný, proto je za `ci.yml` povinný jen souhrn `ci-ok` (kap. 5, „Job `zmeny` a souhrn `ci-ok`“).
+- [x] Require status checks to pass: `jvm-android`, `ios` (objeví se po prvním běhu CI) – **platí jen do přenastavení** podle dalšího bodu
+- [ ] **Hned po merge PR s jobem `zmeny`:** povinné kontroly změnit na **`ci-ok`** a **`pr-title`** (místo `jvm-android` a `ios`; `ci-ok` se v nabídce objeví po prvním běhu). Podrobně kap. 5, „Job `zmeny` a souhrn `ci-ok` (PR jen s dokumentací)“:
+  - do přenastavení jsou povinné `jvm-android`/`ios` a přeskočený job se počítá jako splněný – dokumentační PR projde bez kontroly souhrnu;
+  - u `ci-ok` i `pr-title` zvolit zdroj kontroly **„GitHub Actions“** (jinak kontrolu splní i commit status se stejným jménem od jiné integrace);
+  - otevřené PR založené před merge `ci-ok` nemají („Expected – waiting for status to be reported“) – pomůže rebase nebo merge `main` do větve.
 
 **Settings → Code security**
 - [x] Private vulnerability reporting: **Enable** (odkazuje na něj `SECURITY.md`)
@@ -234,7 +237,7 @@ Nouzový obchvat dělá **jen autor ručně v terminálu mimo Claude Code**:
 
 **Settings → Actions → General**
 - [x] Workflow permissions: **Read repository contents** (výchozí `GITHUB_TOKEN` jen čtení)
-- [x] Fork pull request workflows: **Require approval for all external contributors**
+- [x] Fork pull request workflows: **Require approval for all external contributors** – ponechat: `zmeny.sh` běží z merge commitu PR, zelené `ci-ok` u externího PR má význam jen po review změn v `.github/` a `tools/ci/` (kap. 5)
 
 **Renovate**
 - [x] Nainstalovat GitHub App „Renovate“ jen pro `burdaz/pokladna`. Konfigurace je v `.github/renovate.json5`.
@@ -267,15 +270,18 @@ Nouzový obchvat dělá **jen autor ručně v terminálu mimo Claude Code**:
 
 ### Job `zmeny` a souhrn `ci-ok` (PR jen s dokumentací)
 
-- **`zmeny`** (první job, Ubuntu, 5 min, checkout s `fetch-depth: 0` a `persist-credentials: false`): `tools/ci/zmeny.sh --samotest` a pak `tools/ci/zmeny.sh "$UDALOST" "$BASE" "$HEAD_SHA"` (událost a SHA PR jen přes `env`, žádná interpolace v `run`). Výstup `jen_dokumentace=true|false` jde do `outputs` jobu a do Job Summary. `jvm-android`, `ios` a `lint` mají `needs: zmeny` a `if: needs.zmeny.outputs.jen_dokumentace != 'true'` – při `true` se přeskočí, cokoli jiného (i prázdný výstup) je spustí.
-- **Fail-closed** – `true` jen když vše sedí: událost přesně `pull_request` (push do `main` vždy plné CI); base i head 40 hex znaků; `git diff --name-only -z --no-renames <base>...<head>` uspěje a seznam není prázdný (`--no-renames`: přejmenování `eet/X.kt` → `docs/x.md` by jinak ukázalo jen novou cestu); každá cesta je povolená. Selhání gitu (neznámý SHA, chybí merge-base) = `false`; neočekávaná chyba skriptu = job selže a `ci-ok` také.
-- **Povolené cesty:**
-  - `docs/**` kromě `docs/zdroje` a `docs/zdroje/**` – čte je `eet/build.gradle.kts` a `PlaygroundIT` (adresář je v `.gitignore`, ale kdyby se dostal do PR, mění testy);
-  - `*.md` kdekoli (kořen i podadresáře, přesně přípona `.md`, rozlišují se velká písmena; tedy i `.github/pull_request_template.md`) **kromě** `iosApp/` a `.github/workflows/` (celé je prochází `kontrola-prostredi.sh` P6), `tools/`, `gradle/`, `build-logic/`, `buildSrc/`, cest se segmentem `src/` (resources a `composeResources` jdou do buildu) a názvů s řídicími znaky (např. nový řádek; v `docs/` povoleny);
-  - cokoli jiného = `false`.
+- **`zmeny`** (první job, Ubuntu, 5 min, checkout s `fetch-depth: 0` a `persist-credentials: false`): `tools/ci/zmeny.sh --samotest` a pak `tools/ci/zmeny.sh "$UDALOST" "$BASE_REF" "$BASE" "$HEAD_SHA"` (událost, cílová větev a SHA PR jen přes `env`, žádná interpolace v `run`). Výstup `jen_dokumentace=true|false` jde do `outputs` jobu a do Job Summary. `jvm-android`, `ios` a `lint` mají `needs: zmeny` a `if: ${{ !cancelled() && needs.zmeny.outputs.jen_dokumentace != 'true' }}` – při `true` se přeskočí, cokoli jiného (i prázdný výstup) je spustí; `!cancelled()` zajistí, že při selhání `zmeny` (i na `main`) běží naplno, místo aby se přeskočily.
+- **Fail-closed** – `true` jen když vše sedí: událost přesně `pull_request` (push do `main` vždy plné CI); cílová větev PR přesně `main` (PR nad jiným PR se po smazání jeho větve přesměruje na `main`, ale CI se znovu nespustí – `edited` není mezi typy událostí – a zelené `ci-ok` by zůstalo); base i head 40 hex znaků; `git diff --name-only -z --no-renames <base>...<head>` uspěje a seznam není prázdný (`--no-renames`: přejmenování `eet/X.kt` → `docs/x.md` by jinak ukázalo jen novou cestu); každá cesta je na allowlistu. Selhání gitu (neznámý SHA, chybí merge-base) = `false`; neočekávaná chyba skriptu = job selže a `ci-ok` také.
+- **Allowlist cest** (vše ostatní = `false`; allowlist, ne denylist – kontroly CI čtou celé adresáře a APFS na macOS nerozlišuje velikost písmen a skládá Unicode, takže `shared/SRC/…`, `IOSAPP/…`, `ſrc/…`, `docs/ZDROJE/…` by denylist obešly):
+  1. `*.md` v kořeni (přípona přesně `.md`), název jen tisknutelné ASCII, **kromě `CLAUDE.md`** (bez ohledu na velikost; řídí agenty, bezpečnostní dopad);
+  2. `.github/*.md` a `.github/ISSUE_TEMPLATE/*.md` (prefix přesně malými), název jen tisknutelné ASCII; tedy ne `.github/workflows/**` (prochází ho `kontrola-prostredi.sh` P6);
+  3. `docs/…` (prefix přesně malými): adresářová část jen tisknutelné ASCII (název souboru smí mít mezery, diakritiku i nový řádek); první komponenta pod `docs/` nesmí začínat `zdroje` bez ohledu na velikost (`docs/zdroje` čte `eet/build.gradle.kts` a `PlaygroundIT` – je v `.gitignore`, ale kdyby se dostal do PR, mění testy); žádný segment `src` bez ohledu na velikost (`kontrola-site.sh` S3 čte `**/src/**`); přípona bez ohledu na velikost jen `md`, `png`, `jpg`, `jpeg`, `svg`, `gif`, `pdf`, `txt` (kontroly CI čtou `*.kt`, `*.sq`, `*.sqm`, `**/*.kts`, `**/gradle.properties`, `**/AndroidManifest.xml` kdekoli v repu);
+  4. cokoli jiného – mimo jiné `.md` v modulech (`eet/`, `core/`, `shared/`, `androidApp/`, `iosApp/`; `kontrola-site.sh` S1/S1b čte celé adresáře), `tools/`, `.claude/**` – je `false`.
+
+  **Pravidlo:** každá nová kontrola CI, která čte `.md` nebo `docs/`, musí upravit `povolena()` v `tools/ci/zmeny.sh` a samotest.
 - **`ci-ok`** (poslední job, `needs: [zmeny, jvm-android, ios, lint]`, `if: always()`, `permissions: {}`, bez checkoutu): OK jen když `zmeny` = `success` a každý těžký job je `success`, nebo `skipped` při `jen_dokumentace == 'true'`; `skipped` jindy, `failure`, `cancelled` i neznámý výsledek = FAIL. Tabulka výsledků v logu i v Job Summary. `always()`, ne `!cancelled()`: přeskočený souhrn by ruleset bral jako splněný.
-- **Ruleset:** přeskočený job se jako povinná kontrola počítá za splněný, proto povinné kontroly mají být **`ci-ok`** a **`pr-title`** (ne `jvm-android`/`ios`) – nastaví autor po merge (kap. 3).
-- Lokálně: `tools/ci/zmeny.sh --samotest`, ručně `tools/ci/zmeny.sh pull_request <base> <head>` (`11`, Příkazy).
+- **Ruleset (pokyn pro autora):** přeskočený job se jako povinná kontrola počítá za splněný, proto povinné kontroly mají být **`ci-ok`** a **`pr-title`** (ne `jvm-android`/`ios`). (a) Přenastavit **hned po merge** – do té doby jsou povinné `jvm-android`/`ios` a přeskočení se počítá jako splněné. (b) U `ci-ok` i `pr-title` zvolit zdroj kontroly **„GitHub Actions“** (jinak by kontrolu splnil commit status se stejným jménem od jiné integrace). (c) Otevřené PR založené před merge `ci-ok` nemají („Expected – waiting for status to be reported“); pomůže rebase nebo merge `main`. (d) V Actions ponechat schvalování běhů pro externí přispěvatele (kap. 3): `zmeny.sh` běží z merge commitu PR, takže zelené `ci-ok` u externího PR má význam jen po review změn v `.github/` a `tools/ci/`.
+- Lokálně: `tools/ci/zmeny.sh --samotest`, ručně `tools/ci/zmeny.sh pull_request main <base_sha> <head_sha>` (`11`, Příkazy).
 
 ### Kontroly `lint` a `pr-title`
 

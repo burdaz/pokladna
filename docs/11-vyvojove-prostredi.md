@@ -97,7 +97,7 @@ tools/ci/kontrola-sql.sh --samotest && tools/ci/kontrola-sql.sh   # kontrola SQL
 tools/ci/kontrola-site.sh --samotest && tools/ci/kontrola-site.sh # kontrola sítě (S1–S4, docs/20 kap. 8) jako v CI
 tools/ci/kontrola-prostredi.sh --samotest && tools/ci/kontrola-prostredi.sh   # kontrola míst vzniku prostředí (P1–P7, docs/27 kap. 4.3) jako v CI
 tools/ci/zmeny.sh --samotest                                       # job zmeny: rozpoznání PR jen s dokumentací (docs/14 kap. 5)
-tools/ci/zmeny.sh pull_request "$(git rev-parse origin/main)" "$(git rev-parse HEAD)"   # ručně: přeskočilo by CI těžké joby? (jen_dokumentace=true|false)
+tools/ci/zmeny.sh pull_request main "$(git rev-parse origin/main)" "$(git rev-parse HEAD)"   # ručně: přeskočilo by CI těžké joby? (jen_dokumentace=true|false)
 POKLADNA_MERENI=1 tools/claude/gradle.sh :core:jvmTest --tests '*MereniKontrolyTest*' --rerun   # opt-in měření quick_check/integrity_check na ročním a pětiletém vzorku (výsledky v 09 kap. 6); bez proměnné se přeskočí
 POKLADNA_MERENI=1 tools/claude/gradle.sh :core:jvmTest --tests '*MereniCteniOdlozenychTest*' --rerun   # opt-in měření zpevněného čtení odložených DB (výsledky v 09 kap. 6a)
 ./gradlew :androidApp:assembleDebug          # sestavení Android aplikace (jako CI)
