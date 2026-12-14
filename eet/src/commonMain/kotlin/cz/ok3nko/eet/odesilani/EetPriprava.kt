@@ -17,8 +17,11 @@ import cz.ok3nko.eet.xml.XmlParseException
 import kotlin.time.TimeSource
 
 /**
- * Čistá příprava zprávy bez HTTP (docs/20 kap. 3.1). JEN pro fake odesílače a testy;
- * produkce volá [EetOdesilac.priprav].
+ * Čistá příprava zprávy bez HTTP (docs/20 kap. 3.1) a kontrola `<v4:Data>` (docs/25 P6 A).
+ *
+ * Produkce volá [priprav] přes [EetOdesilac.priprav] (`KtorEetOdesilac`); fake odesílače a testy ji volají přímo.
+ * [kontrolaDat] volá `core` při vzniku tržby (Data se ukládají jednou a později se nemění), aby uložil jen Data,
+ * která [priprav] přijme.
  */
 object EetPriprava {
 
@@ -85,10 +88,19 @@ object EetPriprava {
     }
 
     /**
-     * Kontrola vstupu (K1, B2, O4); Data se NEMĚNÍ, jen ověří. Vrací kategorii vady se jmény atributů
-     * (nikdy hodnoty), nebo null. `EetValidation` hodnotu ve zprávě má, bere se z ní jen jméno atributu.
+     * Kontrola `<v4:Data>` bez hlavičky a bez podpisu (docs/25 P6 A); Data se NEMĚNÍ, jen ověří.
+     * Stejná funkce běží v [priprav] – co projde zde, projde i tam (kromě hlavičky a podpisu).
+     *
+     * Kontroluje: XML s jediným kořenem `Data` bez obsahu, žádné duplicitní ani neznámé atributy
+     * ([POVOLENE_ATRIBUTY_DAT]), masky XSD, `povereni_vice_popl` a zpětnou kanonickou shodu s [EetXml.dataElement].
+     *
+     * @return null = Data jsou v pořádku; jinak popis vady s nejvýš **jmény** atributů, nikdy s hodnotami
+     *   (popis se smí logovat a ukládat).
      */
-    private fun kontrolaVstupu(hlavicka: TrzbaHlavicka, dataElement: String): String? {
+    @Suppress("ReturnCount") // řetěz kontrol s časným návratem; první vada rozhoduje (dříve kontrolaVstupu)
+    fun kontrolaDat(dataElement: String): String? {
+        // Předběžná délka bez parse (znaky ≤ bajty UTF-8); priprav ji kontroluje už před voláním.
+        if (dataElement.length > LIMIT_ZPRAVY_B) return "Data: delší než limit $LIMIT_ZPRAVY_B B"
         val el = try {
             MiniXml.parse(dataElement) // jediný kořen; zpráva MiniXml je bez obsahu vstupu (3a)
         } catch (e: XmlParseException) {
@@ -103,15 +115,29 @@ object EetPriprava {
         val nezname = el.attributes.keys - POVOLENE_ATRIBUTY_DAT
         if (nezname.isNotEmpty()) return "Data: neznámý atribut; atributy: ${jmena(nezname)}"
 
-        val chyby = EetValidation.validate(EetXml.hlavickaAttributes(hlavicka), el.attributes)
+        // `EetValidation` hodnotu ve zprávě má, bere se z ní jen jméno atributu.
+        val chyby = EetValidation.validateData(el.attributes)
         if (chyby.isNotEmpty()) {
-            return "Vstup: neplatné hodnoty; atributy: ${jmena(chyby.map { it.substringBefore(':') })}"
+            return "Data: neplatné hodnoty; atributy: ${jmena(chyby.map { it.substringBefore(':') })}"
         }
         el.attributes["povereni_vice_popl"]?.let {
             if (it != "true" && it != "false") return "Data: neplatné hodnoty; atributy: povereni_vice_popl"
         }
         // Kanonický tvar: zachytí prefix, pořadí atributů, mezery, apostrofy, escapování, namespace navíc.
         if (EetXml.dataElement(el.attributes) != dataElement) return "Data: nekanonický tvar"
+        return null
+    }
+
+    /**
+     * Kontrola vstupu (K1, B2, O4): Data přes [kontrolaDat], pak hlavička. Vrací kategorii vady se jmény
+     * atributů (nikdy hodnoty), nebo null.
+     */
+    private fun kontrolaVstupu(hlavicka: TrzbaHlavicka, dataElement: String): String? {
+        kontrolaDat(dataElement)?.let { return it }
+        val chyby = EetValidation.validateHlavicka(EetXml.hlavickaAttributes(hlavicka))
+        if (chyby.isNotEmpty()) {
+            return "Hlavička: neplatné hodnoty; atributy: ${jmena(chyby.map { it.substringBefore(':') })}"
+        }
         return null
     }
 
