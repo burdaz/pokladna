@@ -12,6 +12,7 @@ import cz.ok3nko.pokladna.core.ZmenaZVysledek
 import cz.ok3nko.pokladna.core.platform.StavRady
 import cz.ok3nko.pokladna.core.platform.Trezor
 import cz.ok3nko.pokladna.core.prodej.DuvodBlokaceProdeje
+import cz.ok3nko.pokladna.core.prodej.DuvodNeverohodnehoCasu
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.zarizeni.Podklad
 import cz.ok3nko.pokladna.core.zarizeni.Situace
@@ -264,7 +265,7 @@ class VolbaZZapisTest {
         assertEquals(inst, c.instalaceDb(), "instalace beze změny")
         assertEquals(
             "RESTART_RADY|situace=${r.situace};duvod=RESTART_RADY;volba=NOVE_Z;z=1->2;idPokl=BEZE_ZMENY;" +
-                "konec=2710000001",
+                "konec=2710000005",
             c.udalosti().last(),
         )
         assertEquals("2720000001", c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok().poradCis)
@@ -303,7 +304,7 @@ class VolbaZZapisTest {
             listOf(
                 "CISLO_PROPADLO|porad=$porad;duvod=NEDOKONCENO;restart=1",
                 "RESTART_RADY|situace=${r.situace};duvod=RESTART_RADY;volba=NOVE_Z;z=1->2;idPokl=BEZE_ZMENY;" +
-                    "konec=2610000001",
+                    "konec=2610000003",
             ),
             c.udalosti().takeLast(2),
         )
@@ -361,6 +362,28 @@ class VolbaZZapisTest {
         val jo = Otevirac(a2).ok(rezim = RezimDb.JEN_OVERENI)
         assertEquals(ZmenaZVysledek.Nepovoleno, jo.zvolZ(bez, 1, ID_POKL, OdpovediVolby(null, false)))
         assertIs<VolbaZVysledek.Neaktualni>(jo.nactiVolbuZ())
+    }
+
+    /**
+     * Review 5b (bezpecak 5): hodiny volby z čerstvého čtení trezoru, ne ze snímku `StavRadyTrezor` – čas FS zapsaný po
+     * prvním prodeji volbu zastaví; nečitelný čas FS = neúplná volba (potvrzení, audit `neuplna=1`).
+     */
+    @Test
+    fun casFsZCerstvehoCteni() = sCore { adresar ->
+        val o = Otevirac(adresar)
+        val c = o.nastaveni()
+        c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok() // snímek stavRady načten
+        o.trezor.casyFs[PROD] = o.hodiny.cas + 3_600
+        assertEquals(
+            ZmenaZVysledek.NeverohodnyCas(DuvodNeverohodnehoCasu.PRED_CASEM_FS),
+            c.zvolZ(c.volba(null), 3, ID_POKL, OdpovediVolby(null, false)),
+        )
+        o.trezor.casyFs.clear()
+        o.trezor.casFsVysledek = Trezor.Nedostupny(-7)
+        val v = c.volba(null)
+        assertEquals(ZmenaZVysledek.VyzadujePotvrzeni, c.zvolZ(v, 3, ID_POKL, OdpovediVolby(null, false)))
+        assertEquals(ZmenaZVysledek.Zmeneno(true), c.zvolZ(v, 3, ID_POKL, OdpovediVolby(null, true)))
+        assertTrue(c.udalosti().last().contains(";neuplna=1;"), c.udalosti().last())
     }
 
     private companion object {

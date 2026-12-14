@@ -3,6 +3,7 @@ package cz.ok3nko.pokladna.core.db
 import cz.ok3nko.pokladna.core.DuvodRozhodnuti
 import cz.ok3nko.pokladna.core.OdpovediOnboardingu
 import cz.ok3nko.pokladna.core.OdpovediVolby
+import cz.ok3nko.pokladna.core.RozdilRady
 import cz.ok3nko.pokladna.core.RucniVylouceni
 import cz.ok3nko.pokladna.core.UdajePokladny
 import cz.ok3nko.pokladna.core.VarovaniUdaju
@@ -12,6 +13,7 @@ import cz.ok3nko.pokladna.core.platform.Trezor
 import cz.ok3nko.pokladna.core.prodej.DuvodNeverohodnehoCasu
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.zarizeni.StavZnacky
+import kotlinx.coroutines.withContext
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,13 +34,13 @@ class PrvniKonfiguraceTest {
     fun onboardingBezRozhodnuti() = sCore { adresar ->
         val o = Otevirac(adresar)
         val c = o.prod()
-        assertNull(c.konfigurace.pokladna())
+        assertNull(c.konfigurace.pokladna().ok())
         val v = c.volba(null)
         val z = v.navrhZ(Random(5))!!
         assertEquals(ZmenaZVysledek.Zmeneno(true), c.konfigurace.zalozPokladnu(v, UDAJE, z, ONB_NE, emptySet()))
         assertEquals(z.toLong(), c.zDb())
         assertEquals("ZMENA_POKLADNY|prvni;z=->$z;drivePouzivano=0", c.udalosti().last())
-        val p = c.konfigurace.pokladna()!!
+        val p = c.konfigurace.pokladna().ok()!!
         assertEquals(
             listOf<Any>(UDAJE.eicPopl, 11, "MOBIL-AB23", z, 2000L),
             listOf(p.eicPopl, p.idJednotky, p.idPokl, p.z, p.mezniDobaMs),
@@ -284,12 +286,12 @@ class PrvniKonfiguraceTest {
             ZmenaZVysledek.VyzadujePotvrzeniUdaju(setOf(VarovaniUdaju.EIC_NEODESLANE_TRZBY), neodeslanych = 1),
             c.konfigurace.upravPokladnu(nove, emptySet()),
         )
-        assertEquals(EIC, c.konfigurace.pokladna()!!.eicPopl)
+        assertEquals(EIC, c.konfigurace.pokladna().ok()!!.eicPopl)
         assertEquals(
             ZmenaZVysledek.Zmeneno(true),
             c.konfigurace.upravPokladnu(nove, setOf(VarovaniUdaju.EIC_NEODESLANE_TRZBY)),
         )
-        assertEquals("CZ00000027", c.konfigurace.pokladna()!!.eicPopl)
+        assertEquals("CZ00000027", c.konfigurace.pokladna().ok()!!.eicPopl)
         assertEquals("ZMENA_POKLADNY|pole=eic_popl", c.udalosti().last())
         assertEquals(0L, c.zDb())
     }
@@ -316,6 +318,43 @@ class PrvniKonfiguraceTest {
             pg.konfigurace.upravPokladnu(zmena.copy(mezniDobaMs = 1_999), emptySet()),
         )
         assertEquals(0L, pg.zDb())
+    }
+
+    /** Review 5b (kontrolor M4): po dvou změnách EIČ za sebou se počítají neodeslané tržby se všemi jinými EIČ. */
+    @Test
+    fun dveZmenyEic() = sCore { adresar ->
+        val c = Otevirac(adresar).prodejni { it.trzba() }
+        val potvrzeni = setOf(VarovaniUdaju.EIC_NEODESLANE_TRZBY)
+        val prvni = UdajePokladny("CZ00000027", 1, ID_POKL, 2000)
+        assertEquals(ZmenaZVysledek.Zmeneno(true), c.konfigurace.upravPokladnu(prvni, potvrzeni))
+        val druha = prvni.copy(eicPopl = "CZ00000035")
+        assertEquals(
+            ZmenaZVysledek.VyzadujePotvrzeniUdaju(potvrzeni, neodeslanych = 1),
+            c.konfigurace.upravPokladnu(druha, emptySet()),
+        )
+        // návrat na EIČ neodeslané tržby: nic k varování
+        val zpet = prvni.copy(eicPopl = EIC)
+        assertEquals(ZmenaZVysledek.Zmeneno(true), c.konfigurace.upravPokladnu(zpet, emptySet()))
+    }
+
+    /**
+     * Review 5b (oponent R2): volba bez rozhodnutí, když rozhodnutí mezitím vzniklo → `Neaktualni` dřív, než se
+     * zkusí zapsat čekající značka.
+     */
+    @Test
+    fun rozhodnutiPredZnackouNapred() = sCore { adresar ->
+        val o = Otevirac(adresar)
+        o.trezor.zapisUspeje = false
+        val c = o.prod()
+        assertEquals(StavZnacky.CEKA_BLOKUJE, c.krok7.znacka)
+        val v = c.volba(null)
+        withContext(c.zapis.dispatcher) {
+            c.vystavRestartRady(RozdilRady(ROK, 1, null, 3))
+        }
+        assertTrue(c.rozhodnutiZarizeni.value != null)
+        val zapisy = o.trezor.zapisyZnacky
+        assertEquals(ZmenaZVysledek.Neaktualni, c.konfigurace.zalozPokladnu(v, UDAJE, 2, ONB_NE, emptySet()))
+        assertEquals(zapisy, o.trezor.zapisyZnacky)
     }
 
     private companion object {

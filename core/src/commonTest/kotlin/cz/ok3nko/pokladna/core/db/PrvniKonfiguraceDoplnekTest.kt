@@ -39,7 +39,7 @@ class PrvniKonfiguraceDoplnekTest {
         val zapisy = o.trezor.zapisyZnacky
         assertEquals(ZmenaZVysledek.ZnackaNezapsana, c.konfigurace.zalozPokladnu(v, UDAJE, 2, ONB_NE, emptySet()))
         assertNull(c.zDb())
-        assertNull(c.konfigurace.pokladna())
+        assertNull(c.konfigurace.pokladna().ok())
         assertEquals(zapisy, o.trezor.zapisyZnacky, "při NEZJISTENO se značka nezapisuje")
     }
 
@@ -175,7 +175,7 @@ class PrvniKonfiguraceDoplnekTest {
         for (eic in listOf("CZ8551015704", "CZ00000019", "CZ5401010110", "CZ683555118")) {
             val u = UDAJE.copy(eicPopl = eic)
             assertEquals(ZmenaZVysledek.Zmeneno(true), pg.konfigurace.upravPokladnu(u, emptySet()))
-            assertEquals(eic, pg.konfigurace.pokladna()!!.eicPopl)
+            assertEquals(eic, pg.konfigurace.pokladna().ok()!!.eicPopl)
         }
         val spatne = UDAJE.copy(eicPopl = "CZ5401010111")
         assertEquals(
@@ -186,7 +186,7 @@ class PrvniKonfiguraceDoplnekTest {
             ZmenaZVysledek.Zmeneno(true),
             pg.konfigurace.upravPokladnu(spatne, setOf(VarovaniUdaju.EIC_KONTROLNI_SOUCET)),
         )
-        assertEquals("CZ5401010111", pg.konfigurace.pokladna()!!.eicPopl)
+        assertEquals("CZ5401010111", pg.konfigurace.pokladna().ok()!!.eicPopl)
         assertTrue(pg.udalosti().none { it.contains("CZ") }, "audit bez EIČ: ${pg.udalosti()}")
     }
 
@@ -224,12 +224,12 @@ class PrvniKonfiguraceDoplnekTest {
             ZmenaZVysledek.VyzadujePotvrzeniUdaju(setOf(VarovaniUdaju.EIC_NEODESLANE_TRZBY), 2),
             c.konfigurace.upravPokladnu(nove, vse - VarovaniUdaju.EIC_NEODESLANE_TRZBY),
         )
-        assertEquals(EIC, c.konfigurace.pokladna()!!.eicPopl)
+        assertEquals(EIC, c.konfigurace.pokladna().ok()!!.eicPopl)
         assertEquals(ZmenaZVysledek.Zmeneno(true), c.konfigurace.upravPokladnu(nove, vse))
         assertEquals("ZMENA_POKLADNY|pole=eic_popl,id_jednotky", c.udalosti().last())
         // zpět na původní EIČ: tržby se starým EIČ teď nejsou (mají CZ00000019) → jen bez varování o tržbách
         assertEquals(ZmenaZVysledek.Zmeneno(true), c.konfigurace.upravPokladnu(nove.copy(eicPopl = EIC), emptySet()))
-        assertEquals(EIC, c.konfigurace.pokladna()!!.eicPopl)
+        assertEquals(EIC, c.konfigurace.pokladna().ok()!!.eicPopl)
     }
 
     /**

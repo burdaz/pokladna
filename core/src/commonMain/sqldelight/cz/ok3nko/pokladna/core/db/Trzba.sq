@@ -137,8 +137,9 @@ SELECT id, typ, stav_eet, celk_trzba FROM trzba WHERE id = :id;
 sumaStoren:
 SELECT coalesce(sum(celk_trzba), 0) FROM trzba WHERE puvodni_trzba_id = :id;
 
+-- review 5b (kontrolor M4): neodeslané tržby s jiným EIČ než nové (i po dvou změnách EIČ za sebou)
 neodeslaneEic:
-SELECT count(*) FROM trzba WHERE stav_eet IN ('CEKA', 'ODMITNUTA') AND eic_popl = :eic;
+SELECT count(*) FROM trzba WHERE stav_eet IN ('CEKA', 'ODMITNUTA') AND eic_popl <> :noveEic;
 
 -- ProdejService.posledniTrzba (docs/25 kap. 3.2): UI ji načte po zrušeném nebo ztraceném výsledku prodeje
 posledniTrzba:

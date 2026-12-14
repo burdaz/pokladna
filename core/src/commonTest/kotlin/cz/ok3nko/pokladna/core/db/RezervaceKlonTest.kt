@@ -118,7 +118,7 @@ class RezervaceKlonTest {
         assertEquals(0L, c.driver.dotazLong("SELECT count(*) FROM rezervace_polozka"))
         assertEquals("OPRAVA_PLATBY|porad=${t.poradCis};puvodni=$porad", c.udalosti().last())
         // Data bajtově z aktuální konfigurace a času (a invariant řady: count = posledni, tržba ↔ číslo)
-        val p = c.konfigurace.pokladna()!!
+        val p = c.konfigurace.pokladna().ok()!!
         assertEquals(
             DataTrzby.sestav(p, t.poradCis, o.hodiny.cas, 10_000),
             c.driver.dotazString("SELECT data_xml FROM trzba WHERE id = ${t.id.hodnota}"),

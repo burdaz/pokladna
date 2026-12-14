@@ -2,6 +2,7 @@ package cz.ok3nko.pokladna.core
 
 import cz.ok3nko.pokladna.core.model.Pokladna
 import cz.ok3nko.pokladna.core.prodej.DuvodNeverohodnehoCasu
+import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import kotlin.random.Random
 
 // Veřejné typy volby Z a konfigurace pokladny (docs/25 kap. 2.1, 6). Kontrakt výpisů: toString() bez EIČ,
@@ -118,8 +119,11 @@ sealed interface ZmenaZVysledek {
  * DB triggery odmítnou změnu bez auditu). PLAYGROUND: `zalozPokladnu(null, …, z = 0)`; `JEN_OVERENI` jen konfigurace.
  */
 interface KonfiguracePokladny {
-    /** Aktuální pokladna; `null` = nenakonfigurováno. Chyba čtení (zavřená DB, I/O) → výjimka, nikdy `null`. */
-    suspend fun pokladna(): Pokladna?
+    /**
+     * Aktuální pokladna: `Ok(null)` = nenakonfigurováno; chyba čtení (zavřená DB, I/O) = `DbNedostupna`/`Chyba`,
+     * nikdy výjimka ani `null` (precedent docs/25 kap. 0.8, oponent S2; review 5b oponent D4).
+     */
+    suspend fun pokladna(): ProdejVysledek<Pokladna?>
 
     /**
      * První konfigurace (docs/25 kap. 6.5). PRODUKCE: [volba] z `nactiVolbuZ` (bez rozhodnutí, nebo rozhodnutí

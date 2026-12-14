@@ -19,7 +19,8 @@
 #      a rada/StavRadyTrezor.kt; přidělení čísla jen rada/PrideleniCisla.kt [MERGE]; zápisy evidence
 #      a konfigurace jen v prodej/ a rada/VolbaZ.kt; přístup k DB mimo core/src nikde; surové SQL (literály
 #      s DML nad evidencí, řízení transakce, driver.execute/executeQuery) jen v db/; transakce jen v ZapisDb
-#      a migracích. Z17: zápis udalost jen na určených místech, prefix „potvrzeno;“ jen AuditProdeje.kt.
+#      a migracích. Z17: zápis udalost jen na určených místech, prefix „potvrzeno;“ a „;restart=1“ jen
+#      AuditProdeje.kt, cisloPropadloPoRestartu jen rada/VolbaZ.kt. Z15b i zalozitPokladnu/upravitPokladnu.
 # Použití: perl tools/ci/kontrola-sql.pl <soubory…>
 #          perl tools/ci/kontrola-sql.pl --stdin0 < seznam   (názvy oddělené NUL, volá kontrola-sql.sh)
 # Exit: 0 = v pořádku, 1 = porušení, 2 = chyba (nečitelný soubor, prázdný seznam, chybný seznam výjimek).
@@ -142,6 +143,9 @@ my @ZAKAZY = (
       povoleno => sub { relativni($_[0]) =~ m{^$CORE/(?:prodej/[^/]+|rada/VolbaZ)\.kt$} } },
     { id => 'Z15b', jen_kt => 1, re => qr/\b(?:zmenitZarizeni|novaInstalace)\b/,
       povoleno => sub { relativni($_[0]) =~ m{^$CORE/rada/VolbaZ\.kt$} } },
+    #       review 5b (bezpecak 4): první nastavení a úprava pokladny jen ve volbě Z / konfiguraci
+    { id => 'Z15b', jen_kt => 1, re => qr/\b(?:zalozitPokladnu|upravitPokladnu)\b/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/rada/VolbaZ\.kt$} } },
     #       přímý přístup k DB (PokladnaDb, Schema, *Queries) mimo core/src nikde
     { id => 'Z15b', jen_kt => 1, re => qr/\bPokladnaDb\s*\(|\bPokladnaDb\s*\.\s*Schema\b|\b\w+Queries\b/,
       povoleno => sub { relativni($_[0]) =~ m{^core/src/} } },
@@ -163,6 +167,12 @@ my @ZAKAZY = (
     { id => 'Z17', jen_kt => 1, re => qr/\budalostQueries\s*\.\s*zapsat\b|::\s*zapsat\b/,
       povoleno => sub { relativni($_[0]) =~ m{^(?:$DB_KT|$CORE/(?:prodej/AuditProdeje|rada/StavRadyTrezor|rada/VolbaZ|zarizeni/KrokZarizeni|PokladnaCore)\.kt)$} } },
     { id => 'Z17', jen_kt => 1, re => qr/"potvrzeno;/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/prodej/AuditProdeje\.kt$} } },
+    #      review 5b (bezpecak 1): propadnutí po restartu řady (oprávnění k zaevidování zaplacené QR) zapisuje jen
+    #      volba Z; literál „;restart=1“ jen AuditProdeje.kt; deklarace (fun …) v AuditProdeje.kt
+    { id => 'Z17', jen_kt => 1, re => qr/(?<!fun )\bcisloPropadloPoRestartu\b/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/rada/VolbaZ\.kt$} } },
+    { id => 'Z17', jen_kt => 1, re => qr/;restart=1/,
       povoleno => sub { relativni($_[0]) =~ m{^$CORE/prodej/AuditProdeje\.kt$} } },
     # Z14d: zpevněné spojení otevírá jen CteniZarizeni (deklarace a implementace v UlozisteDb.kt)
     { id => 'Z14d', re => qr/\botevriNeduveryhodnou\b/,

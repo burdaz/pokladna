@@ -64,6 +64,8 @@ class SchemaSnimekTest {
             spotreba.startsWith("CREATE TRIGGER db_info_instalace_spotreba AFTER UPDATE OF instalace ON db_info "),
             spotreba,
         )
+        // přesné WHEN (bezpecak 4): značka jen při skutečné změně instalace
+        assertTrue(spotreba.contains(" ON db_info WHEN new.instalace IS NOT old.instalace BEGIN "), spotreba)
         val teloSpotreby = spotreba.substringAfter(" BEGIN ").removeSuffix("END").trim().removeSuffix(";")
         assertTrue(teloSpotreby.startsWith("INSERT INTO udalost (cas, typ, detail) VALUES"), teloSpotreby)
         assertTrue(teloSpotreby.endsWith("'KLON_INSTALACE', 'spotrebovano;instalace')"), teloSpotreby)

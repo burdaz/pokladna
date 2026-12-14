@@ -304,6 +304,9 @@ ocekavej 1 "Z15b pouzitRezervaci v rada/" "$(vzorekCesta $K/rada/PrideleniCisla.
 ocekavej 0 "Z15b propadnout ve VolbaZ"   "$(vzorekCesta $K/rada/VolbaZ.kt 'q.propadnout(t, d, p); k.zmenitZarizeni(z, i, t); d.novaInstalace(u)')"
 ocekavej 1 "Z15b zmenitZarizeni mimo VolbaZ" "$(vzorekCesta $K/prodej/ProdejServiceImpl.kt 'k.zmenitZarizeni(z, i, t)')"
 ocekavej 1 "Z15b novaInstalace v PokladnaCore" "$(vzorekCesta $K/PokladnaCore.kt 'dbInfoQueries.novaInstalace(u)')"
+ocekavej 0 "Z15b zalozitPokladnu ve VolbaZ" "$(vzorekCesta $K/rada/VolbaZ.kt 'k.zalozitPokladnu(e, j, p, 0, m, t); k.upravitPokladnu(e, j, p, m, t)')"
+ocekavej 1 "Z15b zalozitPokladnu v prodej/" "$(vzorekCesta $K/prodej/ProdejServiceImpl.kt 'k.zalozitPokladnu(e, j, p, 0, m, t)')"
+ocekavej 1 "Z15b upravitPokladnu v PokladnaCore" "$(vzorekCesta $K/PokladnaCore.kt 'konfiguraceQueries.upravitPokladnu(e, j, p, m, t)')"
 ocekavej 1 "Z15b PokladnaDb( v shared"   "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'val db = PokladnaDb(driver)')"
 ocekavej 1 "Z15b PokladnaDb.Schema v androidApp" "$(vzorekCesta androidApp/src/main/kotlin/A.kt 'PokladnaDb.Schema.create(d)')"
 ocekavej 1 "Z15b *Queries v shared"      "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'val q: TrzbaQueries = x')"
@@ -352,6 +355,11 @@ ocekavej 1 "Z17 reference ::zapsat"     "$(vzorekCesta $K/rada/PrideleniCisla.kt
 ocekavej 1 "Z17 literál potvrzeno; mimo AuditProdeje" "$(vzorekCesta $K/rada/PrideleniCisla.kt 'val p = "potvrzeno;duvod=X"')"
 ocekavej 0 "Z17 AuditProdeje"            "$(vzorekCesta $K/prodej/AuditProdeje.kt 'db.udalostQueries.zapsat(t, typ, d); const val P = "potvrzeno;"')"
 ocekavej 0 "Z17 KrokZarizeni"            "$(vzorekCesta $K/zarizeni/KrokZarizeni.kt 'udalostQueries.zapsat(t, typ, d)')"
+# review 5b (bezpecak 1): propadnutí po restartu řady jen z volby Z, literál ;restart=1 jen AuditProdeje.kt
+ocekavej 0 "Z17 cisloPropadloPoRestartu ve VolbaZ" "$(vzorekCesta $K/rada/VolbaZ.kt 'AuditProdeje.cisloPropadloPoRestartu(this, p, t)')"
+ocekavej 0 "Z17 deklarace cisloPropadloPoRestartu" "$(vzorekCesta $K/prodej/AuditProdeje.kt 'fun cisloPropadloPoRestartu(db: D, p: String, t: Long) { d = ";restart=1" }')"
+ocekavej 1 "Z17 cisloPropadloPoRestartu v prodej/" "$(vzorekCesta $K/prodej/ProdejServiceImpl.kt 'AuditProdeje.cisloPropadloPoRestartu(this, p, t)')"
+ocekavej 1 "Z17 literál ;restart=1 mimo AuditProdeje" "$(vzorekCesta $K/rada/VolbaZ.kt 'val d = "porad=$p;duvod=NEDOKONCENO;restart=1"')"
 ocekavej 0 "Z14c parametr poCommitu mimo prodej/" "$(vzorekCesta $K/rada/A.kt 'fun f(poCommitu: () -> Unit) = poCommitu()')"
 ocekavej 1 "Z14c reference ::poCommitu"  "$(vzorekCesta $K/zarizeni/A.kt 'val f = stavRady::poCommitu')"
 

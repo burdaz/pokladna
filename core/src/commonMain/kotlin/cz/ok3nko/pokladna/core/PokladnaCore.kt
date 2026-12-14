@@ -261,8 +261,13 @@ class PokladnaCore internal constructor(
             else -> krok7
         }
         aktualizujUpozorneniZarizeni()
-        runCatching { obnovOdvozenaUpozorneni() }.onFailure {
-            log?.w { "Přepočet upozornění po volbě Z selhal: ${it::class.simpleName}" }
+        try {
+            obnovOdvozenaUpozorneni()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // po commitu je přepočet upozornění jen doplněk (I/O, CORRUPT hlásí brána) – výsledek volby nemění
+            log?.w { "Přepočet upozornění po volbě Z selhal: ${e::class.simpleName}" }
         }
     }
 

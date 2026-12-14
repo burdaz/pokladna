@@ -8,11 +8,13 @@ import cz.ok3nko.pokladna.core.KonfiguracePokladny
 import cz.ok3nko.pokladna.core.OdpovediOnboardingu
 import cz.ok3nko.pokladna.core.OdpovediVolby
 import cz.ok3nko.pokladna.core.PokladnaCore
+import cz.ok3nko.pokladna.core.RozdilRady
 import cz.ok3nko.pokladna.core.RozhodnutiZarizeni
 import cz.ok3nko.pokladna.core.RucniVylouceni
 import cz.ok3nko.pokladna.core.UdajePokladny
 import cz.ok3nko.pokladna.core.VarovaniUdaju
 import cz.ok3nko.pokladna.core.VolbaZVysledek
+import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.ZmenaZVysledek
 import cz.ok3nko.pokladna.core.db.DbZavrenaException
 import cz.ok3nko.pokladna.core.db.PokladnaDb
@@ -23,6 +25,7 @@ import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.platform.StavRady
 import cz.ok3nko.pokladna.core.platform.Trezor
 import cz.ok3nko.pokladna.core.prodej.AuditProdeje
+import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.zarizeni.KrokZarizeni
 import cz.ok3nko.pokladna.core.zarizeni.Podklad
 import cz.ok3nko.pokladna.core.zarizeni.Situace
@@ -39,7 +42,8 @@ import kotlin.uuid.Uuid
 
 /**
  * Čerstvé čtení před transakcí volby (docs/25 kap. 6.3): instalace a aktivní certifikát z DB, značka, alias
- * a stavy řady z trezoru (mimo zápisový dispečer, op N5). Ne data class; `toString` bez značky a instalace.
+ * a stavy řady a čas FS z trezoru (mimo zápisový dispečer, op N5). Ne data class; `toString` bez značky a instalace.
+ * Kontrola hodin volby bere stavy a čas FS odtud, ne ze snímku `StavRadyTrezor` (review 5b, bezpecak 5).
  */
 internal class CteniVolby(
     val instalace: String,
@@ -47,8 +51,16 @@ internal class CteniVolby(
     val znacka: Trezor<String>,
     val alias: Trezor<Boolean>?,
     val stavy: Trezor<List<StavRady>>,
+    val casFs: Trezor<Long> = Trezor.Chybi,
 ) {
-    override fun toString() = "CteniVolby(stavy=${stavy::class.simpleName})"
+    /** Nečitelný čas FS = volba neúplná (jako nečitelné stavy, bz N4). */
+    val casFsNecitelny: Boolean get() = casFs is Trezor.Nedostupny
+
+    val stavyProHodiny: List<StavRady> get() = (stavy as? Trezor.Nalezeno)?.hodnota.orEmpty()
+
+    val casFsProHodiny: Long? get() = (casFs as? Trezor.Nalezeno)?.hodnota
+
+    override fun toString() = "CteniVolby(stavy=${stavy::class.simpleName}, casFs=${casFs::class.simpleName})"
 }
 
 /** Výsledek transakce volby: zapsáno (nová instalace, propadlá čísla), nebo odmítnuto bez zápisu. */
@@ -118,7 +130,7 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
         if (r != null && !platiStale(r, cteni)) return odmitni(ZmenaZVysledek.Neaktualni)
         val stare = pokladna() ?: return odmitni(ZmenaZVysledek.Nepovoleno) // bez pokladny → zalozPokladnu
         val vol = volbaVTransakci(t, cteni)
-        kontrolaVolby(vol, n.z, n.odp.potvrzeniNeuplne, neuplnaNavic = false, ted, t.rokOdl)?.let {
+        kontrolaVolby(vol, n.z, n.odp.potvrzeniNeuplne, neuplnaNavic = false, cteni, ted, t.rokOdl)?.let {
             return odmitni(it)
         }
         val klon = jeKlon(r)
@@ -130,7 +142,8 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
         // kap. 5.4: klon „originál prodává dál“ → rezervace propadne; „ne“ → zůstane; RESTART_RADY → vždy [D]
         val restart = r?.duvod == DuvodRozhodnuti.RESTART_RADY
         val propadla = propadniRezervaci((klon && n.odp.puvodniProdava == true) || restart, restart, ted)
-        auditNovehoZ(t, cteni, n, stare, !vol.uplne, novaInst, ted) // PŘED změnou (bezpecak S4)
+        // audit PŘED změnou (bezpecak S4)
+        auditNovehoZ(t, cteni, n, stare, !vol.uplne || cteni.casFsNecitelny, novaInst, ted)
         check(konfiguraceQueries.zmenitZarizeni(n.z.toLong(), n.idPokl, ted).value == 1L) { "Pokladna se nezměnila" }
         // až po Z: trigger db_info_instalace_audit váže audit vyřešení na čas změny Z (bz N-2.1)
         novaInst?.let { check(dbInfoQueries.novaInstalace(it).value == 1L) { "Instalace se nezměnila" } }
@@ -173,17 +186,36 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
                 if (jeKlon(r)) ";puvodniProdava=${if (n.odp.puvodniProdava == true) 1 else 0}" else ""
         }
         val idPokl = ";idPokl=" + if (n.idPokl == stare.idPokl) "BEZE_ZMENY" else "NOVE"
-        val udaje = AuditVolby.Udaje(Obsluha.z(t.rucne), neuplna, t.rokOdl, konecRady(stare.z))
+        val udaje = AuditVolby.Udaje(Obsluha.z(t.rucne), neuplna, t.rokOdl, konecRady(stare.z, r?.rozdily.orEmpty()))
         AuditVolby.zapis(this, AuditVolby.typ(r), zaklad + idPokl + AuditVolby.spolecne(udaje), ted)
     }
 
     // --- konfigurace (kap. 6.5) ---
 
-    override suspend fun pokladna(): Pokladna? = withContext(core.zapis.dispatcher) {
-        core.brana.operace { core.brana.hlidej { core.db.pokladna() } }
+    /**
+     * Čtení pokladny typovaně (review 5b oponent D4, precedent kap. 0.8 / oponent S2): `Ok(null)` = nenakonfigurováno,
+     * chyba čtení = `DbNedostupna`/`Chyba`, nikdy výjimka ani `null` při chybě.
+     */
+    override suspend fun pokladna(): ProdejVysledek<Pokladna?> = try {
+        ProdejVysledek.Ok(
+            withContext(core.zapis.dispatcher) { core.brana.operace { core.brana.hlidej { core.db.pokladna() } } },
+        )
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("SwallowedException") e: DbZavrenaException) {
+        // zavřená DB je očekávaný stav, ne chyba
+        ProdejVysledek.DbNedostupna(core.zdravi.value)
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // zpráva SQLite může nést hodnoty → jen typ; poškozená DB → DbNedostupna
+        core.log?.w { "Čtení pokladny selhalo: ${e::class.simpleName}" }
+        if (core.zdravi.value != ZdraviDb.OK) {
+            ProdejVysledek.DbNedostupna(core.zdravi.value)
+        } else {
+            ProdejVysledek.Chyba(e::class.simpleName ?: "?")
+        }
     }
 
-    @Suppress("ReturnCount") // strážní podmínky kap. 6.5 v pořadí, každá s výsledkem
+    @Suppress("ReturnCount", "CyclomaticComplexMethod") // strážní podmínky kap. 6.5 v pořadí, každá s výsledkem
     override suspend fun zalozPokladnu(
         volba: VolbaZVysledek.Volba?,
         udaje: UdajePokladny,
@@ -203,6 +235,9 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
         val t = volba?.token ?: return@vysledek ZmenaZVysledek.Neaktualni
         val r = t.r
         if (r != null && r.duvod != DuvodRozhodnuti.NOVA_DB) return@vysledek ZmenaZVysledek.Neaktualni
+        // review 5b oponent R2: volba bez rozhodnutí při rozhodnutí, které mezitím vzniklo → Neaktualni ještě před
+        // zápisem značky (zkusZapsatZnacku by při rozhodnutí stejně odmítl, výsledek by ale byl ZnackaNezapsana)
+        if (r == null && core.rozhodnutiZarizeni.value != null) return@vysledek ZmenaZVysledek.Neaktualni
         // ř. 7/8 bez rozhodnutí: čekající značka napřed, bez ní se nepokračuje (docs/24 kap. 14, op S2)
         if (r == null && !znackaNapred()) return@vysledek ZmenaZVysledek.ZnackaNezapsana
         core.stavRady.nactiJednou()
@@ -233,9 +268,10 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
         val vol = PrepocetVolby.volba(t, vlastni, cteni.stavy, zadana + obsluhaZAuditu(), bezDbPokladna = false)
         // [K3 A]: „dříve používáno“ bez ručních údajů = neúplná volba (kap. 6.2)
         val bezUdaju = p.onb.drivePouzivano && zadana.prazdne
-        kontrolaVolby(vol, p.z, p.onb.potvrzeniNeuplne, bezUdaju, ted, t.rokOdl)?.let { return odmitni(it) }
+        kontrolaVolby(vol, p.z, p.onb.potvrzeniNeuplne, bezUdaju, cteni, ted, t.rokOdl)?.let { return odmitni(it) }
         val zaklad = if (r == null) "prvni;z=->${p.z}" else AuditVolby.vyreseni(r, r.situace, "z=->${p.z}")
-        val udaje = AuditVolby.Udaje(zadana, neuplna = !vol.uplne || bezUdaju, rokOdl = t.rokOdl, konec = null)
+        val neuplna = !vol.uplne || bezUdaju || cteni.casFsNecitelny
+        val udaje = AuditVolby.Udaje(zadana, neuplna, rokOdl = t.rokOdl, konec = null)
         val drive = ";drivePouzivano=" + if (p.onb.drivePouzivano) 1 else 0
         AuditVolby.zapis(this, AuditVolby.typ(r), zaklad + drive + AuditVolby.spolecne(udaje), ted) // PŘED zápisem
         val u = p.udaje
@@ -289,7 +325,7 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
             if (u.mezniDobaMs != s.mezniDobaMs) add("mezni_doba_ms")
         }
         if (pole.isEmpty()) return ZmenaZVysledek.Zmeneno(true)
-        val neodeslanych = if (eic) trzbaQueries.neodeslaneEic(s.eicPopl).executeAsOne() else 0L
+        val neodeslanych = if (eic) trzbaQueries.neodeslaneEic(u.eicPopl).executeAsOne() else 0L
         val varovani = ValidacePokladny.varovani(u, eic, idJednotky) +
             listOfNotNull(VarovaniUdaju.EIC_NEODESLANE_TRZBY.takeIf { neodeslanych > 0 })
         val nepotvrzena = varovani - potvrzena
@@ -325,10 +361,24 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
         throw e
     } catch (@Suppress("SwallowedException") e: DbZavrenaException) {
         // zavri() mezi commitem a značkou: značka na DB nezávisí (docs/24 kap. 8)
-        core.trezor.ulozZnackuInstalace(core.prostredi, inst).ok
+        znackaPrimo(inst)
     } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
         // po commitu vždy Zmeneno: chyba značky = prodej stojí (CEKA_BLOKUJE), zápis se opakuje (fail-closed)
         core.log?.w { "Zápis značky po volbě Z selhal: ${e::class.simpleName}" }
+        false
+    }
+
+    /**
+     * Značka přímo přes trezor (DB po commitu zavřená; review 5b bezpecak 6): obal trezoru výjimky nevyhazuje, přesto
+     * je chyba = `false` – po commitu je výsledek vždy `Zmeneno`; propadá jen zrušení.
+     */
+    private fun znackaPrimo(inst: String): Boolean = try {
+        core.trezor.ulozZnackuInstalace(core.prostredi, inst).ok
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // obrana do hloubky: výjimka po commitu nesmí změnit výsledek Zmeneno (značka nezapsaná = prodej stojí)
+        core.log?.w { "Přímý zápis značky po volbě Z selhal: ${e::class.simpleName}" }
         false
     }
 
@@ -353,7 +403,8 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
         return withContext(Dispatchers.IO) {
             val znacka = if (detekce) core.trezor.znackaInstalace(core.prostredi) else Trezor.Chybi
             val alias = if (detekce) aktivni?.let { core.trezor.existujeAlias(it, inst) } else null
-            CteniVolby(inst, aktivni, znacka, alias, core.trezor.stavyRady(core.prostredi))
+            val stavy = core.trezor.stavyRady(core.prostredi)
+            CteniVolby(inst, aktivni, znacka, alias, stavy, core.trezor.casFs(core.prostredi))
         }
     }
 
@@ -371,19 +422,28 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
             .let { it != null && it.first == r.duvod && it.second == r.situace }
     }
 
-    /** Volná Z, neúplnost a hodiny (kap. 6.3); `null` = volbu lze zapsat. */
+    /**
+     * Volná Z, neúplnost a hodiny (kap. 6.3); `null` = volbu lze zapsat. Nečitelný čas FS dělá volbu neúplnou;
+     * hodiny se kontrolují se stavy a časem FS z čerstvého [cteni] (review 5b, bezpecak 5).
+     */
+    @Suppress("LongParameterList") // vstupy kontroly z transakce (volba, Z, potvrzení, neúplnost, čtení, čas, rok)
     private fun PokladnaDb.kontrolaVolby(
         vol: VolbaZVysledek.Volba,
         z: Int,
         potvrzeno: Boolean,
         neuplnaNavic: Boolean,
+        cteni: CteniVolby,
         ted: Long,
         rokOdl: Int?,
     ): ZmenaZVysledek? = when {
         vol.volnaZ.isEmpty() -> ZmenaZVysledek.ZVycerpano
+
         z !in vol.volnaZ -> ZmenaZVysledek.ZNeniVolne
-        (!vol.uplne || neuplnaNavic) && !potvrzeno -> ZmenaZVysledek.VyzadujePotvrzeni
-        else -> with(core.prideleniCisla) { hodinyVolby(ted, rokOdl) }?.let { ZmenaZVysledek.NeverohodnyCas(it) }
+
+        (!vol.uplne || neuplnaNavic || cteni.casFsNecitelny) && !potvrzeno -> ZmenaZVysledek.VyzadujePotvrzeni
+
+        else -> with(core.prideleniCisla) { hodinyVolby(ted, rokOdl, cteni.stavyProHodiny, cteni.casFsProHodiny) }
+            ?.let { ZmenaZVysledek.NeverohodnyCas(it) }
     }
 
     /**
@@ -402,11 +462,19 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
         }
     }
 
-    /** Poslední číslo staré řady Z (docs/26 D6: audit přechodu nese konec staré řady); `null` = Z bez čísel. */
-    private fun PokladnaDb.konecRady(z: Int): String? = ciselnaRadaQueries.radyOd(ROK_MIN.toLong()).executeAsList()
-        .filter { it.zarizeni == z.toLong() && it.posledni > 0 }
-        .maxByOrNull { it.rok }
-        ?.let { PrideleniCisla.formatPoradCis(it.rok.toInt(), z, it.posledni) }
+    /**
+     * Poslední číslo staré řady Z (docs/26 D6: audit přechodu nese konec staré řady); `null` = Z bez čísel. U
+     * `RESTART_RADY` se počítá i stav trezoru z rozdílů – DB je pozadu, konec řady je max(DB, `vTrezoru`) (review 5b
+     * oponent R1, kontrolor M1).
+     */
+    private fun PokladnaDb.konecRady(z: Int, rozdily: List<RozdilRady>): String? {
+        val zDb = ciselnaRadaQueries.radyOd(ROK_MIN.toLong()).executeAsList()
+            .filter { it.zarizeni == z.toLong() && it.posledni > 0 }
+            .map { it.rok.toInt() to it.posledni }
+        val zTrezoru = rozdily.filter { it.z == z && it.vTrezoru > 0 }.map { it.rok to it.vTrezoru }
+        return (zDb + zTrezoru).maxWithOrNull(compareBy({ it.first }, { it.second }))
+            ?.let { (rok, n) -> PrideleniCisla.formatPoradCis(rok, z, n) }
+    }
 
     /** U klonu `CIZI_ZNACKA` se `situace` auditu počítá z nové instalace (docs/24 kap. 7.3, 14). */
     private fun situaceAuditu(r: RozhodnutiZarizeni, cteni: CteniVolby, novaInst: String?): String {

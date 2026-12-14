@@ -4,8 +4,10 @@ import cz.ok3nko.pokladna.core.OdpovediOnboardingu
 import cz.ok3nko.pokladna.core.OdpovediVolby
 import cz.ok3nko.pokladna.core.RucniVylouceni
 import cz.ok3nko.pokladna.core.UdajePokladny
+import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.ZmenaZVysledek
 import cz.ok3nko.pokladna.core.platform.Trezor
+import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -14,7 +16,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
@@ -131,7 +132,7 @@ class VolbaZSoubehDoplnekTest {
         c.volbaZ.hakPoCommitu = null
         val v = c.volba(null)
         c.zavri()
-        assertFailsWith<DbZavrenaException> { c.konfigurace.pokladna() }
+        assertEquals(ProdejVysledek.DbNedostupna(ZdraviDb.ZAVRENA), c.konfigurace.pokladna())
         assertEquals(ZmenaZVysledek.Zavreno, c.zvolZ(v, 4, ID_POKL, OdpovediVolby(null, false)))
         val udaje = UdajePokladny("CZ00000019", 11, "MOBIL-XY45", 2000)
         assertEquals(ZmenaZVysledek.Zavreno, c.konfigurace.upravPokladnu(udaje, emptySet()))

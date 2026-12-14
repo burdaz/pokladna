@@ -11,7 +11,6 @@
     <ID>CyclomaticComplexMethod:KrokZarizeni.kt:KrokZarizeni$fun proved: VysledekKroku7</ID>
     <ID>CyclomaticComplexMethod:MapovaniVyjimek.kt:private fun typovana: Mapovani?</ID>
     <ID>CyclomaticComplexMethod:MiniXml.kt:MiniXml.Parser$private fun startTag</ID>
-    <ID>CyclomaticComplexMethod:PokladnaCore.kt:PokladnaCore$private fun volbaPodZamkem: VolbaZVysledek</ID>
     <ID>CyclomaticComplexMethod:PokladnaCore.kt:PokladnaCore$suspend fun potvrdPuvodniTelefon: PotvrzeniZarizeni</ID>
     <ID>CyclomaticComplexMethod:Priznak.kt:internal fun vyhodnotPriznak: PoPriznaku</ID>
     <ID>CyclomaticComplexMethod:SqliteKod.android.kt:internal actual fun sqliteKodPlatformy: Int?</ID>
