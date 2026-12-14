@@ -108,6 +108,7 @@ internal class StavRadyTrezor(
             maximum(k.first, k.second)?.let { StavRady(k.first, k.second, it) }
         }
 
+    @Suppress("ReturnCount") // jen PRODUKCE, single-flight, úspěch
     suspend fun nactiJednou() {
         if (prostredi != EetEnvironment.PRODUKCE || nacteno) return
         cteni.withLock {
@@ -118,6 +119,7 @@ internal class StavRadyTrezor(
     }
 
     /** Přečte podporu, stavy a čas FS; `null` = úspěch, jinak kód nedostupnosti. */
+    @Suppress("ReturnCount") // každé čtení trezoru může skončit nedostupností
     private fun cti(): Int? {
         val p = trezor.podporujeStavRady ?: return KOD_VYJIMKA_TREZORU
         if (!p) {

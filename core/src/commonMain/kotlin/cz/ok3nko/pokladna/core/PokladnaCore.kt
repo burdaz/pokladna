@@ -24,14 +24,18 @@ import cz.ok3nko.pokladna.core.db.ZaviracDriveru
 import cz.ok3nko.pokladna.core.db.Zaznam
 import cz.ok3nko.pokladna.core.db.obsluhaVyjimek
 import cz.ok3nko.pokladna.core.log.Tagy
+import cz.ok3nko.pokladna.core.model.Pokladna
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.platform.BezpecnyTrezor
 import cz.ok3nko.pokladna.core.platform.ERR_SEC_INTERACTION_NOT_ALLOWED
 import cz.ok3nko.pokladna.core.platform.Hodiny
 import cz.ok3nko.pokladna.core.platform.Trezor
 import cz.ok3nko.pokladna.core.platform.ZarizeniTrezor
+import cz.ok3nko.pokladna.core.prodej.DataTrzby
 import cz.ok3nko.pokladna.core.prodej.DuvodBlokaceProdeje
 import cz.ok3nko.pokladna.core.prodej.PoVznikuTrzby
+import cz.ok3nko.pokladna.core.prodej.ProdejService
+import cz.ok3nko.pokladna.core.prodej.ProdejServiceImpl
 import cz.ok3nko.pokladna.core.rada.PrideleniCisla
 import cz.ok3nko.pokladna.core.rada.StavRadyTrezor
 import cz.ok3nko.pokladna.core.zarizeni.CteniZ
@@ -440,7 +444,7 @@ class PokladnaCore internal constructor(
     internal var rozpocetSouboruMs: Long = CteniZarizeni.ROZPOCET_SOUBORU_MS
     internal var rozpocetCelkemMs: Long = CteniZarizeni.ROZPOCET_CELKEM_MS
 
-    private val log = logger?.withTag(Tagy.DB)
+    internal val log = logger?.withTag(Tagy.DB)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + obsluhaVyjimek(log))
 
     /** Stav řady v trezoru za běhu (docs/25 kap. 3.4; jen PRODUKCE). */
@@ -449,6 +453,12 @@ class PokladnaCore internal constructor(
 
     /** Jediné místo přidělení čísla (docs/25 kap. 3). */
     internal val prideleniCisla = PrideleniCisla(this, stavRady)
+
+    /** Sestavení Dat tržby (docs/25 kap. 5.6); testy ho nahradí (`NeplatnaData`, oponent 24). */
+    internal var sestavData: (Pokladna, String, Long, Long) -> String? = DataTrzby::sestav
+
+    /** Prodej (docs/25 kap. 5): hotově, QR, storno. V PRODUKCI stojí do vyřešení rozhodnutí o zařízení. */
+    val prodej: ProdejService = ProdejServiceImpl(this)
     private var kontrola: Job? = null
     private var zavreno = false
 

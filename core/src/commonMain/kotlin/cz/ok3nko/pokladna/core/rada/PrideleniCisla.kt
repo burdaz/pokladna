@@ -51,7 +51,7 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
         core.overZarizeniProProdej() // [MERGE] (c): výjimka → rollback, nic se nezapíše
         val ted = core.ted()
         val p = pokladna() ?: return Predprodej.Odmitnuto(ProdejVysledek.Nenakonfigurovano)
-        return when (val v = KontrolaHodin.vyhodnot(ted, vstupyHodin(ted))) {
+        return when (val v = KontrolaHodin.vyhodnot(ted, vstupyHodin())) {
             is VerdiktHodin.Neverohodne -> {
                 AuditProdeje.neverohodnyCas(this, v, ted)
                 val token = if (v.potvrditLze) TokenPotvrzeni(ted, v.duvod) else null
@@ -112,6 +112,7 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
      * T2a (oponent 3, [MERGE]): rezervace ze starší kopie DB – čísla řady mohla evidovat ztracená DB.
      * `posledni` v DB < trezor → audit a rozdíl (→ `RESTART_RADY`).
      */
+    @Suppress("ReturnCount") // strážní podmínky: bez trezoru, bez rozdílu, rozdíl
     fun PokladnaDb.overRezervaciProtiTrezoru(rok: Int, z: Int, ted: Long): RozdilRady? {
         val vT = stavRady.maximum(rok, z) ?: return null
         val vDb = ciselnaRadaQueries.posledniVRade(rok.toLong(), z.toLong()).executeAsOneOrNull() ?: 0L
@@ -123,23 +124,17 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
      * Potvrzení času obsluhou (P2 A, P1 A; kap. 4.5): verdikt se přepočítá s čerstvým časem; zapíše se jen
      * při stejném důvodu, který lze potvrdit, a |teď − token| ≤ 600 s. Jinak nový verdikt s novým tokenem.
      */
-    fun PokladnaDb.potvrdCas(token: TokenPotvrzeni): ProdejVysledek<Unit> {
+    @Suppress("ReturnCount") // není co potvrzovat / neplatný token / zapsáno
+    fun PokladnaDb.potvrdCas(token: TokenPotvrzeni): ProdejVysledek.NeverohodnyCas? {
         val ted = core.ted()
-        val v = KontrolaHodin.vyhodnot(ted, vstupyHodin(ted)) as? VerdiktHodin.Neverohodne
-        return when {
-            v == null -> ProdejVysledek.Ok(Unit)
-
-            // čas je teď věrohodný: není co potvrzovat
-
-            v.duvod != token.duvod || !v.potvrditLze || abs(ted - token.ted) > OKNO_TOKENU_S ->
-                ProdejVysledek.NeverohodnyCas(v.duvod, if (v.potvrditLze) TokenPotvrzeni(ted, v.duvod) else null)
-
-            else -> {
-                val s = ciselnaRadaQueries.snimekId().executeAsOne()
-                AuditProdeje.potvrzeniCasu(this, v.duvod, ted, s.idT, s.idC)
-                ProdejVysledek.Ok(Unit)
-            }
+        // v == null: čas je teď věrohodný, není co potvrzovat
+        val v = KontrolaHodin.vyhodnot(ted, vstupyHodin()) as? VerdiktHodin.Neverohodne ?: return null
+        if (v.duvod != token.duvod || !v.potvrditLze || abs(ted - token.ted) > OKNO_TOKENU_S) {
+            return ProdejVysledek.NeverohodnyCas(v.duvod, if (v.potvrditLze) TokenPotvrzeni(ted, v.duvod) else null)
         }
+        val s = ciselnaRadaQueries.snimekId().executeAsOne()
+        AuditProdeje.potvrzeniCasu(this, v.duvod, ted, s.idT, s.idC)
+        return null
     }
 
     private fun PokladnaDb.pokladna(): Pokladna? = konfiguraceQueries.pokladna().executeAsOneOrNull()?.let {
@@ -156,7 +151,7 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
     }
 
     /** Vstupy kontroly hodin (kap. 4.1) čtené v transakci; po potvrzení času podle snímku (kap. 4.5). */
-    private fun PokladnaDb.vstupyHodin(ted: Long): VstupyHodin {
+    private fun PokladnaDb.vstupyHodin(): VstupyHodin {
         val prod = core.prostredi == EetEnvironment.PRODUKCE
         val (casDb, rokDb) = vlastniZaznamy()
         val casFs = if (prod) stavRady.casFs else null
@@ -236,9 +231,12 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
         /** P2 A: platnost tokenu potvrzení. */
         const val OKNO_TOKENU_S = 600L
         private const val ROK_ODL = "rokOdl="
+        private const val STO_LET = 100
+        private const val CIFER_ROKU = 2
+        private const val CIFER_PORADI = 7
 
         /** `RRZNNNNNNN` (R8) bez `String.format` (KMP); shodu s CHECK `printf` hlídá test. */
         fun formatPoradCis(rok: Int, z: Int, n: Long): String =
-            (rok % 100).toString().padStart(2, '0') + z + n.toString().padStart(7, '0')
+            (rok % STO_LET).toString().padStart(CIFER_ROKU, '0') + z + n.toString().padStart(CIFER_PORADI, '0')
     }
 }

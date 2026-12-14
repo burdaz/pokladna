@@ -77,7 +77,8 @@ internal fun overInvariantRady(d: SqlDriver) {
             "LEFT JOIN rezervace_qr r ON r.porad_cis = c.porad_cis WHERE c.stav != 'POUZITO' " +
             "OR (t.typ = 'PRODEJ' AND c.ucel NOT IN ('HOTOVE', 'QR')) OR (t.typ = 'STORNO' AND c.ucel != 'STORNO') " +
             "OR (c.ucel IN ('HOTOVE', 'STORNO') AND c.pridelen != t.dat_trzby) " +
-            "OR (c.ucel = 'QR' AND (c.uzavren != t.dat_trzby OR r.celkem != t.celk_trzba OR r.castka_qr != t.castka_qr))",
+            "OR (c.ucel = 'QR' AND (c.uzavren != t.dat_trzby OR r.celkem != t.celk_trzba " +
+            "OR r.castka_qr != t.castka_qr))",
         1,
     )
     assertEquals(emptyList(), nesoulad, "tržba neodpovídá číslu")

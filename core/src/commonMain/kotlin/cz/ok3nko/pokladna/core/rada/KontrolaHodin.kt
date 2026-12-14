@@ -53,6 +53,7 @@ internal object KontrolaHodin {
         )
     }
 
+    @Suppress("CyclomaticComplexMethod") // tabulka pravidel kap. 4.2 v jednom `when` (pořadí je kontrakt)
     private fun pravidla(ted: Long, rok: Int, v: VstupyHodin, stavy: List<StavRady>): VerdiktHodin.Neverohodne? {
         fun ne(d: DuvodNeverohodnehoCasu, mez: Long, potvrdit: Boolean) = VerdiktHodin.Neverohodne(d, mez, potvrdit)
         val fs = maxOrNull(v.datPrijOvereny, if (v.prostredi == EetEnvironment.PRODUKCE) v.casFs else null)

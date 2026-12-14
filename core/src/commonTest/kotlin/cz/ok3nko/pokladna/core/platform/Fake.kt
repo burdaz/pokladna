@@ -102,6 +102,7 @@ internal class FakeTrezor(
         return Trezor.Nalezeno(stavy[prostredi].orEmpty().toList())
     }
 
+    @Suppress("ReturnCount") // fake: bez podpory, selhání, zápis
     override fun ulozStavRady(prostredi: EetEnvironment, stav: StavRady): Boolean {
         zapisyStavu++
         hod("ulozStavRady")

@@ -61,7 +61,7 @@ internal class BezpecnyTrezor(private val t: ZarizeniTrezor, private val log: Lo
     private inline fun zapis(op: String, blok: () -> Boolean): Zapis = try {
         val ok = blok()
         Zapis(ok, if (ok) 0 else KOD_ZAPIS_ODMITNUT)
-    } catch (e: Throwable) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) { // obranný obal: i Error z nativní vrstvy
         if (e is CancellationException) throw e
         vyjimka(op, e)
         Zapis(false, KOD_VYJIMKA_TREZORU)
