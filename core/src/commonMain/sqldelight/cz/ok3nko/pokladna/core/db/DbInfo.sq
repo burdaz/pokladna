@@ -30,6 +30,17 @@ WHEN new.instalace IS NOT old.instalace AND EXISTS (SELECT 1 FROM db_info WHERE 
                    OR u.typ = 'OBNOVA_ZALOHY'))
 BEGIN SELECT RAISE(ABORT, 'zmena instalace bez auditu'); END;
 
+-- Rozhodnutí autora 14. 12. 2026 (docs/25 kap. 0.9, Q2 A): audit povolí právě jednu změnu instalace – po ní se
+-- zapíše značka spotřebování (poslední záznam už není audit, další změna potřebuje nový). Čas = čas auditu
+-- (SQL nezná hodiny aplikace). Detail bez hodnot, nezačíná 'situace=' ani 'zjisteno;' (detekce klonu ho nečte).
+CREATE TRIGGER db_info_instalace_spotreba AFTER UPDATE OF instalace ON db_info
+WHEN new.instalace IS NOT old.instalace
+BEGIN
+  INSERT INTO udalost (cas, typ, detail)
+  VALUES (coalesce((SELECT cas FROM udalost WHERE id = (SELECT max(id) FROM udalost)), 0),
+          'KLON_INSTALACE', 'spotrebovano;instalace');
+END;
+
 vlozit:
 INSERT INTO db_info (id, prostredi, rezim, instalace, vytvoreno) VALUES (1, ?, ?, ?, ?);
 

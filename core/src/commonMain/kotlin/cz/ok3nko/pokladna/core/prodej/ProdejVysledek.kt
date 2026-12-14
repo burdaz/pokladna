@@ -43,7 +43,10 @@ sealed interface VarovaniProdeje {
     data object PuvodniOdmitnuta : VarovaniProdeje
 }
 
-/** Propadlé číslo (mezera v řadě, docs/25 kap. 7). */
+/**
+ * Propadlé číslo (mezera v řadě, docs/25 kap. 7). [poRestartu] = propadlo při volbě Z po `RESTART_RADY`;
+ * [zaevidovanoJako] = nové číslo, pod kterým je zaplacená QR zaevidovaná (Q4 A), jinak `null`.
+ */
 data class PropadleCislo(
     val poradCis: String,
     val duvod: DuvodPropadnuti,
@@ -51,6 +54,8 @@ data class PropadleCislo(
     val uzavren: Long,
     val castkaQr: Halere?,
     val celkem: Halere?,
+    val poRestartu: Boolean = false,
+    val zaevidovanoJako: String? = null,
 )
 
 /**
@@ -90,6 +95,12 @@ sealed interface ProdejVysledek<out T> {
     data class RezervaceExistuje(val poradCis: String) : ProdejVysledek<Nothing>
 
     data object RezervaceNeplatna : ProdejVysledek<Nothing>
+
+    /**
+     * Propadlá QR po restartu je už vyřízená (Q1, Q4 A): [zaevidovanoJako] = nové číslo, pod kterým je zaevidovaná;
+     * `null` = platba odmítnuta.
+     */
+    data class UzVyrizeno(val zaevidovanoJako: String?) : ProdejVysledek<Nothing>
 
     data object NesouladCastky : ProdejVysledek<Nothing>
 

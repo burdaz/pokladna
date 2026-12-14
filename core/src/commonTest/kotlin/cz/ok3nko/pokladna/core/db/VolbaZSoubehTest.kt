@@ -2,8 +2,13 @@ package cz.ok3nko.pokladna.core.db
 
 import cz.ok3nko.pokladna.core.DuvodNecitelnosti
 import cz.ok3nko.pokladna.core.Neuplnost
+import cz.ok3nko.pokladna.core.OdpovediOnboardingu
 import cz.ok3nko.pokladna.core.OtevreniVysledek
+import cz.ok3nko.pokladna.core.PokladnaCore
+import cz.ok3nko.pokladna.core.RucniVylouceni
+import cz.ok3nko.pokladna.core.UdajePokladny
 import cz.ok3nko.pokladna.core.VolbaZVysledek
+import cz.ok3nko.pokladna.core.ZmenaZVysledek
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -103,6 +108,56 @@ class VolbaZSoubehTest {
         }
         assertEquals(0, prekryv.load())
         assertFalse(cteniBezi.load())
+    }
+
+    /**
+     * `zavri()` během `nactiVolbuZ` (docs/25 kap. 10, 11 `ProdejSoubehTest`): zavření čeká na zámek záznamu,
+     * volba doběhne (čtení v počítadle brány); po zavření volba nejde zapsat (`Zavreno`) a nic se nezapíše.
+     */
+    @Test
+    fun zavriBehemVolby() = sCore { adresar ->
+        platforma.zapis(cesta(adresar, prod.odlozeny(5, 1).nazev), deterministickeBajty(4096, 1))
+        val cteniBezi = AtomicBoolean(false)
+        val operaciBehemCteni = AtomicInt(-1)
+        val o = Otevirac(adresar)
+        lateinit var c: PokladnaCore
+        o.neduveryhodne = { puvodni ->
+            { n, i, r ->
+                cteniBezi.store(true)
+                operaciBehemCteni.store(c.brana.operaci)
+                val konec = kotlin.time.TimeSource.Monotonic.markNow()
+                while (konec.elapsedNow().inWholeMilliseconds < 300) Unit
+                puvodni(n, i, r)
+            }
+        }
+        c = o.prod()
+        val r = c.rozhodnutiZarizeni.value!!
+        val zavrenoPredKoncemVolby = AtomicBoolean(false)
+        val v = realne {
+            coroutineScope {
+                val volba = async { c.nactiVolbuZ(r) }
+                while (!cteniBezi.load()) delay(1)
+                val zavreni = async { c.zavri() }
+                val vysledek = volba.await()
+                if (zavreni.isCompleted) zavrenoPredKoncemVolby.store(true)
+                zavreni.await()
+                vysledek
+            }
+        }
+        assertFalse(zavrenoPredKoncemVolby.load(), "zavri čeká na zámek záznamu")
+        assertEquals(1, operaciBehemCteni.load(), "volba je v počítadle operací brány")
+        val volba = assertIs<VolbaZVysledek.Volba>(v)
+        assertEquals(
+            ZmenaZVysledek.Zavreno,
+            c.konfigurace.zalozPokladnu(
+                volba,
+                UdajePokladny("CZ00000019", 11, "MOBIL-AB23", 2000),
+                volba.volnaZ.first(),
+                OdpovediOnboardingu(false, RucniVylouceni(), true),
+                emptySet(),
+            ),
+        )
+        assertEquals(emptyList(), udalostiProdukce(adresar).filterNot { it.startsWith("TREZOR_") })
     }
 
     /**

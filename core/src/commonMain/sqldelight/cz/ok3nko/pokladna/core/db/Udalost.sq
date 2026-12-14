@@ -11,7 +11,7 @@ CREATE TABLE udalost (
     'TREZOR_ZNACKA_OBNOVENA', 'CISLO_PROPADLO', 'OPRAVA_PLATBY', 'PRERUSENY_POKUS', 'BLOKACE',
     'ZASAH_BLOKACE', 'ZASAH_ODMITNUTA', 'PRVNI_POKUS_BLOKOVAN', 'NEPLATNA_ODPOVED',
     'ZAPIS_POK_SELHAL', 'ODCHYLKA_CASU', 'NEVEROHODNY_CAS', 'MIGRACE',
-    'POSKOZENI_NEPOTVRZENO')),
+    'POSKOZENI_NEPOTVRZENO', 'QR_PO_RESTARTU')),
   detail TEXT
 );
 
@@ -23,6 +23,47 @@ CREATE INDEX udalost_typ ON udalost (typ, id);
 
 CREATE TRIGGER udalost_append_only_d BEFORE DELETE ON udalost
 BEGIN SELECT RAISE(ABORT, 'udalost je jen pro pripis'); END;
+
+-- Rozhodnutí autora 14. 12. 2026 (docs/25 kap. 0.9, Q1, Q3–Q5 A; review 5b bezpecak 1): QR zaplacená před restartem řady.
+-- Projde jen jeden ze tří tvarů:
+--  'zaplaceno;porad=<P>' (26 zn.): stisk Zaplaceno s RestartRady, P je rezervované číslo QR;
+--  'porad=<N>;puvodni=<P>' (35 zn.): vazba – N je QR POUZITO s tržbou, bez jiné vazby a poslední číslo podle rowid
+--    (vzniklo v téže transakci, review 5b bezpecak D1);
+--  'odmitnuto;puvodni=<P>' (28 zn.): obsluha platbu odmítla.
+-- U vazby a odmítnutí je P (posledních 10 znaků) QR PROPADLO NEDOKONCENO, má CISLO_PROPADLO s ';restart=1', po kterém
+-- hned následuje vyřešení RESTART_RADY (situace=…), před ním záznam 'zaplaceno', a ještě není vyřízené.
+CREATE TRIGGER qr_po_restartu BEFORE INSERT ON udalost
+WHEN new.typ = 'QR_PO_RESTARTU' AND NOT coalesce(
+  (length(new.detail) = 26
+   AND new.detail GLOB 'zaplaceno;porad=[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
+   AND EXISTS (SELECT 1 FROM cislo_dokladu c WHERE c.porad_cis = substr(new.detail, 17)
+               AND c.ucel = 'QR' AND c.stav = 'REZERVOVANO'))
+  OR (
+    ((length(new.detail) = 35
+      AND new.detail GLOB
+        'porad=[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9];puvodni=[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
+      AND EXISTS (SELECT 1 FROM cislo_dokladu c WHERE c.porad_cis = substr(new.detail, 7, 10)
+                  AND c.ucel = 'QR' AND c.stav = 'POUZITO')
+      AND EXISTS (SELECT 1 FROM trzba t WHERE t.porad_cis = substr(new.detail, 7, 10))
+      AND substr(new.detail, 7, 10) IS (SELECT c.porad_cis FROM cislo_dokladu c
+                                        WHERE c.rowid = (SELECT max(rowid) FROM cislo_dokladu))
+      AND NOT EXISTS (SELECT 1 FROM udalost u WHERE u.typ = 'QR_PO_RESTARTU'
+                      AND substr(u.detail, 1, 17) = substr(new.detail, 1, 17)))
+     OR (length(new.detail) = 28
+         AND new.detail GLOB 'odmitnuto;puvodni=[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'))
+    AND EXISTS (SELECT 1 FROM cislo_dokladu c
+                JOIN udalost pr ON pr.typ = 'CISLO_PROPADLO'
+                 AND pr.detail = 'porad=' || c.porad_cis || ';duvod=NEDOKONCENO;restart=1'
+                JOIN udalost v ON v.id = pr.id + 1 AND v.typ = 'RESTART_RADY' AND substr(v.detail, 1, 8) = 'situace='
+                WHERE c.porad_cis = substr(new.detail, -10) AND c.ucel = 'QR' AND c.stav = 'PROPADLO'
+                  AND c.duvod_propadnuti = 'NEDOKONCENO'
+                  AND EXISTS (SELECT 1 FROM udalost z WHERE z.typ = 'QR_PO_RESTARTU'
+                              AND z.detail = 'zaplaceno;porad=' || c.porad_cis AND z.id < pr.id))
+    AND NOT EXISTS (SELECT 1 FROM udalost u WHERE u.typ = 'QR_PO_RESTARTU'
+                    AND (u.detail = 'odmitnuto;puvodni=' || substr(new.detail, -10)
+                         OR (substr(u.detail, 1, 6) = 'porad=' AND substr(u.detail, -10) = substr(new.detail, -10))))),
+  0)
+BEGIN SELECT RAISE(ABORT, 'qr po restartu: neplatny zaznam'); END;
 
 zapsat:
 INSERT INTO udalost (cas, typ, detail) VALUES (?, ?, ?);

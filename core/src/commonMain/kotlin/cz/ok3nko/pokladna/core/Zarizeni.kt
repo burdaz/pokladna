@@ -1,5 +1,8 @@
 package cz.ok3nko.pokladna.core
 
+import cz.ok3nko.pokladna.core.rada.TokenVolby
+import kotlin.random.Random
+
 // Veřejné typy kroku 7 – detekce klonu instalace a restartu řady (docs/24 kap. 2.1). Kontrakt výpisů:
 // toString() bez značky, instalace, aliasu, podkladu, `situace` a cest (bz N1; VypisyZarizeniTest).
 
@@ -52,8 +55,11 @@ sealed interface PotvrzeniZarizeni {
     data class Chyba(val typ: String) : PotvrzeniZarizeni
 }
 
-/** Zdroj vyloučeného Z (docs/24 kap. 5.2); fáze 4 přidá historii obnov a zálohy (aditivně). */
-enum class ZdrojZ { DB_POKLADNA, DB_RADA, TREZOR, ODLOZENA_POKLADNA, ODLOZENA_RADA }
+/**
+ * Zdroj vyloučeného Z (docs/24 kap. 5.2); fáze 4 přidá historii obnov a zálohy (aditivně). [OBSLUHA] = ruční
+ * vyloučení obsluhou (dříve použitá Z, poslední číslo účtenky; docs/25 kap. 6.2) – vždy tvrdě.
+ */
+enum class ZdrojZ { DB_POKLADNA, DB_RADA, TREZOR, ODLOZENA_POKLADNA, ODLOZENA_RADA, OBSLUHA }
 
 /** Vyloučené Z (docs/24 kap. 5.2): [tvrda] = nikdy nenabízet; měkké jen, dokud zbývá volné Z ([K4 A]). */
 data class VyloucenaZ(val z: Int, val rok: Int?, val zdroj: ZdrojZ, val tvrda: Boolean)
@@ -73,6 +79,29 @@ enum class DuvodNecitelnosti {
     ODKLADANI_NEDOKONCENO,
 }
 
+/**
+ * Ruční vyloučení Z obsluhou ([K3 A], [K6]; docs/25 kap. 6.2): [drivePouzitaZ] (1–9) a [posledniCislo] účtenky
+ * (`RRZNNNNNNN` produkce) → `ZdrojZ.OBSLUHA` tvrdě (poslední číslo pro rok ≥ aktuální − 1). Zapíše se do auditu
+ * volby a další volby ho čtou zpět. Hodnoty se ověří už při vzniku (`IllegalArgumentException`; UI ověří předem
+ * přes [platneCislo]) – do auditu jde jen ověřené číslo (bezpecak).
+ */
+data class RucniVylouceni(val drivePouzitaZ: Set<Int> = emptySet(), val posledniCislo: String? = null) {
+    init {
+        require(drivePouzitaZ.all { it in Z_MIN..Z_MAX }) { "Číslo zařízení mimo 1–9" }
+        require(posledniCislo == null || platneCislo(posledniCislo)) { "Neplatné číslo účtenky" }
+    }
+
+    companion object {
+        private const val Z_MIN = 1
+        private const val Z_MAX = 9
+        private val CISLO = Regex("^(2[6-9]|[3-9][0-9])[1-9][0-9]{7}$")
+        private const val ZACATEK_PORADI = 3
+
+        /** Číslo účtenky produkce `RRZNNNNNNN` (R8): rok 2026–2099, Z 1–9, pořadí 1–9 999 999. */
+        fun platneCislo(s: String): Boolean = CISLO.matches(s) && s.substring(ZACATEK_PORADI).toLong() > 0
+    }
+}
+
 /** Neúplnost volby Z ([K3 A]: PR 5 pak Z automaticky nenabídne, prodejce potvrdí výslovně). */
 sealed interface Neuplnost {
     /** [nazev] = název souboru (ne cesta). */
@@ -86,10 +115,24 @@ sealed interface Neuplnost {
     data class Limit(val neprectenych: Int) : Neuplnost
 }
 
-/** Výsledek `PokladnaCore.nactiVolbuZ` (docs/24 kap. 2.1, 5). */
+/**
+ * Výsledek `PokladnaCore.nactiVolbuZ` (docs/24 kap. 2.1, 5; docs/25 kap. 2.1). [Volba] nese interní token
+ * (rozhodnutí, generace volby, rok, nálezy odložených DB, ruční vyloučení) – vzniká jen v `core`; `zvolZ`
+ * a `zalozPokladnu` ho ověří a volná Z přepočítají v transakci (docs/24 kap. 14, [MERGE]).
+ */
 sealed interface VolbaZVysledek {
-    class Volba(val vyloucena: List<VyloucenaZ>, val neuplnost: List<Neuplnost>) : VolbaZVysledek {
+    class Volba internal constructor(
+        val vyloucena: List<VyloucenaZ>,
+        val neuplnost: List<Neuplnost>,
+        internal val token: TokenVolby? = null,
+    ) : VolbaZVysledek {
         val uplne: Boolean get() = neuplnost.isEmpty()
+
+        /**
+         * Návrh Z náhodně z [volnaZ] (docs/24 kap. 14: ne nejnižší – dvě kopie by si vybraly stejné). `null` =
+         * nic volného (vyčerpání, P5 A), nebo neúplná volba: Z se pak jako výchozí nenabídne ([K3 A], kap. 6.2).
+         */
+        fun navrhZ(nahoda: Random = Random.Default): Int? = if (uplne) volnaZ.randomOrNull(nahoda) else null
 
         /** 1–9 bez tvrdě i měkce vyloučených; když nic nezbude, jen bez tvrdě vyloučených ([K4 A]). */
         val volnaZ: List<Int>
@@ -101,6 +144,6 @@ sealed interface VolbaZVysledek {
         override fun toString() = "Volba(vyloučeno=${vyloucena.size}, neúplnost=$neuplnost, volná=$volnaZ)"
     }
 
-    /** `r` už není aktuální rozhodnutí. */
+    /** `r` už není aktuální rozhodnutí (volba bez rozhodnutí při trvajícím rozhodnutí; PLAYGROUND nevolí). */
     data object Neaktualni : VolbaZVysledek
 }

@@ -34,6 +34,26 @@ interface ProdejService {
     /** T2a: ruční „Zaplaceno“ – tržba z rezervace; částky se musí shodovat s rezervací. */
     suspend fun zaplacenoQr(poradCis: String, celkem: Halere, castHotove: Halere): ProdejVysledek<NovaTrzba>
 
+    /**
+     * QR zaplacená před restartem řady (docs/25 kap. 5.4, 0.9; rozhodnutí autora 14. 12. 2026, Q1, Q3–Q5 A): Zaplaceno
+     * vrátilo `RestartRady` (core zapsal čas stisku), rezervace propadla při volbě nového Z a obsluha potvrdí „platba
+     * už přišla“. V jedné transakci vznikne nové QR číslo nového Z (rezervace hned použitá) a tržba `CEKA` s
+     * `dat_trzby` = čas stisku, Daty z aktuální konfigurace, položkami propadlé rezervace a auditem vazby
+     * `QR_PO_RESTARTU`. Jen pro způsobilé číslo ([ProdejVysledek.RezervaceNeplatna]), jen jednou
+     * ([ProdejVysledek.UzVyrizeno]) a s částkami rezervace ([ProdejVysledek.NesouladCastky]).
+     *
+     * **Požadavek UI fáze 4:** před potvrzením varovat „pokud jste platbu zaevidovali v jiné kopii nebo na jiném
+     * zařízení, nepokračujte“ a ukázat čas přidělení čísla.
+     */
+    suspend fun zaevidujPropadlouQr(poradCis: String, celkem: Halere, castHotove: Halere): ProdejVysledek<NovaTrzba>
+
+    /**
+     * Q4 A: obsluha platbu propadlé QR po restartu odmítla (platba nepřišla). Audit a smazání položek rezervace,
+     * částky v `rezervace_qr` zůstanou; jen jednou a jen pro způsobilé číslo. Trvalé upozornění
+     * `UpozorneniPriOtevreni.PropadlaQrPoRestartu` tím zmizí (stejně jako po [zaevidujPropadlouQr]).
+     */
+    suspend fun odmitniPropadlouQr(poradCis: String): ProdejVysledek<Unit>
+
     /** T2b: zrušení rezervace (číslo propadne: `ZRUSENO` v tomto běhu, jinak `NEDOKONCENO`). */
     suspend fun zrusQr(poradCis: String): ProdejVysledek<Unit>
 

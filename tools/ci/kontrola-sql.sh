@@ -304,6 +304,9 @@ ocekavej 1 "Z15b pouzitRezervaci v rada/" "$(vzorekCesta $K/rada/PrideleniCisla.
 ocekavej 0 "Z15b propadnout ve VolbaZ"   "$(vzorekCesta $K/rada/VolbaZ.kt 'q.propadnout(t, d, p); k.zmenitZarizeni(z, i, t); d.novaInstalace(u)')"
 ocekavej 1 "Z15b zmenitZarizeni mimo VolbaZ" "$(vzorekCesta $K/prodej/ProdejServiceImpl.kt 'k.zmenitZarizeni(z, i, t)')"
 ocekavej 1 "Z15b novaInstalace v PokladnaCore" "$(vzorekCesta $K/PokladnaCore.kt 'dbInfoQueries.novaInstalace(u)')"
+ocekavej 0 "Z15b zalozitPokladnu ve VolbaZ" "$(vzorekCesta $K/rada/VolbaZ.kt 'k.zalozitPokladnu(e, j, p, 0, m, t); k.upravitPokladnu(e, j, p, m, t)')"
+ocekavej 1 "Z15b zalozitPokladnu v prodej/" "$(vzorekCesta $K/prodej/ProdejServiceImpl.kt 'k.zalozitPokladnu(e, j, p, 0, m, t)')"
+ocekavej 1 "Z15b upravitPokladnu v PokladnaCore" "$(vzorekCesta $K/PokladnaCore.kt 'konfiguraceQueries.upravitPokladnu(e, j, p, m, t)')"
 ocekavej 1 "Z15b PokladnaDb( v shared"   "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'val db = PokladnaDb(driver)')"
 ocekavej 1 "Z15b PokladnaDb.Schema v androidApp" "$(vzorekCesta androidApp/src/main/kotlin/A.kt 'PokladnaDb.Schema.create(d)')"
 ocekavej 1 "Z15b *Queries v shared"      "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'val q: TrzbaQueries = x')"
@@ -352,6 +355,22 @@ ocekavej 1 "Z17 reference ::zapsat"     "$(vzorekCesta $K/rada/PrideleniCisla.kt
 ocekavej 1 "Z17 literál potvrzeno; mimo AuditProdeje" "$(vzorekCesta $K/rada/PrideleniCisla.kt 'val p = "potvrzeno;duvod=X"')"
 ocekavej 0 "Z17 AuditProdeje"            "$(vzorekCesta $K/prodej/AuditProdeje.kt 'db.udalostQueries.zapsat(t, typ, d); const val P = "potvrzeno;"')"
 ocekavej 0 "Z17 KrokZarizeni"            "$(vzorekCesta $K/zarizeni/KrokZarizeni.kt 'udalostQueries.zapsat(t, typ, d)')"
+# review 5b (bezpecak 1): propadnutí po restartu řady jen z volby Z, literál ;restart=1 jen AuditProdeje.kt
+ocekavej 0 "Z17 cisloPropadloPoRestartu ve VolbaZ" "$(vzorekCesta $K/rada/VolbaZ.kt 'AuditProdeje.cisloPropadloPoRestartu(this, p, t)')"
+ocekavej 0 "Z17 deklarace cisloPropadloPoRestartu" "$(vzorekCesta $K/prodej/AuditProdeje.kt 'fun cisloPropadloPoRestartu(db: D, p: String, t: Long) { d = ";restart=1" }')"
+ocekavej 1 "Z17 cisloPropadloPoRestartu v prodej/" "$(vzorekCesta $K/prodej/ProdejServiceImpl.kt 'AuditProdeje.cisloPropadloPoRestartu(this, p, t)')"
+ocekavej 1 "Z17 literál ;restart=1 mimo AuditProdeje" "$(vzorekCesta $K/rada/VolbaZ.kt 'val d = "porad=$p;duvod=NEDOKONCENO;restart=1"')"
+# Q5 A: audit QR po restartu jen AuditProdeje.kt (výčet v model/Vycty.kt)
+ocekavej 0 "Z17 QR_PO_RESTARTU v AuditProdeje" "$(vzorekCesta $K/prodej/AuditProdeje.kt 'val T = TypUdalosti.QR_PO_RESTARTU')"
+ocekavej 0 "Z17 QR_PO_RESTARTU ve výčtu" "$(vzorekCesta $K/model/Vycty.kt 'QR_PO_RESTARTU("QR_PO_RESTARTU"),')"
+ocekavej 1 "Z17 QR_PO_RESTARTU v ProdejServiceImpl" "$(vzorekCesta $K/prodej/ProdejServiceImpl.kt 'udalostQueries.zapsat(t, TypUdalosti.QR_PO_RESTARTU, d)')"
+ocekavej 1 "Z17 QR_PO_RESTARTU ve VolbaZ" "$(vzorekCesta $K/rada/VolbaZ.kt 'val t = TypUdalosti.QR_PO_RESTARTU')"
+# review 5b (bezpecak D3): zápis auditu QR po restartu jen z ProdejServiceImpl.kt; čtecí label je volný
+ocekavej 0 "Z17 AuditProdeje.qrPoRestartu* v ProdejServiceImpl" "$(vzorekCesta $K/prodej/ProdejServiceImpl.kt 'AuditProdeje.zaplacenoPredRestartem(this, p, t); AuditProdeje.qrPoRestartuOdmitnuta(this, p, t)')"
+ocekavej 1 "Z17 AuditProdeje.qrPoRestartuZaevidovana ve VolbaZ" "$(vzorekCesta $K/rada/VolbaZ.kt 'AuditProdeje.qrPoRestartuZaevidovana(this, n, p, t)')"
+ocekavej 1 "Z17 AuditProdeje.zaplacenoPredRestartem v PrideleniCisla" "$(vzorekCesta $K/rada/PrideleniCisla.kt 'AuditProdeje . zaplacenoPredRestartem(this, p, t)')"
+ocekavej 1 "Z17 reference ::qrPoRestartuOdmitnuta" "$(vzorekCesta $K/PokladnaCore.kt 'val f = AuditProdeje::qrPoRestartuOdmitnuta')"
+ocekavej 0 "Z17 label zaplacenoPredRestartem ve VolbaZ" "$(vzorekCesta $K/rada/VolbaZ.kt 'ciselnaRadaQueries.zaplacenoPredRestartem(p).executeAsOne()')"
 ocekavej 0 "Z14c parametr poCommitu mimo prodej/" "$(vzorekCesta $K/rada/A.kt 'fun f(poCommitu: () -> Unit) = poCommitu()')"
 ocekavej 1 "Z14c reference ::poCommitu"  "$(vzorekCesta $K/zarizeni/A.kt 'val f = stavRady::poCommitu')"
 
