@@ -172,7 +172,9 @@ Pravidla pro C (bezpečnostní nálezy; dodržet při zavedení):
 8. Google Play: nahrát `build/release/pokladna-X.Y.Z.aab` (interní test → **staged rollout**, ne rovnou 100 %).
 9. GitHub Release: `build/release/pokladna-X.Y.Z.apk` + SHA-256 + otisk certifikátu.
 10. iOS: Archive → TestFlight (nový PATCH pro každý upload); **ručně ověřit TestFlight build: otevře Domů, ne chybovou obrazovku pojistky**; App Store **phased release**. Postupné vydávání je mitigace falešné blokace pojistkou (blokace = žádná evidence, `17` kap. 6).
-11. Po vydání: smazat případné dočasné soubory (`pepk*.zip`), ověřit `git status` (nic z `~/.pokladna-signing`).
+11. **Minimální čas kódu (`core`):** aktualizovat konstantu `MIN_CAS_KODU_S` na datum vydání (nebo novější): kontrola hodin podle ní odmítne prodej s hodinami před touto verzí (`25` kap. 4.7; z času buildu se negeneruje, kvůli reprodukovatelnosti). Změna konstanty jde přes PR před krokem 1.
+12. **Žádný release s PR 5 bez PR 6:** prodej (PR 5) jen založí tržbu a první pokus o odeslání provádí fronta (PR 6); bez ní by tržba zůstala bez prvního pokusu a hrozilo porušení § 16 ZoET (`25` kap. 0.3, `12`).
+13. Po vydání: smazat případné dočasné soubory (`pepk*.zip`), ověřit `git status` (nic z `~/.pokladna-signing`).
 
 ### Ztráta nebo kompromitace klíče
 

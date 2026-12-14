@@ -2,7 +2,7 @@
 
 Pracovní složka projektu: open-source Android aplikace pro prodejce ve stánku (hotovost + okamžitá QR platba), s evidencí tržeb v EET 2.0 a s offline frontou, která se dosynchronizuje po obnovení připojení.
 
-Stav podkladů: **14. 12. 2026** (fáze 2 – PR 1, 2, 2b, 2c, 3a–3c a základy `shared` hotové; plán a stav v `12`). Ostrý provoz EET 2.0 začíná **1. 1. 2027**.
+Stav podkladů: **14. 12. 2026** (fáze 2 – PR 1, 2, 2b, 2c, 3a–3c, 5a a základy `shared` hotové; plán a stav v `12`). Ostrý provoz EET 2.0 začíná **1. 1. 2027**.
 
 ## Obsah složky
 
@@ -24,7 +24,7 @@ Stav podkladů: **14. 12. 2026** (fáze 2 – PR 1, 2, 2b, 2c, 3a–3c a základ
 | `13-zakladni-rozhodnuti.md` | **ADR – 25 základních rozhodnutí** (podpis, distribuce, prostředí, moduly, architektura UI, DI, navigace, texty, vzhled, logy, migrace, kvalita kódu, verzování) |
 | `14-nastaveni-repozitare.md` | nastavení Claude Code (`.claude/settings.json`), gitu a GitHubu – checklist, pracovní postup commit/push, hosting a CI |
 | `15-rizeni-agentu.md` | řízení sessions a agentů Claude Code: role a modely agentů (architekt, oponent, bezpecak, koder, tester, kontrolor-eet, dokumentarista, badatel, designer), postup úkolu, worktree, zásady úspory |
-| `16-navrh-modulu-core.md` | **návrh modulu `core`** (v3.6, schváleno 12. 12. 2026, aktualizováno o PR 2b): datový model a schéma v1, stavový automat fronty EET, blokace, číselná řada, oddělení prostředí, otevření a obnova DB, model hrozeb, rozhodnutí R1–R29, pořadí PR |
+| `16-navrh-modulu-core.md` | **návrh modulu `core`** (v3.8, schváleno 12. 12. 2026, aktualizováno o PR 5a): datový model a schéma v1, stavový automat fronty EET, blokace, číselná řada, oddělení prostředí, otevření a obnova DB, model hrozeb, rozhodnutí R1–R29, pořadí PR |
 | `17-eet-tahak.md` | **tahák pravidel EET**: rejstřík (položky, podpis, fronta, chyby, prostředí, storno, QR) s odkazem na kapitolu v `01`–`04` u každého bodu |
 | `18-navrh-eet-odpoved.md` | **návrh parseru odpovědi FS** (PR 3a, schváleno 12. 12. 2026, implementováno): typy `EetResult`, pravidla `EetResponseParser` a zpevněného `MiniXml`, Fault bez kódu, mapování na klasifikaci `16` kap. 5.2, odchylky implementace |
 | `19-navrh-eet-transport.md` | **návrh transportu EET** (PR 3c, schváleno a implementováno 12. 12. 2026): konfigurace OkHttp a Darwin, jeden POST bez opakování, limit těla 64 KiB, brána ostrého provozu B-2, pinning (O1), HTTP/1.1 na iOS (O3), model hrozeb, odchylky implementace |
@@ -33,6 +33,7 @@ Stav podkladů: **14. 12. 2026** (fáze 2 – PR 1, 2, 2b, 2c, 3a–3c a základ
 | `22-navrh-core-otevreni.md` | **návrh otevření DB** (PR 2b, v2.1, schváleno 13. 12. 2026, implementováno; klon a restart řady = `24`, PR 2c): dostupnost, poškození (příznak, odložení, nikdy mazání), `quick_check`, migrace se snímkem, registr a zavírání, D2 = B1, obnova po pádu, rozhodnutí Q1–Q10, odchylky implementace |
 | `23-navrh-pretool-hook.md` | **PreToolUse hook `bash-guard`** (v2.1, schváleno 13. 12. 2026): past na omyly a naivní prompt injection pro push a zápisové `gh` i ve tvaru `sh -c`/absolutní cesty; prototyp `tools/claude/hooks/`, aktivace v `~/.claude/settings.json` podle kap. 8 |
 | `24-navrh-core-klon.md` | **návrh detekce klonu a restartu řady** (PR 2c, v3, schváleno 13. 12. 2026, implementováno): krok 7 otevření DB, `rozhodnutiZarizeni`, `nactiVolbuZ`, `ZarizeniTrezor` (smlouva pro PR 7), rozhodovací tabulka, potlačení, zpevněné čtení odložených DB, rozhodnutí K1–K6 (vše A), požadavky na PR 5 a 7, odchylky implementace |
+| `25-navrh-core-prodej.md` | **návrh prodeje, číselné řady a kontroly hodin** (PR 5a, v3, schváleno 14. 12. 2026, 5a implementováno #48; 5b = volba Z a konfigurace pokladny): `ProdejService`, přidělení čísla, kontrola hodin a potvrzení času obsluhou, stav řady v trezoru, QR rezervace, storno, validace a zaokrouhlení, rozhodnutí P1–P8 (vše A), odchylky implementace (kap. 0.8), dopady na ostatní dokumenty (kap. 17) |
 | `26-vyklad-nejasnosti.md` | **výklad nejasností EET – naše rozhodnutí** (14. 12. 2026, místo dotazu na FS): D1–D11 se zdrojem, rozhodnutím, rizikem při jiném výkladu FS a dopadem na kód; D1 náprava odmítnuté tržby = rozhodnutí autora (doporučeno (a)); kdy se k bodu vrátit |
 | `27-navrh-pojistka-prostredi.md` | **runtime pojistka prostředí** (v2, schváleno 14. 12. 2026, P1–P5 A, implementováno #44): start jen při shodě typu binárky a ID aplikace, jinak minimální graf s chybovou obrazovkou; jediný zdroj `OvereneProstredi`/`PovolenaDb` (R22); CI kontrola míst vzniku prostředí a APK; požadavky pro PR 4–7 |
 | `zdroje/oficialni/eet.gov.cz/` | originály z eet.gov.cz (PDF, XSD, WSDL, vzorové zprávy, CA certifikáty, testovací .p12) |
