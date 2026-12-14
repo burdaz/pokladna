@@ -197,4 +197,17 @@ Poznámky:
 
 **Automatické testy `core` na stejném zařízení** (`:core:connectedAndroidDeviceTest`, `main` 880ae68 včetně PR 2c, 5a, 5b): **766/766**, 0 selhání.
 
-**Zbývá pro bránu fáze 1:** iPhone (S2, S3, S4 se S9 a S10) a S5 (BLE tisk) na obou platformách.
+### 7a. Emulátor Android 12 a iOS simulátor (14. 12. 2026, stejný build)
+
+| Prostředí | S1/S2 import | S3 golden test | S4 ostrý mód | S4 ověřovací mód |
+|---|---|---|---|---|
+| Emulátor `Pokladna_API_31` (Android 12, API 31), CZ00000019 | ✅ Import OK, AndroidKeyStore, **hardware: ne** (emulátor, očekávané) | ✅ SHODA | ✅ `Prijato`, POK `…-ff`, HTTP 200, 660 ms | ✅ `OverenoOk`, HTTP 200 |
+| iOS simulátor iPhone 17 (iOS 27.2), CZ00000019 | ✅ `SecPKCS12Import` OK, úložiště „iOS Security.framework (paměť, spike)“ | ✅ SHODA | ✅ `Prijato`, POK `…-ff`, HTTP 200, 3,5 s (první spojení) | ✅ `OverenoOk`, HTTP 200, 31 ms |
+
+Poznámky:
+- **iOS: „platnost do: ?“**: datum konce platnosti certifikátu se na iOS v diagnostice nenačte (na Androidu ano). Klíč se zatím neukládá do Keychain (spike). Obojí je požadavek pro PR 4 (E7, E9).
+- **S9 nezjištěno:** diagnostika nevypisuje verzi HTTP. Na iPhonu je potřeba protokol zjistit (log nebo doplnit výpis `verze` do diagnostiky).
+- Xcode 27.2 nemá samostatnou aplikaci Simulator, simulátory se zobrazují v aplikaci **DeviceHub** (`Xcode.app/Contents/Applications/DeviceHub.app`). Soubory do simulátoru: složka „File Provider Storage“ ve skupině `LocalStorage` aplikace Soubory (`xcrun simctl get_app_container booted com.apple.DocumentsApp groups`).
+- Simulátor nenahrazuje fyzický iPhone (Security.framework, Keychain, ochrana dat). Brána S2–S4 pro iOS zůstává otevřená.
+
+**Zbývá pro bránu fáze 1:** fyzický iPhone (S2, S3, S4 se S9 a S10) a S5 (BLE tisk) na obou platformách.
