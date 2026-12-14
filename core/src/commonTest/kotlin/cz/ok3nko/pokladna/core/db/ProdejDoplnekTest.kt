@@ -121,8 +121,8 @@ class ProdejDoplnekTest {
         assertTrue(job.isCancelled)
         assertNull(vysledek)
         assertEquals(listOf("POUZITO"), c.driver.radky("SELECT stav FROM cislo_dokladu", 1))
-        assertEquals(r.poradCis, c.prodej.posledniTrzba()?.poradCis)
-        assertNull(c.prodej.otevrenaRezervace())
+        assertEquals(r.poradCis, c.prodej.posledniTrzba().ok()?.poradCis)
+        assertNull(c.prodej.otevrenaRezervace().ok())
         assertTrue(r.poradCis !in c.rezervaceTohotoBehu.load(), "krok po commitu proběhl")
         assertTrue(c.upozorneni.value.none { it is UpozorneniPriOtevreni.NedokoncenaQr })
         overInvariantRady(c.driver)
@@ -140,7 +140,7 @@ class ProdejDoplnekTest {
         job.cancel()
         pust.store(true)
         realne { job.join() }
-        val s = assertNotNull(c.prodej.posledniTrzba())
+        val s = assertNotNull(c.prodej.posledniTrzba().ok())
         assertEquals("2710000002", s.poradCis)
         assertEquals(
             listOf("STORNO|-4500|${p.id.hodnota}"),
@@ -319,7 +319,7 @@ class ProdejDoplnekTest {
         val c2 = o.ok()
         assertEquals(ProdejVysledek.RezervaceExistuje(r.poradCis), c2.prodej.rezervujQr(listOf(pol()), h(4_500)))
         assertEquals("2700000002", c2.prodej.prodejHotove(listOf(pol()), h(4_500)).ok().poradCis)
-        assertEquals(r.poradCis, c2.prodej.otevrenaRezervace()?.poradCis)
+        assertEquals(r.poradCis, c2.prodej.otevrenaRezervace().ok()?.poradCis)
         // nehotové číslo jako „rezervace“
         assertEquals(ProdejVysledek.RezervaceNeplatna, c2.prodej.zrusQr("2700000002"))
         assertEquals(ProdejVysledek.RezervaceNeplatna, c2.prodej.zaplacenoQr("2700000002", h(4_500), h(0)))
@@ -384,9 +384,9 @@ class ProdejDoplnekTest {
         val tabulky = listOf("ciselna_rada", "cislo_dokladu", "rezervace_qr", "rezervace_polozka", "trzba", "polozka")
         for (tab in tabulky) assertEquals(0L, c.driver.dotazLong("SELECT count(*) FROM $tab"), tab)
         assertEquals(pred, c.driver.radky("SELECT count(*) FROM udalost", 1))
-        assertNull(p.posledniTrzba())
-        assertNull(p.otevrenaRezervace())
-        assertEquals(emptyList(), p.propadlaCisla(0, Long.MAX_VALUE))
+        assertNull(p.posledniTrzba().ok())
+        assertNull(p.otevrenaRezervace().ok())
+        assertEquals(emptyList(), p.propadlaCisla(0, Long.MAX_VALUE).ok())
         assertEquals(0, o.trezor.cteniStavu)
         // obejití služby: trigger rada_jen_plny
         val e = assertFailsWith<Exception> { c.pridel() }

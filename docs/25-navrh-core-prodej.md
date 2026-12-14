@@ -199,7 +199,7 @@ Chování a schéma podle v3; jde o upřesnění a nutné technické úpravy. Vo
 - P3 A „varovat“: nové `VarovaniProdeje.PuvodniOdmitnuta` u storna tržby `ODMITNUTA`.
 - `ChybaVstupu` jako sealed typ s objekty `CastkaMimoRozsah`, `CastHotoveNeplatna`, `SoucetPolozek`, `Polozka(index)`, `PrilisPolozek`, `Doplnek`. Zakázané znaky v názvu položky = řídicí znaky a celá kategorie Unicode Cf (`CharCategory.FORMAT`, nadmnožina rozsahů z kap. 5.1).
 - `Doplnek.Zaokrouhleni` s výsledkem 0 hal. syntetickou položku nevytváří. Spropitné u QR se ukládá jako položka rezervace a přejde do tržby.
-- Čtení `posledniTrzba`, `otevrenaRezervace`, `propadlaCisla` při chybě (zavřená DB, I/O) vrátí `null`/prázdný seznam a zaloguje typ (ven propadá jen zrušení, kap. 2.1).
+- Čtení `posledniTrzba`, `otevrenaRezervace`, `propadlaCisla` vracejí `ProdejVysledek<…>` (odchylka od signatur kap. 2.1, oponent S2): `Ok(null)`/`Ok(∅)` = opravdu nic, chyba čtení (zavřená DB, I/O) = `DbNedostupna`/`Chyba` – „žádná tržba“ při chybě by UI vedlo k dvojímu prodeji, „žádné mezery“ ke ztrátě evidence propadlých čísel.
 - `rokOdl` z auditu volby se čte z celé historie (`auditVolbyOd(0)`). `PokladnaCore.rokyOdlozenych` plní `nactiVolbuZ(r)` z 2c (doplněno v 5a: nejvyšší rok `ODLOZENA_RADA`).
 
 **Stav řady v trezoru**

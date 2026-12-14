@@ -49,13 +49,16 @@ interface ProdejService {
         doplnek: Doplnek? = null,
     ): ProdejVysledek<NovaTrzba>
 
-    /** Poslední tržba (id, číslo, čas) – UI ji načte po zrušeném nebo ztraceném výsledku prodeje (kap. 3.2). */
-    suspend fun posledniTrzba(): NovaTrzba?
+    /**
+     * Poslední tržba (id, číslo, čas) – UI ji načte po zrušeném nebo ztraceném výsledku prodeje (kap. 3.2).
+     * `Ok(null)` = žádná tržba; chyba čtení je `DbNedostupna`/`Chyba`, nikdy `null` (oponent S2).
+     */
+    suspend fun posledniTrzba(): ProdejVysledek<NovaTrzba?>
 
-    suspend fun otevrenaRezervace(): RezervaceQr?
+    suspend fun otevrenaRezervace(): ProdejVysledek<RezervaceQr?>
 
-    /** Propadlá čísla uzavřená v `[od, doExkl)` (kap. 7). */
-    suspend fun propadlaCisla(od: Long, doExkl: Long): List<PropadleCislo>
+    /** Propadlá čísla uzavřená v `[od, doExkl)` (kap. 7); chyba čtení ≠ prázdný seznam. */
+    suspend fun propadlaCisla(od: Long, doExkl: Long): ProdejVysledek<List<PropadleCislo>>
 
     /** P2 A / P1 A: potvrzení času nebo data obsluhou (UI za PINem); verdikt se v transakci přepočítá. */
     suspend fun potvrdCasTelefonu(token: TokenPotvrzeni): ProdejVysledek<Unit>

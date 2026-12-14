@@ -187,13 +187,13 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
 
     // --- čtení ---
 
-    override suspend fun posledniTrzba(): NovaTrzba? = cteni(null) {
+    override suspend fun posledniTrzba(): ProdejVysledek<NovaTrzba?> = cteni {
         trzbaQueries.posledniTrzba().executeAsOneOrNull()?.let {
             NovaTrzba(TrzbaId(it.id), it.porad_cis, it.dat_trzby, emptyList())
         }
     }
 
-    override suspend fun otevrenaRezervace(): RezervaceQr? = cteni(null) {
+    override suspend fun otevrenaRezervace(): ProdejVysledek<RezervaceQr?> = cteni {
         ciselnaRadaQueries.otevrenaRezervace().executeAsList().firstNotNullOfOrNull { r ->
             if (r.castka_qr == null || r.celkem == null) {
                 null
@@ -203,7 +203,7 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
         }
     }
 
-    override suspend fun propadlaCisla(od: Long, doExkl: Long): List<PropadleCislo> = cteni(emptyList()) {
+    override suspend fun propadlaCisla(od: Long, doExkl: Long): ProdejVysledek<List<PropadleCislo>> = cteni {
         ciselnaRadaQueries.propadlaVObdobi(od, doExkl).executeAsList().map {
             PropadleCislo(
                 it.porad_cis,
@@ -280,14 +280,26 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
         }
     }
 
-    /** Čtení přes dispečer a bránu (bezpecak N6); chyba → [vychozi] a log (ven propadá jen zrušení). */
-    private suspend fun <T> cteni(vychozi: T, blok: PokladnaDb.() -> T): T = try {
-        withContext(core.zapis.dispatcher) { core.brana.operace { core.brana.hlidej { core.db.blok() } } }
+    /**
+     * Čtení přes dispečer a bránu (bezpecak N6). Chyba je typovaná (`DbNedostupna`/`Chyba`), nikdy prázdný
+     * výsledek – „žádná tržba“ by UI vedlo k dvojímu prodeji (oponent S2). Ven propadá jen zrušení.
+     */
+    private suspend fun <T> cteni(blok: PokladnaDb.() -> T): ProdejVysledek<T> = try {
+        ProdejVysledek.Ok(
+            withContext(core.zapis.dispatcher) { core.brana.operace { core.brana.hlidej { core.db.blok() } } },
+        )
     } catch (e: CancellationException) {
         throw e
+    } catch (@Suppress("SwallowedException") e: DbZavrenaException) {
+        ProdejVysledek.DbNedostupna(core.zdravi.value)
     } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // zpráva SQLite může nést hodnoty → jen typ
         core.log?.w { "Čtení prodeje selhalo: ${e::class.simpleName}" }
-        vychozi
+        if (core.zdravi.value != ZdraviDb.OK) {
+            ProdejVysledek.DbNedostupna(core.zdravi.value)
+        } else {
+            ProdejVysledek.Chyba(e::class.simpleName ?: "?")
+        }
     }
 
     private fun <T> poPrideleni(p: Prideleni, dal: (Prideleni.Ok) -> Interni<T>): Interni<T> = when (p) {

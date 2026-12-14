@@ -57,7 +57,7 @@ class TransakceProdejeTest {
         assertNull(vysledek, "výsledek se ztratí, tržba ne")
         assertEquals(1L, c.driver.dotazLong("SELECT count(*) FROM trzba"))
         assertEquals(1, hacek.load())
-        assertEquals("2700000001", c.prodej.posledniTrzba()!!.poradCis)
+        assertEquals("2700000001", c.prodej.posledniTrzba().ok()!!.poradCis)
         overInvariantRady(c.driver)
     }
 
@@ -79,14 +79,16 @@ class TransakceProdejeTest {
         assertEquals(0L, c.driver.dotazLong("SELECT count(*) FROM cislo_dokladu"))
     }
 
-    /** Zavřená DB → `DbNedostupna(ZAVRENA)`; čtení vrátí výchozí hodnotu. */
+    /** Zavřená DB → `DbNedostupna(ZAVRENA)` i u čtení (ne `null` ani prázdný seznam). */
     @Test
     fun zavrenaDb() = sCore { adresar ->
         val c = Otevirac(adresar).prodejni()
         c.zavri()
         assertEquals(ProdejVysledek.DbNedostupna(ZdraviDb.ZAVRENA), c.prodej.prodejHotove(listOf(pol()), h(4_500)))
-        assertNull(c.prodej.posledniTrzba())
-        assertEquals(emptyList(), c.prodej.propadlaCisla(0, Long.MAX_VALUE))
+        val zavrena = ProdejVysledek.DbNedostupna(ZdraviDb.ZAVRENA)
+        assertEquals(zavrena, c.prodej.posledniTrzba(), "chyba čtení ≠ žádná tržba (oponent S2)")
+        assertEquals(zavrena, c.prodej.otevrenaRezervace())
+        assertEquals(zavrena, c.prodej.propadlaCisla(0, Long.MAX_VALUE))
     }
 
     /** Invariant serializace (docs/20 8): uložená Data projdou `priprav` s fake signerem bajtově beze změny. */

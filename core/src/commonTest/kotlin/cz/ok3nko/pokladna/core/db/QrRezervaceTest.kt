@@ -30,7 +30,7 @@ class QrRezervaceTest {
         assertEquals("2700000001", r.poradCis)
         assertEquals(7_000L, r.castkaQr.hodnota)
         assertEquals(10_000L, r.celkem.hodnota)
-        assertEquals(r.poradCis, c.prodej.otevrenaRezervace()!!.poradCis)
+        assertEquals(r.poradCis, c.prodej.otevrenaRezervace().ok()!!.poradCis)
         assertTrue(c.upozorneni.value.none { it is UpozorneniPriOtevreni.NedokoncenaQr }, "rezervace tohoto běhu")
         assertEquals(3L, c.driver.dotazLong("SELECT count(*) FROM rezervace_polozka"))
         // druhá rezervace nevznikne
@@ -56,7 +56,7 @@ class QrRezervaceTest {
             c.driver.radky("SELECT nazev, cena_celkem FROM polozka ORDER BY poradi", 2),
         )
         assertEquals(0L, c.driver.dotazLong("SELECT count(*) FROM rezervace_polozka"))
-        assertNull(c.prodej.otevrenaRezervace())
+        assertNull(c.prodej.otevrenaRezervace().ok())
         assertEquals(ProdejVysledek.RezervaceNeplatna, c.prodej.zaplacenoQr(r.poradCis, h(10_000), h(3_000)))
         overInvariantRady(c.driver)
     }
@@ -102,9 +102,9 @@ class QrRezervaceTest {
         assertTrue(c.udalosti().contains("CISLO_PROPADLO|porad=${r.poradCis};duvod=ZRUSENO"))
         assertEquals(
             listOf(PropadleCislo(r.poradCis, DuvodPropadnuti.ZRUSENO, r.pridelen, o.hodiny.cas, h(4_000), h(4_500))),
-            c.prodej.propadlaCisla(o.hodiny.cas, o.hodiny.cas + 1),
+            c.prodej.propadlaCisla(o.hodiny.cas, o.hodiny.cas + 1).ok(),
         )
-        assertEquals(emptyList(), c.prodej.propadlaCisla(o.hodiny.cas + 1, o.hodiny.cas + 100))
+        assertEquals(emptyList(), c.prodej.propadlaCisla(o.hodiny.cas + 1, o.hodiny.cas + 100).ok())
         // další prodej pokračuje v řadě; mezera je jen propadlé číslo
         assertEquals("2700000002", c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok().poradCis)
         overInvariantRady(c.driver)
@@ -156,8 +156,8 @@ class QrRezervaceTest {
             c.prodej.zrusQr(r.poradCis).ok()
             c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok()
         }
-        assertEquals(3, c.prodej.propadlaCisla(zacatek, o.hodiny.cas + 1).size)
-        assertEquals(1, c.prodej.propadlaCisla(zacatek, zacatek + 101).size)
+        assertEquals(3, c.prodej.propadlaCisla(zacatek, o.hodiny.cas + 1).ok().size)
+        assertEquals(1, c.prodej.propadlaCisla(zacatek, zacatek + 101).ok().size)
         assertEquals(
             listOf("6|6"),
             c.driver.radky("SELECT posledni, (SELECT count(*) FROM cislo_dokladu) FROM ciselna_rada", 2),
