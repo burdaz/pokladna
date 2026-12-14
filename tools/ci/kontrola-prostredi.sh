@@ -5,12 +5,14 @@
 #   P1  `vyhodnot(`, `VstupyPojistky(`, `provedStart(` (i odkaz `::`) jen v OvereneProstredi.kt, Start.kt,
 #       adaptérech VstupyPojistky.{android,ios}.kt a di/PokladnaDi.{android,ios}.kt
 #   P2  `SestaveniInfo(` (i `::SestaveniInfo`) jen v prostredi/Start.kt (modulyGrafu) a v souboru třídy
-#   P3  `setOf(EetEnvironment.` (i mutableSetOf/hashSetOf …), `EetEnvironment.entries/values`,
+#   P3  `setOf/listOf/arrayOf(EetEnvironment.` (i mutableSetOf/hashSetOf/mutableListOf …), `buildSet`/`buildList`
+#       s `EetEnvironment.` na témže řádku, `EetEnvironment.entries/values`,
 #       `ktorEetOdesilacFactory(`, `OtevreniParametry(` jen v di/ModulyProstredi.kt (PR 5–6);
 #       výjimka DiagnostikaScreen.kt, a to jen přesně `ktorEetOdesilacFactory(setOf(EetEnvironment.PLAYGROUND))`
-#       a bez `PRODUKCE`
+#       a bez `PRODUKCE`; `PovolenaDb(` jen v prostredi/OvereneProstredi.kt; `startKoin(`/`startKoin {`
+#       a `spustitPokladnaDi(` (i `::`) jen v di/PokladnaDi.kt a prostredi/Start.kt
 #   P4  aliasy a hvězdičky: import EetEnvironment `as` / `.*` / `.<člen>`, import ktorEetOdesilacFactory `as`,
-#       alias OvereneProstredi/SestaveniInfo (import `as`, typealias) – všude; Swift bez `EetEnvironment`
+#       alias OvereneProstredi/SestaveniInfo/PovolenaDb (import `as`, typealias) – všude; Swift bez `EetEnvironment`
 #   P5  `isDebugBinary`, `FLAG_DEBUGGABLE`, `jeLadiciSestaveni`, `BuildConfig.DEBUG` jen v adaptérech
 #   P6  žádný přepis vstupu z Xcode (Gradle property kotlin.env…Override) v `**/*.kts`, `**/gradle.properties`,
 #       iosApp, workflow a skriptech `tools/`; žádné `"-g"` ani `debuggable`/`isDebuggable` v `**/*.kts`
@@ -38,6 +40,7 @@ OP=$SH/prostredi/OvereneProstredi.kt
 ST=$SH/prostredi/Start.kt
 SI=$SH/prostredi/SestaveniInfo.kt
 MP=$SH/di/ModulyProstredi.kt
+PD=$SH/di/PokladnaDi.kt
 DG=$SH/DiagnostikaScreen.kt
 VA=shared/src/androidMain/kotlin/cz/ok3nko/pokladna/prostredi/VstupyPojistky.android.kt
 VI=shared/src/iosMain/kotlin/cz/ok3nko/pokladna/prostredi/VstupyPojistky.ios.kt
@@ -59,10 +62,12 @@ S='[[:space:]]*'
 K='([^A-Za-z0-9_]|$)'
 P1_VZOR="(vyhodnot|VstupyPojistky|provedStart)$S\\(|::$S(vyhodnot|VstupyPojistky|provedStart)$K"
 P2_VZOR="SestaveniInfo$S\\(|::${S}SestaveniInfo$K"
-P3_VZOR="[sS]etOf$S(<${S}EetEnvironment$S>)?$S\\($S([A-Za-z0-9_.]*\\.)?EetEnvironment\\.|EetEnvironment\\.(entries|values)|ktorEetOdesilacFactory$S\\(|::${S}ktorEetOdesilacFactory$K|OtevreniParametry$S\\(|::${S}OtevreniParametry$K"
+P3_VZOR="([sS]etOf|[lL]istOf|[aA]rrayOf)$S(<${S}EetEnvironment$S>)?$S\\($S([A-Za-z0-9_.]*\\.)?EetEnvironment\\.|build(Set|List)$S[<({].*EetEnvironment\\.|EetEnvironment\\.(entries|values)|ktorEetOdesilacFactory$S\\(|::${S}ktorEetOdesilacFactory$K|OtevreniParametry$S\\(|::${S}OtevreniParametry$K"
 P3_DIAG='ktorEetOdesilacFactory(setOf(EetEnvironment.PLAYGROUND))'
+P3_DB_VZOR="PovolenaDb$S\\(|::${S}PovolenaDb$K"
+P3_KOIN_VZOR="(startKoin|spustitPokladnaDi)$S[({]|::$S(startKoin|spustitPokladnaDi)$K"
 I="import[[:space:]]+[A-Za-z0-9_.\`]*"
-P4_VZOR="${I}EetEnvironment\`?[[:space:]]+as([[:space:]]|$)|${I}EetEnvironment\`?\\.|${I}ktorEetOdesilacFactory\`?[[:space:]]+as([[:space:]]|$)|${I}(OvereneProstredi|SestaveniInfo)\`?[[:space:]]+as([[:space:]]|$)|typealias[^=]*=$S[A-Za-z0-9_.\`]*(EetEnvironment|OvereneProstredi|SestaveniInfo)$K"
+P4_VZOR="${I}EetEnvironment\`?[[:space:]]+as([[:space:]]|$)|${I}EetEnvironment\`?\\.|${I}ktorEetOdesilacFactory\`?[[:space:]]+as([[:space:]]|$)|${I}(OvereneProstredi|SestaveniInfo|PovolenaDb)\`?[[:space:]]+as([[:space:]]|$)|typealias[^=]*=$S[A-Za-z0-9_.\`]*(EetEnvironment|OvereneProstredi|SestaveniInfo|PovolenaDb)$K"
 P5_VZOR='isDebugBinary|FLAG_DEBUGGABLE|jeLadiciSestaveni|BuildConfig\.DEBUG'
 # P6: přepis vstupu (kotlin.env…Override.*), přepínač -g (v kts v uvozovkách, v properties volně), debuggable
 P6A_VZOR='env[O]verride'
@@ -124,6 +129,9 @@ if [ "${1:-}" != "--samotest" ]; then
     "$OP" "$ST" "$VA" "$VI" "$DA" "$DI"
   mimo P2 "SestaveniInfo mimo modulyGrafu (Start.kt) a soubor třídy" "$P2_VZOR" "$ST" "$SI"
   mimo P3 "množina prostředí, odesílač nebo parametry DB mimo di/ModulyProstredi.kt" "$P3_VZOR" "$MP" "$DG"
+  mimo P3 "PovolenaDb mimo prostredi/OvereneProstredi.kt" "$P3_DB_VZOR" "$OP"
+  mimo P3 "start Koinu (startKoin/spustitPokladnaDi) mimo di/PokladnaDi.kt a prostredi/Start.kt" \
+    "$P3_KOIN_VZOR" "$PD" "$ST"
   # P3 výjimka: DiagnostikaScreen.kt jen s PLAYGROUND (řádek po odečtení povoleného tvaru nesmí nic obsahovat)
   if git ls-files --error-unmatch -- "$DG" >/dev/null 2>&1; then
     set +e
@@ -194,8 +202,11 @@ zaklad() {
   zapis "$OP" 'internal const val ID_PRODUKCE = "cz.ok3nko.pokladna"
 internal const val ID_LADICI = "cz.ok3nko.pokladna.debug"
 internal class VstupyPojistky(val a: Boolean?)
-fun vyhodnot(v: VstupyPojistky) = EetEnvironment.PRODUKCE'
-  zapis "$ST" 'fun provedStart(v: VstupyPojistky) { val s = OvereneProstredi.vyhodnot(v); single { SestaveniInfo(o) } }'
+fun vyhodnot(v: VstupyPojistky) = EetEnvironment.PRODUKCE
+fun db() = setOf(PovolenaDb(EetEnvironment.PRODUKCE, RezimDb.PLNY))'
+  zapis "$ST" 'fun provedStart(v: VstupyPojistky) { val s = OvereneProstredi.vyhodnot(v); single { SestaveniInfo(o) } }
+fun x(spustKoin: (List<Module>) -> Unit = ::spustitPokladnaDi) = spustitPokladnaDi(m)'
+  zapis "$PD" 'internal fun spustitPokladnaDi(moduly: List<Module>) { startKoin { modules(moduly) } }'
   zapis "$SI" 'class SestaveniInfo(overene: OvereneProstredi)'
   zapis "$VA" 'fun vstupyPojistky(k: Context) = VstupyPojistky(jeLadiciSestaveni(k))
 fun jeLadiciSestaveni(k: Context) = (k.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0'
@@ -308,6 +319,32 @@ pripad 1 "P3 diagnostika přes řádky"            "$DG" 'val p = ktorEetOdesila
     setOf(EetEnvironment.PLAYGROUND))'
 pripad 1 "P3 diagnostika OtevreniParametry"     "$DG" 'val p = OtevreniParametry(EetEnvironment.PLAYGROUND, RezimDb.JEN_OVERENI)'
 pripad 1 "P3 diagnostika dvakrát setOf"         "$DG" 'val p = ktorEetOdesilacFactory(setOf(EetEnvironment.PLAYGROUND)) + setOf(EetEnvironment.PLAYGROUND)'
+pripad 1 "P3 listOf"                            "$N" 'val m = listOf(EetEnvironment.PRODUKCE, EetEnvironment.PLAYGROUND)'
+pripad 1 "P3 mutableListOf"                     "$N" 'val m = mutableListOf(EetEnvironment.PRODUKCE)'
+pripad 1 "P3 arrayOf"                           "$N" 'val m = arrayOf(EetEnvironment.PRODUKCE)'
+pripad 1 "P3 arrayOf<EetEnvironment>"           "$N" 'val m = arrayOf<EetEnvironment>(EetEnvironment.PLAYGROUND)'
+pripad 1 "P3 buildSet"                          "$N" 'val m = buildSet { add(EetEnvironment.PRODUKCE) }'
+pripad 1 "P3 buildList s typem"                 "$N" 'val m = buildList<EetEnvironment> { add(EetEnvironment.PLAYGROUND) }'
+pripad 1 "P3 buildSet s kapacitou"              "$N" 'val m = buildSet(2) { add(EetEnvironment.PRODUKCE) }'
+pripad 1 "P3 listOf v diagnostice"              "$DG" 'val m = listOf(EetEnvironment.PLAYGROUND)'
+pripad 0 "P3 listOf bez prostředí povolen"      "$N" 'val m = listOf(RezimDb.PLNY, RezimDb.JEN_OVERENI)'
+pripad 0 "P3 buildList bez prostředí povolen"   "$N" 'val m = buildList { add(1) }'
+pripad 1 "P3 PovolenaDb mimo OvereneProstredi"  "$N" 'val d = PovolenaDb(EetEnvironment.PRODUKCE, RezimDb.PLNY)'
+pripad 1 "P3 PovolenaDb v ModulyProstredi"      "$MP" 'val d = PovolenaDb(p, RezimDb.PLNY)'
+pripad 1 "P3 PovolenaDb s mezerou"              "$ST" 'val d = PovolenaDb (p, RezimDb.PLNY)'
+pripad 1 "P3 ::PovolenaDb"                      "$N" 'val f = ::PovolenaDb'
+pripad 0 "P3 PovolenaDb jako typ povolen"       "$MP" 'fun otevri(d: PovolenaDb) = d.rezim'
+pripad 0 "P3 PovolenaDb v testu povolen"        shared/src/commonTest/kotlin/B.kt 'val d = PovolenaDb(EetEnvironment.PRODUKCE, RezimDb.PLNY)'
+pripad 1 "P3 startKoin { v adaptéru DI"         "$DA" 'fun x() = startKoin { modules(m) }'
+pripad 1 "P3 GlobalContext.startKoin("          androidApp/src/main/kotlin/A.kt 'val k = GlobalContext.startKoin(app)'
+pripad 1 "P3 startKoin v jiném souboru di"      "$SH/di/AppModule.kt" 'fun x() = startKoin{ modules(m) }'
+pripad 1 "P3 spustitPokladnaDi mimo start"      "$N" 'spustitPokladnaDi(moduly)'
+pripad 1 "P3 ::spustitPokladnaDi mimo start"    "$DA" 'val f = ::spustitPokladnaDi'
+pripad 1 "P3 spustitPokladnaDi v iosMain"       shared/src/iosMain/kotlin/A.kt 'fun x() = spustitPokladnaDi (listOf(m))'
+pripad 0 "P3 startKoin v testu povolen"         shared/src/androidHostTest/kotlin/B.kt 'startKoin { modules(module { }) }'
+pripad 0 "P3 stopKoin a název v komentáři"      "$N" '// startKoin běží jen v PokladnaDi.kt; stopKoin()'
+pripad 1 "P4 import PovolenaDb as"              "$N" 'import cz.ok3nko.pokladna.prostredi.PovolenaDb as D'
+pripad 1 "P4 typealias PovolenaDb"              "$N" 'typealias D = PovolenaDb'
 # P4
 pripad 1 "P4 import EetEnvironment as"          "$N" 'import cz.ok3nko.eet.api.EetEnvironment as Prostredi'
 pripad 1 "P4 import EetEnvironment.*"           "$N" 'import cz.ok3nko.eet.api.EetEnvironment.*'
