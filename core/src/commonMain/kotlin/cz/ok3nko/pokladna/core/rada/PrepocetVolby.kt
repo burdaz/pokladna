@@ -21,6 +21,7 @@ import cz.ok3nko.pokladna.core.zarizeni.vyloucena
  * @param rok základ vylučování (rok rozhodnutí a hodin, menší z obou; `null` = vše tvrdě)
  * @param neuplnostOdlozenych neúplnost mimo trezor (odložené DB, limit, hodiny) – trezor se čte znovu
  * @param rokOdl nejvyšší věrohodný rok řad odložených DB (do auditu `rokOdl`, kontrola hodin volby)
+ * @param odlozeneKonce `(rok, Z)` → nejvyšší pořadí čísla v čitelných odložených DB (snímek konců řad, Q8 A)
  */
 internal class TokenVolby(
     val r: RozhodnutiZarizeni?,
@@ -31,6 +32,7 @@ internal class TokenVolby(
     val neuplnostOdlozenych: List<Neuplnost>,
     val rokOdl: Int?,
     val rucne: RucniVylouceni,
+    val odlozeneKonce: Map<Pair<Int, Int>, Long> = emptyMap(),
 ) {
     override fun toString() = "TokenVolby(${r?.duvod}, generace=$generace, rok=$rok, odlozene=${odlozene.size})"
 }

@@ -142,7 +142,8 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
         // kap. 5.4: klon „originál prodává dál“ → rezervace propadne; „ne“ → zůstane; RESTART_RADY → vždy [D]
         val restart = r?.duvod == DuvodRozhodnuti.RESTART_RADY
         val propadla = propadniRezervaci((klon && n.odp.puvodniProdava == true) || restart, restart, ted)
-        // audit PŘED změnou (bezpecak S4)
+        // Q8 A: u NOVA_DB snímek konců starých řad, pak audit PŘED změnou (bezpecak S4; triggery berou poslední záznam)
+        if (r?.duvod == DuvodRozhodnuti.NOVA_DB) snimekKoncu(t, cteni, ted)
         auditNovehoZ(t, cteni, n, stare, !vol.uplne || cteni.casFsNecitelny, novaInst, ted)
         check(konfiguraceQueries.zmenitZarizeni(n.z.toLong(), n.idPokl, ted).value == 1L) { "Pokladna se nezměnila" }
         // až po Z: trigger db_info_instalace_audit váže audit vyřešení na čas změny Z (bz N-2.1)
@@ -273,6 +274,7 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
         val neuplna = !vol.uplne || bezUdaju || cteni.casFsNecitelny
         val udaje = AuditVolby.Udaje(zadana, neuplna, rokOdl = t.rokOdl, konec = null)
         val drive = ";drivePouzivano=" + if (p.onb.drivePouzivano) 1 else 0
+        snimekKoncu(t, cteni, ted) // Q8 A: NOVA_DB i onboarding bez rozhodnutí, před auditem (poslední = audit)
         AuditVolby.zapis(this, AuditVolby.typ(r), zaklad + drive + AuditVolby.spolecne(udaje), ted) // PŘED zápisem
         val u = p.udaje
         konfiguraceQueries.zalozitPokladnu(u.eicPopl, u.idJednotky.toLong(), u.idPokl, p.z.toLong(), u.mezniDobaMs, ted)
@@ -487,6 +489,24 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
             ?.let { (rok, n) -> PrideleniCisla.formatPoradCis(rok, z, n) }
     }
 
+    /**
+     * Q8 A (`26` D6, `03` kap. 1.3): snímek konců starých řad u `NOVA_DB` a onboardingu – pro každé Z poslední číslo
+     * za rok(teď) a rok − 1 ze všech čitelných zdrojů (čitelné odložené DB z volby, stavy řady v trezoru jako dolní
+     * mez), ve sloučení vyhraje vyšší. Neúplné čtení (nečitelná odložená DB, limit, nedostupný trezor) → `;neuplna=1`.
+     * Bez zdrojů nic. Zapisuje se před audit vyřešení (ten musí zůstat posledním záznamem pro triggery Z).
+     */
+    private fun PokladnaDb.snimekKoncu(t: TokenVolby, cteni: CteniVolby, ted: Long) {
+        val rok = KrokZarizeni.rokZ(ted) ?: return
+        val konce = t.odlozeneKonce.toMutableMap()
+        for (s in cteni.stavyProHodiny) konce[s.rok to s.z] = maxOf(s.posledni, konce[s.rok to s.z] ?: 0L)
+        val cisla = konce.filterKeys { (r, _) -> r == rok || r == rok - 1 }
+            .map { (k, n) -> PrideleniCisla.formatPoradCis(k.first, k.second, n) }
+        val neuplna = t.neuplnostOdlozenych.isNotEmpty() || cteni.stavy is Trezor.Nedostupny
+        for (detail in AuditVolby.snimekKoncu(cisla, neuplna)) {
+            AuditVolby.zapis(this, TypUdalosti.ZMENA_POKLADNY, detail, ted)
+        }
+    }
+
     /** U klonu `CIZI_ZNACKA` se `situace` auditu počítá z nové instalace (docs/24 kap. 7.3, 14). */
     private fun situaceAuditu(r: RozhodnutiZarizeni, cteni: CteniVolby, novaInst: String?): String {
         val znacka = cteni.znacka
@@ -566,6 +586,21 @@ internal object AuditVolby {
         u.rokOdl?.let { append(";rokOdl=").append(it) }
         u.konec?.let { append(";konec=").append(it) }
     }
+
+    /**
+     * Q8 A: detaily snímku konců řad `konce;rady=<RRZNNNNNNN>,…[;neuplna=1]` (typ `ZMENA_POKLADNY`): jen ověřená čísla,
+     * seřazená, nejvýš [KONCU_V_ZAZNAMU] na záznam (ASCII ≤ 200), jinak víc záznamů. Klíč `rady=` ani prefix `konce;`
+     * nečte `auditVolbyOd`, `Obsluha.zAuditu`, detekce klonu ani triggery Z (`;z=`, `z=->`, `situace=`).
+     */
+    fun snimekKoncu(cisla: List<String>, neuplna: Boolean): List<String> {
+        val overena = cisla.filter { RucniVylouceni.platneCislo(it) }.distinct().sorted()
+        val priznak = if (neuplna) ";neuplna=1" else ""
+        if (overena.isEmpty()) return if (neuplna) listOf("konce;rady=$priznak") else emptyList()
+        return overena.chunked(KONCU_V_ZAZNAMU).map { "konce;rady=" + it.joinToString(",") + priznak }
+    }
+
+    /** 11 + 16 × 11 − 1 + 10 = 196 znaků. */
+    const val KONCU_V_ZAZNAMU = 16
 
     fun zapis(db: PokladnaDb, typ: TypUdalosti, detail: String, ted: Long) {
         check(detail.length <= MAX_DELKA && detail.all { it in ASCII }) { "Detail auditu volby" }

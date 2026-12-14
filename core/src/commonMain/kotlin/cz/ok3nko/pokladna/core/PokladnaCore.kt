@@ -188,6 +188,7 @@ class PokladnaCore internal constructor(
         }
         val hodinySeZmenily = r != null && r.rok != rokTed
         val nalezy = mutableListOf<NalezZ>()
+        val konceOdl = mutableMapOf<Pair<Int, Int>, Long>()
         val rokyOdl = mutableListOf<Int>()
         val neuplnost = mutableListOf<Neuplnost>()
         val zdroj = ZdrojDetekceDb(db, brana)
@@ -211,6 +212,7 @@ class PokladnaCore internal constructor(
             when (val c = cteni.precti(n, prostredi, minOf(rozpocetSouboruMs, zbyva))) {
                 is CteniZ.Precteno -> {
                     nalezy += c.nalezy(rok)
+                    for ((k, n) in c.konce) konceOdl[k] = maxOf(n, konceOdl[k] ?: 0L)
                     if (!c.neverohodne) rokyOdl += c.rady.map { it.first }
                     if (c.neverohodne) {
                         neuplnost += Neuplnost.OdlozenaNecitelna(n.nazev, DuvodNecitelnosti.NEVEROHODNA_DATA)
@@ -225,7 +227,7 @@ class PokladnaCore internal constructor(
         rokyOdlozenych = rokOdl
         val zAuditu = brana.hlidej { db.udalostQueries.auditVolbyOd(0).executeAsList() }
             .mapNotNull { a -> a.detail?.let { a.cas to it } }
-        val t = TokenVolby(r, generace, rokTed, rok, nalezy.toList(), neuplnost.toList(), rokOdl, rucne)
+        val t = TokenVolby(r, generace, rokTed, rok, nalezy.toList(), neuplnost.toList(), rokOdl, rucne, konceOdl)
         val obsluha = Obsluha.z(rucne) + Obsluha.zAuditu(zAuditu)
         val v0 = PrepocetVolby.volba(t, vlastni, stavy, obsluha, false)
         // docs/25 kap. 6.1 (a)–(c): NOVA_DB s prázdnou evidencí a úplnou volbou smí nabídnout stávající Z

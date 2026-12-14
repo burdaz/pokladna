@@ -34,12 +34,15 @@ internal sealed interface CteniZ {
      * @param rady věrohodné `(rok, Z)` z `ciselna_rada`, `cislo_dokladu` a `trzba.porad_cis`
      * @param radyNeverohodne některé řady mimo rozsah nebo dosažený `LIMIT` (řady nejde plně přečíst)
      * @param neverohodne jakákoli nevěrohodná data → navíc `OdlozenaNecitelna(NEVEROHODNA_DATA)`
+     * @param konce `(rok, Z)` → nejvyšší věrohodné pořadí čísla v `cislo_dokladu` (konce starých řad pro audit,
+     *   rozhodnutí autora 14. 12. 2026 Q8 A, `26` D6)
      */
     class Precteno(
         val zPokladna: Set<Int>,
         val rady: Set<Pair<Int, Int>>,
         val radyNeverohodne: Boolean,
         val neverohodne: Boolean,
+        val konce: Map<Pair<Int, Int>, Long> = emptyMap(),
     ) : CteniZ {
         /** Nálezy pro aktuální rok [rok] (`null` = nevěrohodné hodiny). */
         fun nalezy(rok: Int?): List<NalezZ> {
@@ -163,7 +166,34 @@ internal class CteniZarizeni(
                 null
             }
         }
-        return CteniZ.Precteno(zPokladna, rady, radyNeverohodne, neverohodne || radyNeverohodne)
+        val konce = konceRad(c).also { if (it == null) radyNeverohodne = true }
+        return CteniZ.Precteno(zPokladna, rady, radyNeverohodne, neverohodne || radyNeverohodne, konce.orEmpty())
+    }
+
+    /**
+     * Q8 A: nejvyšší pořadí čísla pro `(rok, Z)` z `cislo_dokladu`; jen věrohodné hodnoty (rok 2026–2099, Z 1–9,
+     * pořadí 1–9 999 999). `null` = některý řádek nevěrohodný nebo dosažený `LIMIT` (věrohodné se pak nepoužijí).
+     */
+    @Suppress("ReturnCount") // limit / nevěrohodný řádek / výsledek
+    private fun konceRad(c: CteciSpojeni): Map<Pair<Int, Int>, Long>? {
+        val radky = c.dotaz(
+            "SELECT CASE WHEN typeof(rok) = 'integer' THEN rok END, " +
+                "CASE WHEN typeof(zarizeni) = 'integer' THEN zarizeni END, " +
+                "max(CASE WHEN typeof(poradi) = 'integer' THEN poradi END) FROM cislo_dokladu " +
+                "GROUP BY 1, 2 LIMIT 200",
+        )
+        if (radky.size >= LIMIT_RAD) return null
+        val konce = mutableMapOf<Pair<Int, Int>, Long>()
+        for (r in radky) {
+            val rok = r.getOrNull(0)?.toIntOrNull()
+            val z = r.getOrNull(1)?.toIntOrNull()
+            val n = r.getOrNull(2)?.toLongOrNull()
+            val ok = r.size == 3 && rok != null && z != null && n != null && rok in ROKY && z in 1..9 &&
+                n in 1..MAX_PORADI
+            if (!ok) return null
+            konce[checkNotNull(rok) to checkNotNull(z)] = checkNotNull(n)
+        }
+        return konce
     }
 
     /**
@@ -188,6 +218,8 @@ internal class CteniZarizeni(
         const val MAX_VELIKOST = 512L * 1024 * 1024
         const val LIMIT_SCHEMATU = 64
         const val LIMIT_RAD = 200
+        private val ROKY = 2026..2099
+        private const val MAX_PORADI = 9_999_999L
 
         /** [D] docs/24 kap. 5.1: nejvýš 8 souborů, 2 s na soubor, 5 s celkem. */
         const val MAX_ODLOZENYCH = 8

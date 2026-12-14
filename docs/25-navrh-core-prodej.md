@@ -1,6 +1,6 @@
 # 25 – Návrh: prodej, číselná řada a volba Z (PR 5 `feat/core-prodej`)
 
-**Stav: v3 – SCHVÁLENO autorem 14. 12. 2026 (P1–P8 = A, kap. 0.7). Implementace: PR 5a (odchylky kap. 0.8), PR 5b (odchylky kap. 0.9; Q1–Q6 = A).**
+**Stav: v3 – SCHVÁLENO autorem 14. 12. 2026 (P1–P8 = A, kap. 0.7). Implementace: PR 5a (odchylky kap. 0.8), PR 5b (odchylky kap. 0.9; Q1–Q8 = A).**
 
 - v1 = architekt.
 - v2 = 1. kolo review (`oponent`, `bezpecak`, `kontrolor-eet`).
@@ -181,6 +181,7 @@ Autor odpověděl na P1–P8 (kap. 14) přes řídicí session a návrh **schvá
 | Q5 (14. 12. 2026, review 5b) | vazba má nový typ auditu `QR_PO_RESTARTU` (výčet, CHECK); `OPRAVA_PLATBY` zůstává volný (kap. 0.9) |
 | Q6 (14. 12. 2026, review 5b) | ruční vyloučení Z (`drivePouzitaZ`) vázané na rok auditu jako `posledniCislo`: tvrdě pro rok ≥ aktuální − 1, starší se ignoruje (kap. 0.9) |
 | Q7 (14. 12. 2026, ověření 5b) | Zaplaceno při trvajícím `RESTART_RADY` (zjištěném při otevření nebo jiným prodejem) zapíše záznam stisku bez `predProdejem` (po kontrole hodin) a vrátí `RestartRady`; dál stejná cesta jako Q3. Přijaté riziko dvojí evidence u staré kopie DB (kap. 0.9, 13, 17) |
+| Q8 (14. 12. 2026, ověření 5b) | u `NOVA_DB` a onboardingu snímek konců starých řad (`konce;rady=…`) ze všech čitelných zdrojů (odložené DB, trezor jako dolní mez) za rok a rok − 1, před auditem vyřešení; neúplné čtení s příznakem (kap. 0.9, 8) |
 
 **Upřesnění k P8:** R17/D1 (`16` kap. 12) **není schválená**. Varianta (a) „stejné `porad_cis` s opravenými Daty“ je jen doporučená a autor o ní rozhodne před zmrazením schématu v1. P8 A ji nepředjímá, jen jí nebrání.
 
@@ -278,6 +279,13 @@ Chování podle v3 a kap. 0.8. Kód: `rada/VolbaZ.kt` (jediné místo `zmenitZar
 **`IdPoklMusiBytNove` jen u klonu** (nález testera): kontrola platí jen pro klon podle kap. 6.4 a `OdpovediVolby.puvodniProdava` se mimo klon nepoužije (shodně s KDoc).
 
 **Q3 – rok a varování (review 5b, oponent N1):** `dat_trzby` zaevidované QR je čas stisku, číslo ale vzniká až při zaevidování – rok `dat_trzby` se může lišit od RR nového čísla (stisk 31. 12., zaevidování 1. 1.; přípustné jako u QR přes přelom roku, kap. 3.6). Varování z kontroly hodin (`PredMinimalnimDatem`, odlehlý rok) se počítají z `ted` (`predProdejem`), ne z `dat_trzby`.
+
+**Q8 A – konce starých řad v auditu** (rozhodnutí autora 14. 12. 2026; `26` D6, `03` kap. 1.3):
+
+- U `NOVA_DB` (`zalozPokladnu` i `zvolZ`) a onboardingu bez rozhodnutí se ve stejné transakci, **před auditem vyřešení** (triggery Z berou poslední záznam se stejným `ted`), zapíše `ZMENA_POKLADNY("konce;rady=<RRZNNNNNNN>,…[;neuplna=1]")`.
+- Zdroje: čitelné odložené DB z volby (`CteniZarizeni` nově čte `max(poradi)` z `cislo_dokladu` pro `(rok, Z)`, token `odlozeneKonce`; jen věrohodné hodnoty, jinak řady nevěrohodné → neúplnost) a stavy řady v trezoru z čerstvého čtení (dolní mez). Pro každé Z poslední číslo za rok(teď) a rok − 1; ve sloučení vyhraje vyšší.
+- Neúplné čtení (nečitelná/nevěrohodná odložená DB, limit, nevěrohodné hodiny, nedostupný trezor) → `;neuplna=1`; zapíše se jen přečtené, i prázdné `rady=` [D]. Bez zdrojů a při úplném čtení záznam nevzniká.
+- Tvar: jen ověřená čísla (`RucniVylouceni.platneCislo`), seřazená, nejvýš 16 na záznam (≤ 196 znaků ASCII), víc → víc záznamů (max. 18 čísel = 2 záznamy). Prefix `konce;` ani klíč `rady=` nečte `auditVolbyOd`, `Obsluha.zAuditu`, detekce klonu ani triggery Z (`;z=`, `z=->`, `situace=`). Zápis přes `AuditVolby` (Z17). Zdroj `;konec=` podle situace – kap. 8.
 
 **Q7 A – Zaplaceno při trvajícím `RESTART_RADY`** (rozhodnutí autora 14. 12. 2026):
 
@@ -1177,6 +1185,22 @@ suspend fun zvolZ(volba, z, idPokl, odp): ZmenaZVysledek = try {
 | `TREZOR_NEDOSTUPNY` | `op=STAVY;kod=<k>` / `op=ZAPIS_RADY;kod=<k>` | načtení / zápis stavu řady | 24 h |
 
 Běžný prodej a storno audit nepíší. Detail změny Z vždy obsahuje `;z=<a>-><b>` (trigger `pokladna_z_audit`).
+
+**Doplnění 5b (kap. 0.9):**
+
+| Typ | Detail | Kdy |
+|---|---|---|
+| `QR_PO_RESTARTU` | `zaplaceno;porad=<P>` / `porad=<nové>;puvodni=<P>` / `odmitnuto;puvodni=<P>` | stisk Zaplaceno s `RestartRady` (Q3, Q7), zaevidování (Q1), odmítnutí (Q4); trigger `qr_po_restartu` |
+| `CISLO_PROPADLO` | `porad=<p>;duvod=NEDOKONCENO;restart=1` | propadnutí při volbě Z po `RESTART_RADY` (hned před auditem vyřešení) |
+| `ZMENA_POKLADNY` | `konce;rady=<RRZNNNNNNN>,…[;neuplna=1]` (nejvýš 16 čísel na záznam, jinak víc záznamů) | Q8: snímek konců starých řad u `NOVA_DB` a onboardingu, před auditem vyřešení |
+| `KLON_INSTALACE` | `spotrebovano;instalace` | trigger `db_info_instalace_spotreba` po změně instalace (Q2) |
+
+Zdroj `;konec=` v auditu nového Z podle situace (Q8 A, `26` D6):
+
+- **nastavení (`ZMENA_POKLADNY zmena;…`):** vlastní DB – poslední číslo starého Z;
+- **`RESTART_RADY`:** max(vlastní DB, `vTrezoru` z rozdílů rozhodnutí);
+- **klon (`KLON_INSTALACE`):** konec řady **na tomto zařízení** (vlastní DB), ne konec Z – originál mohl prodávat dál;
+- **`NOVA_DB` a onboarding:** `;konec=` se nepíše (vlastní evidence je prázdná); místo něj nový snímek `konce;rady=…` ze všech čitelných zdrojů.
 
 ---
 
