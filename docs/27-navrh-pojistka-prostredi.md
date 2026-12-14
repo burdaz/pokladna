@@ -1,6 +1,6 @@
 # 27 – Návrh: runtime pojistka prostředí (fail-closed)
 
-**Verze 2, 14. 12. 2026 – SCHVÁLENO autorem 14. 12. 2026** (v1 architekt; v2 po review `oponent`, `bezpecak`, `kontrolor-eet`, 2. a poslední kolo; P1–P5 = varianta A, kap. 6). Zadání: rozhodnutí autora 13. 12. 2026 z PR #23, `12` fáze 2 „Oddělení prostředí“.
+**Verze 2, 14. 12. 2026 – SCHVÁLENO autorem 14. 12. 2026; implementováno (větev `feat/pojistka-prostredi`)** (v1 architekt; v2 po review `oponent`, `bezpecak`, `kontrolor-eet`, 2. a poslední kolo; P1–P5 = varianta A, kap. 6). Zadání: rozhodnutí autora 13. 12. 2026 z PR #23, `12` fáze 2 „Oddělení prostředí“.
 
 **Vazby:** `13` bod 3, `16` kap. 7 (R1, R22, vrstvy ochrany), `22` (`NesouladProstredi`, `NesouladRezimu`), `20` kap. 3.5 (Koin `EetOdesilacFactory`, B-2), `21` kap. 6 (bundle ID, `check-bundle-id.sh`), `11` (logování), `17` kap. 6.
 
@@ -260,26 +260,32 @@ Invariant: `Povoleno` ⇔ ř. 1 nebo 2.
 
 ### 4.3 CI `tools/ci/kontrola-prostredi.sh` (+ `--samotest`, job `jvm-android`)
 
-Shell podle `kontrola-sql.sh`: `set -euo pipefail`, `git ls-files -z`, bez `eval`, prázdný seznam souborů nebo nečitelné konstanty → **exit 2**. Rozsah: `shared/src/*Main/**/*.kt`, `androidApp/src/**/*.kt` (včetně budoucích `src/debug`, `src/release`), `iosApp/**/*.swift`. Testové zdroje jsou vyňaté. Povolené soubory se zapisují **přesnou celou cestou**.
+Shell podle `kontrola-sql.sh`: `set -euo pipefail`, `git grep`, bez `eval`, prázdný rozsah nebo nečitelné konstanty → **exit 2**. Rozsah P1–P5: celé `shared/src/**/*.kt`, `androidApp/src/**/*.kt` (i `src/debug`, `src/release`), `iosApp/**/*.swift`; testové zdroje (`src/*Test`, `src/test`) vyňaté. Povolené soubory se zapisují **přesnou celou cestou**. Komentáře se nevynechávají (zákaz platí i pro ně).
 
-1. **Vznik prostředí:** `vyhodnot(`, `VstupyPojistky(`, `provedStart(` jen v `prostredi/OvereneProstredi.kt`, `prostredi/Start.kt`, v adaptérech `prostredi/VstupyPojistky.{android,ios}.kt` a v `di/PokladnaDi.{android,ios}.kt`.
-2. `SestaveniInfo(` jen v `prostredi/Start.kt` (`modulyGrafu`) a v souboru třídy.
-3. `setOf(EetEnvironment.`, `ktorEetOdesilacFactory(`, `OtevreniParametry(` jen v `di/ModulyProstredi.kt` (PR 5–6). Výjimka je `DiagnostikaScreen.kt`, a to jen s `PLAYGROUND`.
-4. Aliasy a hvězdičky: `import …EetEnvironment as`, `import …EetEnvironment.*`, `import …EetEnvironment.<člen>`, `import …ktorEetOdesilacFactory as` a alias `OvereneProstredi`/`SestaveniInfo` → chyba všude. Swift nesmí obsahovat `EetEnvironment` vůbec.
-5. `isDebugBinary`, `FLAG_DEBUGGABLE`, `jeLadiciSestaveni` jen v adaptérech.
-6. Build soubory (`**/*.kts`, `**/gradle.properties`): žádné `kotlin.envOverride`, žádné `"-g"`, žádné `isDebuggable`/`android:debuggable`.
-7. Konstanty `ID_PRODUKCE`/`ID_LADICI` = `applicationId` + `applicationIdSuffix` v `androidApp/build.gradle.kts` = `release_id` (a `.debug`) v `check-bundle-id.sh`. Ten už ověřuje vyhodnocené iOS ID.
+1. **P1 vznik prostředí:** `vyhodnot(`, `VstupyPojistky(`, `provedStart(` (i odkaz `::`) jen v `prostredi/OvereneProstredi.kt`, `prostredi/Start.kt`, v adaptérech `prostredi/VstupyPojistky.{android,ios}.kt` a v `di/PokladnaDi.{android,ios}.kt`.
+2. **P2:** `SestaveniInfo(` (i `::`) jen v `prostredi/Start.kt` (`modulyGrafu`) a v souboru třídy.
+3. **P3 množiny, odesílač, DB, Koin:**
+   - `setOf/listOf/arrayOf(EetEnvironment.` (i `mutable…`, `hashSetOf` …), `buildSet`/`buildList` s `EetEnvironment.` na témže řádku, `EetEnvironment.entries/values`, `ktorEetOdesilacFactory(`, `OtevreniParametry(` jen v `di/ModulyProstredi.kt` (PR 5–6); výjimka `DiagnostikaScreen.kt`, a to jen přesně `ktorEetOdesilacFactory(setOf(EetEnvironment.PLAYGROUND))` a bez `PRODUKCE`;
+   - `PovolenaDb(` jen v `prostredi/OvereneProstredi.kt` (R22: povolení DB vytvoří jedině pojistka);
+   - `startKoin(`/`startKoin {` a `spustitPokladnaDi(` (i `::`) jen v `di/PokladnaDi.kt` a `prostredi/Start.kt`.
+4. **P4 aliasy a hvězdičky:** `import …EetEnvironment as`, `…EetEnvironment.*`, `…EetEnvironment.<člen>`, `import …ktorEetOdesilacFactory as`, alias `OvereneProstredi`/`SestaveniInfo`/`PovolenaDb` (import `as`, `typealias`) → chyba všude. Swift nesmí obsahovat `EetEnvironment` vůbec.
+5. **P5:** `isDebugBinary`, `FLAG_DEBUGGABLE`, `jeLadiciSestaveni`, `BuildConfig.DEBUG` jen v adaptérech `VstupyPojistky.{android,ios}.kt`.
+6. **P6 build a přepis vstupu:**
+   - `envOverride` (Gradle property `kotlin.env…Override`) nikde v `**/*.kts`, `**/gradle.properties`, `iosApp/**`, `.github/workflows/**` a `tools/**/*.sh` (mimo samotný skript);
+   - v `**/*.kts` a manifestech žádné `"-g"` ani `debuggable`/`isDebuggable`; v `**/gradle.properties` navíc ani volné `-g`.
+7. **P7 shoda ID:** `ID_PRODUKCE`/`ID_LADICI` (`OvereneProstredi.kt`) = `applicationId` + `applicationIdSuffix` v `androidApp/build.gradle.kts` = `release_id` (a `.debug`) v `check-bundle-id.sh`. Ten už ověřuje vyhodnocené iOS ID.
 
-Literály `EetEnvironment.PRODUKCE`/`PLAYGROUND` v porovnáních (UI, B-2, pruh TEST) jsou legitimní a nehlídají se.
+Literály `EetEnvironment.PRODUKCE`/`PLAYGROUND` v porovnáních (UI, B-2, pruh TEST) jsou legitimní a nehlídají se. `--samotest` ověří pravidla na dočasném git repu.
 
 ### 4.4 Kontrola artefaktu
 
-- **Android** (CI už sestavuje debug i release APK, `ci.yml`): nový `tools/release/check-apk-prostredi.sh` volá `aapt2 dump badging`.
+- **Android** (CI už sestavuje debug i release APK, `ci.yml`): `tools/release/check-apk-prostredi.sh` volá `aapt2 dump badging` (`--samotest` nad falešným aapt2).
   - release: `package: name='cz.ok3nko.pokladna'`, **bez** `application-debuggable`;
   - debug: `name='cz.ok3nko.pokladna.debug'` a `application-debuggable`;
   - stejnou kontrolu spustit na podepsaném artefaktu před nahráním (`21` checklist; u AAB `bundletool dump manifest`, ověří koder).
 - **iOS:** release testovací binárka pro simulátor (`binaries.test(…, RELEASE)` + spouštěcí úloha) s testem `Platform.isDebugBinary == false`. Koder ověří režii. Pokud není malá, zůstane **otevřenou položkou** a nahradí ji ruční ověření TestFlight buildu (kap. 4.5). Omezení: test ověří volby testovací binárky, ne `freeCompilerArgs` frameworku. Ty hlídá pravidlo 6.
-- CI čte cesty APK z `output-metadata.json` (`--release-metadata`/`--debug-metadata`), ne z napevno zadaného názvu; prázdný nebo neplatný seznam výstupů = exit 2.
+- CI čte cesty APK z `output-metadata.json` (přepínače `--release-metadata <soubor>` a `--debug-metadata <soubor>`, lze oba), ne z napevno zadaného názvu; APK = `elements[].outputFile` ve stejném adresáři. Prázdný nebo neplatný seznam výstupů, chybějící APK nebo jiná varianta než očekávaná = exit 2.
+- **Zjištění z implementace (iOS):** testovací binárka (debug) má `isDebugBinary=true` a `bundleIdentifier=null` (v testovacím `.kexe` není ID aplikace) → vyhodnocení **P3** (`Zablokovano`). Release testovací binárka hlásí `isDebugBinary=false`, s `-g` `true`.
 
 **OTEVŘENÉ POLOŽKY** (stav po implementaci):
 

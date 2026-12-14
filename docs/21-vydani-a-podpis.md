@@ -142,6 +142,7 @@ shasum -a 256 pokladna-X.Y.Z.apk
 - Před Archive spustit `tools/release/check-bundle-id.sh`; po Archive ověřit ID archivu: `/usr/libexec/PlistBuddy -c "Print :ApplicationProperties:CFBundleIdentifier" <archiv>.xcarchive/Info.plist` = `cz.ok3nko.pokladna`.
 - Budoucí entitlements (Keychain Sharing, App Groups) **nikdy s napevno zapsaným ID**: jen z `$(PRODUCT_BUNDLE_IDENTIFIER)` (nebo oddělené podle konfigurace) a `kSecAttrAccessGroup` v kódu nenastavovat napevno – jinak by se Debug znovu propojil s produkčním Keychain a daty.
 - Product → Archive → Distribute App → TestFlight / App Store Connect; „Manage Version and Build Number“ vypnout (kap. 1). Verze bere z `version.properties`.
+- **Pojistka prostředí (`27`, P5 A):** Release spuštěný z Xcode (Run se schématem Release) jde ladit (`get-task-allow`) nad **produkčním kontejnerem**; pojistka ho nepozná jako ladicí (typ binárky Kotlin = release, ID produkční). Přijaté riziko, **posoudit před pilotem**. TestFlight/App Store build ověřit ručně: otevře **Domů**, ne chybovou obrazovku pojistky.
 - Pouze ruční postup na Macu autora; v CI nic (žádné Apple secrets).
 
 ## 7 CI
@@ -167,10 +168,11 @@ Pravidla pro C (bezpečnostní nálezy; dodržet při zavedení):
 4. **Během release buildu neběží žádná session Claude Code** (ani agenti v pozadí).
 5. V terminálu autora: `tools/release/build-release.sh`; potvrdit dialogy Keychain (bez „Always Allow“).
 6. Zkontrolovat výstup skriptu: otisk shodný, SHA-256 souborů zapsat.
-7. Google Play: nahrát `build/release/pokladna-X.Y.Z.aab` (interní test → produkce).
-8. GitHub Release: `build/release/pokladna-X.Y.Z.apk` + SHA-256 + otisk certifikátu.
-9. iOS: Archive → TestFlight (nový PATCH pro každý upload).
-10. Po vydání: smazat případné dočasné soubory (`pepk*.zip`), ověřit `git status` (nic z `~/.pokladna-signing`).
+7. **Pojistka prostředí (`27` kap. 4.4):** nad podepsaným APK `tools/release/check-apk-prostredi.sh build/release/pokladna-X.Y.Z.apk` (release: `cz.ok3nko.pokladna`, bez `application-debuggable`). Volání v `build-release.sh` doplní autor (agent skript nečte). **Otevřené:** AAB ověřit `bundletool dump manifest` (skript umí jen APK).
+8. Google Play: nahrát `build/release/pokladna-X.Y.Z.aab` (interní test → **staged rollout**, ne rovnou 100 %).
+9. GitHub Release: `build/release/pokladna-X.Y.Z.apk` + SHA-256 + otisk certifikátu.
+10. iOS: Archive → TestFlight (nový PATCH pro každý upload); **ručně ověřit TestFlight build: otevře Domů, ne chybovou obrazovku pojistky**; App Store **phased release**. Postupné vydávání je mitigace falešné blokace pojistkou (blokace = žádná evidence, `17` kap. 6).
+11. Po vydání: smazat případné dočasné soubory (`pepk*.zip`), ověřit `git status` (nic z `~/.pokladna-signing`).
 
 ### Ztráta nebo kompromitace klíče
 
