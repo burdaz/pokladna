@@ -384,6 +384,7 @@ znamaChyba 1 "Z15c šablona s literálem \${\"…\"}" "$(vzorekCesta $K/prodej/A
 znamaChyba 1 "Z15c .plus()" "$(vzorekCesta $K/prodej/A.kt 'val s = "UPDATE ".plus("ciselna_rada SET posledni = 0")')"
 znamaChyba 1 "Z15c buildString/append" "$(vzorekCesta $K/prodej/A.kt 'val s = buildString { append("UPDATE "); append("ciselna_rada") }')"
 znamaChyba 1 "Z15c tabulka v proměnné" "$(vzorekCesta $K/prodej/A.kt 'val s = "UPDATE " + tabulka + " SET posledni = 0"')"
+znamaChyba 1 "Z14c poCommitu přes with(core.stavRady)" "$(vzorekCesta $K/zarizeni/A.kt 'with(core.stavRady) { poCommitu(s) }')"
 ocekavej 1 "Z15c BEGIN; s dalším příkazem" "$(vzorekCesta $K/prodej/A.kt 'val s = "BEGIN; UPDATE x SET a = 1"')"
 # falešná hlášení (správně nemá hlásit = 0)
 znamaChyba 0 "Z15c český log „Update pokladna …“" "$(vzorekCesta $K/prodej/A.kt 'log.w { "Update pokladna selhal" }')"
