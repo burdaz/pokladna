@@ -6,6 +6,7 @@ import cz.ok3nko.pokladna.core.log.Logovani
 import cz.ok3nko.pokladna.di.pokladnaModuly
 import cz.ok3nko.pokladna.di.spustitPokladnaDi
 import cz.ok3nko.pokladna.ui.prostredi.ChybaProstrediViewModel
+import kotlinx.coroutines.CancellationException
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
@@ -21,7 +22,7 @@ private val POVOLENE_ID = Regex("[A-Za-z0-9._-]{1,100}")
  *
  * - Povoleno: výjimka [initLogu] propadne (programová chyba; Koin ještě neběží → nic nevzniklo).
  * - Zablokovano: logování na úrovni release (P1 A) a jeden řádek Warn; výjimka [initLogu] se spolkne
- *   a globální Kermit se ztlumí. Graf obsahuje jen stav a chybovou obrazovku – nikdy DB, trezor, odesílač.
+ *   (i `Error`; kromě `CancellationException`) a globální Kermit se ztlumí. Graf obsahuje jen stav a chybovou obrazovku – nikdy DB, trezor, odesílač.
  */
 internal fun provedStart(
     vstupy: VstupyPojistky,
@@ -49,10 +50,13 @@ private fun logovaniPriBlokaci(
     initLogu: (ladiciBuild: Boolean, typBinarky: String) -> Logovani,
 ): Logovani? = try {
     initLogu(false, stav.typBinarky)
+} catch (e: CancellationException) {
+    throw e
 } catch (
-    // Záměrně obecně a bez logu: při blokaci nesmí selhání logování shodit chybovou obrazovku (fail-closed);
-    // není kam logovat, proto se globální Kermit ztlumí (nic do Logcatu/OSLogu).
-    @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+    // Záměrně Throwable a bez logu: při blokaci nesmí selhání logování – ani Error (např. chybějící nativní
+    // knihovna, nedostatek paměti) – shodit chybovou obrazovku (fail-closed); zrušení korutiny se nespolkne
+    // (větev výše). Není kam logovat, proto se globální Kermit ztlumí (nic do Logcatu/OSLogu).
+    @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Throwable,
 ) {
     Logger.setLogWriters(emptyList())
     Logger.setMinSeverity(Severity.Assert)

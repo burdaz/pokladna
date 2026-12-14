@@ -7,6 +7,7 @@ import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.log.Logovani
 import cz.ok3nko.pokladna.ui.domu.DomuViewModel
 import cz.ok3nko.pokladna.ui.prostredi.ChybaProstrediViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -167,6 +168,38 @@ class ProvedStartTest {
         val vm = assertNotNull(koin.getOrNull<ChybaProstrediViewModel>())
         assertEquals(false, vm.uiState.value.sdileniDostupne)
         assertEquals("P6", vm.uiState.value.kod)
+    }
+
+    @Test
+    fun errorLogovaniPriBlokaciSeSpolkneAKermitSeZtlumi() {
+        Logger.setLogWriters(ZachytLogu(udalosti))
+        Logger.setMinSeverity(Severity.Verbose)
+        val (stav, app) = spust(VstupyPojistky(true, ID_PRODUKCE), initLogu = { _, _ -> throw NotImplementedError() })
+        assertEquals(DuvodBlokace.LADICI_BINARKA_PRODUKCNI_ID, assertIs<StavStartu.Zablokovano>(stav).duvod)
+        assertTrue(Logger.config.logWriterList.isEmpty())
+        assertEquals(Severity.Assert, Logger.config.minSeverity)
+        assertEquals(listOf("platformniModul:Zablokovano:false", "koin"), udalosti)
+        val koin = assertNotNull(app).koin
+        assertNull(koin.getOrNull<Logovani>())
+        assertNull(koin.getOrNull<OvereneProstredi>())
+        assertNull(koin.getOrNull<DomuViewModel>())
+        assertEquals("P5", assertNotNull(koin.getOrNull<ChybaProstrediViewModel>()).uiState.value.kod)
+    }
+
+    @Test
+    fun zruseniPriBlokaciPropadneAKoinNebezi() {
+        assertFailsWith<CancellationException> {
+            spust(VstupyPojistky(true, ID_PRODUKCE), initLogu = { _, _ -> throw CancellationException("zrušeno") })
+        }
+        assertTrue("koin" !in udalosti)
+    }
+
+    @Test
+    fun errorLogovaniVPovolenoPropadne() {
+        assertFailsWith<NotImplementedError> {
+            spust(VstupyPojistky(true, ID_LADICI), initLogu = { _, _ -> throw NotImplementedError() })
+        }
+        assertTrue("koin" !in udalosti)
     }
 
     @Test
