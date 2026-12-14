@@ -47,6 +47,8 @@ class OverZarizeniProdejTest {
         val pred = evidence(c)
         val blok = ProdejVysledek.ZarizeniNeovereno(DuvodBlokaceProdeje.ROZHODNUTI_ZARIZENI)
         assertEquals(List(4) { blok }, vsechnyCesty(c))
+        // pořadí (oponent N4): zařízení se ověřuje před kontrolou storna – neexistující původní tržba nic nezmění
+        assertEquals(blok, c.prodej.storno(TrzbaId(999), h(100), ZpusobVraceni.HOTOVE))
         assertEquals(pred, evidence(c), "evidence beze změny")
         // Zrušit projde i při rozhodnutí (nic neeviduje)
         c.prodej.zrusQr("2710000002").ok()
@@ -58,6 +60,10 @@ class OverZarizeniProdejTest {
         val o = Otevirac(adresar)
         o.trezor.zapisUspeje = false
         val c = o.prod()
+        assertEquals(
+            List(4) { ProdejVysledek.ZarizeniNeovereno(DuvodBlokaceProdeje.ZNACKA_NEZAPSANA) },
+            vsechnyCesty(c),
+        )
         assertEquals(
             ProdejVysledek.ZarizeniNeovereno(DuvodBlokaceProdeje.ZNACKA_NEZAPSANA),
             c.prodej.prodejHotove(listOf(pol()), h(4_500)),
@@ -81,7 +87,10 @@ class OverZarizeniProdejTest {
         val o = Otevirac(adresar)
         val c = o.prod()
         val r = c.rozhodnutiZarizeni.value!!
-        if (!r.puvodniTelefonPovolen) return@sCore
+        // iOS volbu „původní telefon“ záměrně nenabízí ([K1 A]); jinde musí být povolena (oponent N4)
+        val ios = platforma.uloziste(adresar).jeIos
+        assertEquals(!ios, r.puvodniTelefonPovolen)
+        if (ios) return@sCore
         val pred = (1..10).map { async(Dispatchers.Default) { c.prodej.prodejHotove(listOf(pol()), h(4_500)) } }
         c.potvrdPuvodniTelefon(r)
         val vysledky = realne { pred.awaitAll() }

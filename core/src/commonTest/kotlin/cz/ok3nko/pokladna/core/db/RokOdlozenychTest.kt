@@ -42,7 +42,7 @@ class RokOdlozenychTest {
         assertEquals(DuvodRozhodnuti.ZNACKA_CHYBI, r.duvod)
         assertIs<cz.ok3nko.pokladna.core.VolbaZVysledek.Volba>(c.nactiVolbuZ(r))
         assertNull(c.rokyOdlozenych, "nevěrohodná DB ani rok 2099 rok odložených neurčují")
-        prodejPoPotvrzeni(c, r)
+        prodejPoPotvrzeni(c, r, platforma.uloziste(adresar).jeIos)
     }
 
     @Test
@@ -53,8 +53,13 @@ class RokOdlozenychTest {
     }
 
     /** Jen Android/JVM (iOS volbu „původní telefon“ nenabízí – ověřuje se jen rok odložených výše). */
-    private suspend fun prodejPoPotvrzeni(c: PokladnaCore, r: cz.ok3nko.pokladna.core.RozhodnutiZarizeni) {
-        if (!r.puvodniTelefonPovolen) return
+    private suspend fun prodejPoPotvrzeni(
+        c: PokladnaCore,
+        r: cz.ok3nko.pokladna.core.RozhodnutiZarizeni,
+        ios: Boolean,
+    ) {
+        assertEquals(!ios, r.puvodniTelefonPovolen)
+        if (ios) return
         assertEquals(PotvrzeniZarizeni.Potvrzeno(true), c.potvrdPuvodniTelefon(r))
         c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok()
     }

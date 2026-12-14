@@ -127,6 +127,11 @@ class PrideleniTrezorTest {
             ProdejVysledek.ZarizeniNeovereno(DuvodBlokaceProdeje.TREZOR_DLOUHODOBE),
             c.prodej.prodejHotove(listOf(pol()), h(4_500)),
         )
+        // i ostatní prodejní cesty (oponent N4); Zrušit nic neeviduje
+        val k5 = ProdejVysledek.ZarizeniNeovereno(DuvodBlokaceProdeje.TREZOR_DLOUHODOBE)
+        assertEquals(k5, c.prodej.rezervujQr(listOf(pol()), h(4_500)))
+        assertEquals(k5, c.prodej.zaplacenoQr("2710000009", h(4_500), h(0)))
+        assertEquals(k5, c.prodej.storno(TrzbaId(1), h(100), ZpusobVraceni.HOTOVE))
         assertTrue(
             c.upozorneni.value.contains(cz.ok3nko.pokladna.core.UpozorneniPriOtevreni.TrezorNedostupny(-4, true, true)),
         )
@@ -210,7 +215,10 @@ class PrideleniTrezorTest {
         val c = o.prod()
         val r = c.rozhodnutiZarizeni.value!!
         assertEquals(DuvodRozhodnuti.ZNACKA_CHYBI, r.duvod)
-        if (!r.puvodniTelefonPovolen) return null
+        // iOS volbu „původní telefon“ záměrně nenabízí ([K1 A]); jinde musí být povolena (oponent N4)
+        val ios = platforma.uloziste(adresar).jeIos
+        assertEquals(!ios, r.puvodniTelefonPovolen)
+        if (ios) return null
         assertEquals(PotvrzeniZarizeni.Potvrzeno(true), c.potvrdPuvodniTelefon(r))
         c.overZarizeniProProdej()
         return c
