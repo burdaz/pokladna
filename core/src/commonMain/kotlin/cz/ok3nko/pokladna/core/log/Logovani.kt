@@ -150,8 +150,6 @@ class Logovani internal constructor(
         fun vytvor(nastaveni: NastaveniLogu, platformniWriter: () -> LogWriter = { platformLogWriter() }): Logovani =
             vytvor(nastaveni, platformniWriter, Clock.System)
 
-        // Obecný catch je záměrný: selhání logování (I/O, konfigurace Kermitu) nesmí shodit aplikaci.
-        @Suppress("TooGenericExceptionCaught")
         internal fun vytvor(nastaveni: NastaveniLogu, platformniWriter: () -> LogWriter, hodiny: Clock): Logovani {
             val problemy = mutableListOf<String>()
             val souborovy = try {
@@ -169,9 +167,10 @@ class Logovani internal constructor(
                     messageStringFormatter = SimpleFormatter,
                 )
                 NeblokujiciLogWriter(rotacni, hodiny)
-            } catch (e: Exception) {
-                // záměrně obecně: selhání logování (I/O, konfigurace Kermitu) nesmí shodit aplikaci
-                problemy += "soubor logu nelze použít (${e::class.simpleName}: ${e.message}), loguje se bez souboru"
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // záměrně obecně: selhání logování (I/O, konfigurace Kermitu) nesmí shodit aplikaci;
+                // do hlavičky exportu jen název třídy – zpráva může obsahovat cestu (bezpecak)
+                problemy += "soubor logu nelze použít (${e::class.simpleName}), loguje se bez souboru"
                 null
             }
             val writery = buildList {
