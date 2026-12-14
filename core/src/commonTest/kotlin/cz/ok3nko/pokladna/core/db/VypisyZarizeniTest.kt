@@ -64,10 +64,16 @@ class VypisyZarizeniTest {
             r,
             VysledekKroku7(r, -1, StavZnacky.NEZJISTENO, false),
             VstupyZarizeni(
-                Trezor.Nalezeno(
-                    znacka,
-                ),
-                instalace, false, listOf("$adresar/x"), false, true, Trezor.Nalezeno(true), true, false, false,
+                Trezor.Nalezeno(znacka),
+                instalace,
+                false,
+                listOf("$adresar/x"),
+                false,
+                true,
+                Trezor.Nalezeno(true),
+                true,
+                false,
+                false,
             ),
             VolbaZVysledek.Volba(
                 listOf(VyloucenaZ(1, 2027, ZdrojZ.TREZOR, true)),

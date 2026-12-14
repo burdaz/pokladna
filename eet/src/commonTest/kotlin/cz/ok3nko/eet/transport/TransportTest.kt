@@ -81,11 +81,7 @@ class TransportTest {
         return respond(
             ByteReadChannel(telo),
             status,
-            headersOf(
-                *h.map {
-                    it.first to listOf(it.second)
-                }.toTypedArray(),
-            ),
+            headersOf(*h.map { it.first to listOf(it.second) }.toTypedArray()),
         )
     }
 

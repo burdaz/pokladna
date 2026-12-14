@@ -280,9 +280,8 @@ class DarwinDratTest {
         assertTrue(bomba.size < 16 * 1024, "bomba ${bomba.size} B")
         PosixServer { _, s ->
             s.posli(
-                "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nTransfer-Encoding: chunked\r\n\r\n${bomba.size.toString(
-                    16,
-                )}\r\n",
+                "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nTransfer-Encoding: chunked\r\n\r\n" +
+                    "${bomba.size.toString(16)}\r\n",
             )
             s.posli(bomba)
             s.posli("\r\n")

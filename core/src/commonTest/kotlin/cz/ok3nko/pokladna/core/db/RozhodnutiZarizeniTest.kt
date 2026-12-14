@@ -288,9 +288,7 @@ class RozhodnutiZarizeniTest {
             val c = o.prod()
             assertEquals(
                 listOf(UpozorneniPriOtevreni.TrezorNedostupny(-34018)),
-                c.upozorneni.value.filter {
-                    it.trvale
-                },
+                c.upozorneni.value.filter { it.trvale },
             )
             c.overZarizeniProProdej() // ř. 2 prodej neblokuje
             c.zavri()

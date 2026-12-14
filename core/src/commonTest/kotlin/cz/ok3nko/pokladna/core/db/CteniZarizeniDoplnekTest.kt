@@ -179,10 +179,7 @@ class CteniZarizeniDoplnekTest {
         assertEquals(nezname, precti(sch = schema + listOf(listOf("index", "x", "trzba"))))
         assertEquals(
             nezname,
-            precti(
-                sch =
-                schema + listOf(listOf("index", "x", "trzba", "CREATE INDEX x ON trzba (id)")),
-            ),
+            precti(sch = schema + listOf(listOf("index", "x", "trzba", "CREATE INDEX x ON trzba (id)"))),
         )
         // tabulka se správným jménem, ale jiným tbl_name (podvržený sqlite_master)
         assertEquals(

@@ -27,7 +27,7 @@ class TrzbaSchemaTest {
             "trzba vznika jen jako CEKA",
             t.insert(
                 "trzba",
-                t.trzbaRadek() + ("stav_eet" to "'POTVRZENA'") + ("pok" to lit(pok(Uuid36))) + ("dat_prij" to "1"),
+                t.trzbaRadek() + ("stav_eet" to "'POTVRZENA'") + ("pok" to lit(pok(UUID36))) + ("dat_prij" to "1"),
             ),
             "trzba",
         )
@@ -97,7 +97,7 @@ class TrzbaSchemaTest {
         val id = t.maxId("trzba")
         // pok ⇔ dat_prij a stav ⇔ pok (bez potvrzení)
         t.odmitneSql(chk, "UPDATE trzba SET dat_prij = 1 WHERE id = $id", "trzba")
-        t.odmitneSql(chk, "UPDATE trzba SET pok = '${pok(Uuid36)}', dat_prij = 1 WHERE id = $id", "trzba")
+        t.odmitneSql(chk, "UPDATE trzba SET pok = '${pok(UUID36)}', dat_prij = 1 WHERE id = $id", "trzba")
         // POK délky 38: pokus ho nepřijme (CHECK pokusu); CHECK tržby jako druhá vrstva bez triggeru
         val p = t.pokus(id)
         val kratky = pok(t.uuid(p)).dropLast(1)
@@ -171,7 +171,7 @@ class TrzbaSchemaTest {
         t.ukonci(pa, StavPokusu.PRIJATO, pok = pokA, datPrij = t.cas)
         // cizí pokus, jiný POK, jiné dat_prij
         t.odmitne(msg, "trzba") { t.db.trzbaQueries.potvrdit(pokA, t.cas, b) }
-        t.odmitne(msg, "trzba") { t.db.trzbaQueries.potvrdit(pok(Uuid36), t.cas, a) }
+        t.odmitne(msg, "trzba") { t.db.trzbaQueries.potvrdit(pok(UUID36), t.cas, a) }
         t.odmitne(msg, "trzba") { t.db.trzbaQueries.potvrdit(pokA, t.cas + 1, a) }
         // z ODMITNUTA (raw UPDATE; label potvrdit má WHERE stav_eet = 'CEKA')
         t.sql("UPDATE trzba SET stav_eet = 'ODMITNUTA' WHERE id = $a")
@@ -334,7 +334,7 @@ class TrzbaSchemaTest {
     }
 
     private companion object {
-        const val Uuid36 = "00000000-0000-4000-8000-000000000000"
+        const val UUID36 = "00000000-0000-4000-8000-000000000000"
     }
 
     /** D11 (tester): další cesty k potvrzení bez shodného přijatého pokusu. */
@@ -363,9 +363,8 @@ class TrzbaSchemaTest {
         // OR REPLACE nic nemění
         t.odmitneSql(
             msg,
-            "UPDATE OR REPLACE trzba SET stav_eet = 'POTVRZENA', pok = '${pok(
-                Uuid36,
-            )}', dat_prij = ${t.cas} WHERE id = $a",
+            "UPDATE OR REPLACE trzba SET stav_eet = 'POTVRZENA', pok = '${pok(UUID36)}', " +
+                "dat_prij = ${t.cas} WHERE id = $a",
             "trzba",
         )
         // správně
@@ -378,7 +377,7 @@ class TrzbaSchemaTest {
     fun potvrzeniStorna() = sDb { t ->
         val prodej = t.trzba(celkem = 100)
         val storno = t.storno(prodej, -100)
-        t.odmitne("potvrzeni bez prijateho pokusu", "trzba") { t.db.trzbaQueries.potvrdit(pok(Uuid36), t.cas, storno) }
+        t.odmitne("potvrzeni bez prijateho pokusu", "trzba") { t.db.trzbaQueries.potvrdit(pok(UUID36), t.cas, storno) }
         t.potvrd(storno)
         t.potvrd(prodej)
         assertEquals(2L, t.pocet("trzba", "stav_eet = 'POTVRZENA'"))
@@ -391,7 +390,7 @@ class TrzbaSchemaTest {
         val pokA = t.potvrd(a)
         val pred = t.tabulka("trzba")
         t.db.trzbaQueries.potvrdit(pokA, t.cas + 5, a)
-        t.db.trzbaQueries.potvrdit(pok(Uuid36), t.cas, a)
+        t.db.trzbaQueries.potvrdit(pok(UUID36), t.cas, a)
         assertEquals(pred, t.tabulka("trzba"))
     }
 }

@@ -276,11 +276,7 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
     fun trzba(celkem: Long = 10_000, hotove: Long = celkem, qr: Long = 0, porad: String = cislo()): Long {
         db.trzbaQueries.vlozit(
             prostredi!!, TypTrzby.PRODEJ, porad, EIC, 1, ID_POKL, cas, celkem, hotove, qr,
-            dataXml(
-                porad,
-                celkem,
-            ),
-            null, cas,
+            dataXml(porad, celkem), null, cas,
         )
         return maxId("trzba")
     }
@@ -289,11 +285,7 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
         val porad = cislo(UcelCisla.STORNO, rok = rok)
         db.trzbaQueries.vlozit(
             prostredi!!, TypTrzby.STORNO, porad, EIC, 1, ID_POKL, cas, castka, castka, 0,
-            dataXml(
-                porad,
-                castka,
-            ),
-            puvodni, cas,
+            dataXml(porad, castka), puvodni, cas,
         )
         return maxId("trzba")
     }

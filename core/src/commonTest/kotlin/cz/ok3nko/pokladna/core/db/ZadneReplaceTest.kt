@@ -132,8 +132,8 @@ class ZadneReplaceTest {
         )
         t.odmitnuto("UPDATE OR REPLACE rezervace_qr SET rowid = 99", "rezervace je nemenna")
         t.odmitnuto(
-            "INSERT OR REPLACE INTO rezervace_polozka (porad_cis, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem) " +
-                "VALUES ('${x.rezervace}', 1, 'X', 1, 1, 1)",
+            "INSERT OR REPLACE INTO rezervace_polozka (porad_cis, poradi, nazev, mnozstvi_tisicin, " +
+                "cena_jednotkova, cena_celkem) VALUES ('${x.rezervace}', 1, 'X', 1, 1, 1)",
             "polozky aktivni rezervace nelze smazat",
         )
         t.odmitnuto(
@@ -141,10 +141,8 @@ class ZadneReplaceTest {
             "polozky rezervace jsou nemenne",
         )
         t.odmitnuto(
-            "UPDATE OR REPLACE rezervace_polozka SET rowid = ${t.rowid(
-                "rezervace_polozka",
-                "poradi = 2",
-            )} WHERE poradi = 1",
+            "UPDATE OR REPLACE rezervace_polozka SET rowid = ${t.rowid("rezervace_polozka", "poradi = 2")} " +
+                "WHERE poradi = 1",
             "polozky rezervace jsou nemenne",
         )
     }
@@ -309,8 +307,8 @@ class ZadneReplaceTest {
                 "varovani nelze smazat",
             )
             t.odmitnuto(
-                "INSERT OR REPLACE INTO rezervace_polozka ($sl, porad_cis, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem) " +
-                    "VALUES ($rPol, '${x.rezervace}', 9, 'X', 1, 1, 1)",
+                "INSERT OR REPLACE INTO rezervace_polozka ($sl, porad_cis, poradi, nazev, mnozstvi_tisicin, " +
+                    "cena_jednotkova, cena_celkem) VALUES ($rPol, '${x.rezervace}', 9, 'X', 1, 1, 1)",
                 "polozky aktivni rezervace nelze smazat",
             )
             // rowid = alias id
@@ -319,8 +317,8 @@ class ZadneReplaceTest {
                 "trzbu nelze smazat",
             )
             t.odmitnuto(
-                "INSERT OR REPLACE INTO polozka ($sl, trzba_id, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem) " +
-                    "VALUES (${x.polozkaTr}, ${x.t3}, 9, 'X', 1, 1, 1)",
+                "INSERT OR REPLACE INTO polozka ($sl, trzba_id, poradi, nazev, mnozstvi_tisicin, " +
+                    "cena_jednotkova, cena_celkem) VALUES (${x.polozkaTr}, ${x.t3}, 9, 'X', 1, 1, 1)",
                 "polozku nelze smazat",
             )
             t.odmitnuto(

@@ -279,9 +279,7 @@ class ResponseParserOkrajeTest {
             assertNotEquals(
                 UUID,
                 r.uuidZpravy,
-                "okraj U+${u.first {
-                    it.code < 0x20 || it.code > 0x7E
-                }.code.toString(16)}",
+                "okraj U+${u.first { it.code < 0x20 || it.code > 0x7E }.code.toString(16)}",
             )
         }
     }

@@ -79,7 +79,8 @@ class ResponseParserTest {
             odpoved(
                 "<eet:Hlavicka uuid_zpravy='$UUID' dat_prij='$DAT_PRIJ'/>" +
                     "<eet:Potvrzeni pok=\"$POK_PG\" test=\"true\"/>" +
-                    "<eet:Varovani kod_varov=\"1\">EIC poplatnika v datove zprave se neshoduje s EIC v certifikatu</eet:Varovani>" +
+                    "<eet:Varovani kod_varov=\"1\">" +
+                    "EIC poplatnika v datove zprave se neshoduje s EIC v certifikatu</eet:Varovani>" +
                     "<eet:Varovani kod_varov=\"2\">Chybny format\n  EIC poverujiciho\tpoplatnika</eet:Varovani>",
             ),
             tx = null,
@@ -454,7 +455,8 @@ class ResponseParserTest {
         val f = soap(
             "<env:Fault xmlns:env=\"http://www.w3.org/2003/05/soap-envelope\">" +
                 "<env:Code><env:Value>env:Receiver</env:Value></env:Code>" +
-                "<env:Reason><env:Text xml:lang=\"en\">Docasne nedostupne</env:Text><env:Text xml:lang=\"cs\">jiny</env:Text></env:Reason>" +
+                "<env:Reason><env:Text xml:lang=\"en\">Docasne nedostupne</env:Text>" +
+                "<env:Text xml:lang=\"cs\">jiny</env:Text></env:Reason>" +
                 "</env:Fault>",
         )
         val r = assertIs<EetResult.SoapFault>(parse(f, 500))

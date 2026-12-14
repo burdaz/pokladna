@@ -138,7 +138,8 @@ class VolbaZSoubehTest {
             }
         }
         val c = o.prod()
-        c.zapis.zapis { udalostQueries.zapsat(1, cz.ok3nko.pokladna.core.model.TypUdalosti.MIGRACE, null) } // rámec ve WAL
+        // rámec ve WAL
+        c.zapis.zapis { udalostQueries.zapsat(1, cz.ok3nko.pokladna.core.model.TypUdalosti.MIGRACE, null) }
         val r = c.rozhodnutiZarizeni.value!!
         val cil = prod.odlozeny(7, 1)
         val vysledek = realne {

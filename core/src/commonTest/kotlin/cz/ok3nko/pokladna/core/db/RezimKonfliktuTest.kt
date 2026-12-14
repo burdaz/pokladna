@@ -173,9 +173,8 @@ class RezimKonfliktuTest {
         t.ukonci(p, StavPokusu.DOCASNA_CHYBA)
         t.odmitneSql(
             "potvrzeni bez prijateho pokusu",
-            "UPDATE OR REPLACE trzba SET stav_eet = 'POTVRZENA', pok = '${pok(
-                t.uuid(p),
-            )}', dat_prij = ${t.cas} WHERE id = $tr",
+            "UPDATE OR REPLACE trzba SET stav_eet = 'POTVRZENA', pok = '${pok(t.uuid(p))}', " +
+                "dat_prij = ${t.cas} WHERE id = $tr",
             "trzba",
         )
     }

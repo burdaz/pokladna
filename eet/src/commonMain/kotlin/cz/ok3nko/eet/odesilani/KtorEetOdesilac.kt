@@ -43,7 +43,8 @@ fun ktorEetOdesilacFactory(povolena: Set<EetEnvironment>): EetOdesilacFactory {
     }
 }
 
-private const val ZPRAVA_BRANA = "Brána B-2: produkce je zavřená, dokud se neověřuje podpis odpovědi FS (docs/19 kap. 3.7)"
+private const val ZPRAVA_BRANA =
+    "Brána B-2: produkce je zavřená, dokud se neověřuje podpis odpovědi FS (docs/19 kap. 3.7)"
 
 /** Brána B-2: do produkce až po ověření podpisu odpovědi FS (fáze 5). */
 private fun branaOtevrena(prostredi: EetEnvironment): Boolean =

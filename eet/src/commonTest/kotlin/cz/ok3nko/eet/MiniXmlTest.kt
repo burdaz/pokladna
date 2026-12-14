@@ -218,13 +218,16 @@ class MiniXmlTest {
     }
 
     private val vzoryOdpovedi = listOf(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?><soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\">" +
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
+            "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\">" +
             "<soapenv:Header/><soapenv:Body><eet:Odpoved xmlns:eet=\"http://fs.gov.cz/eet/schema/v4\">" +
-            "<eet:Hlavicka uuid_zpravy=\"123e4567-e89b-42d3-a456-426655440000\" dat_prij=\"2027-03-04T18:25:21+01:00\"/>" +
+            "<eet:Hlavicka uuid_zpravy=\"123e4567-e89b-42d3-a456-426655440000\"" +
+            " dat_prij=\"2027-03-04T18:25:21+01:00\"/>" +
             "<eet:Potvrzeni pok=\"987a6be5-6af5-44f3-b4fc-987654321000-ff\" test=\"true\"/>" +
             "<eet:Varovani kod_varov=\"1\">EIC poplatnika</eet:Varovani></eet:Odpoved></soapenv:Body></soapenv:Envelope>",
         "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\"><soapenv:Body>" +
-            "<eet:Odpoved xmlns:eet=\"http://fs.gov.cz/eet/schema/v4\"><eet:Hlavicka dat_odmit=\"2027-03-04T18:25:21+01:00\"/>" +
+            "<eet:Odpoved xmlns:eet=\"http://fs.gov.cz/eet/schema/v4\">" +
+            "<eet:Hlavicka dat_odmit=\"2027-03-04T18:25:21+01:00\"/>" +
             "<eet:Chyba kod=\"-1\">Docasna &amp; chyba</eet:Chyba></eet:Odpoved></soapenv:Body></soapenv:Envelope>",
     )
 

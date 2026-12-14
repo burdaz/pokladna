@@ -46,7 +46,11 @@ class ParseDateTimeOkrajeTest {
         assertEquals(utc - 59 * 60, p("2027-03-04T17:25:21+00:59"))
         assertEquals(utc + 5 * 3600 + 30 * 60, p("2027-03-04T17:25:21-05:30"))
         assertEquals(utc + 14 * 3600, p("2027-03-04T17:25:21-14:00"))
-        for (z in listOf("-14:01", "+14:59", "-15:00", "+99:00", "-00:60", "+1:00", "+01", "+01:0", "+001:00", "−01:00", "+01:00:00", "+01.00", "UTC", "GMT", "Z+01:00")) {
+        val zony = listOf(
+            "-14:01", "+14:59", "-15:00", "+99:00", "-00:60", "+1:00", "+01", "+01:0", "+001:00", "−01:00",
+            "+01:00:00", "+01.00", "UTC", "GMT", "Z+01:00",
+        )
+        for (z in zony) {
             assertNull(p("2027-03-04T17:25:21$z"), z)
         }
         // offset se proti pravidlům Europe/Prague nekontroluje: +02:00 v zimě je okamžik jednoznačný

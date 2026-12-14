@@ -159,10 +159,7 @@ class OkHttpTransportOkrajeTest {
                     suspend fun posli() {
                         val telo: OutgoingContent =
                             if (jednorazove) {
-                                jednorazoveTelo(
-                                    zprava,
-                                    ContentType.Text.Xml,
-                                )
+                                jednorazoveTelo(zprava, ContentType.Text.Xml)
                             } else {
                                 ByteArrayContent(zprava, ContentType.Text.Xml)
                             }

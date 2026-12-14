@@ -89,7 +89,8 @@ class SchemaDbInfoTest {
             d.execute(null, "UPDATE db_info SET instalace = ?", 1) { bindString(0, "nova-instalace") }
             assertEquals("nova-instalace", d.dbInfo().instalace)
 
-            val vloz = "INTO db_info (id, prostredi, rezim, instalace, vytvoreno) VALUES (1, 'PLAYGROUND', 'PLNY', 'y', 0)"
+            val vloz =
+                "INTO db_info (id, prostredi, rezim, instalace, vytvoreno) VALUES (1, 'PLAYGROUND', 'PLNY', 'y', 0)"
             ocekavejChybu("db_info uz existuje") { d.exec("INSERT $vloz") }
             ocekavejChybu("db_info uz existuje") { d.exec("INSERT OR REPLACE $vloz") }
             ocekavejChybu("db_info nelze smazat") { d.exec("DELETE FROM db_info") }

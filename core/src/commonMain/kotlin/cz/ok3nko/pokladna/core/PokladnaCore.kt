@@ -113,14 +113,15 @@ class PokladnaCore internal constructor(
     internal var krok7: VysledekKroku7 = krok7
         private set
 
-    private val _rozhodnuti = MutableStateFlow(if (prostredi == EetEnvironment.PRODUKCE) krok7.rozhodnuti else null)
+    private val _rozhodnutiZarizeni =
+        MutableStateFlow(if (prostredi == EetEnvironment.PRODUKCE) krok7.rozhodnuti else null)
 
     /**
      * Krok 7 (docs/16 kap. 3.5, 6.6.1; docs/24): `null` = bez rozhodnutí. V PRODUKCI blokuje prodej (PR 5),
      * frontu (doslání `CEKA`) nikdy. Mění se jen na `zapis.dispatcher`; nová instance jen při změně
      * (důvod, situace, rozdíly, `trezorNedostupny`) – stabilní pro `===` (op N-N1). V PLAYGROUNDU vždy `null`.
      */
-    val rozhodnutiZarizeni: StateFlow<RozhodnutiZarizeni?> = _rozhodnuti.asStateFlow()
+    val rozhodnutiZarizeni: StateFlow<RozhodnutiZarizeni?> = _rozhodnutiZarizeni.asStateFlow()
 
     /**
      * Vyloučená a volná Z pro volbu (docs/24 kap. 5; PR 5). Čte vlastní DB, trezor a odložené DB (zpevněně,
@@ -133,7 +134,7 @@ class PokladnaCore internal constructor(
 
     private fun volbaPodZamkem(r: RozhodnutiZarizeni): VolbaZVysledek {
         // po zavri()/poškození: rozhodnutí už neplatí (op 4)
-        if (r !== _rozhodnuti.value || brana.zdravi.value != ZdraviDb.OK) return VolbaZVysledek.Neaktualni
+        if (r !== _rozhodnutiZarizeni.value || brana.zdravi.value != ZdraviDb.OK) return VolbaZVysledek.Neaktualni
         brana.overOk()
         val priznak = runCatching { odkladani.nactiPriznak() }.getOrNull() // jakýkoli stav (op N-V2)
         // op 1: rok podle hodin teď; liší-li se od roku detekce (oprava hodin), základ je menší z obou
@@ -203,7 +204,7 @@ class PokladnaCore internal constructor(
             trezor.znackaInstalace(prostredi) to aktivni?.let { trezor.existujeAlias(it, inst) }
         }
         val v = withContext(zapis.dispatcher) {
-            if (r !== _rozhodnuti.value) return@withContext PotvrzeniZarizeni.Neaktualni
+            if (r !== _rozhodnutiZarizeni.value) return@withContext PotvrzeniZarizeni.Neaktualni
             val ted = ted()
             val p = zapis.zapisovaTransakce {
                 val znovu = krokZarizeni(this).znovu(znacka, aktivni, alias)
@@ -218,7 +219,7 @@ class PokladnaCore internal constructor(
                 PotvrzeniZarizeni.Potvrzeno(false)
             }
             if (p is PotvrzeniZarizeni.Potvrzeno) {
-                _rozhodnuti.value = null
+                _rozhodnutiZarizeni.value = null
                 krok7 = krok7.sZnackou(StavZnacky.CEKA_BLOKUJE, audit = null)
                 aktualizujUpozorneniZarizeni()
             }
@@ -258,7 +259,7 @@ class PokladnaCore internal constructor(
      * @return `true` = značka je zapsaná
      */
     internal suspend fun zkusZapsatZnacku(): Boolean = withContext(zapis.dispatcher) {
-        if (_rozhodnuti.value != null) return@withContext false
+        if (_rozhodnutiZarizeni.value != null) return@withContext false
         val k = krok7
         when (k.znacka) {
             StavZnacky.ZAPSANA -> return@withContext true
@@ -281,7 +282,7 @@ class PokladnaCore internal constructor(
     internal fun overZarizeniProProdej() {
         if (prostredi != EetEnvironment.PRODUKCE) return
         val k = krok7
-        if (_rozhodnuti.value != null || k.znacka == StavZnacky.CEKA_BLOKUJE || k.k5Blokuje) {
+        if (_rozhodnutiZarizeni.value != null || k.znacka == StavZnacky.CEKA_BLOKUJE || k.k5Blokuje) {
             throw ZarizeniNeovereneException()
         }
     }
@@ -300,7 +301,7 @@ class PokladnaCore internal constructor(
             val novy = when {
                 // jen zápis značky: po vyřešení (op 2), nebo když minulý běh byl úplný; ř. 7–9 po neúplném běhu
                 // (např. nedostupné stavy řady) → celý krok 7 (zapíše značku i zopakuje kontrolu restartu)
-                cekaZnacka && _rozhodnuti.value == null && (k.uplny || k.poVyreseni) -> {
+                cekaZnacka && _rozhodnutiZarizeni.value == null && (k.uplny || k.poVyreseni) -> {
                     brana.overOk()
                     val krok = krokZarizeni(db)
                     val ok = krok.zapisZnackuZnovu(k.auditZnacky)
@@ -324,8 +325,8 @@ class PokladnaCore internal constructor(
 
     /** Nová instance jen při změně (duvod, situace, rozdíly, trezorNedostupny) – op N-N1; v PG vždy `null`. */
     private fun nastavRozhodnuti(n: RozhodnutiZarizeni?) {
-        val cur = _rozhodnuti.value
-        _rozhodnuti.value = when {
+        val cur = _rozhodnutiZarizeni.value
+        _rozhodnutiZarizeni.value = when {
             prostredi != EetEnvironment.PRODUKCE || n == null -> null
             cur != null && cur.stejne(n) -> cur
             else -> n

@@ -158,9 +158,7 @@ class TransportOkrajeTest {
         val sBom = bajty(0xEF, 0xBB, 0xBF) + ByteArray(MAX_TELO_BAJTU - 3) { 'x'.code.toByte() }
         assertIs<SurovaOdpoved.Telo>(klient { odpoved(sBom) }.posliSoapNa(url, zprava, MAX_TELO_BAJTU))
         assertIs<SurovaOdpoved.PrilisVelke>(
-            klient {
-                odpoved(sBom + bajty('x'.code))
-            }.posliSoapNa(url, zprava, MAX_TELO_BAJTU),
+            klient { odpoved(sBom + bajty('x'.code)) }.posliSoapNa(url, zprava, MAX_TELO_BAJTU),
         )
     }
 

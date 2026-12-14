@@ -98,9 +98,10 @@ class OdesilacOdpovedTest {
         val r = assertIs<EetResult.SoapFault>(
             odesli {
                 respond(
-                    content =
-                    "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\"><soapenv:Body><soapenv:Fault>" +
-                        "<faultcode>soapenv:Server.Busy</faultcode><faultstring>Busy &amp; down</faultstring></soapenv:Fault></soapenv:Body></soapenv:Envelope>",
+                    content = "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\">" +
+                        "<soapenv:Body><soapenv:Fault>" +
+                        "<faultcode>soapenv:Server.Busy</faultcode><faultstring>Busy &amp; down</faultstring>" +
+                        "</soapenv:Fault></soapenv:Body></soapenv:Envelope>",
                     status = HttpStatusCode.InternalServerError,
                     headers = headersOf("X-Global-Transaction-Id", "f1"),
                 )
@@ -160,11 +161,12 @@ class OdesilacOdpovedTest {
 
     @Test
     fun utf8DiakritikaVOdpovedi() {
+        val telo = "<s:Envelope xmlns:s=\"x\"><s:Body><Odpoved><Hlavicka/>" +
+            "<Chyba kod=\"3\">Neplatný podpis – zpráva</Chyba></Odpoved></s:Body></s:Envelope>"
         val r = assertIs<EetResult.Odmitnuto>(
             odesli {
                 respond(
-                    content = "<s:Envelope xmlns:s=\"x\"><s:Body><Odpoved><Hlavicka/><Chyba kod=\"3\">Neplatný podpis – zpráva</Chyba></Odpoved></s:Body></s:Envelope>"
-                        .encodeToByteArray(),
+                    content = telo.encodeToByteArray(),
                     status = HttpStatusCode.OK,
                     headers = headersOf(HttpHeaders.ContentType, "text/xml; charset=utf-8"),
                 )
