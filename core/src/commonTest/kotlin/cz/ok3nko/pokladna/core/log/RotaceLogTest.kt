@@ -184,6 +184,8 @@ class RotaceLogTest {
         assertEquals(1, debug.problemy.size)
         val zprava = platformni.logs.single().message
         assertTrue(zprava.startsWith("soubor logu nelze použít"), zprava)
+        // jen název třídy výjimky, ne zpráva s cestou
+        assertFalse(debug.problemy.single().contains(adr.toString()), debug.problemy.single())
         debug.logger.e { "jde to dál" }
         assertEquals(0, debug.zahozeneZpravy)
         assertEquals(emptyList(), debug.soubory())

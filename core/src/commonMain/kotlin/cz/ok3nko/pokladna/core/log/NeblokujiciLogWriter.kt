@@ -89,12 +89,10 @@ internal class NeblokujiciLogWriter(private val cil: LogWriter, private val hodi
         append(zprava)
     }
 
-    // Záměrně obecně a bez použití výjimky: jsme logger, nemáme kam chybu zapsat; zahození se jen spočítá.
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
     private fun predej(severity: Severity, radek: String) {
         try {
             cil.log(severity, radek, "", null)
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
             // nemáme kam logovat (jsme logger); zpráva se ztratí, vlákno pokračuje
             zahozenoCelkem.fetchAndIncrement()
         }

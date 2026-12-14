@@ -42,7 +42,8 @@ internal fun ctiNejvys(vstup: InputStream, n: Int): ByteArray {
 internal fun lstat(p: Path): BasicFileAttributes? {
     val a = try {
         Files.readAttributes(p, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
-    } catch (_: NoSuchFileException) {
+    } catch (@Suppress("SwallowedException") _: NoSuchFileException) {
+        // neexistuje = null (viz KDoc)
         return null
     }
     if (a.isSymbolicLink) throw ChybaSouboruException.symlink()
@@ -57,12 +58,13 @@ internal inline fun <T> souborovaOperace(blok: () -> T): T = try {
     blok()
 } catch (e: ChybaSouboruException) {
     throw e
-} catch (_: AccessDeniedException) {
+} catch (@Suppress("SwallowedException") _: AccessDeniedException) {
+    // bez cause: zpráva NIO výjimky obsahuje cestu (B7, viz KDoc); typ → errno
     throw ChybaSouboruException(ChybaSouboruException.EACCES, ChybaSouboruException.POSIX, pristup = true)
-} catch (_: FileAlreadyExistsException) {
+} catch (@Suppress("SwallowedException") _: FileAlreadyExistsException) {
     throw ChybaSouboruException(ChybaSouboruException.EEXIST, ChybaSouboruException.POSIX, pristup = false)
-} catch (_: NoSuchFileException) {
+} catch (@Suppress("SwallowedException") _: NoSuchFileException) {
     throw ChybaSouboruException(ChybaSouboruException.ENOENT, ChybaSouboruException.POSIX, pristup = false)
-} catch (_: IOException) {
+} catch (@Suppress("SwallowedException") _: IOException) {
     throw ChybaSouboruException(ChybaSouboruException.EIO, ChybaSouboruException.POSIX, pristup = false)
 }

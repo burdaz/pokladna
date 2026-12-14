@@ -54,8 +54,6 @@ internal object ExportLogu {
     private fun jePoradi(poradi: String) =
         poradi.isNotEmpty() && poradi.length <= MAX_CIFER_PORADI && poradi.all { it in '0'..'9' }
 
-    // Obecný catch je záměrný: při jakékoli chybě se smaže rozepsaný soubor a výjimka se znovu vyhodí.
-    @Suppress("TooGenericExceptionCaught")
     fun zapis(
         cilovyAdresar: Path,
         hlavicka: HlavickaExportu,
@@ -77,10 +75,11 @@ internal object ExportLogu {
         try {
             zapisObsah(fs, docasny, hlavicka, prostredi, zahozeno, soubory, ted, problemy)
             fs.atomicMove(docasny, cil)
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // záměrně obecně: při jakékoli chybě se smaže rozepsaný soubor a výjimka se znovu vyhodí
             try {
                 fs.delete(docasny, mustExist = false)
-            } catch (_: IOException) {
+            } catch (@Suppress("SwallowedException") _: IOException) {
                 // zbytek smaže úklid po 24 h
             }
             throw e
@@ -153,7 +152,7 @@ internal object ExportLogu {
             if (ted.epochSeconds - cas > MAX_STARI_S) {
                 try {
                     fs.delete(soubor, mustExist = false)
-                } catch (_: IOException) {
+                } catch (@Suppress("SwallowedException") _: IOException) {
                     // úklid je best-effort; zkusí se znovu při dalším startu nebo exportu
                 }
             }

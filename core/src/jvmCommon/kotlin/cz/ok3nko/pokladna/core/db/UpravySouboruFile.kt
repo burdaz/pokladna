@@ -99,7 +99,8 @@ internal class UpravySouboruFile(private val adresar: File, private val fsyncAdr
     override fun velikostRegularniho(n: NazevSouboru): Long? = souborovaOperace {
         val a = try {
             Files.readAttributes(cesta(n), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
-        } catch (_: NoSuchFileException) {
+        } catch (@Suppress("SwallowedException") _: NoSuchFileException) {
+            // neexistuje = null
             return null
         }
         if (a.isRegularFile) a.size() else UpravySouboruDb.NENI_REGULARNI

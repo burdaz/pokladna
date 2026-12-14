@@ -62,7 +62,7 @@ internal fun cti(p: Path): String = SystemFileSystem.source(p).buffered().use { 
 /** Soubor může mezi kontrolou a čtením zmizet (rotace na vlákně writeru) → prázdný text, ne pád testu. */
 internal fun ctiNeboPrazdne(p: Path): String = try {
     if (SystemFileSystem.exists(p)) cti(p) else ""
-} catch (_: kotlinx.io.IOException) {
+} catch (@Suppress("SwallowedException") _: kotlinx.io.IOException) {
     ""
 }
 
