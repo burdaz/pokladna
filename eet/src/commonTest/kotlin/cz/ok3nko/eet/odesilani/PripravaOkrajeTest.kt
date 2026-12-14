@@ -69,7 +69,7 @@ class PripravaOkrajeTest {
             "komentář za Daty" to "$dataEl<!-- x -->",
             "komentář uvnitř" to "$bezKonce><!-- x --></v4:Data>",
             "instrukce zpracování" to "<?x y?>$dataEl",
-            "BOM" to "﻿$dataEl",
+            "BOM" to "\uFEFF$dataEl",
             "mezera na začátku" to " $dataEl",
             "nový řádek na konci" to "$dataEl\n",
             "samouzavírací tag" to "$bezKonce/>",

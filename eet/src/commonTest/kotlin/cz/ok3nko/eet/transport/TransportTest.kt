@@ -349,6 +349,6 @@ class TransportTest {
         assertEquals("", dekodujUtf8(ByteArray(0)))
         assertEquals("", dekodujUtf8(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())))
         assertEquals(null, dekodujUtf8(byteArrayOf(0xEF.toByte(), 0xBB.toByte())))
-        assertEquals("﻿a", dekodujUtf8(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + "﻿a".encodeToByteArray()))
+        assertEquals("\uFEFFa", dekodujUtf8(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + "\uFEFFa".encodeToByteArray()))
     }
 }
