@@ -26,7 +26,8 @@ actual object P12Loader {
                     update(data)
                     sign()
                 }
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // každá chyba JCA = PODPIS (viz komentář výše)
                 throw EetPodpisException(DruhChybyPodpisu.PODPIS, null, PuvodChyby.z(e))
             }
         }

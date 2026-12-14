@@ -78,7 +78,7 @@ object EetPriprava {
         } catch (e: EetPodpisException) {
             // jen z ChranenySigner
             Priprava.Chyba(druhPripravy(e.druh), popis(e.message.orEmpty()))
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             // vlastní kód (EetXml, MiniXml, EetMessageBuilder, hlavička…): opakování nepomůže
             Priprava.Chyba(DruhChybyPripravy.SESTAVENI, popis("sestavení: " + PuvodChyby.z(e)))
         }
@@ -140,7 +140,8 @@ internal class ChranenySigner(private val vnitrni: EetSigner) : EetSigner {
         blok()
     } catch (e: EetPodpisException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // cizí výjimka signeru → PODPIS (O3, viz KDoc třídy)
         throw EetPodpisException(DruhChybyPodpisu.PODPIS, null, PuvodChyby.z(e))
     }
 }
