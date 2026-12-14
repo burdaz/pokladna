@@ -77,10 +77,9 @@ class SchemaPr5Test {
     fun polozkaRezervaceKontrola() = sDb { t ->
         val porad = t.cislo(UcelCisla.QR, StavCisla.REZERVOVANO)
         t.db.ciselnaRadaQueries.vlozitRezervaci(porad, 1000, 1000)
-        fun polozka(poradi: Int, nazev: String, mnozstvi: Long) =
-            "INSERT INTO rezervace_polozka " +
-                "(porad_cis, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem) " +
-                "VALUES ('$porad', $poradi, ${lit(nazev)}, $mnozstvi, 1000, 1000)"
+        fun polozka(poradi: Int, nazev: String, mnozstvi: Long) = "INSERT INTO rezervace_polozka " +
+            "(porad_cis, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem) " +
+            "VALUES ('$porad', $poradi, ${lit(nazev)}, $mnozstvi, 1000, 1000)"
         val msg = "polozka rezervace je neplatna"
         t.odmitneSql(msg, polozka(1, "", 1000), "rezervace_polozka")
         t.odmitneSql(msg, polozka(1, "x".repeat(101), 1000), "rezervace_polozka")
@@ -117,7 +116,9 @@ class SchemaPr5Test {
         t.db.ciselnaRadaQueries.pouzitRezervaci(uzavren, porad)
         fun radek(dat: Long = uzavren, celk: Long = 10_000, hot: Long = 4_000, qr: Long = 6_000) =
             t.trzbaRadek(porad, celk) + mapOf(
-                "dat_trzby" to "$dat", "castka_hotove" to "$hot", "castka_qr" to "$qr",
+                "dat_trzby" to "$dat",
+                "castka_hotove" to "$hot",
+                "castka_qr" to "$qr",
                 "data_xml" to lit(dataXml(porad, celk)),
             )
         t.odmitneSql(shoda, t.insert("trzba", radek(dat = t.cas)), "trzba") // pridelen místo uzavren

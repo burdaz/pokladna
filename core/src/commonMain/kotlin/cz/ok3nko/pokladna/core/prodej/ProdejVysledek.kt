@@ -1,0 +1,140 @@
+package cz.ok3nko.pokladna.core.prodej
+
+import cz.ok3nko.pokladna.core.ZdraviDb
+import cz.ok3nko.pokladna.core.model.DuvodPropadnuti
+import cz.ok3nko.pokladna.core.model.Halere
+import cz.ok3nko.pokladna.core.model.TrzbaId
+
+// Výsledky prodeje (docs/25 kap. 2.1). Typy s tokenem nejsou `data class` (copy(), bezpecak).
+
+/** Otevřená QR rezervace (T2): [castkaQr] = částka v QR, [celkem] = celá tržba, [pridelen] = čas přidělení. */
+class RezervaceQr internal constructor(
+    val poradCis: String,
+    val castkaQr: Halere,
+    val celkem: Halere,
+    val pridelen: Long,
+) {
+    override fun toString() = "RezervaceQr($poradCis, qr=${castkaQr.hodnota}, celkem=${celkem.hodnota})"
+}
+
+/** Vzniklá tržba (stav `CEKA`, první pokus PR 6). */
+class NovaTrzba internal constructor(
+    val id: TrzbaId,
+    val poradCis: String,
+    val datTrzby: Long,
+    val varovani: List<VarovaniProdeje>,
+) {
+    override fun toString() = "NovaTrzba(${id.hodnota}, $poradCis, $datTrzby, $varovani)"
+}
+
+/** Varování, která prodej nezastaví (UI je ukáže). */
+sealed interface VarovaniProdeje {
+    /** Trezor nese položku řady v roce za aktuálním rokem, který nic nepotvrzuje (`ODCHYLKA_CASU`, kap. 4.3). */
+    data class OdlehlyRokVTrezoru(val rok: Int) : VarovaniProdeje
+
+    /** `dat_trzby` před minimálním datem prostředí (docs/02 1.1; FS vrátí varování 5). */
+    data object PredMinimalnimDatem : VarovaniProdeje
+
+    /** QR dokončena víc než 1 h po přidělení čísla (kontrolor 5). */
+    data class DokoncenoPozde(val pridelen: Long) : VarovaniProdeje
+
+    /** P3 A: storno tržby, kterou FS odmítl – UI varuje a vede k nápravě původní tržby. */
+    data object PuvodniOdmitnuta : VarovaniProdeje
+}
+
+/** Propadlé číslo (mezera v řadě, docs/25 kap. 7). */
+data class PropadleCislo(
+    val poradCis: String,
+    val duvod: DuvodPropadnuti,
+    val pridelen: Long,
+    val uzavren: Long,
+    val castkaQr: Halere?,
+    val celkem: Halere?,
+)
+
+/** Token potvrzení času (P2 A, P1 A): vzniká jen v `core`, nese čas a důvod verdiktu. Ne data class. */
+class TokenPotvrzeni internal constructor(internal val ted: Long, internal val duvod: DuvodNeverohodnehoCasu) {
+    override fun toString() = "TokenPotvrzeni($duvod)"
+}
+
+/** Výsledek operace prodeje. Ven propadá jen `CancellationException` před vstupem do transakce (kap. 3.2). */
+sealed interface ProdejVysledek<out T> {
+    data class Ok<T>(val hodnota: T) : ProdejVysledek<T>
+
+    data class ZarizeniNeovereno(val duvod: DuvodBlokaceProdeje) : ProdejVysledek<Nothing>
+
+    /** [potvrzeni] ≠ `null` = obsluha smí čas potvrdit (`potvrdCasTelefonu`, za PINem). */
+    class NeverohodnyCas(val duvod: DuvodNeverohodnehoCasu, val potvrzeni: TokenPotvrzeni?) :
+        ProdejVysledek<Nothing> {
+        override fun toString() = "NeverohodnyCas($duvod, potvrditLze=${potvrzeni != null})"
+    }
+
+    /** `rozhodnutiZarizeni` = `RESTART_RADY` (vznikl právě teď nebo trvá). */
+    data object RestartRady : ProdejVysledek<Nothing>
+
+    data object Nenakonfigurovano : ProdejVysledek<Nothing>
+
+    /** R22: DB jen pro ověřovací zprávy – žádný prodej. */
+    data object JenOvereni : ProdejVysledek<Nothing>
+
+    data class NeplatnyVstup(val chyba: ChybaVstupu) : ProdejVysledek<Nothing>
+
+    data class RezervaceExistuje(val poradCis: String) : ProdejVysledek<Nothing>
+
+    data object RezervaceNeplatna : ProdejVysledek<Nothing>
+
+    data object NesouladCastky : ProdejVysledek<Nothing>
+
+    data class StornoNelze(val duvod: DuvodStorna) : ProdejVysledek<Nothing>
+
+    /** `n > 9 999 999` v řadě (rok, Z). */
+    data object RadaVycerpana : ProdejVysledek<Nothing>
+
+    /** Data tržby neprošla kontrolou (`EetPriprava.kontrolaDat`, limit 512 B); číslo se nespotřebovalo. */
+    data object NeplatnaData : ProdejVysledek<Nothing>
+
+    data class DbNedostupna(val zdravi: ZdraviDb) : ProdejVysledek<Nothing>
+
+    /** Chyba programu; [typ] = jen název třídy výjimky. */
+    data class Chyba(val typ: String) : ProdejVysledek<Nothing>
+}
+
+/** Proč prodej v PRODUKCI stojí (`overZarizeniProProdej`, docs/25 kap. 3.3, 3.4). */
+enum class DuvodBlokaceProdeje {
+    ROZHODNUTI_ZARIZENI,
+    ZNACKA_NEZAPSANA,
+    TREZOR_DLOUHODOBE,
+    ZNACKA_DLOUHODOBE,
+
+    /** Trezor nepodporuje stav řady (fail-closed, bezpecak V2). */
+    TREZOR_BEZ_PODPORY,
+}
+
+/** Důvod nevěrohodného času (docs/25 kap. 4.2). */
+enum class DuvodNeverohodnehoCasu {
+    ROK_MIMO_ROZSAH,
+    PRED_VERZI_APLIKACE,
+    PRED_POSLEDNIM_ZAZNAMEM,
+    PRED_CASEM_FS,
+    ROK_PRED_POTVRZENYM,
+    OVERIT_DATUM,
+}
+
+/** Neplatný vstup prodeje (docs/25 kap. 5.1). */
+sealed interface ChybaVstupu {
+    data object CastkaMimoRozsah : ChybaVstupu
+
+    data object CastHotoveNeplatna : ChybaVstupu
+
+    data object SoucetPolozek : ChybaVstupu
+
+    /** Položka s indexem [index] (od 0). */
+    data class Polozka(val index: Int) : ChybaVstupu
+
+    data object PrilisPolozek : ChybaVstupu
+
+    data object Doplnek : ChybaVstupu
+}
+
+/** Proč storno nejde (docs/25 kap. 5.5; P3 A: odmítnutou tržbu stornovat lze). */
+enum class DuvodStorna { PUVODNI_NEEXISTUJE, NENI_PRODEJ, PREVYSUJE_ZBYTEK }

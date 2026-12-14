@@ -153,3 +153,7 @@ UPDATE pokus_odeslani SET stav = 'PRERUSENO', ukonceno = :ukonceno WHERE stav = 
 datPrijOvereny:
 SELECT dat_prij FROM pokus_odeslani WHERE stav = 'PRIJATO' AND abs(dat_prij - dat_odesl) <= 600
 ORDER BY dat_prij DESC LIMIT 1;
+
+-- docs/25 kap. 4.1: datum ověřené odpovědí FS (pravidlo 6 OVERIT_DATUM); index pokus_prijato
+existujePrijato:
+SELECT EXISTS (SELECT 1 FROM pokus_odeslani WHERE stav = 'PRIJATO');

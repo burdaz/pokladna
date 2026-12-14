@@ -66,13 +66,13 @@ internal class BranaDb(private val odkladani: Odkladani) {
      * Počítadlo rozběhnutých operací (docs/22 kap. 15, docs/25 kap. 10): zápisy, čtení služeb a [hlasPoskozeni].
      * [zavri] instance nejdřív zavře bránu a pak počká ([pockejNaOperace]), až počítadlo klesne na 0.
      */
-    private val _operace = MutableStateFlow(0)
+    private val pocitadlo = MutableStateFlow(0)
 
     /** Počet rozběhnutých operací (testy). */
-    val operaci: Int get() = _operace.value
+    val operaci: Int get() = pocitadlo.value
 
     /**
-     * Operace nad DB započítaná do [_operace]; při zavřené nebo poškozené instanci [DbZavrenaException]
+     * Operace nad DB započítaná do [pocitadlo]; při zavřené nebo poškozené instanci [DbZavrenaException]
      * (počítadlo se zvýší **před** kontrolou stavu – souběh se [zavri] tak nikdy neunikne čekání).
      */
     inline fun <T> operace(blok: () -> T): T {
@@ -87,12 +87,12 @@ internal class BranaDb(private val odkladani: Odkladani) {
 
     @PublishedApi
     internal fun vstup() {
-        _operace.update { it + 1 }
+        pocitadlo.update { it + 1 }
     }
 
     @PublishedApi
     internal fun vystup() {
-        _operace.update { it - 1 }
+        pocitadlo.update { it - 1 }
     }
 
     /**
@@ -101,7 +101,7 @@ internal class BranaDb(private val odkladani: Odkladani) {
      * @return `false` = vypršel limit (zavření pokračuje; zápis na `zapis.dispatcher` stejně doběhne dřív)
      */
     suspend fun pockejNaOperace(limit: Duration = LIMIT_CEKANI): Boolean =
-        withTimeoutOrNull(limit) { _operace.first { it <= 0 } } != null
+        withTimeoutOrNull(limit) { pocitadlo.first { it <= 0 } } != null
 
     /** Výjimka s CORRUPT/NOTADB → [hlasPoskozeni]; výjimka se vždy předá dál. */
     fun <T> hlidej(blok: () -> T): T = try {

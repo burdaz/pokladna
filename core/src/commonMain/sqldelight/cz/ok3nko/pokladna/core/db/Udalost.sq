@@ -55,11 +55,11 @@ SELECT EXISTS (
 -- docs/25 kap. 2.4: poslední záznam typu s prefixem detailu (potvrzení času, rate-limit podle důvodu)
 posledniTypuSPrefixem:
 SELECT id, cas, detail FROM udalost
-WHERE typ = :typ AND substr(detail, 1, length(:prefix)) = :prefix ORDER BY id DESC LIMIT 1;
+WHERE typ = :typ AND :prefix = substr(detail, 1, length(:prefix)) ORDER BY id DESC LIMIT 1;
 
 -- K5 pro stavy řady podle operace bez ohledu na kód (bezpecak N-2.3)
 pocetTypuSPrefixemOd:
-SELECT count(*) FROM udalost WHERE typ = :typ AND substr(detail, 1, length(:prefix)) = :prefix AND cas >= :od;
+SELECT count(*) FROM udalost WHERE typ = :typ AND :prefix = substr(detail, 1, length(:prefix)) AND cas >= :od;
 
 -- Ruční vyloučení a rok odložených DB z auditu volby (oponent 15, 20)
 auditVolbyOd:

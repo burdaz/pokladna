@@ -50,6 +50,23 @@ internal class BezpecnyTrezor(private val t: ZarizeniTrezor, private val log: Lo
         Zapis(false, KOD_VYJIMKA_TREZORU)
     }
 
+    fun casFs(p: EetEnvironment): Trezor<Long> = cti("casFs") { t.casFs(p) }
+
+    /** Zápis stavu řady (docs/25 kap. 3.4): jen `rada/StavRadyTrezor.kt` (kontrola Z14c). */
+    fun ulozStavRady(p: EetEnvironment, s: StavRady): Zapis = zapis("ulozStavRady") { t.ulozStavRady(p, s) }
+
+    /** Zápis času FS (P1 A): volá PR 6 přes `rada/StavRadyTrezor.kt` (kontrola Z14c). */
+    fun ulozCasFs(p: EetEnvironment, cas: Long): Zapis = zapis("ulozCasFs") { t.ulozCasFs(p, cas) }
+
+    private inline fun zapis(op: String, blok: () -> Boolean): Zapis = try {
+        val ok = blok()
+        Zapis(ok, if (ok) 0 else KOD_ZAPIS_ODMITNUT)
+    } catch (e: Throwable) {
+        if (e is CancellationException) throw e
+        vyjimka(op, e)
+        Zapis(false, KOD_VYJIMKA_TREZORU)
+    }
+
     private inline fun <T> cti(op: String, blok: () -> Trezor<T>): Trezor<T> = try {
         blok()
     } catch (e: Throwable) {

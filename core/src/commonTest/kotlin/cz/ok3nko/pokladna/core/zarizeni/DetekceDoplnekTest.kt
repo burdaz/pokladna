@@ -201,6 +201,8 @@ class DetekceDoplnekTest {
             override fun existujeAlias(alias: String, instalace: String): Trezor<Boolean> =
                 throw IllegalArgumentException(tajne)
             override val prechodneKody: Set<Int> get() = throw IllegalStateException(tajne)
+            override fun casFs(prostredi: EetEnvironment): Trezor<Long> = throw IllegalStateException(tajne)
+            override fun ulozCasFs(prostredi: EetEnvironment, cas: Long): Boolean = throw IllegalStateException(tajne)
         }
         val zaznamy = mutableListOf<String>()
         val log = Logger(

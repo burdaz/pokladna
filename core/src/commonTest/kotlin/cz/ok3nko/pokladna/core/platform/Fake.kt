@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.core.platform
 
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.eet.format.PragueTime
 
 /** Hodiny pro testy: [ted] nastavitelné, monotónní čas roste s [posun]. */
 internal class FakeHodiny(var cas: Long = 1_800_000_000L) : Hodiny {
@@ -39,6 +40,12 @@ internal class FakeTrezor(
 
     /** Přepíše výsledek [stavyRady] (např. `Nedostupny`). */
     var stavyVysledek: Trezor<List<StavRady>>? = null
+
+    /** `false` → [ulozStavRady] vrátí `false` (trvale selhávající zápis stavu, docs/25 kap. 3.4). */
+    var zapisStavuUspeje = true
+
+    /** Před vrácením stavů (souběh `nactiJednou`). */
+    var priCteniStavu: (() -> Unit)? = null
 
     /** Alias → výsledek [existujeAlias]; neznámý alias = `Nalezeno(false)`. */
     val aliasy = mutableMapOf<String, Trezor<Boolean>>()
@@ -88,6 +95,7 @@ internal class FakeTrezor(
 
     override fun stavyRady(prostredi: EetEnvironment): Trezor<List<StavRady>> {
         cteniStavu++
+        priCteniStavu?.invoke()
         hod("stavyRady")
         if (!podpora) return Trezor.Nalezeno(emptyList())
         stavyVysledek?.let { return it }
@@ -98,14 +106,34 @@ internal class FakeTrezor(
         zapisyStavu++
         hod("ulozStavRady")
         if (!podpora) return false
+        if (!zapisStavuUspeje) return false
         val l = stavy.getOrPut(prostredi) { mutableListOf() }
         val i = l.indexOfFirst { it.rok == stav.rok && it.z == stav.z }
         if (i >= 0) {
             if (stav.posledni > l[i].posledni) l[i] = stav // nikdy nesníží, pořadí prvního zápisu zůstane
         } else {
             l += stav
-            while (l.size > ZarizeniTrezor.MAX_STAVU_RADY) l.removeAt(0) // odpadne nejdříve založená
+            while (l.size > ZarizeniTrezor.MAX_STAVU_RADY) l.remove(kVykliditi(l, stav.rok))
         }
+        return true
+    }
+
+    /** Čas FS (P1 A) podle prostředí; [casFsVysledek] přepíše výsledek čtení. */
+    val casyFs = mutableMapOf<EetEnvironment, Long>()
+    var casFsVysledek: Trezor<Long>? = null
+    var cteniCasuFs = 0
+
+    override fun casFs(prostredi: EetEnvironment): Trezor<Long> {
+        cteniCasuFs++
+        hod("casFs")
+        casFsVysledek?.let { return it }
+        return casyFs[prostredi]?.let { Trezor.Nalezeno(it) } ?: Trezor.Chybi
+    }
+
+    override fun ulozCasFs(prostredi: EetEnvironment, cas: Long): Boolean {
+        hod("ulozCasFs")
+        if (PragueTime.rok(cas) !in 2026..2099) return false
+        casyFs[prostredi] = maxOf(cas, casyFs[prostredi] ?: cas)
         return true
     }
 
@@ -117,6 +145,14 @@ internal class FakeTrezor(
     }
 
     companion object {
+        /**
+         * Pořadí vyklízení při stropu (docs/25 kap. 2.2): roky < [rok] − 1 (nejstarší), budoucí > [rok]
+         * (nejvzdálenější), pak [rok] − 1; rok zapisované položky nikdy. V rámci roku dříve založená.
+         */
+        fun kVykliditi(l: List<StavRady>, rok: Int): StavRady = l.filter { it.rok < rok - 1 }.minByOrNull { it.rok }
+            ?: l.filter { it.rok > rok }.maxByOrNull { it.rok }
+            ?: l.first { it.rok == rok - 1 }
+
         const val TAJEMSTVI = "/tajna/cesta"
         private val UUID = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
         private val ALIAS = Regex("^eet-(?:pg|prod)-[0-9a-f]{16}$")
