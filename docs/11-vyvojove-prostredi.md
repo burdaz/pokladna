@@ -95,6 +95,7 @@ EET_PLAYGROUND=1 ./gradlew :eet:jvmTest --tests '*PlaygroundIT*'   # reálně na
 rm core/src/commonMain/sqldelight/databases/1.db && ./gradlew :core:generateCommonMainPokladnaDbSchema   # přegenerovat 1.db po změně DDL v .sq (samostatný běh Gradlu)
 tools/ci/kontrola-sql.sh --samotest && tools/ci/kontrola-sql.sh   # kontrola SQL (Z1–Z14, docs/16 kap. 4.2, docs/22 kap. 6.2) jako v CI; bash 3.2 i Linux
 tools/ci/kontrola-site.sh --samotest && tools/ci/kontrola-site.sh # kontrola sítě (S1–S4, docs/20 kap. 8) jako v CI
+tools/ci/kontrola-prostredi.sh --samotest && tools/ci/kontrola-prostredi.sh   # kontrola míst vzniku prostředí (P1–P7, docs/27 kap. 4.3) jako v CI
 POKLADNA_MERENI=1 tools/claude/gradle.sh :core:jvmTest --tests '*MereniKontrolyTest*' --rerun   # opt-in měření quick_check/integrity_check na ročním a pětiletém vzorku (výsledky v 09 kap. 6); bez proměnné se přeskočí
 POKLADNA_MERENI=1 tools/claude/gradle.sh :core:jvmTest --tests '*MereniCteniOdlozenychTest*' --rerun   # opt-in měření zpevněného čtení odložených DB (výsledky v 09 kap. 6a)
 ./gradlew :androidApp:assembleDebug          # sestavení Android aplikace (jako CI)
@@ -251,6 +252,17 @@ Kermit, rotační lokální log, žádná telemetrie. Kód: `core/…/core/log/`
 - **Best-effort:** zápis je neblokující (fronta 256 zpráv, při přetečení se zprávy zahazují a počítají – počet je v hlavičce exportu); při ukončení procesu se poslední zprávy mohou ztratit. `kermit-io` při `IOException` jen vypíše `println` na standardní výstup (v release tedy i do Logcatu, bez obsahu zprávy). Pravdou je DB, ne log. Selhání souborů aplikaci neshodí (`Logovani.problemy`; bez souboru se v release neloguje nic).
 - **Pravidla pro kód:** nelogovat citlivé (hesla, klíče, PIN, e-maily zákazníků, celé XML/PEM) – redakce je pojistka, ne omluva. Používat **předanou instanci `Logger`** (konstruktorem), ne globální `Logger`/`Logger.Companion`. Výjimky logovat přes `logger.w/e(throwable)`; `CancellationException` není chyba (kromě `TimeoutCancellationException`).
 
+### Pojistka prostředí (`27`)
+
+Skripty: `tools/ci/kontrola-prostredi.sh [--samotest]` (zdroje, P1–P7) a `tools/release/check-apk-prostredi.sh` (APK; viz příkazy níže).
+
+- **iOS testovací binárka:** `iosSimulatorArm64Test` běží jako testovací `.kexe`, ne jako aplikace: `isDebugBinary=true`, `bundleIdentifier=null` → pojistka vyhodnotí **P3** (`Zablokovano`); `VstupyPojistkyIosTest` tvrdí jen `ladiciBinarka == true` a blokaci. Release testovací binárka: `isDebugBinary=false`, s `-g` `true` (v CI není, `27` kap. 4.4 a).
+- **Ruční checklist** (`27` kap. 4.5). Release se ručně testuje **jen na zařízení bez produkčního onboardingu a jen dokud platí B-2**.
+  - Android: debug APK → Domů s diagnostikou; release APK → Domů bez diagnostiky.
+  - **P5** (dočasná lokální větev, nikdy merge): Android release s `isDebuggable = true` / iOS release s `-g` ve `freeCompilerArgs` a Run v Release → chybová obrazovka. Ověřit: sdílení logu na zařízení funguje a log obsahuje řádek pojistky, **nežádá se BLE oprávnění**, **nevznikne DB** (Android `adb shell run-as <id> ls no_backup`/`files`, iOS Xcode → Download Container).
+  - **P6** (dočasně): Android natvrdo přepsaný vstup adaptéru (`ladiciBinarka = false` v debug); iOS `kotlin.envOverride.CONFIGURATION=Release` při Debug nebo přepsaný vstup adaptéru → chybová obrazovka, bez DB.
+  - iOS: Run (Debug) → Domů; Run se schématem Release → Domů (produkce); TestFlight build → Domů.
+
 ### Release build a kontrola verze
 
 Podrobný postup, Keychain a pravidla: `21`. Release skript spouští **jen autor ve vlastním terminálu**, nikdy Claude Code ani `tools/claude/gradle.sh`; hesla se neexportují (skript je bere z Keychain).
@@ -259,6 +271,8 @@ Podrobný postup, Keychain a pravidla: `21`. Release skript spouští **jen auto
 tools/release/check-version.sh               # jen version.properties a project.pbxproj
 tools/release/check-version.sh --android androidApp/build/outputs/apk/release/output-metadata.json
 tools/release/check-version.sh --ios <DerivedData>/Build/Products/Debug-iphonesimulator/Pokladna.app
+tools/release/check-apk-prostredi.sh --samotest        # logika nad falešným aapt2
+tools/release/check-apk-prostredi.sh --debug-metadata androidApp/build/outputs/apk/debug/output-metadata.json --release-metadata androidApp/build/outputs/apk/release/output-metadata.json   # ID + debuggable (docs/27 kap. 4.4); i cesta k APK; potřebuje aapt2
 tools/release/build-release.sh               # jen autor: build/release/pokladna-X.Y.Z.aab/.apk, tag vX.Y.Z na HEAD
 ./gradlew :androidApp:assembleRelease        # nepodepsaný release (bez hesel; cesta a alias nevadí; tak i v CI)
 ```

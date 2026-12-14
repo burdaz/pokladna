@@ -39,6 +39,10 @@ jobs:
         run: tools/ci/kontrola-site.sh --samotest
       - name: Kontrola sítě – Ktor jen v eet, bez logování Ktoru, interceptorů a cleartextu (docs/20 kap. 8)
         run: tools/ci/kontrola-site.sh
+      - name: Kontrola prostředí – samotest vzorů
+        run: tools/ci/kontrola-prostredi.sh --samotest
+      - name: Kontrola prostředí – místa vzniku prostředí, aliasy, typ binárky, build, shoda ID (docs/27 kap. 4.3)
+        run: tools/ci/kontrola-prostredi.sh
       - name: EET jádro – testy na JVM (golden testy proti vzorům FS)
         run: ./gradlew :eet:jvmTest --stacktrace
       - name: Core – testy na JVM a kompilace Android části (vč. device testů pro S7)
@@ -57,6 +61,15 @@ jobs:
           tools/release/check-version.sh \
             --android androidApp/build/outputs/apk/debug/output-metadata.json \
             --android androidApp/build/outputs/apk/release/output-metadata.json
+      - name: Android – kontrola APK, samotest
+        run: tools/release/check-apk-prostredi.sh --samotest
+      # aapt2 dump badging: release = konečné ID bez debuggable, debug = .debug s debuggable (docs/27 kap. 4.4);
+      # APK podle output-metadata.json (bez napevno zadaného názvu), žádný výstup = chyba
+      - name: Android – kontrola APK (ID a typ sestavení)
+        run: |
+          tools/release/check-apk-prostredi.sh \
+            --debug-metadata androidApp/build/outputs/apk/debug/output-metadata.json \
+            --release-metadata androidApp/build/outputs/apk/release/output-metadata.json
       - name: Reporty testů
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

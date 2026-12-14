@@ -1,7 +1,7 @@
 package cz.ok3nko.pokladna.ui.domu
 
 import androidx.lifecycle.ViewModel
-import cz.ok3nko.pokladna.SestaveniInfo
+import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

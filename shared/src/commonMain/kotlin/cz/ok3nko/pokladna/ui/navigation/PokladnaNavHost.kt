@@ -6,7 +6,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import cz.ok3nko.pokladna.DiagnostikaScreen
-import cz.ok3nko.pokladna.SestaveniInfo
+import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.ui.domu.DomuRoute
 import org.koin.compose.koinInject
 

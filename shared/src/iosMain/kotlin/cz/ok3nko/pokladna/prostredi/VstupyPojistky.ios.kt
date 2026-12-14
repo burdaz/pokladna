@@ -1,0 +1,22 @@
+@file:OptIn(ExperimentalNativeApi::class)
+
+package cz.ok3nko.pokladna.prostredi
+
+import platform.Foundation.NSBundle
+import kotlin.experimental.ExperimentalNativeApi
+import kotlin.native.Platform
+
+/**
+ * Adaptér pojistky prostředí (docs/27 kap. 2.3): typ Kotlin binárky (`Platform.isDebugBinary`; KGP ho
+ * u frameworku volí nejdřív podle `CONFIGURATION` z Xcode), ID = `NSBundle.mainBundle.bundleIdentifier`
+ * (nil → null). Každé čtení zvlášť; výjimka → `null` + název výjimky.
+ */
+internal fun vstupyPojistky(): VstupyPojistky {
+    val typ = runCatching { jeLadiciSestaveni() }
+    val id = runCatching { NSBundle.mainBundle.bundleIdentifier }
+    val chyba = (typ.exceptionOrNull() ?: id.exceptionOrNull())?.let { it::class.simpleName ?: "?" }
+    return VstupyPojistky(ladiciBinarka = typ.getOrNull(), idAplikace = id.getOrNull(), chybaCteni = chyba)
+}
+
+/** Typ binárky za běhu; jediné místo čtení `isDebugBinary` (hlídá tools/ci/kontrola-prostredi.sh). */
+internal fun jeLadiciSestaveni(): Boolean = Platform.isDebugBinary

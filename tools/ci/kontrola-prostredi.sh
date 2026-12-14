@@ -1,0 +1,413 @@
+#!/usr/bin/env bash
+# Kontrola míst, kde vzniká prostředí EET (docs/27 kap. 4.3, P3 A). Blokující krok CI.
+# Pojistka proti omylu (i agenta), ne bezpečnostní hranice; primární kontrolou výsledku je
+# tools/release/check-apk-prostredi.sh a runtime pojistka v shared (prostredi/OvereneProstredi.kt).
+#   P1  `vyhodnot(`, `VstupyPojistky(`, `provedStart(` (i odkaz `::`) jen v OvereneProstredi.kt, Start.kt,
+#       adaptérech VstupyPojistky.{android,ios}.kt a di/PokladnaDi.{android,ios}.kt
+#   P2  `SestaveniInfo(` (i `::SestaveniInfo`) jen v prostredi/Start.kt (modulyGrafu) a v souboru třídy
+#   P3  `setOf/listOf/arrayOf(EetEnvironment.` (i mutableSetOf/hashSetOf/mutableListOf …), `buildSet`/`buildList`
+#       s `EetEnvironment.` na témže řádku, `EetEnvironment.entries/values`,
+#       `ktorEetOdesilacFactory(`, `OtevreniParametry(` jen v di/ModulyProstredi.kt (PR 5–6);
+#       výjimka DiagnostikaScreen.kt, a to jen přesně `ktorEetOdesilacFactory(setOf(EetEnvironment.PLAYGROUND))`
+#       a bez `PRODUKCE`; `PovolenaDb(` jen v prostredi/OvereneProstredi.kt; `startKoin(`/`startKoin {`
+#       a `spustitPokladnaDi(` (i `::`) jen v di/PokladnaDi.kt a prostredi/Start.kt
+#   P4  aliasy a hvězdičky: import EetEnvironment `as` / `.*` / `.<člen>`, import ktorEetOdesilacFactory `as`,
+#       alias OvereneProstredi/SestaveniInfo/PovolenaDb (import `as`, typealias) – všude; Swift bez `EetEnvironment`
+#   P5  `isDebugBinary`, `FLAG_DEBUGGABLE`, `jeLadiciSestaveni`, `BuildConfig.DEBUG` jen v adaptérech
+#   P6  žádný přepis vstupu z Xcode (Gradle property kotlin.env…Override) v `**/*.kts`, `**/gradle.properties`,
+#       iosApp, workflow a skriptech `tools/`; žádné `"-g"` ani `debuggable`/`isDebuggable` v `**/*.kts`
+#       a manifestech; v `**/gradle.properties` navíc ani volné `-g`
+#   P7  ID_PRODUKCE/ID_LADICI (OvereneProstredi.kt) = applicationId (+ applicationIdSuffix) v
+#       androidApp/build.gradle.kts = release_id (+ `.debug`) v tools/release/check-bundle-id.sh
+# Rozsah P1–P5: `shared/src/**/*.kt`, `androidApp/src/**/*.kt` (i src/debug, src/release), `iosApp/**/*.swift`;
+# testové zdroje (`src/*Test`, `src/test`) vyňaté. Povolené soubory přesnou celou cestou.
+# Komentáře se nevynechávají (zákaz platí i pro ně – stačí je přeformulovat). Literály
+# `EetEnvironment.PRODUKCE/PLAYGROUND` v porovnáních (UI, B-2, pruh TEST) jsou legitimní a nehlídají se.
+# Exit: 0 = v pořádku, 1 = porušení, 2 = chyba (git, prázdný rozsah, nečitelné konstanty).
+#
+# Použití:
+#   tools/ci/kontrola-prostredi.sh             # kontrola sledovaných souborů (git grep)
+#   tools/ci/kontrola-prostredi.sh --samotest  # ověří pravidla na dočasném git repu
+set -euo pipefail
+if ! top=$(git rev-parse --show-toplevel 2>/dev/null) || [ -z "$top" ]; then
+  echo "kontrola-prostredi: není git repozitář (git rev-parse selhal)" >&2
+  exit 2
+fi
+cd "$top" || exit 2
+
+SH=shared/src/commonMain/kotlin/cz/ok3nko/pokladna
+OP=$SH/prostredi/OvereneProstredi.kt
+ST=$SH/prostredi/Start.kt
+SI=$SH/prostredi/SestaveniInfo.kt
+MP=$SH/di/ModulyProstredi.kt
+PD=$SH/di/PokladnaDi.kt
+DG=$SH/DiagnostikaScreen.kt
+VA=shared/src/androidMain/kotlin/cz/ok3nko/pokladna/prostredi/VstupyPojistky.android.kt
+VI=shared/src/iosMain/kotlin/cz/ok3nko/pokladna/prostredi/VstupyPojistky.ios.kt
+DA=shared/src/androidMain/kotlin/cz/ok3nko/pokladna/di/PokladnaDi.android.kt
+DI=shared/src/iosMain/kotlin/cz/ok3nko/pokladna/di/PokladnaDi.ios.kt
+GA=androidApp/build.gradle.kts
+BI=tools/release/check-bundle-id.sh
+
+ZDROJE=( ':(glob)shared/src/**/*.kt' ':(glob)androidApp/src/**/*.kt' ':(glob)iosApp/**/*.swift'
+  ':(exclude,glob)**/src/*Test/**' ':(exclude,glob)**/src/test/**' )
+SWIFT=( ':(glob)iosApp/**/*.swift' )
+# P6a (přepis vstupu z Xcode): build soubory, iosApp, workflow a skripty; P6b (-g, debuggable): build soubory
+OVERRIDE=( ':(glob)**/*.kts' ':(glob)**/gradle.properties' ':(glob)iosApp/**' ':(glob).github/workflows/**'
+  ':(glob)tools/**/*.sh' ':(exclude,literal)tools/ci/kontrola-prostredi.sh' )
+BUILD_KTS=( ':(glob)**/*.kts' ':(glob)**/AndroidManifest.xml' )
+BUILD_PROP=( ':(glob)**/gradle.properties' )
+
+S='[[:space:]]*'
+K='([^A-Za-z0-9_]|$)'
+P1_VZOR="(vyhodnot|VstupyPojistky|provedStart)$S\\(|::$S(vyhodnot|VstupyPojistky|provedStart)$K"
+P2_VZOR="SestaveniInfo$S\\(|::${S}SestaveniInfo$K"
+P3_VZOR="([sS]etOf|[lL]istOf|[aA]rrayOf)$S(<${S}EetEnvironment$S>)?$S\\($S([A-Za-z0-9_.]*\\.)?EetEnvironment\\.|build(Set|List)$S[<({].*EetEnvironment\\.|EetEnvironment\\.(entries|values)|ktorEetOdesilacFactory$S\\(|::${S}ktorEetOdesilacFactory$K|OtevreniParametry$S\\(|::${S}OtevreniParametry$K"
+P3_DIAG='ktorEetOdesilacFactory(setOf(EetEnvironment.PLAYGROUND))'
+P3_DB_VZOR="PovolenaDb$S\\(|::${S}PovolenaDb$K"
+P3_KOIN_VZOR="(startKoin|spustitPokladnaDi)$S[({]|::$S(startKoin|spustitPokladnaDi)$K"
+I="import[[:space:]]+[A-Za-z0-9_.\`]*"
+P4_VZOR="${I}EetEnvironment\`?[[:space:]]+as([[:space:]]|$)|${I}EetEnvironment\`?\\.|${I}ktorEetOdesilacFactory\`?[[:space:]]+as([[:space:]]|$)|${I}(OvereneProstredi|SestaveniInfo|PovolenaDb)\`?[[:space:]]+as([[:space:]]|$)|typealias[^=]*=$S[A-Za-z0-9_.\`]*(EetEnvironment|OvereneProstredi|SestaveniInfo|PovolenaDb)$K"
+P5_VZOR='isDebugBinary|FLAG_DEBUGGABLE|jeLadiciSestaveni|BuildConfig\.DEBUG'
+# P6: přepis vstupu (kotlin.env…Override.*), přepínač -g (v kts v uvozovkách, v properties volně), debuggable
+P6A_VZOR='env[O]verride'
+P6B_VZOR='"-g"|[dD]ebuggable'
+P6C_VZOR='"-g"|(^|[[:space:]=,])-g([[:space:],]|$)|[dD]ebuggable'
+
+poruseni=0
+
+# rozsah <název> <pathspec…> – rozsah nesmí být prázdný (přejmenovaný modul by pravidlo tiše vypnul)
+rozsah() {
+  local nazev=$1 pocet
+  shift
+  pocet=$(git ls-files -- "$@" | wc -l | tr -d ' ') || { echo "kontrola-prostredi: git ls-files selhal ($nazev)" >&2; exit 2; }
+  [ "$pocet" -gt 0 ] || { echo "kontrola-prostredi: $nazev – žádné soubory v rozsahu" >&2; exit 2; }
+}
+
+# hledej <název> <popis> <vzor> <pathspec…> – shoda = porušení
+hledej() {
+  local nazev=$1 popis=$2 vzor=$3 rc
+  shift 3
+  set +e
+  git grep -n -E -e "$vzor" -- "$@"
+  rc=$?
+  set -e
+  case $rc in
+    0) echo "kontrola-prostredi: PORUŠENÍ $nazev – $popis" >&2; poruseni=$((poruseni + 1)) ;;
+    1) ;;
+    *) echo "kontrola-prostredi: git grep selhal ($nazev, $rc)" >&2; exit 2 ;;
+  esac
+}
+
+# mimo <název> <popis> <vzor> [povolený soubor…] – vzor v rozsahu ZDROJE jen v povolených souborech
+mimo() {
+  local nazev=$1 popis=$2 vzor=$3 p
+  shift 3
+  local vyjimky=()
+  for p in "$@"; do vyjimky+=( ":(exclude,literal)$p" ); done
+  hledej "$nazev" "$popis" "$vzor" "${ZDROJE[@]}" ${vyjimky[@]+"${vyjimky[@]}"}
+}
+
+# konstanta <název> <soubor> <sed výraz> – právě jedna neprázdná hodnota, jinak exit 2
+konstanta() {
+  local nazev=$1 soubor=$2 vyraz=$3 hodnoty pocet
+  [ -r "$soubor" ] || { echo "kontrola-prostredi: P7 – nečitelný $soubor" >&2; exit 2; }
+  hodnoty=$(sed -n -E "$vyraz" "$soubor") || { echo "kontrola-prostredi: P7 – sed selhal ($soubor)" >&2; exit 2; }
+  pocet=$(printf '%s' "$hodnoty" | grep -c . || true)
+  if [ "$pocet" -ne 1 ]; then
+    echo "kontrola-prostredi: P7 – $nazev v $soubor: čeká se právě jedna hodnota, nalezeno $pocet" >&2
+    exit 2
+  fi
+  printf '%s' "$hodnoty"
+}
+
+if [ "${1:-}" != "--samotest" ]; then
+  rozsah "rozsah zdrojů" "${ZDROJE[@]}"
+  rozsah "rozsah build souborů (kts)" "${BUILD_KTS[@]}"
+  rozsah "rozsah build souborů (gradle.properties)" "${BUILD_PROP[@]}"
+  mimo P1 "vznik prostředí (vyhodnot/VstupyPojistky/provedStart) mimo pojistku a start" "$P1_VZOR" \
+    "$OP" "$ST" "$VA" "$VI" "$DA" "$DI"
+  mimo P2 "SestaveniInfo mimo modulyGrafu (Start.kt) a soubor třídy" "$P2_VZOR" "$ST" "$SI"
+  mimo P3 "množina prostředí, odesílač nebo parametry DB mimo di/ModulyProstredi.kt" "$P3_VZOR" "$MP" "$DG"
+  mimo P3 "PovolenaDb mimo prostredi/OvereneProstredi.kt" "$P3_DB_VZOR" "$OP"
+  mimo P3 "start Koinu (startKoin/spustitPokladnaDi) mimo di/PokladnaDi.kt a prostredi/Start.kt" \
+    "$P3_KOIN_VZOR" "$PD" "$ST"
+  # P3 výjimka: DiagnostikaScreen.kt jen s PLAYGROUND (řádek po odečtení povoleného tvaru nesmí nic obsahovat)
+  if git ls-files --error-unmatch -- "$DG" >/dev/null 2>&1; then
+    set +e
+    radky=$(git grep -h -n -E -e "$P3_VZOR" -- "$DG")
+    rc=$?
+    set -e
+    [ "$rc" -le 1 ] || { echo "kontrola-prostredi: git grep selhal (P3 diagnostika, $rc)" >&2; exit 2; }
+    if [ -n "$radky" ]; then
+      while IFS= read -r radek; do
+        zbytek=${radek#*:}
+        zbytek=${zbytek//"$P3_DIAG"/}
+        if printf '%s\n' "$zbytek" | grep -q -E -e "$P3_VZOR|PRODUKCE"; then
+          echo "$DG:$radek" >&2
+          echo "kontrola-prostredi: PORUŠENÍ P3 – DiagnostikaScreen smí jen $P3_DIAG" >&2
+          poruseni=$((poruseni + 1))
+        fi
+      done <<< "$radky"
+    fi
+  fi
+  hledej P4 "alias nebo hvězdička u EetEnvironment/ktorEetOdesilacFactory/OvereneProstredi/SestaveniInfo" \
+    "$P4_VZOR" "${ZDROJE[@]}"
+  if git ls-files -- "${SWIFT[@]}" | grep -q .; then
+    hledej P4 "EetEnvironment ve Swiftu" 'EetEnvironment' "${SWIFT[@]}"
+  fi
+  mimo P5 "typ binárky čtený mimo adaptér pojistky" "$P5_VZOR" "$VA" "$VI"
+  hledej P6 "přepis vstupu z Xcode (rozpojí typ binárky a bundle ID)" "$P6A_VZOR" "${OVERRIDE[@]}"
+  hledej P6 "-g nebo debuggable v buildu (rozpojí typ binárky a ID)" "$P6B_VZOR" "${BUILD_KTS[@]}"
+  hledej P6 "-g nebo debuggable v gradle.properties" "$P6C_VZOR" "${BUILD_PROP[@]}"
+
+  # P7: konstanty = applicationId (+ přípona) = release_id (+ .debug)
+  id_prod=$(konstanta ID_PRODUKCE "$OP" 's/^internal const val ID_PRODUKCE = "([^"]*)"$/\1/p')
+  id_lad=$(konstanta ID_LADICI "$OP" 's/^internal const val ID_LADICI = "([^"]*)"$/\1/p')
+  app_id=$(konstanta applicationId "$GA" 's/^[[:space:]]*applicationId = "([^"]*)"[[:space:]]*$/\1/p')
+  pripona=$(konstanta applicationIdSuffix "$GA" 's/^[[:space:]]*applicationIdSuffix = "([^"]*)"[[:space:]]*$/\1/p')
+  release_id=$(konstanta release_id "$BI" 's/^release_id="([^"]*)"$/\1/p')
+  if ! grep -q -F -e 'check Debug "$sdk" "$release_id.debug"' "$BI"; then
+    echo "kontrola-prostredi: P7 – $BI neověřuje Debug jako \"\$release_id.debug\"" >&2
+    exit 2
+  fi
+  if [ "$id_prod" != "$app_id" ] || [ "$id_prod" != "$release_id" ] || [ "$id_lad" != "$app_id$pripona" ] ||
+    [ "$id_lad" != "$release_id.debug" ]; then
+    echo "kontrola-prostredi: PORUŠENÍ P7 – ID_PRODUKCE=$id_prod ID_LADICI=$id_lad, applicationId=$app_id" \
+      "applicationIdSuffix=$pripona, release_id=$release_id (+.debug) se musí shodovat" >&2
+    poruseni=$((poruseni + 1))
+  fi
+
+  if [ "$poruseni" -gt 0 ]; then exit 1; fi
+  echo "kontrola-prostredi: OK"
+  exit 0
+fi
+
+# --- samotest: dočasné git repo s minimální strukturou, každý případ zvlášť ---
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY  # nikdy nesahat na index skutečného repa (hooky)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+repo="$tmp/repo"
+mkdir -p "$repo/tools/ci"
+cp tools/ci/kontrola-prostredi.sh "$repo/tools/ci/"
+git -C "$repo" init -q
+selhalo=0
+
+zapis() {
+  mkdir -p "$(dirname "$repo/$1")"
+  printf '%s\n' "$2" > "$repo/$1"
+}
+
+zaklad() {
+  zapis "$OP" 'internal const val ID_PRODUKCE = "cz.ok3nko.pokladna"
+internal const val ID_LADICI = "cz.ok3nko.pokladna.debug"
+internal class VstupyPojistky(val a: Boolean?)
+fun vyhodnot(v: VstupyPojistky) = EetEnvironment.PRODUKCE
+fun db() = setOf(PovolenaDb(EetEnvironment.PRODUKCE, RezimDb.PLNY))'
+  zapis "$ST" 'fun provedStart(v: VstupyPojistky) { val s = OvereneProstredi.vyhodnot(v); single { SestaveniInfo(o) } }
+fun x(spustKoin: (List<Module>) -> Unit = ::spustitPokladnaDi) = spustitPokladnaDi(m)'
+  zapis "$PD" 'internal fun spustitPokladnaDi(moduly: List<Module>) { startKoin { modules(moduly) } }'
+  zapis "$SI" 'class SestaveniInfo(overene: OvereneProstredi)'
+  zapis "$VA" 'fun vstupyPojistky(k: Context) = VstupyPojistky(jeLadiciSestaveni(k))
+fun jeLadiciSestaveni(k: Context) = (k.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0'
+  zapis "$VI" 'fun vstupyPojistky() = VstupyPojistky(jeLadiciSestaveni())
+fun jeLadiciSestaveni() = Platform.isDebugBinary'
+  zapis "$DA" 'fun startPokladnaDi(app: Application) { provedStart(vstupy = vstupyPojistky(app)) }'
+  zapis "$DI" 'fun startPokladnaDi() { provedStart(vstupy = vstupyPojistky()) }'
+  zapis "$DG" 'import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.eet.odesilani.ktorEetOdesilacFactory
+val o by lazy { ktorEetOdesilacFactory(setOf(EetEnvironment.PLAYGROUND)).vytvor(EetEnvironment.PLAYGROUND) }
+val j = koinInject<SestaveniInfo>().jeLadici'
+  zapis "$SH/ui/PokladnaApp.kt" 'val b = if (p == EetEnvironment.PRODUKCE) 1 else 0 // porovnání je legitimní'
+  zapis androidApp/src/main/kotlin/MainActivity.kt 'if (jeStartPovolen()) permissionRequest.launch(p)'
+  zapis androidApp/src/test/kotlin/T.kt 'val x = OvereneProstredi.vyhodnot(VstupyPojistky(true))'
+  zapis shared/src/commonTest/kotlin/T.kt 'val s = SestaveniInfo(overeneProTest(true)); val m = setOf(EetEnvironment.PRODUKCE)'
+  zapis iosApp/iosApp/iOSApp.swift 'PokladnaDi_iosKt.startPokladnaDi()'
+  zapis "$GA" 'android {
+    defaultConfig {
+        applicationId = "cz.ok3nko.pokladna"
+    }
+    buildTypes {
+        getByName("debug") {
+            applicationIdSuffix = ".debug"
+        }
+    }
+}'
+  zapis shared/build.gradle.kts 'kotlin { iosTarget.binaries.framework { baseName = "Shared" } }'
+  zapis gradle.properties 'org.gradle.jvmargs=-Xmx4096M -Dfile.encoding=UTF-8'
+  zapis androidApp/src/main/AndroidManifest.xml '<manifest><application android:allowBackup="false"/></manifest>'
+  zapis "$BI" 'release_id="cz.ok3nko.pokladna"
+  check Debug "$sdk" "$release_id.debug"'
+  zapis iosApp/Configuration/Config.xcconfig 'BUNDLE_ID=cz.ok3nko.pokladna'
+  git -C "$repo" add -A
+}
+
+# spust <očekávaný exit> <popis>
+spust() {
+  local ocek=$1 popis=$2 rc
+  git -C "$repo" add -A
+  set +e
+  (cd "$repo" && env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE tools/ci/kontrola-prostredi.sh) >/dev/null 2>&1
+  rc=$?
+  set -e
+  if [ "$rc" -ne "$ocek" ]; then
+    echo "samotest SELHAL: $popis (čekáno $ocek, bylo $rc)"
+    selhalo=$((selhalo + 1))
+  fi
+}
+
+# vrat – repo zpět do základu
+vrat() {
+  git -C "$repo" rm -rq --cached . && rm -rf "$repo/shared" "$repo/androidApp" "$repo/iosApp" "$repo/tools/release" \
+    "$repo/gradle.properties" "$repo/settings.gradle.kts" "$repo/.github" "$repo/x"
+  zaklad
+}
+
+# pripad <očekávaný exit> <popis> <soubor> <obsah> – připíše řádek k souboru (nebo ho vytvoří), ověří, vrátí základ
+pripad() {
+  local ocek=$1 popis=$2 soubor=$3 obsah=$4
+  mkdir -p "$(dirname "$repo/$soubor")"
+  printf '%s\n' "$obsah" >> "$repo/$soubor"
+  spust "$ocek" "$popis"
+  vrat
+}
+
+# nahrad <očekávaný exit> <popis> <soubor> <obsah> – přepíše soubor
+nahrad() {
+  local ocek=$1 popis=$2 soubor=$3 obsah=$4
+  zapis "$soubor" "$obsah"
+  spust "$ocek" "$popis"
+  vrat
+}
+
+N=$SH/ui/Novy.kt
+zaklad
+spust 0 "základ (povolené tvary)"
+# P1
+pripad 1 "P1 vyhodnot mimo pojistku"            "$N" 'val s = OvereneProstredi.vyhodnot(v)'
+pripad 1 "P1 vyhodnot s mezerou"                "$N" 'val s = OvereneProstredi.vyhodnot (v)'
+pripad 1 "P1 odkaz ::vyhodnot"                  "$N" 'val f = OvereneProstredi.Companion::vyhodnot'
+pripad 1 "P1 VstupyPojistky v androidApp"       androidApp/src/main/kotlin/A.kt 'val v = VstupyPojistky(false, "cz.ok3nko.pokladna")'
+pripad 1 "P1 VstupyPojistky v src/release"      androidApp/src/release/kotlin/A.kt 'val v = VstupyPojistky(false, id)'
+pripad 1 "P1 provedStart v jiném souboru di"    "$SH/di/PokladnaDi.kt" 'fun x() = provedStart(v, a, b)'
+pripad 1 "P1 provedStart v komentáři"           "$N" '// provedStart(v, a, b) se tu nevolá'
+pripad 1 "P1 vyhodnot v jvmMain"                shared/src/jvmMain/kotlin/A.kt 'val s = vyhodnot(v)'
+pripad 0 "P1 v testu povoleno"                  shared/src/androidHostTest/kotlin/A.kt 'val s = OvereneProstredi.vyhodnot(v)'
+pripad 0 "P1 název bez závorky v komentáři"     "$N" '// jen `provedStart` volá logování'
+# P2
+pripad 1 "P2 SestaveniInfo( mimo Start.kt"      "$N" 'val i = SestaveniInfo(overene)'
+pripad 1 "P2 ::SestaveniInfo"                   "$N" 'single(::SestaveniInfo)'
+pripad 1 "P2 SestaveniInfo v adaptéru"          "$VA" 'val i = SestaveniInfo(o)'
+pripad 0 "P2 typ v parametru povolen"           "$N" 'class D(s: SestaveniInfo)'
+# P3
+pripad 1 "P3 setOf(EetEnvironment.PRODUKCE)"    "$N" 'val m = setOf(EetEnvironment.PRODUKCE)'
+pripad 1 "P3 setOf s mezerou"                   "$N" 'val m = setOf( EetEnvironment.PLAYGROUND)'
+pripad 1 "P3 mutableSetOf"                      "$N" 'val m = mutableSetOf(EetEnvironment.PRODUKCE)'
+pripad 1 "P3 setOf<EetEnvironment>"             "$N" 'val m = setOf<EetEnvironment>(EetEnvironment.PRODUKCE)'
+pripad 1 "P3 plně kvalifikované"                "$N" 'val m = setOf(cz.ok3nko.eet.api.EetEnvironment.PRODUKCE)'
+pripad 1 "P3 EetEnvironment.entries"            "$N" 'val m = EetEnvironment.entries.toSet()'
+pripad 1 "P3 EetEnvironment.values()"           "$N" 'val m = EetEnvironment.values().toSet()'
+pripad 1 "P3 ktorEetOdesilacFactory mimo DI"    "$N" 'val f = ktorEetOdesilacFactory(m)'
+pripad 1 "P3 ::ktorEetOdesilacFactory"          "$N" 'val f = ::ktorEetOdesilacFactory'
+pripad 1 "P3 OtevreniParametry mimo DI"         "$N" 'val p = OtevreniParametry(EetEnvironment.PRODUKCE, RezimDb.PLNY)'
+pripad 0 "P3 v ModulyProstredi.kt povoleno"     "$MP" 'val f = ktorEetOdesilacFactory(overene.povoleneDb(false).map { it.prostredi }.toSet())'
+pripad 0 "P3 porovnání literálu povoleno"       "$N" 'if (p == EetEnvironment.PLAYGROUND) pruh()'
+pripad 1 "P3 diagnostika s PRODUKCE"            "$DG" 'val p = ktorEetOdesilacFactory(setOf(EetEnvironment.PRODUKCE))'
+pripad 1 "P3 diagnostika s proměnnou"           "$DG" 'val p = ktorEetOdesilacFactory(mnozina)'
+pripad 1 "P3 diagnostika vytvor(PRODUKCE)"      "$DG" 'val p = ktorEetOdesilacFactory(setOf(EetEnvironment.PLAYGROUND)).vytvor(EetEnvironment.PRODUKCE)'
+pripad 1 "P3 diagnostika přes řádky"            "$DG" 'val p = ktorEetOdesilacFactory(
+    setOf(EetEnvironment.PLAYGROUND))'
+pripad 1 "P3 diagnostika OtevreniParametry"     "$DG" 'val p = OtevreniParametry(EetEnvironment.PLAYGROUND, RezimDb.JEN_OVERENI)'
+pripad 1 "P3 diagnostika dvakrát setOf"         "$DG" 'val p = ktorEetOdesilacFactory(setOf(EetEnvironment.PLAYGROUND)) + setOf(EetEnvironment.PLAYGROUND)'
+pripad 1 "P3 listOf"                            "$N" 'val m = listOf(EetEnvironment.PRODUKCE, EetEnvironment.PLAYGROUND)'
+pripad 1 "P3 mutableListOf"                     "$N" 'val m = mutableListOf(EetEnvironment.PRODUKCE)'
+pripad 1 "P3 arrayOf"                           "$N" 'val m = arrayOf(EetEnvironment.PRODUKCE)'
+pripad 1 "P3 arrayOf<EetEnvironment>"           "$N" 'val m = arrayOf<EetEnvironment>(EetEnvironment.PLAYGROUND)'
+pripad 1 "P3 buildSet"                          "$N" 'val m = buildSet { add(EetEnvironment.PRODUKCE) }'
+pripad 1 "P3 buildList s typem"                 "$N" 'val m = buildList<EetEnvironment> { add(EetEnvironment.PLAYGROUND) }'
+pripad 1 "P3 buildSet s kapacitou"              "$N" 'val m = buildSet(2) { add(EetEnvironment.PRODUKCE) }'
+pripad 1 "P3 listOf v diagnostice"              "$DG" 'val m = listOf(EetEnvironment.PLAYGROUND)'
+pripad 0 "P3 listOf bez prostředí povolen"      "$N" 'val m = listOf(RezimDb.PLNY, RezimDb.JEN_OVERENI)'
+pripad 0 "P3 buildList bez prostředí povolen"   "$N" 'val m = buildList { add(1) }'
+pripad 1 "P3 PovolenaDb mimo OvereneProstredi"  "$N" 'val d = PovolenaDb(EetEnvironment.PRODUKCE, RezimDb.PLNY)'
+pripad 1 "P3 PovolenaDb v ModulyProstredi"      "$MP" 'val d = PovolenaDb(p, RezimDb.PLNY)'
+pripad 1 "P3 PovolenaDb s mezerou"              "$ST" 'val d = PovolenaDb (p, RezimDb.PLNY)'
+pripad 1 "P3 ::PovolenaDb"                      "$N" 'val f = ::PovolenaDb'
+pripad 0 "P3 PovolenaDb jako typ povolen"       "$MP" 'fun otevri(d: PovolenaDb) = d.rezim'
+pripad 0 "P3 PovolenaDb v testu povolen"        shared/src/commonTest/kotlin/B.kt 'val d = PovolenaDb(EetEnvironment.PRODUKCE, RezimDb.PLNY)'
+pripad 1 "P3 startKoin { v adaptéru DI"         "$DA" 'fun x() = startKoin { modules(m) }'
+pripad 1 "P3 GlobalContext.startKoin("          androidApp/src/main/kotlin/A.kt 'val k = GlobalContext.startKoin(app)'
+pripad 1 "P3 startKoin v jiném souboru di"      "$SH/di/AppModule.kt" 'fun x() = startKoin{ modules(m) }'
+pripad 1 "P3 spustitPokladnaDi mimo start"      "$N" 'spustitPokladnaDi(moduly)'
+pripad 1 "P3 ::spustitPokladnaDi mimo start"    "$DA" 'val f = ::spustitPokladnaDi'
+pripad 1 "P3 spustitPokladnaDi v iosMain"       shared/src/iosMain/kotlin/A.kt 'fun x() = spustitPokladnaDi (listOf(m))'
+pripad 0 "P3 startKoin v testu povolen"         shared/src/androidHostTest/kotlin/B.kt 'startKoin { modules(module { }) }'
+pripad 0 "P3 stopKoin a název v komentáři"      "$N" '// startKoin běží jen v PokladnaDi.kt; stopKoin()'
+pripad 1 "P4 import PovolenaDb as"              "$N" 'import cz.ok3nko.pokladna.prostredi.PovolenaDb as D'
+pripad 1 "P4 typealias PovolenaDb"              "$N" 'typealias D = PovolenaDb'
+# P4
+pripad 1 "P4 import EetEnvironment as"          "$N" 'import cz.ok3nko.eet.api.EetEnvironment as Prostredi'
+pripad 1 "P4 import EetEnvironment.*"           "$N" 'import cz.ok3nko.eet.api.EetEnvironment.*'
+pripad 1 "P4 import EetEnvironment.PRODUKCE"    "$N" 'import cz.ok3nko.eet.api.EetEnvironment.PRODUKCE'
+pripad 1 "P4 import ktorEetOdesilacFactory as"  "$N" 'import cz.ok3nko.eet.odesilani.ktorEetOdesilacFactory as tovarna'
+pripad 1 "P4 import OvereneProstredi as"        "$N" 'import cz.ok3nko.pokladna.prostredi.OvereneProstredi as O'
+pripad 1 "P4 import SestaveniInfo as"           androidApp/src/main/kotlin/A.kt 'import cz.ok3nko.pokladna.prostredi.SestaveniInfo as S'
+pripad 1 "P4 typealias EetEnvironment"          "$N" 'typealias P = cz.ok3nko.eet.api.EetEnvironment'
+pripad 1 "P4 typealias SestaveniInfo"           "$N" 'internal typealias S = SestaveniInfo'
+pripad 1 "P4 alias i v povoleném souboru"       "$MP" 'import cz.ok3nko.eet.api.EetEnvironment as E'
+pripad 1 "P4 EetEnvironment ve Swiftu"          iosApp/iosApp/A.swift 'let p = EetEnvironment.produkce'
+pripad 1 "P4 alias v backtickách"                "$N" 'import cz.ok3nko.eet.api.`EetEnvironment` as Prostredi'
+pripad 1 "P4 alias OvereneProstredi v adaptéru" "$VA" 'import cz.ok3nko.pokladna.prostredi.OvereneProstredi as O'
+pripad 1 "P4 typealias OvereneProstredi"        "$N" 'typealias O = cz.ok3nko.pokladna.prostredi.OvereneProstredi'
+pripad 1 "P3 hashSetOf"                         "$N" 'val m = hashSetOf(EetEnvironment.PRODUKCE)'
+pripad 1 "P1 VstupyPojistky v jvmMain"          shared/src/jvmMain/kotlin/B.kt 'val v = VstupyPojistky(true, "x")'
+pripad 1 "P6 envOverride v xcconfig iosApp"     iosApp/Configuration/Extra.xcconfig 'kotlin.envOverride.CONFIGURATION=Release'
+pripad 0 "P4 běžný import povolen"             "$N" 'import cz.ok3nko.eet.api.EetEnvironment'
+# P5
+pripad 1 "P5 isDebugBinary mimo adaptér"        shared/src/iosMain/kotlin/A.kt 'val d = Platform.isDebugBinary'
+pripad 1 "P5 FLAG_DEBUGGABLE v androidApp"      androidApp/src/main/kotlin/A.kt 'val d = info.flags and ApplicationInfo.FLAG_DEBUGGABLE'
+pripad 1 "P5 jeLadiciSestaveni mimo adaptér"    "$SH/log/Logovani.kt" 'val d = jeLadiciSestaveni()'
+pripad 1 "P5 BuildConfig.DEBUG"                 androidApp/src/main/kotlin/A.kt 'if (BuildConfig.DEBUG) x()'
+pripad 1 "P5 isDebugBinary ve Swiftu"           iosApp/iosApp/A.swift 'let d = isDebugBinary'
+# P6
+pripad 1 "P6 envOverride v gradle.properties"   gradle.properties 'kotlin.envOverride.CONFIGURATION=Release'
+pripad 1 "P6 envOverride v pbxproj"             iosApp/iosApp.xcodeproj/project.pbxproj 'shellScript = "./gradlew -Pkotlin.envOverride.CONFIGURATION=Debug embedAndSign";'
+pripad 1 "P6 envOverride ve workflow"           .github/workflows/ci.yml 'run: ./gradlew -Pkotlin.envOverride.CONFIGURATION=Release x'
+pripad 1 "P6 envOverride v skriptu"             tools/release/x.sh './gradlew -Pkotlin.envOverride.CONFIGURATION=Release'
+pripad 1 "P6 -g ve freeCompilerArgs"            shared/build.gradle.kts 'freeCompilerArgs += "-g"'
+pripad 1 "P6 -g v gradle.properties"            gradle.properties 'kotlin.native.binary.freeCompilerArgs=-g'
+pripad 1 "P6 isDebuggable"                      "$GA" 'android { buildTypes { getByName("release") { isDebuggable = true } } }'
+pripad 1 "P6 debuggable binárky"                shared/build.gradle.kts 'binaries.framework { debuggable = true }'
+pripad 1 "P6 android:debuggable v manifestu"    androidApp/src/release/AndroidManifest.xml '<application android:debuggable="true"/>'
+pripad 1 "P6 settings.gradle.kts"               settings.gradle.kts 'gradle.extra["kotlin.envOverride.CONFIGURATION"] = "Release"'
+pripad 0 "P6 -Xmx a -D v properties povoleno"   gradle.properties 'kotlin.daemon.jvmargs=-Xmx3072M -Dx=y'
+# P7
+nahrad 1 "P7 jiné applicationId"                "$GA" 'applicationId = "cz.ok3nko.jina"
+applicationIdSuffix = ".debug"'
+nahrad 1 "P7 jiná přípona"                      "$GA" 'applicationId = "cz.ok3nko.pokladna"
+applicationIdSuffix = ".dev"'
+nahrad 1 "P7 jiný release_id"                   "$BI" 'release_id="cz.ok3nko.jina"
+  check Debug "$sdk" "$release_id.debug"'
+nahrad 1 "P7 jiná konstanta ID_LADICI"          "$OP" 'internal const val ID_PRODUKCE = "cz.ok3nko.pokladna"
+internal const val ID_LADICI = "cz.ok3nko.pokladna.dev"'
+nahrad 2 "P7 chybí applicationIdSuffix"         "$GA" 'applicationId = "cz.ok3nko.pokladna"'
+nahrad 2 "P7 dvě applicationId"                 "$GA" 'applicationId = "cz.ok3nko.pokladna"
+applicationId = "cz.ok3nko.pokladna"
+applicationIdSuffix = ".debug"'
+nahrad 2 "P7 konstanta z Gradlu (nečitelná)"    "$OP" 'internal const val ID_PRODUKCE = BuildKonfig.ID
+internal const val ID_LADICI = "cz.ok3nko.pokladna.debug"'
+nahrad 2 "P7 check-bundle-id bez Debug .debug"  "$BI" 'release_id="cz.ok3nko.pokladna"'
+# .gitattributes -diff nesmí kontrolu vypnout (git grep bez -I)
+printf 'shared/** -diff\n' > "$repo/.gitattributes"
+pripad 1 "P1 i se shared/** -diff v .gitattributes" "$N" 'val s = vyhodnot(v)'
+rm -f "$repo/.gitattributes"
+# chyba: prázdný rozsah (přejmenovaný modul nesmí pravidlo tiše vypnout)
+git -C "$repo" rm -rq --cached shared androidApp iosApp && rm -rf "$repo/shared" "$repo/androidApp" "$repo/iosApp"
+spust 2 "chybějící zdroje (prázdný rozsah)"
+vrat
+
+if [ "$selhalo" -gt 0 ]; then
+  echo "kontrola-prostredi --samotest: selhalo $selhalo"
+  exit 1
+fi
+echo "kontrola-prostredi --samotest: OK"
