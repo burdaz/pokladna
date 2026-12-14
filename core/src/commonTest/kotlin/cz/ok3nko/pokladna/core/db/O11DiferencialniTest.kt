@@ -47,12 +47,18 @@ class O11DiferencialniTest {
         }
         var prijato = 0
         var odmitnuto = 0
+        // tester: každá fáze (INSERT, UPDATE) zvlášť musí mít přijetí i odmítnutí
+        val vInsert = IntArray(2)
+        val vUpdate = IntArray(2)
+        val zInsert = mutableListOf<String>()
+        val zUpdate = mutableListOf<String>()
         t.db.transaction {
             // INSERT: náhodné kombinace (i mimo výčty, NULL, malá písmena, text v kod_chyby)
             for (i in 1L..1500L) {
                 val z = nahodnyPokus(r)
-                val v = porovnej(t, radek(i, stary, z), radek(i, novy, z), stary, novy, "id = $i")
+                val v = porovnej(t, radek(i, stary, z), radek(i, novy, z), stary, novy, "id = $i", zInsert)
                 if (v) prijato++ else odmitnuto++
+                vInsert[if (v) 0 else 1]++
             }
             // UPDATE: platný běžící pokus, pak náhodné SET (jako ukoncit / naLokalniChybu / přímé SQL)
             for (i in 10_001L..11_500L) {
@@ -78,12 +84,111 @@ class O11DiferencialniTest {
                     stary,
                     novy,
                     "id = $i",
+                    zUpdate,
                 )
                 if (v) prijato++ else odmitnuto++
+                vUpdate[if (v) 0 else 1]++
             }
         }
         // test musí pokrýt obě strany (jinak by shoda nic neříkala)
         assertTrue(prijato > 300 && odmitnuto > 300, "přijato $prijato, odmítnuto $odmitnuto")
+        assertTrue(vInsert.all { it > 100 }, "INSERT přijato/odmítnuto ${vInsert.toList()}")
+        assertTrue(vUpdate.all { it > 100 }, "UPDATE přijato/odmítnuto ${vUpdate.toList()}")
+        // spoustec náhodná data skoro vždy maskuje jiná chyba řádku – vyčerpávající varianta níže (pokusVycerpavajici)
+        val triggery = listOf("duvod pokusu mimo vycet", "vysledek pokusu je nekonzistentni")
+        pokryto("INSERT", zInsert, triggery, 20)
+        pokryto("UPDATE", zUpdate, triggery, 20)
+    }
+
+    /**
+     * Tester: vyčerpávající diferenciál pokusu – každý spouštěč na jinak platném řádku a každá kombinace
+     * stav × duvod × kod_chyby (pok, dat_prij, test, ukonceno konzistentní se stavem, aby rozhodla přesunutá
+     * pravidla, ne stabilní CHECK), pro INSERT i UPDATE z běžícího pokusu.
+     */
+    @Test
+    fun pokusVycerpavajici() = sDb { t ->
+        val stary = "stary_pokus"
+        val novy = "novy_pokus"
+        pripravDvojici(t, rozsirStareDdl(STARY_POKUS_DDL, nahradyPokusu), "pokus_odeslani", stary, novy)
+        val sloupce = "id, trzba_id, uuid_zpravy, prvni_zaslani, dat_odesl, spoustec, certifikat_id, stav, duvod, " +
+            "kod_chyby, pok, dat_prij, test, ukonceno"
+        val stavy = StavPokusu.entries.map { "'${it.kod}'" } + listOf("'JINY'", "NULL", "'probiha'")
+        val duvody = DuvodPokusu.entries.map { "'${it.kod}'" } + listOf("NULL", "'JINY'", "'timeout'", "''", "7")
+        val kody = listOf("NULL", "-1000", "-999", "-500", "-1", "0", "1", "3", "4", "7", "8", "9", "999", "'8'", "'x'")
+        val spoustece = Spoustec.entries.map { "'${it.kod}'" } + listOf("'JINY'", "NULL", "'prodej'", "''", "1")
+
+        fun doplnky(stav: String): Map<String, String> {
+            val prij = stav == "'PRIJATO'"
+            return mapOf(
+                "pok" to if (prij) "'${"p".repeat(39)}'" else "NULL",
+                "dat_prij" to if (prij) "1" else "NULL",
+                "test" to if (prij) "1" else "NULL",
+                "ukonceno" to if (stav == "'PROBIHA'") "NULL" else "1",
+            )
+        }
+
+        fun vloz(id: Long, s: String, spoustec: String, stav: String, duvod: String, kod: String): String {
+            val u = "'" + id.toString().padStart(36, '0') + "'"
+            val d = doplnky(stav)
+            return "INSERT INTO $s ($sloupce) VALUES ($id, 1, $u, 1, 1, $spoustec, 1, $stav, $duvod, $kod, " +
+                "${d["pok"]}, ${d["dat_prij"]}, ${d["test"]}, ${d["ukonceno"]})"
+        }
+        val kombinace = stavy.flatMap { s -> duvody.flatMap { d -> kody.map { k -> Triple(s, d, k) } } }
+        val vysledky = mutableMapOf<String, IntArray>()
+        val zpravy = mutableMapOf<String, MutableList<String>>()
+        var id = 0L
+        t.db.transaction {
+            for (faze in listOf("INSERT", "UPDATE")) {
+                val v = vysledky.getOrPut(faze) { IntArray(2) }
+                val z = zpravy.getOrPut(faze) { mutableListOf() }
+
+                fun porovnejRadek(spoustec: String, stav: String, duvod: String, kod: String) {
+                    id++
+                    val ok = if (faze == "INSERT") {
+                        porovnej(
+                            t,
+                            vloz(id, stary, spoustec, stav, duvod, kod),
+                            vloz(id, novy, spoustec, stav, duvod, kod),
+                            stary,
+                            novy,
+                            "id = $id",
+                            z,
+                        )
+                    } else {
+                        t.sql(vloz(id, stary, "'PRODEJ'", "'PROBIHA'", "NULL", "NULL"))
+                        t.sql(vloz(id, novy, "'PRODEJ'", "'PROBIHA'", "NULL", "NULL"))
+                        val d = doplnky(stav)
+                        val set = "spoustec = $spoustec, stav = $stav, duvod = $duvod, kod_chyby = $kod, " +
+                            "pok = ${d["pok"]}, dat_prij = ${d["dat_prij"]}, test = ${d["test"]}, " +
+                            "ukonceno = ${d["ukonceno"]}"
+                        porovnej(
+                            t,
+                            "UPDATE $stary SET $set WHERE id = $id",
+                            "UPDATE $novy SET $set WHERE id = $id",
+                            stary,
+                            novy,
+                            "id = $id",
+                            z,
+                        )
+                    }
+                    v[if (ok) 0 else 1]++
+                }
+                for (sp in spoustece) porovnejRadek(sp, "'PROBIHA'", "NULL", "NULL")
+                for ((s, d, k) in kombinace) porovnejRadek("'PRODEJ'", s, d, k)
+            }
+        }
+        for ((faze, v) in vysledky) {
+            assertTrue(v.all { it > 100 }, "$faze přijato/odmítnuto ${v.toList()}")
+            // 5 cizích spouštěčů ('JINY', NULL, 'prodej', '', 1) na jinak platném řádku
+            pokryto(faze, zpravy.getValue(faze), listOf("spoustec pokusu mimo vycet"), 5)
+            pokryto(
+                faze,
+                zpravy.getValue(faze),
+                listOf("duvod pokusu mimo vycet", "vysledek pokusu je nekonzistentni"),
+                100,
+            )
+        }
+        assertEquals(setOf("INSERT", "UPDATE"), vysledky.keys)
     }
 
     @Test
@@ -98,6 +203,9 @@ class O11DiferencialniTest {
         val r = Random(7)
         val typy = TypUdalosti.entries.map { "'${it.kod}'" } + listOf("'JINY'", "NULL", "'migrace'", "''", "1")
         var prijato = 0
+        var prijatoU = 0
+        val zInsert = mutableListOf<String>()
+        val zUpdate = mutableListOf<String>()
         t.db.transaction {
             for (i in 1L..400L) {
                 val typ = typy[r.nextInt(typy.size)]
@@ -108,6 +216,7 @@ class O11DiferencialniTest {
                     "stara_udalost",
                     "nova_udalost",
                     "id = $i",
+                    zInsert,
                 )
                 if (v) prijato++
             }
@@ -115,17 +224,23 @@ class O11DiferencialniTest {
                 t.sql("INSERT INTO stara_udalost (id, cas, typ) VALUES ($i, 1, 'MIGRACE')")
                 t.sql("INSERT INTO nova_udalost (id, cas, typ) VALUES ($i, 1, 'MIGRACE')")
                 val typ = typy[r.nextInt(typy.size)]
-                porovnej(
+                val v = porovnej(
                     t,
                     "UPDATE stara_udalost SET typ = $typ WHERE id = $i",
                     "UPDATE nova_udalost SET typ = $typ WHERE id = $i",
                     "stara_udalost",
                     "nova_udalost",
                     "id = $i",
+                    zUpdate,
                 )
+                if (v) prijatoU++
             }
         }
         assertTrue(prijato in 100..399, "přijato $prijato")
+        // tester: i UPDATE musí pokrýt přijetí i odmítnutí
+        assertTrue(prijatoU in 100..399, "UPDATE přijato $prijatoU")
+        pokryto("INSERT", zInsert, listOf("typ udalosti mimo vycet"), 10)
+        pokryto("UPDATE", zUpdate, listOf("typ udalosti mimo vycet"), 10)
     }
 
     @Test
@@ -136,6 +251,10 @@ class O11DiferencialniTest {
         val duvody = DuvodPropadnuti.entries.map { "'${it.kod}'" } + listOf("NULL", "NULL", "'JINY'", "'zruseno'", "0")
         val ucely = listOf("'HOTOVE'", "'QR'", "'STORNO'")
         var prijato = 0
+        val vInsert = IntArray(2)
+        val vUpdate = IntArray(2)
+        val zInsert = mutableListOf<String>()
+        val zUpdate = mutableListOf<String>()
         fun vloz(s: String, n: Long, ucel: String, stav: String, uzavren: String, duvod: String) =
             "INSERT INTO $s (porad_cis, rok, zarizeni, poradi, ucel, stav, pridelen, uzavren, duvod_propadnuti) " +
                 "VALUES ('${poradCis(ROK, 1, n)}', $ROK, 1, $n, $ucel, $stav, 1, $uzavren, $duvod)"
@@ -156,8 +275,10 @@ class O11DiferencialniTest {
                     "stare_cislo",
                     "nove_cislo",
                     "poradi = $n",
+                    zInsert,
                 )
                 if (v) prijato++
+                vInsert[if (v) 0 else 1]++
             }
             for (n in 1_001L..1_600L) {
                 t.sql(vloz("stare_cislo", n, "'QR'", "'REZERVOVANO'", "NULL", "NULL"))
@@ -171,11 +292,18 @@ class O11DiferencialniTest {
                     "stare_cislo",
                     "nove_cislo",
                     "poradi = $n",
+                    zUpdate,
                 )
                 if (v) prijato++
+                vUpdate[if (v) 0 else 1]++
             }
         }
         assertTrue(prijato > 100, "přijato $prijato")
+        // tester: každá fáze zvlášť pokryje přijetí i odmítnutí a trigger duvod_propadnuti v ní skutečně odmítá
+        assertTrue(vInsert.all { it > 30 }, "INSERT přijato/odmítnuto ${vInsert.toList()}")
+        assertTrue(vUpdate.all { it > 30 }, "UPDATE přijato/odmítnuto ${vUpdate.toList()}")
+        pokryto("INSERT", zInsert, listOf("duvod propadnuti mimo vycet"), 10)
+        pokryto("UPDATE", zUpdate, listOf("duvod propadnuti mimo vycet"), 10)
     }
 
     /** Náhodné hodnoty sloupců pokusu jako SQL literály; stav a doplňkové sloupce většinou konzistentní. */
@@ -228,10 +356,33 @@ class O11DiferencialniTest {
         .replace(Regex("""\s+REFERENCES \w+ \([^)]*\)( ON DELETE CASCADE)?"""), "")
         .also { assertTrue(!it.contains("REFERENCES"), it) }
 
-    /** Oba příkazy dopadnou stejně (chyba jen porušením omezení, ne SQL); po přijetí shodný řádek. */
-    private fun porovnej(t: TestDb, stary: String, novy: String, ts: String, tn: String, kde: String): Boolean {
+    /**
+     * Každý z [triggery] (text RAISE) odmítl v [zpravy] aspoň [min]krát – přesunutá pravidla se v dané fázi skutečně
+     * vyhodnotila (tester; jinak by shoda přijetí nic neříkala o triggerech).
+     */
+    private fun pokryto(faze: String, zpravy: List<String>, triggery: List<String>, min: Int) {
+        for (tr in triggery) {
+            val n = zpravy.count { it.contains(tr) }
+            assertTrue(n >= min, "$faze: „$tr“ odmítl jen $n krát")
+        }
+    }
+
+    /**
+     * Oba příkazy dopadnou stejně (chyba jen porušením omezení, ne SQL); po přijetí shodný řádek. Chybu nové
+     * tabulky přidá do [zpravyNove].
+     */
+    private fun porovnej(
+        t: TestDb,
+        stary: String,
+        novy: String,
+        ts: String,
+        tn: String,
+        kde: String,
+        zpravyNove: MutableList<String>? = null,
+    ): Boolean {
         val a = runCatching { t.sql(stary) }.exceptionOrNull()
         val b = runCatching { t.sql(novy) }.exceptionOrNull()
+        if (b != null) zpravyNove?.add(b.zpravy())
         for (e in listOfNotNull(a, b)) {
             val z = e.zpravy()
             assertTrue(!z.contains("syntax", true) && !z.contains("no such", true), "chyba SQL: $z\n$stary\n$novy")
