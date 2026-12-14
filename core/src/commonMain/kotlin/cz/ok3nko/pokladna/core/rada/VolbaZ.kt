@@ -448,17 +448,23 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
 
     /**
      * Otevřená rezervace propadne (`NEDOKONCENO`, kap. 5.4): klon „originál prodává dál“ a `RESTART_RADY`. Po restartu
-     * (Q1 A) zůstanou položky rezervace a audit nese `;restart=1`: zaplacenou QR jde jednou zaevidovat pod novým
-     * číslem (`ProdejService.zaevidujPropadlouQr`).
+     * (Q1, Q3 A) nese audit `CISLO_PROPADLO` příznak restartu ([AuditProdeje.cisloPropadloPoRestartu], hned před
+     * auditem vyřešení) a položky rezervace zůstanou, pokud obsluha už stiskla Zaplaceno (záznam `zaplaceno`) – platbu
+     * jde jednou zaevidovat pod novým číslem (`ProdejService.zaevidujPropadlouQr`) nebo odmítnout.
      */
     private fun PokladnaDb.propadniRezervaci(propadnout: Boolean, poRestartu: Boolean, ted: Long): List<String> {
         if (!propadnout) return emptyList()
         return ciselnaRadaQueries.otevrenaRezervace().executeAsList().map { o ->
-            val n = ciselnaRadaQueries.propadnout(ted, DuvodPropadnuti.NEDOKONCENO, o.porad_cis).value
-            check(n == 1L) { "Rezervace se nezměnila" }
-            if (!poRestartu) ciselnaRadaQueries.smazatRezervacniPolozky(o.porad_cis)
-            AuditProdeje.cisloPropadlo(this, o.porad_cis, DuvodPropadnuti.NEDOKONCENO, ted, poRestartu)
-            o.porad_cis
+            val p = o.porad_cis
+            check(ciselnaRadaQueries.propadnout(ted, DuvodPropadnuti.NEDOKONCENO, p).value == 1L) { "Rezervace" }
+            val zaplaceno = poRestartu && ciselnaRadaQueries.zaplacenoPredRestartem(p).executeAsOne()
+            if (!zaplaceno) ciselnaRadaQueries.smazatRezervacniPolozky(p)
+            if (poRestartu) {
+                AuditProdeje.cisloPropadloPoRestartu(this, p, ted)
+            } else {
+                AuditProdeje.cisloPropadlo(this, p, DuvodPropadnuti.NEDOKONCENO, ted)
+            }
+            p
         }
     }
 
@@ -486,8 +492,9 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
         }
     }
 
-    private fun PokladnaDb.obsluhaZAuditu(): Obsluha =
-        Obsluha.zAuditu(udalostQueries.auditVolbyOd(0).executeAsList().mapNotNull { it.detail })
+    private fun PokladnaDb.obsluhaZAuditu(): Obsluha = Obsluha.zAuditu(
+        udalostQueries.auditVolbyOd(0).executeAsList().mapNotNull { a -> a.detail?.let { a.cas to it } },
+    )
 
     private fun PokladnaDb.pokladna(): Pokladna? = konfiguraceQueries.pokladna().executeAsOneOrNull()?.let {
         Pokladna(it.eic_popl, it.id_jednotky.toInt(), it.id_pokl, it.cislo_zarizeni.toInt(), it.mezni_doba_ms)
@@ -547,7 +554,8 @@ internal object AuditVolby {
     /** `[;neuplna=1][;rucne=…][;posledni=…][;rokOdl=…][;konec=…]`. */
     fun spolecne(u: Udaje): String = buildString {
         if (u.neuplna) append(";neuplna=1")
-        if (u.obsluha.z.isNotEmpty()) append(";${Obsluha.KLIC_RUCNE}=").append(u.obsluha.z.sorted().joinToString(","))
+        val rucne = u.obsluha.z.keys.sorted()
+        if (rucne.isNotEmpty()) append(";${Obsluha.KLIC_RUCNE}=").append(rucne.joinToString(","))
         val cisla = u.obsluha.cisla.filter { RucniVylouceni.platneCislo(it) }.sorted() // bezpecak: jen ověřená
         if (cisla.isNotEmpty()) append(";${Obsluha.KLIC_POSLEDNI}=").append(cisla.joinToString(","))
         u.rokOdl?.let { append(";rokOdl=").append(it) }

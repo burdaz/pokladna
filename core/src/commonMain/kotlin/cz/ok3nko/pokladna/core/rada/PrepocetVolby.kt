@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.core.rada
 
+import cz.ok3nko.eet.format.PragueTime
 import cz.ok3nko.pokladna.core.Neuplnost
 import cz.ok3nko.pokladna.core.RozhodnutiZarizeni
 import cz.ok3nko.pokladna.core.RucniVylouceni
@@ -37,16 +38,41 @@ internal class TokenVolby(
 /**
  * Ruční vyloučení obsluhou ([K3 A], [K6]; docs/25 kap. 6.2): dříve použitá Z a poslední čísla účtenek (jen ověřená
  * `RRZNNNNNNN`), z parametrů i z auditu volby (`;rucne=`, `;posledni=`; oponent 15).
+ *
+ * @param z Z → rok, ke kterému se vyloučení váže (rozhodnutí autora 14. 12. 2026, Q6 A): z auditu rok jeho času,
+ *   `null` = zadané v aktuální volbě (rok teď)
  */
-internal class Obsluha(val z: Set<Int>, val cisla: Set<String>) {
-    operator fun plus(o: Obsluha) = Obsluha(z + o.z, cisla + o.cisla)
+internal class Obsluha(val z: Map<Int, Int?>, val cisla: Set<String>) {
+    /** Sloučení: u téhož Z platí novější rok (`null` = teď je nejnovější). */
+    operator fun plus(o: Obsluha): Obsluha {
+        val vse = z.toMutableMap()
+        for ((zz, r) in o.z) {
+            val a = vse[zz]
+            vse[zz] = when {
+                zz !in vse -> r
+                a == null || r == null -> null
+                else -> maxOf(a, r)
+            }
+        }
+        return Obsluha(vse, cisla + o.cisla)
+    }
 
     val prazdne: Boolean get() = z.isEmpty() && cisla.isEmpty()
 
-    /** `OBSLUHA` tvrdě: Z vždy, číslo pro rok čísla ≥ [rok] − 1 (`rok == null` → vždy). */
-    fun nalezy(rok: Int?): List<NalezZ> = z.map { NalezZ(it, null, ZdrojZ.OBSLUHA) } + cisla.mapNotNull { c ->
-        val rokCisla = ROK_STOLETI + c.take(CIFER_ROKU).toInt()
-        if (rok == null || rokCisla >= rok - 1) NalezZ(c[CIFER_ROKU] - '0', rokCisla, ZdrojZ.OBSLUHA) else null
+    /**
+     * `OBSLUHA` tvrdě pro rok ≥ [rok] − 1, starší se ignoruje (`rok == null` → vždy) – Z i poslední číslo stejně
+     * (Q6 A: překlep v onboardingu Z neblokuje navždy).
+     */
+    fun nalezy(rok: Int?): List<NalezZ> {
+        val zadana = z.mapNotNull { (zz, r) ->
+            val rr = r ?: rok
+            if (rok == null || rr == null || rr >= rok - 1) NalezZ(zz, rr, ZdrojZ.OBSLUHA) else null
+        }
+        val zCisel = cisla.mapNotNull { c ->
+            val rokCisla = ROK_STOLETI + c.take(CIFER_ROKU).toInt()
+            if (rok == null || rokCisla >= rok - 1) NalezZ(c[CIFER_ROKU] - '0', rokCisla, ZdrojZ.OBSLUHA) else null
+        }
+        return zadana + zCisel
     }
 
     companion object {
@@ -57,13 +83,19 @@ internal class Obsluha(val z: Set<Int>, val cisla: Set<String>) {
         const val KLIC_RUCNE = "rucne"
         const val KLIC_POSLEDNI = "posledni"
 
-        fun z(r: RucniVylouceni) = Obsluha(r.drivePouzitaZ, setOfNotNull(r.posledniCislo))
+        /** Zadané v aktuální volbě (rok teď). */
+        fun z(r: RucniVylouceni) = Obsluha(r.drivePouzitaZ.associateWith { null }, setOfNotNull(r.posledniCislo))
 
-        /** Z detailů auditu volby; neplatné hodnoty se ignorují (audit skládá jen core z ověřených hodnot). */
-        fun zAuditu(detaily: List<String>): Obsluha {
-            val z = mutableSetOf<Int>()
-            val cisla = mutableSetOf<String>()
-            for (d in detaily) {
+        /**
+         * Z auditu volby ([zaznamy] = čas a detail); Z se váže na rok času auditu (Q6 A). Neplatné hodnoty se ignorují
+         * (audit skládá jen core z ověřených hodnot).
+         */
+        fun zAuditu(zaznamy: List<Pair<Long, String>>): Obsluha {
+            var o = Obsluha(emptyMap(), emptySet())
+            for ((cas, d) in zaznamy) {
+                val rok = PragueTime.rok(cas)
+                val z = mutableSetOf<Int>()
+                val cisla = mutableSetOf<String>()
                 for (cast in d.split(';')) {
                     val klic = cast.substringBefore('=', "")
                     val hodnoty = cast.substringAfter('=', "").split(',')
@@ -72,8 +104,9 @@ internal class Obsluha(val z: Set<Int>, val cisla: Set<String>) {
                         KLIC_POSLEDNI -> hodnoty.filterTo(cisla) { RucniVylouceni.platneCislo(it) }
                     }
                 }
+                o += Obsluha(z.associateWith { rok }, cisla)
             }
-            return Obsluha(z, cisla)
+            return o
         }
     }
 }

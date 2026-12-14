@@ -45,7 +45,7 @@ class VycetCheckTest {
             assertEquals(s.kody, literaly, "${s.tabulka}.${s.sloupec}")
         }
         assertEquals(20, DuvodPokusu.entries.size)
-        assertEquals(23, TypUdalosti.entries.size)
+        assertEquals(24, TypUdalosti.entries.size)
     }
 
     @Test
@@ -145,10 +145,10 @@ class VycetCheckTest {
 
     @Test
     fun kodyUdalostiProjdou() = sDb { t ->
-        // test CHECK výčtu: OPRAVA_PLATBY bez platného detailu by jinak odmítl trigger oprava_platby_jednou (Q1 A)
-        t.sql("DROP TRIGGER oprava_platby_jednou")
+        // test CHECK výčtu: QR_PO_RESTARTU bez platného detailu by jinak odmítl trigger qr_po_restartu (Q5 A)
+        t.sql("DROP TRIGGER qr_po_restartu")
         for (typ in TypUdalosti.entries) t.udalost(typ)
-        assertEquals(23L, t.pocet("udalost"))
+        assertEquals(24L, t.pocet("udalost"))
         t.odmitneSql("CHECK constraint failed", "INSERT INTO udalost (cas, typ) VALUES (1, 'JINY')", "udalost")
     }
 

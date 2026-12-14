@@ -49,29 +49,40 @@ internal object AuditProdeje {
         )
     }
 
-    /**
-     * `CISLO_PROPADLO("porad=…;duvod=…[;restart=1]")`; [porad] je zvalidované číslo z DB (CHECK formátu).
-     * [poRestartu] = propadlo při volbě Z po `RESTART_RADY` → smí se jednou zaevidovat pod novým číslem
-     * ([opravaPlatby], trigger `oprava_platby_jednou`; docs/25 kap. 0.9, Q1 A).
-     */
-    fun cisloPropadlo(db: PokladnaDb, porad: String, duvod: DuvodPropadnuti, ted: Long, poRestartu: Boolean = false) {
-        db.udalostQueries.zapsat(ted, TypUdalosti.CISLO_PROPADLO, detailPropadnuti(porad, duvod, poRestartu))
-    }
-
-    /** Detail [cisloPropadlo] (i pro dotaz `propadloPoRestartu`). */
-    fun detailPropadnuti(porad: String, duvod: DuvodPropadnuti, poRestartu: Boolean): String {
-        require(PORAD.matches(porad)) { "Neplatné číslo dokladu" }
-        return "porad=$porad;duvod=$duvod" + if (poRestartu) ";restart=1" else ""
+    /** `CISLO_PROPADLO("porad=…;duvod=…")`; [porad] je zvalidované číslo z DB (CHECK formátu). */
+    fun cisloPropadlo(db: PokladnaDb, porad: String, duvod: DuvodPropadnuti, ted: Long) {
+        db.udalostQueries.zapsat(ted, TypUdalosti.CISLO_PROPADLO, "porad=${porad(porad)};duvod=$duvod")
     }
 
     /**
-     * `OPRAVA_PLATBY("porad=<nové>;puvodni=<propadlé>")` (Q1 A): vazba tržby pod novým číslem na číslo propadlé po
-     * restartu řady. Obě čísla ověřená; jednorázovost hlídá trigger `oprava_platby_jednou`.
+     * `CISLO_PROPADLO("porad=…;duvod=NEDOKONCENO;restart=1")` – propadnutí při volbě Z po `RESTART_RADY` (docs/25
+     * kap. 0.9, Q1 A). Funguje jako oprávnění k zaevidování zaplacené QR pod novým číslem: volá ho jen `rada/VolbaZ.kt`
+     * těsně před auditem vyřešení (Z17; trigger `qr_po_restartu` vyžaduje vyřešení hned po něm).
      */
-    fun opravaPlatby(db: PokladnaDb, nove: String, puvodni: String, ted: Long) {
-        require(PORAD.matches(nove) && PORAD.matches(puvodni)) { "Neplatné číslo dokladu" }
-        db.udalostQueries.zapsat(ted, TypUdalosti.OPRAVA_PLATBY, "porad=$nove;puvodni=$puvodni")
+    fun cisloPropadloPoRestartu(db: PokladnaDb, porad: String, ted: Long) {
+        val detail = "porad=${porad(porad)};duvod=${DuvodPropadnuti.NEDOKONCENO};restart=1"
+        db.udalostQueries.zapsat(ted, TypUdalosti.CISLO_PROPADLO, detail)
     }
+
+    /** Q3 A: `QR_PO_RESTARTU("zaplaceno;porad=…")` – stisk Zaplaceno, které vrátilo `RestartRady` (čas = stisk). */
+    fun zaplacenoPredRestartem(db: PokladnaDb, porad: String, ted: Long) {
+        db.udalostQueries.zapsat(ted, TYP_QR_PO_RESTARTU, "zaplaceno;porad=${porad(porad)}")
+    }
+
+    /** Q1, Q5 A: `QR_PO_RESTARTU("porad=<nové>;puvodni=<propadlé>")` – vazba tržby pod novým číslem (jednou). */
+    fun qrPoRestartuZaevidovana(db: PokladnaDb, nove: String, puvodni: String, ted: Long) {
+        db.udalostQueries.zapsat(ted, TYP_QR_PO_RESTARTU, "porad=${porad(nove)};puvodni=${porad(puvodni)}")
+    }
+
+    /** Q4 A: `QR_PO_RESTARTU("odmitnuto;puvodni=…")` – obsluha platbu odmítla (jednou, trigger). */
+    fun qrPoRestartuOdmitnuta(db: PokladnaDb, puvodni: String, ted: Long) {
+        db.udalostQueries.zapsat(ted, TYP_QR_PO_RESTARTU, "odmitnuto;puvodni=${porad(puvodni)}")
+    }
+
+    private fun porad(p: String): String = p.also { require(PORAD.matches(it)) { "Neplatné číslo dokladu" } }
+
+    /** Typ auditu QR po restartu (Q5 A) – na jednom místě, kdyby se měl přejmenovat (i v `.sq`). */
+    private val TYP_QR_PO_RESTARTU = TypUdalosti.QR_PO_RESTARTU
 
     /** Formát `porad_cis` (10 číslic) – vstup z UI před dotazem nebo auditem. */
     fun platnePorad(s: String): Boolean = PORAD.matches(s)

@@ -174,6 +174,9 @@ my @ZAKAZY = (
       povoleno => sub { relativni($_[0]) =~ m{^$CORE/rada/VolbaZ\.kt$} } },
     { id => 'Z17', jen_kt => 1, re => qr/;restart=1/,
       povoleno => sub { relativni($_[0]) =~ m{^$CORE/prodej/AuditProdeje\.kt$} } },
+    #      Q5 A: audit QR po restartu řady (stisk, vazba, odmítnutí) jen AuditProdeje.kt; výčet v model/Vycty.kt
+    { id => 'Z17', jen_kt => 1, re => qr/\bQR_PO_RESTARTU\b/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/(?:prodej/AuditProdeje|model/Vycty)\.kt$} } },
     # Z14d: zpevněné spojení otevírá jen CteniZarizeni (deklarace a implementace v UlozisteDb.kt)
     { id => 'Z14d', re => qr/\botevriNeduveryhodnou\b/,
       povoleno => sub { relativni($_[0]) =~ m{^(?:$CTENI_ZARIZENI|core/src/commonMain/\Q$BALICEK\E/UlozisteDb\.kt)$} } },

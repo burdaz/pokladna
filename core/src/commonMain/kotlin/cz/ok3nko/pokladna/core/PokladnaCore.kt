@@ -223,7 +223,8 @@ class PokladnaCore internal constructor(
         if (rok == null || hodinySeZmenily) neuplnost += Neuplnost.HodinyNeverohodne
         val rokOdl = rokOdlozenychProKontrolu(rokyOdl, rokTed)
         rokyOdlozenych = rokOdl
-        val zAuditu = brana.hlidej { db.udalostQueries.auditVolbyOd(0).executeAsList() }.mapNotNull { it.detail }
+        val zAuditu = brana.hlidej { db.udalostQueries.auditVolbyOd(0).executeAsList() }
+            .mapNotNull { a -> a.detail?.let { a.cas to it } }
         val t = TokenVolby(r, generace, rokTed, rok, nalezy.toList(), neuplnost.toList(), rokOdl, rucne)
         val obsluha = Obsluha.z(rucne) + Obsluha.zAuditu(zAuditu)
         val v0 = PrepocetVolby.volba(t, vlastni, stavy, obsluha, false)
@@ -572,10 +573,12 @@ class PokladnaCore internal constructor(
         val odlozene = odkladani.odlozene()
         val qr = brana.hlidej { db.ciselnaRadaQueries.otevrenaRezervace().executeAsList() }
         val opakovane = brana.hlidej { pocetNepotvrzenychVOkne(db, ted()) } >= OPAKOVANI_POCET
+        val propadle = propadleQrPoRestartu()
         val trvala = buildList {
             if (odlozene.isNotEmpty()) add(UpozorneniPriOtevreni.OdlozeneDb(odlozene))
             addAll(upozorneniZarizeni())
             addAll(nedokonceneQr(qr))
+            addAll(propadle)
             if (opakovane) add(UpozorneniPriOtevreni.PoskozeniNepotvrzeno(opakovane = true))
         }
         _upozorneni.update { l -> trvala + l.filterNot { it.trvale } }
@@ -587,6 +590,17 @@ class PokladnaCore internal constructor(
         val tohoBehu = rezervaceTohotoBehu.load()
         return qr.filter { it.porad_cis !in tohoBehu }
             .map { UpozorneniPriOtevreni.NedokoncenaQr(it.porad_cis, it.pridelen, it.castka_qr, it.celkem) }
+    }
+
+    /** Q4 A: způsobilé a nevyřízené propadlé QR po restartu řady (trvalé upozornění odvozené z DB). */
+    private fun propadleQrPoRestartu(): List<UpozorneniPriOtevreni.PropadlaQrPoRestartu> =
+        brana.hlidej { db.ciselnaRadaQueries.propadleQrCekajici().executeAsList() }
+            .map { UpozorneniPriOtevreni.PropadlaQrPoRestartu(it.porad_cis, it.pridelen, it.castka_qr, it.celkem) }
+
+    /** Přepočet `PropadlaQrPoRestartu` po zaevidování nebo odmítnutí (na `zapis.dispatcher`, Q4 A). */
+    internal fun prepocitejPropadleQr() {
+        val nove = propadleQrPoRestartu()
+        _upozorneni.update { l -> l.filterNot { it is UpozorneniPriOtevreni.PropadlaQrPoRestartu } + nove }
     }
 
     /** Přepočet `NedokoncenaQr` po dokončení nebo zrušení rezervace (na `zapis.dispatcher`, kap. 5.3). */

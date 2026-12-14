@@ -2,10 +2,13 @@ package cz.ok3nko.pokladna.core.db
 
 import cz.ok3nko.pokladna.core.DuvodRozhodnuti
 import cz.ok3nko.pokladna.core.Neuplnost
+import cz.ok3nko.pokladna.core.OdpovediOnboardingu
 import cz.ok3nko.pokladna.core.RucniVylouceni
+import cz.ok3nko.pokladna.core.UdajePokladny
 import cz.ok3nko.pokladna.core.VolbaZVysledek
 import cz.ok3nko.pokladna.core.VyloucenaZ
 import cz.ok3nko.pokladna.core.ZdrojZ
+import cz.ok3nko.pokladna.core.ZmenaZVysledek
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.platform.Trezor
 import cz.ok3nko.pokladna.core.zarizeni.StavZnacky
@@ -51,8 +54,8 @@ class VolbaZRucneTest {
         assertTrue(v.uplne)
         assertEquals(
             setOf(
-                VyloucenaZ(2, null, ZdrojZ.OBSLUHA, true),
-                VyloucenaZ(3, null, ZdrojZ.OBSLUHA, true),
+                VyloucenaZ(2, ROK, ZdrojZ.OBSLUHA, true),
+                VyloucenaZ(3, ROK, ZdrojZ.OBSLUHA, true),
                 VyloucenaZ(4, ROK, ZdrojZ.OBSLUHA, true),
             ),
             v.vyloucena.toSet(),
@@ -83,8 +86,8 @@ class VolbaZRucneTest {
         val obsluha = v.vyloucena.filter { it.zdroj == ZdrojZ.OBSLUHA }.toSet()
         assertEquals(
             setOf(
-                VyloucenaZ(5, null, ZdrojZ.OBSLUHA, true),
-                VyloucenaZ(6, null, ZdrojZ.OBSLUHA, true),
+                VyloucenaZ(5, ROK, ZdrojZ.OBSLUHA, true),
+                VyloucenaZ(6, ROK, ZdrojZ.OBSLUHA, true),
                 VyloucenaZ(7, ROK, ZdrojZ.OBSLUHA, true),
             ),
             obsluha,
@@ -145,6 +148,29 @@ class VolbaZRucneTest {
         val vycerpano = VolbaZVysledek.Volba((1..9).map { tvrde(it) }, emptyList())
         assertEquals(emptyList(), vycerpano.volnaZ)
         assertNull(vycerpano.navrhZ(Random(1)))
+    }
+
+    /**
+     * Rozhodnutí autora 14. 12. 2026 (Q6 A): ruční vyloučení Z platí pro rok auditu stejně jako poslední číslo –
+     * překlep v onboardingu v roce R vylučuje tvrdě v R a R + 1, v R + 2 je Z znovu volné.
+     */
+    @Test
+    fun rucneVazanaNaRokAuditu() = sCore { adresar ->
+        val o = Otevirac(adresar)
+        val c = o.prod()
+        val onb = OdpovediOnboardingu(true, RucniVylouceni(setOf(5)))
+        val udaje = UdajePokladny("CZ00000019", 11, "MOBIL-AB23", 2000)
+        assertEquals(
+            ZmenaZVysledek.Zmeneno(true),
+            c.konfigurace.zalozPokladnu(c.volba(null), udaje, 1, onb, emptySet()),
+        )
+        assertTrue(VyloucenaZ(5, ROK, ZdrojZ.OBSLUHA, true) in c.volba(null).vyloucena)
+        o.hodiny.cas = LEDEN_2028
+        assertTrue(VyloucenaZ(5, ROK, ZdrojZ.OBSLUHA, true) in c.volba(null).vyloucena, "R + 1: dál tvrdě")
+        o.hodiny.cas = LEDEN_2028 + 366L * 86_400
+        val v = c.volba(null)
+        assertTrue(v.vyloucena.none { it.zdroj == ZdrojZ.OBSLUHA }, "R + 2: ${v.vyloucena}")
+        assertTrue(5 in v.volnaZ)
     }
 
     private fun tvrde(z: Int) = VyloucenaZ(z, ROK, ZdrojZ.DB_RADA, true)

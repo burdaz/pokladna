@@ -71,9 +71,9 @@ class AuditVolbyDoplnekTest {
                 "situace=x;posledni=２７１００００００１",
                 "posledni=2740000001=;rucne=4=5",
                 "posledni==2750000001",
-            ),
+            ).map { 1_800_000_000L to it },
         )
-        assertEquals(setOf(1, 2), o.z)
+        assertEquals(setOf(1, 2), o.z.keys)
         assertEquals(setOf("2720000001", "2730000001"), o.cisla)
         val d = AuditVolby.spolecne(AuditVolby.Udaje(o, neuplna = false, rokOdl = null, konec = null))
         assertEquals(";rucne=1,2;posledni=2720000001,2730000001", d)

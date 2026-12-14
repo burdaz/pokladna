@@ -29,7 +29,7 @@ class AuditVolbyTest {
             RozhodnutiZarizeni(DuvodRozhodnuti.JINA_INSTALACE, 2099, 9, emptyList(), false, false, "0123456789abcdef")
         val s = Situace.spocti(Podklad.CiziZnacka("00000000-0000-4000-8000-000000000000", "znacka"))
         val u = AuditVolby.Udaje(
-            Obsluha((1..8).toSet(), setOf("9991234567", "9981234567")),
+            Obsluha((1..8).associateWith { null }, setOf("9991234567", "9981234567")),
             neuplna = true,
             rokOdl = 2099,
             konec = "9999999999",
@@ -45,9 +45,9 @@ class AuditVolbyTest {
     /** Do auditu jen ověřená čísla účtenek (bezpecak); prázdné údaje nic nepřidají. */
     @Test
     fun jenOverenaCisla() {
-        val u = AuditVolby.Udaje(Obsluha(emptySet(), setOf("abc;x=1", "2701234567", "2711234567")), false, null, null)
+        val u = AuditVolby.Udaje(Obsluha(emptyMap(), setOf("abc;x=1", "2701234567", "2711234567")), false, null, null)
         assertEquals(";posledni=2711234567", AuditVolby.spolecne(u))
-        assertEquals("", AuditVolby.spolecne(AuditVolby.Udaje(Obsluha(emptySet(), emptySet()), false, null, null)))
+        assertEquals("", AuditVolby.spolecne(AuditVolby.Udaje(Obsluha(emptyMap(), emptySet()), false, null, null)))
     }
 
     /** Výpisy nových typů bez EIČ (bezpecak), token bez situace a značky. */

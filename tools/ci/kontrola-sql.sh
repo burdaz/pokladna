@@ -360,6 +360,11 @@ ocekavej 0 "Z17 cisloPropadloPoRestartu ve VolbaZ" "$(vzorekCesta $K/rada/VolbaZ
 ocekavej 0 "Z17 deklarace cisloPropadloPoRestartu" "$(vzorekCesta $K/prodej/AuditProdeje.kt 'fun cisloPropadloPoRestartu(db: D, p: String, t: Long) { d = ";restart=1" }')"
 ocekavej 1 "Z17 cisloPropadloPoRestartu v prodej/" "$(vzorekCesta $K/prodej/ProdejServiceImpl.kt 'AuditProdeje.cisloPropadloPoRestartu(this, p, t)')"
 ocekavej 1 "Z17 literál ;restart=1 mimo AuditProdeje" "$(vzorekCesta $K/rada/VolbaZ.kt 'val d = "porad=$p;duvod=NEDOKONCENO;restart=1"')"
+# Q5 A: audit QR po restartu jen AuditProdeje.kt (výčet v model/Vycty.kt)
+ocekavej 0 "Z17 QR_PO_RESTARTU v AuditProdeje" "$(vzorekCesta $K/prodej/AuditProdeje.kt 'val T = TypUdalosti.QR_PO_RESTARTU')"
+ocekavej 0 "Z17 QR_PO_RESTARTU ve výčtu" "$(vzorekCesta $K/model/Vycty.kt 'QR_PO_RESTARTU("QR_PO_RESTARTU"),')"
+ocekavej 1 "Z17 QR_PO_RESTARTU v ProdejServiceImpl" "$(vzorekCesta $K/prodej/ProdejServiceImpl.kt 'udalostQueries.zapsat(t, TypUdalosti.QR_PO_RESTARTU, d)')"
+ocekavej 1 "Z17 QR_PO_RESTARTU ve VolbaZ" "$(vzorekCesta $K/rada/VolbaZ.kt 'val t = TypUdalosti.QR_PO_RESTARTU')"
 ocekavej 0 "Z14c parametr poCommitu mimo prodej/" "$(vzorekCesta $K/rada/A.kt 'fun f(poCommitu: () -> Unit) = poCommitu()')"
 ocekavej 1 "Z14c reference ::poCommitu"  "$(vzorekCesta $K/zarizeni/A.kt 'val f = stavRady::poCommitu')"
 
