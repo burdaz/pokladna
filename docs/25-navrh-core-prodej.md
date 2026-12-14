@@ -216,9 +216,13 @@ Chování a schéma podle v3; jde o upřesnění a nutné technické úpravy. Vo
 **CI (kap. 2.6)**
 
 - Z14c: deklarace `fun ulozStavRady`/`fun ulozCasFs` povolená kdekoli (implementace trezoru v PR 7); volání jen `platform/BezpecnyTrezor.kt` a `rada/StavRadyTrezor.kt`. Typ `StavRadyTrezor` smí i `rada/PrideleniCisla.kt` a `PokladnaCore.kt` (vznik a předání), nikdy `zarizeni/` ani mimo `core`. Samotest „Z14c mimo core (shared)“ s delegujícím voláním `x.ulozStavRady(…)` nově čeká porušení.
-- Z15d navíc chytá `.execute(null|číslo, …)` s libovolným jménem driveru.
-- Z15c u řízení transakce hlásí jen literál, který je celý SQL příkazem (`BEGIN [IMMEDIATE …]`, `COMMIT`, `ROLLBACK [TO]`, `SAVEPOINT x`, `RELEASE x`), bez ohledu na velikost písmen; jinak by hlásil např. typ buildu `"release"`.
+- Z14c `poCommitu` jen ve tvaru `stavRady.poCommitu` / `::poCommitu` (obecný identifikátor, např. parametr, je volný; oponent N6).
+- Z15d navíc chytá `.execute(null|číslo, …)` s libovolným jménem driveru, `execute(null, …)` bez tečky (`with(driver) { … }`), reference `::execute`/`::executeQuery` a identifikátor `driver`/`SqlDriver` mimo `db/` (výjimky `PokladnaCore.kt`, `rada/PrideleniCisla.kt` kvůli `currentTransaction()`, `zarizeni/CteniZarizeni.kt`; bezpecak 1).
+- Z16 navíc typový argument (`transactionWithResult<T> {`), `newTransaction` a reference `::transaction` (bezpecak 1).
+- Z15c u řízení transakce hlásí literál, který začíná SQL příkazem a končí nebo pokračuje `;` (`BEGIN [IMMEDIATE …]`, `COMMIT;`, `ROLLBACK [TO]`, `SAVEPOINT x`, `RELEASE x`), bez ohledu na velikost písmen; jinak by hlásil např. typ buildu `"release"` nebo log „Rollback selhal“.
+- Z17 (bezpecak 2): `udalostQueries.zapsat` jen `db/`, `prodej/AuditProdeje.kt`, `rada/StavRadyTrezor.kt`, `rada/VolbaZ.kt` (5b), `zarizeni/KrokZarizeni.kt`, `PokladnaCore.kt`; literál `"potvrzeno;` jen `AuditProdeje.kt` (audit funguje jako oprávnění: potvrzení času, audit změny Z).
 - Nová pravidla platí jen pro `.kt` (labely jsou v `.sq`).
+- **Známé meze kontroly** (samotest `znamaChyba`, opravená mez samotest shodí – oponent N5): pojmenované argumenty `execute(identifier = null, …)`, identifikátor v proměnné `d.execute(id, …)` přes jiný než `driver` objekt, šablona `"${"tabulka"}"`, `.plus()`, `buildString`/`append`, tabulka v proměnné; falešná hlášení: český log „Update pokladna …“, `.execute(1, …)` jiného API. Hlavní ochranou zůstávají triggery DB.
 
 **Testy**
 

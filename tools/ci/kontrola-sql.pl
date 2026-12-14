@@ -19,7 +19,7 @@
 #      a rada/StavRadyTrezor.kt; přidělení čísla jen rada/PrideleniCisla.kt [MERGE]; zápisy evidence
 #      a konfigurace jen v prodej/ a rada/VolbaZ.kt; přístup k DB mimo core/src nikde; surové SQL (literály
 #      s DML nad evidencí, řízení transakce, driver.execute/executeQuery) jen v db/; transakce jen v ZapisDb
-#      a migracích.
+#      a migracích. Z17: zápis udalost jen na určených místech, prefix „potvrzeno;“ jen AuditProdeje.kt.
 # Použití: perl tools/ci/kontrola-sql.pl <soubory…>
 #          perl tools/ci/kontrola-sql.pl --stdin0 < seznam   (názvy oddělené NUL, volá kontrola-sql.sh)
 # Exit: 0 = v pořádku, 1 = porušení, 2 = chyba (nečitelný soubor, prázdný seznam, chybný seznam výjimek).
@@ -123,9 +123,10 @@ my @ZAKAZY = (
     #       typ StavRadyTrezor: jen rada/ (StavRadyTrezor, PrideleniCisla) a jeho vznik v PokladnaCore.kt
     { id => 'Z14c', jen_kt => 1, re => qr/\bStavRadyTrezor\b/,
       povoleno => sub { relativni($_[0]) =~ m{^$CORE/(?:rada/(?:StavRadyTrezor|PrideleniCisla)|PokladnaCore)\.kt$} } },
-    #       poCommitu (zápis stavu řady po commitu): volání jen v prodej/, deklarace v rada/StavRadyTrezor.kt
-    { id => 'Z14c', jen_kt => 1, re => qr/\bpoCommitu\b/,
-      povoleno => sub { relativni($_[0]) =~ m{^$CORE/(?:prodej/[^/]+|rada/StavRadyTrezor)\.kt$} } },
+    #       stavRady.poCommitu (zápis stavu řady po commitu) jen v prodej/; obecný identifikátor poCommitu volný
+    #       (oponent N6)
+    { id => 'Z14c', jen_kt => 1, re => qr/\bstavRady\s*\.\s*poCommitu\b|::\s*poCommitu\b/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/prodej/[^/]+\.kt$} } },
     # Z15 [MERGE] (docs/25 kap. 2.6, docs/24 kap. 14): jediné místo přidělení čísla rada/PrideleniCisla.kt;
     #      predProdejem( a overRezervaciProtiTrezoru( i v prodej/ProdejServiceImpl.kt; deklarace
     #      overZarizeniProProdej v PokladnaCore.kt (fun …). I reference ::…
@@ -146,11 +147,23 @@ my @ZAKAZY = (
       povoleno => sub { relativni($_[0]) =~ m{^core/src/} } },
     # Z15d: surové SQL (driver.execute/executeQuery) jen v db/; výjimky: PokladnaCore.kt (allowlistVlastniDb)
     #       a zarizeni/CteniZarizeni.kt (hlídá Z14a)
-    { id => 'Z15d', jen_kt => 1, re => qr/\bdriver\s*\.\s*execute\s*\(|\bexecuteQuery\s*\(|\.\s*execute\s*\(\s*(?:null|-?\d+)\s*,/,
+    #       (bezpecak 1) i reference ::execute, volání bez tečky (with(d) { execute(null, …) })
+    { id => 'Z15d', jen_kt => 1, re => qr/\bdriver\s*\.\s*execute\s*\(|\bexecuteQuery\s*\(|\.\s*execute\s*\(\s*(?:null|-?\d+)\s*,|\bexecute\s*\(\s*null\s*,|::\s*execute(?:Query)?\b/,
       povoleno => sub { relativni($_[0]) =~ m{^(?:$DB_KT|$CORE/PokladnaCore\.kt|$CTENI_ZARIZENI)$} } },
-    # Z16: transakce jen v db/BranaDb.kt (ZapisDb) a db/SpravaSchematu.kt (migrace, oponent 12)
-    { id => 'Z16', jen_kt => 1, re => qr/\btransaction(?:WithResult)?\s*[({]/,
+    #       driver (SqlDriver) mimo db/ jen PokladnaCore.kt (drží ho), CteniZarizeni.kt a PrideleniCisla.kt
+    #       (currentTransaction()) – jinak with(driver) { … } obejde vzory výše (bezpecak 1)
+    { id => 'Z15d', jen_kt => 1, re => qr/\bdriver\b|\bSqlDriver\b/,
+      povoleno => sub { relativni($_[0]) =~ m{^(?:$DB_KT|$CORE/(?:PokladnaCore|rada/PrideleniCisla)\.kt|$CTENI_ZARIZENI)$} } },
+    # Z16: transakce jen v db/BranaDb.kt (ZapisDb) a db/SpravaSchematu.kt (migrace, oponent 12); i s typovým
+    #      argumentem, newTransaction() a reference ::transaction (bezpecak 1)
+    { id => 'Z16', jen_kt => 1, re => qr/\btransaction(?:WithResult)?\s*(?:<[^>{}]*>\s*)?[({]|\bnewTransaction\b|::\s*transaction(?:WithResult)?\b/,
       povoleno => sub { relativni($_[0]) =~ m{^$CORE/db/(?:BranaDb|SpravaSchematu)\.kt$} } },
+    # Z17 (bezpecak 2): audit funguje jako oprávnění (potvrzení času, audit změny Z) → zápis udalost jen
+    #      na určených místech; prefix „potvrzeno;“ jen v AuditProdeje.kt
+    { id => 'Z17', jen_kt => 1, re => qr/\budalostQueries\s*\.\s*zapsat\b|::\s*zapsat\b/,
+      povoleno => sub { relativni($_[0]) =~ m{^(?:$DB_KT|$CORE/(?:prodej/AuditProdeje|rada/StavRadyTrezor|rada/VolbaZ|zarizeni/KrokZarizeni|PokladnaCore)\.kt)$} } },
+    { id => 'Z17', jen_kt => 1, re => qr/"potvrzeno;/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/prodej/AuditProdeje\.kt$} } },
     # Z14d: zpevněné spojení otevírá jen CteniZarizeni (deklarace a implementace v UlozisteDb.kt)
     { id => 'Z14d', re => qr/\botevriNeduveryhodnou\b/,
       povoleno => sub { relativni($_[0]) =~ m{^(?:$CTENI_ZARIZENI|core/src/commonMain/\Q$BALICEK\E/UlozisteDb\.kt)$} } },
@@ -177,7 +190,7 @@ sub z14b_soubor {
 # Z15c: zápis do tabulek evidence a konfigurace; řízení transakce (literál začíná klíčovým slovem a je to SQL –
 # „release“ jako typ buildu ne, „RELEASE sp“ ano)
 my $Z15C_DML = qr/\b(?:INSERT|UPDATE|DELETE|REPLACE)\b.*?\b(?:ciselna_rada|cislo_dokladu|rezervace_\w+|trzba|polozka|pokladna|db_info|udalost)\b/is;
-my $Z15C_TX = qr/^\s*(?:(?:BEGIN|COMMIT|END|ROLLBACK)(?:\s+(?:DEFERRED|IMMEDIATE|EXCLUSIVE|TRANSACTION|WORK))*\s*;?\s*$|(?:SAVEPOINT|RELEASE)\s+\w|ROLLBACK\s+TO\b)/i;
+my $Z15C_TX = qr/^\s*(?:(?:BEGIN|COMMIT|END|ROLLBACK)(?:\s+(?:DEFERRED|IMMEDIATE|EXCLUSIVE|TRANSACTION|WORK))*\s*(?:;|$)|(?:SAVEPOINT|RELEASE)\s+\w|ROLLBACK\s+TO\b)/i;
 
 # Komentáře v .kt pryč (nahradit mezerou, konce řádků zachovat kvůli číslům řádků), řetězce zachovat.
 sub mezery { my ($x) = @_; $x =~ s/[^\n]/ /g; return $x }
