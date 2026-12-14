@@ -16,7 +16,7 @@ kotlin {
         iosSimulatorArm64(),
     ).forEach { iosTarget ->
         // Pojistka prostředí (docs/27): typ binárky (Platform.isDebugBinary) musí sedět s bundle ID → do release
-        // binárek nikdy přepínač -g, debuggable ani debug build type (hlídá tools/ci/kontrola-prostredi.sh);
+        // binárek nikdy ladicí volby kompilátoru ani debug build type (hlídá tools/ci/kontrola-prostredi.sh, P6);
         // Archive v Xcode vždy v konfiguraci Release.
         iosTarget.binaries.framework {
             baseName = "Shared"

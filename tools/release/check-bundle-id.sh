@@ -4,7 +4,9 @@
 #   kontejner a Keychain – nikdy nevidí produkční DB).
 # Dále: projekt má právě konfigurace Debug a Release (přípona se řídí názvem konfigurace, typ Kotlin
 # binárky – playground/produkce – také; jiná konfigurace by je mohla rozpojit), KOTLIN_FRAMEWORK_BUILD_TYPE
-# není nastavené (přebilo by typ binárky odvozený z konfigurace) a pbxproj nemá tým napevno
+# není nastavené (KGP bere typ frameworku nejdřív z CONFIGURATION, KFBT jen jako zálohu, když konfigurace není
+# Debug ani Release – kontrola zůstává jako neškodná; skutečné cesty k rozpojení, Gradle property přepisující
+# vstup z Xcode a -g, hlídá tools/ci/kontrola-prostredi.sh P6 a za běhu pojistka, docs/27) a pbxproj nemá tým napevno
 # (DEVELOPMENT_TEAM jen "${TEAM_ID}" z Config.xcconfig).
 # Čte jen nastavení projektu (xcodebuild -list / -showBuildSettings), nic nesestavuje ani nepodepisuje.
 #
