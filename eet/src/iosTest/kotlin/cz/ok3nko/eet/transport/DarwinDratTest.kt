@@ -90,8 +90,12 @@ class DarwinDratTest {
 
     @Test
     fun hlavickyNaDratuBezChunked() {
-        PosixServer { _, s -> s.posli(odpoved("200 OK", hlavicky = arrayOf("X-Global-Transaction-Id: ios-1"))) }.use { server ->
-            val v = defaultHttpClient().use { k -> beh { withTimeout(10.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } } }
+        PosixServer { _, s ->
+            s.posli(odpoved("200 OK", hlavicky = arrayOf("X-Global-Transaction-Id: ios-1")))
+        }.use { server ->
+            val v = defaultHttpClient().use { k ->
+                beh { withTimeout(10.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } }
+            }
             assertEquals(SurovaOdpoved.Telo(200, "ios-1", null, "<a/>"), v)
             val p = server.pozadavky.single()
             assertEquals("POST /eet/services/EETServiceSOAP/v4 HTTP/1.1", p.radek)
@@ -210,7 +214,9 @@ class DarwinDratTest {
             s.cekejNaZavreni()
         }.use { server ->
             val mark = TimeSource.Monotonic.markNow()
-            val v = defaultHttpClient().use { k -> beh { withTimeout(10.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } } }
+            val v = defaultHttpClient().use { k ->
+                beh { withTimeout(10.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } }
+            }
             val trvani = mark.elapsedNow()
             assertEquals(SurovaOdpoved.PrilisVelke(200, null, null), v)
             assertTrue(trvani < LIMIT_RYCHLE, "trvání $trvani")
@@ -245,7 +251,9 @@ class DarwinDratTest {
         for ((delka, vejdeSe) in listOf(MAX_TELO_BAJTU to true, MAX_TELO_BAJTU + 1 to false)) {
             val telo = "<a>" + "x".repeat(delka - 7) + "</a>"
             PosixServer { _, s ->
-                s.posli("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n${delka.toString(16)}\r\n$telo\r\n0\r\n\r\n")
+                s.posli(
+                    "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n${delka.toString(16)}\r\n$telo\r\n0\r\n\r\n",
+                )
             }.use { server ->
                 val v = defaultHttpClient().use { k ->
                     beh { withTimeout(10.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } }
@@ -271,7 +279,11 @@ class DarwinDratTest {
         val bomba = gzip(ByteArray(2_000_000) { 'x'.code.toByte() }, uroven = 9)
         assertTrue(bomba.size < 16 * 1024, "bomba ${bomba.size} B")
         PosixServer { _, s ->
-            s.posli("HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nTransfer-Encoding: chunked\r\n\r\n${bomba.size.toString(16)}\r\n")
+            s.posli(
+                "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nTransfer-Encoding: chunked\r\n\r\n${bomba.size.toString(
+                    16,
+                )}\r\n",
+            )
             s.posli(bomba)
             s.posli("\r\n")
             s.cekejNaZavreni()
@@ -319,7 +331,10 @@ class DarwinDratTest {
     @Test
     fun gzipHlavickyVKtoruDarwin() {
         val gz = gzip("<a/>".encodeToByteArray(), uroven = 9)
-        PosixServer { _, s -> s.posli(gzipHlava(gz.size)); s.posli(gz) }.use { server ->
+        PosixServer { _, s ->
+            s.posli(gzipHlava(gz.size))
+            s.posli(gz)
+        }.use { server ->
             val hlavicky = defaultHttpClient().use { k ->
                 beh {
                     withTimeout(10.seconds) {
@@ -337,10 +352,14 @@ class DarwinDratTest {
 
     private fun gzipHlava(delka: Int) = "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: $delka\r\n\r\n"
 
-    private fun gzipOdpoved(gz: ByteArray): SurovaOdpoved =
-        PosixServer { _, s -> s.posli(gzipHlava(gz.size)); s.posli(gz) }.use { server ->
-            defaultHttpClient().use { k -> beh { withTimeout(10.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } } }
+    private fun gzipOdpoved(gz: ByteArray): SurovaOdpoved = PosixServer { _, s ->
+        s.posli(gzipHlava(gz.size))
+        s.posli(gz)
+    }.use { server ->
+        defaultHttpClient().use { k ->
+            beh { withTimeout(10.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } }
         }
+    }
 
     /** Kontrola, že pomocný server funguje i pro odpověď po krátké pauze (citlivost testů ticha). */
     @Test
@@ -349,7 +368,9 @@ class DarwinDratTest {
             runBlocking { delay(200.milliseconds) }
             s.posli(odpoved("200 OK"))
         }.use { server ->
-            val v = defaultHttpClient().use { k -> beh { withTimeoutOrNull(2.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } } }
+            val v = defaultHttpClient().use { k ->
+                beh { withTimeoutOrNull(2.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } }
+            }
             assertEquals(SurovaOdpoved.Telo(200, null, null, "<a/>"), v)
         }
     }
@@ -359,7 +380,8 @@ class DarwinDratTest {
 @OptIn(ExperimentalForeignApi::class)
 private fun gzip(data: ByteArray, uroven: Int): ByteArray = memScoped {
     val z = alloc<z_stream>()
-    val init = deflateInit2_(z.ptr, uroven, Z_DEFLATED, 31, 8, Z_DEFAULT_STRATEGY, ZLIB_VERSION, sizeOf<z_stream>().toInt())
+    val init =
+        deflateInit2_(z.ptr, uroven, Z_DEFLATED, 31, 8, Z_DEFAULT_STRATEGY, ZLIB_VERSION, sizeOf<z_stream>().toInt())
     check(init == Z_OK) { "deflateInit2: $init" }
     try {
         val max = deflateBound(z.ptr, data.size.convert()).toInt()

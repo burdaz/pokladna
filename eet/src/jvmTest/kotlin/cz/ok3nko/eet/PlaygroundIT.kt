@@ -39,7 +39,8 @@ class PlaygroundIT {
 
     private fun signer(): EetSigner? {
         if (System.getenv("EET_PLAYGROUND") != "1") {
-            println("PŘESKOČENO: nastavte EET_PLAYGROUND=1"); return null
+            println("PŘESKOČENO: nastavte EET_PLAYGROUND=1")
+            return null
         }
         val pw = File(dir, "password_pokladni_cert_playground.txt")
         val p12 = File(dir, "CA_EET-Playground-CZ00000019.p12")

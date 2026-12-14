@@ -45,7 +45,8 @@ class PopisSiteJvmTest {
             lokalni.forEach { assertFalse(popis.contains(it), "$it v: $popis") }
         }
         // i jako příčina zabalená klientem (Ktor/OkHttp)
-        val zabalena = IOException("x", ConnectException("failed to connect to h/1.2.3.4 (port 443) from /10.0.0.7 (port 5)"))
+        val zabalena =
+            IOException("x", ConnectException("failed to connect to h/1.2.3.4 (port 443) from /10.0.0.7 (port 5)"))
         assertFalse(popisSite(zabalena).contains("10.0.0.7"), popisSite(zabalena))
         // jiný oddělovač bílých znaků / velikost písmen
         assertEquals(

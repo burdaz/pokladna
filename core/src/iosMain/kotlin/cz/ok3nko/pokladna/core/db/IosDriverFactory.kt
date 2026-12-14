@@ -29,23 +29,23 @@ internal class IosDriverFactory(private val adresar: String) : DriverFactory {
         }
     }
 
-    override fun otevri(soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit): SqlDriver = NativeSqliteDriver(
-        DatabaseConfiguration(
-            name = soubor.nazev,
-            version = NO_VERSION_CHECK,
-            create = {},
-            journalMode = JournalMode.WAL,
-            extendedConfig = DatabaseConfiguration.Extended(
-                foreignKeyConstraints = true,
-                recursiveTriggers = true,
-                synchronousFlag = SynchronousFlag.FULL,
-                basePath = adresar,
+    override fun otevri(soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit): SqlDriver =
+        NativeSqliteDriver(
+            DatabaseConfiguration(
+                name = soubor.nazev,
+                version = NO_VERSION_CHECK,
+                create = {},
+                journalMode = JournalMode.WAL,
+                extendedConfig = DatabaseConfiguration.Extended(
+                    foreignKeyConstraints = true,
+                    recursiveTriggers = true,
+                    synchronousFlag = SynchronousFlag.FULL,
+                    basePath = adresar,
+                ),
             ),
-        ),
-        maxReaderConnections = 1,
-    ).zavritPriChybe { d ->
-        SpravaVerze.proved(d, sprava)
-        d
-    }
+            maxReaderConnections = 1,
+        ).zavritPriChybe { d ->
+            SpravaVerze.proved(d, sprava)
+            d
+        }
 }
-

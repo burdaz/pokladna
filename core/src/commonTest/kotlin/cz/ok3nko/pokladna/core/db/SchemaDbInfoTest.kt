@@ -48,7 +48,9 @@ class SchemaDbInfoTest {
                         "BEGIN SELECT RAISE(ABORT, 'sonda delete trigger'); END",
                 )
                 d.exec("INSERT INTO sonda_t (k, v) VALUES (1, 'a')")
-                ocekavejChybu("sonda delete trigger") { d.exec("INSERT OR REPLACE INTO sonda_t (k, v) VALUES (1, 'b')") }
+                ocekavejChybu("sonda delete trigger") {
+                    d.exec("INSERT OR REPLACE INTO sonda_t (k, v) VALUES (1, 'b')")
+                }
             }
         }
     }

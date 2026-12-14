@@ -30,9 +30,15 @@ class VolbaZSoubehTest {
         val o = Otevirac(adresar)
         val c = o.prod()
         // odložení „rozběhnuté“ jiným během (pád mezi přesunem .db a -wal)
-        platforma.zapis(cesta(adresar, prod.priznak.nazev), Priznak(StavPriznaku.ODKLADANI, 6, 1, DuvodPoskozeni.KONTROLA, 6).bajty())
+        platforma.zapis(
+            cesta(adresar, prod.priznak.nazev),
+            Priznak(StavPriznaku.ODKLADANI, 6, 1, DuvodPoskozeni.KONTROLA, 6).bajty(),
+        )
         val v = assertIs<VolbaZVysledek.Volba>(c.nactiVolbuZ(c.rozhodnutiZarizeni.value!!))
-        assertTrue(Neuplnost.OdlozenaNecitelna(prod.odlozeny(6, 1).nazev, DuvodNecitelnosti.ODKLADANI_NEDOKONCENO) in v.neuplnost)
+        assertTrue(
+            Neuplnost.OdlozenaNecitelna(prod.odlozeny(6, 1).nazev, DuvodNecitelnosti.ODKLADANI_NEDOKONCENO) in
+                v.neuplnost,
+        )
         assertTrue(Neuplnost.OdlozenaNecitelna(prod.odlozeny(5, 1).nazev, DuvodNecitelnosti.CHYBA_CTENI) in v.neuplnost)
         assertEquals(1, o.neduveryhodnych)
     }

@@ -34,7 +34,8 @@ internal actual fun testovaciPlatforma(): TestPlatforma = object : TestPlatforma
     override fun uloziste(adresar: String, upravy: (UpravySouboruDb) -> UpravySouboruDb) =
         ulozisteDbVAdresari(adresar, upravy(UpravySouboruIos(adresar)))
 
-    override fun jeSoubor(cesta: String) = atributy(cesta)?.get(platform.Foundation.NSFileType) == platform.Foundation.NSFileTypeRegular
+    override fun jeSoubor(cesta: String) =
+        atributy(cesta)?.get(platform.Foundation.NSFileType) == platform.Foundation.NSFileTypeRegular
 
     override fun existuje(cesta: String) = fm.fileExistsAtPath(cesta)
 
@@ -57,7 +58,9 @@ internal actual fun testovaciPlatforma(): TestPlatforma = object : TestPlatforma
         fm.contentsOfDirectoryAtPath(adresar, error = null)!!.map { it as String }.toSet()
 
     override fun smaz(adresar: String) {
-        fm.subpathsOfDirectoryAtPath(adresar, error = null)?.forEach { platform.posix.chmod("$adresar/$it", 0x1C0.toUShort()) }
+        fm.subpathsOfDirectoryAtPath(adresar, error = null)?.forEach {
+            platform.posix.chmod("$adresar/$it", 0x1C0.toUShort())
+        }
         fm.removeItemAtPath(adresar, error = null)
     }
 

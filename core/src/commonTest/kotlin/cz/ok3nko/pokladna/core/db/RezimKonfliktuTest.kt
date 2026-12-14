@@ -28,7 +28,8 @@ class RezimKonfliktuTest {
             t.odmitneSql(
                 "trzba vznika jen jako CEKA",
                 t.insert("trzba", t.trzbaRadek() + ("stav_eet" to "'ODMITNUTA'"), "INSERT $k"),
-                "trzba", "cislo_dokladu",
+                "trzba",
+                "cislo_dokladu",
             )
             t.odmitneSql(
                 "prvni_zaslani neodpovida historii pokusu",
@@ -40,7 +41,11 @@ class RezimKonfliktuTest {
                 t.insert("certifikat", t.certifikatRadek("eet-prod-0000000000000001"), "INSERT $k"),
                 "certifikat",
             )
-            t.odmitneSql("rada neodpovida prostredi", "INSERT $k INTO ciselna_rada (rok, zarizeni, posledni) VALUES (2030, 1, 0)", "ciselna_rada")
+            t.odmitneSql(
+                "rada neodpovida prostredi",
+                "INSERT $k INTO ciselna_rada (rok, zarizeni, posledni) VALUES (2030, 1, 0)",
+                "ciselna_rada",
+            )
         }
     }
 
@@ -53,8 +58,16 @@ class RezimKonfliktuTest {
         t.udalost()
         for (k in klauzule) {
             t.odmitneSql("data trzby jsou nemenna", "UPDATE $k trzba SET celk_trzba = 1 WHERE id = $tr", "trzba")
-            t.odmitneSql("potvrzena trzba je konecna", "UPDATE $k trzba SET stav_eet = 'CEKA', pok = NULL, dat_prij = NULL WHERE id = $tr", "trzba")
-            t.odmitneSql("ukonceny pokus je nemenny", "UPDATE $k pokus_odeslani SET text = 'x' WHERE id = $p", "pokus_odeslani")
+            t.odmitneSql(
+                "potvrzena trzba je konecna",
+                "UPDATE $k trzba SET stav_eet = 'CEKA', pok = NULL, dat_prij = NULL WHERE id = $tr",
+                "trzba",
+            )
+            t.odmitneSql(
+                "ukonceny pokus je nemenny",
+                "UPDATE $k pokus_odeslani SET text = 'x' WHERE id = $p",
+                "pokus_odeslani",
+            )
             t.odmitneSql("ciselna rada nesmi klesnout", "UPDATE $k ciselna_rada SET posledni = 0", "ciselna_rada")
             t.odmitneSql("udalost je jen pro pripis", "UPDATE $k udalost SET detail = 'x'", "udalost")
         }
@@ -123,14 +136,26 @@ class RezimKonfliktuTest {
         )
         // potvrzená tržba: stav NULL → DEFAULT 'CEKA' by obešel konečnost, stráž ale vidí OLD = POTVRZENA
         t.potvrd(tr)
-        t.odmitneSql("potvrzena trzba je konecna", "UPDATE OR REPLACE trzba SET stav_eet = NULL WHERE id = $tr", "trzba")
+        t.odmitneSql(
+            "potvrzena trzba je konecna",
+            "UPDATE OR REPLACE trzba SET stav_eet = NULL WHERE id = $tr",
+            "trzba",
+        )
         // ukončený pokus: stav NULL
         val p = t.maxId("pokus_odeslani")
-        t.odmitneSql("ukonceny pokus je nemenny", "UPDATE OR REPLACE pokus_odeslani SET stav = NULL WHERE id = $p", "pokus_odeslani")
+        t.odmitneSql(
+            "ukonceny pokus je nemenny",
+            "UPDATE OR REPLACE pokus_odeslani SET stav = NULL WHERE id = $p",
+            "pokus_odeslani",
+        )
         // hlavička: pri_blokaci NULL → DEFAULT 0
         val tr2 = t.trzba()
         val p2 = t.pokus(tr2, priBlokaci = true)
-        t.odmitneSql("hlavicka pokusu je nemenna", "UPDATE OR REPLACE pokus_odeslani SET pri_blokaci = NULL WHERE id = $p2", "pokus_odeslani")
+        t.odmitneSql(
+            "hlavicka pokusu je nemenna",
+            "UPDATE OR REPLACE pokus_odeslani SET pri_blokaci = NULL WHERE id = $p2",
+            "pokus_odeslani",
+        )
     }
 
     /**
@@ -148,7 +173,9 @@ class RezimKonfliktuTest {
         t.ukonci(p, StavPokusu.DOCASNA_CHYBA)
         t.odmitneSql(
             "potvrzeni bez prijateho pokusu",
-            "UPDATE OR REPLACE trzba SET stav_eet = 'POTVRZENA', pok = '${pok(t.uuid(p))}', dat_prij = ${t.cas} WHERE id = $tr",
+            "UPDATE OR REPLACE trzba SET stav_eet = 'POTVRZENA', pok = '${pok(
+                t.uuid(p),
+            )}', dat_prij = ${t.cas} WHERE id = $tr",
             "trzba",
         )
     }

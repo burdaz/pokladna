@@ -49,7 +49,9 @@ internal class Otevirac(
     var neduveryhodnych = 0
 
     /** Obal zpevněného čtení (porucha, souběh). */
-    var neduveryhodne: ((NazevSouboru.Odlozeny, Boolean, Long) -> CteciSpojeni) -> (NazevSouboru.Odlozeny, Boolean, Long) -> CteciSpojeni =
+    var neduveryhodne: (
+        (NazevSouboru.Odlozeny, Boolean, Long) -> CteciSpojeni,
+    ) -> (NazevSouboru.Odlozeny, Boolean, Long) -> CteciSpojeni =
         { it }
 
     fun uloziste(): UlozisteDb {

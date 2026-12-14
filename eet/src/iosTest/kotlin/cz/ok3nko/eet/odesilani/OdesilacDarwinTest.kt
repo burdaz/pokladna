@@ -24,7 +24,8 @@ class OdesilacDarwinTest {
 
     @Test
     fun darwinZrusenaVyzvaJeSit() = runTest {
-        val chyba = DarwinHttpRequestException(NSError(domain = NSURLErrorDomain, code = NSURLErrorCancelled, userInfo = null))
+        val chyba =
+            DarwinHttpRequestException(NSError(domain = NSURLErrorDomain, code = NSURLErrorCancelled, userInfo = null))
         val o = KtorEetOdesilac(
             EetEnvironment.PLAYGROUND,
             mockKlient { error("nevolat") },

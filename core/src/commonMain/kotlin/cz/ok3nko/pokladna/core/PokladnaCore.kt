@@ -1,27 +1,15 @@
 package cz.ok3nko.pokladna.core
 
 import app.cash.sqldelight.db.QueryResult
-import cz.ok3nko.pokladna.core.db.DbZavrenaException
-import cz.ok3nko.pokladna.core.platform.ERR_SEC_INTERACTION_NOT_ALLOWED
-import cz.ok3nko.pokladna.core.zarizeni.KrokZarizeni
-import cz.ok3nko.pokladna.core.zarizeni.StavZnacky
-import cz.ok3nko.pokladna.core.zarizeni.ZarizeniNeovereneException
-import cz.ok3nko.pokladna.core.db.NazevSouboru
-import cz.ok3nko.pokladna.core.platform.Trezor
-import cz.ok3nko.pokladna.core.zarizeni.CteniZ
-import cz.ok3nko.pokladna.core.zarizeni.CteniZarizeni
-import cz.ok3nko.pokladna.core.zarizeni.NalezZ
-import cz.ok3nko.pokladna.core.zarizeni.ObjektDdl
-import cz.ok3nko.pokladna.core.zarizeni.ZdrojDetekceDb
-import cz.ok3nko.pokladna.core.zarizeni.vyloucena
-import kotlin.time.TimeSource
 import app.cash.sqldelight.db.SqlDriver
 import co.touchlab.kermit.Logger
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.db.BranaDb
+import cz.ok3nko.pokladna.core.db.DbZavrenaException
 import cz.ok3nko.pokladna.core.db.DuvodPoskozeni
 import cz.ok3nko.pokladna.core.db.HakyOtevreni
 import cz.ok3nko.pokladna.core.db.KontrolaIntegrity
+import cz.ok3nko.pokladna.core.db.NazevSouboru
 import cz.ok3nko.pokladna.core.db.Odkladani
 import cz.ok3nko.pokladna.core.db.OtevreniDb
 import cz.ok3nko.pokladna.core.db.PokladnaDb
@@ -34,10 +22,21 @@ import cz.ok3nko.pokladna.core.db.Zaznam
 import cz.ok3nko.pokladna.core.db.obsluhaVyjimek
 import cz.ok3nko.pokladna.core.log.Tagy
 import cz.ok3nko.pokladna.core.model.TypUdalosti
-import cz.ok3nko.pokladna.core.platform.Hodiny
 import cz.ok3nko.pokladna.core.platform.BezpecnyTrezor
+import cz.ok3nko.pokladna.core.platform.ERR_SEC_INTERACTION_NOT_ALLOWED
+import cz.ok3nko.pokladna.core.platform.Hodiny
+import cz.ok3nko.pokladna.core.platform.Trezor
 import cz.ok3nko.pokladna.core.platform.ZarizeniTrezor
+import cz.ok3nko.pokladna.core.zarizeni.CteniZ
+import cz.ok3nko.pokladna.core.zarizeni.CteniZarizeni
+import cz.ok3nko.pokladna.core.zarizeni.KrokZarizeni
+import cz.ok3nko.pokladna.core.zarizeni.NalezZ
+import cz.ok3nko.pokladna.core.zarizeni.ObjektDdl
+import cz.ok3nko.pokladna.core.zarizeni.StavZnacky
 import cz.ok3nko.pokladna.core.zarizeni.VysledekKroku7
+import cz.ok3nko.pokladna.core.zarizeni.ZarizeniNeovereneException
+import cz.ok3nko.pokladna.core.zarizeni.ZdrojDetekceDb
+import cz.ok3nko.pokladna.core.zarizeni.vyloucena
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -54,6 +53,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.TimeSource
 
 /**
  * Parametry otevření (docs/22 kap. 2.1). `JEN_OVERENI` jen v playgroundu (R22).
@@ -174,6 +174,7 @@ class PokladnaCore internal constructor(
                         neuplnost += Neuplnost.OdlozenaNecitelna(n.nazev, DuvodNecitelnosti.NEVEROHODNA_DATA)
                     }
                 }
+
                 is CteniZ.Necitelne -> neuplnost += Neuplnost.OdlozenaNecitelna(n.nazev, c.duvod)
             }
         }
@@ -375,7 +376,7 @@ class PokladnaCore internal constructor(
     internal var rozpocetCelkemMs: Long = CteniZarizeni.ROZPOCET_CELKEM_MS
 
     private val log = logger?.withTag(Tagy.DB)
-    private val scope =CoroutineScope(SupervisorJob() + Dispatchers.IO + obsluhaVyjimek(log))
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + obsluhaVyjimek(log))
     private var kontrola: Job? = null
     private var zavreno = false
 

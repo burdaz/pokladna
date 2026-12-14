@@ -19,31 +19,41 @@ class FailClosedTest {
 
     @Test
     fun bezDbInfoSelzouVsechnyStraze() {
-        for (p in EetEnvironment.entries) sDb(p) { t ->
-            t.pokladna()
-            val cislo = t.cislo() // platné číslo POUZITO ještě s db_info
-            t.smazDbInfo()
+        for (p in EetEnvironment.entries) {
+            sDb(p) { t ->
+                t.pokladna()
+                val cislo = t.cislo() // platné číslo POUZITO ještě s db_info
+                t.smazDbInfo()
 
-            val z = "cislo zarizeni neodpovida prostredi"
-            t.odmitneSql(z, "UPDATE pokladna SET cislo_zarizeni = cislo_zarizeni", "pokladna")
-            t.odmitne(z, "pokladna") { t.pokladna() }
-            for (zz in 0..9) t.odmitneSql(z, "UPDATE pokladna SET cislo_zarizeni = $zz", "pokladna")
-            for (zz in 0..9) {
-                t.odmitneSql("rada neodpovida prostredi", "INSERT INTO ciselna_rada (rok, zarizeni, posledni) VALUES (2030, $zz, 0)", "ciselna_rada")
+                val z = "cislo zarizeni neodpovida prostredi"
+                t.odmitneSql(z, "UPDATE pokladna SET cislo_zarizeni = cislo_zarizeni", "pokladna")
+                t.odmitne(z, "pokladna") { t.pokladna() }
+                for (zz in 0..9) t.odmitneSql(z, "UPDATE pokladna SET cislo_zarizeni = $zz", "pokladna")
+                for (zz in 0..9) {
+                    t.odmitneSql(
+                        "rada neodpovida prostredi",
+                        "INSERT INTO ciselna_rada (rok, zarizeni, posledni) VALUES (2030, $zz, 0)",
+                        "ciselna_rada",
+                    )
+                }
+                for (alias in listOf("eet-pg-0000000000000009", "eet-prod-0000000000000009")) {
+                    t.odmitneSql(
+                        "certifikat neodpovida prostredi databaze",
+                        t.insert("certifikat", t.certifikatRadek(alias)),
+                        "certifikat",
+                    )
+                }
+                // tržba s platným číslem: první stráž trzba_vznik po stavu je prostředí (pořadí příkazů v triggeru je dané)
+                for (prostredi in listOf("PLAYGROUND", "PRODUKCE")) {
+                    t.odmitneSql(
+                        "prostredi trzby neodpovida databazi",
+                        t.insert("trzba", t.trzbaRadek(cislo) + ("prostredi" to lit(prostredi))),
+                        "trzba",
+                    )
+                }
+                // pozitivní kontrola: číslo je platné, chybí jen db_info
+                assertEquals("POUZITO", t.d.dotazString("SELECT stav FROM cislo_dokladu WHERE porad_cis = '$cislo'"))
             }
-            for (alias in listOf("eet-pg-0000000000000009", "eet-prod-0000000000000009")) {
-                t.odmitneSql("certifikat neodpovida prostredi databaze", t.insert("certifikat", t.certifikatRadek(alias)), "certifikat")
-            }
-            // tržba s platným číslem: první stráž trzba_vznik po stavu je prostředí (pořadí příkazů v triggeru je dané)
-            for (prostredi in listOf("PLAYGROUND", "PRODUKCE")) {
-                t.odmitneSql(
-                    "prostredi trzby neodpovida databazi",
-                    t.insert("trzba", t.trzbaRadek(cislo) + ("prostredi" to lit(prostredi))),
-                    "trzba",
-                )
-            }
-            // pozitivní kontrola: číslo je platné, chybí jen db_info
-            assertEquals("POUZITO", t.d.dotazString("SELECT stav FROM cislo_dokladu WHERE porad_cis = '$cislo'"))
         }
     }
 

@@ -21,11 +21,8 @@ enum class DruhChybyPodpisu {
  * @param platformniKod OSStatus (iOS) nebo `numericErrorCode` (Android 33+), jinak null.
  * @param puvod `simpleName` řetězce příčin; uloží se po masce [PuvodChyby.maska].
  */
-class EetPodpisException(
-    val druh: DruhChybyPodpisu,
-    val platformniKod: Long?,
-    puvod: String,
-) : Exception("Podpis: $druh, kód ${platformniKod ?: "-"}, ${PuvodChyby.maska(puvod)}") {
+class EetPodpisException(val druh: DruhChybyPodpisu, val platformniKod: Long?, puvod: String) :
+    Exception("Podpis: $druh, kód ${platformniKod ?: "-"}, ${PuvodChyby.maska(puvod)}") {
     /** `simpleName` řetězce příčin, jen znaky `[A-Za-z0-9_$<.]`, max. 120 znaků. */
     val puvod: String = PuvodChyby.maska(puvod)
 }
@@ -39,7 +36,11 @@ internal object PuvodChyby {
     fun maska(s: String): String = buildString(minOf(s.length, MAX_DELKA)) {
         for (c in s) {
             if (length >= MAX_DELKA) break
-            if (c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9' || c == '_' || c == '$' || c == '<' || c == '.') append(c)
+            if (c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9' || c == '_' || c == '$' || c == '<' ||
+                c == '.'
+            ) {
+                append(c)
+            }
         }
     }
 

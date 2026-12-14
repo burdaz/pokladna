@@ -15,7 +15,9 @@ internal class XmlElement(
 
     private val textBuilder = StringBuilder()
     val text: String get() = textBuilder.toString()
-    internal fun appendText(t: CharSequence) { textBuilder.append(t) }
+    internal fun appendText(t: CharSequence) {
+        textBuilder.append(t)
+    }
 
     fun attr(localName: String): String? = attributes[localName]
 
@@ -242,11 +244,23 @@ internal object MiniXml {
                 if (k > maxK) fail("neukončená nebo příliš dlouhá entita", j)
                 when (val name = s.substring(j + 1, k)) {
                     "lt" -> sb.append('<')
+
                     "gt" -> sb.append('>')
+
                     "amp" -> sb.append('&')
+
                     "quot" -> sb.append('"')
+
                     "apos" -> sb.append('\'')
-                    else -> if (name.startsWith("#")) appendCodePoint(sb, charRef(j + 2, k, j)) else fail("neznámá entita", j)
+
+                    else -> if (name.startsWith(
+                            "#",
+                        )
+                    ) {
+                        appendCodePoint(sb, charRef(j + 2, k, j))
+                    } else {
+                        fail("neznámá entita", j)
+                    }
                 }
                 j = k + 1
             }
@@ -297,9 +311,8 @@ internal object MiniXml {
         else -> -1
     }
 
-    private fun isXmlChar(cp: Int): Boolean =
-        cp == 0x9 || cp == 0xA || cp == 0xD ||
-            cp in 0x20..0xD7FF || cp in 0xE000..0xFFFD || cp in 0x10000..0x10FFFF
+    private fun isXmlChar(cp: Int): Boolean = cp == 0x9 || cp == 0xA || cp == 0xD ||
+        cp in 0x20..0xD7FF || cp in 0xE000..0xFFFD || cp in 0x10000..0x10FFFF
 
     private fun isWs(c: Char) = c == ' ' || c == '\t' || c == '\r' || c == '\n'
 

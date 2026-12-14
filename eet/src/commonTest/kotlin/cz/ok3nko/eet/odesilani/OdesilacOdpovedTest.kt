@@ -58,8 +58,14 @@ class OdesilacOdpovedTest {
     fun potvrzeniSeShodnymUuid() {
         val r = assertIs<EetResult.Prijato>(
             odesli { req ->
-                val uuid = Regex("uuid_zpravy=\"([^\"]+)\"").find(req.body.toByteArray().decodeToString())!!.groupValues[1]
-                respond(potvrzeni.replace("uuid_zpravy=\"u\"", "uuid_zpravy=\"$uuid\""), HttpStatusCode.OK, headersOf("X-Global-Transaction-Id", "abc123"))
+                val uuid = Regex(
+                    "uuid_zpravy=\"([^\"]+)\"",
+                ).find(req.body.toByteArray().decodeToString())!!.groupValues[1]
+                respond(
+                    potvrzeni.replace("uuid_zpravy=\"u\"", "uuid_zpravy=\"$uuid\""),
+                    HttpStatusCode.OK,
+                    headersOf("X-Global-Transaction-Id", "abc123"),
+                )
             },
         )
         assertEquals(200, r.httpStatus)
@@ -74,7 +80,10 @@ class OdesilacOdpovedTest {
                 respond(
                     content = potvrzeni,
                     status = HttpStatusCode.Found,
-                    headers = headersOf(HttpHeaders.Location to listOf("https://jinde.example/eet"), "X-Global-Transaction-Id" to listOf("r1")),
+                    headers = headersOf(
+                        HttpHeaders.Location to listOf("https://jinde.example/eet"),
+                        "X-Global-Transaction-Id" to listOf("r1"),
+                    ),
                 )
             },
         )
@@ -89,7 +98,8 @@ class OdesilacOdpovedTest {
         val r = assertIs<EetResult.SoapFault>(
             odesli {
                 respond(
-                    content = "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\"><soapenv:Body><soapenv:Fault>" +
+                    content =
+                    "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\"><soapenv:Body><soapenv:Fault>" +
                         "<faultcode>soapenv:Server.Busy</faultcode><faultstring>Busy &amp; down</faultstring></soapenv:Fault></soapenv:Body></soapenv:Envelope>",
                     status = HttpStatusCode.InternalServerError,
                     headers = headersOf("X-Global-Transaction-Id", "f1"),
@@ -106,7 +116,9 @@ class OdesilacOdpovedTest {
     @Test
     fun htmlZProxyJeNeniXml() {
         val r = assertIs<EetResult.Nedoruceno>(
-            odesli { respond(content = "<html><body>502 Bad Gateway</body></html>", status = HttpStatusCode.BadGateway) },
+            odesli {
+                respond(content = "<html><body>502 Bad Gateway</body></html>", status = HttpStatusCode.BadGateway)
+            },
         )
         assertEquals(DuvodNedoruceni.NENI_XML, r.duvod)
         assertEquals(502, r.httpStatus)
@@ -115,7 +127,8 @@ class OdesilacOdpovedTest {
 
     @Test
     fun prazdneTeloJeHttp() {
-        val r = assertIs<EetResult.Nedoruceno>(odesli { respond(content = "", status = HttpStatusCode.ServiceUnavailable) })
+        val r =
+            assertIs<EetResult.Nedoruceno>(odesli { respond(content = "", status = HttpStatusCode.ServiceUnavailable) })
         assertEquals(DuvodNedoruceni.HTTP, r.duvod)
         assertEquals(503, r.httpStatus)
     }
@@ -124,7 +137,11 @@ class OdesilacOdpovedTest {
     fun velkeTeloJeTeloPrilisVelke() {
         val r = assertIs<EetResult.Nedoruceno>(
             odesli {
-                respond(content = ByteReadChannel(potvrzeni + " ".repeat(70_000)), status = HttpStatusCode.OK, headers = headersOf("X-Global-Transaction-Id", "v1"))
+                respond(
+                    content = ByteReadChannel(potvrzeni + " ".repeat(70_000)),
+                    status = HttpStatusCode.OK,
+                    headers = headersOf("X-Global-Transaction-Id", "v1"),
+                )
             },
         )
         assertEquals(DuvodNedoruceni.TELO_PRILIS_VELKE, r.duvod)
@@ -175,7 +192,8 @@ class OdesilacOdpovedTest {
 
     @Test
     fun docasnaChybaAOdmitnuti() {
-        fun chyba(kod: Int) = "<s:Envelope xmlns:s=\"x\"><s:Body><Odpoved><Hlavicka/><Chyba kod=\"$kod\" test=\"true\">t</Chyba></Odpoved></s:Body></s:Envelope>"
+        fun chyba(kod: Int) =
+            "<s:Envelope xmlns:s=\"x\"><s:Body><Odpoved><Hlavicka/><Chyba kod=\"$kod\" test=\"true\">t</Chyba></Odpoved></s:Body></s:Envelope>"
         assertEquals(-1, assertIs<EetResult.DocasnaChyba>(odesli { respond(chyba(-1), HttpStatusCode.OK) }).kod)
         assertEquals(8, assertIs<EetResult.DocasnaChyba>(odesli { respond(chyba(8), HttpStatusCode.OK) }).kod)
         assertEquals(4, assertIs<EetResult.Odmitnuto>(odesli { respond(chyba(4), HttpStatusCode.OK) }).kod)

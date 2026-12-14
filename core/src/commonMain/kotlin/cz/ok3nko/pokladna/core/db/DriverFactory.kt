@@ -37,33 +37,41 @@ internal fun otevriDb(f: DriverFactory, p: ParametryDb): SqlDriver = otevriDb(f,
  * Jádro [otevriDb]. Správa s `prostredi = null` (bez `db_info`) je **jen pro testy**; správa
  * s prostředím musí odpovídat souboru (O3).
  */
-internal fun otevriDb(f: DriverFactory, soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit = {}): SqlDriver {
+internal fun otevriDb(
+    f: DriverFactory,
+    soubor: SouborDb,
+    sprava: SpravaSchematu,
+    priPoskozeni: () -> Unit = {},
+): SqlDriver {
     sprava.prostredi?.let { require(it == soubor.prostredi) { "Prostředí správy neodpovídá souboru DB" } }
     PredkontrolaDb.proved(f.soubory, soubor, sprava.verze)
     return otevriBezPredkontroly(f, soubor, sprava, priPoskozeni)
 }
 
 /** Otevření a zpětné čtení pragmat (krok 3); předkontrolu provedl volající. */
-internal fun otevriBezPredkontroly(f: DriverFactory, soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit): SqlDriver =
-    f.otevri(soubor, sprava, priPoskozeni).zavritPriChybe { d ->
-        try {
-            val neshody = PragmyDb.over(d) // na Androidu první přístup = skutečné otevření a callbacky
-            if (neshody.isNotEmpty()) throw NeshodaPragmatException(neshody)
-            d
-        } catch (t: Throwable) {
-            // Android: androidx může výjimku z callbacku vrátit jako cause; typované mají přednost
-            throw t.najdi<NovejsiSchemaException>() ?: t.najdi<PoskozenaDbException>() ?: t
-        }
+internal fun otevriBezPredkontroly(
+    f: DriverFactory,
+    soubor: SouborDb,
+    sprava: SpravaSchematu,
+    priPoskozeni: () -> Unit,
+): SqlDriver = f.otevri(soubor, sprava, priPoskozeni).zavritPriChybe { d ->
+    try {
+        val neshody = PragmyDb.over(d) // na Androidu první přístup = skutečné otevření a callbacky
+        if (neshody.isNotEmpty()) throw NeshodaPragmatException(neshody)
+        d
+    } catch (t: Throwable) {
+        // Android: androidx může výjimku z callbacku vrátit jako cause; typované mají přednost
+        throw t.najdi<NovejsiSchemaException>() ?: t.najdi<PoskozenaDbException>() ?: t
     }
+}
 
 /** Při výjimce z [blok] driver zavře; chybu zavření připojí jako potlačenou (O6). */
-internal inline fun <T> SqlDriver.zavritPriChybe(blok: (SqlDriver) -> T): T =
-    try {
-        blok(this)
-    } catch (t: Throwable) {
-        runCatching { close() }.exceptionOrNull()?.let(t::addSuppressed)
-        throw t
-    }
+internal inline fun <T> SqlDriver.zavritPriChybe(blok: (SqlDriver) -> T): T = try {
+    blok(this)
+} catch (t: Throwable) {
+    runCatching { close() }.exceptionOrNull()?.let(t::addSuppressed)
+    throw t
+}
 
 internal inline fun <reified T : Throwable> Throwable.najdi(): T? {
     var t: Throwable? = this

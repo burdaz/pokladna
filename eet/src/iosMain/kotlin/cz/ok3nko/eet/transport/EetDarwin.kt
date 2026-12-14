@@ -58,13 +58,13 @@ internal fun NSURLSessionConfiguration.eetDarwin() {
  * Omezení: na samotnou výzvu `Negotiate` CFNetwork POST zopakuje **bez konzultace delegáta** – sem se
  * nedostane (test `znamaChyba401NegotiatePosilaPostDvakrat`, otevřená otázka PR 3c).
  */
-internal fun rozhodniVyzvu(metoda: String?): NSURLSessionAuthChallengeDisposition =
-    when (metoda) {
-        NSURLAuthenticationMethodServerTrust,
-        NSURLAuthenticationMethodClientCertificate,
-        -> NSURLSessionAuthChallengePerformDefaultHandling
-        else -> NSURLSessionAuthChallengeCancelAuthenticationChallenge
-    }
+internal fun rozhodniVyzvu(metoda: String?): NSURLSessionAuthChallengeDisposition = when (metoda) {
+    NSURLAuthenticationMethodServerTrust,
+    NSURLAuthenticationMethodClientCertificate,
+    -> NSURLSessionAuthChallengePerformDefaultHandling
+
+    else -> NSURLSessionAuthChallengeCancelAuthenticationChallenge
+}
 
 /**
  * `handleChallenge` pro Darwin engine. Ktor 3.5.1 (`KtorNSURLSessionDelegate`) implementuje jen

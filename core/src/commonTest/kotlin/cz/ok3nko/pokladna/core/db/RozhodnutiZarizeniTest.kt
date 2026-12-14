@@ -107,7 +107,12 @@ class RozhodnutiZarizeniTest {
         assertEquals(Trezor.Nalezeno(inst), o.trezor.znackaInstalace(PROD))
         assertEquals(inst, c.driver.dbInfo().instalace, "instalace se u PUVODNI nemění")
         val u = c.udalosti()
-        assertTrue(u.any { it.startsWith("ROZHODNUTI_ZARIZENI|situace=") && it.endsWith(";duvod=ZNACKA_CHYBI;volba=PUVODNI") })
+        assertTrue(
+            u.any {
+                it.startsWith("ROZHODNUTI_ZARIZENI|situace=") &&
+                    it.endsWith(";duvod=ZNACKA_CHYBI;volba=PUVODNI")
+            },
+        )
         c.overZarizeniProProdej()
         // r už není aktuální
         assertEquals(PotvrzeniZarizeni.Neaktualni, c.potvrdPuvodniTelefon(r))
@@ -170,7 +175,11 @@ class RozhodnutiZarizeniTest {
     }
 
     /** iOS: „původní telefon“ se nenabízí → `Chyba(IllegalArgumentException)`, rozhodnutí trvá, nic se nezapíše. */
-    private suspend fun iosOdmitne(o: Otevirac, c: cz.ok3nko.pokladna.core.PokladnaCore, r: cz.ok3nko.pokladna.core.RozhodnutiZarizeni) {
+    private suspend fun iosOdmitne(
+        o: Otevirac,
+        c: cz.ok3nko.pokladna.core.PokladnaCore,
+        r: cz.ok3nko.pokladna.core.RozhodnutiZarizeni,
+    ) {
         assertTrue(o.uloziste().jeIos)
         assertEquals(PotvrzeniZarizeni.Chyba("IllegalArgumentException"), c.potvrdPuvodniTelefon(r))
         assertSame(r, c.rozhodnutiZarizeni.value)
@@ -277,13 +286,20 @@ class RozhodnutiZarizeniTest {
         o.trezor.znacka = Trezor.Nedostupny(-34018)
         repeat(3) {
             val c = o.prod()
-            assertEquals(listOf(UpozorneniPriOtevreni.TrezorNedostupny(-34018)), c.upozorneni.value.filter { it.trvale })
+            assertEquals(
+                listOf(UpozorneniPriOtevreni.TrezorNedostupny(-34018)),
+                c.upozorneni.value.filter {
+                    it.trvale
+                },
+            )
             c.overZarizeniProProdej() // ř. 2 prodej neblokuje
             c.zavri()
             o.hodiny.posun(86_400)
         }
         val c = o.prod()
-        assertTrue(UpozorneniPriOtevreni.TrezorNedostupny(-34018, dlouhodobe = true, blokuje = true) in c.upozorneni.value)
+        assertTrue(
+            UpozorneniPriOtevreni.TrezorNedostupny(-34018, dlouhodobe = true, blokuje = true) in c.upozorneni.value,
+        )
         assertFailsWith<ZarizeniNeovereneException> { c.overZarizeniProProdej() }
         // trezor znovu dostupný → z registru znovu, upozornění zmizí
         o.trezor.znacka = Trezor.Nalezeno(c.driver.dbInfo().instalace)
@@ -304,7 +320,12 @@ class RozhodnutiZarizeniTest {
         val c = o.ok()
         assertNull(c.rozhodnutiZarizeni.value)
         c.overZarizeniProProdej()
-        assertTrue(c.upozorneni.value.none { it is UpozorneniPriOtevreni.ZnackaNezapsana || it is UpozorneniPriOtevreni.TrezorNedostupny })
+        assertTrue(
+            c.upozorneni.value.none {
+                it is UpozorneniPriOtevreni.ZnackaNezapsana ||
+                    it is UpozorneniPriOtevreni.TrezorNedostupny
+            },
+        )
         c.zavri()
         o.trezor.znacka = Trezor.Chybi // zápis selže → v PG stále bez upozornění
         val c2 = o.ok()

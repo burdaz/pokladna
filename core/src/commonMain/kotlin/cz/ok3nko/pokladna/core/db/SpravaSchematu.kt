@@ -81,7 +81,9 @@ internal class ZalozeniDb(
             ?: throw PoskozenaDbException(DuvodPoskozeni.DB_INFO_CHYBI)
         val vDb = EetEnvironment.entries.firstOrNull { it.kodDb == r.prostredi }
             ?: throw PoskozenaDbException(DuvodPoskozeni.DB_INFO_NEPLATNE)
-        val rezim = RezimDb.entries.firstOrNull { it.kod == r.rezim } ?: throw PoskozenaDbException(DuvodPoskozeni.DB_INFO_NEPLATNE)
+        val rezim =
+            RezimDb.entries.firstOrNull { it.kod == r.rezim }
+                ?: throw PoskozenaDbException(DuvodPoskozeni.DB_INFO_NEPLATNE)
         if (vDb != p.prostredi) throw NesouladProstrediException(vDb)
         if (ocekavanyRezim != null && rezim != ocekavanyRezim) throw NesouladRezimuException(rezim)
     }
@@ -142,12 +144,15 @@ internal object SpravaVerze {
             val zt = userVersion(driver)
             over(zt, s)
             when {
-                zt == s.verze -> Unit // mezitím založilo nebo migrovalo jiné spojení
+                zt == s.verze -> Unit
+
+                // mezitím založilo nebo migrovalo jiné spojení
                 zt == 0L -> {
                     overPrazdneSchema(driver)
                     s.zaloz(driver)
                     nastavUserVersion(driver, s.verze)
                 }
+
                 else -> {
                     s.migruj(driver, zt, s.verze)
                     nastavUserVersion(driver, s.verze)

@@ -18,13 +18,27 @@ class TrzbaSchemaTest {
 
     @Test
     fun vznik() = sDb { t ->
-        t.odmitneSql("trzba vznika jen jako CEKA", t.insert("trzba", t.trzbaRadek() + ("stav_eet" to "'ODMITNUTA'")), "trzba")
         t.odmitneSql(
             "trzba vznika jen jako CEKA",
-            t.insert("trzba", t.trzbaRadek() + ("stav_eet" to "'POTVRZENA'") + ("pok" to lit(pok(Uuid36))) + ("dat_prij" to "1")),
+            t.insert("trzba", t.trzbaRadek() + ("stav_eet" to "'ODMITNUTA'")),
             "trzba",
         )
-        t.odmitneSql("prostredi trzby neodpovida databazi", t.insert("trzba", t.trzbaRadek() + ("prostredi" to "'PRODUKCE'")), "trzba")
+        t.odmitneSql(
+            "trzba vznika jen jako CEKA",
+            t.insert(
+                "trzba",
+                t.trzbaRadek() + ("stav_eet" to "'POTVRZENA'") + ("pok" to lit(pok(Uuid36))) + ("dat_prij" to "1"),
+            ),
+            "trzba",
+        )
+        t.odmitneSql(
+            "prostredi trzby neodpovida databazi",
+            t.insert(
+                "trzba",
+                t.trzbaRadek() + ("prostredi" to "'PRODUKCE'"),
+            ),
+            "trzba",
+        )
         t.odmitneSql(cisloMsg, t.insert("trzba", t.trzbaRadek(t.cislo(UcelCisla.QR, StavCisla.PROPADLO))), "trzba")
         t.odmitneSql(cisloMsg, t.insert("trzba", t.trzbaRadek(t.cislo(UcelCisla.QR, StavCisla.REZERVOVANO))), "trzba")
         t.odmitneSql(cisloMsg, t.insert("trzba", t.trzbaRadek("2700009999")), "trzba")
@@ -36,7 +50,14 @@ class TrzbaSchemaTest {
 
     @Test
     fun produkce() = sDb(EetEnvironment.PRODUKCE) { t ->
-        t.odmitneSql("prostredi trzby neodpovida databazi", t.insert("trzba", t.trzbaRadek() + ("prostredi" to "'PLAYGROUND'")), "trzba")
+        t.odmitneSql(
+            "prostredi trzby neodpovida databazi",
+            t.insert(
+                "trzba",
+                t.trzbaRadek() + ("prostredi" to "'PLAYGROUND'"),
+            ),
+            "trzba",
+        )
         t.vloz("trzba", t.trzbaRadek())
         assertEquals("PRODUKCE", t.d.dotazString("SELECT prostredi FROM trzba"))
     }
@@ -68,7 +89,9 @@ class TrzbaSchemaTest {
             t.trzbaRadek(celkem = 10_000_000_000),
             t.trzbaRadek() + ("data_xml" to lit("<v4:Data/>")),
             t.cislo().let { t.trzbaRadek(it) + ("data_xml" to lit(dlouha(it, 2049))) },
-        )) t.odmitneSql(chk, t.insert("trzba", radek), "trzba")
+        )) {
+            t.odmitneSql(chk, t.insert("trzba", radek), "trzba")
+        }
         t.cislo().let { t.vloz("trzba", t.trzbaRadek(it) + ("data_xml" to lit(dlouha(it, 2048)))) }
         t.vloz("trzba", t.trzbaRadek(celkem = 9_999_999_999))
         val id = t.maxId("trzba")
@@ -113,9 +136,12 @@ class TrzbaSchemaTest {
         for (s in listOf(
             "prostredi", "typ", "porad_cis", "eic_popl", "id_jednotky", "id_pokl", "dat_trzby", "celk_trzba",
             "data_xml", "puvodni_trzba_id", "vytvoreno",
-        )) t.odmitneSql("data trzby jsou nemenna", "UPDATE trzba SET $s = $s WHERE id = $id", "trzba")
-        for (s in listOf("id", "rowid", "_rowid_", "oid"))
+        )) {
+            t.odmitneSql("data trzby jsou nemenna", "UPDATE trzba SET $s = $s WHERE id = $id", "trzba")
+        }
+        for (s in listOf("id", "rowid", "_rowid_", "oid")) {
             t.odmitneSql("id trzby je nemenne", "UPDATE trzba SET $s = 99 WHERE id = $id", "trzba")
+        }
     }
 
     @Test
@@ -126,7 +152,10 @@ class TrzbaSchemaTest {
         t.odmitneSql(chk, "UPDATE trzba SET castka_hotove = -1, castka_qr = 10001 WHERE id = $id", "trzba")
         t.sql("UPDATE trzba SET stav_eet = 'ODMITNUTA' WHERE id = $id")
         t.sql("UPDATE trzba SET stav_eet = 'CEKA', dalsi_pokus_po = 5 WHERE id = $id")
-        assertEquals(listOf("4000|6000|CEKA|5"), t.d.radky("SELECT castka_hotove, castka_qr, stav_eet, dalsi_pokus_po FROM trzba", 4))
+        assertEquals(
+            listOf("4000|6000|CEKA|5"),
+            t.d.radky("SELECT castka_hotove, castka_qr, stav_eet, dalsi_pokus_po FROM trzba", 4),
+        )
     }
 
     /** D11: potvrdit jen z CEKA s přijatým pokusem téže tržby, stejným POK a dat_prij. */
@@ -146,12 +175,19 @@ class TrzbaSchemaTest {
         t.odmitne(msg, "trzba") { t.db.trzbaQueries.potvrdit(pokA, t.cas + 1, a) }
         // z ODMITNUTA (raw UPDATE; label potvrdit má WHERE stav_eet = 'CEKA')
         t.sql("UPDATE trzba SET stav_eet = 'ODMITNUTA' WHERE id = $a")
-        t.odmitneSql(msg, "UPDATE trzba SET stav_eet = 'POTVRZENA', pok = '$pokA', dat_prij = ${t.cas} WHERE id = $a", "trzba")
+        t.odmitneSql(
+            msg,
+            "UPDATE trzba SET stav_eet = 'POTVRZENA', pok = '$pokA', dat_prij = ${t.cas} WHERE id = $a",
+            "trzba",
+        )
         t.db.trzbaQueries.potvrdit(pokA, t.cas, a)
         assertEquals("ODMITNUTA", t.d.dotazString("SELECT stav_eet FROM trzba WHERE id = $a"))
         t.sql("UPDATE trzba SET stav_eet = 'CEKA' WHERE id = $a")
         t.db.trzbaQueries.potvrdit(pokA, t.cas, a)
-        assertEquals(listOf("POTVRZENA|$pokA|${t.cas}"), t.d.radky("SELECT stav_eet, pok, dat_prij FROM trzba WHERE id = $a", 3))
+        assertEquals(
+            listOf("POTVRZENA|$pokA|${t.cas}"),
+            t.d.radky("SELECT stav_eet, pok, dat_prij FROM trzba WHERE id = $a", 3),
+        )
     }
 
     @Test
@@ -160,7 +196,11 @@ class TrzbaSchemaTest {
         t.potvrd(id)
         val msg = "potvrzena trzba je konecna"
         t.odmitneSql(msg, "UPDATE trzba SET stav_eet = 'CEKA', pok = NULL, dat_prij = NULL WHERE id = $id", "trzba")
-        t.odmitneSql(msg, "UPDATE trzba SET stav_eet = 'ODMITNUTA', pok = NULL, dat_prij = NULL WHERE id = $id", "trzba")
+        t.odmitneSql(
+            msg,
+            "UPDATE trzba SET stav_eet = 'ODMITNUTA', pok = NULL, dat_prij = NULL WHERE id = $id",
+            "trzba",
+        )
         // NEW.stav_eet zůstává POTVRZENA → reaguje i trzba_potvrzeni (pořadí triggerů není dané)
         val obe = listOf(msg, "potvrzeni bez prijateho pokusu")
         t.odmitneNekterou(obe, "UPDATE trzba SET pok = pok WHERE id = $id", "trzba")
@@ -180,8 +220,9 @@ class TrzbaSchemaTest {
         t.potvrd(pot)
         val starsi = t.trzba(porad = t.cislo(rok = STARSI))
         t.potvrd(starsi)
-        for (id in listOf(cek, odm, pot, starsi))
+        for (id in listOf(cek, odm, pot, starsi)) {
             t.odmitneSql("trzbu nelze smazat", "DELETE FROM trzba WHERE id = $id", "trzba", "pokus_odeslani")
+        }
         t.odmitneSql("trzbu nelze smazat", "DELETE FROM trzba", "trzba", "pokus_odeslani")
     }
 
@@ -206,24 +247,30 @@ class TrzbaSchemaTest {
                 Triple({ u: String -> pok(u).dropLast(2) + "FF" }, 0L, false),
             ),
         )
-        for ((prostredi, seznam) in pripady) sDb(prostredi) { t ->
-            for ((f, test, projde) in seznam) {
-                val id = t.trzba()
-                val p = t.pokus(id)
-                val pk = f(t.uuid(p))
-                if (test == null) {
-                    // PRIJATO bez příznaku test nevznikne (parser: chybějící test = false)
-                    t.odmitne("CHECK constraint failed", "pokus_odeslani") {
-                        t.ukonci(p, StavPokusu.PRIJATO, pok = pk, datPrij = t.cas, test = null)
+        for ((prostredi, seznam) in pripady) {
+            sDb(prostredi) { t ->
+                for ((f, test, projde) in seznam) {
+                    val id = t.trzba()
+                    val p = t.pokus(id)
+                    val pk = f(t.uuid(p))
+                    if (test == null) {
+                        // PRIJATO bez příznaku test nevznikne (parser: chybějící test = false)
+                        t.odmitne("CHECK constraint failed", "pokus_odeslani") {
+                            t.ukonci(p, StavPokusu.PRIJATO, pok = pk, datPrij = t.cas, test = null)
+                        }
+                        continue
                     }
-                    continue
-                }
-                t.ukonci(p, StavPokusu.PRIJATO, pok = pk, datPrij = t.cas, test = test)
-                if (projde) {
-                    t.db.trzbaQueries.potvrdit(pk, t.cas, id)
-                    assertEquals("POTVRZENA", t.d.dotazString("SELECT stav_eet FROM trzba WHERE id = $id"), "$prostredi $pk $test")
-                } else {
-                    t.odmitne(msg, "trzba") { t.db.trzbaQueries.potvrdit(pk, t.cas, id) }
+                    t.ukonci(p, StavPokusu.PRIJATO, pok = pk, datPrij = t.cas, test = test)
+                    if (projde) {
+                        t.db.trzbaQueries.potvrdit(pk, t.cas, id)
+                        assertEquals(
+                            "POTVRZENA",
+                            t.d.dotazString("SELECT stav_eet FROM trzba WHERE id = $id"),
+                            "$prostredi $pk $test",
+                        )
+                    } else {
+                        t.odmitne(msg, "trzba") { t.db.trzbaQueries.potvrdit(pk, t.cas, id) }
+                    }
                 }
             }
         }
@@ -256,10 +303,21 @@ class TrzbaSchemaTest {
         val zaporne = listOf(-1L, -5L, -100L, -12_345L, -9_999_999_999L)
         for (v in kladne) {
             val porad = t.cislo()
-            t.odmitneSql(chk, t.insert("trzba", t.trzbaRadek(porad, v) + ("data_xml" to lit(dataXml(porad, v + 1)))), "trzba")
-            t.vloz("trzba", t.trzbaRadek(porad, v) + ("data_xml" to lit(dataXml(porad, v).also {
-                assertTrue(" celk_trzba=\"${EetFormat.amount(v)}\"" in it)
-            })))
+            t.odmitneSql(
+                chk,
+                t.insert("trzba", t.trzbaRadek(porad, v) + ("data_xml" to lit(dataXml(porad, v + 1)))),
+                "trzba",
+            )
+            t.vloz(
+                "trzba",
+                t.trzbaRadek(porad, v) + (
+                    "data_xml" to lit(
+                        dataXml(porad, v).also {
+                            assertTrue(" celk_trzba=\"${EetFormat.amount(v)}\"" in it)
+                        },
+                    )
+                    ),
+            )
         }
         for (v in zaporne) {
             val prodej = t.trzba(celkem = -v)
@@ -269,13 +327,16 @@ class TrzbaSchemaTest {
             t.vloz("trzba", radek + ("data_xml" to lit(dataXml(porad, v))))
         }
         assertEquals(15L, t.pocet("trzba"))
-        assertEquals(listOf("-0.01", "-0.05", "-1.00", "0.01", "0.99", "1.00", "123.45", "99999999.99"),
-            listOf(-1L, -5L, -100L, 1L, 99L, 100L, 12_345L, 9_999_999_999L).map { EetFormat.amount(it) })
+        assertEquals(
+            listOf("-0.01", "-0.05", "-1.00", "0.01", "0.99", "1.00", "123.45", "99999999.99"),
+            listOf(-1L, -5L, -100L, 1L, 99L, 100L, 12_345L, 9_999_999_999L).map { EetFormat.amount(it) },
+        )
     }
 
     private companion object {
         const val Uuid36 = "00000000-0000-4000-8000-000000000000"
     }
+
     /** D11 (tester): další cesty k potvrzení bez shodného přijatého pokusu. */
     @Test
     fun potvrzeniDalsiPripady() = sDb { t ->
@@ -288,7 +349,11 @@ class TrzbaSchemaTest {
         t.odmitneSql(msg, "UPDATE trzba SET stav_eet = 'POTVRZENA' WHERE id = $a", "trzba")
         // POK jinou velikostí písmen (porovnání BINARY), dat_prij NULL
         t.odmitne(msg, "trzba") { t.db.trzbaQueries.potvrdit(pokA.uppercase(), t.cas, a) }
-        t.odmitneSql(msg, "UPDATE trzba SET stav_eet = 'POTVRZENA', pok = '$pokA', dat_prij = NULL WHERE id = $a", "trzba")
+        t.odmitneSql(
+            msg,
+            "UPDATE trzba SET stav_eet = 'POTVRZENA', pok = '$pokA', dat_prij = NULL WHERE id = $a",
+            "trzba",
+        )
         // POK a dat_prij z pokusu jiného stavu (NEPLATNA_ODPOVED nemá POK) – POK cizí tržby se stejným dat_prij
         val b = t.trzba()
         val q = t.pokus(b)
@@ -298,7 +363,9 @@ class TrzbaSchemaTest {
         // OR REPLACE nic nemění
         t.odmitneSql(
             msg,
-            "UPDATE OR REPLACE trzba SET stav_eet = 'POTVRZENA', pok = '${pok(Uuid36)}', dat_prij = ${t.cas} WHERE id = $a",
+            "UPDATE OR REPLACE trzba SET stav_eet = 'POTVRZENA', pok = '${pok(
+                Uuid36,
+            )}', dat_prij = ${t.cas} WHERE id = $a",
             "trzba",
         )
         // správně

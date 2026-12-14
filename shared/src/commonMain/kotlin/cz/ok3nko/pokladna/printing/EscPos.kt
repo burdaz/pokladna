@@ -28,7 +28,17 @@ class EscPos(private val widthDots: Int = 384) {
     fun size(n: Int) = raw(0x1D, 0x21, n)
 
     /** Text v ASCII (znaky mimo 0x20–0x7E se nahradí '?'). */
-    fun textAscii(s: String) = raw(s.map { if (it.code in 0x20..0x7E || it == '\n') it.code.toByte() else '?'.code.toByte() }.toByteArray())
+    fun textAscii(s: String) = raw(
+        s.map {
+            if (it.code in 0x20..0x7E ||
+                it == '\n'
+            ) {
+                it.code.toByte()
+            } else {
+                '?'.code.toByte()
+            }
+        }.toByteArray(),
+    )
 
     /** ESC t 18 (PC852 Latin-2 u Epson-kompatibilních tiskáren) + text v CP852. */
     fun textCp852(s: String) = raw(0x1B, 0x74, 18).raw(Cp852.encode(s))

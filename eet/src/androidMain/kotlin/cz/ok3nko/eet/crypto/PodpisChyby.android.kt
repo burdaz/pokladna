@@ -18,8 +18,11 @@ internal fun chybaPodpisuAndroid(e: Throwable): EetPodpisException {
 }
 
 /** `getKey` vrátil null: klíč pod aliasem chybí (PR 4: nic nemazat, jen blokovat). */
-internal fun chybaKlicNenalezenAndroid(): EetPodpisException =
-    EetPodpisException(KlasifikacePodpisu.android(Build.VERSION.SDK_INT, null, klicNenalezen = true), null, "getKeyNull")
+internal fun chybaKlicNenalezenAndroid(): EetPodpisException = EetPodpisException(
+    KlasifikacePodpisu.android(Build.VERSION.SDK_INT, null, klicNenalezen = true),
+    null,
+    "getKeyNull",
+)
 
 /**
  * Veřejné `KeyStoreException.isTransientFailure` / `getNumericErrorCode` existují až od API 33; na API 31–32

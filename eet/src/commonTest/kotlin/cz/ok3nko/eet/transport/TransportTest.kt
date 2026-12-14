@@ -78,7 +78,15 @@ class TransportTest {
             if (sDelkou) add(HttpHeaders.ContentLength to telo.size.toString())
             addAll(hlavicky)
         }
-        return respond(ByteReadChannel(telo), status, headersOf(*h.map { it.first to listOf(it.second) }.toTypedArray()))
+        return respond(
+            ByteReadChannel(telo),
+            status,
+            headersOf(
+                *h.map {
+                    it.first to listOf(it.second)
+                }.toTypedArray(),
+            ),
+        )
     }
 
     /** Nekonečné tělo; počítá zapsané bajty. */
@@ -121,7 +129,9 @@ class TransportTest {
         val writer = nekonecneTelo(citac)
         try {
             val mark = TimeSource.Monotonic.markNow()
-            val vysledek = klient { respond(writer.channel, HttpStatusCode.OK) }.posliSoapNa(url, zprava, MAX_TELO_BAJTU)
+            val vysledek = klient {
+                respond(writer.channel, HttpStatusCode.OK)
+            }.posliSoapNa(url, zprava, MAX_TELO_BAJTU)
             val trvani = mark.elapsedNow()
             assertIs<SurovaOdpoved.PrilisVelke>(vysledek)
             assertTrue(trvani < 5.seconds, "trvání $trvani") // bez limitu by čtení nikdy neskončilo
@@ -174,7 +184,9 @@ class TransportTest {
         )
         for (v in vadne) {
             val telo = "<a>".encodeToByteArray() + v + "</a>".encodeToByteArray()
-            val vysledek = klient { odpoved(telo, HttpStatusCode.InternalServerError) }.posliSoapNa(url, zprava, MAX_TELO_BAJTU)
+            val vysledek = klient {
+                odpoved(telo, HttpStatusCode.InternalServerError)
+            }.posliSoapNa(url, zprava, MAX_TELO_BAJTU)
             assertIs<SurovaOdpoved.NeplatneKodovani>(vysledek, v.joinToString { (it.toInt() and 0xFF).toString(16) })
             assertEquals(500, vysledek.status)
         }
@@ -251,7 +263,9 @@ class TransportTest {
     @Test
     fun chybaServeruSTelemJeTelo() = test {
         for (kod in listOf(HttpStatusCode.InternalServerError, HttpStatusCode.ServiceUnavailable)) {
-            val vysledek = klient { odpoved("<soap:Fault/>".encodeToByteArray(), kod) }.posliSoapNa(url, zprava, MAX_TELO_BAJTU)
+            val vysledek = klient {
+                odpoved("<soap:Fault/>".encodeToByteArray(), kod)
+            }.posliSoapNa(url, zprava, MAX_TELO_BAJTU)
             assertEquals(SurovaOdpoved.Telo(kod.value, null, vysledek.verze, "<soap:Fault/>"), vysledek)
         }
     }
@@ -269,7 +283,10 @@ class TransportTest {
             typ = request.body.contentType?.toString()
             delka = request.body.contentLength
             odeslano = request.body.toByteArray()
-            odpoved("<tajne>CZ00000019</tajne>".encodeToByteArray(), hlavicky = arrayOf("X-Global-Transaction-Id" to dlouheId))
+            odpoved(
+                "<tajne>CZ00000019</tajne>".encodeToByteArray(),
+                hlavicky = arrayOf("X-Global-Transaction-Id" to dlouheId),
+            )
         }.posliSoapNa(url, zprava, MAX_TELO_BAJTU)
 
         assertEquals(EetXml.SOAP_ACTION, soapAction)
@@ -349,6 +366,9 @@ class TransportTest {
         assertEquals("", dekodujUtf8(ByteArray(0)))
         assertEquals("", dekodujUtf8(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())))
         assertEquals(null, dekodujUtf8(byteArrayOf(0xEF.toByte(), 0xBB.toByte())))
-        assertEquals("\uFEFFa", dekodujUtf8(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + "\uFEFFa".encodeToByteArray()))
+        assertEquals(
+            "\uFEFFa",
+            dekodujUtf8(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + "\uFEFFa".encodeToByteArray()),
+        )
     }
 }

@@ -158,7 +158,14 @@ class OkHttpTransportOkrajeTest {
                 }.use { k ->
                     suspend fun posli() {
                         val telo: OutgoingContent =
-                            if (jednorazove) jednorazoveTelo(zprava, ContentType.Text.Xml) else ByteArrayContent(zprava, ContentType.Text.Xml)
+                            if (jednorazove) {
+                                jednorazoveTelo(
+                                    zprava,
+                                    ContentType.Text.Xml,
+                                )
+                            } else {
+                                ByteArrayContent(zprava, ContentType.Text.Xml)
+                            }
                         k.preparePost {
                             url(server.url())
                             setBody(telo)
@@ -230,7 +237,10 @@ class OkHttpTransportOkrajeTest {
             out.write(LokalniServer.odpoved("200 OK", xml))
         }.use { server ->
             klient().use { k ->
-                val v = runBlocking { withTimeoutOrNull(2000.milliseconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } }
+                val v =
+                    runBlocking {
+                        withTimeoutOrNull(2000.milliseconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) }
+                    }
                 assertEquals(SurovaOdpoved.Telo(200, null, "HTTP/1.1", "<a/>"), v)
             }
         }
@@ -241,7 +251,8 @@ class OkHttpTransportOkrajeTest {
     fun hraniceLimituNaOkHttp() {
         fun telo(delka: Int) = "<a>".toByteArray() + ByteArray(delka - 7) { 'x'.code.toByte() } + "</a>".toByteArray()
         fun chunked(t: ByteArray) =
-            "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n${t.size.toString(16)}\r\n".toByteArray() + t + "\r\n0\r\n\r\n".toByteArray()
+            "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n${t.size.toString(16)}\r\n".toByteArray() + t +
+                "\r\n0\r\n\r\n".toByteArray()
 
         val pripady = listOf(
             Triple("chunked 65 536", chunked(telo(MAX_TELO_BAJTU)), true),
@@ -277,7 +288,9 @@ class OkHttpTransportOkrajeTest {
                 ),
             )
         }.use { server ->
-            val v = klient().use { k -> runBlocking { withTimeout(10.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } } }
+            val v = klient().use { k ->
+                runBlocking { withTimeout(10.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } }
+            }
             assertEquals(SurovaOdpoved.PrilisVelke(400, "prvni", "HTTP/1.1"), v)
         }
     }

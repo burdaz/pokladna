@@ -169,7 +169,9 @@ class OkHttpTransportTest {
     // T13f
     @Test
     fun hlavickyNaDratu() {
-        LokalniServer { _, _, _, out -> out.write(LokalniServer.odpoved("200 OK", xml, "X-Global-Transaction-Id: abc-123")) }
+        LokalniServer { _, _, _, out ->
+            out.write(LokalniServer.odpoved("200 OK", xml, "X-Global-Transaction-Id: abc-123"))
+        }
             .use { server ->
                 val vysledek = klient().use { k -> zavolej { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } }
                 assertEquals(SurovaOdpoved.Telo(200, "abc-123", "HTTP/1.1", "<a/>"), vysledek)
@@ -200,7 +202,9 @@ class OkHttpTransportTest {
             }
         }.use { server ->
             val mark = TimeSource.Monotonic.markNow()
-            val vysledek = klient().use { k -> runBlocking { withTimeout(10.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } } }
+            val vysledek = klient().use { k ->
+                runBlocking { withTimeout(10.seconds) { k.posliSoapNa(server.url(), zprava, MAX_TELO_BAJTU) } }
+            }
             val trvani = mark.elapsedNow()
             assertEquals(SurovaOdpoved.PrilisVelke(200, null, "HTTP/1.1"), vysledek)
             assertTrue(trvani < 6.seconds, "trvání $trvani") // pojistka 30 s; rezerva pro vytížené CI
@@ -210,7 +214,9 @@ class OkHttpTransportTest {
     // T13h
     @Test
     fun gzipBombaJePrilisVelke() {
-        val bomba = ByteArrayOutputStream().also { b -> GZIPOutputStream(b).use { it.write(ByteArray(1_000_000)) } }.toByteArray()
+        val bomba = ByteArrayOutputStream().also { b ->
+            GZIPOutputStream(b).use { it.write(ByteArray(1_000_000)) }
+        }.toByteArray()
         assertTrue(bomba.size < MAX_TELO_BAJTU)
         LokalniServer { _, _, _, out -> out.write(LokalniServer.odpoved("200 OK", bomba, "Content-Encoding: gzip")) }
             .use { server ->

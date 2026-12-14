@@ -56,18 +56,22 @@ class CteniZarizeniDoplnekTest {
         return v
     }
 
-    private fun cteni(adresar: String, u: UlozisteDb = platforma.uloziste(adresar), allow: Set<ObjektDdl> = allowlistVzoru(adresar)) =
-        CteniZarizeni(u, prod, allow, PokladnaDb.Schema.version)
+    private fun cteni(
+        adresar: String,
+        u: UlozisteDb = platforma.uloziste(adresar),
+        allow: Set<ObjektDdl> = allowlistVzoru(adresar),
+    ) = CteniZarizeni(u, prod, allow, PokladnaDb.Schema.version)
 
     /** Úložiště, které počítá zpevněná otevření a zaznamená `immutable`. */
     private class Sledovane(val u: UlozisteDb) {
         var otevreni = 0
         val immutable = mutableListOf<Boolean>()
-        val uloziste: UlozisteDb = UlozisteDbImpl(u.klic, u.tovarna, u.upravy, u::otevriJenProCteni, u.jeIos) { n, i, r ->
-            otevreni++
-            immutable += i
-            u.otevriNeduveryhodnou(n, i, r)
-        }
+        val uloziste: UlozisteDb =
+            UlozisteDbImpl(u.klic, u.tovarna, u.upravy, u::otevriJenProCteni, u.jeIos) { n, i, r ->
+                otevreni++
+                immutable += i
+                u.otevriNeduveryhodnou(n, i, r)
+            }
     }
 
     private fun sFalesnymSpojenim(adresar: String, spojeni: () -> CteciSpojeni): UlozisteDb {
@@ -144,20 +148,24 @@ class CteniZarizeniDoplnekTest {
             pokladna: List<List<String?>> = emptyList(),
             rady: List<List<String?>> = emptyList(),
             trzby: List<List<String?>> = emptyList(),
-        ): CteniZ = cteni(adresar, sFalesnymSpojenim(adresar) {
-            odpovedi { sql ->
-                when {
-                    sql.startsWith("PRAGMA user_version") -> uv
-                    "sqlite_master" in sql -> sch
-                    "FROM db_info" in sql -> dbInfo
-                    "FROM pokladna" in sql -> pokladna
-                    "FROM ciselna_rada" in sql -> rady
-                    "FROM cislo_dokladu" in sql -> emptyList()
-                    "FROM trzba" in sql -> trzby
-                    else -> error(sql)
+        ): CteniZ = cteni(
+            adresar,
+            sFalesnymSpojenim(adresar) {
+                odpovedi { sql ->
+                    when {
+                        sql.startsWith("PRAGMA user_version") -> uv
+                        "sqlite_master" in sql -> sch
+                        "FROM db_info" in sql -> dbInfo
+                        "FROM pokladna" in sql -> pokladna
+                        "FROM ciselna_rada" in sql -> rady
+                        "FROM cislo_dokladu" in sql -> emptyList()
+                        "FROM trzba" in sql -> trzby
+                        else -> error(sql)
+                    }
                 }
-            }
-        }, allow).precti(t, PROD, 2_000)
+            },
+            allow,
+        ).precti(t, PROD, 2_000)
         val jine = CteniZ.Necitelne(DuvodNecitelnosti.JINE_PROSTREDI)
         val nezname = CteniZ.Necitelne(DuvodNecitelnosti.NEZNAME_SCHEMA)
         assertEquals(jine, precti(dbInfo = emptyList()))
@@ -169,14 +177,35 @@ class CteniZarizeniDoplnekTest {
         assertEquals(nezname, precti(sch = schema.filterNot { it[0] == "table" && it[1] == "cislo_dokladu" }))
         assertEquals(nezname, precti(sch = (schema + List(64) { schema.first() }).take(64)))
         assertEquals(nezname, precti(sch = schema + listOf(listOf("index", "x", "trzba"))))
-        assertEquals(nezname, precti(sch = schema + listOf(listOf("index", "x", "trzba", "CREATE INDEX x ON trzba (id)"))))
+        assertEquals(
+            nezname,
+            precti(
+                sch =
+                schema + listOf(listOf("index", "x", "trzba", "CREATE INDEX x ON trzba (id)")),
+            ),
+        )
         // tabulka se správným jménem, ale jiným tbl_name (podvržený sqlite_master)
         assertEquals(
             nezname,
-            precti(sch = schema.map { if (it[0] == "table" && it[1] == "pokladna") listOf("table", "pokladna", "jina", it[3]) else it }),
+            precti(
+                sch = schema.map {
+                    if (it[0] == "table" &&
+                        it[1] == "pokladna"
+                    ) {
+                        listOf("table", "pokladna", "jina", it[3])
+                    } else {
+                        it
+                    }
+                },
+            ),
         )
         // user_version: text, prázdná odpověď, NULL, vyšší
-        for (uv in listOf(listOf(listOf<String?>("abc")), emptyList(), listOf(listOf<String?>(null)), listOf(listOf<String?>("2")))) {
+        for (uv in listOf(
+            listOf(listOf<String?>("abc")),
+            emptyList(),
+            listOf(listOf<String?>(null)),
+            listOf(listOf<String?>("2")),
+        )) {
             assertEquals(nezname, precti(uv = uv), "$uv")
         }
         // NULL v řadách a v pokladně, Z = 0 v porad_cis, krátké porad_cis → nevěrohodné; věrohodné zůstanou
@@ -266,8 +295,13 @@ class CteniZarizeniDoplnekTest {
         val s = Sledovane(
             platforma.uloziste(adresar) { d ->
                 object : UpravySouboruDb by d {
-                    override fun velikostRegularniho(n: NazevSouboru): Long? =
-                        if (n.nazev == t.nazev + "-shm") throw ChybaSouboruException(13, ChybaSouboruException.POSIX, true) else d.velikostRegularniho(n)
+                    override fun velikostRegularniho(n: NazevSouboru): Long? = if (n.nazev ==
+                        t.nazev + "-shm"
+                    ) {
+                        throw ChybaSouboruException(13, ChybaSouboruException.POSIX, true)
+                    } else {
+                        d.velikostRegularniho(n)
+                    }
                 }
             },
         )
@@ -290,24 +324,54 @@ class CteniZarizeniDoplnekTest {
             }
         }
         assertFailsWith<CancellationException> {
-            cteni(adresar, sFalesnymSpojenim(adresar) { hazejici(CancellationException("zrušeno")) }, allow).precti(t, PROD, 2_000)
+            cteni(
+                adresar,
+                sFalesnymSpojenim(adresar) {
+                    hazejici(CancellationException("zrušeno"))
+                },
+                allow,
+            ).precti(t, PROD, 2_000)
         }
         assertEquals(
             CteniZ.Necitelne(DuvodNecitelnosti.CHYBA_CTENI),
-            cteni(adresar, sFalesnymSpojenim(adresar) { hazejici(IllegalStateException("x")) }, allow).precti(t, PROD, 2_000),
+            cteni(
+                adresar,
+                sFalesnymSpojenim(adresar) {
+                    hazejici(IllegalStateException("x"))
+                },
+                allow,
+            ).precti(t, PROD, 2_000),
         )
         assertEquals(
             CteniZ.Necitelne(DuvodNecitelnosti.CASOVY_LIMIT),
-            cteni(adresar, sFalesnymSpojenim(adresar) { hazejici(CasovyLimitCteniException()) }, allow).precti(t, PROD, 2_000),
+            cteni(
+                adresar,
+                sFalesnymSpojenim(adresar) {
+                    hazejici(CasovyLimitCteniException())
+                },
+                allow,
+            ).precti(t, PROD, 2_000),
         )
         assertEquals(3, zavreno, "spojení se zavře i po výjimce")
         assertEquals(
             CteniZ.Necitelne(DuvodNecitelnosti.CASOVY_LIMIT),
-            cteni(adresar, sFalesnymSpojenim(adresar) { throw CasovyLimitCteniException() }, allow).precti(t, PROD, 2_000),
+            cteni(
+                adresar,
+                sFalesnymSpojenim(adresar) {
+                    throw CasovyLimitCteniException()
+                },
+                allow,
+            ).precti(t, PROD, 2_000),
         )
         assertEquals(
             CteniZ.Necitelne(DuvodNecitelnosti.CHYBA_CTENI),
-            cteni(adresar, sFalesnymSpojenim(adresar) { throw IllegalStateException("otevření") }, allow).precti(t, PROD, 2_000),
+            cteni(
+                adresar,
+                sFalesnymSpojenim(adresar) {
+                    throw IllegalStateException("otevření")
+                },
+                allow,
+            ).precti(t, PROD, 2_000),
         )
     }
 
@@ -324,7 +388,9 @@ class CteniZarizeniDoplnekTest {
             platforma.uloziste(adresar).otevriNeduveryhodnou(t, immutable, 300).use { c ->
                 val z = TimeSource.Monotonic.markNow()
                 assertFailsWith<CasovyLimitCteniException>("immutable=$immutable") {
-                    c.dotaz("WITH RECURSIVE r(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM r WHERE x < 100000000) SELECT count(*) FROM r")
+                    c.dotaz(
+                        "WITH RECURSIVE r(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM r WHERE x < 100000000) SELECT count(*) FROM r",
+                    )
                 }
                 val trvalo = z.elapsedNow().inWholeMilliseconds
                 println("PreruseniDotazu ${platforma.nazev} immutable=$immutable: $trvalo ms")

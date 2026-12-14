@@ -13,7 +13,8 @@ object EetValidation {
     val STRING25 = Regex("^[0-9a-zA-Z.,:;/#\\-_ ]{1,25}$")
     val DATE_TIME = Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+\\-][0-9]{2}:[0-9]{2})$")
     val CASTKA = Regex("^((0|-?[1-9][0-9]{0,7})\\.[0-9]{2}|-0\\.(0[1-9]|[1-9][0-9]))$")
-    val POK = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}-[0-9a-fA-F]{2}$")
+    val POK =
+        Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}-[0-9a-fA-F]{2}$")
 
     /** Propustná kontrola FS (varování 6): ≥ 2 cifry a poslední cifra 1–4. */
     fun idJednotkyLooksAssigned(id: Int): Boolean = id >= 10 && (id % 10) in 1..4

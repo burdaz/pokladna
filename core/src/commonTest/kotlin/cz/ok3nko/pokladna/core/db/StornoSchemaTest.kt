@@ -31,15 +31,29 @@ class StornoSchemaTest {
         // storno bez odkazu, kladné storno, storno na číslo HOTOVE
         val r = t.trzbaRadek(t.cislo(UcelCisla.STORNO), celkem = -10) + ("typ" to "'STORNO'")
         t.selze(t.insert("trzba", r), "trzba")
-        t.selze(t.insert("trzba", t.trzbaRadek(t.cislo(UcelCisla.STORNO)) + ("typ" to "'STORNO'") + ("puvodni_trzba_id" to "$prodej")), "trzba")
-        t.odmitneSql(
-            "cislo dokladu neni pouzito nebo neodpovida typu",
-            t.insert("trzba", t.trzbaRadek(t.cislo(), celkem = -1) + ("typ" to "'STORNO'") + ("puvodni_trzba_id" to "$prodej")),
+        t.selze(
+            t.insert(
+                "trzba",
+                t.trzbaRadek(t.cislo(UcelCisla.STORNO)) + ("typ" to "'STORNO'") + ("puvodni_trzba_id" to "$prodej"),
+            ),
             "trzba",
         )
-        t.vloz("trzba", t.trzbaRadek(t.cislo(UcelCisla.STORNO), celkem = -5) + ("typ" to "'STORNO'") + ("puvodni_trzba_id" to "$prodej"))
+        t.odmitneSql(
+            "cislo dokladu neni pouzito nebo neodpovida typu",
+            t.insert(
+                "trzba",
+                t.trzbaRadek(t.cislo(), celkem = -1) + ("typ" to "'STORNO'") + ("puvodni_trzba_id" to "$prodej"),
+            ),
+            "trzba",
+        )
+        t.vloz(
+            "trzba",
+            t.trzbaRadek(t.cislo(UcelCisla.STORNO), celkem = -5) + ("typ" to "'STORNO'") +
+                ("puvodni_trzba_id" to "$prodej"),
+        )
         assertEquals(2L, t.pocet("trzba", "typ = 'STORNO'"))
     }
+
     /** Částky v haléřích (tester): znaménka po složkách, hranice abs(celk_trzba) < 10^10, 1 haléř. */
     @Test
     fun castkyAZnamenka() = sDb { t ->
@@ -47,7 +61,10 @@ class StornoSchemaTest {
         val prodej = t.trzba(celkem = 9_999_999_999, hotove = 9_999_999_998, qr = 1)
         val storno = { celk: Long, hot: Long, qr: Long ->
             t.trzbaRadek(t.cislo(UcelCisla.STORNO), celkem = celk) + mapOf(
-                "typ" to "'STORNO'", "puvodni_trzba_id" to "$prodej", "castka_hotove" to "$hot", "castka_qr" to "$qr",
+                "typ" to "'STORNO'",
+                "puvodni_trzba_id" to "$prodej",
+                "castka_hotove" to "$hot",
+                "castka_qr" to "$qr",
             )
         }
         // smíšená znaménka při správném součtu
@@ -56,9 +73,20 @@ class StornoSchemaTest {
         // nulové storno, kladné storno
         t.odmitneSql(chk, t.insert("trzba", storno(0, 0, 0)), "trzba")
         // abs(celk_trzba) = 10^10 (převýší i původní tržbu → stačí kterékoli odmítnutí)
-        t.odmitneNekterou(listOf(chk, "storno prevysuje puvodni trzbu"), t.insert("trzba", storno(-10_000_000_000, -10_000_000_000, 0)), "trzba")
+        t.odmitneNekterou(
+            listOf(chk, "storno prevysuje puvodni trzbu"),
+            t.insert("trzba", storno(-10_000_000_000, -10_000_000_000, 0)),
+            "trzba",
+        )
         // prodej: záporná složka, nulový prodej
-        t.odmitneSql(chk, t.insert("trzba", t.trzbaRadek(celkem = 100) + ("castka_hotove" to "101") + ("castka_qr" to "-1")), "trzba")
+        t.odmitneSql(
+            chk,
+            t.insert(
+                "trzba",
+                t.trzbaRadek(celkem = 100) + ("castka_hotove" to "101") + ("castka_qr" to "-1"),
+            ),
+            "trzba",
+        )
         // pozitivní: 1 haléř, rozpad na hotově + QR, maximum
         t.vloz("trzba", storno(-1, 0, -1))
         t.vloz("trzba", storno(-3, -2, -1))

@@ -224,7 +224,14 @@ internal class OtevreniDb(
             // 7 klon a restart řady (docs/24 kap. 3): pod zámkem, v režimu otevírání brány (CORRUPT → odložení)
             haky.predKrokem7?.invoke(d)
             val k7 = KrokZarizeni(
-                p.prostredi, trezor, odkladani, ZdrojDetekceDb(db, brana), zapis, p.hodiny::ted, u.jeIos, log,
+                p.prostredi,
+                trezor,
+                odkladani,
+                ZdrojDetekceDb(db, brana),
+                zapis,
+                p.hodiny::ted,
+                u.jeIos,
+                log,
             ).proved(znacka, sprava.zalozeno)
             haky.poKroku7?.invoke(d)
             // 8 obnova po pádu (T8)

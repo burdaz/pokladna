@@ -23,7 +23,9 @@ class MiniXmlTest {
 
     private fun ok(xml: String): XmlElement = MiniXml.parse(xml)
 
-    private fun chyba(xml: String): XmlParseException = assertFailsWith<XmlParseException>(xml.take(80)) { MiniXml.parse(xml) }
+    private fun chyba(xml: String): XmlParseException = assertFailsWith<XmlParseException>(xml.take(80)) {
+        MiniXml.parse(xml)
+    }
 
     // ------------------------------------------------------------------ gramatika
 
@@ -78,7 +80,7 @@ class MiniXmlTest {
         val e = ok("\uFEFF<?xml version=\"1.0\" encoding=\"UTF-8\"?><X a=\"1\">t</X>")
         assertEquals("X", e.localName)
         assertEquals("t", e.text)
-        chyba("\uFEFF")              // jen BOM = prázdný dokument
+        chyba("\uFEFF") // jen BOM = prázdný dokument
         chyba("\uFEFF\uFEFF<X/>")
         chyba("\n\uFEFF<X/>")
         assertEquals("\uFEFF", ok("<X>\uFEFF</X>").text) // uvnitř dokumentu je to obyčejný znak
@@ -93,10 +95,13 @@ class MiniXmlTest {
             chyba("<X a=\"a${c}b\"/>")
             chyba("<X><![CDATA[a${c}b]]></X>")
         }
-        chyba("<X>\uDC00\uD800</X>")             // obrácený pár
-        chyba("<X>a\uD800</X>")                   // vysoký surrogát na konci textu
+        chyba("<X>\uDC00\uD800</X>") // obrácený pár
+        chyba("<X>a\uD800</X>") // vysoký surrogát na konci textu
         // platné: TAB, LF, CR, hranice rozsahů a pár surrogátů
-        val e = ok("<X a=\"\t\n\r\uD7FF\uE000\uFFFD\uD83D\uDE00\">\t\n\r \u007F\u0085\uD7FF\uE000\uFFFD\uDBFF\uDFFF<![CDATA[\uD83D\uDE00\r]]></X>")
+        val e =
+            ok(
+                "<X a=\"\t\n\r\uD7FF\uE000\uFFFD\uD83D\uDE00\">\t\n\r \u007F\u0085\uD7FF\uE000\uFFFD\uDBFF\uDFFF<![CDATA[\uD83D\uDE00\r]]></X>",
+            )
         assertEquals("\t\n\r\uD7FF\uE000\uFFFD\uD83D\uDE00", e.attr("a"))
         assertEquals("\t\n\r \u007F\u0085\uD7FF\uE000\uFFFD\uDBFF\uDFFF\uD83D\uDE00\r", e.text)
         // podepsaný požadavek s CR/LF/TAB v textu i atributech projde
@@ -114,7 +119,10 @@ class MiniXmlTest {
     @Test
     fun entity() {
         assertEquals("<>&\"'", ok("<X>&lt;&gt;&amp;&quot;&apos;</X>").text)
-        assertEquals("A\t\n\r é\uD83D\uDE00\uFFFD\uD7FF\uE000", ok("<X>&#65;&#9;&#xA;&#13;&#x20;&#xe9;&#x1F600;&#xFFFD;&#55295;&#xE000;</X>").text)
+        assertEquals(
+            "A\t\n\r é\uD83D\uDE00\uFFFD\uD7FF\uE000",
+            ok("<X>&#65;&#9;&#xA;&#13;&#x20;&#xe9;&#x1F600;&#xFFFD;&#55295;&#xE000;</X>").text,
+        )
         assertEquals("\uDBFF\uDFFF", ok("<X>&#x10FFFF;</X>").text)
         assertEquals("a&b", ok("<X a=\"a&amp;b\"/>").attr("a"))
 
