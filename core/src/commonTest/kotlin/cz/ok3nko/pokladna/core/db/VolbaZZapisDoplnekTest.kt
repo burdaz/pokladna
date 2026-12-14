@@ -187,11 +187,15 @@ class VolbaZZapisDoplnekTest {
         val nova = c.instalaceDb()
         assertNotEquals(stara, nova)
         assertEquals(PROD to nova, o.trezor.zapisy.last())
-        val posledni = c.driver.radky("SELECT cas, typ, detail FROM udalost ORDER BY id DESC LIMIT 1", 3).single()
+        // audit vyřešení, po něm značka spotřebování změny instalace (trigger db_info_instalace_spotreba, Q2 A)
+        val posledni = c.driver.radky("SELECT cas, typ, detail FROM udalost ORDER BY id DESC LIMIT 2", 3)
         val zmeneno = c.driver.dotazLong("SELECT zmeneno FROM pokladna WHERE id = 1")
         assertEquals(
-            "$zmeneno|KLON_INSTALACE|situace=${r.situace};duvod=ZNACKA_CHYBI;volba=NOVE_Z;z=1->2;puvodniProdava=0;" +
-                "idPokl=BEZE_ZMENY;konec=2710000001",
+            listOf(
+                "$zmeneno|KLON_INSTALACE|spotrebovano;instalace",
+                "$zmeneno|KLON_INSTALACE|situace=${r.situace};duvod=ZNACKA_CHYBI;volba=NOVE_Z;z=1->2;" +
+                    "puvodniProdava=0;idPokl=BEZE_ZMENY;konec=2710000001",
+            ),
             posledni,
         )
         assertEquals("2720000001", c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok().poradCis)

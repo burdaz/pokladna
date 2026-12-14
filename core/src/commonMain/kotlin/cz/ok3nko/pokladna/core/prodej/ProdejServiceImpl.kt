@@ -132,6 +132,70 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
             }
         }
 
+    /** Q1 A (docs/25 kap. 0.9): QR zaplacená před restartem řady → nové číslo nového Z a tržba v jedné transakci. */
+    override suspend fun zaevidujPropadlouQr(
+        poradCis: String,
+        celkem: Halere,
+        castHotove: Halere,
+    ): ProdejVysledek<NovaTrzba> {
+        val vstup = overQr(celkem, castHotove)
+            ?: ProdejVysledek.RezervaceNeplatna.takeUnless { AuditProdeje.platnePorad(poradCis) }
+        if (vstup != null) return vstup
+        val ch = castHotove.hodnota
+        return transakce {
+            var puvodni: PropadlaRezervace? = null
+            val kontrola = { _: KontextProdeje ->
+                val (odmitnuti, r) = kontrolaPropadle(poradCis, celkem.hodnota, ch)
+                puvodni = r
+                odmitnuti
+            }
+            val p = with(pc) { prideleni(UcelCisla.QR, kontrola, data(celkem.hodnota)) }
+            poPrideleni(p) { ok -> zaevidujPodNovym(ok, checkNotNull(puvodni), ch) }
+        }
+    }
+
+    /** Propadlá rezervace k zaevidování (číslo, částky, čas přidělení). */
+    private class PropadlaRezervace(val porad: String, val castkaQr: Long, val celkem: Long, val pridelen: Long)
+
+    /**
+     * Kontrola po `predProdejem` (Q1 A): číslo propadlé při volbě Z po `RESTART_RADY` (audit `;restart=1`), dosud
+     * nezaevidované, částky = rezervace, žádná otevřená rezervace (nové číslo je QR).
+     */
+    @Suppress("ReturnCount") // každé odmítnutí s vlastním výsledkem
+    private fun PokladnaDb.kontrolaPropadle(
+        porad: String,
+        celkem: Long,
+        castHotove: Long,
+    ): Pair<ProdejVysledek<Nothing>?, PropadlaRezervace?> {
+        val r = ciselnaRadaQueries.propadlaRezervace(porad).executeAsOneOrNull()
+            ?: return ProdejVysledek.RezervaceNeplatna to null
+        val detail = AuditProdeje.detailPropadnuti(porad, DuvodPropadnuti.NEDOKONCENO, poRestartu = true)
+        if (!udalostQueries.propadloPoRestartu(detail).executeAsOne()) return ProdejVysledek.RezervaceNeplatna to null
+        if (udalostQueries.opravaPlatbyK(porad).executeAsOne()) return ProdejVysledek.UzZaevidovano(porad) to null
+        if (celkem != r.celkem || celkem - castHotove != r.castka_qr) return ProdejVysledek.NesouladCastky to null
+        otevrena()?.let { return it to null }
+        return null to PropadlaRezervace(porad, r.castka_qr, r.celkem, r.pridelen)
+    }
+
+    /** Nová rezervace hned použitá, tržba, položky propadlé rezervace a audit vazby `OPRAVA_PLATBY`. */
+    private fun PokladnaDb.zaevidujPodNovym(
+        ok: Prideleni.Ok,
+        r: PropadlaRezervace,
+        castHotove: Long,
+    ): Interni<NovaTrzba> {
+        ciselnaRadaQueries.vlozitRezervaci(ok.porad, r.castkaQr, r.celkem)
+        check(ciselnaRadaQueries.pouzitRezervaci(ok.k.ted, ok.porad).value == 1L) { "Rezervace se nezměnila" }
+        val id = vlozTrzbu(ok.k, ok.porad, ok.data!!, Castky(TypTrzby.PRODEJ, r.celkem, castHotove, r.castkaQr))
+        ciselnaRadaQueries.rezervacniPolozky(r.porad).executeAsList().forEach {
+            polozkaQueries.vlozit(id, it.poradi, it.nazev, it.mnozstvi_tisicin, it.cena_jednotkova, it.cena_celkem)
+        }
+        ciselnaRadaQueries.smazatRezervacniPolozky(r.porad) // číslo je uzavřené (PROPADLO), položky přešly do tržby
+        AuditProdeje.opravaPlatby(this, ok.porad, r.porad, ok.k.ted)
+        val pozde = VarovaniProdeje.DokoncenoPozde(r.pridelen).takeIf { ok.k.ted - r.pridelen > POZDE_S }
+        val trzba = NovaTrzba(TrzbaId(id), ok.porad, ok.k.ted, ok.k.varovani + listOfNotNull(pozde))
+        return Interni.Ok(trzba, ok.stav, TrzbaId(id))
+    }
+
     // --- T3 ---
 
     @Suppress("ReturnCount") // neplatný vstup před transakcí

@@ -34,6 +34,16 @@ interface ProdejService {
     /** T2a: ruční „Zaplaceno“ – tržba z rezervace; částky se musí shodovat s rezervací. */
     suspend fun zaplacenoQr(poradCis: String, celkem: Halere, castHotove: Halere): ProdejVysledek<NovaTrzba>
 
+    /**
+     * QR zaplacená před restartem řady (docs/25 kap. 5.4, 0.9; rozhodnutí autora 14. 12. 2026, Q1 A): obsluha
+     * potvrdila Zaplaceno, dostala `RestartRady` a po volbě nového Z potvrdí „platba už přišla“. V jedné transakci
+     * vznikne nové QR číslo nového Z (rezervace hned použitá) a tržba `CEKA` s Daty z aktuální konfigurace,
+     * položkami propadlé rezervace a auditem `OPRAVA_PLATBY` (vazba na propadlé číslo). Jen pro číslo propadlé při
+     * volbě Z po `RESTART_RADY`, jen jednou ([ProdejVysledek.UzZaevidovano]) a jen s částkami shodnými s
+     * rezervací ([ProdejVysledek.NesouladCastky]); jiné číslo → [ProdejVysledek.RezervaceNeplatna].
+     */
+    suspend fun zaevidujPropadlouQr(poradCis: String, celkem: Halere, castHotove: Halere): ProdejVysledek<NovaTrzba>
+
     /** T2b: zrušení rezervace (číslo propadne: `ZRUSENO` v tomto běhu, jinak `NEDOKONCENO`). */
     suspend fun zrusQr(poradCis: String): ProdejVysledek<Unit>
 

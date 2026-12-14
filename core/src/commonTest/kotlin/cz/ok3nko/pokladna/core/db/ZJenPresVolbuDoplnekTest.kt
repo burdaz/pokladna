@@ -7,7 +7,6 @@ import cz.ok3nko.pokladna.core.RucniVylouceni
 import cz.ok3nko.pokladna.core.UdajePokladny
 import cz.ok3nko.pokladna.core.ZmenaZVysledek
 import cz.ok3nko.pokladna.core.platform.Trezor
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
@@ -66,16 +65,14 @@ class ZJenPresVolbuDoplnekTest {
     }
 
     /**
-     * **[CHYBA 5b-T1]** Bezpecak N-2.1, docs/25 kap. 2.5: „Starý audit vyřešení tedy pozdější změnu instalace
-     * nepovolí.“ Neplatí, když po vyřešení klonu nepřibyl žádný záznam `udalost` ani úprava pokladny: běžný prodej
-     * audit nepíše, takže audit `KLON_INSTALACE` zůstává posledním záznamem s časem = `pokladna.zmeneno` a trigger
-     * `db_info_instalace_audit` pustí libovolnou pozdější změnu instalace (i po dnech a prodejích).
+     * **[CHYBA 5b-T1, opraveno – docs/25 kap. 0.9, Q2 A]** Bezpecak N-2.1: audit vyřešení povolí právě jednu změnu
+     * instalace – trigger `db_info_instalace_spotreba` po ní zapíše značku spotřebování
+     * (`KLON_INSTALACE("spotrebovano;instalace")`), takže pozdější změna instalace neprojde ani po dnech a prodejích
+     * bez auditu.
      *
      * Reprodukce: klon → `zvolZ(puvodniProdava = true)` → prodeje (bez auditu) → posun hodin → přímý
-     * `UPDATE db_info SET instalace = …` projde. Test je vypnutý (`@Ignore`), dokud autor nerozhodne o opravě
-     * (trigger nebo dokumentace); po odstranění `@Ignore` selže.
+     * `UPDATE db_info SET instalace = …` → ABORT.
      */
-    @Ignore
     @Test
     fun druhaInstalaceBezNovehoAudituPoProdejich() = sCore { adresar ->
         pripravProdukci(adresar) { it.provoz(z = 1) }

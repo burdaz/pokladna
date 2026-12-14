@@ -24,6 +24,21 @@ CREATE INDEX udalost_typ ON udalost (typ, id);
 CREATE TRIGGER udalost_append_only_d BEFORE DELETE ON udalost
 BEGIN SELECT RAISE(ABORT, 'udalost je jen pro pripis'); END;
 
+-- Rozhodnutí autora 14. 12. 2026 (docs/25 kap. 0.9, Q1 A): QR zaplacená před restartem řady se zaeviduje pod novým
+-- číslem jen jednou. Audit 'porad=<nové>;puvodni=<propadlé>' (35 znaků) projde jen k číslu propadlému při volbě Z po
+-- RESTART_RADY (audit CISLO_PROPADLO s ';restart=1'), s novým číslem QR ve stavu POUZITO a jen poprvé.
+CREATE TRIGGER oprava_platby_jednou BEFORE INSERT ON udalost
+WHEN new.typ = 'OPRAVA_PLATBY' AND (
+  coalesce(length(new.detail) = 35 AND new.detail GLOB
+    'porad=[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9];puvodni=[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]',
+    0) = 0
+  OR EXISTS (SELECT 1 FROM udalost u WHERE u.typ = 'OPRAVA_PLATBY' AND substr(u.detail, 26) = substr(new.detail, 26))
+  OR NOT EXISTS (SELECT 1 FROM udalost u WHERE u.typ = 'CISLO_PROPADLO'
+                 AND u.detail = 'porad=' || substr(new.detail, 26) || ';duvod=NEDOKONCENO;restart=1')
+  OR NOT EXISTS (SELECT 1 FROM cislo_dokladu c WHERE c.porad_cis = substr(new.detail, 7, 10)
+                 AND c.ucel = 'QR' AND c.stav = 'POUZITO'))
+BEGIN SELECT RAISE(ABORT, 'oprava platby jen jednou k cislu propadlemu po restartu'); END;
+
 zapsat:
 INSERT INTO udalost (cas, typ, detail) VALUES (?, ?, ?);
 
@@ -70,3 +85,10 @@ SELECT cas, detail FROM udalost
 WHERE typ IN ('ROZHODNUTI_ZARIZENI', 'KLON_INSTALACE', 'RESTART_RADY', 'ZMENA_POKLADNY')
   AND (instr(detail, ';rucne=') > 0 OR instr(detail, ';posledni=') > 0 OR instr(detail, ';rokOdl=') > 0)
   AND cas >= :od;
+
+-- docs/25 kap. 0.9 (Q1 A): číslo propadlé při volbě Z po RESTART_RADY a už zaevidovaná oprava platby k němu
+propadloPoRestartu:
+SELECT EXISTS (SELECT 1 FROM udalost WHERE typ = 'CISLO_PROPADLO' AND detail = :detail);
+
+opravaPlatbyK:
+SELECT EXISTS (SELECT 1 FROM udalost WHERE typ = 'OPRAVA_PLATBY' AND substr(detail, 26) = :puvodni);

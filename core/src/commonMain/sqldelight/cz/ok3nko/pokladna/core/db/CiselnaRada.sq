@@ -242,3 +242,9 @@ SELECT c.porad_cis, c.duvod_propadnuti, c.pridelen, c.uzavren, r.castka_qr, r.ce
 FROM cislo_dokladu c LEFT JOIN rezervace_qr r ON r.porad_cis = c.porad_cis
 WHERE c.stav = 'PROPADLO' AND c.uzavren >= :od AND c.uzavren < :doExkl
 ORDER BY c.rok, c.zarizeni, c.poradi;
+
+-- docs/25 kap. 0.9 (Q1 A): propadlá QR rezervace (částky zůstávají v rezervace_qr)
+propadlaRezervace:
+SELECT c.porad_cis, c.duvod_propadnuti, c.pridelen, r.castka_qr, r.celkem
+FROM cislo_dokladu c JOIN rezervace_qr r ON r.porad_cis = c.porad_cis
+WHERE c.porad_cis = :poradCis AND c.stav = 'PROPADLO' AND c.ucel = 'QR';

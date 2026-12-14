@@ -145,6 +145,8 @@ class VycetCheckTest {
 
     @Test
     fun kodyUdalostiProjdou() = sDb { t ->
+        // test CHECK výčtu: OPRAVA_PLATBY bez platného detailu by jinak odmítl trigger oprava_platby_jednou (Q1 A)
+        t.sql("DROP TRIGGER oprava_platby_jednou")
         for (typ in TypUdalosti.entries) t.udalost(typ)
         assertEquals(23L, t.pocet("udalost"))
         t.odmitneSql("CHECK constraint failed", "INSERT INTO udalost (cas, typ) VALUES (1, 'JINY')", "udalost")

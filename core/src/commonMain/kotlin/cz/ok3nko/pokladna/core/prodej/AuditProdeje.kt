@@ -49,11 +49,32 @@ internal object AuditProdeje {
         )
     }
 
-    /** `CISLO_PROPADLO("porad=…;duvod=…")`; [porad] je zvalidované číslo z DB (CHECK formátu). */
-    fun cisloPropadlo(db: PokladnaDb, porad: String, duvod: DuvodPropadnuti, ted: Long) {
-        require(PORAD.matches(porad)) { "Neplatné číslo dokladu" }
-        db.udalostQueries.zapsat(ted, TypUdalosti.CISLO_PROPADLO, "porad=$porad;duvod=$duvod")
+    /**
+     * `CISLO_PROPADLO("porad=…;duvod=…[;restart=1]")`; [porad] je zvalidované číslo z DB (CHECK formátu).
+     * [poRestartu] = propadlo při volbě Z po `RESTART_RADY` → smí se jednou zaevidovat pod novým číslem
+     * ([opravaPlatby], trigger `oprava_platby_jednou`; docs/25 kap. 0.9, Q1 A).
+     */
+    fun cisloPropadlo(db: PokladnaDb, porad: String, duvod: DuvodPropadnuti, ted: Long, poRestartu: Boolean = false) {
+        db.udalostQueries.zapsat(ted, TypUdalosti.CISLO_PROPADLO, detailPropadnuti(porad, duvod, poRestartu))
     }
+
+    /** Detail [cisloPropadlo] (i pro dotaz `propadloPoRestartu`). */
+    fun detailPropadnuti(porad: String, duvod: DuvodPropadnuti, poRestartu: Boolean): String {
+        require(PORAD.matches(porad)) { "Neplatné číslo dokladu" }
+        return "porad=$porad;duvod=$duvod" + if (poRestartu) ";restart=1" else ""
+    }
+
+    /**
+     * `OPRAVA_PLATBY("porad=<nové>;puvodni=<propadlé>")` (Q1 A): vazba tržby pod novým číslem na číslo propadlé po
+     * restartu řady. Obě čísla ověřená; jednorázovost hlídá trigger `oprava_platby_jednou`.
+     */
+    fun opravaPlatby(db: PokladnaDb, nove: String, puvodni: String, ted: Long) {
+        require(PORAD.matches(nove) && PORAD.matches(puvodni)) { "Neplatné číslo dokladu" }
+        db.udalostQueries.zapsat(ted, TypUdalosti.OPRAVA_PLATBY, "porad=$nove;puvodni=$puvodni")
+    }
+
+    /** Formát `porad_cis` (10 číslic) – vstup z UI před dotazem nebo auditem. */
+    fun platnePorad(s: String): Boolean = PORAD.matches(s)
 
     const val PREFIX_POTVRZENO = "potvrzeno;"
     private const val OKNO_NEVEROHODNY_S = 600L

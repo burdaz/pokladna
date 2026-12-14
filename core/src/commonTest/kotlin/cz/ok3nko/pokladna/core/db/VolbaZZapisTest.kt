@@ -78,9 +78,12 @@ class VolbaZZapisTest {
         assertEquals(PROD to nova, o.trezor.zapisy.last(), "značka nové instalace")
         val s = Situace.spocti(Podklad.CiziZnacka(nova, CIZI))
         assertEquals(
-            "KLON_INSTALACE|situace=$s;duvod=JINA_INSTALACE;volba=NOVE_Z;z=1->2;puvodniProdava=1;idPokl=NOVE;" +
-                "konec=2710000001",
-            c.udalosti().last(),
+            listOf(
+                "KLON_INSTALACE|situace=$s;duvod=JINA_INSTALACE;volba=NOVE_Z;z=1->2;puvodniProdava=1;idPokl=NOVE;" +
+                    "konec=2710000001",
+                "KLON_INSTALACE|spotrebovano;instalace", // Q2 A: audit povolil právě jednu změnu instalace
+            ),
+            c.udalosti().takeLast(2),
         )
         assertEquals("2720000001", c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok().poradCis)
         overInvariantRady(c.driver)
@@ -240,7 +243,8 @@ class VolbaZZapisTest {
         assertEquals(pred, c.udalosti())
         assertEquals(ZmenaZVysledek.Zmeneno(true), c.zvolZ(v, 2, ID_POKL, OdpovediVolby(false, false)))
         assertEquals(ID_POKL, c.idPoklDb())
-        assertTrue(c.udalosti().last().contains(";z=1->2;puvodniProdava=0;idPokl=BEZE_ZMENY;"), c.udalosti().last())
+        val audit = c.udalosti().last { it.startsWith("KLON_INSTALACE|situace=") }
+        assertTrue(audit.contains(";z=1->2;puvodniProdava=0;idPokl=BEZE_ZMENY;"), audit)
     }
 
     /** `RESTART_RADY`: nové Z bez `CEKA_BLOKUJE` a bez zápisu značky (oponent 21); prodej jde hned. */
@@ -297,7 +301,7 @@ class VolbaZZapisTest {
         assertEquals("PROPADLO/NEDOKONCENO", c.stavCisla(porad))
         assertEquals(
             listOf(
-                "CISLO_PROPADLO|porad=$porad;duvod=NEDOKONCENO",
+                "CISLO_PROPADLO|porad=$porad;duvod=NEDOKONCENO;restart=1",
                 "RESTART_RADY|situace=${r.situace};duvod=RESTART_RADY;volba=NOVE_Z;z=1->2;idPokl=BEZE_ZMENY;" +
                     "konec=2610000001",
             ),
@@ -331,7 +335,8 @@ class VolbaZZapisTest {
         val v = c.volba(null, RucniVylouceni(setOf(3, 4, 5, 6, 7, 8, 9), "2731234567"))
         assertEquals(listOf(2), v.volnaZ)
         val z = v.navrhZ(Random(11))!!
-        assertEquals(ZmenaZVysledek.Zmeneno(true), c.zvolZ(v, z, ID_POKL, OdpovediVolby(null, false)))
+        // mimo klon se puvodniProdava nepoužije (kap. 6.4): stejné id_pokl projde i s odpovědí „ano“
+        assertEquals(ZmenaZVysledek.Zmeneno(true), c.zvolZ(v, z, ID_POKL, OdpovediVolby(true, false)))
         assertEquals(
             "ZMENA_POKLADNY|zmena;z=1->2;idPokl=BEZE_ZMENY;rucne=3,4,5,6,7,8,9;posledni=2731234567;" +
                 "konec=2710000002",

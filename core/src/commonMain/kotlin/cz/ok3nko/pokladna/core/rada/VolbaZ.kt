@@ -121,14 +121,15 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
         kontrolaVolby(vol, n.z, n.odp.potvrzeniNeuplne, neuplnaNavic = false, ted, t.rokOdl)?.let {
             return odmitni(it)
         }
-        if (n.odp.puvodniProdava == true && n.idPokl == stare.idPokl) {
+        val klon = jeKlon(r)
+        // kap. 6.4: jen u klonu („originál prodává dál“ = ano → nové id_pokl); mimo klon se odpověď nepoužije
+        if (klon && n.odp.puvodniProdava == true && n.idPokl == stare.idPokl) {
             return odmitni(ZmenaZVysledek.IdPoklMusiBytNove)
         }
-        val klon = jeKlon(r)
         val novaInst = if (klon) Uuid.random().toString() else null
         // kap. 5.4: klon „originál prodává dál“ → rezervace propadne; „ne“ → zůstane; RESTART_RADY → vždy [D]
-        val propadnout = (klon && n.odp.puvodniProdava == true) || r?.duvod == DuvodRozhodnuti.RESTART_RADY
-        val propadla = propadniRezervaci(propadnout, ted)
+        val restart = r?.duvod == DuvodRozhodnuti.RESTART_RADY
+        val propadla = propadniRezervaci((klon && n.odp.puvodniProdava == true) || restart, restart, ted)
         auditNovehoZ(t, cteni, n, stare, !vol.uplne, novaInst, ted) // PŘED změnou (bezpecak S4)
         check(konfiguraceQueries.zmenitZarizeni(n.z.toLong(), n.idPokl, ted).value == 1L) { "Pokladna se nezměnila" }
         // až po Z: trigger db_info_instalace_audit váže audit vyřešení na čas změny Z (bz N-2.1)
@@ -385,14 +386,18 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
         else -> with(core.prideleniCisla) { hodinyVolby(ted, rokOdl) }?.let { ZmenaZVysledek.NeverohodnyCas(it) }
     }
 
-    /** Otevřená rezervace propadne (`NEDOKONCENO`, kap. 5.4): klon „originál prodává dál“ a `RESTART_RADY`. */
-    private fun PokladnaDb.propadniRezervaci(propadnout: Boolean, ted: Long): List<String> {
+    /**
+     * Otevřená rezervace propadne (`NEDOKONCENO`, kap. 5.4): klon „originál prodává dál“ a `RESTART_RADY`. Po restartu
+     * (Q1 A) zůstanou položky rezervace a audit nese `;restart=1`: zaplacenou QR jde jednou zaevidovat pod novým
+     * číslem (`ProdejService.zaevidujPropadlouQr`).
+     */
+    private fun PokladnaDb.propadniRezervaci(propadnout: Boolean, poRestartu: Boolean, ted: Long): List<String> {
         if (!propadnout) return emptyList()
         return ciselnaRadaQueries.otevrenaRezervace().executeAsList().map { o ->
             val n = ciselnaRadaQueries.propadnout(ted, DuvodPropadnuti.NEDOKONCENO, o.porad_cis).value
             check(n == 1L) { "Rezervace se nezměnila" }
-            ciselnaRadaQueries.smazatRezervacniPolozky(o.porad_cis)
-            AuditProdeje.cisloPropadlo(this, o.porad_cis, DuvodPropadnuti.NEDOKONCENO, ted)
+            if (!poRestartu) ciselnaRadaQueries.smazatRezervacniPolozky(o.porad_cis)
+            AuditProdeje.cisloPropadlo(this, o.porad_cis, DuvodPropadnuti.NEDOKONCENO, ted, poRestartu)
             o.porad_cis
         }
     }

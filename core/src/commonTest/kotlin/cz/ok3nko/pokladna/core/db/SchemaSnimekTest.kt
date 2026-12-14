@@ -44,7 +44,12 @@ class SchemaSnimekTest {
         assertEquals(emptyList(), porusene.map { it.nazev })
     }
 
-    /** V triggerech jen `SELECT RAISE(ABORT, '…')` s volitelným WHERE, bez DML (rekurze nemůže vzniknout). */
+    /**
+     * V triggerech jen `SELECT RAISE(ABORT, '…')` s volitelným WHERE, bez DML (rekurze nemůže vzniknout). Jediná
+     * výjimka (rozhodnutí autora 14. 12. 2026, docs/25 kap. 0.9 Q2 A): `db_info_instalace_spotreba` – AFTER UPDATE
+     * OF instalace, jediný příkaz INSERT do `udalost` (značka spotřebování auditu; `udalost` nemá trigger, který by
+     * na INSERT typu `KLON_INSTALACE` zapisoval, takže rekurze nevznikne).
+     */
     @Test
     fun triggeryJenSelectRaise() = sCerstvouDb { d ->
         val prikaz = Regex("""^SELECT RAISE\(ABORT, '[^']*'\)( WHERE .+)?$""")
@@ -53,7 +58,17 @@ class SchemaSnimekTest {
                 """\b(INSERT|UPDATE|DELETE|REPLACE|DROP|CREATE|ALTER|PRAGMA|ATTACH|IGNORE)\b""",
                 RegexOption.IGNORE_CASE,
             )
-        val triggery = snimekSchematu(d).filter { it.typ == "trigger" }
+        val vsechny = snimekSchematu(d).filter { it.typ == "trigger" }
+        val spotreba = vsechny.single { it.nazev == "db_info_instalace_spotreba" }.sql!!
+        assertTrue(
+            spotreba.startsWith("CREATE TRIGGER db_info_instalace_spotreba AFTER UPDATE OF instalace ON db_info "),
+            spotreba,
+        )
+        val teloSpotreby = spotreba.substringAfter(" BEGIN ").removeSuffix("END").trim().removeSuffix(";")
+        assertTrue(teloSpotreby.startsWith("INSERT INTO udalost (cas, typ, detail) VALUES"), teloSpotreby)
+        assertTrue(teloSpotreby.endsWith("'KLON_INSTALACE', 'spotrebovano;instalace')"), teloSpotreby)
+        assertEquals(1, Regex("""\b(INSERT|UPDATE|DELETE|REPLACE)\b""").findAll(teloSpotreby).count(), teloSpotreby)
+        val triggery = vsechny.filter { it.nazev != "db_info_instalace_spotreba" }
         assertTrue(triggery.isNotEmpty())
         for (t in triggery) {
             val sql = t.sql!!

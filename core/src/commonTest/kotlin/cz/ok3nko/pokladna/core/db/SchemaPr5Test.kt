@@ -249,6 +249,34 @@ class SchemaPr5Test {
         assertEquals("nova-3", t.d.dbInfo().instalace)
     }
 
+    /**
+     * Rozhodnutí autora 14. 12. 2026 (docs/25 kap. 0.9, Q2 A): audit povolí právě jednu změnu instalace – trigger
+     * `db_info_instalace_spotreba` po ní zapíše značku spotřebování s časem auditu; druhá změna hned poté (bez
+     * nového auditu) neprojde. Stejná instalace (bez změny) značku nepíše.
+     */
+    @Test
+    fun auditPovoliJenJednuZmenuInstalace() = sDb(EetEnvironment.PRODUKCE) { t ->
+        t.pokladna(z = 3)
+        val q = t.db.dbInfoQueries
+        val kdy = t.cas + 100
+        t.auditZ("situace=0123456789abcdef;duvod=JINA_INSTALACE;volba=NOVE_Z;z=3->4", TypUdalosti.KLON_INSTALACE, kdy)
+        t.db.konfiguraceQueries.zmenitZarizeni(4, "pokl-2", kdy)
+        q.novaInstalace("nova-1")
+        assertEquals(
+            listOf("$kdy|KLON_INSTALACE|spotrebovano;instalace"),
+            t.d.radky("SELECT cas, typ, detail FROM udalost ORDER BY id DESC LIMIT 1", 3),
+        )
+        t.odmitne(auditInst, "db_info", "udalost") { q.novaInstalace("nova-2") }
+        val pocet = t.pocet("udalost")
+        q.novaInstalace("nova-1") // beze změny: trigger auditu ani značka se nespustí
+        assertEquals(pocet, t.pocet("udalost"))
+        // OBNOVA_ZALOHY povolí také jen jednu změnu (značka není OBNOVA_ZALOHY)
+        t.udalost(TypUdalosti.OBNOVA_ZALOHY)
+        q.novaInstalace("nova-3")
+        t.odmitne(auditInst, "db_info", "udalost") { q.novaInstalace("nova-4") }
+        assertEquals("nova-3", t.d.dbInfo().instalace)
+    }
+
     // --- indexy ---
 
     @Test

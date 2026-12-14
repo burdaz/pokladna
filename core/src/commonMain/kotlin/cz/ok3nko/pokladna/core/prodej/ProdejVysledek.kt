@@ -91,6 +91,9 @@ sealed interface ProdejVysledek<out T> {
 
     data object RezervaceNeplatna : ProdejVysledek<Nothing>
 
+    /** Propadlá QR už je zaevidovaná pod novým číslem (`zaevidujPropadlouQr` jen jednou, Q1 A). */
+    data class UzZaevidovano(val poradCis: String) : ProdejVysledek<Nothing>
+
     data object NesouladCastky : ProdejVysledek<Nothing>
 
     data class StornoNelze(val duvod: DuvodStorna) : ProdejVysledek<Nothing>
