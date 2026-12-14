@@ -1,6 +1,6 @@
 # 25 – Návrh: prodej, číselná řada a volba Z (PR 5 `feat/core-prodej`)
 
-**Stav: v3 – SCHVÁLENO autorem 14. 12. 2026 (P1–P8 = A, kap. 0.7). Implementace: PR 5a (odchylky kap. 0.8), PR 5b (odchylky kap. 0.9; otevřená otázka „zaplacená QR + `RESTART_RADY`“).**
+**Stav: v3 – SCHVÁLENO autorem 14. 12. 2026 (P1–P8 = A, kap. 0.7). Implementace: PR 5a (odchylky kap. 0.8), PR 5b (odchylky kap. 0.9; Q1, Q2 = A).**
 
 - v1 = architekt.
 - v2 = 1. kolo review (`oponent`, `bezpecak`, `kontrolor-eet`).
@@ -174,6 +174,8 @@ Autor odpověděl na P1–P8 (kap. 14) přes řídicí session a návrh **schvá
 | P7 | rozdělit: **5a** prodej, **5b** volba Z a konfigurace pokladny |
 | P8 | `trzba_shoda_cisla` hlídá jen první tržbu k číslu |
 | Zaokrouhlení (14. 12. 2026, po review kódu 5a) | hotovost na celé Kč **polovina od nuly**, symetricky pro prodej i storno: 24,50 → 25,00, −24,50 → −25,00 (kap. 5.1) |
+| Q1 (14. 12. 2026, implementace 5b) | QR zaplacená před restartem řady: `ProdejService.zaevidujPropadlouQr(poradCis, celkem, castHotove)` po volbě Z, když obsluha potvrdí „platba už přišla“; jen číslo propadlé po `RESTART_RADY`, jen jednou, částky = rezervace; nové QR číslo + tržba v jedné transakci přes `prideleni`, audit `OPRAVA_PLATBY` (kap. 0.9) |
+| Q2 (14. 12. 2026, implementace 5b) | audit povolí právě jednu změnu instalace: trigger AFTER UPDATE OF `instalace` zapíše značku spotřebování (kap. 0.9) |
 
 **Upřesnění k P8:** R17/D1 (`16` kap. 12) **není schválená**. Varianta (a) „stejné `porad_cis` s opravenými Daty“ je jen doporučená a autor o ní rozhodne před zmrazením schématu v1. P8 A ji nepředjímá, jen jí nebrání.
 
@@ -242,9 +244,35 @@ Chování a schéma podle v3; jde o upřesnění a nutné technické úpravy. Vo
 
 ### 0.9 Implementace 5b: odchylky od návrhu (14. 12. 2026)
 
-Chování podle v3 a kap. 0.8; schéma beze změny (labely a triggery z 5a stačí). Kód: `rada/VolbaZ.kt` (jediné místo `zmenitZarizeni`, `novaInstalace` a auditu volby – Z15b, Z17), `rada/PrepocetVolby.kt`, `rada/ValidacePokladny.kt`, `Konfigurace.kt`.
+Chování podle v3 a kap. 0.8. Kód: `rada/VolbaZ.kt` (jediné místo `zmenitZarizeni`, `novaInstalace` a auditu volby – Z15b, Z17), `rada/PrepocetVolby.kt`, `rada/ValidacePokladny.kt`, `Konfigurace.kt`. Schéma: 2 nové triggery (Q1, Q2), labely `propadlaRezervace`, `propadloPoRestartu`, `opravaPlatbyK`; tabulky a výčty beze změny, `1.db` přegenerovaná (v1 není zmrazená, R12).
 
-**Otevřené (nerozhodnuto, neimplementováno):** zaplacená QR + `RESTART_RADY` (kap. 5.4, 17 „PR 5b“). Návrh neurčuje tvar API ani to, jak core pozná, že platba už byla přijata (T2a s `RestartRady` dnes nic nezaznamená). Rozhodne autor; do té doby rezervace při volbě Z po `RESTART_RADY` jen propadne (`NEDOKONCENO`, `CISLO_PROPADLO`, částky v `rezervace_qr` zůstávají).
+**Q1 A – QR zaplacená před restartem řady** (kap. 5.4, 17 „PR 5b“; rozhodnutí autora 14. 12. 2026):
+
+- `ProdejService.zaevidujPropadlouQr(poradCis, celkem, castHotove): ProdejVysledek<NovaTrzba>`. Core si přijetí platby nepamatuje: o tom, že peníze přišly, rozhoduje obsluha v UI po volbě Z.
+- **Způsobilost:** jen číslo propadlé při volbě Z po `RESTART_RADY`. Pozná se z auditu `CISLO_PROPADLO("porad=…;duvod=NEDOKONCENO;restart=1")` – příznak `;restart=1` píše jen `zvolZ` s rozhodnutím `RESTART_RADY` [D]. Klon „originál prodává“, `ZRUSENO` a `NEDOKONCENO` po pádu příznak nemají → `RezervaceNeplatna`.
+- **Položky** rezervace se při propadnutí po restartu nemažou; přejdou do nové tržby a pak se smažou (číslo je už uzavřené).
+- **Transakce:** celá cesta jde přes `prideleni(QR, kontrola, Data)` (`predProdejem`, hodiny, trezor (b), Z15). Kontrola v pořadí: způsobilost → už zaevidováno (`UzZaevidovano(porad)`, nový typ výsledku) → částky = `rezervace_qr` (`NesouladCastky`) → otevřená rezervace (`RezervaceExistuje`). Pak nové QR číslo nového Z a `rezervace_qr` se stejnými částkami, hned `pouzitRezervaci(ted)`; tržba `CEKA` s Daty z aktuální konfigurace a `ted` a položky propadlé rezervace. Triggery `trzba_shoda_cisla`, `cislo_z_rady`, `rada_po_jedne` i invariant řady platí bez výjimky. Navíc varování `DokoncenoPozde(pridelen propadlého čísla)`.
+- **Audit vazby** `OPRAVA_PLATBY("porad=<nové>;puvodni=<propadlé>")` zapisuje `AuditProdeje` (Z17 beze změny), obě čísla ověřená regexem.
+- **Jednorázovost hlídá DB** – trigger `oprava_platby_jednou` (BEFORE INSERT `udalost`, jen typ `OPRAVA_PLATBY`). Odmítne:
+  - jiný tvar detailu než přesně 35 znaků `porad=<10 číslic>;puvodni=<10 číslic>`;
+  - druhý audit k témuž propadlému číslu;
+  - číslo bez auditu propadnutí s `;restart=1`;
+  - nové číslo, které není QR `POUZITO`.
+
+  Protože `udalost` je jen pro připis, je jednorázovost nevratná.
+
+**Q2 A – audit povolí jen jednu změnu instalace** (nález testera 5b-T1; rozhodnutí autora 14. 12. 2026):
+
+- Nový trigger `db_info_instalace_spotreba` (AFTER UPDATE OF `instalace`, jen při skutečné změně) zapíše `KLON_INSTALACE("spotrebovano;instalace")` s časem povolujícího auditu (SQL nezná hodiny aplikace). Audit vyřešení pak už není posledním záznamem, takže další změna potřebuje nový audit – i když mezitím nevznikl žádný jiný záznam (prodeje audit nepíší). Platí i pro `OBNOVA_ZALOHY`: značka má jiný typ, takže ji `db_info_instalace_audit` nepovažuje za audit obnovy.
+- **Nikdo značku nečte:**
+  - detekce klonu čte `KLON_INSTALACE` jen s prefixem `zjisteno;` nebo `situace=` (`nevyresenyKlon`, `rozhodnutiSituace`);
+  - `auditVolbyOd`, `Obsluha.zAuditu` ani rok odložených ji nevyberou (chybí `;rucne=`, `;posledni=`, `;rokOdl=`);
+  - triggery Z (`;z=`, `z=->`) ji také nevyberou.
+- **Výjimka z pravidla `16` kap. 4.2 / ř. 381** „v triggerech jen BEFORE a `SELECT RAISE`“: tento jediný trigger obsahuje DML (INSERT do `udalost`). Rekurze nevzniká – na INSERT typu `KLON_INSTALACE` nereaguje v `udalost` žádný zapisující trigger. `SchemaSnimekTest.triggeryJenSelectRaise` výjimku přesně vymezuje (název, AFTER UPDATE OF `instalace`, jediný INSERT).
+- **`pokladna_z_audit` tutéž slabinu nemá:** audit povoluje jen přechod `a→b` z aktuálního Z, takže po změně je Z = b a stejný audit už nesedí; návrat `b→a` potřebuje nový audit. `pokladna_z_audit_insert`: případný opakovaný INSERT (po DELETE, které API nemá) s týmž auditem nastaví totéž Z. Značka spotřebování tam proto není potřeba [D].
+- Test `ZJenPresVolbuDoplnekTest.druhaInstalaceBezNovehoAudituPoProdejich` je zapnutý.
+
+**`IdPoklMusiBytNove` jen u klonu** (nález testera): kontrola platí jen pro klon podle kap. 6.4 a `OdpovediVolby.puvodniProdava` se mimo klon nepoužije (shodně s KDoc).
 
 **API**
 
@@ -266,7 +294,7 @@ Chování podle v3 a kap. 0.8; schéma beze změny (labely a triggery z 5a stač
 - **`NOVA_DB` (a)–(c) už v `nactiVolbuZ`:** jinak by UI stávající Z nemělo jak nabídnout (`DB_POKLADNA` je tvrdě). V transakci `zvolZ` se (a)–(c) ověří znovu; (b) „evidence přestala být prázdná“ se v praxi projeví už jako změna situace (`Neaktualni`).
 - **Kontrola hodin volby** (`PrideleniCisla.hodinyVolby`): stejná pravidla jako prodej + rok odložených DB z tokenu, ale rozhodují jen **nepotvrditelné** důvody (1, 2, 4, 5 s rokem nejen z vlastních čísel). Potvrditelné (3, 5 jen z vlastních čísel, 6 `OVERIT_DATUM`) by volbu zablokovaly bez tokenu (prodej při rozhodnutí stojí dřív, než token vznikne); ověří je první prodej po volbě. `zvolZ` s rokem pod rokem odložených → `NeverohodnyCas(ROK_PRED_POTVRZENYM)`.
 - Po vyřešení `RESTART_RADY` z kroku 7 se vynuluje i rozhodnutí ve výsledku kroku 7 (`sZnackou` se stejnou značkou), aby se při vrácení instance z registru nevrátilo.
-- Propadnutí rezervace při volbě maže položky rezervace (jako `zrusQr`, D3).
+- Propadnutí rezervace při volbě klonu maže položky rezervace (jako `zrusQr`, D3); po `RESTART_RADY` zůstanou (Q1 A).
 - `zvolZ` čte před transakcí `stavRady.nactiJednou()` (čas FS a stavy pro kontrolu hodin, jako prodej).
 
 **Audit (kap. 8)**
@@ -284,6 +312,7 @@ Chování podle v3 a kap. 0.8; schéma beze změny (labely a triggery z 5a stač
 - `VolbaZRucneTest`, `VolbaZZapisTest`, `ZJenPresVolbuTest` (triggery samotné kryje `SchemaPr5Test` z 5a), `PrvniKonfiguraceTest`, `RezervaceKlonTest`, `ValidacePokladnyTest`, `AuditVolbyTest` (formát a výpisy 5b).
 - Části jiných tříd: `zvolZ` zrušené po commitu = `VolbaZZapisTest.zruseniPoCommitu`; `zvolZ` s rokem pod odloženými = `KontrolaHodinDbTest.zvolZSRokemPodOdlozenymi`; `zavri` během `nactiVolbuZ` = `VolbaZSoubehTest.zavriBehemVolby`.
 - Testovací háček `VolbaZ.hakPoCommitu` (mezi commitem a značkou).
+- Q1: `RezervaceKlonTest` (`zaplacenaPredRestartemZaevidovana` – kombinovaná platba, Data bajtově, invariant, jen jednou i triggerem; `jenCisloPropadlePoRestartu` – `ZRUSENO`, `NEDOKONCENO` po pádu, neexistující a chybný tvar, trigger; `propadlaQrMimoProdukci`; klon → `RezervaceNeplatna`). Q2: `SchemaPr5Test.auditPovoliJenJednuZmenuInstalace`, `ZJenPresVolbuDoplnekTest.druhaInstalaceBezNovehoAudituPoProdejich`. `VycetCheckTest.kodyUdalostiProjdou` ruší pro test CHECK výčtu trigger `oprava_platby_jednou`.
 
 ---
 
