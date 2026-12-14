@@ -501,16 +501,60 @@ ocekavej 0 "foreign_keys=ON v JvmDriverFactory.kt" "$(vzorek JvmDriverFactory.kt
 ocekavej 0 "slovo ORDER/OR ve výrazu"    "$(vzorek A.sq 'x: SELECT a FROM t WHERE a = 1 OR b = 2 ORDER BY a;')"
 ocekavej 0 "IGNORE jako identifikátor"   "$(vzorek A.kt 'val ignoreList = listOf("REPLACEMENT")')"
 
-# Z11 s výjimkou v seznamu povolených (soubor<TAB>důvod<TAB>review)
-sqm=$(vzorek 3.sqm 'DROP TRIGGER stary;')
-printf '%s\t%s\t%s\n' "$sqm" "přejmenování triggeru" "review PR X" > "$tmp/povoleno.txt"
-ocekavej 0 "Z11 DROP v .sqm se záznamem" "$sqm"
+# Z11 s výjimkou v seznamu povolených – po objektech (review schémového PR bz 3, op 3):
+#   vymenitelny<TAB>objekt<TAB>důvod  +  soubor.sqm<TAB>objekt<TAB>důvod<TAB>review; DROP jen s CREATE téhož
+sqm=$(vzorek 3.sqm 'DROP TRIGGER stary;
+CREATE TRIGGER stary BEFORE INSERT ON t BEGIN SELECT RAISE(ABORT, '"'x'"'); END;')
+{
+  printf 'vymenitelny\t%s\t%s\n' stary "výčet"
+  printf '%s\t%s\t%s\t%s\n' "$sqm" stary "výměna triggeru" "review PR X"
+} > "$tmp/povoleno.txt"
+ocekavej 0 "Z11 výměna triggeru v .sqm se záznamem" "$sqm"
 sqm2=$(vzorek 6.sqm 'DROP INDEX trzba_porad_cis;
+CREATE UNIQUE INDEX trzba_porad_cis ON trzba (porad_cis, x);
 ALTER TABLE x RENAME TO y;')
-printf '%s\t%s\t%s\n' "$sqm2" "náprava R17 (a)" "review PR Y" >> "$tmp/povoleno.txt"
-ocekavej 0 "Z11 DROP INDEX a ALTER v .sqm se záznamem" "$sqm2"
+{
+  printf 'vymenitelny\t%s\t%s\n' trzba_porad_cis "náprava R17 (a)"
+  printf 'vymenitelny\t%s\t%s\n' x "test"
+  printf '%s\t%s\t%s\t%s\n' "$sqm2" trzba_porad_cis "náprava R17 (a)" "review PR Y"
+  printf '%s\t%s\t%s\t%s\n' "$sqm2" x "přejmenování" "review PR Y"
+} >> "$tmp/povoleno.txt"
+ocekavej 0 "Z11 výměna indexu a ALTER v .sqm se záznamy" "$sqm2"
+# DROP bez CREATE téhož názvu, CREATE jiného typu, jiný objekt téhož souboru, záznam pro jiný soubor
+sqm3=$(vzorek 7.sqm 'DROP TRIGGER stary;')
+printf '%s\t%s\t%s\t%s\n' "$sqm3" stary "výměna" "review" >> "$tmp/povoleno.txt"
+ocekavej 1 "Z11 DROP bez CREATE téhož objektu" "$sqm3"
+sqm4=$(vzorek 8.sqm 'DROP TRIGGER stary;
+CREATE INDEX stary ON t (a);')
+printf '%s\t%s\t%s\t%s\n' "$sqm4" stary "výměna" "review" >> "$tmp/povoleno.txt"
+ocekavej 1 "Z11 DROP TRIGGER s CREATE INDEX téhož názvu" "$sqm4"
+sqm5=$(vzorek 9.sqm 'DROP TRIGGER stary;
+CREATE TRIGGER stary BEFORE INSERT ON t BEGIN SELECT RAISE(ABORT, '"'x'"'); END;
+DROP TRIGGER trzba_vznik;
+CREATE TRIGGER trzba_vznik BEFORE INSERT ON t BEGIN SELECT RAISE(ABORT, '"'x'"'); END;')
+printf '%s\t%s\t%s\t%s\n' "$sqm5" stary "výměna" "review" >> "$tmp/povoleno.txt"
+ocekavej 1 "Z11 DROP jiného objektu v povoleném .sqm" "$sqm5"
+sqm6=$(vzorek 10.sqm 'DROP TRIGGER "stary";
+CREATE TRIGGER "stary" BEFORE INSERT ON t BEGIN SELECT RAISE(ABORT, '"'x'"'); END;')
+ocekavej 1 "Z11 DROP v .sqm se záznamem jen pro jiný soubor" "$sqm6"
+printf '%s\t%s\t%s\t%s\n' "$sqm6" stary "výměna" "review" >> "$tmp/povoleno.txt"
+ocekavej 0 "Z11 výměna triggeru s názvem v uvozovkách" "$sqm6"
+sqm7=$(vzorek 11.sqm '-- CREATE TRIGGER stary jen v komentáři
+DROP TRIGGER stary;')
+printf '%s\t%s\t%s\t%s\n' "$sqm7" stary "výměna" "review" >> "$tmp/povoleno.txt"
+ocekavej 1 "Z11 CREATE jen v komentáři se nepočítá" "$sqm7"
+# objekt bez řádku vymenitelny (např. trzba_data_nemenna) nejde povolit: chybný seznam
+printf '%s\t%s\t%s\t%s\n' "$sqm" trzba_data_nemenna "rozvolnění" "review" >> "$tmp/povoleno.txt"
+ocekavej 2 "Z11 záznam pro nevyměnitelný objekt" "$sqm"
+# staré formáty a chybné řádky
 printf '%s\n' "$sqm" > "$tmp/povoleno.txt"
 ocekavej 2 "chybný seznam výjimek"       "$sqm"
+printf '%s\t%s\t%s\n' "$sqm" "důvod" "review" > "$tmp/povoleno.txt"
+ocekavej 2 "Z11 starý tvar soubor<TAB>důvod<TAB>review" "$sqm"
+printf 'vymenitelny\t%s\t%s\n%s\t%s\t%s\t%s\n' stary "x" "${sqm%.sqm}.sq" stary "x" "review" > "$tmp/povoleno.txt"
+ocekavej 2 "Z11 záznam pro .sq místo .sqm" "$sqm"
+printf 'vymenitelny\t%s\n' stary > "$tmp/povoleno.txt"
+ocekavej 2 "Z11 vymenitelny bez důvodu" "$sqm"
 
 : > "$tmp/povoleno.txt"
 
