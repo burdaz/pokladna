@@ -20,12 +20,12 @@ import cz.ok3nko.pokladna.core.prodej.DuvodNeverohodnehoCasu
 import cz.ok3nko.pokladna.core.prodej.DuvodStorna
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.prodej.TokenPotvrzeni
+import cz.ok3nko.pokladna.core.prodej.ValidaceProdeje
 import cz.ok3nko.pokladna.core.prodej.VarovaniProdeje
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -254,32 +254,34 @@ class ProdejDoplnekTest {
     }
 
     /**
-     * Zaokrouhlení storna je symetrické k prodeji: prodej 24,50 → 25,00 (zaplaceno 25 Kč). Storno týchž položek
-     * s `Zaokrouhleni` by mělo vrátit 25,00 (−24,50 → −25,00, polovina od nuly), dnes vrací −24,00
-     * (`floorDiv` = polovina nahoru i pro zápornou částku). K ROZHODNUTÍ autora (docs/25 kap. 5.1 říká
-     * „polovina nahoru“; zákon o oběhu bankovek a mincí zaokrouhluje placenou částku – vrácení je placená částka).
+     * Zaokrouhlení storna je symetrické k prodeji (rozhodnutí autora 14. 12. 2026, docs/25 kap. 5.1): polovina
+     * od nuly – prodej 24,50 → 25,00, storno −24,50 → −25,00 (vrácení je placená částka).
      */
     @Test
-    @Ignore // CHYBA?/K ROZHODNUTÍ: ValidaceProdeje.zaokrouhleni(−2450) = +50 → storno −24,00 místo −25,00
     fun zaokrouhleniStornaSymetrickeKProdeji() = sCore { adresar ->
         val c = Otevirac(adresar).prodejni()
         val p = c.prodej.prodejHotove(listOf(pol(cena = 2_450)), h(2_500), Doplnek.Zaokrouhleni).ok()
         val vratka = listOf(pol(m = -1000, cena = 2_450, celkem = -2_450))
         c.prodej.storno(p.id, h(2_500), ZpusobVraceni.HOTOVE, vratka, Doplnek.Zaokrouhleni).ok()
+        assertEquals(
+            listOf("50", "-50"),
+            c.driver.radky("SELECT cena_celkem FROM polozka WHERE nazev = 'Zaokrouhlení' ORDER BY id", 1),
+        )
+        overInvariantRady(c.driver)
     }
 
-    /** Dnešní chování (dokumentace k hlášení výše): −24,50 → −24,00. */
+    /** Polovina od nuly: −24,50 → −25,00 (dřívější „polovina nahoru“ −24,00 už neprojde); hodnoty výpočtu. */
     @Test
-    fun zaokrouhleniStornaDnes() = sCore { adresar ->
+    fun zaokrouhleniPolovinaOdNuly() = sCore { adresar ->
         val c = Otevirac(adresar).prodejni()
         val p = c.prodej.prodejHotove(listOf(pol(cena = 2_450)), h(2_500), Doplnek.Zaokrouhleni).ok()
         val vratka = listOf(pol(m = -1000, cena = 2_450, celkem = -2_450))
         assertEquals(
             ProdejVysledek.NeplatnyVstup(ChybaVstupu.SoucetPolozek),
-            c.prodej.storno(p.id, h(2_500), ZpusobVraceni.HOTOVE, vratka, Doplnek.Zaokrouhleni),
+            c.prodej.storno(p.id, h(2_400), ZpusobVraceni.HOTOVE, vratka, Doplnek.Zaokrouhleni),
         )
-        c.prodej.storno(p.id, h(2_400), ZpusobVraceni.HOTOVE, vratka, Doplnek.Zaokrouhleni).ok()
-        overInvariantRady(c.driver)
+        val ocekavane = mapOf(2_450L to 50L, -2_450L to -50L, 2_449L to -49L, -2_449L to 49L, 2_451L to 49L, 0L to 0L)
+        ocekavane.forEach { (suma, x) -> assertEquals(x, ValidaceProdeje.zaokrouhleni(suma), "Σ = $suma") }
     }
 
     // --- QR (docs/25 kap. 5.3, 5.4, 3.6) ---

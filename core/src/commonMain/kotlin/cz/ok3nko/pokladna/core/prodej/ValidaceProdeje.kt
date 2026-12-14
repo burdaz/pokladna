@@ -37,8 +37,8 @@ internal object ValidaceProdeje {
         }
     }
 
-    /** Zaokrouhlení celé hotovostní částky na celé Kč (polovina nahoru); |x| ≤ 50 hal. */
-    fun zaokrouhleni(suma: Long): Long = (suma + HALF_KC).floorDiv(KC) * KC - suma
+    /** Na celé Kč, polovina od nuly – symetricky pro prodej i storno (rozhodnutí 14. 12. 2026); |x| ≤ 50 hal. */
+    fun zaokrouhleni(suma: Long): Long = deleniOdNuly(suma, KC) * KC - suma
 
     private fun castkaDoplnku(d: Doplnek, suma: Long, p: PravidlaDoplnku): Long? = when (d) {
         Doplnek.Zaokrouhleni -> if (p.zaokrouhleni) zaokrouhleni(suma) else null
@@ -91,5 +91,4 @@ internal object ValidaceProdeje {
     const val ZAOKROUHLENI = "Zaokrouhlení"
     const val SPROPITNE = "Spropitné"
     private const val KC = 100L
-    private const val HALF_KC = 50L
 }

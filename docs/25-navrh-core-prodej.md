@@ -173,6 +173,7 @@ Autor odpověděl na P1–P8 (kap. 14) přes řídicí session a návrh **schvá
 | P6 | veřejná `EetPriprava.kontrolaDat` v `eet`, volaná i z `priprav` (GoldenTest, SignatureJvmTest, `verify_template.py`) |
 | P7 | rozdělit: **5a** prodej, **5b** volba Z a konfigurace pokladny |
 | P8 | `trzba_shoda_cisla` hlídá jen první tržbu k číslu |
+| Zaokrouhlení (14. 12. 2026, po review kódu 5a) | hotovost na celé Kč **polovina od nuly**, symetricky pro prodej i storno: 24,50 → 25,00, −24,50 → −25,00 (kap. 5.1) |
 
 **Upřesnění k P8:** R17/D1 (`16` kap. 12) **není schválená**. Varianta (a) „stejné `porad_cis` s opravenými Daty“ je jen doporučená a autor o ní rozhodne před zmrazením schématu v1. P8 A ji nepředjímá, jen jí nebrání.
 
@@ -787,7 +788,7 @@ Při trvalé odchylce hodin nad 10 min se čas FS nikdy nezapíše; pak chrání
 **Doplněk** (kontrolor 2, N5, `03` 1.3, 2.3, 2.4; bezpecak):
 
 - `celk_trzba` v Datech = skutečně přijatá (vrácená) částka. Doplněk se uloží jako syntetická položka „Zaokrouhlení“ / „Spropitné“ (množství 1 000).
-- **`Zaokrouhleni`** [D] spočítá core deterministicky: `x = zaokrouhli(Σ) − Σ`, matematicky na celé Kč (polovina nahoru), \|x\| ≤ 50 hal.
+- **`Zaokrouhleni`** spočítá core deterministicky: `x = zaokrouhli(Σ) − Σ` na celé Kč, **polovina od nuly** (symetricky: 24,50 → 25,00, −24,50 → −25,00), \|x\| ≤ 50 hal. **Rozhodnutí autora 14. 12. 2026** (kap. 0.7); dřívější [D] „polovina nahoru“ vracela u storna −24,00 místo −25,00, vrácení je přitom placená částka.
   - Volající jen ověří `celkem == Σ + x`.
   - Povoleno jen u prodeje celé hotově a u storna `HOTOVE` (`−24,40` → `−24,00`).
   - V QR ani kombinované platbě není: QR část je přesná. Přijato, zaokrouhlení kombinace je okrajové.

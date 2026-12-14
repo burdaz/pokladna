@@ -25,7 +25,7 @@ data class NovaPolozka(
 
 /** Rozdíl skutečně přijaté částky proti součtu položek (docs/03 1.3, 2.3, 2.4); jen hotovostní část. */
 sealed interface Doplnek {
-    /** Částku spočítá `core`: celá hotovostní částka matematicky na celé Kč (polovina nahoru), |x| ≤ 50 hal. */
+    /** Částku spočítá `core`: celá hotovostní částka na celé Kč, polovina od nuly (symetricky), |x| ≤ 50 hal. */
     data object Zaokrouhleni : Doplnek
 
     /** Spropitné ([castka] > 0) v hotovosti; u QR nejvýš hotovostní část, u storna není. */
