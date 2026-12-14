@@ -97,6 +97,7 @@ class ZadneReplaceTest {
             t.odmitnuto(
                 "INSERT OR REPLACE INTO cislo_dokladu ($sloupce) SELECT $sloupce FROM cislo_dokladu WHERE porad_cis = '$porad'",
                 msg,
+                "cislo neni posledni v rade", // cislo_z_rady (docs/25 kap. 2.5); pořadí triggerů nezaručeno
             )
             t.odmitnuto(
                 "UPDATE OR REPLACE cislo_dokladu SET porad_cis = '$porad' WHERE rok = $rok AND stav = 'PROPADLO'",
@@ -368,6 +369,7 @@ class ZadneReplaceTest {
         t.odmitnuto(
             "REPLACE INTO cislo_dokladu ($sloupceCisla) SELECT $sloupceCisla FROM cislo_dokladu WHERE porad_cis = '$porad'",
             "cislo nelze smazat",
+            "cislo neni posledni v rade",
         )
         t.odmitnuto(
             "REPLACE INTO rezervace_qr (porad_cis, castka_qr, celkem) VALUES ('${x.rezervace}', 1, 1)",

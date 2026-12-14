@@ -28,6 +28,9 @@ internal const val STARSI = 2026
 internal const val EIC = "CZ00000019"
 internal const val ID_POKL = "pokl-1"
 
+/** Konec detailu auditu změny Z z fixture [TestDb.pokladna] – `udalosti()` ho vynechá. */
+internal const val ZNACKA_FIXTURE = ";test=fixture"
+
 /** Částka v Datech: skutečné EetFormat.amount; mimo rozsah EET (jen testy hranic CHECK) stejný tvar ručně. */
 internal fun castkaXml(halere: Long): String {
     if (halere > -10_000_000_000L && halere < 10_000_000_000L) return EetFormat.amount(halere)
@@ -159,8 +162,31 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
         "zmeneno" to "$cas",
     )
 
-    fun pokladna(z: Int = zVychozi, mezniDobaMs: Long = 2000) =
-        db.konfiguraceQueries.ulozitPokladnu(EIC, 1, "pokl-1", z.toLong(), mezniDobaMs, cas)
+    /**
+     * Pokladna jako po volbě Z (docs/25 kap. 2.5): nejdřív audit (`prvni;z=-><b>` / `zmena;z=<a>-><b>`) se stejným
+     * časem, pak zápis – jinak triggery `pokladna_z_audit(_insert)` zápis odmítnou.
+     */
+    fun pokladna(z: Int = zVychozi, mezniDobaMs: Long = 2000) {
+        val stare = d.dotazLong("SELECT cislo_zarizeni FROM pokladna WHERE id = 1")
+        if (stare == null) {
+            auditZ("prvni;z=->$z$ZNACKA_FIXTURE")
+            db.konfiguraceQueries.zalozitPokladnu(EIC, 1, "pokl-1", z.toLong(), mezniDobaMs, cas)
+        } else {
+            if (stare != z.toLong()) auditZ("zmena;z=$stare->$z$ZNACKA_FIXTURE")
+            db.konfiguraceQueries.upravitPokladnu(EIC, 1, "pokl-1", mezniDobaMs, cas)
+            db.konfiguraceQueries.zmenitZarizeni(z.toLong(), "pokl-1", cas)
+        }
+    }
+
+    /** Audit změny Z těsně před zápisem (poslední záznam `udalost`, čas = `zmeneno`). */
+    fun auditZ(detail: String, typ: TypUdalosti = TypUdalosti.ZMENA_POKLADNY, kdy: Long = cas) =
+        db.udalostQueries.zapsat(kdy, typ, detail)
+
+    /** Testy CHECK a Z ↔ prostředí přímým SQL: zruší triggery auditu změny Z, které by je zakryly. */
+    fun bezAudituZ() {
+        sql("DROP TRIGGER pokladna_z_audit")
+        sql("DROP TRIGGER pokladna_z_audit_insert")
+    }
 
     fun prodejceRadek() = mapOf(
         "id" to "1",

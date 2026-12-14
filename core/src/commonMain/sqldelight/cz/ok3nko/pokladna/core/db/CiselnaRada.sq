@@ -107,6 +107,34 @@ CREATE TRIGGER rezervace_polozka_nemazat BEFORE DELETE ON rezervace_polozka
 WHEN (SELECT stav FROM cislo_dokladu WHERE porad_cis = old.porad_cis) IS 'REZERVOVANO'
 BEGIN SELECT RAISE(ABORT, 'polozky aktivni rezervace nelze smazat'); END;
 
+-- docs/25 kap. 2.5 (nález 9): položka rezervace splní omezení tabulky polozka už při rezervaci (T2a nesmí selhat
+-- až po zaplacení)
+CREATE TRIGGER rezervace_polozka_kontrola BEFORE INSERT ON rezervace_polozka
+WHEN coalesce(length(new.nazev) BETWEEN 1 AND 100 AND new.mnozstvi_tisicin != 0, 0) = 0
+BEGIN SELECT RAISE(ABORT, 'polozka rezervace je neplatna'); END;
+
+-- docs/25 kap. 2.5 (nález 8, R22): řada a číslo jen v režimu PLNY; fail-closed bez db_info
+CREATE TRIGGER rada_jen_plny BEFORE INSERT ON ciselna_rada
+WHEN (SELECT rezim FROM db_info WHERE id = 1) IS NOT 'PLNY'
+BEGIN SELECT RAISE(ABORT, 'rada jen v rezimu PLNY'); END;
+
+CREATE TRIGGER cislo_jen_plny BEFORE INSERT ON cislo_dokladu
+WHEN (SELECT rezim FROM db_info WHERE id = 1) IS NOT 'PLNY'
+BEGIN SELECT RAISE(ABORT, 'cislo jen v rezimu PLNY'); END;
+
+-- docs/25 kap. 2.5 (nález 10): číslo = právě zvýšené posledni; řada roste po jedné. Spolu platí
+-- count(cislo_dokladu) = posledni pro každou řadu (obnova ve fázi 4 přehrává po jednom).
+CREATE TRIGGER cislo_z_rady BEFORE INSERT ON cislo_dokladu
+WHEN new.poradi IS NOT (SELECT posledni FROM ciselna_rada WHERE rok = new.rok AND zarizeni = new.zarizeni)
+BEGIN SELECT RAISE(ABORT, 'cislo neni posledni v rade'); END;
+
+CREATE TRIGGER rada_po_jedne BEFORE UPDATE OF posledni ON ciselna_rada
+WHEN new.posledni IS NOT old.posledni + 1
+BEGIN SELECT RAISE(ABORT, 'rada roste po jedne'); END;
+
+-- docs/25 kap. 2.5 (oponent 6): kontrola hodin (posledniCasCisel…)
+CREATE INDEX cislo_pridelen ON cislo_dokladu (pridelen);
+
 -- Založí řadu (rok, Z), pokud neexistuje. Bez konfliktní klauzule (kontrola SQL Z3, Z4).
 zalozitRadu:
 INSERT INTO ciselna_rada (rok, zarizeni, posledni)
@@ -149,3 +177,59 @@ SELECT rok, zarizeni, posledni FROM ciselna_rada WHERE rok >= :od ORDER BY rok, 
 -- docs/24 kap. 2.4: evidence prázdná = žádná řada ani tržba (řádky 3, 4, 8 rozhodovací tabulky)
 evidencePrazdna:
 SELECT NOT EXISTS (SELECT 1 FROM ciselna_rada) AND NOT EXISTS (SELECT 1 FROM trzba);
+
+-- docs/25 kap. 2.4: přidělení čísla (jen rada/PrideleniCisla.kt, kontrola Z15)
+posledniVRade:
+SELECT posledni FROM ciselna_rada WHERE rok = :rok AND zarizeni = :zarizeni;
+
+zvysitRadu:
+UPDATE ciselna_rada SET posledni = posledni + 1 WHERE rok = :rok AND zarizeni = :zarizeni;
+
+-- Kontrola hodin bez potvrzení (indexy trzba_cas, cislo_pridelen, UNIQUE (rok, zarizeni, poradi))
+posledniCasTrzeb:
+SELECT max(dat_trzby) FROM trzba;
+
+posledniCasCisel:
+SELECT max(pridelen) FROM cislo_dokladu;
+
+maxRokCisel:
+SELECT max(rok) FROM cislo_dokladu;
+
+-- S potvrzením (P2 A): snímek idT/idC a mez = t + 300; bez OR – volající bere maximum z „po snímku“ a „do meze“.
+-- …Po přes index sestupně s LIMIT 1 (oponent N5).
+posledniCasTrzebPo:
+SELECT dat_trzby FROM trzba WHERE id > :idT ORDER BY dat_trzby DESC LIMIT 1;
+
+posledniCasTrzebDo:
+SELECT max(dat_trzby) FROM trzba WHERE dat_trzby <= :mez;
+
+posledniCasCiselPo:
+SELECT pridelen FROM cislo_dokladu WHERE rowid > :idC ORDER BY pridelen DESC LIMIT 1;
+
+posledniCasCiselDo:
+SELECT max(pridelen) FROM cislo_dokladu WHERE pridelen <= :mez;
+
+maxRokCiselPo:
+SELECT max(rok) FROM cislo_dokladu WHERE rowid > :idC;
+
+maxRokCiselDo:
+SELECT max(rok) FROM cislo_dokladu WHERE rok <= :rokT;
+
+snimekId:
+SELECT (SELECT coalesce(max(id), 0) FROM trzba) AS idT, (SELECT coalesce(max(rowid), 0) FROM cislo_dokladu) AS idC;
+
+-- Otevřená rezervace k dokončení (T2a)
+rezervace:
+SELECT c.porad_cis, c.rok, c.zarizeni, c.poradi, c.pridelen, r.castka_qr, r.celkem
+FROM cislo_dokladu c JOIN rezervace_qr r ON r.porad_cis = c.porad_cis
+WHERE c.porad_cis = :poradCis AND c.stav = 'REZERVOVANO' AND c.ucel = 'QR';
+
+rezervacniPolozky:
+SELECT poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem
+FROM rezervace_polozka WHERE porad_cis = :poradCis ORDER BY poradi;
+
+propadlaVObdobi:
+SELECT c.porad_cis, c.duvod_propadnuti, c.pridelen, c.uzavren, r.castka_qr, r.celkem
+FROM cislo_dokladu c LEFT JOIN rezervace_qr r ON r.porad_cis = c.porad_cis
+WHERE c.stav = 'PROPADLO' AND c.uzavren >= :od AND c.uzavren < :doExkl
+ORDER BY c.rok, c.zarizeni, c.poradi;

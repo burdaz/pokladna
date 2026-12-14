@@ -17,9 +17,10 @@ class CiziKliceTest {
 
     private val fk = "FOREIGN KEY constraint failed"
 
-    /** cislo_dokladu (rok, zarizeni) → ciselna_rada: vložení bez řady a smazání řady s čísly. */
+    /** cislo_dokladu (rok, zarizeni) → ciselna_rada (vložení zakryto `cislo_z_rady`) a smazání řady s čísly. */
     @Test
     fun cisloNaRadu() = sDb { t ->
+        t.sql("DROP TRIGGER cislo_z_rady")
         t.odmitneSql(fk, t.insert("cislo_dokladu", t.cisloRadek(rok = 2030, poradi = 1)), "cislo_dokladu")
         t.cislo(rok = STARSI)
         t.rada(2030)
@@ -63,10 +64,11 @@ class CiziKliceTest {
         assertEquals(emptyList(), t.d.pragma("PRAGMA foreign_key_check", 4))
     }
 
-    /** trzba.porad_cis → cislo_dokladu (zakryto `trzba_vznik`) a smazání použitého čísla. */
+    /** trzba.porad_cis → cislo_dokladu (zakryto `trzba_vznik`, `trzba_shoda_cisla`) a smazání použitého čísla. */
     @Test
     fun trzbaNaCislo() = sDb { t ->
         t.sql("DROP TRIGGER trzba_vznik")
+        t.sql("DROP TRIGGER trzba_shoda_cisla")
         t.odmitneSql(fk, t.insert("trzba", t.trzbaRadek("2700009999")), "trzba")
         val porad = t.cislo()
         t.trzba(porad = porad)
@@ -108,9 +110,10 @@ class CiziKliceTest {
         assertEquals(1L, t.pocet("certifikat"))
     }
 
-    /** cislo_dokladu.stav REZERVOVANO bez řady nevznikne ani přes label (FK, ne jen CHECK). */
+    /** cislo_dokladu.stav REZERVOVANO bez řady nevznikne ani přes label (FK, ne jen CHECK; zakryto `cislo_z_rady`). */
     @Test
     fun cisloLabelemBezRady() = sDb { t ->
+        t.sql("DROP TRIGGER cislo_z_rady")
         t.odmitne(fk, "cislo_dokladu") {
             t.db.ciselnaRadaQueries.vlozitCislo(
                 poradCis(2030, 0, 1),

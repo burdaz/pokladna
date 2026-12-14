@@ -20,8 +20,22 @@ BEGIN SELECT RAISE(ABORT, 'db_info uz existuje'); END;
 CREATE TRIGGER db_info_nemazat BEFORE DELETE ON db_info
 BEGIN SELECT RAISE(ABORT, 'db_info nelze smazat'); END;
 
+-- docs/25 kap. 2.5 (bezpecak S4, N-2.1): nová instalace jen těsně po auditu vyřešení klonu svázaném s časem
+-- změny Z (zmenitZarizeni běží před novaInstalace), nebo po auditu obnovy zálohy (fáze 4 sváže obdobně).
+CREATE TRIGGER db_info_instalace_audit BEFORE UPDATE OF instalace ON db_info
+WHEN new.instalace IS NOT old.instalace AND EXISTS (SELECT 1 FROM db_info WHERE id = 1)
+ AND NOT EXISTS (SELECT 1 FROM udalost u WHERE u.id = (SELECT max(id) FROM udalost)
+                 AND ((u.typ = 'KLON_INSTALACE' AND substr(u.detail, 1, 8) = 'situace='
+                       AND u.cas = (SELECT zmeneno FROM pokladna WHERE id = 1))
+                   OR u.typ = 'OBNOVA_ZALOHY'))
+BEGIN SELECT RAISE(ABORT, 'zmena instalace bez auditu'); END;
+
 vlozit:
 INSERT INTO db_info (id, prostredi, rezim, instalace, vytvoreno) VALUES (1, ?, ?, ?, ?);
 
 nacist:
 SELECT prostredi, rezim, instalace, vytvoreno FROM db_info WHERE id = 1;
+
+-- docs/25 kap. 2.4: nová instalace při vyřešení klonu (jen rada/VolbaZ.kt, Z15b; trigger db_info_instalace_audit)
+novaInstalace:
+UPDATE db_info SET instalace = :instalace WHERE id = 1;

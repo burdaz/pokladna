@@ -48,7 +48,9 @@ internal suspend fun Otevirac.krok7Prod(haky: HakyOtevreni = HakyOtevreni()) = p
 }
 
 /** Události jako `TYP|detail`. */
-internal fun SqlDriver.udalosti(): List<String> = radky("SELECT typ, detail FROM udalost ORDER BY id", 2)
+/** Bez auditu fixture `TestDb.pokladna` (končí [ZNACKA_FIXTURE]). */
+internal fun SqlDriver.udalosti(): List<String> =
+    radky("SELECT typ, detail FROM udalost ORDER BY id", 2).filterNot { it.endsWith(ZNACKA_FIXTURE) }
 
 internal fun PokladnaCore.udalosti(): List<String> = driver.udalosti()
 

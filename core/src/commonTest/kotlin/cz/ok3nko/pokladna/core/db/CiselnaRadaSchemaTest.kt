@@ -28,10 +28,14 @@ class CiselnaRadaSchemaTest {
     @Test
     fun radaNeklesaAIdentita() = sDb { t ->
         t.rada()
-        t.sql("UPDATE ciselna_rada SET posledni = 5")
-        t.sql("UPDATE ciselna_rada SET posledni = 5")
-        t.odmitneSql("ciselna rada nesmi klesnout", "UPDATE ciselna_rada SET posledni = 4", "ciselna_rada")
-        t.odmitneSql("ciselna rada nesmi klesnout", "UPDATE ciselna_rada SET posledni = NULL", "ciselna_rada")
+        repeat(5) { t.sql("UPDATE ciselna_rada SET posledni = posledni + 1") }
+        // pokles hlídají rada_neklesa i rada_po_jedne (docs/25 kap. 2.5); pořadí triggerů SQLite nezaručuje (S8)
+        val pokles = listOf("ciselna rada nesmi klesnout", "rada roste po jedne")
+        t.odmitneNekterou(pokles, "UPDATE ciselna_rada SET posledni = 4", "ciselna_rada")
+        t.odmitneNekterou(pokles, "UPDATE ciselna_rada SET posledni = NULL", "ciselna_rada")
+        // rada_po_jedne: beze změny ani skokem
+        t.odmitneSql("rada roste po jedne", "UPDATE ciselna_rada SET posledni = 5", "ciselna_rada")
+        t.odmitneSql("rada roste po jedne", "UPDATE ciselna_rada SET posledni = 7", "ciselna_rada")
         t.odmitneSql("identita rady je nemenna", "UPDATE ciselna_rada SET rok = $STARSI", "ciselna_rada")
         t.odmitneSql("identita rady je nemenna", "UPDATE ciselna_rada SET zarizeni = 0", "ciselna_rada")
         t.db.ciselnaRadaQueries.zalozitRadu(ROK.toLong(), 0) // idempotentní
@@ -52,8 +56,10 @@ class CiselnaRadaSchemaTest {
             t.rada(z = 1)
         }
         sDbBezDbInfo { t ->
-            t.odmitneSql(msg, t.insert("ciselna_rada", rada(ROK, 0)), "ciselna_rada")
-            t.odmitneSql(msg, t.insert("ciselna_rada", rada(ROK, 1)), "ciselna_rada")
+            // bez db_info odmítne i rada_jen_plny (docs/25 kap. 2.5); pořadí triggerů SQLite nezaručuje (S8)
+            val msgs = listOf(msg, "rada jen v rezimu PLNY")
+            t.odmitneNekterou(msgs, t.insert("ciselna_rada", rada(ROK, 0)), "ciselna_rada")
+            t.odmitneNekterou(msgs, t.insert("ciselna_rada", rada(ROK, 1)), "ciselna_rada")
         }
     }
 
@@ -69,6 +75,8 @@ class CiselnaRadaSchemaTest {
 
     @Test
     fun formatCisla() = sDb { t ->
+        // CHECK formátu a FK zakrývá cislo_z_rady (docs/25 kap. 2.5) – ověřuje ho PrideleniCislaTest
+        t.sql("DROP TRIGGER cislo_z_rady")
         val r = t.cisloRadek()
         t.odmitneSql(chk, t.insert("cislo_dokladu", r + ("porad_cis" to "'2701000001'")), "cislo_dokladu")
         t.odmitneSql(chk, t.insert("cislo_dokladu", r + ("porad_cis" to "'27000000001'")), "cislo_dokladu")
