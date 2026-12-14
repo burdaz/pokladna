@@ -146,10 +146,10 @@ jobs:
           # Cache zapisuje jen main; PR (i z forků) ji jen čtou – ochrana proti otrávení cache (bezpecak, #28)
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - name: ktlint
-        run: ./gradlew ktlintCheck --stacktrace
+        run: ./gradlew ktlintCheck -Plint.strict=true --stacktrace  # explicitně: nezávisí na výchozí hodnotě (bezpecak)
       - name: detekt
         if: ${{ !cancelled() }}  # i po pádu ktlintu, ať je v jednom běhu vidět oboje
-        run: ./gradlew detekt --stacktrace
+        run: ./gradlew detekt -Plint.strict=true --stacktrace
       - name: Souhrn nálezů
         if: always()
         run: |
