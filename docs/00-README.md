@@ -2,7 +2,7 @@
 
 Pracovní složka projektu: open-source Android aplikace pro prodejce ve stánku (hotovost + okamžitá QR platba), s evidencí tržeb v EET 2.0 a s offline frontou, která se dosynchronizuje po obnovení připojení.
 
-Stav podkladů: **13. 12. 2026** (fáze 2 – PR 1, 2, 2b, 2c, 3a–3c a základy `shared` hotové; plán a stav v `12`). Ostrý provoz EET 2.0 začíná **1. 1. 2027**.
+Stav podkladů: **14. 12. 2026** (fáze 2 – PR 1, 2, 2b, 2c, 3a–3c a základy `shared` hotové; plán a stav v `12`). Ostrý provoz EET 2.0 začíná **1. 1. 2027**.
 
 ## Obsah složky
 
@@ -33,6 +33,7 @@ Stav podkladů: **13. 12. 2026** (fáze 2 – PR 1, 2, 2b, 2c, 3a–3c a základ
 | `22-navrh-core-otevreni.md` | **návrh otevření DB** (PR 2b, v2.1, schváleno 13. 12. 2026, implementováno; klon a restart řady = `24`, PR 2c): dostupnost, poškození (příznak, odložení, nikdy mazání), `quick_check`, migrace se snímkem, registr a zavírání, D2 = B1, obnova po pádu, rozhodnutí Q1–Q10, odchylky implementace |
 | `23-navrh-pretool-hook.md` | **PreToolUse hook `bash-guard`** (v2.1, schváleno 13. 12. 2026): past na omyly a naivní prompt injection pro push a zápisové `gh` i ve tvaru `sh -c`/absolutní cesty; prototyp `tools/claude/hooks/`, aktivace v `~/.claude/settings.json` podle kap. 8 |
 | `24-navrh-core-klon.md` | **návrh detekce klonu a restartu řady** (PR 2c, v3, schváleno 13. 12. 2026, implementováno): krok 7 otevření DB, `rozhodnutiZarizeni`, `nactiVolbuZ`, `ZarizeniTrezor` (smlouva pro PR 7), rozhodovací tabulka, potlačení, zpevněné čtení odložených DB, rozhodnutí K1–K6 (vše A), požadavky na PR 5 a 7, odchylky implementace |
+| `26-vyklad-nejasnosti.md` | **výklad nejasností EET – naše rozhodnutí** (14. 12. 2026, místo dotazu na FS): D1–D11 se zdrojem, rozhodnutím, rizikem při jiném výkladu FS a dopadem na kód; D1 náprava odmítnuté tržby = rozhodnutí autora (doporučeno (a)); kdy se k bodu vrátit |
 | `zdroje/oficialni/eet.gov.cz/` | originály z eet.gov.cz (PDF, XSD, WSDL, vzorové zprávy, CA certifikáty, testovací .p12) |
 | `zdroje/oficialni/txt/` | textové převody PDF (pdftotext), vhodné pro grep |
 | `zdroje/oficialni/rozbalene/` | rozbalené `caeetapi_jwt.yml` (OpenAPI CA EET) a testovací certifikáty pro playground |
@@ -55,15 +56,17 @@ Stav podkladů: **13. 12. 2026** (fáze 2 – PR 1, 2, 2b, 2c, 3a–3c a základ
 8. **Sankce:** pokuta až **500 000 Kč** (§ 23, 24), mimo jiné za nezaslání údajů. Ztráta telefonu s neodeslanou frontou je reálné riziko, proto je potřeba záloha nebo export fronty.
 9. **Transport:** Zpráva se nesmí odeslat podruhé bez vědomí aplikace (opakování = nové UUID). HTTP klienti ale POST tiše opakují (OkHttp po 503 + `Retry-After: 0`, 408, 401, 407; Darwin po 401), proto je transport zvláštní konfigurace s jednorázovým tělem a bez follow-up. Ostrý provoz je v kódu zablokovaný, dokud fáze 5 neověřuje podpis odpovědi. Viz 19.
 
-## Rozpory a nejasnosti ve zdrojích (k ověření u FS)
+## Rozpory a nejasnosti ve zdrojích (rozhodnuto v `26`)
 
-| # | Rozpor | Kde | Pracovní řešení |
+Autor 14. 12. 2026: FS se neptáme, pokud umíme rozhodnout sami. Rozhodnutí, rizika a spouštěče k přehodnocení jsou v `26-vyklad-nejasnosti.md`.
+
+| # | Rozpor | Kde | Rozhodnutí |
 |---|---|---|---|
-| 1 | Opakované zaslání: stejné, nebo nové UUID? | seminář s. 53 vs. s. 57 + metodika s. 5, 33 + rozhraní 3.3.3.1 | **nové UUID** (rozhraní i metodika jsou výslovné) |
-| 2 | Min. datum tržby: produkce „1. 1. 2027 20:00“ vs. „1. 1. 2027 0:00“, playground „1. 7. 2026 20:00“ vs. „1. 7. 2026 00:00“ | seminář s. 43 vs. přístupové informace pro produkci v1.2 (11. 11. 2026) a pro playground (kap. 4.1) | 0:00 podle přístupových informací (novější, provozní dokument). Kontrola je navíc jen propustná (varování 5). |
-| 3 | Co s tržbou odmítnutou kritickou chybou (2, 3, 4, 6, 7; kód 2 podle ROZH 3.5.4, místo něj může přijít i SOAP Fault nebo žádná odpověď): platí pro ni 48 h? | zákon to neřeší | opravit a doslat co nejdřív, v UI eskalovat. Kód 4: tržba čeká, blokace do změny certifikátu; 2/3/6/7: do odpovědi FS jen ruční zařazení se stejnými Daty (R17, `16` kap. 15 dotaz 2). Do té doby tržba není zaevidovaná a hrozí § 24 (`04` kap. 7 bod 9); před ostrým provozem rozhodnout variantu nápravy (`12` fáze 6) |
-| 4 | JWT payload pro obnovu certifikátu: YAML vs. PDF | `caeetapi_jwt.yml` vs. `CAEET_postupy_zadost_certifikat_v2.pdf` | viz 02, kap. 6 |
-| 5 | Jak testovat obnovu certifikátu (CA na playgroundu neběží; `ca.test` a `ca.zkus` bez popisu) | 02 | dotaz na epodpora@fs.gov.cz |
+| 1 | Opakované zaslání: stejné, nebo nové UUID? | seminář s. 53 vs. s. 57, 58 + metodika s. 5, 33 + rozhraní 3.3.3.1 | **nové UUID** (rozhraní i metodika jsou výslovné) → `26` D4 |
+| 2 | Min. datum tržby: produkce „1. 1. 2027 20:00“ vs. „1. 1. 2027 0:00“, playground „1. 7. 2026 20:00“ vs. „1. 7. 2026 00:00“ | seminář s. 43 vs. rozhraní 2.2.4 (bez času) a přístupové informace (kap. 4.1) | 1. 1. 2027 0:00 místního času; kontrola je jen propustná (varování 5) → `26` D8 |
+| 3 | Co s tržbou odmítnutou kritickou chybou (2, 3, 4, 6, 7; kód 2 podle ROZH 3.5.4, místo něj může přijít i SOAP Fault nebo žádná odpověď): platí pro ni 48 h? | zákon to neřeší | Kód 4: tržba čeká, blokace do změny certifikátu (`26` D2). Fault a chyba 8: `26` D3. 2/3/6/7: ruční zařazení se stejnými Daty; náprava s opravenými Daty = **rozhodnutí autora** (a)/(b) před zmrazením schématu v1, doporučeno (a) (R17, `26` D1, `12` fáze 6). Do té doby tržba není zaevidovaná a hrozí § 24 (`04` kap. 7 bod 9) |
+| 4 | JWT payload pro obnovu certifikátu: YAML vs. PDF | `caeetapi_jwt.yml` vs. `CAEET_postupy_zadost_certifikat_v2.pdf` | `exp` a `iat` ≤ 5 min (přísnější varianta); ověříme na testovacím serveru CA EET → `26` D9, `02` kap. 6 |
+| 5 | Jak testovat obnovu certifikátu (CA na playgroundu neběží; `ca.test` a `ca.zkus` bez popisu) | 02 | ověříme sami ve fázi 5 → `26` D9 |
 | 6 | Otevře Android legacy `.p12` (RC2-40 / 3DES)? | 02 | ověřit prototypem na API 26+ |
 | 7 | Tvrzení třetích stran o „BKP při výpadku“ | eet-2-0.cz | **neplatí** pro rozhraní v4.1 |
 

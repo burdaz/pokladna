@@ -1,6 +1,6 @@
 # 17 – Tahák pravidel EET (rejstřík)
 
-Stav 12. 12. 2026. **Rejstřík, ne zdroj pravdy.** Každý bod odkazuje na kapitolu v `01`–`04` (případně `00`, `06`, `12`, `13`, `16`); při pochybnosti nebo kontrole platí odkazovaná kapitola. Rozpor taháku se zdrojem je chyba taháku. ROZH = popis rozhraní FS v1.2 (v `docs/zdroje/`).
+Stav 14. 12. 2026. **Rejstřík, ne zdroj pravdy.** Výklad nejasností a rozhodnutí bez dotazu na FS → `26`. Každý bod odkazuje na kapitolu v `01`–`04` (případně `00`, `06`, `12`, `13`, `16`); při pochybnosti nebo kontrole platí odkazovaná kapitola. Rozpor taháku se zdrojem je chyba taháku. ROZH = popis rozhraní FS v1.2 (v `docs/zdroje/`).
 
 ## 1. Položky a formáty
 - Povinné: `uuid_zpravy`, `dat_odesl`, `prvni_zaslani` (Hlavička); `eic_popl`, `id_jednotky`, `id_pokl`, `porad_cis`, `dat_trzby`, `celk_trzba` (Data). Nepovinné buď s hodnotou, nebo vynechat, nikdy prázdné; jen ASCII 32–126 → `01` kap. 3, `04` kap. 3.4 (§ 17)
@@ -32,23 +32,23 @@ Stav 12. 12. 2026. **Rejstřík, ne zdroj pravdy.** Každý bod odkazuje na kapi
 
 ## 4. Fronta a opakování
 - Při každé tržbě **vždy okamžitý první pokus** (`prvni_zaslani=true`, § 16) → `04` kap. 3.3; i při zdánlivě nedostupné síti → `04` kap. 6.1 bod 1, `03` kap. 3.3. Výjimka [naše]: jen když nejde podepsat ani odeslat (blokace `CERT_NEPOUZITELNY`, `PODPIS`, `PROSTREDI_NEPOVOLENO`) tržba vznikne, první pokus se neprovede a UI výrazně varuje; při ostatních blokacích se první pokus provede a blokaci zruší jen `PRIJATO` (pak hned doslání fronty), jiný výsledek ji nemění (R27) → `16` kap. 5.3. **Právní riziko:** bez pokusu nevzniká překročení mezní doby (§ 19), nepoužije se § 20 (48 h) a tržba není evidovaná včas → `04` kap. 3.5, kap. 6.1 bod 1
-- `prvni_zaslani=true`, dokud žádný pokus neopustil zařízení (po lokální chybě podpisu nebo sestavení opět `true`, R24) → `16` kap. 5.4, kap. 15 dotaz 7
+- `prvni_zaslani=true`, dokud žádný pokus neopustil zařízení (po lokální chybě podpisu nebo sestavení opět `true`, R24) → `16` kap. 5.4, `26` D7
 - Mezní doba odezvy **≥ 2 s**, nastavuje poplatník (§ 19) → `04` kap. 3.5, `03` kap. 3.1. V aplikaci [naše] **2–20 s** (`pokladna.mezni_doba_ms` CHECK 2000–20000, `coerceIn`) → `16` kap. 4.3, `20` kap. 4.2
 - Po překročení doslat **bezodkladně po pominutí příčiny, nejpozději do 48 h** od tržby; **posílat i po 48 h** (§ 20) → `04` kap. 3.5, `03` kap. 3.3, `00` bod 4
-- Opakování = nové `uuid_zpravy`, nový `dat_odesl`, `prvni_zaslani=false`; **`Data` beze změny** (serializovat jednou a uložit) → `03` kap. 3.3, `01` kap. 3. Rozpor P s. 53 („stejné UUID“) je vyřešen: platí nové UUID → `00` Rozpory bod 1, `03` kap. 6 bod 1
+- Opakování = nové `uuid_zpravy`, nový `dat_odesl`, `prvni_zaslani=false`; **`Data` beze změny** (serializovat jednou a uložit) → `03` kap. 3.3, `01` kap. 3. Rozpor P s. 53 („stejné UUID“) je vyřešen: platí nové UUID → `00` Rozpory bod 1, `03` kap. 6 bod 1, `26` D4
 - Opakovat jen bez POK (i když server přijal a POK nedorazil); po obnovení spojení s backoffem, ne dávkově → `03` kap. 1.3 (`prvni_zaslani`), kap. 3.3. Potvrzená tržba se už nikdy neposílá → `16` kap. 1
 - Přijatý POK se zapisuje v `NonCancellable`, při chybě zápisu znovu (až 3×); selže-li i to, tržba zůstává `CEKA` a příští pokus dostane POK díky deduplikaci FS → `16` kap. 5.7
 - Opakování: timeout `max(mezní doba, 10 s)` (R5); backoff exponenciální 15 s → 10 min, po −1/8/Fault `Server` min. 1 min; kód 8 a neplatná odpověď = backoff tržby (1 min → 1 h) → `16` kap. 5.8, 5.11
 - FS páruje duplicity podle `eic_popl|id_jednotky|id_pokl|porad_cis|dat_trzby|celk_trzba` (ROZH 4) → `01` kap. 3, `00` bod 4
 - Kontrola stáří tržby je jen propustná (varování 4, 5), pozdní doslání server neodmítne → `01` kap. 5.1, `02` kap. 1.3
-- Minimální datum tržby: produkce 1. 1. 2027 0:00 (seminář 20:00), playground 1. 7. 2026 0:00 (`02`) vs. 20:00 (`03`); i pod ním jen varování 5 → `00` Rozpory bod 2, `02` kap. 1.1, `03` kap. 1.3 (`dat_trzby`)
+- Minimální datum tržby: produkce 1. 1. 2027 0:00 (seminář 20:00), playground 1. 7. 2026 0:00 (`02`) vs. 20:00 (`03`); i pod ním jen varování 5 → `26` D8, `00` Rozpory bod 2, `02` kap. 1.1, `03` kap. 1.3 (`dat_trzby`)
 - Stavový automat tržby → `16` kap. 5 (zjednodušeně `01` kap. 6). Upozornění na tržbu bez POK od **24 h**, kritické od **48 h**, posílá se dál; počítají se i `ODMITNUTA` (R7); pro playground bez notifikace. **Notifikace 24 h se nezruší, dokud existují nevyřešené odložené (poškozené) DB** s tržbami `CEKA`; doslání z odložené DB je podmínka ostrého provozu (fáze 4) [naše, Q8 A] → `16` kap. 5.9, 13 O14, `22` kap. 6.6, `04` kap. 6.1, `06` kap. 5.5
 
 ## 5. Klasifikace odpovědí
 - POK 39 znaků (`UUIDv4-XX`); uložit POK, `dat_prij`, varování, `X-Global-Transaction-Id` → `01` kap. 5.1
-- **−1 a 8** (a rezervované −2…−999) → dočasné, opakovat později, nezahlcovat → `01` kap. 5.2, `03` kap. 3.2–3.3
+- **−1 a 8** (a rezervované −2…−999) → dočasné, opakovat později, nezahlcovat → `01` kap. 5.2, `03` kap. 3.2–3.3. Opakovaná 8 u téže tržby → zvláštní upozornění (PR 6, fáze 4) → `26` D3
 - **SOAP Fault `Server`/`Receiver`** → dočasné (jako −1); **`Client`/`Sender` a nerozpoznaný** → odmítnuto (R20); SOAP 1.1 `faultcode` porovnávat podle lokální části před první tečkou (`Server.Busy` = `Server`, R28) → `01` kap. 5.2, kap. 6, `16` kap. 5.2, kap. 10 E4
-- **2, 3, 6, 7** → `ODMITNUTA`, vyžaduje zásah; opakování stejných dat nepomůže → `01` kap. 5.2, kap. 6, `03` kap. 3.3 bod 6. Jiný (rezervovaný, neznámý) kladný kód → odmítnuto [naše] → `01` kap. 5.2. Zpět do fronty jen ručně se stejnými Daty; náprava po odpovědi FS: (a) stejné `porad_cis` s opravenými Daty, nebo (b) nová tržba s novým `porad_cis` a lokální vazbou (R17) → `16` kap. 15 dotaz 2. **Riziko:** odmítnutá tržba není zaevidovaná, nemá ochranu 48 h, hrozí § 24; kódy 3 a 6 se stejnými Daty neprojdou → `04` kap. 7 bod 9. Kód 6 = blokace `EIC`; 2× po sobě stejný kód 2, 3, 7 nebo Fault `Client` = blokace `SYSTEMOVA`, jiný kladný kód ne (R29); `SYSTEMOVA` zakládá i lokální `VELIKOST` (zpráva > 12 kB) a `SESTAVENI` (chyba sestavení, nekanonická Data); `ZASTARALA` (připravená zpráva starší 50 s podle monotónních i reálných hodin od `dat_odesl`, posun hodin dozadu nad 5 s – `jeCerstva`; pojistka v `odesli` 60 s / 15 s – se neodešle) neblokuje → `16` kap. 5.2, 5.3, `20` kap. 4
+- **2, 3, 6, 7** → `ODMITNUTA`, vyžaduje zásah; opakování stejných dat nepomůže → `01` kap. 5.2, kap. 6, `03` kap. 3.3 bod 6. Jiný (rezervovaný, neznámý) kladný kód → odmítnuto [naše] → `01` kap. 5.2. Zpět do fronty jen ručně se stejnými Daty; náprava s opravenými Daty: (a) stejné `porad_cis` s opravenými Daty, nebo (b) nová tržba s novým `porad_cis` a lokální vazbou (R17); rozhodne autor, doporučeno (a) → `26` D1. **Riziko:** odmítnutá tržba není zaevidovaná, nemá ochranu 48 h, hrozí § 24; kódy 3 a 6 se stejnými Daty neprojdou → `04` kap. 7 bod 9. Kód 6 = blokace `EIC`; 2× po sobě stejný kód 2, 3, 7 nebo Fault `Client` = blokace `SYSTEMOVA`, jiný kladný kód ne (R29); `SYSTEMOVA` zakládá i lokální `VELIKOST` (zpráva > 12 kB) a `SESTAVENI` (chyba sestavení, nekanonická Data); `ZASTARALA` (připravená zpráva starší 50 s podle monotónních i reálných hodin od `dat_odesl`, posun hodin dozadu nad 5 s – `jeCerstva`; pojistka v `odesli` 60 s / 15 s – se neodešle) neblokuje → `16` kap. 5.2, 5.3, `20` kap. 4
 - **4** → tržba zůstává `CEKA`, odesílání blokované do změny certifikátu nebo zásahu; po změně se odešle automaticky (R17) → `01` kap. 6, `16` kap. 5.2–5.3
 - U kódu 2 (a při podezření na útok) může server místo chybové zprávy vrátit SOAP Fault nebo neodpovědět vůbec (ROZH 3.5.4) → `01` kap. 5.2, `02` kap. 1.3
 - Timeout, síť, HTTP 5xx → zůstává ve frontě → `01` kap. 5.2, kap. 6
@@ -72,4 +72,4 @@ Stav 12. 12. 2026. **Rejstřík, ne zdroj pravdy.** Každý bod odkazuje na kapi
 
 ## 8. Okamžik tržby u QR platby
 - Okamžik = **vydání platebního příkazu** zákazníkem (§ 16 odst. 2) → `04` kap. 2.5, `03` kap. 1.3 (`dat_trzby`)
-- [náš výklad] Prakticky ruční „Zaplaceno“ prodejcem; zda to stačí, je dotaz na FS → `00` bod 5, `03` kap. 6 bod 16, `04` kap. 7 bod 16. Nezaplaceno → neeviduje se → `06` kap. 5.2
+- [náš výklad] Prakticky ruční „Zaplaceno“ prodejcem, `dat_trzby` = tento okamžik (rozhodnuto, `26` D5) → `00` bod 5, `03` kap. 6 bod 16, `04` kap. 7 bod 16. Nezaplaceno → neeviduje se → `06` kap. 5.2
