@@ -86,7 +86,7 @@ class StornoTest {
         val c = Otevirac(adresar).prodejni()
         val p = c.prodej.prodejHotove(emptyList(), h(1_000)).ok()
         c.zapis.zapis {
-            c.driver.execute(null, "UPDATE trzba SET stav_eet = 'ODMITNUTA' WHERE id = ${p.id.hodnota}", 0)
+            c.driver.odmitniTrzbu(p.id.hodnota)
         }
         val s = c.prodej.storno(p.id, h(1_000), ZpusobVraceni.HOTOVE).ok()
         assertEquals(listOf(VarovaniProdeje.PuvodniOdmitnuta), s.varovani)

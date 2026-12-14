@@ -5,6 +5,7 @@ package cz.ok3nko.pokladna.core.db
 import app.cash.sqldelight.ColumnAdapter
 import app.cash.sqldelight.db.SqlDriver
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import cz.ok3nko.pokladna.core.model.DuvodPokusu
 import cz.ok3nko.pokladna.core.model.DuvodPropadnuti
 import cz.ok3nko.pokladna.core.model.KodDb
@@ -59,6 +60,7 @@ internal fun pokladnaDb(driver: SqlDriver): PokladnaDb = PokladnaDb(
     trzbaAdapter = Trzba.Adapter(
         prostrediAdapter = prostrediAdapter,
         typAdapter = KodAdapter(TypTrzby.entries),
+        duvod_bez_vazbyAdapter = KodAdapter(DuvodBezVazby.entries),
         stav_eetAdapter = KodAdapter(StavEet.entries),
     ),
     udalostAdapter = Udalost.Adapter(

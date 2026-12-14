@@ -71,6 +71,33 @@ internal fun lit(s: String?) = if (s == null) "NULL" else "'" + s.replace("'", "
 internal fun poradCis(rok: Int, z: Int, poradi: Long) =
     (rok % 100).toString().padStart(2, '0') + z + poradi.toString().padStart(7, '0')
 
+/**
+ * Testy nad `PokladnaCore` (driver bez [TestDb]): tržbu převede do ODMITNUTA tak, jak to pustí trigger
+ * trzba_odmitnuti – aktivní certifikát (případně založí), pokus ODMITNUTO s kódem 3, pak UPDATE.
+ */
+internal fun SqlDriver.odmitniTrzbu(id: Long) {
+    val cert = dotazLong("SELECT id FROM certifikat WHERE aktivni = 1") ?: run {
+        val p = if (dotazString("SELECT prostredi FROM db_info WHERE id = 1") == "PRODUKCE") "prod" else "pg"
+        exec(
+            "INSERT INTO certifikat (alias, der, otisk_sha256, subjekt, vydavatel, platny_od, platny_do, importovan, " +
+                "aktivni) VALUES ('eet-$p-odmitnuti', zeroblob(400), '${"b".repeat(64)}', 'CN=Test', 'CN=Vydavatel', " +
+                "1700000000, 4000000000, 0, 1)",
+        )
+        dotazLong("SELECT id FROM certifikat WHERE aktivni = 1")!!
+    }
+    val prvni = dotazLong("SELECT count(*) FROM pokus_odeslani WHERE trzba_id = $id AND stav != 'LOKALNI_CHYBA'") == 0L
+    val cas = dotazLong("SELECT dat_trzby FROM trzba WHERE id = $id")!!
+    exec(
+        "INSERT INTO pokus_odeslani (trzba_id, uuid_zpravy, prvni_zaslani, dat_odesl, spoustec, certifikat_id, stav) " +
+            "VALUES ($id, '${Uuid.random()}', ${if (prvni) 1 else 0}, $cas, 'RUCNE', $cert, 'PROBIHA')",
+    )
+    exec(
+        "UPDATE pokus_odeslani SET stav = 'ODMITNUTO', kod_chyby = 3, ukonceno = $cas " +
+            "WHERE trzba_id = $id AND stav = 'PROBIHA'",
+    )
+    exec("UPDATE trzba SET stav_eet = 'ODMITNUTA' WHERE id = $id")
+}
+
 /** Čerstvá DB daného prostředí a režimu (soubor, WAL, pragmy jako v aplikaci). */
 internal fun sDb(
     prostredi: EetEnvironment = EetEnvironment.PLAYGROUND,
@@ -91,8 +118,13 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
     val cas: Long = 1_800_000_000L
     private var poradiCert = 0
 
-    /** Certifikát pro pokusy (certifikat_id je povinné), vznikne při prvním pokusu, neaktivní. */
-    val certPokusu: Long by lazy { certifikat(aktivni = false) }
+    /**
+     * Certifikát pro pokusy (certifikat_id je povinné): aktivní certifikát DB, jinak vznikne při prvním pokusu
+     * (aktivní – stráž certifikátu v `pokus_vznik`, docs/28 kap. 3.2).
+     */
+    val certPokusu: Long by lazy {
+        d.dotazLong("SELECT id FROM certifikat WHERE aktivni = 1") ?: certifikat(aktivni = true)
+    }
 
     /** POK a příznak `test` odpovídající prostředí DB (docs/18 kap. 4). */
     fun pokProstredi(uuid: String) = if (prostredi == EetEnvironment.PRODUKCE) pokProdukce(uuid) else pok(uuid)
@@ -316,6 +348,22 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
         return maxId("trzba")
     }
 
+    /** Řádek storna (vlastní číslo STORNO) pro přímé SQL; vazbu a sloupce O10 doplní volající. */
+    fun stornoRadek(castka: Long, rok: Int = ROK) =
+        trzbaRadek(cislo(UcelCisla.STORNO, rok = rok), celkem = castka) + ("typ" to "'STORNO'")
+
+    /** Storno bez vazby (O10): duvod_bez_vazby [duvod] (kód, i cizí), volitelně [puvodniPoradCis]. */
+    fun stornoBezVazby(castka: Long, duvod: String, puvodniPoradCis: String? = null): Long {
+        vloz(
+            "trzba",
+            stornoRadek(castka) + ("duvod_bez_vazby" to lit(duvod)) + ("puvodni_porad_cis" to lit(puvodniPoradCis)),
+        )
+        return maxId("trzba")
+    }
+
+    /** Audit zásahu u odmítnuté tržby (oprávnění trzba_znovu_audit): 'trzba=<id>' nebo 'vse;do=<maxId>'. */
+    fun zasahOdmitnuta(detail: String) = db.udalostQueries.zapsat(cas, TypUdalosti.ZASAH_ODMITNUTA, detail)
+
     fun polozka(trzbaId: Long, poradi: Long = ++poradiPolozky): Long {
         db.polozkaQueries.vlozit(trzbaId, poradi, "Káva", 1000, 5000, 5000)
         return maxId("polozka")
@@ -381,6 +429,18 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
         stav == StavPokusu.ODMITNUTO -> 3
         stav == StavPokusu.DOCASNA_CHYBA -> -1
         else -> null
+    }
+
+    /** CEKA → ODMITNUTA tak, jak to pustí trigger trzba_odmitnuti: nejdřív pokus ODMITNUTO s kódem [kod]. */
+    fun odmitni(trzbaId: Long, kod: Long = 3) {
+        ukonci(pokus(trzbaId, Spoustec.RUCNE), StavPokusu.ODMITNUTO, kodChyby = kod)
+        sql("UPDATE trzba SET stav_eet = 'ODMITNUTA' WHERE id = $trzbaId")
+    }
+
+    /** ODMITNUTA → CEKA s auditem 'trzba=<id>' (trigger trzba_znovu_audit). */
+    fun znovuZarad(trzbaId: Long) {
+        zasahOdmitnuta("trzba=$trzbaId")
+        sql("UPDATE trzba SET stav_eet = 'CEKA' WHERE id = $trzbaId")
     }
 
     fun lokalniChyba(pokusId: Long, duvod: DuvodPokusu) = db.pokusQueries.naLokalniChybu(duvod, null, cas, pokusId)

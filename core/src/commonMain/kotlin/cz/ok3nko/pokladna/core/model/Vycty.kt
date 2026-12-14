@@ -1,9 +1,10 @@
 package cz.ok3nko.pokladna.core.model
 
 /**
- * Výčet uložený v DB jako `TEXT` s CHECK `IN (…)` (docs/16 kap. 4.2). [kod] je hodnota v DB,
+ * Výčet uložený v DB jako `TEXT` s CHECK `IN (…)` (docs/16 kap. 4.2), nebo – u často měněných výčtů (O11 [F2],
+ * docs/28 kap. 3.3) – s vyměnitelným triggerem `NOT IN (…)` pro INSERT i UPDATE. [kod] je hodnota v DB,
  * výslovně, ne `name`: přejmenování konstanty nesmí potichu změnit data. Shodu množiny kódů
- * s CHECK v `sqlite_master` hlídá `VycetCheckTest`.
+ * s CHECK / triggery v `sqlite_master` hlídá `VycetCheckTest`.
  */
 interface KodDb {
     val kod: String
@@ -43,7 +44,7 @@ enum class DuvodPropadnuti(override val kod: String) : KodDb {
     OBNOVA_ZALOHY("OBNOVA_ZALOHY"),
 }
 
-/** `pokus_odeslani.spoustec` (docs/16 kap. 5.8); zatím jen hodnoty, logiku přidá PR 6. */
+/** `pokus_odeslani.spoustec` (docs/16 kap. 5.8; trigger `pokus_spoustec_*`); zatím jen hodnoty, logiku přidá PR 6. */
 enum class Spoustec(override val kod: String) : KodDb {
     PRODEJ("PRODEJ"),
     SIT("SIT"),
@@ -53,6 +54,9 @@ enum class Spoustec(override val kod: String) : KodDb {
     PLAN("PLAN"),
     POZADI("POZADI"),
     UZAVERKA("UZAVERKA"),
+
+    /** Po aktivaci certifikátu (D2 [F3], docs/28 kap. 3.2). */
+    CERTIFIKAT("CERTIFIKAT"),
 }
 
 /** `pokus_odeslani.stav` (docs/16 kap. 5.1). */
@@ -68,8 +72,9 @@ enum class StavPokusu(override val kod: String) : KodDb {
 }
 
 /**
- * `pokus_odeslani.duvod` (docs/16 kap. 5.2). `STRUKTURA`, `DAT_PRIJ_NEPLATNY` z PR 3a,
- * `SESTAVENI` (blokace `SYSTEMOVA`) a `ZASTARALA` (bez blokace) z PR 3b (docs/20).
+ * `pokus_odeslani.duvod` (docs/16 kap. 5.2; trigger `pokus_vysledek_*`). `STRUKTURA`, `DAT_PRIJ_NEPLATNY` z PR 3a,
+ * `SESTAVENI` (blokace `SYSTEMOVA`) a `ZASTARALA` (bez blokace) z PR 3b (docs/20), `PRED_ODESLANIM`
+ * a `PODPIS_NEOVEREN` ze schémového PR (docs/28 kap. 3.2).
  */
 enum class DuvodPokusu(override val kod: String) : KodDb {
     KLIC_DOCASNE_NEDOSTUPNY("KLIC_DOCASNE_NEDOSTUPNY"),
@@ -78,12 +83,18 @@ enum class DuvodPokusu(override val kod: String) : KodDb {
     VELIKOST("VELIKOST"),
     SESTAVENI("SESTAVENI"),
     ZASTARALA("ZASTARALA"),
+
+    /** `LOKALNI_CHYBA`: pokus zrušený před odesláním (O9 [F1]); další pokus má `prvni_zaslani = true` (R24). */
+    PRED_ODESLANIM("PRED_ODESLANIM"),
     POK_NEPLATNY("POK_NEPLATNY"),
     UUID_NESOUHLASI("UUID_NESOUHLASI"),
     TEST_PRIZNAK("TEST_PRIZNAK"),
     OVERENI_V_OSTREM("OVERENI_V_OSTREM"),
     DAT_PRIJ_NEPLATNY("DAT_PRIJ_NEPLATNY"),
     STRUKTURA("STRUKTURA"),
+
+    /** `NEPLATNA_ODPOVED`: `Prijato` bez ověřeného podpisu FS v PRODUKCI (docs/26 D11, bz 1; do fáze 5 nenastane). */
+    PODPIS_NEOVEREN("PODPIS_NEOVEREN"),
     FAULT_SERVER("FAULT_SERVER"),
     FAULT_CLIENT("FAULT_CLIENT"),
     TIMEOUT("TIMEOUT"),
@@ -127,4 +138,25 @@ enum class TypUdalosti(override val kod: String) : KodDb {
      * s `RestartRady`, vazba na nové číslo, nebo odmítnutí. Hlídá trigger `qr_po_restartu`.
      */
     QR_PO_RESTARTU("QR_PO_RESTARTU"),
+
+    /**
+     * Výsledek ověřovací zprávy (O12 B, docs/16 kap. 13): DB `JEN_OVERENI` i test spojení v onboardingu. Detail jen
+     * `vysledek=<V>;kod=<k>;cert=<id>[;uuid=<uuid>]` – hlídá trigger `udalost_overeni_spojeni`.
+     */
+    OVERENI_SPOJENI("OVERENI_SPOJENI"),
+
+    /**
+     * Audit ročního mazání roku Y (detail `rok=<Y>`, fáze 4). Jako poslední záznam opravňuje výjimku N11
+     * v triggeru `trzba_data_nemenna` (převod storna z pozdějšího roku na „bez vazby“, docs/16 kap. 13 O10).
+     */
+    ROCNI_MAZANI("ROCNI_MAZANI"),
+}
+
+/** `trzba.duvod_bez_vazby` – storno bez vazby na prodej v této DB (O10, docs/16 kap. 13; trigger `trzba_storno`). */
+enum class DuvodBezVazby(override val kod: String) : KodDb {
+    /** Prodej evidovaný na jiném zařízení. */
+    JINE_ZARIZENI("JINE_ZARIZENI"),
+
+    /** Prodej v této DB není (smazaný rok – N11, nebo jiná DB). */
+    PRODEJ_NEDOSTUPNY("PRODEJ_NEDOSTUPNY"),
 }

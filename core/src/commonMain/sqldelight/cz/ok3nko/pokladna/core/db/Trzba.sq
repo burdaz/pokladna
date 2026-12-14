@@ -1,4 +1,5 @@
 import cz.ok3nko.eet.api.EetEnvironment;
+import cz.ok3nko.pokladna.core.model.DuvodBezVazby;
 import cz.ok3nko.pokladna.core.model.StavEet;
 import cz.ok3nko.pokladna.core.model.TypTrzby;
 
@@ -6,7 +7,12 @@ import cz.ok3nko.pokladna.core.model.TypTrzby;
 -- (CLAUDE.md, EET – pravidla). Evidence: ve fázi 2 se nemaže (D1).
 -- CHECK shody data_xml se sloupci: atributy eic_popl, id_jednotky, id_pokl, porad_cis, celk_trzba
 -- (EetXml.dataAttributes, EetFormat.amount; povolené znaky se neescapují). dat_trzby kontroluje aplikace.
--- Dotazy fronty (PR 6) musí mít podmínku částečného indexu ve WHERE literálem (S4): stav_eet = 'CEKA'.
+-- Dotazy fronty (PR 6) musí mít podmínku částečného indexu ve WHERE literálem (S4): stav_eet = 'CEKA' / 'ODMITNUTA'.
+-- O10 (docs/16 kap. 13, rozhodnutí autora 14. 12. 2026): storno má buď vazbu puvodni_trzba_id na prodej v této DB,
+-- nebo duvod_bez_vazby (vratka bez vazby: JINE_ZARIZENI, PRODEJ_NEDOSTUPNY; výčet jen v triggeru trzba_storno).
+-- puvodni_porad_cis = číslo původního prodeje (10 číslic, nepovinné, vyplňuje se i u storna s vazbou). CHECK hlídá
+-- u storna jen záporné částky; prodej nemá ani vazbu, ani důvod, ani původní číslo. Limit vratky bez vazby je jen
+-- měkký (UI: potvrzení, udalost), schéma ho nehlídá.
 
 CREATE TABLE trzba (
   id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
@@ -22,6 +28,8 @@ CREATE TABLE trzba (
   castka_qr INTEGER NOT NULL,
   data_xml TEXT NOT NULL CHECK (substr(data_xml, 1, 9) = '<v4:Data ' AND length(data_xml) <= 2048),
   puvodni_trzba_id INTEGER REFERENCES trzba (id),
+  duvod_bez_vazby TEXT AS DuvodBezVazby,
+  puvodni_porad_cis TEXT,
   stav_eet TEXT AS StavEet NOT NULL DEFAULT 'CEKA' CHECK (stav_eet IN ('CEKA', 'POTVRZENA', 'ODMITNUTA')),
   pok TEXT,
   dat_prij INTEGER,
@@ -29,8 +37,9 @@ CREATE TABLE trzba (
   vytvoreno INTEGER NOT NULL,
   CHECK (castka_hotove + castka_qr = celk_trzba),
   CHECK (
-    (typ = 'PRODEJ' AND celk_trzba > 0 AND castka_hotove >= 0 AND castka_qr >= 0 AND puvodni_trzba_id IS NULL)
-    OR (typ = 'STORNO' AND celk_trzba < 0 AND castka_hotove <= 0 AND castka_qr <= 0 AND puvodni_trzba_id IS NOT NULL)
+    (typ = 'PRODEJ' AND celk_trzba > 0 AND castka_hotove >= 0 AND castka_qr >= 0 AND puvodni_trzba_id IS NULL
+     AND duvod_bez_vazby IS NULL AND puvodni_porad_cis IS NULL)
+    OR (typ = 'STORNO' AND celk_trzba < 0 AND castka_hotove <= 0 AND castka_qr <= 0)
   ),
   CHECK ((stav_eet = 'POTVRZENA') = (pok IS NOT NULL)),
   CHECK (pok IS NULL OR length(pok) = 39),
@@ -48,6 +57,8 @@ CREATE TABLE trzba (
 CREATE UNIQUE INDEX trzba_porad_cis ON trzba (porad_cis);
 
 CREATE INDEX trzba_fronta ON trzba (dat_trzby, id) WHERE stav_eet = 'CEKA';
+-- docs/28 kap. 3.2: souhrn lhůt odmítnutých tržeb (souhrnOdmitnute, nejblizsiHraniceOdmitnute)
+CREATE INDEX trzba_odmitnute ON trzba (dat_trzby, id) WHERE stav_eet = 'ODMITNUTA';
 CREATE INDEX trzba_cas ON trzba (dat_trzby, id);
 CREATE INDEX trzba_storna ON trzba (puvodni_trzba_id) WHERE puvodni_trzba_id IS NOT NULL;
 
@@ -65,15 +76,31 @@ BEGIN
                      AND ((new.typ = 'PRODEJ' AND c.ucel IN ('HOTOVE', 'QR')) OR (new.typ = 'STORNO' AND c.ucel = 'STORNO')));
 END;
 
--- Storno jen k prodeji a součet storen nepřesáhne původní tržbu
+-- O10 (vyměnitelný, O11 [F2]; fail-closed): právě jedno z puvodni_trzba_id / duvod_bez_vazby. S vazbou: storno jen
+-- k prodeji, puvodni_porad_cis (je-li) = číslo toho prodeje, součet storen nepřesáhne prodej. Bez vazby: důvod
+-- z výčtu a puvodni_porad_cis nesmí patřit tržbě v této DB (dvojí vratka, obejití zbytku – pak jen s vazbou).
+-- Pozn. R17/D1: s nápravou (nahrazuje_trzba_id) přestane být porad_cis v trzba jednoznačné – stráž upravit tam.
 CREATE TRIGGER trzba_storno BEFORE INSERT ON trzba WHEN new.typ IS 'STORNO'
 BEGIN
+  SELECT RAISE(ABORT, 'storno ma bud vazbu na prodej, nebo duvod bez vazby')
+   WHERE (new.puvodni_trzba_id IS NULL) = (new.duvod_bez_vazby IS NULL);
+  SELECT RAISE(ABORT, 'duvod storna bez vazby mimo vycet')
+   WHERE new.duvod_bez_vazby IS NOT NULL AND new.duvod_bez_vazby NOT IN ('JINE_ZARIZENI', 'PRODEJ_NEDOSTUPNY');
+  SELECT RAISE(ABORT, 'puvodni porad_cis neni 10 cislic')
+   WHERE new.puvodni_porad_cis IS NOT NULL
+     AND (length(new.puvodni_porad_cis) != 10 OR new.puvodni_porad_cis GLOB '*[^0-9]*');
   SELECT RAISE(ABORT, 'storno musi odkazovat na prodej')
-   WHERE (SELECT typ FROM trzba WHERE id = new.puvodni_trzba_id) IS NOT 'PRODEJ';
+   WHERE new.puvodni_trzba_id IS NOT NULL AND (SELECT typ FROM trzba WHERE id = new.puvodni_trzba_id) IS NOT 'PRODEJ';
+  SELECT RAISE(ABORT, 'puvodni porad_cis neodpovida prodeji')
+   WHERE new.puvodni_trzba_id IS NOT NULL AND new.puvodni_porad_cis IS NOT NULL
+     AND new.puvodni_porad_cis IS NOT (SELECT porad_cis FROM trzba WHERE id = new.puvodni_trzba_id);
   SELECT RAISE(ABORT, 'storno prevysuje puvodni trzbu')
-   WHERE coalesce((SELECT celk_trzba FROM trzba WHERE id = new.puvodni_trzba_id)
+   WHERE new.puvodni_trzba_id IS NOT NULL
+     AND coalesce((SELECT celk_trzba FROM trzba WHERE id = new.puvodni_trzba_id)
        + (SELECT coalesce(sum(celk_trzba), 0) FROM trzba WHERE puvodni_trzba_id = new.puvodni_trzba_id)
        + new.celk_trzba < 0, 1);
+  SELECT RAISE(ABORT, 'storno bez vazby k prodeji v databazi')
+   WHERE new.duvod_bez_vazby IS NOT NULL AND EXISTS (SELECT 1 FROM trzba WHERE porad_cis = new.puvodni_porad_cis);
 END;
 
 -- docs/25 kap. 2.5 (bezpecak N2, P8 A): čas a částky první tržby k číslu = čas a rezervace čísla (hotově a
@@ -88,10 +115,29 @@ WHEN NOT EXISTS (SELECT 1 FROM trzba WHERE porad_cis = new.porad_cis)
                          AND r.castka_qr = new.castka_qr)))
 BEGIN SELECT RAISE(ABORT, 'trzba neodpovida cislu dokladu'); END;
 
--- Data tržby jsou neměnná (castka_hotove/castka_qr jsou měnitelné – opravitZpusobPlatby, chrání je CHECK součtu)
+-- Data tržby jsou neměnná (castka_hotove/castka_qr jsou měnitelné – opravitZpusobPlatby, chrání je CHECK součtu).
+-- N11 (docs/16 kap. 13 O10, fáze 4; vyměnitelný, O11 [F2]): jediná výjimka – před smazáním roku Y storno z pozdějšího
+-- roku převede vazbu na prodej z Y na „bez vazby“: puvodni_trzba_id → NULL, duvod_bez_vazby NULL → PRODEJ_NEDOSTUPNY,
+-- puvodni_porad_cis zůstává (musí být vyplněné a = číslo prodeje), ostatní sloupce beze změny. Oprávnění = audit
+-- (vzor pokladna_z_audit): posledním záznamem udalost je ROCNI_MAZANI s detailem 'rok=<Y>' (rok čísla prodeje).
 CREATE TRIGGER trzba_data_nemenna
 BEFORE UPDATE OF prostredi, typ, porad_cis, eic_popl, id_jednotky, id_pokl, dat_trzby, celk_trzba,
-                 data_xml, puvodni_trzba_id, vytvoreno ON trzba
+                 data_xml, puvodni_trzba_id, duvod_bez_vazby, puvodni_porad_cis, vytvoreno ON trzba
+WHEN NOT coalesce(
+  old.typ = 'STORNO' AND old.puvodni_trzba_id IS NOT NULL AND new.puvodni_trzba_id IS NULL
+  AND old.duvod_bez_vazby IS NULL AND new.duvod_bez_vazby IS 'PRODEJ_NEDOSTUPNY'
+  AND old.puvodni_porad_cis IS NOT NULL AND new.puvodni_porad_cis IS old.puvodni_porad_cis
+  AND new.prostredi IS old.prostredi AND new.typ IS old.typ AND new.porad_cis IS old.porad_cis
+  AND new.eic_popl IS old.eic_popl AND new.id_jednotky IS old.id_jednotky AND new.id_pokl IS old.id_pokl
+  AND new.dat_trzby IS old.dat_trzby AND new.celk_trzba IS old.celk_trzba AND new.data_xml IS old.data_xml
+  AND new.vytvoreno IS old.vytvoreno
+  AND EXISTS (SELECT 1 FROM trzba p
+              JOIN cislo_dokladu cp ON cp.porad_cis = p.porad_cis
+              JOIN cislo_dokladu cs ON cs.porad_cis = old.porad_cis
+              JOIN udalost u ON u.id = (SELECT max(id) FROM udalost)
+              WHERE p.id = old.puvodni_trzba_id AND p.porad_cis = old.puvodni_porad_cis AND cs.rok > cp.rok
+                AND u.typ = 'ROCNI_MAZANI' AND u.detail = 'rok=' || cp.rok),
+  0)
 BEGIN SELECT RAISE(ABORT, 'data trzby jsou nemenna'); END;
 
 -- D5: UPDATE OF jde obejít přes SET rowid =
@@ -113,6 +159,26 @@ WHEN new.stav_eet IS 'POTVRZENA' AND (old.stav_eet IS NOT 'CEKA' OR NOT EXISTS (
      AND ((i.prostredi = 'PLAYGROUND' AND p.test IS 1 AND lower(substr(p.pok, -3)) = '-ff')
        OR (i.prostredi = 'PRODUKCE' AND p.test IS 0 AND lower(substr(p.pok, -3)) != '-ff'))))
 BEGIN SELECT RAISE(ABORT, 'potvrzeni bez prijateho pokusu'); END;
+
+-- docs/28 kap. 3.2 (invariant U5, op 10): CEKA → ODMITNUTA jen s posledním ukončeným pokusem tržby ODMITNUTO
+-- a kódem jiným než 4 (kód 4 = tržba čeká, R17; FAULT_CLIENT má kod_chyby NULL a projde). Jen z CEKA.
+CREATE TRIGGER trzba_odmitnuti BEFORE UPDATE OF stav_eet ON trzba
+WHEN new.stav_eet IS 'ODMITNUTA' AND (old.stav_eet IS NOT 'CEKA' OR NOT EXISTS (
+  SELECT 1 FROM pokus_odeslani p
+  WHERE p.id = (SELECT max(id) FROM pokus_odeslani WHERE trzba_id = new.id AND stav != 'PROBIHA')
+    AND p.stav = 'ODMITNUTO' AND p.kod_chyby IS NOT 4))
+BEGIN SELECT RAISE(ABORT, 'odmitnuti bez odmitnuteho pokusu'); END;
+
+-- docs/28 kap. 3.2 (op 11, bz 10): ODMITNUTA → jinam (CEKA; POTVRZENA odmítne trzba_potvrzeni) jen s auditem jako
+-- oprávněním (vzor pokladna_z_audit): posledním záznamem udalost je ZASAH_ODMITNUTA s detailem 'trzba=<id>',
+-- nebo 'vse;do=<maxId>' (hromadné zařazení, fáze 4) s id tržby ≤ maxId.
+CREATE TRIGGER trzba_znovu_audit BEFORE UPDATE OF stav_eet ON trzba
+WHEN old.stav_eet IS 'ODMITNUTA' AND new.stav_eet IS NOT 'ODMITNUTA' AND NOT EXISTS (
+  SELECT 1 FROM udalost u WHERE u.id = (SELECT max(id) FROM udalost) AND u.typ = 'ZASAH_ODMITNUTA'
+    AND (u.detail = 'trzba=' || new.id
+         OR (length(u.detail) BETWEEN 8 AND 25 AND substr(u.detail, 1, 7) = 'vse;do='
+             AND substr(u.detail, 8) NOT GLOB '*[^0-9]*' AND new.id <= CAST(substr(u.detail, 8) AS INTEGER))))
+BEGIN SELECT RAISE(ABORT, 'znovuzarazeni bez auditu'); END;
 
 -- D1: bez výjimky (roční mazání přidá fáze 4)
 CREATE TRIGGER trzba_nemazat BEFORE DELETE ON trzba
