@@ -98,6 +98,10 @@ internal sealed interface SurovaOdpoved {
  * Brána ostrého provozu: [EetEnvironment.PRODUKCE] vyhodí [IllegalStateException] před jakýmkoli spojením,
  * dokud [OVERENI_PODPISU_ODPOVEDI] je false (3b a `core` ji musí odmítnout už dřív).
  * Výjimky sítě propouští, `CancellationException` beze změny; mezní dobu hlídá volající (`withTimeoutOrNull`).
+ *
+ * Vstupy [posliSoapNa] jsou v produkci jen konstanty (URL z [EetEnvironment.endpoint], [MAX_TELO_BAJTU],
+ * [EetXml.SOAP_ACTION]). Jejich `require`, `Url` a hlavičky běží až uvnitř výměny, takže selhání by v 3b
+ * skončilo jako `SIT` (F10, docs/28 kap. 4.3) – proto je hlídá test konstant (`TransportTest`).
  */
 internal suspend fun HttpClient.posliSoap(
     prostredi: EetEnvironment,
@@ -110,7 +114,10 @@ internal suspend fun HttpClient.posliSoap(
     return posliSoapNa(Url(prostredi.endpoint), telo, maxBajtu) // https a host plynou z enumu
 }
 
-/** Jen pro [posliSoap] a testy (lokální server přes http). */
+/**
+ * Jen pro [posliSoap] a testy (lokální server přes http). V produkci jen konstantní vstupy (viz [posliSoap]):
+ * `require` i chyba `Url`/hlavičky by v odesílači skončily jako `SIT`, ne jako chyba programu.
+ */
 internal suspend fun HttpClient.posliSoapNa(url: Url, telo: ByteArray, maxBajtu: Int): SurovaOdpoved {
     require(maxBajtu in 1 until Int.MAX_VALUE) { "maxBajtu mimo rozsah" }
     return try {
