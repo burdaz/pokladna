@@ -34,7 +34,8 @@ class LokalniServer(
             while (!server.isClosed) {
                 val s = try {
                     server.accept()
-                } catch (_: Exception) {
+                } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") _: Exception) {
+                    // server zavřen → konec smyčky
                     break
                 }
                 spojeni.incrementAndGet()
@@ -56,7 +57,7 @@ class LokalniServer(
                     vystup.flush()
                 }
             }
-        } catch (_: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") _: Exception) {
             // klient zavřel spojení
         }
     }

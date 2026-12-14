@@ -176,7 +176,8 @@ internal fun dekodujUtf8(bajty: ByteArray): String? {
     val zacatek = if (bajty.size >= BOM.size && (0 until BOM.size).all { bajty[it] == BOM[it] }) BOM.size else 0
     return try {
         bajty.decodeToString(zacatek, bajty.size, throwOnInvalidSequence = true)
-    } catch (_: CharacterCodingException) {
+    } catch (@Suppress("SwallowedException") _: CharacterCodingException) {
+        // neplatné UTF-8 = null (viz KDoc)
         null
     }
 }

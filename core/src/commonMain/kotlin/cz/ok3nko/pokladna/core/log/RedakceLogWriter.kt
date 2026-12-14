@@ -20,12 +20,11 @@ import kotlin.coroutines.cancellation.CancellationException
 class RedakceLogWriter(private val cil: LogWriter) : LogWriter() {
     override fun isLoggable(tag: String, severity: Severity): Boolean = cil.isLoggable(tag, severity)
 
-    // Obecný catch je záměrný: chyba redakce nesmí shodit volajícího (zapíše se jen název třídy chyby).
-    @Suppress("TooGenericExceptionCaught")
     override fun log(severity: Severity, message: String, tag: String, throwable: Throwable?) {
         val (uroven, text) = try {
             sestav(severity, message, throwable)
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // záměrně obecně: chyba redakce nesmí shodit volajícího (zapíše se jen název třídy chyby)
             severity to "(redakce zprávy selhala: ${e::class.simpleName})"
         }
         cil.log(uroven, text, Redakce.escapuj(tag), null)

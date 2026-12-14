@@ -165,7 +165,8 @@ class EetOdesilacTest {
         val (o, z) = virtualni {
             try {
                 awaitCancellation()
-            } catch (_: CancellationException) {
+            } catch (@Suppress("SwallowedException") _: CancellationException) {
+                // test: zrušení se záměrně mění na IOException
                 throw IOException("Canceled")
             }
         }
