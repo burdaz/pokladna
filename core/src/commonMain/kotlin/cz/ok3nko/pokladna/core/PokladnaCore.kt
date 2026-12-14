@@ -405,7 +405,11 @@ class PokladnaCore internal constructor(
     private fun upozorneniZarizeni(): List<UpozorneniPriOtevreni> = buildList {
         val k = krok7
         if (prostredi != EetEnvironment.PRODUKCE) return@buildList // PG nic neblokuje ani nehlásí (kap. 9, op 8)
-        k.trezorNedostupny?.let { add(UpozorneniPriOtevreni.TrezorNedostupny(it, k.dlouhodobe, k.k5BlokujeCteni)) }
+        // blokuje i K5 stavu řady v běhu (oponent N3), jinak by upozornění krok 7 přepsalo blokaci na „neblokuje“
+        val k5Behu = stavRady.k5Cteni != null
+        k.trezorNedostupny?.let {
+            add(UpozorneniPriOtevreni.TrezorNedostupny(it, k.dlouhodobe || k5Behu, k.k5BlokujeCteni || k5Behu))
+        }
         // stav řady v běhu (docs/25 kap. 3.4): K5 čtení blokuje, trvale selhávající zápis jen upozorní
         if (k.trezorNedostupny == null) {
             val kod = stavRady.k5Cteni ?: stavRady.zapisDlouhodobe

@@ -54,7 +54,7 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
         return when (val v = KontrolaHodin.vyhodnot(ted, vstupyHodin())) {
             is VerdiktHodin.Neverohodne -> {
                 AuditProdeje.neverohodnyCas(this, v, ted)
-                val token = if (v.potvrditLze) TokenPotvrzeni(ted, v.duvod) else null
+                val token = if (v.potvrditLze) TokenPotvrzeni(ted, v.duvod, core.prostredi) else null
                 Predprodej.Odmitnuto(ProdejVysledek.NeverohodnyCas(v.duvod, token))
             }
 
@@ -129,8 +129,11 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
         val ted = core.ted()
         // v == null: čas je teď věrohodný, není co potvrzovat
         val v = KontrolaHodin.vyhodnot(ted, vstupyHodin()) as? VerdiktHodin.Neverohodne ?: return null
-        if (v.duvod != token.duvod || !v.potvrditLze || abs(ted - token.ted) > OKNO_TOKENU_S) {
-            return ProdejVysledek.NeverohodnyCas(v.duvod, if (v.potvrditLze) TokenPotvrzeni(ted, v.duvod) else null)
+        val platny = token.prostredi == core.prostredi && v.duvod == token.duvod && v.potvrditLze &&
+            abs(ted - token.ted) <= OKNO_TOKENU_S
+        if (!platny) {
+            val novy = if (v.potvrditLze) TokenPotvrzeni(ted, v.duvod, core.prostredi) else null
+            return ProdejVysledek.NeverohodnyCas(v.duvod, novy)
         }
         val s = ciselnaRadaQueries.snimekId().executeAsOne()
         AuditProdeje.potvrzeniCasu(this, v.duvod, ted, s.idT, s.idC)

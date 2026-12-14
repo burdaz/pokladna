@@ -4,6 +4,7 @@ package cz.ok3nko.pokladna.core.rada
 
 import co.touchlab.kermit.Logger
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.eet.format.PragueTime
 import cz.ok3nko.pokladna.core.db.ZapisDb
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.platform.BezpecnyTrezor
@@ -16,6 +17,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -26,6 +30,7 @@ import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.update
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -108,47 +113,62 @@ internal class StavRadyTrezor(
             maximum(k.first, k.second)?.let { StavRady(k.first, k.second, it) }
         }
 
-    @Suppress("ReturnCount") // jen PRODUKCE, single-flight, úspěch
+    /** Limit čtení trezoru (oponent N1): zaseklý Keychain/KeyStore nesmí zablokovat prodej ani Zrušit. */
+    internal var limitCteni: Duration = LIMIT_CTENI
+
+    @Suppress("ReturnCount") // jen PRODUKCE, single-flight
     suspend fun nactiJednou() {
         if (prostredi != EetEnvironment.PRODUKCE || nacteno) return
         cteni.withLock {
             if (nacteno) return
             val blokovalo = k5Cteni != null
-            val kod = withContext(Dispatchers.IO) { cti() }
-            if (kod != null) {
-                nedostupne(kod)
-            } else if (blokovalo) {
-                // zotavení: cti() vynulovalo k5Cteni → blokující upozornění musí zmizet hned (ne až po restartu)
-                withContext(zapis.dispatcher) { poZmene() }
+            // čtení běží ve scope core: po vypršení limitu se na blokující volání nečeká (výsledek se zahodí)
+            val cteniTrezoru = scope.async(Dispatchers.IO) { cti() }
+            val vysledek = try {
+                // limit v reálném čase na IO (ne na dispečeru volajícího – testovací plánovač by čas přeskočil)
+                withContext(Dispatchers.IO) { withTimeoutOrNull(limitCteni) { cteniTrezoru.await() } }
+            } catch (@Suppress("SwallowedException") e: CancellationException) {
+                currentCoroutineContext().ensureActive() // zrušen volající → dál; zrušen jen scope core (zavírání) → limit
+                null
+            }
+            when (val n = vysledek ?: Nacteni.Chyba(KOD_CASOVY_LIMIT)) {
+                is Nacteni.Chyba -> nedostupne(n.kod)
+                is Nacteni.Ok -> {
+                    nactene = n.stavy.groupBy { it.rok to it.z }.mapValues { (_, l) -> l.maxOf { it.posledni } }
+                    casFs = n.casFs
+                    podpora = n.podpora
+                    k5Cteni = null
+                    nacteno = true
+                    // zotavení: blokující upozornění K5 musí zmizet hned (ne až po restartu)
+                    if (blokovalo) withContext(zapis.dispatcher) { poZmene() }
+                }
             }
         }
     }
 
-    /** Přečte podporu, stavy a čas FS; `null` = úspěch, jinak kód nedostupnosti. */
+    /** Výsledek čtení trezoru; stav se mění až v [nactiJednou] (pozdní výsledek po limitu se zahodí). */
+    private sealed interface Nacteni {
+        class Ok(val podpora: Boolean, val stavy: List<StavRady>, val casFs: Long?) : Nacteni
+
+        class Chyba(val kod: Int) : Nacteni
+    }
+
+    /** Přečte podporu, stavy a čas FS (blokující, IO). */
     @Suppress("ReturnCount") // každé čtení trezoru může skončit nedostupností
-    private fun cti(): Int? {
-        val p = trezor.podporujeStavRady ?: return KOD_VYJIMKA_TREZORU
-        if (!p) {
-            podpora = false
-            nacteno = true
-            return null
-        }
+    private fun cti(): Nacteni {
+        val p = trezor.podporujeStavRady ?: return Nacteni.Chyba(KOD_VYJIMKA_TREZORU)
+        if (!p) return Nacteni.Ok(podpora = false, stavy = emptyList(), casFs = null)
         val s = when (val r = trezor.stavyRady(prostredi)) {
             is Trezor.Nalezeno -> r.hodnota
             Trezor.Chybi -> emptyList()
-            is Trezor.Nedostupny -> return r.kod
+            is Trezor.Nedostupny -> return Nacteni.Chyba(r.kod)
         }
         val c = when (val r = trezor.casFs(prostredi)) {
             is Trezor.Nalezeno -> r.hodnota
             Trezor.Chybi -> null
-            is Trezor.Nedostupny -> return r.kod
+            is Trezor.Nedostupny -> return Nacteni.Chyba(r.kod)
         }
-        nactene = s.groupBy { it.rok to it.z }.mapValues { (_, l) -> l.maxOf { it.posledni } }
-        casFs = c
-        podpora = true
-        k5Cteni = null
-        nacteno = true
-        return null
+        return Nacteni.Ok(podpora = true, stavy = s, casFs = c)
     }
 
     /** Neúspěšné načtení: audit 1×/24 h a K5 (bezpecak S3, N-2.3). DB zavřená → jen log. */
@@ -192,6 +212,10 @@ internal class StavRadyTrezor(
      */
     fun poCommitu(s: StavRady) {
         require(prostredi == EetEnvironment.PRODUKCE) { "Stav řady jen v PRODUKCI" }
+        // bezpecak 3: rok přidělení (≤ rok(teď) – přidělení těsně před půlnocí 31. 12. zapisuje starý rok)
+        require(s.rok in KontrolaHodin.ROK_MIN..KontrolaHodin.ROK_MAX && s.rok <= PragueTime.rok(ted())) {
+            "Rok stavu řady"
+        }
         val k = s.rok to s.z
         vBehu = vBehu + (k to maxOf(s.posledni, vBehu[k] ?: 0))
         cekajici.update { m -> m + (k to maxOf(s.posledni, m[k] ?: 0)) }
@@ -223,5 +247,11 @@ internal class StavRadyTrezor(
 
     companion object {
         val LIMIT_DOKONCENI = 2.seconds
+
+        /** Oponent N1: limit čtení trezoru před prodejem; vypršení = nedostupný trezor (audit, K5). */
+        val LIMIT_CTENI = 3.seconds
+
+        /** Kód `TREZOR_NEDOSTUPNY` pro vypršení [LIMIT_CTENI] (odlišný od výjimky trezoru). */
+        const val KOD_CASOVY_LIMIT: Int = Int.MIN_VALUE + 1
     }
 }

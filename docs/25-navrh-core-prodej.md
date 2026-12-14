@@ -207,6 +207,7 @@ Chování a schéma podle v3; jde o upřesnění a nutné technické úpravy. Vo
 - `ZarizeniTrezor.casFs`/`ulozCasFs` jsou abstraktní (bez výchozí implementace); testovací dvojníci doplněni. Obal `BezpecnyTrezor` má `ulozStavRady`, `casFs`, `ulozCasFs`.
 - `casFs` nečitelný (`Nedostupny`) = celé načtení stavu neúspěšné (audit `op=STAVY;kod`), stejně jako nečitelné stavy.
 - `OperaceTrezoru.ZAPIS_RADY` (audit `op=ZAPIS_RADY;kod`). Trvalé upozornění po K5 zápisu zmizí po dalším úspěšném zápisu.
+- Review kódu 5a: čtení trezoru před prodejem má limit 3 s (`StavRadyTrezor.LIMIT_CTENI`, oponent N1); vypršení = nedostupný trezor s kódem `KOD_CASOVY_LIMIT` (audit `op=STAVY`, K5), pozdní výsledek se zahodí. Po zotavení (čtení zase projde) blokující upozornění K5 hned zmizí. Upozornění `TrezorNedostupny` z kroku 7 nese blokaci i z K5 stavu řady v běhu (oponent N3). `poCommitu` přijme jen rok 2026–2099 a ≤ rok(teď) (bezpecak 3). `TokenPotvrzeni` nese prostředí; token z jiného prostředí `potvrdCasTelefonu` nepřijme (bezpecak 5).
 - Pořadí vyklízení při stropu 27: v rámci téhož roku odpadne dříve založená položka. Krok (3) „rok − 1“ při 9 Z na rok prakticky nenastane (strop zaplní jen roky mimo rok položky a rok − 1).
 
 **Počítadlo `BranaDb`**

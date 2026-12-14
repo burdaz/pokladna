@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.core.prodej
 
+import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.model.DuvodPropadnuti
 import cz.ok3nko.pokladna.core.model.Halere
@@ -52,8 +53,15 @@ data class PropadleCislo(
     val celkem: Halere?,
 )
 
-/** Token potvrzení času (P2 A, P1 A): vzniká jen v `core`, nese čas a důvod verdiktu. Ne data class. */
-class TokenPotvrzeni internal constructor(internal val ted: Long, internal val duvod: DuvodNeverohodnehoCasu) {
+/**
+ * Token potvrzení času (P2 A, P1 A): vzniká jen v `core`, nese čas, důvod verdiktu a prostředí (bezpecak 5:
+ * token z playgroundu neplatí v PRODUKCI). Ne data class.
+ */
+class TokenPotvrzeni internal constructor(
+    internal val ted: Long,
+    internal val duvod: DuvodNeverohodnehoCasu,
+    internal val prostredi: EetEnvironment,
+) {
     override fun toString() = "TokenPotvrzeni($duvod)"
 }
 

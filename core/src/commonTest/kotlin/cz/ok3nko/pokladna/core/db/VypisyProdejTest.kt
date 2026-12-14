@@ -68,6 +68,7 @@ class VypisyProdejTest {
             cz.ok3nko.pokladna.core.prodej.TokenPotvrzeni(
                 1_800_000_000,
                 cz.ok3nko.pokladna.core.prodej.DuvodNeverohodnehoCasu.OVERIT_DATUM,
+                EetEnvironment.PRODUKCE,
             ),
         )
         assertFalse(n.toString().contains("1800000000"), n.toString())

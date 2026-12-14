@@ -380,7 +380,7 @@ class ProdejDoplnekTest {
         assertEquals(j, p.zaplacenoQr("2700000001", h(4_500), h(0)))
         assertEquals(j, p.zrusQr("2700000001"))
         assertEquals(j, p.storno(TrzbaId(1), h(1), ZpusobVraceni.HOTOVE))
-        assertEquals(j, p.potvrdCasTelefonu(TokenPotvrzeni(o.hodiny.cas, DuvodNeverohodnehoCasu.OVERIT_DATUM)))
+        assertEquals(j, p.potvrdCasTelefonu(TokenPotvrzeni(o.hodiny.cas, DuvodNeverohodnehoCasu.OVERIT_DATUM, EetEnvironment.PLAYGROUND)))
         val tabulky = listOf("ciselna_rada", "cislo_dokladu", "rezervace_qr", "rezervace_polozka", "trzba", "polozka")
         for (tab in tabulky) assertEquals(0L, c.driver.dotazLong("SELECT count(*) FROM $tab"), tab)
         assertEquals(pred, c.driver.radky("SELECT count(*) FROM udalost", 1))
