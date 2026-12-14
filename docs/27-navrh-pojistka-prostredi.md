@@ -216,7 +216,7 @@ Pořadí vyhodnocení: `chybaCteni` → typ null → ID null → ID mimo {produk
 | 5 | – | `true`/`false` | jiné (`""`, `….debug.test`, `….shared.test`, velká písmena, mezery, homoglyf, `\u0000`, fork) | Zablokovano P4 |
 | 6 | – | `true`/`false` | `null` | Zablokovano P3 |
 | 7 | – | `null` | cokoli | Zablokovano P2 |
-| 8 | neprázdná | cokoli | cokoli | Zablokovano P1 |
+| 8 | `!= null` (i prázdná `""`) | cokoli | cokoli | Zablokovano P1 |
 
 Invariant: `Povoleno` ⇔ ř. 1 nebo 2.
 
@@ -279,6 +279,13 @@ Literály `EetEnvironment.PRODUKCE`/`PLAYGROUND` v porovnáních (UI, B-2, pruh 
   - debug: `name='cz.ok3nko.pokladna.debug'` a `application-debuggable`;
   - stejnou kontrolu spustit na podepsaném artefaktu před nahráním (`21` checklist; u AAB `bundletool dump manifest`, ověří koder).
 - **iOS:** release testovací binárka pro simulátor (`binaries.test(…, RELEASE)` + spouštěcí úloha) s testem `Platform.isDebugBinary == false`. Koder ověří režii. Pokud není malá, zůstane **otevřenou položkou** a nahradí ji ruční ověření TestFlight buildu (kap. 4.5). Omezení: test ověří volby testovací binárky, ne `freeCompilerArgs` frameworku. Ty hlídá pravidlo 6.
+- CI čte cesty APK z `output-metadata.json` (`--release-metadata`/`--debug-metadata`), ne z napevno zadaného názvu; prázdný nebo neplatný seznam výstupů = exit 2.
+
+**OTEVŘENÉ POLOŽKY** (stav po implementaci):
+
+- **(a) iOS release testovací binárka v CI není zařazena.** Lokálně ověřeno: release testovací binárka hlásí `isDebugBinary=false`, s `-g` `true`. Režie ~95–107 s na běh; do CI zatím nepřidána, náhradou je ruční ověření TestFlight buildu (kap. 4.5) a pravidlo 6.
+- **(b) AAB (`bundletool dump manifest`) skript nepodporuje.** `check-apk-prostredi.sh` umí jen APK; kontrola AAB před nahráním do obchodu zůstává otevřená.
+- **(c) Volání `check-apk-prostredi.sh` nad podepsaným APK v `tools/release/build-release.sh` doplní autor** (agent skript nesmí číst ani měnit).
 
 ### 4.5 Ručně (checklist do `11`, před vydáním do `21`)
 
