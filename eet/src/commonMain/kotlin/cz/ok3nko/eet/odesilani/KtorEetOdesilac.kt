@@ -79,6 +79,8 @@ internal class KtorEetOdesilac(
         EetPriprava.priprav(prostredi, signer, hlavicka, dataElement, cas, realnyCas)
 
     override suspend fun odesli(zprava: PripravenaZprava, timeoutMs: Long): OdeslaniVysledek {
+        // Kontroly PŘED I/O (F10, docs/28 kap. 4.3): jen ony smí vyhodit IAE/ISE; nic neodešlo. Vše za nimi
+        // (výměna) končí výsledkem, nikdy IAE/ISE – volající by jinak nepoznal, zda zpráva odešla (R24).
         require(zprava.prostredi == prostredi) { "Zpráva pro ${zprava.prostredi}, odesílač pro $prostredi" } // B8
         require(timeoutMs in MIN_TIMEOUT_MS..MAX_TIMEOUT_MS) { "Mezní doba $timeoutMs ms mimo 2–20 s (§ 19 ZoET)" }
         // B10, K8: neukládat; monotónní i reálné hodiny (S1, v2.3)
@@ -97,10 +99,9 @@ internal class KtorEetOdesilac(
                 // MUSÍ být první: CancellationException je podtřída IllegalStateException (oponent k2-1)
                 currentCoroutineContext().ensureActive() // náš timeout i vnější zrušení propadnou
                 Vymena.Vyjimka(e) // zbloudilá CE při aktivní korutině → SIT (O-7)
-            } catch (e: IllegalArgumentException) {
-                throw e // chyba programu, ne SIT (B12)
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // vč. IllegalStateException z enginu/okio → SIT (O-9)
+                // Cokoli z výměny → SIT, vč. IllegalStateException z enginu/okio (O-9) a IllegalArgumentException
+                // (F10, docs/28 kap. 4.3: POST mohl začít, další pokus musí mít prvni_zaslani=false). `Error` propadne.
                 currentCoroutineContext().ensureActive() // pojistka (O-5)
                 Vymena.Vyjimka(e)
             }

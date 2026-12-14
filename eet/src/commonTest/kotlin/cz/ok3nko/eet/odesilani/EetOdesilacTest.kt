@@ -3,8 +3,11 @@ package cz.ok3nko.eet.odesilani
 import cz.ok3nko.eet.api.DuvodNedoruceni
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.api.EetResult
+import cz.ok3nko.eet.odesilani.EetOdesilac.Companion.MAX_TIMEOUT_MS
+import cz.ok3nko.eet.odesilani.EetOdesilac.Companion.MIN_TIMEOUT_MS
 import cz.ok3nko.eet.odesilani.Pripravky.CASTKA
 import cz.ok3nko.eet.odesilani.Pripravky.EIC
+import cz.ok3nko.eet.odesilani.Pripravky.NOW
 import cz.ok3nko.eet.odesilani.Pripravky.dataEl
 import cz.ok3nko.eet.odesilani.Pripravky.hlavicka
 import cz.ok3nko.eet.odesilani.Pripravky.zprava
@@ -226,10 +229,54 @@ class EetOdesilacTest {
         assertEquals("IOException<UnknownHostException: pg.trzbyeet.gov.cz", r.popis)
     }
 
+    // 6.2/8 obráceno (F10, docs/28 kap. 4.3): IAE z výměny už nepropadne – POST mohl začít, výsledek je SIT
     @Test
-    fun illegalArgumentZVymenyPropadne() = runTest {
-        val (o, z) = virtualni { throw IllegalArgumentException("chyba programu") }
+    fun illegalArgumentZVymenyJeSit() = runTest {
+        val c = Citac()
+        val (o, z) = virtualni(c) { throw IllegalArgumentException("chyba programu $EIC") }
+        val r = assertIs<EetResult.Nedoruceno>(o.odesli(z, 2_000).result)
+        assertEquals(DuvodNedoruceni.SIT, r.duvod)
+        assertNull(r.httpStatus)
+        assertNull(r.transactionId)
+        assertEquals("IllegalArgumentException", r.popis) // zpráva výjimky se nepřebírá (není na povoleném seznamu)
+        assertTrue(currentCoroutineContext().isActive, "volající scope zůstane aktivní")
+        assertEquals(1, c.volani)
+        // zpráva je spotřebovaná: druhé odesli = IAE z jednorázovosti, výměna se znovu nezavolá
         assertFailsWith<IllegalArgumentException> { o.odesli(z, 2_000) }
+        assertEquals(1, c.volani)
+    }
+
+    /**
+     * F10: IAE/ISE smí z `odesli` jen z kontrol před I/O – výměna se nezavolá a (mimo jednorázovost) zpráva
+     * zůstane nespotřebovaná. Brána B-2 (ISE) je v `BranaB2OdesliJvmTest` (vyžaduje reflexi, jen JVM).
+     */
+    @Test
+    fun kontrolyPredIoPropadnouBezVymeny() = runTest {
+        val cas = TestTimeSource()
+        var realne = NOW
+        val c = Citac()
+        val o = odesilac(cas, c) { telo }
+        val z = zprava(cas = cas, realnyCas = { realne })
+
+        assertFailsWith<IllegalArgumentException>("prostředí") {
+            o.odesli(zprava(prostredi = EetEnvironment.PRODUKCE, cas = cas), 2_000)
+        }
+        assertFailsWith<IllegalArgumentException>("mez dole") { o.odesli(z, MIN_TIMEOUT_MS - 1) }
+        assertFailsWith<IllegalArgumentException>("mez nahoře") { o.odesli(z, MAX_TIMEOUT_MS + 1) }
+        realne = NOW - TOLERANCE_ZPET.inWholeSeconds - 1
+        assertFailsWith<IllegalArgumentException>("reálné hodiny dozadu") { o.odesli(z, 2_000) }
+        realne = NOW + MAX_STARI.inWholeSeconds + 1
+        assertFailsWith<IllegalArgumentException>("stáří podle reálných hodin") { o.odesli(z, 2_000) }
+        val stara = zprava(cas = cas)
+        cas += MAX_STARI + 1.milliseconds
+        assertFailsWith<IllegalArgumentException>("stáří podle monotónních hodin") { o.odesli(stara, 2_000) }
+        assertEquals(0, c.volani, "žádná kontrola před I/O nesmí zavolat výměnu")
+
+        realne = NOW
+        val cerstva = zprava(cas = cas, realnyCas = { realne })
+        assertIs<EetResult.Prijato>(o.odesli(cerstva, 2_000).result)
+        assertFailsWith<IllegalArgumentException>("jednorázovost") { o.odesli(cerstva, 2_000) }
+        assertEquals(1, c.volani)
     }
 
     @Test
