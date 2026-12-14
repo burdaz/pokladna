@@ -271,7 +271,7 @@ Změna rozhodnutí = nová verze tohoto dokumentu a samostatný úkol podle `15`
 | `docs/01` | kap. 6: „do odpovědi FS (`16` kap. 15, dotaz 2)“ → „do rozhodnutí autora (`26` D1)“ |
 | `docs/03` | kap. 6 body 1, 3, 6, 16: odkaz na `26` |
 | `docs/04` | kap. 7 body 9 a 16: „Dotaz na FS“ → `26` D1, D5 |
-| `docs/06` | kap. 5.2 (ř. 113) a 6 (ř. 138): „dotaz na FS“ → `26` D6. Kap. 17 bod 8 (ř. 290) → `26`. |
+| `docs/06` | kap. 5 (ř. 113, číslo zařízení po obnově) a kap. 6 (ř. 138, propadlá čísla): „dotaz na FS“ → `26` D6. Kap. 16 bod 8 (ř. 290) → `26`. |
 | `docs/18` | O5: „nejdřív dotaz na FS č. 5“ → „`26` D3, test volitelný“ |
 | `docs/19` | O3, dotaz 6 → `26` D10 |
 
