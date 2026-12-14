@@ -1,2 +1,13 @@
 # Povolené výjimky kontroly SQL Z11 (DROP TABLE/TRIGGER jen v .sqm; docs/16 kap. 8, návrh PR 2 kap. 9).
 # Řádek: cesta/k/souboru.sqm<TAB>důvod<TAB>odkaz na review. Evidence se nepřestavuje (jen ADD COLUMN).
+#
+# Vyměnitelné triggery (O11 [F2], docs/28 kap. 3.3; schémový PR před zmrazením v1): výčty a konzistence, které se mění,
+# nejsou v CHECK tabulek evidence, ale v triggerech. Po zmrazení v1 je smí .sqm vyměnit (DROP TRIGGER + CREATE TRIGGER
+# téhož názvu, vždy INSERT i UPDATE dvojice, fail-closed NOT IN) – jen s řádkem pro ten .sqm výše a review:
+#   udalost_typ_i, udalost_typ_u (udalost.typ), udalost_overeni_spojeni (O12, detail OVERENI_SPOJENI),
+#   pokus_spoustec_i, pokus_spoustec_u (pokus_odeslani.spoustec),
+#   pokus_vysledek_i, pokus_vysledek_u (pokus_odeslani.duvod + konzistence stav × kod_chyby × duvod),
+#   cislo_propadnuti_i, cislo_propadnuti_u (cislo_dokladu.duvod_propadnuti),
+#   trzba_storno (O10: vazba storna, duvod_bez_vazby, puvodni_porad_cis),
+#   trzba_data_nemenna (N11: výjimka pro auditované roční mazání).
+# Ostatní DROP (tabulky evidence, indexy, jiné triggery) tímto povolené nejsou (docs/16 kap. 8, Q3 A).
