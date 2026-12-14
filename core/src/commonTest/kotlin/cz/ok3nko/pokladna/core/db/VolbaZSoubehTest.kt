@@ -30,9 +30,15 @@ class VolbaZSoubehTest {
         val o = Otevirac(adresar)
         val c = o.prod()
         // odložení „rozběhnuté“ jiným během (pád mezi přesunem .db a -wal)
-        platforma.zapis(cesta(adresar, prod.priznak.nazev), Priznak(StavPriznaku.ODKLADANI, 6, 1, DuvodPoskozeni.KONTROLA, 6).bajty())
+        platforma.zapis(
+            cesta(adresar, prod.priznak.nazev),
+            Priznak(StavPriznaku.ODKLADANI, 6, 1, DuvodPoskozeni.KONTROLA, 6).bajty(),
+        )
         val v = assertIs<VolbaZVysledek.Volba>(c.nactiVolbuZ(c.rozhodnutiZarizeni.value!!))
-        assertTrue(Neuplnost.OdlozenaNecitelna(prod.odlozeny(6, 1).nazev, DuvodNecitelnosti.ODKLADANI_NEDOKONCENO) in v.neuplnost)
+        assertTrue(
+            Neuplnost.OdlozenaNecitelna(prod.odlozeny(6, 1).nazev, DuvodNecitelnosti.ODKLADANI_NEDOKONCENO) in
+                v.neuplnost,
+        )
         assertTrue(Neuplnost.OdlozenaNecitelna(prod.odlozeny(5, 1).nazev, DuvodNecitelnosti.CHYBA_CTENI) in v.neuplnost)
         assertEquals(1, o.neduveryhodnych)
     }
@@ -132,7 +138,8 @@ class VolbaZSoubehTest {
             }
         }
         val c = o.prod()
-        c.zapis.zapis { udalostQueries.zapsat(1, cz.ok3nko.pokladna.core.model.TypUdalosti.MIGRACE, null) } // rámec ve WAL
+        // rámec ve WAL
+        c.zapis.zapis { udalostQueries.zapsat(1, cz.ok3nko.pokladna.core.model.TypUdalosti.MIGRACE, null) }
         val r = c.rozhodnutiZarizeni.value!!
         val cil = prod.odlozeny(7, 1)
         val vysledek = realne {

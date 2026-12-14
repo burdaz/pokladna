@@ -15,7 +15,9 @@ class MainActivity : ComponentActivity() {
         arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
 
     private val permissionRequest =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { /* výsledek ukáže diagnostika */ }
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            /* výsledek ukáže diagnostika */
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()

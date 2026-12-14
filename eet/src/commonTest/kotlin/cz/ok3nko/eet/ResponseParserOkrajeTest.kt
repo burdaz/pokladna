@@ -29,9 +29,8 @@ class ResponseParserOkrajeTest {
         const val TX = "tx-1"
     }
 
-    private fun soap(inner: String) =
-        "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\">" +
-            "<soapenv:Body>$inner</soapenv:Body></soapenv:Envelope>"
+    private fun soap(inner: String) = "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\">" +
+        "<soapenv:Body>$inner</soapenv:Body></soapenv:Envelope>"
 
     private fun odpoved(inner: String) =
         soap("<eet:Odpoved xmlns:eet=\"http://fs.gov.cz/eet/schema/v4\">$inner</eet:Odpoved>")
@@ -41,7 +40,8 @@ class ResponseParserOkrajeTest {
 
     private fun potvrzeni(pok: String = POK, extra: String = "") = "<eet:Potvrzeni pok=\"$pok\"$extra/>"
 
-    private fun chyba(kod: String, text: String = "Text", extra: String = "") = "<eet:Chyba kod=\"$kod\"$extra>$text</eet:Chyba>"
+    private fun chyba(kod: String, text: String = "Text", extra: String = "") =
+        "<eet:Chyba kod=\"$kod\"$extra>$text</eet:Chyba>"
 
     private fun parse(body: String?, status: Int = 200, tx: String? = TX) = EetResponseParser.parse(status, body, tx)
 
@@ -85,11 +85,18 @@ class ResponseParserOkrajeTest {
     @Test
     fun datPrijLetniCasAEntity() {
         // SELČ: 2027-07-01T12:00:00+02:00 = 10:00:00Z
-        assertEquals(1_814_436_000L, assertIs<EetResult.Prijato>(parse(odpoved(hlavicka(datPrij = "2027-07-01T12:00:00+02:00") + potvrzeni()))).datPrij)
+        assertEquals(
+            1_814_436_000L,
+            assertIs<EetResult.Prijato>(
+                parse(odpoved(hlavicka(datPrij = "2027-07-01T12:00:00+02:00") + potvrzeni())),
+            ).datPrij,
+        )
         // znakové odkazy v hodnotě atributu jsou platné XML – po dekódování stejné datum
         assertEquals(
             DAT_PRIJ_EPOCH,
-            assertIs<EetResult.Prijato>(parse(odpoved(hlavicka(datPrij = "2027-03-04T18:25:21&#x2B;01:00") + potvrzeni()))).datPrij,
+            assertIs<EetResult.Prijato>(
+                parse(odpoved(hlavicka(datPrij = "2027-03-04T18:25:21&#x2B;01:00") + potvrzeni())),
+            ).datPrij,
         )
         // NBSP / ideografická mezera nejsou XML whitespace → neplatné
         for (d in listOf("\u00A0$DAT_PRIJ", "$DAT_PRIJ\u00A0", "\u3000$DAT_PRIJ", "$DAT_PRIJ\u200B")) {
@@ -111,7 +118,13 @@ class ResponseParserOkrajeTest {
         assertEquals(
             3,
             assertIs<EetResult.Odmitnuto>(
-                parse(odpoved("<eet:Hlavicka dat_odmit=\"$DAT_PRIJ\" x:dat_odmit=\"$DAT_PRIJ\" xmlns:x=\"urn:x\"/>" + chyba("3"))),
+                parse(
+                    odpoved(
+                        "<eet:Hlavicka dat_odmit=\"$DAT_PRIJ\" x:dat_odmit=\"$DAT_PRIJ\" xmlns:x=\"urn:x\"/>" + chyba(
+                            "3",
+                        ),
+                    ),
+                ),
             ).kod,
         )
     }
@@ -139,7 +152,9 @@ class ResponseParserOkrajeTest {
         // Potvrzeni zanořené v jiném prvku → bez Potvrzeni i Chyby
         neplatna(parse(odpoved(hlavicka() + "<obal>${potvrzeni()}</obal>")), DuvodNeplatnosti.STRUKTURA)
         // pořadí xs:sequence se toleruje
-        assertIs<EetResult.Prijato>(parse(odpoved(potvrzeni() + "<eet:Varovani kod_varov=\"1\">v</eet:Varovani>" + hlavicka())))
+        assertIs<EetResult.Prijato>(
+            parse(odpoved(potvrzeni() + "<eet:Varovani kod_varov=\"1\">v</eet:Varovani>" + hlavicka())),
+        )
     }
 
     @Test
@@ -221,7 +236,10 @@ class ResponseParserOkrajeTest {
         assertEquals((1..10).toList(), ok.varovani.map { it.kod })
         assertTrue(ok.varovaniZkracena)
         // varování nebrání přijetí ani při neplatném textu
-        val p = assertIs<EetResult.Prijato>(parse(odpoved(hlavicka() + potvrzeni() + "<eet:Varovani>\u202E</eet:Varovani>")))
+        val p =
+            assertIs<EetResult.Prijato>(
+                parse(odpoved(hlavicka() + potvrzeni() + "<eet:Varovani>\u202E</eet:Varovani>")),
+            )
         assertEquals(listOf(0), p.varovani.map { it.kod })
         assertEquals("", p.varovani.single().text)
     }
@@ -258,7 +276,11 @@ class ResponseParserOkrajeTest {
         // totéž pro řídicí/bidi znak na okraji, který očištění ořízne
         for (u in listOf("\u202E$UUID", "$UUID\u0085", "\u00A0$UUID", "$UUID\u200B")) {
             val r = assertIs<EetResult.Prijato>(parse(odpoved(hlavicka(uuid = u) + potvrzeni())))
-            assertNotEquals(UUID, r.uuidZpravy, "okraj U+${u.first { it.code < 0x20 || it.code > 0x7E }.code.toString(16)}")
+            assertNotEquals(
+                UUID,
+                r.uuidZpravy,
+                "okraj U+${u.first { it.code < 0x20 || it.code > 0x7E }.code.toString(16)}",
+            )
         }
     }
 
@@ -267,31 +289,56 @@ class ResponseParserOkrajeTest {
     @Test
     fun faultPrimyKodMaPrednostPredDetail() {
         val r = assertIs<EetResult.SoapFault>(
-            fault("<faultcode>soapenv:Server</faultcode><faultstring>x</faultstring><detail><faultcode>soapenv:Client</faultcode></detail>"),
+            fault(
+                "<faultcode>soapenv:Server</faultcode><faultstring>x</faultstring><detail><faultcode>soapenv:Client</faultcode></detail>",
+            ),
         )
         assertEquals(DruhFaultu.SERVER, r.druh)
         assertEquals("soapenv:Server", r.faultcode)
         // Code jen v detail se do sporu 1.1 × 1.2 nepočítá
         assertEquals(
             DruhFaultu.CLIENT,
-            assertIs<EetResult.SoapFault>(fault("<faultcode>Client</faultcode><detail><Code><Value>Receiver</Value></Code></detail>")).druh,
+            assertIs<EetResult.SoapFault>(
+                fault("<faultcode>Client</faultcode><detail><Code><Value>Receiver</Value></Code></detail>"),
+            ).druh,
         )
     }
 
     @Test
     fun faultKodZXmlKonstrukci() {
         // CDATA, komentář a znakový odkaz jsou platné XML – výsledek podle dekódovaného textu
-        assertEquals(DruhFaultu.SERVER, assertIs<EetResult.SoapFault>(fault("<faultcode><![CDATA[soapenv:Server.Busy]]></faultcode>")).druh)
-        assertEquals(DruhFaultu.SERVER, assertIs<EetResult.SoapFault>(fault("<faultcode>soap<!-- c -->env:Server</faultcode>")).druh)
-        assertEquals(DruhFaultu.SERVER, assertIs<EetResult.SoapFault>(fault("<faultcode>soapenv:Server&#x2E;Busy</faultcode>")).druh)
-        assertEquals(DruhFaultu.CLIENT, assertIs<EetResult.SoapFault>(fault("<soapenv:faultcode>soapenv:Client</soapenv:faultcode>")).druh)
+        assertEquals(
+            DruhFaultu.SERVER,
+            assertIs<EetResult.SoapFault>(fault("<faultcode><![CDATA[soapenv:Server.Busy]]></faultcode>")).druh,
+        )
+        assertEquals(
+            DruhFaultu.SERVER,
+            assertIs<EetResult.SoapFault>(fault("<faultcode>soap<!-- c -->env:Server</faultcode>")).druh,
+        )
+        assertEquals(
+            DruhFaultu.SERVER,
+            assertIs<EetResult.SoapFault>(fault("<faultcode>soapenv:Server&#x2E;Busy</faultcode>")).druh,
+        )
+        assertEquals(
+            DruhFaultu.CLIENT,
+            assertIs<EetResult.SoapFault>(fault("<soapenv:faultcode>soapenv:Client</soapenv:faultcode>")).druh,
+        )
     }
 
     @Test
     fun faultDruhOkraje() {
         fun druh(c: String) = assertIs<EetResult.SoapFault>(fault("<faultcode>$c</faultcode>")).druh
         // jen XML whitespace se ořízne; NBSP a jiné mezery → nerozpoznaný
-        for (c in listOf("soapenv:Server\u00A0", "\u00A0Server", "Server\u200B", "soapenv: Server", "\uFF33erver", "Serve", "Servers", "ServerX.Busy")) {
+        for (c in listOf(
+            "soapenv:Server\u00A0",
+            "\u00A0Server",
+            "Server\u200B",
+            "soapenv: Server",
+            "\uFF33erver",
+            "Serve",
+            "Servers",
+            "ServerX.Busy",
+        )) {
             assertEquals(DruhFaultu.NEROZPOZNANY, druh(c), c)
         }
         for (c in listOf("Receiver.Busy", "a:Server.", "x:Receiver")) assertEquals(DruhFaultu.SERVER, druh(c), c)
@@ -300,7 +347,10 @@ class ResponseParserOkrajeTest {
         assertEquals(DruhFaultu.NEROZPOZNANY, druh("soapenv:Server:Client"))
         // druh nezávisí na HTTP statusu
         for (s in listOf(200, 400, 500, 503)) {
-            assertEquals(DruhFaultu.CLIENT, assertIs<EetResult.SoapFault>(fault("<faultcode>Client</faultcode>", s)).druh)
+            assertEquals(
+                DruhFaultu.CLIENT,
+                assertIs<EetResult.SoapFault>(fault("<faultcode>Client</faultcode>", s)).druh,
+            )
             assertEquals(s, assertIs<EetResult.SoapFault>(fault("<faultcode>Server</faultcode>", s)).httpStatus)
         }
     }
@@ -309,7 +359,9 @@ class ResponseParserOkrajeTest {
     fun fault12Okraje() {
         // Subcode s Client nemění hlavní kód Receiver
         val r = assertIs<EetResult.SoapFault>(
-            fault("<Code><Value>env:Receiver</Value><Subcode><Value>x:Client</Value></Subcode></Code><Reason><Text>t</Text></Reason>"),
+            fault(
+                "<Code><Value>env:Receiver</Value><Subcode><Value>x:Client</Value></Subcode></Code><Reason><Text>t</Text></Reason>",
+            ),
         )
         assertEquals(DruhFaultu.SERVER, r.druh)
         assertEquals("env:Receiver", r.faultcode)
@@ -327,7 +379,10 @@ class ResponseParserOkrajeTest {
      */
     @Test
     fun fault12ZdvojenyCodeJeStruktura() {
-        neplatna(fault("<Code><Value>env:Sender</Value></Code><Code><Value>env:Receiver</Value></Code>"), DuvodNeplatnosti.STRUKTURA)
+        neplatna(
+            fault("<Code><Value>env:Sender</Value></Code><Code><Value>env:Receiver</Value></Code>"),
+            DuvodNeplatnosti.STRUKTURA,
+        )
         neplatna(fault("<Code><Value>env:Sender</Value><Value>env:Receiver</Value></Code>"), DuvodNeplatnosti.STRUKTURA)
     }
 
@@ -347,10 +402,14 @@ class ResponseParserOkrajeTest {
     @Test
     fun obalkaOkraje() {
         // kořen Envelope s libovolným prefixem i bez něj
-        assertIs<EetResult.Prijato>(parse("<Envelope><Body><Odpoved>${hlavicka()}${potvrzeni()}</Odpoved></Body></Envelope>"))
+        assertIs<EetResult.Prijato>(
+            parse("<Envelope><Body><Odpoved>${hlavicka()}${potvrzeni()}</Odpoved></Body></Envelope>"),
+        )
         // Body zanořené v Header se nepočítá
         assertIs<EetResult.Prijato>(
-            parse("<e:Envelope xmlns:e=\"urn:e\"><e:Header><e:Body/></e:Header><e:Body><Odpoved>${hlavicka()}${potvrzeni()}</Odpoved></e:Body></e:Envelope>"),
+            parse(
+                "<e:Envelope xmlns:e=\"urn:e\"><e:Header><e:Body/></e:Header><e:Body><Odpoved>${hlavicka()}${potvrzeni()}</Odpoved></e:Body></e:Envelope>",
+            ),
         )
         // kořen jiný než Envelope
         nedoruceno(parse("<Body><Odpoved>${hlavicka()}${potvrzeni()}</Odpoved></Body>"), DuvodNedoruceni.NENI_XML)

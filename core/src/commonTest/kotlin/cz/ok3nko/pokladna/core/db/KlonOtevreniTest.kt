@@ -19,7 +19,12 @@ class KlonOtevreniTest {
     /** Obal čtení jen pro čtení počítá otevření (krok 7 nesmí otevřít žádný odložený soubor, bz S3). */
     private fun Otevirac.pocitejCteni(): () -> Int {
         var n = 0
-        cteni = { puvodni -> { nazev -> n++; puvodni(nazev) } }
+        cteni = { puvodni ->
+            { nazev ->
+                n++
+                puvodni(nazev)
+            }
+        }
         return { n }
     }
 
@@ -233,7 +238,9 @@ class KlonOtevreniTest {
         pripravProdukci(adresar) { it.provoz() }
         val o = Otevirac(adresar)
         o.trezor.znacka = Trezor.Nedostupny(-34018)
-        suspend fun pocet(): Int = o.prod().let { c -> c.udalosti().count { it.startsWith("TREZOR_NEDOSTUPNY") }.also { c.zavri() } }
+        suspend fun pocet(): Int = o.prod().let { c ->
+            c.udalosti().count { it.startsWith("TREZOR_NEDOSTUPNY") }.also { c.zavri() }
+        }
         assertEquals(1, pocet())
         o.hodiny.posun(86_399)
         assertEquals(1, pocet())

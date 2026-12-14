@@ -41,17 +41,35 @@ class RezervaceSchemaTest {
     fun polozkyRezervace() = sDb { t ->
         val r = t.rezervace(polozek = 2)
         val radek = mapOf(
-            "porad_cis" to lit(r), "poradi" to "3", "nazev" to "'X'", "mnozstvi_tisicin" to "1000",
-            "cena_jednotkova" to "1", "cena_celkem" to "1",
+            "porad_cis" to lit(r),
+            "poradi" to "3",
+            "nazev" to "'X'",
+            "mnozstvi_tisicin" to "1000",
+            "cena_jednotkova" to "1",
+            "cena_celkem" to "1",
         )
-        t.odmitneSql("polozky rezervace jsou nemenne", "UPDATE rezervace_polozka SET nazev = nazev", "rezervace_polozka")
-        t.odmitneSql("polozky aktivni rezervace nelze smazat", "DELETE FROM rezervace_polozka WHERE poradi = 1", "rezervace_polozka")
-        t.odmitne("polozky aktivni rezervace nelze smazat", "rezervace_polozka") { t.db.ciselnaRadaQueries.smazatRezervacniPolozky(r) }
+        t.odmitneSql(
+            "polozky rezervace jsou nemenne",
+            "UPDATE rezervace_polozka SET nazev = nazev",
+            "rezervace_polozka",
+        )
+        t.odmitneSql(
+            "polozky aktivni rezervace nelze smazat",
+            "DELETE FROM rezervace_polozka WHERE poradi = 1",
+            "rezervace_polozka",
+        )
+        t.odmitne("polozky aktivni rezervace nelze smazat", "rezervace_polozka") {
+            t.db.ciselnaRadaQueries.smazatRezervacniPolozky(r)
+        }
         t.vloz("rezervace_polozka", radek)
 
         // T2a: nejdřív pouzitRezervaci, pak smazat položky
         t.db.ciselnaRadaQueries.pouzitRezervaci(t.cas, r)
-        t.odmitneSql("polozky jen k rezervovanemu cislu", t.insert("rezervace_polozka", radek + ("poradi" to "4")), "rezervace_polozka")
+        t.odmitneSql(
+            "polozky jen k rezervovanemu cislu",
+            t.insert("rezervace_polozka", radek + ("poradi" to "4")),
+            "rezervace_polozka",
+        )
         t.db.ciselnaRadaQueries.smazatRezervacniPolozky(r)
         assertEquals(0L, t.pocet("rezervace_polozka"))
 
@@ -67,12 +85,24 @@ class RezervaceSchemaTest {
     fun polozkyJenKRezervovanemuCislu() = sDb { t ->
         val radek = { porad: String ->
             mapOf(
-                "porad_cis" to lit(porad), "poradi" to "1", "nazev" to "'X'", "mnozstvi_tisicin" to "1000",
-                "cena_jednotkova" to "1", "cena_celkem" to "1",
+                "porad_cis" to lit(porad),
+                "poradi" to "1",
+                "nazev" to "'X'",
+                "mnozstvi_tisicin" to "1000",
+                "cena_jednotkova" to "1",
+                "cena_celkem" to "1",
             )
         }
-        t.odmitneSql("polozky jen k rezervovanemu cislu", t.insert("rezervace_polozka", radek(t.cislo())), "rezervace_polozka")
-        t.odmitneSql("polozky jen k rezervovanemu cislu", t.insert("rezervace_polozka", radek("2700009999")), "rezervace_polozka")
+        t.odmitneSql(
+            "polozky jen k rezervovanemu cislu",
+            t.insert("rezervace_polozka", radek(t.cislo())),
+            "rezervace_polozka",
+        )
+        t.odmitneSql(
+            "polozky jen k rezervovanemu cislu",
+            t.insert("rezervace_polozka", radek("2700009999")),
+            "rezervace_polozka",
+        )
         // REZERVOVANO bez rezervace_qr: FK
         val r = t.cislo(UcelCisla.QR, StavCisla.REZERVOVANO)
         t.odmitneSql("FOREIGN KEY constraint failed", t.insert("rezervace_polozka", radek(r)), "rezervace_polozka")

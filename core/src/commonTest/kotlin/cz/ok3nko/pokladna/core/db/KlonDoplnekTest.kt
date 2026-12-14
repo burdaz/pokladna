@@ -67,8 +67,14 @@ class KlonDoplnekTest {
         val scenare = listOf(
             Scenar("r2", provoz) { o, _ -> o.trezor.znacka = Trezor.Nedostupny(-34018) },
             Scenar("r2vyjimka", provoz) { o, _ -> o.trezor.hazet = setOf("znackaInstalace") },
-            Scenar("r3", { odlozProdukci(it); null }) { _, _ -> },
-            Scenar("r3nedostupny", { odlozProdukci(it); null }) { o, _ -> o.trezor.znacka = Trezor.Nedostupny(-34018) },
+            Scenar("r3", {
+                odlozProdukci(it)
+                null
+            }) { _, _ -> },
+            Scenar("r3nedostupny", {
+                odlozProdukci(it)
+                null
+            }) { o, _ -> o.trezor.znacka = Trezor.Nedostupny(-34018) },
             Scenar("r4", { null }) { o, _ -> o.trezor.znacka = Trezor.Nalezeno("cizi") },
             Scenar("r5", provoz) { o, _ -> o.trezor.znacka = Trezor.Nalezeno("cizi") },
             Scenar("r6", provoz) { o, inst -> o.trezor.znacka = Trezor.Nalezeno(inst!!) },
@@ -332,7 +338,9 @@ class KlonDoplnekTest {
         for (d in listOf(1_000L, 2_000L, 3_000L)) {
             zapisUdalost(adresar, ted + d, TypUdalosti.TREZOR_NEDOSTUPNY, "op=ZNACKA;kod=-1")
         }
-        repeat(5) { zapisUdalost(adresar, ted - 1_000L * (it + 1), TypUdalosti.TREZOR_NEDOSTUPNY, "op=ALIAS;kod=-34018") }
+        repeat(5) {
+            zapisUdalost(adresar, ted - 1_000L * (it + 1), TypUdalosti.TREZOR_NEDOSTUPNY, "op=ALIAS;kod=-34018")
+        }
         o.trezor.znacka = Trezor.Nedostupny(-34018)
         val k = o.krok7Prod()
         assertFalse(k.dlouhodobe, "jiný detail se nepočítá")
@@ -475,7 +483,11 @@ class KlonDoplnekTest {
         val v = c2.nactiVolbuZ(c2.rozhodnutiZarizeni.value!!)
         assertEquals(1, o2.neduveryhodnych)
         assertIs<cz.ok3nko.pokladna.core.VolbaZVysledek.Volba>(v)
-        assertTrue(v.neuplnost.filterIsInstance<cz.ok3nko.pokladna.core.Neuplnost.OdlozenaNecitelna>().all { it.nazev.startsWith("pokladna-produkce.db.poskozena-") })
+        assertTrue(
+            v.neuplnost.filterIsInstance<cz.ok3nko.pokladna.core.Neuplnost.OdlozenaNecitelna>().all {
+                it.nazev.startsWith("pokladna-produkce.db.poskozena-")
+            },
+        )
     }
 
     /**

@@ -46,25 +46,39 @@ class OtevreniDbTest {
     /** 2: db_info po založení odpovídá ParametryDb i názvu souboru (O3); očekávané hodnoty jako literály. */
     @Test
     fun dbInfoPoZalozeni() {
-        data class Pripad(val prostredi: EetEnvironment, val rezim: RezimDb, val kod: String, val kodRezimu: String, val soubor: String)
+        data class Pripad(
+            val prostredi: EetEnvironment,
+            val rezim: RezimDb,
+            val kod: String,
+            val kodRezimu: String,
+            val soubor: String,
+        )
         val pripady = listOf(
             Pripad(EetEnvironment.PLAYGROUND, RezimDb.PLNY, "PLAYGROUND", "PLNY", "pokladna-playground.db"),
             Pripad(EetEnvironment.PRODUKCE, RezimDb.PLNY, "PRODUKCE", "PLNY", "pokladna-produkce.db"),
-            Pripad(EetEnvironment.PLAYGROUND, RezimDb.JEN_OVERENI, "PLAYGROUND", "JEN_OVERENI", "pokladna-playground.db"),
+            Pripad(
+                EetEnvironment.PLAYGROUND,
+                RezimDb.JEN_OVERENI,
+                "PLAYGROUND",
+                "JEN_OVERENI",
+                "pokladna-playground.db",
+            ),
         )
-        for (c in pripady) vAdresari { adresar ->
-            val p = parametry(c.prostredi, c.rezim)
-            otevriDb(platforma.tovarna(adresar), p).pouzij { d ->
-                assertEquals(1L, d.dotazLong("SELECT count(*) FROM db_info"))
-                val info = d.dbInfo()
-                assertEquals(c.kod, info.prostredi)
-                assertEquals(c.kodRezimu, info.rezim)
-                assertEquals(p.instalace, info.instalace)
-                assertEquals(36, info.instalace.length)
-                assertEquals(VYTVORENO, info.vytvoreno)
-                assertEquals(1L, d.userVersion())
+        for (c in pripady) {
+            vAdresari { adresar ->
+                val p = parametry(c.prostredi, c.rezim)
+                otevriDb(platforma.tovarna(adresar), p).pouzij { d ->
+                    assertEquals(1L, d.dotazLong("SELECT count(*) FROM db_info"))
+                    val info = d.dbInfo()
+                    assertEquals(c.kod, info.prostredi)
+                    assertEquals(c.kodRezimu, info.rezim)
+                    assertEquals(p.instalace, info.instalace)
+                    assertEquals(36, info.instalace.length)
+                    assertEquals(VYTVORENO, info.vytvoreno)
+                    assertEquals(1L, d.userVersion())
+                }
+                assertEquals(setOf(c.soubor), platforma.vypis(adresar).filter { it.endsWith(".db") }.toSet())
             }
-            assertEquals(setOf(c.soubor), platforma.vypis(adresar).filter { it.endsWith(".db") }.toSet())
         }
     }
 
@@ -72,7 +86,11 @@ class OtevreniDbTest {
     @Test
     fun spravaJinehoProstrediSeOdmitne() = vAdresari { adresar ->
         assertFailsWith<IllegalArgumentException> {
-            otevriDb(platforma.tovarna(adresar), SouborDb(EetEnvironment.PRODUKCE), ZalozeniDb(parametry(EetEnvironment.PLAYGROUND)))
+            otevriDb(
+                platforma.tovarna(adresar),
+                SouborDb(EetEnvironment.PRODUKCE),
+                ZalozeniDb(parametry(EetEnvironment.PLAYGROUND)),
+            )
         }
         assertEquals(emptySet(), platforma.vypis(adresar))
     }
@@ -110,7 +128,8 @@ class OtevreniDbTest {
         assertEquals(PokladnaDb.Schema.version, e.verzeKodu)
         assertContentEquals(pred, platforma.cti(db))
 
-        val e2 = ocekavejVyjimku<NovejsiSchemaException> { f.otevri(p.soubor, ZalozeniDb(p)).pouzij { PragmyDb.over(it) } }
+        val e2 =
+            ocekavejVyjimku<NovejsiSchemaException> { f.otevri(p.soubor, ZalozeniDb(p)).pouzij { PragmyDb.over(it) } }
         assertEquals(99L, e2.verzeVDb)
         assertEquals(99L, userVersionZHlavicky(platforma.cti(db)))
     }

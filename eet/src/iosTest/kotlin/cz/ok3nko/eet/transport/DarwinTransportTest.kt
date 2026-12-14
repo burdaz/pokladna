@@ -23,8 +23,8 @@ import platform.Foundation.NSURLSessionAuthChallengeCancelAuthenticationChalleng
 import platform.Foundation.NSURLSessionAuthChallengeDisposition
 import platform.Foundation.NSURLSessionAuthChallengePerformDefaultHandling
 import platform.Foundation.NSURLSessionConfiguration
-import platform.darwin.NSObject
 import platform.Security.tls_protocol_version_TLSv12
+import platform.darwin.NSObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -106,8 +106,12 @@ class DarwinTransportTest {
     @Test
     fun handlerVyzvy() {
         val odesilatel = object : NSObject(), NSURLAuthenticationChallengeSenderProtocol {
-            override fun useCredential(credential: NSURLCredential, forAuthenticationChallenge: NSURLAuthenticationChallenge) = Unit
-            override fun continueWithoutCredentialForAuthenticationChallenge(challenge: NSURLAuthenticationChallenge) = Unit
+            override fun useCredential(
+                credential: NSURLCredential,
+                forAuthenticationChallenge: NSURLAuthenticationChallenge,
+            ) = Unit
+            override fun continueWithoutCredentialForAuthenticationChallenge(challenge: NSURLAuthenticationChallenge) =
+                Unit
             override fun cancelAuthenticationChallenge(challenge: NSURLAuthenticationChallenge) = Unit
         }
         val session = NSURLSession.sharedSession
@@ -141,7 +145,11 @@ class DarwinTransportTest {
                 )
                 val volani = mutableListOf<Pair<NSURLSessionAuthChallengeDisposition, NSURLCredential?>>()
                 eetVyzva(session, task, vyzva) { d, c -> volani += d to c }
-                assertEquals(listOf<Pair<NSURLSessionAuthChallengeDisposition, NSURLCredential?>>(ocekavano to null), volani, "$metoda")
+                assertEquals(
+                    listOf<Pair<NSURLSessionAuthChallengeDisposition, NSURLCredential?>>(ocekavano to null),
+                    volani,
+                    "$metoda",
+                )
             }
         } finally {
             task.cancel()

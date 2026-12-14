@@ -39,7 +39,8 @@ class OdesilacOkHttpTest {
         engine {
             config {
                 eetOkHttp()
-                connectionSpecs(listOf(ConnectionSpec.MODERN_TLS, ConnectionSpec.CLEARTEXT)) // jen test: http na 127.0.0.1
+                // jen test: http na 127.0.0.1
+                connectionSpecs(listOf(ConnectionSpec.MODERN_TLS, ConnectionSpec.CLEARTEXT))
             }
         }
     }

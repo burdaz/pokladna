@@ -33,7 +33,8 @@ class OcisteniTest {
 
     @Test
     fun bidiAFormatovaciZnaky() {
-        val nahradit = listOf(0x061C) + (0x200B..0x200F) + (0x202A..0x202E) + (0x2066..0x2069) + 0x2028 + 0x2029 + 0xFEFF
+        val nahradit =
+            listOf(0x061C) + (0x200B..0x200F) + (0x202A..0x202E) + (0x2066..0x2069) + 0x2028 + 0x2029 + 0xFEFF
         for (k in nahradit) assertEquals("a b", t("a" + k.toChar() + "b"), "U+${k.toString(16)}")
         // sousední znaky mimo rozsahy zůstávají
         for (k in listOf(0x200A, 0x2010, 0x202F, 0x205F, 0x2070, 0x2027, 0xFEFE, 0xFF00)) {
@@ -45,11 +46,11 @@ class OcisteniTest {
     fun surrogaty() {
         val emoji = "😀"
         assertEquals("a${emoji}b", t("a${emoji}b"))
-        assertEquals("a b", t("a\uD800b"))         // osamocený vysoký
-        assertEquals("a b", t("a\uDC00b"))         // osamocený nízký
-        assertEquals("a", t("a\uD800"))            // vysoký na konci
-        assertEquals("a b", t("a\uDE00\uD83Db"))  // obrácené pořadí = dva osamocené
-        assertEquals(emoji, t("\uD800$emoji"))     // osamocený před párem
+        assertEquals("a b", t("a\uD800b")) // osamocený vysoký
+        assertEquals("a b", t("a\uDC00b")) // osamocený nízký
+        assertEquals("a", t("a\uD800")) // vysoký na konci
+        assertEquals("a b", t("a\uDE00\uD83Db")) // obrácené pořadí = dva osamocené
+        assertEquals(emoji, t("\uD800$emoji")) // osamocený před párem
         // výsledek nikdy neobsahuje osamocený surrogát
         val vstup = "\uD800x\uDC00😀\uD83D"
         val vysledek = t(vstup)
@@ -106,17 +107,17 @@ class OcisteniTest {
     fun identifikator() {
         fun a(s: String) = Ocisteni.identifikator(s)
         // nic se nezahazuje ani neslučuje: každý kódový bod mimo 0x20–0x7E → '?'
-        assertEquals("a??c", a("aé😀c"))                // pár surrogátů = jeden kódový bod
+        assertEquals("a??c", a("aé😀c")) // pár surrogátů = jeden kódový bod
         assertEquals("a?b", a("a\u0085b"))
         assertEquals("a?b", a("a\u202Eb"))
         assertEquals("a?b", a("a\u00A0b"))
-        assertEquals("a?b", a("a\uD800b"))               // osamocený surrogát
-        assertEquals("a?b", a("a\u0301b"))               // kombinující znak
-        assertEquals("a?b", a("a\nb"))                   // XML whitespace uvnitř se neořezává
-        assertEquals("a  b", a("a  b"))                  // mezery se neslučují
-        assertEquals("?abc?", a("\u202Eabc\u0001"))      // řídicí a bidi znak na okraji zůstane vidět
-        assertEquals("?abc", a("\u00A0abc"))             // NBSP není XML whitespace
-        assertEquals("abc", a(" \t\r\nabc\n\r\t "))      // ořez jen [ \t\r\n]
+        assertEquals("a?b", a("a\uD800b")) // osamocený surrogát
+        assertEquals("a?b", a("a\u0301b")) // kombinující znak
+        assertEquals("a?b", a("a\nb")) // XML whitespace uvnitř se neořezává
+        assertEquals("a  b", a("a  b")) // mezery se neslučují
+        assertEquals("?abc?", a("\u202Eabc\u0001")) // řídicí a bidi znak na okraji zůstane vidět
+        assertEquals("?abc", a("\u00A0abc")) // NBSP není XML whitespace
+        assertEquals("abc", a(" \t\r\nabc\n\r\t ")) // ořez jen [ \t\r\n]
         assertEquals("!~", a(" !~"))
         assertTrue(a((0..0xFFFF).joinToString("") { it.toChar().toString() }).all { it.code in 0x20..0x7E })
         assertEquals(64, a("x".repeat(100)).length)

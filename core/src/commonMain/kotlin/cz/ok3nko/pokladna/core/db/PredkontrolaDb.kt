@@ -55,7 +55,11 @@ internal object PredkontrolaDb {
         if (velikost < DELKA_HLAVICKY) throw PoskozenaDbException(DuvodPoskozeni.KRATKY_SOUBOR)
         val h = soubory.ctiZacatek(nazev, DELKA_HLAVICKY)
         if (h.size != DELKA_HLAVICKY) { // I/O, ne poškození
-            throw ChybaSouboruException(ChybaSouboruException.KOD_NEUPLNE_CTENI, ChybaSouboruException.CORE, pristup = false)
+            throw ChybaSouboruException(
+                ChybaSouboruException.KOD_NEUPLNE_CTENI,
+                ChybaSouboruException.CORE,
+                pristup = false,
+            )
         }
         if (!jeHlavickaSqlite(h)) throw PoskozenaDbException(DuvodPoskozeni.HLAVICKA)
         overVerzi(userVersionZHlavicky(h), verzeKodu)
@@ -65,11 +69,10 @@ internal object PredkontrolaDb {
     fun jeHlavickaSqlite(h: ByteArray): Boolean = h.size >= MAGIE.size && h.copyOf(MAGIE.size).contentEquals(MAGIE)
 
     /** `user_version` z hlavičky: bajty 60–63, big-endian, se znaménkem. */
-    fun userVersionZHlavicky(h: ByteArray): Long =
-        (
-            ((h[60].toInt() and 0xFF) shl 24) or ((h[61].toInt() and 0xFF) shl 16) or
-                ((h[62].toInt() and 0xFF) shl 8) or (h[63].toInt() and 0xFF)
-            ).toLong()
+    fun userVersionZHlavicky(h: ByteArray): Long = (
+        ((h[60].toInt() and 0xFF) shl 24) or ((h[61].toInt() and 0xFF) shl 16) or
+            ((h[62].toInt() and 0xFF) shl 8) or (h[63].toInt() and 0xFF)
+        ).toLong()
 
     /** Společné pravidlo pro hlavičku i SQLite: záporná → poškozená, vyšší než kód → novější. */
     fun overVerzi(z: Long, verzeKodu: Long) {

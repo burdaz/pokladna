@@ -37,7 +37,13 @@ class MereniCteniOdlozenychTest {
                         { c ->
                             val v = mutableSetOf<cz.ok3nko.pokladna.core.zarizeni.ObjektDdl>()
                             while (c.next().value) {
-                                v += cz.ok3nko.pokladna.core.zarizeni.ObjektDdl.z(c.getString(0), c.getString(1), c.getString(2), c.getString(3))
+                                v +=
+                                    cz.ok3nko.pokladna.core.zarizeni.ObjektDdl.z(
+                                        c.getString(0),
+                                        c.getString(1),
+                                        c.getString(2),
+                                        c.getString(3),
+                                    )
                             }
                             app.cash.sqldelight.db.QueryResult.Value(v)
                         },

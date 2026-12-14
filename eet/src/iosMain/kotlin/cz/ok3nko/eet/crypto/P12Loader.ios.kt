@@ -56,7 +56,8 @@ import platform.posix.memcpy
 actual object P12Loader {
 
     actual fun load(p12: ByteArray, password: String): LoadedCertificate = memScoped {
-        val options = CFDictionaryCreateMutable(null, 1, kCFTypeDictionaryKeyCallBacks.ptr, kCFTypeDictionaryValueCallBacks.ptr)
+        val options =
+            CFDictionaryCreateMutable(null, 1, kCFTypeDictionaryKeyCallBacks.ptr, kCFTypeDictionaryValueCallBacks.ptr)
         val passRef = CFBridgingRetain(password)
         CFDictionaryAddValue(options, kSecImportExportPassphrase, passRef)
 
@@ -67,13 +68,16 @@ actual object P12Loader {
         passRef?.let { CFRelease(it) }
         dataRef?.let { CFRelease(it) }
         options?.let { CFRelease(it) }
-        check(status == errSecSuccess) { "SecPKCS12Import selhal, OSStatus=$status (-25264 = MAC/heslo, -26275 = formát)" }
+        check(status == errSecSuccess) {
+            "SecPKCS12Import selhal, OSStatus=$status (-25264 = MAC/heslo, -26275 = formát)"
+        }
 
         val array = items.value ?: error("SecPKCS12Import nevrátil položky")
         check(CFArrayGetCount(array) > 0) { "PKCS#12 neobsahuje identitu" }
 
         @Suppress("UNCHECKED_CAST")
         val dict = CFArrayGetValueAtIndex(array, 0) as CFDictionaryRef?
+
         @Suppress("UNCHECKED_CAST")
         val identity = CFDictionaryGetValue(dict, kSecImportItemIdentity) as SecIdentityRef?
             ?: error("PKCS#12 neobsahuje identitu (klíč + certifikát)")
@@ -99,10 +103,7 @@ actual object P12Loader {
     }
 }
 
-private class IosKeySigner(
-    private val key: SecKeyRef,
-    override val certificateDer: ByteArray,
-) : EetSigner {
+private class IosKeySigner(private val key: SecKeyRef, override val certificateDer: ByteArray) : EetSigner {
     // Chyby jen jako EetPodpisException (docs/20 kap. 3.3); klasifikace v PodpisChyby.ios.kt.
     override fun sign(data: ByteArray): ByteArray = try {
         podepis(data)
@@ -114,9 +115,11 @@ private class IosKeySigner(
 
     private fun podepis(data: ByteArray): ByteArray = memScoped {
         val errVar = alloc<CFErrorRefVar>()
+
         @Suppress("UNCHECKED_CAST")
         val dataRef = CFBridgingRetain(data.toNSData()) as CFDataRef?
-        val signature = SecKeyCreateSignature(key, kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA256, dataRef, errVar.ptr)
+        val signature =
+            SecKeyCreateSignature(key, kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA256, dataRef, errVar.ptr)
         dataRef?.let { CFRelease(it) }
         if (signature == null) {
             val err = errVar.value?.let { CFBridgingRelease(it) } as? NSError

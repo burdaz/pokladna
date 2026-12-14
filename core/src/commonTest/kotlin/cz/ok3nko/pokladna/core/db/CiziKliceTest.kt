@@ -33,7 +33,11 @@ class CiziKliceTest {
     @Test
     fun rezervaceNaCislo() = sDb { t ->
         t.sql("DROP TRIGGER rezervace_qr_vznik")
-        t.odmitneSql(fk, "INSERT INTO rezervace_qr (porad_cis, castka_qr, celkem) VALUES ('2700009999', 1, 1)", "rezervace_qr")
+        t.odmitneSql(
+            fk,
+            "INSERT INTO rezervace_qr (porad_cis, castka_qr, celkem) VALUES ('2700009999', 1, 1)",
+            "rezervace_qr",
+        )
         val r = t.rezervace()
         t.sql("DROP TRIGGER cislo_nemazat")
         t.odmitneSql(fk, "DELETE FROM cislo_dokladu WHERE porad_cis = '$r'", "cislo_dokladu", "rezervace_qr")
@@ -50,7 +54,8 @@ class CiziKliceTest {
         t.odmitneSql(
             "polozky aktivni rezervace nelze smazat",
             "DELETE FROM rezervace_qr WHERE porad_cis = '$r'",
-            "rezervace_qr", "rezervace_polozka",
+            "rezervace_qr",
+            "rezervace_polozka",
         )
         t.db.ciselnaRadaQueries.propadnout(t.cas, DuvodPropadnuti.ZRUSENO, r)
         t.sql("DELETE FROM rezervace_qr WHERE porad_cis = '$r'")
@@ -107,7 +112,16 @@ class CiziKliceTest {
     @Test
     fun cisloLabelemBezRady() = sDb { t ->
         t.odmitne(fk, "cislo_dokladu") {
-            t.db.ciselnaRadaQueries.vlozitCislo(poradCis(2030, 0, 1), 2030, 0, 1, UcelCisla.QR, StavCisla.REZERVOVANO, t.cas, null)
+            t.db.ciselnaRadaQueries.vlozitCislo(
+                poradCis(2030, 0, 1),
+                2030,
+                0,
+                1,
+                UcelCisla.QR,
+                StavCisla.REZERVOVANO,
+                t.cas,
+                null,
+            )
         }
     }
 }

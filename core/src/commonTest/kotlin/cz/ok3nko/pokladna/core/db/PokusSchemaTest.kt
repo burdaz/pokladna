@@ -16,16 +16,34 @@ class PokusSchemaTest {
     @Test
     fun checkVzniku() = sDb { t ->
         val tr = t.trzba()
-        t.odmitneSql(chk, t.insert("pokus_odeslani", t.pokusRadek(tr) + ("uuid_zpravy" to "'kratke'")), "pokus_odeslani")
+        t.odmitneSql(
+            chk,
+            t.insert("pokus_odeslani", t.pokusRadek(tr) + ("uuid_zpravy" to "'kratke'")),
+            "pokus_odeslani",
+        )
         // S1/R27: pri_blokaci jen u prvního pokusu z prodeje
-        t.odmitneSql(chk, t.insert("pokus_odeslani", t.pokusRadek(tr) + ("pri_blokaci" to "1") + ("spoustec" to "'SIT'")), "pokus_odeslani")
+        t.odmitneSql(
+            chk,
+            t.insert("pokus_odeslani", t.pokusRadek(tr) + ("pri_blokaci" to "1") + ("spoustec" to "'SIT'")),
+            "pokus_odeslani",
+        )
         t.odmitneSql(chk, t.insert("pokus_odeslani", t.pokusRadek(tr) + ("pri_blokaci" to "2")), "pokus_odeslani")
         val p = t.pokus(tr, priBlokaci = true)
         t.prerus(p)
         t.odmitneSql(chk, t.insert("pokus_odeslani", t.pokusRadek(tr) + ("pri_blokaci" to "1")), "pokus_odeslani")
-        t.odmitneSql("UNIQUE constraint failed", t.insert("pokus_odeslani", t.pokusRadek(tr) + ("uuid_zpravy" to lit(t.uuid(p)))), "pokus_odeslani")
+        t.odmitneSql(
+            "UNIQUE constraint failed",
+            t.insert(
+                "pokus_odeslani",
+                t.pokusRadek(tr) + ("uuid_zpravy" to lit(t.uuid(p))),
+            ),
+            "pokus_odeslani",
+        )
         t.pokus(tr, Spoustec.SIT)
-        assertEquals(listOf("1|1", "0|0"), t.d.radky("SELECT prvni_zaslani, pri_blokaci FROM pokus_odeslani ORDER BY id", 2))
+        assertEquals(
+            listOf("1|1", "0|0"),
+            t.d.radky("SELECT prvni_zaslani, pri_blokaci FROM pokus_odeslani ORDER BY id", 2),
+        )
     }
 
     @Test
@@ -45,7 +63,13 @@ class PokusSchemaTest {
         t.odmitneSql(chk, "UPDATE pokus_odeslani SET ukonceno = 1 WHERE id = $p", pr)
         t.odmitneSql(chk, "UPDATE pokus_odeslani SET test = 2 WHERE id = $p", pr)
         t.odmitneSql(chk, "UPDATE pokus_odeslani SET podpis_overen = 2 WHERE id = $p", pr)
-        t.ukonci(p, StavPokusu.NEPLATNA_ODPOVED, DuvodPokusu.POK_NEPLATNY, text = "x".repeat(300), transactionId = "x".repeat(64))
+        t.ukonci(
+            p,
+            StavPokusu.NEPLATNA_ODPOVED,
+            DuvodPokusu.POK_NEPLATNY,
+            text = "x".repeat(300),
+            transactionId = "x".repeat(64),
+        )
         val p2 = t.pokus(tr)
         t.ukonci(p2, StavPokusu.PRIJATO, pok = pok(t.uuid(p2)), datPrij = t.cas)
         assertEquals(listOf("NEPLATNA_ODPOVED", "PRIJATO"), t.d.radky("SELECT stav FROM pokus_odeslani ORDER BY id", 1))
@@ -55,8 +79,16 @@ class PokusSchemaTest {
     @Test
     fun vznikJenProbihaKCekajici() = sDb { t ->
         val tr = t.trzba()
-        for (s in listOf("PRIJATO", "PRERUSENO", "LOKALNI_CHYBA"))
-            t.odmitneSql(vznik, t.insert("pokus_odeslani", t.pokusRadek(tr) + ("stav" to lit(s)) + ("ukonceno" to "1") + ("duvod" to "'PODPIS'")), "pokus_odeslani")
+        for (s in listOf("PRIJATO", "PRERUSENO", "LOKALNI_CHYBA")) {
+            t.odmitneSql(
+                vznik,
+                t.insert(
+                    "pokus_odeslani",
+                    t.pokusRadek(tr) + ("stav" to lit(s)) + ("ukonceno" to "1") + ("duvod" to "'PODPIS'"),
+                ),
+                "pokus_odeslani",
+            )
+        }
         t.odmitneSql(vznik, t.insert("pokus_odeslani", t.pokusRadek(9999)), "pokus_odeslani")
         val odm = t.trzba()
         t.sql("UPDATE trzba SET stav_eet = 'ODMITNUTA' WHERE id = $odm")
@@ -110,8 +142,9 @@ class PokusSchemaTest {
             val duvod = t.vychoziDuvod(s)
             val pok = if (s == StavPokusu.PRIJATO) pok(t.uuid(p)) else null
             t.ukonci(p, s, duvod, pok, if (pok != null) t.cas else null)
-            for (sql in listOf("stav = stav", "text = 'x'", "kod_chyby = 1", "ukonceno = ukonceno"))
+            for (sql in listOf("stav = stav", "text = 'x'", "kod_chyby = 1", "ukonceno = ukonceno")) {
                 t.odmitneSql(msg, "UPDATE pokus_odeslani SET $sql WHERE id = $p", "pokus_odeslani")
+            }
             // labely mění jen PROBIHA
             t.ukonci(p, StavPokusu.DOCASNA_CHYBA)
             t.prerus(p)
@@ -124,10 +157,24 @@ class PokusSchemaTest {
     @Test
     fun hlavickaNemenna() = sDb { t ->
         val p = t.pokus(t.trzba())
-        for (s in listOf("trzba_id", "uuid_zpravy", "prvni_zaslani", "dat_odesl", "spoustec", "pri_blokaci", "certifikat_id"))
-            t.odmitneSql("hlavicka pokusu je nemenna", "UPDATE pokus_odeslani SET $s = $s WHERE id = $p", "pokus_odeslani")
-        for (s in listOf("id", "rowid", "_rowid_", "oid"))
+        for (s in listOf(
+            "trzba_id",
+            "uuid_zpravy",
+            "prvni_zaslani",
+            "dat_odesl",
+            "spoustec",
+            "pri_blokaci",
+            "certifikat_id",
+        )) {
+            t.odmitneSql(
+                "hlavicka pokusu je nemenna",
+                "UPDATE pokus_odeslani SET $s = $s WHERE id = $p",
+                "pokus_odeslani",
+            )
+        }
+        for (s in listOf("id", "rowid", "_rowid_", "oid")) {
             t.odmitneSql("id pokusu je nemenne", "UPDATE pokus_odeslani SET $s = 99 WHERE id = $p", "pokus_odeslani")
+        }
     }
 
     @Test
@@ -149,12 +196,18 @@ class PokusSchemaTest {
         t.varovani(p, 1)
         t.varovani(p, 2)
         t.odmitne("UNIQUE constraint failed", "varovani") { t.varovani(p, 1) }
-        t.odmitneSql("FOREIGN KEY constraint failed", "INSERT INTO varovani (pokus_id, poradi, kod, text) VALUES (9999, 1, 1, 'x')", "varovani")
-        for (sql in listOf("text = text", "kod = 2", "poradi = 3", "pokus_id = pokus_id", "rowid = 99"))
+        t.odmitneSql(
+            "FOREIGN KEY constraint failed",
+            "INSERT INTO varovani (pokus_id, poradi, kod, text) VALUES (9999, 1, 1, 'x')",
+            "varovani",
+        )
+        for (sql in listOf("text = text", "kod = 2", "poradi = 3", "pokus_id = pokus_id", "rowid = 99")) {
             t.odmitneSql("varovani je nemenne", "UPDATE varovani SET $sql", "varovani")
+        }
         t.odmitneSql("varovani nelze smazat", "DELETE FROM varovani WHERE poradi = 1", "varovani")
         t.odmitneSql("varovani nelze smazat", "DELETE FROM varovani", "varovani")
     }
+
     /**
      * D6, R24 (tester): po každém stavu, kterým zpráva mohla opustit zařízení (vše kromě
      * LOKALNI_CHYBA), je další pokus `prvni_zaslani = 0` a hodnota 1 se odmítne.
@@ -170,7 +223,11 @@ class PokusSchemaTest {
             t.ukonci(p, s, duvod, pok, if (pok != null) t.cas else null)
             t.odmitneSql(prvni, t.insert(pr, t.pokusRadek(tr, prvni = true)), pr)
             t.vloz(pr, t.pokusRadek(tr, prvni = false))
-            assertEquals(listOf("1", "0"), t.d.radky("SELECT prvni_zaslani FROM $pr WHERE trzba_id = $tr ORDER BY id", 1), s.kod)
+            assertEquals(
+                listOf("1", "0"),
+                t.d.radky("SELECT prvni_zaslani FROM $pr WHERE trzba_id = $tr ORDER BY id", 1),
+                s.kod,
+            )
         }
     }
 
@@ -217,7 +274,14 @@ class PokusSchemaTest {
         t.odmitneSql(prvni, t.insert(pr, t.pokusRadek(tr, prvni = true)), pr)
         t.odmitneSql("UNIQUE constraint failed", t.insert(pr, t.pokusRadek(tr, prvni = false)), pr)
         val tr2 = t.trzba()
-        for (h in listOf("NULL", "2", "-1", "'1x'")) t.selze(t.insert(pr, t.pokusRadek(tr2) + ("prvni_zaslani" to h)), pr)
+        for (h in listOf(
+            "NULL",
+            "2",
+            "-1",
+            "'1x'",
+        )) {
+            t.selze(t.insert(pr, t.pokusRadek(tr2) + ("prvni_zaslani" to h)), pr)
+        }
         t.odmitneSql(vznik, t.insert(pr, t.pokusRadek(tr2) + ("stav" to "NULL")), pr)
         assertEquals(0L, t.pocet(pr, "trzba_id = $tr2"))
     }
@@ -228,8 +292,16 @@ class PokusSchemaTest {
         val c = t.certifikat()
         val tr = t.trzba()
         val p = t.pokus(tr)
-        t.odmitneSql("hlavicka pokusu je nemenna", "UPDATE pokus_odeslani SET certifikat_id = $c WHERE id = $p", "pokus_odeslani")
-        t.odmitneSql("hlavicka pokusu je nemenna", "UPDATE pokus_odeslani SET certifikat_id = NULL WHERE id = $p", "pokus_odeslani")
+        t.odmitneSql(
+            "hlavicka pokusu je nemenna",
+            "UPDATE pokus_odeslani SET certifikat_id = $c WHERE id = $p",
+            "pokus_odeslani",
+        )
+        t.odmitneSql(
+            "hlavicka pokusu je nemenna",
+            "UPDATE pokus_odeslani SET certifikat_id = NULL WHERE id = $p",
+            "pokus_odeslani",
+        )
     }
 
     private data class P(val stav: StavPokusu, val kod: Long?, val duvod: DuvodPokusu?)
@@ -239,26 +311,45 @@ class PokusSchemaTest {
     fun konzistenceStavuKoduADuvodu() = sDb { t ->
         val pr = "pokus_odeslani"
         val platne = listOf(
-            P(StavPokusu.ODMITNUTO, 2L, null), P(StavPokusu.ODMITNUTO, 4L, null), P(StavPokusu.ODMITNUTO, 6L, null),
-            P(StavPokusu.ODMITNUTO, 99L, null), P(StavPokusu.ODMITNUTO, null, DuvodPokusu.FAULT_CLIENT),
-            P(StavPokusu.DOCASNA_CHYBA, -1L, null), P(StavPokusu.DOCASNA_CHYBA, -999L, null), P(StavPokusu.DOCASNA_CHYBA, 8L, null),
+            P(StavPokusu.ODMITNUTO, 2L, null),
+            P(StavPokusu.ODMITNUTO, 4L, null),
+            P(StavPokusu.ODMITNUTO, 6L, null),
+            P(StavPokusu.ODMITNUTO, 99L, null),
+            P(StavPokusu.ODMITNUTO, null, DuvodPokusu.FAULT_CLIENT),
+            P(StavPokusu.DOCASNA_CHYBA, -1L, null),
+            P(StavPokusu.DOCASNA_CHYBA, -999L, null),
+            P(StavPokusu.DOCASNA_CHYBA, 8L, null),
             P(StavPokusu.DOCASNA_CHYBA, null, DuvodPokusu.FAULT_SERVER),
-            P(StavPokusu.NEDORUCENO, null, DuvodPokusu.TIMEOUT), P(StavPokusu.NEDORUCENO, null, DuvodPokusu.TELO_PRILIS_VELKE),
-            P(StavPokusu.NEPLATNA_ODPOVED, null, DuvodPokusu.STRUKTURA), P(StavPokusu.NEPLATNA_ODPOVED, 3L, DuvodPokusu.UUID_NESOUHLASI),
-            P(StavPokusu.LOKALNI_CHYBA, null, DuvodPokusu.ZASTARALA), P(StavPokusu.LOKALNI_CHYBA, null, DuvodPokusu.SESTAVENI),
+            P(StavPokusu.NEDORUCENO, null, DuvodPokusu.TIMEOUT),
+            P(StavPokusu.NEDORUCENO, null, DuvodPokusu.TELO_PRILIS_VELKE),
+            P(StavPokusu.NEPLATNA_ODPOVED, null, DuvodPokusu.STRUKTURA),
+            P(StavPokusu.NEPLATNA_ODPOVED, 3L, DuvodPokusu.UUID_NESOUHLASI),
+            P(StavPokusu.LOKALNI_CHYBA, null, DuvodPokusu.ZASTARALA),
+            P(StavPokusu.LOKALNI_CHYBA, null, DuvodPokusu.SESTAVENI),
             P(StavPokusu.PRERUSENO, null, null),
         )
         val neplatne = listOf(
-            P(StavPokusu.ODMITNUTO, null, null), P(StavPokusu.ODMITNUTO, 0L, null), P(StavPokusu.ODMITNUTO, 8L, null),
-            P(StavPokusu.ODMITNUTO, -1L, null), P(StavPokusu.ODMITNUTO, 3L, DuvodPokusu.FAULT_CLIENT), P(StavPokusu.ODMITNUTO, null, DuvodPokusu.FAULT_SERVER),
+            P(StavPokusu.ODMITNUTO, null, null),
+            P(StavPokusu.ODMITNUTO, 0L, null),
+            P(StavPokusu.ODMITNUTO, 8L, null),
+            P(StavPokusu.ODMITNUTO, -1L, null),
+            P(StavPokusu.ODMITNUTO, 3L, DuvodPokusu.FAULT_CLIENT),
+            P(StavPokusu.ODMITNUTO, null, DuvodPokusu.FAULT_SERVER),
             P(StavPokusu.ODMITNUTO, 3L, DuvodPokusu.TIMEOUT),
-            P(StavPokusu.DOCASNA_CHYBA, null, null), P(StavPokusu.DOCASNA_CHYBA, 0L, null), P(StavPokusu.DOCASNA_CHYBA, -1000L, null),
-            P(StavPokusu.DOCASNA_CHYBA, 7L, null), P(StavPokusu.DOCASNA_CHYBA, -1L, DuvodPokusu.FAULT_SERVER),
+            P(StavPokusu.DOCASNA_CHYBA, null, null),
+            P(StavPokusu.DOCASNA_CHYBA, 0L, null),
+            P(StavPokusu.DOCASNA_CHYBA, -1000L, null),
+            P(StavPokusu.DOCASNA_CHYBA, 7L, null),
+            P(StavPokusu.DOCASNA_CHYBA, -1L, DuvodPokusu.FAULT_SERVER),
             P(StavPokusu.DOCASNA_CHYBA, null, DuvodPokusu.FAULT_CLIENT),
-            P(StavPokusu.NEDORUCENO, null, null), P(StavPokusu.NEDORUCENO, null, DuvodPokusu.PODPIS), P(StavPokusu.NEDORUCENO, null, DuvodPokusu.FAULT_SERVER),
-            P(StavPokusu.NEPLATNA_ODPOVED, null, null), P(StavPokusu.NEPLATNA_ODPOVED, null, DuvodPokusu.TIMEOUT),
+            P(StavPokusu.NEDORUCENO, null, null),
+            P(StavPokusu.NEDORUCENO, null, DuvodPokusu.PODPIS),
+            P(StavPokusu.NEDORUCENO, null, DuvodPokusu.FAULT_SERVER),
+            P(StavPokusu.NEPLATNA_ODPOVED, null, null),
+            P(StavPokusu.NEPLATNA_ODPOVED, null, DuvodPokusu.TIMEOUT),
             P(StavPokusu.NEPLATNA_ODPOVED, null, DuvodPokusu.ZASTARALA),
-            P(StavPokusu.LOKALNI_CHYBA, null, null), P(StavPokusu.LOKALNI_CHYBA, null, DuvodPokusu.POK_NEPLATNY),
+            P(StavPokusu.LOKALNI_CHYBA, null, null),
+            P(StavPokusu.LOKALNI_CHYBA, null, DuvodPokusu.POK_NEPLATNY),
             P(StavPokusu.LOKALNI_CHYBA, null, DuvodPokusu.SIT),
             P(StavPokusu.PRERUSENO, null, DuvodPokusu.TIMEOUT),
         )

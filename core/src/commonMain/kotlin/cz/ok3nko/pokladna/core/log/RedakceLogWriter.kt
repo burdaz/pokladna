@@ -35,11 +35,14 @@ class RedakceLogWriter(private val cil: LogWriter) : LogWriter() {
         val zprava = Redakce.zprava(message)
         return when {
             throwable == null -> severity to zprava
+
             throwable is CancellationException && throwable !is TimeoutCancellationException -> {
                 val uroven = if (severity > Severity.Info) Severity.Info else severity
                 uroven to "$zprava\n${Redakce.PREDPONA_STACKTRACE}zrušeno: ${throwable::class.simpleName}"
             }
+
             severity >= Severity.Warn -> severity to "$zprava\n${Redakce.stacktrace(throwable.stackTraceToString())}"
+
             else -> severity to "$zprava\n${Redakce.stacktrace(throwable.toString())}"
         }
     }

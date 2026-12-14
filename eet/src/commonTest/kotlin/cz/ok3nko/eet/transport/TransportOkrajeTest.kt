@@ -51,16 +51,21 @@ class TransportOkrajeTest {
         withContext(Dispatchers.Default) { blok() }
     }
 
-    private fun klient(citac: Citac = Citac(), handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData) =
-        HttpClient(
-            MockEngine { request ->
-                citac.volani++
-                handler(request)
-            },
-        ) { eetZaklad() }
+    private fun klient(
+        citac: Citac = Citac(),
+        handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
+    ) = HttpClient(
+        MockEngine { request ->
+            citac.volani++
+            handler(request)
+        },
+    ) { eetZaklad() }
 
-    private fun MockRequestHandleScope.odpoved(telo: ByteArray, status: HttpStatusCode = HttpStatusCode.OK, vararg h: Pair<String, String>) =
-        respond(ByteReadChannel(telo), status, headersOf(*h.map { it.first to listOf(it.second) }.toTypedArray()))
+    private fun MockRequestHandleScope.odpoved(
+        telo: ByteArray,
+        status: HttpStatusCode = HttpStatusCode.OK,
+        vararg h: Pair<String, String>,
+    ) = respond(ByteReadChannel(telo), status, headersOf(*h.map { it.first to listOf(it.second) }.toTypedArray()))
 
     private fun nekonecneTelo(citac: Citac): WriterJob = GlobalScope.writer(Dispatchers.Default) {
         val blok = ByteArray(8192) { 'a'.code.toByte() }
@@ -83,7 +88,9 @@ class TransportOkrajeTest {
             val writer = nekonecneTelo(nekonecne)
             try {
                 val citac = Citac()
-                val v = klient(citac) { respond(writer.channel, HttpStatusCode.fromValue(kod)) }.posliSoapNa(url, zprava, MAX_TELO_BAJTU)
+                val v = klient(citac) {
+                    respond(writer.channel, HttpStatusCode.fromValue(kod))
+                }.posliSoapNa(url, zprava, MAX_TELO_BAJTU)
                 assertIs<SurovaOdpoved.Telo>(v, "$kod")
                 assertEquals(kod, v.status)
                 assertEquals("", v.text, "$kod")
@@ -93,7 +100,9 @@ class TransportOkrajeTest {
             }
         }
         for (kod in listOf(299, 400)) {
-            val v = klient { odpoved("<a/>".encodeToByteArray(), HttpStatusCode.fromValue(kod)) }.posliSoapNa(url, zprava, MAX_TELO_BAJTU)
+            val v = klient {
+                odpoved("<a/>".encodeToByteArray(), HttpStatusCode.fromValue(kod))
+            }.posliSoapNa(url, zprava, MAX_TELO_BAJTU)
             assertEquals(SurovaOdpoved.Telo(kod, null, v.verze, "<a/>"), v, "$kod")
         }
     }
@@ -115,14 +124,19 @@ class TransportOkrajeTest {
             bajty(0xC1, 0xBF), // overlong
         )
         for (v in vadne) {
-            for (telo in listOf("<a>".encodeToByteArray() + v, v + "</a>".encodeToByteArray(), bajty(0xEF, 0xBB, 0xBF) + v)) {
+            for (telo in listOf(
+                "<a>".encodeToByteArray() + v,
+                v + "</a>".encodeToByteArray(),
+                bajty(0xEF, 0xBB, 0xBF) + v,
+            )) {
                 val vysledek = klient { odpoved(telo) }.posliSoapNa(url, zprava, MAX_TELO_BAJTU)
                 assertIs<SurovaOdpoved.NeplatneKodovani>(vysledek, hex(telo))
                 assertNull(dekodujUtf8(telo), hex(telo))
             }
         }
         // Kontrola citlivosti: hraniční platné znaky projdou.
-        val platne = bajty(0xF4, 0x8F, 0xBF, 0xBF) + bajty(0xEE, 0x80, 0x80) + bajty(0xED, 0x9F, 0xBF) + bajty(0xC2, 0x80)
+        val platne =
+            bajty(0xF4, 0x8F, 0xBF, 0xBF) + bajty(0xEE, 0x80, 0x80) + bajty(0xED, 0x9F, 0xBF) + bajty(0xC2, 0x80)
         assertEquals("􏿿퟿\u0080", dekodujUtf8(platne))
         val ok = klient { odpoved(platne) }.posliSoapNa(url, zprava, MAX_TELO_BAJTU)
         assertIs<SurovaOdpoved.Telo>(ok)
@@ -143,7 +157,9 @@ class TransportOkrajeTest {
         // 65 536 B s BOM: BOM se počítá do limitu (čte se max + 1 bajtů syrového těla).
         val sBom = bajty(0xEF, 0xBB, 0xBF) + ByteArray(MAX_TELO_BAJTU - 3) { 'x'.code.toByte() }
         assertIs<SurovaOdpoved.Telo>(klient { odpoved(sBom) }.posliSoapNa(url, zprava, MAX_TELO_BAJTU))
-        assertIs<SurovaOdpoved.PrilisVelke>(klient { odpoved(sBom + bajty('x'.code)) }.posliSoapNa(url, zprava, MAX_TELO_BAJTU))
+        assertIs<SurovaOdpoved.PrilisVelke>(
+            klient { odpoved(sBom + bajty('x'.code)) }.posliSoapNa(url, zprava, MAX_TELO_BAJTU),
+        )
     }
 
     /**
@@ -202,19 +218,30 @@ class TransportOkrajeTest {
         val prazdne = klient { odpoved(ByteArray(0)) }.posliSoapNa(url, zprava, MAX_TELO_BAJTU)
         assertEquals(SurovaOdpoved.Telo(200, null, prazdne.verze, ""), prazdne)
         for (delka in listOf("abc", "-1", "", "99999999999999999999999")) {
-            val v = klient { odpoved("<a/>".encodeToByteArray(), HttpStatusCode.OK, HttpHeaders.ContentLength to delka) }
+            val v = klient {
+                odpoved("<a/>".encodeToByteArray(), HttpStatusCode.OK, HttpHeaders.ContentLength to delka)
+            }
                 .posliSoapNa(url, zprava, MAX_TELO_BAJTU)
             assertIs<SurovaOdpoved.Telo>(v, "Content-Length: $delka")
             assertEquals("<a/>", v.text)
         }
         // Content-Length přesně na limitu se čte (zkratka jen při > limit).
         val hranice = klient {
-            odpoved("<a/>".encodeToByteArray(), HttpStatusCode.OK, HttpHeaders.ContentLength to MAX_TELO_BAJTU.toString())
+            odpoved(
+                "<a/>".encodeToByteArray(),
+                HttpStatusCode.OK,
+                HttpHeaders.ContentLength to MAX_TELO_BAJTU.toString(),
+            )
         }.posliSoapNa(url, zprava, MAX_TELO_BAJTU)
         assertIs<SurovaOdpoved.Telo>(hranice)
         // Kódování jiné než identity (i velkými písmeny IDENTITY = bez komprese) .
         val velka = klient {
-            odpoved("<a/>".encodeToByteArray(), HttpStatusCode.OK, HttpHeaders.ContentLength to "70000", HttpHeaders.ContentEncoding to "IDENTITY")
+            odpoved(
+                "<a/>".encodeToByteArray(),
+                HttpStatusCode.OK,
+                HttpHeaders.ContentLength to "70000",
+                HttpHeaders.ContentEncoding to "IDENTITY",
+            )
         }.posliSoapNa(url, zprava, MAX_TELO_BAJTU)
         assertIs<SurovaOdpoved.PrilisVelke>(velka)
     }
@@ -223,7 +250,9 @@ class TransportOkrajeTest {
     @Test
     fun transactionIdHranice() = test {
         for ((hodnota, ocekavano) in listOf("A".repeat(128) to "A".repeat(128), "B".repeat(129) to "B".repeat(128))) {
-            val v = klient { odpoved("<a/>".encodeToByteArray(), HttpStatusCode.OK, "X-Global-Transaction-Id" to hodnota) }
+            val v = klient {
+                odpoved("<a/>".encodeToByteArray(), HttpStatusCode.OK, "X-Global-Transaction-Id" to hodnota)
+            }
                 .posliSoapNa(url, zprava, MAX_TELO_BAJTU)
             assertEquals(ocekavano, v.transactionId)
         }
@@ -237,7 +266,11 @@ class TransportOkrajeTest {
         assertEquals("prvni", vice.transactionId)
 
         val velke = klient {
-            odpoved(ByteArray(MAX_TELO_BAJTU + 1) { 'x'.code.toByte() }, HttpStatusCode.BadGateway, "x-global-transaction-id" to "id-1")
+            odpoved(
+                ByteArray(MAX_TELO_BAJTU + 1) { 'x'.code.toByte() },
+                HttpStatusCode.BadGateway,
+                "x-global-transaction-id" to "id-1",
+            )
         }.posliSoapNa(url, zprava, MAX_TELO_BAJTU)
         assertIs<SurovaOdpoved.PrilisVelke>(velke)
         assertEquals(502, velke.status)

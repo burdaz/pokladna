@@ -154,8 +154,13 @@ internal class KrokZarizeni(
                     }
                     if (znacka is Trezor.Nedostupny) auditNedostupny(OperaceTrezoru.ZNACKA, znacka.kod, ted)
                     rozhodnuti = RozhodnutiZarizeni(
-                        zaver.duvod, rok, z, emptyList(), znacka is Trezor.Nedostupny,
-                        zaver.duvod == DuvodRozhodnuti.ZNACKA_CHYBI && !jeIos, situace,
+                        zaver.duvod,
+                        rok,
+                        z,
+                        emptyList(),
+                        znacka is Trezor.Nedostupny,
+                        zaver.duvod == DuvodRozhodnuti.ZNACKA_CHYBI && !jeIos,
+                        situace,
                     )
                     stav = StavZnacky.NEZJISTENO
                 }
@@ -165,7 +170,10 @@ internal class KrokZarizeni(
                 audit = zaver.audit
                 stav = when {
                     zapisZnacku(inst, zaver.audit, ted) -> StavZnacky.ZAPSANA
-                    zaver.audit == DuvodObnovy.ALIAS -> StavZnacky.CEKA_NEBLOKUJE // ř. 9: jen opakovat (op N-S1)
+
+                    // ř. 9: jen opakovat (op N-S1)
+                    zaver.audit == DuvodObnovy.ALIAS -> StavZnacky.CEKA_NEBLOKUJE
+
                     else -> StavZnacky.CEKA_BLOKUJE // ř. 7/8: první konfigurace stojí (op S2)
                 }
                 if (zaver.kontrolaRady) rozhodnuti = kontrolaRady(inst, z, rok, ted)
@@ -241,7 +249,9 @@ internal class KrokZarizeni(
         }
         val stavy = when (val s = trezor.stavyRady(prostredi)) {
             is Trezor.Nalezeno -> s.hodnota
+
             Trezor.Chybi -> emptyList()
+
             is Trezor.Nedostupny -> {
                 auditNedostupny(OperaceTrezoru.STAVY, s.kod, ted)
                 return null
@@ -251,7 +261,12 @@ internal class KrokZarizeni(
         val rozdily = DetekceZarizeni.porovnejRadu(stavy, radyDb, z, rok)
         if (rozdily.isEmpty()) return null
         return RozhodnutiZarizeni(
-            DuvodRozhodnuti.RESTART_RADY, rok, z, rozdily, trezorNedostupny = false, puvodniTelefonPovolen = false,
+            DuvodRozhodnuti.RESTART_RADY,
+            rok,
+            z,
+            rozdily,
+            trezorNedostupny = false,
+            puvodniTelefonPovolen = false,
             situace = Situace.spocti(Podklad.RestartRady(inst, z, rozdily)),
         )
     }

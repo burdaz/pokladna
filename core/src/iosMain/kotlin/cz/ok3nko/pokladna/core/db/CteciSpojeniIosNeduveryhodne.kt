@@ -7,8 +7,6 @@ import co.touchlab.sqliter.sqlite3.SQLITE_DBCONFIG_DEFENSIVE
 import co.touchlab.sqliter.sqlite3.SQLITE_DBCONFIG_TRUSTED_SCHEMA
 import co.touchlab.sqliter.sqlite3.SQLITE_LIMIT_LENGTH
 import co.touchlab.sqliter.sqlite3.SQLITE_LIMIT_SQL_LENGTH
-import co.touchlab.sqliter.sqlite3.sqlite3_limit
-import kotlinx.cinterop.IntVar
 import co.touchlab.sqliter.sqlite3.SQLITE_OK
 import co.touchlab.sqliter.sqlite3.SQLITE_OPEN_NOFOLLOW
 import co.touchlab.sqliter.sqlite3.SQLITE_OPEN_READONLY
@@ -16,6 +14,7 @@ import co.touchlab.sqliter.sqlite3.SQLITE_OPEN_URI
 import co.touchlab.sqliter.sqlite3.sqlite3_close_v2
 import co.touchlab.sqliter.sqlite3.sqlite3_db_config
 import co.touchlab.sqliter.sqlite3.sqlite3_extended_errcode
+import co.touchlab.sqliter.sqlite3.sqlite3_limit
 import co.touchlab.sqliter.sqlite3.sqlite3_open_v2
 import co.touchlab.sqliter.sqlite3.sqlite3_progress_handler
 import co.touchlab.sqliter.sqlite3.sqlite3_system_errno
@@ -23,6 +22,7 @@ import kotlinx.cinterop.COpaquePointer
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.CPointerVar
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.IntVar
 import kotlinx.cinterop.StableRef
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.asStableRef

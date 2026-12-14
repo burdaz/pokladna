@@ -16,8 +16,14 @@ class FormatTest {
 
     @Test
     fun sha256TestVectors() {
-        assertEquals("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", hex(Sha256.digest(ByteArray(0))))
-        assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", hex(Sha256.digest("abc".encodeToByteArray())))
+        assertEquals(
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            hex(Sha256.digest(ByteArray(0))),
+        )
+        assertEquals(
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            hex(Sha256.digest("abc".encodeToByteArray())),
+        )
         assertEquals(
             "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
             hex(Sha256.digest("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq".encodeToByteArray())),
@@ -56,7 +62,7 @@ class FormatTest {
     fun prechodyLetnihoCasu2027() {
         // 2027: letní čas od 28. 3. 01:00 UTC do 31. 10. 01:00 UTC
         val start = 1_806_195_600L // 2027-03-28T01:00:00Z
-        val end = 1_824_944_400L   // 2027-10-31T01:00:00Z
+        val end = 1_824_944_400L // 2027-10-31T01:00:00Z
         assertEquals("2027-03-28T01:59:59+01:00", PragueTime.format(start - 1))
         assertEquals("2027-03-28T03:00:00+02:00", PragueTime.format(start))
         assertEquals("2027-10-31T02:59:59+02:00", PragueTime.format(end - 1))
@@ -67,7 +73,12 @@ class FormatTest {
 
     @Test
     fun parseDateTimeZony() {
-        for (s in listOf("2027-03-04T18:25:21+01:00", "2027-03-04T17:25:21Z", "2027-03-04T19:25:21+02:00", "2027-03-04T12:25:21-05:00")) {
+        for (s in listOf(
+            "2027-03-04T18:25:21+01:00",
+            "2027-03-04T17:25:21Z",
+            "2027-03-04T19:25:21+02:00",
+            "2027-03-04T12:25:21-05:00",
+        )) {
             assertEquals(1_804_181_121L, EetFormat.parseDateTime(s), s)
         }
         assertEquals(1_804_181_121L, EetFormat.parseDateTime("2027-03-04T17:25:21-00:00"))
@@ -113,11 +124,13 @@ class FormatTest {
         val spatne = listOf(
             "2027-13-01T00:00:00Z", "2027-00-01T00:00:00Z", "2027-04-31T00:00:00Z", "2027-04-00T00:00:00Z",
             "2027-03-04T24:00:00Z", "2027-03-04T18:60:00Z", "2027-03-04T18:25:60Z",
-            "2027-03-04T18:25:21+15:00", "2027-03-04T18:25:21+14:01", "2027-03-04T18:25:21+01:60", "2027-03-04T18:25:21",
+            "2027-03-04T18:25:21+15:00", "2027-03-04T18:25:21+14:01", "2027-03-04T18:25:21+01:60",
+            "2027-03-04T18:25:21",
             "2027-03-04t18:25:21Z", "2027-03-04T18:25:21z", "2027-3-4T18:25:21Z", "2027-03-04T18:25:21Zx",
             "x2027-03-04T18:25:21Z", "", "2027-03-04 18:25:21+01:00", "2027-03-04T18:25:21+0100",
             "2027-03-04T18:25:21.1234567890+01:00", "2027-03-04T18:25:21.+01:00",
-            "\uFF12\uFF10\uFF12\uFF17-03-04T18:25:21Z", "\u0662\u0660\u0662\u0667-03-04T18:25:21Z", "2027-03-04T18:25:21\u0660Z",
+            "\uFF12\uFF10\uFF12\uFF17-03-04T18:25:21Z", "\u0662\u0660\u0662\u0667-03-04T18:25:21Z",
+            "2027-03-04T18:25:21\u0660Z",
             "\u00A02027-03-04T18:25:21Z", "2027-03-04T18:25:21Z\u00A0",
             "+2027-03-04T18:25:21Z", "-2027-03-04T18:25:21Z", "12027-03-04T18:25:21Z",
         )

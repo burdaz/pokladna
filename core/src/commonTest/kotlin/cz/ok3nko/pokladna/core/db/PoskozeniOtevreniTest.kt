@@ -106,9 +106,7 @@ class PoskozeniOtevreniTest {
             when (r2) {
                 is OtevreniVysledek.Poskozena -> {
                     assertTrue(r2.odlozeniDokonceno, "k=$k")
-                    if (t != null && r1 is OtevreniVysledek.Poskozena &&
-                        platforma.existuje(cesta(a, t))
-                    ) {
+                    if (t != null && r1 is OtevreniVysledek.Poskozena && platforma.existuje(cesta(a, t))) {
                         assertEquals(t, r2.odlozenySoubor, "k=$k")
                     }
                 }

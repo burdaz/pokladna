@@ -71,7 +71,9 @@ fun DiagnostikaScreen() {
     val jeLadici = koinInject<SestaveniInfo>().jeLadici
     val scope = rememberCoroutineScope()
     val log = remember { mutableStateListOf<String>() }
-    fun say(s: String) { log.add(0, s) }
+    fun say(s: String) {
+        log.add(0, s)
+    }
 
     var p12Bytes by remember { mutableStateOf<ByteArray?>(null) }
     var p12Name by remember { mutableStateOf("") }
@@ -103,13 +105,15 @@ fun DiagnostikaScreen() {
         type = FileKitType.File(),
         onError = { say("✖ Výběr souboru: ${it.message}") },
     ) { file ->
-        if (file != null) run("Načtení souboru") {
-            val bytes = file.readBytes()
-            p12Bytes = bytes
-            p12Name = file.name
-            say("Vybrán ${file.name} (${bytes.size} B)")
-            if (!file.name.lowercase().let { it.endsWith(".p12") || it.endsWith(".pfx") }) {
-                say("⚠ Soubor nemá příponu .p12/.pfx")
+        if (file != null) {
+            run("Načtení souboru") {
+                val bytes = file.readBytes()
+                p12Bytes = bytes
+                p12Name = file.name
+                say("Vybrán ${file.name} (${bytes.size} B)")
+                if (!file.name.lowercase().let { it.endsWith(".p12") || it.endsWith(".pfx") }) {
+                    say("⚠ Soubor nemá příponu .p12/.pfx")
+                }
             }
         }
     }
@@ -146,7 +150,9 @@ fun DiagnostikaScreen() {
                     password = ""
                     val loaded = withContext(Dispatchers.Default) { P12Loader.load(p12Bytes!!, heslo) }
                     cert = loaded
-                    say("✔ Import OK: ${loaded.subject}\n  EIČ: ${loaded.eic}, platnost do: ${loaded.notAfter ?: "?"}\n  úložiště: ${loaded.storage}")
+                    say(
+                        "✔ Import OK: ${loaded.subject}\n  EIČ: ${loaded.eic}, platnost do: ${loaded.notAfter ?: "?"}\n  úložiště: ${loaded.storage}",
+                    )
                 }
             }) { Text("Importovat") }
             cert?.let { Text("Načteno: ${it.eic ?: it.subject}", style = MaterialTheme.typography.bodySmall) }
@@ -172,14 +178,21 @@ fun DiagnostikaScreen() {
         }
 
         Section("3. Playground FS") {
-            Text("Odešle testovací tržbu 1,00 Kč. POK z playgroundu končí -ff a není platný.", style = MaterialTheme.typography.bodySmall)
+            Text(
+                "Odešle testovací tržbu 1,00 Kč. POK z playgroundu končí -ff a není platný.",
+                style = MaterialTheme.typography.bodySmall,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (jeLadici) {
-                    Button(enabled = !busy && cert != null, onClick = { run("Playground – ostrý mód") { sendToPlayground(cert!!, false, jeLadici, ::say) } }) {
+                    Button(enabled = !busy && cert != null, onClick = {
+                        run("Playground – ostrý mód") { sendToPlayground(cert!!, false, jeLadici, ::say) }
+                    }) {
                         Text("Ostrý mód")
                     }
                 }
-                OutlinedButton(enabled = !busy && cert != null, onClick = { run("Playground – ověřovací mód") { sendToPlayground(cert!!, true, jeLadici, ::say) } }) {
+                OutlinedButton(enabled = !busy && cert != null, onClick = {
+                    run("Playground – ověřovací mód") { sendToPlayground(cert!!, true, jeLadici, ::say) }
+                }) {
                     Text("Ověřovací mód")
                 }
             }
@@ -189,7 +202,10 @@ fun DiagnostikaScreen() {
             Button(enabled = !busy, onClick = {
                 run("Hledání BLE") {
                     devices.clear()
-                    val result = BlePrinter.scan(8_000) { list -> devices.clear(); devices.addAll(list) }
+                    val result = BlePrinter.scan(8_000) { list ->
+                        devices.clear()
+                        devices.addAll(list)
+                    }
                     say("Nalezeno ${result.size} BLE zařízení")
                 }
             }) { Text("Hledat tiskárny (8 s)") }
@@ -208,7 +224,12 @@ fun DiagnostikaScreen() {
                 )
                 HorizontalDivider()
             }
-            if (devices.isNotEmpty()) Text("Klepnutím na zařízení vytisknete testovací účtenku.", style = MaterialTheme.typography.bodySmall)
+            if (devices.isNotEmpty()) {
+                Text(
+                    "Klepnutím na zařízení vytisknete testovací účtenku.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         }
 
         Section("Log") {
@@ -218,7 +239,12 @@ fun DiagnostikaScreen() {
     }
 }
 
-private suspend fun sendToPlayground(cert: LoadedCertificate, overeni: Boolean, jeLadici: Boolean, say: (String) -> Unit) {
+private suspend fun sendToPlayground(
+    cert: LoadedCertificate,
+    overeni: Boolean,
+    jeLadici: Boolean,
+    say: (String) -> Unit,
+) {
     // R22 (O12 A): ostrý mód na playground jen v debug, v release jen ověřovací zprávy
     check(overeni || jeLadici) { "Ostrý mód je jen v ladicím sestavení" }
     val now = epochSecondsNow()
@@ -236,6 +262,7 @@ private suspend fun sendToPlayground(cert: LoadedCertificate, overeni: Boolean, 
     val priprava = withContext(Dispatchers.Default) { odesilac.priprav(cert.signer, hlavicka, dataElement) }
     when (priprava) {
         is Priprava.Chyba -> say("✖ Příprava: ${priprava.druh}: ${priprava.popis}")
+
         is Priprava.Ok -> {
             val pokus = odesilac.odesli(priprava.zprava, 10_000)
             say("Výsledek (${pokus.durationMillis} ms, ${pokus.requestBytes} B): ${pokus.result}")

@@ -147,7 +147,7 @@ Sémantika K1–K6 a `22` se nemění; jde o upřesnění a nutné technické ú
 | `sprava.zalozeno`, `ParametryDb.instalace` | `ZalozeniDb`, `OtevreniDb` | vstupy |
 | `odkladani.odlozene()`, `SouborDb.odlozeneZVypisu` (kotvený regex, typované `Odlozeny`) | `Priznak.kt`, `ParametryDb.kt` | vstup `odlozene`, seznam ke čtení |
 | platformní `CteciSpojeni.dotaz(sql)` + společné `CteciDb` | `UpravySouboruDb.kt`, `CteciSpojeni*.kt` | nový zpevněný konstruktor pro nedůvěryhodný soubor (kap. 5.3) |
-| `ZapisDb.zapisovaTransakce` / `zapis` (paralelismus 1) | `BranaDb.kt` | audit, potvrzení, změny `_rozhodnuti` |
+| `ZapisDb.zapisovaTransakce` / `zapis` (paralelismus 1) | `BranaDb.kt` | audit, potvrzení, změny `_rozhodnutiZarizeni` |
 | `Trezor.Nalezeno.toString() = "Nalezeno(***)"` | `Platforma.kt` | kontrakt výpisů |
 | `TypUdalosti`: `KLON_INSTALACE`, `RESTART_RADY`, `ROZHODNUTI_ZARIZENI`, `TREZOR_NEDOSTUPNY`, `TREZOR_ZNACKA_OBNOVENA` | `Vycty.kt`, `Udalost.sq` | **beze změny schématu**, žádný nový typ (ověřeno i pro [K2 A]) |
 | `FakeTrezor`, `Otevirac`, `sCore`, `HakyOtevreni` | `commonTest` | rozšíření (kap. 10) |
@@ -658,7 +658,7 @@ Stejné pravidlo potvrzení platí pro `kontrolaHodin` v PR 5 (kap. 14).
 
 **Formát vyřešení** (2c i PR 5): `situace=<16hex>;duvod=<D>;volba=<PUVODNI|NOVE_Z>[;z=<a>-><b>]`. Prefix `situace=` znamená „vyřešeno“ (pro [K2 A]); potlačení ho používá jen u podkladu `CIZI_ZNACKA`.
 
-**Pořadí u rozhodnutí** (`op` N-V1, `ke` V-a): jedna transakce (nové Z ∈ aktuální `volnaZ`, u klonu nová `instalace`, audit `situace=…`) → `_rozhodnuti = null`, `CEKA_BLOKUJE` → teprve potom `ulozZnackuInstalace`. Kdyby se značka zapsala dřív a před auditem nastal pád, `NOVA_DB` (ř. 3) by při dalším otevření zmizel bez volby Z. „Značka napřed“ platí jen při `rozhodnutí == null` (ř. 7–9).
+**Pořadí u rozhodnutí** (`op` N-V1, `ke` V-a): jedna transakce (nové Z ∈ aktuální `volnaZ`, u klonu nová `instalace`, audit `situace=…`) → `_rozhodnutiZarizeni = null`, `CEKA_BLOKUJE` → teprve potom `ulozZnackuInstalace`. Kdyby se značka zapsala dřív a před auditem nastal pád, `NOVA_DB` (ř. 3) by při dalším otevření zmizel bez volby Z. „Značka napřed“ platí jen při `rozhodnutí == null` (ř. 7–9).
 
 **Opakovaný zápis po vyřešení** (`op` N-N2) [D]: opakuje se jen **v běžícím procesu** (`zkusZapsatZnacku`, vrácení instance z registru). Po restartu se u `ZNACKA_CHYBI` a ř. 3 stav vyhodnotí znovu a otázka přijde znovu (fail-closed). Stav „vyřešeno, čeká značka“ by se jinak zkopíroval s DB a klon by si značku zapsal sám. Výjimka je `CIZI_ZNACKA`: podklad nese značku zařízení, takže potlačení se zápisem je bezpečné.
 
@@ -669,14 +669,14 @@ suspend fun potvrdPuvodniTelefon(r): PotvrzeniZarizeni = try {
     require(r.puvodniTelefonPovolen)
     val t = withContext(Dispatchers.IO) { ctiTrezor(prostredi) }          // značka, alias – čerstvě (op N5)
     val v = withContext(zapis.dispatcher) {
-        if (r !== _rozhodnuti.value) return@withContext Neaktualni
+        if (r !== _rozhodnutiZarizeni.value) return@withContext Neaktualni
         zapis.zapisovaTransakce {
             val zaver = DetekceZarizeni.vyhodnot(vstupyZDb(this) + t)        // op S7: čerstvé vstupy
             if (zaver !is Rozhodnuti || zaver.duvod != r.duvod || Situace.spocti(zaver.podklad) != r.situace)
                 return@zapisovaTransakce Neaktualni
             zapisAudit(ROZHODNUTI_ZARIZENI, "situace=${r.situace};duvod=${r.duvod};volba=PUVODNI", ted)
             Potvrzeno(false)
-        }.also { if (it is Potvrzeno) { _rozhodnuti.value = null; znacka = CEKA_BLOKUJE } }
+        }.also { if (it is Potvrzeno) { _rozhodnutiZarizeni.value = null; znacka = CEKA_BLOKUJE } }
     }
     if (v !is Potvrzeno) v
     else Potvrzeno(zkusZapsatZnacku())          // až po transakci (rozhodnutí už null); IO; úspěch → ZAPSANA
@@ -706,8 +706,8 @@ suspend fun potvrdPuvodniTelefon(r): PotvrzeniZarizeni = try {
 ## 8. Souběh
 
 - **Otevření:** krok 7 běží pod zámkem záznamu před vznikem instance.
-- **Instance z registru** [D] (`op` S6): krok 7 se zopakuje jen tehdy, když minulý běh měl `Nedostupny` (trezor, alias, stavy), nebo když značka čeká (jen nový pokus o zápis, a jen při `rozhodnutí == null`). Běží uvnitř drženého zámku. Trezor se čte předem, DB část (vstupy, potlačení, audit, nastavení `_rozhodnuti`) běží na `zapis.dispatcher`. **Nová instance `RozhodnutiZarizeni` vznikne jen při změně `(duvod, situace, rozdily, trezorNedostupny)`** (`op` N-N1), jinak zůstane stejná (stabilní pro `===`).
-- **`_rozhodnuti` a stav značky se mění jen na `zapis.dispatcher`** (paralelismus 1). PR 5 volá `overZarizeniProProdej()` uvnitř `zapis {}`, takže TOCTOU nevzniká.
+- **Instance z registru** [D] (`op` S6): krok 7 se zopakuje jen tehdy, když minulý běh měl `Nedostupny` (trezor, alias, stavy), nebo když značka čeká (jen nový pokus o zápis, a jen při `rozhodnutí == null`). Běží uvnitř drženého zámku. Trezor se čte předem, DB část (vstupy, potlačení, audit, nastavení `_rozhodnutiZarizeni`) běží na `zapis.dispatcher`. **Nová instance `RozhodnutiZarizeni` vznikne jen při změně `(duvod, situace, rozdily, trezorNedostupny)`** (`op` N-N1), jinak zůstane stejná (stabilní pro `===`).
+- **`_rozhodnutiZarizeni` a stav značky se mění jen na `zapis.dispatcher`** (paralelismus 1). PR 5 volá `overZarizeniProProdej()` uvnitř `zapis {}`, takže TOCTOU nevzniká.
 - **`zavri()` × potvrzení:** nová transakce → `DbZavrenaException` → `Zavreno`. Rozběhnutá transakce doběhne a zápis značky proběhne i po zavření (trezor na DB nezávisí).
 - **`nactiVolbuZ` × `otevri`/`zavri()`/odložení:** běží pod zámkem záznamu (v2.1, kap. 5.1), takže se s nimi serializuje. `zavri()` počká nejvýš na rozpočet (5 s).
 - Zámek registru není reentrantní: `potvrd…` ho nebere. `nactiVolbuZ` ho bere a nesmí se volat zevnitř `otevri`/`zavri` (kontrola `DrzitelZamku` z 2b).

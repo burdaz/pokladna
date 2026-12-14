@@ -64,7 +64,9 @@ object EetResponseParser {
 
         if (status in 300..399) return nedoruceno(DuvodNedoruceni.REDIRECT, "přesměrování")
         if (body == null) return nedoruceno(DuvodNedoruceni.HTTP, "bez těla odpovědi")
-        if (body.length > MAX_DELKA_TELA) return nedoruceno(DuvodNedoruceni.TELO_PRILIS_VELKE, "tělo odpovědi je příliš velké")
+        if (body.length > MAX_DELKA_TELA) {
+            return nedoruceno(DuvodNedoruceni.TELO_PRILIS_VELKE, "tělo odpovědi je příliš velké")
+        }
         if (body.all { isXmlWs(it) }) return nedoruceno(DuvodNedoruceni.HTTP, "bez těla odpovědi")
 
         val root = try {
@@ -170,7 +172,12 @@ object EetResponseParser {
         val codes12 = fault.deti("Code")
         val values12 = codes12.firstOrNull()?.deti("Value").orEmpty()
         if (faultcodes.size > 1 || faultstrings.size > 1 || codes12.size > 1 || values12.size > 1) {
-            return neplatna(DuvodNeplatnosti.STRUKTURA, "Fault se zdvojeným faultcode, faultstring, Code nebo Value", status, tx)
+            return neplatna(
+                DuvodNeplatnosti.STRUKTURA,
+                "Fault se zdvojeným faultcode, faultstring, Code nebo Value",
+                status,
+                tx,
+            )
         }
         if (faultcodes.isNotEmpty() && codes12.isNotEmpty()) {
             return neplatna(DuvodNeplatnosti.STRUKTURA, "Fault s faultcode i Code", status, tx)

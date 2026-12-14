@@ -35,8 +35,10 @@ internal fun TestDb.provoz(z: Int = 1, trzeb: Int = 1, certifikat: Boolean = tru
     repeat(trzeb) { trzba(porad = cislo(z = z)) }
 }
 
-internal suspend fun Otevirac.prod(zalozeni: Zalozeni = Zalozeni.ZALOZIT, haky: HakyOtevreni = HakyOtevreni()): PokladnaCore =
-    assertIs<OtevreniVysledek.Ok>(otevri(PROD, zalozeni = zalozeni, haky = haky)).core
+internal suspend fun Otevirac.prod(
+    zalozeni: Zalozeni = Zalozeni.ZALOZIT,
+    haky: HakyOtevreni = HakyOtevreni(),
+): PokladnaCore = assertIs<OtevreniVysledek.Ok>(otevri(PROD, zalozeni = zalozeni, haky = haky)).core
 
 /** Otevře, vrátí krok 7 a zavře. */
 internal suspend fun Otevirac.krok7Prod(haky: HakyOtevreni = HakyOtevreni()) = prod(haky = haky).let { c ->
@@ -58,7 +60,11 @@ internal fun udalostiProdukce(adresar: String): List<String> {
 }
 
 /** Odložený soubor PRODUKCE (jen jméno a bajty; krok 7 ho nesmí otevřít). */
-internal fun odlozProdukci(adresar: String, cas: Long = 1_700_000_000L, data: ByteArray = ByteArray(4096) { 7 }): String {
+internal fun odlozProdukci(
+    adresar: String,
+    cas: Long = 1_700_000_000L,
+    data: ByteArray = ByteArray(4096) { 7 },
+): String {
     val n = SouborDb(PROD).odlozeny(cas, 1).nazev
     platforma.zapis(cesta(adresar, n), data)
     return n
@@ -66,7 +72,11 @@ internal fun odlozProdukci(adresar: String, cas: Long = 1_700_000_000L, data: By
 
 /** Záznam vyřešení situace (jako PR 5): `situace=<s>;duvod=<d>;volba=<v>`. */
 internal fun TestDb.vyreseni(podklad: Podklad, duvod: String, volba: String = "NOVE_Z") {
-    db.udalostQueries.zapsat(cas, TypUdalosti.ROZHODNUTI_ZARIZENI, "situace=${Situace.spocti(podklad)};duvod=$duvod;volba=$volba")
+    db.udalostQueries.zapsat(
+        cas,
+        TypUdalosti.ROZHODNUTI_ZARIZENI,
+        "situace=${Situace.spocti(podklad)};duvod=$duvod;volba=$volba",
+    )
 }
 
 /**
@@ -92,8 +102,12 @@ internal class InvariantKroku7 {
     )
 
     /** Otisk starších řádků `udalost` (id ≤ max před krokem 7): nesmí se změnit (op 7). */
-    private fun starsiUdalosti(d: SqlDriver): String =
-        sha(d.radky("SELECT id, cas, typ, detail FROM udalost WHERE id <= $maxPred ORDER BY id", 4).joinToString("\n").encodeToByteArray())
+    private fun starsiUdalosti(d: SqlDriver): String = sha(
+        d.radky(
+            "SELECT id, cas, typ, detail FROM udalost WHERE id <= $maxPred ORDER BY id",
+            4,
+        ).joinToString("\n").encodeToByteArray(),
+    )
 
     fun over(trezor: FakeTrezor) {
         assertTrue(pred != null && po != null, "háky kroku 7 neproběhly")

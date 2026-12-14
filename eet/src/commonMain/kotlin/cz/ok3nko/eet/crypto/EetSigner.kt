@@ -45,8 +45,7 @@ expect object P12Loader {
  * EIČ z textu subjektu: první samostatný token `CZ` + 8–10 číslic ASCII. Token nesmí pokračovat další
  * číslicí ani začínat uprostřed slova – `CZ12345678901` (11 číslic) se nezkrátí na 10 (dříve `\d` + `find`).
  */
-internal fun eicFromSubject(subject: String): String? =
-    Regex("CZ[0-9]+").findAll(subject).firstOrNull { m ->
-        val pred = m.range.first - 1
-        m.value.length in 10..12 && (pred < 0 || !subject[pred].isLetterOrDigit())
-    }?.value
+internal fun eicFromSubject(subject: String): String? = Regex("CZ[0-9]+").findAll(subject).firstOrNull { m ->
+    val pred = m.range.first - 1
+    m.value.length in 10..12 && (pred < 0 || !subject[pred].isLetterOrDigit())
+}?.value

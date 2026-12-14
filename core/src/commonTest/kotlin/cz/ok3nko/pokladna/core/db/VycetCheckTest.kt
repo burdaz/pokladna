@@ -59,22 +59,36 @@ class VycetCheckTest {
         }
         assertEquals(3L, t.pocet("cislo_dokladu", "stav = 'PROPADLO'"))
         val r = t.cisloRadek()
-        t.selze("INSERT INTO cislo_dokladu (${r.keys.joinToString()}) VALUES (${(r + ("ucel" to "'JINY'")).values.joinToString()})", "cislo_dokladu")
-        t.selze("INSERT INTO cislo_dokladu (${r.keys.joinToString()}) VALUES (${(r + ("stav" to "'JINY'")).values.joinToString()})", "cislo_dokladu")
+        t.selze(
+            "INSERT INTO cislo_dokladu (${r.keys.joinToString()}) VALUES (${(r + ("ucel" to "'JINY'")).values.joinToString()})",
+            "cislo_dokladu",
+        )
+        t.selze(
+            "INSERT INTO cislo_dokladu (${r.keys.joinToString()}) VALUES (${(r + ("stav" to "'JINY'")).values.joinToString()})",
+            "cislo_dokladu",
+        )
         t.selze("UPDATE cislo_dokladu SET duvod_propadnuti = 'JINY' WHERE stav = 'PROPADLO'", "cislo_dokladu")
     }
 
     @Test
     fun kodyTrzbyProjdou() {
-        for (p in EetEnvironment.entries) sDb(p) { t ->
-            val prodej = t.trzba()
-            t.storno(prodej, -100)
-            t.sql("UPDATE trzba SET stav_eet = 'ODMITNUTA' WHERE id = $prodej")
-            t.sql("UPDATE trzba SET stav_eet = 'CEKA' WHERE id = $prodej")
-            t.potvrd(prodej)
-            t.selze("UPDATE trzba SET stav_eet = 'JINY' WHERE typ = 'STORNO'", "trzba")
-            t.selze("INSERT INTO trzba (${t.trzbaRadek().keys.joinToString()}) VALUES (${(t.trzbaRadek() + ("typ" to "'JINY'")).values.joinToString()})", "trzba")
-            t.selze("INSERT INTO trzba (${t.trzbaRadek().keys.joinToString()}) VALUES (${(t.trzbaRadek() + ("prostredi" to "'TEST'")).values.joinToString()})", "trzba")
+        for (p in EetEnvironment.entries) {
+            sDb(p) { t ->
+                val prodej = t.trzba()
+                t.storno(prodej, -100)
+                t.sql("UPDATE trzba SET stav_eet = 'ODMITNUTA' WHERE id = $prodej")
+                t.sql("UPDATE trzba SET stav_eet = 'CEKA' WHERE id = $prodej")
+                t.potvrd(prodej)
+                t.selze("UPDATE trzba SET stav_eet = 'JINY' WHERE typ = 'STORNO'", "trzba")
+                t.selze(
+                    "INSERT INTO trzba (${t.trzbaRadek().keys.joinToString()}) VALUES (${(t.trzbaRadek() + ("typ" to "'JINY'")).values.joinToString()})",
+                    "trzba",
+                )
+                t.selze(
+                    "INSERT INTO trzba (${t.trzbaRadek().keys.joinToString()}) VALUES (${(t.trzbaRadek() + ("prostredi" to "'TEST'")).values.joinToString()})",
+                    "trzba",
+                )
+            }
         }
     }
 
@@ -100,20 +114,33 @@ class VycetCheckTest {
         assertEquals(20L, t.pocet("pokus_odeslani", "trzba_id = $trzba AND duvod IS NOT NULL"))
         val p = t.pokus(t.trzba())
         t.selze("UPDATE pokus_odeslani SET stav = 'JINY', ukonceno = 1 WHERE id = $p", "pokus_odeslani")
-        t.selze("UPDATE pokus_odeslani SET stav = 'LOKALNI_CHYBA', duvod = 'JINY', ukonceno = 1 WHERE id = $p", "pokus_odeslani")
+        t.selze(
+            "UPDATE pokus_odeslani SET stav = 'LOKALNI_CHYBA', duvod = 'JINY', ukonceno = 1 WHERE id = $p",
+            "pokus_odeslani",
+        )
         val r = t.pokusRadek(t.trzba())
-        t.selze("INSERT INTO pokus_odeslani (${r.keys.joinToString()}) VALUES (${(r + ("spoustec" to "'JINY'")).values.joinToString()})", "pokus_odeslani")
+        t.selze(
+            "INSERT INTO pokus_odeslani (${r.keys.joinToString()}) VALUES (${(r + ("spoustec" to "'JINY'")).values.joinToString()})",
+            "pokus_odeslani",
+        )
     }
 
     private fun stavDuvodu(d: DuvodPokusu): StavPokusu = when (d) {
         DuvodPokusu.KLIC_DOCASNE_NEDOSTUPNY, DuvodPokusu.KLIC_CHYBI, DuvodPokusu.PODPIS, DuvodPokusu.VELIKOST,
-        DuvodPokusu.SESTAVENI, DuvodPokusu.ZASTARALA -> StavPokusu.LOKALNI_CHYBA
+        DuvodPokusu.SESTAVENI, DuvodPokusu.ZASTARALA,
+        -> StavPokusu.LOKALNI_CHYBA
+
         DuvodPokusu.POK_NEPLATNY, DuvodPokusu.DAT_PRIJ_NEPLATNY, DuvodPokusu.STRUKTURA, DuvodPokusu.UUID_NESOUHLASI,
-        DuvodPokusu.TEST_PRIZNAK, DuvodPokusu.OVERENI_V_OSTREM -> StavPokusu.NEPLATNA_ODPOVED
+        DuvodPokusu.TEST_PRIZNAK, DuvodPokusu.OVERENI_V_OSTREM,
+        -> StavPokusu.NEPLATNA_ODPOVED
+
         DuvodPokusu.FAULT_SERVER -> StavPokusu.DOCASNA_CHYBA
+
         DuvodPokusu.FAULT_CLIENT -> StavPokusu.ODMITNUTO
+
         DuvodPokusu.TIMEOUT, DuvodPokusu.SIT, DuvodPokusu.HTTP, DuvodPokusu.REDIRECT, DuvodPokusu.NENI_XML,
-        DuvodPokusu.TELO_PRILIS_VELKE -> StavPokusu.NEDORUCENO
+        DuvodPokusu.TELO_PRILIS_VELKE,
+        -> StavPokusu.NEDORUCENO
     }
 
     @Test

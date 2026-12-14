@@ -31,10 +31,16 @@ object PragueTime {
         val secOfDay = (local - days * SECONDS_PER_DAY).toInt()
         val (y, m, d) = civilFromDays(days).let { Triple(it[0], it[1], it[2]) }
         return buildString(25) {
-            append(pad(y.toLong(), 4)); append('-'); append(pad(m.toLong(), 2)); append('-'); append(pad(d.toLong(), 2))
+            append(pad(y.toLong(), 4))
+            append('-')
+            append(pad(m.toLong(), 2))
+            append('-')
+            append(pad(d.toLong(), 2))
             append('T')
-            append(pad((secOfDay / 3600).toLong(), 2)); append(':')
-            append(pad((secOfDay / 60 % 60).toLong(), 2)); append(':')
+            append(pad((secOfDay / 3600).toLong(), 2))
+            append(':')
+            append(pad((secOfDay / 60 % 60).toLong(), 2))
+            append(':')
             append(pad((secOfDay % 60).toLong(), 2))
             append(if (offset == CEST) "+02:00" else "+01:00")
         }

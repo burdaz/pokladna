@@ -95,7 +95,10 @@ class RedakceDoplnekTest {
         )
         val h = HlavickaExportu("1", "OS", "model", "release", "UTC")
         val cil = ExportLogu.zapis(
-            Path(adr, "export-logu"), h, null, 0,
+            Path(adr, "export-logu"),
+            h,
+            null,
+            0,
             ExportLogu.souboryLogu(NastaveniLogu(logy.toString(), ladiciBuild = false, pocetSouboru = 1)),
             Instant.fromEpochSeconds(1_797_066_930),
         )
@@ -123,7 +126,10 @@ class RedakceDoplnekTest {
             .also { zapis(it, "s") }
         // špatná přípona / předpona / formát času = cizí soubory, i když jsou staré
         val cizi = listOf(
-            "pokladna-log-20200101T000000Z.log", "log-20200101T000000Z.txt", "pokladna-log-vcera.txt", "pokladna.log",
+            "pokladna-log-20200101T000000Z.log",
+            "log-20200101T000000Z.txt",
+            "pokladna-log-vcera.txt",
+            "pokladna.log",
         )
             .map { Path(exp, it).also { p -> zapis(p, "c") } }
         ExportLogu.uklid(exp, ted)

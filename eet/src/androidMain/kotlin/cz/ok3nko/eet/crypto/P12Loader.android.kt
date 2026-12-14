@@ -27,7 +27,10 @@ actual object P12Loader {
         val pkcs12 = try {
             KeyStore.getInstance("PKCS12").apply { load(ByteArrayInputStream(p12), pw) }
         } catch (e: Exception) {
-            throw IllegalStateException("Android neotevřel .p12 (legacy RC2/3DES?): ${e::class.simpleName}: ${e.message}", e)
+            throw IllegalStateException(
+                "Android neotevřel .p12 (legacy RC2/3DES?): ${e::class.simpleName}: ${e.message}",
+                e,
+            )
         }
         val alias = pkcs12.aliases().toList().firstOrNull { pkcs12.isKeyEntry(it) }
             ?: error("PKCS#12 neobsahuje privátní klíč")
@@ -46,6 +49,7 @@ actual object P12Loader {
         )
 
         val storedKey = aks.getKey(KEY_ALIAS, null) as PrivateKey
+
         @Suppress("DEPRECATION")
         val hardware = runCatching {
             KeyFactory.getInstance(storedKey.algorithm, ANDROID_KEYSTORE)
@@ -54,6 +58,7 @@ actual object P12Loader {
 
         val signer = object : EetSigner {
             override val certificateDer: ByteArray = cert.encoded
+
             // Chyby jen jako EetPodpisException (docs/20 kap. 3.3); klasifikace v PodpisChyby.android.kt.
             override fun sign(data: ByteArray): ByteArray {
                 val klic = try {
@@ -64,7 +69,11 @@ actual object P12Loader {
                 val k = klic as? PrivateKey
                     ?: throw EetPodpisException(DruhChybyPodpisu.PODPIS, null, klic::class.simpleName ?: "Key")
                 return try {
-                    Signature.getInstance("SHA256withRSA").run { initSign(k); update(data); sign() }
+                    Signature.getInstance("SHA256withRSA").run {
+                        initSign(k)
+                        update(data)
+                        sign()
+                    }
                 } catch (e: Exception) {
                     throw chybaPodpisuAndroid(e)
                 }

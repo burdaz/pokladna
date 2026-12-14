@@ -318,7 +318,9 @@ class EetOdesilacTest {
                     telo
                 }
                 val z = zprava()
-                val pokusy = List(2) { async(Dispatchers.Default) { runCatching { o.odesli(z, 10_000) } } }.map { it.await() }
+                val pokusy = List(2) {
+                    async(Dispatchers.Default) { runCatching { o.odesli(z, 10_000) } }
+                }.map { it.await() }
                 assertEquals(1, pokusy.count { it.isSuccess })
                 assertIs<IllegalArgumentException>(pokusy.single { it.isFailure }.exceptionOrNull())
                 assertEquals(1, c.volani)

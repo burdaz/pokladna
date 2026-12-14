@@ -124,10 +124,7 @@ class PoruchyOtevreniTest {
             }
             overVysledekPoruchy(r1, k, porucha.operace)
             overNicSeNesmazalo(pred, otiskyAdresare(a))
-            if (platforma.existuje(
-                    cesta(a, pg.nazev),
-                )
-            ) {
+            if (platforma.existuje(cesta(a, pg.nazev))) {
                 assertContentEquals(b, platforma.cti(cesta(a, pg.nazev)), "k=$k")
             }
             o.upravy = { it }
@@ -198,9 +195,7 @@ class PoruchyOtevreniTest {
                 "k=$k",
             )
             val migrace = c.upozorneni.value.filterIsInstance<UpozorneniPriOtevreni.Migrace>()
-            if (verze ==
-                1L
-            ) {
+            if (verze == 1L) {
                 assertEquals(listOf(UpozorneniPriOtevreni.Migrace(1, 2, pg.snimek(1, 1).nazev)), migrace, "k=$k")
             }
             // evidence beze změny migrací (testovací DDL jen přidá tabulku); PROBIHA → PRERUSENO až v kroku 8

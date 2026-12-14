@@ -42,7 +42,8 @@ class VolbaZDoplnekTest {
         val o = Otevirac(adresar)
         o.hodiny.cas = LEDEN_2028
         o.trezor.znacka = Trezor.Nalezeno("cizi")
-        o.trezor.stavy[PROD] = mutableListOf(StavRady(2028, 5, 1), StavRady(2027, 6, 1), StavRady(2026, 7, 1), StavRady(2099, 8, 1))
+        o.trezor.stavy[PROD] =
+            mutableListOf(StavRady(2028, 5, 1), StavRady(2027, 6, 1), StavRady(2026, 7, 1), StavRady(2099, 8, 1))
         val c = o.prod()
         val r = c.rozhodnutiZarizeni.value!!
         assertEquals(DuvodRozhodnuti.JINA_INSTALACE, r.duvod)
@@ -121,7 +122,12 @@ class VolbaZDoplnekTest {
     @Test
     fun celkovyRozpocet() = sCore { adresar ->
         val prod = SouborDb(PROD)
-        for (i in 1..4) platforma.zapis(cesta(adresar, prod.odlozeny(i.toLong(), 1).nazev), deterministickeBajty(4096, i.toLong()))
+        for (i in 1..4) {
+            platforma.zapis(
+                cesta(adresar, prod.odlozeny(i.toLong(), 1).nazev),
+                deterministickeBajty(4096, i.toLong()),
+            )
+        }
         val o = Otevirac(adresar)
         val rozpocty = mutableListOf<Long>()
         o.neduveryhodne = { puvodni ->
@@ -143,7 +149,9 @@ class VolbaZDoplnekTest {
         assertEquals(CteniZarizeni.ROZPOCET_CELKEM_MS, 5_000L)
         assertTrue(Neuplnost.Limit(1) in v.neuplnost, "${v.neuplnost}")
         // nepřečtený je nejstarší soubor (čte se od nejnovějšího)
-        assertTrue(v.neuplnost.filterIsInstance<Neuplnost.OdlozenaNecitelna>().none { it.nazev == prod.odlozeny(1, 1).nazev })
+        assertTrue(
+            v.neuplnost.filterIsInstance<Neuplnost.OdlozenaNecitelna>().none { it.nazev == prod.odlozeny(1, 1).nazev },
+        )
     }
 
     /** Chyba výpisu adresáře ve volbě se propaguje (žádná volba, fail-closed; docs/24 kap. 0.5). */
@@ -174,10 +182,15 @@ class VolbaZDoplnekTest {
         platforma.zapis(cesta(adresar, prod.odlozeny(6, 1).nazev), deterministickeBajty(4096, 2))
         val o = Otevirac(adresar)
         val c = o.prod()
-        platforma.zapis(cesta(adresar, prod.priznak.nazev), Priznak(StavPriznaku.ZJISTENO, 6, 1, DuvodPoskozeni.KONTROLA, 6).bajty())
+        platforma.zapis(
+            cesta(adresar, prod.priznak.nazev),
+            Priznak(StavPriznaku.ZJISTENO, 6, 1, DuvodPoskozeni.KONTROLA, 6).bajty(),
+        )
         val v = assertIs<VolbaZVysledek.Volba>(c.nactiVolbuZ(c.rozhodnutiZarizeni.value!!))
         assertEquals(
-            listOf<Neuplnost>(Neuplnost.OdlozenaNecitelna(prod.odlozeny(6, 1).nazev, DuvodNecitelnosti.ODKLADANI_NEDOKONCENO)),
+            listOf<Neuplnost>(
+                Neuplnost.OdlozenaNecitelna(prod.odlozeny(6, 1).nazev, DuvodNecitelnosti.ODKLADANI_NEDOKONCENO),
+            ),
             v.neuplnost,
         )
         assertEquals(0, o.neduveryhodnych)

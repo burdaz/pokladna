@@ -11,10 +11,8 @@ internal val platforma: TestPlatforma by lazy { testovaciPlatforma() }
 
 internal const val VYTVORENO = 1_765_000_000L
 
-internal fun parametry(
-    prostredi: EetEnvironment = EetEnvironment.PLAYGROUND,
-    rezim: RezimDb = RezimDb.PLNY,
-) = ParametryDb(prostredi, rezim, Uuid.random().toString(), VYTVORENO)
+internal fun parametry(prostredi: EetEnvironment = EetEnvironment.PLAYGROUND, rezim: RezimDb = RezimDb.PLNY) =
+    ParametryDb(prostredi, rezim, Uuid.random().toString(), VYTVORENO)
 
 /** Čerstvý adresář pro jeden test, po testu uklizený. */
 internal fun vAdresari(blok: (String) -> Unit) {
@@ -65,8 +63,9 @@ internal data class ObjektSchematu(val typ: String, val nazev: String, val tabul
 }
 
 /** SQL bez komentářů `--` a se sloučenými bílými znaky (jako VerifyMigrationTask, bez změny velikosti písmen). */
-internal fun normalizujSql(sql: String): String =
-    sql.lines().joinToString(" ") { it.substringBefore("--") }.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+internal fun normalizujSql(sql: String): String = sql.lines().joinToString(" ") {
+    it.substringBefore("--")
+}.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
 
 /**
  * Snímek schématu (PR 2, docs/16 kap. 9): `type, name, tbl_name, sql` ze `sqlite_master`

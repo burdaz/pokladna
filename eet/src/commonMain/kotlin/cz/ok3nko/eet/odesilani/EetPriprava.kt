@@ -97,12 +97,16 @@ object EetPriprava {
         if (el.localName != "Data") return "Data: kořen není Data"
         if (el.children.isNotEmpty()) return "Data: obsahuje prvky"
         if (el.text.isNotEmpty()) return "Data: obsahuje text"
-        if (el.duplicitniAtributy.isNotEmpty()) return "Data: duplicitní atributy; atributy: ${jmena(el.duplicitniAtributy)}"
+        if (el.duplicitniAtributy.isNotEmpty()) {
+            return "Data: duplicitní atributy; atributy: ${jmena(el.duplicitniAtributy)}"
+        }
         val nezname = el.attributes.keys - POVOLENE_ATRIBUTY_DAT
         if (nezname.isNotEmpty()) return "Data: neznámý atribut; atributy: ${jmena(nezname)}"
 
         val chyby = EetValidation.validate(EetXml.hlavickaAttributes(hlavicka), el.attributes)
-        if (chyby.isNotEmpty()) return "Vstup: neplatné hodnoty; atributy: ${jmena(chyby.map { it.substringBefore(':') })}"
+        if (chyby.isNotEmpty()) {
+            return "Vstup: neplatné hodnoty; atributy: ${jmena(chyby.map { it.substringBefore(':') })}"
+        }
         el.attributes["povereni_vice_popl"]?.let {
             if (it != "true" && it != "false") return "Data: neplatné hodnoty; atributy: povereni_vice_popl"
         }

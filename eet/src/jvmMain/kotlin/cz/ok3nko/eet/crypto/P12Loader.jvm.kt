@@ -18,9 +18,14 @@ actual object P12Loader {
         val cert = ks.getCertificate(alias) as X509Certificate
         val signer = object : EetSigner {
             override val certificateDer: ByteArray = cert.encoded
+
             // JVM: každá chyba = PODPIS (docs/20 kap. 3.3), bez message a cause.
             override fun sign(data: ByteArray): ByteArray = try {
-                Signature.getInstance("SHA256withRSA").run { initSign(key); update(data); sign() }
+                Signature.getInstance("SHA256withRSA").run {
+                    initSign(key)
+                    update(data)
+                    sign()
+                }
             } catch (e: Exception) {
                 throw EetPodpisException(DruhChybyPodpisu.PODPIS, null, PuvodChyby.z(e))
             }
