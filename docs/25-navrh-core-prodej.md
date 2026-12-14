@@ -276,6 +276,14 @@ Chování podle v3 a kap. 0.8. Kód: `rada/VolbaZ.kt` (jediné místo `zmenitZar
 
 **`IdPoklMusiBytNove` jen u klonu** (nález testera): kontrola platí jen pro klon podle kap. 6.4 a `OdpovediVolby.puvodniProdava` se mimo klon nepoužije (shodně s KDoc).
 
+**Q3 – rok a varování (review 5b, oponent N1):** `dat_trzby` zaevidované QR je čas stisku, číslo ale vzniká až při zaevidování – rok `dat_trzby` se může lišit od RR nového čísla (stisk 31. 12., zaevidování 1. 1.; přípustné jako u QR přes přelom roku, kap. 3.6). Varování z kontroly hodin (`PredMinimalnimDatem`, odlehlý rok) se počítají z `ted` (`predProdejem`), ne z `dat_trzby`.
+
+**Drobnosti po cíleném ověření (review 5b):**
+
+- **Bezpecak D1:** trigger `qr_po_restartu` u vazby navíc vyžaduje, aby nové číslo bylo poslední v `cislo_dokladu` podle `max(rowid)`, tedy vzniklo v téže transakci (po něm žádné další číslo). Test: číslo QR `POUZITO` s tržbou, po kterém vznikla další čísla → ABORT.
+- **Bezpecak D2:** zvolena jednodušší varianta – `propadniRezervaci` při restartu vyžaduje nejvýš jednu otevřenou rezervaci (`check`, jinak rollback celé volby). DB to stejně vynucuje (`cislo_jedna_rezervace`), pojistka chrání vazbu „propadnutí id + 1 = vyřešení“ v triggeru.
+- **Bezpecak D3:** Z17 – zápis auditu QR po restartu (`AuditProdeje.zaplacenoPredRestartem`, `qrPoRestartu…`, i reference `::`) jen z `prodej/ProdejServiceImpl.kt`; čtecí label `ciselnaRadaQueries.zaplacenoPredRestartem` je volný (samotest).
+
 **Q6 A – ruční vyloučení Z podle roku auditu:** `drivePouzitaZ` se váže na rok stejně jako `posledniCislo` – tvrdě pro rok ≥ aktuální − 1, starší se ignoruje. Z auditu volby se bere rok jeho času (`Obsluha.zAuditu` dostává čas a detail), v aktuální volbě rok teď. Překlep v onboardingu tak Z neblokuje navždy (v R a R + 1 tvrdě, v R + 2 znovu volné). `VyloucenaZ` ze zdroje `OBSLUHA` proto nese rok (dřív `null`).
 
 **Opravy z review 5b (bez rozhodnutí autora):**
@@ -1279,6 +1287,7 @@ Na zařízení: `:core:connectedAndroidDeviceTest` (API 31, 35), iOS simulátor.
 | R15 | Trvale vadná hodnota (`casFs`, rok v odložené DB) blokuje pravidly 4/5 bez potvrzení | PR 7 cesta opravy vadné položky s auditem; podpora (kontrolor 4) |
 | R16 | Trezor hlásí podporu, ale stavy trvale vrací `Chybi` (vadná implementace) → (b) neúčinná, nejde odlišit od nového zařízení (bezpecak N-2.3) | kontraktní test PR 7 na zařízení (zápis → čtení) |
 | R16b | Změna EIČ při neodeslaných tržbách → tržby se starým EIČ odejdou s varováním 1 | metodika to připouští (`03` 1.3); potvrzení s počtem (kap. 6.5) |
+| R17 | Pozdní evidence QR zaplacené před restartem řady (Q1, Q3): tržba vzniká až po volbě Z, první pokus tedy neproběhl při uskutečnění (§ 16 odst. 1) a § 20 (48 h při výpadku spojení) se nepoužije (kontrolor-eet N1, review 5b) | `dat_trzby` = čas stisku (skutečné uskutečnění); UI fáze 4 vede obsluhu po `RestartRady` k volbě Z a zaevidování **bezodkladně** (kap. 17) |
 
 ---
 
@@ -1552,6 +1561,11 @@ Verdikty: `oponent`, `bezpecak` a `kontrolor-eet` – lze předložit autorovi, 
 | fáze 4 – obnova (review 5b, oponent R4) | obnova ze zálohy a nové triggery `db_info_instalace_spotreba` a `qr_po_restartu`: pořadí přehrávání (`udalost` před evidencí, jejíž audit triggery vyžadují; vazba `QR_PO_RESTARTU` až po tržbě, propadnutí s `;restart=1` hned před vyřešením `RESTART_RADY`); rozšíření auditu (nové typy, tvary) je nevratné – audit je jen pro připis |
 | UI fáze 4 (review 5b, oponent R8) | varovat, když `upravPokladnu` po klonu vrací `id_pokl` na hodnotu originálu („originál prodává dál“ vyžadoval nové `id_pokl`) |
 | UI fáze 4 (review 5b, kontrolor M4) | změna EIČ = tentýž poplatník (DIČ ↔ RČ); jiný poplatník = nová DB, ne úprava pokladny |
+| UI fáze 4 (review 5b, kontrolor N1) | po `RestartRady` vést obsluhu bezodkladně k volbě Z a zaevidování zaplacené QR (riziko R17: pozdní evidence, § 16 odst. 1) |
+| UI fáze 4 (review 5b, kontrolor N2) | `zrusQr` rezervace se záznamem stisku Zaplaceno: varovat „platba byla potvrzena – nejdřív zvolte Z a zaevidujte“ |
+| fáze 4 – export (review 5b, kontrolor N3) | export propadlých čísel s `poRestartu` a `zaevidovanoJako` (VS z QR → nové číslo; prokázání logické řady podle `26` D6) |
+| fáze 4 – roční export a přehled řad (review 5b, oponent N1) | podle `dat_trzby`, ne podle RR čísla: QR zaevidovaná po restartu (Q3) může mít rok `dat_trzby` ≠ RR nového čísla |
+| UI fáze 4 (review 5b, oponent N2) | vysvětlit, že ruční vyloučení Z platí 2 roky (rok zadání a následující, Q6 A) |
 | UI fáze 4 (Q3 A) | `zaevidujPropadlouQr`: před potvrzením varovat „pokud jste platbu zaevidovali v jiné kopii nebo na jiném zařízení, nepokračujte“ a ukázat čas přidělení čísla (`pridelen`); trvalé upozornění `PropadlaQrPoRestartu` nabízí zaevidovat, nebo odmítnout; restart zjištěný už při otevření (bez záznamu stisku) – platbu zaevidovat běžným prodejem |
 | `21` | checklist: `MIN_CAS_KODU_S`; žádný release s PR 5 bez PR 6 |
 | `11` | Z14c, Z15, Z15b, Z15c, Z16; `MereniProdejeTest` |
