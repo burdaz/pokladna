@@ -172,7 +172,10 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
   - Technická kontrola času na straně FS se posunem o sekundy nespustí. Varování 4 hlídá `dat_trzby` novější než přijetí o víc než 2 h [ROZH 2.2.4 bod 4]. Kontrola na místě by rozdíl vidět mohla, šlo by ale o sekundy, ne o neevidovanou tržbu.
   - [náš výklad] Alternativa „evidovat při zobrazení QR a při nezaplacení stornovat“ je podle PP str. 10 zřejmě přípustná (konkrétní objednávka existuje). PP ale zároveň odmítá evidenci „do zásoby“ s pozdějším stornem. Alternativa nese storna a rozdíl mezi evidovanou a skutečně přijatou tržbou, proto ji nevolíme.
   - Pokud by FS výslovně požadoval čas příkazu, doplní se ruční úprava času, nebo napojení na banku (Air Bank, později).
-- **Dopad na kód:** žádný nad plán PR 5 (tok prodeje QR).
+- **QR zaplacená před restartem řady** (podle návrhu `25` kap. 0.9 Q1/Q3, PR 5b; rozhodnutí autora 14. 12. 2026): při trvajícím `RESTART_RADY` s otevřenou rezervací se stisk „Zaplaceno“ nezaeviduje (číslo staré řady nelze použít), ale zapíše se jeho záznam s časem stisku. Tržba se zaeviduje až po volbě nového Z pod novým číslem a `dat_trzby` = čas stisku „Zaplaceno“, ne okamžik pozdní evidence.
+  - Evidence tak vznikne později než „nejpozději při uskutečnění“ (§ 16 odst. 1) – formálně porušení, hrozí přestupek podle § 24 (obdobně `04` kap. 7 bod 9); proto zkrátit dobu do volby Z (UI). § 20 (48 h) se nepoužije, protože nejde o překročení mezní doby odezvy. [náš výklad]
+  - **Přijaté riziko dvojí evidence:** u staré kopie DB mohla novější, ztracená DB platbu už zaevidovat. Napravuje se stornem; UI před zaevidováním varuje (`25` kap. 17, fáze 4).
+- **Dopad na kód:** tok prodeje QR (PR 5); zaevidování po restartu řady PR 5b (`25` kap. 0.9, 5.4).
 
 ### D6 – Mezery a nová řada v pořadovém čísle
 
@@ -188,8 +191,12 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
     - přechody na nové Z (čas, důvod, audit `udalost`);
     - obojí v exportu.
   - Číslo se nikdy nepoužije podruhé a řada se nikdy neposouvá. Jedinou výjimkou je náprava odmítnuté tržby podle D1 (a), pokud ji autor zvolí.
-- **Riziko při jiném výkladu FS:** FS by mohl chtít souvislou řadu nebo jiný doklad mezer. Přechod na nové Z naráží na větu „co předcházelo a co bude následovat“. Proto musí audit přechodu nést poslední známé číslo staré řady a první číslo nové. Export s důvodem každé mezery je nejsilnější doklad, který stánek může mít. Změna by znamenala přidělovat číslo až po zaplacení a QR s jiným VS (PR 5).
-- **Dopad na kód:** požadavek na PR 5 a fázi 4: propadlá čísla a přechody Z (s posledním číslem staré a prvním číslem nové řady) musí být v auditu i v CSV exportu.
+- **Riziko při jiném výkladu FS:** FS by mohl chtít souvislou řadu nebo jiný doklad mezer. Přechod na nové Z naráží na větu „co předcházelo a co bude následovat“. Proto audit přechodu nese poslední číslo staré řady (`konec=`) a první číslo nové řady plyne z `cislo_dokladu`. Export s důvodem každé mezery je nejsilnější doklad, který stánek může mít. Změna by znamenala přidělovat číslo až po zaplacení a QR s jiným VS (PR 5).
+- **Dopad na kód:** požadavek na PR 5 a fázi 4: propadlá čísla a přechody Z musí být v auditu i v CSV exportu; export spojí audit (čas, důvod, `konec=`) s `cislo_dokladu` (první číslo nové řady).
+- **Upřesnění podle návrhu `25` (PR 5b, kap. 0.9, 8):** audit přechodu Z (`ROZHODNUTI_ZARIZENI`/`KLON_INSTALACE`/`RESTART_RADY`/`ZMENA_POKLADNY`) z čísel nese jen `z=<a>-><b>`, ručně zadané `posledni=` (vstup pro vyloučení Z z onboardingu, `RucniVylouceni.posledniCislo`, ne poslední číslo staré řady) a `konec=<RRZNNNNNNN>`; vedle toho nese `situace`, `duvod`, `volba`, `idPokl`, příznaky a `rokOdl` (kap. 8).
+  - **Poslední číslo staré řady** nese audit nového Z jako `;konec=<RRZNNNNNNN>`. U `RESTART_RADY` je `konec` = max(DB, `vTrezoru`) z rozdílů rozhodnutí; stav v trezoru je jen **dolní mez** (smí být pozadu). U klonu (a nastavení) je `konec` jen konec řady na tomto zařízení (poslední číslo v této DB). **U `NOVA_DB` (onboarding i volba Z)** je evidence nové DB prázdná a poslední čísla starých řad jsou jen v odložené DB nebo ve stavech řady v trezoru – právě tam, kde je doklad „co předcházelo“ nejpotřebnější [PP str. 9–10]. **Rozhodnutí autora (Q8 A, 14. 12. 2026):** u `NOVA_DB` a onboardingu se do auditu zapíše **samostatným záznamem snímek konců starých řad ze všech čitelných zdrojů** – stavy řady v trezoru (dolní mez) a čitelné odložené DB, pro každé Z letos a loni; při neúplném čtení s příznakem neúplnosti. Implementuje PR 5b.
+  - **První číslo nové řady se do auditu nezapisuje, dopočte se z `cislo_dokladu`:** nová řada vzniká s `posledni = 0` (trigger `rada_od_nuly`), její první číslo je `RRZ0000001` a vznikne až prvním prodejem (i v jiném roce); čas přidělení nese `cislo_dokladu.pridelen`.
+  - Audit tedy přechod datuje a zdůvodňuje a nese `konec`; první číslo nové řady doplní `cislo_dokladu`. V CSV exportu (fáze 4) je nutné obojí spojit. Řádek „poslední číslo staré a první nové“ výše znamená **výstup exportu**, ne obsah `detail`.
 
 ### D7 – `prvni_zaslani` po pokusu, který neopustil zařízení
 

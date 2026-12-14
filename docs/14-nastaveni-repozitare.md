@@ -224,7 +224,7 @@ Nouzový obchvat dělá **jen autor ručně v terminálu mimo Claude Code**:
 - [x] Restrict deletions, Block force pushes
 - [x] Require a pull request before merging (0 approvals stačí – jediný vývojář)
 - [x] Require status checks to pass: `jvm-android`, `ios` (objeví se po prvním běhu CI) – **platí jen do přenastavení** podle dalšího bodu
-- [ ] **Hned po merge PR s jobem `zmeny`:** povinné kontroly změnit na **`ci-ok`** a **`pr-title`** (místo `jvm-android` a `ios`; `ci-ok` se v nabídce objeví po prvním běhu). Podrobně kap. 5, „Job `zmeny` a souhrn `ci-ok` (PR jen s dokumentací)“:
+- [x] (14. 12. 2026, nastavil autor: ruleset `ci-ok` + `pr-title`) **Hned po merge PR s jobem `zmeny`:** povinné kontroly změnit na **`ci-ok`** a **`pr-title`** (místo `jvm-android` a `ios`; `ci-ok` se v nabídce objeví po prvním běhu). Podrobně kap. 5, „Job `zmeny` a souhrn `ci-ok` (PR jen s dokumentací)“:
   - do přenastavení jsou povinné `jvm-android`/`ios` a přeskočený job se počítá jako splněný – dokumentační PR projde bez kontroly souhrnu;
   - u `ci-ok` i `pr-title` zvolit zdroj kontroly **„GitHub Actions“** (jinak kontrolu splní i commit status se stejným jménem od jiné integrace);
   - otevřené PR založené před merge `ci-ok` nemají („Expected – waiting for status to be reported“) – pomůže rebase nebo merge `main` do větve.
