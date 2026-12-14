@@ -1,12 +1,13 @@
 # 25 – Návrh: prodej, číselná řada a volba Z (PR 5 `feat/core-prodej`)
 
-**Stav: návrh v2.1 – k rozhodnutí autora, 14. 12. 2026.**
+**Stav: v3 – SCHVÁLENO autorem 14. 12. 2026 (P1–P8 = A, kap. 0.7). Implementace: PR 5a, pak 5b.**
 
 - v1 = architekt, commit `d6077b4`.
 - v2 = 1. kolo review (`oponent`, `bezpecak`, `kontrolor-eet`), commit `786301d`.
-- v2.1 = 2. kolo review; všichni tři: lze předložit autorovi.
+- v2.1 = 2. kolo review; všichni tři: lze předložit autorovi, commit `1b8e19c`.
+- v3 = rozhodnutí autora P1–P8 (vše A), návrh schválen.
 
-Změny v kap. 0.5 a 0.6, vypořádání v kap. 16. Větev `feat/core-prodej`. Čeká na rozhodnutí autora P1–P8 (kap. 14).
+Změny v kap. 0.5–0.7, vypořádání v kap. 16. Větev `feat/core-prodej`. Rozhodnutí autora v kap. 0.7 a 14.
 
 **Vazby:**
 
@@ -147,7 +148,7 @@ Jen návrh: signatury, pseudokód, SQL, tabulky a testy, žádný produkční k�
 1. **P3:** varianta C označena jako v rozporu s § 16/§ 8, nedoporučená; riziko A upřesněno (kontrolor N1).
 2. **Změna EIČ:** místo zákazu varování s počtem neodeslaných tržeb a potvrzením; odůvodnění podle `03` 1.3 (kontrolor N2).
 3. **`NOVA_DB` se stávajícím Z:** výslovné podmínky (a)–(c) a testy (kontrolor N3).
-4. **`trzba_shoda_cisla`:** výslovně `c.porad_cis = new.porad_cis`; vztah ke schválené R17 (a) → nová otázka **P8** (oponent N1, kontrolor N4).
+4. **`trzba_shoda_cisla`:** výslovně `c.porad_cis = new.porad_cis`; vztah k doporučené (zatím neschválené) R17 (a) → nová otázka **P8** (oponent N1, kontrolor N4).
 5. **Triggery auditu Z a instalace:**
    - `EXISTS db_info` (deterministická fail-closed hláška);
    - vazba instalace na `pokladna.zmeneno`, `zmenitZarizeni` před `novaInstalace`;
@@ -157,6 +158,23 @@ Jen návrh: signatury, pseudokód, SQL, tabulky a testy, žádný produkční k�
 8. **CI Z15d:** `driver.execute`/`executeQuery` jen v `db/` (bezpecak N-2.4).
 9. **Kostra transakce:** opraven komentář o zrušení; `ProdejService.posledniTrzba()`; zápis značky ve `zvolZ` uvnitř `NonCancellable`; dotazy `…Po` přes `ORDER BY … LIMIT 1` (oponent N4, N5).
 10. **Testy:** doplněn seznam dotčených testů 2b/2c (oponent N2), storno se spropitným (oponent N7).
+
+### 0.7 Rozhodnutí autora (v3, 14. 12. 2026)
+
+Autor odpověděl na P1–P8 (kap. 14) přes řídicí session a návrh **schválil**. Všude varianta **A**:
+
+| Otázka | Rozhodnutí |
+|---|---|
+| P1 | čas FS v trezoru (zápis jen při shodě ±10 min) + jednorázové potvrzení data u nové produkční DB |
+| P2 | potvrzení času obsluhou za PINem s tokenem, přepočtem v transakci, oknem 10 min a auditem |
+| P3 | storno odmítnuté tržby povolit, hned odeslat, varovat a vést k nápravě originálu |
+| P4 | výchozí `id_pokl` = `MOBIL-` + 4 náhodné znaky bez 0/O, 1/I |
+| P5 | vyčerpání Z: v1 jen srozumitelná hláška a podpora |
+| P6 | veřejná `EetPriprava.kontrolaDat` v `eet`, volaná i z `priprav` (GoldenTest, SignatureJvmTest, `verify_template.py`) |
+| P7 | rozdělit: **5a** prodej, **5b** volba Z a konfigurace pokladny |
+| P8 | `trzba_shoda_cisla` hlídá jen první tržbu k číslu |
+
+**Upřesnění k P8:** R17/D1 (`16` kap. 12) **není schválená**. Varianta (a) „stejné `porad_cis` s opravenými Daty“ je jen doporučená a autor o ní rozhodne před zmrazením schématu v1. P8 A ji nepředjímá, jen jí nebrání.
 
 ---
 
@@ -1112,6 +1130,8 @@ Na zařízení: `:core:connectedAndroidDeviceTest` (API 31, 35), iOS simulátor.
 
 ## 14. Otázky pro autora
 
+**Rozhodnuto 14. 12. 2026: P1–P8 = A (kap. 0.7).**
+
 **P1 – Čím chránit prodej před hodinami vrácenými o rok po ztrátě databáze?**
 
 Kontext:
@@ -1195,11 +1215,11 @@ Varianty:
 Kontext:
 
 - Nový trigger `trzba_shoda_cisla` zabrání chybě programu, která by tržbě dala jiný čas nebo jinou částku QR, než má její číslo dokladu.
-- Schválená náprava odmítnutých tržeb R17 (a) („stejné `porad_cis` s opravenými Daty“, po odpovědi FS) ale potřebuje opravit právě chybné `dat_trzby` (typicky po špatných hodinách), a to trigger zakazuje.
+- Doporučená (zatím neschválená, autor rozhodne před zmrazením v1) náprava odmítnutých tržeb R17 (a) („stejné `porad_cis` s opravenými Daty“, po odpovědi FS) ale potřebuje opravit právě chybné `dat_trzby` (typicky po špatných hodinách), a to trigger zakazuje.
 
 Varianty:
 
-- **A (doporučeno):** trigger hlídá jen první tržbu k číslu (`WHEN NOT EXISTS (SELECT 1 FROM trzba WHERE porad_cis = new.porad_cis)`). Opravná tržba podle R17 (a) projde a běžný provoz je chráněný stejně.
+- **A (doporučeno):** trigger hlídá jen první tržbu k číslu (`WHEN NOT EXISTS (SELECT 1 FROM trzba WHERE porad_cis = new.porad_cis)`). Opravná tržba podle R17 (a), bude-li schválena, projde a běžný provoz je chráněný stejně.
 - B: trigger hlídá vždy; až se R17 (a) bude implementovat, vymění se v `.sqm` (`DROP TRIGGER` se záznamem výjimky Z11).
 - C: trigger vypustit a hlídat jen v aplikaci.
 
