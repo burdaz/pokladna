@@ -1,6 +1,6 @@
 # 25 – Návrh: prodej, číselná řada a volba Z (PR 5 `feat/core-prodej`)
 
-**Stav: v3 – SCHVÁLENO autorem 14. 12. 2026 (P1–P8 = A, kap. 0.7). Implementace: PR 5a, pak 5b.**
+**Stav: v3 – SCHVÁLENO autorem 14. 12. 2026 (P1–P8 = A, kap. 0.7). Implementace: PR 5a (odchylky kap. 0.8), pak 5b.**
 
 - v1 = architekt, commit `d6077b4`.
 - v2 = 1. kolo review (`oponent`, `bezpecak`, `kontrolor-eet`), commit `786301d`.
@@ -175,6 +175,55 @@ Autor odpověděl na P1–P8 (kap. 14) přes řídicí session a návrh **schvá
 | P8 | `trzba_shoda_cisla` hlídá jen první tržbu k číslu |
 
 **Upřesnění k P8:** R17/D1 (`16` kap. 12) **není schválená**. Varianta (a) „stejné `porad_cis` s opravenými Daty“ je jen doporučená a autor o ní rozhodne před zmrazením schématu v1. P8 A ji nepředjímá, jen jí nebrání.
+
+### 0.8 Implementace 5a: odchylky od návrhu (14. 12. 2026)
+
+Chování a schéma podle v3; jde o upřesnění a nutné technické úpravy. Volba Z, `zalozPokladnu`, `upravPokladnu`, ruční vyloučení a `navrhZ` jsou PR 5b (labely a triggery už jsou ve schématu 5a). Pokladnu nastavují testy 5a fixturou.
+
+**`eet` (P6 A)**
+
+- `EetValidation` rozdělena na `validateHlavicka` a `validateData` (`validate` = obojí, beze změny výsledku). `kontrolaVstupu` kontroluje nejdřív Data (`kontrolaDat`), pak hlavičku. Popis vady hodnot Dat začíná `Data:`, hlavičky `Hlavička:` (dřív společné `Vstup:`); kategorie `SESTAVENI` se nemění.
+- `kontrolaDat` sama odmítne vstup delší než 12 000 znaků (pro samostatné volání z `core`; `priprav` délku kontroluje už před ní).
+
+**Schéma a labely**
+
+- Labely navíc proti kap. 2.4: `Pokus.existujePrijato` (pravidlo 6, „existuje pokus `PRIJATO`“) a `Trzba.posledniTrzba` (`ProdejService.posledniTrzba`).
+- `posledniTypuSPrefixem` a `pocetTypuSPrefixemOd` mají podmínku `:prefix = substr(detail, 1, length(:prefix))`: v pořadí z kap. 2.4 SQLDelight odvodil typ `:prefix` z `length()` jako `Long`.
+- Počáteční `posledni` při INSERT řady žádný trigger nehlídá (aplikace zakládá s 0 labelem `zalozitRadu`); invariant `count = posledni` tedy platí pro řady založené aplikací (obnova ve fázi 4 přehrává po jednom).
+
+**Přidělení a prodej**
+
+- `PrideleniCisla.prideleni(ucel, kontrola, sestavData)`: parametr `kontrola` běží hned po `predProdejem` a před výpočtem `n`. Storno (`PUVODNI_NEEXISTUJE`, `NENI_PRODEJ`, `PREVYSUJE_ZBYTEK`) a `RezervaceExistuje` se tak vyhodnotí až po `overZarizeniProProdej()`, aby `predProdejem` zůstalo prvním krokem i u storna (kap. 5.5 měla kontrolu storna před přidělením).
+- `potvrdCasTelefonu`: je-li čas při přepočtu už věrohodný, vrátí `Ok` a nic nezapíše.
+- P3 A „varovat“: nové `VarovaniProdeje.PuvodniOdmitnuta` u storna tržby `ODMITNUTA`.
+- `ChybaVstupu` jako sealed typ s objekty `CastkaMimoRozsah`, `CastHotoveNeplatna`, `SoucetPolozek`, `Polozka(index)`, `PrilisPolozek`, `Doplnek`. Zakázané znaky v názvu položky = řídicí znaky a celá kategorie Unicode Cf (`CharCategory.FORMAT`, nadmnožina rozsahů z kap. 5.1).
+- `Doplnek.Zaokrouhleni` s výsledkem 0 hal. syntetickou položku nevytváří. Spropitné u QR se ukládá jako položka rezervace a přejde do tržby.
+- Čtení `posledniTrzba`, `otevrenaRezervace`, `propadlaCisla` při chybě (zavřená DB, I/O) vrátí `null`/prázdný seznam a zaloguje typ (ven propadá jen zrušení, kap. 2.1).
+- `rokOdl` z auditu volby se čte z celé historie (`auditVolbyOd(0)`). `PokladnaCore.rokyOdlozenych` plní `nactiVolbuZ(r)` z 2c (doplněno v 5a: nejvyšší rok `ODLOZENA_RADA`).
+
+**Stav řady v trezoru**
+
+- `ZarizeniTrezor.casFs`/`ulozCasFs` jsou abstraktní (bez výchozí implementace); testovací dvojníci doplněni. Obal `BezpecnyTrezor` má `ulozStavRady`, `casFs`, `ulozCasFs`.
+- `casFs` nečitelný (`Nedostupny`) = celé načtení stavu neúspěšné (audit `op=STAVY;kod`), stejně jako nečitelné stavy.
+- `OperaceTrezoru.ZAPIS_RADY` (audit `op=ZAPIS_RADY;kod`). Trvalé upozornění po K5 zápisu zmizí po dalším úspěšném zápisu.
+- Pořadí vyklízení při stropu 27: v rámci téhož roku odpadne dříve založená položka. Krok (3) „rok − 1“ při 9 Z na rok prakticky nenastane (strop zaplní jen roky mimo rok položky a rok − 1).
+
+**Počítadlo `BranaDb`**
+
+- `operace {}` zvýší počítadlo **před** kontrolou stavu (souběh se `zavri()` neunikne čekání); `ZapisDb.zapis {}` se počítá také. `hlasPoskozeni` se počítá i u zavřené instance.
+
+**CI (kap. 2.6)**
+
+- Z14c: deklarace `fun ulozStavRady`/`fun ulozCasFs` povolená kdekoli (implementace trezoru v PR 7); volání jen `platform/BezpecnyTrezor.kt` a `rada/StavRadyTrezor.kt`. Typ `StavRadyTrezor` smí i `rada/PrideleniCisla.kt` a `PokladnaCore.kt` (vznik a předání), nikdy `zarizeni/` ani mimo `core`. Samotest „Z14c mimo core (shared)“ s delegujícím voláním `x.ulozStavRady(…)` nově čeká porušení.
+- Z15d navíc chytá `.execute(null|číslo, …)` s libovolným jménem driveru.
+- Z15c u řízení transakce hlásí jen literál, který je celý SQL příkazem (`BEGIN [IMMEDIATE …]`, `COMMIT`, `ROLLBACK [TO]`, `SAVEPOINT x`, `RELEASE x`), bez ohledu na velikost písmen; jinak by hlásil např. typ buildu `"release"`.
+- Nová pravidla platí jen pro `.kt` (labely jsou v `.sq`).
+
+**Testy**
+
+- Fixture `TestDb.pokladna` zapisuje audit změny Z (`prvni;z=-><b>` / `zmena;z=<a>-><b>`) s koncovkou `;test=fixture`; pomůcka `udalosti()` ji vynechá. Testy schématu 2b/2c, kterým nové triggery zakryjí testované omezení (CHECK, FK, `trzba_vznik`), triggery v testovací DB ruší (`DROP TRIGGER`, `bezAudituZ()`), nebo přijmou kteroukoli z hlášek (`odmitneNekterou`). `kopieSWalem` zapíše předem audit `OBNOVA_ZALOHY`.
+- `TransakceNonCancellableTest` ověřuje výjimku z háčku PR 6; výjimku přímo ze `stavRady.poCommitu` bez úpravy produkčního kódu vyvolat nejde (zápis do trezoru je asynchronní a chyby nepropaguje). Část `zvolZ` je 5b.
+- `MereniProdejeTest` (opt-in, zařízení) v 5a není.
 
 ---
 
