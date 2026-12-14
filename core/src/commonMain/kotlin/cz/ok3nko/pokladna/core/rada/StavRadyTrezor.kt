@@ -154,7 +154,13 @@ internal class StavRadyTrezor(
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun cteniKPouziti(): Deferred<Nacteni> {
         val b = bezici
-        if (b != null && !b.isCancelled && (!b.isCompleted || b.getCompleted() is Nacteni.Ok)) return b
+        // běží → počkat na tentýž; dokončené → jen úspěch (pozdní výsledek)
+        val pouzitelne = when {
+            b == null || b.isCancelled -> false
+            !b.isCompleted -> true
+            else -> b.getCompleted() is Nacteni.Ok
+        }
+        if (pouzitelne) return checkNotNull(b)
         return scope.async(Dispatchers.IO) { cti() }.also { bezici = it }
     }
 
