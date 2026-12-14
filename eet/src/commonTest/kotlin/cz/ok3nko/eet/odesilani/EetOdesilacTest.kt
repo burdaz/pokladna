@@ -247,8 +247,9 @@ class EetOdesilacTest {
     }
 
     /**
-     * F10: IAE/ISE smí z `odesli` jen z kontrol před I/O – výměna se nezavolá a (mimo jednorázovost) zpráva
-     * zůstane nespotřebovaná. Brána B-2 (ISE) je v `BranaB2OdesliJvmTest` (vyžaduje reflexi, jen JVM).
+     * F10: IAE/ISE smí z `odesli` jen z kontrol před I/O – výměna se nezavolá. Že odmítnutá zpráva zůstane
+     * nespotřebovaná, ověřují `OdesilacOkrajeTest.odmitnuteVolaniZpravuNespotrebuje` a `StariZpravyTest`.
+     * Brána B-2 (ISE) je v `BranaB2OdesliJvmTest` (vyžaduje reflexi, jen JVM).
      */
     @Test
     fun kontrolyPredIoPropadnouBezVymeny() = runTest {
