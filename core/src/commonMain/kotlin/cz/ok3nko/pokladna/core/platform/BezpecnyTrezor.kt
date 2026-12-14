@@ -47,7 +47,7 @@ internal class BezpecnyTrezor(private val t: ZarizeniTrezor, private val log: Lo
         val ok = t.ulozZnackuInstalace(p, uuid)
         Zapis(ok, if (ok) 0 else KOD_ZAPIS_ODMITNUT)
     } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
-        // cizí kód trezoru: i Error → zápis neproběhl
+        // cizí kód trezoru: i Error → zápis se nepovažuje za provedený
         if (e is CancellationException) throw e
         vyjimka("ulozZnackuInstalace", e)
         Zapis(false, KOD_VYJIMKA_TREZORU)

@@ -103,7 +103,7 @@ internal class Odkladani(private val u: UpravySouboruDb, private val s: SouborDb
             smazPriznak()
             t.nazev to true
         } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
-            // nepřesunuto → false; zbytek dořeší příznak ODKLADANI
+            // nedokončeno → false; zbytek dořeší příznak ODKLADANI
             t.nazev to false
         }
     }
