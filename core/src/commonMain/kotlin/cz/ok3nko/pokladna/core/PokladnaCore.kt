@@ -36,8 +36,11 @@ import cz.ok3nko.pokladna.core.prodej.DuvodBlokaceProdeje
 import cz.ok3nko.pokladna.core.prodej.PoVznikuTrzby
 import cz.ok3nko.pokladna.core.prodej.ProdejService
 import cz.ok3nko.pokladna.core.prodej.ProdejServiceImpl
+import cz.ok3nko.pokladna.core.rada.Obsluha
+import cz.ok3nko.pokladna.core.rada.PrepocetVolby
 import cz.ok3nko.pokladna.core.rada.PrideleniCisla
 import cz.ok3nko.pokladna.core.rada.StavRadyTrezor
+import cz.ok3nko.pokladna.core.rada.TokenVolby
 import cz.ok3nko.pokladna.core.zarizeni.CteniZ
 import cz.ok3nko.pokladna.core.zarizeni.CteniZarizeni
 import cz.ok3nko.pokladna.core.zarizeni.KrokZarizeni
@@ -49,7 +52,6 @@ import cz.ok3nko.pokladna.core.zarizeni.StavZnacky
 import cz.ok3nko.pokladna.core.zarizeni.VysledekKroku7
 import cz.ok3nko.pokladna.core.zarizeni.ZarizeniNeovereneException
 import cz.ok3nko.pokladna.core.zarizeni.ZdrojDetekceDb
-import cz.ok3nko.pokladna.core.zarizeni.vyloucena
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -139,36 +141,49 @@ class PokladnaCore internal constructor(
     val rozhodnutiZarizeni: StateFlow<RozhodnutiZarizeni?> = _rozhodnutiZarizeni.asStateFlow()
 
     /**
-     * Vyloučená a volná Z pro volbu (docs/24 kap. 5; PR 5). Čte vlastní DB, trezor a odložené DB (zpevněně,
-     * kap. 5.3) na `Dispatchers.IO` s časovým rozpočtem, **pod zámkem záznamu registru** (op N-V2;
-     * nereentrantní – volání zevnitř `otevri`/`zavri` skončí `IllegalStateException`). Neplatí-li
-     * `r === rozhodnutiZarizeni.value`, vrátí [VolbaZVysledek.Neaktualni].
+     * Vyloučená a volná Z pro volbu (docs/24 kap. 5; docs/25 kap. 6). Čte vlastní DB, trezor a odložené DB
+     * (zpevněně, kap. 5.3) na `Dispatchers.IO` s časovým rozpočtem, **pod zámkem záznamu registru** (op N-V2;
+     * nereentrantní – volání zevnitř `otevri`/`zavri` skončí `IllegalStateException`) a v počítadle operací brány.
+     * Neplatí-li `r === rozhodnutiZarizeni.value`, vrátí [VolbaZVysledek.Neaktualni]. [rucne] = ruční vyloučení
+     * obsluhou (`ZdrojZ.OBSLUHA` tvrdě, kap. 6.2); dřívější ruční vyloučení se čtou z auditu volby.
      */
-    suspend fun nactiVolbuZ(r: RozhodnutiZarizeni): VolbaZVysledek =
-        zaznam.zamkni { withContext(Dispatchers.IO) { volbaPodZamkem(r) } }
+    suspend fun nactiVolbuZ(r: RozhodnutiZarizeni, rucne: RucniVylouceni = RucniVylouceni()): VolbaZVysledek =
+        zaznam.zamkni { withContext(Dispatchers.IO) { volbaPodZamkem(r, rucne) } }
 
-    private fun volbaPodZamkem(r: RozhodnutiZarizeni): VolbaZVysledek {
-        // po zavri()/poškození: rozhodnutí už neplatí (op 4)
-        if (r !== _rozhodnutiZarizeni.value || brana.zdravi.value != ZdraviDb.OK) return VolbaZVysledek.Neaktualni
-        brana.overOk()
+    /**
+     * Volba Z **bez rozhodnutí** (docs/25 kap. 6.1 [D]): onboarding PRODUKCE (ř. 7/8) a změna Z v nastavení; stejné
+     * čtení pod zámkem jako [nactiVolbuZ] s rozhodnutím. Trvá-li rozhodnutí, nebo v PLAYGROUNDU (Z = 0, volba se
+     * neprovádí) → [VolbaZVysledek.Neaktualni].
+     */
+    suspend fun nactiVolbuZ(rucne: RucniVylouceni = RucniVylouceni()): VolbaZVysledek =
+        zaznam.zamkni { withContext(Dispatchers.IO) { volbaPodZamkem(null, rucne) } }
+
+    private fun volbaPodZamkem(r: RozhodnutiZarizeni?, rucne: RucniVylouceni): VolbaZVysledek {
+        // po zavri()/poškození: rozhodnutí už neplatí (op 4); PG Z nevolí (docs/24 kap. 9)
+        val plati = prostredi == EetEnvironment.PRODUKCE && r === _rozhodnutiZarizeni.value &&
+            brana.zdravi.value == ZdraviDb.OK
+        return if (plati) brana.operace { volbaVOperaci(r, rucne) } else VolbaZVysledek.Neaktualni
+    }
+
+    @Suppress("CyclomaticComplexMethod", "LongMethod") // čtení zdrojů volby v pořadí docs/24 kap. 5.1
+    private fun volbaVOperaci(r: RozhodnutiZarizeni?, rucne: RucniVylouceni): VolbaZVysledek {
+        val generace = generaceVolby // před čtením: souběžně vyřešená volba token zneplatní
         val priznak = runCatching { odkladani.nactiPriznak() }.getOrNull() // jakýkoli stav (op N-V2)
         // op 1: rok podle hodin teď; liší-li se od roku detekce (oprava hodin), základ je menší z obou
         // (řady od min − 1, tvrdě od min) a volba je neúplná
         val rokTed = KrokZarizeni.rokZ(ted())
-        val rok = if (r.rok == null || rokTed == null) null else minOf(r.rok, rokTed)
-        val hodinySeZmenily = r.rok != rokTed
+        val rok = when {
+            r == null -> rokTed
+            r.rok == null || rokTed == null -> null
+            else -> minOf(r.rok, rokTed)
+        }
+        val hodinySeZmenily = r != null && r.rok != rokTed
         val nalezy = mutableListOf<NalezZ>()
         val rokyOdl = mutableListOf<Int>()
         val neuplnost = mutableListOf<Neuplnost>()
         val zdroj = ZdrojDetekceDb(db, brana)
-        zdroj.cisloZarizeni()?.takeIf { it in 1..9 }?.let { nalezy += NalezZ(it, null, ZdrojZ.DB_POKLADNA) }
-        zdroj.radyOd(rok?.minus(1) ?: ROK_MIN).filter { it.second in 1..9 }
-            .forEach { (rr, z, _) -> nalezy += NalezZ(z, rr, ZdrojZ.DB_RADA) }
-        when (val t = trezor.stavyRady(prostredi)) {
-            is Trezor.Nalezeno -> t.hodnota.forEach { nalezy += NalezZ(it.z, it.rok, ZdrojZ.TREZOR) }
-            is Trezor.Nedostupny -> neuplnost += Neuplnost.TrezorNedostupny(t.kod)
-            Trezor.Chybi -> Unit
-        }
+        val vlastni = PrepocetVolby.nalezyVlastniDb(zdroj, rok)
+        val stavy = trezor.stavyRady(prostredi)
         val s = SouborDb(prostredi)
         val cteni = CteniZarizeni(uloziste, s, allowlistVlastniDb(), PokladnaDb.Schema.version)
         val odl = s.odlozeneZVypisu(uloziste.upravy.vypis())
@@ -197,10 +212,44 @@ class PokladnaCore internal constructor(
             }
         }
         if (rok == null || hodinySeZmenily) neuplnost += Neuplnost.HodinyNeverohodne
-        rokyOdlozenych = rokOdlozenychProKontrolu(rokyOdl, rokTed)
-        val v = VolbaZVysledek.Volba(vyloucena(nalezy, rok), neuplnost)
-        log?.i { "Volba Z: vyloučeno ${v.vyloucena.size}, neúplnost ${neuplnost.size}, volná ${v.volnaZ.size}" }
+        val rokOdl = rokOdlozenychProKontrolu(rokyOdl, rokTed)
+        rokyOdlozenych = rokOdl
+        val zAuditu = brana.hlidej { db.udalostQueries.auditVolbyOd(0).executeAsList() }.mapNotNull { it.detail }
+        val t = TokenVolby(r, generace, rokTed, rok, nalezy.toList(), neuplnost.toList(), rokOdl, rucne)
+        val obsluha = Obsluha.z(rucne) + Obsluha.zAuditu(zAuditu)
+        val v0 = PrepocetVolby.volba(t, vlastni, stavy, obsluha, false)
+        // docs/25 kap. 6.1 (a)–(c): NOVA_DB s prázdnou evidencí a úplnou volbou smí nabídnout stávající Z
+        // (zvolZ podmínky ověří znovu v transakci)
+        val v = if (r?.duvod == DuvodRozhodnuti.NOVA_DB && v0.uplne && zdroj.evidencePrazdna()) {
+            PrepocetVolby.volba(t, vlastni, stavy, obsluha, true)
+        } else {
+            v0
+        }
+        log?.i { "Volba Z: vyloučeno ${v.vyloucena.size}, neúplnost ${v.neuplnost.size}, volná ${v.volnaZ.size}" }
         return v
+    }
+
+    /**
+     * Generace volby Z (docs/25 kap. 10): zvýší se po každém zapsaném novém Z nebo první konfiguraci; token starší
+     * volby pak neplatí. Mění se jen na `zapis.dispatcher`.
+     */
+    @Volatile
+    internal var generaceVolby: Long = 0
+        private set
+
+    /**
+     * Po commitu nového Z nebo první konfigurace (docs/25 kap. 6.3; jen na `zapis.dispatcher`): rozhodnutí `null`,
+     * nová generace volby; [znacka] = značka (nové) instalace čeká (`CEKA_BLOKUJE`, prodej stojí do zápisu;
+     * oponent 21: ne u `RESTART_RADY`). Přepočet upozornění je po commitu jen doplněk – chyba se nepropaguje.
+     */
+    internal fun poVyreseniVolby(znacka: Boolean) {
+        _rozhodnutiZarizeni.value = null
+        generaceVolby++
+        if (znacka) krok7 = krok7.sZnackou(StavZnacky.CEKA_BLOKUJE, audit = null)
+        aktualizujUpozorneniZarizeni()
+        runCatching { obnovOdvozenaUpozorneni() }.onFailure {
+            log?.w { "Přepočet upozornění po volbě Z selhal: ${it::class.simpleName}" }
+        }
     }
 
     /**
@@ -400,7 +449,7 @@ class PokladnaCore internal constructor(
         }
     }
 
-    private fun krokZarizeni(d: PokladnaDb) =
+    internal fun krokZarizeni(d: PokladnaDb) =
         KrokZarizeni(prostredi, trezor, odkladani, ZdrojDetekceDb(d, brana), zapis, ted, uloziste.jeIos, log)
 
     /** Trvalá upozornění z posledního kroku 7 (docs/24 kap. 2.1). */
@@ -580,8 +629,6 @@ class PokladnaCore internal constructor(
     }
 
     companion object {
-        private const val ROK_MIN = 2026
-
         /** [Q1 A]: okno a počet nepotvrzených poškození pro trvalé upozornění. */
         internal const val OPAKOVANI_OKNO_S = 30L * 86_400
         internal const val OPAKOVANI_POCET = 2L

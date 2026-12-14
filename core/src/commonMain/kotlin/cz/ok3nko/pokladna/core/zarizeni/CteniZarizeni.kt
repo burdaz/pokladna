@@ -199,12 +199,12 @@ internal class CteniZarizeni(
 /**
  * Vylučování Z (docs/24 kap. 5.2, [K4 A]): `DB_POKLADNA` vždy tvrdě; řady (DB, trezor, odložené) s rokem
  * ≥ aktuální tvrdě, předchozí rok měkce, starší se ignorují; `ODLOZENA_POKLADNA` podle [NalezZ.vynutitTvrde];
- * `rok == null` → vše tvrdě.
+ * `OBSLUHA` (ruční vyloučení, docs/25 kap. 6.2) vždy tvrdě; `rok == null` → vše tvrdě.
  */
 internal fun vyloucena(nalezy: List<NalezZ>, rok: Int?): List<VyloucenaZ> = nalezy.mapNotNull { n ->
     val tvrda = when {
         rok == null -> true
-        n.zdroj == ZdrojZ.DB_POKLADNA -> true
+        n.zdroj == ZdrojZ.DB_POKLADNA || n.zdroj == ZdrojZ.OBSLUHA -> true
         n.zdroj == ZdrojZ.ODLOZENA_POKLADNA -> n.vynutitTvrde
         n.rok == null -> true
         n.rok >= rok -> true
