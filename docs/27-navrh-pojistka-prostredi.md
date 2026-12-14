@@ -201,7 +201,7 @@ internal fun provedStart(
 - **Záměrně bez tlačítka k obejití** (pokračovat, přepnout prostředí, smazat data). Bez typu binárky a ID na obrazovce.
 - **ViewModel** `ChybaProstrediViewModel(duvod, logovani: Logovani?)`: `uiState(kod, sdileniDostupne, sdileniBezi, chybaSdileni)`, akce `sdilejLog()`.
 - **Nic jiného:** žádná navigace, DB, `ZarizeniTrezor`, `P12Loader`, odesílač, BLE oprávnění ani plánování. **Evidence a DB zůstanou beze změny.** Zapisuje se jen log.
-- **Log** (Warn, jeden řádek, tag `Prostredi` jako lokální konstanta v `shared` [D]): `pojistka: ZABLOKOVANO kod=P5 binarka=debug|release|? id=<ID>|<nezjisteno>|<neplatne, delka N> chyba=<simpleName>?`. ID se zapíše doslova, jen pokud odpovídá `[A-Za-z0-9._-]{1,100}`. Žádné zprávy výjimek ani cesty.
+- **Log** (Warn, jeden řádek, tag `Prostredi` jako lokální konstanta v `shared` [D]): `pojistka: ZABLOKOVANO kod=P5 binarka=debug|release|? id=<ID>|[nezjisteno]|[neplatne, delka N] chyba=<simpleName>?`. ID se zapíše doslova, jen pokud odpovídá `[A-Za-z0-9._-]{1,100}`. Žádné zprávy výjimek ani cesty.
 
 ## 3. Rozhodovací tabulka
 

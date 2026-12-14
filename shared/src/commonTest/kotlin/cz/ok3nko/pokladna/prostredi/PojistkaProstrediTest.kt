@@ -148,12 +148,12 @@ class PojistkaProstrediTest {
     @Test
     fun sanitizaceIdVLogu() {
         assertEquals(ID_PRODUKCE, sanitizuj(ID_PRODUKCE))
-        assertEquals("<nezjisteno>", sanitizuj(null))
-        assertEquals("<neplatne, delka 0>", sanitizuj(""))
-        assertEquals("<neplatne, delka 19>", sanitizuj("cz.ok3nko.pokladna\u0000"))
-        assertEquals("<neplatne, delka 18>", sanitizuj("cz.ok3nko.pokladn\u0430"))
-        assertEquals("<neplatne, delka 4>", sanitizuj("a/b "))
-        assertEquals("<neplatne, delka 101>", sanitizuj("a".repeat(101)))
+        assertEquals("[nezjisteno]", sanitizuj(null))
+        assertEquals("[neplatne, delka 0]", sanitizuj(""))
+        assertEquals("[neplatne, delka 19]", sanitizuj("cz.ok3nko.pokladna\u0000"))
+        assertEquals("[neplatne, delka 18]", sanitizuj("cz.ok3nko.pokladn\u0430"))
+        assertEquals("[neplatne, delka 4]", sanitizuj("a/b "))
+        assertEquals("[neplatne, delka 101]", sanitizuj("a".repeat(101)))
         assertEquals("a".repeat(100), sanitizuj("a".repeat(100)))
     }
 
@@ -168,7 +168,7 @@ class PojistkaProstrediTest {
             "😀",
         )
         for (n in nebezpecne) {
-            assertEquals("<neplatne, delka ${n.length}>", sanitizuj(n))
+            assertEquals("[neplatne, delka ${n.length}]", sanitizuj(n))
             val stav = StavStartu.Zablokovano(DuvodBlokace.CIZI_ID, "debug")
             val radek = radekBlokace(stav, VstupyPojistky(true, n, n))
             assertEquals(1, radek.lines().size, "řádek musí zůstat jeden")
@@ -186,11 +186,11 @@ class PojistkaProstrediTest {
         )
         val chyba = StavStartu.Zablokovano(DuvodBlokace.CHYBA_CTENI, "?")
         assertEquals(
-            "pojistka: ZABLOKOVANO kod=P1 binarka=? id=<nezjisteno> chyba=SecurityException",
+            "pojistka: ZABLOKOVANO kod=P1 binarka=? id=[nezjisteno] chyba=SecurityException",
             radekBlokace(chyba, VstupyPojistky(null, null, "SecurityException")),
         )
         assertEquals(
-            "pojistka: ZABLOKOVANO kod=P1 binarka=? id=<neplatne, delka 3> chyba=<neplatne, delka 5>",
+            "pojistka: ZABLOKOVANO kod=P1 binarka=? id=[neplatne, delka 3] chyba=[neplatne, delka 5]",
             radekBlokace(chyba, VstupyPojistky(null, "a b", "x:/y\n")),
         )
     }

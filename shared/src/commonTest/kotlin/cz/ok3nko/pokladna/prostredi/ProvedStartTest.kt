@@ -254,8 +254,13 @@ class ProvedStartTest {
         spust(VstupyPojistky(true, "x\npojistka: Povoleno"))
         val warn = udalosti.filter { it.startsWith("log:Warn:") }
         assertEquals(1, warn.size)
-        // značku „<neplatne, delka N>“ redakce logu (core) nahrazuje „<xml odstraněno>“ – proto jen invarianty
-        assertTrue(warn.single().startsWith("log:Warn:Prostredi:pojistka: ZABLOKOVANO kod=P4 binarka=debug id="), warn.single())
+        // značka v hranatých závorkách – „<…>“ by redakce logu (core) nahradila „<xml odstraněno>“
+        assertTrue(
+            warn.single().startsWith(
+                "log:Warn:Prostredi:pojistka: ZABLOKOVANO kod=P4 binarka=debug id=[neplatne, delka 20]",
+            ),
+            warn.single(),
+        )
         assertTrue(!warn.single().contains("Povoleno"), warn.single())
         assertTrue(!warn.single().contains('\n'), warn.single())
     }

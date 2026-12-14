@@ -91,7 +91,7 @@ internal fun radekBlokace(stav: StavStartu.Zablokovano, vstupy: VstupyPojistky):
 }
 
 internal fun sanitizuj(hodnota: String?): String = when {
-    hodnota == null -> "<nezjisteno>"
+    hodnota == null -> "[nezjisteno]"
     POVOLENE_ID.matches(hodnota) -> hodnota
-    else -> "<neplatne, delka ${hodnota.length}>"
+    else -> "[neplatne, delka ${hodnota.length}]"
 }
