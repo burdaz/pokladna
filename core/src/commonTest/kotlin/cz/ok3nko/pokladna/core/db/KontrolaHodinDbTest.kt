@@ -2,6 +2,8 @@ package cz.ok3nko.pokladna.core.db
 
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.format.EetFormat
+import cz.ok3nko.pokladna.core.OdpovediVolby
+import cz.ok3nko.pokladna.core.ZmenaZVysledek
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.model.ZpusobVraceni
 import cz.ok3nko.pokladna.core.platform.StavRady
@@ -155,6 +157,32 @@ class KontrolaHodinDbTest {
         c4.rokyOdlozenych = 2028
         neverohodny(c4.prodej.prodejHotove(listOf(pol()), h(4_500)), DuvodNeverohodnehoCasu.ROK_PRED_POTVRZENYM)
         assertEquals(1, c4.udalosti().count { it.startsWith(TypUdalosti.NEVEROHODNY_CAS.kod) })
+    }
+
+    /**
+     * `zvolZ` s rokem pod rokem odložených DB (kap. 4.3): čitelná odložená DB s řadou 2028, hodiny v 2027 →
+     * `NeverohodnyCas(ROK_PRED_POTVRZENYM)` (nepotvrditelné), nic se nezapíše.
+     */
+    @Test
+    fun zvolZSRokemPodOdlozenymi() = sCore { adresar ->
+        pripravProdukci(adresar) { it.pokladna(1) }
+        odlozCitelnou(adresar, 1_700_000_000) { t ->
+            t.pokladna(5)
+            t.trzba(porad = t.cislo(rok = 2028, z = 5))
+        }
+        val o = Otevirac(adresar)
+        val c = o.prod()
+        val r = assertNotNull(c.rozhodnutiZarizeni.value)
+        val v = c.volba(r)
+        assertTrue(v.uplne, "${v.neuplnost}")
+        assertEquals(2028, v.token?.rokOdl)
+        val pred = c.udalosti()
+        assertEquals(
+            ZmenaZVysledek.NeverohodnyCas(DuvodNeverohodnehoCasu.ROK_PRED_POTVRZENYM),
+            c.zvolZ(v, 2, ID_POKL, OdpovediVolby(null, false)),
+        )
+        assertEquals(1L, c.zDb())
+        assertEquals(pred, c.udalosti())
     }
 
     /** R22: `JEN_OVERENI` → vše `JenOvereni`, kontrola hodin se nespouští. */

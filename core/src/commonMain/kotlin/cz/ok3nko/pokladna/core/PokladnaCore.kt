@@ -41,6 +41,7 @@ import cz.ok3nko.pokladna.core.rada.PrepocetVolby
 import cz.ok3nko.pokladna.core.rada.PrideleniCisla
 import cz.ok3nko.pokladna.core.rada.StavRadyTrezor
 import cz.ok3nko.pokladna.core.rada.TokenVolby
+import cz.ok3nko.pokladna.core.rada.VolbaZ
 import cz.ok3nko.pokladna.core.zarizeni.CteniZ
 import cz.ok3nko.pokladna.core.zarizeni.CteniZarizeni
 import cz.ok3nko.pokladna.core.zarizeni.KrokZarizeni
@@ -158,6 +159,14 @@ class PokladnaCore internal constructor(
     suspend fun nactiVolbuZ(rucne: RucniVylouceni = RucniVylouceni()): VolbaZVysledek =
         zaznam.zamkni { withContext(Dispatchers.IO) { volbaPodZamkem(null, rucne) } }
 
+    /**
+     * Volba nového Z (docs/25 kap. 6.3): [volba] z [nactiVolbuZ], Z z volných Z přepočtených v transakci. Jedna
+     * transakce (`CISLO_PROPADLO` → audit vyřešení → Z a `id_pokl` → u klonu nová instalace), pak rozhodnutí `null`,
+     * pak značka. Jen PRODUKCE (`PLAYGROUND` → `Nepovoleno`).
+     */
+    suspend fun zvolZ(volba: VolbaZVysledek.Volba, z: Int, idPokl: String, odpovedi: OdpovediVolby): ZmenaZVysledek =
+        volbaZ.zvolZ(volba, z, idPokl, odpovedi)
+
     private fun volbaPodZamkem(r: RozhodnutiZarizeni?, rucne: RucniVylouceni): VolbaZVysledek {
         // po zavri()/poškození: rozhodnutí už neplatí (op 4); PG Z nevolí (docs/24 kap. 9)
         val plati = prostredi == EetEnvironment.PRODUKCE && r === _rozhodnutiZarizeni.value &&
@@ -165,7 +174,7 @@ class PokladnaCore internal constructor(
         return if (plati) brana.operace { volbaVOperaci(r, rucne) } else VolbaZVysledek.Neaktualni
     }
 
-    @Suppress("CyclomaticComplexMethod", "LongMethod") // čtení zdrojů volby v pořadí docs/24 kap. 5.1
+    @Suppress("CyclomaticComplexMethod") // čtení všech zdrojů volby v pořadí docs/24 kap. 5.1 (dříve v baseline)
     private fun volbaVOperaci(r: RozhodnutiZarizeni?, rucne: RucniVylouceni): VolbaZVysledek {
         val generace = generaceVolby // před čtením: souběžně vyřešená volba token zneplatní
         val priznak = runCatching { odkladani.nactiPriznak() }.getOrNull() // jakýkoli stav (op N-V2)
@@ -516,6 +525,12 @@ class PokladnaCore internal constructor(
 
     /** Prodej (docs/25 kap. 5): hotově, QR, storno. V PRODUKCI stojí do vyřešení rozhodnutí o zařízení. */
     val prodej: ProdejService = ProdejServiceImpl(this)
+
+    /** Volba Z a konfigurace pokladny (docs/25 kap. 6); jediné místo změny Z a instalace (kontrola Z15b). */
+    internal val volbaZ = VolbaZ(this)
+
+    /** Konfigurace pokladny (docs/25 kap. 6.5, 9): Z jen přes volbu, PLAYGROUND Z = 0. */
+    val konfigurace: KonfiguracePokladny get() = volbaZ
     private var kontrola: Job? = null
     private var zavreno = false
 

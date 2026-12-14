@@ -43,6 +43,7 @@ internal sealed interface Prideleni {
  * Vše běží **uvnitř** `ZapisDb.zapisovaTransakce` na `zapis.dispatcher`; prvním krokem je [predProdejem]
  * (rozhodnutí o zařízení, značka, K5, `TREZOR_BEZ_PODPORY`, kontrola hodin) – bez TOCTOU.
  */
+@Suppress("TooManyFunctions") // jediný soubor přidělení a vstupů kontroly hodin (kontrola Z15) – záměrně pohromadě
 internal class PrideleniCisla(private val core: PokladnaCore, private val stavRady: StavRadyTrezor) {
 
     /** Krok 1–3b (kap. 3.5): zařízení, pokladna, hodiny a varování. */
@@ -140,6 +141,18 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
         return null
     }
 
+    /**
+     * Kontrola hodin pro volbu Z a první konfiguraci (docs/25 kap. 4.3, 6.3): stejná pravidla jako prodej, navíc
+     * rok odložených DB z tokenu volby ([rokOdl]; `zvolZ` odmítne `rok(teď) <` rok odložených). Rozhodují jen
+     * **nepotvrditelné** důvody: potvrditelné (pravidla 3, 5 jen z vlastních čísel, 6) by volbu zablokovaly bez
+     * tokenu (prodej při rozhodnutí stojí dřív, než token vznikne) – ověří je až první prodej po volbě.
+     * @return důvod, nebo `null` = volbu lze zapsat
+     */
+    fun PokladnaDb.hodinyVolby(ted: Long, rokOdl: Int?): DuvodNeverohodnehoCasu? {
+        val v = KontrolaHodin.vyhodnot(ted, vstupyHodin(ted, rokOdl)) as? VerdiktHodin.Neverohodne ?: return null
+        return if (v.potvrditLze) null else v.duvod
+    }
+
     private fun PokladnaDb.pokladna(): Pokladna? = konfiguraceQueries.pokladna().executeAsOneOrNull()?.let {
         Pokladna(it.eic_popl, it.id_jednotky.toInt(), it.id_pokl, it.cislo_zarizeni.toInt(), it.mezni_doba_ms)
     }
@@ -153,18 +166,22 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
         if (v.predMinimalnimDatem) add(VarovaniProdeje.PredMinimalnimDatem)
     }
 
-    /** Vstupy kontroly hodin (kap. 4.1) čtené v transakci; po potvrzení času podle snímku (kap. 4.5). */
-    private fun PokladnaDb.vstupyHodin(ted: Long): VstupyHodin {
+    /**
+     * Vstupy kontroly hodin (kap. 4.1) čtené v transakci; po potvrzení času podle snímku (kap. 4.5). [rokOdlNavic] =
+     * rok odložených DB z tokenu volby Z (kap. 4.3; stejný filtr ≤ rok(teď) + 1).
+     */
+    private fun PokladnaDb.vstupyHodin(ted: Long, rokOdlNavic: Int? = null): VstupyHodin {
         val prod = core.prostredi == EetEnvironment.PRODUKCE
         val (casDb, rokDb) = vlastniZaznamy()
         val casFs = if (prod) stavRady.casFs else null
+        val rok = PragueTime.rok(ted)
         return VstupyHodin(
             prostredi = core.prostredi,
             posledniCasDb = casDb,
             rokyVlastni = rokDb,
             datPrijOvereny = pokusQueries.datPrijOvereny().executeAsOneOrNull()?.dat_prij,
             casFs = casFs,
-            rokOdlozenych = rokOdlozenych(PragueTime.rok(ted)),
+            rokOdlozenych = listOfNotNull(rokOdlozenych(rok), rokOdlNavic?.takeIf { it <= rok + 1 }).maxOrNull(),
             stavyTrezoru = if (prod) stavRady.stavy else emptyList(),
             datumOvereno = prod && (casFs != null || datumOverenoVDb()),
             evidencePrazdna = ciselnaRadaQueries.evidencePrazdna().executeAsOne(),
