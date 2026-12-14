@@ -109,7 +109,8 @@ private class IosKeySigner(private val key: SecKeyRef, override val certificateD
         podepis(data)
     } catch (e: EetPodpisException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // jiná výjimka z podepis() než EetPodpisException → PODPIS (docs/20 kap. 3.3)
         throw EetPodpisException(DruhChybyPodpisu.PODPIS, null, PuvodChyby.z(e))
     }
 

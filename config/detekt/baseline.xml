@@ -2,23 +2,47 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
+    <ID>ComplexCondition:EetPodpisException.kt:PuvodChyby$c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9' || c == '_' || c == '$' || c == '&lt;' || c == '.'</ID>
     <ID>ComplexCondition:EetResponseParser.kt:EetResponseParser$faultcodes.size &gt; 1 || faultstrings.size &gt; 1 || codes12.size &gt; 1 || values12.size &gt; 1</ID>
+    <ID>ComplexCondition:LokalniServer.kt:LokalniServer$(b == '\r'.code &amp;&amp; konec % 2 == 0) || (b == '\n'.code &amp;&amp; konec % 2 == 1)</ID>
+    <ID>ComplexCondition:UpravySouboruDb.kt:ch in 'A'..'Z' || ch in 'a'..'z' || ch in '0'..'9' || ch in "/._~-"</ID>
+    <ID>CyclomaticComplexMethod:CteniZarizeni.kt:CteniZarizeni$private fun cti: CteniZ</ID>
     <ID>CyclomaticComplexMethod:DiagnostikaScreen.kt:@Composable fun DiagnostikaScreen</ID>
     <ID>CyclomaticComplexMethod:EetResponseParser.kt:EetResponseParser$private fun odpoved: EetResult</ID>
+    <ID>CyclomaticComplexMethod:KrokZarizeni.kt:KrokZarizeni$fun proved: VysledekKroku7</ID>
+    <ID>CyclomaticComplexMethod:MapovaniVyjimek.kt:private fun typovana: Mapovani?</ID>
     <ID>CyclomaticComplexMethod:MiniXml.kt:MiniXml.Parser$private fun startTag</ID>
-    <ID>FunctionNaming:MainViewController.kt:fun MainViewController</ID>
+    <ID>CyclomaticComplexMethod:PokladnaCore.kt:PokladnaCore$private fun volbaPodZamkem: VolbaZVysledek</ID>
+    <ID>CyclomaticComplexMethod:PokladnaCore.kt:PokladnaCore$suspend fun potvrdPuvodniTelefon: PotvrzeniZarizeni</ID>
+    <ID>CyclomaticComplexMethod:Priznak.kt:internal fun vyhodnotPriznak: PoPriznaku</ID>
+    <ID>CyclomaticComplexMethod:SqliteKod.android.kt:internal actual fun sqliteKodPlatformy: Int?</ID>
+    <ID>DestructuringDeclarationWithTooManyEntries:CteniZarizeni.kt:CteniZarizeni$val (hlavni, wal, shm, zurnal) = s.sPomocnymi(n)</ID>
+    <ID>FunctionNaming:MainViewController.kt:@Suppress("ktlint:standard:function-naming") fun MainViewController</ID>
     <ID>LongMethod:DiagnostikaScreen.kt:@Composable fun DiagnostikaScreen</ID>
+    <ID>LongMethod:KrokZarizeni.kt:KrokZarizeni$fun proved: VysledekKroku7</ID>
     <ID>LongMethod:MiniXml.kt:MiniXml.Parser$private fun startTag</ID>
+    <ID>LongMethod:Sha256.kt:Sha256$fun digest: ByteArray</ID>
+    <ID>LoopWithTooManyJumpStatements:MapovaniVyjimek.kt:for</ID>
     <ID>LoopWithTooManyJumpStatements:MiniXml.kt:MiniXml.Parser$while</ID>
     <ID>LoopWithTooManyJumpStatements:Ocisteni.kt:Ocisteni$while</ID>
-    <ID>MagicNumber:DiagnostikaScreen.kt:384</ID>
-    <ID>MagicNumber:DiagnostikaScreen.kt:60</ID>
+    <ID>LoopWithTooManyJumpStatements:PokladnaCore.kt:PokladnaCore$for</ID>
+    <ID>LoopWithTooManyJumpStatements:PosixServer.kt:PosixServer$while</ID>
+    <ID>LoopWithTooManyJumpStatements:SouboryDbIos.kt:while</ID>
     <ID>MagicNumber:BlePrinter.kt:BlePrinter$15</ID>
     <ID>MagicNumber:BlePrinter.kt:BlePrinter$500</ID>
     <ID>MagicNumber:BlePrinter.kt:BlePrinter$5_000</ID>
     <ID>MagicNumber:BlePrinter.kt:BlePrinter$8</ID>
+    <ID>MagicNumber:CteniZarizeni.kt:CteniZarizeni$2000</ID>
+    <ID>MagicNumber:CteniZarizeni.kt:CteniZarizeni$2026</ID>
+    <ID>MagicNumber:CteniZarizeni.kt:CteniZarizeni$2099</ID>
+    <ID>MagicNumber:CteniZarizeni.kt:CteniZarizeni$3</ID>
+    <ID>MagicNumber:CteniZarizeni.kt:CteniZarizeni$9</ID>
+    <ID>MagicNumber:DetekceZarizeni.kt:Situace$0xFF</ID>
+    <ID>MagicNumber:DetekceZarizeni.kt:Situace$16</ID>
+    <ID>MagicNumber:DetekceZarizeni.kt:Situace$8</ID>
+    <ID>MagicNumber:DiagnostikaScreen.kt:384</ID>
+    <ID>MagicNumber:DiagnostikaScreen.kt:60</ID>
     <ID>MagicNumber:DriverFactory.kt:16</ID>
-    <ID>MagicNumber:EetClient.kt:EetClient$2_000</ID>
     <ID>MagicNumber:EetFormat.kt:EetFormat$100</ID>
     <ID>MagicNumber:EetFormat.kt:EetFormat$11</ID>
     <ID>MagicNumber:EetFormat.kt:EetFormat$12</ID>
@@ -40,6 +64,10 @@
     <ID>MagicNumber:EetResponseParser.kt:EetResponseParser$4</ID>
     <ID>MagicNumber:EetResponseParser.kt:EetResponseParser$5</ID>
     <ID>MagicNumber:EetResponseParser.kt:EetResponseParser$8</ID>
+    <ID>MagicNumber:EetSigner.kt:10</ID>
+    <ID>MagicNumber:EetSigner.kt:12</ID>
+    <ID>MagicNumber:EetTransport.kt:300</ID>
+    <ID>MagicNumber:EetTransport.kt:399</ID>
     <ID>MagicNumber:EetValidation.kt:EetValidation$10</ID>
     <ID>MagicNumber:EetValidation.kt:EetValidation$4</ID>
     <ID>MagicNumber:EetXml.kt:MessageIds.Companion$16</ID>
@@ -66,6 +94,11 @@
     <ID>MagicNumber:EscPos.kt:EscPos.Companion$4</ID>
     <ID>MagicNumber:EscPos.kt:EscPos.Companion$80</ID>
     <ID>MagicNumber:EscPos.kt:EscPos.Companion$96</ID>
+    <ID>MagicNumber:KlasifikacePodpisu.kt:KlasifikacePodpisu$33</ID>
+    <ID>MagicNumber:KrokZarizeni.kt:KrokZarizeni.Companion$2026</ID>
+    <ID>MagicNumber:KrokZarizeni.kt:KrokZarizeni.Companion$2099</ID>
+    <ID>MagicNumber:MapovaniVyjimek.kt:0xFF</ID>
+    <ID>MagicNumber:MapovaniVyjimek.kt:16</ID>
     <ID>MagicNumber:MiniXml.kt:MiniXml$0x10000</ID>
     <ID>MagicNumber:MiniXml.kt:MiniXml$0x10FFFF</ID>
     <ID>MagicNumber:MiniXml.kt:MiniXml$0x20</ID>
@@ -106,6 +139,12 @@
     <ID>MagicNumber:Ocisteni.kt:Ocisteni$0xFFFB</ID>
     <ID>MagicNumber:Platform.android.kt:1000</ID>
     <ID>MagicNumber:Platform.jvm.kt:1000</ID>
+    <ID>MagicNumber:Platforma.kt:StavRady$2026</ID>
+    <ID>MagicNumber:Platforma.kt:StavRady$2099</ID>
+    <ID>MagicNumber:Platforma.kt:StavRady$9</ID>
+    <ID>MagicNumber:Platforma.kt:StavRady$9_999_999</ID>
+    <ID>MagicNumber:PokladnaCore.kt:PokladnaCore$3</ID>
+    <ID>MagicNumber:PokladnaCore.kt:PokladnaCore$9</ID>
     <ID>MagicNumber:PragueTime.kt:PragueTime$146_097</ID>
     <ID>MagicNumber:PragueTime.kt:PragueTime$25</ID>
     <ID>MagicNumber:PragueTime.kt:PragueTime$3600</ID>
@@ -120,6 +159,9 @@
     <ID>MagicNumber:PredkontrolaDb.kt:PredkontrolaDb$62</ID>
     <ID>MagicNumber:PredkontrolaDb.kt:PredkontrolaDb$63</ID>
     <ID>MagicNumber:PredkontrolaDb.kt:PredkontrolaDb$8</ID>
+    <ID>MagicNumber:Priznak.kt:Priznak.Companion$0x20</ID>
+    <ID>MagicNumber:Priznak.kt:Priznak.Companion$0x7E</ID>
+    <ID>MagicNumber:Priznak.kt:Priznak.Companion$5</ID>
     <ID>MagicNumber:Sha256.kt:Sha256$0xff</ID>
     <ID>MagicNumber:Sha256.kt:Sha256$16</ID>
     <ID>MagicNumber:Sha256.kt:Sha256$24</ID>
@@ -130,119 +172,138 @@
     <ID>MagicNumber:Sha256.kt:Sha256$64</ID>
     <ID>MagicNumber:Sha256.kt:Sha256$7</ID>
     <ID>MagicNumber:Sha256.kt:Sha256$8</ID>
-    <ID>MatchingDeclarationName:BluetoothState.kt:BluetoothStatus</ID>
-    <ID>MaxLineLength:DiagnostikaScreen.kt:" (digest ${if (digestOk) "OK" else "chyba"}, podpis ${if (signatureOk) "OK" else "chyba"})"</ID>
-    <ID>MaxLineLength:DiagnostikaScreen.kt:Button</ID>
-    <ID>MaxLineLength:DiagnostikaScreen.kt:OutlinedButton</ID>
-    <ID>MaxLineLength:DiagnostikaScreen.kt:Text("Odešle testovací tržbu 1,00 Kč. POK z playgroundu končí -ff a není platný.", style = MaterialTheme.typography.bodySmall)</ID>
-    <ID>MaxLineLength:DiagnostikaScreen.kt:if (devices.isNotEmpty()) Text("Klepnutím na zařízení vytisknete testovací účtenku.", style = MaterialTheme.typography.bodySmall)</ID>
-    <ID>MaxLineLength:DiagnostikaScreen.kt:say("✔ Import OK: ${loaded.subject}\n EIČ: ${loaded.eic}, platnost do: ${loaded.notAfter ?: "?"}\n úložiště: ${loaded.storage}")</ID>
-    <ID>MaxLineLength:DiagnostikaScreen.kt:val client = EetClient(EetEnvironment.PLAYGROUND, cert.signer, httpClient = SharedHttp.client, timeoutMillis = 10_000)</ID>
-    <ID>MaxLineLength:BlePrinter.kt:BlePrinter$log("Služba ${s.serviceUuid}: " + s.characteristics.joinToString { "${it.characteristicUuid.toString().take(8)}[${it.properties}]" })</ID>
-    <ID>MaxLineLength:EetClientOdpovedTest.kt:EetClientOdpovedTest$"&lt;faultcode&gt;soapenv:Server.Busy&lt;/faultcode&gt;&lt;faultstring&gt;Busy &amp;amp; down&lt;/faultstring&gt;&lt;/soapenv:Fault&gt;&lt;/soapenv:Body&gt;&lt;/soapenv:Envelope&gt;"</ID>
-    <ID>MaxLineLength:EetClientOdpovedTest.kt:EetClientOdpovedTest$content</ID>
-    <ID>MaxLineLength:EetClientOdpovedTest.kt:EetClientOdpovedTest$headers = headersOf(HttpHeaders.Location to listOf("https://jinde.example/eet"), "X-Global-Transaction-Id" to listOf("r1"))</ID>
-    <ID>MaxLineLength:EetClientOdpovedTest.kt:EetClientOdpovedTest$odeslat(MockEngine { respond(content = potvrzeni + " ".repeat(70_000), status = HttpStatusCode.OK) }).result</ID>
-    <ID>MaxLineLength:EetClientTest.kt:EetClientTest$"&lt;Potvrzeni pok=\"b3a09b52-7c87-4014-a496-4c7a53cf9125-ff\" test=\"true\"/&gt;&lt;/Odpoved&gt;&lt;/s:Body&gt;&lt;/s:Envelope&gt;"</ID>
-    <ID>MaxLineLength:EetResponseParser.kt:EetResponseParser$if (body.length &gt; MAX_DELKA_TELA) return nedoruceno(DuvodNedoruceni.TELO_PRILIS_VELKE, "tělo odpovědi je příliš velké")</ID>
-    <ID>MaxLineLength:EetResponseParser.kt:EetResponseParser$return neplatna(DuvodNeplatnosti.STRUKTURA, "Fault se zdvojeným faultcode, faultstring, Code nebo Value", status, tx)</ID>
+    <ID>MagicNumber:SqliteKod.android.kt:6</ID>
+    <ID>MagicNumber:SqliteKod.android.kt:7</ID>
+    <ID>MagicNumber:UpravySouboruDb.kt:4</ID>
+    <ID>MaxLineLength:CteniZarizeniDoplnekTest.kt:CteniZarizeniDoplnekTest$"WITH RECURSIVE r(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM r WHERE x &lt; 100000000) SELECT count(*) FROM r"</ID>
+    <ID>MaxLineLength:CteniZarizeniDoplnekTest.kt:CteniZarizeniDoplnekTest$/** Podvržené odpovědi: `db_info` bez řádku / 2 řádky / NULL, chybějící tabulka, strop schématu, divná `user_version`. */</ID>
+    <ID>MaxLineLength:CteniZarizeniDoplnekTest.kt:CteniZarizeniDoplnekTest$/** URI `immutable=1` v cestě se zvláštními znaky (mezera jako v `Application Support`, `#`, `%`, `?`, diakritika). */</ID>
+    <ID>MaxLineLength:DbTestPomoc.kt:"SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY type, name"</ID>
+    <ID>MaxLineLength:DetekceDoplnekTest.kt:DetekceDoplnekTest$/** Obranný obal: výjimka z **každé** metody i vlastnosti → `Nedostupny(KOD_VYJIMKA_TREZORU)` / `false`; log jen `simpleName`. */</ID>
+    <ID>MaxLineLength:DiagnostikaScreen.kt:" (digest ${if (v.digestOk) "OK" else "chyba"}, podpis ${if (v.podpisOk) "OK" else "chyba"})"</ID>
+    <ID>MaxLineLength:DiagnostikaScreen.kt:"✔ Import OK: ${loaded.subject}\n EIČ: ${loaded.eic}, platnost do: ${loaded.notAfter ?: "?"}\n úložiště: ${loaded.storage}"</ID>
+    <ID>MaxLineLength:EetPripravaJvmTest.kt:EetPripravaJvmTest$"ValueType=\"http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-x509-token-profile-1.0#X509v3\" wsu:Id=\""</ID>
     <ID>MaxLineLength:EetResult.kt:EetResult.Prijato$/** Potvrzení: POK odpovídá EetValidation.POK, `dat_prij` je platné a věrohodné. UUID ani `test` proti prostředí parser nekontroluje. */</ID>
-    <ID>MaxLineLength:EetValidation.kt:EetValidation$val POK = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}-[0-9a-fA-F]{2}$")</ID>
-    <ID>MaxLineLength:EscPos.kt:EscPos$fun</ID>
-    <ID>MaxLineLength:FormatTest.kt:FormatTest$"2027-03-04T18:25:21+15:00"</ID>
-    <ID>MaxLineLength:FormatTest.kt:FormatTest$"\uFF12\uFF10\uFF12\uFF17-03-04T18:25:21Z"</ID>
-    <ID>MaxLineLength:FormatTest.kt:FormatTest$assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", hex(Sha256.digest("abc".encodeToByteArray())))</ID>
-    <ID>MaxLineLength:FormatTest.kt:FormatTest$assertEquals("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", hex(Sha256.digest(ByteArray(0))))</ID>
-    <ID>MaxLineLength:FormatTest.kt:FormatTest$for</ID>
-    <ID>MaxLineLength:GoldenTest.kt:GoldenTest$FsVzory.ALL.forEach { v -&gt; assertEquals(emptyList&lt;String&gt;(), EetValidation.validate(v.hlavicka, v.data), v.eic) }</ID>
-    <ID>MaxLineLength:MainActivity.kt:MainActivity$registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { /* výsledek ukáže diagnostika */ }</ID>
+    <ID>MaxLineLength:EetTransport.kt:*</ID>
+    <ID>MaxLineLength:FailClosedTest.kt:FailClosedTest$// tržba s platným číslem: první stráž trzba_vznik po stavu je prostředí (pořadí příkazů v triggeru je dané)</ID>
+    <ID>MaxLineLength:KonfiguraceSchemaTest.kt:KonfiguraceSchemaTest$/** D5: jednořádkové tabulky (db_info, prodejce, pokladna) drží `CHECK (id = 1)` i proti `SET rowid=`/`_rowid_`/`oid`. */</ID>
+    <ID>MaxLineLength:Logovani.android.kt:*</ID>
+    <ID>MaxLineLength:Logovani.ios.kt:*</ID>
+    <ID>MaxLineLength:MapovaniTabulkaTest.kt:MapovaniTabulkaTest$/** I/O podle [Q9 A]: iOS jen při `chranena == true` → `ChybaIo`, jinak `NedostupnaDoOdemceni`; jinde vždy `ChybaIo`. */</ID>
+    <ID>MaxLineLength:MapovaniTabulkaTest.kt:MapovaniTabulkaTest$/** Průchod řetězcem příčin má hloubku 16: korupce na 16. místě se najde, na 17. ne (fail-closed → nikdy odložení). */</ID>
+    <ID>MaxLineLength:MapovaniTabulkaTest.kt:MapovaniTabulkaTest$// FULL, BUSY (BUSY_RECOVERY 261, BUSY_SNAPSHOT 517), LOCKED (LOCKED_SHAREDCACHE 262), NOMEM, INTERRUPT, PROTOCOL</ID>
+    <ID>MaxLineLength:MapovaniVyjimek.kt:*</ID>
+    <ID>MaxLineLength:MapovaniVyjimek.kt:KodSqlite$/** Příčiny `MigraceException`, které zůstanou `ChybaIo` (I/O, plný disk, přechodné BUSY); jinak `MigraceSelhala`. */</ID>
     <ID>MaxLineLength:MiniXml.kt:MiniXml.Parser$/** Dekóduje entity v úseku [from, to) vstupu do [sb]. Jméno entity se hledá jen v okně [MAX_DELKA_ENTITY] znaků. */</ID>
-    <ID>MaxLineLength:MiniXml.kt:MiniXml.Parser$else -&gt; if (name.startsWith("#")) appendCodePoint(sb, charRef(j + 2, k, j)) else fail("neznámá entita", j)</ID>
-    <ID>MaxLineLength:MiniXmlOkrajeTest.kt:MiniXmlOkrajeTest$private fun chyba: XmlParseException</ID>
-    <ID>MaxLineLength:MiniXmlOkrajeTest.kt:MiniXmlOkrajeTest$rychle("dlouhé dat_prij", "&lt;Envelope&gt;&lt;Body&gt;&lt;Odpoved&gt;&lt;Hlavicka dat_prij=\"" + " ".repeat(n) + "\"/&gt;&lt;Potvrzeni pok=\"$pok\"/&gt;&lt;/Odpoved&gt;&lt;/Body&gt;&lt;/Envelope&gt;")</ID>
-    <ID>MaxLineLength:MiniXmlTest.kt:MiniXmlTest$"&lt;?xml version=\"1.0\" encoding=\"UTF-8\"?&gt;&lt;soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\"&gt;"</ID>
-    <ID>MaxLineLength:MiniXmlTest.kt:MiniXmlTest$"&lt;eet:Hlavicka uuid_zpravy=\"123e4567-e89b-42d3-a456-426655440000\" dat_prij=\"2027-03-04T18:25:21+01:00\"/&gt;"</ID>
-    <ID>MaxLineLength:MiniXmlTest.kt:MiniXmlTest$"&lt;eet:Odpoved xmlns:eet=\"http://fs.gov.cz/eet/schema/v4\"&gt;&lt;eet:Hlavicka dat_odmit=\"2027-03-04T18:25:21+01:00\"/&gt;"</ID>
+    <ID>MaxLineLength:MiniXmlTest.kt:MiniXmlTest$"&lt;X a=\"\t\n\r\uD7FF\uE000\uFFFD\uD83D\uDE00\"&gt;\t\n\r \u007F\u0085\uD7FF\uE000\uFFFD\uDBFF\uDFFF&lt;![CDATA[\uD83D\uDE00\r]]&gt;&lt;/X&gt;"</ID>
     <ID>MaxLineLength:MiniXmlTest.kt:MiniXmlTest$"&lt;eet:Varovani kod_varov=\"1\"&gt;EIC poplatnika&lt;/eet:Varovani&gt;&lt;/eet:Odpoved&gt;&lt;/soapenv:Body&gt;&lt;/soapenv:Envelope&gt;"</ID>
-    <ID>MaxLineLength:MiniXmlTest.kt:MiniXmlTest$assertEquals("A\t\n\r é\uD83D\uDE00\uFFFD\uD7FF\uE000", ok("&lt;X&gt;&amp;#65;&amp;#9;&amp;#xA;&amp;#13;&amp;#x20;&amp;#xe9;&amp;#x1F600;&amp;#xFFFD;&amp;#55295;&amp;#xE000;&lt;/X&gt;").text)</ID>
-    <ID>MaxLineLength:MiniXmlTest.kt:MiniXmlTest$private fun chyba: XmlParseException</ID>
-    <ID>MaxLineLength:MiniXmlTest.kt:MiniXmlTest$val e = ok("&lt;X a=\"\t\n\r\uD7FF\uE000\uFFFD\uD83D\uDE00\"&gt;\t\n\r \u007F\u0085\uD7FF\uE000\uFFFD\uDBFF\uDFFF&lt;![CDATA[\uD83D\uDE00\r]]&gt;&lt;/X&gt;")</ID>
-    <ID>MaxLineLength:OcisteniTest.kt:OcisteniTest$val nahradit = listOf(0x061C) + (0x200B..0x200F) + (0x202A..0x202E) + (0x2066..0x2069) + 0x2028 + 0x2029 + 0xFEFF</ID>
-    <ID>MaxLineLength:OtevreniDbTest.kt:OtevreniDbTest$Pripad</ID>
-    <ID>MaxLineLength:OtevreniDbTest.kt:OtevreniDbTest$Pripad(EetEnvironment.PLAYGROUND, RezimDb.JEN_OVERENI, "PLAYGROUND", "JEN_OVERENI", "pokladna-playground.db")</ID>
-    <ID>MaxLineLength:OtevreniDbTest.kt:OtevreniDbTest$otevriDb(platforma.tovarna(adresar), SouborDb(EetEnvironment.PRODUKCE), ZalozeniDb(parametry(EetEnvironment.PLAYGROUND)))</ID>
-    <ID>MaxLineLength:OtevreniDbTest.kt:OtevreniDbTest$val e2 = ocekavejVyjimku&lt;NovejsiSchemaException&gt; { f.otevri(p.soubor, ZalozeniDb(p)).pouzij { PragmyDb.over(it) } }</ID>
-    <ID>MaxLineLength:P12Loader.android.kt:P12Loader$throw IllegalStateException("Android neotevřel .p12 (legacy RC2/3DES?): ${e::class.simpleName}: ${e.message}", e)</ID>
-    <ID>MaxLineLength:P12Loader.ios.kt:IosKeySigner$val signature = SecKeyCreateSignature(key, kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA256, dataRef, errVar.ptr)</ID>
-    <ID>MaxLineLength:P12Loader.ios.kt:P12Loader$check(status == errSecSuccess) { "SecPKCS12Import selhal, OSStatus=$status (-25264 = MAC/heslo, -26275 = formát)" }</ID>
-    <ID>MaxLineLength:P12Loader.ios.kt:P12Loader$val options = CFDictionaryCreateMutable(null, 1, kCFTypeDictionaryKeyCallBacks.ptr, kCFTypeDictionaryValueCallBacks.ptr)</ID>
-    <ID>MaxLineLength:ParseDateTimeOkrajeTest.kt:ParseDateTimeOkrajeTest$for</ID>
-    <ID>MaxLineLength:Platform.android.kt:actual fun platformName: String</ID>
-    <ID>MaxLineLength:PragmyDbTest.kt:PragmyDbTest$private val ok = mapOf("foreign_keys" to "1", "journal_mode" to "wal", "synchronous" to "2", "recursive_triggers" to "1")</ID>
-    <ID>MaxLineLength:PredkontrolaDbTest.kt:PredkontrolaDbTest$val e2 = ocekavejVyjimku&lt;PoskozenaDbException&gt; { f.otevri(p.soubor, ZalozeniDb(p)).pouzij { PragmyDb.over(it) } }</ID>
-    <ID>MaxLineLength:ResponseParserOkrajeTest.kt:ResponseParserOkrajeTest$assertEquals(1_814_436_000L, assertIs&lt;EetResult.Prijato&gt;(parse(odpoved(hlavicka(datPrij = "2027-07-01T12:00:00+02:00") + potvrzeni()))).datPrij)</ID>
-    <ID>MaxLineLength:ResponseParserOkrajeTest.kt:ResponseParserOkrajeTest$assertEquals(DruhFaultu.CLIENT, assertIs&lt;EetResult.SoapFault&gt;(fault("&lt;faultcode&gt;Client&lt;/faultcode&gt;", s)).druh)</ID>
-    <ID>MaxLineLength:ResponseParserOkrajeTest.kt:ResponseParserOkrajeTest$assertEquals(DruhFaultu.CLIENT, assertIs&lt;EetResult.SoapFault&gt;(fault("&lt;soapenv:faultcode&gt;soapenv:Client&lt;/soapenv:faultcode&gt;")).druh)</ID>
-    <ID>MaxLineLength:ResponseParserOkrajeTest.kt:ResponseParserOkrajeTest$assertEquals(DruhFaultu.SERVER, assertIs&lt;EetResult.SoapFault&gt;(fault("&lt;faultcode&gt;&lt;![CDATA[soapenv:Server.Busy]]&gt;&lt;/faultcode&gt;")).druh)</ID>
-    <ID>MaxLineLength:ResponseParserOkrajeTest.kt:ResponseParserOkrajeTest$assertEquals(DruhFaultu.SERVER, assertIs&lt;EetResult.SoapFault&gt;(fault("&lt;faultcode&gt;soap&lt;!-- c --&gt;env:Server&lt;/faultcode&gt;")).druh)</ID>
-    <ID>MaxLineLength:ResponseParserOkrajeTest.kt:ResponseParserOkrajeTest$assertEquals(DruhFaultu.SERVER, assertIs&lt;EetResult.SoapFault&gt;(fault("&lt;faultcode&gt;soapenv:Server&amp;#x2E;Busy&lt;/faultcode&gt;")).druh)</ID>
-    <ID>MaxLineLength:ResponseParserOkrajeTest.kt:ResponseParserOkrajeTest$assertIs&lt;EetResult.Prijato&gt;(parse("&lt;Envelope&gt;&lt;Body&gt;&lt;Odpoved&gt;${hlavicka()}${potvrzeni()}&lt;/Odpoved&gt;&lt;/Body&gt;&lt;/Envelope&gt;"))</ID>
-    <ID>MaxLineLength:ResponseParserOkrajeTest.kt:ResponseParserOkrajeTest$assertIs&lt;EetResult.Prijato&gt;(parse(odpoved(hlavicka(datPrij = "2027-03-04T18:25:21&amp;#x2B;01:00") + potvrzeni()))).datPrij</ID>
-    <ID>MaxLineLength:ResponseParserOkrajeTest.kt:ResponseParserOkrajeTest$assertIs&lt;EetResult.Prijato&gt;(parse(odpoved(potvrzeni() + "&lt;eet:Varovani kod_varov=\"1\"&gt;v&lt;/eet:Varovani&gt;" + hlavicka())))</ID>
-    <ID>MaxLineLength:ResponseParserOkrajeTest.kt:ResponseParserOkrajeTest$assertIs&lt;EetResult.SoapFault&gt;(fault("&lt;faultcode&gt;Client&lt;/faultcode&gt;&lt;detail&gt;&lt;Code&gt;&lt;Value&gt;Receiver&lt;/Value&gt;&lt;/Code&gt;&lt;/detail&gt;")).druh</ID>
-    <ID>MaxLineLength:ResponseParserOkrajeTest.kt:ResponseParserOkrajeTest$assertNotEquals(UUID, r.uuidZpravy, "okraj U+${u.first { it.code &lt; 0x20 || it.code &gt; 0x7E }.code.toString(16)}")</ID>
-    <ID>MaxLineLength:ResponseParserOkrajeTest.kt:ResponseParserOkrajeTest$fault("&lt;Code&gt;&lt;Value&gt;env:Receiver&lt;/Value&gt;&lt;Subcode&gt;&lt;Value&gt;x:Client&lt;/Value&gt;&lt;/Subcode&gt;&lt;/Code&gt;&lt;Reason&gt;&lt;Text&gt;t&lt;/Text&gt;&lt;/Reason&gt;")</ID>
-    <ID>MaxLineLength:ResponseParserOkrajeTest.kt:ResponseParserOkrajeTest$fault("&lt;faultcode&gt;soapenv:Server&lt;/faultcode&gt;&lt;faultstring&gt;x&lt;/faultstring&gt;&lt;detail&gt;&lt;faultcode&gt;soapenv:Client&lt;/faultcode&gt;&lt;/detail&gt;")</ID>
-    <ID>MaxLineLength:ResponseParserOkrajeTest.kt:ResponseParserOkrajeTest$for</ID>
-    <ID>MaxLineLength:ResponseParserOkrajeTest.kt:ResponseParserOkrajeTest$neplatna(fault("&lt;Code&gt;&lt;Value&gt;env:Sender&lt;/Value&gt;&lt;/Code&gt;&lt;Code&gt;&lt;Value&gt;env:Receiver&lt;/Value&gt;&lt;/Code&gt;"), DuvodNeplatnosti.STRUKTURA)</ID>
-    <ID>MaxLineLength:ResponseParserOkrajeTest.kt:ResponseParserOkrajeTest$parse("&lt;e:Envelope xmlns:e=\"urn:e\"&gt;&lt;e:Header&gt;&lt;e:Body/&gt;&lt;/e:Header&gt;&lt;e:Body&gt;&lt;Odpoved&gt;${hlavicka()}${potvrzeni()}&lt;/Odpoved&gt;&lt;/e:Body&gt;&lt;/e:Envelope&gt;")</ID>
-    <ID>MaxLineLength:ResponseParserOkrajeTest.kt:ResponseParserOkrajeTest$parse(odpoved("&lt;eet:Hlavicka dat_odmit=\"$DAT_PRIJ\" x:dat_odmit=\"$DAT_PRIJ\" xmlns:x=\"urn:x\"/&gt;" + chyba("3")))</ID>
-    <ID>MaxLineLength:ResponseParserOkrajeTest.kt:ResponseParserOkrajeTest$private fun chyba</ID>
-    <ID>MaxLineLength:ResponseParserOkrajeTest.kt:ResponseParserOkrajeTest$val p = assertIs&lt;EetResult.Prijato&gt;(parse(odpoved(hlavicka() + potvrzeni() + "&lt;eet:Varovani&gt;\u202E&lt;/eet:Varovani&gt;")))</ID>
-    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$"&lt;eet:Varovani kod_varov=\"1\"&gt;EIC poplatnika v datove zprave se neshoduje s EIC v certifikatu&lt;/eet:Varovani&gt;"</ID>
+    <ID>MaxLineLength:ObnovaPoPaduTest.kt:ObnovaPoPaduTest$/** Každý `PROBIHA` → `PRERUSENO` (`ukonceno` = teď, `duvod` NULL) + audit s pokusem a tržbou; ostatní pokusy a tržby beze změny. */</ID>
+    <ID>MaxLineLength:OdesilacOkrajeTest.kt:OdesilacOkrajeTest$/** Doplňky k 6.2 (tester, PR 3b): pořadí kontrol vůči jednorázovosti, `Error`, `popisSite`, kopie množiny ve factory. */</ID>
+    <ID>MaxLineLength:OkHttpTransportOkrajeTest.kt:OkHttpTransportOkrajeTest$/** Mezní doba kratší než skutečná odpověď: když server odpoví včas, výsledek je Telo (kontrola citlivosti testu výše). */</ID>
+    <ID>MaxLineLength:OkHttpTransportOkrajeTest.kt:OkHttpTransportOkrajeTest$/** Více hodnot `X-Global-Transaction-Id`: bere se první; 4xx se Content-Length nad limitem → PrilisVelke se statusem. */</ID>
+    <ID>MaxLineLength:Otevreni.kt:UpozorneniPriOtevreni$/** Upozornění při otevření (docs/22 kap. 2.1): trvalá ([trvale]) se odvozují při každém otevření, jednorázová drží do `potvrd`. */</ID>
+    <ID>MaxLineLength:Otevreni.kt:UpozorneniPriOtevreni.OdlozeneDb$/** Trvalé: odložené (poškozené) DB tohoto prostředí; v PRODUKCI kritické – mohou obsahovat tržby `CEKA` (kap. 6.6). */</ID>
+    <ID>MaxLineLength:OtevreniDoplnekTest.kt:OtevreniDoplnekTest$/** Neplatný příznak (&gt; 256 B, binární, ne-ASCII) na zdravé DB = `ZJISTENO`: kontrola → `Ok` + `PoskozeniNepotvrzeno`, příznak pryč. */</ID>
+    <ID>MaxLineLength:OtevreniDoplnekTest.kt:OtevreniDoplnekTest$/** `JEN_OVERENI` v DB, otevírá se `PLNY` (a obráceně) před migrací: `NesouladRezimu`, adresář beze změny ([Q2 A]). */</ID>
+    <ID>MaxLineLength:OtevreniDoplnekTest.kt:OtevreniDoplnekTest$/** `PODLE_PRAVIDEL` + poškozená stránka: `Ok`, kontrola na pozadí → `POSKOZENA`, registr prázdný, další `otevri` odloží. */</ID>
+    <ID>MaxLineLength:OtevreniDoplnekTest.kt:OtevreniDoplnekTest$/** `onCorruption` + úspěšné znovuotevření: zavřít, příznak, kontrola jen pro čtení → `Ok` + `PoskozeniNepotvrzeno`. */</ID>
+    <ID>MaxLineLength:OtevreniPokladnyTest.kt:OtevreniPokladnyTest$/** Platná hlavička, `user_version = 0`, prázdné schéma + `NEZAKLADAT` → `Chybi(…, true)`, nic nezaloženo (op S3). */</ID>
+    <ID>MaxLineLength:OtevreniPokladnyTest.kt:OtevreniPokladnyTest$/** Soubor playgroundu pod jménem produkce s nižší verzí: `NesouladProstredi` před migrací – bez snímku a zápisu (op V5). */</ID>
+    <ID>MaxLineLength:ParametryDb.kt:SouborDb.Companion$"""^(pokladna-(?:playground|produkce))\.db\.poskozena-(\d{1,12})(?:-(\d{1,4}))?(?:-wal|-shm|-journal)?$"""</ID>
+    <ID>MaxLineLength:PopisSiteJvmTest.kt:PopisSiteJvmTest$"failed to connect to pg.trzbyeet.gov.cz/1.2.3.4 (port 443) from /192.168.1.5 (port 43210) after 10000ms"</ID>
+    <ID>MaxLineLength:PopisSiteJvmTest.kt:PopisSiteJvmTest$"from /fe80::1c2b:3cff:fe4d:5e6f%wlan0 (port 43210) after 10000ms: isConnected failed: EHOSTUNREACH"</ID>
+    <ID>MaxLineLength:PoskozeniOtevreniTest.kt:PoskozeniOtevreniTest$/** Poškození při otevření a za běhu (docs/22 kap. 6, 11 `PoskozeniTest`, `PriznakKontrolaTest`, `PoskozeniZaBehuTest`). */</ID>
+    <ID>MaxLineLength:PoskozeniOtevreniTest.kt:PoskozeniOtevreniTest$/** Poškození za běhu: příznak, `POSKOZENA`, zavření ve scope registru; okamžité `otevri` → kontrola, ne stará instance. */</ID>
+    <ID>MaxLineLength:PragmySchematuTest.kt:PragmySchematuTest$/** Totéž nad skutečným spojením jen pro čtení: kontrola projde (transakce by na Androidu &lt; 35 skončila READONLY). */</ID>
+    <ID>MaxLineLength:PragmySchematuTest.kt:PragmySchematuTest$/** Výjimka z pravidla (rozhodnutí autora, oponent V1): `CteciDb.integrityCheck` na spojení jen pro čtení transakci nezačíná. */</ID>
+    <ID>MaxLineLength:ResponseParserOkrajeTest.kt:ResponseParserOkrajeTest$"&lt;Code&gt;&lt;Value&gt;env:Receiver&lt;/Value&gt;&lt;Subcode&gt;&lt;Value&gt;x:Client&lt;/Value&gt;&lt;/Subcode&gt;&lt;/Code&gt;&lt;Reason&gt;&lt;Text&gt;t&lt;/Text&gt;&lt;/Reason&gt;"</ID>
+    <ID>MaxLineLength:ResponseParserOkrajeTest.kt:ResponseParserOkrajeTest$"&lt;e:Envelope xmlns:e=\"urn:e\"&gt;&lt;e:Header&gt;&lt;e:Body/&gt;&lt;/e:Header&gt;&lt;e:Body&gt;&lt;Odpoved&gt;${hlavicka()}${potvrzeni()}&lt;/Odpoved&gt;&lt;/e:Body&gt;&lt;/e:Envelope&gt;"</ID>
+    <ID>MaxLineLength:ResponseParserOkrajeTest.kt:ResponseParserOkrajeTest$"&lt;faultcode&gt;soapenv:Server&lt;/faultcode&gt;&lt;faultstring&gt;x&lt;/faultstring&gt;&lt;detail&gt;&lt;faultcode&gt;soapenv:Client&lt;/faultcode&gt;&lt;/detail&gt;"</ID>
+    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$"&lt;eet:Hlavicka uuid_zpravy=\"$UUID\" dat_prij=\"$DAT_PRIJ\"/&gt;&lt;eet:Potvrzeni pok=\"$POK_PG\" test=\"true\"/&gt;&lt;eet:Varovani kod_varov=\"1\"&gt;EIC&lt;/eet:Varovani&gt;"</ID>
     <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$"&lt;eet:Varovani kod_varov=\"5\"&gt;Datum a cas prijeti trzby je novejsi nez datum a cas prijeti zpravy&lt;/eet:Varovani&gt;"</ID>
-    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$"&lt;env:Reason&gt;&lt;env:Text xml:lang=\"en\"&gt;Docasne nedostupne&lt;/env:Text&gt;&lt;env:Text xml:lang=\"cs\"&gt;jiny&lt;/env:Text&gt;&lt;/env:Reason&gt;"</ID>
-    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$assertEquals("a".repeat(64), neplatna(parse(odpoved(hlavicka() + potvrzeni("a".repeat(1000)))), DuvodNeplatnosti.POK_NEPLATNY).surovyPok)</ID>
-    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$assertEquals(1_577_836_800L, assertIs&lt;EetResult.Prijato&gt;(parse(odpoved(hlavicka(datPrij = "2020-01-01T00:00:00Z") + potvrzeni()))).datPrij)</ID>
-    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$assertEquals(4_102_444_799L, assertIs&lt;EetResult.Prijato&gt;(parse(odpoved(hlavicka(datPrij = "2099-12-31T23:59:59Z") + potvrzeni()))).datPrij)</ID>
-    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$assertEquals(POK, neplatna(parse(odpoved(hlavicka() + potvrzeni(" $POK"))), DuvodNeplatnosti.POK_NEPLATNY).surovyPok)</ID>
-    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$for</ID>
-    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$hlavicka() + chyba("0", "Datovou zpravu evidovane trzby v overovacim modu se podarilo zpracovat", " test=\"true\"")</ID>
-    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$nedoruceno(parse("&lt;Odpoved&gt;&lt;Hlavicka uuid_zpravy=\"$UUID\" dat_prij=\"$DAT_PRIJ\"/&gt;&lt;Potvrzeni pok=\"$POK\"/&gt;&lt;/Odpoved&gt;"), DuvodNedoruceni.NENI_XML)</ID>
-    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$nedoruceno(parse(odpoved(hlavicka() + potvrzeni(extra = " test=\"true\" test=\"true\""))), DuvodNedoruceni.NENI_XML)</ID>
-    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$nedoruceno(parse(soap("&lt;obal&gt;" + "&lt;Odpoved&gt;" + hlavicka() + potvrzeni() + "&lt;/Odpoved&gt;&lt;/obal&gt;")), DuvodNedoruceni.NENI_XML)</ID>
-    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$neplatna(parse(fault11("soapenv:Client", extra = "&lt;Code&gt;&lt;Value&gt;env:Receiver&lt;/Value&gt;&lt;/Code&gt;")), DuvodNeplatnosti.STRUKTURA)</ID>
-    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$neplatna(parse(fault11("soapenv:Server", extra = "&lt;faultcode&gt;soapenv:Client&lt;/faultcode&gt;")), DuvodNeplatnosti.STRUKTURA)</ID>
-    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$neplatna(parse(fault11("soapenv:Server", extra = "&lt;faultstring&gt;dalsi&lt;/faultstring&gt;")), DuvodNeplatnosti.STRUKTURA)</ID>
-    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$neplatna(parse(odpoved(hlavicka() + chyba("3", extra = " x:kod=\"-1\" xmlns:x=\"urn:x\""))), DuvodNeplatnosti.STRUKTURA)</ID>
-    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$odpoved("&lt;eet:Hlavicka dat_odmit=\"$DAT_PRIJ\"/&gt;" + chyba("-1", "Docasna technicka chyba zpracovani –\n odeslete prosim datovou zpravu pozdeji"))</ID>
-    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$odpoved("&lt;eet:Hlavicka uuid_zpravy=\"$UUID\" dat_prij=\"$DAT_PRIJ\"/&gt;&lt;eet:Potvrzeni pok=\"$POK_PG\" test=\"true\"/&gt;&lt;eet:Varovani kod_varov=\"1\"&gt;EIC&lt;/eet:Varovani&gt;")</ID>
-    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$parse(odpoved(hlavicka() + "&lt;eet:Potvrzeni pok=\"$POK\"&gt;&lt;eet:Varovani kod_varov=\"1\"&gt;x&lt;/eet:Varovani&gt;&lt;/eet:Potvrzeni&gt;"))</ID>
-    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$parse(odpoved(hlavicka() + potvrzeni() + "&lt;eet:Varovani kod_varov=\"abc\"&gt;x&lt;/eet:Varovani&gt;&lt;eet:Varovani kod_varov=\" 7 \"&gt;y&lt;/eet:Varovani&gt;"))</ID>
-    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$parse(soap("&lt;soapenv:Fault&gt;&lt;faultcode&gt;soapenv:Server&lt;/faultcode&gt;&lt;/soapenv:Fault&gt;&lt;Odpoved&gt;${hlavicka()}${potvrzeni()}&lt;/Odpoved&gt;"))</ID>
-    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$soap("&lt;env:Fault&gt;&lt;env:Code&gt;&lt;env:Subcode&gt;&lt;env:Value&gt;env:Receiver&lt;/env:Value&gt;&lt;/env:Subcode&gt;&lt;/env:Code&gt;&lt;/env:Fault&gt;")</ID>
-    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$val dlouhe = assertIs&lt;EetResult.Prijato&gt;(parse(odpoved(hlavicka() + potvrzeni() + "&lt;eet:Varovani kod_varov=\"1\"&gt;${"x".repeat(1000)}&lt;/eet:Varovani&gt;")))</ID>
-    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$val jiny = soap("&lt;x:Odpoved xmlns:x=\"urn:jiny\"&gt;&lt;x:Hlavicka uuid_zpravy=\"$UUID\" dat_prij=\"$DAT_PRIJ\"/&gt;&lt;x:Potvrzeni pok=\"$POK\"/&gt;&lt;/x:Odpoved&gt;")</ID>
-    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$val pg = parse(odpoved("&lt;eet:Hlavicka uuid_zpravy=\"$UUID\" dat_odmit=\"$DAT_PRIJ\"/&gt;" + chyba("4", "Neplatny certifikat", " test=\"true\"")))</ID>
-    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$val r = assertIs&lt;EetResult.Prijato&gt;(parse(odpoved(hlavicka() + potvrzeni() + "&lt;eet:Varovani kod_varov=\"$spatny\"&gt;x&lt;/eet:Varovani&gt;")))</ID>
-    <ID>MaxLineLength:SchemaDbInfoTest.kt:SchemaDbInfoTest$ocekavejChybu("sonda delete trigger") { d.exec("INSERT OR REPLACE INTO sonda_t (k, v) VALUES (1, 'b')") }</ID>
-    <ID>MaxLineLength:SchemaDbInfoTest.kt:SchemaDbInfoTest$val vloz = "INTO db_info (id, prostredi, rezim, instalace, vytvoreno) VALUES (1, 'PLAYGROUND', 'PLNY', 'y', 0)"</ID>
-    <ID>MaxLineLength:SignatureJvmTest.kt:SignatureJvmTest$.</ID>
+    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$"&lt;eet:Varovani kod_varov=\"abc\"&gt;x&lt;/eet:Varovani&gt;&lt;eet:Varovani kod_varov=\" 7 \"&gt;y&lt;/eet:Varovani&gt;"</ID>
+    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$"&lt;env:Fault&gt;&lt;env:Code&gt;&lt;env:Subcode&gt;&lt;env:Value&gt;env:Receiver&lt;/env:Value&gt;&lt;/env:Subcode&gt;&lt;/env:Code&gt;&lt;/env:Fault&gt;"</ID>
+    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$"&lt;soapenv:Fault&gt;&lt;faultcode&gt;soapenv:Server&lt;/faultcode&gt;&lt;/soapenv:Fault&gt;&lt;Odpoved&gt;${hlavicka()}${potvrzeni()}&lt;/Odpoved&gt;"</ID>
+    <ID>MaxLineLength:ResponseParserTest.kt:ResponseParserTest$"&lt;x:Odpoved xmlns:x=\"urn:jiny\"&gt;&lt;x:Hlavicka uuid_zpravy=\"$UUID\" dat_prij=\"$DAT_PRIJ\"/&gt;&lt;x:Potvrzeni pok=\"$POK\"/&gt;&lt;/x:Odpoved&gt;"</ID>
+    <ID>MaxLineLength:Snimkovac.kt:KontrolaIntegrity$/** Synchronní kontrola (po migraci, R5, `VZDY_SYNCHRONNE`) přes [PragmySchematu] v transakci; ≠ `ok` → [PoskozenaDbException]. */</ID>
+    <ID>MaxLineLength:TransportOkrajeTest.kt:TransportOkrajeTest$/** Limit se počítá v bajtech, ne ve znacích: 65 536 B z dvoubajtových znaků je Telo s 32 768 znaky, o bajt víc PrilisVelke. */</ID>
+    <ID>MaxLineLength:TransportOkrajeTest.kt:TransportOkrajeTest$/** `transactionId`: 128 znaků beze změny, 129 → 128, více hodnot → první, chybějící → null; PrilisVelke ho nese také. */</ID>
+    <ID>MaxLineLength:VycetCheckTest.kt:VycetCheckTest$"INSERT INTO cislo_dokladu (${r.keys.joinToString()}) VALUES (${(r + ("stav" to "'JINY'")).values.joinToString()})"</ID>
+    <ID>MaxLineLength:VycetCheckTest.kt:VycetCheckTest$"INSERT INTO cislo_dokladu (${r.keys.joinToString()}) VALUES (${(r + ("ucel" to "'JINY'")).values.joinToString()})"</ID>
+    <ID>MaxLineLength:VycetCheckTest.kt:VycetCheckTest$"INSERT INTO pokus_odeslani (${r.keys.joinToString()}) VALUES (${(r + ("spoustec" to "'JINY'")).values.joinToString()})"</ID>
+    <ID>MaxLineLength:VycetCheckTest.kt:VycetCheckTest$"INSERT INTO trzba (${t.trzbaRadek().keys.joinToString()}) VALUES (${(t.trzbaRadek() + ("prostredi" to "'TEST'")).values.joinToString()})"</ID>
+    <ID>MaxLineLength:VycetCheckTest.kt:VycetCheckTest$"INSERT INTO trzba (${t.trzbaRadek().keys.joinToString()}) VALUES (${(t.trzbaRadek() + ("typ" to "'JINY'")).values.joinToString()})"</ID>
+    <ID>MaxLineLength:VypisyZarizeniTest.kt:VypisyZarizeniTest$/** Kontrakt výpisů a logů kroku 7 (docs/24 kap. 2.3, 3.3, bz N1): bez instalace, značky, aliasu, podkladu, situace a cest. */</ID>
+    <ID>MaxLineLength:ZadneReplaceTest.kt:ZadneReplaceTest$"INSERT OR REPLACE INTO cislo_dokladu ($sloupce) SELECT $sloupce FROM cislo_dokladu WHERE porad_cis = '$porad'"</ID>
+    <ID>MaxLineLength:ZadneReplaceTest.kt:ZadneReplaceTest$"INSERT OR REPLACE INTO db_info (id, prostredi, rezim, instalace, vytvoreno) VALUES (1, 'PLAYGROUND', 'PLNY', 'x', 0)"</ID>
+    <ID>MaxLineLength:ZadneReplaceTest.kt:ZadneReplaceTest$"INSERT OR REPLACE INTO varovani ($sl, pokus_id, poradi, kod, text) VALUES ($rVar, ${x.pokusTsPrijato}, 9, 1, 'x')"</ID>
+    <ID>MaxLineLength:ZadneReplaceTest.kt:ZadneReplaceTest$"REPLACE INTO cislo_dokladu ($sloupceCisla) SELECT $sloupceCisla FROM cislo_dokladu WHERE porad_cis = '$porad'"</ID>
+    <ID>MaxLineLength:ZadneReplaceTest.kt:ZadneReplaceTest$"REPLACE INTO db_info (id, prostredi, rezim, instalace, vytvoreno) VALUES (1, 'PLAYGROUND', 'PLNY', 'x', 0)"</ID>
+    <ID>MaxLineLength:ZadneReplaceTest.kt:ZadneReplaceTest$"REPLACE INTO polozka (trzba_id, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem) VALUES (${x.ts}, 1, 'X', 1, 1, 1)"</ID>
+    <ID>MaxLineLength:ZadneReplaceTest.kt:ZadneReplaceTest$"REPLACE INTO rezervace_polozka (porad_cis, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem) VALUES ('${x.rezervace}', 1, 'X', 1, 1, 1)"</ID>
+    <ID>MaxLineLength:ZapisDbDoplnekTest.kt:ZapisDbDoplnekTest$/** Režim otevírání (op N2 2. kola): hlášení před `spust` jen nastaví příznak poškození při otevírání, nic nezavírá. */</ID>
+    <ID>MaxLineLength:ZapisDbDoplnekTest.kt:ZapisDbDoplnekTest$/** Výjimka bloku → rollback celé transakce, brána zdravá (není to korupce); CORRUPT → POSKOZENA a další zápis odmítnut. */</ID>
+    <ID>MaxLineLength:ZapisDbDoplnekTest.kt:ZapisDbDoplnekTest$/** op N6 2. kola: `obnovPragmy` nejvýš 1× za život instance – druhá neshoda (později) rovnou výjimka, nic se nezapíše. */</ID>
     <ID>NestedBlockDepth:EscPos.kt:EscPos$fun raster</ID>
+    <ID>ReturnCount:CteniZarizeni.kt:CteniZarizeni$fun precti: CteniZ</ID>
+    <ID>ReturnCount:CteniZarizeni.kt:CteniZarizeni$private fun cti: CteniZ</ID>
+    <ID>ReturnCount:CteniZarizeni.kt:CteniZarizeni$private fun schemaZnama: Boolean</ID>
+    <ID>ReturnCount:DetekceZarizeni.kt:DetekceZarizeni$private fun chybi: ZaverZarizeni</ID>
     <ID>ReturnCount:EetFormat.kt:EetFormat$fun parseDateTime: Long?</ID>
+    <ID>ReturnCount:EetPriprava.kt:EetPriprava$private fun kontrolaVstupu: String?</ID>
     <ID>ReturnCount:EetResponseParser.kt:EetResponseParser$internal fun druhFaultu: DruhFaultu</ID>
     <ID>ReturnCount:EetResponseParser.kt:EetResponseParser$private fun odpoved: EetResult</ID>
     <ID>ReturnCount:EetResponseParser.kt:EetResponseParser$private fun parseInner: EetResult</ID>
     <ID>ReturnCount:EetResponseParser.kt:EetResponseParser$private fun parseTest: Boolean?</ID>
     <ID>ReturnCount:EetResponseParser.kt:EetResponseParser$private fun soapFault: EetResult</ID>
+    <ID>ReturnCount:Fake.kt:FakeTrezor$override fun stavyRady: Trezor&lt;List&lt;StavRady&gt;&gt;</ID>
+    <ID>ReturnCount:KrokZarizeni.kt:KrokZarizeni$fun znovu: Pair&lt;DuvodRozhodnuti, String&gt;?</ID>
+    <ID>ReturnCount:KrokZarizeni.kt:KrokZarizeni$private fun kontrolaRady: RozhodnutiZarizeni?</ID>
+    <ID>ReturnCount:MapovaniVyjimek.kt:internal fun mapuj: Mapovani</ID>
+    <ID>ReturnCount:OtevreniDb.kt:OtevreniDb$private fun otevriSoubor: OtevreniVysledek</ID>
+    <ID>ReturnCount:PosixServer.kt:PosixServer$private fun nactiPozadavek: DratPozadavek?</ID>
+    <ID>ReturnCount:Priznak.kt:Priznak.Companion$fun parse: Priznak?</ID>
+    <ID>ReturnCount:Priznak.kt:internal fun vyhodnotPriznak: PoPriznaku</ID>
+    <ID>ReturnCount:SouboryDbIos.kt:internal fun NSError?.neexistuje: Boolean</ID>
+    <ID>SwallowedException:CteciSpojeniAndroid.kt:CteciSpojeniAndroidNeduveryhodne$e: OperationCanceledException</ID>
+    <ID>SwallowedException:CteciSpojeniAndroid.kt:e: ErrnoException</ID>
+    <ID>SwallowedException:CteniZarizeni.kt:CteniZarizeni$e: CasovyLimitCteniException</ID>
+    <ID>SwallowedException:PokladnaCore.kt:PokladnaCore$e: DbZavrenaException</ID>
+    <ID>SwallowedException:Priznak.kt:Odkladani$e: Exception</ID>
     <ID>ThrowingExceptionFromFinally:BlePrinter.kt:BlePrinter$throw e</ID>
-    <ID>ThrowsCount:PredkontrolaDb.kt:PredkontrolaDb$fun proved</ID>
-    <ID>TooGenericExceptionCaught:DiagnostikaScreen.kt:e: Throwable</ID>
+    <ID>ThrowsCount:CteciSpojeniIosNeduveryhodne.kt:CteciSpojeniIosNeduveryhodne$override fun dotaz: List&lt;List&lt;String?&gt;&gt;</ID>
+    <ID>ThrowsCount:CteciSpojeniJdbc.kt:CteciSpojeniJdbcNeduveryhodne$override fun dotaz: List&lt;List&lt;String?&gt;&gt;</ID>
+    <ID>ThrowsCount:EetTransport.kt:internal suspend fun HttpClient.posliSoapNa: SurovaOdpoved</ID>
+    <ID>ThrowsCount:P12Loader.android.kt:P12Loader.&lt;no name provided&gt;$override fun sign: ByteArray</ID>
+    <ID>ThrowsCount:PredkontrolaDb.kt:PredkontrolaDb$fun proved: StavSouboru</ID>
+    <ID>ThrowsCount:Snimkovac.kt:Snimkovac$fun snimek: NazevSouboru.Snimek</ID>
+    <ID>ThrowsCount:SouboryDbIos.kt:internal fun otevriBezOdkazu: Int?</ID>
+    <ID>ThrowsCount:SpravaSchematu.kt:ZalozeniDb$override fun overIdentitu</ID>
+    <ID>TooGenericExceptionCaught:BezpecnyTrezor.kt:BezpecnyTrezor$e: Throwable</ID>
     <ID>TooGenericExceptionCaught:BlePrinter.kt:BlePrinter$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:BranaDb.kt:BranaDb$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:CteciSpojeniAndroid.kt:CteciSpojeniAndroidNeduveryhodne$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:CteciSpojeniIosNeduveryhodne.kt:CteciSpojeniIosNeduveryhodne$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:CteciSpojeniIosNeduveryhodne.kt:CteciSpojeniIosNeduveryhodne$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:CteciSpojeniJdbc.kt:CteciSpojeniJdbcNeduveryhodne$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:CteciSpojeniJdbc.kt:CteciSpojeniJdbcNeduveryhodne$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:CteniZarizeni.kt:CteniZarizeni$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DiagnostikaScreen.kt:e: Throwable</ID>
     <ID>TooGenericExceptionCaught:DriverFactory.kt:t: Throwable</ID>
-    <ID>TooGenericExceptionCaught:P12Loader.android.kt:P12Loader$e: Exception</ID>
-    <ID>TooGenericExceptionThrown:EetClientTest.kt:EetClientTest$throw RuntimeException("no network")</ID>
+    <ID>TooGenericExceptionCaught:OtevreniDb.kt:OtevreniDb$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:OtevreniDb.kt:OtevreniDb$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:PokladnaCore.kt:PokladnaCore$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:Priznak.kt:Odkladani$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:Priznak.kt:t: Exception</ID>
+    <ID>TooGenericExceptionCaught:Snimkovac.kt:Snimkovac$t: Exception</ID>
+    <ID>TooGenericExceptionCaught:SpravaSchematu.kt:ZalozeniDb$t: Throwable</ID>
+    <ID>TooGenericExceptionThrown:DetekceDoplnekTest.kt:DetekceDoplnekTest.&lt;no name provided&gt;$throw RuntimeException(tajne)</ID>
     <ID>TooManyFunctions:EscPos.kt:EscPos</ID>
     <ID>TooManyFunctions:MiniXml.kt:MiniXml$Parser</ID>
+    <ID>TooManyFunctions:PokladnaCore.kt:PokladnaCore</ID>
+    <ID>TooManyFunctions:UpravySouboruDb.kt:UpravySouboruDb</ID>
+    <ID>TooManyFunctions:UpravySouboruFile.kt:UpravySouboruFile : UpravySouboruDb</ID>
+    <ID>TooManyFunctions:UpravySouboruIos.kt:UpravySouboruIos : UpravySouboruDb</ID>
+    <ID>UnusedParameter:OtevreniDb.kt:OtevreniDb$db: PokladnaDb</ID>
   </CurrentIssues>
 </SmellBaseline>
