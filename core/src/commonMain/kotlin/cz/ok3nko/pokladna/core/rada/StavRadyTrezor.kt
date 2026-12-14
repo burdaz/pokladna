@@ -128,11 +128,13 @@ internal class StavRadyTrezor(
                 // limit v reálném čase na IO (ne na dispečeru volajícího – testovací plánovač by čas přeskočil)
                 withContext(Dispatchers.IO) { withTimeoutOrNull(limitCteni) { cteniTrezoru.await() } }
             } catch (@Suppress("SwallowedException") e: CancellationException) {
-                currentCoroutineContext().ensureActive() // zrušen volající → dál; zrušen jen scope core (zavírání) → limit
+                // zrušen volající → dál; zrušen jen scope core (zavírání) → jako vypršení limitu
+                currentCoroutineContext().ensureActive()
                 null
             }
             when (val n = vysledek ?: Nacteni.Chyba(KOD_CASOVY_LIMIT)) {
                 is Nacteni.Chyba -> nedostupne(n.kod)
+
                 is Nacteni.Ok -> {
                     nactene = n.stavy.groupBy { it.rok to it.z }.mapValues { (_, l) -> l.maxOf { it.posledni } }
                     casFs = n.casFs

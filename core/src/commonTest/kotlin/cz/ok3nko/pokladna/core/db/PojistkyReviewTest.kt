@@ -56,7 +56,13 @@ class PojistkyReviewTest {
         val ted = o.hodiny.cas
         val c = o.prodejni(EetEnvironment.PRODUKCE) { t ->
             t.trzba(porad = t.cislo(z = 1))
-            for (i in 1..3) t.db.udalostQueries.zapsat(ted - i * 86_400L, TypUdalosti.TREZOR_NEDOSTUPNY, "op=STAVY;kod=-9")
+            for (i in 1..3) {
+                t.db.udalostQueries.zapsat(
+                    ted - i * 86_400L,
+                    TypUdalosti.TREZOR_NEDOSTUPNY,
+                    "op=STAVY;kod=-9",
+                )
+            }
         }
         assertNotNull(c.krok7.trezorNedostupny)
         assertEquals(
