@@ -110,7 +110,7 @@ Jednoduchá, rychlá, open-source Android pokladna pro prodejce ve stánku. Umí
 ### 5.7 Nový telefon / ztráta telefonu
 - **Záloha** (`16` kap. 6.6.2, R23): ručně jako soubor (nešifrovaný – rozhodnuto 11. 12. 2026), uložený jen přes systémový výběr umístění nebo sdílení (Disk, e-mail, USB). Rozšířené upozornění, že soubor obsahuje EIČ (u fyzické osoby obvykle s rodným číslem), IBAN, adresu a tržby. Obsahuje DB včetně fronty a číselných řad, **neobsahuje privátní klíč**. Heslo (AES-GCM) až ve v1.x. **Otevřené pro fázi 4:** automatická záloha po uzávěrce jen do umístění jednou zvoleného systémovým výběrem (trvalé oprávnění), nikdy do úložiště aplikace.
 - **Obnova:** import zálohy, znovu import `.p12` (nebo nový certifikát z DIS+, jejich počet není omezen). Obnova je nedůvěryhodný vstup: záloha se před převzetím kontroluje a nahrazovaná DB zůstane jako snímek. U staré zálohy aplikace varuje (s datem zálohy), u opakované obnovy téže zálohy výrazně. Produkční zálohu nelze obnovit do `debug` buildu (R25).
-- **Číslo zařízení po obnově (R9):** aplikace před prvním prodejem nabídne volbu „Toto je původní telefon“ (Z beze změny), nebo **nové Z** (nepoužité v aktuálním roce, jiné než Z ze zálohy a z historie obnov, `16` kap. 6.6.1). S novým Z začíná nová řada (NNNNNNN od 1), přechod se eviduje v auditu, aby šla logická řada prokázat (`16` kap. 15 dotaz 3). Dosílá se fronta. Totéž při zjištěném klonu nebo přeinstalaci (`16` kap. 6.6.1).
+- **Číslo zařízení po obnově (R9):** aplikace před prvním prodejem nabídne volbu „Toto je původní telefon“ (Z beze změny), nebo **nové Z** (nepoužité v aktuálním roce, jiné než Z ze zálohy a z historie obnov, `16` kap. 6.6.1). S novým Z začíná nová řada (NNNNNNN od 1), přechod se eviduje v auditu, aby šla logická řada prokázat (`26` D6: audit s posledním číslem staré a prvním číslem nové řady). Dosílá se fronta. Totéž při zjištěném klonu nebo přeinstalaci (`16` kap. 6.6.1).
 - **Ztráta telefonu:** oznámit správci daně bez zbytečného odkladu (§ 14 odst. 4 písm. b, `04` kap. 6.1 bod 7), zneplatnit certifikát v DIS+ (Obslužný portál EET) a v novém telefonu použít nový. Neodeslaná fronta je ztracená, pokud neexistuje záloha (kap. 15).
 
 ### 5.8 Onboarding
@@ -135,7 +135,7 @@ Jednoduchá, rychlá, open-source Android pokladna pro prodejce ve stánku. Umí
 | `id_pokl` | konfigurovatelné, výchozí `MOBIL1` | – |
 | Storno | vlastní `porad_cis` z téže řady | – |
 
-**Rozhodnuto (7. 12. 2026):** `porad_cis` (= VS) se přiděluje **už při zobrazení QR**. Pokud zákazník nezaplatí, číslo propadne a v řadě vznikne mezera. Mezery jsou podle všeho přípustné, protože FS vyžaduje unikátnost a logickou řadu, kterou poplatník umí prokázat, ne souvislost (PP str. 10) **[náš výklad]**; dotaz na FS (`16` kap. 15, dotaz 3). Propadlá čísla se lokálně evidují s důvodem, časem a částkou, aby byla mezera dohledatelná a šla exportovat.
+**Rozhodnuto (7. 12. 2026):** `porad_cis` (= VS) se přiděluje **už při zobrazení QR**. Pokud zákazník nezaplatí, číslo propadne a v řadě vznikne mezera. Mezery jsou podle všeho přípustné, protože FS vyžaduje unikátnost a logickou řadu, kterou poplatník umí prokázat, ne souvislost (PP str. 10) **[náš výklad]**, rozhodnuto v `26` D6. Propadlá čísla se lokálně evidují s důvodem, časem a částkou, aby byla mezera dohledatelná a šla exportovat.
 
 ---
 
@@ -189,6 +189,7 @@ EJ 181 · pokladna MOBIL1
 ## 10. Export a záloha
 
 - **CSV** (UTF-8 s BOM, oddělovač `;`, aby se otevřelo v českém Excelu): datum a čas, `porad_cis`, částka, způsob platby, VS, stav EET, POK, `dat_prij`, počet pokusů, storno odkaz, položky (zřetězené).
+- **Doklad logické řady (`26` D6):** export obsahuje i propadlá čísla (číslo, čas, částka, důvod) a přechody na nové Z (čas, důvod, poslední číslo staré a první číslo nové řady).
 - **Neutralizace vzorců v CSV:** textová pole začínající `=`, `+`, `-` nebo `@` dostanou prefix `'` (ochrana před CSV injection v tabulkovém procesoru).
 - Volitelně XLSX (v1.x).
 - Filtr období. Export uzávěrky.
@@ -287,7 +288,7 @@ Zbývá:
 
 6. Obsah předvoleb položek (pro konkrétní stánek).
 7. Obsah notifikace My Air (pro v2).
-8. Dotazy na FS z `00-README.md` (UUID při opakování, minimální datum, obnova certifikátu na testu).
+8. ~~Dotazy na FS z `00-README.md`~~ – rozhodnuto v `26` (výklad nejasností, 14. 12. 2026); obnovu certifikátu na testu ověříme sami ve fázi 5 (`26` D9).
 
 ## 17. Akceptační kritéria MVP (výběr)
 

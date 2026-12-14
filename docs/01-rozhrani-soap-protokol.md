@@ -172,7 +172,7 @@ CEKA i ODMITNUTA starší než 24 h ─► upozornění; ≥ 48 h ─► kritick
 
 - **SOAP Fault** (R20): `Server`/`Receiver` = dočasná chyba (jako −1), `Client`/`Sender` a nerozpoznaný = odmítnuto.
 - **Kód 4** (R17): tržba zůstává `CEKA`, odesílání se zablokuje a po změně certifikátu se tržba odešle automaticky.
-- **Náprava odmítnuté tržby 2/3/6/7** (R17): do odpovědi FS (`16` kap. 15, dotaz 2) jen ruční zařazení se stejnými Daty. Pak buď (a) stejné `porad_cis` s opravenými Daty, nebo (b) nová tržba s novým `porad_cis` a lokální vazbou. **Riziko:** odmítnutá tržba není zaevidovaná, nemá ochranu 48 h a hrozí § 24; u kódů 3 a 6 stejná Data nikdy neprojdou (`04` kap. 7 bod 9).
+- **Náprava odmítnuté tržby 2/3/6/7** (R17): do rozhodnutí autora (`26` D1) jen ruční zařazení se stejnými Daty. Pak buď (a) stejné `porad_cis` s opravenými Daty (doporučeno), nebo (b) nová tržba s novým `porad_cis` a lokální vazbou. **Riziko:** odmítnutá tržba není zaevidovaná, nemá ochranu 48 h a hrozí § 24; u kódů 3 a 6 stejná Data nikdy neprojdou (`04` kap. 7 bod 9).
 - **`uuid_zpravy`** v odpovědi `Chyba` může chybět (příklad 3 rozhraní); v potvrzení musí být a souhlasit s odeslanou zprávou.
 - **Neplatná odpověď** (struktura, `dat_prij`, POK, Fault bez kódu) = `CEKA` a opakovat; o výsledku rozhoduje tělo, ne HTTP status (`18`).
 - **`test`** neodpovídající prostředí nebo kód 0 u ostré zprávy = neplatná odpověď a blokace (`16` kap. 5.2).

@@ -502,7 +502,7 @@ Spouštět `:eet:jvmTest` a `:eet:iosSimulatorArm64Test` (`--rerun`) a ručně `
 | `16` kap. 5.2 | řádky z kap. 4: `-ff` (bez ohledu na velikost písmen), `SoapFault(NEROZPOZNANY)` → `FAULT_CLIENT`, UUID u Chyby, `test` u Chyby (O3), pořadí kontrol, `dat_prij` jako reference až po shodě UUID, ořez `text` po spojení; O4 podle rozhodnutí |
 | `16` kap. 10 | E1–E4 → „řeší `18`, PR 3a“ |
 | `16` kap. 12, zdůvodnění R26 | věta „3a a 3c nemění veřejné API“ neplatí: 3a mění `EetResult` (oponent 9). Opravit na „3a mění typy výsledku, ne způsob volání `EetClient`; spike se nemění“ |
-| `16` kap. 15, dotaz 5 | doplnit: vrací FS (DataPower) při přetížení `env:Client`? Podle R20 by to vedlo na `ODMITNUTA`/`SYSTEMOVA`. R20 se nepřehodnocuje, dotaz se jen zdůrazní (oponent 10). Související O5 |
+| `16` kap. 15, dotaz 5 | doplnit: vrací FS (DataPower) při přetížení `env:Client`? Podle R20 by to vedlo na `ODMITNUTA`/`SYSTEMOVA`. R20 se nepřehodnocuje, dotaz se jen zdůrazní (oponent 10). Související O5. **14. 12. 2026:** dotaz se neposílá, riziko a spouštěč přehodnocení v `26` D3 |
 | `12` (brána ostrého provozu) | **ověření podpisu odpovědi FS = podmínka ostrého provozu** (bezpecak 3 [VYSOKÉ]): na iOS uživatelsky nainstalovaná CA umožní MITM s podvrženým `Prijato`. Na Androidu ověřit `networkSecurityConfig` bez user CA a bez `debug-overrides` v release. Pinning zvážit v 3c, ale **v rozporu s pravidlem „nepinovat“** (`02` kap. 1.2, `17` kap. 2) → rozhodne autor v 3c |
 | `17` kap. 5 | neplatná odpověď: + struktura, + `dat_prij`; o výsledku rozhoduje tělo (3xx = nedoručeno) |
 | `01` kap. 5.2 | [naše] o výsledku rozhoduje tělo, ne HTTP status; sporná odpověď = opakovat |
@@ -523,7 +523,7 @@ Autor schválil doporučené varianty: **O1 A, O2 A, O3 A, O4 B, O5 B, O6 A, O7 
 | O2 | Zlomky sekund v `dat_prij` | **A: tolerovat 1–9 číslic, zahodit**; B: striktně podle XSD | A | oponent A |
 | O3 (`core`) | `test` u Chyby | **A: jen `test=true` v produkci → `TEST_PRIZNAK`**; B: oba směry; C: nekontrolovat | A | oponent A |
 | O4 (`core`) | Nekritická `NeplatnaOdpoved` při systémové vadě FS pošle požadavek za každou tržbu | A: ponechat; **B: 2× po sobě → konec dávky + globální backoff** (i pro `UUID_NESOUHLASI` u Chyby) | B | oponent B, bezpecak B |
-| O5 | `PlaygroundIT` s neplatným podpisem (zjistit skutečný status a tvar odpovědi u kódu 4 a Faultu) | A: ne; **B: nejdřív dotaz na FS č. 5; test volitelný, ručně, s vlastním příznakem (ne `EET_PLAYGROUND=1`), pojistka `EetEnvironment.PLAYGROUND`, jedna zpráva**; C: hned | B | oponent: nejdřív dotaz FS; bezpecak: jen PG s pojistkou, jedna zpráva |
+| O5 | `PlaygroundIT` s neplatným podpisem (zjistit skutečný status a tvar odpovědi u kódu 4 a Faultu) | A: ne; **B: nejdřív dotaz na FS č. 5 (14. 12. 2026: dotaz se neposílá, rozhodnuto v `26` D3); test volitelný, ručně, s vlastním příznakem (ne `EET_PLAYGROUND=1`), pojistka `EetEnvironment.PLAYGROUND`, jedna zpráva**; C: hned | B | oponent: nejdřív dotaz FS; bezpecak: jen PG s pojistkou, jedna zpráva |
 | O6 | SOAP 1.2 `Code/Value` jako záloha | **A: ano, jen bez `faultcode`; obojí současně = `STRUKTURA`**; B: jen jména `Sender`/`Receiver` ve `faultcode` | A | oponent ano, bezpecak (spor = `STRUKTURA`) |
 | O7 | Zpevnění `MiniXml` (kap. 3.1, ≈ 200 řádků + testy) | **A: v 3a**; B: samostatné PR těsně před 3a; C: později | A: tentýž parser, striktní pravidla bez něj nedrží; větší PR je přijatelný | řídicí session A |
 | O8 | Limit `popis` | **A: 200** (místo pro prefix v DB `text` ≤ 300); B: 300 | A | bezpecak 200, oponent 300 |

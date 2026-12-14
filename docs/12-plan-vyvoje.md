@@ -1,10 +1,10 @@
 # 12 – Plán vývoje
 
-Stav 12. 12. 2026. **Bez termínu:** do provozu se jde, až bude aplikace hotová a ověřená. Do té doby se neprodává. Kvalita a ověření mají přednost před rychlostí.
+Stav 14. 12. 2026. **Bez termínu:** do provozu se jde, až bude aplikace hotová a ověřená. Do té doby se neprodává. Kvalita a ověření mají přednost před rychlostí.
 
 Postup po fázích. Fáze se nepřeskakují: další stavíme až na ověřeném základu. Hotové položky odškrtávat (`[x]`) a doplnit datum nebo odkaz na commit.
 
-**Aktuálně:** fáze 1 čeká na S1–S5 na zařízeních. **Fáze 2 běží souběžně s výjimkou z brány fáze 1** (R21, R26 varianta B, schváleno 12. 12. 2026): PR 1, 2, 2b (`core`) a 3a–3c (`eet`: parser, API odesílání, transport) smí vzniknout před S1–S5. Ostatní PR z `16` kap. 2 až po S1–S5. Návrh modulu `core`: `16-navrh-modulu-core.md` (v3.2, schváleno 12. 12. 2026). Výjimku z brány dostaly navíc (autor 12. 12. 2026) ktlint + detekt, Kermit, verzování + podpis a základ `shared`. PR 1, 2, 2b, 2c, 3a, 3b, 3c hotové (13. 12. 2026). Další PR fáze 2–3 (PR 4–8) až po S1–S5.
+**Aktuálně:** fáze 1 čeká na S1–S5 na zařízeních. **Fáze 2 běží souběžně s výjimkou z brány fáze 1** (R21, R26 varianta B, schváleno 12. 12. 2026): PR 1, 2, 2b (`core`) a 3a–3c (`eet`: parser, API odesílání, transport) smí vzniknout před S1–S5. Ostatní PR z `16` kap. 2 až po S1–S5. Návrh modulu `core`: `16-navrh-modulu-core.md` (v3.2, schváleno 12. 12. 2026). Výjimku z brány dostaly navíc (autor 12. 12. 2026) ktlint + detekt, Kermit, verzování + podpis a základ `shared`. PR 1, 2, 2b, 2c, 3a, 3b, 3c hotové (13. 12. 2026). **Výjimku z brány S1–S5 dostal (autor 14. 12. 2026) i PR 5 `feat/core-prodej`** (čistý `core`, testy na JVM). PR 4 a 7 dál čekají na S1–S5, stejně jako ostatní PR fáze 2–3.
 
 ## Fáze 1 – Rozchodit a ověřit (obě platformy)
 
@@ -35,7 +35,8 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [x] (12. 12. 2026, #15) `shared`: MVVM (lifecycle-viewmodel), Koin, Navigation Compose, Compose resources (cs), vlastní téma Material 3 (kontrast AAA), diagnostika v `DiagnostikaScreen.kt`
 - [x] (13. 12. 2026, #19) Kermit + rotační lokální log + export logu (redakce citlivých hodnot, `docs/11` Logování, `PRIVACY.md`); na zařízení ověřit export a umístění logů
 - [ ] Oddělení prostředí: `debug` = playground, `release` = produkce, skrytý dočasný vývojářský režim (playground jen pro ověřovací zprávy, R22), pruh „TEST“ v UI; v datech samostatná DB pro každé prostředí (`16` kap. 7)
-  - [ ] iOS Debug bundle ID `cz.ok3nko.pokladna.debug` + kontrola v CI – PR #23 `fix/ios-debug-bundle-id` (13. 12. 2026); na iPhonu odinstalovat starý debug, v týmu registrovat obě App ID
+  - [x] (13. 12. 2026, #23) iOS Debug bundle ID `cz.ok3nko.pokladna.debug` + kontrola v CI – PR `fix/ios-debug-bundle-id`
+  - [ ] V týmu registrovat obě App ID (`cz.ok3nko.pokladna` a `cz.ok3nko.pokladna.debug`)
   - [ ] Runtime pojistka (fail-closed): typ Kotlin binárky (`Platform.isDebugBinary` / `FLAG_DEBUGGABLE`) musí souhlasit s bundle ID / packageName, jinak neotevřít DB ani neodesílat EET (rozhodnutí autora 13. 12. 2026, z PR #23)
 - [x] (12. 12. 2026, #14) ktlint + detekt v CI (zatím neblokující), šablona PR, kontrola názvu PR, Conventional Commits (hook `commit-msg`)
 - [ ] Lint blokující: až bude otevřená nejvýš jedna kódová větev → PR `ktlintFormat` → `.git-blame-ignore-revs` → `lintStrictDefault=true` → `lint` a `pr-title` do rulesetu; baseline detektu po merge eet větví přegenerovat (`docs/11`)
@@ -52,9 +53,9 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 
 - [ ] Certifikát v `eet`: E7 (striktní parser DER, otisky řetězce), E9 (alias jako parametr, opakovaný import, iOS `AfterFirstUnlockThisDeviceOnly`, přechodné chyby AndroidKeyStore), kontrola prostředí podle vydavatele (N-4), opakovaný import (N13) – PR 4 `feat/eet-certifikat` (`16` kap. 5.10, 10)
 - [ ] `PragueTime.rok` (E8) – s PR 5
-- [ ] Číselná řada `RRZNNNNNNN` (= `porad_cis` = VS, Z = 0 playground), kontrola věrohodnosti hodin, přidělení při zobrazení QR, QR rezervace, evidence propadlých čísel, `ProdejService`, audit – PR 5 `feat/core-prodej` (`16` kap. 6)
+- [ ] Číselná řada `RRZNNNNNNN` (= `porad_cis` = VS, Z = 0 playground), kontrola věrohodnosti hodin, přidělení při zobrazení QR, QR rezervace, evidence propadlých čísel, `ProdejService`, audit (přechod na nové Z s posledním číslem staré a prvním číslem nové řady, `26` D6) – PR 5 `feat/core-prodej` (`16` kap. 6; výjimka z brány S1–S5, autor 14. 12. 2026)
 - [ ] Tržba: vznik, uložení `<v4:Data>` (neměnné), storno jako záporná tržba s vazbou
-- [ ] Fronta EET – stavový automat z `16` kap. 5 (zjednodušeně `01` kap. 6): první pokus, opakování (nové UUID, `prvni_zaslani=false`), klasifikace chyb, blokace, backoff, lhůta 48 h (upozornění od 24 h, posílat i po 48 h), `StavFronty` – PR 6 `feat/core-fronta`
+- [ ] Fronta EET – stavový automat z `16` kap. 5 (zjednodušeně `01` kap. 6): první pokus, opakování (nové UUID, `prvni_zaslani=false`), klasifikace chyb, blokace, backoff, lhůta 48 h (upozornění od 24 h, posílat i po 48 h), `StavFronty` – PR 6 `feat/core-fronta`. Z `26`: aktivace certifikátu jako spouštěč dávky (D2); detekce opakované chyby 8 u téže tržby (např. ≥ 5 pokusů a > 24 h) → zvláštní stav pro upozornění (D3)
 - [ ] Práce na pozadí: Android WorkManager + síťový callback; iOS při spuštění, v popředí a oportunisticky BGTaskScheduler; skutečný `ZarizeniTrezor` (Keychain / AndroidKeyStore), iOS ochrana souborů, sonda dostupnosti – PR 7 `feat/shared-pozadi`
 - [ ] Ochrana dat v aplikaci (`16` kap. 14): Android `dataExtractionRules` (vše vyloučit v `cloud-backup` i `device-transfer`), `networkSecurityConfig` bez cleartext a jen systémové CA, `allowBackup=false`, aplikace není direct-boot aware; iOS ATS bez výjimek, bez `UIFileSharingEnabled`/`LSSupportsOpeningDocumentsInPlace`, DB v Application Support s `isExcludedFromBackup` a `CompleteUntilFirstUserAuthentication` pro `.db`, `-wal`, `-shm` i adresář; totéž pro snímky (`…pred-migraci-*`, `…poskozena-*`, `…pred-obnovou-*`) a příznak poškození – s PR 7; navíc z PR 3c (`19` kap. 10): NSC bez `debug-overrides`, ATS bez výjimek, ruční test s proxy/user CA (Android selže, iOS projde = přijaté riziko), CI kontrola `plutil` a NSC
 - [ ] Ověřit tvrzení `PRIVACY.md` (vyloučení DB ze záloh a přenosu) proti implementaci a na zařízení (Android cloud i přenos zařízení, iOS) – s PR 7
@@ -68,12 +69,12 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [ ] Prodej: částka a položky, předvolby, Hotově (vrácení)
 - [ ] QR platba (SPAYD, VS = číslo dokladu), Zaplaceno / Zrušit
 - [ ] Potvrzovací obrazovka se živým stavem EET, indikátor fronty
-- [ ] Historie, detail, storno (PIN); ruční i hromadné zařazení odmítnutých tržeb zpět do fronty (`znovuZaraditVse`, R29, `16` kap. 5.3)
+- [ ] Historie, detail, storno (PIN); ruční i hromadné zařazení odmítnutých tržeb zpět do fronty (`znovuZaraditVse`, R29, `16` kap. 5.3); upozornění „FS tržbu opakovaně nezpracoval“ u opakované chyby 8 s nabídkou postupu podle `26` D1 (D3)
 - [ ] Účtenka na žádost: model, renderer rastr (tisk BLE) + PDF (sdílení/e-mail) + zobrazení na displeji, výchozí popis sortimentu, kopie
 - [ ] Uzávěrka
 - [ ] Schéma v1 doplnit o `predvolba`, `vydana_uctenka`, `uzaverka` (v1 zatím nezmrazená, R12; `16` kap. 4.4)
 - [ ] Roční připomenutí exportu, ruční mazání jen potvrzených tržeb z let před aktuálním, po exportu a potvrzení v UI
-- [ ] Export CSV (UTF-8 BOM, `;`, neutralizace vzorců `=`, `+`, `-`, `@`), záloha a obnova (nešifrovaná s rozšířeným upozorněním, verzovaný formát, bez klíče; obnova jako nedůvěryhodný vstup podle `16` kap. 6.6.2)
+- [ ] Export CSV (UTF-8 BOM, `;`, neutralizace vzorců `=`, `+`, `-`, `@`; včetně propadlých čísel a přechodů Z jako doklad logické řady, `26` D6), záloha a obnova (nešifrovaná s rozšířeným upozorněním, verzovaný formát, bez klíče; obnova jako nedůvěryhodný vstup podle `16` kap. 6.6.2)
 - [ ] Nastavení: mezní doba odezvy, tiskárna, texty účtenky, PIN, skrytý vývojářský režim (R22; prostředí určuje build); mezní doba 2–20 s (`19`, `20`), UX zásahu podle B-3 (`19`)
 - [ ] Brána prvního releasu (`20` kap. 8): diagnostika jen v `debug` (v release jen `overeni=true`), heslo `.p12` nikdy do logu
 
@@ -84,14 +85,16 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [ ] Automatická obnova pokladního certifikátu přes API CA EET (`02`, kap. 3), upozornění na expiraci
 - [ ] Čitelnost venku (kontrast, velikosti), ovládání jednou rukou
 - [ ] Odolnost: pád aplikace, restart, vybitá baterie, výpadek sítě uprostřed odeslání (duplicitní doručení)
-- [ ] Dotaz na FS k rozporům (`00`, Rozpory a nejasnosti; `16` kap. 15)
+- [x] (14. 12. 2026, větev `docs/dotaz-fs`) Výklad nejasností EET – naše rozhodnutí místo dotazu na FS (`26`; autor 14. 12. 2026: FS se neptáme, pokud umíme rozhodnout sami)
+- [ ] Ověřit obnovu certifikátu na testovacím serveru CA EET (`26` D9) – s automatickou obnovou
+- [ ] V návrhu ověření podpisu odpovědi rozhodnout kontrolu CN a reakci na neověřený podpis (neplatná odpověď, tržba `CEKA`; `26` D11)
 
 ## Fáze 6 – Pilot a provoz
 
 - [ ] DIS+: oznámit evidenční jednotku, vygenerovat produkční certifikát (platí 366 dní – až teď); ověřit `09` S6 (OID a řetězec produkčního `.p12`, O8)
-- [ ] Náprava odmítnuté tržby 2/3/6/7 (R17): odpověď FS na dotaz 2 (`16` kap. 15), nebo rozhodnutí autora o variantě (a)/(b) – před ostrým provozem
+- [ ] Náprava odmítnuté tržby 2/3/6/7 (R17): rozhodnutí autora o variantě (a)/(b) podle `26` D1 (doporučeno (a)) – před zmrazením schématu v1 (R12, O11), nejpozději před ostrým provozem
 - [ ] **Brána ostrého provozu: ověření podpisu odpovědi FS** – viz fáze 5 (B-4); do té doby se do PRODUKCE neodesílá (B-2 ve 3 vrstvách: 3c, 3b, `core` PR 6). Android `network_security_config` bez `user` CA a bez `debug-overrides` v release. Pinning: rozhodnuto nepinovat (3c O1 A, 12. 12. 2026)
-- [ ] Před ostrým provozem zopakovat kontrolu ALPN a `Alt-Svc` produkce (`09` S9); volitelně `RESTRICTED_TLS` po ověření sad s FS (testssl); ruční S10 na zařízeních (`19` kap. 10)
+- [ ] Před ostrým provozem zopakovat kontrolu ALPN a `Alt-Svc` produkce (`09` S9, `26` D10); volitelně `RESTRICTED_TLS` po ověření sad s FS (testssl); ruční S10 na zařízeních (`19` kap. 10)
 - [ ] Produkce v **ověřovacím módu** z telefonu (nic se neeviduje)
 - [ ] Zkušební den na stánku, kontrola výpisu tržeb v DIS+ proti exportu z aplikace
 - [ ] Ostrý provoz

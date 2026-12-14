@@ -302,6 +302,8 @@ Změna rozhodnutí = nová verze tohoto dokumentu a samostatný úkol podle `15`
 
 `docs/16` se v tomto úkolu nemění.
 
+**Stav 14. 12. 2026:** promítnuto do `00`, `01`, `03`, `04`, `06`, `12`, `17`, `18`, `19`. `00` a `12` byly změněny na pokyn řídicí session. Zbývá `16` s jeho další verzí.
+
 | Soubor | Co změnit |
 |---|---|
 | `docs/00` | rozcestník: řádek `26`. Rozpory a nejasnosti: sloupec „Pracovní řešení“ u bodů 1–5 odkázat na `26` D4, D8, D1–D3, D9 místo dotazu na FS. **Mění řídicí session.** |

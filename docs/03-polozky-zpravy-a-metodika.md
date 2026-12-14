@@ -710,13 +710,14 @@ v EET 1.0) zdroje neobsahují: **neuvedeno**.
 1. **UUID při opakovaném zaslání – rozpor.**
    - P s.53 doporučuje pro chyby −1 a 8 opakovat „se stejným UUID a prvni_zaslani=false“.
    - P s.57 a PP str. 5 a 33 vyžadují nové UUID („UUID nesmí být použito opakovaně“).
-   - [náš výklad: řídit se metodikou PP (novější, 5. 10. 2026, a výslovná), tedy vždy nové UUID. Ověřit
-     dotazem na FS.]
+   - [náš výklad: řídit se metodikou PP (novější, 5. 10. 2026, a výslovná), tedy vždy nové UUID. Rozhodnuto
+     v `26` D4.]
 2. **Účtenka, POK na dokladu a informování zákazníka** – v obou zdrojích neuvedeno. Je nutné dohledat v zákoně
    č. 180/2026 Sb. nebo v dalších materiálech na eet.gov.cz. Zásadní pro UI stánkové aplikace.
 3. **`prvni_zaslani` u tržby přijaté v úplném offline režimu.** Pokud zařízení odeslat vůbec nemohlo, je první
    skutečné odeslání `true`, nebo `false`? Zdroje mluví o „prvním pokusu“ [PP str. 5]. Doporučení:
-   při tržbě vždy provést pokus a pak ho označit jako proběhlý.
+   při tržbě vždy provést pokus a pak ho označit jako proběhlý. Rozhodnuto v `26` D7 (`true`, dokud žádný
+   pokus neopustil zařízení, R24).
 4. **Duplicitní doručení** (zpráva přijata, POK ztracen, odeslána znovu): **vyřešeno** v popisu rozhraní –
    FS páruje podle `eic_popl|id_jednotky|id_pokl|porad_cis|dat_trzby|celk_trzba` (ROZH 4), viz `01` kap. 3.
    Metodika a seminář to neuvádějí.
@@ -727,7 +728,7 @@ v EET 1.0) zdroje neobsahují: **neuvedeno**.
    produkce reagovat na `dat_trzby` před tímto datem (chyba, nebo varování)? Neuvedeno.
    Stejný rozpor je u playgroundu: seminář 01.07.2026 20:00 [P s.43] vs. přístupové informace 01.07.2026 00:00.
    Přístupové informace uvádějí 0:00 pro obě prostředí a kontrola je jen propustná (varování 5), viz `00`
-   Rozpory bod 2 a `02` kap. 1.1.
+   Rozpory bod 2 a `02` kap. 1.1. Rozhodnuto v `26` D8 (0:00 místního času).
 7. **Ověřovací mód:** PP str. 6 říká, že se POK nezasílá (vrací se chyba 0). P s.54 hovoří o tom, že „POK není
    platný“. Pravděpodobně jde o nepřesnost snímku; ověřit na PG.
 8. **Kód chyby 2** (K2 – XML/UTF-8) je na P s.50, ale chybí v tabulce kódů na P s.51. Úplný číselník je
@@ -746,6 +747,6 @@ v EET 1.0) zdroje neobsahují: **neuvedeno**.
     obnovy přes API CA EET je potřeba přesné datum z certifikátu.
 16. **QR platba a čas tržby:** `dat_trzby` = „vydání příkazu k platbě“ [PP str. 10]. U okamžité QR platby
     (zákazník potvrdí v bankovní aplikaci) není z pohledu stánku jasné, kdy přesně příkaz vznikl. Zdroje
-    neřeší, zda stačí čas, kdy prodavač platbu potvrdí. Neuvedeno.
+    neřeší, zda stačí čas, kdy prodavač platbu potvrdí. Neuvedeno. Rozhodnuto v `26` D5 (čas „Zaplaceno“).
 17. **Retry backoff:** konkrétní doporučené intervaly opakování neuvedeno, jen „bezodkladně po pominutí
     příčiny“ a „nezahlcujte systém“ [P s.53, s.57].
