@@ -75,9 +75,7 @@ internal class UpravySouboruFile(private val adresar: File, private val fsyncAdr
 
     override fun presun(z: NazevSouboru, na: NazevSouboru): Boolean = souborovaOperace {
         if (lstat(cesta(z)) == null) return false
-        if (lstat(cesta(na)) !=
-            null
-        ) {
+        if (lstat(cesta(na)) != null) {
             throw ChybaSouboruException(ChybaSouboruException.EEXIST, ChybaSouboruException.POSIX, false)
         }
         Files.move(cesta(z), cesta(na)) // bez REPLACE_EXISTING i ATOMIC_MOVE: existující cíl = výjimka

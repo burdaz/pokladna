@@ -171,9 +171,9 @@ internal class KrokZarizeni(
                 stav = when {
                     zapisZnacku(inst, zaver.audit, ted) -> StavZnacky.ZAPSANA
 
+                    // ř. 9: jen opakovat (op N-S1)
                     zaver.audit == DuvodObnovy.ALIAS -> StavZnacky.CEKA_NEBLOKUJE
 
-                    // ř. 9: jen opakovat (op N-S1)
                     else -> StavZnacky.CEKA_BLOKUJE // ř. 7/8: první konfigurace stojí (op S2)
                 }
                 if (zaver.kontrolaRady) rozhodnuti = kontrolaRady(inst, z, rok, ted)

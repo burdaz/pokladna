@@ -27,9 +27,7 @@ internal class Snimkovac(
             if (vyhovuje(kandidat, z, instalace, otisk)) return kandidat
             n++
         }
-        if (n >
-            SouborDb.MAX_N
-        ) {
+        if (n > SouborDb.MAX_N) {
             throw ChybaSouboruException(ChybaSouboruException.EEXIST, ChybaSouboruException.POSIX, false)
         }
         val sync = d.jedenString("PRAGMA synchronous")
@@ -42,11 +40,7 @@ internal class Snimkovac(
         d.execute(null, "VACUUM INTO ?", 1) { bindString(0, u.upravy.cestaProSqlite(tmp)) }
         u.upravy.ochranSnimek(tmp)
         u.upravy.fsyncSouboru(tmp)
-        if (!u.upravy.presun(
-                tmp,
-                cil,
-            )
-        ) {
+        if (!u.upravy.presun(tmp, cil)) {
             throw ChybaSouboruException(ChybaSouboruException.ENOENT, ChybaSouboruException.POSIX, false)
         }
         u.upravy.fsyncAdresare()

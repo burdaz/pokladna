@@ -36,9 +36,7 @@ internal object PuvodChyby {
     fun maska(s: String): String = buildString(minOf(s.length, MAX_DELKA)) {
         for (c in s) {
             if (length >= MAX_DELKA) break
-            if (c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9' || c == '_' || c == '$' || c == '<' ||
-                c == '.'
-            ) {
+            if (c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9' || c == '_' || c == '$' || c == '<' || c == '.') {
                 append(c)
             }
         }

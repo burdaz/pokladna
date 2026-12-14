@@ -150,10 +150,7 @@ class VolbaZDoplnekTest {
         assertTrue(Neuplnost.Limit(1) in v.neuplnost, "${v.neuplnost}")
         // nepřečtený je nejstarší soubor (čte se od nejnovějšího)
         assertTrue(
-            v.neuplnost.filterIsInstance<Neuplnost.OdlozenaNecitelna>().none {
-                it.nazev ==
-                    prod.odlozeny(1, 1).nazev
-            },
+            v.neuplnost.filterIsInstance<Neuplnost.OdlozenaNecitelna>().none { it.nazev == prod.odlozeny(1, 1).nazev },
         )
     }
 

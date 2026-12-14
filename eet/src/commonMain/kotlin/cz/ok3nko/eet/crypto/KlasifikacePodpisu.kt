@@ -27,9 +27,9 @@ internal object KlasifikacePodpisu {
     }
 
     fun ios(osStatus: Long?, chranenaDataNedostupna: Boolean?): DruhChybyPodpisu = when {
+        // vždy, bez ohledu na kód (B6)
         chranenaDataNedostupna == true -> DruhChybyPodpisu.KLIC_DOCASNE_NEDOSTUPNY
 
-        // vždy, bez ohledu na kód (B6)
         osStatus == ERR_SEC_INTERACTION_NOT_ALLOWED -> DruhChybyPodpisu.KLIC_DOCASNE_NEDOSTUPNY
 
         osStatus == ERR_SEC_ITEM_NOT_FOUND -> DruhChybyPodpisu.KLIC_CHYBI

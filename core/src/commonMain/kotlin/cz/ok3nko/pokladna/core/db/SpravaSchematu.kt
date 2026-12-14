@@ -144,9 +144,9 @@ internal object SpravaVerze {
             val zt = userVersion(driver)
             over(zt, s)
             when {
+                // mezitím založilo nebo migrovalo jiné spojení
                 zt == s.verze -> Unit
 
-                // mezitím založilo nebo migrovalo jiné spojení
                 zt == 0L -> {
                     overPrazdneSchema(driver)
                     s.zaloz(driver)

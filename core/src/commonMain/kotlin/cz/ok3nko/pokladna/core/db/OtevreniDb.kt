@@ -138,9 +138,7 @@ internal class OtevreniDb(
         // Výjimka z trezoru = Nedostupny(KOD_VYJIMKA_TREZORU), ne NeocekavanaChyba (docs/24 nález 14)
         val znacka = trezor.znackaInstalace(p.prostredi)
         this.znacka = znacka
-        if (znacka is Trezor.Nedostupny &&
-            znacka.kod == ERR_SEC_INTERACTION_NOT_ALLOWED
-        ) {
+        if (znacka is Trezor.Nedostupny && znacka.kod == ERR_SEC_INTERACTION_NOT_ALLOWED) {
             return OtevreniVysledek.NedostupnaDoOdemceni
         }
         // 1b adresář (lstat; odkaz → chyba, bz N-c); adresář odvozuje core (bz N-l)

@@ -176,9 +176,9 @@ class RedakceTest {
             val delka = 64 + nahoda.nextInt(400)
             var s = CharArray(delka) { abeceda[nahoda.nextInt(64)] }.concatToString()
             when (i % 3) {
+                // jako absolutní cesta
                 1 -> s = "/" + s
 
-                // jako absolutní cesta
                 2 -> s = "/" + s.chunked(8).joinToString("/") // hodně úseků
             }
             val r = Redakce.redaguj("x $s")

@@ -354,10 +354,7 @@ class CteniZarizeniTest {
         assertFalse(v.uplne)
         // nejnovější soubory první: nepřečtený je nejstarší (cas = 1)
         assertTrue(
-            v.neuplnost.filterIsInstance<Neuplnost.OdlozenaNecitelna>().none {
-                it.nazev ==
-                    prod.odlozeny(1, 1).nazev
-            },
+            v.neuplnost.filterIsInstance<Neuplnost.OdlozenaNecitelna>().none { it.nazev == prod.odlozeny(1, 1).nazev },
         )
     }
 }

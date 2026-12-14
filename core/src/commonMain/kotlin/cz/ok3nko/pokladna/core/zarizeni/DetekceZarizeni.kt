@@ -102,14 +102,12 @@ internal object DetekceZarizeni {
             )
         }
         return when (z) {
+            // ř. 2
             is Trezor.Nedostupny -> ZaverZarizeni.Preskoceno(OperaceTrezoru.ZNACKA, z.kod)
 
-            // ř. 2
-
             is Trezor.Nalezeno -> when {
-                vlastni -> ZaverZarizeni.Ok
-
                 // ř. 6
+                vlastni -> ZaverZarizeni.Ok
 
                 v.evidencePrazdna -> ZaverZarizeni.Rozhodnuti( // ř. 4
                     DuvodRozhodnuti.NOVA_DB,
@@ -148,9 +146,8 @@ internal object DetekceZarizeni {
                 znackaChybi // ř. 10
             }
 
-            is Trezor.Nedostupny -> ZaverZarizeni.Preskoceno(OperaceTrezoru.ALIAS, a.kod)
-
             // ř. 11
+            is Trezor.Nedostupny -> ZaverZarizeni.Preskoceno(OperaceTrezoru.ALIAS, a.kod)
 
             // alias se nezjišťoval, ač měl (chyba volajícího) → fail-closed jako ř. 10
             Trezor.Chybi, null -> znackaChybi

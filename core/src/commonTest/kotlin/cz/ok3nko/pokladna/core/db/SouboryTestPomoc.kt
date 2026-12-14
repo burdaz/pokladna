@@ -78,9 +78,7 @@ internal class PoruchoveUpravyVse(private val d: UpravySouboruDb, var k: Int = 0
 
     private fun <T> krok(nazev: String, blok: () -> T): T {
         operace += nazev
-        if (operace.size ==
-            k
-        ) {
+        if (operace.size == k) {
             throw ChybaSouboruException(ChybaSouboruException.EIO, ChybaSouboruException.POSIX, false)
         }
         return blok()

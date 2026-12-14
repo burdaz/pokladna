@@ -186,9 +186,7 @@ class CteniZarizeniDoplnekTest {
             nezname,
             precti(
                 sch = schema.map {
-                    if (it[0] == "table" &&
-                        it[1] == "pokladna"
-                    ) {
+                    if (it[0] == "table" && it[1] == "pokladna") {
                         listOf("table", "pokladna", "jina", it[3])
                     } else {
                         it
@@ -292,9 +290,7 @@ class CteniZarizeniDoplnekTest {
         val s = Sledovane(
             platforma.uloziste(adresar) { d ->
                 object : UpravySouboruDb by d {
-                    override fun velikostRegularniho(n: NazevSouboru): Long? = if (n.nazev ==
-                        t.nazev + "-shm"
-                    ) {
+                    override fun velikostRegularniho(n: NazevSouboru): Long? = if (n.nazev == t.nazev + "-shm") {
                         throw ChybaSouboruException(13, ChybaSouboruException.POSIX, true)
                     } else {
                         d.velikostRegularniho(n)

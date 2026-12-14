@@ -30,9 +30,7 @@ class EscPos(private val widthDots: Int = 384) {
     /** Text v ASCII (znaky mimo 0x20–0x7E se nahradí '?'). */
     fun textAscii(s: String) = raw(
         s.map {
-            if (it.code in 0x20..0x7E ||
-                it == '\n'
-            ) {
+            if (it.code in 0x20..0x7E || it == '\n') {
                 it.code.toByte()
             } else {
                 '?'.code.toByte()

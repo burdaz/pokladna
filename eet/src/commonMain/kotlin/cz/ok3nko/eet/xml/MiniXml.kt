@@ -253,10 +253,7 @@ internal object MiniXml {
 
                     "apos" -> sb.append('\'')
 
-                    else -> if (name.startsWith(
-                            "#",
-                        )
-                    ) {
+                    else -> if (name.startsWith("#")) {
                         appendCodePoint(sb, charRef(j + 2, k, j))
                     } else {
                         fail("neznámá entita", j)
