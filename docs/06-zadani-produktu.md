@@ -160,7 +160,7 @@ CELKEM                       450,00 Kč
 Zaplaceno: hotově
 ---------------------------------------
 EET: POK 987a6be5-…-02
-EJ 181 · pokladna MOBIL1
+EJ 181 · pokladna MOBIL-K7M3
         Děkujeme za nákup
 ```
 
