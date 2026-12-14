@@ -7,10 +7,13 @@
 # $ANDROID_HOME (nebo $ANDROID_SDK_ROOT)/build-tools/*/aapt2, jinak aapt2 v PATH.
 # CI ji spouští na nepodepsaných APK; před nahráním ji spustit i na podepsaném artefaktu (docs/21).
 # AAB (bundletool dump manifest) zatím nepodporuje – otevřená položka docs/27.
-# Exit: 0 = v pořádku, 1 = nesoulad, 2 = chyba (chybí aapt2 nebo APK, nečitelný výstup, špatné argumenty).
+# --release-metadata/--debug-metadata: APK podle elements[].outputFile z output-metadata.json (AGP) ve stejném
+# adresáři (název APK se tak nebere napevno); variantName musí odpovídat přepínači, prázdné elements = chyba.
+# Exit: 0 = v pořádku, 1 = nesoulad, 2 = chyba (chybí aapt2, APK nebo metadata, nečitelný výstup, špatné argumenty).
 #
 # Použití:
 #   tools/release/check-apk-prostredi.sh --release <apk> [--debug <apk>]   # přepínače lze opakovat
+#   tools/release/check-apk-prostredi.sh --release-metadata <output-metadata.json> [--debug-metadata <…>]
 #   tools/release/check-apk-prostredi.sh --samotest                         # logika nad falešným aapt2
 set -euo pipefail
 
@@ -39,7 +42,8 @@ najdi_aapt2() {
 zkontroluj() {
   local typ=$1 apk=$2 vystup nazev pocet ladici ocek_id ocek_ladici
   [ -f "$apk" ] || chyba "APK neexistuje: $apk"
-  vystup=$("$aapt2" dump badging "$apk" 2>/dev/null) || chyba "aapt2 dump badging selhal: $apk"
+  vystup=$("$aapt2" dump badging "$apk" 2>"$prac/aapt2.err") ||
+    chyba "aapt2 dump badging selhal: $apk; stderr aapt2: $(head -c 2000 "$prac/aapt2.err" | tr '\n' ' ')"
   nazev=$(printf '%s\n' "$vystup" | sed -n -E "s/^package: name='([^']*)'.*/\\1/p")
   pocet=$(printf '%s' "$nazev" | grep -c . || true)
   [ "$pocet" -eq 1 ] || chyba "nečitelný výstup aapt2 (řádků package: name=… $pocet): $apk"
@@ -54,12 +58,44 @@ zkontroluj() {
   return 1
 }
 
+# apk_z_metadat <debug|release> <output-metadata.json> – cesty APK po řádcích; chyba → exit 2 (fail-closed)
+apk_z_metadat() {
+  local typ=$1 meta=$2 seznam
+  [ -f "$meta" ] || chyba "output-metadata.json neexistuje: $meta"
+  command -v python3 >/dev/null 2>&1 || chyba "python3 nenalezen (čtení $meta)"
+  # python3 -I: izolovaný režim (nenačte moduly z aktuálního adresáře ani PYTHON* proměnné)
+  seznam=$(python3 -I - "$typ" "$meta" <<'PY'
+import json, os, sys
+typ, meta = sys.argv[1], sys.argv[2]
+try:
+    with open(meta, encoding="utf-8") as f:
+        data = json.load(f)
+except (OSError, ValueError) as e:
+    sys.exit(f"nečitelný JSON ({type(e).__name__})")
+if not isinstance(data, dict) or data.get("variantName") != typ:
+    sys.exit(f"variantName {data.get('variantName') if isinstance(data, dict) else '?'!r}, čeká se {typ!r}")
+elements = data.get("elements")
+if not isinstance(elements, list) or not elements:
+    sys.exit("žádný výstup v elements")
+adresar = os.path.dirname(meta) or "."
+for e in elements:
+    soubor = e.get("outputFile") if isinstance(e, dict) else None
+    if not isinstance(soubor, str) or not soubor or "/" in soubor or "\\" in soubor or "\n" in soubor \
+            or soubor in (".", ".."):
+        sys.exit(f"neplatný outputFile {soubor!r}")
+    print(os.path.join(adresar, soubor))
+PY
+  ) || chyba "output-metadata.json nelze použít: $meta"
+  [ -n "$seznam" ] || chyba "output-metadata.json bez APK: $meta"
+  printf '%s\n' "$seznam"
+}
+
 if [ "${1:-}" = "--samotest" ]; then
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
   # falešné aapt2: „dump badging <soubor>“ vypíše obsah souboru (APK je tu jen text výstupu)
-  printf '#!/bin/sh\n[ "$1" = dump ] && [ "$2" = badging ] || exit 9\ncase "$3" in *chyba*) exit 1 ;; esac\ncat "$3"\n' \
-    > "$tmp/aapt2"
+  printf '#!/bin/sh\n[ "$1" = dump ] && [ "$2" = badging ] || exit 9\n%s\ncat "$3"\n' \
+    'case "$3" in *chyba*) echo "ERROR: znacka-stderr-aapt2" >&2; exit 1 ;; esac' > "$tmp/aapt2"
   chmod +x "$tmp/aapt2"
   selhalo=0
   n=0
@@ -100,9 +136,54 @@ application-debuggable-x"
   ocekavej 2 "chybí řádek package"               --release "application: label='Pokladna'"
   ocekavej 2 "dva řádky package"                  --release "$REL
 $REL"
+  # metadata AGP: meta <adresář> <variantName> <elements JSON> – output-metadata.json v adresáři
+  meta() {
+    mkdir -p "$tmp/$1"
+    printf '{"version": 3, "variantName": "%s", "elements": %s}\n' "$2" "$3" > "$tmp/$1/output-metadata.json"
+  }
+  # args <exit> <popis> <argumenty…>
+  args() {
+    local kod=$1 popis=$2 rc
+    shift 2
+    set +e
+    AAPT2="$tmp/aapt2" "$0" "$@" >/dev/null 2>&1
+    rc=$?
+    set -e
+    if [ "$rc" -ne "$kod" ]; then
+      echo "samotest SELHAL: $popis (čekáno $kod, bylo $rc)"
+      selhalo=$((selhalo + 1))
+    fi
+  }
+  meta mrel release '[{"type": "SINGLE", "outputFile": "androidApp-release-unsigned.apk"}]'
+  printf '%s\n' "$REL" > "$tmp/mrel/androidApp-release-unsigned.apk"
+  meta mdbg debug '[{"type": "SINGLE", "outputFile": "androidApp-debug.apk"}]'
+  printf '%s\n' "$DBG" > "$tmp/mdbg/androidApp-debug.apk"
+  meta mspatne release '[{"outputFile": "a.apk"}]'
+  printf '%s\n' "$DBG" > "$tmp/mspatne/a.apk"
+  meta mprazdne release '[]'
+  meta mbez release '[{"type": "SINGLE"}]'
+  meta mcesta release '[{"outputFile": "../mrel/androidApp-release-unsigned.apk"}]'
+  meta mchybi release '[{"outputFile": "neexistuje.apk"}]'
+  meta mdva release '[{"outputFile": "a.apk"}, {"outputFile": "b.apk"}]'
+  printf '%s\n' "$REL" > "$tmp/mdva/a.apk"
+  printf '%s\n' "$DBG" > "$tmp/mdva/b.apk"
+  mkdir -p "$tmp/mjson" && printf '{"variantName": "release", "elements": [' > "$tmp/mjson/output-metadata.json"
+  args 0 "metadata release OK"                    --release-metadata "$tmp/mrel/output-metadata.json"
+  args 0 "metadata debug + release OK"            --debug-metadata "$tmp/mdbg/output-metadata.json" \
+    --release-metadata "$tmp/mrel/output-metadata.json"
+  args 1 "metadata: APK s nesouladem"             --release-metadata "$tmp/mspatne/output-metadata.json"
+  args 1 "metadata: druhý výstup s nesouladem"    --release-metadata "$tmp/mdva/output-metadata.json"
+  args 2 "metadata: prázdné elements"             --release-metadata "$tmp/mprazdne/output-metadata.json"
+  args 2 "metadata: element bez outputFile"       --release-metadata "$tmp/mbez/output-metadata.json"
+  args 2 "metadata: outputFile s cestou"          --release-metadata "$tmp/mcesta/output-metadata.json"
+  args 2 "metadata: APK neexistuje"               --release-metadata "$tmp/mchybi/output-metadata.json"
+  args 2 "metadata: nečitelný JSON"               --release-metadata "$tmp/mjson/output-metadata.json"
+  args 2 "metadata: soubor neexistuje"            --release-metadata "$tmp/nic/output-metadata.json"
+  args 2 "metadata: varianta debug jako release"  --release-metadata "$tmp/mdbg/output-metadata.json"
+  args 2 "metadata: přepínač bez cesty"           --debug-metadata
   printf '%s\n' "$REL" > "$tmp/chyba.apk"
   set +e
-  AAPT2="$tmp/aapt2" "$0" --release "$tmp/chyba.apk" >/dev/null 2>&1
+  vystup_chyby=$(AAPT2="$tmp/aapt2" "$0" --release "$tmp/chyba.apk" 2>&1 >/dev/null)
   rc=$?
   AAPT2="$tmp/aapt2" "$0" --release "$tmp/neexistuje.apk" >/dev/null 2>&1
   rc2=$?
@@ -127,6 +208,10 @@ $REL"
   [ "$rc7" -eq 2 ] || { echo "samotest SELHAL: neznámý přepínač (čekáno 2, bylo $rc7)"; selhalo=$((selhalo + 1)); }
   [ "$rc8" -eq 2 ] || { echo "samotest SELHAL: přepínač bez cesty (čekáno 2, bylo $rc8)"; selhalo=$((selhalo + 1)); }
   [ "$rc" -eq 2 ] || { echo "samotest SELHAL: aapt2 vrátí chybu (čekáno 2, bylo $rc)"; selhalo=$((selhalo + 1)); }
+  case $vystup_chyby in
+    *znacka-stderr-aapt2*) ;;
+    *) echo "samotest SELHAL: chybová hláška neobsahuje stderr aapt2"; selhalo=$((selhalo + 1)) ;;
+  esac
   [ "$rc2" -eq 2 ] || { echo "samotest SELHAL: neexistující APK (čekáno 2, bylo $rc2)"; selhalo=$((selhalo + 1)); }
   [ "$rc3" -eq 2 ] || { echo "samotest SELHAL: bez argumentů (čekáno 2, bylo $rc3)"; selhalo=$((selhalo + 1)); }
   [ "$rc4" -eq 2 ] || { echo "samotest SELHAL: neexistující aapt2 (čekáno 2, bylo $rc4)"; selhalo=$((selhalo + 1)); }
@@ -138,15 +223,27 @@ $REL"
   exit 0
 fi
 
-[ "$#" -gt 0 ] || chyba "chybí argumenty (--release <apk> | --debug <apk>)"
+[ "$#" -gt 0 ] || chyba "chybí argumenty (--release <apk> | --debug <apk> | --{release,debug}-metadata <json>)"
 aapt2=$(najdi_aapt2)
 [ -n "$aapt2" ] && [ -x "$aapt2" ] || chyba "aapt2 nenalezen (AAPT2, \$ANDROID_HOME/build-tools/*/aapt2 nebo PATH)"
+prac=$(mktemp -d) || chyba "mktemp selhal"
+trap 'rm -rf "$prac"' EXIT
 fail=0
 while [ "$#" -gt 0 ]; do
   case $1 in
     --release | --debug)
       [ "$#" -ge 2 ] || chyba "$1 bez cesty k APK"
       zkontroluj "${1#--}" "$2" || fail=1
+      shift 2
+      ;;
+    --release-metadata | --debug-metadata)
+      [ "$#" -ge 2 ] || chyba "$1 bez cesty k output-metadata.json"
+      typ=${1#--}
+      typ=${typ%-metadata}
+      apky=$(apk_z_metadat "$typ" "$2") || exit 2
+      while IFS= read -r apk; do
+        zkontroluj "$typ" "$apk" || fail=1
+      done <<< "$apky"
       shift 2
       ;;
     *) chyba "neznámý argument: $1" ;;

@@ -63,12 +63,13 @@ jobs:
             --android androidApp/build/outputs/apk/release/output-metadata.json
       - name: Android – kontrola APK, samotest
         run: tools/release/check-apk-prostredi.sh --samotest
-      # aapt2 dump badging: release = konečné ID bez debuggable, debug = .debug s debuggable (docs/27 kap. 4.4)
+      # aapt2 dump badging: release = konečné ID bez debuggable, debug = .debug s debuggable (docs/27 kap. 4.4);
+      # APK podle output-metadata.json (bez napevno zadaného názvu), žádný výstup = chyba
       - name: Android – kontrola APK (ID a typ sestavení)
         run: |
           tools/release/check-apk-prostredi.sh \
-            --debug androidApp/build/outputs/apk/debug/androidApp-debug.apk \
-            --release androidApp/build/outputs/apk/release/androidApp-release-unsigned.apk
+            --debug-metadata androidApp/build/outputs/apk/debug/output-metadata.json \
+            --release-metadata androidApp/build/outputs/apk/release/output-metadata.json
       - name: Reporty testů
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
