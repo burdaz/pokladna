@@ -31,7 +31,9 @@ class SchemaV1DoplnekTest {
 
     private fun TestDb.stav(id: Long) = d.dotazString("SELECT stav_eet FROM trzba WHERE id = $id")
 
-    private fun TestDb.rocniMazani(rok: Int) = db.udalostQueries.zapsat(cas, TypUdalosti.ROCNI_MAZANI, "rok=$rok")
+    /** Audit ročního mazání (oprávnění N11): 'rok=<Y>;trzba_max=<max id tržby>'. */
+    private fun TestDb.rocniMazani(rok: Int) =
+        db.udalostQueries.zapsat(cas, TypUdalosti.ROCNI_MAZANI, "rok=$rok;trzba_max=${maxId("trzba")}")
 
     /** Storno s vazbou na [prodej] a s jeho číslem v puvodni_porad_cis (předpoklad N11). */
     private fun TestDb.stornoSCislem(prodej: Long, castka: Long = -10, rok: Int = ROK): Long {
@@ -72,7 +74,7 @@ class SchemaV1DoplnekTest {
         }
         t.odmitneSql(bezAuditu, upsert + "stav_eet = 'CEKA'", "trzba")
         // s auditem UPSERT projde (stejná pravidla jako UPDATE)
-        t.zasahOdmitnuta("trzba=$a")
+        t.zasahOdmitnuta(t.auditTrzby(a))
         t.sql(upsert + "stav_eet = 'CEKA'")
         assertEquals("CEKA", t.stav(a))
         // jiné sloupce u ODMITNUTA (oprava způsobu platby) stav_eet neřeší → bez auditu projdou
@@ -218,8 +220,8 @@ class SchemaV1DoplnekTest {
         val prodej = t.trzba(celkem = 1000, porad = t.cislo(rok = STARSI))
         val s = t.stornoSCislem(prodej)
         t.rocniMazani(STARSI)
-        // dat_trzby a vytvoreno nemají CHECK: odmítne přímo výjimka N11
-        for (z in listOf("dat_trzby = dat_trzby + 1", "vytvoreno = vytvoreno + 1")) {
+        // dat_trzby a vytvoreno nemají CHECK: odmítne nevyměnitelný trzba_data_nemenna
+        for (z in listOf("dat_trzby = dat_trzby + 1", "vytvoreno = vytvoreno + 1", "celk_trzba = celk_trzba")) {
             t.odmitneSql(nemenna, "UPDATE trzba SET $prevod, $z WHERE id = $s", "trzba")
         }
         // ostatní sloupce (odmítne trigger, nebo CHECK shody data_xml / typu)
@@ -233,8 +235,18 @@ class SchemaV1DoplnekTest {
         )) {
             t.selze("UPDATE trzba SET $prevod, $z WHERE id = $s", "trzba")
         }
-        // tvar auditu: jen přesně 'rok=<Y>'
-        for (detail in listOf("rok=${STARSI % 100}", "rok= $STARSI", "ROK=$STARSI", "rok=$STARSI ", "rok=0$STARSI")) {
+        // tvar auditu: jen přesně 'rok=<Y>;trzba_max=<n>'
+        val m = ";trzba_max=${t.maxId("trzba")}"
+        for (detail in listOf(
+            "rok=${STARSI % 100}$m",
+            "rok= $STARSI$m",
+            "ROK=$STARSI$m",
+            "rok=$STARSI $m",
+            "rok=0$STARSI$m",
+            "rok=$STARSI",
+            "rok=$STARSI$m ",
+            "rok=$STARSI;TRZBA_MAX=${t.maxId("trzba")}",
+        )) {
             t.db.udalostQueries.zapsat(t.cas, TypUdalosti.ROCNI_MAZANI, detail)
             t.odmitneSql(nemenna, "UPDATE trzba SET $prevod WHERE id = $s", "trzba")
         }
@@ -248,10 +260,15 @@ class SchemaV1DoplnekTest {
         t.rocniMazani(ROK)
         t.odmitneSql(nemenna, "UPDATE trzba SET $prevod WHERE id = $stareStorno", "trzba")
 
-        // povolený převod (stejná hodnota dalších sloupců v SET projde – výjimka porovnává hodnoty přes IS old.*),
+        // povolený převod (jen sloupce vazby; neměnná Data v SET i se stejnou hodnotou odmítne trzba_data_nemenna),
         // pak opakovaný převod téhož storna (fáze 4 musí filtrovat puvodni_trzba_id IS NOT NULL)
         t.rocniMazani(STARSI)
-        t.sql("UPDATE trzba SET $prevod, celk_trzba = celk_trzba, data_xml = data_xml WHERE id = $s")
+        t.odmitneSql(
+            nemenna,
+            "UPDATE trzba SET $prevod, celk_trzba = celk_trzba, data_xml = data_xml WHERE id = $s",
+            "trzba",
+        )
+        t.sql("UPDATE trzba SET $prevod WHERE id = $s")
         t.odmitneSql(nemenna, "UPDATE trzba SET $prevod WHERE id = $s", "trzba")
         // po převodu, dokud je prodej v DB, vratka bez vazby k němu dál ne
         t.odmitne(vDb, "trzba") { t.stornoBezVazby(-10, "PRODEJ_NEDOSTUPNY", t.porad(prodej)) }
@@ -323,28 +340,35 @@ class SchemaV1DoplnekTest {
         }
     }
 
-    /** trzba_znovu_audit: 'vse;do=' nejvýš 18 číslic (délka 25), úvodní nuly; 'trzba=' jen přesné id. */
+    /**
+     * trzba_znovu_audit: 'vse;do=<t>' a 'pokus=<p>' nejvýš 18 číslic, úvodní nuly; 'trzba=' jen přesné id
+     * (tvar s ';pokus=<p>', review op 2).
+     */
     @Test
     fun znovuZarazeniHraniceAuditu() = sDb { t ->
         val zpet = "UPDATE trzba SET stav_eet = 'CEKA' WHERE id = "
         val a = t.trzba()
         t.odmitni(a)
-        // 19 číslic (délka 26) ne, i když je id menší
-        t.zasahOdmitnuta("vse;do=${Long.MAX_VALUE}")
-        t.odmitneSql(bezAuditu, zpet + a, "trzba")
-        t.zasahOdmitnuta("trzba=0$a")
-        t.odmitneSql(bezAuditu, zpet + a, "trzba")
-        t.zasahOdmitnuta("trzba=$a ")
-        t.odmitneSql(bezAuditu, zpet + a, "trzba")
-        // 18 číslic (délka 25) projde
+        val p = ";pokus=${t.posledniPokus(a)}"
+        // 19 číslic ne, i když je id menší
+        for (detail in listOf(
+            "vse;do=${Long.MAX_VALUE}$p",
+            "vse;do=$a;pokus=${Long.MAX_VALUE}",
+            "trzba=0$a$p",
+            "trzba=$a $p",
+            "trzba=$a$p ",
+        )) {
+            t.zasahOdmitnuta(detail)
+            t.odmitneSql(bezAuditu, zpet + a, "trzba")
+        }
+        // 18 číslic projde
         val do18 = "9".repeat(18)
-        assertEquals(25, "vse;do=$do18".length)
-        t.zasahOdmitnuta("vse;do=$do18")
+        t.zasahOdmitnuta("vse;do=$do18;pokus=$do18")
         t.sql(zpet + a)
         assertEquals("CEKA", t.stav(a))
         // úvodní nuly: CAST je přečte jako číslo (zdokumentované chování)
         t.odmitni(a)
-        t.zasahOdmitnuta("vse;do=000$a")
+        t.zasahOdmitnuta("vse;do=000$a;pokus=000${t.posledniPokus(a)}")
         t.sql(zpet + a)
         assertEquals("CEKA", t.stav(a))
     }

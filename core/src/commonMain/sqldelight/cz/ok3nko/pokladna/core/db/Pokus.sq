@@ -13,7 +13,7 @@ import cz.ok3nko.pokladna.core.model.StavPokusu;
 -- Konzistence podle docs/16 kap. 5.2 a docs/18 kap. 4: ODMITNUTO = kladný kód kromě 8, nebo FAULT_CLIENT bez kódu;
 -- DOCASNA_CHYBA = −1…−999 nebo 8, nebo FAULT_SERVER bez kódu; NEDORUCENO, LOKALNI_CHYBA a NEPLATNA_ODPOVED jen
 -- s důvodem z vlastní skupiny; PROBIHA, PRERUSENO a PRIJATO bez důvodu. certifikat_id je povinné; pokus vzniká jen
--- s aktivním certifikátem platným ještě 10 min po dat_odesl (pokus_vznik, docs/16 kap. 5.4, docs/28 kap. 3.2).
+-- s aktivním certifikátem platným od dat_odesl do ještě 10 min po něm (pokus_vznik, docs/16 kap. 5.4, docs/28 3.2).
 
 CREATE TABLE pokus_odeslani (
   id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
@@ -64,7 +64,7 @@ BEGIN
                                                WHERE p.trzba_id = new.trzba_id AND p.stav != 'LOKALNI_CHYBA'));
   SELECT RAISE(ABORT, 'pokus jen s aktivnim certifikatem platnym po odeslani')
    WHERE NOT EXISTS (SELECT 1 FROM certifikat c WHERE c.id = new.certifikat_id AND c.aktivni = 1
-                     AND c.platny_do > new.dat_odesl + 600);
+                     AND c.platny_od <= new.dat_odesl AND c.platny_do > new.dat_odesl + 600);
 END;
 
 -- O11 [F2]: výčet spouštěčů (docs/16 kap. 5.8; CERTIFIKAT – D2 [F3]); INSERT i UPDATE (bz 5), fail-closed i pro NULL
@@ -80,7 +80,6 @@ BEGIN SELECT RAISE(ABORT, 'spoustec pokusu mimo vycet'); END;
 
 -- O11 [F2]: výčet důvodů a konzistence stav × kod_chyby × duvod (dříve 6 CHECK; docs/16 kap. 5.2); INSERT i UPDATE
 -- (bz 5). Stav mimo skupiny (i NULL) odmítne fail-closed i konzistence (žádná větev neplatí), výčet stav hlídá CHECK.
--- Bez CASE … END v těle triggeru (generování schématu SQLDelight ho nezpracuje).
 CREATE TRIGGER pokus_vysledek_i BEFORE INSERT ON pokus_odeslani
 BEGIN
   SELECT RAISE(ABORT, 'duvod pokusu mimo vycet')

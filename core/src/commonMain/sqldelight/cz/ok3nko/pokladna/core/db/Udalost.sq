@@ -33,23 +33,27 @@ WHEN new.typ IS NULL OR new.typ NOT IN (
 BEGIN SELECT RAISE(ABORT, 'typ udalosti mimo vycet'); END;
 
 -- O12 (docs/16 kap. 13, rozhodnutí autora 14. 12. 2026, varianta B): výsledek ověřovací zprávy (DB JEN_OVERENI
--- i test spojení v onboardingu) jen v pevném tvaru 'vysledek=<V>;kod=<-?\d{1,3}>;cert=<id>[;uuid=<36 malých hex>]'.
--- V: OK (jen s kod=0, jen diagnostika) nebo skupina StavPokusu (bez PROBIHA a PRIJATO) nebo PROSTREDI (POK, nesoulad test);
--- cert = id certifikátu v téže DB. Úseky mezi klíči se dlaždicově pokryjí (pozice prvních výskytů), každý úsek
--- má přesný tvar – nic dalšího (EIČ, Data, text FS) se do detailu nevejde. NULL a cokoli jiného fail-closed.
+-- i test spojení v onboardingu) jen v pevném tvaru 'vysledek=<V>[;kod=<k>];cert=<id>[;uuid=<36 malých hex>]'.
+-- V: OK (kód 0, jen diagnostika) nebo skupina StavPokusu (bez PROBIHA a PRIJATO) nebo PROSTREDI (POK, nesoulad test).
+-- kod = celé číslo −999…999 v kanonickém tvaru; povinný u OK, ODMITNUTO a DOCASNA_CHYBA (jinde FS kód nevrací),
+-- kod=0 právě u OK (review op 7). cert = id certifikátu v téže DB. Úseky mezi klíči se dlaždicově pokryjí (pozice
+-- prvních výskytů), každý úsek má přesný tvar – nic dalšího (EIČ, Data, text FS) se do detailu nevejde. Jen ASCII
+-- bez NUL (length a GLOB končí na NUL, bz 1). NULL a cokoli jiného fail-closed.
 CREATE TRIGGER udalost_overeni_spojeni BEFORE INSERT ON udalost
 WHEN new.typ IS 'OVERENI_SPOJENI' AND NOT coalesce((
-  SELECT y.d GLOB 'vysledek=*' AND length(y.d) <= 120 AND y.k > 10 AND y.c > y.k AND (y.u = 0 OR y.u > y.c)
+  SELECT y.d GLOB 'vysledek=*' AND length(CAST(y.d AS BLOB)) = length(y.d) AND length(y.d) <= 120
+     AND y.c > 10 AND (y.k = 0 OR (y.k > 10 AND y.k < y.c)) AND (y.u = 0 OR y.u > y.c)
      AND y.v IN ('OK', 'DOCASNA_CHYBA', 'NEDORUCENO', 'NEPLATNA_ODPOVED', 'ODMITNUTO', 'PRERUSENO', 'LOKALNI_CHYBA',
                  'PROSTREDI')
-     AND (y.v != 'OK' OR y.kd = '0')
-     AND (y.kd GLOB '[0-9]' OR y.kd GLOB '[0-9][0-9]' OR y.kd GLOB '[0-9][0-9][0-9]'
-          OR y.kd GLOB '-[0-9]' OR y.kd GLOB '-[0-9][0-9]' OR y.kd GLOB '-[0-9][0-9][0-9]')
+     AND (y.k > 0 OR y.v NOT IN ('OK', 'ODMITNUTO', 'DOCASNA_CHYBA'))
+     AND (y.k = 0 OR (y.kd = CAST(CAST(y.kd AS INTEGER) AS TEXT) AND CAST(y.kd AS INTEGER) BETWEEN -999 AND 999))
+     AND (y.v = 'OK') = coalesce(y.k > 0 AND y.kd = '0', 0)
      AND EXISTS (SELECT 1 FROM certifikat WHERE CAST(id AS TEXT) = y.ce)
      AND (y.u = 0 OR (length(y.uu) = 36 AND substr(y.uu, 9, 1) = '-' AND substr(y.uu, 14, 1) = '-'
                       AND substr(y.uu, 19, 1) = '-' AND substr(y.uu, 24, 1) = '-'
                       AND length(replace(y.uu, '-', '')) = 32 AND replace(y.uu, '-', '') NOT GLOB '*[^0-9a-f]*'))
-  FROM (SELECT x.d, x.k, x.c, x.u, substr(x.d, 10, x.k - 10) AS v, substr(x.d, x.k + 5, x.c - x.k - 5) AS kd,
+  FROM (SELECT x.d, x.k, x.c, x.u, substr(x.d, 10, (CASE WHEN x.k > 0 THEN x.k ELSE x.c END) - 10) AS v,
+               substr(x.d, x.k + 5, x.c - x.k - 5) AS kd,
                substr(x.d || ';uuid=', x.c + 6, instr(substr(x.d || ';uuid=', x.c + 6), ';uuid=') - 1) AS ce,
                substr(x.d, x.u + 6) AS uu
         FROM (SELECT new.detail AS d, instr(new.detail, ';kod=') AS k, instr(new.detail, ';cert=') AS c,

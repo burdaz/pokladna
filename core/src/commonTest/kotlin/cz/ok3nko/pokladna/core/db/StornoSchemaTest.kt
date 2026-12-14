@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.core.db
 
+import cz.ok3nko.pokladna.core.model.StavCisla
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.model.UcelCisla
 import kotlin.test.Test
@@ -44,15 +45,12 @@ class StornoSchemaTest {
             "cislo dokladu neni pouzito nebo neodpovida typu",
             t.insert(
                 "trzba",
-                t.trzbaRadek(t.cislo(), celkem = -1) + ("typ" to "'STORNO'") + ("puvodni_trzba_id" to "$prodej"),
+                t.trzbaRadek(t.cislo(), celkem = -1) + ("typ" to "'STORNO'") + ("puvodni_trzba_id" to "$prodej") +
+                    ("puvodni_porad_cis" to lit(t.poradTrzby(prodej))),
             ),
             "trzba",
         )
-        t.vloz(
-            "trzba",
-            t.trzbaRadek(t.cislo(UcelCisla.STORNO), celkem = -5) + ("typ" to "'STORNO'") +
-                ("puvodni_trzba_id" to "$prodej"),
-        )
+        t.vloz("trzba", t.stornoSVazbouRadek(prodej, -5))
         assertEquals(2L, t.pocet("trzba", "typ = 'STORNO'"))
     }
 
@@ -64,6 +62,7 @@ class StornoSchemaTest {
             t.trzbaRadek(t.cislo(UcelCisla.STORNO), celkem = celk) + mapOf(
                 "typ" to "'STORNO'",
                 "puvodni_trzba_id" to "$prodej",
+                "puvodni_porad_cis" to lit(t.poradTrzby(prodej)),
                 "castka_hotove" to "$hot",
                 "castka_qr" to "$qr",
             )
@@ -135,32 +134,66 @@ class StornoSchemaTest {
         t.odmitne("storno bez vazby k prodeji v databazi", "trzba") {
             t.stornoBezVazby(-10, "JINE_ZARIZENI", stornoPorad)
         }
+        // číslo z této DB bez tržby (propadlé, rezervované QR) – review op 6
+        val propadle = t.cislo(UcelCisla.QR, StavCisla.PROPADLO)
+        val rezervovane = t.cislo(UcelCisla.QR, StavCisla.REZERVOVANO)
+        for (c in listOf(propadle, rezervovane)) {
+            t.odmitne("storno bez vazby k prodeji v databazi", "trzba") {
+                t.stornoBezVazby(-10, "PRODEJ_NEDOSTUPNY", c)
+            }
+            t.odmitne("storno bez vazby k prodeji v databazi", "trzba") { t.stornoBezVazby(-10, "JINE_ZARIZENI", c) }
+        }
         // kladná a nulová částka i bez vazby (CHECK)
         t.odmitne(chk, "trzba") { t.stornoBezVazby(10, "JINE_ZARIZENI") }
         t.odmitne(chk, "trzba") { t.stornoBezVazby(0, "JINE_ZARIZENI") }
         assertEquals(3L, t.pocet("trzba", "duvod_bez_vazby IS NOT NULL"))
     }
 
-    /** O10: puvodni_porad_cis – 10 číslic; s vazbou = číslo odkazovaného prodeje; u prodeje nic z vazby. */
+    /**
+     * O10: puvodni_porad_cis – s vazbou povinně = číslo odkazovaného prodeje (review op 1, bz 2); bez vazby
+     * PRODEJ_NEDOSTUPNY 10 číslic, JINE_ZARIZENI porad_cis podle XSD (1–25 znaků, kontrolor); u prodeje nic z vazby.
+     */
     @Test
     fun puvodniPoradCis() = sDb { t ->
         val prodej = t.trzba(celkem = 100)
         val porad = t.d.dotazString("SELECT porad_cis FROM trzba WHERE id = $prodej")!!
         val format = "puvodni porad_cis neni 10 cislic"
-        for (spatne in listOf("271000001", "27100000011", "27100000x1", " 2710000001", "")) {
-            t.odmitne(format, "trzba") { t.stornoBezVazby(-10, "JINE_ZARIZENI", spatne) }
+        val xsd = "puvodni porad_cis neni porad_cis podle XSD"
+        for (spatne in listOf("271000001", "27100000011", "27100000x1", " 2710000001", "", "２７１０００００01")) {
+            t.odmitne(format, "trzba") { t.stornoBezVazby(-10, "PRODEJ_NEDOSTUPNY", spatne) }
         }
+        // cizí pokladna: XSD string25 [0-9a-zA-Z.,:;/#\-_ ]
+        for (dobre in listOf("1", "271000001", "A-1/2026#3", "x".repeat(25), "a.b,c:d;e/f#g-h_i j", "0000000000")) {
+            t.stornoBezVazby(-1, "JINE_ZARIZENI", dobre)
+        }
+        for (spatne in listOf("", "x".repeat(26), "a@b", "č1", "a\tb", "a'b", "a\"b", "a*b", "a[b")) {
+            t.odmitne(xsd, "trzba") { t.stornoBezVazby(-1, "JINE_ZARIZENI", spatne) }
+        }
+        t.odmitneSql(
+            xsd,
+            t.insert(
+                "trzba",
+                t.stornoRadek(-1) + ("duvod_bez_vazby" to "'JINE_ZARIZENI'") +
+                    ("puvodni_porad_cis" to "'A1' || char(0) || 'x@y'"),
+            ),
+            "trzba",
+        )
         val sVazbou = { p: String? ->
             t.stornoRadek(-10) + ("puvodni_trzba_id" to "$prodej") + ("puvodni_porad_cis" to lit(p))
         }
         t.odmitneSql("puvodni porad_cis neodpovida prodeji", t.insert("trzba", sVazbou("2710000099")), "trzba")
-        t.odmitneSql(format, t.insert("trzba", sVazbou("27")), "trzba")
+        // s vazbou bez čísla prodeje ne (předpoklad převodu N11)
+        t.odmitneSql("puvodni porad_cis neodpovida prodeji", t.insert("trzba", sVazbou(null)), "trzba")
+        t.odmitneNekterou(
+            listOf(format, "puvodni porad_cis neodpovida prodeji"),
+            t.insert("trzba", sVazbou("27")),
+            "trzba",
+        )
         t.vloz("trzba", sVazbou(porad))
-        t.vloz("trzba", sVazbou(null))
         // prodej nemá vazbu, důvod ani původní číslo (CHECK)
         t.odmitneSql(chk, t.insert("trzba", t.trzbaRadek() + ("duvod_bez_vazby" to "'JINE_ZARIZENI'")), "trzba")
         t.odmitneSql(chk, t.insert("trzba", t.trzbaRadek() + ("puvodni_porad_cis" to lit(porad))), "trzba")
-        // sloupce O10 jsou neměnné (trzba_data_nemenna)
+        // sloupce O10 jsou neměnné (trzba_vazba_nemenna)
         val s = t.stornoBezVazby(-10, "JINE_ZARIZENI", "2610000001")
         for (set in listOf(
             "duvod_bez_vazby = 'PRODEJ_NEDOSTUPNY'",
@@ -174,7 +207,8 @@ class StornoSchemaTest {
 
     /**
      * N11 (docs/16 kap. 13 O10, fáze 4): před smazáním roku Y převede storno z pozdějšího roku vazbu na „bez vazby“
-     * (PRODEJ_NEDOSTUPNY, puvodni_porad_cis zůstává) – jen s auditem ROCNI_MAZANI 'rok=<Y>' jako posledním záznamem.
+     * (PRODEJ_NEDOSTUPNY, puvodni_porad_cis zůstává) – jen s auditem ROCNI_MAZANI 'rok=<Y>;trzba_max=<n>' jako
+     * posledním záznamem a jen u storen s id ≤ n (vzniklých před auditem).
      */
     @Test
     fun rocniMazaniPrevodStorna() = sDb { t ->
@@ -182,31 +216,41 @@ class StornoSchemaTest {
         val prevod = "puvodni_trzba_id = NULL, duvod_bez_vazby = 'PRODEJ_NEDOSTUPNY'"
         val prodej = t.trzba(celkem = 1000, porad = t.cislo(rok = STARSI))
         val porad = t.d.dotazString("SELECT porad_cis FROM trzba WHERE id = $prodej")!!
-        fun storno(rok: Int = ROK, puvodniPorad: String? = porad, pro: Long = prodej): Long {
-            t.vloz(
-                "trzba",
-                t.stornoRadek(-10, rok) + ("puvodni_trzba_id" to "$pro") + ("puvodni_porad_cis" to lit(puvodniPorad)),
-            )
+        fun storno(rok: Int = ROK): Long {
+            t.vloz("trzba", t.stornoSVazbouRadek(prodej, -10, rok))
             return t.maxId("trzba")
         }
         fun audit(detail: String, typ: TypUdalosti = TypUdalosti.ROCNI_MAZANI) =
             t.db.udalostQueries.zapsat(t.cas, typ, detail)
+        val max = { "trzba_max=${t.maxId("trzba")}" }
 
         val s = storno()
         // bez auditu
         t.odmitneSql(nemenna, "UPDATE trzba SET $prevod WHERE id = $s", "trzba")
-        // audit jiného roku, jiného typu, nebo ne jako poslední záznam
-        audit("rok=$ROK")
-        t.odmitneSql(nemenna, "UPDATE trzba SET $prevod WHERE id = $s", "trzba")
-        audit("rok=$STARSI", TypUdalosti.ZASAH_BLOKACE)
-        t.odmitneSql(nemenna, "UPDATE trzba SET $prevod WHERE id = $s", "trzba")
-        audit("rok=$STARSI")
+        // audit jiného roku, jiného typu, ne jako poslední záznam, starý tvar, trzba_max před stornem, NUL
+        for ((detail, typ) in listOf(
+            "rok=$ROK;${max()}" to TypUdalosti.ROCNI_MAZANI,
+            "rok=$STARSI;${max()}" to TypUdalosti.ZASAH_BLOKACE,
+            "rok=$STARSI" to TypUdalosti.ROCNI_MAZANI,
+            "rok=$STARSI;x" to TypUdalosti.ROCNI_MAZANI,
+            "rok=$STARSI;trzba_max=${s - 1}" to TypUdalosti.ROCNI_MAZANI,
+            "rok=$STARSI;trzba_max=" to TypUdalosti.ROCNI_MAZANI,
+            "rok=$STARSI;trzba_max=${"9".repeat(19)}" to TypUdalosti.ROCNI_MAZANI,
+            "rok=$STARSI;${max()};x" to TypUdalosti.ROCNI_MAZANI,
+        )) {
+            audit(detail, typ)
+            t.odmitneSql(nemenna, "UPDATE trzba SET $prevod WHERE id = $s", "trzba")
+        }
+        audit("rok=$STARSI;${max()}")
         t.udalost(TypUdalosti.MIGRACE)
         t.odmitneSql(nemenna, "UPDATE trzba SET $prevod WHERE id = $s", "trzba")
-        audit("rok=$STARSI;x")
+        t.sql(
+            "INSERT INTO udalost (cas, typ, detail) " +
+                "VALUES (1, 'ROCNI_MAZANI', 'rok=$STARSI;${max()}' || char(0) || 'x')",
+        )
         t.odmitneSql(nemenna, "UPDATE trzba SET $prevod WHERE id = $s", "trzba")
 
-        audit("rok=$STARSI")
+        audit("rok=$STARSI;${max()}")
         // i s auditem: jiný důvod, změna dalšího sloupce, ponechaná vazba, změna původního čísla
         for (set in listOf(
             "puvodni_trzba_id = NULL, duvod_bez_vazby = 'JINE_ZARIZENI'",
@@ -219,18 +263,19 @@ class StornoSchemaTest {
         )) {
             t.odmitneNekterou(listOf(nemenna, chk), "UPDATE trzba SET $set WHERE id = $s", "trzba")
         }
-        // storno bez puvodni_porad_cis převést nejde (ztratilo by vazbu úplně)
-        val bezCisla = storno(puvodniPorad = null)
         // storno ze stejného roku jako prodej (smaže se s ním)
         val stejnyRok = storno(rok = STARSI)
+        // storno vzniklé po auditu (id > trzba_max) audit nepovolí
+        audit("rok=$STARSI;${max()}")
+        val poAuditu = storno()
+        t.odmitneSql(nemenna, "UPDATE trzba SET $prevod WHERE id = $poAuditu", "trzba")
         // prodej sám se nemění
-        audit("rok=$STARSI")
-        t.odmitneSql(nemenna, "UPDATE trzba SET $prevod WHERE id = $bezCisla", "trzba")
+        audit("rok=$STARSI;${max()}")
         t.odmitneSql(nemenna, "UPDATE trzba SET $prevod WHERE id = $stejnyRok", "trzba")
         t.odmitneSql(nemenna, "UPDATE trzba SET duvod_bez_vazby = 'PRODEJ_NEDOSTUPNY' WHERE id = $prodej", "trzba")
 
         // povolený převod (víc storen jedním auditem), pak zpět ne
-        val s2 = storno()
+        val s2 = poAuditu
         t.sql("UPDATE trzba SET $prevod WHERE id IN ($s, $s2)")
         assertEquals(
             listOf("∅|PRODEJ_NEDOSTUPNY|$porad", "∅|PRODEJ_NEDOSTUPNY|$porad"),

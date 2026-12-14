@@ -155,7 +155,7 @@ class TrzbaSchemaTest {
         t.odmitneSql(chk, "UPDATE trzba SET castka_hotove = 4001 WHERE id = $id", "trzba")
         t.odmitneSql(chk, "UPDATE trzba SET castka_hotove = -1, castka_qr = 10001 WHERE id = $id", "trzba")
         t.odmitni(id)
-        t.zasahOdmitnuta("trzba=$id")
+        t.zasahOdmitnuta(t.auditTrzby(id))
         t.sql("UPDATE trzba SET stav_eet = 'CEKA', dalsi_pokus_po = 5 WHERE id = $id")
         assertEquals(
             listOf("4000|6000|CEKA|5"),
@@ -329,7 +329,8 @@ class TrzbaSchemaTest {
         for (v in zaporne) {
             val prodej = t.trzba(celkem = -v)
             val porad = t.cislo(UcelCisla.STORNO)
-            val radek = t.trzbaRadek(porad, v) + ("typ" to "'STORNO'") + ("puvodni_trzba_id" to "$prodej")
+            val radek = t.trzbaRadek(porad, v) + ("typ" to "'STORNO'") + ("puvodni_trzba_id" to "$prodej") +
+                ("puvodni_porad_cis" to lit(t.poradTrzby(prodej)))
             t.odmitneSql(chk, t.insert("trzba", radek + ("data_xml" to lit(dataXml(porad, -v)))), "trzba")
             t.vloz("trzba", radek + ("data_xml" to lit(dataXml(porad, v))))
         }

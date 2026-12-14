@@ -172,7 +172,7 @@ class RezimKonfliktuTest {
         val tr = t.trzba()
         t.odmitni(tr)
         t.odmitneSql("znovuzarazeni bez auditu", "UPDATE OR REPLACE trzba SET stav_eet = NULL WHERE id = $tr", "trzba")
-        t.zasahOdmitnuta("trzba=$tr")
+        t.zasahOdmitnuta(t.auditTrzby(tr))
         t.sql("UPDATE OR REPLACE trzba SET stav_eet = NULL WHERE id = $tr")
         assertEquals("CEKA", t.d.dotazString("SELECT stav_eet FROM trzba WHERE id = $tr"))
         // a dál platí: potvrdit jen s přijatým pokusem

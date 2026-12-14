@@ -167,7 +167,7 @@ class VycetCheckTest {
                 // ODMITNUTA jen s odmítnutým pokusem, zpět jen s auditem (trzba_odmitnuti, trzba_znovu_audit)
                 t.ukonci(t.pokus(prodej), StavPokusu.ODMITNUTO)
                 t.sql("UPDATE trzba SET stav_eet = 'ODMITNUTA' WHERE id = $prodej")
-                t.zasahOdmitnuta("trzba=$prodej")
+                t.zasahOdmitnuta(t.auditTrzby(prodej))
                 t.sql("UPDATE trzba SET stav_eet = 'CEKA' WHERE id = $prodej")
                 t.potvrd(prodej)
                 t.selze("UPDATE trzba SET stav_eet = 'JINY' WHERE typ = 'STORNO'", "trzba")

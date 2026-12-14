@@ -334,16 +334,20 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
     fun trzba(celkem: Long = 10_000, hotove: Long = celkem, qr: Long = 0, porad: String = cislo()): Long {
         db.trzbaQueries.vlozit(
             prostredi!!, TypTrzby.PRODEJ, porad, EIC, 1, ID_POKL, cas, celkem, hotove, qr,
-            dataXml(porad, celkem), null, cas,
+            dataXml(porad, celkem), null, null, null, cas,
         )
         return maxId("trzba")
     }
 
+    /** Číslo tržby [id] (null, pokud neexistuje). */
+    fun poradTrzby(id: Long): String? = d.dotazString("SELECT porad_cis FROM trzba WHERE id = $id")
+
+    /** Storno s vazbou jako ProdejService: puvodni_porad_cis = číslo [puvodni] (O10). */
     fun storno(puvodni: Long, castka: Long, rok: Int = ROK): Long {
         val porad = cislo(UcelCisla.STORNO, rok = rok)
         db.trzbaQueries.vlozit(
             prostredi!!, TypTrzby.STORNO, porad, EIC, 1, ID_POKL, cas, castka, castka, 0,
-            dataXml(porad, castka), puvodni, cas,
+            dataXml(porad, castka), puvodni, null, poradTrzby(puvodni), cas,
         )
         return maxId("trzba")
     }
@@ -351,6 +355,10 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
     /** Řádek storna (vlastní číslo STORNO) pro přímé SQL; vazbu a sloupce O10 doplní volající. */
     fun stornoRadek(castka: Long, rok: Int = ROK) =
         trzbaRadek(cislo(UcelCisla.STORNO, rok = rok), celkem = castka) + ("typ" to "'STORNO'")
+
+    /** Řádek storna s vazbou na [puvodni] a jeho číslem v puvodni_porad_cis (O10) pro přímé SQL. */
+    fun stornoSVazbouRadek(puvodni: Long, castka: Long, rok: Int = ROK) = stornoRadek(castka, rok) +
+        ("puvodni_trzba_id" to "$puvodni") + ("puvodni_porad_cis" to lit(poradTrzby(puvodni)))
 
     /** Storno bez vazby (O10): duvod_bez_vazby [duvod] (kód, i cizí), volitelně [puvodniPoradCis]. */
     fun stornoBezVazby(castka: Long, duvod: String, puvodniPoradCis: String? = null): Long {
@@ -361,8 +369,18 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
         return maxId("trzba")
     }
 
-    /** Audit zásahu u odmítnuté tržby (oprávnění trzba_znovu_audit): 'trzba=<id>' nebo 'vse;do=<maxId>'. */
+    /** Audit zásahu u odmítnuté tržby (oprávnění trzba_znovu_audit), detail beze změny. */
     fun zasahOdmitnuta(detail: String) = db.udalostQueries.zapsat(cas, TypUdalosti.ZASAH_ODMITNUTA, detail)
+
+    /** Poslední ukončený pokus tržby (0 bez pokusu) – část `pokus=` auditu zásahu. */
+    fun posledniPokus(trzbaId: Long): Long =
+        d.dotazLong("SELECT coalesce(max(id), 0) FROM pokus_odeslani WHERE trzba_id = $trzbaId AND stav != 'PROBIHA'")!!
+
+    /** Detail auditu zásahu jedné tržby: 'trzba=<id>;pokus=<poslední ukončený pokus>'. */
+    fun auditTrzby(trzbaId: Long) = "trzba=$trzbaId;pokus=${posledniPokus(trzbaId)}"
+
+    /** Detail hromadného zásahu: 'vse;do=<t>;pokus=<max id pokusu>'. */
+    fun auditVse(doId: Long) = "vse;do=$doId;pokus=${d.dotazLong("SELECT coalesce(max(id), 0) FROM pokus_odeslani")}"
 
     fun polozka(trzbaId: Long, poradi: Long = ++poradiPolozky): Long {
         db.polozkaQueries.vlozit(trzbaId, poradi, "Káva", 1000, 5000, 5000)
@@ -437,9 +455,9 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
         sql("UPDATE trzba SET stav_eet = 'ODMITNUTA' WHERE id = $trzbaId")
     }
 
-    /** ODMITNUTA → CEKA s auditem 'trzba=<id>' (trigger trzba_znovu_audit). */
+    /** ODMITNUTA → CEKA s auditem 'trzba=<id>;pokus=<p>' (trigger trzba_znovu_audit). */
     fun znovuZarad(trzbaId: Long) {
-        zasahOdmitnuta("trzba=$trzbaId")
+        zasahOdmitnuta(auditTrzby(trzbaId))
         sql("UPDATE trzba SET stav_eet = 'CEKA' WHERE id = $trzbaId")
     }
 

@@ -29,26 +29,24 @@ class UdalostSchemaTest {
 
     private fun TestDb.overeni(detail: String?) = db.udalostQueries.zapsat(cas, TypUdalosti.OVERENI_SPOJENI, detail)
 
-    /** O12 B (docs/16 kap. 13): detail OVERENI_SPOJENI jen v pevném tvaru, certifikát z téže DB. */
+    /**
+     * O12 B (docs/16 kap. 13): detail OVERENI_SPOJENI jen v pevném tvaru, certifikát z téže DB; kod povinný jen u OK,
+     * ODMITNUTO a DOCASNA_CHYBA, kod=0 právě u OK (review op 7).
+     */
     @Test
     fun overeniSpojeniPlatne() = sDb { t ->
         val c = t.certifikat(aktivni = false)
-        val platne = listOf(
-            "OK",
-            "DOCASNA_CHYBA",
-            "NEDORUCENO",
-            "NEPLATNA_ODPOVED",
-            "ODMITNUTO",
-            "PRERUSENO",
-            "LOKALNI_CHYBA",
-            "PROSTREDI",
-        ).map { "vysledek=$it;kod=0;cert=$c" } + listOf(
+        val bezKodu = listOf("NEDORUCENO", "NEPLATNA_ODPOVED", "PRERUSENO", "LOKALNI_CHYBA", "PROSTREDI")
+        val platne = bezKodu.map { "vysledek=$it;cert=$c" } + bezKodu.map { "vysledek=$it;kod=-1;cert=$c" } + listOf(
+            "vysledek=OK;kod=0;cert=$c",
             "vysledek=OK;kod=0;cert=$c;uuid=$uuid",
             "vysledek=ODMITNUTO;kod=3;cert=$c;uuid=$uuid",
             "vysledek=DOCASNA_CHYBA;kod=-1;cert=$c",
             "vysledek=DOCASNA_CHYBA;kod=-999;cert=$c",
+            "vysledek=DOCASNA_CHYBA;kod=8;cert=$c",
             "vysledek=ODMITNUTO;kod=999;cert=$c",
-            "vysledek=PROSTREDI;kod=0;cert=$c;uuid=$uuid",
+            "vysledek=PROSTREDI;cert=$c;uuid=$uuid",
+            "vysledek=NEPLATNA_ODPOVED;kod=3;cert=$c;uuid=$uuid",
         )
         for (d in platne) t.overeni(d)
         assertEquals(platne, t.d.radky("SELECT detail FROM udalost WHERE typ = 'OVERENI_SPOJENI' ORDER BY id", 1))
@@ -82,6 +80,16 @@ class UdalostSchemaTest {
             "vysledek=OK;kod=8;cert=$c;uuid=$uuid",
             "vysledek=OK;kod=00;cert=$c",
             "vysledek=OK;kod=-0;cert=$c",
+            // kod povinný u OK, ODMITNUTO a DOCASNA_CHYBA; kod=0 jen u OK (review op 7)
+            "vysledek=ODMITNUTO;cert=$c",
+            "vysledek=DOCASNA_CHYBA;cert=$c;uuid=$uuid",
+            "vysledek=ODMITNUTO;kod=0;cert=$c",
+            "vysledek=DOCASNA_CHYBA;kod=0;cert=$c",
+            "vysledek=PROSTREDI;kod=0;cert=$c",
+            "vysledek=NEDORUCENO;kod=0;cert=$c",
+            "vysledek=NEDORUCENO;kod=-0;cert=$c",
+            "vysledek=NEDORUCENO;kod=01;cert=$c",
+            // NUL a ne-ASCII (review bz 1) – přes SQL níže
             "vysledek=OK;cert=$c;kod=0", // pořadí klíčů
             "vysledek=OK;kod=0;uuid=$uuid;cert=$c",
             "vysledek=OK;kod=0;cert=$c;x=1", // cizí klíč / znaky
@@ -99,6 +107,21 @@ class UdalostSchemaTest {
             "vysledek=OK;kod=0;cert=$c ",
         )
         for (d in neplatne) t.odmitne(neplatny, "udalost") { t.overeni(d) }
+        // NUL za uuid, za cert, za kódem a ne-ASCII (SQL char(), aby se NUL nezkrátil při vázání parametru)
+        for (sqlDetail in listOf(
+            "'vysledek=OK;kod=0;cert=$c;uuid=$uuid' || char(0) || 'CZ00000019 POK text FS'",
+            "'vysledek=OK;kod=0;cert=$c' || char(0) || ';eic=CZ00000019'",
+            "'vysledek=OK;kod=0' || char(0) || 'x;cert=$c'",
+            "'vysledek=NEDORUCENO;cert=$c' || char(0)",
+            "'vysledek=OK;kod=0;cert=$c;uuid=$uuid' || char(160)",
+            "'vysledek=OK;kod=0;cert=$c' || char(269)",
+        )) {
+            t.odmitneSql(
+                neplatny,
+                "INSERT INTO udalost (cas, typ, detail) VALUES (${t.cas}, 'OVERENI_SPOJENI', $sqlDetail)",
+                "udalost",
+            )
+        }
         assertEquals(0L, t.pocet("udalost"))
     }
 
@@ -109,7 +132,7 @@ class UdalostSchemaTest {
         val evidence = listOf("ciselna_rada", "cislo_dokladu", "trzba", "pokus_odeslani", "varovani")
         val pred = evidence.map { t.tabulka(it) }
         t.overeni("vysledek=OK;kod=0;cert=$c;uuid=$uuid")
-        t.overeni("vysledek=PROSTREDI;kod=0;cert=$c")
+        t.overeni("vysledek=PROSTREDI;cert=$c")
         assertEquals(pred, evidence.map { t.tabulka(it) })
         assertEquals(listOf(0L, 0L, 0L, 0L, 0L), evidence.map { t.pocet(it) })
         assertEquals(2L, t.pocet("udalost", "typ = 'OVERENI_SPOJENI'"))
