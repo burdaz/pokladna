@@ -212,7 +212,8 @@ class PokladnaCore internal constructor(
             when (val c = cteni.precti(n, prostredi, minOf(rozpocetSouboruMs, zbyva))) {
                 is CteniZ.Precteno -> {
                     nalezy += c.nalezy(rok)
-                    for ((k, n) in c.konce) konceOdl[k] = maxOf(n, konceOdl[k] ?: 0L)
+                    // konce řad jen z věrohodně přečtené DB (oponent R-b); nevěrohodná dává jen neúplnost
+                    if (!c.neverohodne) for ((k, n) in c.konce) konceOdl[k] = maxOf(n, konceOdl[k] ?: 0L)
                     if (!c.neverohodne) rokyOdl += c.rady.map { it.first }
                     if (c.neverohodne) {
                         neuplnost += Neuplnost.OdlozenaNecitelna(n.nazev, DuvodNecitelnosti.NEVEROHODNA_DATA)

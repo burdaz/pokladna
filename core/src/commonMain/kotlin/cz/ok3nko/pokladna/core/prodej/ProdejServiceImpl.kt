@@ -473,10 +473,11 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
      */
     @Suppress("ReturnCount") // hodiny / rezervace / zapsáno – každé s vlastním výsledkem
     private fun PokladnaDb.stiskPriRestartu(porad: String): ProdejVysledek<Nothing> {
-        with(pc) { hodinyBezAuditu() }?.let { return it }
+        val ted = core.ted() // tentýž čas pro kontrolu hodin i záznam stisku (kontrolor N1)
+        with(pc) { hodinyBezAuditu(ted) }?.let { return it }
         if (ciselnaRadaQueries.rezervace(porad).executeAsOneOrNull() == null) return ProdejVysledek.RezervaceNeplatna
         if (!ciselnaRadaQueries.zaplacenoPredRestartem(porad).executeAsOne()) {
-            AuditProdeje.zaplacenoPredRestartem(this, porad, core.ted())
+            AuditProdeje.zaplacenoPredRestartem(this, porad, ted)
         }
         return ProdejVysledek.RestartRady
     }

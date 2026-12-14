@@ -88,17 +88,21 @@ class VolbaZSoubehDoplnekTest {
             var z = 0L
             var inst = ""
             var posledni = ""
+            var predposledni = ""
             pripravDb(a, PROD) { t ->
                 z = t.d.dotazLong("SELECT cislo_zarizeni FROM pokladna")!!
                 inst = t.d.dbInfo().instalace
                 posledni = t.d.udalosti().last()
+                predposledni = t.d.udalosti().dropLast(1).lastOrNull().orEmpty()
             }
             when (vysledek) {
                 ZmenaZVysledek.Zmeneno(true) -> {
                     assertEquals(2L, z)
                     assertTrue(inst != stara)
                     assertEquals(Trezor.Nalezeno(inst), o.trezor.znackaInstalace(PROD))
-                    assertTrue(posledni.startsWith("KLON_INSTALACE|situace="), posledni)
+                    // audit vyřešení, po něm značka spotřebování změny instalace (Q2 A)
+                    assertTrue(predposledni.startsWith("KLON_INSTALACE|situace="), predposledni)
+                    assertEquals("KLON_INSTALACE|spotrebovano;instalace", posledni)
                 }
 
                 ZmenaZVysledek.Zavreno -> {
@@ -116,7 +120,8 @@ class VolbaZSoubehDoplnekTest {
 
     /**
      * Kap. 10: `zvolZ` běží v počítadle operací brány (i po commitu, kde čeká `zavri`); `pokladna()` po zavření
-     * vyhodí výjimku, nikdy `null` (odchylka 0.9); `zvolZ`, `zalozPokladnu` a `upravPokladnu` po zavření → `Zavreno`.
+     * vrátí `DbNedostupna(ZAVRENA)` (typovaně, oponent D4); `zvolZ`, `zalozPokladnu` a `upravPokladnu` po zavření
+     * → `Zavreno`.
      */
     @Test
     fun branaPocitaVolbuAPoZavreniZavreno() = sCore { adresar ->

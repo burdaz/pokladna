@@ -1,6 +1,8 @@
 package cz.ok3nko.pokladna.core.db
 
+import cz.ok3nko.pokladna.core.DuvodNecitelnosti
 import cz.ok3nko.pokladna.core.DuvodRozhodnuti
+import cz.ok3nko.pokladna.core.Neuplnost
 import cz.ok3nko.pokladna.core.OdpovediOnboardingu
 import cz.ok3nko.pokladna.core.OdpovediVolby
 import cz.ok3nko.pokladna.core.RucniVylouceni
@@ -71,6 +73,36 @@ class KonceRadTest {
         val posledni = c.udalosti().takeLast(2)
         assertEquals("ZMENA_POKLADNY|konce;rady=;neuplna=1", posledni[0])
         assertTrue(posledni[1].startsWith("ROZHODNUTI_ZARIZENI|situace="), posledni[1])
+    }
+
+    /**
+     * Oponent R-b, kontrolor N3: čitelná, ale nevěrohodná odložená DB (2 řádky `pokladna`) – její konce řad se
+     * nepoužijí; neúplná volba bez čitelných zdrojů zapíše i tak `konce;rady=;neuplna=1`.
+     */
+    @Test
+    fun neverohodnaOdlozena() = sCore { adresar ->
+        odlozCitelnou(adresar, 1_700_000_000) { it.provoz(z = 3, trzeb = 2) }
+        val o = Otevirac(adresar)
+        o.neduveryhodne = { puvodni ->
+            { n, i, r ->
+                val s = puvodni(n, i, r)
+                object : CteciSpojeni {
+                    override fun dotaz(sql: String) =
+                        if (sql.contains("FROM pokladna")) listOf(listOf("3"), listOf("4")) else s.dotaz(sql)
+
+                    override fun close() = s.close()
+                }
+            }
+        }
+        val c = o.prod()
+        val v = c.volba()
+        assertTrue(
+            v.neuplnost.any { it is Neuplnost.OdlozenaNecitelna && it.duvod == DuvodNecitelnosti.NEVEROHODNA_DATA },
+            "${v.neuplnost}",
+        )
+        val onb = OdpovediOnboardingu(false, RucniVylouceni(), potvrzeniNeuplne = true)
+        assertEquals(ZmenaZVysledek.Zmeneno(true), c.konfigurace.zalozPokladnu(v, UDAJE, 5, onb, emptySet()))
+        assertEquals("ZMENA_POKLADNY|konce;rady=;neuplna=1", c.udalosti().takeLast(2).first())
     }
 
     /** Onboarding ř. 7 s prázdným trezorem a bez odložených DB: snímek nevzniká. */
