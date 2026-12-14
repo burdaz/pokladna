@@ -71,8 +71,8 @@ class ZadneReplaceTest {
         naplnit(t)
         val msg = "radu nelze smazat"
         for (rok in listOf(ROK, STARSI)) {
-            t.odmitnuto("INSERT OR REPLACE INTO ciselna_rada (rok, zarizeni, posledni) VALUES ($rok, 0, 9000)", msg)
-            t.odmitnuto("REPLACE INTO ciselna_rada (rok, zarizeni, posledni) VALUES ($rok, 0, 9000)", msg)
+            t.odmitnuto("INSERT OR REPLACE INTO ciselna_rada (rok, zarizeni, posledni) VALUES ($rok, 0, 0)", msg)
+            t.odmitnuto("REPLACE INTO ciselna_rada (rok, zarizeni, posledni) VALUES ($rok, 0, 0)", msg)
             val jiny = if (rok == ROK) STARSI else ROK
             t.odmitnuto(
                 "UPDATE OR REPLACE ciselna_rada SET rok = $rok WHERE rok = $jiny",
@@ -291,8 +291,14 @@ class ZadneReplaceTest {
         val rRada = t.rowid("ciselna_rada", "rok = $ROK")
         for (rok in listOf(ROK, STARSI)) {
             val rCislo = t.rowid("cislo_dokladu", "rok = $rok AND stav = 'POUZITO' AND ucel = 'HOTOVE'")
+            // bez zvýšení řady (rada_po_jedne: další zvýšení jen s číslem k předchozímu posledni)
+            val posledni = t.d.dotazLong("SELECT posledni FROM ciselna_rada WHERE rok = $rok")!!
             t.odmitnuto(
-                t.insert("cislo_dokladu", mapOf("rowid" to "$rCislo") + t.cisloRadek(rok = rok), "INSERT OR REPLACE"),
+                t.insert(
+                    "cislo_dokladu",
+                    mapOf("rowid" to "$rCislo") + t.cisloRadek(rok = rok, poradi = posledni),
+                    "INSERT OR REPLACE",
+                ),
                 "cislo nelze smazat",
             )
         }
@@ -363,7 +369,7 @@ class ZadneReplaceTest {
         val porad = t.d.dotazString("SELECT porad_cis FROM cislo_dokladu WHERE rok = $STARSI AND stav = 'POUZITO'")!!
         val sloupceCisla = "porad_cis, rok, zarizeni, poradi, ucel, stav, pridelen, uzavren, duvod_propadnuti"
         t.odmitnuto(
-            "REPLACE INTO ciselna_rada (rok, zarizeni, posledni) VALUES ($STARSI, 0, 9000)",
+            "REPLACE INTO ciselna_rada (rok, zarizeni, posledni) VALUES ($STARSI, 0, 0)",
             "radu nelze smazat",
         )
         t.odmitnuto(

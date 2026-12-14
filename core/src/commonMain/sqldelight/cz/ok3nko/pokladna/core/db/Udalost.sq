@@ -18,6 +18,9 @@ CREATE TABLE udalost (
 CREATE TRIGGER udalost_append_only_u BEFORE UPDATE ON udalost
 BEGIN SELECT RAISE(ABORT, 'udalost je jen pro pripis'); END;
 
+-- review 5a (oponent N7): dotazy auditu podle typu (posledniTypu…, auditVolbyOd) bez plného průchodu
+CREATE INDEX udalost_typ ON udalost (typ, id);
+
 CREATE TRIGGER udalost_append_only_d BEFORE DELETE ON udalost
 BEGIN SELECT RAISE(ABORT, 'udalost je jen pro pripis'); END;
 

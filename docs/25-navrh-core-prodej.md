@@ -190,7 +190,7 @@ Chování a schéma podle v3; jde o upřesnění a nutné technické úpravy. Vo
 
 - Labely navíc proti kap. 2.4: `Pokus.existujePrijato` (pravidlo 6, „existuje pokus `PRIJATO`“) a `Trzba.posledniTrzba` (`ProdejService.posledniTrzba`).
 - `posledniTypuSPrefixem` a `pocetTypuSPrefixemOd` mají podmínku `:prefix = substr(detail, 1, length(:prefix))`: v pořadí z kap. 2.4 SQLDelight odvodil typ `:prefix` z `length()` jako `Long`.
-- Počáteční `posledni` při INSERT řady žádný trigger nehlídá (aplikace zakládá s 0 labelem `zalozitRadu`); invariant `count = posledni` tedy platí pro řady založené aplikací (obnova ve fázi 4 přehrává po jednom).
+- **Navíc proti kap. 2.5 (review kódu 5a, bezpecak 4, oponent N2, N7):** trigger `rada_od_nuly` (řada vzniká s `posledni = 0`); `rada_po_jedne` navíc odmítne zvýšení, když k dosavadnímu `posledni > 0` neexistuje číslo (dvě zvýšení bez čísla by daly mezeru bez `PROPADLO`); index `udalost_typ ON udalost (typ, id)` pro dotazy auditu při každém prodeji. Celkem 10 triggerů a 3 indexy; invariant `count = posledni` tak drží DB pro každou řadu. Obnova ve fázi 4 přehrává řadu po jednom (číslo za číslem).
 
 **Přidělení a prodej**
 

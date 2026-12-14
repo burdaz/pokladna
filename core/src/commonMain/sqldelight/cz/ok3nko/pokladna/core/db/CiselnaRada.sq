@@ -124,12 +124,21 @@ BEGIN SELECT RAISE(ABORT, 'cislo jen v rezimu PLNY'); END;
 
 -- docs/25 kap. 2.5 (nález 10): číslo = právě zvýšené posledni; řada roste po jedné. Spolu platí
 -- count(cislo_dokladu) = posledni pro každou řadu (obnova ve fázi 4 přehrává po jednom).
+-- review 5a (bezpecak 4, oponent N2): řada vzniká s posledni = 0 (zalozitRadu); jinak by count = posledni neplatilo
+CREATE TRIGGER rada_od_nuly BEFORE INSERT ON ciselna_rada
+WHEN new.posledni IS NOT 0
+BEGIN SELECT RAISE(ABORT, 'rada vznika s posledni 0'); END;
+
 CREATE TRIGGER cislo_z_rady BEFORE INSERT ON cislo_dokladu
 WHEN new.poradi IS NOT (SELECT posledni FROM ciselna_rada WHERE rok = new.rok AND zarizeni = new.zarizeni)
 BEGIN SELECT RAISE(ABORT, 'cislo neni posledni v rade'); END;
 
+-- review 5a (bezpecak 4, oponent N2): další zvýšení jen tehdy, když číslo k předchozímu posledni existuje
+-- (dvě zvýšení bez čísla by daly mezeru bez PROPADLO)
 CREATE TRIGGER rada_po_jedne BEFORE UPDATE OF posledni ON ciselna_rada
 WHEN new.posledni IS NOT old.posledni + 1
+  OR (old.posledni > 0 AND NOT EXISTS (SELECT 1 FROM cislo_dokladu c
+                                      WHERE c.rok = old.rok AND c.zarizeni = old.zarizeni AND c.poradi = old.posledni))
 BEGIN SELECT RAISE(ABORT, 'rada roste po jedne'); END;
 
 -- docs/25 kap. 2.5 (oponent 6): kontrola hodin (posledniCasCisel…)

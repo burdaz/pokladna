@@ -66,9 +66,21 @@ class SchemaPr5Test {
         t.rada()
         t.odmitneSql(poJedne, "UPDATE ciselna_rada SET posledni = posledni + 2", "ciselna_rada")
         t.odmitneSql(poJedne, "UPDATE ciselna_rada SET posledni = posledni", "ciselna_rada")
+        // bezpecak 4: další zvýšení jen s číslem k předchozímu posledni (dvě zvýšení bez čísla = mezera bez PROPADLO)
         t.db.ciselnaRadaQueries.zvysitRadu(ROK.toLong(), 0)
+        t.odmitne(poJedne, "ciselna_rada") { t.db.ciselnaRadaQueries.zvysitRadu(ROK.toLong(), 0) }
+        t.vloz("cislo_dokladu", t.cisloRadek(poradi = 1))
         t.db.ciselnaRadaQueries.zvysitRadu(ROK.toLong(), 0)
         assertEquals(2L, t.db.ciselnaRadaQueries.posledniVRade(ROK.toLong(), 0).executeAsOne())
+    }
+
+    /** Bezpecak 4: řada vzniká s posledni = 0 (jinak by count = posledni neplatilo). */
+    @Test
+    fun radaVznikaOdNuly() = sDb { t ->
+        val sql = "INSERT INTO ciselna_rada (rok, zarizeni, posledni) VALUES ($ROK, 0, 5)"
+        t.odmitneSql("rada vznika s posledni 0", sql, "ciselna_rada")
+        t.rada()
+        assertEquals(0L, t.db.ciselnaRadaQueries.posledniVRade(ROK.toLong(), 0).executeAsOne())
     }
 
     // --- rezervace_polozka_kontrola ---

@@ -17,6 +17,7 @@ class CiselnaRadaSchemaTest {
 
     @Test
     fun rozsahyRady() = sDb(EetEnvironment.PRODUKCE) { t ->
+        t.sql("DROP TRIGGER rada_od_nuly") // test rozsahů CHECK; počáteční posledni hlídá SchemaPr5Test
         for (r in listOf(rada(2025, 1), rada(2100, 1), rada(ROK, 10), rada(ROK, 1, -1), rada(ROK, 1, 10_000_000))) {
             t.odmitneSql(chk, t.insert("ciselna_rada", r), "ciselna_rada")
         }
@@ -28,7 +29,7 @@ class CiselnaRadaSchemaTest {
     @Test
     fun radaNeklesaAIdentita() = sDb { t ->
         t.rada()
-        repeat(5) { t.sql("UPDATE ciselna_rada SET posledni = posledni + 1") }
+        repeat(5) { t.cislo() } // řada roste jen s číslem k předchozímu posledni (rada_po_jedne)
         // pokles hlídají rada_neklesa i rada_po_jedne (docs/25 kap. 2.5); pořadí triggerů SQLite nezaručuje (S8)
         val pokles = listOf("ciselna rada nesmi klesnout", "rada roste po jedne")
         t.odmitneNekterou(pokles, "UPDATE ciselna_rada SET posledni = 4", "ciselna_rada")
@@ -110,6 +111,7 @@ class CiselnaRadaSchemaTest {
 
     @Test
     fun stavUzavrenDuvod() = sDb { t ->
+        val r = t.cisloRadek() // jedno zvýšení řady; vadné řádky se nevloží (rada_po_jedne: další zvýšení až s číslem)
         for (prepis in listOf(
             mapOf("uzavren" to "NULL"),
             mapOf("stav" to "'REZERVOVANO'", "ucel" to "'QR'", "uzavren" to "${t.cas}"),
@@ -117,9 +119,9 @@ class CiselnaRadaSchemaTest {
             mapOf("duvod_propadnuti" to "'ZRUSENO'"),
             mapOf("stav" to "'REZERVOVANO'", "uzavren" to "NULL"),
         )) {
-            t.odmitneSql(chk, t.insert("cislo_dokladu", t.cisloRadek() + prepis), "cislo_dokladu")
+            t.odmitneSql(chk, t.insert("cislo_dokladu", r + prepis), "cislo_dokladu")
         }
-        t.vloz("cislo_dokladu", t.cisloRadek(ucel = "QR", stav = "REZERVOVANO"))
+        t.vloz("cislo_dokladu", r + mapOf("ucel" to "'QR'", "stav" to "'REZERVOVANO'", "uzavren" to "NULL"))
         t.vloz("cislo_dokladu", t.cisloRadek(stav = "PROPADLO") + ("duvod_propadnuti" to "'OBNOVA_ZALOHY'"))
     }
 
