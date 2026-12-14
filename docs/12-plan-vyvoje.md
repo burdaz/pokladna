@@ -17,7 +17,7 @@ Postup po fázích. Fáze se nepřeskakují: další stavíme až na ověřeném
 - [x] `./gradlew :eet:iosSimulatorArm64Test` zelené (12. 12. 2026, CI job `ios` na PR `fix/platformy`; lokálně čeká na runtime simulátoru)
 - [x] `PlaygroundIT` z Macu: ostrý mód → POK `-ff`, opakování → POK, ověřovací mód → chyba 0 (11. 12. 2026 23:56: oba pokusy POK `…-ff`, opakování s novým UUID a `prvni_zaslani=false` dostalo nový POK; ověřovací mód `OverenoOk`; odezva 290 / 43 / 31 ms. Assertem test hlídá jen `-ff` a `test` u 1. pokusu, zbytek je z výpisu)
 - [x] `:androidApp:assembleDebug` + Xcode build, CI zelené (12. 12. 2026, PR #3 `fix/platformy`: náhrada `Bluetooth.availability`, Kable 0.46.0, FileKit 0.15.0, bez `x86_64` pro simulátor; CI `jvm-android` i `ios` zelené)
-- [ ] Ověřovací prototypy S1–S5 z `09` na **Androidu**: import `.p12`, golden podpis, playground, BLE tisk
+- [ ] Ověřovací prototypy S1–S5 z `09` na **Androidu**: import `.p12`, golden podpis, playground, BLE tisk – **S1, S3, S4 ✅ (14. 12. 2026, moto g06 power, Android 15, `09` kap. 7)**; zbývá S5 (tisk)
 - [ ] Totéž na **iPhonu**, se S4 i S9 (HTTP/1.1 z Darwin, O3)
 - [ ] Výsledky zapsat do `09` a `10` (tabulka tiskáren)
 
