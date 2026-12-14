@@ -22,7 +22,8 @@ private val POVOLENE_ID = Regex("[A-Za-z0-9._-]{1,100}")
  *
  * - Povoleno: výjimka [initLogu] propadne (programová chyba; Koin ještě neběží → nic nevzniklo).
  * - Zablokovano: logování na úrovni release (P1 A) a jeden řádek Warn; výjimka [initLogu] se spolkne
- *   (i `Error`; kromě `CancellationException`) a globální Kermit se ztlumí. Graf obsahuje jen stav a chybovou obrazovku – nikdy DB, trezor, odesílač.
+ *   (i `Error`; kromě `CancellationException`) a globální Kermit se ztlumí. Graf obsahuje jen stav
+ *   a chybovou obrazovku – nikdy DB, trezor, odesílač.
  */
 internal fun provedStart(
     vstupy: VstupyPojistky,
