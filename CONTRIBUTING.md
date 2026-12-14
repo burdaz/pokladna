@@ -49,4 +49,4 @@ Příspěvky jsou pod licencí [Apache-2.0](LICENSE).
 
 ---
 
-*English:* contributions are welcome. Open an issue first, work in a branch, use Conventional Commits (`type(scope)?: description`; types `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `revert`; the PR title becomes the squash commit and is checked by the `pr-title` workflow), and open a PR with green CI. ktlint and detekt run in CI (non-blocking for now); please do not run `ktlintFormat` over the whole repository. Never commit certificates, keystores, passwords or `docs/zdroje/`. Code and docs are in Czech.
+*English:* contributions are welcome. Open an issue first, work in a branch, use Conventional Commits (`type(scope)?: description`; types `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `revert`; the PR title becomes the squash commit and is checked by the `pr-title` workflow), and open a PR with green CI. ktlint and detekt run in CI and are blocking; fix the formatting of your changes with `./gradlew ktlintFormat` (review its output) and fix new detekt findings in code. Never commit certificates, keystores, passwords or `docs/zdroje/`. Code and docs are in Czech.

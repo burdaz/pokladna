@@ -50,11 +50,11 @@ listOf(false, true).forEach { format ->
     tasks.register<JavaExec>(if (format) "ktlintFormat" else "ktlintCheck") {
         group = if (format) "formatting" else "verification"
         description = if (format) {
-            "Opraví formát Kotlinu ktlintem (-F). Plošně spouštět JEN v plánovaném jednorázovém PR (docs/11)."
+            "Opraví formát Kotlinu ktlintem (-F); výstup projít, neopravitelné nálezy shodí build (docs/11)."
         } else {
             "Kontrola formátu Kotlinu ktlintem (blokující; -Plint.strict=false nálezy jen varuje)."
         }
-        val strict = providers.gradleProperty("lint.strict").map { it.toBoolean() }.getOrElse(lintStrictDefault)
+        val strict = providers.gradleProperty("lint.strict").map { it.toBooleanStrict() }.getOrElse(lintStrictDefault)
         val reportDir = layout.buildDirectory.dir("reports/ktlint").get().asFile
         val plain = reportDir.resolve(if (format) "ktlint-format.txt" else "ktlint.txt")
         classpath = ktlintCli.get()
@@ -105,7 +105,7 @@ listOf(false, true).forEach { createBaseline ->
         } else {
             "Statická analýza detektem (blokující; -Plint.strict=false nálezy jen varuje)."
         }
-        val strict = providers.gradleProperty("lint.strict").map { it.toBoolean() }.getOrElse(lintStrictDefault)
+        val strict = providers.gradleProperty("lint.strict").map { it.toBooleanStrict() }.getOrElse(lintStrictDefault)
         val root = rootDir
         val reportDir = layout.buildDirectory.dir("reports/detekt").get().asFile
         val baseline = root.resolve("config/detekt/baseline.xml")
