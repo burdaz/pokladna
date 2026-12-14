@@ -210,6 +210,14 @@ Chování a schéma podle v3; jde o upřesnění a nutné technické úpravy. Vo
 - Review kódu 5a: čtení trezoru před prodejem má limit 3 s (`StavRadyTrezor.LIMIT_CTENI`, oponent N1); vypršení = nedostupný trezor s kódem `KOD_CASOVY_LIMIT` (audit `op=STAVY`, K5), pozdní výsledek se zahodí. Po zotavení (čtení zase projde) blokující upozornění K5 hned zmizí. Upozornění `TrezorNedostupny` z kroku 7 nese blokaci i z K5 stavu řady v běhu (oponent N3). `poCommitu` přijme jen rok 2026–2099 a ≤ rok(teď) (bezpecak 3). `TokenPotvrzeni` nese prostředí; token z jiného prostředí `potvrdCasTelefonu` nepřijme (bezpecak 5).
 - Pořadí vyklízení při stropu 27: v rámci téhož roku odpadne dříve založená položka. Krok (3) „rok − 1“ při 9 Z na rok prakticky nenastane (strop zaplní jen roky mimo rok položky a rok − 1).
 
+**`RESTART_RADY` z prodeje (oponent N8)**
+
+- `vystavRestartRady` u T2a přes přelom roku: rozhodnutí nese `rok = rok(teď)` (např. 2027), rozdíl patří řadě rezervace (2026). Prodej zastaví i v novém roce (konzervativní, fail-closed). Opakovaný krok 7 z registru (`!k.uplny`) může rozhodnutí z prodeje přepsat na `null`; další prodej pak rozdíl zjistí znovu (b) nebo T2a. 5b musí při volbě Z počítat s `rozdil.rok ≠ r.rok`.
+
+**Vydání**
+
+- Podmínka „žádný release s PR 5 bez PR 6“ (kap. 0.3, kontrolor-eet N2) platí i pro 5a; do `docs/12` ji zapíše řídicí session.
+
 **Počítadlo `BranaDb`**
 
 - `operace {}` zvýší počítadlo **před** kontrolou stavu (souběh se `zavri()` neunikne čekání); `ZapisDb.zapis {}` se počítá také. `hlasPoskozeni` se počítá i u zavřené instance.
@@ -839,6 +847,7 @@ suspend fun prodejHotove(polozky, celkem, doplnek) = validace(…) ?: transakce(
 
 - bez `predProdejem` (zrušení nic neeviduje);
 - `propadnout(ZRUSENO` pro rezervaci z tohoto běhu, jinak `NEDOKONCENO)` + smazat položky + `CISLO_PROPADLO`.
+- **Požadavek UI fáze 4 (kontrolor-eet N1, review kódu 5a):** zrušení **kombinované** platby (`castHotove > 0`) po převzetí hotovosti by hotovost nechalo neevidovanou. UI na to upozorní a nabídne prodej hotově na hotovostní část (nová tržba T1), nebo vrácení hotovosti zákazníkovi.
 
 `castHotove = celkem` je prodej hotově. Změna částky = zrušit a vytvořit novou rezervaci.
 
@@ -849,7 +858,7 @@ suspend fun prodejHotove(polozky, celkem, doplnek) = validace(…) ?: transakce(
 | z minulého běhu | trvalé `NedokoncenaQr` (2b); dokončit (UI ukáže `pridelen`, `DokoncenoPozde`) nebo zrušit (`NEDOKONCENO`) |
 | z tohoto běhu | nehlásí se jako `NedokoncenaQr` (snímek `rezervaceTohotoBehu`) |
 | s klonem | do vyřešení Zaplaceno stojí, Zrušit jde (ale propadlá čísla klonu a originálu se mohou lišit – R7). `zvolZ(puvodniProdava = true)` → propadne; `false` → zůstane |
-| s `RESTART_RADY` | Zaplaceno → `RestartRady` (T2a krok 3); při `zvolZ` propadne vždy [D] |
+| s `RESTART_RADY` | Zaplaceno → `RestartRady` (T2a krok 3); při `zvolZ` propadne vždy [D]. **Požadavek 5b (oponent S3, review kódu 5a):** je-li platba už přijatá (obsluha potvrdila Zaplaceno a dostala `RestartRady`), musí ji 5b po `zvolZ` zaevidovat jako novou tržbu pod novým číslem nového Z (s auditem vazby na propadlé číslo), jinak přijatá platba zůstane neevidovaná; test v `RezervaceKlonTest`/restart |
 | změna Z v nastavení | zůstane |
 
 ### 5.5 Storno (T3)
@@ -1445,7 +1454,10 @@ Verdikty: `oponent`, `bezpecak` a `kontrolor-eet` – lze předložit autorovi, 
 | `17` 1, 7 | přidělení jen zvýšením řady; kontrola hodin; storno podle P3 |
 | `20` 8 | `LIMIT_ZPRAVY_B` pro core nepotřebný; P6 A `kontrolaDat`, KDoc `EetPriprava` |
 | `12` fáze 3 | ř. 54 E8 odškrtnout; ř. 55–56 → `25`, 5a/5b; **podmínka „žádný release s PR 5 bez PR 6“**; PR 6: zápis `casFs` (±600 s), kontrola po potvrzení, lhůty 24/48 h pro `dat_trzby > teď`, Flow přes `brana.operace`; PR 7: smlouva trezoru (kap. 2.2), zákaz produkční DB bez trezoru |
-| `12` fáze 4 | UI: dialog klonu, potvrzení času za PINem, prodej ve scope nezávislém na obrazovce, export propadlých čísel |
+| `12` fáze 4 | UI: dialog klonu, potvrzení času za PINem, prodej ve scope nezávislém na obrazovce, export propadlých čísel; zrušení kombinované QR po převzetí hotovosti (kap. 5.3 T2b) |
+| fáze 4 (bezpecak 6, review kódu 5a) | snímek `idC = max(rowid)` u potvrzení času (kap. 4.5) předpokládá stabilní `rowid` `cislo_dokladu`: roční mazání s exportem, obnova ze zálohy ani `VACUUM`/`VACUUM INTO` ho nesmí rozbít – po takové operaci zapsat nové potvrzení se snímkem, nebo přejít na stabilní pořadový sloupec; `db_info_instalace_audit` u `OBNOVA_ZALOHY` svázat s časem obnovy |
+| PR 6 (bezpecak, review kódu 5a) | po `ulozCasFs` aktualizovat `StavRadyTrezor.casFs` v paměti; zápis času FS jen přes `StavRadyTrezor` (Z14c) |
+| PR 5b (review kódu 5a) | zaplacená QR + `RESTART_RADY` → nové číslo nového Z (kap. 5.4, oponent S3); `RucniVylouceni.posledniCislo` do auditu jen ověřené regexem `RRZNNNNNNN` (bezpecak); u T2a přes přelom roku počítat s `rozdil.rok ≠ r.rok` (oponent N8, kap. 0.8) |
 | PR 4 | limit DER pro obálku s Daty 512 B; `upravPokladnu` porovná EIČ s certifikátem (varování) |
 | `21` | checklist: `MIN_CAS_KODU_S`; žádný release s PR 5 bez PR 6 |
 | `11` | Z14c, Z15, Z15b, Z15c, Z16; `MereniProdejeTest` |
