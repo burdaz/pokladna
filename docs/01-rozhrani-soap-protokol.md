@@ -158,7 +158,8 @@ Závazně podle návrhu modulu `core` (`16` kap. 5, rozhodnutí R7, R17, R20, R2
 ```
 (prodej) ──(serializace Data, uložení, porad_cis – jedna transakce)──► CEKA
 CEKA ──pokus (nové UUID, nový dat_odesl; prvni_zaslani=true, dokud žádný pokus neopustil zařízení)──►
-     ├─ potvrzení + platný POK, shodné uuid_zpravy, test odpovídá prostředí
+     ├─ potvrzení + platný POK, shodné uuid_zpravy, test odpovídá prostředí,
+     │  v produkci ověřený podpis odpovědi (jinak PODPIS_NEOVEREN = neplatná odpověď)
      │                                ──► POTVRZENA (uložit POK, dat_prij, varování, X-Global-Transaction-Id)
      ├─ chyba −1/8, SOAP Fault Server/Receiver, timeout, síť, 5xx
      │                                ──► CEKA (backoff, trigger na obnovení sítě)

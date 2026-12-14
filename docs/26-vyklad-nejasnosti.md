@@ -151,10 +151,11 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
     - ROZH 3.3, položka `uuid_zpravy` („I při opakovaném zaslání datové zprávy má být vytvořeno nové UUID zprávy“);
     - § 17 odst. 1 písm. g ZoET („identifikace této datové zprávy“).
   - Zpráva se stejnými základními položkami jako dříve přijatá je „zaslání údajů o téže evidované tržbě“ [ROZH 4]. Postup je stejný, i když FS přijal a jen potvrzení nedorazilo [PP str. 5].
-- **Nejasnost:** SEM s. 53 proti všem ostatním zdrojům. Zdroje neuvádějí, zda FS u duplicity vrací původní, nebo nový POK.
+- **Nejasnost:** SEM s. 53 proti všem ostatním zdrojům. Zdroje neuvádějí, zda FS u duplicity vrací původní, nebo nový POK, **ani původní, nebo nový `dat_prij`**.
 - **Rozhodnutí:**
   - Vždy nové UUID, nový `dat_odesl`, `prvni_zaslani=false`, Data beze změny. Snímek 53 považujeme za nepřesný: proti němu stojí normativní ROZH, PP i zákon.
   - Přijme se jakýkoli platný POK z odpovědi na poslední pokus. Tržba se tím potvrdí a dál se neposílá.
+  - PR 8 měří odchylku hodin jen z prvního zaslání (opakování → `OPAKOVANI`), na odpovědi FS u duplicity tedy nezávisí. Ověří se lokálně na playgroundu (stejná Data 2× s novým UUID, odstup ≥ 10 s, porovnat `dat_prij`) a výsledek se doplní sem (`29` kap. 1.3).
 - **Riziko při jiném výkladu FS:** prakticky žádné. Nové UUID výslovně požaduje ROZH. Kdyby FS vracel u duplicity nový POK, máme uložen ten poslední, a to stačí.
 - **Dopad na kód:** žádný (implementováno v `eet` a `core`).
 
@@ -252,11 +253,11 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
   - SEM s. 53: „Kontrolujte atribut O … a platnost podpisového certifikátu při zpracování odpovědi“.
 - **Nejasnost:** Které atributy podpisového certifikátu jsou stálé? Jistotu dává jen O. Zdroje nespecifikují CN ani vydávající CA. Kontrolu EV u TLS Android ani iOS spolehlivě neumožní (`19` O1).
 - **Rozhodnutí:**
-  - Ověření podpisu odpovědi (brána ostrého provozu, `12` fáze 5) nepinuje konkrétní certifikát. Ověřuje kotvu (kořen vydavatele), O = GFŘ, platnost k `dat_prij` a pokrytí `uuid_zpravy`, `pok`, `test` podpisem.
+  - Ověření podpisu odpovědi (brána ostrého provozu, `12` fáze 5) nepinuje konkrétní certifikát. Ověřuje kotvu (kořen vydavatele), O = GFŘ, platnost k `dat_prij` a pokrytí `uuid_zpravy`, `pok`, `test` a `Hlavicka/@dat_prij` podpisem; hodnoty se čtou jen z podepsaného uzlu (ochrana proti XSW). `dat_prij` je od PR 6/8 důvěryhodný čas (čas FS v trezoru, blokace prodeje), proto ho podpis musí krýt (`29` kap. 1.5).
   - Zda kontrolovat i CN podle prostředí (dnes v požadavcích fáze 5), rozhodne návrh fáze 5. CN zdroje jako stálý atribut nezaručují, zato s ním jde spolehlivě rozlišit prostředí.
   - TLS: bez EV kontroly a bez pinningu, standardní ověření řetězce a jména serveru (`19` O1 A, rozhodnuto 12. 12. 2026).
 - **Riziko při jiném výkladu FS:** Změna vydávající CA nebo CN by u všech instalací vedla na neověřitelné potvrzení. Návrh fáze 5 proto musí neověřený podpis vést na „neplatnou odpověď“ (tržba `CEKA`, opakovat, nikdy ztráta ani odmítnutí) s výrazným upozorněním a opravou aktualizací. Bez kontroly EV hrozí jen podvržený TLS server s jiným důvěryhodným certifikátem. Integritu potvrzení pak ale chrání ověření podpisu.
-- **Dopad na kód:** požadavek na návrh fáze 5 (ověření podpisu odpovědi): reakce na neověřený podpis podle výše, rozhodnutí o CN.
+- **Dopad na kód:** požadavek na návrh fáze 5 (ověření podpisu odpovědi): reakce na neověřený podpis podle výše, rozhodnutí o CN. PR 6: `Prijato` v produkci bez ověřeného podpisu = `PODPIS_NEOVEREN` (neplatná odpověď, `CEKA`, opakovat; `28` kap. 4.2).
 
 ---
 

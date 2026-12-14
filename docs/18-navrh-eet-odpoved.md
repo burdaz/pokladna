@@ -1,6 +1,6 @@
 # 18 – Návrh: parser odpovědi FS (PR 3a `fix/eet-odpoved`, E1–E4)
 
-**Verze 2, 12. 12. 2026 – SCHVÁLENO autorem 12. 12. 2026 (v2), implementováno v PR 3a** (O1 A, O2 A, O3 A, O4 B, O5 B, O6 A, O7 A, O8 A; kap. 10). Po review diffu přibylo rozhodnutí autora a odchylky implementace od textu níže (kap. 11). Verze 2 zapracovává 2. kolo review (`oponent` 1–10, `bezpecak` 1–8). Změny oproti v1 jsou v kap. 0.
+**Verze 2, 12. 12. 2026 – SCHVÁLENO autorem 12. 12. 2026 (v2), implementováno v PR 3a; kap. 4 změněna 14. 12. 2026 podle `28` F11 (pořadí kontrol, `PODPIS_NEOVEREN`)** (O1 A, O2 A, O3 A, O4 B, O5 B, O6 A, O7 A, O8 A; kap. 10). Po review diffu přibylo rozhodnutí autora a odchylky implementace od textu níže (kap. 11). Verze 2 zapracovává 2. kolo review (`oponent` 1–10, `bezpecak` 1–8). Změny oproti v1 jsou v kap. 0.
 
 Rozsah: nálezy E1–E4 z `16` kap. 10, rozhodnutí R28 a zpevnění `MiniXml` (parser, na kterém E1–E4 stojí). E5 (`priprav`/`odesli`, `withTimeoutOrNull`, typované výjimky podpisu) patří do PR 3b, E6 (transport) do PR 3c. Zde jsou jen rozhraní, na která navážou (kap. 8).
 
@@ -304,8 +304,9 @@ Limity:
 
 | `EetResult` | Pokus (stav / `duvod`) | Tržba, blokace | Pozn. |
 |---|---|---|---|
-| `Prijato`, UUID shodné, `test` a `-ff` odpovídají prostředí | `PRIJATO` + `varovani` | `POTVRZENA` | `varovaniZkracena` → `udalost` nebo poznámka |
-| `Prijato`, `uuidZpravy` null nebo jiné | `NEPLATNA_ODPOVED` / `UUID_NESOUHLASI` | `CEKA`, backoff tržby | `equals(ignoreCase = true)` |
+| `Prijato`, UUID shodné, `test` a `-ff` odpovídají prostředí, v PRODUKCI navíc `podpisOveren == true` | `PRIJATO` + `varovani` | `POTVRZENA` | `varovaniZkracena` → `udalost` nebo poznámka |
+| `Prijato`, `uuidZpravy` null a prostředí (`test`, `-ff`) odpovídá | `NEPLATNA_ODPOVED` / `UUID_NESOUHLASI` | `CEKA`, backoff tržby | `equals(ignoreCase = true)`; uvedené jiné UUID viz řádek [F11] níže |
+| `Prijato`, PRODUKCE, `podpisOveren != true` (UUID a prostředí v pořádku) | `NEPLATNA_ODPOVED` / `PODPIS_NEOVEREN` | `CEKA`, backoff tržby, bez blokace | `26` D11, `28` kap. 4.2; do fáze 5 nedosažitelné (B-2); hodnota výčtu ze schémového PR |
 | `Prijato` s UUID shodným nebo chybějícím [F11]: `test` neodpovídá prostředí, **nebo POK končí `-ff` v produkci, či nekončí `-ff` v PG** (porovnání **bez ohledu na velikost písmen**, maska povoluje `-FF`) | `NEPLATNA_ODPOVED` / `TEST_PRIZNAK` | `CEKA`, blokace `ODPOVED_PROSTREDI` | `-ff` je doplnění kap. 5.2 (kap. 7 vrstva 5 ho zmiňuje) |
 | `OverenoOk` u ostré zprávy (UUID shodné nebo chybějící [F11]) | `NEPLATNA_ODPOVED` / `OVERENI_V_OSTREM` | blokace `ODPOVED_PROSTREDI` | beze změny |
 | `NeplatnaOdpoved(POK_NEPLATNY)` | `NEPLATNA_ODPOVED` / `POK_NEPLATNY`, `text` = `surovyPok` | `CEKA`, backoff tržby | beze změny |
@@ -324,8 +325,15 @@ Limity:
 
 Poznámky pro `core`:
 
-- **Pořadí kontrol v `Klasifikace.vyhodnot` [ZMĚNA F11, autor 14. 12. 2026; `28` kap. 4.2]:** UUID, je-li uvedené a jiné než odeslané → `UUID_NESOUHLASI` bez blokace → prostředí (`test`, `-ff`, kód 0) → kritická blokace `ODPOVED_PROSTREDI` → `Prijato` bez UUID → `UUID_NESOUHLASI` → v PRODUKCI bez ověřeného podpisu `PODPIS_NEOVEREN` (`26` D11) → kód. Chybějící UUID (`Prijato` i Chyba) s nesouladem prostředí je tedy kritické; cizí odpověď s `test=true` nebo kódem 0 frontu neblokuje. Původní pořadí „prostředí → UUID → kód“ je překonané.
-- **`dat_prij` jako referenční čas** (D-d, kap. 5.13) se smí použít až po shodě UUID a prostředí (bezpecak 6).
+- **Pořadí kontrol v `Klasifikace.vyhodnot` [ZMĚNA F11, autor 14. 12. 2026; `28` kap. 4.2]:**
+  1. uvedené jiné UUID → `UUID_NESOUHLASI` (bez blokace);
+  2. prostředí (`test`, `-ff`, kód 0) → blokace `ODPOVED_PROSTREDI`;
+  3. `Prijato` bez UUID → `UUID_NESOUHLASI`;
+  4. PRODUKCE bez ověřeného podpisu → `PODPIS_NEOVEREN` (`26` D11);
+  5. kód.
+
+  Chybějící UUID (`Prijato` i Chyba) s nesouladem prostředí je tedy kritické; cizí odpověď s `test=true` nebo kódem 0 frontu neblokuje. Původní pořadí „prostředí → UUID → kód“ je překonané.
+- **`dat_prij` jako referenční čas** (D-d, kap. 5.13) se smí použít až po shodě UUID a prostředí (bezpecak 6), v produkci jen s ověřeným podpisem a od PR 8 jen z prvního zaslání (`29` kap. 1.4).
 - **Texty z FS** (`text`, varování) v CSV exportu neutralizovat proti vzorcům (`06` kap. 10, bezpecak 4).
 
 ---
