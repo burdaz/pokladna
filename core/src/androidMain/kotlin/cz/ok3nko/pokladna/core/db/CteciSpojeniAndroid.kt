@@ -58,7 +58,8 @@ internal class CteciSpojeniAndroidNeduveryhodne(cesta: String, rozpocetMs: Long)
         try {
             PRAGMY_NEDUVERYHODNE.forEach { p -> db.rawQuery(p, null).use { it.moveToFirst() } }
             check(cti(PRAGMA_TRUSTED_SCHEMA, null) == listOf(listOf<String?>("0"))) { "trusted_schema není 0" }
-        } catch (t: Throwable) {
+        } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
+            // jakákoli chyba nastavení → zavřít spojení a předat dál
             runCatching { db.close() }
             throw t
         }
@@ -78,7 +79,8 @@ internal class CteciSpojeniAndroidNeduveryhodne(cesta: String, rozpocetMs: Long)
         val ukol = CASOVAC.schedule({ signal.cancel() }, zbyva, TimeUnit.MILLISECONDS)
         return try {
             cti(sql, signal)
-        } catch (e: OperationCanceledException) {
+        } catch (@Suppress("SwallowedException") e: OperationCanceledException) {
+            // zrušení časovačem = vypršel rozpočet čtení
             throw CasovyLimitCteniException()
         } finally {
             ukol.cancel(false)
@@ -98,7 +100,8 @@ internal class CteciSpojeniAndroidNeduveryhodne(cesta: String, rozpocetMs: Long)
 internal fun fsyncAdresareAndroid(adresar: File) {
     val fd = try {
         Os.open(adresar.absolutePath, OsConstants.O_RDONLY, 0)
-    } catch (e: ErrnoException) {
+    } catch (@Suppress("SwallowedException") e: ErrnoException) {
+        // errno se předá v ChybaSouboruException
         throw ChybaSouboruException(
             e.errno,
             ChybaSouboruException.POSIX,
@@ -107,7 +110,8 @@ internal fun fsyncAdresareAndroid(adresar: File) {
     }
     try {
         Os.fsync(fd)
-    } catch (e: ErrnoException) {
+    } catch (@Suppress("SwallowedException") e: ErrnoException) {
+        // errno se předá v ChybaSouboruException
         throw ChybaSouboruException(e.errno, ChybaSouboruException.POSIX, false)
     } finally {
         Os.close(fd)

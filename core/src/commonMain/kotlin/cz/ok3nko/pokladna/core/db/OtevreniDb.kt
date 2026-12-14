@@ -117,7 +117,7 @@ internal class OtevreniDb(
         haky.priOtevirani?.invoke()
         val v = try {
             kroky()
-        } catch (t: Throwable) {
+        } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
             if (t is CancellationException) throw t
             reakce(t)
         }.let { if (it is OtevreniVysledek.ChybaIo && cekaPriznak) it.copy(cekaPriznak = true) else it }
@@ -245,7 +245,8 @@ internal class OtevreniDb(
             brana.spust { RegistrDb.scope.launch(obsluha) { core.zavri() } }
             if (!synchronne && !sprava.zalozeno) core.spustKontroluNaPozadi()
             return OtevreniVysledek.Ok(core, core.upozorneni.value)
-        } catch (t: Throwable) {
+        } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
+            // jakákoli chyba → zavřít rozpracované a předat dál
             zavirac.zavri()
             throw t
         }
@@ -294,7 +295,8 @@ internal class OtevreniDb(
                 rozpracovany?.takeIf { it.stav == StavPriznaku.ODKLADANI } ?: rozpracovany,
             )
             OtevreniVysledek.Poskozena(t, hotovo)
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // mapuj() typ klasifikuje; nic nepropadne nezařazené
             when (val m = mapuj(e, u.jeIos, p.chranenaDataDostupna)) {
                 is Mapovani.Odlozit, Mapovani.ChybiPrazdny -> OtevreniVysledek.ChybaIo(KodSqlite.IOERR)
                 else -> m.naVysledek()

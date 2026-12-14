@@ -60,7 +60,7 @@ internal class BranaDb(private val odkladani: Odkladani) {
     /** Výjimka s CORRUPT/NOTADB → [hlasPoskozeni]; výjimka se vždy předá dál. */
     fun <T> hlidej(blok: () -> T): T = try {
         blok()
-    } catch (t: Throwable) {
+    } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
         if (jeKorupce(t)) hlasPoskozeni(DuvodPoskozeni.SQLITE_CORRUPT)
         throw t
     }

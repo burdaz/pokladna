@@ -107,7 +107,8 @@ internal class ZalozeniDb(
         val sn = snimek ?: throw MigraceException(z, na, IllegalStateException("Migrace bez snímku"))
         try {
             migrace(driver, z, na)
-        } catch (t: Throwable) {
+        } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
+            // jakákoli chyba migrace → MigraceException s příčinou
             throw MigraceException(z, na, t)
         }
         val db = pokladnaDb(driver)

@@ -51,7 +51,8 @@ internal class Snimkovac(
         CteciDb(u.otevriJenProCteni(kandidat)).use { c ->
             c.userVersion() == z && c.dbInfo()?.instalace == instalace && c.otiskObsahu() == otisk
         }
-    } catch (t: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") t: Exception) {
+        // neznámá chyba se předá dál
         if (trvalaChybaCteni(t) || jeKorupce(t)) false else throw t
     }
 

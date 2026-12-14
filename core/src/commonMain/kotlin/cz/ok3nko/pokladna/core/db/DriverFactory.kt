@@ -59,7 +59,7 @@ internal fun otevriBezPredkontroly(
         val neshody = PragmyDb.over(d) // na Androidu první přístup = skutečné otevření a callbacky
         if (neshody.isNotEmpty()) throw NeshodaPragmatException(neshody)
         d
-    } catch (t: Throwable) {
+    } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
         // Android: androidx může výjimku z callbacku vrátit jako cause; typované mají přednost
         throw t.najdi<NovejsiSchemaException>() ?: t.najdi<PoskozenaDbException>() ?: t
     }
@@ -68,7 +68,7 @@ internal fun otevriBezPredkontroly(
 /** Při výjimce z [blok] driver zavře; chybu zavření připojí jako potlačenou (O6). */
 internal inline fun <T> SqlDriver.zavritPriChybe(blok: (SqlDriver) -> T): T = try {
     blok(this)
-} catch (t: Throwable) {
+} catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
     runCatching { close() }.exceptionOrNull()?.let(t::addSuppressed)
     throw t
 }

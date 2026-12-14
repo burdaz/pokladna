@@ -77,7 +77,8 @@ internal class CteciSpojeniIosNeduveryhodne(cesta: String, immutable: Boolean, r
             PRAGMY_NEDUVERYHODNE.forEach { spojeni.dotaz(it) }
             check(spojeni.dotaz(PRAGMA_TRUSTED_SCHEMA) == listOf(listOf<String?>("0"))) { "trusted_schema není 0" }
             sqlite3_progress_handler(db, KROKU, PRERUSENI, ref.asCPointer())
-        } catch (t: Throwable) {
+        } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
+            // jakákoli chyba nastavení → zavřít spojení a předat dál
             close()
             throw t
         }
@@ -102,7 +103,8 @@ internal class CteciSpojeniIosNeduveryhodne(cesta: String, immutable: Boolean, r
         if (termin.vyprsel()) throw CasovyLimitCteniException()
         return try {
             spojeni.dotaz(sql)
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // přerušení progress handlerem = vypršel rozpočet, jinak dál
             if (termin.preruseno) throw CasovyLimitCteniException()
             throw e
         }
