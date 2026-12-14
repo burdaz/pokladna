@@ -14,12 +14,15 @@ import cz.ok3nko.pokladna.core.platform.Trezor
 import cz.ok3nko.pokladna.core.zarizeni.KrokZarizeni
 import cz.ok3nko.pokladna.core.zarizeni.OperaceTrezoru
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -116,39 +119,62 @@ internal class StavRadyTrezor(
     /** Limit čtení trezoru (oponent N1): zaseklý Keychain/KeyStore nesmí zablokovat prodej ani Zrušit. */
     internal var limitCteni: Duration = LIMIT_CTENI
 
-    @Suppress("ReturnCount") // jen PRODUKCE, single-flight
+    /** Rozběhnuté (nebo dokončené, dosud nepoužité) čtení trezoru – single-flight i přes vypršení limitu. */
+    private var bezici: Deferred<Nacteni>? = null
+
+    @Suppress("ReturnCount") // jen PRODUKCE, single-flight, zavírání, vypršení
     suspend fun nactiJednou() {
         if (prostredi != EetEnvironment.PRODUKCE || nacteno) return
         cteni.withLock {
             if (nacteno) return
             val blokovalo = k5Cteni != null
-            // čtení běží ve scope core: po vypršení limitu se na blokující volání nečeká (výsledek se zahodí)
-            val cteniTrezoru = scope.async(Dispatchers.IO) { cti() }
+            val d = cteniKPouziti()
             val vysledek = try {
-                // limit v reálném čase na IO (ne na dispečeru volajícího – testovací plánovač by čas přeskočil)
-                withContext(Dispatchers.IO) { withTimeoutOrNull(limitCteni) { cteniTrezoru.await() } }
+                // časovač v reálném čase mimo IO: vyčerpaný IO pool limit neobejde (ani testovací plánovač)
+                withContext(Dispatchers.Default) { withTimeoutOrNull(limitCteni) { d.await() } }
             } catch (@Suppress("SwallowedException") e: CancellationException) {
-                // zrušen volající → dál; zrušen jen scope core (zavírání) → jako vypršení limitu
-                currentCoroutineContext().ensureActive()
+                currentCoroutineContext().ensureActive() // zrušen volající → výjimka dál
                 null
             }
-            when (val n = vysledek ?: Nacteni.Chyba(KOD_CASOVY_LIMIT)) {
-                is Nacteni.Chyba -> nedostupne(n.kod)
+            // zrušený scope core = zavírání: nic nehlásit (do K5 se nesmí započítat, D2)
+            if (!scope.isActive) return
+            if (vysledek == null) {
+                nedostupne(KOD_CASOVY_LIMIT) // čtení dál běží; další volání počká na tentýž Deferred
+                return
+            }
+            bezici = null
+            pouzij(vysledek, blokovalo)
+        }
+    }
 
-                is Nacteni.Ok -> {
-                    nactene = n.stavy.groupBy { it.rok to it.z }.mapValues { (_, l) -> l.maxOf { it.posledni } }
-                    casFs = n.casFs
-                    podpora = n.podpora
-                    k5Cteni = null
-                    nacteno = true
-                    // zotavení: blokující upozornění K5 musí zmizet hned (ne až po restartu)
-                    if (blokovalo) withContext(zapis.dispatcher) { poZmene() }
-                }
+    /**
+     * Single-flight (R1): běžící čtení se nespouští znovu; dokončené úspěšné (i pozdní) se použije. Dokončené
+     * neúspěšné nebo zrušené se nahradí novým čtením (neúspěch → zkusí další prodej). Volat pod [cteni].
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun cteniKPouziti(): Deferred<Nacteni> {
+        val b = bezici
+        if (b != null && !b.isCancelled && (!b.isCompleted || b.getCompleted() is Nacteni.Ok)) return b
+        return scope.async(Dispatchers.IO) { cti() }.also { bezici = it }
+    }
+
+    private suspend fun pouzij(n: Nacteni, blokovalo: Boolean) {
+        when (n) {
+            is Nacteni.Chyba -> nedostupne(n.kod)
+
+            is Nacteni.Ok -> {
+                nactene = n.stavy.groupBy { it.rok to it.z }.mapValues { (_, l) -> l.maxOf { it.posledni } }
+                casFs = n.casFs
+                podpora = n.podpora
+                k5Cteni = null
+                nacteno = true
+                // zotavení: blokující upozornění K5 musí zmizet hned (ne až po restartu)
+                if (blokovalo) withContext(zapis.dispatcher) { poZmene() }
             }
         }
     }
 
-    /** Výsledek čtení trezoru; stav se mění až v [nactiJednou] (pozdní výsledek po limitu se zahodí). */
+    /** Výsledek čtení trezoru; stav se mění až v [nactiJednou] (pozdní úspěch se použije při dalším volání). */
     private sealed interface Nacteni {
         class Ok(val podpora: Boolean, val stavy: List<StavRady>, val casFs: Long?) : Nacteni
 
