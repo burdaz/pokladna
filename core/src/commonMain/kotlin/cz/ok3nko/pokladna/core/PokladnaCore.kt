@@ -431,13 +431,15 @@ class PokladnaCore internal constructor(
     }
 
     /**
-     * Pod zámkem záznamu: brána → počkat na kontrolu na pozadí (blokující `quick_check` nejde přerušit)
-     * → (PR 6: fronta) → zavření driveru na zápisovém dispečeru (po rozběhnutém zápisu) → scope.
+     * Pod zámkem záznamu: brána → počkat na rozběhnuté operace brány (docs/25 kap. 10, limit 5 s) → počkat
+     * na kontrolu na pozadí (blokující `quick_check` nejde přerušit) → (PR 6: fronta) → zavření driveru na
+     * zápisovém dispečeru (po rozběhnutém zápisu) → scope.
      */
     internal suspend fun zavriPodZamkem() = withContext(NonCancellable) {
         if (zavreno) return@withContext
         zavreno = true
         brana.zavri()
+        if (!brana.pockejNaOperace()) log?.w { "Zavření: operace DB nedoběhly v limitu" }
         kontrola?.cancelAndJoin()
         withContext(zapis.dispatcher) { zavirac.zavri() } // právě jednou, výjimka se nepropaguje (op S1)
         scope.cancel()
