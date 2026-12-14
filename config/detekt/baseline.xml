@@ -7,7 +7,6 @@
     <ID>ComplexCondition:LokalniServer.kt:LokalniServer$(b == '\r'.code &amp;&amp; konec % 2 == 0) || (b == '\n'.code &amp;&amp; konec % 2 == 1)</ID>
     <ID>ComplexCondition:UpravySouboruDb.kt:ch in 'A'..'Z' || ch in 'a'..'z' || ch in '0'..'9' || ch in "/._~-"</ID>
     <ID>CyclomaticComplexMethod:CteniZarizeni.kt:CteniZarizeni$private fun cti: CteniZ</ID>
-    <ID>CyclomaticComplexMethod:DiagnostikaScreen.kt:@Composable fun DiagnostikaScreen</ID>
     <ID>CyclomaticComplexMethod:EetResponseParser.kt:EetResponseParser$private fun odpoved: EetResult</ID>
     <ID>CyclomaticComplexMethod:KrokZarizeni.kt:KrokZarizeni$fun proved: VysledekKroku7</ID>
     <ID>CyclomaticComplexMethod:MapovaniVyjimek.kt:private fun typovana: Mapovani?</ID>
@@ -18,7 +17,6 @@
     <ID>CyclomaticComplexMethod:SqliteKod.android.kt:internal actual fun sqliteKodPlatformy: Int?</ID>
     <ID>DestructuringDeclarationWithTooManyEntries:CteniZarizeni.kt:CteniZarizeni$val (hlavni, wal, shm, zurnal) = s.sPomocnymi(n)</ID>
     <ID>FunctionNaming:MainViewController.kt:@Suppress("ktlint:standard:function-naming") fun MainViewController</ID>
-    <ID>LongMethod:DiagnostikaScreen.kt:@Composable fun DiagnostikaScreen</ID>
     <ID>LongMethod:KrokZarizeni.kt:KrokZarizeni$fun proved: VysledekKroku7</ID>
     <ID>LongMethod:MiniXml.kt:MiniXml.Parser$private fun startTag</ID>
     <ID>LongMethod:Sha256.kt:Sha256$fun digest: ByteArray</ID>
@@ -187,8 +185,6 @@
     <ID>MaxLineLength:EetTransport.kt:*</ID>
     <ID>MaxLineLength:FailClosedTest.kt:FailClosedTest$// tržba s platným číslem: první stráž trzba_vznik po stavu je prostředí (pořadí příkazů v triggeru je dané)</ID>
     <ID>MaxLineLength:KonfiguraceSchemaTest.kt:KonfiguraceSchemaTest$/** D5: jednořádkové tabulky (db_info, prodejce, pokladna) drží `CHECK (id = 1)` i proti `SET rowid=`/`_rowid_`/`oid`. */</ID>
-    <ID>MaxLineLength:Logovani.android.kt:*</ID>
-    <ID>MaxLineLength:Logovani.ios.kt:*</ID>
     <ID>MaxLineLength:MapovaniTabulkaTest.kt:MapovaniTabulkaTest$/** I/O podle [Q9 A]: iOS jen při `chranena == true` → `ChybaIo`, jinak `NedostupnaDoOdemceni`; jinde vždy `ChybaIo`. */</ID>
     <ID>MaxLineLength:MapovaniTabulkaTest.kt:MapovaniTabulkaTest$/** Průchod řetězcem příčin má hloubku 16: korupce na 16. místě se najde, na 17. ne (fail-closed → nikdy odložení). */</ID>
     <ID>MaxLineLength:MapovaniTabulkaTest.kt:MapovaniTabulkaTest$// FULL, BUSY (BUSY_RECOVERY 261, BUSY_SNAPSHOT 517), LOCKED (LOCKED_SHAREDCACHE 262), NOMEM, INTERRUPT, PROTOCOL</ID>
@@ -265,11 +261,6 @@
     <ID>ReturnCount:Priznak.kt:Priznak.Companion$fun parse: Priznak?</ID>
     <ID>ReturnCount:Priznak.kt:internal fun vyhodnotPriznak: PoPriznaku</ID>
     <ID>ReturnCount:SouboryDbIos.kt:internal fun NSError?.neexistuje: Boolean</ID>
-    <ID>SwallowedException:CteciSpojeniAndroid.kt:CteciSpojeniAndroidNeduveryhodne$e: OperationCanceledException</ID>
-    <ID>SwallowedException:CteciSpojeniAndroid.kt:e: ErrnoException</ID>
-    <ID>SwallowedException:CteniZarizeni.kt:CteniZarizeni$e: CasovyLimitCteniException</ID>
-    <ID>SwallowedException:PokladnaCore.kt:PokladnaCore$e: DbZavrenaException</ID>
-    <ID>SwallowedException:Priznak.kt:Odkladani$e: Exception</ID>
     <ID>ThrowingExceptionFromFinally:BlePrinter.kt:BlePrinter$throw e</ID>
     <ID>ThrowsCount:CteciSpojeniIosNeduveryhodne.kt:CteciSpojeniIosNeduveryhodne$override fun dotaz: List&lt;List&lt;String?&gt;&gt;</ID>
     <ID>ThrowsCount:CteciSpojeniJdbc.kt:CteciSpojeniJdbcNeduveryhodne$override fun dotaz: List&lt;List&lt;String?&gt;&gt;</ID>
@@ -279,24 +270,8 @@
     <ID>ThrowsCount:Snimkovac.kt:Snimkovac$fun snimek: NazevSouboru.Snimek</ID>
     <ID>ThrowsCount:SouboryDbIos.kt:internal fun otevriBezOdkazu: Int?</ID>
     <ID>ThrowsCount:SpravaSchematu.kt:ZalozeniDb$override fun overIdentitu</ID>
-    <ID>TooGenericExceptionCaught:BezpecnyTrezor.kt:BezpecnyTrezor$e: Throwable</ID>
     <ID>TooGenericExceptionCaught:BlePrinter.kt:BlePrinter$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:BranaDb.kt:BranaDb$t: Throwable</ID>
-    <ID>TooGenericExceptionCaught:CteciSpojeniAndroid.kt:CteciSpojeniAndroidNeduveryhodne$t: Throwable</ID>
-    <ID>TooGenericExceptionCaught:CteciSpojeniIosNeduveryhodne.kt:CteciSpojeniIosNeduveryhodne$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:CteciSpojeniIosNeduveryhodne.kt:CteciSpojeniIosNeduveryhodne$t: Throwable</ID>
-    <ID>TooGenericExceptionCaught:CteciSpojeniJdbc.kt:CteciSpojeniJdbcNeduveryhodne$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:CteciSpojeniJdbc.kt:CteciSpojeniJdbcNeduveryhodne$t: Throwable</ID>
-    <ID>TooGenericExceptionCaught:CteniZarizeni.kt:CteniZarizeni$e: Exception</ID>
     <ID>TooGenericExceptionCaught:DiagnostikaScreen.kt:e: Throwable</ID>
-    <ID>TooGenericExceptionCaught:DriverFactory.kt:t: Throwable</ID>
-    <ID>TooGenericExceptionCaught:OtevreniDb.kt:OtevreniDb$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:OtevreniDb.kt:OtevreniDb$t: Throwable</ID>
-    <ID>TooGenericExceptionCaught:PokladnaCore.kt:PokladnaCore$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:Priznak.kt:Odkladani$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:Priznak.kt:t: Exception</ID>
-    <ID>TooGenericExceptionCaught:Snimkovac.kt:Snimkovac$t: Exception</ID>
-    <ID>TooGenericExceptionCaught:SpravaSchematu.kt:ZalozeniDb$t: Throwable</ID>
     <ID>TooGenericExceptionThrown:DetekceDoplnekTest.kt:DetekceDoplnekTest.&lt;no name provided&gt;$throw RuntimeException(tajne)</ID>
     <ID>TooManyFunctions:EscPos.kt:EscPos</ID>
     <ID>TooManyFunctions:MiniXml.kt:MiniXml$Parser</ID>

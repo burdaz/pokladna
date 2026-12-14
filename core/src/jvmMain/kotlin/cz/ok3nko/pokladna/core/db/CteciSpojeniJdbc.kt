@@ -60,7 +60,8 @@ internal class CteciSpojeniJdbcNeduveryhodne(cesta: String, immutable: Boolean, 
         try {
             c.createStatement().use { st -> PRAGMY_NEDUVERYHODNE.forEach { st.execute(it) } }
             check(dotazBezLimitu(PRAGMA_TRUSTED_SCHEMA) == listOf(listOf<String?>("0"))) { "trusted_schema není 0" }
-        } catch (t: Throwable) {
+        } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
+            // jakákoli chyba nastavení → zavřít spojení a předat dál
             runCatching { c.close() }
             throw t
         }
@@ -84,7 +85,8 @@ internal class CteciSpojeniJdbcNeduveryhodne(cesta: String, immutable: Boolean, 
             }, zbyva, TimeUnit.MILLISECONDS)
             try {
                 cti(st, sql)
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // zrušení časovačem = vypršel rozpočet čtení, jinak dál
                 if (preruseno.get()) throw CasovyLimitCteniException()
                 throw e
             } finally {
