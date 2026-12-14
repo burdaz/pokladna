@@ -1,22 +1,25 @@
 package cz.ok3nko.pokladna.di
 
-import cz.ok3nko.pokladna.SestaveniInfo
 import cz.ok3nko.pokladna.log.inicializujLogovani
-import cz.ok3nko.pokladna.log.jeLadiciSestaveni
+import cz.ok3nko.pokladna.prostredi.provedStart
+import cz.ok3nko.pokladna.prostredi.vstupyPojistky
 import org.koin.dsl.module
 
-/** Start DI na iOS – volá iOSApp.init() (Swift: PokladnaDi_iosKt.startPokladnaDi()); nejdřív logování. */
+/**
+ * Start procesu na iOS – volá iOSApp.init() (Swift: PokladnaDi_iosKt.startPokladnaDi()). Pojistka
+ * prostředí → logování → Koin (`provedStart`, docs/27); při blokaci jen minimální graf s chybovou obrazovkou.
+ */
 fun startPokladnaDi() {
-    // Typ Kotlin binárky (debug/release framework), ne konfigurace Xcode; fail-closed
-    val jeLadici = jeLadiciSestaveni()
-    // Logování jako první (před Koinem), ať nic nejde do výchozího globálního Kermitu
-    val logovani = inicializujLogovani(ladiciBuild = jeLadici)
-    val sestaveni = SestaveniInfo(jeLadici = jeLadici)
-    spustitPokladnaDi(
-        module {
-            single { sestaveni }
-            single { logovani }
-            single { logovani.logger }
+    provedStart(
+        vstupy = vstupyPojistky(),
+        initLogu = { ladici, typ -> inicializujLogovani(ladiciBuild = ladici, typBinarky = typ) },
+        platformniModul = { _, logovani ->
+            module {
+                if (logovani != null) {
+                    single { logovani }
+                    single { logovani.logger }
+                }
+            }
         },
     )
 }

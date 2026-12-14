@@ -46,6 +46,7 @@ import cz.ok3nko.eet.xml.EetXml
 import cz.ok3nko.pokladna.printing.BlePrinter
 import cz.ok3nko.pokladna.printing.EscPos
 import cz.ok3nko.pokladna.printing.FoundDevice
+import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.name
@@ -66,8 +67,10 @@ import kotlin.time.TimeSource
  * R22 / docs/20 kap. 7.3 (O12 A): v release jen ověřovací mód (`overeni=true`), ostrý mód na playground jen
  * v debug. Heslo k .p12 se nikdy nevypisuje do logu.
  */
+// SPIKE (docs/09): jedna dlouhá obrazovka záměrně; s `internal` (docs/27) se změnila signatura v baseline detektu.
+@Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
-fun DiagnostikaScreen() {
+internal fun DiagnostikaScreen() {
     val jeLadici = koinInject<SestaveniInfo>().jeLadici
     val scope = rememberCoroutineScope()
     val log = remember { mutableStateListOf<String>() }

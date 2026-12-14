@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalForeignApi::class, ExperimentalNativeApi::class, ExperimentalAtomicApi::class)
+@file:OptIn(ExperimentalForeignApi::class, ExperimentalAtomicApi::class)
 
 package cz.ok3nko.pokladna.log
 
@@ -30,7 +30,6 @@ import platform.posix.uname
 import platform.posix.utsname
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
-import kotlin.experimental.ExperimentalNativeApi
 
 private val instance = InstanceLogovani()
 private val platformaRef = AtomicReference<PlatformaExportu?>(null)
@@ -40,13 +39,15 @@ private val platformaRef = AtomicReference<PlatformaExportu?>(null)
  * Logy: `Application Support/logs` – při KAŽDÉM startu vyloučené ze zálohy (`NSURLIsExcludedFromBackupKey`)
  * a s ochranou `CompleteUntilFirstUserAuthentication` (adresář i existující soubory; nové ji zdědí),
  * aby šlo zapisovat i na pozadí při zamčeném zařízení. Exporty: `NSTemporaryDirectory()/export-logu`.
- * Debug podle [ladiciBuild] (výchozí `Platform.isDebugBinary`, fail-closed): od Verbose + OSLog; release: od Info, jen soubor.
+ * Volá jen start (`provedStart`, docs/27) po vyhodnocení pojistky prostředí:
+ * [ladiciBuild] `true` jen u ověřeného ladicího buildu (od Verbose + OSLog), jinak release (od Info, jen soubor).
+ * [typBinarky] (`debug`/`release`/`?`) jde do hlavičky exportu – skutečný typ binárky, ne úroveň logování.
  * Globální Kermit dostane stejné writery jen jako pojistku – kód má používat [Logovani.logger].
  * Chyby souborů aplikaci neshodí (viz [Logovani.problemy]).
  *
  * @throws IllegalStateException při opakovaném volání s jinými parametry
  */
-fun inicializujLogovani(ladiciBuild: Boolean = jeLadiciSestaveni()): Logovani {
+internal fun inicializujLogovani(ladiciBuild: Boolean, typBinarky: String): Logovani {
     val (adresar, problemy) = pripravAdresarLogu()
     val nastaveni = NastaveniLogu(adresar = adresar, ladiciBuild = ladiciBuild)
     return instance.ziskej(nastaveni) { n ->
@@ -56,7 +57,7 @@ fun inicializujLogovani(ladiciBuild: Boolean = jeLadiciSestaveni()): Logovani {
         problemy.forEach { logovani.logger.w(tag = Tagy.LOG) { it } }
         val platforma = PlatformaExportu(
             adresar = NSTemporaryDirectory().trimEnd('/') + "/export-logu",
-            hlavicka = { hlavicka(n.ladiciBuild) },
+            hlavicka = { hlavicka(typBinarky) },
         )
         logovani.uklidExporty(platforma.adresar)
         platformaRef.store(platforma)
@@ -64,8 +65,7 @@ fun inicializujLogovani(ladiciBuild: Boolean = jeLadiciSestaveni()): Logovani {
     }
 }
 
-/** Typ Kotlin binárky (debug/release framework); fail-closed – při jakékoli nejistotě release. */
-fun jeLadiciSestaveni(): Boolean = runCatching { Platform.isDebugBinary }.getOrDefault(false)
+internal actual fun logovaniProcesu(): Logovani? = instance.aktualni
 
 internal actual fun platformaExportu(): PlatformaExportu =
     checkNotNull(platformaRef.load()) { "Nejdřív zavolej inicializujLogovani()" }
@@ -103,7 +103,7 @@ private fun pripravAdresarLogu(): Pair<String, List<String>> {
     return cesta to problemy
 }
 
-private fun hlavicka(ladici: Boolean): HlavickaExportu {
+private fun hlavicka(typBinarky: String): HlavickaExportu {
     val info = NSBundle.mainBundle.infoDictionary
     val verze = info?.get("CFBundleShortVersionString") as? String ?: "?"
     val sestaveni = info?.get("CFBundleVersion") as? String ?: "?"
@@ -112,7 +112,7 @@ private fun hlavicka(ladici: Boolean): HlavickaExportu {
         verzeAplikace = "$verze ($sestaveni)",
         os = "${zarizeni.systemName} ${zarizeni.systemVersion}",
         model = identifikatorModelu(),
-        typBuildu = if (ladici) "debug" else "release",
+        typBuildu = typBinarky,
         pasmo = NSTimeZone.localTimeZone.name,
     )
 }

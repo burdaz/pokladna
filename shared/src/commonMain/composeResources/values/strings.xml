@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Výchozí sada = čeština. Klíče anglicky snake_case s prefixem common_ / nav_ / home_. -->
+<!-- Výchozí sada = čeština. Klíče anglicky snake_case s prefixem common_ / nav_ / home_ / env_. -->
 <resources>
     <string name="common_app_name">Stánková pokladna</string>
     <string name="nav_diagnostics">Diagnostika</string>
+    <!-- Chybová obrazovka pojistky prostředí (docs/27 kap. 2.5). Záměrně bez typu binárky a ID aplikace. -->
+    <string name="env_block_title">Aplikace je zablokovaná – evidence tržeb stojí</string>
+    <string name="env_block_text">Tato instalace je chybně sestavená: typ sestavení neodpovídá označení aplikace. Aby se tržby nedostaly do nesprávného prostředí EET, aplikace teď nic neodesílá a nové tržby v ní evidovat nelze.</string>
+    <string name="env_block_keep_data">Aplikaci neodinstalovávejte a nemažte její data. Neodeslané tržby jsou v ní uložené a odešlou se po aktualizaci.</string>
+    <string name="env_block_update">Aktualizujte aplikaci z obchodu (Google Play, App Store), nebo kontaktujte podporu a pošlete jí log.</string>
+    <string name="env_block_deadline">Neodeslané tržby se teď neodesílají a zákonná lhůta pro jejich doslání běží. Řešte to hned.</string>
+    <string name="env_block_code">Kód: PROSTŘEDÍ-%1$s</string>
+    <string name="env_block_share_log">Sdílet log</string>
+    <string name="env_block_share_failed">Log se nepodařilo sdílet. Zkuste to znovu.</string>
 </resources>

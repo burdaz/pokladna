@@ -2,21 +2,38 @@ package cz.ok3nko.pokladna.di
 
 import android.content.Context
 import co.touchlab.kermit.Logger
-import cz.ok3nko.pokladna.SestaveniInfo
 import cz.ok3nko.pokladna.core.log.Logovani
+import cz.ok3nko.pokladna.prostredi.DuvodBlokace
+import cz.ok3nko.pokladna.prostredi.ID_LADICI
+import cz.ok3nko.pokladna.prostredi.ID_PRODUKCE
+import cz.ok3nko.pokladna.prostredi.OvereneProstredi
+import cz.ok3nko.pokladna.prostredi.StavStartu
+import cz.ok3nko.pokladna.prostredi.VstupyPojistky
+import cz.ok3nko.pokladna.prostredi.modulyGrafu
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.module
 import org.koin.test.verify.verify
 import kotlin.test.Test
 
+/** Statická kontrola obou grafů (docs/27 kap. 4.1); typy z platformního modulu jako extraTypes. */
+@OptIn(KoinExperimentalAPI::class)
 class KoinVerifyTest {
 
-    /** Statická kontrola grafu; typy z platformního modulu (startPokladnaDi) jako extraTypes. */
-    @OptIn(KoinExperimentalAPI::class)
+    private val platformniTypy = listOf(Context::class, Logovani::class, Logger::class)
+
     @Test
-    fun pokladnaModulyJsouUplne() {
-        module { includes(pokladnaModuly) }.verify(
-            extraTypes = listOf(SestaveniInfo::class, Context::class, Logovani::class, Logger::class),
-        )
+    fun grafPovolenoJeUplny() {
+        for (vstupy in listOf(VstupyPojistky(true, ID_LADICI), VstupyPojistky(false, ID_PRODUKCE))) {
+            module { includes(modulyGrafu(OvereneProstredi.vyhodnot(vstupy))) }.verify(extraTypes = platformniTypy)
+        }
+    }
+
+    @Test
+    fun grafZablokovanoJeUplny() {
+        // DuvodBlokace nejde z grafu: modulyGrafu ho předává ViewModelu přímo ze stavu (verify to nevidí)
+        for (duvod in DuvodBlokace.entries) {
+            module { includes(modulyGrafu(StavStartu.Zablokovano(duvod, "?"))) }
+                .verify(extraTypes = platformniTypy + DuvodBlokace::class)
+        }
     }
 }
