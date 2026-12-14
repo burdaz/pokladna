@@ -1,6 +1,6 @@
 # 27 – Návrh: runtime pojistka prostředí (fail-closed)
 
-**Verze 2, 14. 12. 2026 – NÁVRH** (v1 architekt; v2 po review `oponent`, `bezpecak`, `kontrolor-eet`, 2. a poslední kolo; čeká na schválení autorem). Zadání: rozhodnutí autora 13. 12. 2026 z PR #23, `12` fáze 2 „Oddělení prostředí“.
+**Verze 2, 14. 12. 2026 – SCHVÁLENO autorem 14. 12. 2026** (v1 architekt; v2 po review `oponent`, `bezpecak`, `kontrolor-eet`, 2. a poslední kolo; P1–P5 = varianta A, kap. 6). Zadání: rozhodnutí autora 13. 12. 2026 z PR #23, `12` fáze 2 „Oddělení prostředí“.
 
 **Vazby:** `13` bod 3, `16` kap. 7 (R1, R22, vrstvy ochrany), `22` (`NesouladProstredi`, `NesouladRezimu`), `20` kap. 3.5 (Koin `EetOdesilacFactory`, B-2), `21` kap. 6 (bundle ID, `check-bundle-id.sh`), `11` (logování), `17` kap. 6.
 
@@ -321,6 +321,8 @@ Release se ručně testuje **jen na zařízení bez produkčního onboardingu a 
 - **ID v logu** není osobní údaj a zapisuje se sanitizované (kap. 2.5).
 
 ## 6. Rozhodnutí a otevřené otázky
+
+**Rozhodnutí autora 14. 12. 2026:** P1 A, P2 A, P3 A, P4 A, P5 A (riziko přijato, zdokumentováno, znovu posoudit před pilotem – fáze 6). Tabulka otázek níže zůstává pro dohledatelnost.
 
 Bez otázky [D]:
 
