@@ -20,7 +20,7 @@ internal class BezpecnyTrezor(private val t: ZarizeniTrezor, private val log: Lo
         get() = try {
             t.podporujeStavRady
         } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
-            // cizí kód trezoru: i Error → nedostupné (fail-closed)
+            // cizí kód trezoru: i Error → null + audit (bz 5), ne tiché „bez podpory“
             if (e is CancellationException) throw e
             vyjimka("podporujeStavRady", e)
             null
@@ -56,7 +56,7 @@ internal class BezpecnyTrezor(private val t: ZarizeniTrezor, private val log: Lo
     private inline fun <T> cti(op: String, blok: () -> Trezor<T>): Trezor<T> = try {
         blok()
     } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
-        // cizí kód trezoru: i Error → nedostupné (fail-closed)
+        // cizí kód trezoru: i Error → Nedostupny + audit, blokace podle K5 (docs/24 kap. 0.5)
         if (e is CancellationException) throw e
         vyjimka(op, e)
         Trezor.Nedostupny(KOD_VYJIMKA_TREZORU)
