@@ -113,8 +113,14 @@ internal class StavRadyTrezor(
         if (prostredi != EetEnvironment.PRODUKCE || nacteno) return
         cteni.withLock {
             if (nacteno) return
-            val kod = withContext(Dispatchers.IO) { cti() } ?: return
-            nedostupne(kod)
+            val blokovalo = k5Cteni != null
+            val kod = withContext(Dispatchers.IO) { cti() }
+            if (kod != null) {
+                nedostupne(kod)
+            } else if (blokovalo) {
+                // zotavení: cti() vynulovalo k5Cteni → blokující upozornění musí zmizet hned (ne až po restartu)
+                withContext(zapis.dispatcher) { poZmene() }
+            }
         }
     }
 

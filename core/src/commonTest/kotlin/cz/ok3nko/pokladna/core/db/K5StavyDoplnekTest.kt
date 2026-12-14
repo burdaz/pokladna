@@ -10,7 +10,6 @@ import cz.ok3nko.pokladna.core.platform.Trezor
 import cz.ok3nko.pokladna.core.prodej.DuvodBlokaceProdeje
 import cz.ok3nko.pokladna.core.prodej.DuvodNeverohodnehoCasu
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -125,7 +124,6 @@ class K5StavyDoplnekTest {
      * z K5 v běhu má zmizet (jinak UI dál hlásí „prodej stojí“, i když prodej jde).
      */
     @Test
-    @Ignore // CHYBA: StavRadyTrezor.cti() po úspěchu nuluje k5Cteni bez poZmene() → upozornění zůstane (viz hlášení)
     fun poZotaveniZmiziBlokujiciUpozorneni() = sCore { adresar ->
         val o = Otevirac(adresar)
         val c = o.sZaznamy("op=STAVY;kod=-3", listOf(-3 * 86_400L, -2 * 86_400L, -86_400L - 60))
@@ -141,7 +139,7 @@ class K5StavyDoplnekTest {
         )
     }
 
-    /** Totéž chování dnes (bez `@Ignore`): prodej po zotavení projde, k5Cteni je vynulované. */
+    /** Po zotavení prodej projde a k5Cteni je vynulované. */
     @Test
     fun poZotaveniProdejPokracuje() = sCore { adresar ->
         val o = Otevirac(adresar)
