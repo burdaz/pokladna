@@ -158,6 +158,7 @@ class PokladnaCore internal constructor(
         val rok = if (r.rok == null || rokTed == null) null else minOf(r.rok, rokTed)
         val hodinySeZmenily = r.rok != rokTed
         val nalezy = mutableListOf<NalezZ>()
+        val rokyOdl = mutableListOf<Int>()
         val neuplnost = mutableListOf<Neuplnost>()
         val zdroj = ZdrojDetekceDb(db, brana)
         zdroj.cisloZarizeni()?.takeIf { it in 1..9 }?.let { nalezy += NalezZ(it, null, ZdrojZ.DB_POKLADNA) }
@@ -186,6 +187,7 @@ class PokladnaCore internal constructor(
             when (val c = cteni.precti(n, prostredi, minOf(rozpocetSouboruMs, zbyva))) {
                 is CteniZ.Precteno -> {
                     nalezy += c.nalezy(rok)
+                    if (!c.neverohodne) rokyOdl += c.rady.map { it.first }
                     if (c.neverohodne) {
                         neuplnost += Neuplnost.OdlozenaNecitelna(n.nazev, DuvodNecitelnosti.NEVEROHODNA_DATA)
                     }
@@ -195,7 +197,7 @@ class PokladnaCore internal constructor(
             }
         }
         if (rok == null || hodinySeZmenily) neuplnost += Neuplnost.HodinyNeverohodne
-        rokyOdlozenych = nalezy.filter { it.zdroj == ZdrojZ.ODLOZENA_RADA }.mapNotNull { it.rok }.maxOrNull()
+        rokyOdlozenych = rokOdlozenychProKontrolu(rokyOdl, rokTed)
         val v = VolbaZVysledek.Volba(vyloucena(nalezy, rok), neuplnost)
         log?.i { "Volba Z: vyloučeno ${v.vyloucena.size}, neúplnost ${neuplnost.size}, volná ${v.volnaZ.size}" }
         return v
@@ -577,6 +579,14 @@ class PokladnaCore internal constructor(
         /** [Q1 A]: okno a počet nepotvrzených poškození pro trvalé upozornění. */
         internal const val OPAKOVANI_OKNO_S = 30L * 86_400
         internal const val OPAKOVANI_POCET = 2L
+
+        /**
+         * Rok odložených DB pro kontrolu hodin (docs/25 kap. 4.3, oponent S1): jen z věrohodně přečtených DB
+         * a jen roky ≤ rok(teď) + 1 – vadná nebo cizí odložená DB s rokem 2099 nesmí prodej zablokovat natrvalo
+         * (pravidlo 5 nejde potvrdit). Nevěrohodné hodiny → nic.
+         */
+        internal fun rokOdlozenychProKontrolu(roky: List<Int>, rokTed: Int?): Int? =
+            rokTed?.let { t -> roky.filter { it <= t + 1 }.maxOrNull() }
 
         /** Počet `POSKOZENI_NEPOTVRZENO` s `cas ≥ teď − 30 dní` (i budoucí – hodiny zpět, tester 5). */
         internal fun pocetNepotvrzenychVOkne(db: PokladnaDb, ted: Long): Long =

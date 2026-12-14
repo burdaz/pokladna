@@ -108,6 +108,14 @@ class KontrolaHodinTest {
         ok(ted, vstupy(prostredi = pg, stavy = dveZ))
     }
 
+    /** Oponent S1: rok odložených DB nad rok(teď) + 1 (vadná DB s 2099) nic nepotvrzuje – prodej nestojí natrvalo. */
+    @Test
+    fun rokOdlozenychNadPristimRokemSeIgnoruje() {
+        ok(ted, vstupy(rokOdl = 2099))
+        ok(ted, vstupy(rokOdl = 2029))
+        assertEquals(DuvodNeverohodnehoCasu.ROK_PRED_POTVRZENYM, ne(ted, vstupy(rokOdl = 2028)).duvod)
+    }
+
     /** Osamělý rok v trezoru (jedno Z) → jen varování ODCHYLKA_CASU, prodej pokračuje (docs/24 6.2). */
     @Test
     fun osamelyRokJeOdlehly() {

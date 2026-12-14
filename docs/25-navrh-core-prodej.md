@@ -200,7 +200,7 @@ Chování a schéma podle v3; jde o upřesnění a nutné technické úpravy. Vo
 - `ChybaVstupu` jako sealed typ s objekty `CastkaMimoRozsah`, `CastHotoveNeplatna`, `SoucetPolozek`, `Polozka(index)`, `PrilisPolozek`, `Doplnek`. Zakázané znaky v názvu položky = řídicí znaky a celá kategorie Unicode Cf (`CharCategory.FORMAT`, nadmnožina rozsahů z kap. 5.1).
 - `Doplnek.Zaokrouhleni` s výsledkem 0 hal. syntetickou položku nevytváří. Spropitné u QR se ukládá jako položka rezervace a přejde do tržby.
 - Čtení `posledniTrzba`, `otevrenaRezervace`, `propadlaCisla` vracejí `ProdejVysledek<…>` (odchylka od signatur kap. 2.1, oponent S2): `Ok(null)`/`Ok(∅)` = opravdu nic, chyba čtení (zavřená DB, I/O) = `DbNedostupna`/`Chyba` – „žádná tržba“ při chybě by UI vedlo k dvojímu prodeji, „žádné mezery“ ke ztrátě evidence propadlých čísel.
-- `rokOdl` z auditu volby se čte z celé historie (`auditVolbyOd(0)`). `PokladnaCore.rokyOdlozenych` plní `nactiVolbuZ(r)` z 2c (doplněno v 5a: nejvyšší rok `ODLOZENA_RADA`).
+- `rokOdl` z auditu volby se čte z celé historie (`auditVolbyOd(0)`). `PokladnaCore.rokyOdlozenych` plní `nactiVolbuZ(r)` z 2c (doplněno v 5a). **[ODCHYLKA kap. 4.3, oponent S1]** Rok odložených DB se bere jen z věrohodně přečtených DB (bez `NEVEROHODNA_DATA`) a jen roky ≤ rok(teď) + 1; kontrola hodin (`KontrolaHodin`) ignoruje vyšší `rokOdlozenych` i z auditu. Vadná nebo cizí odložená DB s rokem 2099 tak pravidlem 5 (nepotvrditelným) neblokuje prodej natrvalo. Test `RokOdlozenychTest`.
 
 **Stav řady v trezoru**
 

@@ -57,7 +57,7 @@ internal object KontrolaHodin {
     private fun pravidla(ted: Long, rok: Int, v: VstupyHodin, stavy: List<StavRady>): VerdiktHodin.Neverohodne? {
         fun ne(d: DuvodNeverohodnehoCasu, mez: Long, potvrdit: Boolean) = VerdiktHodin.Neverohodne(d, mez, potvrdit)
         val fs = maxOrNull(v.datPrijOvereny, if (v.prostredi == EetEnvironment.PRODUKCE) v.casFs else null)
-        val r = potvrzenyRok(v, stavy)
+        val r = potvrzenyRok(v, stavy, rok)
         return when {
             rok !in ROK_MIN..ROK_MAX -> ne(DuvodNeverohodnehoCasu.ROK_MIMO_ROZSAH, rok.toLong(), false)
 
@@ -80,9 +80,11 @@ internal object KontrolaHodin {
     /** Potvrzený rok R (kap. 4.3) a zda plyne jen z vlastních čísel (pak ho lze potvrdit). */
     private class PotvrzenyRok(val rok: Int, val jenVlastni: Boolean)
 
-    private fun potvrzenyRok(v: VstupyHodin, stavy: List<StavRady>): PotvrzenyRok? {
+    private fun potvrzenyRok(v: VstupyHodin, stavy: List<StavRady>, rok: Int): PotvrzenyRok? {
+        // rok odložených DB nad rok(teď) + 1 nepotvrzuje nic (oponent S1: vadná odložená DB nesmí blokovat natrvalo)
+        val odlozene = v.rokOdlozenych?.takeIf { it <= rok + 1 }
         val zTrezoru = stavy.groupBy { it.rok }.filterValues { l -> l.map { it.z }.toSet().size >= 2 }.keys.maxOrNull()
-        val ostatni = maxOrNull(v.rokOdlozenych?.toLong(), zTrezoru?.toLong())?.toInt()
+        val ostatni = maxOrNull(odlozene?.toLong(), zTrezoru?.toLong())?.toInt()
         val r = maxOrNull(v.rokyVlastni?.toLong(), ostatni?.toLong())?.toInt() ?: return null
         return PotvrzenyRok(r, jenVlastni = v.rokyVlastni == r && (ostatni == null || ostatni < r))
     }
