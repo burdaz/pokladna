@@ -306,8 +306,8 @@ Limity:
 |---|---|---|---|
 | `Prijato`, UUID shodné, `test` a `-ff` odpovídají prostředí | `PRIJATO` + `varovani` | `POTVRZENA` | `varovaniZkracena` → `udalost` nebo poznámka |
 | `Prijato`, `uuidZpravy` null nebo jiné | `NEPLATNA_ODPOVED` / `UUID_NESOUHLASI` | `CEKA`, backoff tržby | `equals(ignoreCase = true)` |
-| `Prijato`: `test` neodpovídá prostředí, **nebo POK končí `-ff` v produkci, či nekončí `-ff` v PG** (porovnání **bez ohledu na velikost písmen**, maska povoluje `-FF`) | `NEPLATNA_ODPOVED` / `TEST_PRIZNAK` | `CEKA`, blokace `ODPOVED_PROSTREDI` | `-ff` je doplnění kap. 5.2 (kap. 7 vrstva 5 ho zmiňuje) |
-| `OverenoOk` u ostré zprávy | `NEPLATNA_ODPOVED` / `OVERENI_V_OSTREM` | blokace `ODPOVED_PROSTREDI` | beze změny |
+| `Prijato` s UUID shodným nebo chybějícím [F11]: `test` neodpovídá prostředí, **nebo POK končí `-ff` v produkci, či nekončí `-ff` v PG** (porovnání **bez ohledu na velikost písmen**, maska povoluje `-FF`) | `NEPLATNA_ODPOVED` / `TEST_PRIZNAK` | `CEKA`, blokace `ODPOVED_PROSTREDI` | `-ff` je doplnění kap. 5.2 (kap. 7 vrstva 5 ho zmiňuje) |
+| `OverenoOk` u ostré zprávy (UUID shodné nebo chybějící [F11]) | `NEPLATNA_ODPOVED` / `OVERENI_V_OSTREM` | blokace `ODPOVED_PROSTREDI` | beze změny |
 | `NeplatnaOdpoved(POK_NEPLATNY)` | `NEPLATNA_ODPOVED` / `POK_NEPLATNY`, `text` = `surovyPok` | `CEKA`, backoff tržby | beze změny |
 | `NeplatnaOdpoved(DAT_PRIJ_NEPLATNY)` | `NEPLATNA_ODPOVED` / **`DAT_PRIJ_NEPLATNY`** | `CEKA`, backoff tržby | **nová hodnota CHECK** |
 | `NeplatnaOdpoved(STRUKTURA)` (vč. Faultu bez kódu) | `NEPLATNA_ODPOVED` / **`STRUKTURA`** | `CEKA`, backoff tržby | **nová hodnota CHECK** |
@@ -318,13 +318,13 @@ Limity:
 | `Odmitnuto(4)` | `ODMITNUTO`, 4 | **`CEKA`**, `CERTIFIKAT_ODMITNUT` | `kod` není null |
 | `Odmitnuto(6)` | `ODMITNUTO`, 6 | `ODMITNUTA`, `EIC` | beze změny |
 | `Odmitnuto(2, 3, 7, jiný)` | `ODMITNUTO`, kód | `ODMITNUTA` (`SYSTEMOVA` jen 2, 3, 7) | R29 |
-| `DocasnaChyba`/`Odmitnuto`/`OverenoOk` s uvedeným `uuidZpravy` ≠ odeslané | **návrh:** `NEPLATNA_ODPOVED` / `UUID_NESOUHLASI` | `CEKA` | odpověď jiné zprávy nesmí vést na `ODMITNUTA` ani na blokaci |
-| `DocasnaChyba`/`Odmitnuto` s `test=true` v PRODUKCE | **návrh:** `NEPLATNA_ODPOVED` / `TEST_PRIZNAK` | blokace `ODPOVED_PROSTREDI` | O3 |
+| kterýkoli výsledek (i `Prijato`) s uvedeným `uuidZpravy` ≠ odeslané – **i s `test=true`, `-ff` nebo kódem 0** [F11] | `NEPLATNA_ODPOVED` / `UUID_NESOUHLASI` | `CEKA`, backoff tržby, **bez blokace** | odpověď jiné zprávy nesmí vést na `ODMITNUTA` ani na blokaci (`28` kap. 4.2) |
+| `DocasnaChyba`/`Odmitnuto` s `test=true` v PRODUKCE, UUID shodné nebo chybějící [F11] | `NEPLATNA_ODPOVED` / `TEST_PRIZNAK` | blokace `ODPOVED_PROSTREDI` | O3 |
 | `Nedoruceno(duvod)` | `NEDORUCENO` / `duvod` 1 : 1 | `CEKA`, globální backoff | hodnoty už v CHECK jsou |
 
 Poznámky pro `core`:
 
-- **Pořadí kontrol v `Klasifikace.vyhodnot`:** prostředí (`test`, `-ff`, kód 0) → UUID → kód.
+- **Pořadí kontrol v `Klasifikace.vyhodnot` [ZMĚNA F11, autor 14. 12. 2026; `28` kap. 4.2]:** UUID, je-li uvedené a jiné než odeslané → `UUID_NESOUHLASI` bez blokace → prostředí (`test`, `-ff`, kód 0) → kritická blokace `ODPOVED_PROSTREDI` → `Prijato` bez UUID → `UUID_NESOUHLASI` → v PRODUKCI bez ověřeného podpisu `PODPIS_NEOVEREN` (`26` D11) → kód. Chybějící UUID (`Prijato` i Chyba) s nesouladem prostředí je tedy kritické; cizí odpověď s `test=true` nebo kódem 0 frontu neblokuje. Původní pořadí „prostředí → UUID → kód“ je překonané.
 - **`dat_prij` jako referenční čas** (D-d, kap. 5.13) se smí použít až po shodě UUID a prostředí (bezpecak 6).
 - **Texty z FS** (`text`, varování) v CSV exportu neutralizovat proti vzorcům (`06` kap. 10, bezpecak 4).
 
