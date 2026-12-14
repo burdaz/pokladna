@@ -8,7 +8,7 @@ Souvisí s: #
 
 - [ ] Název PR podle Conventional Commits `typ(scope)?: popis` ([CONTRIBUTING.md](../CONTRIBUTING.md), kontroluje `pr-title`)
 - [ ] Větev `feat/`, `fix/`, `docs/`, `chore/` nebo `refactor/`
-- [ ] CI zelené (JVM + Android, iOS)
+- [ ] CI zelené: `ci-ok` (JVM + Android, iOS, lint) a `pr-title`
 - [ ] Lint (job `lint`): detekt 0 nálezů (baseline), ktlint bez nových nálezů na změněných řádcích
 - [ ] Testy k nové logice (`commonTest`)
 - [ ] Lokálně spuštěné testy, které CI neumí (podpis s testovacím `.p12`, playground FS) – které:

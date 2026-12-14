@@ -223,7 +223,11 @@ Nouzový obchvat dělá **jen autor ručně v terminálu mimo Claude Code**:
 - [x] Enforcement: Active, bypass: Repository admin jen **„For pull requests only“** (admin může obejít jen při merge PR, ne přímým pushem; token v `gh` má práva admina) – hotovo 12. 12. 2026, ověřeno přes API
 - [x] Restrict deletions, Block force pushes
 - [x] Require a pull request before merging (0 approvals stačí – jediný vývojář)
-- [x] Require status checks to pass: `jvm-android`, `ios` (objeví se po prvním běhu CI)
+- [x] Require status checks to pass: `jvm-android`, `ios` (objeví se po prvním běhu CI) – **platí jen do přenastavení** podle dalšího bodu
+- [ ] **Hned po merge PR s jobem `zmeny`:** povinné kontroly změnit na **`ci-ok`** a **`pr-title`** (místo `jvm-android` a `ios`; `ci-ok` se v nabídce objeví po prvním běhu). Podrobně kap. 5, „Job `zmeny` a souhrn `ci-ok` (PR jen s dokumentací)“:
+  - do přenastavení jsou povinné `jvm-android`/`ios` a přeskočený job se počítá jako splněný – dokumentační PR projde bez kontroly souhrnu;
+  - u `ci-ok` i `pr-title` zvolit zdroj kontroly **„GitHub Actions“** (jinak kontrolu splní i commit status se stejným jménem od jiné integrace);
+  - otevřené PR založené před merge `ci-ok` nemají („Expected – waiting for status to be reported“) – pomůže rebase nebo merge `main` do větve.
 
 **Settings → Code security**
 - [x] Private vulnerability reporting: **Enable** (odkazuje na něj `SECURITY.md`)
@@ -233,7 +237,7 @@ Nouzový obchvat dělá **jen autor ručně v terminálu mimo Claude Code**:
 
 **Settings → Actions → General**
 - [x] Workflow permissions: **Read repository contents** (výchozí `GITHUB_TOKEN` jen čtení)
-- [x] Fork pull request workflows: **Require approval for all external contributors**
+- [x] Fork pull request workflows: **Require approval for all external contributors** – ponechat: `zmeny.sh` běží z merge commitu PR, zelené `ci-ok` u externího PR má význam jen po review změn v `.github/` a `tools/ci/` (kap. 5)
 
 **Renovate**
 - [x] Nainstalovat GitHub App „Renovate“ jen pro `burdaz/pokladna`. Konfigurace je v `.github/renovate.json5`.
@@ -252,7 +256,7 @@ Nouzový obchvat dělá **jen autor ručně v terminálu mimo Claude Code**:
 ## 5. Hosting a CI
 
 - **Hosting:** GitHub `burdaz/pokladna`, veřejný repozitář (rozhodnutí `13`, bod 15). Push a založení PR dělá řídicí session po odsouhlasení autorem (kap. 4), merge jen autor.
-- **CI:** `.github/workflows/ci.yml`, dva joby (jejich názvy jsou povinné status checks v rulesetu, kap. 3):
+- **CI:** `.github/workflows/ci.yml`; těžké joby `jvm-android`, `ios` a `lint` (`lint` viz níže), před nimi `zmeny` a za nimi souhrn `ci-ok` – jediná povinná kontrola za `ci.yml` po přenastavení rulesetu (kap. 3; do té doby `jvm-android` a `ios`); podrobně „Job `zmeny` a souhrn `ci-ok`“ níže:
   - `jvm-android` na Ubuntu: `:eet:jvmTest`, `:core:jvmTest`, `:core:compileAndroidMain`, `:core:compileAndroidDeviceTest` (instrumentované testy se v CI jen kompilují, běží lokálně na zařízeních), `:androidApp:assembleDebug`;
   - `ios` na macOS (`macos-latest`, toho času obraz `macos-26-arm64`): testy hooku `bash-guard` (viz níže), `:eet:iosSimulatorArm64Test`, `:core:iosSimulatorArm64Test`, framework `Shared` pro simulátor, Xcode build pro simulátor bez podpisu.
 - **Playground z CI nejde:** nepřijímá spojení z cloudových CI. `PlaygroundIT` se v CI přeskočí (chybí `EET_PLAYGROUND=1`), pouští se lokálně (`11`, Příkazy).
@@ -262,10 +266,25 @@ Nouzový obchvat dělá **jen autor ručně v terminálu mimo Claude Code**:
 - **Testy hooku `bash-guard` v `ios`** (`23`, O15 A): hned po checkoutu `tools/claude/hooks/test-bash-guard.sh` systémovým `/usr/bin/python3 -I -S` (Pythonem z výchozího Xcode, stejně jako ostré nasazení na Macu autora); blokující, bez nové akce, bez sítě a secrets. `python3` v PATH runneru je jiný (Homebrew, na obrazu 20261207 verze 3.15) a nepoužívá se. **Verze:** obraz `macos-26-arm64` 20261207.0551 má výchozí Xcode 26.6 (17F113); jeho `/usr/bin/python3` je **3.9.6** (ověřeno prvním během CI 13. 12. 2026, #33; 394 případů, průměr ~160 ms na volání). Krok vždy vypíše verzi, cestu (`xcrun -f python3`) a verzi Xcode; jiná verze než 3.9.x **job shodí** (anotace `bash-guard`, rozhodnutí autora 13. 12. 2026). Krok má `timeout-minutes: 5` a spouští Python i testy bez `DEVELOPER_DIR`/`SDKROOT`/`TOOLCHAINS` (`unset`, jako ostré nasazení, `23` kap. 6). Při selhání kvůli verzi (typicky změna obrazu `macos-latest`) ověřit hook na nové verzi lokálně a rozhodnout o cílové verzi (`23`, O15 B = Ubuntu se `setup-python` 3.9). Změna obrazu `macos-latest` mění i Xcode, a tím Python.
 - **Cache Gradlu jen z `main`:** `setup-gradle` ve všech jobech `cache-read-only: ${{ github.ref != 'refs/heads/main' }}` – zapisuje jen push do `main`, PR (i z forků) cache jen čtou (ochrana proti otrávení cache, bezpecak u #28). Odpovídá výchozímu chování akce, explicitně kvůli čitelnosti a odolnosti proti změně výchozí hodnoty.
 - **Dependency verification:** `gradle/verification-metadata.xml` (sha256, strict i v CI); kdy a jak přegenerovat: `11`, „Ověření závislostí“. Mimo Gradle resolution zůstává zbytkové riziko (Konan LLVM/sysroot, JDK, Android SDK).
-- **Odloženo** (samostatná PR): `persist-credentials: false` u `actions/checkout`; `FAIL_ON_PROJECT_REPOS`; odebrat nepoužívaný foojay plugin; `setup-gradle` v6 s `cache-provider: basic` (výchozí „Enhanced Caching“ je proprietární); PGP pro kritické skupiny závislostí před 1.0.
+- **Odloženo** (samostatná PR): `persist-credentials: false` u `actions/checkout` (zatím jen v jobu `zmeny`); `FAIL_ON_PROJECT_REPOS`; odebrat nepoužívaný foojay plugin; `setup-gradle` v6 s `cache-provider: basic` (výchozí „Enhanced Caching“ je proprietární); PGP pro kritické skupiny závislostí před 1.0.
 
-### Kontroly `lint` a `pr-title` (zatím nepovinné)
+### Job `zmeny` a souhrn `ci-ok` (PR jen s dokumentací)
+
+- **`zmeny`** (první job, Ubuntu, 5 min, checkout s `fetch-depth: 0` a `persist-credentials: false`): `tools/ci/zmeny.sh --samotest` a pak `tools/ci/zmeny.sh "$UDALOST" "$BASE_REF" "$BASE" "$HEAD_SHA"` (událost, cílová větev a SHA PR jen přes `env`, žádná interpolace v `run`). Výstup `jen_dokumentace=true|false` jde do `outputs` jobu a do Job Summary. `jvm-android`, `ios` a `lint` mají `needs: zmeny` a `if: ${{ !cancelled() && needs.zmeny.outputs.jen_dokumentace != 'true' }}` – při `true` se přeskočí, cokoli jiného (i prázdný výstup) je spustí; `!cancelled()` zajistí, že při selhání `zmeny` (i na `main`) běží naplno, místo aby se přeskočily.
+- **Fail-closed** – `true` jen když vše sedí: událost přesně `pull_request` (push do `main` vždy plné CI); cílová větev PR přesně `main` (PR nad jiným PR se po smazání jeho větve přesměruje na `main`, ale CI se znovu nespustí – `edited` není mezi typy událostí – a zelené `ci-ok` by zůstalo); base i head 40 hex znaků; `git diff --name-only -z --no-renames <base>...<head>` uspěje a seznam není prázdný (`--no-renames`: přejmenování `eet/X.kt` → `docs/x.md` by jinak ukázalo jen novou cestu); každá cesta je na allowlistu. Selhání gitu (neznámý SHA, chybí merge-base) = `false`; neočekávaná chyba skriptu = job selže a `ci-ok` také.
+- **Allowlist cest** (vše ostatní = `false`; allowlist, ne denylist – kontroly CI čtou celé adresáře a APFS na macOS nerozlišuje velikost písmen a skládá Unicode, takže `shared/SRC/…`, `IOSAPP/…`, `ſrc/…`, `docs/ZDROJE/…` by denylist obešly):
+  1. `*.md` v kořeni (přípona přesně `.md`), název jen tisknutelné ASCII, **kromě `CLAUDE.md`** (bez ohledu na velikost; řídí agenty, bezpečnostní dopad);
+  2. `.github/*.md` a `.github/ISSUE_TEMPLATE/*.md` (prefix přesně malými), název jen tisknutelné ASCII; tedy ne `.github/workflows/**` (prochází ho `kontrola-prostredi.sh` P6);
+  3. `docs/…` (prefix přesně malými): adresářová část jen tisknutelné ASCII (název souboru smí mít mezery, diakritiku i nový řádek); první komponenta pod `docs/` nesmí začínat `zdroje` bez ohledu na velikost (`docs/zdroje` čte `eet/build.gradle.kts` a `PlaygroundIT` – je v `.gitignore`, ale kdyby se dostal do PR, mění testy); žádný segment `src` bez ohledu na velikost (`kontrola-site.sh` S3 čte `**/src/**`); přípona bez ohledu na velikost jen `md`, `png`, `jpg`, `jpeg`, `svg`, `gif`, `pdf`, `txt` (kontroly CI čtou `*.kt`, `*.sq`, `*.sqm`, `**/*.kts`, `**/gradle.properties`, `**/AndroidManifest.xml` kdekoli v repu);
+  4. cokoli jiného – mimo jiné `.md` v modulech (`eet/`, `core/`, `shared/`, `androidApp/`, `iosApp/`; `kontrola-site.sh` S1/S1b čte celé adresáře), `tools/`, `.claude/**` – je `false`.
+
+  **Pravidlo:** každá nová kontrola CI, která čte `.md` nebo `docs/`, musí upravit `povolena()` v `tools/ci/zmeny.sh` a samotest.
+- **`ci-ok`** (poslední job, `needs: [zmeny, jvm-android, ios, lint]`, `if: always()`, `permissions: {}`, bez checkoutu): OK jen když `zmeny` = `success` a každý těžký job je `success`, nebo `skipped` při `jen_dokumentace == 'true'`; `skipped` jindy, `failure`, `cancelled` i neznámý výsledek = FAIL. Tabulka výsledků v logu i v Job Summary. `always()`, ne `!cancelled()`: přeskočený souhrn by ruleset bral jako splněný.
+- **Ruleset (pokyn pro autora):** přeskočený job se jako povinná kontrola počítá za splněný, proto povinné kontroly mají být **`ci-ok`** a **`pr-title`** (ne `jvm-android`/`ios`). (a) Přenastavit **hned po merge** – do té doby jsou povinné `jvm-android`/`ios` a přeskočení se počítá jako splněné. (b) U `ci-ok` i `pr-title` zvolit zdroj kontroly **„GitHub Actions“** (jinak by kontrolu splnil commit status se stejným jménem od jiné integrace). (c) Otevřené PR založené před merge `ci-ok` nemají („Expected – waiting for status to be reported“); pomůže rebase nebo merge `main`. (d) V Actions ponechat schvalování běhů pro externí přispěvatele (kap. 3): `zmeny.sh` běží z merge commitu PR, takže zelené `ci-ok` u externího PR má význam jen po review změn v `.github/` a `tools/ci/`.
+- Lokálně: `tools/ci/zmeny.sh --samotest`, ručně `tools/ci/zmeny.sh pull_request main <base_sha> <head_sha>` (`11`, Příkazy).
+
+### Kontroly `lint` a `pr-title`
 
 - **`lint`** (job v `ci.yml`, Ubuntu): `ktlintCheck` a `detekt`, blokující – nález i pád nástroje job shodí (`lintStrictDefault = true`); souhrn v Job Summary, reporty v artefaktu `reports-lint`. SARIF se do code scanning nenahrává. Podrobnosti: `11`, „Lint: ktlint a detekt“.
 - **`pr-title`** (`.github/workflows/pr-title.yml`): název PR podle Conventional Commits (název PR = zpráva squash commitu). Jen `pull_request`, `permissions: {}`, bez checkoutu a bez akcí; titulek se nevypisuje.
-- **Povinné kontroly:** zatím jen `jvm-android` a `ios`. `pr-title` a `lint` přidá autor do rulesetu `main` (kap. 3) – lint je od PR „lint-strict“ blokující (`11`), obě kontroly lze přidat.
+- **Povinné kontroly:** do přenastavení rulesetu `jvm-android` a `ios`; po merge PR s jobem `zmeny` je autor změní na `ci-ok` a `pr-title` (kap. 3). `lint` se zvlášť nepřidává – pokrývá ho `ci-ok` (lint je od PR „lint-strict“ blokující, `11`).
