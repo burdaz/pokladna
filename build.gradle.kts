@@ -11,11 +11,10 @@ plugins {
 // ---------------------------------------------------------------------------------------------
 // Lint: ktlint + detekt jako CLI přes JavaExec, ne jako Gradle pluginy (docs/11, „Lint: ktlint a detekt“).
 // Detekt 2.0 je zatím alpha a jeho plugin by přinesl jiný Kotlin na classpath buildscriptu.
-// Fáze A (neblokující): NÁLEZY build neshodí (jen varování s odkazem na report),
-// PÁD nástroje (neplatná konfigurace, interní chyba, nevyřešená závislost) build shodí vždy.
-// Blokující režim: -Plint.strict=true, trvale přepnutím výchozí hodnoty níže.
+// Blokující režim: NÁLEZY i PÁD nástroje (neplatná konfigurace, interní chyba, nevyřešená závislost)
+// build shodí. Jen lokálně a dočasně lze nálezy ztlumit na varování přes -Plint.strict=false.
 // ---------------------------------------------------------------------------------------------
-val lintStrictDefault = false
+val lintStrictDefault = true
 
 val ktlintCli = configurations.register("ktlintCli") {
     isCanBeConsumed = false
@@ -53,7 +52,7 @@ listOf(false, true).forEach { format ->
         description = if (format) {
             "Opraví formát Kotlinu ktlintem (-F). Plošně spouštět JEN v plánovaném jednorázovém PR (docs/11)."
         } else {
-            "Kontrola formátu Kotlinu ktlintem (neblokující: nálezy jen varováním, -Plint.strict=true blokuje)."
+            "Kontrola formátu Kotlinu ktlintem (blokující; -Plint.strict=false nálezy jen varuje)."
         }
         val strict = providers.gradleProperty("lint.strict").map { it.toBoolean() }.getOrElse(lintStrictDefault)
         val reportDir = layout.buildDirectory.dir("reports/ktlint").get().asFile
@@ -84,7 +83,7 @@ listOf(false, true).forEach { format ->
             val crash = lines.filter { "Internal Error (rule" in it || "Not a valid Kotlin file" in it }
             val crashText = crash.joinToString("\n")
             val error = "ktlint skončil chybou (exit $exit, nálezů v reportu: $findings) – viz výstup výše"
-            val warning = "ktlint: $findings nálezů (neblokující, fáze A) – report: $plain"
+            val warning = "ktlint: $findings nálezů (jen varování, -Plint.strict=false) – report: $plain"
             when {
                 exit == 0 && crash.isEmpty() -> {}
                 crash.isNotEmpty() -> throw GradleException("ktlint: nečitelný soubor / chyba pravidla:\n$crashText")
@@ -104,7 +103,7 @@ listOf(false, true).forEach { createBaseline ->
         description = if (createBaseline) {
             "Vytvoří config/detekt/baseline.xml ze současných nálezů detektu (páruje se podle signatury)."
         } else {
-            "Statická analýza detektem (neblokující: nálezy jen varováním, -Plint.strict=true blokuje)."
+            "Statická analýza detektem (blokující; -Plint.strict=false nálezy jen varuje)."
         }
         val strict = providers.gradleProperty("lint.strict").map { it.toBoolean() }.getOrElse(lintStrictDefault)
         val root = rootDir
@@ -145,7 +144,7 @@ listOf(false, true).forEach { createBaseline ->
             val checkstyle = reportDir.resolve("detekt.xml")
             val findings = if (checkstyle.isFile) Regex("<error ").findAll(checkstyle.readText()).count() else 0
             val report = reportDir.resolve("detekt.html")
-            val warning = "detekt: $findings nových nálezů (neblokující, fáze A) – report: $report"
+            val warning = "detekt: $findings nových nálezů (jen varování, -Plint.strict=false) – report: $report"
             when {
                 exit == 0 -> {}
                 exit == 2 && !createBaseline && !strict -> logger.warn(warning)

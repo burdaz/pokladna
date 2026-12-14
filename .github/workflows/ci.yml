@@ -129,9 +129,9 @@ jobs:
           name: reports-ios
           path: "**/build/reports/"
 
-  # Lint (ktlint + detekt) – fáze A, neblokující: nálezy úlohy jen hlásí (souhrn a reporty níže),
-  # pád nástroje (neplatná konfigurace, chyba, nevyřešená závislost) job shodí.
-  # Přechod do blokujícího režimu: docs/11, „Lint: ktlint a detekt“.
+  # Lint (ktlint + detekt) – blokující (lintStrictDefault = true v build.gradle.kts): nález i pád nástroje
+  # (neplatná konfigurace, chyba, nevyřešená závislost) job shodí; souhrn a reporty níže i po pádu.
+  # Podrobnosti: docs/11, „Lint: ktlint a detekt“.
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -154,7 +154,7 @@ jobs:
         if: always()
         run: |
           {
-            echo "## Lint (neblokující)"
+            echo "## Lint"
             if [ -f build/reports/ktlint/ktlint-summary.txt ]; then
               echo "### ktlint – $(grep -cE '^.+:[0-9]+:[0-9]+: ' build/reports/ktlint/ktlint.txt || true) nálezů"
               echo '```'

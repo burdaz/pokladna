@@ -69,6 +69,7 @@ Jediný úplný seznam příkazů projektu. `CLAUDE.md` obsahuje jen nejčastěj
 
 ```bash
 git config core.hooksPath "$PWD/tools/git-hooks"   # v hlavní kopii, ABSOLUTNÍ cesta: worktree pak spouští hooky hlavní kopie (na main), ne svou upravitelnou verzi; 14, kap. 2
+git config blame.ignoreRevsFile .git-blame-ignore-revs   # git blame přeskočí čistě formátovací commity (Lint: ktlint a detekt); GitHub soubor čte sám
 
 # Gradle wrapper – jen pokud v repu chybí (je commitnutý, 9.6.1). Generovat v prázdném adresáři:
 # starší systémový Gradle neumí AGP 9, v kořeni repa by build selhal. Pak commitnout.
@@ -191,28 +192,31 @@ git commit -m "chore(build): přegenerovat verification-metadata" gradle/verific
 ### Lint: ktlint a detekt
 
 ```bash
-./gradlew ktlintCheck              # formát Kotlinu (ktlint 1.8.0, styl intellij_idea z .editorconfig)
-./gradlew detekt                   # statická analýza (detekt 2.0.0-alpha.6, light mode, baseline)
-./gradlew ktlintCheck detekt -Plint.strict=true   # blokující režim (nálezy shodí build)
-./gradlew detektBaseline           # přegenerovat config/detekt/baseline.xml (jen při přechodu / po aktualizaci detektu)
-./gradlew ktlintFormat             # oprava formátu – JEN v plánovaném jednorázovém PR (viz níže), nikdy plošně v jiné větvi
+./gradlew ktlintCheck              # formát Kotlinu (ktlint 1.8.0, styl intellij_idea z .editorconfig); nálezy shodí build
+./gradlew detekt                   # statická analýza (detekt 2.0.0-alpha.6, light mode, baseline); nové nálezy shodí build
+./gradlew ktlintCheck detekt -Plint.strict=false  # jen lokálně: nálezy jako varování (např. rozpracovaná větev)
+./gradlew detektBaseline           # přegenerovat config/detekt/baseline.xml (jen po aktualizaci detektu; pak viz „Baseline a eet“)
+./gradlew ktlintFormat             # oprava formátu ve vlastních změněných souborech; výstup projít (viz „Známé chyby ktlintFormat“)
 ```
 
 - **Reporty:** `build/reports/ktlint/` (`ktlint.txt`, `ktlint-summary.txt` – počty podle pravidel, `ktlint.sarif`), `build/reports/detekt/` (`detekt.html`, `.md`, `.sarif`, `.xml`). V CI job `lint`: souhrn v Job Summary, reporty jako artefakt `reports-lint` (7 dní).
 - **Rozsah:** ktlint `*/src/**/*.kt` a skripty `*.gradle.kts` (bez `build/`, `EetXml.kt` – kanonické šablony exc-c14n – a `vzory/` – golden data FS); detekt `eet/src`, `core/src`, `shared/src`, `androidApp/src`. Konfigurace: `.editorconfig` (sekce `[*.{kt,kts}]`), `config/detekt/detekt.yml` (jen odchylky od výchozí konfigurace).
-- **Fáze A (neblokující):** nálezy build neshodí (jen varování s počtem a odkazem na report), pád nástroje ano (detekt exit 1 nebo 3 = chyba nebo neplatná konfigurace; ktlint exit 1 bez nálezů v reportu, nečitelný soubor nebo interní chyba pravidla; nevyřešená závislost). Přepnutí: `-Plint.strict=true`, trvale `lintStrictDefault = true` v kořenovém `build.gradle.kts`.
+- **Blokující režim** (`lintStrictDefault = true` v kořenovém `build.gradle.kts`, od PR „lint-strict“ po #41): nálezy ktlintu a nové nálezy detektu (mimo baseline) build i job `lint` v CI shodí; pád nástroje také (detekt exit 1 nebo 3 = chyba nebo neplatná konfigurace; ktlint exit 1 bez nálezů v reportu, nečitelný soubor nebo interní chyba pravidla; nevyřešená závislost). `-Plint.strict=false` nálezy jen vypíše jako varování s počtem a odkazem na report – jen lokálně, nikdy v CI ani skriptech. Dřívější fáze A (neblokující) skončila.
+- **Nový nález detektu** se řeší v kódu; jinak `@Suppress("Pravidlo")` co nejúžeji (parametr `catch`, výraz nebo deklarace, ne celá třída či soubor) s komentářem proč. Do baseline se nové nálezy nepřidávají (`detektBaseline` jen po aktualizaci detektu, kdy se mění signatury).
+- **Známé chyby `ktlintFormat` (1.8.0)** – výstup vždy projít: (1) maže první doslovný znak U+FEFF (BOM) v souboru, i uvnitř řetězce → v literálech psát escape `﻿`; (2) koncový komentář větve `when` přesune za vloženou prázdnou řádku, takže visí u následující větve → komentář psát na samostatný řádek nad podmínku větve; (3) u dlouhého řádku zalamuje i výrazy uvnitř `${…}` a podmínky `if (…)`, které by se po doplnění `{}` vešly na jeden řádek → vrátit ručně.
 - **Proč CLI přes `JavaExec`, ne Gradle pluginy:** detekt 2.0 je zatím alpha; jeho plugin (i ktlint pluginy třetích stran) by na classpath buildscriptu přinesl vlastní Kotlin a závislosti vedle KGP a AGP. CLI běží v samostatném JVM s vlastní konfigurací (`ktlintCli`, `detektCli`), classpath buildscriptu se nemění (`./gradlew buildEnvironment`). ktlint-cli publikuje i fat jar (varianta `shadowed`) – konfigurace proto vyžaduje `Bundling.EXTERNAL`.
 - **Verze:** detekt `2.0.0-alpha.6` (tabulka kompatibility Gradle 9.6.1 / Kotlin 2.4.10; `kotlin-compiler` má „strictly“ 2.4.10 – běží v samostatném JVM přes `detektCli`, na Kotlin projektu (2.4.21) nemá vliv) → po vydání stabilní 2.0.0 přejít. ktlint `1.8.0` (2.0.0 má novou group, zatím příliš čerstvá). Aktualizace jen ručně (Renovate skupina „Lint (detekt, ktlint)“, bez automerge, 14 dní); po aktualizaci přegenerovat `gradle/verification-metadata.xml` (Renovate ho pro tyto úlohy nepřegeneruje; viz „Ověření závislostí“ výše) a ověřit `./gradlew detekt` (neznámé klíče konfigurace detekt odmítne).
 - **Baseline:** detekt páruje nálezy podle signatury (pravidlo, soubor, deklarace; u některých pravidel i text výrazu, např. `ComplexCondition`), ne podle řádků – posun kódu baseline nerozbije, úprava výrazu nález znovu vyvolá. ktlint baseline nemá; jeho nálezy odstraní jednorázový `ktlintFormat`.
-- **Baseline a `eet`:** v baseline nesmí být nálezy `TooGenericExceptionCaught`, `SwallowedException` a `ForbiddenComment` z `eet/` (`EetClient`, `EetResponseParser`). Signatura je hrubá (`třída$e: Exception`), takže by potichu potlačila i nový `catch`, který spolkne `CancellationException` nebo chybu podpisu (klasifikace R20). Po každém `detektBaseline` je z baseline odstranit; zůstávají viditelné v reportu a před blokujícím režimem se vyřeší v kódu nebo `@Suppress` s komentářem přímo u místa po review `kontrolor-eet`.
+- **Baseline a `eet`:** v baseline nesmí být nálezy `TooGenericExceptionCaught`, `SwallowedException` a `ForbiddenComment` z `eet/`. Signatura je hrubá (`třída$e: Exception`), takže by potichu potlačila i nový `catch`, který spolkne `CancellationException` nebo chybu podpisu (klasifikace R20). Záměrné `catch (e: Exception)` v `eet` (P12Loader ×3 platformy, `EetPriprava`, `ChranenySigner`, `KtorEetOdesilac`, `EetResponseParser`) mají `@Suppress` přímo na parametru catch – `catch (@Suppress("TooGenericExceptionCaught") e: Exception)` – s komentářem proč (review `kontrolor-eet` a `bezpecak`, PR „lint-strict“); detekt tak potlačí jen ten jeden `catch`. Po každém `detektBaseline` z baseline odstranit případné nové položky těchto pravidel z `eet/` a vyřešit je stejně (nebo v kódu) po review `kontrolor-eet`.
 - **Nečitelný soubor** (chyba syntaxe) hlásí jen ktlint jako pád; detekt v light mode ho tiše přeskočí (zachytí ho i kompilace v ostatních jobech).
 - **`EetXml.kt` a `vzory/` jsou z formátování vyloučené trvale** – platí i pro přeformátování v IDE.
-- **Přechod do blokujícího režimu:**
-  1. až bude otevřená nejvýš jedna kódová větev, samostatný PR s jednorázovým `./gradlew ktlintFormat` (a ručními opravami toho, co formátovač neumí); výstup se před commitem ručně projde (ošklivá zalomení opravit);
-  2. `kontrolor-eet` ověří, že v `eet` jde jen o formátování (bílé znaky, `,`, `;`, `{}`, zalomení) a že se nezměnil žádný řetězcový literál ani identifikátor; projdou `GoldenTest`, `SignatureJvmTest` a `verify_template.py`;
-  3. SHA squash commitu do `.git-blame-ignore-revs`;
-  4. přepnout `lintStrictDefault = true`, aktualizovat baseline detektu (`detektBaseline`);
+- **Přechod do blokujícího režimu** (body 1–4 hotové 14. 12. 2026):
+  1. ✅ samostatný PR s jednorázovým `./gradlew ktlintFormat` a ručními opravami (#41);
+  2. ✅ `kontrolor-eet` ověřil, že v `eet` jde jen o formátování a že se nezměnil žádný řetězcový literál; prošly `GoldenTest`, `SignatureJvmTest` a `verify_template.py` (#41);
+  3. ✅ SHA squash commitu #41 v `.git-blame-ignore-revs` (lokálně `git config blame.ignoreRevsFile`, oddíl „Jednorázově v klonu“);
+  4. ✅ `lintStrictDefault = true`, baseline detektu přegenerovaná (PR „lint-strict“);
   5. autor přidá kontroly `lint` a `pr-title` mezi povinné v rulesetu `main` (`14`, kap. 3 a 5).
+- **Další čistě formátovací commit** (např. po změně `.editorconfig` nebo aktualizaci ktlintu): samostatný PR jako #41, po squash merge přidat jeho SHA do `.git-blame-ignore-revs`.
 - **Zprávy commitů:** hook `tools/git-hooks/commit-msg` kontroluje Conventional Commits (stejný regex jako workflow `pr-title`, pravidla v `CONTRIBUTING.md`). Aktivuje ho stejný `core.hooksPath` jako ostatní hooky (sdílený `.git/config`, absolutní cesta na `tools/git-hooks` hlavní kopie, oddíl „Jednorázově v klonu“ výše), takže platí ve všech worktree v podobě, kterou má hlavní kopie na `main`.
 
 ### Modul `shared` (UI základ)

@@ -31,7 +31,7 @@ Merge je squash, proto **název PR = zpráva commitu v `main`**; kontroluje ho w
 ## Kód
 
 - Kotlin Multiplatform. V `eet/commonMain` a `core` nepoužívat JVM API (`java.*`, `javax.*`).
-- Styl: ktlint + detekt běží v CI (job `lint`), zatím **neblokující** – nálezy se jen hlásí; lokálně `./gradlew ktlintCheck detekt` (reporty v `build/reports/`). Nové nálezy ve změněných souborech prosím nepřidávat. Plošné `ktlintFormat` **nespouštět** – jednorázové přeformátování celého repa je plánovaný samostatný PR. Texty UI jen v Compose resources.
+- Styl: ktlint + detekt běží v CI (job `lint`) a jsou **blokující** – nález shodí build; lokálně `./gradlew ktlintCheck detekt` (reporty v `build/reports/`), formát vlastních změn opraví `./gradlew ktlintFormat` (výstup projít, `docs/11`, „Lint: ktlint a detekt“). Nové nálezy detektu řešit v kódu, do baseline se nepřidávají. Texty UI jen v Compose resources.
 - Testy: nová logika s unit testy v `commonTest`.
 - **Pravidla EET** jsou v [CLAUDE.md](CLAUDE.md), sekce „EET – pravidla“. Změny kanonické serializace (`EetXml`) musí projít golden testy a `tools/eet-verify/verify_template.py`.
 
