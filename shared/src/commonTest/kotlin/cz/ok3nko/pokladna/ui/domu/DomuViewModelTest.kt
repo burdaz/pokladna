@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.ui.domu
 
-import cz.ok3nko.pokladna.SestaveniInfo
+import cz.ok3nko.pokladna.prostredi.SestaveniInfo
+import cz.ok3nko.pokladna.prostredi.overeneProTest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -27,11 +28,11 @@ class DomuViewModelTest {
 
     @Test
     fun diagnostikaDostupnaJenVLadicimSestaveni() {
-        assertTrue(DomuViewModel(SestaveniInfo(jeLadici = true)).uiState.value.diagnostikaDostupna)
+        assertTrue(DomuViewModel(SestaveniInfo(overeneProTest(ladici = true))).uiState.value.diagnostikaDostupna)
     }
 
     @Test
     fun vReleaseDiagnostikaNedostupna() {
-        assertFalse(DomuViewModel(SestaveniInfo(jeLadici = false)).uiState.value.diagnostikaDostupna)
+        assertFalse(DomuViewModel(SestaveniInfo(overeneProTest(ladici = false))).uiState.value.diagnostikaDostupna)
     }
 }

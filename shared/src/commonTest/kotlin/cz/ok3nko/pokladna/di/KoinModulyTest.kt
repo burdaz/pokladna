@@ -1,6 +1,11 @@
 package cz.ok3nko.pokladna.di
 
-import cz.ok3nko.pokladna.SestaveniInfo
+import cz.ok3nko.pokladna.prostredi.ID_LADICI
+import cz.ok3nko.pokladna.prostredi.ID_PRODUKCE
+import cz.ok3nko.pokladna.prostredi.OvereneProstredi
+import cz.ok3nko.pokladna.prostredi.SestaveniInfo
+import cz.ok3nko.pokladna.prostredi.VstupyPojistky
+import cz.ok3nko.pokladna.prostredi.modulyGrafu
 import cz.ok3nko.pokladna.ui.domu.DomuViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -8,7 +13,6 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.koin.dsl.koinApplication
-import org.koin.dsl.module
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -16,6 +20,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 // Vždy izolovaná koinApplication {} – nikdy startKoin/startPokladnaDi (globální stav mezi testy).
+// Graf se skládá stejně jako při startu: vyhodnot → modulyGrafu (SestaveniInfo jen z ověřeného prostředí).
 @OptIn(ExperimentalCoroutinesApi::class)
 class KoinModulyTest {
 
@@ -29,12 +34,15 @@ class KoinModulyTest {
         Dispatchers.resetMain()
     }
 
+    private fun graf(vstupy: VstupyPojistky) = koinApplication {
+        modules(modulyGrafu(OvereneProstredi.vyhodnot(vstupy)))
+    }
+
     @Test
     fun grafVytvoriDomuViewModel() {
-        val app = koinApplication {
-            modules(pokladnaModuly + module { single { SestaveniInfo(jeLadici = false) } })
-        }
+        val app = graf(VstupyPojistky(ladiciBinarka = false, idAplikace = ID_PRODUKCE))
         try {
+            assertFalse(app.koin.get<SestaveniInfo>().jeLadici)
             val vm = app.koin.get<DomuViewModel>()
             assertFalse(vm.uiState.value.diagnostikaDostupna)
         } finally {
@@ -44,10 +52,9 @@ class KoinModulyTest {
 
     @Test
     fun grafVLadicimSestaveniNabizDiagnostiku() {
-        val app = koinApplication {
-            modules(pokladnaModuly + module { single { SestaveniInfo(jeLadici = true) } })
-        }
+        val app = graf(VstupyPojistky(ladiciBinarka = true, idAplikace = ID_LADICI))
         try {
+            assertTrue(app.koin.get<SestaveniInfo>().jeLadici)
             assertTrue(app.koin.get<DomuViewModel>().uiState.value.diagnostikaDostupna)
         } finally {
             app.close()
