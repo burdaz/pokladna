@@ -77,8 +77,10 @@ BEGIN
 END;
 
 -- O10 (vyměnitelný, O11 [F2]; fail-closed): právě jedno z puvodni_trzba_id / duvod_bez_vazby. S vazbou: storno jen
--- k prodeji, puvodni_porad_cis (je-li) = číslo toho prodeje, součet storen nepřesáhne prodej. Bez vazby: důvod
--- z výčtu a puvodni_porad_cis nesmí patřit tržbě v této DB (dvojí vratka, obejití zbytku – pak jen s vazbou).
+-- k prodeji, puvodni_porad_cis (je-li) = číslo toho prodeje, součet storen nepřesáhne prodej – včetně storen
+-- převedených podle N11 na „bez vazby“ se stejným puvodni_porad_cis (jinak dvojí vratka po převodu). Bez vazby:
+-- důvod z výčtu a puvodni_porad_cis nesmí patřit tržbě v této DB ani být vlastním číslem storna (dvojí vratka,
+-- obejití zbytku – pak jen s vazbou).
 -- Pozn. R17/D1: s nápravou (nahrazuje_trzba_id) přestane být porad_cis v trzba jednoznačné – stráž upravit tam.
 CREATE TRIGGER trzba_storno BEFORE INSERT ON trzba WHEN new.typ IS 'STORNO'
 BEGIN
@@ -98,9 +100,12 @@ BEGIN
    WHERE new.puvodni_trzba_id IS NOT NULL
      AND coalesce((SELECT celk_trzba FROM trzba WHERE id = new.puvodni_trzba_id)
        + (SELECT coalesce(sum(celk_trzba), 0) FROM trzba WHERE puvodni_trzba_id = new.puvodni_trzba_id)
+       + (SELECT coalesce(sum(celk_trzba), 0) FROM trzba WHERE puvodni_trzba_id IS NULL AND typ = 'STORNO'
+            AND puvodni_porad_cis = (SELECT porad_cis FROM trzba WHERE id = new.puvodni_trzba_id))
        + new.celk_trzba < 0, 1);
   SELECT RAISE(ABORT, 'storno bez vazby k prodeji v databazi')
-   WHERE new.duvod_bez_vazby IS NOT NULL AND EXISTS (SELECT 1 FROM trzba WHERE porad_cis = new.puvodni_porad_cis);
+   WHERE new.duvod_bez_vazby IS NOT NULL
+     AND (EXISTS (SELECT 1 FROM trzba WHERE porad_cis = new.puvodni_porad_cis) OR new.puvodni_porad_cis = new.porad_cis);
 END;
 
 -- docs/25 kap. 2.5 (bezpecak N2, P8 A): čas a částky první tržby k číslu = čas a rezervace čísla (hotově a

@@ -5,7 +5,6 @@ import cz.ok3nko.pokladna.core.model.StavCisla
 import cz.ok3nko.pokladna.core.model.StavPokusu
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.model.UcelCisla
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -259,12 +258,10 @@ class SchemaV1DoplnekTest {
     }
 
     /**
-     * CHYBA SCHÉMATU (hlášení testera ke schémovému PR, nález 1): po převodu N11 (prodej ještě v DB) se storna
-     * převedená na „bez vazby“ nepočítají do limitu `storno prevysuje puvodni trzbu` – nové storno s vazbou
-     * vrátí celou částku znovu (obejití zbytku, kterému má O10 bránit). Fáze 4 to řeší jen pořadím UPDATE + DELETE
-     * v jedné transakci; schéma samo ne.
+     * Nález testera 1 (opraveno): po převodu N11 (prodej ještě v DB) se storna převedená na „bez vazby“ počítají
+     * do limitu `storno prevysuje puvodni trzbu` podle puvodni_porad_cis – nové storno s vazbou nevrátí celou
+     * částku znovu (obejití zbytku, kterému má O10 bránit).
      */
-    @Ignore // chyba schématu, viz hlášení
     @Test
     fun poPrevoduN11NeniDvojiVratka() = sDb { t ->
         val prodej = t.trzba(celkem = 1000, porad = t.cislo(rok = STARSI))
@@ -277,10 +274,9 @@ class SchemaV1DoplnekTest {
     }
 
     /**
-     * CHYBA SCHÉMATU (nález 2, nízká závažnost): storno bez vazby smí mít v puvodni_porad_cis vlastní číslo
-     * (číslo STORNO z téže DB) – `EXISTS` v trzba_storno běží před vložením řádku, takže vlastní číslo nevidí.
+     * Nález testera 2 (opraveno): storno bez vazby nesmí mít v puvodni_porad_cis vlastní číslo – `EXISTS`
+     * v trzba_storno běží před vložením řádku, proto trigger porovnává i s new.porad_cis.
      */
-    @Ignore // chyba schématu, viz hlášení
     @Test
     fun stornoBezVazbyNaVlastniCislo() = sDb { t ->
         val r = t.stornoRadek(-10)

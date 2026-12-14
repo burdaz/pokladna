@@ -34,7 +34,7 @@ BEGIN SELECT RAISE(ABORT, 'typ udalosti mimo vycet'); END;
 
 -- O12 (docs/16 kap. 13, rozhodnutí autora 14. 12. 2026, varianta B): výsledek ověřovací zprávy (DB JEN_OVERENI
 -- i test spojení v onboardingu) jen v pevném tvaru 'vysledek=<V>;kod=<-?\d{1,3}>;cert=<id>[;uuid=<36 malých hex>]'.
--- V: OK (kód 0, jen diagnostika) nebo skupina StavPokusu (bez PROBIHA a PRIJATO) nebo PROSTREDI (POK, nesoulad test);
+-- V: OK (jen s kod=0, jen diagnostika) nebo skupina StavPokusu (bez PROBIHA a PRIJATO) nebo PROSTREDI (POK, nesoulad test);
 -- cert = id certifikátu v téže DB. Úseky mezi klíči se dlaždicově pokryjí (pozice prvních výskytů), každý úsek
 -- má přesný tvar – nic dalšího (EIČ, Data, text FS) se do detailu nevejde. NULL a cokoli jiného fail-closed.
 CREATE TRIGGER udalost_overeni_spojeni BEFORE INSERT ON udalost
@@ -42,6 +42,7 @@ WHEN new.typ IS 'OVERENI_SPOJENI' AND NOT coalesce((
   SELECT y.d GLOB 'vysledek=*' AND length(y.d) <= 120 AND y.k > 10 AND y.c > y.k AND (y.u = 0 OR y.u > y.c)
      AND y.v IN ('OK', 'DOCASNA_CHYBA', 'NEDORUCENO', 'NEPLATNA_ODPOVED', 'ODMITNUTO', 'PRERUSENO', 'LOKALNI_CHYBA',
                  'PROSTREDI')
+     AND (y.v != 'OK' OR y.kd = '0')
      AND (y.kd GLOB '[0-9]' OR y.kd GLOB '[0-9][0-9]' OR y.kd GLOB '[0-9][0-9][0-9]'
           OR y.kd GLOB '-[0-9]' OR y.kd GLOB '-[0-9][0-9]' OR y.kd GLOB '-[0-9][0-9][0-9]')
      AND EXISTS (SELECT 1 FROM certifikat WHERE CAST(id AS TEXT) = y.ce)

@@ -70,11 +70,18 @@ class UdalostSchemaTest {
             "vysledek=PROBIHA;kod=0;cert=$c",
             "vysledek=ok;kod=0;cert=$c",
             "Vysledek=OK;kod=0;cert=$c",
-            "vysledek=OK;kod=1000;cert=$c", // kód nejvýš 3 číslice
-            "vysledek=OK;kod=+1;cert=$c",
-            "vysledek=OK;kod=;cert=$c",
-            "vysledek=OK;kod=--1;cert=$c",
-            "vysledek=OK;kod=1-;cert=$c",
+            // tvar kódu (u výsledku, který nenulový kód připouští)
+            "vysledek=ODMITNUTO;kod=1000;cert=$c", // kód nejvýš 3 číslice
+            "vysledek=ODMITNUTO;kod=+1;cert=$c",
+            "vysledek=ODMITNUTO;kod=;cert=$c",
+            "vysledek=ODMITNUTO;kod=--1;cert=$c",
+            "vysledek=ODMITNUTO;kod=1-;cert=$c",
+            // OK jen s kódem 0 (kód 0 = jen diagnostika, O12)
+            "vysledek=OK;kod=1;cert=$c",
+            "vysledek=OK;kod=-1;cert=$c",
+            "vysledek=OK;kod=8;cert=$c;uuid=$uuid",
+            "vysledek=OK;kod=00;cert=$c",
+            "vysledek=OK;kod=-0;cert=$c",
             "vysledek=OK;cert=$c;kod=0", // pořadí klíčů
             "vysledek=OK;kod=0;uuid=$uuid;cert=$c",
             "vysledek=OK;kod=0;cert=$c;x=1", // cizí klíč / znaky
