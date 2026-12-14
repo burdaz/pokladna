@@ -177,3 +177,37 @@ Návrh a rozhodnutí: `24` (K1–K6 vše A). Zpevněné čtení nedůvěryhodné
 - **iOS neměřeno** (simulátor ani iPhone); změřit nejpozději s PR 7. Android API 31 neměřeno.
 
 **Ověření na zařízení:** Android API 35 (moto g06 power) `:core:connectedAndroidDeviceTest` **498/498**. Zpevňující pragmy `trusted_schema=0`, `cell_size_check=1`, `mmap_size=0` zpětně přečteny. `CancellationSignal` přeruší dotaz po ~300 ms. **Neověřeno:** Android API 31 (emulátor) a fyzický iPhone (iOS: `immutable=1` nad WAL DB bez `-wal`, `sqlite3_progress_handler`, `realpath` kontejneru; `24` nález 15, kap. 5.3).
+
+## 7. S1, S3, S4 na Androidu – Motorola moto g06 power (14. 12. 2026)
+
+Zařízení: Motorola moto g06 power, Android 15 (API 35). Build: debug `cz.ok3nko.pokladna.debug` z `main` 880ae68 (po PR 5b #54). Diagnostická obrazovka (kap. 3), testovací `.p12` z `CAEET_Playground_2026_v1` nahrané do `Download/pokladna-test/` přes `adb push`.
+
+| | Certifikát | Výsledek |
+|---|---|---|
+| Pojistka prostředí (`27`) | – | debug build s ID `….debug` se spustil bez blokace |
+| **S1** import legacy `.p12` | CZ00000019, CZ683555118, CZ8551015704 | ✅ všechny tři: Import OK, platnost do 14. 5. 2027, **úložiště AndroidKeyStore, hardware: ano** |
+| **S3** golden test podpisu | všechny tři | ✅ **SHODA se vzorem FS** (digest OK, podpis OK), 46–68 ms |
+| **S4** playground, ostrý mód | CZ00000019 | ✅ `Prijato`, POK `…-ff`, `test=true`, HTTP 200, 376 ms |
+| **S4** playground, ověřovací mód | CZ00000019 | ✅ `OverenoOk`, HTTP 200, 141 ms |
+
+Poznámky:
+- Soubory nahrané přes `adb push` systémový výběr souborů neukáže, dokud nejsou zaindexované (`am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/…`).
+- Výsledky diagnostiky se vypisují do sekce **Log** na konci obrazovky, ne u tlačítka. Chybné heslo hlásí `PKCS12 key store mac invalid` (rozlišitelné od problému s legacy šifrou).
+- Telefon byl v režimu Letadlo s Wi-Fi (ČR, bez VPN).
+
+**Automatické testy `core` na stejném zařízení** (`:core:connectedAndroidDeviceTest`, `main` 880ae68 včetně PR 2c, 5a, 5b): **766/766**, 0 selhání.
+
+### 7a. Emulátor Android 12 a iOS simulátor (14. 12. 2026, stejný build)
+
+| Prostředí | S1/S2 import | S3 golden test | S4 ostrý mód | S4 ověřovací mód |
+|---|---|---|---|---|
+| Emulátor `Pokladna_API_31` (Android 12, API 31), CZ00000019 | ✅ Import OK, AndroidKeyStore, **hardware: ne** (emulátor, očekávané) | ✅ SHODA | ✅ `Prijato`, POK `…-ff`, HTTP 200, 660 ms | ✅ `OverenoOk`, HTTP 200 |
+| iOS simulátor iPhone 17 (iOS 27.2), CZ00000019 | ✅ `SecPKCS12Import` OK, úložiště „iOS Security.framework (paměť, spike)“ | ✅ SHODA | ✅ `Prijato`, POK `…-ff`, HTTP 200, 3,5 s (první spojení) | ✅ `OverenoOk`, HTTP 200, 31 ms |
+
+Poznámky:
+- **iOS: „platnost do: ?“**: datum konce platnosti certifikátu se na iOS v diagnostice nenačte (na Androidu ano). Klíč se zatím neukládá do Keychain (spike). Obojí je požadavek pro PR 4 (E7, E9).
+- **S9 nezjištěno:** diagnostika nevypisuje verzi HTTP. Na iPhonu je potřeba protokol zjistit (log nebo doplnit výpis `verze` do diagnostiky).
+- Xcode 27.2 nemá samostatnou aplikaci Simulator, simulátory se zobrazují v aplikaci **DeviceHub** (`Xcode.app/Contents/Applications/DeviceHub.app`). Soubory do simulátoru: složka „File Provider Storage“ ve skupině `LocalStorage` aplikace Soubory (`xcrun simctl get_app_container booted com.apple.DocumentsApp groups`).
+- Simulátor nenahrazuje fyzický iPhone (Security.framework, Keychain, ochrana dat). Brána S2–S4 pro iOS zůstává otevřená.
+
+**Zbývá pro bránu fáze 1:** fyzický iPhone (S2, S3, S4 se S9 a S10) a S5 (BLE tisk) na obou platformách.
