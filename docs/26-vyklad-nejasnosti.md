@@ -10,7 +10,7 @@ Stav 14. 12. 2026, verze 1.
 - riziko, pokud by FS věc vykládala jinak;
 - dopad na kód.
 
-Jediný bod, který rozhodne autor, je D1 (náprava odmítnuté tržby, před ostrým provozem). D9 a D10 ověříme sami.
+Jediný bod, který rozhodne autor, je D1 (náprava odmítnuté tržby, před ostrým provozem). D9 a D10 ověříme sami, D11 dořeší návrh fáze 5.
 
 Nahrazuje seznam „Dotazy na FS“ (`16` kap. 15) a sloupec „Pracovní řešení“ v `00` (Rozpory a nejasnosti). Mapování je v kap. 3.
 
@@ -24,7 +24,7 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
 | **PP** | Popis položek datové zprávy s příklady jejich vyplnění | 1.0, 5. 10. 2026 |
 | **SEM** | Prezentace ze semináře pro vývojáře 23. 6. 2026 (číslo snímku = strana PDF) | aktualizováno 31. 7. 2026 |
 | **CP** | Certifikační politika CA EET (veřejný souhrn) | 1.0 |
-| **ZAD** | Postupy získání a obnovy certifikátu | v2, 22. 6. 2026 |
+| **ZAD** | Postupy získání pokladního certifikátu (`CAEET_postupy_zadost_certifikat_v2.pdf`) | v2 (22. 6. 2026 podle webu) |
 | **API** | OpenAPI „CAEET API – JWT Token“ (`caeetapi_jwt.zip`) | 1.0.0 |
 | **ZoET** | zákon č. 180/2026 Sb., o evidenci tržeb (https://e-sbirka.gov.cz/sb/2026/180) | znění od 8. 10. 2026 |
 
@@ -44,6 +44,7 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
 | D8 | Minimální datum tržby v produkci | rozhodnuto (1. 1. 2027 0:00) | onboarding |
 | D9 | Obnova certifikátu přes API CA EET | **ověříme sami** (testovací server CA EET, fáze 5) | fáze 5 |
 | D10 | HTTP/2 | **ověříme sami** (S9, ALPN před ostrým provozem) | fáze 6 |
+| D11 | Certifikát pro podpis odpovědí, kontrola TLS EV | rozhodnuto (bez pinningu, O = GFŘ); CN rozhodne návrh fáze 5 | fáze 5 |
 
 ---
 
@@ -54,21 +55,24 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
 - **Kontext a zdroj:**
   - Když neprojde kritická kontrola, „datová zpráva o evidované tržbě nebude přijata a POK nebude vydán“ [ROZH 2.2.3]. Seznam kódů je v ROZH 3.5.4.
   - Lhůta 48 h (§ 20 ZoET) se váže na překročení mezní doby odezvy (§ 19 odst. 1: od pokusu o odeslání do přijetí potvrzovacího kódu), ne na odmítnutí.
-  - SEM s. 57 („Storno a opravy“) popisuje opravu **zaevidované** tržby: storno a nová zpráva, nebo rozdílová zpráva, vždy s aktuálním datem a časem a novým UUID.
+  - SEM s. 58 („Storno a opravy“) popisuje opravu **zaevidované** tržby: storno a nová zpráva, nebo rozdílová zpráva, vždy s aktuálním datem a časem a novým UUID.
   - Párování tržeb probíhá podle šestice `eic_popl|id_jednotky|id_pokl|porad_cis|dat_trzby|celk_trzba` [ROZH 4]. Unikátnost pořadového čísla samotného FS nekontroluje.
 - **Nejasnost:** Jak doevidovat tržbu, kterou FS nepřijal? Stejná Data u kódů 3 (schéma) a 6 (EIČ) z principu neprojdou. Postup opravy zaevidované tržby (aktuální datum a čas) se nehodí, protože u odmítnuté tržby se nic neopravuje a jen poprvé správně eviduje. Zákon pro tento případ lhůtu nestanoví.
-- **Platí už teď (R17, beze změny):**
-  - Tržba je `ODMITNUTA`. Uživatel dostane výrazné upozornění, že tržba **není zaevidovaná**.
+- **Platí už teď (R17, R27, R29, `16` kap. 5.2–5.3, beze změny):**
+  - Tržba je `ODMITNUTA` a dávka končí. Uživatel dostane výrazné upozornění, že tržba **není zaevidovaná**.
   - Zpět do fronty ji vrátí jen ručně, se stejnými Daty, i hromadně (R29).
   - Upozornění běží od 24 h, kritické je od 48 h (R7).
-  - Dvě stejná odmítnutí po sobě zablokují odesílání (`SYSTEMOVA`) do aktualizace nebo zásahu.
-  - Prodej běží dál.
+  - Blokace odesílání:
+    - kód 6 zablokuje hned (`EIC`) do změny EIČ nebo zásahu;
+    - 2× po sobě stejný kód 2, 3, 7 nebo Fault `Client` zablokuje (`SYSTEMOVA`) do aktualizace nebo zásahu;
+    - jiný kladný kód blokaci nezakládá.
+  - Prodej běží dál. Nová tržba se i při blokaci jednou pokusí odeslat a blokaci zruší jen přijetí (R27).
 - **Varianty nápravy s opravenými Daty (rozhodne autor):**
 
 | | (a) **stejné `porad_cis`**, opravená Data | (b) **nové `porad_cis`**, lokální vazba na odmítnutou |
 |---|---|---|
 | Princip | odmítnutá zpráva u FS neexistuje, číslo se použije poprvé „správně“ | odmítnutá tržba se uzavře jako neevidovaná, náprava je nová tržba |
-| `dat_trzby` | původní (skutečný okamžik, § 16 odst. 2, § 17 odst. 1 písm. e) | původní (totéž) |
+| `dat_trzby` | původní (skutečný okamžik, § 16 odst. 2, § 17 odst. 1 písm. e) | původní (totéž; aktuální čas podle SEM s. 58 patří jen k opravě zaevidované tržby) |
 | `prvni_zaslani` | `false` (první pokus o zaslání této tržby už proběhl, PP str. 5) | `false` (totéž; jde o tutéž tržbu) |
 | Číslo dokladu a VS v QR | sedí s tím, co zákazník viděl nebo zaplatil | liší se; vazbu drží jen lokální záznam |
 | Logická řada | souvislá | mezera + odkaz (jako propadlé číslo, D6) |
@@ -76,7 +80,7 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
 | Riziko při jiném výkladu FS | FS by mohl chtít nové číslo: v jeho evidenci ale nic s tímto číslem není a párování podle šestice duplicitu nezakládá | FS by mohl považovat novou tržbu za jinou tržbu a původní za neevidovanou; vysvětlení stojí jen na lokálním záznamu |
 
   **Doporučení: (a).** Odmítnutá zpráva se u FS nikde neuložila, takže stejné číslo nic nepřepisuje. Číslo dokladu a VS zůstanou shodné s tím, co dostal zákazník. Řada zůstane souvislá bez dalšího vysvětlování. V obou variantách platí:
-  - doslat bezodkladně po odstranění příčiny (obdobně § 20; po aktualizaci aplikace u kódů 2/3/7, po opravě EIČ u kódu 6);
+  - doslat bezodkladně po pominutí příčiny (obdobně § 20; po aktualizaci aplikace u kódů 2/3/7, po opravě EIČ u kódu 6);
   - dokud trvá, tržba se počítá do upozornění 24/48 h.
 - **Riziko obecně:** Odmítnutá tržba není zaevidovaná a nemá ochranu 48 h, hrozí § 24. Snižuje ho lokální validace (XSD, velikost, kódování) před odesláním, kontrola EIČ při nastavení a testy proti playgroundu. Kódy 2, 3, 7 jsou v praxi chyba naší aplikace.
 - **Dopad na kód:** rozhodnutí před zmrazením schématu v1 nebo nejpozději před ostrým provozem (`12` fáze 6). Pak PR podle varianty (schéma, `core` služba nápravy, UI fáze 4: „Opravit a odeslat“, opravují se jen EIČ, jednotka a pokladna z nastavení, nikdy částka ani čas).
@@ -85,13 +89,14 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
 
 - **Kontext a zdroj:**
   - Kritická kontrola 3 ověřuje vydavatele a platnost pokladního certifikátu včetně CRL a kryptografickou správnost podpisu [ROZH 2.2.3]. Chyba 4 = „Neplatny podpis SOAP zpravy“ [ROZH 3.5.4].
-  - Při opakování se mění hlavička (nové UUID a `dat_odesl`), Data ne [PP str. 33; SEM s. 57]. Podpis kryje celé `Body` [ROZH 5.2], podepisuje se proto až při odeslání.
-- **Nejasnost:** Certifikát může mezi tržbou a odesláním vypršet nebo být zneplatněn. Zdroje neříkají, zda lze Data podepsat novým certifikátem a zda pro takovou tržbu platí § 20.
+  - „Certifikát poplatníka musí být platný k okamžiku zpracování datové zprávy“ [ROZH 5.2]. Podepisuje se právě element `<soap:Body>` s celou e-tržbou včetně hlavičky [ROZH 5.2]. Hlavička se při opakování mění (nové UUID a `dat_odesl`), Data ne [PP str. 33; SEM s. 57]. Podepisuje se proto až při odeslání.
+  - PP str. 6 (EIČ poplatníka) počítá se zprávou zasílanou „opakovaně či se zpožděním“ za tržbu z doby původního EIČ, když už se používá nový pokladní certifikát. Podpis pozdějším certifikátem tedy FS u změny EIČ výslovně připouští.
+- **Nejasnost:** Certifikát může mezi tržbou a odesláním vypršet nebo být zneplatněn. Zdroje obecně neříkají, zda lze Data podepsat novým certifikátem téhož EIČ. Neříkají ani, zda pro takovou tržbu platí § 20, a to ve dvou situacích: (i) první pokus skončil chybou 4; (ii) první pokus se kvůli chybějícímu nebo prošlému certifikátu vůbec neuskutečnil.
 - **Rozhodnutí (R17, R27, beze změny):**
   - Po chybě 4 tržba zůstává `CEKA` a odesílání se zablokuje do změny certifikátu nebo zásahu (`CERTIFIKAT_ODMITNUT`). Po změně se fronta odešle automaticky, stejná Data s podpisem nového certifikátu téhož poplatníka.
   - Bez použitelného certifikátu (chybí, nebo končí do 10 min) tržba vznikne, ale první pokus se neprovede (`CERT_NEPOUZITELNY`). UI výrazně varuje, že tržba není evidovaná včas.
   - Prodej se nezastavuje.
-- **Riziko při jiném výkladu FS:** FS může tržby bez pokusu o odeslání považovat za evidované pozdě (§ 16 odst. 1, § 24). Ochrana 48 h je sporná. Zmírnění:
+- **Riziko při jiném výkladu FS:** V situaci (i) proběhl pokus, takže nastupuje opakování podobně jako při výpadku. V situaci (ii) pokus neproběhl. FS může takové tržby považovat za evidované pozdě (§ 16 odst. 1, § 24; PP str. 33: první pokus nejpozději při uskutečnění) a ochrana 48 h je sporná. Zmírnění:
   - upozornění na blížící se konec platnosti a automatická obnova (fáze 5, D9);
   - rezerva 10 min před koncem platnosti;
   - text varování říká, že tržba není evidovaná včas.
@@ -104,23 +109,25 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
 - **Kontext a zdroj:**
   - Při podezření na kybernetický útok systém „žádnou odpověď … nedává“ [ROZH 2.2.3].
   - U chyby 2 lze reagovat i „navrácením technické chyby, např. tzv. SOAP fault, nebo dokonce ignorováním datové zprávy“ [ROZH 3.5.4, pozn. ****].
-  - Chyba 8 = „Datova zprava nebyla zpracovana kvuli technicke chybe nebo chybe dat“ [ROZH 3.5.4].
+  - Chyba 8 = „Datova zprava nebyla zpracovana kvuli technicke chybe nebo chybe dat“ [ROZH 3.5.4]. SEM s. 51 ji uvádí jako „Kritická kontrola K13 (ADIS vrátil HTTP 400)“, u −1 „Neuložení do DB / bez odpovědi ADIS“.
   - SEM s. 53: „Pro chyby −1 a 8 zopakujte odeslání později …; nezahlcujte systém.“
 - **Nejasnost:** Zdroje neuvádějí:
   - kdy přijde Fault místo chybové zprávy a s jakým `faultcode`;
   - zda `Client` může mít dočasnou příčinu (přetížení, politika vstupní brány);
-  - zda chyba 8 „chyba dat“ projde při opakování;
+  - zda chyba 8 „chyba dat“ projde při opakování (SEM s. 51 naznačuje trvalé odmítnutí dat, SEM s. 53 doporučuje opakovat);
   - jaký HTTP status doprovází jednotlivé odpovědi.
 - **Rozhodnutí (R20, R28, `18`, beze změny):**
   - −1 (a rezervované −2…−999), 8 a Fault `Server`/`Receiver` = dočasné, tržba `CEKA`, opakovat s backoffem:
-    - po −1 a Faultu globální backoff, nejméně 1 min;
-    - po chybě 8 backoff tržby 1 min → 1 h.
-  - Fault `Client`/`Sender` a nerozpoznaný Fault = odmítnuto (D1). Fault bez kódu a jiná neplatná odpověď = `CEKA` a opakovat.
+    - po −1 a Faultu `Server` globální backoff, nejméně 1 min, a konec dávky;
+    - po chybě 8 backoff tržby 1 min → 1 h a pokus o další tržbu; je-li i ta −1/8, globální backoff a konec dávky (K6).
+  - Fault `Client`/`Sender` a nerozpoznaný Fault = odmítnuto (D1).
+  - Fault bez kódu a jiná nekritická neplatná odpověď = `CEKA` a opakovat; 2× po sobě → globální backoff (O4 B). Kritická neplatná odpověď (příznak `test` neodpovídá prostředí, kód 0 u ostré zprávy) = blokace `ODPOVED_PROSTREDI`.
   - O výsledku rozhoduje tělo odpovědi, HTTP status ho jen doplňuje; 3xx = nedoručeno.
   - Žádná odpověď = nedoručeno, opakovat jako při překročení mezní doby odezvy (§ 20).
 - **Riziko při jiném výkladu FS:**
   - **`Client` z dočasné příčiny** by tržby zbytečně označil jako odmítnuté. Zmírnění: 2× po sobě → blokace `SYSTEMOVA` (zastaví lavinu), hromadné ruční zařazení (R29), upozornění 24 h, zobrazení `X-Global-Transaction-Id` pro podporu.
-  - **Chyba 8 trvalá („chyba dat“)** by se opakovala donekonečna. Zmírnění: backoff do 1 h (nezahlcuje), upozornění od 24 h, kritické od 48 h, uživatel řeší ručně.
+  - **Chyba 8 trvalá („chyba dat“, SEM s. 51)** by se opakovala donekonečna a tržba by nikdy nebyla označena jako odmítnutá. Zmírnění: backoff do 1 h (nezahlcuje), upozornění od 24 h, kritické od 48 h, uživatel řeší ručně (detail pokusů s textem chyby a `X-Global-Transaction-Id`). Opakuje-li se 8 u téže tržby i po 48 h, je to spouštěč k přehodnocení (kap. 4).
+  - **Rate limit** SOAP zdroje neuvádějí. Backoff 15 s → 10 min (po −1/8/Fault `Server` nejméně 1 min) je naše volba podle „nezahlcujte systém“ (SEM s. 53, 57).
 - **Dopad na kód:** žádný. Pozorování v provozu (např. Fault `Client` s textem o přetížení) je spouštěčem pro přehodnocení mapování v `Klasifikace` (kap. 4). Ověření neplatného podpisu na playgroundu (`18` O5) zůstává volitelné: ručně, jedna zpráva.
 
 ### D4 – Opakované zaslání: UUID a POK u duplicity
@@ -128,12 +135,12 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
 - **Kontext a zdroj:**
   - SEM s. 53 doporučuje u −1 a 8 opakovat „**se stejným UUID** a prvni_zaslani=false“.
   - Ostatní zdroje požadují nové UUID:
-    - SEM s. 57 („Položky … které se mění: UUID datové zprávy“);
+    - SEM s. 57 („Položky … které se mění: UUID datové zprávy“) a s. 58 („UUID vždy nové“);
     - PP str. 5 („UUID nesmí být použito opakovaně“, nové UUID i při opakovaném zaslání);
     - PP str. 33 (příklad);
     - ROZH 3.3, položka `uuid_zpravy` („I při opakovaném zaslání datové zprávy má být vytvořeno nové UUID zprávy“);
     - § 17 odst. 1 písm. g ZoET („identifikace této datové zprávy“).
-  - Zpráva se stejnými základními položkami jako dříve přijatá je „zaslání údajů o téže evidované tržbě“ [ROZH 4]. Postup je stejný, i když FS přijal a jen potvrzení nedorazilo [PP str. 5–6].
+  - Zpráva se stejnými základními položkami jako dříve přijatá je „zaslání údajů o téže evidované tržbě“ [ROZH 4]. Postup je stejný, i když FS přijal a jen potvrzení nedorazilo [PP str. 5].
 - **Nejasnost:** SEM s. 53 proti všem ostatním zdrojům. Zdroje neuvádějí, zda FS u duplicity vrací původní, nebo nový POK.
 - **Rozhodnutí:**
   - Vždy nové UUID, nový `dat_odesl`, `prvni_zaslani=false`, Data beze změny. Snímek 53 považujeme za nepřesný: proti němu stojí normativní ROZH, PP i zákon.
@@ -159,10 +166,10 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
 
 ### D6 – Mezery a nová řada v pořadovém čísle
 
-- **Kontext a zdroj:** Pořadová čísla tvoří „logickou řadu (spojitou či nespojitou)“. Konstrukci volí poplatník a naplnění logické řady musí umět prokázat [PP str. 9–10].
+- **Kontext a zdroj:** Pořadová čísla tvoří „logickou řadu (spojitou či nespojitou)“. Konstrukci volí poplatník a naplnění logické řady musí umět prokázat. „Z logické řady však musí vyplývat, jaké pořadové číslo evidované tržbě předcházelo a jaké bude následovat“ [PP str. 9–10].
 - **Nejasnost:** V aplikaci vznikají mezery ze dvou důvodů:
   - číslo se přidělí už při zobrazení QR (je to i VS) a při nezaplacení propadne;
-  - po přeinstalaci, obnově nebo klonu začne nová řada s novým číslem zařízení Z (`24`, O13).
+  - po přeinstalaci, obnově nebo klonu zpravidla začne nová řada s novým číslem zařízení Z (`24`, O13). Výjimka: u chybějící značky na Androidu jde zvolit „tentýž telefon“ se stejným Z (`16` kap. 6.6.1, K1 A).
 
   PP uvádí jen příklad mezer z neevidovaných tržeb.
 - **Rozhodnutí (`06` kap. 6, `16` kap. 6, `24`, beze změny):**
@@ -171,8 +178,8 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
     - přechody na nové Z (čas, důvod, audit `udalost`);
     - obojí v exportu.
   - Číslo se nikdy nepoužije podruhé a řada se nikdy neposouvá.
-- **Riziko při jiném výkladu FS:** FS by mohl chtít souvislou řadu nebo jiný doklad mezer. Export s důvodem každé mezery je nejsilnější doklad, který stánek může mít. Změna by znamenala přidělovat číslo až po zaplacení a QR s jiným VS (PR 5).
-- **Dopad na kód:** požadavek na PR 5 a fázi 4: propadlá čísla a přechody Z musí být v CSV exportu.
+- **Riziko při jiném výkladu FS:** FS by mohl chtít souvislou řadu nebo jiný doklad mezer. Přechod na nové Z naráží na větu „co předcházelo a co bude následovat“. Proto musí audit přechodu nést poslední známé číslo staré řady a první číslo nové. Export s důvodem každé mezery je nejsilnější doklad, který stánek může mít. Změna by znamenala přidělovat číslo až po zaplacení a QR s jiným VS (PR 5).
+- **Dopad na kód:** požadavek na PR 5 a fázi 4: propadlá čísla a přechody Z (s posledním číslem staré a prvním číslem nové řady) musí být v auditu i v CSV exportu.
 
 ### D7 – `prvni_zaslani` po pokusu, který neopustil zařízení
 
@@ -220,6 +227,20 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
 - **Ověření:** před ostrým provozem zopakovat ALPN a `Alt-Svc` produkce (`09` S9, `12` fáze 6). Kdyby server h2 nabídl, rozhodne se znovu (iOS jiná cesta, nebo přijetí h2).
 - **Dopad na kód:** žádný.
 
+### D11 – Certifikát pro podpis odpovědí a kontrola TLS EV
+
+- **Kontext a zdroj:**
+  - Potvrzovací zprávy podepisuje společné technické zařízení správce daně [ROZH 5.3].
+  - SEM s. 44 (podpisový certifikát): „O = Generální finanční ředitelství“, „Může se kdykoli změnit při zachování atributů“, „Ověřujte O při zpracování odpovědi“. U SSL certifikátu: „Kontrolujte atributy (CA, typ EV, doména)“.
+  - SEM s. 53: „Kontrolujte atribut O … a platnost podpisového certifikátu při zpracování odpovědi“.
+- **Nejasnost:** Které atributy podpisového certifikátu jsou stálé? Jistotu dává jen O. Zdroje nespecifikují CN ani vydávající CA. Kontrolu EV u TLS Android ani iOS spolehlivě neumožní (`19` O1).
+- **Rozhodnutí:**
+  - Ověření podpisu odpovědi (brána ostrého provozu, `12` fáze 5) nepinuje konkrétní certifikát. Ověřuje kotvu (kořen vydavatele), O = GFŘ, platnost k `dat_prij` a pokrytí `uuid_zpravy`, `pok`, `test` podpisem.
+  - Zda kontrolovat i CN podle prostředí (dnes v požadavcích fáze 5), rozhodne návrh fáze 5. CN zdroje jako stálý atribut nezaručují, zato s ním jde spolehlivě rozlišit prostředí.
+  - TLS: bez EV kontroly a bez pinningu, standardní ověření řetězce a jména serveru (`19` O1 A, rozhodnuto 12. 12. 2026).
+- **Riziko při jiném výkladu FS:** Změna vydávající CA nebo CN by u všech instalací vedla na neověřitelné potvrzení. Návrh fáze 5 proto musí neověřený podpis vést na „neplatnou odpověď“ (tržba `CEKA`, opakovat, nikdy ztráta ani odmítnutí) s výrazným upozorněním a opravou aktualizací. Bez kontroly EV hrozí jen podvržený TLS server s jiným důvěryhodným certifikátem. Integritu potvrzení pak ale chrání ověření podpisu.
+- **Dopad na kód:** požadavek na návrh fáze 5 (ověření podpisu odpovědi): reakce na neověřený podpis podle výše, rozhodnutí o CN.
+
 ---
 
 ## 3. Mapování na dřívější seznamy a vyřazené body
@@ -236,8 +257,17 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
 | D8 | 9 | 2 | `03` kap. 6 bod 6 |
 | D9 | 9 | 4, 5 | `02` kap. 6.1 bod 1, 6.2 body 8–11 |
 | D10 | 6 | – | `19` O3 |
+| D11 | – | – | `02` kap. 6.2 bod 18, `19` O1, `12` fáze 5 |
+
+Další otevřené body z `03` kap. 6, `04` kap. 7 a `02` kap. 6: `03` bod 3 → D7; `03` bod 17 (intervaly opakování) a `02` 6.2 bod 12 (rate limit) → D3; `04` kap. 7 bod 6 → D8; `02` 6.2 bod 18 (EV) → D11.
 
 **Vyřazeno:**
+
+- `03` kap. 6 bod 7 (POK v ověřovacím módu): ROZH 2.2.2 tab. 1 je jednoznačná (chyba 0, bez POK), snímek je nepřesný.
+- `03` kap. 6 bod 10 a `04` kap. 7 bod 10 („pilotní“ provoz 1/2027): zákon úlevu nezná, aplikace se chová stejně.
+- `04` kap. 7.1 (co je pokladní zařízení): řeší PP str. 8–9 (`id_pokl` pro každé zařízení, `06` kap. 6).
+- `02` kap. 6.2 bod 13 (rozhraní v5 a souběh verzí) a bod 15 (nová sada testovacích `.p12` po 14. 5. 2027): nejde o výklad. Hlídá se jako změna podkladů FS (kap. 4).
+- `02` kap. 6.2 bod 17 (význam poslední číslice `id_jednotky`): z čísla nic neodvozujeme, validuje se jen formát.
 
 - `16` kap. 15 bod 8 (OID politiky produkčního certifikátu): CP uvádí `1.2.203.19122063.10.1.102.x.y`, „kde x.y je verze.subverze politiky“. Hodnota se tedy může měnit s verzí politiky. Prostředí určujeme podle vydavatele, OID je jen doplňkové (N-4). Ověří se v S-testech (O8).
 - `00` Rozpory bod 6 (legacy `.p12` na Androidu) a bod 7 (BKP podle třetích stran): nejde o výklad FS.
@@ -249,8 +279,8 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
 Rozhodnutí platí, dokud nenastane jeden ze spouštěčů:
 
 1. **Problém v provozu:** odpověď serveru, se kterou rozhodnutí nepočítá (např. Fault `Client` s textem o přetížení, opakovaná chyba 8 u stejných Dat, chyba 4 po změně certifikátu). Dále výtka nebo dotaz FS při kontrole, nebo hlášení uživatele.
-2. **Změna podkladů FS:** nová verze ROZH, PP nebo dokumentů CA EET, nová odpověď v FAQ (https://app.fs.gov.cz/dotazy-verejnosti/dotaz/kategorie/EET) nebo zpráva v newsletteru pro vývojáře (přihlášení na https://eet.gov.cz/cs/pro-vyvojare). Při každé změně projít body D1–D10.
-3. **D1** rozhodne autor nejpozději před ostrým provozem (`12` fáze 6). **D9** a **D10** se uzavřou ověřením ve fázi 5 a 6.
+2. **Změna podkladů FS:** nová verze ROZH, PP nebo dokumentů CA EET, nová odpověď v FAQ (https://app.fs.gov.cz/dotazy-verejnosti/dotaz/kategorie/EET) nebo zpráva v newsletteru pro vývojáře (přihlášení na https://eet.gov.cz/cs/pro-vyvojare). Při každé změně projít body D1–D11.
+3. **D1** rozhodne autor nejpozději před ostrým provozem (`12` fáze 6). **D9** a **D10** se uzavřou ověřením ve fázi 5 a 6. **D11** se uzavře návrhem ověření podpisu odpovědi (fáze 5).
 
 Pokud by bylo nutné se FS zeptat: pro vývojáře pokladních zařízení uvádí FS e-mail `epodpora@fs.gov.cz` (https://eet.gov.cz/cs/kontakty, ověřeno 14. 12. 2026). Odpověď e-mailem je informativní výklad, ne závazné posouzení.
 
