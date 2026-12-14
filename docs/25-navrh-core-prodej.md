@@ -2,9 +2,9 @@
 
 **Stav: v3 – SCHVÁLENO autorem 14. 12. 2026 (P1–P8 = A, kap. 0.7). Implementace: PR 5a (odchylky kap. 0.8), pak 5b.**
 
-- v1 = architekt, commit `d6077b4`.
-- v2 = 1. kolo review (`oponent`, `bezpecak`, `kontrolor-eet`), commit `786301d`.
-- v2.1 = 2. kolo review; všichni tři: lze předložit autorovi, commit `1b8e19c`.
+- v1 = architekt.
+- v2 = 1. kolo review (`oponent`, `bezpecak`, `kontrolor-eet`).
+- v2.1 = 2. kolo review; všichni tři: lze předložit autorovi.
 - v3 = rozhodnutí autora P1–P8 (vše A), návrh schválen.
 
 Změny v kap. 0.5–0.7, vypořádání v kap. 16. Větev `feat/core-prodej`. Rozhodnutí autora v kap. 0.7 a 14.
