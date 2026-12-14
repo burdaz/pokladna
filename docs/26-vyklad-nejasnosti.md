@@ -56,7 +56,7 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
   - Když neprojde kritická kontrola, „datová zpráva o evidované tržbě nebude přijata a POK nebude vydán“ [ROZH 2.2.3]. Seznam kódů je v ROZH 3.5.4.
   - Lhůta 48 h (§ 20 ZoET) se váže na překročení mezní doby odezvy (§ 19 odst. 1: od pokusu o odeslání do přijetí potvrzovacího kódu), ne na odmítnutí.
   - SEM s. 58 („Storno a opravy“) popisuje opravu **zaevidované** tržby: storno a nová zpráva, nebo rozdílová zpráva, vždy s aktuálním datem a časem a novým UUID.
-  - Párování tržeb probíhá podle šestice `eic_popl|id_jednotky|id_pokl|porad_cis|dat_trzby|celk_trzba` [ROZH 4]. Unikátnost pořadového čísla samotného FS nekontroluje.
+  - Párování tržeb probíhá podle šestice `eic_popl|id_jednotky|id_pokl|porad_cis|dat_trzby|celk_trzba` [ROZH 4]. [náš výklad] Unikátnost samotného pořadového čísla FS nekontroluje (`16` kap. 13 O13).
 - **Nejasnost:** Jak doevidovat tržbu, kterou FS nepřijal? Stejná Data u kódů 3 (schéma) a 6 (EIČ) z principu neprojdou. Postup opravy zaevidované tržby (aktuální datum a čas) se nehodí, protože u odmítnuté tržby se nic neopravuje a jen poprvé správně eviduje. Zákon pro tento případ lhůtu nestanoví.
 - **Platí už teď (R17, R27, R29, `16` kap. 5.2–5.3, beze změny):**
   - Tržba je `ODMITNUTA` a dávka končí. Uživatel dostane výrazné upozornění, že tržba **není zaevidovaná**.
@@ -72,18 +72,28 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
 | | (a) **stejné `porad_cis`**, opravená Data | (b) **nové `porad_cis`**, lokální vazba na odmítnutou |
 |---|---|---|
 | Princip | odmítnutá zpráva u FS neexistuje, číslo se použije poprvé „správně“ | odmítnutá tržba se uzavře jako neevidovaná, náprava je nová tržba |
-| `dat_trzby` | původní (skutečný okamžik, § 16 odst. 2, § 17 odst. 1 písm. e) | původní (totéž; aktuální čas podle SEM s. 58 patří jen k opravě zaevidované tržby) |
-| `prvni_zaslani` | `false` (první pokus o zaslání této tržby už proběhl, PP str. 5) | `false` (totéž; jde o tutéž tržbu) |
+| `dat_trzby` | původní (skutečný okamžik, § 16 odst. 2, § 17 odst. 1 písm. e) | původní. SEM s. 58 by u opravy vedl na aktuální čas; nehodí se, protože u nezaevidované tržby se nic neopravuje |
+| `prvni_zaslani` | `false`: jde o další pokus o zaslání téže tržby (PP str. 5) | sporné: `true` = pro FS nový klíč (ROZH 4), `false` = táž ekonomická tržba |
 | Číslo dokladu a VS v QR | sedí s tím, co zákazník viděl nebo zaplatil | liší se; vazbu drží jen lokální záznam |
 | Logická řada | souvislá | mezera + odkaz (jako propadlé číslo, D6) |
-| Schéma | `DROP INDEX trzba_porad_cis` + částečný index nad nenahrazenými tržbami (`16` kap. 4.6) | `ADD COLUMN nahrazuje_trzba_id` + úprava triggeru `trzba_storno` |
-| Riziko při jiném výkladu FS | FS by mohl chtít nové číslo: v jeho evidenci ale nic s tímto číslem není a párování podle šestice duplicitu nezakládá | FS by mohl považovat novou tržbu za jinou tržbu a původní za neevidovanou; vysvětlení stojí jen na lokálním záznamu |
+| Riziko při jiném výkladu FS | FS by mohl chtít nové číslo. Odmítnutá zpráva ale v jeho evidenci není a párování podle šestice duplicitu nezakládá. Platí jen pro skutečné odmítnutí: nepodepsaná záporná odpověď je podvrhnutelná (B-3, `19` kap. 6), proto UX nabízí nejdřív „Zkusit znovu (stejná Data)“ | FS by mohl považovat novou tržbu za jinou tržbu a původní za neevidovanou; vysvětlení stojí jen na lokálním záznamu |
 
-  **Doporučení: (a).** Odmítnutá zpráva se u FS nikde neuložila, takže stejné číslo nic nepřepisuje. Číslo dokladu a VS zůstanou shodné s tím, co dostal zákazník. Řada zůstane souvislá bez dalšího vysvětlování. V obou variantách platí:
+  **Schéma (obě varianty, ověřeno proti `Trzba.sq` a `Pokus.sq`):**
+  - Data jsou neměnná (trigger `trzba_data_nemenna`), náprava je proto vždy **nový řádek** `trzba` s vazbou na nahrazený: `ADD COLUMN nahrazuje_trzba_id`. Nový stav `NAHRAZENA` by měnil CHECK `stav_eet`, a to po zmrazení v1 jde jen přestavbou tabulky (O11).
+  - Stráž, že nahrazenou tržbu už nejde ručně vrátit do fronty (R17, R29). Jinak by čekaly dva řádky téže tržby.
+  - `trzba_storno`: zakázat storno nahrazené tržby, storno vést na nápravný řádek. `trzba_vznik`: nový řádek se stejným číslem (a) jen jako náprava.
+  - Jen (a): `DROP INDEX trzba_porad_cis` a částečný unikátní index nad nenahrazenými tržbami (`16` kap. 4.6).
+  - Jen (a), nebo (b) s `false`: `pokus_vznik` dnes počítá `prvni_zaslani` jen z pokusů téže `trzba_id`. Musí zohlednit pokusy nahrazené tržby, a to i u pokusu při blokaci (`16` kap. 5.4).
+  - Výjimka z pravidla „Data se serializují jednou a při opakování se nemění“ (CLAUDE.md): nová serializace vzniká jen u nápravného řádku, s auditem a vazbou na nahrazenou tržbu. Původní řádek zůstává beze změny.
+
+  **Doporučení: (a).** Odmítnutá zpráva se u FS nikde neuložila, takže stejné číslo nic nepřepisuje. Číslo dokladu a VS zůstanou shodné s tím, co dostal zákazník. Řada zůstane souvislá bez dalšího vysvětlování. Jen v (a) jsou `prvni_zaslani=false` i původní `dat_trzby` konzistentní s PP str. 5 („každý další pokus o zaslání téže tržby“). Schémově jsou obě varianty podobně náročné. V obou variantách platí:
   - doslat bezodkladně po pominutí příčiny (obdobně § 20; po aktualizaci aplikace u kódů 2/3/7, po opravě EIČ u kódu 6);
   - dokud trvá, tržba se počítá do upozornění 24/48 h.
 - **Riziko obecně:** Odmítnutá tržba není zaevidovaná a nemá ochranu 48 h, hrozí § 24. Snižuje ho lokální validace (XSD, velikost, kódování) před odesláním, kontrola EIČ při nastavení a testy proti playgroundu. Kódy 2, 3, 7 jsou v praxi chyba naší aplikace.
-- **Dopad na kód:** rozhodnutí před zmrazením schématu v1 nebo nejpozději před ostrým provozem (`12` fáze 6). Pak PR podle varianty (schéma, `core` služba nápravy, UI fáze 4: „Opravit a odeslat“, opravují se jen EIČ, jednotka a pokladna z nastavení, nikdy částka ani čas).
+- **Dopad na kód:** rozhodnutí **před zmrazením schématu v1** (R12, kvůli O11), nejpozději před ostrým provozem (`12` fáze 6). Pak PR podle varianty:
+  - schéma: `nahrazuje_trzba_id`, index, `pokus_vznik`, `trzba_storno`, `trzba_vznik`, stráž znovuzařazení;
+  - `core`: služba nápravy;
+  - UI fáze 4: „Opravit a odeslat“. Opravují se jen EIČ, jednotka a pokladna z nastavení, případně serializace novou verzí aplikace, nikdy částka ani čas.
 
 ### D2 – Chyba 4 a nepoužitelný certifikát
 
@@ -93,7 +103,7 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
   - PP str. 6 (EIČ poplatníka) počítá se zprávou zasílanou „opakovaně či se zpožděním“ za tržbu z doby původního EIČ, když už se používá nový pokladní certifikát. Podpis pozdějším certifikátem tedy FS u změny EIČ výslovně připouští.
 - **Nejasnost:** Certifikát může mezi tržbou a odesláním vypršet nebo být zneplatněn. Zdroje obecně neříkají, zda lze Data podepsat novým certifikátem téhož EIČ. Neříkají ani, zda pro takovou tržbu platí § 20, a to ve dvou situacích: (i) první pokus skončil chybou 4; (ii) první pokus se kvůli chybějícímu nebo prošlému certifikátu vůbec neuskutečnil.
 - **Rozhodnutí (R17, R27, beze změny):**
-  - Po chybě 4 tržba zůstává `CEKA` a odesílání se zablokuje do změny certifikátu nebo zásahu (`CERTIFIKAT_ODMITNUT`). Po změně se fronta odešle automaticky, stejná Data s podpisem nového certifikátu téhož poplatníka.
+  - Po chybě 4 tržba zůstává `CEKA` a odesílání se zablokuje do změny certifikátu nebo zásahu (`CERTIFIKAT_ODMITNUT`). Po změně se fronta odešle při nejbližším spouštěči, stejná Data s podpisem nového certifikátu téhož poplatníka. Požadavek na PR 6: aktivace certifikátu je sama spouštěčem dávky (`16` kap. 5.8 ho zatím nevyjmenovává).
   - Bez použitelného certifikátu (chybí, nebo končí do 10 min) tržba vznikne, ale první pokus se neprovede (`CERT_NEPOUZITELNY`). UI výrazně varuje, že tržba není evidovaná včas.
   - Prodej se nezastavuje.
 - **Riziko při jiném výkladu FS:** V situaci (i) proběhl pokus, takže nastupuje opakování podobně jako při výpadku. V situaci (ii) pokus neproběhl. FS může takové tržby považovat za evidované pozdě (§ 16 odst. 1, § 24; PP str. 33: první pokus nejpozději při uskutečnění) a ochrana 48 h je sporná. Zmírnění:
@@ -126,9 +136,9 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
   - Žádná odpověď = nedoručeno, opakovat jako při překročení mezní doby odezvy (§ 20).
 - **Riziko při jiném výkladu FS:**
   - **`Client` z dočasné příčiny** by tržby zbytečně označil jako odmítnuté. Zmírnění: 2× po sobě → blokace `SYSTEMOVA` (zastaví lavinu), hromadné ruční zařazení (R29), upozornění 24 h, zobrazení `X-Global-Transaction-Id` pro podporu.
-  - **Chyba 8 trvalá („chyba dat“, SEM s. 51)** by se opakovala donekonečna a tržba by nikdy nebyla označena jako odmítnutá. Zmírnění: backoff do 1 h (nezahlcuje), upozornění od 24 h, kritické od 48 h, uživatel řeší ručně (detail pokusů s textem chyby a `X-Global-Transaction-Id`). Opakuje-li se 8 u téže tržby i po 48 h, je to spouštěč k přehodnocení (kap. 4).
+  - **Chyba 8 trvalá („chyba dat“, SEM s. 51)** by se opakovala donekonečna a tržba by nikdy nebyla označena jako odmítnutá. Zmírnění: backoff do 1 h (nezahlcuje), upozornění od 24 h, kritické od 48 h, detail pokusů s textem chyby a `X-Global-Transaction-Id`. Ruční náprava ale dnes chybí: tržba po 8 je `CEKA` a „znovu“ pošle stejná Data. **Požadavek na PR 6 / fázi 4:** opakovaná chyba 8 u téže tržby (např. ≥ 5 pokusů a > 24 h) → zvláštní upozornění „FS tržbu opakovaně nezpracoval“ a nabídka postupu podle D1. Je to zároveň spouštěč k přehodnocení (kap. 4).
   - **Rate limit** SOAP zdroje neuvádějí. Backoff 15 s → 10 min (po −1/8/Fault `Server` nejméně 1 min) je naše volba podle „nezahlcujte systém“ (SEM s. 53, 57).
-- **Dopad na kód:** žádný. Pozorování v provozu (např. Fault `Client` s textem o přetížení) je spouštěčem pro přehodnocení mapování v `Klasifikace` (kap. 4). Ověření neplatného podpisu na playgroundu (`18` O5) zůstává volitelné: ručně, jedna zpráva.
+- **Dopad na kód:** klasifikace beze změny. Nový je jen požadavek na detekci opakované chyby 8 (výše). Pozorování v provozu (např. Fault `Client` s textem o přetížení) je spouštěčem pro přehodnocení mapování v `Klasifikace` (kap. 4). Ověření neplatného podpisu na playgroundu (`18` O5) zůstává volitelné: ručně, jedna zpráva.
 
 ### D4 – Opakované zaslání: UUID a POK u duplicity
 
@@ -159,8 +169,8 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
   - Tržba vzniká ručním „Zaplaceno“ prodejcem, bezprostředně poté, co vidí odeslanou platbu. `dat_trzby` = tento okamžik a ve stejném okamžiku proběhne první pokus o odeslání.
   - Nezaplacený QR kód se neeviduje (číslo propadne, D6).
 - **Riziko při jiném výkladu FS:** Skutečný okamžik příkazu předchází „Zaplaceno“ o sekundy až desítky sekund. Evidence je tedy formálně o tento čas pozdější a `dat_trzby` o něj posunuté.
-  - Rozdíl je pod rozlišovací schopností každé kontroly, propustná kontrola času má toleranci 2 h [ROZH 2.2.4].
-  - Alternativa „evidovat při zobrazení QR a při nezaplacení stornovat“ je podle PP str. 10 přípustná (konkrétní objednávka existuje). Nese ale storna a rozdíl mezi evidovanou a skutečně přijatou tržbou, proto ji nevolíme.
+  - Technická kontrola času na straně FS se posunem o sekundy nespustí. Varování 4 hlídá `dat_trzby` novější než přijetí o víc než 2 h [ROZH 2.2.4 bod 4]. Kontrola na místě by rozdíl vidět mohla, šlo by ale o sekundy, ne o neevidovanou tržbu.
+  - [náš výklad] Alternativa „evidovat při zobrazení QR a při nezaplacení stornovat“ je podle PP str. 10 zřejmě přípustná (konkrétní objednávka existuje). PP ale zároveň odmítá evidenci „do zásoby“ s pozdějším stornem. Alternativa nese storna a rozdíl mezi evidovanou a skutečně přijatou tržbou, proto ji nevolíme.
   - Pokud by FS výslovně požadoval čas příkazu, doplní se ruční úprava času, nebo napojení na banku (Air Bank, později).
 - **Dopad na kód:** žádný nad plán PR 5 (tok prodeje QR).
 
@@ -177,7 +187,7 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
     - propadlá čísla (číslo, čas, částka, důvod);
     - přechody na nové Z (čas, důvod, audit `udalost`);
     - obojí v exportu.
-  - Číslo se nikdy nepoužije podruhé a řada se nikdy neposouvá.
+  - Číslo se nikdy nepoužije podruhé a řada se nikdy neposouvá. Jedinou výjimkou je náprava odmítnuté tržby podle D1 (a), pokud ji autor zvolí.
 - **Riziko při jiném výkladu FS:** FS by mohl chtít souvislou řadu nebo jiný doklad mezer. Přechod na nové Z naráží na větu „co předcházelo a co bude následovat“. Proto musí audit přechodu nést poslední známé číslo staré řady a první číslo nové. Export s důvodem každé mezery je nejsilnější doklad, který stánek může mít. Změna by znamenala přidělovat číslo až po zaplacení a QR s jiným VS (PR 5).
 - **Dopad na kód:** požadavek na PR 5 a fázi 4: propadlá čísla a přechody Z (s posledním číslem staré a prvním číslem nové řady) musí být v auditu i v CSV exportu.
 
@@ -302,6 +312,8 @@ Změna rozhodnutí = nová verze tohoto dokumentu a samostatný úkol podle `15`
 | `docs/03` | kap. 6 body 1, 3, 6, 16: odkaz na `26` |
 | `docs/04` | kap. 7 body 9 a 16: „Dotaz na FS“ → `26` D1, D5 |
 | `docs/06` | kap. 5 (ř. 113, číslo zařízení po obnově) a kap. 6 (ř. 138, propadlá čísla): „dotaz na FS“ → `26` D6. Kap. 16 bod 8 (ř. 290) → `26`. |
+| `docs/12` fáze 4, `docs/06` kap. 10 | export a audit: propadlá čísla a přechody Z (poslední číslo staré, první číslo nové řady) v CSV (D6); upozornění na opakovanou chybu 8 (D3). **`12` mění řídicí session.** |
+| `docs/12` fáze 3 (PR 6) | aktivace certifikátu jako spouštěč dávky (D2); detekce opakované chyby 8 (D3). **Mění řídicí session.** |
 | `docs/18` | O5: „nejdřív dotaz na FS č. 5“ → „`26` D3, test volitelný“ |
 | `docs/19` | O3, dotaz 6 → `26` D10 |
 
