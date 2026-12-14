@@ -51,7 +51,7 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
         core.overZarizeniProProdej() // [MERGE] (c): výjimka → rollback, nic se nezapíše
         val ted = core.ted()
         val p = pokladna() ?: return Predprodej.Odmitnuto(ProdejVysledek.Nenakonfigurovano)
-        return when (val v = KontrolaHodin.vyhodnot(ted, vstupyHodin())) {
+        return when (val v = KontrolaHodin.vyhodnot(ted, vstupyHodin(ted))) {
             is VerdiktHodin.Neverohodne -> {
                 AuditProdeje.neverohodnyCas(this, v, ted)
                 val token = if (v.potvrditLze) TokenPotvrzeni(ted, v.duvod, core.prostredi) else null
@@ -128,7 +128,7 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
     fun PokladnaDb.potvrdCas(token: TokenPotvrzeni): ProdejVysledek.NeverohodnyCas? {
         val ted = core.ted()
         // v == null: čas je teď věrohodný, není co potvrzovat
-        val v = KontrolaHodin.vyhodnot(ted, vstupyHodin()) as? VerdiktHodin.Neverohodne ?: return null
+        val v = KontrolaHodin.vyhodnot(ted, vstupyHodin(ted)) as? VerdiktHodin.Neverohodne ?: return null
         val platny = token.prostredi == core.prostredi && v.duvod == token.duvod && v.potvrditLze &&
             abs(ted - token.ted) <= OKNO_TOKENU_S
         if (!platny) {
@@ -154,7 +154,7 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
     }
 
     /** Vstupy kontroly hodin (kap. 4.1) čtené v transakci; po potvrzení času podle snímku (kap. 4.5). */
-    private fun PokladnaDb.vstupyHodin(): VstupyHodin {
+    private fun PokladnaDb.vstupyHodin(ted: Long): VstupyHodin {
         val prod = core.prostredi == EetEnvironment.PRODUKCE
         val (casDb, rokDb) = vlastniZaznamy()
         val casFs = if (prod) stavRady.casFs else null
@@ -164,7 +164,7 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
             rokyVlastni = rokDb,
             datPrijOvereny = pokusQueries.datPrijOvereny().executeAsOneOrNull()?.dat_prij,
             casFs = casFs,
-            rokOdlozenych = rokOdlozenych(),
+            rokOdlozenych = rokOdlozenych(PragueTime.rok(ted)),
             stavyTrezoru = if (prod) stavRady.stavy else emptyList(),
             datumOvereno = prod && (casFs != null || datumOverenoVDb()),
             evidencePrazdna = ciselnaRadaQueries.evidencePrazdna().executeAsOne(),
@@ -205,11 +205,12 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
         ).executeAsOneOrNull() != null
 
     /** Rok odložených DB: poslední volba Z v běhu a `rokOdl` z auditu volby (oponent 20). */
-    private fun PokladnaDb.rokOdlozenych(): Int? {
+    private fun PokladnaDb.rokOdlozenych(rok: Int): Int? {
         val zAuditu = udalostQueries.auditVolbyOd(0).executeAsList().mapNotNull { a ->
             a.detail?.split(';')?.firstOrNull { it.startsWith(ROK_ODL) }?.removePrefix(ROK_ODL)?.toIntOrNull()
-        }.maxOrNull()
-        return listOfNotNull(core.rokyOdlozenych, zAuditu).maxOrNull()
+        }
+        // filtr ≤ rok(teď) + 1 na KAŽDOU hodnotu před max (D2): vadný rokOdl nesmí skrýt platný rok
+        return (zAuditu + listOfNotNull(core.rokyOdlozenych)).filter { it <= rok + 1 }.maxOrNull()
     }
 
     private fun maxOrNull(a: Long?, b: Long?): Long? = listOfNotNull(a, b).maxOrNull()
