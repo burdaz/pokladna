@@ -50,10 +50,16 @@ data class StavRady(val rok: Int, val z: Int, val posledni: Long) {
  *   `eet-instalace-{prostredi}-{uuid}`, ostatní `eet-instalace-{prostredi}-*` smaže); `false` = nezapsáno;
  * - [stavyRady] vrací **všechny** uložené položky (nejvýš [MAX_STAVU_RADY]); neplatná uložená položka →
  *   [Trezor.Nedostupny]; bez podpory ([podporujeStavRady] = `false`) `Nalezeno(∅)`;
- * - [ulozStavRady] serializovaný read-modify-write: přidá nebo zvýší `(rok, Z)`, **nikdy nesníží**; nic
- *   se nemaže podle roku, jen strop [MAX_STAVU_RADY] podle pořadí **prvního zápisu** (odpadne nejdříve
- *   založená položka). Bez podpory `false` bez účinku. Volá ji jen PR 5 a jen v PRODUKCI; detekce
- *   (krok 7) **nikdy**;
+ * - [ulozStavRady] serializovaný read-modify-write: přidá nebo zvýší `(rok, Z)`, **nikdy nesníží**; jinak
+ *   se nic nemaže, jen při překročení stropu [MAX_STAVU_RADY] se vyklízí **podle roku** (docs/25 kap. 2.2):
+ *   (1) roky < rok zapisované položky − 1, nejstarší první; (2) budoucí roky > rok položky, nejvzdálenější
+ *   první; (3) rok − 1. Rok zapisované položky se nevyklízí nikdy. V rámci roku odpadne dříve založená
+ *   položka. Bez podpory `false` bez účinku. Volá ji jen PR 5 a jen v PRODUKCI; detekce (krok 7) **nikdy**;
+ * - [ulozStavRady] a [ulozCasFs] nad nečitelným nebo neplatným úložištěm vrátí `false` a nic nepřepíší
+ *   (bezpecak S3); vadná položka nesmí zastavit prodej natrvalo (kód mimo [prechodneKody], cesta opravy
+ *   s auditem – PR 7);
+ * - [casFs] = nejvyšší čas potvrzený FS (`dat_prij` při shodě s hodinami ±10 min, P1 A); [Trezor.Chybi] =
+ *   nikdy nezapsán. [ulozCasFs] = monotónní maximum, mimo roky 2026–2099 `false` (zapisuje PR 6);
  * - [existujeAlias] bez načtení klíče (Android `containsAlias`, iOS `SecItemCopyMatching` bez
  *   `kSecReturnData`); iOS `true` jen s aktuální [instalace] v `kSecAttrGeneric` položky certifikátu
  *   (K2 A, chrání jen před přeinstalací), Android [instalace] nepoužije;
@@ -70,6 +76,12 @@ interface ZarizeniTrezor {
     val podporujeStavRady: Boolean
     fun stavyRady(prostredi: EetEnvironment): Trezor<List<StavRady>>
     fun ulozStavRady(prostredi: EetEnvironment, stav: StavRady): Boolean
+
+    /** Čas FS v s od epochy (P1 A, docs/25 kap. 2.2); `Chybi` = nikdy nezapsán. */
+    fun casFs(prostredi: EetEnvironment): Trezor<Long>
+
+    /** Monotónní maximum; mimo 2026–2099 → `false` (PR 6 po `PRIJATO`, jen při shodě s hodinami ±600 s). */
+    fun ulozCasFs(prostredi: EetEnvironment, cas: Long): Boolean
 
     /** `Nalezeno(true/false)` | `Nedostupny(kod)`; bez načtení klíče. */
     fun existujeAlias(alias: String, instalace: String): Trezor<Boolean>

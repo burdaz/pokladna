@@ -64,6 +64,8 @@ CREATE UNIQUE INDEX pokus_jeden_bezici ON pokus_odeslani (trzba_id) WHERE stav =
 CREATE UNIQUE INDEX pokus_jeden_prvni ON pokus_odeslani (trzba_id)
   WHERE prvni_zaslani = 1 AND stav != 'LOKALNI_CHYBA';
 CREATE INDEX pokus_trzba ON pokus_odeslani (trzba_id, id);
+-- docs/25 kap. 2.5 (oponent 6): ověřený čas FS pro kontrolu hodin (datPrijOvereny)
+CREATE INDEX pokus_prijato ON pokus_odeslani (dat_prij) WHERE stav = 'PRIJATO';
 
 -- D6: pokus vzniká jen jako PROBIHA k čekající tržbě; prvni_zaslani = žádný pokus, který mohl
 -- opustit zařízení (R24, docs/16 kap. 5.4). Obnova (kap. 6.6.2) proto přehrává pokusy v pořadí id.
@@ -145,3 +147,13 @@ SELECT id, trzba_id FROM pokus_odeslani WHERE stav = 'PROBIHA' ORDER BY id;
 
 prerusitBezici:
 UPDATE pokus_odeslani SET stav = 'PRERUSENO', ukonceno = :ukonceno WHERE stav = 'PROBIHA';
+
+-- docs/25 kap. 2.4, 4.1: ověřený čas FS (|dat_prij − dat_odesl| ≤ 600 s; oponent 5, bezpecak S2);
+-- index pokus_prijato, podmínka částečného indexu literálem (S4)
+datPrijOvereny:
+SELECT dat_prij FROM pokus_odeslani WHERE stav = 'PRIJATO' AND abs(dat_prij - dat_odesl) <= 600
+ORDER BY dat_prij DESC LIMIT 1;
+
+-- docs/25 kap. 4.1: datum ověřené odpovědí FS (pravidlo 6 OVERIT_DATUM); index pokus_prijato
+existujePrijato:
+SELECT EXISTS (SELECT 1 FROM pokus_odeslani WHERE stav = 'PRIJATO');

@@ -30,8 +30,9 @@ class FailClosedTest {
                 t.odmitne(z, "pokladna") { t.pokladna() }
                 for (zz in 0..9) t.odmitneSql(z, "UPDATE pokladna SET cislo_zarizeni = $zz", "pokladna")
                 for (zz in 0..9) {
-                    t.odmitneSql(
-                        "rada neodpovida prostredi",
+                    // bez db_info odmítne i rada_jen_plny (docs/25 kap. 2.5); pořadí triggerů nezaručeno (S8)
+                    t.odmitneNekterou(
+                        listOf("rada neodpovida prostredi", "rada jen v rezimu PLNY"),
                         "INSERT INTO ciselna_rada (rok, zarizeni, posledni) VALUES (2030, $zz, 0)",
                         "ciselna_rada",
                     )

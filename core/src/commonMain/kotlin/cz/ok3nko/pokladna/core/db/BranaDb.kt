@@ -10,11 +10,16 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Brána přístupu k DB (docs/22 kap. 5.3, 6.4): zdraví instance a poškození za běhu. Spouštěče
@@ -57,27 +62,75 @@ internal class BranaDb(private val odkladani: Odkladani) {
         if (_zdravi.value != ZdraviDb.OK) throw DbZavrenaException()
     }
 
+    /**
+     * Počítadlo rozběhnutých operací (docs/22 kap. 15, docs/25 kap. 10): zápisy, čtení služeb a [hlasPoskozeni].
+     * [zavri] instance nejdřív zavře bránu a pak počká ([pockejNaOperace]), až počítadlo klesne na 0.
+     */
+    private val pocitadlo = MutableStateFlow(0)
+
+    /** Počet rozběhnutých operací (testy). */
+    val operaci: Int get() = pocitadlo.value
+
+    /**
+     * Operace nad DB započítaná do [pocitadlo]; při zavřené nebo poškozené instanci [DbZavrenaException]
+     * (počítadlo se zvýší **před** kontrolou stavu – souběh se [zavri] tak nikdy neunikne čekání).
+     */
+    inline fun <T> operace(blok: () -> T): T {
+        vstup()
+        try {
+            overOk()
+            return blok()
+        } finally {
+            vystup()
+        }
+    }
+
+    @PublishedApi
+    internal fun vstup() {
+        pocitadlo.update { it + 1 }
+    }
+
+    @PublishedApi
+    internal fun vystup() {
+        pocitadlo.update { it - 1 }
+    }
+
+    /**
+     * Krok 2 zavření: počká, až doběhnou rozběhnuté operace (nejvýš [limit]). Volat až po [zavri] a nikdy
+     * zevnitř operace (čekala by sama na sebe).
+     * @return `false` = vypršel limit (zavření pokračuje; zápis na `zapis.dispatcher` stejně doběhne dřív)
+     */
+    suspend fun pockejNaOperace(limit: Duration = LIMIT_CEKANI): Boolean =
+        withTimeoutOrNull(limit) { pocitadlo.first { it <= 0 } } != null
+
     /** Výjimka s CORRUPT/NOTADB → [hlasPoskozeni]; výjimka se vždy předá dál. */
     fun <T> hlidej(blok: () -> T): T = try {
         blok()
     } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
+        // jen rozpozná poškození a výjimku předá dál beze změny (i zrušení a Error)
         if (jeKorupce(t)) hlasPoskozeni(DuvodPoskozeni.SQLITE_CORRUPT)
         throw t
     }
 
     /**
      * Příznak `ZJISTENO` se zapisuje **vždy** (i ve stavu `ZAVRENA` nebo při opakovaném hlášení, op N1);
-     * idempotentní je jen přechod stavu a zavření. Požadavek PR 5 (docs/22 kap. 15): počítadlo operací
-     * brány musí krýt i dobu tohoto volání (zápis příznaku bez zámku × odložení pod zámkem, bz 6).
+     * idempotentní je jen přechod stavu a zavření. Počítadlo operací kryje i dobu tohoto volání (docs/22
+     * kap. 15, PR 5: zápis příznaku bez zámku × odložení pod zámkem, bz 6) – i při zavřené instanci;
+     * zavření spouští [poHlaseni] asynchronně (ve scope registru), takže na sebe nečeká.
      */
     fun hlasPoskozeni(duvod: DuvodPoskozeni) {
         if (otevirani) {
             poskozeniPriOtevirani = true
             return
         }
-        val prechod = _zdravi.compareAndSet(ZdraviDb.OK, ZdraviDb.POSKOZENA)
-        zapisPriznak(duvod)
-        if (prechod) poHlaseni?.invoke()
+        vstup()
+        try {
+            val prechod = _zdravi.compareAndSet(ZdraviDb.OK, ZdraviDb.POSKOZENA)
+            zapisPriznak(duvod)
+            if (prechod) poHlaseni?.invoke()
+        } finally {
+            vystup()
+        }
     }
 
     /**
@@ -102,6 +155,11 @@ internal class BranaDb(private val odkladani: Odkladani) {
     fun zavri() {
         _zdravi.compareAndSet(ZdraviDb.OK, ZdraviDb.ZAVRENA)
     }
+
+    companion object {
+        /** docs/25 kap. 10: nejdelší čekání zavření na rozběhnuté operace. */
+        val LIMIT_CEKANI: Duration = 5.seconds
+    }
 }
 
 /**
@@ -123,7 +181,9 @@ internal class ZapisDb(
     @Volatile
     private var obnoveno = false
 
-    suspend fun <T> zapis(blok: PokladnaDb.() -> T): T = withContext(dispatcher) { zapisovaTransakce(blok) }
+    /** Zápis na [dispatcher], započítaný do operací brány (docs/25 kap. 10). */
+    suspend fun <T> zapis(blok: PokladnaDb.() -> T): T =
+        withContext(dispatcher) { brana.operace { zapisovaTransakce(blok) } }
 
     fun <T> zapisovaTransakce(blok: PokladnaDb.() -> T): T {
         brana.overOk()

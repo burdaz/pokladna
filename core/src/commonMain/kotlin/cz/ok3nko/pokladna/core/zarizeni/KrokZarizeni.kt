@@ -13,6 +13,7 @@ import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.platform.BezpecnyTrezor
 import cz.ok3nko.pokladna.core.platform.KOD_VYJIMKA_TREZORU
 import cz.ok3nko.pokladna.core.platform.Trezor
+import cz.ok3nko.pokladna.core.prodej.DuvodBlokaceProdeje
 
 /**
  * Stav značky instalace po kroku 7 (docs/24 kap. 2.3, 7.1).
@@ -379,4 +380,5 @@ internal class KrokZarizeni(
 }
 
 /** PR 5: prodej (přidělení čísla) v PRODUKCI stojí do vyřešení rozhodnutí o zařízení (docs/24 kap. 14). */
-internal class ZarizeniNeovereneException : IllegalStateException("Zařízení neověřeno: prodej stojí")
+internal class ZarizeniNeovereneException(val duvod: DuvodBlokaceProdeje) :
+    IllegalStateException("Zařízení neověřeno: prodej stojí ($duvod)")

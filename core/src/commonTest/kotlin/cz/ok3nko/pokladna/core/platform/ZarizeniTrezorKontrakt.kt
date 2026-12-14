@@ -56,22 +56,56 @@ internal abstract class ZarizeniTrezorKontrakt {
         assertEquals(setOf(StavRady(2026, 1, 100), StavRady(2099, 2, 1), StavRady(2027, 3, 7)), t.stavy().toSet())
     }
 
-    /** Strop podle pořadí **prvního** zápisu: zvýšení staré položky ji neomladí. */
+    /**
+     * Strop podle roku (docs/25 kap. 2.2, mění smlouvu 2c): nejdřív roky < rok položky − 1 (nejstarší),
+     * pak budoucí roky (nejvzdálenější), pak rok − 1; rok zapisované položky nikdy. Zvýšení nic nevyklízí.
+     */
     @Test
-    fun stropPodlePoradiPrvnihoZapisu() {
+    fun stropVyklizeniPodleRoku() {
         val t = novy()
         if (!t.podporujeStavRady) return
         val vse = (2026..2028).flatMap { r -> (1..9).map { z -> StavRady(r, z, 1) } }
         assertEquals(ZarizeniTrezor.MAX_STAVU_RADY, vse.size)
         vse.forEach { assertTrue(t.ulozStavRady(prod, it)) }
         assertEquals(vse.toSet(), t.stavy().toSet()) // vrací všechny
-        assertTrue(t.ulozStavRady(prod, StavRady(2026, 1, 50))) // zvýšení nejstarší, pořadí zůstává
+        assertTrue(t.ulozStavRady(prod, StavRady(2026, 1, 50))) // zvýšení existující: nic se nevyklízí
+        assertEquals(ZarizeniTrezor.MAX_STAVU_RADY, t.stavy().size)
+        // (1) rok položky 2029: vyklidí se roky < 2028 (nejstarší 2026), 2028 zůstává
         assertTrue(t.ulozStavRady(prod, StavRady(2029, 1, 1)))
-        val po = t.stavy()
-        assertEquals(ZarizeniTrezor.MAX_STAVU_RADY, po.size)
-        assertFalse(po.any { it.rok == 2026 && it.z == 1 }, "odpadne nejdříve založená položka")
-        assertTrue(StavRady(2029, 1, 1) in po)
-        assertTrue(StavRady(2026, 2, 1) in po)
+        assertEquals(8, t.stavy().count { it.rok == 2026 })
+        assertEquals(9, t.stavy().count { it.rok == 2028 })
+        assertTrue(StavRady(2029, 1, 1) in t.stavy())
+        // (2) zápis do minulého roku 2027 vyklidí nejvzdálenější budoucí rok (2029) dřív než 2026
+        val t2 = novy()
+        (listOf(2099, 2030) + (2027..2028)).flatMap { r -> (1..9).map { z -> StavRady(r, z, 1) } }
+            .take(ZarizeniTrezor.MAX_STAVU_RADY).forEach { t2.ulozStavRady(prod, it) }
+        assertTrue(t2.ulozStavRady(prod, StavRady(2026, 1, 1)))
+        val po2 = assertIs<Trezor.Nalezeno<List<StavRady>>>(t2.stavyRady(prod)).hodnota
+        assertEquals(8, po2.count { it.rok == 2099 }, "osamělý rok 2099 se vyklízí jako první z budoucích")
+        assertEquals(9, po2.count { it.rok == 2030 })
+        assertTrue(StavRady(2026, 1, 1) in po2, "rok zapisované položky se nevyklízí")
+        // rok − 1 se vyklízí až po minulých a budoucích: rok položky 2029, plno 2028 (rok − 1), 2026 a 2030
+        val t3 = novy()
+        listOf(2028, 2026, 2030).flatMap { r -> (1..9).map { z -> StavRady(r, z, 1) } }
+            .forEach { t3.ulozStavRady(prod, it) }
+        assertTrue(t3.ulozStavRady(prod, StavRady(2029, 1, 1)))
+        assertTrue(t3.ulozStavRady(prod, StavRady(2029, 2, 1)))
+        val po3 = assertIs<Trezor.Nalezeno<List<StavRady>>>(t3.stavyRady(prod)).hodnota
+        assertEquals(listOf(7, 9, 9), listOf(2026, 2028, 2030).map { r -> po3.count { it.rok == r } })
+    }
+
+    /** P1 A: čas FS – monotónní maximum, prostředí oddělená, mimo 2026–2099 se nezapíše. */
+    @Test
+    fun casFsMonotonniMaximum() {
+        val t = novy()
+        assertEquals(Trezor.Chybi, t.casFs(prod))
+        assertTrue(t.ulozCasFs(prod, 1_800_000_000))
+        t.ulozCasFs(prod, 1_799_000_000) // nesníží (výsledek libovolný)
+        assertEquals(Trezor.Nalezeno(1_800_000_000L), t.casFs(prod))
+        assertFalse(t.ulozCasFs(prod, 0))
+        assertFalse(t.ulozCasFs(prod, 4_200_000_000)) // rok 2103
+        assertEquals(Trezor.Nalezeno(1_800_000_000L), t.casFs(prod))
+        assertEquals(Trezor.Chybi, t.casFs(pg))
     }
 
     @Test

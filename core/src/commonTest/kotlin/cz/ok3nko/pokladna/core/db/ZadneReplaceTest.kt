@@ -71,8 +71,8 @@ class ZadneReplaceTest {
         naplnit(t)
         val msg = "radu nelze smazat"
         for (rok in listOf(ROK, STARSI)) {
-            t.odmitnuto("INSERT OR REPLACE INTO ciselna_rada (rok, zarizeni, posledni) VALUES ($rok, 0, 9000)", msg)
-            t.odmitnuto("REPLACE INTO ciselna_rada (rok, zarizeni, posledni) VALUES ($rok, 0, 9000)", msg)
+            t.odmitnuto("INSERT OR REPLACE INTO ciselna_rada (rok, zarizeni, posledni) VALUES ($rok, 0, 0)", msg)
+            t.odmitnuto("REPLACE INTO ciselna_rada (rok, zarizeni, posledni) VALUES ($rok, 0, 0)", msg)
             val jiny = if (rok == ROK) STARSI else ROK
             t.odmitnuto(
                 "UPDATE OR REPLACE ciselna_rada SET rok = $rok WHERE rok = $jiny",
@@ -97,6 +97,7 @@ class ZadneReplaceTest {
             t.odmitnuto(
                 "INSERT OR REPLACE INTO cislo_dokladu ($sloupce) SELECT $sloupce FROM cislo_dokladu WHERE porad_cis = '$porad'",
                 msg,
+                "cislo neni posledni v rade", // cislo_z_rady (docs/25 kap. 2.5); pořadí triggerů nezaručeno
             )
             t.odmitnuto(
                 "UPDATE OR REPLACE cislo_dokladu SET porad_cis = '$porad' WHERE rok = $rok AND stav = 'PROPADLO'",
@@ -290,8 +291,14 @@ class ZadneReplaceTest {
         val rRada = t.rowid("ciselna_rada", "rok = $ROK")
         for (rok in listOf(ROK, STARSI)) {
             val rCislo = t.rowid("cislo_dokladu", "rok = $rok AND stav = 'POUZITO' AND ucel = 'HOTOVE'")
+            // bez zvýšení řady (rada_po_jedne: další zvýšení jen s číslem k předchozímu posledni)
+            val posledni = t.d.dotazLong("SELECT posledni FROM ciselna_rada WHERE rok = $rok")!!
             t.odmitnuto(
-                t.insert("cislo_dokladu", mapOf("rowid" to "$rCislo") + t.cisloRadek(rok = rok), "INSERT OR REPLACE"),
+                t.insert(
+                    "cislo_dokladu",
+                    mapOf("rowid" to "$rCislo") + t.cisloRadek(rok = rok, poradi = posledni),
+                    "INSERT OR REPLACE",
+                ),
                 "cislo nelze smazat",
             )
         }
@@ -362,12 +369,13 @@ class ZadneReplaceTest {
         val porad = t.d.dotazString("SELECT porad_cis FROM cislo_dokladu WHERE rok = $STARSI AND stav = 'POUZITO'")!!
         val sloupceCisla = "porad_cis, rok, zarizeni, poradi, ucel, stav, pridelen, uzavren, duvod_propadnuti"
         t.odmitnuto(
-            "REPLACE INTO ciselna_rada (rok, zarizeni, posledni) VALUES ($STARSI, 0, 9000)",
+            "REPLACE INTO ciselna_rada (rok, zarizeni, posledni) VALUES ($STARSI, 0, 0)",
             "radu nelze smazat",
         )
         t.odmitnuto(
             "REPLACE INTO cislo_dokladu ($sloupceCisla) SELECT $sloupceCisla FROM cislo_dokladu WHERE porad_cis = '$porad'",
             "cislo nelze smazat",
+            "cislo neni posledni v rade",
         )
         t.odmitnuto(
             "REPLACE INTO rezervace_qr (porad_cis, castka_qr, celkem) VALUES ('${x.rezervace}', 1, 1)",

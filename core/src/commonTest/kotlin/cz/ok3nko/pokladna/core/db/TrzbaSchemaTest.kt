@@ -18,6 +18,8 @@ class TrzbaSchemaTest {
 
     @Test
     fun vznik() = sDb { t ->
+        // shodu tržby s číslem (trzba_shoda_cisla, docs/25 kap. 2.5) ověřuje SchemaPr5Test; zde by zakryla trzba_vznik
+        t.sql("DROP TRIGGER trzba_shoda_cisla")
         t.odmitneSql(
             "trzba vznika jen jako CEKA",
             t.insert("trzba", t.trzbaRadek() + ("stav_eet" to "'ODMITNUTA'")),
@@ -65,7 +67,9 @@ class TrzbaSchemaTest {
     /** R22: DB jen pro ověření nemá tržby. */
     @Test
     fun jenOvereniBezTrzeb() = sDb(rezim = RezimDb.JEN_OVERENI) { t ->
-        t.odmitneSql("databaze jen pro overeni", t.insert("trzba", t.trzbaRadek()), "trzba")
+        // číslo v JEN_OVERENI nevznikne (cislo_jen_plny, docs/25 kap. 2.5): tržba k neexistujícímu číslu, bez shody
+        t.sql("DROP TRIGGER trzba_shoda_cisla")
+        t.odmitneSql("databaze jen pro overeni", t.insert("trzba", t.trzbaRadek("2700000001")), "trzba")
     }
 
     @Test

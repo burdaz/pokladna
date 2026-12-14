@@ -76,6 +76,18 @@ BEGIN
        + new.celk_trzba < 0, 1);
 END;
 
+-- docs/25 kap. 2.5 (bezpecak N2, P8 A): čas a částky první tržby k číslu = čas a rezervace čísla (hotově a
+-- storno: pridelen; QR: uzavren a částky rezervace). Další tržba k témuž číslu (náprava R17 (a), zatím
+-- neschválená) trigger nespouští; dnes ji odmítne unikátní index trzba_porad_cis.
+CREATE TRIGGER trzba_shoda_cisla BEFORE INSERT ON trzba
+WHEN NOT EXISTS (SELECT 1 FROM trzba WHERE porad_cis = new.porad_cis)
+ AND NOT EXISTS (SELECT 1 FROM cislo_dokladu c LEFT JOIN rezervace_qr r ON r.porad_cis = c.porad_cis
+                 WHERE c.porad_cis = new.porad_cis
+                   AND ((c.ucel IN ('HOTOVE', 'STORNO') AND c.pridelen = new.dat_trzby)
+                     OR (c.ucel = 'QR' AND c.uzavren = new.dat_trzby AND r.celkem = new.celk_trzba
+                         AND r.castka_qr = new.castka_qr)))
+BEGIN SELECT RAISE(ABORT, 'trzba neodpovida cislu dokladu'); END;
+
 -- Data tržby jsou neměnná (castka_hotove/castka_qr jsou měnitelné – opravitZpusobPlatby, chrání je CHECK součtu)
 CREATE TRIGGER trzba_data_nemenna
 BEFORE UPDATE OF prostredi, typ, porad_cis, eic_popl, id_jednotky, id_pokl, dat_trzby, celk_trzba,
@@ -114,3 +126,20 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 potvrdit:
 UPDATE trzba SET stav_eet = 'POTVRZENA', pok = :pok, dat_prij = :datPrij
 WHERE id = :id AND stav_eet = 'CEKA';
+
+-- docs/25 kap. 2.4
+vlozenoId:
+SELECT last_insert_rowid();
+
+podleId:
+SELECT id, typ, stav_eet, celk_trzba FROM trzba WHERE id = :id;
+
+sumaStoren:
+SELECT coalesce(sum(celk_trzba), 0) FROM trzba WHERE puvodni_trzba_id = :id;
+
+neodeslaneEic:
+SELECT count(*) FROM trzba WHERE stav_eet IN ('CEKA', 'ODMITNUTA') AND eic_popl = :eic;
+
+-- ProdejService.posledniTrzba (docs/25 kap. 3.2): UI ji načte po zrušeném nebo ztraceném výsledku prodeje
+posledniTrzba:
+SELECT id, porad_cis, dat_trzby FROM trzba ORDER BY id DESC LIMIT 1;
