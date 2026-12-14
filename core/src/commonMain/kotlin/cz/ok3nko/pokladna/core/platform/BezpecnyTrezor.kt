@@ -19,7 +19,8 @@ internal class BezpecnyTrezor(private val t: ZarizeniTrezor, private val log: Lo
     val podporujeStavRady: Boolean?
         get() = try {
             t.podporujeStavRady
-        } catch (e: Throwable) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+            // cizí kód trezoru: i Error → null + audit (bz 5), ne tiché „bez podpory“
             if (e is CancellationException) throw e
             vyjimka("podporujeStavRady", e)
             null
@@ -28,7 +29,8 @@ internal class BezpecnyTrezor(private val t: ZarizeniTrezor, private val log: Lo
     val prechodneKody: Set<Int>
         get() = try {
             t.prechodneKody
-        } catch (e: Throwable) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+            // cizí kód trezoru: i Error → nedostupné (fail-closed)
             if (e is CancellationException) throw e
             vyjimka("prechodneKody", e)
             emptySet()
@@ -44,7 +46,8 @@ internal class BezpecnyTrezor(private val t: ZarizeniTrezor, private val log: Lo
     fun ulozZnackuInstalace(p: EetEnvironment, uuid: String): Zapis = try {
         val ok = t.ulozZnackuInstalace(p, uuid)
         Zapis(ok, if (ok) 0 else KOD_ZAPIS_ODMITNUT)
-    } catch (e: Throwable) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+        // cizí kód trezoru: i Error → zápis se nepovažuje za provedený
         if (e is CancellationException) throw e
         vyjimka("ulozZnackuInstalace", e)
         Zapis(false, KOD_VYJIMKA_TREZORU)
@@ -52,7 +55,8 @@ internal class BezpecnyTrezor(private val t: ZarizeniTrezor, private val log: Lo
 
     private inline fun <T> cti(op: String, blok: () -> Trezor<T>): Trezor<T> = try {
         blok()
-    } catch (e: Throwable) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+        // cizí kód trezoru: i Error → Nedostupny + audit, blokace podle K5 (docs/24 kap. 0.5)
         if (e is CancellationException) throw e
         vyjimka(op, e)
         Trezor.Nedostupny(KOD_VYJIMKA_TREZORU)

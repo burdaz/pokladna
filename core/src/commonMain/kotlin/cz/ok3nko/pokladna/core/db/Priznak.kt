@@ -93,7 +93,7 @@ internal class Odkladani(private val u: UpravySouboruDb, private val s: SouborDb
         if (rozpracovany?.stav != StavPriznaku.ODKLADANI) {
             try {
                 zapisAtomicky(Priznak(StavPriznaku.ODKLADANI, t.cas, t.n, duvod, ted()), prepsat = true)
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
                 return t.nazev to false // nic nepřesouvat (bz N-a)
             }
         }
@@ -102,7 +102,8 @@ internal class Odkladani(private val u: UpravySouboruDb, private val s: SouborDb
             u.fsyncAdresare()
             smazPriznak()
             t.nazev to true
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
+            // nedokončeno → false; zbytek dořeší příznak ODKLADANI
             t.nazev to false
         }
     }
@@ -205,7 +206,8 @@ internal fun vyhodnotPriznak(
                 else -> Kontrola.SELHALA
             }
         }
-    } catch (t: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") t: Exception) {
+        // neznámá chyba se předá dál
         if (jeKorupce(t) || trvalaChybaCteni(t)) Kontrola.SELHALA else throw t
     }
     return when (v) {
