@@ -17,8 +17,48 @@ permissions:
 # gradle/actions/setup-gradle ověřuje gradle-wrapper.jar proti oficiálním součtům.
 # Testy proti playgroundu FS z GitHub runnerů neprojdou (playground nepřijímá cloudové IP).
 
+# PR jen s dokumentací (docs/14 kap. 5, „Job `zmeny` a souhrn `ci-ok` (PR jen s dokumentací)“): job `zmeny`
+# rozhodne, těžké joby se přeskočí, souhrnný `ci-ok` přeskočení přijme jen při jen_dokumentace == 'true'.
+# Povinné kontroly rulesetu `main` mají být `ci-ok` + `pr-title` (přeskočený job by se jako povinná kontrola
+# počítal za splněný). Těžké joby mají `!cancelled()`: při selhání `zmeny` (i na main) běží naplno, místo aby
+# se přeskočily; `ci-ok` pak stejně selže na zmeny != success.
+
 jobs:
+  # Fail-closed: `true` jen u pull_request do `main`, platných SHA, úspěšného `git diff --no-renames`
+  # (přejmenování kódu do docs/ jinak ukáže jen novou cestu) a jen cest z allowlistu (tools/ci/zmeny.sh).
+  # Cokoli jiného = plné CI.
+  zmeny:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      jen_dokumentace: ${{ steps.zmeny.outputs.jen_dokumentace }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0  # base i head PR včetně merge-base
+          persist-credentials: false
+      - name: Změny – samotest
+        run: tools/ci/zmeny.sh --samotest
+      # Událost a SHA jen přes env (žádná interpolace ${{ }} v run); stdout skriptu = přesně jeden řádek.
+      - name: Změny – jen dokumentace?
+        id: zmeny
+        env:
+          UDALOST: ${{ github.event_name }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          vysledek=$(tools/ci/zmeny.sh "$UDALOST" "$BASE_REF" "$BASE" "$HEAD_SHA")
+          case "$vysledek" in
+            jen_dokumentace=true | jen_dokumentace=false) ;;
+            *) echo "zmeny: neočekávaný výstup skriptu"; exit 1 ;;
+          esac
+          echo "$vysledek" >> "$GITHUB_OUTPUT"
+          echo "Změny: \`$vysledek\`" >> "$GITHUB_STEP_SUMMARY"
+
   jvm-android:
+    needs: zmeny
+    if: ${{ !cancelled() && needs.zmeny.outputs.jen_dokumentace != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -78,6 +118,8 @@ jobs:
           path: "**/build/reports/"
 
   ios:
+    needs: zmeny
+    if: ${{ !cancelled() && needs.zmeny.outputs.jen_dokumentace != 'true' }}
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
@@ -146,6 +188,8 @@ jobs:
   # (neplatná konfigurace, chyba, nevyřešená závislost) job shodí; souhrn a reporty níže i po pádu.
   # Podrobnosti: docs/11, „Lint: ktlint a detekt“.
   lint:
+    needs: zmeny
+    if: ${{ !cancelled() && needs.zmeny.outputs.jen_dokumentace != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -188,3 +232,52 @@ jobs:
             build/reports/ktlint/
           retention-days: 7
           if-no-files-found: ignore
+
+  # Souhrn CI – jediná povinná kontrola za ci.yml (docs/14 kap. 3 a 5). always(), ne !cancelled():
+  # přeskočený souhrn by ruleset bral jako splněný. OK jen když zmeny = success a každý těžký job je
+  # success, nebo skipped při jen_dokumentace == 'true'; cokoli jiného (failure, cancelled, neznámé) = FAIL.
+  ci-ok:
+    needs: [zmeny, jvm-android, ios, lint]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Výsledky jobů
+        env:
+          ZMENY: ${{ needs.zmeny.result }}
+          JEN_DOKUMENTACE: ${{ needs.zmeny.outputs.jen_dokumentace }}
+          JVM_ANDROID: ${{ needs.jvm-android.result }}
+          IOS: ${{ needs.ios.result }}
+          LINT: ${{ needs.lint.result }}
+        run: |
+          chyba=0
+          radky=""
+          radek() { radky="$radky| $1 | $2 | $3 |"$'\n'; }
+          if [ "$ZMENY" = "success" ]; then
+            radek zmeny "$ZMENY" "ok (jen_dokumentace=${JEN_DOKUMENTACE:-?})"
+          else
+            radek zmeny "$ZMENY" FAIL; chyba=1
+          fi
+          for dvojice in "jvm-android=$JVM_ANDROID" "ios=$IOS" "lint=$LINT"; do
+            job=${dvojice%%=*}
+            vysledek=${dvojice#*=}
+            case "$vysledek" in
+              success) radek "$job" "$vysledek" ok ;;
+              skipped)
+                if [ "$JEN_DOKUMENTACE" = "true" ]; then
+                  radek "$job" "$vysledek" "ok (jen dokumentace)"
+                else
+                  radek "$job" "$vysledek" FAIL; chyba=1
+                fi ;;
+              *) radek "$job" "$vysledek" FAIL; chyba=1 ;;
+            esac
+          done
+          tabulka="| job | výsledek | stav |"$'\n'"|---|---|---|"$'\n'"$radky"
+          printf '%s' "$tabulka"
+          { echo "## CI – souhrn"; printf '%s' "$tabulka"; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$chyba" -ne 0 ]; then
+            echo "ci-ok: FAIL"
+            exit 1
+          fi
+          echo "ci-ok: OK"
