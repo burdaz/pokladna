@@ -52,7 +52,7 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 
 - [x] (13. 12. 2026, #20) Verzování: `version.properties` → Android `versionCode`/`versionName` a iOS verze, `check-version.sh` v CI
 - [x] (13. 12. 2026, #20) Podpis release: keystore mimo repo (`~/.pokladna-signing`), `tools/release/build-release.sh` (jen autor v terminálu), hooky na podpisové soubory a hesla, postup Play a iOS v `21`; podepsaný release v CI při tagu (varianta C, `21` kap. 7) zatím jen popsán
-- [ ] Testovací strategie: unit testy v `commonTest`, DB testy na JVM driveru, test upgradu DB, UI smoke testy, ruční testy na zařízeních – krátký dokument
+- [x] (14. 12. 2026, `30`) Testovací strategie: unit testy v `commonTest`, DB testy na JVM driveru, test upgradu DB, UI smoke testy, ruční testy na zařízeních – krátký dokument
 
 ## Fáze 3 – Doménové jádro (s testy)
 
