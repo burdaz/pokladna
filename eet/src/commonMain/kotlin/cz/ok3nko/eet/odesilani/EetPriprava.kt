@@ -132,14 +132,10 @@ object EetPriprava {
      * Kontrola vstupu (K1, B2, O4): Data přes [kontrolaDat], pak hlavička. Vrací kategorii vady se jmény
      * atributů (nikdy hodnoty), nebo null.
      */
-    private fun kontrolaVstupu(hlavicka: TrzbaHlavicka, dataElement: String): String? {
-        kontrolaDat(dataElement)?.let { return it }
-        val chyby = EetValidation.validateHlavicka(EetXml.hlavickaAttributes(hlavicka))
-        if (chyby.isNotEmpty()) {
-            return "Hlavička: neplatné hodnoty; atributy: ${jmena(chyby.map { it.substringBefore(':') })}"
-        }
-        return null
-    }
+    private fun kontrolaVstupu(hlavicka: TrzbaHlavicka, dataElement: String): String? =
+        kontrolaDat(dataElement) ?: EetValidation.validateHlavicka(EetXml.hlavickaAttributes(hlavicka))
+            .takeIf { it.isNotEmpty() }
+            ?.let { chyby -> "Hlavička: neplatné hodnoty; atributy: ${jmena(chyby.map { it.substringBefore(':') })}" }
 
     private fun jmena(j: Collection<String>) = j.joinToString(",")
 
