@@ -2,6 +2,8 @@
 
 **Stav: implementováno** (commity na větvi `refactor/eet-odesilani`), návrh v2.3 + doplňky implementace (kap. 0.1).
 
+**[PŘEKONÁNO F10, autor 14. 12. 2026; `28` kap. 4.3, 18]:** rozhodnutí B12 „`IllegalArgumentException` z výměny propadne jako chyba programu“ se obrací. IAE zevnitř `vymena` (po zahájení POST) → `Vymena.Vyjimka` → `Nedoruceno(SIT)` jako ostatní výjimky enginu; IAE se propouští jen z kontrol **před I/O** (prostředí, mezní doba, stáří, jednorázovost) a ISE z brány B-2. Test 6.2/8 se obrací. Úkol „IAE z enginu po odeslání (N4)“ je tím splněný. Provede malý PR `fix/eet-odesli-iae` před PR 6 (výjimka z brány S1–S5 jako u R26); místa označená níže „B12“ platí do jeho merge.
+
 **Verze 2.3, 13. 12. 2026 – v2.3 SCHVÁLENA autorem 13. 12. 2026** (kap. 0.0c: stáří i podle reálného času, `EetMessageBuilder` internal, jediný limit 12 000 B). **v2.1 SCHVÁLENA autorem 12. 12. 2026** (O1–O13 podle doporučení); **v2.2 SCHVÁLENA 12. 12. 2026** (3c-1 kontrola v `odesli` před `try`, O14 A), review: `oponent` 2 kola, `bezpecak`, `kontrolor-eet`. Implementace po merge 3a (pořadí O6).
 
 Rozsah: nález E5 z `16` kap. 10:
@@ -304,7 +306,7 @@ override suspend fun odesli(zprava: PripravenaZprava, timeoutMs: Long): Odeslani
         } catch (e: CancellationException) {                                  // MUSÍ být první: CE je podtřída ISE (oponent k2-1)
             currentCoroutineContext().ensureActive()                          // náš timeout i vnější zrušení propadnou
             Vymena.Vyjimka(e)                                                 // zbloudilá CE při aktivní korutině → SIT (O-7)
-        } catch (e: IllegalArgumentException) { throw e }                     // chyba programu, ne SIT (B12)
+        } catch (e: IllegalArgumentException) { throw e }                     // chyba programu, ne SIT (B12) – [F10: → Vymena.Vyjimka → SIT]
           catch (e: Exception) {                                              // vč. IllegalStateException z enginu/okio → SIT
             currentCoroutineContext().ensureActive()                          // pojistka (O-5)
             Vymena.Vyjimka(e)
@@ -556,7 +558,7 @@ v = Klasifikace.vyhodnot(o.result, zprava.uuidZpravy, prostrediDb)          // 1
 8. **Výjimka enginu** → `SIT`:
    - zbloudilá `CancellationException` při aktivní korutině → `SIT` a **volající scope je po návratu aktivní** (`isActive`);
    - `IOException(<text požadavku>)` → `popis` neobsahuje `eic_popl` ani `celk_trzba` (B7);
-   - `IllegalArgumentException` z `vymena` → propadne, ne `SIT`;
+   - `IllegalArgumentException` z `vymena` → propadne, ne `SIT`; **[F10: obrátit → `Nedoruceno(SIT)`; IAE propadne jen z kontrol před I/O]**;
    - `IllegalStateException("closed")` z `vymena` při aktivní korutině → `SIT`, volající scope aktivní (pořadí `catch`, O-9);
    - **iOS (`iosTest`):** `DarwinHttpRequestException(NSError(NSURLErrorDomain, −999))` z `vymena` (zrušená HTTP výzva 401, 3c `handleChallenge`) při aktivní korutině → `SIT` (ne zrušení), volající scope aktivní, `popis` = doména + kód [ověřit veřejný konstruktor; jinak ručně proti mocku 401 s výzvou].
 9. **`SurovaOdpoved`:**
@@ -622,7 +624,7 @@ Interní konstruktor s klientem z produkční konfigurace OkHttp (`eetOkHttp()` 
 | `Telo` (vč. 3xx = `Telo("")` → `REDIRECT` z parseru) | `EetResponseParser.parse(status, text, txId)` (očištění v parseru) |
 | `PrilisVelke` | `Nedoruceno(TELO_PRILIS_VELKE, status, Ocisteni.id(txId))` |
 | `NeplatneKodovani` | `Nedoruceno(NENI_XML, status, Ocisteni.id(txId))` |
-| výjimka (kromě IAE; i ISE a zbloudilá CE při aktivní korutině) | `Nedoruceno(SIT)` |
+| výjimka (kromě IAE; i ISE a zbloudilá CE při aktivní korutině) | `Nedoruceno(SIT)`; **[F10]** i IAE zevnitř výměny |
 | `IllegalStateException` (brána B-2) z `posliSoap` | nenastane: odesílač `PRODUKCE` nevznikne (konstruktor/factory) a `odesli` ověří bránu před `try` → ISE propadne, nikdy `SIT` (v2.2, 3c-1) |
 | iOS: `DarwinHttpRequestException` −999 (`NSURLErrorCancelled`, 3c zrušila HTTP výzvu 401 v `handleChallenge`) | výjimka enginu → `Nedoruceno(SIT)`; **nezaměnit za zrušení korutiny** (propouští se jen `CancellationException` při neaktivní korutině) |
 | Android: HTTP 401 | `Telo(401)` → parser (jako ostatní stavy) |

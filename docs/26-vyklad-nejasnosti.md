@@ -204,7 +204,7 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
 - **Nejasnost:** Je „pokusem o zaslání“ i pokus, který selhal ještě v zařízení (chyba podpisu, nedostupný klíč, přerušení před odesláním)?
 - **Rozhodnutí (R24, beze změny):** `true`, dokud žádný pokus neopustil zařízení. Zpráva, kterou FS nikdy neviděl, nebyla „zaslána“.
 - **Riziko při jiném výkladu FS:** Nízké. `prvni_zaslani` není mezi kontrolami [ROZH 2.2.3, 2.2.4] a FS ho používá jen k rozlišení. Opačný výklad by u několika tržeb ukázal `true` místo `false` a obráceně.
-- **Dopad na kód:** zbývá O9 (`16` kap. 13): přerušení během podpisu se dnes počítá jako odeslaný pokus. Řešit v PR 6 sloupcem `odeslani_zahajeno` před zmrazením schématu v1.
+- **Dopad na kód:** O9 rozhodnuto (F1, autor 14. 12. 2026, `28` kap. 18): zrušení před odesláním = `LOKALNI_CHYBA`/`PRED_ODESLANIM`, další pokus `prvni_zaslani=true`. Pád procesu mezi zabráním pokusu (T4) a `odesli` se dál počítá jako odeslání (konzervativně). Sloupec `odeslani_zahajeno` se nezavádí. Hodnotu výčtu dodá schémový PR, logiku PR 6.
 
 ### D8 – Minimální datum tržby v produkci
 
