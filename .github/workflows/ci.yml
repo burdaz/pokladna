@@ -69,8 +69,10 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
         with:
-          # Cache zapisuje jen main; PR (i z forků) ji jen čtou – ochrana proti otrávení cache (bezpecak, #28)
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          # Cache zapisuje jen main a jen úspěšný job; PR (i z forků) ji jen čtou – ochrana proti otrávení
+          # cache (bezpecak, #28). Post krok setup-gradle vyhodnotí vstup znovu až po krocích jobu; bez
+          # job.status by uložil i po pádu (incident 14. 12. 2026: otrávená negativní cache resolve). docs/14
+          cache-read-only: ${{ github.ref != 'refs/heads/main' || job.status != 'success' }}
       - name: Kontrola SQL – samotest vzorů (docs/16 kap. 4.2)
         run: tools/ci/kontrola-sql.sh --samotest
       - name: Kontrola SQL – žádné REPLACE/IGNORE ani nebezpečná pragmata v produkčních zdrojích
@@ -145,8 +147,10 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
         with:
-          # Cache zapisuje jen main; PR (i z forků) ji jen čtou – ochrana proti otrávení cache (bezpecak, #28)
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          # Cache zapisuje jen main a jen úspěšný job; PR (i z forků) ji jen čtou – ochrana proti otrávení
+          # cache (bezpecak, #28). Post krok setup-gradle vyhodnotí vstup znovu až po krocích jobu; bez
+          # job.status by uložil i po pádu (incident 14. 12. 2026: otrávená negativní cache resolve). docs/14
+          cache-read-only: ${{ github.ref != 'refs/heads/main' || job.status != 'success' }}
       - name: EET jádro – testy na iOS simulátoru
         run: ./gradlew :eet:iosSimulatorArm64Test --stacktrace
       - name: Core – testy na iOS simulátoru
@@ -200,8 +204,10 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
         with:
-          # Cache zapisuje jen main; PR (i z forků) ji jen čtou – ochrana proti otrávení cache (bezpecak, #28)
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          # Cache zapisuje jen main a jen úspěšný job; PR (i z forků) ji jen čtou – ochrana proti otrávení
+          # cache (bezpecak, #28). Post krok setup-gradle vyhodnotí vstup znovu až po krocích jobu; bez
+          # job.status by uložil i po pádu (incident 14. 12. 2026: otrávená negativní cache resolve). docs/14
+          cache-read-only: ${{ github.ref != 'refs/heads/main' || job.status != 'success' }}
       - name: ktlint
         run: ./gradlew ktlintCheck -Plint.strict=true --stacktrace  # explicitně: nezávisí na výchozí hodnotě (bezpecak)
       - name: detekt
