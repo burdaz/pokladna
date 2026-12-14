@@ -2,8 +2,8 @@
 
 **Stav: návrh v2.1 – k rozhodnutí autora, 14. 12. 2026.**
 
-- v1 = architekt, commit `7fc4603`.
-- v2 = 1. kolo review (`oponent`, `bezpecak`, `kontrolor-eet`), commit `5424dbc`.
+- v1 = architekt, commit `d6077b4`.
+- v2 = 1. kolo review (`oponent`, `bezpecak`, `kontrolor-eet`), commit `786301d`.
 - v2.1 = 2. kolo review; všichni tři: lze předložit autorovi.
 
 Změny v kap. 0.5 a 0.6, vypořádání v kap. 16. Větev `feat/core-prodej`. Čeká na rozhodnutí autora P1–P8 (kap. 14).
