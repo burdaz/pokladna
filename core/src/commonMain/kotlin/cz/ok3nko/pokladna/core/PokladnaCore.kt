@@ -568,7 +568,7 @@ class PokladnaCore internal constructor(
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") _: Exception) {
                 // CORRUPT ohlásila brána; ostatní chyby: kontrola proběhne při dalším startu
             }
         }

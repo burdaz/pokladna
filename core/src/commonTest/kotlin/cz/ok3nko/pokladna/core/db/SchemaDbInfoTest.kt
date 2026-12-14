@@ -19,7 +19,8 @@ class SchemaDbInfoTest {
                 blok()
                 throw Rollback()
             }
-        } catch (_: Rollback) {
+        } catch (@Suppress("SwallowedException") _: Rollback) {
+            // záměrný rollback testu
         }
     }
 

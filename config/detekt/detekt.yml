@@ -14,6 +14,14 @@ complexity:
   TooManyFunctions:
     excludes: ['**/*Test/**', '**/test/**']
 
+exceptions:
+  # výchozí allowedExceptionNameRegex '_|(ignore|expected).*' by pustil `catch (_: Exception)` bez @Suppress
+  # i bez baseline; záměrný obecný catch má @Suppress na parametru s komentářem (docs/11)
+  TooGenericExceptionCaught:
+    allowedExceptionNameRegex: '^$'
+  SwallowedException:
+    allowedExceptionNameRegex: '^$'
+
 naming:
   FunctionNaming:
     # výchozí výjimky testů rozšířené o androidDeviceTest atd.; composable funkce se píší PascalCase

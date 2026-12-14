@@ -38,7 +38,8 @@ private object Api33 {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
         return try {
             najdi(e)
-        } catch (_: LinkageError) {
+        } catch (@Suppress("SwallowedException") _: LinkageError) {
+            // API chybí → klasifikace bez faktů (viz KDoc)
             null
         }
     }
