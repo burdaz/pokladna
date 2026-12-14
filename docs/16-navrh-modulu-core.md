@@ -1,6 +1,6 @@
 # 16 – Návrh modulu `core`: datový model, fronta EET, číselná řada
 
-**Verze 3.2 – SCHVÁLENO autorem 12. 12. 2026** (rozhodnutí R1–R29, R26 varianta B; v3.1 = R27–R29 po review promítnutí kap. 14; v3.2 = poznatky z PR 1, kap. 0.0a; v3.3 = schéma v1 podle implementace PR 2, kap. 0.0b; v3.4 = review `kontrolor-eet` PR 2; v3.5 = závěrečné review PR 2, kap. 0.0b; v3.6 = otevření DB podle implementace PR 2b, kap. 0.0c, podrobně `22`; v3.7 = detekce klonu a restartu řady podle implementace PR 2c, kap. 0.0d, podrobně `24`).
+**Verze 3.8 – SCHVÁLENO autorem 12. 12. 2026** (rozhodnutí R1–R29, R26 varianta B; v3.1 = R27–R29 po review promítnutí kap. 14; v3.2 = poznatky z PR 1, kap. 0.0a; v3.3 = schéma v1 podle implementace PR 2, kap. 0.0b; v3.4 = review `kontrolor-eet` PR 2; v3.5 = závěrečné review PR 2, kap. 0.0b; v3.6 = otevření DB podle implementace PR 2b, kap. 0.0c, podrobně `22`; v3.7 = detekce klonu a restartu řady podle implementace PR 2c, kap. 0.0d, podrobně `24`; v3.8 = prodej, číselná řada a kontrola hodin podle implementace PR 5a, kap. 0.0e, podrobně `25`; R17 zůstává neschválená, viz kap. 12).
 
 **Verze 3**, 12. 12. 2026. Zapracovává druhé kolo review oponenta (K3, N1–N15) a bezpecaka (N-1 až N-4, D-a až D-g) nad verzí 2 (commit `ec81534`). Verze 1 = commit `3b421f8`.
 
@@ -11,6 +11,19 @@ Závazný rámec: `CLAUDE.md` (Rozhodnutí, EET – pravidla), `13` (body 3, 6, 
 ---
 
 ## 0. Změny
+
+### 0.0e Verze 3.8 oproti v3.7 (PR 5a `feat/core-prodej`, `25`, 14. 12. 2026)
+
+Návrh a implementace prodeje, číselné řady a kontroly hodin: `25-navrh-core-prodej.md` (v3, schváleno 14. 12. 2026; odchylky implementace kap. 0.8). Rozhodnutí autora: **P1–P8 vše varianta A**; zaokrouhlení hotovosti na celé Kč **polovina od nuly** (symetricky pro prodej i storno). R1–R29 se nemění. **R17 (náprava odmítnuté tržby) zůstává neschválená:** P8 A (trigger `trzba_shoda_cisla` jen pro první tržbu k číslu) variantě (a) „stejné `porad_cis` s opravenými Daty“ jen nebrání; o (a) rozhodne autor před zmrazením schématu v1.
+
+- **PR 5 rozdělen (P7 A):** **5a hotovo** (prodej hotově, QR rezervace, storno, číselná řada, kontrola hodin, stav řady v trezoru, audit), **5b** = volba Z, `zalozPokladnu`/`upravPokladnu`, `navrhZ`, ruční vyloučení, `id_pokl`.
+- **Kap. 3.3, 3.4:** `ProdejService` s `ProdejVysledek<T>`, `KonfiguracePokladny`, `nactiVolbuZ(rucne)`, `zvolZ`, `potvrdCasTelefonu(token)`; `ZarizeniTrezor.casFs`/`ulozCasFs` [P1 A]; smlouva PR 7 (nepřepisovat nečitelné úložiště, vyklízení podle roku, vadná položka bez trvalé blokace).
+- **Kap. 4.3, 4.5:** nové objekty schématu 5a: **10 triggerů a 3 indexy** (`rada_jen_plny`, `cislo_jen_plny`, `rada_od_nuly`, `cislo_z_rady`, `rada_po_jedne`, `rezervace_polozka_kontrola`, `trzba_shoda_cisla`, `pokladna_z_audit`, `pokladna_z_audit_insert`, `db_info_instalace_audit`; indexy `cislo_pridelen`, `pokus_prijato`, `udalost_typ`); labely PR 5a; `ulozitPokladnu` jen testy.
+- **Kap. 5.4, 6.2:** pořadí T1–T3, T2a kontrola trezoru, T2b bez kontroly hodin, `NonCancellable`. Kontrola hodin podle `25` kap. 3–4: **vypuštěno pravidlo `rok > rok(dat_prij) + 1`** (po sezónní pauze > 1 rok by blokovalo natrvalo), pravidlo „čas FS“ bere jen ověřený `dat_prij`, potvrzený rok R, `MIN_CAS_KODU_S`, potvrzení času obsluhou za PINem [P2 A], jednorázové potvrzení data u nové produkční DB [P1 A], `TREZOR_BEZ_PODPORY`. Rok odložených DB se bere jen z věrohodných DB a jen roky ≤ rok(teď) + 1 (`25` 0.8).
+- **Kap. 6.3, 6.5:** Zrušit → `ZRUSENO` / `NEDOKONCENO`; `NedokoncenaQr` jen z minulých běhů; volba bez rozhodnutí; `NOVA_DB` s prázdnou evidencí bez zdroje `DB_POKLADNA` [ODCHYLKA `24` 5.2]; výchozí `id_pokl` [P4 A]; vyčerpání Z [P5 A].
+- **Kap. 6.6.2:** obnova přehrává řadu po jednom (`rada_po_jedne`, `cislo_z_rady`, `trzba_shoda_cisla`) a před změnou instalace zapíše audit `OBNOVA_ZALOHY`.
+- **Kap. 9, 11, 12, 13, 15:** testy PR 5a → `25` kap. 11; útočník **U8 insider**; O2 a O15 uzavřeny (P4, P5); R17 beze změny stavu.
+- **Co zbývá:** PR 5b, PR 6 (fronta; zápis `casFs`, kontrola po potvrzení času, lhůty pro `dat_trzby > teď`), PR 7 (skutečný trezor), fáze 4 (UI, export propadlých čísel, `rowid` `cislo_dokladu`) – `25` kap. 17, `12`. **Žádný release s PR 5 bez PR 6** (tržba bez prvního pokusu, § 16 odst. 1 ZoET).
 
 ### 0.0d Verze 3.7 oproti v3.6 (PR 2c `feat/core-klon`, 13. 12. 2026)
 
@@ -140,7 +153,8 @@ Rozhodnutí autora k implementačnímu návrhu PR 2: Q1 a, Q2 A, Q3 A, Q4 A, Q5 
 | 3b | `refactor/eet-odesilani` | E5 (`priprav`/`odesli`, `withTimeoutOrNull`) + úprava diagnostického spiku v `shared` | 2 (R26 B) |
 | 3c | `fix/eet-transport` | E6 | 2 (R26 B) |
 | 4 | `feat/eet-certifikat` | E7, E9, kontrola prostředí certifikátu (N-4), opakovaný import (N13) | 3 |
-| 5 | `feat/core-prodej` | číselná řada, kontrola hodin (D-d), QR rezervace, `ProdejService`, storno, audit | 3 |
+| 5a | `feat/core-prodej` | **hotovo (#48, 14. 12. 2026; `25`):** číselná řada, kontrola hodin (D-d), QR rezervace, `ProdejService`, storno, audit, stav řady v trezoru | 3 |
+| 5b | (`25`) | volba Z (`zvolZ`, `nactiVolbuZ`), `zalozPokladnu`/`upravPokladnu`, `id_pokl`, ruční vyloučení | 3 |
 | 6 | `feat/core-fronta` | fronta (kap. 5), blokace, `StavFronty` | 3 |
 | 7 | `feat/shared-pozadi` | `PlanovacOdesilani`, `Konektivita`, **skutečný** `ZarizeniTrezor` (Keychain / AndroidKeyStore), iOS ochrana souborů, sonda dostupnosti | 3 |
 | 8 | `feat/core-cas` | hlídání času proti `dat_prij` | 3 |
@@ -197,13 +211,15 @@ class PokladnaCore internal constructor(/* … */) {
     fun potvrd(u: UpozorneniPriOtevreni)
     suspend fun zavri()                             // idempotentní; počká na rozběhnuté operace (PR 2b)
     val rozhodnutiZarizeni: StateFlow<RozhodnutiZarizeni?>   // PR 2c (`24` 2.1): klon / restart řady / nová DB; null = bez rozhodnutí; v PG vždy null
-    suspend fun nactiVolbuZ(r: RozhodnutiZarizeni): VolbaZVysledek   // vyloučená a volná Z pro volbu (PR 5); r !== value → Neaktualni
+    suspend fun nactiVolbuZ(r: RozhodnutiZarizeni, rucne: RucniVylouceni = RucniVylouceni()): VolbaZVysledek   // vyloučená a volná Z pro volbu (5b); r !== value → Neaktualni
+    suspend fun nactiVolbuZ(rucne: RucniVylouceni = RucniVylouceni()): VolbaZVysledek   // 5b: bez rozhodnutí (onboarding, nastavení)
+    suspend fun zvolZ(volba: VolbaZVysledek.Volba, z: Int, idPokl: String, odpovedi: OdpovediVolby): ZmenaZVysledek   // 5b
     suspend fun potvrdPuvodniTelefon(r: RozhodnutiZarizeni): PotvrzeniZarizeni   // [K1 A] jen Android, ZNACKA_CHYBI
-    // PR 5+: služby níže jako aditivní vlastnosti
-    val prodej: ProdejService
+    // PR 5a+: služby níže jako aditivní vlastnosti (PR 6+ fronta atd.)
+    val prodej: ProdejService                       // 5a hotovo, podpis `25` kap. 2.1
+    val konfigurace: KonfiguracePokladny            // 5b (`25` kap. 2.1, 6)
     val fronta: EetFronta
     val historie: HistorieRepository
-    val konfigurace: KonfiguraceRepository
     val overeni: OvereniSpojeni
 }
 
@@ -227,14 +243,20 @@ sealed interface OtevreniVysledek {
 // UpozorneniPriOtevreni + TRVALÁ TrezorNedostupny(kod, dlouhodobe, blokuje) a ZnackaNezapsana(blokuje) (odvozená při každém otevri)
 // UlozisteDb je neprůhledný: adresář odvozuje core (Android noBackupFilesDir/pokladna, iOS Application Support/pokladna)
 
+// PR 5a (hotovo; podpisy, `ProdejVysledek<T>`, `Doplnek`, `TokenPotvrzeni`, `VarovaniProdeje`: `25` kap. 2.1):
 interface ProdejService {
-    suspend fun prodejHotove(polozky: List<NovaPolozka>, celkem: Halere): TrzbaId
+    suspend fun prodejHotove(polozky: List<NovaPolozka>, celkem: Halere, doplnek: Doplnek? = null): ProdejVysledek<NovaTrzba>
     /** QR nese jen část převodem: castkaQr = celkem − castHotove (N3, 06 kap. 5.2 bod 4). */
-    suspend fun rezervujQr(polozky: List<NovaPolozka>, celkem: Halere, castHotove: Halere = Halere(0)): RezervaceQr
-    suspend fun zaplacenoQr(porad: String, celkem: Halere, castHotove: Halere): TrzbaId   // celkem − castHotove == castka_qr
-    suspend fun zrusQr(porad: String)
-    suspend fun storno(puvodni: TrzbaId, castka: Halere, zpusob: ZpusobVraceni): TrzbaId
+    suspend fun rezervujQr(polozky: List<NovaPolozka>, celkem: Halere, castHotove: Halere = Halere(0), doplnek: Doplnek? = null): ProdejVysledek<RezervaceQr>
+    suspend fun zaplacenoQr(poradCis: String, celkem: Halere, castHotove: Halere): ProdejVysledek<NovaTrzba>   // celkem − castHotove == castka_qr
+    suspend fun zrusQr(poradCis: String): ProdejVysledek<Unit>                                          // ZRUSENO / NEDOKONCENO
+    suspend fun storno(puvodni: TrzbaId, castka: Halere, zpusob: ZpusobVraceni, polozky: List<NovaPolozka> = emptyList(), doplnek: Doplnek? = null): ProdejVysledek<NovaTrzba>
+    suspend fun posledniTrzba(): ProdejVysledek<NovaTrzba?>          // typované čtení: chyba čtení ≠ „žádná tržba“ (`25` 0.8)
+    suspend fun otevrenaRezervace(): ProdejVysledek<RezervaceQr?>
+    suspend fun propadlaCisla(od: Long, doExkl: Long): ProdejVysledek<List<PropadleCislo>>
+    suspend fun potvrdCasTelefonu(token: TokenPotvrzeni): ProdejVysledek<Unit>   // [P2 A], UI za PINem, verdikt se v transakci přepočítá
 }
+// KonfiguracePokladny (zalozPokladnu, upravPokladnu), ZmenaZVysledek, UdajePokladny: 5b, `25` kap. 2.1 a 6.
 
 interface EetFronta {
     val stav: StateFlow<StavFronty>
@@ -278,7 +300,9 @@ interface ZarizeniTrezor {
     val podporujeStavRady: Boolean                   // iOS true (Keychain přežije přeinstalaci), Android true podle [K6 A] (soubor mimo DB, PR 7)
     val prechodneKody: Set<Int>                      // výchozí ∅, dodá PR 7 pro [K5 A]; dokud je prázdná, je každý kód „neočekávaný“
     fun stavyRady(prostredi: EetEnvironment): Trezor<List<StavRady>>    // všechny uložené (rok, Z, posledni), nejvýš 27; jen PRODUKCE
-    fun ulozStavRady(prostredi: EetEnvironment, stav: StavRady): Boolean   // volá jen PR 5, jen PRODUKCE; core v kroku 7 ne
+    fun ulozStavRady(prostredi: EetEnvironment, stav: StavRady): Boolean   // volá jen `StavRadyTrezor` (PR 5a), jen PRODUKCE; core v kroku 7 ne
+    fun casFs(prostredi: EetEnvironment): Trezor<Long>               // [P1 A] poslední ověřený čas FS (`dat_prij`), jen PRODUKCE; abstraktní, bez výchozí implementace
+    fun ulozCasFs(prostredi: EetEnvironment, datPrij: Long): Boolean  // zapisuje PR 6 jen při |dat_prij − teď| ≤ 600 s, jen přes `StavRadyTrezor` (Z14c)
     fun existujeAlias(alias: String, instalace: String): Trezor<Boolean>  // bez načtení klíče; Android `instalace` nepoužije
 }
 data class StavRady(val rok: Int, val z: Int, val posledni: Long)   // rok 2026..2099, Z 1..9, posledni 1..9 999 999
@@ -291,7 +315,9 @@ const val KOD_VYJIMKA_TREZORU: Int = Int.MIN_VALUE
 //    · žádná metoda nehází výjimku (core ji obalí třídou `BezpecnyTrezor`: každý Throwable kromě zrušení korutiny → Nedostupny(KOD_VYJIMKA_TREZORU), u zápisu false);
 //    · stavyRady vrací VŠECHNY uložené položky (nejvýš 27); neplatná položka → Nedostupny; bez podpory → Nalezeno(∅) a ulozStavRady false;
 //    · ulozStavRady: serializovaný read-modify-write, přidá nebo zvýší (rok, Z), nikdy nesníží; NIC se nemaže podle roku
-//      (posunuté hodiny nesmí smazat historii), strop 27 podle pořadí PRVNÍHO zápisu (při překročení odpadne nejdříve založená);
+//      (posunuté hodiny nesmí smazat historii), strop 27: při překročení odpadne [ODCHYLKA `24` 2.2; `25` 0.8]
+//      podle roku (minulé, budoucí nejvzdálenější, rok − 1; rok položky nikdy), v rámci téhož roku dříve založená;
+//      nečitelné úložiště se nepřepisuje; vadná položka nezpůsobí trvalou blokaci;
 //      jen PRODUKCE; krok 7 ji nikdy nevolá (kontrola Z14c);
 //    · ulozZnackuInstalace s hodnotou, která není UUID → false; existujeAlias mimo vzor eet-<prostředí>-<16 hex> → Nalezeno(false);
 //    · existujeAlias: Android containsAlias, iOS SecItemCopyMatching bez kSecReturnData; při [K2 A] na iOS true jen s `instalace` v kSecAttrGeneric (jen proti přeinstalaci, klon nechrání);
@@ -387,6 +413,8 @@ API je dostupné až po posledním kroku (K3). Kroky:
 ### 4.3 DDL – jádro (fáze 2)
 
 **Upraveno v PR 2 (v3.3):** DDL odpovídá implementaci, zdrojem pravdy jsou soubory `.sq` v `core/src/commonMain/sqldelight/…/core/db/` (zde bez labelů a importů). Sloupce výčtů jsou v `.sq` zapsané jako `TEXT AS <Výčet>` (adaptéry `KodAdapter`, kap. 4.5); do `sqlite_master` se typ nepropisuje. Změny proti v3.2: invarianty D1–D12 a fail-closed stráže (kap. 0.0b), `duvod` z PR 3a (`DAT_PRIJ_NEPLATNY`, `STRUKTURA`, `docs/18`) a PR 3b (`SESTAVENI`, `ZASTARALA`, `docs/20`), `mezni_doba_ms BETWEEN 2000 AND 20000` (PR 3b); po review `kontrolor-eet` (v3.4) index `trzba_porad_cis`, konzistence `stav` × `kod_chyby` × `duvod` pokusu, povinné `certifikat_id`, POK pokusu 39 znaků, potvrzení jen s `test` a koncovkou `-ff` podle prostředí, formát `eic_popl` a `id_pokl` a shoda `data_xml` se sloupci.
+
+**PR 5a (v3.8, `25` kap. 2.5, 0.8):** k jádru přibylo **10 triggerů a 3 indexy** (bez změny tabulek, sloupců a výčtů; `1.db` přegenerováno, zlatý seznam `SchemaSnimekTest` rozšířen): `rada_jen_plny`, `cislo_jen_plny` (nové řady a čísla jen v režimu `PLNY`, fail-closed bez `db_info`), `rada_od_nuly` (řada vzniká s `posledni = 0`), `cislo_z_rady` (číslo = právě zvýšené `posledni`), `rada_po_jedne` (zvýšení jen o 1 a jen s odpovídajícím číslem; s ostatními platí invariant `count(cislo_dokladu) = posledni`), `rezervace_polozka_kontrola`, `trzba_shoda_cisla` (čas a částky první tržby k číslu = čas a rezervace čísla; **[P8 A] jen první tržba k číslu**, vztah k R17 (a) viz kap. 12), `pokladna_z_audit`, `pokladna_z_audit_insert`, `db_info_instalace_audit` (změna Z, první nastavení pokladny a změna `instalace` jen s předchozím auditem; PG i produkce). Indexy `cislo_pridelen`, `pokus_prijato` (částečný, `stav = 'PRIJATO'`), `udalost_typ`. Triggery auditu lze po zmrazení vyměnit (`DROP TRIGGER` v `.sqm` se záznamem Z11, O11). Obnova ve fázi 4 přehrává řadu po jednom (kap. 6.6.2).
 
 - **sql-psi (SQLDelight 2.4.1) rozpozná `NEW`/`OLD` v triggerech jen malými písmeny** (`new.x`, `old.x`); velkými hlásí „No table found with name NEW“. SQLite je na velikost písmen necitlivé.
 - **Evidence se ve fázi 2 nemaže vůbec (D1, Q1 a):** stráže mazání evidence jsou bez `WHEN`, potomci (`polozka`, `pokus_odeslani`, `varovani`) jdou smazat jen kaskádou (D2). Tím je odmítnut i každý REPLACE (konfliktní klauzule maže kolidující řádek, `recursive_triggers=ON`).
@@ -937,6 +965,8 @@ BEGIN SELECT RAISE(ABORT, 'udalost je jen pro pripis'); END;
 
 **PR 2c doplnil labely (`24` kap. 2.4, bez změny DDL):** `CiselnaRada.radyOd` a `evidencePrazdna`, `Konfigurace.cisloZarizeni`, `Certifikat.aktivniAlias`, `Udalost.posledniTypuSDetailem`, `rozhodnutiSituace`, `nevyresenyKlon` a `pocetTypuSDetailemOd` (K5 A). `DbInfo.novaInstalace` (změna `instalace` při „novém Z“) zůstává **fáze 4 / PR 5**.
 
+**PR 5a doplnil labely (`25` kap. 2.4):** `CiselnaRada` (`posledniVRade`, `zvysitRadu`, kontrola hodin `posledniCasTrzeb`/`posledniCasCisel`/`maxRokCisel` a varianty `…Po`/`…Do` se snímkem `snimekId`, `rezervace`, `rezervacniPolozky`, `propadlaVObdobi`), `Pokus.datPrijOvereny` a `existujePrijato`, `Trzba` (`vlozenoId`, `podleId`, `sumaStoren`, `neodeslaneEic`, `posledniTrzba`), `Konfigurace` (`zalozitPokladnu`, `upravitPokladnu`; **`ulozitPokladnu` jen testy**), `DbInfo.novaInstalace`, `Udalost` (`posledniTypuSPrefixem`, `pocetTypuSPrefixemOd`, `auditVolbyOd`); `Polozka.podleTrzby` je podle `25` 2.4 zatím neimplementováno (fáze 4). Žádné `RETURNING` (Android 12 = SQLite 3.32).
+
 **PR 2 obsahuje jen labely pro fixture testů a ty, jejichž SQL tento dokument předepisuje:** `Konfigurace` (`ulozitPokladnu`, `ulozitProdejce`, `ulozitNastaveni` – upsert `ON CONFLICT (id|klic) DO UPDATE`), `Certifikat.vlozit`, `CiselnaRada` (`zalozitRadu` – `INSERT … SELECT … WHERE NOT EXISTS`, bez konfliktní klauzule; `vlozitCislo`, `pouzitRezervaci`, `propadnout` – oba jen `WHERE … AND stav = 'REZERVOVANO'`; `vlozitRezervaci`, `vlozitRezervacniPolozku`, `smazatRezervacniPolozky`), `Trzba` (`vlozit`, `potvrdit`), `Polozka.vlozit`, `Pokus` (`zahajit`, `ukoncit`, `naLokalniChybu`, `prerusit` – vše `… AND stav = 'PROBIHA'`; `vlozitVarovani`), `Udalost.zapsat`; `DbInfo` beze změny. Ostatní labely přidají PR 2b, 5 a 6. Výčty mají adaptéry `KodAdapter` přes výslovný `kod` (ne `name`), `trzba.prostredi` přes `kodDb`; `PokladnaDb` vzniká jen v `pokladnaDb(driver)`. Generovaná třída `core.db.Varovani` koliduje jménem s `cz.ok3nko.eet.api.Varovani` (PR 3a) – v doméně import s aliasem.
 
 ```sql
@@ -953,7 +983,7 @@ WHERE stav_eet = 'CEKA' AND dalsi_pokus_po IS NOT NULL
 - **Stav tržby je souhrn, detail je v pokusech.** `pok`/`dat_prij` na tržbě kryje trigger D-1.
 - **Storno** odkazuje na původní tržbu jen lokálně (`03` kap. 2.3).
 - **`data_xml` ↔ sloupce (v3.4):** CHECK hlídá atributy `eic_popl`, `id_jednotky`, `id_pokl`, `porad_cis` a `celk_trzba` (formát `EetFormat.amount`; povolené znaky polí se neescapují). `dat_trzby` (čas v `Europe/Prague`) CHECK neověřuje, hlídá ho aplikace a obnova (kap. 6.6.2).
-- **Jedno číslo = jedna tržba** přes samostatný index `trzba_porad_cis`, ne `UNIQUE` ve sloupci: náprava odmítnuté tržby podle R17 nebude potřebovat přestavbu tabulky evidence (kap. 8). Varianta (a) „stejné `porad_cis` s opravenými Daty“ nahradí index (`DROP INDEX` + např. částečný index nad nenahrazenými tržbami), varianta (b) „nová tržba s novým `porad_cis` a lokální vazbou“ přidá `ADD COLUMN nahrazuje_trzba_id INTEGER REFERENCES trzba (id)` a úpravu triggeru `trzba_storno` (storno nahrazené tržby). Rozhodne se po odpovědi FS (kap. 15).
+- **Jedno číslo = jedna tržba** přes samostatný index `trzba_porad_cis`, ne `UNIQUE` ve sloupci: náprava odmítnuté tržby podle R17 nebude potřebovat přestavbu tabulky evidence (kap. 8). Varianta (a) „stejné `porad_cis` s opravenými Daty“ nahradí index (`DROP INDEX` + např. částečný index nad nenahrazenými tržbami), varianta (b) „nová tržba s novým `porad_cis` a lokální vazbou“ přidá `ADD COLUMN nahrazuje_trzba_id INTEGER REFERENCES trzba (id)` a úpravu triggeru `trzba_storno` (storno nahrazené tržby). Rozhodne autor (`26` D1).
 - **Neplatná odpověď** se ukládá s `duvod` a surovým POK (zkráceným) v `text`.
 
 ---
@@ -1062,6 +1092,8 @@ Blokace se odvozují z DB, takže přežijí restart. **Relevantní pokus (N6)**
 | T8 | Otevření DB | `prerusitBezici` + `udalost(PRERUSENY_POKUS)` | kap. 3.5 |
 | T9 | Zrušení korutiny / výjimka | `finally`: `prerusit(id)` | – |
 | T10 | Zásah | `znovuZaradit` nebo `udalost(ZASAH_BLOKACE)` | `zpracuj(RUCNE)` |
+
+**PR 5a (v3.8, `25` kap. 3.2, 3.5, 5):** T1–T3 běží v jedné transakci v pořadí `overZarizeniProProdej` → pokladna → kontrola hodin → číslo → ověření (b) proti trezoru → Data (`kontrolaDat`) → řada, číslo, tržba, položky; `predProdejem` je první krok i u storna. **T2a** navíc ověří rezervaci proti stavu řady v trezoru (`RestartRady`, ne-li `vDb ≥ vTrezor`). **T2b** `zrusQr` neprochází kontrolou hodin a propadne číslo jako `ZRUSENO` (rezervace z tohoto běhu) nebo `NEDOKONCENO`. Commit a kroky po něm běží v `NonCancellable`; po commitu je výsledek vždy `Ok`, háček PR 6 (`poVzniku`) se nikdy neblokuje a jeho výjimka výsledek nemění. Prodej tržbu jen založí (`CEKA`, `data_xml` jednou, bez pokusu); první pokus a T4 řeší PR 6. **Bez PR 6 se tržba neodešle, tedy není evidovaná nejpozději při uskutečnění (§ 16 odst. 1 ZoET; bez pokusu se nepoužije ani § 20, hrozí přestupek podle § 24; `04` kap. 3.3, 3.5) – proto žádný release s PR 5 bez PR 6.**
 
 **`prvni_zaslani`** (R24) je `true`, právě když neexistuje pokus, který mohl opustit zařízení (stav ≠ `LOKALNI_CHYBA`).
 
@@ -1254,37 +1286,23 @@ První pokus používá `pokladna.mezni_doba_ms` (≥ 2000, výchozí 3000). Opa
 
 ### 6.2 Atomické přidělení a věrohodnost hodin (D-d)
 
-```kotlin
-fun prideleni(ucel: Ucel, stav: StavCisla, ted: Long): String = db.transactionWithResult {
-    kontrolaHodin(ted)                                 // D-d
-    val rok = PragueTime.rok(ted); val z = konfigurace.pokladna().cisloZarizeni
-    q.zalozitRadu(rok, z)
-    check(q.zvysitRadu(rok, z).value == 1L)
-    val n = q.posledniVRade(rok, z).executeAsOne()
-    val porad = formatPoradCis(rok, z, n)
-    q.vlozitCislo(porad, rok, z, n, ucel, stav, ted, uzavren = if (stav == POUZITO) ted else null)
-    porad
-}
+**[PR 5a hotovo, v3.8]** Atomické přidělení (`prideleni`, kostra transakce) a kontrola hodin (`KontrolaHodin`) jsou popsané v `25` kap. 3–4; pseudokód v3.7 je nahrazen odkazem. Shrnutí:
 
-/** Srozumitelná chyba v UI místo pádu na CHECK rok BETWEEN 2026 AND 2099. */
-fun kontrolaHodin(ted: Long) {
-    val minimum = maxOf(BUILD_EPOCH_S, (q.posledniDatTrzby() ?: 0) - 5 * 60)            // tolerance korekce NTP
-    val maxRok = q.posledniDatPrij()?.let { PragueTime.rok(it) + 1 }
-    if (ted < minimum || (maxRok != null && PragueTime.rok(ted) > maxRok)) {
-        audit.neverohodnyCas(ted); throw NeverohodnyCas(ted, minimum, maxRok)          // „Zkontrolujte datum a čas telefonu“
-    }
-}
-```
+- číslo vzniká jen zvýšením řady (`zalozitRadu` → `zvysitRadu` → `vlozitCislo`, triggery `cislo_z_rady`, `rada_po_jedne`), až po všech kontrolách a po sestavení Data (`NeplatnaData` číslo nespotřebuje);
+- kontrola hodin (`25` 4.2, první zásah rozhoduje): rok mimo 2026–2099; `ted < MIN_CAS_KODU_S` (konstanta v `core`, aktualizuje se při vydání, `21`); `ted` o víc než 300 s před posledním záznamem v DB; `ted` před **ověřeným** časem FS (`dat_prij` z pokusu `PRIJATO` s \|`dat_prij` − `dat_odesl`\| ≤ 600 s, nebo `casFs` z trezoru [P1 A]; neověřený budoucí `dat_prij` se ignoruje); `rok(ted) < R` (potvrzený rok, viz níže); [P1 A] u nové produkční DB s prázdnou evidencí bez ověřeného času jednorázové potvrzení data (`OVERIT_DATUM`);
+- **pravidlo „rok(ted) > rok(posledního `dat_prij`) + 1“ z v3.7 je vypuštěno** [ODCHYLKA, `25` 4.2]: po sezónní pauze delší než rok by blokovalo natrvalo (bez tržby nepřijde odpověď FS a `dat_prij` se neposune). Hodiny napřed zachytí FS varováním 4 (jen při `dat_trzby` > 2 h po `dat_prij`, `01` kap. 5.1; menší odchylku hlídá PR 8 proti `dat_prij`, > 2 min) a PR 6/8 je ohlásí jako `ODCHYLKA_CASU`;
+- potvrzení času obsluhou za PINem (`potvrdCasTelefonu(token)`, [P2 A]; ne u hodin před `MIN_CAS_KODU_S`, před ověřeným časem FS ani u roku mimo 2026–2099): verdikt se v transakci přepočítá, token nese důvod a prostředí, okno 10 min, vylučování podle snímku `idT`/`idC`, audit `NEVEROHODNY_CAS("potvrzeno;…")`; PR 6 po prvním `PRIJATO` porovná `dat_prij` s `ted` (|Δ| > 600 s → `ODCHYLKA_CASU("zdroj=POTVRZENI")`);
+- `PLAYGROUND`: pravidla bez trezoru a bez potvrzení data; `JEN_OVERENI` kontrolu nespouští.
 
 U hotovosti a storna proběhne přidělení ve stejné transakci jako vznik tržby. Po commitu se `(rok, Z, posledni)` zapíše do trezoru (**iOS Keychain i Android soubor mimo DB podle [K6 A], `24`; skutečný trezor PR 7**; jen PRODUKCE, nikdy rok > `rok(ted)`). Chyba zápisu prodej neruší.
 
-**PR 5 (`24` kap. 14, podmínky merge):** (a) `kontrolaHodin`: `rok(ted) < R` → `NeverohodnyCas`, kde R = nejvyšší **potvrzený** rok (z řad vlastní nebo odložených DB, nebo rok, který mají v trezoru ≥ 2 položky s různým Z); osamělý odlehlý rok v trezoru jen varování (`ODCHYLKA_CASU`); (b) `prideleni` odmítne `(rok, Z, n)`, je-li `n ≤ posledni` v trezoru (všechny roky) – nutné i po potlačení `CIZI_ZNACKA` a po `potvrdPuvodniTelefon`, kdy se restart v témže běhu nekontroluje; (c) jediné místo přidělení volá `overZarizeniProProdej()` uvnitř `zapis {}`.
+**PR 5a (`24` kap. 14, podmínky merge; splněno):** (a) `kontrolaHodin`: `rok(ted) < R` → `NeverohodnyCas`, kde R = nejvyšší **potvrzený** rok (z řad vlastní nebo odložených DB, nebo rok, který mají v trezoru ≥ 2 položky s různým Z); osamělý odlehlý rok v trezoru jen varování (`ODCHYLKA_CASU`); **rok odložených DB se bere jen z věrohodně přečtených DB a jen roky ≤ rok(teď) + 1** [ODCHYLKA, `25` 0.8] (vadná odložená DB s rokem 2099 jinak nepotvrditelně zablokuje prodej; zbytkové riziko: hodiny o ≥ 2 roky zpět odložené DB neodhalí, chytí je pravidla 3 a 5, stavy řady a čas FS); (b) `prideleni` odmítne `(rok, Z, n)`, je-li `n ≤ posledni` v trezoru (všechny roky) – nutné i po potlačení `CIZI_ZNACKA` a po `potvrdPuvodniTelefon`, kdy se restart v témže běhu nekontroluje; (c) jediné místo přidělení volá `overZarizeniProProdej()` uvnitř `zapis {}`. Stav řady v trezoru se čte před prvním prodejem v běhu **single-flight** s limitem 3 s (vypršení = nedostupný trezor, kód `KOD_CASOVY_LIMIT`); `podporujeStavRady == false` v PRODUKCI → prodej stojí (`TREZOR_BEZ_PODPORY`, fail-closed), fronta běží (`25` 3.4, 0.8).
 
 ### 6.3 QR a propadlá čísla
 
 - Číslo vzniká při zobrazení QR.
 - **Kombinovaná platba (N3)**, podle `06` kap. 5.2 bod 4 (jedna tržba s celkovou částkou, část hotově, část QR): QR nese jen **část převodem**, `castka_qr = celkem − castHotove`. `zaplacenoQr` kontroluje `celkem − castHotove == castka_qr` a `celkem == rezervace.celkem`. Změna částky = zrušit a nová rezervace (jiný VS i částka v QR).
-- Po pádu se rezervace nezneplatní. UI nabídne „Nedokončená QR platba č. X, Y Kč“.
+- Po pádu se rezervace nezneplatní. UI nabídne „Nedokončená QR platba č. X, Y Kč“ (`NedokoncenaQr` jen z **minulých běhů**; rezervace z tohoto běhu se nehlásí). Zrušit propadne číslo jako `ZRUSENO` (rezervace z tohoto běhu) nebo `NEDOKONCENO` (po pádu, klon, restart řady); `25` kap. 5.3, 5.4.
 - **[náš výklad]** Propadlá čísla = mezery z neevidovaných tržeb (PP str. 10: nespojitá řada přípustná, „poplatník ji musí umět prokázat“). Evidence a export mezer s důvodem, časem a částkou. Dotaz na FS je v kap. 15.
 
 ### 6.4 Přechod roku
@@ -1295,7 +1313,7 @@ U hotovosti a storna proběhne přidělení ve stejné transakci jako vznik trž
 
 V1 je jedno zařízení na provozovnu. Každé zařízení má vlastní Z a `id_pokl` a nikdy nesdílí počítadlo.
 
-**PR 2c (hotovo; `24`, dříve návrh `22` kap. 8, rozhodnutí autora 13. 12. 2026):** [Q5 A] nová DB, která nenavazuje na dříve použitá čísla (restart řady, nová DB vedle odložené, nová DB s cizí značkou), dostane jen **„nové Z“**; volba „původní telefon“ ani posun řady se nenabízí. Vyloučená Z se čtou z odložených DB (jen pro čtení, zpevněně, `24` kap. 5.3) a ze všech stavů řady v trezoru (`nactiVolbuZ`; pravidla vylučování [K4 A] a neúplná volba [K3 A] v `24` kap. 5). Volba Z a `id_pokl` jsou PR 5, Z se vybírá náhodně z `volnaZ`. [Q6 A] dialog se zeptá „Prodává se na původním telefonu dál?“: ano → nové Z i nové `id_pokl`, ne → nové Z, `id_pokl` beze změny (implementace PR 5, souvisí s O2).
+**PR 2c (hotovo; `24`, dříve návrh `22` kap. 8, rozhodnutí autora 13. 12. 2026):** [Q5 A] nová DB, která nenavazuje na dříve použitá čísla (restart řady, nová DB vedle odložené, nová DB s cizí značkou), dostane jen **„nové Z“**; volba „původní telefon“ ani posun řady se nenabízí. Vyloučená Z se čtou z odložených DB (jen pro čtení, zpevněně, `24` kap. 5.3) a ze všech stavů řady v trezoru (`nactiVolbuZ`; pravidla vylučování [K4 A] a neúplná volba [K3 A] v `24` kap. 5). Volba Z a `id_pokl` jsou **PR 5b** (`25` kap. 6), Z se vybírá náhodně z `volnaZ`; volba funguje i bez rozhodnutí (onboarding, nastavení). **[ODCHYLKA `24` 5.2]** `NOVA_DB` s nakonfigurovanou pokladnou a prázdnou evidencí smí potvrdit stávající Z bez zdroje `DB_POKLADNA`, jen při splnění (a)–(c) z `25` 6.1. Výchozí `id_pokl` = `MOBIL-` + 4 znaky z `[A-HJ-NP-Z2-9]` (bez 0/O, 1/I) [P4 A]; vyčerpání Z v1 jen srozumitelná hláška a podpora [P5 A]. [Q6 A] dialog se zeptá „Prodává se na původním telefonu dál?“: ano → nové Z i nové `id_pokl`, ne → nové Z, `id_pokl` beze změny (implementace PR 5b; O2 uzavřena podle P4 A).
 
 ### 6.6 Obnova ze zálohy, klon, přeinstalace
 
@@ -1323,7 +1341,7 @@ V1 je jedno zařízení na provozovnu. Každé zařízení má vlastní Z a `id_
 2. **Příprava:** `PokladnaCore` zavřít, WorkManager a BGTask zastavit (zrušit naplánované práce).
 3. **Kopie zálohy:** dočasná kopie, starší schéma nejdřív migrovat v ní. `integrity_check`, `foreign_key_check`: `foreign_key_check` **uvnitř transakce přes pomocník `PragmySchematu`** (pravidlo v kap. 3.5 krok 4; jinak na Androidu 12 po migraci kopie falešně „bez porušení“). `integrity_check` je z pravidla vyňat (ověřuje schema cookie, přepíná se na čerstvé spojení jen pro čtení nebo běží před zpřístupněním API), jinak by transakce blokovala prodej.
 4. **Nová DB** (nový soubor) ze schématu aplikace. Na připojení, které dělá `ATTACH`, nastavit `trusted_schema=OFF`, `cell_size_check=ON`, `mmap_size=0` a připojit kopii jen pro čtení jako `zaloha`. V `zaloha.sqlite_master` ověřit, že každý zdroj je `type='table'` s očekávanými sloupci (žádné views ani triggery místo tabulek). Používat **jen plně kvalifikované názvy** (`zaloha.trzba`). Schéma a triggery zálohy se nikdy nespouštějí.
-5. **Přenos přes `INSERT … SELECT`:**
+5. **Přenos přes `INSERT … SELECT`** (řada se přehrává **po jednom**, číslo za číslem – triggery `rada_po_jedne`, `cislo_z_rady`, `trzba_shoda_cisla`, `25` kap. 2.5; před změnou instalace se zapíše audit `OBNOVA_ZALOHY`, který trigger `db_info_instalace_audit` vyžaduje):
    - **pořadí přehrání (D6, PR 2):** každá tržba vznikne jako `CEKA` (`trzba_vznik`), pak její pokusy **v pořadí `id`**, každý vznikne jako `PROBIHA` (`pokus_vznik`: jen `PROBIHA` k `CEKA`, `prvni_zaslani` podle historie) a hned se ukončí původním stavem (pokus `PROBIHA` ze zálohy jako `PRERUSENO`), pak varování, nakonec konečný stav tržby (`UPDATE` na `POTVRZENA` ověří trigger `trzba_potvrzeni`, `ODMITNUTA`);
    - **čísla s rezervací** (v záloze `POUZITO`, `PROPADLO` i `REZERVOVANO`): rezervace a její položky vzniknou jen k číslu `REZERVOVANO` (D3, D4), proto **postupně po jednom**: číslo jako `REZERVOVANO` → rezervace a položky → `pouzitRezervaci` (bylo `POUZITO`) nebo `propadnout` (bylo `PROPADLO`; `REZERVOVANO` ze zálohy jako `PROPADLO` / `OBNOVA_ZALOHY`) → další číslo; najednou smí existovat jen jedna rezervace (`cislo_jedna_rezervace`);
    - **pokusy po jednom:** vložit a hned ukončit, teprve pak další (`pokus_jeden_bezici`); `INSERT … SELECT` celé sady pokusů nejde;
@@ -1386,7 +1404,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 | Klon a restart (**PR 2c, hotovo**) | podrobně `24` kap. 10: `KlonOtevreniTest`, `PotlaceniTest`, `RozhodnutiZarizeniTest`, `CteniZarizeniTest`, `VolbaZSoubehTest`, `VypisyZarizeniTest`, `DetekceZarizeniTest`, `VyloucenaZTest`, `ZarizeniTrezorKontrakt`, `PragueTimeRokTest`, opt-in `MereniCteniOdlozenychTest`; všechny řádky rozhodovací tabulky, `Nedostupny` → bez dialogu, potlačení jen `CIZI_ZNACKA`, K2 A, K5 A, zpevněné čtení nedůvěryhodné DB. **Zbývá (PR 5, fáze 4):** výběr Z se zápisem, Z ze zálohy a z historie obnov, varování při opakované obnově téže zálohy |
 | Schéma a triggery | CHECK, UNIQUE, FK; neměnnost Dat, položek (a `SET NULL` na jiném sloupci projde, N11), certifikátu, identity čísla, `rezervace_qr` (D-c), `db_info`; `INSERT OR REPLACE` a DELETE `db_info` selžou; tržba jen `CEKA` s číslem `POUZITO` a účelem; `JEN_OVERENI` bez tržeb; `POTVRZENA` bez pokusu `PRIJATO` selže; ukončený pokus nejde změnit; `udalost` append-only; ~~mazání jen starších roků~~ evidence se ve fázi 2 nemaže (D1); Z = 0 jen v PG. **PR 2 (commonTest: JVM, iOS, Android):** `SchemaSnimekTest` (zlatý seznam 64 objektů, žádná konfliktní klauzule ani komentář v DDL, triggery jen `BEFORE` a jen `SELECT RAISE(ABORT …)`, `integrity_check`, `foreign_key_check`, cíle FK = PK/UNIQUE); `VycetCheckTest` (kódy výčtů = literály CHECK, každý kód projde, cizí selže, `KodAdapter`); `KonfiguraceSchemaTest` (CHECK, mezní doba 1999/2000/20000/20001, Z podle prostředí i upsertem, bez `db_info` fail-closed); `CertifikatSchemaTest` (neměnnost 12 sloupců, `id`/`rowid`, jeden aktivní, alias podle prostředí D12); `CiselnaRadaSchemaTest` (rozsahy, řada neklesá, identita, `rada_z_prostredi`, formát `printf`, `poradi` ≤ 9 999 999, přechody, nemazat v každém stavu i roce); `RezervaceSchemaTest` (D3, D4); `TrzbaSchemaTest` (vznik, `JEN_OVERENI`, CHECK, neměnnost, potvrzení D11 vč. cizího pokusu, jiného POK, jiného `dat_prij` a z `ODMITNUTA`); `StornoSchemaTest`; `PolozkaSchemaTest` (N11 `ADD COLUMN` + `SET NULL`); `PokusSchemaTest` (`pokus_vznik`, `prvni_zaslani` po `LOKALNI_CHYBA`/`PRERUSENO`/`NEDORUCENO`, hlavička, ukončený pokus, varování); `UdalostSchemaTest`; `ZadneReplaceTest` (`INSERT OR REPLACE`, `REPLACE INTO`, `UPDATE OR REPLACE` i `SET rowid =` pro každý klíč včetně částečných indexů, u aktuálního i staršího roku; žádná tabulka evidence se nezmění); `KaskadyTest` (simulace fáze 4 bez `trzba_nemazat`: potomci jen kaskádou, prodej se stornem v jednom DELETE, storno přes rok blokuje smazání staršího roku). Pragmy: `ignore_check_constraints = 0` ve zpětném čtení. **v3.4 (kontrolor):** konzistence `stav` × `kod_chyby` × `duvod` (platné i neplatné kombinace každé skupiny), `certifikat_id` NOT NULL a FK, POK 39 znaků, potvrzení podle prostředí (`test` 1/NULL/0, `-ff`/`-FF`/jiná koncovka v PG i produkci, bez `db_info`), `trzba_porad_cis`, formát `eic_popl`/`id_pokl`, shoda `data_xml` (každý atribut zvlášť, haléře, záporné storno). |
 | Migrace | ověření migrací (`verifySqlDelightMigration`, negativní kontrola kap. 8); `Schema1DbJvmTest` (jen JVM: text SQL v `1.db` = čerstvá DB = zlatý seznam, žádná data, `freelist_count = 0`); upgrade ze vzorku (`sqlite_master`, počty a SHA-256 všech tabulek evidence); snímek |
-| Číselná řada | souvislost; přechod roku; **D-d:** hodiny před datem buildu nebo před poslední tržbou (víc než 5 min), rok > poslední `dat_prij` + 1 → `NeverohodnyCas`, žádné číslo; QR: `celkem − castHotove ≠ castka_qr` → chyba (N3), kombinovaná platba uloží správný rozpad; souběh 100 korutin |
+| Číselná řada | souvislost; přechod roku; **D-d:** hodiny před `MIN_CAS_KODU_S` nebo před poslední tržbou (víc než 5 min), před ověřeným časem FS, rok pod potvrzeným rokem → `NeverohodnyCas`, žádné číslo (**pauza > 1 rok prodej neblokuje**, pravidlo `rok > rok(dat_prij) + 1` neexistuje); testy PR 5a podrobně `25` kap. 11 (`PrideleniCislaTest`, `KontrolaHodinTest`, `ProdejHotoveTest`, `QrRezervaceTest`, `StornoTest`, `SchemaPr5Test`, `kontrola-sql.sh --samotest`, opt-in `MereniProdejeTest`); QR: `celkem − castHotove ≠ castka_qr` → chyba (N3), kombinovaná platba uloží správný rozpad; souběh 100 korutin |
 | Data | bajtově shodná Data u všech pokusů; UUID různé; `prvni_zaslani` po `LOKALNI_CHYBA` opět true |
 | Automat | tabulka 5.2 (každý řádek). **K1, K2.** **N1:** neúspěšný první pokus, síť beze změny → doslání naplánované. **N4:** spouštěč přijde těsně před `unlock` → další průchod proběhne; `RUCNE` během dávky ukončené `CEKA_NA_SIT` → nový průchod. **K6:** trvalý kód 8 nezablokuje ostatní. **N10:** `PRIJATO` zruší backoff kódu 8, ne backoff neplatné odpovědi. **T5r:** chyba zápisu `PRIJATO` → opakovaný zápis uspěje; trvalé selhání → `PRERUSENO` + audit, tržba `CEKA`. Kritická neplatná odpověď → konec + blokace; −1 bez UUID; Fault Server/Client; potvrzená tržba se nikdy neodešle. |
 | Blokace | každá blokace vzniká a uvolňuje se podle 5.3 a přežije restart; **N6:** `NEDORUCENO`/`DOCASNA_CHYBA` po kódu 4 blokaci neruší; **N14:** `PODPIS` → automatický pokus po 15 min; **D-f:** `KLIC_DOCASNE_NEDOSTUPNY` 2× v popředí odemčeno → `PODPIS`; při blokaci tržba vzniká; **R27:** u `CERT_NEPOUZITELNY`, `PODPIS`, `PROSTREDI_NEPOVOLENO` se první pokus neprovede (`PRVNI_POKUS_BLOKOVAN`), u `CERTIFIKAT_ODMITNUT`, `EIC`, `SYSTEMOVA`, `ODPOVED_PROSTREDI` se provede a dávka přesto neběží; `PRIJATO` prvního pokusu blokaci zruší. **R29:** 2× jiný kladný kód → bez `SYSTEMOVA`. **R27 upřesnění:** pokus s `pri_blokaci = 1` a výsledkem kód 3 / kritická neplatná odpověď / kód 6 blokaci nezruší ani nenahradí (`ODPOVED_PROSTREDI`, `SYSTEMOVA`, `CERTIFIKAT_ODMITNUT` trvají); `PRIJATO` při blokaci → dávka doslala frontu; souběh (certifikát v rezervě mezi kontrolou a pokusem) → `PRVNI_POKUS_BLOKOVAN`; `znovuZaraditVse` (fáze 4) vrátí všechny `ODMITNUTA` se stejnými Daty a jedním auditem |
@@ -1438,6 +1456,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 | U5 | chyba vlastního kódu |
 | U6 | cloudová záloha nebo přenos zařízení |
 | U7 | root/jailbreak – mimo rozsah |
+| U8 | insider: majitel nebo obsluha ovládá hodiny, UI a PIN (potvrzení času, storno); opatření a hrozby R1–R15: `25` kap. 13 |
 
 | Hrozba | Aktiva | Opatření |
 |---|---|---|
@@ -1496,7 +1515,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 | R14 | PIN | **mimo DB** | – | **SCHVÁLENO autorem 12. 12. 2026** |
 | R15 | Trvanlivost | **`synchronous=FULL` se zpětným čtením; iOS `fullfsync` po změření (O4)** | – | **SCHVÁLENO autorem 12. 12. 2026** |
 | R16 | Množství | **tisíciny; `ext_*` v2** | – | **SCHVÁLENO autorem 12. 12. 2026** |
-| R17 | Odmítnutá tržba | kód 4: `CEKA` a automaticky po změně certifikátu; 2/3/6/7: `ODMITNUTA`, jen ruční zařazení se stejnými Daty; náprava po odpovědi FS: (a) stejné `porad_cis` s opravenými Daty, nebo (b) nová tržba s novým `porad_cis` a lokální vazbou | do odpovědi FS jen ruční zařazení | **SCHVÁLENO autorem 12. 12. 2026** |
+| R17 | Odmítnutá tržba | kód 4: `CEKA` a automaticky po změně certifikátu; 2/3/6/7: `ODMITNUTA`, jen ruční zařazení se stejnými Daty; náprava podle rozhodnutí autora (`26` D1): (a) stejné `porad_cis` s opravenými Daty, nebo (b) nová tržba s novým `porad_cis` a lokální vazbou | do rozhodnutí autora jen ruční zařazení | **Základ (ruční zařazení) schválen autorem 12. 12. 2026; náprava (a)/(b) (D1) NENÍ schválená:** (a) je jen doporučená, autor rozhodne podle `26` D1 před zmrazením schématu v1 (nejpozději před ostrým provozem). **[P8 A, 14. 12. 2026]** trigger `trzba_shoda_cisla` hlídá jen první tržbu k číslu, takže (a) nebrání (dnes ji odmítne `trzba_porad_cis`, kap. 4.6) |
 | R18 | Schéma ve fázi 2 | jádro; zbytek v1 ve fázi 4 | – | **SCHVÁLENO autorem 12. 12. 2026** |
 | R19 | iOS Keychain | `AfterFirstUnlockThisDeviceOnly`, `KlicDocasneNedostupny`, ochrana souborů. V3 mění způsob zjištění dostupnosti (sonda místo `isProtectedDataAvailable`, N-1) | – | **SCHVÁLENO autorem 12. 12. 2026** (oprava v3 k informaci) |
 | R20 | SOAP Fault | Server → dočasná, Client → odmítnuto | – | **SCHVÁLENO autorem 12. 12. 2026** |
@@ -1519,7 +1538,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 ## 13. Otevřené otázky
 
 1. **O1** Údaje prodávajícího na kopii účtenky: aktuální, nebo snímek z doby prodeje? (fáze 4)
-2. **O2** Výchozí `id_pokl`: `MOBIL1`, nebo `MOBIL{Z}`?
+2. **O2** ~~Výchozí `id_pokl`: `MOBIL1`, nebo `MOBIL{Z}`?~~ **Uzavřeno 14. 12. 2026 [P4 A]:** `MOBIL-` + 4 náhodné znaky z `[A-HJ-NP-Z2-9]` (bez 0/O, 1/I), nikdy odvozené ze Z (`25` kap. 6.4; implementace 5b).
 3. **O3** HTTP/1.1 na iOS (Darwin to vynutit neumí): **ověřeno 12. 12. 2026** (ALPN nevyjednán, PG bez `Alt-Svc`), uzavřít variantou A s podmínkou zopakovat ALPN/`Alt-Svc` před ostrým provozem (fáze 6); CIO vyloučeno (F12), `19` kap. 5.
 4. **O4** iOS `fullfsync`: změřit a rozhodnout.
 5. **O5** OID politiky playgroundu (`02` 10.2 vs. `03` 10.4): **vyřešeno N-4** (vydavatel primárně, obě OID akceptována v PG). `03` kap. 4.2 opraveno 12. 12. 2026.
@@ -1532,7 +1551,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 12. **O12 (závěrečné review PR 2) – rozhodnout před zmrazením v1 (R12):** DB v režimu `JEN_OVERENI` (R22) nemá kam zapsat ověřovací zprávy: `pokus_odeslani.trzba_id` je `NOT NULL` a tržba v tomto režimu nevznikne (`trzba_vznik`), typ události pro ověření chybí. Varianty: vlastní tabulka ověřovacích zpráv, nebo typ `udalost` s výsledkem v `detail`.
 13. **O13 ([Q5 A], PR 2c, `22` kap. 8) – rozhodnuto 13. 12. 2026:** číslování po restartu řady, nové DB vedle odložené a nové DB s cizí značkou: jen „nové Z“ (9 na rok, přeinstalace jsou vzácné), nikdy posun řady. Důvod: čísla mezi DB a trezorem byla použita, trezor smí být pozadu (zápis po commitu může selhat) a Android stav řady nemá. FS duplicitní `porad_cis` s jinými Daty přijme (páruje šestici `eic|jednotka|pokladna|porad_cis|dat_trzby|částka`), škoda je v neprokazatelné logické řadě a v duplicitním VS v QR i čísle dokladu. **Implementováno v PR 2c** (detekce a `nactiVolbuZ`, `24`); volba Z, onboarding a `id_pokl` ([Q6 A]) PR 5.
 14. **O14 ([Q8 A], fáze 4) – rozhodnuto 13. 12. 2026:** doslání tržeb `CEKA` z odložené (poškozené) DB. Odložený soubor se otevře jen pro čtení (`CteciDb`, Data beze změny, `prvni_zaslani = false`) a tržby se dosílají. Po doslání, nebo po výslovném potvrzení uživatele s auditem (`udalost` s názvem souboru), je soubor „vyřešený“, varování `OdlozeneDb` a blokace notifikace 24 h končí; soubor se nemaže. **Podmínka ostrého provozu** (fáze 4/6). V PR 2b je jen trvalé kritické varování, stav „vyřešeno“ zatím neexistuje.
-15. **O15 (`24`, K9r) – PR 5:** vyčerpání Z (`volnaZ` prázdné, tj. všech 9 Z letos použito nebo vyloučeno): v1 ukáže srozumitelný stav a prodej stojí; úniková cesta (např. ručně ověřené Z, nebo nový formát čísla) se rozhodne v návrhu PR 5.
+15. **O15 (`24`, K9r) – PR 5b – uzavřeno 14. 12. 2026 [P5 A]: v1 jen srozumitelná hláška (`ZVycerpano`, prodej stojí) a podpora, bez únikové cesty** (`25` kap. 6.6). Původní znění: vyčerpání Z (`volnaZ` prázdné, tj. všech 9 Z letos použito nebo vyloučeno): v1 ukáže srozumitelný stav a prodej stojí; úniková cesta (např. ručně ověřené Z, nebo nový formát čísla) se rozhodne v návrhu PR 5.
 
 ---
 
@@ -1563,7 +1582,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 ## 15. Dotazy na FS (epodpora@fs.gov.cz)
 
 1. **UUID při opakování:** P s.53 vs. P s.57 a PP str. 5, 33. Postupujeme s novým UUID.
-2. **Odmítnutí 2, 3, 6, 7:** doslat opravená Data se stejným `porad_cis`, nebo novou tržbu s novým `porad_cis`? Platí lhůta 48 h od původního `dat_trzby`?
+2. **Odmítnutí 2, 3, 6, 7** (dotaz se FS neposílá, rozhoduje autor, `26` D1; kap. 15 nahradí odkaz na `26` v další verzi): doslat opravená Data se stejným `porad_cis`, nebo novou tržbu s novým `porad_cis`? Platí lhůta 48 h od původního `dat_trzby`? (Náprava (a) je jen doporučená, R17/D1 není schválená; trigger `trzba_shoda_cisla` podle [P8 A] hlídá jen první tržbu k číslu, takže (a) nebrání, `25` kap. 0.7.)
 3. **Propadlá čísla** z nezaplacených QR: je mezera přípustná a stačí lokální evidence (číslo, čas, důvod, částka)?
 4. **Opakované zaslání přijaté tržby:** původní, nebo nový POK? Párování podle klíče [ROZH 4]?
 5. **SOAP Fault `Server`:** dočasná chyba? Kdy server vrací Fault místo `Chyba`? Vrací brána (hlavička `X-Global-Transaction-Id` naznačuje IBM DataPower) při přetížení nebo porušení politiky `env:Client`? Podle R20 by šlo o odmítnutí a hrozila by lhůta 48 h. A jaký HTTP status a tvar odpovědi FS vrací při neplatném podpisu (kód 4 nebo Fault; související `18` O5 B)?

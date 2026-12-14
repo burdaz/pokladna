@@ -73,16 +73,16 @@ Jednoduchá, rychlá, open-source Android pokladna pro prodejce ve stánku. Umí
 
 ### 5.1 Prodej hotově
 1. Prodejce zadá částku (nebo ťuká předvolby položek) → **Hotově**.
-2. Volitelně zadá přijatou částku a aplikace ukáže, kolik vrátit.
+2. Volitelně zadá přijatou částku a aplikace ukáže, kolik vrátit. **Hotovost se zaokrouhluje na celé Kč, polovina od nuly** (24,50 → 25,00); zaokrouhlení spočítá `core` (UI částku nezadává) a uloží se jako položka „Zaokrouhlení“, `celk_trzba` je skutečně přijatá částka (rozhodnuto 14. 12. 2026; `25` kap. 5.1). Volitelné **spropitné** (jen hotovostní část) se eviduje jako položka „Spropitné“ a je součástí `celk_trzba` (`03` kap. 1.3, 2.4). V QR ani kombinované platbě se zaokrouhlení nepoužije (QR část je přesná; hotovostní část zadávat v celých Kč, haléře nese QR část; `25` kap. 5.1).
 3. Vznikne tržba (`dat_trzby` = teď, nové `porad_cis`), uloží se a odešle do EET na pozadí.
 4. Potvrzovací obrazovka: částka, číslo dokladu, stav EET (POK se doplní živě), tlačítka **Účtenka** a **Nový prodej**. Obrazovka se sama zavře do nového prodeje (nastavitelné, výchozí cca 10 s) nebo po ťuknutí.
 
 ### 5.2 Prodej QR
 1. Částka → **QR**. Aplikace zobrazí velký QR kód (SPAYD: IBAN, částka, VS, zpráva) a pod ním částku a VS čitelně.
 2. Zákazník zaplatí a ukáže potvrzení.
-3. **Zaplaceno** → vznikne tržba (`dat_trzby` = okamžik potvrzení) a pokračuje se jako v 5.1. **Zrušit** → nic se neeviduje.
+3. **Zaplaceno** → vznikne tržba (`dat_trzby` = okamžik potvrzení) a pokračuje se jako v 5.1. **Zrušit** → tržba nevznikne; přidělené číslo propadne a eviduje se jako propadlé (`ZRUSENO` při zrušení v témže běhu, `NEDOKONCENO` po pádu aplikace, zjištěném klonu nebo restartu řady; `25` kap. 5.3).
 4. Varianta: zákazník platí část hotově a část QR. Výsledkem je **jedna tržba s celkovou částkou** (metodika FS); způsob platby se ukládá jen lokálně. QR nese **jen část placenou převodem** (celkem − hotově); při „Zaplaceno“ se kontroluje, že rozpad sedí (`16` kap. 6.3).
-5. Číslo (VS) se přidělí při zobrazení QR a QR rezervace je neměnná. **Změna částky = zrušit a nová rezervace** (nové číslo i částka v QR). Po pádu aplikace se rezervace nezneplatní, aplikace nabídne „Nedokončená QR platba č. X, Y Kč“ k dokončení nebo zrušení.
+5. Číslo (VS) se přidělí při zobrazení QR a QR rezervace je neměnná. **Změna částky = zrušit a nová rezervace** (nové číslo i částka v QR). Po pádu aplikace se rezervace nezneplatní, aplikace nabídne „Nedokončená QR platba č. X, Y Kč“ k dokončení nebo zrušení (jen rezervace z dřívějšího spuštění; rezervace z aktuálního běhu se jako nedokončená nehlásí). **Zrušení kombinované platby** po převzetí hotovosti by nechalo hotovost neevidovanou: aplikace na to upozorní a nabídne prodej hotově na hotovostní část (nová tržba), nebo vrácení hotovosti zákazníkovi (`25` kap. 5.3 T2b).
 
 **Právní poznámka:** okamžikem tržby je vydání platebního příkazu zákazníkem (§ 16 odst. 2 ZoET). Potvrzení „Zaplaceno“ po předložení odeslané platby to prakticky splňuje. Ověření připsání na účet je čistě kontrola prodejce.
 
@@ -95,7 +95,8 @@ Jednoduchá, rychlá, open-source Android pokladna pro prodejce ve stánku. Umí
 - V historii u tržby → **Storno** (chráněno PINem, pokud je nastaven).
 - Vznikne nová tržba se zápornou částkou a vlastním `porad_cis`. Lokálně se odkáže na původní tržbu (FS vazbu nevyžaduje).
 - Částečná vratka: storno zadané částky.
-- Neuskutečněný prodej (QR nezaplaceno) se neeviduje vůbec, viz 5.2.
+- Storno lze vystavit i k tržbě, kterou FS **odmítla** (`ODMITNUTA`): odešle se hned, aplikace varuje a vede k nápravě originálu (rozhodnuto 14. 12. 2026, P3 A; `25` kap. 5.5). Zbývající částka ke stornu = `celk_trzba` původní tržby včetně spropitného + součet dosavadních storen. Zaokrouhlení na celé Kč (polovina od nuly, záporná částka symetricky) jen u vratky hotově.
+- Neuskutečněný prodej (QR nezaplaceno) se neeviduje jako tržba; číslo propadne, viz 5.2.
 
 ### 5.5 Výpadek sítě
 - První pokus o odeslání proběhne vždy, i bez signálu, s mezní dobou odezvy (výchozí 3 s, minimum 2 s podle § 19 ZoET). **Výjimka:** když nejde podepsat ani odeslat (chybí nebo prošel certifikát, chyba klíče, nepovolené prostředí; `16` kap. 5.3, R27), tržba vznikne, ale první pokus se neprovede a aplikace výrazně varuje, že tržba není evidovaná včas (riziko podle ZoET, `04` kap. 3.5 a 6.1 bod 1).
@@ -115,8 +116,8 @@ Jednoduchá, rychlá, open-source Android pokladna pro prodejce ve stánku. Umí
 
 ### 5.8 Onboarding
 1. Údaje prodávajícího pro účtenku: jméno, IČO, adresa / sídlo, provozovna, text „Neplátce DPH“.
-2. EIČ (DIČ) a číslo **evidenční jednotky** z DIS+ (MOJE daně). Kontrola formátu: poslední cifra 1–4.
-3. `id_pokl`: předvyplněno (např. `MOBIL1`), lze změnit. Otázka „Používali jste aplikaci dříve?“ (Android po přeinstalaci) a případně volba čísla zařízení Z (`16` kap. 3.5, 6.6.1).
+2. EIČ (DIČ) a číslo **evidenční jednotky** z DIS+ (MOJE daně). Tvrdě se kontroluje formát EIČ (`CZ[0-9]{8,10}`) a `id_jednotky` (`[1-9][0-9]{0,8}`). Kontrolní součet EIČ (mod 11) a poslední cifra `id_jednotky` 1–4 (jinak varování FS 6) jen varují s potvrzením. **Změna EIČ** v nastavení je dovolená jen s varováním a potvrzením; čekají-li tržby (`CEKA`/`ODMITNUTA`) se starým EIČ, aplikace ukáže jejich počet (neměnná Data se odešlou i po výměně certifikátu; `25` kap. 6.5).
+3. `id_pokl`: předvyplněno náhodně `MOBIL-` + 4 znaky bez 0/O a 1/I (např. `MOBIL-K7M3`, rozhodnuto 14. 12. 2026, P4 A), lze změnit. **Povinná otázka „Používali jste aplikaci dříve?“** (bez výchozí odpovědi; odpověď ano → údaje o dříve použitém Z nebo posledním čísle, jinak je volba Z neúplná) a volba čísla zařízení Z (`16` kap. 3.5, 6.6.1; `25` kap. 6).
 4. Import certifikátu `.p12` + heslo (8 znaků). Klíč se uloží do Android Keystore jako nevyexportovatelný. Zobrazí se platnost.
 5. Bankovní účet pro QR (IBAN nebo číslo účtu Air Bank) a volitelný text zprávy.
 6. **Test spojení** ověřovacím módem (očekává se chyba 0).
@@ -132,7 +133,7 @@ Jednoduchá, rychlá, open-source Android pokladna pro prodejce ve stánku. Umí
 |---|---|---|
 | `porad_cis` (= číslo účtenky) | 10 číslic `RRZNNNNNNN`: RR = rok, Z = číslo zařízení (**0 = playground, 1–9 = produkce**, R8), NNNNNNN = pořadí v roce | povolené znaky splněny, unikátní pro zařízení, **použitelné přímo jako VS** |
 | VS v QR | = `porad_cis` | platbu dohledáte v My Air podle čísla účtenky |
-| `id_pokl` | konfigurovatelné, výchozí `MOBIL1` | – |
+| `id_pokl` | konfigurovatelné, výchozí `MOBIL-` + 4 náhodné znaky bez 0/O, 1/I (P4 A, 14. 12. 2026) | náhodné, nikdy odvozené ze Z; po klonu s prodejem na originálu nové |
 | Storno | vlastní `porad_cis` z téže řady | – |
 
 **Rozhodnuto (7. 12. 2026):** `porad_cis` (= VS) se přiděluje **už při zobrazení QR**. Pokud zákazník nezaplatí, číslo propadne a v řadě vznikne mezera. Mezery jsou podle všeho přípustné, protože FS vyžaduje unikátnost a logickou řadu, kterou poplatník umí prokázat, ne souvislost (PP str. 10) **[náš výklad]**, rozhodnuto v `26` D6. Propadlá čísla se lokálně evidují s důvodem, časem a částkou, aby byla mezera dohledatelná a šla exportovat.
@@ -159,7 +160,7 @@ CELKEM                       450,00 Kč
 Zaplaceno: hotově
 ---------------------------------------
 EET: POK 987a6be5-…-02
-EJ 181 · pokladna MOBIL1
+EJ 181 · pokladna MOBIL-K7M3
         Děkujeme za nákup
 ```
 
@@ -204,7 +205,7 @@ EJ 181 · pokladna MOBIL1
 | Rychlost | start aplikace do prodejní obrazovky < 2 s; dokončení prodeje bez čekání na síť |
 | Spolehlivost | tržba je v DB dřív, než odejde první požadavek; idempotentní doslání; žádný ztracený záznam ani při pádu; poškozená nebo nedostupná DB se nikdy potichu nenahradí prázdnou ani nesmaže (`16` kap. 3.5) |
 | Bezpečnost | privátní klíč v Android Keystore, nevyexportovatelný; DB **bez vlastního šifrování**, spoléhá na šifrování zařízení (povinné od Androidu 10, tedy vždy) a izolaci aplikace (rozhodnuto); záloha nešifrovaná (bez klíče), s upozorněním; PIN na citlivé akce; nic citlivého v logu |
-| Čas | kontrola odchylky hodin proti `dat_prij` z odpovědi FS; při rozdílu > 2 min varování. **Prodej odmítne nevěrohodné hodiny** (před datem buildu, víc než 5 min před poslední tržbou nebo rok o víc než 1 za posledním `dat_prij`) s výzvou „Zkontrolujte datum a čas telefonu“ (`16` kap. 6.2) |
+| Čas | kontrola odchylky hodin proti `dat_prij` z odpovědi FS; při rozdílu > 2 min varování. **Prodej odmítne nevěrohodné hodiny** (před minimálním časem kódu, víc než 5 min před poslední tržbou nebo záznamem, před ověřeným časem FS, rok pod potvrzeným rokem; pauza delší než rok prodej neblokuje) s výzvou „Zkontrolujte datum a čas telefonu“. Obsluha může čas telefonu **potvrdit za PINem** (ne u hodin před minimálním časem kódu, před ověřeným časem FS ani u roku mimo 2026–2099; opíše dnešní datum; u nové produkční DB jednorázové potvrzení data, P1 A, P2 A); potvrzení se auditují a po prvním přijetí FS se čas znovu porovná (`16` kap. 6.2, `25` kap. 4) |
 | Platforma | **Android 12+ (minSdk 31) a iOS 16+** (rozhodnuto, viz `08-volba-technologie.md`); ověřit import legacy .p12 na obou |
 | Jazyk | čeština (v1), architektura připravená na další jazyky |
 | Diagnostika | log komunikace s EET (bez klíče), `X-Global-Transaction-Id`, export logu pro podporu |
