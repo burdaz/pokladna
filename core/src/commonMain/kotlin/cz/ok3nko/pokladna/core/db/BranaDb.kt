@@ -230,7 +230,9 @@ internal class ZaviracDriveru(private val d: SqlDriver, private val log: Logger?
 
     fun zavri() {
         if (!zavreno.compareAndSet(expectedValue = false, newValue = true)) return
-        runCatching { d.close() }.onFailure { log?.w { "Zavření driveru selhalo: ${it::class.simpleName}" } }
+        runCatching { d.close() }.onFailure {
+            log?.w { "Zavření driveru selhalo: ${it::class.simpleName} kód=${sqliteKod(it)}" }
+        }
     }
 }
 

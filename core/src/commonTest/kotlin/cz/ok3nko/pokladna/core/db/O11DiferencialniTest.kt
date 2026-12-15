@@ -17,6 +17,10 @@ import kotlin.test.assertTrue
  * nová tabulka vznikne ze `sqlite_master` čerstvé DB s přesunutými triggery (ostatní triggery a FK se nekopírují,
  * aby se porovnávalo jen to, co se přesunulo). Náhodné řádky (pevné semínko) INSERT i UPDATE musí v obou dopadnout
  * stejně – přijetí i odmítnutí, a po přijetí stejný obsah řádku.
+ *
+ * Doba běhu na iOS (řádově desítky sekund) závisí na tichém loggeru SQLiteru (`TichyLoggerSqliteru`):
+ * s výchozím loggerem SQLiter symbolizuje stack trace každé záměrné chyby a test trvá přes 1000 s
+ * a vyrobí stovky MB výstupu. Takové zpomalení signalizuje návrat výchozího loggeru.
  */
 class O11DiferencialniTest {
 
