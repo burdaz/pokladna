@@ -17,6 +17,13 @@ import kotlinx.cinterop.ExperimentalForeignApi
  * Verzi neřídí SQLiter (`NO_VERSION_CHECK`; nemá `downgrade` a create/upgrade spouští sám, O1),
  * ale společná [SpravaVerze]. `fullfsync` (O4 v docs/16) se v PR 1 nenastavuje.
  *
+ * **Logger SQLiteru je tichý ([TichyLoggerSqliteru]).** Výchozí logger SQLiteru vypisuje každou
+ * chybu (i očekávané `SQLITE_CONSTRAINT`, např. `UzBezi`) s plným symbolizovaným stack trace:
+ * je to pomalé (diferenciální test O11 na iOS simulátoru trval přes 1000 s), zahlcuje log
+ * zařízení a stack trace do něj zbytečně nese vnitřnosti.
+ * Výjimka se i tak vyhodí volajícímu; skrývá se jen výpis. Chyby DB mapuje
+ * `MapovaniVyjimek` a loguje je Kermit s redakcí.
+ *
  * @param adresar absolutní cesta k adresáři DB (povinná, B3)
  */
 internal class IosDriverFactory(private val adresar: String) : DriverFactory {
@@ -36,6 +43,7 @@ internal class IosDriverFactory(private val adresar: String) : DriverFactory {
                 version = NO_VERSION_CHECK,
                 create = {},
                 journalMode = JournalMode.WAL,
+                loggingConfig = DatabaseConfiguration.Logging(logger = TichyLoggerSqliteru),
                 extendedConfig = DatabaseConfiguration.Extended(
                     foreignKeyConstraints = true,
                     recursiveTriggers = true,
