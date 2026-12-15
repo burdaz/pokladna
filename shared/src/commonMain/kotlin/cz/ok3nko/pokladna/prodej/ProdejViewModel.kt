@@ -6,8 +6,8 @@ import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.NovaPolozka
 import cz.ok3nko.pokladna.core.model.TrzbaId
-import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.jadro.ChipFronty
+import cz.ok3nko.pokladna.jadro.CtenaPokladna
 import cz.ok3nko.pokladna.jadro.HotovaTrzba
 import cz.ok3nko.pokladna.jadro.Jadro
 import cz.ok3nko.pokladna.jadro.Pripravenost
@@ -137,9 +137,10 @@ class ProdejViewModel(
         }
     }
 
-    private suspend fun pokladnaExistuje(j: Jadro): Boolean? = when (val p = j.konfigurace.pokladna()) {
-        is ProdejVysledek.Ok -> p.hodnota != null
-        else -> null // chyba čtení ≠ prázdná DB
+    private suspend fun pokladnaExistuje(j: Jadro): Boolean? = when (j.pokladna()) {
+        CtenaPokladna.Zadna -> false
+        is CtenaPokladna.Existuje -> true
+        CtenaPokladna.Nedostupna -> null // chyba čtení ≠ prázdná DB
     }
 
     private fun sestav(l: Lokalni, e: Externi, p: List<Predvolba>, sp: StavProdeje): ProdejUiState {

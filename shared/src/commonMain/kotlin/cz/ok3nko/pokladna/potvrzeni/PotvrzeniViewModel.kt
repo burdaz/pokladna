@@ -155,18 +155,22 @@ class PotvrzeniViewModel(
         when (s) {
             is StavJadra.Otevreno -> {
                 val f = s.jadro.fronta
-                combine(f.stavTrzby(TrzbaId(trzbaId)), f.stav) { t, sf ->
-                    EetStav(
-                        radek = radekEet(t, sf, test),
-                        fronta = sf,
-                        ceka = t as? StavEetTrzby.Ceka,
-                        fs = (t as? StavEetTrzby.Potvrzena)?.varovani.orEmpty(),
-                    )
-                }
-                    // Flow skončí při zavření DB: není to „Neexistuje“, přihlásíme se znovu po dalším Otevreno
-                    .onCompletion { cause ->
-                        if (cause == null) emit(EetStav(RadekEet.Nacitam, StavFronty.POCATECNI, null, emptyList()))
+                // Flow skončí při zavření DB: není to „Neexistuje“ (null = Načítám), přihlásíme se znovu po dalším Otevreno
+                val trzba = f.stavTrzby(TrzbaId(trzbaId))
+                    .map<StavEetTrzby, StavEetTrzby?> { it }
+                    .onCompletion { cause -> if (cause == null) emit(null) }
+                combine(trzba, f.stav) { t, sf ->
+                    if (t == null) {
+                        EetStav(RadekEet.Nacitam, StavFronty.POCATECNI, null, emptyList())
+                    } else {
+                        EetStav(
+                            radek = radekEet(t, sf, test),
+                            fronta = sf,
+                            ceka = t as? StavEetTrzby.Ceka,
+                            fs = (t as? StavEetTrzby.Potvrzena)?.varovani.orEmpty(),
+                        )
                     }
+                }
             }
 
             else -> flowOf(EetStav(RadekEet.Nacitam, StavFronty.POCATECNI, null, emptyList()))

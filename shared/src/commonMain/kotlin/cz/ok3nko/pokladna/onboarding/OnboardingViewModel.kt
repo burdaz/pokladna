@@ -8,6 +8,7 @@ import cz.ok3nko.pokladna.core.UdajePokladny
 import cz.ok3nko.pokladna.core.VarovaniUdaju
 import cz.ok3nko.pokladna.core.ZmenaZVysledek
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.jadro.CtenaPokladna
 import cz.ok3nko.pokladna.jadro.Jadro
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
@@ -88,7 +89,7 @@ class OnboardingViewModel(private val zdroj: ZdrojJadra, private val nahoda: Ran
         predvyplneno = true
         val j = jadro() ?: return
         viewModelScope.launch {
-            val existujici = (j.konfigurace.pokladna() as? ProdejVysledek.Ok)?.hodnota
+            val existujici = (j.pokladna() as? CtenaPokladna.Existuje)?.udaje
             val cert = (j.certifikaty.aktivni() as? ProdejVysledek.Ok)?.hodnota
             _stav.update { s ->
                 s.copy(

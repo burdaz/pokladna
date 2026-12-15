@@ -4,6 +4,7 @@ import cz.ok3nko.pokladna.core.KonfiguracePokladny
 import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.PokladnaCore
 import cz.ok3nko.pokladna.core.RozhodnutiZarizeni
+import cz.ok3nko.pokladna.core.UdajePokladny
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.cas.StavCasu
@@ -56,6 +57,9 @@ interface Jadro {
     val upozorneni: StateFlow<List<UpozorneniPriOtevreni>>
     val certifikaty: SpravaCertifikatu
 
+    /** Přečte uloženou pokladnu (`konfigurace.pokladna()`). */
+    suspend fun pokladna(): CtenaPokladna
+
     fun prepocitejCas()
 
     fun potvrd(u: UpozorneniPriOtevreni)
@@ -76,6 +80,14 @@ class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu) : Jadro {
     override val rozhodnutiZarizeni: StateFlow<RozhodnutiZarizeni?> get() = core.rozhodnutiZarizeni
     override val upozorneni: StateFlow<List<UpozorneniPriOtevreni>> get() = core.upozorneni
     override val certifikaty: SpravaCertifikatu = core.spravaCertifikatu(klice)
+
+    override suspend fun pokladna(): CtenaPokladna = when (val p = core.konfigurace.pokladna()) {
+        is ProdejVysledek.Ok -> p.hodnota?.let {
+            CtenaPokladna.Existuje(UdajePokladny(it.eicPopl, it.idJednotky, it.idPokl, it.mezniDobaMs))
+        } ?: CtenaPokladna.Zadna
+
+        else -> CtenaPokladna.Nedostupna
+    }
 
     override fun prepocitejCas() = core.prepocitejCas()
 
@@ -125,4 +137,14 @@ class ZdrojJadraRelace(relace: RelacePokladny, private val klice: SpravaKlicu, s
             },
         )
     }
+}
+
+/** Přečtená konfigurace pokladny (`Pokladna` z `core` má interní konstruktor, UI pracuje s [UdajePokladny]). */
+sealed interface CtenaPokladna {
+    data object Zadna : CtenaPokladna
+
+    data class Existuje(val udaje: UdajePokladny) : CtenaPokladna
+
+    /** Chyba čtení (`DbNedostupna`, `Chyba`, …) ≠ prázdná DB. */
+    data object Nedostupna : CtenaPokladna
 }

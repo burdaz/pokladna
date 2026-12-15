@@ -3,7 +3,7 @@ package cz.ok3nko.pokladna.start
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cz.ok3nko.pokladna.core.OtevreniVysledek
-import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.jadro.CtenaPokladna
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
@@ -48,9 +48,10 @@ class StartViewModel(zdroj: ZdrojJadra, sestaveni: SestaveniInfo) : ViewModel() 
         when (s) {
             StavJadra.Neotevreno -> if (sestaveni.jeLadici) StartStav.Nacitam else StartStav.ProdukceNedostupna
             StavJadra.Otevira -> StartStav.Nacitam
-            is StavJadra.Otevreno -> when (val p = s.jadro.konfigurace.pokladna()) {
-                is ProdejVysledek.Ok -> if (p.hodnota == null) StartStav.Onboarding else StartStav.Prodej
-                else -> StartStav.BlokaceDb
+            is StavJadra.Otevreno -> when (s.jadro.pokladna()) {
+                CtenaPokladna.Zadna -> StartStav.Onboarding
+                is CtenaPokladna.Existuje -> StartStav.Prodej
+                CtenaPokladna.Nedostupna -> StartStav.BlokaceDb
             }
 
             is StavJadra.Chyba -> chyba(s.vysledek)
