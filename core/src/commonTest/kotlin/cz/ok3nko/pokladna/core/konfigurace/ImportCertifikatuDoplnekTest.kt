@@ -116,7 +116,10 @@ class ImportCertifikatuDoplnekTest {
         assertEquals(emptySet(), r.info)
     }
 
-    /** Neověřený `dat_prij` (odchylka od `dat_odesl` > 600 s) se do `tedRef` nepočítá. */
+    /**
+     * Neověřený `dat_prij` (odchylka od `dat_odesl` > 300 s – label `datPrijOvereny` po PR 6, týž jako fronta) se
+     * do `tedRef` nepočítá.
+     */
     @Test
     fun neoverenyDatPrijSeNepocita() = sCore { adresar ->
         val o = Otevirac(adresar)
@@ -125,14 +128,14 @@ class ImportCertifikatuDoplnekTest {
         val a = t.trzba()
         val p = t.pokus(a)
         val pok = t.pokProstredi(t.uuid(p))
-        t.ukonci(p, StavPokusu.PRIJATO, pok = pok, datPrij = t.cas + 601)
+        t.ukonci(p, StavPokusu.PRIJATO, pok = pok, datPrij = t.cas + 301)
         o.hodiny.cas = leafA.platnyOd - 601
         val s = c.spravaCertifikatu(FakeSpravaKlicu())
         assertEquals(ImportVysledek.Odmitnut(DuvodOdmitnutiImportu.JesteNeplati), s.importuj(PG_A, fronta))
-        // kontrola: ověřený dat_prij (odchylka 600 s) tedRef posune
+        // kontrola: ověřený dat_prij (odchylka 300 s) tedRef posune
         val b = t.trzba()
         val pb = t.pokus(b)
-        t.ukonci(pb, StavPokusu.PRIJATO, pok = t.pokProstredi(t.uuid(pb)), datPrij = t.cas + 600)
+        t.ukonci(pb, StavPokusu.PRIJATO, pok = t.pokProstredi(t.uuid(pb)), datPrij = t.cas + 300)
         assertIs<ImportVysledek.Aktivovan>(s.importuj(PG_A, fronta))
     }
 
