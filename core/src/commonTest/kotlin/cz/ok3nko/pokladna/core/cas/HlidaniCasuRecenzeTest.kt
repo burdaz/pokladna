@@ -47,6 +47,51 @@ class HlidaniCasuRecenzeTest {
         assertFalse(o.kotvaZTohotoBehu)
     }
 
+    /** Selhalo-li načtení při otevření, převezme se potvrzení z DB; existující paměť se nepřepíše. */
+    @Test
+    fun potvrzeniSePrevezmeZDbKdyzPametChybi() {
+        val hl = HlidaniCasuZaklad({ _, _ -> }, null, EetEnvironment.PLAYGROUND)
+        val a = PotvrzeniOdchylky(1, TED, 900_000, false)
+        hl.prevezmiPotvrzeni(null)
+        assertEquals(null, hl.potvrzeni())
+        hl.prevezmiPotvrzeni(a)
+        assertEquals(a, hl.potvrzeni())
+        hl.prevezmiPotvrzeni(a.copy(id = 2))
+        assertEquals(a, hl.potvrzeni())
+    }
+
+    /**
+     * Spotřeba jen v paměti (`prepocitej`) + T5 s dobrým pásmem do hodiny od posledního OK auditu: audit spotřeby
+     * se do DB zapíše (anti-flap ho nesmí potlačit); po zabití aplikace a dalším skoku hodin PIN neplatí.
+     */
+    @Test
+    fun spotrebaZPrepocitejSeVT5ZapiseDoDb() = sCore { a ->
+        val o = Otevirac(a)
+        val c = o.core()
+        fun okAudity() = c.auditTypu("ODCHYLKA_CASU").count { it.startsWith("zdroj=FS;pasmo=OK;") }
+        suspend fun pin() {
+            val n = assertIs<ProdejVysledek.NeverohodnyCas>(c.prodej.prodejHotove(listOf(pol()), h(4_500)))
+            c.prodej.potvrdCasTelefonu(assertNotNull(n.potvrzeni)).ok()
+        }
+        o.mereni(c, napredS = 900)
+        pin()
+        o.hodiny.skok(-900)
+        o.mereni(c, napredS = 0, pokusId = 2, trzbaId = 2) // první audit OK (anti-flap se zapne)
+        o.hodiny.skok(900)
+        o.mereni(c, napredS = 900, pokusId = 3, trzbaId = 3)
+        pin()
+        o.hodiny.skok(-900)
+        c.hlidaniCasu.prepocitej() // spotřeba jen v paměti
+        assertEquals(1, okAudity())
+        o.mereni(c, napredS = 0, pokusId = 4, trzbaId = 4) // do hodiny od OK auditu, přesto se zapíše
+        assertEquals(2, okAudity())
+        c.zavri()
+        val c2 = o.core()
+        o.hodiny.skok(900)
+        o.mereni(c2, napredS = 900, pokusId = 5, trzbaId = 5)
+        assertIs<ProdejVysledek.NeverohodnyCas>(c2.prodej.prodejHotove(listOf(pol()), h(4_500)))
+    }
+
     /** Bez příznaku `monotonicVcetneSpanku` se spánek nekontroluje: uspání nedá falešné `mono=NESPOLEHLIVE`. */
     @Test
     fun spanekBezPriznakuNedaFalesnyAudit() = sCore { a ->

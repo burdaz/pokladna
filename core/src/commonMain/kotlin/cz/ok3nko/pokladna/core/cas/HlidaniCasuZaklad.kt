@@ -67,7 +67,8 @@ internal class HlidaniCasuZaklad(
         )
         val spanek = hodiny?.monotonicVcetneSpanku == true
         // potvrzení 2a se čte z DB (autorita, i když se nepodařilo načíst paměť při otevření); paměť doplní spotřebu
-        val p2a = sloucPotvrzeni(potvrzeniZDb(db), pam.potvrzeni)
+        // surové potvrzení z DB: spotřebu zapsanou jen v paměti musí T5 s dobrým pásmem vynutit do DB
+        val p2a = potvrzeniZDb(db)
         val pot = db.udalostQueries.posledniPotvrzeniCasu(PREFIXY[0], PREFIXY[1], PREFIXY[2]).executeAsOneOrNull()
             ?.let { PotvrzeniCasu(it.id, it.cas) }
             ?: return KontextCasu(null, uzVyhodnoceno = false, a, pam, mono, spanek, p2a)
@@ -246,6 +247,11 @@ internal class HlidaniCasuZaklad(
 
     /** Paměťový snímek potvrzení 2a (kontrola v prodeji ověřuje i DB; docs/29 kap. 4.2). */
     fun potvrzeni(): PotvrzeniOdchylky? = pamet.potvrzeni
+
+    /** Převezme potvrzení z DB, když paměť žádné nemá (selhalo `nactiPriOtevreni`); jinak nic. */
+    fun prevezmiPotvrzeni(zDb: PotvrzeniOdchylky?) {
+        if (zDb != null && pamet.potvrzeni == null) pamet = pamet.copy(potvrzeni = zDb)
+    }
 
     /**
      * Po **commitu** potvrzení 2a (`potvrdCasTelefonu`, krok po commitu). Čekající audit spotřeby starého potvrzení se

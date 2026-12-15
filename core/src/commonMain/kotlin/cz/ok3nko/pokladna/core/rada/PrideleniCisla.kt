@@ -109,6 +109,8 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
     private fun PokladnaDb.vstupCasu(ted: Long): VstupCasu {
         val h = core.hlidaniCasu
         val mono = h.monoMs()
+        // selhalo-li načtení při otevření, paměť potvrzení nemá: převzít z DB (před odhadem kvůli spotřebě)
+        if (h.potvrzeni() == null) h.prevezmiPotvrzeni(HlidaniCasuZaklad.potvrzeniZDb(this))
         val odhad = h.odhadProKontrolu(ted, mono)
         val potvrzeni = odhad?.takeIf { VypocetCasu.jisteNad600(it.odchylkaMs, it.nejistotaMs) }?.let {
             HlidaniCasuZaklad.sloucPotvrzeni(HlidaniCasuZaklad.potvrzeniZDb(this), h.potvrzeni())
