@@ -95,6 +95,12 @@ EET_PLAYGROUND=1 ./gradlew :eet:jvmTest --tests '*PlaygroundIT*'   # reálně na
 ./gradlew :core:connectedAndroidDeviceTest   # instrumentované testy DB na všech připojených zařízeních (emulátor i telefon)
 ./gradlew :core:verifySqlDelightMigration    # ověření schématu a migrací .sqm proti 1.db (= :core:verifyCommonMainPokladnaDbMigration)
 rm core/src/commonMain/sqldelight/databases/1.db && ./gradlew :core:generateCommonMainPokladnaDbSchema   # přegenerovat 1.db po změně DDL v .sq (samostatný běh Gradlu)
+# generátor otisku schématu (docs/32 kap. 5.4, 5.6): po přegenerování N.db přepíše OtiskSchematuData.kt a dump N.sql
+POKLADNA_OTISK_ZAPIS=1 tools/claude/gradle.sh :core:jvmTest --tests '*OtiskSchematuGenerator*' --rerun
+# pravidla: spouští každý PR měnící .sq/.sqm/verzi SQLDelight (po přegenerování N.db); nikdy v CI (při CI/GITHUB_ACTIONS selže);
+#   nemění množinu objektů; zapisuje i dump N.sql vedle N.db; OtiskReprodukceTest ověří, že data jdou zreprodukovat;
+#   vazba změn a tagů v CI: tools/ci/kontrola-otisku.sh (job zmeny)
+# POZOR: dokud v1 není zmrazená, změna DDL v1 skončí na vývojovém zařízení v PG odložením DB, v PRODUKCI SchemaNeodpovida (pomůže vymazání dat aplikace)
 tools/ci/kontrola-sql.sh --samotest && tools/ci/kontrola-sql.sh   # kontrola SQL (Z1–Z19, docs/16 kap. 4.2, docs/22 kap. 6.2, docs/25 kap. 2.6) jako v CI; bash 3.2 i Linux
 tools/ci/kontrola-site.sh --samotest && tools/ci/kontrola-site.sh # kontrola sítě (S1–S4, docs/20 kap. 8) jako v CI
 tools/ci/kontrola-prostredi.sh --samotest && tools/ci/kontrola-prostredi.sh   # kontrola míst vzniku prostředí (P1–P7, docs/27 kap. 4.3) jako v CI
