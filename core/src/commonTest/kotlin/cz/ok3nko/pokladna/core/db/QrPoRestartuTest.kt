@@ -206,7 +206,8 @@ class QrPoRestartuTest {
         val o = Otevirac(adresar)
         val (c, porad) = o.sRezervaci(listOf(StavRady(ROK, 1, 5)))
         val r = c.rozhodnutiZarizeni.value!!
-        o.trezor.stavyVysledek = Trezor.Nedostupny(-7) // trezor je nečitelný až v běhu (při otevření se restart zjistil)
+        // trezor je nečitelný až v běhu (při otevření se restart zjistil)
+        o.trezor.stavyVysledek = Trezor.Nedostupny(-7)
         o.hodiny.posun(300)
         val stisk = o.hodiny.cas
         assertEquals(ProdejVysledek.RestartRady, c.prodej.zaplacenoQr(porad, h(10_000), h(0)))
