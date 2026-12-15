@@ -73,7 +73,7 @@ internal class UlozisteKlicuAndroidTest : UlozisteKlicuKontrakt() {
         return ZapisKlice.Ok
     }
 
-    /** Výměna nahradí i ochranu klíče: po `uloz` je uložený klíč zase pro SHA-256. */
+    /** Výměna nahradí celou ochranu klíče: po `uloz` je uložený klíč jen pro podpis, jen SHA-256, bez autentizace. */
     @Test
     fun vymenaObnoviOchranuKlice() {
         val c = Pripad()
@@ -81,6 +81,8 @@ internal class UlozisteKlicuAndroidTest : UlozisteKlicuKontrakt() {
         assertEquals(UlozeniKlice.Ulozeno(novy = true, vymenen = true), uloziste.uloz(c.overeny, c.p12, INSTALACE))
         val klic = aks().getKey(c.alias, null) as PrivateKey
         val info = KeyFactory.getInstance(klic.algorithm, "AndroidKeyStore").getKeySpec(klic, KeyInfo::class.java)
-        assertTrue(KeyProperties.DIGEST_SHA256 in info.digests, "digests ${info.digests.toList()}")
+        assertEquals(setOf(KeyProperties.DIGEST_SHA256), info.digests.toSet(), "digests")
+        assertEquals(KeyProperties.PURPOSE_SIGN, info.purposes, "purposes")
+        assertTrue(!info.isUserAuthenticationRequired, "autentizace")
     }
 }
