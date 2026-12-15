@@ -39,6 +39,7 @@ over_nezastavena
 # tržeb byly v datech jen soubory z no_backup/ (vyloučené vždy) a test by pravidla domén neprověřil
 adb shell run-as "$BALICEK" mkdir -p files databases shared_prefs >/dev/null \
   || chyba "run-as mkdir selhal (kontrolní soubory nelze vytvořit)"
+KONTROLNI_SOUBORY=1
 for kontrolni in files/r9-kontrola.txt databases/r9-kontrola.db shared_prefs/r9-kontrola.xml; do
   adb shell run-as "$BALICEK" touch "$kontrolni" >/dev/null || chyba "run-as touch $kontrolni selhal"
 done

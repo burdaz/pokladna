@@ -6,6 +6,7 @@
 # (test nemohl nic prokázat; nikdy se nehlásí jako prošlo).
 
 readonly BALICEK="cz.ok3nko.pokladna.debug"
+export LC_ALL=C  # sort a comm nad seznamy souborů musí řadit stejně
 TMP_ZALOHA=""
 STAV_ULOZEN=0
 PUVODNI_ZAPNUTO=""
@@ -13,6 +14,7 @@ PUVODNI_TRANSPORT=""
 PUVODNI_LOCAL_PARAMS=""
 PUVODNI_D2D=""
 PUVODNI_AUTORESTORE=""
+KONTROLNI_SOUBORY=0
 
 chyba() { echo "✖ $(basename "$0"): $*" >&2; exit 2; }
 neprukazne() { echo "✖ $(basename "$0"): NEPRŮKAZNÝ test (nic se neověřilo): $*" >&2; exit 2; }
@@ -146,6 +148,11 @@ vrat_stav() {
     vrat_nastaveni backup_local_transport_parameters "$PUVODNI_LOCAL_PARAMS"
     vrat_nastaveni backup_enable_d2d_test_mode "$PUVODNI_D2D"
     vrat_nastaveni backup_auto_restore "$PUVODNI_AUTORESTORE"
+  fi
+  # kontrolní soubory D2D testu (prázdná r9-kontrola.db by mohla aplikaci zmást), jen když test skončil před odinstalací
+  if [ "$KONTROLNI_SOUBORY" -eq 1 ] && adb shell pm path "$BALICEK" >/dev/null 2>&1; then
+    adb shell run-as "$BALICEK" rm -f files/r9-kontrola.txt databases/r9-kontrola.db shared_prefs/r9-kontrola.xml \
+      >/dev/null 2>&1 || echo "⚠ kontrolní soubory r9-kontrola.* se nepodařilo smazat" >&2
   fi
   [ -z "$TMP_ZALOHA" ] || rm -rf "$TMP_ZALOHA"
   exit "$rc"
