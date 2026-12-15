@@ -1730,6 +1730,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 | Transport zopakuje POST | A2 | E6 |
 | Vadný certifikát, přechodné chyby úložiště klíčů | A2 | blokace (5.3) s automatickým pokusem, import s kontrolou |
 | Únik osobních údajů z logů, exportu, zálohy | A5 | D-3, upozornění u zálohy, neutralizace vzorců v CSV |
+| Výpis chyb SQLiteru (SQL, texty RAISE, stack trace) do logu zařízení na iOS | A5 | SQLiter na iOS bez výpisu (tichý logger, autor 15. 12. 2026 – A); chyby DB jen přes výjimky do core a Kermit s redakcí (typ a kód) |
 | Rozdíl SQLite mezi platformami | A2 | dialekt 3.30, testy na iOS, kontrolní bod na Androidu 12 |
 | Max. 9 čísel zařízení | A4 | výběr Z vylučuje jen aktuální rok a historii; později nový formát |
 
