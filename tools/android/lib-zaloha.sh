@@ -72,7 +72,20 @@ over_nezastavena() {
   info "aplikace není stopped (stopped=false)"
 }
 
-potvrd() {  # potvrd <text> <slovo, které musí uživatel napsat>
+je_emulator() {  # emulátor = ro.kernel.qemu (API ≤ 33) nebo ro.boot.qemu (novější) = 1
+  [ "$(a getprop ro.kernel.qemu)" = "1" ] || [ "$(a getprop ro.boot.qemu)" = "1" ]
+}
+
+# potvrd <text> <slovo, které musí uživatel napsat>
+# Na skutečném telefonu vždy interaktivně. Jen na emulátoru (bez dat autora) lze potvrdit neinteraktivně proměnnou
+# ZALOHA_POTVRZENI_EMULATOR=<slovo> (automatizovaný běh R-9; docs/09 kap. 8b).
+potvrd() {
+  if [ -n "${ZALOHA_POTVRZENI_EMULATOR:-}" ]; then
+    je_emulator || chyba "ZALOHA_POTVRZENI_EMULATOR platí jen na emulátoru; na telefonu potvrď interaktivně"
+    [ "$ZALOHA_POTVRZENI_EMULATOR" = "$2" ] || chyba "potvrzení odmítnuto, nic se nezměnilo"
+    info "potvrzeno proměnnou ZALOHA_POTVRZENI_EMULATOR (emulátor)"
+    return 0
+  fi
   [ -t 0 ] || chyba "potvrzení vyžaduje interaktivní terminál"
   local odpoved
   read -r -p "$1 Pro souhlas napiš $2: " odpoved

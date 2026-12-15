@@ -87,6 +87,11 @@ pocet_cista=$(wc -l < "$TMP_ZALOHA/cista.txt" | tr -d ' ')
 info "soubory po čisté instalaci: $pocet_cista"
 if [ "$pocet_cista" -ne 0 ]; then
   echo "⚠ čistá instalace není prázdná (automatická obnova nebo spuštění aplikace?); porovnání se provede jen proti ní" >&2
+  # soubor z původní aplikace už v čisté instalaci = obnova mohla proběhnout při instalaci; kritérium by ho vyřadilo
+  if [ -n "$(comm -12 "$TMP_ZALOHA/pred.txt" "$TMP_ZALOHA/cista.txt")" ]; then
+    comm -12 "$TMP_ZALOHA/pred.txt" "$TMP_ZALOHA/cista.txt" | sed -e 's/^/    /' >&2
+    neprukazne "čistá instalace obsahuje soubory původní aplikace (výpis výše) – obnova při instalaci nelze vyloučit"
+  fi
 fi
 
 sady=$(a bmgr list sets 2>&1) || sady="$sady"
