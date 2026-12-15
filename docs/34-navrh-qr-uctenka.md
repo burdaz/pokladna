@@ -1,6 +1,6 @@
 # 34 – Návrh: QR platba (SPAYD) a účtenka (fáze 4, `feat/qr-uctenka`)
 
-**Stav: NÁVRH v2, 15. 12. 2026.** Zapracovává review oponenta, kontrolora-eet a bezpecaka (kap. 15). Rozhodnutí U1–U22 zvolila řídicí session podle doporučených variant a čekají na potvrzení autorem (kap. 12).
+**Stav: v2.1, 15. 12. 2026 – implementováno ve větvi `feat/qr-uctenka`.** Zapracovává review návrhu (kap. 15), připomínky [35] (kap. 9.2) a review kódu (kap. 16). Rozhodnutí U1–U23 zvolila řídicí session podle doporučených variant a čekají na potvrzení autorem (kap. 12).
 
 **Zadání:** `12` fáze 4 (QR platba, Účtenka na žádost); `06` kap. 4.1 (F-03, F-07), 5.2, 5.3, 6, 7, 9, 12.1.
 
@@ -326,7 +326,8 @@ interface PdfUctenky {
 
 - **Stránka:** 80 mm = 227 b, okraje 8 b, písmo 9 b, nadpis 12 b [Q5]. Výška se vypočte z `Rozvrzeni` předem. Nad 14 400 b vrátí `PrilisDlouha` (jedna stránka, nedělíme) [U15]; 200 položek se vejde.
 - **Měření textu:** Android `Paint.measureText` + `Typeface.DEFAULT`, iOS `sizeWithAttributes` + systémové písmo.
-- **Název souboru:** `^uctenka(-test)?-[0-9]{10}(-kopie-[0-9]{1,4})?\.pdf$`. V PLAYGROUNDU `uctenka-test-…`, v metadatech název „Účtenka TEST …“. Jiná metadata nejsou.
+- **Název souboru:** `^uctenka(-test)?-[0-9]{10}(-kopie(-[0-9]{1,4})?)?\.pdf$`. Přípona podle `jeKopie` (U3), ne podle pořadí: originál bez přípony, kopie `-kopie-<poradi>`, nouzové vydání `-kopie`. V PLAYGROUNDU `uctenka-test-…`, na iOS v metadatech název „Účtenka TEST …“ (Android `PdfDocument` metadata neumí). Jiná metadata nejsou.
+- **iOS ochrana `Complete`:** zamkne-li obsluha telefon během sdílení, cílová aplikace soubor nepřečte. Je to přijatelné, ověří se na zařízení.
 - **Android:** `cacheDir/uctenky/`, `<cache-path name="uctenky" path="uctenky/"/>` v `filekit_file_paths.xml`.
 - **iOS:** `NSTemporaryDirectory()/uctenky`.
   - Adresář se zakládá s `NSFileProtectionComplete`.
@@ -462,7 +463,7 @@ Kaskáda při mazání tržby se testuje jen u fake; nad DB ji nelze vyvolat př
 | `VypisyTest` | core common | `toString` všech typů z kap. 2 neobsahuje IBAN, EIČ, adresu ani SPAYD |
 | `TextyUctenkyZdrojeTest` | shared common | všechny klíče `receipt_*` existují |
 | `PdfUctenkyIosTest` | iOS simulátor | `%PDF-`, 1 stránka, šířka 227, atribut ochrany souboru, regex názvu, úklid |
-| `PdfUctenkyAndroidTest` | emulátor, instrumentovaný, **ručně lokálně** | totéž; `FileProvider` sdílí jen `uctenky/` |
+| `PdfUctenkyAndroidTest` | emulátor, instrumentovaný – **samostatný PR** | totéž; `FileProvider` sdílí jen `uctenky/`. Z tohoto PR vypuštěn: `androidDeviceTest` v `shared` potřebuje doplnit `verification-metadata.xml` (2 soubory `kotlin-stdlib-*.module`) a `ci.yml` (bezpecak, review kódu) |
 
 **Ručně (povinné):**
 - sken QR ve 2–3 bankovních aplikacích: částka, VS, zpráva, v PLAYGROUNDU `TEST`;
@@ -553,7 +554,9 @@ U Q1, Q2, Q4 a Q5 zvolila řídicí session doporučenou variantu (U1, U18, U11,
 | `25` kap. 5.1 | `CastkaQrMimoRozsah` (U6), vyhrazené názvy doplňku (U10) |
 | `26` D1 | náprava: účtenka podle kořene a posledního článku (U21) |
 | `17` kap. 8 | SPAYD: VS = `porad_cis`, QR jen 0,01–9 999 999,99 Kč |
-| `30` | sady z kap. 10; `PdfUctenkyAndroidTest` je instrumentovaný a spouští se ručně lokálně; `generuj_vektory.py --kontrola` |
+| `30` | sady z kap. 10; `generuj_vektory.py --kontrola` |
+| `12` | samostatný PR: instrumentovaný `PdfUctenkyAndroidTest` (`shared` `androidDeviceTest`, cílené doplnění `verification-metadata.xml` s bezpecakem, kompilace v `ci.yml`) |
+| `25` / KDoc `storno()` | UI storna nepřebírá syntetickou položku doplňku z původní tržby, předá ji jako `Doplnek` (jinak `Polozka(i)`, U10) – v KDoc je |
 | `11` | instalace `tools/qr-verify` přes `.venv` s `--require-hashes` |
 | `NOTICE` + UI | Nayuki (MIT); text licence v aplikaci (obrazovka licencí, session UI) |
 | `PRIVACY.md` | PDF účtenky v cache (24 h), sdílení přes systém, e-mail zákazníka se neukládá, EIČ volitelně |
@@ -596,3 +599,25 @@ U Q1, Q2, Q4 a Q5 zvolila řídicí session doporučenou variantu (U1, U18, U11,
 | bz V7 – licence | hlavička + `NOTICE`, obrazovka licencí (kap. 14) |
 | bz V8 – výpisy | `VypisyTest`, výjimka bez SPAYD (U16) |
 | bz V9 – soukromí, popis | `PRIVACY.md` (kap. 14), popis validovaný jako `ValidaceProdeje` |
+
+---
+
+## 16. Review kódu (oponent, kontrolor-eet, bezpecak) a odchylky implementace
+
+Žádný nález [BLOKUJE] ani [KRITICKÉ]. Opraveno ve větvi:
+
+| Nález | Řešení |
+|---|---|
+| op 1 [VYSOKÉ] + ke – storno bez položek nešlo vydat, návrh popisu z prodeje | u storna návrh = výchozí popis storna (U9); `vydej` s `null` ho dosadí před zápisem; testy služby a kontraktu |
+| op 2 – název PDF podle pořadí | přípona podle `jeKopie` (kap. 8) |
+| op 3 – přetečení pravé části řádku | detail a částka na samostatné řádky, tvrdé zalomení; testy 32/48 znaků |
+| op 4 – vynechané vektory (chyba segno 1.6.6 v `write_padding_bits` při `length % 8 == 0`) | generátor chybu segno opraví podle ISO 18004 7.4.10 (zdůvodněno v hlavičce), 99 vektorů včetně plné kapacity v40; cílený test pad slov EC 11 |
+| op 5 + ke – mezery kontraktu | fixture `pripravLimit`, `zmenKonfiguraciPokladny`, `prostredi`; testy limitu, pořadí položek, PLAYGROUND, storna bez popisu, ignorovaného popisu, EET údajů z tržby |
+| bz 1 – `shared` `androidDeviceTest` padá na ověření závislostí | vypuštěno z PR, samostatný PR (kap. 10, 14) |
+| bz 2 – Cf mimo BMP, osamocené náhradní znaky, U+2028/2029 | `ValidaceTextu` po kódových bodech, emoji projdou |
+| op 6, 7 – úklid PDF při výjimce (Android), výjimka v bloku ObjC (iOS) | `finishPage`/`close` ošetřeny; kontroly před blokem `PDFDataWithActions` |
+| op 8 + ke – U10 a UI storna | KDoc `storno()` + test |
+| op 9 – IBAN s nulovým číslem účtu | `MIN_NENULOVYCH` i pro zadaný IBAN |
+| op 10 – rok mimo 0–9999, `\n` v patičce, lámání po kódových bodech | rok ošetřen, `\n` = konec odstavce; tvrdé zalomení může oddělit kombinující diakritiku (NFD) od písmene – přijato (jen u slov delších než řádek) |
+
+**Odchylky implementace od návrhu:** penalizace masky podle ISO/segno (ne Nayuki); `UrovenKorekce` jen M; kombinující znaky NFD se v MSG zahazují (ne mezera); `ChybaSpayd.VYSTUP_NEPLATNY`; `pripravit` a `PdfUctenky.vytvor` berou `TextyUctenky`; prázdný popis `""` = `NeplatnyPopis`, žádný popis = `null`; `ValidaceTextu` jako samostatný soubor (limit detektu).
