@@ -24,8 +24,13 @@ import cz.ok3nko.eet.vzory.EetDiagnostika
 import cz.ok3nko.pokladna.core.platform.SpravaKlicu
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -78,6 +83,8 @@ class DiagnostikaCertifikatuViewModel internal constructor(
     private val nactiP12: (ByteArray, CharArray) -> VysledekNacteni,
     private val vypocet: CoroutineDispatcher,
     private val io: CoroutineDispatcher,
+    /** Zavření `.p12` (blokující – čeká na zámek klíčů); test ho počítá. Volá se jen mimo hlavní vlákno. */
+    private val zavri: (NactenyP12) -> Unit = { it.close() },
 ) : ViewModel() {
 
     private constructor(obal: UlozisteKlicuPlatformy, jeLadici: Boolean) :
@@ -144,6 +151,13 @@ class DiagnostikaCertifikatuViewModel internal constructor(
         }
     }
 
+    /**
+     * Review 4b (op 6): `NactenyP12.close()` čeká na procesní zámek klíčů (rozběhnuté uložení v AndroidKeyStore =
+     * IPC); na hlavním vlákně by mohl zablokovat UI (ANR). Zavírá se proto mimo hlavní vlákno ve vlastním scope
+     * mimo `viewModelScope` (ten se při `onCleared` ruší – zavření musí doběhnout i po něm).
+     */
+    private val uklid = CoroutineScope(io + SupervisorJob())
+
     override fun onCleared() {
         zavriCekajici()
         super.onCleared()
@@ -151,40 +165,88 @@ class DiagnostikaCertifikatuViewModel internal constructor(
 
     // --- kroky ---
 
+    /** Výsledek posouzení načteného `.p12`: konec (`.p12` už zavřen), nebo převzetí `Shoda(PLAYGROUND)`. */
+    private sealed interface Posudek {
+        class Konec(val zprava: String, val popis: List<String> = emptyList()) : Posudek
+        class Prevzit(val p12: NactenyP12, val ov: OverenyCertifikat, val popis: List<String>, val zprava: String) :
+            Posudek
+    }
+
+    /**
+     * Review 4b (bz 1, op 5, 10): načtení a posouzení v **jednom** bloku `NonCancellable` – načtený `.p12` se vždy
+     * buď převezme, nebo zavře, i když se volající mezitím zruší. Převzetí jen na hlavním vlákně (vnořený blok
+     * zůstává `NonCancellable`) a jen dokud volající běží; jinak se `.p12` zavře.
+     */
     private suspend fun nactiAVyhodnot(soubor: ByteArray, heslo: CharArray) {
         zavriCekajici()
         _stav.update { it.s(popis = emptyList(), lzeUlozit = false) }
-        when (val v = withContext(vypocet) { nactiP12(soubor, heslo) }) {
-            is VysledekNacteni.Chyba -> zprava("✖ .p12: ${v.druh}, kód ${v.platformniKod ?: "-"}, ${v.puvod}")
-            is VysledekNacteni.Ok -> withContext(vypocet) { posud(v.p12) }
+        val volajici = currentCoroutineContext()[Job]
+        withContext(vypocet + NonCancellable) {
+            val posudek = when (val v = nactiP12(soubor, heslo)) {
+                is VysledekNacteni.Chyba -> Posudek.Konec(
+                    "✖ .p12: ${v.druh}, kód ${v.platformniKod ?: "-"}, ${v.puvod}",
+                )
+
+                is VysledekNacteni.Ok -> posudNeboZavri(v.p12)
+            }
+            withContext(Dispatchers.Main.immediate) { prevezmi(posudek, volajici) }
         }
     }
 
-    /** N-4: nejdřív PRODUKCE (produkční `.p12` se hned zavře), pak PLAYGROUND. */
+    /** [posud]; výjimka (pojistka – parser nehází) `.p12` zavře. */
+    private fun posudNeboZavri(p: NactenyP12): Posudek = try {
+        posud(p)
+    } catch (e: Throwable) {
+        zavri(p)
+        throw e
+    }
+
+    /** N-4: nejdřív PRODUKCE (produkční `.p12` se hned zavře), pak PLAYGROUND. Běží mimo hlavní vlákno. */
     @Suppress("ReturnCount") // vadný leaf / vadný řetězec / produkční certifikát
-    private fun posud(p: NactenyP12) {
+    private fun posud(p: NactenyP12): Posudek {
         val leaf = when (val l = DerCteni.certifikat(p.certifikatDer, MAX_DER_CERTIFIKATU_B)) {
-            is VysledekDer.Chyba -> return zavriSeZpravou(p, "✖ Certifikát: ${l.duvod} (offset ${l.offset})")
+            is VysledekDer.Chyba -> return konec(p, "✖ Certifikát: ${l.duvod} (offset ${l.offset})")
             is VysledekDer.Ok -> l.udaje
         }
+        val otisk = listOf("Otisk: ${leaf.otiskSha256.take(OTISK16)}")
         val retezec = p.ostatniDer.map { der ->
             when (val c = DerCteni.certifikat(der, MAX_DER_CA_B)) {
-                is VysledekDer.Chyba -> return zavriSeZpravou(p, "✖ Řetězec: ${c.duvod} (offset ${c.offset})")
+                is VysledekDer.Chyba -> return konec(p, "✖ Řetězec: ${c.duvod} (offset ${c.offset})", otisk)
                 is VysledekDer.Ok -> c.udaje
             }
         }
         val prod = KontrolaProstrediCertifikatu.vyhodnot(leaf, retezec, EetEnvironment.PRODUKCE)
-        if (prod is VerdiktProstredi.Shoda) return zavriSeZpravou(p, PRODUKCNI)
-        val pg = KontrolaProstrediCertifikatu.vyhodnot(leaf, retezec, EetEnvironment.PLAYGROUND)
-        _stav.update { it.s(popis = popis(leaf, pg)) }
-        when (pg) {
-            is VerdiktProstredi.Shoda -> {
-                cekajici = p to pg.overeny
-                _stav.update { it.s(lzeUlozit = true) }
-                zprava("✔ Playground (${pg.zdroj}) – klíč lze uložit")
+        if (prod is VerdiktProstredi.Shoda) return konec(p, PRODUKCNI)
+        // review 4b (bz d2): subjekt a EIČ jen u Shoda(PLAYGROUND), jinak jen důvod a otisk16
+        return when (val pg = KontrolaProstrediCertifikatu.vyhodnot(leaf, retezec, EetEnvironment.PLAYGROUND)) {
+            is VerdiktProstredi.Shoda ->
+                Posudek.Prevzit(p, pg.overeny, popis(leaf, pg), "✔ Playground (${pg.zdroj}) – klíč lze uložit")
+
+            is VerdiktProstredi.Odmitnuto -> konec(p, "✖ Playground: ${pg.duvod}", otisk)
+        }
+    }
+
+    private fun konec(p: NactenyP12, text: String, popis: List<String> = emptyList()): Posudek {
+        zavri(p)
+        return Posudek.Konec(text, popis)
+    }
+
+    /** Na hlavním vlákně: převzít, jen když volající (viewModelScope) ještě běží; jinak `.p12` zavřít. */
+    private fun prevezmi(po: Posudek, volajici: Job?) {
+        val bezi = volajici?.isActive != false
+        when (po) {
+            is Posudek.Konec -> if (bezi) {
+                _stav.update { it.s(popis = po.popis) }
+                zprava(po.zprava)
             }
 
-            is VerdiktProstredi.Odmitnuto -> zavriSeZpravou(p, "✖ Playground: ${pg.duvod}")
+            is Posudek.Prevzit -> if (bezi) {
+                cekajici = po.p12 to po.ov
+                _stav.update { it.s(popis = po.popis, lzeUlozit = true) }
+                zprava(po.zprava)
+            } else {
+                zavriNaPozadi(po.p12)
+            }
         }
     }
 
@@ -238,13 +300,14 @@ class DiagnostikaCertifikatuViewModel internal constructor(
         return true
     }
 
-    private fun zavriSeZpravou(p: NactenyP12, text: String) {
-        p.close()
-        zprava(text)
+    /** Zavře `.p12` mimo hlavní vlákno (op 6); scope [uklid] přežije `onCleared`. */
+    private fun zavriNaPozadi(p: NactenyP12) {
+        uklid.launch { zavri(p) }
     }
 
+    /** Jen na hlavním vlákně. */
     private fun zavriCekajici() {
-        cekajici?.first?.close()
+        cekajici?.first?.let { zavriNaPozadi(it) }
         cekajici = null
         _stav.update { it.s(lzeUlozit = false) }
     }
