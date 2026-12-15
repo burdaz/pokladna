@@ -97,6 +97,22 @@ private fun ProdejVelkePismoPreview() = Obal(pismo = 1.3f) {
 
 @Preview
 @Composable
+private fun ProdejKosikVelkePismo130Preview() = Obal(tmave = true, pismo = 1.3f) {
+    val kosik =
+        listOf(RadekKosiku("Med květový 500 g", 2, Halere(18_000), 1), RadekKosiku("Propolis", 1, Halere(25_000), 2))
+    ProdejObsah(prodej("90", kosik, chip = ChipFronty.Ceka(2)), true, ProdejAkce.Zadne)
+}
+
+@Preview
+@Composable
+private fun ProdejKosikVelkePismo200Preview() = Obal(pismo = 2f) {
+    val kosik =
+        listOf(RadekKosiku("Med květový 500 g", 2, Halere(18_000), 1), RadekKosiku("Propolis", 1, Halere(25_000), 2))
+    ProdejObsah(prodej("90", kosik, chip = ChipFronty.Ceka(2)), true, ProdejAkce.Zadne)
+}
+
+@Preview
+@Composable
 private fun ProdejKartaCasuPreview() = Obal {
     ProdejObsah(prodej(pripravenost = pripravena(karta = KartaProdeje.CAS_BLOKUJE)), true, ProdejAkce.Zadne)
 }
