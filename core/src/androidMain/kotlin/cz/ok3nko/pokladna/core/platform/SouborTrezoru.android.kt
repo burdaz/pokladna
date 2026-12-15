@@ -2,6 +2,7 @@ package cz.ok3nko.pokladna.core.platform
 
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.format.PragueTime
+import cz.ok3nko.pokladna.core.db.ctiNejvys
 import cz.ok3nko.pokladna.core.db.fsyncAdresareAndroid
 import java.io.File
 import java.io.FileInputStream
@@ -194,7 +195,7 @@ internal class SouborTrezoru(private val adresar: File, private val prostredi: E
             if (!f.exists()) return Cteni.Chybi
             if (!f.isFile) return Cteni.Io
             if (f.length() > MAX_BAJTU) return Cteni.Vadny
-            val bajty = FileInputStream(f).use { it.readNBytes(MAX_BAJTU + 1) }
+            val bajty = FileInputStream(f).use { ctiNejvys(it, MAX_BAJTU + 1) }
             return if (bajty.size > MAX_BAJTU) Cteni.Vadny else parsuj(bajty, f)
         }
 
