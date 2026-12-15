@@ -76,6 +76,7 @@ data class ProdejUiState(
  * [ProdejRelace] a zobrazuje, co `core` zveřejňuje. Košík se vyprázdní při `Hotovo`, při `Selhal` zůstane.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@Suppress("TooManyFunctions") // akce číselníku, košíku a Hotově (docs/33 kap. 5.1)
 class ProdejViewModel(
     private val zdroj: ZdrojJadra,
     private val relace: ProdejRelace,

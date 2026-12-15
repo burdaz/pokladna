@@ -1,5 +1,22 @@
+@file:Suppress("MatchingDeclarationName") // obrazovka = composable + pomocná třída akcí
+
 package cz.ok3nko.pokladna.staveet
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import cz.ok3nko.pokladna.core.cas.PasmoCasu
+import cz.ok3nko.pokladna.core.fronta.Blokace
+import cz.ok3nko.pokladna.jadro.BarvaChipu
+import cz.ok3nko.pokladna.prodej.textBlokaceSPoznamkou
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.cert_import_action
 import cz.ok3nko.pokladna.resources.chip_checking
@@ -22,22 +39,6 @@ import cz.ok3nko.pokladna.resources.eet_status_title
 import cz.ok3nko.pokladna.resources.eet_time_deviation
 import cz.ok3nko.pokladna.resources.eet_time_unverified
 import cz.ok3nko.pokladna.resources.eet_update_app
-
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import cz.ok3nko.pokladna.core.cas.PasmoCasu
-import cz.ok3nko.pokladna.core.fronta.Blokace
-import cz.ok3nko.pokladna.jadro.BarvaChipu
-import cz.ok3nko.pokladna.prodej.textBlokaceSPoznamkou
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton

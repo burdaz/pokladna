@@ -118,7 +118,9 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
     private fun pouzij(k: Konec) {
         _stav.value = when (k) {
             is Konec.Hotovo -> StavProdeje.Hotovo(k.trzba, k.dohledana, k.celkem)
+
             is Konec.Selhal -> StavProdeje.Selhal(k.vysledek)
+
             is Konec.Nejasny -> {
                 zaklad = k.zaklad
                 StavProdeje.Nejasny
@@ -134,8 +136,10 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
         rozpracovany = z
         return when (val v = p.prodejHotove(polozky, celkem)) {
             is ProdejVysledek.Ok -> Konec.Hotovo(v.hodnota, false, celkem)
+
             // rollback transakce → tržba nevznikla, přesto konzervativně ověřit
             is ProdejVysledek.Chyba, is ProdejVysledek.DbNedostupna -> overeni(p, z, v)
+
             else -> Konec.Selhal(v)
         }
     }

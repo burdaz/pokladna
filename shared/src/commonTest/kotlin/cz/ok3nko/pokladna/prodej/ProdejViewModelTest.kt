@@ -5,10 +5,10 @@ import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.cas.PasmoCasu
 import cz.ok3nko.pokladna.core.cas.StavCasu
 import cz.ok3nko.pokladna.core.model.Halere
+import cz.ok3nko.pokladna.core.prodej.ChybaVstupu
 import cz.ok3nko.pokladna.core.prodej.DuvodBlokaceProdeje
 import cz.ok3nko.pokladna.core.prodej.DuvodNeverohodnehoCasu
 import cz.ok3nko.pokladna.core.prodej.DuvodStorna
-import cz.ok3nko.pokladna.core.prodej.ChybaVstupu
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.jadro.CtenaPokladna
 import cz.ok3nko.pokladna.jadro.FakeJadro
@@ -42,9 +42,14 @@ class ProdejViewModelTest {
     private fun TestScope.sestav(j: FakeJadro = FakeJadro()): Sestava {
         val zdroj = FakeZdroj(j)
         val relace = ProdejRelace(zdroj, backgroundScope)
-        val vm = ProdejViewModel(zdroj, relace, Predvolby(med), object : NastaveniProdeje {
-            override val vychoziPopis = "Zboží"
-        })
+        val vm = ProdejViewModel(
+            zdroj,
+            relace,
+            Predvolby(med),
+            object : NastaveniProdeje {
+                override val vychoziPopis = "Zboží"
+            },
+        )
         return Sestava(vm, relace, j)
     }
 
@@ -178,9 +183,14 @@ class ProdejViewModelTest {
     fun jadroNeotevrenoPripravenostNull() = testVm {
         val zdroj = FakeZdroj()
         val relace = ProdejRelace(zdroj, backgroundScope)
-        val vm = ProdejViewModel(zdroj, relace, Predvolby(), object : NastaveniProdeje {
-            override val vychoziPopis = "Zboží"
-        })
+        val vm = ProdejViewModel(
+            zdroj,
+            relace,
+            Predvolby(),
+            object : NastaveniProdeje {
+                override val vychoziPopis = "Zboží"
+            },
+        )
         assertEquals(null, vm.uiState.value.pripravenost)
         assertFalse(vm.uiState.value.prodejDostupny)
     }

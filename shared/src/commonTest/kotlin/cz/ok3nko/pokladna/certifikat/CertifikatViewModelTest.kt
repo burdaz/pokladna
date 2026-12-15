@@ -41,7 +41,9 @@ class CertifikatViewModelTest {
             zdroj = FakeZdroj(j),
             jeLadici = true,
             nactiP12 = { _, _ -> nacteni() },
-            posud = { _, _ -> PosudekP12(produkcni, if (produkcni) null else PopisCertifikatu("CZ12345678", 1_900_000_000)) },
+            posud = { _, _ ->
+                PosudekP12(produkcni, if (produkcni) null else PopisCertifikatu("CZ12345678", 1_900_000_000))
+            },
             io = UnconfinedTestDispatcher(testScheduler),
             zavri = { s.zavrenych++ },
             platnostP12Ms = platnost,
@@ -82,7 +84,8 @@ class CertifikatViewModelTest {
     fun aktivaceZavrep12() = testVm {
         val s = sestav()
         s.vm.nacti(byteArrayOf(9), "x".toCharArray())
-        s.jadro.certifikaty.vysledky += ImportVysledek.Aktivovan(1, ZmenaCertifikatu.NOVY, setOf(VarovaniCertifikatu.BRZY_KONCI))
+        s.jadro.certifikaty.vysledky +=
+            ImportVysledek.Aktivovan(1, ZmenaCertifikatu.NOVY, setOf(VarovaniCertifikatu.BRZY_KONCI))
         s.vm.aktivuj()
         assertTrue(s.vm.stav.value.aktivovano)
         assertEquals(setOf(VarovaniCertifikatu.BRZY_KONCI), s.vm.stav.value.aktivovanoInfo)

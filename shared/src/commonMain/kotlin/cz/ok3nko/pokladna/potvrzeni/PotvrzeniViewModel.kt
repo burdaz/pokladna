@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -31,7 +32,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /** Řádek „EET“ na Potvrzení (docs/33 kap. 5.2). Text skládá Composable; priorita viz [radekEet]. */
@@ -98,8 +98,11 @@ enum class UrovenRadku { NEUTRALNI, ZELENA, ZLUTA, CERVENA }
  */
 fun radekEet(s: StavEetTrzby, fronta: StavFronty, test: Boolean): RadekEet = when (s) {
     StavEetTrzby.Neexistuje -> RadekEet.Neexistuje
+
     is StavEetTrzby.Potvrzena -> RadekEet.Potvrzena(s.pok, test)
+
     is StavEetTrzby.Odmitnuta -> RadekEet.Odmitnuta(s.kod, s.lhuta)
+
     is StavEetTrzby.Ceka -> when {
         fronta.blokace.isNotEmpty() -> RadekEet.ZablokovanoFrontou(
             requireNotNull(fronta.hlavniBlokace),
@@ -107,9 +110,13 @@ fun radekEet(s: StavEetTrzby, fronta: StavFronty, test: Boolean): RadekEet = whe
         )
 
         s.lhuta == Lhuta.KRITICKE_48H -> RadekEet.Neodeslano48h
+
         s.lhuta == Lhuta.VAROVANI_24H -> RadekEet.Neodeslano24h
+
         s.odesilaSe -> RadekEet.OdesilaSe
+
         s.pokusu == 0 -> RadekEet.CekaBezPokusu
+
         else -> RadekEet.Ceka(s.dalsiPokusPo)
     }
 }
@@ -149,13 +156,18 @@ class PotvrzeniViewModel(
 
     private class Detail(val trzba: HotovaTrzba, val celkem: Halere?, val dohledana: Boolean)
 
-    private class EetStav(val radek: RadekEet, val fronta: StavFronty, val ceka: StavEetTrzby.Ceka?, val fs: List<VarovaniFs>)
+    private class EetStav(
+        val radek: RadekEet,
+        val fronta: StavFronty,
+        val ceka: StavEetTrzby.Ceka?,
+        val fs: List<VarovaniFs>,
+    )
 
     private val eet: Flow<EetStav> = zdroj.stav.flatMapLatest { s ->
         when (s) {
             is StavJadra.Otevreno -> {
                 val f = s.jadro.fronta
-                // Flow skončí při zavření DB: není to „Neexistuje“ (null = Načítám), přihlásíme se znovu po dalším Otevreno
+                // Flow skončí při zavření DB: není to „Neexistuje“ (null = Načítám), po dalším Otevreno znovu
                 val trzba = f.stavTrzby(TrzbaId(trzbaId))
                     .map<StavEetTrzby, StavEetTrzby?> { it }
                     .onCompletion { cause -> if (cause == null) emit(null) }
@@ -216,6 +228,7 @@ class PotvrzeniViewModel(
         }
     }
 
+    @Suppress("ComplexCondition", "ReturnCount") // auto-zavření jen bez varování a dohledané tržby
     private fun zpusobile(e: EetStav, d: Detail?): Boolean {
         if (d == null || d.dohledana || d.trzba.varovani.isNotEmpty() || e.fs.isNotEmpty()) return false
         return when (e.radek.uroven) {
@@ -224,6 +237,7 @@ class PotvrzeniViewModel(
         }
     }
 
+    @Suppress("ReturnCount") // detail z prodeje / dohledaný / nenalezen
     private suspend fun nactiDetail(): Detail? {
         val s = relace.stav.value
         if (s is StavProdeje.Hotovo && s.trzba.id.hodnota == trzbaId) return Detail(s.trzba, s.celkem, s.dohledana)

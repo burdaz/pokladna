@@ -1,5 +1,38 @@
+@file:Suppress("TooManyFunctions", "MatchingDeclarationName") // obrazovka = pomocné composable + třída akcí
+
 package cz.ok3nko.pokladna.onboarding
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import cz.ok3nko.eet.certifikat.VarovaniCertifikatu
+import cz.ok3nko.pokladna.certifikat.CertifikatUiState
+import cz.ok3nko.pokladna.certifikat.ChybaCertifikatu
+import cz.ok3nko.pokladna.core.VarovaniUdaju
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.cert_activated
 import cz.ok3nko.pokladna.resources.cert_confirm_title
@@ -67,38 +100,6 @@ import cz.ok3nko.pokladna.resources.onb_warn_eic_checksum
 import cz.ok3nko.pokladna.resources.onb_warn_eic_unsent
 import cz.ok3nko.pokladna.resources.onb_warn_unit_unassigned
 import cz.ok3nko.pokladna.resources.onb_warn_unsent
-
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import cz.ok3nko.eet.certifikat.VarovaniCertifikatu
-import cz.ok3nko.pokladna.certifikat.CertifikatUiState
-import cz.ok3nko.pokladna.certifikat.ChybaCertifikatu
-import cz.ok3nko.pokladna.core.VarovaniUdaju
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PlnaAkce
@@ -377,29 +378,48 @@ private fun textVysledkuUdaju(v: VysledekUdaju) = when (v) {
 }
 
 @Composable
+@Suppress("CyclomaticComplexMethod") // vyčerpávající mapování enumu na texty
 private fun textChybyCertifikatu(c: ChybaCertifikatu): String = stringResource(
     when (c) {
         ChybaCertifikatu.P12_HESLO_NEBO_SOUBOR -> Res.string.cert_err_password
+
         ChybaCertifikatu.P12_POSKOZENY -> Res.string.cert_err_damaged
+
         ChybaCertifikatu.P12_PRILIS_VELKY -> Res.string.cert_err_too_big
+
         ChybaCertifikatu.P12_BEZ_KLICE, ChybaCertifikatu.P12_VICE_KLICU, ChybaCertifikatu.P12_BEZ_CERTIFIKATU ->
             Res.string.cert_err_content
 
         ChybaCertifikatu.P12_PLATFORMA -> Res.string.cert_err_platform
+
         ChybaCertifikatu.PRODUKCNI_V_DEBUG -> Res.string.cert_err_production_in_debug
+
         ChybaCertifikatu.VADNY_CERTIFIKAT -> Res.string.cert_err_invalid
+
         ChybaCertifikatu.JINE_PROSTREDI -> Res.string.cert_err_environment
+
         ChybaCertifikatu.PROSLY -> Res.string.cert_err_expired
+
         ChybaCertifikatu.JESTE_NEPLATI -> Res.string.cert_err_not_yet_valid
+
         ChybaCertifikatu.KLIC_NESOUHLASI -> Res.string.cert_err_key_mismatch
+
         ChybaCertifikatu.NEPOUZITELNY -> Res.string.cert_err_unusable
+
         ChybaCertifikatu.KLIC_NEDOSTUPNY -> Res.string.cert_err_keystore
+
         ChybaCertifikatu.ULOZENI_SELHALO -> Res.string.cert_err_store
+
         ChybaCertifikatu.OVERENI_PODPISU -> Res.string.cert_err_signature
+
         ChybaCertifikatu.NEAKTUALNI -> Res.string.onb_res_stale
+
         ChybaCertifikatu.DB_NEDOSTUPNA -> Res.string.error_db
+
         ChybaCertifikatu.ZAVRENO -> Res.string.onb_res_closed
+
         ChybaCertifikatu.CHYBA -> Res.string.error_generic
+
         ChybaCertifikatu.VYPRSELO -> Res.string.cert_err_timeout
     },
 )

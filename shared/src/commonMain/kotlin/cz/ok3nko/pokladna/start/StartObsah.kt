@@ -1,5 +1,14 @@
 package cz.ok3nko.pokladna.start
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.card_db_text
 import cz.ok3nko.pokladna.resources.card_db_title
@@ -14,16 +23,6 @@ import cz.ok3nko.pokladna.resources.sale_loading_text
 import cz.ok3nko.pokladna.resources.start_loading
 import cz.ok3nko.pokladna.resources.start_production_text
 import cz.ok3nko.pokladna.resources.start_production_title
-
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.SdiletLogTlacitko
 import cz.ok3nko.pokladna.ui.components.UrovenStavu

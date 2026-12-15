@@ -9,7 +9,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-fun StavEetRoute(onZpet: () -> Unit, onImportovatCertifikat: () -> Unit, viewModel: StavEetViewModel = koinViewModel()) {
+fun StavEetRoute(
+    onZpet: () -> Unit,
+    onImportovatCertifikat: () -> Unit,
+    viewModel: StavEetViewModel = koinViewModel(),
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.priNavratuDoPopredi() }
     val akce = remember(viewModel) {

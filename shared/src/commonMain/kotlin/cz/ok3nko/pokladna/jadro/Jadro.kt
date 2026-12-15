@@ -128,8 +128,11 @@ class ZdrojJadraRelace(relace: RelacePokladny, private val klice: SpravaKlicu, s
 
     private fun mapuj(s: StavRelace): StavJadra = when (s) {
         StavRelace.Neotevreno -> StavJadra.Neotevreno
+
         StavRelace.Otevira -> StavJadra.Otevira
+
         is StavRelace.Chyba -> StavJadra.Chyba(s.vysledek)
+
         is StavRelace.Otevreno -> StavJadra.Otevreno(
             posledni.takeIf { posledniCore === s.core } ?: JadroCore(s.core, klice).also {
                 posledni = it

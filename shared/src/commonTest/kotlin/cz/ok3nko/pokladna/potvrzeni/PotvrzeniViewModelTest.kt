@@ -46,8 +46,14 @@ class PotvrzeniViewModelTest {
         val blok = fronta0.copy(blokace = setOf(Blokace.CERTIFIKAT_ODMITNUT, Blokace.PODPIS))
         val r1 = radekEet(ceka(lhuta = Lhuta.KRITICKE_48H, odesilaSe = true), blok, true)
         assertEquals(Blokace.PODPIS, assertIs<RadekEet.ZablokovanoFrontou>(r1).blokace)
-        assertEquals(RadekEet.Neodeslano48h, radekEet(ceka(lhuta = Lhuta.KRITICKE_48H, odesilaSe = true), fronta0, true))
-        assertEquals(RadekEet.Neodeslano24h, radekEet(ceka(lhuta = Lhuta.VAROVANI_24H, odesilaSe = true), fronta0, true))
+        assertEquals(
+            RadekEet.Neodeslano48h,
+            radekEet(ceka(lhuta = Lhuta.KRITICKE_48H, odesilaSe = true), fronta0, true),
+        )
+        assertEquals(
+            RadekEet.Neodeslano24h,
+            radekEet(ceka(lhuta = Lhuta.VAROVANI_24H, odesilaSe = true), fronta0, true),
+        )
         assertEquals(RadekEet.OdesilaSe, radekEet(ceka(odesilaSe = true, pokusu = 0), fronta0, true))
         assertEquals(RadekEet.CekaBezPokusu, radekEet(ceka(pokusu = 0), fronta0, true))
         assertIs<RadekEet.Ceka>(radekEet(ceka(), fronta0, true))
@@ -70,13 +76,21 @@ class PotvrzeniViewModelTest {
             val r = assertIs<RadekEet.Odmitnuta>(radekEet(StavEetTrzby.Odmitnuta(it, null, Lhuta.OK), fronta0, false))
             assertTrue(r.znovuNeprojde, "kód $it")
         }
-        assertFalse(assertIs<RadekEet.Odmitnuta>(radekEet(StavEetTrzby.Odmitnuta(4, null, Lhuta.OK), fronta0, false)).znovuNeprojde)
+        assertFalse(
+            assertIs<RadekEet.Odmitnuta>(
+                radekEet(StavEetTrzby.Odmitnuta(4, null, Lhuta.OK), fronta0, false),
+            ).znovuNeprojde,
+        )
     }
 
     @Test
     fun playgroundJePrijatoTestAProdukceMaPok() {
-        assertTrue(assertIs<RadekEet.Potvrzena>(radekEet(StavEetTrzby.Potvrzena("p", 1, emptyList()), fronta0, true)).test)
-        assertFalse(assertIs<RadekEet.Potvrzena>(radekEet(StavEetTrzby.Potvrzena("p", 1, emptyList()), fronta0, false)).test)
+        assertTrue(
+            assertIs<RadekEet.Potvrzena>(radekEet(StavEetTrzby.Potvrzena("p", 1, emptyList()), fronta0, true)).test,
+        )
+        assertFalse(
+            assertIs<RadekEet.Potvrzena>(radekEet(StavEetTrzby.Potvrzena("p", 1, emptyList()), fronta0, false)).test,
+        )
     }
 
     // --- ViewModel ---

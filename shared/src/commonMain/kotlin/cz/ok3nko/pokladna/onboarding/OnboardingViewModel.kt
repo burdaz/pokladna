@@ -67,6 +67,7 @@ data class OnboardingUiState(
  * ViewModel onboardingu PG (docs/33 kap. 5.3). Resume se odvozuje ze stavu `core` (existuje pokladna? aktivní
  * certifikát?), ne z příznaku v UI. Nepoužívá `SavedStateHandle`: heslo, `.p12` ani EIČ se nikam neukládají.
  */
+@Suppress("TooManyFunctions") // akce kroků onboardingu (docs/33 kap. 5.3)
 class OnboardingViewModel(private val zdroj: ZdrojJadra, private val nahoda: Random = Random.Default) : ViewModel() {
     private val _stav = MutableStateFlow(OnboardingUiState())
     val stav: StateFlow<OnboardingUiState> = _stav.asStateFlow()
@@ -174,6 +175,7 @@ class OnboardingViewModel(private val zdroj: ZdrojJadra, private val nahoda: Ran
         }
     }
 
+    @Suppress("CyclomaticComplexMethod") // vyčerpávající mapování `ZmenaZVysledek` (každou větev core ošetřit)
     private fun zpracuj(v: ZmenaZVysledek) {
         _stav.update { s ->
             val konec = s.copy(prace = false)
@@ -187,18 +189,28 @@ class OnboardingViewModel(private val zdroj: ZdrojJadra, private val nahoda: Ran
                     }
 
                 is ZmenaZVysledek.NeplatneUdaje -> konec.copy(chybnaPole = v.pole.mapNotNull(::pole).toSet())
+
                 is ZmenaZVysledek.VyzadujePotvrzeniUdaju ->
                     konec.copy(dialog = DialogVarovaniUdaju(v.varovani, v.neodeslanych))
 
                 ZmenaZVysledek.Neaktualni -> konec.copy(vysledek = VysledekUdaju.NEAKTUALNI)
+
                 ZmenaZVysledek.ZNeniVolne -> konec.copy(vysledek = VysledekUdaju.Z_NENI_VOLNE)
+
                 ZmenaZVysledek.VyzadujePotvrzeni -> konec.copy(vysledek = VysledekUdaju.VYZADUJE_POTVRZENI)
+
                 ZmenaZVysledek.ZVycerpano -> konec.copy(vysledek = VysledekUdaju.Z_VYCERPANO)
+
                 ZmenaZVysledek.IdPoklMusiBytNove -> konec.copy(vysledek = VysledekUdaju.ID_POKL_MUSI_BYT_NOVE)
+
                 ZmenaZVysledek.ZnackaNezapsana -> konec.copy(vysledek = VysledekUdaju.ZNACKA_NEZAPSANA)
+
                 is ZmenaZVysledek.NeverohodnyCas -> konec.copy(vysledek = VysledekUdaju.NEVEROHODNY_CAS)
+
                 ZmenaZVysledek.Nepovoleno -> konec.copy(vysledek = VysledekUdaju.NEPOVOLENO)
+
                 ZmenaZVysledek.Zavreno -> konec.copy(vysledek = VysledekUdaju.ZAVRENO)
+
                 is ZmenaZVysledek.Chyba -> konec.copy(vysledek = VysledekUdaju.CHYBA)
             }
         }

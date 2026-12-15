@@ -49,4 +49,3 @@ internal val appModule = module {
     viewModelOf(::NastaveniViewModel)
     viewModelOf(::SdileniLoguViewModel)
 }
-

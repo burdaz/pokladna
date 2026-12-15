@@ -47,7 +47,9 @@ class StartViewModel(zdroj: ZdrojJadra, sestaveni: SestaveniInfo) : ViewModel() 
     val stav: StateFlow<StartStav> = zdroj.stav.mapLatest { s ->
         when (s) {
             StavJadra.Neotevreno -> if (sestaveni.jeLadici) StartStav.Nacitam else StartStav.ProdukceNedostupna
+
             StavJadra.Otevira -> StartStav.Nacitam
+
             is StavJadra.Otevreno -> when (s.jadro.pokladna()) {
                 CtenaPokladna.Zadna -> StartStav.Onboarding
                 is CtenaPokladna.Existuje -> StartStav.Prodej
@@ -61,15 +63,25 @@ class StartViewModel(zdroj: ZdrojJadra, sestaveni: SestaveniInfo) : ViewModel() 
     private fun chyba(v: OtevreniVysledek): StartStav = when (v) {
         // `Ok` v `Chyba` nevzniká; pro úplnost obecná chyba
         is OtevreniVysledek.Ok -> StartStav.Evidence(DruhChybyEvidence.OBECNA, null)
+
         OtevreniVysledek.NedostupnaDoOdemceni -> StartStav.Evidence(DruhChybyEvidence.NEDOSTUPNA_DO_ODEMCENI, null)
+
         is OtevreniVysledek.Poskozena -> StartStav.Evidence(DruhChybyEvidence.POSKOZENA, null)
+
         is OtevreniVysledek.ChybaIo -> StartStav.Evidence(DruhChybyEvidence.CHYBA_IO, v.kod.toString())
+
         is OtevreniVysledek.NovejsiSchema -> StartStav.Evidence(DruhChybyEvidence.NOVEJSI_SCHEMA, null)
+
         is OtevreniVysledek.MigraceSelhala -> StartStav.Evidence(DruhChybyEvidence.MIGRACE_SELHALA, null)
+
         is OtevreniVysledek.Chybi -> StartStav.Evidence(DruhChybyEvidence.OBECNA, "Chybi")
+
         is OtevreniVysledek.NesouladProstredi -> StartStav.Evidence(DruhChybyEvidence.OBECNA, "NesouladProstredi")
+
         is OtevreniVysledek.NesouladRezimu -> StartStav.Evidence(DruhChybyEvidence.OBECNA, "NesouladRezimu")
+
         is OtevreniVysledek.NevhodnaPlatforma -> StartStav.Evidence(DruhChybyEvidence.OBECNA, "NevhodnaPlatforma")
+
         is OtevreniVysledek.NeocekavanaChyba -> StartStav.Evidence(DruhChybyEvidence.OBECNA, v.typ)
     }
 }

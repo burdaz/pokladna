@@ -26,8 +26,11 @@ enum class AkceBlokace { IMPORTOVAT_CERTIFIKAT, ZKUSIT_ZNOVU, AKTUALIZOVAT_APLIK
 /** Akce v pořadí z návrhu (docs/33 kap. 2.4, 2.5); `PROSTREDI_NEPOVOLENO` nelze uvolnit. */
 fun akceBlokace(b: Blokace): List<AkceBlokace> = when (b) {
     Blokace.PROSTREDI_NEPOVOLENO -> listOf(AkceBlokace.SDILET_LOG)
+
     Blokace.CERT_NEPOUZITELNY -> listOf(AkceBlokace.IMPORTOVAT_CERTIFIKAT)
+
     Blokace.PODPIS -> listOf(AkceBlokace.ZKUSIT_ZNOVU, AkceBlokace.IMPORTOVAT_CERTIFIKAT)
+
     Blokace.CERTIFIKAT_ODMITNUT -> listOf(
         AkceBlokace.ZKUSIT_ZNOVU,
         AkceBlokace.IMPORTOVAT_CERTIFIKAT,
@@ -35,6 +38,7 @@ fun akceBlokace(b: Blokace): List<AkceBlokace> = when (b) {
     )
 
     Blokace.ODPOVED_PROSTREDI -> listOf(AkceBlokace.AKTUALIZOVAT_APLIKACI, AkceBlokace.ZKUSIT_ZNOVU)
+
     Blokace.SYSTEMOVA -> listOf(
         AkceBlokace.AKTUALIZOVAT_APLIKACI,
         AkceBlokace.ZKUSIT_ZNOVU,

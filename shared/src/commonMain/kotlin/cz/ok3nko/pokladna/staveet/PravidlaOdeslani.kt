@@ -9,6 +9,7 @@ import cz.ok3nko.pokladna.core.fronta.StavFronty
  * `aktivni = Bezi`, během cooldownu, u tržby s `pokusu = 0` ani při opakovaném kódu 8 (D3).
  * [trzba] = `null` ve Stavu EET (celá fronta), jinak čekající tržba na Potvrzení.
  */
+@Suppress("ReturnCount") // pravidla D3 (docs/33 kap. 2.5) jako předčasné návraty
 fun lzeOdeslatNyni(fronta: StavFronty, akce: StavAkci, trzba: StavEetTrzby.Ceka? = null): Boolean {
     if (fronta.aktivni is AktivitaFronty.Bezi || fronta.aktivni is AktivitaFronty.Neaktivni) return false
     if (akce.bezi || akce.cooldown || fronta.opakovana8 > 0) return false

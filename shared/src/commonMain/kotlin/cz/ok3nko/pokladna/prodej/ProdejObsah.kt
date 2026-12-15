@@ -1,34 +1,6 @@
-package cz.ok3nko.pokladna.prodej
+@file:Suppress("TooManyFunctions", "MatchingDeclarationName") // obrazovka = pomocné composable + třída akcí
 
-import cz.ok3nko.pokladna.resources.Res
-import cz.ok3nko.pokladna.resources.card_onboarding_action
-import cz.ok3nko.pokladna.resources.common_app_name
-import cz.ok3nko.pokladna.resources.common_understood
-import cz.ok3nko.pokladna.resources.error_cannot_complete
-import cz.ok3nko.pokladna.resources.error_db
-import cz.ok3nko.pokladna.resources.error_device_waiting
-import cz.ok3nko.pokladna.resources.error_generic
-import cz.ok3nko.pokladna.resources.error_keystore
-import cz.ok3nko.pokladna.resources.error_not_configured
-import cz.ok3nko.pokladna.resources.error_program
-import cz.ok3nko.pokladna.resources.error_restart_series
-import cz.ok3nko.pokladna.resources.error_time
-import cz.ok3nko.pokladna.resources.sale_cash
-import cz.ok3nko.pokladna.resources.sale_confirm_cash
-import cz.ok3nko.pokladna.resources.sale_exact
-import cz.ok3nko.pokladna.resources.sale_failed_title
-import cz.ok3nko.pokladna.resources.sale_last_receipt
-import cz.ok3nko.pokladna.resources.sale_loading_text
-import cz.ok3nko.pokladna.resources.sale_loading_title
-import cz.ok3nko.pokladna.resources.sale_qr_soon
-import cz.ok3nko.pokladna.resources.sale_received
-import cz.ok3nko.pokladna.resources.sale_received_too_low
-import cz.ok3nko.pokladna.resources.sale_return
-import cz.ok3nko.pokladna.resources.sale_saving
-import cz.ok3nko.pokladna.resources.sale_to_pay
-import cz.ok3nko.pokladna.resources.sale_unclear_text
-import cz.ok3nko.pokladna.resources.sale_unclear_title
-import cz.ok3nko.pokladna.resources.sale_verify_again
+package cz.ok3nko.pokladna.prodej
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -60,6 +32,35 @@ import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.jadro.KartaProdeje
 import cz.ok3nko.pokladna.jadro.StavProdeje
 import cz.ok3nko.pokladna.predvolby.Predvolba
+import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.card_onboarding_action
+import cz.ok3nko.pokladna.resources.common_app_name
+import cz.ok3nko.pokladna.resources.common_understood
+import cz.ok3nko.pokladna.resources.error_cannot_complete
+import cz.ok3nko.pokladna.resources.error_db
+import cz.ok3nko.pokladna.resources.error_device_waiting
+import cz.ok3nko.pokladna.resources.error_generic
+import cz.ok3nko.pokladna.resources.error_keystore
+import cz.ok3nko.pokladna.resources.error_not_configured
+import cz.ok3nko.pokladna.resources.error_program
+import cz.ok3nko.pokladna.resources.error_restart_series
+import cz.ok3nko.pokladna.resources.error_time
+import cz.ok3nko.pokladna.resources.sale_cash
+import cz.ok3nko.pokladna.resources.sale_confirm_cash
+import cz.ok3nko.pokladna.resources.sale_exact
+import cz.ok3nko.pokladna.resources.sale_failed_title
+import cz.ok3nko.pokladna.resources.sale_last_receipt
+import cz.ok3nko.pokladna.resources.sale_loading_text
+import cz.ok3nko.pokladna.resources.sale_loading_title
+import cz.ok3nko.pokladna.resources.sale_qr_soon
+import cz.ok3nko.pokladna.resources.sale_received
+import cz.ok3nko.pokladna.resources.sale_received_too_low
+import cz.ok3nko.pokladna.resources.sale_return
+import cz.ok3nko.pokladna.resources.sale_saving
+import cz.ok3nko.pokladna.resources.sale_to_pay
+import cz.ok3nko.pokladna.resources.sale_unclear_text
+import cz.ok3nko.pokladna.resources.sale_unclear_title
+import cz.ok3nko.pokladna.resources.sale_verify_again
 import cz.ok3nko.pokladna.ui.components.CastkaText
 import cz.ok3nko.pokladna.ui.components.FrontaChip
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
@@ -190,6 +191,7 @@ private fun KartaPripravenosti(karta: KartaProdeje, akce: ProdejAkce) {
     KartaBlokace(titulek = stringResource(titulek), text = stringResource(text)) {
         when (karta) {
             KartaProdeje.DB_NEDOSTUPNA, KartaProdeje.PROSTREDI_NEPOVOLENO -> SdiletLogTlacitko()
+
             KartaProdeje.ONBOARDING -> PrimaryActionButton(
                 text = stringResource(Res.string.card_onboarding_action),
                 onClick = akce.onOnboarding,

@@ -1,5 +1,14 @@
 package cz.ok3nko.pokladna.prodej
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
+import cz.ok3nko.pokladna.core.fronta.Blokace
+import cz.ok3nko.pokladna.jadro.KartaProdeje
+import cz.ok3nko.pokladna.jadro.NapovedaCasu
+import cz.ok3nko.pokladna.jadro.PruhProdeje
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.block_certificate_rejected
 import cz.ok3nko.pokladna.resources.block_certificate_unusable
@@ -43,16 +52,6 @@ import cz.ok3nko.pokladna.resources.time_hint_date
 import cz.ok3nko.pokladna.resources.time_hint_hours
 import cz.ok3nko.pokladna.resources.time_last_measurement
 import cz.ok3nko.pokladna.resources.time_warning
-
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
-import cz.ok3nko.pokladna.core.fronta.Blokace
-import cz.ok3nko.pokladna.jadro.KartaProdeje
-import cz.ok3nko.pokladna.jadro.NapovedaCasu
-import cz.ok3nko.pokladna.jadro.PruhProdeje
 import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
@@ -70,6 +69,7 @@ internal fun ProdejPruhy(
         pruhy.forEach { p ->
             when (p) {
                 is PruhProdeje.Fronta -> PruhFronty(p)
+
                 is PruhProdeje.CasVarovani ->
                     StavovyPruh(UrovenStavu.VAROVANI, textCasu(Res.string.time_warning, p.odchylkaS, p.napoveda))
 
@@ -80,6 +80,7 @@ internal fun ProdejPruhy(
                     StavovyPruh(UrovenStavu.CHYBA, textCasu(Res.string.time_critical, p.odchylkaS, p.napoveda))
 
                 PruhProdeje.CasPotvrzen -> StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.time_confirmed))
+
                 is PruhProdeje.Upozorneni -> PruhUpozorneni(p.upozorneni, onZavriUpozorneni)
             }
         }
@@ -115,6 +116,7 @@ private fun textCasu(klic: StringResource, odchylkaS: Long?, n: NapovedaCasu): S
             }
 
         NapovedaCasu.ZkontrolujteDatum -> stringResource(Res.string.time_hint_date)
+
         NapovedaCasu.Zadna -> null
     }
     return if (napoveda == null) zaklad else "$zaklad $napoveda"
@@ -175,6 +177,7 @@ internal fun textBlokaceSPoznamkou(b: Blokace): String {
             stringResource(Res.string.block_note_not_recorded)
 
         Blokace.EIC -> stringResource(Res.string.block_note_will_try) + " " + stringResource(Res.string.block_eic_extra)
+
         Blokace.CERTIFIKAT_ODMITNUT, Blokace.ODPOVED_PROSTREDI, Blokace.SYSTEMOVA ->
             stringResource(Res.string.block_note_will_try)
     }

@@ -3,6 +3,7 @@ package cz.ok3nko.pokladna.di
 import android.content.Context
 import co.touchlab.kermit.Logger
 import cz.ok3nko.pokladna.core.log.Logovani
+import cz.ok3nko.pokladna.pozadi.RelacePokladny
 import cz.ok3nko.pokladna.prostredi.DuvodBlokace
 import cz.ok3nko.pokladna.prostredi.ID_LADICI
 import cz.ok3nko.pokladna.prostredi.ID_PRODUKCE
@@ -10,7 +11,6 @@ import cz.ok3nko.pokladna.prostredi.OvereneProstredi
 import cz.ok3nko.pokladna.prostredi.StavStartu
 import cz.ok3nko.pokladna.prostredi.VstupyPojistky
 import cz.ok3nko.pokladna.prostredi.modulyGrafu
-import cz.ok3nko.pokladna.pozadi.RelacePokladny
 import kotlinx.coroutines.CoroutineScope
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.module

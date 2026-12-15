@@ -6,6 +6,7 @@ import cz.ok3nko.pokladna.core.model.Halere
 private const val NBSP = ' '
 private const val STO = 100L
 private const val TISIC = 1_000L
+private const val SKUPINA = 3
 private const val POZICE_HH = 11
 private const val POZICE_HH_MM_KONEC = 16
 private const val POZICE_DATA_KONEC = 10
@@ -28,15 +29,14 @@ private fun seskup(n: Long): String {
     val s = n.toString()
     return buildString {
         s.forEachIndexed { i, ch ->
-            if (i > 0 && (s.length - i) % 3 == 0) append(NBSP)
+            if (i > 0 && (s.length - i) % SKUPINA == 0) append(NBSP)
             append(ch)
         }
     }
 }
 
 /** `HH:MM` v českém čase (SEČ/SELČ) z epoch sekund. */
-fun formatCas(epochSekundy: Long): String =
-    PragueTime.format(epochSekundy).substring(POZICE_HH, POZICE_HH_MM_KONEC)
+fun formatCas(epochSekundy: Long): String = PragueTime.format(epochSekundy).substring(POZICE_HH, POZICE_HH_MM_KONEC)
 
 /** `D. M. RRRR` v českém čase z epoch sekund. */
 fun formatDatum(epochSekundy: Long): String {

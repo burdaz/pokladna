@@ -1,5 +1,23 @@
+@file:Suppress("MatchingDeclarationName") // obrazovka = composable + pomocná třída akcí
+
 package cz.ok3nko.pokladna.potvrzeni
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import cz.ok3nko.pokladna.core.fronta.Blokace
+import cz.ok3nko.pokladna.core.prodej.VarovaniProdeje
+import cz.ok3nko.pokladna.prodej.textBlokaceSPoznamkou
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_send_now
 import cz.ok3nko.pokladna.resources.common_try_again
@@ -31,23 +49,6 @@ import cz.ok3nko.pokladna.resources.warn_fs_ahead
 import cz.ok3nko.pokladna.resources.warn_fs_date
 import cz.ok3nko.pokladna.resources.warn_original_rejected
 import cz.ok3nko.pokladna.resources.warn_time_deviation
-
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import cz.ok3nko.pokladna.core.fronta.Blokace
-import cz.ok3nko.pokladna.core.prodej.VarovaniProdeje
-import cz.ok3nko.pokladna.prodej.textBlokaceSPoznamkou
 import cz.ok3nko.pokladna.ui.components.CastkaText
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
@@ -139,13 +140,20 @@ private fun RadekEetKarta(uiState: PotvrzeniUiState, akce: PotvrzeniAkce) {
 }
 
 @Composable
+@Suppress("CyclomaticComplexMethod") // vyčerpávající mapování řádků EET na texty
 private fun textRadku(r: RadekEet): String = when (r) {
     RadekEet.Nacitam -> stringResource(Res.string.confirm_eet_loading)
+
     is RadekEet.ZablokovanoFrontou -> textBlokaceSPoznamkou(r.blokace)
+
     RadekEet.Neodeslano48h -> stringResource(Res.string.confirm_eet_over_48h)
+
     RadekEet.Neodeslano24h -> stringResource(Res.string.confirm_eet_over_24h)
+
     RadekEet.OdesilaSe -> stringResource(Res.string.confirm_eet_sending)
+
     RadekEet.CekaBezPokusu -> stringResource(Res.string.confirm_eet_queued)
+
     is RadekEet.Ceka -> r.dalsiPokusPo?.let { stringResource(Res.string.confirm_eet_queued_next, formatCas(it)) }
         ?: stringResource(Res.string.confirm_eet_queued)
 

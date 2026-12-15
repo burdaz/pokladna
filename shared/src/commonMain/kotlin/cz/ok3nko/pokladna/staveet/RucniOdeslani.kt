@@ -41,8 +41,11 @@ class RucniOdeslani(private val zdroj: ZdrojJadra, private val scope: CoroutineS
                     -> VysledekAkce.ODESLANO
 
                     is VysledekDavky.Blokovano -> VysledekAkce.BLOKOVANO
+
                     is VysledekDavky.Neaktivni -> VysledekAkce.NEAKTIVNI
+
                     VysledekDavky.CekaNaOdemceni -> VysledekAkce.CEKA_NA_ODEMCENI
+
                     is VysledekDavky.Chyba -> VysledekAkce.CHYBA
                 }
             } catch (e: CancellationException) {

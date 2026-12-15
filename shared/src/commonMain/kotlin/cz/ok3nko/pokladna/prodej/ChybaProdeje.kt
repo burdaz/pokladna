@@ -34,8 +34,10 @@ enum class ChybaProdeje {
 /** Vyčerpávající `when` bez `else`: nová větev `core` rozbije překlad (docs/33 kap. 2.6). */
 fun ProdejVysledek<*>.naChybu(): ChybaProdeje = when (this) {
     is ProdejVysledek.Ok -> ChybaProdeje.CHYBA_PROGRAMU
+
     is ProdejVysledek.ZarizeniNeovereno -> when (duvod) {
         DuvodBlokaceProdeje.ROZHODNUTI_ZARIZENI -> ChybaProdeje.ZARIZENI_CEKA
+
         DuvodBlokaceProdeje.ZNACKA_NEZAPSANA,
         DuvodBlokaceProdeje.TREZOR_DLOUHODOBE,
         DuvodBlokaceProdeje.ZNACKA_DLOUHODOBE,
@@ -44,11 +46,17 @@ fun ProdejVysledek<*>.naChybu(): ChybaProdeje = when (this) {
     }
 
     is ProdejVysledek.NeverohodnyCas -> ChybaProdeje.CAS
+
     ProdejVysledek.RestartRady -> ChybaProdeje.RESTART_RADY
+
     ProdejVysledek.Nenakonfigurovano -> ChybaProdeje.NENAKONFIGUROVANO
+
     ProdejVysledek.NeplatnaData, ProdejVysledek.RadaVycerpana -> ChybaProdeje.NELZE_DOKONCIT
+
     is ProdejVysledek.DbNedostupna -> ChybaProdeje.DB_NEDOSTUPNA
+
     is ProdejVysledek.Chyba -> ChybaProdeje.CHYBA
+
     ProdejVysledek.JenOvereni,
     is ProdejVysledek.NeplatnyVstup,
     is ProdejVysledek.RezervaceExistuje,

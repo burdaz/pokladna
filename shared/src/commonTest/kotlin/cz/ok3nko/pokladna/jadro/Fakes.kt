@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.jadro
 
+import cz.ok3nko.eet.certifikat.VarovaniCertifikatu
 import cz.ok3nko.eet.crypto.NactenyP12
 import cz.ok3nko.pokladna.core.KonfiguracePokladny
 import cz.ok3nko.pokladna.core.OdpovediOnboardingu
@@ -25,7 +26,6 @@ import cz.ok3nko.pokladna.core.model.NovaPolozka
 import cz.ok3nko.pokladna.core.model.Spoustec
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
-import cz.ok3nko.eet.certifikat.VarovaniCertifikatu
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -81,7 +81,9 @@ class FakeFronta(pocatek: StavFronty = StavFronty.POCATECNI) : EetFronta {
     var vysledekDavky: VysledekDavky = VysledekDavky.Hotovo
     var vysledekZasahu: ZasahVysledek = ZasahVysledek.Ok
 
-    fun trzba(id: Long): MutableStateFlow<StavEetTrzby> = trzby.getOrPut(id) { MutableStateFlow(StavEetTrzby.Neexistuje) }
+    fun trzba(id: Long): MutableStateFlow<StavEetTrzby> = trzby.getOrPut(id) {
+        MutableStateFlow(StavEetTrzby.Neexistuje)
+    }
 
     val vlastni = HashMap<Long, Flow<StavEetTrzby>>()
 
@@ -132,7 +134,8 @@ class FakeCertifikaty : SpravaCertifikatu {
 
     override suspend fun importuj(p12: NactenyP12, potvrzena: Set<VarovaniCertifikatu>): ImportVysledek {
         importy += potvrzena
-        return vysledky.removeFirstOrNull() ?: ImportVysledek.Aktivovan(1, cz.ok3nko.pokladna.core.konfigurace.ZmenaCertifikatu.NOVY, emptySet())
+        return vysledky.removeFirstOrNull()
+            ?: ImportVysledek.Aktivovan(1, cz.ok3nko.pokladna.core.konfigurace.ZmenaCertifikatu.NOVY, emptySet())
     }
 
     override suspend fun aktivni(): ProdejVysledek<InfoCertifikatu?> = ProdejVysledek.Ok(aktivniInfo)

@@ -41,8 +41,7 @@ class StartViewModelTest {
 
     @Test
     fun chybaEvidenceMapovani() = testVm {
-        fun druh(v: OtevreniVysledek) =
-            assertIs<StartStav.Evidence>(vm(FakeZdroj(StavJadra.Chyba(v))).stav.value).druh
+        fun druh(v: OtevreniVysledek) = assertIs<StartStav.Evidence>(vm(FakeZdroj(StavJadra.Chyba(v))).stav.value).druh
         assertEquals(DruhChybyEvidence.NEDOSTUPNA_DO_ODEMCENI, druh(OtevreniVysledek.NedostupnaDoOdemceni))
         assertEquals(DruhChybyEvidence.POSKOZENA, druh(OtevreniVysledek.Poskozena("x", true)))
         assertEquals(DruhChybyEvidence.CHYBA_IO, druh(OtevreniVysledek.ChybaIo(5)))

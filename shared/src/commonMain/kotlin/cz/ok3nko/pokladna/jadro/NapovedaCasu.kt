@@ -19,6 +19,7 @@ sealed interface NapovedaCasu {
         private const val MIN_TOLERANCE_S = 300L
 
         /** [odchylkaS] = hodiny telefonu proti FS (znaménko nerozhoduje), [nejistotaS] = nejistota měření. */
+        @Suppress("ReturnCount") // řetěz předčasných návratů podle pásma
         fun z(odchylkaS: Long?, nejistotaS: Long?): NapovedaCasu {
             if (odchylkaS == null) return Zadna
             val a = abs(odchylkaS)

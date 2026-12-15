@@ -123,7 +123,8 @@ class OnboardingViewModelTest {
     @Test
     fun potvrzeniVarovaniSeSjednocuje() = testVm {
         val j = FakeJadro().bezPokladny()
-        j.konfigurace.zalozVysledek = ZmenaZVysledek.VyzadujePotvrzeniUdaju(setOf(VarovaniUdaju.EIC_JINY_NEZ_CERTIFIKAT))
+        j.konfigurace.zalozVysledek =
+            ZmenaZVysledek.VyzadujePotvrzeniUdaju(setOf(VarovaniUdaju.EIC_JINY_NEZ_CERTIFIKAT))
         val v = vm(j)
         v.vypln()
         v.uloz()

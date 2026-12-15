@@ -89,6 +89,7 @@ data class CertifikatUiState(
  * načtení, 5 min nebo [onCleared]; zavírá se mimo hlavní vlákno ve scope, který přežije `onCleared`. Heslo ani
  * `.p12` se nikdy neukládá do `SavedStateHandle` ani stavu (heslo se po načtení vynuluje).
  */
+@Suppress("TooManyFunctions") // akce importu (nacti, aktivuj, potvrdVarovani, zahod…) a jejich kroky pohromadě
 class CertifikatViewModel internal constructor(
     private val zdroj: ZdrojJadra,
     private val jeLadici: Boolean,
@@ -130,6 +131,7 @@ class CertifikatViewModel internal constructor(
                 withContext(io + NonCancellable) {
                     when (val v = nactiP12(soubor, heslo)) {
                         is VysledekNacteni.Chyba -> prevezmi(Vysledek.Chyba(chybaP12(v.druh)), volajici)
+
                         is VysledekNacteni.Ok -> {
                             val p = posudNeboZavri(v.p12)
                             if (p.produkcni && jeLadici) {
@@ -148,6 +150,7 @@ class CertifikatViewModel internal constructor(
     }
 
     /** Uloží klíč a aktivuje certifikát; varování, která obsluha už potvrdila, se při opakování sjednocují. */
+    @Suppress("ReturnCount") // chráněné předčasné návraty (nic načteno / jádro neběží / práce běží)
     fun aktivuj() {
         val p12 = cekajici ?: return
         val j = (zdroj.stav.value as? StavJadra.Otevreno)?.jadro ?: return _stav.update {
@@ -213,6 +216,7 @@ class CertifikatViewModel internal constructor(
         }
         when (v) {
             is Vysledek.Chyba -> _stav.value = CertifikatUiState(chyba = v.chyba)
+
             is Vysledek.Nacteno -> {
                 cekajici = v.p12
                 _stav.value = CertifikatUiState(nacteny = v.popis ?: PopisCertifikatu(null, 0))
@@ -242,11 +246,17 @@ class CertifikatViewModel internal constructor(
             }
 
             is ImportVysledek.KlicNedostupny -> chybaSOpakovanim(ChybaCertifikatu.KLIC_NEDOSTUPNY)
+
             is ImportVysledek.UlozeniSelhalo -> chybaSOpakovanim(ChybaCertifikatu.ULOZENI_SELHALO)
+
             ImportVysledek.OvereniPodpisuSelhalo -> chybaSOpakovanim(ChybaCertifikatu.OVERENI_PODPISU)
+
             is ImportVysledek.DbNedostupna -> chybaSOpakovanim(ChybaCertifikatu.DB_NEDOSTUPNA)
+
             is ImportVysledek.Chyba -> chybaSOpakovanim(ChybaCertifikatu.CHYBA)
+
             ImportVysledek.Neaktualni -> konecSChybou(ChybaCertifikatu.NEAKTUALNI)
+
             ImportVysledek.Zavreno -> konecSChybou(ChybaCertifikatu.ZAVRENO)
         }
     }
@@ -289,9 +299,13 @@ class CertifikatViewModel internal constructor(
 
         fun duvod(d: DuvodOdmitnutiImportu): ChybaCertifikatu = when (d) {
             is DuvodOdmitnutiImportu.Parser -> ChybaCertifikatu.VADNY_CERTIFIKAT
+
             is DuvodOdmitnutiImportu.Prostredi -> ChybaCertifikatu.JINE_PROSTREDI
+
             DuvodOdmitnutiImportu.Prosly -> ChybaCertifikatu.PROSLY
+
             DuvodOdmitnutiImportu.JesteNeplati -> ChybaCertifikatu.JESTE_NEPLATI
+
             DuvodOdmitnutiImportu.ParNesouhlasi, DuvodOdmitnutiImportu.KlicNesouhlasi ->
                 ChybaCertifikatu.KLIC_NESOUHLASI
 
@@ -303,11 +317,14 @@ class CertifikatViewModel internal constructor(
          * Posouzení načteného `.p12`: popis (EIČ, platnost) pro UI a v debug shoda s PRODUKCÍ (N-4; produkční
          * `.p12` se pak hned zavře a popis se nevrací). Chyba parseru → bez popisu (import ji ohlásí sám).
          */
+        @Suppress("ReturnCount") // vadný leaf / produkční shoda / popis
         fun posudP12(p: NactenyP12, jeLadici: Boolean): PosudekP12 {
             val leaf = (DerCteni.certifikat(p.certifikatDer, MAX_DER_CERTIFIKATU_B) as? VysledekDer.Ok)?.udaje
                 ?: return PosudekP12(false, null)
             if (jeLadici) {
-                val retezec = p.ostatniDer.mapNotNull { (DerCteni.certifikat(it, MAX_DER_CA_B) as? VysledekDer.Ok)?.udaje }
+                val retezec = p.ostatniDer.mapNotNull {
+                    (DerCteni.certifikat(it, MAX_DER_CA_B) as? VysledekDer.Ok)?.udaje
+                }
                 val prod = KontrolaProstrediCertifikatu.vyhodnot(leaf, retezec, EetEnvironment.PRODUKCE)
                 if (prod is VerdiktProstredi.Shoda) return PosudekP12(true, null)
             }

@@ -24,13 +24,16 @@ private fun NavHostController.naProdej() = navigate(Prodej) {
 }
 
 @Composable
+@Suppress("LongMethod") // jeden graf tras na jednom místě
 fun PokladnaNavHost(navController: NavHostController = rememberNavController()) {
     val sestaveni = koinInject<SestaveniInfo>()
     NavHost(navController = navController, startDestination = Start) {
         composable<Start> {
             StartRoute(
                 onOnboarding = {
-                    navController.navigate(Onboarding(KrokOnboardingu.ODPOVEDNOST)) { popUpTo<Start> { inclusive = true } }
+                    navController.navigate(Onboarding(KrokOnboardingu.ODPOVEDNOST)) {
+                        popUpTo<Start> { inclusive = true }
+                    }
                 },
                 onProdej = { navController.naProdej() },
             )
@@ -52,7 +55,11 @@ fun PokladnaNavHost(navController: NavHostController = rememberNavController()) 
         composable<Prodej> {
             ProdejRoute(
                 onPotvrzeni = { id ->
-                    if (navController.currentDestination?.hasRoute<Prodej>() == true) navController.navigate(Potvrzeni(id))
+                    if (navController.currentDestination?.hasRoute<Prodej>() ==
+                        true
+                    ) {
+                        navController.navigate(Potvrzeni(id))
+                    }
                 },
                 onStavEet = { navController.navigate(StavEet) },
                 onNastaveni = { navController.navigate(Nastaveni) },

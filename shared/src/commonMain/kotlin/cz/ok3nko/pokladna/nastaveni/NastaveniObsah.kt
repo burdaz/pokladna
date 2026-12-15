@@ -1,9 +1,5 @@
 package cz.ok3nko.pokladna.nastaveni
 
-import cz.ok3nko.pokladna.resources.Res
-import cz.ok3nko.pokladna.resources.nav_diagnostics
-import cz.ok3nko.pokladna.resources.settings_title
-
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +8,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.nav_diagnostics
+import cz.ok3nko.pokladna.resources.settings_title
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme

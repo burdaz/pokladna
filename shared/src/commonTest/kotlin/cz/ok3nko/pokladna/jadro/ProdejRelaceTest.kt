@@ -96,9 +96,13 @@ class ProdejRelaceTest {
     fun chybaANoveIdJeHotovoDohledana() = runTest {
         val (r, j) = nastav()
         j.prodej.prodej = ProdejVysledek.Chyba("X")
-        j.prodej.posledniPoProdeji = ProdejVysledek.Ok(hotova(7).copy(varovani = listOf(
-            cz.ok3nko.pokladna.core.prodej.VarovaniProdeje.PredMinimalnimDatem,
-        )))
+        j.prodej.posledniPoProdeji = ProdejVysledek.Ok(
+            hotova(7).copy(
+                varovani = listOf(
+                    cz.ok3nko.pokladna.core.prodej.VarovaniProdeje.PredMinimalnimDatem,
+                ),
+            ),
+        )
         r.prodejHotove(listOf(polozka()), celkem)
         runCurrent()
         val s = assertIs<StavProdeje.Hotovo>(r.stav.value)

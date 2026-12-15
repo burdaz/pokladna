@@ -1,17 +1,6 @@
-package cz.ok3nko.pokladna.ui.components
+@file:Suppress("MatchingDeclarationName") // soubor = sada komponent, výčet úrovně je jen pomocný
 
-import cz.ok3nko.pokladna.resources.Res
-import cz.ok3nko.pokladna.resources.chip_action_needed
-import cz.ok3nko.pokladna.resources.chip_all_done
-import cz.ok3nko.pokladna.resources.chip_all_done_test
-import cz.ok3nko.pokladna.resources.chip_checking
-import cz.ok3nko.pokladna.resources.chip_over_24h
-import cz.ok3nko.pokladna.resources.chip_pending
-import cz.ok3nko.pokladna.resources.chip_sending_off
-import cz.ok3nko.pokladna.resources.common_back
-import cz.ok3nko.pokladna.resources.env_block_share_failed
-import cz.ok3nko.pokladna.resources.env_block_share_log
-import cz.ok3nko.pokladna.resources.playground_banner
+package cz.ok3nko.pokladna.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -45,6 +34,18 @@ import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.jadro.BarvaChipu
 import cz.ok3nko.pokladna.jadro.ChipFronty
 import cz.ok3nko.pokladna.log.SdileniLoguViewModel
+import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.chip_action_needed
+import cz.ok3nko.pokladna.resources.chip_all_done
+import cz.ok3nko.pokladna.resources.chip_all_done_test
+import cz.ok3nko.pokladna.resources.chip_checking
+import cz.ok3nko.pokladna.resources.chip_over_24h
+import cz.ok3nko.pokladna.resources.chip_pending
+import cz.ok3nko.pokladna.resources.chip_sending_off
+import cz.ok3nko.pokladna.resources.common_back
+import cz.ok3nko.pokladna.resources.env_block_share_failed
+import cz.ok3nko.pokladna.resources.env_block_share_log
+import cz.ok3nko.pokladna.resources.playground_banner
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import org.jetbrains.compose.resources.stringResource
@@ -205,10 +206,15 @@ fun FrontaChip(chip: ChipFronty, test: Boolean, onClick: () -> Unit, modifier: M
 @Composable
 fun textChipu(chip: ChipFronty, test: Boolean): String = when (chip) {
     ChipFronty.Zjistuji -> stringResource(Res.string.chip_checking)
+
     ChipFronty.OdesilaniVypnuto -> stringResource(Res.string.chip_sending_off)
+
     ChipFronty.ZasahNutny -> stringResource(Res.string.chip_action_needed)
+
     is ChipFronty.CekaPres24h -> stringResource(Res.string.chip_over_24h, chip.pocet)
+
     is ChipFronty.Ceka -> stringResource(Res.string.chip_pending, chip.pocet)
+
     ChipFronty.VseEvidovano ->
         stringResource(if (test) Res.string.chip_all_done_test else Res.string.chip_all_done)
 }

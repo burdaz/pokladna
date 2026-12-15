@@ -66,13 +66,13 @@ private fun karta(v: VstupPripravenosti): KartaProdeje? = when {
     else -> null
 }
 
-private fun UpozorneniPriOtevreni.blokujeTrezor() =
-    (this is UpozorneniPriOtevreni.TrezorNedostupny && blokuje) ||
-        (this is UpozorneniPriOtevreni.ZnackaNezapsana && blokuje)
+private fun UpozorneniPriOtevreni.blokujeTrezor() = (this is UpozorneniPriOtevreni.TrezorNedostupny && blokuje) ||
+    (this is UpozorneniPriOtevreni.ZnackaNezapsana && blokuje)
 
 private fun pruhy(v: VstupPripravenosti): List<PruhProdeje> = buildList {
     val f = v.fronta
     val blokace = f.hlavniBlokace?.takeIf { it != Blokace.PROSTREDI_NEPOVOLENO }
+    @Suppress("ComplexCondition") // čtyři nezávislé důvody pruhu fronty (docs/33 kap. 2.2 řádek 7)
     if (blokace != null || f.odmitnute > 0 || f.po24h > 0 || f.opakovana8 > 0) {
         add(PruhProdeje.Fronta(blokace, f.odmitnute, f.po24h, f.opakovana8))
     }
@@ -83,11 +83,17 @@ private fun pruhy(v: VstupPripravenosti): List<PruhProdeje> = buildList {
 private fun pruhCasu(c: StavCasu): PruhProdeje? {
     val napoveda = NapovedaCasu.z(c.odchylkaS, c.nejistotaS)
     return when {
-        c.blokujeProdej -> null // karta
+        c.blokujeProdej -> null
+
+        // karta
         c.pasmo == PasmoCasu.VAROVANI -> PruhProdeje.CasVarovani(c.odchylkaS, napoveda)
+
         c.pasmo == PasmoCasu.KRITICKE && c.potvrzeno -> PruhProdeje.CasPotvrzen
+
         c.pasmo == PasmoCasu.KRITICKE && !c.zivy -> PruhProdeje.CasPosledniMereni(c.odchylkaS, napoveda)
+
         c.pasmo == PasmoCasu.KRITICKE -> PruhProdeje.CasKriticke(c.odchylkaS, napoveda)
+
         else -> null
     }
 }
