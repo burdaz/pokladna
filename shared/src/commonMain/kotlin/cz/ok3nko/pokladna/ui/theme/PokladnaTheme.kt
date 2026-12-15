@@ -103,7 +103,10 @@ private val PokladnaTvary = Shapes(
 
 @Composable
 fun PokladnaTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalPokladnaRozmery provides PokladnaRozmery()) {
+    CompositionLocalProvider(
+        LocalPokladnaRozmery provides PokladnaRozmery(),
+        LocalPokladnaStavy provides if (darkTheme) TmaveStavy else SvetleStavy,
+    ) {
         MaterialTheme(
             colorScheme = if (darkTheme) TmaveBarvy else SvetleBarvy,
             typography = PokladnaTypografie,
@@ -118,4 +121,9 @@ object PokladnaTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalPokladnaRozmery.current
+
+    val stavy: PokladnaStavy
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalPokladnaStavy.current
 }

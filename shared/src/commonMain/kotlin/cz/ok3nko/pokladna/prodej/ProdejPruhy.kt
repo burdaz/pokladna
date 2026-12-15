@@ -1,0 +1,224 @@
+package cz.ok3nko.pokladna.prodej
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
+import cz.ok3nko.pokladna.core.fronta.Blokace
+import cz.ok3nko.pokladna.jadro.KartaProdeje
+import cz.ok3nko.pokladna.jadro.NapovedaCasu
+import cz.ok3nko.pokladna.jadro.PruhProdeje
+import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.block_certificate_rejected
+import cz.ok3nko.pokladna.resources.block_certificate_unusable
+import cz.ok3nko.pokladna.resources.block_eic
+import cz.ok3nko.pokladna.resources.block_eic_extra
+import cz.ok3nko.pokladna.resources.block_environment_not_allowed
+import cz.ok3nko.pokladna.resources.block_note_not_recorded
+import cz.ok3nko.pokladna.resources.block_note_will_try
+import cz.ok3nko.pokladna.resources.block_response_unrecognized
+import cz.ok3nko.pokladna.resources.block_signature_failed
+import cz.ok3nko.pokladna.resources.block_signature_retry
+import cz.ok3nko.pokladna.resources.block_system
+import cz.ok3nko.pokladna.resources.card_db_text
+import cz.ok3nko.pokladna.resources.card_db_title
+import cz.ok3nko.pokladna.resources.card_device_text
+import cz.ok3nko.pokladna.resources.card_device_title
+import cz.ok3nko.pokladna.resources.card_environment_text
+import cz.ok3nko.pokladna.resources.card_environment_title
+import cz.ok3nko.pokladna.resources.card_keystore_text
+import cz.ok3nko.pokladna.resources.card_keystore_title
+import cz.ok3nko.pokladna.resources.card_onboarding_text
+import cz.ok3nko.pokladna.resources.card_onboarding_title
+import cz.ok3nko.pokladna.resources.card_time_text
+import cz.ok3nko.pokladna.resources.card_time_title
+import cz.ok3nko.pokladna.resources.common_understood
+import cz.ok3nko.pokladna.resources.notice_damage_repeated
+import cz.ok3nko.pokladna.resources.notice_damage_unconfirmed
+import cz.ok3nko.pokladna.resources.notice_deferred_db
+import cz.ok3nko.pokladna.resources.notice_interrupted_attempts
+import cz.ok3nko.pokladna.resources.notice_migration
+import cz.ok3nko.pokladna.resources.notice_qr_unfinished
+import cz.ok3nko.pokladna.resources.notice_tag_pending
+import cz.ok3nko.pokladna.resources.notice_time_after_confirm
+import cz.ok3nko.pokladna.resources.notice_trezor
+import cz.ok3nko.pokladna.resources.queue_over_24h
+import cz.ok3nko.pokladna.resources.queue_over_48h
+import cz.ok3nko.pokladna.resources.queue_rejected
+import cz.ok3nko.pokladna.resources.queue_repeated_8
+import cz.ok3nko.pokladna.resources.time_confirmed
+import cz.ok3nko.pokladna.resources.time_critical
+import cz.ok3nko.pokladna.resources.time_hint_12h
+import cz.ok3nko.pokladna.resources.time_hint_date
+import cz.ok3nko.pokladna.resources.time_hint_hours
+import cz.ok3nko.pokladna.resources.time_last_measurement
+import cz.ok3nko.pokladna.resources.time_warning
+import cz.ok3nko.pokladna.ui.components.StavovyPruh
+import cz.ok3nko.pokladna.ui.components.UrovenStavu
+import cz.ok3nko.pokladna.ui.formaty.formatCas
+import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+/** Pruhy nad prodejem (docs/33 kap. 2.2 řádky 7–9). Doménu nerozhoduje, jen mapuje na text a barvu. */
+@Composable
+internal fun ProdejPruhy(
+    pruhy: List<PruhProdeje>,
+    onZavriUpozorneni: (UpozorneniPriOtevreni) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2)) {
+        pruhy.forEach { p ->
+            when (p) {
+                is PruhProdeje.Fronta -> PruhFronty(p)
+
+                is PruhProdeje.CasVarovani ->
+                    StavovyPruh(UrovenStavu.VAROVANI, textCasu(Res.string.time_warning, p.odchylkaS, p.napoveda))
+
+                is PruhProdeje.CasPosledniMereni ->
+                    StavovyPruh(UrovenStavu.CHYBA, textCasu(Res.string.time_last_measurement, p.odchylkaS, p.napoveda))
+
+                is PruhProdeje.CasKriticke ->
+                    StavovyPruh(UrovenStavu.CHYBA, textCasu(Res.string.time_critical, p.odchylkaS, p.napoveda))
+
+                PruhProdeje.CasPotvrzen -> StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.time_confirmed))
+
+                is PruhProdeje.Upozorneni -> PruhUpozorneni(p.upozorneni, onZavriUpozorneni)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PruhFronty(p: PruhProdeje.Fronta) {
+    if (p.blokace != null) {
+        StavovyPruh(UrovenStavu.CHYBA, textBlokaceSPoznamkou(p.blokace, p.podpisAutomatPo))
+    }
+    if (p.odmitnute > 0) {
+        StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.queue_rejected, p.odmitnute))
+    }
+    if (p.po48h > 0) {
+        StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.queue_over_48h, p.po48h))
+    }
+    if (p.po24h > 0) {
+        StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.queue_over_24h, p.po24h))
+    }
+    if (p.opakovana8 > 0) {
+        StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.queue_repeated_8, p.opakovana8))
+    }
+}
+
+@Composable
+private fun textCasu(klic: StringResource, odchylkaS: Long?, n: NapovedaCasu): String {
+    val minut = ((odchylkaS ?: 0L).let { if (it < 0) -it else it } / SEKUND_V_MINUTE).toInt()
+    val zaklad = stringResource(klic, minut)
+    val napoveda = when (n) {
+        is NapovedaCasu.CeleHodiny ->
+            if (n.hodiny == HODIN_AM_PM) {
+                stringResource(Res.string.time_hint_12h)
+            } else {
+                stringResource(Res.string.time_hint_hours, n.hodiny)
+            }
+
+        NapovedaCasu.ZkontrolujteDatum -> stringResource(Res.string.time_hint_date)
+
+        NapovedaCasu.Zadna -> null
+    }
+    return if (napoveda == null) zaklad else "$zaklad $napoveda"
+}
+
+@Composable
+private fun PruhUpozorneni(u: UpozorneniPriOtevreni, onZavri: (UpozorneniPriOtevreni) -> Unit) {
+    val jednorazove = !u.trvale
+    val akce = if (jednorazove) stringResource(Res.string.common_understood) else null
+    val onAkce = if (jednorazove) ({ onZavri(u) }) else null
+    when (u) {
+        is UpozorneniPriOtevreni.OdlozeneDb ->
+            StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.notice_deferred_db))
+
+        is UpozorneniPriOtevreni.PoskozeniNepotvrzeno -> StavovyPruh(
+            if (u.opakovane) UrovenStavu.CHYBA else UrovenStavu.VAROVANI,
+            stringResource(
+                if (u.opakovane) Res.string.notice_damage_repeated else Res.string.notice_damage_unconfirmed,
+            ),
+            akce = akce,
+            onAkce = onAkce,
+        )
+
+        is UpozorneniPriOtevreni.PrerusenePokusy -> StavovyPruh(
+            UrovenStavu.INFO,
+            pluralStringResource(Res.plurals.notice_interrupted_attempts, u.pocet, u.pocet),
+            akce = akce,
+            onAkce = onAkce,
+        )
+
+        is UpozorneniPriOtevreni.Migrace -> StavovyPruh(
+            UrovenStavu.INFO,
+            stringResource(Res.string.notice_migration),
+            akce = akce,
+            onAkce = onAkce,
+        )
+
+        UpozorneniPriOtevreni.OdchylkaPoPotvrzeniCasu ->
+            StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.notice_time_after_confirm))
+
+        is UpozorneniPriOtevreni.NedokoncenaQr, is UpozorneniPriOtevreni.PropadlaQrPoRestartu ->
+            StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.notice_qr_unfinished))
+
+        is UpozorneniPriOtevreni.TrezorNedostupny ->
+            StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.notice_trezor))
+
+        is UpozorneniPriOtevreni.ZnackaNezapsana ->
+            StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.notice_tag_pending))
+    }
+}
+
+/** Text blokace + věta, co se stane s novou tržbou (docs/33 kap. 2.5: první pokus se vynechá u 3 blokací). */
+@Composable
+internal fun textBlokaceSPoznamkou(b: Blokace, podpisAutomatPo: Long? = null): String {
+    val retry = if (b == Blokace.PODPIS && podpisAutomatPo != null) {
+        " " + stringResource(Res.string.block_signature_retry, formatCas(podpisAutomatPo))
+    } else {
+        ""
+    }
+    val zaklad = textBlokace(b) + retry
+    val poznamka = when (b) {
+        Blokace.PROSTREDI_NEPOVOLENO, Blokace.CERT_NEPOUZITELNY, Blokace.PODPIS ->
+            stringResource(Res.string.block_note_not_recorded)
+
+        Blokace.EIC -> stringResource(Res.string.block_note_will_try) + " " + stringResource(Res.string.block_eic_extra)
+
+        Blokace.CERTIFIKAT_ODMITNUT, Blokace.ODPOVED_PROSTREDI, Blokace.SYSTEMOVA ->
+            stringResource(Res.string.block_note_will_try)
+    }
+    return "$zaklad $poznamka"
+}
+
+/** Věta o blokaci fronty (bez poznámky o nové tržbě); text FS jen prostý, zkrácený. */
+@Composable
+internal fun textBlokace(b: Blokace): String = stringResource(
+    when (b) {
+        Blokace.PROSTREDI_NEPOVOLENO -> Res.string.block_environment_not_allowed
+        Blokace.CERT_NEPOUZITELNY -> Res.string.block_certificate_unusable
+        Blokace.PODPIS -> Res.string.block_signature_failed
+        Blokace.CERTIFIKAT_ODMITNUT -> Res.string.block_certificate_rejected
+        Blokace.ODPOVED_PROSTREDI -> Res.string.block_response_unrecognized
+        Blokace.SYSTEMOVA -> Res.string.block_system
+        Blokace.EIC -> Res.string.block_eic
+    },
+)
+
+/** Klíče textu karty připravenosti: dvojice (titulek, text). */
+internal fun textyKarty(k: KartaProdeje): Pair<StringResource, StringResource> = when (k) {
+    KartaProdeje.DB_NEDOSTUPNA -> Res.string.card_db_title to Res.string.card_db_text
+    KartaProdeje.ZARIZENI_CEKA -> Res.string.card_device_title to Res.string.card_device_text
+    KartaProdeje.TREZOR -> Res.string.card_keystore_title to Res.string.card_keystore_text
+    KartaProdeje.ONBOARDING -> Res.string.card_onboarding_title to Res.string.card_onboarding_text
+    KartaProdeje.CAS_BLOKUJE -> Res.string.card_time_title to Res.string.card_time_text
+    KartaProdeje.PROSTREDI_NEPOVOLENO -> Res.string.card_environment_title to Res.string.card_environment_text
+}
+
+private const val SEKUND_V_MINUTE = 60L
+private const val HODIN_AM_PM = 12

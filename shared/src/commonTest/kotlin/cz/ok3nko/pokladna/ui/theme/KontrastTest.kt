@@ -36,8 +36,18 @@ class KontrastTest {
         "inverseSurface" to (s.inverseOnSurface to s.inverseSurface),
     )
 
-    private fun over(nazev: String, s: ColorScheme) {
-        texty(s).forEach { (k, p) ->
+    private fun stavy(s: PokladnaStavy, povrch: Color): Map<String, Pair<Color, Color>> = mapOf(
+        "ok" to (s.naOk to s.ok),
+        "okKontejner" to (s.naOkKontejner to s.okKontejner),
+        "varovani" to (s.naVarovani to s.varovani),
+        "varovaniKontejner" to (s.naVarovaniKontejner to s.varovaniKontejner),
+        "playground" to (s.naPlayground to s.playground),
+        "okNaPovrchu" to (s.ok to povrch),
+        "varovaniNaPovrchu" to (s.varovani to povrch),
+    )
+
+    private fun over(nazev: String, s: ColorScheme, st: PokladnaStavy) {
+        (texty(s) + stavy(st, s.surface).mapKeys { "stav ${it.key}" }).forEach { (k, p) ->
             val c = kontrast(p.first, p.second)
             assertTrue(c >= 7.0, "$nazev $k: kontrast $c < 7:1")
         }
@@ -46,8 +56,8 @@ class KontrastTest {
     }
 
     @Test
-    fun svetleSchemaSplnujeKontrast() = over("svetle", SvetleBarvy)
+    fun svetleSchemaSplnujeKontrast() = over("svetle", SvetleBarvy, SvetleStavy)
 
     @Test
-    fun tmaveSchemaSplnujeKontrast() = over("tmave", TmaveBarvy)
+    fun tmaveSchemaSplnujeKontrast() = over("tmave", TmaveBarvy, TmaveStavy)
 }

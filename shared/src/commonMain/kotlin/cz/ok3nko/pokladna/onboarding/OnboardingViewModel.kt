@@ -1,0 +1,243 @@
+package cz.ok3nko.pokladna.onboarding
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import cz.ok3nko.pokladna.core.OdpovediOnboardingu
+import cz.ok3nko.pokladna.core.RucniVylouceni
+import cz.ok3nko.pokladna.core.UdajePokladny
+import cz.ok3nko.pokladna.core.VarovaniUdaju
+import cz.ok3nko.pokladna.core.ZmenaZVysledek
+import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.jadro.CtenaPokladna
+import cz.ok3nko.pokladna.jadro.Jadro
+import cz.ok3nko.pokladna.jadro.StavJadra
+import cz.ok3nko.pokladna.jadro.ZdrojJadra
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.random.Random
+
+/** Kroky onboardingu v playgroundu (docs/33 kap. 5.3); v trase jako `@Serializable` argument. */
+enum class KrokOnboardingu { ODPOVEDNOST, CERTIFIKAT, UDAJE }
+
+/** Pole formuláře údajů (mapuje názvy polí z `core`). */
+enum class PoleUdaju { EIC, ID_JEDNOTKY, ID_POKL }
+
+/** Obsah formuláře; nikdy se neukládá do `SavedStateHandle` (EIČ je identifikační údaj). */
+data class FormularUdaju(val eic: String = "", val idJednotky: String = "", val idPokl: String = "")
+
+/** Výsledek uložení, který se zobrazí kartou (ne jen chybou pole); text z resources. */
+enum class VysledekUdaju {
+    /** `Zmeneno(znackaZapsana = false)`: prodej čeká na zápis značky zařízení (core zápis opakuje). */
+    ZNACKA_ZAPISUJE_SE,
+    NEAKTUALNI,
+    Z_NENI_VOLNE,
+    Z_VYCERPANO,
+    ID_POKL_MUSI_BYT_NOVE,
+    ZNACKA_NEZAPSANA,
+    NEVEROHODNY_CAS,
+    NEPOVOLENO,
+    ZAVRENO,
+    CHYBA,
+    VYZADUJE_POTVRZENI,
+}
+
+/** Dialog potvrzení varování údajů (`VyzadujePotvrzeniUdaju`). */
+data class DialogVarovaniUdaju(val varovani: Set<VarovaniUdaju>, val neodeslanych: Int)
+
+data class OnboardingUiState(
+    val odpovednostPotvrzena: Boolean = false,
+    val formular: FormularUdaju = FormularUdaju(),
+    val chybnaPole: Set<PoleUdaju> = emptySet(),
+    val prace: Boolean = false,
+    /** Pokladna už existuje → ukládání jde přes `upravPokladnu` (jinak `Nepovoleno`). */
+    val uprava: Boolean = false,
+    /** Je aktivní certifikát? `false` = krok přeskočen → varování, že se tržby neodešlou. */
+    val certifikatAktivni: Boolean? = null,
+    val dialog: DialogVarovaniUdaju? = null,
+    val vysledek: VysledekUdaju? = null,
+    /** Údaje uložené a zápis značky hotový → pokračovat na Prodej. */
+    val hotovo: Boolean = false,
+)
+
+/**
+ * ViewModel onboardingu PG (docs/33 kap. 5.3). Resume se odvozuje ze stavu `core` (existuje pokladna? aktivní
+ * certifikát?), ne z příznaku v UI. Nepoužívá `SavedStateHandle`: heslo, `.p12` ani EIČ se nikam neukládají.
+ */
+@Suppress("TooManyFunctions") // akce kroků onboardingu (docs/33 kap. 5.3)
+class OnboardingViewModel(private val zdroj: ZdrojJadra, private val nahoda: Random = Random.Default) : ViewModel() {
+    private val _stav = MutableStateFlow(OnboardingUiState())
+    val stav: StateFlow<OnboardingUiState> = _stav.asStateFlow()
+
+    private var potvrzena: Set<VarovaniUdaju> = emptySet()
+    private var predvyplneno = false
+
+    /** Mezní doba odezvy: výchozí 3 s (`FrontaEet.MEZNI_DOBA_VYCHOZI_MS`), u existující pokladny její hodnota. */
+    private var mezniDobaMs = MEZNI_DOBA_MS
+
+    private fun jadro(): Jadro? = (zdroj.stav.value as? StavJadra.Otevreno)?.jadro
+
+    fun potvrdOdpovednost(ano: Boolean) {
+        _stav.update { it.copy(odpovednostPotvrzena = ano) }
+    }
+
+    /**
+     * Při vstupu na krok údajů: předvyplní formulář z uložené pokladny (po „Zpět“ → úprava), jinak EIČ z aktivního
+     * certifikátu a výchozí `id_pokl`. Opakované volání formulář nepřepisuje.
+     */
+    fun nactiUdaje() {
+        if (predvyplneno) return
+        // bez otevřeného jádra se nic neoznačí jako předvyplněné (další volání to zkusí znovu)
+        val j = jadro() ?: return
+        predvyplneno = true
+        // během načítání `uprava` se nesmí ukládat (jinak by se zvolil špatný režim zalozPokladnu/upravPokladnu)
+        _stav.update { it.copy(prace = true) }
+        viewModelScope.launch {
+            val existujici = (j.pokladna() as? CtenaPokladna.Existuje)?.udaje
+            val cert = (j.certifikaty.aktivni() as? ProdejVysledek.Ok)?.hodnota
+            existujici?.let { mezniDobaMs = it.mezniDobaMs }
+            _stav.update { s ->
+                s.copy(
+                    prace = false,
+                    certifikatAktivni = cert != null,
+                    uprava = existujici != null,
+                    formular = if (existujici != null) {
+                        FormularUdaju(existujici.eicPopl, existujici.idJednotky.toString(), existujici.idPokl)
+                    } else {
+                        FormularUdaju(cert?.eic.orEmpty(), "", UdajePokladny.vychoziIdPokl(nahoda))
+                    },
+                )
+            }
+        }
+    }
+
+    fun zmenEic(v: String) = zmen { it.copy(eic = v.trim().uppercase()) }
+
+    fun zmenIdJednotky(v: String) = zmen { it.copy(idJednotky = v.filter(Char::isDigit).take(MAX_CISLIC_EJ)) }
+
+    fun zmenIdPokl(v: String) = zmen { it.copy(idPokl = v.trim()) }
+
+    private fun zmen(f: (FormularUdaju) -> FormularUdaju) {
+        _stav.update { it.copy(formular = f(it.formular), chybnaPole = emptySet(), vysledek = null) }
+    }
+
+    /** Uloží údaje: `zalozPokladnu(null, …)`; po úspěchu každé další uložení jde přes `upravPokladnu`. */
+    fun uloz() {
+        val s = _stav.value
+        if (s.prace) return
+        val udaje = sestav(s.formular) ?: return
+        provedUlozeni(udaje, potvrzena)
+    }
+
+    /** Obsluha potvrdila varování z dialogu; uložení se opakuje s jejich sjednocením. */
+    fun potvrdVarovani() {
+        val d = _stav.value.dialog ?: return
+        potvrzena = potvrzena + d.varovani
+        _stav.update { it.copy(dialog = null) }
+        uloz()
+    }
+
+    fun zrusDialog() {
+        _stav.update { it.copy(dialog = null) }
+    }
+
+    /** Po kartě „značka se zapisuje“: pokračovat na Prodej (prodej stojí, dokud `core` značku nezapíše). */
+    fun pokracuj() {
+        _stav.update { it.copy(hotovo = true) }
+    }
+
+    private fun sestav(f: FormularUdaju): UdajePokladny? {
+        val ej = f.idJednotky.toIntOrNull()
+        val chybna = buildSet {
+            if (f.eic.isBlank()) add(PoleUdaju.EIC)
+            if (ej == null) add(PoleUdaju.ID_JEDNOTKY)
+            if (f.idPokl.isBlank()) add(PoleUdaju.ID_POKL)
+        }
+        if (chybna.isNotEmpty() || ej == null) {
+            _stav.update { it.copy(chybnaPole = chybna) }
+            return null
+        }
+        return UdajePokladny(f.eic, ej, f.idPokl, mezniDobaMs)
+    }
+
+    private fun provedUlozeni(udaje: UdajePokladny, potvrzenaVarovani: Set<VarovaniUdaju>) {
+        val j = jadro() ?: return _stav.update { it.copy(vysledek = VysledekUdaju.ZAVRENO) }
+        val uprava = _stav.value.uprava
+        _stav.update { it.copy(prace = true, vysledek = null, chybnaPole = emptySet()) }
+        viewModelScope.launch {
+            val v = try {
+                if (uprava) {
+                    j.konfigurace.upravPokladnu(udaje, potvrzenaVarovani)
+                } else {
+                    j.konfigurace.zalozPokladnu(null, udaje, 0, ODPOVEDI, potvrzenaVarovani)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
+                ZmenaZVysledek.Chyba(e::class.simpleName ?: "Vyjimka")
+            }
+            zpracuj(v)
+        }
+    }
+
+    @Suppress("CyclomaticComplexMethod") // vyčerpávající mapování `ZmenaZVysledek` (každou větev core ošetřit)
+    private fun zpracuj(v: ZmenaZVysledek) {
+        _stav.update { s ->
+            val konec = s.copy(prace = false)
+            when (v) {
+                is ZmenaZVysledek.Zmeneno ->
+                    // pokladna už existuje: další uložení = úprava; značka nezapsána → prodej čeká, zůstat na kroku
+                    if (v.znackaZapsana) {
+                        konec.copy(uprava = true, hotovo = true)
+                    } else {
+                        konec.copy(uprava = true, vysledek = VysledekUdaju.ZNACKA_ZAPISUJE_SE)
+                    }
+
+                is ZmenaZVysledek.NeplatneUdaje -> konec.copy(chybnaPole = v.pole.mapNotNull(::pole).toSet())
+
+                is ZmenaZVysledek.VyzadujePotvrzeniUdaju ->
+                    konec.copy(dialog = DialogVarovaniUdaju(v.varovani, v.neodeslanych))
+
+                ZmenaZVysledek.Neaktualni -> konec.copy(vysledek = VysledekUdaju.NEAKTUALNI)
+
+                ZmenaZVysledek.ZNeniVolne -> konec.copy(vysledek = VysledekUdaju.Z_NENI_VOLNE)
+
+                ZmenaZVysledek.VyzadujePotvrzeni -> konec.copy(vysledek = VysledekUdaju.VYZADUJE_POTVRZENI)
+
+                ZmenaZVysledek.ZVycerpano -> konec.copy(vysledek = VysledekUdaju.Z_VYCERPANO)
+
+                ZmenaZVysledek.IdPoklMusiBytNove -> konec.copy(vysledek = VysledekUdaju.ID_POKL_MUSI_BYT_NOVE)
+
+                ZmenaZVysledek.ZnackaNezapsana -> konec.copy(vysledek = VysledekUdaju.ZNACKA_NEZAPSANA)
+
+                is ZmenaZVysledek.NeverohodnyCas -> konec.copy(vysledek = VysledekUdaju.NEVEROHODNY_CAS)
+
+                ZmenaZVysledek.Nepovoleno -> konec.copy(vysledek = VysledekUdaju.NEPOVOLENO)
+
+                ZmenaZVysledek.Zavreno -> konec.copy(vysledek = VysledekUdaju.ZAVRENO)
+
+                is ZmenaZVysledek.Chyba -> konec.copy(vysledek = VysledekUdaju.CHYBA)
+            }
+        }
+    }
+
+    private fun pole(nazev: String): PoleUdaju? = when (nazev) {
+        "eicPopl" -> PoleUdaju.EIC
+        "idJednotky" -> PoleUdaju.ID_JEDNOTKY
+        "idPokl" -> PoleUdaju.ID_POKL
+        else -> null
+    }
+
+    private companion object {
+        const val MAX_CISLIC_EJ = 9
+
+        /** Výchozí mezní doba odezvy 3 s (`FrontaEet.MEZNI_DOBA_VYCHOZI_MS`; změna je další PR). */
+        const val MEZNI_DOBA_MS = 3_000L
+
+        /** PG onboarding: bez volby Z (číslo zařízení 0), bez „používali jste dříve“ (jen PRODUKCE). */
+        val ODPOVEDI = OdpovediOnboardingu(drivePouzivano = false, rucne = RucniVylouceni())
+    }
+}
