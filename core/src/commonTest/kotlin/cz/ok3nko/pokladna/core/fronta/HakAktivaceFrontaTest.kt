@@ -133,28 +133,31 @@ class HakAktivaceFrontaTest {
         val c = f.otevri(trzeb = 3, cert = false)
         val k = FakeSpravaKlicu()
         f.odesilac.skript(odmitnuto(4))
-        val certA = c.importuj(k, PG_A)
-        assertEquals(ZmenaCertifikatu.NOVY, certA.zmena)
-        cekejNa { f.odesilac.pocet == 1 }
-        c.klid()
-        assertEquals(setOf(Blokace.CERTIFIKAT_ODMITNUT), c.blokace())
-        assertEquals(ZmenaCertifikatu.NOVY, c.importuj(k, PG_B).zmena)
-        cekejNa { f.odesilac.pocet == 2 }
-        c.klid()
-        assertEquals(setOf(Blokace.CERTIFIKAT_ODMITNUT), c.blokace())
+        val certA = c.kod4OdA(f, k)
+        // B bez vlastního pokusu (háček B se neprovede): r1 zůstává pokus s certifikátem A
+        c.aktivujBezHacku(k, PG_B)
+        // A znovu se skutečným háčkem; odpověď počká, aby šla ověřit blokace před výsledkem pokusu
+        val pust = CompletableDeferred<Unit>()
+        f.odesilac.odpoved = { z, _ ->
+            pust.await()
+            f.odesilac.vysledek(odmitnuto(4)(z), z)
+        }
         val znovu = c.importuj(k, PG_A)
         assertEquals(ZmenaCertifikatu.ZNOVU_AKTIVOVAN, znovu.zmena)
         assertEquals(certA.id, znovu.id)
-        cekejNa { f.odesilac.pocet == 3 }
+        cekejNa { f.odesilac.pocet == 2 } // jen díky řezu aktivace: kód 4 od A (id ≤ řez) neplatí
+        assertEquals(emptySet(), c.blokace())
+        pust.complete(Unit)
         c.klid()
-        assertEquals(3, f.odesilac.pocet) // právě jeden pokus po každé aktivaci
+        assertEquals(2, f.odesilac.pocet) // právě jeden pokus; nový kód 4 blokaci obnovil
         assertEquals(setOf(Blokace.CERTIFIKAT_ODMITNUT), c.blokace())
+        assertTrue(c.stavyTrzeb().all { it == "CEKA" }) // R17: kód 4 → tržba čeká
         assertEquals(emptyList(), c.udalostiTypu("ZASAH_BLOKACE")) // (e)
     }
 
     /**
-     * (a) totéž s „pádem“ mezi commitem aktivace a háčkem (háček se neprovede) a restartem: řez je v DB, dávka
-     * `START` pošle právě jeden pokus.
+     * (a) totéž s „pádem“ mezi commitem aktivace A a háčkem (háček se neprovede) a restartem: řez je v DB, blokace
+     * neplatí už před dávkou a dávka `START` pošle právě jeden pokus.
      */
     @Test
     fun aRestartMeziCommitemAHackem() = sCore { a ->
@@ -162,25 +165,44 @@ class HakAktivaceFrontaTest {
         val c = f.otevri(trzeb = 2, cert = false)
         val k = FakeSpravaKlicu()
         f.odesilac.skript(odmitnuto(4))
-        c.importuj(k, PG_A)
-        cekejNa { f.odesilac.pocet == 1 }
-        c.klid()
-        c.importuj(k, PG_B)
-        cekejNa { f.odesilac.pocet == 2 }
-        c.klid()
+        c.kod4OdA(f, k)
+        c.aktivujBezHacku(k, PG_B)
         c.poAktivaciCertifikatu = PoAktivaciCertifikatu { } // proces skončí po commitu, před háčkem
         assertEquals(ZmenaCertifikatu.ZNOVU_AKTIVOVAN, c.importuj(k, PG_A).zmena)
         realne { delay(300) }
-        assertEquals(2, f.odesilac.pocet)
+        assertEquals(1, f.odesilac.pocet)
+        assertEquals(emptySet(), c.blokace())
         c.zavri()
         val c2 = f.o.ok()
+        assertEquals(emptySet(), c2.blokace()) // řez v DB přežil restart
         assertEquals(
             VysledekDavky.Blokovano(Blokace.CERTIFIKAT_ODMITNUT),
             realne { c2.fronta.zpracuj(Spoustec.START) },
         )
         c2.klid()
-        assertEquals(3, f.odesilac.pocet)
+        assertEquals(2, f.odesilac.pocet) // právě jeden pokus
         assertEquals(setOf(Blokace.CERTIFIKAT_ODMITNUT), c2.blokace())
+        assertTrue(c2.stavyTrzeb().all { it == "CEKA" })
+        assertEquals(emptyList(), c2.udalostiTypu("ZASAH_BLOKACE"))
+    }
+
+    /** Import A (NOVY) se skutečným háčkem → první pokus s kódem 4 → `CERTIFIKAT_ODMITNUT`, tržby čekají (R17). */
+    private suspend fun PokladnaCore.kod4OdA(f: FrontaTest, k: FakeSpravaKlicu): ImportVysledek.Aktivovan {
+        val certA = importuj(k, PG_A)
+        assertEquals(ZmenaCertifikatu.NOVY, certA.zmena)
+        cekejNa { f.odesilac.pocet == 1 }
+        klid()
+        assertEquals(setOf(Blokace.CERTIFIKAT_ODMITNUT), blokace())
+        assertTrue(stavyTrzeb().all { it == "CEKA" })
+        return certA
+    }
+
+    /** Aktivace bez háčku (žádná dávka, žádný pokus s tímto certifikátem); pak se háček vrátí. */
+    private suspend fun PokladnaCore.aktivujBezHacku(k: FakeSpravaKlicu, p12: NactenyP12) {
+        val hak = poAktivaciCertifikatu
+        poAktivaciCertifikatu = PoAktivaciCertifikatu { }
+        importuj(k, p12)
+        poAktivaciCertifikatu = hak
     }
 
     /** (b) `KLIC_OBNOVEN` při blokaci `PODPIS` → právě jeden pokus; s funkčním klíčem tržba projde. */
