@@ -86,6 +86,8 @@ jobs:
         run: tools/ci/kontrola-prostredi.sh --samotest
       - name: Kontrola prostředí – místa vzniku prostředí, aliasy, typ binárky, build, shoda ID (docs/27 kap. 4.3)
         run: tools/ci/kontrola-prostredi.sh
+      - name: Kontrola klíčů – samotest a atributy Keychainu, volby AndroidKeyStore, export klíče, výpisy chyb (docs/31 kap. 8.6)
+        run: tools/ci/kontrola-klice.sh --samotest && tools/ci/kontrola-klice.sh
       - name: EET jádro – testy na JVM (golden testy proti vzorům FS)
         run: ./gradlew :eet:jvmTest --stacktrace
       - name: Core – testy na JVM a kompilace Android části (vč. device testů pro S7)
