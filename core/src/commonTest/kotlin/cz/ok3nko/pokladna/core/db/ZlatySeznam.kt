@@ -86,6 +86,7 @@ internal val ZLATY_SEZNAM_V1: List<String> = listOf(
     "trigger:trzba_odmitnuti:trzba",
     "trigger:trzba_potvrzena_konecna:trzba",
     "trigger:trzba_potvrzeni:trzba",
+    "trigger:trzba_potvrzeni_podpis:trzba",
     "trigger:trzba_shoda_cisla:trzba",
     "trigger:trzba_storno:trzba",
     "trigger:trzba_vazba_nemenna:trzba",

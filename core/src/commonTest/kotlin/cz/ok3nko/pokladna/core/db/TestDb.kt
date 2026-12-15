@@ -427,10 +427,12 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
         transactionId: String? = null,
         kodChyby: Long? = vychoziKod(stav, duvod),
         test: Long? = if (stav == StavPokusu.PRIJATO) testProstredi else null,
+        // přijatý pokus s ověřeným podpisem FS (potvrzení mimo PLAYGROUND ho vyžaduje, trzba_potvrzeni_podpis)
+        podpisOveren: Long? = if (stav == StavPokusu.PRIJATO) 1 else null,
     ) = db.pokusQueries.ukoncit(
         stav = stav, duvod = duvod, kodChyby = kodChyby, text = text, pok = pok, datPrij = datPrij, test = test,
         httpStatus = null, transactionId = transactionId, trvaniMs = null, velikostB = null, odchylkaCasuS = null,
-        podpisOveren = null, ukonceno = cas, id = pokusId,
+        podpisOveren = podpisOveren, ukonceno = cas, id = pokusId,
     )
 
     /** Důvod konzistentní se stavem (CHECK pokusu, docs/16 kap. 5.2): skupina podle stavu. */

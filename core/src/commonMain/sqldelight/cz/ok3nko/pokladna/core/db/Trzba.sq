@@ -183,6 +183,16 @@ WHEN new.stav_eet IS 'POTVRZENA' AND (old.stav_eet IS NOT 'CEKA' OR NOT EXISTS (
        OR (i.prostredi = 'PRODUKCE' AND p.test IS 0 AND lower(substr(p.pok, -3)) != '-ff'))))
 BEGIN SELECT RAISE(ABORT, 'potvrzeni bez prijateho pokusu'); END;
 
+-- Q-d A (autor 15. 12. 2026; 4. pojistka brány B-2, F6, docs/26 D11): mimo PLAYGROUND potvrdit jen s přijatým
+-- pokusem téže tržby (stejný POK a dat_prij), jehož podpis odpovědi FS byl ověřen (podpis_overen = 1; NULL i 0 =
+-- neověřeno). Fail-closed: bez db_info se chová jako PRODUKCE. Vyměnitelný (Z11): fáze 5 může zpřesnit.
+CREATE TRIGGER trzba_potvrzeni_podpis BEFORE UPDATE OF stav_eet, pok, dat_prij ON trzba
+WHEN new.stav_eet IS 'POTVRZENA'
+ AND NOT EXISTS (SELECT 1 FROM db_info WHERE id = 1 AND prostredi = 'PLAYGROUND')
+ AND NOT EXISTS (SELECT 1 FROM pokus_odeslani p WHERE p.trzba_id = new.id AND p.stav = 'PRIJATO'
+                 AND p.pok = new.pok AND p.dat_prij IS new.dat_prij AND p.podpis_overen IS 1)
+BEGIN SELECT RAISE(ABORT, 'potvrzeni bez overeneho podpisu'); END;
+
 -- docs/28 kap. 3.2 (invariant U5, op 10): CEKA → ODMITNUTA jen s posledním ukončeným pokusem tržby ODMITNUTO
 -- a kódem jiným než 4 (kód 4 = tržba čeká, R17; FAULT_CLIENT má kod_chyby NULL a projde). Jen z CEKA.
 CREATE TRIGGER trzba_odmitnuti BEFORE UPDATE OF stav_eet ON trzba
