@@ -69,7 +69,11 @@ interface EetOdesilac {
      * (DNS, TLS, odeslání, čtení těla), ne podpis ani parse.
      *
      * Vyhodí jen `CancellationException` (vnější zrušení) a `IllegalArgumentException` /
-     * `IllegalStateException` (chyba programu, vč. brány B-2; nikdy po odeslání).
+     * `IllegalStateException` (chyba programu) – ty výhradně z kontrol před I/O (prostředí, mezní doba, stáří,
+     * brána B-2, jednorázovost), takže nikdy po zahájení odeslání a **toto volání** nic neodeslalo. Pozor:
+     * u jednorázovosti mohla zpráva odejít dřívějším voláním. Cokoli z HTTP výměny (vč.
+     * `IllegalArgumentException` / `IllegalStateException` z enginu) → `Nedoruceno(SIT)` (F10, docs/20
+     * kap. 0.0d). `Error` propadne.
      */
     suspend fun odesli(zprava: PripravenaZprava, timeoutMs: Long): OdeslaniVysledek
 

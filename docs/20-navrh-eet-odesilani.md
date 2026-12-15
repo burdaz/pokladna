@@ -1,6 +1,6 @@
 # 20 – Návrh: API odesílání EET (PR 3b `refactor/eet-odesilani`, E5)
 
-**Stav: implementováno** (commity na větvi `refactor/eet-odesilani`), návrh v2.3 + doplňky implementace (kap. 0.1).
+**Stav: implementováno** (commity na větvi `refactor/eet-odesilani`), návrh v2.3 + doplňky implementace (kap. 0.1). **v2.4 (14. 12. 2026, PR `fix/eet-odesli-iae`, rozhodnutí autora F10 A):** IAE zevnitř výměny → `Nedoruceno(SIT)`, obrácena část B12 „IAE z výměny propadne“ (`require(https)` z B12 platí dál; kap. 0.0d).
 
 **[PŘEKONÁNO F10, autor 14. 12. 2026; `28` kap. 4.3, 18]:** rozhodnutí B12 „`IllegalArgumentException` z výměny propadne jako chyba programu“ se obrací. IAE zevnitř `vymena` (po zahájení POST) → `Vymena.Vyjimka` → `Nedoruceno(SIT)` jako ostatní výjimky enginu; IAE se propouští jen z kontrol **před I/O** (prostředí, mezní doba, stáří, jednorázovost) a ISE z brány B-2. Test 6.2/8 se obrací. Úkol „IAE z enginu po odeslání (N4)“ je tím splněný. Provede malý PR `fix/eet-odesli-iae` před PR 6 (výjimka z brány S1–S5 jako u R26); místa označená níže „B12“ platí do jeho merge.
 
@@ -32,6 +32,18 @@ Omezení:
 ---
 
 ## 0. Změny
+
+### 0.0d Verze 2.4 (F10) – rozhodnutí autora 14. 12. 2026
+
+Podklad: návrh PR 6 `28` kap. 4.3 a 16.2 (ke 3, bz 2, op 18), rozhodnutí **F10 A**. Výjimka z brány S1–S5 jako u R26.
+
+- **Problém:** `catch (e: IllegalArgumentException) { throw e }` uvnitř výměny (v2 „IAE propadne“, komentář B12 v kap. 3.2, test 6.2/8) propouštěl IAE i po zahájení POST. Z `core` pak nešlo poznat, zda zpráva odešla; podle pojistky `28` kap. 4.3 by propuštěná IAE vedla buď k `ZASTARALA` s chybným `prvni_zaslani=true` u dalšího pokusu (R24), nebo k `PRERUSENO` se zbytečnou blokací `SYSTEMOVA`. Kontrakt „nikdy po odeslání“ (kap. 2) neplatil doslova.
+- **Obrácena část B12 „IAE z výměny propadne“** (`require(https)` v `init`, rovněž B12, platí beze změny): IAE zevnitř `vymena` → `Vymena.Vyjimka` → `Nedoruceno(SIT)`, stejně jako ostatní výjimky enginu. Pořadí `catch`: `CancellationException` první, pak `Exception` (kap. 3.2, O-9).
+- **IAE/ISE z `odesli` už jen z kontrol před I/O:** prostředí, mezní doba, stáří, brána B-2 (ISE), jednorázovost. Kontrakt „chyba programu, nikdy po zahájení výměny“ platí doslova: **toto volání** nic neodeslalo. U jednorázovosti ale zpráva mohla odejít dřívějším voláním, takže IAE z `odesli` neznamená obecně „zpráva nikdy neodešla“. `Error` dál propadá. Za `try` běží jen `mapuj` a `popisSite`, které nevyhodí (podmínka kontraktu).
+- **Kontroly v `posliSoapNa`** (`require(maxBajtu …)`, `Url`, hlavička `SOAPAction`) běží až uvnitř výměny, stejně jako líné sestavení klienta enginu (`eetOkHttp()`, Darwin), takže jejich selhání skončí jako `SIT`. V produkci jsou vstupy jen konstanty (`EetEnvironment.endpoint`, `MAX_TELO_BAJTU`, `EetXml.SOAP_ACTION`), proto je hlídá test konstant (6.2/18), testy enginů a KDoc. **`check` brány B-2 v `posliSoap`** je 3. vrstva, dnes nedosažitelná (konstruktor, factory, `check` v `odesli` před `try`, `BranaB2OdesliJvmTest`). Jeho ISE byla `SIT` už před F10. Kdyby se k němu došlo, skončí `SIT` bez spojení, takže ochrana se neztrácí.
+- **Riziko:** deterministická IAE/ISE z enginu nebo konfigurace dá `SIT` při každém pokusu (bez `SYSTEMOVA`) a dalším pokusům `prvni_zaslani=false`, i když nic neodešlo. Pro FS je to neškodné. `popis` začíná typem výjimky (`IllegalArgumentException…`), takže je případ rozlišitelný. Diagnostiku dřív než R7 (24 h) navrhuje review jako dopad na PR 6.
+- **Testy:** 6.2/8 obrácen (IAE z `vymena` → `SIT`, volající scope aktivní). Nové jsou 6.2/18 (konstanty `posliSoapNa`) a 6.2/19 (IAE z kontrol před I/O propadne, výměna se nezavolá, zpráva se nespotřebuje). Doplňky testera jsou v `OdesilacF10Test`: timeout, vnější zrušení, IAE v řetězci příčin, podtřídy, `Error` s příčinou IAE. V `OdesilacOkHttpTest` přibyla IAE po odeslání na drát (server viděl 1 požadavek) a `require` v `posliSoapNa` → `SIT` bez spojení.
+- **`core` (PR 6):** pojistka pro výjimku z `odesli` podle `28` kap. 4.3 (`ZASTARALA` / `PRERUSENO`, `SYSTEMOVA`) předpokládá tuto opravu; úkol „IAE z enginu po odeslání (kontrolor N4)“ v kap. 8 je splněn.
 
 ### 0.0c Verze 2.3 (nálezy review implementace) – schváleno autorem 13. 12. 2026
 
@@ -85,7 +97,7 @@ Omezení:
   - 3xx → `Telo("")` → `REDIRECT` z parseru;
   - `transactionId` ≤ 128 od 3c;
   - `vymena` v interním konstruktoru pro `posliSoapNa` v testech (bez interceptoru);
-  - IAE propadne; `CancellationException` se chytá první (je podtřídou ISE), ISE → `SIT` (v2.1, oponent k2-1);
+  - ~~IAE propadne~~ (v2.4 F10: IAE z výměny → `SIT`, kap. 0.0d); `CancellationException` se chytá první (je podtřídou ISE), ISE → `SIT` (v2.1, oponent k2-1);
   - brána B-2 (O13);
   - `internal` u `defaultHttpClient` mění 3b v `expect` i `actual`.
 - **Drobnosti:**
@@ -123,7 +135,7 @@ První verze. Obsahovala rozhraní s 3c (`posliSoap`, klient vlastní `eet`) a s
 `core` dostane jediné typované rozhraní pro jeden pokus o odeslání:
 
 1. **`priprav`** zkontroluje vstup a podepíše zprávu až těsně před odesláním. Uložený `<v4:Data>` vloží bajtově beze změny, zkontroluje 12 kB a vrátí sealed výsledek. Nikdy nevyhodí výjimku.
-2. **`odesli`** pošle zprávu do prostředí, ke kterému je vázaná, s mezní dobou 2–20 s (§ 19). Vyhodí jen `CancellationException` (vnější zrušení) a `IllegalArgumentException`/`IllegalStateException` (chyba programu, vč. brány B-2; nikdy po odeslání).
+2. **`odesli`** pošle zprávu do prostředí, ke kterému je vázaná, s mezní dobou 2–20 s (§ 19). Vyhodí jen `CancellationException` (vnější zrušení) a `IllegalArgumentException`/`IllegalStateException` (chyba programu, vč. brány B-2), a to **jen z kontrol před I/O – nikdy po zahájení výměny** (v2.4 F10: cokoli z výměny, i IAE, → `Nedoruceno(SIT)`).
 3. **Chyby podpisu jsou typované.** Druh „klíč dočasně nedostupný“ vznikne jen v těchto případech (D-f):
    - iOS −25308;
    - iOS „chráněná data nedostupná“;
@@ -155,7 +167,8 @@ interface EetOdesilac {
      *  Výsledek odeslat ihned, neukládat (max. 60 s, kap. 3.2). */
     fun priprav(signer: EetSigner, hlavicka: TrzbaHlavicka, dataElement: String): Priprava
 
-    /** Jedna HTTP výměna, nikdy neopakuje. Vyhodí jen CancellationException a IllegalArgumentException/IllegalStateException (chyba programu, vč. brány B-2; nikdy po odeslání). */
+    /** Jedna HTTP výměna, nikdy neopakuje. Vyhodí jen CancellationException a IllegalArgumentException/IllegalStateException
+     *  (chyba programu, vč. brány B-2) jen z kontrol před I/O; výjimka z výměny (i IAE) → Nedoruceno(SIT) (v2.4 F10). */
     suspend fun odesli(zprava: PripravenaZprava, timeoutMs: Long): OdeslaniVysledek
 
     companion object {
@@ -306,8 +319,7 @@ override suspend fun odesli(zprava: PripravenaZprava, timeoutMs: Long): Odeslani
         } catch (e: CancellationException) {                                  // MUSÍ být první: CE je podtřída ISE (oponent k2-1)
             currentCoroutineContext().ensureActive()                          // náš timeout i vnější zrušení propadnou
             Vymena.Vyjimka(e)                                                 // zbloudilá CE při aktivní korutině → SIT (O-7)
-        } catch (e: IllegalArgumentException) { throw e }                     // chyba programu, ne SIT (B12) – [F10: → Vymena.Vyjimka → SIT]
-          catch (e: Exception) {                                              // vč. IllegalStateException z enginu/okio → SIT
+        } catch (e: Exception) {                                              // vč. ISE z enginu/okio a IAE (v2.4 F10, dříve „IAE propadne“, B12) → SIT
             currentCoroutineContext().ensureActive()                          // pojistka (O-5)
             Vymena.Vyjimka(e)
         }
@@ -351,7 +363,7 @@ private fun mapuj(o: SurovaOdpoved): EetResult = when (o) {                  // 
 | O-6 | Vnější zrušení (T9), včetně vnějšího `withTimeout`, vždy propadne | `withTimeoutOrNull` převede na `null` jen vlastní timeout; odstraňuje vadu E5 |
 | O-7 | Zbloudilá `CancellationException` z Ktoru při aktivní korutině → `SIT` | volající scope zůstane aktivní (test 6.2/8) |
 | O-8 | Odpověď, která doběhla, se nezahodí (`hotovo`) | timeout může přijít i po doběhnutí bloku (dokumentace `withTimeoutOrNull`). Opačně: chyba sítě těsně před vypršením mezní doby skončí jako `TIMEOUT`, ne `SIT` – klasifikace v `core` musí obojí brát stejně (oponent N4) |
-| O-9 | Pořadí `catch`: nejdřív `CancellationException` (`ensureActive()`, jinak `SIT`), pak `IllegalArgumentException` propadne, pak `Exception` → `SIT`. **`IllegalStateException` se nepropouští:** `CancellationException` je její podtřída a ISE hází i engine/okio („closed“). Bránu B-2 hlídá už konstruktor a znovu `odesli` **před** `try` (ISE propadne jako chyba programu, ne `SIT`; v2.2, 3c-1), `posliSoap(PRODUKCE)` se tedy nikdy nezavolá. | `Error` a chyby programu (IAE) se nemaskují jako `SIT`; zrušení se nespolkne ani nevydá za chybu programu (oponent k2-1) |
+| O-9 | Pořadí `catch`: nejdřív `CancellationException` (`ensureActive()`, jinak `SIT`), pak `Exception` → `SIT` (**v2.4 F10:** i `IllegalArgumentException`; dřívější „IAE propadne“, B12, obráceno – po zahájení výměny nejde poznat, zda zpráva odešla, R24). **`IllegalStateException` se nepropouští:** `CancellationException` je její podtřída a ISE hází i engine/okio („closed“). Bránu B-2 hlídá už konstruktor a znovu `odesli` **před** `try` (ISE propadne jako chyba programu, ne `SIT`; v2.2, 3c-1), `posliSoap(PRODUKCE)` se tedy nikdy nezavolá. | `Error` se nemaskuje jako `SIT`; chyby programu (IAE/ISE) se hlásí jen z kontrol před I/O; zrušení se nespolkne ani nevydá za chybu programu (oponent k2-1) |
 | O-10 | `TIMEOUT` a `SIT` mají `httpStatus = transactionId = null`. U variant bez parseru 3b čistí `transactionId` (≤ 128 od 3c) přes `Ocisteni.id` na 64. | `posliSoap` vrací výsledek najednou |
 | O-11 | Tělo = `PripravenaZprava.bytes` (one-shot `ByteArray`), `requestBytes = bytes.size` | jedno kódování, bez opakování POST |
 | O-12 | Endpoint jen z výčtu (`posliSoap(prostredi, …)`), `https://`, bez override v produkci | `16` kap. 7. Testy použijí `posliSoapNa(url)` přes parametr `vymena` interního konstruktoru. |
@@ -558,7 +570,7 @@ v = Klasifikace.vyhodnot(o.result, zprava.uuidZpravy, prostrediDb)          // 1
 8. **Výjimka enginu** → `SIT`:
    - zbloudilá `CancellationException` při aktivní korutině → `SIT` a **volající scope je po návratu aktivní** (`isActive`);
    - `IOException(<text požadavku>)` → `popis` neobsahuje `eic_popl` ani `celk_trzba` (B7);
-   - `IllegalArgumentException` z `vymena` → propadne, ne `SIT`; **[F10: obrátit → `Nedoruceno(SIT)`; IAE propadne jen z kontrol před I/O]**;
+   - `IllegalArgumentException` z `vymena` → `SIT`, volající scope aktivní, zpráva spotřebovaná (**v2.4 F10**, dříve „propadne“, B12);
    - `IllegalStateException("closed")` z `vymena` při aktivní korutině → `SIT`, volající scope aktivní (pořadí `catch`, O-9);
    - **iOS (`iosTest`):** `DarwinHttpRequestException(NSError(NSURLErrorDomain, −999))` z `vymena` (zrušená HTTP výzva 401, 3c `handleChallenge`) při aktivní korutině → `SIT` (ne zrušení), volající scope aktivní, `popis` = doména + kód [ověřit veřejný konstruktor; jinak ručně proti mocku 401 s výzvou].
 9. **`SurovaOdpoved`:**
@@ -575,6 +587,8 @@ v = Klasifikace.vyhodnot(o.result, zprava.uuidZpravy, prostrediDb)          // 1
 15. **Brána B-2:** `vytvor(PRODUKCE)` i při `povolena = {PRODUKCE}` → IAE, dokud `OVERENI_PODPISU_ODPOVEDI == false`; totéž interní konstruktor. Kontrola v `odesli` (v2.2) je bez přepínače brány v testu nedosažitelná; implementace ji pokrývá `BranaB2OdesliJvmTest` (Unsafe + reflexe, jen `jvmTest`), review (`kontrolor-eet`) ověřilo, že `check` stojí před `try`.
 16. 3xx (`Telo("")` se statusem 302) → `Nedoruceno(REDIRECT)` z parseru.
 17. Regrese 3a: typy výsledků projdou 1 : 1.
+18. **Konstanty `posliSoapNa` (v2.4 F10):** kontroly v `posliSoapNa` běží uvnitř výměny (selhání = `SIT`), proto test, že produkční vstupy jsou platné: `MAX_TELO_BAJTU` projde `require`, `Url(endpoint)` všech prostředí je platné `https` s očekávaným hostem, hlavička `SOAPAction` projde Ktorem.
+19. **IAE z kontrol před I/O (v2.4 F10):** prostředí, mez, stáří a jednorázovost → IAE propadne, výměna se nezavolá a odmítnutá zpráva se nespotřebuje (po návratu hodin projde).
 
 ### 6.3 Reálný engine (`jvmTest`, OkHttp)
 
@@ -624,8 +638,8 @@ Interní konstruktor s klientem z produkční konfigurace OkHttp (`eetOkHttp()` 
 | `Telo` (vč. 3xx = `Telo("")` → `REDIRECT` z parseru) | `EetResponseParser.parse(status, text, txId)` (očištění v parseru) |
 | `PrilisVelke` | `Nedoruceno(TELO_PRILIS_VELKE, status, Ocisteni.id(txId))` |
 | `NeplatneKodovani` | `Nedoruceno(NENI_XML, status, Ocisteni.id(txId))` |
-| výjimka (kromě IAE; i ISE a zbloudilá CE při aktivní korutině) | `Nedoruceno(SIT)`; **[F10]** i IAE zevnitř výměny |
-| `IllegalStateException` (brána B-2) z `posliSoap` | nenastane: odesílač `PRODUKCE` nevznikne (konstruktor/factory) a `odesli` ověří bránu před `try` → ISE propadne, nikdy `SIT` (v2.2, 3c-1) |
+| výjimka (i IAE – v2.4 F10, ISE a zbloudilá CE při aktivní korutině) | `Nedoruceno(SIT)` |
+| `IllegalStateException` (brána B-2) z `posliSoap` | nenastane: odesílač `PRODUKCE` nevznikne (konstruktor/factory) a `odesli` ověří bránu před `try` → ISE z **této** kontroly propadne, nikdy `SIT` (v2.2, 3c-1). Kdyby se přesto došlo ke `check` v `posliSoap` (3. vrstva uvnitř výměny), skončí `SIT` bez spojení (kap. 0.0d). |
 | iOS: `DarwinHttpRequestException` −999 (`NSURLErrorCancelled`, 3c zrušila HTTP výzvu 401 v `handleChallenge`) | výjimka enginu → `Nedoruceno(SIT)`; **nezaměnit za zrušení korutiny** (propouští se jen `CancellationException` při neaktivní korutině) |
 | Android: HTTP 401 | `Telo(401)` → parser (jako ostatní stavy) |
 | `null` bez hotové odpovědi | `Nedoruceno(TIMEOUT)` |
@@ -673,7 +687,7 @@ Rozdělení souborů:
   - kap. 3.4 (limit podpisu), kap. 4.2, `coerceIn`;
   - příznak „odesílání zahájeno“ (K4);
   - fake odesílač s `EetPriprava`.
-  - **chyba programu z `odesli`** (výjimka mimo zrušení, tj. IAE/ISE vč. brány B-2): `core` ji zaloguje bez dat a nastaví na prostředí blokaci `SYSTEMOVA` (uvolní aktualizace nebo zásah) – žádná smyčka `PRERUSENO` při každém spouštěči (oponent v2.2 [NÍZKÉ] 3, schváleno autorem 12. 12. 2026);
+  - **chyba programu z `odesli`** (výjimka mimo zrušení, tj. IAE/ISE vč. brány B-2): `core` ji zaloguje bez dat a nastaví na prostředí blokaci `SYSTEMOVA` (uvolní aktualizace nebo zásah) – žádná smyčka `PRERUSENO` při každém spouštěči (oponent v2.2 [NÍZKÉ] 3, schváleno autorem 12. 12. 2026). Od v2.4 (F10) vzniká jen z kontrol před I/O; přesná pravidla (`ZASTARALA` / `PRERUSENO` / `SYSTEMOVA`) v `28` kap. 4.3;
   - Integrační kontroly s `MockEngine` zůstávají v `eet` (6.2, 6.3).
 
 ---
@@ -711,8 +725,8 @@ Postup (dohoda s řídicí session): po schválení `20` autorem je přidá PR 2
 
 | Kam | Úkol |
 |---|---|
-| `16` (PR 6, `core`) | `jeCerstva` je 50 s (ne 60 s) a od v2.3 i podle reálného času (`dat_odesl`; chybná hodnota `dat_odesl` z `core` → zpráva hned zastaralá); chyba programu z `odesli` → blokace `SYSTEMOVA` (viz kap. 7.4); `IllegalArgumentException` z enginu po odeslání (kontrolor N4) – test nebo poznámka; klasifikace `TIMEOUT` ≡ `SIT` (O-8); **invariant:** serializace Dat (`EetXml.dataElement`, `escapeAttr`) je zmrazená – každá změna potřebuje test proti uloženým Datům, jinak čekající tržby skončí `SESTAVENI` (oponent N3). Ověřeno: `GoldenTest` hlídá přesný řetězec Body vč. `dataElement` jen pro vzory FS (bez `&`/`"`); `escapeAttr` s `&`/`"` golden nehlídá (jen `EetPripravaTest`, že takový vstup skončí `SESTAVENI`); `shared` musí u `vytvor` chytat obecně `Exception` |
-| `16` (PR 6) – kontrolor v2.3 | ř. ~951: „starší 60 s“ → „starší 50 s (`jeCerstva`, monotónní i reálné hodiny; pojistka `odesli` 60 s)“; ř. ~1171 odchylka hodin `dat_prij − (dat_odesl + trvani/2)` je zkreslená až o 50 s (zpráva čeká po `dat_odesl`) → měřit od reálného času na začátku `odesli`, nebo zkreslení zapsat; **skok reálných hodin mezi `jeCerstva` a `odesli`** (> ~+10 s nebo za −15 s) vyvolá IAE → **rozhodnuto 13. 12.:** když `odesli` vyhodí IAE, `core` znovu zavolá `zprava.jeCerstva()`; `false` → `LOKALNI_CHYBA/ZASTARALA` bez blokace a nové sestavení, jinak chyba programu → `SYSTEMOVA` (zpráva se nespotřebuje, `require` stáří stojí před `compareAndSet`) |
+| `16` (PR 6, `core`) | `jeCerstva` je 50 s (ne 60 s) a od v2.3 i podle reálného času (`dat_odesl`; chybná hodnota `dat_odesl` z `core` → zpráva hned zastaralá); chyba programu z `odesli` → blokace `SYSTEMOVA` (viz kap. 7.4); ~~`IllegalArgumentException` z enginu po odeslání (kontrolor N4) – test nebo poznámka~~ (splněno v2.4 F10: → `SIT`, test 6.2/8); klasifikace `TIMEOUT` ≡ `SIT` (O-8); **invariant:** serializace Dat (`EetXml.dataElement`, `escapeAttr`) je zmrazená – každá změna potřebuje test proti uloženým Datům, jinak čekající tržby skončí `SESTAVENI` (oponent N3). Ověřeno: `GoldenTest` hlídá přesný řetězec Body vč. `dataElement` jen pro vzory FS (bez `&`/`"`); `escapeAttr` s `&`/`"` golden nehlídá (jen `EetPripravaTest`, že takový vstup skončí `SESTAVENI`); `shared` musí u `vytvor` chytat obecně `Exception` |
+| `16` (PR 6) – kontrolor v2.3 | ř. ~951: „starší 60 s“ → „starší 50 s (`jeCerstva`, monotónní i reálné hodiny; pojistka `odesli` 60 s)“; ř. ~1171 odchylka hodin `dat_prij − (dat_odesl + trvani/2)` je zkreslená až o 50 s (zpráva čeká po `dat_odesl`) → měřit od reálného času na začátku `odesli`, nebo zkreslení zapsat; **skok reálných hodin mezi `jeCerstva` a `odesli`** (> ~+10 s nebo za −15 s) vyvolá IAE → **rozhodnuto 13. 12.:** když `odesli` vyhodí IAE, `core` znovu zavolá `zprava.jeCerstva()`; `false` → `LOKALNI_CHYBA/ZASTARALA` bez blokace a nové sestavení, jinak chyba programu → `SYSTEMOVA` (zpráva se nespotřebuje, `require` stáří stojí před `compareAndSet`). **v2.4: pravidlo nahrazeno `28` kap. 4.3** (`MEZ_BEZ_IO_MS`, větev `PRERUSENO`) |
 | `16` (PR 6) – oponent v2.3 | **smyčka ZASTARALA** (rozhodnuto 13. 12.): `dat_odesl` výhradně z `epochSecondsNow()` těsně před `priprav` (s testem) + pojistka: 3× po sobě `ZASTARALA` bez odeslání → odklad a log, při opakování blokace s upozorněním |
 | PR 4 | `eicFromSubject`: číst přímo RDN CN a porovnat celé s `^CZ[0-9]{8,10}$` (kontrolor N3, tester N3) |
 | `12` (CI) | místo jen `ktor-client-logging`: zakázat `io.ktor` v build souborech `shared`/`core` a import `io.ktor.*` v jejich zdrojích (bezpecak N1b), detekt `ForbiddenImport` nebo grep; volitelně detekt `ForbiddenMethodCall` na `posliSoapNa` |
@@ -723,7 +737,7 @@ Postup (dohoda s řídicí session): po schválení `20` autorem je přidá PR 2
 
 ## 9. Otevřené otázky pro autora
 
-**Rozhodnuto 13. 12. 2026 (cílené ověření v2.3):** potvrzeny detaily kodera (tolerance zpět 5 s / pojistka 15 s, stáří od `dat_odesl`, `EetDiagnostika` v `vzory`; `goldenTest` bere celý načtený certifikát); `EetXml.body`/`signedInfo`/`envelope`/`hlavickaElement` → `internal` (dokončení N1a); pro PR 6: IAE z `odesli` → znovu `jeCerstva()` → `ZASTARALA` místo `SYSTEMOVA`; zdroj `dat_odesl` + pojistka proti smyčce `ZASTARALA` (kap. 8).
+**Rozhodnuto 13. 12. 2026 (cílené ověření v2.3):** potvrzeny detaily kodera (tolerance zpět 5 s / pojistka 15 s, stáří od `dat_odesl`, `EetDiagnostika` v `vzory`; `goldenTest` bere celý načtený certifikát); `EetXml.body`/`signedInfo`/`envelope`/`hlavickaElement` → `internal` (dokončení N1a); pro PR 6: IAE z `odesli` → znovu `jeCerstva()` → `ZASTARALA` místo `SYSTEMOVA` (v2.4: nahrazeno `28` kap. 4.3); zdroj `dat_odesl` + pojistka proti smyčce `ZASTARALA` (kap. 8).
 
 **Rozhodnuto 13. 12. 2026:** v2.3 (kap. 0.0c) – stáří i podle reálného času, `EetMessageBuilder` internal + CI zákaz `io.ktor`, jediný limit 12 000 B, noční rozhodnutí potvrzena.
 
