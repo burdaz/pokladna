@@ -85,6 +85,20 @@ class IbanTest {
         assertEquals(ChybaUctu.CISLO_MALO_CISLIC, chyba("19-1000000000/0800"))
     }
 
+    /** Zadaný IBAN prochází stejnou kontrolou počtu nenulových číslic čísla účtu jako převod z českého čísla. */
+    @Test
+    fun ibanSMalemCislemUctuJeChyba() {
+        fun ibanPro(bban: String): String {
+            var zbytek = 0
+            for (c in bban + "123500") zbytek = (zbytek * 10 + (c - '0')) % 97
+            return "CZ" + (98 - zbytek).toString().padStart(2, '0') + bban
+        }
+        assertEquals(ChybaUctu.CISLO_MALO_CISLIC, chyba(ibanPro("0800" + "000019" + "0000000001")))
+        assertEquals(ChybaUctu.CISLO_MALO_CISLIC, chyba(ibanPro("0800" + "000000" + "0000000000")))
+        // dvě nenulové číslice stačí (mod 11 jen varování)
+        assertIs<VysledekUctu.Ok>(Iban.parsuj(ibanPro("0800" + "000000" + "0000000011")))
+    }
+
     /** IBAN s platným mod 97, ale českým číslem bez platného mod 11: použitelný, jen varování. */
     @Test
     fun vnitriMod11JenVarovani() {

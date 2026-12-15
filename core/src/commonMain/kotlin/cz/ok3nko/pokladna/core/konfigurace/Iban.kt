@@ -78,6 +78,10 @@ class Iban private constructor(val hodnota: String) {
             if (zbytek97(s.substring(ZACATEK_IBAN) + s.substring(0, ZACATEK_IBAN)) != ZBYTEK_IBAN) {
                 return VysledekUctu.Chyba(ChybaUctu.IBAN_KONTROLNI_SOUCET)
             }
+            // stejná kontrola čísla účtu jako u převodu z českého čísla (min. dvě nenulové číslice)
+            if (s.substring(CISLO_OD).count { it != '0' } < MIN_NENULOVYCH) {
+                return VysledekUctu.Chyba(ChybaUctu.CISLO_MALO_CISLIC)
+            }
             val varovani = if (mod11Ok(s.substring(PREDCISLI_OD, CISLO_OD), VAHY_PREDCISLI) &&
                 mod11Ok(s.substring(CISLO_OD), VAHY_CISLO)
             ) {

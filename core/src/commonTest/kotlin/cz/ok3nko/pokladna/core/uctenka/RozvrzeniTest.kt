@@ -135,4 +135,22 @@ class RozvrzeniTest {
     fun formatDatumJeBezNulNaZacatku() {
         assertEquals("7. 1. 2027 15:32", FormatUctenky.datum(1_799_332_320))
     }
+
+    @Test
+    fun formatDatumJeTotalniIMimoRok0Az9999() {
+        FormatUctenky.datum(0)
+        FormatUctenky.datum(253_402_300_800) // 1. 1. 10000
+        FormatUctenky.datum(-62_167_219_200 - 86_400 * 366) // rok -1
+        FormatUctenky.datum(-1_000_000_000_000)
+        FormatUctenky.datum(1_000_000_000_000)
+        assertEquals("1. 1. 10000 01:00", FormatUctenky.datum(253_402_300_800))
+    }
+
+    @Test
+    fun novyRadekVTextuJeKonecOdstavce() {
+        assertEquals(listOf("Děkujeme", "za nákup"), texty(uc(Radek.Text("Děkujeme\nza nákup")), 40f))
+        assertEquals(listOf("a b", "c"), texty(uc(Radek.Text("a b\r\nc")), 40f))
+        assertEquals(listOf("jedna dva", "tri"), texty(uc(Radek.Text("jedna dva\ntri")), 20f))
+        assertEquals(listOf("aaaa", "bbbb", "c"), texty(uc(Radek.Text("aaaa\nbbbb c")), 4f))
+    }
 }

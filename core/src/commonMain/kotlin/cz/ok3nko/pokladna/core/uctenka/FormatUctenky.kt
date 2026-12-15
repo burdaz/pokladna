@@ -8,12 +8,8 @@ internal object FormatUctenky {
     private const val STO = 100UL
     private const val TISIC = 1000UL
 
-    // pozice v `rrrr-mm-ddThh:mm:ss…`
-    private const val ROK_OD = 0
-    private const val MESIC_OD = 5
-    private const val DEN_OD = 8
-    private const val HODINA_OD = 11
-    private const val CAS_ZNAKU = 5
+    private const val MESIC_DEN_ZNAKU = 6 // `-mm-dd`
+    private const val CAS_ZNAKU = 5 // `hh:mm`
 
     /** Haléře → `1 234,50`; záporná hodnota `-1 234,50`. Totální (i `Long.MIN_VALUE`). */
     fun castka(halere: Long): String {
@@ -38,12 +34,18 @@ internal object FormatUctenky {
         return (if (zaporne) "-" else "") + cele + if (zlomek.isEmpty()) "" else ",$zlomek"
     }
 
-    /** Epoch s → `7. 1. 2027 14:32` (Europe/Prague, z [PragueTime.format]). */
+    /**
+     * Epoch s → `7. 1. 2027 14:32` (Europe/Prague, z [PragueTime.format]). Den, měsíc a čas se čtou od konce data
+     * a od `T`, takže pracuje i s rokem mimo 0–9999 (rok se vypíše, jak ho [PragueTime.format] vrátí, i záporný
+     * nebo víceciferný). Nedefinované jen pro epoch, u kterého [PragueTime] přeteče (blízko mezí `Long`).
+     */
     fun datum(epochSekundy: Long): String {
-        val iso = PragueTime.format(epochSekundy) // rrrr-mm-ddThh:mm:ss+hh:mm
-        val rok = iso.substring(ROK_OD, MESIC_OD - 1)
-        val mesic = iso.substring(MESIC_OD, MESIC_OD + 2).toInt()
-        val den = iso.substring(DEN_OD, DEN_OD + 2).toInt()
-        return "$den. $mesic. $rok ${iso.substring(HODINA_OD, HODINA_OD + CAS_ZNAKU)}"
+        val iso = PragueTime.format(epochSekundy) // [-]rrrr-mm-ddThh:mm:ss+hh:mm
+        val datum = iso.substringBefore('T') // vždy končí `-mm-dd`
+        val rok = datum.dropLast(MESIC_DEN_ZNAKU)
+        val mesic = datum.takeLast(MESIC_DEN_ZNAKU).substring(1, 3).toInt()
+        val den = datum.takeLast(2).toInt()
+        val cas = iso.substringAfter('T').take(CAS_ZNAKU)
+        return "$den. $mesic. $rok $cas"
     }
 }

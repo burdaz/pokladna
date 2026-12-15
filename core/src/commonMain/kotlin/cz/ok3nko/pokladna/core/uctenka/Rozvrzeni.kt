@@ -114,10 +114,14 @@ object Rozvrzeni {
 
         fun sirka(s: String, styl: StylRadku) = m.sirka(s, styl)
 
-        fun zalam(text: String, styl: StylRadku): List<String> {
+        /** Zalomení po slovech; `\n` (i `\r\n`, `\r`) je konec odstavce, další odstavec začíná na novém řádku. */
+        fun zalam(text: String, styl: StylRadku): List<String> =
+            text.replace("\r\n", "\n").replace('\r', '\n').split('\n').flatMap { zalamOdstavec(it, styl) }
+
+        fun zalamOdstavec(text: String, styl: StylRadku): List<String> {
             val radky = mutableListOf<String>()
             var radek = ""
-            for (slovo in text.split(' ', '\n', '\r', '\t').filter { it.isNotEmpty() }) {
+            for (slovo in text.split(' ', '\t').filter { it.isNotEmpty() }) {
                 val kandidat = if (radek.isEmpty()) slovo else "$radek $slovo"
                 if (sirka(kandidat, styl) <= sirka) {
                     radek = kandidat
