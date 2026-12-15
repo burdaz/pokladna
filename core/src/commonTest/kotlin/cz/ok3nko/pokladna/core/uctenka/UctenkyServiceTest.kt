@@ -133,7 +133,7 @@ class UctenkyServiceTest {
     @Test
     fun neplatnyPopisSeNezapise() = runTest {
         val t = fake.trzba(polozky = emptyList(), celkem = 5_000)
-        for (popis in listOf("", "   ", "x".repeat(101), "Med​ový", "Med\nový")) {
+        for (popis in listOf("", "   ", "x".repeat(101), "Med" + Char(0x200B) + "ový", "Med\nový")) {
             assertEquals(VysledekUctenky.NeplatnyPopis, sluzba.vydej(t, KanalUctenky.PDF, popis, TEXTY), popis)
         }
         assertEquals(0, fake.pocetZapisu)

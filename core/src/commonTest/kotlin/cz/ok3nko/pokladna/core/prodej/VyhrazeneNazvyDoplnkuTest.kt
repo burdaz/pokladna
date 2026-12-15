@@ -49,29 +49,6 @@ class VyhrazeneNazvyDoplnkuTest {
         }
     }
 
-    @Test
-    fun zakazaneZnakyMimoBmpAOsamoceneNahradni() {
-        val zakazane = listOf(
-            "Med󠀁", // U+E0001 LANGUAGE TAG
-            "Med󠀠", // U+E0020 TAG SPACE
-            "Med󠁿", // U+E007F CANCEL TAG
-            "Med𝅳", // U+1D173 MUSICAL SYMBOL BEGIN BEAM
-            "Med𝅺", // U+1D17A
-            "Med𓐰", // U+13430 EGYPTIAN HIEROGLYPH VERTICAL JOINER
-            "Med\uD800", // osamocený horní náhradní znak
-            "Med\uDC00x", // osamocený dolní náhradní znak
-            "Med\uD83D", // horní náhradní znak na konci
-            "Med x",
-            "Med x",
-            "Med​x",
-            "Med\u0007x",
-        )
-        for (z in zakazane) {
-            assertNull(ValidaceProdeje.ocistiPopis(z), z.map { it.code.toString(16) }.toString())
-            assertIs<ValidaceProdeje.Vysledek.Chyba>(vysledek(z), z.map { it.code.toString(16) }.toString())
-        }
-    }
-
     /** Kódový bod jako text (i mimo BMP); zdroj bez neviditelných znaků. */
     private fun kb(cp: Int): String = if (cp < 0x10000) {
         Char(cp).toString()
@@ -83,13 +60,14 @@ class VyhrazeneNazvyDoplnkuTest {
     @Test
     fun zakazaneKodoveBodyPodleCisel() {
         val zakazane = listOf(
-            0x2028, 0x2029, 0x200B, 0x200F, 0x202A, 0x202E, 0x2066, 0x2069, 0xFEFF, 0x00AD, 0x0000, 0x007F, 0x0085,
-            0xD800, 0xDBFF, 0xDC00, 0xDFFF,
+            0x2028, 0x2029, 0x200B, 0x200F, 0x202A, 0x202E, 0x2066, 0x2069, 0xFEFF, 0x00AD, 0x0000, 0x0007, 0x007F,
+            0x0085, 0xD800, 0xDBFF, 0xDC00, 0xDFFF,
             0xE0001, 0xE0020, 0xE0041, 0xE007F, 0x1D173, 0x1D17A, 0x13430, 0x1343F, 0x1BCA0, 0x1BCA3, 0x110BD, 0x110CD,
         )
         for (cp in zakazane) {
             assertNull(ValidaceProdeje.ocistiPopis("Med " + kb(cp) + " x"), cp.toString(16))
             assertNull(ValidaceProdeje.ocistiPopis(kb(cp)), cp.toString(16))
+            assertIs<ValidaceProdeje.Vysledek.Chyba>(vysledek("Med" + kb(cp) + "x"), cp.toString(16))
         }
         // osamocený horní náhradní znak před běžným písmenem a na konci
         assertNull(ValidaceProdeje.ocistiPopis("Med " + kb(0xD83D) + "a"))
@@ -102,10 +80,10 @@ class VyhrazeneNazvyDoplnkuTest {
 
     @Test
     fun emojiAPlatneParyMimoBmpProjdou() {
-        assertEquals("Med 🍯", ValidaceProdeje.ocistiPopis("Med 🍯"))
-        assertEquals("😀", ValidaceProdeje.ocistiPopis("😀"))
-        assertIs<ValidaceProdeje.Vysledek.Ok>(vysledek("Med 🍯"))
-        assertEquals("𝄞 klíč", ValidaceProdeje.ocistiPopis("𝄞 klíč")) // U+1D11E, kategorie So
+        assertEquals("Med " + kb(0x1F36F), ValidaceProdeje.ocistiPopis("Med " + kb(0x1F36F)))
+        assertEquals(kb(0x1F600), ValidaceProdeje.ocistiPopis(kb(0x1F600)))
+        assertIs<ValidaceProdeje.Vysledek.Ok>(vysledek("Med " + kb(0x1F36F)))
+        assertEquals(kb(0x1D11E) + " klíč", ValidaceProdeje.ocistiPopis(kb(0x1D11E) + " klíč")) // kategorie So
     }
 
     @Test
@@ -115,7 +93,7 @@ class VyhrazeneNazvyDoplnkuTest {
         assertNull(ValidaceProdeje.ocistiPopis("   "))
         assertNull(ValidaceProdeje.ocistiPopis("a".repeat(101)))
         assertEquals("a".repeat(100), ValidaceProdeje.ocistiPopis("a".repeat(100)))
-        assertNull(ValidaceProdeje.ocistiPopis("Med​ový"))
+        assertNull(ValidaceProdeje.ocistiPopis("Med" + kb(0x200B) + "ový"))
         assertNull(ValidaceProdeje.ocistiPopis("Med\nový"))
     }
 }
