@@ -154,7 +154,8 @@ class TrzbaSchemaTest {
         t.sql("UPDATE trzba SET castka_hotove = 4000, castka_qr = 6000 WHERE id = $id")
         t.odmitneSql(chk, "UPDATE trzba SET castka_hotove = 4001 WHERE id = $id", "trzba")
         t.odmitneSql(chk, "UPDATE trzba SET castka_hotove = -1, castka_qr = 10001 WHERE id = $id", "trzba")
-        t.sql("UPDATE trzba SET stav_eet = 'ODMITNUTA' WHERE id = $id")
+        t.odmitni(id)
+        t.zasahOdmitnuta(t.auditTrzby(id))
         t.sql("UPDATE trzba SET stav_eet = 'CEKA', dalsi_pokus_po = 5 WHERE id = $id")
         assertEquals(
             listOf("4000|6000|CEKA|5"),
@@ -177,16 +178,17 @@ class TrzbaSchemaTest {
         t.odmitne(msg, "trzba") { t.db.trzbaQueries.potvrdit(pokA, t.cas, b) }
         t.odmitne(msg, "trzba") { t.db.trzbaQueries.potvrdit(pok(UUID36), t.cas, a) }
         t.odmitne(msg, "trzba") { t.db.trzbaQueries.potvrdit(pokA, t.cas + 1, a) }
-        // z ODMITNUTA (raw UPDATE; label potvrdit má WHERE stav_eet = 'CEKA')
-        t.sql("UPDATE trzba SET stav_eet = 'ODMITNUTA' WHERE id = $a")
-        t.odmitneSql(
-            msg,
+        // z ODMITNUTA (raw UPDATE; label potvrdit má WHERE stav_eet = 'CEKA'); do ODMITNUTA jen po pokusu ODMITNUTO
+        t.odmitni(a)
+        // bez auditu reaguje i trzba_znovu_audit (pořadí triggerů není dané)
+        t.odmitneNekterou(
+            listOf(msg, "znovuzarazeni bez auditu"),
             "UPDATE trzba SET stav_eet = 'POTVRZENA', pok = '$pokA', dat_prij = ${t.cas} WHERE id = $a",
             "trzba",
         )
         t.db.trzbaQueries.potvrdit(pokA, t.cas, a)
         assertEquals("ODMITNUTA", t.d.dotazString("SELECT stav_eet FROM trzba WHERE id = $a"))
-        t.sql("UPDATE trzba SET stav_eet = 'CEKA' WHERE id = $a")
+        t.znovuZarad(a)
         t.db.trzbaQueries.potvrdit(pokA, t.cas, a)
         assertEquals(
             listOf("POTVRZENA|$pokA|${t.cas}"),
@@ -200,8 +202,9 @@ class TrzbaSchemaTest {
         t.potvrd(id)
         val msg = "potvrzena trzba je konecna"
         t.odmitneSql(msg, "UPDATE trzba SET stav_eet = 'CEKA', pok = NULL, dat_prij = NULL WHERE id = $id", "trzba")
-        t.odmitneSql(
-            msg,
+        // do ODMITNUTA reaguje i trzba_odmitnuti (pořadí triggerů není dané)
+        t.odmitneNekterou(
+            listOf(msg, "odmitnuti bez odmitnuteho pokusu"),
             "UPDATE trzba SET stav_eet = 'ODMITNUTA', pok = NULL, dat_prij = NULL WHERE id = $id",
             "trzba",
         )
@@ -219,7 +222,7 @@ class TrzbaSchemaTest {
     fun nemazat() = sDb { t ->
         val cek = t.trzba()
         val odm = t.trzba()
-        t.sql("UPDATE trzba SET stav_eet = 'ODMITNUTA' WHERE id = $odm")
+        t.odmitni(odm)
         val pot = t.trzba()
         t.potvrd(pot)
         val starsi = t.trzba(porad = t.cislo(rok = STARSI))
@@ -326,7 +329,8 @@ class TrzbaSchemaTest {
         for (v in zaporne) {
             val prodej = t.trzba(celkem = -v)
             val porad = t.cislo(UcelCisla.STORNO)
-            val radek = t.trzbaRadek(porad, v) + ("typ" to "'STORNO'") + ("puvodni_trzba_id" to "$prodej")
+            val radek = t.trzbaRadek(porad, v) + ("typ" to "'STORNO'") + ("puvodni_trzba_id" to "$prodej") +
+                ("puvodni_porad_cis" to lit(t.poradTrzby(prodej)))
             t.odmitneSql(chk, t.insert("trzba", radek + ("data_xml" to lit(dataXml(porad, -v)))), "trzba")
             t.vloz("trzba", radek + ("data_xml" to lit(dataXml(porad, v))))
         }

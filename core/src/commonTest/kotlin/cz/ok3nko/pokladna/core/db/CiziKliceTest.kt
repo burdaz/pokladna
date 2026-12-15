@@ -93,9 +93,13 @@ class CiziKliceTest {
         t.odmitneSql(fk, t.insert("pokus_odeslani", t.pokusRadek(9999, prvni = true)), "pokus_odeslani")
     }
 
-    /** pokus_odeslani.certifikat_id → certifikat: bez triggeru; smazání použitého certifikátu (NO ACTION). */
+    /**
+     * pokus_odeslani.certifikat_id → certifikat: bez triggeru (stráž certifikátu v pokus_vznik by neexistující
+     * certifikát odmítla dřív, docs/28 kap. 3.2); smazání použitého certifikátu (NO ACTION).
+     */
     @Test
     fun pokusNaCertifikat() = sDb { t ->
+        t.sql("DROP TRIGGER pokus_vznik")
         val tr = t.trzba()
         t.odmitne(fk, "pokus_odeslani") {
             t.db.pokusQueries.zahajit(tr, Uuid.random().toString(), 1, t.cas, Spoustec.PRODEJ, 0, 9999)

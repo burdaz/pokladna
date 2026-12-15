@@ -1,2 +1,23 @@
-# Povolené výjimky kontroly SQL Z11 (DROP TABLE/TRIGGER jen v .sqm; docs/16 kap. 8, návrh PR 2 kap. 9).
-# Řádek: cesta/k/souboru.sqm<TAB>důvod<TAB>odkaz na review. Evidence se nepřestavuje (jen ADD COLUMN).
+# Povolené výjimky kontroly SQL Z11 (DROP TABLE/TRIGGER/INDEX a ALTER TABLE … RENAME/DROP jen v .sqm; docs/16 kap. 8,
+# návrh PR 2 kap. 9). Povolení po objektech (review schémového PR bz 3, op 3), pole oddělená tabulátorem:
+#   vymenitelny<TAB>objekt<TAB>důvod                      – objekt, který smí .sqm vyměnit (jinak DROP nikdy);
+#   cesta/k/souboru.sqm<TAB>objekt<TAB>důvod<TAB>review   – v tomto .sqm DROP objektu s CREATE téhož typu a názvu.
+# Evidence se nepřestavuje (jen ADD COLUMN, Q3 A). Nevyměnitelné jsou zejména trzba_data_nemenna (neměnnost Dat),
+# trzba_potvrzeni a trzba_potvrzeni_podpis (pojistka B-2, Q-d A, autor 15. 12. 2026), trzba_vznik, trzba_nemazat
+# a ostatní stráže evidence – řádek .sqm pro ně kontrola odmítne jako chybný seznam.
+#
+# Vyměnitelné objekty (O11 [F2], docs/28 kap. 3.3; schémový PR před zmrazením v1): výčty a konzistence, které se mění,
+# nejsou v CHECK tabulek evidence, ale v triggerech (dvojice _i/_u se vyměňují spolu, fail-closed NOT IN).
+vymenitelny	udalost_typ_i	O11: výčet udalost.typ (INSERT)
+vymenitelny	udalost_typ_u	O11: výčet udalost.typ (UPDATE)
+vymenitelny	udalost_overeni_spojeni	O12: tvar detailu OVERENI_SPOJENI
+vymenitelny	pokus_spoustec_i	O11: výčet pokus_odeslani.spoustec (INSERT)
+vymenitelny	pokus_spoustec_u	O11: výčet pokus_odeslani.spoustec (UPDATE)
+vymenitelny	pokus_vysledek_i	O11: výčet duvod a konzistence stav × kod_chyby × duvod (INSERT)
+vymenitelny	pokus_vysledek_u	O11: výčet duvod a konzistence stav × kod_chyby × duvod (UPDATE)
+vymenitelny	cislo_propadnuti_i	O11: výčet cislo_dokladu.duvod_propadnuti (INSERT)
+vymenitelny	cislo_propadnuti_u	O11: výčet cislo_dokladu.duvod_propadnuti (UPDATE)
+vymenitelny	trzba_storno	O10: vazba storna, duvod_bez_vazby, puvodni_porad_cis, limit storen
+vymenitelny	trzba_vazba_nemenna	O10/N11: neměnnost vazby storna s výjimkou auditovaného ročního mazání
+vymenitelny	trzba_porad_cis	R17 (a): náprava odmítnuté tržby se stejným porad_cis (docs/16 kap. 4.6)
+vymenitelny	udalost_certifikat_detail	docs/31 kap. 5.5, 14: tvar detailu CERTIFIKAT_IMPORT a CERTIFIKAT_AKTIVACE

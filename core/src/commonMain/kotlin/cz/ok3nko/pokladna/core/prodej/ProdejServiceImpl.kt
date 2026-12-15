@@ -500,6 +500,8 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
         datTrzby: Long = k.ted,
     ): Long {
         val p = k.pokladna
+        // O10: storno s vazbou nese číslo prodeje (trzba_storno ho vyžaduje; předpoklad převodu N11)
+        val puvodniPorad = c.puvodni?.let { trzbaQueries.podleId(it).executeAsOne().porad_cis }
         trzbaQueries.vlozit(
             core.prostredi,
             c.typ,
@@ -513,6 +515,8 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
             c.qr,
             data,
             c.puvodni,
+            null,
+            puvodniPorad,
             k.ted,
         )
         return trzbaQueries.vlozenoId().executeAsOne()

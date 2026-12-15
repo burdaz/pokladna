@@ -79,10 +79,28 @@ class SchemaSnimekTest {
             assertTrue(sql.endsWith("END"), "${t.nazev}: nekončí END")
             val telo = sql.substring(zacatek.range.last + 1, sql.length - "END".length)
             assertTrue(!zakazane.containsMatchIn(telo), "${t.nazev}: zakázané slovo v těle: $telo")
-            val prikazy = telo.split(";").map { it.trim() }.filter { it.isNotEmpty() }
+            val prikazy = prikazyTela(telo).map { it.trim() }.filter { it.isNotEmpty() }
             assertTrue(prikazy.isNotEmpty(), "${t.nazev}: prázdné tělo")
             for (p in prikazy) assertTrue(prikaz.matches(p), "${t.nazev}: příkaz není SELECT RAISE(ABORT …): $p")
         }
+    }
+
+    /** Příkazy těla triggeru oddělené `;` mimo řetězce '…' (literál smí `;` obsahovat, např. GLOB třídy znaků). */
+    private fun prikazyTela(telo: String): List<String> {
+        val v = mutableListOf<String>()
+        val b = StringBuilder()
+        var vRetezci = false
+        for (z in telo) {
+            if (z == '\'') vRetezci = !vRetezci
+            if (z == ';' && !vRetezci) {
+                v += b.toString()
+                b.clear()
+            } else {
+                b.append(z)
+            }
+        }
+        v += b.toString()
+        return v
     }
 
     @Test

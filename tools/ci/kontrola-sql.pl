@@ -35,21 +35,58 @@ use warnings;
 
 my $povolene_soubor = $ENV{KONTROLA_SQL_POVOLENO} // 'tools/ci/kontrola-sql-povoleno.txt';
 
-# Z11: seznam povolených výjimek pro DROP TABLE/TRIGGER v .sqm: „cesta<TAB>důvod<TAB>odkaz na review“
-my %drop_povoleno;
+# Z11 (O11 [F2], review schémového PR bz 3, op 3): povolení po objektech, ne po souborech. Řádky seznamu:
+#   vymenitelny<TAB>objekt<TAB>důvod                      – objekt schématu, který smí .sqm vyměnit;
+#   cesta/k/souboru.sqm<TAB>objekt<TAB>důvod<TAB>review   – v tomto .sqm smí být DROP objektu (jen vyměnitelného),
+#                                                           a to jen s CREATE téhož typu a názvu v témže .sqm;
+#                                                           ALTER TABLE … RENAME/DROP jen s řádkem pro tabulku.
+# Objekt neuvedený jako vyměnitelný (např. trzba_data_nemenna) nejde povolit nikdy: chybný seznam = exit 2.
+my (%vymenitelny, %drop_povoleno);
 if (-e $povolene_soubor) {
     open(my $p, '<:raw', $povolene_soubor) or do { print STDERR "kontrola-sql: nelze číst $povolene_soubor: $!\n"; exit 2 };
+    my @zaznamy;
     while (my $r = <$p>) {
         next if $r =~ /^\s*(#|$)/;
         chomp $r;
-        my @c = split /\t/, $r;
-        unless (@c == 3 && $c[0] =~ /\.sqm$/ && length $c[1] && length $c[2]) {
-            print STDERR "kontrola-sql: chybný řádek v $povolene_soubor (čekáno soubor.sqm<TAB>důvod<TAB>review): $r\n";
+        my @c = split /\t/, $r, -1;
+        if (@c == 3 && $c[0] eq 'vymenitelny' && $c[1] =~ /^\w+$/ && length $c[2]) {
+            $vymenitelny{lc $c[1]} = 1;
+        } elsif (@c == 4 && $c[0] =~ /\.sqm$/ && $c[1] =~ /^\w+$/ && length $c[2] && length $c[3]) {
+            push @zaznamy, [$c[0], lc $c[1], $r];
+        } else {
+            print STDERR "kontrola-sql: chybný řádek v $povolene_soubor (čekáno vymenitelny<TAB>objekt<TAB>důvod "
+                . "nebo soubor.sqm<TAB>objekt<TAB>důvod<TAB>review): $r\n";
             exit 2;
         }
-        $drop_povoleno{$c[0]} = 1;
     }
     close $p;
+    for my $z (@zaznamy) {
+        my ($soubor, $objekt, $r) = @$z;
+        unless ($vymenitelny{$objekt}) {
+            print STDERR "kontrola-sql: objekt není vyměnitelný (chybí řádek vymenitelny) v $povolene_soubor: $r\n";
+            exit 2;
+        }
+        $drop_povoleno{$soubor}{$objekt} = 1;
+    }
+}
+
+# Text právě kontrolovaného souboru (bez komentářů) pro Z11: CREATE téhož objektu v témže .sqm
+my $aktualni_text = '';
+
+sub z11_povoleno {
+    my ($f, $m) = @_;
+    return 0 unless $f =~ /\.sqm$/;
+    my $p = $drop_povoleno{$f} or return 0;
+    if ($m =~ /^DROP\s+(TABLE|TRIGGER|INDEX)\b(?:\s+IF\s+EXISTS\b)?\s*[`"\[]?(\w+)/i) {
+        my ($typ, $objekt) = (uc $1, lc $2);
+        return 0 unless $p->{$objekt};
+        my $create = $typ eq 'INDEX' ? qr/CREATE\s+(?:UNIQUE\s+)?INDEX/i : qr/CREATE\s+$typ/i;
+        return $aktualni_text =~ /\b$create\s+(?:IF\s+NOT\s+EXISTS\s+)?[`"\[]?\Q$objekt\E\b/i ? 1 : 0;
+    }
+    if ($m =~ /^ALTER\s+TABLE\s+[`"\[]?(\w+)/i) {
+        return $p->{lc $1} ? 1 : 0;
+    }
+    return 0;
 }
 
 sub zaklad { my ($f) = @_; $f =~ s{.*/}{}; return $f }
@@ -101,8 +138,9 @@ my @ZAKAZY = (
       } },
     { id => 'Z10', re => qr/\bTEMP(?:ORARY)?\s+TRIGGER\b/i, povoleno => sub { 0 } },
     # Z11: přestavba a mazání objektů schématu (S3, bezpecak S-1); ADD COLUMN povolený
-    { id => 'Z11', re => qr/\bDROP\s+(?:TABLE|TRIGGER|INDEX)\b|\bALTER\s+TABLE\b[^;]*?\b(?:RENAME|DROP)\b/i,
-      povoleno => sub { my ($f) = @_; $f =~ /\.sqm$/ && $drop_povoleno{$f} } },
+    #      (shoda zahrnuje i název objektu – povolení po objektech, z11_povoleno)
+    { id => 'Z11', re => qr/\bDROP\s+(?:TABLE|TRIGGER|INDEX)\b(?:\s+IF\s+EXISTS\b)?\s*[`"\[]?\w*|\bALTER\s+TABLE\b[^;]*?\b(?:RENAME|DROP)\b/i,
+      povoleno => \&z11_povoleno },
     # Z12: mazání a přepis souborů (bz pož. 2, docs/22 kap. 6.2) jen v implementacích UpravySouboruDb
     #      (smaz, zápis příznaku); jen .kt (SQL DELETE v .sq řeší triggery). Výjimky: viz hlavička.
     { id => 'Z12', re => qr/\bdelete\w*\s*\(|\bREPLACE_EXISTING\b|\bATOMIC_MOVE\b|\bremoveItemAt(?:Path|URL)\b|\breplaceItemAt\w*|\brenameTo\s*\(|\b(?:rename|renameat|unlink|unlinkat|rmdir)\s*\(|\bplatform\.posix\.(?:rename\w*|unlink\w*|remove|rmdir|\*)|\bOs\.(?:remove|unlink|rename|rmdir)\b/,
@@ -287,6 +325,7 @@ for my $f (@soubory) {
     } else {
         $t = kt_bez_komentaru($t);
     }
+    $aktualni_text = $t;
     for my $z (@ZAKAZY) {
         next if $z->{jen_kt} && $f !~ /\.kt$/;
         while ($t =~ /$z->{re}/g) {

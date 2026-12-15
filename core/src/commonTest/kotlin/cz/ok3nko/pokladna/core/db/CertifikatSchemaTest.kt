@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.core.db
 
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.pokladna.core.model.TypUdalosti
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -20,10 +21,15 @@ class CertifikatSchemaTest {
             "otisk_sha256" to "'${"g".repeat(64)}'",
             "otisk_sha256" to "'${"a".repeat(63)} '",
             "platny_do" to "1700000000",
-            "aktivni" to "2",
         )) {
             t.odmitneSql(chk, t.insert("certifikat", t.certifikatRadek() + prepis), "certifikat")
         }
+        // aktivni mimo 0/1: vznik jen neaktivní (certifikat_vznik_neaktivni) i CHECK – pořadí není dané
+        t.odmitneNekterou(
+            listOf(chk, "certifikat vznika jen neaktivni"),
+            t.insert("certifikat", t.certifikatRadek() + ("aktivni" to "2")),
+            "certifikat",
+        )
         t.vloz("certifikat", t.certifikatRadek() + ("der" to "zeroblob(300)"))
         t.vloz("certifikat", t.certifikatRadek() + ("der" to "zeroblob(8192)"))
         assertEquals(2L, t.pocet("certifikat"))
@@ -57,11 +63,15 @@ class CertifikatSchemaTest {
     fun jedenAktivni() = sDb { t ->
         val a = t.certifikat(aktivni = true)
         val b = t.certifikat(aktivni = false)
+        // aktivní nevzniká nikdy (docs/31 kap. 5.2), aktivace jen s auditem (certifikat_aktivace_audit)
         t.odmitneSql(
-            "UNIQUE constraint failed",
+            "certifikat vznika jen neaktivni",
             t.insert("certifikat", t.certifikatRadek(aktivni = true)),
             "certifikat",
         )
+        t.odmitneSql("aktivace certifikatu bez auditu", "UPDATE certifikat SET aktivni = 1 WHERE id = $b", "certifikat")
+        // s auditem pro b, ale a je pořád aktivní → index certifikat_jeden_aktivni
+        t.db.udalostQueries.zapsat(t.cas, TypUdalosti.CERTIFIKAT_AKTIVACE, t.auditAktivace(b))
         t.odmitneSql("UNIQUE constraint failed", "UPDATE certifikat SET aktivni = 1 WHERE id = $b", "certifikat")
         t.sql("UPDATE certifikat SET aktivni = 0 WHERE id = $a")
         t.sql("UPDATE certifikat SET aktivni = 1 WHERE id = $b")

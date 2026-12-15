@@ -2,6 +2,7 @@ package cz.ok3nko.pokladna.core.db
 
 import cz.ok3nko.pokladna.core.model.StavCisla
 import cz.ok3nko.pokladna.core.model.StavPokusu
+import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.model.UcelCisla
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -112,9 +113,13 @@ class RezimKonfliktuTest {
         val b = t.certifikat(aktivni = false)
         val tr = t.trzba()
         t.pokus(tr)
+        // audit aktivace b (jinak by UPDATE odmítl certifikat_aktivace_audit dřív, než OR IGNORE narazí na index)
+        t.db.udalostQueries.zapsat(t.cas, TypUdalosti.CERTIFIKAT_AKTIVACE, t.auditAktivace(b))
         val pred = listOf(t.tabulka("certifikat"), t.tabulka("trzba"), t.tabulka("pokus_odeslani"))
         t.sql("UPDATE OR IGNORE certifikat SET aktivni = 1 WHERE id = $b")
-        t.sql(t.insert("certifikat", t.certifikatRadek(aktivni = true), "INSERT OR IGNORE"))
+        // vzniká jen neaktivní (certifikat_vznik_neaktivni): kolize na aliasu a
+        val aliasA = t.d.dotazString("SELECT alias FROM certifikat WHERE id = $a")!!
+        t.sql(t.insert("certifikat", t.certifikatRadek(aliasA), "INSERT OR IGNORE"))
         t.sql(t.insert("trzba", mapOf("id" to "$tr") + t.trzbaRadek(), "INSERT OR IGNORE"))
         t.sql(t.insert("pokus_odeslani", t.pokusRadek(tr), "INSERT OR IGNORE")) // pokus_jeden_bezici
         assertEquals(pred, listOf(t.tabulka("certifikat"), t.tabulka("trzba"), t.tabulka("pokus_odeslani")))
@@ -133,8 +138,9 @@ class RezimKonfliktuTest {
             "trzba",
         )
         val tr = t.trzba()
-        t.odmitneSql(
-            "pokus vznika jen jako PROBIHA k cekajici trzbe",
+        // stav NULL vidí i konzistence výsledku (pokus_vysledek_i, fail-closed); pořadí triggerů není dané
+        t.odmitneNekterou(
+            listOf("pokus vznika jen jako PROBIHA k cekajici trzbe", "vysledek pokusu je nekonzistentni"),
             t.insert("pokus_odeslani", t.pokusRadek(tr) + ("stav" to "NULL"), "INSERT OR REPLACE"),
             "pokus_odeslani",
         )
@@ -147,8 +153,8 @@ class RezimKonfliktuTest {
         )
         // ukončený pokus: stav NULL
         val p = t.maxId("pokus_odeslani")
-        t.odmitneSql(
-            "ukonceny pokus je nemenny",
+        t.odmitneNekterou(
+            listOf("ukonceny pokus je nemenny", "vysledek pokusu je nekonzistentni"),
             "UPDATE OR REPLACE pokus_odeslani SET stav = NULL WHERE id = $p",
             "pokus_odeslani",
         )
@@ -163,13 +169,15 @@ class RezimKonfliktuTest {
     }
 
     /**
-     * Zdokumentované chování: OR REPLACE s NULL ve `stav_eet` u ODMITNUTA tržby dosadí 'CEKA'.
-     * Je to povolený přechod ODMITNUTA → CEKA (zásah, R20), proto bez stráže.
+     * Zdokumentované chování: OR REPLACE s NULL ve `stav_eet` u ODMITNUTA tržby dosadí 'CEKA'. Přechod ODMITNUTA → CEKA
+     * (zásah, R20) hlídá trigger trzba_znovu_audit už v BEFORE (vidí NULL): bez auditu selže, s auditem projde.
      */
     @Test
     fun orReplaceNotNullUOdmitnuteJePovolenyPrechod() = sDb { t ->
         val tr = t.trzba()
-        t.sql("UPDATE trzba SET stav_eet = 'ODMITNUTA' WHERE id = $tr")
+        t.odmitni(tr)
+        t.odmitneSql("znovuzarazeni bez auditu", "UPDATE OR REPLACE trzba SET stav_eet = NULL WHERE id = $tr", "trzba")
+        t.zasahOdmitnuta(t.auditTrzby(tr))
         t.sql("UPDATE OR REPLACE trzba SET stav_eet = NULL WHERE id = $tr")
         assertEquals("CEKA", t.d.dotazString("SELECT stav_eet FROM trzba WHERE id = $tr"))
         // a dál platí: potvrdit jen s přijatým pokusem

@@ -44,6 +44,21 @@ WHEN NOT EXISTS (SELECT 1 FROM db_info WHERE id = 1 AND (
   (prostredi = 'PLAYGROUND' AND new.alias GLOB 'eet-pg-*') OR (prostredi = 'PRODUKCE' AND new.alias GLOB 'eet-prod-*')))
 BEGIN SELECT RAISE(ABORT, 'certifikat neodpovida prostredi databaze'); END;
 
+-- docs/31 kap. 5.2 a 14 (autor schválil PR 4 15. 12. 2026): aktivace jen s auditem jako oprávněním (vzor
+-- pokladna_z_audit) – aktivni 0 → 1 jen když posledním záznamem udalost je CERTIFIKAT_AKTIVACE s detailem
+-- začínajícím 'id=<id>;' (tvar hlídá udalost_certifikat_detail). Nevyměnitelný (Z11).
+CREATE TRIGGER certifikat_aktivace_audit BEFORE UPDATE OF aktivni ON certifikat
+WHEN new.aktivni IS NOT old.aktivni AND new.aktivni IS NOT 0
+ AND NOT EXISTS (SELECT 1 FROM udalost u WHERE u.id = (SELECT max(id) FROM udalost) AND u.typ = 'CERTIFIKAT_AKTIVACE'
+                 AND substr(u.detail, 1, length('id=' || new.id || ';')) = 'id=' || new.id || ';')
+BEGIN SELECT RAISE(ABORT, 'aktivace certifikatu bez auditu'); END;
+
+-- docs/31 kap. 5.2: certifikát vzniká neaktivní a aktivuje se UPDATE s auditem (v BEFORE INSERT není id řádku
+-- s AUTOINCREMENT známé, audit by nešel svázat). Fail-closed i pro NULL. Nevyměnitelný (Z11).
+CREATE TRIGGER certifikat_vznik_neaktivni BEFORE INSERT ON certifikat
+WHEN new.aktivni IS NOT 0
+BEGIN SELECT RAISE(ABORT, 'certifikat vznika jen neaktivni'); END;
+
 vlozit:
 INSERT INTO certifikat (alias, der, otisk_sha256, subjekt, eic, vydavatel, vydavatel_aki, root_otisk,
                         politika_oid, platny_od, platny_do, importovan, aktivni)

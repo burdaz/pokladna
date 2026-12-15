@@ -1,19 +1,121 @@
 import cz.ok3nko.pokladna.core.model.TypUdalosti;
 
 -- Audit (docs/16 kap. 4.3): jen pro připis. Detail nesmí obsahovat hesla, klíče ani e-maily (CLAUDE.md).
+-- O11 [F2] (docs/28 kap. 3.3): výčet typ je ve vyměnitelných triggerech udalost_typ_i/_u (INSERT i UPDATE,
+-- fail-closed), ne v CHECK – nový typ po zmrazení v1 = výměna triggerů v .sqm (Z11), bez přestavby tabulky.
 
 CREATE TABLE udalost (
   id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
   cas INTEGER NOT NULL,
-  typ TEXT AS TypUdalosti NOT NULL CHECK (typ IN (
+  typ TEXT AS TypUdalosti NOT NULL,
+  detail TEXT
+);
+
+-- OVERENI_SPOJENI: O12 (docs/16 kap. 13); ROCNI_MAZANI: audit ročního mazání, oprávnění výjimky N11 v trzba_data_nemenna
+CREATE TRIGGER udalost_typ_i BEFORE INSERT ON udalost
+WHEN new.typ IS NULL OR new.typ NOT IN (
     'ZMENA_POKLADNY', 'ZMENA_PRODEJCE', 'CERTIFIKAT_IMPORT', 'CERTIFIKAT_AKTIVACE',
     'OBNOVA_ZALOHY', 'KLON_INSTALACE', 'RESTART_RADY', 'ROZHODNUTI_ZARIZENI', 'TREZOR_NEDOSTUPNY',
     'TREZOR_ZNACKA_OBNOVENA', 'CISLO_PROPADLO', 'OPRAVA_PLATBY', 'PRERUSENY_POKUS', 'BLOKACE',
     'ZASAH_BLOKACE', 'ZASAH_ODMITNUTA', 'PRVNI_POKUS_BLOKOVAN', 'NEPLATNA_ODPOVED',
     'ZAPIS_POK_SELHAL', 'ODCHYLKA_CASU', 'NEVEROHODNY_CAS', 'MIGRACE',
-    'POSKOZENI_NEPOTVRZENO', 'QR_PO_RESTARTU')),
-  detail TEXT
-);
+    'POSKOZENI_NEPOTVRZENO', 'QR_PO_RESTARTU', 'OVERENI_SPOJENI', 'ROCNI_MAZANI')
+BEGIN SELECT RAISE(ABORT, 'typ udalosti mimo vycet'); END;
+
+CREATE TRIGGER udalost_typ_u BEFORE UPDATE ON udalost
+WHEN new.typ IS NULL OR new.typ NOT IN (
+    'ZMENA_POKLADNY', 'ZMENA_PRODEJCE', 'CERTIFIKAT_IMPORT', 'CERTIFIKAT_AKTIVACE',
+    'OBNOVA_ZALOHY', 'KLON_INSTALACE', 'RESTART_RADY', 'ROZHODNUTI_ZARIZENI', 'TREZOR_NEDOSTUPNY',
+    'TREZOR_ZNACKA_OBNOVENA', 'CISLO_PROPADLO', 'OPRAVA_PLATBY', 'PRERUSENY_POKUS', 'BLOKACE',
+    'ZASAH_BLOKACE', 'ZASAH_ODMITNUTA', 'PRVNI_POKUS_BLOKOVAN', 'NEPLATNA_ODPOVED',
+    'ZAPIS_POK_SELHAL', 'ODCHYLKA_CASU', 'NEVEROHODNY_CAS', 'MIGRACE',
+    'POSKOZENI_NEPOTVRZENO', 'QR_PO_RESTARTU', 'OVERENI_SPOJENI', 'ROCNI_MAZANI')
+BEGIN SELECT RAISE(ABORT, 'typ udalosti mimo vycet'); END;
+
+-- O12 (docs/16 kap. 13, rozhodnutí autora 14. 12. 2026, varianta B): výsledek ověřovací zprávy (DB JEN_OVERENI
+-- i test spojení v onboardingu) jen v pevném tvaru 'vysledek=<V>[;kod=<k>];cert=<id>[;uuid=<36 malých hex>]'.
+-- V: OK (kód 0, jen diagnostika) nebo skupina StavPokusu (bez PROBIHA a PRIJATO) nebo PROSTREDI (POK, nesoulad test).
+-- kod = celé číslo −999…999 v kanonickém tvaru; povinný u OK, ODMITNUTO a DOCASNA_CHYBA (jinde FS kód nevrací),
+-- kod=0 právě u OK (review op 7). cert = id certifikátu v téže DB. Úseky mezi klíči se dlaždicově pokryjí (pozice
+-- prvních výskytů), každý úsek má přesný tvar – nic dalšího (EIČ, Data, text FS) se do detailu nevejde. Jen ASCII
+-- bez NUL (length a GLOB končí na NUL, bz 1). NULL a cokoli jiného fail-closed.
+CREATE TRIGGER udalost_overeni_spojeni BEFORE INSERT ON udalost
+WHEN new.typ IS 'OVERENI_SPOJENI' AND NOT coalesce((
+  SELECT y.d GLOB 'vysledek=*' AND length(CAST(y.d AS BLOB)) = length(y.d) AND length(y.d) <= 120
+     AND y.c > 10 AND (y.k = 0 OR (y.k > 10 AND y.k < y.c)) AND (y.u = 0 OR y.u > y.c)
+     AND y.v IN ('OK', 'DOCASNA_CHYBA', 'NEDORUCENO', 'NEPLATNA_ODPOVED', 'ODMITNUTO', 'PRERUSENO', 'LOKALNI_CHYBA',
+                 'PROSTREDI')
+     AND (y.k > 0 OR y.v NOT IN ('OK', 'ODMITNUTO', 'DOCASNA_CHYBA'))
+     AND (y.k = 0 OR (y.kd = CAST(CAST(y.kd AS INTEGER) AS TEXT) AND CAST(y.kd AS INTEGER) BETWEEN -999 AND 999))
+     AND (y.v = 'OK') = coalesce(y.k > 0 AND y.kd = '0', 0)
+     AND EXISTS (SELECT 1 FROM certifikat WHERE CAST(id AS TEXT) = y.ce)
+     AND (y.u = 0 OR (length(y.uu) = 36 AND substr(y.uu, 9, 1) = '-' AND substr(y.uu, 14, 1) = '-'
+                      AND substr(y.uu, 19, 1) = '-' AND substr(y.uu, 24, 1) = '-'
+                      AND length(replace(y.uu, '-', '')) = 32 AND replace(y.uu, '-', '') NOT GLOB '*[^0-9a-f]*'))
+  FROM (SELECT x.d, x.k, x.c, x.u, substr(x.d, 10, (CASE WHEN x.k > 0 THEN x.k ELSE x.c END) - 10) AS v,
+               substr(x.d, x.k + 5, x.c - x.k - 5) AS kd,
+               substr(x.d || ';uuid=', x.c + 6, instr(substr(x.d || ';uuid=', x.c + 6), ';uuid=') - 1) AS ce,
+               substr(x.d, x.u + 6) AS uu
+        FROM (SELECT new.detail AS d, instr(new.detail, ';kod=') AS k, instr(new.detail, ';cert=') AS c,
+                     instr(new.detail, ';uuid=') AS u) x) y), 0)
+BEGIN SELECT RAISE(ABORT, 'overeni spojeni: neplatny detail'); END;
+
+-- docs/31 kap. 5.5 a 14 (autor schválil PR 4 15. 12. 2026): audit certifikátu jen v pevném tvaru (bez EIČ, aliasu
+-- a subjektu); CERTIFIKAT_AKTIVACE je oprávnění pro certifikat_aktivace_audit. Vyměnitelný (Z11).
+--  IMPORT nový:      'id=<id>;otisk=<16 hex>;zdroj=ROOT|SUBCA|AKI|ZNAK_TESTU;potvrzeno=<V,…>|-'
+--  IMPORT opakovaný: 'id=<id>;otisk=<16 hex>;opakovany=1;klic=OBNOVEN|EXISTOVAL;pokus=<n>'
+--  AKTIVACE:         'id=<id>;predchozi=<id>|-;zmena=NOVY|ZNOVU;pokus=<n>'
+-- id a predchozi = certifikát v téže DB (kanonické číslo, predchozi ≠ id), otisk = 16 malých hex, n = 0 nebo kanonické
+-- číslo 1–18 číslic, V = varování z VarovaniCertifikatu (docs/31 kap. 5.1) oddělená čárkou, každé nejvýš jednou.
+-- Úseky se dlaždicově pokryjí (první výskyty klíčů), jen ASCII bez NUL, nejvýš 200 znaků, NULL fail-closed.
+CREATE TRIGGER udalost_certifikat_detail BEFORE INSERT ON udalost
+WHEN new.typ IN ('CERTIFIKAT_IMPORT', 'CERTIFIKAT_AKTIVACE') AND NOT coalesce((
+  SELECT z.d GLOB 'id=*' AND length(CAST(z.d AS BLOB)) = length(z.d) AND length(z.d) <= 200 AND z.i > 4
+     AND EXISTS (SELECT 1 FROM certifikat WHERE CAST(id AS TEXT) = z.idp)
+     AND ((z.t = 'CERTIFIKAT_IMPORT' AND substr(z.r, 1, 7) = ';otisk=' AND length(z.ot) = 16
+           AND z.ot NOT GLOB '*[^0-9a-f]*'
+           AND ((substr(z.r2, 1, 7) = ';zdroj=' AND z.b > 8
+                 AND substr(z.r2, 8, z.b - 8) IN ('ROOT', 'SUBCA', 'AKI', 'ZNAK_TESTU')
+                 AND (substr(z.r2, z.b + 11) = '-'
+                      OR (length(substr(z.r2, z.b + 11)) BETWEEN 1 AND 120
+                          AND replace(replace(replace(replace(replace(',' || substr(z.r2, z.b + 11) || ',',
+                                ',OID_NEZNAME,', ','), ',EIC_JINY_NEZ_POKLADNA,', ','), ',EIC_FRONTA_JINY,', ','),
+                                ',VYDAVATEL_PG_NEZNAMY,', ','), ',BRZY_KONCI,', ',') = ','
+                          AND length(substr(z.r2, z.b + 11)) + 1
+                              = (instr(',' || substr(z.r2, z.b + 11) || ',', ',OID_NEZNAME,') > 0) * 12
+                              + (instr(',' || substr(z.r2, z.b + 11) || ',', ',EIC_JINY_NEZ_POKLADNA,') > 0) * 22
+                              + (instr(',' || substr(z.r2, z.b + 11) || ',', ',EIC_FRONTA_JINY,') > 0) * 16
+                              + (instr(',' || substr(z.r2, z.b + 11) || ',', ',VYDAVATEL_PG_NEZNAMY,') > 0) * 21
+                              + (instr(',' || substr(z.r2, z.b + 11) || ',', ',BRZY_KONCI,') > 0) * 11)))
+             OR (substr(z.r2, 1, 18) = ';opakovany=1;klic=' AND z.c > 19
+                 AND substr(z.r2, 19, z.c - 19) IN ('OBNOVEN', 'EXISTOVAL')
+                 AND substr(z.r2, z.c + 7) NOT GLOB '*[^0-9]*' AND length(substr(z.r2, z.c + 7)) BETWEEN 1 AND 18
+                 AND substr(z.r2, z.c + 7) = CAST(CAST(substr(z.r2, z.c + 7) AS INTEGER) AS TEXT))))
+       OR (z.t = 'CERTIFIKAT_AKTIVACE' AND substr(z.r, 1, 11) = ';predchozi=' AND z.e > 12 AND z.f > z.e
+           AND (substr(z.r, 12, z.e - 12) = '-'
+                OR (substr(z.r, 12, z.e - 12) != z.idp
+                    AND EXISTS (SELECT 1 FROM certifikat WHERE CAST(id AS TEXT) = substr(z.r, 12, z.e - 12))))
+           AND substr(z.r, z.e + 7, z.f - z.e - 7) IN ('NOVY', 'ZNOVU')
+           AND substr(z.r, z.f + 7) NOT GLOB '*[^0-9]*' AND length(substr(z.r, z.f + 7)) BETWEEN 1 AND 18
+           AND substr(z.r, z.f + 7) = CAST(CAST(substr(z.r, z.f + 7) AS INTEGER) AS TEXT)))
+  FROM (SELECT y.d, y.t, y.i, y.idp, y.r, y.r2, substr(y.r, 8, 16) AS ot, instr(y.r2, ';potvrzeno=') AS b,
+               instr(y.r2, ';pokus=') AS c, instr(y.r, ';zmena=') AS e, instr(y.r, ';pokus=') AS f
+        FROM (SELECT x.d, x.t, x.i, substr(x.d, 4, x.i - 4) AS idp, substr(x.d, x.i) AS r,
+                     substr(x.d, x.i + 23) AS r2
+              FROM (SELECT new.detail AS d, new.typ AS t, instr(new.detail, ';') AS i) x) y) z), 0)
+BEGIN SELECT RAISE(ABORT, 'audit certifikatu: neplatny detail'); END;
+
+-- Cílené ověření triggerů certifikátu (bezpecak VYSOKÉ, kontrolor-eet): řez certifikátu 'pokus=<n>' (docs/31 kap. 5.7)
+-- u CERTIFIKAT_AKTIVACE a opakovaného CERTIFIKAT_IMPORT nesmí mířit nad poslední pokus – jinak by budoucí pokusy
+-- (např. odmítnutí kódem 4 se starým certifikátem) spadly „před řez“. <= (ne =) kvůli obnově zálohy, kde se
+-- aktivace s původním řezem přehrává po pokusech (docs/16 kap. 6.6.2). Fail-closed i bez 'pokus='.
+-- NEvyměnitelný (Z11): smí se jen zpřísnit novým triggerem; tvar detailu hlídá vyměnitelný udalost_certifikat_detail.
+CREATE TRIGGER udalost_certifikat_rez BEFORE INSERT ON udalost
+WHEN (new.typ IS 'CERTIFIKAT_AKTIVACE' OR (new.typ IS 'CERTIFIKAT_IMPORT' AND instr(new.detail, ';opakovany=1;') > 0))
+ AND NOT coalesce(instr(new.detail, ';pokus=') > 0
+                  AND CAST(substr(new.detail, instr(new.detail, ';pokus=') + 7) AS INTEGER)
+                      <= (SELECT coalesce(max(id), 0) FROM pokus_odeslani), 0)
+BEGIN SELECT RAISE(ABORT, 'audit certifikatu: rez nad poslednim pokusem'); END;
 
 CREATE TRIGGER udalost_append_only_u BEFORE UPDATE ON udalost
 BEGIN SELECT RAISE(ABORT, 'udalost je jen pro pripis'); END;
