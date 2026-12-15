@@ -40,10 +40,8 @@ class OtiskSchematuTest {
             // `sqlite_sequence` a autoindexy (`sql IS NULL`) jsou deterministické a do otisku patří
             val interni = klice.filter { it.split(':')[1].startsWith("sqlite_") }.toSet()
             assertEquals(ZLATY_SEZNAM_V1.toSet(), klice - interni)
-            assertTrue(
-                interni.all { it == "table:sqlite_sequence:sqlite_sequence" || it.startsWith("index:sqlite_autoindex_") },
-                "$interni",
-            )
+            val sekvence = "table:sqlite_sequence:sqlite_sequence"
+            assertTrue(interni.all { it == sekvence || "index:sqlite_autoindex_" in it }, "$interni")
         }
     }
 
@@ -55,7 +53,8 @@ class OtiskSchematuTest {
             d.exec("CREATE TABLE IF NOT EXISTS android_metadata (locale TEXT)")
             assertNull(OtiskSchematu.over(d, verze, OTISKY))
             d.exec("CREATE INDEX am_i ON android_metadata (locale)")
-            assertEquals(listOf("index:am_i:android_metadata"), assertNotNull(OtiskSchematu.over(d, verze, OTISKY)).navic)
+            val n = assertNotNull(OtiskSchematu.over(d, verze, OTISKY))
+            assertEquals(listOf("index:am_i:android_metadata"), n.navic)
         }
     }
 

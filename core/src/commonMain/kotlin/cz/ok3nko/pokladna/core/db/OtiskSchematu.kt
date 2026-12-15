@@ -21,7 +21,8 @@ internal object OtiskSchematu {
      * Tabulky, které se do otisku NEZAHRNUJÍ (přesný allowlist, rozlišuje velikost písmen): statistiky plánovače
      * (`ANALYZE`/`PRAGMA optimize`, bez triggerů a zápisů uživatele) a tabulka Androidu. Cokoli jiného – i objekt
      * s předponou `sqlite_` (trigger/pohled/index podstrčený přes `writable_schema`) – je součástí otisku.
-     * `sqlite_sequence` a `sqlite_autoindex_*` (`sql IS NULL` → otisk prázdného textu) jsou deterministické a zahrnují se.
+     * `sqlite_sequence` a `sqlite_autoindex_*` (`sql IS NULL` → otisk prázdného textu) jsou deterministické,
+     * proto se zahrnují.
      */
     internal val VYNECHANE_TABULKY: List<String> =
         listOf("sqlite_stat1", "sqlite_stat2", "sqlite_stat3", "sqlite_stat4", "android_metadata")

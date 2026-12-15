@@ -24,10 +24,7 @@ internal typealias MapaOtisku = Map<Long, Map<String, Set<String>>>
  *   který referenční DB nemá, a každá vydaná verze musí mít `databases/N.db` (jinak chyba).
  */
 internal object OtiskReprodukce {
-    class Vysledek(
-        val otisky: SortedMap<Long, SortedMap<String, SortedSet<String>>>,
-        val dumpy: Map<Long, String>,
-    )
+    class Vysledek(val otisky: SortedMap<Long, SortedMap<String, SortedSet<String>>>, val dumpy: Map<Long, String>)
 
     private class Nacteno(val snimek: List<ObjektSchematu>, val otisky: Map<String, String>)
 

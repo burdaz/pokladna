@@ -71,49 +71,41 @@ internal fun normalizujSql(sql: String): String {
     val v = StringBuilder()
     var mezera = false
     var i = 0
-    fun pridej(c: Char) {
-        if (mezera && v.isNotEmpty()) v.append(' ')
-        mezera = false
-        v.append(c)
-    }
     while (i < sql.length) {
         val c = sql[i]
-        when {
-            c == '\'' || c == '"' -> {
-                pridej(c)
-                i++
-                while (i < sql.length) {
-                    v.append(sql[i])
-                    if (sql[i] == c) {
-                        if (i + 1 < sql.length && sql[i + 1] == c) {
-                            v.append(c)
-                            i += 2
-                            continue
-                        }
-                        break
-                    }
-                    i++
-                }
-                i++
-            }
-
-            c == '-' && i + 1 < sql.length && sql[i + 1] == '-' -> {
-                while (i < sql.length && sql[i] != '\n') i++
-                mezera = true
-            }
-
-            c.isWhitespace() -> {
-                mezera = true
-                i++
-            }
-
-            else -> {
-                pridej(c)
-                i++
-            }
+        val konec = when {
+            c == '\'' || c == '"' -> konecLiteralu(sql, i)
+            c == '-' && sql.startsWith("--", i) -> konecKomentare(sql, i)
+            c.isWhitespace() -> i + 1
+            else -> i + 1
         }
+        if ((c == '-' && sql.startsWith("--", i)) || c.isWhitespace()) {
+            mezera = true
+        } else {
+            if (mezera && v.isNotEmpty()) v.append(' ')
+            mezera = false
+            v.append(sql, i, konec)
+        }
+        i = konec
     }
     return v.toString()
+}
+
+/** Index za koncem literálu začínajícího uvozovkou na [zacatek] (zdvojená uvozovka = escape); nedokončený = konec. */
+private fun konecLiteralu(sql: String, zacatek: Int): Int {
+    val q = sql[zacatek]
+    var i = zacatek + 1
+    while (i < sql.length) {
+        if (sql[i] == q && !(i + 1 < sql.length && sql[i + 1] == q)) return i + 1
+        i += if (sql[i] == q) 2 else 1
+    }
+    return sql.length
+}
+
+/** Index konce řádkového komentáře `--` (na znaku `\n` nebo konec textu). */
+private fun konecKomentare(sql: String, zacatek: Int): Int {
+    val i = sql.indexOf('\n', zacatek)
+    return if (i < 0) sql.length else i
 }
 
 /**

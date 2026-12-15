@@ -22,8 +22,8 @@ import platform.Foundation.NSNumber
 import platform.Foundation.NSPOSIXErrorDomain
 import platform.Foundation.NSUnderlyingErrorKey
 import platform.posix.EINTR
-import platform.posix.O_NONBLOCK
 import platform.posix.O_NOFOLLOW
+import platform.posix.O_NONBLOCK
 import platform.posix.O_RDONLY
 import platform.posix.close
 import platform.posix.errno

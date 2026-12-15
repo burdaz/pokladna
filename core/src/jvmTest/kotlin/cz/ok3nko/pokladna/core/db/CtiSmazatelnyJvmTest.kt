@@ -11,7 +11,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** `ctiSmazatelny` nikdy nezablokuje na FIFO ani nečte adresář: neregulární soubor = `ChybaSouboruException.neniSoubor`. */
+/** `ctiSmazatelny` nezablokuje na FIFO ani nečte adresář: neregulární soubor = `ChybaSouboruException.neniSoubor`. */
 class CtiSmazatelnyJvmTest {
     private val nazev = SouborDb(EetEnvironment.PRODUKCE).neshodaSchematu
 
@@ -42,7 +42,8 @@ class CtiSmazatelnyJvmTest {
     fun fifoNeblokuje() = vAdr { adresar, u ->
         val fifo = File(adresar, nazev.nazev)
         val p = ProcessBuilder("mkfifo", fifo.absolutePath).start()
-        if (!p.waitFor(10, TimeUnit.SECONDS) || p.exitValue() != 0) return@vAdr // bez mkfifo (např. Windows) není co testovat
+        // bez mkfifo (např. Windows) není co testovat
+        if (!p.waitFor(10, TimeUnit.SECONDS) || p.exitValue() != 0) return@vAdr
         var vysledek: Throwable? = null
         val vlakno = Thread {
             vysledek = runCatching { u.ctiSmazatelny(nazev) }.exceptionOrNull()
