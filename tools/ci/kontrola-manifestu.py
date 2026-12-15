@@ -414,7 +414,11 @@ def kontrola_fileprovider(k, app):
             ocek = "xml/filekit_file_paths"
             for cesta in k.cesty_zdroje(m.get("android:resource"), ocek, "M9", kde):
                 koren = k.xml(cesta)
-                obsah = [(d.tag, d.get("path")) for d in koren.deti]
+                # FileProvider bere elementy v libovolné hloubce (parsePathStrategy) → kontrolovat všechny
+                # potomky, nejen přímé děti (bezpecak, ověření M9); povolené položky nesmí mít děti.
+                obsah = [(d.tag, d.get("path")) for d in koren.potomci()]
+                if any(d.deti for d in koren.potomci()):
+                    obsah.append(("zanořený element", None))
                 # Povolené jsou jen tyto položky, každá nejvýš jednou (export logu; PDF účtenky, docs/34,
                 # autor 15. 12. 2026). Jiný typ, jiná cesta, duplicita nebo další položka = chyba.
                 if koren.tag != "paths" or not obsah or len(set(obsah)) != len(obsah) \
@@ -1060,6 +1064,10 @@ def samotest(skript):
             E("cache-path", {"name": "u", "path": "uctenky/"}), E("cache-path", {"name": "v", "path": "uctenky/"})]), "M9")
         apk_pripad("M9 třetí položka", 1, lambda o: o[o["_cesty"]["filekit_file_paths"]]["deti"].extend([
             E("cache-path", {"name": "u", "path": "uctenky/"}), E("cache-path", {"name": "x", "path": "jine/"})]), "M9")
+        apk_pripad("M9 zanořený root-path v cache-path", 1, lambda o: o[o["_cesty"]["filekit_file_paths"]]["deti"][0][
+            "deti"].append(E("root-path", {"name": "r", "path": ""})), "M9")
+        apk_pripad("M9 zanořená povolená položka", 1, lambda o: o[o["_cesty"]["filekit_file_paths"]]["deti"][0][
+            "deti"].append(E("cache-path", {"name": "u", "path": "uctenky/"})), "M9")
         apk_pripad("M9 prázdné paths", 1, lambda o: o[o["_cesty"]["filekit_file_paths"]]["deti"].clear(), "M9")
         apk_pripad("M9 provider chybí", 1, lambda o: app(o)["deti"].remove(najdi(app(o), "provider", FILEKIT_PROVIDER)), "M9")
         apk_pripad("M9 provider ukazuje na jiný zdroj", 1, lambda o: najdi(app(o), "provider", FILEKIT_PROVIDER)["deti"][0][
