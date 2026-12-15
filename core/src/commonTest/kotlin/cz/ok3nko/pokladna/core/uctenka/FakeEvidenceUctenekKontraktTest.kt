@@ -22,15 +22,4 @@ class FakeEvidenceUctenekKontraktTest : EvidenceUctenekKontrakt() {
         val v = assertIs<VysledekUctenky.Ok<Vydani>>(f.zaznamenejVydani(dalsi, KanalUctenky.PDF, 1L, null))
         assertEquals(1, v.hodnota.poradi)
     }
-
-    /** Pořadí vydání nejvýš 9999 (P7). */
-    @Test
-    fun desetTisicatePoradiVratiLimitVydani() = runTest {
-        val f = FakeEvidenceUctenek()
-        val t = f.trzba()
-        repeat(9_999) {
-            assertIs<VysledekUctenky.Ok<Vydani>>(f.zaznamenejVydani(t, KanalUctenky.DISPLEJ, 1L, null))
-        }
-        assertEquals(VysledekUctenky.LimitVydani, f.zaznamenejVydani(t, KanalUctenky.DISPLEJ, 1L, null))
-    }
 }

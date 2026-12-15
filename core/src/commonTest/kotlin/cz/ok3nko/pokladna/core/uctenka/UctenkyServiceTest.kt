@@ -114,7 +114,7 @@ class UctenkyServiceTest {
         val t = fake.trzba()
         fake.zapis = VysledekUctenky.Soubeh
         assertEquals(VysledekUctenky.Soubeh, sluzba.vydej(t, KanalUctenky.PDF, null, TEXTY))
-        assertEquals(0, fake.pocetNacteni, "nouzové vydání jen při DbNedostupna a Chyba")
+        assertEquals(1, fake.pocetNacteni, "jen předběžné čtení, nouzové vydání jen při DbNedostupna a Chyba")
         fake.zapis = null
         assertEquals(VysledekUctenky.TrzbaNeexistuje, sluzba.vydej(TrzbaId(77), KanalUctenky.PDF, null, TEXTY))
         fake.bezProdejce()
@@ -127,7 +127,7 @@ class UctenkyServiceTest {
         val t = fake.trzba()
         fake.zapis = VysledekUctenky.LimitVydani
         assertEquals(VysledekUctenky.LimitVydani, sluzba.vydej(t, KanalUctenky.PDF, null, TEXTY))
-        assertEquals(0, fake.pocetNacteni, "nouzové vydání se nepoužije")
+        assertEquals(1, fake.pocetNacteni, "jen předběžné čtení, nouzové vydání se nepoužije")
     }
 
     @Test
@@ -154,6 +154,29 @@ class UctenkyServiceTest {
         val po = assertIs<VysledekUctenky.Ok<NahledVydani>>(sluzba.pripravit(t, TEXTY)).hodnota
         assertTrue(po.jeKopie)
         assertFalse(po.potrebaPopisu)
+    }
+
+    @Test
+    fun stornoBezPolozekBezPopisuSeVydaSVychozimPopisem() = runTest {
+        val t = fake.trzbaStorno(emptyList(), -5_000, "2710000100")
+        val n = assertIs<VysledekUctenky.Ok<NahledVydani>>(sluzba.pripravit(t, TEXTY)).hodnota
+        assertEquals(NahledVydani(jeKopie = false, potrebaPopisu = false, navrhPopisu = "Vrácení k dokladu č. 2710000100"), n)
+        val s = text(vydej(t))
+        assertTrue(s.contains("Vrácení k dokladu č."), s)
+        val kopie = text(vydej(t))
+        assertTrue(kopie.contains("KOPIE") && kopie.contains("Vrácení k dokladu č."), kopie)
+        val bezVazby = fake.trzbaStorno(emptyList(), -5_000, null)
+        assertEquals("Vrácení", assertIs<VysledekUctenky.Ok<NahledVydani>>(sluzba.pripravit(bezVazby, TEXTY)).hodnota.navrhPopisu)
+        assertTrue(text(vydej(bezVazby)).contains("Vrácení"))
+    }
+
+    @Test
+    fun stornoNepouzijeVychoziPopisProdejce() = runTest {
+        fake.nastavVychoziPopis("Med a svíčky")
+        val t = fake.trzbaStorno(emptyList(), -5_000, null)
+        assertEquals("Vrácení", assertIs<VysledekUctenky.Ok<NahledVydani>>(sluzba.pripravit(t, TEXTY)).hodnota.navrhPopisu)
+        val p = fake.trzba(polozky = emptyList(), celkem = 5_000)
+        assertEquals("Med a svíčky", assertIs<VysledekUctenky.Ok<NahledVydani>>(sluzba.pripravit(p, TEXTY)).hodnota.navrhPopisu)
     }
 
     @Test

@@ -49,7 +49,7 @@ object Rozvrzeni {
 
                 is Radek.Hodnota -> dvojice(zalam(r.popis, styl(r.tucne)), r.hodnota, styl(r.tucne))
 
-                is Radek.Polozka -> dvojice(zalam(r.nazev, StylRadku.NORMAL), pravaCast(r), StylRadku.NORMAL)
+                is Radek.Polozka -> polozka(r)
 
                 is Radek.Kod -> {
                     text(zalam(r.popis, StylRadku.NORMAL), StylRadku.NORMAL, Zarovnani.STRED)
@@ -68,14 +68,39 @@ object Rozvrzeni {
 
         fun styl(tucne: Boolean) = if (tucne) StylRadku.TUCNY else StylRadku.NORMAL
 
-        fun pravaCast(p: Radek.Polozka) = if (p.detail == null) p.castka else "${p.detail}$GAP${p.castka}"
+        /**
+         * Pravá část = `detail   částka`. Nevejde-li se do šířky, jdou detail a částka na samostatné řádky zarovnané
+         * vpravo; co se nevejde ani samo, se zalomí natvrdo.
+         */
+        fun polozka(p: Radek.Polozka) {
+            val levy = zalam(p.nazev, StylRadku.NORMAL)
+            val pravy = if (p.detail == null) p.castka else "${p.detail}$GAP${p.castka}"
+            if (p.detail == null || sirka(pravy, StylRadku.NORMAL) <= sirka) {
+                dvojice(levy, pravy, StylRadku.NORMAL)
+            } else {
+                text(levy, StylRadku.NORMAL, Zarovnani.VLEVO)
+                vpravo(p.detail, StylRadku.NORMAL)
+                vpravo(p.castka, StylRadku.NORMAL)
+            }
+        }
 
         fun text(radkyTextu: List<String>, styl: StylRadku, z: Zarovnani) {
             radkyTextu.forEach { radky += RadekVystupu.Text(it, styl, z) }
         }
 
+        /** Řádky zarovnané vpravo; text delší než řádek se zalomí natvrdo. */
+        fun vpravo(s: String, styl: StylRadku) {
+            val kusy = if (sirka(s, styl) <= sirka) listOf(s) else lam(s, styl)
+            text(kusy, styl, Zarovnani.VPRAVO)
+        }
+
         /** Levý text (zalomený) a pravá hodnota: na posledním řádku, vejdou-li se, jinak na dalším vpravo. */
         fun dvojice(levy: List<String>, pravy: String, styl: StylRadku) {
+            if (sirka(pravy, styl) > sirka) {
+                text(levy, styl, Zarovnani.VLEVO)
+                vpravo(pravy, styl)
+                return
+            }
             val posledni = levy.lastOrNull().orEmpty()
             val vejdou = m.sirka(posledni, styl) + m.sirka(" ", styl) + m.sirka(pravy, styl) <= sirka
             if (levy.isEmpty() || !vejdou) {

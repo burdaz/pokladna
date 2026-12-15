@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.core.uctenka
 
+import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.model.StavEet
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.model.TypTrzby
@@ -27,7 +28,19 @@ interface PripravaUctenek {
         polozky: List<PolozkaUctenky> = listOf(MED),
         celkem: Long = 36_000,
         hotove: Long = celkem,
+        prostredi: EetEnvironment = EetEnvironment.PRODUKCE,
     ): TrzbaId
+
+    /**
+     * Změní konfiguraci pokladny (EIČ poplatníka, ID provozovny, ID pokladny) pro tržby vzniklé po změně; tržby už
+     * zapsané si údaje EET ponechávají.
+     */
+    suspend fun zmenKonfiguraciPokladny(eicPopl: String, idJednotky: Int, idPokl: String)
+
+    /**
+     * Naplní evidenci [trzba] na 9 999 záznamů vydání (další vydání → `LimitVydani`); `false` = nelze simulovat.
+     */
+    suspend fun pripravLimit(trzba: TrzbaId): Boolean
 
     /**
      * Storno (záporné částky, hotově): [polozky] se součtem [celkem] (< 0) nebo bez položek;
@@ -138,6 +151,70 @@ abstract class EvidenceUctenekKontrakt {
         val v = p.vydani(p.trzba(), popis = null)
         assertNull(v.popisSortimentu)
         assertEquals(listOf(MED), v.polozky)
+    }
+
+    @Test
+    fun popisPredanyUTrzbySPolozkamiSeIgnoruje() = runTest {
+        val p = priprava()
+        val v = p.vydani(p.trzba(), popis = "Cokoli")
+        assertNull(v.popisSortimentu)
+        assertEquals(listOf(MED), v.polozky)
+    }
+
+    @Test
+    fun stornoBezPolozekSPopisemNullVratiChybiPopisNaPortu() = runTest {
+        val p = priprava()
+        val t = p.trzbaStorno(emptyList(), -5_000, "2710000100")
+        assertEquals(VysledekUctenky.ChybiPopis, p.evidence.zaznamenejVydani(t, KanalUctenky.PDF, CAS, null))
+        // výchozí popis storna dosazuje služba (U9); port uloží, co dostane, a kopie ho převezme
+        val prvni = p.vydani(t, popis = "Vrácení k dokladu č. 2710000100")
+        assertEquals("Vrácení k dokladu č. 2710000100", prvni.popisSortimentu)
+        assertEquals("Vrácení k dokladu č. 2710000100", p.vydani(t, popis = null).popisSortimentu)
+    }
+
+    @Test
+    fun poradiPolozekZPortuSeZachovaAZakladniDoplnekJePosledni() = runTest {
+        val p = priprava()
+        val polozky = listOf(
+            polozka("Svíčka", 3000, 5_000, 15_000),
+            polozka("Med květový 500 g", 2000, 18_000, 36_000),
+            polozka("Ančovičky", 1000, 2_500, 2_500),
+            doplnek(ZAOKROUHLENI, -50),
+        )
+        val v = p.vydani(p.trzba(polozky, celkem = polozky.sumOf { it.cenaCelkem.hodnota }))
+        assertEquals(polozky, v.polozky)
+        assertEquals(ZAOKROUHLENI, v.polozky.last().nazev)
+    }
+
+    @Test
+    fun prostrediPlaygroundSeBereZTrzby() = runTest {
+        val p = priprava()
+        val test = p.trzba(prostredi = EetEnvironment.PLAYGROUND)
+        val ostra = p.trzba()
+        assertEquals(EetEnvironment.PLAYGROUND, p.vydani(test).doklad.prostredi)
+        assertEquals(EetEnvironment.PRODUKCE, p.vydani(ostra).doklad.prostredi)
+    }
+
+    @Test
+    fun limitVydaniPo9999Zaznamech() = runTest {
+        val p = priprava()
+        val t = p.trzba()
+        if (!p.pripravLimit(t)) return@runTest
+        assertEquals(VysledekUctenky.LimitVydani, p.evidence.zaznamenejVydani(t, KanalUctenky.DISPLEJ, CAS, null))
+        assertEquals(10_000, assertIs<VysledekUctenky.Ok<Vydani>>(p.evidence.nacti(t)).hodnota.poradi)
+    }
+
+    @Test
+    fun zmenaKonfiguracePokladnyNemeniUdajeEetNaUctence() = runTest {
+        val p = priprava()
+        val t = p.trzba()
+        val pred = p.vydani(t).doklad
+        p.zmenKonfiguraciPokladny("CZ87654321", 999, "JINA-POKL")
+        val po = p.vydani(t).doklad
+        assertEquals(pred.eicPopl, po.eicPopl)
+        assertEquals(pred.idJednotky, po.idJednotky)
+        assertEquals(pred.idPokl, po.idPokl)
+        assertTrue(po.eicPopl != "CZ87654321" && po.idJednotky != 999 && po.idPokl != "JINA-POKL")
     }
 
     @Test

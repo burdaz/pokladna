@@ -37,11 +37,6 @@ kotlin {
         }
         // commonTest i na JVM hostiteli: :shared:testAndroidHostTest
         withHostTest {}
-        // Instrumentované testy (PDF účtenky, docs/34): spouští se ručně `:shared:connectedAndroidDeviceTest`,
-        // v CI se jen kompilují. Vlastní zdroje `androidDeviceTest`, commonTest se na zařízení nespouští.
-        withDeviceTestBuilder {}.configure {
-            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        }
     }
 
     compilerOptions {
@@ -78,11 +73,6 @@ kotlin {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.koin.test)
-        }
-        getByName("androidDeviceTest").dependencies {
-            implementation(kotlin("test"))
-            implementation(libs.androidx.test.runner)
-            implementation(libs.kotlinx.coroutines.core)
         }
     }
 }

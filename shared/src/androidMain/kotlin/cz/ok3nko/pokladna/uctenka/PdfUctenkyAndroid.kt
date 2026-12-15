@@ -47,10 +47,11 @@ class PdfUctenkyAndroid(private val adresar: File, private val ted: () -> Long =
         u: Uctenka,
         poradCis: String,
         prostredi: EetEnvironment,
-        poradi: Int,
+        jeKopie: Boolean,
+        poradi: Int?,
         texty: TextyUctenky,
     ): VysledekPdf = withContext(Dispatchers.IO) {
-        val nazev = NazvyPdf.nazev(poradCis, prostredi, poradi)
+        val nazev = NazvyPdf.nazev(poradCis, prostredi, jeKopie, poradi)
         if (nazev == null) {
             VysledekPdf.Chyba("NeplatnyNazev")
         } else {
@@ -92,30 +93,43 @@ class PdfUctenkyAndroid(private val adresar: File, private val ted: () -> Long =
                 color = Color.BLACK
                 strokeWidth = RozmeryPdf.SIRKA_CARY
             }
-            for (p in strana.prvky) {
-                when (p) {
-                    is PrvekPdf.Text -> {
-                        val paint = pismoPro(paints, p.styl)
-                        stranka.canvas.drawText(p.text, p.x, p.y - paint.fontMetrics.ascent, paint)
-                    }
+            try {
+                for (p in strana.prvky) {
+                    when (p) {
+                        is PrvekPdf.Text -> {
+                            val paint = pismoPro(paints, p.styl)
+                            stranka.canvas.drawText(p.text, p.x, p.y - paint.fontMetrics.ascent, paint)
+                        }
 
-                    is PrvekPdf.Cara -> {
-                        val posun = if (p.dvojita) 1f else 0f
-                        val od = RozmeryPdf.OKRAJ.toFloat()
-                        val do1 = (RozmeryPdf.SIRKA - RozmeryPdf.OKRAJ).toFloat()
-                        stranka.canvas.drawLine(od, p.y - posun, do1, p.y - posun, cara)
-                        if (p.dvojita) stranka.canvas.drawLine(od, p.y + posun, do1, p.y + posun, cara)
+                        is PrvekPdf.Cara -> {
+                            val posun = if (p.dvojita) 1f else 0f
+                            val od = RozmeryPdf.OKRAJ.toFloat()
+                            val do1 = (RozmeryPdf.SIRKA - RozmeryPdf.OKRAJ).toFloat()
+                            stranka.canvas.drawLine(od, p.y - posun, do1, p.y - posun, cara)
+                            if (p.dvojita) stranka.canvas.drawLine(od, p.y + posun, do1, p.y + posun, cara)
+                        }
                     }
                 }
+            } finally {
+                dokument.finishPage(stranka)
             }
-            dokument.finishPage(stranka)
             FileOutputStream(tmp).use { dokument.writeTo(it) }
             Files.move(tmp.toPath(), cil.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         } finally {
-            dokument.close()
+            zavri(dokument)
             tmp.delete()
         }
         return cil
+    }
+
+    /** Zavření dokumentu ve `finally` nesmí překrýt původní výjimku. */
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    private fun zavri(dokument: PdfDocument) {
+        try {
+            dokument.close()
+        } catch (e: RuntimeException) {
+            // best-effort: dokument je zahozený, původní výjimka (nebo úspěch) má přednost
+        }
     }
 
     /** Smaže účtenky a rozepsané soubory starší 24 h (vzor exportu logu). Best-effort. */

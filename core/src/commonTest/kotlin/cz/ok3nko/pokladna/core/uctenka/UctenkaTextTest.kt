@@ -493,13 +493,43 @@ class UctenkaTextTest {
         assertEquals(true, t.contains("CELKEM          99 999 999,99 Kč\n"))
     }
 
+    private val obri = vydani(
+        doklad(celkem = 5_000_000_000),
+        listOf(polozka("Zboží", 500, 9_999_999_999, 5_000_000_000)),
+    )
+
+    private val desetinne = vydani(
+        doklad(celkem = 152_413_806),
+        listOf(polozka("Zboží", 123_456, 1_234_567, 152_413_806)),
+    )
+
+    private val stornoObri = vydani(
+        doklad(typ = TypTrzby.STORNO, celkem = -152_413_806, puvodni = "2710000100"),
+        listOf(polozka("Vrácená zásilka velmi drahého zboží", -123_456, 1_234_567, -152_413_806)),
+    )
+
     @Test
     fun zadnyRadekNepresahneSirku() {
-        for (v in listOf(vydani(), dlouhe, kombinace)) {
+        for (v in listOf(vydani(), dlouhe, kombinace, obri, desetinne, stornoObri)) {
             for (w in listOf(32, 48)) {
                 text(v, w).lines().forEach { assertEquals(true, it.codePointLength() <= w, "$w: '$it'") }
             }
         }
+    }
+
+    @Test
+    fun dlouhaPravaCastSeRozdeliNaRadkyVpravo() {
+        val s = text(obri, 32).lines()
+        val i = s.indexOf("Zboží")
+        assertEquals("0,5 × 99 999 999,99".padStart(32), s[i + 1])
+        assertEquals("50 000 000,00".padStart(32), s[i + 2])
+    }
+
+    @Test
+    fun castkaDelsiNezRadekSeZalomiNatvrdo() {
+        val v = vydani(doklad(celkem = 5_000_000_000), listOf(polozka("Z", 1000, 5_000_000_000, 5_000_000_000)))
+        val radky = TextovaUctenka.vykresli(SestaveniUctenky.sestav(v, TEXTY), 8).lines()
+        radky.forEach { assertEquals(true, it.codePointLength() <= 8, "'$it'") }
     }
 
     private fun String.codePointLength() = kodoveBody(this).size

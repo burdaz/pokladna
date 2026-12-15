@@ -82,8 +82,11 @@ class PdfUctenkyIosTest {
         fm.removeItemAtPath(adresar, error = null)
     }
 
-    private suspend fun vytvor(poradi: Int = 1, prostredi: EetEnvironment = EetEnvironment.PRODUKCE) =
-        pdf.vytvor(uctenka(), "2710000123", prostredi, poradi, texty)
+    private suspend fun vytvor(
+        poradi: Int? = 1,
+        prostredi: EetEnvironment = EetEnvironment.PRODUKCE,
+        jeKopie: Boolean = (poradi ?: 1) > 1,
+    ) = pdf.vytvor(uctenka(), "2710000123", prostredi, jeKopie, poradi, texty)
 
     @Test
     fun vznikneJednostrankovePdfSirky227() = runTest {
@@ -127,11 +130,15 @@ class PdfUctenkyIosTest {
     fun playgroundAKopieMajiPlatnyNazev() = runTest {
         val test = assertIs<VysledekPdf.Ok>(vytvor(poradi = 2, prostredi = EetEnvironment.PLAYGROUND))
         assertEquals("uctenka-test-2710000123-kopie-2.pdf", test.cesta.substringAfterLast('/'))
+        val nouzove = assertIs<VysledekPdf.Ok>(vytvor(poradi = null, jeKopie = true))
+        assertEquals("uctenka-2710000123-kopie.pdf", nouzove.cesta.substringAfterLast('/'))
+        val displejPred = assertIs<VysledekPdf.Ok>(vytvor(poradi = 2, jeKopie = false))
+        assertEquals("uctenka-2710000123.pdf", displejPred.cesta.substringAfterLast('/'))
     }
 
     @Test
     fun neplatneCisloAPoradiNevytvoriSoubor() = runTest {
-        val vadne = pdf.vytvor(uctenka(), "../x", EetEnvironment.PRODUKCE, 1, texty)
+        val vadne = pdf.vytvor(uctenka(), "../x", EetEnvironment.PRODUKCE, false, 1, texty)
         assertEquals(VysledekPdf.Chyba("NeplatnyNazev"), vadne)
         assertEquals(VysledekPdf.Chyba("NeplatnyNazev"), vytvor(poradi = 0))
         assertFalse(fm.fileExistsAtPath(adresar))
@@ -140,7 +147,7 @@ class PdfUctenkyIosTest {
     @Test
     fun prilisDlouhaUctenkaSeNezapise() = runTest {
         val obri = Uctenka(List(3_000) { Radek.Text("Řádek $it") })
-        assertEquals(VysledekPdf.PrilisDlouha, pdf.vytvor(obri, "2710000123", EetEnvironment.PRODUKCE, 1, texty))
+        assertEquals(VysledekPdf.PrilisDlouha, pdf.vytvor(obri, "2710000123", EetEnvironment.PRODUKCE, false, 1, texty))
         assertFalse(fm.fileExistsAtPath(adresar + "/uctenka-2710000123.pdf"))
     }
 

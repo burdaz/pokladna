@@ -74,10 +74,11 @@ class PdfUctenkyIos(
         u: Uctenka,
         poradCis: String,
         prostredi: EetEnvironment,
-        poradi: Int,
+        jeKopie: Boolean,
+        poradi: Int?,
         texty: TextyUctenky,
     ): VysledekPdf = withContext(Dispatchers.Default) {
-        val nazev = NazvyPdf.nazev(poradCis, prostredi, poradi)
+        val nazev = NazvyPdf.nazev(poradCis, prostredi, jeKopie, poradi)
         if (nazev == null) {
             VysledekPdf.Chyba("NeplatnyNazev")
         } else {
@@ -104,25 +105,35 @@ class PdfUctenkyIos(
                 uklid()
                 val cesta = "$adresar/$nazev"
                 val volby = NSDataWritingFileProtectionComplete or NSDataWritingAtomic
-                if (vykresli(strana, titulek).writeToFile(cesta, volby, null)) {
-                    VysledekPdf.Ok(cesta)
-                } else {
-                    VysledekPdf.Chyba("Zapis")
+                val data = vykresli(strana, titulek)
+                when {
+                    data == null -> VysledekPdf.Chyba("Vykresleni")
+                    data.writeToFile(cesta, volby, null) -> VysledekPdf.Ok(cesta)
+                    else -> VysledekPdf.Chyba("Zapis")
                 }
             }
         }
     }
 
-    private fun vykresli(strana: StranaPdf, titulek: String): NSData {
+    /**
+     * Uvnitř bloku `PDFDataWithActions` se nesmí vyhodit Kotlin výjimka (přes hranici Objective-C by shodila
+     * proces): chybějící kontext se řeší návratem a `null` výsledkem, vše ostatní se připraví předem.
+     */
+    private fun vykresli(strana: StranaPdf, titulek: String): NSData? {
         val format = UIGraphicsPDFRendererFormat()
         val klic = CFBridgingRelease(CFRetain(kCGPDFContextTitle))
         format.documentInfo = mapOf<Any?, Any?>(klic to titulek)
         val hranice = CGRectMake(0.0, 0.0, RozmeryPdf.SIRKA.toDouble(), strana.vyska.toDouble())
-        return UIGraphicsPDFRenderer(bounds = hranice, format = format).PDFDataWithActions { kontext ->
-            checkNotNull(kontext).beginPage()
-            UIColor.blackColor.setStroke()
-            for (p in strana.prvky) kresli(kontext, p)
+        var vykresleno = false
+        val data = UIGraphicsPDFRenderer(bounds = hranice, format = format).PDFDataWithActions { kontext ->
+            if (kontext != null) {
+                kontext.beginPage()
+                UIColor.blackColor.setStroke()
+                for (p in strana.prvky) kresli(kontext, p)
+                vykresleno = true
+            }
         }
+        return data.takeIf { vykresleno }
     }
 
     private fun kresli(kontext: UIGraphicsPDFRendererContext, p: PrvekPdf) {

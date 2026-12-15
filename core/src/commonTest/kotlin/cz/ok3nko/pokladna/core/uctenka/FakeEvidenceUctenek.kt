@@ -22,7 +22,14 @@ internal class FakeEvidenceUctenek :
         var vsPlatby: String? = null,
         val typ: TypTrzby = TypTrzby.PRODEJ,
         val puvodniPoradCis: String? = null,
+        val prostredi: EetEnvironment = EetEnvironment.PRODUKCE,
+        /** Údaje EET se při vzniku tržby uloží k ní: pozdější změna konfigurace je nemění. */
+        val eicPopl: String,
+        val idJednotky: Int,
+        val idPokl: String,
     )
+
+    private class Konfigurace(var eicPopl: String, var idJednotky: Int, var idPokl: String)
 
     private val trzby = LinkedHashMap<Long, Trzba>()
     private val zaznamy = HashMap<Long, MutableList<Zaznam>>() // klíč = kořen řetězce
@@ -30,6 +37,7 @@ internal class FakeEvidenceUctenek :
     private var dalsiId = 1L
     private var prodejce: ProdejceUctenky? = ProdejceUctenky(JMENO_PRODEJCE, "12345678", "Medová 1", null, null)
     private var eic = false
+    private val konfigurace = Konfigurace("CZ12345678", 181, "MOBIL-K7M3")
 
     /** Selhání zápisu / čtení (nouzové vydání v [UctenkyServiceTest]). */
     var zapis: VysledekUctenky<Nothing>? = null
@@ -60,7 +68,11 @@ internal class FakeEvidenceUctenek :
         val koren = koren(t)
         if (prodejce == null) return VysledekUctenky.ProdejceNenastaven
         val seznam = zaznamy.getOrPut(koren.id.hodnota) { mutableListOf() }
-        val pouzityPopis = if (seznam.isEmpty()) popis else seznam.first().popis
+        val pouzityPopis = when {
+            koren.polozky.isNotEmpty() -> null // popis u tržby s položkami se ignoruje
+            seznam.isEmpty() -> popis
+            else -> seznam.first().popis
+        }
         if (seznam.size >= MAX_PORADI) return VysledekUctenky.LimitVydani
         if (koren.polozky.isEmpty() && pouzityPopis == null) return VysledekUctenky.ChybiPopis
         if (soubeh.remove(koren.id.hodnota)) return VysledekUctenky.Soubeh
@@ -86,15 +98,15 @@ internal class FakeEvidenceUctenek :
         val doklad = DokladUctenky(
             trzbaId = koren.id,
             typ = koren.typ,
-            prostredi = EetEnvironment.PRODUKCE,
+            prostredi = koren.prostredi,
             poradCis = "27100000" + koren.id.hodnota.toString().padStart(2, '0'),
             datTrzby = 1_799_332_320,
             celkem = Halere(koren.celkem),
             hotove = Halere(koren.hotove),
             qr = Halere(koren.celkem - koren.hotove),
-            eicPopl = "CZ12345678",
-            idJednotky = 181,
-            idPokl = "MOBIL-K7M3",
+            eicPopl = koren.eicPopl,
+            idJednotky = koren.idJednotky,
+            idPokl = koren.idPokl,
             stavEet = if (posledni.pok != null) StavEet.POTVRZENA else StavEet.CEKA,
             pok = posledni.pok,
             puvodniPoradCis = koren.puvodniPoradCis,
@@ -113,11 +125,31 @@ internal class FakeEvidenceUctenek :
 
     // ---- příprava kontraktu
 
-    override suspend fun trzba(polozky: List<PolozkaUctenky>, celkem: Long, hotove: Long): TrzbaId {
+    override suspend fun trzba(
+        polozky: List<PolozkaUctenky>,
+        celkem: Long,
+        hotove: Long,
+        prostredi: EetEnvironment,
+    ): TrzbaId {
         check(polozky.isEmpty() || polozky.sumOf { it.cenaCelkem.hodnota } == celkem) { "součet položek ≠ celkem" }
         val id = TrzbaId(dalsiId++)
-        trzby[id.hodnota] = Trzba(id, polozky, celkem, hotove, nahrazuje = null)
+        trzby[id.hodnota] = Trzba(
+            id, polozky, celkem, hotove, nahrazuje = null, prostredi = prostredi,
+            eicPopl = konfigurace.eicPopl, idJednotky = konfigurace.idJednotky, idPokl = konfigurace.idPokl,
+        )
         return id
+    }
+
+    override suspend fun zmenKonfiguraciPokladny(eicPopl: String, idJednotky: Int, idPokl: String) {
+        konfigurace.eicPopl = eicPopl
+        konfigurace.idJednotky = idJednotky
+        konfigurace.idPokl = idPokl
+    }
+
+    override suspend fun pripravLimit(trzba: TrzbaId): Boolean {
+        val koren = koren(trzby.getValue(trzba.hodnota))
+        zaznamy[koren.id.hodnota] = MutableList(MAX_PORADI) { Zaznam(KanalUctenky.DISPLEJ, null) }
+        return true
     }
 
     override suspend fun trzbaStorno(polozky: List<PolozkaUctenky>, celkem: Long, puvodniPoradCis: String?): TrzbaId {
@@ -131,12 +163,20 @@ internal class FakeEvidenceUctenek :
             nahrazuje = null,
             typ = TypTrzby.STORNO,
             puvodniPoradCis = puvodniPoradCis,
+            eicPopl = konfigurace.eicPopl,
+            idJednotky = konfigurace.idJednotky,
+            idPokl = konfigurace.idPokl,
         )
         return id
     }
 
     override suspend fun bezProdejce() {
         prodejce = null
+    }
+
+    /** Jen fake: výchozí popis sortimentu prodejce (`ProdejceUctenky.vychoziPopis`). */
+    fun nastavVychoziPopis(popis: String?) {
+        prodejce = prodejce?.copy(vychoziPopis = popis)
     }
 
     override suspend fun zmenProdejce(jmeno: String) {
@@ -170,7 +210,10 @@ internal class FakeEvidenceUctenek :
     override suspend fun naprava(puvodni: TrzbaId): TrzbaId {
         val p = trzby.getValue(puvodni.hodnota)
         val id = TrzbaId(dalsiId++)
-        trzby[id.hodnota] = Trzba(id, p.polozky, p.celkem, p.hotove, nahrazuje = puvodni)
+        trzby[id.hodnota] = Trzba(
+            id, p.polozky, p.celkem, p.hotove, nahrazuje = puvodni, prostredi = p.prostredi,
+            eicPopl = p.eicPopl, idJednotky = p.idJednotky, idPokl = p.idPokl,
+        )
         return id
     }
 

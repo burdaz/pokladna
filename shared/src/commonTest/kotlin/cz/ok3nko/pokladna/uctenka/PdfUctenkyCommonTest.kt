@@ -22,29 +22,46 @@ class PdfUctenkyCommonTest {
 
     @Test
     fun nazevSouboru() {
-        assertEquals("uctenka-2710000123.pdf", NazvyPdf.nazev("2710000123", EetEnvironment.PRODUKCE, 1))
-        assertEquals("uctenka-test-2700000001.pdf", NazvyPdf.nazev("2700000001", EetEnvironment.PLAYGROUND, 1))
-        assertEquals("uctenka-2710000123-kopie-2.pdf", NazvyPdf.nazev("2710000123", EetEnvironment.PRODUKCE, 2))
+        assertEquals("uctenka-2710000123.pdf", NazvyPdf.nazev("2710000123", EetEnvironment.PRODUKCE, false, 1))
+        assertEquals("uctenka-test-2700000001.pdf", NazvyPdf.nazev("2700000001", EetEnvironment.PLAYGROUND, false, 1))
+        assertEquals("uctenka-2710000123-kopie-2.pdf", NazvyPdf.nazev("2710000123", EetEnvironment.PRODUKCE, true, 2))
         assertEquals(
             "uctenka-test-2710000123-kopie-9999.pdf",
-            NazvyPdf.nazev("2710000123", EetEnvironment.PLAYGROUND, 9_999),
+            NazvyPdf.nazev("2710000123", EetEnvironment.PLAYGROUND, true, 9_999),
         )
     }
 
     @Test
+    fun priponaSeRidiJeKopieNePoradim() {
+        // dřívější vydání na displeji kopii nezakládá: originál s pořadím 2 je stále „originál“
+        assertEquals("uctenka-2710000123.pdf", NazvyPdf.nazev("2710000123", EetEnvironment.PRODUKCE, false, 2))
+        // nouzové vydání: kopie bez pořadí
+        assertEquals("uctenka-2710000123-kopie.pdf", NazvyPdf.nazev("2710000123", EetEnvironment.PRODUKCE, true, null))
+        assertEquals(
+            "uctenka-test-2710000123-kopie.pdf",
+            NazvyPdf.nazev("2710000123", EetEnvironment.PLAYGROUND, true, null),
+        )
+        assertEquals("uctenka-2710000123.pdf", NazvyPdf.nazev("2710000123", EetEnvironment.PRODUKCE, false, null))
+    }
+
+    @Test
     fun neplatnyVstupNazevNevytvori() {
-        assertNull(NazvyPdf.nazev("271000012", EetEnvironment.PRODUKCE, 1))
-        assertNull(NazvyPdf.nazev("27100001234", EetEnvironment.PRODUKCE, 1))
-        assertNull(NazvyPdf.nazev("../../etc/passwd", EetEnvironment.PRODUKCE, 1))
-        assertNull(NazvyPdf.nazev("27100001a3", EetEnvironment.PRODUKCE, 1))
-        assertNull(NazvyPdf.nazev("2710000123", EetEnvironment.PRODUKCE, 0))
-        assertNull(NazvyPdf.nazev("2710000123", EetEnvironment.PRODUKCE, 10_000))
-        assertNull(NazvyPdf.nazev("2710000123", EetEnvironment.PRODUKCE, -1))
+        assertNull(NazvyPdf.nazev("271000012", EetEnvironment.PRODUKCE, false, 1))
+        assertNull(NazvyPdf.nazev("27100001234", EetEnvironment.PRODUKCE, false, 1))
+        assertNull(NazvyPdf.nazev("../../etc/passwd", EetEnvironment.PRODUKCE, false, 1))
+        assertNull(NazvyPdf.nazev("27100001a3", EetEnvironment.PRODUKCE, false, 1))
+        assertNull(NazvyPdf.nazev("2710000123", EetEnvironment.PRODUKCE, true, 0))
+        assertNull(NazvyPdf.nazev("2710000123", EetEnvironment.PRODUKCE, true, 10_000))
+        assertNull(NazvyPdf.nazev("2710000123", EetEnvironment.PRODUKCE, true, -1))
     }
 
     @Test
     fun regexRozpoznaJenNaseSoubory() {
         assertTrue(NazvyPdf.jeNazevUctenky("uctenka-test-2710000123-kopie-12.pdf"))
+        assertTrue(NazvyPdf.jeNazevUctenky("uctenka-2710000123-kopie.pdf"))
+        assertTrue(NazvyPdf.jeRozepsany("uctenka-2710000123-kopie.pdf.tmp"))
+        assertFalse(NazvyPdf.jeNazevUctenky("uctenka-2710000123-kopie-.pdf"))
+        assertFalse(NazvyPdf.jeNazevUctenky("uctenka-2710000123-kopie-1.pdf.pdf"))
         assertFalse(NazvyPdf.jeNazevUctenky("uctenka-2710000123.pdf.tmp"))
         assertFalse(NazvyPdf.jeNazevUctenky("pokladna-log-2710000123.pdf"))
         assertFalse(NazvyPdf.jeNazevUctenky("../uctenka-2710000123.pdf"))
@@ -82,6 +99,24 @@ class PdfUctenkyCommonTest {
     fun obrovskaUctenkaPrekrociLimit() {
         val s = strana(Uctenka(List(2_000) { Radek.Text("Řádek $it") }))
         assertTrue(s.vyska > RozmeryPdf.MAX_VYSKA, "výška ${s.vyska}")
+    }
+
+    @Test
+    fun dlouhaPravaCastNeprecniOkraje() {
+        val s = strana(
+            Uctenka(
+                listOf(
+                    Radek.Polozka("Zboží", "0,5 × 99 999 999,99 Kč za kus", "50 000 000 000,00"),
+                    Radek.Hodnota("CELKEM", "5".repeat(80)),
+                ),
+            ),
+        )
+        val texty = s.prvky.filterIsInstance<PrvekPdf.Text>()
+        assertTrue(texty.size >= 4)
+        for (p in texty) {
+            assertTrue(p.x >= RozmeryPdf.OKRAJ, "x=${p.x}")
+            assertTrue(p.x + meridlo(p.text, p.styl) <= RozmeryPdf.SIRKA - RozmeryPdf.OKRAJ + 0.01f, p.text)
+        }
     }
 
     @Test

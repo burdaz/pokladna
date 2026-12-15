@@ -54,7 +54,8 @@ internal class UctenkyServiceImpl(
                 val v = n.hodnota
                 val bezPolozek = v.polozky.isEmpty() && v.popisSortimentu == null
                 val storno = v.doklad.typ == TypTrzby.STORNO
-                val navrh = v.prodejce.vychoziPopis ?: if (storno) vychoziPopisStorna(v, texty) else null
+                // U9: u storna je návrh výchozí popis storna, `vychoziPopis` prodejce se nepoužije
+                val navrh = if (storno) vychoziPopisStorna(v, texty) else v.prodejce.vychoziPopis
                 VysledekUctenky.Ok(NahledVydani(v.jeKopie, bezPolozek && !storno, navrh))
             }
 
@@ -69,7 +70,7 @@ internal class UctenkyServiceImpl(
         texty: TextyUctenky,
     ): VysledekUctenky<VydanaUctenka> {
         val popis = if (popisSortimentu == null) {
-            null
+            popisStornaBezPolozek(trzba, texty)
         } else {
             ValidaceProdeje.ocistiPopis(popisSortimentu) ?: return VysledekUctenky.NeplatnyPopis
         }
@@ -109,6 +110,26 @@ internal class UctenkyServiceImpl(
             }
 
             else -> puvodni.bezHodnoty()
+        }
+    }
+
+    /**
+     * Storno bez položek a bez popisu (první vydání) dostane výchozí popis storna (U9); uloží se jako popis originálu.
+     * Selhání čtení se ignoruje: o chybě rozhodne zápis.
+     */
+    private suspend fun popisStornaBezPolozek(trzba: TrzbaId, texty: TextyUctenky): String? {
+        val v = try {
+            (evidence.nacti(trzba) as? VysledekUctenky.Ok)?.hodnota
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            logger?.w { "Předběžné čtení účtenky selhalo (trzba=${trzba.hodnota}, ${e::class.simpleName})" }
+            null
+        }
+        return if (v != null && v.doklad.typ == TypTrzby.STORNO && v.polozky.isEmpty() && v.popisSortimentu == null) {
+            vychoziPopisStorna(v, texty)
+        } else {
+            null
         }
     }
 
