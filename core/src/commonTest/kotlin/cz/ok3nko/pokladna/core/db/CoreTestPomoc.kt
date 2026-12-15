@@ -9,8 +9,11 @@ import cz.ok3nko.pokladna.core.PokladnaCore
 import cz.ok3nko.pokladna.core.UlozisteDb
 import cz.ok3nko.pokladna.core.UlozisteDbImpl
 import cz.ok3nko.pokladna.core.Zalozeni
+import cz.ok3nko.pokladna.core.fronta.FakeEet
+import cz.ok3nko.pokladna.core.fronta.NastaveniFronty
 import cz.ok3nko.pokladna.core.platform.FakeHodiny
 import cz.ok3nko.pokladna.core.platform.FakeTrezor
+import cz.ok3nko.pokladna.core.platform.ParametryEet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestResult
@@ -42,6 +45,9 @@ internal class Otevirac(
     /** Obal továrny driveru (simulace Android `onCorruption`, docs/22 kap. 6.4). */
     var tovarna: (DriverFactory) -> DriverFactory = { it },
     var logger: Logger? = null,
+    /** Fronta EET (docs/28): výchozí fake a pasivní fronta pro testy, které ji netestují. */
+    var eet: ParametryEet = FakeEet().parametry,
+    var fronta: NastaveniFronty = NastaveniFronty(pasivni = true),
     /** Obal čtení jen pro čtení (porucha kontroly po příznaku). */
     var cteni: ((NazevSouboru) -> CteciSpojeni) -> (NazevSouboru) -> CteciSpojeni = { it },
 ) {
@@ -71,8 +77,8 @@ internal class Otevirac(
         haky: HakyOtevreni = HakyOtevreni(),
         chranena: Boolean? = true,
     ): OtevreniVysledek = PokladnaCore.otevri(
-        OtevreniParametry(prostredi, rezim, uloziste(), trezor, hodiny, zalozeni, kontrola, { chranena }, logger),
-        haky,
+        OtevreniParametry(prostredi, rezim, uloziste(), trezor, hodiny, zalozeni, eet, kontrola, { chranena }, logger),
+        haky.also { it.fronta = fronta },
     )
 
     suspend fun ok(

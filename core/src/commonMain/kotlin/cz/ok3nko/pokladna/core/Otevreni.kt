@@ -114,7 +114,14 @@ sealed interface UpozorneniPriOtevreni {
     data class PropadlaQrPoRestartu(val poradCis: String, val pridelen: Long, val castkaQr: Long, val celkem: Long) :
         UpozorneniPriOtevreni
 
+    /**
+     * TRVALÉ (docs/28 kap. 13.4 [D]): první přijetí FS po potvrzení času obsluhou ukázalo odchylku hodin > 600 s
+     * (`ODCHYLKA_CASU(zdroj=POTVRZENI)`); zmizí po přijetí se shodným časem. Odvozuje se z DB.
+     */
+    data object OdchylkaPoPotvrzeniCasu : UpozorneniPriOtevreni
+
     val trvale: Boolean
         get() = this is NedokoncenaQr || this is OdlozeneDb || (this is PoskozeniNepotvrzeno && opakovane) ||
-            this is TrezorNedostupny || this is ZnackaNezapsana || this is PropadlaQrPoRestartu
+            this is TrezorNedostupny || this is ZnackaNezapsana || this is PropadlaQrPoRestartu ||
+            this is OdchylkaPoPotvrzeniCasu
 }

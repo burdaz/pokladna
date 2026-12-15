@@ -320,7 +320,7 @@ interface ZarizeniTrezor {
     fun stavyRady(prostredi: EetEnvironment): Trezor<List<StavRady>>    // všechny uložené (rok, Z, posledni), nejvýš 27; jen PRODUKCE
     fun ulozStavRady(prostredi: EetEnvironment, stav: StavRady): Boolean   // volá jen `StavRadyTrezor` (PR 5a), jen PRODUKCE; core v kroku 7 ne
     fun casFs(prostredi: EetEnvironment): Trezor<Long>               // [P1 A] poslední ověřený čas FS (`dat_prij`), jen PRODUKCE; abstraktní, bez výchozí implementace
-    fun ulozCasFs(prostredi: EetEnvironment, datPrij: Long): Boolean  // zapisuje PR 6 jen při |dat_prij − teď| ≤ 600 s, jen přes `StavRadyTrezor` (Z14c)
+    fun ulozCasFs(prostredi: EetEnvironment, datPrij: Long): Boolean  // zapisuje PR 6 jen v PRODUKCI při |dat_prij − teď| ≤ 300 s, ověřeném podpisu odpovědi a prvním zaslání (`28` kap. 13), jen přes `StavRadyTrezor` / `ZapisCasuFs` (Z14c)
     fun existujeAlias(alias: String, instalace: String): Trezor<Boolean>  // bez načtení klíče; Android `instalace` nepoužije
 }
 data class StavRady(val rok: Int, val z: Int, val posledni: Long)   // rok 2026..2099, Z 1..9, posledni 1..9 999 999
@@ -1274,10 +1274,16 @@ Předpokládá E1–E6. E1–E4 (typy výsledku a parser) jsou hotové v PR 3a, 
 
 **Doplnění v3.10 (`28` kap. 4):**
 
-- **`LOKALNI_CHYBA` / `PRED_ODESLANIM` [F1]:** pokus zrušený před voláním `odesli`; tržba `CEKA`, bez blokace, není relevantní pokus; další pokus má `prvni_zaslani = true` (R24). Pád mezi T4 a `odesli` se dál počítá jako odeslání (O9 uzavřeno).
+- **`LOKALNI_CHYBA` / `PRED_ODESLANIM` [F1]:** pokus zrušený před voláním `odesli`, nebo pokus, který po T4 čekal na zámek podpisu, zatímco předchozí podpis přesáhl limit (Q-b, rozhodnutí autora 15. 12. 2026); tržba `CEKA`, bez blokace, není relevantní pokus; další pokus má `prvni_zaslani = true` (R24). Pád mezi T4 a `odesli` se dál počítá jako odeslání (O9 uzavřeno).
 - **`NEPLATNA_ODPOVED` / `PODPIS_NEOVEREN`:** `Prijato` bez ověřeného podpisu FS v PRODUKCI (`26` D11; do fáze 5 nenastane); tržba `CEKA`, backoff tržby.
 - **Pořadí kontrol [F11, mění `18` kap. 4]:** je-li uvedené UUID jiné, je to `UUID_NESOUHLASI` bez blokace (přednost před prostředím); kritická blokace (nesoulad prostředí, `ODPOVED_PROSTREDI`) jen při shodném nebo chybějícím UUID (`Prijato` i Chyba). Pořadí tedy UUID (je-li uvedené a jiné) → prostředí → kód; věta o pořadí „prostředí → UUID → kód“ výše je tím překonána.
 - **Čas pro klasifikaci:** `datPrijOvereny` jen s ověřeným podpisem, tolerance 300 s (`25` kap. 4.1).
+- **Chyba programu z `odesli` u čerstvé zprávy [Q-a, rozhodnutí autora 15. 12. 2026]:** po F10 vyhazuje `odesli`
+  IAE/ISE jen z kontrol před I/O, toto volání tedy nic neodeslalo. Zapíše se `LOKALNI_CHYBA` / `SESTAVENI` (relevantní
+  pokus, blokace `SYSTEMOVA` s verzí); další pokus má `prvni_zaslani = true` (R24). Výjimka: **jednorázovost** (IAE při
+  platných ostatních kontrolách – zpráva už mohla odejít dřívějším voláním) → `PRERUSENO` + `BLOKACE(SYSTEMOVA;
+  zdroj=ODESLI)`, další pokus `prvni_zaslani = false`. Rozlišení stojí na pořadí kontrol v `KtorEetOdesilac.odesli`.
+  Zastaralá zpráva: rychlá výjimka (< 1 s) → `ZASTARALA`, po I/O → `PRERUSENO` bez `SYSTEMOVA` (`28` kap. 4.3).
 
 Varování nebrání přijetí.
 
@@ -1288,8 +1294,8 @@ Blokace se odvozují z DB, takže přežijí restart. **Relevantní pokus (N6)**
 | Blokace | Platí, když | Uvolní |
 |---|---|---|
 | `CERT_NEPOUZITELNY` | žádný aktivní certifikát, nebo `platny_do ≤ ted + 10 min` | import a aktivace certifikátu |
-| `CERTIFIKAT_ODMITNUT` | poslední relevantní = `ODMITNUTO` kód 4 s `certifikat_id` = aktivní | změna aktivního certifikátu nebo zásah |
-| `PODPIS` | poslední relevantní = `LOKALNI_CHYBA` (`KLIC_CHYBI`, `PODPIS`) s `certifikat_id` = aktivní; nebo 2 po sobě `KLIC_DOCASNE_NEDOSTUPNY` v popředí s odemčeným telefonem (D-f) | změna certifikátu, zásah, nebo **automaticky jeden pokus 15 min po posledním** (N14) |
+| `CERTIFIKAT_ODMITNUT` | poslední relevantní = `ODMITNUTO` kód 4 s `certifikat_id` = aktivní a `id > rezAktivace` (řez certifikátu, `31` kap. 5.7) | nová aktivace certifikátu (`NOVY` i `ZNOVU`, tedy i A→B→A – `rezAktivace`), změna aktivního certifikátu nebo zásah; první nový kód 4 blokaci obnoví (nejvýš jeden pokus) |
+| `PODPIS` | z pokusů s `id > rezKlice` (`31` kap. 5.7): poslední relevantní = `LOKALNI_CHYBA` (`KLIC_CHYBI`, `PODPIS`) s `certifikat_id` = aktivní; nebo 2 po sobě `KLIC_DOCASNE_NEDOSTUPNY` v popředí s odemčeným telefonem (D-f); nebo 6× po sobě `ZASTARALA` | nová aktivace, obnova klíče nebo opakovaný import se zdařeným zkušebním podpisem (`rezKlice`), změna certifikátu, zásah, nebo **automaticky jeden pokus 15 min po posledním** (N14) |
 | `EIC` | poslední relevantní = `ODMITNUTO` kód 6 a `eic_popl` tržby = `pokladna.eic_popl` | změna EIČ nebo zásah |
 | `SYSTEMOVA` | poslední 2 relevantní `ODMITNUTO` se stejným kódem (2/3/7/`FAULT_CLIENT`), nebo poslední relevantní pokus je `LOKALNI_CHYBA` s `VELIKOST` či `SESTAVENI` (pozdější `PRIJATO` ji ruší); verze aplikace v `udalost(BLOKACE)` = aktuální | aktualizace aplikace nebo zásah |
 | `ODPOVED_PROSTREDI` | poslední relevantní = kritická `NEPLATNA_ODPOVED` | zásah nebo aktualizace |
@@ -1299,7 +1305,17 @@ Blokace se odvozují z DB, takže přežijí restart. **Relevantní pokus (N6)**
 
 - **neprovede se** jen u `CERT_NEPOUZITELNY`, `PODPIS` a `PROSTREDI_NEPOVOLENO` (nejde podepsat ani odeslat): zapíše se `udalost(PRVNI_POKUS_BLOKOVAN)` a UI výrazně varuje, že tržba není evidovaná včas (§ 16, § 19);
 - **provede se** u `CERTIFIKAT_ODMITNUT`, `EIC`, `SYSTEMOVA` a `ODPOVED_PROSTREDI` (jeden požadavek s `pri_blokaci = 1`; nová tržba může projít). Výsledek se zapíše a vyhodnotí jako v dávce (`poVysledku`). Blokaci zruší jen `PRIJATO` a hned po něm se spustí dávka (`zpracuj(PRODEJ)`), aby se fronta doslala bezodkladně (§ 20). Jiný výsledek blokaci nemění a UI varuje stejně jako u vynechaného pokusu. Dávka (doslání fronty) zůstává při blokaci zastavená.
-- Audit `PRVNI_POKUS_BLOKOVAN` a varování se odvozují **z výsledku** (`Blokovano`, `KlicDocasneNedostupny`, `LokalniChyba` = nic neopustilo zařízení), ne jen z kontroly předem, aby je zachytil i souběh (certifikát mezitím přejde do rezervy 10 min).
+- **Zaseknutý podpis [Q-b, rozhodnutí autora 15. 12. 2026]:** `LOKALNI_CHYBA` / `PODPIS` (a tím blokaci `PODPIS` a čas
+  N14) zapíše jen pokus, jehož podpis sám přesáhl limit 10 s. Pokus, který po T4 čekal na zámek podpisu a mezitím
+  předchozí podpis limit přesáhl, se zapíše jako `LOKALNI_CHYBA` / `PRED_ODESLANIM` (není relevantní, neposouvá N14)
+  s výsledkem `PodpisZaseknuty`; před T4 se při zaseknutí pokus nezakládá, pokud blokace `PODPIS` platí. Neplatí-li
+  (pokus, který limit přesáhl, byl zrušen při zavírání a zapsán jako `PRED_ODESLANIM`, nebo obsluha blokaci uvolnila
+  zásahem a podpis je dál zaseknutý), zapíše další pokus během zaseknutí `LOKALNI_CHYBA` / `PODPIS` („podpis:
+  zaseknuty“) – blokace je pak v DB i ve `StavFronty`. Výjimka: první pokus při jiné blokaci mimo R27 (`EIC`,
+  `SYSTEMOVA`, `CERTIFIKAT_ODMITNUT`, `ODPOVED_PROSTREDI`; `pri_blokaci = 1` není relevantní) `PODPIS` nezapisuje
+  a vrací `PodpisZaseknuty` bez pokusu – zaseknutí pak ve `StavFronty` nevidět, dávka stojí kvůli té jiné blokaci.
+  `PODPIS` se zapíše až ve větvi zaseknutí po T4: uvolní-li se podpis mezitím, pokus normálně podepíše.
+- Audit `PRVNI_POKUS_BLOKOVAN` a varování se odvozují **z výsledku** (`Vysledek.nicNeodeslo()` = nic neopustilo zařízení: `Blokovano`, `KlicDocasne`, `LokalniChyba`, `Zastarala`, `PredOdeslanim`, `PodpisZaseknuty`, `Zastaveno` a `ZapisSelhal` před odesláním – fáze `PRED_T4`, `PO_T4_NEODESLANO`), ne jen z kontroly předem, aby je zachytil i souběh (certifikát mezitím přejde do rezervy 10 min).
 - **Hromadné zařazení (fáze 4, R29):** `znovuZaraditVse()` vrátí všechny `ODMITNUTA` do `CEKA` se stejnými Daty, jedním potvrzením v UI a jednou `udalost(ZASAH_ODMITNUTA)` ve tvaru `vse;do=<maxId>;pokus=<p>` (rozsah podle `id` tržby, ne seznam; trigger `trzba_znovu_audit` navíc hlídá poslední ukončený pokus každé tržby).
 
 ### 5.4 Přechody a transakce
@@ -1450,7 +1466,7 @@ suspend fun odesliJednu(t: TrzbaKOdeslani, spoustec: Spoustec, timeoutMs: Long, 
 
 ### 5.8 Backoff a spouštěče
 
-- **Spouštěče:** `PRODEJ`, `SIT`, `START`, `POPREDI`, `RUCNE`, `PLAN`, `POZADI`, `UZAVERKA`, `CERTIFIKAT` (po aktivaci certifikátu, D2 [F3], v3.10).
+- **Spouštěče:** `PRODEJ`, `SIT`, `START`, `POPREDI`, `RUCNE`, `PLAN`, `POZADI`, `UZAVERKA`, `CERTIFIKAT` (po aktivaci certifikátu, D2 [F3], v3.10). Háček aktivace podle `31` kap. 5.7 (C5 A): `NOVY`, `ZNOVU_AKTIVOVAN`, `KLIC_OBNOVEN` → `CERTIFIKAT` (obyčejný spouštěč ignorující globální backoff), `BEZ_ZMENY` → `PLAN`; žádné `uvolnitBlokaci`, `ZASAH_BLOKACE` ani `RUCNE` – blokace uvolní řez certifikátu v DB (kap. 5.3).
 - **Opakovaná 8 (D3 [F4], v3.10):** jen upozornění, když tržba má ≥ 5 pokusů s kódem 8 a první z nich je starší než 24 h.
 - **Globální backoff** (v paměti): 15 s → 30 s → 1 min → 2 min → 5 min → strop 10 min, jitter ±20 %.
   - Po `DOCASNA_CHYBA` (−1, 8, `FAULT_SERVER`) je minimum 1 min.
@@ -1524,7 +1540,7 @@ První pokus používá `pokladna.mezni_doba_ms` (≥ 2000, výchozí 3000). Opa
 **[PR 5a hotovo, v3.8]** Atomické přidělení (`prideleni`, kostra transakce) a kontrola hodin (`KontrolaHodin`) jsou popsané v `25` kap. 3–4; pseudokód v3.7 je nahrazen odkazem. Shrnutí:
 
 - číslo vzniká jen zvýšením řady (`zalozitRadu` → `zvysitRadu` → `vlozitCislo`, triggery `cislo_z_rady`, `rada_po_jedne`), až po všech kontrolách a po sestavení Data (`NeplatnaData` číslo nespotřebuje);
-- kontrola hodin (`25` 4.2, první zásah rozhoduje): rok mimo 2026–2099; `ted < MIN_CAS_KODU_S` (konstanta v `core`, aktualizuje se při vydání, `21`); `ted` o víc než 300 s před posledním záznamem v DB; `ted` před **ověřeným** časem FS (`dat_prij` z pokusu `PRIJATO` s \|`dat_prij` − `dat_odesl`\| ≤ 600 s, nebo `casFs` z trezoru [P1 A]; neověřený budoucí `dat_prij` se ignoruje); `rok(ted) < R` (potvrzený rok, viz níže); [P1 A] u nové produkční DB s prázdnou evidencí bez ověřeného času jednorázové potvrzení data (`OVERIT_DATUM`);
+- kontrola hodin (`25` 4.2, první zásah rozhoduje): rok mimo 2026–2099; `ted < MIN_CAS_KODU_S` (konstanta v `core`, aktualizuje se při vydání, `21`); `ted` o víc než 300 s před posledním záznamem v DB; `ted` před **ověřeným** časem FS (`dat_prij` z pokusu `PRIJATO` s \|`dat_prij` − `dat_odesl`\| ≤ 300 s a v PRODUKCI s `podpis_overen = 1` – zúženo v PR 6, `28` kap. 13; nebo `casFs` z trezoru [P1 A]; neověřený budoucí `dat_prij` se ignoruje); `rok(ted) < R` (potvrzený rok, viz níže); [P1 A] u nové produkční DB s prázdnou evidencí bez ověřeného času jednorázové potvrzení data (`OVERIT_DATUM`);
 - **pravidlo „rok(ted) > rok(posledního `dat_prij`) + 1“ z v3.7 je vypuštěno** [ODCHYLKA, `25` 4.2]: po sezónní pauze delší než rok by blokovalo natrvalo (bez tržby nepřijde odpověď FS a `dat_prij` se neposune). Hodiny napřed zachytí FS varováním 4 (jen při `dat_trzby` > 2 h po `dat_prij`, `01` kap. 5.1; menší odchylku hlídá PR 8 proti `dat_prij`, > 2 min) a PR 6/8 je ohlásí jako `ODCHYLKA_CASU`;
 - potvrzení času obsluhou za PINem (`potvrdCasTelefonu(token)`, [P2 A]; ne u hodin před `MIN_CAS_KODU_S`, před ověřeným časem FS ani u roku mimo 2026–2099): verdikt se v transakci přepočítá, token nese důvod a prostředí, okno 10 min, vylučování podle snímku `idT`/`idC`, audit `NEVEROHODNY_CAS("potvrzeno;…")`; PR 6 po prvním `PRIJATO` porovná `dat_prij` s `ted` (|Δ| > 600 s → `ODCHYLKA_CASU("zdroj=POTVRZENI")`);
 - `PLAYGROUND`: pravidla bez trezoru a bez potvrzení data; `JEN_OVERENI` kontrolu nespouští.
