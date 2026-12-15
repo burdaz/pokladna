@@ -507,7 +507,8 @@ internal class AndroidTrezorDoplnekTest {
             assertEquals(Trezor.Nedostupny(KOD_KEYSTORE), t.znackaInstalace(p))
             assertFalse(t.ulozZnackuInstalace(p, "11111111-1111-1111-1111-111111111111"))
         }
-        assertEquals(Trezor.Nedostupny(KOD_KEYSTORE), t.existujeAlias("eet-pg-0123456789abcdef", "x"))
+        // primární cesta jde přes skutečné KlicoveUloziste (alias neexistuje); vstřikovaný keyStore jen v záložní větvi
+        assertEquals(Trezor.Nalezeno(false), t.existujeAlias("eet-pg-0123456789abcdef", "x"))
         // `ted()` hází `Error` až při odložení: vadný soubor zůstane beze změny
         val vadny = ByteArray(40) { 3 }
         souborProd.writeBytes(vadny)
