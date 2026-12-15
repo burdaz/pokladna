@@ -230,6 +230,21 @@ my @ZAKAZY = (
     #       implementace rada/StavRadyTrezor.kt, předání v PokladnaCore.kt
     { id => 'Z14c', jen_kt => 1, re => qr/\b(?:ZapisCasuFs|poPrijeti)\b/,
       povoleno => sub { relativni($_[0]) =~ m{^$CORE/(?:cas/[^/]+|rada/StavRadyTrezor|PokladnaCore)\.kt$} } },
+    # Z17 (docs/29 kap. 5.1, 12; PR 8): detail ODCHYLKA_CASU z hlídání času tvoří jen cas/AuditCasu.kt;
+    #      „zdroj=FS“ (i v potvrzeno;…;zdroj=FS) smí být i v AuditProdeje.kt (potvrzeniKotvou), „zdroj=TRZBA“ jen AuditCasu.kt,
+    #      „zdroj=TREZOR|ZAPLACENO“ jen AuditProdeje.kt; potvrzeniKotvou volá jen rada/PrideleniCisla.kt
+    { id => 'Z17', jen_kt => 1, re => qr/zdroj=FS\b/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/(?:cas/AuditCasu|prodej/AuditProdeje)\.kt$} } },
+    { id => 'Z17', jen_kt => 1, re => qr/zdroj=TRZBA\b/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/cas/AuditCasu\.kt$} } },
+    { id => 'Z17', jen_kt => 1, re => qr/zdroj=(?:TREZOR|ZAPLACENO)\b/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/prodej/AuditProdeje\.kt$} } },
+    { id => 'Z17', jen_kt => 1, re => qr/(?<!fun )\bpotvrzeniKotvou\b/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/rada/PrideleniCisla\.kt$} } },
+    # Z19 (docs/29 kap. 12): balíček core.cas nezná frontu, transport, trezor řady ani zápis stavu řady po commitu
+    #      (zápis událostí z cas/ hlídá Z17, ulozCasFs/ulozStavRady Z14c)
+    { id => 'Z19', jen_kt => 1, re => qr/\bcore\s*\.\s*fronta\b|\bEetOdesilac\b|\bStavRadyTrezor\b|\bpoCommitu\b|\bio\s*\.\s*ktor\b/,
+      povoleno => sub { relativni($_[0]) !~ m{^$CORE/cas/[^/]+\.kt$} } },
     # Z18 (docs/28 kap. 14.3): fronta EET
     #      zápisové labely fronty jen fronta/RepozitarFronty.kt (i reference ::)
     { id => 'Z18', jen_kt => 1, re => qr/\bpokusQueries\s*(?:\.|::)\s*(?:zahajit|ukoncit|naLokalniChybu|prerusit)\b|\btrzbaQueries\s*(?:\.|::)\s*(?:potvrdit|odmitnout|neuspech|znovuZaradit|zrusitBackoffKodu8)\b/,
