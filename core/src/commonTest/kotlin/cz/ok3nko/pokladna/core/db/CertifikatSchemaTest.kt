@@ -11,18 +11,19 @@ class CertifikatSchemaTest {
     private val chk = "CHECK constraint failed"
     private val prostredi = "certifikat neodpovida prostredi databaze"
 
+    /** Řádek s otiskem [otisk] a aliasem odvozeným z něj (prošel by certifikat_alias_presny, docs/35 kap. 3.7). */
+    private fun TestDb.radekSOtiskem(otisk: String) = radekCert("eet-pg-" + otisk.take(16), otisk)
+
+    private fun TestDb.radekCert(alias: String, otisk: String?) =
+        certifikatRadek() + ("alias" to lit(alias)) + ("otisk_sha256" to lit(otisk))
+
     @Test
     fun check() = sDb { t ->
-        for (prepis in listOf(
-            "der" to "zeroblob(299)",
-            "der" to "zeroblob(8193)",
-            "otisk_sha256" to "'${"a".repeat(63)}'",
-            "otisk_sha256" to "'${"A".repeat(64)}'",
-            "otisk_sha256" to "'${"g".repeat(64)}'",
-            "otisk_sha256" to "'${"a".repeat(63)} '",
-            "platny_do" to "1700000000",
-        )) {
+        for (prepis in listOf("der" to "zeroblob(299)", "der" to "zeroblob(8193)", "platny_do" to "1700000000")) {
             t.odmitneSql(chk, t.insert("certifikat", t.certifikatRadek() + prepis), "certifikat")
+        }
+        for (otisk in listOf("a".repeat(63), "A".repeat(64), "g".repeat(64), "a".repeat(63) + " ")) {
+            t.odmitneSql(chk, t.insert("certifikat", t.radekSOtiskem(otisk)), "certifikat")
         }
         // aktivni mimo 0/1: vznik jen neaktivní (certifikat_vznik_neaktivni) i CHECK – pořadí není dané
         t.odmitneNekterou(
@@ -38,15 +39,15 @@ class CertifikatSchemaTest {
     @Test
     fun unikatnost() = sDb { t ->
         t.certifikat("eet-pg-0000000000000001")
-        val jinyOtisk = "otisk_sha256" to "'${"b".repeat(64)}'"
+        // stejný otisk16 = stejný alias (certifikat_alias_presny): UNIQUE alias
+        val stejnyOtisk16 = "otisk_sha256" to "'0000000000000001${"b".repeat(48)}'"
         t.odmitneSql(
             "UNIQUE constraint failed",
-            t.insert(
-                "certifikat",
-                t.certifikatRadek("eet-pg-0000000000000001") + jinyOtisk,
-            ),
+            t.insert("certifikat", t.certifikatRadek("eet-pg-0000000000000001") + stejnyOtisk16),
             "certifikat",
         )
+        // UNIQUE otisku samostatně jen bez stráže přesného aliasu (s ní stejný otisk = stejný alias)
+        t.sql("DROP TRIGGER certifikat_alias_presny")
         t.odmitneSql(
             "UNIQUE constraint failed",
             t.insert(
@@ -57,6 +58,35 @@ class CertifikatSchemaTest {
             ),
             "certifikat",
         )
+    }
+
+    /** docs/35 kap. 3.7: alias = AliasKlice.pro (prefix + prvních 16 znaků otisku), jinak odmítnut (fail-closed). */
+    @Test
+    fun aliasPresny() {
+        val presny = "alias certifikatu neodpovida otisku"
+        sDb { t ->
+            val otisk = "0123456789abcdef" + "c".repeat(48)
+            for (alias in listOf(
+                "eet-pg-0123456789abcde",
+                "eet-pg-0123456789abcdef0",
+                "eet-pg-0123456789ABCDEF",
+                "eet-pg-fedcba9876543210",
+                "eet-pg-${"c".repeat(16)}",
+                "eet-pg-x",
+            )) {
+                t.odmitneSql(presny, t.insert("certifikat", t.radekCert(alias, otisk)), "certifikat")
+            }
+            // NULL otisk: přesný alias nejde odvodit (stráž dřív než NOT NULL)
+            t.odmitneSql(presny, t.insert("certifikat", t.radekCert("eet-pg-0123456789abcdef", null)), "certifikat")
+            t.vloz("certifikat", t.radekCert("eet-pg-0123456789abcdef", otisk))
+            assertEquals(1L, t.pocet("certifikat"))
+        }
+        sDb(EetEnvironment.PRODUKCE) { t ->
+            val otisk = "fedcba9876543210" + "d".repeat(48)
+            t.odmitneSql(presny, t.insert("certifikat", t.radekCert("eet-prod-fedcba987654321", otisk)), "certifikat")
+            t.vloz("certifikat", t.radekCert("eet-prod-fedcba9876543210", otisk))
+            assertEquals(1L, t.pocet("certifikat"))
+        }
     }
 
     @Test
@@ -95,19 +125,31 @@ class CertifikatSchemaTest {
         t.odmitneSql("certifikat nelze smazat", "DELETE FROM certifikat", "certifikat")
     }
 
-    /** D12 (Q2): alias jiného prostředí, alias instalace a DB bez db_info se odmítnou. */
+    /**
+     * D12 (Q2): alias jiného prostředí, alias instalace a DB bez db_info se odmítnou. Alias, který neodpovídá ani
+     * tvaru otisku, odmítne i certifikat_alias_presny – pořadí triggerů SQLite nezaručuje.
+     */
     @Test
     fun aliasPodleProstredi() {
         sDb { t ->
-            for (alias in listOf("eet-prod-0000000000000001", "eet-instalace-pg-x", "eet-x", "eetpg-1", "EET-PG-1")) {
-                t.odmitneSql(prostredi, t.insert("certifikat", t.certifikatRadek(alias)), "certifikat")
+            val prod = t.certifikatRadek("eet-prod-0000000000000001")
+            t.odmitneSql(prostredi, t.insert("certifikat", prod), "certifikat")
+            for (alias in listOf("eet-instalace-pg-x", "eet-x", "eetpg-1", "EET-PG-1")) {
+                t.odmitneNekterou(
+                    listOf(prostredi, "alias certifikatu neodpovida otisku"),
+                    t.insert("certifikat", t.certifikatRadek(alias)),
+                    "certifikat",
+                )
             }
             t.certifikat("eet-pg-0000000000000001")
         }
         sDb(EetEnvironment.PRODUKCE) { t ->
-            for (alias in listOf("eet-pg-0000000000000001", "eet-instalace-prod-x")) {
-                t.odmitneSql(prostredi, t.insert("certifikat", t.certifikatRadek(alias)), "certifikat")
-            }
+            t.odmitneSql(prostredi, t.insert("certifikat", t.certifikatRadek("eet-pg-0000000000000001")), "certifikat")
+            t.odmitneNekterou(
+                listOf(prostredi, "alias certifikatu neodpovida otisku"),
+                t.insert("certifikat", t.certifikatRadek("eet-instalace-prod-x")),
+                "certifikat",
+            )
             t.certifikat("eet-prod-0000000000000001")
         }
         sDbBezDbInfo { t ->

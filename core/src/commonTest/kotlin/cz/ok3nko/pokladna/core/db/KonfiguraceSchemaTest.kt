@@ -13,9 +13,11 @@ class KonfiguraceSchemaTest {
     private val chk = "CHECK constraint failed"
     private val z = "cislo zarizeni neodpovida prostredi"
 
+    /** Limity prodejce (docs/34 kap. 3.2, docs/35 kap. 3.4a): délky, CZ IBAN (24 znaků, za CZ číslice), bez NUL. */
     @Test
     fun checkProdejce() = sDb { t ->
         val r = t.prodejceRadek()
+        val nul = "'a' || char(0) || 'b'"
         for (prepis in listOf(
             "id" to "2",
             "ico" to "'1234567'",
@@ -23,15 +25,41 @@ class KonfiguraceSchemaTest {
             "ico" to "'123456789'",
             "iban" to "'CZ12345678901'",
             "iban" to "'${"C".repeat(35)}'",
+            "iban" to "'CZ650800000019200014539'",
+            "iban" to "'CZ65080000001920001453990'",
+            "iban" to "'cz6508000000192000145399'",
+            "iban" to "'SK6508000000192000145399'",
+            "iban" to "'CZ65080000001920001453 9'",
+            "iban" to "'CZ650800000019200014539A'",
+            "iban" to "'DE89370400440532013000'",
             "qr_zprava" to "'a*b'",
             "qr_zprava" to "'${"x".repeat(61)}'",
+            "qr_zprava" to "''",
+            "qr_zprava" to nul,
+            "jmeno" to "''",
+            "jmeno" to "'${"j".repeat(101)}'",
+            "jmeno" to nul,
+            "adresa" to "''",
+            "adresa" to "'${"a".repeat(201)}'",
+            "adresa" to nul,
+            "provozovna" to "''",
+            "provozovna" to "'${"p".repeat(101)}'",
+            "provozovna" to nul,
+            "text_paticka" to "''",
+            "text_paticka" to "'${"t".repeat(201)}'",
+            "text_paticka" to nul,
+            "vychozi_popis" to "''",
+            "vychozi_popis" to "'${"v".repeat(101)}'",
+            "vychozi_popis" to nul,
         )) {
             t.odmitneSql(chk, t.insert("prodejce", r + prepis), "prodejce")
         }
         t.vloz(
             "prodejce",
             r + ("ico" to "'12345678'") + ("iban" to "'CZ6508000000192000145399'") +
-                ("qr_zprava" to "'${"x".repeat(60)}'"),
+                ("qr_zprava" to "'${"x".repeat(60)}'") + ("jmeno" to "'${"j".repeat(100)}'") +
+                ("adresa" to "'${"á".repeat(200)}'") + ("provozovna" to "'${"p".repeat(100)}'") +
+                ("text_paticka" to "'${"t".repeat(200)}'") + ("vychozi_popis" to "'${"v".repeat(100)}'"),
         )
         assertEquals(1L, t.pocet("prodejce"))
     }
