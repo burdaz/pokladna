@@ -18,6 +18,7 @@ import cz.ok3nko.pokladna.core.platform.ZarizeniTrezor
 import cz.ok3nko.pokladna.pozadi.RelacePokladny
 import cz.ok3nko.pokladna.pozadi.StavRelace
 import cz.ok3nko.pokladna.prostredi.OvereneProstredi
+import cz.ok3nko.pokladna.prostredi.PovolenaDb
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -86,12 +87,19 @@ private inline fun <reified T : Any> Scope.sluzba(): T? = try {
 }
 
 private fun Scope.nactiSluzby(): SluzbyRelace? {
-    val trezor = sluzba<ZarizeniTrezor>() ?: return null
-    val hodiny = sluzba<Hodiny>() ?: return null
-    val planovac = sluzba<PlanovacOdesilani>() ?: return null
-    val platforma = sluzba<PlatformaDb>() ?: return null
-    val klice = sluzba<UlozisteKlicu>() ?: return null
-    return SluzbyRelace(trezor, hodiny, planovac, platforma, klice)
+    val trezor = sluzba<ZarizeniTrezor>()
+    val hodiny = sluzba<Hodiny>()
+    val planovac = sluzba<PlanovacOdesilani>()
+    val platforma = sluzba<PlatformaDb>()
+    val klice = sluzba<UlozisteKlicu>()
+    // všechny najednou: chybí-li kterákoli, relace nevznikne (fail-closed)
+    val casti = if (trezor != null && hodiny != null && planovac != null) Triple(trezor, hodiny, planovac) else null
+    val uloziste = if (platforma != null && klice != null) platforma to klice else null
+    return if (casti != null && uloziste != null) {
+        SluzbyRelace(casti.first, casti.second, casti.third, uloziste.first, uloziste.second)
+    } else {
+        null
+    }
 }
 
 /**
@@ -146,34 +154,41 @@ internal class RelaceDocasna(
     }
 
     private suspend fun provedOtevreni(zalozeni: Zalozeni): OtevreniVysledek {
-        val s = try {
-            sluzby()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
-            null
-        } ?: return OtevreniVysledek.NeocekavanaChyba(BEZ_PLATFORMY)
+        val s = nactiBezpecne()
         val db = overene.povoleneDb(vyvojarskyRezim = false).singleOrNull { it.rezim == RezimDb.PLNY }
-            ?: return OtevreniVysledek.NeocekavanaChyba("NepovolenaDb")
-        return try {
-            val odesilace = ktorEetOdesilacFactory(overene.povoleneDb(false).map { it.prostredi }.toSet())
-            PokladnaCore.otevri(
-                OtevreniParametry(
-                    prostredi = db.prostredi,
-                    rezim = db.rezim,
-                    uloziste = s.platforma.ulozisteDb(),
-                    trezor = s.trezor,
-                    hodiny = s.hodiny,
-                    zalozeni = zalozeni,
-                    eet = ParametryEet(odesilace, s.klice, s.planovac, s.platforma.verzeAplikace()),
-                    logger = logger,
-                ),
-            )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            OtevreniVysledek.NeocekavanaChyba(e::class.simpleName ?: "Vyjimka")
+        return when {
+            s == null -> OtevreniVysledek.NeocekavanaChyba(BEZ_PLATFORMY)
+            db == null -> OtevreniVysledek.NeocekavanaChyba("NepovolenaDb")
+            else -> otevriCore(s, db, zalozeni)
         }
+    }
+
+    private fun nactiBezpecne(): SluzbyRelace? = try {
+        sluzby()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
+        null
+    }
+
+    private suspend fun otevriCore(s: SluzbyRelace, db: PovolenaDb, zalozeni: Zalozeni): OtevreniVysledek = try {
+        val odesilace = ktorEetOdesilacFactory(overene.povoleneDb(false).map { it.prostredi }.toSet())
+        PokladnaCore.otevri(
+            OtevreniParametry(
+                prostredi = db.prostredi,
+                rezim = db.rezim,
+                uloziste = s.platforma.ulozisteDb(),
+                trezor = s.trezor,
+                hodiny = s.hodiny,
+                zalozeni = zalozeni,
+                eet = ParametryEet(odesilace, s.klice, s.planovac, s.platforma.verzeAplikace()),
+                logger = logger,
+            ),
+        )
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        OtevreniVysledek.NeocekavanaChyba(e::class.simpleName ?: "Vyjimka")
     }
 
     private suspend fun dosli(core: PokladnaCore) {

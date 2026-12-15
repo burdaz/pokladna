@@ -20,6 +20,10 @@
 #       a manifestech; v `**/gradle.properties` navíc ani volné `-g`
 #   P7  ID_PRODUKCE/ID_LADICI (OvereneProstredi.kt) = applicationId (+ applicationIdSuffix) v
 #       androidApp/build.gradle.kts = release_id (+ `.debug`) v tools/release/check-bundle-id.sh
+#   P8  vývojové náhrady (docs/32 kap. 8a.2): balíček `cz.ok3nko.pokladna.vyvoj` (deklarace, import, adresář `vyvoj/`)
+#       jen v androidApp/src/debug/** (a testech androidApp/src/testDebug/**) a v androidApp/src/release/…/vyvoj/
+#       VyvojovaPlatforma.kt, kde smí být jen `vyvojoveModuly() = emptyList()`; `vyvojoveModuly` navíc v PokladnaApplication.kt.
+#       Kontrola dexu release: tools/release/check-apk-vyvoj.sh (CI)
 # Rozsah P1–P5: `shared/src/**/*.kt`, `androidApp/src/**/*.kt` (i src/debug, src/release), `iosApp/**/*.swift`;
 # testové zdroje (`src/*Test`, `src/test`) vyňaté. Povolené soubory přesnou celou cestou.
 # Komentáře se nevynechávají (zákaz platí i pro ně – stačí je přeformulovat). Literály
@@ -49,6 +53,8 @@ DA=shared/src/androidMain/kotlin/cz/ok3nko/pokladna/di/PokladnaDi.android.kt
 DI=shared/src/iosMain/kotlin/cz/ok3nko/pokladna/di/PokladnaDi.ios.kt
 GA=androidApp/build.gradle.kts
 BI=tools/release/check-bundle-id.sh
+VR=androidApp/src/release/kotlin/cz/ok3nko/pokladna/vyvoj/VyvojovaPlatforma.kt
+PA=androidApp/src/main/kotlin/cz/ok3nko/pokladna/PokladnaApplication.kt
 
 ZDROJE=( ':(glob)shared/src/**/*.kt' ':(glob)androidApp/src/**/*.kt' ':(glob)iosApp/**/*.swift'
   ':(exclude,glob)**/src/*Test/**' ':(exclude,glob)**/src/test/**' )
@@ -196,6 +202,28 @@ if [ "${1:-}" != "--samotest" ]; then
     [ "$id_lad" != "$release_id.debug" ]; then
     echo "kontrola-prostredi: PORUŠENÍ P7 – ID_PRODUKCE=$id_prod ID_LADICI=$id_lad, applicationId=$app_id" \
       "applicationIdSuffix=$pripona, release_id=$release_id (+.debug) se musí shodovat" >&2
+    poruseni=$((poruseni + 1))
+  fi
+
+  # P8: vývojové náhrady (docs/32 kap. 8a.2) jen v debug; release sada smí obsahovat jen prázdný seznam
+  P8_ZDROJE=( ':(glob)shared/**/*.kt' ':(glob)androidApp/**/*.kt' ':(glob)androidApp/**/*.kts' ':(glob)iosApp/**/*.swift' )
+  P8_VYJIMKY=( ":(exclude,glob)androidApp/src/debug/**" ":(exclude,glob)androidApp/src/testDebug/**"
+    ":(exclude,literal)$VR" )
+  hledej P8 "balíček cz.ok3nko.pokladna.vyvoj mimo androidApp/src/debug (a prázdnou sadu release)" \
+    "cz\\.ok3nko\\.pokladna\\.vyvoj" "${P8_ZDROJE[@]}" "${P8_VYJIMKY[@]}" ":(exclude,literal)$PA"
+  hledej P8 "vyvojoveModuly mimo debug, release a PokladnaApplication" \
+    "vyvojoveModuly" "${P8_ZDROJE[@]}" "${P8_VYJIMKY[@]}" ":(exclude,literal)$PA"
+  hledej P8 "release sada vyvojoveModuly smí vracet jen emptyList() (žádný module/single)" \
+    "module[[:space:]]*\\{|single[[:space:]]*[<({]|listOf[[:space:]]*\\(" "$VR"
+  set +e
+  cesty=$(git ls-files -- ':(glob)**/vyvoj/**' ":(exclude,glob)androidApp/src/debug/**" \
+    ":(exclude,glob)androidApp/src/testDebug/**" ":(exclude,literal)$VR")
+  rc=$?
+  set -e
+  [ "$rc" -eq 0 ] || { echo "kontrola-prostredi: git ls-files selhal (P8, $rc)" >&2; exit 2; }
+  if [ -n "$cesty" ]; then
+    printf '%s\n' "$cesty" >&2
+    echo "kontrola-prostredi: PORUŠENÍ P8 – adresář vyvoj mimo androidApp/src/debug (a prázdnou sadu release)" >&2
     poruseni=$((poruseni + 1))
   fi
 
@@ -393,8 +421,24 @@ pripad 1 "P5 FLAG_DEBUGGABLE v androidApp"      androidApp/src/main/kotlin/A.kt 
 pripad 1 "P5 jeLadiciSestaveni mimo adaptér"    "$SH/log/Logovani.kt" 'val d = jeLadiciSestaveni()'
 pripad 1 "P5 BuildConfig.DEBUG"                 androidApp/src/main/kotlin/A.kt 'if (BuildConfig.DEBUG) x()'
 pripad 1 "P5 isDebugBinary ve Swiftu"           iosApp/iosApp/A.swift 'let d = isDebugBinary'
+# P8
+DV=androidApp/src/debug/kotlin/cz/ok3nko/pokladna/vyvoj
+RV=androidApp/src/release/kotlin/cz/ok3nko/pokladna/vyvoj
+pripad 0 "P8 debug sada povolena"                "$DV/VyvojovyTrezor.kt" 'package cz.ok3nko.pokladna.vyvoj'
+pripad 0 "P8 testDebug povolen"                  androidApp/src/testDebug/kotlin/cz/ok3nko/pokladna/vyvoj/T.kt 'package cz.ok3nko.pokladna.vyvoj'
+pripad 0 "P8 release emptyList povolen"          "$RV/VyvojovaPlatforma.kt" 'fun vyvojoveModuly(): List<Module> = emptyList()'
+pripad 1 "P8 release s listOf"                   "$RV/VyvojovaPlatforma.kt" 'fun vyvojoveModuly() = listOf(x)'
+pripad 1 "P8 release s module"                   "$RV/VyvojovaPlatforma.kt" 'fun vyvojoveModuly() = module { }'
+pripad 1 "P8 jiný soubor v release vyvoj"        "$RV/VyvojovyTrezor.kt" 'class VyvojovyTrezor'
+pripad 1 "P8 balíček v release mimo sadu"        androidApp/src/release/kotlin/B.kt 'import cz.ok3nko.pokladna.vyvoj.VyvojovyTrezor'
+pripad 1 "P8 balíček v main"                     androidApp/src/main/kotlin/A.kt 'import cz.ok3nko.pokladna.vyvoj.VyvojovyTrezor'
+pripad 1 "P8 balíček ve shared"                  "$N" 'package cz.ok3nko.pokladna.vyvoj'
+pripad 1 "P8 adresář vyvoj ve shared"            shared/src/commonMain/kotlin/vyvoj/X.kt 'class X'
+pripad 1 "P8 vyvojoveModuly ve shared"           "$N" 'val m = vyvojoveModuly()'
+pripad 1 "P8 vyvojoveModuly v MainActivity"      androidApp/src/main/kotlin/MainActivity.kt 'val m = vyvojoveModuly()'
+pripad 0 "P8 PokladnaApplication povolena"       "$PA" 'import cz.ok3nko.pokladna.vyvoj.vyvojoveModuly; val m = vyvojoveModuly()'
 # P6
-pripad 1 "P6 envOverride v gradle.properties"   gradle.properties 'kotlin.envOverride.CONFIGURATION=Release'
+pripad 1 "P6 envOverride v gradle.properties"  gradle.properties 'kotlin.envOverride.CONFIGURATION=Release'
 pripad 1 "P6 envOverride v pbxproj"             iosApp/iosApp.xcodeproj/project.pbxproj 'shellScript = "./gradlew -Pkotlin.envOverride.CONFIGURATION=Debug embedAndSign";'
 pripad 1 "P6 envOverride ve workflow"           .github/workflows/ci.yml 'run: ./gradlew -Pkotlin.envOverride.CONFIGURATION=Release x'
 pripad 1 "P6 envOverride v skriptu"             tools/release/x.sh './gradlew -Pkotlin.envOverride.CONFIGURATION=Release'

@@ -14,7 +14,7 @@ import org.koin.dsl.module
  * Start procesu na Androidu – volá PokladnaApplication.onCreate. Pojistka prostředí → logování → Koin
  * (`provedStart`, docs/27); při blokaci vznikne jen minimální graf s chybovou obrazovkou.
  *
- * [dodatecneModuly] (vývojové náhrady platformních služeb, `vyvojoveModuly()`, docs/32 kap. 8a.2) se přidají
+ * [dodatecneModuly] (vývojové náhrady platformních služeb z `androidApp`, docs/32 kap. 8a.2) se přidají
  * **jen při `Povoleno`**, nikdy do grafu `Zablokovano`.
  */
 fun startPokladnaDi(app: Application, dodatecneModuly: List<Module> = emptyList()) {
