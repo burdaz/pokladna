@@ -1,6 +1,6 @@
 # 33 – Návrh: UI MVP (první obrazovky, fáze 4)
 
-**Verze 2, 15. 12. 2026 – k schválení autorem** (v1 `designer`; v2 po review `oponent` a `kontrolor-eet`, rozhodnutí řídicí session a rozhraní z `32` kap. 8a). Jen návrh, žádný kód. Modul `shared` (Compose MP). Cíl: co nejdřív **prodej hotově na Motorole** proti skutečnému `core` (playground); iOS se jen kompiluje.
+**Verze 2.1, 15. 12. 2026 – schváleno autorem** (v1 `designer`; v2 po review `oponent` a `kontrolor-eet`, rozhodnutí řídicí session a rozhraní z `32` kap. 8a; v2.1 rozhodnutí autora, kap. 10). Modul `shared` (Compose MP). Cíl: co nejdřív **prodej hotově na Motorole** proti skutečnému `core` (playground); iOS se jen kompiluje.
 
 **Vazby:** `06` kap. 3, 5, 7, 11 · `12` fáze 4 · `25` kap. 2, 4, 5, 17 · `26` D1, D2 · `28` kap. 2, 5, 8 · `29` kap. 3, 4, 11 · `27` · `31` kap. 5–7 · `32` kap. 2, 7.1, 8, 8a (větev `feat/shared-pozadi`).
 
@@ -148,7 +148,7 @@ Stejná pravidla platí ve Stavu EET. `aktivni = Bezi` = jemná animace.
 
 | `Blokace` | Text | Akce |
 |---|---|---|
-| `PROSTREDI_NEPOVOLENO` | „Odesílání je v této instalaci zastavené.“ | žádná (`NelzeUvolnit`); Sdílet log; prodej dle [Q 2] |
+| `PROSTREDI_NEPOVOLENO` | „Tržby se v této instalaci neevidují. Neprodávejte.“ | žádná (`NelzeUvolnit`); Sdílet log; **prodej v UI zakázán** ([Q 2] A, odchylka od R27 jen v UX, `26` D2) |
 | `CERT_NEPOUZITELNY` | „Certifikát chybí, ještě neplatí (začne platit v HH:MM), nebo vyprší do 10 minut / vypršel.“ | Importovat certifikát |
 | `PODPIS` | „Podpis se nepodařil. Automatický pokus v HH:MM.“ (`podpisAutomatPo`) | Zkusit teď · Importovat certifikát |
 | `CERTIFIKAT_ODMITNUT` | kap. 2.4 | pořadí dle 2.4 |
@@ -412,6 +412,16 @@ Text `PredMinimalnimDatem` podle prostředí: „Datum tržby je před 1. 7. 202
 
 ## 10. Otázky pro autora
 
+**Rozhodnutí autora (15. 12. 2026):**
+- **Q1 A** – rozsah 4c-1.
+- **Q2 A** – při `PROSTREDI_NEPOVOLENO` je prodej v UI zakázán (fail-closed). [ODCHYLKA] od R27 (`28` kap. 5.2: prodej při blokaci povolen) jen v UX, opřeno o `26` D2; `core` se nemění.
+- **Q3 – PIN je volitelný, výchozí vypnutý** (`06`). Bez PINu potvrdí citlivé akce (storno, údaje prodejce a QR účet, export, záloha, nastavení, potvrzení času 2a a pravidla 3) obsluha běžným potvrzovacím dialogem; s nastaveným PINem přes PIN. PIN = samostatný malý PR s `bezpecakem` později ve fázi 4, ne v 4c-1. **Ověřeno v `core`:** `ProdejService.potvrdCasTelefonu(token)` PIN nevyžaduje (vynucuje ho jen `shared`); token nese `ProdejVysledek.NeverohodnyCas.potvrzeni` pro všechny potvrditelné důvody (2a i pravidlo 3 `PRED_POSLEDNIM_ZAZNAMEM`). Potvrzení bez PINu tedy `core` umí; jediný požadavek zůstává [REQ 1] (token jen z výsledku prodeje). Text „PIN je podmínkou produkčního onboardingu“ (kap. 11.2) tím zaniká.
+- **Q4 A** – zobrazit při každém onboardingu, trvalý záznam se schématem ([REQ 4]).
+- **Koordinace s PR 7 – A:** UI session založí `pozadi/RelacePokladny.kt` doslova podle `32` kap. 8a.1, dočasný `di/ModulyProstredi.kt` podle 8a.2, `androidApp/src/debug/…/VyvojovaPlatforma` (jen PLAYGROUND, `podporujeStavRady = false`), minimální registraci jen pro debug a pravidlo P8 v `tools/ci/kontrola-prostredi.sh`; 7d1 je převezme a rozšíří. Kap. 3.1 „nezakládá“ tím zaniká. Podle `32` v3 (8a.2 [v3]): náhrady jen v balíčku `cz.ok3nko.pokladna.vyvoj`; zapojení funkcí `vyvojoveModuly()` ve dvou zdrojových sadách (`src/debug` modul, `src/release` `emptyList()`), jen do grafu Povoleno (test: v Zablokovano `getOrNull<ZarizeniTrezor>() == null`); P8 hlídá celý balíček, CI kontroluje, že release dex balíček `…vyvoj` nemá; v `ModulyProstredi.kt` vytvoření služeb v `try` → `Chyba(NeocekavanaChyba("BezPlatformy"))`; prostředí pro `require` z `OvereneProstredi`. `ZarizeniTrezor.produkcni` přidá 7a (pro debug PG není potřeba).
+- **Hodiny se spánkem** až po pilotu (PR 7 Q5 B): `StavCasu.zivy` zůstává `false`, 2a ani O-C8 do té doby neblokují; UI ukazuje jen varování (řádek `KRITICKE ∧ ¬zivy`, kap. 2.3).
+
+Původní otázky:
+
 **[Q 1] Rozsah prvního PR.** Doporučeno **A**.
 - **A (Recommended):** 4c-1 podle kap. 0 (PG onboarding, prodej v celých Kč, potvrzení, Stav EET, blokace, název a ikona); produkční onboarding, PIN, haléře a QR v dalších PR.
 - B: jen prodej + potvrzení (pokladna se v debugu založí napevno), onboarding další PR.
@@ -457,7 +467,7 @@ Text `PredMinimalnimDatem` podle prostředí: „Datum tržby je před 1. 7. 202
 
 | Soubor | Změna |
 |---|---|
-| `12` fáze 4 | rozdělit na 4c-1 (tento návrh) a další PR (kap. 12); doplnit [REQ]; **PIN je podmínkou produkčního onboardingu** |
+| `12` fáze 4 | rozdělit na 4c-1 (tento návrh) a další PR (kap. 12); doplnit [REQ]; PIN volitelný, výchozí vypnutý, samostatný PR (Q3); odchylka Q2 od R27 v UX |
 | `00` | řádek `33` |
 | `29` kap. 11, 17 | [REQ 1], [REQ 9], [REQ 10] |
 | `25` kap. 17 | odkaz na `33` kap. 3.3 |
