@@ -14,6 +14,7 @@ import cz.ok3nko.eet.crypto.OvereniKlice
 import cz.ok3nko.eet.crypto.UlozeniKlice
 import cz.ok3nko.pokladna.core.PokladnaCore
 import cz.ok3nko.pokladna.core.ZdraviDb
+import cz.ok3nko.pokladna.core.cas.VypocetCasu
 import cz.ok3nko.pokladna.core.db.DbZavrenaException
 import cz.ok3nko.pokladna.core.db.PokladnaDb
 import cz.ok3nko.pokladna.core.db.kodDb
@@ -202,7 +203,7 @@ internal class SpravaCertifikatuImpl(private val core: PokladnaCore, private val
         radekId = certifikatQueries.podleOtisku(ov.leaf.otiskSha256).executeAsOneOrNull()?.id,
         aliasExistuje = certifikatQueries.aliasExistuje(ov.alias).executeAsOne(),
         instalace = dbInfoQueries.nacist().executeAsOne().instalace,
-        datPrij = pokusQueries.datPrijOvereny().executeAsOneOrNull()?.dat_prij,
+        datPrij = pokusQueries.datPrijOvereny(VypocetCasu.MEZ_DB_S).executeAsOneOrNull()?.dat_prij,
     )
 
     /** Varování kap. 5.2: N-4 + EIČ pokladny + fronta s jiným EIČ [C12 A] + brzký konec platnosti. */

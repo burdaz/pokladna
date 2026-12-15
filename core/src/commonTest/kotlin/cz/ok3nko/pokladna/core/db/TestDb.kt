@@ -466,9 +466,12 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
         test: Long? = if (stav == StavPokusu.PRIJATO) testProstredi else null,
         // přijatý pokus s ověřeným podpisem FS (potvrzení mimo PLAYGROUND ho vyžaduje, trzba_potvrzeni_podpis)
         podpisOveren: Long? = if (stav == StavPokusu.PRIJATO) 1 else null,
+        // PR 8: odchylka z platného měření prvního zaslání (> 0 = hodiny napřed), jinak NULL
+        odchylkaCasuS: Long? = null,
     ) = db.pokusQueries.ukoncit(
         stav = stav, duvod = duvod, kodChyby = kodChyby, text = text, pok = pok, datPrij = datPrij, test = test,
-        httpStatus = null, transactionId = transactionId, trvaniMs = null, velikostB = null, odchylkaCasuS = null,
+        httpStatus = null, transactionId = transactionId, trvaniMs = null, velikostB = null,
+        odchylkaCasuS = odchylkaCasuS,
         podpisOveren = podpisOveren, ukonceno = cas, id = pokusId,
     )
 
@@ -506,11 +509,14 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
 
     fun uuid(pokusId: Long): String = d.dotazString("SELECT uuid_zpravy FROM pokus_odeslani WHERE id = $pokusId")!!
 
-    /** Pokus → PRIJATO (pok, dat_prij) → potvrdit (T5). Vrací POK. */
-    fun potvrd(trzbaId: Long): String {
+    /**
+     * Pokus → PRIJATO (pok, dat_prij) → potvrdit (T5). Vrací POK. [odchylkaCasuS] ≠ null = platné měření času
+     * (PR 8: jen takový pokus počítá label `datPrijOvereny`).
+     */
+    fun potvrd(trzbaId: Long, odchylkaCasuS: Long? = null): String {
         val p = pokus(trzbaId)
         val pok = pokProstredi(uuid(p))
-        ukonci(p, StavPokusu.PRIJATO, pok = pok, datPrij = cas)
+        ukonci(p, StavPokusu.PRIJATO, pok = pok, datPrij = cas, odchylkaCasuS = odchylkaCasuS)
         db.trzbaQueries.potvrdit(pok, cas, trzbaId)
         assertEquals("POTVRZENA", d.dotazString("SELECT stav_eet FROM trzba WHERE id = $trzbaId"))
         return pok

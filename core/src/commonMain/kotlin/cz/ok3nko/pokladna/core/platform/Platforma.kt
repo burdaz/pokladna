@@ -15,6 +15,14 @@ import cz.ok3nko.eet.api.EetEnvironment
 interface Hodiny {
     fun ted(): Long
     fun monotonicMs(): Long
+
+    /**
+     * Pevná hodnota implementace (docs/29 kap. 2.3, O-C5): `true` jen po kontraktním testu na zařízení (uspat ≥ 5 min,
+     * Δmono ≈ Δreal ± 1 s; PR 7). Bez ní `core` z kotvy neextrapoluje: `StavCasu.zivy = false`, pravidlo 2a ani
+     * automatické splnění pravidel 3 a 5 neplatí. Android `SystemClock.elapsedRealtime()`, iOS `CLOCK_MONOTONIC_RAW`
+     * nebo `mach_continuous_time()` (ne `CLOCK_UPTIME_RAW`, ne `systemUptime`).
+     */
+    val monotonicVcetneSpanku: Boolean get() = false
 }
 
 /** iOS `errSecInteractionNotAllowed`: Keychain před prvním odemčením (docs/16 kap. 3.5 krok 1, N-1). */
@@ -65,8 +73,9 @@ data class StavRady(val rok: Int, val z: Int, val posledni: Long) {
  * - [ulozStavRady] a [ulozCasFs] nad nečitelným nebo neplatným úložištěm vrátí `false` a nic nepřepíší
  *   (bezpecak S3); vadná položka nesmí zastavit prodej natrvalo (kód mimo [prechodneKody], cesta opravy
  *   s auditem – PR 7);
- * - [casFs] = nejvyšší čas potvrzený FS (`dat_prij` při shodě s hodinami ±10 min, P1 A); [Trezor.Chybi] =
- *   nikdy nezapsán. [ulozCasFs] = monotónní maximum, mimo roky 2026–2099 `false` (zapisuje PR 6);
+ * - [casFs] = nejvyšší čas potvrzený FS (`dat_prij` jen z prvního zaslání, v PRODUKCI s ověřeným podpisem, při
+ *   |odchylka| + nejistota ≤ 300 s; P1 A, docs/29 kap. 1.4); [Trezor.Chybi] = nikdy nezapsán. [ulozCasFs] =
+ *   monotónní maximum, mimo roky 2026–2099 `false` (zapisuje PR 6);
  * - [existujeAlias] bez načtení klíče (Android `containsAlias`, iOS `SecItemCopyMatching` bez
  *   `kSecReturnData`); iOS `true` jen s aktuální [instalace] v `kSecAttrGeneric` položky certifikátu
  *   (K2 A, chrání jen před přeinstalací), Android [instalace] nepoužije;
@@ -87,7 +96,7 @@ interface ZarizeniTrezor {
     /** Čas FS v s od epochy (P1 A, docs/25 kap. 2.2); `Chybi` = nikdy nezapsán. */
     fun casFs(prostredi: EetEnvironment): Trezor<Long>
 
-    /** Monotónní maximum; mimo 2026–2099 → `false` (PR 6 po `PRIJATO`, jen při shodě s hodinami ±600 s). */
+    /** Monotónní maximum; mimo 2026–2099 → `false` (po `PRIJATO` prvního zaslání, jen při shodě s hodinami ≤ 300 s). */
     fun ulozCasFs(prostredi: EetEnvironment, cas: Long): Boolean
 
     /** `Nalezeno(true/false)` | `Nedostupny(kod)`; bez načtení klíče. */

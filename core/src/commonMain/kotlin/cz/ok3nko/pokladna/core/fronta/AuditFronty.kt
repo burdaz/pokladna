@@ -64,6 +64,8 @@ internal object AuditFronty {
 
     /** Událost hlídání času z T5 (`ODCHYLKA_CASU`, docs/28 kap. 6.4, 13.3). */
     fun cas(db: PokladnaDb, ted: Long, u: UdalostCasu) {
+        // hlídání času smí z T5 zapsat jen ODCHYLKA_CASU (ne NEVEROHODNY_CAS „potvrzeno;“ – oprávnění, Z17, H11)
+        require(u.typ == TypUdalosti.ODCHYLKA_CASU) { "Událost času musí být ODCHYLKA_CASU" }
         db.udalostQueries.zapsat(ted, u.typ, u.detail)
     }
 

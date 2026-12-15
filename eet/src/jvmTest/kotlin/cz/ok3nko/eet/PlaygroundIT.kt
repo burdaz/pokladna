@@ -15,6 +15,7 @@ import cz.ok3nko.eet.transport.posliSoap
 import cz.ok3nko.eet.xml.EetMessageBuilder
 import cz.ok3nko.eet.xml.EetResponseParser
 import cz.ok3nko.eet.xml.EetXml
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.io.File
@@ -98,6 +99,36 @@ class PlaygroundIT {
         assertEquals(dataElement, z1.dataVObalce())
         assertEquals(z1.dataVObalce(), z2.dataVObalce())
         assertTrue(druhy.requestBytes <= LIMIT_ZPRAVY_B, "${druhy.requestBytes} B")
+    }
+
+    /**
+     * docs/29 kap. 1.3, 13 (PR 8): vrací FS u opakovaného zaslání téže tržby původní `dat_prij`, nebo nový?
+     * Tatáž Data 2× s novým UUID a odstupem ≥ 10 s; oba `dat_prij` se jen vypíšou (bez assertu na rovnost) –
+     * výsledek doplní `26` D4 a `16` kap. 15 dotaz 4. Měření odchylky hodin v `core` se z opakování nedělá,
+     * takže návrh na výsledku nezávisí.
+     */
+    @Test
+    fun datPrijUOpakovanehoZasilaniTehozObsahu() = runBlocking<Unit> {
+        val (o, s) = odesilac() ?: return@runBlocking
+        val now = epochSecondsNow()
+        val dataElement = EetXml.dataElement(EetXml.dataAttributes(data(now)))
+
+        val z1 = o.pripravOk(s, TrzbaHlavicka.prvni(now, overeni = null), dataElement)
+        val r1 = assertIs<EetResult.Prijato>(o.odesli(z1, 10_000).result)
+        delay(12_000) // odstup ≥ 10 s, aby rozdíl `dat_prij` šel poznat
+        val z2 = o.pripravOk(s, TrzbaHlavicka.opakovani(epochSecondsNow(), overeni = null), dataElement)
+        val r2 = assertIs<EetResult.Prijato>(o.odesli(z2, 10_000).result)
+
+        println("dat_prij 1. zaslání: ${r1.datPrij}, opakování: ${r2.datPrij}, rozdíl ${r2.datPrij - r1.datPrij} s")
+        println(
+            if (r1.datPrij == r2.datPrij) {
+                "PŘI OPAKOVÁNÍ VRÁCEN PŮVODNÍ dat_prij (duplicita, měření z opakování by dalo falešné napřed)"
+            } else {
+                "PŘI OPAKOVÁNÍ VRÁCEN NOVÝ dat_prij"
+            },
+        )
+        assertTrue(abs(r1.datPrij - now) < 300, "dat_prij 1. zaslání ${r1.datPrij} vs. $now")
+        assertTrue(abs(r2.datPrij - epochSecondsNow()) < 300, "dat_prij opakování ${r2.datPrij}")
     }
 
     @Test

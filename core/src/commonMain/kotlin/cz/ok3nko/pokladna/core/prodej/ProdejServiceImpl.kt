@@ -7,6 +7,7 @@ import cz.ok3nko.pokladna.core.DuvodRozhodnuti
 import cz.ok3nko.pokladna.core.PokladnaCore
 import cz.ok3nko.pokladna.core.RozdilRady
 import cz.ok3nko.pokladna.core.ZdraviDb
+import cz.ok3nko.pokladna.core.cas.PotvrzeniOdchylky
 import cz.ok3nko.pokladna.core.db.DbZavrenaException
 import cz.ok3nko.pokladna.core.db.PokladnaDb
 import cz.ok3nko.pokladna.core.db.RezimDb
@@ -317,8 +318,13 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
         }
     }
 
-    override suspend fun potvrdCasTelefonu(token: TokenPotvrzeni): ProdejVysledek<Unit> = transakce {
-        with(pc) { potvrdCas(token) }?.let { Interni.Odmitnuto(it) } ?: Interni.Ok(Unit)
+    override suspend fun potvrdCasTelefonu(token: TokenPotvrzeni): ProdejVysledek<Unit> {
+        // potvrzení 2a se do paměti (`StavCasu`, spotřeba) dostane až po commitu (docs/29 kap. 3.2; bez „fantomu“)
+        var nove: PotvrzeniOdchylky? = null
+        return transakce(poCommitu = { nove?.let { core.hlidaniCasu.poPotvrzeni(it) } }) {
+            nove = null
+            with(pc) { potvrdCas(token) { nove = it } }?.let { Interni.Odmitnuto(it) } ?: Interni.Ok(Unit)
+        }
     }
 
     // --- kostra ---

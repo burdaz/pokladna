@@ -41,6 +41,12 @@ sealed interface VarovaniProdeje {
 
     /** P3 A: storno tržby, kterou FS odmítl – UI varuje a vede k nápravě původní tržby. */
     data object PuvodniOdmitnuta : VarovaniProdeje
+
+    /**
+     * Hodiny telefonu se od času FS liší o víc než 2 min (docs/29 kap. 4.2, jen při živé kotvě); [odchylkaS] > 0 =
+     * hodiny napřed.
+     */
+    data class OdchylkaCasu(val odchylkaS: Long) : VarovaniProdeje
 }
 
 /**
@@ -66,6 +72,10 @@ class TokenPotvrzeni internal constructor(
     internal val ted: Long,
     internal val duvod: DuvodNeverohodnehoCasu,
     internal val prostredi: EetEnvironment,
+    /** `ODCHYLKA_OD_FS`: potvrzovaná odchylka v ms (potvrzení platí jen pro tutéž, ±120 s). */
+    internal val odchylkaMs: Long? = null,
+    /** `ODCHYLKA_OD_FS`: pravidla 3 a 5, která potvrzení kryje (musí se shodovat při potvrzení). */
+    internal val kryje: Set<DuvodNeverohodnehoCasu> = emptySet(),
 ) {
     override fun toString() = "TokenPotvrzeni($duvod)"
 }
@@ -76,9 +86,17 @@ sealed interface ProdejVysledek<out T> {
 
     data class ZarizeniNeovereno(val duvod: DuvodBlokaceProdeje) : ProdejVysledek<Nothing>
 
-    /** [potvrzeni] ≠ `null` = obsluha smí čas potvrdit (`potvrdCasTelefonu`, za PINem). */
-    class NeverohodnyCas(val duvod: DuvodNeverohodnehoCasu, val potvrzeni: TokenPotvrzeni?) :
-        ProdejVysledek<Nothing> {
+    /**
+     * [potvrzeni] ≠ `null` = obsluha smí čas potvrdit (`potvrdCasTelefonu`, za PINem). [ocekavanyCas] = odhad času FS
+     * (epoch s, jen pro informaci u `ODCHYLKA_OD_FS`; UI vede k zapnutí automatického času, ne k opsání). [kryje] =
+     * potvrditelná pravidla 3 a 5, která potvrzení odchylky kryje (UI ukáže jejich údaje).
+     */
+    class NeverohodnyCas(
+        val duvod: DuvodNeverohodnehoCasu,
+        val potvrzeni: TokenPotvrzeni?,
+        val ocekavanyCas: Long? = null,
+        val kryje: Set<DuvodNeverohodnehoCasu> = emptySet(),
+    ) : ProdejVysledek<Nothing> {
         override fun toString() = "NeverohodnyCas($duvod, potvrditLze=${potvrzeni != null})"
     }
 
@@ -137,6 +155,9 @@ enum class DuvodNeverohodnehoCasu {
     PRED_CASEM_FS,
     ROK_PRED_POTVRZENYM,
     OVERIT_DATUM,
+
+    /** Pravidlo 2a (docs/29): živá kotva ukazuje odchylku nad 10 min od času FS; potvrditelné za PINem. */
+    ODCHYLKA_OD_FS,
 }
 
 /** Neplatný vstup prodeje (docs/25 kap. 5.1). */
