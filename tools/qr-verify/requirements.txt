@@ -1,0 +1,5 @@
+# Orákulum pro zlaté vektory QR (docs/34 kap. 5, U14). Jen vývojový nástroj, mimo Gradle a CI.
+# Instalace: .venv/bin/pip install --require-hashes --only-binary :all: -r tools/qr-verify/requirements.txt
+# Renovate smí segno povýšit jen po úspěšném: .venv/bin/python tools/qr-verify/generuj_vektory.py --kontrola
+segno==1.6.6 \
+    --hash=sha256:28c7d081ed0cf935e0411293a465efd4d500704072cdb039778a2ab8736190c7

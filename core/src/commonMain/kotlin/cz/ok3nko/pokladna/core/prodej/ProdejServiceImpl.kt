@@ -21,6 +21,7 @@ import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.core.model.UcelCisla
 import cz.ok3nko.pokladna.core.model.ZpusobVraceni
 import cz.ok3nko.pokladna.core.platform.StavRady
+import cz.ok3nko.pokladna.core.qr.Spayd
 import cz.ok3nko.pokladna.core.rada.KontextProdeje
 import cz.ok3nko.pokladna.core.rada.Predprodej
 import cz.ok3nko.pokladna.core.rada.Prideleni
@@ -84,6 +85,10 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
     ): ProdejVysledek<RezervaceQr> {
         overQr(celkem, castHotove)?.let { return it }
         val ch = castHotove.hodnota
+        // U6: SPAYD unese nejvýš 9 999 999,99 Kč; kontrola před spotřebováním čísla
+        if (celkem.hodnota - ch > Spayd.MAX_CASTKA_HAL) {
+            return ProdejVysledek.NeplatnyVstup(ChybaVstupu.CastkaQrMimoRozsah)
+        }
         val pravidla = ValidaceProdeje.PravidlaDoplnku(zaokrouhleni = false, spropitne = true, maxSpropitne = ch)
         val pol = when (val v = ValidaceProdeje.polozky(polozky, celkem.hodnota, doplnek, pravidla)) {
             is ValidaceProdeje.Vysledek.Chyba -> return ProdejVysledek.NeplatnyVstup(v.chyba)

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Popisky účtenky (docs/34 U8): mapují se na core.uctenka.TextyUctenky, klíče receipt_*. Obsah účtenky se skládá
+     z těchto textů a hodnot v core (číslo dokladu, částky, POK se doplňují za popisek). -->
+<resources>
+    <string name="receipt_test_environment">NEPLATNÝ DOKLAD – TESTOVACÍ PROSTŘEDÍ</string>
+    <string name="receipt_copy">KOPIE</string>
+    <string name="receipt_company_id">IČO</string>
+    <string name="receipt_non_vat_payer">Neplátce DPH</string>
+    <string name="receipt_storno_of">STORNO dokladu č.</string>
+    <string name="receipt_storno_refund">STORNO – vrácení</string>
+    <string name="receipt_number">Doklad č.</string>
+    <string name="receipt_total">CELKEM</string>
+    <string name="receipt_paid_cash">Zaplaceno hotově</string>
+    <string name="receipt_paid_transfer">Zaplaceno převodem (QR)</string>
+    <string name="receipt_refunded_cash">Vráceno hotově</string>
+    <string name="receipt_refunded_transfer">Vráceno převodem (QR)</string>
+    <string name="receipt_qr_payment_vs">Platba QR, VS</string>
+    <string name="receipt_eet_pok">EET POK</string>
+    <string name="receipt_eet_pending">EET: čeká na potvrzení</string>
+    <string name="receipt_unit">EJ</string>
+    <string name="receipt_register">pokladna</string>
+    <string name="receipt_taxpayer_id">EIČ</string>
+    <string name="receipt_refund_to_document">Vrácení k dokladu č.</string>
+    <string name="receipt_refund">Vrácení</string>
+    <string name="receipt_goods">Zboží</string>
+    <string name="receipt_currency">Kč</string>
+    <string name="receipt_pdf_title">Účtenka</string>
+    <string name="receipt_pdf_title_test">Účtenka TEST</string>
+</resources>

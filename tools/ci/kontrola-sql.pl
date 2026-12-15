@@ -6,6 +6,9 @@
 # mohl přidat i shared nebo aplikace. Výjimky jsou vázané na přesné cesty (bz 2), ne na název souboru:
 #   core/src/jvmCommon/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruFile.kt  (Android a JVM)
 #   core/src/iosMain/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruIos.kt     (iOS)
+#   shared/src/androidMain/kotlin/cz/ok3nko/pokladna/uctenka/PdfUctenkyAndroid.kt a
+#   shared/src/iosMain/kotlin/cz/ok3nko/pokladna/uctenka/PdfUctenkyIos.kt      (PDF účtenky v cache/uctenky a úklid
+#                                                                             po 24 h, docs/34, autor 15. 12. 2026)
 #   core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/log/*.kt               (rotace a export logu ve vlastním
 #                                                                             adresáři logs/export-logu, nikdy adresář DB)
 # Cesta se porovnává od kořene repa, kotveně ^ (git ls-files dává relativní cesty). Samotest předá
@@ -111,7 +114,9 @@ sub vyjimka_souboru {
     my $r = relativni($f);
     return $r =~ m{^core/src/jvmCommon/\Q$BALICEK\E/db/UpravySouboruFile\.kt$}
         || $r =~ m{^core/src/iosMain/\Q$BALICEK\E/db/UpravySouboruIos\.kt$}
-        || $r =~ m{^core/src/commonMain/\Q$BALICEK\E/log/[^/]+\.kt$};
+        || $r =~ m{^core/src/commonMain/\Q$BALICEK\E/log/[^/]+\.kt$}
+        || $r eq 'shared/src/androidMain/kotlin/cz/ok3nko/pokladna/uctenka/PdfUctenkyAndroid.kt'
+        || $r eq 'shared/src/iosMain/kotlin/cz/ok3nko/pokladna/uctenka/PdfUctenkyIos.kt';
 }
 
 my $CTENI_ZARIZENI = "core/src/commonMain/\Q$BALICEK\E/zarizeni/CteniZarizeni\\.kt";

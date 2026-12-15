@@ -60,6 +60,10 @@ interface ProdejService {
     /**
      * T3: storno jako samostatná záporná tržba (`celk_trzba = −castka`). [doplnek] jen [Doplnek.Zaokrouhleni]
      * a jen [ZpusobVraceni.HOTOVE] (kontrolor N5). P3 A: storno odmítnuté tržby jde (varování).
+     *
+     * U10 (docs/34): UI nesmí z původní tržby kopírovat syntetickou položku doplňku (název „Zaokrouhlení“ /
+     * „Spropitné“ je vyhrazený a v [polozky] ho validace odmítne jako [ChybaVstupu.Polozka]); doplněk předává
+     * jen jako [doplnek] ([Doplnek.Zaokrouhleni]).
      */
     suspend fun storno(
         puvodni: TrzbaId,

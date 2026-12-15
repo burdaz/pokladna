@@ -54,17 +54,26 @@ internal object ValidaceProdeje {
     /** Položka (kap. 5.1); `null` = neplatná. Název se ořeže. */
     private fun polozka(p: NovaPolozka): NovaPolozka? {
         val nazev = p.nazev.trim()
+        // U10 (docs/34): vyhrazený název doplňku nesmí zadat obsluha, syntetická položka vzniká až po validaci
+        if (NazvyDoplnku.jeDoplnek(nazev)) return null
         val m = p.mnozstviTisicin
         val c = p.cenaJednotkova.hodnota
         val cc = p.cenaCelkem.hodnota
         val soucin = if (m in -MAX_MNOZSTVI..MAX_MNOZSTVI && c in -MAX_CENA..MAX_CENA) nasob(m, c) else null
-        val platna = nazev.length in 1..MAX_NAZEV && nazev.none(::zakazanyZnak) && m != 0L &&
+        val platna = nazev.length in 1..MAX_NAZEV && !ValidaceTextu.obsahujeZakazany(nazev) && m != 0L &&
             cc in -MAX_CENA..MAX_CENA && soucin != null && cc == deleniOdNuly(soucin, TISICIN_KUS)
         return if (platna) p.copy(nazev = nazev) else null
     }
 
-    /** Řídicí znaky a Unicode Cf (U+200B–F, U+202A–E, U+2066–9 …; bezpecak N3). */
-    private fun zakazanyZnak(ch: Char): Boolean = ch.isISOControl() || ch.category == CharCategory.FORMAT
+    /**
+     * Textový popis (název položky, popis sortimentu účtenky, docs/34 kap. 9.1): ořezaný, 1–[MAX_NAZEV] znaků,
+     * bez řídicích znaků, Cf, U+2028/2029 a osamocených náhradních znaků ([ValidaceTextu]); jinak `null`.
+     * Vyhrazené názvy doplňku zde nevadí.
+     */
+    fun ocistiPopis(text: String): String? {
+        val t = text.trim()
+        return t.takeIf { it.length in 1..MAX_NAZEV && !ValidaceTextu.obsahujeZakazany(it) }
+    }
 
     /** Součin s kontrolou přetečení; `null` = přeteklo. */
     fun nasob(a: Long, b: Long): Long? {
@@ -88,7 +97,7 @@ internal object ValidaceProdeje {
     const val MAX_MNOZSTVI = 99_999_000L
     const val MAX_CENA = 9_999_999_999L
     const val TISICIN_KUS = 1_000L
-    const val ZAOKROUHLENI = "Zaokrouhlení"
-    const val SPROPITNE = "Spropitné"
+    const val ZAOKROUHLENI = NazvyDoplnku.ZAOKROUHLENI
+    const val SPROPITNE = NazvyDoplnku.SPROPITNE
     private const val KC = 100L
 }

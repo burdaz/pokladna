@@ -6,3 +6,9 @@ Licensed under the Apache License, Version 2.0.
 This product includes software derived from Kotlin/KMP-App-Template
 (https://github.com/Kotlin/KMP-App-Template), Copyright JetBrains s.r.o.,
 licensed under the Apache License, Version 2.0 (iosApp/ Xcode project, Gradle setup).
+
+This product includes software derived from the QR Code generator library by Project Nayuki
+(https://www.nayuki.io/page/qr-code-generator-library, https://github.com/nayuki/QR-Code-generator),
+Copyright (c) Project Nayuki, licensed under the MIT License (core/src/commonMain/.../qr/QrKoder.kt and
+ReedSolomon.kt; modified: Kotlin Multiplatform port, alphanumeric mode and error correction level M only).
+The full MIT license text is in the header of those source files.
