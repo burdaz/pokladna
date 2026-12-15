@@ -516,6 +516,20 @@ internal class AndroidTrezorDoplnekTest {
         assertContentEquals(vadny, souborProd.readBytes())
     }
 
+    /** Soubor stavu jako symlink (i na platný soubor) se nenásleduje: `Nedostupny(KOD_TREZOR_IO)`, nic se nezapíše. */
+    @Test
+    fun souborStavuJakoSymlinkJeIo() {
+        val cil = File(adresar, "cil.bin")
+        cil.writeBytes(platne())
+        android.system.Os.symlink(cil.absolutePath, souborProd.absolutePath)
+        val t = trezor()
+        assertEquals(Trezor.Nedostupny(KOD_TREZOR_IO), t.stavyRady(prod))
+        assertEquals(Trezor.Nedostupny(KOD_TREZOR_IO), t.casFs(prod))
+        assertFalse(t.ulozStavRady(prod, StavRady(2027, 2, 1)))
+        assertFalse(t.odlozVadnyStav(prod))
+        assertContentEquals(platne(), cil.readBytes())
+    }
+
     /** `existujeAlias`: záložní větev (po `Nedostupny` z úložiště klíčů) vyžaduje i `isKeyEntry`. */
     @Test
     fun aliasBezKlicePrazdnyNeniAlias() {

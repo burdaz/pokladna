@@ -19,7 +19,8 @@ interface Hodiny {
 
     /**
      * Pevná hodnota implementace (docs/29 kap. 2.3, O-C5): `true` jen po kontraktním testu na zařízení (uspat ≥ 5 min,
-     * Δmono ≈ Δreal ± 1 s; `SpanekHodinTest`, PR 7a). Android zůstává `false` až do pilotu (docs/32 Q5 B). Bez ní `core` z kotvy neextrapoluje: `StavCasu.zivy = false`, pravidlo 2a ani
+     * Δmono ≈ Δreal ± 1 s; `SpanekHodinTest`, PR 7a). Android zůstává `false` až do pilotu (docs/32 Q5 B). Bez ní
+     * `core` z kotvy neextrapoluje: `StavCasu.zivy = false`, pravidlo 2a ani
      * automatické splnění pravidel 3 a 5 neplatí. Android `SystemClock.elapsedRealtime()`, iOS `CLOCK_MONOTONIC_RAW`
      * nebo `mach_continuous_time()` (ne `CLOCK_UPTIME_RAW`, ne `systemUptime`).
      */
@@ -123,7 +124,10 @@ interface ZarizeniTrezor {
     /** Čas FS v s od epochy (P1 A, docs/25 kap. 2.2); `Chybi` = nikdy nezapsán. */
     fun casFs(prostredi: EetEnvironment): Trezor<Long>
 
-    /** Monotónní maximum; mimo 1 767 222 000 ≤ cas < 4 102 441 200 (SEČ 2026–2099) → `false` (po `PRIJATO` prvního zaslání, jen při shodě s hodinami ≤ 300 s). */
+    /**
+     * Monotónní maximum; mimo 1 767 222 000 ≤ cas < 4 102 441 200 (SEČ 2026–2099) → `false` (po `PRIJATO`
+     * prvního zaslání, jen při shodě s hodinami ≤ 300 s).
+     */
     fun ulozCasFs(prostredi: EetEnvironment, cas: Long): Boolean
 
     /** `Nalezeno(true/false)` | `Nedostupny(kod)`; bez načtení klíče. */

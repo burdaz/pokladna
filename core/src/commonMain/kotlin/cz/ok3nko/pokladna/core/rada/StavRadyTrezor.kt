@@ -174,6 +174,9 @@ internal class StavRadyTrezor(
     /** Rozběhnuté (nebo dokončené, dosud nepoužité) čtení trezoru – single-flight i přes vypršení limitu. */
     private var bezici: Deferred<Nacteni>? = null
 
+    /** Rozběhnuté čtení pro testy (zastaralé čtení se po opravě zruší). */
+    internal val bezicimCtenim: Deferred<*>? get() = bezici
+
     @Suppress("ReturnCount") // jen PRODUKCE, single-flight, zavírání, vypršení
     suspend fun nactiJednou() {
         if (prostredi != EetEnvironment.PRODUKCE || nacteno) return
@@ -268,36 +271,56 @@ internal class StavRadyTrezor(
     suspend fun oprav(): OpravaTrezoru {
         if (prostredi != EetEnvironment.PRODUKCE) return OpravaTrezoru.NeniCo
         if (!scope.isActive) return OpravaTrezoru.Selhalo(KOD_VYJIMKA_TREZORU) // core se zavírá: nic nepřejmenovat
-        if (!zamkni(cteni)) return OpravaTrezoru.Selhalo(KOD_CASOVY_LIMIT)
+        // jeden společný limit pro zámky i čtení (< `BranaDb.LIMIT_CEKANI` zavření); samotné přejmenování ho nečerpá
+        val konec = TimeSource.Monotonic.markNow() + limitCteni
+        if (!zamkni(cteni, konec)) return OpravaTrezoru.Selhalo(KOD_CASOVY_LIMIT)
         val vysledek = try {
-            if (!zamkni(zapisy)) return OpravaTrezoru.Selhalo(KOD_CASOVY_LIMIT)
+            if (!zamkni(zapisy, konec)) return OpravaTrezoru.Selhalo(KOD_CASOVY_LIMIT)
             try {
-                opravaPodZamky()
+                opravaPodZamky(konec)
             } finally {
                 zapisy.unlock()
             }
         } finally {
             cteni.unlock()
         }
-        // varianta A (autor): maxima přidělená v TOMTO běhu (jen paměť běhu, nikdy z DB) hned do nového souboru
-        if (vysledek == OpravaTrezoru.Ok) zapisBehovychMaxim()
+        // varianta A (autor): maxima z paměti TOHOTO běhu (nikdy z DB) jsou už v `cekajici`; zapsat do nového souboru
+        if (vysledek == OpravaTrezoru.Ok) posledniZapis = scope.launch { zapisy.withLock { zapisCekajici() } }
         return vysledek
     }
 
     /**
-     * Pod zámky: znovu přečíst (s limitem), před přejmenováním ověřit, že core není zavřen; přejmenování i audit
-     * jsou nezrušitelné (audit s výsledkem se zapíše vždy, když k přejmenování došlo). Přejmenování samo bez limitu:
-     * opuštěné by zanechalo přejmenování bez auditu.
+     * Pod zámky: znovu přečíst (s limitem), pak **přejmenování a audit s výsledkem v jedné zápisové operaci**
+     * (`zapis.zapis`: brána se ověří těsně před přejmenováním – zavřená DB = `Selhalo` bez přejmenování – a zavření
+     * driveru počká na rozběhnutý zápis, takže přejmenování bez auditu nenastane). Přejmenování nemá limit.
      */
     @Suppress("ReturnCount") // NeniCo / limit / zavřeno / selhání / Ok
-    private suspend fun opravaPodZamky(): OpravaTrezoru {
-        val znovu = ctiSLimitem() ?: return OpravaTrezoru.Selhalo(KOD_CASOVY_LIMIT)
+    private suspend fun opravaPodZamky(konec: TimeSource.Monotonic.ValueTimeMark): OpravaTrezoru {
+        val znovu = ctiSLimitem(konec) ?: return OpravaTrezoru.Selhalo(KOD_CASOVY_LIMIT)
+        if (znovu is Trezor.Nedostupny && znovu.kod == KOD_VYJIMKA_TREZORU) {
+            return OpravaTrezoru.Selhalo(KOD_VYJIMKA_TREZORU) // zrušené čtení (zavírání) nebo výjimka trezoru
+        }
         val kod = (znovu as? Trezor.Nedostupny)?.kod?.takeIf { it == KOD_TREZOR_VADNY }
             ?: return OpravaTrezoru.NeniCo
-        if (!scope.isActive) return OpravaTrezoru.Selhalo(KOD_VYJIMKA_TREZORU)
-        val ok = withContext(NonCancellable + Dispatchers.IO) { trezor.odlozVadnyStav(prostredi) }
-        withContext(NonCancellable) { auditOpravy(kod, ok) }
+        val ok = try {
+            withContext(NonCancellable) {
+                zapis.zapis {
+                    val odlozeno = trezor.odlozVadnyStav(prostredi)
+                    val detail = KrokZarizeni.detail(OperaceTrezoru.OPRAVA, kod) +
+                        ";vysledek=" + if (odlozeno) "OK" else "SELHALO"
+                    udalostQueries.zapsat(ted(), TypUdalosti.TREZOR_NEDOSTUPNY, detail)
+                    odlozeno
+                }
+            }
+        } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
+            // zavřená DB (brána) nebo selhání zápisu: bez přejmenování, resp. transakce vrácena
+            log?.w { "Oprava trezoru nepovedla: ${e::class.simpleName}" }
+            return OpravaTrezoru.Selhalo(KOD_VYJIMKA_TREZORU)
+        }
         if (!ok) return OpravaTrezoru.Selhalo(kod)
+        // maxima z tohoto běhu (načtená z trezoru v běhu ∪ přidělená v běhu; nikdy DB) → do nového souboru
+        val maxima = stavy.associate { (it.rok to it.z) to it.posledni }
+        cekajici.update { m -> maxima.entries.fold(m) { a, (k, n) -> a + (k to maxOf(n, a[k] ?: 0)) } }
         val blokovalo = k5Cteni != null
         bezici?.cancel()
         bezici = null
@@ -305,46 +328,40 @@ internal class StavRadyTrezor(
         nactene = emptyMap()
         podpora = null
         k5Cteni = null
-        cteniSelhalo = false
+        // `cteniSelhalo` se NEnuluje: vynuluje ho až úspěšné čtení (Q6 A: kontrola hodin proběhla bez trezoru)
         if (blokovalo) withContext(NonCancellable + zapis.dispatcher) { poZmene() }
         return OpravaTrezoru.Ok
     }
 
-    /** Čtení stavů s limitem [limitCteni] (odděleně od volajícího, v reálném čase); `null` = vypršelo. */
-    private suspend fun ctiSLimitem(): Trezor<List<StavRady>>? {
+    /**
+     * Čtení stavů do [konec] (odděleně od volajícího, v reálném čase); `null` = vypršelo. Zrušení čtení zevnitř
+     * (zavírání core) při nezrušeném volajícím = `Nedostupny(KOD_VYJIMKA_TREZORU)`.
+     */
+    private suspend fun ctiSLimitem(konec: TimeSource.Monotonic.ValueTimeMark): Trezor<List<StavRady>>? {
         val d = scope.async(Dispatchers.IO) { trezor.stavyRady(prostredi) }
-        return withContext(Dispatchers.Default) { withTimeoutOrNull(limitCteni) { d.await() } }
-    }
-
-    /** Zámek s limitem [limitCteni] v reálném čase; `false` = nezískán (zaseklé čtení nebo zápis drží zámek). */
-    private suspend fun zamkni(m: Mutex): Boolean = withContext(Dispatchers.Default) {
-        val konec = TimeSource.Monotonic.markNow() + limitCteni
-        while (!m.tryLock()) {
-            if (konec.hasPassedNow()) return@withContext false
-            delay(POLL_ZAMKU_MS)
-        }
-        true
-    }
-
-    private fun zapisBehovychMaxim() {
-        val davka = vBehu
-        if (davka.isEmpty()) return
-        cekajici.update { m -> davka.entries.fold(m) { a, (k, n) -> a + (k to maxOf(n, a[k] ?: 0)) } }
-        posledniZapis = scope.launch { zapisy.withLock { zapisCekajici() } }
-    }
-
-    /** Audit opravy bez omezení 1×/24 h (každá oprava je výslovná akce obsluhy); selhání zápisu jen log. */
-    private suspend fun auditOpravy(kod: Int, ok: Boolean) {
-        try {
-            val t = ted()
-            val detail = KrokZarizeni.detail(OperaceTrezoru.OPRAVA, kod) + ";vysledek=" + if (ok) "OK" else "SELHALO"
-            zapis.zapis { udalostQueries.zapsat(t, TypUdalosti.TREZOR_NEDOSTUPNY, detail) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            log?.w { "Audit opravy trezoru selhal: ${e::class.simpleName}" }
+        return try {
+            withContext(Dispatchers.Default) { withTimeoutOrNull(zbyva(konec)) { d.await() } }
+        } catch (@Suppress("SwallowedException") e: CancellationException) {
+            currentCoroutineContext().ensureActive() // zrušen volající → výjimka dál
+            Trezor.Nedostupny(KOD_VYJIMKA_TREZORU)
         }
     }
+
+    private fun zbyva(konec: TimeSource.Monotonic.ValueTimeMark): Duration =
+        (konec - TimeSource.Monotonic.markNow()).coerceAtLeast(Duration.ZERO)
+
+    /**
+     * Zámek do [konec] v reálném čase; `false` = nezískán (zaseklé čtení nebo zápis drží zámek). `tryLock` nemá
+     * vlastníka, takže lze získat v jiném kontextu a uvolnit ve volající korutině.
+     */
+    private suspend fun zamkni(m: Mutex, konec: TimeSource.Monotonic.ValueTimeMark): Boolean =
+        withContext(Dispatchers.Default) {
+            while (!m.tryLock()) {
+                if (konec.hasPassedNow()) return@withContext false
+                delay(POLL_ZAMKU_MS)
+            }
+            true
+        }
 
     /** Neúspěšné načtení: audit 1×/24 h a K5 (bezpecak S3, N-2.3). DB zavřená → jen log. */
     private suspend fun nedostupne(kod: Int) {

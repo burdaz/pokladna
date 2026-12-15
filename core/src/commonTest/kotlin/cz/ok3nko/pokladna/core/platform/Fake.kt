@@ -50,11 +50,15 @@ internal class FakeTrezor(
     var odlozeno = 0
     var odlozitUspeje = true
 
+    /** Těsně před přejmenováním vadného souboru (souběh opravy se zavřením). */
+    var priOdlozeni: (() -> Unit)? = null
+
     /** Jako skutečný trezor: odloží jen vadný stav (`stavyVysledek` = `Nedostupny(KOD_TREZOR_VADNY)`). */
     override fun odlozVadnyStav(prostredi: EetEnvironment): Boolean {
         hod("odlozVadnyStav")
         val vadny = (stavyVysledek as? Trezor.Nedostupny)?.kod == KOD_TREZOR_VADNY
         if (!vadny || !odlozitUspeje) return false
+        priOdlozeni?.invoke()
         odlozeno++
         stavyVysledek = null
         stavy[prostredi]?.clear()

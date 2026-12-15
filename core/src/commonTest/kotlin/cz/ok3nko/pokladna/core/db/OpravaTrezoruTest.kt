@@ -10,11 +10,20 @@ import cz.ok3nko.pokladna.core.platform.StavRady
 import cz.ok3nko.pokladna.core.platform.Trezor
 import cz.ok3nko.pokladna.core.prodej.DuvodBlokaceProdeje
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.core.rada.StavRadyTrezor
+import cz.ok3nko.pokladna.core.zarizeni.StavZnacky
+import cz.ok3nko.pokladna.core.zarizeni.VysledekKroku7
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * docs/32 kap. 3.4, 11.2: `PokladnaCore.opravTrezor` – opětovné čtení pod zámkem, `NeniCo` pro jiné kódy a PG,
@@ -173,8 +182,114 @@ class OpravaTrezoruTest {
         assertEquals(k5, c.prodej.prodejHotove(listOf(pol()), h(4_500)))
         assertEquals(OpravaTrezoru.Ok, c.opravTrezor())
         assertTrue(c.udalosti().contains("TREZOR_NEDOSTUPNY|op=OPRAVA;kod=$KOD_TREZOR_VADNY;vysledek=OK"))
+        realne { c.prepocetPoOprave?.join() } // přepočet kroku 7 běží asynchronně po vrácení výsledku
         c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok()
         assertTrue(c.upozorneni.value.none { it is UpozorneniPriOtevreni.TrezorNedostupny }, "${c.upozorneni.value}")
+        assertEquals(false, c.krok7.k5BlokujeCteni)
+    }
+
+    /** D3: po opravě se příznaky čtení z kroku 7 zahazují (`poZapisu` jinak přebírá staré K5). */
+    @Test
+    fun bezCteniTrezoruZahodiPriznakyCteni() {
+        val k = VysledekKroku7(
+            null,
+            KOD_TREZOR_VADNY,
+            StavZnacky.CEKA_BLOKUJE,
+            uplny = false,
+            dlouhodobe = true,
+            k5BlokujeCteni = true,
+            vyreseno = true,
+        )
+        val b = k.bezCteniTrezoru()
+        assertEquals(null, b.trezorNedostupny)
+        assertTrue(b.uplny)
+        assertEquals(false, b.k5BlokujeCteni)
+        assertEquals(false, b.dlouhodobe)
+        assertEquals(StavZnacky.CEKA_BLOKUJE, b.znacka)
+        assertTrue(b.poVyreseni, "vyřešení rozhodnutí se zachovává")
+    }
+
+    /** Souběh opravy se zavřením: přejmenování a audit jsou jedna zápisová operace, zavření na ni počká. */
+    @OptIn(DelicateCoroutinesApi::class)
+    @Test
+    fun opravaSoubezneSeZavrenimMaAudit() = sCore { a ->
+        val o = Otevirac(a)
+        val c = o.produkce()
+        o.trezor.stavyVysledek = vadny
+        var zavreni: Deferred<Unit>? = null
+        o.trezor.priOdlozeni = {
+            zavreni = GlobalScope.async(Dispatchers.Default) { c.zavri() }
+            Thread.sleep(300) // zavření už běží a čeká na rozběhnutou zápisovou operaci
+        }
+        assertEquals(OpravaTrezoru.Ok, c.opravTrezor())
+        realne { zavreni?.await() }
+        assertEquals(1, o.trezor.odlozeno)
+        val c2 = o.prod()
+        assertTrue(c2.udalosti().contains("TREZOR_NEDOSTUPNY|op=OPRAVA;kod=$KOD_TREZOR_VADNY;vysledek=OK"))
+    }
+
+    /** `Selhalo(KOD_CASOVY_LIMIT)`: zaseklé čtení trezoru. */
+    @Test
+    fun opravaLimitCteni() = sCore { a ->
+        val o = Otevirac(a)
+        val c = o.produkce()
+        c.stavRady.limitCteni = 300.milliseconds
+        o.trezor.stavyVysledek = vadny
+        o.trezor.priCteniStavu = { Thread.sleep(1_500) }
+        assertEquals(OpravaTrezoru.Selhalo(StavRadyTrezor.KOD_CASOVY_LIMIT), c.opravTrezor())
+        assertEquals(0, o.trezor.odlozeno)
+        assertEquals(0, c.udalosti().count { it.contains("op=OPRAVA") })
+    }
+
+    /** `Selhalo(KOD_CASOVY_LIMIT)`: zámek zápisu drží pomalý zápis stavu. */
+    @Test
+    fun opravaLimitZamku() = sCore { a ->
+        val o = Otevirac(a)
+        val c = o.produkce()
+        c.stavRady.limitCteni = 300.milliseconds
+        o.trezor.stavyVysledek = vadny
+        o.trezor.priZapisuStavu = { Thread.sleep(1_500) }
+        c.stavRady.poCommitu(StavRady(ROK, 1, 5)) // rozběhne zápis, který drží zámek
+        assertEquals(OpravaTrezoru.Selhalo(StavRadyTrezor.KOD_CASOVY_LIMIT), c.opravTrezor())
+        assertEquals(0, o.trezor.odlozeno)
+    }
+
+    /**
+     * Zastaralé čtení (rozběhnuté před opravou) se po opravě zruší a nepoužije; `cteniSelhalo` oprava nenuluje –
+     * vynuluje ho až úspěšné čtení při dalším prodeji.
+     */
+    @Test
+    fun opravaZrusiZastaraleCteniANenulujeCteniSelhalo() = sCore { a ->
+        val o = Otevirac(a)
+        val c = o.produkce()
+        c.stavRady.limitCteni = 300.milliseconds
+        var n = 0
+        o.trezor.priCteniStavu = { if (n++ == 0) Thread.sleep(1_500) }
+        c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok() // čtení vyprší, prodej běží
+        assertTrue(c.stavRady.cteniSelhalo)
+        val stare = checkNotNull(c.stavRady.bezicimCtenim)
+        o.trezor.stavyVysledek = vadny
+        assertEquals(OpravaTrezoru.Ok, c.opravTrezor())
+        assertTrue(stare.isCancelled, "zastaralé čtení zrušeno")
+        assertEquals(null, c.stavRady.bezicimCtenim)
+        assertTrue(c.stavRady.cteniSelhalo, "oprava příznak nenuluje")
+        c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok()
+        assertEquals(false, c.stavRady.cteniSelhalo, "úspěšné čtení ho vynuluje")
+    }
+
+    /** Maxima zapsaná po opravě = paměť běhu: načtená z trezoru v běhu ∪ přidělená v běhu; nikdy DB. */
+    @Test
+    fun opravaZapiseNactenaIPrideleneMaximaZBehu() = sCore { a ->
+        val o = Otevirac(a)
+        o.trezor.stavy[EetEnvironment.PRODUKCE] = mutableListOf(StavRady(ROK, 2, 50), StavRady(STARSI, 1, 50))
+        val c = o.prodejni(EetEnvironment.PRODUKCE) { t -> t.trzba(porad = t.cislo(z = 1)) }
+        c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok() // načte trezor, přidělí (ROK, 1, 2)
+        realne { c.stavRady.dokonci() }
+        o.trezor.stavyVysledek = vadny
+        assertEquals(OpravaTrezoru.Ok, c.opravTrezor())
+        realne { c.stavRady.dokonci() }
+        val v = o.trezor.stavy[EetEnvironment.PRODUKCE].orEmpty().toSet()
+        assertEquals(setOf(StavRady(ROK, 2, 50), StavRady(STARSI, 1, 50), StavRady(ROK, 1, 2)), v)
     }
 
     /**

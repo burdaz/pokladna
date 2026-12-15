@@ -20,9 +20,12 @@ import kotlin.test.fail
  * 3. `-Pandroid.testInstrumentationRunnerArguments.spanek_zacatek=<wall>,<elapsed>,<uptime>,<auto>` ověří
  *    `Δelapsed − Δuptime ≥ 5 min` (telefon prokazatelně spal) a `|Δelapsed − Δwall| ≤ 1 s`.
  *
- * Neprůkazné (`assume`, ne prošlo) je jen: telefon nespal ≥ 5 min, nebo odchylka > 1 s při zapnutém automatickém
- * čase (`AUTO_TIME` v kterékoli fázi: NTP/NITZ mohly hodiny přestavit). Odchylka > 1 s při vypnutém automatickém čase
- * test **shodí** (hodiny podle `elapsedRealtime` spánek nepočítají správně). Hodnoty jdou argumentem, protože
+ * Spánek se při vypnutém automatickém čase měří jako `Δwall − Δuptime` (wall je spolehlivá reference; kdyby
+ * `elapsedRealtime` spánek nepočítal, bylo by `Δelapsed ≈ Δuptime` a test by to nepoznal), při zapnutém jako
+ * `Δelapsed − Δuptime`. Neprůkazné (`assume`, ne prošlo) je jen: telefon nespal ≥ 5 min, nebo odchylka > 1 s při
+ * zapnutém automatickém čase (`AUTO_TIME` v kterékoli fázi: NTP/NITZ mohly hodiny přestavit). Odchylka > 1 s při
+ * vypnutém automatickém čase test **shodí**. Výstup (instrumentace i logcat, tag `SpanekHodin`) vždy začíná
+ * PROŠLO / SELHALO / NEPRŮKAZNÉ a nese všechny hodnoty Δ. Hodnoty jdou argumentem, protože
  * `connectedAndroidDeviceTest` testovací balíček po běhu odinstaluje. Bez argumentu se test přeskočí. Emulátor spánek
  * nesimuluje. Výsledek se vždy vypíše do výstupu instrumentace.
  */
@@ -68,18 +71,25 @@ internal class SpanekHodinTest {
         val dElapsed = SystemClock.elapsedRealtime() - d[1]
         val dUptime = SystemClock.uptimeMillis() - d[2]
         val auto = d[AUTO_INDEX] != 0L || autoCas() != 0
-        val spal = dElapsed - dUptime
         val rozdil = dElapsed - dWall
-        vypis(
-            "Δwall=$dWall ms, Δelapsed=$dElapsed ms, Δuptime=$dUptime ms, spánek≈$spal ms, " +
-                "Δelapsed−Δwall=$rozdil ms, auto=$auto",
-        )
-        assumeTrue("neprůkazné: telefon nespal ≥ 5 min (Δelapsed − Δuptime = $spal ms)", spal >= MIN_SPANEK_MS)
-        if (abs(rozdil) > MEZ_MS) {
-            assumeTrue("neprůkazné: automatický čas mohl hodiny přestavit (Δelapsed − Δwall = $rozdil ms)", !auto)
+        // vypnutý automatický čas: wall je spolehlivá reference, spánek = Δwall − Δuptime (i když elapsedRealtime
+        // spánek nepočítá, Δelapsed ≈ Δuptime); zapnutý: wall mohl skočit, spánek = Δelapsed − Δuptime
+        val spal = if (auto) dElapsed - dUptime else dWall - dUptime
+        val hlavicka = "Δwall=$dWall ms, Δelapsed=$dElapsed ms, Δuptime=$dUptime ms, spánek≈$spal ms " +
+            "(${if (auto) "Δelapsed−Δuptime" else "Δwall−Δuptime"}), Δelapsed−Δwall=$rozdil ms, auto=$auto"
+        if (spal < MIN_SPANEK_MS) {
+            vypis("NEPRŮKAZNÉ: telefon nespal ≥ 5 min; $hlavicka")
+            assumeTrue("neprůkazné: telefon nespal ≥ 5 min", false)
+        }
+        if (abs(rozdil) <= MEZ_MS) {
+            vypis("PROŠLO: elapsedRealtime počítá spánek (|Δelapsed − Δwall| ≤ 1 s); $hlavicka")
+        } else if (auto) {
+            vypis("NEPRŮKAZNÉ: automatický čas mohl hodiny přestavit; $hlavicka")
+            assumeTrue("neprůkazné: automatický čas", false)
+        } else {
+            vypis("SELHALO: elapsedRealtime nepočítá spánek správně; $hlavicka")
             fail("elapsedRealtime nepočítá spánek správně: Δelapsed − Δwall = $rozdil ms (automatický čas vypnut)")
         }
-        vypis("výsledek: elapsedRealtime počítá spánek (|Δelapsed − Δwall| ≤ 1 s)")
     }
 
     private companion object {

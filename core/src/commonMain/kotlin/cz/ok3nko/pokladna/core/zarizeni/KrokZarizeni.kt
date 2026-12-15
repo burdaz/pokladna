@@ -56,6 +56,12 @@ internal class VysledekKroku7(
      */
     val poVyreseni: Boolean get() = vyreseno || auditZnacky == DuvodObnovy.PO_ROZHODNUTI
 
+    /** Kopie bez příznaků čtení trezoru (po opravě trezoru, docs/32 kap. 3.4): úplné čtení, žádné K5 ze čtení. */
+    fun bezCteniTrezoru() = VysledekKroku7(
+        rozhodnuti, null, znacka, uplny = true, dlouhodobe = false, k5BlokujeCteni = false,
+        znackaDlouhodobe = znackaDlouhodobe, auditZnacky = auditZnacky, vyreseno = vyreseno,
+    )
+
     /** Kopie po vyřešení rozhodnutí: bez rozhodnutí, s novým stavem značky (příznaky čtení zůstanou). */
     fun sZnackou(stav: StavZnacky, audit: DuvodObnovy?) = VysledekKroku7(
         null, trezorNedostupny, stav, uplny, dlouhodobe, k5BlokujeCteni, znackaDlouhodobe, audit, vyreseno = true,

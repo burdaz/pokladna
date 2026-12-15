@@ -456,7 +456,7 @@ class PokladnaCore internal constructor(
      * krok 7 zopakuje celý: zapíše značku a zopakuje i kontrolu restartu řady. Stav se čte až na
      * `zapis.dispatcher` (souběh se `zkusZapsatZnacku`); instance rozhodnutí se mění jen při změně situace (op N-N1).
      */
-    internal suspend fun opakujKrok7() {
+    internal suspend fun opakujKrok7(poOprave: Boolean = false) {
         withContext(zapis.dispatcher) {
             val k = krok7
             val cekaZnacka = k.znacka == StavZnacky.CEKA_BLOKUJE || k.znacka == StavZnacky.CEKA_NEBLOKUJE
@@ -467,7 +467,8 @@ class PokladnaCore internal constructor(
                     brana.overOk()
                     val krok = krokZarizeni(db)
                     val ok = krok.zapisZnackuZnovu(k.auditZnacky)
-                    krok.poZapisu(k, if (ok) StavZnacky.ZAPSANA else k.znacka)
+                    // po opravě trezoru se příznaky čtení zahazují (jinak by se převzalo staré K5)
+                    krok.poZapisu(if (poOprave) k.bezCteniTrezoru() else k, if (ok) StavZnacky.ZAPSANA else k.znacka)
                 }
 
                 !k.uplny -> {
@@ -567,9 +568,13 @@ class PokladnaCore internal constructor(
             // brana.operace: zavření DB počká na rozběhnutou opravu; zavřená DB = Selhalo bez přejmenování
             brana.operace {
                 val v = stavRady.oprav()
-                // po opravě se krok 7 přepočítá (trezorová část: K5 a upozornění `TrezorNedostupny` zmizí hned)
+                // po opravě se krok 7 přepočítá (K5 a upozornění `TrezorNedostupny` zmizí), ale asynchronně ve scope
+                // core: výsledek opravy nečeká na trezor ani na `zapis.dispatcher`; zavření přepočet zruší
                 if (v == OpravaTrezoru.Ok) {
-                    runCatching { opakujKrok7() }.onFailure { log?.w { "Přepočet kroku 7: ${it::class.simpleName}" } }
+                    prepocetPoOprave = scope.launch {
+                        runCatching { opakujKrok7(poOprave = true) }
+                            .onFailure { log?.w { "Přepočet kroku 7: ${it::class.simpleName}" } }
+                    }
                 }
                 v
             }
@@ -578,6 +583,10 @@ class PokladnaCore internal constructor(
             OpravaTrezoru.Selhalo(KOD_VYJIMKA_TREZORU)
         }
     }
+
+    /** Přepočet kroku 7 po opravě trezoru (testy na něj čekají). */
+    @Volatile
+    internal var prepocetPoOprave: Job? = null
 
     /** Sestavení Dat tržby (docs/25 kap. 5.6); testy ho nahradí (`NeplatnaData`, oponent 24). */
     internal var sestavData: (Pokladna, String, Long, Long) -> String? = DataTrzby::sestav
