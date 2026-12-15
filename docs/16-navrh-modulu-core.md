@@ -858,6 +858,16 @@ WHEN new.stav_eet IS 'POTVRZENA' AND (old.stav_eet IS NOT 'CEKA' OR NOT EXISTS (
        OR (i.prostredi = 'PRODUKCE' AND p.test IS 0 AND lower(substr(p.pok, -3)) != '-ff'))))
 BEGIN SELECT RAISE(ABORT, 'potvrzeni bez prijateho pokusu'); END;
 
+-- Q-d A (autor 15. 12. 2026; 4. pojistka B-2, F6, `26` D11; vyměnitelný, Z11): mimo PLAYGROUND potvrdit jen
+-- s přijatým pokusem téže tržby (stejný POK a dat_prij), jehož podpis odpovědi FS byl ověřen (podpis_overen = 1;
+-- NULL i 0 = neověřeno). Bez db_info fail-closed jako PRODUKCE.
+CREATE TRIGGER trzba_potvrzeni_podpis BEFORE UPDATE OF stav_eet, pok, dat_prij ON trzba
+WHEN new.stav_eet IS 'POTVRZENA'
+ AND NOT EXISTS (SELECT 1 FROM db_info WHERE id = 1 AND prostredi = 'PLAYGROUND')
+ AND NOT EXISTS (SELECT 1 FROM pokus_odeslani p WHERE p.trzba_id = new.id AND p.stav = 'PRIJATO'
+                 AND p.pok = new.pok AND p.dat_prij IS new.dat_prij AND p.podpis_overen IS 1)
+BEGIN SELECT RAISE(ABORT, 'potvrzeni bez overeneho podpisu'); END;
+
 -- `28` kap. 3.2 (invariant U5): CEKA → ODMITNUTA jen z CEKA s posledním ukončeným pokusem tržby ODMITNUTO
 -- a kódem jiným než 4 (kód 4 = tržba čeká, R17; FAULT_CLIENT má kod_chyby NULL a projde).
 CREATE TRIGGER trzba_odmitnuti BEFORE UPDATE OF stav_eet ON trzba
@@ -1151,6 +1161,7 @@ WHERE stav_eet = 'CEKA' AND dalsi_pokus_po IS NOT NULL
 - **Storno** odkazuje na původní tržbu jen lokálně (`03` kap. 2.3). **v3.10 (O10):** vazba je buď `puvodni_trzba_id`, nebo `duvod_bez_vazby` (vratka bez vazby je v souladu s § 8 a PP, storno u FS technickou vazbu nemá); `puvodni_porad_cis` je nepovinné, formát hlídá trigger `trzba_storno`; storno bez vazby se odmítne, pokud číslo v DB existuje (dvojí vratka). Limit vratky bez vazby je jen měkký (UI), schéma ho nehlídá.
 - **Roční mazání (N11, v3.10; fáze 4):** výjimka ve vyměnitelném `trzba_vazba_nemenna` (ne v `trzba_data_nemenna`, ten je bez výjimky) je vázaná na audit: poslední `udalost` je `ROCNI_MAZANI` s `detail = 'rok=<Y>;trzba_max=<n>'` (Y = rok čísla prodeje) a převést jde jen storno s `id ≤ n`. Smí změnit jen `puvodni_trzba_id` → NULL a `duvod_bez_vazby` → `PRODEJ_NEDOSTUPNY`; storno z pozdějšího roku nese `puvodni_porad_cis` = číslo smazaného prodeje (u storna s vazbou ho `trzba_storno` vyžaduje). Převedené storno se do limitu storen počítá dál (podle `puvodni_porad_cis`, index `trzba_bez_vazby`). Audit i `UPDATE` v jedné transakci, audit první.
 - **Odmítnutí a znovuzařazení (v3.10, `28` kap. 3.2):** `trzba_odmitnuti` (jen z `CEKA`, s odmítnutým posledním pokusem a kódem ≠ 4), `trzba_znovu_audit` (`ODMITNUTA` → jinam jen s posledním auditem `ZASAH_ODMITNUTA` ve tvaru `trzba=<id>;pokus=<maxId>` nebo `vse;do=<t>;pokus=<p>`, vázaným na poslední ukončený pokus tržby; chytá i `UPDATE OR REPLACE`; audit a `UPDATE` v jedné transakci, audit první).
+- **Potvrzení jen s ověřeným podpisem (Q-d A, autor 15. 12. 2026; v3.10):** samostatný vyměnitelný trigger `trzba_potvrzeni_podpis` – mimo PLAYGROUND vyžaduje přechod do `POTVRZENA` přijatý pokus (týž POK a `dat_prij`) s `podpis_overen = 1`; NULL i 0 = neověřeno, bez `db_info` jako PRODUKCE. Stráž je na potvrzení tržby, ne na pokusu: pokus `PRIJATO` s neověřeným podpisem vložit jde (výsledek pokusu se zapíše úplně, audit), tržba ale zůstane `CEKA`. `trzba_potvrzeni` (shoda odpovědi s prostředím, D11) zůstává nevyměnitelný beze změny; podmínku podpisu může fáze 5 zpřesnit výměnou triggeru.
 - **Výsledek ověřovací zprávy (O12, v3.10):** `udalost_overeni_spojeni` – detail nejvýš 120 znaků, výsledek z výčtu bez `PRIJATO` a `PROBIHA` (+ `OK`, `PROSTREDI`), `kod` povinný jen u `OK`, `ODMITNUTO` a `DOCASNA_CHYBA` (kanonické celé číslo −999…999, `kod=0` právě u `OK`), `cert` = id certifikátu v téže DB, jen ASCII bez NUL.
 - **`data_xml` ↔ sloupce (v3.4):** CHECK hlídá atributy `eic_popl`, `id_jednotky`, `id_pokl`, `porad_cis` a `celk_trzba` (formát `EetFormat.amount`; povolené znaky polí se neescapují). `dat_trzby` (čas v `Europe/Prague`) CHECK neověřuje, hlídá ho aplikace a obnova (kap. 6.6.2).
 - **Jedno číslo = jedna tržba** přes samostatný index `trzba_porad_cis`, ne `UNIQUE` ve sloupci: náprava odmítnuté tržby podle R17 nebude potřebovat přestavbu tabulky evidence (kap. 8). Varianta (a) „stejné `porad_cis` s opravenými Daty“ nahradí index (`DROP INDEX` + např. částečný index nad nenahrazenými tržbami), varianta (b) „nová tržba s novým `porad_cis` a lokální vazbou“ přidá `ADD COLUMN nahrazuje_trzba_id INTEGER REFERENCES trzba (id)` a úpravu triggeru `trzba_storno` (storno nahrazené tržby). Rozhodne autor (`26` D1).
@@ -1560,7 +1571,7 @@ Vrstvy ochrany:
 2. trigger `trzba_vznik`;
 3. `PokladnaCore` a `EetOdesilac` vázané na prostředí DB + `check`;
 4. `PolitikaProstredi`;
-5. kontrola `test` a `-ff` v odpovědi;
+5. kontrola `test` a `-ff` v odpovědi (trigger `trzba_potvrzeni`) a **v PRODUKCI potvrzení jen s ověřeným podpisem odpovědi FS** (`podpis_overen = 1`, trigger `trzba_potvrzeni_podpis`; 4. pojistka B-2 vedle konstanty v `eet`, `OSTRY_PROVOZ_CORE` a `ZdrojOvereniPodpisu`; Q-d A, autor 15. 12. 2026);
 6. prostředí certifikátu podle vydavatele (N-4);
 7. záloha jen do téhož prostředí;
 8. test s `MockEngine`: host požadavku = host `EetEnvironment`.
@@ -1781,7 +1792,8 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
     - detaily auditu jen ASCII bez NUL; `pokus_vznik` kontroluje i `platny_od ≤ dat_odesl`;
     - audit a `UPDATE` (znovuzařazení, převod N11) v jedné transakci, **audit první**;
     - „bez důvodu“ (`PROBIHA`/`PRERUSENO`/`PRIJATO`) přesunuto z CHECK do triggeru `pokus_vysledek_*`, tedy −10 CHECK (F2 odhadoval −9).
-    - **Otevřené:** validace formátu a způsobilosti roku v `ROCNI_MAZANI` (fáze 4, bz 5); otisk `sqlite_master` při startu (bz 5, podmínka F2) není implementován; **otázka pro autora:** má `trzba_potvrzeni` v PRODUKCI vyžadovat `podpis_overen = 1` (nález kontrolora)?
+    - **Otevřené:** validace formátu a způsobilosti roku v `ROCNI_MAZANI` (fáze 4, bz 5); otisk `sqlite_master` při startu (bz 5, podmínka F2) není implementován.
+    - **Q-d – rozhodnuto autorem 15. 12. 2026: varianta A** (nález kontrolora): potvrzení tržby v PRODUKCI vyžaduje přijatý pokus s `podpis_overen = 1` – nový vyměnitelný trigger `trzba_potvrzeni_podpis` (kap. 4.3, 4.6, 7; Z11 řádek `vymenitelny`), `trzba_potvrzeni` beze změny. V PLAYGROUNDU se nevyžaduje; NULL = neověřeno; bez `db_info` fail-closed. Testy `PotvrzeniPodpisTest` (matice prostředí × NULL/0/1, rozhoduje pokus potvrzení, `UPDATE OR REPLACE`/UPSERT, bez `db_info`).
 
 ---
 
