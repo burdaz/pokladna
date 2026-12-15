@@ -439,11 +439,13 @@ for my $f (@soubory) {
         $t = kt_bez_komentaru($t);
     }
     $aktualni_text = $t;
+    my $z21_nalezeno = 0;
     for my $z (@ZAKAZY) {
         next if $z->{jen_kt} && $f !~ /\.kt$/;
         while ($t =~ /$z->{re}/g) {
             my $m = $&;
             next if $z->{povoleno}->($f, $m);
+            $z21_nalezeno = 1 if $z->{id} eq 'Z21';
             my $radek = 1 + (() = substr($t, 0, $-[0]) =~ /\n/g);
             (my $ukazka = $m) =~ s/\s+/ /g;
             print "kontrola-sql: $z->{id} $f:$radek: $ukazka\n";
@@ -473,6 +475,21 @@ for my $f (@soubory) {
             my $radek = 1 + (() = substr($s, 0, $zac) =~ /\n/g);
             (my $ukazka = $lit) =~ s/\s+/ /g;
             print "kontrola-sql: Z14b $f:$radek: $ukazka\n";
+            $chyb++;
+        }
+    }
+    # Z21 i nad slitými literály .kt (bezpecak 1 k PR A: "VAC" + "UUM" by vzor nad textem obešlo); hlásí se jen,
+    # když hlavní průchod v souboru Z21 nenašel (bez dvojího hlášení téhož)
+    if ($f =~ /\.kt$/ && !$z21_nalezeno) {
+        my $s = $t;
+        1 while $s =~ s/("(?:[^"\\\n]|\\.)*)"\s*\+\s*"/$1/;
+        my $snimkovac = relativni($f) =~ m{^$CORE/db/Snimkovac\.kt$};
+        while ($s =~ /("""(?s:.*?)"""|"(?:[^"\\\n]|\\.)*")/g) {
+            my ($lit, $zac) = ($1, $-[0]);
+            next unless $lit =~ /\bVACUUM\b(?!\s+INTO\b)/i || ($lit =~ /\bVACUUM\s+INTO\b/i && !$snimkovac);
+            my $radek = 1 + (() = substr($s, 0, $zac) =~ /\n/g);
+            (my $ukazka = $lit) =~ s/\s+/ /g;
+            print "kontrola-sql: Z21 $f:$radek: $ukazka\n";
             $chyb++;
         }
     }

@@ -548,6 +548,11 @@ ocekavej 1 "Z21 VACUUM INTO v .sq"       "$(vzorek A.sq "x: VACUUM INTO 'a.db';"
 ocekavej 1 "Z21 VACUUM INTO mimo Snimkovac" "$(vzorekCesta $K/db/SpravaSchematu.kt 'd.execute(null, "VACUUM INTO ?", 1) { }')"
 ocekavej 1 "Z21 Snimkovac.kt jinde"      "$(vzorekCesta shared/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/Snimkovac.kt 'd.execute(null, "VACUUM INTO ?", 1) { }')"
 ocekavej 1 "Z21 spojení VACUUM + INTO"   "$(vzorekCesta $K/db/Snimkovac.kt 'd.execute(null, "VACUUM " + "INTO ?", 1) { }')"
+ocekavej 1 "Z21 VAC + UUM"               "$(vzorekCesta $K/db/A.kt 'd.execute(null, "VAC" + "UUM", 0)')"
+ocekavej 1 "Z21 VAC + UUM INTO mimo Snimkovac" "$(vzorekCesta $K/db/A.kt 'val s = "VAC" +
+    "UUM INTO ?"')"
+ocekavej 1 "Z21 VAC + UUM v Snimkovac (bez INTO)" "$(vzorekCesta $K/db/Snimkovac.kt 'd.execute(null, "VAC" + "UUM", 0)')"
+ocekavej 0 "Z21 VAC + UUM INTO v Snimkovac" "$(vzorekCesta $K/db/Snimkovac.kt 'd.execute(null, "VAC" + "UUM INTO ?", 1) { }')"
 ocekavej 1 "Z21 VACUUM přes konec řádku" "$(vzorekCesta $K/db/A.kt 'val s = """VACUUM
 """')"
 ocekavej 0 "Z21 VACUUM INTO v Snimkovac.kt" "$(vzorekCesta $K/db/Snimkovac.kt 'd.execute(null, "VACUUM INTO ?", 1) { bindString(0, c) }')"
