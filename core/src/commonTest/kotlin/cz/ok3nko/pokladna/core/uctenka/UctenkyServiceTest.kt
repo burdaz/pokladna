@@ -159,14 +159,14 @@ class UctenkyServiceTest {
     @Test
     fun stornoBezPolozekBezPopisuSeVydaSVychozimPopisem() = runTest {
         val t = fake.trzbaStorno(emptyList(), -5_000, "2710000100")
-        val n = assertIs<VysledekUctenky.Ok<NahledVydani>>(sluzba.pripravit(t, TEXTY)).hodnota
-        assertEquals(NahledVydani(jeKopie = false, potrebaPopisu = false, navrhPopisu = "Vrácení k dokladu č. 2710000100"), n)
+        val popis = "Vrácení k dokladu č. 2710000100"
+        assertEquals(NahledVydani(jeKopie = false, potrebaPopisu = false, navrhPopisu = popis), nahled(t))
         val s = text(vydej(t))
         assertTrue(s.contains("Vrácení k dokladu č."), s)
         val kopie = text(vydej(t))
         assertTrue(kopie.contains("KOPIE") && kopie.contains("Vrácení k dokladu č."), kopie)
         val bezVazby = fake.trzbaStorno(emptyList(), -5_000, null)
-        assertEquals("Vrácení", assertIs<VysledekUctenky.Ok<NahledVydani>>(sluzba.pripravit(bezVazby, TEXTY)).hodnota.navrhPopisu)
+        assertEquals("Vrácení", nahled(bezVazby).navrhPopisu)
         assertTrue(text(vydej(bezVazby)).contains("Vrácení"))
     }
 
@@ -174,10 +174,13 @@ class UctenkyServiceTest {
     fun stornoNepouzijeVychoziPopisProdejce() = runTest {
         fake.nastavVychoziPopis("Med a svíčky")
         val t = fake.trzbaStorno(emptyList(), -5_000, null)
-        assertEquals("Vrácení", assertIs<VysledekUctenky.Ok<NahledVydani>>(sluzba.pripravit(t, TEXTY)).hodnota.navrhPopisu)
+        assertEquals("Vrácení", nahled(t).navrhPopisu)
         val p = fake.trzba(polozky = emptyList(), celkem = 5_000)
-        assertEquals("Med a svíčky", assertIs<VysledekUctenky.Ok<NahledVydani>>(sluzba.pripravit(p, TEXTY)).hodnota.navrhPopisu)
+        assertEquals("Med a svíčky", nahled(p).navrhPopisu)
     }
+
+    private suspend fun nahled(t: TrzbaId) =
+        assertIs<VysledekUctenky.Ok<NahledVydani>>(sluzba.pripravit(t, TEXTY)).hodnota
 
     @Test
     fun pripravitNicNezapisuje() = runTest {

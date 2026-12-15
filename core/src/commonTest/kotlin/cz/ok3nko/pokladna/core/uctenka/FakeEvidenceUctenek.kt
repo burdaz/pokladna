@@ -69,8 +69,11 @@ internal class FakeEvidenceUctenek :
         if (prodejce == null) return VysledekUctenky.ProdejceNenastaven
         val seznam = zaznamy.getOrPut(koren.id.hodnota) { mutableListOf() }
         val pouzityPopis = when {
-            koren.polozky.isNotEmpty() -> null // popis u tržby s položkami se ignoruje
+            // popis u tržby s položkami se ignoruje
+            koren.polozky.isNotEmpty() -> null
+
             seznam.isEmpty() -> popis
+
             else -> seznam.first().popis
         }
         if (seznam.size >= MAX_PORADI) return VysledekUctenky.LimitVydani

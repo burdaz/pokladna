@@ -107,17 +107,22 @@ class QrKoderTest {
         )
         // obecně: kdykoli data po ukončovači končí na hranici bajtu a nezaplní kapacitu, následuje EC
         for (verze in 1..40) {
-            val bityPoctu = if (verze <= 9) 9 else if (verze <= 26) 11 else 13
+            val bityPoctu = when {
+                verze <= 9 -> 9
+                verze <= 26 -> 11
+                else -> 13
+            }
             val kapacita = QrKoder.pocetDatovychSlov(verze)
             for (znaku in 0..(kapacita * 8 / 11 * 2 + 2)) {
                 val bity = 4 + bityPoctu + (znaku / 2) * 11 + (znaku % 2) * 6
-                if (bity > kapacita * 8) continue
                 val sUkoncovacem = bity + minOf(4, kapacita * 8 - bity)
                 val bajtu = sUkoncovacem / 8
-                if (sUkoncovacem % 8 != 0 || bajtu >= kapacita) continue
-                val d = QrKoder.datoveBajty(IntArray(znaku) { 10 }, verze)
-                assertEquals(0xEC, d[bajtu], "v$verze, $znaku znaků")
-                if (bajtu + 1 < kapacita) assertEquals(0x11, d[bajtu + 1], "v$verze, $znaku znaků")
+                val platne = bity <= kapacita * 8 && sUkoncovacem % 8 == 0 && bajtu < kapacita
+                if (platne) {
+                    val d = QrKoder.datoveBajty(IntArray(znaku) { 10 }, verze)
+                    assertEquals(0xEC, d[bajtu], "v$verze, $znaku znaků")
+                    if (bajtu + 1 < kapacita) assertEquals(0x11, d[bajtu + 1], "v$verze, $znaku znaků")
+                }
             }
         }
     }

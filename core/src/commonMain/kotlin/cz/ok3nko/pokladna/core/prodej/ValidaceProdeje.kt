@@ -60,48 +60,20 @@ internal object ValidaceProdeje {
         val c = p.cenaJednotkova.hodnota
         val cc = p.cenaCelkem.hodnota
         val soucin = if (m in -MAX_MNOZSTVI..MAX_MNOZSTVI && c in -MAX_CENA..MAX_CENA) nasob(m, c) else null
-        val platna = nazev.length in 1..MAX_NAZEV && !obsahujeZakazany(nazev) && m != 0L &&
+        val platna = nazev.length in 1..MAX_NAZEV && !ValidaceTextu.obsahujeZakazany(nazev) && m != 0L &&
             cc in -MAX_CENA..MAX_CENA && soucin != null && cc == deleniOdNuly(soucin, TISICIN_KUS)
         return if (platna) p.copy(nazev = nazev) else null
     }
 
     /**
      * Textový popis (název položky, popis sortimentu účtenky, docs/34 kap. 9.1): ořezaný, 1–[MAX_NAZEV] znaků,
-     * bez řídicích znaků a Cf; jinak `null`. Vyhrazené názvy doplňku zde nevadí.
+     * bez řídicích znaků, Cf, U+2028/2029 a osamocených náhradních znaků ([ValidaceTextu]); jinak `null`.
+     * Vyhrazené názvy doplňku zde nevadí.
      */
     fun ocistiPopis(text: String): String? {
         val t = text.trim()
-        return t.takeIf { it.length in 1..MAX_NAZEV && !obsahujeZakazany(it) }
+        return t.takeIf { it.length in 1..MAX_NAZEV && !ValidaceTextu.obsahujeZakazany(it) }
     }
-
-    /**
-     * Text obsahuje zakázaný znak; kontrola po kódových bodech (bezpecak N3): řídicí znaky, Unicode Cf (BMP přes
-     * [CharCategory], mimo BMP explicitní rozsahy – Kotlin/Native nemá `Character.getType(int)`), U+2028/2029
-     * a osamocené náhradní znaky. Platné páry (emoji) projdou.
-     */
-    private fun obsahujeZakazany(text: String): Boolean {
-        var i = 0
-        while (i < text.length) {
-            val ch = text[i]
-            val dalsi = text.getOrNull(i + 1)
-            if (ch.isHighSurrogate() && dalsi != null && dalsi.isLowSurrogate()) {
-                val cp = 0x10000 + ((ch.code - 0xD800) shl 10) + (dalsi.code - 0xDC00)
-                if (jeCfMimoBmp(cp)) return true
-                i += 2
-                continue
-            }
-            if (zakazanyBmp(ch)) return true
-            i++
-        }
-        return false
-    }
-
-    private fun zakazanyBmp(ch: Char): Boolean = ch.isISOControl() || ch.isSurrogate() ||
-        ch == ' ' || ch == ' ' || ch.category == CharCategory.FORMAT
-
-    /** Kódové body kategorie Cf mimo BMP (Unicode 16): kaithi, hieroglyfy, zkratkopis, hudba, značky (tags). */
-    private fun jeCfMimoBmp(cp: Int): Boolean = cp == 0x110BD || cp == 0x110CD || cp in 0x13430..0x1343F ||
-        cp in 0x1BCA0..0x1BCA3 || cp in 0x1D173..0x1D17A || cp == 0xE0001 || cp in 0xE0020..0xE007F
 
     /** Součin s kontrolou přetečení; `null` = přeteklo. */
     fun nasob(a: Long, b: Long): Long? {

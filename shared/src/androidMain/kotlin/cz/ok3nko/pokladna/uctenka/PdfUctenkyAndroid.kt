@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.uctenka
 
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -89,27 +90,8 @@ class PdfUctenkyAndroid(private val adresar: File, private val ted: () -> Long =
         try {
             val info = PdfDocument.PageInfo.Builder(RozmeryPdf.SIRKA, strana.vyska, 1).create()
             val stranka = dokument.startPage(info)
-            val cara = Paint().apply {
-                color = Color.BLACK
-                strokeWidth = RozmeryPdf.SIRKA_CARY
-            }
             try {
-                for (p in strana.prvky) {
-                    when (p) {
-                        is PrvekPdf.Text -> {
-                            val paint = pismoPro(paints, p.styl)
-                            stranka.canvas.drawText(p.text, p.x, p.y - paint.fontMetrics.ascent, paint)
-                        }
-
-                        is PrvekPdf.Cara -> {
-                            val posun = if (p.dvojita) 1f else 0f
-                            val od = RozmeryPdf.OKRAJ.toFloat()
-                            val do1 = (RozmeryPdf.SIRKA - RozmeryPdf.OKRAJ).toFloat()
-                            stranka.canvas.drawLine(od, p.y - posun, do1, p.y - posun, cara)
-                            if (p.dvojita) stranka.canvas.drawLine(od, p.y + posun, do1, p.y + posun, cara)
-                        }
-                    }
-                }
+                kresli(stranka.canvas, strana, paints)
             } finally {
                 dokument.finishPage(stranka)
             }
@@ -120,6 +102,29 @@ class PdfUctenkyAndroid(private val adresar: File, private val ted: () -> Long =
             tmp.delete()
         }
         return cil
+    }
+
+    private fun kresli(canvas: Canvas, strana: StranaPdf, paints: Map<StylRadku, Paint>) {
+        val cara = Paint().apply {
+            color = Color.BLACK
+            strokeWidth = RozmeryPdf.SIRKA_CARY
+        }
+        for (p in strana.prvky) {
+            when (p) {
+                is PrvekPdf.Text -> {
+                    val paint = pismoPro(paints, p.styl)
+                    canvas.drawText(p.text, p.x, p.y - paint.fontMetrics.ascent, paint)
+                }
+
+                is PrvekPdf.Cara -> {
+                    val posun = if (p.dvojita) 1f else 0f
+                    val od = RozmeryPdf.OKRAJ.toFloat()
+                    val do1 = (RozmeryPdf.SIRKA - RozmeryPdf.OKRAJ).toFloat()
+                    canvas.drawLine(od, p.y - posun, do1, p.y - posun, cara)
+                    if (p.dvojita) canvas.drawLine(od, p.y + posun, do1, p.y + posun, cara)
+                }
+            }
+        }
     }
 
     /** Zavření dokumentu ve `finally` nesmí překrýt původní výjimku. */

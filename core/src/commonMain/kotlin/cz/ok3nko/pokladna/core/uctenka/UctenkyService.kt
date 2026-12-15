@@ -126,11 +126,8 @@ internal class UctenkyServiceImpl(
             logger?.w { "Předběžné čtení účtenky selhalo (trzba=${trzba.hodnota}, ${e::class.simpleName})" }
             null
         }
-        return if (v != null && v.doklad.typ == TypTrzby.STORNO && v.polozky.isEmpty() && v.popisSortimentu == null) {
-            vychoziPopisStorna(v, texty)
-        } else {
-            null
-        }
+        val stornoBezPolozek = v != null && v.doklad.typ == TypTrzby.STORNO && v.polozky.isEmpty()
+        return if (v != null && stornoBezPolozek && v.popisSortimentu == null) vychoziPopisStorna(v, texty) else null
     }
 
     private fun vychoziPopisStorna(v: Vydani, t: TextyUctenky): String =

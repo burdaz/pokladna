@@ -40,7 +40,7 @@ class VyhrazeneNazvyDoplnkuTest {
 
     @Test
     fun stornoPolozkaSVyhrazenymNazvemJeOdmitnuta() {
-        val pravidlaStorna = ValidaceProdeje.PravidlaDoplnku(zaokrouhleni = true, spropitne = false, maxSpropitne = null)
+        val pravidlaStorna = ValidaceProdeje.PravidlaDoplnku(true, spropitne = false, maxSpropitne = null)
         for (nazev in listOf(NazvyDoplnku.ZAOKROUHLENI, NazvyDoplnku.SPROPITNE)) {
             val zaporna = NovaPolozka(nazev, 1000, Halere(-1000), Halere(-1000))
             val v = ValidaceProdeje.polozky(listOf(zaporna), -1000, null, pravidlaStorna)
@@ -69,6 +69,34 @@ class VyhrazeneNazvyDoplnkuTest {
         for (z in zakazane) {
             assertNull(ValidaceProdeje.ocistiPopis(z), z.map { it.code.toString(16) }.toString())
             assertIs<ValidaceProdeje.Vysledek.Chyba>(vysledek(z), z.map { it.code.toString(16) }.toString())
+        }
+    }
+
+    /** Kódový bod jako text (i mimo BMP); zdroj bez neviditelných znaků. */
+    private fun kb(cp: Int): String = if (cp < 0x10000) {
+        Char(cp).toString()
+    } else {
+        val v = cp - 0x10000
+        "" + Char(0xD800 + (v shr 10)) + Char(0xDC00 + (v and 0x3FF))
+    }
+
+    @Test
+    fun zakazaneKodoveBodyPodleCisel() {
+        val zakazane = listOf(
+            0x2028, 0x2029, 0x200B, 0x200F, 0x202A, 0x202E, 0x2066, 0x2069, 0xFEFF, 0x00AD, 0x0000, 0x007F, 0x0085,
+            0xD800, 0xDBFF, 0xDC00, 0xDFFF,
+            0xE0001, 0xE0020, 0xE0041, 0xE007F, 0x1D173, 0x1D17A, 0x13430, 0x1343F, 0x1BCA0, 0x1BCA3, 0x110BD, 0x110CD,
+        )
+        for (cp in zakazane) {
+            assertNull(ValidaceProdeje.ocistiPopis("Med " + kb(cp) + " x"), cp.toString(16))
+            assertNull(ValidaceProdeje.ocistiPopis(kb(cp)), cp.toString(16))
+        }
+        // osamocený horní náhradní znak před běžným písmenem a na konci
+        assertNull(ValidaceProdeje.ocistiPopis("Med " + kb(0xD83D) + "a"))
+        assertNull(ValidaceProdeje.ocistiPopis("Med " + kb(0xD83D)))
+        // sousední povolené body Cf okolí (U+1D172, U+1D17B jsou kategorie Mn, ne Cf) neblokují
+        for (cp in listOf(0x1D172, 0x1D17B, 0xE0000, 0xE0080, 0x1F36F, 0x1F600, 0x10000, 0x10FFFF)) {
+            assertEquals("Med " + kb(cp), ValidaceProdeje.ocistiPopis("Med " + kb(cp)), cp.toString(16))
         }
     }
 

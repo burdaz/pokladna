@@ -55,7 +55,8 @@ internal object NazvyPdf {
     private val vzorCisla = Regex("^[0-9]{$CIFER_CISLA}$")
 
     /**
-     * Originál `uctenka[-test]-<číslo>.pdf`, kopie `…-kopie-<pořadí>.pdf`, nouzové vydání (kopie bez pořadí) `…-kopie.pdf`.
+     * Originál `uctenka[-test]-<číslo>.pdf`, kopie `…-kopie-<pořadí>.pdf`, nouzové vydání (kopie bez pořadí)
+     * `…-kopie.pdf`.
      * Přípona závisí na [jeKopie], ne na pořadí (dřívější vydání na displeji kopii nezakládá, U3).
      * `null` = vstup neodpovídá (číslo není 10 číslic, pořadí mimo 1–9999).
      */
