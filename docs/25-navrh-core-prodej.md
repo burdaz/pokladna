@@ -821,7 +821,7 @@ fun PokladnaDb.overRezervaciProtiTrezoru(rok: Int, z: Int): RozdilRady? {
 | `minCasKodu` | konstanta `MIN_CAS_KODU_S` (kap. 4.7) |
 | `posledniCasDb` | `max(posledniCasTrzeb, posledniCasCisel)`; při potvrzení (kap. 4.5) maximum z variant `…Po` a `…Do` |
 | `rokyVlastni` | `maxRokCisel` (při potvrzení `…Po`/`…Do`) |
-| `datPrijOvereny` | `datPrijOvereny` (pokusy `PRIJATO`, \|`dat_prij` − `dat_odesl`\| ≤ 600 s); v PR 5 `null`. **[ZMĚNA `28` 13.4, `29` 1.4]:** PR 6 zúží na ≤ 300 s a v PRODUKCI jen ověřený podpis (600 s × tolerance 300 s pravidla 4 by u hodin pozadu o 301–600 s blokovalo prodej po každém `PRIJATO`); PR 8 nahradí platným měřením prvního zaslání s \|o\| + n ≤ 300 s |
+| `datPrijOvereny` | `datPrijOvereny` (pokusy `PRIJATO`, \|`dat_prij` − `dat_odesl`\| ≤ 600 s); v PR 5 `null`. **[ZMĚNA `28` 13.4, `29` 1.4]:** PR 6 zúží na ≤ 300 s a v PRODUKCI jen ověřený podpis (600 s × tolerance 300 s pravidla 4 by u hodin pozadu o 301–600 s blokovalo prodej po každém `PRIJATO`); PR 8 (implementováno, `29` kap. 1.4, 19) nahradil platným měřením prvního zaslání: `odchylka_casu_s IS NOT NULL`, \|o\| ≤ 287 s a `(podpis_overen IS 1 OR PLAYGROUND)`; pravidla 2a, O-C7 (2a i u Zaplaceno a `zaevidujPropadlouQr`), O-C8 → `29` kap. 4 |
 | `casFs` | [P1 A] trezor (načteno se stavy) |
 | `rokOdlozenych` | max z `PokladnaCore.rokyOdlozenych` (poslední `nactiVolbuZ`) a `rokOdl` z auditu volby (`auditVolbyOd`) |
 | `stavyTrezoru` | `StavRadyTrezor` (PRODUKCE) |

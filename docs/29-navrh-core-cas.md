@@ -1,6 +1,6 @@
 # 29 – Návrh: hlídání času zařízení proti `dat_prij` (PR 8 `feat/core-cas`)
 
-**Verze 3, 14. 12. 2026 – SCHVÁLENO autorem 14. 12. 2026 (návrh v3; O-C1–O-C8 vše varianta A, kap. 0.7, 16); implementace až po PR 6** (v1 architekt; v2 po 1. kole a v2.1 po 2., posledním kole `oponent`, `kontrolor-eet`, `bezpecak` – nic [BLOKUJE]; kap. 0.5, 0.6, 18). Zadání: `12` fáze 3 „Hlídání času zařízení proti `dat_prij`“, `16` kap. 2 (PR 8), 5.13. **Výjimku z brány S1–S5 udělil autor 14. 12. 2026** (čistý `core`, testy na JVM).
+**Stav: implementováno (PR 8, větev `feat/core-cas-impl`); odchylky od návrhu v kap. 19.** **Verze 3, 14. 12. 2026 – SCHVÁLENO autorem 14. 12. 2026 (návrh v3; O-C1–O-C8 vše varianta A, kap. 0.7, 16); implementace až po PR 6** (v1 architekt; v2 po 1. kole a v2.1 po 2., posledním kole `oponent`, `kontrolor-eet`, `bezpecak` – nic [BLOKUJE]; kap. 0.5, 0.6, 18). Zadání: `12` fáze 3 „Hlídání času zařízení proti `dat_prij`“, `16` kap. 2 (PR 8), 5.13. **Výjimku z brány S1–S5 udělil autor 14. 12. 2026** (čistý `core`, testy na JVM).
 
 **Vazby:**
 
@@ -394,6 +394,7 @@ Rozsah ochrany (op 4): A i B chrání až **další** tržby v témže běhu, a 
 - Blokace **po přijetí platby** evidenci posune: tržba nevznikne, nemá pokus, takže nevznikne ani překročení mezní doby. **§ 20 (48 h) se nepoužije a hrozí § 24** (`04` kap. 3.5).
 - Precedens `26` D5: QR tržba vzniká stiskem Zaplaceno.
 - **Hotově:** UI fáze 4 musí ukázat `StavCasu.blokujeProdej` dřív, než obsluha převezme hotovost, a **nedovolit zahájit prodej ani zobrazit QR** [fáze 4]. Při tomto UI 2a v `prodejHotove` zasáhne jen výjimečně: měření dorazí mezi otevřením obrazovky a potvrzením.
+- **2a platí i u `zaevidujPropadlouQr` (Q3, `25`):** zaevidování propadlého QR čísla po restartu řady běží přes `prideleni`/`predProdejem` stejně jako T2a, takže 2a blokuje i ji a potvrzuje se PINem stejným tokenem (review PR 8, kontrolor-eet bod 5).
 - **Zaplaceno (T2a):** měření z dávky fronty může přijít mezi zobrazením QR a stiskem. Platba už přišla. **O-C7** (přehodnoceno; op 3, ke N2, bz 5):
   - **A (doporučeno): 2a platí i na T2a, obsluha potvrdí PINem** (O-C1 A). Konzistentní, bez nové cesty kódu a auditu, zdržení desítky sekund. Pravidla 3 a 4 blokují T2a po platbě stejně, výjimka jen pro 2a by problém nevyřešila celý.
   - B: 2a se na T2a neuplatní, **zúženě** (bz 5): jen rezervace z **tohoto běhu**, vzniklá **před** prvním `KRITICKE` v běhu; audit `ODCHYLKA_CASU("zdroj=ZAPLACENO;porad=<P>;odchylka=<ms>;hotove=<hal>")`. Nová cesta a audit; bez zúžení zneužitelná (stará rezervace, `castHotove = celkem − 1 hal.`).
@@ -689,6 +690,11 @@ override suspend fun poZapisu(p: PrijetiFs, z: ZaverCasu) {                    /
   - `trzbaNapredS`, `varovaniFs`;
   - export: `odchylka_casu_s` k tržbě;
   - **PIN 2a nenabízet**, když verdikt nemá token (pravidlo 4 by stejně blokovalo, kap. 4.2).
+- **Doplněno při implementaci PR 8 (kap. 19, review):**
+  - `StavCasu` potřebuje příznak `monoNespolehlive` (kontrola spánku, kap. 2.3), aby UI mohlo vysvětlit blokaci po `NESPOLEHLIVE`;
+  - UI nesmí varování FS 5 (`dat_trzby` > 2 roky nebo před minimálním datem) vydávat za chybu hodin: může jít o D8 (minimální datum) nebo doslání starší tržby (kontrolor-eet, bod 4);
+  - PIN u 2a **vynucuje `shared`**; `core` ho nevyžaduje, autoritou o platnosti potvrzení je DB (kap. 19);
+  - **H10:** obnova zálohy nepřebírá `odchylka_casu_s` (`NULL`), jinak by podvržená záloha mohla nepotvrditelně blokovat pravidlem 4.
 
 ---
 
@@ -942,6 +948,25 @@ Jde o pravidla „čas před posledním záznamem“ a „rok pod vlastními č�
 | bz (1. kolo 5): dopady `26`, `19` | přijato (kap. 17) |
 | ke: dopady 300 s hned po schválení | přijato (kap. 17, úvod) |
 | ke: podmínky O-C7 B (nyní C) | přijato (kap. 4.3) |
+
+---
+
+## 19. Odchylky implementace
+
+Odchylky PR 8 (`feat/core-cas-impl`) od návrhu v3 a od `16`/`25`. Dopady z kap. 17 jsou promítnuty do `16` (5.13, 6.2), `17` (kap. 1), `28` (13.4), `11` (kontrola SQL) a `25`, `06` (odkazy).
+
+- **Znaménko:** sjednoceno, kladná odchylka = hodiny zařízení napřed (kap. 1.1); vzorec v `16` 5.13 s opačným znaménkem je nahrazen.
+- **Kontrola po potvrzení 2a** (`zdroj=POTVRZENI`, `28` 13.4) vyžaduje `odchylka_casu_s IS NOT NULL`. Měření se v PRODUKCI ukládá jen s ověřeným podpisem, takže **do fáze 5 je kontrola v PRODUKCI neaktivní**; aktivní je v playgroundu.
+- **Autoritou pro 2a je DB** (poslední potvrzení v `udalost`, odchylka a pokus z DB, spotřeba z auditu), paměť (`SnimekPameti`) slouží jen jako zrychlení; PIN vynucuje `shared`.
+- **`monotonicVcetneSpanku`** má výchozí hodnotu `false` (konzervativně, dokud kontraktní test na zařízení neprojde).
+- **`hodinyVolby`** (volba Z) počítá bez kotvy, rozhoduje jen podle nepotvrditelných pravidel.
+- **Z19:** hranice balíčku `cas` (bez `core.fronta`, `EetOdesilac`, `StavRadyTrezor`, `poCommitu`, `io.ktor`), se samotestem (`11`). Z17 rozšířeno o `zdroj=FS|TRZBA|TREZOR|ZAPLACENO`, `PREFIX_POTVRZENO`, `potvrzeniKotvou`, `pasmoFs`.
+- **Název `HlidaniCasuZaklad`:** implementace (třída z PR 6, rozšířená v PR 8) rozhraní `HlidaniCasu` (`cas/`).
+- **`ZapisCasuFs`** přebírá podpis z PR 6 (`28` kap. 13.2, `fun interface`), PR 8 mění jen podmínku zápisu (|o| + n ≤ 300 s).
+- **Paměť (`SnimekPameti`, spotřeba, rate-limity) se mění až po commitu** transakce; rollback prodeje neztratí audit spotřeby (review kontrolor-eet bod 3).
+- **Spotřeba potvrzení 2a se zapisuje idempotentně** (vynucený audit pásma bez anti-flapu, zápis jen když DB spotřebu ještě nemá; paměť se při zápisu nemění, po rollbacku se zapíše znovu).
+- **Start je fail-closed:** selhání `nactiPriOtevreni` nastaví `maxTrzbaIdPriStartu` na `Long.MAX_VALUE`, takže O-C8 nepovažuje žádnou kotvu za „z tohoto běhu“ (kontrolor-eet bod 2, H9).
+- **Label `datPrijOvereny`** zachovává podmínku `(podpis_overen IS 1 OR PLAYGROUND)` jako druhou vrstvu vedle `odchylka_casu_s IS NOT NULL` (kap. 1.4; kontrolor-eet bod 1).
 
 ---
 

@@ -1218,7 +1218,8 @@ fun interface ZapisCasuFs { fun poPrijeti(datPrijS: Long) }
   - `uzVyhodnoceno = prvniPrijatoPo(pot.cas, krome = pokusId) ∨ existuje ODCHYLKA_CASU(zdroj=POTVRZENI) s id > pot.id`;
   - `vyhodnot`: jen při `fsNemohlVidet`. Při `pot ≠ null ∧ ¬uzVyhodnoceno ∧ |datPrijS − tedOdpovediS| > 600` → `ODCHYLKA_CASU("zdroj=POTVRZENI;odchylka=<s>")`;
   - při `¬fsNemohlVidet` se kontrola nespotřebuje a čeká na další první zaslání;
-  - **dopad PR 8:** label → „první `PRIJATO` s vyplněným `odchylka_casu_s`“.
+  - **dopad PR 8:** label → „první `PRIJATO` s vyplněným `odchylka_casu_s`“;
+  - **PR 8 implementováno (`29` kap. 19):** `zdroj=POTVRZENI` je v PRODUKCI do fáze 5 neaktivní, protože měření bez ověřeného podpisu se zahodí a `odchylka_casu_s` zůstane `NULL`; aktivní je v playgroundu.
 - **Trvalé upozornění** `OdchylkaPoPotvrzeniCasu` [D]: odvozené při `otevri` a po T5, zmizí po `prijatoShodnePo(cas)`.
 
 ### 13.5 Odchylka času v UI
