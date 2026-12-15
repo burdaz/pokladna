@@ -3,11 +3,16 @@
 # gitu = exit 1 (diagnostika jen na stderr; cesty a názvy tagů přes `printf %q`, nic z nich se nevykonává).
 #
 #  1. VAZBA ZMĚN (jen událost `pull_request`): změna generovaného `OtiskSchematuData.kt` ⇔ ve stejném PR změna
-#     `*.sq`, `*.sqm`, `core/src/commonMain/sqldelight/databases/*.db` nebo verze SQLDelight (řádek `sqldelight = `
-#     v `gradle/libs.versions.toml`). Přidání souboru (vznik v tomto PR) se povoluje bez změny schématu.
-#     Změna `OtiskSchematuVydane.kt` = jen UPOZORNĚNÍ (vydání: zdůvodnění v popisu PR a review bezpecaka).
-#  2. TAGY (vždy): pro každý tag `v*` se zjistí verze schématu tagu (nejvyšší `N` z `databases/N.db` ve stromu tagu)
-#     a musí být klíčem `<N>L to mapOf(` v `OtiskSchematuVydane.kt` (pracovní strom). Tag bez `N.db` = chyba.
+#     `*.sq`, `*.sqm` (jen pod `core/src/commonMain/sqldelight/`), `core/src/commonMain/sqldelight/databases/*.db`
+#     nebo verze SQLDelight (řádek `sqldelight = ` v `gradle/libs.versions.toml`). Přidání souboru (vznik v tomto PR)
+#     se povoluje bez změny schématu. Změna `OtiskSchematuVydane.kt` nebo `OtiskSchematu.kt` (algoritmus otisku) =
+#     jen UPOZORNĚNÍ (vydání / změna algoritmu: zdůvodnění v popisu PR a review bezpecaka).
+#  2. TAGY (vždy): pro každý tag `v*` se zjistí verze schématu tagu (nejvyšší `N` z `databases/N.db` ve stromu tagu);
+#     a) `N` musí být klíčem `<N>L to mapOf(` v `OtiskSchematuVydane.kt` (pracovní strom) a mapa nesmí být prázdná
+#        (`NL to mapOf()` = chyba); tag bez `N.db` = chyba;
+#     b) každá trojice (verze, klíč, otisk) z `OtiskSchematuData.kt` v tagu (`git show refs/tags/<t>:<cesta>`) musí
+#        být i v pracovním stromu (vydané otisky nikdy nezmizí). Soubor je generovaný a deterministický – parsuje se
+#        striktně (konečný automat), neznámý tvar v tagu i v pracovním stromu = chyba.
 #
 # Použití:
 #   tools/ci/kontrola-otisku.sh <udalost> <base_sha> <head_sha>   (mimo pull_request se base/head ignorují)
@@ -17,6 +22,8 @@ export LC_ALL=C
 
 DATA='core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/OtiskSchematuData.kt'
 VYDANE='core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/OtiskSchematuVydane.kt'
+ALGORITMUS='core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/OtiskSchematu.kt'
+SQLDELIGHT='core/src/commonMain/sqldelight'
 DATABASES='core/src/commonMain/sqldelight/databases'
 TOML='gradle/libs.versions.toml'
 SHA_RE='^[0-9a-f]{40}$'
@@ -26,14 +33,75 @@ chyba() { printf 'kontrola-otisku: %s\n' "$*" >&2; exit 1; }
 # je_schema <cesta> – 0 = cesta mění schéma (.sq, .sqm, databases/N.db)
 je_schema() {
   case $1 in
-    *.sq | *.sqm) return 0 ;;
+    "$SQLDELIGHT"/*.sq | "$SQLDELIGHT"/*.sqm) return 0 ;;
     "$DATABASES"/*.db) return 0 ;;
   esac
   return 1
 }
 
+# parsuj_data – ze stdin vypíše řádky `verze<TAB>klíč<TAB>otisk` generovaného OtiskSchematuData.kt; jakýkoli
+# jiný tvar (řádek, pořadí, prázdná množina, neúplný soubor) = exit 1 (diagnostika na stderr)
+parsuj_data() {
+  awk '
+    function chyba(m) { printf "kontrola-otisku: OtiskSchematuData.kt, řádek %d: %s\n", NR, m > "/dev/stderr"; konec = 1; exit 1 }
+    # st: 0 hlavička, 1 uvnitř OTISKY, 2 uvnitř verze, 3 uvnitř množiny otisků, 4 po uzavření
+    BEGIN { st = 0; ver = ""; klic = ""; pocet = 0 }
+    {
+      radek = $0
+      if (st == 0) {
+        if (radek ~ /^\/\// || radek == "" || radek == "package cz.ok3nko.pokladna.core.db") next
+        if (radek == "internal val OTISKY: Map<Long, Map<String, Set<String>>> = mapOf(") { st = 1; next }
+        chyba("neznámá hlavička")
+      } else if (st == 1) {
+        if (radek ~ /^    [0-9]+L to mapOf\($/) { ver = radek; sub(/^    /, "", ver); sub(/L to mapOf\($/, "", ver); st = 2; next }
+        if (radek == ")") { st = 4; next }
+        chyba("očekávána verze nebo konec")
+      } else if (st == 2) {
+        if (radek ~ /^        "[A-Za-z0-9_:]+" to setOf\($/) {
+          klic = radek; sub(/^        "/, "", klic); sub(/" to setOf\($/, "", klic); pocet = 0; st = 3; next
+        }
+        if (radek == "    ),") { st = 1; next }
+        chyba("očekáván objekt nebo konec verze")
+      } else if (st == 3) {
+        if (radek ~ /^            "[0-9a-f]+",$/ && length(radek) == 79) {
+          h = radek; sub(/^            "/, "", h); sub(/",$/, "", h); printf "%s\t%s\t%s\n", ver, klic, h; pocet++; next
+        }
+        if (radek == "        ),") { if (pocet == 0) chyba("prázdná množina otisků"); st = 2; next }
+        chyba("očekáván otisk (64 hex) nebo konec objektu")
+      } else {
+        if (radek == "") next
+        chyba("řádek za koncem mapy")
+      }
+    }
+    END { if (konec != 1 && st != 4) { print "kontrola-otisku: OtiskSchematuData.kt: neúplný soubor" > "/dev/stderr"; exit 1 } }
+  '
+}
+
+# vydane_stav <N> – vypíše OK (neprázdná mapa), EMPTY (prázdná: `NL to mapOf()` nebo uzavření hned na dalším řádku)
+# nebo ABSENT (verze v souboru není) pro OtiskSchematuVydane.kt na stdin
+vydane_stav() {
+  awk -v n="$1" '
+    BEGIN { stav = "ABSENT"; hledej = 0 }
+    {
+      if (hledej == 1) {
+        if ($0 ~ /^[[:space:]]*$/) next
+        stav = ($0 ~ /^[[:space:]]*\),?[[:space:]]*$/) ? "EMPTY" : "OK"
+        hledej = 0
+        next
+      }
+      if (match($0, "^[[:space:]]+" n "L[[:space:]]+to[[:space:]]+mapOf\\(")) {
+        zbytek = substr($0, RLENGTH + 1)
+        if (zbytek ~ /^[[:space:]]*\)/) { stav = "EMPTY" }
+        else if (zbytek ~ /^[[:space:]]*$/) { hledej = 1; stav = "OK" }
+        else { stav = "OK" }
+      }
+    }
+    END { print stav }
+  '
+}
+
 vazba_zmen() {
-  local base=$1 head=$2 seznam p data_zmena=0 schema_zmena=0 vydane_zmena=0 pocet=0
+  local base=$1 head=$2 seznam p data_zmena=0 schema_zmena=0 vydane_zmena=0 algoritmus_zmena=0 pocet=0
   [[ $base =~ $SHA_RE ]] && [[ $head =~ $SHA_RE ]] || chyba "base nebo head není SHA (40 hex)"
   seznam=$(mktemp) || chyba "mktemp selhal"
   # do souboru, ne rourou: exit kód gitu se musí zkontrolovat (NUL v proměnné bash neudrží)
@@ -45,6 +113,10 @@ vazba_zmen() {
       data_zmena=1
     elif [ "$p" = "$VYDANE" ]; then
       vydane_zmena=1
+    elif [ "$p" = "$ALGORITMUS" ]; then
+      # algoritmus otisku mění data i bez změny schématu; vždy s upozorněním (viz níže)
+      algoritmus_zmena=1
+      schema_zmena=1
     elif [ "$p" = "$TOML" ]; then
       # jen řádek verze SQLDelight, ne jiné závislosti
       if git diff -U0 --no-ext-diff "$base...$head" -- "$TOML" 2>/dev/null | grep -Eq '^[+-]sqldelight[[:space:]]*='; then
@@ -59,6 +131,9 @@ vazba_zmen() {
   if [ "$vydane_zmena" -eq 1 ]; then
     echo "kontrola-otisku: UPOZORNĚNÍ: změna OtiskSchematuVydane.kt (vydání) – povinné zdůvodnění v popisu PR a review bezpecaka" >&2
   fi
+  if [ "$algoritmus_zmena" -eq 1 ]; then
+    echo "kontrola-otisku: UPOZORNĚNÍ: změna OtiskSchematu.kt (algoritmus otisku) – povinné zdůvodnění v popisu PR a review bezpecaka" >&2
+  fi
   if [ "$data_zmena" -eq 1 ] && git cat-file -e "$base:$DATA" 2>/dev/null; then
     [ "$schema_zmena" -eq 1 ] || chyba "OtiskSchematuData.kt se změnil bez změny schématu (.sq/.sqm/N.db/verze SQLDelight)"
   elif [ "$data_zmena" -eq 0 ]; then
@@ -68,7 +143,7 @@ vazba_zmen() {
 }
 
 kontrola_tagu() {
-  local tagy t n max stromy radek
+  local tagy t n max stromy radek stav head_trojice='' tag_data tag_trojice
   tagy=$(git tag --list 'v*') || chyba "git tag selhal"
   [ -f "$VYDANE" ] || chyba "chybí $VYDANE"
   while IFS= read -r t; do
@@ -82,8 +157,27 @@ kontrola_tagu() {
       if [ -z "$max" ] || [ "$n" -gt "$max" ]; then max=$n; fi
     done <<<"$stromy"
     [ -n "$max" ] || chyba "tag $(printf %q "$t") nemá databases/N.db – verzi schématu nelze určit"
-    grep -Eq "^[[:space:]]+${max}L[[:space:]]+to[[:space:]]+mapOf\(" "$VYDANE" ||
-      chyba "verze schématu $max tagu $(printf %q "$t") není v OtiskSchematuVydane.kt"
+    stav=$(vydane_stav "$max" <"$VYDANE") || chyba "čtení $VYDANE selhalo"
+    case $stav in
+      OK) ;;
+      EMPTY) chyba "verze schématu $max tagu $(printf %q "$t") má v OtiskSchematuVydane.kt prázdnou mapu" ;;
+      *) chyba "verze schématu $max tagu $(printf %q "$t") není v OtiskSchematuVydane.kt" ;;
+    esac
+    # b) otisky z tagu musí být i v pracovním stromu (vydané otisky nikdy nezmizí)
+    if [ -z "$head_trojice" ]; then
+      [ -f "$DATA" ] || chyba "chybí $DATA"
+      head_trojice=$(parsuj_data <"$DATA") || chyba "OtiskSchematuData.kt v pracovním stromu má neznámý tvar"
+    fi
+    tag_data=$(git show "refs/tags/$t:$DATA" 2>/dev/null) ||
+      chyba "tag $(printf %q "$t") nemá $DATA nebo ho nelze přečíst"
+    tag_trojice=$(printf '%s\n' "$tag_data" | parsuj_data) ||
+      chyba "OtiskSchematuData.kt v tagu $(printf %q "$t") má neznámý tvar"
+    [ -n "$tag_trojice" ] || chyba "OtiskSchematuData.kt v tagu $(printf %q "$t") neobsahuje žádný otisk"
+    while IFS= read -r radek; do
+      [ -n "$radek" ] || continue
+      grep -qxF -e "$radek" <<<"$head_trojice" ||
+        chyba "otisk z tagu $(printf %q "$t") (verze/objekt ${radek%$'\t'*}) chybí v pracovním stromu"
+    done <<<"$tag_trojice"
   done <<<"$tagy"
 }
 
@@ -105,6 +199,7 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY #
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+skutecna_data="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/$DATA"
 skript="$tmp/kontrola-otisku.sh"
 cp "${BASH_SOURCE[0]}" "$skript"
 chmod +x "$skript"
@@ -133,6 +228,31 @@ vydane_pracovni() { # vydane_pracovni <obsah> – soubor v pracovním stromu (č
   mkdir -p "$repo/$(dirname "$VYDANE")"
   printf '%s\n' "$1" >"$repo/$VYDANE"
 }
+data_pracovni() { # data_pracovni <obsah> – OtiskSchematuData.kt v pracovním stromu
+  mkdir -p "$repo/$(dirname "$DATA")"
+  printf '%s\n' "$1" >"$repo/$DATA"
+}
+# data_text <verze> <klíč> <otisk>… – generovaný tvar OtiskSchematuData.kt s jednou verzí a jedním objektem
+data_text() {
+  local ver=$1 klic=$2 h
+  shift 2
+  printf '%s\n' '// GENEROVÁNO, NEUPRAVOVAT.' 'package cz.ok3nko.pokladna.core.db' '' \
+    'internal val OTISKY: Map<Long, Map<String, Set<String>>> = mapOf(' "    ${ver}L to mapOf(" "        \"$klic\" to setOf("
+  for h in "$@"; do printf '            "%s",\n' "$h"; done
+  printf '%s\n' '        ),' '    ),' ')'
+}
+# vydane_text <verze>… – OtiskSchematuVydane.kt s neprázdnou mapou pro každou verzi
+vydane_text() {
+  local v
+  printf '%s\n' 'internal val OTISKY_VYDANE: Map<Long, Map<String, Set<String>>> = mapOf('
+  for v in "$@"; do
+    printf '%s\n' "    ${v}L to mapOf(" '        "table:a:a" to setOf(' '            "x",' '        ),' '    ),'
+  done
+  printf '%s\n' ')'
+}
+H1=$(printf 'a%.0s' {1..64})
+H2=$(printf 'b%.0s' {1..64})
+DATA_A=$(data_text 1 table:a:a "$H1")
 
 # over <ok|chyba> <popis> <událost> [base head] [text očekávaný na stderr]
 over() {
@@ -150,6 +270,12 @@ over() {
   VYSTUP_ERR=$err
 }
 # pr <ok|chyba> <popis> <soubor…> – nad základem změní/přidá soubory a ověří PR diff
+hlaska() { # hlaska <text> – poslední `over` musel vypsat <text> na stderr (jistota, že selhal z očekávaného důvodu)
+  case $VYSTUP_ERR in
+    *"$1"*) ;;
+    *) printf 'samotest SELHAL: stderr neobsahuje „%s“: %s\n' "$1" "$VYSTUP_ERR"; selhalo=$((selhalo + 1)) ;;
+  esac
+}
 pr() {
   local ocek=$1 popis=$2 c s
   shift 2
@@ -165,7 +291,7 @@ DB="$DATABASES/1.db"
 
 # základ: soubor dat existuje, v tomto repu není žádný tag
 g read-tree --empty
-pridej "$DATA" 'val OTISKY = 1'
+pridej "$DATA" "$DATA_A"
 pridej "$VYDANE" 'val OTISKY_VYDANE = emptyMap()'
 pridej "$SQ" 'tabulka'
 pridej "$TOML" $'[versions]\nsqldelight = "2.4.1"\nkermit = "2.0.0"'
@@ -183,6 +309,10 @@ pr chyba "změna .sq bez dat" "$SQ"
 pr chyba "změna .sqm bez dat" "$SQM"
 pr chyba "změna N.db bez dat" "$DB"
 pr chyba "data + jen README" "$DATA" README.md
+pr chyba "data + .sq mimo sqldelight" "$DATA" core/src/commonMain/kotlin/Foo.sq
+pr ok "data + algoritmus otisku (upozornění)" "$DATA" "$ALGORITMUS"
+hlaska "algoritmus otisku"
+pr chyba "algoritmus otisku bez dat" "$ALGORITMUS"
 
 # toml: jen řádek verze SQLDelight je změna schématu
 g read-tree "$zaklad"
@@ -231,14 +361,91 @@ over ok "push: jen tagy (žádné)" push "" ""
 g read-tree "$zaklad"
 g tag v0.1.0 "$zaklad"
 over chyba "tag s databases/1.db a bez vydaných" push "" ""
+data_pracovni "$DATA_A"
 vydane_pracovni $'internal val OTISKY_VYDANE: Map<Long, Map<String, Set<String>>> = mapOf(\n    1L to mapOf(\n    ),\n)'
+over chyba "verze 1 s prázdnou mapou (uzavření na dalším řádku)" push "" ""
+hlaska "prázdnou mapu"
+vydane_pracovni $'internal val OTISKY_VYDANE: Map<Long, Map<String, Set<String>>> = mapOf(\n    1L to mapOf(),\n)'
+over chyba "verze 1 s prázdnou mapou na jednom řádku" push "" ""
+hlaska "prázdnou mapu"
+vydane_pracovni $'internal val OTISKY_VYDANE: Map<Long, Map<String, Set<String>>> = mapOf(\n    11L to mapOf(\n        "a" to setOf("x"),\n    ),\n)'
+over chyba "verze 11 není verze 1" push "" ""
+hlaska "není v OtiskSchematuVydane.kt"
+vydane_pracovni "$(vydane_text 1)"
 over ok "tag s verzí 1 mezi vydanými" push "" ""
 pridej "$DATABASES/2.db" 'binární 2'
 c2=$(uloz "$zaklad")
 g tag v0.2.0 "$c2"
 over chyba "tag s verzí 2 mezi vydanými jen 1" push "" ""
-vydane_pracovni $'internal val OTISKY_VYDANE: Map<Long, Map<String, Set<String>>> = mapOf(\n    1L to mapOf(),\n    2L to mapOf(),\n)'
+vydane_pracovni "$(vydane_text 1 2)"
 over ok "obě verze vydané" push "" ""
+
+# otisky z tagů musí zůstat v pracovním stromu
+data_pracovni "$(data_text 1 table:a:a "$H1" "$H2")"
+over ok "pracovní strom má otisk navíc" push "" ""
+data_pracovni "$(data_text 1 table:a:a "$H2")"
+over chyba "pracovní strom ztratil otisk z tagu" push "" ""
+hlaska "chybí v pracovním stromu"
+data_pracovni "$(data_text 1 table:b:b "$H1")"
+over chyba "pracovní strom ztratil objekt z tagu" push "" ""
+hlaska "chybí v pracovním stromu"
+data_pracovni "$(data_text 2 table:a:a "$H1")"
+over chyba "pracovní strom ztratil verzi z tagu" push "" ""
+hlaska "chybí v pracovním stromu"
+data_pracovni 'val OTISKY = 1'
+over chyba "pracovní strom má neznámý tvar dat" push "" ""
+hlaska "neznámá hlavička"
+data_pracovni "$(data_text 1 table:a:a "$H1" | sed 's/^    1L to mapOf($/    1L to mapOf (/')"
+over chyba "neznámý tvar: mezera před závorkou" push "" ""
+hlaska "očekávána verze nebo konec"
+data_pracovni "$(data_text 1 table:a:a "$H1" "${H2:1}")"
+over chyba "neznámý tvar: otisk kratší než 64" push "" ""
+hlaska "očekáván otisk (64 hex)"
+data_pracovni "$(data_text 1 table:a:a)"
+over chyba "neznámý tvar: prázdná množina otisků" push "" ""
+hlaska "prázdná množina otisků"
+data_pracovni "$(data_text 1 table:a:a "$H1" | sed '$d')"
+over chyba "neznámý tvar: neúplný soubor" push "" ""
+hlaska "neúplný soubor"
+data_pracovni "$DATA_A"
+over ok "pracovní strom shodný s tagy" push "" ""
+rm "$repo/$DATA"
+over chyba "pracovní strom bez OtiskSchematuData.kt" push "" ""
+hlaska "chybí core/"
+data_pracovni "$DATA_A"
+# tag s nečitelným / chybějícím souborem dat
+g read-tree "$zaklad"
+pridej "$DATABASES/3.db" 'binární 3'
+pridej "$DATA" 'val OTISKY = 1'
+c4=$(uloz "$zaklad")
+g tag v0.3.0 "$c4"
+vydane_pracovni "$(vydane_text 1 2 3)"
+over chyba "tag s neznámým tvarem dat" push "" ""
+hlaska "v tagu"
+g tag -d v0.3.0 >/dev/null
+g read-tree "$zaklad"
+pridej "$DATABASES/3.db" 'binární 3'
+g update-index --force-remove "$DATA"
+c5=$(uloz "$zaklad")
+g tag v0.3.0 "$c5"
+over chyba "tag bez OtiskSchematuData.kt" push "" ""
+hlaska "nemá core/"
+g tag -d v0.3.0 >/dev/null
+vydane_pracovni "$(vydane_text 1 2)"
+over ok "po odstranění vadných tagů" push "" ""
+# skutečný vygenerovaný soubor repozitáře musí parser přijmout (tag i pracovní strom)
+if [ -f "$skutecna_data" ]; then
+  g read-tree "$zaklad"
+  pridej "$DATA" "$(cat "$skutecna_data")"
+  c6=$(uloz "$zaklad")
+  g tag -d v0.2.0 >/dev/null
+  g tag v0.1.0 -f "$c6" >/dev/null
+  data_pracovni "$(cat "$skutecna_data")"
+  vydane_pracovni "$(vydane_text 1)"
+  over ok "skutečný OtiskSchematuData.kt (tag i pracovní strom)" push "" ""
+  g tag v0.1.0 -f "$zaklad" >/dev/null
+  data_pracovni "$DATA_A"
+fi
 g read-tree --empty
 pridej README.md 'bez databází'
 c3=$(uloz)
