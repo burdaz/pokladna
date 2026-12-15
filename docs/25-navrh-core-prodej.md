@@ -110,7 +110,7 @@ Jen návrh: signatury, pseudokód, SQL, tabulky a testy, žádný produkční k�
 | tržba | vznik `CEKA`, `data_xml`, položky, rozpad platby, `puvodni_trzba_id` | přechody, `dalsi_pokus_po` |
 | pokus | nevzniká | T4–T10 |
 | po commitu | stav řady do trezoru; `PoVznikuTrzby.poVzniku(id)` no-op | `odesliPrvni(id)` ve scope core (UI nečeká) |
-| čas | kontrola kap. 4 (čte ověřený `dat_prij` z pokusů a `casFs`) | zápis `casFs` (±600 s), `ODCHYLKA_CASU` z odpovědi, varování FS 4 |
+| čas | kontrola kap. 4 (čte ověřený `dat_prij` z pokusů a `casFs`) | zápis `casFs` (±600 s; [ZMĚNA `28` 13.4] ≤ 300 s, jen první zaslání, kap. 4.4), `ODCHYLKA_CASU` z odpovědi, varování FS 4 |
 | `overZarizeniProProdej` | jen prodejní cesty | nikdy (doslání běží i při rozhodnutí) |
 | Data | serializace a kontrola jednou | `priprav` s Daty bajtově beze změny |
 
@@ -820,7 +820,7 @@ fun PokladnaDb.overRezervaciProtiTrezoru(rok: Int, z: Int): RozdilRady? {
 | `minCasKodu` | konstanta `MIN_CAS_KODU_S` (kap. 4.7) |
 | `posledniCasDb` | `max(posledniCasTrzeb, posledniCasCisel)`; při potvrzení (kap. 4.5) maximum z variant `…Po` a `…Do` |
 | `rokyVlastni` | `maxRokCisel` (při potvrzení `…Po`/`…Do`) |
-| `datPrijOvereny` | `datPrijOvereny` (pokusy `PRIJATO`, \|`dat_prij` − `dat_odesl`\| ≤ 600 s); v PR 5 `null` |
+| `datPrijOvereny` | `datPrijOvereny` (pokusy `PRIJATO`, \|`dat_prij` − `dat_odesl`\| ≤ 600 s); v PR 5 `null`. **[ZMĚNA `28` 13.4, `29` 1.4]:** PR 6 zúží na ≤ 300 s a v PRODUKCI jen ověřený podpis (600 s × tolerance 300 s pravidla 4 by u hodin pozadu o 301–600 s blokovalo prodej po každém `PRIJATO`); PR 8 nahradí platným měřením prvního zaslání s \|o\| + n ≤ 300 s |
 | `casFs` | [P1 A] trezor (načteno se stavy) |
 | `rokOdlozenych` | max z `PokladnaCore.rokyOdlozenych` (poslední `nactiVolbuZ`) a `rokOdl` z auditu volby (`auditVolbyOd`) |
 | `stavyTrezoru` | `StavRadyTrezor` (PRODUKCE) |
@@ -864,10 +864,10 @@ odlehleRoky = { s.rok : s.rok > rok(ted), rok s.rok není potvrzený }   → ODC
 
 **Doporučeno A**, kombinace dvou opatření:
 
-- **čas FS v trezoru:** PR 6 po `PRIJATO` (shoda UUID a prostředí) zapíše `ulozCasFs(dat_prij)`, jen když \|`dat_prij` − `ted`\| ≤ 600 s. PR 5 ho čte (pravidlo 4).
+- **čas FS v trezoru:** PR 6 po `PRIJATO` (shoda UUID a prostředí) zapíše `ulozCasFs(dat_prij)`, jen když \|`dat_prij` − `ted`\| ≤ 600 s. PR 5 ho čte (pravidlo 4). **[ZMĚNA `28` 13.4, `29` 1.4]:** zápis jen z prvního zaslání (`fsNemohlVidet`), v PRODUKCI jen s ověřeným podpisem a jen při \|`dat_prij` − `ted`\| ≤ 300 s (PR 6) – PR 8 nahradí podmínkou \|o\| + n ≤ 300 s z měření; zapisuje se přes `ZapisCasuFs`, `StavRadyTrezor` podmínky ověří znovu. Hodiny pozadu o 300–600 s `casFs` nezapíšou, P1 pak drží pravidlo 6 a pásmo `VAROVANI` z PR 8.
 - **jednorázové potvrzení data** u nové produkční DB bez ověřeného času (pravidlo 6): je celé v PR 5 a kryje i odinstalaci na Androidu.
 
-Při trvalé odchylce hodin nad 10 min se čas FS nikdy nezapíše; pak chrání jen pravidlo 6 a ODCHYLKA z PR 6.
+Při trvalé odchylce hodin nad 10 min ([ZMĚNA] nad 5 min) se čas FS nikdy nezapíše; pak chrání jen pravidlo 6 a ODCHYLKA z PR 6.
 
 ### 4.5 Potvrzení času obsluhou (`potvrdCasTelefonu`, [P2 A], [P1 A] pravidlo 6)
 

@@ -2,6 +2,8 @@
 
 **Stav: implementováno** (commity na větvi `refactor/eet-odesilani`), návrh v2.3 + doplňky implementace (kap. 0.1). **v2.4 (14. 12. 2026, PR `fix/eet-odesli-iae`, rozhodnutí autora F10 A):** IAE zevnitř výměny → `Nedoruceno(SIT)`, obrácena část B12 „IAE z výměny propadne“ (`require(https)` z B12 platí dál; kap. 0.0d).
 
+**[PŘEKONÁNO F10, autor 14. 12. 2026; `28` kap. 4.3, 18]:** rozhodnutí B12 „`IllegalArgumentException` z výměny propadne jako chyba programu“ se obrací. IAE zevnitř `vymena` (po zahájení POST) → `Vymena.Vyjimka` → `Nedoruceno(SIT)` jako ostatní výjimky enginu; IAE se propouští jen z kontrol **před I/O** (prostředí, mezní doba, stáří, jednorázovost) a ISE z brány B-2. Test 6.2/8 se obrací. Úkol „IAE z enginu po odeslání (N4)“ je tím splněný. Provede malý PR `fix/eet-odesli-iae` před PR 6 (výjimka z brány S1–S5 jako u R26); místa označená níže „B12“ platí do jeho merge.
+
 **Verze 2.3, 13. 12. 2026 – v2.3 SCHVÁLENA autorem 13. 12. 2026** (kap. 0.0c: stáří i podle reálného času, `EetMessageBuilder` internal, jediný limit 12 000 B). **v2.1 SCHVÁLENA autorem 12. 12. 2026** (O1–O13 podle doporučení); **v2.2 SCHVÁLENA 12. 12. 2026** (3c-1 kontrola v `odesli` před `try`, O14 A), review: `oponent` 2 kola, `bezpecak`, `kontrolor-eet`. Implementace po merge 3a (pořadí O6).
 
 Rozsah: nález E5 z `16` kap. 10:

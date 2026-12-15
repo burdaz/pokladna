@@ -158,7 +158,8 @@ Závazně podle návrhu modulu `core` (`16` kap. 5, rozhodnutí R7, R17, R20, R2
 ```
 (prodej) ──(serializace Data, uložení, porad_cis – jedna transakce)──► CEKA
 CEKA ──pokus (nové UUID, nový dat_odesl; prvni_zaslani=true, dokud žádný pokus neopustil zařízení)──►
-     ├─ potvrzení + platný POK, shodné uuid_zpravy, test odpovídá prostředí
+     ├─ potvrzení + platný POK, shodné uuid_zpravy, test odpovídá prostředí,
+     │  v produkci ověřený podpis odpovědi (jinak PODPIS_NEOVEREN = neplatná odpověď)
      │                                ──► POTVRZENA (uložit POK, dat_prij, varování, X-Global-Transaction-Id)
      ├─ chyba −1/8, SOAP Fault Server/Receiver, timeout, síť, 5xx
      │                                ──► CEKA (backoff, trigger na obnovení sítě)
@@ -175,7 +176,7 @@ CEKA i ODMITNUTA starší než 24 h ─► upozornění; ≥ 48 h ─► kritick
 - **Náprava odmítnuté tržby 2/3/6/7** (R17): do rozhodnutí autora (`26` D1) jen ruční zařazení se stejnými Daty. Pak buď (a) stejné `porad_cis` s opravenými Daty (doporučeno), nebo (b) nová tržba s novým `porad_cis` a lokální vazbou. **Riziko:** odmítnutá tržba není zaevidovaná, nemá ochranu 48 h a hrozí § 24; u kódů 3 a 6 stejná Data nikdy neprojdou (`04` kap. 7 bod 9).
 - **`uuid_zpravy`** v odpovědi `Chyba` může chybět (příklad 3 rozhraní); v potvrzení musí být a souhlasit s odeslanou zprávou.
 - **Neplatná odpověď** (struktura, `dat_prij`, POK, Fault bez kódu) = `CEKA` a opakovat; o výsledku rozhoduje tělo, ne HTTP status (`18`).
-- **`test`** neodpovídající prostředí nebo kód 0 u ostré zprávy = neplatná odpověď a blokace (`16` kap. 5.2).
+- **`test`** neodpovídající prostředí nebo kód 0 u ostré zprávy = neplatná odpověď a blokace (`16` kap. 5.2), **jen při shodném nebo chybějícím `uuid_zpravy`**. Odpověď s uvedeným jiným UUID je `UUID_NESOUHLASI` bez blokace, i když nese `test=true` nebo kód 0 (F11, `28` kap. 4.2, `18` kap. 4).
 - Úplná klasifikace, blokace a backoff: `16` kap. 5.2, 5.3 a 5.8.
 
 Varianta „uncertain“ (spojení spadlo po odeslání): zůstává v CEKA. Další pokus s novým UUID a `prvni_zaslani=false` je správně podle metodiky. FS duplicitu rozpozná podle klíče z kap. 3. Selže-li zápis přijatého POK, další pokus dostane POK díky téže deduplikaci (`16` kap. 5.7).

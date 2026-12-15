@@ -16,7 +16,7 @@ Stav 12. 12. 2026. Údaje o funkcích Claude Code pocházejí z oficiální doku
 |---|---|---|---|---|
 | `architekt` | návrh řešení, ADR, rozhraní, datový model | jen `docs/` | ne | opus |
 | `oponent` | kritický review návrhů a kódu | nic | ne | opus |
-| `koder` | implementace + testy, commity | kód v rozsahu úkolu | **ano** | opus; rutina sonnet (parametrem) |
+| `koder` | implementace + testy, commity | kód v rozsahu úkolu | **ano** | sonnet; `eet` a schéma/migrace DB opus (parametrem) |
 | `tester` | testy, běhy testů a ověřovacích skriptů | jen testy | ne | sonnet; kritické testy opus (parametrem) |
 | `kontrolor-eet` | soulad s EET (rozhraní, zákon, metodika) | nic | ne | opus |
 | `dokumentarista` | `docs/`, `CLAUDE.md`, checklist plánu | jen dokumentace | ne | sonnet |
@@ -27,9 +27,9 @@ Stav 12. 12. 2026. Údaje o funkcích Claude Code pocházejí z oficiální doku
 Definice jsou v `.claude/agents/<jméno>.md`: frontmatter `name`, `description`, `tools`, `model`, případně `isolation`. Všichni dodržují `CLAUDE.md`.
 
 **Model** je ve frontmatteru (`model:`). Řídicí session ho může pro jedno volání změnit parametrem `model` nástroje Agent (jen alias: `sonnet`, `opus`, `haiku`); parametr má přednost před frontmatterem (ověřeno v https://code.claude.com/docs/en/sub-agents.md, 12. 12. 2026). Použití:
-- `koder` výchozí opus; u rutiny (UI drobnosti, Gradle, dokumentace v kódu, mechanické úpravy) volat s `model: sonnet`. Zapomenutý parametr tak nesníží kvalitu.
+- `koder` výchozí sonnet (autor 14. 12. 2026: víc slabší model pro kodery, kvalitu hlídají opus recenzenti). S `model: opus` volat jen pro modul `eet` a schéma/migrace DB (`.sq`/`.sqm`, triggery, `1.db`), kde jsou chyby nevratné.
 - `tester` výchozí sonnet; testy pro modul `eet` a kritické části `core` volat s `model: opus`.
-- **Kritické části** (opus, model nesnižovat): modul `eet`; v `core` fronta EET, číselná řada, klíče a certifikáty, migrace `.sqm` a otevření/obnova DB, záloha a obnova, oddělení prostředí, storno. Agent spuštěný se sonnet na takovou změnu se zastaví a vrátí úkol řídicí session.
+- **Kritické části** (pro `tester` opus, model nesnižovat; pro `koder` platí opus jen u `eet` a schématu/migrací DB): modul `eet`; v `core` fronta EET, číselná řada, klíče a certifikáty, migrace `.sqm` a otevření/obnova DB, záloha a obnova, oddělení prostředí, storno. Agent spuštěný se sonnet na takovou změnu se zastaví a vrátí úkol řídicí session.
 
 ## Standardní postup úkolu
 
