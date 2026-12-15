@@ -1,11 +1,15 @@
 package cz.ok3nko.eet.crypto
 
+import android.os.Build
 import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
+import android.security.keystore.KeyProtection
 import cz.ok3nko.eet.api.EetEnvironment.PLAYGROUND
+import java.io.ByteArrayInputStream
 import java.security.KeyFactory
 import java.security.KeyStore
 import java.security.PrivateKey
+import java.security.cert.CertificateFactory
 import java.security.interfaces.RSAKey
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -30,7 +34,11 @@ internal class UlozisteKlicuAndroidTest : UlozisteKlicuKontrakt() {
         @Suppress("DEPRECATION") // isInsideSecureHardware jen do výpisu; securityLevel je od API 31 taky
         val info = KeyFactory.getInstance(klic.algorithm, "AndroidKeyStore").getKeySpec(klic, KeyInfo::class.java)
         assertFalse(info.isUserAuthenticationRequired, "klíč nesmí vyžadovat autentizaci")
-        assertFalse(info.isUnlockedDeviceRequired, "klíč nesmí vyžadovat odemčené zařízení")
+        // KeyInfo.isUnlockedDeviceRequired je až od API 33 (na API 31–32 NoSuchMethodError); tam to hlídá jen
+        // CI pravidlo 1 (setUnlockedDeviceRequired v *Main zakázané)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            assertFalse(info.isUnlockedDeviceRequired, "klíč nesmí vyžadovat odemčené zařízení")
+        }
         // review 4b (bz d5): jen podpis SHA-256 (ne šifrování, wrap ani agree)
         assertEquals(KeyProperties.PURPOSE_SIGN, info.purposes, "účel klíče jen PURPOSE_SIGN")
         assertTrue(KeyProperties.DIGEST_SHA256 in info.digests, "digests ${info.digests.toList()}")
@@ -47,5 +55,32 @@ internal class UlozisteKlicuAndroidTest : UlozisteKlicuKontrakt() {
         assertTrue(aks().containsAlias(c.alias))
         assertEquals(OvereniKlice.Ok, uloziste.overUlozeny(PLAYGROUND, c.alias, c.der))
         overPodpis(c.der, uloziste.podepisovac(PLAYGROUND, c.alias, c.der))
+    }
+
+    /**
+     * KeyMint klíč s poškozenými CRT parametry neimportuje (keystore2 `importKey` → `ErrorCode(-1000)`, API 31).
+     * Realistický klíč téhož páru, který náš podpis neudělá: platný klíč s ochranou jen pro SHA-512 (např. klíč
+     * jiné verze aplikace) – AKS ho přijme, SHA256withRSA odmítne (`INCOMPATIBLE_DIGEST`, nepřechodná chyba).
+     */
+    override fun vlozNepodepisujici(c: Pripad): ZapisKlice {
+        val klic = (c.par.klic as JcaKlic).privatni ?: return ZapisKlice.Chyba("zahozeny")
+        val cert = CertificateFactory.getInstance("X.509").generateCertificate(ByteArrayInputStream(c.der))
+        val jenSha512 = KeyProtection.Builder(KeyProperties.PURPOSE_SIGN)
+            .setDigests(KeyProperties.DIGEST_SHA512)
+            .setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1)
+            .build()
+        aks().setEntry(c.alias, KeyStore.PrivateKeyEntry(klic, arrayOf(cert)), jenSha512)
+        return ZapisKlice.Ok
+    }
+
+    /** Výměna nahradí i ochranu klíče: po `uloz` je uložený klíč zase pro SHA-256. */
+    @Test
+    fun vymenaObnoviOchranuKlice() {
+        val c = Pripad()
+        assertEquals(ZapisKlice.Ok, vlozNepodepisujici(c))
+        assertEquals(UlozeniKlice.Ulozeno(novy = true, vymenen = true), uloziste.uloz(c.overeny, c.p12, INSTALACE))
+        val klic = aks().getKey(c.alias, null) as PrivateKey
+        val info = KeyFactory.getInstance(klic.algorithm, "AndroidKeyStore").getKeySpec(klic, KeyInfo::class.java)
+        assertTrue(KeyProperties.DIGEST_SHA256 in info.digests, "digests ${info.digests.toList()}")
     }
 }

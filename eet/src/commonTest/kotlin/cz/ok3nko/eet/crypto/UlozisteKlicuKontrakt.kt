@@ -110,7 +110,7 @@ internal abstract class UlozisteKlicuKontrakt {
     fun rizenaVymenaTehozParu() {
         val c = Pripad()
         // pod aliasem klíč téhož (n, e), který platně nepodepíše
-        assertEquals(ZapisKlice.Ok, vlozPrimo(c.alias, TestovaciKlice.poskozeny(c.par), c.der))
+        assertEquals(ZapisKlice.Ok, vlozNepodepisujici(c))
         assertTrue(uloziste.overUlozeny(PLAYGROUND, c.alias, c.der) != OvereniKlice.Ok)
         assertEquals(UlozeniKlice.Ulozeno(novy = true, vymenen = true), uloziste.uloz(c.overeny, c.p12, INSTALACE))
         assertEquals(OvereniKlice.Ok, uloziste.overUlozeny(PLAYGROUND, c.alias, c.der))
@@ -208,6 +208,13 @@ internal abstract class UlozisteKlicuKontrakt {
         assertFalse(c.overeny.toString().contains("CZ9900000001"))
         assertFalse(uloziste.podepisovac(PLAYGROUND, c.alias, c.der).toString().contains(c.alias))
     }
+
+    /**
+     * Pod alias případu [c] uloží klíč téhož páru (n, e), který náš podpis neudělá (řízená výměna). Výchozí:
+     * poškozené `d`/CRT ([TestovaciKlice.poskozeny]); Android ho přepíše – KeyMint takový klíč neimportuje.
+     */
+    protected open fun vlozNepodepisujici(c: Pripad): ZapisKlice =
+        vlozPrimo(c.alias, TestovaciKlice.poskozeny(c.par), c.der)
 
     /** Zápis bez kontrol algoritmu (cizí nebo poškozený klíč pod alias) – přímo platformou. */
     protected fun vlozPrimo(
