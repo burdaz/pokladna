@@ -889,7 +889,7 @@ Nic jiného: žádné `uvolnitBlokaci`, `ZASAH_BLOKACE` ani `RUCNE` (op K1).
 | R2 | Keychain v `.kexe` (−34018) | fake `KeychainApi` + ruční test |
 | R3 | `kSecValueRef` nefunguje | varianta `CFData` |
 | R4 | `kSecImportItemCertChain` bez SubCA | fallback AKI + vydavatel, zapsat do `09` |
-| R5 | rotace CA | nová i obnovená SubCA (stejné SKI a subjekt, nový otisk) pod známým rootem projde [Q-4a-1]; PG podle znaku testu [C10] |
+| R5 | rotace CA | nová i obnovená SubCA (stejné SKI a subjekt, nový otisk) pod známým rootem projde [Q-4a-1]; PG podle znaku testu [C10]. **Známá omezení (fail-closed, řeší aktualizace aplikace):** stará i obnovená SubCA v jednom `.p12` → dva kandidáti → `ROZPOR_RETEZCE`; přejmenovaná SubCA se stejným klíčem (stejné SKI, jiný subjekt) → `ROZPOR_RETEZCE`; nový root → doplnit `ZnameCa`. Rozhodne autor podle skutečného `.p12` po rotaci. |
 | R6 | Android 31/32 → `PODPIS` | N14; nový import → řez `PODPIS` |
 | R7 | úklid během podpisu | maže se jen prošlý klíč [C8 A] |
 | R8 | OID produkce (O8) | varování; B-2 |
@@ -1016,7 +1016,7 @@ Rozhodnuto autorem 15. 12. 2026, obě variantou A (změna schváleného návrhu 
 | `docs/28` (v4) | kap. 2.2 (b), (c): O-5, O-6; **kap. 5.1, 7.3: O-9 (řez, sémantika `CERTIFIKAT`, `PLAN` u `BEZ_ZMENY`)**; kap. 3.4: `maxId` sjednotit s `maxIdPokusu`; F7: smlouva `podepisovac` (n, e) |
 | `docs/27` | kap. 2.4: O-4; kap. 2.2: `SpravaKlicuPlatforma` odmítá PRODUKCE v debug |
 | `docs/24` | kap. 2.2, 14: `kSecAttrGeneric` na metadatech; `existuje` = metadata + klíč; `aktualizujInstalaci` (PR 7) |
-| `docs/02` | kap. 2.5 chyby hesla; kap. 3.6 bod 7 ↔ [C8]; kap. 4.2 (pár v paměti, `setEntry` jen pro týž pár, API 31–32); nová 4.2a iOS; kap. 2.1 `ZnameCa`, OpenSSL `-ext` |
+| `docs/02` | kap. 2.5 chyby hesla; kap. 3.6 bod 7 ↔ [C8]; kap. 4.2 (pár v paměti, `setEntry` jen pro týž pár, API 31–32); nová 4.2a iOS; kap. 2.1 `ZnameCa`, OpenSSL `-ext`; kap. 2.1 (ř. ~108) věta „při výměně CA … import skončí varováním nebo odmítnutím“ upřesnit: nový root vyžaduje doplnění `ZnameCa`; nová nebo obnovená SubCA (stejné SKI a subjekt) pod známým rootem téhož prostředí projde podle otisku rootu (O-21); SubCA se známým SKI a jiným subjektem → `ROZPOR_RETEZCE` |
 | `docs/17` | kap. 3: klíč jen týž pár, podpis kontroluje (n, e); kap. 4: řez certifikátu (blokace po aktivaci a obnově klíče); kap. 6: pořadí znaků, PG podle znaku testu [C10], neznámý vydavatel v produkci [C3] |
 | `docs/09` | S2/S3/S8 přes diagnostiku 3–4; S6 přes `ProdukcniCertifikatIT`; kap. 7a vyřešeno |
 | `docs/08` | Omezení iOS bod 3: O-6 |
