@@ -10,6 +10,7 @@ import cz.ok3nko.pokladna.core.db.udalosti
 import cz.ok3nko.pokladna.core.prodej.DuvodNeverohodnehoCasu
 import cz.ok3nko.pokladna.core.prodej.NovaTrzba
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.core.prodej.TokenPotvrzeni
 import cz.ok3nko.pokladna.core.prodej.VarovaniProdeje
 import kotlinx.coroutines.withContext
 import kotlin.test.Test
@@ -70,16 +71,19 @@ class Pravidlo2aTest {
         o.mereni(c, napredS = 900)
         val n = c.prodej2().verdikt(DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS)
         c.prodej.potvrdCasTelefonu(assertNotNull(n.potvrzeni)).ok()
+        // skutečný restart procesu: druhá PokladnaCore nad toutéž DB, potvrzení (DB) přežije, kotva ne
+        c.zavri()
+        val c2 = o.core()
         // obsluha posunula hodiny o dalších 100 s a nové měření (jiný pokus) to potvrdí: v toleranci ±120 s → platí dál
         o.hodiny.posun(30)
         o.hodiny.skok(100)
-        o.mereni(c, napredS = 1_000, pokusId = 2, trzbaId = 2)
-        c.prodej2().ok()
+        o.mereni(c2, napredS = 1_000, pokusId = 2, trzbaId = 2)
+        c2.prodej2().ok()
         // o dalších 300 s: mimo toleranci → blokace znovu, nové potvrzení
         o.hodiny.posun(30)
         o.hodiny.skok(300)
-        o.mereni(c, napredS = 1_300, pokusId = 3, trzbaId = 3)
-        c.prodej2().verdikt(DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS)
+        o.mereni(c2, napredS = 1_300, pokusId = 3, trzbaId = 3)
+        c2.prodej2().verdikt(DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS)
     }
 
     @Test
@@ -100,7 +104,7 @@ class Pravidlo2aTest {
     }
 
     @Test
-    fun spotrebaSeZapisePoPrepocitejCasPoRestartuPametiTezPlati() = sCore { a ->
+    fun spotrebaSeZapisePoPrepocitejCasAPoRestartuProcesuTezPlati() = sCore { a ->
         val o = Otevirac(a)
         val c = o.core()
         o.mereni(c, napredS = 900)
@@ -110,9 +114,72 @@ class Pravidlo2aTest {
         // jen přepočet stavu bez DB: spotřeba je zatím jen v paměti, audit čeká na nejbližší transakci
         c.hlidaniCasu.prepocitej()
         assertEquals(PasmoCasu.OK, c.cas.value.pasmo)
+        assertTrue(c.hlidaniCasu.mamCekajiciSpotrebu())
+        assertTrue(c.auditTypu("ODCHYLKA_CASU").none { it.startsWith("zdroj=FS;pasmo=OK;") })
+        // první prodej po opravě audit spotřeby zapíše do DB
+        c.prodej2().ok()
+        assertEquals(1, c.auditTypu("ODCHYLKA_CASU").count { it.startsWith("zdroj=FS;pasmo=OK;") })
+        // skutečný restart: spotřeba je v DB, potvrzení neoživne ani po novém posunu o +15 min
+        c.zavri()
+        val c2 = o.core()
         o.hodiny.skok(900)
-        // přesto potvrzení neplatí (paměť doplňuje DB)
-        c.prodej2().verdikt(DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS)
+        o.mereni(c2, napredS = 900, pokusId = 2, trzbaId = 2)
+        c2.prodej2().verdikt(DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS)
+        assertEquals(1, c2.auditTypu("ODCHYLKA_CASU").count { it.startsWith("zdroj=FS;pasmo=OK;") })
+    }
+
+    /** bz 1: nové potvrzení maže čekající audit spotřeby starého (starý detail `pasmo=OK` by šel za nové potvrzení). */
+    @Test
+    fun poPotvrzeniMazeCekajiciSpotrebuStarehoPotvrzeni() = sCore { a ->
+        val o = Otevirac(a)
+        val c = o.core()
+        o.mereni(c, napredS = 900)
+        val n = c.prodej2().verdikt(DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS)
+        c.prodej.potvrdCasTelefonu(assertNotNull(n.potvrzeni)).ok()
+        o.hodiny.skok(-900)
+        c.hlidaniCasu.prepocitej()
+        assertTrue(c.hlidaniCasu.mamCekajiciSpotrebu())
+        o.hodiny.skok(900) // zpět +15 min bez prodeje
+        c.hlidaniCasu.prepocitej()
+        // nové potvrzení (po commitu) čekající spotřebu starého zahodí
+        val nove = PotvrzeniOdchylky(id = 999, tS = o.hodiny.cas, odchylkaMs = 900_000, spotrebovano = false)
+        c.hlidaniCasu.poPotvrzeni(nove)
+        assertFalse(c.hlidaniCasu.mamCekajiciSpotrebu())
+        assertEquals(nove, c.hlidaniCasu.potvrzeni())
+    }
+
+    /** Token 2a s odchylkou mimo ±120 s nebo s jiným `kryje` se odmítne (nový verdikt, nic se nezapíše). */
+    @Test
+    fun tokenSJinouOdchylkouNeboKryjeSeOdmitne() = sCore { a ->
+        val o = Otevirac(a)
+        val c = o.core()
+        o.mereni(c, napredS = 900)
+        val t = assertNotNull(c.prodej2().verdikt(DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS).potvrzeni)
+        val odch = assertNotNull(t.odchylkaMs)
+        val mimo = TokenPotvrzeni(t.ted, t.duvod, t.prostredi, odch + 130_000, t.kryje)
+        c.prodej.potvrdCasTelefonu(mimo).verdikt(DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS)
+        val jinyKryje = setOf(DuvodNeverohodnehoCasu.PRED_POSLEDNIM_ZAZNAMEM)
+        val kryje = TokenPotvrzeni(t.ted, t.duvod, t.prostredi, odch, jinyKryje)
+        c.prodej.potvrdCasTelefonu(kryje).verdikt(DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS)
+        assertTrue(c.udalosti().none { it.contains("potvrzeno;") })
+        // v toleranci (−119 s) se potvrdí
+        c.prodej.potvrdCasTelefonu(TokenPotvrzeni(t.ted, t.duvod, t.prostredi, odch - 119_000, t.kryje)).ok()
+        assertEquals(1, c.udalosti().count { it.contains("potvrzeno;duvod=ODCHYLKA_OD_FS") })
+    }
+
+    /** Jeden PIN pokryje 2a i pravidlo 3 (snímek idT/idC): hodiny zpět o hodinu za poslední tržbu. */
+    @Test
+    fun jedenPinPokryje2aIPravidlo3() = sCore { a ->
+        val o = Otevirac(a)
+        val c = o.core()
+        c.prodej2().ok() // tržba v čase T
+        o.hodiny.skok(-3_600) // hodiny o hodinu zpět: pravidlo 3 i odchylka od FS (FS je o hodinu napřed)
+        o.mereni(c, napredS = -3_600)
+        val n = c.prodej2().verdikt(DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS)
+        assertEquals(setOf(DuvodNeverohodnehoCasu.PRED_POSLEDNIM_ZAZNAMEM), n.kryje)
+        c.prodej.potvrdCasTelefonu(assertNotNull(n.potvrzeni)).ok()
+        c.prodej2().ok() // žádné další potvrzení pravidla 3
+        assertEquals(1, c.udalosti().count { it.contains("potvrzeno;") })
     }
 
     /** Spotřeba potvrzení se zapíše vynuceně, i když by anti-flap audit pásma potlačil (H1b). */
