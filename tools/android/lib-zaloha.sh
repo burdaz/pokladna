@@ -62,7 +62,17 @@ over_nezastavena() {
   stav=$(stav_stopped)
   if [ "$stav" != "false" ]; then
     info "aplikace je ve stavu stopped ($stav), spouštím ji a vracím na HOME"
-    adb shell monkey -p "$BALICEK" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+    # monkey na API 31 emulátoru skončí 251 („SYS_KEYS has no physical keys“) a aplikaci nespustí → am start
+    # aktivity z launcheru (název z resolve-activity, ověřené znaky)
+    local aktivita
+    aktivita=$(a cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "$BALICEK" | tail -1)
+    aktivita=$(hodnota_ze_zarizeni "$aktivita")
+    case $aktivita in
+      # --activity-clear-task: jinak systém jen přenese do popředí starou úlohu (např. s dialogem oprávnění) a
+      # aplikace zůstane stopped (ověřeno na API 31)
+      "$BALICEK"/*) a am start -W --activity-clear-task -n "'$aktivita'" >/dev/null 2>&1 || true ;;
+      *) neprukazne "launcher aktivitu $BALICEK nelze zjistit (resolve-activity: ${aktivita:-?})" ;;
+    esac
     sleep 3
     adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
     sleep 1

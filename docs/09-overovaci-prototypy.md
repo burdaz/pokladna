@@ -250,21 +250,23 @@ Skripty (jen ladicí balíček, žádný parametr, zařízení přes `ANDROID_SE
 - Na čisté instalaci bez tržeb jsou v datech jen `files/profileInstalled` a `no_backup/logs/…`; D2D skript proto před zálohou vytvoří kontrolní soubory `files/r9-kontrola.txt`, `databases/r9-kontrola.db`, `shared_prefs/r9-kontrola.xml`, aby test prověřil pravidla domén.
 - Návrat do `bmgr enable false` spustí v systému **smazání úložiště všech transportů záloh** (logcat: „Initializing (wiping) backup transport storage“). Skripty proto na telefonu s vypnutou zálohou odmítnou běžet (jen emulátor); na telefonu se zapnutou zálohou se stav nemění.
 - D2D obnova na emulátoru (Google APIs, test mode) končí `restoreFinished: -1000` i u pozitivní kontroly → krok obnovy D2D na emulátoru neověřitelný. Z D2D testu na emulátoru je průkazný jen krok zálohy (náš build: transport balíček odmítne; pozitivní kontrola: `Success`).
+- Na API 31 `monkey` aplikaci nespustí (exit 251) a `am start` jen přenese do popředí starou úlohu (dialog oprávnění), aplikace zůstane `stopped=true`; skript proto spouští launcher aktivitu přes `am start -W --activity-clear-task`.
+- **Souhrn R-9:** cloud záloha je odmítnutá na API 31 i 37 a test to prokazuje (pozitivní kontrola rozliší). U D2D je na emulátorech průkazný jen krok zálohy (náš build transport odmítne, kontrolní build se zazálohuje); obnova D2D na emulátoru nefunguje (`-1000`), takže „po obnově nic nepřibude“ ověřit nelze. Na Motorole je záloha v systému vypnutá, cloud test tam nelze bezpečně provést. Ochranu dat v D2D tedy nese hlavně umístění v `noBackupFilesDir` a pravidla `device-transfer` (M7 v CI).
 - Neinteraktivní potvrzení (`ZALOHA_POTVRZENI_EMULATOR=<slovo>`) jen na emulátoru (`ro.kernel.qemu`/`ro.boot.qemu`); na telefonu vždy interaktivně.
 
 Skripty vznikly bez zařízení; přesné názvy transportů, nastavení `backup_enable_d2d_test_mode` a `backup_auto_restore` a tvar výpisů `bmgr` (výsledek `Success`, `restoreFinished: 0` podle zdrojů AOSP `Bmgr.java`) je třeba při prvním běhu ověřit (případné opravy skriptů zapsat sem).
 
 | Test | Zařízení (API) | Datum | Výsledek | Poznámka |
 |---|---|---|---|---|
-| cloud (`test-zaloha-cloud.sh`) | emulátor `Pokladna_API_31` | | | |
+| cloud (`test-zaloha-cloud.sh`) | emulátor `Pokladna_API_31` | 15. 12. 2026 | ✅ PROŠLO | `Package cz.ok3nko.pokladna.debug with result: Backup is not allowed`; LocalTransport bez root nečitelný (`adb root` nepoužit – emulátor sdílený s jinými testy) |
 | cloud (`test-zaloha-cloud.sh`) | emulátor `Medium_Phone_API_37.0` | 15. 12. 2026 | ✅ PROŠLO | `Package cz.ok3nko.pokladna.debug with result: Backup is not allowed` (2 běhy); LocalTransport bez root nečitelný |
-| cloud (`test-zaloha-cloud.sh`) | Motorola moto g06 power (35) | | | |
-| D2D (`test-zaloha-d2d.sh`) | emulátor `Pokladna_API_31` | | | |
+| cloud (`test-zaloha-cloud.sh`) | Motorola moto g06 power (35) | 15. 12. 2026 | — neprovedeno | záloha v systému vypnutá – test nelze bezpečně provést (skript skončil bez změn: návrat do „vypnuto“ by smazal úložiště transportů záloh); spustil autor |
+| D2D (`test-zaloha-d2d.sh`) | emulátor `Pokladna_API_31` | 15. 12. 2026 | ⚠ neprůkazné (exit 2) | záloha: `Transport rejected package because it wasn't able to process it at the time` – data se nepředala (stejně jako API 37) |
 | D2D (`test-zaloha-d2d.sh`) | emulátor `Medium_Phone_API_37.0` | 15. 12. 2026 | ⚠ neprůkazné (exit 2) | záloha: `Transport rejected package because it wasn't able to process it at the time` (D2dTransport, test mode) – data se nepředala; obnova na emulátoru neověřitelná (viz pozitivní kontrola) |
-| pozitivní kontrola cloud (`allowBackup="true"`, bez pravidel) → záloha proběhne | emulátor API 37 | 15. 12. 2026 | ✅ test NEPROŠLO (exit 1), jak má | `Package … with result: Success` – test rozliší povolenou zálohu |
-| pozitivní kontrola D2D (`allowBackup="true"`, bez pravidel) → NEPROŠLO | emulátor API 37 | 15. 12. 2026 | ⚠ neprůkazné (exit 2) | záloha `Success` (na rozdíl od našeho buildu, kde transport balíček odmítl), ale `bmgr restore` → `restoreStarting: 1 packages`, `restoreFinished: -1000` → obnova D2D na emulátoru nefunguje; krok obnovy D2D tedy na emulátoru ověřit nelze |
+| pozitivní kontrola cloud (`allowBackup="true"`, bez pravidel) → záloha proběhne | emulátory API 31 a 37 | 15. 12. 2026 | ✅ test NEPROŠLO (exit 1), jak má | `Package … with result: Success` – test rozliší povolenou zálohu |
+| pozitivní kontrola D2D (`allowBackup="true"`, bez pravidel) → NEPROŠLO | emulátory API 31 a 37 | 15. 12. 2026 | ⚠ neprůkazné (exit 2) | záloha `Success` (na rozdíl od našeho buildu, kde transport balíček odmítl), ale `bmgr restore` → `restoreStarting: 1 packages`, `restoreFinished: -1000` → obnova D2D na emulátoru nefunguje; krok obnovy D2D tedy na emulátoru ověřit nelze |
 | parser XML, `cross-platform-transfer` | emulátor API 37 | 15. 12. 2026 | ✅ bez chyby | logcat (`BackupManagerService` a další tagy záloh) bez chyby parsování pravidel; záloha odmítnuta podle `allowBackup=false` |
-| parser XML, sekce ignorována | emulátor API 31 | | | |
+| parser XML, sekce ignorována | emulátor API 31 | 15. 12. 2026 | ✅ bez chyby | logcat bez chyby parsování pravidel (`data_extraction`, `XmlPullParser`); záloha odmítnuta podle `allowBackup=false` |
 | opakování po merge 7d2 | | | | |
 
 ### 8c. Poznámky z implementace PR 7c
