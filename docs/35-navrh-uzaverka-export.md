@@ -63,6 +63,26 @@ Nic nebylo [BLOKUJE]. Hlavní změna: **roční mazání se vyjímá z PR A** a 
 | ke D-9, D-10 dopady, odložené DB | `25` 7, `17` (uchování), text varování; metadata `odlozene_db=<n>` + varování | 7.3, 16 |
 | dohoda `34` (`7d33a14`) | P6 IBAN CHECK do PR A; P10 abstraktní fixture; P1 kaskáda v `RocniMazaniTest`; P7 `LimitVydani`; P4 předloží autorovi session `34`; P11 pořadí A → port → B | 10 |
 
+### 0.1a Implementace PR A – odchylky od DDL a požadavky z review diffu (15. 12. 2026)
+
+Normativní je `.sq` v kódu; DDL v kap. 3 je stav návrhu.
+
+- **NUL:** v CHECKech `instr(CAST(x AS BLOB), zeroblob(1)) = 0` místo `x'00'` (generátor SQLDelight `x'00'` nezpracuje; význam shodný).
+- **CHECKy tvaru odolné proti NUL** (tester: `length()` i `GLOB` končí na prvním NUL): tvarová ASCII pole ověřují délku ve znacích i v bajtech (`length(x) = n AND length(CAST(x AS BLOB)) = n`) – `prodejce.ico`, `iban`, `pokladna.eic_popl`, `id_pokl`, `certifikat.alias`, `otisk_sha256`, `export_dat.otisk_sha256`, `uzaverka.fronta_blokace`, `pokus_odeslani.uuid_zpravy`, `pok`, `trzba.pok`; volné texty bez NUL (`trzba.data_xml`, `polozka.nazev`, `rezervace_polozka_kontrola`); detail `QR_PO_RESTARTU` jen ASCII bez NUL. `pokus_odeslani.text` a `transaction_id` jen strop délky (výsledek pokusu se musí zapsat vždy).
+- **`uzaverka`:** bez křížového CHECK `eet_* <= fronta_*` (`ke`: náprava R17/D1 nepočítá nahrazenou tržbu do `odmitnute`, `28` kap. 5.4; CHECK evidence po zmrazení nejde změnit) – křížovou kontrolu dělá `core` v PR C. `fronta_blokace` povoluje `[A-Z0-9_,]` (`op` D2).
+- **`vydana_uctenka.kanal`** bez `AS KanalUctenky` (adaptér a konstruktor `PokladnaDb` až PR B); shodu výčtu hlídá `VycetCheckTest`.
+- **Labely jen minimální** (`vlozit`, `vlozenoId`, `podleId`); ostatní kap. 3.9 v PR B/C. `Polozka.vlozit` a `vlozitRezervacniPolozku` zatím bez `predvolba_id` (PR B).
+- **Z21** i nad slitými literály (`bz`).
+
+**Požadavky pro PR B/C/D z review PR A:**
+
+- PR C `uzavri`: `fronta_ceka`, `fronta_odmitnuto`, `fronta_po24h`, `fronta_po48h` počítat **v téže zápisové transakci** jako součty (`souhrnCeka`/`souhrnOdmitnute`, stejný `tedRef`), ne ze `StavFronty` návrhu (`ke`); křížová kontrola eet × fronta v `core` s ohledem na nápravu D1.
+- PR C: label `qrCekajiciVRoce` přesně podle QRC v triggeru `export_dat_vznik` (bez JOIN na `rezervace_qr`), aby UI ukázalo blokující číslo (`bz`, `ke`).
+- PR C/D: `export_dat.vytvoreno` brát až po `KontrolaHodin`; před ročním mazáním kontrolu hodin zopakovat (`ke`).
+- PR C (nebo `eet` transport): `transaction_id` normalizovat na tisknutelné ASCII `[\x21-\x7E]`, jinak `null`; CSV ho stejně neutralizuje (`bz`).
+- P2 doplněn: **náprava D1 × uzávěrka** (zařazení nahrazené tržby do souhrnu) – požadavek na PR nápravy.
+- **Ověření na Androidu 12 (API 31)** `CAST … AS BLOB`, `instr` nad BLOB, `zeroblob`, `strftime(…,'unixepoch')`, JOIN v triggerech: `:core:connectedAndroidDeviceTest` na AVD `Pokladna_API_31` před merge PR A (`op` D3).
+
 ### 0.2 Dřívější verze
 
 - **v1.1:** převzat tvar `vydana_uctenka`, port a limity prodejce z `34`.
