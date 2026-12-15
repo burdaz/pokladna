@@ -1293,7 +1293,7 @@ Blokace se odvozují z DB, takže přežijí restart. **Relevantní pokus (N6)**
 
 | Blokace | Platí, když | Uvolní |
 |---|---|---|
-| `CERT_NEPOUZITELNY` | žádný aktivní certifikát, nebo `platny_do ≤ ted + 10 min` | import a aktivace certifikátu |
+| `CERT_NEPOUZITELNY` | žádný aktivní certifikát, nebo `platny_do ≤ ted + 10 min`, nebo `platny_od > ted` | import a aktivace certifikátu; u `platny_od > ted` navíc plán pokusu na `platny_od + 60 s` (Q-4b-2 A, `31` kap. 12a, `28` kap. 0.6; import přijímá s rezervou 600 s) |
 | `CERTIFIKAT_ODMITNUT` | poslední relevantní = `ODMITNUTO` kód 4 s `certifikat_id` = aktivní a `id > rezAktivace` (řez certifikátu, `31` kap. 5.7) | nová aktivace certifikátu (`NOVY` i `ZNOVU`, tedy i A→B→A – `rezAktivace`), změna aktivního certifikátu nebo zásah; první nový kód 4 blokaci obnoví (nejvýš jeden pokus) |
 | `PODPIS` | z pokusů s `id > rezKlice` (`31` kap. 5.7): poslední relevantní = `LOKALNI_CHYBA` (`KLIC_CHYBI`, `PODPIS`) s `certifikat_id` = aktivní; nebo 2 po sobě `KLIC_DOCASNE_NEDOSTUPNY` v popředí s odemčeným telefonem (D-f); nebo 6× po sobě `ZASTARALA` | nová aktivace, obnova klíče nebo opakovaný import se zdařeným zkušebním podpisem (`rezKlice`), změna certifikátu, zásah, nebo **automaticky jeden pokus 15 min po posledním** (N14) |
 | `EIC` | poslední relevantní = `ODMITNUTO` kód 6 a `eic_popl` tržby = `pokladna.eic_popl` | změna EIČ nebo zásah |

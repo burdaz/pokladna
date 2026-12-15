@@ -106,6 +106,7 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
   - Po chybě 4 tržba zůstává `CEKA` a odesílání se zablokuje do změny certifikátu nebo zásahu (`CERTIFIKAT_ODMITNUT`). Po změně se fronta odešle při nejbližším spouštěči, stejná Data s podpisem nového certifikátu téhož poplatníka. Požadavek na PR 6: aktivace certifikátu je sama spouštěčem dávky (`16` kap. 5.8 ho zatím nevyjmenovává).
   - Bez použitelného certifikátu (chybí, nebo končí do 10 min) tržba vznikne, ale první pokus se neprovede (`CERT_NEPOUZITELNY`). UI výrazně varuje, že tržba není evidovaná včas.
   - Prodej se nezastavuje.
+  - Certifikát s `platny_od` v blízké budoucnosti (Q-4b-2 A, `31` kap. 12a, `28` kap. 0.6): import ho přijme s rezervou 600 s; `CERT_NEPOUZITELNY` kvůli `platny_od` naplánuje pokus na `platny_od + 60 s`, pak se dosílá automaticky (zpoždění nejvýš 10 min).
 - **Riziko při jiném výkladu FS:** V situaci (i) proběhl pokus, takže nastupuje opakování podobně jako při výpadku. V situaci (ii) pokus neproběhl. FS může takové tržby považovat za evidované pozdě (§ 16 odst. 1, § 24; PP str. 33: první pokus nejpozději při uskutečnění) a ochrana 48 h je sporná. Zmírnění:
   - upozornění na blížící se konec platnosti a automatická obnova (fáze 5, D9);
   - rezerva 10 min před koncem platnosti;
