@@ -1,6 +1,6 @@
 # 16 – Návrh modulu `core`: datový model, fronta EET, číselná řada
 
-**Verze 3.10 – SCHVÁLENO autorem 12. 12. 2026** (rozhodnutí R1–R29, R26 varianta B; v3.1 = R27–R29 po review promítnutí kap. 14; v3.2 = poznatky z PR 1, kap. 0.0a; v3.3 = schéma v1 podle implementace PR 2, kap. 0.0b; v3.4 = review `kontrolor-eet` PR 2; v3.5 = závěrečné review PR 2, kap. 0.0b; v3.6 = otevření DB podle implementace PR 2b, kap. 0.0c, podrobně `22`; v3.7 = detekce klonu a restartu řady podle implementace PR 2c, kap. 0.0d, podrobně `24`; v3.8 = prodej, číselná řada a kontrola hodin podle implementace PR 5a, kap. 0.0e, podrobně `25`; v3.9 = rozhodnutí O10 (vč. směru N11) a O12, kap. 13, realizace ve schémovém PR s O11; v3.10 = návrh PR 6 `28` (rozhodnutí F1–F11, 14. 12. 2026) a schéma podle schémového PR, kap. 0.0f; R17 zůstává neschválená, viz kap. 12).
+**Verze 3.11 – SCHVÁLENO autorem 12. 12. 2026** (rozhodnutí R1–R29, R26 varianta B; v3.1 = R27–R29 po review promítnutí kap. 14; v3.2 = poznatky z PR 1, kap. 0.0a; v3.3 = schéma v1 podle implementace PR 2, kap. 0.0b; v3.4 = review `kontrolor-eet` PR 2; v3.5 = závěrečné review PR 2, kap. 0.0b; v3.6 = otevření DB podle implementace PR 2b, kap. 0.0c, podrobně `22`; v3.7 = detekce klonu a restartu řady podle implementace PR 2c, kap. 0.0d, podrobně `24`; v3.8 = prodej, číselná řada a kontrola hodin podle implementace PR 5a, kap. 0.0e, podrobně `25`; v3.9 = rozhodnutí O10 (vč. směru N11) a O12, kap. 13, realizace ve schémovém PR s O11; v3.10 = návrh PR 6 `28` (rozhodnutí F1–F11, 14. 12. 2026) a schéma podle schémového PR, kap. 0.0f; v3.11 = hlídání času podle implementace PR 8 (#68), kap. 0.0g, podrobně `29`; R17 zůstává neschválená, viz kap. 12).
 
 **Verze 3**, 12. 12. 2026. Zapracovává druhé kolo review oponenta (K3, N1–N15) a bezpecaka (N-1 až N-4, D-a až D-g) nad verzí 2 (commit `ec81534`). Verze 1 = commit `3b421f8`.
 
@@ -11,6 +11,19 @@ Závazný rámec: `CLAUDE.md` (Rozhodnutí, EET – pravidla), `13` (body 3, 6, 
 ---
 
 ## 0. Změny
+
+### 0.0g Verze 3.11 oproti v3.10 (PR 8 `feat/core-cas`, #68, 15. 12. 2026)
+
+Hlídání času zařízení proti `dat_prij`: `29-navrh-core-cas.md` (v3, schváleno 14. 12. 2026; O-C1–O-C8 A; odchylky implementace kap. 19). Podrobnosti se sem nepřepisují, platí `29`. R1–R29 se nemění, schéma bez změny DDL.
+
+- **Kap. 1 (princip 7):** výjimka „nevěrohodné hodiny“ zahrnuje i jistou odchylku od času FS (pravidlo 2a, potvrditelné PINem, `29` kap. 4).
+- **Kap. 3.3:** `PokladnaCore.cas: StateFlow<StavCasu>` a `prepocitejCas()` (`29` kap. 3.2, 9); `StavFronty` bez `odchylkaCasuS` (O-C6).
+- **Kap. 3.4:** `Hodiny.monotonicVcetneSpanku` (výchozí `false`, `29` kap. 2.3, 19); `ZapisCasuFs.poPrijeti`; `ulozCasFs` se zapisuje jen při \|o\| + n ≤ 300 s z měření prvního zaslání a v PRODUKCI s ověřeným podpisem.
+- **Kap. 4.3:** `pokus_odeslani.odchylka_casu_s` = jen platné měření prvního zaslání, kladná = hodiny zařízení napřed.
+- **Kap. 5.4:** T5 volá hlídání času v pořadí `kontext` → `vyhodnot` → zápis; výjimka v hlídání času = T5 znovu bez času (`29` kap. 10.1 body 4, 8).
+- **Kap. 5.13, 6.2:** vzorec, pásma, pravidlo 2a a automatické splnění 3 a 5 (O-C8) podle `29`; start je fail-closed (`29` kap. 19).
+- **Kap. 11:** hrozby H1–H11 a R1–R3 viz `29` kap. 14.
+- **Kap. 15 dotaz 4:** u opakovaného zaslání vrací FS **nový** `dat_prij` (ověřeno 15. 12. 2026 na playgroundu, `26` D4).
 
 ### 0.0f Verze 3.10 oproti v3.9 (PR 6 návrh `28`, schémový PR `feat/core-schema-v1`, 14. 12. 2026)
 
@@ -143,7 +156,7 @@ Rozhodnutí autora k implementačnímu návrhu PR 2: Q1 a, Q2 A, Q3 A, Q4 A, Q5 
 4. **Opakovat jen bez POK.** Potvrzená tržba se už nikdy neposílá.
 5. **Číselná řada** je unikátní a logická a mezery jsou dohledatelné.
 6. **Invarianty hlídá DB.** Chrání to před chybou vlastního kódu, **ne před vlastníkem s root/jailbreak** (U7).
-7. **Prodej nikdy neblokuje EET:** tržba vzniká vždy, blokuje se jen odesílání a uživatel dostane výrazné varování. Výjimka: nevěrohodné hodiny (D-d) a poškozená DB. První pokus se vynechá jen tehdy, když nejde podepsat ani odeslat (R27).
+7. **Prodej nikdy neblokuje EET:** tržba vzniká vždy, blokuje se jen odesílání a uživatel dostane výrazné varování. Výjimka: nevěrohodné hodiny (D-d; od PR 8 i jistá odchylka od času FS, pravidlo 2a, potvrditelné PINem, `29` kap. 4) a poškozená DB. První pokus se vynechá jen tehdy, když nejde podepsat ani odeslat (R27).
 
 **Mimo rozsah:** UI, tisk, renderer účtenky, implementace zálohy a exportu (fáze 4; zde požadavky), WorkManager a BGTaskScheduler (fáze 3, `shared`), ověření podpisu odpovědi FS (fáze 5).
 
@@ -171,7 +184,7 @@ Rozhodnutí autora k implementačnímu návrhu PR 2: Q1 a, Q2 A, Q3 A, Q4 A, Q5 
 | 5b | (`25`) | volba Z (`zvolZ`, `nactiVolbuZ`), `zalozPokladnu`/`upravPokladnu`, `id_pokl`, ruční vyloučení | 3 |
 | 6 | `feat/core-fronta` | fronta (kap. 5), blokace, `StavFronty` | 3 |
 | 7 | `feat/shared-pozadi` | `PlanovacOdesilani`, `Konektivita`, **skutečný** `ZarizeniTrezor` (Keychain / AndroidKeyStore), iOS ochrana souborů, sonda dostupnosti | 3 |
-| 8 | `feat/core-cas` | hlídání času proti `dat_prij` | 3 |
+| 8 | `feat/core-cas` | **hotovo (#68, 15. 12. 2026; `29`):** hlídání času proti `dat_prij` | 3 |
 
 PR 3a–4 mění `eet`, proto plný postup s `kontrolor-eet` a `bezpecak`.
 
@@ -233,6 +246,8 @@ class PokladnaCore internal constructor(/* … */) {
     val prodej: ProdejService                       // 5a hotovo, podpis `25` kap. 2.1
     val konfigurace: KonfiguracePokladny            // 5b (`25` kap. 2.1, 6)
     val fronta: EetFronta
+    val cas: StateFlow<StavCasu>                    // PR 8 (`29` kap. 3.2, 9): pásmo, odhad času FS, blokace; stav vlastní zápisový dispečer
+    fun prepocitejCas()                             // PR 8: přepočet z kotvy bez DB (změna hodin/pásma, návrat do popředí; volá `shared`)
     val historie: HistorieRepository
     val overeni: OvereniSpojeni
 }
@@ -287,8 +302,12 @@ interface EetFronta {
 ### 3.4 Platformní rozhraní (implementuje `shared`)
 
 ```kotlin
-/** v3.10 (`28`): `monotonicMs` počítá i hluboký spánek (elapsedRealtime / uptime se spánkem), `ted()` = `epochSecondsNow`. */
-interface Hodiny { fun ted(): Long; fun monotonicMs(): Long }
+/**
+ * v3.10 (`28`): `monotonicMs` počítá i hluboký spánek (elapsedRealtime / uptime se spánkem), `ted()` = `epochSecondsNow`.
+ * v3.11 (PR 8, `29` kap. 2.3, 19): `monotonicVcetneSpanku` (výchozí `false`, konzervativně; `true` až po kontraktním testu PR 7 na zařízení).
+ * Bez příznaku se kotva neextrapoluje přes spánek a kontrola spánku za běhu se nepoužije.
+ */
+interface Hodiny { fun ted(): Long; fun monotonicMs(): Long; val monotonicVcetneSpanku: Boolean get() = false }
 
 /**
  * v3.10 [F7, ODCHYLKA `16` v3.9, `28` kap. 18]: `CertifikatProvider.aktivni()` a `StavKlice` jsou nahrazeny.
@@ -320,7 +339,7 @@ interface ZarizeniTrezor {
     fun stavyRady(prostredi: EetEnvironment): Trezor<List<StavRady>>    // všechny uložené (rok, Z, posledni), nejvýš 27; jen PRODUKCE
     fun ulozStavRady(prostredi: EetEnvironment, stav: StavRady): Boolean   // volá jen `StavRadyTrezor` (PR 5a), jen PRODUKCE; core v kroku 7 ne
     fun casFs(prostredi: EetEnvironment): Trezor<Long>               // [P1 A] poslední ověřený čas FS (`dat_prij`), jen PRODUKCE; abstraktní, bez výchozí implementace
-    fun ulozCasFs(prostredi: EetEnvironment, datPrij: Long): Boolean  // zapisuje PR 6 jen v PRODUKCI při |dat_prij − teď| ≤ 300 s, ověřeném podpisu odpovědi a prvním zaslání (`28` kap. 13), jen přes `StavRadyTrezor` / `ZapisCasuFs` (Z14c)
+    fun ulozCasFs(prostredi: EetEnvironment, datPrij: Long): Boolean  // zapisuje jen v PRODUKCI, při prvním zaslání a ověřeném podpisu odpovědi; podmínka od PR 8: platné měření s |o| + n ≤ 300 s (ne ±600 s; `28` kap. 13, `29` kap. 1.4), jen přes `StavRadyTrezor` / `ZapisCasuFs` (Z14c)
     fun existujeAlias(alias: String, instalace: String): Trezor<Boolean>  // bez načtení klíče; Android `instalace` nepoužije
 }
 data class StavRady(val rok: Int, val z: Int, val posledni: Long)   // rok 2026..2099, Z 1..9, posledni 1..9 999 999
@@ -978,7 +997,7 @@ CREATE TABLE pokus_odeslani (
   transaction_id TEXT CHECK (transaction_id IS NULL OR length(transaction_id) <= 64),
   trvani_ms INTEGER,
   velikost_b INTEGER,
-  odchylka_casu_s INTEGER,
+  odchylka_casu_s INTEGER,   -- PR 8 (`29` kap. 1.1): s, > 0 = hodiny zařízení napřed; jen platné měření z prvního zaslání `PRIJATO`, jinak NULL
   podpis_overen INTEGER CHECK (podpis_overen IN (0, 1)),
   ukonceno INTEGER,
   CHECK (pri_blokaci = 0 OR (spoustec = 'PRODEJ' AND prvni_zaslani = 1)),
@@ -1346,6 +1365,7 @@ Blokace se odvozují z DB, takže přežijí restart. **Relevantní pokus (N6)**
 **Požadavky pro PR 6 (závěrečné review PR 2, v3.5):**
 
 - **T4 při blokaci (oponent 1):** CHECK vyžaduje u `pri_blokaci = 1` `prvni_zaslani = 1`. Je-li `priBlokaci` a `existujeOdeslany` (tržba už má odeslaný pokus), T4 nic nevloží a vrátí `UzBezi`/`UzOdeslano`; tržbu doslá dávka po zrušení blokace.
+- **T5 a hlídání času (PR 8, `29` kap. 10.1):** pořadí v T5 je `kontext` → `vyhodnot` → `ukoncit(odchylkaCasuS)` + `varovani` + `potvrdit` + události času; `poZapisu` po commitu v `NonCancellable`. Výjimka v hlídání času = rollback a T5 se zopakuje **bez času** (žádné události, `odchylka_casu_s = NULL`, `casFs` se nezapíše; log `T5 bez casu`), do T5r se nepočítá. Selhání hlídání času nikdy nemění výsledek pokusu ani tržby.
 - **T5r:** deterministické selhání zápisu (`SQLITE_CONSTRAINT`: porušení CHECK nebo triggeru, např. neodpovídající `test`/`-ff`) se neopakuje; hned `prerusit` + audit a blokace `SYSTEMOVA` (chyba programu, opakování nepomůže). Opakuje se jen přechodná chyba (I/O, `SQLITE_BUSY`).
 - **Neplatná odpověď s POK** (`UUID_NESOUHLASI`, `TEST_PRIZNAK`): surový POK uložit do `text` kvůli auditu (sloupec `pok` je jen pro `PRIJATO`).
 - **`pokus_vznik` vyžaduje aktivní certifikát platný ještě 10 min po `dat_odesl`** (v3.10, stráž ve schémovém PR; dříve jen `certifikat_id NOT NULL` a FK): aplikace (T4) ho navíc kontroluje před zabráním a při `platny_do ≤ tedRef + 600` blokuje `CERT_NEPOUZITELNY` (`28`).
@@ -1727,6 +1747,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 | Poškození za běhu: zápis příznaku a odložení při dalším otevření | A2, A4 | příznak = atomický žurnál, vše bez přepisu a mazání (`22` kap. 6), invariant v testech; zavření DB při `zavri()` provede checkpoint WAL, test porovnává stav po zavření |
 | Tržby `CEKA` v odložené DB nikdo nedošle | A2 | trvalé kritické `OdlozeneDb`, notifikace 24 h se nezruší (kap. 5.9), doslání z odložené DB před ostrým provozem (O14) |
 | Falešný poplachem vyvolaná změna Z | A4 | `Nedostupny` → bez dialogu, heuristika aliasu, volba „toto je původní telefon“ jen na Androidu při chybějící značce a nikdy jako výchozí ([K1 A]) |
+| Hodiny zařízení posunuté oproti FS (U8, podvržená odpověď, nespolehlivé monotónní hodiny, duplicita s původním `dat_prij`; H1–H11) | A2, A4 | pravidlo 2a a potvrzení PINem, měření jen z prvního zaslání, kotva jen z ověřeného `Prijato` (PRODUKCE s podpisem, fáze 5), kontrola spánku, rate-limity v paměti podle mono; podrobně `29` kap. 14 |
 | K2r potlačení vyřešení se kopíruje s DB | A4 | potlačitelný jen `CIZI_ZNACKA` (obsahuje značku z trezoru); `ZNACKA_CHYBI`, `NOVA_DB_ODLOZENE` a restart nikdy (`24` 7.3, 12) |
 | K3r import certifikátu „vypere“ nevyřešený klon | A4 | [K2 A] `KLON_INSTALACE(zjisteno)`; zbytek (přechodná chyba přesně na 1. startu klonu) přijat |
 | K4r stejný `.p12` na více zařízeních, Android ř. 9 bez vazby na instalaci | A4 | ř. 9 jen bez nevyřešeného klonu; iOS vazba na `instalace` jen proti přeinstalaci; Android přijato |
@@ -1886,7 +1907,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 1. **UUID při opakování:** P s.53 vs. P s.57 a PP str. 5, 33. Postupujeme s novým UUID.
 2. **Odmítnutí 2, 3, 6, 7** (dotaz se FS neposílá, rozhoduje autor, `26` D1; kap. 15 nahradí odkaz na `26` v další verzi): doslat opravená Data se stejným `porad_cis`, nebo novou tržbu s novým `porad_cis`? Platí lhůta 48 h od původního `dat_trzby`? (Náprava (a) je jen doporučená, R17/D1 není schválená; trigger `trzba_shoda_cisla` podle [P8 A] hlídá jen první tržbu k číslu, takže (a) nebrání, `25` kap. 0.7.)
 3. **Propadlá čísla** z nezaplacených QR: je mezera přípustná a stačí lokální evidence (číslo, čas, důvod, částka)?
-4. **Opakované zaslání přijaté tržby:** původní, nebo nový POK? Párování podle klíče [ROZH 4]?
+4. **Opakované zaslání přijaté tržby:** původní, nebo nový POK? Párování podle klíče [ROZH 4]? **`dat_prij`:** ověřeno 15. 12. 2026 na playgroundu (`PlaygroundIT`, stejná Data 2× s novým UUID, odstup 12 s): FS vrací při opakování **nový** `dat_prij` (o 13 s pozdější), ne původní; platí pro playground, pro produkci předpokládáme totéž (`26` D4, `29` kap. 1.3). POK u duplicity zůstává nerozhodnutý.
 5. **SOAP Fault `Server`:** dočasná chyba? Kdy server vrací Fault místo `Chyba`? Vrací brána (hlavička `X-Global-Transaction-Id` naznačuje IBM DataPower) při přetížení nebo porušení politiky `env:Client`? Podle R20 by šlo o odmítnutí a hrozila by lhůta 48 h. A jaký HTTP status a tvar odpovědi FS vrací při neplatném podpisu (kód 4 nebo Fault; související `18` O5 B)?
 6. **HTTP/1.1:** nabízí server h2/h3? Je h2 přípustné? (zůstává jako potvrzení u FS)
 7. **`prvni_zaslani`** u tržby, jejíž první pokus selhal ještě v zařízení: je správně `true`?

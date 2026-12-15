@@ -156,7 +156,12 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
 - **Rozhodnutí:**
   - Vždy nové UUID, nový `dat_odesl`, `prvni_zaslani=false`, Data beze změny. Snímek 53 považujeme za nepřesný: proti němu stojí normativní ROZH, PP i zákon.
   - Přijme se jakýkoli platný POK z odpovědi na poslední pokus. Tržba se tím potvrdí a dál se neposílá.
-  - PR 8 měří odchylku hodin jen z prvního zaslání (opakování → `OPAKOVANI`), na odpovědi FS u duplicity tedy nezávisí. Ověří se lokálně na playgroundu (stejná Data 2× s novým UUID, odstup ≥ 10 s, porovnat `dat_prij`) a výsledek se doplní sem (`29` kap. 1.3).
+  - PR 8 měří odchylku hodin jen z prvního zaslání (opakování → `OPAKOVANI`), na odpovědi FS u duplicity tedy nezávisí (`29` kap. 1.3, implementováno v #68).
+- **Ověření `dat_prij` u opakovaného zaslání (playground, 15. 12. 2026, lokální `PlaygroundIT.datPrijUOpakovanehoZasilaniTehozObsahu`):**
+  - Tatáž Data odeslána 2× s novým UUID: poprvé `prvni_zaslani=true`, podruhé `false`, odstup 12 s.
+  - `dat_prij` 1. zaslání 1797363455, opakování 1797363468 (o 13 s později).
+  - **FS vrací při opakování nový `dat_prij`** (čas přijetí opakované zprávy), ne původní. Platí pro playground; pro produkci předpokládáme totéž (neověřeno).
+  - Na PR 8 to nic nemění: měření hodin se z opakování nedělá, výsledek jen potvrzuje bezpečný směr (H9 v `29` kap. 14 se týká hypotetického původního `dat_prij`, který se nepotvrdil). Nepotvrzeno zůstává, zda FS u duplicity vrací původní, nebo nový POK.
 - **Riziko při jiném výkladu FS:** prakticky žádné. Nové UUID výslovně požaduje ROZH. Kdyby FS vracel u duplicity nový POK, máme uložen ten poslední, a to stačí.
 - **Dopad na kód:** žádný (implementováno v `eet` a `core`).
 
