@@ -1,6 +1,5 @@
 package cz.ok3nko.eet.crypto
 
-import android.os.Build
 import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
 import android.security.keystore.KeyProtection
@@ -34,10 +33,12 @@ internal class UlozisteKlicuAndroidTest : UlozisteKlicuKontrakt() {
         @Suppress("DEPRECATION") // isInsideSecureHardware jen do výpisu; securityLevel je od API 31 taky
         val info = KeyFactory.getInstance(klic.algorithm, "AndroidKeyStore").getKeySpec(klic, KeyInfo::class.java)
         assertFalse(info.isUserAuthenticationRequired, "klíč nesmí vyžadovat autentizaci")
-        // KeyInfo.isUnlockedDeviceRequired je až od API 33 (na API 31–32 NoSuchMethodError); tam to hlídá jen
-        // CI pravidlo 1 (setUnlockedDeviceRequired v *Main zakázané)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            assertFalse(info.isUnlockedDeviceRequired, "klíč nesmí vyžadovat odemčené zařízení")
+        // KeyInfo.isUnlockedDeviceRequired je jen v novějším SDK, než má část zařízení: na API 31 (emulátor) i
+        // API 35 (moto g06) NoSuchMethodError. Volá se proto reflexí jen tam, kde metoda je; jinak tuto vlastnost
+        // hlídá CI pravidlo K1 (setUnlockedDeviceRequired v *Main zakázané) a pevná ochrana() v AndroidKlice.
+        val odemceni = runCatching { KeyInfo::class.java.getMethod("isUnlockedDeviceRequired") }.getOrNull()
+        if (odemceni != null) {
+            assertFalse(odemceni.invoke(info) as Boolean, "klíč nesmí vyžadovat odemčené zařízení")
         }
         // review 4b (bz d5): jen podpis SHA-256 (ne šifrování, wrap ani agree)
         assertEquals(KeyProperties.PURPOSE_SIGN, info.purposes, "účel klíče jen PURPOSE_SIGN")
