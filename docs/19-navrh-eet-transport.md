@@ -337,7 +337,7 @@ Hrozba: síťový útočník s CA, které zařízení důvěřuje (na iOS stač�
 2. subjekt `O=GFŘ` a **CN podle prostředí**: PG `NEOSTRE - playground prostredi EET`, produkce `Spolecne technicke zarizeni spravce dane EET` (`02` kap. 1.1);
 3. keyUsage podpisu, platnost certifikátu k `dat_prij`;
 4. ochrana proti XML Signature Wrapping (podepsaný prvek = ten, ze kterého se čte);
-5. podpis kryje `uuid_zpravy`, `pok` a `test`.
+5. podpis kryje `uuid_zpravy`, `pok`, `test` **a `Hlavicka/@dat_prij`**; hodnoty (včetně `dat_prij`) se čtou jen z podepsaného uzlu. Důvod: `dat_prij` je od PR 6/8 důvěryhodný čas (čas FS v trezoru, kotva hlídání času, blokace prodeje; `29` kap. 1.5, `26` D11). Do fáze 5 `core` v PRODUKCI měření z `dat_prij` nepoužije (`podpisOveren`, `29` kap. 19).
 
 ---
 

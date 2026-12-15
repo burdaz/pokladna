@@ -196,7 +196,7 @@ Zahozené měření:
 - **Do rozhodnutí O9 (F1)** počítá PR 6 `PRERUSENO` před odesláním jako zaslání. `fsNemohlVidet` je proto někdy `false` i tam, kde by mohlo být `true`: měření se zahodí zbytečně, nikdy falešně (bezpečný směr).
 - **Jednostranný důkaz z opakování** (op): `dat_prij` z opakování je ≤ skutečnému času, takže z něj jde dokázat jen „hodiny pozadu“. **Vypuštěno** [D]: hodiny pozadu už chytají pravidla 3 a 4, varianta by přidala další cestu výpočtu i testů a falešný výsledek by stejně potřebovala vyloučit.
 - **Signál `dat_trzby` × `dat_prij`** (kap. 7.1) platí naopak i pro opakování: původní `dat_prij` ≥ skutečný okamžik tržby, takže `dat_trzby > dat_prij + 120 s` dokazuje hodiny napřed při prodeji.
-- **Ověření na playgroundu** (lokálně, kap. 13): tatáž Data 2× s novým UUID a odstupem ≥ 10 s porovnat `dat_prij`. Výsledek doplní `26` D4. Návrh na něm nezávisí.
+- **Ověření na playgroundu** (lokálně, kap. 13): tatáž Data 2× s novým UUID a odstupem ≥ 10 s porovnat `dat_prij`. Výsledek doplní `26` D4. Návrh na něm nezávisí. **Výsledek (15. 12. 2026, playground):** FS vrací při opakování **nový** `dat_prij` (o 13 s pozdější při odstupu 12 s), ne původní; pro produkci předpokládáme totéž (neověřeno). Měření jen z prvního zaslání zůstává (bezpečný směr).
 - **Zbytkové riziko H9:** obnova zálohy nebo klon s tržbami `CEKA`, které ztracená kopie už odeslala. První zaslání z této kopie FS „zná“, měření bude falešně napřed. Kryje to O-C1 A (potvrzení PINem) a kontrola spánku za běhu (kap. 2.3) to nemaskuje.
 
 ### 1.4 Ověřený čas FS (jedna definice) a nejistá zóna
@@ -888,6 +888,17 @@ Jde o pravidla „čas před posledním záznamem“ a „rok pod vlastními č�
 | `Platforma.kt` KDoc (kód, PR 6/8) | `casFs`/`ulozCasFs`: „±10 min“ → ≤ 300 s, jen první zaslání; smlouva `Hodiny` (spánek, příznak) |
 | `00` | řádek `29` |
 | `CLAUDE.md` | beze změny |
+
+**Stav provedení (15. 12. 2026, větev `docs/dopady-pr8`):**
+
+- **Provedeno:**
+  - `16` 0 (nová kap. 0.0g, v3.11), 1, 2, 3.3, 3.4, 4.3, 5.4, 5.13, 6.2, 11, 15 dotaz 4;
+  - `26` D4 (včetně výsledku ověření na playgroundu 15. 12. 2026: FS vrací u opakování nový `dat_prij`) a D11;
+  - `25` 4.1, 4.2, 4.4, 4.5, 4.6;
+  - `17` 1, 4 a 5; `19` B-4 (kap. 4, požadavek 5);
+  - `06` 11; `11` (Z14c, Z17, kontrola SQL); `Platforma.kt` KDoc (PR 6/8); `00` (řádek `29`); `CLAUDE.md` beze změny.
+- **Neprovedeno (mimo rozsah této větve, řídicí session):** `12` fáze 3, 4 a 5 (položky PR 8/PR 7, blokace a nápověda v `shared`, export `odchylka_casu_s`, text PINu 2a, podpis kryje `Hlavicka/@dat_prij`).
+- **Odchylky zapsané ve `16` jako skutečný stav:** kap. 19 (znaménko, `monotonicVcetneSpanku` výchozí `false`, autorita DB pro 2a, fail-closed start); `StavFronty` bez `odchylkaCasuS`.
 
 ---
 

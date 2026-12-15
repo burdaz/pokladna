@@ -835,6 +835,7 @@ fun PokladnaDb.overRezervaciProtiTrezoru(rok: Int, z: Int): RozdilRady? {
 |---|---|---|---|
 | 1 | `rok(ted) ∉ 2026..2099` | `ROK_MIMO_ROZSAH` | ne |
 | 2 | `ted < minCasKodu` | `PRED_VERZI_APLIKACE` | ne |
+| **2a** | **[PR 8, `29` kap. 4.2]** živá kotva ∧ `\|o\| − n > 600 s` ∧ odchylka nepotvrzena | `ODCHYLKA_OD_FS` | ano (PIN; platí i u Zaplaceno a `zaevidujPropadlouQr`, O-C7 A) |
 | 3 | `ted < posledniCasDb − 300` | `PRED_POSLEDNIM_ZAZNAMEM` | ano [P2] |
 | 4 | `ted < max(datPrijOvereny, casFs) − 300` | `PRED_CASEM_FS` | ne |
 | 5 | `rok(ted) < R` (kap. 4.3) | `ROK_PRED_POTVRZENYM` | ano, jen když R plyne jen z `rokyVlastni` |
@@ -842,6 +843,7 @@ fun PokladnaDb.overRezervaciProtiTrezoru(rok: Int, z: Int): RozdilRady? {
 | – | odlehlé roky; `ted < MIN_DATUM_TRZBY(prostředí)` | `Ok` + varování | – |
 
 - **Vypuštěno `ROK_ZA_CASEM_FS`** (`rok > rok(dat_prij) + 1`) [ODCHYLKA `16` 6.2, `06` 11]. Po pauze delší než rok (sezónní prodej) by blokovalo natrvalo, protože bez tržby nepřijde odpověď FS a `dat_prij` se neposune. Hodiny napřed zachytí FS varováním 4 (`03` 1.3: `dat_trzby` > 2 h v budoucnosti) a PR 6/8 je ohlásí jako `ODCHYLKA_CASU`. Po návratu hodin platí pravidla 3 a 5.
+- **Pravidlo 2a (PR 8, implementováno):** jistá odchylka od času FS nad 600 s blokuje, před 3, aby jedno potvrzení pokrylo všechna potvrditelná pravidla; zasáhne-li nepotvrditelné pravidlo 4, vrací se jeho verdikt bez tokenu. Platí i na Zaplaceno. Pravidla 3 a 5 po opravě hodin automaticky splní živá kotva v pásmu `OK` z tržby tohoto běhu (O-C8, audit `potvrzeno;…;zdroj=FS`). V PRODUKCI do fáze 5 neaktivní (měření se bez ověřeného podpisu neukládá). Volbu Z 2a neblokuje (`29` kap. 4.2, 4.4, 19).
 - **Pravidlo 4 bere jen ověřený čas FS.** Jediná odpověď s budoucím `dat_prij` (podpis odpovědi se do fáze 5 neověřuje) tak trvale nezablokuje.
 - `MIN_DATUM_TRZBY`: PRODUKCE 1. 1. 2027 0:00, PG 1. 7. 2026 0:00 (`02` 1.1). Jde jen o varování, FS by vrátil varování 5 (kontrolor 6).
 - **PLAYGROUND:** pravidla 1–5 bez trezoru a bez pravidla 6. `JEN_OVERENI` kontrolu nespouští.
@@ -865,10 +867,10 @@ odlehleRoky = { s.rok : s.rok > rok(ted), rok s.rok není potvrzený }   → ODC
 
 **Doporučeno A**, kombinace dvou opatření:
 
-- **čas FS v trezoru:** PR 6 po `PRIJATO` (shoda UUID a prostředí) zapíše `ulozCasFs(dat_prij)`, jen když \|`dat_prij` − `ted`\| ≤ 600 s. PR 5 ho čte (pravidlo 4). **[ZMĚNA `28` 13.4, `29` 1.4]:** zápis jen z prvního zaslání (`fsNemohlVidet`), v PRODUKCI jen s ověřeným podpisem a jen při \|`dat_prij` − `ted`\| ≤ 300 s (PR 6) – PR 8 nahradí podmínkou \|o\| + n ≤ 300 s z měření; zapisuje se přes `ZapisCasuFs`, `StavRadyTrezor` podmínky ověří znovu. Hodiny pozadu o 300–600 s `casFs` nezapíšou, P1 pak drží pravidlo 6 a pásmo `VAROVANI` z PR 8.
+- **čas FS v trezoru:** PR 6 po `PRIJATO` (shoda UUID a prostředí) zapíše `ulozCasFs(dat_prij)`, jen když \|`dat_prij` − `ted`\| ≤ 600 s. PR 5 ho čte (pravidlo 4). **[ZMĚNA `28` 13.4, `29` 1.4]:** zápis jen z prvního zaslání (`fsNemohlVidet`), v PRODUKCI jen s ověřeným podpisem a jen při \|`dat_prij` − `ted`\| ≤ 300 s (PR 6) – **PR 8 (implementováno) to nahradil podmínkou \|o\| + n ≤ 300 s z platného měření prvního zaslání** (`29` kap. 1.4); zapisuje se přes `ZapisCasuFs`, `StavRadyTrezor` podmínky ověří znovu. Hodiny pozadu o 300–600 s `casFs` nezapíšou, P1 pak drží pravidlo 6 a pásmo `VAROVANI` z PR 8.
 - **jednorázové potvrzení data** u nové produkční DB bez ověřeného času (pravidlo 6): je celé v PR 5 a kryje i odinstalaci na Androidu.
 
-Při trvalé odchylce hodin nad 10 min ([ZMĚNA] nad 5 min) se čas FS nikdy nezapíše; pak chrání jen pravidlo 6 a ODCHYLKA z PR 6.
+Při trvalé odchylce hodin nad 5 min ([ZMĚNA `29` 1.4]: |o| + n > 300 s) se čas FS nikdy nezapíše; pak chrání jen pravidlo 6 a ODCHYLKA z PR 6.
 
 ### 4.5 Potvrzení času obsluhou (`potvrdCasTelefonu`, [P2 A], [P1 A] pravidlo 6)
 
@@ -885,7 +887,8 @@ Při trvalé odchylce hodin nad 10 min ([ZMĚNA] nad 5 min) se čas FS nikdy nez
    - záznamy vzniklé po potvrzení se počítají vždy (dotazy `…Po`), takže pozdější vrácení hodin se znovu chytí;
    - platí poslední potvrzení.
 5. `OVERIT_DATUM`: stejný mechanismus, audit `potvrzeno;duvod=OVERIT_DATUM;…` splní pravidlo 6.
-6. **PR 6:** první `PRIJATO` po potvrzení porovná `dat_prij` s `ted`. Při \|Δ\| > 600 s zapíše `ODCHYLKA_CASU("zdroj=POTVRZENI;…")` a ukáže trvalé upozornění (bezpecak S1).
+6. **PR 6:** první `PRIJATO` po potvrzení porovná `dat_prij` s `ted`. Při \|Δ\| > 600 s zapíše `ODCHYLKA_CASU("zdroj=POTVRZENI;…")` a ukáže trvalé upozornění (bezpecak S1). **PR 8:** bere se jen první `PRIJATO` s `odchylka_casu_s IS NOT NULL` (měření z prvního zaslání; zahozené měření kontrolu nespotřebuje); kontrola se týká jen potvrzení z allowlistu (`PRED_POSLEDNIM_ZAZNAMEM`, `ROK_PRED_POTVRZENYM`, `OVERIT_DATUM`, bez `zdroj=FS`), ne `ODCHYLKA_OD_FS` ani automatického potvrzení kotvou (`29` kap. 10.1 body 9, 15).
+   - **Potvrzení 2a (PR 8, `29` kap. 4.2):** token nese `odchylkaMs` a `kryje`; přepočet přijme jen stejný důvod a `kryje` a \|o − o_token\| ≤ 120 s. Platí 24 h podle `ted` (posun dozadu ho zneplatní), spotřebuje se prvním měřením v pásmu `OK`/`VAROVANI` (audit pásma bez anti-flapu). Autoritou je DB (poslední potvrzení v `udalost`), paměť jen zrychluje; PIN vynucuje `shared`.
 7. UI: za PINem ukáže čas posledního záznamu a obsluha opíše dnešní datum (oponent 18). `JEN_OVERENI` → `JenOvereni`.
 8. **Riziko U8** (insider): obsluha může potvrdit hodiny skutečně pozadu a nevratně zapsat chybné `dat_trzby`. Do zápisu času FS (P1 A) to odhalí jen bod 6, s audit trailem. Proto P2 nabízí i variantu B.
 
@@ -893,6 +896,7 @@ Při trvalé odchylce hodin nad 10 min ([ZMĚNA] nad 5 min) se čas FS nikdy nez
 
 - `NEVEROHODNY_CAS("duvod=<D>;ted=<t>;mez=<m>")`: 1× za 10 min pro důvod.
 - `ODCHYLKA_CASU`: 1× za 24 h pro rok.
+- **PR 8 (`29` kap. 5, implementováno):** `NEVEROHODNY_CAS("duvod=ODCHYLKA_OD_FS;…")` 1× za 10 min, rate-limit v paměti podle monotónních hodin (posun `ted` ho neobejde). Potvrzení 2a: `NEVEROHODNY_CAS("potvrzeno;duvod=ODCHYLKA_OD_FS;…;odchylka=…;pokus=…;kryje=…")`, automatické potvrzení kotvou `potvrzeno;duvod=<3|5>;…;zdroj=FS;pokus=…` (jediný volající `potvrzeniKotvou`, jen z `rada/PrideleniCisla.kt`). `ODCHYLKA_CASU` s `zdroj=FS` (pásmo, zahození, mono), `zdroj=TRZBA` zapisuje fronta v T5 (Z17); `zdroj=TREZOR` a `zdroj=ZAPLACENO` `AuditProdeje`. Detail jen enumy a čísla.
 - Čas v budoucnosti = mimo okno, tedy zapsat (vzor `24` 7.1).
 
 ### 4.7 Minimální čas kódu [D]
