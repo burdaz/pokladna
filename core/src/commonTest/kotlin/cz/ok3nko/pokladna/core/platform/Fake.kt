@@ -8,7 +8,15 @@ internal class FakeHodiny(var cas: Long = 1_800_000_000L) : Hodiny {
 
     /** Pevná hodnota implementace (PR 8, docs/29 kap. 2.3); testy hlídání času ji zapínají. */
     override var monotonicVcetneSpanku: Boolean = false
-    override fun ted(): Long = cas
+
+    /** Test selhání zápisu: `true` → [ted] vyhodí výjimku (např. uvnitř transakce). */
+    var padaTed: (() -> Boolean)? = null
+
+    override fun ted(): Long {
+        check(padaTed?.invoke() != true) { "ted() selhalo (test)" }
+        return cas
+    }
+
     override fun monotonicMs(): Long = monotonic
     fun posun(sekund: Long) {
         cas += sekund

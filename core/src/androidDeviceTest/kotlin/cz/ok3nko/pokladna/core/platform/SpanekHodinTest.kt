@@ -18,7 +18,8 @@ import kotlin.test.fail
  *    AUTO_TIME)` do výstupu instrumentace (`INSTRUMENTATION_STATUS: stream=…`) a do logcatu (tag `SpanekHodin`);
  * 2. obsluha odpojí USB, zamkne telefon a nechá ho ≥ 30 min spát;
  * 3. `-Pandroid.testInstrumentationRunnerArguments.spanek_zacatek=<wall>,<elapsed>,<uptime>,<auto>` ověří
- *    `Δelapsed − Δuptime ≥ 5 min` (telefon prokazatelně spal) a `|Δelapsed − Δwall| ≤ 1 s`.
+ *    prokazatelný spánek ≥ 5 min (vypnutý `AUTO_TIME`: `Δwall − Δuptime`, zapnutý: `Δelapsed − Δuptime`) a
+ *    `|Δelapsed − Δwall| ≤ 1 s`. Restart mezi fázemi (záporné nebo nekonzistentní Δ) = neprůkazné.
  *
  * Spánek se při vypnutém automatickém čase měří jako `Δwall − Δuptime` (wall je spolehlivá reference; kdyby
  * `elapsedRealtime` spánek nepočítal, bylo by `Δelapsed ≈ Δuptime` a test by to nepoznal), při zapnutém jako
@@ -77,8 +78,19 @@ internal class SpanekHodinTest {
         val spal = if (auto) dElapsed - dUptime else dWall - dUptime
         val hlavicka = "Δwall=$dWall ms, Δelapsed=$dElapsed ms, Δuptime=$dUptime ms, spánek≈$spal ms " +
             "(${if (auto) "Δelapsed−Δuptime" else "Δwall−Δuptime"}), Δelapsed−Δwall=$rozdil ms, auto=$auto"
+        // restart mezi fázemi (čítače elapsedRealtime/uptimeMillis se vynulovaly): hodnoty nelze porovnat
+        if (dElapsed < 0 || dUptime < 0 || dUptime > dElapsed + MEZ_MS) {
+            vypis("NEPRŮKAZNÉ: restart mezi fázemi (záporné nebo nekonzistentní Δ); $hlavicka")
+            assumeTrue("neprůkazné: restart mezi fázemi", false)
+        }
         if (spal < MIN_SPANEK_MS) {
-            vypis("NEPRŮKAZNÉ: telefon nespal ≥ 5 min; $hlavicka")
+            val podleWall = dWall - dUptime
+            val dodatek = if (auto && podleWall >= MIN_SPANEK_MS) {
+                " – spal podle wall (Δwall−Δuptime=$podleWall ms), elapsedRealtime spánek nepočítá?"
+            } else {
+                ""
+            }
+            vypis("NEPRŮKAZNÉ: telefon nespal ≥ 5 min$dodatek; $hlavicka")
             assumeTrue("neprůkazné: telefon nespal ≥ 5 min", false)
         }
         if (abs(rozdil) <= MEZ_MS) {

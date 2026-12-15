@@ -139,6 +139,10 @@ interface ZarizeniTrezor {
      * Cesta opravy [P7-6]: pod zámkem souboru znovu přečte stav a **jen je-li stále vadný**
      * ([KOD_TREZOR_VADNY]) ho přejmenuje stranou (`…vadny-<epoch s>`, při kolizi s příponou `-1`, `-2`…);
      * **nikdy nemaže**. Jinak (platný, chybějící, nečitelný, bez podpory) `false`.
+     *
+     * Volá se uvnitř zápisové DB transakce na jediném zápisovém vlákně (přejmenování a audit s výsledkem jsou jedna
+     * operace): implementace musí být **rychlá, bez volání Keychain/KeyStore a bez čekání** (jen lokální přejmenování
+     * souboru; to platí i pro budoucí iOS implementaci).
      */
     fun odlozVadnyStav(prostredi: EetEnvironment): Boolean = false
 

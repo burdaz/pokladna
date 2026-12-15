@@ -3,6 +3,7 @@ package cz.ok3nko.pokladna.core.db
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.OpravaTrezoru
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
+import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.platform.KOD_TREZOR_VADNY
 import cz.ok3nko.pokladna.core.platform.KOD_VYJIMKA_TREZORU
@@ -203,11 +204,57 @@ class OpravaTrezoruTest {
         )
         val b = k.bezCteniTrezoru()
         assertEquals(null, b.trezorNedostupny)
-        assertTrue(b.uplny)
+        assertEquals(false, b.uplny, "uplny zůstává: po zapsání značky se celý krok 7 zopakuje")
         assertEquals(false, b.k5BlokujeCteni)
         assertEquals(false, b.dlouhodobe)
         assertEquals(StavZnacky.CEKA_BLOKUJE, b.znacka)
         assertTrue(b.poVyreseni, "vyřešení rozhodnutí se zachovává")
+    }
+
+    /** K5 z čtení jiného původu (značka) oprava vadného souboru nezahazuje. */
+    @Test
+    fun opravaNezahodiK5JinehoPuvodu() = sCore { a ->
+        val o = Otevirac(a)
+        val ted = o.hodiny.cas
+        o.trezor.hazet = setOf("znackaInstalace") // značka nečitelná → trezorNedostupny = KOD_VYJIMKA_TREZORU
+        val c = o.prodejni(EetEnvironment.PRODUKCE) { t ->
+            t.trzba(porad = t.cislo(z = 1))
+            for (i in 1..3) {
+                t.db.udalostQueries.zapsat(
+                    ted - (4 - i) * DEN_S,
+                    TypUdalosti.TREZOR_NEDOSTUPNY,
+                    "op=ZNACKA;kod=$KOD_VYJIMKA_TREZORU",
+                )
+            }
+        }
+        assertEquals(KOD_VYJIMKA_TREZORU, c.krok7.trezorNedostupny)
+        assertTrue(c.krok7.k5BlokujeCteni, "K5 ze čtení značky")
+        o.trezor.stavyVysledek = vadny
+        assertEquals(OpravaTrezoru.Ok, c.opravTrezor())
+        realne { c.prepocetPoOprave?.join() }
+        assertTrue(c.krok7.k5BlokujeCteni, "K5 jiného původu přežije opravu souboru stavu")
+        assertEquals(KOD_VYJIMKA_TREZORU, c.krok7.trezorNedostupny)
+    }
+
+    /**
+     * Přejmenování proběhlo, ale zápis auditu selhal: `Selhalo`, best-effort audit v samostatné operaci a zapomenutí
+     * načtení jako po `Ok` (K5 nezůstane).
+     */
+    @Test
+    fun odlozenoBezAudituSeZotavi() = sCore { a ->
+        val o = Otevirac(a)
+        val c = o.produkce()
+        o.trezor.stavyVysledek = vadny
+        var pady = 0
+        o.hodiny.padaTed = { o.trezor.odlozeno > 0 && pady++ == 0 } // selže jen INSERT v transakci po přejmenování
+        assertEquals(OpravaTrezoru.Selhalo(KOD_VYJIMKA_TREZORU), c.opravTrezor())
+        o.hodiny.padaTed = null
+        assertEquals(1, o.trezor.odlozeno)
+        assertEquals(null, c.stavRady.k5Cteni)
+        val audit = "TREZOR_NEDOSTUPNY|op=OPRAVA;kod=$KOD_TREZOR_VADNY;vysledek=OK"
+        assertTrue(c.udalosti().contains(audit), "best-effort audit")
+        assertEquals(1, c.udalosti().count { it.contains("op=OPRAVA") })
+        c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok() // další prodej čte trezor znovu
     }
 
     /** Souběh opravy se zavřením: přejmenování a audit jsou jedna zápisová operace, zavření na ni počká. */
@@ -220,7 +267,12 @@ class OpravaTrezoruTest {
         var zavreni: Deferred<Unit>? = null
         o.trezor.priOdlozeni = {
             zavreni = GlobalScope.async(Dispatchers.Default) { c.zavri() }
-            drz(300) // zavření už běží a čeká na rozběhnutou zápisovou operaci
+            // zavření už zavřelo bránu a čeká na rozběhnutou zápisovou operaci (aktivní čekání s limitem)
+            val od = TimeSource.Monotonic.markNow()
+            while (c.zdravi.value == ZdraviDb.OK && od.elapsedNow() < 3_000.milliseconds) {
+                // čekání na zavření brány
+            }
+            assertTrue(c.zdravi.value != ZdraviDb.OK, "brána zavřena během opravy")
         }
         assertEquals(OpravaTrezoru.Ok, c.opravTrezor())
         realne { zavreni?.await() }

@@ -302,25 +302,51 @@ internal class StavRadyTrezor(
         }
         val kod = (znovu as? Trezor.Nedostupny)?.kod?.takeIf { it == KOD_TREZOR_VADNY }
             ?: return OpravaTrezoru.NeniCo
+        var prejmenovano = false
         val ok = try {
             withContext(NonCancellable) {
                 zapis.zapis {
                     val odlozeno = trezor.odlozVadnyStav(prostredi)
-                    val detail = KrokZarizeni.detail(OperaceTrezoru.OPRAVA, kod) +
-                        ";vysledek=" + if (odlozeno) "OK" else "SELHALO"
-                    udalostQueries.zapsat(ted(), TypUdalosti.TREZOR_NEDOSTUPNY, detail)
+                    prejmenovano = odlozeno
+                    udalostQueries.zapsat(ted(), TypUdalosti.TREZOR_NEDOSTUPNY, detailOpravy(kod, odlozeno))
                     odlozeno
                 }
             }
         } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
             // zavřená DB (brána) nebo selhání zápisu: bez přejmenování, resp. transakce vrácena
             log?.w { "Oprava trezoru nepovedla: ${e::class.simpleName}" }
+            if (prejmenovano) odlozenoBezAuditu(kod)
             return OpravaTrezoru.Selhalo(KOD_VYJIMKA_TREZORU)
         }
         if (!ok) return OpravaTrezoru.Selhalo(kod)
         // maxima z tohoto běhu (načtená z trezoru v běhu ∪ přidělená v běhu; nikdy DB) → do nového souboru
         val maxima = stavy.associate { (it.rok to it.z) to it.posledni }
         cekajici.update { m -> maxima.entries.fold(m) { a, (k, n) -> a + (k to maxOf(n, a[k] ?: 0)) } }
+        zapomenNacteni()
+        return OpravaTrezoru.Ok
+    }
+
+    private fun detailOpravy(kod: Int, ok: Boolean) =
+        KrokZarizeni.detail(OperaceTrezoru.OPRAVA, kod) + ";vysledek=" + if (ok) "OK" else "SELHALO"
+
+    /**
+     * Soubor je přejmenovaný, ale zápis (INSERT/COMMIT) selhal: log chyby (bez cesty), best-effort audit v samostatné
+     * zápisové operaci a zapomenutí načtení jako po `Ok` (K5 nezůstane do restartu). Volající vrací `Selhalo`.
+     */
+    private suspend fun odlozenoBezAuditu(kod: Int) {
+        log?.e { "Oprava trezoru: vadný soubor odložen bez auditu" }
+        try {
+            withContext(NonCancellable) {
+                zapis.zapis { udalostQueries.zapsat(ted(), TypUdalosti.TREZOR_NEDOSTUPNY, detailOpravy(kod, true)) }
+            }
+        } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
+            log?.w { "Best-effort audit opravy trezoru selhal: ${e::class.simpleName}" }
+        }
+        zapomenNacteni()
+    }
+
+    /** Po odložení souboru: zrušit zastaralé čtení, zapomenout načtení a K5 z čtení (další prodej čte znovu). */
+    private suspend fun zapomenNacteni() {
         val blokovalo = k5Cteni != null
         bezici?.cancel()
         bezici = null
@@ -330,7 +356,6 @@ internal class StavRadyTrezor(
         k5Cteni = null
         // `cteniSelhalo` se NEnuluje: vynuluje ho až úspěšné čtení (Q6 A: kontrola hodin proběhla bez trezoru)
         if (blokovalo) withContext(NonCancellable + zapis.dispatcher) { poZmene() }
-        return OpravaTrezoru.Ok
     }
 
     /**
