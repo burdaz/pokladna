@@ -556,6 +556,13 @@ class PokladnaCore internal constructor(
     /** Jediné místo přidělení čísla (docs/25 kap. 3). */
     internal val prideleniCisla = PrideleniCisla(this, stavRady)
 
+    /**
+     * Oprava vadného souboru stavu řady v trezoru (docs/32 kap. 3.4), jen PRODUKCE (jinak `NeniCo`); UI (potvrzení
+     * obsluhou) až ve fázi 4. Odloží vadný soubor stranou (nikdy nemaže), zapíše audit s výsledkem a další prodej
+     * načte prázdný stav.
+     */
+    suspend fun opravTrezor(): OpravaTrezoru = stavRady.oprav()
+
     /** Sestavení Dat tržby (docs/25 kap. 5.6); testy ho nahradí (`NeplatnaData`, oponent 24). */
     internal var sestavData: (Pokladna, String, Long, Long) -> String? = DataTrzby::sestav
 
@@ -834,6 +841,12 @@ class PokladnaCore internal constructor(
         suspend fun otevri(p: OtevreniParametry): OtevreniVysledek = otevri(p, HakyOtevreni())
 
         internal suspend fun otevri(p: OtevreniParametry, haky: HakyOtevreni): OtevreniVysledek {
+            // krok 0 (docs/32 kap. 3.1, O-8a-2): PRODUKCE jen s trvalým trezorem zařízení; bez I/O, před registrem
+            val logTrezoru = p.logger?.withTag(Tagy.DB)
+            if (p.prostredi == EetEnvironment.PRODUKCE && !BezpecnyTrezor(p.trezor, logTrezoru).produkcni) {
+                logTrezoru?.w { "Otevření PRODUKCE odmítnuto: trezor není produkční" }
+                return OtevreniVysledek.NeocekavanaChyba("NeprodukcniTrezor")
+            }
             val z = RegistrDb.zaznam(klicRegistru(p))
             return z.zamkni {
                 withContext(Dispatchers.IO + NonCancellable) {

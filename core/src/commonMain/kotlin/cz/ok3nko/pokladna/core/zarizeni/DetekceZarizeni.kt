@@ -34,9 +34,10 @@ internal enum class DuvodObnovy { BEZ_KONFIGURACE, ALIAS, PO_ROZHODNUTI }
 
 /**
  * Operace trezoru v auditu `TREZOR_NEDOSTUPNY("op=…;kod=…")` (docs/24 kap. 7.1). `ZAPIS` = zápis značky,
- * `ZAPIS_RADY` = zápis stavu řady po prodeji (docs/25 kap. 3.4; krok 7 ho nepoužívá).
+ * `ZAPIS_RADY` = zápis stavu řady po prodeji (docs/25 kap. 3.4; krok 7 ho nepoužívá). `OPRAVA` = odložení vadného
+ * souboru trezoru (docs/32 kap. 3.4): audit s výsledkem, do K5 se nepočítá (K5 počítá podle prefixu operace).
  */
-internal enum class OperaceTrezoru { ZNACKA, ALIAS, STAVY, ZAPIS, ZAPIS_RADY, ZAPIS_CASU }
+internal enum class OperaceTrezoru { ZNACKA, ALIAS, STAVY, ZAPIS, ZAPIS_RADY, ZAPIS_CASU, OPRAVA }
 
 /**
  * Podklad situace (docs/24 kap. 7.3). Potlačit smí jen podklad s hodnotou vázanou na zařízení

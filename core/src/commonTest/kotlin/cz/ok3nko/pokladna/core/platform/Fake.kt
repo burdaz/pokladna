@@ -44,7 +44,24 @@ internal class FakeTrezor(
     znacka: Trezor<String> = Trezor.Chybi,
     var zapisUspeje: Boolean = true,
     var podpora: Boolean = true,
+    /** Jistič PRODUKCE (docs/32 kap. 3.1): skutečný trezor `true`; výchozí `false`, testy PRODUKCE ho zapínají. */
+    override val produkcni: Boolean = false,
 ) : ZarizeniTrezor {
+    /** Počet odložení vadného stavu a jejich úspěch ([odlozVadnyStav]). */
+    var odlozeno = 0
+    var odlozitUspeje = true
+
+    /** Jako skutečný trezor: odloží jen vadný stav (`stavyVysledek` = `Nedostupny(KOD_TREZOR_VADNY)`). */
+    override fun odlozVadnyStav(prostredi: EetEnvironment): Boolean {
+        hod("odlozVadnyStav")
+        val vadny = (stavyVysledek as? Trezor.Nedostupny)?.kod == KOD_TREZOR_VADNY
+        if (!vadny || !odlozitUspeje) return false
+        odlozeno++
+        stavyVysledek = null
+        stavy[prostredi]?.clear()
+        return true
+    }
+
     var znacka: Trezor<String> = znacka
         set(v) {
             field = v

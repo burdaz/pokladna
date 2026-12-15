@@ -14,6 +14,25 @@ import kotlin.test.assertTrue
 internal abstract class ZarizeniTrezorKontrakt {
     abstract fun novy(): ZarizeniTrezor
 
+    /** Druh trezoru (docs/32 kap. 3.1, O-8a-2): skutečné trvalé trezory `true`, paměťové náhrady `false`. */
+    open val ocekavaneProdukcni: Boolean = false
+
+    @Test
+    fun produkcniPodleDruhu() {
+        assertEquals(ocekavaneProdukcni, novy().produkcni)
+    }
+
+    /** Platný (i prázdný) stav se neodkládá, nic se neztratí. */
+    @Test
+    fun odlozVadnyStavNaPlatnemStavuNedela() {
+        val t = novy()
+        for (p in EetEnvironment.entries) assertFalse(t.odlozVadnyStav(p))
+        if (!t.podporujeStavRady) return
+        assertTrue(t.ulozStavRady(prod, StavRady(2027, 1, 5)))
+        assertFalse(t.odlozVadnyStav(prod))
+        assertEquals(listOf(StavRady(2027, 1, 5)), t.stavy())
+    }
+
     private val prod = EetEnvironment.PRODUKCE
     private val pg = EetEnvironment.PLAYGROUND
 
@@ -146,12 +165,15 @@ internal abstract class ZarizeniTrezorKontrakt {
             t.ulozZnackuInstalace(p, "")
             t.ulozZnackuInstalace(p, "nevalidni uuid / ..")
             t.stavyRady(p)
+            t.casFs(p)
+            t.odlozVadnyStav(p)
             if (p == prod) t.ulozStavRady(p, StavRady(2099, 9, 9_999_999))
         }
         t.existujeAlias("", "")
         t.existujeAlias("../../x", "y")
         t.podporujeStavRady
         t.prechodneKody
+        t.produkcni
     }
 }
 

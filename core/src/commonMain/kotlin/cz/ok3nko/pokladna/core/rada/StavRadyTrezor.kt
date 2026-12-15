@@ -5,10 +5,12 @@ package cz.ok3nko.pokladna.core.rada
 import co.touchlab.kermit.Logger
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.format.PragueTime
+import cz.ok3nko.pokladna.core.OpravaTrezoru
 import cz.ok3nko.pokladna.core.cas.ZapisCasuFs
 import cz.ok3nko.pokladna.core.db.ZapisDb
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.platform.BezpecnyTrezor
+import cz.ok3nko.pokladna.core.platform.KOD_TREZOR_VADNY
 import cz.ok3nko.pokladna.core.platform.KOD_VYJIMKA_TREZORU
 import cz.ok3nko.pokladna.core.platform.StavRady
 import cz.ok3nko.pokladna.core.platform.Trezor
@@ -241,6 +243,47 @@ internal class StavRadyTrezor(
             is Trezor.Nedostupny -> return Nacteni.Chyba(r.kod)
         }
         return Nacteni.Ok(podpora = true, stavy = s, casFs = c)
+    }
+
+    /**
+     * Oprava vadného souboru stavu (docs/32 kap. 3.4), jen PRODUKCE. Pod zámky čtení i zápisu stav trezoru **znovu
+     * přečte**; není-li `KOD_TREZOR_VADNY`, `NeniCo`. Jinak `odlozVadnyStav`, audit **s výsledkem**
+     * (`op=OPRAVA;kod=…;vysledek=OK|SELHALO`, zapíše se i při selhání, nepočítá se do K5) a zapomenutí načtení
+     * (další prodej načte prázdný stav). Z DB se stav nedoplňuje.
+     */
+    suspend fun oprav(): OpravaTrezoru {
+        if (prostredi != EetEnvironment.PRODUKCE) return OpravaTrezoru.NeniCo
+        return cteni.withLock {
+            zapisy.withLock {
+                val kod = withContext(Dispatchers.IO) {
+                    (trezor.stavyRady(prostredi) as? Trezor.Nedostupny)?.kod?.takeIf { it == KOD_TREZOR_VADNY }
+                } ?: return@withLock OpravaTrezoru.NeniCo
+                val ok = withContext(Dispatchers.IO) { trezor.odlozVadnyStav(prostredi) }
+                auditOpravy(kod, ok)
+                if (!ok) return@withLock OpravaTrezoru.Selhalo(kod)
+                val blokovalo = k5Cteni != null
+                bezici = null
+                nacteno = false
+                nactene = emptyMap()
+                podpora = null
+                k5Cteni = null
+                if (blokovalo) withContext(zapis.dispatcher) { poZmene() }
+                OpravaTrezoru.Ok
+            }
+        }
+    }
+
+    /** Audit opravy bez omezení 1×/24 h (každá oprava je výslovná akce obsluhy); selhání zápisu jen log. */
+    private suspend fun auditOpravy(kod: Int, ok: Boolean) {
+        try {
+            val t = ted()
+            val detail = KrokZarizeni.detail(OperaceTrezoru.OPRAVA, kod) + ";vysledek=" + if (ok) "OK" else "SELHALO"
+            zapis.zapis { udalostQueries.zapsat(t, TypUdalosti.TREZOR_NEDOSTUPNY, detail) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            log?.w { "Audit opravy trezoru selhal: ${e::class.simpleName}" }
+        }
     }
 
     /** Neúspěšné načtení: audit 1×/24 h a K5 (bezpecak S3, N-2.3). DB zavřená → jen log. */

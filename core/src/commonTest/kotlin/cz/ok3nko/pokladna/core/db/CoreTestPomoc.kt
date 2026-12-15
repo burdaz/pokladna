@@ -40,7 +40,7 @@ internal fun sCore(blok: suspend TestScope.(String) -> Unit): TestResult = runTe
 internal class Otevirac(
     val adresar: String,
     val hodiny: FakeHodiny = FakeHodiny(),
-    val trezor: FakeTrezor = FakeTrezor(),
+    val trezor: FakeTrezor = FakeTrezor(produkcni = true),
     var upravy: (UpravySouboruDb) -> UpravySouboruDb = { it },
     /** Obal továrny driveru (simulace Android `onCorruption`, docs/22 kap. 6.4). */
     var tovarna: (DriverFactory) -> DriverFactory = { it },
