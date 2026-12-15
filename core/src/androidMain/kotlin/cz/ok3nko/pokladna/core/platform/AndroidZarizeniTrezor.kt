@@ -18,7 +18,7 @@ import javax.crypto.KeyGenerator
 import kotlin.coroutines.cancellation.CancellationException
 
 private const val ANDROID_KEYSTORE = "AndroidKeyStore"
-private const val AES_BITU = 256
+private const val HMAC_BITU = 256
 
 /** Jedna instance na proces; adresář `noBackupFilesDir/trezor` odvozuje `core` (docs/32 kap. 3.1). */
 fun zarizeniTrezor(context: Context): ZarizeniTrezor = TrezorProcesu.instance(context.applicationContext)
@@ -94,14 +94,15 @@ internal class AndroidZarizeniTrezor(
         false
     }
 
+    /**
+     * Klíč značky se nikdy nepoužívá, nese jen alias (docs/32 kap. 3.2). HMAC-SHA256 s `PURPOSE_SIGN` (ne AES
+     * `PURPOSE_ENCRYPT`): kontrola klíčů K1 povoluje jen podpisový účel; bez autentizace (výchozí) a bez StrongBoxu.
+     */
     private fun zaloz(alias: String) {
-        val g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+        val g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_HMAC_SHA256, ANDROID_KEYSTORE)
         g.init(
-            KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT)
-                .setKeySize(AES_BITU)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setUserAuthenticationRequired(false)
+            KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
+                .setKeySize(HMAC_BITU)
                 .build(),
         )
         g.generateKey()
