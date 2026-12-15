@@ -143,21 +143,28 @@ def parsuj_xmltree(text):
 
 RE_ZDROJ = re.compile(r"^\s*resource (0x[0-9a-fA-F]+) (\S+)\s*$")
 RE_SOUBOR = re.compile(r"\(file\) (\S+)")
+RE_BOOL = re.compile(r"^\s+\([^)]*\) (true|false)\s*$")
 
 
 def parsuj_zdroje(text):
-    """id -> (jméno např. xml/foo, [cesty souborů]) z `aapt2 dump resources`."""
+    """id -> (jméno např. xml/foo, [cesty souborů], [boolean hodnoty všech konfigurací]) z `aapt2 dump resources`."""
     zdroje = {}
     aktualni = None
     for radek in text.splitlines():
         m = RE_ZDROJ.match(radek)
         if m:
-            aktualni = (m.group(2), [])
+            aktualni = (m.group(2), [], [])
             zdroje[m.group(1).lower()] = aktualni
             continue
+        if aktualni is None:
+            continue
         m = RE_SOUBOR.search(radek)
-        if m and aktualni is not None:
+        if m:
             aktualni[1].append(m.group(1))
+            continue
+        m = RE_BOOL.match(radek)
+        if m:
+            aktualni[2].append(m.group(1))
     return zdroje
 
 
@@ -202,13 +209,26 @@ class Kontrola:
         nalez = self.zdroje().get(ref[1:].lower())
         if nalez is None:
             raise ChybaNastroje("zdroj %s z %s není ve výpisu aapt2 dump resources (%s)" % (ref, kde, self.apk))
-        jmeno, cesty = nalez
+        jmeno, cesty = nalez[0], nalez[1]
         if jmeno != ocekavane_jmeno:
             self.chyba(pravidlo, "%s: odkazuje na %s, čeká se %s" % (kde, jmeno, ocekavane_jmeno))
             return []
         if not cesty:
             raise ChybaNastroje("zdroj %s nemá soubor ve výpisu aapt2 dump resources (%s)" % (jmeno, self.apk))
         return cesty
+
+    def hodnoty_enabled(self, c):
+        """Hodnoty android:enabled komponenty ve všech konfiguracích; odkaz @0x… (WorkManager: @bool/…) se dohledá."""
+        v = c.get("android:enabled")
+        if v is None:
+            return ["true"]
+        if v in ("true", "false"):
+            return [v]
+        if re.match(r"^@0x[0-9a-fA-F]+$", v):
+            nalez = self.zdroje().get(v[1:].lower())
+            if nalez is not None and nalez[0].startswith("bool/") and nalez[2]:
+                return list(nalez[2])
+        return [v]
 
 
 # ---------------------------------------------------------------- pravidla
@@ -219,6 +239,10 @@ def kontrola_manifest(k, manifest):
         k.chyba("M1", "manifest nemá právě jeden element application (%d)" % len(app_list))
         return None
     app = app_list[0]
+    # ID aplikace: release (i universal APK z AAB) = produkční, debug = .debug
+    ocekavane_id = APP_ID + (".debug" if k.varianta == "debug" else "")
+    if manifest.get("package") != ocekavane_id:
+        k.chyba("ID", "package=%r, čeká se %s (%s)" % (manifest.get("package"), ocekavane_id, k.varianta))
     # M1
     if app.get("android:allowBackup") != "false":
         k.chyba("M1", "application: allowBackup musí být false (je %r)" % app.get("android:allowBackup"))
@@ -258,13 +282,14 @@ def kontrola_manifest(k, manifest):
             if exportovana is None:
                 # bez atributu: provider ne (target >= 17), ostatní jen s intent-filter
                 exportovana = "true" if (tag != "provider" and c.deti_tagu("intent-filter")) else "false"
-            if exportovana != "true":
-                continue
+            if exportovana == "false":
+                continue  # cokoli jiného než literál false (i odkaz @0x… na zdroj) se bere jako exportováno
             opravneni = c.get("android:permission")
-            povolene = jmeno in EXPORTOVANE and EXPORTOVANE[jmeno] == opravneni and c.get("android:enabled") in (None, "true")
+            enabled = k.hodnoty_enabled(c)
+            povolene = jmeno in EXPORTOVANE and EXPORTOVANE[jmeno] == opravneni and all(v == "true" for v in enabled)
             if not povolene:
-                k.chyba("M4", "exportovaná komponenta mimo povolené dvojice: %s %s (permission=%s, enabled=%s)"
-                        % (tag, jmeno, opravneni, c.get("android:enabled")))
+                k.chyba("M4", "exportovaná komponenta mimo povolené dvojice: %s %s (exported=%s, permission=%s, enabled=%s)"
+                        % (tag, jmeno, c.get("android:exported"), opravneni, ",".join(enabled)))
     # M5
     for c in manifest.potomci():
         if c.get("android:name") in ZAKAZANE_KOMPONENTY and c.tag in TAGY_KOMPONENT + ("meta-data",):
@@ -569,6 +594,9 @@ def nahlas(popisek, varianta, porusenich):
 def main(argv):
     ulohy = []  # (typ apk|aab, varianta, cesta)
     jen_zdroje = False
+    if "--jen-zdroje" in argv and any(a in ("--debug", "--release", "--debug-metadata", "--release-metadata", "--aab")
+                                      for a in argv):
+        raise ChybaNastroje("--jen-zdroje nelze kombinovat s --debug/--release/--aab (artefakty by se mlčky přeskočily)")
     i = 0
     default_meta = {"debug": "androidApp/build/outputs/apk/debug/output-metadata.json",
                     "release": "androidApp/build/outputs/apk/release/output-metadata.json"}
@@ -926,6 +954,28 @@ def samotest(skript):
             "android:permission": "android.permission.BIND_JOB_SERVICE", "android:exported": True})))
         apk_pripad("M4 SystemJobService bez oprávnění", 1, lambda o: pridej_app(o, E("service", {
             "android:name": "androidx.work.impl.background.systemjob.SystemJobService", "android:exported": True})), "M4")
+        apk_pripad("M4 exported jako odkaz na zdroj", 1, lambda o: pridej_app(o, E("service", {
+            "android:name": "x.Sluzba", "android:exported": Raw("@0x7f050000")})), "M4")
+
+        def job_sluzba(o, hodnoty):
+            # skutečný tvar WorkManageru: enabled odkazuje na bool, hodnoty (i podle konfigurace) jsou v resources
+            o["resources"] += "".join(["    resource 0x7f040010 bool/enable_system_job_service_default\n"] + [
+                "      (%s) %s\n" % (cfg, h) for cfg, h in hodnoty])
+            pridej_app(o, E("service", {
+                "android:name": "androidx.work.impl.background.systemjob.SystemJobService",
+                "android:permission": "android.permission.BIND_JOB_SERVICE",
+                "android:enabled": Raw("@0x7f040010"), "android:exported": True}))
+
+        apk_pripad("M4 SystemJobService s enabled=@bool (true) OK", 0, lambda o: job_sluzba(o, [("", "true"), ("v34", "true")]))
+        apk_pripad("M4 SystemJobService s enabled=@bool (v jedné konfiguraci false)", 1,
+                   lambda o: job_sluzba(o, [("", "true"), ("v34", "false")]), "M4")
+        apk_pripad("M4 SystemJobService s enabled=@bool bez hodnoty", 1, lambda o: job_sluzba(o, []), "M4")
+        # ID aplikace
+        apk_pripad("ID release s package .debug", 1, lambda o: man(o)["atr"].update({"package": APP_ID + ".debug"}), "ID")
+        apk_pripad("ID debug bez .debug", 1, lambda o: man(o)["atr"].update({"package": APP_ID}), "ID", ladici=True)
+        apk_pripad("ID cizí balíček", 1, lambda o: man(o)["atr"].update({"package": "org.fork.pokladna"}), "ID")
+        # aapt2 skončí s rc 0, ale výstup nemá žádné řádky E:
+        apk_pripad("chyba: nečitelný výstup aapt2 (rc 0 bez E:)", 2, lambda o: o.update({"AndroidManifest.xml": "nic užitečného\n"}))
         # M5
         apk_pripad("M5 SystemForegroundService", 1, lambda o: pridej_app(o, E("service", {
             "android:name": "androidx.work.impl.foreground.SystemForegroundService", "android:exported": False})), "M5")
@@ -1008,6 +1058,10 @@ def samotest(skript):
         ocekavej("chyba: neznámý argument", 2, rc, err)
         rc, err = spust(["--release"])
         ocekavej("chyba: přepínač bez hodnoty", 2, rc, err)
+        rc, err = spust(["--jen-zdroje", "--release", os.path.join(tmp, "a1.apk")])
+        ocekavej("chyba: --jen-zdroje spolu s --release", 2, rc, err)
+        rc, err = spust(["--jen-zdroje", "--aab", os.path.join(tmp, "x.aab")])
+        ocekavej("chyba: --jen-zdroje spolu s --aab", 2, rc, err)
         rc, err = spust(["--jen-zdroje", "--foo"])
         ocekavej("chyba: neznámý argument s --jen-zdroje", 2, rc, err)
         with open(os.path.join(tmp, "a1.apk"), encoding="utf-8") as f:

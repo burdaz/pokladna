@@ -3,6 +3,8 @@
 # (docs/32 kap. 6.3, BZ-4; výsledek zapsat do docs/09, oddíl S11). Aplikace se neodinstalovává ani nemaže.
 # Balíček je napevno cz.ok3nko.pokladna.debug, žádný parametr; zařízení vybírá ANDROID_SERIAL.
 # Před testem je v aplikaci potřeba mít testovací tržby PG (jinak by test nic neprokázal).
+# Aplikace nesmí být ve stavu stopped (jinak systém odmítne zálohu z jiného důvodu); skript ji případně spustí, a
+# nepovede-li se to, skončí exit 2 (neprůkazné). Test platí jen spolu s pozitivní kontrolou (docs/09, kap. 8b).
 # Kritérium „prošlo“: `bmgr backupnow` hlásí „Backup is not allowed“ (nebo ekvivalent: not eligible) a – je-li
 # adresář LocalTransportu čitelný (emulátor Google APIs po `adb root`) – v něm není nic z balíčku.
 # Stav správce záloh (bmgr enable, transport, nastavení) se před testem zjistí a trap ho vrátí.
@@ -21,11 +23,14 @@ potvrd "V aplikaci musí být testovací tržby PG (ne ostrá data). Test nic ne
 uloz_stav
 trap vrat_stav EXIT
 
+# „Backup is not allowed“ vrací systém i pro aplikaci ve stavu stopped: bez tohoto kroku by test prošel falešně
+over_nezastavena
+
 local_transport=$(najdi_transport 'LocalTransport')
 info "transport pro test: $local_transport"
 a settings put secure backup_local_transport_parameters is_encrypted=true >/dev/null
 a bmgr enable true >/dev/null
-a bmgr transport "$local_transport" >/dev/null
+a bmgr transport "'$local_transport'" >/dev/null
 
 info "bmgr backupnow $BALICEK"
 vystup=$(a bmgr backupnow "$BALICEK" 2>&1 || true)

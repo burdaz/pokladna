@@ -45,8 +45,29 @@ if ! command -v python3 >/dev/null 2>&1; then
   echo "kontrola-manifestu: python3 nenalezen" >&2
   exit 2
 fi
-# výchozí cesty jsou relativní ke kořeni repa
+# cesty zadané jako argumenty se před `cd` do kořene repa převedou na absolutní (relativní k aktuálnímu adresáři)
+args=()
+while [ "$#" -gt 0 ]; do
+  case $1 in
+    --debug | --release | --debug-metadata | --release-metadata | --aab)
+      args+=("$1")
+      if [ "$#" -ge 2 ]; then
+        cesta=$2
+        case $cesta in /*) ;; *) cesta="$PWD/$cesta" ;; esac
+        args+=("$cesta")
+        shift 2
+      else
+        shift
+      fi
+      ;;
+    *)
+      args+=("$1")
+      shift
+      ;;
+  esac
+done
+# výchozí cesty (bez argumentů) jsou relativní ke kořeni repa
 if top=$(git rev-parse --show-toplevel 2>/dev/null) && [ -n "$top" ]; then
   cd "$top" || exit 2
 fi
-exec python3 -I "$adresar/kontrola-manifestu.py" "$@"
+exec python3 -I "$adresar/kontrola-manifestu.py" ${args[@]+"${args[@]}"}
