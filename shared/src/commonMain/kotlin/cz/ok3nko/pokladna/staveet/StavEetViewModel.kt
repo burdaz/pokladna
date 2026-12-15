@@ -53,7 +53,7 @@ data class RadekBlokace(val blokace: Blokace, val akce: List<AkceBlokace>, val p
 data class StavEetUiState(
     /** `null` = jádro neběží. */
     val fronta: StavFronty? = null,
-    val chip: ChipFronty = ChipFronty.NicNeceka,
+    val chip: ChipFronty = ChipFronty.Neznamy,
     val cas: StavCasu? = null,
     val napovedaCasu: NapovedaCasu = NapovedaCasu.Zadna,
     val blokace: List<RadekBlokace> = emptyList(),

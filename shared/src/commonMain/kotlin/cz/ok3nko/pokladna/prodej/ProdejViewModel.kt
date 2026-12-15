@@ -59,7 +59,7 @@ data class ProdejUiState(
     val celkem: Halere = Halere(0),
     /** `null` = jádro (ještě) neběží. */
     val pripravenost: Pripravenost? = null,
-    val chip: ChipFronty = ChipFronty.NicNeceka,
+    val chip: ChipFronty = ChipFronty.Neznamy,
     val stavProdeje: StavProdeje = StavProdeje.Volny,
     val posledni: HotovaTrzba? = null,
     val sheetOtevren: Boolean = false,
@@ -125,7 +125,7 @@ class ProdejViewModel(
     private val externi: Flow<Externi> = zdroj.stav.flatMapLatest { s ->
         when (s) {
             is StavJadra.Otevreno -> externiZJadra(s.jadro)
-            else -> flowOf(Externi(null, ChipFronty.NicNeceka))
+            else -> flowOf(Externi(null, ChipFronty.Neznamy))
         }
     }
 
@@ -252,6 +252,14 @@ class ProdejViewModel(
     }
 
     // --- Hotově ---
+
+    /**
+     * Tlačítko Hotově: bez pomůcky vrácení (výchozí) tržba vznikne hned jedním ťuknutím; s pomůckou se otevře
+     * sheet „Přijato → Vrátit“ (rozhodnutí autora 16. 12. 2026, docs/33 kap. 10).
+     */
+    fun hotove() {
+        if (nastaveni.pomuckaVraceni) otevriHotove() else potvrditHotove()
+    }
 
     fun otevriHotove() {
         if (uiState.value.celkem.hodnota <= 0 || !uiState.value.prodejDostupny) return

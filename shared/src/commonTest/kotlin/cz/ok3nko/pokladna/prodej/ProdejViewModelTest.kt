@@ -39,7 +39,7 @@ class ProdejViewModelTest {
 
     private class Sestava(val vm: ProdejViewModel, val relace: ProdejRelace, val jadro: FakeJadro)
 
-    private fun TestScope.sestav(j: FakeJadro = FakeJadro()): Sestava {
+    private fun TestScope.sestav(j: FakeJadro = FakeJadro(), pomucka: Boolean = false): Sestava {
         val zdroj = FakeZdroj(j)
         val relace = ProdejRelace(zdroj, backgroundScope)
         val vm = ProdejViewModel(
@@ -48,9 +48,36 @@ class ProdejViewModelTest {
             Predvolby(med),
             object : NastaveniProdeje {
                 override val vychoziPopis = "Zboží"
+                override val pomuckaVraceni = pomucka
             },
         )
         return Sestava(vm, relace, j)
+    }
+
+    @Test
+    fun hotoveBezPomuckyProdaJednimTuknutim() = testVm {
+        val s = sestav()
+        s.vm.pridejPredvolbu(med)
+        s.vm.hotove()
+        assertEquals(1, s.jadro.prodej.pocetProdeju)
+        assertFalse(s.vm.uiState.value.sheetOtevren)
+        assertIs<StavProdeje.Hotovo>(s.vm.uiState.value.stavProdeje)
+    }
+
+    @Test
+    fun hotoveSPomuckouOtevreSheetANeprodava() = testVm {
+        val s = sestav(pomucka = true)
+        s.vm.pridejPredvolbu(med)
+        s.vm.hotove()
+        assertEquals(0, s.jadro.prodej.pocetProdeju)
+        assertTrue(s.vm.uiState.value.sheetOtevren)
+        s.vm.potvrditHotove()
+        assertEquals(1, s.jadro.prodej.pocetProdeju)
+    }
+
+    @Test
+    fun vychoziNastaveniMaPomuckuVypnutou() {
+        assertFalse(NastaveniProdejeDocasne().pomuckaVraceni)
     }
 
     private fun ProdejViewModel.zadej(cislo: String) = cislo.forEach { cislice(it) }

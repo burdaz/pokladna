@@ -18,7 +18,7 @@ import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.jadro.BarvaChipu
 import cz.ok3nko.pokladna.prodej.textBlokaceSPoznamkou
 import cz.ok3nko.pokladna.resources.Res
-import cz.ok3nko.pokladna.resources.chip_idle
+import cz.ok3nko.pokladna.resources.chip_unknown
 import cz.ok3nko.pokladna.resources.common_send_now
 import cz.ok3nko.pokladna.resources.eet_action_backoff
 import cz.ok3nko.pokladna.resources.eet_action_blocked
@@ -76,7 +76,7 @@ fun StavEetObsah(uiState: StavEetUiState, akce: StavEetAkce, modifier: Modifier 
         ) {
             val f = uiState.fronta
             if (f == null) {
-                StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.chip_idle))
+                StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.chip_unknown))
             } else {
                 StavovyPruh(
                     when (uiState.chip.barva) {

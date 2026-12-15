@@ -12,6 +12,11 @@ sealed interface ChipFronty {
         override val barva = BarvaChipu.NEUTRALNI
     }
 
+    /** Stav fronty není znám (jádro neběží nebo se otevírá) – nic netvrdí o EET. */
+    data object Neznamy : ChipFronty {
+        override val barva = BarvaChipu.NEUTRALNI
+    }
+
     data object OdesilaniVypnuto : ChipFronty {
         override val barva = BarvaChipu.CERVENA
     }
@@ -37,7 +42,8 @@ enum class BarvaChipu { NEUTRALNI, ZELENA, ZLUTA, CERVENA }
 
 /**
  * Zelená „Vše přijato/evidováno“ jen při úplné podmínce a `posledniPrijeti != null`; prázdná fronta bez přijetí je
- * neutrální „Nic nečeká“ ([StavFronty.POCATECNI] se od klidné prázdné fronty neliší, [REQ] příznak `prepocteno`).
+ * neutrální „Nic nečeká“ ([StavFronty.POCATECNI] se od klidné prázdné fronty neliší, [REQ] příznak `prepocteno`;
+ * před prvním přepočtem je to jen okamžik po otevření DB). Bez jádra (fronta neznámá) platí [ChipFronty.Neznamy].
  */
 fun chipFronty(f: StavFronty): ChipFronty = when {
     f.aktivni is AktivitaFronty.Neaktivni -> ChipFronty.OdesilaniVypnuto

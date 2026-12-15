@@ -34,7 +34,7 @@ fun ProdejRoute(
             onSmazVse = viewModel::smazVse,
             onPredvolba = viewModel::pridejPredvolbu,
             onOdeberJednotku = viewModel::odeberJednotku,
-            onHotove = viewModel::otevriHotove,
+            onHotove = viewModel::hotove,
             onZavritHotove = viewModel::zavriHotove,
             onPrijato = viewModel::nastavPrijato,
             onPotvrditHotove = viewModel::potvrditHotove,

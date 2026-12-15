@@ -42,6 +42,7 @@ import cz.ok3nko.pokladna.resources.chip_idle
 import cz.ok3nko.pokladna.resources.chip_over_24h
 import cz.ok3nko.pokladna.resources.chip_pending
 import cz.ok3nko.pokladna.resources.chip_sending_off
+import cz.ok3nko.pokladna.resources.chip_unknown
 import cz.ok3nko.pokladna.resources.common_back
 import cz.ok3nko.pokladna.resources.env_block_share_failed
 import cz.ok3nko.pokladna.resources.env_block_share_log
@@ -214,6 +215,8 @@ fun FrontaChip(chip: ChipFronty, test: Boolean, onClick: () -> Unit, modifier: M
 @Composable
 fun textChipu(chip: ChipFronty, test: Boolean): String = when (chip) {
     ChipFronty.NicNeceka -> stringResource(Res.string.chip_idle)
+
+    ChipFronty.Neznamy -> stringResource(Res.string.chip_unknown)
 
     ChipFronty.OdesilaniVypnuto -> stringResource(Res.string.chip_sending_off)
 

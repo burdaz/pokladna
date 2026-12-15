@@ -112,6 +112,6 @@ class StavEetViewModelTest {
         val z = FakeZdroj()
         val v = StavEetViewModel(z, SestaveniInfo(overeneProTest(true)), RucniOdeslani(z, backgroundScope))
         assertNull(v.uiState.value.fronta)
-        assertEquals(ChipFronty.NicNeceka, v.uiState.value.chip)
+        assertEquals(ChipFronty.Neznamy, v.uiState.value.chip)
     }
 }

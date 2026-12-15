@@ -49,16 +49,7 @@ class RucniOdeslani(private val zdroj: ZdrojJadra, private val scope: CoroutineS
         _stav.value = StavAkci(bezi = true, cooldown = true)
         scope.launch {
             val v = try {
-                when (val d = j.fronta.zpracuj(Spoustec.RUCNE)) {
-                    VysledekDavky.Hotovo -> VysledekAkce.HOTOVO
-                    is VysledekDavky.Backoff -> VysledekAkce.BACKOFF
-                    VysledekDavky.KonecPoOdmitnuti -> VysledekAkce.KONEC_PO_ODMITNUTI
-                    VysledekDavky.Limit -> VysledekAkce.LIMIT
-                    is VysledekDavky.Blokovano -> VysledekAkce.BLOKOVANO
-                    is VysledekDavky.Neaktivni -> VysledekAkce.NEAKTIVNI
-                    VysledekDavky.CekaNaOdemceni -> VysledekAkce.CEKA_NA_ODEMCENI
-                    is VysledekDavky.Chyba -> VysledekAkce.CHYBA
-                }
+                vysledekDavky(j.fronta.zpracuj(Spoustec.RUCNE))
             } catch (e: CancellationException) {
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
@@ -66,8 +57,20 @@ class RucniOdeslani(private val zdroj: ZdrojJadra, private val scope: CoroutineS
             }
             _stav.update { it.copy(bezi = false, vysledek = v) }
             delay(COOLDOWN_MS)
-            _stav.update { it.copy(cooldown = false) }
+            // Výsledek je jednorázová věta: po cooldownu zmizí (single žije celý proces, nesmí viset zastaralá).
+            _stav.update { it.copy(cooldown = false, vysledek = if (it.vysledek == v) null else it.vysledek) }
         }
+    }
+
+    private fun vysledekDavky(d: VysledekDavky): VysledekAkce = when (d) {
+        VysledekDavky.Hotovo -> VysledekAkce.HOTOVO
+        is VysledekDavky.Backoff -> VysledekAkce.BACKOFF
+        VysledekDavky.KonecPoOdmitnuti -> VysledekAkce.KONEC_PO_ODMITNUTI
+        VysledekDavky.Limit -> VysledekAkce.LIMIT
+        is VysledekDavky.Blokovano -> VysledekAkce.BLOKOVANO
+        is VysledekDavky.Neaktivni -> VysledekAkce.NEAKTIVNI
+        VysledekDavky.CekaNaOdemceni -> VysledekAkce.CEKA_NA_ODEMCENI
+        is VysledekDavky.Chyba -> VysledekAkce.CHYBA
     }
 
     /** Zásah: uvolní blokaci (globálně pro všechny tržby, `docs/28` kap. 5.1). */
@@ -89,10 +92,13 @@ class RucniOdeslani(private val zdroj: ZdrojJadra, private val scope: CoroutineS
                 VysledekAkce.CHYBA
             }
             _stav.update { it.copy(bezi = false, vysledek = v) }
+            delay(ZOBRAZENI_VYSLEDKU_MS)
+            _stav.update { if (it.vysledek == v) it.copy(vysledek = null) else it }
         }
     }
 
     private companion object {
         const val COOLDOWN_MS = 30_000L
+        const val ZOBRAZENI_VYSLEDKU_MS = 30_000L
     }
 }
