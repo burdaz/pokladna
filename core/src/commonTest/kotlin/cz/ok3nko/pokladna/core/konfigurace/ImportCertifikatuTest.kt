@@ -14,16 +14,24 @@ import cz.ok3nko.pokladna.core.db.lit
 import cz.ok3nko.pokladna.core.db.prod
 import cz.ok3nko.pokladna.core.db.prodejni
 import cz.ok3nko.pokladna.core.db.radky
+import cz.ok3nko.pokladna.core.db.realne
 import cz.ok3nko.pokladna.core.db.sCore
+import cz.ok3nko.pokladna.core.platform.Trezor
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /** Import certifikátu v `core` (docs/31 kap. 5.2, 5.4, 5.5, 7, 8.3): kontroly, sloupce, audit, výsledky. */
 class ImportCertifikatuTest {
+    private companion object {
+        const val KOD_NEDOSTUPNY = -25308
+    }
 
     /** Op D-v2-1: první import do prázdné DB → NOVY, 1 řádek, aktivní, `pokus=0`; sloupce podle kap. 5.4. */
     @Test
@@ -230,6 +238,43 @@ class ImportCertifikatuTest {
         val k = FakeSpravaKlicu()
         assertEquals(ImportVysledek.Odmitnut(DuvodOdmitnutiImportu.Prosly), c.spravaCertifikatu(k).importuj(prod))
         assertEquals(0, k.pocetUlozeni)
+    }
+
+    /**
+     * PRODUKCE, čas FS v trezoru nedostupný (review po merge, op 3): import projde s `tedRef` = hodiny. Čas FS
+     * v trezoru (za koncem platnosti) by import odmítl – nečte se, protože čtení stavu řady selhalo.
+     */
+    @Test
+    fun trezorNedostupnyTedRefZHodin() = sCore { adresar ->
+        val o = Otevirac(adresar)
+        val leaf = udaje(SyntetickeCertifikaty.LEAF_PROD)
+        o.hodiny.cas = leaf.platnyOd + 3600
+        o.trezor.casyFs[EetEnvironment.PRODUKCE] = leaf.platnyDo
+        val c = o.prod()
+        o.trezor.casFsVysledek = Trezor.Nedostupny(KOD_NEDOSTUPNY)
+        val prod = p12(SyntetickeCertifikaty.LEAF_PROD, VerejneCa.PROD_SUB, VerejneCa.PROD_ROOT)
+        assertIs<ImportVysledek.Aktivovan>(c.spravaCertifikatu(FakeSpravaKlicu()).importuj(prod))
+        assertNull(c.stavRady.casFs)
+        assertTrue(o.trezor.cteniCasuFs > 0)
+    }
+
+    /** Totéž při zaseknutém trezoru: čtení stavu řady vyprší (limit), import projde s `tedRef` = hodiny. */
+    @Test
+    fun trezorZaseknutyTedRefZHodin() = sCore { adresar ->
+        val o = Otevirac(adresar)
+        val leaf = udaje(SyntetickeCertifikaty.LEAF_PROD)
+        o.hodiny.cas = leaf.platnyOd + 3600
+        o.trezor.casyFs[EetEnvironment.PRODUKCE] = leaf.platnyDo
+        val c = o.prod()
+        c.stavRady.limitCteni = 200.milliseconds
+        o.trezor.priCteniStavu = {
+            val z = TimeSource.Monotonic.markNow()
+            while (z.elapsedNow() < 1.seconds) { /* zaseknutý Keychain/KeyStore */ }
+        }
+        val prod = p12(SyntetickeCertifikaty.LEAF_PROD, VerejneCa.PROD_SUB, VerejneCa.PROD_ROOT)
+        val r = realne { c.spravaCertifikatu(FakeSpravaKlicu()).importuj(prod) }
+        assertIs<ImportVysledek.Aktivovan>(r)
+        assertNull(c.stavRady.casFs)
     }
 
     /** `BRZY_KONCI` je jen informace (bez potvrzení) v `Aktivovan.info`. */
