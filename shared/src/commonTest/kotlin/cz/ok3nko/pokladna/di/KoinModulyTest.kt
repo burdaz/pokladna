@@ -1,12 +1,12 @@
 package cz.ok3nko.pokladna.di
 
+import cz.ok3nko.pokladna.nastaveni.NastaveniViewModel
 import cz.ok3nko.pokladna.prostredi.ID_LADICI
 import cz.ok3nko.pokladna.prostredi.ID_PRODUKCE
 import cz.ok3nko.pokladna.prostredi.OvereneProstredi
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.prostredi.VstupyPojistky
 import cz.ok3nko.pokladna.prostredi.modulyGrafu
-import cz.ok3nko.pokladna.ui.domu.DomuViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -39,11 +39,11 @@ class KoinModulyTest {
     }
 
     @Test
-    fun grafVytvoriDomuViewModel() {
+    fun grafVytvoriNastaveniViewModel() {
         val app = graf(VstupyPojistky(ladiciBinarka = false, idAplikace = ID_PRODUKCE))
         try {
             assertFalse(app.koin.get<SestaveniInfo>().jeLadici)
-            val vm = app.koin.get<DomuViewModel>()
+            val vm = app.koin.get<NastaveniViewModel>()
             assertFalse(vm.uiState.value.diagnostikaDostupna)
         } finally {
             app.close()
@@ -55,7 +55,7 @@ class KoinModulyTest {
         val app = graf(VstupyPojistky(ladiciBinarka = true, idAplikace = ID_LADICI))
         try {
             assertTrue(app.koin.get<SestaveniInfo>().jeLadici)
-            assertTrue(app.koin.get<DomuViewModel>().uiState.value.diagnostikaDostupna)
+            assertTrue(app.koin.get<NastaveniViewModel>().uiState.value.diagnostikaDostupna)
         } finally {
             app.close()
         }

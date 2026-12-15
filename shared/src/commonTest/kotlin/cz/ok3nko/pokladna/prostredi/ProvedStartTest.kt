@@ -5,7 +5,7 @@ import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.log.Logovani
-import cz.ok3nko.pokladna.ui.domu.DomuViewModel
+import cz.ok3nko.pokladna.nastaveni.NastaveniViewModel
 import cz.ok3nko.pokladna.ui.prostredi.ChybaProstrediViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -97,7 +97,7 @@ class ProvedStartTest {
         assertTrue(koin.get<SestaveniInfo>().jeLadici)
         assertSame(stav, koin.get<StavStartu>())
         assertEquals("playground", koin.get<Logovani>().prostredi)
-        assertNotNull(koin.getOrNull<DomuViewModel>())
+        assertNotNull(koin.getOrNull<NastaveniViewModel>())
         assertNull(koin.getOrNull<ChybaProstrediViewModel>())
     }
 
@@ -182,7 +182,7 @@ class ProvedStartTest {
         val koin = assertNotNull(app).koin
         assertNull(koin.getOrNull<Logovani>())
         assertNull(koin.getOrNull<OvereneProstredi>())
-        assertNull(koin.getOrNull<DomuViewModel>())
+        assertNull(koin.getOrNull<NastaveniViewModel>())
         assertEquals("P5", assertNotNull(koin.getOrNull<ChybaProstrediViewModel>()).uiState.value.kod)
     }
 
@@ -219,7 +219,7 @@ class ProvedStartTest {
             val koin = assertNotNull(app).koin
             assertNull(koin.getOrNull<OvereneProstredi>(), "$duvod")
             assertNull(koin.getOrNull<SestaveniInfo>(), "$duvod")
-            assertNull(koin.getOrNull<DomuViewModel>(), "$duvod")
+            assertNull(koin.getOrNull<NastaveniViewModel>(), "$duvod")
             assertSame(stav, koin.get<StavStartu>())
             assertEquals(duvod.kod, assertNotNull(koin.getOrNull<ChybaProstrediViewModel>()).uiState.value.kod)
         }
@@ -230,7 +230,7 @@ class ProvedStartTest {
         val app = koinApplication {
             modules(modulyGrafu(StavStartu.Zablokovano(DuvodBlokace.CIZI_ID, "?")))
         }.also { aplikace += it }
-        assertNull(app.koin.getOrNull<DomuViewModel>())
+        assertNull(app.koin.getOrNull<NastaveniViewModel>())
         assertNull(app.koin.getOrNull<SestaveniInfo>())
         assertNull(app.koin.getOrNull<OvereneProstredi>())
     }
@@ -263,7 +263,7 @@ class ProvedStartTest {
         }
         val app = koinApplication { modules(predaneModuly) }.also { aplikace += it }
         assertNull(app.koin.getOrNull<OvereneProstredi>())
-        assertNull(app.koin.getOrNull<DomuViewModel>())
+        assertNull(app.koin.getOrNull<NastaveniViewModel>())
         assertNotNull(app.koin.getOrNull<ChybaProstrediViewModel>())
     }
 

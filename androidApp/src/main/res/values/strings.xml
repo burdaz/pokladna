@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Stánková pokladna</string>
+    <!-- Krátký popisek pod ikonou v launcheru (rozhodnutí autora 15. 12. 2026); plný název zůstává app_name. -->
+    <string name="app_launcher_name">Pokladna</string>
 </resources>

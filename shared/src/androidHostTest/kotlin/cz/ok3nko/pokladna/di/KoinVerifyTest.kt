@@ -19,7 +19,13 @@ import kotlin.test.Test
 @OptIn(KoinExperimentalAPI::class)
 class KoinVerifyTest {
 
-    private val platformniTypy = listOf(Context::class, Logovani::class, Logger::class)
+    // Long = trzbaId (parametersOf); RelacePokladny a aplikační scope jsou v grafu (ModulyProstredi)
+    private val platformniTypy = listOf(
+        Context::class,
+        Logovani::class,
+        Logger::class,
+        Long::class,
+    )
 
     @Test
     fun grafPovolenoJeUplny() {

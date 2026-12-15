@@ -3,6 +3,7 @@ package cz.ok3nko.pokladna.prostredi
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
 import cz.ok3nko.pokladna.core.log.Logovani
+import cz.ok3nko.pokladna.di.modulProstredi
 import cz.ok3nko.pokladna.di.pokladnaModuly
 import cz.ok3nko.pokladna.di.spustitPokladnaDi
 import cz.ok3nko.pokladna.ui.prostredi.ChybaProstrediViewModel
@@ -70,7 +71,7 @@ private fun logovaniPriBlokaci(
  * Zablokovano: stav + ViewModel chybové obrazovky.
  */
 internal fun modulyGrafu(stav: StavStartu): List<Module> = when (stav) {
-    is StavStartu.Povoleno -> pokladnaModuly + module {
+    is StavStartu.Povoleno -> pokladnaModuly + modulProstredi(stav.overene) + module {
         single { stav.overene }
         single { SestaveniInfo(stav.overene) }
         single<StavStartu> { stav }

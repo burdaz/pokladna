@@ -97,6 +97,8 @@ jobs:
         run: ./gradlew :androidApp:assembleDebug --stacktrace
       - name: "shared: testy na JVM hostiteli (Android host test)"
         run: ./gradlew :shared:testAndroidHostTest --stacktrace
+      - name: "androidApp: testy vývojových náhrad (debug)"
+        run: ./gradlew :androidApp:testDebugUnitTest --stacktrace
       - name: Core – ověření schématu proti 1.db (verifyMigrations)
         run: ./gradlew :core:verifySqlDelightMigration --stacktrace
       # Release bez podpisu a bez secrets (lintVital, release zdroje); výstup se nenahrává (docs/21).
@@ -116,6 +118,11 @@ jobs:
           tools/release/check-apk-prostredi.sh \
             --debug-metadata androidApp/build/outputs/apk/debug/output-metadata.json \
             --release-metadata androidApp/build/outputs/apk/release/output-metadata.json
+      # Žádné vývojové náhrady mimo debug (docs/32 kap. 8a.2): v dexu release jen VyvojovaPlatformaKt
+      - name: Android – kontrola dexu (bez vývojových náhrad), samotest
+        run: tools/release/check-apk-vyvoj.sh --samotest
+      - name: Android – kontrola dexu release (balíček vyvoj)
+        run: tools/release/check-apk-vyvoj.sh androidApp/build/outputs/apk/release/androidApp-release-unsigned.apk
       # Manifest a res/xml v debug i release APK (aapt2 dump xmltree): záloha, NSC, oprávnění, exportované komponenty
       # (docs/32 kap. 6.2, M1–M10). --aab CI nespouští (AAB se tu nesestavuje; volá autor nad podepsaným AAB, docs/21).
       - name: Android – kontrola manifestu, samotest
