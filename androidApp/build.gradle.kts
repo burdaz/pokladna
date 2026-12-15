@@ -12,6 +12,12 @@ plugins {
 
 dependencies {
     implementation(projects.shared)
+    // Rozhraní core/eet a Koin: `startPokladnaDi(app, moduly)` a vývojové náhrady ve zdrojové sadě debug (docs/32 kap. 8a.2)
+    implementation(projects.core)
+    implementation(projects.eet)
+    implementation(libs.koin.core)
+    // Test vývojových náhrad (src/testDebug, jen debug)
+    testDebugImplementation(kotlin("test-junit"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.uiToolingPreview)
     implementation(libs.compose.foundation)
