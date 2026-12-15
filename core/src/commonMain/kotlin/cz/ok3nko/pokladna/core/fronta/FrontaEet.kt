@@ -992,10 +992,12 @@ internal class FrontaEet(
      * paměťové větve), `BEZ_ZMENY` → `PLAN` (respektuje globální backoff). Nic jiného: žádné `uvolnitBlokaci`,
      * `ZASAH_BLOKACE` ani `RUCNE` – uvolnění blokací dělá řez certifikátu v DB
      * (`VyhodnoceniBlokaci.platiProAktivniCertifikat`), takže přežije i pád mezi commitem aktivace a háčkem (dávka
-     * `START`). V PR 6 se nezapojuje (výčet `ZmenaCertifikatu` dodá PR 4); zapojí druhý mergnutý z PR 4b a PR 6
-     * (`HakAktivaceFrontaTest`).
+     * `START`). Zapojení: `PokladnaCore` (`init`), test `HakAktivaceFrontaTest` se skutečným importem.
      */
-    internal fun poAktivaciCertifikatu(zmena: Boolean) = zaradit(if (zmena) Spoustec.CERTIFIKAT else Spoustec.PLAN)
+    internal fun poAktivaciCertifikatu(zmena: Boolean) {
+        if (pasivni) return // jen testy, které frontu netestují (NastaveniFronty.pasivni): import nespouští dávku
+        zaradit(if (zmena) Spoustec.CERTIFIKAT else Spoustec.PLAN)
+    }
 
     // ---------------------------------------------------------------- zásahy (T10)
 

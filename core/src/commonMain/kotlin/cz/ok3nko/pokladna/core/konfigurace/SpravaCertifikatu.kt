@@ -44,8 +44,8 @@ enum class ZmenaCertifikatu {
 
 /**
  * Háček po commitu aktivace (docs/31 kap. 5.7 [C5 A]): volá se po každém [ImportVysledek.Aktivovan], nikdy neblokuje
- * (implementace jen zařadí práci, např. `scope.launch { fronta.zpracuj(…) }`). Výchozí no-op; na frontu ho zapojí
- * druhý mergnutý z PR 4b a PR 6 ([MERGE]).
+ * (implementace jen zařadí práci: `FrontaEet.poAktivaciCertifikatu` = `scope.launch`). Na frontu ho zapojí
+ * `PokladnaCore` (`init`).
  *
  * Volá se **pod zámkem `PokladnaCore.zamekCertifikatu`** a v `NonCancellable`: implementace nesmí suspendovat ani
  * blokovat a nesmí volat [SpravaCertifikatu.importuj] (Mutex není reentrantní → uváznutí).

@@ -33,6 +33,7 @@ import cz.ok3nko.pokladna.core.fronta.ZdrojOvereniPodpisu
 import cz.ok3nko.pokladna.core.konfigurace.PoAktivaciCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatuImpl
+import cz.ok3nko.pokladna.core.konfigurace.ZmenaCertifikatu
 import cz.ok3nko.pokladna.core.log.Tagy
 import cz.ok3nko.pokladna.core.model.Pokladna
 import cz.ok3nko.pokladna.core.model.TypUdalosti
@@ -569,7 +570,7 @@ class PokladnaCore internal constructor(
     /** Import certifikátu (docs/31 kap. 5.1): jeden zámek na DB – serializuje i importy přes víc instancí správy. */
     internal val zamekCertifikatu = Mutex()
 
-    /** Háček po commitu aktivace certifikátu (docs/31 kap. 5.7); výchozí no-op, frontu zapojí PR 4b/PR 6 [MERGE]. */
+    /** Háček po commitu aktivace certifikátu (docs/31 kap. 5.7); na frontu ho zapojí `init` níže, testy ho nahradí. */
     @Volatile
     internal var poAktivaciCertifikatu: PoAktivaciCertifikatu = PoAktivaciCertifikatu { }
 
@@ -624,6 +625,11 @@ class PokladnaCore internal constructor(
     init {
         // docs/25 kap. 0.4: první pokus po commitu prodeje (jen scope.launch, nikdy neblokuje)
         poVznikuTrzby = PoVznikuTrzby { id -> frontaImpl.odesliPrvni(id) }
+        // docs/31 kap. 5.7 [C5 A]: NOVY/ZNOVU_AKTIVOVAN/KLIC_OBNOVEN → CERTIFIKAT, BEZ_ZMENY → PLAN; jen zařadí
+        // (scope.launch) – volá se pod zamekCertifikatu v NonCancellable, nesmí suspendovat ani volat importuj
+        poAktivaciCertifikatu = PoAktivaciCertifikatu { z ->
+            frontaImpl.poAktivaciCertifikatu(zmena = z != ZmenaCertifikatu.BEZ_ZMENY)
+        }
     }
 
     /** Přepočet `OdchylkaPoPotvrzeniCasu` po zápisu události času (docs/28 kap. 13.4). */

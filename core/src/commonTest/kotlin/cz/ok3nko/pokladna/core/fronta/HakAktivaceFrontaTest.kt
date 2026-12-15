@@ -2,17 +2,27 @@
 
 package cz.ok3nko.pokladna.core.fronta
 
-import cz.ok3nko.eet.api.DuvodNedoruceni
-import cz.ok3nko.eet.api.EetResult
+import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.eet.certifikat.AliasKlice
 import cz.ok3nko.eet.crypto.DruhChybyPodpisu
 import cz.ok3nko.eet.crypto.EetPodpisException
+import cz.ok3nko.eet.crypto.NactenyP12
 import cz.ok3nko.pokladna.core.PokladnaCore
 import cz.ok3nko.pokladna.core.db.cekejNa
 import cz.ok3nko.pokladna.core.db.dotazLong
 import cz.ok3nko.pokladna.core.db.exec
 import cz.ok3nko.pokladna.core.db.realne
 import cz.ok3nko.pokladna.core.db.sCore
+import cz.ok3nko.pokladna.core.konfigurace.FakeSpravaKlicu
+import cz.ok3nko.pokladna.core.konfigurace.ImportVysledek
+import cz.ok3nko.pokladna.core.konfigurace.PG_A
+import cz.ok3nko.pokladna.core.konfigurace.PG_B
+import cz.ok3nko.pokladna.core.konfigurace.PoAktivaciCertifikatu
+import cz.ok3nko.pokladna.core.konfigurace.SyntetickeCertifikaty
+import cz.ok3nko.pokladna.core.konfigurace.ZmenaCertifikatu
+import cz.ok3nko.pokladna.core.konfigurace.udaje
 import cz.ok3nko.pokladna.core.model.Spoustec
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.test.Test
@@ -20,20 +30,43 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 /**
- * docs/31 kap. 5.7 a 14 (C5 A, rozhodnutí autora 15. 12. 2026): háček aktivace certifikátu a řez certifikátu na úrovni
- * fronty, případy (a)–(e). Bez PR 4b se aktivace/obnova klíče simuluje auditem (`CERTIFIKAT_AKTIVACE`,
- * `CERTIFIKAT_IMPORT` s `opakovany=1`) se stejným aktivním certifikátem; háček = `FrontaEet.poAktivaciCertifikatu`.
+ * docs/31 kap. 5.7 a 14 (C5 A, rozhodnutí autora 15. 12. 2026) [MERGE]: háček aktivace certifikátu zapojený
+ * v `PokladnaCore` a řez certifikátu se **skutečnou** `FrontaEet` a **skutečným** `spravaCertifikatu.importuj`
+ * (syntetické PG certifikáty A, B; fake úložiště klíčů). Případy (a)–(e) z kap. 14 + háček neblokuje import.
  */
 class HakAktivaceFrontaTest {
+    private val aliasA =
+        AliasKlice.pro(EetEnvironment.PLAYGROUND, udaje(SyntetickeCertifikaty.LEAF_PG_BEZ_OID).otiskSha256)
+
     private fun PokladnaCore.maxPokus(): Long = driver.dotazLong("SELECT coalesce(max(id), 0) FROM pokus_odeslani")!!
 
+    private fun PokladnaCore.pocetPokusu(): Long = pocet("SELECT count(*) FROM pokus_odeslani")
+
     /**
-     * Aktivace certifikátu [id] jako v PR 4 (docs/31 kap. 5.2, 5.5) proti skutečným triggerům: deaktivace aktivního,
-     * audit `CERTIFIKAT_AKTIVACE` (`udalost_certifikat_detail`, `udalost_certifikat_rez`) a hned `aktivni = 1`
-     * (`certifikat_aktivace_audit` vyžaduje audit jako poslední záznam). Na zápisovém dispečeru bez suspenze mezi
-     * příkazy, takže fronta mezi audit a aktivaci nic nezapíše.
+     * Import přes skutečnou správu certifikátu (a tedy skutečný háček). Varování s potvrzením (EIČ fixture pokladny
+     * a tržeb ≠ EIČ syntetického certifikátu) potvrdí jako obsluha v dialogu.
+     */
+    private suspend fun PokladnaCore.importuj(k: FakeSpravaKlicu, p12: NactenyP12): ImportVysledek.Aktivovan {
+        val s = spravaCertifikatu(k)
+        val r = s.importuj(p12)
+        return assertIs(if (r is ImportVysledek.VyzadujePotvrzeni) s.importuj(p12, r.varovani) else r)
+    }
+
+    private suspend fun PokladnaCore.blokace(): Set<Blokace> = realne { frontaImpl.blokace() }.blokace
+
+    /** Počká, až dávka doběhne a nic dalšího se nerozběhne. */
+    private suspend fun PokladnaCore.klid() {
+        cekejNa { !frontaImpl.pruchodBezi }
+        realne { delay(300) }
+        cekejNa { !frontaImpl.pruchodBezi }
+    }
+
+    /**
+     * Aktivace certifikátu [id] přímým SQL proti skutečným triggerům (jen test triggerů níže): deaktivace aktivního,
+     * audit `CERTIFIKAT_AKTIVACE` a hned `aktivni = 1` na zápisovém dispečeru.
      */
     private suspend fun PokladnaCore.aktivuj(id: Long, zmena: String) = withContext(zapis.dispatcher) {
         val pred = driver.dotazLong("SELECT id FROM certifikat WHERE aktivni = 1")?.takeIf { it != id }
@@ -43,14 +76,6 @@ class HakAktivaceFrontaTest {
                 "'id=$id;predchozi=${pred ?: "-"};zmena=$zmena;pokus=${maxPokus()}')",
         )
         driver.exec("UPDATE certifikat SET aktivni = 1 WHERE id = $id")
-    }
-
-    /** Opakovaný import s obnovou klíče (docs/31 kap. 5.5) – audit proti triggerům tvaru a řezu. */
-    private suspend fun PokladnaCore.auditObnovyKlice() = withContext(zapis.dispatcher) {
-        driver.exec(
-            "INSERT INTO udalost (cas, typ, detail) VALUES (1, 'CERTIFIKAT_IMPORT', " +
-                "'id=1;otisk=0123456789abcdef;opakovany=1;klic=OBNOVEN;pokus=${maxPokus()}')",
-        )
     }
 
     /** Triggery schématu: aktivace bez auditu a řez nad posledním pokusem se odmítnou. */
@@ -72,130 +97,180 @@ class HakAktivaceFrontaTest {
         assertEquals(2L, c.driver.dotazLong("SELECT id FROM certifikat WHERE aktivni = 1"))
     }
 
-    /** (a) `ZNOVU_AKTIVOVAN` po kódu 4 → právě jeden pokus (další kód 4 blokaci obnoví). */
+    /**
+     * (d) + `NOVY`: `NOVY` → `CERTIFIKAT` hned a ignoruje globální backoff; `BEZ_ZMENY` → `PLAN` globální backoff
+     * respektuje (opakovaný import téhož `.p12` ho neobchází).
+     */
     @Test
-    fun aZnovuAktivovanPoKodu4JedenPokus() = sCore { a ->
+    fun dNovyIgnorujeBackoffBezZmenyPlan() = sCore { a ->
         val f = FrontaTest(a)
-        val c = f.otevri(trzeb = 3)
-        f.odesilac.skript(odmitnuto(4))
-        assertEquals(VysledekDavky.Blokovano(Blokace.CERTIFIKAT_ODMITNUT), realne { c.fronta.zpracuj(Spoustec.RUCNE) })
+        val c = f.otevri(trzeb = 1, cert = false)
+        val k = FakeSpravaKlicu()
+        f.odesilac.skript(nedoruceno)
+        assertEquals(ZmenaCertifikatu.NOVY, c.importuj(k, PG_A).zmena)
+        cekejNa { f.odesilac.pocet == 1 }
+        c.klid()
+        assertTrue(c.frontaImpl.backoff.aktivni())
+        f.odesilac.skript(prijatoPg())
+        assertEquals(ZmenaCertifikatu.BEZ_ZMENY, c.importuj(k, PG_A).zmena)
+        realne { delay(500) }
         assertEquals(1, f.odesilac.pocet)
-        c.aktivuj(1, "ZNOVU") // A → (neaktivní) → A: znovu aktivovaný týž certifikát
-        assertEquals(emptySet(), realne { c.frontaImpl.blokace() }.blokace)
-        c.frontaImpl.poAktivaciCertifikatu(zmena = true)
-        cekejNa { f.odesilac.pocet == 2 }
-        cekejNa { !c.frontaImpl.pruchodBezi && realne { c.frontaImpl.blokace() }.blokace.isNotEmpty() }
-        realne { delay(300) }
-        assertEquals(2, f.odesilac.pocet) // právě jeden pokus, nový kód 4 blokaci obnovil
-        assertEquals(setOf(Blokace.CERTIFIKAT_ODMITNUT), realne { c.frontaImpl.blokace() }.blokace)
-    }
-
-    /** (a) totéž s restartem mezi commitem aktivace a háčkem: řez je v DB, dávka `START` pošle jeden pokus. */
-    @Test
-    fun aRestartMeziAktivaciAHackem() = sCore { a ->
-        val f = FrontaTest(a)
-        val c = f.otevri(trzeb = 2)
-        f.odesilac.skript(odmitnuto(4), prijatoPg())
-        realne { c.fronta.zpracuj(Spoustec.RUCNE) }
-        c.aktivuj(1, "ZNOVU")
-        c.zavri() // „pád“ před háčkem
-        val c2 = f.o.ok()
-        assertEquals(VysledekDavky.Hotovo, realne { c2.fronta.zpracuj(Spoustec.START) })
-        assertEquals(listOf("POTVRZENA", "POTVRZENA"), c2.stavyTrzeb())
-        assertEquals(3, f.odesilac.pocet)
-    }
-
-    /** (b) `KLIC_OBNOVEN` po `PODPIS` → pokus. */
-    @Test
-    fun bKlicObnovenPoPodpisu() = sCore { a ->
-        val f = FrontaTest(a)
-        val c = f.otevri(trzeb = 1)
-        f.eet.klice.priPodpisu = { throw EetPodpisException(DruhChybyPodpisu.KLIC_CHYBI, null, "X") }
-        assertEquals(VysledekDavky.Blokovano(Blokace.PODPIS), realne { c.fronta.zpracuj(Spoustec.RUCNE) })
-        f.eet.klice.priPodpisu = {}
-        c.auditObnovyKlice()
-        assertEquals(emptySet(), realne { c.frontaImpl.blokace() }.blokace)
-        c.frontaImpl.poAktivaciCertifikatu(zmena = true)
+        assertTrue(c.frontaImpl.backoff.aktivni())
+        // nový certifikát: CERTIFIKAT globální backoff ignoruje
+        assertEquals(ZmenaCertifikatu.NOVY, c.importuj(k, PG_B).zmena)
         cekejNa { c.stavyTrzeb() == listOf("POTVRZENA") }
-        // řez klíče kód 4 neuvolní (jen řez aktivace) – ověřuje čistý test VyhodnoceniBlokaciTest.rezCertifikatu
+        assertEquals(2, f.odesilac.pocet)
+        assertEquals(emptyList(), c.udalostiTypu("ZASAH_BLOKACE")) // (e)
     }
 
-    /** (c) blokace `EIC` nebo `SYSTEMOVA` se aktivací neuvolní → žádný pokus. */
+    /**
+     * (a) A → B → A se starou blokací `CERTIFIKAT_ODMITNUT` (kód 4) od A: `ZNOVU_AKTIVOVAN` = změna certifikátu,
+     * kód 4 od A neplatí → právě jeden pokus; nový kód 4 blokaci obnoví.
+     */
+    @Test
+    fun aAbaKod4JedenPokus() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 3, cert = false)
+        val k = FakeSpravaKlicu()
+        f.odesilac.skript(odmitnuto(4))
+        val certA = c.importuj(k, PG_A)
+        assertEquals(ZmenaCertifikatu.NOVY, certA.zmena)
+        cekejNa { f.odesilac.pocet == 1 }
+        c.klid()
+        assertEquals(setOf(Blokace.CERTIFIKAT_ODMITNUT), c.blokace())
+        assertEquals(ZmenaCertifikatu.NOVY, c.importuj(k, PG_B).zmena)
+        cekejNa { f.odesilac.pocet == 2 }
+        c.klid()
+        assertEquals(setOf(Blokace.CERTIFIKAT_ODMITNUT), c.blokace())
+        val znovu = c.importuj(k, PG_A)
+        assertEquals(ZmenaCertifikatu.ZNOVU_AKTIVOVAN, znovu.zmena)
+        assertEquals(certA.id, znovu.id)
+        cekejNa { f.odesilac.pocet == 3 }
+        c.klid()
+        assertEquals(3, f.odesilac.pocet) // právě jeden pokus po každé aktivaci
+        assertEquals(setOf(Blokace.CERTIFIKAT_ODMITNUT), c.blokace())
+        assertEquals(emptyList(), c.udalostiTypu("ZASAH_BLOKACE")) // (e)
+    }
+
+    /**
+     * (a) totéž s „pádem“ mezi commitem aktivace a háčkem (háček se neprovede) a restartem: řez je v DB, dávka
+     * `START` pošle právě jeden pokus.
+     */
+    @Test
+    fun aRestartMeziCommitemAHackem() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 2, cert = false)
+        val k = FakeSpravaKlicu()
+        f.odesilac.skript(odmitnuto(4))
+        c.importuj(k, PG_A)
+        cekejNa { f.odesilac.pocet == 1 }
+        c.klid()
+        c.importuj(k, PG_B)
+        cekejNa { f.odesilac.pocet == 2 }
+        c.klid()
+        c.poAktivaciCertifikatu = PoAktivaciCertifikatu { } // proces skončí po commitu, před háčkem
+        assertEquals(ZmenaCertifikatu.ZNOVU_AKTIVOVAN, c.importuj(k, PG_A).zmena)
+        realne { delay(300) }
+        assertEquals(2, f.odesilac.pocet)
+        c.zavri()
+        val c2 = f.o.ok()
+        assertEquals(
+            VysledekDavky.Blokovano(Blokace.CERTIFIKAT_ODMITNUT),
+            realne { c2.fronta.zpracuj(Spoustec.START) },
+        )
+        c2.klid()
+        assertEquals(3, f.odesilac.pocet)
+        assertEquals(setOf(Blokace.CERTIFIKAT_ODMITNUT), c2.blokace())
+    }
+
+    /** (b) `KLIC_OBNOVEN` při blokaci `PODPIS` → právě jeden pokus; s funkčním klíčem tržba projde. */
+    @Test
+    fun bKlicObnovenPriPodpisu() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 1, cert = false)
+        val k = FakeSpravaKlicu()
+        f.eet.klice.priPodpisu = { throw EetPodpisException(DruhChybyPodpisu.KLIC_CHYBI, null, "X") }
+        assertEquals(ZmenaCertifikatu.NOVY, c.importuj(k, PG_A).zmena)
+        cekejNa { c.pocetPokusu() == 1L }
+        c.klid()
+        assertEquals(setOf(Blokace.PODPIS), c.blokace())
+        k.klice.remove(aliasA)
+        assertEquals(ZmenaCertifikatu.KLIC_OBNOVEN, c.importuj(k, PG_A).zmena)
+        cekejNa { c.pocetPokusu() == 2L }
+        c.klid()
+        assertEquals(2L, c.pocetPokusu()) // právě jeden pokus; nová chyba podpisu blokaci obnovila
+        assertEquals(setOf(Blokace.PODPIS), c.blokace())
+        f.eet.klice.priPodpisu = {}
+        k.klice.remove(aliasA)
+        assertEquals(ZmenaCertifikatu.KLIC_OBNOVEN, c.importuj(k, PG_A).zmena)
+        cekejNa { c.stavyTrzeb() == listOf("POTVRZENA") }
+        assertEquals(emptyList(), c.udalostiTypu("ZASAH_BLOKACE")) // (e)
+    }
+
+    /** (c) blokace `EIC` nebo `SYSTEMOVA` se aktivací (`NOVY`, `ZNOVU_AKTIVOVAN`) neuvolní → žádný pokus. */
     @Test
     fun cEicASystemovaBezPokusu() = sCore { a ->
         val f = FrontaTest(a)
-        // certifikáty 2 a 3 neaktivní (nové certifikáty pro aktivaci NOVY)
-        val c = f.otevri(trzeb = 3) { t ->
-            t.certifikat(aktivni = false)
-            t.certifikat(aktivni = false)
-        }
+        val c = f.otevri(trzeb = 3, cert = false)
+        val k = FakeSpravaKlicu()
         f.odesilac.skript(odmitnuto(6))
-        assertEquals(VysledekDavky.Blokovano(Blokace.EIC), realne { c.fronta.zpracuj(Spoustec.RUCNE) })
-        c.aktivuj(2, "NOVY")
-        c.frontaImpl.poAktivaciCertifikatu(zmena = true)
+        c.importuj(k, PG_A)
+        cekejNa { f.odesilac.pocet == 1 }
+        c.klid()
+        assertEquals(setOf(Blokace.EIC), c.blokace())
+        assertEquals(ZmenaCertifikatu.NOVY, c.importuj(k, PG_B).zmena)
         realne { delay(500) }
         assertEquals(1, f.odesilac.pocet)
-        assertEquals(setOf(Blokace.EIC), realne { c.frontaImpl.blokace() }.blokace)
+        assertEquals(setOf(Blokace.EIC), c.blokace())
         // SYSTEMOVA (2× stejný kód) – totéž
         f.odesilac.skript(odmitnuto(3))
         realne { c.fronta.uvolnitBlokaci(Blokace.EIC) }
         cekejNa { f.odesilac.pocet == 2 && !c.frontaImpl.pruchodBezi } // kód 3 → ODMITNUTA, konec
         assertEquals(VysledekDavky.Blokovano(Blokace.SYSTEMOVA), realne { c.fronta.zpracuj(Spoustec.RUCNE) })
         val pred = f.odesilac.pocet
-        c.aktivuj(3, "NOVY")
-        c.frontaImpl.poAktivaciCertifikatu(zmena = true)
+        assertEquals(ZmenaCertifikatu.ZNOVU_AKTIVOVAN, c.importuj(k, PG_A).zmena)
         realne { delay(500) }
         assertEquals(pred, f.odesilac.pocet)
+        assertEquals(setOf(Blokace.SYSTEMOVA), c.blokace())
     }
 
-    /** (d) `BEZ_ZMENY` bez blokace → `PLAN` respektuje globální backoff (opakovaný import ho neobchází). */
+    /**
+     * [C11 A] × Q-4b-2 A: import přijme certifikát s `platny_od` do `tedRef + 600 s`; háček (`CERTIFIKAT`) pak
+     * skončí blokací `CERT_NEPOUZITELNY` bez pokusu a fronta naplánuje pokus na `platny_od + 60 s`.
+     */
     @Test
-    fun dBezZmenyPlanRespektujeBackoff() = sCore { a ->
+    fun platnyOdVRezerveImportuPlanujeFronta() = sCore { a ->
         val f = FrontaTest(a)
-        val c = f.otevri(trzeb = 1)
-        f.odesilac.skript({ EetResult.Nedoruceno(DuvodNedoruceni.SIT, "x", null, null) })
-        assertIs<VysledekDavky.Backoff>(realne { c.fronta.zpracuj(Spoustec.RUCNE) })
-        assertTrue(c.frontaImpl.backoff.aktivni())
-        c.frontaImpl.poAktivaciCertifikatu(zmena = false)
-        realne { delay(500) }
-        assertEquals(1, f.odesilac.pocet)
-        // změna certifikátu (CERTIFIKAT) globální backoff ignoruje
-        f.odesilac.skript(prijatoPg())
-        c.frontaImpl.poAktivaciCertifikatu(zmena = true)
+        val od = udaje(SyntetickeCertifikaty.LEAF_PG_BEZ_OID).platnyOd
+        f.hodiny.cas = od - 300
+        val c = f.otevri(trzeb = 1, cert = false, nastaveni = NastaveniFronty(realnyCas = { f.hodiny.cas }))
+        assertEquals(ZmenaCertifikatu.NOVY, c.importuj(FakeSpravaKlicu(), PG_A).zmena)
+        cekejNa { (od + FrontaEet.REZERVA_PLATNOSTI_OD_S - f.hodiny.cas).seconds in f.eet.planovac.plany.load() }
+        c.klid()
+        assertEquals(setOf(Blokace.CERT_NEPOUZITELNY), c.blokace())
+        assertEquals(0L, c.pocetPokusu())
+        assertEquals(0, f.eet.klice.podepisovacu.load())
+    }
+
+    /**
+     * Háček jen zařadí dávku (`scope.launch`): import se vrátí, i když dávka visí v odeslání, a další import během
+     * běžící dávky neuvázne na `zamekCertifikatu`.
+     */
+    @Test
+    fun hacekNeblokujeImport() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 1, cert = false)
+        val k = FakeSpravaKlicu()
+        val uvolni = CompletableDeferred<Unit>()
+        f.odesilac.odpoved = { z, _ ->
+            uvolni.await()
+            f.odesilac.prijato(z)
+        }
+        assertEquals(ZmenaCertifikatu.NOVY, realne(5.seconds) { c.importuj(k, PG_A) }.zmena)
+        cekejNa { f.odesilac.pocet == 1 }
+        assertEquals(ZmenaCertifikatu.BEZ_ZMENY, realne(5.seconds) { c.importuj(k, PG_A) }.zmena)
+        uvolni.complete(Unit)
         cekejNa { c.stavyTrzeb() == listOf("POTVRZENA") }
-    }
-
-    /** (e) háček nikdy nezapíše `ZASAH_BLOKACE` (ani pro žádný případ výše). */
-    @Test
-    fun eBezZasahu() = sCore { a ->
-        val f = FrontaTest(a)
-        val c = f.otevri(trzeb = 2)
-        f.odesilac.skript(odmitnuto(4), prijatoPg())
-        realne { c.fronta.zpracuj(Spoustec.RUCNE) }
-        c.aktivuj(1, "ZNOVU")
-        c.frontaImpl.poAktivaciCertifikatu(zmena = true)
-        c.frontaImpl.poAktivaciCertifikatu(zmena = false)
-        cekejNa { c.stavyTrzeb() == listOf("POTVRZENA", "POTVRZENA") }
-        assertEquals(emptyList(), c.udalostiTypu("ZASAH_BLOKACE"))
-    }
-
-    /** Skutečné A → B → A: kód 4 od A, aktivace B, znovu A → kód 4 od A už neplatí, právě jeden pokus. */
-    @Test
-    fun aBaKod4OdANeplati() = sCore { a ->
-        val f = FrontaTest(a)
-        val c = f.otevri(trzeb = 2) { t -> t.certifikat(aktivni = false) } // A = 1 aktivní, B = 2
-        f.odesilac.skript(odmitnuto(4))
-        assertEquals(VysledekDavky.Blokovano(Blokace.CERTIFIKAT_ODMITNUT), realne { c.fronta.zpracuj(Spoustec.RUCNE) })
-        c.aktivuj(2, "NOVY")
-        assertEquals(emptySet(), realne { c.frontaImpl.blokace() }.blokace)
-        c.aktivuj(1, "ZNOVU")
-        assertEquals(1L, c.driver.dotazLong("SELECT id FROM certifikat WHERE aktivni = 1"))
-        assertEquals(emptySet(), realne { c.frontaImpl.blokace() }.blokace) // řez aktivace A
-        c.frontaImpl.poAktivaciCertifikatu(zmena = true)
-        cekejNa { f.odesilac.pocet == 2 }
-        cekejNa { !c.frontaImpl.pruchodBezi && realne { c.frontaImpl.blokace() }.blokace.isNotEmpty() }
-        realne { delay(300) }
-        assertEquals(2, f.odesilac.pocet) // právě jeden pokus; nový kód 4 blokaci obnovil
-        assertEquals(setOf(Blokace.CERTIFIKAT_ODMITNUT), realne { c.frontaImpl.blokace() }.blokace)
+        assertEquals(1, f.odesilac.pocet)
     }
 }
