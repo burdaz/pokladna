@@ -253,7 +253,7 @@ sealed interface ZasahVysledek { data object Ok; data object NeniCo; data object
 
 ```kotlin
 /** [F7] Jen klíč; certifikát (id, alias, DER, platny_do) čte core z DB. Bez I/O při vytvoření; chyby klíče
- *  se projeví v sign() a klasifikuje je eet. Core před voláním ověří prefix aliasu podle prostředí DB
+ *  se projeví v sign() a klasifikuje je eet. Core před voláním ověří přesný tvar aliasu (AliasKlice: prefix + otisk16) podle prostředí DB
  *  (eet-prod-/eet-pg-, D12) a podepisovač vytvoří pro každý pokus znovu (bz 6). */
 fun interface UlozisteKlicu { fun podepisovac(prostredi: EetEnvironment, alias: String, certifikatDer: ByteArray): EetSigner }
 
@@ -1005,7 +1005,7 @@ private suspend fun prvni(id: TrzbaId) {
 - **Certifikát** z DB (`Certifikat.aktivni`).
 - **Kontroly před T4:**
   - `platny_do > tedRef + 600` (N15, ke 8); stráž v `pokus_vznik`;
-  - prefix aliasu podle prostředí DB (bz 6).
+  - přesný tvar aliasu `AliasKlice` (prefix + otisk16) podle prostředí DB (bz 6, `31` O-51).
 - **Podepisovač** vznikne pro každý pokus. Výjimka z `podepisovac` → `PODPIS`.
 - **`PodpisProcesu` (op 2, ke 1, bz 4, op 15)** – jedna instance na proces (`VYCHOZI`). Testy si vytvoří vlastní s `StandardTestDispatcher` a virtuálním zdrojem času.
 
@@ -1078,7 +1078,7 @@ internal object PolitikaProstredi {
   - IAE → `PROSTREDI_NEPOVOLENO` (paměť, log E);
   - jiná výjimka → log W, plán 15 min;
   - `odesilac.prostredi ≠ prostrediDb` → trvale `PROSTREDI_NEPOVOLENO` v paměti.
-- **Tržba nikdy do jiného prostředí (R1):** `t.prostredi`, odesílač, `PovolenaDb`, prefix aliasu a `PripravenaZprava.prostredi`.
+- **Tržba nikdy do jiného prostředí (R1):** `t.prostredi`, odesílač, `PovolenaDb`, přesný tvar aliasu (`AliasKlice`) a `PripravenaZprava.prostredi`.
 
 ### 10.3 Vazba brány na ověření podpisu (bz 1)
 

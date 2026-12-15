@@ -294,7 +294,7 @@ interface Hodiny { fun ted(): Long; fun monotonicMs(): Long }
  * v3.10 [F7, ODCHYLKA `16` v3.9, `28` kap. 18]: `CertifikatProvider.aktivni()` a `StavKlice` jsou nahrazeny.
  * Certifikát (id, platnost, otisk, alias) je jen z DB; z platformy jen podepisovač. Typy výsledku (klíč dočasně
  * nedostupný – iOS −25308, Android isTransientFailure API 33+ (D-f); klíč chybí) se hlásí výjimkou z `podepisovac`
- * a core ji mapuje na `LOKALNI_CHYBA` (`28` kap. 4.2); podepisovač vzniká pro každý pokus znovu, prefix aliasu podle prostředí DB.
+ * a core ji mapuje na `LOKALNI_CHYBA` (`28` kap. 4.2); podepisovač vzniká pro každý pokus znovu, přesný tvar aliasu (`AliasKlice`: prefix + otisk16) podle prostředí DB.
  */
 fun interface UlozisteKlicu { fun podepisovac(prostredi: EetEnvironment, alias: String, certifikatDer: ByteArray): EetSigner }
 
