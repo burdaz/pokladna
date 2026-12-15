@@ -103,3 +103,7 @@ SELECT last_insert_rowid();
 -- Řez certifikátu (docs/31 kap. 5.5, 5.7): max id pokusu v okamžiku aktivace; po merge s PR 6 sjednotit s Pokus.maxId
 maxIdPokusu:
 SELECT coalesce(max(id), 0) FROM pokus_odeslani;
+
+-- Fronta (docs/28 kap. 3.4, 9): certifikát pro pokus z DB [F7]; T4 kontroluje platnost a prefix aliasu
+aktivni:
+SELECT id, alias, der, platny_od, platny_do FROM certifikat WHERE aktivni = 1;

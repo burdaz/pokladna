@@ -181,9 +181,23 @@ internal class ZapisDb(
     @Volatile
     private var obnoveno = false
 
-    /** Zápis na [dispatcher], započítaný do operací brány (docs/25 kap. 10). */
+    /**
+     * Zápis na [dispatcher], započítaný do operací brány (docs/25 kap. 10). **Závazné (docs/28 kap. 11.2):** [dispatcher]
+     * je `limitedParallelism(1)`, transakce jsou tedy serializované; invarianty fronty EET (T4 × úklid osiřelých
+     * pokusů,
+     * registr běžících pokusů) na tom stojí.
+     */
     suspend fun <T> zapis(blok: PokladnaDb.() -> T): T =
         withContext(dispatcher) { brana.operace { zapisovaTransakce(blok) } }
+
+    /**
+     * Jako [zapis], navíc [poCommitu] **bez suspenze hned po commitu, na [dispatcher] a před jeho uvolněním**
+     * (docs/28 kap. 4.1, 11.2): registr běžících pokusů fronty se tak změní v témže úseku jako commit T4 a úklid
+     * osiřelých pokusů (jiná transakce na témže dispečeru) ho nikdy nevidí v mezistavu. Suspendující [poCommitu]
+     * by tuto vlastnost porušil – proto je to obyčejná funkce. Výjimka z [poCommitu] se propaguje.
+     */
+    suspend fun <T> zapis(blok: PokladnaDb.() -> T, poCommitu: (T) -> Unit): T =
+        withContext(dispatcher) { brana.operace { zapisovaTransakce(blok).also(poCommitu) } }
 
     fun <T> zapisovaTransakce(blok: PokladnaDb.() -> T): T {
         brana.overOk()
@@ -230,7 +244,9 @@ internal class ZaviracDriveru(private val d: SqlDriver, private val log: Logger?
 
     fun zavri() {
         if (!zavreno.compareAndSet(expectedValue = false, newValue = true)) return
-        runCatching { d.close() }.onFailure { log?.w { "Zavření driveru selhalo: ${it::class.simpleName}" } }
+        runCatching { d.close() }.onFailure {
+            log?.w { "Zavření driveru selhalo: ${it::class.simpleName} kód=${sqliteKod(it)}" }
+        }
     }
 }
 

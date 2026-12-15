@@ -21,6 +21,10 @@
 #      s DML nad evidencí, řízení transakce, driver.execute/executeQuery) jen v db/; transakce jen v ZapisDb
 #      a migracích. Z17: zápis udalost jen na určených místech, prefix „potvrzeno;“ a „;restart=1“ jen
 #      AuditProdeje.kt, cisloPropadloPoRestartu jen rada/VolbaZ.kt. Z15b i zalozitPokladnu/upravitPokladnu.
+# Z18 (docs/28 kap. 14.3, PR 6): fronta EET – zápisové labely jen RepozitarFronty.kt, konstanty B-2 a vyhodnotPro
+#      jen PolitikaProstredi.kt, vytvor jen FrontaEet.kt, podpisOveren jen ze ZdrojOvereniPodpisu, vlastní
+#      PodpisProcesu jen VYCHOZI, ve fronta/ a cas/ žádné .message ani throwable =. Z17 + AuditFronty.kt,
+#      zdroj=POTVRZENI jen cas/HlidaniCasuZaklad.kt; Z14c + ZapisCasuFs/poPrijeti jen cas/, StavRadyTrezor, PokladnaCore.
 # Použití: perl tools/ci/kontrola-sql.pl <soubory…>
 #          perl tools/ci/kontrola-sql.pl --stdin0 < seznam   (názvy oddělené NUL, volá kontrola-sql.sh)
 # Exit: 0 = v pořádku, 1 = porušení, 2 = chyba (nečitelný soubor, prázdný seznam, chybný seznam výjimek).
@@ -209,7 +213,10 @@ my @ZAKAZY = (
     # Z17 (bezpecak 2): audit funguje jako oprávnění (potvrzení času, audit změny Z) → zápis udalost jen
     #      na určených místech; prefix „potvrzeno;“ jen v AuditProdeje.kt
     { id => 'Z17', jen_kt => 1, re => qr/\budalostQueries\s*\.\s*zapsat\b|::\s*zapsat\b/,
-      povoleno => sub { relativni($_[0]) =~ m{^(?:$DB_KT|$CORE/(?:prodej/AuditProdeje|rada/StavRadyTrezor|rada/VolbaZ|zarizeni/KrokZarizeni|PokladnaCore)\.kt)$} } },
+      povoleno => sub { relativni($_[0]) =~ m{^(?:$DB_KT|$CORE/(?:prodej/AuditProdeje|rada/StavRadyTrezor|rada/VolbaZ|zarizeni/KrokZarizeni|fronta/AuditFronty|PokladnaCore)\.kt)$} } },
+    #      docs/28 kap. 14.3: značka potvrzení času z FS jen hlídání času (core.cas)
+    { id => 'Z17', jen_kt => 1, re => qr/zdroj=POTVRZENI/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/cas/HlidaniCasuZaklad\.kt$} } },
     { id => 'Z17', jen_kt => 1, re => qr/"potvrzeno;/,
       povoleno => sub { relativni($_[0]) =~ m{^$CORE/prodej/AuditProdeje\.kt$} } },
     #      review 5b (bezpecak 1): propadnutí po restartu řady (oprávnění k zaevidování zaplacené QR) zapisuje jen
@@ -237,6 +244,60 @@ my @ZAKAZY = (
     #      a zápis certifikátu (vložení, aktivace, deaktivace) taky jen tam
     { id => 'Z17', jen_kt => 1, re => qr/\bcertifikatQueries\s*\.\s*(?:vlozit|aktivovat|deaktivovat)\b|::\s*(?:aktivovat|deaktivovat)\b/,
       povoleno => sub { relativni($_[0]) =~ m{^$CORE/konfigurace/SpravaCertifikatuImpl\.kt$} } },
+    # Z14c (docs/28 kap. 14.3): zápis času FS po přijetí jen přes ZapisCasuFs – deklarace a použití v cas/,
+    #       implementace rada/StavRadyTrezor.kt, předání v PokladnaCore.kt
+    { id => 'Z14c', jen_kt => 1, re => qr/\b(?:ZapisCasuFs|poPrijeti)\b/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/(?:cas/[^/]+|rada/StavRadyTrezor|PokladnaCore)\.kt$} } },
+    # Z18 (docs/28 kap. 14.3): fronta EET
+    #      zápisové labely fronty jen fronta/RepozitarFronty.kt (i reference ::)
+    { id => 'Z18', jen_kt => 1, re => qr/\bpokusQueries\s*(?:\.|::)\s*(?:zahajit|ukoncit|naLokalniChybu|prerusit)\b|\btrzbaQueries\s*(?:\.|::)\s*(?:potvrdit|odmitnout|neuspech|znovuZaradit|zrusitBackoffKodu8)\b/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/fronta/RepozitarFronty\.kt$} } },
+    #      konstanty brány B-2 v core jen fronta/PolitikaProstredi.kt; vyhodnotPro (parametry brány) jen tamtéž a testy
+    { id => 'Z18', jen_kt => 1, re => qr/\b(?:OVERENI_PODPISU_ODPOVEDI|OSTRY_PROVOZ_CORE|vyhodnotPro)\b/,
+      povoleno => sub { my $r = relativni($_[0]); $r !~ m{^core/src/} || $r =~ m{^$CORE/fronta/PolitikaProstredi\.kt$} } },
+    #      továrna odesílačů jen fronta/FrontaEet.kt
+    { id => 'Z18', jen_kt => 1, re => qr/\bodesilace\s*(?:\.|::)\s*vytvor\b/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/fronta/FrontaEet\.kt$} } },
+    #      podpisOveren (bz 1): klasifikace jen ve FrontaEet.kt s posledním argumentem proměnnou podpisOveren
+    { id => 'Z18', jen_kt => 1, re => qr/\bKlasifikace\s*(?:\.\s*vyhodnot\s*\((?:[^()]|\([^()]*\))*\)|::\s*vyhodnot\b)/,
+      povoleno => sub { my ($f, $m) = @_; relativni($f) =~ m{^$CORE/fronta/FrontaEet\.kt$} && $m =~ /,\s*podpisOveren\s*,?\s*\)\z/ } },
+    #      … proměnná podpisOveren vzniká jen ze zdroje; pojmenovaný argument jen z ní (FrontaEet) nebo do sloupce
+    #      pokusu z parametru (RepozitarFronty)
+    { id => 'Z18', jen_kt => 1, re => qr/\bva[lr]\s+podpisOveren\b[^=\n]*=(?!=)[^\n]*/,
+      povoleno => sub { my ($f, $m) = @_; relativni($f) =~ m{^$CORE/fronta/FrontaEet\.kt$} && $m =~ /=\s*zdrojOvereni\s*\.\s*overeno\s*\(\s*\w+\s*\)\s*$/ } },
+    { id => 'Z18', jen_kt => 1, re => qr/(?<![\w.])podpisOveren\s*=(?!=)\s*[^,)\n]*/,
+      povoleno => sub {
+          my ($f, $m) = @_; my $r = relativni($f);
+          ($r =~ m{^$CORE/fronta/FrontaEet\.kt$} && $m =~ /=\s*podpisOveren\s*$/)
+              || ($r =~ m{^$CORE/fronta/RepozitarFronty\.kt$} && $m =~ /=\s*overeno\s*\?\.\s*cislo\(\)?\s*$/);
+      } },
+    #      nová implementace zdroje (lambda, object :, třída, konstruktor fun interface) jen fronta/ZdrojOvereniPodpisu.kt
+    { id => 'Z18', jen_kt => 1, re => qr/\bZdrojOvereniPodpisu\s*[{(]|\b(?:object|class\s+\w+(?:\s*\([^()]*\))?)\s*:\s*ZdrojOvereniPodpisu\b|,\s*ZdrojOvereniPodpisu\s*(?:[{,]|$)/m,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/fronta/ZdrojOvereniPodpisu\.kt$} } },
+    #      review PR 6 (bz 1): zdroj ověření podpisu se frontě předává jen na jediném místě – PokladnaCore.kt
+    #      se zdrojOvereniPro(prostredi); NastaveniFronty s argumenty, pasivni a testovací háčky jen v testech
+    { id => 'Z18', jen_kt => 1, re => qr/\bzdrojOvereni\s*=(?!=)[^\n]*/,
+      povoleno => sub { my ($f, $m) = @_; relativni($f) =~ m{^$CORE/PokladnaCore\.kt$} && $m =~ /\bZdrojOvereniPodpisu\s*\.\s*zdrojOvereniPro\s*\(\s*prostredi\s*\)/ } },
+    { id => 'Z18', jen_kt => 1, re => qr/(?<!class )\bNastaveniFronty\s*\((?!\s*\))|(?<![\w.])pasivni\s*=(?!=)|\bhakPoZabrani\s*=(?!=)|\.\s*hak\s*=(?!=)/,
+      povoleno => sub { 0 } },
+    #      cílené ověření bz 1: frontu (a tím zdroj ověření) sestavuje jen PokladnaCore.kt – volání FrontaEet( tam musí
+    #      předat zdroj pojmenovaným argumentem ze zdrojOvereniPro (poziční lambda ani reference neprojde);
+    #      ::FrontaEet nikde; deklarace jen FrontaEet.kt
+    { id => 'Z18', jen_kt => 1, re => qr/(?<!class )\bFrontaEet\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|::\s*FrontaEet\b/,
+      povoleno => sub {
+          my ($f, $m) = @_;
+          relativni($f) =~ m{^$CORE/PokladnaCore\.kt$} && $m =~ /^FrontaEet\s*\(/
+              && $m =~ /\bzdrojOvereni\s*=\s*nastaveniFronty\s*\.\s*zdrojOvereni\s*\?:\s*ZdrojOvereniPodpisu\s*\.\s*zdrojOvereniPro\s*\(\s*prostredi\s*\)/;
+      } },
+    #      alias importu by obešel vzory podle jména
+    { id => 'Z18', jen_kt => 1, re => qr/\bimport\s+[\w.]*\b(?:FrontaEet|NastaveniFronty|ZdrojOvereniPodpisu|PodpisProcesu|PolitikaProstredi|Klasifikace)\s+as\b/,
+      povoleno => sub { 0 } },
+    #      procesní podpis: vlastní instance jen fronta/PodpisProcesu.kt (VYCHOZI) a testy
+    { id => 'Z18', jen_kt => 1, re => qr/\bPodpisProcesu\s*\(|::\s*PodpisProcesu\b/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/fronta/PodpisProcesu\.kt$} } },
+    #      bz 11: ve fronta/ a cas/ žádné zprávy výjimek ani throwable do logu
+    { id => 'Z18', jen_kt => 1, re => qr/\.\s*message\b|\bthrowable\s*=/,
+      povoleno => sub { relativni($_[0]) !~ m{^$CORE/(?:fronta|cas)/} } },
     # Z14d: zpevněné spojení otevírá jen CteniZarizeni (deklarace a implementace v UlozisteDb.kt)
     { id => 'Z14d', re => qr/\botevriNeduveryhodnou\b/,
       povoleno => sub { relativni($_[0]) =~ m{^(?:$CTENI_ZARIZENI|core/src/commonMain/\Q$BALICEK\E/UlozisteDb\.kt)$} } },

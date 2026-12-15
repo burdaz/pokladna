@@ -6,6 +6,7 @@ import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import co.touchlab.kermit.Logger
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.pokladna.core.cas.HlidaniCasuZaklad
 import cz.ok3nko.pokladna.core.db.BranaDb
 import cz.ok3nko.pokladna.core.db.DbZavrenaException
 import cz.ok3nko.pokladna.core.db.DuvodPoskozeni
@@ -19,10 +20,16 @@ import cz.ok3nko.pokladna.core.db.PokladnaDb
 import cz.ok3nko.pokladna.core.db.RegistrDb
 import cz.ok3nko.pokladna.core.db.RezimDb
 import cz.ok3nko.pokladna.core.db.SouborDb
+import cz.ok3nko.pokladna.core.db.TABULKY_FRONTY
 import cz.ok3nko.pokladna.core.db.ZapisDb
 import cz.ok3nko.pokladna.core.db.ZaviracDriveru
 import cz.ok3nko.pokladna.core.db.Zaznam
 import cz.ok3nko.pokladna.core.db.obsluhaVyjimek
+import cz.ok3nko.pokladna.core.db.zmenyTabulek
+import cz.ok3nko.pokladna.core.fronta.EetFronta
+import cz.ok3nko.pokladna.core.fronta.FrontaEet
+import cz.ok3nko.pokladna.core.fronta.NastaveniFronty
+import cz.ok3nko.pokladna.core.fronta.ZdrojOvereniPodpisu
 import cz.ok3nko.pokladna.core.konfigurace.PoAktivaciCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatuImpl
@@ -32,6 +39,7 @@ import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.platform.BezpecnyTrezor
 import cz.ok3nko.pokladna.core.platform.ERR_SEC_INTERACTION_NOT_ALLOWED
 import cz.ok3nko.pokladna.core.platform.Hodiny
+import cz.ok3nko.pokladna.core.platform.ParametryEet
 import cz.ok3nko.pokladna.core.platform.SpravaKlicu
 import cz.ok3nko.pokladna.core.platform.Trezor
 import cz.ok3nko.pokladna.core.platform.ZarizeniTrezor
@@ -93,6 +101,8 @@ class OtevreniParametry(
     val trezor: ZarizeniTrezor,
     val hodiny: Hodiny,
     val zalozeni: Zalozeni,
+    /** Fronta EET (docs/28 kap. 2.2) – povinné: zapomenutá fronta = tichý release bez odesílání. */
+    val eet: ParametryEet,
     val kontrola: KontrolaDb = KontrolaDb.PODLE_PRAVIDEL,
     val chranenaDataDostupna: () -> Boolean? = { null },
     val logger: Logger? = null,
@@ -130,6 +140,11 @@ class PokladnaCore internal constructor(
     internal val uloziste: UlozisteDb,
     /** Výsledek kroku 7 při otevření (docs/24 kap. 3). */
     krok7: VysledekKroku7,
+    /** Fronta EET (docs/28 kap. 2.2). */
+    private val eet: ParametryEet,
+    private val hodiny: Hodiny,
+    /** Testy (`HakyOtevreni.fronta`); produkce výchozí. */
+    private val nastaveniFronty: NastaveniFronty = NastaveniFronty(),
 ) {
     /** Poslední výsledek kroku 7 (otevření, registr); mění se jen na `zapis.dispatcher` (docs/24 kap. 8). */
     @Volatile
@@ -577,6 +592,58 @@ class PokladnaCore internal constructor(
         true
     }
 
+    /** Hlídání času po přijetí (docs/28 kap. 13); `ZapisCasuFs` implementuje stav řady (Z14c). */
+    private val hlidaniCasu = HlidaniCasuZaklad(stavRady, log) { prepocitejUpozorneniCasu() }
+
+    /**
+     * Fronta EET (docs/28): zdroj ověření podpisu odpovědi povinně z [ZdrojOvereniPodpisu.zdrojOvereniPro] (v3.1, bz;
+     * tripwire `BranaB2VazbaTest`); jinak jen testy přes `HakyOtevreni.fronta`.
+     */
+    internal val frontaImpl = FrontaEet(
+        prostredi = prostredi,
+        rezim = rezim,
+        zapis = zapis,
+        brana = brana,
+        db = db,
+        zdravi = brana.zdravi,
+        p = eet,
+        hodiny = hodiny,
+        hlidani = hlidaniCasu,
+        casFs = { stavRady.casFs },
+        zmeny = driver.zmenyTabulek(*TABULKY_FRONTY),
+        existujiOdlozene = { runCatching { odkladani.odlozene().isNotEmpty() }.getOrDefault(true) },
+        scope = scope,
+        logger = logger,
+        zdrojOvereni = nastaveniFronty.zdrojOvereni ?: ZdrojOvereniPodpisu.zdrojOvereniPro(prostredi),
+        n = nastaveniFronty,
+    )
+
+    /** Fronta EET: stav, `zpracuj` (spouštěče PR 7), zásahy. */
+    val fronta: EetFronta get() = frontaImpl
+
+    init {
+        // docs/25 kap. 0.4: první pokus po commitu prodeje (jen scope.launch, nikdy neblokuje)
+        poVznikuTrzby = PoVznikuTrzby { id -> frontaImpl.odesliPrvni(id) }
+    }
+
+    /** Přepočet `OdchylkaPoPotvrzeniCasu` po zápisu události času (docs/28 kap. 13.4). */
+    private suspend fun prepocitejUpozorneniCasu() {
+        try {
+            val ano = withContext(zapis.dispatcher) {
+                brana.operace { brana.hlidej { HlidaniCasuZaklad.odchylkaPoPotvrzeni(db) } }
+            }
+            _upozorneni.update { l ->
+                l.filterNot { it is UpozorneniPriOtevreni.OdchylkaPoPotvrzeniCasu } +
+                    listOfNotNull(UpozorneniPriOtevreni.OdchylkaPoPotvrzeniCasu.takeIf { ano })
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // jen upozornění; zavřená DB nebo I/O nevadí
+            log?.w { "Přepočet upozornění času: ${e::class.simpleName}" }
+        }
+    }
+
     private var kontrola: Job? = null
     private var zavreno = false
 
@@ -664,6 +731,8 @@ class PokladnaCore internal constructor(
     internal suspend fun zavriPodZamkem() = withContext(NonCancellable) {
         if (zavreno) return@withContext
         zavreno = true
+        // krok 0 (docs/28 kap. 11.3) [ODCHYLKA docs/22 5.3]: fronta před bránou, aby se výsledek HTTP ještě zapsal
+        frontaImpl.zastavAPockej()
         brana.zavri()
         if (!brana.pockejNaOperace()) log?.w { "Zavření: operace DB nedoběhly v limitu" }
         kontrola?.cancelAndJoin()

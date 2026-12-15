@@ -146,6 +146,7 @@ class VypisyDoplnekTest {
                     zlyTrezor,
                     FakeHodiny(),
                     Zalozeni.ZALOZIT,
+                    cz.ok3nko.pokladna.core.fronta.FakeEet().parametry,
                     logger = logger,
                 ),
             )
