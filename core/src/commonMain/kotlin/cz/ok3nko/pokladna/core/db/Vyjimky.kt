@@ -52,6 +52,12 @@ internal enum class DuvodPoskozeni {
 
     /** Neplatný příznak poškození (docs/22 kap. 6.3). */
     PRIZNAK,
+
+    /**
+     * Objekty `sqlite_master` neodpovídají otisku (docs/32 kap. 5.3) a `quick_check` prošel; jen PLAYGROUND
+     * (vývoj v1 před zmrazením). V PRODUKCI nikdy – tam `SchemaNeodpovida` bez odložení.
+     */
+    SCHEMA,
 }
 
 /** Soubor DB je poškozený nebo cizí; nic se nemaže ani nepřepisuje (D5); mapuje se na odložení (docs/22 kap. 4). */
@@ -97,6 +103,13 @@ internal class NesouladProstrediException(val vDb: EetEnvironment) :
 
 /** `db_info.rezim` ≠ očekávaný ([Q2 A], plná shoda); ověřuje se před migrací. */
 internal class NesouladRezimuException(val vDb: RezimDb) : IllegalStateException("Režim DB neodpovídá: ${vDb.kod}")
+
+/**
+ * Objekty schématu neodpovídají otisku (docs/32 kap. 5). [integritaOk] = výsledek `quick_check` zjištěný
+ * se **stále otevřeným** driverem. Zpráva bez SQL a bez názvů objektů.
+ */
+internal class SchemaNeodpovidaException(val neshoda: Neshoda, val verze: Long, val integritaOk: Boolean) :
+    IllegalStateException("Schéma DB verze $verze neodpovídá otisku (rozdílů ${neshoda.pocet})")
 
 /** Pragmy zapisujícího spojení se nepodařilo obnovit (D2 = B1, docs/22 kap. 10). */
 internal class NeshodaPragmatZapisException(val neshody: List<NeshodaPragmy>) :

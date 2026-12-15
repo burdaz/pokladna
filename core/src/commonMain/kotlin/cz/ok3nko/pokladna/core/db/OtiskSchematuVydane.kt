@@ -1,0 +1,9 @@
+package cz.ok3nko.pokladna.core.db
+
+/**
+ * Otisky schématu **vydaných** verzí (docs/32 kap. 5.4): verze → objekt (`typ:název:tabulka`) → povolené otisky.
+ * Generátor (`OtiskSchematuGenerator`) k nim jen doplňuje varianty, nikdy neodebírá. Mění se **jen při vydání**
+ * (checklist `docs/21`); CI (`tools/ci/kontrola-otisku.sh`) ověří, že verze schématu každého tagu `v*` je tady klíčem.
+ * Dnes nic nevydáno.
+ */
+internal val OTISKY_VYDANE: Map<Long, Map<String, Set<String>>> = emptyMap()

@@ -90,4 +90,62 @@ tasks.named<Test>("jvmTest") {
     val databases = layout.projectDirectory.dir("src/commonMain/sqldelight/databases")
     inputs.files(databases).withPropertyName("schemaDatabases").withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("pokladna.schema1db", databases.file("1.db").asFile.absolutePath)
+    // OtiskSchematuGenerator (docs/32 kap. 5.4): adresář `N.db`/`N.sql` a cíl generovaného `OtiskSchematuData.kt`
+    systemProperty("pokladna.schemaDatabases", databases.asFile.absolutePath)
+    systemProperty(
+        "pokladna.otiskData",
+        layout.projectDirectory
+            .file("src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/OtiskSchematuData.kt").asFile.absolutePath,
+    )
+    inputs.property("otiskZapis", providers.environmentVariable("POKLADNA_OTISK_ZAPIS").orElse(""))
+}
+
+// Dumpy `databases/N.sql` jako zdroj Kotlinu pro commonTest (OtiskMigraceTest na JVM, iOS i Androidu; docs/32 kap. 5.4)
+abstract class GenerujDumpySchematu : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val dumpy: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val vystup: DirectoryProperty
+
+    @TaskAction
+    fun generuj() {
+        val soubory = dumpy.files.filter { Regex("""\d+\.sql""").matches(it.name) }
+            .sortedBy { it.name.removeSuffix(".sql").toLong() }
+        val adresar = vystup.get().asFile.resolve("cz/ok3nko/pokladna/core/db")
+        adresar.deleteRecursively()
+        adresar.mkdirs()
+        val zdroj = buildString {
+            appendLine("// Generováno úlohou generujDumpySchematu z databases/N.sql; neupravovat.")
+            appendLine("package cz.ok3nko.pokladna.core.db")
+            appendLine()
+            appendLine("internal val DUMPY_SCHEMATU: Map<Long, String> = mapOf(")
+            for (f in soubory) {
+                appendLine("    ${f.name.removeSuffix(".sql")}L to listOf(")
+                // kousky kvůli limitu konstanty 64 KiB
+                for (kus in f.readText().chunked(KUS)) {
+                    val e = kus.replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$")
+                        .replace("\r", "\\r").replace("\n", "\\n").replace("\t", "\\t")
+                    appendLine("        \"$e\",")
+                }
+                appendLine("    ).joinToString(\"\"),")
+            }
+            appendLine(")")
+        }
+        adresar.resolve("DumpySchematu.kt").writeText(zdroj)
+    }
+
+    private companion object {
+        const val KUS = 8000
+    }
+}
+
+val generujDumpySchematu = tasks.register<GenerujDumpySchematu>("generujDumpySchematu") {
+    dumpy.from(fileTree(layout.projectDirectory.dir("src/commonMain/sqldelight/databases")) { include("*.sql") })
+    vystup.set(layout.buildDirectory.dir("generated/dumpySchematu/kotlin"))
+}
+
+kotlin.sourceSets.named("commonTest") {
+    kotlin.srcDir(generujDumpySchematu.flatMap { it.vystup })
 }
