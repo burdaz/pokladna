@@ -1,8 +1,8 @@
 # 31 – Návrh: certifikát a klíč (PR 4 `feat/eet-certifikat`)
 
-**Stav: v3 – SCHVÁLENO autorem 15. 12. 2026.** Implementace: PR 4a `feat/eet-certifikat-4a`, pak PR 4b (kap. 10.3, 11).
+**Stav: v3.1 – schváleno 15. 12. 2026; PR 4a implementováno (doplněny odchylky implementace, kap. 13.1 O-10 až O-22, rozhodnuté Q-4a-1/2 v kap. 12a).** Implementace: PR 4a `feat/eet-certifikat-4a`, pak PR 4b (kap. 10.3, 11).
 
-- **Historie:** v1 = architekt; v2 = review kola 1 (`oponent`, `bezpecak`, `kontrolor-eet`); v2.1 = review kola 2 (poslední, bez [BLOKUJE]/[KRITICKÉ]); v3 = rozhodnutí autora.
+- **Historie:** v1 = architekt; v2 = review kola 1 (`oponent`, `bezpecak`, `kontrolor-eet`); v2.1 = review kola 2 (poslední, bez [BLOKUJE]/[KRITICKÉ]); v3 = rozhodnutí autora; v3.1 = skutečná implementace PR 4a a nálezy review kódu.
 - **Rozhodnutí autora (15. 12. 2026):** C1–C12 všechny variantou **A** (kap. 12). Potvrzena i noční rozhodnutí: řez certifikátu odvozený z DB (kap. 5.7, požadavek na `28` v4 přijat) a vypuštění záložního zápisu klíče přes identitu na iOS (kap. 4.3).
 - Značka **[C n]** v textu odkazuje na rozhodnutí v kap. 12; text odpovídá variantě A.
 
@@ -255,7 +255,7 @@ object CasDer { fun utc(rok: Int, mesic: Int, den: Int, h: Int, m: Int, s: Int):
   - neznámé rozšíření (i kritické) jen do `kritickaNeznama`;
   - **známé rozšíření musí přečíst celý `extnValue`, jinak `NADBYTECNA_DATA`** (bz d9).
 - **Hloubka:** ≤ 10. Obsah `extnValue` se čte jako nový DER s hloubkou od 0. `policyQualifiers` se přeskočí jako neprůhledný TLV.
-- **Řetězce:** CN `UTF8String`/`PrintableString`; ostatní `UTF8String`/`PrintableString`/`IA5String`, jinak `#hex`; UTF-8 striktně → `RETEZEC`.
+- **Řetězce:** CN `UTF8String`/`PrintableString`; ostatní `UTF8String`/`PrintableString`/`IA5String`, jinak `#hex`; UTF-8 striktně → `RETEZEC` **jen u CN** (z CN se bere EIČ); vadný řetězec v jiném atributu se přijme a v `zobrazeni()` je `#hex`; strukturální chyby DER dál odmítají [Q-4a-2 A, O-22].
 - **Limity:** rozšíření ≤ 32, politik ≤ 16, RDN ≤ 32, ATV v RDN ≤ 4, ATV celkem ≤ 32, hodnota ≤ 256 B → `LIMIT_POCTU`.
 - **Mimo parser:** RSA a velikost, KU, BC, neznámá kritická rozšíření leaf (`KontrolaLeaf`); podpisy řetězce; čas vůči hodinám.
 - 4 CA a 3 PG leaf (≈ 1 036 B) strukturou projdou (ověřil oponent).
@@ -266,7 +266,7 @@ object CasDer { fun utc(rok: Int, mesic: Int, den: Int, h: Int, m: Int, s: Int):
 |---|---|---|
 | `MAX_P12_B` | 65 536 | vstup `.p12` [D] |
 | `MAX_DER_CA_B` | 8 192 | certifikáty v `.p12` (= CHECK `certifikat.der`) |
-| `MAX_DER_CERTIFIKATU_B` | **6 000** | leaf; strop ≈ 6 120 B (režie ≈ 3 154 B, ke 4) |
+| `MAX_DER_CERTIFIKATU_B` | **6 000** | leaf; strop ≈ 6 120 B (režie ≈ 3 154 B, ke 4); `KontrolaLeaf` leaf přes limit odmítne i sama (O-20) |
 
 **`LimitDerObalkyTest`:**
 
@@ -276,6 +276,7 @@ object CasDer { fun utc(rok: Int, mesic: Int, den: Int, h: Int, m: Int, s: Int):
   - `velikostB − len(Data) + 512 ≤ 12 000`;
   - s DER 6 200 B přepočtená velikost (≈ 12 106 B) 12 000 B přesáhne.
 - Skutečná délka nejdelších Dat se zapíše. `EetPriprava` se nemění.
+- **Naměřeno (PR 4a):** nejdelší platná Data 316 B; DER 6 000 B → obálka 11 643 B, po přepočtu na Data 512 B 11 839 B; kontrolní DER 6 200 B → 12 107 B (> 12 000 B); strop ≈ 6 120 B.
 
 ### 2.4 Výpis a soukromí
 
@@ -308,6 +309,7 @@ class ZnameCa internal constructor(val ca: List<ZnamaCa>) { companion object { v
 
 ```kotlin
 object KontrolaLeaf { fun over(leaf: X509Udaje): DuvodOdmitnuti? }   // JE_CA, KEY_USAGE, KLIC_NENI_RSA, KLIC_VELIKOST (2048–4096), KRITICKE_NEZNAME
+//   LEAF_PRILIS_VELKY (DER > MAX_DER_CERTIFIKATU_B) se kontroluje jako první [O-20]
 object KontrolaProstrediCertifikatu {
     fun vyhodnot(leaf: X509Udaje, ostatni: List<X509Udaje>, cil: EetEnvironment): VerdiktProstredi        // vždy ZnameCa.VYCHOZI
     internal fun vyhodnot(leaf: X509Udaje, ostatni: List<X509Udaje>, cil: EetEnvironment, zname: ZnameCa): VerdiktProstredi   // testy eet
@@ -318,7 +320,7 @@ sealed interface VerdiktProstredi {
     data class Odmitnuto(val duvod: DuvodOdmitnuti) : VerdiktProstredi
 }
 class OverenyCertifikat internal constructor(val prostredi: EetEnvironment, val leaf: X509Udaje, val alias: String)
-enum class DuvodOdmitnuti { JE_CA, KEY_USAGE, KLIC_NENI_RSA, KLIC_VELIKOST, KRITICKE_NEZNAME,
+enum class DuvodOdmitnuti { LEAF_PRILIS_VELKY, JE_CA, KEY_USAGE, KLIC_NENI_RSA, KLIC_VELIKOST, KRITICKE_NEZNAME,
                             JINE_PROSTREDI, ZNAK_TESTU, NEZNAMY_VYDAVATEL, ROZPOR_RETEZCE }
 ```
 
@@ -331,7 +333,9 @@ enum class DuvodOdmitnuti { JE_CA, KEY_USAGE, KLIC_NENI_RSA, KLIC_VELIKOST, KRIT
 3  znaky: root známý (otisk) → +prostředí, ROOT;  sub známý → +prostředí, ?= SUBCA
           fallback [ODCHYLKA 16 5.10 bod 1]: žádné c ∈ ostatni se c.subjekt.der ≡ leaf.vydavatel.der
              ∧ leaf.aki ≡ zname.SUB.ski ∧ sha256(leaf.vydavatel.der) == zname.SUB.subjektSha256 → +prostředí, AKI
-   sub ≠ null ∧ sub neznámý ∧ leaf.aki ∈ zname.ski → ROZPOR;  sub známý ∧ root ≠ null ∧ root neznámý → ROZPOR;  |znaky| > 1 → ROZPOR
+   [Q-4a-1 A, O-21] obnovená SubCA: sub se známým SKI a cizím otiskem = obnovenaSub, pokud sha256(sub.subjekt.der) == zname.SUB.subjektSha256
+             ∧ je provázaná se známým rootem téhož prostředí → znak +prostředí, ROOT (Shoda); jinak (jiný subjekt, jiné prostředí, bez známého rootu) → ROZPOR
+   sub ≠ null ∧ sub neznámý ∧ ¬obnovenaSub ∧ leaf.aki ∈ zname.ski → ROZPOR;  sub známý ∧ root ≠ null ∧ root neznámý → ROZPOR;  |znaky| > 1 → ROZPOR
 4  OID jen leaf, prefix s tečkou: OID_PROD = "1.2.203.19122063.10.1.102."; OID_PG = {"…10.2.102.", "…10.4.102."}
    test  = PLAYGROUND ∈ znaky ∨ „playground“ v CN vydavatele (ignoreCase) ∨ OID_PG
    ostrá = PRODUKCE ∈ znaky ∨ OID_PROD
@@ -355,14 +359,15 @@ enum class DuvodOdmitnuti { JE_CA, KEY_USAGE, KLIC_NENI_RSA, KLIC_VELIKOST, KRIT
 | nic; AKI + vydavatel = PG SubCA | – | Shoda (AKI) | ZNAK_TESTU |
 | jen PG root (neprovázaný s leaf); AKI + vydavatel = PG SubCA | – | Shoda (AKI) | ZNAK_TESTU |
 | PG root + SubCA | 10.1.102.x.y | ROZPOR_RETEZCE | ZNAK_TESTU |
-| nová PG CA (neznámá), CN „playground“ nebo OID 10.2 | * | Shoda (ZNAK_TESTU) + info [C10] | ZNAK_TESTU |
+| nová PG CA (neznámá), CN „playground“ nebo OID 10.2 | * kromě 10.1.102.* (pak `ROZPOR_RETEZCE`) | Shoda (ZNAK_TESTU) + info [C10] | ZNAK_TESTU |
 | PROD root + SubCA | 10.1.102.x.y | JINE_PROSTREDI | **Shoda (ROOT)** |
 | PROD root + SubCA | chybí / jiné | JINE_PROSTREDI | Shoda + `OID_NEZNAME` |
 | PROD root + SubCA | `…10.1.1020.x` (prefix bez tečky) | JINE_PROSTREDI | Shoda + `OID_NEZNAME` |
 | PROD root + SubCA | 10.2.102.* | **JINE_PROSTREDI** | ZNAK_TESTU |
 | PROD root + nová SubCA (provázaná) | 10.1.102.* | JINE_PROSTREDI | Shoda (ROOT) |
 | nic; AKI + vydavatel = PROD SubCA | 10.1.102.* | JINE_PROSTREDI | Shoda (AKI) |
-| SubCA se známým SKI, cizí otisk | * | ROZPOR_RETEZCE | ROZPOR_RETEZCE |
+| obnovená SubCA: známé SKI, cizí otisk, stejný subjekt, provázaná se známým rootem téhož prostředí [Q-4a-1] | * | Shoda (ROOT) (PG) | Shoda (ROOT) (PROD); v cizí DB JINE_PROSTREDI / ZNAK_TESTU |
+| SubCA se známým SKI, cizí otisk, jiný subjekt, jiné prostředí nebo bez známého rootu | * | ROZPOR_RETEZCE | ROZPOR_RETEZCE |
 | PG SubCA pod PROD rootem | * | ROZPOR_RETEZCE | ROZPOR_RETEZCE |
 | neznámý vydavatel bez znaku testu | – / `…10.1.1020.x` / 10.1.102.* | NEZNAMY_VYDAVATEL (u 10.1.102.* ROZPOR_RETEZCE) | NEZNAMY_VYDAVATEL [C3] |
 
@@ -373,7 +378,7 @@ enum class DuvodOdmitnuti { JE_CA, KEY_USAGE, KLIC_NENI_RSA, KLIC_VELIKOST, KRIT
 ### 4.1 API
 
 ```kotlin
-// cz.ok3nko.eet.crypto
+// cz.ok3nko.eet.crypto (AliasKlice: cz.ok3nko.eet.certifikat, O-11)
 expect object P12Import { fun nacti(p12: ByteArray, heslo: CharArray): VysledekNacteni }   // mimo hlavní vlákno; heslo nulováno
 sealed interface VysledekNacteni {
     class Ok(val p12: NactenyP12) : VysledekNacteni
@@ -535,6 +540,7 @@ interface SpravaCertifikatu {
     suspend fun importuj(p12: NactenyP12, potvrzena: Set<VarovaniCertifikatu> = emptySet()): ImportVysledek
     suspend fun aktivni(): ProdejVysledek<InfoCertifikatu?>
 }
+// cz.ok3nko.eet.certifikat (v `eet`, odkazuje na něj Shoda.varovani; core ho jen používá, O-10)
 enum class VarovaniCertifikatu(val vyzadujePotvrzeni: Boolean) {
     OID_NEZNAME(true), EIC_JINY_NEZ_POKLADNA(true),
     EIC_FRONTA_JINY(true),        // [C12 A]
@@ -741,6 +747,7 @@ Nic jiného: žádné `uvolnitBlokaci`, `ZASAH_BLOKACE` ani `RUCNE` (op K1).
 | `P12Import` | `PRILIS_VELKY`, `HESLO_NEBO_SOUBOR`, `POSKOZENY`, `BEZ_KLICE`, `VICE_KLICU`, `BEZ_CERTIFIKATU`, `PLATFORMA` | před core | soubor nebo heslo |
 | parser | `ChybaDer` | `Odmitnut(Parser)` | jiný soubor; R1 |
 | leaf, N-4 | `KontrolaLeaf`, `JINE_PROSTREDI`, `ZNAK_TESTU`, `NEZNAMY_VYDAVATEL`, `ROZPOR_RETEZCE` | `Odmitnut(Prostredi)` | správný `.p12` |
+| leaf, velikost | `LEAF_PRILIS_VELKY` (DER > 6 000 B) | `Odmitnut(Prostredi)` | „Certifikát je příliš velký pro zprávu EET.“ |
 | platnost | `Prosly` | odmítnuto | nový certifikát |
 | platnost | `JesteNeplati` [C11] | odmítnuto | „Certifikát ještě neplatí. Zkontrolujte datum a čas v telefonu, nebo importujte po <platny_od>.“ |
 | varování | `OID_NEZNAME`, `EIC_JINY_NEZ_POKLADNA`, `EIC_FRONTA_JINY` [C12] | `VyzadujePotvrzeni` | potvrdit; u `EIC_FRONTA_JINY` „N neodeslaných tržeb bude podepsáno certifikátem jiného EIČ; nejdřív je doslat“ |
@@ -766,7 +773,7 @@ Nic jiného: žádné `uvolnitBlokaci`, `ZASAH_BLOKACE` ani `RUCNE` (op K1).
   - známé rozšíření s daty navíc v `extnValue` → `NADBYTECNA_DATA`;
   - neznámé kritické → `Ok` s `kritickaNeznama`;
   - hluboké kvalifikátory politik.
-- **`DerFuzzTest`** (pevný seed; JVM 20 000, iOS a Android 2 000): nehází, **nikdy `INTERNI`**, `Ok` konzistentní.
+- **`DerFuzzTest`** (pevný seed; JVM 20 000 iterací, iOS 2 000): nehází, **nikdy `INTERNI`**, `Ok` konzistentní. Android: `eet` nemá Android host testy, fuzz na Androidu neběží (bytecode shodný s JVM); `actual` se doplní, až host testy vzniknou.
 - **`CasDerTest`, `KontrolaLeafTest`.**
 - **`KontrolaProstrediTest`** (přes `internal` přetížení se syntetickou `ZnameCa` + veřejné s `VYCHOZI`):
   - **všechny řádky kap. 3.3**;
@@ -788,7 +795,7 @@ Nic jiného: žádné `uvolnitBlokaci`, `ZASAH_BLOKACE` ani `RUCNE` (op K1).
 ### 8.2 Platformní
 
 - **`jvmTest`:**
-  - `DerDiferencialniJvmTest` (my přijmeme a JDK odmítne = selhání; `INTERNI` = selhání);
+  - `DerDiferencialniJvmTest` (my přijmeme a JDK odmítne = selhání; `INTERNI` = selhání; jen JVM, výsledek závisí na verzi JDK);
   - `P12ImportJvmTest`, `UlozisteKlicuJvmTest`;
   - `ProdukcniCertifikatIT` (kap. 6.2).
 - **`iosSimulatorArm64Test`:**
@@ -828,7 +835,7 @@ Nic jiného: žádné `uvolnitBlokaci`, `ZASAH_BLOKACE` ani `RUCNE` (op K1).
 | Android moto g06, emulátor API 31 | diagnostika 1–5, restart, zamčená obrazovka, `securityLevel` | [MERGE] |
 | iOS simulátor | diagnostika 1–4, restart, reinstalace | [MERGE] |
 | **fyzický iPhone** | S2, S3, Keychain po restartu aplikace i telefonu, před 1. odemčením `KLIC_DOCASNE…`, zamčený → podpis, **export privátního klíče z Keychainu (fakt pro C7)**, použitá varianta zápisu | **podmínka releasu** (`09` S8) |
-| JVM + produkční `.p12` | S6 `ProdukcniCertifikatIT` | až bude certifikát |
+| JVM + produkční `.p12` | S6 `ProdukcniCertifikatIT`; **první produkční certifikát ověřit i na neznámá kritická rozšíření** (např. EKU → `KRITICKE_NEZNAME`) spolu s O8 (OID) | až bude certifikát |
 
 ### 8.5 `gen_test_certs.py` [C6]
 
@@ -878,11 +885,11 @@ Nic jiného: žádné `uvolnitBlokaci`, `ZASAH_BLOKACE` ani `RUCNE` (op K1).
 
 | # | Riziko | Opatření |
 |---|---|---|
-| R1 | parser odmítne produkční certifikát | pravidla leaf mimo parser, S6 před releasem |
+| R1 | parser odmítne produkční certifikát | pravidla leaf mimo parser, S6 před releasem; zmírněno: vadný řetězec mimo CN se nepřijímá jako chyba [Q-4a-2] |
 | R2 | Keychain v `.kexe` (−34018) | fake `KeychainApi` + ruční test |
 | R3 | `kSecValueRef` nefunguje | varianta `CFData` |
 | R4 | `kSecImportItemCertChain` bez SubCA | fallback AKI + vydavatel, zapsat do `09` |
-| R5 | rotace CA | nová SubCA pod známým rootem projde; PG podle znaku testu [C10] |
+| R5 | rotace CA | nová i obnovená SubCA (stejné SKI a subjekt, nový otisk) pod známým rootem projde [Q-4a-1]; PG podle znaku testu [C10] |
 | R6 | Android 31/32 → `PODPIS` | N14; nový import → řez `PODPIS` |
 | R7 | úklid během podpisu | maže se jen prošlý klíč [C8 A] |
 | R8 | OID produkce (O8) | varování; B-2 |
@@ -961,6 +968,15 @@ Nic jiného: žádné `uvolnitBlokaci`, `ZASAH_BLOKACE` ani `RUCNE` (op K1).
 
 ---
 
+## 12a. Rozhodnuto po implementaci 4a
+
+Rozhodnuto autorem 15. 12. 2026, obě variantou A (změna schváleného návrhu v3):
+
+- **Q-4a-1 A:** SubCA se známým SKI a cizím otiskem → `ROZPOR_RETEZCE` jen když má jiný subjekt (`subjektSha256`) než známá SubCA, je z jiného prostředí, nebo nemá provázaný známý root téhož prostředí; jinak `Shoda(ROOT)`. Obnovená SubCA pod známým rootem projde, napodobenina s cizím nebo žádným rootem ne. Implementace `obnovenaSub` (6af479a), test `KontrolaProstrediTest.obnovenaSubCa` (kap. 3.2, 3.3, R5, O-21).
+- **Q-4a-2 A:** vadný řetězec v atributu jiném než CN → certifikát se přijme, v `zobrazeni()` je `#hex`; `RETEZEC` jen u CN (z CN se bere EIČ); strukturální chyby DER dál odmítají. Implementace b208e37, test `DerPrisnostTest.retezce` (kap. 2.2, R1, O-22).
+
+---
+
 ## 13. Dopady na dokumenty (pro dokumentaristu, po schválení; teď neměnit)
 
 ### 13.1 Odchylky
@@ -976,6 +992,19 @@ Nic jiného: žádné `uvolnitBlokaci`, `ZASAH_BLOKACE` ani `RUCNE` (op K1).
 | O-7 | `13` (texty, MVVM) | `DiagnostikaScreen` texty natvrdo (debug), logika ve ViewModelu | 6.2 |
 | O-8 | `16` 5.10 bod 3 | jen při C10 B | 3.2 |
 | O-9 | `28` 5.1, 7.3 | blokace `CERTIFIKAT_ODMITNUT`/`PODPIS` jen z pokusů za řezem certifikátu; `CERTIFIKAT` bez paměťové větve; `BEZ_ZMENY` → `PLAN` | 5.7 |
+| O-10 | `31` v3 5.1 | `VarovaniCertifikatu` je v `eet` (`cz.ok3nko.eet.certifikat`; 5 hodnot + `vyzadujePotvrzeni`), ne v `core` (odkazuje na něj `Shoda.varovani`); `core` ho jen používá | 5.1 |
+| O-11 | `31` v3 4.1 | `AliasKlice` je v balíčku `certifikat`, ne `crypto` | 4.1 |
+| O-12 | `31` v3 3.1, 4.1 | otisk, SKI a `subjektSha256` = malé hex bez dvojteček; alias = prefix + prvních 16 znaků otisku; `AliasKlice.pro` s neplatným otiskem hází `IllegalArgumentException` (chyba volajícího) | 3.1, 4.1 |
+| O-13 | `31` v3 2.2 | prázdné SKI/AKI keyIdentifier = `null` (ne chyba) | 2.2 |
+| O-14 | `31` v3 3.2 | známá SubCA se hledá podle otisku i role; leaf přímo pod rootem = `ROZPOR_RETEZCE` | 3.2 |
+| O-15 | `31` v3 3.2 | `KontrolaLeaf`: KU musí mít `digitalSignature`, nesmí mít `keyCertSign`/`cRLSign`; `nonRepudiation` se nevyžaduje a kritičnost KU se nekontroluje (R1) | 3.2 |
+| O-16 | `31` v3 2.2 | přísnosti navíc: parametry AlgorithmIdentifier typu OID se kontrolují jako OID a NULL musí být prázdný; RDN nesmí být prázdný; víc CN → `cn = null` a `eic = null` | 2.2 |
+| O-17 | `31` v3 2.4 | `zobrazeni()` escapuje i Zl/Zp, osamocené surogáty a Cf mimo BMP; zkracuje po celých výstupních jednotkách (nerozdělí surogát ani escape) | 2.4 |
+| O-18 | `31` v3 2.1 | kolekce v `X509Udaje`, `ZnameCa.ca`, `OID_PG` a `Shoda.varovani` jsou neměnné (`NemenneKolekce.kt`) | 2.1, 3.1 |
+| O-19 | `31` v3 2.2 | tolerováno (R1): GeneralizedTime před 2050 a záporné sériové číslo (RFC 5280, tolerantní zpracování); všechny CA a PG leaf FS mají UTCTime a kladné sériové číslo | 2.2 |
+| O-20 | `31` v3 2.3 | `KontrolaLeaf.over` jako první odmítne leaf přes limit 6 000 B novým `DuvodOdmitnuti.LEAF_PRILIS_VELKY` (ne `KLIC_VELIKOST`, ten znamená délku modulu); text UI „Certifikát je příliš velký pro zprávu EET.“ | 2.3, 3.2, 7 |
+| O-21 | `31` v3 3.2 (schváleno autorem) **[ODCHYLKA od v3, Q-4a-1 A]** | SubCA se známým SKI a cizím otiskem → `ROZPOR_RETEZCE` jen při jiném subjektu, jiném prostředí nebo bez provázaného známého rootu téhož prostředí; jinak `Shoda(ROOT)` (obnovená SubCA) | 3.2, 3.3 |
+| O-22 | `31` v3 2.2 (schváleno autorem) **[ODCHYLKA od v3, Q-4a-2 A]** | `RETEZEC` jen u CN; vadný řetězec v ostatních atributech subjektu → přijmout, `#hex` v `zobrazeni()`; strukturální chyby DER odmítají | 2.2 |
 
 ### 13.2 Soubory
 
@@ -996,6 +1025,9 @@ Nic jiného: žádné `uvolnitBlokaci`, `ZASAH_BLOKACE` ani `RUCNE` (op K1).
 | `docs/25` kap. 17 | odškrtnout po merge |
 | `docs/20` kap. 3.3 | `KLIC_CHYBI` i při neshodě (n, e) |
 | `docs/13` | O-7 |
+| `docs/11` (PR 4a) | `tools/eet-verify/gen_test_certs.py`: jak přegenerovat `TestovaciCertifikaty.kt` (`.venv`, RSA je nedeterministické, výstup se commituje) |
+| `docs/16` kap. 10 (PR 4a) | E7 → HOTOVO v PR 4a (doplnit datum a commit) |
+| `docs/12` (PR 4a) | odškrtnout parser DER, N-4, `ZnameCa`, limit obálky (datum, commit); odchylky O-10 až O-22 |
 | `PRIVACY.md` | iOS: klíč a metadata přežijí odinstalaci; „Odebrat certifikát“ (fáze 4) |
 
 ---
@@ -1007,5 +1039,6 @@ Nic jiného: žádné `uvolnitBlokaci`, `ZASAH_BLOKACE` ani `RUCNE` (op K1).
 | schémový PR (F8) nebo před zmrazením v1 | trigger `certifikat_aktivace_audit`: `aktivni 0 → 1` jen když posledním záznamem `udalost` je `CERTIFIKAT_AKTIVACE` s `detail` začínajícím `id=<new.id>;` (pořadí `31` 5.2); trigger formátu detailu auditu certifikátu včetně `pokus=<číslo>` |
 | PR 6 / `28` v4 | **řez certifikátu podle `31` 5.7 body 1–6** (O-9); `UlozisteKlicu` = `KlicoveUloziste::podepisovac`. Pokud je PR 4b v `main` dřív, zapojit háček. **`HakAktivaceFrontaTest` se skutečnou frontou [MERGE druhého PR]:** (a) `ZNOVU_AKTIVOVAN` po kódu 4 → právě jeden pokus, **i s restartem mezi commitem a háčkem** (dávka `START`); (b) `KLIC_OBNOVEN` po `PODPIS` → pokus; (c) blokace `EIC` nebo `SYSTEMOVA` → **žádný pokus**; (d) `BEZ_ZMENY` bez blokace → `PLAN` respektuje globální backoff; (e) nevznikne `ZASAH_BLOKACE` |
 | PR 7 | DI: `SpravaKlicuPlatforma(uloziste, SestaveniInfo)`, `spravaCertifikatu`, `UlozisteKlicu`; `existujeAlias` = `KlicoveUloziste.existuje(…)`; po `novaInstalace` `aktualizujInstalaci` (iOS); `ZarizeniTrezorKontrakt` s položkami kap. 4.3 |
+| PR 4b | (kontrolor-eet) `P12ImportJvmTest` nad třemi PG `.p12` přes Gradle ověří `Shoda(PLAYGROUND, ROOT)`, `rootOtisk == 61c1e3c7229e9d3289f56d5293db2d7909b849ffce871b5ea01c690a7c604619`, v produkční DB `ZNAK_TESTU` a bajtovou shodu přibalených CA s `VerejneCa`. (oponent) testovací vektory pro `core`: `gen_test_certs.py` vygeneruje i soubor pro `core/src/commonTest` (tytéž bajty); testovací DER nikdy do `commonMain`. (oponent) hex pro `vydavatel_aki`: veřejné `akiHex`/`skiHex` v `X509Udaje`, nebo převod v `core`. (bezpecak) CI `kontrola-klice.sh` pravidlo 4 zakáže `.cn` a `.eic` v argumentech logovacích volání. (kontrolor-eet) `serioveCislo` je hex obsahu INTEGER (vč. úvodní 00), API CA EET vrací dekadicky: při porovnání s API převést, nebo porovnávat otiskem (fáze 5) |
 | fáze 4 | UI importu (`ImportVysledek`, texty kap. 7, `NactenyP12` jen ve ViewModelu, nikdy `SavedStateHandle`/`rememberSaveable`); FileKit na iOS (`asCopy`) – kopii `.p12` po importu smazat; **úklid osiřelých klíčů pod `ZamekKlicu`, nikdy aliasy ze `zapsaneVTomtoBehu()`, jen se zdravou DB a bez odložených DB**; „Odebrat certifikát“ (klíč + metadata; `PRIVACY.md`); „Vrátit předchozí certifikát“ [C8 A]; obnova zálohy: DER z obnovených řádků znovu parser + N-4 |
 | fáze 5 | obnova přes API CA EET → `importuj`; `OvereniPodpisuRsa` pro odpověď FS; fyzický iPhone (S8, fakt pro C7) |
