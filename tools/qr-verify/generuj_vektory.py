@@ -167,7 +167,7 @@ def main():
         if not CIL.exists() or CIL.read_text(encoding="utf-8") != obsah:
             print("QrZlateVektory.kt se liší od čerstvě vygenerovaného (segno %s)" % segno.__version__)
             sys.exit(1)
-        print("OK: vektory odpovídají segno %s (%d vektorů)" % (segno.__version__, obsah.count("\n    v(")))
+        print("OK: vektory odpovídají segno %s (%d vektorů)" % (segno.__version__, obsah.count("\n    ZlatyVektor(")))
         return
     CIL.parent.mkdir(parents=True, exist_ok=True)
     CIL.write_text(obsah, encoding="utf-8")
