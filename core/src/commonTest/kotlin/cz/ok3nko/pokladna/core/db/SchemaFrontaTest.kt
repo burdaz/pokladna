@@ -39,12 +39,10 @@ class SchemaFrontaTest {
         val neaktivni = t.certifikat(aktivni = false)
         t.odmitneSql(cert, t.insert(pr, radek(neaktivni)), pr)
         // aktivní, ale končí přesně 10 min po dat_odesl (= t.cas)
-        t.vloz("certifikat", t.certifikatRadek(aktivni = true) + ("platny_do" to "${t.cas + 600}"))
-        val konci = t.maxId("certifikat")
+        val konci = t.vlozCertifikat(t.certifikatRadek(aktivni = true) + ("platny_do" to "${t.cas + 600}"))
         t.odmitneSql(cert, t.insert(pr, radek(konci)), pr)
         t.sql("UPDATE certifikat SET aktivni = 0 WHERE id = $konci")
-        t.vloz("certifikat", t.certifikatRadek(aktivni = true) + ("platny_do" to "${t.cas + 601}"))
-        val platny = t.maxId("certifikat")
+        val platny = t.vlozCertifikat(t.certifikatRadek(aktivni = true) + ("platny_do" to "${t.cas + 601}"))
         // dat_odesl o 1 s později: mez už nesplní
         t.odmitneSql(cert, t.insert(pr, radek(platny, t.cas + 1)), pr)
         // aktivní je jiný certifikát, než na který pokus odkazuje
@@ -245,13 +243,12 @@ class SchemaFrontaTest {
     @Test
     fun strazCertifikatuPlatnyOd() = sDb { t ->
         val tr = t.trzba()
-        t.vloz("certifikat", t.certifikatRadek(aktivni = true) + ("platny_od" to "${t.cas + 1}"))
-        val c = t.maxId("certifikat")
+        val c = t.vlozCertifikat(t.certifikatRadek(aktivni = true) + ("platny_od" to "${t.cas + 1}"))
         val radek = t.pokusRadek(tr) + ("certifikat_id" to "$c")
         t.odmitneSql(cert, t.insert(pr, radek), pr)
         t.sql("UPDATE certifikat SET aktivni = 0 WHERE id = $c")
-        t.vloz("certifikat", t.certifikatRadek(aktivni = true) + ("platny_od" to "${t.cas}"))
-        t.vloz(pr, t.pokusRadek(tr) + ("certifikat_id" to "${t.maxId("certifikat")}"))
+        val c2 = t.vlozCertifikat(t.certifikatRadek(aktivni = true) + ("platny_od" to "${t.cas}"))
+        t.vloz(pr, t.pokusRadek(tr) + ("certifikat_id" to "$c2"))
         assertEquals(1L, t.pocet(pr))
     }
 

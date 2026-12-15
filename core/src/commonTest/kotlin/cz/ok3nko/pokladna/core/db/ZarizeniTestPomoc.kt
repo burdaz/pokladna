@@ -47,9 +47,13 @@ internal suspend fun Otevirac.krok7Prod(haky: HakyOtevreni = HakyOtevreni()) = p
     k
 }
 
-/** Události jako `TYP|detail`, bez auditu fixture `TestDb.pokladna` (končí [ZNACKA_FIXTURE]). */
-internal fun SqlDriver.udalosti(): List<String> =
-    radky("SELECT typ, detail FROM udalost ORDER BY id", 2).filterNot { it.endsWith(ZNACKA_FIXTURE) }
+/**
+ * Události jako `TYP|detail`, bez auditu fixture `TestDb.pokladna` (končí [ZNACKA_FIXTURE]) a bez auditu aktivace
+ * certifikátu fixture (`TestDb.aktivujCertifikat`; tvar je pevný, značku nenese – produkční kód ho píše až od PR 4,
+ * pak filtr zúžit).
+ */
+internal fun SqlDriver.udalosti(): List<String> = radky("SELECT typ, detail FROM udalost ORDER BY id", 2)
+    .filterNot { it.endsWith(ZNACKA_FIXTURE) || it.startsWith("CERTIFIKAT_AKTIVACE|") }
 
 internal fun PokladnaCore.udalosti(): List<String> = driver.udalosti()
 

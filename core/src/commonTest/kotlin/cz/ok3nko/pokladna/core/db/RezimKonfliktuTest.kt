@@ -2,6 +2,7 @@ package cz.ok3nko.pokladna.core.db
 
 import cz.ok3nko.pokladna.core.model.StavCisla
 import cz.ok3nko.pokladna.core.model.StavPokusu
+import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.model.UcelCisla
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -112,9 +113,13 @@ class RezimKonfliktuTest {
         val b = t.certifikat(aktivni = false)
         val tr = t.trzba()
         t.pokus(tr)
+        // audit aktivace b (jinak by UPDATE odmítl certifikat_aktivace_audit dřív, než OR IGNORE narazí na index)
+        t.db.udalostQueries.zapsat(t.cas, TypUdalosti.CERTIFIKAT_AKTIVACE, t.auditAktivace(b))
         val pred = listOf(t.tabulka("certifikat"), t.tabulka("trzba"), t.tabulka("pokus_odeslani"))
         t.sql("UPDATE OR IGNORE certifikat SET aktivni = 1 WHERE id = $b")
-        t.sql(t.insert("certifikat", t.certifikatRadek(aktivni = true), "INSERT OR IGNORE"))
+        // vzniká jen neaktivní (certifikat_vznik_neaktivni): kolize na aliasu a
+        val aliasA = t.d.dotazString("SELECT alias FROM certifikat WHERE id = $a")!!
+        t.sql(t.insert("certifikat", t.certifikatRadek(aliasA), "INSERT OR IGNORE"))
         t.sql(t.insert("trzba", mapOf("id" to "$tr") + t.trzbaRadek(), "INSERT OR IGNORE"))
         t.sql(t.insert("pokus_odeslani", t.pokusRadek(tr), "INSERT OR IGNORE")) // pokus_jeden_bezici
         assertEquals(pred, listOf(t.tabulka("certifikat"), t.tabulka("trzba"), t.tabulka("pokus_odeslani")))

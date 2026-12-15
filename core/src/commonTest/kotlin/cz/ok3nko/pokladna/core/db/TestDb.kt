@@ -81,9 +81,16 @@ internal fun SqlDriver.odmitniTrzbu(id: Long) {
         exec(
             "INSERT INTO certifikat (alias, der, otisk_sha256, subjekt, vydavatel, platny_od, platny_do, importovan, " +
                 "aktivni) VALUES ('eet-$p-odmitnuti', zeroblob(400), '${"b".repeat(64)}', 'CN=Test', 'CN=Vydavatel', " +
-                "1700000000, 4000000000, 0, 1)",
+                "1700000000, 4000000000, 0, 0)",
         )
-        dotazLong("SELECT id FROM certifikat WHERE aktivni = 1")!!
+        val c = dotazLong("SELECT id FROM certifikat WHERE alias = 'eet-$p-odmitnuti'")!!
+        // aktivace s auditem (certifikat_aktivace_audit, docs/31 kap. 5.2)
+        exec(
+            "INSERT INTO udalost (cas, typ, detail) VALUES (0, 'CERTIFIKAT_AKTIVACE', " +
+                "'id=$c;predchozi=-;zmena=NOVY;pokus=' || (SELECT coalesce(max(id), 0) FROM pokus_odeslani))",
+        )
+        exec("UPDATE certifikat SET aktivni = 1 WHERE id = $c")
+        c
     }
     val prvni = dotazLong("SELECT count(*) FROM pokus_odeslani WHERE trzba_id = $id AND stav != 'LOKALNI_CHYBA'") == 0L
     val cas = dotazLong("SELECT dat_trzby FROM trzba WHERE id = $id")!!
@@ -245,12 +252,36 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
         "importovan" to "$cas", "aktivni" to if (aktivni) "1" else "0",
     )
 
+    /** Certifikát jako import (docs/31 kap. 5.2): vznikne neaktivní, [aktivni] = aktivace s auditem. */
     fun certifikat(alias: String = aliasProstredi(), aktivni: Boolean = true): Long {
         db.certifikatQueries.vlozit(
             alias, ByteArray(400) { it.toByte() }, alias.takeLast(16).padStart(64, 'a'), "CN=Test", null,
-            "CN=Vydavatel", null, null, null, 1_700_000_000, 1_900_000_000, cas, if (aktivni) 1 else 0,
+            "CN=Vydavatel", null, null, null, 1_700_000_000, 1_900_000_000, cas, 0,
         )
-        return maxId("certifikat")
+        val id = d.dotazLong("SELECT id FROM certifikat WHERE alias = ${lit(alias)}")!!
+        if (aktivni) aktivujCertifikat(id)
+        return id
+    }
+
+    /** Řádek certifikátu přímým SQL; „aktivni“ = 1 znamená vložit neaktivní a pak aktivovat s auditem. */
+    fun vlozCertifikat(radek: Map<String, String>): Long {
+        vloz("certifikat", radek + ("aktivni" to "0"))
+        val id = d.dotazLong("SELECT id FROM certifikat WHERE alias = ${radek.getValue("alias")}")!!
+        if (radek["aktivni"] == "1") aktivujCertifikat(id)
+        return id
+    }
+
+    /** Audit aktivace (docs/31 kap. 5.5): 'id=<id>;predchozi=<aktivní>|-;zmena=NOVY;pokus=<max id pokusu>'. */
+    fun auditAktivace(id: Long): String {
+        val pred = d.dotazLong("SELECT id FROM certifikat WHERE aktivni = 1 AND id != $id")?.toString() ?: "-"
+        val pokus = d.dotazLong("SELECT coalesce(max(id), 0) FROM pokus_odeslani")
+        return "id=$id;predchozi=$pred;zmena=NOVY;pokus=$pokus"
+    }
+
+    /** Aktivace jako import (certifikat_aktivace_audit): audit CERTIFIKAT_AKTIVACE jako poslední záznam, pak UPDATE. */
+    fun aktivujCertifikat(id: Long) {
+        db.udalostQueries.zapsat(cas, TypUdalosti.CERTIFIKAT_AKTIVACE, auditAktivace(id))
+        sql("UPDATE certifikat SET aktivni = 1 WHERE id = $id")
     }
 
     // --- číselná řada ---

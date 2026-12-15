@@ -4,6 +4,7 @@ import cz.ok3nko.pokladna.core.model.DuvodPokusu
 import cz.ok3nko.pokladna.core.model.DuvodPropadnuti
 import cz.ok3nko.pokladna.core.model.StavCisla
 import cz.ok3nko.pokladna.core.model.StavPokusu
+import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.model.UcelCisla
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -241,9 +242,16 @@ class ZadneReplaceTest {
     fun certifikat() = sDb { t ->
         val x = naplnit(t)
         val msg = "certifikat nelze smazat"
-        // částečný index certifikat_jeden_aktivni (V1)
+        // částečný index certifikat_jeden_aktivni (V1); s auditem aktivace B, aby certifikat_aktivace_audit
+        // pustil UPDATE až ke konfliktu na indexu
+        t.db.udalostQueries.zapsat(t.cas, TypUdalosti.CERTIFIKAT_AKTIVACE, t.auditAktivace(x.certB))
         t.odmitnuto("UPDATE OR REPLACE certifikat SET aktivni = 1 WHERE id = ${x.certB}", msg)
-        t.odmitnuto(t.insert("certifikat", t.certifikatRadek(aktivni = true), "INSERT OR REPLACE"), msg)
+        // aktivní nevzniká vůbec (certifikat_vznik_neaktivni), pořadí triggerů není dané
+        t.odmitnuto(
+            t.insert("certifikat", t.certifikatRadek(aktivni = true), "INSERT OR REPLACE"),
+            msg,
+            "certifikat vznika jen neaktivni",
+        )
         val aliasA = t.d.dotazString("SELECT alias FROM certifikat WHERE id = ${x.certA}")!!
         val otiskA = t.d.dotazString("SELECT otisk_sha256 FROM certifikat WHERE id = ${x.certA}")!!
         t.odmitnuto(
@@ -402,7 +410,13 @@ class ZadneReplaceTest {
             "REPLACE INTO varovani (pokus_id, poradi, kod, text) VALUES (${x.pokusTsPrijato}, 1, 2, 'X')",
             "varovani nelze smazat",
         )
-        t.odmitnuto("REPLACE INTO certifikat SELECT * FROM certifikat WHERE id = ${x.certA}", "certifikat nelze smazat")
+        // certA je aktivní: kopie s aktivni = 1 odmítne i certifikat_vznik_neaktivni (pořadí není dané)
+        t.odmitnuto(
+            "REPLACE INTO certifikat SELECT * FROM certifikat WHERE id = ${x.certA}",
+            "certifikat nelze smazat",
+            "certifikat vznika jen neaktivni",
+        )
+        t.odmitnuto("REPLACE INTO certifikat SELECT * FROM certifikat WHERE id = ${x.certB}", "certifikat nelze smazat")
         t.odmitnuto(
             "REPLACE INTO udalost (id, cas, typ) VALUES (${x.udalost}, 1, 'MIGRACE')",
             "udalost je jen pro pripis",

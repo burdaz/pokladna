@@ -20,3 +20,4 @@ vymenitelny	cislo_propadnuti_u	O11: výčet cislo_dokladu.duvod_propadnuti (UPDA
 vymenitelny	trzba_storno	O10: vazba storna, duvod_bez_vazby, puvodni_porad_cis, limit storen
 vymenitelny	trzba_vazba_nemenna	O10/N11: neměnnost vazby storna s výjimkou auditovaného ročního mazání
 vymenitelny	trzba_porad_cis	R17 (a): náprava odmítnuté tržby se stejným porad_cis (docs/16 kap. 4.6)
+vymenitelny	udalost_certifikat_detail	docs/31 kap. 5.5, 14: tvar detailu CERTIFIKAT_IMPORT a CERTIFIKAT_AKTIVACE

@@ -255,9 +255,10 @@ class VycetCheckTest {
     @Test
     fun kodyUdalostiProjdou() = sDb { t ->
         // test výčtu: typy se strážním triggerem detailu by bez platného detailu odmítly qr_po_restartu (Q5 A)
-        // a udalost_overeni_spojeni (O12)
+        // a udalost_overeni_spojeni (O12) a udalost_certifikat_detail (docs/31 kap. 5.5)
         t.sql("DROP TRIGGER qr_po_restartu")
         t.sql("DROP TRIGGER udalost_overeni_spojeni")
+        t.sql("DROP TRIGGER udalost_certifikat_detail")
         for (typ in TypUdalosti.entries) t.udalost(typ)
         assertEquals(26L, t.pocet("udalost"))
         assertEquals(kody(TypUdalosti.entries), t.d.radky("SELECT DISTINCT typ FROM udalost", 1).toSet())
