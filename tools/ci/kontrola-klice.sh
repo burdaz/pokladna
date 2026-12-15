@@ -2,19 +2,23 @@
 # Kontrola práce s klíči certifikátu (docs/31 kap. 8.6, PR 4b). Blokující krok CI. Pojistka proti omylu (i agenta),
 # ne bezpečnostní hranice; přesnost dávají testy úložiště (zpětné čtení atributů Keychainu, kontrakt úložiště).
 #   K1  zakázané volby AndroidKeyStore (setUnlockedDeviceRequired, setUserAuthenticationRequired,
-#       setIsStrongBoxBacked, setUserConfirmationRequired, setUserPresenceRequired) – volání v produkčních .kt
+#       setUserAuthenticationParameters, setIsStrongBoxBacked, setUserConfirmationRequired,
+#       setUserPresenceRequired, setInvalidatedByBiometricEnrollment) a jiné účely klíče než podpis
+#       (`PURPOSE_ENCRYPT|DECRYPT|WRAP_KEY|AGREE_KEY`) v produkčních .kt
 #   K2  iOS (`*/src/iosMain/**`): jediná povolená hodnota `kSecAttrAccessible…` je
 #       `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`; klíč `kSecAttrAccessible` jen spolu s ní na řádku
 #       nebo (čtení) ve funkci `spravneAtributy`; `kSecAttrAccessGroup` nikde; `kSecAttrSynchronizable` jen
 #       s `kCFBooleanFalse` na řádku nebo ve funkci `spravneAtributy`, žádné `kSecAttrSynchronizable…` (Any);
-#       každý soubor se `SecItemAdd`/`SecItemUpdate` volá `zakladniAtributy(` (heuristika)
+#       každý soubor se `SecItemAdd`/`SecItemUpdate` volá `zakladniAtributy(` (heuristika); žádný import
+#       s aliasem (`as`); `kSecReturnData` jen ve funkci `ulozenyCertifikat` (veřejný DER z metadat)
 #   K3  `SecKeyCopyExternalRepresentation` jen ve funkcích `verejnyKlic` a `zapisKlicPresData` (všechny
-#       produkční .kt); v `zapisKlicPresData` žádné `toByteArray`
-#   K4  výpisy chyb (`.message`, `"$e"`, `${e}`, `$it`, `e.toString()`, `localizedDescription`,
-#       `stackTraceToString`, `printStackTrace`) a `.cn`/`.eic`/`$eic` v řádku logovacího volání
-#       v `eet/src/{*Main,jvmCommon}/**/{crypto,certifikat}/**`, `SpravaCertifikatu*.kt`,
-#       `SpravaKlicuPlatforma.kt`, `DiagnostikaScreen.kt`, `DiagnostikaCertifikatuViewModel.kt`
-#   K5  `P12Loader` mimo testy jen v P12Loader.kt, DiagnostikaScreen.kt a DiagnostikaCertifikatuViewModel.kt
+#       produkční .kt), import bez aliasu; v `zapisKlicPresData` žádné `toByteArray`
+#   K4  výpisy chyb (`.message`, `"$e"`, `${e}`, `$it`, `$err`, `$chyba`, `${….cause…}`, `e.toString()`,
+#       `localizedDescription`, `localizedMessage`, `stackTraceToString`, `printStackTrace`) a `.cn`/`.eic`/`$eic`
+#       v řádku logovacího volání v `eet/src/{*Main,jvmCommon}/**/{crypto,certifikat}/**`,
+#       `SpravaCertifikatu*.kt`, `SpravaKlicuPlatforma.kt`, `DiagnostikaScreen.kt`,
+#       `DiagnostikaCertifikatuViewModel.kt`
+#   K5  `P12Loader` mimo testy jen v P12Loader.kt (definice)
 #   K6  literály aliasu `eet-pg-`/`eet-prod-` mimo testy jen v AliasKlice.kt (.sq se nekontroluje)
 #   K7  mimo `src/*Test`: `TestovaciApiEet` (i `@OptIn`, `@file:OptIn`, `optIn`/`-opt-in` v `*.kts`)
 #       a `.testovaci(` jen v NactenyP12.kt (definice); `INVISIBLE_REFERENCE`/`INVISIBLE_MEMBER` nikde
@@ -53,8 +57,8 @@ SWIFT=( ':(glob)iosApp/**/*.swift' )
 
 S='[[:space:]]*'
 N='([^A-Za-z0-9_]|$)'
-K1_VZOR="(setUnlockedDeviceRequired|setUserAuthenticationRequired|setIsStrongBoxBacked|setUserConfirmationRequired|setUserPresenceRequired)$S\\("
-K4_VZOR="\\.message$N|localizedDescription|stackTraceToString|printStackTrace|\\\$e$N|\\\$\\{e\\}|\\\$it([^A-Za-z0-9_.]|\$)|\\\$\\{it\\}|(^|[^A-Za-z0-9_.])(e|t|it|ex)\\.toString$S\\("
+K1_VZOR="(setUnlockedDeviceRequired|setUserAuthenticationRequired|setUserAuthenticationParameters|setIsStrongBoxBacked|setUserConfirmationRequired|setUserPresenceRequired|setInvalidatedByBiometricEnrollment)$S\\(|PURPOSE_(ENCRYPT|DECRYPT|WRAP_KEY|AGREE_KEY)$N"
+K4_VZOR="\\.message$N|localizedDescription|localizedMessage|stackTraceToString|printStackTrace|\\\$e$N|\\\$\\{e\\}|\\\$it([^A-Za-z0-9_.]|\$)|\\\$\\{it\\}|(^|[^A-Za-z0-9_.])(e|t|it|ex)\\.toString$S\\(|\\\$\\{[^}]*\\.cause|\\\$(err|chyba)$N|\\\$\\{(err|chyba)\\}"
 K4_LOG="(log|logger|Logger)[?]?\\.(v|d|i|w|e|a)$S[({].*(\\.(cn|eic)|\\\$\\{?(cn|eic))$N"
 K5_VZOR='P12Loader'
 K6_VZOR='eet-(pg|prod)-'
@@ -85,6 +89,8 @@ FNR == 1 { if (NR > 1) konec(); soubor = FILENAME; ios = (FILENAME ~ /(^|\/)src\
       t = substr(t, RSTART + RLENGTH)
     }
     if (r ~ /kSecAttrSynchronizable[A-Za-z0-9_]/) hlas(FNR, "K2 kSecAttrSynchronizable s příponou")
+    if (imp && r ~ /[[:space:]]as[[:space:]]/) hlas(FNR, "K2 import s aliasem (as) v iosMain")
+    if (!imp && r ~ /kSecReturnData/ && f != "ulozenyCertifikat") hlas(FNR, "K2 kSecReturnData mimo ulozenyCertifikat")
     if (!imp && r ~ /kSecAttrAccessible([^A-Za-z0-9_]|$)/ && r !~ /kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly/ &&
         f != "spravneAtributy") hlas(FNR, "K2 kSecAttrAccessible bez AfterFirstUnlockThisDeviceOnly")
     if (!imp && r ~ /kSecAttrSynchronizable([^A-Za-z0-9_]|$)/ && r !~ /kCFBooleanFalse/ && f != "spravneAtributy")
@@ -92,6 +98,8 @@ FNR == 1 { if (NR > 1) konec(); soubor = FILENAME; ios = (FILENAME ~ /(^|\/)src\
     if (!imp && r ~ /(^|[^A-Za-z0-9_])SecItem(Add|Update)([^A-Za-z0-9_]|$)/) zapis = 1
     if (r ~ /zakladniAtributy[[:space:]]*\(/) zaklad = 1
   }
+  if (imp && r ~ /SecKeyCopyExternalRepresentation/ && r ~ /[[:space:]]as[[:space:]]/)
+    hlas(FNR, "K3 import SecKeyCopyExternalRepresentation s aliasem (as)")
   if (!imp && r ~ /SecKeyCopyExternalRepresentation/ && f != "verejnyKlic" && f != "zapisKlicPresData")
     hlas(FNR, "K3 SecKeyCopyExternalRepresentation mimo verejnyKlic/zapisKlicPresData")
   if (f == "zapisKlicPresData" && r ~ /toByteArray/) hlas(FNR, "K3 toByteArray v zapisKlicPresData")
@@ -155,8 +163,7 @@ if [ "${1:-}" != "--samotest" ]; then
   fi
   hledej K4 "výpis chyby (message, toString, localizedDescription …)" kod "$K4_VZOR" "${K4_ROZSAH[@]}"
   hledej K4 "CN nebo EIČ v logovacím volání" kod "$K4_LOG" "${K4_ROZSAH[@]}"
-  hledej K5 "P12Loader mimo diagnostiku" kod "$K5_VZOR" "${NETEST[@]}" \
-    ":(exclude,literal)$LOADER" ":(exclude,literal)$DIAG" ":(exclude,literal)$DIAG_VM"
+  hledej K5 "P12Loader mimo testy" kod "$K5_VZOR" "${NETEST[@]}" ":(exclude,literal)$LOADER"
   hledej K6 "literál aliasu mimo AliasKlice.kt" kod "$K6_VZOR" "${NETEST[@]}" "${BUILD[@]}" "${SWIFT[@]}" \
     ":(exclude,literal)$ALIAS"
   hledej K7 "testovací API eet mimo testy" vse "$K7_OPTIN" "${NETEST[@]}" "${BUILD[@]}" ":(exclude,literal)$NACTENY"
@@ -248,6 +255,13 @@ internal fun spravneAtributy(a: CFDictionaryRef): Boolean {
     val pristup = CFDictionaryGetValue(a, kSecAttrAccessible)
     val sync = CFDictionaryGetValue(a, kSecAttrSynchronizable)
     return cfRovno(pristup, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly) && sync == null
+}
+class Metadata {
+    override fun ulozenyCertifikat(p: EetEnvironment, alias: String): ByteArray? = CfObor().use { cf ->
+        val q = dotazMetadat(cf, p, alias)
+        q.nastav(kSecReturnData, kCFBooleanTrue)
+        bajty(q)
+    }
 }'
   zapis "$EA/AndroidKlice.kt" '/** Bez `setUserAuthenticationRequired` a `setIsStrongBoxBacked`. */
 val ochrana = KeyProtection.Builder(KeyProperties.PURPOSE_SIGN).setDigests(KeyProperties.DIGEST_SHA256).build()'
@@ -313,6 +327,13 @@ pripad 1 "K1 setUnlockedDeviceRequired v shared" shared/src/androidMain/kotlin/A
 pripad 1 "K1 setUserConfirmationRequired"        "$EA/A.kt" 'b.setUserConfirmationRequired(true)'
 pripad 1 "K1 setUserPresenceRequired"            "$EA/A.kt" 'b.setUserPresenceRequired(true)'
 pripad 0 "K1 v testu povoleno"                   eet/src/androidDeviceTest/kotlin/A.kt 'b.setUserAuthenticationRequired(true)'
+pripad 1 "K1 setUserAuthenticationParameters"    "$EA/A.kt" 'b.setUserAuthenticationParameters(0, KeyProperties.AUTH_DEVICE_CREDENTIAL)'
+pripad 1 "K1 setInvalidatedByBiometricEnrollment" "$EA/A.kt" 'b.setInvalidatedByBiometricEnrollment(false)'
+pripad 1 "K1 PURPOSE_ENCRYPT"                    "$EA/A.kt" 'val u = KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_ENCRYPT'
+pripad 1 "K1 PURPOSE_DECRYPT"                    "$EA/A.kt" 'KeyProtection.Builder(PURPOSE_DECRYPT)'
+pripad 1 "K1 PURPOSE_WRAP_KEY"                   "$EA/A.kt" 'val u = KeyProperties.PURPOSE_WRAP_KEY'
+pripad 1 "K1 PURPOSE_AGREE_KEY"                  "$EA/A.kt" 'val u = KeyProperties.PURPOSE_AGREE_KEY'
+pripad 0 "K1 PURPOSE_SIGN povolen"               "$EA/A.kt" 'val u = KeyProperties.PURPOSE_SIGN'
 # K2
 pripad 1 "K2 kSecAttrAccessibleAlways"           "$NI" 'd.nastav(kSecAttrAccessible, kSecAttrAccessibleAlways)'
 pripad 1 "K2 AfterFirstUnlock bez ThisDeviceOnly" "$NI" 'val a = kSecAttrAccessibleAfterFirstUnlock'
@@ -331,6 +352,13 @@ pripad 0 "K2 SecItemAdd se zakladniAtributy"     "$NI" 'fun f(a: CFMutableDictio
     zakladniAtributy(a)
     SecItemAdd(a, null)
 }'
+pripad 1 "K2 import kSecAttr s aliasem"          "$NI" 'import platform.Security.kSecAttrAccessibleAlways as Pristup'
+pripad 1 "K2 import jiného symbolu s aliasem"    "$NI" 'import platform.Security.kSecAttrAccessible as A'
+pripad 1 "K2 kSecReturnData mimo ulozenyCertifikat" "$NI" 'fun klic(q: CFMutableDictionaryRef) {
+    q.nastav(kSecReturnData, kCFBooleanTrue)
+}'
+pripad 1 "K2 kSecReturnData za koncem ulozenyCertifikat" "$EI/KlicoveUloziste.ios.kt" 'val x = q.nastav(kSecReturnData, kCFBooleanTrue)'
+pripad 0 "K2 import kSecReturnData povolen"      "$NI" 'import platform.Security.kSecReturnData'
 pripad 0 "K2 v iosTest povoleno"                 eet/src/iosTest/kotlin/A.kt 'd.nastav(kSecAttrAccessible, kSecAttrAccessibleAlways)'
 pripad 1 "K2 i v core iosMain"                   core/src/iosMain/kotlin/A.kt 'd.nastav(kSecAttrAccessible, kSecAttrAccessibleAlways)'
 # K3
@@ -341,6 +369,7 @@ pripad 1 "K3 toByteArray v zapisKlicPresData"    "$EI/ZapisKlicePresData.ios.kt"
     val d = SecKeyCopyExternalRepresentation(k, null)
     val b = d.toByteArray()
 }'
+pripad 1 "K3 import exportu s aliasem"           "$EA/A.kt" 'import platform.Security.SecKeyCopyExternalRepresentation as exportuj'
 pripad 0 "K3 zmínka v komentáři"                 "$NI" '// SecKeyCopyExternalRepresentation se tu nevolá'
 # K4
 pripad 1 "K4 e.message v crypto"                 "$EC/crypto/A.kt" 'val t = "chyba: ${e.message}"'
@@ -356,13 +385,23 @@ pripad 1 "K4 message v SpravaKlicuPlatforma"     "$SP" 'fun f(e: Exception) = Ul
 pripad 1 "K4 .eic v logu"                        "$CK/SpravaCertifikatuImpl.kt" 'core.log?.i { "aktivován ${leaf.eic}" }'
 pripad 1 "K4 .cn v logu"                         "$EC/certifikat/A.kt" 'log.w("vydavatel ${v.cn}")'
 pripad 1 "K4 \$eic v logu"                       "$DIAG_VM" 'logger.i { "EIČ $eic" }'
+pripad 1 "K4 localizedMessage"                   "$EC/crypto/A.kt" 'val t = e.localizedMessage'
+pripad 1 "K4 cause v šabloně"                    "$DIAG_VM" 'zprava("✖ ${e.cause}")'
+pripad 1 "K4 cause hlouběji v šabloně"           "$CK/SpravaCertifikatuImpl.kt" 'val t = "x ${e.cause?.toString()}"'
+pripad 1 "K4 \$err"                              "$SP" 'val t = "chyba $err"'
+pripad 1 "K4 \$chyba"                            "$EC/certifikat/A.kt" 'val t = "x: $chyba."'
+pripad 1 "K4 \${chyba}"                          "$DIAG" 'say("✖ ${chyba}")'
+pripad 0 "K4 cause mimo šablonu povolen"         "$EC/crypto/A.kt" 'while (t != null) t = t.cause'
+pripad 0 "K4 \$chybaP12 povolen"                 "$EC/crypto/A.kt" 'val t = "druh ${chyba.druh}"'
 pripad 0 "K4 mimo rozsah povoleno"               "$EC/odesilani/A.kt" 'val t = e.message'
 pripad 0 "K4 v testu povoleno"                   eet/src/commonTest/kotlin/cz/ok3nko/eet/crypto/A.kt 'val t = e.message'
 # K5
 pripad 1 "K5 P12Loader v core"                   "$CK/A.kt" 'val c = P12Loader.load(b, h)'
 pripad 1 "K5 import P12Loader v shared"          "$SH/A.kt" 'import cz.ok3nko.eet.crypto.P12Loader
 val x = 1'
-pripad 0 "K5 P12Loader v diagnostice"            "$DIAG" 'val c = P12Loader.load(b, h)'
+pripad 1 "K5 P12Loader v diagnostice"            "$DIAG" 'val c = P12Loader.load(b, h)'
+pripad 1 "K5 P12Loader ve ViewModelu"            "$DIAG_VM" 'val c = P12Loader.load(b, h)'
+pripad 0 "K5 P12Loader v testu"                  shared/src/commonTest/kotlin/A.kt 'val c = P12Loader.load(b, h)'
 pripad 0 "K5 P12Loader v komentáři"              "$EC/crypto/EetSigner.kt" '/** Výsledek [P12Loader.load]. */'
 # K6
 pripad 1 "K6 literál eet-pg- v core"             "$CK/A.kt" 'val a = "eet-pg-" + otisk'
