@@ -21,8 +21,9 @@ import kotlinx.cinterop.ExperimentalForeignApi
  * chybu (i očekávané `SQLITE_CONSTRAINT`, např. `UzBezi`) s plným symbolizovaným stack trace:
  * je to pomalé (diferenciální test O11 na iOS simulátoru trval přes 1000 s), zahlcuje log
  * zařízení a stack trace do něj zbytečně nese vnitřnosti.
- * Výjimka se i tak vyhodí volajícímu; skrývá se jen výpis. Chyby DB mapuje
- * `MapovaniVyjimek` a loguje je Kermit s redakcí.
+ * Výjimka se i tak vyhodí volajícímu; skrývá se jen výpis. Výjimka jde volajícímu (mapuje ji
+ * `MapovaniVyjimek`); kde ji core zachytí, zapíše Kermit jen typ a kód SQLite, nikdy zprávu
+ * (nese SQL a texty RAISE).
  *
  * @param adresar absolutní cesta k adresáři DB (povinná, B3)
  */
