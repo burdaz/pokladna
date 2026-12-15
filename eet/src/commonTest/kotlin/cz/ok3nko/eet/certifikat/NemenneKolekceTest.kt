@@ -53,6 +53,30 @@ class NemenneKolekceTest {
     }
 
     @Test
+    fun varovaniShody() {
+        // produkční leaf bez OID → Shoda s varováním OID_NEZNAME; varování nejde „odebrat“ přetypováním
+        val leaf = u(SyntetickeCertifikaty.LEAF_PROD_BEZ_OID)
+        val retezec = listOf(u(VerejneCa.PROD_ROOT), u(VerejneCa.PROD_SUB))
+        val shoda = assertIs<VerdiktProstredi.Shoda>(
+            KontrolaProstrediCertifikatu.vyhodnot(leaf, retezec, EetEnvironment.PRODUKCE),
+        )
+        val v = shoda.varovani
+        assertFails("clear") { (v as MutableSet<VarovaniCertifikatu>).clear() }
+        assertFails("remove iterátorem") {
+            val it = v.iterator() as MutableIterator<VarovaniCertifikatu>
+            it.next()
+            it.remove()
+        }
+        assertEquals(setOf(VarovaniCertifikatu.OID_NEZNAME), shoda.varovani)
+        // i prázdná množina (Shoda bez varování) je nemodifikovatelná
+        val bez = assertIs<VerdiktProstredi.Shoda>(
+            KontrolaProstrediCertifikatu.vyhodnot(u(SyntetickeCertifikaty.LEAF_PROD), retezec, EetEnvironment.PRODUKCE),
+        )
+        assertFails("add") { (bez.varovani as MutableSet<VarovaniCertifikatu>).add(VarovaniCertifikatu.BRZY_KONCI) }
+        assertEquals(emptySet(), bez.varovani)
+    }
+
+    @Test
     fun znameCaAPrefixyOid() {
         val ca = ZnameCa.VYCHOZI.ca
         zmenSeznam(ca, ca[1])

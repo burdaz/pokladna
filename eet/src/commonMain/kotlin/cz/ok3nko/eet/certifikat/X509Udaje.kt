@@ -13,8 +13,9 @@ enum class KeyUsage {
     DECIPHER_ONLY,
 }
 
-/** Přečtená pole certifikátu (vnitřní, bez kopií). */
-internal data class PoleX509(
+/** Přečtená pole certifikátu (vnitřní, bez kopií; ne `data class` – `toString`/`copy` by vynesly subjekt a DER). */
+@Suppress("LongParameterList") // jeden nosič polí parseru, plní ho jen CteniX509
+internal class PoleX509(
     val der: ByteArray,
     val otisk: String,
     val serioveCislo: String,
@@ -99,7 +100,10 @@ class X509Udaje internal constructor(private val p: PoleX509) {
     /** OID neznámých kritických rozšíření (posuzuje [KontrolaLeaf]). */
     val kritickaNeznama: List<String> = NemennySeznam(p.rozsireni.kritickaNeznama)
 
-    /** EIČ = CN subjektu, jen když celé odpovídá `CZ[0-9]{8,10}`. */
+    /**
+     * EIČ = CN subjektu, jen když celé odpovídá `CZ[0-9]{8,10}`.
+     * **Osobní údaj (může být RČ) – nelogovat**, k zobrazení `subjekt.zobrazeni()`.
+     */
     val eic: String? get() = p.subjekt.cn?.takeIf { EIC.matches(it) }
 
     /** Subjekt a vydavatel jsou bajtově shodné (podpis se neověřuje). */

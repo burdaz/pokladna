@@ -12,7 +12,10 @@ class JmenoX500 internal constructor(private val derJmena: ByteArray, private va
     /** Celé `Name` v DER (kopie). */
     val der: ByteArray get() = derJmena.copyOf()
 
-    /** commonName; null, když chybí nebo je víc než jeden. Surová hodnota – k zobrazení [zobrazeni]. */
+    /**
+     * commonName; null, když chybí nebo je víc než jeden. Surová hodnota bez escapování.
+     * **Osobní údaj (u subjektu leaf EIČ, může být RČ) – nelogovat**, k zobrazení [zobrazeni].
+     */
     val cn: String? = rdn.flatten().filter { it.oid == OID_CN }.singleOrNull()?.hodnota
 
     internal val derSurove: ByteArray get() = derJmena

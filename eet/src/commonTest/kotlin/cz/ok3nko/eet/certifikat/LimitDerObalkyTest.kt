@@ -111,12 +111,34 @@ class LimitDerObalkyTest {
         assertTrue(v > LIMIT_ZPRAVY_B, "kontrolní DER $KONTROLNI_DER_B B: přepočteno $v B, čekáno > $LIMIT_ZPRAVY_B B")
     }
 
+    /** Platný leaf přesně [cil] B: výplň v neznámém nekritickém rozšíření (délky v tvaru 0x82 → lineárně). */
+    private fun leafVelikosti(cil: Int): ByteArray {
+        fun der(n: Int) = CertDer(
+            rozsireni = listOf(Der.KU_LEAF, Der.SKI, Der.AKI, Der.ext("1.3.6.1.4.1.99999.9", ByteArray(n))),
+        ).der()
+        val n = cil - der(0).size
+        return (n - 8..n).map { der(it) }.single { it.size == cil }
+    }
+
     @Test
-    fun parserLimitVynuti() {
-        val der = CertDer().der()
-        assertTrue(der.size < MAX_DER_CERTIFIKATU_B)
+    fun limitLeafVynucenParseremIKontrolouLeaf() {
         assertEquals(6_000, MAX_DER_CERTIFIKATU_B)
         assertEquals(8_192, MAX_DER_CA_B)
+        val naLimitu = leafVelikosti(MAX_DER_CERTIFIKATU_B)
+        val nad = leafVelikosti(MAX_DER_CERTIFIKATU_B + 1)
+        // parser s limitem leaf
+        val ok = assertIs<VysledekDer.Ok>(DerCteni.certifikat(naLimitu, MAX_DER_CERTIFIKATU_B)).udaje
+        assertNull(KontrolaLeaf.over(ok))
+        assertEquals(VysledekDer.Chyba(ChybaDer.PRILIS_VELKY, 0), DerCteni.certifikat(nad, MAX_DER_CERTIFIKATU_B))
+        // pojistka: leaf parsovaný s limitem CA odmítne KontrolaLeaf i N-4
+        val velky = assertIs<VysledekDer.Ok>(DerCteni.certifikat(nad, MAX_DER_CA_B)).udaje
+        assertEquals(DuvodOdmitnuti.LEAF_PRILIS_VELKY, KontrolaLeaf.over(velky))
+        EetEnvironment.entries.forEach {
+            assertEquals(
+                VerdiktProstredi.Odmitnuto(DuvodOdmitnuti.LEAF_PRILIS_VELKY),
+                KontrolaProstrediCertifikatu.vyhodnot(velky, emptyList(), it),
+            )
+        }
     }
 
     private companion object {

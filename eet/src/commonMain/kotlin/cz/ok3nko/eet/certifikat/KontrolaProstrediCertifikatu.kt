@@ -5,6 +5,8 @@ import cz.ok3nko.eet.crypto.Sha256
 
 /** Důvod odmítnutí certifikátu kontrolou leaf ([KontrolaLeaf]) nebo prostředí (N-4). */
 enum class DuvodOdmitnuti {
+    /** DER leaf nad [MAX_DER_CERTIFIKATU_B] (pojistka, i když volající parsoval s [MAX_DER_CA_B]). */
+    LEAF_PRILIS_VELKY,
     JE_CA,
     KEY_USAGE,
     KLIC_NENI_RSA,
@@ -51,8 +53,11 @@ sealed interface VerdiktProstredi {
         val overeny: OverenyCertifikat,
         val zdroj: ZdrojUrceni,
         val rootOtisk: String?,
-        val varovani: Set<VarovaniCertifikatu>,
+        varovani: Set<VarovaniCertifikatu>,
     ) : VerdiktProstredi {
+        /** Nemodifikovatelná kopie (nejde změnit přetypováním na `MutableSet`). */
+        val varovani: Set<VarovaniCertifikatu> = NemennaMnozina(varovani)
+
         override fun toString(): String = "Shoda($zdroj, $varovani, $overeny)"
     }
 
