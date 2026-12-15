@@ -1,13 +1,14 @@
 # 28 – Návrh: fronta EET (PR 6 `feat/core-fronta`)
 
-**Stav: v3.2 – SCHVÁLENO autorem 14. 12. 2026** (rozhodnutí F1–F11 vše A; opravy z cíleného ověření v2, v3 a v3.1). Ověření souběhu kap. 6.1 se přesouvá do testů souběhu (podmínka merge PR 6) a do review diffu oponentem (kap. 16.3). Implementace PR 6: `koder` i `tester` model opus (výjimka autora). Pořadí: schémový PR → PR `eet` (F10) → PR 6 → PR 7.
+**Stav: v3.3 – SCHVÁLENO autorem 14. 12. 2026** (rozhodnutí F1–F11 vše A; opravy z cíleného ověření v2, v3 a v3.1; dodatek v3.3 a rozhodnutí z implementace 15. 12. 2026, kap. 0.5–0.6, 18.1). Ověření souběhu kap. 6.1 se přesouvá do testů souběhu (podmínka merge PR 6) a do review diffu oponentem (kap. 16.3). Implementace PR 6: `koder` i `tester` model opus (výjimka autora). Pořadí: schémový PR → PR `eet` (F10) → PR 6 → PR 7.
 
 - v1 = architekt;
 - v2 = zapracováno review `oponent` (20 nálezů), `bezpecak` (13) a `kontrolor-eet` (10) a změny rozhraní s PR 8 z 2. kola;
 - v2.1 = opravy z cíleného ověření v2 (kap. 20.5);
 - v3 = rozhodnutí autora F1–F11, vše doporučenou variantou (kap. 18), a O-C6 z `29` v3 (`StavFronty` bez `odchylkaCasuS`);
 - v3.1 = opravy z cíleného ověření v3 (kap. 20.6): kap. 6.1 zjednodušena na jedinou dlouhodobou korutinu dávky, registr `bezici` jen na zápisovém dispečeru;
-- v3.2 = opravy z cíleného ověření kap. 6.1 v3.1 (kap. 20.7): zánik smyčky, id pod zámkem, vlastní limit volajícího, `davkovac` bez `sledovane`.
+- v3.2 = opravy z cíleného ověření kap. 6.1 v3.1 (kap. 20.7): zánik smyčky, id pod zámkem, vlastní limit volajícího, `davkovac` bez `sledovane`;
+- v3.3 = dodatek kap. 0.6 (řez certifikátu z DB, `31` kap. 5.7) a rozhodnutí autora z 15. 12. 2026 z implementace PR 6 (kap. 0.5, 18.1, 20.8).
 
 Review proběhlo ve 2 kolech (`15`) a cílené ověření v2. Opravy v2.1 nové ověření neprošly. Změny shrnuje kap. 0.5, vypořádání kap. 20.
 
@@ -88,6 +89,7 @@ Jen návrh: signatury, pseudokód, SQL, tabulky a testy, žádný produkční k�
 | spouštěče | – | `zpracuj`, koalescence | síť, plán, popředí, BG | – |
 | klíč | – | `UlozisteKlicu` + fake | (PR 4) skutečný | – |
 
+
 ### 0.5 Změny v1 → v2
 
 | Oblast | v2 | Nález |
@@ -112,6 +114,34 @@ Jen návrh: signatury, pseudokód, SQL, tabulky a testy, žádný produkční k�
 | **v3** | rozhodnutí F1–F11 (kap. 18) promítnutá do textu, alternativy jen jako zamítnuté; kap. 16 rozdělena na schémový PR → PR `eet` → PR 6; `StavFronty.odchylkaCasuS` odebráno (`29` O-C6) | autor 14. 12. 2026 |
 | **v3.1** | kap. 6.1: jediná dlouhodobá korutina dávky, požadavky s vlastním `Deferred` pod jedním `Mutex`, zrušení volajícího neruší dávku ani HTTP, efektivní limit před každou tržbou, konec mezi tržbami + `naplanuj`, CE nepatří nezrušenému volajícímu; `bezici` jen na zápisovém dispečeru, snímek uvnitř zápisové operace, úklid před backoffem; `Vysledek.Prerusen`; F11 doplněno; drobnosti bz a ke | cílené ověření v3 (kap. 20.6) |
 | **v3.2** | kap. 6.1: `finally` smyčky dokončí čekající a nastaví `ukonceno`; `zpracuj`/`zaradit` kontrolují stav pod zámkem; CE bez zrušení = `Chyba`; id pod zámkem; vlastní limit volajícího přes `withTimeoutOrNull`; `davkovac` bez `sledovane`, `zastavAPockej` přes `zastaveno` + `probud.close()` + `join`; závazné KDoc `ZapisDb.zapis`/`poCommitu`; testy souběhu a review 6.1 jako podmínka PR 6 | cílené ověření v3.1 (kap. 20.7) |
+| **v3.3** | dodatek kap. 0.6 (řez certifikátu z DB); rozhodnutí z implementace PR 6 (autor 15. 12. 2026, kap. 18.1) | `31` kap. 5.7, implementace |
+
+**Rozhodnutí z implementace PR 6 (autor potvrdil 15. 12. 2026; souhrn kap. 18.1):**
+
+- opakovaný `Nedoruceno(SIT)` s IAE/ISE z `odesli`: práh 3 → log E a `StavFronty.opakovanaChybaSite`;
+- po N10 (`PRIJATO`) nový průchod dávky;
+- plán dávky = `min(dalsi_pokus_po)`;
+- `Throwable` nezastaví smyčku dávky → `Neaktivni(CHYBA)`;
+- D3 (opakovaná chyba 8) nejvýš jednou za hodinu;
+- událost času odmítnutá hlídáním (PR 8) → T5 se zapíše bez času;
+- `HakyOtevreni` a `NastaveniFronty` jsou `internal`, použití hlídá Z18.
+
+### 0.6 Dodatek v3.3 – řez certifikátu z DB (požadavek `31` kap. 5.7, C5 A; autor schválil PR 4 15. 12. 2026)
+
+Doplňuje kap. 5.1 (blokace), 6.x (spouštěče) a 9 (certifikát). Nahrazuje otázku Q-c (obnovený klíč se stejným `certifikat.id`).
+
+- **Audit s řezem (zapisuje PR 4, `31` kap. 5.2, 5.5):** `CERTIFIKAT_AKTIVACE` `id=<id>;predchozi=<id>|-;zmena=NOVY|ZNOVU;pokus=<max id pokusu>`; opakovaný `CERTIFIKAT_IMPORT` `id=<id>;otisk=<16 hex>;opakovany=1;klic=OBNOVEN|EXISTOVAL;pokus=<max id pokusu>`. Aktivace a audit v jedné transakci, audit poslední před `aktivovat` (schéma: trigger `certifikat_aktivace_audit`, formát detailu strážním triggerem).
+- **Odvození blokací (fronta):**
+  1. `rezAktivace` = `pokus` z posledního `CERTIFIKAT_AKTIVACE` s `id=<aktivní certifikát>;`, jinak 0;
+  2. `rezKlice` = `max(rezAktivace, pokus` z posledního `CERTIFIKAT_IMPORT` s `opakovany=1` aktivního certifikátu`)`;
+  3. `CERTIFIKAT_ODMITNUT` jen z `r1` s `id > rezAktivace` (nová aktivace = změna certifikátu podle R17; po A→B→A kód 4 od A neplatí, první nový kód 4 blokaci obnoví – nejvýš jeden pokus);
+  4. `PODPIS` (všechny zdroje: `KLIC_CHYBI`/`PODPIS`, D-f, 6× `ZASTARALA`) jen z pokusů s `id > rezKlice`;
+  5. `EIC`, `SYSTEMOVA`, `ODPOVED_PROSTREDI` řez neovlivní (dál `ZASAH_BLOKACE`, verze …);
+  6. neplatný detail = řez 0 (fail-closed). Odvození je izolované v `VyhodnoceniBlokaci` (jedna funkce řezu).
+- **`Spoustec.CERTIFIKAT`** [F3] = obyčejný spouštěč ignorující globální backoff, **bez paměťové větve**; nepoužívá `ZASAH_BLOKACE`, `uvolnitBlokaci` ani `RUCNE`. N14 zůstává jen pro situaci bez importu.
+- **Háček `PoAktivaciCertifikatu.po(zmena)`** (`PokladnaCore`, výchozí no-op): `NOVY`, `ZNOVU_AKTIVOVAN`, `KLIC_OBNOVEN` → `zpracuj(CERTIFIKAT)`; `BEZ_ZMENY` → `zpracuj(PLAN)` (respektuje backoff). **[MERGE]** zapojí ten z PR 4b a PR 6, který se mergne druhý, s `HakAktivaceFrontaTest` (případy `31` kap. 14 a–e). Release s PR 4b bez zapojení není možný.
+- Řez je v DB, přežije pád mezi commitem a háčkem: po restartu dávka `START` a uvolnění platí.
+- Dopady: `16` kap. 5.3 (blokace `CERTIFIKAT_ODMITNUT`/`PODPIS` s řezem), kap. 5.8 (`CERTIFIKAT`); `17` (R17 změna certifikátu = nová aktivace).
 
 ---
 
@@ -149,7 +179,7 @@ Jen návrh: signatury, pseudokód, SQL, tabulky a testy, žádný produkční k�
 12. **[`EetOdesilac.kt:84-93`]** `vytvor` může vyhodit i jinou výjimku než IAE. → obecný `catch` (kap. 10.2).
 13. **[`EetResult.Prijato`]** `toString()` obsahuje POK. → výsledky se nelogují jako objekt (kap. 14.1).
 14. **[`Pokus.sq:124-129`]** `ukoncit` už má sloupce `odchylka_casu_s` a `podpis_overen`. → `ZaverCasu.odchylkaPokusuS` (PR 6 `null`) a `podpisOveren` (PR 6 `null`).
-15. **[`KtorEetOdesilac.kt:100-101`]** `catch (e: IllegalArgumentException) { throw e }` uvnitř výměny propouští IAE i po zahájení POST. Kontrakt „nikdy po odeslání“ (`20` kap. 2) tím neplatí. → [F10] (kap. 4.3).
+15. **[`KtorEetOdesilac.kt`, stav před F10]** `catch (e: IllegalArgumentException) { throw e }` uvnitř výměny propouštěl IAE i po zahájení POST. Kontrakt „nikdy po odeslání“ (`20` kap. 2) tím neplatil. → [F10] (kap. 4.3); **opraveno v `main` (#59):** IAE z výměny = `Nedoruceno(SIT)`, IAE/ISE jen z kontrol před I/O (`KtorEetOdesilac.kt` ř. 84–91).
 16. **[`Pokus.sq:153-155` label `datPrijOvereny` z 5a]** Tolerance 600 s × pravidlo 4 `KontrolaHodin` 300 s: telefon pozadu o 301–600 s by po každém `PRIJATO` blokoval prodej (bz 3). → zúžit na 300 s a jen ověřený podpis v PRODUKCI (kap. 13.4).
 
 ---
@@ -503,17 +533,17 @@ Ke každému výsledku se zapíše `http_status`, `transaction_id`, `trvani_ms`,
 | `VELIKOST`, `SESTAVENI` | `LOKALNI_CHYBA`/… | `SYSTEMOVA` |
 | `!jeCerstva()` | `ZASTARALA` | další pokus hned (nové UUID, `dat_odesl`); 3× po sobě → konec + plán 1 min; 6 posledních pokusů (od řezu) `ZASTARALA` → `PODPIS` [D] |
 | zrušení před `odesli` | `PRED_ODESLANIM` | – (O9) |
-| `PodpisProcesu.zaseknuty` (předchozí podpis přesáhl limit a dosud neskončil) | bez pokusu | `PodpisZaseknuty`: konec, plán 15 min; u prvního pokusu audit |
+| `PodpisProcesu.zaseknuty` (předchozí podpis přesáhl limit a dosud neskončil) – **Q-b, rozhodnuto 15. 12. 2026** | `LOKALNI_CHYBA`/`PRED_ODESLANIM` (pokus čekal na zámek zaseknutého podpisu, nic neodešlo) | výsledek `PodpisZaseknuty`: konec, plán 15 min; u prvního pokusu audit. Zdroj `PODPIS` („podpis: zaseknuty“) zapíše jen pokus, který **sám přesáhl limit**, nebo **jeden** pokus, když `PODPIS` neplatí a podpis je dál zaseknutý (i po zásahu). Při `pri_blokaci` se nezapisuje |
 | bez certifikátu, `platny_do ≤ tedRef + 600` (ke 8) | bez pokusu | `CERT_NEPOUZITELNY` |
 
 ### 4.3 Výjimka z `odesli` (ke 3, bz 2, op 18) [F10]
 
-**Stav dnes:** `KtorEetOdesilac.kt:100-101` propouští IAE i zevnitř výměny, tedy po zahájení POST. Z `core` nejde poznat, jestli zpráva odešla.
+**Stav před F10:** `KtorEetOdesilac.kt` propouštěl IAE i zevnitř výměny, tedy po zahájení POST; z `core` nešlo poznat, jestli zpráva odešla. **Stav po F10 (#59, `main`):** IAE zevnitř výměny je `Nedoruceno(SIT)`; IAE/ISE vznikají jen v kontrolách před I/O (`KtorEetOdesilac.kt` ř. 84–91: prostředí, mezní doba, stáří, brána B-2, jednorázovost).
 
 **Rozhodnuto [F10] – oprava v `eet` (samostatný malý PR před PR 6, kap. 16):**
 
 - IAE zevnitř `vymena` → `Vymena.Vyjimka` → `Nedoruceno(SIT)`, stejně jako ostatní výjimky enginu;
-- IAE se propouští jen z kontrol **před I/O**: prostředí, mezní doba, stáří, jednorázovost (`KtorEetOdesilac.kt:82-88`), ISE z brány B-2;
+- IAE se propouští jen z kontrol **před I/O**: prostředí, mezní doba, stáří, jednorázovost (`KtorEetOdesilac.kt` ř. 84–91), ISE z brány B-2;
 - obrací se tím rozhodnutí B12 z `20` (test 6.2/8 „IAE z `vymena` propadne“) → plný postup s `kontrolor-eet` a `bezpecak`.
 
 **Pojistka v `core` (v2.1, upřesněno v3.1):** výjimka z `odesli` (IAE/ISE kromě zrušení), `trvani = hodiny.monotonicMs() − monoOdesl`:
@@ -524,6 +554,11 @@ Ke každému výsledku se zapíše `http_status`, `transaction_id`, `trvani_ms`,
   - PR `eet` (F10) je podmínkou PR 6 (kap. 16). Mez 1 s je konstanta `MEZ_BEZ_IO_MS` a zahrnuje rezervu na plánovač.
 - `!zprava.jeCerstva()` ∧ `trvani ≥ 1 s` → **T4b `PRERUSENO` bez `SYSTEMOVA`**, výsledek `Vysledek.Prerusen` (v3.1, ke v3 2): zpráva zestárla během výměny a mohla odejít. Další pokus má `prvni_zaslani = 0`; `nicNeodeslo() = false`; v `poVysledku` jako `Nedoruceno` (globální backoff, konec dávky);
 - jinak (zpráva čerstvá) → **T4b `PRERUSENO` + `BLOKACE(SYSTEMOVA;zdroj=ODESLI)`** + log E bez zprávy. Jde o chybu programu; nezjistíme, jestli něco odešlo, proto konzervativně. Chyba programu se tak neopakuje dokola (`20` 7.4).
+
+**Upřesnění z implementace – rozhodnutí autora 15. 12. 2026 (Q-a, kap. 18.1):** po F10 se IAE/ISE z `odesli` rozlišuje podle toho, co se stalo:
+
+- **chyba programu u čerstvé zprávy** (kontroly prostředí, mezní doby a stáří prošly, výjimka přesto vznikla; nic neodešlo) → `LOKALNI_CHYBA`/`SESTAVENI` + `BLOKACE(SYSTEMOVA)`; další pokus má `prvni_zaslani = 1`;
+- **jednorázovost** (IAE po úspěšných kontrolách prostředí, mezní doby a stáří – zpráva už mohla odejít dřívějším voláním) → `PRERUSENO` + `BLOKACE(SYSTEMOVA;zdroj=ODESLI)`; další pokus má `prvni_zaslani = 0`.
 
 ---
 
@@ -801,6 +836,10 @@ private suspend fun odesliJednu(t: TrzbaKOdeslani, s: Spoustec, timeoutMs: Long,
         withContext(NonCancellable + zapis.dispatcher) { bezici -= pokus.id }    // registr jen na dispečeru (4.1, v3.1)
     }
 }
+// Q-b (15. 12. 2026): pokus čekající na zámek zaseknutého podpisu → LOKALNI_CHYBA/PRED_ODESLANIM + PodpisZaseknuty;
+//   zdroj PODPIS („podpis: zaseknuty“) jen pokus, který přesáhl limit, nebo jeden pokus při neplatném PODPIS a dál zaseknutém podpisu; při pri_blokaci se nezapisuje
+// Q-a (15. 12. 2026): chybaOdesli rozlišuje chybu programu u čerstvé zprávy (LOKALNI_CHYBA/SESTAVENI + SYSTEMOVA, prvni_zaslani=1)
+//   od jednorázovosti (PRERUSENO + SYSTEMOVA(zdroj=ODESLI), prvni_zaslani=0)
 // lokalni(...) = withContext(NonCancellable) { repo.naLokalniChybu(...) } – PŘESNĚ NonCancellable bez dispečeru (jako T4);
 //   přechodná chyba zápisu → lokalniTicho, pak ZapisSelhal(false, PO_T4_NEODESLANO) (4.1)
 // chybaOdesli (v2.1, kap. 4.3): trvani = hodiny.monotonicMs() − monoOdesl
@@ -999,6 +1038,8 @@ private suspend fun prvni(id: TrzbaId) {
   - **Zrušení volajícího během podpisu (v2.1):** zámek dál drží strážce. Další podpis se tedy nespustí, dokud blokující `d` neskončí, nebo dokud po limitu neplatí `zaseknuty` (pak další podpis hned vrátí `Zaseknuty`). Test `PodpisProcesuTest.zruseniVolajicihoBehemPodpisu`: zrušit volajícího, druhý `priprav` nezačne dřív, než `d` skončí; po limitu dostane `Zaseknuty`.
   - `casovac` = `Dispatchers.Default` v produkci, v testech testovací dispečer (op 15).
   - **V produkci jen `PodpisProcesu.VYCHOZI`** (v3.1, bz): vlastní instance by obešla procesní `zaseknuty` i serializaci. Konstruktor je `internal` a KDoc to uvádí; Z18 povoluje `PodpisProcesu(` jen v `fronta/PodpisProcesu.kt` (`VYCHOZI`) a testech.
+- **Q-b (rozhodnutí autora 15. 12. 2026):** pokus, který jen čekal na zámek zaseknutého podpisu, je `LOKALNI_CHYBA`/`PRED_ODESLANIM` s výsledkem `PodpisZaseknuty`; zdroj blokace `PODPIS` zapíše jen pokus přesahující limit, nebo jeden pokus při neplatném `PODPIS` a dál zaseknutém podpisu (i po zásahu); při `pri_blokaci` se nezapisuje (kap. 4.2).
+- **Q-d (rozhodnutí autora 15. 12. 2026):** v PRODUKCI je trigger `trzba_potvrzeni_podpis` **nevyměnitelný** (nesmí být mezi vyměnitelnými objekty v `kontrola-sql-povoleno.txt`, `11`).
 - **Fake:** `FakeKlice` (OK, výjimka `EetPodpisException(druh)`, zaseknutí, cizí výjimka) a `FakeOdesilac` (`priprav` = `EetPriprava.priprav`, `odesli` podle skriptu).
 
 ---
@@ -1374,6 +1415,16 @@ Všechny otázky autor rozhodl **14. 12. 2026 doporučenou variantou**. Ta je zd
 - v PG se upozornění neplánuje;
 - bez limitu souběžných prvních pokusů.
 
+### 18.1 Rozhodnutí autora 15. 12. 2026 (z implementace PR 6)
+
+| # | Rozhodnutí | Kap. |
+|---|---|---|
+| **Q-a** | Chyba programu z `odesli` u čerstvé zprávy → `LOKALNI_CHYBA`/`SESTAVENI` + `SYSTEMOVA`, další pokus `prvni_zaslani=true`. Jednorázovost (IAE po úspěšných kontrolách prostředí, mezní doby a stáří) → `PRERUSENO` + `SYSTEMOVA(zdroj=ODESLI)` | 4.3, 6.3 |
+| **Q-b** | Pokus čekající na zámek zaseknutého podpisu → `LOKALNI_CHYBA`/`PRED_ODESLANIM`, výsledek `PodpisZaseknuty`. `PODPIS` („podpis: zaseknuty“) zapíše jen pokus, který přesáhl limit, nebo jeden pokus, když `PODPIS` neplatí a podpis je dál zaseknutý (i po zásahu); při `pri_blokaci` se nezapisuje | 4.2, 6.3, 9 |
+| **Q-c** | Obnovený klíč se stejným `certifikat.id`: vyřešeno řezem z DB (dodatek v3.3) | 0.6 |
+| **Q-d** | V PRODUKCI nevyměnitelný trigger `trzba_potvrzeni_podpis` | 9 |
+| **Noční** | Rozhodnutí z implementace (kap. 0.5): práh 3 pro opakovaný SIT s IAE/ISE; nový průchod po N10; plán `min(dalsi_pokus_po)`; `Throwable` → `Neaktivni(CHYBA)`; D3 jednou za hodinu; odmítnutá událost času → T5 bez času; `HakyOtevreni`/`NastaveniFronty` `internal` (Z18) | 0.5 |
+
 ---
 
 ## 19. Sledování požadavků
@@ -1530,6 +1581,10 @@ Ověřeno jako VYŘEŠENO: počítadlo, `exchange`, dvě úlohy, snímek `bezici
 - bz 7 je požadavek fáze 4;
 - bz 5 (otisk `sqlite_master`) je doporučení pro schémový PR;
 - opravy v3.2 neprošly novým ověřením. Jsou pokryté závazným review `oponent` diffu PR 6 (kap. 16.3).
+
+### 20.8 Rozhodnutí z implementace PR 6 (autor 15. 12. 2026)
+
+Q-a, Q-b, Q-d a noční rozhodnutí jsou v kap. 18.1; Q-c vyřešil řez z DB (kap. 0.6). Novým ověřením návrhu neprošla, pokrývá je review diffu PR 6 (kap. 16.3).
 
 ---
 
