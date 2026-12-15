@@ -1,6 +1,6 @@
 # 36 – Návrh: UI 4c-2 (produkční onboarding, nastavení, PIN, QR, historie, storno, účtenka)
 
-**Verze 2, 15. 12. 2026 – po review (`oponent`, `kontrolor-eet`, `bezpecak`), čeká na schválení autorem.** Jen návrh (obrazovky, toky, rozhraní, rozdělení do PR); žádný kód. Modul `shared` (Compose MP); iOS se jen kompiluje. **[D]** = drobnost zvolená doporučenou variantou, k potvrzení autorem; bezpečnostní a EET rozhodnutí jsou otázky v kap. 9. Vypořádání review: kap. 11.
+**Verze 2.1, 15. 12. 2026 – po 2 kolech review (`oponent`, `kontrolor-eet`, `bezpecak`), čeká na schválení autorem.** Jen návrh (obrazovky, toky, rozhraní, rozdělení do PR); žádný kód. Modul `shared` (Compose MP); iOS se jen kompiluje. **[D]** = drobnost zvolená doporučenou variantou, k potvrzení autorem; bezpečnostní a EET rozhodnutí jsou otázky v kap. 9. Vypořádání review: kap. 11.
 
 **Vazby:** `33` v2.1 (kap. 10, 11, 12, 14) · `34` (QR, účtenka; U13, U24) · `35` (schéma, PR A–D) · `25` kap. 5, 17 · `26` D1 · `28` · `17` kap. 7 · `32` kap. 8, 8a (7d1) · `31` · `06` kap. 3–7 · `12` fáze 4.
 
@@ -32,7 +32,7 @@
 | PR | Obsah | Závisí na | Agenti (`15`) | Odhad |
 |---|---|---|---|---|
 | **C0** `core` | [REQ 1] `overCas`, [REQ 2] zaokrouhlení veřejně, [REQ 6] `celkem`+`typ` v `NovaTrzba`, [REQ 9] hodnoty v `NeverohodnyCas`, [REQ 13] testovací továrny, [REQ 14] `prepocteno` | – | koder sonnet, tester, oponent, **kontrolor-eet** | 2 d |
-| **C1** `core` | [REQ 4] záznam potvrzení odpovědnosti, [REQ 15] nastavení, [REQ 16] prodejce + audit, [REQ 20] `UcetPoZmene` | #76 (PR A schéma), #75 | koder **opus**, tester opus, oponent, **bezpecak**, kontrolor-eet | 3 d |
+| **C1** `core` | [REQ 4] záznam potvrzení odpovědnosti, [REQ 15] nastavení, [REQ 16] prodejce + audit, [REQ 20] `UcetPoZmene`, **audit obnovy PINu a 72h vypnutí PINu (změna schématu)** | #76 (PR A schéma), #75; po 7b a PR B (`PokladnaCore.kt`) | koder **opus**, tester opus, oponent, **bezpecak**, kontrolor-eet | 3 d |
 | **C2** `core` | [REQ 8] `transactionId`, [REQ 17] historie a detail (vč. detailu pokusů), [REQ 19] `znovuZaraditVse` | – (čte stávající tabulky) | koder, tester, oponent, **kontrolor-eet** | 2,5 d |
 | **C3** `core` | [REQ 22] atomické `zrusQrProdejHotove`, [REQ 23] vratka bez vazby (`17` kap. 7, O10) | C0 | koder **opus** (prodej), tester opus, oponent, **kontrolor-eet** | 3 d |
 | **C4** `core`/`eet` | [REQ 3] test ověřovacím módem | – | koder opus (`eet`), tester, oponent, **bezpecak** (síť), **kontrolor-eet** | 2 d |
@@ -44,15 +44,19 @@
 | **U5** účtenka | náhled, popis, PDF, sdílení | PR B (REQ 18), U3 | designer, **bezpecak** (PDF s osobními údaji), tester | 1,5 d |
 | **U6** nastavení a předvolby | Nastavení, předvolby, pomůcka, PT:IP, EIČ, mezní doba | C1, PR B, #75, U2 | designer, **bezpecak** (nastavení, mezní doba), tester | 2,5 d |
 | **U7** prodejce a účet | formulář, IBAN, audit, `UcetPoZmene` | C1, U2 | designer, **bezpecak**, tester | 2 d |
-| **7d1** (PR 7) | `RelaceDb`, skutečné služby; **jediný vlastník** `ModulyProstredi.kt`, `RelacePokladny.kt` | po merge U1 | PR 7 (`32`) | dle `32` |
+| **7c** (PR 7) | ochrana dat Android (manifest, pravidla zálohy) | – (hned) | PR 7 (`32`) | dle `32` |
+| **7a** (PR 7) | platforma Android (trezor, hodiny); mění `PokladnaCore.kt` | – | PR 7 (`32`) | dle `32` |
+| **7b** (PR 7) | otisk schématu; mění `PokladnaCore.kt` | 7a, #76 (PR A) | PR 7 (`32`) | dle `32` |
+| **7d1** (PR 7) | `RelaceDb`, skutečné služby, REQ 10, REQ 11; **jediný vlastník** `ModulyProstredi.kt`, `RelacePokladny.kt` | **7a** (`32` kap. 0.5); běží souběžně s U-PR (ty jeho soubory nemění) | PR 7 (`32`) | dle `32` |
+| **7d2** (PR 7) | pozadí Android | 7d1, 7c, 7b | PR 7 (`32`) | dle `32` |
 | **U8** QR | QR, kombinovaná, nedokončená a propadlá rezervace | U7, U2, C3, #75, REQ 21 | designer, **kontrolor-eet**, **bezpecak**, tester opus | 3,5 d |
 | **U9** haléře | haléřová částka, `Doplnek.Zaokrouhleni` | C0 (REQ 2, 6) | designer, **kontrolor-eet**, tester | 1,5 d |
-| **U10a** onboarding – zařízení | volba Z, klon, `RESTART_RADY` + QR | 7d1, REQ 11, U2, U8, C1 (REQ 4) | designer, **kontrolor-eet**, **bezpecak**, tester opus | 3 d |
+| **U10a** onboarding – zařízení | volba Z, klon, `RESTART_RADY` + QR | **7a, 7c, 7d2** (U10a zakládá produkční DB; `22` kap. 15, `32` kap. 0.5), 7d1 (REQ 11), U2, U8, C1 (REQ 4) | designer, **kontrolor-eet**, **bezpecak**, tester opus | 3 d |
 | **U10b** onboarding – ověření | test ověřovacím módem, účet, prodejce, datum | U10a, C4, U7 | designer, **kontrolor-eet**, bezpecak (diff), tester | 2 d |
 
-**Pořadí:** (#76 → PR B) ∥ C0 → U1 ∥ U2 → C2 → U3 → C3 → U4 → U5 (po PR B) → C1 (po #76, #75) → U6 → U7 → **7d1** (pevné místo: po U7, před U8; nesmí běžet souběžně s PR, který mění jeho soubory) → U8 → U9 → C4 → U10a → U10b. UI PR U2–U9 `ModulyProstredi.kt` a `RelacePokladny.kt` **nemění** (registrují jen v `AppModule.kt`).
+**Pořadí:** `PokladnaCore.kt` mění C0–C4, 7a, 7b i PR B, proto **striktně po sobě** (nikdy souběžně): **C0 → C2 → C3 → 7a → 7b → PR B → C1 → C4**. UI větve se na to napojují: C0 → U1 ∥ U2; C2 → U3; C3 → U4; 7c hned; 7a → 7d1 (souběžně s U-PR, jiné soubory; UI PR `ModulyProstredi.kt` a `RelacePokladny.kt` nemění, registrují jen v `AppModule.kt`); PR B → U5; C1 (po #75) → U6 → U7 → U8 → U9; 7d2 (po 7d1, 7c, 7b) → C4 → U10a → U10b.
 
-**Kritická cesta:** #76 (PR A) → PR B → C1 → U6/U7 → C3 → U8 → U10a. Nezávislé větve: C0/U1/U2, C2/U3/U4.
+**Kritická cesta:** #76 (PR A) → 7a → 7b → PR B → C1 → (U6 → U7 → U8) ∥ (7d1 → 7d2) → C4 → U10a → U10b; produkční onboarding čeká na nejpozdější z obou větví. Nezávislé větve: C0/U1/U2, C2/U3, C3/U4 (před 7a).
 
 **Přechodné chování před U10a (K1 kontrolora, R17):** `RestartRady` u `zaplacenoQr` je v PRODUKCI nepřípustné bez dialogu klonu; proto QR v PRODUKCI do U10a skryté (PG volbu Z nemá, `RestartRady` nenastane).
 
@@ -115,7 +119,7 @@ Start  ──► Onboarding(PRODUKCE: ODPOVEDNOST → ZARIZENI → CERTIFIKAT �
 - **Volba Z:** `nactiVolbuZ(rucne)` → `VolbaZVysledek.Volba` (`navrhZ()`, `neuplnost` → „Z nejde navrhnout, ověřte ručně“); `RucniVylouceni(drivePouzitaZ, posledniCislo)` z odpovědi „používali jste dříve“; uložení `zalozPokladnu(volba, udaje, z, odpovedi, potvrzena)`. Texty z `25` kap. 17: „**Ruční vyloučení Z platí 2 roky**“, varování o `id_pokl` po klonu (musí být nové), změna EIČ jen u téhož poplatníka.
 - **`ZmenaZVysledek`:** `Zmeneno(znackaZapsana)` (`false` → „Zkusit zapsat značku“), `Neaktualni` (znovu načíst volbu), `VyzadujePotvrzeni` (dialog), `VyzadujePotvrzeniUdaju(varovani)`, `ZNeniVolne`, `ZVycerpano`, `IdPoklMusiBytNove`, `NeverohodnyCas`, `NeplatneUdaje(pole)`, `ZnackaNezapsana`, `Nepovoleno`, `Zavreno`, `Chyba`.
 - **Dialog klonu** (`rozhodnutiZarizeni` ≠ null: `NOVA_DB`, `JINA_INSTALACE`, `ZNACKA_CHYBI`, `RESTART_RADY`): modální, prodej zakázán, výchozí odpověď vždy „Jiný telefon“; `potvrdPuvodniTelefon` jen při `puvodniTelefonPovolen`.
-- **K1 – `RESTART_RADY` s otevřenou rezervací:** před `zvolZ` dialog **„Přišla platba za QR č. X (Y Kč)?“** (číslo, čas `pridelen`). **Ano:** nejprve `zaplacenoQr(poradCis, celkem, castHotove)` – podle `25` kap. 17 (R-c, 0.9 Q7 A) – a teprve pak `zvolZ`. **Ne / nevím:** `zvolZ` rezervaci propadne a vznikne karta `PropadlaQrPoRestartu` (kap. 5.4). `zvolZ` a `potvrdPuvodniTelefon` jdou **mimo `vykonej`**; QR obrazovka reaguje na `rozhodnutiZarizeni` (zablokuje Zaplaceno/Zrušit a ukáže dialog).
+- **K1 – `RESTART_RADY` s otevřenou rezervací:** před `zvolZ` dialog **„Přišla platba za QR č. X (Y Kč)?“** (číslo, čas `pridelen`). **Ano i Nevím:** nejprve `zaplacenoQr(poradCis, celkem, castHotove)` (zapíše stisk; `25` kap. 17, R-c, 0.9 Q7 A), pak `zvolZ`, pak karta `PropadlaQrPoRestartu` (kap. 5.4): **Platba přišla** → `zaevidujPropadlouQr`, **Nepřišla** → `odmitniPropadlouQr`. Karta i `zaevidujPropadlouQr` vyžadují zapsaný stisk (`Otevreni.kt`, `ProdejServiceImpl`, `CiselnaRada.sq`, `25`); bez stisku se položky smažou a platba by zmizela, proto **bez karty končí jen jednoznačné „Ne“** u čistě QR rezervace (`castkaQr = celkem`). Vrátí-li `zaplacenoQr` `NeverohodnyCas` (stisk se nezapsal), dialog na `zvolZ` **nepokračuje** (opravit hodiny, zopakovat). U **kombinované platby** (`castkaQr < celkem`) ani „Ne“ nesmí rezervaci jen propadnout: vždy přes stisk a karta pak nabídne `odmitniPropadlouQrProdejHotove` ([REQ 22]), jinak by hotovostní část zůstala bez evidence. `zvolZ` a `potvrdPuvodniTelefon` jdou **mimo `vykonej`**; QR obrazovka reaguje na `rozhodnutiZarizeni` (zablokuje Zaplaceno/Zrušit a ukáže dialog).
 
 ### 2.6 Prodej s QR (U8) – krátce
 
@@ -125,11 +129,11 @@ Dvě velká tlačítka **Hotově** a **QR** (+ „Část hotově“). QR tlačí
 
 Dnes jediný `StavProdeje` (`Volny/Probiha/Hotovo/Selhal/Nejasny`) při `Hotovo` vyprázdní košík a naviguje na Potvrzení (`ProdejViewModel`) a `zahaj()` při `Hotovo/Nejasny` operaci tiše zahodí. Návrh:
 
-- Stav nese **typ a původ**: `StavOperace(idOperace, typ: PRODEJ_HOTOVE | QR_ZAPLACENO | QR_ZRUSENO | STORNO | PROPADLA_QR, stav: Probiha | Hotovo | Selhal | Nejasny)`. Jeden automat a jeden `Mutex` (invariant „jedna operace naráz“ zůstává).
-- `zahaj(typ)` vrací `Zahajeno(id)` nebo **`Obsazeno(aktualni)`** – UI ukáže „Dokončete předchozí operaci“ (odkaz na Potvrzení / Ověřit znovu); nic se nezahazuje potichu.
+- Stav nese **typ a původ**: `StavOperace(idOperace, typ: PRODEJ_HOTOVE | QR_REZERVACE | QR_ZAPLACENO | QR_ZRUSENO | QR_ZRUSENO_PRODEJ_HOTOVE | STORNO | PROPADLA_QR, stav: Probiha | Hotovo | Selhal | Nejasny)`. Jeden automat a jeden `Mutex` (invariant „jedna operace naráz“ zůstává).
+- **`Hotovo` je konečný stav a neblokuje**: výsledek se drží podle `idOperace` pro svého odběratele (nepřevzatý `Hotovo` nová operace nepřepíše ani nezahodí). `zahaj(typ)` vrací `Zahajeno(id)` nebo **`Obsazeno(aktualni)`** jen pro `Probiha` a `Nejasny` – UI ukáže „Dokončete předchozí operaci“ (Ověřit znovu); nic se nezahazuje potichu.
 - Odběr podle původu: košík vyprázdní a naviguje jen `PRODEJ_HOTOVE`/`QR_ZAPLACENO` z Prodeje; Storno VM reaguje jen na `idOperace` svého storna a naviguje na Potvrzení stornované tržby; `Hotovo` se **potvrdí** (`prevzato(id)`) až po navigaci, `novy()` smí jen vlastník.
 - Invariant „přes `vykonej` s jedním `Mutex`“ platí pro **všechny** operace s `ProdejService`: `prodejHotove`, `rezervujQr`, `zaplacenoQr`, `zrusQr`, `odmitniPropadlouQr`, `zaevidujPropadlouQr`, `storno`, `zrusQrProdejHotove`.
-- **Testy:** dvě různé operace souběžně (druhá dostane `Obsazeno`, ne zahození); storno při `Hotovo` prodeje se neztratí; Storno VM nevyprázdní košík; QR `Hotovo` nenaviguje Storno obrazovku; `Nejasny` jednoho typu nepustí jiný typ.
+- **Testy:** dvě různé operace souběžně (druhá dostane `Obsazeno`, ne zahození); storno při `Hotovo` prodeje se neztratí; Storno VM nevyprázdní košík; QR `Hotovo` nenaviguje Storno obrazovku; `Nejasny` jednoho typu nepustí jiný typ; **storno `Hotovo` nepřevzaté → prodej projde** a výsledek storna zůstane pro Storno VM.
 
 ---
 
@@ -141,7 +145,8 @@ Dnes jediný `StavProdeje` (`Volny/Probiha/Hotovo/Selhal/Nejasny`) při `Hotovo`
 enum class CitlivaAkce { STORNO, UDAJE_PRODEJCE, UCET_QR, EXPORT, ZALOHA, OBNOVA_ZALOHY, ROCNI_MAZANI, NASTAVENI_PROVOZU,
     POTVRZENI_CASU, OVERIT_DATUM, ZVOL_Z, POTVRDIT_PUVODNI_TELEFON, CERTIFIKAT_ZMENA, OPRAVA_TREZORU,
     VYVOJARSKY_REZIM, ZARADIT_VSE, ZAPNUTI_PINU, ZMENA_PINU, VYPNUTI_PINU }
-class PotvrzeniAkce(val akce: CitlivaAkce, val parametry: String)       // snímek: jedno ověření = jedna konkrétní akce
+class PotvrzeniAkce(val akce: CitlivaAkce, val prikaz: PrikazAkce)      // zmrazený příkaz: jedno ověření = jedna konkrétní akce
+sealed interface PrikazAkce { Storno(trzbaId, castka, zpusob); UlozProdejce(udaje); PotvrdCas(token); ZvolZ(…); /* … */ }
 sealed interface VysledekOvereni { Povoleno; Zamitnuto; Zruseno; ZamcenoDo(monoMs); PinPoskozen; ChybaTrezoru }
 interface OvereniObsluhy {
     val pinZapnut: StateFlow<Boolean>
@@ -154,6 +159,8 @@ interface OvereniObsluhy {
 **Pravidla:** (a) **žádné okno odemčení** – každá citlivá akce se ověřuje zvlášť; (b) PIN nikdy v `SavedStateHandle`, ve stavu VM ani v logu (jen `akce` a výsledek; test); (c) vlastní číselník (ne systémová klávesnice), 4–6 číslic, **triviální PIN (0000, 1234, opakované, posloupnosti) se nepřijme**; (d) PIN dialog je Compose `Dialog` s `DialogProperties(securePolicy = SecureFlagPolicy.SecureOn)`.
 
 **Místa volání** (jen akce z obrazovky, nikdy vedlejší efekt VM): storno (U4), údaje prodejce a účet QR (U7), `potvrdCasTelefonu` a `OVERIT_DATUM` (karta času), `zvolZ`/`potvrdPuvodniTelefon` (U10a), mezní doba a `upravPokladnu` (U6), certifikát (import, výměna, smazání), `ZARADIT_VSE`, export, záloha, obnova zálohy a roční mazání (až PR C/D), oprava trezoru, vývojářský režim PG v release, správa PINu. **Prodej a Zaplaceno PIN nevyžadují.**
+
+**Zmrazený příkaz:** `PotvrzeniAkce` nese typovaný `PrikazAkce` (ne text); `potvrzeno` provede přesně tento zmrazený příkaz a **nečte stav VM**, i u dialogu bez PINu. Test: po zobrazení dialogu změnit pole (částka, údaje prodejce); po potvrzení se provede původní hodnota.
 
 **Vzor v UI:** VM drží `cekaNaPotvrzeni: PotvrzeniAkce?`; `PotvrzeniAkceHost` podle `pinZapnut` ukáže PIN nebo potvrzovací dialog a po `Povoleno` zavolá `potvrzeno(akce)`, která se provede v aplikačním scope přes `vykonej` (zrušení dialogu po `Povoleno` operaci nezdvojí).
 
@@ -321,7 +328,7 @@ VM v `commonTest` s fake `Jadro` ([REQ 13]); preview světlý/tmavý, velké pí
 | U6/U7 | allowlist klíčů, chyba čtení → výchozí hodnoty; `Iban.parsuj` věty; audit `ZMENA_PRODEJCE` s kódem banky + 4 číslice (starý i nový); **změna účtu odmítnuta při otevřené rezervaci**; `toString` `UdajeProdejce` a stavů VM maskuje IBAN/adresu (test) |
 | U8 | všechny výsledky tab. 5.3; Zpět → dialog; **rezervace vznikla, QR se nezobrazilo**; nejasný `rezervujQr`; karta z `otevrenaRezervace()` v témž běhu; `zrusQrProdejHotove` **každá chybová větev** (`NeverohodnyCas`, `ZarizeniNeovereno`, `RestartRady`, `JenOvereni`, `RadaVycerpana`, `DbNedostupna`) = nic se nezměnilo a **pád mezi kroky** (core, C3); `RestartRady` skryje Zrušit; varování před `zaevidujPropadlouQr` |
 | U9 | `celkem` = Σ položek + doplněk; bez položek jen celé Kč |
-| U10 | **VM s fake**: `volnaZ` prázdná, `neuplnost`, 4 důvody klonu, `ZmenaZVysledek` všechny, K1 (Ano → `zaplacenoQr` před `zvolZ`; Ne → karta propadlé); test ověřovacím módem 3 výsledky a B-2 zavřeno; **integrační JVM testy `core` nad produkční DB** (volba Z, klon, `RESTART_RADY`) |
+| U10 | **VM s fake**: `volnaZ` prázdná, `neuplnost`, 4 důvody klonu, `ZmenaZVysledek` všechny, K1 (Ano i Nevím → `zaplacenoQr` před `zvolZ` a pak karta; `NeverohodnyCas` → `zvolZ` se nevolá; čisté „Ne“ bez karty jen u `castkaQr = celkem`; kombinovaná → vždy karta s `odmitniPropadlouQrProdejHotove`); test ověřovacím módem 3 výsledky a B-2 zavřeno; **integrační JVM testy `core` nad produkční DB** (volba Z, klon, `RESTART_RADY`) |
 
 **Ruční (Motorola, PG, po každém PR):** U2 špatný PIN 6×, restart (zámek trvá), obnova zámkem, zmizelý zámek (banner 72 h); U3/U4 tři tržby, částečné storno; U8 QR ve dvou bankovních aplikacích (`PT:IP`), kombinovaná, Zrušit všemi cestami, zabít aplikaci na QR obrazovce; U5 PDF do Gmailu; tmavý režim, 130 % písmo.
 
@@ -364,7 +371,7 @@ VM v `commonTest` s fake `Jadro` ([REQ 13]); preview světlý/tmavý, velké pí
 
 **[Q 7] Náprava odmítnuté tržby (`26` D1).** **A (Recommended):** v 4c-2 jen stejná data, varianta (a)/(b) před ostrým provozem zvlášť · B rozhodnout teď a zahrnout.
 
-**[Q 8] Vratka bez vazby (`17` kap. 7, O10).** **A (Recommended):** podmínka ostrého provozu, [REQ 23] v C3 a tlačítko v U4 · B po pilotu (do té doby vratka jen mimo pokladnu).
+**[Q 8] Vratka bez vazby (`17` kap. 7, O10).** **A (Recommended):** podmínka ostrého provozu, [REQ 23] v C3 a tlačítko v U4 · B po pilotu (do té doby vratka jen mimo pokladnu; dialog musí říct, že je to přípustné **jen bez ostrého provozu** – vrácení hotovosti za evidovanou tržbu bez storna porušuje § 8, `03` kap. 2.3, `17` kap. 7).
 
 **Drobnosti [D] k potvrzení:** Zaplaceno s potvrzením; kurzor v Historii; max. 2 řady předvoleb; EIČ/PT:IP/pomůcka bez PINu; PIN 4–6 číslic; max. jas a `KEEP_SCREEN_ON` na QR; storno bez položek; popis zboží jen z `prodejce`; multiplatform-settings zamítnut (bezpecak).
 
@@ -395,7 +402,7 @@ VM v `commonTest` s fake `Jadro` ([REQ 13]); preview světlý/tmavý, velké pí
 | **19** | C2 | `znovuZaraditVse()` (R29) s auditem; text o `SYSTEMOVA` (kap. 4.3) |
 | **20** | C1 (+ PR D) | `UpozorneniPriOtevreni.UcetPoZmene(datum)`: potvrdit lze až po restartu a za 24 h; část „po obnově zálohy s jiným IBAN“ patří do PR D |
 | **21** | `shared` (U2) | `ProdejPristup`/`Jadro` rozšířit o QR, storno, `potvrdCasTelefonu`, `otevrenaRezervace`, `propadlaCisla`; `HotovaTrzba` + `celkem`, `typ` |
-| **22** | C3 | `zrusQrProdejHotove(poradCis)` a `odmitniPropadlouQrProdejHotove`: kontrola před prodejem, pak v jedné transakci propadnutí a tržba hotově |
+| **22** | C3 | `zrusQrProdejHotove(poradCis)` a `odmitniPropadlouQrProdejHotove`: kontrola před prodejem, pak v jedné transakci propadnutí a tržba hotově; číslo se přidělí jen přes `prideleni` (Z15); po commitu `poVznikuTrzby` (okamžitý první pokus); **stráž v `core` (i pro existující `zrusQr`):** ani jedna funkce nezruší rezervaci se zapsaným stiskem (`zaplacenoPredRestartem`) |
 | **23** | C3 | vratka bez vazby (`JINE_ZARIZENI`, `PRODEJ_NEDOSTUPNY`), limit jen měkký v UI |
 
 ### 10.2 Dopady na dokumenty
@@ -446,6 +453,12 @@ VM v `commonTest` s fake `Jadro` ([REQ 13]); preview světlý/tmavý, velké pí
 | bz D9 – nastavení | allowlist, bez bezp. příznaku, výchozí hodnoty, B zamítnuto (2.2, REQ 15) |
 | bz drobné – triviální PIN, EIČ, storno dialog, share flag | 3.1, 2.2, 3.2, 2.4 |
 | bz otázky B, C | [Q 3], [Q 4] |
+| 2. kolo – op + ke KRIT: klon s QR | „Ano“ i „Nevím“ → `zaplacenoQr` → `zvolZ` → karta; bez karty jen jednoznačné „Ne“ u čisté QR; `NeverohodnyCas` zastaví; kombinovaná vždy přes stisk + `odmitniPropadlouQrProdejHotove`; test U10 opraven (2.5, kap. 7) |
+| 2. kolo – ke DŮL: REQ 22 | `prideleni` (Z15), `poVznikuTrzby`, stráž proti zrušení rezervace se zapsaným stiskem i pro `zrusQr` (10.1) |
+| 2. kolo – ke DŮL: Q8 B | dialog: vratka mimo pokladnu jen bez ostrého provozu (§ 8) (kap. 9) |
+| 2. kolo – op DŮL: automat | `Hotovo` konečný a neblokuje, `Obsazeno` jen pro `Probiha`/`Nejasny`, typy `QR_REZERVACE`, `QR_ZRUSENO_PRODEJ_HOTOVE`, test storno → prodej (2.7) |
+| 2. kolo – op DŮL: PR 7 | uzly 7c, 7a, 7b, 7d1, 7d2; U10a závisí na 7a, 7c, 7d2; `PokladnaCore.kt` striktně sériově; kritická cesta přepočtena (1.1) |
+| 2. kolo – bz N1 | `PrikazAkce` zmrazený příkaz + test; C1 o audit obnovy PINu a 72h vypnutí (3.1, 1.1) |
 
 ---
 
