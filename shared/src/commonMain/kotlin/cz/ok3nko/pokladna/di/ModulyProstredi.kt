@@ -19,6 +19,7 @@ import cz.ok3nko.pokladna.pozadi.RelacePokladny
 import cz.ok3nko.pokladna.pozadi.StavRelace
 import cz.ok3nko.pokladna.prostredi.OvereneProstredi
 import cz.ok3nko.pokladna.prostredi.PovolenaDb
+import cz.ok3nko.pokladna.prostredi.StavStartu
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -136,6 +137,7 @@ internal class RelaceDocasna(
     }
 
     override suspend fun otevri(zalozeni: Zalozeni): OtevreniVysledek = zamek.withLock {
+        existujiciOk(aktualni.value)?.let { return@withLock it }
         aktualni.value = StavRelace.Otevira
         val vysledek = try {
             provedOtevreni(zalozeni)
@@ -205,6 +207,28 @@ internal class RelaceDocasna(
         is OtevreniVysledek.ChybaIo -> "ChybaIo kod=${v.kod}"
         is OtevreniVysledek.NeocekavanaChyba -> "NeocekavanaChyba typ=${v.typ}"
         else -> v::class.simpleName ?: "?"
+    }
+}
+
+/**
+ * Guard proti druhému otevření: ve stavu `Otevreno` se vrátí existující `Ok` (nikdy druhé `PokladnaCore` nad stejnou
+ * DB, nikdy zavření běžící instance); jinak `null` = otevřít.
+ */
+internal fun existujiciOk(stav: StavRelace): OtevreniVysledek.Ok? =
+    (stav as? StavRelace.Otevreno)?.let { OtevreniVysledek.Ok(it.core, it.core.upozorneni.value) }
+
+/**
+ * Platformní modul pro start procesu (Android i iOS): [PlatformaDb], [UlozisteKlicu] a [dodatecne] moduly (vývojové
+ * náhrady) **jen při `Povoleno`**; při `Zablokovano` je modul prázdný (hradlo je testované, docs/32 kap. 8a.2).
+ */
+internal fun platformniModulPovoleno(
+    stav: StavStartu,
+    platforma: PlatformaDb,
+    dodatecne: List<org.koin.core.module.Module>,
+): org.koin.core.module.Module = module {
+    if (stav is StavStartu.Povoleno) {
+        includes(modulPlatformyDb(platforma))
+        includes(dodatecne)
     }
 }
 

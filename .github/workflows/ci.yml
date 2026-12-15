@@ -97,6 +97,8 @@ jobs:
         run: ./gradlew :androidApp:assembleDebug --stacktrace
       - name: "shared: testy na JVM hostiteli (Android host test)"
         run: ./gradlew :shared:testAndroidHostTest --stacktrace
+      - name: "androidApp: testy vývojových náhrad (debug)"
+        run: ./gradlew :androidApp:testDebugUnitTest --stacktrace
       - name: Core – ověření schématu proti 1.db (verifyMigrations)
         run: ./gradlew :core:verifySqlDelightMigration --stacktrace
       # Release bez podpisu a bez secrets (lintVital, release zdroje); výstup se nenahrává (docs/21).

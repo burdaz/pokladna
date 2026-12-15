@@ -12,7 +12,7 @@ plugins {
 
 dependencies {
     implementation(projects.shared)
-    // Rozhraní core/eet a Koin: `startPokladnaDi(app, moduly)` a vývojové náhrady v src/debug (docs/32 kap. 8a.2)
+    // Rozhraní core/eet a Koin: `startPokladnaDi(app, moduly)` a vývojové náhrady ve zdrojové sadě debug (docs/32 kap. 8a.2)
     implementation(projects.core)
     implementation(projects.eet)
     implementation(libs.koin.core)

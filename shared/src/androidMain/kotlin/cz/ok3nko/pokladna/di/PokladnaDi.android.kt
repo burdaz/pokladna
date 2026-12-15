@@ -4,7 +4,6 @@ import android.app.Application
 import android.content.Context
 import cz.ok3nko.pokladna.core.db.ulozisteDb
 import cz.ok3nko.pokladna.log.inicializujLogovani
-import cz.ok3nko.pokladna.prostredi.StavStartu
 import cz.ok3nko.pokladna.prostredi.provedStart
 import cz.ok3nko.pokladna.prostredi.vstupyPojistky
 import org.koin.core.module.Module
@@ -18,6 +17,7 @@ import org.koin.dsl.module
  * **jen při `Povoleno`**, nikdy do grafu `Zablokovano`.
  */
 fun startPokladnaDi(app: Application, dodatecneModuly: List<Module> = emptyList()) {
+    val platformaDb = PlatformaDb(ulozisteDb = { ulozisteDb(app) }, verzeAplikace = { verzeAplikace(app) })
     provedStart(
         vstupy = vstupyPojistky(app),
         initLogu = { ladici, typ -> inicializujLogovani(app, ladiciBuild = ladici, typBinarky = typ) },
@@ -28,10 +28,7 @@ fun startPokladnaDi(app: Application, dodatecneModuly: List<Module> = emptyList(
                     single { logovani }
                     single { logovani.logger }
                 }
-                if (stav is StavStartu.Povoleno) {
-                    includes(modulPlatformyDb(PlatformaDb({ ulozisteDb(app) }, { verzeAplikace(app) })))
-                    includes(dodatecneModuly)
-                }
+                includes(platformniModulPovoleno(stav, platformaDb, dodatecneModuly))
             }
         },
     )

@@ -23,7 +23,9 @@
 #   P8  vývojové náhrady (docs/32 kap. 8a.2): balíček `cz.ok3nko.pokladna.vyvoj` (deklarace, import, adresář `vyvoj/`)
 #       jen v androidApp/src/debug/** (a testech androidApp/src/testDebug/**) a v androidApp/src/release/…/vyvoj/
 #       VyvojovaPlatforma.kt, kde smí být jen `vyvojoveModuly() = emptyList()`; `vyvojoveModuly` navíc v PokladnaApplication.kt.
-#       Kontrola dexu release: tools/release/check-apk-vyvoj.sh (CI)
+#       Release sada = allowlist řádků; v androidApp/build.gradle.kts zákaz sourceSets/srcDir/src/debug.
+#       Regexy jsou jen pojistka proti omylu (zápis s backticky nebo mezerami v názvu balíčku je obejde);
+#       SKUTEČNOU kontrolou je dex release: tools/release/check-apk-vyvoj.sh (CI)
 # Rozsah P1–P5: `shared/src/**/*.kt`, `androidApp/src/**/*.kt` (i src/debug, src/release), `iosApp/**/*.swift`;
 # testové zdroje (`src/*Test`, `src/test`) vyňaté. Povolené soubory přesnou celou cestou.
 # Komentáře se nevynechávají (zákaz platí i pro ně – stačí je přeformulovat). Literály
@@ -213,8 +215,21 @@ if [ "${1:-}" != "--samotest" ]; then
     "cz\\.ok3nko\\.pokladna\\.vyvoj" "${P8_ZDROJE[@]}" "${P8_VYJIMKY[@]}" ":(exclude,literal)$PA"
   hledej P8 "vyvojoveModuly mimo debug, release a PokladnaApplication" \
     "vyvojoveModuly" "${P8_ZDROJE[@]}" "${P8_VYJIMKY[@]}" ":(exclude,literal)$PA"
-  hledej P8 "release sada vyvojoveModuly smí vracet jen emptyList() (žádný module/single)" \
-    "module[[:space:]]*\\{|single[[:space:]]*[<({]|listOf[[:space:]]*\\(" "$VR"
+  hledej P8 "sourceSets/srcDir/src/debug v androidApp/build.gradle.kts (sada debug by se dostala do release)" \
+    "sourceSets|srcDir|src/debug" "$GA"
+  # release sada: allowlist řádků (package, import Module, komentáře, prázdné řádky, přesně prázdný seznam)
+  P8_POVOLENY_RADEK="package cz\\.ok3nko\\.pokladna\\.vyvoj|import org\\.koin\\.core\\.module\\.Module|//.*|/\\*\\*?|/\\*\\*?([^*]|\\*[^/])*\\*/|[[:space:]]*\\*([^/].*)?|[[:space:]]*\\*/|[[:space:]]*|fun vyvojoveModuly\\(\\): List<Module> = emptyList\\(\\)"
+  set +e
+  cizi=$(git grep -n -v -E -e "^($P8_POVOLENY_RADEK)$" -- ':(glob)androidApp/src/release/**/*.kt')
+  rc=$?
+  set -e
+  case $rc in
+    0) printf '%s\n' "$cizi" >&2
+       echo "kontrola-prostredi: PORUŠENÍ P8 – release sada smí mít jen povolené řádky (vyvojoveModuly() = emptyList())" >&2
+       poruseni=$((poruseni + 1)) ;;
+    1) ;;
+    *) echo "kontrola-prostredi: git grep selhal (P8 allowlist, $rc)" >&2; exit 2 ;;
+  esac
   set +e
   cesty=$(git ls-files -- ':(glob)**/vyvoj/**' ":(exclude,glob)androidApp/src/debug/**" \
     ":(exclude,glob)androidApp/src/testDebug/**" ":(exclude,literal)$VR")
@@ -428,6 +443,17 @@ pripad 0 "P8 debug sada povolena"                "$DV/VyvojovyTrezor.kt" 'packag
 pripad 0 "P8 testDebug povolen"                  androidApp/src/testDebug/kotlin/cz/ok3nko/pokladna/vyvoj/T.kt 'package cz.ok3nko.pokladna.vyvoj'
 pripad 0 "P8 release emptyList povolen"          "$RV/VyvojovaPlatforma.kt" 'fun vyvojoveModuly(): List<Module> = emptyList()'
 pripad 1 "P8 release s listOf"                   "$RV/VyvojovaPlatforma.kt" 'fun vyvojoveModuly() = listOf(x)'
+pripad 1 "P8 release emptyList + module(true)"   "$RV/VyvojovaPlatforma.kt" 'fun vyvojoveModuly(): List<Module> = emptyList<Module>() + module(true) { factory<Z> { object : Z {} } }'
+pripad 1 "P8 release přidaná funkce"             "$RV/VyvojovaPlatforma.kt" 'val x = 1'
+pripad 1 "P8 release kód za komentářem"          "$RV/VyvojovaPlatforma.kt" '*/ val x = 1'
+pripad 0 "P8 release komentáře povoleny"         "$RV/VyvojovaPlatforma.kt" '/** komentář `vyvoj` */
+// řádek
+/*
+ * blok
+ */'
+pripad 1 "P8 gradle sourceSets"                  "$GA" 'sourceSets { }'
+pripad 1 "P8 gradle srcDir"                      "$GA" 'java.srcDir("src/x")'
+pripad 1 "P8 gradle src/debug"                   "$GA" '// src/debug'
 pripad 1 "P8 release s module"                   "$RV/VyvojovaPlatforma.kt" 'fun vyvojoveModuly() = module { }'
 pripad 1 "P8 jiný soubor v release vyvoj"        "$RV/VyvojovyTrezor.kt" 'class VyvojovyTrezor'
 pripad 1 "P8 balíček v release mimo sadu"        androidApp/src/release/kotlin/B.kt 'import cz.ok3nko.pokladna.vyvoj.VyvojovyTrezor'

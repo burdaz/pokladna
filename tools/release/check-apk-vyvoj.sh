@@ -39,13 +39,14 @@ najdi_nastroj() {
 zkontroluj() {
   local apk=$1 vystup zbytek
   [ -f "$apk" ] || chyba "APK neexistuje: $apk"
-  vystup=$("$nastroj" dex packages "$apk" 2>"$prac/err") ||
+  vystup=$("$nastroj" dex packages --defined-only "$apk" 2>"$prac/err") ||
     chyba "apkanalyzer selhal: $apk; stderr: $(head -c 2000 "$prac/err" | tr '\n' ' ')"
   printf '%s\n' "$vystup" > "$prac/vystup.txt"
   grep -q -F "$POVOLENA" "$prac/vystup.txt" ||
     chyba "v dexu není vidět $POVOLENA (minifikace? nečitelný výstup?): $apk; řádky s „vyvoj“: $(grep -i vyvoj "$prac/vystup.txt" | head -n 10 | tr '\n' '|')"
-  # po odečtení povolené třídy nesmí zůstat žádný další symbol balíčku vyvoj (holý řádek balíčku je v pořádku)
-  zbytek=$(printf '%s\n' "$vystup" | sed "s/$POVOLENA//g" | grep -E "$BALICEK\\.[A-Za-z0-9_$]" || true)
+  # každý token balíčku vyvoj musí být PŘESNĚ povolená třída (bez $ a přípon: Kt$1, Kt$x$1, KtX ap. = porušení);
+  # holý řádek balíčku (bez tečky a názvu) token nevytvoří
+  zbytek=$(grep -o -E "cz\\.ok3nko\\.pokladna\\.vyvoj\\.[^[:space:]]+" "$prac/vystup.txt" | grep -v -x -F "$POVOLENA" || true)
   if [ -n "$zbytek" ]; then
     echo "✖ $apk obsahuje vývojové náhrady mimo debug:" >&2
     printf '%s\n' "$zbytek" | head -n 20 >&2 || true
@@ -82,6 +83,10 @@ M d 1 1 1 1 $POVOLENA java.util.List vyvojoveModuly()"
   spust 1 "VyvojovyTrezor v dexu"
   printf '%s\nC d 1 1 1 1 %s.VyvojoveHodiny\n' "$dobry" "$BALICEK" > "$FALESNY_VYSTUP"
   spust 1 "VyvojoveHodiny v dexu"
+  for pripona in '$1' '$vyvojoveModuly$1' 'X'; do
+    printf '%s\nC d 1 1 1 1 %s%s\n' "$dobry" "$POVOLENA" "$pripona" > "$FALESNY_VYSTUP"
+    spust 1 "povolená třída s příponou $pripona"
+  done
   printf 'P d 1 1 1 1 cz.ok3nko.pokladna\n' > "$FALESNY_VYSTUP"
   spust 2 "chybí VyvojovaPlatformaKt (nečitelný dex)"
   [ "$selhalo" -eq 0 ] || exit 1
