@@ -30,6 +30,16 @@ SHA_RE='^[0-9a-f]{40}$'
 
 chyba() { printf 'kontrola-otisku: %s\n' "$*" >&2; exit 1; }
 
+OCHRANA_DIR='core/src/jvmTest/kotlin/cz/ok3nko/pokladna/core/db'
+
+# upozorni <popis> – stderr (jen pevné texty); v GitHub Actions navíc anotace s PEVNÝM textem (bez cest a vstupů z PR)
+upozorni() {
+  printf 'kontrola-otisku: UPOZORNĚNÍ: %s – povinné zdůvodnění v popisu PR a review bezpecaka\n' "$1" >&2
+  if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+    echo '::warning::Kontrola otisků schématu: změna chráněné části (vydané otisky, algoritmus, generátor nebo CI) – nutné zdůvodnění v popisu PR a review bezpecaka'
+  fi
+}
+
 # je_schema <cesta> – 0 = cesta mění schéma (.sq, .sqm, databases/N.db)
 je_schema() {
   case $1 in
@@ -81,8 +91,16 @@ parsuj_data() {
 # nebo ABSENT (verze v souboru není) pro OtiskSchematuVydane.kt na stdin
 vydane_stav() {
   awk -v n="$1" '
-    BEGIN { stav = "ABSENT"; hledej = 0 }
+    BEGIN { stav = "ABSENT"; hledej = 0; decl = 0 }
     {
+      # před deklarací jen hlavička a KDoc; po ní je jakýkoli blokový komentář chyba tvaru (fail-closed)
+      if (decl == 0) {
+        if ($0 ~ /^internal val OTISKY_VYDANE/) decl = 1
+        next
+      }
+      if ($0 ~ /\/\*/) { print "BLOCK"; konec = 1; exit }
+      if ($0 ~ /^[[:space:]]*\/\//) next
+      sub(/[[:space:]]*\/\/.*$/, "")
       if (hledej == 1) {
         if ($0 ~ /^[[:space:]]*$/) next
         stav = ($0 ~ /^[[:space:]]*\),?[[:space:]]*$/) ? "EMPTY" : "OK"
@@ -96,12 +114,12 @@ vydane_stav() {
         else { stav = "OK" }
       }
     }
-    END { print stav }
+    END { if (konec != 1) print stav }
   '
 }
 
 vazba_zmen() {
-  local base=$1 head=$2 seznam p data_zmena=0 schema_zmena=0 vydane_zmena=0 algoritmus_zmena=0 pocet=0
+  local base=$1 head=$2 seznam p data_zmena=0 schema_zmena=0 vydane_zmena=0 algoritmus_zmena=0 ochrana_zmena=0 pocet=0
   [[ $base =~ $SHA_RE ]] && [[ $head =~ $SHA_RE ]] || chyba "base nebo head není SHA (40 hex)"
   seznam=$(mktemp) || chyba "mktemp selhal"
   # do souboru, ne rourou: exit kód gitu se musí zkontrolovat (NUL v proměnné bash neudrží)
@@ -114,9 +132,13 @@ vazba_zmen() {
     elif [ "$p" = "$VYDANE" ]; then
       vydane_zmena=1
     elif [ "$p" = "$ALGORITMUS" ]; then
-      # algoritmus otisku mění data i bez změny schématu; vždy s upozorněním (viz níže)
+      # algoritmus otisku smí změnit data i bez změny schématu (jen povoluje, nevyžaduje); vždy s upozorněním
       algoritmus_zmena=1
-      schema_zmena=1
+      ochrana_zmena=1
+    elif case $p in "$OCHRANA_DIR"/OtiskReprodukce.kt | "$OCHRANA_DIR"/OtiskReprodukceTest.kt | \
+      "$OCHRANA_DIR"/OtiskSchematuGenerator.kt | "$OCHRANA_DIR"/OtiskVydaneTest.kt | \
+      tools/ci/kontrola-otisku.sh | .github/workflows/ci.yml) true ;; *) false ;; esac; then
+      ochrana_zmena=1
     elif [ "$p" = "$TOML" ]; then
       # jen řádek verze SQLDelight, ne jiné závislosti
       if git diff -U0 --no-ext-diff "$base...$head" -- "$TOML" 2>/dev/null | grep -Eq '^[+-]sqldelight[[:space:]]*='; then
@@ -129,13 +151,16 @@ vazba_zmen() {
   rm -f "$seznam"
   [ "$pocet" -gt 0 ] || chyba "prázdný seznam změn"
   if [ "$vydane_zmena" -eq 1 ]; then
-    echo "kontrola-otisku: UPOZORNĚNÍ: změna OtiskSchematuVydane.kt (vydání) – povinné zdůvodnění v popisu PR a review bezpecaka" >&2
+    upozorni "změna OtiskSchematuVydane.kt (vydání)"
   fi
   if [ "$algoritmus_zmena" -eq 1 ]; then
-    echo "kontrola-otisku: UPOZORNĚNÍ: změna OtiskSchematu.kt (algoritmus otisku) – povinné zdůvodnění v popisu PR a review bezpecaka" >&2
+    upozorni "změna OtiskSchematu.kt (algoritmus otisku)"
+  fi
+  if [ "$ochrana_zmena" -eq 1 ]; then
+    upozorni "změna generátoru, reprodukce, testů otisků, kontroly otisků nebo CI"
   fi
   if [ "$data_zmena" -eq 1 ] && git cat-file -e "$base:$DATA" 2>/dev/null; then
-    [ "$schema_zmena" -eq 1 ] || chyba "OtiskSchematuData.kt se změnil bez změny schématu (.sq/.sqm/N.db/verze SQLDelight)"
+    [ "$schema_zmena" -eq 1 ] || [ "$algoritmus_zmena" -eq 1 ] || chyba "OtiskSchematuData.kt se změnil bez změny schématu (.sq/.sqm/N.db/verze SQLDelight)"
   elif [ "$data_zmena" -eq 0 ]; then
     [ "$schema_zmena" -eq 0 ] || chyba "změna schématu (.sq/.sqm/N.db/verze SQLDelight) bez přegenerovaného OtiskSchematuData.kt"
   fi
@@ -143,9 +168,15 @@ vazba_zmen() {
 }
 
 kontrola_tagu() {
-  local tagy t n max stromy radek stav head_trojice='' tag_data tag_trojice
+  local tagy t n max stromy radek stav head_trojice='' tag_data tag_trojice p a b
+  # mělký klon by tagy skryl a kontrola by prošla naprázdno
+  [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = "false" ] ||
+    chyba "repozitář je mělký (nebo to nelze zjistit) – kontrola tagů potřebuje plnou historii"
   tagy=$(git tag --list 'v*') || chyba "git tag selhal"
   [ -f "$VYDANE" ] || chyba "chybí $VYDANE"
+  if [ -z "$tagy" ] && grep -Eq '^[[:space:]]+[0-9]+L[[:space:]]+to[[:space:]]+mapOf\(' "$VYDANE"; then
+    chyba "OtiskSchematuVydane.kt není prázdný, ale žádný tag v* nebyl nalezen (chybí tagy v checkoutu?)"
+  fi
   while IFS= read -r t; do
     [ -n "$t" ] || continue
     stromy=$(git ls-tree --name-only "refs/tags/$t" -- "$DATABASES/") || chyba "git ls-tree selhal pro tag $(printf %q "$t")"
@@ -161,8 +192,19 @@ kontrola_tagu() {
     case $stav in
       OK) ;;
       EMPTY) chyba "verze schématu $max tagu $(printf %q "$t") má v OtiskSchematuVydane.kt prázdnou mapu" ;;
+      BLOCK) chyba "OtiskSchematuVydane.kt obsahuje blokový komentář za deklarací – neznámý tvar" ;;
       *) chyba "verze schématu $max tagu $(printf %q "$t") není v OtiskSchematuVydane.kt" ;;
     esac
+    # vydaná verze nesmí získat klíč: N.db (a N.sql) v tagu a v HEAD bajtově shodné (stejný blob)
+    for p in "$DATABASES/$max.db" "$DATABASES/$max.sql"; do
+      a=$(git rev-parse --verify -q "refs/tags/$t:$p" 2>/dev/null) || a=''
+      if [ -z "$a" ]; then
+        [[ $p == *.db ]] && chyba "tag $(printf %q "$t") nemá $(printf %q "$p")"
+        continue
+      fi
+      b=$(git rev-parse --verify -q "HEAD:$p" 2>/dev/null) || b=''
+      [ "$a" = "$b" ] || chyba "vydaný $(printf %q "$p") z tagu $(printf %q "$t") se v HEAD liší nebo chybí"
+    done
     # b) otisky z tagu musí být i v pracovním stromu (vydané otisky nikdy nezmizí)
     if [ -z "$head_trojice" ]; then
       [ -f "$DATA" ] || chyba "chybí $DATA"
@@ -312,7 +354,20 @@ pr chyba "data + jen README" "$DATA" README.md
 pr chyba "data + .sq mimo sqldelight" "$DATA" core/src/commonMain/kotlin/Foo.sq
 pr ok "data + algoritmus otisku (upozornění)" "$DATA" "$ALGORITMUS"
 hlaska "algoritmus otisku"
-pr chyba "algoritmus otisku bez dat" "$ALGORITMUS"
+pr ok "algoritmus otisku bez dat (jen povoluje)" "$ALGORITMUS"
+pr ok "změna generátoru (upozornění)" "$OCHRANA_DIR/OtiskSchematuGenerator.kt"
+hlaska "UPOZORN"
+pr ok "změna kontroly otisků a CI (upozornění)" tools/ci/kontrola-otisku.sh .github/workflows/ci.yml
+hlaska "UPOZORN"
+pr chyba "data + jen generátor (nepovoluje)" "$DATA" "$OCHRANA_DIR/OtiskReprodukce.kt"
+# anotace jen v Actions a jen s pevným textem
+g read-tree "$zaklad"
+pridej "$OCHRANA_DIR/OtiskVydaneTest.kt" 'zmena'
+c=$(uloz "$zaklad")
+anot=$(cd "$repo" && GITHUB_ACTIONS=true "$skript" pull_request "$zaklad" "$c" 2>/dev/null) || true
+case $anot in "::warning::Kontrola otisků"*) ;; *) echo "samotest SELHAL: chybí ::warning:: v Actions"; selhalo=$((selhalo + 1)) ;; esac
+anot=$(cd "$repo" && GITHUB_ACTIONS= "$skript" pull_request "$zaklad" "$c" 2>/dev/null) || true
+case $anot in *"::warning::"*) echo "samotest SELHAL: ::warning:: mimo Actions"; selhalo=$((selhalo + 1)) ;; esac
 
 # toml: jen řádek verze SQLDelight je změna schématu
 g read-tree "$zaklad"
@@ -358,6 +413,17 @@ over chyba "špatný počet argumentů" pull_request "$zaklad"
 over ok "push: jen tagy (žádné)" push "" ""
 
 # tagy
+over ok "push: bez tagů a s prázdnými vydanými" push "" ""
+vydane_pracovni "$(vydane_text 1)"
+over chyba "vydané neprázdné, ale žádné tagy" push "" ""
+hlaska "žádný tag"
+vydane_pracovni 'internal val OTISKY_VYDANE: Map<Long, Map<String, Set<String>>> = emptyMap()'
+# HEAD: základ + 2.db + 3.db (tag v0.1.0 má jen 1.db; databáze v HEAD musí být s tagy bajtově shodné)
+g read-tree "$zaklad"
+pridej "$DATABASES/2.db" 'binární 2'
+pridej "$DATABASES/3.db" 'binární 3'
+hlava=$(uloz "$zaklad")
+g update-ref HEAD "$hlava"
 g read-tree "$zaklad"
 g tag v0.1.0 "$zaklad"
 over chyba "tag s databases/1.db a bez vydaných" push "" ""
@@ -379,6 +445,28 @@ g tag v0.2.0 "$c2"
 over chyba "tag s verzí 2 mezi vydanými jen 1" push "" ""
 vydane_pracovni "$(vydane_text 1 2)"
 over ok "obě verze vydané" push "" ""
+# komentáře ve vydaných
+vydane_pracovni $'internal val OTISKY_VYDANE: Map<Long, Map<String, Set<String>>> = mapOf(\n    // 1L to mapOf(\n    // 2L to mapOf(\n)'
+over chyba "komentář nesmí projít jako obsah" push "" ""
+vydane_pracovni $'internal val OTISKY_VYDANE: Map<Long, Map<String, Set<String>>> = mapOf(\n    1L to mapOf( // x\n    ),\n    2L to mapOf(\n        "a" to setOf("x"),\n    ),\n)'
+over chyba "verze 1 s prázdnou mapou a komentářem na řádku" push "" ""
+hlaska "prázdnou mapu"
+vydane_pracovni $'/** 1L to mapOf(\n */\ninternal val OTISKY_VYDANE: Map<Long, Map<String, Set<String>>> = mapOf(\n    /* x */\n    1L to mapOf(\n        "a" to setOf("x"),\n    ),\n)'
+over chyba "blokový komentář za deklarací" push "" ""
+hlaska "blokový komentář"
+vydane_pracovni "$(printf '/**\n * KDoc 1L to mapOf(\n */\n'; vydane_text 1 2)"
+over ok "KDoc před deklarací je v pořádku" push "" ""
+vydane_pracovni "$(vydane_text 1 2)"
+# vydaná verze nesmí získat klíč: N.db v HEAD se liší od tagu
+g read-tree "$zaklad"
+pridej "$DATABASES/1.db" 'jiný obsah'
+pridej "$DATABASES/2.db" 'binární 2'
+pridej "$DATABASES/3.db" 'binární 3'
+g update-ref HEAD "$(uloz "$zaklad")"
+over chyba "1.db v HEAD se liší od tagu" push "" ""
+hlaska "liší"
+g update-ref HEAD "$hlava"
+over ok "HEAD shodný s tagy" push "" ""
 
 # otisky z tagů musí zůstat v pracovním stromu
 data_pracovni "$(data_text 1 table:a:a "$H1" "$H2")"

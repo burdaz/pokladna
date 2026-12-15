@@ -20,15 +20,15 @@ internal typealias MapaOtisku = Map<Long, Map<String, Set<String>>>
  *   jinak `databases/N.db`. Migrovaná DB s chybějícím nebo přebytečným objektem, nebo se strukturní neshodou
  *   (normalizované SQL) = chyba, nic se nepočítá dál.
  * - `OTISKY[n]` = otisk referenční DB verze `n` ∪ každá `M.db` (`M < n`) zmigrovaná na `n` ∪ `OTISKY_VYDANE[n]`.
- * - U vydaných verzí ([OTISKY_VYDANE]) se navíc přidají dosavadní otisky; vydané verzi se nikdy nepřidá klíč,
- *   který referenční DB nemá, a každá vydaná verze musí mít `databases/N.db` (jinak chyba).
+ * - Nic navíc se nelegalizuje: u vydané verze ([OTISKY_VYDANE]) musí klíče `OTISKY_VYDANE[v]` přesně odpovídat
+ *   referenční `N.db` (vydaná verze nezíská ani neztratí objekt) a každá vydaná verze musí mít `databases/N.db`.
  */
 internal object OtiskReprodukce {
     class Vysledek(val otisky: SortedMap<Long, SortedMap<String, SortedSet<String>>>, val dumpy: Map<Long, String>)
 
     private class Nacteno(val snimek: List<ObjektSchematu>, val otisky: Map<String, String>)
 
-    fun spocti(databases: File, vydane: MapaOtisku, dosavadni: MapaOtisku): Vysledek {
+    fun spocti(databases: File, vydane: MapaOtisku): Vysledek {
         assertTrue(databases.isDirectory, "adresář databases neexistuje")
         val aktualni = PokladnaDb.Schema.version
         val dbSoubory = databases.listFiles().orEmpty()
@@ -63,7 +63,6 @@ internal object OtiskReprodukce {
             }
         }
         for ((v, objekty) in vydane) pridejVydanou(vysledek, reference, v, objekty)
-        for ((v, objekty) in dosavadni) if (v in vydane.keys) pridejVydanou(vysledek, reference, v, objekty)
         val dumpy = ctene.mapValues { (_, c) -> DumpSchematu.format(c.snimek) }
         return Vysledek(vysledek, dumpy)
     }
@@ -75,8 +74,13 @@ internal object OtiskReprodukce {
         objekty: Map<String, Set<String>>,
     ) {
         val ref = reference[v] ?: fail("vydaná verze $v nemá databases/$v.db")
-        val cizi = objekty.keys - ref.otisky.keys
-        if (cizi.isNotEmpty()) fail("vydané otisky verze $v mají klíč, který referenční DB nemá: $cizi; nic nezapsáno")
+        if (objekty.keys != ref.otisky.keys) {
+            fail(
+                "vydaná verze $v: klíče OTISKY_VYDANE se liší od referenční DB " +
+                    "(navíc ve vydaných: ${objekty.keys - ref.otisky.keys}, chybí: ${ref.otisky.keys - objekty.keys}); " +
+                    "vydaná verze nesmí získat ani ztratit objekt; nic nezapsáno",
+            )
+        }
         for ((k, o) in objekty) vysledek.getValue(v).getValue(k) += o
     }
 

@@ -25,6 +25,14 @@ class OtiskVydaneTest {
     }
 
     @Test
+    fun vydaneJsouNeprazdne() {
+        for ((verze, vydane) in OTISKY_VYDANE) {
+            assertTrue(vydane.isNotEmpty(), "vydaná verze $verze: prázdná mapa objektů")
+            for ((klic, otisky) in vydane) assertTrue(otisky.isNotEmpty(), "vydaná verze $verze $klic: prázdná množina")
+        }
+    }
+
+    @Test
     fun vydaneVerzeJsouNejvyseAktualni() {
         assertTrue(OTISKY_VYDANE.keys.all { it in 1..PokladnaDb.Schema.version })
     }

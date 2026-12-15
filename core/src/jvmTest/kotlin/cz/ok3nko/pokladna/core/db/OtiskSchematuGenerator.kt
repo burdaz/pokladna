@@ -13,8 +13,8 @@ import kotlin.test.fail
  *
  * Přepíše `OtiskSchematuData.kt` a ke každému `databases/N.db` zapíše textový dump `N.sql`. Výpočet je v
  * [OtiskReprodukce] (sdílí ho `OtiskReprodukceTest`, který v CI hlídá, že data jdou z `.sq`/`N.db` zreprodukovat).
- * Vydané verze ([OTISKY_VYDANE]) se jen doplní: k dosavadním otiskům se přidává, nic se neodebere; nevydané verze se
- * přepíší celé.
+ * Nic navíc se nelegalizuje: povolené otisky = reprodukce z `.sq`/`N.db` ∪ [OTISKY_VYDANE]. Dosavadní varianta vydané
+ * verze, která v reprodukci není, je chyba (musí se ručně doplnit do [OTISKY_VYDANE]).
  */
 class OtiskSchematuGenerator {
 
@@ -30,7 +30,16 @@ class OtiskSchematuGenerator {
         val databases = File(System.getProperty("pokladna.schemaDatabases") ?: error("chybí pokladna.schemaDatabases"))
         val cil = File(System.getProperty("pokladna.otiskData") ?: error("chybí pokladna.otiskData"))
         assertTrue(databases.isDirectory, "adresář databases neexistuje")
-        val v = OtiskReprodukce.spocti(databases, OTISKY_VYDANE, OTISKY)
+        val v = OtiskReprodukce.spocti(databases, OTISKY_VYDANE)
+        for ((verze, objekty) in OTISKY) {
+            if (verze !in OTISKY_VYDANE) continue
+            for ((k, o) in objekty) {
+                val chybi = o - v.otisky[verze].orEmpty()[k].orEmpty()
+                if (chybi.isNotEmpty()) {
+                    fail("vydaná verze $verze $k: varianta by zmizela, doplňte ji do OTISKY_VYDANE: $chybi; nic nezapsáno")
+                }
+            }
+        }
         for ((n, dump) in v.dumpy) File(databases, "$n.sql").writeText(dump)
         cil.writeText(zdroj(v.otisky))
         println("Zapsáno: ${cil.name}, dumpy ${v.dumpy.keys.sorted().joinToString { "$it.sql" }}")
