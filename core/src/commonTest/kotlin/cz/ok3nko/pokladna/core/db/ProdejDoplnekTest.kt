@@ -239,7 +239,7 @@ class ProdejDoplnekTest {
         val a = c.prodej.prodejHotove(emptyList(), h(1_000)).ok()
         val b = c.prodej.prodejHotove(emptyList(), h(1_000)).ok()
         c.zapis.zapis {
-            c.driver.execute(null, "UPDATE trzba SET stav_eet = 'ODMITNUTA' WHERE id = ${a.id.hodnota}", 0)
+            c.driver.odmitniTrzbu(a.id.hodnota)
         }
         assertEquals(
             ProdejVysledek.StornoNelze(DuvodStorna.PREVYSUJE_ZBYTEK),

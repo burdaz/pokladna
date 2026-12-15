@@ -39,7 +39,7 @@ CREATE TABLE cislo_dokladu (
   stav TEXT AS StavCisla NOT NULL CHECK (stav IN ('REZERVOVANO', 'POUZITO', 'PROPADLO')),
   pridelen INTEGER NOT NULL,
   uzavren INTEGER,
-  duvod_propadnuti TEXT AS DuvodPropadnuti CHECK (duvod_propadnuti IN ('ZRUSENO', 'NEDOKONCENO', 'OBNOVA_ZALOHY')),
+  duvod_propadnuti TEXT AS DuvodPropadnuti,
   UNIQUE (rok, zarizeni, poradi),
   FOREIGN KEY (rok, zarizeni) REFERENCES ciselna_rada (rok, zarizeni),
   CHECK (porad_cis = printf('%02d%d%07d', rok % 100, zarizeni, poradi)),
@@ -49,6 +49,16 @@ CREATE TABLE cislo_dokladu (
 );
 
 CREATE UNIQUE INDEX cislo_jedna_rezervace ON cislo_dokladu (stav) WHERE stav = 'REZERVOVANO';
+
+-- O11 [F2] (docs/28 kap. 3.3): výčet duvod_propadnuti ve vyměnitelných triggerech (INSERT i UPDATE), ne v CHECK;
+-- NULL povolený (shodu se stavem PROPADLO drží CHECK výše)
+CREATE TRIGGER cislo_propadnuti_i BEFORE INSERT ON cislo_dokladu
+WHEN new.duvod_propadnuti IS NOT NULL AND new.duvod_propadnuti NOT IN ('ZRUSENO', 'NEDOKONCENO', 'OBNOVA_ZALOHY')
+BEGIN SELECT RAISE(ABORT, 'duvod propadnuti mimo vycet'); END;
+
+CREATE TRIGGER cislo_propadnuti_u BEFORE UPDATE ON cislo_dokladu
+WHEN new.duvod_propadnuti IS NOT NULL AND new.duvod_propadnuti NOT IN ('ZRUSENO', 'NEDOKONCENO', 'OBNOVA_ZALOHY')
+BEGIN SELECT RAISE(ABORT, 'duvod propadnuti mimo vycet'); END;
 
 CREATE TRIGGER cislo_identita_nemenna
 BEFORE UPDATE OF porad_cis, rok, zarizeni, poradi, ucel, pridelen ON cislo_dokladu

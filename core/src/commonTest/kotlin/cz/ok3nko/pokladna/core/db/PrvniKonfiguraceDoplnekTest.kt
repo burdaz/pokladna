@@ -204,7 +204,7 @@ class PrvniKonfiguraceDoplnekTest {
             t.potvrd(t.trzba())
         }
         c.zapis.zapis {
-            c.driver.execute(null, "UPDATE trzba SET stav_eet = 'ODMITNUTA' WHERE id = $odmitnuta", 0)
+            c.driver.odmitniTrzbu(odmitnuta)
         }
         val nove = UdajePokladny("CZ00000018", 15, ID_POKL, 2000)
         val vse = setOf(

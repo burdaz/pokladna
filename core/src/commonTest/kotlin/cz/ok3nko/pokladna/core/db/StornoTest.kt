@@ -86,7 +86,7 @@ class StornoTest {
         val c = Otevirac(adresar).prodejni()
         val p = c.prodej.prodejHotove(emptyList(), h(1_000)).ok()
         c.zapis.zapis {
-            c.driver.execute(null, "UPDATE trzba SET stav_eet = 'ODMITNUTA' WHERE id = ${p.id.hodnota}", 0)
+            c.driver.odmitniTrzbu(p.id.hodnota)
         }
         val s = c.prodej.storno(p.id, h(1_000), ZpusobVraceni.HOTOVE).ok()
         assertEquals(listOf(VarovaniProdeje.PuvodniOdmitnuta), s.varovani)
@@ -133,6 +133,54 @@ class StornoTest {
                 2,
             ),
         )
+        overInvariantRady(c.driver)
+    }
+
+    /**
+     * Review schémového PR (op 1, bz 2, bz 6): storno přes ProdejService nese číslo prodeje (puvodni_porad_cis), takže
+     * jde převést podle N11; po převodu počítá převedené storno do zbytku aplikace (sumaStoren → StornoNelze)
+     * i trigger.
+     */
+    @Test
+    fun stornoNeseCisloProdejeAPrevodN11() = sCore { adresar ->
+        val o = Otevirac(adresar)
+        val c = o.prodejni()
+        val p = c.prodej.prodejHotove(emptyList(), h(1_000)).ok()
+        o.hodiny.posun(366L * 86_400)
+        val s = c.prodej.storno(p.id, h(600), ZpusobVraceni.HOTOVE).ok()
+        assertEquals(
+            listOf("${p.id.hodnota}|∅|${p.poradCis}"),
+            c.driver.radky(
+                "SELECT puvodni_trzba_id, duvod_bez_vazby, puvodni_porad_cis FROM trzba WHERE id = ${s.id.hodnota}",
+                3,
+            ),
+        )
+        val rokProdeje = c.driver.dotazString("SELECT rok FROM cislo_dokladu WHERE porad_cis = '${p.poradCis}'")
+        val rokStorna = c.driver.dotazString("SELECT rok FROM cislo_dokladu WHERE porad_cis = '${s.poradCis}'")
+        assertEquals(rokProdeje!!.toInt() + 1, rokStorna!!.toInt())
+        c.zapis.zapis {
+            c.driver.exec(
+                "INSERT INTO udalost (cas, typ, detail) " +
+                    "VALUES (1, 'ROCNI_MAZANI', 'rok=$rokProdeje;trzba_max=${s.id.hodnota}')",
+            )
+            c.driver.exec(
+                "UPDATE trzba SET puvodni_trzba_id = NULL, duvod_bez_vazby = 'PRODEJ_NEDOSTUPNY' " +
+                    "WHERE id = ${s.id.hodnota}",
+            )
+        }
+        assertEquals(
+            listOf("∅|PRODEJ_NEDOSTUPNY|${p.poradCis}"),
+            c.driver.radky(
+                "SELECT puvodni_trzba_id, duvod_bez_vazby, puvodni_porad_cis FROM trzba WHERE id = ${s.id.hodnota}",
+                3,
+            ),
+        )
+        // zbytek prodeje 400: převedené storno se počítá (výsledek StornoNelze, ne výjimka triggeru)
+        assertEquals(
+            ProdejVysledek.StornoNelze(DuvodStorna.PREVYSUJE_ZBYTEK),
+            c.prodej.storno(p.id, h(401), ZpusobVraceni.HOTOVE),
+        )
+        c.prodej.storno(p.id, h(400), ZpusobVraceni.HOTOVE).ok()
         overInvariantRady(c.driver)
     }
 }

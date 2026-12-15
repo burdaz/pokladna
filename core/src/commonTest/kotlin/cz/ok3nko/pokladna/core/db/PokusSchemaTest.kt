@@ -12,6 +12,8 @@ class PokusSchemaTest {
     private val chk = "CHECK constraint failed"
     private val vznik = "pokus vznika jen jako PROBIHA k cekajici trzbe"
     private val prvni = "prvni_zaslani neodpovida historii pokusu"
+    private val vysl = "vysledek pokusu je nekonzistentni"
+    private val cert = "pokus jen s aktivnim certifikatem platnym po odeslani"
 
     @Test
     fun checkVzniku() = sDb { t ->
@@ -57,9 +59,9 @@ class PokusSchemaTest {
         t.odmitne(chk, pr) { t.ukonci(p, StavPokusu.PRIJATO) }
         t.odmitne(chk, pr) { t.ukonci(p, StavPokusu.PRIJATO, pok = u) }
         t.odmitne(chk, pr) { t.ukonci(p, StavPokusu.ODMITNUTO, pok = u, datPrij = 1) }
-        t.odmitne(chk, pr) { t.ukonci(p, StavPokusu.LOKALNI_CHYBA) }
-        t.odmitne(chk, pr) { t.ukonci(p, StavPokusu.NEPLATNA_ODPOVED) }
-        t.odmitneSql(chk, "UPDATE pokus_odeslani SET stav = 'NEDORUCENO' WHERE id = $p", pr)
+        t.odmitne(vysl, pr) { t.ukonci(p, StavPokusu.LOKALNI_CHYBA) }
+        t.odmitne(vysl, pr) { t.ukonci(p, StavPokusu.NEPLATNA_ODPOVED) }
+        t.odmitneNekterou(listOf(chk, vysl), "UPDATE pokus_odeslani SET stav = 'NEDORUCENO' WHERE id = $p", pr)
         t.odmitneSql(chk, "UPDATE pokus_odeslani SET ukonceno = 1 WHERE id = $p", pr)
         t.odmitneSql(chk, "UPDATE pokus_odeslani SET test = 2 WHERE id = $p", pr)
         t.odmitneSql(chk, "UPDATE pokus_odeslani SET podpis_overen = 2 WHERE id = $p", pr)
@@ -79,24 +81,25 @@ class PokusSchemaTest {
     @Test
     fun vznikJenProbihaKCekajici() = sDb { t ->
         val tr = t.trzba()
-        for (s in listOf("PRIJATO", "PRERUSENO", "LOKALNI_CHYBA")) {
+        // důvod konzistentní se stavem, aby odmítla právě stráž vzniku (ne konzistence výsledku)
+        for ((s, d) in listOf("PRIJATO" to "NULL", "PRERUSENO" to "NULL", "LOKALNI_CHYBA" to "'PODPIS'")) {
             t.odmitneSql(
                 vznik,
                 t.insert(
                     "pokus_odeslani",
-                    t.pokusRadek(tr) + ("stav" to lit(s)) + ("ukonceno" to "1") + ("duvod" to "'PODPIS'"),
+                    t.pokusRadek(tr) + ("stav" to lit(s)) + ("ukonceno" to "1") + ("duvod" to d),
                 ),
                 "pokus_odeslani",
             )
         }
         t.odmitneSql(vznik, t.insert("pokus_odeslani", t.pokusRadek(9999)), "pokus_odeslani")
         val odm = t.trzba()
-        t.sql("UPDATE trzba SET stav_eet = 'ODMITNUTA' WHERE id = $odm")
+        t.odmitni(odm)
         t.odmitne(vznik, "pokus_odeslani") { t.pokus(odm) }
         val pot = t.trzba()
         t.potvrd(pot)
         t.odmitne(vznik, "pokus_odeslani") { t.pokus(pot) }
-        t.sql("UPDATE trzba SET stav_eet = 'CEKA' WHERE id = $odm")
+        t.znovuZarad(odm)
         t.pokus(odm)
     }
 
@@ -282,7 +285,7 @@ class PokusSchemaTest {
         )) {
             t.selze(t.insert(pr, t.pokusRadek(tr2) + ("prvni_zaslani" to h)), pr)
         }
-        t.odmitneSql(vznik, t.insert(pr, t.pokusRadek(tr2) + ("stav" to "NULL")), pr)
+        t.odmitneNekterou(listOf(vznik, vysl), t.insert(pr, t.pokusRadek(tr2) + ("stav" to "NULL")), pr)
         assertEquals(0L, t.pocet(pr, "trzba_id = $tr2"))
     }
 
@@ -326,6 +329,8 @@ class PokusSchemaTest {
             P(StavPokusu.NEPLATNA_ODPOVED, 3L, DuvodPokusu.UUID_NESOUHLASI),
             P(StavPokusu.LOKALNI_CHYBA, null, DuvodPokusu.ZASTARALA),
             P(StavPokusu.LOKALNI_CHYBA, null, DuvodPokusu.SESTAVENI),
+            P(StavPokusu.LOKALNI_CHYBA, null, DuvodPokusu.PRED_ODESLANIM),
+            P(StavPokusu.NEPLATNA_ODPOVED, null, DuvodPokusu.PODPIS_NEOVEREN),
             P(StavPokusu.PRERUSENO, null, null),
         )
         val neplatne = listOf(
@@ -352,10 +357,16 @@ class PokusSchemaTest {
             P(StavPokusu.LOKALNI_CHYBA, null, DuvodPokusu.POK_NEPLATNY),
             P(StavPokusu.LOKALNI_CHYBA, null, DuvodPokusu.SIT),
             P(StavPokusu.PRERUSENO, null, DuvodPokusu.TIMEOUT),
+            // O9 [F1]: PRED_ODESLANIM jen u LOKALNI_CHYBA; PODPIS_NEOVEREN jen u NEPLATNA_ODPOVED
+            P(StavPokusu.PRERUSENO, null, DuvodPokusu.PRED_ODESLANIM),
+            P(StavPokusu.NEDORUCENO, null, DuvodPokusu.PRED_ODESLANIM),
+            P(StavPokusu.NEPLATNA_ODPOVED, null, DuvodPokusu.PRED_ODESLANIM),
+            P(StavPokusu.LOKALNI_CHYBA, null, DuvodPokusu.PODPIS_NEOVEREN),
+            P(StavPokusu.ODMITNUTO, 3L, DuvodPokusu.PODPIS_NEOVEREN),
         )
         for ((stav, kod, duvod) in neplatne) {
             val p = t.pokus(t.trzba())
-            t.odmitne(chk, pr) { t.ukonci(p, stav, duvod, kodChyby = kod) }
+            t.odmitne(vysl, pr) { t.ukonci(p, stav, duvod, kodChyby = kod) }
         }
         for ((stav, kod, duvod) in platne) {
             val p = t.pokus(t.trzba())
@@ -364,9 +375,9 @@ class PokusSchemaTest {
         }
         // PRIJATO a PROBIHA bez důvodu
         val p = t.pokus(t.trzba())
-        t.odmitne(chk, pr) { t.ukonci(p, StavPokusu.PRIJATO, DuvodPokusu.TIMEOUT, pok(t.uuid(p)), t.cas) }
-        t.odmitneSql(chk, "UPDATE $pr SET duvod = 'PODPIS' WHERE id = $p", pr)
-        t.odmitne(chk, pr) { t.lokalniChyba(p, DuvodPokusu.FAULT_SERVER) }
+        t.odmitne(vysl, pr) { t.ukonci(p, StavPokusu.PRIJATO, DuvodPokusu.TIMEOUT, pok(t.uuid(p)), t.cas) }
+        t.odmitneSql(vysl, "UPDATE $pr SET duvod = 'PODPIS' WHERE id = $p", pr)
+        t.odmitne(vysl, pr) { t.lokalniChyba(p, DuvodPokusu.FAULT_SERVER) }
     }
 
     /** Kontrolor bod 4: certifikat_id je povinné; bod 5: POK pokusu má délku 39. */
@@ -374,8 +385,17 @@ class PokusSchemaTest {
     fun certifikatPovinnyAPokDelka() = sDb { t ->
         val pr = "pokus_odeslani"
         val tr = t.trzba()
-        t.odmitneSql("NOT NULL constraint failed", t.insert(pr, t.pokusRadek(tr) + ("certifikat_id" to "NULL")), pr)
-        t.odmitneSql("FOREIGN KEY constraint failed", t.insert(pr, t.pokusRadek(tr) + ("certifikat_id" to "9999")), pr)
+        // stráž certifikátu v pokus_vznik (BEFORE) předběhne NOT NULL i FK (FK bez triggeru: CiziKliceTest)
+        t.odmitneNekterou(
+            listOf("NOT NULL constraint failed", cert),
+            t.insert(pr, t.pokusRadek(tr) + ("certifikat_id" to "NULL")),
+            pr,
+        )
+        t.odmitneNekterou(
+            listOf("FOREIGN KEY constraint failed", cert),
+            t.insert(pr, t.pokusRadek(tr) + ("certifikat_id" to "9999")),
+            pr,
+        )
         val p = t.pokus(tr)
         val u = t.uuid(p)
         t.odmitne(chk, pr) { t.ukonci(p, StavPokusu.PRIJATO, pok = pok(u) + "0", datPrij = t.cas) }
