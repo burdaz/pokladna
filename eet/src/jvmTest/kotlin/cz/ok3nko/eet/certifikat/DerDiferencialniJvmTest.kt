@@ -1,11 +1,14 @@
 package cz.ok3nko.eet.certifikat
 
+import org.ietf.jgss.Oid
 import java.io.ByteArrayInputStream
 import java.math.BigInteger
 import java.security.cert.CertificateException
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.security.interfaces.RSAPublicKey
+import javax.naming.ldap.LdapName
+import javax.security.auth.x500.X500Principal
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -15,12 +18,17 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * Diferenciálně proti parseru JDK (docs/31 kap. 8.2): co přijmeme my, musí přijmout i JDK a dát stejná pole;
+ * Diferenciálně proti parseru JDK (docs/31 kap. 8.2): co přijmeme my, musí přijmout i JDK a dát stejná pole
+ * (platnost, sériové číslo, subjekt, vydavatel, CN, klíč RSA, KU, cA, SKI, AKI keyIdentifier, OID politik);
  * `INTERNI` = selhání. Opačný směr (JDK přijme, my odmítneme) je v pořádku – jsme přísnější.
  *
- * Výjimky (části, které parser podle docs/31 kap. 2.2 záměrně nečte a JDK ano): obsah neznámých rozšíření,
- * kvalifikátory politik, `authorityCertIssuer` v AKI a klíč jiný než RSA (JDK ověřuje bod EC na křivce;
- * leaf s ním odmítne `KontrolaLeaf`). Takové vstupy se při odmítnutí JDK jen počítají.
+ * Výjimky (JDK odmítne, my přijmeme), jen se počítají:
+ * - mutace se od zdroje liší **jen uvnitř `[3]` extensions** a týká se části, kterou parser podle docs/31
+ *   kap. 2.2 záměrně nečte: obsah neznámých rozšíření, kvalifikátory politik, `authorityCertIssuer` v AKI;
+ * - klíč jiný než RSA (JDK ověřuje bod EC na křivce; leaf s ním odmítne `KontrolaLeaf`).
+ *
+ * **Závisí na verzi JDK:** které části JDK parsuje a co odmítne, se mezi verzemi mění (nová známá rozšíření,
+ * přísnost kódování). Selhání po aktualizaci JDK nejdřív posoudit, zda jde o změnu JDK, nebo o chybu parseru.
  */
 class DerDiferencialniJvmTest {
 
@@ -37,9 +45,12 @@ class DerDiferencialniJvmTest {
     fun coPrijmemePrijmeIJdk() {
         val r = Random(Mutace.SEED + 2)
         var prijato = 0
-        var neprurhledne = 0
-        val mutace = List(FUZZ_ITERACI) { Mutace.mutuj(r, Mutace.vzory[r.nextInt(Mutace.vzory.size)]) }
-        (Mutace.vzory + mutace).forEachIndexed { n, m ->
+        var vyjimky = 0
+        val dvojice = Mutace.vzory.map { it to it } + List(FUZZ_ITERACI) {
+            val zdroj = Mutace.vzory[r.nextInt(Mutace.vzory.size)]
+            zdroj to Mutace.mutuj(r, zdroj)
+        }
+        dvojice.forEachIndexed { n, (zdroj, m) ->
             val v = DerCteni.certifikat(m, MAX_DER_CA_B)
             if (v is VysledekDer.Chyba) assertNotEquals(ChybaDer.INTERNI, v.duvod, "vstup $n")
             if (v !is VysledekDer.Ok) return@forEachIndexed
@@ -47,15 +58,37 @@ class DerDiferencialniJvmTest {
             val j = jdk(m)
             when {
                 j.isSuccess -> shodnaPole(v.udaje, j.getOrThrow(), n)
-                v.udaje.algoritmusKlice != X509Udaje.OID_RSA || maNepruhledne(m) -> neprurhledne++
+                v.udaje.algoritmusKlice != X509Udaje.OID_RSA -> vyjimky++
+                jenVRozsirenich(zdroj, m) && maNepruhledne(m) -> vyjimky++
                 else -> fail("vstup $n: my Ok, JDK odmítl: ${j.exceptionOrNull()?.message} HEX ${m.naHex()}")
             }
         }
-        println("DerDiferencialniJvmTest: přijato $prijato, z toho JDK odmítl v neprůhledné části $neprurhledne")
+        println("DerDiferencialniJvmTest: přijato $prijato, z toho výjimka (JDK odmítl) $vyjimky")
         assertTrue(prijato >= Mutace.vzory.size)
     }
 
-    /** Certifikát (už přijatý naším parserem) má část, kterou parser záměrně nečte. */
+    /** TLV certifikátu mimo `[3]` extensions: prvky tbs kromě `[3]`, algoritmus a podpis. */
+    private fun castiMimoRozsireni(der: ByteArray): List<ByteArray> {
+        val top = DerCtecka(der, 0, der.size, 0)
+        val cert = top.uvnitr(top.dalsi())
+        val tbs = cert.uvnitr(cert.dalsi())
+        val casti = mutableListOf<ByteArray>()
+        while (!tbs.jeKonec()) {
+            val t = tbs.dalsi()
+            if (t.tag != DerTag.KONTEXT_3) casti += der.tlvBajty(t)
+        }
+        while (!cert.jeKonec()) casti += der.tlvBajty(cert.dalsi())
+        return casti
+    }
+
+    /** Mutace (přijatá naším parserem) se od zdroje liší jen uvnitř `[3]` extensions. */
+    private fun jenVRozsirenich(zdroj: ByteArray, m: ByteArray): Boolean {
+        val a = castiMimoRozsireni(zdroj)
+        val b = castiMimoRozsireni(m)
+        return a.size == b.size && a.indices.all { a[it].contentEquals(b[it]) }
+    }
+
+    /** Certifikát (už přijatý naším parserem) má v rozšířeních část, kterou parser záměrně nečte. */
     private fun maNepruhledne(der: ByteArray): Boolean {
         val top = DerCtecka(der, 0, der.size, 0)
         val cert = top.uvnitr(top.dalsi())
@@ -108,6 +141,8 @@ class DerDiferencialniJvmTest {
         assertEquals(j.serialNumber, BigInteger(Der.hex(u.serioveCislo)), "vstup $n serial")
         assertTrue(j.subjectX500Principal.encoded.contentEquals(u.subjekt.der), "vstup $n subjekt")
         assertTrue(j.issuerX500Principal.encoded.contentEquals(u.vydavatel.der), "vstup $n vydavatel")
+        assertEquals(cnJdk(j.subjectX500Principal), u.subjekt.cn, "vstup $n CN subjektu")
+        assertEquals(cnJdk(j.issuerX500Principal), u.vydavatel.cn, "vstup $n CN vydavatele")
         // SPKI JDK normalizuje (doplní NULL parametry), porovnává se modul a exponent
         val klic = j.publicKey
         if (klic is RSAPublicKey) {
@@ -124,5 +159,54 @@ class DerDiferencialniJvmTest {
             KeyUsage.entries.forEach { assertEquals(jku.getOrElse(it.ordinal) { false }, it in ku, "vstup $n KU $it") }
         }
         assertEquals(j.basicConstraints >= 0, u.jeCa == true, "vstup $n cA")
+        rozsireniJakoJdk(u, j, n)
+    }
+
+    /** SKI, AKI keyIdentifier a OID politik z `getExtensionValue` (nezávislé čtení TLV, OID přes JGSS). */
+    private fun rozsireniJakoJdk(u: X509Udaje, j: X509Certificate, n: Int) {
+        val ski = j.getExtensionValue(Der.OID_SKI)?.let { Tlv1.obsah(Tlv1.obsah(it)) }
+        assertEquals(ski?.takeIf { it.isNotEmpty() }?.naHex(), u.ski?.naHex(), "vstup $n SKI")
+        val aki = j.getExtensionValue(Der.OID_AKI)?.let { e ->
+            Tlv1.prvky(Tlv1.obsah(Tlv1.obsah(e))).firstOrNull { it[0].toInt() and 0xFF == 0x80 }?.let { Tlv1.obsah(it) }
+        }
+        assertEquals(aki?.takeIf { it.isNotEmpty() }?.naHex(), u.aki?.naHex(), "vstup $n AKI")
+        val politiky = j.getExtensionValue(Der.OID_POLITIKY)?.let { e ->
+            Tlv1.prvky(Tlv1.obsah(Tlv1.obsah(e))).map { pi -> Oid(Tlv1.prvky(Tlv1.obsah(pi)).first()).toString() }
+        }
+        assertEquals(politiky ?: emptyList(), u.politiky, "vstup $n politiky")
+    }
+
+    /** CN podle JDK (RFC 2253 → LdapName); null, když chybí nebo je víc než jeden, nebo není řetězec. */
+    private fun cnJdk(p: X500Principal): String? {
+        val cn = LdapName(p.getName(X500Principal.RFC2253)).rdns.filter { it.type.equals("CN", ignoreCase = true) }
+        return (cn.singleOrNull()?.value as? String)
+    }
+
+    /** Minimální čtení TLV nezávislé na parseru (jen pro výstup JDK: délky krátké, 0x81, 0x82). */
+    private object Tlv1 {
+        fun hlavicka(b: ByteArray, i: Int): Pair<Int, Int> {
+            val l0 = b[i + 1].toInt() and 0xFF
+            return when (l0) {
+                0x81 -> 3 to (b[i + 2].toInt() and 0xFF)
+                0x82 -> 4 to (((b[i + 2].toInt() and 0xFF) shl 8) or (b[i + 3].toInt() and 0xFF))
+                else -> 2 to l0
+            }
+        }
+
+        fun obsah(b: ByteArray): ByteArray {
+            val (h, d) = hlavicka(b, 0)
+            return b.copyOfRange(h, h + d)
+        }
+
+        fun prvky(b: ByteArray): List<ByteArray> {
+            val vysledek = mutableListOf<ByteArray>()
+            var i = 0
+            while (i < b.size) {
+                val (h, d) = hlavicka(b, i)
+                vysledek += b.copyOfRange(i, i + h + d)
+                i += h + d
+            }
+            return vysledek
+        }
     }
 }

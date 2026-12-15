@@ -10,6 +10,7 @@ a do výstupu je zapíše jako DER (base64) s URL zdroje, datem stažení a otis
 Syntetické certifikáty (matice N-4 a KontrolaLeaf, docs/31 kap. 3.3 a 8.1):
 - fiktivní EIČ CZ9900000001, `description` = „SYNTETICKY – jen test“;
 - vydavatel, AKI a OID politiky podle matice; u napodobenin skutečných CA stejný subjekt a SKI, jiný klíč;
+- každá syntetická CA (i napodobenina) nese značku SYNTETICKY v kvalifikátoru politiky;
 - podpis je FIKTIVNÍ: efemérní klíč, který se nikam neukládá ani nevypisuje (podpisy řetězce aplikace
   neověřuje, docs/16 kap. 5.10 bod 5); veřejné klíče (SPKI) jsou z efemérních párů, privátní části zaniknou
   s procesem;
@@ -131,12 +132,13 @@ def leaf(vydavatel, aki, oid=None, verejny=_LEAF, ku="ds_nr", ca=False, nezname=
 
 
 def ca(subjekt, vydavatel, ski, aki, oid=OID_ANY):
+    # Každá syntetická CA (i napodobenina skutečné se stejným subjektem a SKI) nese značku SYNTETICKY
+    # v kvalifikátoru politiky (u anyPolicy i jiného OID); N-4 politiky CA nečte, matice se nemění.
     b = (x509.CertificateBuilder()
          .subject_name(subjekt).issuer_name(vydavatel).public_key(_CA)
          .serial_number(x509.random_serial_number())
          .not_valid_before(CA_OD).not_valid_after(CA_DO)
-         .add_extension(politiky(oid) if oid != OID_ANY else x509.CertificatePolicies(
-             [x509.PolicyInformation(x509.ObjectIdentifier(OID_ANY), None)]), critical=False)
+         .add_extension(politiky(oid), critical=False)
          .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
          .add_extension(x509.KeyUsage(
              digital_signature=False, content_commitment=False, key_encipherment=False, data_encipherment=False,
