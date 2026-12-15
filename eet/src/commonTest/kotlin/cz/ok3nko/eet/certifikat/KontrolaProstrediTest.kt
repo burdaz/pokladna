@@ -169,7 +169,7 @@ class KontrolaProstrediTest {
     fun obnovenaSubCa() {
         val rozpor = O(ROZPOR_RETEZCE)
         // stejný subjekt i SKI, nový otisk, pod známým provázaným rootem téhož prostředí → Shoda(ROOT)
-        val obnovenaPg = u(s.PODVRZENA_PG_SUB)
+        val obnovenaPg = u(s.OBNOVENA_PG_SUB)
         val obnovenaProd = u(s.OBNOVENA_PROD_SUB)
         assertTrue(obnovenaPg.otiskSha256 != pgSub.otiskSha256 && obnovenaProd.otiskSha256 != prodSub.otiskSha256)
         val leafProd = u(s.LEAF_PROD)
@@ -180,13 +180,15 @@ class KontrolaProstrediTest {
         over("obnovená PROD SubCA bez rootu", leafProd, listOf(obnovenaProd), rozpor, rozpor)
         val podNeznamym = listOf(u(s.PG_SUB_POD_NEZNAMYM_ROOTEM), u(s.NEZNAMA_ROOT))
         over("SKI PG SubCA pod neznámým rootem", pgLeaf, podNeznamym, rozpor, rozpor)
-        val podNapodobeninou = listOf(obnovenaPg, u(s.PODVRZENY_PG_ROOT))
+        val podNapodobeninou = listOf(u(s.PODVRZENA_PG_SUB), u(s.PODVRZENY_PG_ROOT))
         over("SKI PG SubCA pod napodobeninou rootu", pgLeaf, podNapodobeninou, rozpor, rozpor)
         // stejné SKI, jiný subjekt, pod známým rootem → rozpor
         val jinySubjekt = listOf(u(s.PG_SUB_JINY_SUBJEKT), pgRoot)
         over("SKI PG SubCA, jiný subjekt", u(s.LEAF_PG_SUB_JINY_SUBJEKT), jinySubjekt, rozpor, rozpor)
         // SKI a subjekt PG SubCA pod PROD rootem (jiné prostředí) → rozpor
         over("PG SubCA pod PROD rootem", pgLeaf, listOf(u(s.PG_SUB_POD_PROD_ROOT), prodRoot), rozpor, rozpor)
+        // souměrně: SKI a subjekt PROD SubCA pod PG rootem → rozpor
+        over("PROD SubCA pod PG rootem", leafProd, listOf(u(s.PROD_SUB_POD_PG_ROOT), pgRoot), rozpor, rozpor)
     }
 
     @Test

@@ -23,8 +23,10 @@ import kotlin.test.fail
  * `INTERNI` = selhání. Opačný směr (JDK přijme, my odmítneme) je v pořádku – jsme přísnější.
  *
  * Výjimky (JDK odmítne, my přijmeme), jen se počítají:
- * - mutace se od zdroje liší **jen uvnitř `[3]` extensions** a týká se části, kterou parser podle docs/31
- *   kap. 2.2 záměrně nečte: obsah neznámých rozšíření, kvalifikátory politik, `authorityCertIssuer` v AKI;
+ * - mutace se od zdroje liší **jen uvnitř `[3]` extensions** a tam **jen v neprůhledných rozšířeních**
+ *   (porovnání po jednotlivých TLV `Extension`; každé odlišné rozšíření musí být v mutaci neprůhledné):
+ *   části, které parser podle docs/31 kap. 2.2 záměrně nečte – neznámé rozšíření, politiky s kvalifikátory,
+ *   AKI s `authorityCertIssuer` `[1]`;
  * - klíč jiný než RSA (JDK ověřuje bod EC na křivce; leaf s ním odmítne `KontrolaLeaf`).
  *
  * **Závisí na verzi JDK:** které části JDK parsuje a co odmítne, se mezi verzemi mění (nová známá rozšíření,
@@ -59,7 +61,7 @@ class DerDiferencialniJvmTest {
             when {
                 j.isSuccess -> shodnaPole(v.udaje, j.getOrThrow(), n)
                 v.udaje.algoritmusKlice != X509Udaje.OID_RSA -> vyjimky++
-                jenVRozsirenich(zdroj, m) && maNepruhledne(m) -> vyjimky++
+                jenVRozsirenich(zdroj, m) && jenVNepruhlednych(zdroj, m) -> vyjimky++
                 else -> fail("vstup $n: my Ok, JDK odmítl: ${j.exceptionOrNull()?.message} HEX ${m.naHex()}")
             }
         }
@@ -88,8 +90,20 @@ class DerDiferencialniJvmTest {
         return a.size == b.size && a.indices.all { a[it].contentEquals(b[it]) }
     }
 
-    /** Certifikát (už přijatý naším parserem) má v rozšířeních část, kterou parser záměrně nečte. */
-    private fun maNepruhledne(der: ByteArray): Boolean {
+    /**
+     * Rozšíření zdroje a mutace (obě přijatá naším parserem) se liší jen v neprůhledných rozšířeních: stejný
+     * počet a po jednotlivých TLV buď bajtově shodná, nebo je rozšíření mutace neprůhledné (neznámé OID,
+     * politiky s kvalifikátory, AKI s `[1]`). Mutace OID známého rozšíření na neznámé (např. KU → CDP) je
+     * výjimka: neznámé rozšíření parser podle kap. 2.2 nečte, JDK ano.
+     */
+    private fun jenVNepruhlednych(zdroj: ByteArray, m: ByteArray): Boolean {
+        val a = rozsireni(zdroj)
+        val b = rozsireni(m)
+        return a.size == b.size && a.indices.all { i -> a[i].first.contentEquals(b[i].first) || b[i].second }
+    }
+
+    /** Jednotlivá rozšíření: (celý TLV `Extension`, je neprůhledné). */
+    private fun rozsireni(der: ByteArray): List<Pair<ByteArray, Boolean>> {
         val top = DerCtecka(der, 0, der.size, 0)
         val cert = top.uvnitr(top.dalsi())
         val tbs = cert.uvnitr(cert.dalsi())
@@ -98,16 +112,17 @@ class DerDiferencialniJvmTest {
             val t = tbs.dalsi()
             if (t.tag == DerTag.KONTEXT_3) ext = t
         }
-        val seznam = ext?.let { e -> tbs.uvnitr(e).let { it.uvnitr(it.dalsi()) } } ?: return false
-        var nalezeno = false
+        val seznam = ext?.let { e -> tbs.uvnitr(e).let { it.uvnitr(it.dalsi()) } } ?: return emptyList()
+        val vysledek = mutableListOf<Pair<ByteArray, Boolean>>()
         while (!seznam.jeKonec()) {
-            val e = seznam.uvnitr(seznam.dalsi())
+            val extTlv = seznam.dalsi()
+            val e = seznam.uvnitr(extTlv)
             val oid = DerHodnoty.oid(der, e.dalsi())
             var hodnota = e.dalsi()
             if (hodnota.tag == DerTag.BOOLEAN) hodnota = e.dalsi()
-            nalezeno = nalezeno || nepruhledneRozsireni(der, oid, hodnota)
+            vysledek += der.tlvBajty(extTlv) to nepruhledneRozsireni(der, oid, hodnota)
         }
-        return nalezeno
+        return vysledek
     }
 
     private fun nepruhledneRozsireni(der: ByteArray, oid: String, hodnota: Tlv): Boolean {

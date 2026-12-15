@@ -1,6 +1,9 @@
 package cz.ok3nko.eet.certifikat
 
-/** Atribut jména: OID, dekódovaná hodnota (null = nepodporovaný typ řetězce) a celý TLV hodnoty. */
+/**
+ * Atribut jména: OID, dekódovaná hodnota a celý TLV hodnoty. Hodnota null = nepodporovaný typ řetězce
+ * nebo vadný řetězec (jen mimo CN, Q-4a-2 A); v zobrazení pak `#hex`.
+ */
 internal class AtributJmena(val oid: String, val hodnota: String?, val tlv: ByteArray)
 
 /**
