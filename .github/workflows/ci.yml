@@ -123,6 +123,15 @@ jobs:
         run: tools/release/check-apk-vyvoj.sh --samotest
       - name: Android – kontrola dexu release (balíček vyvoj)
         run: tools/release/check-apk-vyvoj.sh androidApp/build/outputs/apk/release/androidApp-release-unsigned.apk
+      # Manifest a res/xml v debug i release APK (aapt2 dump xmltree): záloha, NSC, oprávnění, exportované komponenty
+      # (docs/32 kap. 6.2, M1–M10). --aab CI nespouští (AAB se tu nesestavuje; volá autor nad podepsaným AAB, docs/21).
+      - name: Android – kontrola manifestu, samotest
+        run: tools/ci/kontrola-manifestu.sh --samotest
+      - name: Android – kontrola manifestu a XML pravidel v debug i release APK (docs/32 kap. 6.2)
+        run: |
+          tools/ci/kontrola-manifestu.sh \
+            --debug-metadata androidApp/build/outputs/apk/debug/output-metadata.json \
+            --release-metadata androidApp/build/outputs/apk/release/output-metadata.json
       - name: Reporty testů
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

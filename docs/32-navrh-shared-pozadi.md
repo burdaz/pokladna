@@ -441,14 +441,14 @@ Zadání (`12` ř. 70) zní „fail-closed, jako poškození, audit a upozorněn
   <!-- Android 16 QPR2: chybějící sekce = režim plně povolený (bezpecak ověřil) [BZ-5] -->
   <cross-platform-transfer platform="ios">
     …stejných 9 pravidel…
-    <platform-specific-params bundleId="cz.ok3nko.pokladna" teamId="0000000000" contentVersion="0"/>
+    <platform-specific-params bundleId="cz.ok3nko.pokladna" teamId="ZZZZZZZZZZ" contentVersion="0"/>  <!-- [ODCHYLKA 7c] ne 0000000000 (AAPT2 → int), viz teamId níže -->
   </cross-platform-transfer>
 </data-extraction-rules>
 ```
 
 - I při `allowBackup=false`: u target ≥ 31 to u některých výrobců nevypne D2D. Citlivá data jsou v `noBackupFilesDir` (vyloučeno vždy; tam je od WorkManageru 2.1 i jeho DB) – pravidla jsou druhá vrstva a blokují i **obnovu** podvržených souborů [OP-12, BZ-4].
 - **Vlastnost zálohovacího režimu** [BZ-17]: přesný název podle reference `PackageManager` je `android.app.backup.PROPERTY_USE_RESTRICTED_BACKUP_MODE` (jiný by systém tiše ignoroval). Pro target ≥ BAKLAVA (náš 37) bez vlastnosti rozhoduje systém dynamicky; nastavenou hodnotu podle dokumentace zatím respektuje a `true` „nedoporučuje, pokud to není nezbytné“ – může být zrušena. Důvod `true`: naše `Application.onCreate` spouští pojistku, Koin a WorkManager, které při zálohování nemají co dělat. **Není to jediná ochrana** – data vylučují pravidla výše a `noBackupFilesDir` (H-B1, R9). M1 kontroluje přesný název i hodnotu.
-- **`teamId`** [BZ-18]: syntakticky platná zástupná hodnota `0000000000` (10 znaků `[A-Z0-9]`) jako konstanta kontrolovaná M7; sekce `<platform-specific-params>` se nevynechává (vadná sekce by na Androidu 16 QPR2 mohla zneplatnit celý soubor včetně `device-transfer`). Skutečné Team ID ve fázi [iOS release]. R-9 ověří i na emulátoru API 36.1 a že parser API 31 sekci ignoruje.
+- **`teamId`** [BZ-18] **[ODCHYLKA 7c]**: zástupná hodnota je `ZZZZZZZZZZ` (10 znaků `[A-Z0-9]`), ne `0000000000` – AAPT2 čistě číselný řetězec přeloží na celé číslo (`teamId=0` v APK, původní text se ztratí), takže by M7 hodnotu neověřila a parser by dostal `0`. Hodnota je konstanta kontrolovaná M7; sekce `<platform-specific-params>` se nevynechává (vadná sekce by na Androidu 16 QPR2 mohla zneplatnit celý soubor včetně `device-transfer`). **Skutečné Team ID se do Androidu nedává**, dokud se výslovně nerozhodne cross-platform přenos podporovat: nesouhlasná hodnota je druhá vrstva proti obnově z iOS. Podle AOSP (Bug 432673356) se cross-platform zálohují jen aplikace, které se přihlásí pravidly; co přesně platí, ověří R-9 na API 37 (Android 16+ obsahuje parser QPR2; AVD s API 36.1 není, samostatně neověřeno) a že parser API 31 sekci ignoruje.
 - `fullBackupContent` není potřeba (minSdk 31).
 
 ```xml
@@ -475,7 +475,7 @@ Vstup: debug i release APK z `output-metadata.json` (`aapt2 dump xmltree --file 
 | M4 | exportované komponenty jen jako **přesné dvojice (FQCN, `android:permission`)** včetně `enabled`: `cz.ok3nko.pokladna.MainActivity` (launcher, bez oprávnění), `androidx.profileinstaller.ProfileInstallReceiver` (`android.permission.DUMP`), od 7d2 `androidx.work.impl.background.systemjob.SystemJobService` (`android.permission.BIND_JOB_SERVICE`); cokoli jiného = chyba [BZ-2, OP-12] |
 | M5 | (od 7d2) `InitializationProvider` bez `androidx.work.WorkManagerInitializer`; `SystemForegroundService` a `DiagnosticsReceiver` chybí |
 | M6 | NSC: `cleartextTrafficPermitted="false"`, kotvy jen `system`, žádné `debug-overrides`, `src="user"`, `domain-config` s jinou kotvou |
-| M7 | `data_extraction_rules`: **tři sekce**, v každé 9 domén `exclude path="."`, žádné `include`; `platform-specific-params` přítomné, `teamId` = konstanta skriptu (do [iOS release] `0000000000`) [BZ-5, BZ-18] |
+| M7 | `data_extraction_rules`: **tři sekce**, v každé 9 domén `exclude path="."`, žádné `include`; `platform-specific-params` přítomné, `teamId` = konstanta skriptu `ZZZZZZZZZZ` **[ODCHYLKA 7c]** (AAPT2 převede číselný řetězec na int; skutečné Team ID se do Androidu nedává) [BZ-5, BZ-18] |
 | M8 | **allowlist** `uses-permission`: `INTERNET`, `ACCESS_NETWORK_STATE`, `BLUETOOTH_SCAN` (`neverForLocation`), `BLUETOOTH_CONNECT`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `POST_NOTIFICATIONS`, `<appId>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` (deklarace s `protectionLevel="signature"`); **denylist** `FOREGROUND_SERVICE*`, `*LOCATION*`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`, `QUERY_ALL_PACKAGES`, `SYSTEM_ALERT_WINDOW` [BZ-1]; v 7c už s hodnotami, které přinese 7d2 |
 | M9 | `FILE_PROVIDER_PATHS` provideru FileKitu → `@xml/filekit_file_paths` jen s `cache-path export-logu/` [BZ-13] |
 | M10 | (zdrojová část skriptu, `*Main` všech modulů) žádné `setForeground(`, `setForegroundAsync(` ani přepsání `getForegroundInfo` [BZ-21] |
@@ -492,7 +492,7 @@ Skripty `tools/android/test-zaloha-cloud.sh` a `test-zaloha-d2d.sh`: balíček *
 | D2D (`D2dTransport`, test mode; Motorola s GMS) | po obnově `run-as cz.ok3nko.pokladna.debug find . -type f` shodné s čistou instalací – nesmí přibýt nic z `no_backup/` ani DB WorkManageru |
 | druhá vrstva | dočasná **lokální** větev s `allowBackup="true"` (nikdy merge), D2D → žádná data |
 
-Finální XML na API 31, 35 i 36.1 (emulátor, `cross-platform-transfer`) [BZ-18]; opakovat po merge 7d2 [OP-9, D3]. Výsledky do `09` (S11) a datum do `PRIVACY.md`.
+Finální XML na API 31 a 37 (emulátory; `cross-platform-transfer` na API 37, 36.1 samostatně neověřeno) [BZ-18]; D2D jen na emulátorech, cloud i na Motorole; opakovat po merge 7d2 [OP-9, D3]. Výsledky do `09` (S11) a datum do `PRIVACY.md`.
 
 ---
 
@@ -904,7 +904,7 @@ Testy 7d2 používají `WorkManagerTestInitHelper` – v testovacím balíčku `
 | R-6 | letadlový režim | `cmd connectivity airplane-mode enable` → prodej → `disable` (v popředí i na pozadí) | `SIT` a doslání do několika s | Motorola + API 31, **[MERGE 7d2]** |
 | R-7 | změna času, pásma, data | Nastavení (vypnout automatický čas) | log `prepocitejCas`, `StavCasu` se změní | Motorola + API 31, **[MERGE 7d2]** |
 | R-8 | proxy + uživatelská CA | mitmproxy CA jako uživatelská, Wi-Fi proxy; **pozitivní kontrola**: Chrome přes proxy vidí dešifrovaný provoz; aplikace (debug) ověřovací zpráva PG | log mitmproxy `CONNECT pg.trzbyeet.gov.cz:443` + „client does not trust the proxy's certificate“, aplikace `Nedoruceno` se `SSLHandshakeException` [BZ-14] | Motorola, **[MERGE 7c]** |
-| R-9 | záloha / D2D | kap. 6.3 | bez dat | API 31 (cloud), API 36.1 (`cross-platform-transfer`) + Motorola (D2D), **[MERGE 7c]**, opakovat po 7d2 [D3, BZ-18] |
+| R-9 | záloha / D2D | kap. 6.3 | bez dat | API 31 a 37 emulátory (cloud, D2D, `cross-platform-transfer` na 37), cloud i na Motorole; D2D jen emulátory (rozhodnutí autora), **[MERGE 7c]**, opakovat po 7d2 [D3, BZ-18]. **Provedeno 15. 12. 2026 (`09` kap. 8b):** cloud ✅ na API 31 i 37 s pozitivní kontrolou; D2D na emulátorech průkazný jen krok zálohy (obnova `-1000`); Motorola – záloha v systému vypnutá, cloud test nelze bezpečně provést |
 | R-10 | spánek hodin | `SpanekHodinTest` | kap. 4.2 | Motorola, provést v 7a a zapsat do `09` (příznak až po pilotu, Q5 B) |
 | R-11 | testovací upozornění | akce v debug diagnostice | notifikace bez citlivých údajů, pevné ID | Motorola, informativní |
 | R-12 | vymazání dat | Nastavení → Vymazat data | aliasy AKS pryč, `Chybi`/onboarding | Motorola, **[MERGE 7d2]** (aplikace trezor používá až s DI) [D3] |
@@ -1115,7 +1115,7 @@ Verdikty: oponent „schválit“, kontrolor-eet „schválit“, bezpecak „sc
 | Nález | Řešení / kam |
 |---|---|
 | BZ-17 název vlastnosti zálohovacího režimu | `android.app.backup.PROPERTY_USE_RESTRICTED_BACKUP_MODE` = `true` s odůvodněním, ne jediná ochrana; M1 přesný název a hodnota; O-8 uzavřeno (6.1, 6.2, 16) |
-| BZ-18 `teamId` | zástupná `0000000000` jako konstanta M7, `platform-specific-params` nevynechávat, R-9 i na API 36.1 (6.1, 6.2, 11.4) |
+| BZ-18 `teamId` | zástupná `ZZZZZZZZZZ` [ODCHYLKA 7c, AAPT2 převádí číselný řetězec na int] jako konstanta M7, `platform-specific-params` nevynechávat, R-9 na API 37 (36.1 samostatně neověřeno) (6.1, 6.2, 11.4) |
 | BZ-19, oponent D5 záznam neshody | vlastní `NazevSouboru.NeshodaSchematu`, testy výpisů, nedůvěryhodné čtení, existence nic nepovoluje; „nic do DB“ upřesněno; Dopad `22` (5.3, 11.2, 15) |
 | BZ-20, oponent D2, kontrolor R2-4 zakládání na pozadí | start procesu DB nezakládá ani neotevírá; `ZALOZIT` (PG) až z prvního ON_START; test (8.1, 11.2) |
 | BZ-21 odebrání `SystemForegroundService` | bezpečné na API 31+; zdrojová kontrola M10; O-3 uzavřeno (6.1, 6.2, 16) |

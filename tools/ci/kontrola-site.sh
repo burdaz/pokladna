@@ -35,7 +35,11 @@ S2_VZOR='ktor-client-logging|ktor\.client\.logging|client\.plugins\.logging'
 S3_VZOR='addInterceptor|addNetworkInterceptor|[iI]nterceptors\(\)|CLEARTEXT|usesCleartextTraffic|cleartextTrafficPermitted|sslSocketFactory|hostnameVerifier|certificatePinner|X509TrustManager|credentialForTrust|URLCredential\(trust|debug-overrides|src=.user|overridePins|NSAppTransportSecurity'
 
 S2_CESTY=( '.' ':(exclude)docs/**' ':(exclude,glob)**/*.md' ':(exclude)tools/ci/kontrola-site.sh' )
-S3_CESTY=( ':(glob)**/src/**' ':(exclude,glob)**/src/*Test/**' ':(exclude,glob)**/src/test/**' ':(glob)iosApp/**/*.plist' ':(glob)iosApp/**/*.swift' )
+# Jediný NSC aplikace (docs/32 kap. 6.1) nese `cleartextTrafficPermitted="false"`: u něj se atribut povolí jen
+# s hodnotou false (S3b), ostatní vzory S3 platí i tam; podrobná pravidla NSC dává M6 (kontrola-manifestu.sh).
+NSC=androidApp/src/main/res/xml/network_security_config.xml
+S3_VZOR_NSC='addInterceptor|addNetworkInterceptor|[iI]nterceptors\(\)|CLEARTEXT|usesCleartextTraffic|sslSocketFactory|hostnameVerifier|certificatePinner|X509TrustManager|credentialForTrust|URLCredential\(trust|debug-overrides|src=.user|overridePins|NSAppTransportSecurity|cleartextTrafficPermitted[[:space:]]*=[[:space:]]*["'"'"']([^f]|f[^a])'
+S3_CESTY=( ':(glob)**/src/**' ":(exclude)$NSC" ':(exclude,glob)**/src/*Test/**' ':(exclude,glob)**/src/test/**' ':(glob)iosApp/**/*.plist' ':(glob)iosApp/**/*.swift' )
 
 poruseni=0
 
@@ -66,6 +70,7 @@ if [ "${1:-}" != "--samotest" ]; then
   done
   pravidlo S2 "ktor-client-logging (B4)" "$S2_VZOR" "${S2_CESTY[@]}"
   pravidlo S3 "interceptor, cleartext, vlastní TLS nebo výjimka ATS/NSC v produkčním kódu (B14)" "$S3_VZOR" "${S3_CESTY[@]}"
+  pravidlo S3b "výjimka v NSC aplikace (cleartext jen s hodnotou false, B14)" "$S3_VZOR_NSC" "$NSC"
   # S4: plist jen jako XML (binární nebo UTF-16 plist by S3 neviděla)
   plisty=$(git ls-files -- ':(glob)iosApp/**/*.plist') || { echo "kontrola-site: git ls-files selhal (S4)" >&2; exit 2; }
   [ -n "$plisty" ] || { echo "kontrola-site: S4 – žádné soubory v rozsahu" >&2; exit 2; }
@@ -101,6 +106,9 @@ zaklad() {
   printf 'connectionSpecs(listOf(ConnectionSpec.MODERN_TLS)) // TLS 1.2+, bez cleartext\n' > "$repo/eet/src/okhttpMain/kotlin/T.kt"
   printf 'ktor-client-core = { module = "io.ktor:ktor-client-core" }\n' > "$repo/gradle/libs.versions.toml"
   printf '<manifest/>\n' > "$repo/androidApp/src/main/AndroidManifest.xml"
+  mkdir -p "$repo/androidApp/src/main/res/xml"
+  printf '<network-security-config><base-config cleartextTrafficPermitted="false"><trust-anchors><certificates src="system"/></trust-anchors></base-config></network-security-config>\n' \
+    > "$repo/$NSC"
   printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist><dict/></plist>\n' > "$repo/iosApp/iosApp/Info.plist"
   printf 'zákaz ktor-client-logging, addInterceptor, CLEARTEXT\n' > "$repo/docs/20.md"
   git -C "$repo" add -A
@@ -164,7 +172,12 @@ pripad 1 "S3 X509TrustManager"            eet/src/androidMain/kotlin/C.kt 'objec
 pripad 1 "S3 credentialForTrust v iosMain" eet/src/iosMain/kotlin/C.kt 'NSURLCredential.credentialForTrust(t)'
 pripad 1 "S3 credentialForTrust ve Swiftu" iosApp/iosApp/A.swift 'completion(.useCredential, URLCredential(trust: t))'
 pripad 1 "S3 debug source set NSC"        androidApp/src/debug/res/xml/nsc.xml '<base-config cleartextTrafficPermitted="true"/>'
-pripad 1 "S3 uživatelské CA"              androidApp/src/main/res/xml/nsc.xml '<certificates src="user"/>'
+pripad 0 "S3b NSC aplikace s cleartext=false povolen" "$NSC" '<network-security-config><base-config cleartextTrafficPermitted="false"/></network-security-config>'
+pripad 1 "S3b NSC aplikace s cleartext=true"  "$NSC" '<base-config cleartextTrafficPermitted="true"/>'
+pripad 1 "S3b NSC aplikace s cleartext=@ref"  "$NSC" '<base-config cleartextTrafficPermitted="@bool/x"/>'
+pripad 1 "S3b NSC aplikace s uživatelskou CA" "$NSC" '<certificates src="user"/>'
+pripad 1 "S3b NSC aplikace s debug-overrides" "$NSC" '<debug-overrides/>'
+pripad 1 "S3 uživatelské CA"            androidApp/src/main/res/xml/nsc.xml '<certificates src="user"/>'
 pripad 1 "S3 debug-overrides"             androidApp/src/release/res/xml/nsc.xml '<debug-overrides/>'
 pripad 1 "S3 NSAppTransportSecurity"      iosApp/iosApp/Info.plist '<?xml version="1.0"?><plist><dict><key>NSAppTransportSecurity</key><dict/></dict></plist>'
 pripad 1 "S4 binární plist"               iosApp/iosApp/Info.plist 'bplist00'
