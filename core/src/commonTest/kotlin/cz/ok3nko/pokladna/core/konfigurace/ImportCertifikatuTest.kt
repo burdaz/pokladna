@@ -182,7 +182,10 @@ class ImportCertifikatuTest {
         )
     }
 
-    /** `tedRef` (kap. 5.2, [C11 A]): prošlý a ještě neplatný certifikát; čas FS posune `tedRef`. */
+    /**
+     * `tedRef` (kap. 5.2, [C11 A]): prošlý a ještě neplatný certifikát podle hodin. Čas FS se čte jako ve frontě
+     * (`Lhuty.tedRef` se stavem řady, docs/28 kap. 8.1) – v PLAYGROUNDU tedy ne.
+     */
     @Test
     fun platnostProtiTedRef() = sCore { adresar ->
         val o = Otevirac(adresar)
@@ -194,13 +197,39 @@ class ImportCertifikatuTest {
         assertEquals(ImportVysledek.Odmitnut(DuvodOdmitnutiImportu.Prosly), s.importuj(PG_A))
         o.hodiny.cas = leaf.platnyOd - 601
         assertEquals(ImportVysledek.Odmitnut(DuvodOdmitnutiImportu.JesteNeplati), s.importuj(PG_A))
-        // hodiny pozadu, ale ověřený čas FS v trezoru → tedRef = čas FS (docs/28 kap. 8.1)
+        // PLAYGROUND: fronta čas FS nepoužívá (stav řady jen PRODUKCE) → import také ne
         o.trezor.casyFs[EetEnvironment.PLAYGROUND] = leaf.platnyOd + 3600
+        assertEquals(ImportVysledek.Odmitnut(DuvodOdmitnutiImportu.JesteNeplati), s.importuj(PG_A))
+        o.hodiny.cas = leaf.platnyOd - 600
         assertIs<ImportVysledek.Aktivovan>(s.importuj(PG_A))
-        // čas FS za koncem platnosti → prošlý i při hodinách pozadu
-        o.trezor.casyFs[EetEnvironment.PLAYGROUND] = leaf.platnyDo
-        assertEquals(ImportVysledek.Odmitnut(DuvodOdmitnutiImportu.Prosly), s.importuj(PG_B))
         assertEquals(1, k.pocetUlozeni)
+    }
+
+    /** PRODUKCE: hodiny pozadu, ale čas FS v trezoru (stav řady) → `tedRef` = čas FS, jako ve frontě. */
+    @Test
+    fun casFsPosuneTedRefVProdukci() = sCore { adresar ->
+        val o = Otevirac(adresar)
+        val leaf = udaje(SyntetickeCertifikaty.LEAF_PROD)
+        val prod = p12(SyntetickeCertifikaty.LEAF_PROD, VerejneCa.PROD_SUB, VerejneCa.PROD_ROOT)
+        o.hodiny.cas = leaf.platnyOd - 601
+        o.trezor.casyFs[EetEnvironment.PRODUKCE] = leaf.platnyOd + 3600
+        val c = o.prod()
+        assertIs<ImportVysledek.Aktivovan>(c.spravaCertifikatu(FakeSpravaKlicu()).importuj(prod))
+        assertEquals(leaf.platnyOd + 3600, c.stavRady.casFs) // načetl až import (prodej v běhu nebyl)
+    }
+
+    /** PRODUKCE: čas FS za koncem platnosti → prošlý i při hodinách pozadu. */
+    @Test
+    fun casFsZaKoncemPlatnostiVProdukci() = sCore { adresar ->
+        val o = Otevirac(adresar)
+        val leaf = udaje(SyntetickeCertifikaty.LEAF_PROD)
+        o.hodiny.cas = leaf.platnyOd + 3600
+        o.trezor.casyFs[EetEnvironment.PRODUKCE] = leaf.platnyDo
+        val prod = p12(SyntetickeCertifikaty.LEAF_PROD, VerejneCa.PROD_SUB, VerejneCa.PROD_ROOT)
+        val c = o.prod()
+        val k = FakeSpravaKlicu()
+        assertEquals(ImportVysledek.Odmitnut(DuvodOdmitnutiImportu.Prosly), c.spravaCertifikatu(k).importuj(prod))
+        assertEquals(0, k.pocetUlozeni)
     }
 
     /** `BRZY_KONCI` je jen informace (bez potvrzení) v `Aktivovan.info`. */

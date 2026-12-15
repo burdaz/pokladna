@@ -207,6 +207,27 @@ class HakAktivaceFrontaTest {
         assertEquals(emptyList(), c.udalostiTypu("ZASAH_BLOKACE")) // (e)
     }
 
+    /**
+     * Kap. 5.7 bod 4: opakovaný import aktivního s funkčním klíčem (`BEZ_ZMENY`, audit `klic=EXISTOVAL`) posune řez
+     * klíče → `PODPIS` neplatí a `PLAN` (bez globálního backoffu) pošle právě jeden pokus.
+     */
+    @Test
+    fun bBezZmenyPoPodpisuJedenPokus() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 1, cert = false)
+        val k = FakeSpravaKlicu()
+        f.eet.klice.priPodpisu = { throw EetPodpisException(DruhChybyPodpisu.PODPIS, null, "X") }
+        c.importuj(k, PG_A)
+        cekejNa { c.pocetPokusu() == 1L }
+        c.klid()
+        assertEquals(setOf(Blokace.PODPIS), c.blokace())
+        assertEquals(ZmenaCertifikatu.BEZ_ZMENY, c.importuj(k, PG_A).zmena)
+        cekejNa { c.pocetPokusu() == 2L }
+        c.klid()
+        assertEquals(2L, c.pocetPokusu())
+        assertEquals(setOf(Blokace.PODPIS), c.blokace())
+    }
+
     /** (c) blokace `EIC` nebo `SYSTEMOVA` se aktivací (`NOVY`, `ZNOVU_AKTIVOVAN`) neuvolní → žádný pokus. */
     @Test
     fun cEicASystemovaBezPokusu() = sCore { a ->

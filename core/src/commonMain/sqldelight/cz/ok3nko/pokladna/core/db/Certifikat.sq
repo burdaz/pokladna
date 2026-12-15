@@ -64,27 +64,18 @@ INSERT INTO certifikat (alias, der, otisk_sha256, subjekt, eic, vydavatel, vydav
                         politika_oid, platny_od, platny_do, importovan, aktivni)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
--- Detekce zařízení (docs/24 kap. 2.4): alias aktivního certifikátu (existujeAlias v trezoru)
-aktivniAlias:
-SELECT alias FROM certifikat WHERE aktivni = 1;
+-- Aktivní certifikát (nejvýš jeden) – jediný dotaz pro všechny čtenáře: fronta (docs/28 kap. 3.4, 9 [F7]: pokus
+-- z DB, T4 kontroluje platnost a prefix aliasu), detekce zařízení (docs/24 kap. 2.4: alias pro existujeAlias),
+-- import (docs/31 kap. 5.2: předchozí aktivní, InfoCertifikatu) a konfigurace (kap. 5.6: EIC_JINY_NEZ_CERTIFIKAT)
+aktivni:
+SELECT id, alias, der, eic, platny_od, platny_do, otisk_sha256, vydavatel FROM certifikat WHERE aktivni = 1;
 
--- Import certifikátu (docs/31 kap. 5.2, 5.4; zápisy jen konfigurace/SpravaCertifikatuImpl.kt). Label `aktivni`
--- patří PR 6 (docs/31 kap. 0.5 bod 7), import ho nepoužije; po merge sjednotit.
+-- Import certifikátu (docs/31 kap. 5.2, 5.4; zápisy jen konfigurace/SpravaCertifikatuImpl.kt, kontrola-sql Z17)
 podleOtisku:
 SELECT id, alias, aktivni FROM certifikat WHERE otisk_sha256 = :otisk;
 
 aliasExistuje:
 SELECT EXISTS (SELECT 1 FROM certifikat WHERE alias = :alias);
-
-aktivniId:
-SELECT id FROM certifikat WHERE aktivni = 1;
-
-aktivniInfo:
-SELECT id, eic, platny_od, platny_do, otisk_sha256, vydavatel FROM certifikat WHERE aktivni = 1;
-
--- docs/31 kap. 5.6: varování EIC_JINY_NEZ_CERTIFIKAT v konfiguraci pokladny
-eicAktivniho:
-SELECT eic FROM certifikat WHERE aktivni = 1;
 
 -- Úklid klíčů [C8 A]: neaktivní certifikáty, jejichž platnost skončila před :tedRef
 proslychNeaktivnich:
@@ -99,11 +90,3 @@ UPDATE certifikat SET aktivni = 1 WHERE id = :id AND aktivni = 0;
 
 vlozenoId:
 SELECT last_insert_rowid();
-
--- Řez certifikátu (docs/31 kap. 5.5, 5.7): max id pokusu v okamžiku aktivace; po merge s PR 6 sjednotit s Pokus.maxId
-maxIdPokusu:
-SELECT coalesce(max(id), 0) FROM pokus_odeslani;
-
--- Fronta (docs/28 kap. 3.4, 9): certifikát pro pokus z DB [F7]; T4 kontroluje platnost a prefix aliasu
-aktivni:
-SELECT id, alias, der, platny_od, platny_do FROM certifikat WHERE aktivni = 1;

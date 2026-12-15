@@ -17,8 +17,8 @@ import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.db.DbZavrenaException
 import cz.ok3nko.pokladna.core.db.PokladnaDb
 import cz.ok3nko.pokladna.core.db.kodDb
+import cz.ok3nko.pokladna.core.fronta.Lhuty
 import cz.ok3nko.pokladna.core.platform.SpravaKlicu
-import cz.ok3nko.pokladna.core.platform.Trezor
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -106,12 +106,13 @@ internal class SpravaCertifikatuImpl(private val core: PokladnaCore, private val
             is Kontrola.Ok -> k.shoda
         }
         val ov = shoda.overeny
-        // 2. čtení DB a času FS
+        // 2. čtení času FS a DB; tedRef stejně jako fronta (docs/28 kap. 8.1 [F5], docs/31 O-35): čas FS ze stavu
+        // řady (jen PRODUKCE; načtení jednou za běh jako prodej a volba Z), ověřený dat_prij z týchž labelů
+        core.stavRady.nactiJednou()
         val cteni = withContext(core.zapis.dispatcher) {
             core.brana.operace { core.brana.hlidej { core.db.cti(ov) } }
         }
-        val casFs = withContext(Dispatchers.IO) { (core.trezor.casFs(core.prostredi) as? Trezor.Nalezeno)?.hodnota }
-        val tedRef = maxOf(core.ted(), casFs ?: Long.MIN_VALUE, cteni.datPrij ?: Long.MIN_VALUE)
+        val tedRef = Lhuty.tedRef(core.ted(), core.stavRady.casFs, cteni.datPrij)
         if (ov.leaf.platnyDo <= tedRef + REZERVA_S) return konec(DuvodOdmitnutiImportu.Prosly)
         if (ov.leaf.platnyOd > tedRef + REZERVA_S) return konec(DuvodOdmitnutiImportu.JesteNeplati)
         val varovani = varovani(shoda, cteni, tedRef)
@@ -238,10 +239,10 @@ internal class SpravaCertifikatuImpl(private val core: PokladnaCore, private val
         }
         val leaf = z.ov.leaf
         val otisk16 = leaf.otiskSha256.take(OTISK16)
-        val pred = certifikatQueries.aktivniId().executeAsOneOrNull()
+        val pred = certifikatQueries.aktivni().executeAsOneOrNull()?.id
         val radek = certifikatQueries.podleOtisku(leaf.otiskSha256).executeAsOneOrNull()
         if (radek?.id != z.radekPred) return Tx.Odmitnuto(ImportVysledek.Neaktualni)
-        val rez = certifikatQueries.maxIdPokusu().executeAsOne()
+        val rez = pokusQueries.maxId().executeAsOne() // řez certifikátu (kap. 5.7), týž label jako řez zásahu fronty
         val klic = if (z.klicNovy) "OBNOVEN" else "EXISTOVAL"
         return when {
             // opakovaný import aktivního (op D-v2-1: ne null == null)
@@ -342,7 +343,7 @@ internal class SpravaCertifikatuImpl(private val core: PokladnaCore, private val
             withContext(core.zapis.dispatcher) {
                 core.brana.operace {
                     core.brana.hlidej {
-                        core.db.certifikatQueries.aktivniInfo().executeAsOneOrNull()?.let {
+                        core.db.certifikatQueries.aktivni().executeAsOneOrNull()?.let {
                             InfoCertifikatu(
                                 it.id,
                                 it.eic,

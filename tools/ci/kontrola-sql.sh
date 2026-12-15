@@ -388,7 +388,8 @@ ocekavej 1 "Z17 import CERTIFIKAT_AKTIVACE" "$(vzorekCesta $K/prodej/A.kt 'impor
 ocekavej 0 "Z17 TypUdalosti.CERTIFIKAT_* v importu certifikátu" "$(vzorekCesta $K/konfigurace/SpravaCertifikatuImpl.kt 'val t = TypUdalosti.CERTIFIKAT_IMPORT')"
 ocekavej 0 "Z17 CERTIFIKAT_* ve výčtu" "$(vzorekCesta $K/model/Vycty.kt 'CERTIFIKAT_AKTIVACE("CERTIFIKAT_AKTIVACE"), val x = TypUdalosti.CERTIFIKAT_IMPORT')"
 ocekavej 0 "Z17 čtení řezu ve frontě (PR 6)" "$(vzorekCesta $K/fronta/RepozitarFronty.kt 'udalostQueries.posledniTypuSPrefixem(TypUdalosti.CERTIFIKAT_AKTIVACE, p)')"
-ocekavej 0 "Z17 čtení certifikátu volné" "$(vzorekCesta $K/rada/VolbaZ.kt 'certifikatQueries.eicAktivniho().executeAsOneOrNull()')"
+ocekavej 1 "Z17 CERTIFIKAT_IMPORT ve frontě (jen AKTIVACE)" "$(vzorekCesta $K/fronta/RepozitarFronty.kt 'udalostQueries.posledniTypuSPrefixem(TypUdalosti.CERTIFIKAT_IMPORT, p)')"
+ocekavej 0 "Z17 čtení certifikátu volné" "$(vzorekCesta $K/rada/VolbaZ.kt 'certifikatQueries.aktivni().executeAsOneOrNull()')"
 
 # Známé chyby kontroly (tester 5a, obdoba @Ignore): obejití Z15c/Z15d/Z16 a falešná hlášení. Nepočítají se do
 # selhání; když se kontrola opraví, samotest vyzve přesunout vzorek do ocekavej. Hlavní ochrana jsou triggery DB.

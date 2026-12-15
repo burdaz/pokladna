@@ -531,7 +531,7 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
 
     /** Aktivní certifikát má EIČ a liší se od [eic] (docs/31 kap. 5.6); certifikát bez EIČ nebo žádný = ne. */
     private fun PokladnaDb.jinyNezCertifikat(eic: String): Boolean =
-        certifikatQueries.eicAktivniho().executeAsOneOrNull()?.eic?.let { it != eic } ?: false
+        certifikatQueries.aktivni().executeAsOneOrNull()?.eic?.let { it != eic } ?: false
 
     private fun PokladnaDb.pokladna(): Pokladna? = konfiguraceQueries.pokladna().executeAsOneOrNull()?.let {
         Pokladna(it.eic_popl, it.id_jednotky.toInt(), it.id_pokl, it.cislo_zarizeni.toInt(), it.mezni_doba_ms)

@@ -581,8 +581,8 @@ class PokladnaCore internal constructor(
     fun spravaCertifikatu(klice: SpravaKlicu): SpravaCertifikatu = SpravaCertifikatuImpl(this, klice)
 
     /**
-     * Existují nevyřešené odložené DB (docs/31 kap. 5.2 krok 7 [C8 A]: úklid klíčů pak nic nemaže). Chyba čtení
-     * adresáře = `true` (fail-safe: raději klíč ponechat). Blokující (výpis adresáře).
+     * Existují nevyřešené odložené DB (docs/31 kap. 5.2 krok 7 [C8 A]: úklid klíčů pak nic nemaže; fronta
+     * `existujiOdlozene`, docs/28). Chyba čtení adresáře = `true` (fail-safe). Blokující (výpis adresáře).
      */
     internal fun maOdlozeneDb(): Boolean = try {
         odkladani.odlozene().isNotEmpty()
@@ -612,7 +612,7 @@ class PokladnaCore internal constructor(
         hlidani = hlidaniCasu,
         casFs = { stavRady.casFs },
         zmeny = driver.zmenyTabulek(*TABULKY_FRONTY),
-        existujiOdlozene = { runCatching { odkladani.odlozene().isNotEmpty() }.getOrDefault(true) },
+        existujiOdlozene = { maOdlozeneDb() },
         scope = scope,
         logger = logger,
         zdrojOvereni = nastaveniFronty.zdrojOvereni ?: ZdrojOvereniPodpisu.zdrojOvereniPro(prostredi),
