@@ -447,6 +447,7 @@ prvniPrijatoPo:     -- zdroj=POTVRZENI (kap. 13.4): jen první zaslání (fsNemo
 prijatoShodnePo:    SELECT EXISTS (SELECT 1 FROM pokus_odeslani WHERE stav = 'PRIJATO' AND prvni_zaslani = 1
                                      AND ukonceno >= :cas AND abs(dat_prij - ukonceno) <= 300);
 datPrijOvereny:     -- ZMĚNA labelu z 5a (nález 16, bz 3, bz 1) [DOH-8]: 600 → 300 s; v PRODUKCI jen ověřený podpis
+                    -- [PR 8] nahrazeno: odchylka_casu_s IS NOT NULL AND abs(odchylka_casu_s) <= :mezDb (287 s) + podpis (`29` kap. 1.4)
                     SELECT dat_prij FROM pokus_odeslani WHERE stav = 'PRIJATO' AND abs(dat_prij - dat_odesl) <= 300
                       AND (podpis_overen IS 1 OR (SELECT prostredi FROM db_info WHERE id = 1) IS 'PLAYGROUND')
                     ORDER BY dat_prij DESC LIMIT 1;

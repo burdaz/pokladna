@@ -262,7 +262,8 @@ class StavFrontyTest {
         cekejNa { c.stavyTrzeb() == listOf("POTVRZENA") }
         assertNull(
             c.pocetNull(
-                "SELECT dat_prij FROM pokus_odeslani WHERE stav = 'PRIJATO' AND abs(dat_prij - dat_odesl) <= 300",
+                "SELECT dat_prij FROM pokus_odeslani WHERE stav = 'PRIJATO' AND odchylka_casu_s IS NOT NULL " +
+                    "AND abs(odchylka_casu_s) <= ${cz.ok3nko.pokladna.core.cas.VypocetCasu.MEZ_DB_S}",
             ),
         )
         val druhy = realne { c.prodej.prodejHotove(listOf(pol()), h(4_500)) }
