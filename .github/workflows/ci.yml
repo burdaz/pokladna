@@ -122,7 +122,10 @@ jobs:
 
   ios:
     needs: zmeny
-    if: ${{ !cancelled() && needs.zmeny.outputs.jen_dokumentace != 'true' }}
+    # Vypínač (autor 15. 12. 2026): iOS v CI jen s proměnnou repozitáře CI_IOS=true
+    # (Settings → Secrets and variables → Actions → Variables). Bez ní se iOS testuje
+    # lokálně na Macu před každým PR (docs/14 „iOS v CI vypnuto“).
+    if: ${{ !cancelled() && needs.zmeny.outputs.jen_dokumentace != 'true' && vars.CI_IOS == 'true' }}
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
@@ -258,6 +261,7 @@ jobs:
           JEN_DOKUMENTACE: ${{ needs.zmeny.outputs.jen_dokumentace }}
           JVM_ANDROID: ${{ needs.jvm-android.result }}
           IOS: ${{ needs.ios.result }}
+          IOS_ZAPNUTO: ${{ vars.CI_IOS == 'true' }}
           LINT: ${{ needs.lint.result }}
         run: |
           chyba=0
@@ -276,6 +280,8 @@ jobs:
               skipped)
                 if [ "$JEN_DOKUMENTACE" = "true" ]; then
                   radek "$job" "$vysledek" "ok (jen dokumentace)"
+                elif [ "$job" = "ios" ] && [ "$IOS_ZAPNUTO" != "true" ]; then
+                  radek "$job" "$vysledek" "ok (iOS v CI vypnuto, CI_IOS≠true – testuje se lokálně)"
                 else
                   radek "$job" "$vysledek" FAIL; chyba=1
                 fi ;;

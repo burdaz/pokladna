@@ -11,6 +11,7 @@ Souvisí s: #
 - [ ] CI zelené: `ci-ok` (JVM + Android, iOS, lint) a `pr-title`
 - [ ] Lint (job `lint`): detekt 0 nálezů (baseline), ktlint bez nových nálezů na změněných řádcích
 - [ ] Testy k nové logice (`commonTest`)
+- [ ] iOS lokálně na Macu (dokud je iOS v CI vypnuté, `CI_IOS`): `:eet`, `:core`, `:shared` `iosSimulatorArm64Test --rerun` – výsledek; při změně `tools/claude/` i `tools/claude/hooks/test-bash-guard.sh`
 - [ ] Lokálně spuštěné testy, které CI neumí (podpis s testovacím `.p12`, playground FS) – které:
 - [ ] Změna `EetXml` → golden testy + `tools/eet-verify/verify_template.py`
 - [ ] Změna schématu DB → migrace `.sqm` + `verifyMigrations`
