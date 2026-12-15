@@ -4,7 +4,9 @@
   podvržených souborů. noBackupFilesDir a cache Android vylučuje vždy. Tři sekce jsou povinné: chybějící
   sekce (Android 16 QPR2: cross-platform-transfer) znamená plně povolený režim. Kontroluje M7 v
   tools/ci/kontrola-manifestu.sh (9 domén exclude path="." v každé sekci, žádné include, teamId = konstanta).
-  teamId je zástupná hodnota do fáze „iOS release“ (docs/32 kap. 6.1, BZ-18).
+  teamId je zástupná hodnota do fáze „iOS release“ (docs/32 kap. 6.1, BZ-18). Záměrně s písmeny: AAPT2
+  přeloží čistě číselný řetězec (0000000000) na celé číslo 0 a původní text se z APK ztratí, takže by nešlo
+  ověřit ani 10 znaků, ani že parser Androidu dostane řetězec.
 -->
 <data-extraction-rules>
     <cloud-backup>
@@ -41,7 +43,7 @@
         <exclude domain="device_sharedpref" path="." />
         <platform-specific-params
             bundleId="cz.ok3nko.pokladna"
-            teamId="0000000000"
+            teamId="ZZZZZZZZZZ"
             contentVersion="0" />
     </cross-platform-transfer>
 </data-extraction-rules>
