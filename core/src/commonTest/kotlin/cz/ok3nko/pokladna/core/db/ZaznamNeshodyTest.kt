@@ -3,6 +3,7 @@ package cz.ok3nko.pokladna.core.db
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.Zalozeni
+import cz.ok3nko.pokladna.core.model.TypUdalosti
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -85,6 +86,100 @@ class ZaznamNeshodyTest {
         val r = Otevirac(adresar).otevri(EetEnvironment.PRODUKCE, zalozeni = Zalozeni.NEZAKLADAT)
         assertEquals(OtevreniVysledek.Chybi(emptyList(), false), r)
         assertEquals(listOf(prod.neshodaSchematu.nazev), platforma.vypis(adresar).toList())
+    }
+
+    /** Záznamy obou prostředí a jejich `.tmp` vedle (bez DB): obsah napodobuje hlavičku SQLite. */
+    private fun zapisZaznamy(adresar: String) {
+        val hlavicka = "SQLite format 3\u0000".encodeToByteArray() + ByteArray(4096)
+        for (n in listOf(prod.neshodaSchematu, prod.neshodaSchematuTmp, pg.neshodaSchematu, pg.neshodaSchematuTmp)) {
+            platforma.zapis(cesta(adresar, n.nazev), hlavicka)
+        }
+    }
+
+    /** `PredkontrolaDb`: samotné záznamy (i s hlavičkou SQLite) nejsou DB – `CHYBI`; vedle zdravé DB `EXISTUJE`. */
+    @Test
+    fun predkontrolaZaznamNeniDb() = vAdresari { adresar ->
+        zapisZaznamy(adresar)
+        val f = platforma.tovarna(adresar)
+        for (s in listOf(prod, pg)) {
+            assertEquals(StavSouboru.CHYBI, PredkontrolaDb.proved(f.soubory, s, PokladnaDb.Schema.version))
+        }
+        pripravDb(adresar, EetEnvironment.PRODUKCE)
+        assertEquals(StavSouboru.EXISTUJE, PredkontrolaDb.proved(f.soubory, prod, PokladnaDb.Schema.version))
+    }
+
+    /** `Chybi(odlozene)` bez DB: záznamy ani jejich `.tmp` nejsou odložené DB; nic se nesmaže ani nevznikne. */
+    @Test
+    fun chybiNevypisujeZaznamy() = sCore { adresar ->
+        zapisZaznamy(adresar)
+        val pred = platforma.vypis(adresar)
+        for (p in EetEnvironment.entries) {
+            val r = Otevirac(adresar).otevri(p, zalozeni = Zalozeni.NEZAKLADAT)
+            assertEquals(OtevreniVysledek.Chybi(emptyList(), false), r, "$p")
+        }
+        assertEquals(pred, platforma.vypis(adresar))
+    }
+
+    /**
+     * `nactiVolbuZ` (PRODUKCE): záznamy vedle DB nejsou odložené DB – volba úplná, bez neúplnosti a vyloučení navíc,
+     * zpevněné čtení odložených se nespustí.
+     */
+    @Test
+    fun volbaZIgnorujeZaznam() = sCore { adresar ->
+        val o = Otevirac(adresar)
+        val c = o.prod()
+        val pred = c.volba()
+        zapisZaznamy(adresar)
+        val po = c.volba()
+        assertTrue(po.uplne, "$po")
+        assertEquals(pred.vyloucena, po.vyloucena)
+        assertEquals(pred.volnaZ, po.volnaZ)
+        assertEquals(0, o.neduveryhodnych, "záznam se nečetl jako odložená DB")
+        c.zavri()
+    }
+
+    /**
+     * Snímek před migrací se záznamem v adresáři: vznikne snímek `-v1` (n = 1, záznam nekoliduje), po úspěšné
+     * migraci audit nápravy a záznam smazán; `.tmp` záznamu zůstane (není to snímek ani jeho `.tmp`).
+     */
+    @Test
+    fun snimekPredMigraciIgnorujeZaznam() = sCore { adresar ->
+        pripravDb(adresar, EetEnvironment.PRODUKCE)
+        platforma.zapis(cesta(adresar, prod.neshodaSchematu.nazev), "v1;cas=7;rozdilu=2".encodeToByteArray())
+        platforma.zapis(cesta(adresar, prod.neshodaSchematuTmp.nazev), "x".encodeToByteArray())
+        val haky = HakyOtevreni(verze = 2, migrace = { d, _, _ -> d.exec("CREATE TABLE test_v2 (a INTEGER)") })
+        val ok = assertIs<OtevreniVysledek.Ok>(Otevirac(adresar).otevri(EetEnvironment.PRODUKCE, haky = haky))
+        assertEquals(
+            listOf(prod.snimek(1, 1).nazev),
+            platforma.vypis(adresar).filter { ".pred-migraci-" in it },
+        )
+        assertEquals(
+            "schema=1;rozdilu=2;zjisteno=7",
+            ok.core.db.udalostQueries.posledniTypu(TypUdalosti.POSKOZENI_NEPOTVRZENO).executeAsOne().detail,
+        )
+        val nazvy = platforma.vypis(adresar)
+        assertTrue(prod.neshodaSchematu.nazev !in nazvy)
+        assertTrue(prod.neshodaSchematuTmp.nazev in nazvy)
+        ok.core.zavri()
+    }
+
+    /**
+     * Odložení poškozené DB (PRODUKCE, neplatná hlavička) nepřesune ani nesmaže záznam (není pomocný soubor DB);
+     * další otevření založí novou DB a provede audit nápravy.
+     */
+    @Test
+    fun odlozeniPoskozeneNechaZaznam() = sCore { adresar ->
+        platforma.zapis(cesta(adresar, SouborDb(EetEnvironment.PRODUKCE).nazev), ByteArray(4096) { 1 })
+        platforma.zapis(cesta(adresar, prod.neshodaSchematu.nazev), "v1;cas=7;rozdilu=2".encodeToByteArray())
+        val o = Otevirac(adresar)
+        assertIs<OtevreniVysledek.Poskozena>(o.otevri(EetEnvironment.PRODUKCE))
+        assertEquals("v1;cas=7;rozdilu=2", platforma.cti(cesta(adresar, prod.neshodaSchematu.nazev)).decodeToString())
+        val c = o.prod()
+        assertEquals(
+            "schema=1;rozdilu=2;zjisteno=7",
+            c.db.udalostQueries.posledniTypu(TypUdalosti.POSKOZENI_NEPOTVRZENO).executeAsOne().detail,
+        )
+        c.zavri()
     }
 
     @Test
