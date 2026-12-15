@@ -225,10 +225,14 @@ sealed interface OpravaTrezoru { data object Ok; data object NeniCo; data class 
 
 **Rozhodnutí autora (A, 15. 12. 2026) a implementace 7a:**
 
-- Po úspěšné opravě se do nového souboru zapíšou **maxima přidělená v tomto běhu** (jen paměť běhu, nikdy z DB – vrácená kopie DB by se legitimizovala).
-- Oprava běží `NonCancellable` v `brana.operace`; zavřená DB → `Selhalo` bez přejmenování.
-- Po `Ok` se přepočítá krok 7 (`opakujKrok7`): uvolní K5 a upozornění.
-- Limity zámků (`limitCteni`) platí pro čtení; samotné přejmenování bez limitu. Audit se zapíše vždy po přejmenování.
+- Po úspěšné opravě se do nového souboru zapíšou **maxima z paměti běhu** = max(hodnoty načtené z trezoru v tomto běhu, hodnoty přidělené v tomto běhu); nikdy z DB (vrácená kopie DB by se legitimizovala).
+- Oprava běží `NonCancellable` v `brana.operace`; zavřená DB → `Selhalo` bez přejmenování. Zavření driveru počká na běžící operaci.
+- **Jedna zápisová operace:** přejmenování (`odlozVadnyStav`) a audit `op=OPRAVA;…;vysledek=` běží v jedné `zapis.zapis`; brána se ověří těsně před přejmenováním.
+- **Limity:** zámky a opětovné čtení mají společný termín `limitCteni` (3 s < `LIMIT_CEKANI` 5 s); překročení → `Selhalo(KOD_CASOVY_LIMIT)`. Výjimka trezoru při opětovném čtení → `Selhalo` (dříve `NeniCo`). Samotné přejmenování je bez limitu.
+- **Selže-li INSERT/COMMIT po přejmenování:** `log.e` „odloženo bez auditu“, best-effort audit samostatnou operací, stav načtení se zapomene (jako po `Ok`) a vrací se `Selhalo`. Zbytkové riziko: odložený soubor bez auditu jen při chybě DB; stopou je soubor `.vadny-*` a log.
+- `cteniSelhalo` (Q6 A) oprava nenuluje; vynuluje ho až úspěšné čtení.
+- **Přepočet kroku 7 po `Ok`** (`opakujKrok7`) běží asynchronně ve scope core uvnitř `brana.operace`, se snímkem kroku 7 z doby před opravou. Příznaky čtení zahodí jen u snímku s `KOD_TREZOR_VADNY` a ponechá `uplny` (K5 jiného původu, např. čtení značky z KeyStore, opravu přežije). `Ok` ≠ přepočet hotov. `brana.operace` obaluje každé `opakujKrok7`, i cestu přes registr. Známé omezení: přepočet čte trezor (KeyStore) na zápisovém dispečeru bez limitu, stejně jako přepočet při návratu instance z registru.
+- **KDoc `odlozVadnyStav`:** běží v zápisové transakci na jediném zápisovém vlákně, proto musí být rychlá, bez Keychain/KeyStore a bez čekání (požadavek i pro budoucí iOS).
 
 Do opravy prodej běží, K5 ho zastaví po > 72 h, trvalé `TrezorNedostupny`.
 
@@ -318,6 +322,8 @@ Kritérium = KDoc `Platforma.kt` a `29` kap. 11: **telefon prokazatelně spal �
 Hodnoty jdou argumentem, protože `connectedAndroidDeviceTest` testovací balíček po běhu odinstaluje [OP-5]. Změna času během testu (AUTO_TIME) → „neprůkazné“, ne „prošlo“.
 
 **Implementace 7a:** argument fáze 2 má 4 hodnoty `spanek_zacatek=<wall>,<elapsed>,<uptime>,<auto>` (`auto` = AUTO_TIME při začátku). Spánek < 5 min, nebo odchylka > 1 s při zapnutém AUTO_TIME = **neprůkazné** (přeskočeno); odchylka > 1 s bez AUTO_TIME = selhání. Emulátor spánek nesimuluje.
+
+**Vyhodnocení (po opravě):** při vypnutém AUTO_TIME se spánek měří `Δwall − Δuptime`, při zapnutém `Δelapsed − Δuptime`. Restart mezi fázemi (záporné/nekonzistentní Δ) → NEPRŮKAZNÉ. Při zapnutém AUTO_TIME a spánku podle wall ≥ 5 min, ale `Δelapsed − Δuptime` < 5 min, vypíše „elapsedRealtime spánek nepočítá?“ (NEPRŮKAZNÉ). Výstup PROŠLO/SELHALO/NEPRŮKAZNÉ jde do instrumentace i logcatu (tag `SpanekHodin`).
 
 ### 4.3 `StavCasu.monoNespolehlive`
 
@@ -1171,7 +1177,7 @@ Stav testů na zařízení zatím nevyplněn (doplní řídicí session do `09`)
 
 | Zdroj | Nález | Řešení |
 |---|---|---|
-| oponent | `readNBytes` (API 33+) [BLOKUJE] | čtení bez `readNBytes` |
+| oponent | `readNBytes` (API 33+) [BLOKUJE] | čtení bez `readNBytes`; odhaleno během testu na emulátoru API 31 |
 | oponent | `NonCancellable` / brána | oprava v `NonCancellable` v `brana.operace`; zavřená DB → `Selhalo` |
 | oponent | zápis z běhu po opravě | rozhodnutí autora A: maxima z běhu, nikdy z DB (kap. 3.4) |
 | oponent | chybějící iOS test | doplněn |
@@ -1181,7 +1187,7 @@ Stav testů na zařízení zatím nevyplněn (doplní řídicí session do `09`)
 | oponent | Q6 A druhá cesta | `NEVEROHODNY_CAS` na obou cestách stisku (kap. 3.10) |
 | oponent | Z12 | výjimky na přesnou cestu a tvar volání (kap. 3.3) |
 | oponent | `SpanekHodinTest` | 4 hodnoty argumentu, neprůkazné případy (kap. 4.2) |
-| bezpecak | B-1 `readNBytes` | viz výše |
+| bezpecak | B-1 `readNBytes` | viz výše (odhaleno během testu na emulátoru API 31) |
 | bezpecak | D-1 `exists` → lstat | `readAttributes(NOFOLLOW_LINKS)` |
 | bezpecak | D-2 `Throwable` | zachycen, `Nedostupny` |
 | bezpecak | D-3 Z12 | viz výše |
@@ -1193,6 +1199,24 @@ Stav testů na zařízení zatím nevyplněn (doplní řídicí session do `09`)
 | tester | přetečení roku času FS | mez na `Long` (kap. 3.3) |
 | tester | `Throwable` | viz bezpecak D-2 |
 | tester | Z12 | samotest |
+
+Cílené ověření oprav (2 kola):
+
+| Zdroj | Nález | Řešení |
+|---|---|---|
+| oponent N1, bezpecak N-1 | souběh opravy se zavřením: přejmenování bez auditu | přejmenování i audit v jedné zápisové operaci (kap. 3.4) |
+| oponent N2, bezpecak N-2 | přepočet kroku 7 blokoval | běží asynchronně |
+| bezpecak N-3, oponent D4 | chybějící testy: symlink, limity, zastaralé čtení | doplněny |
+| oponent D1–D3 | `SpanekHodinTest`, `NonCancellable` zámky, K5 po opravě | opraveno |
+
+3. ověření oponentem:
+
+| Zdroj | Nález | Řešení |
+|---|---|---|
+| oponent R1 | zahození K5 jiného původu | zahazuje se jen `KOD_TREZOR_VADNY`, `uplny` zůstává |
+| oponent R2 | snímek, brána | opraveno |
+| oponent R3 | přepočet čte KeyStore na zápisovém dispečeru bez limitu | přijato jako známé omezení (kap. 3.4) |
+| oponent D1–D5 | drobnosti | opraveny |
 
 ---
 
