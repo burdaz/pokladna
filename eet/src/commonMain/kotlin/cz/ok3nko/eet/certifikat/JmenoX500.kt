@@ -133,7 +133,9 @@ internal object CteniJmena {
             DerTag.IA5_STRING -> if (oid == JmenoX500.OID_CN) null else DerRetezce.ia5(b, h)
             else -> null
         }
-        // CN jen UTF8String nebo PrintableString
+        // CN (z něj EIČ) jen platný UTF8String nebo PrintableString, jinak RETEZEC. Ostatní atributy s vadným
+        // nebo nepodporovaným řetězcem se nečtou: hodnota null, v zobrazeni() jako #hex (Q-4a-2 A).
+        // Strukturální chyby DER (délky, tagy, limity) odmítají vždy.
         if (oid == JmenoX500.OID_CN && hodnota == null) chybaDer(ChybaDer.RETEZEC, h.zacatek)
         return AtributJmena(oid, hodnota, b.tlvBajty(h))
     }

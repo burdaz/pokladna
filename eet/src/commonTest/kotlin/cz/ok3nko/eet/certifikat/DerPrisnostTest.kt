@@ -313,15 +313,28 @@ class DerPrisnostTest {
         fun o(h: ByteArray) = zaklad.copy(subjekt = Der.jmeno(Der.rdn(Der.atv(Der.OID_O, h))))
         chyba(ChybaDer.RETEZEC, cn(Der.ia5("CZ1234567890")), "CN jako IA5String")
         chyba(ChybaDer.RETEZEC, cn(tlv(0x1E, bajty(0, 0x41))), "CN jako BMPString")
-        chyba(ChybaDer.RETEZEC, o(tlv(0x0C, bajty(0xC0, 0x80))), "overlong")
-        chyba(ChybaDer.RETEZEC, o(tlv(0x0C, bajty(0xE0, 0x80, 0x80))), "overlong 3 B")
-        chyba(ChybaDer.RETEZEC, o(tlv(0x0C, bajty(0xED, 0xA0, 0x80))), "surogát")
-        chyba(ChybaDer.RETEZEC, o(tlv(0x0C, bajty(0xF4, 0x90, 0x80, 0x80))), "nad U+10FFFF")
-        chyba(ChybaDer.RETEZEC, o(tlv(0x0C, bajty(0x41, 0xC5))), "useknutá sekvence")
-        chyba(ChybaDer.RETEZEC, o(tlv(0x0C, bajty(0x80))), "osamocené pokračování")
-        chyba(ChybaDer.RETEZEC, o(tlv(0x0C, bajty(0xF8, 0x80, 0x80, 0x80, 0x80))), "5 B")
-        chyba(ChybaDer.RETEZEC, o(Der.printable("a@b")), "PrintableString s @")
-        chyba(ChybaDer.RETEZEC, o(tlv(0x16, bajty(0x41, 0x80))), "IA5 nad 0x7F")
+        // vadné řetězce: v CN → RETEZEC (z CN se bere EIČ), v jiném atributu → Ok a #hex (Q-4a-2 A)
+        val vadne = mapOf(
+            "overlong" to tlv(0x0C, bajty(0xC0, 0x80)),
+            "overlong 3 B" to tlv(0x0C, bajty(0xE0, 0x80, 0x80)),
+            "surogát" to tlv(0x0C, bajty(0xED, 0xA0, 0x80)),
+            "nad U+10FFFF" to tlv(0x0C, bajty(0xF4, 0x90, 0x80, 0x80)),
+            "useknutá sekvence" to tlv(0x0C, bajty(0x41, 0xC5)),
+            "osamocené pokračování" to tlv(0x0C, bajty(0x80)),
+            "5 B" to tlv(0x0C, bajty(0xF8, 0x80, 0x80, 0x80, 0x80)),
+            "PrintableString s @" to Der.printable("a@b"),
+            "IA5 nad 0x7F" to tlv(0x16, bajty(0x41, 0x80)),
+        )
+        vadne.forEach { (popis, h) ->
+            chyba(ChybaDer.RETEZEC, cn(h), "CN: $popis")
+            assertEquals("O=#" + h.naHex(), ok(o(h)).subjekt.zobrazeni(), "O: $popis")
+            val cnRdn = Der.rdn(Der.atv(Der.OID_CN, Der.utf8("CZ12345678")))
+            val u = ok(zaklad.copy(subjekt = Der.jmeno(Der.rdn(Der.atv(Der.OID_DESCRIPTION, h)), cnRdn)))
+            assertEquals("CN=CZ12345678,description=#" + h.naHex(), u.subjekt.zobrazeni(), "description: $popis")
+            assertEquals("CZ12345678", u.eic)
+        }
+        // strukturální vada v jiném atributu než CN dál odmítá
+        chyba(ChybaDer.ORIZNUTY, o(bajty(0x0C, 0x05, 0x41)), "délka hodnoty přes konec")
         assertEquals("O=ž😀", ok(o(Der.utf8("ž😀"))).subjekt.zobrazeni())
         assertEquals("O=a@b", ok(o(Der.ia5("a@b"))).subjekt.zobrazeni())
         assertEquals("O=#1e020041", ok(o(tlv(0x1E, bajty(0, 0x41)))).subjekt.zobrazeni())

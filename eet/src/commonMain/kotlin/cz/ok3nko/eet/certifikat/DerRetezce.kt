@@ -48,53 +48,69 @@ internal object DerRetezce {
 
     /**
      * Striktní UTF-8 → řetězec: bez přesahu (overlong), bez surogátů, nejvýš U+10FFFF, bez useknuté sekvence.
-     * Vada → [ChybaDer.RETEZEC] na offsetu [t].
+     * Vada → null (o odmítnutí rozhoduje volající: [ChybaDer.RETEZEC] jen u CN, Q-4a-2 A).
      */
-    fun utf8(b: ByteArray, t: Tlv): String {
+    fun utf8(b: ByteArray, t: Tlv): String? {
         val sb = StringBuilder(t.delka)
         var i = t.od
-        while (i < t.konec) {
-            val v = b[i].toInt() and BAJT
-            if (v < ASCII) {
-                sb.append(v.toChar())
-                i++
-            } else {
-                val h = HLAVICKY.firstOrNull { (v and it.maska) == it.hodnota } ?: chybaDer(ChybaDer.RETEZEC, t.zacatek)
-                val pokracovacich = h.pokracovacich
-                if (t.konec - i - 1 < pokracovacich) chybaDer(ChybaDer.RETEZEC, t.zacatek)
-                var kod = v and (BAJT ushr (pokracovacich + BITU_HLAVICKY))
-                for (j in 1..pokracovacich) {
-                    val p = b[i + j].toInt() and BAJT
-                    if ((p and POKRACOVANI_MASKA) != POKRACOVANI) chybaDer(ChybaDer.RETEZEC, t.zacatek)
-                    kod = (kod shl POSUN_POKRACOVANI) or (p and DATA_POKRACOVANI)
-                }
-                if (kod < h.minimum || kod > MAX_KOD || kod in SUROGAT_OD..SUROGAT_DO) {
-                    chybaDer(ChybaDer.RETEZEC, t.zacatek)
-                }
-                pridej(sb, kod)
-                i += pokracovacich + 1
-            }
+        var platne = true
+        while (platne && i < t.konec) {
+            val bajtu = dalsiZnak(b, i, t.konec, sb)
+            platne = bajtu > 0
+            i += bajtu
         }
-        return sb.toString()
+        return if (platne) sb.toString() else null
     }
 
-    /** PrintableString: jen `A–Z a–z 0–9` a `' ()+,-./:=?`, jinak [ChybaDer.RETEZEC]. */
-    fun printable(b: ByteArray, t: Tlv): String = ascii(b, t) { c ->
+    /** Jeden znak UTF-8 od [i] do [sb]; vrací počet přečtených bajtů, 0 = vada. */
+    private fun dalsiZnak(b: ByteArray, i: Int, konec: Int, sb: StringBuilder): Int {
+        val v = b[i].toInt() and BAJT
+        val h = if (v < ASCII) null else HLAVICKY.firstOrNull { (v and it.maska) == it.hodnota }
+        val kod = when {
+            v < ASCII -> v
+            h == null -> -1
+            else -> vicebajtovy(b, i, konec, h)
+        }
+        if (kod >= 0) pridej(sb, kod)
+        return when {
+            kod < 0 -> 0
+            h == null -> 1
+            else -> h.pokracovacich + 1
+        }
+    }
+
+    /** Kód vícebajtové sekvence s hlavičkou [h] na [i], −1 = vada (useknutá, pokračování, overlong, surogát). */
+    private fun vicebajtovy(b: ByteArray, i: Int, konec: Int, h: HlavickaUtf8): Int {
+        if (konec - i - 1 < h.pokracovacich) return -1
+        var kod = (b[i].toInt() and BAJT) and (BAJT ushr (h.pokracovacich + BITU_HLAVICKY))
+        var pokracovani = true
+        for (j in 1..h.pokracovacich) {
+            val p = b[i + j].toInt() and BAJT
+            pokracovani = pokracovani && (p and POKRACOVANI_MASKA) == POKRACOVANI
+            kod = (kod shl POSUN_POKRACOVANI) or (p and DATA_POKRACOVANI)
+        }
+        val vRozsahu = kod >= h.minimum && kod <= MAX_KOD
+        return if (pokracovani && vRozsahu && kod !in SUROGAT_OD..SUROGAT_DO) kod else -1
+    }
+
+    /** PrintableString: jen `A–Z a–z 0–9` a `' ()+,-./:=?`, jinak null. */
+    fun printable(b: ByteArray, t: Tlv): String? = ascii(b, t) { c ->
         c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9' || c in PRINTABLE_ZNAKY
     }
 
-    /** IA5String: jen 0x00–0x7F, jinak [ChybaDer.RETEZEC]. */
-    fun ia5(b: ByteArray, t: Tlv): String = ascii(b, t) { true }
+    /** IA5String: jen 0x00–0x7F, jinak null. */
+    fun ia5(b: ByteArray, t: Tlv): String? = ascii(b, t) { true }
 
-    private inline fun ascii(b: ByteArray, t: Tlv, povolen: (Char) -> Boolean): String {
+    private inline fun ascii(b: ByteArray, t: Tlv, povolen: (Char) -> Boolean): String? {
         val sb = StringBuilder(t.delka)
+        var platne = true
         for (i in t.od until t.konec) {
             val v = b[i].toInt() and BAJT
             val c = v.toChar()
-            if (v >= ASCII || !povolen(c)) chybaDer(ChybaDer.RETEZEC, t.zacatek)
+            platne = platne && v < ASCII && povolen(c)
             sb.append(c)
         }
-        return sb.toString()
+        return if (platne) sb.toString() else null
     }
 
     /** Kódový bod do řetězce (mimo BMP jako surogátní pár). */
