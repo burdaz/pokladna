@@ -290,7 +290,7 @@ Literály `EetEnvironment.PRODUKCE`/`PLAYGROUND` v porovnáních (UI, B-2, pruh 
 **OTEVŘENÉ POLOŽKY** (stav po implementaci):
 
 - **(a) iOS release testovací binárka v CI není zařazena.** Lokálně ověřeno: release testovací binárka hlásí `isDebugBinary=false`, s `-g` `true`. Režie ~95–107 s na běh; do CI zatím nepřidána, náhradou je ruční ověření TestFlight buildu (kap. 4.5) a pravidlo 6.
-- **(b) AAB (`bundletool dump manifest`) skript nepodporuje.** `check-apk-prostredi.sh` umí jen APK; kontrola AAB před nahráním do obchodu zůstává otevřená. **Od PR 7c** kontroluje manifest AAB (přes universal APK podepsané jen ladicím keystore) `tools/ci/kontrola-manifestu.sh --aab` (pravidla M1–M10, `32` kap. 6.2), ID a `debuggable` AAB ale dál ne.
+- **(b) AAB (`bundletool dump manifest`) skript nepodporuje.** `check-apk-prostredi.sh` umí jen APK; kontrola AAB před nahráním do obchodu zůstává otevřená. **Od PR 7c** kontroluje manifest AAB (přes universal APK podepsané jen ladicím keystore) `tools/ci/kontrola-manifestu.sh --aab`: universal APK se kontroluje jako release (M1 hlídá i `debuggable`, kontrola `package` = `cz.ok3nko.pokladna`, M2–M9; M10 je zdrojový grep, `32` kap. 6.2). Samotný soubor AAB (jeho `bundletool dump manifest`) se kontroluje jen zběžně (zálohové atributy), ne přes `check-apk-prostredi.sh`.
 - **(c) Volání `check-apk-prostredi.sh` nad podepsaným APK v `tools/release/build-release.sh` doplní autor** (agent skript nesmí číst ani měnit).
 
 ### 4.5 Ručně (checklist do `11`, před vydáním do `21`)

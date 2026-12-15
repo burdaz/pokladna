@@ -48,6 +48,8 @@ Jen ve **venv v kořeni repozitáře**. Do systémového Pythonu nic neinstalova
 
 **Výjimka:** PreToolUse hook `bash-guard` (`23`) a jeho testy běží systémovým `/usr/bin/python3 -I -S` (Python 3.9 z Xcode CLT, jen standardní knihovna, nic se neinstaluje): `tools/claude/hooks/test-bash-guard.sh`. CI ho testuje v jobu `ios`; jiná verze než 3.9 job shodí (`14` kap. 5).
 
+**Výjimka (CI skripty):** `tools/release/check-apk-prostredi.sh` a `tools/ci/kontrola-manifestu.sh` (logika v `kontrola-manifestu.py`) běží přes `python3 -I` (CI runner nemá `.venv`), jen standardní knihovna, nic neinstalují; kompatibilní s Pythonem 3.9.
+
 ```bash
 python3 -m venv .venv                                    # Python 3.9+ (kvůli zoneinfo)
 .venv/bin/pip install -r tools/eet-verify/requirements.txt
@@ -103,7 +105,7 @@ tools/ci/kontrola-manifestu.sh --jen-zdroje                       # jen M10 (zdr
 BUNDLETOOL=<cesta k bundletool nebo .jar> tools/ci/kontrola-manifestu.sh --aab build/release/pokladna-X.Y.Z.aab   # jen autor/lokálně: universal APK podepsané výhradně ladicím keystore (~/.android/debug.keystore, heslo jen přes soubor), stejná pravidla; CI AAB nesestavuje
 # ruční testy záloh (R-9, docs/32 kap. 6.3, docs/09 S11): jen ladicí balíček cz.ok3nko.pokladna.debug, zařízení přes ANDROID_SERIAL, spouští autor
 ANDROID_SERIAL=<adb devices> tools/android/test-zaloha-cloud.sh   # LocalTransport (is_encrypted=true): záloha musí být odmítnuta; nic nemaže
-ANDROID_SERIAL=<adb devices> tools/android/test-zaloha-d2d.sh     # D2dTransport: ODINSTALUJE a znovu nainstaluje ladicí aplikaci (smaže data a klíč .p12), výslovné potvrzení
+ANDROID_SERIAL=<adb devices> tools/android/test-zaloha-d2d.sh     # D2dTransport, JEN emulátory: ODINSTALUJE a znovu nainstaluje ladicí aplikaci (smaže data a klíč .p12), výslovné potvrzení; neprůkazný test = exit 2
 tools/ci/zmeny.sh --samotest                                       # job zmeny: rozpoznání PR jen s dokumentací (docs/14 kap. 5)
 tools/ci/zmeny.sh pull_request main "$(git rev-parse origin/main)" "$(git rev-parse HEAD)"   # ručně: přeskočilo by CI těžké joby? (jen_dokumentace=true|false)
 POKLADNA_MERENI=1 tools/claude/gradle.sh :core:jvmTest --tests '*MereniKontrolyTest*' --rerun   # opt-in měření quick_check/integrity_check na ročním a pětiletém vzorku (výsledky v 09 kap. 6); bez proměnné se přeskočí

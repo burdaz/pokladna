@@ -220,35 +220,42 @@ Návrh: `32` kap. 6 a 11.4 (R-8, R-9). Automatická část (CI, `tools/ci/kontro
 
 Cíl: aplikace (debug i release, NSC platí v obou stejně) nesmí důvěřovat uživatelské CA, takže zprostředkovaný (MITM) provoz k PG musí selhat.
 
-1. Na Macu `mitmproxy` (nebo `mitmweb`) na portu 8080, telefon na stejné Wi-Fi; v nastavení Wi-Fi ručně proxy `<IP Macu>:8080`.
-2. Na telefonu z `http://mitm.it` stáhnout CA a nainstalovat ji jako **uživatelskou** (Nastavení → Zabezpečení → Šifrování a přihlašovací údaje → Instalovat certifikát → Certifikát CA).
-3. **Pozitivní kontrola (povinná, jinak je výsledek bez hodnoty):** v Chrome na telefonu otevřít `https://example.org`; v mitmproxy musí být provoz vidět **dešifrovaný** (požadavek `GET /` se stavem 200). Nevidí-li ho, proxy nebo CA nejsou nastavené správně a test dál neprovádět.
-4. V aplikaci (ladicí sestavení) spustit ověřovací zprávu na playground (diagnostika, „ověřovací mód“, S4).
-5. **Očekáváno:** v mitmproxy log `CONNECT pg.trzbyeet.gov.cz:443` a chyba „client does not trust the proxy's certificate for pg.trzbyeet.gov.cz“; v aplikaci výsledek `Nedoruceno` s `SSLHandshakeException` (bez odeslání obsahu). Tržba v řadě zůstane čekat.
-6. **Úklid:** smazat uživatelskou CA (Nastavení → Zabezpečení → Důvěryhodné přihlašovací údaje → Uživatel), vypnout proxy ve Wi-Fi, ukončit mitmproxy a smazat jeho CA (`~/.mitmproxy`).
+Provádí autor později, na Motorole (Android 15), Mac a telefon na stejné Wi-Fi (ČR, bez VPN). Texty menu a hlášek mitmproxy jsou podle dokumentace z paměti, u každého označeného „ověřit“ zkontrolovat při běhu a případně opravit zde.
 
-| Zařízení (Android) | Datum | Pozitivní kontrola (Chrome vidí provoz) | Log mitmproxy (`CONNECT`, „does not trust“) | Aplikace `Nedoruceno` / `SSLHandshakeException` | Výsledek |
-|---|---|---|---|---|---|
-| Motorola moto g06 power (15) | | | | | |
+1. **Instalace mitmproxy na macOS:** `brew install mitmproxy`; verzi poznamenat (`mitmweb --version`) do tabulky.
+2. **Spuštění:** `mitmweb --listen-host 0.0.0.0 --listen-port 8080` (proxy naslouchá v LAN; webové rozhraní běží na `http://127.0.0.1:8081`, otevřít v prohlížeči na Macu). Alternativně `mitmdump --listen-host 0.0.0.0 --listen-port 8080` (jen konzolový výpis). IP Macu v LAN: `ipconfig getifaddr en0`. Při dotazu macOS na příchozí spojení povolit; firewall Macu nesmí port 8080 blokovat.
+3. **Proxy na telefonu:** Nastavení → Síť a internet → Wi-Fi → (ozubené kolo u připojené sítě) → Upravit / Proxy → „Ručně“ → Název hostitele proxy = IP Macu, Port = `8080` → Uložit (názvy podle výrobce a verze; ověřit).
+4. **Uživatelská CA:** na telefonu v prohlížeči (přes proxy) otevřít `http://mitm.it`, zvolit Android a stáhnout certifikát (soubor `mitmproxy-ca-cert.cer`). Pak Nastavení → Zabezpečení a soukromí → Další zabezpečení → Šifrování a pověření → Instalovat certifikát → Certifikát CA → „Přesto instalovat“ → vybrat stažený soubor (ve Stažených). Telefon může vyžadovat zámek displeje; v řádku „Pověření uživatele“ musí být CA vidět (názvy menu ověřit).
+5. **Pozitivní kontrola (povinná, jinak je výsledek bez hodnoty):** v Chrome na telefonu otevřít `https://example.org`; v mitmweb se musí objevit tok `GET https://example.org/` se stavem 200 a **čitelným** (dešifrovaným) obsahem. Pokud tok chybí nebo v něm vidíš chybu TLS, proxy nebo CA nejsou správně a v testu dál nepokračovat.
+6. **Test aplikace:** v ladicí aplikaci (`cz.ok3nko.pokladna.debug`) Diagnostika → odeslání ověřovací zprávy na playground (S4, „ověřovací mód“). Log aplikace si zobrazit v sekci Log diagnostiky nebo `adb logcat` (Kermit).
+7. **Očekáváno:** v mitmweb/mitmdump událost `CONNECT pg.trzbyeet.gov.cz:443` a chyba TLS od klienta, v logu ve tvaru „Client TLS handshake failed. The client does not trust the proxy's certificate for pg.trzbyeet.gov.cz“ (přesné znění podle verze mitmproxy – ověřit; ekvivalent = klient handshake odmítl, žádný dešifrovaný tok k pg.trzbyeet.gov.cz). V aplikaci výsledek `Nedoruceno` a v logu aplikace `SSLHandshakeException`; obsah zprávy proxy nesmí vidět. Tržba v řadě (pokud byla) zůstane čekat.
+8. **Úklid:** v telefonu odebrat CA (Nastavení → Zabezpečení a soukromí → Další zabezpečení → Šifrování a pověření → Důvěryhodná pověření → záložka Uživatel → mitmproxy → Odebrat), vypnout proxy ve Wi-Fi („Žádná“), ukončit mitmweb a na Macu smazat jeho CA a klíč (`rm -r ~/.mitmproxy`), případně `brew uninstall mitmproxy`.
+
+| Datum | Zařízení (Android) | Verze mitmproxy | Pozitivní kontrola (Chrome vidí dešifrovaný provoz) | Log mitmproxy (`CONNECT`, „does not trust“) | Aplikace `Nedoruceno` / `SSLHandshakeException` | Výsledek |
+|---|---|---|---|---|---|---|
+| | Motorola moto g06 power (15) | | | | | |
 
 ### 8b. R-9 – záloha a D2D (`allowBackup=false`, `dataExtractionRules`, `noBackupFilesDir`) [BZ-4]
 
 Skripty (jen ladicí balíček, žádný parametr, zařízení přes `ANDROID_SERIAL`, stav správce záloh se vrací; příkazy v `11`):
 
-- `tools/android/test-zaloha-cloud.sh` – cloud přes `LocalTransport` s `is_encrypted=true`: `bmgr backupnow` musí odmítnout („Backup is not allowed“ nebo ekvivalent); na emulátoru s Google APIs (po `adb root`) je adresář LocalTransportu bez položek balíčku. Nic nemaže ani neodinstalovává.
-- `tools/android/test-zaloha-d2d.sh` – `D2dTransport` v test mode (Motorola s GMS): záloha, **odinstalace a nová instalace** `cz.ok3nko.pokladna.debug`, obnova; seznam souborů po obnově (`run-as … find . -type f`) musí být shodný s čistou instalací (nic z `no_backup/`, žádná DB WorkManageru). **Skript smaže data aplikace (testovací tržby PG) a klíč `.p12` v AndroidKeyStore** a před tím se výslovně zeptá. Produkční `cz.ok3nko.pokladna` se nikdy neodinstalovává.
-- **Druhá vrstva (ručně, jen lokálně):** dočasná lokální větev s `android:allowBackup="true"` (nikdy merge ani commit do sdílené větve) – D2D musí přesto nepřenést žádná data, protože pravidla `dataExtractionRules` vylučují vše.
-- **Finální XML** ověřit na API 31, 35 i 36.1 (emulátor, sekce `cross-platform-transfer`); na API 31 parser sekci `cross-platform-transfer` a `<property>` ignoruje, na 36.1 ji čte (v logcatu nesmí být chyba parsování `data_extraction_rules`). Opakovat po merge 7d2 (WorkManager, jeho DB v `no_backup/`).
+- `tools/android/test-zaloha-cloud.sh` – cloud přes `LocalTransport` s `is_encrypted=true`: aplikace nesmí být ve stavu stopped (skript ji spustí, jinak exit 2, protože „Backup is not allowed“ vrací systém i pro stopped); `bmgr backupnow` musí odmítnout („Backup is not allowed“ nebo ekvivalent); na emulátoru s Google APIs (po `adb root`) je adresář LocalTransportu bez položek balíčku. Nic nemaže ani neodinstalovává. Běží na emulátorech i na Motorole.
+- `tools/android/test-zaloha-d2d.sh` – `D2dTransport` v test mode, **jen na emulátorech** (`Pokladna_API_31`, `Medium_Phone_API_37.0`; Motorolu D2D nikdy, rozhodnutí autora): seznam souborů „před“ (musí být neprázdný), záloha (musí skončit `Success`), vypnutí automatické obnovy, **odinstalace a nová instalace** `cz.ok3nko.pokladna.debug`, obnova (musí skončit `restoreFinished: 0`). Prošlo = po obnově není žádný soubor ze seznamu „před“ (mimo čistou instalaci) a nic z `no_backup/`, žádná DB WorkManageru. **Neprůkazný test (exit 2, nikdy „prošlo“):** záloha odmítnuta, žádná sada k obnově, obnova bez `restoreFinished: 0`, prázdný seznam „před“. **Skript smaže data aplikace (testovací tržby PG) a klíč `.p12` v AndroidKeyStore**, před tím se výslovně zeptá a při selhání instalace nechá stažené APK v dočasném adresáři (cesta se vypíše). Produkční `cz.ok3nko.pokladna` se nikdy neodinstalovává.
+- **Pozitivní kontrola obou testů (povinná, jinak je výsledek bez hodnoty):** test, který nikdy neselže, nic neprokazuje. Postup (jen lokálně, **nikdy commit ani merge**): v pracovní kopii `androidApp/src/main/AndroidManifest.xml` dočasně nastavit `android:allowBackup="true"` a odstranit atribut `android:dataExtractionRules` (případně ponechat soubor s `<include domain="file" path="."/>` v `cloud-backup` i `device-transfer`), sestavit a nainstalovat `:androidApp:installDebug`, vytvořit testovací tržby PG. Očekáváno: **cloud** test záloze nebrání (`bmgr backupnow` → `Success`, tedy skript skončí NEPROŠLO, resp. exit 1) a **D2D** test skončí **NEPROŠLO** (po obnově přibyly soubory ze seznamu „před“). Skončí-li některý „prošlo“ nebo neprůkazně, je skript nebo postup vadný; opravit a nepoužít výsledek. Poté změny v pracovní kopii vrátit (`git checkout -- androidApp/src/main`) a sestavení znovu nainstalovat. Výsledek pozitivní kontroly zapsat do tabulky.
+- **Finální XML** ověřit na emulátorech API 31 a 37 (sekce `cross-platform-transfer` na API 37; AVD s API 36.1 není, samostatně neověřeno); na API 31 parser sekci `cross-platform-transfer` a `<property>` ignoruje, na 37 (Android 16+ s parserem QPR2) ji čte (v logcatu nesmí být chyba parsování `data_extraction_rules`). Opakovat po merge 7d2 (WorkManager, jeho DB v `no_backup/`).
 
-Skripty vznikly bez zařízení; přesné názvy transportů, nastavení `backup_enable_d2d_test_mode` a tvar výpisů `bmgr` je třeba při prvním běhu ověřit (případné opravy skriptů zapsat sem).
+Skripty vznikly bez zařízení; přesné názvy transportů, nastavení `backup_enable_d2d_test_mode` a `backup_auto_restore` a tvar výpisů `bmgr` (výsledek `Success`, `restoreFinished: 0` podle zdrojů AOSP `Bmgr.java`) je třeba při prvním běhu ověřit (případné opravy skriptů zapsat sem).
 
 | Test | Zařízení (API) | Datum | Výsledek | Poznámka |
 |---|---|---|---|---|
-| cloud (`test-zaloha-cloud.sh`) | emulátor Google APIs, API 31 | | | |
+| cloud (`test-zaloha-cloud.sh`) | emulátor `Pokladna_API_31` | | | |
+| cloud (`test-zaloha-cloud.sh`) | emulátor `Medium_Phone_API_37.0` | | | |
 | cloud (`test-zaloha-cloud.sh`) | Motorola moto g06 power (35) | | | |
-| D2D (`test-zaloha-d2d.sh`) | Motorola moto g06 power (35) | | | |
-| druhá vrstva (lokální `allowBackup="true"`, D2D) | Motorola moto g06 power (35) | | | |
-| parser XML, `cross-platform-transfer` | emulátor API 36.1 | | | |
+| D2D (`test-zaloha-d2d.sh`) | emulátor `Pokladna_API_31` | | | |
+| D2D (`test-zaloha-d2d.sh`) | emulátor `Medium_Phone_API_37.0` | | | |
+| pozitivní kontrola cloud (`allowBackup="true"`, bez pravidel) → záloha proběhne | emulátor | | | |
+| pozitivní kontrola D2D (`allowBackup="true"`, bez pravidel) → NEPROŠLO | emulátor | | | |
+| parser XML, `cross-platform-transfer` | emulátor API 37 | | | |
 | parser XML, sekce ignorována | emulátor API 31 | | | |
 | opakování po merge 7d2 | | | | |
 
