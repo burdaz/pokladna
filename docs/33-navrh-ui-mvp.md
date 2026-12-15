@@ -529,6 +529,28 @@ Produkční onboarding (`Chybi`, volba Z, „používali jste dříve“, klon, 
 
 ---
 
+## 14. Odchylky implementace a ruční průchod (15. 12. 2026)
+
+**Odchylky od návrhu:**
+
+| Návrh | Implementace | Důvod |
+|---|---|---|
+| `Jadro` = fasáda nad `PokladnaCore` | `Jadro` je rozhraní, `JadroCore` adaptér; mezi `StavRelace` a VM vrstva `ZdrojJadra`/`StavJadra`; `HotovaTrzba` místo `NovaTrzba`, `CtenaPokladna` místo `Pokladna` | `PokladnaCore`, `NovaTrzba`, `Pokladna` mají `internal` konstruktory → VM by v `shared` nešly testovat ([REQ 13]); mapování `JadroCore` žádný test nepokrývá |
+| trasa `Blokace` | není; karty chyb ukazuje `Start` a `Prodej` | jednodušší graf |
+| `ProdejRelace.vykonej(op): ProdejVysledek<T>` | generické `suspend (ProdejPristup) -> T`; CE při živém scope → `Nejasny`, při zrušeném se propustí | výjimka z `core` mimo zrušení nesmí nechat stav `Probiha` |
+| chip `POCATECNI` = „Zjišťuji stav…“ | zelená jen s `posledniPrijeti != null`, jinak neutrální „Nic nečeká“ | `StavFronty` nerozliší počáteční a klidnou prázdnou frontu ([REQ 14]); na Motorole svítilo „Zjišťuji“ trvale |
+| `RucniOdeslani` ve VM | Koin `single` v aplikačním scope, sdílený Potvrzením a Stavem EET | cooldown a průchod nesmí zrušit odchod z obrazovky |
+| „Nastavit čas“, „Aktualizovat aplikaci“ jako tlačítka | jen text | platformní intent / odkaz do obchodu – další PR |
+| `ModulyProstredi.kt` podle `32` 8a.2 | navíc `PlatformaDb` + `modulPlatformyDb()` a `platformniModulPovoleno(stav, …)` (hradlo Povoleno testované), guard `otevri()` ve stavu `Otevreno` vrací existující `Ok`; Android `startPokladnaDi(app, dodatecneModuly)` | `modulyGrafu` nezná platformu; test hradla (bezpecak) |
+| P8 | allowlist řádků release sady, zákaz `sourceSets`/`srcDir`/`src/debug` v `androidApp/build.gradle.kts`, povoleno i `src/testDebug/**`; kontrola dexu: přesná shoda `…vyvoj.VyvojovaPlatformaKt`; CI pouští `:androidApp:testDebugUnitTest` | nálezy oponenta a bezpecaka (obejití prefixem) |
+| popisek pod ikonou = `app_name` | `MainActivity` `android:label` = „Pokladna“ (rozhodnutí autora); „Stánková pokladna“ zůstává `app_name` | dlouhý název se v launcheru zkracoval |
+
+**Nové požadavky:** [REQ 13] `core`: veřejná testovací továrna / `testFixtures` pro `NovaTrzba` a `Pokladna`. [REQ 14] `core` `StavFronty`: příznak `prepocteno` (rozlišit počáteční stav). [REQ 6] platí dál (`celkem` v `NovaTrzba`/`posledniTrzba` – Potvrzení dohledané tržby nemá částku). [REQ 7] (seznam a zásah u odmítnutých tržeb) je podmínkou ostrého provozu – v 4c-1 jen „Pošlete log podpoře“.
+
+**Ruční průchod Motorola moto g06 (debug, playground, 15. 12. 2026):** onboarding (odpovědnost → import `.p12` → EIČ předvyplněný z certifikátu) · prodej 410 Kč (předvolby + volná částka, Přijato 500 → Vrátit 90) → „Přijato (test)“ do 1 s, auto-zavření, chip zelený · offline prodej → „Čeká ve frontě“, chip „1 čeká“, po zapnutí sítě Odeslat nyní → přijato · ukončení procesu hned po potvrzení → tržba uložena, upozornění `PrerusenePokusy`, doslání při startu · tmavý režim, písmo 130 % (nalezené vady rozvržení opraveny, ověřovací průchod viz shrnutí PR) · ikona účtenky v launcheru.
+
+---
+
 ## Odkazy
 
 `06` · `12` · `25` · `26` · `27` · `28` · `29` · `31` · `32` kap. 8a · kód: `core/…/PokladnaCore.kt`, `prodej/*`, `fronta/EetFronta.kt`, `cas/StavCasu.kt`, `konfigurace/SpravaCertifikatu.kt`, `Konfigurace.kt`, `Otevreni.kt`, `shared/…/ui/*`, `certifikat/DiagnostikaCertifikatuViewModel.kt`.
