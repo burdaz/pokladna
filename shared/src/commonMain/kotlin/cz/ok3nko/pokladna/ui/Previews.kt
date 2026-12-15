@@ -1,0 +1,201 @@
+@file:Suppress("TooManyFunctions", "MagicNumber") // sada @Preview s ukázkovými daty (světlý/tmavý režim, velké písmo)
+
+package cz.ok3nko.pokladna.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Density
+import cz.ok3nko.pokladna.certifikat.CertifikatUiState
+import cz.ok3nko.pokladna.certifikat.PopisCertifikatu
+import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
+import cz.ok3nko.pokladna.core.cas.PasmoCasu
+import cz.ok3nko.pokladna.core.fronta.Blokace
+import cz.ok3nko.pokladna.core.fronta.Lhuta
+import cz.ok3nko.pokladna.core.fronta.StavFronty
+import cz.ok3nko.pokladna.core.model.Halere
+import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.jadro.ChipFronty
+import cz.ok3nko.pokladna.jadro.HotovaTrzba
+import cz.ok3nko.pokladna.jadro.KartaProdeje
+import cz.ok3nko.pokladna.jadro.NapovedaCasu
+import cz.ok3nko.pokladna.jadro.Pripravenost
+import cz.ok3nko.pokladna.jadro.PruhProdeje
+import cz.ok3nko.pokladna.onboarding.FormularUdaju
+import cz.ok3nko.pokladna.onboarding.KrokOnboardingu
+import cz.ok3nko.pokladna.onboarding.OnboardingAkce
+import cz.ok3nko.pokladna.onboarding.OnboardingObsah
+import cz.ok3nko.pokladna.onboarding.OnboardingUiState
+import cz.ok3nko.pokladna.potvrzeni.PotvrzeniAkce
+import cz.ok3nko.pokladna.potvrzeni.PotvrzeniObsah
+import cz.ok3nko.pokladna.potvrzeni.PotvrzeniUiState
+import cz.ok3nko.pokladna.potvrzeni.RadekEet
+import cz.ok3nko.pokladna.predvolby.Predvolba
+import cz.ok3nko.pokladna.prodej.ProdejAkce
+import cz.ok3nko.pokladna.prodej.ProdejObsah
+import cz.ok3nko.pokladna.prodej.ProdejUiState
+import cz.ok3nko.pokladna.prodej.RadekKosiku
+import cz.ok3nko.pokladna.staveet.AkceBlokace
+import cz.ok3nko.pokladna.staveet.RadekBlokace
+import cz.ok3nko.pokladna.staveet.StavEetAkce
+import cz.ok3nko.pokladna.staveet.StavEetObsah
+import cz.ok3nko.pokladna.staveet.StavEetUiState
+import cz.ok3nko.pokladna.ui.components.FrontaChip
+import cz.ok3nko.pokladna.ui.components.PlaygroundPruh
+import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+
+private val MED = Predvolba(1, "Med květový 500 g", Halere(18_000))
+private val PROPOLIS = Predvolba(2, "Propolis", Halere(25_000))
+private val TRZBA = HotovaTrzba(TrzbaId(1), "2710000123", 1_800_000_000L)
+
+private fun pripravena(vararg pruhy: PruhProdeje, karta: KartaProdeje? = null) = Pripravenost(karta, pruhy.toList())
+
+private fun prodej(
+    vstup: String = "",
+    kosik: List<RadekKosiku> = emptyList(),
+    pripravenost: Pripravenost? = pripravena(),
+    chip: ChipFronty = ChipFronty.VseEvidovano,
+) = ProdejUiState(
+    vstup = vstup,
+    kosik = kosik,
+    predvolby = listOf(MED, PROPOLIS),
+    celkem = Halere(kosik.sumOf { it.celkem.hodnota } + (vstup.toLongOrNull() ?: 0L) * 100),
+    pripravenost = pripravenost,
+    chip = chip,
+)
+
+@Composable
+private fun Obal(tmave: Boolean = false, pismo: Float = 1f, obsah: @Composable () -> Unit) {
+    PokladnaTheme(darkTheme = tmave) {
+        CompositionLocalProvider(LocalDensity provides Density(2.75f, pismo)) {
+            Column {
+                PlaygroundPruh()
+                obsah()
+            }
+        }
+    }
+}
+
+@Preview
+@Composable
+private fun ProdejPrazdnyPreview() = Obal { ProdejObsah(prodej(), true, ProdejAkce.Zadne) }
+
+@Preview
+@Composable
+private fun ProdejKosikTmavyPreview() = Obal(tmave = true) {
+    val kosik = listOf(RadekKosiku("Med květový 500 g", 2, Halere(18_000), 1))
+    ProdejObsah(prodej("90", kosik, chip = ChipFronty.Ceka(2)), true, ProdejAkce.Zadne)
+}
+
+@Preview
+@Composable
+private fun ProdejVelkePismoPreview() = Obal(pismo = 1.3f) {
+    ProdejObsah(prodej("450"), true, ProdejAkce.Zadne)
+}
+
+@Preview
+@Composable
+private fun ProdejKartaCasuPreview() = Obal {
+    ProdejObsah(prodej(pripravenost = pripravena(karta = KartaProdeje.CAS_BLOKUJE)), true, ProdejAkce.Zadne)
+}
+
+@Preview
+@Composable
+private fun ProdejPruhyPreview() = Obal {
+    val pruhy = pripravena(
+        PruhProdeje.Fronta(Blokace.CERT_NEPOUZITELNY, 1, 2, 0),
+        PruhProdeje.CasVarovani(3_600, NapovedaCasu.CeleHodiny(1)),
+        PruhProdeje.CasPosledniMereni(900, NapovedaCasu.Zadna),
+        PruhProdeje.Upozorneni(UpozorneniPriOtevreni.PrerusenePokusy(2)),
+    )
+    ProdejObsah(prodej(pripravenost = pruhy, chip = ChipFronty.ZasahNutny), true, ProdejAkce.Zadne)
+}
+
+@Preview
+@Composable
+private fun ChipVsechnyBarvyPreview() = Obal {
+    Column {
+        listOf(
+            ChipFronty.Zjistuji,
+            ChipFronty.VseEvidovano,
+            ChipFronty.Ceka(3),
+            ChipFronty.CekaPres24h(1),
+            ChipFronty.ZasahNutny,
+            ChipFronty.OdesilaniVypnuto,
+        ).forEach { FrontaChip(it, true, {}) }
+    }
+}
+
+private fun potvrzeni(eet: RadekEet) = PotvrzeniUiState(trzba = TRZBA, celkem = Halere(45_000), eet = eet, zbyvaS = 7)
+
+@Preview
+@Composable
+private fun PotvrzeniPrijatoPreview() = Obal {
+    PotvrzeniObsah(potvrzeni(RadekEet.Potvrzena("ab12ff", true)), PotvrzeniAkce.Zadne)
+}
+
+@Preview
+@Composable
+private fun PotvrzeniCekaPreview() = Obal(tmave = true) {
+    PotvrzeniObsah(potvrzeni(RadekEet.Ceka(1_800_000_300)), PotvrzeniAkce.Zadne)
+}
+
+@Preview
+@Composable
+private fun PotvrzeniOdmitnutaPreview() = Obal {
+    PotvrzeniObsah(potvrzeni(RadekEet.Odmitnuta(6, Lhuta.VAROVANI_24H)), PotvrzeniAkce.Zadne)
+}
+
+@Preview
+@Composable
+private fun StavEetPreview() = Obal {
+    val f = StavFronty.POCATECNI.copy(cekajici = 2, blokace = setOf(Blokace.CERT_NEPOUZITELNY), po24h = 1)
+    StavEetObsah(
+        StavEetUiState(
+            fronta = f,
+            chip = ChipFronty.ZasahNutny,
+            blokace = listOf(RadekBlokace(Blokace.CERT_NEPOUZITELNY, listOf(AkceBlokace.IMPORTOVAT_CERTIFIKAT), null)),
+            odeslatNyni = true,
+            test = true,
+        ),
+        StavEetAkce.Zadne,
+    )
+}
+
+@Preview
+@Composable
+private fun OnboardingOdpovednostPreview() = Obal {
+    OnboardingObsah(
+        KrokOnboardingu.ODPOVEDNOST,
+        OnboardingUiState(odpovednostPotvrzena = true),
+        CertifikatUiState(),
+        null,
+        OnboardingAkce.Zadne,
+    )
+}
+
+@Preview
+@Composable
+private fun OnboardingCertifikatPreview() = Obal {
+    OnboardingObsah(
+        KrokOnboardingu.CERTIFIKAT,
+        OnboardingUiState(),
+        CertifikatUiState(nacteny = PopisCertifikatu("CZ12345678", 1_900_000_000L)),
+        "pokladna.p12",
+        OnboardingAkce.Zadne,
+    )
+}
+
+@Preview
+@Composable
+private fun OnboardingUdajePreview() = Obal(tmave = true) {
+    OnboardingObsah(
+        KrokOnboardingu.UDAJE,
+        OnboardingUiState(formular = FormularUdaju("CZ12345678", "11", "MOBIL-A2B3")),
+        CertifikatUiState(),
+        null,
+        OnboardingAkce.Zadne,
+    )
+}
