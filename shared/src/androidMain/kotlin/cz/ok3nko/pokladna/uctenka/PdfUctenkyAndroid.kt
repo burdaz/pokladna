@@ -13,6 +13,8 @@ import cz.ok3nko.pokladna.core.uctenka.StylRadku
 import cz.ok3nko.pokladna.core.uctenka.TextyUctenky
 import cz.ok3nko.pokladna.core.uctenka.Uctenka
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -38,6 +40,8 @@ class PdfUctenkyAndroid(private val adresar: File, private val ted: () -> Long =
         private const val MS_NA_S = 1000L
     }
 
+    private val zapisMutex = Mutex()
+
     private fun paint(styl: StylRadku) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.BLACK
         typeface = if (styl == StylRadku.NORMAL) Typeface.DEFAULT else Typeface.DEFAULT_BOLD
@@ -56,7 +60,8 @@ class PdfUctenkyAndroid(private val adresar: File, private val ted: () -> Long =
         if (nazev == null) {
             VysledekPdf.Chyba("NeplatnyNazev")
         } else {
-            zapis(u, nazev)
+            // dočasný soubor `<název>.tmp` musí odpovídat vzoru úklidu, proto souběžná volání serializuje Mutex
+            zapisMutex.withLock { zapis(u, nazev) }
         }
     }
 

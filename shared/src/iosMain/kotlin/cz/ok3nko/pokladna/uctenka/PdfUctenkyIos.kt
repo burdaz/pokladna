@@ -30,6 +30,8 @@ import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileModificationDate
 import platform.Foundation.NSFileProtectionComplete
 import platform.Foundation.NSFileProtectionKey
+import platform.Foundation.NSFileType
+import platform.Foundation.NSFileTypeRegular
 import platform.Foundation.NSString
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.create
@@ -173,8 +175,10 @@ class PdfUctenkyIos(
         val nase = nazvy.filterIsInstance<String>().filter { NazvyPdf.jeNazevUctenky(it) || NazvyPdf.jeRozepsany(it) }
         for (nazev in nase) {
             val cesta = "$adresar/$nazev"
-            val zmeneno = (fm.attributesOfItemAtPath(cesta, error = null)?.get(NSFileModificationDate) as? NSDate)
-                ?.timeIntervalSince1970
+            val atributy = fm.attributesOfItemAtPath(cesta, error = null)
+            // jen běžné soubory (jako isFile na Androidu), ne adresáře ani odkazy
+            if (atributy == null || atributy[NSFileType] != NSFileTypeRegular) continue
+            val zmeneno = (atributy[NSFileModificationDate] as? NSDate)?.timeIntervalSince1970
             if (zmeneno != null && zmeneno < hranice) fm.removeItemAtPath(cesta, error = null)
         }
     }

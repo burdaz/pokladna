@@ -31,8 +31,10 @@ IBAN_B = "CZ6907101781240000004159"
 IBAN_C = "CZ5530300000001325090010"
 
 
-def spayd(iban, castka, vs, zprava=None):
+def spayd(iban, castka, vs, zprava=None, okamzita=False):
     casti = ["SPD", "1.0", "ACC:" + iban, "AM:" + castka, "CC:CZK"]
+    if okamzita:
+        casti.append("PT:IP")
     if zprava is not None:
         casti.append("MSG:" + zprava)
     casti.append("X-VS:" + vs)
@@ -60,6 +62,12 @@ REALNE = [
     spayd(IBAN_B, "42.00", "2710000016", "MEDOVINA 0.5 L"),
     spayd(IBAN_B, "0.50", "2720000017", "A"),
     spayd(IBAN_C, "123456.78", "2730000018", "SVATEK 24/12 - VANOCNI TRH"),
+    # okamžitá platba PT:IP (výchozí chování aplikace), s MSG i bez ní
+    spayd(IBAN_A, "45.00", "2700000019", okamzita=True),
+    spayd(IBAN_A, "180.50", "2700000020", "MED KVETOVY", okamzita=True),
+    spayd(IBAN_B, "250.00", "2730000021", "TEST VCELARSTVI NOVAK", okamzita=True),
+    spayd(IBAN_C, "9999999.99", "2790000022", okamzita=True),
+    spayd(IBAN_C, "9999999.99", "2790000023", "TEST " + "X" * 55, okamzita=True),
 ]
 
 KRATKY = "SPD*1.0*CC:CZK"  # vejde se do verze 1 (14 znaků)
