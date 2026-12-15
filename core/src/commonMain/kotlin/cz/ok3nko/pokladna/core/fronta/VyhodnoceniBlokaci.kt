@@ -57,9 +57,15 @@ internal class SnimekBlokaci(
 
 /**
  * [blokace] platné blokace; [podpisOd] = `ukonceno` pokusu, který založil `PODPIS` (N14); [automatickyPokusPovolen]
- * = N14: jeden automatický pokus při `ted ≥ podpisOd + 15 min` (hodiny zpět = uplynulo, bz 9).
+ * = N14: jeden automatický pokus při `ted ≥ podpisOd + 15 min` (hodiny zpět = uplynulo, bz 9). [cekaNaPlatnostOd] =
+ * `platny_od` aktivního certifikátu, je-li `CERT_NEPOUZITELNY` jen kvůli `platny_od > ted` (Q-4b-2 A: plán na něj).
  */
-internal class StavBlokaci(val blokace: Set<Blokace>, val podpisOd: Long?, val automatickyPokusPovolen: Boolean) {
+internal class StavBlokaci(
+    val blokace: Set<Blokace>,
+    val podpisOd: Long?,
+    val automatickyPokusPovolen: Boolean,
+    val cekaNaPlatnostOd: Long? = null,
+) {
     val hlavni: Blokace? get() = blokace.minByOrNull { it.priorita }
 
     /** Automatický pokus N14 (jediná blokace `PODPIS`). */
@@ -90,11 +96,11 @@ internal object VyhodnoceniBlokaci {
         val c = s.certifikat
         // op 10: platny_od proti hodinám telefonu (ted) jako T4 a trigger pokus_vznik (dat_odesl = hodiny telefonu);
         // tedRef by T4 oslabil (pokus by prošel kontrolou a trigger ho odmítl) – sjednoceno podle T4
-        if (c == null || c.platnyDo <= tedRef + REZERVA_PLATNOSTI_S ||
-            c.platnyOd > ted
-        ) {
-            b += Blokace.CERT_NEPOUZITELNY
-        }
+        val konci = c == null || c.platnyDo <= tedRef + REZERVA_PLATNOSTI_S
+        val jesteNeplati = c != null && c.platnyOd > ted
+        if (konci || jesteNeplati) b += Blokace.CERT_NEPOUZITELNY
+        // Q-4b-2 A (autor 15. 12. 2026): jen platny_od > ted (konec platnosti blokaci nezakládá) → plán na platny_od
+        val cekaNaPlatnostOd = c?.platnyOd?.takeIf { jesteNeplati && !konci }
         val r1 = s.relevantni.getOrNull(0)
         val r2 = s.relevantni.getOrNull(1)
         val rez = RezCertifikatu(c?.id, s.rezAktivace, s.rezKlice)
@@ -119,7 +125,7 @@ internal object VyhodnoceniBlokaci {
         if (podpis) b += Blokace.PODPIS
         val t = podpisOd ?: 0
         val automat = podpis && (ted >= t + N14_S || ted < t)
-        return StavBlokaci(b, if (podpis) podpisOd else null, automat)
+        return StavBlokaci(b, if (podpis) podpisOd else null, automat, cekaNaPlatnostOd)
     }
 
     /**

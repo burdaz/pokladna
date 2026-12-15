@@ -33,8 +33,9 @@ import kotlin.coroutines.cancellation.CancellationException
  * `StavFronty`, `stavTrzby` a časovač (docs/28 kap. 7.4, 8.2). Přepočet při notifikaci SQLDelight (tabulky fronty),
  * změně paměti ([podnet]), změně zdraví DB a z časovače; čtení jednou operací brány na `zapis.dispatcher`.
  * `DbZavrenaException` → `Neaktivni`, další čtení už neproběhne. Časovač se probudí na nejbližší z hranic 24/48 h,
- * `platny_do − 600` a času automatického pokusu N14 (op 19); při N14 zařadí `PLAN`. Upozornění na hranici 24 h
- * (jen PRODUKCE) se plánuje jen při změně hranice; zruší se, jen když nic nečeká a neexistují odložené DB (Q8 A).
+ * `platny_do − 600`, `platny_od` (jen přepočet, Q-4b-2 A) a času automatického pokusu N14 (op 19); při N14 zařadí
+ * `PLAN`. Upozornění na hranici 24 h (jen PRODUKCE) se plánuje jen při změně hranice; zruší se, jen když nic nečeká
+ * a neexistují odložené DB (Q8 A).
  */
 @Suppress("LongParameterList")
 internal class PrepocetStavu(
@@ -125,6 +126,8 @@ internal class PrepocetStavu(
         val platnyDo: Long?,
         /** Nejbližší konec backoffu tržeb (`min(dalsi_pokus_po)`, review PR 6 op 1). */
         val backoffTrzeb: Long?,
+        /** `platny_od` aktivního certifikátu (Q-4b-2 A: hranice přepočtu). */
+        val platnyOd: Long? = null,
     )
 
     @Suppress("LongMethod")
@@ -175,7 +178,14 @@ internal class PrepocetStavu(
             backoffDoMs = f.backoff.zbyva()?.inWholeMilliseconds,
             opakovanaChybaSite = r.sit,
         )
-        return Prepocet(stav, r.ref, r.hranice, r.snimek.certifikat?.platnyDo, r.backoffTrzeb)
+        return Prepocet(
+            stav,
+            r.ref,
+            r.hranice,
+            r.snimek.certifikat?.platnyDo,
+            r.backoffTrzeb,
+            r.snimek.certifikat?.platnyOd,
+        )
     }
 
     /** Klíč posledního výpočtu D3: (max id pokusu, běžících, hodina) – jen na zápisovém dispečeru. */
@@ -212,12 +222,17 @@ internal class PrepocetStavu(
         val backoffTrzeb: Long?,
     )
 
-    /** Nejbližší probuzení (op 19): hranice 24/48 h, `platny_do − 600`, N14, konec backoffu tržeb (review PR 6). */
+    /**
+     * Nejbližší probuzení (op 19): hranice 24/48 h, `platny_do − 600`, `platny_od` (Q-4b-2 A, proti hodinám telefonu
+     * jako `VyhodnoceniBlokaci`), N14, konec backoffu tržeb (review PR 6). Hranice certifikátu jen přepočítají stav –
+     * pokus na `platny_od` plánuje výhradně fronta (`FrontaEet.planujPlatnostOd`), časovač nic nezařazuje.
+     */
     internal fun probuzeni(p: Prepocet, ted: Long): Long? {
         val cert = p.platnyDo?.let { it - VyhodnoceniBlokaci.REZERVA_PLATNOSTI_S }?.takeIf { it > p.ref }
+        val certOd = p.platnyOd?.takeIf { it > ted }
         val n14 = p.stav.podpisAutomatPo?.takeIf { p.stav.blokace == setOf(Blokace.PODPIS) && it > ted }
         val backoff = p.backoffTrzeb?.takeIf { it > ted }
-        return listOfNotNull(p.hranice, cert, n14, backoff).minOrNull()
+        return listOfNotNull(p.hranice, cert, certOd, n14, backoff).minOrNull()
     }
 
     private fun casovac(p: Prepocet) {

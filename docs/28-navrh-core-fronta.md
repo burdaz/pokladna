@@ -141,6 +141,7 @@ Doplňuje kap. 5.1 (blokace), 6.x (spouštěče) a 9 (certifikát). Nahrazuje ot
 - **`Spoustec.CERTIFIKAT`** [F3] = obyčejný spouštěč ignorující globální backoff, **bez paměťové větve**; nepoužívá `ZASAH_BLOKACE`, `uvolnitBlokaci` ani `RUCNE`. N14 zůstává jen pro situaci bez importu.
 - **Háček `PoAktivaciCertifikatu.po(zmena)`** (`PokladnaCore`, výchozí no-op): `NOVY`, `ZNOVU_AKTIVOVAN`, `KLIC_OBNOVEN` → `zpracuj(CERTIFIKAT)`; `BEZ_ZMENY` → `zpracuj(PLAN)` (respektuje backoff). **[MERGE]** zapojí ten z PR 4b a PR 6, který se mergne druhý, s `HakAktivaceFrontaTest` (případy `31` kap. 14 a–e). Release s PR 4b bez zapojení není možný.
 - Řez je v DB, přežije pád mezi commitem a háčkem: po restartu dávka `START` a uvolnění platí.
+- **Q-4b-2 A (autor 15. 12. 2026):** blokace `CERT_NEPOUZITELNY` kvůli `platny_od > teď` (dávka, první pokus po R27 i kontrola T4) naplánuje pokus na `platny_od`: `naplanuj(platny_od − teď)`, nejméně 1 s, „teď“ z téhož zdroje jako porovnání (hodiny telefonu; T4 `dat_odesl` jako trigger `pokus_vznik`); nejvýš jednou pro tentýž `platny_od` (`FrontaEet.planujPlatnostOd`). Časovač `PrepocetStavu` má `platny_od` jen jako hranici přepočtu stavu (jako `platny_do − 600`), nic nezařazuje. Import (PR 4b) dál s rezervou 600 s (C11 A).
 - Dopady: `16` kap. 5.3 (blokace `CERTIFIKAT_ODMITNUT`/`PODPIS` s řezem), kap. 5.8 (`CERTIFIKAT`); `17` (R17 změna certifikátu = nová aktivace).
 
 ---

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalAtomicApi::class)
+
 package cz.ok3nko.pokladna.core.fronta
 
 import co.touchlab.kermit.Logger
@@ -40,6 +42,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
+import kotlin.concurrent.atomics.AtomicLong
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -418,7 +422,10 @@ internal class FrontaEet(
             }
             val b = blokace()
             val automat = b.automat
-            if (b.blokace.isNotEmpty() && !automat) return VysledekDavky.Blokovano(checkNotNull(b.hlavni))
+            if (b.blokace.isNotEmpty() && !automat) {
+                b.cekaNaPlatnostOd?.let { planujPlatnostOd(it) } // Q-4b-2 A
+                return VysledekDavky.Blokovano(checkNotNull(b.hlavni))
+            }
             val t = repo.dalsiKOdeslani(hodiny.ted(), kurzor, ignorujBackoff = s == Spoustec.RUCNE)
             if (t == null) {
                 if (!st.znovuOdZacatku) return VysledekDavky.Hotovo.also { prepocet.podnet() }
@@ -476,6 +483,21 @@ internal class FrontaEet(
             // plánovač je platformní kód (PR 7): jeho chyba frontu nezastaví
             log?.w { "Plánovač: ${e::class.simpleName}" }
         }
+    }
+
+    /** `platny_od`, pro který už byl naplánován pokus (Q-4b-2 A); `Long.MIN_VALUE` = dosud nic. */
+    private val platnostOdNaplanovano = AtomicLong(Long.MIN_VALUE)
+
+    /**
+     * Q-4b-2 A (autor 15. 12. 2026): blokace `CERT_NEPOUZITELNY` kvůli `platny_od > teď` → `naplanuj(platny_od − teď)`
+     * (nejméně 1 s) – jediné místo plánování této hranice (časovač [PrepocetStavu] na ni jen přepočte stav). [ted] =
+     * týž zdroj, se kterým se `platny_od` porovnal (hodiny telefonu jako T4 a trigger `pokus_vznik`). Pro tentýž
+     * `platny_od` nejvýš jednou (atomicky i při souběhu prvního pokusu a dávky), takže nevznikne smyčka.
+     */
+    private fun planujPlatnostOd(platnyOd: Long, ted: Long = hodiny.ted()) {
+        if (platnyOd <= ted || platnostOdNaplanovano.exchange(platnyOd) == platnyOd) return
+        log?.i { "Certifikát platí od $platnyOd: pokus naplánován" }
+        naplanuj((platnyOd - ted).coerceAtLeast(1).seconds)
     }
 
     // ---------------------------------------------------------------- kap. 6.5: poVysledku
@@ -624,7 +646,10 @@ internal class FrontaEet(
             return Vysledek.Blokovano(Blokace.PROSTREDI_NEPOVOLENO)
         }
         val datOdesl = realnyCas()
-        if (cert.platnyOd > datOdesl) return Vysledek.Blokovano(Blokace.CERT_NEPOUZITELNY)
+        if (cert.platnyOd > datOdesl) {
+            planujPlatnostOd(cert.platnyOd, datOdesl) // Q-4b-2 A: týž zdroj jako trigger pokus_vznik
+            return Vysledek.Blokovano(Blokace.CERT_NEPOUZITELNY)
+        }
         // T4 (op 1, v2.1): PŘESNĚ withContext(NonCancellable) – bez dispečeru; zabrat sám přepne na zapis.dispatcher
         val z = withContext(NonCancellable) {
             repo.zabrat(t, s, cert, datOdesl, priBlokaci, uuid()) { id -> bezici += id } // týž úsek jako commit T4
@@ -908,6 +933,7 @@ internal class FrontaEet(
         if (vynechat != null) { // R27
             repo.prvniPokusBlokovan(id, b.hlavni ?: vynechat)
             if (vynechat == Blokace.PODPIS) naplanuj(N14)
+            b.cekaNaPlatnostOd?.let { planujPlatnostOd(it) } // Q-4b-2 A
             return
         }
         var v: Vysledek

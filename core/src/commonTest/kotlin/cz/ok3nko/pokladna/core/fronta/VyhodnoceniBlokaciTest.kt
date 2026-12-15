@@ -60,6 +60,20 @@ class VyhodnoceniBlokaciTest {
         assertEquals(setOf(Blokace.CERT_NEPOUZITELNY), b(snimek(c = CertifikatStav(1, ted + 1, ted + 100_000))).blokace)
     }
 
+    /** Q-4b-2 A: `cekaNaPlatnostOd` jen tehdy, když `CERT_NEPOUZITELNY` zakládá výhradně `platny_od > ted`. */
+    @Test
+    fun cekaNaPlatnostOd() {
+        assertEquals(ted + 7_200, b(snimek(c = CertifikatStav(1, ted + 7_200, ted + 100_000))).cekaNaPlatnostOd)
+        // platný certifikát, bez certifikátu, nebo končící (platny_do ≤ tedRef + 600) → nic k plánování
+        assertEquals(null, b(snimek()).cekaNaPlatnostOd)
+        assertEquals(null, b(snimek(c = CertifikatStav(1, ted, ted + 100_000))).cekaNaPlatnostOd)
+        assertEquals(null, b(snimek(c = null)).cekaNaPlatnostOd)
+        assertEquals(null, b(snimek(c = CertifikatStav(1, ted + 1, ted + 600))).cekaNaPlatnostOd)
+        // proti hodinám telefonu (ted), ne tedRef
+        val s = snimek(c = CertifikatStav(1, ted + 10, ted + 100_000))
+        assertEquals(ted + 10, VyhodnoceniBlokaci.vyhodnot(s, ted, ted + 20, verze).cekaNaPlatnostOd)
+    }
+
     @Test
     fun podpisZR1JenSAktivnimCertifikatem() {
         val s = snimek(rel = listOf(rel(5, StavPokusu.LOKALNI_CHYBA, DuvodPokusu.KLIC_CHYBI)))
