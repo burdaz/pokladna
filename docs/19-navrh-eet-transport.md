@@ -346,7 +346,7 @@ Hrozba: síťový útočník s CA, které zařízení důvěřuje (na iOS stač�
 **Android:**
 
 - **3c:** engine nepřenastavuje důvěru (F14). Cleartext zakáže `connectionSpecs`.
-- **PR 7:** `network_security_config.xml` s `base-config cleartextTrafficPermitted="false"` a jen `system` kotvami, **bez `debug-overrides`**. Ruční test s proxy a uživatelskou CA musí na Androidu selhat.
+- **PR 7:** `network_security_config.xml` s `base-config cleartextTrafficPermitted="false"` a jen `system` kotvami, **bez `debug-overrides`**. Ruční test s proxy a uživatelskou CA musí na Androidu selhat. **Stav (PR 7c):** NSC je v `androidApp/src/main/res/xml/network_security_config.xml`, hlídá ho `tools/ci/kontrola-manifestu.sh` (M6) i `kontrola-site.sh` (S3b); ruční test R-8 viz `09` kap. 8a (zatím neprovedeno).
 
 **iOS:**
 
