@@ -4,6 +4,12 @@ Spuštění (z kořene repozitáře):
   .venv/bin/python tools/eet-verify/gen_test_certs.py docs/zdroje/oficialni/eet.gov.cz \
       eet/src/commonTest/kotlin/cz/ok3nko/eet/certifikat/TestovaciCertifikaty.kt
 
+Výstup zapíše i kopie výběru vektorů pro testy `core` a `shared` (docs/31 kap. 14, PR 4b; tytéž bajty, jen
+`commonTest`, nikdy `commonMain`) – cesty a balíčky v KOPIE. Jen obnovit kopie z existujícího výstupu `eet`
+(bez nového generování a bez docs/zdroje):
+  .venv/bin/python tools/eet-verify/gen_test_certs.py --kopie \
+      eet/src/commonTest/kotlin/cz/ok3nko/eet/certifikat/TestovaciCertifikaty.kt
+
 Vstup: veřejné CA certifikáty EET (PEM) z eet.gov.cz. Skript ověří jejich SHA-256 proti docs/02 kap. 2.1
 a do výstupu je zapíše jako DER (base64) s URL zdroje, datem stažení a otiskem.
 
@@ -24,6 +30,7 @@ import base64
 import datetime
 import hashlib
 import os
+import re
 import sys
 
 from cryptography import x509
@@ -281,13 +288,84 @@ def vystup(vzory, synt):
     return "\n".join(o).replace("$URL", URL) + "\n"
 
 
+# Kopie výběru vektorů pro testy core a shared (docs/31 kap. 14): (cesta, balíček). Jen commonTest.
+KOPIE = [
+    ("core/src/commonTest/kotlin/cz/ok3nko/pokladna/core/konfigurace/TestovaciCertifikaty.kt",
+     "cz.ok3nko.pokladna.core.konfigurace"),
+    ("shared/src/commonTest/kotlin/cz/ok3nko/pokladna/certifikat/TestovaciCertifikaty.kt",
+     "cz.ok3nko.pokladna.certifikat"),
+]
+KOPIE_CA = ["PROD_ROOT", "PROD_SUB", "PG_ROOT", "PG_SUB"]
+KOPIE_SYNT = ["LEAF_PROD", "LEAF_PG_BEZ_OID", "LEAF_PG_OID_10_4", "LEAF_PG_BEZ_AKI", "NOVA_PG_ROOT", "NOVA_PG_SUB",
+              "LEAF_NOVA_PG", "NEZNAMA_ROOT", "NEZNAMA_SUB", "LEAF_NEZNAMY", "LEAF_EC"]
+
+
+def vystup_kopie(balicek, ca, synt):
+    """Kopie vektorů (tytéž bajty jako výstup eet) pro jiný modul; ca, synt = {název: DER}."""
+    o = []
+    o.append("// VYGENEROVÁNO nástrojem tools/eet-verify/gen_test_certs.py – needitovat ručně (docs/31 kap. 8.5, 14).")
+    o.append(f"package {balicek}")
+    o.append("")
+    o.append("import kotlin.io.encoding.Base64")
+    o.append("")
+    o.append("/**")
+    o.append(" * Kopie veřejných CA EET z `eet` (eet/src/commonTest/…/certifikat/TestovaciCertifikaty.kt, tytéž bajty).")
+    o.append(" * Zdroj, datum stažení a otisky viz tam (rozhodnutí C6 A). Jen testy, nikdy commonMain.")
+    o.append(" */")
+    o.append("internal object VerejneCa {")
+    for nazev in KOPIE_CA:
+        o.append(f"    val {nazev}: ByteArray = {kotlin_der(ca[nazev], 4)}")
+        o.append("")
+    o[-1] = "}"
+    o.append("")
+    o.append("/**")
+    o.append(f" * Výběr syntetických certifikátů z `eet` (tytéž bajty): fiktivní EIČ `{EIC}`, značka SYNTETICKY,")
+    o.append(" * fiktivní podpis, bez privátních klíčů. Popis jednotlivých vektorů viz zdroj v `eet`.")
+    o.append(" */")
+    o.append("internal object SyntetickeCertifikaty {")
+    o.append(f'    const val EIC = "{EIC}"')
+    o.append("")
+    for nazev in KOPIE_SYNT:
+        o.append(f"    val {nazev}: ByteArray = {kotlin_der(synt[nazev], 4)}")
+        o.append("")
+    o[-1] = "}"
+    o.append("")
+    o.append('private fun zBase64(vararg casti: String): ByteArray = Base64.decode(casti.joinToString(""))')
+    return "\n".join(o) + "\n"
+
+
+def zapis_kopie(ca, synt):
+    for cesta, balicek in KOPIE:
+        os.makedirs(os.path.dirname(cesta), exist_ok=True)
+        with open(cesta, "w", encoding="utf-8") as f:
+            f.write(vystup_kopie(balicek, ca, synt))
+        print(f"kopie → {cesta}")
+
+
+def nacti_vystup(cesta):
+    """DER všech `val NAZEV: ByteArray = zBase64(…)` z vygenerovaného souboru eet: {název: DER}."""
+    with open(cesta, encoding="utf-8") as f:
+        text = f.read()
+    der = {}
+    for m in re.finditer(r"val (\w+): ByteArray = zBase64\((.*?)\)", text, re.S):
+        der[m.group(1)] = base64.b64decode("".join(re.findall(r'"([A-Za-z0-9+/=]*)"', m.group(2))))
+    return der
+
+
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--kopie":
+        der = nacti_vystup(sys.argv[2])
+        zapis_kopie(der, der)
+        return
     if len(sys.argv) != 3:
-        sys.exit("použití: gen_test_certs.py <adresář s CA (eet.gov.cz)> <výstupní .kt>")
+        sys.exit("použití: gen_test_certs.py <adresář s CA (eet.gov.cz)> <výstupní .kt>\n"
+                 "         gen_test_certs.py --kopie <výstupní .kt eet>")
     vzory = nacti_ca(sys.argv[1])
     synt = synteticke(vzory)
     with open(sys.argv[2], "w", encoding="utf-8") as f:
         f.write(vystup(vzory, synt))
+    zapis_kopie({n: v[3] for n, v in vzory.items()},
+                {n: c.public_bytes(serialization.Encoding.DER) for n, (_, c) in synt.items()})
     for nazev, (soubor, otisk, cert, der) in vzory.items():
         subj = cert.subject.public_bytes()
         cn = cert.subject.get_attributes_for_oid(NameOID.COMMON_NAME)[0].value

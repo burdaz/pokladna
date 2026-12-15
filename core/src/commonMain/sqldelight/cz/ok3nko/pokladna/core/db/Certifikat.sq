@@ -64,10 +64,30 @@ INSERT INTO certifikat (alias, der, otisk_sha256, subjekt, eic, vydavatel, vydav
                         politika_oid, platny_od, platny_do, importovan, aktivni)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
--- Detekce zařízení (docs/24 kap. 2.4): alias aktivního certifikátu (existujeAlias v trezoru)
-aktivniAlias:
-SELECT alias FROM certifikat WHERE aktivni = 1;
-
--- Fronta (docs/28 kap. 3.4, 9): certifikát pro pokus z DB [F7]; T4 kontroluje platnost a prefix aliasu
+-- Aktivní certifikát (nejvýš jeden) – jediný dotaz pro všechny čtenáře: fronta (docs/28 kap. 3.4, 9 [F7]: pokus
+-- z DB, T4 kontroluje platnost a přesný tvar aliasu `AliasKlice` – prefix + otisk16 z otisk_sha256), detekce
+-- zařízení (docs/24 kap. 2.4: alias pro existujeAlias), import (docs/31 kap. 5.2: předchozí aktivní,
+-- InfoCertifikatu) a konfigurace (kap. 5.6: EIC_JINY_NEZ_CERTIFIKAT)
 aktivni:
-SELECT id, alias, der, platny_od, platny_do FROM certifikat WHERE aktivni = 1;
+SELECT id, alias, der, eic, platny_od, platny_do, otisk_sha256, vydavatel FROM certifikat WHERE aktivni = 1;
+
+-- Import certifikátu (docs/31 kap. 5.2, 5.4; zápisy jen konfigurace/SpravaCertifikatuImpl.kt, kontrola-sql Z17)
+podleOtisku:
+SELECT id, alias, aktivni FROM certifikat WHERE otisk_sha256 = :otisk;
+
+aliasExistuje:
+SELECT EXISTS (SELECT 1 FROM certifikat WHERE alias = :alias);
+
+-- Úklid klíčů [C8 A]: neaktivní certifikáty, jejichž platnost skončila před :tedRef
+proslychNeaktivnich:
+SELECT alias FROM certifikat WHERE aktivni = 0 AND platny_do < :tedRef;
+
+deaktivovat:
+UPDATE certifikat SET aktivni = 0 WHERE aktivni = 1;
+
+-- Jen s auditem CERTIFIKAT_AKTIVACE jako posledním záznamem udalost (trigger certifikat_aktivace_audit)
+aktivovat:
+UPDATE certifikat SET aktivni = 1 WHERE id = :id AND aktivni = 0;
+
+vlozenoId:
+SELECT last_insert_rowid();

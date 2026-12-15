@@ -214,6 +214,15 @@ WHERE typ IN ('ROZHODNUTI_ZARIZENI', 'KLON_INSTALACE', 'RESTART_RADY', 'ZMENA_PO
   AND (instr(detail, ';rucne=') > 0 OR instr(detail, ';posledni=') > 0 OR instr(detail, ';rokOdl=') > 0)
   AND cas >= :od;
 
+-- Audit importu a aktivace certifikátu (docs/31 kap. 5.5): typ pevně v SQL, volá jen
+-- konfigurace/SpravaCertifikatuImpl.kt (kontrola-sql Z17, samostatný záznam). Tvar detailu hlídá
+-- udalost_certifikat_detail, řez udalost_certifikat_rez; AKTIVACE je oprávnění pro certifikat_aktivace_audit.
+zapsatImportCertifikatu:
+INSERT INTO udalost (cas, typ, detail) VALUES (:cas, 'CERTIFIKAT_IMPORT', :detail);
+
+zapsatAktivaciCertifikatu:
+INSERT INTO udalost (cas, typ, detail) VALUES (:cas, 'CERTIFIKAT_AKTIVACE', :detail);
+
 -- Fronta (docs/28 kap. 5.1; review PR 6 op 2 = bz 4): audit BLOKACE cíleně – bez okna, aby blokace nevypadla
 -- počtem dalších auditů (pokusy pri_blokaci). Audity daného pokusu po zásahu (detail '…;pokus=<id>;…'):
 blokacePokusu:
@@ -225,6 +234,13 @@ blokaceZBehu:
 SELECT detail FROM udalost
 WHERE typ = 'BLOKACE' AND id > :idZasahu
   AND (instr(detail, ';zdroj=ZAPIS;') > 0 OR instr(detail, ';zdroj=ODESLI;') > 0);
+
+-- docs/31 kap. 5.7 (řez certifikátu): poslední aktivace aktivního certifikátu (detail 'id=<id>;…;pokus=<n>'); typ v SQL,
+-- aby fronta nepotřebovala TypUdalosti.CERTIFIKAT_* (kontrola-sql Z17)
+posledniAktivaceCertifikatu:
+SELECT detail FROM udalost
+WHERE typ = 'CERTIFIKAT_AKTIVACE' AND :prefix = substr(detail, 1, length(:prefix))
+ORDER BY id DESC LIMIT 1;
 
 -- docs/31 kap. 5.7 (řez certifikátu): poslední opakovaný import aktivního certifikátu (detail 'id=<id>;…;opakovany=1;…')
 posledniOpakovanyImport:

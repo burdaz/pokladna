@@ -109,8 +109,7 @@ internal class RepozitarFronty(
     private fun PokladnaDb.rezCertifikatu(aktivniId: Long?): RezCertifikatu {
         if (aktivniId == null) return RezCertifikatu(null, 0, 0)
         val prefix = "id=$aktivniId;"
-        val aktivace = udalostQueries.posledniTypuSPrefixem(TypUdalosti.CERTIFIKAT_AKTIVACE, prefix)
-            .executeAsOneOrNull()
+        val aktivace = udalostQueries.posledniAktivaceCertifikatu(prefix).executeAsOneOrNull()
         val rezAktivace = VyhodnoceniBlokaci.rezZAuditu(aktivace?.detail)
         val import = udalostQueries.posledniOpakovanyImport(prefix).executeAsOneOrNull()
         val rezImport = VyhodnoceniBlokaci.rezZAuditu(import?.detail)
@@ -123,7 +122,7 @@ internal class RepozitarFronty(
         }
 
     private fun PokladnaDb.aktivniCert(): CertifikatPokusu? = certifikatQueries.aktivni().executeAsOneOrNull()
-        ?.let { CertifikatPokusu(it.id, it.alias, it.der, it.platny_od, it.platny_do) }
+        ?.let { CertifikatPokusu(it.id, it.alias, it.der, it.platny_od, it.platny_do, it.otisk_sha256) }
 
     // ---------------------------------------------------------------- T4
 
@@ -169,7 +168,7 @@ internal class RepozitarFronty(
         val prvni = pokusQueries.prvniZaslani(t.id).executeAsOne()
         if (priBlokaci && !prvni) return Zabrani.UzOdeslano // R27: doslá dávka
         val c = aktivniCert()
-        val platny = c != null && c.id == cert.id && c.platnyDo > datOdesl + VyhodnoceniBlokaci.REZERVA_PLATNOSTI_S &&
+        val platny = c != null && c.id == cert.id && c.platnyDo > datOdesl + Lhuty.REZERVA_PLATNOSTI_S &&
             c.platnyOd <= datOdesl
         if (!platny) return Zabrani.Certifikat
         pokusQueries.zahajit(t.id, uuid, prvni.cislo(), datOdesl, s, priBlokaci.cislo(), cert.id)

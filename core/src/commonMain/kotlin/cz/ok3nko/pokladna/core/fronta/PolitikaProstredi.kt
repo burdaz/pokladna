@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.core.fronta
 
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.eet.certifikat.AliasKlice
 import cz.ok3nko.eet.transport.OVERENI_PODPISU_ODPOVEDI
 import cz.ok3nko.pokladna.core.db.RezimDb
 
@@ -29,9 +30,14 @@ internal object PolitikaProstredi {
         else -> null
     }
 
-    /** Prefix aliasu certifikátu podle prostředí DB (D12, bz 6). */
-    fun aliasOdpovida(alias: String, prostredi: EetEnvironment): Boolean = when (prostredi) {
-        EetEnvironment.PLAYGROUND -> alias.startsWith("eet-pg-")
-        EetEnvironment.PRODUKCE -> alias.startsWith("eet-prod-")
-    }
+    /**
+     * Alias certifikátu odpovídá prostředí DB a certifikátu (D12, bz 6; review po merge PR 6): přesný tvar
+     * `AliasKlice` (prefix prostředí + otisk16) svázaný s otiskem certifikátu, `alias == AliasKlice.pro(prostredi,
+     * otisk)`. Literály prefixů jen v `AliasKlice.kt` (kontrola-klice K6). Otisk mimo tvar 64 malé hex → `false`
+     * (fail-closed; schéma ho jinak nepustí).
+     */
+    fun aliasOdpovida(alias: String, otiskSha256: String, prostredi: EetEnvironment): Boolean =
+        OTISK.matches(otiskSha256) && alias == AliasKlice.pro(prostredi, otiskSha256)
+
+    private val OTISK = Regex("[0-9a-f]{64}")
 }

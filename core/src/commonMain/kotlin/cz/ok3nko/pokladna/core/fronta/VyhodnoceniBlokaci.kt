@@ -78,9 +78,6 @@ internal object VyhodnoceniBlokaci {
     /** N14: 15 min. */
     const val N14_S = 900L
 
-    /** N15: certifikát platný ještě 10 min. */
-    const val REZERVA_PLATNOSTI_S = 600L
-
     /** D-f: 2 po sobě `KLIC_DOCASNE_NEDOSTUPNY` se spouštěčem z popředí. */
     const val DF_POCET = 2
 
@@ -97,7 +94,7 @@ internal object VyhodnoceniBlokaci {
         val c = s.certifikat
         // op 10: platny_od proti hodinám telefonu (ted) jako T4 a trigger pokus_vznik (dat_odesl = hodiny telefonu);
         // tedRef by T4 oslabil (pokus by prošel kontrolou a trigger ho odmítl) – sjednoceno podle T4
-        val konci = c == null || c.platnyDo <= tedRef + REZERVA_PLATNOSTI_S
+        val konci = c == null || c.platnyDo <= tedRef + Lhuty.REZERVA_PLATNOSTI_S
         val jesteNeplati = c != null && c.platnyOd > ted
         if (konci || jesteNeplati) b += Blokace.CERT_NEPOUZITELNY
         // Q-4b-2 A (autor 15. 12. 2026): jen platny_od > ted (konec platnosti blokaci nezakládá) → plán na platny_od

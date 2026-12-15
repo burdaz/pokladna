@@ -230,7 +230,12 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
         val chyby = ValidacePokladny.neplatnaPole(udaje) +
             listOfNotNull(POLE_Z.takeIf { if (prod) z !in Z_MIN..Z_MAX else z != 0 })
         if (chyby.isNotEmpty()) return@vysledek ZmenaZVysledek.NeplatneUdaje(chyby)
-        val varovani = ValidacePokladny.varovani(udaje) - potvrzenaVarovani
+        // docs/31 kap. 5.6: aktivní certifikát s jiným EIČ → varování s potvrzením
+        val jinyNezCert = withContext(core.zapis.dispatcher) {
+            core.brana.operace { core.brana.hlidej { core.db.jinyNezCertifikat(udaje.eicPopl) } }
+        }
+        val varovani = ValidacePokladny.varovani(udaje) +
+            listOfNotNull(VarovaniUdaju.EIC_JINY_NEZ_CERTIFIKAT.takeIf { jinyNezCert }) - potvrzenaVarovani
         if (varovani.isNotEmpty()) return@vysledek ZmenaZVysledek.VyzadujePotvrzeniUdaju(varovani)
         if (!prod) return@vysledek zalozPlayground(udaje)
         val t = volba?.token ?: return@vysledek ZmenaZVysledek.Neaktualni
@@ -329,7 +334,10 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
         if (pole.isEmpty()) return ZmenaZVysledek.Zmeneno(true)
         val neodeslanych = if (eic) trzbaQueries.neodeslaneEic(u.eicPopl).executeAsOne() else 0L
         val varovani = ValidacePokladny.varovani(u, eic, idJednotky) +
-            listOfNotNull(VarovaniUdaju.EIC_NEODESLANE_TRZBY.takeIf { neodeslanych > 0 })
+            listOfNotNull(
+                VarovaniUdaju.EIC_NEODESLANE_TRZBY.takeIf { neodeslanych > 0 },
+                VarovaniUdaju.EIC_JINY_NEZ_CERTIFIKAT.takeIf { eic && jinyNezCertifikat(u.eicPopl) },
+            )
         val nepotvrzena = varovani - potvrzena
         if (nepotvrzena.isNotEmpty()) {
             val n = if (VarovaniUdaju.EIC_NEODESLANE_TRZBY in nepotvrzena) neodeslanych.toInt() else 0
@@ -520,6 +528,10 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
     private fun PokladnaDb.obsluhaZAuditu(): Obsluha = Obsluha.zAuditu(
         udalostQueries.auditVolbyOd(0).executeAsList().mapNotNull { a -> a.detail?.let { a.cas to it } },
     )
+
+    /** Aktivní certifikát má EIČ a liší se od [eic] (docs/31 kap. 5.6); certifikát bez EIČ nebo žádný = ne. */
+    private fun PokladnaDb.jinyNezCertifikat(eic: String): Boolean =
+        certifikatQueries.aktivni().executeAsOneOrNull()?.eic?.let { it != eic } ?: false
 
     private fun PokladnaDb.pokladna(): Pokladna? = konfiguraceQueries.pokladna().executeAsOneOrNull()?.let {
         Pokladna(it.eic_popl, it.id_jednotky.toInt(), it.id_pokl, it.cislo_zarizeni.toInt(), it.mezni_doba_ms)

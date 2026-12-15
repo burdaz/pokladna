@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Jen testovací binárka eet pro iOS SIMULÁTOR (test.kexe, sekce __TEXT,__entitlements – jako Xcode u simulátoru).
+  Bez ní vrací Keychain v testech −34018 (booted) / −25291 (standalone); docs/31 kap. 8.2, R2.
+  Fiktivní tým, žádný podpis ani profil; do aplikace ani na zařízení se nedostane.
+-->
+<plist version="1.0">
+<dict>
+  <key>application-identifier</key>
+  <string>EETTEST000.cz.ok3nko.eet.test</string>
+  <key>keychain-access-groups</key>
+  <array>
+    <string>EETTEST000.cz.ok3nko.eet.test</string>
+  </array>
+</dict>
+</plist>

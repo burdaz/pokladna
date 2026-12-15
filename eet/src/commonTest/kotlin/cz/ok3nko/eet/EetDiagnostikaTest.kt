@@ -53,4 +53,17 @@ class EetDiagnostikaTest {
             assertTrue(r.shoda, "${v.eic}: $r")
         }
     }
+
+    /** Podepisovač (uložený klíč, PR 4b): EIČ z DER certifikátu signeru, ne zvlášť. */
+    @Test
+    fun podepisovacEicZCertifikatu() {
+        FsVzory.ALL.forEach { v ->
+            val shoda =
+                assertNotNull(EetDiagnostika.goldenTest(Signer(Base64.decode(v.signatureValue), v.certificateBase64)))
+            assertTrue(shoda.shoda, "${v.eic}: $shoda")
+        }
+        val jiny = Signer(ByteArray(256), FsVzory.CZ00000019.certificateBase64)
+        assertFalse(assertNotNull(EetDiagnostika.goldenTest(jiny)).podpisOk)
+        assertNull(EetDiagnostika.goldenTest(Signer(ByteArray(256), Base64.encode(byteArrayOf(0x30, 0x00)))))
+    }
 }

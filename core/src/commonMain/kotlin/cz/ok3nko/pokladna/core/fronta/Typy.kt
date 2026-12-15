@@ -13,13 +13,14 @@ internal class TrzbaKOdeslani(
     override fun toString(): String = "Trzba($id)"
 }
 
-/** Aktivní certifikát z DB [F7]; klíč je v platformním úložišti pod [alias]. */
+/** Aktivní certifikát z DB [F7]; klíč je v platformním úložišti pod [alias] (= `AliasKlice.pro(prostředí, otisk)`). */
 internal class CertifikatPokusu(
     val id: Long,
     val alias: String,
     val der: ByteArray,
     val platnyOd: Long,
     val platnyDo: Long,
+    val otiskSha256: String,
 ) {
     override fun toString(): String = "Certifikat($id)"
 }

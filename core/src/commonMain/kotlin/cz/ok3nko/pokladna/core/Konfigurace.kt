@@ -65,6 +65,12 @@ enum class VarovaniUdaju {
 
     /** Změna EIČ při neodeslaných tržbách se starým EIČ (`CEKA`/`ODMITNUTA`; kontrolor N2). */
     EIC_NEODESLANE_TRZBY,
+
+    /**
+     * EIČ pokladny se liší od EIČ aktivního certifikátu (docs/31 kap. 5.6, docs/25 kap. 17): v `upravPokladnu` při
+     * změně EIČ, v `zalozPokladnu` vždy, je-li aktivní certifikát s jiným EIČ. Jen varování s potvrzením.
+     */
+    EIC_JINY_NEZ_CERTIFIKAT,
 }
 
 /** Výsledek volby Z a konfigurace pokladny (docs/25 kap. 2.1, 6). */
