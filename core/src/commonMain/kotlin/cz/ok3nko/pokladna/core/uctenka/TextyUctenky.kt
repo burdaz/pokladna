@@ -33,4 +33,8 @@ data class TextyUctenky(
     val zbozi: String,
     /** Značka měny za celkovou částkou. */
     val mena: String,
+    /** Název dokumentu v metadatech PDF (za ním číslo dokladu): „Účtenka“. */
+    val pdfNazev: String,
+    /** Totéž v PLAYGROUNDU: „Účtenka TEST“. */
+    val pdfNazevTest: String,
 )

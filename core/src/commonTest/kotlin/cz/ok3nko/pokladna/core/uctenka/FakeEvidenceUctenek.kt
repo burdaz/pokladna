@@ -20,6 +20,8 @@ internal class FakeEvidenceUctenek :
         val nahrazuje: TrzbaId?,
         var pok: String? = null,
         var vsPlatby: String? = null,
+        val typ: TypTrzby = TypTrzby.PRODEJ,
+        val puvodniPoradCis: String? = null,
     )
 
     private val trzby = LinkedHashMap<Long, Trzba>()
@@ -59,6 +61,7 @@ internal class FakeEvidenceUctenek :
         if (prodejce == null) return VysledekUctenky.ProdejceNenastaven
         val seznam = zaznamy.getOrPut(koren.id.hodnota) { mutableListOf() }
         val pouzityPopis = if (seznam.isEmpty()) popis else seznam.first().popis
+        if (seznam.size >= MAX_PORADI) return VysledekUctenky.LimitVydani
         if (koren.polozky.isEmpty() && pouzityPopis == null) return VysledekUctenky.ChybiPopis
         if (soubeh.remove(koren.id.hodnota)) return VysledekUctenky.Soubeh
         val vydani = sestav(koren, seznam, pouzityPopis)
@@ -82,7 +85,7 @@ internal class FakeEvidenceUctenek :
         val posledni = posledni(koren)
         val doklad = DokladUctenky(
             trzbaId = koren.id,
-            typ = TypTrzby.PRODEJ,
+            typ = koren.typ,
             prostredi = EetEnvironment.PRODUKCE,
             poradCis = "27100000" + koren.id.hodnota.toString().padStart(2, '0'),
             datTrzby = 1_799_332_320,
@@ -94,7 +97,7 @@ internal class FakeEvidenceUctenek :
             idPokl = "MOBIL-K7M3",
             stavEet = if (posledni.pok != null) StavEet.POTVRZENA else StavEet.CEKA,
             pok = posledni.pok,
-            puvodniPoradCis = null,
+            puvodniPoradCis = koren.puvodniPoradCis,
             vsPlatby = koren.vsPlatby,
         )
         return Vydani(
@@ -117,6 +120,21 @@ internal class FakeEvidenceUctenek :
         return id
     }
 
+    override suspend fun trzbaStorno(polozky: List<PolozkaUctenky>, celkem: Long, puvodniPoradCis: String?): TrzbaId {
+        check(celkem < 0 && (polozky.isEmpty() || polozky.sumOf { it.cenaCelkem.hodnota } == celkem))
+        val id = TrzbaId(dalsiId++)
+        trzby[id.hodnota] = Trzba(
+            id,
+            polozky,
+            celkem,
+            celkem,
+            nahrazuje = null,
+            typ = TypTrzby.STORNO,
+            puvodniPoradCis = puvodniPoradCis,
+        )
+        return id
+    }
+
     override suspend fun bezProdejce() {
         prodejce = null
     }
@@ -133,7 +151,8 @@ internal class FakeEvidenceUctenek :
         eic = zobrazit
     }
 
-    override suspend fun smaz(trzba: TrzbaId) {
+    /** Jen fake: smazání tržby smaže kaskádou i vydání (nad DB ho přímý DELETE nevyvolá, trigger `trzba_nemazat`). */
+    fun smaz(trzba: TrzbaId) {
         trzby.remove(trzba.hodnota)
         zaznamy.remove(trzba.hodnota)
     }
@@ -146,6 +165,8 @@ internal class FakeEvidenceUctenek :
         trzby.getValue(trzba.hodnota).vsPlatby = vs
     }
 
+    override val podporujeNapravu: Boolean get() = true
+
     override suspend fun naprava(puvodni: TrzbaId): TrzbaId {
         val p = trzby.getValue(puvodni.hodnota)
         val id = TrzbaId(dalsiId++)
@@ -156,5 +177,9 @@ internal class FakeEvidenceUctenek :
     override suspend fun pripravSoubeh(trzba: TrzbaId): Boolean {
         soubeh += koren(trzby.getValue(trzba.hodnota)).id.hodnota
         return true
+    }
+
+    private companion object {
+        const val MAX_PORADI = 9_999
     }
 }

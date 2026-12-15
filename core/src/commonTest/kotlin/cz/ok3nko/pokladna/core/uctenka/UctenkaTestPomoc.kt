@@ -31,6 +31,8 @@ internal val TEXTY = TextyUctenky(
     vraceni = "Vrácení",
     zbozi = "Zboží",
     mena = "Kč",
+    pdfNazev = "Účtenka",
+    pdfNazevTest = "Účtenka TEST",
 )
 
 internal const val POK_UKAZKA = "c1a2b3c4-d5e6f708-91a2b3c4-d5e6f708-91a2b3c4"

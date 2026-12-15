@@ -37,6 +37,9 @@ sealed interface VysledekUctenky<out T> {
     /** Souběžné vydání (porušení UNIQUE nebo triggeru pořadí). */
     data object Soubeh : VysledekUctenky<Nothing>
 
+    /** Tržba má už 9 999 vydání (`vydana_uctenka.poradi` ≤ 9999); nouzové vydání se nepoužije. */
+    data object LimitVydani : VysledekUctenky<Nothing>
+
     data class DbNedostupna(val zdravi: ZdraviDb) : VysledekUctenky<Nothing>
 
     /** Jiná chyba; [typ] je jen název typu chyby, nikdy její text. */

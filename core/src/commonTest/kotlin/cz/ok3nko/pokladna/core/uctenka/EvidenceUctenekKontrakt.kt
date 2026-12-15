@@ -2,6 +2,7 @@ package cz.ok3nko.pokladna.core.uctenka
 
 import cz.ok3nko.pokladna.core.model.StavEet
 import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.core.model.TypTrzby
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -28,6 +29,13 @@ interface PripravaUctenek {
         hotove: Long = celkem,
     ): TrzbaId
 
+    /**
+     * Storno (záporné částky, hotově): [polozky] se součtem [celkem] (< 0) nebo bez položek;
+     * [puvodniPoradCis] nebo `null` = bez vazby.
+     */
+    suspend fun trzbaStorno(polozky: List<PolozkaUctenky>, celkem: Long, puvodniPoradCis: String? = null): TrzbaId
+
+    /** Odstraní prodejce (po něm `ProdejceNenastaven`). */
     suspend fun bezProdejce()
 
     suspend fun zmenProdejce(jmeno: String)
@@ -35,18 +43,26 @@ interface PripravaUctenek {
     /** Oprava rozpadu platby (audit `OPRAVA_PLATBY`): hotově [hotove], zbytek QR. */
     suspend fun opravPlatbu(trzba: TrzbaId, hotove: Long)
 
+    /** Nastavení `uctenka.eic`: `true` = 1, `false` = 0; výchozí stav (chybí) = vypnuto. */
     suspend fun nastavZobrazitEic(zobrazit: Boolean)
-
-    /** Smazání tržby (kaskáda smaže i vydání). */
-    suspend fun smaz(trzba: TrzbaId)
 
     suspend fun potvrd(trzba: TrzbaId, pok: String)
 
-    /** QR po restartu řady: zákazník platil s `vs`, tržba má jiné číslo (audit `QR_PO_RESTARTU`). */
-    suspend fun qrPoRestartu(trzba: TrzbaId, vs: String)
+    /** Fixture umí QR po restartu řady ([qrPoRestartu]); jinak se test přeskočí. */
+    val podporujeQrPoRestartu: Boolean get() = true
 
-    /** Náprava (docs/26 D1): nová tržba nahrazující [puvodni]; `null` = implementace náhradu zatím nemá. */
-    suspend fun naprava(puvodni: TrzbaId): TrzbaId?
+    /** QR po restartu řady: zákazník platil s `vs`, tržba má jiné číslo (audit `QR_PO_RESTARTU`). */
+    suspend fun qrPoRestartu(trzba: TrzbaId, vs: String) {
+        error("qrPoRestartu není podporováno")
+    }
+
+    /** Řetězec nápravy (docs/26 D1) je k dispozici; do doby, než ho [35] má, `false` (testy se přeskočí). */
+    val podporujeNapravu: Boolean get() = false
+
+    /** Náprava (docs/26 D1): nová tržba nahrazující [puvodni]. */
+    suspend fun naprava(puvodni: TrzbaId): TrzbaId {
+        error("naprava není podporována")
+    }
 
     /** Další `zaznamenejVydani` pro [trzba] narazí na souběžný zápis (→ `Soubeh`); `false` = nelze simulovat. */
     suspend fun pripravSoubeh(trzba: TrzbaId): Boolean
@@ -196,6 +212,7 @@ abstract class EvidenceUctenekKontrakt {
         val kava = listOf(polozka("Káva", 1000, 5_000, 5_000))
         val bezRestartu = p.trzba(kava, celkem = 5_000, hotove = 0)
         assertNull(p.vydani(bezRestartu).doklad.vsPlatby)
+        if (!p.podporujeQrPoRestartu) return@runTest
         val po = p.trzba(kava, celkem = 5_000, hotove = 0)
         p.qrPoRestartu(po, "2710000124")
         assertEquals("2710000124", p.vydani(po).doklad.vsPlatby)
@@ -204,9 +221,10 @@ abstract class EvidenceUctenekKontrakt {
     @Test
     fun retezecNapravyMaStavZPoslednihoClankuAPoradiUKorene() = runTest {
         val p = priprava()
+        if (!p.podporujeNapravu) return@runTest // řetězec nápravy zatím není (docs/26 D1)
         val koren = p.trzba()
         val prvni = p.vydani(koren)
-        val novy = p.naprava(koren) ?: return@runTest // implementace náhradu zatím nemá
+        val novy = p.naprava(koren)
         p.potvrd(novy, POK_UKAZKA)
         val dalsi = p.vydani(novy)
         assertEquals(prvni.poradi + 1, dalsi.poradi, "pořadí vydání se počítá u kořene řetězce")
@@ -220,15 +238,22 @@ abstract class EvidenceUctenekKontrakt {
     }
 
     @Test
-    fun kaskadaPriMazaniTrzby() = runTest {
+    fun stornoMaTypZapornouCastkuAVazbu() = runTest {
         val p = priprava()
-        val t = p.trzba()
-        p.vydani(t)
-        p.smaz(t)
-        assertEquals(VysledekUctenky.TrzbaNeexistuje, p.evidence.nacti(t))
-        assertEquals(VysledekUctenky.TrzbaNeexistuje, p.evidence.zaznamenejVydani(t, KanalUctenky.PDF, CAS, null))
-        val dalsi = p.trzba()
-        assertEquals(1, p.vydani(dalsi).poradi, "nová tržba začíná od 1, staré záznamy nezůstaly")
+        val sVazbou = p.trzbaStorno(listOf(polozka("Med", -1000, 36_000, -36_000)), -36_000, "2710000100")
+        val v = p.vydani(sVazbou)
+        assertEquals(TypTrzby.STORNO, v.doklad.typ)
+        assertEquals(-36_000L, v.doklad.celkem.hodnota)
+        assertEquals("2710000100", v.doklad.puvodniPoradCis)
+        val bezVazby = p.trzbaStorno(emptyList(), -5_000)
+        assertNull(p.vydani(bezVazby, popis = "Vrácení").doklad.puvodniPoradCis)
+    }
+
+    @Test
+    fun kombinovanaPlatbaMaObaDily() = runTest {
+        val p = priprava()
+        val v = p.vydani(p.trzba(listOf(polozka("Stan", 1000, 100_000, 100_000)), 100_000, hotove = 40_000))
+        assertEquals(40_000L to 60_000L, v.doklad.hotove.hodnota to v.doklad.qr.hodnota)
     }
 
     private companion object {

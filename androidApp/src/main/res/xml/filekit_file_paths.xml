@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Přepisuje zdroj stejného jména z FileKitu (filekit-dialogs: files-path "." a cache-path ".").
-  FileKitFileProvider smí sdílet JEN exporty logu (cacheDir/export-logu), ne celé filesDir/cacheDir.
+  FileKitFileProvider smí sdílet JEN exporty logu (cacheDir/export-logu) a PDF účtenek (cacheDir/uctenky, docs/34
+  kap. 8), ne celé filesDir/cacheDir.
   Manifest se nemění: provider deklaruje FileKit, sem ukazuje jeho meta-data FILE_PROVIDER_PATHS.
   Pozor: výchozí cíl fotky z kamery FileKitu (cacheDir/<uuid>.jpg) tím sdílet nejde – při použití
   kamery přidat vlastní cestu.
 -->
 <paths>
     <cache-path name="export" path="export-logu/" />
+    <!-- PDF účtenek (PdfUctenkyAndroid); úklid po 24 h -->
+    <cache-path name="uctenky" path="uctenky/" />
 </paths>

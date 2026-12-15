@@ -123,6 +123,14 @@ class UctenkyServiceTest {
     }
 
     @Test
+    fun limitVydaniSeVratiUIABezNouzovehoVydani() = runTest {
+        val t = fake.trzba()
+        fake.zapis = VysledekUctenky.LimitVydani
+        assertEquals(VysledekUctenky.LimitVydani, sluzba.vydej(t, KanalUctenky.PDF, null, TEXTY))
+        assertEquals(0, fake.pocetNacteni, "nouzové vydání se nepoužije")
+    }
+
+    @Test
     fun neplatnyPopisSeNezapise() = runTest {
         val t = fake.trzba(polozky = emptyList(), celkem = 5_000)
         for (popis in listOf("", "   ", "x".repeat(101), "Med​ový", "Med\nový")) {
