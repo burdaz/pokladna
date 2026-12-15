@@ -206,12 +206,94 @@ SELECT id, trzba_id FROM pokus_odeslani WHERE stav = 'PROBIHA' ORDER BY id;
 prerusitBezici:
 UPDATE pokus_odeslani SET stav = 'PRERUSENO', ukonceno = :ukonceno WHERE stav = 'PROBIHA';
 
--- docs/25 kap. 2.4, 4.1: ověřený čas FS (|dat_prij − dat_odesl| ≤ 600 s; oponent 5, bezpecak S2);
--- index pokus_prijato, podmínka částečného indexu literálem (S4)
+-- docs/25 kap. 2.4, 4.1: ověřený čas FS; index pokus_prijato, podmínka částečného indexu literálem (S4).
+-- PR 6 (docs/28 kap. 3.4, 13.4; nález 16, bz 3, bz 1) [DOH-8]: tolerance 600 → 300 s (= pravidlo 4 KontrolaHodin)
+-- a v PRODUKCI jen s ověřeným podpisem odpovědi (do fáze 5 nikdy). PR 8 nahradí měřením s nejistotou.
 datPrijOvereny:
-SELECT dat_prij FROM pokus_odeslani WHERE stav = 'PRIJATO' AND abs(dat_prij - dat_odesl) <= 600
+SELECT dat_prij FROM pokus_odeslani WHERE stav = 'PRIJATO' AND abs(dat_prij - dat_odesl) <= 300
+  AND (podpis_overen IS 1 OR (SELECT prostredi FROM db_info WHERE id = 1) IS 'PLAYGROUND')
 ORDER BY dat_prij DESC LIMIT 1;
 
 -- docs/25 kap. 4.1: datum ověřené odpovědí FS (pravidlo 6 OVERIT_DATUM); index pokus_prijato
 existujePrijato:
 SELECT EXISTS (SELECT 1 FROM pokus_odeslani WHERE stav = 'PRIJATO');
+
+-- Fronta (docs/28 kap. 3.4). Zápisové labely (zahajit, ukoncit, naLokalniChybu, prerusit) jen fronta/RepozitarFronty.kt
+-- (Z18). prvniZaslani: STEJNÁ logika jako trigger pokus_vznik (R24); v Kotlinu se nepočítá.
+prvniZaslani:
+SELECT NOT EXISTS (SELECT 1 FROM pokus_odeslani WHERE trzba_id = :id AND stav != 'LOKALNI_CHYBA');
+
+bezi:
+SELECT EXISTS (SELECT 1 FROM pokus_odeslani WHERE trzba_id = :id AND stav = 'PROBIHA');
+
+vlozenoId:
+SELECT last_insert_rowid();
+
+-- N6: relevantní pokusy po řezu zásahu (pri_blokaci jen PRIJATO), nejnovější první
+posledniRelevantni:
+SELECT id, stav, duvod, kod_chyby, certifikat_id, trzba_id, ukonceno FROM pokus_odeslani
+WHERE id > :rez AND stav != 'PROBIHA' AND (pri_blokaci = 0 OR stav = 'PRIJATO')
+  AND (stav IN ('PRIJATO', 'ODMITNUTO')
+    OR (stav = 'NEPLATNA_ODPOVED' AND duvod IN ('TEST_PRIZNAK', 'OVERENI_V_OSTREM'))
+    OR (stav = 'LOKALNI_CHYBA' AND duvod IN ('KLIC_CHYBI', 'PODPIS', 'VELIKOST', 'SESTAVENI')))
+ORDER BY id DESC LIMIT 2;
+
+-- D-f a smyčka ZASTARALA; řez zásahu (op 8)
+poslednichN:
+SELECT id, stav, duvod, spoustec, ukonceno FROM pokus_odeslani
+WHERE id > :rez AND stav != 'PROBIHA' ORDER BY id DESC LIMIT :n;
+
+-- SYSTEMOVA(zdroj=ZAPIS|ODESLI) ruší pozdější PRIJATO (op 9, R27)
+maxPrijatoId:
+SELECT coalesce(max(id), 0) FROM pokus_odeslani WHERE stav = 'PRIJATO';
+
+maxId:
+SELECT coalesce(max(id), 0) FROM pokus_odeslani;
+
+-- backoff tržby (docs/28 kap. 7.2): n = počet neúspěchů s kódem 8 a neplatných odpovědí
+pocetNeuspechuTrzby:
+SELECT count(*) FROM pokus_odeslani WHERE trzba_id = :id
+  AND ((stav = 'DOCASNA_CHYBA' AND kod_chyby = 8) OR stav = 'NEPLATNA_ODPOVED');
+
+posledniPokusTrzby:
+SELECT stav, duvod, kod_chyby, (SELECT count(*) FROM pokus_odeslani WHERE trzba_id = :id) AS pocet
+FROM pokus_odeslani WHERE trzba_id = :id ORDER BY id DESC LIMIT 1;
+
+posledniPokusTrzbyCislo:
+SELECT coalesce(max(id), 0) FROM pokus_odeslani WHERE trzba_id = :id;
+
+varovaniPokusu:
+SELECT kod, text FROM varovani WHERE pokus_id = :id ORDER BY poradi;
+
+prijatyPokusTrzby:
+SELECT id FROM pokus_odeslani WHERE trzba_id = :id AND stav = 'PRIJATO' ORDER BY id DESC LIMIT 1;
+
+-- přes index pokus_prijato (op 19)
+posledniPrijeti:
+SELECT ukonceno FROM pokus_odeslani WHERE stav = 'PRIJATO' ORDER BY dat_prij DESC LIMIT 1;
+
+-- zdroj=POTVRZENI (docs/28 kap. 13.4) [DOH-8]: jen první zaslání (fsNemohlVidet)
+prvniPrijatoPo:
+SELECT EXISTS (SELECT 1 FROM pokus_odeslani WHERE stav = 'PRIJATO' AND prvni_zaslani = 1
+                 AND ukonceno >= :cas AND id != :krome);
+
+prijatoShodnePo:
+SELECT EXISTS (SELECT 1 FROM pokus_odeslani WHERE stav = 'PRIJATO' AND prvni_zaslani = 1
+                 AND ukonceno >= :cas AND abs(dat_prij - ukonceno) <= 300);
+
+-- Noční rozhodnutí (vstupy F10 (a)): poslední ukončené pokusy pro detekci opakovaného SIT s výjimkou programu
+poslednichSText:
+SELECT stav, duvod, text FROM pokus_odeslani WHERE stav != 'PROBIHA' ORDER BY id DESC LIMIT :n;
+
+-- Audit BLOKACE v transakci výsledku: pokus, je-li relevantní (N6, bez ohledu na pri_blokaci)
+relevantniPokus:
+SELECT id, stav, duvod, kod_chyby, certifikat_id, trzba_id, ukonceno FROM pokus_odeslani
+WHERE id = :id AND (stav = 'ODMITNUTO'
+    OR (stav = 'NEPLATNA_ODPOVED' AND duvod IN ('TEST_PRIZNAK', 'OVERENI_V_OSTREM'))
+    OR (stav = 'LOKALNI_CHYBA' AND duvod IN ('KLIC_CHYBI', 'PODPIS', 'VELIKOST', 'SESTAVENI')));
+
+-- Review PR 6 (op 11): klíč změny pokusů – D3 (opakovana8) se přepočítá jen při změně (nový nebo ukončený pokus)
+klicPokusu:
+SELECT coalesce(max(id), 0) AS maxId,
+       (SELECT count(*) FROM pokus_odeslani WHERE stav = 'PROBIHA') AS bezicich
+FROM pokus_odeslani;

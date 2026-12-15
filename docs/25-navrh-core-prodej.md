@@ -47,7 +47,7 @@ Jen návrh: signatury, pseudokód, SQL, tabulky a testy, žádný produkční k�
 - **Transakce a následné kroky běží v `NonCancellable`.** Po commitu je výsledek vždy `Ok`, i když selže háček nebo zápis do trezoru (kap. 3.2).
 - **Kontrola hodin** je čistá funkce (kap. 4):
   - pravidlo `ROK_ZA_CASEM_FS` z `16` 6.2 je vypuštěné, protože trvale blokovalo po sezónní pauze [ODCHYLKA];
-  - čas FS se bere jen ověřený (±600 s);
+  - čas FS se bere jen ověřený (±600 s) [zúženo v PR 6: ±300 s a v PRODUKCI jen s ověřeným podpisem, `28` kap. 13];
   - audit `NEVEROHODNY_CAS` se commitne.
 - **Doplňkový zdroj** [P1]: doporučen čas FS v trezoru + jednorázové potvrzení data u nové produkční DB.
 - **Úniková cesta pro hodiny napřed** [P2]: potvrzení s tokenem, přepočtem v transakci a vylučováním podle snímku `id`/`rowid` (ne podle času).
@@ -124,7 +124,7 @@ Jen návrh: signatury, pseudokód, SQL, tabulky a testy, žádný produkční k�
    - vylučování podle snímku `max(id)`/`max(rowid)`, ne podle času (bezpecak V1);
    - dotazy bez `OR`, nové indexy (oponent 6, 16).
 5. **Fail-closed `TREZOR_BEZ_PODPORY`** (bezpecak V2). Trvale nečitelné stavy řady spadají pod K5 (bezpecak S3).
-6. **Ověřený čas FS:** jen `dat_prij` pokusu s \|`dat_prij` − `dat_odesl`\| ≤ 600 s (oponent 5, bezpecak S2).
+6. **Ověřený čas FS:** jen `dat_prij` pokusu s \|`dat_prij` − `dat_odesl`\| ≤ 600 s (oponent 5, bezpecak S2) [zúženo v PR 6: ≤ 300 s a v PRODUKCI jen pokus s ověřeným podpisem odpovědi, `28` kap. 13].
 7. **Audit před změnou Z a instalace** + triggery, které změnu bez auditu odmítnou (bezpecak S4).
 8. **CI pravidla zpřísněna** proti obejití (bezpecak S5, oponent 12).
 9. **`BranaDb` počítadlo operací v PR 5** (oponent 9). Čtení jdou přes dispečer a bránu (bezpecak N6).
@@ -609,6 +609,7 @@ FROM cislo_dokladu c LEFT JOIN rezervace_qr r ON r.porad_cis = c.porad_cis
 WHERE c.stav = 'PROPADLO' AND c.uzavren >= :od AND c.uzavren < :doExkl ORDER BY c.rok, c.zarizeni, c.poradi;
 
 -- Pokus.sq: ověřený čas FS (oponent 5, bezpecak S2); index pokus_prijato, literál S4
+-- [zúženo v PR 6 na 300 s a v PRODUKCI jen ověřený podpis, `28` kap. 13; viz kód v Pokus.sq]
 datPrijOvereny:
 SELECT dat_prij FROM pokus_odeslani WHERE stav = 'PRIJATO' AND abs(dat_prij - dat_odesl) <= 600
 ORDER BY dat_prij DESC LIMIT 1;
@@ -1251,7 +1252,7 @@ Testy jsou v `commonTest` (JVM, iOS simulátor, Android). Fake: hodiny, trezor (
 | `StavRadyZapisTest` | zápis jen PRODUKCE, rok = `rok(ted)`; selhání neruší, audit; sloučení; `zavri` počká; `nactiJednou` single-flight (2 souběžné prodeje → 1 čtení) |
 | `TransakceNonCancellableTest` (oponent 1) | zrušení volající korutiny během transakce → tržba existuje, `poCommitu` proběhl; výjimka z háčku i ze `stavRady.poCommitu` → `Ok`; `posledniTrzba()` po zrušení vrátí vzniklou tržbu; `zvolZ` zrušené po commitu → značka zapsána |
 | `OverZarizeniProdejTest` **[MERGE]** | všechny prodejní cesty při rozhodnutí, `CEKA_BLOKUJE`, K5 → `ZarizeniNeovereno`, SHA-256 evidence beze změny; Zrušit projde; PG neblokuje; souběh na dispečeru |
-| `KontrolaHodinTest` (čistá) | tabulka 4.2 a pořadí; **pauza > 1 rok → prodej projde** (kontrolor 1); ověřený `dat_prij` ±600 s, budoucí neověřený ignorován (oponent 5); R ze tří zdrojů, osamělý rok; `OVERIT_DATUM` jen PRODUKCE, prázdná evidence, bez ověření |
+| `KontrolaHodinTest` (čistá) | tabulka 4.2 a pořadí; **pauza > 1 rok → prodej projde** (kontrolor 1); ověřený `dat_prij` ±600 s [zúženo v PR 6, `28` kap. 13], budoucí neověřený ignorován (oponent 5); R ze tří zdrojů, osamělý rok; `OVERIT_DATUM` jen PRODUKCE, prázdná evidence, bez ověření |
 | `KontrolaHodinDbTest` | audit commitnutý, rate-limit; `potvrdCasTelefonu`: token jiného důvodu nebo starší než 10 min → odmítnuto; **po potvrzení prodej v T, hodiny na T − 1 h → `PRED_POSLEDNIM_ZAZNAMEM`** (bezpecak V1); po Novém roce vrácení o rok → `ROK_PRED_POTVRZENYM`; `rokOdl` z auditu po restartu; `zvolZ` s rokem pod odloženými → `NeverohodnyCas`; `JEN_OVERENI` → `JenOvereni` |
 | `ProdejHotoveTest` | Data bajtově, `dat_trzby`, rozpad; validace (přetečení, Unicode Cf, součet); `Zaokrouhleni` deterministicky (81,60 → 82,00; 81,50 → 82,00; 81,49 → 81,00; v QR odmítnuto), `Spropitne`; `NeplatnaData` přes injekci `DataTrzby` → číslo nespotřebováno (oponent 24); `PredMinimalnimDatem`; háček jednou |
 | `QrRezervaceTest` | N3; `RezervaceExistuje`; Zaplaceno (položky, spropitné, `DokoncenoPozde`), Zrušit; `trzba_shoda_cisla`: jiný čas nebo částka → ABORT, **jiné číslo se stejným časem → ABORT** (kontrolor N4 a); při [P8 A] druhá tržba k číslu trigger nespouští (test s dočasně odstraněným `trzba_porad_cis` v testovací DB) |
@@ -1483,7 +1484,7 @@ Tvrzení v P1 o hranici varování 5 jsem ověřil v `03` 1.3: „více než 2 r
 | bz V1, op 4 – vylučování podle času | snímek `idT`/`idC`, dotazy `…Po`/`…Do`, přepočet v transakci | 4.5, 2.4 |
 | bz V2 – (b) tiše vypnutelné | `TREZOR_BEZ_PODPORY` fail-closed; PR 7 zákaz produkční DB bez trezoru | 3.4, 17 |
 | bz S1 – potvrzení naslepo | token, okno 10 min, PR 6 kontrola po `PRIJATO`, U8; P2 s variantou B | 4.5, 14 |
-| op 5, bz S2 (ř. 5) – `dat_prij` bez filtru | `datPrijOvereny` (±600 s) | 4.1, 2.4 |
+| op 5, bz S2 (ř. 5) – `dat_prij` bez filtru | `datPrijOvereny` (±600 s) [zúženo v PR 6: 300 s + ověřený podpis v PRODUKCI, `28` kap. 13] | 4.1, 2.4 |
 | op 6 – výkon dotazů | indexy `cislo_pridelen`, `pokus_prijato`; dotazy bez `OR`; měření s `POTVRZENA` | 2.4, 2.5, 11 |
 | op 7 – `zavri` po commitu `zvolZ` | značka přímo přes trezor, vždy `Zmeneno` | 6.3 |
 | op 8 – `NOVA_DB` s nakonfigurovanou pokladnou | potvrzení stávajícího Z bez `DB_POKLADNA` [ODCHYLKA `24` 5.2] | 6.1 |

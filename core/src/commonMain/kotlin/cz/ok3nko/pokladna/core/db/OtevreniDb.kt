@@ -7,6 +7,7 @@ import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.PokladnaCore
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.Zalozeni
+import cz.ok3nko.pokladna.core.fronta.NastaveniFronty
 import cz.ok3nko.pokladna.core.log.Tagy
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.platform.BezpecnyTrezor
@@ -40,6 +41,8 @@ internal class HakyOtevreni(
     /** Invariant kroku 7 (docs/24 kap. 10, op N4): těsně před a po kroku 7 nad otevřeným driverem. */
     val predKrokem7: ((SqlDriver) -> Unit)? = null,
     val poKroku7: ((SqlDriver) -> Unit)? = null,
+    /** Fronta EET pro testy (docs/28 kap. 15, op 15); produkce výchozí. */
+    var fronta: NastaveniFronty = NastaveniFronty(),
 )
 
 /**
@@ -239,10 +242,12 @@ internal class OtevreniDb(
                 zaznam, p.prostredi, p.rezim, d, db, zapis, brana, odkladani, zavirac, p.hodiny::ted,
                 jednorazova, p.logger, haky.kontrolaNaPozadi,
                 trezor = trezor, uloziste = u, krok7 = k7,
+                eet = p.eet, hodiny = p.hodiny, nastaveniFronty = haky.fronta,
             )
             core.obnovOdvozenaUpozorneni() // ještě v režimu otevírání: CORRUPT → výjimka a odložení
             val obsluha = obsluhaVyjimek(log)
             brana.spust { RegistrDb.scope.launch(obsluha) { core.zavri() } }
+            core.frontaImpl.spust() // až po posledním kroku, který může selhat (docs/28 kap. 6.1)
             if (!synchronne && !sprava.zalozeno) core.spustKontroluNaPozadi()
             return OtevreniVysledek.Ok(core, core.upozorneni.value)
         } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {

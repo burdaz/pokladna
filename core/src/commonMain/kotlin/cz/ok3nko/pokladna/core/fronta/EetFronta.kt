@@ -1,0 +1,180 @@
+package cz.ok3nko.pokladna.core.fronta
+
+import cz.ok3nko.pokladna.core.model.DuvodPokusu
+import cz.ok3nko.pokladna.core.model.Spoustec
+import cz.ok3nko.pokladna.core.model.StavPokusu
+import cz.ok3nko.pokladna.core.model.TrzbaId
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlin.time.Duration
+
+/**
+ * Fronta EET jedné DB (docs/28 kap. 2.1, docs/16 kap. 5). Stav tržby i pokusu je jen v DB; v paměti zůstává globální
+ * backoff, stav dávky a čekající požadavky. Tržba se nikdy neodešle do jiného prostředí, než ve kterém vznikla (R1).
+ */
+interface EetFronta {
+    /** Souhrn pro UI a plánování; počítá se průběžně ve scope core. Po zavření `aktivni = Neaktivni(ZAVRENO)`. */
+    val stav: StateFlow<StavFronty>
+
+    /** Živý stav tržby; po zavření DB Flow skončí. */
+    fun stavTrzby(id: TrzbaId): Flow<StavEetTrzby>
+
+    /**
+     * Požadavek na dávku (N4, F9, docs/28 kap. 6.1): čeká na výsledek průchodu dávky. Zrušení volajícího odebere jen
+     * jeho požadavek – dávku ani běžící HTTP nikdy neruší. Nikdy nehází kromě zrušení volajícího.
+     * [limit] = rozpočet úlohy na pozadí (iOS BG ≈ 25 s); bez limitu (i nekonečný) čeká do konce průchodu.
+     */
+    suspend fun zpracuj(spoustec: Spoustec, limit: Duration? = null): VysledekDavky
+
+    /**
+     * `ODMITNUTA` → `CEKA` se stejnými Daty; audit `ZASAH_ODMITNUTA("trzba=<id>;pokus=<maxId>")` v téže transakci.
+     * Pak zařadí interní požadavek `RUCNE` a **nečeká** na odeslání: `Ok` = zásah je zapsaný, ne tržba odeslaná.
+     */
+    suspend fun znovuZaradit(id: TrzbaId): ZasahVysledek
+
+    /**
+     * Zásah u blokací z pokusů: `ZASAH_BLOKACE("blokace=<B>;pokus=<maxId>")`. Řez je **globální** (docs/16 kap. 5.3,
+     * docs/28 kap. 5.1, op 8): uvolní všechny blokace odvozené z pokusů do `maxId`, ne jen [b] (bz 5 – schválený
+     * návrh). Pak zařadí interní požadavek `RUCNE` a nečeká: `Ok` = zásah zapsaný, ne odesláno.
+     */
+    suspend fun uvolnitBlokaci(b: Blokace): ZasahVysledek
+}
+
+/** Blokace fronty (docs/28 kap. 5); hlavní = nejnižší [priorita]. */
+@Suppress("MagicNumber") // priorita = pořadí hlavní blokace podle docs/28 kap. 2.1
+enum class Blokace(val priorita: Int) {
+    PROSTREDI_NEPOVOLENO(0),
+    CERT_NEPOUZITELNY(1),
+    PODPIS(2),
+    CERTIFIKAT_ODMITNUT(3),
+    ODPOVED_PROSTREDI(4),
+    SYSTEMOVA(5),
+    EIC(6),
+}
+
+/** Proč fronta neodesílá; [CHYBA] = smyčka dávky skončila mimo zavírání (chyba programu, review PR 6). */
+enum class DuvodNeaktivity { JEN_OVERENI, ZAVRENO, POSKOZENA, CHYBA }
+
+/** Činnost fronty. */
+sealed interface AktivitaFronty {
+    data object Bezi : AktivitaFronty
+
+    data object Necinna : AktivitaFronty
+
+    data class Neaktivni(val duvod: DuvodNeaktivity) : AktivitaFronty
+}
+
+/**
+ * Souhrn fronty (docs/28 kap. 2.1, 8). Lhůty od `tedRef = max(teď, čas FS, ověřený dat_prij)` [F5]; `CEKA`
+ * i `ODMITNUTA` se počítají do [po24h]/[po48h] (R7), tržba s `dat_trzby > tedRef + 300 s` do [po24h]
+ * i [vBudoucnosti]. Odchylka času tu není: jen `PokladnaCore.cas` (PR 8, docs/29 O-C6).
+ */
+data class StavFronty(
+    val aktivni: AktivitaFronty,
+    val cekajici: Int,
+    val odmitnute: Int,
+    val po24h: Int,
+    val po48h: Int,
+    val vBudoucnosti: Int,
+    /** D3 [F4]: tržby `CEKA` s ≥ 5 pokusy s kódem 8, první starší než 24 h. */
+    val opakovana8: Int,
+    val nejstarsiBezPok: Long?,
+    val blokace: Set<Blokace>,
+    /** N14: čas automatického pokusu při blokaci `PODPIS` (s od epochy). */
+    val podpisAutomatPo: Long?,
+    val posledniPrijeti: Long?,
+    /** Zbývající globální backoff (informace pro UI). */
+    val backoffDoMs: Long?,
+    /**
+     * Noční rozhodnutí (vstupy F10 (a)): poslední pokusy fronty skončily ≥ [OPAKOVANA_CHYBA_SIT_PRAH]× po sobě
+     * `NEDORUCENO`/`SIT` s výjimkou programu (`IllegalArgumentException`/`IllegalStateException`) – podezření na
+     * chybu programu nebo prostředí, upozornit dřív než R7 (24 h).
+     */
+    val opakovanaChybaSite: Boolean = false,
+) {
+    /** Hlavní blokace (nejnižší priorita), nebo `null`. */
+    val hlavniBlokace: Blokace? get() = blokace.minByOrNull { it.priorita }
+
+    companion object {
+        /** Stav před prvním přepočtem. */
+        val POCATECNI = StavFronty(
+            AktivitaFronty.Necinna, 0, 0, 0, 0, 0, 0, null, emptySet(), null, null, null,
+        )
+    }
+}
+
+/** Noční rozhodnutí (vstupy F10 (a), potvrdit autorem): práh opakovaného `SIT` s výjimkou programu. */
+const val OPAKOVANA_CHYBA_SIT_PRAH = 3
+
+/** Stav EET jedné tržby (docs/28 kap. 2.1). */
+sealed interface StavEetTrzby {
+    data object Neexistuje : StavEetTrzby
+
+    data class Ceka(
+        val pokusu: Int,
+        val posledni: StavPokusu?,
+        val duvod: DuvodPokusu?,
+        val kod: Int?,
+        val odesilaSe: Boolean,
+        val dalsiPokusPo: Long?,
+        val lhuta: Lhuta,
+        val opakovana8: Boolean,
+    ) : StavEetTrzby
+
+    /** `toString` bez POK (bz 11): POK nepatří do logu. */
+    class Potvrzena(val pok: String, val datPrij: Long, val varovani: List<VarovaniFs>) : StavEetTrzby {
+        override fun toString(): String = "Potvrzena(datPrij=$datPrij, varovani=${varovani.size})"
+
+        override fun equals(other: Any?): Boolean =
+            other is Potvrzena && other.pok == pok && other.datPrij == datPrij && other.varovani == varovani
+
+        override fun hashCode(): Int = (pok.hashCode() * HASH + datPrij.hashCode()) * HASH + varovani.hashCode()
+
+        private companion object {
+            const val HASH = 31
+        }
+    }
+
+    data class Odmitnuta(val kod: Int?, val duvod: DuvodPokusu?, val lhuta: Lhuta) : StavEetTrzby
+}
+
+/** Varování FS u potvrzené tržby (text je nedůvěryhodný vstup – v UI jen prostý text, bz 7). */
+data class VarovaniFs(val kod: Int, val text: String)
+
+/** Lhůta R7 (docs/16 kap. 5.9). */
+enum class Lhuta { OK, VAROVANI_24H, KRITICKE_48H }
+
+/** Výsledek [EetFronta.zpracuj]. */
+sealed interface VysledekDavky {
+    data object Hotovo : VysledekDavky
+
+    data class Backoff(val zbyvaMs: Long) : VysledekDavky
+
+    data object CekaNaOdemceni : VysledekDavky
+
+    data class Blokovano(val blokace: Blokace) : VysledekDavky
+
+    data object KonecPoOdmitnuti : VysledekDavky
+
+    /** Rozpočet volajícího nestačí na další pokus. */
+    data object Limit : VysledekDavky
+
+    data class Neaktivni(val duvod: DuvodNeaktivity) : VysledekDavky
+
+    /** [typ] = jen `simpleName` výjimky (op 4). */
+    data class Chyba(val typ: String) : VysledekDavky
+}
+
+/** Výsledek zásahu ([EetFronta.znovuZaradit], [EetFronta.uvolnitBlokaci]). */
+sealed interface ZasahVysledek {
+    data object Ok : ZasahVysledek
+
+    data object NeniCo : ZasahVysledek
+
+    /** Blokaci nelze uvolnit zásahem (`CERT_NEPOUZITELNY`, `PROSTREDI_NEPOVOLENO`). */
+    data object NelzeUvolnit : ZasahVysledek
+
+    data object Zavreno : ZasahVysledek
+
+    data class Chyba(val typ: String) : ZasahVysledek
+}
