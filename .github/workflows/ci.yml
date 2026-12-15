@@ -18,7 +18,8 @@ permissions:
 # Testy proti playgroundu FS z GitHub runnerů neprojdou (playground nepřijímá cloudové IP).
 
 # PR jen s dokumentací (docs/14 kap. 5, „Job `zmeny` a souhrn `ci-ok` (PR jen s dokumentací)“): job `zmeny`
-# rozhodne, těžké joby se přeskočí, souhrnný `ci-ok` přeskočení přijme jen při jen_dokumentace == 'true'.
+# rozhodne, těžké joby se přeskočí, souhrnný `ci-ok` přeskočení přijme jen při jen_dokumentace == 'true'
+# a navíc u jobu `ios`, když je iOS v CI vypnuté (vars.CI_IOS ≠ 'true'; docs/14 kap. 5 „iOS v CI vypnuto“).
 # Povinné kontroly rulesetu `main` mají být `ci-ok` + `pr-title` (přeskočený job by se jako povinná kontrola
 # počítal za splněný). Těžké joby mají `!cancelled()`: při selhání `zmeny` (i na main) běží naplno, místo aby
 # se přeskočily; `ci-ok` pak stejně selže na zmeny != success.
@@ -247,7 +248,8 @@ jobs:
 
   # Souhrn CI – jediná povinná kontrola za ci.yml (docs/14 kap. 3 a 5). always(), ne !cancelled():
   # přeskočený souhrn by ruleset bral jako splněný. OK jen když zmeny = success a každý těžký job je
-  # success, nebo skipped při jen_dokumentace == 'true'; cokoli jiného (failure, cancelled, neznámé) = FAIL.
+  # success, nebo skipped při jen_dokumentace == 'true' (u `ios` i při vars.CI_IOS ≠ 'true');
+  # cokoli jiného (failure, cancelled, neznámé) = FAIL.
   ci-ok:
     needs: [zmeny, jvm-android, ios, lint]
     if: always()
@@ -282,6 +284,7 @@ jobs:
                   radek "$job" "$vysledek" "ok (jen dokumentace)"
                 elif [ "$job" = "ios" ] && [ "$IOS_ZAPNUTO" != "true" ]; then
                   radek "$job" "$vysledek" "ok (iOS v CI vypnuto, CI_IOS≠true – testuje se lokálně)"
+                  echo "::warning::iOS v CI vypnuto (CI_IOS≠true) – zelené ci-ok neznamená ověřený iOS, viz popis PR"
                 else
                   radek "$job" "$vysledek" FAIL; chyba=1
                 fi ;;
