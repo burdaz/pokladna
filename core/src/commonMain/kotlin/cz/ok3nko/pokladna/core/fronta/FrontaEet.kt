@@ -419,7 +419,7 @@ internal class FrontaEet(
             val b = blokace()
             val automat = b.automat
             if (b.blokace.isNotEmpty() && !automat) {
-                b.cekaNaPlatnostOd?.let { naplanuj(doPlatnostiOd(it)) } // Q-4b-2 A: poslední akce průchodu
+                planBlokace(b)?.let { naplanuj(it) } // Q-4b-2 A: poslední akce průchodu
                 return VysledekDavky.Blokovano(checkNotNull(b.hlavni))
             }
             val t = repo.dalsiKOdeslani(hodiny.ted(), kurzor, ignorujBackoff = s == Spoustec.RUCNE)
@@ -488,12 +488,26 @@ internal class FrontaEet(
      *
      * Plán se **obnovuje při každém blokovaném průchodu** (dávka, první pokus) – smlouva [PlanovacOdesilani] je
      * jeden slot s nahrazením, takže jiný `naplanuj` nebo posun hodin plán na `platny_od` přepíše. Smyčka nevzniká:
-     * cíl je vždy v budoucnu a plán vzniká jen z průchodu. V blokovaném průchodu je plán na `platny_od` poslední
-     * plánovací akcí; souběžný kandidát (N14 u R27) se slučuje přes `min` – dřívější probuzení vede k průchodu, který
-     * plán na `platny_od` obnoví. Časovač [PrepocetStavu] má `platny_od` jen jako hranici přepočtu stavu.
+     * cíl je vždy v budoucnu a plán vzniká jen z průchodu. V blokovaném průchodu je plán ([planBlokace]) poslední
+     * plánovací akcí. Časovač [PrepocetStavu] má `platny_od` jen jako hranici přepočtu stavu.
      */
     private fun doPlatnostiOd(platnyOd: Long, ted: Long = hodiny.ted()): Duration =
         (platnyOd + REZERVA_PLATNOSTI_OD_S - ted).coerceAtLeast(1).seconds
+
+    /**
+     * Plán blokovaného průchodu (dávka, R27; review Q-4b-2): `min` z plánu na `platny_od` ([doPlatnostiOd]) a zbytku
+     * N14 (`podpisOd + N14 − teď`, jen při `PODPIS` v blokacích a dokud automatický pokus N14 ještě není povolen).
+     * Dřívější probuzení vede k průchodu, který plán na pozdější cíl obnoví. Jiné blokace vlastní čas nemají
+     * (`CERTIFIKAT_ODMITNUT`, `EIC`, `SYSTEMOVA`, `ODPOVED_PROSTREDI`, `PROSTREDI_NEPOVOLENO` uvolní zásah, import
+     * nebo aktualizace); backoff tržeb nastává až po odeslání (plánuje [planujBackoffTrzeb] po `Hotovo`), globální
+     * backoff vrací dávka před vyhodnocením blokací.
+     */
+    private fun planBlokace(b: StavBlokaci): Duration? {
+        val ted = hodiny.ted()
+        val n14 = b.podpisOd?.takeIf { Blokace.PODPIS in b.blokace && !b.automatickyPokusPovolen }
+            ?.let { (it + VyhodnoceniBlokaci.N14_S - ted).coerceAtLeast(1).seconds }
+        return listOfNotNull(b.cekaNaPlatnostOd?.let { doPlatnostiOd(it, ted) }, n14).minOrNull()
+    }
 
     // ---------------------------------------------------------------- kap. 6.5: poVysledku
 
@@ -930,11 +944,9 @@ internal class FrontaEet(
         val vynechat = b.blokace.firstOrNull { it in R27_VYNECHAT }
         if (vynechat != null) { // R27
             repo.prvniPokusBlokovan(id, b.hlavni ?: vynechat)
-            // Q-4b-2 A: plán na platny_od a N14 jedním voláním (min) – nic ho v tomto průchodu nepřepíše
-            listOfNotNull(
-                N14.takeIf { vynechat == Blokace.PODPIS },
-                b.cekaNaPlatnostOd?.let { doPlatnostiOd(it) },
-            ).minOrNull()?.let { naplanuj(it) }
+            // Q-4b-2 A: plán na platny_od a N14 jedním voláním (min) – nic ho v tomto průchodu nepřepíše; automatický
+            // pokus N14 už povolený (bez jiného cíle) → jako dřív N14
+            (planBlokace(b) ?: N14.takeIf { Blokace.PODPIS in b.blokace })?.let { naplanuj(it) }
             return
         }
         var v: Vysledek

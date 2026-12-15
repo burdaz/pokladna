@@ -177,6 +177,37 @@ class CertPlatnostOdTest {
         assertEquals(emptyList(), c.pokusy())
     }
 
+    /**
+     * Review Q-4b-2: `CERT` (`platny_od` za 5 min) + `PODPIS` (N14 za 10 min) → plán `min` = 360 s (dávka i R27);
+     * průchod v `platny_od + 60` skončí na `PODPIS` mimo automat a naplánuje zbytek N14 (240 s).
+     */
+    @Test
+    fun certAPodpisPlanujeMinAPakN14() = sCore { a ->
+        val f = FrontaTest(a)
+        val podpisOd = f.hodiny.cas // ukonceno pokusu z fixture (TestDb.cas)
+        val od = podpisOd + 600
+        val c = f.otevri(trzeb = 1, cert = false) { t ->
+            certOd(od)(t)
+            // pokus s aktivním certifikátem (trigger: dat_odesl ≥ platny_od), ukončený KLIC_CHYBI → PODPIS
+            t.vloz("pokus_odeslani", t.pokusRadek(1) + ("dat_odesl" to "$od"))
+            t.lokalniChyba(t.maxId("pokus_odeslani"), cz.ok3nko.pokladna.core.model.DuvodPokusu.KLIC_CHYBI)
+        }
+        f.hodiny.posun(300)
+        assertEquals(setOf(Blokace.CERT_NEPOUZITELNY, Blokace.PODPIS), c.stav().blokace)
+        assertTrue(realne { c.fronta.zpracuj(Spoustec.PLAN) } is VysledekDavky.Blokovano)
+        assertEquals(360.seconds, f.plany().last())
+        // R27: týž min
+        f.eet.planovac.naplanuj(EetEnvironment.PLAYGROUND, 1.minutes)
+        c.frontaImpl.odesliPrvni(TrzbaId(1))
+        cekejNa { c.udalostiTypu("PRVNI_POKUS_BLOKOVAN").isNotEmpty() }
+        cekejNa { f.plany().last() == 360.seconds }
+        // průchod v platny_od + 60: jen PODPIS, N14 ještě nenastal → plán na N14
+        f.hodiny.posun(360)
+        assertEquals(VysledekDavky.Blokovano(Blokace.PODPIS), realne { c.fronta.zpracuj(Spoustec.PLAN) })
+        assertEquals(240.seconds, f.plany().last())
+        assertEquals(0, f.odesilac.pocet)
+    }
+
     /** Hranice `platny_od` i `platny_do − 600` v časovači; konec platnosti nic neplánuje. */
     @Test
     fun hraniceOdADoMinus600() = sCore { a ->
