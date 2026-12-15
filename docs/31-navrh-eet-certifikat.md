@@ -578,7 +578,7 @@ importuj(p12, potvrzena) = core.zamekCertifikatu.withLock { vysledek("Import cer
   verdikt = KontrolaProstrediCertifikatu.vyhodnot(leaf, chain, core.prostredi) → Odmitnuto → Odmitnut(Prostredi)
   ov = verdikt.overeny                                       // dál jen ov.leaf (kopie DER)
   // 2. čtení DB
-  tedRef = max(core.ted(), casFs, datPrijOvereny)            // jako fronta 28 8.1
+  tedRef = max(core.ted(), casFs, datPrijOvereny)            // jako fronta 28 8.1; v PRODUKCI do fáze 5 = ted (casFs i datPrijOvereny null bez ověřeného podpisu)
   ov.leaf.platnyDo ≤ tedRef + 600 → Odmitnut(Prosly)
   ov.leaf.platnyOd > tedRef + 600 → Odmitnut(JesteNeplati)   [C11 A]
   var = verdikt.varovani + EIC_JINY_NEZ_POKLADNA? + EIC_FRONTA_JINY?(neodeslaneJinyEic(leaf.eic) > 0) + BRZY_KONCI?
@@ -1026,7 +1026,7 @@ Rozhodnuto po implementaci 4b:
 | O-32 | `31` v3 4.1.1 | `ZamekKlicu` internal; `KlicoveUloziste` zamyká samo (i `NactenyP12.close()`); iOS zámek `NSRecursiveLock` (reentrantní jako JVM `ReentrantLock`) | 4.1.1 |
 | O-33 | `31` v3 5.1 | `SpravaKlicu.zapsaneVTomtoBehu()` navíc | 5.1 |
 | O-34 | `31` v3 5.5, `16` Z17 | audit přes vlastní labely `Udalost.sq: zapsatImportCertifikatu` / `zapsatAktivaciCertifikatu` (typ v SQL) se samostatnými záznamy Z17; `TypUdalosti.CERTIFIKAT_IMPORT\|AKTIVACE` jen v `SpravaCertifikatuImpl.kt` | 5.4, 5.5 |
-| O-35 | `31` v3 5.4 | `certifikatQueries.vlozit/aktivovat/deaktivovat` jen v `SpravaCertifikatuImpl.kt`; **sjednoceno po merge s PR 6 (v3.3):** jediný label `aktivni` (id, alias, der, eic, platny_od, platny_do, otisk_sha256, vydavatel), zrušeny `aktivniId`, `aktivniInfo`, `eicAktivniho`, `aktivniAlias`; řez přes `pokusQueries.maxId` (zrušen `maxIdPokusu`). Zdroj času v importu = `Lhuty.tedRef(core.ted(), core.stavRady.casFs, cteni.datPrij)` jako fronta, před výpočtem `core.stavRady.nactiJednou()` (v PG `casFs` null; chyba trezoru v PRODUKCI → audit jako u prodeje, `TREZOR_NEDOSTUPNY`); hranice ověřeného `dat_prij` 300 s (PR 6) | 5.4, 10.2 |
+| O-35 | `31` v3 5.4 | `certifikatQueries.vlozit/aktivovat/deaktivovat` jen v `SpravaCertifikatuImpl.kt`; **sjednoceno po merge s PR 6 (v3.3):** jediný label `aktivni` (id, alias, der, eic, platny_od, platny_do, otisk_sha256, vydavatel), zrušeny `aktivniId`, `aktivniInfo`, `eicAktivniho`, `aktivniAlias`; řez přes `pokusQueries.maxId` (zrušen `maxIdPokusu`). Zdroj času v importu = `Lhuty.tedRef(core.ted(), core.stavRady.casFs, cteni.datPrij)` jako fronta, před výpočtem `core.stavRady.nactiJednou()` (v PG `casFs` null; chyba trezoru v PRODUKCI → audit jako u prodeje, `TREZOR_NEDOSTUPNY`); label `datPrijOvereny` po PR 8: \|`odchylka_casu_s`\| ≤ `MEZ_DB_S` = 287 s a ověřený podpis mimo PLAYGROUND (`29` kap. 1.4) | 5.4, 10.2 |
 | O-36 | `31` v3 5.1, 5.2 | `VyzadujePotvrzeni` nese jen nepotvrzená varování; `potvrzena` = sjednocení všech dosud potvrzených; `Aktivovan.info` = varování bez potvrzení; `Neaktualni` i při nesouladu `db_info.prostredi` | 5.1, 5.2 |
 | O-37 | `31` v3 5.7 | háček `PoAktivaciCertifikatu.po(zmena)` volán synchronně po commitu v try/catch uvnitř bloku `NonCancellable`; nesmí suspendovat ani volat `importuj` | 5.7 |
 | O-38 | `31` v3 5.1 | `PuvodChyby` veřejný | 5.1, 7 |
