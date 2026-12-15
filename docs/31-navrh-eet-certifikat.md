@@ -1,10 +1,10 @@
 # 31 – Návrh: certifikát a klíč (PR 4 `feat/eet-certifikat`)
 
-**Stav: v2.1 – finální návrh k předložení autorovi, 14. 12. 2026.**
+**Stav: v3 – SCHVÁLENO autorem 15. 12. 2026.** Implementace: PR 4a `feat/eet-certifikat-4a`, pak PR 4b (kap. 10.3, 11).
 
-- **Historie:** v1 = architekt; v2 = review kola 1 (`oponent`, `bezpecak`, `kontrolor-eet`); v2.1 = review kola 2 (poslední, bez [BLOKUJE]/[KRITICKÉ]).
-- **Čeká na:** rozhodnutí autora C1–C12 (kap. 12).
-- Text je psaný podle doporučených variant otevřených otázek, které jsou v textu označené **[C n]**.
+- **Historie:** v1 = architekt; v2 = review kola 1 (`oponent`, `bezpecak`, `kontrolor-eet`); v2.1 = review kola 2 (poslední, bez [BLOKUJE]/[KRITICKÉ]); v3 = rozhodnutí autora.
+- **Rozhodnutí autora (15. 12. 2026):** C1–C12 všechny variantou **A** (kap. 12). Potvrzena i noční rozhodnutí: řez certifikátu odvozený z DB (kap. 5.7, požadavek na `28` v4 přijat) a vypuštění záložního zápisu klíče přes identitu na iOS (kap. 4.3).
+- Značka **[C n]** v textu odkazuje na rozhodnutí v kap. 12; text odpovídá variantě A.
 
 **Vazby:**
 
@@ -17,7 +17,7 @@
 
 Jen návrh: signatury, pseudokód, SQL, tabulky a testy, žádný produkční kód. Ostatní dokumenty se nemění, navržené změny jsou v kap. 13 a 14.
 
-**Značení:** **[R]** rozhodnuto jinde · **[D]** drobnost, zvolena doporučená varianta · **[C n]** rozhodne autor (kap. 12) · **[MERGE]** podmínka merge · **[ODCHYLKA]** odchylka od schváleného dokumentu (souhrn kap. 13.1) · **[28]** smlouva s PR 6 · **[rev]** nález review: `op` oponent, `bz` bezpecak, `ke` kontrolor-eet; `K`/`D` = kritický/důležitý, `d` = drobný; `-v2-` = kolo 2.
+**Značení:** **[R]** rozhodnuto jinde · **[D]** drobnost, zvolena doporučená varianta · **[C n]** rozhodl autor (kap. 12) · **[MERGE]** podmínka merge · **[ODCHYLKA]** odchylka od schváleného dokumentu (souhrn kap. 13.1) · **[28]** smlouva s PR 6 · **[rev]** nález review: `op` oponent, `bz` bezpecak, `ke` kontrolor-eet; `K`/`D` = kritický/důležitý, `d` = drobný; `-v2-` = kolo 2.
 
 ### v2: zapracování review kola 1
 
@@ -170,9 +170,9 @@ Jen návrh: signatury, pseudokód, SQL, tabulky a testy, žádný produkční k�
 
 ---
 
-## 1. Varianty (přehled; otázky kap. 12)
+## 1. Varianty (přehled; rozhodnutí autora 15. 12. 2026 v kap. 12)
 
-| # | Téma | Text podle |
+| # | Téma | Rozhodnuto (autor, 15. 12. 2026) |
 |---|---|---|
 | C1 | orchestrace importu | **A: `core`** |
 | C2 | iOS Keychain | **A: `kSecClassKey` + metadata** |
@@ -908,13 +908,15 @@ Nic jiného: žádné `uvolnitBlokaci`, `ZASAH_BLOKACE` ani `RUCNE` (op K1).
 
 ## 11. Commity a agenti
 
-- **PR 4a** `feat/eet-certifikat-der` (≈ 1 200 ř.): (1) `feat(eet): strukturální parser DER certifikátu (E7)`; (2) `feat(eet): kontrola leaf a prostředí podle vydavatele (N-4)`.
-- **PR 4b** `feat/eet-certifikat` (≈ 1 800 ř.): (3) `feat(eet): import .p12 a úložiště klíčů Android/iOS (E9)`; (4) `feat(core): import a aktivace certifikátu (N13)`; (5) `feat(shared): adaptér klíčů a diagnostika certifikátu` + `ci: kontrola-klice.sh`.
+- **PR 4a** `feat/eet-certifikat-4a` (≈ 1 200 ř.; nese i tento dokument `31`): (1) `feat(eet): strukturální parser DER certifikátu (E7)`; (2) `feat(eet): kontrola leaf a prostředí podle vydavatele (N-4)`.
+- **PR 4b** `feat/eet-certifikat-4b` (≈ 1 800 ř.): (3) `feat(eet): import .p12 a úložiště klíčů Android/iOS (E9)`; (4) `feat(core): import a aktivace certifikátu (N13)`; (5) `feat(shared): adaptér klíčů a diagnostika certifikátu` + `ci: kontrola-klice.sh`.
 - **Agenti:** `koder` opus, `tester` opus, **`bezpecak` a `kontrolor-eet` povinně** u obou PR, `oponent`.
 
 ---
 
-## 12. Otevřené otázky pro autora
+## 12. Otázky pro autora – rozhodnuto
+
+**Rozhodnutí autora 15. 12. 2026: C1–C12 všechny variantou A** (doporučená). Tabulka zůstává jako záznam variant a dopadů.
 
 | # | Otázka | Varianty (doporučená první) a dopady |
 |---|---|---|
@@ -955,7 +957,7 @@ Nic jiného: žádné `uvolnitBlokaci`, `ZASAH_BLOKACE` ani `RUCNE` (op K1).
 - `ZamekKlicu`; `ParNesouhlasi`; řízená výměna téhož páru;
 - `BEZ_ZMENY` → `PLAN`.
 
-**Požadavek, ne otázka:** řez certifikátu v PR 6 (kap. 5.7). Mění návrh `28` a autor ho schválí s `28` v4.
+**Požadavek, ne otázka:** řez certifikátu v PR 6 (kap. 5.7). Mění návrh `28`; autor ho přijal 15. 12. 2026, do `28` v4 ho promítne session PR 6.
 
 ---
 
