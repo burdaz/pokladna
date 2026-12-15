@@ -1,6 +1,6 @@
 # 35 – Návrh: schéma fáze 4, předvolby, vydané účtenky, uzávěrka, export CSV a roční mazání
 
-**Stav: v1.2 – návrh architekta po 2. (posledním) kole review, 15. 12. 2026. K rozhodnutí autorem: Q1–Q7 (kap. 15).** Větev `feat/core-uzaverka-export`. Zadání: `12` fáze 4 (předvolby, evidence vydané účtenky, uzávěrka, schéma v1, roční připomenutí a mazání, export CSV), `16` kap. 4.4.
+**Stav: v1.2 – schváleno autorem 15. 12. 2026, Q1–Q7 vše A (kap. 15). Implementace: PR A (schéma), pak B, C; mazání v PR D se zálohou a obnovou.** Větev `feat/core-uzaverka-export`. Zadání: `12` fáze 4 (předvolby, evidence vydané účtenky, uzávěrka, schéma v1, roční připomenutí a mazání, export CSV), `16` kap. 4.4.
 
 **Vazby:**
 
@@ -933,6 +933,10 @@ internal class EvidenceUctenekDb(private val zapis: ZapisDb, private val brana: 
 ---
 
 ## 15. Otázky pro autora (finální)
+
+**Rozhodnuto autorem 15. 12. 2026: Q1–Q7 vše (A).** Roční mazání se odkládá do PR D se zálohou a obnovou; teď export CSV a roční připomenutí. Rozpad platby neměnný, uzávěrka neměnný snímek (směnová podle `trzba.id`), jeden CSV, podkladem budoucího mazání zpětně ověřený soubor (otisk), `udalost` se nemaže, použitá předvolba se jen archivuje.
+
+**Známé omezení (N11 × otisk exportu, `ke` Z-4, `bz` Z-2b):** místo stabilního odvození vazby storna platí stav `ExportZastaraly` – po smazání roku se pozdější roky musí exportovat znovu (kap. 7.6, týká se až PR D).
 
 | # | Otázka | Varianty |
 |---|---|---|
