@@ -46,7 +46,8 @@ internal class ParametryDb(
  * - `pokladna-<p>.db` (+ `-wal`, `-shm`, `-journal`);
  * - příznak `pokladna-<p>.poskozena` (+ `.tmp` pro atomický zápis);
  * - odložený `pokladna-<p>.db.poskozena-<epoch s>[-n]` (+ pomocné soubory se stejnými příponami);
- * - snímek `pokladna-<p>.db.pred-migraci-v<z>[-n]` (+ `.tmp`).
+ * - snímek `pokladna-<p>.db.pred-migraci-v<z>[-n]` (+ `.tmp`);
+ * - záznam neshody schématu `pokladna-<p>.neshoda-schematu` (+ `.tmp`; docs/32 kap. 5.3).
  * Pořadí `n` začíná 1 (bez přípony), kolize → `-2`, `-3` … (nejvýš [MAX_N]).
  */
 internal class SouborDb(val prostredi: EetEnvironment) {
