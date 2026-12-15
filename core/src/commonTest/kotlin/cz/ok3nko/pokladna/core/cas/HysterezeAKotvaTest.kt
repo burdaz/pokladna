@@ -20,7 +20,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -77,7 +76,6 @@ class HysterezeAKotvaTest {
      * `zivy`“, ale `KontrolaHodin` varuje podle dolní meze > 120 s bez hystereze. V pásmu hystereze (dolní mez
      * 90–120 s po návratu z `VAROVANI`) ukazuje `StavCasu` `VAROVANI`, prodej ale varování nevrátí.
      */
-    @Ignore // nesoulad KontrolaHodin.bezBlokace (varování podle meze 120 s) × StavCasu.pasmo (hystereze)
     @Test
     fun varovaniProdejeOdpovidaPasmuIVHysterezi() = sCore { a ->
         val o = Otevirac(a)

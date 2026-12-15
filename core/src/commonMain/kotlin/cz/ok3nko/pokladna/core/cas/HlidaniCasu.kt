@@ -50,7 +50,9 @@ internal class PotvrzeniCasu(val id: Long, val cas: Long)
 
 /**
  * Vstup `vyhodnot` čtený v T5 (jen čtení). PR 8 (docs/29 kap. 9): [posledniAuditFsPasmo] = pásmo posledního auditu
- * `zdroj=FS` v DB, [pamet] = snímek paměti (kotva, pásmo, limity podle mono), [monoMs] = monotónní čas čtení.
+ * `zdroj=FS` v DB, [pamet] = snímek paměti (kotva, pásmo, limity podle mono), [monoMs] = monotónní čas čtení,
+ * [monoSpankuPocita] = příznak `Hodiny.monotonicVcetneSpanku` (bez něj se spánek nekontroluje, jinak by každé uspání
+ * dalo falešné `mono=NESPOLEHLIVE`), [potvrzeniOdchylky] = poslední potvrzení 2a z DB (včetně spotřeby; DB je autorita).
  */
 internal class KontextCasu(
     val potvrzeni: PotvrzeniCasu?,
@@ -58,6 +60,8 @@ internal class KontextCasu(
     val posledniAuditFsPasmo: PasmoCasu? = null,
     val pamet: SnimekPameti = SnimekPameti(),
     val monoMs: Long = 0,
+    val monoSpankuPocita: Boolean = false,
+    val potvrzeniOdchylky: PotvrzeniOdchylky? = null,
 )
 
 /**
@@ -73,6 +77,8 @@ internal class ZaverCasu(
     val pasmo: PasmoCasu? = null,
     val monoNespolehlive: Boolean = false,
     val trzbaNapredS: Long? = null,
+    /** Varování FS 4 a 5 z odpovědi se do `StavCasu` berou jen z ověřené odpovědi (PRODUKCE: podpis). */
+    val varovaniPlatna: Boolean = true,
 ) {
     companion object {
         val PRAZDNY = ZaverCasu(emptyList(), ulozitCasFs = false, odchylkaPokusuS = null)

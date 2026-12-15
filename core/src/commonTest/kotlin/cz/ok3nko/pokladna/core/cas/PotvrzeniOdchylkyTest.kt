@@ -12,7 +12,6 @@ import cz.ok3nko.pokladna.core.prodej.NovaTrzba
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.prodej.TokenPotvrzeni
 import kotlinx.coroutines.withContext
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -175,7 +174,6 @@ class PotvrzeniOdchylkyTest {
      * Další transakce už nic nezapíše, DB tvrdí „nespotřebováno“ a po restartu procesu potvrzení oživne
      * (kap. 4.2: „restart potvrzení přežije jen do návratu k OK“).
      */
-    @Ignore // chyba produkčního kódu: HlidaniCasuZaklad.vyzvedniSpotrebu mění paměť před commitem
     @Test
     fun spotrebaPotvrzeniSeNeztratiRollbackemProdeje() = sCore { a ->
         val o = Otevirac(a)
@@ -203,7 +201,6 @@ class PotvrzeniOdchylkyTest {
      * potvrzení drží, DB ne: `StavCasu` ukáže `potvrzeno = true`, `blokujeProdej = false`, ale prodej blokuje
      * (kontrola bere potvrzení z DB). Rozpor s kap. 3.2 (`blokujeProdej` = verdikt 2a); směr bezpečný.
      */
-    @Ignore // chyba produkčního kódu: poPotvrzeni mění paměť před commitem
     @Test
     fun potvrzeniPoRollbackuNeniVPameti() = sCore { a ->
         val o = Otevirac(a)

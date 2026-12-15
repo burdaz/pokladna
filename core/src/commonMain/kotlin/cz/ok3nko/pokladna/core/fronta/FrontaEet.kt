@@ -758,12 +758,15 @@ internal class FrontaEet(
                 zapsano = true
                 return chybaOdesli(pokus, zprava, e, monoOdesl, odesilac.prostredi, timeoutMs)
             }
+            // čas odpovědi hned po návratu z `odesli`, před ověřením podpisu a klasifikací (docs/29 kap. 10.1 bod 3)
+            val tedOdpovedi = hodiny.ted()
+            val monoOdpovedi = hodiny.monotonicMs()
             val podpisOveren: Boolean? = zdrojOvereni.overeno(o)
             val v = Klasifikace.vyhodnot(o, zprava.uuidZpravy, prostredi, podpisOveren)
             val prijeti = (v as? Vysledek.Prijato)?.let {
                 PrijetiFs(
-                    prostredi, pokus.id, t.id, datOdesl, it.datPrij, t.datTrzby, tedOdesl, monoOdesl, hodiny.ted(),
-                    hodiny.monotonicMs(), it.varovani.map { w -> w.kod }.toSet(), fsNemohlVidet = pokus.prvni,
+                    prostredi, pokus.id, t.id, datOdesl, it.datPrij, t.datTrzby, tedOdesl, monoOdesl, tedOdpovedi,
+                    monoOdpovedi, it.varovani.map { w -> w.kod }.toSet(), fsNemohlVidet = pokus.prvni,
                     podpisOveren = podpisOveren,
                 )
             }

@@ -4,8 +4,9 @@ import cz.ok3nko.pokladna.core.model.TypUdalosti
 
 /**
  * Tvary detailu `ODCHYLKA_CASU` a rozhodnutí o zápisu (docs/29 kap. 5). **Jediné místo tvorby** detailu
- * `zdroj=FS`, `zdroj=TRZBA` a `zdroj=POTVRZENI` (Z17); nic nezapisuje – zápis dělá fronta v T5 (`AuditFronty`)
- * nebo v prodejní transakci `AuditProdeje`. Detail tvoří jen enumy a čísla (ASCII, ≤ 200 znaků).
+ * `zdroj=FS` a `zdroj=TRZBA` (Z17); detail `zdroj=POTVRZENI` (PR 6) tvoří dál `HlidaniCasuZaklad` (jeho literál
+ * hlídá Z17). Nic nezapisuje – zápis dělá fronta v T5 (`AuditFronty`) nebo v prodejní transakci `AuditProdeje`.
+ * Detail tvoří jen enumy a čísla (ASCII, ≤ 200 znaků).
  */
 internal object AuditCasu {
     /** Prefix všech auditů pásma (čtení posledního auditovaného pásma, kap. 5.2). */

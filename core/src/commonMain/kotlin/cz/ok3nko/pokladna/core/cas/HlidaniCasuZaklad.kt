@@ -65,13 +65,16 @@ internal class HlidaniCasuZaklad(
             db.udalostQueries.posledniTypuSPrefixem(TypUdalosti.ODCHYLKA_CASU, AuditCasu.PREFIX_FS_PASMO)
                 .executeAsOneOrNull()?.detail,
         )
+        val spanek = hodiny?.monotonicVcetneSpanku == true
+        // potvrzení 2a se čte z DB (autorita, i když se nepodařilo načíst paměť při otevření); paměť doplní spotřebu
+        val p2a = sloucPotvrzeni(potvrzeniZDb(db), pam.potvrzeni)
         val pot = db.udalostQueries.posledniPotvrzeniCasu(PREFIXY[0], PREFIXY[1], PREFIXY[2]).executeAsOneOrNull()
             ?.let { PotvrzeniCasu(it.id, it.cas) }
-            ?: return KontextCasu(null, uzVyhodnoceno = false, a, pam, mono)
+            ?: return KontextCasu(null, uzVyhodnoceno = false, a, pam, mono, spanek, p2a)
         // kontext se čte před ukončením právě zapisovaného pokusu (T5) – žádný pokus vynechávat netřeba
         val uz = db.pokusQueries.prvniPrijatoPo(pot.cas, KROME_ZADNY).executeAsOne() ||
             db.udalostQueries.odchylkaCasuPo(pot.id, PREFIX_POTVRZENI).executeAsOneOrNull() != null
-        return KontextCasu(pot, uz, a, pam, mono)
+        return KontextCasu(pot, uz, a, pam, mono, spanek, p2a)
     }
 
     @Suppress("CyclomaticComplexMethod") // sestavení událostí podle kap. 5 a 7 v jednom místě
@@ -79,13 +82,15 @@ internal class HlidaniCasuZaklad(
         val m = VypocetCasu.zmer(p, prostredi)
         val platne = m as? Mereni.Platne
         val pam = k.pamet
-        val nesoulad = platne?.let { n -> pam.kotva?.let { VypocetCasu.nesouladSpanku(it, n.kotva) } }
+        // spánek se kontroluje jen s příznakem `monotonicVcetneSpanku` (jinak by každé uspání dalo falešný nesoulad)
+        val nesoulad = platne?.takeIf { k.monoSpankuPocita }
+            ?.let { n -> pam.kotva?.let { VypocetCasu.nesouladSpanku(it, n.kotva) } }
         val nespolehlive = pam.monoNespolehlive || nesoulad != null
         val pasmo = platne?.let { VypocetCasu.pasmo(it.odchylkaMs, it.nejistotaMs, pam.pasmo) }
         val napred = AuditCasu.napred(p)?.takeIf { p.prostredi == prostredi && overenyPodpis(p) }
         val udalosti = buildList {
             if (platne != null && pasmo != null) {
-                val nespotrebovane = pam.potvrzeni?.spotrebovano == false
+                val nespotrebovane = (k.potvrzeniOdchylky ?: pam.potvrzeni)?.spotrebovano == false
                 if (AuditCasu.zapsatPasmo(pasmo, k.posledniAuditFsPasmo, nespotrebovane, pam, k.monoMs)) {
                     val d = AuditCasu.fsDetail(pasmo, platne.odchylkaMs, platne.nejistotaMs, p.pokusId)
                     add(UdalostCasu(TypUdalosti.ODCHYLKA_CASU, d, DruhAuditu.FS_PASMO))
@@ -107,6 +112,7 @@ internal class HlidaniCasuZaklad(
             pasmo = pasmo,
             monoNespolehlive = nespolehlive,
             trzbaNapredS = napred,
+            varovaniPlatna = p.prostredi == prostredi && overenyPodpis(p),
         )
     }
 
@@ -122,6 +128,7 @@ internal class HlidaniCasuZaklad(
     }
 
     override suspend fun poZapisu(p: PrijetiFs, z: ZaverCasu) {
+        (z.mereni as? Mereni.Zahozene)?.let { log?.i { "Cas: měření zahozeno, důvod ${it.duvod}" } } // jen výčet
         obranne("paměť") {
             withContext(dispatcher) {
                 val mono = hodiny?.monotonicMs() ?: p.odpovedMonoMs
@@ -171,7 +178,7 @@ internal class HlidaniCasuZaklad(
         val odhad = p.kotva?.let { VypocetCasu.odhad(it, tedS, monoMs, zivy, p.maxTrzbaIdPriStartu) }
         if (odhad != null) pamet = aplikuj(p, odhad)
         _stav.value = stavZ(pamet, odhad, tedS)
-        return odhad
+        return odhad?.copy(pasmo = pamet.pasmo) // pásmo s hysterezí pro varování prodeje
     }
 
     /** Pásmo (hystereze) a spotřeba potvrzení 2a po živém odhadu (kap. 4.2). */
@@ -215,11 +222,19 @@ internal class HlidaniCasuZaklad(
 
     private fun ceilS(ms: Long): Long = (ms + MS - 1) / MS
 
-    /** Čeká zápis auditu spotřeby potvrzení? Vrátí detail `ODCHYLKA_CASU` a označí ho jako předaný. */
-    fun vyzvedniSpotrebu(): String? {
-        val s = pamet.spotrebaAudit ?: return null
-        pamet = pamet.copy(spotrebaAudit = null)
-        return s
+    /** Čeká zápis auditu spotřeby potvrzení? (levná kontrola paměti před čtením DB) */
+    fun mamCekajiciSpotrebu(): Boolean = pamet.spotrebaAudit != null
+
+    /**
+     * Detail auditu spotřeby potvrzení, který má transakce zapsat: paměť hlásí spotřebu téhož potvrzení, které je
+     * v DB ([potvrzeniDb]) ještě nespotřebované. **Nic nemění** – po rollbacku se zapíše znovu, po commitu už DB
+     * spotřebu ukazuje (idempotentní; paměť se čistí až po commitu, v `poZapisu`).
+     */
+    fun spotrebaKZapisu(potvrzeniDb: PotvrzeniOdchylky?): String? {
+        val s = pamet
+        val mem = s.potvrzeni
+        val shoda = potvrzeniDb != null && mem != null && mem.id == potvrzeniDb.id
+        return s.spotrebaAudit?.takeIf { shoda && mem?.spotrebovano == true && potvrzeniDb?.spotrebovano == false }
     }
 
     /** Rate-limit auditu blokace 2a: 1× za 10 min v monotónních hodinách (kap. 4.2). */
@@ -232,9 +247,12 @@ internal class HlidaniCasuZaklad(
     /** Paměťový snímek potvrzení 2a (kontrola v prodeji ověřuje i DB; docs/29 kap. 4.2). */
     fun potvrzeni(): PotvrzeniOdchylky? = pamet.potvrzeni
 
-    /** Po zápisu auditu potvrzení 2a v `potvrdCasTelefonu`. */
+    /**
+     * Po **commitu** potvrzení 2a (`potvrdCasTelefonu`, krok po commitu). Čekající audit spotřeby starého potvrzení se
+     * maže: jeho detail (`pasmo=OK`) by se jinak zapsal až za nové potvrzení.
+     */
     fun poPotvrzeni(p: PotvrzeniOdchylky) {
-        pamet = pamet.copy(potvrzeni = p)
+        pamet = pamet.copy(potvrzeni = p, spotrebaAudit = null)
         hodiny?.let { h -> odhadProKontrolu(h.ted(), h.monotonicMs()) }
     }
 
@@ -272,6 +290,10 @@ internal class HlidaniCasuZaklad(
                 .executeAsOneOrNull()
             return o != null && !db.pokusQueries.prijatoShodnePo(o.cas).executeAsOne()
         }
+
+        /** Potvrzení z DB doplněné o spotřebu z paměti (téhož `id`); DB je autorita, paměť jen přidává spotřebu. */
+        fun sloucPotvrzeni(db: PotvrzeniOdchylky?, mem: PotvrzeniOdchylky?): PotvrzeniOdchylky? =
+            db?.let { if (mem != null && mem.id == it.id && mem.spotrebovano) it.copy(spotrebovano = true) else it }
 
         /**
          * Poslední potvrzení odchylky od FS (2a) z DB včetně spotřeby (kap. 4.2, podmínka 3); `null` = nikdy nebo

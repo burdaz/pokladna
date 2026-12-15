@@ -57,8 +57,12 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
         val ted = core.ted()
         val cas = vstupCasu(ted) // docs/29 kap. 4.2: `ted` a mono se čtou jednou
         val p = pokladna() ?: return Predprodej.Odmitnuto(ProdejVysledek.Nenakonfigurovano)
-        // spotřeba potvrzení 2a: vynucený audit pásma bez anti-flapu (kap. 4.2)
-        core.hlidaniCasu.vyzvedniSpotrebu()?.let { AuditProdeje.pasmoFs(this, ted, it) }
+        // spotřeba potvrzení 2a: vynucený audit pásma bez anti-flapu (kap. 4.2); idempotentní (zápis jen když DB
+        // spotřebu ještě nemá), paměť se tu nemění – po rollbacku se zapíše znovu
+        val h = core.hlidaniCasu
+        if (h.mamCekajiciSpotrebu()) {
+            h.spotrebaKZapisu(HlidaniCasuZaklad.potvrzeniZDb(this))?.let { AuditProdeje.pasmoFs(this, ted, it) }
+        }
         return when (val v = KontrolaHodin.vyhodnot(ted, vstupyHodin(ted, cas = cas))) {
             is VerdiktHodin.Neverohodne -> {
                 if (v.duvod == DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS) {
@@ -107,9 +111,7 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
         val mono = h.monoMs()
         val odhad = h.odhadProKontrolu(ted, mono)
         val potvrzeni = odhad?.takeIf { VypocetCasu.jisteNad600(it.odchylkaMs, it.nejistotaMs) }?.let {
-            val db = HlidaniCasuZaklad.potvrzeniZDb(this)
-            val pam = h.potvrzeni()
-            db?.let { d -> if (pam != null && pam.id == d.id && pam.spotrebovano) d.copy(spotrebovano = true) else d }
+            HlidaniCasuZaklad.sloucPotvrzeni(HlidaniCasuZaklad.potvrzeniZDb(this), h.potvrzeni())
         }
         return VstupCasu(odhad, potvrzeni, mono)
     }
@@ -189,7 +191,10 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
      * při stejném důvodu, který lze potvrdit, a |teď − token| ≤ 600 s. Jinak nový verdikt s novým tokenem.
      */
     @Suppress("ReturnCount") // není co potvrzovat / neplatný token / zapsáno
-    fun PokladnaDb.potvrdCas(token: TokenPotvrzeni): ProdejVysledek.NeverohodnyCas? {
+    fun PokladnaDb.potvrdCas(
+        token: TokenPotvrzeni,
+        potvrzeno2a: (PotvrzeniOdchylky) -> Unit = {},
+    ): ProdejVysledek.NeverohodnyCas? {
         val ted = core.ted()
         // v == null: čas je teď věrohodný, není co potvrzovat
         val v = KontrolaHodin.vyhodnot(ted, vstupyHodin(ted, cas = vstupCasu(ted))) as? VerdiktHodin.Neverohodne
@@ -202,7 +207,7 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
         if (v.duvod == DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS && o != null) {
             AuditProdeje.potvrzeniOdchylky(this, ted, s.idT, s.idC, o, v.kotvaPokusId, v.kryje)
             val id = udalostQueries.posledniTypu(TypUdalosti.NEVEROHODNY_CAS).executeAsOne().id
-            core.hlidaniCasu.poPotvrzeni(PotvrzeniOdchylky(id, ted, o, spotrebovano = false))
+            potvrzeno2a(PotvrzeniOdchylky(id, ted, o, spotrebovano = false)) // paměť až po commitu (volající)
         } else {
             AuditProdeje.potvrzeniCasu(this, v.duvod, ted, s.idT, s.idC)
         }

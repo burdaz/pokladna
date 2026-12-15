@@ -24,13 +24,15 @@ internal sealed interface Mereni {
 }
 
 /** Odhad rozdílu hodin zařízení a FS z kotvy v daný okamžik (docs/29 kap. 2.2); [zivy] je vždy `true`. */
-internal class OdhadFs(
+internal data class OdhadFs(
     val odchylkaMs: Long,
     val nejistotaMs: Long,
     val zivy: Boolean,
     val kotvaPokusId: Long,
     /** O-C8: `kotva.trzbaId > maxTrzbaIdPriStartu` (ne obnovená kopie, H9). */
     val kotvaZTohotoBehu: Boolean,
+    /** Pásmo s hysterezí (doplní `HlidaniCasuZaklad`); `NEOVERENO` = dopočte `KontrolaHodin` bez hystereze. */
+    val pasmo: PasmoCasu = PasmoCasu.NEOVERENO,
 )
 
 /** Potvrzení odchylky obsluhou (2a, docs/29 kap. 4.2): [id] = `udalost.id` auditu, [tS] = `ted` potvrzení. */

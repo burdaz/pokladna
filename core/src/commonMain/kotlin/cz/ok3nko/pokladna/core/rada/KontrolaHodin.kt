@@ -3,6 +3,7 @@ package cz.ok3nko.pokladna.core.rada
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.format.PragueTime
 import cz.ok3nko.pokladna.core.cas.OdhadFs
+import cz.ok3nko.pokladna.core.cas.PasmoCasu
 import cz.ok3nko.pokladna.core.cas.PotvrzeniOdchylky
 import cz.ok3nko.pokladna.core.cas.VypocetCasu
 import cz.ok3nko.pokladna.core.platform.StavRady
@@ -121,7 +122,12 @@ internal object KontrolaHodin {
     ): VerdiktHodin {
         val auto = o != null && o.kotvaZTohotoBehu && abs(o.odchylkaMs) + o.nejistotaMs <= VypocetCasu.MEZ_VAROVANI_MS
         val automaticka = if (auto) zasahy.map { it.verdikt.duvod }.toCollection(LinkedHashSet()) else emptySet()
-        val varovani = o?.takeIf { VypocetCasu.dolniMez(it.odchylkaMs, it.nejistotaMs) > VypocetCasu.MEZ_VAROVANI_MS }
+        // varování prodeje z pásma s hysterezí (kap. 4.2): VAROVANI nebo KRITICKE (potvrzená odchylka dál varuje)
+        val varovani = o?.takeIf {
+            val pasmo = it.pasmo.takeIf { p -> p != PasmoCasu.NEOVERENO }
+                ?: VypocetCasu.pasmo(it.odchylkaMs, it.nejistotaMs, PasmoCasu.NEOVERENO)
+            pasmo == PasmoCasu.VAROVANI || pasmo == PasmoCasu.KRITICKE
+        }
         return zasahy.firstOrNull { !(auto && it.kotva) }?.verdikt ?: VerdiktHodin.Ok(
             odlehleRoky = stavy.map { it.rok }.filter { it > rok }.toSet(),
             predMinimalnimDatem = ted < minimalniDatumTrzby(v.prostredi),

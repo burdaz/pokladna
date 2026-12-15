@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.core.prodej
 
 import cz.ok3nko.pokladna.core.RozdilRady
+import cz.ok3nko.pokladna.core.cas.AuditCasu
 import cz.ok3nko.pokladna.core.db.PokladnaDb
 import cz.ok3nko.pokladna.core.model.DuvodPropadnuti
 import cz.ok3nko.pokladna.core.model.TypUdalosti
@@ -80,6 +81,7 @@ internal object AuditProdeje {
      * pásma bez anti-flapu, docs/29 kap. 4.2); detail tvoří výhradně `AuditCasu` (Z17).
      */
     fun pasmoFs(db: PokladnaDb, ted: Long, detail: String) {
+        require(detail.startsWith(AuditCasu.PREFIX_FS_PASMO)) { "Neplatný detail auditu pásma" }
         db.udalostQueries.zapsat(ted, TypUdalosti.ODCHYLKA_CASU, detail)
     }
 

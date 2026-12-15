@@ -11,8 +11,11 @@ internal data class PosledniMereni(val odchylkaMs: Long, val nejistotaMs: Long)
 internal data class SnimekPameti(
     val kotva: Kotva? = null,
     val posledniMereni: PosledniMereni? = null,
-    /** O-C8: tržby s id ≤ této hodnoty vznikly před startem běhu (obnovená kopie nesmí potvrzovat). */
-    val maxTrzbaIdPriStartu: Long = 0,
+    /**
+     * O-C8: tržby s id ≤ této hodnoty vznikly před startem běhu (obnovená kopie nesmí potvrzovat). Fail-closed:
+     * dokud se nenačte z DB (`nactiPriOtevreni`), je to `MAX_VALUE` = žádná kotva není „z tohoto běhu“.
+     */
+    val maxTrzbaIdPriStartu: Long = Long.MAX_VALUE,
     val pasmo: PasmoCasu = PasmoCasu.NEOVERENO,
     val monoNespolehlive: Boolean = false,
     val potvrzeni: PotvrzeniOdchylky? = null,
@@ -30,7 +33,8 @@ internal data class SnimekPameti(
 ) {
     /** Snímek po zapsaném výsledku T5 ([z] z `vyhodnot`, [p] přijetí, [mono] = okamžik zápisu). */
     fun po(z: ZaverCasu, p: PrijetiFs, mono: Long): SnimekPameti {
-        val varovani = p.varovaniKody.filter { it in KODY_VAROVANI }
+        // varování z odpovědi bez ověřeného podpisu (PRODUKCE) nebo jiného prostředí se do stavu nebere
+        val varovani = if (z.varovaniPlatna) p.varovaniKody.filter { it in KODY_VAROVANI } else emptyList()
         return poMereni(z).poAuditech(z, mono).poSpotrebe(z).copy(
             monoNespolehlive = monoNespolehlive || z.monoNespolehlive,
             trzbaNapredS = z.trzbaNapredS ?: trzbaNapredS,
@@ -63,7 +67,8 @@ internal data class SnimekPameti(
             DruhAuditu.FS_PASMO -> s.copy(
                 posledniAuditFsMono = mono,
                 posledniAuditPasmoMono = s.posledniAuditPasmoMono + ((z.pasmo ?: s.pasmo) to mono),
-                spotrebaAudit = null,
+                // čekající audit spotřeby potvrzení smaže jen audit pásma OK/VAROVANI (ne KRITICKE)
+                spotrebaAudit = if ((z.pasmo ?: s.pasmo).jeDobre()) null else s.spotrebaAudit,
             )
 
             DruhAuditu.ZAHOZENI -> s.copy(zahozeniAuditMono = mono)

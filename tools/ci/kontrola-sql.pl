@@ -241,6 +241,12 @@ my @ZAKAZY = (
       povoleno => sub { relativni($_[0]) =~ m{^$CORE/prodej/AuditProdeje\.kt$} } },
     { id => 'Z17', jen_kt => 1, re => qr/(?<!fun )\bpotvrzeniKotvou\b/,
       povoleno => sub { relativni($_[0]) =~ m{^$CORE/rada/PrideleniCisla\.kt$} } },
+    #      review PR 8 (bz 2, op 4): konstanta PREFIX_POTVRZENO (oprávnění „potvrzeno;“) jen AuditProdeje, PrideleniCisla
+    #      a HlidaniCasuZaklad (tam jen čtení); AuditProdeje.pasmoFs volá jen rada/PrideleniCisla.kt
+    { id => 'Z17', jen_kt => 1, re => qr/\bPREFIX_POTVRZENO\b/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/(?:prodej/AuditProdeje|rada/PrideleniCisla|cas/HlidaniCasuZaklad)\.kt$} } },
+    { id => 'Z17', jen_kt => 1, re => qr/(?<!fun )\bpasmoFs\b/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/rada/PrideleniCisla\.kt$} } },
     # Z19 (docs/29 kap. 12): balíček core.cas nezná frontu, transport, trezor řady ani zápis stavu řady po commitu
     #      (zápis událostí z cas/ hlídá Z17, ulozCasFs/ulozStavRady Z14c)
     { id => 'Z19', jen_kt => 1, re => qr/\bcore\s*\.\s*fronta\b|\bEetOdesilac\b|\bStavRadyTrezor\b|\bpoCommitu\b|\bio\s*\.\s*ktor\b/,
