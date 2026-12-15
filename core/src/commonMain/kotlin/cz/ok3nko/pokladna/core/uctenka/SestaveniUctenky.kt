@@ -56,17 +56,13 @@ object SestaveniUctenky {
         }
         for ((i, p) in v.polozky.withIndex()) {
             val castka = FormatUctenky.castka(p.cenaCelkem.hodnota)
-            val doplnek = i == v.polozky.lastIndex && p.mnozstviTisicin == TISICIN_KUS && NazvyDoplnku.jeDoplnek(p.nazev)
+            val kus = p.mnozstviTisicin == TISICIN_KUS
+            val doplnek = i == v.polozky.lastIndex && kus && NazvyDoplnku.jeDoplnek(p.nazev)
+            val mnozstvi = FormatUctenky.mnozstvi(p.mnozstviTisicin)
             r += when {
                 doplnek -> Radek.Hodnota(p.nazev, castka)
-
-                p.mnozstviTisicin == TISICIN_KUS && p.cenaJednotkova == p.cenaCelkem -> Radek.Polozka(p.nazev, null, castka)
-
-                else -> Radek.Polozka(
-                    p.nazev,
-                    "${FormatUctenky.mnozstvi(p.mnozstviTisicin)} × ${FormatUctenky.castka(p.cenaJednotkova.hodnota)}",
-                    castka,
-                )
+                kus && p.cenaJednotkova == p.cenaCelkem -> Radek.Polozka(p.nazev, null, castka)
+                else -> Radek.Polozka(p.nazev, "$mnozstvi × ${FormatUctenky.castka(p.cenaJednotkova.hodnota)}", castka)
             }
         }
     }

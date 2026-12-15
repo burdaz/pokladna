@@ -8,11 +8,7 @@ import cz.ok3nko.pokladna.core.prodej.ValidaceProdeje
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Náhled před vydáním (jen čtení): je to kopie, chybí popis sortimentu, jaký popis navrhnout. */
-data class NahledVydani(
-    val jeKopie: Boolean,
-    val potrebaPopisu: Boolean,
-    val navrhPopisu: String?,
-) {
+data class NahledVydani(val jeKopie: Boolean, val potrebaPopisu: Boolean, val navrhPopisu: String?) {
     override fun toString() = "NahledVydani(kopie=$jeKopie, potrebaPopisu=$potrebaPopisu)"
 }
 

@@ -8,6 +8,13 @@ internal object FormatUctenky {
     private const val STO = 100UL
     private const val TISIC = 1000UL
 
+    // pozice v `rrrr-mm-ddThh:mm:ss…`
+    private const val ROK_OD = 0
+    private const val MESIC_OD = 5
+    private const val DEN_OD = 8
+    private const val HODINA_OD = 11
+    private const val CAS_ZNAKU = 5
+
     /** Haléře → `1 234,50`; záporná hodnota `-1 234,50`. Totální (i `Long.MIN_VALUE`). */
     fun castka(halere: Long): String {
         val zaporna = halere < 0
@@ -34,9 +41,9 @@ internal object FormatUctenky {
     /** Epoch s → `7. 1. 2027 14:32` (Europe/Prague, z [PragueTime.format]). */
     fun datum(epochSekundy: Long): String {
         val iso = PragueTime.format(epochSekundy) // rrrr-mm-ddThh:mm:ss+hh:mm
-        val rok = iso.substring(0, 4)
-        val mesic = iso.substring(5, 7).toInt()
-        val den = iso.substring(8, 10).toInt()
-        return "$den. $mesic. $rok ${iso.substring(11, 16)}"
+        val rok = iso.substring(ROK_OD, MESIC_OD - 1)
+        val mesic = iso.substring(MESIC_OD, MESIC_OD + 2).toInt()
+        val den = iso.substring(DEN_OD, DEN_OD + 2).toInt()
+        return "$den. $mesic. $rok ${iso.substring(HODINA_OD, HODINA_OD + CAS_ZNAKU)}"
     }
 }

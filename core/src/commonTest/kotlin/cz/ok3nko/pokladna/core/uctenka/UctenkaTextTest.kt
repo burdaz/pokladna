@@ -171,7 +171,10 @@ class UctenkaTextTest {
         |$cara32
         |$eet32
         """.trimMargin(),
-        text(vydani(doklad(celkem = 8_200), listOf(polozka("Čaj", 3000, 2_720, 8_160), doplnek(ZAOKROUHLENI, 40))), 32),
+        text(
+            vydani(doklad(celkem = 8_200), listOf(polozka("Čaj", 3000, 2_720, 8_160), doplnek(ZAOKROUHLENI, 40))),
+            32,
+        ),
     )
 
     @Test
@@ -189,7 +192,10 @@ class UctenkaTextTest {
         |$cara32
         |$eet32
         """.trimMargin(),
-        text(vydani(doklad(celkem = 9_000), listOf(polozka("Káva", 2000, 4_000, 8_000), doplnek(SPROPITNE, 1_000))), 32),
+        text(
+            vydani(doklad(celkem = 9_000), listOf(polozka("Káva", 2000, 4_000, 8_000), doplnek(SPROPITNE, 1_000))),
+            32,
+        ),
     )
 
     @Test

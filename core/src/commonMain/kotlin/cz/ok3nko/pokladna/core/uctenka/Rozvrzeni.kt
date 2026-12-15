@@ -44,18 +44,24 @@ object Rozvrzeni {
         fun pridej(r: Radek) {
             when (r) {
                 is Radek.Nadpis -> text(zalam(r.text, StylRadku.NADPIS), StylRadku.NADPIS, Zarovnani.STRED)
+
                 is Radek.Text -> text(zalam(r.text, styl(r.tucne)), styl(r.tucne), r.zarovnani)
+
                 is Radek.Hodnota -> dvojice(zalam(r.popis, styl(r.tucne)), r.hodnota, styl(r.tucne))
+
                 is Radek.Polozka -> dvojice(zalam(r.nazev, StylRadku.NORMAL), pravaCast(r), StylRadku.NORMAL)
+
                 is Radek.Kod -> {
                     text(zalam(r.popis, StylRadku.NORMAL), StylRadku.NORMAL, Zarovnani.STRED)
                     text(zalamKod(r.kod), StylRadku.TUCNY, Zarovnani.STRED)
                 }
+
                 is Radek.Upozorneni -> {
                     radky += RadekVystupu.Cara(dvojita = true)
                     text(zalam(r.text, StylRadku.TUCNY), StylRadku.TUCNY, Zarovnani.STRED)
                     radky += RadekVystupu.Cara(dvojita = true)
                 }
+
                 Radek.Oddelovac -> radky += RadekVystupu.Cara(dvojita = false)
             }
         }

@@ -1,0 +1,160 @@
+package cz.ok3nko.pokladna.core.uctenka
+
+import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.pokladna.core.model.Halere
+import cz.ok3nko.pokladna.core.model.StavEet
+import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.core.model.TypTrzby
+
+/** Fake portu [EvidenceUctenek] v paměti; je zároveň přípravou kontraktu ([PripravaUctenek]). */
+internal class FakeEvidenceUctenek :
+    EvidenceUctenek,
+    PripravaUctenek {
+    private class Zaznam(val kanal: KanalUctenky, val popis: String?)
+
+    private class Trzba(
+        val id: TrzbaId,
+        val polozky: List<PolozkaUctenky>,
+        var celkem: Long,
+        var hotove: Long,
+        val nahrazuje: TrzbaId?,
+        var pok: String? = null,
+        var vsPlatby: String? = null,
+    )
+
+    private val trzby = LinkedHashMap<Long, Trzba>()
+    private val zaznamy = HashMap<Long, MutableList<Zaznam>>() // klíč = kořen řetězce
+    private val soubeh = HashSet<Long>()
+    private var dalsiId = 1L
+    private var prodejce: ProdejceUctenky? = ProdejceUctenky(JMENO_PRODEJCE, "12345678", "Medová 1", null, null)
+    private var eic = false
+
+    /** Selhání zápisu / čtení (nouzové vydání v [UctenkyServiceTest]). */
+    var zapis: VysledekUctenky<Nothing>? = null
+    var cteni: VysledekUctenky<Nothing>? = null
+    var cteniVyhodi: Exception? = null
+    var pocetNacteni = 0
+    var pocetZapisu = 0
+
+    override val evidence: EvidenceUctenek get() = this
+
+    private fun koren(t: Trzba): Trzba = t.nahrazuje?.let { n -> trzby[n.hodnota]?.let(::koren) } ?: t
+
+    private fun posledni(koren: Trzba): Trzba {
+        var t = koren
+        while (true) t = trzby.values.firstOrNull { it.nahrazuje == t.id } ?: return t
+    }
+
+    @Suppress("ReturnCount") // sled kontrol jako v portu
+    override suspend fun zaznamenejVydani(
+        trzba: TrzbaId,
+        kanal: KanalUctenky,
+        cas: Long,
+        popis: String?,
+    ): VysledekUctenky<Vydani> {
+        pocetZapisu++
+        zapis?.let { return it }
+        val t = trzby[trzba.hodnota] ?: return VysledekUctenky.TrzbaNeexistuje
+        val koren = koren(t)
+        if (prodejce == null) return VysledekUctenky.ProdejceNenastaven
+        val seznam = zaznamy.getOrPut(koren.id.hodnota) { mutableListOf() }
+        val pouzityPopis = if (seznam.isEmpty()) popis else seznam.first().popis
+        if (koren.polozky.isEmpty() && pouzityPopis == null) return VysledekUctenky.ChybiPopis
+        if (soubeh.remove(koren.id.hodnota)) return VysledekUctenky.Soubeh
+        val vydani = sestav(koren, seznam, pouzityPopis)
+        seznam += Zaznam(kanal, pouzityPopis.takeIf { seznam.isEmpty() })
+        return VysledekUctenky.Ok(vydani)
+    }
+
+    @Suppress("ReturnCount")
+    override suspend fun nacti(trzba: TrzbaId): VysledekUctenky<Vydani> {
+        pocetNacteni++
+        cteniVyhodi?.let { throw it }
+        cteni?.let { return it }
+        val t = trzby[trzba.hodnota] ?: return VysledekUctenky.TrzbaNeexistuje
+        val koren = koren(t)
+        if (prodejce == null) return VysledekUctenky.ProdejceNenastaven
+        val seznam = zaznamy[koren.id.hodnota].orEmpty()
+        return VysledekUctenky.Ok(sestav(koren, seznam, seznam.firstOrNull()?.popis))
+    }
+
+    private fun sestav(koren: Trzba, seznam: List<Zaznam>, popis: String?): Vydani {
+        val posledni = posledni(koren)
+        val doklad = DokladUctenky(
+            trzbaId = koren.id,
+            typ = TypTrzby.PRODEJ,
+            prostredi = EetEnvironment.PRODUKCE,
+            poradCis = "27100000" + koren.id.hodnota.toString().padStart(2, '0'),
+            datTrzby = 1_799_332_320,
+            celkem = Halere(koren.celkem),
+            hotove = Halere(koren.hotove),
+            qr = Halere(koren.celkem - koren.hotove),
+            eicPopl = "CZ12345678",
+            idJednotky = 181,
+            idPokl = "MOBIL-K7M3",
+            stavEet = if (posledni.pok != null) StavEet.POTVRZENA else StavEet.CEKA,
+            pok = posledni.pok,
+            puvodniPoradCis = null,
+            vsPlatby = koren.vsPlatby,
+        )
+        return Vydani(
+            poradi = seznam.size + 1,
+            jeKopie = seznam.any { it.kanal.zakladaKopii },
+            doklad = doklad,
+            polozky = koren.polozky,
+            prodejce = checkNotNull(prodejce),
+            popisSortimentu = popis,
+            zobrazitEic = eic,
+        )
+    }
+
+    // ---- příprava kontraktu
+
+    override suspend fun trzba(polozky: List<PolozkaUctenky>, celkem: Long, hotove: Long): TrzbaId {
+        check(polozky.isEmpty() || polozky.sumOf { it.cenaCelkem.hodnota } == celkem) { "součet položek ≠ celkem" }
+        val id = TrzbaId(dalsiId++)
+        trzby[id.hodnota] = Trzba(id, polozky, celkem, hotove, nahrazuje = null)
+        return id
+    }
+
+    override suspend fun bezProdejce() {
+        prodejce = null
+    }
+
+    override suspend fun zmenProdejce(jmeno: String) {
+        prodejce = prodejce?.copy(jmeno = jmeno) ?: ProdejceUctenky(jmeno, null, "Adresa", null, null)
+    }
+
+    override suspend fun opravPlatbu(trzba: TrzbaId, hotove: Long) {
+        trzby.getValue(trzba.hodnota).hotove = hotove
+    }
+
+    override suspend fun nastavZobrazitEic(zobrazit: Boolean) {
+        eic = zobrazit
+    }
+
+    override suspend fun smaz(trzba: TrzbaId) {
+        trzby.remove(trzba.hodnota)
+        zaznamy.remove(trzba.hodnota)
+    }
+
+    override suspend fun potvrd(trzba: TrzbaId, pok: String) {
+        trzby.getValue(trzba.hodnota).pok = pok
+    }
+
+    override suspend fun qrPoRestartu(trzba: TrzbaId, vs: String) {
+        trzby.getValue(trzba.hodnota).vsPlatby = vs
+    }
+
+    override suspend fun naprava(puvodni: TrzbaId): TrzbaId {
+        val p = trzby.getValue(puvodni.hodnota)
+        val id = TrzbaId(dalsiId++)
+        trzby[id.hodnota] = Trzba(id, p.polozky, p.celkem, p.hotove, nahrazuje = puvodni)
+        return id
+    }
+
+    override suspend fun pripravSoubeh(trzba: TrzbaId): Boolean {
+        soubeh += koren(trzby.getValue(trzba.hodnota)).id.hodnota
+        return true
+    }
+}

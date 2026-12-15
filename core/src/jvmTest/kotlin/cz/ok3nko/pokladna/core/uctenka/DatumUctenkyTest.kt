@@ -21,7 +21,8 @@ class DatumUctenkyTest {
         o.hodiny.cas = cas
         val c = o.prodejni()
         c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok()
-        val (datTrzby, dataXml) = c.driver.radky("SELECT dat_trzby, data_xml FROM trzba", 2).single().split("|", limit = 2)
+        val radek = c.driver.radky("SELECT dat_trzby, data_xml FROM trzba", 2).single()
+        val (datTrzby, dataXml) = radek.split("|", limit = 2)
         assertEquals(cas, datTrzby.toLong())
         val atribut = dataXml.substringAfter(" dat_trzby=\"").substringBefore("\"")
         assertEquals(iso, atribut, "atribut v uložených Datech")
