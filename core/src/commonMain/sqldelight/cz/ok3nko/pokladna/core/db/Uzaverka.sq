@@ -1,7 +1,10 @@
 -- Uzávěrka (docs/35 kap. 3.5, 6): směnová (Q3 A), rozsah (trzba_po, trzba_do]. Neměnný snímek; součty počítá core
 -- v téže zápisové transakci, trigger hlídá navázání a horní mez (přepočet součtů by znemožnil obnovu uzávěrek
 -- smazaných let). Evidence (docs/16 kap. 8: jen ADD COLUMN). Labely souhrnů přidá PR C (docs/35 kap. 3.9).
--- Komentáře jen nad příkazy (S2).
+-- CHECKy jen uvnitř údajů rozsahu (eet_*, počty, částky) nebo uvnitř stavu fronty (fronta_*), ne křížově: náprava
+-- R17/D1 (docs/26 D1, docs/28 kap. 5.4) nahrazenou tržbu do odmítnutých fronty nepočítá, takže eet_odmitnuto může
+-- být > fronta_odmitnuto; CHECK evidence po zmrazení v1 změnit nejde. Křížovou kontrolu dělá core (PR C).
+-- fronta_blokace = kódy blokací (A–Z, 0–9, _), oddělené čárkou. Komentáře jen nad příkazy (S2).
 
 CREATE TABLE uzaverka (
   id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
@@ -28,7 +31,7 @@ CREATE TABLE uzaverka (
   fronta_blokace TEXT CHECK (fronta_blokace IS NULL
                              OR (length(fronta_blokace) BETWEEN 1 AND 200
                                  AND length(CAST(fronta_blokace AS BLOB)) = length(fronta_blokace)
-                                 AND fronta_blokace NOT GLOB '*[^A-Z_,]*')),
+                                 AND fronta_blokace NOT GLOB '*[^A-Z0-9_,]*')),
   hotovost_pocatek INTEGER CHECK (hotovost_pocatek IS NULL OR hotovost_pocatek BETWEEN 0 AND 9999999999),
   hotovost_konec INTEGER CHECK (hotovost_konec IS NULL OR hotovost_konec BETWEEN 0 AND 9999999999),
   verze INTEGER NOT NULL CHECK (verze BETWEEN 1 AND 99),
@@ -36,7 +39,6 @@ CREATE TABLE uzaverka (
   CHECK ((cas_od IS NULL) = (cas_do IS NULL) AND (cas_od IS NULL OR cas_od <= cas_do)),
   CHECK ((cas_od IS NULL) = (pocet_prodeju + pocet_storen = 0)),
   CHECK (eet_potvrzeno + eet_ceka + eet_odmitnuto = pocet_prodeju + pocet_storen),
-  CHECK (eet_ceka <= fronta_ceka AND eet_odmitnuto <= fronta_odmitnuto),
   CHECK (fronta_po48h <= fronta_po24h AND fronta_po24h <= fronta_ceka + fronta_odmitnuto),
   CHECK (vratky_bez_vazby >= storno_hotove + storno_prevod)
 );

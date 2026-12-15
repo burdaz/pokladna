@@ -134,7 +134,7 @@ class UzaverkaSchemaTest {
             "cas_od" to "NULL",
             "fronta_po48h" to "1",
             "fronta_blokace" to "'blokace'",
-            "fronta_blokace" to "'KOD_4'",
+            "fronta_blokace" to "'KOD-4'",
             "fronta_blokace" to "''",
             "hotovost_konec" to "-1",
             "storno_hotove" to "1",
@@ -142,8 +142,32 @@ class UzaverkaSchemaTest {
         )) {
             t.odmitneSql(chk, t.insert(tab, t.radek(0, tr, prodeju = 1) + prepis), tab)
         }
-        t.vloz(tab, t.radek(0, tr, prodeju = 1) + ("fronta_blokace" to "'CERTIFIKAT,KOD_CTYRI'"))
-        assertEquals(1L, t.pocet(tab))
+        // oponent D2: číslice v kódu blokace projdou (KOD_4)
+        t.vloz(tab, t.radek(0, tr, prodeju = 1) + ("fronta_blokace" to "'CERTIFIKAT,KOD_4'"))
+        assertEquals(listOf("CERTIFIKAT,KOD_4"), t.d.radky("SELECT fronta_blokace FROM uzaverka", 1))
+    }
+
+    /**
+     * kontrolor-eet: žádný křížový CHECK mezi údaji rozsahu (eet_*) a stavem fronty (fronta_*) – náprava R17/D1
+     * nahrazenou tržbu do odmítnutých fronty nepočítá (docs/26 D1, docs/28 kap. 5.4). Kontrolu dělá core (PR C).
+     */
+    @Test
+    fun eetNadFrontouProjde() = sDb { t ->
+        repeat(3) { t.trzba() }
+        t.vloz(tab, t.plny() + ("fronta_odmitnuto" to "0") + ("fronta_ceka" to "3"))
+        t.vloz(tab, t.radek(3, 3) + ("fronta_ceka" to "0") + ("fronta_odmitnuto" to "0"))
+        assertEquals(
+            listOf("1|0|1|3", "0|0|0|0"),
+            t.d.radky("SELECT eet_odmitnuto, fronta_odmitnuto, eet_ceka, fronta_ceka FROM uzaverka ORDER BY id", 4),
+        )
+    }
+
+    /** eet_ceka > fronta_ceka (fronta mezitím odeslala) také projde. */
+    @Test
+    fun eetCekaNadFrontouProjde() = sDb { t ->
+        repeat(3) { t.trzba() }
+        t.vloz(tab, t.plny() + ("fronta_ceka" to "0") + ("fronta_odmitnuto" to "3"))
+        assertEquals(1L, t.pocet(tab, "eet_ceka > fronta_ceka"))
     }
 
     /** Každý CHECK samostatně: platný řádek s jedinou změnou (případně dvojicí, aby se porušila jen jedna podmínka). */
@@ -162,24 +186,18 @@ class UzaverkaSchemaTest {
             mapOf("hotovost_pocatek" to "-1"), mapOf("hotovost_pocatek" to "10000000000"),
             mapOf("hotovost_konec" to "-1"), mapOf("hotovost_konec" to "10000000000"),
             mapOf("verze" to "0"), mapOf("verze" to "100"),
-            // fronta_blokace: jen A–Z, _ a čárka, 1–200 znaků
+            // fronta_blokace: jen A–Z, 0–9, _ a čárka, 1–200 znaků
             mapOf(
                 "fronta_blokace" to "''",
             ),
             mapOf("fronta_blokace" to lit("kod_4")), mapOf("fronta_blokace" to lit("KOD 4")),
-            mapOf("fronta_blokace" to lit("KOD4")), mapOf("fronta_blokace" to lit("KOD;CERT")),
+            mapOf("fronta_blokace" to lit("KOD-4")), mapOf("fronta_blokace" to lit("KOD;CERT")),
             mapOf("fronta_blokace" to lit("KÓD")), mapOf("fronta_blokace" to lit("A".repeat(201))),
             // čas: obojí nebo nic, od ≤ do, vyplněný právě když jsou tržby
             mapOf("cas_od" to "NULL"), mapOf("cas_do" to "NULL"), mapOf("cas_od" to "NULL", "cas_do" to "NULL"),
             mapOf("cas_od" to "${t.cas + 1}"),
             // součet EET = počet tržeb
             mapOf("eet_potvrzeno" to "2"), mapOf("eet_potvrzeno" to "0"),
-            // EET ≤ fronta
-            mapOf("fronta_ceka" to "0", "fronta_odmitnuto" to "3"),
-            mapOf(
-                "fronta_odmitnuto" to "0",
-                "fronta_ceka" to "3",
-            ),
             // 48 h ≤ 24 h ≤ fronta celkem
             mapOf("fronta_po24h" to "2"), mapOf("fronta_po24h" to "4", "fronta_po48h" to "0"),
             // vratky bez vazby ≥ součet storen (záporné)

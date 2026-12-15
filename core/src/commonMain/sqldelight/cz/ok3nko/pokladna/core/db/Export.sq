@@ -26,7 +26,10 @@ CREATE INDEX export_dat_rok ON export_dat (rok, id);
 -- v Praze; 1. 1. je vždy zimní čas, proto UTC rok z vytvoreno + 3600). Buď rok nemá čísla (obnova záznamu o smazaném
 -- roce, kap. 11 Z13), nebo počty sedí, nic není REZERVOVANO, všechny tržby roku jsou POTVRZENA s id ≤ trzba_max a platí
 -- QRC(rok): rok nemá nevyřízenou QR zaplacenou před restartem řady – přesně CiselnaRada.propadleQrCekajici omezené
--- na rok (op Z2). Vyměnitelný (Z11).
+-- na rok (op Z2). Trigger záměrně nespojuje s rezervace_qr (fail-closed: chybějící rezervace QR nevyřadí);
+-- ekvivalence s propadleQrCekajici (JOIN rezervace_qr) stojí na invariantu, že každé číslo QR má rezervace_qr
+-- a ta se nemaže (rezervace_qr_nemazat). Label pro UI (PR C, qrCekajiciVRoce) musí přesně odpovídat tomuto
+-- triggeru, ne propadleQrCekajici. Vyměnitelný (Z11).
 CREATE TRIGGER export_dat_vznik BEFORE INSERT ON export_dat
 WHEN NOT coalesce(
   (SELECT rezim FROM db_info WHERE id = 1) IS 'PLNY'
