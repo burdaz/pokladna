@@ -76,14 +76,19 @@ internal class SpravaCertifikatuImpl(private val core: PokladnaCore, private val
         overKlic(ov, novy)?.let { return it }
         // 6. transakce
         val z = Zapis(ov, p.shoda.zdroj.name, p.shoda.rootOtisk, p.varovani, p.cteni.radekId, novy)
-        val tx = withContext(core.zapis.dispatcher + NonCancellable) {
-            core.brana.operace {
-                core.zapis.zapisovaTransakce { aktivuj(z, core.ted()).also { hakVTransakci?.invoke() } }
+        // transakce i kroky po commitu v JEDNOM NonCancellable bloku (vzor ProdejServiceImpl.transakce): zrušení
+        // volajícího se projeví až na výstupu – commit, úklid i háček proběhnou, ztratí se jen návratová hodnota
+        // (dvojí withContext by výsledek commitu zahodil na hranici prvního bloku a poCommitu by neproběhl)
+        return withContext(NonCancellable) {
+            val tx = withContext(core.zapis.dispatcher) {
+                core.brana.operace {
+                    core.zapis.zapisovaTransakce { aktivuj(z, core.ted()).also { hakVTransakci?.invoke() } }
+                }
             }
-        }
-        return when (tx) {
-            is Tx.Odmitnuto -> tx.vysledek
-            is Tx.Aktivovano -> withContext(NonCancellable) { poCommitu(tx, p.varovani, p.tedRef) }
+            when (tx) {
+                is Tx.Odmitnuto -> tx.vysledek
+                is Tx.Aktivovano -> poCommitu(tx, p.varovani, p.tedRef)
+            }
         }
     }
 
@@ -316,6 +321,8 @@ internal class SpravaCertifikatuImpl(private val core: PokladnaCore, private val
             }
             if (aliasy.isEmpty()) return
             withContext(Dispatchers.IO) {
+                // V cestě C8 je to dnes mrtvá větev (prošlý certifikát nejde importovat, jeho klíč se v tomto běhu
+                // nezapíše); pojistka míří na úklid osiřelých klíčů ve fázi 4 (docs/31 kap. 14), ten ji potřebuje.
                 val chranene = klice.zapsaneVTomtoBehu()
                 val nesmazano = aliasy.count { it !in chranene && !klice.smaz(core.prostredi, it) }
                 if (nesmazano > 0) core.log?.w { "Úklid klíčů: nesmazáno $nesmazano" }

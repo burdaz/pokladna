@@ -382,6 +382,12 @@ ocekavej 1 "Z17 zapsatAktivaciCertifikatu mimo import" "$(vzorekCesta $K/rada/Vo
 ocekavej 1 "Z17 reference ::zapsatImportCertifikatu" "$(vzorekCesta $K/PokladnaCore.kt 'val f = db.udalostQueries::zapsatImportCertifikatu')"
 ocekavej 1 "Z17 certifikatQueries.aktivovat mimo import" "$(vzorekCesta $K/PokladnaCore.kt 'db.certifikatQueries . aktivovat(id)')"
 ocekavej 1 "Z17 certifikatQueries.vlozit mimo import" "$(vzorekCesta $K/konfigurace/SpravaCertifikatu.kt 'certifikatQueries.vlozit(a, b)')"
+ocekavej 1 "Z17 TypUdalosti.CERTIFIKAT_AKTIVACE v zapsat" "$(vzorekCesta $K/rada/VolbaZ.kt 'udalostQueries.zapsat(t, TypUdalosti.CERTIFIKAT_AKTIVACE, d)')"
+ocekavej 1 "Z17 TypUdalosti . CERTIFIKAT_IMPORT s mezerami" "$(vzorekCesta $K/PokladnaCore.kt 'val t = TypUdalosti . CERTIFIKAT_IMPORT')"
+ocekavej 1 "Z17 import CERTIFIKAT_AKTIVACE" "$(vzorekCesta $K/prodej/A.kt 'import cz.ok3nko.pokladna.core.model.TypUdalosti.CERTIFIKAT_AKTIVACE')"
+ocekavej 0 "Z17 TypUdalosti.CERTIFIKAT_* v importu certifikátu" "$(vzorekCesta $K/konfigurace/SpravaCertifikatuImpl.kt 'val t = TypUdalosti.CERTIFIKAT_IMPORT')"
+ocekavej 0 "Z17 CERTIFIKAT_* ve výčtu" "$(vzorekCesta $K/model/Vycty.kt 'CERTIFIKAT_AKTIVACE("CERTIFIKAT_AKTIVACE"), val x = TypUdalosti.CERTIFIKAT_IMPORT')"
+ocekavej 0 "Z17 čtení řezu ve frontě (PR 6)" "$(vzorekCesta $K/fronta/RepozitarFronty.kt 'udalostQueries.posledniTypuSPrefixem(TypUdalosti.CERTIFIKAT_AKTIVACE, p)')"
 ocekavej 0 "Z17 čtení certifikátu volné" "$(vzorekCesta $K/rada/VolbaZ.kt 'certifikatQueries.eicAktivniho().executeAsOneOrNull()')"
 
 # Známé chyby kontroly (tester 5a, obdoba @Ignore): obejití Z15c/Z15d/Z16 a falešná hlášení. Nepočítají se do

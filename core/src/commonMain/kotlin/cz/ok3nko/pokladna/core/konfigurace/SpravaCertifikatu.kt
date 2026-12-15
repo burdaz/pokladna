@@ -17,7 +17,8 @@ interface SpravaCertifikatu {
     /**
      * Import [p12] do DB tohoto prostředí (docs/31 kap. 5.2): kontroly, klíč, aktivace s auditem v jedné transakci,
      * úklid klíčů [C8 A] a háček fronty. [p12] **zavírá volající** (i po [ImportVysledek.VyzadujePotvrzeni] ho drží
-     * jen po dobu dialogu, docs/31 kap. 5.1). [potvrzena] = varování, která obsluha výslovně potvrdila.
+     * jen po dobu dialogu, docs/31 kap. 5.1). [potvrzena] = **sjednocení všech** varování, která obsluha v tomto
+     * dialogu dosud výslovně potvrdila (opakované volání po `VyzadujePotvrzeni` musí nést i dřív potvrzená).
      * Ven propadá jen zrušení před vstupem do transakce; transakce a kroky po commitu běží v `NonCancellable`.
      */
     suspend fun importuj(p12: NactenyP12, potvrzena: Set<VarovaniCertifikatu> = emptySet()): ImportVysledek
@@ -45,6 +46,9 @@ enum class ZmenaCertifikatu {
  * Háček po commitu aktivace (docs/31 kap. 5.7 [C5 A]): volá se po každém [ImportVysledek.Aktivovan], nikdy neblokuje
  * (implementace jen zařadí práci, např. `scope.launch { fronta.zpracuj(…) }`). Výchozí no-op; na frontu ho zapojí
  * druhý mergnutý z PR 4b a PR 6 ([MERGE]).
+ *
+ * Volá se **pod zámkem `PokladnaCore.zamekCertifikatu`** a v `NonCancellable`: implementace nesmí suspendovat ani
+ * blokovat a nesmí volat [SpravaCertifikatu.importuj] (Mutex není reentrantní → uváznutí).
  */
 internal fun interface PoAktivaciCertifikatu {
     fun po(zmena: ZmenaCertifikatu)
