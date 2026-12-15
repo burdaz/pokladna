@@ -171,7 +171,9 @@ class PoruchyOtevreniTest {
             if (r1 is OtevreniVysledek.Ok) {
                 // Android: androidx helper po výjimce z callbacku zkusí otevření za 500 ms znovu (O5) –
                 // jednorázová porucha snímku tak skončí úspěchem; snímek musí být i tak platný a jediný
-                assertTrue(platforma.nazev.startsWith("Android"), "k=$k (${porucha.operace[k - 1]}): $r1")
+                // Porucha čtení záznamu neshody schématu (po migraci) otevření nezastaví: audit se přeskočí (docs/32 kap. 5.3)
+                val cteniZaznamu = porucha.operace[k - 1].let { "ctiSmazatelny" in it && "neshoda-schematu" in it }
+                assertTrue(platforma.nazev.startsWith("Android") || cteniZaznamu, "k=$k (${porucha.operace[k - 1]}): $r1")
                 assertEquals(
                     listOf(UpozorneniPriOtevreni.Migrace(1, 2, pg.snimek(1, 1).nazev)),
                     r1.upozorneni.filterIsInstance<UpozorneniPriOtevreni.Migrace>(),

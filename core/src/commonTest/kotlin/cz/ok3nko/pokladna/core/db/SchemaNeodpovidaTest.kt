@@ -116,6 +116,8 @@ class SchemaNeodpovidaTest {
         val chybi: List<String> = emptyList(),
         val navic: List<String> = emptyList(),
         val zmenene: List<String> = emptyList(),
+        /** Zásah do souboru DB po zavření driveru (přepis bajtů); klasifikace se pak ověří znovu. */
+        val poZasahu: ((String, EetEnvironment) -> Unit)? = null,
         val zasah: (SqlDriver) -> Unit,
     ) {
         val pocet: Int get() = chybi.size + navic.size + zmenene.size
@@ -157,10 +159,17 @@ class SchemaNeodpovidaTest {
     /** Připraví DB [p], provede zásah a ověří klasifikaci neshody přímo nad driverem. */
     private fun priprav(adresar: String, p: EetEnvironment, z: Zasah) {
         pripravDb(adresar, p)
-        prime(adresar, p) { d ->
-            z.zasah(d)
+        val over = { d: SqlDriver ->
             val n = assertNotNull(OtiskSchematu.over(d, verze, OTISKY), z.popis)
             assertEquals(Neshoda(z.chybi.sorted(), z.navic.sorted(), z.zmenene.sorted()), n, z.popis)
+        }
+        prime(adresar, p) { d ->
+            z.zasah(d)
+            if (z.poZasahu == null) over(d)
+        }
+        z.poZasahu?.let { po ->
+            po(adresar, p)
+            prime(adresar, p) { over(it) }
         }
     }
 
@@ -207,6 +216,44 @@ class SchemaNeodpovidaTest {
             platforma.mkdir(a)
             if (p == prod) overProdukci(a, z) else overPlayground(a, z)
         }
+    }
+
+    /**
+     * Trigger s vyhrazenou předponou `sqlite_` (i `SQLITE_`) – SQLite ho přes SQL odmítne (a SQLite 3.4x+ přes
+     * `writable_schema` také, defensive režim), proto se podstrčí přímým přepsáním názvu v souboru DB (stejná délka,
+     * jako by ho vložil root): vytvoří se `xxxxxxx_a`/`yyyyyyy_b` a bajty názvu (sloupec `name` i text SQL) se změní.
+     */
+    private val podstrcenySqlite = Zasah(
+        "podstrčené sqlite__a a SQLITE__b",
+        navic = listOf("trigger:SQLITE__b:udalost", "trigger:sqlite__a:udalost"),
+        poZasahu = { adresar, p ->
+            val soubor = cesta(adresar, SouborDb(p).nazev)
+            val b = platforma.cti(soubor)
+            for ((z, na) in listOf("xxxxxxx_a" to "sqlite__a", "yyyyyyy_b" to "SQLITE__b")) {
+                val i = indexy(b, z.encodeToByteArray())
+                assertEquals(2, i.size, "$z: název v řádku sqlite_master i v textu SQL")
+                i.forEach { na.encodeToByteArray().copyInto(b, it) }
+            }
+            platforma.zapis(soubor, b)
+        },
+    ) {
+        for (n in listOf("xxxxxxx_a", "yyyyyyy_b")) {
+            it.exec("CREATE TRIGGER $n AFTER INSERT ON udalost BEGIN SELECT 1; END")
+        }
+    }
+
+    /** Objekt s předponou `sqlite_` (i velkými písmeny) se nesmí skrýt před otiskem; PRODUKCE i PLAYGROUND. */
+    @Test
+    fun podstrcenyObjektSPrefixemSqlite() = sCore { adresar -> overObe(adresar, podstrcenySqlite) }
+
+    /** Duplicitní klíč `typ:název:tabulka` se nepřepíše, ale skončí jako „navíc“. */
+    @Test
+    fun duplicitniKlicJeNeshoda() {
+        val h = OtiskSchematu.otisk("a")
+        val v = OtiskSchematu.sestav(listOf("trigger:t:u" to "a", "trigger:t:u" to "b", "trigger:t:u" to "c"))
+        assertEquals(listOf("trigger:t:u", "trigger:t:u#duplicita1", "trigger:t:u#duplicita2"), v.keys.toList())
+        assertEquals(h, v.getValue("trigger:t:u"), "první výskyt se nepřepíše")
+        assertEquals(OtiskSchematu.otisk("c"), v.getValue("trigger:t:u#duplicita2"))
     }
 
     // --- zásahy do schématu (docs/32 ř. 884) ---
@@ -327,8 +374,9 @@ class SchemaNeodpovidaTest {
         o.hodiny.posun(60)
         val ok = assertIs<OtevreniVysledek.Ok>(o.otevri(prod))
         val core = ok.core
-        val u = core.db.udalostQueries.posledniTypu(TypUdalosti.POSKOZENI_NEPOTVRZENO).executeAsOne()
-        assertEquals("schema=1;rozdilu=1;zjisteno=$cas", u.detail)
+        val u = core.db.udalostQueries.posledniTypu(TypUdalosti.MIGRACE).executeAsOne()
+        assertEquals("otisk=naprava;rozdilu=1;zjisteno=$cas", u.detail)
+        assertEquals(0L, core.db.udalostQueries.pocetTypuOd(TypUdalosti.POSKOZENI_NEPOTVRZENO, 0).executeAsOne())
         assertEquals(o.hodiny.ted(), u.cas)
         assertFalse(platforma.existuje(zaznam(adresar, prod)), "záznam po auditu smazán")
         // první audit neshody sám nevyvolá upozornění na poškození
@@ -336,7 +384,7 @@ class SchemaNeodpovidaTest {
         core.zavri()
         // bez záznamu už audit nevzniká
         val core2 = assertIs<OtevreniVysledek.Ok>(o.otevri(prod)).core
-        val pocet = core2.db.udalostQueries.pocetTypuOd(TypUdalosti.POSKOZENI_NEPOTVRZENO, 0).executeAsOne()
+        val pocet = core2.db.udalostQueries.pocetTypuOd(TypUdalosti.MIGRACE, 0).executeAsOne()
         assertEquals(1L, pocet)
     }
 
@@ -361,8 +409,36 @@ class SchemaNeodpovidaTest {
         c1.zavri()
         selhat = false
         val c2 = assertIs<OtevreniVysledek.Ok>(o.otevri(prod)).core
-        assertEquals(2L, c2.db.udalostQueries.pocetTypuOd(TypUdalosti.POSKOZENI_NEPOTVRZENO, 0).executeAsOne())
+        assertEquals(2L, c2.db.udalostQueries.pocetTypuOd(TypUdalosti.MIGRACE, 0).executeAsOne())
         assertFalse(platforma.existuje(zaznam(adresar, prod)))
+    }
+
+    /** Chyba čtení záznamu neshody evidenci nezastaví: `Ok`, bez auditu, záznam zůstane, v logu jen typ výjimky. */
+    @Test
+    fun chybaCteniZaznamuNezastaviOtevreni() = sCore { adresar ->
+        pripravDb(adresar, prod)
+        platforma.zapis(zaznam(adresar, prod), "v1;cas=5;rozdilu=2".encodeToByteArray())
+        val zachyt = TestLogWriter(Severity.Verbose)
+        val o = Otevirac(
+            adresar,
+            logger = Logger(StaticConfig(Severity.Verbose, listOf(zachyt))),
+            upravy = { u ->
+                object : UpravySouboruDb by u {
+                    override fun ctiSmazatelny(n: NazevSouboru.Smazatelny.Cteny): ByteArray? {
+                        if (n is NazevSouboru.Smazatelny.NeshodaSchematu) {
+                            throw ChybaSouboruException(ChybaSouboruException.EIO, ChybaSouboruException.POSIX, false)
+                        }
+                        return u.ctiSmazatelny(n)
+                    }
+                }
+            },
+        )
+        val core = assertIs<OtevreniVysledek.Ok>(o.otevri(prod)).core
+        assertEquals(0L, core.db.udalostQueries.pocetTypuOd(TypUdalosti.MIGRACE, 0).executeAsOne())
+        assertTrue(platforma.existuje(zaznam(adresar, prod)), "záznam zůstal")
+        val radek = zachyt.logs.single { "Čtení záznamu neshody schématu selhalo" in it.message }
+        assertTrue(radek.message.endsWith("ChybaSouboruException"), radek.message)
+        core.zavri()
     }
 
     @Test
@@ -370,8 +446,8 @@ class SchemaNeodpovidaTest {
         pripravDb(adresar, prod)
         platforma.zapis(zaznam(adresar, prod), "cokoli\u0000\n".encodeToByteArray())
         val core = assertIs<OtevreniVysledek.Ok>(Otevirac(adresar).otevri(prod)).core
-        val u = core.db.udalostQueries.posledniTypu(TypUdalosti.POSKOZENI_NEPOTVRZENO).executeAsOne()
-        assertEquals("schema=1", u.detail)
+        val u = core.db.udalostQueries.posledniTypu(TypUdalosti.MIGRACE).executeAsOne()
+        assertEquals("otisk=naprava", u.detail)
         assertFalse(platforma.existuje(zaznam(adresar, prod)))
     }
 
@@ -381,8 +457,8 @@ class SchemaNeodpovidaTest {
         pripravDb(adresar, prod)
         platforma.zapis(zaznam(adresar, prod), ByteArray(1 shl 20) { 'v'.code.toByte() })
         val core = assertIs<OtevreniVysledek.Ok>(Otevirac(adresar).otevri(prod)).core
-        val u = core.db.udalostQueries.posledniTypu(TypUdalosti.POSKOZENI_NEPOTVRZENO).executeAsOne()
-        assertEquals("schema=1", u.detail)
+        val u = core.db.udalostQueries.posledniTypu(TypUdalosti.MIGRACE).executeAsOne()
+        assertEquals("otisk=naprava", u.detail)
         assertFalse(platforma.existuje(zaznam(adresar, prod)))
     }
 

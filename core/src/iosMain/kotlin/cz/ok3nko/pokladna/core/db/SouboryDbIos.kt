@@ -22,6 +22,7 @@ import platform.Foundation.NSNumber
 import platform.Foundation.NSPOSIXErrorDomain
 import platform.Foundation.NSUnderlyingErrorKey
 import platform.posix.EINTR
+import platform.posix.O_NONBLOCK
 import platform.posix.O_NOFOLLOW
 import platform.posix.O_RDONLY
 import platform.posix.close
@@ -63,7 +64,8 @@ private val POSIX_PRISTUP_INT = setOf(ChybaSouboruException.EPERM, ChybaSouboruE
  * Vrací popisovač; `null` jen při `ENOENT` a [povolitNeexistujici].
  */
 internal fun otevriBezOdkazu(cesta: String, ocekavanyTyp: Int, povolitNeexistujici: Boolean = false): Int? {
-    val fd = open(cesta, O_RDONLY or O_NOFOLLOW)
+    // O_NONBLOCK: FIFO podstrčený místo souboru neblokuje `open` (typ ověří `fstat` níže); regulární soubor beze změny
+    val fd = open(cesta, O_RDONLY or O_NOFOLLOW or O_NONBLOCK)
     if (fd < 0) {
         val e = errno
         if (e == ChybaSouboruException.ENOENT && povolitNeexistujici) return null

@@ -62,10 +62,59 @@ internal data class ObjektSchematu(val typ: String, val nazev: String, val tabul
     val sql: String? get() = sqlSurove?.let(::normalizujSql)
 }
 
-/** SQL bez komentářů `--` a se sloučenými bílými znaky (jako VerifyMigrationTask, bez změny velikosti písmen). */
-internal fun normalizujSql(sql: String): String = sql.lines().joinToString(" ") {
-    it.substringBefore("--")
-}.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+/**
+ * SQL bez komentářů `--` a se sloučenými bílými znaky (jako VerifyMigrationTask, bez změny velikosti písmen).
+ * Normalizuje se **jen mimo literály** `'…'` a `"…"` (zdvojená uvozovka = escape): obsah literálu zůstává beze změny,
+ * takže rozdíl v bílých znacích nebo `--` uvnitř textu se při srovnání projeví.
+ */
+internal fun normalizujSql(sql: String): String {
+    val v = StringBuilder()
+    var mezera = false
+    var i = 0
+    fun pridej(c: Char) {
+        if (mezera && v.isNotEmpty()) v.append(' ')
+        mezera = false
+        v.append(c)
+    }
+    while (i < sql.length) {
+        val c = sql[i]
+        when {
+            c == '\'' || c == '"' -> {
+                pridej(c)
+                i++
+                while (i < sql.length) {
+                    v.append(sql[i])
+                    if (sql[i] == c) {
+                        if (i + 1 < sql.length && sql[i + 1] == c) {
+                            v.append(c)
+                            i += 2
+                            continue
+                        }
+                        break
+                    }
+                    i++
+                }
+                i++
+            }
+
+            c == '-' && i + 1 < sql.length && sql[i + 1] == '-' -> {
+                while (i < sql.length && sql[i] != '\n') i++
+                mezera = true
+            }
+
+            c.isWhitespace() -> {
+                mezera = true
+                i++
+            }
+
+            else -> {
+                pridej(c)
+                i++
+            }
+        }
+    }
+    return v.toString()
+}
 
 /**
  * Snímek schématu (PR 2, docs/16 kap. 9): `type, name, tbl_name, sql` ze `sqlite_master`

@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
@@ -35,8 +36,33 @@ class OtiskSchematuTest {
     @Test
     fun otiskPokryvaVsechnyObjektyBezInternich() = vAdresari { adresar ->
         otevriDb(platforma.tovarna(adresar), parametry()).pouzij { d ->
-            assertEquals(ZLATY_SEZNAM_V1.toSet(), OtiskSchematu.spocti(d).keys)
+            val klice = OtiskSchematu.spocti(d).keys
+            // `sqlite_sequence` a autoindexy (`sql IS NULL`) jsou deterministické a do otisku patří
+            val interni = klice.filter { it.split(':')[1].startsWith("sqlite_") }.toSet()
+            assertEquals(ZLATY_SEZNAM_V1.toSet(), klice - interni)
+            assertTrue(
+                interni.all { it == "table:sqlite_sequence:sqlite_sequence" || it.startsWith("index:sqlite_autoindex_") },
+                "$interni",
+            )
         }
+    }
+
+    /** Vynechané jsou jen statistiky plánovače a `android_metadata`; ostatní (i index nad nimi) je součástí otisku. */
+    @Test
+    fun vynechaneJenPresnyAllowlist() = vAdresari { adresar ->
+        otevriDb(platforma.tovarna(adresar), parametry()).pouzij { d ->
+            d.exec("ANALYZE") // vytvoří sqlite_stat1
+            d.exec("CREATE TABLE IF NOT EXISTS android_metadata (locale TEXT)")
+            assertNull(OtiskSchematu.over(d, verze, OTISKY))
+            d.exec("CREATE INDEX am_i ON android_metadata (locale)")
+            assertEquals(listOf("index:am_i:android_metadata"), assertNotNull(OtiskSchematu.over(d, verze, OTISKY)).navic)
+        }
+    }
+
+    /** Produkční háky otevření používají přímo [OTISKY] (žádná jiná, nepřepsatelná kopie). */
+    @Test
+    fun produkcniHakyPouzivajiOtisky() {
+        assertSame(OTISKY, HakyOtevreni().otisky)
     }
 
     @Test
@@ -72,7 +98,8 @@ class OtiskSchematuTest {
     fun chybejiciVerzeVOtiscichJeNeshodaFailClosed() = vAdresari { adresar ->
         otevriDb(platforma.tovarna(adresar), parametry()).pouzij { d ->
             val n = assertNotNull(OtiskSchematu.over(d, 99, OTISKY))
-            assertEquals(ZLATY_SEZNAM_V1.sorted(), n.navic)
+            assertEquals(OtiskSchematu.spocti(d).keys.sorted(), n.navic)
+            assertTrue(n.navic.containsAll(ZLATY_SEZNAM_V1))
         }
     }
 

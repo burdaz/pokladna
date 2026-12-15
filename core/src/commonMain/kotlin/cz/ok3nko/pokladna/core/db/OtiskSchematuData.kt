@@ -32,6 +32,42 @@ internal val OTISKY: Map<Long, Map<String, Set<String>>> = mapOf(
         "index:predvolba_poradi:predvolba" to setOf(
             "a96abbd71efaaeacfe719f3fc7c464309df24947407fb36af85c3e91ccbfb3b3",
         ),
+        "index:sqlite_autoindex_certifikat_1:certifikat" to setOf(
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ),
+        "index:sqlite_autoindex_certifikat_2:certifikat" to setOf(
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ),
+        "index:sqlite_autoindex_ciselna_rada_1:ciselna_rada" to setOf(
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ),
+        "index:sqlite_autoindex_cislo_dokladu_1:cislo_dokladu" to setOf(
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ),
+        "index:sqlite_autoindex_cislo_dokladu_2:cislo_dokladu" to setOf(
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ),
+        "index:sqlite_autoindex_nastaveni_1:nastaveni" to setOf(
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ),
+        "index:sqlite_autoindex_pokus_odeslani_1:pokus_odeslani" to setOf(
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ),
+        "index:sqlite_autoindex_polozka_1:polozka" to setOf(
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ),
+        "index:sqlite_autoindex_rezervace_polozka_1:rezervace_polozka" to setOf(
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ),
+        "index:sqlite_autoindex_rezervace_qr_1:rezervace_qr" to setOf(
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ),
+        "index:sqlite_autoindex_varovani_1:varovani" to setOf(
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ),
+        "index:sqlite_autoindex_vydana_uctenka_1:vydana_uctenka" to setOf(
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ),
         "index:trzba_bez_vazby:trzba" to setOf(
             "246e11dae0509937383e2ce60ca32742ebc9fd0b0c1d1a0c7b70e64a3b4fbc46",
         ),
@@ -91,6 +127,9 @@ internal val OTISKY: Map<Long, Map<String, Set<String>>> = mapOf(
         ),
         "table:rezervace_qr:rezervace_qr" to setOf(
             "23c11aff71019142e1fd7294cf91e025026fe64378f4cba0be5320bd07a19067",
+        ),
+        "table:sqlite_sequence:sqlite_sequence" to setOf(
+            "4cb1eaf14467f226196148cb5688569660cb290d414bae4c1c450b149b62befd",
         ),
         "table:trzba:trzba" to setOf(
             "990d57688f68fc9b2c01e8ce57db96c76eae3b1a0487c4341de40efe0bceb5d2",

@@ -29,9 +29,10 @@ internal interface UpravySouboruDb {
 
     /**
      * Obsah příznaku nebo záznamu neshody schématu, nejvýš [MAX_CTENI] B (delší = neplatný); `null` = soubor
-     * neexistuje. Obsah je nedůvěryhodný (parsuje ho volající).
+     * neexistuje; existující neregulární soubor (FIFO, adresář, zařízení) = [ChybaSouboruException.neniSoubor],
+     * čtení se nikdy nezablokuje, odkaz = výjimka. Obsah je nedůvěryhodný (parsuje ho volající).
      */
-    fun ctiSmazatelny(n: NazevSouboru.Smazatelny): ByteArray?
+    fun ctiSmazatelny(n: NazevSouboru.Smazatelny.Cteny): ByteArray?
 
     /**
      * Založí [n] s `CREATE_NEW` (existuje-li → výjimka), zapíše [obsah] a provede fsync.

@@ -18,28 +18,51 @@ internal data class Neshoda(val chybi: List<String>, val navic: List<String>, va
  */
 internal object OtiskSchematu {
     /**
-     * `sqlite_master` bez `sqlite_%` a `android_metadata`; klíč `typ:název:tabulka`, hodnota SHA-256 (hex)
-     * ze SYROVÉHO `sql` (jen `\r\n` → `\n`, BZ-10). Čte v transakci na primárním spojení (pravidlo #26,
-     * [PragmySchematu]); výjimku z čtení nechává propadnout (mapuje ji [mapuj]).
+     * Tabulky, které se do otisku NEZAHRNUJÍ (přesný allowlist, rozlišuje velikost písmen): statistiky plánovače
+     * (`ANALYZE`/`PRAGMA optimize`, bez triggerů a zápisů uživatele) a tabulka Androidu. Cokoli jiného – i objekt
+     * s předponou `sqlite_` (trigger/pohled/index podstrčený přes `writable_schema`) – je součástí otisku.
+     * `sqlite_sequence` a `sqlite_autoindex_*` (`sql IS NULL` → otisk prázdného textu) jsou deterministické a zahrnují se.
+     */
+    internal val VYNECHANE_TABULKY: List<String> =
+        listOf("sqlite_stat1", "sqlite_stat2", "sqlite_stat3", "sqlite_stat4", "android_metadata")
+
+    private val DOTAZ: String = "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE NOT (type = 'table' AND " +
+        "name IN (${VYNECHANE_TABULKY.joinToString(", ") { "'$it'" }})) ORDER BY type, name"
+
+    /**
+     * `sqlite_master` bez [VYNECHANE_TABULKY]; klíč `typ:název:tabulka`, hodnota SHA-256 (hex)
+     * ze SYROVÉHO `sql` (jen `\r\n` → `\n`, BZ-10). Duplicitní klíč (jen přes `writable_schema`) se nepřepíše:
+     * další výskyt dostane klíč s příponou `#duplicita<n>`, takže skončí jako objekt „navíc“. Čte v transakci
+     * na primárním spojení (pravidlo #26, [PragmySchematu]); výjimku z čtení nechává propadnout (mapuje ji [mapuj]).
      */
     fun spocti(d: SqlDriver): Map<String, String> {
         val cti = {
             d.executeQuery(
                 null,
-                "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\' " +
-                    "AND NOT (type = 'table' AND name = 'android_metadata') ORDER BY type, name",
+                DOTAZ,
                 { c ->
-                    val v = linkedMapOf<String, String>()
+                    val radky = mutableListOf<Pair<String, String>>()
                     while (c.next().value) {
-                        val sql = c.getString(3) ?: ""
-                        v["${c.getString(0)}:${c.getString(1)}:${c.getString(2)}"] = otisk(sql)
+                        radky += "${c.getString(0)}:${c.getString(1)}:${c.getString(2)}" to (c.getString(3) ?: "")
                     }
-                    QueryResult.Value(v)
+                    QueryResult.Value(sestav(radky))
                 },
                 0,
             ).value
         }
         return if (d.currentTransaction() != null) cti() else vTransakci(d, cti)
+    }
+
+    /** Řádky `klíč → SQL` na `klíč → otisk`; duplicitní klíč dostane příponu `#duplicita<n>` (nikdy se nepřepíše). */
+    internal fun sestav(radky: List<Pair<String, String>>): Map<String, String> {
+        val v = linkedMapOf<String, String>()
+        for ((klic, sql) in radky) {
+            var k = klic
+            var n = 1
+            while (k in v) k = "$klic#duplicita${n++}"
+            v[k] = otisk(sql)
+        }
+        return v
     }
 
     /**

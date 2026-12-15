@@ -88,7 +88,8 @@ internal class PoruchoveUpravyVse(private val d: UpravySouboruDb, var k: Int = 0
     override fun zalozAdresar() = krok("zalozAdresar") { d.zalozAdresar() }
     override fun vypis() = krok("vypis") { d.vypis() }
     override fun existuje(n: NazevSouboru) = krok("existuje ${n.nazev}") { d.existuje(n) }
-    override fun ctiSmazatelny(n: NazevSouboru.Smazatelny) = krok("ctiPriznak") { d.ctiSmazatelny(n) }
+    override fun ctiSmazatelny(n: NazevSouboru.Smazatelny.Cteny) =
+        krok("ctiSmazatelny ${n.nazev}") { d.ctiSmazatelny(n) }
     override fun zapisNovy(n: NazevSouboru.Smazatelny, obsah: ByteArray) =
         krok("zapisNovy ${n.nazev}") { d.zapisNovy(n, obsah) }
     override fun nahradPriznak(tmp: NazevSouboru.Smazatelny.PriznakTmp, cil: NazevSouboru.Smazatelny.Priznak) =

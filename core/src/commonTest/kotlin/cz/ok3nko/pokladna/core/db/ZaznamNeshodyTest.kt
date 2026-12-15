@@ -154,8 +154,8 @@ class ZaznamNeshodyTest {
             platforma.vypis(adresar).filter { ".pred-migraci-" in it },
         )
         assertEquals(
-            "schema=1;rozdilu=2;zjisteno=7",
-            ok.core.db.udalostQueries.posledniTypu(TypUdalosti.POSKOZENI_NEPOTVRZENO).executeAsOne().detail,
+            "otisk=naprava;rozdilu=2;zjisteno=7",
+            ok.core.db.udalostQueries.posledniTypu(TypUdalosti.MIGRACE).executeAsOne().detail,
         )
         val nazvy = platforma.vypis(adresar)
         assertTrue(prod.neshodaSchematu.nazev !in nazvy)
@@ -176,8 +176,8 @@ class ZaznamNeshodyTest {
         assertEquals("v1;cas=7;rozdilu=2", platforma.cti(cesta(adresar, prod.neshodaSchematu.nazev)).decodeToString())
         val c = o.prod()
         assertEquals(
-            "schema=1;rozdilu=2;zjisteno=7",
-            c.db.udalostQueries.posledniTypu(TypUdalosti.POSKOZENI_NEPOTVRZENO).executeAsOne().detail,
+            "otisk=naprava;rozdilu=2;zjisteno=7",
+            c.db.udalostQueries.posledniTypu(TypUdalosti.MIGRACE).executeAsOne().detail,
         )
         c.zavri()
     }

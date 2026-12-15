@@ -284,29 +284,37 @@ internal class OtevreniDb(
         return if (pocet >= PokladnaCore.OPAKOVANI_POCET) null else UpozorneniPriOtevreni.PoskozeniNepotvrzeno(false)
     }
 
-    /** Krok 6c: neshoda otisku schématu = [SchemaNeodpovidaException] (po `quick_check` nad otevřeným driverem). */
+    /**
+     * Krok 6c: neshoda otisku schématu = [SchemaNeodpovidaException]. Kontrola otisku běží PŘED krokem 4
+     * (`quick_check` po migraci / z konfigurace); při neshodě [OtiskSchematu.vynut] provede `quick_check` se stále
+     * otevřeným driverem (poškození má přednost před neshodou), teprve pak hodí výjimku.
+     */
     private fun overOtisk(d: SqlDriver) {
         haky.otisky?.let { OtiskSchematu.vynut(d, haky.verze, it) }
     }
 
     /**
      * Audit po nápravě neshody schématu (docs/32 kap. 5.3): otisk teď sedí a existuje záznam neshody → zápis
-     * `udalost` + po commitu smazání záznamu. DOČASNÁ VOLBA K POTVRZENÍ AUTOREM: typ `POSKOZENI_NEPOTVRZENO`
-     * (výčet triggeru `udalost_typ_i` jiný vhodný typ nezná; bez změny DDL), detail
-     * `schema=1;rozdilu=<n>;zjisteno=<cas>` (neplatný záznam → `schema=1`). Pozor: událost se započítá do [PokladnaCore.pocetNepotvrzenychVOkne]
-     * (opakované poškození, upozornění `PoskozeniNepotvrzeno(opakovane)` od 2 událostí za 30 dní); vlastní typ se
-     * doplní výměnou triggerů v `.sqm`. Chyba čtení záznamu otevření ukončí jako `ChybaIo`; selhání smazání se jen
-     * zaloguje (typ) a záznam se příště auditem zopakuje.
+     * `udalost` + po commitu smazání záznamu. DOČASNÁ VOLBA K POTVRZENÍ AUTOREM (doporučen vlastní typ – změna
+     * triggerů `udalost_typ_i/_u` v `.sqm`): typ `MIGRACE` (nikdo ho nepočítá ani neparsuje; `POSKOZENI_NEPOTVRZENO`
+     * by falešně zvedal „opakované poškození“), detail `otisk=naprava;rozdilu=<n>;zjisteno=<cas>` (neplatný
+     * záznam → `otisk=naprava`). Chyba čtení záznamu otevření NEZASTAVÍ (evidence má přednost): zaloguje se jen typ
+     * výjimky, audit se přeskočí a záznam zůstane; selhání smazání se také jen zaloguje a audit se příště zopakuje.
      */
     private fun auditNeshodySchematuPoNaprave(zapis: ZapisDb) {
-        val z = odkladani.nactiNeshoduSchematu() ?: return // chyba čtení = ChybaIo (fail-closed, jako příznak)
+        val z = try {
+            odkladani.nactiNeshoduSchematu()
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            log?.w { "Čtení záznamu neshody schématu selhalo: ${e::class.simpleName}" }
+            null
+        } ?: return
         val ted = p.hodiny.ted()
         val detail = if (z.cas != null && z.rozdilu != null) {
-            "schema=1;rozdilu=${z.rozdilu};zjisteno=${z.cas}"
+            "otisk=naprava;rozdilu=${z.rozdilu};zjisteno=${z.cas}"
         } else {
-            "schema=1"
+            "otisk=naprava"
         }
-        zapis.zapisovaTransakce { udalostQueries.zapsat(ted, TypUdalosti.POSKOZENI_NEPOTVRZENO, detail) }
+        zapis.zapisovaTransakce { udalostQueries.zapsat(ted, TypUdalosti.MIGRACE, detail) }
         try {
             odkladani.smazNeshoduSchematu()
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {

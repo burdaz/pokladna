@@ -156,7 +156,10 @@ internal sealed class NazevSouboru(val nazev: String) {
             require(tvar.matches(nazev)) { "Neplatný název smazatelného souboru" }
         }
 
-        class Priznak private constructor(nazev: String) : Smazatelny(nazev, PRIZNAK) {
+        /** Smazatelné soubory, jejichž obsah se čte ([UpravySouboruDb.ctiSmazatelny]): příznak a záznam neshody. */
+        sealed class Cteny(nazev: String, tvar: Regex) : Smazatelny(nazev, tvar)
+
+        class Priznak private constructor(nazev: String) : Cteny(nazev, PRIZNAK) {
             internal companion object {
                 fun zeSouboruDb(nazev: String) = Priznak(nazev)
             }
@@ -174,7 +177,7 @@ internal sealed class NazevSouboru(val nazev: String) {
             }
         }
 
-        class NeshodaSchematu private constructor(nazev: String) : Smazatelny(nazev, NESHODA) {
+        class NeshodaSchematu private constructor(nazev: String) : Cteny(nazev, NESHODA) {
             internal companion object {
                 fun zeSouboruDb(nazev: String) = NeshodaSchematu(nazev)
             }
