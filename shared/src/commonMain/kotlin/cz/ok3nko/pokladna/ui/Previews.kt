@@ -105,7 +105,7 @@ private fun ProdejKartaCasuPreview() = Obal {
 @Composable
 private fun ProdejPruhyPreview() = Obal {
     val pruhy = pripravena(
-        PruhProdeje.Fronta(Blokace.CERT_NEPOUZITELNY, 1, 2, 0),
+        PruhProdeje.Fronta(Blokace.CERT_NEPOUZITELNY, 1, 2, 0, 0),
         PruhProdeje.CasVarovani(3_600, NapovedaCasu.CeleHodiny(1)),
         PruhProdeje.CasPosledniMereni(900, NapovedaCasu.Zadna),
         PruhProdeje.Upozorneni(UpozorneniPriOtevreni.PrerusenePokusy(2)),
@@ -118,7 +118,7 @@ private fun ProdejPruhyPreview() = Obal {
 private fun ChipVsechnyBarvyPreview() = Obal {
     Column {
         listOf(
-            ChipFronty.Zjistuji,
+            ChipFronty.NicNeceka,
             ChipFronty.VseEvidovano,
             ChipFronty.Ceka(3),
             ChipFronty.CekaPres24h(1),

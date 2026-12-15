@@ -53,7 +53,7 @@ data class RadekBlokace(val blokace: Blokace, val akce: List<AkceBlokace>, val p
 data class StavEetUiState(
     /** `null` = jádro neběží. */
     val fronta: StavFronty? = null,
-    val chip: ChipFronty = ChipFronty.Zjistuji,
+    val chip: ChipFronty = ChipFronty.NicNeceka,
     val cas: StavCasu? = null,
     val napovedaCasu: NapovedaCasu = NapovedaCasu.Zadna,
     val blokace: List<RadekBlokace> = emptyList(),
@@ -65,8 +65,8 @@ data class StavEetUiState(
 
 /** ViewModel Stavu EET: chip, počty, hodiny, blokace s akcemi, Odeslat nyní. Doménu nerozhoduje. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class StavEetViewModel(private val zdroj: ZdrojJadra, sestaveni: SestaveniInfo) : ViewModel() {
-    private val rucne = RucniOdeslani(zdroj, viewModelScope)
+class StavEetViewModel(private val zdroj: ZdrojJadra, sestaveni: SestaveniInfo, private val rucne: RucniOdeslani) :
+    ViewModel() {
     private val test = sestaveni.jeLadici
 
     private class Data(val fronta: StavFronty, val cas: StavCasu)

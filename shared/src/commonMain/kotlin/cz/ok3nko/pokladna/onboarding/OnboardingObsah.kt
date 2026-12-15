@@ -13,10 +13,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -110,10 +113,11 @@ import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.formaty.formatDatum
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 class OnboardingAkce(
-    val onZpet: () -> Unit,
+    val onZpet: (() -> Unit)?,
     val onOdpovednost: (Boolean) -> Unit,
     val onDale: () -> Unit,
     val onVybratP12: () -> Unit,
@@ -144,6 +148,7 @@ fun OnboardingObsah(
     nazevSouboru: String?,
     akce: OnboardingAkce,
     modifier: Modifier = Modifier,
+    souborMoc: Boolean = false,
 ) {
     val rozmery = PokladnaTheme.rozmery
     Column(
@@ -157,7 +162,7 @@ fun OnboardingObsah(
         ) {
             when (krok) {
                 KrokOnboardingu.ODPOVEDNOST -> Odpovednost(stav, akce)
-                KrokOnboardingu.CERTIFIKAT -> CertifikatKrok(cert, nazevSouboru, akce)
+                KrokOnboardingu.CERTIFIKAT -> CertifikatKrok(cert, nazevSouboru, akce, souborMoc)
                 KrokOnboardingu.UDAJE -> UdajeKrok(stav, akce)
             }
         }
@@ -225,8 +230,9 @@ private fun Odpovednost(stav: OnboardingUiState, akce: OnboardingAkce) {
 }
 
 @Composable
-private fun CertifikatKrok(cert: CertifikatUiState, nazevSouboru: String?, akce: OnboardingAkce) {
-    var heslo by remember { mutableStateOf("") }
+private fun CertifikatKrok(cert: CertifikatUiState, nazevSouboru: String?, akce: OnboardingAkce, souborMoc: Boolean) {
+    // heslo v TextFieldState (ne v String), po předání se vymaže; známé omezení: IME/Compose paměť negarantuje
+    val heslo = remember { TextFieldState() }
     Text(stringResource(Res.string.onb_cert_title), style = MaterialTheme.typography.headlineSmall)
     Text(stringResource(Res.string.onb_cert_text), style = MaterialTheme.typography.bodyLarge)
     if (cert.aktivovano) {
@@ -236,23 +242,21 @@ private fun CertifikatKrok(cert: CertifikatUiState, nazevSouboru: String?, akce:
     }
     SekundarniAkce(stringResource(Res.string.cert_pick_file), akce.onVybratP12, enabled = !cert.prace)
     nazevSouboru?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-    OutlinedTextField(
-        value = heslo,
-        onValueChange = { heslo = it },
+    OutlinedSecureTextField(
+        state = heslo,
         label = { Text(stringResource(Res.string.cert_password)) },
-        singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         modifier = Modifier.fillMaxWidth(),
     )
     PlnaAkce(
         text = stringResource(Res.string.cert_load),
         onClick = {
-            akce.onNactiP12(heslo.toCharArray())
-            heslo = ""
+            val text = heslo.text
+            akce.onNactiP12(CharArray(text.length) { text[it] })
+            heslo.clearText()
         },
-        enabled = nazevSouboru != null && heslo.isNotEmpty() && !cert.prace,
+        enabled = nazevSouboru != null && heslo.text.isNotEmpty() && !cert.prace,
     )
+    if (souborMoc) StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.cert_err_too_big))
     cert.nacteny?.let {
         StavovyPruh(
             UrovenStavu.OK,
@@ -350,9 +354,17 @@ private fun DialogUdaju(varovani: Set<VarovaniUdaju>, neodeslanych: Int, akce: O
 @Composable
 private fun textVarovaniCertifikatu(v: VarovaniCertifikatu, neodeslanych: Int = 0): String = when (v) {
     VarovaniCertifikatu.OID_NEZNAME -> stringResource(Res.string.cert_warn_oid)
+
     VarovaniCertifikatu.EIC_JINY_NEZ_POKLADNA -> stringResource(Res.string.cert_warn_eic_cash_register)
-    VarovaniCertifikatu.EIC_FRONTA_JINY -> stringResource(Res.string.cert_warn_eic_queue, neodeslanych)
+
+    VarovaniCertifikatu.EIC_FRONTA_JINY -> pluralStringResource(
+        Res.plurals.cert_warn_eic_queue,
+        neodeslanych,
+        neodeslanych,
+    )
+
     VarovaniCertifikatu.VYDAVATEL_PG_NEZNAMY -> stringResource(Res.string.cert_info_issuer)
+
     VarovaniCertifikatu.BRZY_KONCI -> stringResource(Res.string.cert_info_expires_soon)
 }
 

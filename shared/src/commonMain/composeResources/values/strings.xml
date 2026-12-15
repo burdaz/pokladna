@@ -82,6 +82,7 @@
     <!-- Pruhy: fronta, čas, upozornění -->
     <string name="queue_rejected">FS odmítla tržby: %1$d. Nutný zásah.</string>
     <string name="queue_over_24h">Tržby čekají přes 24 hodin: %1$d.</string>
+    <string name="queue_over_48h">Neodesláno přes 48 h – odesílá se dál. Tržby: %1$d.</string>
     <string name="queue_repeated_8">Opakovaná odpověď FS „zkuste později“ u tržeb: %1$d.</string>
     <string name="time_warning">Hodiny telefonu se liší od času FS o ~%1$d min.</string>
     <string name="time_last_measurement">Při posledním odeslání se hodiny lišily o ~%1$d min. Zkontrolujte čas telefonu.</string>
@@ -93,7 +94,12 @@
     <string name="notice_deferred_db">Odložená databáze může obsahovat neodeslané tržby.</string>
     <string name="notice_damage_repeated">Databáze opakovaně hlásí problém. Pošlete log podpoře.</string>
     <string name="notice_damage_unconfirmed">Databáze hlásila problém, ale nic nebylo ztraceno.</string>
-    <string name="notice_interrupted_attempts">Odesílání bylo přerušeno u %1$d tržeb, odešlou se znovu.</string>
+    <plurals name="notice_interrupted_attempts">
+        <item quantity="one">Odesílání bylo přerušeno u %1$d tržby, odešle se znovu.</item>
+        <item quantity="few">Odesílání bylo přerušeno u %1$d tržeb, odešlou se znovu.</item>
+        <item quantity="many">Odesílání bylo přerušeno u %1$d tržeb, odešlou se znovu.</item>
+        <item quantity="other">Odesílání bylo přerušeno u %1$d tržeb, odešlou se znovu.</item>
+    </plurals>
     <string name="notice_migration">Data byla aktualizována.</string>
     <string name="notice_time_after_confirm">Po potvrzení času ukázala FS odchylku větší než 10 min. Opravte čas telefonu.</string>
     <string name="notice_qr_unfinished">Nedokončená QR platba.</string>
@@ -102,8 +108,9 @@
 
     <!-- Blokace fronty (docs/33 kap. 2.5) -->
     <string name="block_environment_not_allowed">Tržby se v této instalaci neevidují. Neprodávejte.</string>
-    <string name="block_certificate_unusable">Certifikát chybí, ještě neplatí nebo brzy vyprší.</string>
+    <string name="block_certificate_unusable">Certifikát chybí, ještě neplatí, vyprší do 10 minut, nebo už vypršel.</string>
     <string name="block_signature_failed">Podpis se nepodařil.</string>
+    <string name="block_signature_retry">Automatický pokus v %1$s.</string>
     <string name="block_certificate_rejected">FS odmítla podpis zprávy (kód 4): certifikát může být neplatný nebo zneplatněný, nebo jde o chybu aplikace. Tržby NEJSOU evidované a čekají. Po importu platného certifikátu se odešlou samy.</string>
     <string name="block_response_unrecognized">Odpověď FS nebyla rozpoznána.</string>
     <string name="block_system">FS opakovaně odmítá zprávu (systémová chyba).</string>
@@ -113,11 +120,11 @@
     <string name="block_note_will_try">Tržba se pokusí odeslat, ostatní čekající stojí.</string>
 
     <!-- Chip fronty -->
-    <string name="chip_checking">Zjišťuji stav…</string>
+    <string name="chip_idle">Nic nečeká</string>
     <string name="chip_sending_off">Odesílání vypnuto</string>
     <string name="chip_action_needed">Zásah nutný</string>
-    <string name="chip_over_24h">%1$d čeká přes 24 h</string>
-    <string name="chip_pending">%1$d čeká</string>
+    <string name="chip_over_24h">Přes 24 h: %1$d</string>
+    <string name="chip_pending">Čeká: %1$d</string>
     <string name="chip_all_done">Vše evidováno</string>
     <string name="chip_all_done_test">Vše přijato (test)</string>
 
@@ -134,16 +141,22 @@
     <string name="confirm_eet_accepted_test">Přijato (test)</string>
     <string name="confirm_eet_confirmed">Potvrzeno FS (POK %1$s…)</string>
     <string name="confirm_eet_rejected">Tržba NENÍ zaevidovaná. FS ji odmítla (kód %1$d).</string>
-    <string name="confirm_eet_rejected_no_code">Tržba NENÍ zaevidovaná. FS odpověděla chybou bez kódu.</string>
-    <string name="confirm_eet_rejected_deadline">Lhůta k nápravě běží, řešte to co nejdřív.</string>
-    <string name="confirm_rejected_no_retry">Zařadit znovu se stejnými daty neprojde. Zásah je ve Stavu EET.</string>
+    <string name="confirm_eet_rejected_no_code">Tržba NENÍ zaevidovaná. FS zprávu odmítla (SOAP Fault).</string>
+    <string name="confirm_eet_rejected_deadline">Odmítnutá tržba nemá ochranu 48 h, řešte ihned.</string>
+    <string name="confirm_lhuta_ok">Od vzniku tržby neuplynulo 24 hodin.</string>
+    <string name="confirm_lhuta_24h">Od vzniku tržby uplynulo přes 24 hodin.</string>
+    <string name="confirm_lhuta_48h">Od vzniku tržby uplynulo přes 48 hodin.</string>
+    <string name="confirm_rejected_no_retry">Zařadit znovu se stejnými daty neprojde. Pošlete log podpoře.</string>
+    <string name="zasah_title">Zkusit znovu?</string>
+    <string name="zasah_text">Zásah se týká všech čekajících tržeb, ne jen této: blokace se uvolní a odesílání se zkusí znovu.</string>
     <string name="confirm_eet_not_found">Tržbu se nepodařilo najít. Pošlete log podpoře.</string>
     <string name="confirm_warnings_unavailable">Varování k této tržbě nejsou k dispozici.</string>
     <string name="confirm_receipt_soon">Účtenka (brzy)</string>
     <string name="confirm_new_sale">NOVÝ PRODEJ</string>
     <string name="confirm_new_sale_timer">NOVÝ PRODEJ (za %1$d s)</string>
     <string name="warn_far_year">Rok v úložišti je vzdálený (%1$d).</string>
-    <string name="warn_before_min_date">Datum tržby je před platným počátkem evidence.</string>
+    <string name="warn_before_min_date">Datum tržby je před 1. 1. 2027 (začátek evidence).</string>
+    <string name="warn_before_min_date_playground">Datum tržby je před 1. 7. 2026 (playground).</string>
     <string name="warn_finished_late">Prodej byl dokončen pozdě.</string>
     <string name="warn_original_rejected">Původní tržba byla odmítnuta.</string>
     <string name="warn_time_deviation">Hodiny telefonu se liší od času FS.</string>
@@ -160,7 +173,10 @@
     <string name="eet_block_title">Blokace</string>
     <string name="eet_auto_retry">Automatický pokus v %1$s.</string>
     <string name="eet_update_app">Aktualizujte aplikaci z obchodu.</string>
-    <string name="eet_action_sent">Odeslání proběhlo.</string>
+    <string name="eet_action_done">Hotovo – stav viz výše.</string>
+    <string name="eet_action_backoff">FS teď nepřijímá, zkusí se později.</string>
+    <string name="eet_action_rejected">FS některou tržbu odmítla – nutný zásah.</string>
+    <string name="eet_action_limit">Dávka dosáhla limitu, zbytek se zpracuje při dalším pokusu.</string>
     <string name="eet_action_blocked">Odesílání je blokované.</string>
     <string name="eet_action_inactive">Odesílání je vypnuté.</string>
     <string name="eet_action_locked">Odesílání čeká na odemčení telefonu.</string>
@@ -214,7 +230,12 @@
     <string name="cert_confirm_title">Potvrďte certifikát</string>
     <string name="cert_warn_oid">Certifikát má neznámou politiku (OID).</string>
     <string name="cert_warn_eic_cash_register">EIČ v certifikátu se liší od EIČ pokladny.</string>
-    <string name="cert_warn_eic_queue">%1$d tržeb bude podepsáno certifikátem jiného EIČ.</string>
+    <plurals name="cert_warn_eic_queue">
+        <item quantity="one">%1$d tržba bude podepsána certifikátem jiného EIČ.</item>
+        <item quantity="few">%1$d tržby budou podepsány certifikátem jiného EIČ.</item>
+        <item quantity="many">%1$d tržeb bude podepsáno certifikátem jiného EIČ.</item>
+        <item quantity="other">%1$d tržeb bude podepsáno certifikátem jiného EIČ.</item>
+    </plurals>
     <string name="cert_info_issuer">Vydavatel certifikátu není ve známém seznamu.</string>
     <string name="cert_info_expires_soon">Certifikát brzy vyprší.</string>
     <string name="cert_err_password">Špatné heslo, nebo soubor není certifikát .p12.</string>

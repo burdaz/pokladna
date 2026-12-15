@@ -17,6 +17,7 @@ import cz.ok3nko.pokladna.jadro.polozka
 import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.prostredi.overeneProTest
+import cz.ok3nko.pokladna.staveet.RucniOdeslani
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -110,7 +111,14 @@ class PotvrzeniViewModelTest {
             relace.prodejHotove(listOf(polozka(450)), Halere(45_000))
             runCurrent()
         }
-        val vm = PotvrzeniViewModel(id, zdroj, relace, SestaveniInfo(overeneProTest(ladici)))
+        val vm =
+            PotvrzeniViewModel(
+                id,
+                zdroj,
+                relace,
+                SestaveniInfo(overeneProTest(ladici)),
+                RucniOdeslani(zdroj, backgroundScope),
+            )
         return S(vm, relace, jadro)
     }
 

@@ -125,26 +125,37 @@ class CertifikatViewModel internal constructor(
         potvrzena = emptySet()
         _stav.value = CertifikatUiState(prace = true)
         prace = viewModelScope.launch {
-            val volajici = currentCoroutineContext()[Job]
+            // Na IO jen načtení a posouzení (NonCancellable); výsledek se uloží do držáku ještě uvnitř bloku, takže
+            // ho `finally` zavře i když zrušení dorazí při návratu z `withContext`. Převzetí je na hlavním vlákně.
+            val drzak = Drzak()
             try {
-                // načtení, posouzení i převzetí v jednom bloku: `.p12` se vždy buď převezme, nebo zavře
-                withContext(io + NonCancellable) {
-                    when (val v = nactiP12(soubor, heslo)) {
-                        is VysledekNacteni.Chyba -> prevezmi(Vysledek.Chyba(chybaP12(v.druh)), volajici)
-
-                        is VysledekNacteni.Ok -> {
-                            val p = posudNeboZavri(v.p12)
-                            if (p.produkcni && jeLadici) {
-                                zavri(v.p12)
-                                prevezmi(Vysledek.Chyba(ChybaCertifikatu.PRODUKCNI_V_DEBUG), volajici)
-                            } else {
-                                prevezmi(Vysledek.Nacteno(v.p12, p.popis), volajici)
-                            }
-                        }
-                    }
-                }
+                withContext(io + NonCancellable) { drzak.vysledek = nactiAPosud(soubor, heslo) }
+                prevezmi(requireNotNull(drzak.vysledek))
+                drzak.vysledek = null
             } finally {
                 heslo.fill('\u0000')
+                // nepřevzato (zrušení, výjimka) → `.p12` se zavře
+                (drzak.vysledek as? Vysledek.Nacteno)?.let { zavriNaPozadi(it.p12) }
+            }
+        }
+    }
+
+    private class Drzak {
+        @kotlin.concurrent.Volatile
+        var vysledek: Vysledek? = null
+    }
+
+    /** Běží na IO: načte `.p12` a posoudí ho (v debug se produkční `.p12` hned zavře). */
+    private fun nactiAPosud(soubor: ByteArray, heslo: CharArray): Vysledek = when (val v = nactiP12(soubor, heslo)) {
+        is VysledekNacteni.Chyba -> Vysledek.Chyba(chybaP12(v.druh))
+
+        is VysledekNacteni.Ok -> {
+            val p = posudNeboZavri(v.p12)
+            if (p.produkcni && jeLadici) {
+                zavri(v.p12)
+                Vysledek.Chyba(ChybaCertifikatu.PRODUKCNI_V_DEBUG)
+            } else {
+                Vysledek.Nacteno(v.p12, p.popis)
             }
         }
     }
@@ -157,6 +168,9 @@ class CertifikatViewModel internal constructor(
             it.copy(chyba = ChybaCertifikatu.DB_NEDOSTUPNA)
         }
         if (_stav.value.prace) return
+        // během importu se `.p12` nesmí zavřít časovačem (znovu se spustí po výsledku, který `.p12` ponechá)
+        casovac?.cancel()
+        casovac = null
         _stav.update { it.copy(prace = true, chyba = null, dialog = null) }
         prace = viewModelScope.launch {
             val v = try {
@@ -181,8 +195,9 @@ class CertifikatViewModel internal constructor(
         _stav.update { it.copy(dialog = null) }
     }
 
-    /** Zahodí načtený `.p12` (Přeskočit, zpět). */
+    /** Zahodí načtený `.p12` (Přeskočit, zpět); během načítání nebo importu se ignoruje (zavře ho dokončení práce). */
     fun zahod() {
+        if (_stav.value.prace) return
         zavriCekajici()
         _stav.value = CertifikatUiState()
     }
@@ -208,24 +223,26 @@ class CertifikatViewModel internal constructor(
         throw e
     }
 
-    /** Převzetí výsledku jen dokud volající běží; jinak se načtený `.p12` zavře. */
-    private fun prevezmi(v: Vysledek, volajici: Job?) {
-        if (volajici?.isActive == false) {
-            if (v is Vysledek.Nacteno) zavri(v.p12)
-            return
-        }
+    /** Jen na hlavním vlákně (volající nezrušen – zrušení řeší `finally` v [nacti]). */
+    private fun prevezmi(v: Vysledek) {
         when (v) {
             is Vysledek.Chyba -> _stav.value = CertifikatUiState(chyba = v.chyba)
 
             is Vysledek.Nacteno -> {
                 cekajici = v.p12
                 _stav.value = CertifikatUiState(nacteny = v.popis ?: PopisCertifikatu(null, 0))
-                casovac = viewModelScope.launch {
-                    delay(platnostP12Ms)
-                    zavriCekajici()
-                    _stav.value = CertifikatUiState(chyba = ChybaCertifikatu.VYPRSELO)
-                }
+                spustCasovac()
             }
+        }
+    }
+
+    /** Za 5 min se `.p12` zahodí z paměti (docs/31 kap. 5.1). */
+    private fun spustCasovac() {
+        casovac?.cancel()
+        casovac = viewModelScope.launch {
+            delay(platnostP12Ms)
+            zavriCekajici()
+            _stav.value = CertifikatUiState(chyba = ChybaCertifikatu.VYPRSELO)
         }
     }
 
@@ -236,8 +253,11 @@ class CertifikatViewModel internal constructor(
                 _stav.value = CertifikatUiState(aktivovano = true, aktivovanoInfo = v.info)
             }
 
-            is ImportVysledek.VyzadujePotvrzeni -> _stav.update {
-                it.copy(prace = false, dialog = DialogVarovaniCertifikatu(v.varovani, v.neodeslanychJinyEic))
+            is ImportVysledek.VyzadujePotvrzeni -> {
+                spustCasovac()
+                _stav.update {
+                    it.copy(prace = false, dialog = DialogVarovaniCertifikatu(v.varovani, v.neodeslanychJinyEic))
+                }
             }
 
             is ImportVysledek.Odmitnut -> {
@@ -263,6 +283,7 @@ class CertifikatViewModel internal constructor(
 
     /** Dočasná chyba: `.p12` zůstává pro nový pokus (do vypršení 5 min). */
     private fun chybaSOpakovanim(c: ChybaCertifikatu) {
+        spustCasovac()
         _stav.update { it.copy(prace = false, chyba = c) }
     }
 

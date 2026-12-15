@@ -51,6 +51,7 @@ class FakeProdej : ProdejPristup {
     /** Změna `posledni` po prodeji (simulace commitu před výjimkou/chybou). */
     var posledniPoProdeji: ProdejVysledek<HotovaTrzba?>? = null
     var vyjimkaPriCteni: Exception? = null
+    var vyjimkaPriProdeji: Throwable? = null
 
     override suspend fun prodejHotove(polozky: List<NovaPolozka>, celkem: Halere): ProdejVysledek<HotovaTrzba> {
         pocetProdeju++
@@ -58,6 +59,7 @@ class FakeProdej : ProdejPristup {
         maxSoucasne = maxOf(maxSoucasne, soucasne)
         try {
             brana?.await()
+            vyjimkaPriProdeji?.let { throw it }
             posledniPoProdeji?.let { posledni = it }
             return prodej
         } finally {

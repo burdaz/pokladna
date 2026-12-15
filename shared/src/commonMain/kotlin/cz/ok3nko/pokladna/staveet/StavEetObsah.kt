@@ -18,19 +18,19 @@ import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.jadro.BarvaChipu
 import cz.ok3nko.pokladna.prodej.textBlokaceSPoznamkou
 import cz.ok3nko.pokladna.resources.Res
-import cz.ok3nko.pokladna.resources.cert_import_action
-import cz.ok3nko.pokladna.resources.chip_checking
+import cz.ok3nko.pokladna.resources.chip_idle
 import cz.ok3nko.pokladna.resources.common_send_now
-import cz.ok3nko.pokladna.resources.common_try_again
+import cz.ok3nko.pokladna.resources.eet_action_backoff
 import cz.ok3nko.pokladna.resources.eet_action_blocked
 import cz.ok3nko.pokladna.resources.eet_action_cannot_release
+import cz.ok3nko.pokladna.resources.eet_action_done
 import cz.ok3nko.pokladna.resources.eet_action_error
 import cz.ok3nko.pokladna.resources.eet_action_inactive
+import cz.ok3nko.pokladna.resources.eet_action_limit
 import cz.ok3nko.pokladna.resources.eet_action_locked
 import cz.ok3nko.pokladna.resources.eet_action_nothing
+import cz.ok3nko.pokladna.resources.eet_action_rejected
 import cz.ok3nko.pokladna.resources.eet_action_released
-import cz.ok3nko.pokladna.resources.eet_action_sent
-import cz.ok3nko.pokladna.resources.eet_auto_retry
 import cz.ok3nko.pokladna.resources.eet_block_title
 import cz.ok3nko.pokladna.resources.eet_counts
 import cz.ok3nko.pokladna.resources.eet_last_accepted
@@ -38,7 +38,6 @@ import cz.ok3nko.pokladna.resources.eet_last_accepted_none
 import cz.ok3nko.pokladna.resources.eet_status_title
 import cz.ok3nko.pokladna.resources.eet_time_deviation
 import cz.ok3nko.pokladna.resources.eet_time_unverified
-import cz.ok3nko.pokladna.resources.eet_update_app
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
@@ -77,7 +76,7 @@ fun StavEetObsah(uiState: StavEetUiState, akce: StavEetAkce, modifier: Modifier 
         ) {
             val f = uiState.fronta
             if (f == null) {
-                StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.chip_checking))
+                StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.chip_idle))
             } else {
                 StavovyPruh(
                     when (uiState.chip.barva) {
@@ -125,28 +124,17 @@ private fun CasKarta(uiState: StavEetUiState) {
 private fun BlokaceKarta(b: RadekBlokace, akce: StavEetAkce) {
     KartaBlokace(
         titulek = stringResource(Res.string.eet_block_title),
-        text = textBlokaceSPoznamkou(b.blokace) +
-            (b.podpisAutomatPo?.let { " " + stringResource(Res.string.eet_auto_retry, formatCas(it)) } ?: ""),
+        text = textBlokaceSPoznamkou(b.blokace, b.podpisAutomatPo),
     ) {
-        b.akce.forEach { a ->
-            when (a) {
-                AkceBlokace.IMPORTOVAT_CERTIFIKAT ->
-                    SekundarniAkce(stringResource(Res.string.cert_import_action), akce.onImportovatCertifikat)
-
-                AkceBlokace.ZKUSIT_ZNOVU ->
-                    SekundarniAkce(stringResource(Res.string.common_try_again), { akce.onZkusitZnovu(b.blokace) })
-
-                AkceBlokace.AKTUALIZOVAT_APLIKACI ->
-                    Text(stringResource(Res.string.eet_update_app), style = MaterialTheme.typography.bodyMedium)
-
-                AkceBlokace.SDILET_LOG -> SdiletLogTlacitko()
-            }
-        }
+        AkceBlokaceSada(b.blokace, akce.onImportovatCertifikat, akce.onZkusitZnovu)
     }
 }
 
 private fun textVysledku(v: VysledekAkce) = when (v) {
-    VysledekAkce.ODESLANO -> Res.string.eet_action_sent
+    VysledekAkce.HOTOVO -> Res.string.eet_action_done
+    VysledekAkce.BACKOFF -> Res.string.eet_action_backoff
+    VysledekAkce.KONEC_PO_ODMITNUTI -> Res.string.eet_action_rejected
+    VysledekAkce.LIMIT -> Res.string.eet_action_limit
     VysledekAkce.BLOKOVANO -> Res.string.eet_action_blocked
     VysledekAkce.NEAKTIVNI -> Res.string.eet_action_inactive
     VysledekAkce.CEKA_NA_ODEMCENI -> Res.string.eet_action_locked

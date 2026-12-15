@@ -38,7 +38,7 @@ import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.chip_action_needed
 import cz.ok3nko.pokladna.resources.chip_all_done
 import cz.ok3nko.pokladna.resources.chip_all_done_test
-import cz.ok3nko.pokladna.resources.chip_checking
+import cz.ok3nko.pokladna.resources.chip_idle
 import cz.ok3nko.pokladna.resources.chip_over_24h
 import cz.ok3nko.pokladna.resources.chip_pending
 import cz.ok3nko.pokladna.resources.chip_sending_off
@@ -157,17 +157,20 @@ fun KartaBlokace(
 
 /** Hlavička podobrazovky: Zpět (≥ 56 dp) a titulek. */
 @Composable
-fun ObrazovkaHlavicka(titulek: String, onZpet: () -> Unit, modifier: Modifier = Modifier) {
+fun ObrazovkaHlavicka(titulek: String, onZpet: (() -> Unit)?, modifier: Modifier = Modifier) {
     val zpet = stringResource(Res.string.common_back)
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(
-            onClick = onZpet,
-            modifier = Modifier
-                .heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska)
-                .widthIn(min = PokladnaTheme.rozmery.tlacitkoVyska)
-                .semantics { contentDescription = zpet },
-        ) {
-            Text(text = "←", style = MaterialTheme.typography.headlineSmall)
+        // bez předchozí obrazovky (první krok onboardingu) se Zpět neukazuje – vedlo by na prázdný zásobník
+        if (onZpet != null) {
+            TextButton(
+                onClick = onZpet,
+                modifier = Modifier
+                    .heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska)
+                    .widthIn(min = PokladnaTheme.rozmery.tlacitkoVyska)
+                    .semantics { contentDescription = zpet },
+            ) {
+                Text(text = "←", style = MaterialTheme.typography.headlineSmall)
+            }
         }
         Text(text = titulek, style = MaterialTheme.typography.titleLarge)
     }
@@ -205,7 +208,7 @@ fun FrontaChip(chip: ChipFronty, test: Boolean, onClick: () -> Unit, modifier: M
 
 @Composable
 fun textChipu(chip: ChipFronty, test: Boolean): String = when (chip) {
-    ChipFronty.Zjistuji -> stringResource(Res.string.chip_checking)
+    ChipFronty.NicNeceka -> stringResource(Res.string.chip_idle)
 
     ChipFronty.OdesilaniVypnuto -> stringResource(Res.string.chip_sending_off)
 

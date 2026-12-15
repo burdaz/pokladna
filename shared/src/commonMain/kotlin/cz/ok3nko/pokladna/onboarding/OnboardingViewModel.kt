@@ -75,6 +75,9 @@ class OnboardingViewModel(private val zdroj: ZdrojJadra, private val nahoda: Ran
     private var potvrzena: Set<VarovaniUdaju> = emptySet()
     private var predvyplneno = false
 
+    /** Mezní doba odezvy: výchozí 3 s (`FrontaEet.MEZNI_DOBA_VYCHOZI_MS`), u existující pokladny její hodnota. */
+    private var mezniDobaMs = MEZNI_DOBA_MS
+
     private fun jadro(): Jadro? = (zdroj.stav.value as? StavJadra.Otevreno)?.jadro
 
     fun potvrdOdpovednost(ano: Boolean) {
@@ -87,13 +90,18 @@ class OnboardingViewModel(private val zdroj: ZdrojJadra, private val nahoda: Ran
      */
     fun nactiUdaje() {
         if (predvyplneno) return
-        predvyplneno = true
+        // bez otevřeného jádra se nic neoznačí jako předvyplněné (další volání to zkusí znovu)
         val j = jadro() ?: return
+        predvyplneno = true
+        // během načítání `uprava` se nesmí ukládat (jinak by se zvolil špatný režim zalozPokladnu/upravPokladnu)
+        _stav.update { it.copy(prace = true) }
         viewModelScope.launch {
             val existujici = (j.pokladna() as? CtenaPokladna.Existuje)?.udaje
             val cert = (j.certifikaty.aktivni() as? ProdejVysledek.Ok)?.hodnota
+            existujici?.let { mezniDobaMs = it.mezniDobaMs }
             _stav.update { s ->
                 s.copy(
+                    prace = false,
                     certifikatAktivni = cert != null,
                     uprava = existujici != null,
                     formular = if (existujici != null) {
@@ -152,7 +160,7 @@ class OnboardingViewModel(private val zdroj: ZdrojJadra, private val nahoda: Ran
             _stav.update { it.copy(chybnaPole = chybna) }
             return null
         }
-        return UdajePokladny(f.eic, ej, f.idPokl, MEZNI_DOBA_MS)
+        return UdajePokladny(f.eic, ej, f.idPokl, mezniDobaMs)
     }
 
     private fun provedUlozeni(udaje: UdajePokladny, potvrzenaVarovani: Set<VarovaniUdaju>) {
@@ -226,8 +234,8 @@ class OnboardingViewModel(private val zdroj: ZdrojJadra, private val nahoda: Ran
     private companion object {
         const val MAX_CISLIC_EJ = 9
 
-        /** Výchozí mezní doba odezvy: zákonné minimum 2 s (docs/06 F-12; změna v Nastavení je další PR). */
-        const val MEZNI_DOBA_MS = 2_000L
+        /** Výchozí mezní doba odezvy 3 s (`FrontaEet.MEZNI_DOBA_VYCHOZI_MS`; změna je další PR). */
+        const val MEZNI_DOBA_MS = 3_000L
 
         /** PG onboarding: bez volby Z (číslo zařízení 0), bez „používali jste dříve“ (jen PRODUKCE). */
         val ODPOVEDI = OdpovediOnboardingu(drivePouzivano = false, rucne = RucniVylouceni())

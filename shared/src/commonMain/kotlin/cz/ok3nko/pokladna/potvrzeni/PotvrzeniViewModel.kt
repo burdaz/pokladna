@@ -134,6 +134,8 @@ data class PotvrzeniUiState(
     /** Zbývající sekundy do automatického zavření; `null` = auto-zavření neběží. */
     val zbyvaS: Int? = null,
     val zavrit: Boolean = false,
+    /** Playground (texty závislé na prostředí, např. minimální datum). */
+    val test: Boolean = false,
 )
 
 /**
@@ -146,10 +148,10 @@ class PotvrzeniViewModel(
     private val zdroj: ZdrojJadra,
     private val relace: ProdejRelace,
     sestaveni: SestaveniInfo,
+    private val rucne: RucniOdeslani,
 ) : ViewModel() {
 
     private val test = sestaveni.jeLadici
-    private val rucne = RucniOdeslani(zdroj, viewModelScope)
     private val detail = MutableStateFlow<Detail?>(null)
     private val zbyva = MutableStateFlow<Int?>(null)
     private val zavrit = MutableStateFlow(false)
@@ -202,8 +204,12 @@ class PotvrzeniViewModel(
             dohledana = d?.dohledana == true,
             eet = e.radek,
             varovaniFs = e.fs,
-            odeslatNyniDostupne = e.ceka != null && lzeOdeslatNyni(e.fronta, a, e.ceka),
+            // jen u čekání bez blokace a jen do 24 h / po 24 h (ne při 48 h, ne při blokaci)
+            odeslatNyniDostupne = e.ceka != null &&
+                (e.radek is RadekEet.Ceka || e.radek == RadekEet.Neodeslano24h) &&
+                lzeOdeslatNyni(e.fronta, a, e.ceka),
             akce = a,
+            test = test,
             zbyvaS = z,
             zavrit = zav,
         )

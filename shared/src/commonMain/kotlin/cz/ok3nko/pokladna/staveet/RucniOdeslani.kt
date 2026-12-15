@@ -16,13 +16,27 @@ import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Výsledek ruční akce nad frontou (zpětná vazba, text z resources). */
-enum class VysledekAkce { ODESLANO, BLOKOVANO, NEAKTIVNI, CEKA_NA_ODEMCENI, CHYBA, ZASAH_OK, NELZE_UVOLNIT, NENI_CO }
+enum class VysledekAkce {
+    HOTOVO,
+    BACKOFF,
+    KONEC_PO_ODMITNUTI,
+    LIMIT,
+    BLOKOVANO,
+    NEAKTIVNI,
+    CEKA_NA_ODEMCENI,
+    CHYBA,
+    ZASAH_OK,
+    NELZE_UVOLNIT,
+    NENI_CO,
+}
 
 data class StavAkci(val bezi: Boolean = false, val cooldown: Boolean = false, val vysledek: VysledekAkce? = null)
 
 /**
  * Ruční akce nad frontou sdílené Potvrzením a Stavem EET (docs/33 kap. 2.5): „Odeslat nyní“ = `zpracuj(RUCNE)`
  * s cooldownem 30 s; zásah `uvolnitBlokaci` je globální. Pravidla, kdy tlačítko nabízet, jsou v [lzeOdeslatNyni].
+ * V Koinu `single` v aplikačním scope (`named("aplikace")`): cooldown je společný pro všechny obrazovky a akce
+ * přežije zavření obrazovky.
  */
 class RucniOdeslani(private val zdroj: ZdrojJadra, private val scope: CoroutineScope) {
     private val _stav = MutableStateFlow(StavAkci())
@@ -36,16 +50,13 @@ class RucniOdeslani(private val zdroj: ZdrojJadra, private val scope: CoroutineS
         scope.launch {
             val v = try {
                 when (val d = j.fronta.zpracuj(Spoustec.RUCNE)) {
-                    VysledekDavky.Hotovo, VysledekDavky.Limit, VysledekDavky.KonecPoOdmitnuti,
-                    is VysledekDavky.Backoff,
-                    -> VysledekAkce.ODESLANO
-
+                    VysledekDavky.Hotovo -> VysledekAkce.HOTOVO
+                    is VysledekDavky.Backoff -> VysledekAkce.BACKOFF
+                    VysledekDavky.KonecPoOdmitnuti -> VysledekAkce.KONEC_PO_ODMITNUTI
+                    VysledekDavky.Limit -> VysledekAkce.LIMIT
                     is VysledekDavky.Blokovano -> VysledekAkce.BLOKOVANO
-
                     is VysledekDavky.Neaktivni -> VysledekAkce.NEAKTIVNI
-
                     VysledekDavky.CekaNaOdemceni -> VysledekAkce.CEKA_NA_ODEMCENI
-
                     is VysledekDavky.Chyba -> VysledekAkce.CHYBA
                 }
             } catch (e: CancellationException) {

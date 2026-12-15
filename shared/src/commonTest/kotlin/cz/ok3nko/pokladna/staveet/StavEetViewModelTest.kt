@@ -13,6 +13,7 @@ import cz.ok3nko.pokladna.jadro.NapovedaCasu
 import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.prostredi.overeneProTest
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,7 +24,10 @@ import kotlin.test.assertTrue
 class StavEetViewModelTest {
     private val klid = StavFronty.POCATECNI.copy(posledniPrijeti = 100)
 
-    private fun vm(j: FakeJadro) = StavEetViewModel(FakeZdroj(j), SestaveniInfo(overeneProTest(true)))
+    private fun TestScope.vm(j: FakeJadro): StavEetViewModel {
+        val z = FakeZdroj(j)
+        return StavEetViewModel(z, SestaveniInfo(overeneProTest(true)), RucniOdeslani(z, backgroundScope))
+    }
 
     @Test
     fun akcePodleBlokace() {
@@ -105,8 +109,9 @@ class StavEetViewModelTest {
 
     @Test
     fun bezJadraPrazdnyStav() = testVm {
-        val v = StavEetViewModel(FakeZdroj(), SestaveniInfo(overeneProTest(true)))
+        val z = FakeZdroj()
+        val v = StavEetViewModel(z, SestaveniInfo(overeneProTest(true)), RucniOdeslani(z, backgroundScope))
         assertNull(v.uiState.value.fronta)
-        assertEquals(ChipFronty.Zjistuji, v.uiState.value.chip)
+        assertEquals(ChipFronty.NicNeceka, v.uiState.value.chip)
     }
 }

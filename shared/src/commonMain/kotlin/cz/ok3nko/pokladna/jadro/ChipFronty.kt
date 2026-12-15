@@ -8,7 +8,7 @@ sealed interface ChipFronty {
     /** Barva chipu; stav se nikdy neukazuje jen barvou (ikona + text). */
     val barva: BarvaChipu
 
-    data object Zjistuji : ChipFronty {
+    data object NicNeceka : ChipFronty {
         override val barva = BarvaChipu.NEUTRALNI
     }
 
@@ -35,12 +35,15 @@ sealed interface ChipFronty {
 
 enum class BarvaChipu { NEUTRALNI, ZELENA, ZLUTA, CERVENA }
 
-/** Poslední aktivita před prvním přepočtem je [StavFronty.POCATECNI] (rovnost hodnot). */
+/**
+ * Zelená „Vše přijato/evidováno“ jen při úplné podmínce a `posledniPrijeti != null`; prázdná fronta bez přijetí je
+ * neutrální „Nic nečeká“ ([StavFronty.POCATECNI] se od klidné prázdné fronty neliší, [REQ] příznak `prepocteno`).
+ */
 fun chipFronty(f: StavFronty): ChipFronty = when {
-    f == StavFronty.POCATECNI -> ChipFronty.Zjistuji
     f.aktivni is AktivitaFronty.Neaktivni -> ChipFronty.OdesilaniVypnuto
     f.po48h > 0 || f.odmitnute > 0 || f.blokace.isNotEmpty() -> ChipFronty.ZasahNutny
     f.po24h > 0 || f.opakovana8 > 0 -> ChipFronty.CekaPres24h(maxOf(f.po24h, f.opakovana8))
     f.cekajici > 0 -> ChipFronty.Ceka(f.cekajici)
-    else -> ChipFronty.VseEvidovano
+    f.posledniPrijeti != null -> ChipFronty.VseEvidovano
+    else -> ChipFronty.NicNeceka
 }

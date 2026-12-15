@@ -45,8 +45,10 @@ sealed interface StartStav {
 @OptIn(ExperimentalCoroutinesApi::class)
 class StartViewModel(zdroj: ZdrojJadra, sestaveni: SestaveniInfo) : ViewModel() {
     val stav: StateFlow<StartStav> = zdroj.stav.mapLatest { s ->
+        // 4c-1 je jen playground: v produkčním sestavení vždy „Ostrý provoz zatím není dostupný“ (fail-closed)
+        if (!sestaveni.jeLadici) return@mapLatest StartStav.ProdukceNedostupna
         when (s) {
-            StavJadra.Neotevreno -> if (sestaveni.jeLadici) StartStav.Nacitam else StartStav.ProdukceNedostupna
+            StavJadra.Neotevreno -> StartStav.Nacitam
 
             StavJadra.Otevira -> StartStav.Nacitam
 

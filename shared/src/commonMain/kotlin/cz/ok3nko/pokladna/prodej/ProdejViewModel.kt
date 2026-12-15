@@ -2,6 +2,7 @@ package cz.ok3nko.pokladna.prodej
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import co.touchlab.kermit.Logger
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.NovaPolozka
@@ -21,6 +22,7 @@ import cz.ok3nko.pokladna.jadro.pripravenostProdeje
 import cz.ok3nko.pokladna.predvolby.Predvolba
 import cz.ok3nko.pokladna.predvolby.PredvolbyZdroj
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,12 +31,22 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Řádek košíku; částky v haléřích (v 4c-1 vždy celé Kč). */
-data class RadekKosiku(val nazev: String, val mnozstvi: Int, val cenaKs: Halere, val predvolbaId: Long? = null) {
+/**
+ * Řádek košíku; částky v haléřích (v 4c-1 vždy celé Kč). [volna] = částka z číselníku (výchozí popis), odebírá se
+ * smazáním vstupu.
+ */
+data class RadekKosiku(
+    val nazev: String,
+    val mnozstvi: Int,
+    val cenaKs: Halere,
+    val predvolbaId: Long? = null,
+    val volna: Boolean = false,
+) {
     val celkem: Halere get() = Halere(cenaKs.hodnota * mnozstvi)
 }
 
@@ -47,7 +59,7 @@ data class ProdejUiState(
     val celkem: Halere = Halere(0),
     /** `null` = jádro (ještě) neběží. */
     val pripravenost: Pripravenost? = null,
-    val chip: ChipFronty = ChipFronty.Zjistuji,
+    val chip: ChipFronty = ChipFronty.NicNeceka,
     val stavProdeje: StavProdeje = StavProdeje.Volny,
     val posledni: HotovaTrzba? = null,
     val sheetOtevren: Boolean = false,
@@ -82,6 +94,7 @@ class ProdejViewModel(
     private val relace: ProdejRelace,
     predvolby: PredvolbyZdroj,
     private val nastaveni: NastaveniProdeje,
+    private val logger: Logger? = null,
 ) : ViewModel() {
 
     private data class Lokalni(
@@ -96,10 +109,23 @@ class ProdejViewModel(
 
     private val lokalni = MutableStateFlow(Lokalni())
 
+    private val kanalPotvrzeni = Channel<Long>(Channel.BUFFERED)
+
+    /** Jednorázová událost „otevři Potvrzení tržby (id)“ po přechodu Probiha → Hotovo. */
+    val otevreniPotvrzeni: Flow<Long> = kanalPotvrzeni.receiveAsFlow()
+
+    /** Do logu jen typ výsledku (nikdy data); chyba programu a rollback jsou pro vývojáře. */
+    private fun zalogujSelhani(s: StavProdeje.Selhal) {
+        val c = s.vysledek.naChybu()
+        if (c == ChybaProdeje.CHYBA_PROGRAMU || c == ChybaProdeje.CHYBA || c == ChybaProdeje.NELZE_DOKONCIT) {
+            logger?.w(tag = "Prodej") { "prodej selhal: ${s.vysledek::class.simpleName} ($c)" }
+        }
+    }
+
     private val externi: Flow<Externi> = zdroj.stav.flatMapLatest { s ->
         when (s) {
             is StavJadra.Otevreno -> externiZJadra(s.jadro)
-            else -> flowOf(Externi(null, ChipFronty.Zjistuji))
+            else -> flowOf(Externi(null, ChipFronty.NicNeceka))
         }
     }
 
@@ -114,11 +140,16 @@ class ProdejViewModel(
     init {
         // Hotovo → vyprázdnit košík (při Selhal zůstává)
         viewModelScope.launch {
+            var predchozi: StavProdeje = relace.stav.value
             relace.stav.collect { s ->
                 if (s is StavProdeje.Hotovo) {
                     lokalni.update { it.copy(vstup = "", kosik = emptyList(), sheetOtevren = false, prijato = null) }
+                    // jednorázová událost: jen přechod Probiha → Hotovo (ne každé překreslení)
+                    if (predchozi is StavProdeje.Probiha) kanalPotvrzeni.trySend(s.trzba.id.hodnota)
                 }
+                if (s is StavProdeje.Selhal) zalogujSelhani(s)
                 if (s is StavProdeje.Volny) nactiPosledni()
+                predchozi = s
             }
         }
         viewModelScope.launch {
@@ -145,13 +176,12 @@ class ProdejViewModel(
     }
 
     private fun sestav(l: Lokalni, e: Externi, p: List<Predvolba>, sp: StavProdeje): ProdejUiState {
-        val vstupKc = l.vstup.toLongOrNull() ?: 0L
-        val celkem = Halere(l.kosik.sumOf { it.celkem.hodnota } + vstupKc * HALERU_NA_KC)
+        val radky = radky(l)
         return ProdejUiState(
             vstup = l.vstup,
-            kosik = l.kosik,
+            kosik = radky,
             predvolby = p,
-            celkem = celkem,
+            celkem = Halere(radky.sumOf { it.celkem.hodnota }),
             pripravenost = e.pripravenost,
             chip = e.chip,
             stavProdeje = sp,
@@ -161,6 +191,16 @@ class ProdejViewModel(
             chyba = (sp as? StavProdeje.Selhal)?.vysledek?.naChybu(),
             hotovoId = (sp as? StavProdeje.Hotovo)?.trzba?.id,
         )
+    }
+
+    /** Řádky košíku včetně volné částky z číselníku (řádek s výchozím popisem); `celkem` = jejich součet. */
+    private fun radky(l: Lokalni): List<RadekKosiku> {
+        val kc = l.vstup.toLongOrNull() ?: 0L
+        return if (kc > 0) {
+            l.kosik + RadekKosiku(nastaveni.vychoziPopis, 1, Halere(kc * HALERU_NA_KC), volna = true)
+        } else {
+            l.kosik
+        }
     }
 
     // --- číselník a košík ---
@@ -203,6 +243,7 @@ class ProdejViewModel(
     /** Odebere jednu jednotku řádku košíku. */
     fun odeberJednotku(index: Int) {
         lokalni.update { l ->
+            if (index == l.kosik.size && radky(l).getOrNull(index)?.volna == true) return@update l.copy(vstup = "")
             val r = l.kosik.getOrNull(index) ?: return@update l
             val novy = l.kosik.toMutableList()
             if (r.mnozstvi > 1) novy[index] = r.copy(mnozstvi = r.mnozstvi - 1) else novy.removeAt(index)
@@ -230,16 +271,12 @@ class ProdejViewModel(
     fun potvrditHotove() {
         val s = uiState.value
         if (!s.lzePotvrditHotove) return
-        val l = lokalni.value
-        val polozky = l.kosik.map { r ->
+        val polozky = radky(lokalni.value).map { r ->
             NovaPolozka(r.nazev, r.mnozstvi * TISICIN, r.cenaKs, r.celkem)
-        } + listOfNotNull(
-            (l.vstup.toLongOrNull() ?: 0L).takeIf { it > 0 }?.let { kc ->
-                NovaPolozka(nastaveni.vychoziPopis, TISICIN, Halere(kc * HALERU_NA_KC), Halere(kc * HALERU_NA_KC))
-            },
-        )
+        }
         lokalni.update { it.copy(sheetOtevren = false) }
-        relace.prodejHotove(polozky, s.celkem)
+        // celkem je vždy součet položek (core to vyžaduje)
+        relace.prodejHotove(polozky, Halere(polozky.sumOf { it.cenaCelkem.hodnota }))
     }
 
     // --- stavy ---

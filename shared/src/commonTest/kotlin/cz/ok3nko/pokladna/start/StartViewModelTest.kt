@@ -23,6 +23,13 @@ class StartViewModelTest {
     }
 
     @Test
+    fun releaseJeVzdyProdukceNedostupna() = testVm {
+        assertEquals(StartStav.ProdukceNedostupna, vm(FakeZdroj(FakeJadro()), ladici = false).stav.value)
+        val chyba = FakeZdroj(StavJadra.Chyba(OtevreniVysledek.ChybaIo(1)))
+        assertEquals(StartStav.ProdukceNedostupna, vm(chyba, ladici = false).stav.value)
+    }
+
+    @Test
     fun otevrenoBezPokladnyJeOnboarding() = testVm {
         val j = FakeJadro().also { it.cteniPokladny = CtenaPokladna.Zadna }
         assertEquals(StartStav.Onboarding, vm(FakeZdroj(j)).stav.value)

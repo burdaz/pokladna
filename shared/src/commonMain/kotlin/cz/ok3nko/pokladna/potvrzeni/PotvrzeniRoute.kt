@@ -13,13 +13,20 @@ fun PotvrzeniRoute(
     trzbaId: Long,
     onZavrit: () -> Unit,
     onStavEet: () -> Unit,
+    onImportovatCertifikat: () -> Unit,
     viewModel: PotvrzeniViewModel = koinViewModel { parametersOf(trzbaId) },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(uiState.zavrit) { if (uiState.zavrit) onZavrit() }
+    // nejdřív nový prodej (stav relace do výchozího), teprve potom zpět; onCleared je jen pojistka
+    val zavrit = {
+        viewModel.novyProdej()
+        onZavrit()
+    }
+    LaunchedEffect(uiState.zavrit) { if (uiState.zavrit) zavrit() }
     val akce = remember(viewModel) {
         PotvrzeniAkce(
-            onNovyProdej = onZavrit,
+            onNovyProdej = zavrit,
+            onImportovatCertifikat = onImportovatCertifikat,
             onOdeslatNyni = viewModel::odeslatNyni,
             onUvolnit = viewModel::uvolnitBlokaci,
             onStavEet = onStavEet,

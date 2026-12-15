@@ -42,7 +42,8 @@ fun PokladnaNavHost(navController: NavHostController = rememberNavController()) 
             val krok = entry.toRoute<Onboarding>().krok
             OnboardingRoute(
                 krok = krok,
-                onZpet = { navController.popBackStack() },
+                // 1. krok bez předchozí obrazovky: Zpět se nezobrazí (jinak prázdný zásobník)
+                onZpet = if (navController.previousBackStackEntry == null) null else ({ navController.popBackStack() }),
                 onDale = {
                     when (krok) {
                         KrokOnboardingu.ODPOVEDNOST -> navController.navigate(Onboarding(KrokOnboardingu.CERTIFIKAT))
@@ -72,6 +73,7 @@ fun PokladnaNavHost(navController: NavHostController = rememberNavController()) 
                 trzbaId = entry.toRoute<Potvrzeni>().trzbaId,
                 onZavrit = { zavrit() },
                 onStavEet = { navController.navigate(StavEet) },
+                onImportovatCertifikat = { navController.navigate(Onboarding(KrokOnboardingu.CERTIFIKAT)) },
             )
         }
         composable<StavEet> {

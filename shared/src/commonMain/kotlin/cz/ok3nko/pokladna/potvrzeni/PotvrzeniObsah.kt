@@ -16,11 +16,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import cz.ok3nko.pokladna.core.fronta.Blokace
+import cz.ok3nko.pokladna.core.fronta.Lhuta
 import cz.ok3nko.pokladna.core.prodej.VarovaniProdeje
 import cz.ok3nko.pokladna.prodej.textBlokaceSPoznamkou
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_send_now
-import cz.ok3nko.pokladna.resources.common_try_again
 import cz.ok3nko.pokladna.resources.confirm_eet_accepted_test
 import cz.ok3nko.pokladna.resources.confirm_eet_confirmed
 import cz.ok3nko.pokladna.resources.confirm_eet_loading
@@ -34,6 +34,9 @@ import cz.ok3nko.pokladna.resources.confirm_eet_rejected_deadline
 import cz.ok3nko.pokladna.resources.confirm_eet_rejected_no_code
 import cz.ok3nko.pokladna.resources.confirm_eet_sending
 import cz.ok3nko.pokladna.resources.confirm_eet_title
+import cz.ok3nko.pokladna.resources.confirm_lhuta_24h
+import cz.ok3nko.pokladna.resources.confirm_lhuta_48h
+import cz.ok3nko.pokladna.resources.confirm_lhuta_ok
 import cz.ok3nko.pokladna.resources.confirm_new_sale
 import cz.ok3nko.pokladna.resources.confirm_new_sale_timer
 import cz.ok3nko.pokladna.resources.confirm_receipt_no
@@ -43,15 +46,18 @@ import cz.ok3nko.pokladna.resources.confirm_sold
 import cz.ok3nko.pokladna.resources.confirm_warnings_unavailable
 import cz.ok3nko.pokladna.resources.eet_status_title
 import cz.ok3nko.pokladna.resources.warn_before_min_date
+import cz.ok3nko.pokladna.resources.warn_before_min_date_playground
 import cz.ok3nko.pokladna.resources.warn_far_year
 import cz.ok3nko.pokladna.resources.warn_finished_late
 import cz.ok3nko.pokladna.resources.warn_fs_ahead
 import cz.ok3nko.pokladna.resources.warn_fs_date
 import cz.ok3nko.pokladna.resources.warn_original_rejected
 import cz.ok3nko.pokladna.resources.warn_time_deviation
+import cz.ok3nko.pokladna.staveet.AkceBlokaceSada
 import cz.ok3nko.pokladna.ui.components.CastkaText
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
+import cz.ok3nko.pokladna.ui.components.SdiletLogTlacitko
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
@@ -64,6 +70,7 @@ class PotvrzeniAkce(
     val onOdeslatNyni: () -> Unit,
     val onUvolnit: (Blokace) -> Unit,
     val onStavEet: () -> Unit,
+    val onImportovatCertifikat: () -> Unit = {},
 ) {
     companion object {
         val Zadne = PotvrzeniAkce({}, {}, {}, {})
@@ -98,7 +105,9 @@ fun PotvrzeniObsah(uiState: PotvrzeniUiState, akce: PotvrzeniAkce, modifier: Mod
                 )
             }
             RadekEetKarta(uiState, akce)
-            uiState.trzba?.varovani.orEmpty().forEach { StavovyPruh(UrovenStavu.INFO, textVarovaniProdeje(it)) }
+            uiState.trzba?.varovani.orEmpty().forEach {
+                StavovyPruh(UrovenStavu.INFO, textVarovaniProdeje(it, uiState.test))
+            }
             if (uiState.dohledana) {
                 StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.confirm_warnings_unavailable))
             }
@@ -121,13 +130,16 @@ private fun RadekEetKarta(uiState: PotvrzeniUiState, akce: PotvrzeniAkce) {
     val text = textRadku(r)
     KartaBlokace(titulek = stringResource(Res.string.confirm_eet_title), text = text, uroven = r.uroven.naStav()) {
         if (r is RadekEet.Odmitnuta && r.znovuNeprojde) {
+            // zásah „Zařadit znovu“ v 4c-1 neexistuje: jen log podpoře (K3)
             Text(stringResource(Res.string.confirm_rejected_no_retry), style = MaterialTheme.typography.bodyMedium)
+            SdiletLogTlacitko()
         }
         if (r is RadekEet.ZablokovanoFrontou) {
-            SekundarniAkce(
-                text = stringResource(Res.string.common_try_again),
-                onClick = { akce.onUvolnit(r.blokace) },
-                enabled = r.blokace != Blokace.PROSTREDI_NEPOVOLENO && !uiState.akce.bezi,
+            AkceBlokaceSada(
+                blokace = r.blokace,
+                onImportovatCertifikat = akce.onImportovatCertifikat,
+                onUvolnit = akce.onUvolnit,
+                enabled = !uiState.akce.bezi,
             )
         }
         if (uiState.odeslatNyniDostupne) {
@@ -144,7 +156,7 @@ private fun RadekEetKarta(uiState: PotvrzeniUiState, akce: PotvrzeniAkce) {
 private fun textRadku(r: RadekEet): String = when (r) {
     RadekEet.Nacitam -> stringResource(Res.string.confirm_eet_loading)
 
-    is RadekEet.ZablokovanoFrontou -> textBlokaceSPoznamkou(r.blokace)
+    is RadekEet.ZablokovanoFrontou -> textBlokaceSPoznamkou(r.blokace, r.podpisAutomatPo)
 
     RadekEet.Neodeslano48h -> stringResource(Res.string.confirm_eet_over_48h)
 
@@ -167,30 +179,48 @@ private fun textRadku(r: RadekEet): String = when (r) {
     is RadekEet.Odmitnuta -> {
         val zaklad = r.kod?.let { stringResource(Res.string.confirm_eet_rejected, it) }
             ?: stringResource(Res.string.confirm_eet_rejected_no_code)
-        zaklad + " " + stringResource(Res.string.confirm_eet_rejected_deadline)
+        val lhuta = stringResource(
+            when (r.lhuta) {
+                Lhuta.OK -> Res.string.confirm_lhuta_ok
+                Lhuta.VAROVANI_24H -> Res.string.confirm_lhuta_24h
+                Lhuta.KRITICKE_48H -> Res.string.confirm_lhuta_48h
+            },
+        )
+        "$zaklad $lhuta " + stringResource(Res.string.confirm_eet_rejected_deadline)
     }
 
     RadekEet.Neexistuje -> stringResource(Res.string.confirm_eet_not_found)
 }
 
 @Composable
-private fun textVarovaniProdeje(v: VarovaniProdeje): String = when (v) {
+private fun textVarovaniProdeje(v: VarovaniProdeje, test: Boolean): String = when (v) {
     is VarovaniProdeje.OdlehlyRokVTrezoru -> stringResource(Res.string.warn_far_year, v.rok)
-    VarovaniProdeje.PredMinimalnimDatem -> stringResource(Res.string.warn_before_min_date)
+
+    VarovaniProdeje.PredMinimalnimDatem ->
+        stringResource(if (test) Res.string.warn_before_min_date_playground else Res.string.warn_before_min_date)
+
     is VarovaniProdeje.DokoncenoPozde -> stringResource(Res.string.warn_finished_late)
+
     VarovaniProdeje.PuvodniOdmitnuta -> stringResource(Res.string.warn_original_rejected)
+
     is VarovaniProdeje.OdchylkaCasu -> stringResource(Res.string.warn_time_deviation)
 }
 
-/** Varování FS: kód 4 = čas tržby napřed (signál hodin), jinak jen prostý text FS; kód 5 není chyba hodin (D8). */
+/**
+ * Varování FS: kód 4 = čas tržby napřed (signál hodin), kód 5 není chyba hodin (D8). K naší větě se vždy připojí
+ * prostý text FS očištěný [ocistiTextFs] (bez řídicích a formátovacích znaků, nejvýš 200 znaků).
+ */
 @Composable
-private fun textVarovaniFs(kod: Int, text: String): String = when (kod) {
-    FS_CAS_NAPRED -> stringResource(Res.string.warn_fs_ahead)
-    FS_DATUM -> stringResource(Res.string.warn_fs_date)
-    else -> text.take(MAX_TEXT_FS)
+private fun textVarovaniFs(kod: Int, text: String): String {
+    val vlastni = when (kod) {
+        FS_CAS_NAPRED -> stringResource(Res.string.warn_fs_ahead)
+        FS_DATUM -> stringResource(Res.string.warn_fs_date)
+        else -> null
+    }
+    val fs = ocistiTextFs(text)
+    return listOfNotNull(vlastni, fs.takeIf { it.isNotEmpty() }).joinToString(" ")
 }
 
 private const val POK_ZNAKU = 4
 private const val FS_CAS_NAPRED = 4
 private const val FS_DATUM = 5
-private const val MAX_TEXT_FS = 200

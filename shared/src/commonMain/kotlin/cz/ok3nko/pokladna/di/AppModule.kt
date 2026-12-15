@@ -21,6 +21,7 @@ import cz.ok3nko.pokladna.prodej.NastaveniProdejeDocasne
 import cz.ok3nko.pokladna.prodej.ProdejViewModel
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.start.StartViewModel
+import cz.ok3nko.pokladna.staveet.RucniOdeslani
 import cz.ok3nko.pokladna.staveet.StavEetViewModel
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
@@ -33,6 +34,8 @@ internal val appModule = module {
     single<SpravaKlicu> { SpravaKlicuPlatforma(KlicoveUloziste(), get<SestaveniInfo>()) }
     single<ZdrojJadra> { ZdrojJadraRelace(get(), get(), get(named("aplikace"))) }
     single { ProdejRelace(get(), get(named("aplikace"))) }
+    // ruční odeslání a zásahy: aplikační scope, společný cooldown pro Potvrzení i Stav EET
+    single { RucniOdeslani(get(), get(named("aplikace"))) }
     single<PredvolbyZdroj> { PredvolbyDocasne(get()) } // TODO-F: nahradí schéma „predvolba“
     single<NastaveniProdeje> { NastaveniProdejeDocasne() } // TODO-F
     single<SdileniLoguAkce> {
@@ -41,8 +44,8 @@ internal val appModule = module {
     }
 
     viewModelOf(::StartViewModel)
-    viewModelOf(::ProdejViewModel)
-    viewModel { params -> PotvrzeniViewModel(params.get(), get(), get(), get()) }
+    viewModel { ProdejViewModel(get(), get(), get(), get(), getOrNull()) }
+    viewModel { params -> PotvrzeniViewModel(params.get(), get(), get(), get(), get()) }
     viewModelOf(::StavEetViewModel)
     viewModel { OnboardingViewModel(get()) }
     viewModel { CertifikatViewModel(get(), get<SestaveniInfo>()) }

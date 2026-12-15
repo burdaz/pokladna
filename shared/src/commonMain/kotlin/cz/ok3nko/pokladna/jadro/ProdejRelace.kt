@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -55,10 +56,12 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
             val konec = try {
                 vykonej { p -> provedProdej(p, polozky, celkem) }
             } catch (e: CancellationException) {
-                throw e
+                // zrušení celého scope (konec procesu) se propustí; zrušení jen operace (scope žije) = nejistý výsledek
+                if (!isActive) throw e
+                nejistyNeboSelhal()
             } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
                 // nečekaná výjimka: po přečtení základu nevíme, zda se prodej uložil → ověří obsluha
-                rozpracovany?.let { Konec.Nejasny(it) } ?: Konec.Selhal(ProdejVysledek.Chyba("Vyjimka"))
+                nejistyNeboSelhal()
             }
             pouzij(konec)
         }
@@ -72,13 +75,18 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
             val konec = try {
                 vykonej { p -> overeni(p, z, ProdejVysledek.Chyba("Neulozeno")) }
             } catch (e: CancellationException) {
-                throw e
+                if (!isActive) throw e
+                Konec.Nejasny(z)
             } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
                 Konec.Nejasny(z)
             }
             pouzij(konec)
         }
     }
+
+    /** Po přečtení základu je výsledek nejistý, před ním se nic nezačalo (prodej nevznikl). */
+    private fun nejistyNeboSelhal(): Konec =
+        rozpracovany?.let { Konec.Nejasny(it) } ?: Konec.Selhal(ProdejVysledek.Chyba("Vyjimka"))
 
     /** Po potvrzení tržby (nebo zahození chyby) zpět do výchozího stavu; z Probiha a Nejasny se ignoruje. */
     fun novy() {

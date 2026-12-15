@@ -12,7 +12,7 @@ class FrontaChipTest {
 
     @Test
     fun pocatecniStavJeNeutralniNeZeleny() {
-        assertEquals(ChipFronty.Zjistuji, chipFronty(StavFronty.POCATECNI))
+        assertEquals(ChipFronty.NicNeceka, chipFronty(StavFronty.POCATECNI))
         assertEquals(BarvaChipu.NEUTRALNI, chipFronty(StavFronty.POCATECNI).barva)
     }
 

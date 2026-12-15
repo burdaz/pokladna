@@ -47,17 +47,40 @@ class ProdejRelaceTest {
     }
 
     @Test
-    fun zavreniObrazovkyProdejNezrusi() = runTest {
-        // relace žije v aplikačním scope; zrušení „obrazovky“ (jiného scope) na ni nemá vliv
+    fun vyjimkaPoZakladuJeNejasny() = runTest {
         val (r, j) = nastav()
-        val obrazovka = CoroutineScope(coroutineContext + Job())
-        j.prodej.brana = CompletableDeferred()
-        obrazovka.launch { r.prodejHotove(listOf(polozka()), celkem) }
+        j.prodej.vyjimkaPriProdeji = IllegalStateException("x")
+        r.prodejHotove(listOf(polozka()), celkem)
         runCurrent()
-        obrazovka.cancel()
-        j.prodej.brana!!.complete(Unit)
+        assertEquals(StavProdeje.Nejasny, r.stav.value)
+    }
+
+    @Test
+    fun vyjimkaPriCteniZakladuJeSelhalBezProdeje() = runTest {
+        val (r, j) = nastav()
+        j.prodej.vyjimkaPriCteni = IllegalStateException("x")
+        r.prodejHotove(listOf(polozka()), celkem)
         runCurrent()
-        assertIs<StavProdeje.Hotovo>(r.stav.value)
+        assertIs<StavProdeje.Selhal>(r.stav.value)
+        assertEquals(0, j.prodej.pocetProdeju)
+    }
+
+    @Test
+    fun neotevreneJadroJeSelhal() = runTest {
+        val r = ProdejRelace(FakeZdroj(), backgroundScope)
+        r.prodejHotove(listOf(polozka()), celkem)
+        runCurrent()
+        assertIs<StavProdeje.Selhal>(r.stav.value)
+    }
+
+    @Test
+    fun zruseniOperacePriZijicimScopeJeNejasnyNeTrvaleProbiha() = runTest {
+        // CancellationException z operace (ne ze zrušení scope) nesmí nechat stav trvale v Probiha
+        val (r, j) = nastav()
+        j.prodej.vyjimkaPriProdeji = kotlinx.coroutines.CancellationException("operace")
+        r.prodejHotove(listOf(polozka()), celkem)
+        runCurrent()
+        assertEquals(StavProdeje.Nejasny, r.stav.value)
     }
 
     @Test

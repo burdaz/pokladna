@@ -3,7 +3,6 @@ package cz.ok3nko.pokladna.di
 import android.content.Context
 import co.touchlab.kermit.Logger
 import cz.ok3nko.pokladna.core.log.Logovani
-import cz.ok3nko.pokladna.pozadi.RelacePokladny
 import cz.ok3nko.pokladna.prostredi.DuvodBlokace
 import cz.ok3nko.pokladna.prostredi.ID_LADICI
 import cz.ok3nko.pokladna.prostredi.ID_PRODUKCE
@@ -11,7 +10,6 @@ import cz.ok3nko.pokladna.prostredi.OvereneProstredi
 import cz.ok3nko.pokladna.prostredi.StavStartu
 import cz.ok3nko.pokladna.prostredi.VstupyPojistky
 import cz.ok3nko.pokladna.prostredi.modulyGrafu
-import kotlinx.coroutines.CoroutineScope
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.module
 import org.koin.test.verify.verify
@@ -21,13 +19,11 @@ import kotlin.test.Test
 @OptIn(KoinExperimentalAPI::class)
 class KoinVerifyTest {
 
-    // RelacePokladny a aplikační scope dodává ModulyProstredi (graf Povoleno); Long = trzbaId (parametersOf)
+    // Long = trzbaId (parametersOf); RelacePokladny a aplikační scope jsou v grafu (ModulyProstredi)
     private val platformniTypy = listOf(
         Context::class,
         Logovani::class,
         Logger::class,
-        RelacePokladny::class,
-        CoroutineScope::class,
         Long::class,
     )
 

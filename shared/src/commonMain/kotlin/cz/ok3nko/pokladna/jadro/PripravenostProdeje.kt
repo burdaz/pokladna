@@ -20,7 +20,16 @@ enum class KartaProdeje {
 /** Pruh nad prodejem (řádky 7–9); prodej nechává povolený. */
 sealed interface PruhProdeje {
     /** Blokace fronty a/nebo odmitnuté tržby, tržby čekající přes 24 h, opakovaný kód 8. */
-    data class Fronta(val blokace: Blokace?, val odmitnute: Int, val po24h: Int, val opakovana8: Int) : PruhProdeje
+    data class Fronta(
+        val blokace: Blokace?,
+        val odmitnute: Int,
+        val po24h: Int,
+        val po48h: Int,
+        val opakovana8: Int,
+        val podpisAutomatPo: Long? = null,
+    ) : PruhProdeje {
+        val maDuvod: Boolean get() = blokace != null || odmitnute + po24h + po48h + opakovana8 > 0
+    }
 
     data class CasVarovani(val odchylkaS: Long?, val napoveda: NapovedaCasu) : PruhProdeje
 
@@ -72,10 +81,8 @@ private fun UpozorneniPriOtevreni.blokujeTrezor() = (this is UpozorneniPriOtevre
 private fun pruhy(v: VstupPripravenosti): List<PruhProdeje> = buildList {
     val f = v.fronta
     val blokace = f.hlavniBlokace?.takeIf { it != Blokace.PROSTREDI_NEPOVOLENO }
-    @Suppress("ComplexCondition") // čtyři nezávislé důvody pruhu fronty (docs/33 kap. 2.2 řádek 7)
-    if (blokace != null || f.odmitnute > 0 || f.po24h > 0 || f.opakovana8 > 0) {
-        add(PruhProdeje.Fronta(blokace, f.odmitnute, f.po24h, f.opakovana8))
-    }
+    val pruh = PruhProdeje.Fronta(blokace, f.odmitnute, f.po24h, f.po48h, f.opakovana8, f.podpisAutomatPo)
+    if (pruh.maDuvod) add(pruh)
     pruhCasu(v.cas)?.let { add(it) }
     v.upozorneni.filterNot { it.blokujeTrezor() }.forEach { add(PruhProdeje.Upozorneni(it)) }
 }

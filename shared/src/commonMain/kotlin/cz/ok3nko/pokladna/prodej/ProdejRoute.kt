@@ -24,8 +24,8 @@ fun ProdejRoute(
     val test = koinInject<SestaveniInfo>().jeLadici
     // při návratu do popředí se přepočítají hodiny (docs/33 kap. 2.2)
     LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.priNavratuDoPopredi() }
-    val hotovoId = uiState.hotovoId
-    LaunchedEffect(hotovoId) { if (hotovoId != null) onPotvrzeni(hotovoId.hodnota) }
+    // jednorázová událost (přechod Probiha → Hotovo), ne stav: Potvrzení se po návratu znovu neotevře
+    LaunchedEffect(viewModel) { viewModel.otevreniPotvrzeni.collect { onPotvrzeni(it) } }
     val akce = remember(viewModel) {
         ProdejAkce(
             onCislice = viewModel::cislice,

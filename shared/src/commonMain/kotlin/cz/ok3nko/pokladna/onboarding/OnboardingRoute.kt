@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.onboarding
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -8,22 +9,28 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cz.ok3nko.eet.crypto.MAX_P12_B
 import cz.ok3nko.pokladna.certifikat.CertifikatViewModel
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
+import io.github.vinceglb.filekit.size
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * Jeden krok onboardingu. `.p12` (bajty) a heslo žijí jen v kompozici (`remember`, ne `rememberSaveable`); heslo se
- * po předání ViewModelu vynuluje, `.p12` se po načtení zahodí.
+ * Jeden krok onboardingu. Bajty `.p12` (zašifrované heslem) a heslo žijí jen v kompozici (`remember`, ne
+ * `rememberSaveable`, nikdy `SavedStateHandle`). Soubor zůstává pro nový pokus při špatném heslu, po aktivaci,
+ * přeskočení nebo opuštění kroku se přepíše nulami a zahodí. Velikost se kontroluje před načtením (limit
+ * `MAX_P12_B`, ochrana proti OOM). Heslo je v `TextFieldState` (`OutlinedSecureTextField`) a po předání
+ * ViewModelu se vymaže; **známé omezení:** Compose ani IME heslo z paměti neodstraní garantovaně.
  */
 @Composable
+@Suppress("LongMethod") // jedna route = stav souboru a hesla + napojení všech akcí kroků
 fun OnboardingRoute(
     krok: KrokOnboardingu,
-    onZpet: () -> Unit,
+    onZpet: (() -> Unit)?,
     onDale: () -> Unit,
     viewModel: OnboardingViewModel = koinViewModel(),
     certVm: CertifikatViewModel = koinViewModel(),
@@ -32,13 +39,26 @@ fun OnboardingRoute(
     val cert by certVm.stav.collectAsStateWithLifecycle()
     var soubor by remember { mutableStateOf<ByteArray?>(null) }
     var nazev by remember { mutableStateOf<String?>(null) }
+    var souborMoc by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val zahodSoubor = {
+        soubor?.fill(0)
+        soubor = null
+        nazev = null
+    }
+    DisposableEffect(Unit) { onDispose { zahodSoubor() } }
+    LaunchedEffect(cert.aktivovano) { if (cert.aktivovano) zahodSoubor() }
     // Bez filtru přípon: Android převádí přípony na MIME typy a .p12/.pfx by mohly být nevybratelné.
     val picker = rememberFilePickerLauncher(type = FileKitType.File(), onError = {}) { file ->
         if (file != null) {
             scope.launch {
-                soubor = file.readBytes()
-                nazev = file.name
+                zahodSoubor()
+                // velikost před načtením do paměti (limit P12Import)
+                souborMoc = file.size() > MAX_P12_B
+                if (!souborMoc) {
+                    soubor = file.readBytes()
+                    nazev = file.name
+                }
             }
         }
     }
@@ -64,6 +84,7 @@ fun OnboardingRoute(
             onZrusitDialogCertifikatu = certVm::zrusDialog,
             onPreskocit = {
                 certVm.zahod()
+                zahodSoubor()
                 onDale()
             },
             onEic = viewModel::zmenEic,
@@ -75,5 +96,5 @@ fun OnboardingRoute(
             onPokracovat = viewModel::pokracuj,
         )
     }
-    OnboardingObsah(krok, stav, cert, nazev, akce)
+    OnboardingObsah(krok, stav, cert, nazev, akce, souborMoc = souborMoc)
 }

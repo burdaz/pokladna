@@ -19,6 +19,7 @@ import cz.ok3nko.pokladna.resources.block_note_not_recorded
 import cz.ok3nko.pokladna.resources.block_note_will_try
 import cz.ok3nko.pokladna.resources.block_response_unrecognized
 import cz.ok3nko.pokladna.resources.block_signature_failed
+import cz.ok3nko.pokladna.resources.block_signature_retry
 import cz.ok3nko.pokladna.resources.block_system
 import cz.ok3nko.pokladna.resources.card_db_text
 import cz.ok3nko.pokladna.resources.card_db_title
@@ -43,6 +44,7 @@ import cz.ok3nko.pokladna.resources.notice_tag_pending
 import cz.ok3nko.pokladna.resources.notice_time_after_confirm
 import cz.ok3nko.pokladna.resources.notice_trezor
 import cz.ok3nko.pokladna.resources.queue_over_24h
+import cz.ok3nko.pokladna.resources.queue_over_48h
 import cz.ok3nko.pokladna.resources.queue_rejected
 import cz.ok3nko.pokladna.resources.queue_repeated_8
 import cz.ok3nko.pokladna.resources.time_confirmed
@@ -54,8 +56,10 @@ import cz.ok3nko.pokladna.resources.time_last_measurement
 import cz.ok3nko.pokladna.resources.time_warning
 import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
+import cz.ok3nko.pokladna.ui.formaty.formatCas
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** Pruhy nad prodejem (docs/33 kap. 2.2 řádky 7–9). Doménu nerozhoduje, jen mapuje na text a barvu. */
@@ -90,10 +94,13 @@ internal fun ProdejPruhy(
 @Composable
 private fun PruhFronty(p: PruhProdeje.Fronta) {
     if (p.blokace != null) {
-        StavovyPruh(UrovenStavu.CHYBA, textBlokaceSPoznamkou(p.blokace))
+        StavovyPruh(UrovenStavu.CHYBA, textBlokaceSPoznamkou(p.blokace, p.podpisAutomatPo))
     }
     if (p.odmitnute > 0) {
         StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.queue_rejected, p.odmitnute))
+    }
+    if (p.po48h > 0) {
+        StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.queue_over_48h, p.po48h))
     }
     if (p.po24h > 0) {
         StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.queue_over_24h, p.po24h))
@@ -142,7 +149,7 @@ private fun PruhUpozorneni(u: UpozorneniPriOtevreni, onZavri: (UpozorneniPriOtev
 
         is UpozorneniPriOtevreni.PrerusenePokusy -> StavovyPruh(
             UrovenStavu.INFO,
-            stringResource(Res.string.notice_interrupted_attempts, u.pocet),
+            pluralStringResource(Res.plurals.notice_interrupted_attempts, u.pocet, u.pocet),
             akce = akce,
             onAkce = onAkce,
         )
@@ -170,8 +177,13 @@ private fun PruhUpozorneni(u: UpozorneniPriOtevreni, onZavri: (UpozorneniPriOtev
 
 /** Text blokace + věta, co se stane s novou tržbou (docs/33 kap. 2.5: první pokus se vynechá u 3 blokací). */
 @Composable
-internal fun textBlokaceSPoznamkou(b: Blokace): String {
-    val zaklad = textBlokace(b)
+internal fun textBlokaceSPoznamkou(b: Blokace, podpisAutomatPo: Long? = null): String {
+    val retry = if (b == Blokace.PODPIS && podpisAutomatPo != null) {
+        " " + stringResource(Res.string.block_signature_retry, formatCas(podpisAutomatPo))
+    } else {
+        ""
+    }
+    val zaklad = textBlokace(b) + retry
     val poznamka = when (b) {
         Blokace.PROSTREDI_NEPOVOLENO, Blokace.CERT_NEPOUZITELNY, Blokace.PODPIS ->
             stringResource(Res.string.block_note_not_recorded)
