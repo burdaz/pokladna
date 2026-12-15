@@ -5,6 +5,7 @@ package cz.ok3nko.pokladna.core.rada
 import co.touchlab.kermit.Logger
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.format.PragueTime
+import cz.ok3nko.pokladna.core.cas.ZapisCasuFs
 import cz.ok3nko.pokladna.core.db.ZapisDb
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.platform.BezpecnyTrezor
@@ -33,6 +34,7 @@ import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.update
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.abs
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -48,6 +50,7 @@ import kotlin.time.Duration.Companion.seconds
  *   `TREZOR_NEDOSTUPNY(op=ZAPIS_RADY;kod)` 1×/24 h a po K5 trvalé upozornění ([zapisDlouhodobe]), bez blokace;
  * - [dokonci] při zavření počká na rozběhnutý zápis (limit 2 s).
  */
+@Suppress("TooManyFunctions") // stav řady a čas FS v trezoru (Z14c: jediné místo zápisu)
 internal class StavRadyTrezor(
     private val trezor: BezpecnyTrezor,
     private val prostredi: EetEnvironment,
@@ -57,7 +60,7 @@ internal class StavRadyTrezor(
     private val log: Logger?,
     /** Po změně [zapisDlouhodobe] nebo [k5Cteni] (přepočet upozornění, na dispečeru). */
     private val poZmene: () -> Unit = {},
-) {
+) : ZapisCasuFs {
     private val cteni = Mutex()
     private val zapisy = Mutex()
 
@@ -75,10 +78,45 @@ internal class StavRadyTrezor(
     @Volatile
     private var vBehu: Map<Pair<Int, Int>, Long> = emptyMap()
 
-    /** P1 A: čas FS z trezoru (načten se stavy). */
+    private val casFsRef = AtomicReference<Long?>(null)
+
+    /**
+     * P1 A: čas FS – maximum z trezoru (načten se stavy) a z přijetí za běhu ([poPrijeti]). Mění se jen monotónně
+     * (atomické `max`): pozdější načtení trezoru hodnotu z běhu nesníží (docs/28 nález 5).
+     */
+    val casFs: Long? get() = casFsRef.load()
+
+    private fun casFsMax(c: Long?) {
+        if (c == null) return
+        casFsRef.update { s -> if (s == null || c > s) c else s }
+    }
+
     @Volatile
-    var casFs: Long? = null
-        private set
+    private var posledniZapisCasu: Job? = null
+
+    /**
+     * [ZapisCasuFs] (docs/28 kap. 13.4): jen PRODUKCE, `|dat_prij − teď| ≤ 300 s` + rezerva, rok 2026–2099. Paměť
+     * hned (`max`), zápis do trezoru asynchronně (jeden naráz, s [zapisy]); chyba → `TREZOR_NEDOSTUPNY(op=ZAPIS_CASU)`
+     * 1×/24 h. [dokonci] počká. Review PR 6 (bz 3): v PRODUKCI sám vyžaduje ověřený podpis odpovědi (`true`), aby
+     * podmínku nešlo vynechat ve volajícím (PR 8).
+     */
+    @Suppress("ReturnCount") // podmínky zápisu času FS (kap. 13.4)
+    override fun poPrijeti(datPrijS: Long, podpisOveren: Boolean?) {
+        if (prostredi != EetEnvironment.PRODUKCE || podpisOveren != true) return
+        if (abs(datPrijS - ted()) > MEZ_CASU_FS_S + REZERVA_CASU_FS_S) return
+        if (PragueTime.rok(datPrijS) !in KontrolaHodin.ROK_MIN..KontrolaHodin.ROK_MAX) return
+        casFsMax(datPrijS)
+        posledniZapisCasu = scope.launch { zapisy.withLock { zapisCasu() } }
+    }
+
+    private suspend fun zapisCasu() {
+        val c = casFs ?: return
+        val w = withContext(Dispatchers.IO) { trezor.ulozCasFs(prostredi, c) }
+        if (!w.ok) {
+            log?.w { "Zápis času FS selhal: kód ${w.kod}" }
+            auditAK5(OperaceTrezoru.ZAPIS_CASU, w.kod)
+        }
+    }
 
     /** Kód chyby čtení, která podle K5 blokuje prodej; `null` = neblokuje. */
     @Volatile
@@ -170,7 +208,7 @@ internal class StavRadyTrezor(
 
             is Nacteni.Ok -> {
                 nactene = n.stavy.groupBy { it.rok to it.z }.mapValues { (_, l) -> l.maxOf { it.posledni } }
-                casFs = n.casFs
+                casFsMax(n.casFs)
                 podpora = n.podpora
                 k5Cteni = null
                 nacteno = true
@@ -273,14 +311,23 @@ internal class StavRadyTrezor(
         }
     }
 
-    /** Zavření: počká na rozběhnutý zápis stavu (limit 2 s, docs/25 kap. 3.4). */
+    /** Zavření: počká na rozběhnutý zápis stavu a času FS (limit 2 s, docs/25 kap. 3.4, docs/28 kap. 13.4). */
     suspend fun dokonci() {
-        val j = posledniZapis ?: return
-        if (withTimeoutOrNull(LIMIT_DOKONCENI) { j.join() } == null) log?.w { "Zápis stavu řady nedoběhl do zavření" }
+        val j = listOfNotNull(posledniZapis, posledniZapisCasu)
+        if (j.isEmpty()) return
+        if (withTimeoutOrNull(LIMIT_DOKONCENI) { j.forEach { it.join() } } == null) {
+            log?.w { "Zápis stavu řady nedoběhl do zavření" } // i čas FS (docs/28 kap. 13.4)
+        }
     }
 
     companion object {
         val LIMIT_DOKONCENI = 2.seconds
+
+        /** docs/28 kap. 13.4: mez shody `dat_prij` s hodinami (= pravidlo 4 `KontrolaHodin`, bz 3). */
+        const val MEZ_CASU_FS_S = 300L
+
+        /** Rezerva na dobu mezi odpovědí a zápisem. */
+        const val REZERVA_CASU_FS_S = 5L
 
         /** Oponent N1: limit čtení trezoru před prodejem; vypršení = nedostupný trezor (audit, K5). */
         val LIMIT_CTENI = 3.seconds

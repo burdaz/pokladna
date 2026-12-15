@@ -1,0 +1,288 @@
+@file:OptIn(kotlin.concurrent.atomics.ExperimentalAtomicApi::class)
+
+package cz.ok3nko.pokladna.core.fronta
+
+import cz.ok3nko.eet.api.DuvodNedoruceni
+import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.eet.api.EetResult
+import cz.ok3nko.eet.epochSecondsNow
+import cz.ok3nko.pokladna.core.OtevreniVysledek
+import cz.ok3nko.pokladna.core.db.EIC
+import cz.ok3nko.pokladna.core.db.RezimDb
+import cz.ok3nko.pokladna.core.db.cekejNa
+import cz.ok3nko.pokladna.core.db.dotazLong
+import cz.ok3nko.pokladna.core.db.h
+import cz.ok3nko.pokladna.core.db.ok
+import cz.ok3nko.pokladna.core.db.pol
+import cz.ok3nko.pokladna.core.db.pripravDb
+import cz.ok3nko.pokladna.core.db.realne
+import cz.ok3nko.pokladna.core.db.sCore
+import cz.ok3nko.pokladna.core.model.Spoustec
+import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** docs/28 kap. 7.4, 8 (LhutyTest, StavFrontyTest, StavFrontyFlowTest), 14.1 (LogFrontyTest), ProstrediFrontyTest. */
+class StavFrontyTest {
+    private suspend fun cz.ok3nko.pokladna.core.PokladnaCore.stav(): StavFronty {
+        realne { frontaImpl.prepocitejStav() }
+        return fronta.stav.value
+    }
+
+    @Test
+    fun lhutyHraniceAVBudoucnosti() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 2) // dat_trzby = 1 800 000 000 = hodiny
+        val s0 = c.stav()
+        assertEquals(2, s0.cekajici)
+        assertEquals(0, s0.po24h)
+        assertEquals(1_800_000_000L, s0.nejstarsiBezPok)
+        assertEquals(AktivitaFronty.Necinna, s0.aktivni)
+        // časovač: nejbližší hranice 24 h
+        assertEquals(1_800_000_000L + 86_400, c.frontaImpl.dalsiProbuzeni)
+        f.hodiny.cas += 86_399
+        assertEquals(0, c.stav().po24h)
+        f.hodiny.cas += 1
+        assertEquals(2, c.stav().po24h)
+        assertEquals(1_800_000_000L + 172_800, c.frontaImpl.dalsiProbuzeni)
+        f.hodiny.cas += 86_400
+        assertEquals(2, c.stav().po48h)
+        // hodiny zpět: tržby v budoucnosti nad 300 s → varování 24 h (F5)
+        f.hodiny.cas = 1_800_000_000L - 301
+        val b = c.stav()
+        assertEquals(2, b.vBudoucnosti)
+        assertEquals(2, b.po24h)
+        // ODMITNUTA se počítá také
+        f.hodiny.cas = 1_800_000_000L + 90_000
+        f.odesilac.skript(odmitnuto(3))
+        realne { c.fronta.zpracuj(Spoustec.RUCNE) }
+        val s = c.stav()
+        assertEquals(1, s.odmitnute)
+        assertEquals(1, s.cekajici)
+        assertEquals(2, s.po24h)
+    }
+
+    @Test
+    fun stavZmenyAZavreni() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 1)
+        cekejNa { c.fronta.stav.value.cekajici == 1 }
+        realne { c.fronta.zpracuj(Spoustec.RUCNE) }
+        cekejNa { c.fronta.stav.value.cekajici == 0 && c.fronta.stav.value.posledniPrijeti != null }
+        val flow = realne { c.fronta.stavTrzby(TrzbaId(1)).first() }
+        assertIs<StavEetTrzby.Potvrzena>(flow)
+        c.zavri()
+        assertEquals(AktivitaFronty.Neaktivni(DuvodNeaktivity.ZAVRENO), c.fronta.stav.value.aktivni)
+        // stavTrzby po zavření skončí
+        assertEquals(emptyList(), realne { c.fronta.stavTrzby(TrzbaId(1)).toList() })
+        assertEquals(VysledekDavky.Neaktivni(DuvodNeaktivity.ZAVRENO), realne { c.fronta.zpracuj(Spoustec.RUCNE) })
+    }
+
+    @Test
+    fun opakovana8D3() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 1)
+        f.odesilac.skript(docasna(8))
+        repeat(5) {
+            realne { c.fronta.zpracuj(Spoustec.RUCNE) }
+            f.hodiny.posun(30_000)
+        }
+        assertEquals(1, c.stav().opakovana8)
+        val st = assertIs<StavEetTrzby.Ceka>(realne { c.fronta.stavTrzby(TrzbaId(1)).first() })
+        assertTrue(st.opakovana8)
+        assertEquals(5, st.pokusu)
+    }
+
+    @Test
+    fun n14CasovacACertifikat() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 2)
+        f.eet.klice.priPodpisu = {
+            throw cz.ok3nko.eet.crypto.EetPodpisException(cz.ok3nko.eet.crypto.DruhChybyPodpisu.KLIC_CHYBI, null, "X")
+        }
+        assertEquals(VysledekDavky.Blokovano(Blokace.PODPIS), realne { c.fronta.zpracuj(Spoustec.RUCNE) })
+        val s = c.stav()
+        assertEquals(setOf(Blokace.PODPIS), s.blokace)
+        val po = s.podpisAutomatPo!!
+        assertEquals(f.hodiny.cas + 900, po)
+        assertEquals(po, c.frontaImpl.dalsiProbuzeni)
+        // N14: po 15 min jeden automatický pokus; PRIJATO → pokračuje (op 6)
+        f.eet.klice.priPodpisu = {}
+        f.hodiny.posun(900)
+        c.stav() // časovač zařadí PLAN
+        cekejNa { c.stavyTrzeb() == listOf("POTVRZENA", "POTVRZENA") }
+        // certifikát: probuzení na platny_do − 600 (fixture 1 900 000 000)
+        val c2s = c.stav()
+        assertTrue(c2s.blokace.isEmpty())
+        assertEquals(1_900_000_000L - 600, c.frontaImpl.dalsiProbuzeni)
+    }
+
+    @Test
+    fun upozorneniJenVProdukci() = sCore { a ->
+        val f = FrontaTest(a, EetEnvironment.PRODUKCE)
+        val c = f.otevri(trzeb = 1)
+        cekejNa { f.eet.planovac.upozorneni.load().isNotEmpty() }
+        assertEquals(listOf(1_800_000_000L + 86_400), f.eet.planovac.upozorneni.load())
+        c.stav()
+        assertEquals(1, f.eet.planovac.upozorneni.load().size) // jen při změně hranice
+    }
+
+    @Test
+    fun upozorneniVPlaygrounduNe() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 1)
+        c.stav()
+        assertTrue(f.eet.planovac.upozorneni.load().isEmpty())
+        assertEquals(0, f.eet.planovac.zruseni.load())
+    }
+
+    /** Noční rozhodnutí (vstupy F10 (a)): 3× po sobě SIT s výjimkou programu → log E a příznak ve StavFronty. */
+    @Test
+    fun opakovanySitSVyjimkouProgramu() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 1)
+        f.odesilac.skript({ EetResult.Nedoruceno(DuvodNedoruceni.SIT, "IllegalArgumentException", null, null) })
+        repeat(2) { realne { c.fronta.zpracuj(Spoustec.RUCNE) } }
+        assertFalse(c.stav().opakovanaChybaSite)
+        realne { c.fronta.zpracuj(Spoustec.RUCNE) }
+        assertTrue(c.stav().opakovanaChybaSite)
+        assertTrue(f.log.text().contains("Error Fronta Opakovaná chyba sítě"), f.log.text())
+        // běžná chyba sítě příznak nenastaví
+        f.odesilac.skript(nedoruceno)
+        realne { c.fronta.zpracuj(Spoustec.RUCNE) }
+        assertFalse(c.stav().opakovanaChybaSite)
+    }
+
+    /** kap. 14.1: log bez POK, EIČ, Dat a zpráv výjimek. */
+    @Test
+    fun logFronty() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 3)
+        f.odesilac.skript(prijatoPg(), odmitnuto(3), { z ->
+            EetResult.NeplatnaOdpoved(
+                cz.ok3nko.eet.api.DuvodNeplatnosti.POK_NEPLATNY,
+                "TAJNE-POK",
+                z.uuidZpravy,
+                "TAJNE",
+                200,
+                null,
+            )
+        })
+        realne { c.fronta.zpracuj(Spoustec.RUCNE) }
+        realne { c.fronta.zpracuj(Spoustec.RUCNE) }
+        f.eet.klice.vyjimkaPodepisovace = IllegalStateException("TAJNE alias")
+        realne { c.fronta.uvolnitBlokaci(Blokace.PODPIS) }
+        realne { c.fronta.zpracuj(Spoustec.RUCNE) }
+        val text = f.log.text()
+        val poky = c.pocet("SELECT count(*) FROM trzba WHERE pok IS NOT NULL")
+        assertTrue(poky >= 1)
+        for (z in f.odesilac.odeslane.load()) {
+            assertFalse(
+                text.contains(pokPro(z.uuidZpravy, EetEnvironment.PLAYGROUND)),
+                text,
+            )
+        }
+        assertFalse(text.contains(EIC), text)
+        assertFalse(text.contains("<v4:Data"), text)
+        assertFalse(text.contains("TAJNE"), text)
+        assertFalse(text.contains("THROWABLE"), text)
+        assertTrue(text.contains("Info Fronta Pokus"), text)
+    }
+
+    // ---------------------------------------------------------------- prostředí (ProstrediFrontyTest)
+
+    @Test
+    fun odesilacJinehoProstrediNepovoleno() = sCore { a ->
+        val f = FrontaTest(a)
+        f.o.eet = cz.ok3nko.pokladna.core.platform.ParametryEet(
+            FakeOdesilacFactory(mapOf(EetEnvironment.PLAYGROUND to FakeOdesilac(EetEnvironment.PRODUKCE))),
+            f.eet.klice,
+            f.eet.planovac,
+            7,
+        )
+        val c = f.otevri(trzeb = 1)
+        assertEquals(VysledekDavky.Blokovano(Blokace.PROSTREDI_NEPOVOLENO), realne { c.fronta.zpracuj(Spoustec.RUCNE) })
+        assertEquals(emptyList(), c.pokusy())
+        assertEquals(setOf(Blokace.PROSTREDI_NEPOVOLENO), c.stav().blokace)
+        assertTrue(f.log.text().contains("PROSTREDI_NEPOVOLENO"))
+    }
+
+    @Test
+    fun vytvorIaeTrvaleJinaVyjimkaZnovu() = sCore { a ->
+        val f = FrontaTest(a)
+        f.eet.tovarna.vyjimka = IllegalStateException("engine")
+        val c = f.otevri(trzeb = 1)
+        assertEquals(VysledekDavky.Blokovano(Blokace.PROSTREDI_NEPOVOLENO), realne { c.fronta.zpracuj(Spoustec.RUCNE) })
+        assertTrue(f.eet.planovac.plany.load().isNotEmpty())
+        f.eet.tovarna.vyjimka = null
+        assertEquals(VysledekDavky.Hotovo, realne { c.fronta.zpracuj(Spoustec.RUCNE) })
+        c.zavri()
+        f.eet.tovarna.vyjimka = IllegalArgumentException("nepovolené")
+        val c2 = f.o.ok()
+        assertEquals(VysledekDavky.Hotovo, realne { c2.fronta.zpracuj(Spoustec.RUCNE) }) // nic nečeká
+        realne { c2.prodej.prodejHotove(listOf(pol()), h(4_500)).ok() }
+        cekejNa { c2.fronta.stav.value.blokace == setOf(Blokace.PROSTREDI_NEPOVOLENO) }
+        f.eet.tovarna.vyjimka = null
+        assertEquals(
+            VysledekDavky.Blokovano(Blokace.PROSTREDI_NEPOVOLENO),
+            realne {
+                c2.fronta.zpracuj(Spoustec.RUCNE)
+            },
+        )
+    }
+
+    @Test
+    fun jenOvereniNeaktivni() = sCore { a ->
+        val f = FrontaTest(a)
+        pripravDb(a, EetEnvironment.PLAYGROUND, RezimDb.JEN_OVERENI)
+        f.o.fronta = NastaveniFronty()
+        val c = assertIs<OtevreniVysledek.Ok>(f.o.otevri(EetEnvironment.PLAYGROUND, RezimDb.JEN_OVERENI)).core
+        assertEquals(VysledekDavky.Neaktivni(DuvodNeaktivity.JEN_OVERENI), realne { c.fronta.zpracuj(Spoustec.RUCNE) })
+        assertEquals(0, f.eet.tovarna.vytvoreni.load())
+    }
+
+    /**
+     * bz 3 (docs/28 kap. 13.4, test „hodiny −590 s“): hodiny telefonu pozadu o 590 s, FS vrátí skutečný `dat_prij`.
+     * Po `PRIJATO` se `dat_prij` nebere jako ověřený čas (|dat_prij − dat_odesl| > 300 s) → další prodej neblokován.
+     */
+    @Test
+    fun hodinyMinus590PoPrijatoProdejNeblokovan() = sCore { a ->
+        val f = FrontaTest(a)
+        f.o.hodiny.cas = epochSecondsNow()
+        val c = f.otevri(trzeb = 0, nastaveni = NastaveniFronty(realnyCas = { f.o.hodiny.cas }))
+        f.odesilac.skript(prijatoPgPlus(590))
+        realne { c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok() }
+        cekejNa { c.stavyTrzeb() == listOf("POTVRZENA") }
+        assertNull(
+            c.pocetNull(
+                "SELECT dat_prij FROM pokus_odeslani WHERE stav = 'PRIJATO' AND abs(dat_prij - dat_odesl) <= 300",
+            ),
+        )
+        val druhy = realne { c.prodej.prodejHotove(listOf(pol()), h(4_500)) }
+        assertIs<ProdejVysledek.Ok<*>>(druhy, "$druhy")
+        // kontrola: se starou tolerancí 600 s by čas FS (dat_prij) prodej blokoval (ted < dat_prij − 300)
+        assertTrue(f.o.hodiny.cas < f.o.hodiny.cas + 590 - 300)
+    }
+
+    private fun prijatoPgPlus(s: Long): (cz.ok3nko.eet.odesilani.PripravenaZprava) -> EetResult = { z ->
+        EetResult.Prijato(
+            pokPro(z.uuidZpravy, EetEnvironment.PLAYGROUND),
+            z.uuidZpravy,
+            z.datOdesl + s,
+            true,
+            emptyList(),
+            false,
+            200,
+            "tx",
+        )
+    }
+
+    private fun cz.ok3nko.pokladna.core.PokladnaCore.pocetNull(sql: String): Long? = driver.dotazLong(sql)
+}

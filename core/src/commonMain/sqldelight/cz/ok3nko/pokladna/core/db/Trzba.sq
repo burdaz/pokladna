@@ -255,3 +255,81 @@ SELECT count(*) FROM trzba WHERE stav_eet IN ('CEKA', 'ODMITNUTA') AND eic_popl 
 -- ProdejService.posledniTrzba (docs/25 kap. 3.2): UI ji načte po zrušeném nebo ztraceném výsledku prodeje
 posledniTrzba:
 SELECT id, porad_cis, dat_trzby FROM trzba ORDER BY id DESC LIMIT 1;
+
+-- Fronta (docs/28 kap. 3.4). Podmínky částečných indexů literálem (S4). Zápisové labely jen fronta/RepozitarFronty.kt (Z18).
+kOdeslani:
+SELECT id, prostredi, porad_cis, data_xml, dat_trzby FROM trzba WHERE id = :id AND stav_eet = 'CEKA';
+
+-- kurzor (dat_trzby, id) místo NOT IN (op 12); RUCNE ignoruje backoff tržby (op 5); dalsi_pokus_po > ted + 3600 =
+-- pojistka proti hodinám posunutým zpět (strop backoffu tržby je 1 h)
+dalsiKOdeslani:
+SELECT t.id, t.prostredi, t.porad_cis, t.data_xml, t.dat_trzby FROM trzba t
+WHERE t.stav_eet = 'CEKA'
+  AND (t.dat_trzby > :d OR (t.dat_trzby = :d AND t.id > :i))
+  AND (:ignorujBackoff = 1 OR t.dalsi_pokus_po IS NULL OR t.dalsi_pokus_po <= :ted OR t.dalsi_pokus_po > :ted + 3600)
+  AND NOT EXISTS (SELECT 1 FROM pokus_odeslani p WHERE p.trzba_id = t.id AND p.stav = 'PROBIHA')
+ORDER BY t.dat_trzby, t.id LIMIT 1;
+
+neuspech:
+UPDATE trzba SET dalsi_pokus_po = :po WHERE id = :id AND stav_eet = 'CEKA';
+
+odmitnout:
+UPDATE trzba SET stav_eet = 'ODMITNUTA', dalsi_pokus_po = NULL WHERE id = :id AND stav_eet = 'CEKA';
+
+znovuZaradit:
+UPDATE trzba SET stav_eet = 'CEKA', dalsi_pokus_po = NULL WHERE id = :id AND stav_eet = 'ODMITNUTA';
+
+-- N10 (docs/16 kap. 4.5): PRIJATO ruší backoff tržeb, jejichž poslední pokus skončil kódem 8
+zrusitBackoffKodu8:
+UPDATE trzba SET dalsi_pokus_po = NULL
+WHERE stav_eet = 'CEKA' AND dalsi_pokus_po IS NOT NULL
+  AND (SELECT p.kod_chyby FROM pokus_odeslani p WHERE p.trzba_id = trzba.id ORDER BY p.id DESC LIMIT 1) = 8;
+
+-- Lhůty R7 [F5]: počet, nejstarší, ≥ 24 h (i budoucí nad tedRef + 300 s), ≥ 48 h, budoucí
+souhrnCeka:
+SELECT count(*) AS pocet, min(dat_trzby) AS nejstarsi,
+  count(CASE WHEN :tedRef - dat_trzby >= 86400 OR dat_trzby > :tedRef + 300 THEN 1 END) AS po24h,
+  count(CASE WHEN :tedRef - dat_trzby >= 172800 THEN 1 END) AS po48h,
+  count(CASE WHEN dat_trzby > :tedRef + 300 THEN 1 END) AS budouci
+FROM trzba WHERE stav_eet = 'CEKA';
+
+souhrnOdmitnute:
+SELECT count(*) AS pocet, min(dat_trzby) AS nejstarsi,
+  count(CASE WHEN :tedRef - dat_trzby >= 86400 OR dat_trzby > :tedRef + 300 THEN 1 END) AS po24h,
+  count(CASE WHEN :tedRef - dat_trzby >= 172800 THEN 1 END) AS po48h,
+  count(CASE WHEN dat_trzby > :tedRef + 300 THEN 1 END) AS budouci
+FROM trzba WHERE stav_eet = 'ODMITNUTA';
+
+-- Časovač (docs/28 kap. 7.4): nejbližší hranice 24/48 h po tedRef
+nejblizsiHraniceCeka:
+SELECT min(h) AS hranice FROM (SELECT dat_trzby + 86400 AS h FROM trzba WHERE stav_eet = 'CEKA'
+                   UNION ALL SELECT dat_trzby + 172800 FROM trzba WHERE stav_eet = 'CEKA') WHERE h > :tedRef;
+
+nejblizsiHraniceOdmitnute:
+SELECT min(h) AS hranice FROM (SELECT dat_trzby + 86400 AS h FROM trzba WHERE stav_eet = 'ODMITNUTA'
+                   UNION ALL SELECT dat_trzby + 172800 FROM trzba WHERE stav_eet = 'ODMITNUTA') WHERE h > :tedRef;
+
+-- D3 [F4]: tržby CEKA s ≥ :minPocet pokusy DOCASNA_CHYBA/8, první z nich nejpozději :ted − :minStariS
+opakovana8:
+SELECT t.id FROM trzba t WHERE t.stav_eet = 'CEKA'
+  AND (SELECT count(*) FROM pokus_odeslani p WHERE p.trzba_id = t.id
+         AND p.stav = 'DOCASNA_CHYBA' AND p.kod_chyby = 8) >= :minPocet
+  AND (SELECT min(p.ukonceno) FROM pokus_odeslani p WHERE p.trzba_id = t.id
+         AND p.stav = 'DOCASNA_CHYBA' AND p.kod_chyby = 8) <= :ted - :minStariS;
+
+stavTrzby:
+SELECT stav_eet, pok, dat_prij, dalsi_pokus_po, dat_trzby FROM trzba WHERE id = :id;
+
+eicTrzby:
+SELECT eic_popl FROM trzba WHERE id = :id;
+
+pocetCekajicich:
+SELECT count(*) FROM trzba WHERE stav_eet = 'CEKA';
+
+-- Review PR 6 (op 1): nejbližší konec backoffu tržeb – doslání se plánuje samo (FrontaEet, časovač)
+minDalsiPokus:
+SELECT min(dalsi_pokus_po) AS pristi FROM trzba WHERE stav_eet = 'CEKA';
+
+-- N1 (review PR 6, op 1): konec backoffu dané tržby
+dalsiPokusTrzby:
+SELECT dalsi_pokus_po FROM trzba WHERE id = :id AND stav_eet = 'CEKA';

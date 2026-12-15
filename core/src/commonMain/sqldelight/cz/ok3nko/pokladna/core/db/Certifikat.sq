@@ -67,3 +67,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 -- Detekce zařízení (docs/24 kap. 2.4): alias aktivního certifikátu (existujeAlias v trezoru)
 aktivniAlias:
 SELECT alias FROM certifikat WHERE aktivni = 1;
+
+-- Fronta (docs/28 kap. 3.4, 9): certifikát pro pokus z DB [F7]; T4 kontroluje platnost a prefix aliasu
+aktivni:
+SELECT id, alias, der, platny_od, platny_do FROM certifikat WHERE aktivni = 1;

@@ -213,3 +213,36 @@ SELECT cas, detail FROM udalost
 WHERE typ IN ('ROZHODNUTI_ZARIZENI', 'KLON_INSTALACE', 'RESTART_RADY', 'ZMENA_POKLADNY')
   AND (instr(detail, ';rucne=') > 0 OR instr(detail, ';posledni=') > 0 OR instr(detail, ';rokOdl=') > 0)
   AND cas >= :od;
+
+-- Fronta (docs/28 kap. 5.1; review PR 6 op 2 = bz 4): audit BLOKACE cíleně – bez okna, aby blokace nevypadla
+-- počtem dalších auditů (pokusy pri_blokaci). Audity daného pokusu po zásahu (detail '…;pokus=<id>;…'):
+blokacePokusu:
+SELECT detail FROM udalost
+WHERE typ = 'BLOKACE' AND id > :idZasahu AND instr(detail, ';pokus=' || :pokus || ';') > 0;
+
+-- … a SYSTEMOVA ze zápisu nebo z odesli po zásahu, bez limitu (vzniká jen při chybě programu)
+blokaceZBehu:
+SELECT detail FROM udalost
+WHERE typ = 'BLOKACE' AND id > :idZasahu
+  AND (instr(detail, ';zdroj=ZAPIS;') > 0 OR instr(detail, ';zdroj=ODESLI;') > 0);
+
+-- docs/31 kap. 5.7 (řez certifikátu): poslední opakovaný import aktivního certifikátu (detail 'id=<id>;…;opakovany=1;…')
+posledniOpakovanyImport:
+SELECT detail FROM udalost
+WHERE typ = 'CERTIFIKAT_IMPORT' AND :prefix = substr(detail, 1, length(:prefix)) AND instr(detail, ';opakovany=1;') > 0
+ORDER BY id DESC LIMIT 1;
+
+-- docs/28 kap. 13.4 [DOH-8]: poslední potvrzení času s důvodem z allowlistu a bez ';zdroj=FS'
+posledniPotvrzeniCasu:
+SELECT id, cas, detail FROM udalost
+WHERE typ = 'NEVEROHODNY_CAS'
+  AND (:p1 = substr(detail, 1, length(:p1)) OR :p2 = substr(detail, 1, length(:p2))
+       OR :p3 = substr(detail, 1, length(:p3)))
+  AND instr(detail, ';zdroj=FS') = 0
+ORDER BY id DESC LIMIT 1;
+
+-- docs/28 kap. 13.4: ODCHYLKA_CASU s prefixem detailu po id
+odchylkaCasuPo:
+SELECT id, cas FROM udalost
+WHERE typ = 'ODCHYLKA_CASU' AND id > :id AND :prefix = substr(detail, 1, length(:prefix))
+ORDER BY id DESC LIMIT 1;

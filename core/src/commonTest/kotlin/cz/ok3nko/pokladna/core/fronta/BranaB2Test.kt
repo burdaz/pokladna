@@ -1,0 +1,142 @@
+@file:OptIn(kotlin.concurrent.atomics.ExperimentalAtomicApi::class)
+
+package cz.ok3nko.pokladna.core.fronta
+
+import cz.ok3nko.eet.api.DruhFaultu
+import cz.ok3nko.eet.api.DuvodNedoruceni
+import cz.ok3nko.eet.api.EetEnvironment.PLAYGROUND
+import cz.ok3nko.eet.api.EetEnvironment.PRODUKCE
+import cz.ok3nko.eet.api.EetResult
+import cz.ok3nko.eet.odesilani.OdeslaniVysledek
+import cz.ok3nko.eet.transport.OVERENI_PODPISU_ODPOVEDI
+import cz.ok3nko.pokladna.core.db.cekejNa
+import cz.ok3nko.pokladna.core.db.h
+import cz.ok3nko.pokladna.core.db.ok
+import cz.ok3nko.pokladna.core.db.pol
+import cz.ok3nko.pokladna.core.db.radky
+import cz.ok3nko.pokladna.core.db.realne
+import cz.ok3nko.pokladna.core.db.sCore
+import cz.ok3nko.pokladna.core.model.DuvodPokusu
+import cz.ok3nko.pokladna.core.model.Spoustec
+import cz.ok3nko.pokladna.core.model.TrzbaId
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotSame
+import kotlin.test.assertTrue
+
+/** docs/28 kap. 10.3: B-2 jako 3. vrstva v core (BranaB2CoreTest), vazba na ověření podpisu (BranaB2VazbaTest). */
+class BranaB2Test {
+    private val uuid = "3f1a2b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b"
+    private val prijatoProd = OdeslaniVysledek(
+        EetResult.Prijato(
+            "aaaaaaaa-bbbbbbbb-cccccccc-dddddddd-01",
+            uuid,
+            1_800_000_000,
+            false,
+            emptyList(),
+            false,
+            200,
+            null,
+        ),
+        10,
+        100,
+    )
+
+    /**
+     * Produkční DB s továrnou, která pro PRODUKCI odesílač VRÁTÍ (bz 1): pro každý spouštěč se `vytvor`, `podepisovac`
+     * ani `sign` nezavolají, pokus nevznikne, tržby čekají a `StavFronty.blokace = {PROSTREDI_NEPOVOLENO}`.
+     */
+    @Test
+    fun produkceZavrenaProVsechnySpoustece() = sCore { a ->
+        val f = FrontaTest(a, PRODUKCE)
+        val c = f.otevri(trzeb = 2) { t -> t.odmitni(t.trzba()) } // + jedna ODMITNUTA tržba (fixture)
+        val pokusuPred = c.pocet("SELECT count(*) FROM pokus_odeslani")
+        for (s in Spoustec.entries) {
+            assertEquals(VysledekDavky.Blokovano(Blokace.PROSTREDI_NEPOVOLENO), realne { c.fronta.zpracuj(s) }, "$s")
+        }
+        // zásahy: znovuzařazení odmítnuté a dávka; uvolnění B-2 zásahem nejde
+        assertEquals(ZasahVysledek.Ok, realne { c.fronta.znovuZaradit(TrzbaId(3)) })
+        assertEquals(ZasahVysledek.NelzeUvolnit, realne { c.fronta.uvolnitBlokaci(Blokace.PROSTREDI_NEPOVOLENO) })
+        assertEquals(VysledekDavky.Blokovano(Blokace.PROSTREDI_NEPOVOLENO), realne { c.fronta.zpracuj(Spoustec.RUCNE) })
+        // N14 automat ani časovač B-2 neobejdou
+        assertFalse(realne { c.frontaImpl.blokace() }.automat)
+        // první pokus po prodeji → PRVNI_POKUS_BLOKOVAN
+        val t = realne { c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok() }
+        cekejNa { c.udalostiTypu("PRVNI_POKUS_BLOKOVAN").any { it.endsWith(";blokace=PROSTREDI_NEPOVOLENO") } }
+        assertTrue(
+            c.udalostiTypu("PRVNI_POKUS_BLOKOVAN").contains("trzba=${t.id.hodnota};blokace=PROSTREDI_NEPOVOLENO"),
+        )
+        cekejNa { c.fronta.stav.value.blokace == setOf(Blokace.PROSTREDI_NEPOVOLENO) }
+        assertEquals(0, f.eet.tovarna.vytvoreni.load())
+        assertEquals(0, f.eet.klice.podepisovacu.load())
+        assertEquals(0, f.eet.klice.podpisu.load())
+        assertEquals(0, f.odesilac.pocet)
+        assertEquals(pokusuPred, c.pocet("SELECT count(*) FROM pokus_odeslani"))
+        assertEquals(0L, c.pocet("SELECT count(*) FROM trzba WHERE stav_eet = 'POTVRZENA'"))
+    }
+
+    /** Tripwire (a): výchozí zdroj je fail-closed – nahrazení `{ true }` test shodí. */
+    @Test
+    fun vychoziZdrojJeFailClosed() {
+        val vstupy = listOf(
+            prijatoProd,
+            OdeslaniVysledek(EetResult.Nedoruceno(DuvodNedoruceni.SIT, "x", null, null), 0, 0),
+            OdeslaniVysledek(EetResult.SoapFault(DruhFaultu.SERVER, "s", "x", 500, null), 0, 0),
+        )
+        for (o in vstupy) assertTrue(ZdrojOvereniPodpisu.VYCHOZI.overeno(o) != true)
+        assertTrue(ZdrojOvereniPodpisu.zdrojOvereniPro(PRODUKCE).overeno(prijatoProd) != true)
+    }
+
+    /**
+     * Tripwire (b): s otevřenou bránou `core` musí produkce dostat jiný než výchozí zdroj, který podvržený `Prijato`
+     * bez platného podpisu odmítne. Přepnutí konstant bez skutečného ověření podpisu test shodí.
+     */
+    @Test
+    fun otevrenaBranaVyzadujeSkutecnyZdroj() {
+        assertFalse(OVERENI_PODPISU_ODPOVEDI)
+        assertFalse(PolitikaProstredi.OSTRY_PROVOZ_CORE)
+        if (PolitikaProstredi.OSTRY_PROVOZ_CORE || OVERENI_PODPISU_ODPOVEDI) {
+            val z = ZdrojOvereniPodpisu.zdrojOvereniPro(PRODUKCE)
+            assertNotSame(ZdrojOvereniPodpisu.VYCHOZI, z)
+            assertEquals(false, z.overeno(prijatoProd))
+        }
+    }
+
+    @Test
+    fun klasifikaceVProdukciVyzadujeOverenyPodpis() {
+        for (o in listOf(null, false)) {
+            val v = assertIs<Vysledek.Neplatna>(Klasifikace.vyhodnot(prijatoProd, uuid, PRODUKCE, o))
+            assertEquals(DuvodPokusu.PODPIS_NEOVEREN, v.duvod)
+        }
+        assertIs<Vysledek.Prijato>(Klasifikace.vyhodnot(prijatoProd, uuid, PRODUKCE, true))
+    }
+
+    /** ZdrojOvereniTest: hodnota zdroje dojde beze změny do klasifikace i do `pokus_odeslani.podpis_overen`. */
+    private fun zdroj(hodnota: Boolean?, ocekavano: String) = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 1, nastaveni = NastaveniFronty(zdrojOvereni = ZdrojOvereniPodpisu { hodnota }))
+        assertEquals(VysledekDavky.Hotovo, realne { c.fronta.zpracuj(Spoustec.RUCNE) })
+        assertEquals(listOf("PRIJATO|$ocekavano"), c.driver.radky("SELECT stav, podpis_overen FROM pokus_odeslani", 2))
+    }
+
+    @Test
+    fun zdrojOvereniTrue() = zdroj(true, "1")
+
+    @Test
+    fun zdrojOvereniFalse() = zdroj(false, "0")
+
+    @Test
+    fun zdrojOvereniNull() = zdroj(null, "∅")
+
+    @Test
+    fun pgPodpisNevyzaduje() {
+        val o = OdeslaniVysledek(
+            EetResult.Prijato("aaaaaaaa-bbbbbbbb-cccccccc-dddddddd-ff", uuid, 1, true, emptyList(), false, 200, null),
+            1,
+            1,
+        )
+        assertIs<Vysledek.Prijato>(Klasifikace.vyhodnot(o, uuid, PLAYGROUND, null))
+    }
+}

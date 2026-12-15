@@ -1,0 +1,54 @@
+package cz.ok3nko.pokladna.core.platform
+
+import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.eet.crypto.EetSigner
+import cz.ok3nko.eet.odesilani.EetOdesilacFactory
+import kotlin.time.Duration
+
+// Platformní rozhraní fronty EET (docs/28 kap. 2.2) – implementuje `shared` (PR 4, PR 7); v PR 6 jen fake v testech.
+
+/**
+ * Úložiště klíče certifikátu [F7]: jen klíč; certifikát (id, alias, DER, platnost) čte `core` z DB. Bez I/O při
+ * vytvoření; chyby klíče se projeví v `sign()` a klasifikuje je `eet` (`EetPodpisException`). `core` před voláním
+ * ověří prefix aliasu podle prostředí DB (`eet-prod-`/`eet-pg-`, D12) a podepisovač vytvoří pro každý pokus znovu
+ * (bz 6). Požadavky na PR 4/7: (a) veřejný klíč pod aliasem musí odpovídat [certifikatDer], jinak `KLIC_CHYBI`;
+ * (b) iOS `kSecAttrService` podle prostředí; (c) klíč neexportovatelný, podepisovač bez kešování přes změnu
+ * certifikátu.
+ */
+fun interface UlozisteKlicu {
+    fun podepisovac(prostredi: EetEnvironment, alias: String, certifikatDer: ByteArray): EetSigner
+}
+
+/**
+ * Plánování odesílání na pozadí (docs/16 kap. 3.4, 5.12; skutečné PR 7).
+ *
+ * Smlouva pro PR 7 (Q-4b-2 A, 15. 12. 2026): [naplanuj] má **jeden slot na prostředí** – nový plán **nahrazuje**
+ * čekající (REPLACE, jako iOS `BGTaskScheduler`), nesčítá se ani neponechává starší. `core` na tom staví: plány,
+ * které musí přežít (např. pokus na `platny_od` certifikátu), obnovuje při každém blokovaném průchodu dávky a prvním
+ * pokusu, takže přepsání jiným plánem nebo posun hodin vyřeší další průchod. Výjimku z [naplanuj] `core` spolkne
+ * (log W) a plán zopakuje při dalším průchodu.
+ */
+interface PlanovacOdesilani {
+    /** Spustit `zpracuj(PLAN)` nejdříve za [nejdrive]; nahrazuje dřívější plán téhož prostředí. */
+    fun naplanuj(prostredi: EetEnvironment, nejdrive: Duration)
+
+    /** Upozornění na hranici 24 h (R7); `core` volá jen při změně hranice, v PLAYGROUNDU nikdy [D]. */
+    fun naplanujUpozorneni(prostredi: EetEnvironment, cas: Long)
+
+    /** Zrušit upozornění; nevolá se, dokud existují odložené DB (Q8 A). */
+    fun zrusUpozorneni(prostredi: EetEnvironment)
+}
+
+/**
+ * Parametry fronty EET – **povinný** parametr `OtevreniParametry` (bez výchozí hodnoty: zapomenutá fronta = tichý
+ * release bez odesílání, docs/28 kap. 2.2).
+ *
+ * @param odesilace z povolených prostředí buildu (docs/27 `povoleneDb`); `vytvor` jen při otevřené politice
+ * @param verzeAplikace `versionCode`; aktualizace uvolní blokace `SYSTEMOVA` a `ODPOVED_PROSTREDI`
+ */
+class ParametryEet(
+    val odesilace: EetOdesilacFactory,
+    val klice: UlozisteKlicu,
+    val planovac: PlanovacOdesilani,
+    val verzeAplikace: Int,
+)

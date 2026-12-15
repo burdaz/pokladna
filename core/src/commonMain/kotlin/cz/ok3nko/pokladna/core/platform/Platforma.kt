@@ -4,7 +4,14 @@ import cz.ok3nko.eet.api.EetEnvironment
 
 // Platformní rozhraní, která implementuje `shared` (docs/16 kap. 3.4, docs/22 kap. 2.2, docs/24 kap. 2.2).
 
-/** Hodiny: [ted] = epoch sekundy (čas tržeb, auditu), [monotonicMs] = monotónní milisekundy (měření). */
+/**
+ * Hodiny: [ted] = epoch sekundy (čas tržeb, auditu), [monotonicMs] = monotónní milisekundy (měření).
+ *
+ * Smlouva pro PR 7 (docs/28 kap. 2.2, [DOH-8]): [ted] = `epochSecondsNow()` (stejný zdroj jako `dat_odesl` v `eet`);
+ * [monotonicMs] **zahrnuje hluboký spánek** (Android `elapsedRealtime`, iOS `mach_continuous_time`) – platí pro
+ * hlídání času, globální backoff fronty i limit dávky. Testy (`FakeHodiny`) posouvají monotónní čas ručně; spánek
+ * = posun obou hodnot.
+ */
 interface Hodiny {
     fun ted(): Long
     fun monotonicMs(): Long
