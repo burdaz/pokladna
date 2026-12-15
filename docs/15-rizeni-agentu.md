@@ -31,6 +31,8 @@ Definice jsou v `.claude/agents/<jméno>.md`: frontmatter `name`, `description`,
 - `tester` výchozí sonnet; testy pro modul `eet` a kritické části `core` volat s `model: opus`.
 - **Kritické části** (pro `tester` opus, model nesnižovat; pro `koder` platí opus jen u `eet` a schématu/migrací DB): modul `eet`; v `core` fronta EET, číselná řada, klíče a certifikáty, migrace `.sqm` a otevření/obnova DB, záloha a obnova, oddělení prostředí, storno. Agent spuštěný se sonnet na takovou změnu se zastaví a vrátí úkol řídicí session.
 
+**Úpravy souborů** dělají agenti i sessions jen nástroji Edit/Write, nikdy přes `sed -i`, `perl -i` ani `python`/shell skripty. Zamítnutý příkaz se neobchází jiným tvarem (autor 15. 12. 2026, po noci 14.–15. 12.).
+
 ## Standardní postup úkolu
 
 1. **architekt** → návrh nebo ADR (varianty, doporučení).

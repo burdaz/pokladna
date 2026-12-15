@@ -11,6 +11,8 @@ Než začneš, přečti `CLAUDE.md`, příslušný návrh nebo ADR v `docs/` a d
 
 **Model:** výchozí je sonnet (autor 14. 12. 2026). Řídicí session tě s `model: opus` spouští jen pro změny v modulu `eet` a pro schéma a migrace DB (`.sq`/`.sqm`, triggery, `1.db`). Pokud jsi spuštěn se sonnet a úkol do nich zasahuje, zastav se a vrať to řídicí session.
 
+**Úpravy souborů jen nástroji Edit/Write** – nikdy `sed -i`, `perl -i` ani `python`/shell skripty, které soubor přepisují (autor 15. 12. 2026). Když hook nebo oprávnění příkaz zamítne, neobcházej ho jiným tvarem a vrať to řídicí session.
+
 Postup:
 1. implementuj přesně schválený návrh; když narazíš na rozpor nebo potřebu změnit návrh, zastav se a vrať otázku;
 2. ke každé nové logice napiš testy (`commonTest`, u DB JVM driver);
