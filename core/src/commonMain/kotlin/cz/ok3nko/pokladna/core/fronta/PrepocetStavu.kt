@@ -225,7 +225,7 @@ internal class PrepocetStavu(
     /**
      * Nejbližší probuzení (op 19): hranice 24/48 h, `platny_do − 600`, `platny_od` (Q-4b-2 A, proti hodinám telefonu
      * jako `VyhodnoceniBlokaci`), N14, konec backoffu tržeb (review PR 6). Hranice certifikátu jen přepočítají stav –
-     * pokus na `platny_od` plánuje výhradně fronta (`FrontaEet.planujPlatnostOd`), časovač nic nezařazuje.
+     * pokus na `platny_od` plánuje výhradně fronta (`FrontaEet.doPlatnostiOd`), časovač nic nezařazuje.
      */
     internal fun probuzeni(p: Prepocet, ted: Long): Long? {
         val cert = p.platnyDo?.let { it - VyhodnoceniBlokaci.REZERVA_PLATNOSTI_S }?.takeIf { it > p.ref }

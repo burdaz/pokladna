@@ -124,7 +124,13 @@ internal class FakePlanovac : PlanovacOdesilani {
     val upozorneni = AtomicReference<List<Long>>(emptyList())
     val zruseni = AtomicInt(0)
 
-    override fun naplanuj(prostredi: EetEnvironment, nejdrive: Duration) = plany.update { it + nejdrive }
+    /** Výjimka z [naplanuj] (platformní chyba plánovače); plán se pak nezaznamená. */
+    var vyjimka: Throwable? = null
+
+    override fun naplanuj(prostredi: EetEnvironment, nejdrive: Duration) {
+        vyjimka?.let { throw it }
+        plany.update { it + nejdrive }
+    }
 
     override fun naplanujUpozorneni(prostredi: EetEnvironment, cas: Long) = upozorneni.update { it + cas }
 

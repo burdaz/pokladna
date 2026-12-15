@@ -19,9 +19,17 @@ fun interface UlozisteKlicu {
     fun podepisovac(prostredi: EetEnvironment, alias: String, certifikatDer: ByteArray): EetSigner
 }
 
-/** Plánování odesílání na pozadí (docs/16 kap. 3.4, 5.12; skutečné PR 7). */
+/**
+ * Plánování odesílání na pozadí (docs/16 kap. 3.4, 5.12; skutečné PR 7).
+ *
+ * Smlouva pro PR 7 (Q-4b-2 A, 15. 12. 2026): [naplanuj] má **jeden slot na prostředí** – nový plán **nahrazuje**
+ * čekající (REPLACE, jako iOS `BGTaskScheduler`), nesčítá se ani neponechává starší. `core` na tom staví: plány,
+ * které musí přežít (např. pokus na `platny_od` certifikátu), obnovuje při každém blokovaném průchodu dávky a prvním
+ * pokusu, takže přepsání jiným plánem nebo posun hodin vyřeší další průchod. Výjimku z [naplanuj] `core` spolkne
+ * (log W) a plán zopakuje při dalším průchodu.
+ */
 interface PlanovacOdesilani {
-    /** Spustit `zpracuj(PLAN)` nejdříve za [nejdrive]. */
+    /** Spustit `zpracuj(PLAN)` nejdříve za [nejdrive]; nahrazuje dřívější plán téhož prostředí. */
     fun naplanuj(prostredi: EetEnvironment, nejdrive: Duration)
 
     /** Upozornění na hranici 24 h (R7); `core` volá jen při změně hranice, v PLAYGROUNDU nikdy [D]. */

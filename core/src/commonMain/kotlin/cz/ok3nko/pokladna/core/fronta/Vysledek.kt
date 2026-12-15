@@ -3,6 +3,7 @@ package cz.ok3nko.pokladna.core.fronta
 import cz.ok3nko.eet.api.Varovani
 import cz.ok3nko.pokladna.core.model.DuvodPokusu
 import cz.ok3nko.pokladna.core.model.Spoustec
+import kotlin.time.Duration
 
 /** Fáze selhaného zápisu (docs/28 kap. 2.3, 4.1, v2.1): rozliší, zda zpráva mohla opustit zařízení. */
 internal enum class ZapisFaze {
@@ -63,7 +64,8 @@ internal sealed interface Vysledek {
 
     // --- bez pokusu ---
 
-    data class Blokovano(val blokace: Blokace) : Vysledek
+    /** [planPlatnostOd] = plán na `platny_od` z kontroly T4 (Q-4b-2 A); naplánuje ho `poVysledku`. */
+    data class Blokovano(val blokace: Blokace, val planPlatnostOd: Duration? = null) : Vysledek
 
     data object UzBezi : Vysledek
 

@@ -2,6 +2,7 @@
 
 package cz.ok3nko.pokladna.core.fronta
 
+import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.epochSecondsNow
 import cz.ok3nko.pokladna.core.PokladnaCore
 import cz.ok3nko.pokladna.core.db.TestDb
@@ -13,16 +14,23 @@ import cz.ok3nko.pokladna.core.db.realne
 import cz.ok3nko.pokladna.core.db.sCore
 import cz.ok3nko.pokladna.core.model.Spoustec
 import cz.ok3nko.pokladna.core.model.TrzbaId
+import kotlinx.coroutines.delay
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Q-4b-2 A (autor 15. 12. 2026): blokace `CERT_NEPOUZITELNY` kvůli `platny_od > teď` naplánuje pokus přesně na
- * `platny_od` (přes `PlanovacOdesilani`, nejvýš jednou pro tentýž `platny_od`); po začátku platnosti `PLAN` dosílá.
+ * Q-4b-2 A (autor 15. 12. 2026): blokace `CERT_NEPOUZITELNY` kvůli `platny_od > teď` naplánuje pokus na
+ * `platny_od + 60 s` (přes `PlanovacOdesilani`); plán se obnovuje při každém blokovaném průchodu a po začátku
+ * platnosti `PLAN` dosílá.
  */
 class CertPlatnostOdTest {
+    private val blokovano = VysledekDavky.Blokovano(Blokace.CERT_NEPOUZITELNY)
+
     /** Aktivní certifikát s danou platností (místo výchozího z fixture – certifikát je v DB neměnný). */
     private fun certOd(od: Long, doo: Long = 1_900_000_000L): (TestDb) -> Unit = { t ->
         t.vlozCertifikat(t.certifikatRadek(aktivni = true) + mapOf("platny_od" to "$od", "platny_do" to "$doo"))
@@ -33,13 +41,16 @@ class CertPlatnostOdTest {
         return fronta.stav.value
     }
 
+    private fun FrontaTest.plany() = eet.planovac.plany.load()
+
     @Test
-    fun davkaBlokujeANaplanujeNaPlatnyOd() = sCore { a ->
+    fun davkaBlokujeANaplanujeNaPlatnyOdPlus60() = sCore { a ->
         val f = FrontaTest(a)
         val od = f.hodiny.cas + 7_200
         val c = f.otevri(trzeb = 1, cert = false, priprava = certOd(od))
-        assertEquals(VysledekDavky.Blokovano(Blokace.CERT_NEPOUZITELNY), realne { c.fronta.zpracuj(Spoustec.PLAN) })
-        assertEquals(listOf(7_200.seconds), f.eet.planovac.plany.load())
+        assertEquals(blokovano, realne { c.fronta.zpracuj(Spoustec.PLAN) })
+        assertEquals(60L, FrontaEet.REZERVA_PLATNOSTI_OD_S)
+        assertEquals(listOf(7_260.seconds), f.plany())
         assertEquals(emptyList(), c.pokusy())
         assertEquals(0, f.eet.klice.podepisovacu.load())
         // stav: blokace; časovač se probudí na platny_od jen kvůli přepočtu (nic nezařazuje)
@@ -47,30 +58,65 @@ class CertPlatnostOdTest {
         assertEquals(od, c.frontaImpl.dalsiProbuzeni)
     }
 
-    /** Žádné opakované plánování pro tentýž `platny_od` (dávka, RUCNE, první pokus, přepočet, posun hodin). */
+    /** Každý blokovaný průchod plán obnoví, vždy na týž cíl `platny_od + 60`; bez průchodu žádný plán (bez smyčky). */
     @Test
-    fun proTentyzPlatnyOdNejvysJednou() = sCore { a ->
+    fun nikdyNaJinyCilZadnaSmycka() = sCore { a ->
         val f = FrontaTest(a)
         val od = f.hodiny.cas + 7_200
         val c = f.otevri(trzeb = 1, cert = false, priprava = certOd(od))
-        repeat(3) {
-            assertEquals(
-                VysledekDavky.Blokovano(Blokace.CERT_NEPOUZITELNY),
-                realne { c.fronta.zpracuj(Spoustec.PLAN) },
-            )
-        }
-        assertEquals(
-            VysledekDavky.Blokovano(Blokace.CERT_NEPOUZITELNY),
-            realne { c.fronta.zpracuj(Spoustec.RUCNE) },
-        )
+        repeat(3) { assertEquals(blokovano, realne { c.fronta.zpracuj(Spoustec.PLAN) }) }
+        assertEquals(blokovano, realne { c.fronta.zpracuj(Spoustec.RUCNE) })
         c.frontaImpl.odesliPrvni(TrzbaId(1))
         cekejNa { c.udalostiTypu("PRVNI_POKUS_BLOKOVAN").isNotEmpty() }
+        cekejNa { f.plany().size == 5 }
         c.stav()
-        f.hodiny.posun(3_600) // stále před platny_od
-        assertEquals(VysledekDavky.Blokovano(Blokace.CERT_NEPOUZITELNY), realne { c.fronta.zpracuj(Spoustec.PLAN) })
+        realne { delay(300.milliseconds) } // přepočty a časovač nic neplánují
+        assertEquals(List(5) { 7_260.seconds }, f.plany())
+        f.hodiny.posun(3_600) // stále před platny_od: týž absolutní cíl
+        assertEquals(blokovano, realne { c.fronta.zpracuj(Spoustec.PLAN) })
         c.stav()
-        assertEquals(listOf(7_200.seconds), f.eet.planovac.plany.load())
+        assertEquals(List(5) { 7_260.seconds } + 3_660.seconds, f.plany())
         assertEquals(emptyList(), c.pokusy())
+    }
+
+    /** Jiný `naplanuj` plán přepíše (jeden slot, REPLACE) → další dávka z `PLAN` před `platny_od` ho obnoví. */
+    @Test
+    fun prepsanyPlanObnoviDalsiDavka() = sCore { a ->
+        val f = FrontaTest(a)
+        val od = f.hodiny.cas + 7_200
+        val c = f.otevri(trzeb = 1, cert = false, priprava = certOd(od))
+        assertEquals(blokovano, realne { c.fronta.zpracuj(Spoustec.PLAN) })
+        f.eet.planovac.naplanuj(EetEnvironment.PLAYGROUND, 1.minutes) // např. NikdoNeceka, backoff
+        f.hodiny.posun(60)
+        assertEquals(blokovano, realne { c.fronta.zpracuj(Spoustec.PLAN) })
+        assertEquals(7_200.seconds, f.plany().last())
+    }
+
+    /** Hodiny telefonu zpět → další průchod plánuje podle nového „teď“ na týž absolutní cíl. */
+    @Test
+    fun posunHodinZpet() = sCore { a ->
+        val f = FrontaTest(a)
+        val od = f.hodiny.cas + 7_200
+        val c = f.otevri(trzeb = 1, cert = false, priprava = certOd(od))
+        assertEquals(blokovano, realne { c.fronta.zpracuj(Spoustec.PLAN) })
+        f.hodiny.cas -= 3_600
+        assertEquals(blokovano, realne { c.fronta.zpracuj(Spoustec.PLAN) })
+        assertEquals(listOf(7_260.seconds, 10_860.seconds), f.plany())
+    }
+
+    /** Výjimku plánovače fronta spolkne (log W) a další průchod plán zopakuje. */
+    @Test
+    fun vyjimkaPlanovaceDalsiPruchodPlanuje() = sCore { a ->
+        val f = FrontaTest(a)
+        val od = f.hodiny.cas + 7_200
+        val c = f.otevri(trzeb = 1, cert = false, priprava = certOd(od))
+        f.eet.planovac.vyjimka = IllegalStateException("plánovač")
+        assertEquals(blokovano, realne { c.fronta.zpracuj(Spoustec.PLAN) })
+        assertEquals(emptyList(), f.plany())
+        assertTrue(f.log.text().contains("Plánovač: IllegalStateException"), f.log.text())
+        f.eet.planovac.vyjimka = null
+        assertEquals(blokovano, realne { c.fronta.zpracuj(Spoustec.PLAN) })
+        assertEquals(listOf(7_260.seconds), f.plany())
     }
 
     /** První pokus (R27 ho vynechá) → audit `PRVNI_POKUS_BLOKOVAN` a plán; po `platny_od` ho `PLAN` odešle. */
@@ -92,12 +138,13 @@ class CertPlatnostOdTest {
             listOf("trzba=${t.id.hodnota};blokace=CERT_NEPOUZITELNY"),
             c.udalostiTypu("PRVNI_POKUS_BLOKOVAN"),
         )
-        cekejNa { f.eet.planovac.plany.load().contains(7_200.seconds) }
+        cekejNa { f.plany().isNotEmpty() }
+        assertEquals(7_260.seconds, f.plany().last())
         assertEquals(emptyList(), c.pokusy())
         assertEquals(0, f.odesilac.pocet)
-        // před platny_od PLAN neodešle, po něm ano
+        // podmínka blokace je bez rezervy: před platny_od PLAN neodešle, od něj ano
         f.hodiny.posun(7_199)
-        assertEquals(VysledekDavky.Blokovano(Blokace.CERT_NEPOUZITELNY), realne { c.fronta.zpracuj(Spoustec.PLAN) })
+        assertEquals(blokovano, realne { c.fronta.zpracuj(Spoustec.PLAN) })
         f.hodiny.posun(1)
         assertEquals(VysledekDavky.Hotovo, realne { c.fronta.zpracuj(Spoustec.PLAN) })
         assertEquals(listOf("POTVRZENA"), c.stavyTrzeb())
@@ -105,7 +152,10 @@ class CertPlatnostOdTest {
         assertTrue(c.stav().blokace.isEmpty())
     }
 
-    /** T4 porovnává `platny_od` s `dat_odesl` (týž zdroj jako trigger `pokus_vznik`) → plán podle něj. */
+    /**
+     * T4 porovnává `platny_od` s `dat_odesl` (týž zdroj jako trigger `pokus_vznik`) → plán podle něj; u prvního
+     * pokusu je plán na `platny_od` poslední plánovací akcí (žádná 1 min).
+     */
     @Test
     fun kontrolaT4PlanujePodleDatOdesl() = sCore { a ->
         val f = FrontaTest(a)
@@ -116,8 +166,14 @@ class CertPlatnostOdTest {
             nastaveni = NastaveniFronty(realnyCas = { od - 100 }),
             priprava = certOd(od),
         )
-        assertEquals(VysledekDavky.Blokovano(Blokace.CERT_NEPOUZITELNY), realne { c.fronta.zpracuj(Spoustec.RUCNE) })
-        assertEquals(listOf(100.seconds), f.eet.planovac.plany.load())
+        assertEquals(blokovano, realne { c.fronta.zpracuj(Spoustec.RUCNE) })
+        assertEquals(listOf(160.seconds), f.plany())
+        c.frontaImpl.odesliPrvni(TrzbaId(1))
+        cekejNa { c.udalostiTypu("PRVNI_POKUS_BLOKOVAN").isNotEmpty() }
+        assertEquals(listOf("trzba=1;blokace=CERT_NEPOUZITELNY"), c.udalostiTypu("PRVNI_POKUS_BLOKOVAN"))
+        cekejNa { f.plany().size == 2 }
+        assertEquals(listOf(160.seconds, 160.seconds), f.plany())
+        assertFalse(1.minutes in f.plany())
         assertEquals(emptyList(), c.pokusy())
     }
 
@@ -135,8 +191,8 @@ class CertPlatnostOdTest {
         assertEquals(doo - 600, c.frontaImpl.dalsiProbuzeni)
         f.hodiny.posun(600)
         assertEquals(setOf(Blokace.CERT_NEPOUZITELNY), c.stav().blokace)
-        val pred = f.eet.planovac.plany.load()
-        assertEquals(VysledekDavky.Blokovano(Blokace.CERT_NEPOUZITELNY), realne { c.fronta.zpracuj(Spoustec.PLAN) })
-        assertEquals(pred, f.eet.planovac.plany.load())
+        val pred = f.plany()
+        assertEquals(blokovano, realne { c.fronta.zpracuj(Spoustec.PLAN) })
+        assertEquals(pred, f.plany())
     }
 }

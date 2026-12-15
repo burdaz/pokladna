@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalAtomicApi::class)
-
 package cz.ok3nko.pokladna.core.fronta
 
 import co.touchlab.kermit.Logger
@@ -42,8 +40,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
-import kotlin.concurrent.atomics.AtomicLong
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -423,7 +419,7 @@ internal class FrontaEet(
             val b = blokace()
             val automat = b.automat
             if (b.blokace.isNotEmpty() && !automat) {
-                b.cekaNaPlatnostOd?.let { planujPlatnostOd(it) } // Q-4b-2 A
+                b.cekaNaPlatnostOd?.let { naplanuj(doPlatnostiOd(it)) } // Q-4b-2 A: poslední akce průchodu
                 return VysledekDavky.Blokovano(checkNotNull(b.hlavni))
             }
             val t = repo.dalsiKOdeslani(hodiny.ted(), kurzor, ignorujBackoff = s == Spoustec.RUCNE)
@@ -485,20 +481,19 @@ internal class FrontaEet(
         }
     }
 
-    /** `platny_od`, pro který už byl naplánován pokus (Q-4b-2 A); `Long.MIN_VALUE` = dosud nic. */
-    private val platnostOdNaplanovano = AtomicLong(Long.MIN_VALUE)
-
     /**
-     * Q-4b-2 A (autor 15. 12. 2026): blokace `CERT_NEPOUZITELNY` kvůli `platny_od > teď` → `naplanuj(platny_od − teď)`
-     * (nejméně 1 s) – jediné místo plánování této hranice (časovač [PrepocetStavu] na ni jen přepočte stav). [ted] =
-     * týž zdroj, se kterým se `platny_od` porovnal (hodiny telefonu jako T4 a trigger `pokus_vznik`). Pro tentýž
-     * `platny_od` nejvýš jednou (atomicky i při souběhu prvního pokusu a dávky), takže nevznikne smyčka.
+     * Q-4b-2 A (autor 15. 12. 2026): doba do pokusu po blokaci `CERT_NEPOUZITELNY` kvůli `platny_od > teď` =
+     * `platny_od` + [REZERVA_PLATNOSTI_OD_S] − `teď`, nejméně 1 s. [ted] = týž zdroj, se kterým se `platny_od`
+     * porovnal (hodiny telefonu: `VyhodnoceniBlokaci`, T4 a trigger `pokus_vznik` přes `dat_odesl`).
+     *
+     * Plán se **obnovuje při každém blokovaném průchodu** (dávka, první pokus) – smlouva [PlanovacOdesilani] je
+     * jeden slot s nahrazením, takže jiný `naplanuj` nebo posun hodin plán na `platny_od` přepíše. Smyčka nevzniká:
+     * cíl je vždy v budoucnu a plán vzniká jen z průchodu. V blokovaném průchodu je plán na `platny_od` poslední
+     * plánovací akcí; souběžný kandidát (N14 u R27) se slučuje přes `min` – dřívější probuzení vede k průchodu, který
+     * plán na `platny_od` obnoví. Časovač [PrepocetStavu] má `platny_od` jen jako hranici přepočtu stavu.
      */
-    private fun planujPlatnostOd(platnyOd: Long, ted: Long = hodiny.ted()) {
-        if (platnyOd <= ted || platnostOdNaplanovano.exchange(platnyOd) == platnyOd) return
-        log?.i { "Certifikát platí od $platnyOd: pokus naplánován" }
-        naplanuj((platnyOd - ted).coerceAtLeast(1).seconds)
-    }
+    private fun doPlatnostiOd(platnyOd: Long, ted: Long = hodiny.ted()): Duration =
+        (platnyOd + REZERVA_PLATNOSTI_OD_S - ted).coerceAtLeast(1).seconds
 
     // ---------------------------------------------------------------- kap. 6.5: poVysledku
 
@@ -587,7 +582,10 @@ internal class FrontaEet(
                 Akce.Konec(b?.let { VysledekDavky.Blokovano(it) } ?: VysledekDavky.KonecPoOdmitnuti)
             }
 
-            is Vysledek.Blokovano -> Akce.Konec(VysledekDavky.Blokovano(v.blokace))
+            is Vysledek.Blokovano -> {
+                v.planPlatnostOd?.let { naplanuj(it) } // Q-4b-2 A (T4)
+                Akce.Konec(VysledekDavky.Blokovano(v.blokace))
+            }
 
             Vysledek.PredOdeslanim, Vysledek.Zastaveno -> Akce.Konec(VysledekDavky.Neaktivni(DuvodNeaktivity.ZAVRENO))
         }
@@ -647,8 +645,8 @@ internal class FrontaEet(
         }
         val datOdesl = realnyCas()
         if (cert.platnyOd > datOdesl) {
-            planujPlatnostOd(cert.platnyOd, datOdesl) // Q-4b-2 A: týž zdroj jako trigger pokus_vznik
-            return Vysledek.Blokovano(Blokace.CERT_NEPOUZITELNY)
+            // Q-4b-2 A: týž zdroj jako trigger pokus_vznik; plánuje poVysledku (poslední akce průchodu)
+            return Vysledek.Blokovano(Blokace.CERT_NEPOUZITELNY, doPlatnostiOd(cert.platnyOd, datOdesl))
         }
         // T4 (op 1, v2.1): PŘESNĚ withContext(NonCancellable) – bez dispečeru; zabrat sám přepne na zapis.dispatcher
         val z = withContext(NonCancellable) {
@@ -932,8 +930,11 @@ internal class FrontaEet(
         val vynechat = b.blokace.firstOrNull { it in R27_VYNECHAT }
         if (vynechat != null) { // R27
             repo.prvniPokusBlokovan(id, b.hlavni ?: vynechat)
-            if (vynechat == Blokace.PODPIS) naplanuj(N14)
-            b.cekaNaPlatnostOd?.let { planujPlatnostOd(it) } // Q-4b-2 A
+            // Q-4b-2 A: plán na platny_od a N14 jedním voláním (min) – nic ho v tomto průchodu nepřepíše
+            listOfNotNull(
+                N14.takeIf { vynechat == Blokace.PODPIS },
+                b.cekaNaPlatnostOd?.let { doPlatnostiOd(it) },
+            ).minOrNull()?.let { naplanuj(it) }
             return
         }
         var v: Vysledek
@@ -947,7 +948,8 @@ internal class FrontaEet(
                 is Vysledek.Blokovano -> repo.prvniPokusBlokovan(id, v.blokace)
                 else -> repo.prvniPokusBlokovan(id, duvodPrvniho(v))
             }
-            naplanuj(1.minutes)
+            // Q-4b-2 A: s plánem na platny_od (T4) ho naplánuje poVysledku níže jako poslední akci, 1 min ne
+            if ((v as? Vysledek.Blokovano)?.planPlatnostOd == null) naplanuj(1.minutes)
         }
         val a = poVysledku(v, StavDavky())
         // N1: neúspěch, po kterém poVysledku pokračuje (K6, první neplatná) → doslání naplánovat
@@ -1015,6 +1017,13 @@ internal class FrontaEet(
     }
 
     companion object {
+        /**
+         * Q-4b-2 A (kontrolor-eet): plán pokusu až 60 s po `platny_od`, aby podepsaná zpráva nedorazila na FS dřív,
+         * než certifikát platí, když hodiny telefonu jdou napřed. Podmínky blokace (`VyhodnoceniBlokaci`, T4) rezervu
+         * nemají – první pokus nové tržby po `platny_od` jde hned.
+         */
+        const val REZERVA_PLATNOSTI_OD_S = 60L
+
         /** kap. 11.3: `MAX_TIMEOUT_MS` + limit podpisu + 5 s. */
         val LIMIT_ZAVRENI: Duration =
             (EetOdesilac.MAX_TIMEOUT_MS / MS_V_S).seconds + PodpisProcesu.LIMIT_PODPISU + 5.seconds

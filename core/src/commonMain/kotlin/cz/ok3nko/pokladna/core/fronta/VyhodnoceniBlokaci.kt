@@ -58,7 +58,8 @@ internal class SnimekBlokaci(
 /**
  * [blokace] platné blokace; [podpisOd] = `ukonceno` pokusu, který založil `PODPIS` (N14); [automatickyPokusPovolen]
  * = N14: jeden automatický pokus při `ted ≥ podpisOd + 15 min` (hodiny zpět = uplynulo, bz 9). [cekaNaPlatnostOd] =
- * `platny_od` aktivního certifikátu, je-li `CERT_NEPOUZITELNY` jen kvůli `platny_od > ted` (Q-4b-2 A: plán na něj).
+ * `platny_od` aktivního certifikátu, vznikla-li `CERT_NEPOUZITELNY` jen kvůli `platny_od > ted` (ne kvůli konci
+ * platnosti) – bez ohledu na souběžné jiné blokace (Q-4b-2 A: fronta podle něj plánuje pokus).
  */
 internal class StavBlokaci(
     val blokace: Set<Blokace>,
