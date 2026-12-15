@@ -274,3 +274,28 @@ Skripty vznikly bez zařízení; přesné názvy transportů, nastavení `backup
 - **`teamId` v `cross-platform-transfer`:** návrh (`32` kap. 6.1) uvádí `0000000000`. AAPT2 čistě číselný řetězec přeloží na celé číslo (`teamId=0` v APK, původní text se ztratí – ověřeno `aapt2 dump xmltree`), takže by pravidlo M7 nemohlo ověřit hodnotu a parser Androidu by dostal `0`. Zástupná hodnota je proto `ZZZZZZZZZZ` (10 znaků `[A-Z0-9]`, dokud se nedoplní skutečné Team ID ve fázi „iOS release“).
 - Release APK má i bez zmenšování zkrácené názvy zdrojů (`res/4j.xml`); skript soubor hledá přes `aapt2 dump resources`.
 - Odebrání komponent WorkManageru (`tools:node="remove"`) je v `shared/src/androidMain/AndroidManifest.xml` už teď; slučovač manifestu u chybějících cílů jen varuje („tagged … to remove other declarations but no other declaration present“), chyba ani nález Android lintu nevzniká.
+
+## 9. Trezor zařízení a hodiny na Androidu (PR 7a `feat/core-trezor`, 15./16. 12. 2026)
+
+Návrh `32` kap. 3, 4, 11.1. Podmínka merge 7a: `ZarizeniTrezorKontrakt` (skutečný `AndroidZarizeniTrezor`) na Motorole i na emulátoru API 31. Spouštěno `ANDROID_SERIAL=<zařízení> tools/claude/gradle.sh :core:connectedAndroidDeviceTest` (instaluje a odinstaluje jen testovací balíček `cz.ok3nko.pokladna.core.test`).
+
+| Zařízení | Stav kódu | `:core:connectedAndroidDeviceTest` | Trezor a hodiny |
+|---|---|---|---|
+| Emulátor `Pokladna_API_31` (Android 12) | po opravě `readNBytes` | 1228, 0 selhání | kontrakt 11, doplňky 13, `SystemoveHodinyAndroidTest` 5 |
+| Motorola moto g06 power (Android 15, API 35) | po opravách review, klíč AES | 1265, 0 selhání | kontrakt 13, doplňky 25 |
+| Motorola moto g06 power | **konečný (klíč značky HMAC)**, 16. 12. | **1267, 0 selhání** | kontrakt 13, doplňky 25 (vadné soubory, symlink, souběh 8 × 50, aliasy, `odlozVadnyStav`, `Error` z KeyStore), `SystemoveHodinyAndroidTest` 5, `SystemoveHodinyTest` 3; klíč značky `KeyInfo.securityLevel = 1` (TEE) |
+| Emulátor `Pokladna_API_31` | **konečný (klíč značky HMAC)**, 16. 12. | **1267, 1 selhání mimo 7a** | kontrakt 13, doplňky 25, hodiny – vše prošlo |
+
+- **API 31 odhalil chybu:** `InputStream.readNBytes(int)` je na Androidu až od API 33 → na Androidu 12 byl každý existující soubor trezoru nečitelný (`NoSuchMethodError`); opraveno (`ctiNejvys`). Testy na API 31 jsou proto pro každou změnu `androidMain` nutné.
+- **Existující chyba mimo 7a:** `StavFrontyTest.opakovana8D3` (fronta, PR 6) na API 31 v plné sadě selhává (`pokusu` 6 místo 5); **selhává stejně i nad čistým `main` 7a7f83b**, samostatně projde (12/12). Na API 31 se plná sada od PR 6 nepouštěla (`30`). K opravě samostatně.
+- `SystemoveHodiny`: `ted()` = `epochSecondsNow()`, `monotonicMs()` = `elapsedRealtime()`; `monotonicVcetneSpanku` zůstává `false` do pilotu (Q5 B).
+
+**Test spánku `SpanekHodinTest` (Motorola, jen pro záznam – příznak se nemění, Q5 B):**
+
+| Fáze | Čas | Hodnoty |
+|---|---|---|
+| 1 | 15. 12. 2026 22:43:00 | `spanek_zacatek=1797370980060,88936221,10579877,1` (automatický čas zapnutý) |
+| – | 22:48 → 16. 12. 8:05 | telefon odpojen z USB, zamčený, bez nabíjení a bez používání |
+| 2 | 16. 12. 2026 8:04:26 | **PROŠLO**: Δwall = 33 686 562 ms (9 h 21 min), Δelapsed = 33 686 562 ms, Δuptime = 1 891 708 ms, spánek ≈ 31 794 854 ms (8 h 50 min), **Δelapsed − Δwall = 0 ms** (kritérium ≤ 1 s) |
+
+Závěr: na Motorole `elapsedRealtime` počítá hluboký spánek přesně. Podklad pro zapnutí `SPANEK_OVEREN_ANDROID` po pilotu (`32` kap. 4.1, `12`); emulátor spánek nesimuluje.
