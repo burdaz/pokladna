@@ -119,7 +119,7 @@ hledej() {
   local nazev=$1 popis=$2 rezim=$3 vzor=$4 vystup rc
   shift 4
   set +e
-  vystup=$(git grep -n -E -e "$vzor" -- "$@")
+  vystup=$(git grep -a -n -E -e "$vzor" -- "$@") # -a: i soubory s `-diff` v .gitattributes jako text
   rc=$?
   set -e
   [ "$rc" -le 1 ] || { echo "kontrola-klice: git grep selhal ($nazev, $rc)" >&2; exit 2; }

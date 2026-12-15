@@ -156,13 +156,13 @@ class DiagnostikaCertifikatuViewModel internal constructor(
         _stav.update { it.s(popis = emptyList(), lzeUlozit = false) }
         when (val v = withContext(vypocet) { nactiP12(soubor, heslo) }) {
             is VysledekNacteni.Chyba -> zprava("✖ .p12: ${v.druh}, kód ${v.platformniKod ?: "-"}, ${v.puvod}")
-            is VysledekNacteni.Ok -> withContext(vypocet) { vyhodnot(v.p12) }
+            is VysledekNacteni.Ok -> withContext(vypocet) { posud(v.p12) }
         }
     }
 
     /** N-4: nejdřív PRODUKCE (produkční `.p12` se hned zavře), pak PLAYGROUND. */
     @Suppress("ReturnCount") // vadný leaf / vadný řetězec / produkční certifikát
-    private fun vyhodnot(p: NactenyP12) {
+    private fun posud(p: NactenyP12) {
         val leaf = when (val l = DerCteni.certifikat(p.certifikatDer, MAX_DER_CERTIFIKATU_B)) {
             is VysledekDer.Chyba -> return zavriSeZpravou(p, "✖ Certifikát: ${l.duvod} (offset ${l.offset})")
             is VysledekDer.Ok -> l.udaje
