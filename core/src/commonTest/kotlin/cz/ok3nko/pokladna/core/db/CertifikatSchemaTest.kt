@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.core.db
 
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.eet.certifikat.AliasKlice
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -86,6 +87,58 @@ class CertifikatSchemaTest {
             t.odmitneSql(presny, t.insert("certifikat", t.radekCert("eet-prod-fedcba987654321", otisk)), "certifikat")
             t.vloz("certifikat", t.radekCert("eet-prod-fedcba9876543210", otisk))
             assertEquals(1L, t.pocet("certifikat"))
+        }
+    }
+
+    /**
+     * docs/35 kap. 3.7 (op Z6): trigger se shoduje s [AliasKlice.pro] pro obě prostředí; alias s přívěskem (mezera,
+     * NUL, nový řádek), velkým prefixem, otiskem16 jiného certifikátu (i prvních 15 znaků shodných) nebo z konce
+     * otisku se odmítne. Velký prefix odmítne i certifikat_prostredi – stačí kterákoli stráž.
+     */
+    @Test
+    fun aliasPodleAliasKlice() {
+        val presny = "alias certifikatu neodpovida otisku"
+        val otisky =
+            listOf(
+                "0".repeat(64),
+                "f".repeat(64),
+                "0123456789abcdef".repeat(4),
+                "fedcba98765432100123456789abcdef".repeat(2),
+            )
+        for (p in EetEnvironment.entries) {
+            sDb(p) { t ->
+                for (otisk in otisky) {
+                    val alias = AliasKlice.pro(p, otisk)
+                    val cizi = otisky.first { it.take(16) != otisk.take(16) }
+                    for (spatny in listOf(
+                        "$alias ",
+                        " $alias",
+                        "$alias\n",
+                        alias.uppercase(),
+                        alias.dropLast(1) + "x",
+                        alias.substringBeforeLast('-') + "-" + otisk.takeLast(16),
+                        alias.substringBeforeLast('-') + "-" + cizi.take(16),
+                        alias.substringBeforeLast('-') + "-" + otisk.take(15) + (if (otisk[15] == '0') "1" else "0"),
+                    )) {
+                        if (spatny == alias) continue
+                        t.odmitneNekterou(
+                            listOf(presny, prostredi),
+                            t.insert("certifikat", t.radekCert(spatny, otisk)),
+                            "certifikat",
+                        )
+                    }
+                    t.odmitneSql(
+                        presny,
+                        t.insert("certifikat", t.radekCert(alias, otisk) + ("alias" to "${lit(alias)} || char(0)")),
+                        "certifikat",
+                    )
+                    t.vloz("certifikat", t.radekCert(alias, otisk))
+                }
+                assertEquals(
+                    otisky.map { AliasKlice.pro(p, it) },
+                    t.d.radky("SELECT alias FROM certifikat ORDER BY id", 1),
+                )
+            }
         }
     }
 

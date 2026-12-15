@@ -64,6 +64,66 @@ class KonfiguraceSchemaTest {
         assertEquals(1L, t.pocet("prodejce"))
     }
 
+    /**
+     * docs/35 kap. 3.4a (P6): IBAN přesně 24 znaků, „CZ“ a 22 ASCII číslic – písmena kdekoli za CZ, ne-ASCII číslice,
+     * bílé znaky ne; textová pole bez NUL i na konci (length() končí na NUL, hlídá instr nad BLOB); totéž v UPDATE
+     * i v upsertu labelu ulozitProdejce.
+     */
+    @Test
+    fun prodejceIbanANul() = sDb { t ->
+        val r = t.prodejceRadek()
+        val platny = "CZ6508000000192000145399"
+        for (iban in listOf(
+            "CZ12AB000000192000145399",
+            "CZAB08000000192000145399",
+            // plnošířkové číslice U+FF19 a arabsko-indická číslice U+0669
+            "CZ65080000001920001453９９",
+            "CZ650800000019200014539٩",
+            "CZ6508000000192000145\n99",
+            "CZ6508000000192000145\t99",
+            " CZ650800000019200014539",
+            "CZ-508000000192000145399",
+            "CZ+508000000192000145399",
+        )) {
+            t.odmitneSql(chk, t.insert("prodejce", r + ("iban" to lit(iban))), "prodejce")
+        }
+        for (s in listOf("jmeno", "adresa", "provozovna", "text_paticka", "vychozi_popis", "qr_zprava")) {
+            for (nul in listOf("'ab' || char(0)", "'ab' || char(0) || 'c'", "char(0) || 'ab'", "char(0)")) {
+                t.odmitneSql(chk, t.insert("prodejce", r + (s to nul)), "prodejce")
+            }
+        }
+        t.vloz("prodejce", r + ("iban" to lit(platny)))
+        // UPDATE a upsert (DO UPDATE) drží stejné CHECKy
+        t.odmitneSql(chk, "UPDATE prodejce SET iban = 'CZ12AB000000192000145399'", "prodejce")
+        t.odmitneSql(chk, "UPDATE prodejce SET jmeno = 'x' || char(0)", "prodejce")
+        val q = t.db.konfiguraceQueries
+        t.odmitne(chk, "prodejce") {
+            q.ulozitProdejce("A", null, "Adresa", null, null, null, "CZ12AB000000192000145399", null, 2)
+        }
+        // Vázaný parametr s NUL: JVM ho předá celý a CHECK ho odmítne; nativní driver iOS ho na NUL tiše ořízne
+        // a uloží začátek (Android neověřeno). NUL se do DB nedostane; ořez na iOS musí zachytit API.
+        val nul: List<Triple<String, String, () -> Unit>> = listOf(
+            Triple("jmeno", "A", { q.ulozitProdejce("A\u0000B", null, "Adresa", null, null, null, null, null, 2) }),
+            Triple("qr_zprava", "zpr", {
+                q.ulozitProdejce("A", null, "Adresa", null, null, null, null, "zpr\u0000x", 2)
+            }),
+        )
+        for ((sloupec, zacatek, zapis) in nul) {
+            if (platforma.nazev == "iOS") {
+                zapis()
+                assertEquals(
+                    listOf("$zacatek|${zacatek.length}"),
+                    t.d.radky("SELECT $sloupec, length(CAST($sloupec AS BLOB)) FROM prodejce", 2),
+                    "iOS: $sloupec oříznuté na NUL",
+                )
+            } else {
+                t.odmitne(chk, "prodejce") { zapis() }
+            }
+        }
+        q.ulozitProdejce("Ž".repeat(100), null, "Adresa", null, null, null, platny, "Děkujeme", 3)
+        assertEquals(listOf("100|$platny|3"), t.d.radky("SELECT length(jmeno), iban, zmeneno FROM prodejce", 3))
+    }
+
     @Test
     fun checkPokladny() = sDb { t ->
         t.bezAudituZ()

@@ -52,6 +52,62 @@ class PredvolbaSchemaTest {
         t.odmitneSql("predvolbu nelze smazat", "DELETE FROM predvolba", "predvolba")
     }
 
+    /**
+     * Název: NUL kdekoli (i na konci, kde length() nic nepozná), délka 1–100 znaků (ne bajtů); stejné CHECKy v UPDATE;
+     * archivace a obnovení (aktivni 0 ↔ 1) projdou, aktivni NULL ne.
+     */
+    @Test
+    fun nazevNulDelkaAUpdate() = sDb { t ->
+        for (n in listOf("'Káva' || char(0)", "char(0) || 'Káva'", "'Ká' || char(0) || 'va'", "char(0)")) {
+            t.odmitneSql(chk, t.insert("predvolba", t.radek() + ("nazev" to n)), "predvolba")
+        }
+        t.odmitneSql(chk, t.insert("predvolba", t.radek() + ("nazev" to lit("ž".repeat(101)))), "predvolba")
+        val id = t.predvolba(nazev = "ž".repeat(100))
+        for (z in listOf(
+            "nazev = 'a' || char(0)",
+            "nazev = ''",
+            "cena_jednotkova = 0",
+            "cena_jednotkova = -100",
+            "poradi = 10000",
+            "aktivni = 2",
+            "aktivni = -1",
+        )) {
+            t.odmitneSql(chk, "UPDATE predvolba SET $z WHERE id = $id", "predvolba")
+        }
+        t.odmitneSql("NOT NULL", "UPDATE predvolba SET aktivni = NULL WHERE id = $id", "predvolba")
+        t.sql("UPDATE predvolba SET aktivni = 0, zmeneno = 2 WHERE id = $id")
+        t.sql("UPDATE predvolba SET aktivni = 1, zmeneno = 3 WHERE id = $id")
+        assertEquals(listOf("100|1|3"), t.d.radky("SELECT length(nazev), aktivni, zmeneno FROM predvolba", 3))
+    }
+
+    /**
+     * REPLACE (recursive_triggers): kolize na id narazí na stráž mazání (předvolbu nelze nahradit jinou pod stejným
+     * id – položky by ukazovaly na jiné zboží); UPDATE OR REPLACE na id stráží id.
+     */
+    @Test
+    fun replaceNeprepiseIdPredvolby() = sDb { t ->
+        val a = t.predvolba(nazev = "Káva")
+        val b = t.predvolba(nazev = "Čaj")
+        for (pr in listOf("INSERT OR REPLACE", "REPLACE")) {
+            for (sl in listOf("id", "rowid")) {
+                t.odmitneSql(
+                    "predvolbu nelze smazat",
+                    t.insert("predvolba", mapOf(sl to "$a") + t.radek() + ("nazev" to lit("Pivo")), pr),
+                    "predvolba",
+                )
+            }
+        }
+        t.odmitneSql("UNIQUE constraint failed", t.insert("predvolba", mapOf("id" to "$a") + t.radek()), "predvolba")
+        for (sl in listOf("id", "rowid", "oid")) {
+            t.odmitneSql(
+                "id predvolby je nemenne",
+                "UPDATE OR REPLACE predvolba SET $sl = $a WHERE id = $b",
+                "predvolba",
+            )
+        }
+        assertEquals(listOf("$a|Káva", "$b|Čaj"), t.d.radky("SELECT id, nazev FROM predvolba ORDER BY id", 2))
+    }
+
     /** docs/35 kap. 3.3: vazba i v položkách rezervace (T2a ji zkopíruje do položky tržby). */
     @Test
     fun predvolbaVRezervaci() = sDb { t ->
