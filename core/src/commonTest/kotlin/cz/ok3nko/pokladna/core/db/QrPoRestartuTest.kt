@@ -196,6 +196,62 @@ class QrPoRestartuTest {
         overInvariantRady(c.driver)
     }
 
+    /**
+     * Q6 A (docs/32 kap. 3.10): při trvajícím `RESTART_RADY` a selhaném čtení trezoru v tomto běhu zapíše stisk
+     * hned za sebe `NEVEROHODNY_CAS("qr;porad=…;hodiny=NEUPLNE")`; opakovaný stisk nic nepřidá, výsledek je
+     * stejný a zaevidování pod novým číslem (trigger `qr_po_restartu`) dál projde.
+     */
+    @Test
+    fun stiskSNenactenymTrezoremZapiseHodinyNeuplne() = sCore { adresar ->
+        val o = Otevirac(adresar)
+        val (c, porad) = o.sRezervaci(listOf(StavRady(ROK, 1, 5)))
+        val r = c.rozhodnutiZarizeni.value!!
+        o.trezor.stavyVysledek = Trezor.Nedostupny(-7) // trezor je nečitelný až v běhu (při otevření se restart zjistil)
+        o.hodiny.posun(300)
+        val stisk = o.hodiny.cas
+        assertEquals(ProdejVysledek.RestartRady, c.prodej.zaplacenoQr(porad, h(10_000), h(0)))
+        val u = c.udalosti()
+        assertEquals("QR_PO_RESTARTU|zaplaceno;porad=$porad", u[u.size - 2])
+        assertEquals("NEVEROHODNY_CAS|qr;porad=$porad;hodiny=NEUPLNE", u.last())
+        assertEquals(
+            listOf(stisk.toString(), stisk.toString()),
+            c.driver.radky("SELECT cas FROM udalost WHERE id > (SELECT max(id) - 2 FROM udalost)", 1),
+        )
+        // opakovaný stisk (trezor dál nečitelný) nic nezdvojí
+        o.hodiny.posun(60)
+        val pocet = c.udalosti().size
+        assertEquals(ProdejVysledek.RestartRady, c.prodej.zaplacenoQr(porad, h(10_000), h(0)))
+        assertEquals(pocet, c.udalosti().size, "opakovaný stisk nic nezapsal")
+        assertEquals(1, c.udalosti().count { it.endsWith("hodiny=NEUPLNE") })
+        assertEquals(1, c.udalosti().count { it == "QR_PO_RESTARTU|zaplaceno;porad=$porad" })
+        // příznak nic nepotvrzuje (čtení `potvrzeno;`, 2a ani K5 ho nepočítá)
+        assertEquals(
+            0L,
+            c.driver.dotazLong(
+                "SELECT count(*) FROM udalost WHERE typ = 'NEVEROHODNY_CAS' AND detail LIKE 'potvrzeno;%'",
+            ),
+        )
+        // zotavení trezoru, volba Z, zaevidování pod novým číslem projde přes trigger
+        o.trezor.stavyVysledek = null
+        assertEquals(ZmenaZVysledek.Zmeneno(true), c.zvolZ(c.volba(r), 2, ID_POKL, OdpovediVolby(null, false)))
+        val t = c.prodej.zaevidujPropadlouQr(porad, h(10_000), h(0)).ok()
+        assertEquals(stisk, t.datTrzby)
+        assertEquals("QR_PO_RESTARTU|porad=${t.poradCis};puvodni=$porad", c.udalosti().last())
+        overInvariantRady(c.driver)
+    }
+
+    /** Q6 A: čitelný trezor (i „čas FS nikdy nezapsán“) = úplná kontrola → jen záznam stisku. */
+    @Test
+    fun stiskSNactenymTrezoremBezHodinNeuplne() = sCore { adresar ->
+        val o = Otevirac(adresar)
+        val (c, porad) = o.sRezervaci(listOf(StavRady(ROK, 1, 5)))
+        assertEquals(Trezor.Chybi, o.trezor.casFs(PROD), "čas FS v trezoru nikdy nezapsán")
+        o.hodiny.posun(300)
+        assertEquals(ProdejVysledek.RestartRady, c.prodej.zaplacenoQr(porad, h(10_000), h(0)))
+        assertEquals("QR_PO_RESTARTU|zaplaceno;porad=$porad", c.udalosti().last())
+        assertEquals(0, c.udalosti().count { it.contains("hodiny=NEUPLNE") })
+    }
+
     /** Q7 A: restart zjištěný v `prodejHotove` (kontrola (b)), pak Zaplaceno → záznam stisku; odmítnutí. */
     @Test
     fun stiskPriRestartuZProdeje() = sCore { adresar ->

@@ -50,6 +50,12 @@ internal sealed interface Prideleni {
 @Suppress("TooManyFunctions") // jediný soubor přidělení a vstupů kontroly hodin (kontrola Z15) – záměrně pohromadě
 internal class PrideleniCisla(private val core: PokladnaCore, private val stavRady: StavRadyTrezor) {
 
+    /**
+     * Q6 A (docs/32 kap. 3.10): čtení trezoru v tomto běhu selhalo (stav řady a čas FS nenačteny) – kontrola hodin je
+     * pak neúplná. „Čas FS nikdy nezapsán“ (`Chybi`) je úspěšné čtení, tedy `false`.
+     */
+    fun cteniTrezoruSelhalo(): Boolean = stavRady.cteniSelhalo
+
     /** Krok 1–3b (kap. 3.5): zařízení, pokladna, hodiny a varování. */
     fun PokladnaDb.predProdejem(): Predprodej {
         check(core.driver.currentTransaction() != null) { "predProdejem jen v zápisové transakci" }

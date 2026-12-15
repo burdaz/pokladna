@@ -245,6 +245,9 @@ my @ZAKAZY = (
       povoleno => sub { relativni($_[0]) =~ m{^$CORE/rada/VolbaZ\.kt$} } },
     { id => 'Z17', jen_kt => 1, re => qr/;restart=1/,
       povoleno => sub { relativni($_[0]) =~ m{^$CORE/prodej/AuditProdeje\.kt$} } },
+    #      PR 7a, Q6 A (docs/32 kap. 3.10): značka neúplné kontroly hodin „hodiny=NEUPLNE“ jen AuditProdeje.kt
+    { id => 'Z17', jen_kt => 1, re => qr/hodiny=NEUPLNE/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/prodej/AuditProdeje\.kt$} } },
     #      Q5 A: audit QR po restartu řady (stisk, vazba, odmítnutí) jen AuditProdeje.kt; výčet v model/Vycty.kt
     { id => 'Z17', jen_kt => 1, re => qr/\bQR_PO_RESTARTU\b/,
       povoleno => sub { relativni($_[0]) =~ m{^$CORE/(?:prodej/AuditProdeje|model/Vycty)\.kt$} } },

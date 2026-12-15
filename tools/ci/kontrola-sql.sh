@@ -393,6 +393,11 @@ ocekavej 0 "Z17 QR_PO_RESTARTU v AuditProdeje" "$(vzorekCesta $K/prodej/AuditPro
 ocekavej 0 "Z17 QR_PO_RESTARTU ve výčtu" "$(vzorekCesta $K/model/Vycty.kt 'QR_PO_RESTARTU("QR_PO_RESTARTU"),')"
 ocekavej 1 "Z17 QR_PO_RESTARTU v ProdejServiceImpl" "$(vzorekCesta $K/prodej/ProdejServiceImpl.kt 'udalostQueries.zapsat(t, TypUdalosti.QR_PO_RESTARTU, d)')"
 ocekavej 1 "Z17 QR_PO_RESTARTU ve VolbaZ" "$(vzorekCesta $K/rada/VolbaZ.kt 'val t = TypUdalosti.QR_PO_RESTARTU')"
+# PR 7a, Q6 A: značka neúplné kontroly hodin jen v AuditProdeje.kt
+ocekavej 0 "Z17 hodiny=NEUPLNE v AuditProdeje" "$(vzorekCesta $K/prodej/AuditProdeje.kt 'val d = "qr;porad=$p;hodiny=NEUPLNE"')"
+ocekavej 1 "Z17 hodiny=NEUPLNE v ProdejServiceImpl" "$(vzorekCesta $K/prodej/ProdejServiceImpl.kt 'val d = "qr;porad=$p;hodiny=NEUPLNE"')"
+ocekavej 1 "Z17 hodiny=NEUPLNE v PrideleniCisla" "$(vzorekCesta $K/rada/PrideleniCisla.kt 'val d = "qr;porad=$p;hodiny=NEUPLNE"')"
+ocekavej 1 "Z17 hodiny=NEUPLNE v StavRadyTrezor" "$(vzorekCesta $K/rada/StavRadyTrezor.kt 'zapsat(t, X, "hodiny=NEUPLNE")')"
 # review 5b (bezpecak D3): zápis auditu QR po restartu jen z ProdejServiceImpl.kt; čtecí label je volný
 ocekavej 0 "Z17 AuditProdeje.qrPoRestartu* v ProdejServiceImpl" "$(vzorekCesta $K/prodej/ProdejServiceImpl.kt 'AuditProdeje.zaplacenoPredRestartem(this, p, t); AuditProdeje.qrPoRestartuOdmitnuta(this, p, t)')"
 ocekavej 1 "Z17 AuditProdeje.qrPoRestartuZaevidovana ve VolbaZ" "$(vzorekCesta $K/rada/VolbaZ.kt 'AuditProdeje.qrPoRestartuZaevidovana(this, n, p, t)')"

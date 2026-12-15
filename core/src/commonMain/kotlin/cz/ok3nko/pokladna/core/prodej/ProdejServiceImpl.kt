@@ -479,8 +479,9 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
     /**
      * Q7 A: Zaplaceno při trvajícím `RESTART_RADY` – kontrola hodin (stejné vstupy jako `predProdejem`, nevěrohodný čas
      * → nic se nezapíše), rezervace musí být `REZERVOVANO`, pak záznam stisku `QR_PO_RESTARTU("zaplaceno;porad=…")`
-     * jen jednou (commitne se i s výsledkem `RestartRady`). Částky se nekontrolují – stejně jako v T2a, kde restart
-     * vyjde před kontrolou částek; zkontroluje je až `zaevidujPropadlouQr`.
+     * jen jednou (commitne se i s výsledkem `RestartRady`); selhalo-li v tomto běhu čtení trezoru, zapíše se hned za
+     * stisk i `NEVEROHODNY_CAS("qr;porad=…;hodiny=NEUPLNE")` (Q6 A, jen při zápisu stisku). Částky se nekontrolují –
+     * stejně jako v T2a, kde restart vyjde před kontrolou částek; zkontroluje je až `zaevidujPropadlouQr`.
      */
     @Suppress("ReturnCount") // hodiny / rezervace / zapsáno – každé s vlastním výsledkem
     private fun PokladnaDb.stiskPriRestartu(porad: String): ProdejVysledek<Nothing> {
@@ -489,6 +490,8 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
         if (ciselnaRadaQueries.rezervace(porad).executeAsOneOrNull() == null) return ProdejVysledek.RezervaceNeplatna
         if (!ciselnaRadaQueries.zaplacenoPredRestartem(porad).executeAsOne()) {
             AuditProdeje.zaplacenoPredRestartem(this, porad, ted)
+            // Q6 A: čtení trezoru v tomto běhu selhalo → kontrola hodin neúplná; druhý audit hned za stiskem
+            if (with(pc) { cteniTrezoruSelhalo() }) AuditProdeje.hodinyNeuplne(this, porad, ted)
         }
         return ProdejVysledek.RestartRady
     }

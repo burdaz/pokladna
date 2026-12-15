@@ -120,6 +120,15 @@ internal class StavRadyTrezor(
         }
     }
 
+    /**
+     * Poslední pokus o načtení trezoru v tomto běhu **selhal** (chyba, výjimka, časový limit); `false` = ještě nebyl
+     * pokus, nebo byl úspěšný (i „čas FS nikdy nezapsán“ je úspěšné čtení). Q6 A (docs/32 kap. 3.10): stisk Zaplaceno
+     * při restartu řady s nenačteným trezorem nese příznak neúplné kontroly hodin.
+     */
+    @Volatile
+    var cteniSelhalo: Boolean = false
+        private set
+
     /** Kód chyby čtení, která podle K5 blokuje prodej; `null` = neblokuje. */
     @Volatile
     var k5Cteni: Int? = null
@@ -213,6 +222,7 @@ internal class StavRadyTrezor(
                 casFsMax(n.casFs)
                 podpora = n.podpora
                 k5Cteni = null
+                cteniSelhalo = false
                 nacteno = true
                 // zotavení: blokující upozornění K5 musí zmizet hned (ne až po restartu)
                 if (blokovalo) withContext(zapis.dispatcher) { poZmene() }
@@ -267,6 +277,7 @@ internal class StavRadyTrezor(
                 nactene = emptyMap()
                 podpora = null
                 k5Cteni = null
+                cteniSelhalo = false
                 if (blokovalo) withContext(zapis.dispatcher) { poZmene() }
                 OpravaTrezoru.Ok
             }
@@ -289,6 +300,7 @@ internal class StavRadyTrezor(
     /** Neúspěšné načtení: audit 1×/24 h a K5 (bezpecak S3, N-2.3). DB zavřená → jen log. */
     private suspend fun nedostupne(kod: Int) {
         log?.w { "Stav řady v trezoru nedostupný: kód $kod" }
+        cteniSelhalo = true
         val blokuje = auditAK5(OperaceTrezoru.STAVY, kod) && kod !in trezor.prechodneKody
         if (blokuje && k5Cteni == null) {
             k5Cteni = kod

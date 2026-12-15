@@ -123,6 +123,15 @@ internal object AuditProdeje {
         db.udalostQueries.zapsat(ted, TYP_QR_PO_RESTARTU, "zaplaceno;porad=${porad(porad)}")
     }
 
+    /**
+     * Q6 A (docs/32 kap. 3.10): `NEVEROHODNY_CAS("qr;porad=<P>;hodiny=NEUPLNE")` – hned za záznamem stisku, který se
+     * zapsal při nenačteném trezoru (kontrola hodin byla neúplná). Prefix `qr;` se neshoduje s žádným čtením
+     * `NEVEROHODNY_CAS` (`duvod=…`, `potvrzeno;`), takže nic neblokuje ani nepotvrzuje; jen stopa pro audit.
+     */
+    fun hodinyNeuplne(db: PokladnaDb, porad: String, ted: Long) {
+        db.udalostQueries.zapsat(ted, TypUdalosti.NEVEROHODNY_CAS, "qr;porad=${porad(porad)};hodiny=NEUPLNE")
+    }
+
     /** Q1, Q5 A: `QR_PO_RESTARTU("porad=<nové>;puvodni=<propadlé>")` – vazba tržby pod novým číslem (jednou). */
     fun qrPoRestartuZaevidovana(db: PokladnaDb, nove: String, puvodni: String, ted: Long) {
         db.udalostQueries.zapsat(ted, TYP_QR_PO_RESTARTU, "porad=${porad(nove)};puvodni=${porad(puvodni)}")
