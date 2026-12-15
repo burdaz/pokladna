@@ -147,8 +147,14 @@ my @ZAKAZY = (
       povoleno => \&z11_povoleno },
     # Z12: mazání a přepis souborů (bz pož. 2, docs/22 kap. 6.2) jen v implementacích UpravySouboruDb
     #      (smaz, zápis příznaku); jen .kt (SQL DELETE v .sq řeší triggery). Výjimky: viz hlavička.
+    #      PR 4b (docs/31 kap. 4.2): KeyStore.deleteEntry( (mazání klíče v AndroidKeyStore, ne souboru) jen
+    #      v eet/…/crypto/AndroidKlice.kt
     { id => 'Z12', re => qr/\bdelete\w*\s*\(|\bREPLACE_EXISTING\b|\bATOMIC_MOVE\b|\bremoveItemAt(?:Path|URL)\b|\breplaceItemAt\w*|\brenameTo\s*\(|\b(?:rename|renameat|unlink|unlinkat|rmdir)\s*\(|\bplatform\.posix\.(?:rename\w*|unlink\w*|remove|rmdir|\*)|\bOs\.(?:remove|unlink|rename|rmdir)\b/,
-      povoleno => \&vyjimka_souboru },
+      povoleno => sub {
+          my ($f, $m) = @_;
+          vyjimka_souboru($f)
+              || (relativni($f) eq 'eet/src/androidMain/kotlin/cz/ok3nko/eet/crypto/AndroidKlice.kt' && $m =~ /^deleteEntry\s*\($/);
+      } },
     # Z12b: přepis obsahu, zkrácení, kopie a přesun souborů (bz 1); stejné výjimky jako Z12.
     #       appendText záměrně ne (koliduje s MiniXml / StringBuilder).
     { id => 'Z12b', re => qr/\b(?:writeBytes|writeText|appendBytes|FileOutputStream|FileWriter|RandomAccessFile|newOutputStream|newBufferedWriter|setLength|truncate\w*|TRUNCATE_EXISTING|O_TRUNC|ftruncate|writeToFile|writeToURL|createFileAtPath|atomicMove|copyTo|copyRecursively|copyItemAt\w*|moveItemAt\w*|trashItemAt\w*|openFileOutput|sqlite3_backup_\w+)\b|\.sink\s*\(|\bFiles\.(?:write\w*|copy|move)\s*\(|::(?:delete\w*|renameTo)\b|\b(?:creat|fopen)\s*\(|\b(?:restore\s+from|backup\s+to)\b/,
@@ -226,6 +232,19 @@ my @ZAKAZY = (
     #      label ciselnaRadaQueries.zaplacenoPredRestartem (čtení) je volný
     { id => 'Z17', jen_kt => 1, re => qr/\bAuditProdeje\s*\.\s*(?:zaplacenoPredRestartem|qrPoRestartu\w+)\b|::\s*(?:zaplacenoPredRestartem|qrPoRestartu\w+)\b/,
       povoleno => sub { relativni($_[0]) =~ m{^$CORE/prodej/ProdejServiceImpl\.kt$} } },
+    #      docs/31 kap. 5.5 (PR 4b): audit importu a aktivace certifikátu (oprávnění pro certifikat_aktivace_audit)
+    #      jen import certifikátu; vlastní labely s typem pevně v SQL, i reference ::…
+    { id => 'Z17', jen_kt => 1, re => qr/\b(?:zapsatImportCertifikatu|zapsatAktivaciCertifikatu)\b/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/konfigurace/SpravaCertifikatuImpl\.kt$} } },
+    #      review 4b (op 2): typ auditu certifikátu (obejití labelů přes obecné zapsat) jen v importu, ve výčtu
+    #      (model/Vycty.kt; definice „CERTIFIKAT_…(“ vzor nechytá); i import člena výčtu. Fronta čte řez
+    #      certifikátu jen labely s typem v SQL (posledniAktivaceCertifikatu, posledniOpakovanyImport; docs/31 O-46,
+    #      review po merge PR 6) – výjimka pro fronta/RepozitarFronty.kt zrušena
+    { id => 'Z17', jen_kt => 1, re => qr/\bTypUdalosti\s*\.\s*CERTIFIKAT_(?:IMPORT|AKTIVACE)\b/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/(?:konfigurace/SpravaCertifikatuImpl|model/Vycty)\.kt$} } },
+    #      a zápis certifikátu (vložení, aktivace, deaktivace) taky jen tam
+    { id => 'Z17', jen_kt => 1, re => qr/\bcertifikatQueries\s*\.\s*(?:vlozit|aktivovat|deaktivovat)\b|::\s*(?:aktivovat|deaktivovat)\b/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/konfigurace/SpravaCertifikatuImpl\.kt$} } },
     # Z14c (docs/28 kap. 14.3): zápis času FS po přijetí jen přes ZapisCasuFs – deklarace a použití v cas/,
     #       implementace rada/StavRadyTrezor.kt, předání v PokladnaCore.kt
     { id => 'Z14c', jen_kt => 1, re => qr/\b(?:ZapisCasuFs|poPrijeti)\b/,

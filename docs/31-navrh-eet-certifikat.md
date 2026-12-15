@@ -1,8 +1,8 @@
 # 31 – Návrh: certifikát a klíč (PR 4 `feat/eet-certifikat`)
 
-**Stav: v3.1 – schváleno 15. 12. 2026; PR 4a implementováno (doplněny odchylky implementace, kap. 13.1 O-10 až O-22, rozhodnuté Q-4a-1/2 v kap. 12a).** Implementace: PR 4a `feat/eet-certifikat-4a`, pak PR 4b (kap. 10.3, 11).
+**Stav: v3.3 – PR 4b sloučen s main po PR 6 (#63); háček zapojen (commit a53cc35, kap. 5.7; odchylky O-50, O-51). v3.2 – PR 4a v main (#62); PR 4b implementováno (odchylky O-23 až O-49, kap. 13.1; rozhodnuto Q-4b-1 A a Q-4b-2 A, kap. 12a). Dříve v3.1: schváleno 15. 12. 2026, PR 4a (O-10 až O-22, Q-4a-1/2).** Implementace: PR 4a `feat/eet-certifikat-4a`, pak PR 4b (kap. 10.3, 11).
 
-- **Historie:** v1 = architekt; v2 = review kola 1 (`oponent`, `bezpecak`, `kontrolor-eet`); v2.1 = review kola 2 (poslední, bez [BLOKUJE]/[KRITICKÉ]); v3 = rozhodnutí autora; v3.1 = skutečná implementace PR 4a a nálezy review kódu.
+- **Historie:** v1 = architekt; v2 = review kola 1 (`oponent`, `bezpecak`, `kontrolor-eet`); v2.1 = review kola 2 (poslední, bez [BLOKUJE]/[KRITICKÉ]); v3 = rozhodnutí autora; v3.1 = skutečná implementace PR 4a a nálezy review kódu; v3.2 = skutečná implementace PR 4b a opravy review kódu (O-23 až O-48); v3.3 = merge PR 4b s main po PR 6, zapojený háček, sjednocené labely (O-35, O-46, O-50, O-51).
 - **Rozhodnutí autora (15. 12. 2026):** C1–C12 všechny variantou **A** (kap. 12). Potvrzena i noční rozhodnutí: řez certifikátu odvozený z DB (kap. 5.7, požadavek na `28` v4 přijat) a vypuštění záložního zápisu klíče přes identitu na iOS (kap. 4.3).
 - Značka **[C n]** v textu odkazuje na rozhodnutí v kap. 12; text odpovídá variantě A.
 
@@ -116,7 +116,7 @@ Jen návrh: signatury, pseudokód, SQL, tabulky a testy, žádný produkční k�
   - Úklid klíčů podle [C8].
 - **Fronta [28]:** háček → `zpracuj(CERTIFIKAT)` (resp. `PLAN` u `BEZ_ZMENY`).
   - Uvolnění blokací `CERTIFIKAT_ODMITNUT`/`PODPIS` se **odvozuje z DB** (řez certifikátu, požadavek na `28` v4). Žádný zásah ani paměťová větev.
-  - [MERGE] háček zapojí druhý mergnutý PR.
+  - [MERGE] splněno v PR 4b (a53cc35): háček zapojen po merge s PR 6.
 - **Bez DDL** (jen labely); trigger aktivace navrhuji schémovému PR.
 - `e.message` → `PuvodChyby.z`; varování EIČ v konfiguraci; limit DER testem přes `EetPriprava`.
 - **`KtorEetOdesilac`, `EetPriprava`, `EetOdesilac` se nemění.**
@@ -594,7 +594,7 @@ importuj(p12, potvrzena) = core.zamekCertifikatu.withLock { vysledek("Import cer
       Chyba(jiná)          → OvereniPodpisuSelhalo     // klíč zůstává; další import → řízená výměna
   // 6. transakce (NonCancellable); znovu ověřit db_info.prostredi a podleOtisku
   r = tx {
-    pred = aktivniId(); radek = podleOtisku(otisk); rez = maxIdPokusu()                 // řez certifikátu (kap. 5.7)
+    pred = aktivni().id; radek = podleOtisku(otisk); rez = pokusQueries.maxId()                 // řez certifikátu (kap. 5.7)
     when {
       radek != null ∧ radek.id == pred →                                                // op D-v2-1 (ne null == null)
           audit IMPORT("id=<id>;otisk=;opakovany=1;klic=OBNOVEN|EXISTOVAL;pokus=<rez>")
@@ -648,14 +648,12 @@ importuj(p12, potvrzena) = core.zamekCertifikatu.withLock { vysledek("Import cer
 -- Certifikat.sq
 podleOtisku:         SELECT id, alias, aktivni FROM certifikat WHERE otisk_sha256 = :otisk;
 aliasExistuje:       SELECT EXISTS (SELECT 1 FROM certifikat WHERE alias = :alias);
-aktivniId:           SELECT id FROM certifikat WHERE aktivni = 1;
-aktivniInfo:         SELECT id, eic, platny_od, platny_do, otisk_sha256, vydavatel FROM certifikat WHERE aktivni = 1;
-eicAktivniho:        SELECT eic FROM certifikat WHERE aktivni = 1;
+aktivni:             SELECT id, alias, der, eic, platny_od, platny_do, otisk_sha256, vydavatel FROM certifikat WHERE aktivni = 1;   -- jediný label (sjednoceno s PR 6; zrušeny aktivniId, aktivniInfo, eicAktivniho, aktivniAlias)
 proslychNeaktivnich: SELECT alias FROM certifikat WHERE aktivni = 0 AND platny_do < :tedRef;
 deaktivovat:         UPDATE certifikat SET aktivni = 0 WHERE aktivni = 1;
 aktivovat:           UPDATE certifikat SET aktivni = 1 WHERE id = :id AND aktivni = 0;
 vlozenoId:           SELECT last_insert_rowid();
-maxIdPokusu:         SELECT coalesce(max(id), 0) FROM pokus_odeslani;   -- řez; po merge s PR 6 sjednotit s Pokus.maxId
+-- řez: pokusQueries.maxId (PR 6); label maxIdPokusu zrušen
 -- Trzba.sq
 neodeslaneJinyEic:   SELECT count(*) FROM trzba WHERE stav_eet IN ('CEKA', 'ODMITNUTA') AND eic_popl IS NOT :eic;
 ```
@@ -708,7 +706,7 @@ Nic jiného: žádné `uvolnitBlokaci`, `ZASAH_BLOKACE` ani `RUCNE` (op K1).
 
 Řez je v DB, takže přežije pád mezi commitem a `launch`: po restartu spustí dávku `START` a uvolnění platí.
 
-**[MERGE] (op D5):** háček zapojí ten z PR 4b a PR 6, který se mergne **druhý**. Podmínkou je `HakAktivaceFrontaTest` se skutečnou `FrontaEet` (případy kap. 14). Release s PR 4b bez zapojení není možný (jako „žádný release s PR 5 bez PR 6“).
+**[MERGE] (op D5) – SPLNĚNO v PR 4b (commit a53cc35):** háček zapojil druhý mergnutý PR (4b po PR 6). `PokladnaCore.init`: `poAktivaciCertifikatu = PoAktivaciCertifikatu { z -> frontaImpl.poAktivaciCertifikatu(zmena = z != ZmenaCertifikatu.BEZ_ZMENY) }`. `HakAktivaceFrontaTest` přepsán na skutečný import: případy a–e (kap. 14) + restart mezi commitem a háčkem, `KLIC_OBNOVEN`, `BEZ_ZMENY` po `PODPIS`, certifikát s `platny_od` v budoucnosti → plán na `platny_od + 60 s` (Q-4b-2 A), `hacekNeblokujeImport`. Pasivní fronta háček ignoruje (O-50).
 
 ---
 
@@ -798,7 +796,7 @@ Nic jiného: žádné `uvolnitBlokaci`, `ZASAH_BLOKACE` ani `RUCNE` (op K1).
   - `DerDiferencialniJvmTest` (my přijmeme a JDK odmítne = selhání; `INTERNI` = selhání; jen JVM, výsledek závisí na verzi JDK);
   - `P12ImportJvmTest`, `UlozisteKlicuJvmTest`;
   - `ProdukcniCertifikatIT` (kap. 6.2).
-- **`iosSimulatorArm64Test`:**
+- **`iosSimulatorArm64Test`:** (skutečný Keychain na simulátoru i v CI [Q-4b-1 A], kap. 12a)
   - kontrakt;
   - **zpětné čtení atributů klíče i metadat pro každou vynucenou variantu zápisu (ref, `CFData`)** (bz d5);
   - label položky = label veřejného klíče z `SecKeyCreateWithData`;
@@ -806,8 +804,8 @@ Nic jiného: žádné `uvolnitBlokaci`, `ZASAH_BLOKACE` ani `RUCNE` (op K1).
   - oprava atributů;
   - golden přes `EET_P12_DIR`;
   - `kSecImportItemCertChain`.
-  - Riziko −34018 → fake `KeychainApi` + ruční test, nikdy tiché přeskočení.
-- **`androidDeviceTest`:** kontrakt, `KeyInfo.isUserAuthenticationRequired == false`, modul z `RSAKey`, výměna `setEntry` na tentýž alias. [MERGE] emulátor API 31 + moto g06.
+  - Riziko −34018 vyřešeno [Q-4b-1 A]: `eet/simulator-test.entitlements` (fiktivní tým, jen `TestExecutable` pro `iosSimulatorArm64`), `KotlinNativeSimulatorTest` se `standalone = false` a bootem výchozího simulátoru v `doFirst` (`xcrun simctl bootstatus … -b`). Fake `KeychainApi` jen pro chybové stavy; nikdy tiché přeskočení.
+- **`androidDeviceTest`:** zahrnuje `commonTest` (`FUZZ_ITERACI` na Androidu 2 000, O-27); kontrakt, `KeyInfo.isUserAuthenticationRequired == false`, `purposes == PURPOSE_SIGN`, `digests` = {SHA-256}, modul z `RSAKey`, výměna `setEntry` na tentýž alias, `vymenaObnoviOchranuKlice` (po výměně přesně PURPOSE_SIGN, jen SHA-256, bez autentizace). `KeyInfo.isUnlockedDeviceRequired` na API 31 ani 35 neexistuje (`NoSuchMethodError`) – test ho volá reflexí jen tam, kde metoda je; jinak to hlídá CI K1 a pevná `ochrana()` (O-49). [MERGE] emulátor API 31 + moto g06 – **oba prošly 15. 12. 2026** (všechny sady 0 selhání, `UlozisteKlicuAndroidTest` 15/15).
 
 ### 8.3 `core`
 
@@ -888,13 +886,19 @@ Nic jiného: žádné `uvolnitBlokaci`, `ZASAH_BLOKACE` ani `RUCNE` (op K1).
 | R1 | parser odmítne produkční certifikát | pravidla leaf mimo parser, S6 před releasem; zmírněno: vadný řetězec mimo CN se nepřijímá jako chyba [Q-4a-2] |
 | R2 | Keychain v `.kexe` (−34018) | fake `KeychainApi` + ruční test |
 | R3 | `kSecValueRef` nefunguje | varianta `CFData` |
-| R4 | `kSecImportItemCertChain` bez SubCA | fallback AKI + vydavatel, zapsat do `09` |
+| R4 | `kSecImportItemCertChain` bez SubCA | **uzavřeno (PR 4b):** na simulátoru ověřeno, že řetězec obsahuje SubCA i root (3 PG `.p12`); fallback AKI + vydavatel zůstává pro `.p12` bez řetězce; potvrdit na iPhonu (S8) |
 | R5 | rotace CA | nová i obnovená SubCA (stejné SKI a subjekt, nový otisk) pod známým rootem projde [Q-4a-1]; PG podle znaku testu [C10]. **Známá omezení (fail-closed, řeší aktualizace aplikace):** stará i obnovená SubCA v jednom `.p12` → dva kandidáti → `ROZPOR_RETEZCE`; přejmenovaná SubCA se stejným klíčem (stejné SKI, jiný subjekt) → `ROZPOR_RETEZCE`; nový root → doplnit `ZnameCa`. Rozhodne autor podle skutečného `.p12` po rotaci. |
 | R6 | Android 31/32 → `PODPIS` | N14; nový import → řez `PODPIS` |
 | R7 | úklid během podpisu | maže se jen prošlý klíč [C8 A] |
 | R8 | OID produkce (O8) | varování; B-2 |
-| R9 | háček zůstane no-op | [MERGE] druhého PR |
+| R9 | háček zůstane no-op | [MERGE] druhého PR – splněno v PR 4b (a53cc35) |
 | R10 | PR 6 řez certifikátu nepřevezme | bez něj zůstane `CERTIFIKAT_ODMITNUT` po A→B→A a `PODPIS` po opakovaném importu; podmínka merge druhého PR (kap. 14) |
+| R11 | `MAX_P12_B` neomezuje počet iterací PKCS#12 (CVE-2026-13586, BC < 1.85 na Androidu) | **přijaté riziko:** import mimo hlavní vlákno; DoS jen souborem, který obsluha sama otevře |
+| R12 | iOS heslo jako `CFString` nelze vynulovat; Kotlin `String` odstraněn (`CFStringCreateWithCharacters` nad připnutým `CharArray`, `CFRelease` při zavření) | přijaté; heslo se neloguje, žije jen po dobu importu |
+| R13 | iOS `vymen` není atomická (smaž + zapiš) | souběžný `sign` mezi kroky dostane `KLIC_CHYBI`; vzácné; ověřit při zapojení háčku (R7, R10) |
+| R14 | úklid C8 A maže podle `tedRef = max(…)` | hodiny telefonu dopředu smažou klíč předchozího dřív; jen ztráta návratu bez `.p12` |
+| R15 | iOS `existuje` hledá klíč podle tagu bez labelu | pro PR 7 přidat label (kap. 14) |
+| R16 | `JvmUloziste` nechává PKCS#8 v haldě | jen testy a nástroje, ne produkce |
 
 ### 10.2 Souběh
 
@@ -975,6 +979,11 @@ Rozhodnuto autorem 15. 12. 2026, obě variantou A (změna schváleného návrhu 
 - **Q-4a-1 A:** SubCA se známým SKI a cizím otiskem → `ROZPOR_RETEZCE` jen když má jiný subjekt (`subjektSha256`) než známá SubCA, je z jiného prostředí, nebo nemá provázaný známý root téhož prostředí; jinak `Shoda(ROOT)`. Obnovená SubCA pod známým rootem projde, napodobenina s cizím nebo žádným rootem ne. Implementace `obnovenaSub` (6af479a), test `KontrolaProstrediTest.obnovenaSubCa` (kap. 3.2, 3.3, R5, O-21).
 - **Q-4a-2 A:** vadný řetězec v atributu jiném než CN → certifikát se přijme, v `zobrazeni()` je `#hex`; `RETEZEC` jen u CN (z CN se bere EIČ); strukturální chyby DER dál odmítají. Implementace b208e37, test `DerPrisnostTest.retezce` (kap. 2.2, R1, O-22).
 
+Rozhodnuto po implementaci 4b:
+
+- **Q-4b-1 A (15. 12. 2026):** iOS testy `eet` používají skutečný Keychain na simulátoru i v CI. `eet/simulator-test.entitlements` (fiktivní tým, jen `TestExecutable` pro `iosSimulatorArm64`), `KotlinNativeSimulatorTest` se `standalone = false` a bootem výchozího simulátoru v `doFirst` (`xcrun simctl bootstatus … -b`); fake `KeychainApi` jen pro chybové stavy. Při nestabilitě CI jeden opakovaný pokus (zatím nepřidán). Mění R2 (kap. 8.2, O-23).
+- **Q-4b-2 – rozhodnuto autorem 15. 12. 2026 variantou A:** certifikát s `platny_od` v blízké budoucnosti: import zůstává s rezervou 600 s ([C11 A], kap. 5.2); fronta (PR 6, #63) při `CERT_NEPOUZITELNY` kvůli `platny_od` naplánuje pokus na `platny_od + 60 s` (`PlanovacOdesilani`). Zpoždění nejvýš ≈ 11 min (600 + 60 s) při správných hodinách, pak se dosílá automaticky; s hodinami telefonu pozadu za časem FS (PRODUKCE, `tedRef` posunutý časem FS) čekají tržby až do opravy hodin (nové prodeje zastaví pravidlo `PRED_CASEM_FS`). Fáze 4: po importu zobrazit „certifikát začne platit v HH:MM, do té doby se tržby neodesílají“. **Implementováno v PR 6** (`28` kap. 0.6), ověřeno v `HakAktivaceFrontaTest`.
+
 ---
 
 ## 13. Dopady na dokumenty (pro dokumentaristu, po schválení; teď neměnit)
@@ -1005,6 +1014,35 @@ Rozhodnuto autorem 15. 12. 2026, obě variantou A (změna schváleného návrhu 
 | O-20 | `31` v3 2.3 | `KontrolaLeaf.over` jako první odmítne leaf přes limit 6 000 B novým `DuvodOdmitnuti.LEAF_PRILIS_VELKY` (ne `KLIC_VELIKOST`, ten znamená délku modulu); text UI „Certifikát je příliš velký pro zprávu EET.“ | 2.3, 3.2, 7 |
 | O-21 | `31` v3 3.2 (schváleno autorem) **[ODCHYLKA od v3, Q-4a-1 A]** | SubCA se známým SKI a cizím otiskem → `ROZPOR_RETEZCE` jen při jiném subjektu, jiném prostředí nebo bez provázaného známého rootu téhož prostředí; jinak `Shoda(ROOT)` (obnovená SubCA) | 3.2, 3.3 |
 | O-22 | `31` v3 2.2 (schváleno autorem) **[ODCHYLKA od v3, Q-4a-2 A]** | `RETEZEC` jen u CN; vadný řetězec v ostatních atributech subjektu → přijmout, `#hex` v `zobrazeni()`; strukturální chyby DER odmítají | 2.2 |
+| O-23 | `31` v3 8.2 (schváleno autorem) **[ODCHYLKA od v3, Q-4b-1 A]** | iOS testy `eet` na skutečném Keychainu (entitlements, `standalone = false`, boot simulátoru); fake `KeychainApi` jen pro chybové stavy | 8.2, 12a |
+| O-24 | `31` v3 4.6 | `P12Loader` = společný `object` nad `P12Import` s podpisem v paměti (bez AKS, bez parametru alias), jen pro testy; diagnostika ho nepoužívá | 4.6 |
+| O-25 | `31` v3 2.1, 4.1 | `LoadedCertificate.platnyDo` z parseru (iOS „platnost do: ?“ vyřešeno); `eicFromSubject` odstraněn | 4.1, 4.6 |
+| O-26 | `31` v3 4.1 | `KlicoveUloziste` = společná třída nad interním `PlatformaKlicu` (`AndroidKlice`, `IosKeychain(KeychainApi)`, `JvmUloziste`) místo `expect class`; algoritmus kap. 4.1.1 jednou ve společném kódu | 4.1, 4.1.1 |
+| O-27 | `31` v3 8.2 | JCA kód v `eet/src/jvmCommon` (+ `jvmCommonTest`); `androidDeviceTest` v `eet` zahrnuje `commonTest` (`FUZZ_ITERACI` Android 2 000) | 4.2, 8.2 |
+| O-28 | `31` v3 4.1 | `OvereniPodpisuRsa` s `expect fun overRsaSha256` | 4.1 |
+| O-29 | `31` v3 4.3 | iOS dotazy tag + label `MatchLimitAll` právě 1; když s labelem nic, hledá se podle samotného tagu → `JinyKlicPodAliasem` / `KLIC_CHYBI` | 4.3 |
+| O-30 | `31` v3 4.2 | Android `existuje` ignoruje instalaci (AKS zaniká s aplikací); `aktualizujInstalaci` = `existuje` | 4.2 |
+| O-31 | `31` v3 4.1, 4.5 | `UlozeniKlice` hodnoty a `puvod` (`typKlice`, `vymena`, `atributy`, `vicePolozek`, `metadata`, `nesoulad`, `alias`, `testovaci`, `zavreno`, `produkceVDebug`) | 4.1, 4.5 |
+| O-32 | `31` v3 4.1.1 | `ZamekKlicu` internal; `KlicoveUloziste` zamyká samo (i `NactenyP12.close()`); iOS zámek `NSRecursiveLock` (reentrantní jako JVM `ReentrantLock`) | 4.1.1 |
+| O-33 | `31` v3 5.1 | `SpravaKlicu.zapsaneVTomtoBehu()` navíc | 5.1 |
+| O-34 | `31` v3 5.5, `16` Z17 | audit přes vlastní labely `Udalost.sq: zapsatImportCertifikatu` / `zapsatAktivaciCertifikatu` (typ v SQL) se samostatnými záznamy Z17; `TypUdalosti.CERTIFIKAT_IMPORT\|AKTIVACE` jen v `SpravaCertifikatuImpl.kt` | 5.4, 5.5 |
+| O-35 | `31` v3 5.4 | `certifikatQueries.vlozit/aktivovat/deaktivovat` jen v `SpravaCertifikatuImpl.kt`; **sjednoceno po merge s PR 6 (v3.3):** jediný label `aktivni` (id, alias, der, eic, platny_od, platny_do, otisk_sha256, vydavatel), zrušeny `aktivniId`, `aktivniInfo`, `eicAktivniho`, `aktivniAlias`; řez přes `pokusQueries.maxId` (zrušen `maxIdPokusu`). Zdroj času v importu = `Lhuty.tedRef(core.ted(), core.stavRady.casFs, cteni.datPrij)` jako fronta, před výpočtem `core.stavRady.nactiJednou()` (v PG `casFs` null; chyba trezoru v PRODUKCI → audit jako u prodeje, `TREZOR_NEDOSTUPNY`); hranice ověřeného `dat_prij` 300 s (PR 6) | 5.4, 10.2 |
+| O-36 | `31` v3 5.1, 5.2 | `VyzadujePotvrzeni` nese jen nepotvrzená varování; `potvrzena` = sjednocení všech dosud potvrzených; `Aktivovan.info` = varování bez potvrzení; `Neaktualni` i při nesouladu `db_info.prostredi` | 5.1, 5.2 |
+| O-37 | `31` v3 5.7 | háček `PoAktivaciCertifikatu.po(zmena)` volán synchronně po commitu v try/catch uvnitř bloku `NonCancellable`; nesmí suspendovat ani volat `importuj` | 5.7 |
+| O-38 | `31` v3 5.1 | `PuvodChyby` veřejný | 5.1, 7 |
+| O-39 | `31` v3 6.2 | `EetDiagnostika.goldenTest(EetSigner)` (EIČ z DER signeru, obsah zprávy beze změny) | 6.2 |
+| O-40 | `31` v3 6.2 | diagnostika podepisuje jen uloženým klíčem; instalace v metadatech pevně „diagnostika“ (PR 7 přepíše); `popis` (subjekt/EIČ) jen při `Shoda(PLAYGROUND)` | 6.2 |
+| O-41 | O-7 | texty diagnostiky natvrdo i ve ViewModelu: rozšíření O-7 o `DiagnostikaCertifikatuViewModel` (jen `debug`) | 6.2 |
+| O-42 | `31` v3 8.6 | CI: úzké výjimky `kontrola-sql` Z12 (`KeyStore.deleteEntry` jen v `AndroidKlice.kt`) a `kontrola-prostredi` P1 (`KontrolaProstrediCertifikatu.vyhodnot(`); `git grep -a` | 8.6 |
+| O-43 | `31` v3 8.6 | `kontrola-klice.sh` K1–K7: K1 i `PURPOSE_*` mimo SIGN, `setUserAuthenticationParameters`, `setInvalidatedByBiometricEnrollment`; K2/K3 import s `as`, `kSecReturnData` jen v `ulozenyCertifikat`; K4 i `localizedMessage`, `.cause`; K5 `P12Loader` jen v testech; kontroluje jen soubory sledované gitem | 8.6 |
+| O-44 | `31` v3 8.6, 11 | v `ci.yml` jediný nový krok v jobu `jvm-android`; commit typ `chore(ci):` (hook `ci:` odmítá) | 8.6, 11 |
+| O-45 | `31` v3 8.5 | `gen_test_certs.py --kopie` zapíše tytéž bajty do `core` a `shared` `commonTest` | 8.5 |
+| O-46 | `31` v3 8.6 (Z17) | `TypUdalosti.CERTIFIKAT_(IMPORT\|AKTIVACE)` povolen jen v `SpravaCertifikatuImpl.kt`, `model/Vycty.kt` a předem v `fronta/RepozitarFronty.kt` (PR 6 v něm čte řez přes `posledniTypuSPrefixem`); **ověřeno po merge PR 6 (v3.3):** výjimka zúžena jen na `CERTIFIKAT_AKTIVACE` | 8.6 |
+| O-47 | `31` v3 6.2 | `DiagnostikaCertifikatuViewModel`: načtení a posouzení `.p12` v jednom bloku `NonCancellable`, převzetí jen při aktivním volajícím, jinak zavřít; zavírání `.p12` ve vlastním scope `io + SupervisorJob` mimo `viewModelScope` (nečeká na `ZAMEK_KLICU` na hlavním vlákně); testovací parametr `zavri` | 6.2 |
+| O-49 | `31` v3 8.2 | Android kontrakt: `rizenaVymenaTehozParu` vkládá místo klíče s poškozenými CRT (KeyMint ho neimportuje) platný klíč téhož páru chráněný jen pro SHA-512 (`INCOMPATIBLE_DIGEST` → řízená výměna); háček `vlozNepodepisujici` jen v testech; JVM a iOS beze změny. `KeyInfo.isUnlockedDeviceRequired` (na API 31 i 35 chybí) se volá reflexí jen, když metoda existuje | 8.2 |
+| O-50 | `31` v3.3 5.7 | `FrontaEet.poAktivaciCertifikatu` ignoruje pasivní frontu (`if (pasivni) return`); pasivní fronta existuje jen v testech (Z18) | 5.7 |
+| O-51 | `31` v3.3 5.4 | `PolitikaProstredi.aliasOdpovida` volá `AliasKlice.platny` (přesný tvar prefix + otisk16) místo literálů prefixu (kontrola-klice K6) | 5.4 |
+| O-48 | `31` v3 5.2 | transakce importu i kroky po commitu (úklid, háček) v jednom bloku `withContext(NonCancellable)` – zrušení volajícího nezahodí háček (vzor `ProdejServiceImpl`) | 5.2, 5.7 |
 
 ### 13.2 Soubory
 
@@ -1029,6 +1067,13 @@ Rozhodnuto autorem 15. 12. 2026, obě variantou A (změna schváleného návrhu 
 | `docs/16` kap. 10 (PR 4a) | E7 → HOTOVO v PR 4a (doplnit datum a commit) |
 | `docs/12` (PR 4a) | odškrtnout parser DER, N-4, `ZnameCa`, limit obálky (datum, commit); odchylky O-10 až O-22 |
 | `PRIVACY.md` | iOS: klíč a metadata přežijí odinstalaci; „Odebrat certifikát“ (fáze 4) |
+| `docs/24` (PR 4b) | Android `existuje` bez instalace; instalace „diagnostika“ v metadatech iOS do PR 7; iOS `existuje` + label (O-29, O-30, O-40) |
+| `docs/11` (PR 4b) | `kontrola-klice.sh`, `gen_test_certs.py --kopie`, `:eet:connectedAndroidDeviceTest`, boot simulátoru u iOS testů `eet` (O-23, O-43, O-45) |
+| `docs/27` (PR 4b) | výjimka P1 `kontrola-prostredi` (O-42) |
+| `docs/12` (PR 4b) | brána releasu: [MERGE] háček – doplní řídicí session; odchylky O-23 až O-48 |
+| `docs/09` (PR 4b) | S8 na simulátoru: Keychain přes ref i `CFData` ověřen; `kSecImportItemCertChain` obsahuje SubCA i root (R4 odpadá) |
+| `docs/16` kap. 10 (PR 4b) | E9 → HOTOVO v PR 4b (datum a commit) |
+| `PRIVACY.md` (PR 4b) | klíč na iOS přežije odinstalaci – fáze 4 |
 
 ---
 
@@ -1039,6 +1084,8 @@ Rozhodnuto autorem 15. 12. 2026, obě variantou A (změna schváleného návrhu 
 | schémový PR (F8) nebo před zmrazením v1 | trigger `certifikat_aktivace_audit`: `aktivni 0 → 1` jen když posledním záznamem `udalost` je `CERTIFIKAT_AKTIVACE` s `detail` začínajícím `id=<new.id>;` (pořadí `31` 5.2); trigger formátu detailu auditu certifikátu včetně `pokus=<číslo>` |
 | PR 6 / `28` v4 | **řez certifikátu podle `31` 5.7 body 1–6** (O-9); `UlozisteKlicu` = `KlicoveUloziste::podepisovac`. Pokud je PR 4b v `main` dřív, zapojit háček. **`HakAktivaceFrontaTest` se skutečnou frontou [MERGE druhého PR]:** (a) `ZNOVU_AKTIVOVAN` po kódu 4 → právě jeden pokus, **i s restartem mezi commitem a háčkem** (dávka `START`); (b) `KLIC_OBNOVEN` po `PODPIS` → pokus; (c) blokace `EIC` nebo `SYSTEMOVA` → **žádný pokus**; (d) `BEZ_ZMENY` bez blokace → `PLAN` respektuje globální backoff; (e) nevznikne `ZASAH_BLOKACE` |
 | PR 7 | DI: `SpravaKlicuPlatforma(uloziste, SestaveniInfo)`, `spravaCertifikatu`, `UlozisteKlicu`; `existujeAlias` = `KlicoveUloziste.existuje(…)`; po `novaInstalace` `aktualizujInstalaci` (iOS); `ZarizeniTrezorKontrakt` s položkami kap. 4.3 |
+| [MERGE] druhý z PR 4b/PR 6 – **splněno v PR 4b (a53cc35)** | zapojen háček: `core.poAktivaciCertifikatu = PoAktivaciCertifikatu { z -> frontaImpl.poAktivaciCertifikatu(z != ZmenaCertifikatu.BEZ_ZMENY) }` + `HakAktivaceFrontaTest` se skutečnou frontou (body a–e výše); sjednotit labely, `maxIdPokusu` × `Pokus.maxId`, `casFs` přes `Lhuty.tedRef` (O-35) |
+| zařízení / release | `androidDeviceTest` (`UlozisteKlicuAndroidTest`, `:eet:connectedAndroidDeviceTest`) na emulátoru API 31 – prošel 15. 12. 2026 (riziko s poškozenými CRT se potvrdilo: KeyMint takový klíč neimportuje, `ErrorCode(-1000)`; test upraven, O-49); moto g06 (API 35) – prošel 15. 12. 2026 (na 5cccf91). **Po merge s PR 6 (v3.3):** `:eet:connectedAndroidDeviceTest` na emulátoru API 31 – 357 testů, 0 selhání; moto g06 po merge neběžel (nepřipojen). Na zařízení se dosud neověřila větev `KLIC_DOCASNE_NEDOSTUPNY` (API 33+, `isTransientFailure`) ani `cause` chyby (S-test `docs/20`). Fyzický iPhone (export klíče C7, S8, stav před prvním odemčením) – podmínka releasu |
 | PR 4b | (kontrolor-eet) `P12ImportJvmTest` nad třemi PG `.p12` přes Gradle ověří `Shoda(PLAYGROUND, ROOT)`, `rootOtisk == 61c1e3c7229e9d3289f56d5293db2d7909b849ffce871b5ea01c690a7c604619`, v produkční DB `ZNAK_TESTU` a bajtovou shodu přibalených CA s `VerejneCa`. (oponent) testovací vektory pro `core`: `gen_test_certs.py` vygeneruje i soubor pro `core/src/commonTest` (tytéž bajty); testovací DER nikdy do `commonMain`. (oponent) hex pro `vydavatel_aki`: veřejné `akiHex`/`skiHex` v `X509Udaje`, nebo převod v `core`. (bezpecak) CI `kontrola-klice.sh` pravidlo 4 zakáže `.cn` a `.eic` v argumentech logovacích volání. (kontrolor-eet) `serioveCislo` je hex obsahu INTEGER (vč. úvodní 00), API CA EET vrací dekadicky: při porovnání s API převést, nebo porovnávat otiskem (fáze 5) |
-| fáze 4 | UI importu (`ImportVysledek`, texty kap. 7, `NactenyP12` jen ve ViewModelu, nikdy `SavedStateHandle`/`rememberSaveable`); FileKit na iOS (`asCopy`) – kopii `.p12` po importu smazat; **úklid osiřelých klíčů pod `ZamekKlicu`, nikdy aliasy ze `zapsaneVTomtoBehu()`, jen se zdravou DB a bez odložených DB**; „Odebrat certifikát“ (klíč + metadata; `PRIVACY.md`); „Vrátit předchozí certifikát“ [C8 A]; obnova zálohy: DER z obnovených řádků znovu parser + N-4 |
+| fáze 4 | UI importu (`ImportVysledek`, texty kap. 7, `NactenyP12` jen ve ViewModelu, nikdy `SavedStateHandle`/`rememberSaveable`); FileKit na iOS (`asCopy`) – kopii `.p12` po importu smazat; **úklid osiřelých klíčů pod `ZamekKlicu`, nikdy aliasy ze `zapsaneVTomtoBehu()`, jen se zdravou DB a bez odložených DB**; „Odebrat certifikát“ (klíč + metadata; `PRIVACY.md`); „Vrátit předchozí certifikát“ [C8 A]; obnova zálohy: DER z obnovených řádků znovu parser + N-4 a **alias v přesném tvaru `AliasKlice`** (trigger `certifikat_prostredi` hlídá jen prefix `GLOB`; řádek s jiným tvarem by fronta trvale odmítla `PROSTREDI_NEPOVOLENO` do restartu – ke po merge PR 6; buď zpřísnit trigger v další verzi schématu, nebo kontrolovat při obnově); po importu zobrazit „certifikát začne platit v HH:MM“ (Q-4b-2) |
 | fáze 5 | obnova přes API CA EET → `importuj`; `OvereniPodpisuRsa` pro odpověď FS; fyzický iPhone (S8, fakt pro C7) |

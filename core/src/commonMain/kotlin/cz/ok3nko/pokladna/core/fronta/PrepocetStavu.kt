@@ -228,7 +228,7 @@ internal class PrepocetStavu(
      * pokus na `platny_od` plánuje výhradně fronta (`FrontaEet.doPlatnostiOd`), časovač nic nezařazuje.
      */
     internal fun probuzeni(p: Prepocet, ted: Long): Long? {
-        val cert = p.platnyDo?.let { it - VyhodnoceniBlokaci.REZERVA_PLATNOSTI_S }?.takeIf { it > p.ref }
+        val cert = p.platnyDo?.let { it - Lhuty.REZERVA_PLATNOSTI_S }?.takeIf { it > p.ref }
         val certOd = p.platnyOd?.takeIf { it > ted }
         val n14 = p.stav.podpisAutomatPo?.takeIf { p.stav.blokace == setOf(Blokace.PODPIS) && it > ted }
         val backoff = p.backoffTrzeb?.takeIf { it > ted }

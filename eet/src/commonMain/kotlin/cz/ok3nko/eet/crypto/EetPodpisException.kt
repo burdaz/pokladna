@@ -27,8 +27,11 @@ class EetPodpisException(val druh: DruhChybyPodpisu, val platformniKod: Long?, p
     val puvod: String = PuvodChyby.maska(puvod)
 }
 
-/** Bezpečný popis původu výjimky bez `message` (docs/20 kap. 2, 3.2 `popisSite`, 3.3). */
-internal object PuvodChyby {
+/**
+ * Bezpečný popis původu výjimky bez `message` (docs/20 kap. 2, 3.2 `popisSite`, 3.3). Veřejný od PR 4b: výpisy
+ * chyb v `shared` (diagnostika) jen přes [z], nikdy `message` (docs/31 kap. 4.5, CI `kontrola-klice.sh` pravidlo 4).
+ */
+object PuvodChyby {
     const val MAX_UROVNI = 3
     const val MAX_DELKA = 120
 

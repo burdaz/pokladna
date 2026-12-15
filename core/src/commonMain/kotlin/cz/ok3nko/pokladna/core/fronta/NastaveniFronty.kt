@@ -9,7 +9,8 @@ import kotlin.random.Random
  * UUID, náhoda backoffu, procesní podpis a zdroj ověření podpisu. Produkce (`PokladnaCore.otevri(p)`) používá vždy
  * výchozí hodnoty; zdroj ověření pak bere `PokladnaCore` povinně ze `ZdrojOvereniPodpisu.zdrojOvereniPro`.
  *
- * @param pasivni jen testy, které frontu netestují: první pokus, časovač ani přepočet stavu se nespouští
+ * @param pasivni jen testy, které frontu netestují: první pokus, háček aktivace certifikátu, časovač ani přepočet
+ *   stavu se nespouští
  *   (dávka na výslovné `zpracuj` běží)
  * @param zdrojOvereni jen testy (`ZdrojOvereniTest`); `null` = produkční výběr
  */

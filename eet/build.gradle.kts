@@ -1,6 +1,7 @@
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
+import java.io.OutputStream
 
 // EET 2.0 jádro: model, formáty, kanonická serializace, podpis (rozhraní), odesílání (Ktor, internal),
 // parser odpovědí. Platformně: import .p12 + podpis (AndroidKeyStore / iOS Security / JVM).
@@ -12,7 +13,17 @@ plugins {
 
 kotlin {
     iosArm64()
-    iosSimulatorArm64()
+    // Keychain v testech na simulátoru (docs/31 kap. 8.2, R2): testovací binárka nese entitlements v sekci
+    // __TEXT,__entitlements (jako simulátorové buildy Xcode) a běží v nabootovaném simulátoru (níže).
+    iosSimulatorArm64 {
+        binaries.withType<org.jetbrains.kotlin.gradle.plugin.mpp.TestExecutable>().configureEach {
+            val entitlements = layout.projectDirectory.file("simulator-test.entitlements").asFile
+            linkerOpts("-sectcreate", "__TEXT", "__entitlements", entitlements.absolutePath)
+            linkTaskProvider.configure {
+                inputs.file(entitlements).withPathSensitivity(PathSensitivity.NONE).withPropertyName("entitlements")
+            }
+        }
+    }
     jvm()
 
     android {
@@ -21,6 +32,13 @@ kotlin {
         minSdk = libs.versions.android.minSdk.get().toInt()
         compilerOptions {
             jvmTarget = JvmTarget.JVM_11
+        }
+        // Úložiště klíčů v AndroidKeyStore: kontrakt (commonTest) i na zařízení –
+        // :eet:connectedAndroidDeviceTest (docs/31 kap. 8.2)
+        withDeviceTestBuilder {
+            sourceSetTreeName = "test"
+        }.configure {
+            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         }
     }
 
@@ -56,10 +74,21 @@ kotlin {
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
         }
+        // JCA (KeyStore PKCS12, Signature) společné pro JVM a Android: stejný adresář v obou kompilacích
+        // (jako core/src/jvmCommon; vlastní zdrojová sada by vypnula výchozí hierarchii KMP)
+        jvmMain { kotlin.srcDir("src/jvmCommon/kotlin") }
+        androidMain { kotlin.srcDir("src/jvmCommon/kotlin") }
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.ktor.client.mock)
+        }
+        jvmTest { kotlin.srcDir("src/jvmCommonTest/kotlin") }
+        getByName("androidDeviceTest") {
+            kotlin.srcDir("src/jvmCommonTest/kotlin")
+            dependencies {
+                implementation(libs.androidx.test.runner)
+            }
         }
     }
 }
@@ -80,16 +109,50 @@ fun AbstractTestTask.eetP12(setEnv: (String) -> Unit) {
             .withPropertyName("eetP12Dir")
         setEnv(eetP12Dir.absolutePath)
     } else {
-        filter.excludeTestsMatching("*podpisTestovacimP12*")
-        val msg = "S2/S3 (podpis testovacími .p12) přeskočeny: chybí docs/zdroje/oficialni/rozbalene/" +
+        // testy s .p12 mají v názvu „TestovacimP12“ (S2/S3 podpis, P12Import nad PG .p12)
+        filter.excludeTestsMatching("*TestovacimP12*")
+        val msg = "S2/S3 (testovací .p12) přeskočeny: chybí docs/zdroje/oficialni/rozbalene/" +
             "CAEET_Playground_2026_v1"
         doFirst { logger.quiet(msg) } // quiet: viditelné i s -q
     }
 }
 
+// S6 (ProdukcniCertifikatIT, docs/31 kap. 6.2): jen CESTY k produkčnímu .p12 a souboru s heslem mimo repo
+// (EET_PROD_P12, EET_PROD_P12_HESLO). Soubory čte test za běhu – nejsou vstupem úlohy (configuration cache)
+// a úloha se s nimi nikdy nepovažuje za aktuální. Bez proměnné se test vynechá.
+val eetProdP12: Provider<String> = providers.environmentVariable("EET_PROD_P12")
+val eetProdP12Heslo: Provider<String> = providers.environmentVariable("EET_PROD_P12_HESLO")
+
 tasks.named<Test>("jvmTest") {
     eetP12 { environment("EET_P12_DIR", it) }
+    val prod = eetProdP12.orNull
+    val prodHeslo = eetProdP12Heslo.orNull
+    if (prod != null && prodHeslo != null) {
+        environment("EET_PROD_P12", prod)
+        environment("EET_PROD_P12_HESLO", prodHeslo)
+        outputs.upToDateWhen { false }
+        outputs.cacheIf { false }
+    } else {
+        filter.excludeTestsMatching("*ProdukcniCertifikatIT*")
+    }
 }
+// Keychain (KlicoveUloziste, P12Import s kSecImportItemCertChain) funguje jen v nabootovaném simulátoru:
+// `simctl spawn --standalone` nemá služby Security (−25291). Simulátor (výchozí zařízení pluginu) se před testy
+// nabootuje (`bootstatus -b`: už běžící nechá být) a zůstane běžet. docs/31 kap. 8.2, R2.
+interface SpousteniProcesu {
+    @get:Inject
+    val exec: ExecOperations
+}
+
 tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest>().configureEach {
     eetP12 { environment("SIMCTL_CHILD_EET_P12_DIR", it) }
+    standalone.set(false)
+    val procesy = objects.newInstance<SpousteniProcesu>()
+    val zarizeni = device
+    doFirst {
+        procesy.exec.exec {
+            commandLine("xcrun", "simctl", "bootstatus", zarizeni.get(), "-b")
+            standardOutput = OutputStream.nullOutputStream()
+        }
+    }
 }

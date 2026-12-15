@@ -86,7 +86,7 @@ internal class ZdrojDetekceDb(private val db: PokladnaDb, private val brana: Bra
     override fun evidencePrazdna(): Boolean = brana.hlidej { db.ciselnaRadaQueries.evidencePrazdna().executeAsOne() }
     override fun cisloZarizeni(): Int? =
         brana.hlidej { db.konfiguraceQueries.cisloZarizeni().executeAsOneOrNull()?.toInt() }
-    override fun aktivniAlias(): String? = brana.hlidej { db.certifikatQueries.aktivniAlias().executeAsOneOrNull() }
+    override fun aktivniAlias(): String? = brana.hlidej { db.certifikatQueries.aktivni().executeAsOneOrNull()?.alias }
     override fun radyOd(rok: Int): List<Triple<Int, Int, Long>> = brana.hlidej {
         db.ciselnaRadaQueries.radyOd(rok.toLong()).executeAsList()
             .map { Triple(it.rok.toInt(), it.zarizeni.toInt(), it.posledni) }
