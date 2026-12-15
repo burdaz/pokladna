@@ -196,7 +196,8 @@ class DiagnostikaCertifikatuViewModel internal constructor(
     /** [posud]; výjimka (pojistka – parser nehází) `.p12` zavře. */
     private fun posudNeboZavri(p: NactenyP12): Posudek = try {
         posud(p)
-    } catch (e: Throwable) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+        // pojistka: cokoli z posouzení .p12 zavře (klíč v paměti nesmí zůstat bez vlastníka), výjimka pokračuje
         zavri(p)
         throw e
     }
