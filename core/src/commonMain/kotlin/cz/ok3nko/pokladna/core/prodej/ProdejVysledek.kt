@@ -166,6 +166,9 @@ sealed interface ChybaVstupu {
 
     data object CastHotoveNeplatna : ChybaVstupu
 
+    /** QR část (celkem − hotově) nad 9 999 999,99 Kč (limit SPAYD, docs/34 U6); číslo se nespotřebuje. */
+    data object CastkaQrMimoRozsah : ChybaVstupu
+
     data object SoucetPolozek : ChybaVstupu
 
     /** Položka s indexem [index] (od 0). */
