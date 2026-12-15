@@ -148,6 +148,31 @@ class OpravaTrezoruTest {
         c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok()
     }
 
+    /**
+     * **Nález (DŮLEŽITÉ, padá):** vadný soubor zjištěný už při otevření (krok 7, K5 > 72 h → `krok7.k5BlokujeCteni`).
+     * Oprava soubor odloží (`Ok`), ale `krok7` se nepřepočítá – prodej dál stojí `TREZOR_DLOUHODOBE` a trvá upozornění
+     * `TrezorNedostupny(-1002)` až do dalšího otevření DB. docs/32 kap. 3.4 bod 4: po opravě „další prodej načte
+     * prázdný stav“ (oprava má prodej uvolnit).
+     */
+    @Test
+    fun opravaUvolniK5ZKroku7() = sCore { a ->
+        val o = Otevirac(a)
+        val ted = o.hodiny.cas
+        o.trezor.stavyVysledek = vadny // vadný už při otevření
+        val c = o.prodejni(EetEnvironment.PRODUKCE) { t ->
+            t.trzba(porad = t.cislo(z = 1))
+            for (i in 1..3) {
+                t.db.udalostQueries.zapsat(ted - (4 - i) * DEN_S, TypUdalosti.TREZOR_NEDOSTUPNY, k5Detail)
+            }
+        }
+        assertTrue(c.krok7.k5BlokujeCteni, "K5 z kroku 7")
+        assertEquals(k5, c.prodej.prodejHotove(listOf(pol()), h(4_500)))
+        assertEquals(OpravaTrezoru.Ok, c.opravTrezor())
+        assertTrue(c.udalosti().contains("TREZOR_NEDOSTUPNY|op=OPRAVA;kod=$KOD_TREZOR_VADNY;vysledek=OK"))
+        c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok()
+        assertTrue(c.upozorneni.value.none { it is UpozorneniPriOtevreni.TrezorNedostupny }, "${c.upozorneni.value}")
+    }
+
     private val k5 = ProdejVysledek.ZarizeniNeovereno(DuvodBlokaceProdeje.TREZOR_DLOUHODOBE)
     private val k5Detail = "op=STAVY;kod=$KOD_TREZOR_VADNY"
 

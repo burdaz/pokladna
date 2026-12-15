@@ -479,6 +479,21 @@ internal class AndroidTrezorDoplnekTest {
         }
     }
 
+    /**
+     * **Nález (DROBNOST, padá):** meze 2026–2099 času FS se ověřují přes `PragueTime.rok`, který rok vrací jako `Int`
+     * z `Long` (`civilFromDays` … `y.toInt()`). Čas s rokem ≈ 2^32 + 2049 (18 číslic, projde i `cislo`) přeteče na
+     * 2049 – `ulozCasFs` ho zapíše a čtení souboru ho přijme jako platný. Smlouva: mimo 2026–2099 `false`, neplatná
+     * položka → `Nedostupny(-1002)`.
+     */
+    @Test
+    fun casFsSPretecenymRokemSeNezapiseANeprecte() {
+        val t = trezor()
+        assertFalse(t.ulozCasFs(prod, CAS_PRETECENY_ROK), "rok ≈ 4,29 mld. není v 2026–2099")
+        assertEquals(Trezor.Chybi, t.casFs(prod))
+        souborProd.writeBytes(sSouctem("POKLADNA-TREZOR 1\nprostredi=PRODUKCE\nc=$CAS_PRETECENY_ROK\n"))
+        assertEquals(Trezor.Nedostupny(KOD_TREZOR_VADNY), trezor().casFs(prod))
+    }
+
     /** Informativně: úroveň ochrany klíče značky (bez StrongBoxu se čeká TEE nebo software). */
     @Test
     fun informativniUrovenOchrany() {
@@ -490,5 +505,10 @@ internal class AndroidTrezorDoplnekTest {
             as KeyInfo
         println("AndroidTrezor: KeyInfo.securityLevel = ${info.securityLevel} (0 software, 1 TEE, 2 StrongBox)")
         assertNotEquals(2, info.securityLevel, "StrongBox se nepoužívá")
+    }
+
+    private companion object {
+        /** `PragueTime.rok` = 2049 po přetečení `Int` (skutečný rok 2^32 + 2049). */
+        const val CAS_PRETECENY_ROK = 135_536_079_325_982_400L
     }
 }
