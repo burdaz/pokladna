@@ -28,20 +28,19 @@ class LimitDerObalkyTest {
     }
 
     /** Nejdelší Data, která `kontrolaDat` přijme: všechny atributy v nejdelším tvaru masky XSD. */
-    private val nejdelsiData = EetXml.dataElement(
-        mapOf(
-            "eic_popl" to "CZ1234567890",
-            "eic_poverujiciho" to "CZ1234567891",
-            "povereni_vice_popl" to "false",
-            "id_jednotky" to "999999999",
-            "id_pokl" to "A".repeat(20),
-            "porad_cis" to "9".repeat(25),
-            "dat_trzby" to "2026-07-01T09:02:18+02:00",
-            "celk_trzba" to "-99999999.99",
-            "urceno_cerp_zuct" to "-99999999.99",
-            "cerp_zuct" to "-99999999.99",
-        ),
+    private val nejdelsiAtributy = mapOf(
+        "eic_popl" to "CZ1234567890",
+        "eic_poverujiciho" to "CZ1234567891",
+        "povereni_vice_popl" to "false",
+        "id_jednotky" to "999999999",
+        "id_pokl" to "A".repeat(20),
+        "porad_cis" to "9".repeat(25),
+        "dat_trzby" to "2026-07-01T09:02:18+02:00",
+        "celk_trzba" to "-99999999.99",
+        "urceno_cerp_zuct" to "-99999999.99",
+        "cerp_zuct" to "-99999999.99",
     )
+    private val nejdelsiData = EetXml.dataElement(nejdelsiAtributy)
 
     /** Nejdelší hlavička: `overeni="false"` (v ostrém provozu se vynechává) a `prvni_zaslani="false"`. */
     private val hlavicka = TrzbaHlavicka(
@@ -63,6 +62,38 @@ class LimitDerObalkyTest {
         assertNull(EetPriprava.kontrolaDat(nejdelsiData))
         assertEquals(NEJDELSI_DATA_B, nejdelsiData.encodeToByteArray().size) // zapsáno do docs/31 kap. 2.3 (≈ 316 B)
         assertEquals(nejdelsiData.length, nejdelsiData.encodeToByteArray().size) // jen ASCII
+    }
+
+    /** Každý atribut je v nejdelším tvaru: o znak delší hodnota nebo atribut navíc `kontrolaDat` odmítne. */
+    @Test
+    fun nejdelsiDataJsouMaximalni() {
+        val zaklad = nejdelsiAtributy
+        val delsi = mapOf(
+            "eic_popl" to "CZ12345678901",
+            "eic_poverujiciho" to "CZ12345678911",
+            "id_jednotky" to "1000000000",
+            "id_pokl" to "A".repeat(21),
+            "porad_cis" to "9".repeat(26),
+            "dat_trzby" to "2026-07-01T09:02:18.1+02:00",
+            "celk_trzba" to "-100000000.00",
+            "urceno_cerp_zuct" to "-999999999.99",
+            "cerp_zuct" to "-99999999.990",
+            "povereni_vice_popl" to "false0",
+        )
+        assertEquals(zaklad.keys, delsi.keys) // všechny povolené atributy jsou v nejdelších Datech
+        delsi.forEach { (atribut, hodnota) ->
+            val d = EetXml.dataElement(zaklad + (atribut to hodnota))
+            assertTrue(d.length > nejdelsiData.length, atribut)
+            assertTrue(EetPriprava.kontrolaDat(d) != null, "$atribut: delší hodnota prošla kontrolou")
+        }
+        val sNavic = EetXml.dataElement(zaklad + ("rezim" to "0"))
+        assertTrue(EetPriprava.kontrolaDat(sNavic) != null, "atribut navíc prošel kontrolou")
+        // hlavička: oba volitelné/booleovské atributy v delším tvaru („false“ > „true“), overeni přítomné
+        val h = EetXml.hlavickaAttributes(hlavicka)
+        assertEquals("false", h["prvni_zaslani"])
+        assertEquals("false", h["overeni"])
+        assertEquals(36, h.getValue("uuid_zpravy").length)
+        assertEquals(25, h.getValue("dat_odesl").length) // s posunem +01:00/+02:00
     }
 
     @Test
