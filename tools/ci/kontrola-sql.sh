@@ -222,7 +222,7 @@ ocekavej 1 "Z12 UpravySouboruX.kt v core/db" "$(vzorekCesta core/src/commonMain/
 ocekavej 1 "Z12 UpravySouboruIos.kt v jiném source setu" "$(vzorekCesta core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruIos.kt 'unlink(c)')"
 ocekavej 1 "Z12 log mimo core/commonMain" "$(vzorekCesta shared/src/commonMain/kotlin/cz/ok3nko/pokladna/core/log/A.kt 'fs.delete(p)')"
 ocekavej 1 "Z12 log v podadresáři" "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/log/x/A.kt 'fs.delete(p)')"
-# docs/34 (autor 16. 12. 2026): PDF účtenky – výjimka jen pro dvě přesné cesty
+# docs/34 (autor 15. 12. 2026): PDF účtenky – výjimka jen pro dvě přesné cesty
 PUA=shared/src/androidMain/kotlin/cz/ok3nko/pokladna/uctenka/PdfUctenkyAndroid.kt
 PUI=shared/src/iosMain/kotlin/cz/ok3nko/pokladna/uctenka/PdfUctenkyIos.kt
 ocekavej 0 "Z12 v PdfUctenkyAndroid.kt (přesná cesta)" "$(vzorekCesta "$PUA" 'Files.move(a, b, ATOMIC_MOVE, REPLACE_EXISTING); f.delete()')"

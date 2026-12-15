@@ -8,7 +8,7 @@
 #   core/src/iosMain/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruIos.kt     (iOS)
 #   shared/src/androidMain/kotlin/cz/ok3nko/pokladna/uctenka/PdfUctenkyAndroid.kt a
 #   shared/src/iosMain/kotlin/cz/ok3nko/pokladna/uctenka/PdfUctenkyIos.kt      (PDF účtenky v cache/uctenky a úklid
-#                                                                             po 24 h, docs/34, autor 16. 12. 2026)
+#                                                                             po 24 h, docs/34, autor 15. 12. 2026)
 #   core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/log/*.kt               (rotace a export logu ve vlastním
 #                                                                             adresáři logs/export-logu, nikdy adresář DB)
 # Cesta se porovnává od kořene repa, kotveně ^ (git ls-files dává relativní cesty). Samotest předá
