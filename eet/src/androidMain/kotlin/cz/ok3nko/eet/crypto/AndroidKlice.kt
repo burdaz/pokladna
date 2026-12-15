@@ -39,7 +39,12 @@ internal object AndroidKlice : PlatformaKlicu {
             else -> {
                 val e = (ks.getCertificate(alias)?.publicKey as? RSAPublicKey)?.publicExponent
                 val v = e?.let { RsaVerejny.z(k.modulus.toByteArray(), it.toByteArray()) }
-                if (v == null) CteniKlice.Chyba(DruhChybyPodpisu.PODPIS, null, "bezCertifikatu") else CteniKlice.Klic(v)
+                // review 4b (ke d3, docs/31 kap. 4.1): klíč bez certifikátu (n, e nejde ověřit) = KLIC_CHYBI
+                if (v == null) {
+                    CteniKlice.Chyba(DruhChybyPodpisu.KLIC_CHYBI, null, "bezCertifikatu")
+                } else {
+                    CteniKlice.Klic(v)
+                }
             }
         }
     } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {

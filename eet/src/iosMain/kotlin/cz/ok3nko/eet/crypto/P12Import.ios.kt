@@ -68,7 +68,7 @@ actual object P12Import {
     private fun nactiIos(p12: ByteArray, heslo: CharArray): VysledekNacteni = CfObor().use { cf ->
         memScoped {
             val volby = cf.slovnik()
-            volby.nastav(kSecImportExportPassphrase, cf.text(heslo.concatToString()))
+            volby.nastav(kSecImportExportPassphrase, cf.textZeZnaku(heslo))
             val polozky = alloc<CFArrayRefVar>()
             val status = SecPKCS12Import(cf.data(p12), volby, polozky.ptr)
             val pole = cf.drz(polozky.value)

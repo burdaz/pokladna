@@ -1,6 +1,10 @@
 package cz.ok3nko.eet.crypto
 
-/** Nejvyšší přijatá velikost `.p12` (docs/31 kap. 4.2, CVE-2026-13586: obří počet iterací / struktury). */
+/**
+ * Nejvyšší přijatá velikost `.p12` (docs/31 kap. 4.2): omezí jen velikost struktur. **Počet iterací PKCS#12
+ * (PBKDF, CVE-2026-13586) neomezuje** – import proto běží mimo hlavní vlákno; neomezený počet iterací je
+ * přijaté riziko.
+ */
 const val MAX_P12_B: Int = 64 * 1024
 
 /**

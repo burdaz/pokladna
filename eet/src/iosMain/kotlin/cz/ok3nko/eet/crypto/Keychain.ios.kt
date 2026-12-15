@@ -25,6 +25,7 @@ import platform.CoreFoundation.CFGetTypeID
 import platform.CoreFoundation.CFMutableDictionaryRef
 import platform.CoreFoundation.CFRelease
 import platform.CoreFoundation.CFRetain
+import platform.CoreFoundation.CFStringCreateWithCharacters
 import platform.CoreFoundation.CFStringRef
 import platform.CoreFoundation.CFTypeRef
 import platform.CoreFoundation.CFTypeRefVar
@@ -150,6 +151,18 @@ internal class CfObor : AutoCloseable {
     ) ?: error("CFDataCreate")
 
     fun text(s: String): CFTypeRef = drz(CFBridgingRetain(s)) ?: error("CFBridgingRetain")
+
+    /**
+     * `CFString` přímo ze znaků [z] (review 4b bz d8): heslo nevznikne jako neměnný `String` v haldě Kotlinu (pole
+     * volající vynuluje). Kopie znaků uvnitř `CFString` zanikne s [close] (`CFRelease`), vynulovat ji nejde.
+     */
+    fun textZeZnaku(z: CharArray): CFTypeRef = drz(
+        if (z.isEmpty()) {
+            CFStringCreateWithCharacters(null, null, 0)
+        } else {
+            z.usePinned { CFStringCreateWithCharacters(null, it.addressOf(0).reinterpret(), z.size.toLong()) }
+        },
+    ) ?: error("CFStringCreateWithCharacters")
 
     override fun close() {
         for (i in zdroje.indices.reversed()) CFRelease(zdroje[i])

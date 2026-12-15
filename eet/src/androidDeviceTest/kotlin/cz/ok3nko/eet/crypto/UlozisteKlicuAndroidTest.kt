@@ -1,6 +1,7 @@
 package cz.ok3nko.eet.crypto
 
 import android.security.keystore.KeyInfo
+import android.security.keystore.KeyProperties
 import cz.ok3nko.eet.api.EetEnvironment.PLAYGROUND
 import java.security.KeyFactory
 import java.security.KeyStore
@@ -30,6 +31,9 @@ internal class UlozisteKlicuAndroidTest : UlozisteKlicuKontrakt() {
         val info = KeyFactory.getInstance(klic.algorithm, "AndroidKeyStore").getKeySpec(klic, KeyInfo::class.java)
         assertFalse(info.isUserAuthenticationRequired, "klíč nesmí vyžadovat autentizaci")
         assertFalse(info.isUnlockedDeviceRequired, "klíč nesmí vyžadovat odemčené zařízení")
+        // review 4b (bz d5): jen podpis SHA-256 (ne šifrování, wrap ani agree)
+        assertEquals(KeyProperties.PURPOSE_SIGN, info.purposes, "účel klíče jen PURPOSE_SIGN")
+        assertTrue(KeyProperties.DIGEST_SHA256 in info.digests, "digests ${info.digests.toList()}")
         println("AndroidKeyStore: securityLevel=${info.securityLevel}, hardware=${info.isInsideSecureHardware}")
         val modul = (klic as RSAKey).modulus.toByteArray().dropWhile { it == 0.toByte() }
         assertContentEquals(c.par.modul.dropWhile { it == 0.toByte() }, modul)

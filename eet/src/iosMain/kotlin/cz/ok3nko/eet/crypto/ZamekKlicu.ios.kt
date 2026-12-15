@@ -4,7 +4,7 @@ package cz.ok3nko.eet.crypto
 
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.CoreFoundation.CFDictionaryRef
-import platform.Foundation.NSLock
+import platform.Foundation.NSRecursiveLock
 import platform.Security.SecKeyCreateWithData
 import platform.Security.SecKeyRef
 import platform.Security.SecKeyVerifySignature
@@ -15,7 +15,8 @@ import platform.Security.kSecAttrKeyTypeRSA
 import platform.Security.kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA256
 
 internal actual class ZamekKlicu actual constructor() {
-    private val zamek = NSLock()
+    // review 4b (bz d7): reentrantní jako ReentrantLock na JVM/Androidu (vnořené `s` ve stejném vlákně neuvázne)
+    private val zamek = NSRecursiveLock()
 
     actual fun <T> s(blok: () -> T): T {
         zamek.lock()
