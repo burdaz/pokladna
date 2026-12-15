@@ -115,7 +115,7 @@ Stejné limity platí pro CHECK v `prodejce` [35] i pro validaci v API, které p
 | `text_paticka` | NULL nebo 1–200 |
 | `vychozi_popis` | NULL nebo 1–100 (jako název položky) |
 | `ico` | NULL nebo 8 číslic |
-| `iban` | `length(iban) = 24 AND iban GLOB 'CZ[0-9]*' AND iban NOT GLOB '*[^0-9A-Z]*'` |
+| `iban` | `length(iban) = 24 AND substr(iban, 1, 2) = 'CZ' AND substr(iban, 3) NOT GLOB '*[^0-9]*'` ([35] P6) |
 | `qr_zprava` | NULL nebo 1–60, už normalizovaná (kap. 4.3) |
 
 ---
@@ -396,6 +396,7 @@ sealed interface VysledekUctenky<out T> {
     data object ChybiPopis : VysledekUctenky<Nothing>
     data object NeplatnyPopis : VysledekUctenky<Nothing>
     data object Soubeh : VysledekUctenky<Nothing>
+    data object LimitVydani : VysledekUctenky<Nothing>                  // poradi by přesáhlo 9999 ([35] P7); bez nouzového vydání
     data class DbNedostupna(val zdravi: ZdraviDb) : VysledekUctenky<Nothing>
     data class Chyba(val typ: String) : VysledekUctenky<Nothing>
 }
@@ -423,22 +424,26 @@ interface EvidenceUctenek {
    - **z kořene:** číslo dokladu, datum, položky a rozpad platby;
    - **z auditu `QR_PO_RESTARTU`:** `vsPlatby` (VS, kterým zákazník platil, je-li jiný než číslo dokladu).
 
-**Kontraktní testy:** `EvidenceUctenekKontrakt` (abstraktní, `core/commonTest`) poběží nad fake i nad implementací `35`. Pokrývá:
+**Kontraktní testy:** `EvidenceUctenekKontrakt` (abstraktní, `core/commonTest`) poběží nad fake i nad implementací `35`. Data připraví abstraktní fixture ([35] P10): tržby s položkami, bez položek, storno, kombinovaná/QR; prodejce (nastaven / nenastaven); `uctenka.eic` (0, 1, chybí); volitelně QR po restartu. Pokrývá:
 
 - originál → kopie a souvislé pořadí;
 - DISPLEJ před PDF → PDF není kopie; PDF → další DISPLEJ je kopie;
 - popis jen v prvním záznamu, `ChybiPopis`, `ProdejceNenastaven`;
 - výchozí `uctenka.eic` = 0;
-- `Soubeh` při stejném `poradi`;
+- `Soubeh` při stejném `poradi`; `LimitVydani` nad 9999 ([35] P7);
 - změna prodejce a rozpadu platby se projeví v kopii;
-- řetězec nápravy: stav a POK z posledního článku, pořadí u kořene (až s `nahrazuje_trzba_id`);
-- `vsPlatby` u QR po restartu;
-- kaskáda při mazání tržby.
+- řetězec nápravy: stav a POK z posledního článku, pořadí u kořene – **vypnuto** (`podporujeNapravu = false`), dokud nebude `nahrazuje_trzba_id`;
+- `vsPlatby` u QR po restartu.
+
+Kaskáda při mazání tržby se testuje jen u fake; nad DB ji nelze vyvolat přímým `DELETE` (trigger `trzba_nemazat`), pokrývá ji `RocniMazaniTest` v [35] (P1).
 
 **Další požadavky:**
 
 - **Limity prodejce:** CHECKy podle kap. 3.2, včetně `iban` [U12].
-- **CSV:** smí přidat počet vydání (nepovinné).
+- **CSV:** počet vydání se neexportuje ([35] P8).
+- **Pořadí PR ([35] P11):** PR A [35] schéma (DDL, CHECKy prodejce, `uctenka.eic`) → tento PR (port, fake, kontrakt; **bez DDL**) → PR B [35] implementace portu.
+
+**Okamžik zápisu ([35] P4) [U23]:** záznam vzniká **před** výstupem a zůstává tak. Pád mezi výstupem a zápisem by jinak vydal dva originály a u sdílení PDF systém zrušení nehlásí. Cena: nepovedený výstup spotřebuje originál a další vydání nese „KOPIE“, což je pro zákazníka neškodné. UI před PDF a tiskem ukáže „Další vydání bude označeno KOPIE“ jen u kopie. Pro budoucí tisk (BLE) se zvolí zápis až po potvrzeném odeslání dat tiskárně (rozhodne PR tisku).
 
 ---
 
@@ -501,6 +506,7 @@ interface EvidenceUctenek {
 | U20 | Vydání nejde přes `predProdejem`, blokace ani hlídání času |
 | U21 | U řetězce nápravy: EET údaje z posledního článku, pořadí vydání u kořene |
 | U22 | `vsPlatby` + řádek „Platba QR, VS P“ |
+| U23 | Vydání se zapisuje před výstupem i po připomínce [35] P4 (kap. 9.2); u budoucího tisku až po odeslání tiskárně |
 
 ---
 
