@@ -28,6 +28,8 @@
 #      jen PolitikaProstredi.kt, vytvor jen FrontaEet.kt, podpisOveren jen ze ZdrojOvereniPodpisu, vlastní
 #      PodpisProcesu jen VYCHOZI, ve fronta/ a cas/ žádné .message ani throwable =. Z17 + AuditFronty.kt,
 #      zdroj=POTVRZENI jen cas/HlidaniCasuZaklad.kt; Z14c + ZapisCasuFs/poPrijeti jen cas/, StavRadyTrezor, PokladnaCore.
+# Z20 (docs/35 kap. 3.8, PR B): zápisové labely předvoleb jen core/…/predvolby/, vydanaUctenkaQueries.vlozit jen
+#      core/…/vydani/EvidenceUctenekDb.kt (i typy PredvolbaQueries, VydanaUctenkaQueries).
 # Z21 (docs/35 kap. 3.8): VACUUM bez INTO nikde, VACUUM INTO jen db/Snimkovac.kt; Z15c i nad tabulkami fáze 4.
 # Použití: perl tools/ci/kontrola-sql.pl <soubory…>
 #          perl tools/ci/kontrola-sql.pl --stdin0 < seznam   (názvy oddělené NUL, volá kontrola-sql.sh)
@@ -282,6 +284,15 @@ my @ZAKAZY = (
     { id => 'Z21', re => qr/\bVACUUM\b(?!\s+INTO\b)/i, povoleno => sub { 0 } },
     { id => 'Z21', re => qr/\bVACUUM\s+INTO\b/i,
       povoleno => sub { relativni($_[0]) =~ m{^$CORE/db/Snimkovac\.kt$} } },
+    # Z20 (docs/35 kap. 3.8, PR B; uzaverka/export přibudou s PR C a D): zápisové labely předvoleb jen predvolby/,
+    #      zápis vydané účtenky jen vydani/EvidenceUctenekDb.kt (i reference ::); i typy PredvolbaQueries /
+    #      VydanaUctenkaQueries (receiver s labely: with(…) { vlozit(…) } by pravidlo nad názvem obešlo)
+    { id => 'Z20', jen_kt => 1,
+      re => qr/\bpredvolbaQueries\s*(?:\.|::)\s*(?:vlozit|upravit|archivovat|obnovit|nastavitPoradi)\b|\bPredvolbaQueries\b/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/predvolby/[^/]+\.kt$} } },
+    { id => 'Z20', jen_kt => 1,
+      re => qr/\bvydanaUctenkaQueries\s*(?:\.|::)\s*vlozit\b|\bVydanaUctenkaQueries\b/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/vydani/EvidenceUctenekDb\.kt$} } },
     # Z18 (docs/28 kap. 14.3): fronta EET
     #      zápisové labely fronty jen fronta/RepozitarFronty.kt (i reference ::)
     { id => 'Z18', jen_kt => 1, re => qr/\bpokusQueries\s*(?:\.|::)\s*(?:zahajit|ukoncit|naLokalniChybu|prerusit)\b|\btrzbaQueries\s*(?:\.|::)\s*(?:potvrdit|odmitnout|neuspech|znovuZaradit|zrusitBackoffKodu8)\b/,

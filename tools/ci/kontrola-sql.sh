@@ -560,6 +560,22 @@ ocekavej 0 "Z21 VACUUM INTO přes řádek v Snimkovac.kt" "$(vzorekCesta $K/db/S
   INTO ?""", 1) { }')"
 ocekavej 0 "Z21 komentář a auto_vacuum"  "$(vzorekCesta $K/db/A.kt '// VACUUM by změnilo rowid
 val p = "PRAGMA auto_vacuum"; val q = "incremental_vacuum"')"
+# docs/35 kap. 3.8 (PR B): Z20 zápisové labely předvoleb a vydané účtenky
+ocekavej 0 "Z20 predvolby/ vlozit"       "$(vzorekCesta $K/predvolby/PredvolbyDb.kt 'predvolbaQueries.vlozit(a, b, c, d, e)')"
+ocekavej 0 "Z20 predvolby/ archivovat"   "$(vzorekCesta $K/predvolby/PredvolbyDb.kt 'db.predvolbaQueries.archivovat(t, id)')"
+ocekavej 0 "Z20 predvolby/ typ"          "$(vzorekCesta $K/predvolby/PredvolbyDb.kt 'class A(val q: PredvolbaQueries)')"
+ocekavej 1 "Z20 predvolbaQueries.vlozit v prodej/" "$(vzorekCesta $K/prodej/A.kt 'predvolbaQueries.vlozit(a, b, c, d, e)')"
+ocekavej 1 "Z20 upravit mimo predvolby/" "$(vzorekCesta $K/rada/A.kt 'db.predvolbaQueries . upravit(a, b, c, d)')"
+ocekavej 1 "Z20 reference ::nastavitPoradi" "$(vzorekCesta $K/prodej/A.kt 'val f = predvolbaQueries::nastavitPoradi')"
+ocekavej 1 "Z20 typ PredvolbaQueries mimo predvolby/" "$(vzorekCesta $K/prodej/A.kt 'fun f(q: PredvolbaQueries) = with(q) { archivovat(1, 2) }')"
+ocekavej 1 "Z20 predvolby/ v shared"     "$(vzorekCesta shared/src/commonMain/kotlin/cz/ok3nko/pokladna/core/predvolby/A.kt 'predvolbaQueries.obnovit(1, 2, 3)')"
+ocekavej 0 "Z20 čtecí label předvoleb jinde" "$(vzorekCesta $K/prodej/A.kt 'predvolbaQueries.aktivni().executeAsList()')"
+ocekavej 0 "Z20 vydani/ vlozit"          "$(vzorekCesta $K/vydani/EvidenceUctenekDb.kt 'vydanaUctenkaQueries.vlozit(a, b, c, d, e)')"
+ocekavej 1 "Z20 vydani/ jiný soubor"     "$(vzorekCesta $K/vydani/A.kt 'vydanaUctenkaQueries.vlozit(a, b, c, d, e)')"
+ocekavej 1 "Z20 vlozit v uctenka/"       "$(vzorekCesta $K/uctenka/A.kt 'db.vydanaUctenkaQueries . vlozit(a, b, c, d, e)')"
+ocekavej 1 "Z20 reference ::vlozit"      "$(vzorekCesta $K/prodej/A.kt 'val f = vydanaUctenkaQueries::vlozit')"
+ocekavej 1 "Z20 typ VydanaUctenkaQueries" "$(vzorekCesta $K/prodej/A.kt 'fun f(q: VydanaUctenkaQueries) = with(q) { vlozit(1, 2, k, 3, null) }')"
+ocekavej 0 "Z20 čtení vydání jinde"      "$(vzorekCesta $K/uctenka/A.kt 'vydanaUctenkaQueries.podleTrzby(1).executeAsList()')"
 # falešná hlášení (správně nemá hlásit = 0)
 znamaChyba 0 "Z15c český log „Update pokladna …“" "$(vzorekCesta $K/prodej/A.kt 'log.w { "Update pokladna selhal" }')"
 znamaChyba 0 "Z15d .execute(1, …) jiného API" "$(vzorekCesta $K/prodej/A.kt 'fun f() = job.execute(1, 2)')"

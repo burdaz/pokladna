@@ -12,15 +12,22 @@ value class TrzbaId(val hodnota: Long)
 @JvmInline
 value class Halere(val hodnota: Long)
 
+/** Id předvolby (`predvolba.id`, docs/35 kap. 4). */
+@JvmInline
+value class PredvolbaId(val hodnota: Long)
+
 /**
  * Položka prodeje. [mnozstviTisicin] = množství × 1000 (1 ks = 1000); [cenaCelkem] = `m × cena / 1000`
- * zaokrouhlené na haléře (polovina od nuly), kontroluje `core` (docs/25 kap. 5.1).
+ * zaokrouhlené na haléře (polovina od nuly), kontroluje `core` (docs/25 kap. 5.1). [predvolba] = volitelná vazba
+ * na předvolbu pro přehledy (docs/35 kap. 3.3); název a cena jsou snímek v položce, vazba je nemění. Neexistující
+ * předvolba = chyba prodeje (FK), nikdy tichý zápis bez vazby.
  */
 data class NovaPolozka(
     val nazev: String,
     val mnozstviTisicin: Long,
     val cenaJednotkova: Halere,
     val cenaCelkem: Halere,
+    val predvolba: PredvolbaId? = null,
 )
 
 /** Rozdíl skutečně přijaté částky proti součtu položek (docs/03 1.3, 2.3, 2.4); jen hotovostní část. */

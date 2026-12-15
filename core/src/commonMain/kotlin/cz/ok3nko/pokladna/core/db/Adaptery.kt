@@ -16,6 +16,7 @@ import cz.ok3nko.pokladna.core.model.StavPokusu
 import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.model.UcelCisla
+import cz.ok3nko.pokladna.core.uctenka.KanalUctenky
 
 /**
  * Adaptér výčtu přes výslovný [KodDb.kod], ne `name` (proto ne `EnumColumnAdapter`).
@@ -65,5 +66,8 @@ internal fun pokladnaDb(driver: SqlDriver): PokladnaDb = PokladnaDb(
     ),
     udalostAdapter = Udalost.Adapter(
         typAdapter = KodAdapter(TypUdalosti.entries),
+    ),
+    vydana_uctenkaAdapter = Vydana_uctenka.Adapter(
+        kanalAdapter = KodAdapter(KanalUctenky.entries),
     ),
 )
