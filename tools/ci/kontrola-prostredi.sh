@@ -3,7 +3,8 @@
 # Pojistka proti omylu (i agenta), ne bezpečnostní hranice; primární kontrolou výsledku je
 # tools/release/check-apk-prostredi.sh a runtime pojistka v shared (prostredi/OvereneProstredi.kt).
 #   P1  `vyhodnot(`, `VstupyPojistky(`, `provedStart(` (i odkaz `::`) jen v OvereneProstredi.kt, Start.kt,
-#       adaptérech VstupyPojistky.{android,ios}.kt a di/PokladnaDi.{android,ios}.kt
+#       adaptérech VstupyPojistky.{android,ios}.kt a di/PokladnaDi.{android,ios}.kt; výjimka kdekoli jen přesně
+#       `KontrolaProstrediCertifikatu.vyhodnot(` (N-4 certifikátu z eet, PR 4b)
 #   P2  `SestaveniInfo(` (i `::SestaveniInfo`) jen v prostredi/Start.kt (modulyGrafu) a v souboru třídy
 #   P3  `setOf/listOf/arrayOf(EetEnvironment.` (i mutableSetOf/hashSetOf/mutableListOf …), `buildSet`/`buildList`
 #       s `EetEnvironment.` na témže řádku, `EetEnvironment.entries/values`,
@@ -61,6 +62,7 @@ BUILD_PROP=( ':(glob)**/gradle.properties' )
 S='[[:space:]]*'
 K='([^A-Za-z0-9_]|$)'
 P1_VZOR="(vyhodnot|VstupyPojistky|provedStart)$S\\(|::$S(vyhodnot|VstupyPojistky|provedStart)$K"
+P1_N4='KontrolaProstrediCertifikatu.vyhodnot('
 P2_VZOR="SestaveniInfo$S\\(|::${S}SestaveniInfo$K"
 P3_VZOR="([sS]etOf|[lL]istOf|[aA]rrayOf)$S(<${S}EetEnvironment$S>)?$S\\($S([A-Za-z0-9_.]*\\.)?EetEnvironment\\.|build(Set|List)$S[<({].*EetEnvironment\\.|EetEnvironment\\.(entries|values)|ktorEetOdesilacFactory$S\\(|::${S}ktorEetOdesilacFactory$K|OtevreniParametry$S\\(|::${S}OtevreniParametry$K"
 P3_DIAG='ktorEetOdesilacFactory(setOf(EetEnvironment.PLAYGROUND))'
@@ -125,8 +127,27 @@ if [ "${1:-}" != "--samotest" ]; then
   rozsah "rozsah zdrojů" "${ZDROJE[@]}"
   rozsah "rozsah build souborů (kts)" "${BUILD_KTS[@]}"
   rozsah "rozsah build souborů (gradle.properties)" "${BUILD_PROP[@]}"
-  mimo P1 "vznik prostředí (vyhodnot/VstupyPojistky/provedStart) mimo pojistku a start" "$P1_VZOR" \
-    "$OP" "$ST" "$VA" "$VI" "$DA" "$DI"
+  # P1 (PR 4b): `KontrolaProstrediCertifikatu.vyhodnot(` je N-4 certifikátu (eet), ne vznik prostředí aplikace –
+  # řádek, na kterém po jeho odečtení nic ze vzoru nezbude, je v pořádku (jako výjimka P3 diagnostiky)
+  set +e
+  # -a: i soubory označené `-diff` v .gitattributes jako text (jinak „Binary file … matches“ bez řádků)
+  radky=$(git grep -a -n -E -e "$P1_VZOR" -- "${ZDROJE[@]}" ":(exclude,literal)$OP" ":(exclude,literal)$ST" \
+    ":(exclude,literal)$VA" ":(exclude,literal)$VI" ":(exclude,literal)$DA" ":(exclude,literal)$DI")
+  rc=$?
+  set -e
+  [ "$rc" -le 1 ] || { echo "kontrola-prostredi: git grep selhal (P1, $rc)" >&2; exit 2; }
+  if [ -n "$radky" ]; then
+    while IFS= read -r radek; do
+      zbytek=${radek#*:}
+      zbytek=${zbytek#*:}
+      zbytek=${zbytek//"$P1_N4"/}
+      if printf '%s\n' "$zbytek" | grep -q -E -e "$P1_VZOR"; then
+        echo "$radek" >&2
+        echo "kontrola-prostredi: PORUŠENÍ P1 – vznik prostředí (vyhodnot/VstupyPojistky/provedStart) mimo pojistku a start" >&2
+        poruseni=$((poruseni + 1))
+      fi
+    done <<< "$radky"
+  fi
   mimo P2 "SestaveniInfo mimo modulyGrafu (Start.kt) a soubor třídy" "$P2_VZOR" "$ST" "$SI"
   mimo P3 "množina prostředí, odesílač nebo parametry DB mimo di/ModulyProstredi.kt" "$P3_VZOR" "$MP" "$DG"
   mimo P3 "PovolenaDb mimo prostredi/OvereneProstredi.kt" "$P3_DB_VZOR" "$OP"
@@ -294,6 +315,9 @@ pripad 1 "P1 provedStart v komentáři"           "$N" '// provedStart(v, a, b) 
 pripad 1 "P1 vyhodnot v jvmMain"                shared/src/jvmMain/kotlin/A.kt 'val s = vyhodnot(v)'
 pripad 0 "P1 v testu povoleno"                  shared/src/androidHostTest/kotlin/A.kt 'val s = OvereneProstredi.vyhodnot(v)'
 pripad 0 "P1 název bez závorky v komentáři"     "$N" '// jen `provedStart` volá logování'
+pripad 0 "P1 N-4 certifikátu povolena"          "$SH/certifikat/D.kt" 'val v = KontrolaProstrediCertifikatu.vyhodnot(leaf, r, EetEnvironment.PRODUKCE)'
+pripad 1 "P1 N-4 a vyhodnot na jednom řádku"    "$SH/certifikat/D.kt" 'val v = KontrolaProstrediCertifikatu.vyhodnot(l, r, p); val s = vyhodnot(x)'
+pripad 1 "P1 vyhodnot na jiném objektu"         "$SH/certifikat/D.kt" 'val v = KontrolaProstredi.vyhodnot(l, r, p)'
 # P2
 pripad 1 "P2 SestaveniInfo( mimo Start.kt"      "$N" 'val i = SestaveniInfo(overene)'
 pripad 1 "P2 ::SestaveniInfo"                   "$N" 'single(::SestaveniInfo)'

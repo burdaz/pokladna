@@ -581,4 +581,19 @@ class FrontaDoplnekTest {
         assertEquals(Lhuta.OK, Lhuty.lhuta(podzim, podzim + 86_399))
         assertEquals(Lhuta.VAROVANI_24H, Lhuty.lhuta(podzim, podzim + 86_400)) // 31. 10. 12:00 SEČ, ne 13:00
     }
+
+    /**
+     * Review po merge PR 6 (op 4): alias aktivního certifikátu musí být `AliasKlice.pro(prostredi, otisk)` – alias
+     * správného tvaru, ale jiného certifikátu (jiný otisk16) → `PROSTREDI_NEPOVOLENO`, podepisovač se nevytvoří.
+     */
+    @Test
+    fun aliasNesvazanySOtiskemBlokuje() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 1, cert = false) { t ->
+            t.vlozCertifikat(t.certifikatRadek(aktivni = true) + ("otisk_sha256" to "'${"f".repeat(64)}'"))
+        }
+        assertEquals(VysledekDavky.Blokovano(Blokace.PROSTREDI_NEPOVOLENO), realne { c.fronta.zpracuj(Spoustec.RUCNE) })
+        assertEquals(0, f.eet.klice.podepisovacu.load())
+        assertEquals(0, f.odesilac.pocet)
+    }
 }

@@ -256,6 +256,10 @@ SELECT count(*) FROM trzba WHERE stav_eet IN ('CEKA', 'ODMITNUTA') AND eic_popl 
 posledniTrzba:
 SELECT id, porad_cis, dat_trzby FROM trzba ORDER BY id DESC LIMIT 1;
 
+-- docs/31 kap. 5.2 [C12 A]: neodeslané tržby s jiným EIČ než importovaný certifikát (certifikát bez EIČ = všechny)
+neodeslaneJinyEic:
+SELECT count(*) FROM trzba WHERE stav_eet IN ('CEKA', 'ODMITNUTA') AND eic_popl IS NOT :eic;
+
 -- Fronta (docs/28 kap. 3.4). Podmínky částečných indexů literálem (S4). Zápisové labely jen fronta/RepozitarFronty.kt (Z18).
 kOdeslani:
 SELECT id, prostredi, porad_cis, data_xml, dat_trzby FROM trzba WHERE id = :id AND stav_eet = 'CEKA';

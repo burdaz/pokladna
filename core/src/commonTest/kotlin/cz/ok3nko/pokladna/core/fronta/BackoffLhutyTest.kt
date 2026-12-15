@@ -113,9 +113,19 @@ class BackoffLhutyTest {
         // produkční volání: brána zavřená
         assertEquals(Blokace.PROSTREDI_NEPOVOLENO, PolitikaProstredi.vyhodnot(PRODUKCE, RezimDb.PLNY))
         assertNull(PolitikaProstredi.vyhodnot(PLAYGROUND, RezimDb.PLNY))
-        assertTrue(PolitikaProstredi.aliasOdpovida("eet-pg-0123456789abcdef", PLAYGROUND))
-        assertFalse(PolitikaProstredi.aliasOdpovida("eet-prod-0123456789abcdef", PLAYGROUND))
-        assertFalse(PolitikaProstredi.aliasOdpovida("eet-pg-0123456789abcdef", PRODUKCE))
+        // alias svázaný s otiskem certifikátu: přesný tvar AliasKlice (prefix + otisk16), review po merge PR 6
+        val otisk = "0123456789abcdef" + "f".repeat(48)
+        assertTrue(PolitikaProstredi.aliasOdpovida("eet-pg-0123456789abcdef", otisk, PLAYGROUND))
+        assertTrue(PolitikaProstredi.aliasOdpovida("eet-prod-0123456789abcdef", otisk, PRODUKCE))
+        assertFalse(PolitikaProstredi.aliasOdpovida("eet-prod-0123456789abcdef", otisk, PLAYGROUND))
+        assertFalse(PolitikaProstredi.aliasOdpovida("eet-pg-0123456789abcdef", otisk, PRODUKCE))
+        assertFalse(PolitikaProstredi.aliasOdpovida("eet-pg-xyz", otisk, PLAYGROUND))
+        assertFalse(PolitikaProstredi.aliasOdpovida("eet-pg-0123456789ABCDEF", otisk, PLAYGROUND))
+        // platný tvar, ale alias jiného certifikátu (jiný otisk16)
+        assertFalse(PolitikaProstredi.aliasOdpovida("eet-pg-fedcba9876543210", otisk, PLAYGROUND))
+        // otisk mimo tvar → false, ne výjimka
+        assertFalse(PolitikaProstredi.aliasOdpovida("eet-pg-0123456789abcdef", "0123456789abcdef", PLAYGROUND))
+        assertFalse(PolitikaProstredi.aliasOdpovida("eet-pg-0123456789abcdef", otisk.uppercase(), PLAYGROUND))
     }
 
     /** Tripwire (kap. 10.3): brána B-2 zůstává zavřená v obou vrstvách, dokud fáze 5 nedodá ověření podpisu. */

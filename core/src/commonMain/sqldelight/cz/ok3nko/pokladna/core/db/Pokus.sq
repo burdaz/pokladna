@@ -254,6 +254,7 @@ WHERE id > :rez AND stav != 'PROBIHA' ORDER BY id DESC LIMIT :n;
 maxPrijatoId:
 SELECT coalesce(max(id), 0) FROM pokus_odeslani WHERE stav = 'PRIJATO';
 
+-- Řez zásahu (fronta) i řez certifikátu (`pokus=` v auditu importu a aktivace, docs/31 kap. 5.5, 5.7)
 maxId:
 SELECT coalesce(max(id), 0) FROM pokus_odeslani;
 

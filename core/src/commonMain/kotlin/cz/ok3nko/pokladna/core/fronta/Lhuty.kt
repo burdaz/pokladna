@@ -8,6 +8,12 @@ internal object Lhuty {
     /** Tržba „v budoucnosti“ nad `tedRef + 300 s` jde do varování 24 h (fail-safe). */
     const val BUDOUCNOST_S = 300L
 
+    /**
+     * N15 a [C11 A]: rezerva platnosti certifikátu proti `tedRef` (10 min) – jedna konstanta pro frontu (T4,
+     * blokace, časovač) i import (`Prosly`, `JesteNeplati`; docs/28 kap. 6.3, docs/31 kap. 5.2).
+     */
+    const val REZERVA_PLATNOSTI_S = 600L
+
     /** `tedRef = max(teď, čas FS, ověřený dat_prij)`. */
     fun tedRef(ted: Long, casFs: Long?, datPrijOvereny: Long?): Long = maxOf(ted, casFs ?: ted, datPrijOvereny ?: ted)
 

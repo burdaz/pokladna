@@ -31,6 +31,10 @@ import cz.ok3nko.pokladna.core.fronta.EetFronta
 import cz.ok3nko.pokladna.core.fronta.FrontaEet
 import cz.ok3nko.pokladna.core.fronta.NastaveniFronty
 import cz.ok3nko.pokladna.core.fronta.ZdrojOvereniPodpisu
+import cz.ok3nko.pokladna.core.konfigurace.PoAktivaciCertifikatu
+import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatu
+import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatuImpl
+import cz.ok3nko.pokladna.core.konfigurace.ZmenaCertifikatu
 import cz.ok3nko.pokladna.core.log.Tagy
 import cz.ok3nko.pokladna.core.model.Pokladna
 import cz.ok3nko.pokladna.core.model.TypUdalosti
@@ -38,6 +42,7 @@ import cz.ok3nko.pokladna.core.platform.BezpecnyTrezor
 import cz.ok3nko.pokladna.core.platform.ERR_SEC_INTERACTION_NOT_ALLOWED
 import cz.ok3nko.pokladna.core.platform.Hodiny
 import cz.ok3nko.pokladna.core.platform.ParametryEet
+import cz.ok3nko.pokladna.core.platform.SpravaKlicu
 import cz.ok3nko.pokladna.core.platform.Trezor
 import cz.ok3nko.pokladna.core.platform.ZarizeniTrezor
 import cz.ok3nko.pokladna.core.prodej.DataTrzby
@@ -75,6 +80,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicReference
@@ -562,6 +568,32 @@ class PokladnaCore internal constructor(
     /** Konfigurace pokladny (docs/25 kap. 6.5, 9): Z jen přes volbu, PLAYGROUND Z = 0. */
     val konfigurace: KonfiguracePokladny get() = volbaZ
 
+    /** Import certifikátu (docs/31 kap. 5.1): jeden zámek na DB – serializuje i importy přes víc instancí správy. */
+    internal val zamekCertifikatu = Mutex()
+
+    /** Háček po commitu aktivace certifikátu (docs/31 kap. 5.7); na frontu ho zapojí `init` níže, testy ho nahradí. */
+    @Volatile
+    internal var poAktivaciCertifikatu: PoAktivaciCertifikatu = PoAktivaciCertifikatu { }
+
+    /**
+     * Správa certifikátu nad úložištěm klíčů [klice] (docs/31 kap. 5 [C1 A]; `shared`: `SpravaKlicuPlatforma`).
+     * Lehký obal – všechny instance téže DB sdílí [zamekCertifikatu].
+     */
+    fun spravaCertifikatu(klice: SpravaKlicu): SpravaCertifikatu = SpravaCertifikatuImpl(this, klice)
+
+    /**
+     * Existují nevyřešené odložené DB (docs/31 kap. 5.2 krok 7 [C8 A]: úklid klíčů pak nic nemaže; fronta
+     * `existujiOdlozene`, docs/28). Chyba čtení adresáře = `true` (fail-safe). Blokující (výpis adresáře).
+     */
+    internal fun maOdlozeneDb(): Boolean = try {
+        odkladani.odlozene().isNotEmpty()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
+        // nečitelný adresář: odložené DB nejde vyloučit → úklid klíčů se odloží
+        true
+    }
+
     /** Hlídání času po přijetí (docs/28 kap. 13); `ZapisCasuFs` implementuje stav řady (Z14c). */
     internal val hlidaniCasu = HlidaniCasuZaklad(
         stavRady,
@@ -613,7 +645,7 @@ class PokladnaCore internal constructor(
         hlidani = hlidaniCasu,
         casFs = { stavRady.casFs },
         zmeny = driver.zmenyTabulek(*TABULKY_FRONTY),
-        existujiOdlozene = { runCatching { odkladani.odlozene().isNotEmpty() }.getOrDefault(true) },
+        existujiOdlozene = { maOdlozeneDb() },
         scope = scope,
         logger = logger,
         zdrojOvereni = nastaveniFronty.zdrojOvereni ?: ZdrojOvereniPodpisu.zdrojOvereniPro(prostredi),
@@ -626,6 +658,11 @@ class PokladnaCore internal constructor(
     init {
         // docs/25 kap. 0.4: první pokus po commitu prodeje (jen scope.launch, nikdy neblokuje)
         poVznikuTrzby = PoVznikuTrzby { id -> frontaImpl.odesliPrvni(id) }
+        // docs/31 kap. 5.7 [C5 A]: NOVY/ZNOVU_AKTIVOVAN/KLIC_OBNOVEN → CERTIFIKAT, BEZ_ZMENY → PLAN; jen zařadí
+        // (scope.launch) – volá se pod zamekCertifikatu v NonCancellable, nesmí suspendovat ani volat importuj
+        poAktivaciCertifikatu = PoAktivaciCertifikatu { z ->
+            frontaImpl.poAktivaciCertifikatu(zmena = z != ZmenaCertifikatu.BEZ_ZMENY)
+        }
     }
 
     /** Přepočet `OdchylkaPoPotvrzeniCasu` po zápisu události času (docs/28 kap. 13.4). */
@@ -645,6 +682,7 @@ class PokladnaCore internal constructor(
             log?.w { "Přepočet upozornění času: ${e::class.simpleName}" }
         }
     }
+
     private var kontrola: Job? = null
     private var zavreno = false
 

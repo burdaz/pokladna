@@ -21,6 +21,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,16 +34,18 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.ok3nko.eet.api.EetEnvironment
-import cz.ok3nko.eet.crypto.LoadedCertificate
-import cz.ok3nko.eet.crypto.P12Loader
+import cz.ok3nko.eet.crypto.EetSigner
+import cz.ok3nko.eet.crypto.KlicoveUloziste
+import cz.ok3nko.eet.crypto.PuvodChyby
 import cz.ok3nko.eet.epochSecondsNow
 import cz.ok3nko.eet.model.TrzbaData
 import cz.ok3nko.eet.model.TrzbaHlavicka
 import cz.ok3nko.eet.odesilani.Priprava
 import cz.ok3nko.eet.odesilani.ktorEetOdesilacFactory
-import cz.ok3nko.eet.vzory.EetDiagnostika
 import cz.ok3nko.eet.xml.EetXml
+import cz.ok3nko.pokladna.certifikat.DiagnostikaCertifikatuViewModel
 import cz.ok3nko.pokladna.printing.BlePrinter
 import cz.ok3nko.pokladna.printing.EscPos
 import cz.ok3nko.pokladna.printing.FoundDevice
@@ -52,6 +55,7 @@ import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
@@ -71,7 +75,11 @@ import kotlin.time.TimeSource
 @Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 internal fun DiagnostikaScreen() {
-    val jeLadici = koinInject<SestaveniInfo>().jeLadici
+    val sestaveni = koinInject<SestaveniInfo>()
+    val jeLadici = sestaveni.jeLadici
+    // docs/31 kap. 6.2 [C4 A]: logika certifikátu ve ViewModelu (uložení jen PG, produkční .p12 hned zavřen)
+    val certVm = viewModel { DiagnostikaCertifikatuViewModel(KlicoveUloziste(), sestaveni) }
+    val certStav by certVm.stav.collectAsState()
     val scope = rememberCoroutineScope()
     val log = remember { mutableStateListOf<String>() }
     fun say(s: String) {
@@ -81,9 +89,10 @@ internal fun DiagnostikaScreen() {
     var p12Bytes by remember { mutableStateOf<ByteArray?>(null) }
     var p12Name by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var cert by remember { mutableStateOf<LoadedCertificate?>(null) }
     var busy by remember { mutableStateOf(false) }
     val devices = remember { mutableStateListOf<FoundDevice>() }
+    val podpis = certStav.podpis
+    val zaneprazdneno = busy || certStav.prace
 
     fun run(label: String, block: suspend () -> Unit) {
         if (busy) return
@@ -95,7 +104,8 @@ internal fun DiagnostikaScreen() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                say("✖ $label: ${e::class.simpleName}: ${e.message}")
+                // docs/31 kap. 4.5: jen simpleName řetězce příčin, nikdy message
+                say("✖ $label: ${PuvodChyby.z(e)}")
             } finally {
                 say("· $label – ${mark.elapsedNow().inWholeMilliseconds} ms")
                 busy = false
@@ -106,7 +116,7 @@ internal fun DiagnostikaScreen() {
     // Bez filtru přípon: Android převádí přípony na MIME typy a .p12/.pfx by mohly být nevybratelné.
     val picker = rememberFilePickerLauncher(
         type = FileKitType.File(),
-        onError = { say("✖ Výběr souboru: ${it.message}") },
+        onError = { say("✖ Výběr souboru: ${PuvodChyby.z(it)}") },
     ) { file ->
         if (file != null) {
             run("Načtení souboru") {
@@ -146,55 +156,61 @@ internal fun DiagnostikaScreen() {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Button(enabled = !busy && p12Bytes != null, onClick = {
-                run("Import .p12") {
-                    // heslo ze stavu hned pryč – po úspěchu, chybě i zrušení (nezůstane v UI ani ve stavu)
-                    val heslo = password
-                    password = ""
-                    val loaded = withContext(Dispatchers.Default) { P12Loader.load(p12Bytes!!, heslo) }
-                    cert = loaded
-                    say(
-                        "✔ Import OK: ${loaded.subject}\n  EIČ: ${loaded.eic}, platnost do: ${loaded.notAfter ?: "?"}\n  úložiště: ${loaded.storage}",
-                    )
+            Button(enabled = !zaneprazdneno && p12Bytes != null, onClick = {
+                // heslo ze stavu hned pryč (nezůstane v UI ani ve stavu); ViewModel pole po načtení vynuluje
+                val heslo = password.toCharArray()
+                password = ""
+                certVm.nacti(p12Bytes!!, heslo)
+            }) { Text("Načíst a vyhodnotit") }
+            Text(
+                "Klíč se ukládá jen u certifikátu playgroundu; produkční certifikát se v debug hned zahodí.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(enabled = !zaneprazdneno && certStav.lzeUlozit, onClick = { certVm.ulozKlic() }) {
+                    Text("Uložit klíč")
                 }
-            }) { Text("Importovat") }
-            cert?.let { Text("Načteno: ${it.eic ?: it.subject}", style = MaterialTheme.typography.bodySmall) }
+                OutlinedButton(enabled = !zaneprazdneno, onClick = { certVm.nactiUlozene() }) {
+                    Text("Uložený klíč")
+                }
+            }
+            OutlinedButton(enabled = !zaneprazdneno, onClick = { certVm.smazAliasSpiku() }) {
+                Text("Smazat alias spiku")
+            }
+            certStav.popis.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+            certStav.zpravy.forEach { Text(it, fontFamily = FontFamily.Monospace, fontSize = 12.sp) }
         }
 
         Section("2. Golden test podpisu (vzor FS)") {
             Text(
-                "Podepíše vzorovou zprávu FS a porovná SignatureValue. Funguje s testovacími " +
+                "Podepíše vzorovou zprávu FS uloženým klíčem a porovná SignatureValue. Funguje s testovacími " +
                     "certifikáty z CAEET_Playground_2026_v1.zip (CZ00000019, CZ683555118, CZ8551015704).",
                 style = MaterialTheme.typography.bodySmall,
             )
-            Button(enabled = !busy && cert != null, onClick = {
-                run("Golden test") {
-                    val c = cert!!
-                    val v = withContext(Dispatchers.Default) { EetDiagnostika.goldenTest(c) }
-                        ?: error("Certifikát ${c.eic} není testovací certifikát ze vzorů FS")
-                    say(
-                        (if (v.shoda) "✔ SHODA se vzorem FS" else "✖ NESHODA") +
-                            " (digest ${if (v.digestOk) "OK" else "chyba"}, podpis ${if (v.podpisOk) "OK" else "chyba"})",
-                    )
-                }
-            }) { Text("Spustit golden test") }
+            Button(enabled = !zaneprazdneno && podpis != null, onClick = { certVm.goldenTest() }) {
+                Text("Spustit golden test")
+            }
         }
 
         Section("3. Playground FS") {
             Text(
-                "Odešle testovací tržbu 1,00 Kč. POK z playgroundu končí -ff a není platný.",
+                "Odešle testovací tržbu 1,00 Kč podepsanou uloženým klíčem. POK z playgroundu končí -ff a není platný.",
                 style = MaterialTheme.typography.bodySmall,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (jeLadici) {
-                    Button(enabled = !busy && cert != null, onClick = {
-                        run("Playground – ostrý mód") { sendToPlayground(cert!!, false, jeLadici, ::say) }
+                    Button(enabled = !zaneprazdneno && podpis != null, onClick = {
+                        val p = podpis!!
+                        val eic = certStav.eicPodpisu
+                        run("Playground – ostrý mód") { sendToPlayground(p, eic, false, jeLadici, ::say) }
                     }) {
                         Text("Ostrý mód")
                     }
                 }
-                OutlinedButton(enabled = !busy && cert != null, onClick = {
-                    run("Playground – ověřovací mód") { sendToPlayground(cert!!, true, jeLadici, ::say) }
+                OutlinedButton(enabled = !zaneprazdneno && podpis != null, onClick = {
+                    val p = podpis!!
+                    val eic = certStav.eicPodpisu
+                    run("Playground – ověřovací mód") { sendToPlayground(p, eic, true, jeLadici, ::say) }
                 }) {
                     Text("Ověřovací mód")
                 }
@@ -243,7 +259,8 @@ internal fun DiagnostikaScreen() {
 }
 
 private suspend fun sendToPlayground(
-    cert: LoadedCertificate,
+    signer: EetSigner,
+    eic: String?,
     overeni: Boolean,
     jeLadici: Boolean,
     say: (String) -> Unit,
@@ -252,7 +269,7 @@ private suspend fun sendToPlayground(
     check(overeni || jeLadici) { "Ostrý mód je jen v ladicím sestavení" }
     val now = epochSecondsNow()
     val data = TrzbaData(
-        eicPopl = cert.eic ?: "CZ00000019",
+        eicPopl = eic ?: "CZ00000019",
         idJednotky = 181,
         idPokl = "SPIKE1",
         poradCis = "S$now",
@@ -262,7 +279,7 @@ private suspend fun sendToPlayground(
     val dataElement = EetXml.dataElement(EetXml.dataAttributes(data)) // Data serializuje spike sám (docs/20 kap. 7.3)
     val hlavicka = TrzbaHlavicka.prvni(now, overeni = if (overeni) true else null)
     val odesilac = SpikeEet.odesilac
-    val priprava = withContext(Dispatchers.Default) { odesilac.priprav(cert.signer, hlavicka, dataElement) }
+    val priprava = withContext(Dispatchers.IO) { odesilac.priprav(signer, hlavicka, dataElement) }
     when (priprava) {
         is Priprava.Chyba -> say("✖ Příprava: ${priprava.druh}: ${priprava.popis}")
 

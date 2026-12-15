@@ -245,9 +245,15 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
         return "eet-$p-" + poradiCert.toString().padStart(16, '0')
     }
 
+    /**
+     * Otisk fixture: začíná otiskem16 z aliasu, takže alias = `AliasKlice.pro(prostredi, otisk)` (fronta T4 váže
+     * alias na otisk certifikátu, review po merge PR 6).
+     */
+    fun otiskFixture(alias: String): String = alias.takeLast(16).padEnd(64, 'a')
+
     fun certifikatRadek(alias: String = aliasProstredi(), aktivni: Boolean = false) = mapOf(
         "alias" to lit(alias), "der" to "zeroblob(400)",
-        "otisk_sha256" to lit(alias.takeLast(16).padStart(64, 'a')), "subjekt" to lit("CN=Test"),
+        "otisk_sha256" to lit(otiskFixture(alias)), "subjekt" to lit("CN=Test"),
         "vydavatel" to lit("CN=Vydavatel"), "platny_od" to "1700000000", "platny_do" to "1900000000",
         "importovan" to "$cas", "aktivni" to if (aktivni) "1" else "0",
     )
@@ -255,7 +261,7 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
     /** Certifikát jako import (docs/31 kap. 5.2): vznikne neaktivní, [aktivni] = aktivace s auditem. */
     fun certifikat(alias: String = aliasProstredi(), aktivni: Boolean = true): Long {
         db.certifikatQueries.vlozit(
-            alias, ByteArray(400) { it.toByte() }, alias.takeLast(16).padStart(64, 'a'), "CN=Test", null,
+            alias, ByteArray(400) { it.toByte() }, otiskFixture(alias), "CN=Test", null,
             "CN=Vydavatel", null, null, null, 1_700_000_000, 1_900_000_000, cas, 0,
         )
         val id = d.dotazLong("SELECT id FROM certifikat WHERE alias = ${lit(alias)}")!!
@@ -503,11 +509,14 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
 
     fun uuid(pokusId: Long): String = d.dotazString("SELECT uuid_zpravy FROM pokus_odeslani WHERE id = $pokusId")!!
 
-    /** Pokus → PRIJATO (pok, dat_prij) → potvrdit (T5). Vrací POK. */
-    fun potvrd(trzbaId: Long): String {
+    /**
+     * Pokus → PRIJATO (pok, dat_prij) → potvrdit (T5). Vrací POK. [odchylkaCasuS] ≠ null = platné měření času
+     * (PR 8: jen takový pokus počítá label `datPrijOvereny`).
+     */
+    fun potvrd(trzbaId: Long, odchylkaCasuS: Long? = null): String {
         val p = pokus(trzbaId)
         val pok = pokProstredi(uuid(p))
-        ukonci(p, StavPokusu.PRIJATO, pok = pok, datPrij = cas)
+        ukonci(p, StavPokusu.PRIJATO, pok = pok, datPrij = cas, odchylkaCasuS = odchylkaCasuS)
         db.trzbaQueries.potvrdit(pok, cas, trzbaId)
         assertEquals("POTVRZENA", d.dotazString("SELECT stav_eet FROM trzba WHERE id = $trzbaId"))
         return pok
