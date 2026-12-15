@@ -1193,6 +1193,15 @@ def samotest(skript):
         rc, err = spust(["--aab", os.path.join(tmp, "neexistuje.aab")])
         ocekavej("AAB: soubor neexistuje", 2, rc, err)
 
+        # M9: tvar cesty přímo na regexu (případy APK výše zachytí už seznam M9_POVOLENE, regex je druhá pojistka)
+        for cesta, ocek in (("uctenky/", True), ("export-logu/", True), ("uctenky/\n", False), ("Uctenky/", False),
+                            ("a/b/", False), ("../", False), ('u"x/', False), ("uctenky", False), ("", False),
+                            ("/", False)):
+            pocet[0] += 1
+            if bool(RE_M9_CESTA.match(cesta)) != ocek:
+                sys.stdout.write("samotest SELHAL: RE_M9_CESTA %r (čekáno %s)\n" % (cesta, ocek))
+                selhalo[0] += 1
+
         # M10: zdrojový grep v dočasném repu
         def zdroj_pripad(popis, rc_ocek, soubor, obsah, pravidlo=None):
             cesta = os.path.join(repo, soubor)
