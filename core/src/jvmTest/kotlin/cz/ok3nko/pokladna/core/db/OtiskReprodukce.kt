@@ -77,7 +77,8 @@ internal object OtiskReprodukce {
         if (objekty.keys != ref.otisky.keys) {
             fail(
                 "vydaná verze $v: klíče OTISKY_VYDANE se liší od referenční DB " +
-                    "(navíc ve vydaných: ${objekty.keys - ref.otisky.keys}, chybí: ${ref.otisky.keys - objekty.keys}); " +
+                    "(navíc ve vydaných: ${objekty.keys - ref.otisky.keys}, " +
+                    "chybí: ${ref.otisky.keys - objekty.keys}); " +
                     "vydaná verze nesmí získat ani ztratit objekt; nic nezapsáno",
             )
         }

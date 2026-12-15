@@ -36,7 +36,10 @@ class OtiskSchematuGenerator {
             for ((k, o) in objekty) {
                 val chybi = o - v.otisky[verze].orEmpty()[k].orEmpty()
                 if (chybi.isNotEmpty()) {
-                    fail("vydaná verze $verze $k: varianta by zmizela, doplňte ji do OTISKY_VYDANE: $chybi; nic nezapsáno")
+                    fail(
+                        "vydaná verze $verze $k: varianta by zmizela, " +
+                            "doplňte ji do OTISKY_VYDANE: $chybi; nic nezapsáno",
+                    )
                 }
             }
         }
