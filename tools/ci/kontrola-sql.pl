@@ -160,24 +160,27 @@ my @ZAKAZY = (
     #      (smaz, zápis příznaku); jen .kt (SQL DELETE v .sq řeší triggery). Výjimky: viz hlavička.
     #      PR 4b (docs/31 kap. 4.2): KeyStore.deleteEntry( (mazání klíče v AndroidKeyStore, ne souboru) jen
     #      v eet/…/crypto/AndroidKlice.kt
-    { id => 'Z12', re => qr/\bdelete\w*\s*\(|\bREPLACE_EXISTING\b|\bATOMIC_MOVE\b|\bremoveItemAt(?:Path|URL)\b|\breplaceItemAt\w*|\brenameTo\s*\(|\b(?:rename|renameat|unlink|unlinkat|rmdir)\s*\(|\bplatform\.posix\.(?:rename\w*|unlink\w*|remove|rmdir|\*)|\bOs\.(?:remove|unlink|rename|rmdir)\b/,
+    { id => 'Z12', re => qr/\b\w+\s*\.\s*(?:delete\w*|renameTo)\s*\(\s*\w+\s*\)|\bdelete\w*\s*\(|\bREPLACE_EXISTING\b|\bATOMIC_MOVE\b|\bremoveItemAt(?:Path|URL)\b|\breplaceItemAt\w*|\brenameTo\s*\(|\b(?:rename|renameat|unlink|unlinkat|rmdir)\s*\(|\bplatform\.posix\.(?:rename\w*|unlink\w*|remove|rmdir|\*)|\bOs\.(?:remove|unlink|rename|rmdir)\b/,
       povoleno => sub {
           my ($f, $m) = @_;
           vyjimka_souboru($f)
-              || (relativni($f) eq 'eet/src/androidMain/kotlin/cz/ok3nko/eet/crypto/AndroidKlice.kt' && $m =~ /^deleteEntry\s*\($/)
-              # PR 7a (docs/32 kap. 3.3): trezor zařízení – jen přejmenování souboru trezoru (zápis přes .tmp) a mazání
-              # starých značek instalace v AndroidKeyStore; nikdy mazání souboru (soubor trezoru se jen odkládá)
-              || (relativni($f) eq "core/src/androidMain/$BALICEK/platform/SouborTrezoru.android.kt" && $m =~ /^renameTo\s*\($/)
-              || (relativni($f) eq "core/src/androidMain/$BALICEK/platform/AndroidZarizeniTrezor.kt" && $m =~ /^deleteEntry\s*\($/);
+              || (relativni($f) eq 'eet/src/androidMain/kotlin/cz/ok3nko/eet/crypto/AndroidKlice.kt' && $m =~ /^(?:\w+\s*\.\s*)?deleteEntry\s*\(/)
+              # PR 7a (docs/32 kap. 3.3): trezor zařízení – jen přesné tvary volání: přejmenování souboru trezoru
+              # (`tmp.renameTo(soubor)` při zápisu, `soubor.renameTo(cil)` při odložení vadného) a mazání starých
+              # značek instalace v AndroidKeyStore (`ks.deleteEntry(a)`); nikdy mazání souboru
+              || (relativni($f) eq "core/src/androidMain/$BALICEK/platform/SouborTrezoru.android.kt"
+                  && $m =~ /^(?:tmp\s*\.\s*renameTo\s*\(\s*soubor\s*\)|soubor\s*\.\s*renameTo\s*\(\s*cil\s*\))$/)
+              || (relativni($f) eq "core/src/androidMain/$BALICEK/platform/AndroidZarizeniTrezor.kt"
+                  && $m =~ /^ks\s*\.\s*deleteEntry\s*\(\s*a\s*\)$/);
       } },
     # Z12b: přepis obsahu, zkrácení, kopie a přesun souborů (bz 1); stejné výjimky jako Z12.
     #       appendText záměrně ne (koliduje s MiniXml / StringBuilder).
-    { id => 'Z12b', re => qr/\b(?:writeBytes|writeText|appendBytes|FileOutputStream|FileWriter|RandomAccessFile|newOutputStream|newBufferedWriter|setLength|truncate\w*|TRUNCATE_EXISTING|O_TRUNC|ftruncate|writeToFile|writeToURL|createFileAtPath|atomicMove|copyTo|copyRecursively|copyItemAt\w*|moveItemAt\w*|trashItemAt\w*|openFileOutput|sqlite3_backup_\w+)\b|\.sink\s*\(|\bFiles\.(?:write\w*|copy|move)\s*\(|::(?:delete\w*|renameTo)\b|\b(?:creat|fopen)\s*\(|\b(?:restore\s+from|backup\s+to)\b/,
+    { id => 'Z12b', re => qr/\bFileOutputStream\s*\(\s*\w+\s*\)|\b(?:writeBytes|writeText|appendBytes|FileOutputStream|FileWriter|RandomAccessFile|newOutputStream|newBufferedWriter|setLength|truncate\w*|TRUNCATE_EXISTING|O_TRUNC|ftruncate|writeToFile|writeToURL|createFileAtPath|atomicMove|copyTo|copyRecursively|copyItemAt\w*|moveItemAt\w*|trashItemAt\w*|openFileOutput|sqlite3_backup_\w+)\b|\.sink\s*\(|\bFiles\.(?:write\w*|copy|move)\s*\(|::(?:delete\w*|renameTo)\b|\b(?:creat|fopen)\s*\(|\b(?:restore\s+from|backup\s+to)\b/,
       povoleno => sub {
           my ($f, $m) = @_;
           # PR 7a: soubor trezoru zapisuje jen SouborTrezoru.android.kt a jen přes FileOutputStream (.tmp → rename)
           vyjimka_souboru($f)
-              || (relativni($f) eq "core/src/androidMain/$BALICEK/platform/SouborTrezoru.android.kt" && $m eq 'FileOutputStream');
+              || (relativni($f) eq "core/src/androidMain/$BALICEK/platform/SouborTrezoru.android.kt" && $m =~ /^FileOutputStream\s*\(\s*tmp\s*\)$/);
       } },
     # Z13: typované názvy souborů DB vznikají jen v SouborDb (bz 3, ověření oprav 2b); přesná cesta
     { id => 'Z13', re => qr/\bzeSouboruDb\s*\(|::\s*zeSouboruDb\b/,

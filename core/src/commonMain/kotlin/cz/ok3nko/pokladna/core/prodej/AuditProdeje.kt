@@ -118,9 +118,14 @@ internal object AuditProdeje {
         db.udalostQueries.zapsat(ted, TypUdalosti.CISLO_PROPADLO, detail)
     }
 
-    /** Q3 A: `QR_PO_RESTARTU("zaplaceno;porad=…")` – stisk Zaplaceno, které vrátilo `RestartRady` (čas = stisk). */
-    fun zaplacenoPredRestartem(db: PokladnaDb, porad: String, ted: Long) {
+    /**
+     * Q3 A: `QR_PO_RESTARTU("zaplaceno;porad=…")` – stisk Zaplaceno, které vrátilo `RestartRady` (čas = stisk).
+     * [neuplneHodiny] (Q6 A): čtení trezoru v tomto běhu selhalo → hned za stiskem druhý audit [hodinyNeuplne]; jediné
+     * místo zápisu obou záznamů pro obě cesty stisku.
+     */
+    fun zaplacenoPredRestartem(db: PokladnaDb, porad: String, ted: Long, neuplneHodiny: Boolean) {
         db.udalostQueries.zapsat(ted, TYP_QR_PO_RESTARTU, "zaplaceno;porad=${porad(porad)}")
+        if (neuplneHodiny) hodinyNeuplne(db, porad, ted)
     }
 
     /**
@@ -128,7 +133,7 @@ internal object AuditProdeje {
      * zapsal při nenačteném trezoru (kontrola hodin byla neúplná). Prefix `qr;` se neshoduje s žádným čtením
      * `NEVEROHODNY_CAS` (`duvod=…`, `potvrzeno;`), takže nic neblokuje ani nepotvrzuje; jen stopa pro audit.
      */
-    fun hodinyNeuplne(db: PokladnaDb, porad: String, ted: Long) {
+    private fun hodinyNeuplne(db: PokladnaDb, porad: String, ted: Long) {
         db.udalostQueries.zapsat(ted, TypUdalosti.NEVEROHODNY_CAS, "qr;porad=${porad(porad)};hodiny=NEUPLNE")
     }
 

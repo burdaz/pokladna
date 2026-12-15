@@ -5,9 +5,13 @@ import cz.ok3nko.pokladna.core.OpravaTrezoru
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.platform.KOD_TREZOR_VADNY
+import cz.ok3nko.pokladna.core.platform.KOD_VYJIMKA_TREZORU
+import cz.ok3nko.pokladna.core.platform.StavRady
 import cz.ok3nko.pokladna.core.platform.Trezor
 import cz.ok3nko.pokladna.core.prodej.DuvodBlokaceProdeje
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -171,6 +175,58 @@ class OpravaTrezoruTest {
         assertTrue(c.udalosti().contains("TREZOR_NEDOSTUPNY|op=OPRAVA;kod=$KOD_TREZOR_VADNY;vysledek=OK"))
         c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok()
         assertTrue(c.upozorneni.value.none { it is UpozorneniPriOtevreni.TrezorNedostupny }, "${c.upozorneni.value}")
+    }
+
+    /**
+     * Varianta A (autor): po opravě se do nového souboru hned zapíšou maxima přidělená v TOMTO běhu, nic jen z DB.
+     * DB nese i řadu minulého roku (2026), kterou běh nepřidělil – v trezoru po opravě být nesmí; další prodej
+     * přidělí DB + 1.
+     */
+    @Test
+    fun opravaZapiseMaximaZBehuNeZDb() = sCore { a ->
+        val o = Otevirac(a)
+        val c = o.prodejni(EetEnvironment.PRODUKCE) { t ->
+            t.trzba(porad = t.cislo(rok = STARSI, z = 1))
+            t.trzba(porad = t.cislo(z = 1))
+        }
+        val prvni = c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok()
+        assertEquals("27100000" + "02", prvni.poradCis)
+        realne { c.stavRady.dokonci() }
+        o.trezor.stavyVysledek = vadny
+        assertEquals(OpravaTrezoru.Ok, c.opravTrezor())
+        assertEquals(1, o.trezor.odlozeno)
+        realne { c.stavRady.dokonci() }
+        assertEquals(
+            listOf(StavRady(ROK, 1, 2)),
+            o.trezor.stavy[EetEnvironment.PRODUKCE]?.toList(),
+            "jen běh, ne řada 2026 z DB",
+        )
+        val dalsi = c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok()
+        assertEquals("27100000" + "03", dalsi.poradCis, "DB + 1")
+    }
+
+    /** Oprava po zavření DB: `Selhalo`, nic se nepřejmenuje ani neauditovalo. */
+    @Test
+    fun opravaPoZavreniSelheBezPrejmenovani() = sCore { a ->
+        val o = Otevirac(a)
+        val c = o.produkce()
+        o.trezor.stavyVysledek = vadny
+        c.zavri()
+        assertEquals(OpravaTrezoru.Selhalo(KOD_VYJIMKA_TREZORU), c.opravTrezor())
+        assertEquals(0, o.trezor.odlozeno)
+    }
+
+    /** Oprava je odolná vůči zrušení volajícího: doběhne a audit se zapíše. */
+    @Test
+    fun opravaDobehneIPriZruseniVolajiciho() = sCore { a ->
+        val o = Otevirac(a)
+        val c = o.produkce()
+        o.trezor.stavyVysledek = vadny
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { c.opravTrezor() }
+        job.cancel()
+        job.join()
+        assertEquals(1, o.trezor.odlozeno, "přejmenování proběhlo")
+        assertTrue(c.udalosti().contains("TREZOR_NEDOSTUPNY|op=OPRAVA;kod=$KOD_TREZOR_VADNY;vysledek=OK"))
     }
 
     private val k5 = ProdejVysledek.ZarizeniNeovereno(DuvodBlokaceProdeje.TREZOR_DLOUHODOBE)

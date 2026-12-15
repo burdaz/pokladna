@@ -245,6 +245,24 @@ class QrPoRestartuTest {
         overInvariantRady(c.driver)
     }
 
+    /**
+     * Q6 A, druhá cesta stisku (`zaplaceni` → `overRezervaciProtiTrezoru`): restart zjištěný až při Zaplaceno z maxima
+     * přiděleného v tomto běhu, přitom čtení trezoru selhalo → stejný druhý audit hned za stiskem.
+     */
+    @Test
+    fun stiskDruhouCestouSNenactenymTrezoremZapiseHodinyNeuplne() = sCore { adresar ->
+        val o = Otevirac(adresar)
+        val (c, porad) = o.sRezervaci(emptyList())
+        assertEquals(null, c.rozhodnutiZarizeni.value, "při otevření restart není")
+        o.trezor.stavyVysledek = Trezor.Nedostupny(-7)
+        c.stavRady.poCommitu(StavRady(ROK, 1, 99)) // maximum z běhu výrazně nad DB
+        o.hodiny.posun(300)
+        assertEquals(ProdejVysledek.RestartRady, c.prodej.zaplacenoQr(porad, h(10_000), h(0)))
+        val u = c.udalosti()
+        assertEquals("QR_PO_RESTARTU|zaplaceno;porad=$porad", u[u.size - 2])
+        assertEquals("NEVEROHODNY_CAS|qr;porad=$porad;hodiny=NEUPLNE", u.last())
+    }
+
     /** Q6 A: čitelný trezor (i „čas FS nikdy nezapsán“) = úplná kontrola → jen záznam stisku. */
     @Test
     fun stiskSNactenymTrezoremBezHodinNeuplne() = sCore { adresar ->

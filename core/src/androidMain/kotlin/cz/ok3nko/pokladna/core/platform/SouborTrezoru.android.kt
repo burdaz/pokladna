@@ -1,13 +1,14 @@
 package cz.ok3nko.pokladna.core.platform
 
 import cz.ok3nko.eet.api.EetEnvironment
-import cz.ok3nko.eet.format.PragueTime
 import cz.ok3nko.pokladna.core.db.ctiNejvys
 import cz.ok3nko.pokladna.core.db.fsyncAdresareAndroid
 import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.NoSuchFileException
+import java.nio.file.attribute.BasicFileAttributes
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
@@ -140,7 +141,8 @@ internal class SouborTrezoru(private val adresar: File, private val prostredi: E
         if (bajty.size > MAX_BAJTU) return false
         return try {
             if (!adresar.isDirectory && !adresar.mkdirs() && !adresar.isDirectory) return false
-            FileOutputStream(tmp).use { out ->
+            // plně kvalifikovaně, bez importu: kontrola Z12b povoluje jen přesný tvar volání s argumentem `tmp`
+            java.io.FileOutputStream(tmp).use { out ->
                 out.write(bajty)
                 out.flush()
                 out.fd.sync()
@@ -190,12 +192,23 @@ internal class SouborTrezoru(private val adresar: File, private val prostredi: E
             return telo + "sha256=$soucet\n".toByteArray(Charsets.US_ASCII)
         }
 
+        /**
+         * Atributy přes lstat (`NOFOLLOW_LINKS`, vzor `SouboryDbFile`): `NoSuchFileException` = [Cteni.Chybi], jiná
+         * `IOException` (přístup, `ENOTDIR`…) propaguje do [cti] jako [Cteni.Io]; odkaz nebo neregulární soubor =
+         * [Cteni.Io]. Čtení bez následování odkazu.
+         */
         @Suppress("ReturnCount") // chybí / není soubor / příliš velký / obsah
         private fun ctiSouboru(f: File): Cteni {
-            if (!f.exists()) return Cteni.Chybi
-            if (!f.isFile) return Cteni.Io
-            if (f.length() > MAX_BAJTU) return Cteni.Vadny
-            val bajty = FileInputStream(f).use { ctiNejvys(it, MAX_BAJTU + 1) }
+            val p = f.toPath()
+            val a = try {
+                Files.readAttributes(p, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+            } catch (@Suppress("SwallowedException") e: NoSuchFileException) {
+                // zpráva nese cestu; chybějící soubor = nikdy nezapsán
+                return Cteni.Chybi
+            }
+            if (a.isSymbolicLink || !a.isRegularFile) return Cteni.Io
+            if (a.size() > MAX_BAJTU) return Cteni.Vadny
+            val bajty = Files.newInputStream(p, LinkOption.NOFOLLOW_LINKS).use { ctiNejvys(it, MAX_BAJTU + 1) }
             return if (bajty.size > MAX_BAJTU) Cteni.Vadny else parsuj(bajty, f)
         }
 
@@ -248,10 +261,16 @@ internal class SouborTrezoru(private val adresar: File, private val prostredi: E
             return Polozka(rok.toInt(), z.toInt(), posledni, poradi)
         }
 
-        private fun casFs(c: String): Long? {
-            val v = cislo(c) ?: return null
-            return v.takeIf { PragueTime.rok(it) in ROK_MIN..ROK_MAX }
-        }
+        private fun casFs(c: String): Long? = cislo(c)?.takeIf { casPlatny(it) }
+
+        /**
+         * Čas FS v rozsahu roků 2026–2099 podle pražského času, jen na `Long` (bez `PragueTime.rok`, jehož `Int`
+         * přetéká): 1. 1. 2026 00:00 SEČ (= 31. 12. 2025 23:00 UTC) včetně až 1. 1. 2100 00:00 SEČ (mimo).
+         */
+        fun casPlatny(c: Long): Boolean = c in CAS_MIN until CAS_MAX_MIMO
+
+        private const val CAS_MIN = 1_767_222_000L
+        private const val CAS_MAX_MIMO = 4_102_441_200L
 
         /** Jen číslice (bez znaménka, mezer a úvodní nuly kromě `0`), nejvýš 18 míst. */
         private fun cislo(s: String): Long? {
@@ -259,7 +278,21 @@ internal class SouborTrezoru(private val adresar: File, private val prostredi: E
             return if (platne && (s.length == 1 || s[0] != '0')) s.toLong() else null
         }
 
-        private fun hex(b: ByteArray): String = b.joinToString("") { "%02x".format(it) }
+        /** Malá hex bez `String.format` (nezávisí na locale). */
+        private fun hex(b: ByteArray): String {
+            val znaky = CharArray(b.size * 2)
+            for (i in b.indices) {
+                val v = b[i].toInt() and BAJT
+                znaky[i * 2] = HEX[v ushr NIBBLE]
+                znaky[i * 2 + 1] = HEX[v and NIBBLE_MASKA]
+            }
+            return String(znaky)
+        }
+
+        private const val HEX = "0123456789abcdef"
+        private const val BAJT = 0xFF
+        private const val NIBBLE = 4
+        private const val NIBBLE_MASKA = 0x0F
 
         const val ROK_MIN = 2026L
         const val ROK_MAX = 2099L

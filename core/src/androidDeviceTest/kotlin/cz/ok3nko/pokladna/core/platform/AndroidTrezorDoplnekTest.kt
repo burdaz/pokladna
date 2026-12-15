@@ -494,6 +494,34 @@ internal class AndroidTrezorDoplnekTest {
         assertEquals(Trezor.Nedostupny(KOD_TREZOR_VADNY), trezor().casFs(prod))
     }
 
+    /** Smlouva „žádná metoda nehází“ platí i pro `Error` z podkladové vrstvy (vstřik přes KeyStore a hodiny). */
+    @Test
+    fun zadnaMetodaNehaziIProError() {
+        val t = AndroidZarizeniTrezor(
+            adresar,
+            cz.ok3nko.eet.crypto.KlicoveUloziste(),
+            { throw StackOverflowError() },
+            { throw OutOfMemoryError() },
+        )
+        for (p in EetEnvironment.entries) {
+            assertEquals(Trezor.Nedostupny(KOD_KEYSTORE), t.znackaInstalace(p))
+            assertFalse(t.ulozZnackuInstalace(p, "11111111-1111-1111-1111-111111111111"))
+        }
+        assertEquals(Trezor.Nedostupny(KOD_KEYSTORE), t.existujeAlias("eet-pg-0123456789abcdef", "x"))
+        // `ted()` hází `Error` až při odložení: vadný soubor zůstane beze změny
+        val vadny = ByteArray(40) { 3 }
+        souborProd.writeBytes(vadny)
+        assertFalse(t.odlozVadnyStav(prod))
+        assertContentEquals(vadny, souborProd.readBytes())
+    }
+
+    /** `existujeAlias`: záložní větev (po `Nedostupny` z úložiště klíčů) vyžaduje i `isKeyEntry`. */
+    @Test
+    fun aliasBezKlicePrazdnyNeniAlias() {
+        val t = trezor()
+        assertEquals(Trezor.Nalezeno(false), t.existujeAlias("eet-pg-aaaaaaaaaaaaaaaa", "x"))
+    }
+
     /** Informativně: úroveň ochrany klíče značky (bez StrongBoxu se čeká TEE nebo software). */
     @Test
     fun informativniUrovenOchrany() {

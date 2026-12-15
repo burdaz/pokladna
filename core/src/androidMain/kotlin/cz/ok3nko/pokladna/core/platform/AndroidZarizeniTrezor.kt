@@ -10,12 +10,12 @@ import cz.ok3nko.eet.certifikat.AliasKlice
 import cz.ok3nko.eet.crypto.KlicoveUloziste
 import cz.ok3nko.eet.crypto.StavAliasu
 import cz.ok3nko.eet.epochSecondsNow
-import cz.ok3nko.eet.format.PragueTime
 import cz.ok3nko.pokladna.core.log.Tagy
 import cz.ok3nko.pokladna.core.platform.SouborTrezoru.Companion.sufix
 import java.io.File
 import java.security.KeyStore
 import javax.crypto.KeyGenerator
+import kotlin.coroutines.cancellation.CancellationException
 
 private const val ANDROID_KEYSTORE = "AndroidKeyStore"
 private const val AES_BITU = 256
@@ -64,7 +64,8 @@ internal class AndroidZarizeniTrezor(
         val aliasy = ks.aliases().toList().filter { it.startsWith(p) && ALIAS.matches(it) }
         val vybrany = if (aliasy.size > 1) nejnovejsi(ks, aliasy) else aliasy.singleOrNull()
         if (vybrany == null) Trezor.Chybi else Trezor.Nalezeno(vybrany.removePrefix(p))
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+        pust(e)
         keystoreChyba("znackaInstalace", e)
     }
 
@@ -87,7 +88,8 @@ internal class AndroidZarizeniTrezor(
             smazOstatni(ks, prostredi, novy)
             true
         }
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+        pust(e)
         keystoreChyba("ulozZnackuInstalace", e)
         false
     }
@@ -112,7 +114,8 @@ internal class AndroidZarizeniTrezor(
         for (a in ostatni) {
             try {
                 ks.deleteEntry(a)
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+                pust(e)
                 log.w { "Trezor smazání staré značky selhalo: ${e::class.simpleName}, kód ${ciselnyKod(e)}" }
             }
         }
@@ -130,13 +133,16 @@ internal class AndroidZarizeniTrezor(
 
                 // klasifikaci (přechodná chyba) určí přímý dotaz; `KlicoveUloziste` ji nepředává
                 is StavAliasu.Nedostupny -> try {
-                    Trezor.Nalezeno(keyStore().containsAlias(alias))
-                } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                    val ks = keyStore()
+                    Trezor.Nalezeno(ks.containsAlias(alias) && ks.isKeyEntry(alias))
+                } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+                    pust(e)
                     keystoreChyba("existujeAlias", e, s.kod)
                 }
             }
         }
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+        pust(e)
         keystoreChyba("existujeAlias", e)
     }
 
@@ -149,7 +155,8 @@ internal class AndroidZarizeniTrezor(
             SouborTrezoru.Cteni.Vadny -> souborChyba("stavyRady", KOD_TREZOR_VADNY)
             SouborTrezoru.Cteni.Io -> souborChyba("stavyRady", KOD_TREZOR_IO)
         }
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+        pust(e)
         log.w { "Trezor stavyRady: výjimka ${e::class.simpleName}" }
         Trezor.Nedostupny(KOD_TREZOR_IO)
     }
@@ -167,14 +174,14 @@ internal class AndroidZarizeniTrezor(
             SouborTrezoru.Cteni.Vadny -> souborChyba("casFs", KOD_TREZOR_VADNY)
             SouborTrezoru.Cteni.Io -> souborChyba("casFs", KOD_TREZOR_IO)
         }
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+        pust(e)
         log.w { "Trezor casFs: výjimka ${e::class.simpleName}" }
         Trezor.Nedostupny(KOD_TREZOR_IO)
     }
 
     override fun ulozCasFs(prostredi: EetEnvironment, cas: Long): Boolean = bezVyjimky("zapisCasu") {
-        PragueTime.rok(cas) in SouborTrezoru.ROK_MIN..SouborTrezoru.ROK_MAX &&
-            soubor(prostredi).uprav { o -> o.sCasem(cas) }
+        SouborTrezoru.casPlatny(cas) && soubor(prostredi).uprav { o -> o.sCasem(cas) }
     }
 
     override fun odlozVadnyStav(prostredi: EetEnvironment): Boolean = bezVyjimky("odlozVadnyStav") {
@@ -185,9 +192,15 @@ internal class AndroidZarizeniTrezor(
 
     private inline fun bezVyjimky(op: String, blok: () -> Boolean): Boolean = try {
         blok()
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+        pust(e)
         log.w { "Trezor $op: výjimka ${e::class.simpleName}" }
         false
+    }
+
+    /** Zrušení korutiny se nikdy nepolyká (smlouva „žádná metoda nehází“ se týká chyb, ne zrušení). */
+    private fun pust(e: Throwable) {
+        if (e is CancellationException) throw e
     }
 
     private fun <T> souborChyba(op: String, kod: Int): Trezor<T> {

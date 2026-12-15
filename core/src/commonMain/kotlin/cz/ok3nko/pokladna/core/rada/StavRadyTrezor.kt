@@ -22,8 +22,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -39,6 +41,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /**
  * Stav číselné řady v trezoru za běhu (docs/25 kap. 3.4) – **jen PRODUKCE**. Jediný soubor (vedle obalu
@@ -261,27 +264,73 @@ internal class StavRadyTrezor(
      * (`op=OPRAVA;kod=…;vysledek=OK|SELHALO`, zapíše se i při selhání, nepočítá se do K5) a zapomenutí načtení
      * (další prodej načte prázdný stav). Z DB se stav nedoplňuje.
      */
+    @Suppress("ReturnCount") // jen PRODUKCE / zavřeno / zámky s limitem / výsledek
     suspend fun oprav(): OpravaTrezoru {
         if (prostredi != EetEnvironment.PRODUKCE) return OpravaTrezoru.NeniCo
-        return cteni.withLock {
-            zapisy.withLock {
-                val kod = withContext(Dispatchers.IO) {
-                    (trezor.stavyRady(prostredi) as? Trezor.Nedostupny)?.kod?.takeIf { it == KOD_TREZOR_VADNY }
-                } ?: return@withLock OpravaTrezoru.NeniCo
-                val ok = withContext(Dispatchers.IO) { trezor.odlozVadnyStav(prostredi) }
-                auditOpravy(kod, ok)
-                if (!ok) return@withLock OpravaTrezoru.Selhalo(kod)
-                val blokovalo = k5Cteni != null
-                bezici = null
-                nacteno = false
-                nactene = emptyMap()
-                podpora = null
-                k5Cteni = null
-                cteniSelhalo = false
-                if (blokovalo) withContext(zapis.dispatcher) { poZmene() }
-                OpravaTrezoru.Ok
+        if (!scope.isActive) return OpravaTrezoru.Selhalo(KOD_VYJIMKA_TREZORU) // core se zavírá: nic nepřejmenovat
+        if (!zamkni(cteni)) return OpravaTrezoru.Selhalo(KOD_CASOVY_LIMIT)
+        val vysledek = try {
+            if (!zamkni(zapisy)) return OpravaTrezoru.Selhalo(KOD_CASOVY_LIMIT)
+            try {
+                opravaPodZamky()
+            } finally {
+                zapisy.unlock()
             }
+        } finally {
+            cteni.unlock()
         }
+        // varianta A (autor): maxima přidělená v TOMTO běhu (jen paměť běhu, nikdy z DB) hned do nového souboru
+        if (vysledek == OpravaTrezoru.Ok) zapisBehovychMaxim()
+        return vysledek
+    }
+
+    /**
+     * Pod zámky: znovu přečíst (s limitem), před přejmenováním ověřit, že core není zavřen; přejmenování i audit
+     * jsou nezrušitelné (audit s výsledkem se zapíše vždy, když k přejmenování došlo). Přejmenování samo bez limitu:
+     * opuštěné by zanechalo přejmenování bez auditu.
+     */
+    @Suppress("ReturnCount") // NeniCo / limit / zavřeno / selhání / Ok
+    private suspend fun opravaPodZamky(): OpravaTrezoru {
+        val znovu = ctiSLimitem() ?: return OpravaTrezoru.Selhalo(KOD_CASOVY_LIMIT)
+        val kod = (znovu as? Trezor.Nedostupny)?.kod?.takeIf { it == KOD_TREZOR_VADNY }
+            ?: return OpravaTrezoru.NeniCo
+        if (!scope.isActive) return OpravaTrezoru.Selhalo(KOD_VYJIMKA_TREZORU)
+        val ok = withContext(NonCancellable + Dispatchers.IO) { trezor.odlozVadnyStav(prostredi) }
+        withContext(NonCancellable) { auditOpravy(kod, ok) }
+        if (!ok) return OpravaTrezoru.Selhalo(kod)
+        val blokovalo = k5Cteni != null
+        bezici?.cancel()
+        bezici = null
+        nacteno = false
+        nactene = emptyMap()
+        podpora = null
+        k5Cteni = null
+        cteniSelhalo = false
+        if (blokovalo) withContext(NonCancellable + zapis.dispatcher) { poZmene() }
+        return OpravaTrezoru.Ok
+    }
+
+    /** Čtení stavů s limitem [limitCteni] (odděleně od volajícího, v reálném čase); `null` = vypršelo. */
+    private suspend fun ctiSLimitem(): Trezor<List<StavRady>>? {
+        val d = scope.async(Dispatchers.IO) { trezor.stavyRady(prostredi) }
+        return withContext(Dispatchers.Default) { withTimeoutOrNull(limitCteni) { d.await() } }
+    }
+
+    /** Zámek s limitem [limitCteni] v reálném čase; `false` = nezískán (zaseklé čtení nebo zápis drží zámek). */
+    private suspend fun zamkni(m: Mutex): Boolean = withContext(Dispatchers.Default) {
+        val konec = TimeSource.Monotonic.markNow() + limitCteni
+        while (!m.tryLock()) {
+            if (konec.hasPassedNow()) return@withContext false
+            delay(POLL_ZAMKU_MS)
+        }
+        true
+    }
+
+    private fun zapisBehovychMaxim() {
+        val davka = vBehu
+        if (davka.isEmpty()) return
+        cekajici.update { m -> davka.entries.fold(m) { a, (k, n) -> a + (k to maxOf(n, a[k] ?: 0)) } }
+        posledniZapis = scope.launch { zapisy.withLock { zapisCekajici() } }
     }
 
     /** Audit opravy bez omezení 1×/24 h (každá oprava je výslovná akce obsluhy); selhání zápisu jen log. */
@@ -389,5 +438,7 @@ internal class StavRadyTrezor(
 
         /** Kód `TREZOR_NEDOSTUPNY` pro vypršení [LIMIT_CTENI] (odlišný od výjimky trezoru). */
         const val KOD_CASOVY_LIMIT: Int = Int.MIN_VALUE + 1
+
+        private const val POLL_ZAMKU_MS = 10L
     }
 }

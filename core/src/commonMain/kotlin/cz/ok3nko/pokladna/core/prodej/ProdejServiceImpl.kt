@@ -436,7 +436,7 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
     }
 
     /** T2a (kap. 5.3): predProdejem → rezervace → kontrola proti trezoru → částky → Data → tržba. */
-    @Suppress("ReturnCount") // kroky T2a v pořadí kap. 5.3, každý s vlastním výsledkem
+    @Suppress("ReturnCount", "CyclomaticComplexMethod") // kroky T2a v pořadí kap. 5.3, každý s vlastním výsledkem
     private fun PokladnaDb.zaplaceni(porad: String, celkem: Long, castHotove: Long): Interni<NovaTrzba> {
         // Q7 A: trvající RESTART_RADY (zjištěný při otevření nebo jiným prodejem) – jen záznam stisku, bez predProdejem
         // (čteno na dispečeru v transakci, bez TOCTOU; jiné rozhodnutí dál zastaví predProdejem)
@@ -457,7 +457,7 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
             // Q3 A: obsluha stiskla Zaplaceno – záznam stisku (čas = dat_trzby při pozdějším zaevidování pod novým
             // číslem); commitne se s auditem RESTART_RADY, zapisuje se jednou
             if (!ciselnaRadaQueries.zaplacenoPredRestartem(porad).executeAsOne()) {
-                AuditProdeje.zaplacenoPredRestartem(this, porad, k.ted)
+                AuditProdeje.zaplacenoPredRestartem(this, porad, k.ted, with(pc) { cteniTrezoruSelhalo() })
             }
             return Interni.Restart(it)
         }
@@ -489,9 +489,8 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
         with(pc) { hodinyBezAuditu(ted) }?.let { return it }
         if (ciselnaRadaQueries.rezervace(porad).executeAsOneOrNull() == null) return ProdejVysledek.RezervaceNeplatna
         if (!ciselnaRadaQueries.zaplacenoPredRestartem(porad).executeAsOne()) {
-            AuditProdeje.zaplacenoPredRestartem(this, porad, ted)
-            // Q6 A: čtení trezoru v tomto běhu selhalo → kontrola hodin neúplná; druhý audit hned za stiskem
-            if (with(pc) { cteniTrezoruSelhalo() }) AuditProdeje.hodinyNeuplne(this, porad, ted)
+            // Q6 A: selhalo-li čtení trezoru, AuditProdeje zapíše hned za stisk i `hodiny=NEUPLNE`
+            AuditProdeje.zaplacenoPredRestartem(this, porad, ted, with(pc) { cteniTrezoruSelhalo() })
         }
         return ProdejVysledek.RestartRady
     }

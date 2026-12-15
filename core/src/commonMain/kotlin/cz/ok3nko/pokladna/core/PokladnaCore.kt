@@ -41,6 +41,7 @@ import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.platform.BezpecnyTrezor
 import cz.ok3nko.pokladna.core.platform.ERR_SEC_INTERACTION_NOT_ALLOWED
 import cz.ok3nko.pokladna.core.platform.Hodiny
+import cz.ok3nko.pokladna.core.platform.KOD_VYJIMKA_TREZORU
 import cz.ok3nko.pokladna.core.platform.ParametryEet
 import cz.ok3nko.pokladna.core.platform.SpravaKlicu
 import cz.ok3nko.pokladna.core.platform.Trezor
@@ -561,7 +562,22 @@ class PokladnaCore internal constructor(
      * obsluhou) až ve fázi 4. Odloží vadný soubor stranou (nikdy nemaže), zapíše audit s výsledkem a další prodej
      * načte prázdný stav.
      */
-    suspend fun opravTrezor(): OpravaTrezoru = stavRady.oprav()
+    suspend fun opravTrezor(): OpravaTrezoru = withContext(NonCancellable) {
+        try {
+            // brana.operace: zavření DB počká na rozběhnutou opravu; zavřená DB = Selhalo bez přejmenování
+            brana.operace {
+                val v = stavRady.oprav()
+                // po opravě se krok 7 přepočítá (trezorová část: K5 a upozornění `TrezorNedostupny` zmizí hned)
+                if (v == OpravaTrezoru.Ok) {
+                    runCatching { opakujKrok7() }.onFailure { log?.w { "Přepočet kroku 7: ${it::class.simpleName}" } }
+                }
+                v
+            }
+        } catch (@Suppress("SwallowedException") e: DbZavrenaException) {
+            // DB zavřená: nic se nepřejmenovalo (kód = výjimka trezoru; důvod je zavření, ne soubor)
+            OpravaTrezoru.Selhalo(KOD_VYJIMKA_TREZORU)
+        }
+    }
 
     /** Sestavení Dat tržby (docs/25 kap. 5.6); testy ho nahradí (`NeplatnaData`, oponent 24). */
     internal var sestavData: (Pokladna, String, Long, Long) -> String? = DataTrzby::sestav

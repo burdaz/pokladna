@@ -1,7 +1,6 @@
 package cz.ok3nko.pokladna.core.platform
 
 import cz.ok3nko.eet.api.EetEnvironment
-import cz.ok3nko.eet.format.PragueTime
 
 /** Hodiny pro testy: [ted] nastavitelné, monotónní čas roste s [posun]. */
 internal class FakeHodiny(var cas: Long = 1_800_000_000L) : Hodiny {
@@ -171,7 +170,8 @@ internal class FakeTrezor(
 
     override fun ulozCasFs(prostredi: EetEnvironment, cas: Long): Boolean {
         hod("ulozCasFs")
-        if (PragueTime.rok(cas) !in 2026..2099) return false
+        // 1. 1. 2026 00:00 SEČ až 1. 1. 2100 00:00 SEČ (mimo), na Long: `PragueTime.rok` přetéká Int
+        if (cas !in 1_767_222_000L until 4_102_441_200L) return false
         casyFs[prostredi] = maxOf(cas, casyFs[prostredi] ?: cas)
         return true
     }
