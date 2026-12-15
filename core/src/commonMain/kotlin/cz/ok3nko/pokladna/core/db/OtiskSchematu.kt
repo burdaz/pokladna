@@ -65,10 +65,13 @@ internal object OtiskSchematu {
         throw SchemaNeodpovidaException(n, verze, PragmySchematu.quickCheckOk(d))
     }
 
-    fun otisk(sql: String): String =
-        Sha256.digest(sql.replace("\r\n", "\n").encodeToByteArray()).joinToString("") {
-            (it.toInt() and 0xFF).toString(16).padStart(2, '0')
+    fun otisk(sql: String): String = buildString {
+        for (b in Sha256.digest(sql.replace("\r\n", "\n").encodeToByteArray())) {
+            val c = b.toInt() and BAJT
+            append(HEX[c shr NIBBLE])
+            append(HEX[c and NIBBLE_MASKA])
         }
+    }
 
     /** Název pro log (BZ-9): jen `[A-Za-z0-9_:]`, nejvýš 64 znaků, jinak `<jiný>`. */
     fun sanitujNazev(nazev: String): String {
@@ -78,4 +81,8 @@ internal object OtiskSchematu {
     }
 
     private const val MAX_NAZEV = 64
+    private const val HEX = "0123456789abcdef"
+    private const val BAJT = 0xFF
+    private const val NIBBLE = 4
+    private const val NIBBLE_MASKA = 0xF
 }

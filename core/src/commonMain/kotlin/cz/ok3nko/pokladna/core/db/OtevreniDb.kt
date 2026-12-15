@@ -214,7 +214,7 @@ internal class OtevreniDb(
             sprava.overIdentitu(d)
             // 6c otisk schématu (docs/32 kap. 5.3): před quick_check a před jakýmkoli zápisem, i u právě založené DB;
             // neshoda = výjimka (driver zavře catch níže, reakce ji mapuje)
-            haky.otisky?.let { OtiskSchematu.vynut(d, haky.verze, it) }
+            overOtisk(d)
             // 4 quick_check: po migraci, dokud značka R5 trvá, nebo vždy; nad právě založenou DB ne
             val ceka = kontrolaPoMigraciCeka(db)
             val synchronne = sprava.provedena != null || ceka || p.kontrola == KontrolaDb.VZDY_SYNCHRONNE
@@ -284,11 +284,16 @@ internal class OtevreniDb(
         return if (pocet >= PokladnaCore.OPAKOVANI_POCET) null else UpozorneniPriOtevreni.PoskozeniNepotvrzeno(false)
     }
 
+    /** Krok 6c: neshoda otisku schématu = [SchemaNeodpovidaException] (po `quick_check` nad otevřeným driverem). */
+    private fun overOtisk(d: SqlDriver) {
+        haky.otisky?.let { OtiskSchematu.vynut(d, haky.verze, it) }
+    }
+
     /**
      * Audit po nápravě neshody schématu (docs/32 kap. 5.3): otisk teď sedí a existuje záznam neshody → zápis
      * `udalost` + po commitu smazání záznamu. DOČASNÁ VOLBA K POTVRZENÍ AUTOREM: typ `POSKOZENI_NEPOTVRZENO`
-     * (výčet triggeru `udalost_typ_i` jiný vhodný typ nezná; bez změny DDL), detail `schema=1;rozdilu=<n>;zjisteno=<cas>`
-     * (neplatný záznam → `schema=1`). Pozor: událost se započítá do [PokladnaCore.pocetNepotvrzenychVOkne]
+     * (výčet triggeru `udalost_typ_i` jiný vhodný typ nezná; bez změny DDL), detail
+     * `schema=1;rozdilu=<n>;zjisteno=<cas>` (neplatný záznam → `schema=1`). Pozor: událost se započítá do [PokladnaCore.pocetNepotvrzenychVOkne]
      * (opakované poškození, upozornění `PoskozeniNepotvrzeno(opakovane)` od 2 událostí za 30 dní); vlastní typ se
      * doplní výměnou triggerů v `.sqm`. Chyba čtení záznamu otevření ukončí jako `ChybaIo`; selhání smazání se jen
      * zaloguje (typ) a záznam se příště auditem zopakuje.

@@ -12,21 +12,23 @@ import kotlin.test.fail
  * Při neshodě se vypíšou **jen chybějící varianty k doplnění** (generátor), nikdy celá nová množina.
  */
 class OtiskSchematuTest {
+    private val verze = PokladnaDb.Schema.version
 
     @Test
     fun cerstvaDbPatriDoPovolenychOtisku() = vAdresari { adresar ->
         otevriDb(platforma.tovarna(adresar), parametry()).pouzij { d ->
-            val povolene = OTISKY[PokladnaDb.Schema.version] ?: fail("OTISKY neobsahuje aktuální verzi – spusť generátor")
+            val povolene = OTISKY[verze] ?: fail("OTISKY neobsahuje aktuální verzi – spusť generátor")
             val skutecne = OtiskSchematu.spocti(d)
             val chybejici = skutecne.filter { (k, o) -> o !in povolene[k].orEmpty() }
             if (chybejici.isNotEmpty() || skutecne.keys != povolene.keys) {
                 fail(
                     "Otisky schématu neodpovídají; spusť OtiskSchematuGenerator.\n" +
                         "Chybějící varianty: " + chybejici.entries.joinToString { "${it.key} = ${it.value}" } +
-                        "\nObjekty navíc: ${skutecne.keys - povolene.keys}\nObjekty chybí: ${povolene.keys - skutecne.keys}",
+                        "\nObjekty navíc: ${skutecne.keys - povolene.keys}" +
+                        "\nObjekty chybí: ${povolene.keys - skutecne.keys}",
                 )
             }
-            assertNull(OtiskSchematu.over(d, PokladnaDb.Schema.version, OTISKY))
+            assertNull(OtiskSchematu.over(d, verze, OTISKY))
         }
     }
 
@@ -41,12 +43,12 @@ class OtiskSchematuTest {
     fun zmenaObjektuJeNeshoda() = vAdresari { adresar ->
         otevriDb(platforma.tovarna(adresar), parametry()).pouzij { d ->
             d.exec("DROP TRIGGER udalost_typ_i")
-            val n = assertNotNull(OtiskSchematu.over(d, PokladnaDb.Schema.version, OTISKY))
+            val n = assertNotNull(OtiskSchematu.over(d, verze, OTISKY))
             assertEquals(listOf("trigger:udalost_typ_i:udalost"), n.chybi)
             assertEquals(emptyList(), n.navic)
             assertEquals(emptyList(), n.zmenene)
             d.exec("CREATE TABLE navic (a INTEGER)")
-            val n2 = assertNotNull(OtiskSchematu.over(d, PokladnaDb.Schema.version, OTISKY))
+            val n2 = assertNotNull(OtiskSchematu.over(d, verze, OTISKY))
             assertEquals(listOf("table:navic:navic"), n2.navic)
             assertEquals(2, n2.pocet)
         }
@@ -56,13 +58,13 @@ class OtiskSchematuTest {
     fun zmenenaMezeraJeNeshoda() = vAdresari { adresar ->
         otevriDb(platforma.tovarna(adresar), parametry()).pouzij { d ->
             val klic = "index:trzba_cas:trzba"
-            val povolene = OTISKY.getValue(PokladnaDb.Schema.version)
-            val upravene = povolene + (klic to setOf("0".repeat(64)))
-            val n = assertNotNull(OtiskSchematu.over(d, PokladnaDb.Schema.version, mapOf(PokladnaDb.Schema.version to upravene)))
+            val povolene = OTISKY.getValue(verze)
+            val jinyOtisk = mapOf(verze to (povolene + (klic to setOf("0".repeat(64)))))
+            val n = assertNotNull(OtiskSchematu.over(d, verze, jinyOtisk))
             assertEquals(listOf(klic), n.zmenene)
             // povolená varianta navíc (po upgradu SQLDelight) shodu nenarušuje
-            val dvaVarianty = povolene + (klic to (povolene.getValue(klic) + "1".repeat(64)))
-            assertNull(OtiskSchematu.over(d, PokladnaDb.Schema.version, mapOf(PokladnaDb.Schema.version to dvaVarianty)))
+            val dveVarianty = mapOf(verze to (povolene + (klic to (povolene.getValue(klic) + "1".repeat(64)))))
+            assertNull(OtiskSchematu.over(d, verze, dveVarianty))
         }
     }
 

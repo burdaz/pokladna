@@ -12,7 +12,9 @@ import kotlin.test.assertTrue
  * souboru bez změny dumpu (nebo naopak) = červený test. Dump se přegeneruje `OtiskSchematuGenerator`em.
  */
 class DumpSchematuJvmTest {
-    private val databases = File(System.getProperty("pokladna.schemaDatabases") ?: error("chybí pokladna.schemaDatabases"))
+    private val databases = File(
+        System.getProperty("pokladna.schemaDatabases") ?: error("chybí pokladna.schemaDatabases"),
+    )
 
     private fun cisla(pripona: String) = databases.listFiles().orEmpty()
         .mapNotNull { Regex("""(\d+)\.$pripona""").matchEntire(it.name)?.groupValues?.get(1)?.toLong() }.sorted()
@@ -30,7 +32,9 @@ class DumpSchematuJvmTest {
             try {
                 val kopie = File(adresar, "db.db")
                 File(databases, "$n.db").copyTo(kopie)
-                val dump = JdbcSqliteDriver("jdbc:sqlite:${kopie.absolutePath}").pouzij { DumpSchematu.format(snimekSchematu(it)) }
+                val dump = JdbcSqliteDriver("jdbc:sqlite:${kopie.absolutePath}").pouzij {
+                    DumpSchematu.format(snimekSchematu(it))
+                }
                 assertEquals(File(databases, "$n.sql").readText(), dump, "$n.sql neodpovídá $n.db – spusť generátor")
             } finally {
                 adresar.deleteRecursively()

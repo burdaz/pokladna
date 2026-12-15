@@ -21,15 +21,17 @@ class OtiskMigraceTest {
 
     @Test
     fun kazdaStaraDbSeZmigrujeNaPovolenyOtisk() {
-        for ((n, text) in DUMPY_SCHEMATU) vAdresari { adresar ->
-            val objekty = DumpSchematu.parse(text)
-            otevriDb(platforma.tovarna(adresar), parametry().soubor, ZDumpu(n, objekty)).pouzij { d ->
-                assertEquals(n, d.userVersion())
-                assertShoda(d, n, "N.db v$n")
-                val aktualni = PokladnaDb.Schema.version
-                if (n < aktualni) {
-                    vTransakci(d) { PokladnaDb.Schema.migrate(d, n, aktualni).value }
-                    assertShoda(d, aktualni, "v$n po migraci")
+        for ((n, text) in DUMPY_SCHEMATU) {
+            vAdresari { adresar ->
+                val objekty = DumpSchematu.parse(text)
+                otevriDb(platforma.tovarna(adresar), parametry().soubor, ZDumpu(n, objekty)).pouzij { d ->
+                    assertEquals(n, d.userVersion())
+                    assertShoda(d, n, "N.db v$n")
+                    val aktualni = PokladnaDb.Schema.version
+                    if (n < aktualni) {
+                        vTransakci(d) { PokladnaDb.Schema.migrate(d, n, aktualni).value }
+                        assertShoda(d, aktualni, "v$n po migraci")
+                    }
                 }
             }
         }
@@ -47,7 +49,7 @@ class OtiskMigraceTest {
         }
     }
 
-    /** Správa schématu, která DB založí z dumpu a nastaví `user_version = N` (jako ji založila stará verze aplikace). */
+    /** Správa schématu, která DB založí z dumpu s `user_version = N` (jako ji založila stará verze aplikace). */
     private class ZDumpu(override val verze: Long, private val objekty: List<ObjektSchematu>) : SpravaSchematu {
         override val prostredi: EetEnvironment? = null
         override fun predMigraci(driver: SqlDriver, z: Long, na: Long) = Unit

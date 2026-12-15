@@ -16,7 +16,8 @@ import kotlin.test.fail
  * Přepíše `OtiskSchematuData.kt` a ke každému `databases/N.db` zapíše textový dump `N.sql`.
  *
  * - Množinu objektů (klíče `typ:název:tabulka`) bere **jen z čerstvé DB**; migrovaná `N.db` s chybějícím nebo
- *   přebytečným objektem, nebo se strukturní neshodou (normalizované SQL jako `Schema1DbJvmTest`) = chyba, nic se nezapíše.
+ *   přebytečným objektem, nebo se strukturní neshodou (normalizované SQL jako `Schema1DbJvmTest`) = chyba,
+ *   nic se nezapíše.
  * - `OTISKY[N]` (N < aktuální) = otisk `N.db` bez migrace; `OTISKY[aktuální]` = čerstvá DB ∪ varianty z každé
  *   `N.db` zmigrované na aktuální.
  * - Vydané verze ([OTISKY_VYDANE]) se jen doplní, nic se neodebere; nevydané verze se přepíší celé.
@@ -43,7 +44,7 @@ class OtiskSchematuGenerator {
         val cerstva = cerstvaDb()
         val klice = cerstva.otisky.keys
         val vysledek = sortedMapOf<Long, MutableMap<String, MutableSet<String>>>()
-        val varianty = vysledek.getOrPut(aktualni) { cerstva.otisky.mapValuesTo(sortedMapOf()) { mutableSetOf(it.value) } }
+        val varianty = vysledek.getOrPut(aktualni) { jednoducheOtisky(cerstva.otisky) }
         val dumpy = mutableMapOf<Long, String>()
         for ((n, soubor) in dbSoubory) {
             // verzi určuje název souboru (SQLDelight `user_version` do N.db nezapisuje)
@@ -51,9 +52,7 @@ class OtiskSchematuGenerator {
                 Nacteno(snimekSchematu(d), OtiskSchematu.spocti(d))
             }
             dumpy[n] = DumpSchematu.format(ctena.snimek)
-            if (n < aktualni) {
-                vysledek[n] = ctena.otisky.mapValuesTo(sortedMapOf()) { mutableSetOf(it.value) }
-            }
+            if (n < aktualni) vysledek[n] = jednoducheOtisky(ctena.otisky)
             val migrovana = if (n == aktualni) {
                 ctena
             } else {
@@ -76,6 +75,13 @@ class OtiskSchematuGenerator {
     }
 
     private class Nacteno(val snimek: List<ObjektSchematu>, val otisky: Map<String, String>)
+
+    /** Objekt → množina s jediným otiskem (řazená mapa pro deterministický výstup). */
+    private fun jednoducheOtisky(otisky: Map<String, String>): MutableMap<String, MutableSet<String>> {
+        val m = sortedMapOf<String, MutableSet<String>>()
+        for ((k, o) in otisky) m[k] = sortedSetOf(o)
+        return m
+    }
 
     private fun cerstvaDb(): Nacteno {
         var r: Nacteno? = null
@@ -105,14 +111,19 @@ class OtiskSchematuGenerator {
         val chyby = buildList {
             addAll((c.keys - j.keys).map { "chybí: $it" })
             addAll((j.keys - c.keys).map { "navíc: $it" })
-            for (k in c.keys.intersect(j.keys)) if (c.getValue(k).sql != j.getValue(k).sql) add("strukturní neshoda: $k")
+            for (k in c.keys.intersect(j.keys)) {
+                if (c.getValue(k).sql != j.getValue(k).sql) add("strukturní neshoda: $k")
+            }
         }
-        if (chyby.isNotEmpty()) fail("$n.db po migraci neodpovídá čerstvé DB; nic nezapsáno:\n" + chyby.sorted().joinToString("\n"))
+        if (chyby.isNotEmpty()) {
+            fail("$n.db po migraci neodpovídá čerstvé DB; nic nezapsáno:\n" + chyby.sorted().joinToString("\n"))
+        }
     }
 
     private fun zdroj(vysledek: Map<Long, Map<String, Set<String>>>): String = buildString {
         appendLine("// GENEROVÁNO, NEUPRAVOVAT. Zdroj: OtiskSchematuGenerator (docs/32 kap. 5.4).")
-        appendLine("// Příkaz: POKLADNA_OTISK_ZAPIS=1 tools/claude/gradle.sh :core:jvmTest --tests '*OtiskSchematuGenerator*' --rerun")
+        appendLine("// Příkaz: POKLADNA_OTISK_ZAPIS=1 tools/claude/gradle.sh :core:jvmTest \\")
+        appendLine("//   --tests '*OtiskSchematuGenerator*' --rerun")
         appendLine("package cz.ok3nko.pokladna.core.db")
         appendLine()
         appendLine("internal val OTISKY: Map<Long, Map<String, Set<String>>> = mapOf(")

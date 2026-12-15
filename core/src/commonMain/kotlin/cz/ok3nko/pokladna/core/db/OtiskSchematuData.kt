@@ -1,5 +1,6 @@
 // GENEROVÁNO, NEUPRAVOVAT. Zdroj: OtiskSchematuGenerator (docs/32 kap. 5.4).
-// Příkaz: POKLADNA_OTISK_ZAPIS=1 tools/claude/gradle.sh :core:jvmTest --tests '*OtiskSchematuGenerator*' --rerun
+// Příkaz: POKLADNA_OTISK_ZAPIS=1 tools/claude/gradle.sh :core:jvmTest \
+//   --tests '*OtiskSchematuGenerator*' --rerun
 package cz.ok3nko.pokladna.core.db
 
 internal val OTISKY: Map<Long, Map<String, Set<String>>> = mapOf(

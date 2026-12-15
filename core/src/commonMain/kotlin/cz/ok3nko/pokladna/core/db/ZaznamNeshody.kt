@@ -15,6 +15,8 @@ internal data class ZaznamNeshody(val cas: Long?, val rozdilu: Int?) {
 
     companion object {
         const val MAX_DELKA = 256
+        private const val PRVNI_TISKNUTELNY: Byte = 0x20
+        private const val POSLEDNI_TISKNUTELNY: Byte = 0x7E
 
         /** Záznam existuje, ale obsah je neplatný nebo příliš dlouhý. */
         val NEZNAMY = ZaznamNeshody(null, null)
@@ -23,9 +25,9 @@ internal data class ZaznamNeshody(val cas: Long?, val rozdilu: Int?) {
 
         /** Striktní parser bez výjimek: kotvený regex, jen tisknutelné ASCII, ≤ 256 B; jinak [NEZNAMY]. */
         fun parse(b: ByteArray): ZaznamNeshody {
-            if (b.size > MAX_DELKA || b.any { it < 0x20 || it > 0x7E }) return NEZNAMY
-            val m = TVAR.matchEntire(b.decodeToString()) ?: return NEZNAMY
-            return ZaznamNeshody(m.groupValues[1].toLong(), m.groupValues[2].toInt())
+            val platne = b.size <= MAX_DELKA && b.all { it in PRVNI_TISKNUTELNY..POSLEDNI_TISKNUTELNY }
+            val m = if (platne) TVAR.matchEntire(b.decodeToString()) else null
+            return if (m == null) NEZNAMY else ZaznamNeshody(m.groupValues[1].toLong(), m.groupValues[2].toInt())
         }
     }
 }
