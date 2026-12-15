@@ -399,6 +399,9 @@ def kontrola_zaloha(k, cesty):
                 k.chyba("M7", "%s: platform-specific-params jen v cross-platform-transfer" % kde)
 
 
+M9_POVOLENE = frozenset({("cache-path", "export-logu/"), ("cache-path", "uctenky/")})
+
+
 def kontrola_fileprovider(k, app):
     nalezeno = False
     for p in app.deti_tagu("provider"):
@@ -411,10 +414,12 @@ def kontrola_fileprovider(k, app):
             ocek = "xml/filekit_file_paths"
             for cesta in k.cesty_zdroje(m.get("android:resource"), ocek, "M9", kde):
                 koren = k.xml(cesta)
-                if koren.tag != "paths" or len(koren.deti) != 1 or koren.deti[0].tag != "cache-path" \
-                        or koren.deti[0].get("path") != "export-logu/":
-                    obsah = [(d.tag, d.get("path")) for d in koren.deti]
-                    k.chyba("M9", "%s (%s): povolen jen cache-path export-logu/, je %s" % (kde, cesta, obsah))
+                obsah = [(d.tag, d.get("path")) for d in koren.deti]
+                # Povolené jsou jen tyto položky, každá nejvýš jednou (export logu; PDF účtenky, docs/34,
+                # autor 15. 12. 2026). Jiný typ, jiná cesta, duplicita nebo další položka = chyba.
+                if koren.tag != "paths" or not obsah or len(set(obsah)) != len(obsah) \
+                        or any(o not in M9_POVOLENE for o in obsah):
+                    k.chyba("M9", "%s (%s): povoleny jen %s, je %s" % (kde, cesta, sorted(M9_POVOLENE), obsah))
     if not nalezeno:
         k.chyba("M9", "provider %s s FILE_PROVIDER_PATHS nenalezen (FileKit změněn? upravit pravidlo M9)" % FILEKIT_PROVIDER)
 
@@ -1043,6 +1048,19 @@ def samotest(skript):
             E("files-path", {"name": "f", "path": "."})), "M9")
         apk_pripad("M9 cache-path jiná cesta", 1, lambda o: o[o["_cesty"]["filekit_file_paths"]]["deti"][0]["atr"].update(
             {"path": "."}), "M9")
+        apk_pripad("M9 cache-path uctenky/ povolena", 0, lambda o: o[o["_cesty"]["filekit_file_paths"]]["deti"].append(
+            E("cache-path", {"name": "u", "path": "uctenky/"})), "M9")
+        apk_pripad("M9 uctenky/ jako files-path", 1, lambda o: o[o["_cesty"]["filekit_file_paths"]]["deti"].append(
+            E("files-path", {"name": "u", "path": "uctenky/"})), "M9")
+        apk_pripad("M9 cache-path uctenky/x", 1, lambda o: o[o["_cesty"]["filekit_file_paths"]]["deti"].append(
+            E("cache-path", {"name": "u", "path": "uctenky/x"})), "M9")
+        apk_pripad("M9 cache-path ../", 1, lambda o: o[o["_cesty"]["filekit_file_paths"]]["deti"].append(
+            E("cache-path", {"name": "u", "path": "../"})), "M9")
+        apk_pripad("M9 duplicitní uctenky/", 1, lambda o: o[o["_cesty"]["filekit_file_paths"]]["deti"].extend([
+            E("cache-path", {"name": "u", "path": "uctenky/"}), E("cache-path", {"name": "v", "path": "uctenky/"})]), "M9")
+        apk_pripad("M9 třetí položka", 1, lambda o: o[o["_cesty"]["filekit_file_paths"]]["deti"].extend([
+            E("cache-path", {"name": "u", "path": "uctenky/"}), E("cache-path", {"name": "x", "path": "jine/"})]), "M9")
+        apk_pripad("M9 prázdné paths", 1, lambda o: o[o["_cesty"]["filekit_file_paths"]]["deti"].clear(), "M9")
         apk_pripad("M9 provider chybí", 1, lambda o: app(o)["deti"].remove(najdi(app(o), "provider", FILEKIT_PROVIDER)), "M9")
         apk_pripad("M9 provider ukazuje na jiný zdroj", 1, lambda o: najdi(app(o), "provider", FILEKIT_PROVIDER)["deti"][0][
             "atr"].update({"android:resource": Raw("@0x7f0f0000")}), "M9")
