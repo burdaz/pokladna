@@ -1,0 +1,1177 @@
+#!/usr/bin/env python3
+"""Kontrola manifestu a XML pravidel Androidu (docs/32 kap. 6.2, PR 7c). Blokující krok CI.
+
+Volá se přes tools/ci/kontrola-manifestu.sh (python3 -I). Pravidla M1-M10 viz hlavička toho skriptu.
+Vstup: `aapt2 dump xmltree` a `aapt2 dump resources` nad APK; u AAB `bundletool build-apks --mode=universal`
+(podepsané jen ladicím keystore) a stejná pravidla nad výsledným APK.
+Exit: 0 = v pořádku, 1 = porušení, 2 = chyba (chybí nástroj, APK, nečitelný výstup, špatné argumenty).
+Python 3.9+, jen standardní knihovna.
+"""
+import copy
+import json
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+APP_ID = "cz.ok3nko.pokladna"
+TEAM_ID = "ZZZZZZZZZZ"  # zástupná hodnota do fáze „iOS release“; čistě číselný řetězec by AAPT2 převedl na int
+ANDROID_NS = "http://schemas.android.com/apk/res/android"
+PRIKAZ = "kontrola-manifestu"
+
+DOMENY = frozenset([
+    "root", "file", "database", "sharedpref", "external",
+    "device_root", "device_file", "device_database", "device_sharedpref",
+])
+SEKCE = ("cloud-backup", "device-transfer", "cross-platform-transfer")
+POVOLENA_OPRAVNENI = frozenset([
+    "android.permission.INTERNET",
+    "android.permission.ACCESS_NETWORK_STATE",
+    "android.permission.BLUETOOTH_SCAN",
+    "android.permission.BLUETOOTH_CONNECT",
+    "android.permission.WAKE_LOCK",
+    "android.permission.RECEIVE_BOOT_COMPLETED",
+    "android.permission.POST_NOTIFICATIONS",
+])
+ZAKAZANA_OPRAVNENI_RE = re.compile(
+    r"^android\.permission\.(FOREGROUND_SERVICE.*|.*LOCATION.*|REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+    r"|SCHEDULE_EXACT_ALARM|USE_EXACT_ALARM|QUERY_ALL_PACKAGES|SYSTEM_ALERT_WINDOW)$"
+)
+TAGY_OPRAVNENI = ("uses-permission", "uses-permission-sdk-23", "uses-permission-sdk-m")
+TAGY_KOMPONENT = ("activity", "activity-alias", "service", "receiver", "provider")
+# exportované komponenty: FQCN -> oprávnění (None = bez oprávnění); enabled musí být true
+EXPORTOVANE = {
+    "cz.ok3nko.pokladna.MainActivity": None,
+    "androidx.profileinstaller.ProfileInstallReceiver": "android.permission.DUMP",
+    "androidx.work.impl.background.systemjob.SystemJobService": "android.permission.BIND_JOB_SERVICE",  # od 7d2
+}
+VLASTNOST_ZALOHY = "android.app.backup.PROPERTY_USE_RESTRICTED_BACKUP_MODE"
+FILEKIT_PROVIDER = "io.github.vinceglb.filekit.dialogs.fileprovider.FileKitFileProvider"
+ZAKAZANE_KOMPONENTY = (
+    "androidx.work.impl.foreground.SystemForegroundService",
+    "androidx.work.impl.diagnostics.DiagnosticsReceiver",
+    "androidx.work.impl.WorkManagerInitializer",
+)
+M10_VZOR = r"setForeground\(|setForegroundAsync\(|getForegroundInfo"
+M10_CESTY = (
+    ":(glob)**/src/*Main/**/*.kt", ":(glob)**/src/*Main/**/*.java",
+    ":(glob)androidApp/src/main/**/*.kt", ":(glob)androidApp/src/main/**/*.java",
+    ":(glob)androidApp/src/debug/**/*.kt", ":(glob)androidApp/src/debug/**/*.java",
+    ":(glob)androidApp/src/release/**/*.kt", ":(glob)androidApp/src/release/**/*.java",
+)
+
+
+class ChybaNastroje(Exception):
+    """Chyba prostředí nebo vstupu (exit 2), ne porušení pravidla."""
+
+
+# ---------------------------------------------------------------- parsování výstupu aapt2
+
+class Uzel:
+    def __init__(self, tag, radek):
+        self.tag = tag
+        self.radek = radek
+        self.atr = {}
+        self.deti = []
+
+    def get(self, nazev):
+        return self.atr.get(nazev)
+
+    def potomci(self, tag=None):
+        """Všichni potomci do hloubky (bez sebe), případně jen s daným tagem."""
+        for d in self.deti:
+            if tag is None or d.tag == tag:
+                yield d
+            for x in d.potomci(tag):
+                yield x
+
+    def deti_tagu(self, tag):
+        return [d for d in self.deti if d.tag == tag]
+
+
+RE_E = re.compile(r"^(\s*)E: (\S+) \(line=(\d+)\)\s*$")
+RE_A = re.compile(r"^(\s*)A: ([^=]*)=(.*)$")
+RE_ID = re.compile(r"\(0x[0-9a-fA-F]+\)$")
+RE_HODNOTA = re.compile(r'^"(.*?)"(?: \(Raw: ".*"\))?$')
+
+
+def jmeno_atributu(lhs):
+    lhs = RE_ID.sub("", lhs)
+    predpona = ANDROID_NS + ":"
+    if lhs.startswith(predpona):
+        return "android:" + lhs[len(predpona):]
+    return lhs
+
+
+def hodnota_atributu(zbytek):
+    m = RE_HODNOTA.match(zbytek.strip())
+    if m:
+        return m.group(1)
+    return zbytek.strip()
+
+
+def parsuj_xmltree(text):
+    """Strom elementů z `aapt2 dump xmltree` (odsazení: potomek +4, atributy elementu +2)."""
+    koren = None
+    zasobnik = []  # (odsazení, uzel)
+    for radek in text.splitlines():
+        m = RE_E.match(radek)
+        if m:
+            odsazeni = len(m.group(1))
+            uzel = Uzel(m.group(2), int(m.group(3)))
+            while zasobnik and zasobnik[-1][0] >= odsazeni:
+                zasobnik.pop()
+            if zasobnik:
+                zasobnik[-1][1].deti.append(uzel)
+            elif koren is None:
+                koren = uzel
+            else:
+                raise ChybaNastroje("výstup aapt2 má více kořenových elementů")
+            zasobnik.append((odsazeni, uzel))
+            continue
+        m = RE_A.match(radek)
+        if m and zasobnik:
+            zasobnik[-1][1].atr[jmeno_atributu(m.group(2))] = hodnota_atributu(m.group(3))
+    if koren is None:
+        raise ChybaNastroje("výstup aapt2 neobsahuje žádný element")
+    return koren
+
+
+RE_ZDROJ = re.compile(r"^\s*resource (0x[0-9a-fA-F]+) (\S+)\s*$")
+RE_SOUBOR = re.compile(r"\(file\) (\S+)")
+RE_BOOL = re.compile(r"^\s+\([^)]*\) (true|false)\s*$")
+
+
+def parsuj_zdroje(text):
+    """id -> (jméno např. xml/foo, [cesty souborů], [boolean hodnoty všech konfigurací]) z `aapt2 dump resources`."""
+    zdroje = {}
+    aktualni = None
+    for radek in text.splitlines():
+        m = RE_ZDROJ.match(radek)
+        if m:
+            aktualni = (m.group(2), [], [])
+            zdroje[m.group(1).lower()] = aktualni
+            continue
+        if aktualni is None:
+            continue
+        m = RE_SOUBOR.search(radek)
+        if m:
+            aktualni[1].append(m.group(1))
+            continue
+        m = RE_BOOL.match(radek)
+        if m:
+            aktualni[2].append(m.group(1))
+    return zdroje
+
+
+# ---------------------------------------------------------------- kontext jedné kontroly
+
+class Kontrola:
+    def __init__(self, aapt2, apk, varianta, popisek):
+        self.aapt2 = aapt2
+        self.apk = apk
+        self.varianta = varianta  # "debug" | "release"
+        self.popisek = popisek
+        self.porusenich = []
+        self._zdroje = None
+
+    def chyba(self, pravidlo, text):
+        self.porusenich.append((pravidlo, text))
+
+    def spust(self, *argumenty):
+        try:
+            p = subprocess.run([self.aapt2, "dump"] + list(argumenty) + [self.apk],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
+        except (OSError, subprocess.SubprocessError) as e:
+            raise ChybaNastroje("aapt2 nelze spustit (%s)" % type(e).__name__)
+        if p.returncode != 0:
+            raise ChybaNastroje("aapt2 dump %s selhal (%s): %s" % (
+                " ".join(argumenty), self.apk, p.stderr.decode("utf-8", "replace")[:1000].replace("\n", " ")))
+        return p.stdout.decode("utf-8", "replace")
+
+    def xml(self, soubor):
+        return parsuj_xmltree(self.spust("xmltree", "--file", soubor))
+
+    def zdroje(self):
+        if self._zdroje is None:
+            self._zdroje = parsuj_zdroje(self.spust("resources"))
+        return self._zdroje
+
+    def cesty_zdroje(self, ref, ocekavane_jmeno, pravidlo, kde):
+        """Soubory XML, na které odkazuje `ref` (@0x7f…); chyba při jiném jménu zdroje."""
+        if ref is None or not re.match(r"^@0x[0-9a-fA-F]+$", ref):
+            self.chyba(pravidlo, "%s: odkaz na zdroj %s chybí nebo nemá tvar @0x… (%r)" % (kde, ocekavane_jmeno, ref))
+            return []
+        nalez = self.zdroje().get(ref[1:].lower())
+        if nalez is None:
+            raise ChybaNastroje("zdroj %s z %s není ve výpisu aapt2 dump resources (%s)" % (ref, kde, self.apk))
+        jmeno, cesty = nalez[0], nalez[1]
+        if jmeno != ocekavane_jmeno:
+            self.chyba(pravidlo, "%s: odkazuje na %s, čeká se %s" % (kde, jmeno, ocekavane_jmeno))
+            return []
+        if not cesty:
+            raise ChybaNastroje("zdroj %s nemá soubor ve výpisu aapt2 dump resources (%s)" % (jmeno, self.apk))
+        return cesty
+
+    def hodnoty_enabled(self, c):
+        """Hodnoty android:enabled komponenty ve všech konfiguracích; odkaz @0x… (WorkManager: @bool/…) se dohledá."""
+        v = c.get("android:enabled")
+        if v is None:
+            return ["true"]
+        if v in ("true", "false"):
+            return [v]
+        if re.match(r"^@0x[0-9a-fA-F]+$", v):
+            nalez = self.zdroje().get(v[1:].lower())
+            if nalez is not None and nalez[0].startswith("bool/") and nalez[2]:
+                return list(nalez[2])
+        return [v]
+
+
+# ---------------------------------------------------------------- pravidla
+
+def kontrola_manifest(k, manifest):
+    app_list = manifest.deti_tagu("application")
+    if len(app_list) != 1:
+        k.chyba("M1", "manifest nemá právě jeden element application (%d)" % len(app_list))
+        return None
+    app = app_list[0]
+    # ID aplikace: release (i universal APK z AAB) = produkční, debug = .debug
+    ocekavane_id = APP_ID + (".debug" if k.varianta == "debug" else "")
+    if manifest.get("package") != ocekavane_id:
+        k.chyba("ID", "package=%r, čeká se %s (%s)" % (manifest.get("package"), ocekavane_id, k.varianta))
+    # M1
+    if app.get("android:allowBackup") != "false":
+        k.chyba("M1", "application: allowBackup musí být false (je %r)" % app.get("android:allowBackup"))
+    for atr in ("android:dataExtractionRules", "android:networkSecurityConfig"):
+        if app.get(atr) is None:
+            k.chyba("M1", "application: chybí %s" % atr)
+    if app.get("android:usesCleartextTraffic") not in (None, "false"):
+        k.chyba("M1", "application: usesCleartextTraffic=%s" % app.get("android:usesCleartextTraffic"))
+    if manifest.get("android:sharedUserId") is not None:
+        k.chyba("M1", "manifest: sharedUserId je zakázán")
+    if app.get("android:backupAgent") is not None:
+        k.chyba("M1", "application: backupAgent je zakázán")
+    for atr in ("android:fullBackupOnly", "android:backupInForeground", "android:testOnly"):
+        if app.get(atr) not in (None, "false"):
+            k.chyba("M1", "application: %s=%s je zakázáno" % (atr[8:], app.get(atr)))
+    if k.varianta == "release" and app.get("android:debuggable") not in (None, "false"):
+        k.chyba("M1", "release: application je debuggable")
+    vlastnosti = [p for p in app.deti_tagu("property") if p.get("android:name") == VLASTNOST_ZALOHY]
+    if len(vlastnosti) != 1:
+        k.chyba("M1", "application: chybí (nebo je vícekrát) property %s (přesný název; jiný systém tiše ignoruje)"
+                % VLASTNOST_ZALOHY)
+    elif vlastnosti[0].get("android:value") != "true":
+        k.chyba("M1", "property %s musí mít hodnotu true (je %r)" % (VLASTNOST_ZALOHY, vlastnosti[0].get("android:value")))
+    # M2, M3
+    for u in [manifest] + list(manifest.potomci()):
+        if u.get("android:process") is not None:
+            k.chyba("M2", "%s %s: android:process=%s" % (u.tag, u.get("android:name"), u.get("android:process")))
+        if u.get("android:directBootAware") not in (None, "false"):
+            k.chyba("M3", "%s %s: directBootAware=%s" % (u.tag, u.get("android:name"), u.get("android:directBootAware")))
+        if u.get("android:defaultToDeviceProtectedStorage") not in (None, "false"):
+            k.chyba("M3", "%s: defaultToDeviceProtectedStorage=%s" % (u.tag, u.get("android:defaultToDeviceProtectedStorage")))
+    # M4
+    for tag in TAGY_KOMPONENT:
+        for c in app.deti_tagu(tag):
+            jmeno = c.get("android:name")
+            exportovana = c.get("android:exported")
+            if exportovana is None:
+                # bez atributu: provider ne (target >= 17), ostatní jen s intent-filter
+                exportovana = "true" if (tag != "provider" and c.deti_tagu("intent-filter")) else "false"
+            if exportovana == "false":
+                continue  # cokoli jiného než literál false (i odkaz @0x… na zdroj) se bere jako exportováno
+            opravneni = c.get("android:permission")
+            enabled = k.hodnoty_enabled(c)
+            povolene = jmeno in EXPORTOVANE and EXPORTOVANE[jmeno] == opravneni and all(v == "true" for v in enabled)
+            if not povolene:
+                k.chyba("M4", "exportovaná komponenta mimo povolené dvojice: %s %s (exported=%s, permission=%s, enabled=%s)"
+                        % (tag, jmeno, c.get("android:exported"), opravneni, ",".join(enabled)))
+    # M5
+    for c in manifest.potomci():
+        if c.get("android:name") in ZAKAZANE_KOMPONENTY and c.tag in TAGY_KOMPONENT + ("meta-data",):
+            k.chyba("M5", "%s %s nesmí být ve sloučeném manifestu" % (c.tag, c.get("android:name")))
+        if c.tag == "meta-data" and c.get("android:name") == "androidx.work.WorkManagerInitializer":
+            k.chyba("M5", "InitializationProvider obsahuje androidx.work.WorkManagerInitializer")
+    # M8
+    balicek = manifest.get("package") or ""
+    dynamicke = balicek + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    for tag in TAGY_OPRAVNENI:
+        for p in manifest.deti_tagu(tag):
+            jmeno = p.get("android:name") or ""
+            if ZAKAZANA_OPRAVNENI_RE.match(jmeno):
+                k.chyba("M8", "zakázané oprávnění %s" % jmeno)
+            elif jmeno == dynamicke:
+                pass
+            elif jmeno in POVOLENA_OPRAVNENI:
+                if jmeno == "android.permission.BLUETOOTH_SCAN" and _cislo(p.get("android:usesPermissionFlags")) != 0x10000:
+                    k.chyba("M8", "BLUETOOTH_SCAN bez usesPermissionFlags=neverForLocation (0x00010000)")
+            else:
+                k.chyba("M8", "oprávnění mimo allowlist: %s" % jmeno)
+    for p in manifest.deti_tagu("permission"):
+        jmeno = p.get("android:name")
+        if jmeno != dynamicke:
+            k.chyba("M8", "deklarace oprávnění mimo povolenou: %s" % jmeno)
+        elif _cislo(p.get("android:protectionLevel")) != 0x2:
+            k.chyba("M8", "%s musí mít protectionLevel=signature (0x2), je %r" % (jmeno, p.get("android:protectionLevel")))
+    return app
+
+
+def _cislo(hodnota):
+    try:
+        return int(hodnota, 0)
+    except (TypeError, ValueError):
+        return None
+
+
+def kontrola_nsc(k, cesty):
+    for cesta in cesty:
+        koren = k.xml(cesta)
+        kde = "NSC (%s)" % cesta
+        if koren.tag != "network-security-config":
+            k.chyba("M6", "%s: kořen %s" % (kde, koren.tag))
+            continue
+        bases = koren.deti_tagu("base-config")
+        if len(bases) != 1:
+            k.chyba("M6", "%s: čeká se právě jeden base-config (%d)" % (kde, len(bases)))
+        for b in bases:
+            if b.get("cleartextTrafficPermitted") != "false":
+                k.chyba("M6", "%s: base-config cleartextTrafficPermitted musí být false (je %r)"
+                        % (kde, b.get("cleartextTrafficPermitted")))
+            if not any(c.get("src") == "system" for c in b.potomci("certificates")):
+                k.chyba("M6", "%s: base-config bez kotvy src=system" % kde)
+        for d in koren.potomci("debug-overrides"):
+            k.chyba("M6", "%s: debug-overrides je zakázáno (platí i pro debug)" % kde)
+        for c in koren.potomci("certificates"):
+            if c.get("src") != "system":
+                k.chyba("M6", "%s: kotva src=%r (povolena jen system)" % (kde, c.get("src")))
+        for d in koren.potomci("domain-config"):
+            if d.get("cleartextTrafficPermitted") not in (None, "false"):
+                k.chyba("M6", "%s: domain-config cleartextTrafficPermitted=%s" % (kde, d.get("cleartextTrafficPermitted")))
+
+
+def kontrola_zaloha(k, cesty):
+    for cesta in cesty:
+        koren = k.xml(cesta)
+        kde = "data_extraction_rules (%s)" % cesta
+        if koren.tag != "data-extraction-rules":
+            k.chyba("M7", "%s: kořen %s" % (kde, koren.tag))
+            continue
+        for i in koren.potomci("include"):
+            k.chyba("M7", "%s: include je zakázáno" % kde)
+        tagy = sorted(d.tag for d in koren.deti)
+        if tagy != sorted(SEKCE):
+            k.chyba("M7", "%s: sekce %s, čekají se právě %s" % (kde, tagy, list(SEKCE)))
+            continue
+        for tag in SEKCE:
+            sekce = koren.deti_tagu(tag)[0]
+            domeny = []
+            for d in sekce.deti:
+                if d.tag == "exclude":
+                    domeny.append(d.get("domain"))
+                    if d.get("path") != ".":
+                        k.chyba("M7", "%s: %s exclude domain=%s path=%r (čeká se .)" % (kde, tag, d.get("domain"), d.get("path")))
+                elif d.tag == "platform-specific-params" and tag == "cross-platform-transfer":
+                    pass
+                elif d.tag != "include":
+                    k.chyba("M7", "%s: %s obsahuje nečekaný element %s" % (kde, tag, d.tag))
+            if sorted(domeny, key=str) != sorted(DOMENY):
+                k.chyba("M7", "%s: %s má domény %s, čeká se právě 9 unikátních %s" % (kde, tag, sorted(domeny, key=str), sorted(DOMENY)))
+            if tag == "cross-platform-transfer":
+                if sekce.get("platform") != "ios":
+                    k.chyba("M7", "%s: cross-platform-transfer platform=%r" % (kde, sekce.get("platform")))
+                psp = sekce.deti_tagu("platform-specific-params")
+                if len(psp) != 1:
+                    k.chyba("M7", "%s: chybí (nebo je vícekrát) platform-specific-params" % kde)
+                else:
+                    p = psp[0]
+                    if p.get("bundleId") != APP_ID:
+                        k.chyba("M7", "%s: bundleId=%r (čeká se %s)" % (kde, p.get("bundleId"), APP_ID))
+                    if p.get("teamId") != TEAM_ID:
+                        k.chyba("M7", "%s: teamId=%r (čeká se řetězec %s; číselná hodnota = AAPT2 ztratil text)"
+                                % (kde, p.get("teamId"), TEAM_ID))
+                    if p.get("contentVersion") != "0":
+                        k.chyba("M7", "%s: contentVersion=%r (čeká se 0)" % (kde, p.get("contentVersion")))
+            elif sekce.deti_tagu("platform-specific-params"):
+                k.chyba("M7", "%s: platform-specific-params jen v cross-platform-transfer" % kde)
+
+
+def kontrola_fileprovider(k, app):
+    nalezeno = False
+    for p in app.deti_tagu("provider"):
+        for m in p.deti_tagu("meta-data"):
+            if m.get("android:name") != "android.support.FILE_PROVIDER_PATHS":
+                continue
+            kde = "provider %s" % p.get("android:name")
+            if p.get("android:name") == FILEKIT_PROVIDER:
+                nalezeno = True
+            ocek = "xml/filekit_file_paths"
+            for cesta in k.cesty_zdroje(m.get("android:resource"), ocek, "M9", kde):
+                koren = k.xml(cesta)
+                if koren.tag != "paths" or len(koren.deti) != 1 or koren.deti[0].tag != "cache-path" \
+                        or koren.deti[0].get("path") != "export-logu/":
+                    obsah = [(d.tag, d.get("path")) for d in koren.deti]
+                    k.chyba("M9", "%s (%s): povolen jen cache-path export-logu/, je %s" % (kde, cesta, obsah))
+    if not nalezeno:
+        k.chyba("M9", "provider %s s FILE_PROVIDER_PATHS nenalezen (FileKit změněn? upravit pravidlo M9)" % FILEKIT_PROVIDER)
+
+
+def zkontroluj_apk(aapt2, apk, varianta, popisek):
+    """Vrátí seznam porušení [(pravidlo, text)]; chyba prostředí = ChybaNastroje."""
+    if not os.path.isfile(apk):
+        raise ChybaNastroje("APK neexistuje: %s" % apk)
+    k = Kontrola(aapt2, apk, varianta, popisek)
+    manifest = k.xml("AndroidManifest.xml")
+    if manifest.tag != "manifest":
+        raise ChybaNastroje("AndroidManifest.xml v %s nemá kořen manifest" % apk)
+    app = kontrola_manifest(k, manifest)
+    if app is not None:
+        zal = k.cesty_zdroje(app.get("android:dataExtractionRules"), "xml/data_extraction_rules", "M7", "dataExtractionRules")
+        nsc = k.cesty_zdroje(app.get("android:networkSecurityConfig"), "xml/network_security_config", "M6", "networkSecurityConfig")
+        kontrola_zaloha(k, zal)
+        kontrola_nsc(k, nsc)
+        kontrola_fileprovider(k, app)
+    return k.porusenich
+
+
+# ---------------------------------------------------------------- M10 (zdrojový grep)
+
+def koren_repa():
+    try:
+        p = subprocess.run(["git", "rev-parse", "--show-toplevel"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    except OSError:
+        raise ChybaNastroje("git nelze spustit")
+    top = p.stdout.decode("utf-8", "replace").strip()
+    if p.returncode != 0 or not top:
+        raise ChybaNastroje("není git repozitář (git rev-parse selhal)")
+    return top
+
+
+def kontrola_zdroju():
+    """M10: žádné setForeground(, setForegroundAsync( ani getForegroundInfo v produkčních zdrojích. Vrací porušení."""
+    top = koren_repa()
+    seznam = subprocess.run(["git", "ls-files", "--"] + list(M10_CESTY), cwd=top,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if seznam.returncode != 0:
+        raise ChybaNastroje("git ls-files selhal (M10)")
+    if not seznam.stdout.strip():
+        raise ChybaNastroje("M10: žádné soubory v rozsahu *Main (přejmenovaný modul by pravidlo tiše vypnul)")
+    p = subprocess.run(["git", "grep", "-n", "-E", "-e", M10_VZOR, "--"] + list(M10_CESTY), cwd=top,
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if p.returncode == 1:
+        return []
+    if p.returncode != 0:
+        raise ChybaNastroje("git grep selhal (M10, %d)" % p.returncode)
+    return [("M10", "setForeground*/getForegroundInfo (WorkManager bez foreground služby): " + r)
+            for r in p.stdout.decode("utf-8", "replace").splitlines()]
+
+
+# ---------------------------------------------------------------- nástroje a vstupy
+
+def najdi_aapt2():
+    if os.environ.get("AAPT2"):
+        return os.environ["AAPT2"]
+    sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+    if sdk and os.path.isdir(os.path.join(sdk, "build-tools")):
+        nalezene = []
+        for verze in os.listdir(os.path.join(sdk, "build-tools")):
+            cesta = os.path.join(sdk, "build-tools", verze, "aapt2")
+            if os.path.isfile(cesta):
+                nalezene.append((_verze(verze), cesta))
+        if nalezene:
+            return sorted(nalezene)[-1][1]
+    return shutil.which("aapt2")
+
+
+def _verze(text):
+    return tuple(int(x) if x.isdigit() else 0 for x in re.split(r"[.\-]", text))
+
+
+def najdi_bundletool():
+    cesta = os.environ.get("BUNDLETOOL") or shutil.which("bundletool")
+    if not cesta:
+        raise ChybaNastroje("bundletool nenalezen (proměnná BUNDLETOOL = cesta k bundletool(.jar), nebo bundletool v PATH)")
+    if not os.path.isfile(cesta):
+        raise ChybaNastroje("bundletool neexistuje: %s" % cesta)
+    return ["java", "-jar", cesta] if cesta.endswith(".jar") else [cesta]
+
+
+def najdi_ladici_keystore():
+    cesta = os.environ.get("ANDROID_DEBUG_KEYSTORE") or os.path.join(os.path.expanduser("~"), ".android", "debug.keystore")
+    if os.path.basename(cesta) != "debug.keystore":
+        raise ChybaNastroje("podepisovat smí jen ladicí keystore (soubor debug.keystore), ne %s" % os.path.basename(cesta))
+    if not os.path.isfile(cesta):
+        raise ChybaNastroje("ladicí keystore %s neexistuje (vznikne prvním ladicím sestavením Androidu)" % cesta)
+    return cesta
+
+
+def apk_z_metadat(typ, meta):
+    if not os.path.isfile(meta):
+        raise ChybaNastroje("output-metadata.json neexistuje: %s" % meta)
+    try:
+        with open(meta, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as e:
+        raise ChybaNastroje("nečitelný %s (%s)" % (meta, type(e).__name__))
+    if not isinstance(data, dict) or data.get("variantName") != typ:
+        raise ChybaNastroje("%s: variantName není %r" % (meta, typ))
+    elements = data.get("elements")
+    if not isinstance(elements, list) or not elements:
+        raise ChybaNastroje("%s: žádný výstup v elements" % meta)
+    adresar = os.path.dirname(meta) or "."
+    vysledek = []
+    for e in elements:
+        soubor = e.get("outputFile") if isinstance(e, dict) else None
+        if not isinstance(soubor, str) or not soubor or "/" in soubor or "\\" in soubor or "\n" in soubor \
+                or soubor in (".", ".."):
+            raise ChybaNastroje("%s: neplatný outputFile %r" % (meta, soubor))
+        vysledek.append(os.path.join(adresar, soubor))
+    return vysledek
+
+
+def priprav_aab(aab, prac):
+    """Universal APK z AAB podepsané jen ladicím keystore. Vrací (cesta k APK, výstup dump manifest)."""
+    if not os.path.isfile(aab):
+        raise ChybaNastroje("AAB neexistuje: %s" % aab)
+    bt = najdi_bundletool()
+    ks = najdi_ladici_keystore()
+    # heslo ladicího keystore (veřejná výchozí hodnota AGP) jen přes soubor, nikdy v argumentech příkazu
+    heslo = os.path.join(prac, "ks.pass")
+    fd = os.open(heslo, os.O_WRONLY | os.O_CREAT | os.O_EXCL, stat.S_IRUSR | stat.S_IWUSR)
+    with os.fdopen(fd, "w") as f:
+        f.write("android\n")
+    vystup = os.path.join(prac, "aab.apks")
+
+    def bundletool(*argumenty):
+        try:
+            p = subprocess.run(bt + list(argumenty), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=600)
+        except (OSError, subprocess.SubprocessError) as e:
+            raise ChybaNastroje("bundletool nelze spustit (%s)" % type(e).__name__)
+        if p.returncode != 0:
+            raise ChybaNastroje("bundletool %s selhal: %s" % (argumenty[0], p.stderr.decode("utf-8", "replace")[:1000].replace("\n", " ")))
+        return p.stdout.decode("utf-8", "replace")
+
+    manifest = bundletool("dump", "manifest", "--bundle=" + aab)
+    bundletool("build-apks", "--bundle=" + aab, "--output=" + vystup, "--mode=universal", "--ks=" + ks,
+               "--ks-pass=file:" + heslo, "--ks-key-alias=androiddebugkey", "--key-pass=file:" + heslo)
+    try:
+        with zipfile.ZipFile(vystup) as z:
+            data = z.read("universal.apk")
+    except (OSError, KeyError, zipfile.BadZipFile) as e:
+        raise ChybaNastroje("výstup build-apks neobsahuje universal.apk (%s)" % type(e).__name__)
+    apk = os.path.join(prac, "universal.apk")
+    with open(apk, "wb") as f:
+        f.write(data)
+    return apk, manifest
+
+
+def kontrola_aab_manifestu(text):
+    """Lehká kontrola výpisu `bundletool dump manifest` (rozhoduje universal APK)."""
+    chyby = []
+    if 'android:allowBackup="false"' not in text:
+        chyby.append(("M1", "AAB manifest: allowBackup není false"))
+    for atr in ("android:dataExtractionRules=", "android:networkSecurityConfig="):
+        if atr not in text:
+            chyby.append(("M1", "AAB manifest: chybí %s" % atr[:-1]))
+    if 'usesCleartextTraffic="true"' in text:
+        chyby.append(("M1", "AAB manifest: usesCleartextTraffic=true"))
+    prop = re.search(r"<property\b[^>]*%s[^>]*>" % re.escape(VLASTNOST_ZALOHY), text, re.S)
+    if not prop or 'android:value="true"' not in prop.group(0):
+        chyby.append(("M1", "AAB manifest: chybí property %s=true" % VLASTNOST_ZALOHY))
+    return chyby
+
+
+# ---------------------------------------------------------------- hlavní běh
+
+def nahlas(popisek, varianta, porusenich):
+    for pravidlo, text in porusenich:
+        sys.stderr.write("%s: PORUŠENÍ %s [%s %s] – %s\n" % (PRIKAZ, pravidlo, varianta, popisek, text))
+
+
+def main(argv):
+    ulohy = []  # (typ apk|aab, varianta, cesta)
+    jen_zdroje = False
+    if "--jen-zdroje" in argv and any(a in ("--debug", "--release", "--debug-metadata", "--release-metadata", "--aab")
+                                      for a in argv):
+        raise ChybaNastroje("--jen-zdroje nelze kombinovat s --debug/--release/--aab (artefakty by se mlčky přeskočily)")
+    i = 0
+    default_meta = {"debug": "androidApp/build/outputs/apk/debug/output-metadata.json",
+                    "release": "androidApp/build/outputs/apk/release/output-metadata.json"}
+    if not argv:
+        argv = ["--debug-metadata", default_meta["debug"], "--release-metadata", default_meta["release"]]
+    while i < len(argv):
+        a = argv[i]
+        if a == "--jen-zdroje":
+            jen_zdroje = True
+            i += 1
+            continue
+        if a in ("--debug", "--release", "--debug-metadata", "--release-metadata", "--aab"):
+            if i + 1 >= len(argv):
+                raise ChybaNastroje("%s bez hodnoty" % a)
+            hodnota = argv[i + 1]
+            typ = a[2:].replace("-metadata", "")
+            if a == "--aab":
+                ulohy.append(("aab", "release", hodnota))
+            elif a.endswith("-metadata"):
+                for apk in apk_z_metadat(typ, hodnota):
+                    ulohy.append(("apk", typ, apk))
+            else:
+                ulohy.append(("apk", typ, hodnota))
+            i += 2
+            continue
+        raise ChybaNastroje("neznámý argument: %s" % a)
+    porusenich = 0
+    if ulohy and not jen_zdroje:
+        aapt2 = najdi_aapt2()
+        if not aapt2 or not os.path.isfile(aapt2) or not os.access(aapt2, os.X_OK):
+            raise ChybaNastroje("aapt2 nenalezen (AAPT2, $ANDROID_HOME/build-tools/*/aapt2 nebo PATH)")
+        prac = tempfile.mkdtemp(prefix="kontrola-manifestu.")
+        try:
+            for druh, varianta, cesta in ulohy:
+                if druh == "aab":
+                    apk, manifest_text = priprav_aab(cesta, prac)
+                    chyby = kontrola_aab_manifestu(manifest_text)
+                    nahlas(cesta, "aab", chyby)
+                    porusenich += len(chyby)
+                    cesta = apk
+                chyby = zkontroluj_apk(aapt2, cesta, varianta, os.path.basename(cesta))
+                nahlas(cesta, varianta, chyby)
+                porusenich += len(chyby)
+                if not chyby:
+                    print("%s: %s %s – M1–M9 OK" % (PRIKAZ, varianta, cesta))
+        finally:
+            shutil.rmtree(prac, ignore_errors=True)
+    elif not ulohy and not jen_zdroje:
+        raise ChybaNastroje("chybí vstup (--debug/--release <apk>, --*-metadata <json>, --aab <soubor>, --jen-zdroje)")
+    chyby = kontrola_zdroju()
+    nahlas("zdroje", "zdroje", chyby)
+    porusenich += len(chyby)
+    if porusenich:
+        sys.stderr.write("%s: ✖ %d porušení\n" % (PRIKAZ, porusenich))
+        return 1
+    print("%s: OK" % PRIKAZ)
+    return 0
+
+
+# ---------------------------------------------------------------- samotest
+
+class Raw(str):
+    """Hodnota atributu bez uvozovek (číslo, boolean, odkaz)."""
+
+
+def E(tag, atr=None, deti=None):
+    return {"tag": tag, "atr": dict(atr or {}), "deti": list(deti or [])}
+
+
+def vykresli(uzel, odsazeni=2):
+    radky = ["%sE: %s (line=1)" % (" " * odsazeni, uzel["tag"])]
+    for nazev, hodnota in uzel["atr"].items():
+        if nazev.startswith("android:"):
+            lhs = "%s:%s(0x01010003)" % (ANDROID_NS, nazev[8:])
+        else:
+            lhs = nazev
+        if isinstance(hodnota, Raw):
+            rhs = str(hodnota)
+        elif isinstance(hodnota, bool):
+            rhs = "true" if hodnota else "false"
+        else:
+            rhs = '"%s" (Raw: "%s")' % (hodnota, hodnota)
+        radky.append("%sA: %s=%s" % (" " * (odsazeni + 2), lhs, rhs))
+    for d in uzel["deti"]:
+        radky.extend(vykresli(d, odsazeni + 4))
+    return radky
+
+
+def vykresli_dump(uzel):
+    radky = ["N: android=%s (line=2)" % ANDROID_NS] if uzel["tag"] == "manifest" else []
+    return "\n".join(radky + vykresli(uzel)) + "\n"
+
+
+def dobra_pravidla():
+    excl = [E("exclude", {"domain": d, "path": "."}) for d in sorted(DOMENY)]
+    return E("data-extraction-rules", {}, [
+        E("cloud-backup", {}, copy.deepcopy(excl)),
+        E("device-transfer", {}, copy.deepcopy(excl)),
+        E("cross-platform-transfer", {"platform": "ios"}, copy.deepcopy(excl) + [
+            E("platform-specific-params", {"bundleId": APP_ID, "teamId": TEAM_ID, "contentVersion": Raw("0")})]),
+    ])
+
+
+def dobra_nsc():
+    return E("network-security-config", {}, [
+        E("base-config", {"cleartextTrafficPermitted": Raw("false")}, [E("trust-anchors", {}, [
+            E("certificates", {"src": "system"})])])])
+
+
+def dobre_cesty():
+    return E("paths", {}, [E("cache-path", {"name": "export", "path": "export-logu/"})])
+
+
+def dobry_manifest(balicek, ladici):
+    perm = balicek + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    app_atr = {
+        "android:name": "cz.ok3nko.pokladna.PokladnaApplication", "android:allowBackup": False,
+        "android:networkSecurityConfig": Raw("@0x7f0f0002"), "android:dataExtractionRules": Raw("@0x7f0f0000"),
+    }
+    if ladici:
+        app_atr["android:debuggable"] = True
+    return E("manifest", {"package": balicek}, [
+        E("uses-sdk", {"android:minSdkVersion": Raw("31"), "android:targetSdkVersion": Raw("37")}),
+        E("uses-permission", {"android:name": "android.permission.INTERNET"}),
+        E("uses-permission", {"android:name": "android.permission.ACCESS_NETWORK_STATE"}),
+        E("uses-permission", {"android:name": "android.permission.BLUETOOTH_SCAN",
+                              "android:usesPermissionFlags": Raw("0x00010000")}),
+        E("uses-permission", {"android:name": "android.permission.BLUETOOTH_CONNECT"}),
+        E("permission", {"android:name": perm, "android:protectionLevel": Raw("0x00000002")}),
+        E("uses-permission", {"android:name": perm}),
+        E("application", app_atr, [
+            E("property", {"android:name": VLASTNOST_ZALOHY, "android:value": True}),
+            E("activity", {"android:name": "cz.ok3nko.pokladna.MainActivity", "android:exported": True}, [
+                E("intent-filter", {}, [E("action", {"android:name": "android.intent.action.MAIN"})])]),
+            E("provider", {"android:name": "androidx.startup.InitializationProvider", "android:exported": False}, [
+                E("meta-data", {"android:name": "androidx.lifecycle.ProcessLifecycleInitializer",
+                                "android:value": "androidx.startup"})]),
+            E("provider", {"android:name": FILEKIT_PROVIDER, "android:exported": False}, [
+                E("meta-data", {"android:name": "android.support.FILE_PROVIDER_PATHS",
+                                "android:resource": Raw("@0x7f0f0001")})]),
+            E("service", {"android:name": "com.google.android.gms.metadata.ModuleDependencies",
+                          "android:enabled": False, "android:exported": False}, [
+                E("intent-filter", {}, [E("action", {"android:name": "com.google.android.gms.metadata.MODULE_DEPENDENCIES"})])]),
+            E("receiver", {"android:name": "androidx.profileinstaller.ProfileInstallReceiver",
+                           "android:permission": "android.permission.DUMP", "android:enabled": True,
+                           "android:exported": True, "android:directBootAware": False}, [
+                E("intent-filter", {}, [E("action", {"android:name": "androidx.profileinstaller.action.INSTALL_PROFILE"})])]),
+        ]),
+    ])
+
+
+def dobry_apk(ladici, zkracene):
+    """Obsah falešného APK: soubor -> text výpisu (JSON, čte ho falešné aapt2)."""
+    xml = lambda n: "res/%s.xml" % n if zkracene else "res/xml/%s.xml" % n  # noqa: E731
+    cesty = {"data_extraction_rules": xml("4j") if zkracene else xml("data_extraction_rules"),
+             "filekit_file_paths": xml("v9") if zkracene else xml("filekit_file_paths"),
+             "network_security_config": xml("8G") if zkracene else xml("network_security_config")}
+    zdroje = ["      resource 0x7f0f0000 xml/data_extraction_rules", "        () (file) %s type=XML" % cesty["data_extraction_rules"],
+              "      resource 0x7f0f0001 xml/filekit_file_paths", "        () (file) %s type=XML" % cesty["filekit_file_paths"],
+              "      resource 0x7f0f0002 xml/network_security_config", "        () (file) %s type=XML" % cesty["network_security_config"]]
+    balicek = APP_ID + (".debug" if ladici else "")
+    return {
+        "_cesty": cesty,
+        "AndroidManifest.xml": dobry_manifest(balicek, ladici),
+        cesty["data_extraction_rules"]: dobra_pravidla(),
+        cesty["network_security_config"]: dobra_nsc(),
+        cesty["filekit_file_paths"]: dobre_cesty(),
+        "resources": "\n".join(["Package name=%s id=7f" % balicek, "  type xml id=0f entryCount=3"] + zdroje) + "\n",
+    }
+
+
+def uloz_apk(cesta, obsah):
+    vystup = {}
+    for klic, hodnota in obsah.items():
+        if klic == "_cesty":
+            continue
+        vystup[klic] = hodnota if isinstance(hodnota, str) else vykresli_dump(hodnota)
+    with open(cesta, "w", encoding="utf-8") as f:
+        json.dump(vystup, f)
+
+
+FALESNE_AAPT2 = '''#!%(py)s
+import json, sys
+a = sys.argv[1:]
+if a[:2] == ["dump", "resources"] and len(a) == 3:
+    klic, apk = "resources", a[2]
+elif a[:3] == ["dump", "xmltree", "--file"] and len(a) == 5:
+    klic, apk = a[3], a[4]
+else:
+    sys.exit(9)
+try:
+    with open(apk, encoding="utf-8") as f:
+        d = json.load(f)
+except Exception:
+    sys.stderr.write("error: not an apk\\n")
+    sys.exit(1)
+if klic not in d:
+    sys.stderr.write("znacka-stderr-aapt2: failed to find file.\\n")
+    sys.exit(1)
+sys.stdout.write(d[klic])
+'''
+
+FALESNY_BUNDLETOOL = '''#!%(py)s
+import json, os, sys, zipfile
+a = sys.argv[1:]
+with open(os.environ["BUNDLETOOL_LOG"], "a", encoding="utf-8") as f:
+    f.write(" ".join(a) + "\\n")
+arg = dict(x[2:].split("=", 1) for x in a if x.startswith("--") and "=" in x)
+with open(arg["bundle"], encoding="utf-8") as f:
+    d = json.load(f)
+if a[:2] == ["dump", "manifest"]:
+    sys.stdout.write(d.get("bundle-manifest", ""))
+elif a[0] == "build-apks":
+    if not arg.get("ks-pass", "").startswith("file:") or not arg.get("key-pass", "").startswith("file:"):
+        sys.stderr.write("heslo musi byt file:\\n")
+        sys.exit(3)
+    with zipfile.ZipFile(arg["output"], "w") as z:
+        z.writestr("universal.apk", json.dumps(d["universal"]))
+else:
+    sys.exit(9)
+'''
+
+
+def samotest(skript):
+    tmp = tempfile.mkdtemp(prefix="kontrola-manifestu-samotest.")
+    selhalo = [0]
+    pocet = [0]
+    try:
+        aapt2 = os.path.join(tmp, "aapt2")
+        bundletool = os.path.join(tmp, "bundletool")
+        for cesta, sablona in ((aapt2, FALESNE_AAPT2), (bundletool, FALESNY_BUNDLETOOL)):
+            with open(cesta, "w", encoding="utf-8") as f:
+                f.write(sablona % {"py": sys.executable})
+            os.chmod(cesta, 0o755)
+        ks = os.path.join(tmp, "ks", "debug.keystore")
+        os.makedirs(os.path.dirname(ks))
+        with open(ks, "wb") as f:
+            f.write(b"x")
+        log = os.path.join(tmp, "bundletool.log")
+        repo = os.path.join(tmp, "repo")
+        os.makedirs(os.path.join(repo, "shared", "src", "androidMain", "kotlin"))
+        os.makedirs(os.path.join(repo, "tools", "ci"))
+        for rel, obsah in (("shared/src/androidMain/kotlin/A.kt", "val x = 1\n"),):
+            with open(os.path.join(repo, rel), "w", encoding="utf-8") as f:
+                f.write(obsah)
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+        env_git = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        subprocess.run(git + ["init", "-q"], cwd=repo, check=True, env=env_git)
+        subprocess.run(["git", "add", "-A"], cwd=repo, check=True, env=env_git)
+
+        def spust(argumenty, extra_env=None, cwd=repo):
+            env = dict(env_git)
+            env.update({"AAPT2": aapt2, "BUNDLETOOL": bundletool, "BUNDLETOOL_LOG": log, "ANDROID_DEBUG_KEYSTORE": ks})
+            env.update(extra_env or {})
+            p = subprocess.run([sys.executable, "-I", skript] + argumenty, cwd=cwd, env=env,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            return p.returncode, p.stderr.decode("utf-8", "replace")
+
+        def ocekavej(popis, rc_ocek, rc, err, pravidlo=None):
+            pocet[0] += 1
+            if rc != rc_ocek or (pravidlo and rc_ocek == 1 and ("PORUŠENÍ %s " % pravidlo) not in err):
+                sys.stdout.write("samotest SELHAL: %s (čekáno exit %d%s, bylo %d; %s)\n" % (
+                    popis, rc_ocek, " " + pravidlo if pravidlo else "", rc, err.strip()[:300].replace("\n", " | ")))
+                selhalo[0] += 1
+
+        cislo = [0]
+
+        def apk_pripad(popis, rc_ocek, mutace=None, pravidlo=None, ladici=False, zkracene=True):
+            obsah = dobry_apk(ladici, zkracene)
+            if mutace:
+                mutace(obsah)
+            cislo[0] += 1
+            apk = os.path.join(tmp, "a%d.apk" % cislo[0])
+            uloz_apk(apk, obsah)
+            rc, err = spust(["--debug" if ladici else "--release", apk])
+            ocekavej(popis, rc_ocek, rc, err, pravidlo)
+
+        def najdi(strom, tag, jmeno=None, atr="android:name"):
+            for u in [strom] + list(_vsichni(strom)):
+                if u["tag"] == tag and (jmeno is None or u["atr"].get(atr) == jmeno):
+                    return u
+            raise KeyError((tag, jmeno))
+
+        def _vsichni(uzel):
+            for d in uzel["deti"]:
+                yield d
+                for x in _vsichni(d):
+                    yield x
+
+        def man(o):
+            return o["AndroidManifest.xml"]
+
+        def app(o):
+            return najdi(man(o), "application")
+
+        def pravidla(o):
+            return o[o["_cesty"]["data_extraction_rules"]]
+
+        def nsc(o):
+            return o[o["_cesty"]["network_security_config"]]
+
+        def pridej_app(o, uzel):
+            app(o)["deti"].append(uzel)
+
+        def pridej_perm(o, jmeno, **atr):
+            a = {"android:name": jmeno}
+            a.update(atr)
+            man(o)["deti"].append(E("uses-permission", a))
+
+        # základ
+        apk_pripad("release OK (zkrácené názvy zdrojů)", 0)
+        apk_pripad("release OK (původní názvy zdrojů)", 0, zkracene=False)
+        apk_pripad("debug OK (debuggable, .debug)", 0, ladici=True)
+        # M1
+        apk_pripad("M1 allowBackup true", 1, lambda o: app(o)["atr"].update({"android:allowBackup": True}), "M1")
+        apk_pripad("M1 chybí allowBackup", 1, lambda o: app(o)["atr"].pop("android:allowBackup"), "M1")
+        apk_pripad("M1 chybí dataExtractionRules", 1, lambda o: app(o)["atr"].pop("android:dataExtractionRules"), "M1")
+        apk_pripad("M1 chybí networkSecurityConfig", 1, lambda o: app(o)["atr"].pop("android:networkSecurityConfig"), "M1")
+        apk_pripad("M1 usesCleartextTraffic true", 1, lambda o: app(o)["atr"].update({"android:usesCleartextTraffic": True}), "M1")
+        apk_pripad("M1 sharedUserId", 1, lambda o: man(o)["atr"].update({"android:sharedUserId": "x.y"}), "M1")
+        apk_pripad("M1 backupAgent", 1, lambda o: app(o)["atr"].update({"android:backupAgent": "x.A"}), "M1")
+        apk_pripad("M1 fullBackupOnly true", 1, lambda o: app(o)["atr"].update({"android:fullBackupOnly": True}), "M1")
+        apk_pripad("M1 backupInForeground true", 1, lambda o: app(o)["atr"].update({"android:backupInForeground": True}), "M1")
+        apk_pripad("M1 testOnly true", 1, lambda o: app(o)["atr"].update({"android:testOnly": True}), "M1")
+        apk_pripad("M1 release debuggable", 1, lambda o: app(o)["atr"].update({"android:debuggable": True}), "M1")
+        apk_pripad("M1 chybí property zálohy", 1, lambda o: app(o)["deti"].remove(najdi(app(o), "property")), "M1")
+        apk_pripad("M1 property jiný název", 1, lambda o: najdi(app(o), "property")["atr"].update(
+            {"android:name": "android.app.backup.USE_RESTRICTED_BACKUP_MODE"}), "M1")
+        apk_pripad("M1 property hodnota false", 1, lambda o: najdi(app(o), "property")["atr"].update({"android:value": False}), "M1")
+        apk_pripad("M1 dataExtractionRules na jiný zdroj", 1, lambda o: app(o)["atr"].update(
+            {"android:dataExtractionRules": Raw("@0x7f0f0001")}), "M7")
+        # M2, M3
+        apk_pripad("M2 process na komponentě", 1, lambda o: najdi(app(o), "provider", FILEKIT_PROVIDER)["atr"].update(
+            {"android:process": ":x"}), "M2")
+        apk_pripad("M3 directBootAware true", 1, lambda o: najdi(app(o), "activity")["atr"].update(
+            {"android:directBootAware": True}), "M3")
+        apk_pripad("M3 defaultToDeviceProtectedStorage", 1, lambda o: app(o)["atr"].update(
+            {"android:defaultToDeviceProtectedStorage": True}), "M3")
+        # M4
+        apk_pripad("M4 exportovaná služba navíc", 1, lambda o: pridej_app(o, E("service", {
+            "android:name": "x.Sluzba", "android:exported": True})), "M4")
+        apk_pripad("M4 služba bez exported s intent-filter", 1, lambda o: pridej_app(o, E("service", {
+            "android:name": "x.Sluzba"}, [E("intent-filter", {}, [E("action", {"android:name": "x"})])])), "M4")
+        apk_pripad("M4 exportovaný provider", 1, lambda o: najdi(app(o), "provider", FILEKIT_PROVIDER)["atr"].update(
+            {"android:exported": True}), "M4")
+        apk_pripad("M4 ProfileInstallReceiver bez oprávnění", 1, lambda o: najdi(app(o), "receiver")["atr"].pop("android:permission"), "M4")
+        apk_pripad("M4 ProfileInstallReceiver jiné oprávnění", 1, lambda o: najdi(app(o), "receiver")["atr"].update(
+            {"android:permission": "android.permission.READ_LOGS"}), "M4")
+        apk_pripad("M4 MainActivity s oprávněním", 1, lambda o: najdi(app(o), "activity")["atr"].update(
+            {"android:permission": "android.permission.DUMP"}), "M4")
+        apk_pripad("M4 MainActivity enabled=false", 1, lambda o: najdi(app(o), "activity")["atr"].update(
+            {"android:enabled": False}), "M4")
+        apk_pripad("M4 SystemJobService s BIND_JOB_SERVICE (7d2) OK", 0, lambda o: pridej_app(o, E("service", {
+            "android:name": "androidx.work.impl.background.systemjob.SystemJobService",
+            "android:permission": "android.permission.BIND_JOB_SERVICE", "android:exported": True})))
+        apk_pripad("M4 SystemJobService bez oprávnění", 1, lambda o: pridej_app(o, E("service", {
+            "android:name": "androidx.work.impl.background.systemjob.SystemJobService", "android:exported": True})), "M4")
+        apk_pripad("M4 exported jako odkaz na zdroj", 1, lambda o: pridej_app(o, E("service", {
+            "android:name": "x.Sluzba", "android:exported": Raw("@0x7f050000")})), "M4")
+
+        def job_sluzba(o, hodnoty):
+            # skutečný tvar WorkManageru: enabled odkazuje na bool, hodnoty (i podle konfigurace) jsou v resources
+            o["resources"] += "".join(["    resource 0x7f040010 bool/enable_system_job_service_default\n"] + [
+                "      (%s) %s\n" % (cfg, h) for cfg, h in hodnoty])
+            pridej_app(o, E("service", {
+                "android:name": "androidx.work.impl.background.systemjob.SystemJobService",
+                "android:permission": "android.permission.BIND_JOB_SERVICE",
+                "android:enabled": Raw("@0x7f040010"), "android:exported": True}))
+
+        apk_pripad("M4 SystemJobService s enabled=@bool (true) OK", 0, lambda o: job_sluzba(o, [("", "true"), ("v34", "true")]))
+        apk_pripad("M4 SystemJobService s enabled=@bool (v jedné konfiguraci false)", 1,
+                   lambda o: job_sluzba(o, [("", "true"), ("v34", "false")]), "M4")
+        apk_pripad("M4 SystemJobService s enabled=@bool bez hodnoty", 1, lambda o: job_sluzba(o, []), "M4")
+        # ID aplikace
+        apk_pripad("ID release s package .debug", 1, lambda o: man(o)["atr"].update({"package": APP_ID + ".debug"}), "ID")
+        apk_pripad("ID debug bez .debug", 1, lambda o: man(o)["atr"].update({"package": APP_ID}), "ID", ladici=True)
+        apk_pripad("ID cizí balíček", 1, lambda o: man(o)["atr"].update({"package": "org.fork.pokladna"}), "ID")
+        # aapt2 skončí s rc 0, ale výstup nemá žádné řádky E:
+        apk_pripad("chyba: nečitelný výstup aapt2 (rc 0 bez E:)", 2, lambda o: o.update({"AndroidManifest.xml": "nic užitečného\n"}))
+        # M5
+        apk_pripad("M5 SystemForegroundService", 1, lambda o: pridej_app(o, E("service", {
+            "android:name": "androidx.work.impl.foreground.SystemForegroundService", "android:exported": False})), "M5")
+        apk_pripad("M5 DiagnosticsReceiver", 1, lambda o: pridej_app(o, E("receiver", {
+            "android:name": "androidx.work.impl.diagnostics.DiagnosticsReceiver", "android:exported": False})), "M5")
+        apk_pripad("M5 WorkManagerInitializer", 1, lambda o: najdi(app(o), "provider", "androidx.startup.InitializationProvider")[
+            "deti"].append(E("meta-data", {"android:name": "androidx.work.WorkManagerInitializer", "android:value": "androidx.startup"})), "M5")
+        # M6
+        apk_pripad("M6 cleartext true", 1, lambda o: najdi(nsc(o), "base-config")["atr"].update(
+            {"cleartextTrafficPermitted": Raw("true")}), "M6")
+        apk_pripad("M6 chybí cleartext", 1, lambda o: najdi(nsc(o), "base-config")["atr"].pop("cleartextTrafficPermitted"), "M6")
+        apk_pripad("M6 debug-overrides", 1, lambda o: nsc(o)["deti"].append(E("debug-overrides", {}, [E("trust-anchors", {}, [
+            E("certificates", {"src": "system"})])])), "M6")
+        apk_pripad("M6 uživatelská CA", 1, lambda o: najdi(nsc(o), "trust-anchors")["deti"].append(
+            E("certificates", {"src": "user"})), "M6")
+        apk_pripad("M6 vlastní CA z raw", 1, lambda o: najdi(nsc(o), "trust-anchors")["deti"].append(
+            E("certificates", {"src": Raw("@0x7f100000")})), "M6")
+        apk_pripad("M6 domain-config s jinou kotvou", 1, lambda o: nsc(o)["deti"].append(E("domain-config", {}, [
+            E("domain", {"includeSubdomains": True}), E("trust-anchors", {}, [E("certificates", {"src": "user"})])])), "M6")
+        apk_pripad("M6 domain-config s cleartext true", 1, lambda o: nsc(o)["deti"].append(E("domain-config", {
+            "cleartextTrafficPermitted": Raw("true")}, [E("domain", {})])), "M6")
+        apk_pripad("M6 bez base-config", 1, lambda o: nsc(o)["deti"].clear(), "M6")
+        # M7
+        apk_pripad("M7 chybí cross-platform-transfer", 1, lambda o: pravidla(o)["deti"].pop(), "M7")
+        apk_pripad("M7 chybí device-transfer", 1, lambda o: pravidla(o)["deti"].pop(1), "M7")
+        apk_pripad("M7 sekce navíc", 1, lambda o: pravidla(o)["deti"].append(E("cloud-backup", {})), "M7")
+        apk_pripad("M7 jen 8 domén", 1, lambda o: najdi(pravidla(o), "device-transfer")["deti"].pop(0), "M7")
+        apk_pripad("M7 duplicitní doména", 1, lambda o: najdi(pravidla(o), "cloud-backup")["deti"].__setitem__(
+            0, copy.deepcopy(najdi(pravidla(o), "cloud-backup")["deti"][1])), "M7")
+        apk_pripad("M7 path není tečka", 1, lambda o: najdi(pravidla(o), "cloud-backup")["deti"][0]["atr"].update(
+            {"path": "sharedpref/"}), "M7")
+        apk_pripad("M7 include", 1, lambda o: najdi(pravidla(o), "cloud-backup")["deti"].append(
+            E("include", {"domain": "file", "path": "."})), "M7")
+        apk_pripad("M7 bez platform-specific-params", 1, lambda o: najdi(pravidla(o), "cross-platform-transfer")["deti"].pop(), "M7")
+        apk_pripad("M7 teamId jako číslo (AAPT2 ztratil text)", 1, lambda o: najdi(pravidla(o), "platform-specific-params")[
+            "atr"].update({"teamId": Raw("0")}), "M7")
+        apk_pripad("M7 jiný bundleId", 1, lambda o: najdi(pravidla(o), "platform-specific-params")["atr"].update(
+            {"bundleId": "cz.cizi.app"}), "M7")
+        apk_pripad("M7 platform-specific-params v cloud-backup", 1, lambda o: najdi(pravidla(o), "cloud-backup")["deti"].append(
+            E("platform-specific-params", {})), "M7")
+        apk_pripad("M7 jiná platforma", 1, lambda o: najdi(pravidla(o), "cross-platform-transfer")["atr"].update(
+            {"platform": "windows"}), "M7")
+        # M8
+        apk_pripad("M8 povolená oprávnění z 7d2 OK", 0, lambda o: [pridej_perm(o, "android.permission." + x) for x in (
+            "WAKE_LOCK", "RECEIVE_BOOT_COMPLETED", "POST_NOTIFICATIONS")])
+        apk_pripad("M8 CAMERA", 1, lambda o: pridej_perm(o, "android.permission.CAMERA"), "M8")
+        apk_pripad("M8 FOREGROUND_SERVICE", 1, lambda o: pridej_perm(o, "android.permission.FOREGROUND_SERVICE"), "M8")
+        apk_pripad("M8 FOREGROUND_SERVICE_DATA_SYNC", 1, lambda o: pridej_perm(o, "android.permission.FOREGROUND_SERVICE_DATA_SYNC"), "M8")
+        apk_pripad("M8 ACCESS_FINE_LOCATION", 1, lambda o: pridej_perm(o, "android.permission.ACCESS_FINE_LOCATION"), "M8")
+        apk_pripad("M8 SCHEDULE_EXACT_ALARM", 1, lambda o: pridej_perm(o, "android.permission.SCHEDULE_EXACT_ALARM"), "M8")
+        apk_pripad("M8 REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", 1, lambda o: pridej_perm(
+            o, "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"), "M8")
+        apk_pripad("M8 QUERY_ALL_PACKAGES", 1, lambda o: pridej_perm(o, "android.permission.QUERY_ALL_PACKAGES"), "M8")
+        apk_pripad("M8 sdk-23 varianta", 1, lambda o: man(o)["deti"].append(E("uses-permission-sdk-23", {
+            "android:name": "android.permission.SYSTEM_ALERT_WINDOW"})), "M8")
+        apk_pripad("M8 BLUETOOTH_SCAN bez neverForLocation", 1, lambda o: najdi(
+            man(o), "uses-permission", "android.permission.BLUETOOTH_SCAN")["atr"].pop("android:usesPermissionFlags"), "M8")
+        apk_pripad("M8 cizí balíčková dynamic permission", 1, lambda o: pridej_perm(o, "cz.cizi.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"), "M8")
+        apk_pripad("M8 dynamic permission normal", 1, lambda o: najdi(man(o), "permission")["atr"].update(
+            {"android:protectionLevel": Raw("0x00000000")}), "M8")
+        apk_pripad("M8 deklarace jiného oprávnění", 1, lambda o: man(o)["deti"].append(E("permission", {
+            "android:name": "cz.ok3nko.pokladna.X", "android:protectionLevel": Raw("0x2")})), "M8")
+        # M9
+        apk_pripad("M9 filekit_file_paths s files-path", 1, lambda o: o[o["_cesty"]["filekit_file_paths"]]["deti"].append(
+            E("files-path", {"name": "f", "path": "."})), "M9")
+        apk_pripad("M9 cache-path jiná cesta", 1, lambda o: o[o["_cesty"]["filekit_file_paths"]]["deti"][0]["atr"].update(
+            {"path": "."}), "M9")
+        apk_pripad("M9 provider chybí", 1, lambda o: app(o)["deti"].remove(najdi(app(o), "provider", FILEKIT_PROVIDER)), "M9")
+        apk_pripad("M9 provider ukazuje na jiný zdroj", 1, lambda o: najdi(app(o), "provider", FILEKIT_PROVIDER)["deti"][0][
+            "atr"].update({"android:resource": Raw("@0x7f0f0000")}), "M9")
+        # chyby prostředí (exit 2)
+        apk_pripad("chyba: chybí zdroj v APK", 2, lambda o: o.pop(o["_cesty"]["network_security_config"]))
+        apk_pripad("chyba: odkaz na neexistující zdroj", 2, lambda o: app(o)["atr"].update(
+            {"android:networkSecurityConfig": Raw("@0x7f0fffff")}))
+        rc, err = spust(["--release", os.path.join(tmp, "neexistuje.apk")])
+        ocekavej("chyba: APK neexistuje", 2, rc, err)
+        rc, err = spust(["--release", os.path.join(tmp, "a1.apk")], {"AAPT2": os.path.join(tmp, "neexistuje")})
+        ocekavej("chyba: aapt2 neexistuje", 2, rc, err)
+        rc, err = spust(["--foo"])
+        ocekavej("chyba: neznámý argument", 2, rc, err)
+        rc, err = spust(["--release"])
+        ocekavej("chyba: přepínač bez hodnoty", 2, rc, err)
+        rc, err = spust(["--jen-zdroje", "--release", os.path.join(tmp, "a1.apk")])
+        ocekavej("chyba: --jen-zdroje spolu s --release", 2, rc, err)
+        rc, err = spust(["--jen-zdroje", "--aab", os.path.join(tmp, "x.aab")])
+        ocekavej("chyba: --jen-zdroje spolu s --aab", 2, rc, err)
+        rc, err = spust(["--jen-zdroje", "--foo"])
+        ocekavej("chyba: neznámý argument s --jen-zdroje", 2, rc, err)
+        with open(os.path.join(tmp, "a1.apk"), encoding="utf-8") as f:
+            nejde_json = f.read()[:5]
+        spatne = os.path.join(tmp, "spatne.apk")
+        with open(spatne, "w", encoding="utf-8") as f:
+            f.write(nejde_json)
+        rc, err = spust(["--release", spatne])
+        ocekavej("chyba: nečitelný výstup aapt2", 2, rc, err)
+        # metadata
+        meta = os.path.join(tmp, "meta")
+        os.makedirs(meta)
+        os.replace(os.path.join(tmp, "a1.apk"), os.path.join(meta, "androidApp-release-unsigned.apk"))
+        for var, elements in (("release", [{"outputFile": "androidApp-release-unsigned.apk"}]),):
+            with open(os.path.join(meta, "output-metadata.json"), "w", encoding="utf-8") as f:
+                json.dump({"version": 3, "variantName": var, "elements": elements}, f)
+        rc, err = spust(["--release-metadata", os.path.join(meta, "output-metadata.json")])
+        ocekavej("metadata release OK", 0, rc, err)
+        rc, err = spust(["--debug-metadata", os.path.join(meta, "output-metadata.json")])
+        ocekavej("metadata: varianta release jako debug", 2, rc, err)
+        with open(os.path.join(meta, "output-metadata.json"), "w", encoding="utf-8") as f:
+            json.dump({"variantName": "release", "elements": [{"outputFile": "../x.apk"}]}, f)
+        rc, err = spust(["--release-metadata", os.path.join(meta, "output-metadata.json")])
+        ocekavej("metadata: outputFile s cestou", 2, rc, err)
+        rc, err = spust([], cwd=repo)
+        ocekavej("bez argumentů: chybí výchozí metadata", 2, rc, err)
+
+        # AAB
+        def aab_pripad(popis, rc_ocek, mutace=None, pravidlo=None, env=None, bez_manifestu=False):
+            apk = dobry_apk(False, False)
+            if mutace:
+                mutace(apk)
+            univ = {k: v if isinstance(v, str) else vykresli_dump(v) for k, v in apk.items() if k != "_cesty"}
+            dump = "" if bez_manifestu else (
+                '<manifest><application android:allowBackup="false" android:dataExtractionRules="@xml/d" '
+                'android:networkSecurityConfig="@xml/n"><property android:name="%s" android:value="true"/></application></manifest>'
+                % VLASTNOST_ZALOHY)
+            cislo[0] += 1
+            soubor = os.path.join(tmp, "b%d.aab" % cislo[0])
+            with open(soubor, "w", encoding="utf-8") as f:
+                json.dump({"universal": univ, "bundle-manifest": dump}, f)
+            rc, err = spust(["--aab", soubor], env)
+            ocekavej(popis, rc_ocek, rc, err, pravidlo)
+
+        if os.path.exists(log):
+            os.remove(log)
+        aab_pripad("AAB OK", 0)
+        with open(log, encoding="utf-8") as f:
+            zapis = f.read()
+        pocet[0] += 1
+        if "pass:" in zapis.replace("file:", "") or "--ks-pass=file:" not in zapis or "debug.keystore" not in zapis:
+            sys.stdout.write("samotest SELHAL: AAB: heslo v argumentech nebo chybí ladicí keystore (%s)\n" % zapis.strip()[:300])
+            selhalo[0] += 1
+        aab_pripad("AAB: universal APK s porušením M7", 1, lambda o: pravidla(o)["deti"].pop(), "M7")
+        aab_pripad("AAB: manifest bez property zálohy", 1, bez_manifestu=True, pravidlo="M1")
+        aab_pripad("AAB: FOREGROUND_SERVICE v universal", 1, lambda o: pridej_perm(
+            o, "android.permission.FOREGROUND_SERVICE"), "M8")
+        ks_jiny = os.path.join(tmp, "ks", "release.p12")
+        with open(ks_jiny, "wb") as f:
+            f.write(b"x")
+        aab_pripad("AAB: jiný keystore než debug.keystore", 2, env={"ANDROID_DEBUG_KEYSTORE": ks_jiny})
+        aab_pripad("AAB: ladicí keystore neexistuje", 2, env={"ANDROID_DEBUG_KEYSTORE": os.path.join(tmp, "nic", "debug.keystore")})
+        aab_pripad("AAB: bundletool neexistuje", 2, env={"BUNDLETOOL": os.path.join(tmp, "neexistuje")})
+        rc, err = spust(["--aab", os.path.join(tmp, "neexistuje.aab")])
+        ocekavej("AAB: soubor neexistuje", 2, rc, err)
+
+        # M10: zdrojový grep v dočasném repu
+        def zdroj_pripad(popis, rc_ocek, soubor, obsah, pravidlo=None):
+            cesta = os.path.join(repo, soubor)
+            os.makedirs(os.path.dirname(cesta), exist_ok=True)
+            with open(cesta, "w", encoding="utf-8") as f:
+                f.write(obsah)
+            subprocess.run(["git", "add", "-A"], cwd=repo, check=True, env=env_git)
+            rc, err = spust(["--jen-zdroje"])
+            ocekavej(popis, rc_ocek, rc, err, pravidlo)
+            subprocess.run(["git", "rm", "-q", "--cached", "-f", soubor], cwd=repo, check=True, env=env_git)
+            os.remove(cesta)
+
+        rc, err = spust(["--jen-zdroje"])
+        ocekavej("M10 čisté zdroje", 0, rc, err)
+        zdroj_pripad("M10 setForeground( v shared/androidMain", 1, "shared/src/androidMain/kotlin/B.kt", "w.setForeground(info)", "M10")
+        zdroj_pripad("M10 setForegroundAsync( v core/commonMain", 1, "core/src/commonMain/kotlin/B.kt", "w.setForegroundAsync(i)", "M10")
+        zdroj_pripad("M10 getForegroundInfo v eet/jvmMain", 1, "eet/src/jvmMain/kotlin/B.kt", "override suspend fun getForegroundInfo()", "M10")
+        zdroj_pripad("M10 getForegroundInfo v androidApp/main", 1, "androidApp/src/main/kotlin/B.kt", "fun getForegroundInfo()", "M10")
+        zdroj_pripad("M10 setForeground( v androidApp/debug (Java)", 1, "androidApp/src/debug/java/B.java", "w.setForeground(i);", "M10")
+        zdroj_pripad("M10 v testu povoleno", 0, "shared/src/androidHostTest/kotlin/B.kt", "w.setForeground(info)")
+        zdroj_pripad("M10 setForegroundX bez závorky povoleno", 0, "shared/src/androidMain/kotlin/B.kt", "val setForegroundColor = 1")
+        # chyba: prázdný rozsah (žádné zdroje *Main)
+        subprocess.run(["git", "rm", "-rq", "--cached", "shared"], cwd=repo, check=True, env=env_git)
+        rc, err = spust(["--jen-zdroje"])
+        ocekavej("M10 prázdný rozsah", 2, rc, err)
+        # mimo git repozitář
+        mimo = os.path.join(tmp, "mimo")
+        os.makedirs(mimo)
+        rc, err = spust(["--jen-zdroje"], {"GIT_CEILING_DIRECTORIES": tmp}, cwd=mimo)
+        ocekavej("M10 mimo git repozitář", 2, rc, err)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    if selhalo[0]:
+        sys.stdout.write("%s --samotest: selhalo %d z %d\n" % (PRIKAZ, selhalo[0], pocet[0]))
+        return 1
+    sys.stdout.write("%s --samotest: OK (%d případů)\n" % (PRIKAZ, pocet[0]))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        if sys.argv[1:] == ["--samotest"]:
+            sys.exit(samotest(os.path.abspath(__file__)))
+        sys.exit(main(sys.argv[1:]))
+    except ChybaNastroje as e:
+        sys.stderr.write("%s: %s\n" % (PRIKAZ, e))
+        sys.exit(2)

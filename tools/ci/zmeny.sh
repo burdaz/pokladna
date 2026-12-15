@@ -258,6 +258,12 @@ soubory false "docs/a.kts" docs/a.kts
 soubory false "docs/gradle.properties" docs/gradle.properties
 soubory false "docs/AndroidManifest.xml" docs/AndroidManifest.xml
 soubory false "docs/návrhy/a.md (ne-ASCII adresář)" "docs/návrhy/a.md"
+# Android: manifest, XML pravidla a skripty PR 7c nejsou dokumentace
+soubory false "androidApp/src/main/res/xml/data_extraction_rules.xml" androidApp/src/main/res/xml/data_extraction_rules.xml
+soubory false "androidApp/src/main/AndroidManifest.xml" androidApp/src/main/AndroidManifest.xml
+soubory false "tools/ci/kontrola-manifestu.sh" tools/ci/kontrola-manifestu.sh
+soubory false "tools/ci/kontrola-manifestu.py" tools/ci/kontrola-manifestu.py
+soubory false "tools/android/test-zaloha-d2d.sh" tools/android/test-zaloha-d2d.sh
 
 # přejmenování eet/A.kt → docs/A.md, stejný blob (bez --no-renames by diff ukázal jen docs/A.md)
 zacni

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Odebrané komponenty a oprávnění WorkManageru (docs/32 kap. 6.1, BZ-1, BZ-2, BZ-21): bez foreground služby
+  (minSdk 31: expedited práce jde přes JobScheduler, setForeground se nepoužije) a bez diagnostiky.
+  WorkManager přibude až v PR 7d2; tools:node="remove" u komponent, které ve sloučeném manifestu zatím nejsou,
+  je bez efektu. Kontroluje M5/M8 v tools/ci/kontrola-manifestu.sh.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+
+    <application>
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            tools:node="remove" />
+        <receiver
+            android:name="androidx.work.impl.diagnostics.DiagnosticsReceiver"
+            tools:node="remove" />
+    </application>
+</manifest>

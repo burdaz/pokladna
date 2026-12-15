@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Jen systémové CA, bez cleartextu a bez výjimek pro ladění (platí i pro debug sestavení; docs/32 kap. 6.1,
+  docs/19). Žádná uživatelská CA: proxy s uživatelskou CA musí na Androidu selhat (ruční test R-8, docs/09 S11).
+  Pravidla M6 hlídá tools/ci/kontrola-manifestu.sh; tento soubor je jediná výjimka z pravidla S3
+  v tools/ci/kontrola-site.sh (atribut cleartext tam smí být jen s hodnotou false, to hlídá M6).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
