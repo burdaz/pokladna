@@ -10,4 +10,7 @@ object NastaveniQr {
      * i jakákoli jiná hodnota než `"0"` dávají `true`; jen `"0"` dává `false`.
      */
     fun okamzita(hodnota: String?): Boolean = hodnota != "0"
+
+    /** Hodnota pro zápis klíče [KLIC_OKAMZITA]; jediný povolený tvar zápisu (`"1"` / `"0"`). */
+    fun hodnota(zapnuto: Boolean): String = if (zapnuto) "1" else "0"
 }

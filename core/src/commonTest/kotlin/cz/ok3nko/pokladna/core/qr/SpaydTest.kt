@@ -162,12 +162,16 @@ class SpaydTest {
         )
         for (z in vstupy) {
             for (p in EetEnvironment.entries) {
-                val s = text(platba(zprava = z, prostredi = p))
-                assertTrue(s.all { it in sada }, z)
-                assertEquals(if (s.contains("*MSG:")) 6 else 5, s.count { it == '*' }, z) // pevný počet oddělovačů
-                assertEquals(1, s.split("*").count { it.startsWith("X-VS:") }, z)
-                assertTrue(s.endsWith("*X-VS:2700000001"), z)
-                assertIs<VysledekQr.Ok>(QrKoder.koduj(s), z) // text projde kodérem
+                for (ok in listOf(false, true)) {
+                    val s = text(platba(zprava = z, prostredi = p, okamzita = ok))
+                    assertTrue(s.all { it in sada }, z)
+                    val oddelovacu = 5 + (if (s.contains("*MSG:")) 1 else 0) + (if (ok) 1 else 0)
+                    assertEquals(oddelovacu, s.count { it == '*' }, z) // pevný počet oddělovačů
+                    assertEquals(if (ok) 1 else 0, s.split("*").count { it == "PT:IP" }, z)
+                    assertEquals(1, s.split("*").count { it.startsWith("X-VS:") }, z)
+                    assertTrue(s.endsWith("*X-VS:2700000001"), z)
+                    assertIs<VysledekQr.Ok>(QrKoder.koduj(s), z) // text projde kodérem
+                }
             }
         }
     }

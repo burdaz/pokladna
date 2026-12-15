@@ -176,7 +176,8 @@ class PdfUctenkyIos(
         for (nazev in nase) {
             val cesta = "$adresar/$nazev"
             val atributy = fm.attributesOfItemAtPath(cesta, error = null)
-            // jen běžné soubory (jako isFile na Androidu), ne adresáře ani odkazy
+            // jen běžné soubory, ne adresáře ani symbolické odkazy (attributesOfItemAtPath odkaz nenásleduje;
+            // přísnější než File.isFile na Androidu, který odkaz na soubor následuje)
             if (atributy == null || atributy[NSFileType] != NSFileTypeRegular) continue
             val zmeneno = (atributy[NSFileModificationDate] as? NSDate)?.timeIntervalSince1970
             if (zmeneno != null && zmeneno < hranice) fm.removeItemAtPath(cesta, error = null)

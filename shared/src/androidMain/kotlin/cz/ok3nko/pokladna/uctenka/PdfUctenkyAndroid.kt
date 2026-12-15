@@ -38,9 +38,10 @@ class PdfUctenkyAndroid(private val adresar: File, private val ted: () -> Long =
         private fun aktualniCas(): Long = System.currentTimeMillis() / MS_NA_S
 
         private const val MS_NA_S = 1000L
-    }
 
-    private val zapisMutex = Mutex()
+        /** Jeden zámek na proces: chrání i při více instancích (DI `factory`, přímé volání [pro]). */
+        private val zapisMutex = Mutex()
+    }
 
     private fun paint(styl: StylRadku) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.BLACK
@@ -60,7 +61,8 @@ class PdfUctenkyAndroid(private val adresar: File, private val ted: () -> Long =
         if (nazev == null) {
             VysledekPdf.Chyba("NeplatnyNazev")
         } else {
-            // dočasný soubor `<název>.tmp` musí odpovídat vzoru úklidu, proto souběžná volání serializuje Mutex
+            // dvě souběžná volání se stejným názvem by zapisovala do stejného `<název>.tmp` (název musí odpovídat
+            // vzoru úklidu, proto bez náhodné přípony); zápisy serializuje zámek společný pro proces
             zapisMutex.withLock { zapis(u, nazev) }
         }
     }

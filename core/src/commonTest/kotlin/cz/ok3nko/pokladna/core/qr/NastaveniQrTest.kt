@@ -18,4 +18,11 @@ class NastaveniQrTest {
         assertFalse(NastaveniQr.okamzita("0"))
         for (h in listOf("", "true", "false", "2", " 0", "ano")) assertTrue(NastaveniQr.okamzita(h), h)
     }
+
+    @Test
+    fun zapisACteniSouhlasi() {
+        for (z in listOf(true, false)) assertEquals(z, NastaveniQr.okamzita(NastaveniQr.hodnota(z)))
+        assertEquals("1", NastaveniQr.hodnota(true))
+        assertEquals("0", NastaveniQr.hodnota(false))
+    }
 }
