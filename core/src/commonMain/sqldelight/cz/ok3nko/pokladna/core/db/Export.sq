@@ -13,7 +13,8 @@ CREATE TABLE export_dat (
   pocet_trzeb INTEGER NOT NULL CHECK (pocet_trzeb >= 0),
   pocet_cisel INTEGER NOT NULL CHECK (pocet_cisel >= 0),
   vytvoreno INTEGER NOT NULL,
-  otisk_sha256 TEXT CHECK (otisk_sha256 IS NULL OR (length(otisk_sha256) = 64 AND otisk_sha256 NOT GLOB '*[^0-9a-f]*')),
+  otisk_sha256 TEXT CHECK (otisk_sha256 IS NULL OR (length(otisk_sha256) = 64 AND length(CAST(otisk_sha256 AS BLOB)) = 64
+                                                    AND otisk_sha256 NOT GLOB '*[^0-9a-f]*')),
   potvrzeno INTEGER,
   overeno INTEGER,
   CHECK ((potvrzeno IS NULL AND overeno IS NULL) OR otisk_sha256 IS NOT NULL)

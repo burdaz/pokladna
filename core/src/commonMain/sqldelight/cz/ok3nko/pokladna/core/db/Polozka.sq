@@ -6,7 +6,7 @@ CREATE TABLE polozka (
   id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
   trzba_id INTEGER NOT NULL REFERENCES trzba (id) ON DELETE CASCADE,
   poradi INTEGER NOT NULL,
-  nazev TEXT NOT NULL CHECK (length(nazev) BETWEEN 1 AND 100),
+  nazev TEXT NOT NULL CHECK (length(nazev) BETWEEN 1 AND 100 AND instr(CAST(nazev AS BLOB), zeroblob(1)) = 0),
   mnozstvi_tisicin INTEGER NOT NULL CHECK (mnozstvi_tisicin != 0),
   cena_jednotkova INTEGER NOT NULL,
   cena_celkem INTEGER NOT NULL,

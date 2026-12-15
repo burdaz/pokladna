@@ -121,7 +121,8 @@ BEGIN SELECT RAISE(ABORT, 'polozky aktivni rezervace nelze smazat'); END;
 -- docs/25 kap. 2.5 (nález 9): položka rezervace splní omezení tabulky polozka už při rezervaci (T2a nesmí selhat
 -- až po zaplacení)
 CREATE TRIGGER rezervace_polozka_kontrola BEFORE INSERT ON rezervace_polozka
-WHEN coalesce(length(new.nazev) BETWEEN 1 AND 100 AND new.mnozstvi_tisicin != 0, 0) = 0
+WHEN coalesce(length(new.nazev) BETWEEN 1 AND 100 AND instr(CAST(new.nazev AS BLOB), zeroblob(1)) = 0
+              AND new.mnozstvi_tisicin != 0, 0) = 0
 BEGIN SELECT RAISE(ABORT, 'polozka rezervace je neplatna'); END;
 
 -- docs/25 kap. 2.5 (nález 8, R22): řada a číslo jen v režimu PLNY; fail-closed bez db_info

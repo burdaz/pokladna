@@ -6,11 +6,12 @@
 -- Limity prodejce (docs/34 kap. 3.2, docs/35 kap. 3.4a). iban: jen CZ IBAN, za 'CZ' jen číslice (dohoda P6).
 -- qr_zprava: uložená normalizovaná (docs/34 kap. 4.3). Textová pole bez NUL (length() v SQLite končí na NUL);
 -- zeroblob(1) = bajt 0x00 jako BLOB (literál x'00' z docs/35 generátor schématu SQLDelight neprovede – incomplete input).
--- Ořez, řídicí znaky a Unicode Cf hlídá API.
+-- Tvarová ASCII pole (ico, iban): length(x) = length(CAST(x AS BLOB)) – length() i GLOB končí na prvním NUL, délka
+-- v bajtech ne; tím se vyloučí NUL za platným začátkem i ne-ASCII. Ořez, řídicí znaky a Unicode Cf hlídá API.
 CREATE TABLE prodejce (
   id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
   jmeno TEXT NOT NULL CHECK (length(jmeno) BETWEEN 1 AND 100 AND instr(CAST(jmeno AS BLOB), zeroblob(1)) = 0),
-  ico TEXT CHECK (ico IS NULL OR (length(ico) = 8 AND ico NOT GLOB '*[^0-9]*')),
+  ico TEXT CHECK (ico IS NULL OR (length(ico) = 8 AND length(CAST(ico AS BLOB)) = 8 AND ico NOT GLOB '*[^0-9]*')),
   adresa TEXT NOT NULL CHECK (length(adresa) BETWEEN 1 AND 200 AND instr(CAST(adresa AS BLOB), zeroblob(1)) = 0),
   provozovna TEXT CHECK (provozovna IS NULL
                          OR (length(provozovna) BETWEEN 1 AND 100 AND instr(CAST(provozovna AS BLOB), zeroblob(1)) = 0)),
@@ -18,19 +19,23 @@ CREATE TABLE prodejce (
                            OR (length(text_paticka) BETWEEN 1 AND 200 AND instr(CAST(text_paticka AS BLOB), zeroblob(1)) = 0)),
   vychozi_popis TEXT CHECK (vychozi_popis IS NULL
                             OR (length(vychozi_popis) BETWEEN 1 AND 100 AND instr(CAST(vychozi_popis AS BLOB), zeroblob(1)) = 0)),
-  iban TEXT CHECK (iban IS NULL OR (length(iban) = 24 AND substr(iban, 1, 2) = 'CZ' AND substr(iban, 3) NOT GLOB '*[^0-9]*')),
+  iban TEXT CHECK (iban IS NULL OR (length(iban) = 24 AND length(CAST(iban AS BLOB)) = 24 AND substr(iban, 1, 2) = 'CZ'
+                                    AND substr(iban, 3) NOT GLOB '*[^0-9]*')),
   qr_zprava TEXT CHECK (qr_zprava IS NULL OR (length(qr_zprava) BETWEEN 1 AND 60 AND instr(qr_zprava, '*') = 0
                         AND instr(CAST(qr_zprava AS BLOB), zeroblob(1)) = 0)),
   zmeneno INTEGER NOT NULL
 );
 
 -- eic_popl = CZ + 8–10 číslic, id_pokl = string20 z XSD [0-9a-zA-Z.,:;/#\-_ ] (EetValidation; v GLOB je - na konci třídy).
+-- Délka v bajtech = délka ve znacích: bez NUL (length i GLOB na něm končí) a jen ASCII (docs/35, review PR A).
 CREATE TABLE pokladna (
   id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
   eic_popl TEXT NOT NULL CHECK (substr(eic_popl, 1, 2) = 'CZ' AND length(eic_popl) BETWEEN 10 AND 12
+                                 AND length(CAST(eic_popl AS BLOB)) = length(eic_popl)
                                  AND substr(eic_popl, 3) NOT GLOB '*[^0-9]*'),
   id_jednotky INTEGER NOT NULL CHECK (id_jednotky BETWEEN 1 AND 999999999),
-  id_pokl TEXT NOT NULL CHECK (length(id_pokl) BETWEEN 1 AND 20 AND id_pokl NOT GLOB '*[^0-9a-zA-Z.,:;/#_ -]*'),
+  id_pokl TEXT NOT NULL CHECK (length(id_pokl) BETWEEN 1 AND 20 AND length(CAST(id_pokl AS BLOB)) = length(id_pokl)
+                               AND id_pokl NOT GLOB '*[^0-9a-zA-Z.,:;/#_ -]*'),
   cislo_zarizeni INTEGER NOT NULL CHECK (cislo_zarizeni BETWEEN 0 AND 9),
   mezni_doba_ms INTEGER NOT NULL CHECK (mezni_doba_ms BETWEEN 2000 AND 20000),
   zmeneno INTEGER NOT NULL

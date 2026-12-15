@@ -6,9 +6,10 @@
 
 CREATE TABLE certifikat (
   id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-  alias TEXT NOT NULL UNIQUE CHECK (alias GLOB 'eet-*'),
+  alias TEXT NOT NULL UNIQUE CHECK (alias GLOB 'eet-*' AND length(CAST(alias AS BLOB)) = length(alias)),
   der BLOB NOT NULL CHECK (length(der) BETWEEN 300 AND 8192),
-  otisk_sha256 TEXT NOT NULL UNIQUE CHECK (length(otisk_sha256) = 64 AND otisk_sha256 NOT GLOB '*[^0-9a-f]*'),
+  otisk_sha256 TEXT NOT NULL UNIQUE CHECK (length(otisk_sha256) = 64 AND length(CAST(otisk_sha256 AS BLOB)) = 64
+                                           AND otisk_sha256 NOT GLOB '*[^0-9a-f]*'),
   subjekt TEXT NOT NULL,
   eic TEXT,
   vydavatel TEXT NOT NULL,
@@ -61,10 +62,12 @@ BEGIN SELECT RAISE(ABORT, 'certifikat vznika jen neaktivni'); END;
 
 -- docs/31 kap. 14, docs/35 kap. 3.7: alias v přesném tvaru AliasKlice.pro (prefix + prvních 16 znaků otisku), ne jen
 -- prefix (certifikat_prostredi). Řádek s jiným tvarem by fronta trvale odmítla (PROSTREDI_NEPOVOLENO). Fail-closed
--- i pro NULL. Nevyměnitelný (Z11).
+-- i pro NULL. Porovnání IS je bajtové; délka aliasu v bajtech (23 = eet-pg- + 16, 25 = eet-prod- + 16) navíc
+-- vyloučí NUL a ne-ASCII i nezávisle na CHECK otisku (substr i length končí na NUL). Nevyměnitelný (Z11).
 CREATE TRIGGER certifikat_alias_presny BEFORE INSERT ON certifikat
-WHEN new.alias IS NOT ('eet-pg-' || substr(new.otisk_sha256, 1, 16))
- AND new.alias IS NOT ('eet-prod-' || substr(new.otisk_sha256, 1, 16))
+WHEN (new.alias IS NOT ('eet-pg-' || substr(new.otisk_sha256, 1, 16))
+      AND new.alias IS NOT ('eet-prod-' || substr(new.otisk_sha256, 1, 16)))
+ OR coalesce(length(CAST(new.alias AS BLOB)) NOT IN (23, 25), 1)
 BEGIN SELECT RAISE(ABORT, 'alias certifikatu neodpovida otisku'); END;
 
 vlozit:

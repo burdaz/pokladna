@@ -7,7 +7,7 @@ import kotlin.test.Test
  * s platným začátkem a NUL za ním – `length()` i `GLOB` v SQLite končí na prvním NUL. Textová pole bez pevného tvaru
  * to hlídají přes `instr(CAST(x AS BLOB), zeroblob(1)) = 0` (Konfigurace.sq), sloupce s tvarem ne. Oprava (návrh):
  * `length(CAST(x AS BLOB)) = n` (u ASCII tvaru zároveň vyloučí ne-ASCII) nebo doplnit `instr(…, zeroblob(1)) = 0`.
- * Dokud oprava v `.sq` není, testy SELHÁVAJÍ.
+ * Opraveno: tvarová ASCII pole `length(x) = length(CAST(x AS BLOB))` (resp. `= n` v obou), volné texty `instr`.
  */
 class NulVCheckuTest {
 
@@ -30,20 +30,61 @@ class NulVCheckuTest {
         )
     }
 
-    /** uzaverka.fronta_blokace (nový v PR A): kódy A–Z_, pak NUL a cokoli. */
+    /**
+     * uzaverka.fronta_blokace (nový v PR A): kódy A–Z_, pak NUL a cokoli. Přes INSERT – UPDATE uzávěrky odmítne už
+     * uzaverka_nemenna dřív, než se CHECK vyhodnotí; platná hodnota bez NUL projde.
+     */
     @Test
     fun frontaBlokaceSNul() = sDb { t ->
-        t.vloz(
-            "uzaverka",
-            mapOf(
-                "vytvoreno" to "${t.cas}", "trzba_po" to "0", "trzba_do" to "0", "pocet_prodeju" to "0",
-                "pocet_storen" to "0", "prodej_hotove" to "0", "prodej_qr" to "0", "storno_hotove" to "0",
-                "storno_prevod" to "0", "vratky_bez_vazby" to "0", "pocet_propadlych" to "0", "eet_potvrzeno" to "0",
-                "eet_ceka" to "0", "eet_odmitnuto" to "0", "fronta_ceka" to "0", "fronta_odmitnuto" to "0",
-                "fronta_po24h" to "0", "fronta_po48h" to "0", "verze" to "1",
-            ),
+        val radek = mapOf(
+            "vytvoreno" to "${t.cas}", "trzba_po" to "0", "trzba_do" to "0", "pocet_prodeju" to "0",
+            "pocet_storen" to "0", "prodej_hotove" to "0", "prodej_qr" to "0", "storno_hotove" to "0",
+            "storno_prevod" to "0", "vratky_bez_vazby" to "0", "pocet_propadlych" to "0", "eet_potvrzeno" to "0",
+            "eet_ceka" to "0", "eet_odmitnuto" to "0", "fronta_ceka" to "0", "fronta_odmitnuto" to "0",
+            "fronta_po24h" to "0", "fronta_po48h" to "0", "verze" to "1",
         )
-        t.odmitneSql(chk, "UPDATE uzaverka SET fronta_blokace = 'KOD' || char(0) || 'x'", "uzaverka")
+        t.odmitneSql(chk, t.insert("uzaverka", radek + ("fronta_blokace" to "'KOD' || char(0) || 'x'")), "uzaverka")
+        t.vloz("uzaverka", radek + ("fronta_blokace" to "'KOD'"))
+    }
+
+    /** pokladna.eic_popl a id_pokl (beze změny v PR A): platný začátek, pak NUL. */
+    @Test
+    fun pokladnaSNul() = sDb { t ->
+        t.bezAudituZ()
+        for (prepis in listOf(
+            "eic_popl" to "'CZ00000019' || char(0) || 'x'",
+            "id_pokl" to "'pokl-1' || char(0) || 'x'",
+        )) {
+            t.odmitneSql(chk, t.insert("pokladna", t.pokladnaRadek() + prepis), "pokladna")
+        }
+    }
+
+    /** polozka.nazev (beze změny v PR A, NUL dosud bez kontroly; API řídicí znaky odmítá). */
+    @Test
+    fun nazevPolozkySNul() = sDb { t ->
+        val tr = t.trzba()
+        val radek = mapOf(
+            "trzba_id" to "$tr",
+            "poradi" to "1",
+            "nazev" to "'Káva' || char(0) || 'x'",
+            "mnozstvi_tisicin" to "1000",
+            "cena_jednotkova" to "5000",
+            "cena_celkem" to "5000",
+        )
+        t.odmitneSql(chk, t.insert("polozka", radek), "polozka")
+    }
+
+    /** QR_PO_RESTARTU: platný tvar 'zaplaceno;porad=<P>' + NUL neprojde tvarem (qr_po_restartu). */
+    @Test
+    fun qrPoRestartuSNul() = sDb { t ->
+        val porad = t.rezervace()
+        t.odmitneSql(
+            "qr po restartu: neplatny zaznam",
+            "INSERT INTO udalost (cas, typ, detail) VALUES (${t.cas}, 'QR_PO_RESTARTU', " +
+                "'zaplaceno;porad=$porad' || char(0) || 'x')",
+            "udalost",
+        )
+        t.sql("INSERT INTO udalost (cas, typ, detail) VALUES (${t.cas}, 'QR_PO_RESTARTU', 'zaplaceno;porad=$porad')")
     }
 
     /** export_dat.otisk_sha256 (nový v PR A): 64 malých hex, pak NUL (doplnitOtisk projde, otisk ≠ souboru). */

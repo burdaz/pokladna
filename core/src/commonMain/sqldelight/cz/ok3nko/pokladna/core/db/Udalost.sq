@@ -134,8 +134,11 @@ BEGIN SELECT RAISE(ABORT, 'udalost je jen pro pripis'); END;
 --  'odmitnuto;puvodni=<P>' (28 zn.): obsluha platbu odmítla.
 -- U vazby a odmítnutí je P (posledních 10 znaků) QR PROPADLO NEDOKONCENO, má CISLO_PROPADLO s ';restart=1', po kterém
 -- hned následuje vyřešení RESTART_RADY (situace=…), před ním záznam 'zaplaceno', a ještě není vyřízené.
+-- Detail jen ASCII bez NUL (délka v bajtech = ve znacích): length(), GLOB i substr končí na NUL, porovnání = ne –
+-- 'zaplaceno;porad=<P>' + NUL by prošel tvarem a nenašel ho ani propadleQrCekajici (docs/35, review PR A).
 CREATE TRIGGER qr_po_restartu BEFORE INSERT ON udalost
 WHEN new.typ = 'QR_PO_RESTARTU' AND NOT coalesce(
+  length(CAST(new.detail AS BLOB)) = length(new.detail) AND (
   (length(new.detail) = 26
    AND new.detail GLOB 'zaplaceno;porad=[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
    AND EXISTS (SELECT 1 FROM cislo_dokladu c WHERE c.porad_cis = substr(new.detail, 17)
@@ -163,7 +166,7 @@ WHEN new.typ = 'QR_PO_RESTARTU' AND NOT coalesce(
                               AND z.detail = 'zaplaceno;porad=' || c.porad_cis AND z.id < pr.id))
     AND NOT EXISTS (SELECT 1 FROM udalost u WHERE u.typ = 'QR_PO_RESTARTU'
                     AND (u.detail = 'odmitnuto;puvodni=' || substr(new.detail, -10)
-                         OR (substr(u.detail, 1, 6) = 'porad=' AND substr(u.detail, -10) = substr(new.detail, -10))))),
+                         OR (substr(u.detail, 1, 6) = 'porad=' AND substr(u.detail, -10) = substr(new.detail, -10)))))),
   0)
 BEGIN SELECT RAISE(ABORT, 'qr po restartu: neplatny zaznam'); END;
 
