@@ -211,3 +211,49 @@ Poznámky:
 - Simulátor nenahrazuje fyzický iPhone (Security.framework, Keychain, ochrana dat). Brána S2–S4 pro iOS zůstává otevřená.
 
 **Zbývá pro bránu fáze 1:** fyzický iPhone (S2, S3, S4 se S9 a S10) a S5 (BLE tisk) na obou platformách.
+
+## 8. S11 – ochrana dat Android (PR 7c)
+
+Návrh: `32` kap. 6 a 11.4 (R-8, R-9). Automatická část (CI, `tools/ci/kontrola-manifestu.sh` nad debug i release APK: pravidla M1–M10) neověřuje chování systému – zálohu, D2D ani důvěru v uživatelskou CA. To se ověřuje ručně na zařízeních, výsledky se doplní do tabulek níže. **Data v testu jsou jen testovací tržby PG, nikdy ostrá.** Ladicí aplikace `cz.ok3nko.pokladna.debug`, skripty mají balíček napevno.
+
+### 8a. R-8 – proxy s uživatelskou CA (síť, NSC bez `user` kotev a bez `debug-overrides`) [BZ-14]
+
+Cíl: aplikace (debug i release, NSC platí v obou stejně) nesmí důvěřovat uživatelské CA, takže zprostředkovaný (MITM) provoz k PG musí selhat.
+
+1. Na Macu `mitmproxy` (nebo `mitmweb`) na portu 8080, telefon na stejné Wi-Fi; v nastavení Wi-Fi ručně proxy `<IP Macu>:8080`.
+2. Na telefonu z `http://mitm.it` stáhnout CA a nainstalovat ji jako **uživatelskou** (Nastavení → Zabezpečení → Šifrování a přihlašovací údaje → Instalovat certifikát → Certifikát CA).
+3. **Pozitivní kontrola (povinná, jinak je výsledek bez hodnoty):** v Chrome na telefonu otevřít `https://example.org`; v mitmproxy musí být provoz vidět **dešifrovaný** (požadavek `GET /` se stavem 200). Nevidí-li ho, proxy nebo CA nejsou nastavené správně a test dál neprovádět.
+4. V aplikaci (ladicí sestavení) spustit ověřovací zprávu na playground (diagnostika, „ověřovací mód“, S4).
+5. **Očekáváno:** v mitmproxy log `CONNECT pg.trzbyeet.gov.cz:443` a chyba „client does not trust the proxy's certificate for pg.trzbyeet.gov.cz“; v aplikaci výsledek `Nedoruceno` s `SSLHandshakeException` (bez odeslání obsahu). Tržba v řadě zůstane čekat.
+6. **Úklid:** smazat uživatelskou CA (Nastavení → Zabezpečení → Důvěryhodné přihlašovací údaje → Uživatel), vypnout proxy ve Wi-Fi, ukončit mitmproxy a smazat jeho CA (`~/.mitmproxy`).
+
+| Zařízení (Android) | Datum | Pozitivní kontrola (Chrome vidí provoz) | Log mitmproxy (`CONNECT`, „does not trust“) | Aplikace `Nedoruceno` / `SSLHandshakeException` | Výsledek |
+|---|---|---|---|---|---|
+| Motorola moto g06 power (15) | | | | | |
+
+### 8b. R-9 – záloha a D2D (`allowBackup=false`, `dataExtractionRules`, `noBackupFilesDir`) [BZ-4]
+
+Skripty (jen ladicí balíček, žádný parametr, zařízení přes `ANDROID_SERIAL`, stav správce záloh se vrací; příkazy v `11`):
+
+- `tools/android/test-zaloha-cloud.sh` – cloud přes `LocalTransport` s `is_encrypted=true`: `bmgr backupnow` musí odmítnout („Backup is not allowed“ nebo ekvivalent); na emulátoru s Google APIs (po `adb root`) je adresář LocalTransportu bez položek balíčku. Nic nemaže ani neodinstalovává.
+- `tools/android/test-zaloha-d2d.sh` – `D2dTransport` v test mode (Motorola s GMS): záloha, **odinstalace a nová instalace** `cz.ok3nko.pokladna.debug`, obnova; seznam souborů po obnově (`run-as … find . -type f`) musí být shodný s čistou instalací (nic z `no_backup/`, žádná DB WorkManageru). **Skript smaže data aplikace (testovací tržby PG) a klíč `.p12` v AndroidKeyStore** a před tím se výslovně zeptá. Produkční `cz.ok3nko.pokladna` se nikdy neodinstalovává.
+- **Druhá vrstva (ručně, jen lokálně):** dočasná lokální větev s `android:allowBackup="true"` (nikdy merge ani commit do sdílené větve) – D2D musí přesto nepřenést žádná data, protože pravidla `dataExtractionRules` vylučují vše.
+- **Finální XML** ověřit na API 31, 35 i 36.1 (emulátor, sekce `cross-platform-transfer`); na API 31 parser sekci `cross-platform-transfer` a `<property>` ignoruje, na 36.1 ji čte (v logcatu nesmí být chyba parsování `data_extraction_rules`). Opakovat po merge 7d2 (WorkManager, jeho DB v `no_backup/`).
+
+Skripty vznikly bez zařízení; přesné názvy transportů, nastavení `backup_enable_d2d_test_mode` a tvar výpisů `bmgr` je třeba při prvním běhu ověřit (případné opravy skriptů zapsat sem).
+
+| Test | Zařízení (API) | Datum | Výsledek | Poznámka |
+|---|---|---|---|---|
+| cloud (`test-zaloha-cloud.sh`) | emulátor Google APIs, API 31 | | | |
+| cloud (`test-zaloha-cloud.sh`) | Motorola moto g06 power (35) | | | |
+| D2D (`test-zaloha-d2d.sh`) | Motorola moto g06 power (35) | | | |
+| druhá vrstva (lokální `allowBackup="true"`, D2D) | Motorola moto g06 power (35) | | | |
+| parser XML, `cross-platform-transfer` | emulátor API 36.1 | | | |
+| parser XML, sekce ignorována | emulátor API 31 | | | |
+| opakování po merge 7d2 | | | | |
+
+### 8c. Poznámky z implementace PR 7c
+
+- **`teamId` v `cross-platform-transfer`:** návrh (`32` kap. 6.1) uvádí `0000000000`. AAPT2 čistě číselný řetězec přeloží na celé číslo (`teamId=0` v APK, původní text se ztratí – ověřeno `aapt2 dump xmltree`), takže by pravidlo M7 nemohlo ověřit hodnotu a parser Androidu by dostal `0`. Zástupná hodnota je proto `ZZZZZZZZZZ` (10 znaků `[A-Z0-9]`, dokud se nedoplní skutečné Team ID ve fázi „iOS release“).
+- Release APK má i bez zmenšování zkrácené názvy zdrojů (`res/4j.xml`); skript soubor hledá přes `aapt2 dump resources`.
+- Odebrání komponent WorkManageru (`tools:node="remove"`) je v `shared/src/androidMain/AndroidManifest.xml` už teď; slučovač manifestu u chybějících cílů jen varuje („tagged … to remove other declarations but no other declaration present“), chyba ani nález Android lintu nevzniká.
