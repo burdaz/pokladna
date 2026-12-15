@@ -222,6 +222,15 @@ ocekavej 1 "Z12 UpravySouboruX.kt v core/db" "$(vzorekCesta core/src/commonMain/
 ocekavej 1 "Z12 UpravySouboruIos.kt v jiném source setu" "$(vzorekCesta core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruIos.kt 'unlink(c)')"
 ocekavej 1 "Z12 log mimo core/commonMain" "$(vzorekCesta shared/src/commonMain/kotlin/cz/ok3nko/pokladna/core/log/A.kt 'fs.delete(p)')"
 ocekavej 1 "Z12 log v podadresáři" "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/log/x/A.kt 'fs.delete(p)')"
+# docs/34 (autor 16. 12. 2026): PDF účtenky – výjimka jen pro dvě přesné cesty
+PUA=shared/src/androidMain/kotlin/cz/ok3nko/pokladna/uctenka/PdfUctenkyAndroid.kt
+PUI=shared/src/iosMain/kotlin/cz/ok3nko/pokladna/uctenka/PdfUctenkyIos.kt
+ocekavej 0 "Z12 v PdfUctenkyAndroid.kt (přesná cesta)" "$(vzorekCesta "$PUA" 'Files.move(a, b, ATOMIC_MOVE, REPLACE_EXISTING); f.delete()')"
+ocekavej 0 "Z12 v PdfUctenkyIos.kt (přesná cesta)" "$(vzorekCesta "$PUI" 'fm.removeItemAtPath(c, e)')"
+ocekavej 1 "Z12 PdfUctenkyAndroid.kt v jiném source setu" "$(vzorekCesta shared/src/commonMain/kotlin/cz/ok3nko/pokladna/uctenka/PdfUctenkyAndroid.kt 'f.delete()')"
+ocekavej 1 "Z12 jiný soubor v uctenka/" "$(vzorekCesta shared/src/androidMain/kotlin/cz/ok3nko/pokladna/uctenka/A.kt 'f.delete()')"
+ocekavej 1 "Z12 PdfUctenkyAndroid.kt v jiném adresáři" "$(vzorekCesta shared/src/androidMain/kotlin/cz/ok3nko/pokladna/db/PdfUctenkyAndroid.kt 'f.delete()')"
+ocekavej 1 "Z12 PdfUctenkyIos.kt v podadresáři" "$(vzorekCesta shared/src/iosMain/kotlin/cz/ok3nko/pokladna/uctenka/x/PdfUctenkyIos.kt 'fm.removeItemAtPath(c, e)')"
 # bz (ověření oprav 2b): výjimka kotvená ^ od kořene repa, ne podle konce cesty
 ocekavej 1 "Z12 přesná cesta pod jiným adresářem" "$(vzorekCesta "x/$UF" 'Files.deleteIfExists(p)')"
 ocekavej 1 "Z12b core/log pod jiným adresářem" "$(vzorekCesta "shared/$LOG" 'SystemFileSystem.sink(p)')"
@@ -567,6 +576,9 @@ ocekavej 1 "Z12b restore from"           "$(vzorek A.kt 'd.execute(".restore fro
 ocekavej 1 "Z12b backup to"              "$(vzorek A.kt 'val s = "backup to x"')"
 ocekavej 0 "Z12b v UpravySouboruFile.kt" "$(vzorekCesta "$UF" 'Files.newOutputStream(p, CREATE_NEW); Files.move(a, b)')"
 ocekavej 0 "Z12b v UpravySouboruIos.kt"  "$(vzorekCesta "$UI" 'data.writeToFile(c, options = 0u, error = e); fm.moveItemAtPath(a, toPath = b, error = e)')"
+ocekavej 0 "Z12b v PdfUctenkyAndroid.kt" "$(vzorekCesta "$PUA" 'FileOutputStream(f).use { }; Files.move(a, b)')"
+ocekavej 0 "Z12b v PdfUctenkyIos.kt"     "$(vzorekCesta "$PUI" 'data.writeToFile(c, options = 0u, error = e)')"
+ocekavej 1 "Z12b jiný soubor v uctenka/" "$(vzorekCesta shared/src/iosMain/kotlin/cz/ok3nko/pokladna/uctenka/A.kt 'data.writeToFile(c, options = 0u, error = e)')"
 ocekavej 0 "Z12b v core/log"             "$(vzorekCesta "$LOG" 'SystemFileSystem.sink(p); fs.atomicMove(a, b)')"
 ocekavej 1 "Z12b UpravySouboruFile.kt jinde" "$(vzorek UpravySouboruFile.kt 'Files.write(p, b)')"
 ocekavej 0 "Z12b appendText (MiniXml)"   "$(vzorek A.kt 'sb.appendText(x)')"
