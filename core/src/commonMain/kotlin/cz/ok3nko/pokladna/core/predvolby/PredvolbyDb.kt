@@ -4,6 +4,7 @@ import co.touchlab.kermit.Logger
 import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.db.BranaDb
 import cz.ok3nko.pokladna.core.db.DbZavrenaException
+import cz.ok3nko.pokladna.core.db.PokladnaDb
 import cz.ok3nko.pokladna.core.db.PredvolbaQueries
 import cz.ok3nko.pokladna.core.db.RezimDb
 import cz.ok3nko.pokladna.core.db.ZapisDb
@@ -13,7 +14,6 @@ import cz.ok3nko.pokladna.core.prodej.NazvyDoplnku
 import cz.ok3nko.pokladna.core.prodej.ValidaceProdeje
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 import cz.ok3nko.pokladna.core.db.Predvolba as RadekPredvolby
@@ -23,19 +23,23 @@ import cz.ok3nko.pokladna.core.db.Predvolba as RadekPredvolby
  * Zápisy běží v zápisové transakci ([ZapisDb]), čtení přes dispečer zápisů a bránu jako ve službách prodeje, takže
  * zavřená nebo poškozená instance vrací typovanou chybu, nikdy prázdný seznam.
  *
- * @param zmeny podnět ke změně tabulky `predvolba` (SQLDelight listener); jen spouští přepočet [aktivni]
+ * @param zmeny podnět k (pře)čtení [aktivni]: první signál po registraci posluchače změn tabulky `predvolba`
+ *   (`zmenyTabulekSPocatkem`), další po každé změně; bez počátečního signálu by se mohla změna mezi prvním čtením
+ *   a registrací ztratit
  */
 internal class PredvolbyDb(
     private val zapis: ZapisDb,
-    private val q: PredvolbaQueries,
+    db: PokladnaDb,
     private val brana: BranaDb,
     private val rezim: RezimDb,
     private val zmeny: Flow<Unit>,
     private val ted: () -> Long,
     private val log: Logger? = null,
 ) : Predvolby {
+    private val q: PredvolbaQueries = db.predvolbaQueries
+
     override val aktivni: Flow<List<Predvolba>> = flow {
-        zmeny.onStart { emit(Unit) }.collect {
+        zmeny.collect {
             // selhání čtení se vynechá (typ chyby je v logu); seznam se vydá jen z platného čtení
             val r = cteni { aktivniRadky().map { model(it) } }
             if (r is PredvolbyVysledek.Ok) emit(r.hodnota)

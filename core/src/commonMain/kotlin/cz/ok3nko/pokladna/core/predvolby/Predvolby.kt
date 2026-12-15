@@ -32,7 +32,7 @@ sealed interface PredvolbyVysledek<out T> {
     /** Víc než [Predvolby.MAX_AKTIVNICH] aktivních předvoleb. */
     data object PrilisMnoho : PredvolbyVysledek<Nothing>
 
-    /** Předvolba neexistuje, nebo (u úpravy a řazení) není aktivní. */
+    /** Předvolba neexistuje, nebo (u úpravy) není aktivní. */
     data object Neexistuje : PredvolbyVysledek<Nothing>
 
     /** Databáze jen pro ověření (playground, R22): konfigurace se nemění. */

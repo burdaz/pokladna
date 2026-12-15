@@ -19,8 +19,8 @@ value class PredvolbaId(val hodnota: Long)
 /**
  * Položka prodeje. [mnozstviTisicin] = množství × 1000 (1 ks = 1000); [cenaCelkem] = `m × cena / 1000`
  * zaokrouhlené na haléře (polovina od nuly), kontroluje `core` (docs/25 kap. 5.1). [predvolba] = volitelná vazba
- * na předvolbu pro přehledy (docs/35 kap. 3.3); název a cena jsou snímek v položce, vazba je nemění. Neexistující
- * předvolba = chyba prodeje (FK), nikdy tichý zápis bez vazby.
+ * na předvolbu pro přehledy (docs/35 kap. 3.3); název a cena jsou snímek v položce, vazba je nemění. Neexistující nebo
+ * nekladné id = `ChybaVstupu.Polozka(index)`, nikdy tichý zápis bez vazby.
  */
 data class NovaPolozka(
     val nazev: String,

@@ -63,6 +63,7 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
             is ValidaceProdeje.Vysledek.Chyba -> return ProdejVysledek.NeplatnyVstup(v.chyba)
             is ValidaceProdeje.Vysledek.Ok -> v.polozky
         }
+        overPredvolby(pol)?.let { return it }
         return transakce {
             val p = with(pc) { prideleni(UcelCisla.HOTOVE, sestavData = data(celkem.hodnota)) }
             poPrideleni(p) { ok ->
@@ -94,6 +95,7 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
             is ValidaceProdeje.Vysledek.Chyba -> return ProdejVysledek.NeplatnyVstup(v.chyba)
             is ValidaceProdeje.Vysledek.Ok -> v.polozky
         }
+        overPredvolby(pol)?.let { return it }
         val castkaQr = celkem.hodnota - ch
         return transakce(poCommitu = { r -> core.rezervaceTohotoBehu.update { it + r.poradCis } }) {
             val p = with(pc) { prideleni(UcelCisla.QR, kontrola = { otevrena() }) }
@@ -262,6 +264,7 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
             is ValidaceProdeje.Vysledek.Chyba -> return ProdejVysledek.NeplatnyVstup(v.chyba)
             is ValidaceProdeje.Vysledek.Ok -> v.polozky
         }
+        overPredvolby(pol)?.let { return it }
         val celk = -castka.hodnota
         val castky = if (zpusob == ZpusobVraceni.HOTOVE) {
             Castky(TypTrzby.STORNO, celk, celk, 0, puvodni.hodnota)
@@ -398,6 +401,27 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
             blok()
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             core.log?.w { "Po commitu ($nazev): ${e::class.simpleName}" }
+        }
+    }
+
+    /**
+     * Zadaná předvolba musí existovat (archivovaná také; předvolba se nemaže). Čte se před transakcí, takže odmítnutí
+     * nespotřebuje číslo dokladu ani nezaloží rezervaci; neexistující id je [ChybaVstupu.Polozka] (index položky).
+     */
+    private suspend fun overPredvolby(pol: List<NovaPolozka>): ProdejVysledek<Nothing>? {
+        if (pol.none { it.predvolba != null }) return null
+        val r = cteni {
+            pol.indexOfFirst { p ->
+                p.predvolba != null && predvolbaQueries.podleId(p.predvolba.hodnota).executeAsOneOrNull() == null
+            }
+        }
+        return when (r) {
+            is ProdejVysledek.Ok -> r.hodnota.takeIf { it >= 0 }
+                ?.let { ProdejVysledek.NeplatnyVstup(ChybaVstupu.Polozka(it)) }
+
+            is ProdejVysledek.DbNedostupna -> r
+
+            else -> ProdejVysledek.Chyba("Predvolba")
         }
     }
 

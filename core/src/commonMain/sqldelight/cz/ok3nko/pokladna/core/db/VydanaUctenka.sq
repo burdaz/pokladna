@@ -55,7 +55,3 @@ SELECT EXISTS (SELECT 1 FROM vydana_uctenka WHERE trzba_id = :trzbaId AND kanal 
 
 popisPrvniho:
 SELECT popis_sortimentu FROM vydana_uctenka WHERE trzba_id = :trzbaId AND poradi = 1;
-
-vsPlatby:
-SELECT substr(detail, -10) FROM udalost
-WHERE typ = 'QR_PO_RESTARTU' AND substr(detail, 1, 6) = 'porad=' AND substr(detail, 7, 10) = :poradCis LIMIT 1;

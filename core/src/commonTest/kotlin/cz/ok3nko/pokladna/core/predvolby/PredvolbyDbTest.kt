@@ -11,7 +11,7 @@ import cz.ok3nko.pokladna.core.db.otevriDb
 import cz.ok3nko.pokladna.core.db.parametry
 import cz.ok3nko.pokladna.core.db.platforma
 import cz.ok3nko.pokladna.core.db.radky
-import cz.ok3nko.pokladna.core.db.zmenyTabulek
+import cz.ok3nko.pokladna.core.db.zmenyTabulekSPocatkem
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.PredvolbaId
 import kotlinx.coroutines.async
@@ -49,7 +49,8 @@ class PredvolbyDbTest {
         val t = TestDb(d, EetEnvironment.PLAYGROUND)
         val brana = BranaDb(Odkladani(platforma.uloziste(adresar).upravy, parametry().soubor, { 0 }))
         val zapis = ZapisDb(d, t.db, { }, brana)
-        val predvolby = PredvolbyDb(zapis, t.db.predvolbaQueries, brana, rezim, d.zmenyTabulek("predvolba"), { t.cas })
+        val zmeny = d.zmenyTabulekSPocatkem("predvolba")
+        val predvolby = PredvolbyDb(zapis, t.db, brana, rezim, zmeny, { t.cas })
         return Prostredi(t, brana, predvolby)
     }
 

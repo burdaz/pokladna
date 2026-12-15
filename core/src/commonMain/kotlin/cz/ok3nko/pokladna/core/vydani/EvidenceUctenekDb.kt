@@ -6,6 +6,7 @@ import cz.ok3nko.pokladna.core.db.BranaDb
 import cz.ok3nko.pokladna.core.db.DbZavrenaException
 import cz.ok3nko.pokladna.core.db.KodSqlite
 import cz.ok3nko.pokladna.core.db.PokladnaDb
+import cz.ok3nko.pokladna.core.db.RezimDb
 import cz.ok3nko.pokladna.core.db.ZapisDb
 import cz.ok3nko.pokladna.core.db.sqliteKod
 import cz.ok3nko.pokladna.core.model.Halere
@@ -36,6 +37,7 @@ internal class EvidenceUctenekDb(
     private val zapis: ZapisDb,
     private val db: PokladnaDb,
     private val brana: BranaDb,
+    private val rezim: RezimDb = RezimDb.PLNY,
     private val log: Logger? = null,
     private val hakPredZapisem: (PokladnaDb.() -> Unit)? = null,
 ) : EvidenceUctenek {
@@ -58,7 +60,12 @@ internal class EvidenceUctenekDb(
         cas: Long,
         popis: String?,
     ): VysledekUctenky<Vydani> = osetri {
-        zapis.zapis { zapisVydani(trzba.hodnota, kanal, cas, popis) }
+        // R22: DB jen pro ověření nic nezapisuje (fail-closed)
+        if (rezim == RezimDb.JEN_OVERENI) {
+            VysledekUctenky.Chyba(TYP_JEN_OVERENI)
+        } else {
+            zapis.zapis { zapisVydani(trzba.hodnota, kanal, cas, popis) }
+        }
     }
 
     override suspend fun nacti(trzba: TrzbaId): VysledekUctenky<Vydani> = osetri {
@@ -128,7 +135,7 @@ internal class EvidenceUctenekDb(
             pok = t.pok,
             puvodniPoradCis = t.puvodni_porad_cis,
             // VS, kterým zákazník platil QR po restartu řady: z auditu (udalost se nemaže, Q6 A)
-            vsPlatby = vydanaUctenkaQueries.vsPlatby(t.porad_cis).executeAsOneOrNull()?.substr,
+            vsPlatby = udalostQueries.vsPlatbyQrPoRestartu(t.porad_cis).executeAsOneOrNull()?.substr,
         )
         val prodejce = ProdejceUctenky(pr.jmeno, pr.ico, pr.adresa, pr.provozovna, pr.text_paticka, pr.vychozi_popis)
         return Nalezeno(
@@ -152,22 +159,48 @@ internal class EvidenceUctenekDb(
     } catch (@Suppress("SwallowedException") e: DbZavrenaException) {
         VysledekUctenky.DbNedostupna(brana.zdravi.value)
     } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        // zpráva SQLite může nést hodnoty → jen typ; porušení omezení po kontrolách v transakci = souběžný zápis
-        if (brana.zdravi.value == ZdraviDb.OK && sqliteKod(e)?.and(KOD_PRIMARNI) == KodSqlite.CONSTRAINT) {
-            VysledekUctenky.Soubeh
+        // do logu jen typ a kód SQLite, nikdy text zprávy (může nést hodnoty); text slouží jen k rozlišení RAISE
+        val kod = sqliteKod(e)
+        log?.w { "Evidence účtenek selhala: ${e::class.simpleName} kod=$kod" }
+        val zdravi = brana.zdravi.value
+        if (zdravi != ZdraviDb.OK) {
+            VysledekUctenky.DbNedostupna(zdravi)
         } else {
-            log?.w { "Evidence účtenek selhala: ${e::class.simpleName}" }
-            if (brana.zdravi.value != ZdraviDb.OK) {
-                VysledekUctenky.DbNedostupna(brana.zdravi.value)
-            } else {
-                VysledekUctenky.Chyba(e::class.simpleName ?: "?")
-            }
+            KlasifikaceVydani.klasifikuj(kod, e.retezecPricin()) ?: VysledekUctenky.Chyba(e::class.simpleName ?: "?")
         }
     }
 
+    private fun Throwable.retezecPricin(): String =
+        generateSequence(this) { it.cause }.take(MAX_PRICIN).joinToString(" | ") { it.toString() }
+
     private companion object {
         const val MAX_PORADI = 9_999L
+        const val MAX_PRICIN = 16
         const val KLIC_EIC = "uctenka.eic"
-        const val KOD_PRIMARNI = 0xFF
+
+        /** `JEN_OVERENI` (R22): vydání se nezapisuje; `Chyba` spustí nouzové vydání bez záznamu (U17). */
+        const val TYP_JEN_OVERENI = "JenOvereni"
+    }
+}
+
+/**
+ * Rozlišení porušení omezení při zápisu vydání (docs/35 kap. 5). Jen `UNIQUE` (2067) a trigger pořadí
+ * `vydana_uctenka_poradi` jsou souběh; triggery `_popis_*` jsou `ChybiPopis`; cokoli jiného (CHECK, FK, …) je
+ * obecná chyba, aby se uplatnilo nouzové vydání (U17) a chyba se nezamaskovala jako souběh.
+ */
+internal object KlasifikaceVydani {
+    const val KOD_UNIQUE = 2067
+    const val RAISE_PORADI = "poradi vydani neni souvisle"
+    const val RAISE_POPIS_PRVNI = "popis sortimentu jen u prvniho vydani"
+    const val RAISE_POPIS_POVINNY = "trzba bez polozek vyzaduje popis sortimentu"
+    private const val UNIQUE_TEXT = "UNIQUE constraint failed: vydana_uctenka"
+    private const val KOD_PRIMARNI = 0xFF
+
+    /** `null` = není to rozpoznané porušení omezení vydání. */
+    fun klasifikuj(kod: Int?, text: String): VysledekUctenky<Nothing>? = when {
+        kod == null || kod and KOD_PRIMARNI != KodSqlite.CONSTRAINT -> null
+        kod == KOD_UNIQUE || text.contains(UNIQUE_TEXT) || text.contains(RAISE_PORADI) -> VysledekUctenky.Soubeh
+        text.contains(RAISE_POPIS_PRVNI) || text.contains(RAISE_POPIS_POVINNY) -> VysledekUctenky.ChybiPopis
+        else -> null
     }
 }

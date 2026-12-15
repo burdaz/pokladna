@@ -60,8 +60,10 @@ internal object ValidaceProdeje {
         val c = p.cenaJednotkova.hodnota
         val cc = p.cenaCelkem.hodnota
         val soucin = if (m in -MAX_MNOZSTVI..MAX_MNOZSTVI && c in -MAX_CENA..MAX_CENA) nasob(m, c) else null
+        // id předvolby je kladné (AUTOINCREMENT); 0 a záporné nikdy neexistuje
+        val predvolbaOk = p.predvolba == null || p.predvolba.hodnota > 0
         val platna = nazev.length in 1..MAX_NAZEV && !ValidaceTextu.obsahujeZakazany(nazev) && m != 0L &&
-            cc in -MAX_CENA..MAX_CENA && soucin != null && cc == deleniOdNuly(soucin, TISICIN_KUS)
+            cc in -MAX_CENA..MAX_CENA && soucin != null && cc == deleniOdNuly(soucin, TISICIN_KUS) && predvolbaOk
         return if (platna) p.copy(nazev = nazev) else null
     }
 
