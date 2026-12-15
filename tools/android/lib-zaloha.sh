@@ -107,6 +107,14 @@ uloz_stav() {
     *"currently enabled"*) PUVODNI_ZAPNUTO=true ;;
     *) PUVODNI_ZAPNUTO=false ;;
   esac
+  # Návrat do „bmgr enable false“ spustí v systému inicializaci (smazání) úložiště VŠECH transportů záloh
+  # („Initializing (wiping) backup transport storage“, ověřeno na API 37). Na telefonu s vypnutou zálohou proto
+  # test nespouštět – jen na emulátoru, kde nic cizího není.
+  if [ "$PUVODNI_ZAPNUTO" = "false" ] && ! je_emulator; then
+    rm -rf "$TMP_ZALOHA"
+    TMP_ZALOHA=""
+    chyba "záloha je na telefonu vypnutá; test by ji zapnul a při návratu systém smaže úložiště transportů záloh – spusť ho na emulátoru"
+  fi
   PUVODNI_TRANSPORT=$(a bmgr list transports | grep -E '^ *\*' | head -1 | sed -e 's/^[ *]*//' || true)
   PUVODNI_TRANSPORT=$(hodnota_ze_zarizeni "$PUVODNI_TRANSPORT")
   PUVODNI_LOCAL_PARAMS=$(hodnota_ze_zarizeni "$(a settings get secure backup_local_transport_parameters)")

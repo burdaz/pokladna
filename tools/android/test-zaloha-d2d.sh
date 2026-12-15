@@ -35,6 +35,13 @@ uloz_stav
 trap vrat_stav EXIT
 
 over_nezastavena
+# kontrolní soubory ve všech zálohovaných doménách (file, database, sharedpref): bez nich by na čisté instalaci bez
+# tržeb byly v datech jen soubory z no_backup/ (vyloučené vždy) a test by pravidla domén neprověřil
+adb shell run-as "$BALICEK" mkdir -p files databases shared_prefs >/dev/null \
+  || chyba "run-as mkdir selhal (kontrolní soubory nelze vytvořit)"
+for kontrolni in files/r9-kontrola.txt databases/r9-kontrola.db shared_prefs/r9-kontrola.xml; do
+  adb shell run-as "$BALICEK" touch "$kontrolni" >/dev/null || chyba "run-as touch $kontrolni selhal"
+done
 soubory_aplikace > "$TMP_ZALOHA/pred.txt"
 pocet_pred=$(wc -l < "$TMP_ZALOHA/pred.txt" | tr -d ' ')
 [ "$pocet_pred" -gt 0 ] || neprukazne "aplikace nemá žádné soubory (není co testovat); spusť ji a vytvoř testovací tržby PG"
@@ -49,9 +56,12 @@ a bmgr transport "'$d2d_transport'" >/dev/null
 info "bmgr backupnow --non-incremental $BALICEK"
 vystup=$(a bmgr backupnow --non-incremental "$BALICEK" 2>&1) || vystup="$vystup"$'\n'"(bmgr skončil s chybou)"
 printf '%s\n' "$vystup"
-if printf '%s\n' "$vystup" | grep -q 'with result: Success'; then
+# rozhoduje řádek balíčku („Package … with result: …“), ne souhrn „Backup finished with result: Success“,
+# který systém vypíše i po odmítnutí balíčku transportem
+radek_balicku=$(printf '%s\n' "$vystup" | grep -F "Package $BALICEK with result:" || true)
+if printf '%s\n' "$radek_balicku" | grep -q 'with result: Success$'; then
   info "záloha proběhla (Success) – lze ověřit obnovu"
-elif printf '%s\n' "$vystup" | grep -qi 'not allowed'; then
+elif printf '%s\n' "$radek_balicku" | grep -qi 'not allowed'; then
   neprukazne "záloha odmítnuta (Backup is not allowed); stopped=$(stav_stopped). Nelze ověřit, že by obnova nic nepřenesla – zkontroluj pozitivní kontrolu (build s allowBackup=true)"
 else
   chyba "bmgr backupnow neskončil výsledkem Success ani „not allowed“ (výpis výše)"

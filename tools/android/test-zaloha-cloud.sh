@@ -37,7 +37,7 @@ vystup=$(a bmgr backupnow "$BALICEK" 2>&1 || true)
 printf '%s\n' "$vystup"
 
 vysledek=0
-if printf '%s\n' "$vystup" | grep -Eiq 'not allowed|not eligible|ineligible'; then
+if printf '%s\n' "$vystup" | grep -F "Package $BALICEK with result:" | grep -Eiq 'not allowed|not eligible|ineligible'; then
   info "bmgr: záloha odmítnuta – OK"
 else
   echo "✖ bmgr backupnow nehlásí zákaz zálohy („Backup is not allowed“); záloha mohla proběhnout" >&2
