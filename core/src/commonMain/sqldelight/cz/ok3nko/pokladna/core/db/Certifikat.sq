@@ -65,8 +65,9 @@ INSERT INTO certifikat (alias, der, otisk_sha256, subjekt, eic, vydavatel, vydav
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- Aktivní certifikát (nejvýš jeden) – jediný dotaz pro všechny čtenáře: fronta (docs/28 kap. 3.4, 9 [F7]: pokus
--- z DB, T4 kontroluje platnost a prefix aliasu), detekce zařízení (docs/24 kap. 2.4: alias pro existujeAlias),
--- import (docs/31 kap. 5.2: předchozí aktivní, InfoCertifikatu) a konfigurace (kap. 5.6: EIC_JINY_NEZ_CERTIFIKAT)
+-- z DB, T4 kontroluje platnost a přesný tvar aliasu `AliasKlice` – prefix + otisk16 z otisk_sha256), detekce
+-- zařízení (docs/24 kap. 2.4: alias pro existujeAlias), import (docs/31 kap. 5.2: předchozí aktivní,
+-- InfoCertifikatu) a konfigurace (kap. 5.6: EIC_JINY_NEZ_CERTIFIKAT)
 aktivni:
 SELECT id, alias, der, eic, platny_od, platny_do, otisk_sha256, vydavatel FROM certifikat WHERE aktivni = 1;
 

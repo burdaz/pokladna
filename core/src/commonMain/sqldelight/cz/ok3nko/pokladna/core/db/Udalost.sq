@@ -235,6 +235,13 @@ SELECT detail FROM udalost
 WHERE typ = 'BLOKACE' AND id > :idZasahu
   AND (instr(detail, ';zdroj=ZAPIS;') > 0 OR instr(detail, ';zdroj=ODESLI;') > 0);
 
+-- docs/31 kap. 5.7 (řez certifikátu): poslední aktivace aktivního certifikátu (detail 'id=<id>;…;pokus=<n>'); typ v SQL,
+-- aby fronta nepotřebovala TypUdalosti.CERTIFIKAT_* (kontrola-sql Z17)
+posledniAktivaceCertifikatu:
+SELECT detail FROM udalost
+WHERE typ = 'CERTIFIKAT_AKTIVACE' AND :prefix = substr(detail, 1, length(:prefix))
+ORDER BY id DESC LIMIT 1;
+
 -- docs/31 kap. 5.7 (řez certifikátu): poslední opakovaný import aktivního certifikátu (detail 'id=<id>;…;opakovany=1;…')
 posledniOpakovanyImport:
 SELECT detail FROM udalost

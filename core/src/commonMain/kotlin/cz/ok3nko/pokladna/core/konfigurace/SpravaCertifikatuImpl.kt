@@ -31,7 +31,7 @@ import kotlin.coroutines.cancellation.CancellationException
  * Import a aktivace certifikátu (docs/31 kap. 5.2, N13) – **jediný soubor** se zápisem certifikátu a jeho auditu
  * (`zapsatImportCertifikatu`, `zapsatAktivaciCertifikatu`; kontrola-sql Z17).
  *
- * - Pod `PokladnaCore.zamekCertifikatu` (jeden na DB): kontroly → klíč → transakce → úklid → háček.
+ * - Pod `PokladnaCore.zamekCertifikatu` (jeden na DB): kontroly → klíč → transakce → háček → úklid.
  * - Pořadí v transakci: v každé větvi je posledním záznamem `udalost` před `aktivovat` `CERTIFIKAT_AKTIVACE`
  *   s `id=<aktivovaný>;` (trigger `certifikat_aktivace_audit`); audit nese řez `pokus=<max id pokusu>` (kap. 5.7).
  * - Selhání transakce → klíč se nemaže (nejistý commit; další import je idempotentní).
@@ -113,8 +113,8 @@ internal class SpravaCertifikatuImpl(private val core: PokladnaCore, private val
             core.brana.operace { core.brana.hlidej { core.db.cti(ov) } }
         }
         val tedRef = Lhuty.tedRef(core.ted(), core.stavRady.casFs, cteni.datPrij)
-        if (ov.leaf.platnyDo <= tedRef + REZERVA_S) return konec(DuvodOdmitnutiImportu.Prosly)
-        if (ov.leaf.platnyOd > tedRef + REZERVA_S) return konec(DuvodOdmitnutiImportu.JesteNeplati)
+        if (ov.leaf.platnyDo <= tedRef + Lhuty.REZERVA_PLATNOSTI_S) return konec(DuvodOdmitnutiImportu.Prosly)
+        if (ov.leaf.platnyOd > tedRef + Lhuty.REZERVA_PLATNOSTI_S) return konec(DuvodOdmitnutiImportu.JesteNeplati)
         val varovani = varovani(shoda, cteni, tedRef)
         val nepotvrzena = varovani.filter { it.vyzadujePotvrzeni }.toSet() - potvrzena
         if (nepotvrzena.isNotEmpty()) {
@@ -293,10 +293,13 @@ internal class SpravaCertifikatuImpl(private val core: PokladnaCore, private val
 
     // --- po commitu ---
 
-    /** Kroky 7–8 (v `NonCancellable`): úklid [C8 A] a háček; chyba = log W, výsledek zůstává `Aktivovan`. */
+    /**
+     * Kroky po commitu (v `NonCancellable`): háček, pak úklid [C8 A]; chyba = log W, výsledek zůstává `Aktivovan`.
+     * Háček (jen `scope.launch`) jde **před** úklidem (review po merge PR 6): úklid dělá I/O na úložišti klíčů
+     * a zaseknutí nesmí oddálit doslání tržeb.
+     */
     private suspend fun poCommitu(tx: Tx.Aktivovano, varovani: Set<VarovaniCertifikatu>, tedRef: Long): ImportVysledek {
         core.log?.i { "Certifikát aktivován: id=${tx.id}, ${tx.zmena}" }
-        uklid(tedRef)
         try {
             core.poAktivaciCertifikatu.po(tx.zmena)
         } catch (e: CancellationException) {
@@ -305,6 +308,7 @@ internal class SpravaCertifikatuImpl(private val core: PokladnaCore, private val
             // po commitu je háček jen doplněk: výsledek importu nemění (kap. 7 „po commitu“)
             core.log?.w { "Háček po aktivaci certifikátu selhal: ${e::class.simpleName}" }
         }
+        uklid(tedRef)
         return ImportVysledek.Aktivovan(tx.id, tx.zmena, varovani.filterNot { it.vyzadujePotvrzeni }.toSet())
     }
 
@@ -398,9 +402,6 @@ internal class SpravaCertifikatuImpl(private val core: PokladnaCore, private val
     }
 
     internal companion object {
-        /** Rezerva platnosti proti `tedRef` (docs/28 kap. 6.3, ke 8; docs/31 kap. 5.2). */
-        const val REZERVA_S = 600L
-
         /** `BRZY_KONCI`: `platny_do < tedRef + 21 dní` (docs/31 kap. 12 [D]). */
         const val BRZY_KONCI_S = 21L * 86_400
 

@@ -31,8 +31,13 @@ internal object PolitikaProstredi {
     }
 
     /**
-     * Alias certifikátu odpovídá prostředí DB (D12, bz 6): přesný tvar `AliasKlice` (prefix prostředí + otisk16);
-     * literály prefixů jen v `AliasKlice.kt` (kontrola-klice K6, PR 4b).
+     * Alias certifikátu odpovídá prostředí DB a certifikátu (D12, bz 6; review po merge PR 6): přesný tvar
+     * `AliasKlice` (prefix prostředí + otisk16) svázaný s otiskem certifikátu, `alias == AliasKlice.pro(prostredi,
+     * otisk)`. Literály prefixů jen v `AliasKlice.kt` (kontrola-klice K6). Otisk mimo tvar 64 malé hex → `false`
+     * (fail-closed; schéma ho jinak nepustí).
      */
-    fun aliasOdpovida(alias: String, prostredi: EetEnvironment): Boolean = AliasKlice.platny(prostredi, alias)
+    fun aliasOdpovida(alias: String, otiskSha256: String, prostredi: EetEnvironment): Boolean =
+        OTISK.matches(otiskSha256) && alias == AliasKlice.pro(prostredi, otiskSha256)
+
+    private val OTISK = Regex("[0-9a-f]{64}")
 }

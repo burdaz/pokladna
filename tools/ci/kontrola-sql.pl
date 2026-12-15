@@ -237,15 +237,11 @@ my @ZAKAZY = (
     { id => 'Z17', jen_kt => 1, re => qr/\b(?:zapsatImportCertifikatu|zapsatAktivaciCertifikatu)\b/,
       povoleno => sub { relativni($_[0]) =~ m{^$CORE/konfigurace/SpravaCertifikatuImpl\.kt$} } },
     #      review 4b (op 2): typ auditu certifikátu (obejití labelů přes obecné zapsat) jen v importu, ve výčtu
-    #      (model/Vycty.kt; definice „CERTIFIKAT_…(“ vzor nechytá) a ve čtení řezu fronty PR 6
-    #      (fronta/RepozitarFronty.kt: jen CERTIFIKAT_AKTIVACE v posledniTypuSPrefixem; opakovaný import čte label
-    #      posledniOpakovanyImport s typem v SQL – ověřeno po merge, docs/31 O-46); i import člena výčtu
+    #      (model/Vycty.kt; definice „CERTIFIKAT_…(“ vzor nechytá); i import člena výčtu. Fronta čte řez
+    #      certifikátu jen labely s typem v SQL (posledniAktivaceCertifikatu, posledniOpakovanyImport; docs/31 O-46,
+    #      review po merge PR 6) – výjimka pro fronta/RepozitarFronty.kt zrušena
     { id => 'Z17', jen_kt => 1, re => qr/\bTypUdalosti\s*\.\s*CERTIFIKAT_(?:IMPORT|AKTIVACE)\b/,
-      povoleno => sub {
-          my ($f, $m) = @_; my $r = relativni($f);
-          $r =~ m{^$CORE/(?:konfigurace/SpravaCertifikatuImpl|model/Vycty)\.kt$}
-              || ($r =~ m{^$CORE/fronta/RepozitarFronty\.kt$} && $m =~ /AKTIVACE\z/);
-      } },
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/(?:konfigurace/SpravaCertifikatuImpl|model/Vycty)\.kt$} } },
     #      a zápis certifikátu (vložení, aktivace, deaktivace) taky jen tam
     { id => 'Z17', jen_kt => 1, re => qr/\bcertifikatQueries\s*\.\s*(?:vlozit|aktivovat|deaktivovat)\b|::\s*(?:aktivovat|deaktivovat)\b/,
       povoleno => sub { relativni($_[0]) =~ m{^$CORE/konfigurace/SpravaCertifikatuImpl\.kt$} } },

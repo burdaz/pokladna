@@ -10,10 +10,10 @@ import kotlin.time.Duration
 /**
  * Úložiště klíče certifikátu [F7]: jen klíč; certifikát (id, alias, DER, platnost) čte `core` z DB. Bez I/O při
  * vytvoření; chyby klíče se projeví v `sign()` a klasifikuje je `eet` (`EetPodpisException`). `core` před voláním
- * ověří prefix aliasu podle prostředí DB (`eet-prod-`/`eet-pg-`, D12) a podepisovač vytvoří pro každý pokus znovu
- * (bz 6). Požadavky na PR 4/7: (a) veřejný klíč pod aliasem musí odpovídat [certifikatDer], jinak `KLIC_CHYBI`;
- * (b) iOS `kSecAttrService` podle prostředí; (c) klíč neexportovatelný, podepisovač bez kešování přes změnu
- * certifikátu.
+ * ověří přesný tvar aliasu `AliasKlice` (prefix prostředí DB + otisk16 certifikátu, D12) a podepisovač vytvoří
+ * pro každý pokus znovu (bz 6). Požadavky na PR 4/7: (a) veřejný klíč pod aliasem musí odpovídat [certifikatDer],
+ * jinak `KLIC_CHYBI`; (b) iOS `kSecAttrService` podle prostředí; (c) klíč neexportovatelný, podepisovač bez
+ * kešování přes změnu certifikátu.
  */
 fun interface UlozisteKlicu {
     fun podepisovac(prostredi: EetEnvironment, alias: String, certifikatDer: ByteArray): EetSigner

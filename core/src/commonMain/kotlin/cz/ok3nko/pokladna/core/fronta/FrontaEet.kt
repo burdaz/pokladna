@@ -650,10 +650,10 @@ internal class FrontaEet(
         if (podpis.zaseknuty && !zaznamenatZaseknuti) return Vysledek.PodpisZaseknuty
         val cert = repo.aktivniCertifikat() ?: return Vysledek.Blokovano(Blokace.CERT_NEPOUZITELNY)
         val datPrij = repo.cti { pokusQueries.datPrijOvereny().executeAsOneOrNull()?.dat_prij }
-        if (cert.platnyDo <= tedRef(datPrij) + VyhodnoceniBlokaci.REZERVA_PLATNOSTI_S) {
+        if (cert.platnyDo <= tedRef(datPrij) + Lhuty.REZERVA_PLATNOSTI_S) {
             return Vysledek.Blokovano(Blokace.CERT_NEPOUZITELNY) // ke 8
         }
-        if (!PolitikaProstredi.aliasOdpovida(cert.alias, prostredi)) { // bz 6
+        if (!PolitikaProstredi.aliasOdpovida(cert.alias, cert.otiskSha256, prostredi)) { // bz 6
             trvaleNepovoleno("alias")
             return Vysledek.Blokovano(Blokace.PROSTREDI_NEPOVOLENO)
         }

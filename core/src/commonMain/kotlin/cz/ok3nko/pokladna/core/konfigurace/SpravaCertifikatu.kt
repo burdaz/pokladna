@@ -16,7 +16,7 @@ import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 interface SpravaCertifikatu {
     /**
      * Import [p12] do DB tohoto prostředí (docs/31 kap. 5.2): kontroly, klíč, aktivace s auditem v jedné transakci,
-     * úklid klíčů [C8 A] a háček fronty. [p12] **zavírá volající** (i po [ImportVysledek.VyzadujePotvrzeni] ho drží
+     * háček fronty a úklid klíčů [C8 A]. [p12] **zavírá volající** (i po [ImportVysledek.VyzadujePotvrzeni] ho drží
      * jen po dobu dialogu, docs/31 kap. 5.1). [potvrzena] = **sjednocení všech** varování, která obsluha v tomto
      * dialogu dosud výslovně potvrdila (opakované volání po `VyzadujePotvrzeni` musí nést i dřív potvrzená).
      * Ven propadá jen zrušení před vstupem do transakce; transakce a kroky po commitu běží v `NonCancellable`.

@@ -53,7 +53,7 @@ class CertifikatSchemaTest {
                 "certifikat",
                 t.certifikatRadek(
                     "eet-pg-0000000000000002",
-                ) + ("otisk_sha256" to "'${"a".repeat(48)}0000000000000001'"),
+                ) + ("otisk_sha256" to "'0000000000000001${"a".repeat(48)}'"),
             ),
             "certifikat",
         )

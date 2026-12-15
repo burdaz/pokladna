@@ -387,8 +387,11 @@ ocekavej 1 "Z17 TypUdalosti . CERTIFIKAT_IMPORT s mezerami" "$(vzorekCesta $K/Po
 ocekavej 1 "Z17 import CERTIFIKAT_AKTIVACE" "$(vzorekCesta $K/prodej/A.kt 'import cz.ok3nko.pokladna.core.model.TypUdalosti.CERTIFIKAT_AKTIVACE')"
 ocekavej 0 "Z17 TypUdalosti.CERTIFIKAT_* v importu certifikátu" "$(vzorekCesta $K/konfigurace/SpravaCertifikatuImpl.kt 'val t = TypUdalosti.CERTIFIKAT_IMPORT')"
 ocekavej 0 "Z17 CERTIFIKAT_* ve výčtu" "$(vzorekCesta $K/model/Vycty.kt 'CERTIFIKAT_AKTIVACE("CERTIFIKAT_AKTIVACE"), val x = TypUdalosti.CERTIFIKAT_IMPORT')"
-ocekavej 0 "Z17 čtení řezu ve frontě (PR 6)" "$(vzorekCesta $K/fronta/RepozitarFronty.kt 'udalostQueries.posledniTypuSPrefixem(TypUdalosti.CERTIFIKAT_AKTIVACE, p)')"
-ocekavej 1 "Z17 CERTIFIKAT_IMPORT ve frontě (jen AKTIVACE)" "$(vzorekCesta $K/fronta/RepozitarFronty.kt 'udalostQueries.posledniTypuSPrefixem(TypUdalosti.CERTIFIKAT_IMPORT, p)')"
+ocekavej 0 "Z17 čtení řezu ve frontě labely s typem v SQL" "$(vzorekCesta $K/fronta/RepozitarFronty.kt 'udalostQueries.posledniAktivaceCertifikatu(p); udalostQueries.posledniOpakovanyImport(p)')"
+ocekavej 1 "Z17 TypUdalosti.CERTIFIKAT_AKTIVACE ve frontě" "$(vzorekCesta $K/fronta/RepozitarFronty.kt 'udalostQueries.posledniTypuSPrefixem(TypUdalosti.CERTIFIKAT_AKTIVACE, p)')"
+ocekavej 1 "Z17 TypUdalosti.CERTIFIKAT_IMPORT ve frontě" "$(vzorekCesta $K/fronta/RepozitarFronty.kt 'udalostQueries.posledniTypuSPrefixem(TypUdalosti.CERTIFIKAT_IMPORT, p)')"
+ocekavej 1 "Z17 zápis CERTIFIKAT_AKTIVACE ve frontě přes zapsat" "$(vzorekCesta $K/fronta/RepozitarFronty.kt 'udalostQueries.zapsat(t, TypUdalosti.CERTIFIKAT_AKTIVACE, d)')"
+ocekavej 1 "Z17 zápis CERTIFIKAT_AKTIVACE ve frontě labelem" "$(vzorekCesta $K/fronta/RepozitarFronty.kt 'udalostQueries.zapsatAktivaciCertifikatu(t, d)')"
 ocekavej 0 "Z17 čtení certifikátu volné" "$(vzorekCesta $K/rada/VolbaZ.kt 'certifikatQueries.aktivni().executeAsOneOrNull()')"
 
 # Známé chyby kontroly (tester 5a, obdoba @Ignore): obejití Z15c/Z15d/Z16 a falešná hlášení. Nepočítají se do

@@ -38,6 +38,19 @@ class UklidASoubehCertifikatuTest {
         assertEquals(false, platny in k.smazane)
     }
 
+    /** Review po merge PR 6 (op 6): háček (jen `scope.launch`) proběhne před úklidem klíčů (I/O úložiště). */
+    @Test
+    fun hacekPredUklidem() = sCore { adresar ->
+        val c = Otevirac(adresar).ok()
+        val (prosly, _) = c.neaktivni()
+        val k = FakeSpravaKlicu()
+        val smazanoPriHacku = mutableListOf<Int>()
+        c.poAktivaciCertifikatu = PoAktivaciCertifikatu { smazanoPriHacku += k.smazane.size }
+        assertIs<ImportVysledek.Aktivovan>(c.spravaCertifikatu(k).importuj(PG_A))
+        assertEquals(listOf(0), smazanoPriHacku)
+        assertEquals(listOf(prosly), k.smazane)
+    }
+
     /** Aliasy zapsané v tomto běhu se nemažou ani prošlé. */
     @Test
     fun uklidNesmazeZapsaneVTomtoBehu() = sCore { adresar ->
