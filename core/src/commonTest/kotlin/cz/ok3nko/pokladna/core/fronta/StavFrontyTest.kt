@@ -85,19 +85,29 @@ class StavFrontyTest {
         assertEquals(VysledekDavky.Neaktivni(DuvodNeaktivity.ZAVRENO), realne { c.fronta.zpracuj(Spoustec.RUCNE) })
     }
 
+    /**
+     * D3: ≥ 5× kód 8 a nejstarší ≥ 24 h. Posun hodin o 30 000 s (> 1 h) vždy ukončí backoff tržby i globální
+     * backoff, takže přepočet stavu správně zařadí `PLAN` (review PR 6, op 1) a ten odešle další pokus. Dřív test
+     * posouval hodiny i po pátém pokusu a počítal jen s ručními: na pomalém zařízení (emulátor API 31) stihl `PLAN`
+     * ze závěrečného přepočtu šestý pokus. Pokusy 2–5 proto dělá tento `PLAN` (jeden na každý konec backoffu, test
+     * na každý počká) a po pátém se hodiny neposouvají – backoff pátého pokusu nevyprší a nic dalšího se nezařadí.
+     */
     @Test
     fun opakovana8D3() = sCore { a ->
         val f = FrontaTest(a)
         val c = f.otevri(trzeb = 1)
         f.odesilac.skript(docasna(8))
-        repeat(5) {
-            realne { c.fronta.zpracuj(Spoustec.RUCNE) }
-            f.hodiny.posun(30_000)
+        realne { c.fronta.zpracuj(Spoustec.RUCNE) }
+        for (n in 2L..5L) {
+            f.hodiny.posun(30_000) // nejstarší 8 po čtyřech posunech: 120 000 s ≥ 24 h
+            c.stav() // konec backoffu tržby → PLAN (nejvýš jednou na týž konec)
+            cekejNa { c.pocet(POKUSU_8) == n && !c.frontaImpl.pruchodBezi }
         }
         assertEquals(1, c.stav().opakovana8)
         val st = assertIs<StavEetTrzby.Ceka>(realne { c.fronta.stavTrzby(TrzbaId(1)).first() })
         assertTrue(st.opakovana8)
         assertEquals(5, st.pokusu)
+        assertEquals(5L, c.pocet("SELECT count(*) FROM pokus_odeslani"))
     }
 
     @Test
@@ -286,4 +296,9 @@ class StavFrontyTest {
     }
 
     private fun cz.ok3nko.pokladna.core.PokladnaCore.pocetNull(sql: String): Long? = driver.dotazLong(sql)
+
+    private companion object {
+        /** Dokončené pokusy s kódem 8 (stav `PROBIHA` se nepočítá). */
+        const val POKUSU_8 = "SELECT count(*) FROM pokus_odeslani WHERE stav = 'DOCASNA_CHYBA' AND kod_chyby = 8"
+    }
 }
