@@ -185,7 +185,8 @@ BEGIN SELECT RAISE(ABORT, 'potvrzeni bez prijateho pokusu'); END;
 
 -- Q-d A (autor 15. 12. 2026; 4. pojistka brány B-2, F6, docs/26 D11): mimo PLAYGROUND potvrdit jen s přijatým
 -- pokusem téže tržby (stejný POK a dat_prij), jehož podpis odpovědi FS byl ověřen (podpis_overen = 1; NULL i 0 =
--- neověřeno). Fail-closed: bez db_info se chová jako PRODUKCE. Vyměnitelný (Z11): fáze 5 může zpřesnit.
+-- neověřeno). Fail-closed: bez db_info se chová jako PRODUKCE. NEvyměnitelný (autor 15. 12. 2026, Z11): zpřísnit
+-- jde jen novým triggerem bez DROP, oslabení vyžaduje nové rozhodnutí autora (přestavba schématu s review).
 CREATE TRIGGER trzba_potvrzeni_podpis BEFORE UPDATE OF stav_eet, pok, dat_prij ON trzba
 WHEN new.stav_eet IS 'POTVRZENA'
  AND NOT EXISTS (SELECT 1 FROM db_info WHERE id = 1 AND prostredi = 'PLAYGROUND')

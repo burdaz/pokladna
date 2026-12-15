@@ -3,7 +3,8 @@
 #   vymenitelny<TAB>objekt<TAB>důvod                      – objekt, který smí .sqm vyměnit (jinak DROP nikdy);
 #   cesta/k/souboru.sqm<TAB>objekt<TAB>důvod<TAB>review   – v tomto .sqm DROP objektu s CREATE téhož typu a názvu.
 # Evidence se nepřestavuje (jen ADD COLUMN, Q3 A). Nevyměnitelné jsou zejména trzba_data_nemenna (neměnnost Dat),
-# trzba_vznik, trzba_nemazat a ostatní stráže evidence – řádek .sqm pro ně kontrola odmítne jako chybný seznam.
+# trzba_potvrzeni a trzba_potvrzeni_podpis (pojistka B-2, Q-d A, autor 15. 12. 2026), trzba_vznik, trzba_nemazat
+# a ostatní stráže evidence – řádek .sqm pro ně kontrola odmítne jako chybný seznam.
 #
 # Vyměnitelné objekty (O11 [F2], docs/28 kap. 3.3; schémový PR před zmrazením v1): výčty a konzistence, které se mění,
 # nejsou v CHECK tabulek evidence, ale v triggerech (dvojice _i/_u se vyměňují spolu, fail-closed NOT IN).
@@ -19,4 +20,3 @@ vymenitelny	cislo_propadnuti_u	O11: výčet cislo_dokladu.duvod_propadnuti (UPDA
 vymenitelny	trzba_storno	O10: vazba storna, duvod_bez_vazby, puvodni_porad_cis, limit storen
 vymenitelny	trzba_vazba_nemenna	O10/N11: neměnnost vazby storna s výjimkou auditovaného ročního mazání
 vymenitelny	trzba_porad_cis	R17 (a): náprava odmítnuté tržby se stejným porad_cis (docs/16 kap. 4.6)
-vymenitelny	trzba_potvrzeni_podpis	Q-d A: potvrzení mimo PLAYGROUND jen s ověřeným podpisem odpovědi FS (B-2)
