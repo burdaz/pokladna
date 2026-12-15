@@ -98,8 +98,8 @@ class ImportCertifikatuDoplnekTest {
 
     /**
      * `tedRef` = max(hodiny, čas FS, ověřený `dat_prij`) (kap. 5.2): hodiny pozadu před `platny_od`, ale přijatý
-     * pokus s `|dat_prij − dat_odesl| ≤ 600` posune `tedRef` → import projde. Potvrzená tržba se do
-     * `EIC_FRONTA_JINY` nepočítá.
+     * pokus s platným měřením času (label `datPrijOvereny`, PR 8) posune `tedRef` → import projde. Potvrzená
+     * tržba se do `EIC_FRONTA_JINY` nepočítá.
      */
     @Test
     fun tedRefZOverenehoDatPrij() = sCore { adresar ->
@@ -110,15 +110,15 @@ class ImportCertifikatuDoplnekTest {
         o.hodiny.cas = leafA.platnyOd - 601
         val s = c.spravaCertifikatu(FakeSpravaKlicu())
         assertEquals(ImportVysledek.Odmitnut(DuvodOdmitnutiImportu.JesteNeplati), s.importuj(PG_A))
-        t.potvrd(t.trzba()) // dat_prij = dat_odesl = t.cas
+        t.potvrd(t.trzba(), odchylkaCasuS = 0) // dat_prij = dat_odesl = t.cas, platné měření
         val r = assertIs<ImportVysledek.Aktivovan>(s.importuj(PG_A))
         assertEquals(ZmenaCertifikatu.NOVY, r.zmena)
         assertEquals(emptySet(), r.info)
     }
 
     /**
-     * Neověřený `dat_prij` (odchylka od `dat_odesl` > 300 s – label `datPrijOvereny` po PR 6, týž jako fronta) se
-     * do `tedRef` nepočítá.
+     * Neověřený `dat_prij` (`|odchylka_casu_s|` > `VypocetCasu.MEZ_DB_S` = 287 s – label `datPrijOvereny` po PR 8,
+     * týž jako fronta) se do `tedRef` nepočítá.
      */
     @Test
     fun neoverenyDatPrijSeNepocita() = sCore { adresar ->
@@ -128,14 +128,15 @@ class ImportCertifikatuDoplnekTest {
         val a = t.trzba()
         val p = t.pokus(a)
         val pok = t.pokProstredi(t.uuid(p))
-        t.ukonci(p, StavPokusu.PRIJATO, pok = pok, datPrij = t.cas + 301)
+        // odchylka = čas zařízení (dat_odesl = t.cas) − čas FS (dat_prij)
+        t.ukonci(p, StavPokusu.PRIJATO, pok = pok, datPrij = t.cas + 288, odchylkaCasuS = -288)
         o.hodiny.cas = leafA.platnyOd - 601
         val s = c.spravaCertifikatu(FakeSpravaKlicu())
         assertEquals(ImportVysledek.Odmitnut(DuvodOdmitnutiImportu.JesteNeplati), s.importuj(PG_A, fronta))
-        // kontrola: ověřený dat_prij (odchylka 300 s) tedRef posune
+        // kontrola: ověřený dat_prij (odchylka na mezi 287 s) tedRef posune
         val b = t.trzba()
         val pb = t.pokus(b)
-        t.ukonci(pb, StavPokusu.PRIJATO, pok = t.pokProstredi(t.uuid(pb)), datPrij = t.cas + 300)
+        t.ukonci(pb, StavPokusu.PRIJATO, pok = t.pokProstredi(t.uuid(pb)), datPrij = t.cas + 287, odchylkaCasuS = -287)
         assertIs<ImportVysledek.Aktivovan>(s.importuj(PG_A, fronta))
     }
 

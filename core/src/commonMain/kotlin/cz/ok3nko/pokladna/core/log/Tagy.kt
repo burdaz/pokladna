@@ -8,6 +8,7 @@ object Tagy {
     const val EET = "Eet"
     const val FRONTA = "Fronta"
     const val DB = "Db"
+    const val CAS = "Cas"
     const val RADA = "Rada"
     const val PRODEJ = "Prodej"
     const val TISK = "Tisk"

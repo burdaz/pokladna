@@ -7,6 +7,7 @@ import app.cash.sqldelight.db.SqlDriver
 import co.touchlab.kermit.Logger
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.cas.HlidaniCasuZaklad
+import cz.ok3nko.pokladna.core.cas.StavCasu
 import cz.ok3nko.pokladna.core.db.BranaDb
 import cz.ok3nko.pokladna.core.db.DbZavrenaException
 import cz.ok3nko.pokladna.core.db.DuvodPoskozeni
@@ -594,7 +595,39 @@ class PokladnaCore internal constructor(
     }
 
     /** Hlídání času po přijetí (docs/28 kap. 13); `ZapisCasuFs` implementuje stav řady (Z14c). */
-    private val hlidaniCasu = HlidaniCasuZaklad(stavRady, log) { prepocitejUpozorneniCasu() }
+    internal val hlidaniCasu = HlidaniCasuZaklad(
+        stavRady,
+        logger?.withTag(Tagy.CAS),
+        prostredi,
+        hodiny,
+        zapis.dispatcher,
+    ) { prepocitejUpozorneniCasu() }
+
+    /** Stav hodin proti času FS (docs/29 kap. 3.2): jediný zdroj odchylky pro UI (O-C6). */
+    val cas: StateFlow<StavCasu> get() = hlidaniCasu.stav
+
+    /**
+     * Přepočet [cas] z kotvy bez DB (změna hodin nebo časového pásma, návrat do popředí; volá `shared`). Levné,
+     * na zápisovém dispečeru (docs/29 kap. 3.2, 11).
+     */
+    fun prepocitejCas() {
+        scope.launch(zapis.dispatcher) { hlidaniCasu.prepocitej() }
+    }
+
+    init {
+        nactiCasPriOtevreni()
+    }
+
+    /** Id poslední tržby (O-C8) a poslední potvrzení odchylky z DB; selhání jen log (kotva i 2a fungují bez nich). */
+    private fun nactiCasPriOtevreni() {
+        try {
+            brana.hlidej { hlidaniCasu.nactiPriOtevreni(db) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            log?.w { "Načtení stavu hlídání času: ${e::class.simpleName}" }
+        }
+    }
 
     /**
      * Fronta EET (docs/28): zdroj ověření podpisu odpovědi povinně z [ZdrojOvereniPodpisu.zdrojOvereniPro] (v3.1, bz;

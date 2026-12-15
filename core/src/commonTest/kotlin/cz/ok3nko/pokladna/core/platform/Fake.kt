@@ -6,11 +6,28 @@ import cz.ok3nko.eet.format.PragueTime
 /** Hodiny pro testy: [ted] nastavitelné, monotónní čas roste s [posun]. */
 internal class FakeHodiny(var cas: Long = 1_800_000_000L) : Hodiny {
     var monotonic = 0L
+
+    /** Pevná hodnota implementace (PR 8, docs/29 kap. 2.3); testy hlídání času ji zapínají. */
+    override var monotonicVcetneSpanku: Boolean = false
     override fun ted(): Long = cas
     override fun monotonicMs(): Long = monotonic
     fun posun(sekund: Long) {
         cas += sekund
         monotonic += sekund * 1000
+    }
+
+    /** Jen reálné hodiny `ted` (obsluha je přestaví); monotónní čas se nemění. */
+    fun skok(sekund: Long) {
+        cas += sekund
+    }
+
+    /**
+     * Spánek zařízení: reálný čas jde dál o [sekund]; monotónní čas jen když hodiny spánek počítají ([monoPocita]),
+     * jinak stojí (vadné hodiny).
+     */
+    fun spanek(sekund: Long, monoPocita: Boolean = monotonicVcetneSpanku) {
+        cas += sekund
+        if (monoPocita) monotonic += sekund * 1000
     }
 }
 

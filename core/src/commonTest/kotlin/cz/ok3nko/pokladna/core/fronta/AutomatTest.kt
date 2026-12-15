@@ -389,9 +389,10 @@ class AutomatTest {
         val f = FrontaTest(a)
         val c = f.otevri(trzeb = 1)
         assertEquals(VysledekDavky.Hotovo, realne { c.fronta.zpracuj(Spoustec.RUCNE) })
-        // PG: odchylka_casu_s ani podpis_overen se v PR 6 nezapisují
-        assertEquals(listOf("∅|∅"), c.driver.radky("SELECT odchylka_casu_s, podpis_overen FROM pokus_odeslani", 2))
-        assertEquals(null, c.driver.dotazLong("SELECT odchylka_casu_s FROM pokus_odeslani"))
+        // PG: podpis_overen se nezapisuje (do fáze 5), odchylka_casu_s od PR 8 z platného měření prvního zaslání
+        // (fake odesílač vrací dat_prij podle reálných hodin zprávy, `Hodiny` testu jsou umělé → hodnota se liší)
+        assertEquals(1L, c.driver.dotazLong("SELECT count(*) FROM pokus_odeslani WHERE odchylka_casu_s IS NOT NULL"))
+        assertEquals(null, c.driver.dotazLong("SELECT podpis_overen FROM pokus_odeslani"))
     }
 
     @Suppress("unused")

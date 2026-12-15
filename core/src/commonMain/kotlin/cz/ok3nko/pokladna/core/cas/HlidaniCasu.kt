@@ -48,21 +48,49 @@ internal interface HlidaniCasu {
 /** Poslední potvrzení času obsluhou z allowlistu důvodů ([DOH-8]). */
 internal class PotvrzeniCasu(val id: Long, val cas: Long)
 
-/** PR 8 rozšíří (poslední `ODCHYLKA_CASU` `zdroj=FS`). */
-internal class KontextCasu(val potvrzeni: PotvrzeniCasu?, val uzVyhodnoceno: Boolean)
+/**
+ * Vstup `vyhodnot` čtený v T5 (jen čtení). PR 8 (docs/29 kap. 9): [posledniAuditFsPasmo] = pásmo posledního auditu
+ * `zdroj=FS` v DB, [pamet] = snímek paměti (kotva, pásmo, limity podle mono), [monoMs] = monotónní čas čtení,
+ * [monoSpankuPocita] = příznak `Hodiny.monotonicVcetneSpanku` (bez něj se spánek nekontroluje, jinak by každé
+ * uspání dalo falešné `mono=NESPOLEHLIVE`), [potvrzeniOdchylky] = poslední potvrzení 2a z DB (včetně spotřeby;
+ * DB je autorita).
+ */
+internal class KontextCasu(
+    val potvrzeni: PotvrzeniCasu?,
+    val uzVyhodnoceno: Boolean,
+    val posledniAuditFsPasmo: PasmoCasu? = null,
+    val pamet: SnimekPameti = SnimekPameti(),
+    val monoMs: Long = 0,
+    val monoSpankuPocita: Boolean = false,
+    val potvrzeniOdchylky: PotvrzeniOdchylky? = null,
+)
 
 /**
- * [odchylkaPokusuS] → `odchylka_casu_s` v T5 (PR 6 vždy `null`); PR 8 rozšíří (interní měření).
- * [ulozitCasFs] → `ZapisCasuFs.poPrijeti` v [HlidaniCasu.poZapisu].
+ * [odchylkaPokusuS] → `odchylka_casu_s` v T5 (jen platné měření prvního zaslání, jinak `null`).
+ * [ulozitCasFs] → `ZapisCasuFs.poPrijeti` v [HlidaniCasu.poZapisu]. PR 8: [mereni], [pasmo], [monoNespolehlive],
+ * [trzbaNapredS] jsou vnitřní výsledek pro aktualizaci paměti v `poZapisu`.
  */
-internal class ZaverCasu(val udalosti: List<UdalostCasu>, val ulozitCasFs: Boolean, val odchylkaPokusuS: Long?) {
+internal class ZaverCasu(
+    val udalosti: List<UdalostCasu>,
+    val ulozitCasFs: Boolean,
+    val odchylkaPokusuS: Long?,
+    val mereni: Mereni? = null,
+    val pasmo: PasmoCasu? = null,
+    val monoNespolehlive: Boolean = false,
+    val trzbaNapredS: Long? = null,
+    /** Varování FS 4 a 5 z odpovědi se do `StavCasu` berou jen z ověřené odpovědi (PRODUKCE: podpis). */
+    val varovaniPlatna: Boolean = true,
+) {
     companion object {
         val PRAZDNY = ZaverCasu(emptyList(), ulozitCasFs = false, odchylkaPokusuS = null)
     }
 }
 
+/** Druh události času pro limity v paměti (docs/29 kap. 5.1); nemá vliv na zápis do DB. */
+internal enum class DruhAuditu { FS_PASMO, ZAHOZENI, MONO, TRZBA, JINY }
+
 /** Událost času (`ODCHYLKA_CASU`); [detail] jen čísla a výčty. Zapisuje ji v T5 `fronta/AuditFronty.kt` (Z17). */
-internal class UdalostCasu(val typ: TypUdalosti, val detail: String)
+internal class UdalostCasu(val typ: TypUdalosti, val detail: String, val druh: DruhAuditu = DruhAuditu.JINY)
 
 /**
  * Zápis času FS po přijetí (docs/28 kap. 13.2, 13.4). Implementuje `rada/StavRadyTrezor.kt` (sestaví `PokladnaCore`;

@@ -10,6 +10,7 @@ import cz.ok3nko.eet.odesilani.PripravenaZprava
 import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.cas.HlidaniCasu
 import cz.ok3nko.pokladna.core.cas.PrijetiFs
+import cz.ok3nko.pokladna.core.cas.VypocetCasu
 import cz.ok3nko.pokladna.core.db.BranaDb
 import cz.ok3nko.pokladna.core.db.DbZavrenaException
 import cz.ok3nko.pokladna.core.db.PokladnaDb
@@ -457,7 +458,8 @@ internal class FrontaEet(
     /** Blokace z DB (kap. 5.1); `tedRef` z ověřeného času. */
     internal suspend fun blokace(): StavBlokaci {
         val (s, datPrij) = repo.cti {
-            with(repo) { snimek(politika()) } to pokusQueries.datPrijOvereny().executeAsOneOrNull()?.dat_prij
+            with(repo) { snimek(politika()) } to
+                pokusQueries.datPrijOvereny(VypocetCasu.MEZ_DB_S).executeAsOneOrNull()?.dat_prij
         }
         return VyhodnoceniBlokaci.vyhodnot(s, hodiny.ted(), tedRef(datPrij), p.verzeAplikace)
     }
@@ -649,7 +651,7 @@ internal class FrontaEet(
         val zaznamenatZaseknuti = !priBlokaci && podpis.zaseknuty && Blokace.PODPIS !in blokace().blokace
         if (podpis.zaseknuty && !zaznamenatZaseknuti) return Vysledek.PodpisZaseknuty
         val cert = repo.aktivniCertifikat() ?: return Vysledek.Blokovano(Blokace.CERT_NEPOUZITELNY)
-        val datPrij = repo.cti { pokusQueries.datPrijOvereny().executeAsOneOrNull()?.dat_prij }
+        val datPrij = repo.cti { pokusQueries.datPrijOvereny(VypocetCasu.MEZ_DB_S).executeAsOneOrNull()?.dat_prij }
         if (cert.platnyDo <= tedRef(datPrij) + Lhuty.REZERVA_PLATNOSTI_S) {
             return Vysledek.Blokovano(Blokace.CERT_NEPOUZITELNY) // ke 8
         }
@@ -756,12 +758,15 @@ internal class FrontaEet(
                 zapsano = true
                 return chybaOdesli(pokus, zprava, e, monoOdesl, odesilac.prostredi, timeoutMs)
             }
+            // čas odpovědi hned po návratu z `odesli`, před ověřením podpisu a klasifikací (docs/29 kap. 10.1 bod 3)
+            val tedOdpovedi = hodiny.ted()
+            val monoOdpovedi = hodiny.monotonicMs()
             val podpisOveren: Boolean? = zdrojOvereni.overeno(o)
             val v = Klasifikace.vyhodnot(o, zprava.uuidZpravy, prostredi, podpisOveren)
             val prijeti = (v as? Vysledek.Prijato)?.let {
                 PrijetiFs(
-                    prostredi, pokus.id, t.id, datOdesl, it.datPrij, t.datTrzby, tedOdesl, monoOdesl, hodiny.ted(),
-                    hodiny.monotonicMs(), it.varovani.map { w -> w.kod }.toSet(), fsNemohlVidet = pokus.prvni,
+                    prostredi, pokus.id, t.id, datOdesl, it.datPrij, t.datTrzby, tedOdesl, monoOdesl, tedOdpovedi,
+                    monoOdpovedi, it.varovani.map { w -> w.kod }.toSet(), fsNemohlVidet = pokus.prvni,
                     podpisOveren = podpisOveren,
                 )
             }
