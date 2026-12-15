@@ -28,6 +28,7 @@
 #      jen PolitikaProstredi.kt, vytvor jen FrontaEet.kt, podpisOveren jen ze ZdrojOvereniPodpisu, vlastní
 #      PodpisProcesu jen VYCHOZI, ve fronta/ a cas/ žádné .message ani throwable =. Z17 + AuditFronty.kt,
 #      zdroj=POTVRZENI jen cas/HlidaniCasuZaklad.kt; Z14c + ZapisCasuFs/poPrijeti jen cas/, StavRadyTrezor, PokladnaCore.
+# Z21 (docs/35 kap. 3.8): VACUUM bez INTO nikde, VACUUM INTO jen db/Snimkovac.kt; Z15c i nad tabulkami fáze 4.
 # Použití: perl tools/ci/kontrola-sql.pl <soubory…>
 #          perl tools/ci/kontrola-sql.pl --stdin0 < seznam   (názvy oddělené NUL, volá kontrola-sql.sh)
 # Exit: 0 = v pořádku, 1 = porušení, 2 = chyba (nečitelný soubor, prázdný seznam, chybný seznam výjimek).
@@ -275,6 +276,12 @@ my @ZAKAZY = (
     #      (zápis událostí z cas/ hlídá Z17, ulozCasFs/ulozStavRady Z14c)
     { id => 'Z19', jen_kt => 1, re => qr/\bcore\s*\.\s*fronta\b|\bEetOdesilac\b|\bStavRadyTrezor\b|\bpoCommitu\b|\bio\s*\.\s*ktor\b/,
       povoleno => sub { relativni($_[0]) !~ m{^$CORE/cas/[^/]+\.kt$} } },
+    # Z21 (docs/35 kap. 3.8, bz): VACUUM bez INTO nikde (.kt, .sq, .sqm) – SQLite připouští, že změní rowid tabulek
+    #      bez INTEGER PRIMARY KEY (cislo_dokladu, snímek idC docs/25 kap. 4.5); i „VACUUM main“ a spojení „VACUUM " +“.
+    #      VACUUM INTO jen db/Snimkovac.kt (přesná cesta; záloha fáze 4 se přidá svou cestou).
+    { id => 'Z21', re => qr/\bVACUUM\b(?!\s+INTO\b)/i, povoleno => sub { 0 } },
+    { id => 'Z21', re => qr/\bVACUUM\s+INTO\b/i,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/db/Snimkovac\.kt$} } },
     # Z18 (docs/28 kap. 14.3): fronta EET
     #      zápisové labely fronty jen fronta/RepozitarFronty.kt (i reference ::)
     { id => 'Z18', jen_kt => 1, re => qr/\bpokusQueries\s*(?:\.|::)\s*(?:zahajit|ukoncit|naLokalniChybu|prerusit)\b|\btrzbaQueries\s*(?:\.|::)\s*(?:potvrdit|odmitnout|neuspech|znovuZaradit|zrusitBackoffKodu8)\b/,
@@ -348,9 +355,9 @@ sub z14b_soubor {
     return $r =~ m{^(?:$CTENI_ZARIZENI|core/src/commonMain/\Q$BALICEK\E/db/UpravySouboruDb\.kt|core/src/iosMain/\Q$BALICEK\E/db/CteciSpojeniIos\w*\.kt|core/src/jvmMain/\Q$BALICEK\E/db/CteciSpojeniJdbc\.kt|core/src/androidMain/\Q$BALICEK\E/db/CteciSpojeniAndroid\.kt)$};
 }
 
-# Z15c: zápis do tabulek evidence a konfigurace; řízení transakce (literál začíná klíčovým slovem a je to SQL –
-# „release“ jako typ buildu ne, „RELEASE sp“ ano)
-my $Z15C_DML = qr/\b(?:INSERT|UPDATE|DELETE|REPLACE)\b.*?\b(?:ciselna_rada|cislo_dokladu|rezervace_\w+|trzba|polozka|pokladna|db_info|udalost)\b/is;
+# Z15c: zápis do tabulek evidence a konfigurace (docs/35 kap. 3.8: i predvolba, vydana_uctenka, uzaverka, export_dat);
+# řízení transakce (literál začíná klíčovým slovem a je to SQL – „release“ jako typ buildu ne, „RELEASE sp“ ano)
+my $Z15C_DML = qr/\b(?:INSERT|UPDATE|DELETE|REPLACE)\b.*?\b(?:ciselna_rada|cislo_dokladu|rezervace_\w+|trzba|polozka|pokladna|db_info|udalost|predvolba|vydana_uctenka|uzaverka|export_dat)\b/is;
 my $Z15C_TX = qr/^\s*(?:(?:BEGIN|COMMIT|END|ROLLBACK)(?:\s+(?:DEFERRED|IMMEDIATE|EXCLUSIVE|TRANSACTION|WORK))*\s*(?:;|$)|(?:SAVEPOINT|RELEASE)\s+\w|ROLLBACK\s+TO\b)/i;
 
 # Komentáře v .kt pryč (nahradit mezerou, konce řádků zachovat kvůli číslům řádků), řetězce zachovat.
