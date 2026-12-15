@@ -37,16 +37,17 @@ internal class PredvolbyDb(
     override val aktivni: Flow<List<Predvolba>> = flow {
         zmeny.onStart { emit(Unit) }.collect {
             // selhání čtení se vynechá (typ chyby je v logu); seznam se vydá jen z platného čtení
-            val r = cteni { aktivniRadky().map(::model) }
+            val r = cteni { aktivniRadky().map { model(it) } }
             if (r is PredvolbyVysledek.Ok) emit(r.hodnota)
         }
     }
 
     override suspend fun vsechny(): PredvolbyVysledek<List<Predvolba>> =
-        cteni { q.vsechny().executeAsList().map(::model) }
+        cteni { q.vsechny().executeAsList().map { model(it) } }
 
     override suspend fun pridej(p: NovaPredvolba): PredvolbyVysledek<Predvolba> {
-        val (nazev, cena) = overVstup(p) ?: return PredvolbyVysledek.NeplatnyVstup(neplatnaPole(p))
+        val (nazev, cena) = ValidacePredvolby.over(p)
+            ?: return PredvolbyVysledek.NeplatnyVstup(ValidacePredvolby.neplatnaPole(p))
         return zapisuj {
             if (pocetAktivnich().executeAsOne() >= Predvolby.MAX_AKTIVNICH) return@zapisuj PredvolbyVysledek.PrilisMnoho
             val cas = ted()
@@ -57,7 +58,8 @@ internal class PredvolbyDb(
     }
 
     override suspend fun uprav(id: PredvolbaId, p: NovaPredvolba): PredvolbyVysledek<Predvolba> {
-        val (nazev, cena) = overVstup(p) ?: return PredvolbyVysledek.NeplatnyVstup(neplatnaPole(p))
+        val (nazev, cena) = ValidacePredvolby.over(p)
+            ?: return PredvolbyVysledek.NeplatnyVstup(ValidacePredvolby.neplatnaPole(p))
         return zapisuj {
             if (upravit(nazev, cena, ted(), id.hodnota).value == 0L) return@zapisuj PredvolbyVysledek.Neexistuje
             PredvolbyVysledek.Ok(model(checkNotNull(podleId(id.hodnota).executeAsOneOrNull())))
@@ -65,11 +67,9 @@ internal class PredvolbyDb(
     }
 
     override suspend fun archivuj(id: PredvolbaId): PredvolbyVysledek<Unit> = zapisuj {
-        when {
-            archivovat(ted(), id.hodnota).value == 1L -> PredvolbyVysledek.Ok(Unit)
-            podleId(id.hodnota).executeAsOneOrNull() != null -> PredvolbyVysledek.Ok(Unit) // už archivovaná
-            else -> PredvolbyVysledek.Neexistuje
-        }
+        archivovat(ted(), id.hodnota) // už archivovaná nebo neexistující: beze změny
+        val existuje = podleId(id.hodnota).executeAsOneOrNull() != null
+        if (existuje) PredvolbyVysledek.Ok(Unit) else PredvolbyVysledek.Neexistuje
     }
 
     override suspend fun obnov(id: PredvolbaId): PredvolbyVysledek<Unit> = zapisuj {
@@ -142,24 +142,28 @@ internal class PredvolbyDb(
         }
     }
 
-    private fun model(r: RadekPredvolby) =
-        Predvolba(PredvolbaId(r.id), r.nazev, Halere(r.cena_jednotkova), r.poradi.toInt(), r.aktivni == 1L)
+    private companion object {
+        const val MAX_PORADI = 9_999L
 
-    /** Ořezaný název a cena, nebo `null`; pravidla jako u položky prodeje ([ValidaceProdeje]) a vyhrazené názvy doplňku. */
-    private fun overVstup(p: NovaPredvolba): Pair<String, Long>? {
-        val nazev = nazevOk(p.nazev)
+        fun model(r: RadekPredvolby) =
+            Predvolba(PredvolbaId(r.id), r.nazev, Halere(r.cena_jednotkova), r.poradi.toInt(), r.aktivni == 1L)
+    }
+}
+
+/** Validace vstupu předvolby: pravidla položky prodeje ([ValidaceProdeje]) a vyhrazené názvy doplňku (U10). */
+internal object ValidacePredvolby {
+    /** Ořezaný název a cena, nebo `null` při jakékoli vadě. */
+    fun over(p: NovaPredvolba): Pair<String, Long>? {
+        val nazev = nazev(p.nazev)
         return if (nazev != null && cenaOk(p)) nazev to p.cena.hodnota else null
     }
 
-    private fun neplatnaPole(p: NovaPredvolba): List<String> =
-        listOfNotNull("nazev".takeIf { nazevOk(p.nazev) == null }, "cena".takeIf { !cenaOk(p) })
+    /** Názvy neplatných polí (`nazev`, `cena`) v tomto pořadí. */
+    fun neplatnaPole(p: NovaPredvolba): List<String> =
+        listOfNotNull("nazev".takeIf { nazev(p.nazev) == null }, "cena".takeIf { !cenaOk(p) })
 
-    private fun nazevOk(nazev: String): String? =
+    private fun nazev(nazev: String): String? =
         ValidaceProdeje.ocistiPopis(nazev)?.takeUnless { NazvyDoplnku.jeDoplnek(it) }
 
     private fun cenaOk(p: NovaPredvolba) = ValidaceProdeje.castkaOk(p.cena)
-
-    private companion object {
-        const val MAX_PORADI = 9_999L
-    }
 }

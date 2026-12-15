@@ -10,6 +10,7 @@ import cz.ok3nko.pokladna.core.db.ZapisDb
 import cz.ok3nko.pokladna.core.db.otevriDb
 import cz.ok3nko.pokladna.core.db.parametry
 import cz.ok3nko.pokladna.core.db.platforma
+import cz.ok3nko.pokladna.core.db.radky
 import cz.ok3nko.pokladna.core.db.zmenyTabulek
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.PredvolbaId
@@ -32,6 +33,9 @@ class PredvolbyDbTest {
         uklid.asReversed().forEach { it() }
         uklid.clear()
     }
+
+    /** U+200E (kategorie Cf) bez neviditelného znaku ve zdroji. */
+    private val lrm = 0x200E.toChar()
 
     private class Prostredi(val t: TestDb, val brana: BranaDb, val predvolby: PredvolbyDb)
 
@@ -89,18 +93,10 @@ class PredvolbyDbTest {
         assertEquals(Halere(5_500), upravena.cena)
         assertEquals(0, upravena.poradi, "úprava pořadí nemění")
         // položka tržby nese snímek: název a cena zůstaly, vazba také
-        assertEquals(listOf("Káva|5000|${a.id.hodnota}"), o.t.d.let { d ->
-            d.executeQuery(
-                null,
-                "SELECT nazev, cena_jednotkova, predvolba_id FROM polozka",
-                { c ->
-                    val v = mutableListOf<String>()
-                    while (c.next().value) v += "${c.getString(0)}|${c.getLong(1)}|${c.getLong(2)}"
-                    app.cash.sqldelight.db.QueryResult.Value(v)
-                },
-                0,
-            ).value
-        })
+        assertEquals(
+            listOf("Káva|5000|${a.id.hodnota}"),
+            o.t.d.radky("SELECT nazev, cena_jednotkova, predvolba_id FROM polozka", 3),
+        )
         p.archivuj(a.id).ok()
         assertEquals(PredvolbyVysledek.Neexistuje, p.uprav(a.id, nova("X")))
         assertEquals(PredvolbyVysledek.Neexistuje, p.uprav(PredvolbaId(999), nova("X")))
@@ -162,8 +158,11 @@ class PredvolbyDbTest {
     @Test
     fun neplatnyVstup() = runTest {
         val p = otevri().predvolby
-        for (nazev in listOf("", "   ", "a".repeat(101), "a\u0000b", "řádek\nřádek", "x‎y", "Zaokrouhlení", " Spropitné ")) {
-            assertEquals(PredvolbyVysledek.NeplatnyVstup(listOf("nazev")), p.pridej(nova(nazev)), "název ${nazev.length}")
+        val neplatneNazvy = listOf("", "   ", "a".repeat(101), "a\u0000b", "řádek\nřádek", "x" + lrm + "y") +
+            listOf("Zaokrouhlení", " Spropitné ")
+        for (nazev in neplatneNazvy) {
+            val ocekavane = PredvolbyVysledek.NeplatnyVstup(listOf("nazev"))
+            assertEquals(ocekavane, p.pridej(nova(nazev)), "název o délce ${nazev.length}")
         }
         for (cena in listOf(0L, -1L, 10_000_000_000L, Long.MIN_VALUE, Long.MAX_VALUE)) {
             assertEquals(PredvolbyVysledek.NeplatnyVstup(listOf("cena")), p.pridej(nova(cena = cena)), "cena $cena")
@@ -243,6 +242,7 @@ class PredvolbyDbTest {
     fun schemaNedovoliSmazatNeboZmenitId() = runTest {
         val o = otevri()
         val a = o.predvolby.pridej(nova()).ok()
-        o.t.odmitneSql("id predvolby je nemenne", "UPDATE predvolba SET id = 99 WHERE id = ${a.id.hodnota}", "predvolba")
+        val sql = "UPDATE predvolba SET id = 99 WHERE id = ${a.id.hodnota}"
+        o.t.odmitneSql("id predvolby je nemenne", sql, "predvolba")
     }
 }

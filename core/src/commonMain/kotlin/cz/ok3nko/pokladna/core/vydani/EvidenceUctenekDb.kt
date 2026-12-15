@@ -105,6 +105,7 @@ internal class EvidenceUctenekDb(
 
     private class Chybi(val vysledek: VysledekUctenky<Nothing>) : VysledekPodkladu
 
+    @Suppress("ReturnCount") // sled kontrol: tržba, prodejce
     private fun PokladnaDb.podklad(id: Long): VysledekPodkladu {
         val t = trzbaQueries.podkladUctenky(id).executeAsOneOrNull() ?: return Chybi(VysledekUctenky.TrzbaNeexistuje)
         val pr = konfiguraceQueries.prodejce().executeAsOneOrNull() ?: return Chybi(VysledekUctenky.ProdejceNenastaven)

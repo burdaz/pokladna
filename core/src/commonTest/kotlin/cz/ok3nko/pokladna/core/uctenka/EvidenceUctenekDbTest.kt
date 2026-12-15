@@ -2,6 +2,8 @@ package cz.ok3nko.pokladna.core.uctenka
 
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.ZdraviDb
+import cz.ok3nko.pokladna.core.db.radky
+import cz.ok3nko.pokladna.core.model.TrzbaId
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -18,6 +20,9 @@ import kotlin.test.assertTrue
 class EvidenceUctenekDbTest : EvidenceUctenekKontrakt() {
     private val uklid = mutableListOf<() -> Unit>()
 
+    /** U+200E (kategorie Cf) bez neviditelného znaku ve zdroji. */
+    private val lrm = 0x200E.toChar()
+
     @AfterTest
     fun zavri() {
         uklid.asReversed().forEach { it() }
@@ -28,15 +33,17 @@ class EvidenceUctenekDbTest : EvidenceUctenekKontrakt() {
 
     private fun db(prostredi: EetEnvironment = EetEnvironment.PLAYGROUND) = DbPripravaUctenek.otevri(prostredi, uklid)
 
-    private suspend fun DbPripravaUctenek.vydej(t: cz.ok3nko.pokladna.core.model.TrzbaId, kanal: KanalUctenky, popis: String? = null) =
+    private suspend fun DbPripravaUctenek.vydej(t: TrzbaId, kanal: KanalUctenky, popis: String? = null) =
         evidence.zaznamenejVydani(t, kanal, CAS, popis)
+
+    private suspend fun DbPripravaUctenek.vydano(t: TrzbaId, kanal: KanalUctenky = KanalUctenky.PDF): Vydani =
+        assertIs<VysledekUctenky.Ok<Vydani>>(vydej(t, kanal)).hodnota
 
     @Test
     fun prostrediSeBereZTrzbyVObouDb() = runTest {
         for (prostredi in EetEnvironment.entries) {
             val p = db(prostredi)
-            val v = assertIs<VysledekUctenky.Ok<Vydani>>(p.vydej(p.trzba(prostredi = prostredi), KanalUctenky.PDF))
-            assertEquals(prostredi, v.hodnota.doklad.prostredi)
+            assertEquals(prostredi, p.vydano(p.trzba(prostredi = prostredi)).doklad.prostredi)
         }
     }
 
@@ -46,27 +53,17 @@ class EvidenceUctenekDbTest : EvidenceUctenekKontrakt() {
         val t = p.trzba(polozky = emptyList(), celkem = 5_000)
         p.vydej(t, KanalUctenky.TISK, "  Med  ")
         p.vydej(t, KanalUctenky.EMAIL, "Jiný popis")
-        val radky = p.t.d.let { d ->
-            d.executeQuery(
-                null,
-                "SELECT poradi, kanal, cas, coalesce(popis_sortimentu, '∅') FROM vydana_uctenka ORDER BY poradi",
-                { c ->
-                    val v = mutableListOf<String>()
-                    while (c.next().value) v += "${c.getLong(0)}|${c.getString(1)}|${c.getLong(2)}|${c.getString(3)}"
-                    app.cash.sqldelight.db.QueryResult.Value(v)
-                },
-                0,
-            ).value
-        }
-        assertEquals(listOf("1|TISK|$CAS|Med", "2|EMAIL|$CAS|∅"), radky)
+        val sql = "SELECT poradi, kanal, cas, coalesce(popis_sortimentu, '-') FROM vydana_uctenka ORDER BY poradi"
+        assertEquals(listOf("1|TISK|$CAS|Med", "2|EMAIL|$CAS|-"), p.t.d.radky(sql, 4))
     }
 
     @Test
     fun neplatnyPopisNicNezapise() = runTest {
         val p = db()
         val t = p.trzba(polozky = emptyList(), celkem = 5_000)
-        for (popis in listOf("", "   ", "a".repeat(101), "a\u0000b", "řádek\nřádek", "x‎y")) {
-            assertEquals(VysledekUctenky.NeplatnyPopis, p.vydej(t, KanalUctenky.PDF, popis), "popis „${popis.length}“")
+        val neplatne = listOf("", "   ", "a".repeat(101), "a\u0000b", "řádek\nřádek", "x" + lrm + "y")
+        for (popis in neplatne) {
+            assertEquals(VysledekUctenky.NeplatnyPopis, p.vydej(t, KanalUctenky.PDF, popis), "popis ${popis.length}")
         }
         assertEquals(0L, p.t.pocet("vydana_uctenka"))
     }
@@ -78,8 +75,7 @@ class EvidenceUctenekDbTest : EvidenceUctenekKontrakt() {
         assertTrue(p.pripravSoubeh(t))
         assertEquals(VysledekUctenky.Soubeh, p.vydej(t, KanalUctenky.PDF))
         assertEquals(0L, p.t.pocet("vydana_uctenka"), "transakce se vrátila včetně souběžného zápisu")
-        // hák se spotřeboval: další vydání projde
-        assertEquals(1, assertIs<VysledekUctenky.Ok<Vydani>>(p.vydej(t, KanalUctenky.PDF)).hodnota.poradi)
+        assertEquals(1, p.vydano(t).poradi, "hák se spotřeboval: další vydání projde")
     }
 
     @Test
@@ -89,35 +85,33 @@ class EvidenceUctenekDbTest : EvidenceUctenekKontrakt() {
         assertTrue(p.pripravLimit(t))
         assertEquals(VysledekUctenky.LimitVydani, p.vydej(t, KanalUctenky.PDF))
         assertEquals(9_999L, p.t.pocet("vydana_uctenka"))
-        // nouzové čtení nic nezapíše
         assertEquals(10_000, assertIs<VysledekUctenky.Ok<Vydani>>(p.evidence.nacti(t)).hodnota.poradi)
-        assertEquals(9_999L, p.t.pocet("vydana_uctenka"))
+        assertEquals(9_999L, p.t.pocet("vydana_uctenka"), "nouzové čtení nic nezapíše")
     }
 
     @Test
     fun eicJenNulaNeboJedna() = runTest {
         val p = db()
         val t = p.trzba()
-        p.t.db.konfiguraceQueries.ulozitNastaveni("uctenka.eic", "2")
-        assertFalse(assertIs<VysledekUctenky.Ok<Vydani>>(p.vydej(t, KanalUctenky.DISPLEJ)).hodnota.zobrazitEic)
-        p.t.db.konfiguraceQueries.ulozitNastaveni("uctenka.eic", "true")
-        assertFalse(assertIs<VysledekUctenky.Ok<Vydani>>(p.vydej(t, KanalUctenky.DISPLEJ)).hodnota.zobrazitEic)
-        p.t.db.konfiguraceQueries.ulozitNastaveni("uctenka.eic", "1")
-        assertTrue(assertIs<VysledekUctenky.Ok<Vydani>>(p.vydej(t, KanalUctenky.DISPLEJ)).hodnota.zobrazitEic)
+        for ((hodnota, zobrazit) in listOf("2" to false, "true" to false, "" to false, "0" to false, "1" to true)) {
+            p.t.db.konfiguraceQueries.ulozitNastaveni("uctenka.eic", hodnota)
+            assertEquals(zobrazit, p.vydano(t, KanalUctenky.DISPLEJ).zobrazitEic, "hodnota „$hodnota“")
+        }
     }
 
     @Test
     fun vsPlatbyZAudituQrPoRestartu() = runTest {
         val p = db()
-        val t = p.trzba(listOf(polozka("Káva", 1000, 5_000, 5_000)), celkem = 5_000, hotove = 0)
-        val porad = assertNotNullPorad(p, t)
-        // vazba vzniká v prodeji (trigger qr_po_restartu hlídá celý řetěz RESTART_RADY, ten kryje prodejní test)
+        val kava = listOf(polozka("Káva", 1000, 5_000, 5_000))
+        val t = p.trzba(kava, celkem = 5_000, hotove = 0)
+        val porad = checkNotNull(p.t.poradTrzby(t.hodnota))
+        // vazbu zapisuje prodej (trigger qr_po_restartu hlídá celý řetěz RESTART_RADY, ten kryje test prodeje)
         p.t.sql("DROP TRIGGER qr_po_restartu")
-        p.t.sql("INSERT INTO udalost (cas, typ, detail) VALUES (0, 'QR_PO_RESTARTU', 'porad=$porad;puvodni=2710000124')")
-        p.t.sql("INSERT INTO udalost (cas, typ, detail) VALUES (0, 'QR_PO_RESTARTU', 'odmitnuto;puvodni=2710000125')")
-        assertEquals("2710000124", assertIs<VysledekUctenky.Ok<Vydani>>(p.vydej(t, KanalUctenky.PDF)).hodnota.doklad.vsPlatby)
-        val jina = p.trzba(listOf(polozka("Káva", 1000, 5_000, 5_000)), celkem = 5_000)
-        assertNull(assertIs<VysledekUctenky.Ok<Vydani>>(p.vydej(jina, KanalUctenky.PDF)).hodnota.doklad.vsPlatby)
+        val vlozeni = "INSERT INTO udalost (cas, typ, detail) VALUES (0, 'QR_PO_RESTARTU', "
+        p.t.sql(vlozeni + "'porad=$porad;puvodni=2710000124')")
+        p.t.sql(vlozeni + "'odmitnuto;puvodni=2710000125')")
+        assertEquals("2710000124", p.vydano(t).doklad.vsPlatby)
+        assertNull(p.vydano(p.trzba(kava, celkem = 5_000)).doklad.vsPlatby)
     }
 
     @Test
@@ -129,8 +123,15 @@ class EvidenceUctenekDbTest : EvidenceUctenekKontrakt() {
         assertEquals(VysledekUctenky.DbNedostupna(ZdraviDb.ZAVRENA), p.evidence.nacti(t))
     }
 
-    private fun assertNotNullPorad(p: DbPripravaUctenek, t: cz.ok3nko.pokladna.core.model.TrzbaId): String =
-        checkNotNull(p.t.poradTrzby(t.hodnota))
+    @Test
+    fun jenDisplejNezakladaKopii() = runTest {
+        val p = db()
+        val t = p.trzba()
+        assertFalse(p.vydano(t, KanalUctenky.DISPLEJ).jeKopie)
+        assertFalse(p.vydano(t, KanalUctenky.DISPLEJ).jeKopie)
+        assertFalse(p.vydano(t, KanalUctenky.TISK).jeKopie)
+        assertTrue(p.vydano(t, KanalUctenky.DISPLEJ).jeKopie)
+    }
 
     private companion object {
         const val CAS = 1_800_000_000L
