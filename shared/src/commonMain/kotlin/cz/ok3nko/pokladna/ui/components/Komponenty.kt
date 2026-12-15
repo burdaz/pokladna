@@ -1,0 +1,272 @@
+package cz.ok3nko.pokladna.ui.components
+
+import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.chip_action_needed
+import cz.ok3nko.pokladna.resources.chip_all_done
+import cz.ok3nko.pokladna.resources.chip_all_done_test
+import cz.ok3nko.pokladna.resources.chip_checking
+import cz.ok3nko.pokladna.resources.chip_over_24h
+import cz.ok3nko.pokladna.resources.chip_pending
+import cz.ok3nko.pokladna.resources.chip_sending_off
+import cz.ok3nko.pokladna.resources.common_back
+import cz.ok3nko.pokladna.resources.env_block_share_failed
+import cz.ok3nko.pokladna.resources.env_block_share_log
+import cz.ok3nko.pokladna.resources.playground_banner
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cz.ok3nko.pokladna.core.model.Halere
+import cz.ok3nko.pokladna.jadro.BarvaChipu
+import cz.ok3nko.pokladna.jadro.ChipFronty
+import cz.ok3nko.pokladna.log.SdileniLoguViewModel
+import cz.ok3nko.pokladna.ui.formaty.formatKc
+import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+
+/** Úroveň stavového pruhu/karty; stav se nikdy neukazuje jen barvou (vždy ikona a text). */
+enum class UrovenStavu { INFO, OK, VAROVANI, CHYBA }
+
+private data class BarvyStavu(val pozadi: Color, val text: Color, val ikona: String)
+
+@Composable
+private fun barvy(u: UrovenStavu): BarvyStavu {
+    val s = PokladnaTheme.stavy
+    val m = MaterialTheme.colorScheme
+    return when (u) {
+        UrovenStavu.INFO -> BarvyStavu(m.surfaceVariant, m.onSurfaceVariant, "ℹ")
+        UrovenStavu.OK -> BarvyStavu(s.okKontejner, s.naOkKontejner, "✔")
+        UrovenStavu.VAROVANI -> BarvyStavu(s.varovaniKontejner, s.naVarovaniKontejner, "⚠")
+        UrovenStavu.CHYBA -> BarvyStavu(m.errorContainer, m.onErrorContainer, "⛔")
+    }
+}
+
+/** Pruh „TEST – PLAYGROUND“ nad celou aplikací (jen ladicí sestavení, nejde zavřít). */
+@Composable
+fun PlaygroundPruh(modifier: Modifier = Modifier) {
+    val s = PokladnaTheme.stavy
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(s.playground)
+            .statusBarsPadding()
+            .padding(vertical = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = stringResource(Res.string.playground_banner),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = s.naPlayground,
+        )
+    }
+}
+
+/** Stavový pruh: ikona + text + volitelná akce; nahoře obrazovky nebo v seznamu pruhů. */
+@Composable
+fun StavovyPruh(
+    uroven: UrovenStavu,
+    text: String,
+    modifier: Modifier = Modifier,
+    akce: String? = null,
+    onAkce: (() -> Unit)? = null,
+) {
+    val b = barvy(uroven)
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = b.pozadi,
+        contentColor = b.text,
+        shape = MaterialTheme.shapes.small,
+    ) {
+        Row(
+            modifier = Modifier.padding(PokladnaTheme.rozmery.mezera),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
+        ) {
+            Text(text = b.ikona, style = MaterialTheme.typography.titleMedium)
+            Text(text = text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            if (akce != null && onAkce != null) {
+                TextButton(
+                    onClick = onAkce,
+                    modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.dotykMin),
+                ) {
+                    Text(text = akce, style = MaterialTheme.typography.labelMedium, color = b.text)
+                }
+            }
+        }
+    }
+}
+
+/** Karta se zprávou, která zakazuje pokračování (místo číselníku, onboardingu apod.). */
+@Composable
+fun KartaBlokace(
+    titulek: String,
+    text: String,
+    modifier: Modifier = Modifier,
+    uroven: UrovenStavu = UrovenStavu.CHYBA,
+    obsah: @Composable () -> Unit = {},
+) {
+    val b = barvy(uroven)
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = b.pozadi,
+        contentColor = b.text,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(2.dp, b.text),
+    ) {
+        Column(
+            modifier = Modifier.padding(PokladnaTheme.rozmery.okraj),
+            verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera)) {
+                Text(text = b.ikona, style = MaterialTheme.typography.titleLarge)
+                Text(text = titulek, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            }
+            Text(text = text, style = MaterialTheme.typography.bodyLarge)
+            obsah()
+        }
+    }
+}
+
+/** Hlavička podobrazovky: Zpět (≥ 56 dp) a titulek. */
+@Composable
+fun ObrazovkaHlavicka(titulek: String, onZpet: () -> Unit, modifier: Modifier = Modifier) {
+    val zpet = stringResource(Res.string.common_back)
+    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        TextButton(
+            onClick = onZpet,
+            modifier = Modifier
+                .heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska)
+                .widthIn(min = PokladnaTheme.rozmery.tlacitkoVyska)
+                .semantics { contentDescription = zpet },
+        ) {
+            Text(text = "←", style = MaterialTheme.typography.headlineSmall)
+        }
+        Text(text = titulek, style = MaterialTheme.typography.titleLarge)
+    }
+}
+
+/** Chip fronty v liště: barva podle [ChipFronty.barva] + ikona + text; ťuk otevře Stav EET. */
+@Composable
+fun FrontaChip(chip: ChipFronty, test: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val s = PokladnaTheme.stavy
+    val m = MaterialTheme.colorScheme
+    val (pozadi, text, ikona) = when (chip.barva) {
+        BarvaChipu.NEUTRALNI -> Triple(m.surfaceVariant, m.onSurfaceVariant, "●")
+        BarvaChipu.ZELENA -> Triple(s.okKontejner, s.naOkKontejner, "✔")
+        BarvaChipu.ZLUTA -> Triple(s.varovaniKontejner, s.naVarovaniKontejner, "⚠")
+        BarvaChipu.CERVENA -> Triple(m.errorContainer, m.onErrorContainer, "⛔")
+    }
+    val popis = textChipu(chip, test)
+    Surface(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = PokladnaTheme.rozmery.dotykMin),
+        color = pozadi,
+        contentColor = text,
+        shape = MaterialTheme.shapes.extraLarge,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = PokladnaTheme.rozmery.mezera, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(text = ikona, style = MaterialTheme.typography.labelMedium)
+            Text(text = popis, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+@Composable
+fun textChipu(chip: ChipFronty, test: Boolean): String = when (chip) {
+    ChipFronty.Zjistuji -> stringResource(Res.string.chip_checking)
+    ChipFronty.OdesilaniVypnuto -> stringResource(Res.string.chip_sending_off)
+    ChipFronty.ZasahNutny -> stringResource(Res.string.chip_action_needed)
+    is ChipFronty.CekaPres24h -> stringResource(Res.string.chip_over_24h, chip.pocet)
+    is ChipFronty.Ceka -> stringResource(Res.string.chip_pending, chip.pocet)
+    ChipFronty.VseEvidovano ->
+        stringResource(if (test) Res.string.chip_all_done_test else Res.string.chip_all_done)
+}
+
+/** Částka velkým písmem (jednotný formát přes `formatKc`). */
+@Composable
+fun CastkaText(castka: Halere, modifier: Modifier = Modifier, velka: Boolean = true) {
+    Text(
+        text = formatKc(castka),
+        style = if (velka) MaterialTheme.typography.displaySmall else MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold,
+        textAlign = TextAlign.End,
+        modifier = modifier,
+    )
+}
+
+/** Tlačítko „Sdílet log“ s vlastním ViewModelem (stav běží/chyba). */
+@Composable
+fun SdiletLogTlacitko(modifier: Modifier = Modifier, viewModel: SdileniLoguViewModel = koinViewModel()) {
+    val stav by viewModel.stav.collectAsStateWithLifecycle()
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera)) {
+        OutlinedButton(
+            onClick = viewModel::sdilej,
+            enabled = !stav.bezi,
+            modifier = Modifier.fillMaxWidth().heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
+        ) {
+            Text(text = stringResource(Res.string.env_block_share_log), style = MaterialTheme.typography.labelLarge)
+        }
+        if (stav.chyba) {
+            Text(
+                text = stringResource(Res.string.env_block_share_failed),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+/** Sekundární akce karty (56 dp). */
+@Composable
+fun SekundarniAkce(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.fillMaxWidth().heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
+    ) {
+        Text(text = text, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** Plná akce 56 dp (jiná než hlavní 64 dp). */
+@Composable
+fun PlnaAkce(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.fillMaxWidth().heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
+    ) {
+        Text(text = text, style = MaterialTheme.typography.labelLarge)
+    }
+}

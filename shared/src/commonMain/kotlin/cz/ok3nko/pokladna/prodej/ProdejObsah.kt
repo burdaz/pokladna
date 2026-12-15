@@ -1,0 +1,403 @@
+package cz.ok3nko.pokladna.prodej
+
+import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.card_onboarding_action
+import cz.ok3nko.pokladna.resources.common_app_name
+import cz.ok3nko.pokladna.resources.common_understood
+import cz.ok3nko.pokladna.resources.error_cannot_complete
+import cz.ok3nko.pokladna.resources.error_db
+import cz.ok3nko.pokladna.resources.error_device_waiting
+import cz.ok3nko.pokladna.resources.error_generic
+import cz.ok3nko.pokladna.resources.error_keystore
+import cz.ok3nko.pokladna.resources.error_not_configured
+import cz.ok3nko.pokladna.resources.error_program
+import cz.ok3nko.pokladna.resources.error_restart_series
+import cz.ok3nko.pokladna.resources.error_time
+import cz.ok3nko.pokladna.resources.sale_cash
+import cz.ok3nko.pokladna.resources.sale_confirm_cash
+import cz.ok3nko.pokladna.resources.sale_exact
+import cz.ok3nko.pokladna.resources.sale_failed_title
+import cz.ok3nko.pokladna.resources.sale_last_receipt
+import cz.ok3nko.pokladna.resources.sale_loading_text
+import cz.ok3nko.pokladna.resources.sale_loading_title
+import cz.ok3nko.pokladna.resources.sale_qr_soon
+import cz.ok3nko.pokladna.resources.sale_received
+import cz.ok3nko.pokladna.resources.sale_received_too_low
+import cz.ok3nko.pokladna.resources.sale_return
+import cz.ok3nko.pokladna.resources.sale_saving
+import cz.ok3nko.pokladna.resources.sale_to_pay
+import cz.ok3nko.pokladna.resources.sale_unclear_text
+import cz.ok3nko.pokladna.resources.sale_unclear_title
+import cz.ok3nko.pokladna.resources.sale_verify_again
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
+import cz.ok3nko.pokladna.core.model.Halere
+import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.jadro.KartaProdeje
+import cz.ok3nko.pokladna.jadro.StavProdeje
+import cz.ok3nko.pokladna.predvolby.Predvolba
+import cz.ok3nko.pokladna.ui.components.CastkaText
+import cz.ok3nko.pokladna.ui.components.FrontaChip
+import cz.ok3nko.pokladna.ui.components.KartaBlokace
+import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
+import cz.ok3nko.pokladna.ui.components.SdiletLogTlacitko
+import cz.ok3nko.pokladna.ui.components.SekundarniAkce
+import cz.ok3nko.pokladna.ui.components.UrovenStavu
+import cz.ok3nko.pokladna.ui.formaty.formatCas
+import cz.ok3nko.pokladna.ui.formaty.formatKc
+import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import org.jetbrains.compose.resources.stringResource
+
+/** Akce obrazovky Prodej (volá ViewModel, navigace přichází z NavHostu). */
+class ProdejAkce(
+    val onCislice: (Char) -> Unit,
+    val onDveNuly: () -> Unit,
+    val onSmazPosledni: () -> Unit,
+    val onSmazVse: () -> Unit,
+    val onPredvolba: (Predvolba) -> Unit,
+    val onOdeberJednotku: (Int) -> Unit,
+    val onHotove: () -> Unit,
+    val onZavritHotove: () -> Unit,
+    val onPrijato: (Halere?) -> Unit,
+    val onPotvrditHotove: () -> Unit,
+    val onOverZnovu: () -> Unit,
+    val onZahodChybu: () -> Unit,
+    val onZavriUpozorneni: (UpozorneniPriOtevreni) -> Unit,
+    val onStavEet: () -> Unit,
+    val onNastaveni: () -> Unit,
+    val onPosledni: (Long) -> Unit,
+    val onOnboarding: () -> Unit,
+) {
+    companion object {
+        val Zadne = ProdejAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+    }
+}
+
+/** Bezstavový obsah obrazovky Prodej (preview, testy); pořadí shora: lišta, karty/pruhy, košík, číselník, akce. */
+@Composable
+fun ProdejObsah(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce, modifier: Modifier = Modifier) {
+    val rozmery = PokladnaTheme.rozmery
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .padding(horizontal = rozmery.okraj),
+        verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
+    ) {
+        Lista(uiState, test, akce)
+        Column(
+            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
+        ) {
+            uiState.pripravenost?.let { ProdejPruhy(it.pruhy, akce.onZavriUpozorneni) }
+            StavovaKarta(uiState, akce)
+            PosledniTrzba(uiState, akce)
+            Kosik(uiState, akce)
+        }
+        if (uiState.pripravenost?.prodejPovolen == true) {
+            Predvolby(uiState, akce)
+            CastkaText(uiState.celkem, modifier = Modifier.fillMaxWidth())
+            Cislovnik(uiState.prodejDostupny, akce)
+            HlavniAkce(uiState, akce)
+        }
+    }
+    if (uiState.sheetOtevren) HotoveSheet(uiState, akce)
+}
+
+@Composable
+private fun Lista(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = PokladnaTheme.rozmery.mezera / 2),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
+    ) {
+        Text(
+            text = stringResource(Res.string.common_app_name),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.weight(1f),
+        )
+        FrontaChip(uiState.chip, test, akce.onStavEet)
+        TextButton(
+            onClick = akce.onNastaveni,
+            modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
+        ) {
+            Text(text = "⚙", style = MaterialTheme.typography.headlineSmall)
+        }
+    }
+}
+
+/** Karty, které nahrazují číselník, a karty výsledku prodeje (`Selhal`, `Nejasny`). */
+@Composable
+private fun StavovaKarta(uiState: ProdejUiState, akce: ProdejAkce) {
+    val p = uiState.pripravenost
+    val karta = p?.karta
+    when {
+        p == null -> KartaBlokace(
+            titulek = stringResource(Res.string.sale_loading_title),
+            text = stringResource(Res.string.sale_loading_text),
+            uroven = UrovenStavu.INFO,
+        )
+
+        karta != null -> KartaPripravenosti(karta, akce)
+    }
+    when (val s = uiState.stavProdeje) {
+        is StavProdeje.Nejasny -> KartaBlokace(
+            titulek = stringResource(Res.string.sale_unclear_title),
+            text = stringResource(Res.string.sale_unclear_text),
+        ) {
+            PrimaryActionButton(text = stringResource(Res.string.sale_verify_again), onClick = akce.onOverZnovu)
+        }
+
+        is StavProdeje.Selhal -> KartaBlokace(
+            titulek = stringResource(Res.string.sale_failed_title),
+            text = textChyby(uiState.chyba ?: ChybaProdeje.CHYBA),
+        ) {
+            SekundarniAkce(text = stringResource(Res.string.common_understood), onClick = akce.onZahodChybu)
+            if (s.vysledek is ProdejVysledek.DbNedostupna) SdiletLogTlacitko()
+        }
+
+        else -> Unit
+    }
+}
+
+@Composable
+private fun KartaPripravenosti(karta: KartaProdeje, akce: ProdejAkce) {
+    val (titulek, text) = textyKarty(karta)
+    KartaBlokace(titulek = stringResource(titulek), text = stringResource(text)) {
+        when (karta) {
+            KartaProdeje.DB_NEDOSTUPNA, KartaProdeje.PROSTREDI_NEPOVOLENO -> SdiletLogTlacitko()
+            KartaProdeje.ONBOARDING -> PrimaryActionButton(
+                text = stringResource(Res.string.card_onboarding_action),
+                onClick = akce.onOnboarding,
+            )
+
+            KartaProdeje.ZARIZENI_CEKA, KartaProdeje.TREZOR, KartaProdeje.CAS_BLOKUJE -> Unit
+        }
+    }
+}
+
+@Composable
+private fun PosledniTrzba(uiState: ProdejUiState, akce: ProdejAkce) {
+    val t = uiState.posledni ?: return
+    if (uiState.kosik.isNotEmpty() || uiState.vstup.isNotEmpty()) return
+    Text(
+        text = stringResource(Res.string.sale_last_receipt, t.poradCis, formatCas(t.datTrzby)),
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = PokladnaTheme.rozmery.dotykMin)
+            .clickable { akce.onPosledni(t.id.hodnota) },
+    )
+}
+
+@Composable
+private fun Kosik(uiState: ProdejUiState, akce: ProdejAkce) {
+    uiState.kosik.forEachIndexed { i, r ->
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = r.nazev, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = "${r.mnozstvi} × ${formatKc(r.cenaKs)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            Text(text = formatKc(r.celkem), style = MaterialTheme.typography.titleMedium)
+            TextButton(
+                onClick = { akce.onOdeberJednotku(i) },
+                enabled = uiState.prodejDostupny,
+                modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
+            ) {
+                Text(text = "−", style = MaterialTheme.typography.headlineSmall)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Predvolby(uiState: ProdejUiState, akce: ProdejAkce) {
+    if (uiState.predvolby.isEmpty()) return
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2),
+        verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2),
+    ) {
+        uiState.predvolby.forEach { p ->
+            OutlinedButton(
+                onClick = { akce.onPredvolba(p) },
+                enabled = uiState.prodejDostupny,
+                modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
+            ) {
+                Text(text = p.nazev, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Cislovnik(povoleno: Boolean, akce: ProdejAkce) {
+    val rozmery = PokladnaTheme.rozmery
+    val radky = listOf(listOf("7", "8", "9"), listOf("4", "5", "6"), listOf("1", "2", "3"), listOf("00", "0", "⌫"))
+    Column(verticalArrangement = Arrangement.spacedBy(rozmery.mezera / 2)) {
+        radky.forEach { radek ->
+            Row(horizontalArrangement = Arrangement.spacedBy(rozmery.mezera / 2)) {
+                radek.forEach { znak ->
+                    OutlinedButton(
+                        onClick = {
+                            when (znak) {
+                                "00" -> akce.onDveNuly()
+                                "⌫" -> akce.onSmazPosledni()
+                                else -> akce.onCislice(znak.single())
+                            }
+                        },
+                        enabled = povoleno || znak == "⌫",
+                        modifier = Modifier.weight(1f).heightIn(min = rozmery.tlacitkoVyska),
+                    ) {
+                        Text(text = znak, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HlavniAkce(uiState: ProdejUiState, akce: ProdejAkce) {
+    val rozmery = PokladnaTheme.rozmery
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = rozmery.mezera),
+        horizontalArrangement = Arrangement.spacedBy(rozmery.mezera),
+    ) {
+        OutlinedButton(
+            onClick = {},
+            enabled = false,
+            modifier = Modifier.weight(1f).heightIn(min = rozmery.hlavniAkceVyska),
+        ) {
+            Text(text = stringResource(Res.string.sale_qr_soon), style = MaterialTheme.typography.labelMedium)
+        }
+        PrimaryActionButton(
+            text = if (uiState.probiha) {
+                stringResource(Res.string.sale_saving)
+            } else {
+                stringResource(Res.string.sale_cash, formatKc(uiState.celkem))
+            },
+            onClick = akce.onHotove,
+            enabled = uiState.prodejDostupny && uiState.celkem.hodnota > 0,
+            modifier = Modifier.weight(2f),
+        )
+    }
+}
+
+private val PRIJATO_PREDVOLBY = listOf(100L, 200L, 500L, 1_000L)
+private const val HALERU_NA_KC = 100L
+
+/** Sheet „Hotově“: K zaplacení, volitelné Přijato (100/200/500/1000/přesně), Vrátit, Potvrdit. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HotoveSheet(uiState: ProdejUiState, akce: ProdejAkce) {
+    ModalBottomSheet(onDismissRequest = akce.onZavritHotove) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(PokladnaTheme.rozmery.okraj),
+            verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
+        ) {
+            Text(text = stringResource(Res.string.sale_to_pay), style = MaterialTheme.typography.titleMedium)
+            CastkaText(uiState.celkem, modifier = Modifier.fillMaxWidth())
+            Text(text = stringResource(Res.string.sale_received), style = MaterialTheme.typography.titleMedium)
+            PrijatoVolby(uiState, akce)
+            val vratit = uiState.vratit
+            if (vratit != null) {
+                Text(
+                    text = stringResource(Res.string.sale_return, formatKc(vratit)),
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.End,
+                )
+            }
+            if (uiState.prijato != null && !uiState.lzePotvrditHotove) {
+                Text(
+                    text = stringResource(Res.string.sale_received_too_low),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            PrimaryActionButton(
+                text = stringResource(Res.string.sale_confirm_cash),
+                onClick = akce.onPotvrditHotove,
+                enabled = uiState.lzePotvrditHotove,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PrijatoVolby(uiState: ProdejUiState, akce: ProdejAkce) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2),
+        verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2),
+    ) {
+        PRIJATO_PREDVOLBY.forEach { kc ->
+            val h = Halere(kc * HALERU_NA_KC)
+            VolbaPrijato(formatKc(h), uiState.prijato == h) { akce.onPrijato(h) }
+        }
+        VolbaPrijato(stringResource(Res.string.sale_exact), uiState.prijato == null) { akce.onPrijato(null) }
+    }
+}
+
+@Composable
+private fun VolbaPrijato(text: String, vybrano: Boolean, onClick: () -> Unit) {
+    val obsah: @Composable () -> Unit = {
+        Text(text = if (vybrano) "✔ $text" else text, style = MaterialTheme.typography.labelMedium)
+    }
+    val mod = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska)
+    if (vybrano) {
+        Button(onClick = onClick, modifier = mod) { obsah() }
+    } else {
+        OutlinedButton(onClick = onClick, modifier = mod) { obsah() }
+    }
+}
+
+@Composable
+internal fun textChyby(c: ChybaProdeje): String = stringResource(
+    when (c) {
+        ChybaProdeje.ZARIZENI_CEKA -> Res.string.error_device_waiting
+        ChybaProdeje.TREZOR -> Res.string.error_keystore
+        ChybaProdeje.CAS -> Res.string.error_time
+        ChybaProdeje.RESTART_RADY -> Res.string.error_restart_series
+        ChybaProdeje.NENAKONFIGUROVANO -> Res.string.error_not_configured
+        ChybaProdeje.NELZE_DOKONCIT -> Res.string.error_cannot_complete
+        ChybaProdeje.DB_NEDOSTUPNA -> Res.string.error_db
+        ChybaProdeje.CHYBA -> Res.string.error_generic
+        ChybaProdeje.CHYBA_PROGRAMU -> Res.string.error_program
+    },
+)

@@ -10,6 +10,8 @@ import cz.ok3nko.pokladna.prostredi.OvereneProstredi
 import cz.ok3nko.pokladna.prostredi.StavStartu
 import cz.ok3nko.pokladna.prostredi.VstupyPojistky
 import cz.ok3nko.pokladna.prostredi.modulyGrafu
+import cz.ok3nko.pokladna.pozadi.RelacePokladny
+import kotlinx.coroutines.CoroutineScope
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.module
 import org.koin.test.verify.verify
@@ -19,7 +21,15 @@ import kotlin.test.Test
 @OptIn(KoinExperimentalAPI::class)
 class KoinVerifyTest {
 
-    private val platformniTypy = listOf(Context::class, Logovani::class, Logger::class)
+    // RelacePokladny a aplikační scope dodává ModulyProstredi (graf Povoleno); Long = trzbaId (parametersOf)
+    private val platformniTypy = listOf(
+        Context::class,
+        Logovani::class,
+        Logger::class,
+        RelacePokladny::class,
+        CoroutineScope::class,
+        Long::class,
+    )
 
     @Test
     fun grafPovolenoJeUplny() {

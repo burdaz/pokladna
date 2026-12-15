@@ -1,0 +1,19 @@
+package cz.ok3nko.pokladna.staveet
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.koin.compose.viewmodel.koinViewModel
+
+@Composable
+fun StavEetRoute(onZpet: () -> Unit, onImportovatCertifikat: () -> Unit, viewModel: StavEetViewModel = koinViewModel()) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.priNavratuDoPopredi() }
+    val akce = remember(viewModel) {
+        StavEetAkce(onZpet, viewModel::odeslatNyni, viewModel::zkusitZnovu, onImportovatCertifikat)
+    }
+    StavEetObsah(uiState, akce)
+}

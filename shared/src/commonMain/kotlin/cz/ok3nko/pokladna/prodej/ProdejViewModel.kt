@@ -1,0 +1,274 @@
+package cz.ok3nko.pokladna.prodej
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
+import cz.ok3nko.pokladna.core.model.Halere
+import cz.ok3nko.pokladna.core.model.NovaPolozka
+import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.jadro.ChipFronty
+import cz.ok3nko.pokladna.jadro.HotovaTrzba
+import cz.ok3nko.pokladna.jadro.Jadro
+import cz.ok3nko.pokladna.jadro.Pripravenost
+import cz.ok3nko.pokladna.jadro.ProdejRelace
+import cz.ok3nko.pokladna.jadro.StavJadra
+import cz.ok3nko.pokladna.jadro.StavProdeje
+import cz.ok3nko.pokladna.jadro.VstupPripravenosti
+import cz.ok3nko.pokladna.jadro.ZdrojJadra
+import cz.ok3nko.pokladna.jadro.chipFronty
+import cz.ok3nko.pokladna.jadro.pripravenostProdeje
+import cz.ok3nko.pokladna.predvolby.Predvolba
+import cz.ok3nko.pokladna.predvolby.PredvolbyZdroj
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** Řádek košíku; částky v haléřích (v 4c-1 vždy celé Kč). */
+data class RadekKosiku(val nazev: String, val mnozstvi: Int, val cenaKs: Halere, val predvolbaId: Long? = null) {
+    val celkem: Halere get() = Halere(cenaKs.hodnota * mnozstvi)
+}
+
+/** Stav obrazovky Prodej. Bez hotových textů (texty z Compose resources). */
+data class ProdejUiState(
+    /** Číslice zadané částky v celých Kč (bez úvodních nul). */
+    val vstup: String = "",
+    val kosik: List<RadekKosiku> = emptyList(),
+    val predvolby: List<Predvolba> = emptyList(),
+    val celkem: Halere = Halere(0),
+    /** `null` = jádro (ještě) neběží. */
+    val pripravenost: Pripravenost? = null,
+    val chip: ChipFronty = ChipFronty.Zjistuji,
+    val stavProdeje: StavProdeje = StavProdeje.Volny,
+    val posledni: HotovaTrzba? = null,
+    val sheetOtevren: Boolean = false,
+    /** Přijatá hotovost v haléřích; `null` = přesně. */
+    val prijato: Halere? = null,
+    val chyba: ChybaProdeje? = null,
+    val hotovoId: TrzbaId? = null,
+) {
+    val probiha: Boolean get() = stavProdeje is StavProdeje.Probiha
+    val nejasny: Boolean get() = stavProdeje is StavProdeje.Nejasny
+
+    /** Číselník a předvolby jsou aktivní jen při povolené připravenosti a bez rozpracovaného prodeje. */
+    val prodejDostupny: Boolean
+        get() = pripravenost?.prodejPovolen == true &&
+            (stavProdeje is StavProdeje.Volny || stavProdeje is StavProdeje.Selhal)
+
+    val lzePotvrditHotove: Boolean
+        get() = prodejDostupny && celkem.hodnota > 0 && (prijato == null || prijato.hodnota >= celkem.hodnota)
+
+    /** Vrácené drobné, jen je-li zadáno přijato. */
+    val vratit: Halere? get() = prijato?.let { Halere(maxOf(0L, it.hodnota - celkem.hodnota)) }
+}
+
+/**
+ * ViewModel Prodeje (docs/33 kap. 2.2, 3.3). Doménu nerozhoduje: skládá vstup do `NovaPolozka`, volá
+ * [ProdejRelace] a zobrazuje, co `core` zveřejňuje. Košík se vyprázdní při `Hotovo`, při `Selhal` zůstane.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ProdejViewModel(
+    private val zdroj: ZdrojJadra,
+    private val relace: ProdejRelace,
+    predvolby: PredvolbyZdroj,
+    private val nastaveni: NastaveniProdeje,
+) : ViewModel() {
+
+    private data class Lokalni(
+        val vstup: String = "",
+        val kosik: List<RadekKosiku> = emptyList(),
+        val sheetOtevren: Boolean = false,
+        val prijato: Halere? = null,
+        val posledni: HotovaTrzba? = null,
+    )
+
+    private class Externi(val pripravenost: Pripravenost?, val chip: ChipFronty)
+
+    private val lokalni = MutableStateFlow(Lokalni())
+
+    private val externi: Flow<Externi> = zdroj.stav.flatMapLatest { s ->
+        when (s) {
+            is StavJadra.Otevreno -> externiZJadra(s.jadro)
+            else -> flowOf(Externi(null, ChipFronty.Zjistuji))
+        }
+    }
+
+    val uiState: StateFlow<ProdejUiState> = combine(
+        lokalni,
+        externi,
+        predvolby.predvolby,
+        relace.stav,
+    ) { l, e, p, sp -> sestav(l, e, p, sp) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ProdejUiState())
+
+    init {
+        // Hotovo → vyprázdnit košík (při Selhal zůstává)
+        viewModelScope.launch {
+            relace.stav.collect { s ->
+                if (s is StavProdeje.Hotovo) {
+                    lokalni.update { it.copy(vstup = "", kosik = emptyList(), sheetOtevren = false, prijato = null) }
+                }
+                if (s is StavProdeje.Volny) nactiPosledni()
+            }
+        }
+        viewModelScope.launch {
+            // po restartu: karta Poslední tržba (jakmile je jádro otevřené)
+            zdroj.stav.collect { if (it is StavJadra.Otevreno) nactiPosledni() }
+        }
+    }
+
+    private fun externiZJadra(j: Jadro): Flow<Externi> {
+        val pokladna = flow { emit(pokladnaExistuje(j)) }
+        val zaklad = combine(j.zdravi, j.rozhodnutiZarizeni, j.upozorneni, j.cas, j.fronta.stav) { z, r, u, c, f ->
+            VstupPripravenosti(z, r != null, u, c, f, null)
+        }
+        return combine(zaklad, pokladna) { v, p ->
+            val vstup = v.copy(pokladnaExistuje = p)
+            Externi(pripravenostProdeje(vstup), chipFronty(vstup.fronta))
+        }
+    }
+
+    private suspend fun pokladnaExistuje(j: Jadro): Boolean? = when (val p = j.konfigurace.pokladna()) {
+        is ProdejVysledek.Ok -> p.hodnota != null
+        else -> null // chyba čtení ≠ prázdná DB
+    }
+
+    private fun sestav(l: Lokalni, e: Externi, p: List<Predvolba>, sp: StavProdeje): ProdejUiState {
+        val vstupKc = l.vstup.toLongOrNull() ?: 0L
+        val celkem = Halere(l.kosik.sumOf { it.celkem.hodnota } + vstupKc * HALERU_NA_KC)
+        return ProdejUiState(
+            vstup = l.vstup,
+            kosik = l.kosik,
+            predvolby = p,
+            celkem = celkem,
+            pripravenost = e.pripravenost,
+            chip = e.chip,
+            stavProdeje = sp,
+            posledni = l.posledni,
+            sheetOtevren = l.sheetOtevren,
+            prijato = l.prijato,
+            chyba = (sp as? StavProdeje.Selhal)?.vysledek?.naChybu(),
+            hotovoId = (sp as? StavProdeje.Hotovo)?.trzba?.id,
+        )
+    }
+
+    // --- číselník a košík ---
+
+    fun cislice(c: Char) {
+        if (!uiState.value.prodejDostupny || c !in '0'..'9') return
+        lokalni.update {
+            val novy = (it.vstup + c).trimStart('0')
+            if (novy.length > MAX_CISLIC) it else it.copy(vstup = novy)
+        }
+    }
+
+    fun dveNuly() {
+        cislice('0')
+        cislice('0')
+    }
+
+    fun smazPosledni() {
+        lokalni.update { it.copy(vstup = it.vstup.dropLast(1)) }
+    }
+
+    fun smazVse() {
+        lokalni.update { it.copy(vstup = "", kosik = emptyList(), prijato = null) }
+    }
+
+    /** Ťuk na předvolbu: přidá jednu položku (stejná předvolba zvýší množství). */
+    fun pridejPredvolbu(p: Predvolba) {
+        if (!uiState.value.prodejDostupny) return
+        lokalni.update { l ->
+            val i = l.kosik.indexOfFirst { it.predvolbaId == p.id }
+            val novy = if (i < 0) {
+                l.kosik + RadekKosiku(p.nazev, 1, p.cena, p.id)
+            } else {
+                l.kosik.toMutableList().also { it[i] = it[i].copy(mnozstvi = it[i].mnozstvi + 1) }
+            }
+            l.copy(kosik = novy)
+        }
+    }
+
+    /** Odebere jednu jednotku řádku košíku. */
+    fun odeberJednotku(index: Int) {
+        lokalni.update { l ->
+            val r = l.kosik.getOrNull(index) ?: return@update l
+            val novy = l.kosik.toMutableList()
+            if (r.mnozstvi > 1) novy[index] = r.copy(mnozstvi = r.mnozstvi - 1) else novy.removeAt(index)
+            l.copy(kosik = novy)
+        }
+    }
+
+    // --- Hotově ---
+
+    fun otevriHotove() {
+        if (uiState.value.celkem.hodnota <= 0 || !uiState.value.prodejDostupny) return
+        lokalni.update { it.copy(sheetOtevren = true, prijato = null) }
+    }
+
+    fun zavriHotove() {
+        lokalni.update { it.copy(sheetOtevren = false, prijato = null) }
+    }
+
+    /** `null` = přesně. */
+    fun nastavPrijato(prijato: Halere?) {
+        lokalni.update { it.copy(prijato = prijato) }
+    }
+
+    /** Potvrdit hotově: položky do `NovaPolozka`, prodej v aplikačním scope; UI nečeká na síť. */
+    fun potvrditHotove() {
+        val s = uiState.value
+        if (!s.lzePotvrditHotove) return
+        val l = lokalni.value
+        val polozky = l.kosik.map { r ->
+            NovaPolozka(r.nazev, r.mnozstvi * TISICIN, r.cenaKs, r.celkem)
+        } + listOfNotNull(
+            (l.vstup.toLongOrNull() ?: 0L).takeIf { it > 0 }?.let { kc ->
+                NovaPolozka(nastaveni.vychoziPopis, TISICIN, Halere(kc * HALERU_NA_KC), Halere(kc * HALERU_NA_KC))
+            },
+        )
+        lokalni.update { it.copy(sheetOtevren = false) }
+        relace.prodejHotove(polozky, s.celkem)
+    }
+
+    // --- stavy ---
+
+    fun overZnovu() = relace.overZnovu()
+
+    /** Zavře kartu chyby po `Selhal` (košík zůstane). */
+    fun zahodChybu() = relace.novy()
+
+    fun novyProdej() = relace.novy()
+
+    /** Při návratu do popředí (ON_START/ON_RESUME) – hodiny se přepočítají (docs/33 kap. 2.2). */
+    fun priNavratuDoPopredi() {
+        (zdroj.stav.value as? StavJadra.Otevreno)?.jadro?.prepocitejCas()
+    }
+
+    /** „Rozumím“ u jednorázového upozornění; trvalá `core` ignoruje. */
+    fun zavriUpozorneni(u: UpozorneniPriOtevreni) {
+        (zdroj.stav.value as? StavJadra.Otevreno)?.jadro?.potvrd(u)
+    }
+
+    private fun nactiPosledni() {
+        viewModelScope.launch {
+            val t = relace.nactiPosledni()
+            lokalni.update { it.copy(posledni = t) }
+        }
+    }
+
+    private companion object {
+        const val MAX_CISLIC = 7
+        const val HALERU_NA_KC = 100L
+        const val TISICIN = 1_000L
+    }
+}

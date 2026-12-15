@@ -1,5 +1,15 @@
 package cz.ok3nko.pokladna.ui.prostredi
 
+import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.env_block_code
+import cz.ok3nko.pokladna.resources.env_block_deadline
+import cz.ok3nko.pokladna.resources.env_block_keep_data
+import cz.ok3nko.pokladna.resources.env_block_share_failed
+import cz.ok3nko.pokladna.resources.env_block_share_log
+import cz.ok3nko.pokladna.resources.env_block_text
+import cz.ok3nko.pokladna.resources.env_block_title
+import cz.ok3nko.pokladna.resources.env_block_update
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,15 +24,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import cz.ok3nko.pokladna.resources.Res
-import cz.ok3nko.pokladna.resources.env_block_code
-import cz.ok3nko.pokladna.resources.env_block_deadline
-import cz.ok3nko.pokladna.resources.env_block_keep_data
-import cz.ok3nko.pokladna.resources.env_block_share_failed
-import cz.ok3nko.pokladna.resources.env_block_share_log
-import cz.ok3nko.pokladna.resources.env_block_text
-import cz.ok3nko.pokladna.resources.env_block_title
-import cz.ok3nko.pokladna.resources.env_block_update
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import org.jetbrains.compose.resources.stringResource

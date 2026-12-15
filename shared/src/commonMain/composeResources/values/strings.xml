@@ -1,8 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Výchozí sada = čeština. Klíče anglicky snake_case s prefixem common_ / nav_ / home_ / env_. -->
+<!-- Výchozí sada = čeština. Klíče anglicky snake_case s prefixem (common_, nav_, sale_, confirm_, eet_, block_, time_, onb_, cert_ …). -->
 <resources>
     <string name="common_app_name">Stánková pokladna</string>
+    <string name="common_back">Zpět</string>
+    <string name="common_continue">Pokračovat</string>
+    <string name="common_cancel">Zrušit</string>
+    <string name="common_confirm">Potvrdit</string>
+    <string name="common_understood">Rozumím</string>
+    <string name="common_try_again">Zkusit znovu</string>
+    <string name="common_send_now">Odeslat nyní</string>
     <string name="nav_diagnostics">Diagnostika</string>
+    <string name="settings_title">Nastavení</string>
+    <string name="playground_banner">TEST – PLAYGROUND</string>
+
     <!-- Chybová obrazovka pojistky prostředí (docs/27 kap. 2.5). Záměrně bez typu binárky a ID aplikace. -->
     <string name="env_block_title">Aplikace je zablokovaná – evidence tržeb stojí</string>
     <string name="env_block_text">Tato instalace je chybně sestavená: typ sestavení neodpovídá označení aplikace. Aby se tržby nedostaly do nesprávného prostředí EET, aplikace teď nic neodesílá a nové tržby v ní evidovat nelze.</string>
@@ -12,4 +22,215 @@
     <string name="env_block_code">Kód: PROSTŘEDÍ-%1$s</string>
     <string name="env_block_share_log">Sdílet log</string>
     <string name="env_block_share_failed">Log se nepodařilo sdílet. Zkuste to znovu.</string>
+
+    <!-- Start, chyby evidence -->
+    <string name="start_loading">Načítám…</string>
+    <string name="start_production_title">Ostrý provoz zatím není dostupný</string>
+    <string name="start_production_text">Ostrý provoz zatím není v této verzi dostupný. Tržby se neevidují.</string>
+    <string name="evidence_title">Evidence neběží</string>
+    <string name="evidence_locked">Odemkněte telefon a otevřete aplikaci znovu.</string>
+    <string name="evidence_damaged">Databáze se poškodila a byla odložena. Neodeslané tržby mohou být v odložené kopii.</string>
+    <string name="evidence_io">Úložiště je nedostupné.</string>
+    <string name="evidence_newer">Data jsou novější než tato verze aplikace. Aplikaci neodinstalovávejte, aktualizujte ji.</string>
+    <string name="evidence_migration">Aktualizace dat selhala. Aplikaci neodinstalovávejte, pošlete log podpoře.</string>
+    <string name="evidence_generic">Evidenci se nepodařilo spustit. Aplikaci neodinstalovávejte, pošlete log podpoře.</string>
+
+    <!-- Prodej -->
+    <string name="sale_loading_title">Načítám evidenci…</string>
+    <string name="sale_loading_text">Chvilku strpení, otevírám databázi.</string>
+    <string name="sale_cash">HOTOVĚ  %1$s</string>
+    <string name="sale_saving">Ukládám…</string>
+    <string name="sale_qr_soon">QR (brzy)</string>
+    <string name="sale_to_pay">K zaplacení</string>
+    <string name="sale_received">Přijato</string>
+    <string name="sale_exact">Přesně</string>
+    <string name="sale_return">Vrátit: %1$s</string>
+    <string name="sale_received_too_low">Přijatá částka je nižší než cena.</string>
+    <string name="sale_confirm_cash">Potvrdit hotově</string>
+    <string name="sale_last_receipt">Poslední tržba %1$s · %2$s ›</string>
+    <string name="sale_unclear_title">Nejde ověřit, zda se prodej uložil</string>
+    <string name="sale_unclear_text">Neprodávejte znovu, dokud to neověříte. Prodej se mohl uložit.</string>
+    <string name="sale_verify_again">Ověřit znovu</string>
+    <string name="sale_failed_title">Tržba nevznikla</string>
+
+    <!-- Karty připravenosti -->
+    <string name="card_db_title">Databáze není dostupná</string>
+    <string name="card_db_text">Prodej je zastaven. Neodinstalovávejte aplikaci, pošlete log podpoře.</string>
+    <string name="card_device_title">Zařízení čeká na rozhodnutí</string>
+    <string name="card_device_text">Prodej je zastaven, dokud se nerozhodne o tomto zařízení (další verze).</string>
+    <string name="card_keystore_title">Úložiště klíčů nedostupné</string>
+    <string name="card_keystore_text">Prodej čeká. Odemkněte telefon a zkuste to za chvíli.</string>
+    <string name="card_onboarding_title">Pokladna není nastavená</string>
+    <string name="card_onboarding_text">Před prvním prodejem je třeba zadat údaje pokladny.</string>
+    <string name="card_onboarding_action">Nastavit pokladnu</string>
+    <string name="card_time_title">Zkontrolujte datum a čas telefonu</string>
+    <string name="card_time_text">Hodiny telefonu se liší od času FS, prodej je zastaven. Zapněte v nastavení telefonu automatické datum a čas.</string>
+    <string name="card_environment_title">Tržby se neevidují</string>
+    <string name="card_environment_text">Tržby se v této instalaci neevidují. Neprodávejte.</string>
+
+    <!-- Chyby prodeje -->
+    <string name="error_device_waiting">Zařízení čeká na rozhodnutí, prodej nelze dokončit.</string>
+    <string name="error_keystore">Úložiště klíčů je nedostupné, prodej nelze dokončit.</string>
+    <string name="error_time">Zkontrolujte datum a čas telefonu (nastavte automatický čas).</string>
+    <string name="error_restart_series">Řada dokladů se musí restartovat (další verze).</string>
+    <string name="error_not_configured">Pokladna není nastavená.</string>
+    <string name="error_cannot_complete">Prodej nelze dokončit. Pošlete log podpoře.</string>
+    <string name="error_db">Databáze není dostupná.</string>
+    <string name="error_generic">Něco se nepovedlo, tržba nevznikla. Zkuste to znovu.</string>
+    <string name="error_program">Tržba nevznikla, chyba programu. Pošlete log podpoře.</string>
+
+    <!-- Pruhy: fronta, čas, upozornění -->
+    <string name="queue_rejected">FS odmítla tržby: %1$d. Nutný zásah.</string>
+    <string name="queue_over_24h">Tržby čekají přes 24 hodin: %1$d.</string>
+    <string name="queue_repeated_8">Opakovaná odpověď FS „zkuste později“ u tržeb: %1$d.</string>
+    <string name="time_warning">Hodiny telefonu se liší od času FS o ~%1$d min.</string>
+    <string name="time_last_measurement">Při posledním odeslání se hodiny lišily o ~%1$d min. Zkontrolujte čas telefonu.</string>
+    <string name="time_critical">Hodiny telefonu se liší od času FS o ~%1$d min. Zkontrolujte čas telefonu.</string>
+    <string name="time_confirmed">Odchylka času potvrzena obsluhou (platí nejvýš 24 hodin).</string>
+    <string name="time_hint_hours">Odchylka je ~%1$d h, zkontrolujte časové pásmo a automatický čas.</string>
+    <string name="time_hint_12h">Odchylka je 12 h, zkontrolujte AM/PM a automatický čas.</string>
+    <string name="time_hint_date">Zkontrolujte datum telefonu.</string>
+    <string name="notice_deferred_db">Odložená databáze může obsahovat neodeslané tržby.</string>
+    <string name="notice_damage_repeated">Databáze opakovaně hlásí problém. Pošlete log podpoře.</string>
+    <string name="notice_damage_unconfirmed">Databáze hlásila problém, ale nic nebylo ztraceno.</string>
+    <string name="notice_interrupted_attempts">Odesílání bylo přerušeno u %1$d tržeb, odešlou se znovu.</string>
+    <string name="notice_migration">Data byla aktualizována.</string>
+    <string name="notice_time_after_confirm">Po potvrzení času ukázala FS odchylku větší než 10 min. Opravte čas telefonu.</string>
+    <string name="notice_qr_unfinished">Nedokončená QR platba.</string>
+    <string name="notice_trezor">Úložiště klíčů je dočasně nedostupné.</string>
+    <string name="notice_tag_pending">Značka zařízení se zatím nezapsala.</string>
+
+    <!-- Blokace fronty (docs/33 kap. 2.5) -->
+    <string name="block_environment_not_allowed">Tržby se v této instalaci neevidují. Neprodávejte.</string>
+    <string name="block_certificate_unusable">Certifikát chybí, ještě neplatí nebo brzy vyprší.</string>
+    <string name="block_signature_failed">Podpis se nepodařil.</string>
+    <string name="block_certificate_rejected">FS odmítla podpis zprávy (kód 4): certifikát může být neplatný nebo zneplatněný, nebo jde o chybu aplikace. Tržby NEJSOU evidované a čekají. Po importu platného certifikátu se odešlou samy.</string>
+    <string name="block_response_unrecognized">Odpověď FS nebyla rozpoznána.</string>
+    <string name="block_system">FS opakovaně odmítá zprávu (systémová chyba).</string>
+    <string name="block_eic">FS odmítla EIČ (kód 6).</string>
+    <string name="block_eic_extra">Nová tržba bude nejspíš také odmítnuta.</string>
+    <string name="block_note_not_recorded">Tržba se uloží, ale NEBUDE evidována (neodešle se). Opravte co nejdřív.</string>
+    <string name="block_note_will_try">Tržba se pokusí odeslat, ostatní čekající stojí.</string>
+
+    <!-- Chip fronty -->
+    <string name="chip_checking">Zjišťuji stav…</string>
+    <string name="chip_sending_off">Odesílání vypnuto</string>
+    <string name="chip_action_needed">Zásah nutný</string>
+    <string name="chip_over_24h">%1$d čeká přes 24 h</string>
+    <string name="chip_pending">%1$d čeká</string>
+    <string name="chip_all_done">Vše evidováno</string>
+    <string name="chip_all_done_test">Vše přijato (test)</string>
+
+    <!-- Potvrzení -->
+    <string name="confirm_sold">Prodáno</string>
+    <string name="confirm_receipt_no">Doklad č. %1$s · %2$s</string>
+    <string name="confirm_eet_title">EET</string>
+    <string name="confirm_eet_loading">Zjišťuji stav odeslání…</string>
+    <string name="confirm_eet_over_48h">Neodesláno přes 48 hodin – odesílá se dál.</string>
+    <string name="confirm_eet_over_24h">Neodesláno přes 24 hodin.</string>
+    <string name="confirm_eet_sending">Odesílá se…</string>
+    <string name="confirm_eet_queued">Čeká ve frontě – prodej je uložen.</string>
+    <string name="confirm_eet_queued_next">Čeká ve frontě, další pokus %1$s – prodej je uložen.</string>
+    <string name="confirm_eet_accepted_test">Přijato (test)</string>
+    <string name="confirm_eet_confirmed">Potvrzeno FS (POK %1$s…)</string>
+    <string name="confirm_eet_rejected">Tržba NENÍ zaevidovaná. FS ji odmítla (kód %1$d).</string>
+    <string name="confirm_eet_rejected_no_code">Tržba NENÍ zaevidovaná. FS odpověděla chybou bez kódu.</string>
+    <string name="confirm_eet_rejected_deadline">Lhůta k nápravě běží, řešte to co nejdřív.</string>
+    <string name="confirm_rejected_no_retry">Zařadit znovu se stejnými daty neprojde. Zásah je ve Stavu EET.</string>
+    <string name="confirm_eet_not_found">Tržbu se nepodařilo najít. Pošlete log podpoře.</string>
+    <string name="confirm_warnings_unavailable">Varování k této tržbě nejsou k dispozici.</string>
+    <string name="confirm_receipt_soon">Účtenka (brzy)</string>
+    <string name="confirm_new_sale">NOVÝ PRODEJ</string>
+    <string name="confirm_new_sale_timer">NOVÝ PRODEJ (za %1$d s)</string>
+    <string name="warn_far_year">Rok v úložišti je vzdálený (%1$d).</string>
+    <string name="warn_before_min_date">Datum tržby je před platným počátkem evidence.</string>
+    <string name="warn_finished_late">Prodej byl dokončen pozdě.</string>
+    <string name="warn_original_rejected">Původní tržba byla odmítnuta.</string>
+    <string name="warn_time_deviation">Hodiny telefonu se liší od času FS.</string>
+    <string name="warn_fs_ahead">FS: čas tržby je napřed. Zkontrolujte hodiny telefonu.</string>
+    <string name="warn_fs_date">FS upozornila na datum tržby. Tržba je přijata.</string>
+
+    <!-- Stav EET -->
+    <string name="eet_status_title">Stav EET</string>
+    <string name="eet_counts">Čeká %1$d · Odmítnuto %2$d · Přes 24 h %3$d · V budoucnu %4$d</string>
+    <string name="eet_last_accepted">Poslední přijetí: %1$s</string>
+    <string name="eet_last_accepted_none">Zatím nic přijato.</string>
+    <string name="eet_time_unverified">Čas zatím neověřen.</string>
+    <string name="eet_time_deviation">Odchylka hodin: %1$d s</string>
+    <string name="eet_block_title">Blokace</string>
+    <string name="eet_auto_retry">Automatický pokus v %1$s.</string>
+    <string name="eet_update_app">Aktualizujte aplikaci z obchodu.</string>
+    <string name="eet_action_sent">Odeslání proběhlo.</string>
+    <string name="eet_action_blocked">Odesílání je blokované.</string>
+    <string name="eet_action_inactive">Odesílání je vypnuté.</string>
+    <string name="eet_action_locked">Odesílání čeká na odemčení telefonu.</string>
+    <string name="eet_action_error">Akce selhala, zkuste to později.</string>
+    <string name="eet_action_released">Zásah proveden, odeslání se zopakuje (platí pro všechny tržby).</string>
+    <string name="eet_action_cannot_release">Blokaci nelze uvolnit.</string>
+    <string name="eet_action_nothing">Není co uvolnit.</string>
+
+    <!-- Onboarding -->
+    <string name="onb_step">Krok %1$d z %2$d</string>
+    <string name="onb_responsibility_title">Než začnete</string>
+    <string name="onb_responsibility_text">Aplikace je open-source nástroj bez záruky. Za správné evidování tržeb a plnění povinností vůči FS odpovídáte vy. Tato verze běží v testovacím prostředí (playground) a tržby se nepočítají.</string>
+    <string name="onb_understand">Rozumím</string>
+    <string name="onb_cert_title">Certifikát</string>
+    <string name="onb_cert_text">Vyberte soubor .p12 s testovacím certifikátem a zadejte heslo. Krok lze přeskočit.</string>
+    <string name="onb_cert_skip_warning">Bez certifikátu se tržby do FS neodešlou.</string>
+    <string name="onb_skip">Přeskočit</string>
+    <string name="onb_save_activate">ULOŽIT A AKTIVOVAT</string>
+    <string name="onb_data_title">Údaje pokladny</string>
+    <string name="onb_field_eic">EIČ</string>
+    <string name="onb_field_unit">Evidenční jednotka</string>
+    <string name="onb_field_register">ID pokladny</string>
+    <string name="onb_field_invalid">Neplatná hodnota</string>
+    <string name="onb_save_start">ULOŽIT A ZAČÍT</string>
+    <string name="onb_go_to_sale">POKRAČOVAT NA PRODEJ</string>
+    <string name="onb_result_title">Údaje se nepodařilo uložit</string>
+    <string name="onb_confirm_title">Potvrďte údaje</string>
+    <string name="onb_warn_eic_checksum">EIČ má neplatný kontrolní součet.</string>
+    <string name="onb_warn_unit_unassigned">Evidenční jednotka nemusí být přidělená.</string>
+    <string name="onb_warn_eic_unsent">Neodeslané tržby patří jinému EIČ.</string>
+    <string name="onb_warn_eic_cert">EIČ se liší od EIČ v certifikátu.</string>
+    <string name="onb_warn_unsent">Počet neodeslaných tržeb: %1$d.</string>
+    <string name="onb_res_tag_pending">Prodej čeká na zápis značky zařízení. Aplikace zápis zopakuje.</string>
+    <string name="onb_res_stale">Údaje se mezitím změnily, zkuste to znovu.</string>
+    <string name="onb_res_z_taken">Číslo zařízení už je obsazené.</string>
+    <string name="onb_res_z_exhausted">Čísla zařízení jsou vyčerpána.</string>
+    <string name="onb_res_new_register_id">Pro toto zařízení je třeba nové ID pokladny.</string>
+    <string name="onb_res_tag_not_written">Značka zařízení se nezapsala.</string>
+    <string name="onb_res_not_allowed">Tuto změnu nelze provést.</string>
+    <string name="onb_res_closed">Evidence je zavřená.</string>
+    <string name="onb_res_needs_confirm">Je třeba potvrzení.</string>
+
+    <!-- Certifikát -->
+    <string name="cert_pick_file">Vybrat soubor .p12</string>
+    <string name="cert_password">Heslo</string>
+    <string name="cert_load">Načíst certifikát</string>
+    <string name="cert_loaded">Certifikát platí do %1$s.</string>
+    <string name="cert_loaded_eic">EIČ: %1$s.</string>
+    <string name="cert_activated">Certifikát je uložen a aktivní.</string>
+    <string name="cert_import_action">Importovat certifikát</string>
+    <string name="cert_confirm_title">Potvrďte certifikát</string>
+    <string name="cert_warn_oid">Certifikát má neznámou politiku (OID).</string>
+    <string name="cert_warn_eic_cash_register">EIČ v certifikátu se liší od EIČ pokladny.</string>
+    <string name="cert_warn_eic_queue">%1$d tržeb bude podepsáno certifikátem jiného EIČ.</string>
+    <string name="cert_info_issuer">Vydavatel certifikátu není ve známém seznamu.</string>
+    <string name="cert_info_expires_soon">Certifikát brzy vyprší.</string>
+    <string name="cert_err_password">Špatné heslo, nebo soubor není certifikát .p12.</string>
+    <string name="cert_err_damaged">Soubor je poškozený.</string>
+    <string name="cert_err_too_big">Soubor je příliš velký.</string>
+    <string name="cert_err_content">Soubor neobsahuje právě jeden klíč s certifikátem.</string>
+    <string name="cert_err_platform">Soubor se nepodařilo načíst.</string>
+    <string name="cert_err_production_in_debug">Produkční certifikát tato testovací verze nezpracuje.</string>
+    <string name="cert_err_invalid">Certifikát je vadný.</string>
+    <string name="cert_err_environment">Certifikát není určený pro toto prostředí.</string>
+    <string name="cert_err_expired">Certifikát už vypršel.</string>
+    <string name="cert_err_not_yet_valid">Certifikát ještě neplatí. Zkontrolujte datum a čas telefonu.</string>
+    <string name="cert_err_key_mismatch">Klíč nesouhlasí s certifikátem.</string>
+    <string name="cert_err_unusable">Certifikát nelze použít.</string>
+    <string name="cert_err_keystore">Úložiště klíčů je nedostupné. Odemkněte telefon a zkuste to znovu.</string>
+    <string name="cert_err_store">Certifikát se nepodařilo uložit.</string>
+    <string name="cert_err_signature">Ověření podpisu selhalo.</string>
+    <string name="cert_err_timeout">Soubor byl z bezpečnostních důvodů zahozen po 5 minutách. Načtěte ho znovu.</string>
 </resources>
