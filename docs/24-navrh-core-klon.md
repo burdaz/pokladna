@@ -309,6 +309,13 @@ Chování metod:
   - značka = alias bez autentizace uživatele a bez StrongBox;
   - stav řady podle [K6].
 
+**Implementováno v PR 7a (`32` kap. 3, 4; stav 15. 12. 2026):**
+
+- Android: značka = alias AES v AndroidKeyStore (`eet-instalace-{prostredi}-{uuid}`); `ulozZnackuInstalace` založí nový alias a smaže **jen** staré aliasy téhož prostředí, které projdou regexem značky (nikdy `eet-prod-*`/`eet-pg-*`). Stav řady a čas FS = soubor `noBackupFilesDir/trezor/stav-{produkce|playground}.v1` (ASCII, ≤ 16 KiB, ≤ 27 řádků, SHA-256), zámek na kanonickou cestu, `.tmp` + `fsync` + přejmenování.
+- Kódy: `KOD_TREZOR_IO` −1001, `KOD_TREZOR_VADNY` −1002, `KOD_KEYSTORE_PRECHODNY` −1003 (`isTransientFailure`, API 33+), `KOD_KEYSTORE` −1004, `KOD_TREZOR_NEPODPOROVAN` −1005; `prechodneKody` Android = `{−1003}`.
+- Čtení souboru bez `readNBytes`, `readAttributes(NOFOLLOW_LINKS)`; čas FS jen v rozsahu 1 767 222 000 ≤ c < 4 102 441 200 s (čtení i zápis).
+- Nové členy `ZarizeniTrezor`: `odlozVadnyStav` (přejmenuje na `…vadny-<epoch s>`, nikdy nemaže) a `produkcni` (PRODUKCE se neprodukčním trezorem se neotevře). Cesta opravy `PokladnaCore.opravTrezor()` (audit `TREZOR_NEDOSTUPNY("op=OPRAVA;kod=-1002;vysledek=…")`, `OperaceTrezoru.OPRAVA`; po `Ok` se přepočítá krok 7; maxima z běhu, nikdy z DB – `32` kap. 3.4).
+
 ### 2.3 Interní
 
 ```kotlin
@@ -908,7 +915,7 @@ Ve všech variantách platí: onboarding v PRODUKCI se povinně zeptá na dřív
 | PR 5 | vyčerpání Z (`volnaZ` prázdné): srozumitelný stav, prodej stojí; úniková cesta → O15 | K9r |
 | PR 5 | po zápisu čísla `ulozStavRady` (po commitu, chyba prodej neruší, `16` 6.2), **jen v PRODUKCI** (`StavRady.z ∈ 1..9`); nikdy rok > `rok(ted)` | `bz` N3, `ke` N-b |
 | PR 5 | `BranaDb` počítá i `nactiVolbuZ` (čtení vlastní DB) | `22` kap. 15 |
-| PR 7 | skutečný `ZarizeniTrezor` podle kap. 2.2 (iOS `AfterFirstUnlockThisDeviceOnly`, `Synchronizable=false`, bez access group, `service` podle prostředí; Android bez autentizace a StrongBox; `existujeAlias` bez načtení klíče; serializovaný `ulozStavRady`; neplatná položka → `Nedostupny`); podtřída `ZarizeniTrezorKontrakt` na zařízení – **podmínka merge** | `bz` S6, `op` N10 |
+| PR 7 | **Android splněno v PR 7a** (řádky „PR 7“ níže: skutečný trezor, `prechodneKody`, soubor stavu řady, vadná položka a cesta opravy, K5 měření nezměněno); **iOS zbývá do „iOS release“** (Keychain, K2 A, K11r). Původní zadání: skutečný `ZarizeniTrezor` podle kap. 2.2 (iOS `AfterFirstUnlockThisDeviceOnly`, `Synchronizable=false`, bez access group, `service` podle prostředí; Android bez autentizace a StrongBox; `existujeAlias` bez načtení klíče; serializovaný `ulozStavRady`; neplatná položka → `Nedostupny`); podtřída `ZarizeniTrezorKontrakt` na zařízení – **podmínka merge** | `bz` S6, `op` N10 |
 | PR 7 | seznam známých přechodných kódů trezoru (Android `isTransientFailure`, iOS −25308 a další) pro [K5] | [K5] |
 | PR 7 | při [K2 A] iOS: položka certifikátu s `kSecAttrGeneric = instalace` (jen proti přeinstalaci, ochranu před klonem nenese); při [K6 A] Android: soubor stavu řady (atomický zápis, `noBackupFilesDir`, `dataExtractionRules`) | [K2], [K6], `bz` N7 |
 | PR 7 | ověřit iOS přímý přenos zařízení × `isExcludedFromBackup` | K11r |
