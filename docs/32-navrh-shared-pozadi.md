@@ -181,7 +181,7 @@ internal class AndroidZarizeniTrezor(
 
 ### 3.2 Značka instalace (AndroidKeyStore)
 
-- Alias `eet-instalace-{produkce|playground}-{uuid}`; klíč AES-256 `PURPOSE_ENCRYPT`, **bez autentizace a bez StrongBoxu** (`24` kap. 2.2, `31` kap. 4.2). Klíč se nepoužívá, nese jen alias.
+- Alias `eet-instalace-{produkce|playground}-{uuid}`; klíč **HMAC-SHA256 `PURPOSE_SIGN`**, **bez autentizace a bez StrongBoxu** (`24` kap. 2.2, `31` kap. 4.2). Klíč se nepoužívá, nese jen alias. **[ODCHYLKA] k potvrzení autorem (7a, 16. 12. 2026):** návrh předepisoval AES-256 `PURPOSE_ENCRYPT`, ale CI kontrola klíčů K1 (`tools/ci/kontrola-klice.sh`, `31` kap. 8.6) v produkčním kódu zakazuje jiný účel než podpis i volání `setUserAuthenticationRequired`. Bezpecak: HMAC je pro značku rovnocenný (mazání s daty aplikace, nepřenositelnost, žádná používaná schopnost) a lepší než výjimka v K1. Rozpoznání značky závisí jen na aliasu, ne na typu klíče.
 - `znackaInstalace`: jen aliasy přesně odpovídající `^eet-instalace-(produkce|playground)-[0-9a-f-]{36}$` pro dané prostředí; 0 → `Chybi`; 1 → `Nalezeno`; více → nejnovější podle `getCreationDate`, při shodě či chybějícím datu `Chybi`.
 - `ulozZnackuInstalace`: neplatné UUID → `false`; nejdřív založit nový alias, pak smazat ostatní aliasy **téhož prostředí, které projdou regexem výše** – `deleteEntry` se nikdy nezavolá na `eet-prod-*`/`eet-pg-*` ani jiný tvar [BZ-6]. Selhání mazání → `true` + log W.
 - `existujeAlias(alias, instalace)`: tvar podle `AliasKlice` (jinak `Nalezeno(false)`), `KlicoveUloziste.existuje(prostredi z prefixu, alias, null)` → `containsAlias`.

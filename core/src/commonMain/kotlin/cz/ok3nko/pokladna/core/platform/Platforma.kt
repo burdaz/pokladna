@@ -107,7 +107,7 @@ data class StavRady(val rok: Int, val z: Int, val posledni: Long) {
  *
  * Úložiště: iOS `AfterFirstUnlockThisDeviceOnly`, `Synchronizable = false`, bez sdílené access
  * group, `kSecAttrService` podle prostředí (fáze „iOS release“). Android (implementuje `core`, `shared` předá
- * instanci): značka instalace = alias v AndroidKeyStore (`eet-instalace-{prostredi}-{uuid}`, AES, bez
+ * instanci): značka instalace = alias v AndroidKeyStore (`eet-instalace-{prostredi}-{uuid}`, HMAC, bez
  * autentizace uživatele a bez StrongBox), stav řady a čas FS v souboru `noBackupFilesDir/trezor` (K6 A) se
  * součtem SHA-256; zápis jednoho souboru serializuje zámek na kanonickou cestu.
  *

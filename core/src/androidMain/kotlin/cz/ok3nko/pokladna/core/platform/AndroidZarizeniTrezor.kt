@@ -38,7 +38,7 @@ private object TrezorProcesu {
 
 /**
  * Trezor Androidu (docs/32 kap. 3): značka instalace = alias v AndroidKeyStore
- * `eet-instalace-{produkce|playground}-{uuid}` (AES-256, jen `PURPOSE_ENCRYPT`, bez autentizace a bez StrongBoxu,
+ * `eet-instalace-{produkce|playground}-{uuid}` (HMAC-SHA256, jen `PURPOSE_SIGN`, bez autentizace a bez StrongBoxu,
  * klíč se nepoužívá); stav řady a čas FS v souboru ([SouborTrezoru]). **Žádná metoda nehází.** Log jen operace,
  * náš kód a číselný kód KeyStore – nikdy alias, UUID, cesta ani zpráva výjimky.
  */

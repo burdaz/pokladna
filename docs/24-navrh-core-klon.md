@@ -311,7 +311,7 @@ Chování metod:
 
 **Implementováno v PR 7a (`32` kap. 3, 4; stav 15. 12. 2026):**
 
-- Android: značka = alias AES v AndroidKeyStore (`eet-instalace-{prostredi}-{uuid}`); `ulozZnackuInstalace` založí nový alias a smaže **jen** staré aliasy téhož prostředí, které projdou regexem značky (nikdy `eet-prod-*`/`eet-pg-*`). Stav řady a čas FS = soubor `noBackupFilesDir/trezor/stav-{produkce|playground}.v1` (ASCII, ≤ 16 KiB, ≤ 27 řádků, SHA-256), zámek na kanonickou cestu, `.tmp` + `fsync` + přejmenování.
+- Android: značka = alias v AndroidKeyStore (klíč HMAC-SHA256 `PURPOSE_SIGN`, nepoužívá se; `32` kap. 3.2) (`eet-instalace-{prostredi}-{uuid}`); `ulozZnackuInstalace` založí nový alias a smaže **jen** staré aliasy téhož prostředí, které projdou regexem značky (nikdy `eet-prod-*`/`eet-pg-*`). Stav řady a čas FS = soubor `noBackupFilesDir/trezor/stav-{produkce|playground}.v1` (ASCII, ≤ 16 KiB, ≤ 27 řádků, SHA-256), zámek na kanonickou cestu, `.tmp` + `fsync` + přejmenování.
 - Kódy: `KOD_TREZOR_IO` −1001, `KOD_TREZOR_VADNY` −1002, `KOD_KEYSTORE_PRECHODNY` −1003 (`isTransientFailure`, API 33+), `KOD_KEYSTORE` −1004, `KOD_TREZOR_NEPODPOROVAN` −1005; `prechodneKody` Android = `{−1003}`.
 - Čtení souboru bez `readNBytes`, `readAttributes(NOFOLLOW_LINKS)`; čas FS jen v rozsahu 1 767 222 000 ≤ c < 4 102 441 200 s (čtení i zápis).
 - Nové členy `ZarizeniTrezor`: `odlozVadnyStav` (přejmenuje na `…vadny-<epoch s>`, nikdy nemaže) a `produkcni` (PRODUKCE se neprodukčním trezorem se neotevře). Cesta opravy `PokladnaCore.opravTrezor()` (audit `TREZOR_NEDOSTUPNY("op=OPRAVA;kod=-1002;vysledek=…")`, `OperaceTrezoru.OPRAVA`; po `Ok` se přepočítá krok 7; maxima z běhu, nikdy z DB – `32` kap. 3.4).

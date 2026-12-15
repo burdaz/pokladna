@@ -349,7 +349,7 @@ interface ZarizeniTrezor {
 data class StavRady(val rok: Int, val z: Int, val posledni: Long)   // rok 2026..2099, Z 1..9, posledni 1..9 999 999
 const val KOD_VYJIMKA_TREZORU: Int = Int.MIN_VALUE
 // Kódy platformy (PR 7a, `Platforma.kt`): KOD_TREZOR_IO −1001, KOD_TREZOR_VADNY −1002, KOD_KEYSTORE_PRECHODNY −1003 (isTransientFailure, API 33+), KOD_KEYSTORE −1004, KOD_TREZOR_NEPODPOROVAN −1005 (iOS do „iOS release“).
-// Android trezor (PR 7a, `32` kap. 3): značka = alias AES v AndroidKeyStore; stav řady a čas FS = soubor `noBackupFilesDir/trezor/stav-{produkce|playground}.v1` se součtem SHA-256;
+// Android trezor (PR 7a, `32` kap. 3): značka = alias v AndroidKeyStore (HMAC-SHA256 `PURPOSE_SIGN`, nepoužívá se); stav řady a čas FS = soubor `noBackupFilesDir/trezor/stav-{produkce|playground}.v1` se součtem SHA-256;
 // čas FS mimo 1 767 222 000 ≤ c < 4 102 441 200 s → false (čtení i zápis); oprava `PokladnaCore.opravTrezor()` (NonCancellable, po Ok krok 7 znovu, maxima přidělená v běhu se zapíší do nového souboru).
 // Smlouva doplněná v PR 2b/2c (22 kap. 2.2; skutečný trezor PR 7, v 2b/2c jen fake):
 //  - ulozZnackuInstalace NAHRADÍ předchozí značku prostředí (Android: založí nový alias, ostatní eet-instalace-{prostredi}-* smaže);
