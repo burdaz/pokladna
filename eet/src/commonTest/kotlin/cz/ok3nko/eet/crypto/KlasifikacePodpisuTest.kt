@@ -71,32 +71,6 @@ class KlasifikacePodpisuTest {
     }
 
     @Test
-    fun eicZeSubjektu() {
-        assertEquals("CZ00000019", eicFromSubject("CN=CZ00000019, O=Test"))
-        assertEquals("CZ00000019", eicFromSubject("CZ00000019"))
-        assertEquals("CZ8551015704", eicFromSubject("SERIALNUMBER=1,CN=CZ8551015704"))
-        assertNull(eicFromSubject("CN=CZ1234567")) // 7 číslic
-        assertNull(eicFromSubject("CN=CZ12345678901")) // 11 číslic: dříve uříznuto na 10
-        assertNull(eicFromSubject("CN=XCZ00000019"))
-        assertNull(eicFromSubject("CN=CZ١٢٣٤٥٦٧٨")) // arabsko-indické číslice
-        assertEquals("CZ00000019", eicFromSubject("O=CZ1, CN=CZ00000019"))
-    }
-
-    /** Hranice 8–10 číslic a celé tokeny (doplněk testera). */
-    @Test
-    fun eicZeSubjektuHraniceATokeny() {
-        assertEquals("CZ683555118", eicFromSubject("CN=CZ683555118")) // 9 číslic
-        assertEquals("CZ12345678", eicFromSubject("CN=CZ12345678,O=x")) // 8 číslic, hned oddělovač
-        assertNull(eicFromSubject("CN=1CZ00000019")) // začíná uprostřed čísla
-        assertNull(eicFromSubject("CN=ČCZ00000019")) // začíná uprostřed slova (ne-ASCII písmeno)
-        assertNull(eicFromSubject("CN=cz00000019")) // jen velké CZ
-        assertNull(eicFromSubject("CN=CZ 00000019"))
-        assertNull(eicFromSubject(""))
-        // první platný token vyhrává, neplatné předchozí (11 číslic, uprostřed slova) se přeskočí
-        assertEquals("CZ683555118", eicFromSubject("OU=CZ12345678901, O=ACZ00000019, CN=CZ683555118, SN=CZ00000019"))
-    }
-
-    @Test
     fun androidKlicChybiMaPrednostPredDocasnym() {
         // klicNenalezen přebije i transient na 33+ (docs/20 kap. 3.3: pořadí pravidel)
         assertEquals(KLIC_CHYBI, KlasifikacePodpisu.android(33, fakta(transient = true), klicNenalezen = true))

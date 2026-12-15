@@ -4,9 +4,8 @@ package cz.ok3nko.eet.crypto
  * Podepisování kanonického `<ds:SignedInfo>` algoritmem RSA-SHA256 (PKCS#1 v1.5).
  *
  * Implementace:
- *  - Android: klíč v AndroidKeyStore (nevyexportovatelný),
- *  - iOS: SecKey z Security.framework (import přes SecPKCS12Import),
- *  - JVM: klíč z PKCS#12 v paměti (testy, nástroje).
+ *  - [KlicoveUloziste.podepisovac]: uložený klíč (Android AndroidKeyStore, iOS Keychain, JVM procesní mapa),
+ *  - [P12Loader]: klíč z `.p12` v paměti (testy, diagnostika).
  */
 interface EetSigner {
     /** X.509 certifikát v DER pro `wsse:BinarySecurityToken`. */
@@ -20,32 +19,17 @@ interface EetSigner {
     fun sign(data: ByteArray): ByteArray
 }
 
-/** Výsledek importu pokladního certifikátu. */
+/** Výsledek [P12Loader.load] (testy a diagnostika). */
 class LoadedCertificate internal constructor(
     val signer: EetSigner,
-    /** Čitelný popis subjektu (typicky obsahuje EIČ). */
+    /** Čitelný popis subjektu (`JmenoX500.zobrazeni()`, typicky obsahuje EIČ – nelogovat). */
     val subject: String,
-    /** EIČ z CN certifikátu, pokud se podařilo zjistit. */
+    /** EIČ z CN certifikátu (parser DER), pokud CN je EIČ. */
     val eic: String?,
-    /** Konec platnosti (text), pokud je platforma umí snadno zjistit. */
+    /** Konec platnosti jako text (`2027-05-14T…+02:00`), pokud se certifikát podařilo přečíst. */
     val notAfter: String?,
-    /** Kde je klíč uložen (pro diagnostiku). */
+    /** Kde je klíč (pro diagnostiku). */
     val storage: String,
+    /** Konec platnosti, s od epochy UTC (parser DER); null, když certifikát nejde přečíst. */
+    val platnyDo: Long? = null,
 )
-
-/**
- * Načtení pokladního certifikátu z `.p12` (CA EET vydává legacy PKCS#12: RC2-40 + 3DES).
- * Vyhazuje výjimku s popisem, pokud platforma soubor neotevře.
- */
-expect object P12Loader {
-    fun load(p12: ByteArray, password: String): LoadedCertificate
-}
-
-/**
- * EIČ z textu subjektu: první samostatný token `CZ` + 8–10 číslic ASCII. Token nesmí pokračovat další
- * číslicí ani začínat uprostřed slova – `CZ12345678901` (11 číslic) se nezkrátí na 10 (dříve `\d` + `find`).
- */
-internal fun eicFromSubject(subject: String): String? = Regex("CZ[0-9]+").findAll(subject).firstOrNull { m ->
-    val pred = m.range.first - 1
-    m.value.length in 10..12 && (pred < 0 || !subject[pred].isLetterOrDigit())
-}?.value
