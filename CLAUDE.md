@@ -19,14 +19,6 @@ Open-source pokladna pro stánkaře (**Android + iPhone**) s EET 2.0 (ČR, ostr�
 - `docs/zdroje/` oficiální podklady FS + testovací `.p12` s heslem – **v `.gitignore`, nikdy do gitu** (část TLP:AMBER)
 - `tools/eet-verify/` nezávislé ověření c14n, podpisu, SHA-256 a času proti referencím (Python, lxml, cryptography)
 
-## Moduly
-| Modul | Typ | Obsah |
-|---|---|---|
-| `eet` | KMP (android, iosArm64, iosSimulatorArm64, jvm) | model (haléře, epoch s), `PragueTime`, `EetFormat`, `EetXml` (kanonická serializace), `Sha256` (čistý Kotlin), `MiniXml` + `EetResponseParser`, `EetOdesilac` (`priprav`/`odesli`, transport `posliSoap` – Ktor OkHttp/Darwin), `P12Loader` expect/actual, `FsVzory` (golden data) |
-| `core` | KMP bez Compose (fáze 2) | doména a data podle `docs/16`: SQLDelight (schéma v1, DB pro každé prostředí), `log` (Kermit, redakce), fronta EET, číselná řada, model účtenky |
-| `shared` | KMP + Compose MP, iOS framework `Shared` | MVVM, Koin, navigace, téma M3, `log`, `DiagnostikaScreen`, `printing/EscPos`, `printing/BlePrinter` (Kable) |
-| `androidApp` / `iosApp` | aplikace `cz.ok3nko.pokladna` | `MainActivity`, BLE oprávnění / Xcode (šablona JetBrains), SwiftUI obal, `Info.plist`, `Config.xcconfig` (TEAM_ID) |
-
 ## Rozhodnutí (nepřehodnocovat bez důvodu; podrobně `docs/13`)
 - Bez termínu: do provozu až po dokončení a ověření; kvalita před rychlostí.
 - KMP + Compose MP, Android 12+ (minSdk 31), iOS 16+; offline-first, bez vlastního serveru.
@@ -39,7 +31,6 @@ Open-source pokladna pro stánkaře (**Android + iPhone**) s EET 2.0 (ČR, ostr�
 - ktlint + detekt v CI; SemVer 0.x, `versionCode = MAJOR*10000+MINOR*100+PATCH`.
 - Veřejné repo, chráněný `main` (PR + zelené CI), Renovate, Issues + milník pro každou fázi; SECURITY.md, CONTRIBUTING.md, PRIVACY.md v repu; upozornění na odpovědnost v README i v aplikaci.
 - Tržby bez omezení + roční export; záloha nešifrovaná (bez klíče), verzovaný formát.
-- Stack: Kotlin 2.4.21, Gradle 9.6.1, AGP 9.1.1, CMP 1.11.1, Ktor 3.5.1, Kable 0.46.0, FileKit 0.15.0 (`gradle/libs.versions.toml`).
 - V `eet/commonMain` žádné JVM API (`java.*`, `javax.*`, JVM-only funkce stdlib) ani BigDecimal; částky v haléřích (`Long`), čas v sekundách od epochy.
 - Klíč certifikátu jen v AndroidKeyStore / iOS Keychain `AfterFirstUnlockThisDeviceOnly` (Secure Enclave RSA neumí); DB bez SQLCipher; `allowBackup=false` + `dataExtractionRules` vše vyloučit (cloud i přenos zařízení).
 - **Neplátce DPH** (žádné DPH v modelu); účtenka jen na žádost (zákon o ochraně spotřebitele § 16).
