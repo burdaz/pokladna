@@ -85,17 +85,19 @@ class X509Udaje internal constructor(private val p: PoleX509) {
     /** authorityKeyIdentifier – jen keyIdentifier `[0]` (kopie); null, když chybí nebo je prázdný. */
     val aki: ByteArray? get() = p.rozsireni.aki?.copyOf()
 
+    // Kolekce jsou nemodifikovatelné kopie: nejdou změnit ani přetypováním na Mutable* (po N-4 se nemění).
+
     /** OID politik (certificatePolicies); kvalifikátory se nečtou. */
-    val politiky: List<String> get() = p.rozsireni.politiky
+    val politiky: List<String> = NemennySeznam(p.rozsireni.politiky)
 
     /** keyUsage; null, když rozšíření chybí. */
-    val keyUsage: Set<KeyUsage>? get() = p.rozsireni.keyUsage
+    val keyUsage: Set<KeyUsage>? = p.rozsireni.keyUsage?.let { NemennaMnozina(it) }
 
     /** basicConstraints `cA`; null, když rozšíření chybí. */
     val jeCa: Boolean? get() = p.rozsireni.jeCa
 
     /** OID neznámých kritických rozšíření (posuzuje [KontrolaLeaf]). */
-    val kritickaNeznama: List<String> get() = p.rozsireni.kritickaNeznama
+    val kritickaNeznama: List<String> = NemennySeznam(p.rozsireni.kritickaNeznama)
 
     /** EIČ = CN subjektu, jen když celé odpovídá `CZ[0-9]{8,10}`. */
     val eic: String? get() = p.subjekt.cn?.takeIf { EIC.matches(it) }

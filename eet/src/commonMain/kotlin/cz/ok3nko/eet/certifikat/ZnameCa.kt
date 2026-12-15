@@ -27,7 +27,10 @@ class ZnamaCa internal constructor(
  * Hodnoty přepočítává `ZnameCaTest` vlastním parserem a [cz.ok3nko.eet.crypto.Sha256] z DER v testech.
  * Při výměně CA doplnit sem, do docs/02 kap. 2.1 a do vektorů (`tools/eet-verify/gen_test_certs.py`).
  */
-class ZnameCa internal constructor(val ca: List<ZnamaCa>) {
+class ZnameCa internal constructor(ca: List<ZnamaCa>) {
+
+    /** Nemodifikovatelná kopie (ani `VYCHOZI` nejde změnit přetypováním na `MutableList`). */
+    val ca: List<ZnamaCa> = NemennySeznam(ca)
 
     internal fun najdi(otiskSha256: String, role: ZnamaCa.Role): ZnamaCa? =
         ca.firstOrNull { it.otiskSha256 == otiskSha256 && it.role == role }

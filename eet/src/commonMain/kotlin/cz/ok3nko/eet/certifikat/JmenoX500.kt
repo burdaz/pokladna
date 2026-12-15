@@ -20,27 +20,50 @@ class JmenoX500 internal constructor(private val derJmena: ByteArray, private va
     /**
      * RFC 4514 (pořadí RDN obráceně, víc atributů v RDN přes `+`): CN, O, C, organizationIdentifier, description
      * jménem, jiné jako OID; nepodporovaný typ hodnoty jako `#hex`. Unicode Cc a Cf (a Zl, Zp) → `\uXXXX`;
-     * nejvýš [MAX_ZOBRAZENI] znaků. Do DB a UI, ne do logu.
+     * nejvýš [MAX_ZOBRAZENI] znaků. Zkracuje se po celých výstupních jednotkách (znak i se surogátním párem,
+     * escape `\uXXXX` nebo `\,`, název atributu, bajt `#hex`), takže řez nikdy nerozdělí surogát ani escape.
+     * Do DB a UI, ne do logu.
      */
     fun zobrazeni(): String {
-        val sb = StringBuilder()
+        val jednotky = mutableListOf<String>()
         rdn.asReversed().forEachIndexed { i, atributy ->
-            if (i > 0) sb.append(',')
+            if (i > 0) jednotky += ","
             atributy.forEachIndexed { j, a ->
-                if (j > 0) sb.append('+')
-                sb.append(NAZVY[a.oid] ?: a.oid).append('=')
-                if (a.hodnota != null) hodnota(sb, a.hodnota) else sb.append('#').append(a.tlv.naHex())
+                if (j > 0) jednotky += "+"
+                jednotky += (NAZVY[a.oid] ?: a.oid) + "="
+                if (a.hodnota != null) {
+                    hodnota(jednotky, a.hodnota)
+                } else {
+                    jednotky += "#"
+                    a.tlv.forEach { jednotky += byteArrayOf(it).naHex() }
+                }
             }
         }
-        return if (sb.length > MAX_ZOBRAZENI) sb.substring(0, MAX_ZOBRAZENI - 1) + "…" else sb.toString()
+        return zkrat(jednotky)
     }
 
     override fun toString(): String = "JmenoX500(***)"
 
-    private fun hodnota(sb: StringBuilder, hodnota: String) {
+    /** Celé jednotky do [MAX_ZOBRAZENI] znaků; přesahuje-li celek, nejvýš `MAX − 1` znaků jednotek + „…“. */
+    private fun zkrat(jednotky: List<String>): String {
+        val sb = StringBuilder()
+        if (jednotky.sumOf { it.length } <= MAX_ZOBRAZENI) {
+            jednotky.forEach { sb.append(it) }
+        } else {
+            for (j in jednotky) {
+                if (sb.length + j.length > MAX_ZOBRAZENI - 1) break
+                sb.append(j)
+            }
+            sb.append('…')
+        }
+        return sb.toString()
+    }
+
+    private fun hodnota(jednotky: MutableList<String>, hodnota: String) {
         val body = DerRetezce.kodoveBody(hodnota)
         body.forEachIndexed { i, kod ->
             val c = if (kod <= Char.MAX_VALUE.code) kod.toChar() else null
+            val sb = StringBuilder()
             when {
                 DerRetezce.escapovat(kod) -> DerRetezce.escape(sb, kod)
                 c != null && c in RFC4514_ZVLASTNI -> sb.append('\\').append(c)
@@ -48,6 +71,7 @@ class JmenoX500 internal constructor(private val derJmena: ByteArray, private va
                 c == '#' && i == 0 -> sb.append("\\#")
                 else -> DerRetezce.pridej(sb, kod)
             }
+            jednotky += sb.toString()
         }
     }
 

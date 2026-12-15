@@ -71,7 +71,7 @@ object KontrolaProstrediCertifikatu {
 
     /** Prefixy OID politiky leaf (s tečkou na konci: `…10.1.1020.x` mezi ně nepatří). */
     const val OID_PROD: String = "1.2.203.19122063.10.1.102."
-    val OID_PG: List<String> = listOf("1.2.203.19122063.10.2.102.", "1.2.203.19122063.10.4.102.")
+    val OID_PG: List<String> = NemennySeznam(listOf("1.2.203.19122063.10.2.102.", "1.2.203.19122063.10.4.102."))
 
     private const val ZNAK_PG_V_CN = "playground"
 

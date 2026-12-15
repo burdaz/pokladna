@@ -42,4 +42,48 @@ class ZobrazeniZkraceniTest {
             assertEquals(emptyList(), osamoceneSurogaty(z), "posun '$posun': osamocený surogát v zobrazení")
         }
     }
+
+    /** Pozice prvního neúplného escape (`\` na konci, `\u` bez 4 hex číslic), jinak −1. */
+    private fun neuplnyEscape(s: String): Int {
+        var i = 0
+        var vada = -1
+        while (i < s.length && vada < 0) {
+            if (s[i] != '\\') {
+                i++
+            } else if (i + 1 >= s.length) {
+                vada = i
+            } else if (s[i + 1] == 'u') {
+                val hex = s.substring(i + 2, minOf(s.length, i + 6))
+                if (hex.length < 4 || hex.any { it !in "0123456789ABCDEF" }) vada = i
+                i += 6
+            } else {
+                i += 2
+            }
+        }
+        return vada
+    }
+
+    @Test
+    fun zkraceniNerozdeliEscape() {
+        // RFC 4514 escape (2 znaky) i \uXXXX (6 znaků): každý posun 0–5 posune řez na jinou pozici v escape
+        listOf(",".repeat(200), "\u0007".repeat(200), "‮".repeat(80)).forEach { obsah ->
+            (0..5).forEach { posun ->
+                val z = zobrazeni(obsah, "a".repeat(posun) + obsah)
+                assertTrue(z.length <= JmenoX500.MAX_ZOBRAZENI, "délka ${z.length}")
+                assertTrue(z.endsWith("…"), z)
+                assertEquals(-1, neuplnyEscape(z.removeSuffix("…")), "posun $posun: $z")
+            }
+        }
+    }
+
+    @Test
+    fun zkraceniPoCelychEscapech() {
+        // 42 × \u0007 (252 znaků) + "O=" (2) = 254 ≤ 255: další escape by přesáhl → hned „…“
+        val z = zobrazeni("\u0007".repeat(100))
+        assertEquals("O=" + "\\u0007".repeat(42) + "…", z)
+        // přesně 256 znaků se nezkracuje
+        val presne = zobrazeni("x".repeat(254))
+        assertEquals(JmenoX500.MAX_ZOBRAZENI, presne.length)
+        assertTrue(!presne.endsWith("…"))
+    }
 }
