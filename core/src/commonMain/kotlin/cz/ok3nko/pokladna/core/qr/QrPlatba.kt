@@ -12,13 +12,8 @@ import cz.ok3nko.pokladna.core.prodej.RezervaceQr
  */
 sealed interface VysledekQrPlatby {
     /** [spayd] obsah QR, [matice] kód k vykreslení, [ucet] české číslo účtu pro text pod QR. */
-    class Ok(
-        val spayd: String,
-        val matice: QrMatice,
-        val castka: Halere,
-        val vs: String,
-        val ucet: String,
-    ) : VysledekQrPlatby {
+    class Ok(val spayd: String, val matice: QrMatice, val castka: Halere, val vs: String, val ucet: String) :
+        VysledekQrPlatby {
         override fun toString() = "VysledekQrPlatby.Ok(vs=$vs)"
     }
 

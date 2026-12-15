@@ -1,6 +1,7 @@
 /*
  * Port knihovny „QR Code generator library“ (Java) do Kotlin Multiplatform – UPRAVENO: jen alfanumerický režim,
- * jen úroveň korekce M, bez ECI a bez Kanji, matice jako pole booleanů, bez kreslení do obrázku.
+ * jen úroveň korekce M, bez ECI a bez Kanji, matice jako pole booleanů, bez kreslení do obrázku, penalizace masky
+ * podle ISO/IEC 18004 kap. 7.8.3 (shodně s orákulem segno, viz tools/qr-verify).
  * Zdroj: https://www.nayuki.io/page/qr-code-generator-library (https://github.com/nayuki/QR-Code-generator)
  *
  * Copyright (c) Project Nayuki. (MIT License)
@@ -21,7 +22,7 @@
  *   out of or in connection with the Software or the use or other dealings in the
  *   Software.
  */
-@file:Suppress("MagicNumber")
+@file:Suppress("MagicNumber", "TooManyFunctions", "ComplexCondition") // numerický port normy ISO/IEC 18004
 
 package cz.ok3nko.pokladna.core.qr
 
@@ -51,7 +52,6 @@ object QrKoder {
     internal const val MIN_VERZE = 1
     internal const val MAX_VERZE = 40
 
-    private const val PENALTA_N1 = 3
     private const val PENALTA_N2 = 3
     private const val PENALTA_N3 = 40
     private const val PENALTA_N4 = 10
@@ -118,7 +118,7 @@ object QrKoder {
 
     // --- datové bajty ---
 
-    private fun datoveBajty(hodnoty: IntArray, verze: Int): IntArray {
+    internal fun datoveBajty(hodnoty: IntArray, verze: Int): IntArray {
         val kapacita = pocetDatovychSlov(verze) * 8
         val bity = ArrayList<Boolean>(kapacita)
         fun pridej(hodnota: Int, delka: Int) {
@@ -144,7 +144,7 @@ object QrKoder {
         return bajty
     }
 
-    private fun pridejKorekciAProloz(data: IntArray, verze: Int): IntArray {
+    internal fun pridejKorekciAProloz(data: IntArray, verze: Int): IntArray {
         val pocetBloku = BLOKY_M[verze]
         val korekcniDelka = KOREKCNI_SLOVA_M[verze]
         val syrovaSlova = pocetSyrovychModulu(verze) / 8
@@ -198,7 +198,6 @@ object QrKoder {
             var minPenalta = Int.MAX_VALUE
             for (i in 0..7) {
                 m.aplikujMasku(i)
-                m.nakresliBityFormatu(i)
                 val penalta = m.penalta()
                 if (penalta < minPenalta) {
                     maska = i
@@ -217,9 +216,13 @@ object QrKoder {
         val moduly = BooleanArray(velikost * velikost)
         private val funkcni = BooleanArray(velikost * velikost)
 
-        private fun nastav(x: Int, y: Int, tmavy: Boolean) {
+        /** Moduly s informací o formátu a verzi: při hodnocení masky se berou jako světlé. */
+        private val rezervovano = BooleanArray(velikost * velikost)
+
+        private fun nastav(x: Int, y: Int, tmavy: Boolean, rezerva: Boolean = false) {
             moduly[y * velikost + x] = tmavy
             funkcni[y * velikost + x] = true
+            if (rezerva) rezervovano[y * velikost + x] = true
         }
 
         private fun bit(cislo: Int, i: Int) = ((cislo ushr i) and 1) != 0
@@ -261,14 +264,14 @@ object QrKoder {
 
         fun nakresliBityFormatu(maska: Int) {
             val bity = bityFormatu(maska)
-            for (i in 0..5) nastav(8, i, bit(bity, i))
-            nastav(8, 7, bit(bity, 6))
-            nastav(8, 8, bit(bity, 7))
-            nastav(7, 8, bit(bity, 8))
-            for (i in 9..14) nastav(14 - i, 8, bit(bity, i))
-            for (i in 0..7) nastav(velikost - 1 - i, 8, bit(bity, i))
-            for (i in 8..14) nastav(8, velikost - 15 + i, bit(bity, i))
-            nastav(8, velikost - 8, true)
+            for (i in 0..5) nastav(8, i, bit(bity, i), true)
+            nastav(8, 7, bit(bity, 6), true)
+            nastav(8, 8, bit(bity, 7), true)
+            nastav(7, 8, bit(bity, 8), true)
+            for (i in 9..14) nastav(14 - i, 8, bit(bity, i), true)
+            for (i in 0..7) nastav(velikost - 1 - i, 8, bit(bity, i), true)
+            for (i in 8..14) nastav(8, velikost - 15 + i, bit(bity, i), true)
+            nastav(8, velikost - 8, true, true)
         }
 
         private fun nakresliBityVerze() {
@@ -278,8 +281,8 @@ object QrKoder {
                 val b = bit(bity, i)
                 val a = velikost - 11 + i % 3
                 val c = i / 3
-                nastav(a, c, b)
-                nastav(c, a, b)
+                nastav(a, c, b, true)
+                nastav(c, a, b, true)
             }
         }
 
@@ -341,73 +344,79 @@ object QrKoder {
             }
         }
 
+        /**
+         * Penalizace masky podle ISO/IEC 18004 kap. 7.8.3 (upraveno proti Nayuki, aby výběr masky odpovídal
+         * orákulu segno): hodnotí se matice bez informací o formátu a verzi (světlé), vzor 1:1:3:1:1 jen v
+         * rozměru jednoho modulu a s 4 světlými moduly na jedné straně (okraj se počítá jako světlý).
+         */
         fun penalta(): Int {
+            val m = BooleanArray(moduly.size) { moduly[it] && !rezervovano[it] }
             var vysledek = 0
-            for (y in 0 until velikost) vysledek += penaltaRadku { x -> moduly[y * velikost + x] }
-            for (x in 0 until velikost) vysledek += penaltaRadku { y -> moduly[y * velikost + x] }
+            val radek = BooleanArray(velikost)
+            for (a in 0 until velikost) {
+                for (b in 0 until velikost) radek[b] = m[a * velikost + b]
+                vysledek += penaltaN1(radek) + penaltaN3(radek)
+                for (b in 0 until velikost) radek[b] = m[b * velikost + a]
+                vysledek += penaltaN1(radek) + penaltaN3(radek)
+            }
             for (y in 0 until velikost - 1) {
                 for (x in 0 until velikost - 1) {
-                    val barva = moduly[y * velikost + x]
-                    if (barva == moduly[y * velikost + x + 1] &&
-                        barva == moduly[(y + 1) * velikost + x] &&
-                        barva == moduly[(y + 1) * velikost + x + 1]
+                    val barva = m[y * velikost + x]
+                    if (barva == m[y * velikost + x + 1] &&
+                        barva == m[(y + 1) * velikost + x] &&
+                        barva == m[(y + 1) * velikost + x + 1]
                     ) {
                         vysledek += PENALTA_N2
                     }
                 }
             }
-            val tmavych = moduly.count { it }
+            val tmavych = m.count { it }
             val celkem = velikost * velikost
-            val k = (abs(tmavych * 20 - celkem * 10) + celkem - 1) / celkem - 1
-            return vysledek + k * PENALTA_N4
+            return vysledek + PENALTA_N4 * (abs(tmavych * 100 - celkem * 50) / (celkem * 5))
         }
 
-        private inline fun penaltaRadku(modul: (Int) -> Boolean): Int {
+        private fun penaltaN1(radek: BooleanArray): Int {
             var vysledek = 0
-            var barva = false
-            var delkaBehu = 0
-            val historie = IntArray(7)
-            for (i in 0 until velikost) {
-                if (modul(i) == barva) {
+            var delkaBehu = 1
+            for (i in 1 until radek.size) {
+                if (radek[i] == radek[i - 1]) {
                     delkaBehu++
-                    if (delkaBehu == 5) {
-                        vysledek += PENALTA_N1
-                    } else if (delkaBehu > 5) {
-                        vysledek++
-                    }
                 } else {
-                    pridejDoHistorie(delkaBehu, historie)
-                    if (!barva) vysledek += pocetHledacku(historie) * PENALTA_N3
-                    barva = modul(i)
+                    if (delkaBehu >= 5) vysledek += delkaBehu - 2
                     delkaBehu = 1
                 }
             }
-            return vysledek + ukonciAPocitej(barva, delkaBehu, historie) * PENALTA_N3
+            if (delkaBehu >= 5) vysledek += delkaBehu - 2
+            return vysledek
         }
 
-        private fun pocetHledacku(historie: IntArray): Int {
-            val n = historie[1]
-            val jadro = n > 0 && historie[2] == n && historie[3] == n * 3 && historie[4] == n && historie[5] == n
-            return (if (jadro && historie[0] >= n * 4 && historie[6] >= n) 1 else 0) +
-                (if (jadro && historie[6] >= n * 4 && historie[0] >= n) 1 else 0)
-        }
-
-        private fun ukonciAPocitej(barva: Boolean, delkaBehu: Int, historie: IntArray): Int {
-            var delka = delkaBehu
-            if (barva) {
-                pridejDoHistorie(delka, historie)
-                delka = 0
+        private fun penaltaN3(radek: BooleanArray): Int {
+            var vysledek = 0
+            var idx = najdiVzor(radek, 0)
+            while (idx != -1) {
+                var dalsi = idx + 7
+                val svetleVpredu = (maxOf(idx - 4, 0) until minOf(idx, velikost)).none { radek[it] }
+                val svetleZa = (dalsi until minOf(dalsi + 4, velikost)).none { radek[it] }
+                if (idx == 0 || idx == velikost - 7 || svetleVpredu || svetleZa) {
+                    vysledek += PENALTA_N3
+                } else {
+                    dalsi = idx + 4
+                }
+                idx = najdiVzor(radek, dalsi)
             }
-            delka += velikost // tichá zóna (světlá)
-            pridejDoHistorie(delka, historie)
-            return pocetHledacku(historie)
+            return vysledek
         }
 
-        private fun pridejDoHistorie(delkaBehu: Int, historie: IntArray) {
-            var delka = delkaBehu
-            if (historie[0] == 0) delka += velikost // tichá zóna před prvním během
-            historie.copyInto(historie, 1, 0, historie.size - 1)
-            historie[0] = delka
+        /** Index prvního výskytu tmavý-světlý-3×tmavý-světlý-tmavý od [od], nebo -1. */
+        private fun najdiVzor(radek: BooleanArray, od: Int): Int {
+            for (i in od..velikost - 7) {
+                if (radek[i] && !radek[i + 1] && radek[i + 2] && radek[i + 3] && radek[i + 4] &&
+                    !radek[i + 5] && radek[i + 6]
+                ) {
+                    return i
+                }
+            }
+            return -1
         }
     }
 }

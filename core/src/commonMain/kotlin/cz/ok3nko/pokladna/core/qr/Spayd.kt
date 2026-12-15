@@ -44,8 +44,30 @@ object Spayd {
     const val PREDPONA_TEST = "TEST"
     private const val DELKA_VS = 10
     private const val HALERU_NA_KORUNU = 100L
-    private const val ALNUM_SADA = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:"
+    private const val KOMBINUJICI_OD = 0x0300
+    private const val KOMBINUJICI_DO = 0x036F
     private const val ZPRAVA_SADA = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ+-./"
+
+    /** Pevná tabulka CZ/SK: první znak řetězce je náhrada všech dalších (malá i velká písmena). */
+    private val DIAKRITIKA: Map<Char, Char> = buildMap {
+        val skupiny = listOf(
+            "AáäÁÄ",
+            "CčČ",
+            "DďĎ",
+            "EéěÉĚ",
+            "IíÍ",
+            "LĺľĹĽ",
+            "NňŇ",
+            "OóôöÓÔÖ",
+            "RŕřŔŘ",
+            "SšŠ",
+            "TťŤ",
+            "UúůüÚŮÜ",
+            "YýÝ",
+            "ZžŽ",
+        )
+        for (s in skupiny) for (c in s) put(c, s[0])
+    }
 
     @Suppress("ReturnCount")
     fun sestav(p: PlatbaQr): VysledekSpayd {
@@ -70,44 +92,27 @@ object Spayd {
             return VysledekSpayd.Chyba(ChybaSpayd.VYSTUP_NEPLATNY)
         }
         val text = "SPD*1.0*" + hodnoty.joinToString("*")
-        if (!text.all { it in ALNUM_SADA }) return VysledekSpayd.Chyba(ChybaSpayd.VYSTUP_NEPLATNY)
+        if (!text.all { it in QrKoder.ALFANUMERICKE_ZNAKY }) return VysledekSpayd.Chyba(ChybaSpayd.VYSTUP_NEPLATNY)
         return VysledekSpayd.Ok(text)
     }
 
     /**
      * Zpráva pro příjemce (kap. 4.3 body 2–5): diakritika CZ/SK pevnou tabulkou, velká písmena, povolené znaky
      * `A-Z 0-9 mezera + - . /` (ostatní → mezera), sloučené mezery, ořez okrajů a na [MAX_ZPRAVA] znaků.
-     * Prázdný výsledek → `null`. Idempotentní.
+     * Kombinující znaky diakritiky (NFD, U+0300–U+036F) se zahodí. Prázdný výsledek → `null`. Idempotentní.
      */
     fun normalizujZpravu(vstup: String?): String? {
         if (vstup == null) return null
         val sb = StringBuilder()
         for (c in vstup) {
-            if (c in '̀'..'ͯ') continue // kombinující diakritika (NFD) se zahodí
-            val v = velkeBezDiakritiky(c)
-            sb.append(if (v in ZPRAVA_SADA || v == ' ') v else ' ')
+            if (c.code in KOMBINUJICI_OD..KOMBINUJICI_DO) continue
+            val v = velke(c)
+            sb.append(if (v in ZPRAVA_SADA) v else ' ')
         }
         val sloucene = sb.toString().split(' ').filter { it.isNotEmpty() }.joinToString(" ")
         val vysledek = sloucene.take(MAX_ZPRAVA).trim()
         return vysledek.ifEmpty { null }
     }
 
-    private fun velkeBezDiakritiky(c: Char): Char = when (c) {
-        'á', 'ä', 'Á', 'Ä' -> 'A'
-        'č', 'Č' -> 'C'
-        'ď', 'Ď' -> 'D'
-        'é', 'ě', 'É', 'Ě' -> 'E'
-        'í', 'Í' -> 'I'
-        'ĺ', 'ľ', 'Ĺ', 'Ľ' -> 'L'
-        'ň', 'Ň' -> 'N'
-        'ó', 'ô', 'ö', 'Ó', 'Ô', 'Ö' -> 'O'
-        'ŕ', 'ř', 'Ŕ', 'Ř' -> 'R'
-        'š', 'Š' -> 'S'
-        'ť', 'Ť' -> 'T'
-        'ú', 'ů', 'ü', 'Ú', 'Ů', 'Ü' -> 'U'
-        'ý', 'Ý' -> 'Y'
-        'ž', 'Ž' -> 'Z'
-        in 'a'..'z' -> c - ('a' - 'A')
-        else -> c
-    }
+    private fun velke(c: Char): Char = DIAKRITIKA[c] ?: if (c in 'a'..'z') c - ('a' - 'A') else c
 }

@@ -16,7 +16,7 @@ class Iban private constructor(val hodnota: String) {
     }
 
     /** IBAN po čtveřicích: `CZ65 0800 0000 1920 0014 5399`. */
-    fun formatovany(): String = hodnota.chunked(4).joinToString(" ")
+    fun formatovany(): String = hodnota.chunked(SKUPINA).joinToString(" ")
 
     override fun equals(other: Any?): Boolean = other is Iban && other.hodnota == hodnota
 
@@ -25,6 +25,12 @@ class Iban private constructor(val hodnota: String) {
     override fun toString(): String = "Iban(CZ…)"
 
     companion object {
+        private const val KOD_NBSP = 0x00A0
+        private const val KOD_UZKY_NBSP = 0x202F
+        private const val ZACATEK_IBAN = 4
+        private const val SKUPINA = 4
+        private const val ZNAKY_PISMENE = 100
+        private const val ZNAKY_CISLICE = 10
         private const val DELKA = 24
         private const val BANKA_OD = 4
         private const val PREDCISLI_OD = 8
@@ -45,13 +51,17 @@ class Iban private constructor(val hodnota: String) {
 
         /** Zpracuje vstup od obsluhy (mezery a NBSP se ignorují, velikost písmen ne). */
         fun parsuj(vstup: String): VysledekUctu {
-            val s = vstup.filter { !it.isWhitespace() && it != ' ' && it != ' ' }.uppercase()
+            val s = vstup.filter { !it.isWhitespace() && it.code != KOD_NBSP && it.code != KOD_UZKY_NBSP }.uppercase()
             return when {
                 s.isEmpty() -> VysledekUctu.Chyba(ChybaUctu.PRAZDNY)
-                s.length >= 2 && s[0].jePismeno() && s[1].jePismeno() -> parsujIban(s)
+                zacinaIbanem(s) -> parsujIban(s)
                 else -> parsujCeskeCislo(s)
             }
         }
+
+        /** Dvě písmena a dvě číslice (země a kontrolní číslice), jinak se vstup bere jako české číslo. */
+        private fun zacinaIbanem(s: String) =
+            s.length >= ZACATEK_IBAN && s.take(2).all { it.jePismeno() } && s.substring(2, ZACATEK_IBAN).jenCislice()
 
         private fun Char.jePismeno() = this in 'A'..'Z'
 
@@ -65,7 +75,7 @@ class Iban private constructor(val hodnota: String) {
             if (s.length != DELKA) return VysledekUctu.Chyba(ChybaUctu.IBAN_DELKA)
             if (!s.substring(2).jenCislice()) return VysledekUctu.Chyba(ChybaUctu.NEZNAMY_FORMAT)
             // ISO 13616: první čtyři znaky na konec, písmena na dvojčíslí; zbytek po dělení 97 musí být 1
-            if (zbytek97(s.substring(4) + s.substring(0, 4)) != ZBYTEK_IBAN) {
+            if (zbytek97(s.substring(ZACATEK_IBAN) + s.substring(0, ZACATEK_IBAN)) != ZBYTEK_IBAN) {
                 return VysledekUctu.Chyba(ChybaUctu.IBAN_KONTROLNI_SOUCET)
             }
             val varovani = if (mod11Ok(s.substring(PREDCISLI_OD, CISLO_OD), VAHY_PREDCISLI) &&
@@ -114,9 +124,9 @@ class Iban private constructor(val hodnota: String) {
             var zbytek = 0
             for (c in s) {
                 zbytek = if (c.jeCislice()) {
-                    (zbytek * 10 + (c - '0')) % MOD_IBAN
+                    (zbytek * ZNAKY_CISLICE + (c - '0')) % MOD_IBAN
                 } else {
-                    (zbytek * 100 + (c - 'A' + OFFSET_PISMENA)) % MOD_IBAN
+                    (zbytek * ZNAKY_PISMENE + (c - 'A' + OFFSET_PISMENA)) % MOD_IBAN
                 }
             }
             return zbytek

@@ -21,6 +21,8 @@
  *   out of or in connection with the Software or the use or other dealings in the
  *   Software.
  */
+@file:Suppress("MagicNumber") // aritmetika GF(2^8)
+
 package cz.ok3nko.pokladna.core.qr
 
 /** Reed–Solomon nad GF(2^8) s polynomem 0x11D (ISO/IEC 18004). */

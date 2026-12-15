@@ -4,11 +4,7 @@ package cz.ok3nko.pokladna.core.qr
  * Matice QR kódu bez tiché zóny: `true` = tmavý modul. [verze] 1–40, [maska] 0–7. Řádky odshora, sloupce zleva.
  * [toString] neukazuje obsah (U16).
  */
-class QrMatice internal constructor(
-    val verze: Int,
-    val maska: Int,
-    private val moduly: BooleanArray,
-) {
+class QrMatice internal constructor(val verze: Int, val maska: Int, private val moduly: BooleanArray) {
     val velikost: Int = 17 + 4 * verze
 
     init {
