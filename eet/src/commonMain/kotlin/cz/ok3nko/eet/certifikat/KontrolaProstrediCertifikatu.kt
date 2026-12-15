@@ -226,8 +226,10 @@ object KontrolaProstrediCertifikatu {
                     rootZnamy?.let { it.prostredi to ZdrojUrceni.ROOT },
                     subZnamy?.let { it.prostredi to ZdrojUrceni.SUBCA },
                 ) + podleAki.map { it.prostredi to ZdrojUrceni.AKI }
-                // SubCA se známým SKI, ale cizím otiskem; známá SubCA pod neznámým rootem
-                val ciziSubSeZnamymSki = sub != null && subZnamy == null && zname.jeZnameSki(leafAkiHex.orEmpty())
+                // SubCA se známým SKI, ale cizím otiskem: rozpor, pokud nejde o obnovenou SubCA (Q-4a-1 A);
+                // známá SubCA pod neznámým rootem: rozpor
+                val ciziSubSeZnamymSki = sub != null && subZnamy == null && zname.jeZnameSki(leafAkiHex.orEmpty()) &&
+                    !obnovenaSub(sub, rootZnamy, zname)
                 val znamaSubPodCizimRootem = subZnamy != null && root != null && rootZnamy == null
                 return Retezec(
                     znaky = zdroje.map { it.first }.toSet(),
@@ -235,6 +237,20 @@ object KontrolaProstrediCertifikatu {
                     rootOtisk = root?.takeIf { rootZnamy != null }?.otiskSha256,
                     rozpor = ciziSubSeZnamymSki || znamaSubPodCizimRootem,
                 )
+            }
+
+            /**
+             * Obnovená SubCA (rozhodnutí autora Q-4a-1 A, 15. 12. 2026): nový otisk, ale stejné SKI i subjekt
+             * jako známá SubCA a provázaný známý root **téhož prostředí**. Jinak (jiný subjekt, jiné prostředí,
+             * bez rootu nebo s neznámým rootem) je SubCA se známým SKI rozpor řetězce.
+             */
+            private fun obnovenaSub(sub: X509Udaje, rootZnamy: ZnamaCa?, zname: ZnameCa): Boolean {
+                val skiHex = sub.skiSurove?.naHex()
+                val subjektSha = Sha256.digest(sub.subjekt.derSurove).naHex()
+                return rootZnamy != null && skiHex != null && zname.ca.any {
+                    it.role == ZnamaCa.Role.SUB && it.ski == skiHex && it.subjektSha256 == subjektSha &&
+                        it.prostredi == rootZnamy.prostredi
+                }
             }
 
             /** [ODCHYLKA 16 5.10 bod 1] jen bez certifikátu vydavatele v `.p12`: AKI ≡ SKI a subjekt ≡ známá SubCA. */

@@ -196,7 +196,17 @@ def synteticke(vzory):
                                  ca(gs, prod_root.subject, gk, ski_z(prod_root)))
     s["PODVRZENY_PG_ROOT"] = ("napodobenina PG rootu (subjekt a SKI), self-signed",
                               ca(pg_root.subject, pg_root.subject, ski_z(pg_root), ski_z(pg_root)))
-    s["PG_SUB_BEZ_SKI"] = ("napodobenina PG SubCA (subjekt) bez SKI", ca(gs, pg_root.subject, None, ski_z(pg_root)))
+    # obnovená SubCA (Q-4a-1 A): stejný subjekt a SKI, nový otisk, pod skutečným rootem téhož prostředí
+    s["OBNOVENA_PROD_SUB"] = ("obnovená PROD SubCA (subjekt a SKI) pod skutečným PROD rootem",
+                              ca(ps, prod_root.subject, pk, ski_z(prod_root)))
+    nr_s0, nr_k0 = jmeno_ca("SYNTETICKA Root CA"), b"\x21" * 20
+    s["PG_SUB_POD_NEZNAMYM_ROOTEM"] = ("napodobenina PG SubCA (subjekt a SKI) pod NEZNAMA_ROOT",
+                                       ca(gs, nr_s0, gk, nr_k0))
+    jiny = jmeno_ca("playground EETv2 NCA SubCA RSA 05/2026 JINY SUBJEKT")
+    s["PG_SUB_JINY_SUBJEKT"] = ("SubCA se SKI PG SubCA, ale jiným subjektem, pod skutečným PG rootem",
+                                ca(jiny, pg_root.subject, gk, ski_z(pg_root)))
+    s["LEAF_PG_SUB_JINY_SUBJEKT"] = ("leaf pod PG_SUB_JINY_SUBJEKT (AKI = SKI PG SubCA)", leaf(jiny, gk))
+    s["PG_SUB_BEZ_SKI"] =("napodobenina PG SubCA (subjekt) bez SKI", ca(gs, pg_root.subject, None, ski_z(pg_root)))
     # KontrolaLeaf (vydavatel PG SubCA)
     s["LEAF_JE_CA"] = ("leaf s basicConstraints CA:TRUE", leaf(gs, gk, OID_PG, ca=True))
     s["LEAF_BEZ_KU"] = ("leaf bez keyUsage", leaf(gs, gk, OID_PG, ku=None))

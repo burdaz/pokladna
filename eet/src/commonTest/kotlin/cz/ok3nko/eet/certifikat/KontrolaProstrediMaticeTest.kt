@@ -311,7 +311,8 @@ class KontrolaProstrediMaticeTest {
         val novaSub = ca(novaJm, rootJm, id(0x53), id(0x51))
         val leafNova = leaf(novaJm, id(0x53), oidProd)
         over("známý root, nová SubCA", leafNova, listOf(root, novaSub), jine, sRoot, zname)
-        // napodobenina známé SubCA (stejný subjekt a SKI, jiný otisk) pod známým rootem → rozpor
+        // SubCA se stejným subjektem a SKI jako známá, jiný otisk, pod známým rootem téhož prostředí = obnovená
+        // SubCA → ROOT (rozhodnutí autora Q-4a-1 A, 15. 12. 2026)
         val napodobenina = u(
             CertDer(
                 subjekt = subJm,
@@ -321,7 +322,9 @@ class KontrolaProstrediMaticeTest {
             ).der(),
         )
         assertFalse(napodobenina.otiskSha256 == sub.otiskSha256)
-        over("napodobenina SubCA", l, listOf(root, napodobenina), rozpor, rozpor, zname)
+        over("obnovená SubCA", l, listOf(root, napodobenina), jine, sRoot, zname)
+        // bez rootu v .p12 → rozpor
+        over("obnovená SubCA bez rootu", l, listOf(napodobenina), rozpor, rozpor, zname)
     }
 
     @Test

@@ -157,12 +157,36 @@ class KontrolaProstrediTest {
     @Test
     fun rozporRetezce() {
         val rozpor = O(ROZPOR_RETEZCE)
-        over("SubCA se známým SKI, cizí otisk", pgLeaf, listOf(u(s.PODVRZENA_PG_SUB), pgRoot), rozpor, rozpor)
         over("napodobenina SubCA bez rootu", pgLeaf, listOf(u(s.PODVRZENA_PG_SUB)), rozpor, rozpor)
         over("PG SubCA pod PROD rootem", pgLeaf, listOf(u(s.PG_SUB_POD_PROD_ROOT), prodRoot), rozpor, rozpor)
         over("známá SubCA pod cizím rootem", pgLeaf, listOf(pgSub, u(s.PODVRZENY_PG_ROOT)), rozpor, rozpor)
         over("dva kandidáti na SubCA", pgLeaf, listOf(pgSub, u(s.PODVRZENA_PG_SUB), pgRoot), rozpor, rozpor)
         over("dva kandidáti na root", pgLeaf, listOf(pgSub, pgRoot, u(s.PODVRZENY_PG_ROOT)), rozpor, rozpor)
+    }
+
+    /** Q-4a-1 A (autor 15. 12. 2026): SubCA se známým SKI a cizím otiskem. */
+    @Test
+    fun obnovenaSubCa() {
+        val rozpor = O(ROZPOR_RETEZCE)
+        // stejný subjekt i SKI, nový otisk, pod známým provázaným rootem téhož prostředí → Shoda(ROOT)
+        val obnovenaPg = u(s.PODVRZENA_PG_SUB)
+        val obnovenaProd = u(s.OBNOVENA_PROD_SUB)
+        assertTrue(obnovenaPg.otiskSha256 != pgSub.otiskSha256 && obnovenaProd.otiskSha256 != prodSub.otiskSha256)
+        val leafProd = u(s.LEAF_PROD)
+        over("obnovená PG SubCA pod PG rootem", pgLeaf, listOf(obnovenaPg, pgRoot), pgRoot1, O(ZNAK_TESTU))
+        val prodObnoveny = listOf(prodRoot, obnovenaProd)
+        over("obnovená PROD SubCA pod PROD rootem", leafProd, prodObnoveny, O(JINE_PROSTREDI), prodRoot1)
+        // stejný subjekt i SKI bez rootu / s neznámým rootem / s napodobeninou rootu → rozpor
+        over("obnovená PROD SubCA bez rootu", leafProd, listOf(obnovenaProd), rozpor, rozpor)
+        val podNeznamym = listOf(u(s.PG_SUB_POD_NEZNAMYM_ROOTEM), u(s.NEZNAMA_ROOT))
+        over("SKI PG SubCA pod neznámým rootem", pgLeaf, podNeznamym, rozpor, rozpor)
+        val podNapodobeninou = listOf(obnovenaPg, u(s.PODVRZENY_PG_ROOT))
+        over("SKI PG SubCA pod napodobeninou rootu", pgLeaf, podNapodobeninou, rozpor, rozpor)
+        // stejné SKI, jiný subjekt, pod známým rootem → rozpor
+        val jinySubjekt = listOf(u(s.PG_SUB_JINY_SUBJEKT), pgRoot)
+        over("SKI PG SubCA, jiný subjekt", u(s.LEAF_PG_SUB_JINY_SUBJEKT), jinySubjekt, rozpor, rozpor)
+        // SKI a subjekt PG SubCA pod PROD rootem (jiné prostředí) → rozpor
+        over("PG SubCA pod PROD rootem", pgLeaf, listOf(u(s.PG_SUB_POD_PROD_ROOT), prodRoot), rozpor, rozpor)
     }
 
     @Test
