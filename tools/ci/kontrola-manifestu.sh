@@ -21,7 +21,7 @@
 #       BLUETOOTH_CONNECT, WAKE_LOCK, RECEIVE_BOOT_COMPLETED, POST_NOTIFICATIONS, <appId>.DYNAMIC_RECEIVER_NOT_
 #       EXPORTED_PERMISSION se signature) + denylist (FOREGROUND_SERVICE*, *LOCATION*, REQUEST_IGNORE_BATTERY_
 #       OPTIMIZATIONS, SCHEDULE_EXACT_ALARM, USE_EXACT_ALARM, QUERY_ALL_PACKAGES, SYSTEM_ALERT_WINDOW)
-#   M9  provider FileKitu: FILE_PROVIDER_PATHS -> xml/filekit_file_paths jen s cache-path export-logu/
+#   M9  provider FileKitu: FILE_PROVIDER_PATHS -> xml/filekit_file_paths jen s cache-path export-logu/ a uctenky/ (každá nejvýš jednou)
 #   M10 (zdroje) žádné setForeground(, setForegroundAsync( ani getForegroundInfo v `src/*Main` všech modulů
 #       a v androidApp/src/{main,debug,release}; komentáře se nevynechávají (stačí přeformulovat)
 # Nástroje: aapt2 z AAPT2, jinak nejnovější $ANDROID_HOME (nebo $ANDROID_SDK_ROOT)/build-tools/*/aapt2, jinak PATH.
