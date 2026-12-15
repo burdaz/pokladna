@@ -325,6 +325,45 @@ class TransportTest {
         assertEquals(Url(EetEnvironment.PLAYGROUND.endpoint), cil)
     }
 
+    /**
+     * F10 (docs/20 kap. 0.0d): `require`, `Url` a hlavičky v [posliSoapNa] běží uvnitř výměny – jejich selhání by
+     * odesílač ohlásil jako `SIT`. Vstupy jsou v produkci jen konstanty, proto se ověří celý řetězec bez sítě:
+     * pro každé prostředí požadavek dojde do enginu na endpoint z výčtu s hlavičkou `SOAPAction`.
+     */
+    @Test
+    fun vstupyPosliSoapNaJsouPlatneKonstanty() = test {
+        assertTrue(MAX_TELO_BAJTU in 1 until Int.MAX_VALUE, "MAX_TELO_BAJTU projde require v posliSoapNa")
+        val akce = EetXml.SOAP_ACTION
+        assertTrue(akce.isNotBlank(), "SOAPAction neprázdná")
+        assertTrue(akce.all { it.code in 0x21..0x7E }, "SOAPAction jen tisknutelné ASCII bez mezer a CR/LF: $akce")
+
+        for (p in EetEnvironment.entries) {
+            val u = Url(p.endpoint)
+            assertEquals(URLProtocol.HTTPS, u.protocol, p.name)
+            assertTrue(u.host.isNotEmpty(), p.name)
+            assertEquals(p.endpoint, u.toString(), "${p.name}: Url beze změny (nic se neopravuje ani nekóduje)")
+
+            val citac = Citac()
+            var cil: Url? = null
+            var hlavicka: String? = null
+            val k = klient(citac) { request ->
+                cil = request.url
+                hlavicka = request.headers["SOAPAction"]
+                odpoved("<a/>".encodeToByteArray())
+            }
+            // PRODUKCE: posliSoap má bránu B-2 → stejný řetězec konstant přes posliSoapNa
+            val vysledek = if (p == EetEnvironment.PRODUKCE && !OVERENI_PODPISU_ODPOVEDI) {
+                k.posliSoapNa(u, zprava, MAX_TELO_BAJTU)
+            } else {
+                k.posliSoap(p, zprava)
+            }
+            assertIs<SurovaOdpoved.Telo>(vysledek, p.name)
+            assertEquals(1, citac.volani, p.name)
+            assertEquals(u, cil, p.name)
+            assertEquals(akce, hlavicka, p.name)
+        }
+    }
+
     @Test
     fun endpointyJsouHttpsSeSpravnymiHosty() {
         val hosty = mapOf(
