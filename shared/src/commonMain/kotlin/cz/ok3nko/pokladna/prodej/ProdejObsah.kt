@@ -4,9 +4,11 @@ package cz.ok3nko.pokladna.prodej
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -26,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -114,8 +118,9 @@ fun ProdejObsah(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce, modifie
     ) {
         Lista(uiState, test, akce)
         val povoleno = uiState.pripravenost?.prodejPovolen == true
-        // Stabilní rozvržení: vše kromě lišty a hlavní akce je v jedné posuvné oblasti, košík má pevnou výšku
-        // (přibývání položek nic neposouvá), předvolby a číselník jsou vždy na stejném místě.
+        // Ukotvení ke spodku: předvolby, součet, číselník a Hotově jsou pevně dole (nehýbou se při změně košíku);
+        // volné místo mezi lištou a předvolbami dostane `weight(1f)` oblast s pruhy, kartami a košíkem (vlastní
+        // posuv, bez pevné minimální výšky). Při velkém písmu se posouvá jen tato horní část.
         Column(
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
@@ -123,41 +128,69 @@ fun ProdejObsah(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce, modifie
             uiState.pripravenost?.let { ProdejPruhy(it.pruhy, akce.onZavriUpozorneni) }
             StavovaKarta(uiState, akce)
             PosledniTrzba(uiState, akce)
-            if (povoleno) {
-                Kosik(uiState, akce)
-                Predvolby(uiState, akce)
-                CastkaText(uiState.celkem, modifier = Modifier.fillMaxWidth())
-                Cislovnik(uiState.prodejDostupny, akce)
-            }
+            if (povoleno) Kosik(uiState, akce)
         }
-        if (povoleno) HlavniAkce(uiState, akce)
+        if (povoleno) {
+            Predvolby(uiState, akce)
+            CastkaText(uiState.celkem, modifier = Modifier.fillMaxWidth())
+            Cislovnik(uiState.prodejDostupny, akce)
+            HlavniAkce(uiState, akce)
+        }
     }
     if (uiState.sheetOtevren) HotoveSheet(uiState, akce)
 }
 
 @Composable
 private fun Lista(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(top = PokladnaTheme.rozmery.mezera / 2),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
-    ) {
-        Text(
-            text = stringResource(Res.string.common_app_name),
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        FrontaChip(uiState.chip, test, akce.onStavEet)
+    val mezera = PokladnaTheme.rozmery.mezera / 2
+    val nastaveni: @Composable () -> Unit = {
         TextButton(
             onClick = akce.onNastaveni,
-            modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
+            contentPadding = PaddingValues(0.dp),
+            modifier = Modifier.heightIn(
+                min = PokladnaTheme.rozmery.dotykMin,
+            ).widthIn(min = PokladnaTheme.rozmery.dotykMin),
         ) {
             Text(text = "⚙", style = MaterialTheme.typography.headlineSmall)
         }
     }
+    if (LocalDensity.current.fontScale <= FONT_JEDNORADKOVA_LISTA) {
+        // 100 %: plný název vždy celý (softWrap = false), chip dostane zbytek a případně se zkrátí
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = mezera),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(mezera),
+        ) {
+            Text(
+                text = stringResource(Res.string.common_app_name),
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                softWrap = false,
+            )
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                FrontaChip(uiState.chip, test, akce.onStavEet)
+            }
+            nastaveni()
+        }
+    } else {
+        // velké písmo: název s ellipsis nahoře, chip pod ním
+        Column(modifier = Modifier.fillMaxWidth().padding(top = mezera)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(Res.string.common_app_name),
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                nastaveni()
+            }
+            FrontaChip(uiState.chip, test, akce.onStavEet)
+        }
+    }
 }
+
+private const val FONT_JEDNORADKOVA_LISTA = 1.15f
 
 /** Karty, které nahrazují číselník, a karty výsledku prodeje (`Selhal`, `Nejasny`). */
 @Composable
@@ -226,10 +259,8 @@ private fun PosledniTrzba(uiState: ProdejUiState, akce: ProdejAkce) {
 
 @Composable
 private fun Kosik(uiState: ProdejUiState, akce: ProdejAkce) {
-    // pevná výška + vlastní posuv: přibývání položek nic neposouvá a při velkém písmu položky nezmizí
-    Column(
-        modifier = Modifier.fillMaxWidth().height(KOSIK_VYSKA).verticalScroll(rememberScrollState()),
-    ) {
+    // žije v posuvné horní oblasti (weight 1): přibývání položek nehýbe předvolbami, číselníkem ani akcemi dole
+    Column(modifier = Modifier.fillMaxWidth()) {
         KosikRadky(uiState, akce)
     }
 }
@@ -265,7 +296,9 @@ private fun KosikRadky(uiState: ProdejUiState, akce: ProdejAkce) {
 @Composable
 private fun Predvolby(uiState: ProdejUiState, akce: ProdejAkce) {
     if (uiState.predvolby.isEmpty()) return
+    // nejvýš ~2 řady (2 × 56 dp + mezera); další předvolby se posouvají, číselník dole zůstává vždy celý vidět
     FlowRow(
+        modifier = Modifier.heightIn(max = PREDVOLBY_MAX_VYSKA).verticalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2),
         verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2),
     ) {
@@ -335,7 +368,7 @@ private fun HlavniAkce(uiState: ProdejUiState, akce: ProdejAkce) {
     }
 }
 
-private val KOSIK_VYSKA = 148.dp
+private val PREDVOLBY_MAX_VYSKA = 118.dp
 private val PRIJATO_PREDVOLBY = listOf(100L, 200L, 500L, 1_000L)
 private const val HALERU_NA_KC = 100L
 

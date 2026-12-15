@@ -196,12 +196,17 @@ fun FrontaChip(chip: ChipFronty, test: Boolean, onClick: () -> Unit, modifier: M
         shape = MaterialTheme.shapes.extraLarge,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = PokladnaTheme.rozmery.mezera, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(text = ikona, style = MaterialTheme.typography.labelMedium)
-            Text(text = popis, style = MaterialTheme.typography.labelMedium)
+            Text(text = ikona, style = MaterialTheme.typography.labelSmall)
+            Text(
+                text = popis,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
         }
     }
 }

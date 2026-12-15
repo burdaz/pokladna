@@ -111,6 +111,26 @@ private fun ProdejKosikVelkePismo200Preview() = Obal(pismo = 2f) {
     ProdejObsah(prodej("90", kosik, chip = ChipFronty.Ceka(2)), true, ProdejAkce.Zadne)
 }
 
+// Referenční zařízení 360×800 dp (Motorola): číselník, součet, předvolby (≥ 2 řady) a Hotově bez scrollu.
+// Rozpočet výšky: 800 − banner 54 − navigace 48 = 698 dp; pevné části ≈ 594 dp (lišta 54 + 5 mezer × 12 + předvolby
+// ≤ 118 + součet 44 + číselník 4 × 56 + 3 × 6 = 242 + akce 64 + 12), na košík zbývá ≈ 104 dp (130 %: ≈ 55 dp).
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejPrazdny360x800Preview() = Obal {
+    ProdejObsah(prodej(), true, ProdejAkce.Zadne)
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejKosik360x800Pismo130Preview() = Obal(pismo = 1.3f) {
+    val kosik = listOf(
+        RadekKosiku("Med květový 500 g", 2, Halere(18_000), 1),
+        RadekKosiku("Propolis", 1, Halere(25_000), 2),
+        RadekKosiku("Svíčka", 1, Halere(9_000), 3),
+    )
+    ProdejObsah(prodej("90", kosik, chip = ChipFronty.VseEvidovano), true, ProdejAkce.Zadne)
+}
+
 @Preview
 @Composable
 private fun ProdejKartaCasuPreview() = Obal {
