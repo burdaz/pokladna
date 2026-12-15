@@ -1,16 +1,23 @@
 # 32 – Návrh: práce na pozadí a platformní služby Androidu (PR 7 `feat/shared-pozadi`)
 
-**Stav: návrh v1, 15. 12. 2026 – čeká na review (`oponent`, `bezpecak`, `kontrolor-eet`) a na rozhodnutí autora (kap. 14).** Zadání: `12` fáze 3 „Práce na pozadí (PR 7)“, „Ochrana dat v aplikaci“, „Ověřit tvrzení `PRIVACY.md`“; rozhodnutí autora 15. 12. 2026: **teď jen Android, iOS až ve fázi „iOS release“**. Výjimka z brány S1–S5 platí (autor 14. 12. 2026). Implementace začne až po merge PR 8 (#68).
+**Stav: návrh v2, 15. 12. 2026 – po 1. kole review (`oponent` „schválit po opravách“, `bezpecak` „schválit po BZ-1–5“, `kontrolor-eet` „bez blokace“; nic [BLOKUJE]/[KRITICKÉ]); čeká na rozhodnutí autora (kap. 14).** Zadání: `12` fáze 3 „Práce na pozadí (PR 7)“, „Ochrana dat v aplikaci“, „Ověřit tvrzení `PRIVACY.md`“; rozhodnutí autora 15. 12. 2026: **teď jen Android, iOS až ve fázi „iOS release“**. Výjimka z brány S1–S5 platí (autor 14. 12. 2026). Základ: `main` `c3296e2` (PR 8 #68 a #69 mergnuté).
+
+**Historie:**
+
+| Verze | Datum | Změna |
+|---|---|---|
+| v1 | 15. 12. 2026 | první návrh (architekt) |
+| v2 | 15. 12. 2026 | 1. kolo review (OP-1–18, BZ-1–16, EET-1–8; kap. 17): rozdělení 7d na 7d1/7d2, testy `shared` na zařízení místo `androidApp`, ochrana běžícího workeru jen pro `eet-doslani`, upozornění R7 bez opakování a i z odložených DB, plán po `Limit` a při odchodu do pozadí, otevření DB při startu, otisk ze syrového textu s kontrolou před migrací a [ODCHYLKA] od „jako poškození“, `ProcessLifecycleOwner`, allowlisty M4/M8, kontrola AAB, `cross-platform-transfer`, otázka Q7-1, otázky autorovi sloučené na 8 |
 
 **Vazby:**
 
-- `CLAUDE.md` (EET – pravidla, rozhodnutí); `13`; `15` (postup, modely); `17` kap. 3–5.
-- `16` kap. 3.4, 3.5, 5.8, 5.9, 5.12, 6.6.1, 11, 14 (D-g); `22` kap. 2.1, 15; `24` kap. 2.2, 4, 14 (K1–K6); `25` kap. 2.2, 3.4, 11, 15, 17; `27` kap. 2.2–2.5, 4.3, 4.4; `28` kap. 2.2, 7, 11, 16.4, 17, 21; `29` (z #68) kap. 2.3, 3.2, 11, 19; `31` kap. 4.2, 5.7; `19` kap. 5, 10; `30`; `PRIVACY.md`.
-- Kód (`main` `d0a494c`): `core/…/platform/{Platforma,Fronta,BezpecnyTrezor,SpravaKlicu}.kt`, `rada/StavRadyTrezor.kt`, `db/OtevreniDb.kt`, `Otevreni.kt`, `PokladnaCore.kt`, `fronta/{EetFronta,FrontaEet,Backoff,Lhuty}.kt`, `core/src/androidMain/…/db/UlozisteAndroid.kt`, `commonTest/…/platform/ZarizeniTrezorKontrakt.kt`; `shared/…/prostredi/*`, `di/*`, `certifikat/SpravaKlicuPlatforma.kt`; `androidApp/src/main/*`; `tools/ci/kontrola-sql.pl` (Z12/Z12b), `tools/ci/kontrola-prostredi.sh` (P3).
+- `CLAUDE.md` (EET – pravidla, rozhodnutí); `13`; `15`; `17` kap. 3–5.
+- `16` kap. 3.4, 3.5, 5.8, 5.9, 5.12, 6.6.1, 11, 14 (D-g); `22` kap. 2.1, 15; `24` kap. 2.2, 4, 14; `25` kap. 2.2, 3.4, 11, 17 (Q7-1); `27` kap. 2.2–2.5, 4.3, 4.4; `28` kap. 2.2, 6.1, 7, 8, 11, 17, 21; `29` kap. 2.3, 3.2, 11, 19; `31` kap. 4.2, 5.7; `19` kap. 5, 10; `30`; `PRIVACY.md`.
+- Kód (`c3296e2`): `core/…/platform/{Platforma,Fronta,BezpecnyTrezor}.kt`, `rada/StavRadyTrezor.kt`, `cas/{StavCasu,HlidaniCasuZaklad,SnimekPameti}.kt`, `db/OtevreniDb.kt`, `Otevreni.kt`, `PokladnaCore.kt` (`cas`, `prepocitejCas()`), `fronta/{EetFronta,FrontaEet,PrepocetStavu,Backoff,Lhuty}.kt`, `core/src/androidMain/…/db/UlozisteAndroid.kt`, `commonTest/…/platform/ZarizeniTrezorKontrakt.kt`; `shared/…/prostredi/*`, `di/*`; `androidApp/src/main/*`; `tools/ci/{kontrola-sql.pl,kontrola-prostredi.sh}`, `tools/release/check-apk-prostredi.sh`.
 
-**Značení:** **[D]** drobnost, zvolena doporučená varianta · **[P7-n]** rozhodnutí (kap. 13, otázky kap. 14) · **[MERGE]** podmínka merge · **[fáze 4]**, **[iOS release]** požadavek na pozdější fázi · **[#68]** závisí na PR 8 · **[ODCHYLKA]** odchylka od schváleného dokumentu.
+**Značení:** **[D]** drobnost, zvolena doporučená varianta · **[P7-n]** rozhodnutí (kap. 13, otázky kap. 14) · **[MERGE]** podmínka merge · **[fáze 4]**, **[iOS release]** požadavek na pozdější fázi · **[ODCHYLKA]** odchylka od zadání nebo schváleného dokumentu · **[OP-n]/[BZ-n]/[EET-n]** nález review (kap. 17).
 
-Jen návrh: signatury, pseudokód, tabulky. Žádný produkční kód. Ostatní dokumenty se nemění, změny jsou v kap. 15.
+Jen návrh: signatury, pseudokód, tabulky. Ostatní dokumenty se nemění, změny jsou v kap. 15. **PR 7 nemění konstanty B-2 (`OVERENI_PODPISU_ODPOVEDI`, `OSTRY_PROVOZ_CORE`) ani `BranaB2VazbaTest`** [EET-8].
 
 ---
 
@@ -18,132 +25,139 @@ Jen návrh: signatury, pseudokód, tabulky. Žádný produkční kód. Ostatní 
 
 ### 0.1 Shrnutí
 
-- **Rozdělení na 4 PR** [P7-1]: **7c** ochrana dat (manifest, NSC, CI kontrola sloučeného manifestu) – nezávislý, může hned; po #68 **7a** platformní služby `core` (trezor Android, hodiny, iOS náhrady), **7b** otisk `sqlite_master` (souběžně se 7a), nakonec **7d** `shared` (DI, WorkManager, plánovač, síť, přijímače času, upozornění R7).
-- **Trezor Android** [P7-5]: značka instalace = alias v AndroidKeyStore (beze změny smlouvy), stav řady a čas FS v **souboru** `noBackupFilesDir/trezor/` (K6 A) s kontrolním součtem SHA-256, atomický zápis, bez šifrování (hodnoty nejsou tajné). Nečitelné se nepřepisuje, vadný soubor má **cestu opravy s auditem** [P7-6]. Implementace v `core/androidMain` [P7-7], takže `ZarizeniTrezorKontrakt` běží na zařízení beze změny sady testů [MERGE].
-- **Hodiny**: `elapsedRealtime()`, příznak `monotonicVcetneSpanku = true` až po ručním kontraktním testu spánku na Motorole [P7-10]. `StavCasu.monoNespolehlive` [#68].
-- **Otisk schématu** [P7-8, P7-9]: per objekt `sqlite_master` (SHA-256 normalizovaného SQL), povolené varianty pro verzi generuje test z čerstvé DB i z migrovaných `N.db`. Neshoda → nový výsledek `OtevreniVysledek.SchemaNeodpovida`, **nic se nezapíše ani nepřesune**.
-- **Plánování** [P7-2, P7-3]: společný časovač v popředí (`commonMain`, slouží i iOS) + WorkManager na pozadí vždy jako pojistka. Jeden slot na prostředí; o čase dalšího pokusu rozhoduje **jen `core`** (Backoff, blokace), WorkManager-backoff jen když DB nejde otevřít. D-f: spouštěč `POPREDI` jen z časovače v popředí a z návratu do popředí při odemčeném zařízení.
-- **Síť** [P7-4]: `registerDefaultNetworkCallback` (validovaná, neblokovaná síť) → v popředí `zpracuj(SIT)`, na pozadí expedited work. Bez foreground service.
-- **Jeden proces**: žádné `android:process`, žádný `work-multiprocess`; kontrola sloučeného manifestu v CI a `Application.getProcessName()` za běhu.
-- **iOS** [P7-12]: kompiluje se a testy na simulátoru projdou; trezor „bez podpory“ (`podporujeStavRady = false` → produkční prodej stojí `TREZOR_BEZ_PODPORY`), PRODUKCE na iOS `shared` vůbec neotevře, hodiny s příznakem `false`, plánovač jen v popředí.
+- **Pět PR** [P7-1]: **7c** ochrana dat (může hned) → **7a** platformní služby `core` ∥ **7b** otisk schématu → **7d1** `shared` společný kód (DI, `RelaceDb`, časovač v popředí; host + iOS) → **7d2** `shared` Android (WorkManager, síť, přijímače času, notifikace; testy na zařízení).
+- **Trezor Android** [P7-5]: značka = alias v AndroidKeyStore; stav řady a čas FS v souboru `noBackupFilesDir/trezor/` (K6 A) se součtem SHA-256, atomický zápis, bez šifrování. Nečitelné se nepřepisuje; vadný soubor má cestu opravy s auditem (API v 7a, UI ve fázi 4). Implementace v `core/androidMain` → `ZarizeniTrezorKontrakt` na zařízení beze změny sady [MERGE].
+- **Hodiny:** `elapsedRealtime()`, příznak `monotonicVcetneSpanku = true` až po ručním testu spánku na Motorole [P7-10]; `StavCasu.monoNespolehlive`.
+- **Otisk schématu** [P7-8]: SHA-256 syrového SQL každého objektu `sqlite_master`, povolené varianty pro verzi (jen přibývají), kontrola po migraci i před ní. Neshoda v PRODUKCI → `quick_check`; selže → cesta poškození, projde → `SchemaNeodpovida` bez zápisu, záznam mimo DB a notifikace. **[ODCHYLKA]** od „jako poškození“ (`12` ř. 70).
+- **Plánování** [P7-2]: časovač v popředí (`commonMain`) + WorkManager vždy jako pojistka; o čase rozhoduje `core`; po `Limit` a při odchodu do pozadí s čekajícími tržbami plán ≤ 60 s. DB povolených prostředí otevře `shared` při startu (`START`). Síť: v popředí `zpracuj(SIT)`, na pozadí expedited, nejvýš 1× za 30 s.
+- **Upozornění R7** ve 7d2 (bez žádosti o oprávnění – fáze 4), bez opakování a i při odložených DB.
+- **Jeden proces:** CI (sloučený manifest), kontrola za běhu.
+- **iOS** [P7-12]: kompiluje se, testy na simulátoru projdou; trezor „bez podpory“ + platformní konstanta „PRODUKCE neotevírat“; hodiny s příznakem `false`; plánovač jen v popředí.
 
 ### 0.2 Rozsah
 
 | Oblast | PR |
 |---|---|
-| `dataExtractionRules`, NSC, CI kontrola manifestu a XML v APK, ruční ověření `PRIVACY.md` (bmgr) | 7c |
-| `ZarizeniTrezor` Android, iOS náhrada, KDoc `Platforma.kt`, kódy chyb, cesta opravy, `Hodiny` (Android, iOS náhrada), `StavCasu.monoNespolehlive`, `MereniProdejeTest` | 7a |
-| otisk `sqlite_master` v otevření DB, `SchemaNeodpovida` | 7b |
-| DI z `OvereneProstredi`/`PovolenaDb`, `RelaceDb`, `PlanovacOdesilani`, WorkManager, `WorkerFactory`, síťový callback, přijímače času → `prepocitejCas()`, stav popředí a D-f, upozornění R7, jeden proces za běhu | 7d |
+| `dataExtractionRules` (3 sekce), NSC, `PROPERTY_USE_RESTRICTED_BACKUP_MODE`, CI `kontrola-manifestu.sh` (APK i AAB, M1–M9), skripty bmgr a ruční ověření `PRIVACY.md` | 7c |
+| `AndroidZarizeniTrezor`, `NepodporovanyTrezor` (iOS), kódy chyb, `opravTrezor`, KDoc `Platforma.kt`, `systemoveHodiny()`, `StavCasu.monoNespolehlive`, testy na zařízení, `SpanekHodinTest`, `MereniProdejeTest`, výjimka Z12 | 7a |
+| otisk `sqlite_master`, krok 6c, `SchemaNeodpovida`, záznam neshody mimo DB | 7b |
+| `ModulyProstredi`, `RelaceDb` (otevření při startu, `START`), `PlanovacOdesilaniImpl`, `PlanovacPopredi`, rozhraní `StavPopredi` a `PlanovacPozadi`, iOS náhrady | 7d1 |
+| WorkManager (konfigurace, továrna, workery, ochrana běžícího workeru), síťový callback, přijímač času, `ProcessLifecycleOwner`, keyguard, notifikace (R7, „evidence neběží“), kontrola procesu, device testy `:shared:connectedAndroidDeviceTest` | 7d2 |
 
 ### 0.3 Mimo rozsah
 
 | Co | Kam |
 |---|---|
-| BGTaskScheduler, trezor v Keychainu, ochrana souborů `CompleteUntilFirstUserAuthentication` + `isExcludedFromBackup`, ATS, `plutil` v CI, S8, hodiny iOS s příznakem `true` | **[iOS release]** (`12`), kontrakt kap. 4 |
-| UI: „evidence neběží“, odložení DB obsluhou (`ChybaIo(cekaPriznak)`, `PoskozeniNepotvrzeno(true)`, `SchemaNeodpovida`), oprava trezoru, PIN u 2a, D8, nápověda k hodinám, žádost o oprávnění k notifikacím, návod k omezení baterie | **[fáze 4]** [P7-13] |
-| H10 (obnova zálohy bez `odchylka_casu_s`), export | **[fáze 4]** |
+| BGTaskScheduler, `NWPathMonitor`, trezor v Keychainu, ochrana souborů (`CompleteUntilFirstUserAuthentication`, `isExcludedFromBackup`) pro DB, snímky a příznak poškození, `UIFileSharingEnabled`/`LSSupportsOpeningDocumentsInPlace`, ATS a `plutil` v CI, kontrola entitlements v `check-bundle-id.sh`, `chranenaDataDostupna` (sonda dostupnosti), S8, hodiny iOS s příznakem `true`, ověření `PRIVACY.md` na iPhonu | **[iOS release]**, kontrakt kap. 3.7 [OP-16, BZ-16] |
+| UI: „evidence neběží“, odložení DB obsluhou (`ChybaIo(cekaPriznak)`, `PoskozeniNepotvrzeno(true)`, `SchemaNeodpovida`), oprava trezoru za PINem, PIN u 2a, D8, nápověda k hodinám, žádost o `POST_NOTIFICATIONS`, ukazatel R7, texty o force-stop a baterii, banner po vynuceném ukončení | **[fáze 4]** – rozhodne autor [P7-13] |
+| H10, export, doslání z odložené DB (O14) | **[fáze 4]** |
 | scope vývojářského režimu (PG/`JEN_OVERENI` v release) | **[fáze 4]** (`27` kap. 2.2) |
-| tisk (BLE) | mimo (paměť: tisk odložen) |
 
-### 0.4 Výchozí stav (zjištěno v kódu `d0a494c`)
+### 0.4 Výchozí stav (`c3296e2`)
 
 | Položka | Stav |
 |---|---|
-| `allowBackup="false"` | hotovo (`androidApp/src/main/AndroidManifest.xml`) |
+| `allowBackup="false"` | hotovo |
 | `dataExtractionRules`, `networkSecurityConfig` | chybí |
-| direct boot, `sharedUserId`, `android:process` | nic nedeklarováno (správně), CI to nehlídá |
-| DB a logy | `noBackupFilesDir/pokladna`, `noBackupFilesDir/logs` – mimo zálohu i D2D vždy (Android to vylučuje i proti `<include>`) |
-| `shared` a `PokladnaCore` | `shared` DB **vůbec neotevírá**; `OtevreniParametry(` smí jen `di/ModulyProstredi.kt` (`kontrola-prostredi.sh` P3) – soubor zatím neexistuje |
-| `Hodiny`, `ZarizeniTrezor`, `PlanovacOdesilani` | jen fake v testech; rozhraní bez `monotonicVcetneSpanku` (přidá #68) |
-| `ZarizeniTrezorKontrakt` | `core/commonTest`; `androidDeviceTest` je ve stromu `test` (`sourceSetTreeName = "test"`) → podtřída v `core/src/androidDeviceTest` běží na zařízení |
-| Z12/Z12b (`kontrola-sql.pl`) | zápis, přejmenování a mazání souborů jen v `UpravySouboruFile.kt`/`UpravySouboruIos.kt` (+ `deleteEntry` v `AndroidKlice.kt`) → trezor potřebuje vlastní výjimku |
-| WorkManager, `lifecycle-process` | nejsou v závislostech |
-| `UlozisteKlicu` | `KlicoveUloziste.podepisovac` existuje (PR 4b), DI zapojí 7d |
+| direct boot, `sharedUserId`, `android:process` | nic nedeklarováno, CI nehlídá |
+| sloučený manifest už dnes | `androidx.profileinstaller.ProfileInstallReceiver` (exportovaný, `DUMP`), `<appId>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` (androidx.core), `InitializationProvider` [OP-12] |
+| DB a logy | `noBackupFilesDir/pokladna`, `…/logs` – mimo zálohu i D2D vždy |
+| `shared` a `PokladnaCore` | `shared` DB **neotevírá**; `OtevreniParametry(` smí jen `di/ModulyProstredi.kt` (P3) |
+| `Hodiny` | `monotonicVcetneSpanku` (výchozí `false`) a KDoc testu spánku (≥ 5 min, ±1 s) už v `Platforma.kt` [OP-10] |
+| `ZarizeniTrezor` KDoc | `casFs` ≤ 300 s, jen první zaslání – už upraveno #68 [OP-10] |
+| `PokladnaCore.cas`, `prepocitejCas()` | hotovo (#68) |
+| `StavCasu.monoNespolehlive` | **chybí** (příznak je v `ZaverCasu`/`SnimekPameti`) |
+| `PrepocetStavu.upozorneni` | `hraniceUpozorneni` začíná `null` → v každém novém procesu `naplanujUpozorneni` se stejnou hranicí; při 0 čekajících a odložených DB nic nenaplánuje |
+| `FrontaEet.jednaDavka` | větev `Limit` nevolá `naplanuj` [OP-2] |
+| Z12/Z12b | zápis/přejmenování souborů jen ve 2 povolených souborech (+ `deleteEntry` v `AndroidKlice.kt`) |
+| `lifecycle-process` | už tranzitivně (emoji2), v `verification-metadata.xml` [OP-13] |
+| WorkManager | není |
 
-### 0.5 Co závisí na #68
+### 0.5 Závislosti mezi PR
 
-| Část | Závislost | Důsledek |
+| PR | Závisí na | Poznámka |
 |---|---|---|
-| 7c | žádná | může začít hned |
-| 7a trezor | jen konflikt v `Platforma.kt` (KDoc, `Hodiny`) | po #68 |
-| 7a hodiny, `monoNespolehlive` | `Hodiny.monotonicVcetneSpanku`, `StavCasu` | po #68 |
-| 7b | žádná funkční (#68 nemění DDL); konstanta otisku se generuje z finálního schématu | po #68, souběžně se 7a |
-| 7d | `PokladnaCore.prepocitejCas()`, `cas`; 7a (skutečný trezor a hodiny do DI) | po 7a; 7b jen pro mapování nového výsledku |
+| 7c | – | hned |
+| 7a | – | #68 je v `main` |
+| 7b | – | souběžně se 7a (jiné soubory; společný jen `PokladnaCore.kt`: 7a `opravTrezor`) |
+| 7d1 | 7a | DI potřebuje `zarizeniTrezor`, `systemoveHodiny` |
+| 7d2 | 7d1, 7c (manifest), 7b (mapování `SchemaNeodpovida` v notifikaci) | – |
+
+**Brána `22` kap. 15 „žádná produkční DB na zařízení před PR 7“ padá až po merge 7a, 7c i 7d2** [OP-16].
 
 ---
 
 ## 1. Rozdělení na PR [P7-1]
 
-| PR | Větev | Obsah | Odhad | Závisí na |
-|---|---|---|---|---|
-| **7c** | `feat/android-ochrana-dat` | `res/xml/data_extraction_rules.xml`, `res/xml/network_security_config.xml`, manifest, `tools/ci/kontrola-manifestu.sh` + `--samotest`, job v CI, skripty bmgr do `tools/android/` (jen ruční) | S, ~300 ř. | – |
-| **7a** | `feat/core-platforma-android` | `AndroidZarizeniTrezor`, `NepodporovanyTrezor` (iOS), `systemoveHodiny()`, kódy chyb a `opravTrezor`, KDoc, `monoNespolehlive`, kontraktní a doplňkové testy na zařízení, `SpanekHodinTest`, `MereniProdejeTest`, výjimka Z12 | M, ~1 000 ř. | #68 |
-| **7b** | `feat/core-otisk-schematu` | `OtiskSchematu`, data otisků, krok v `OtevreniDb`, `SchemaNeodpovida`, testy | M, ~600 ř. | #68 |
-| **7d** | `feat/shared-pozadi` | DI, `RelaceDb`, plánovač (popředí + WorkManager), worker a továrna, síť, přijímače času, stav popředí, upozornění R7, kontrola procesu, testy `:androidApp:connectedDebugAndroidTest` | L, ~2 000 ř. | 7a (+ 7b) |
-
-**Pořadí:** 7c (hned) → merge #68 → 7a ∥ 7b (vlastní worktree, různé soubory; společný je jen `PokladnaCore.kt` – 7a přidá `opravTrezor`, 7b nic) → 7d. Přesáhne-li 7d ~2 000 ř., oddělit **7e** = upozornění R7 + notifikační kanál (bez vlivu na zbytek).
+| PR | Větev | Obsah | Odhad |
+|---|---|---|---|
+| **7c** | `feat/android-ochrana-dat` | XML pravidla, NSC, manifest, `tools/ci/kontrola-manifestu.sh` (+ `--samotest`, `--aab`), CI job, `tools/android/test-zaloha-{cloud,d2d}.sh` | S, ~400 ř. |
+| **7a** | `feat/core-platforma-android` | kap. 3, 4 | M, ~1 000 ř. |
+| **7b** | `feat/core-otisk-schematu` | kap. 5 | M, ~700 ř. |
+| **7d1** | `feat/shared-pozadi-spolecne` | kap. 7.1–7.3, 8 (commonMain, iOS náhrady) | M, ~900 ř. |
+| **7d2** | `feat/shared-pozadi` | kap. 7.4–7.9 (Android) | L, ~1 300 ř. |
 
 **Agenti (`15`):**
 
 | PR | koder | tester | oponent | bezpecak | kontrolor-eet |
 |---|---|---|---|---|---|
-| 7c | sonnet | sonnet | ano | **povinný** (data, síť, CI) | ne – bez dopadu na EET |
-| 7a | sonnet (klíče nejsou `eet` ani schéma) | **opus** (klíče, číselná řada; kontrakt = [MERGE]) | ano | **povinný** (klíče, ukládání dat) | ano (stav řady, `casFs`) |
-| 7b | **opus** (otevření DB, konstanta odvozená ze schématu) | **opus** | ano | **povinný** (bz 5, podmínka F2) | ne – nemění evidenci, jen ji zastaví (zdůvodnit v sekci Agenti) |
-| 7d | sonnet | **opus** (spouštěče fronty, prostředí ve workeru) | ano | **povinný** (síť, oprávnění, nové závislosti, komponenty) | **povinný** (lhůty 48 h / R7, spouštěče, R1) |
+| 7c | sonnet | sonnet | ano | **povinný** (data, síť, CI) | ne – bez vlivu na EET |
+| 7a | sonnet | **opus** (klíče, číselná řada; kontrakt [MERGE]) | ano | **povinný** | ano (stav řady, `casFs`) |
+| 7b | **sonnet** (`15`: opus jen `eet` a `.sq/.sqm`; 7b nemění `.sq`) [OP-17] | **opus** (otevření DB) | ano | **povinný** (bz 5) | **krátké review** (neshoda zastaví evidenci – lhůta 48 h) |
+| 7d1 | sonnet | **opus** (oddělení prostředí, spouštěče) | ano | ano | **povinný** (spouštěče, START) |
+| 7d2 | sonnet | **opus** | ano | **povinný** (síť, oprávnění, komponenty, závislosti) | **povinný** (48 h / R7, SIT, odložené DB) |
 
-**Varianty P7-1:** A (doporučeno) 4 PR výše. B 2 PR: `core` (7a+7b) a `shared`+manifest (7c+7d) – méně režie, ale mísí opus a sonnet práci a ochrana dat čeká na #68. C jeden PR – diff ~4 000 ř., review jednou na konci by bylo nespolehlivé.
+Chce-li autor pro 7b opus (konstanta odvozená ze schématu), je to výjimka z `15` – rozhodne při zadání.
 
 ---
 
 ## 2. Moduly a umístění [P7-7]
 
-| Soubor (nový/změna) | Modul, sada | Obsah |
+| Soubor | Modul, sada | Obsah |
 |---|---|---|
-| `core/…/platform/Platforma.kt` | `core/commonMain` | KDoc podle skutečného trezoru (kap. 3.9), kódy `KOD_TREZOR_*`, `odlozVadnyStav` (aditivně) |
-| `core/…/platform/Hodiny.kt` | `core/commonMain` + `expect` | `SystemoveHodiny`, `expect fun systemoveHodiny()` |
-| `core/…/platform/AndroidZarizeniTrezor.kt`, `SouborTrezoru.android.kt` | `core/androidMain` | trezor; jediný soubor se zápisem (výjimka Z12/Z12b) |
-| `core/…/platform/NepodporovanyTrezor.kt` | `core/iosMain` | náhrada do [iOS release] |
+| `core/…/platform/Platforma.kt` | `core/commonMain` | kódy `KOD_TREZOR_*`, `odlozVadnyStav`, KDoc (kap. 3.9) |
+| `core/…/platform/SystemoveHodiny.kt` | `core/commonMain` + `expect` | kap. 4 |
+| `core/…/platform/AndroidZarizeniTrezor.kt`, `SouborTrezoru.android.kt` | `core/androidMain` | trezor; jediné soubory s výjimkou Z12/Z12b |
+| `core/…/platform/NepodporovanyTrezor.kt` | `core/iosMain` | do [iOS release] |
 | `core/…/db/OtiskSchematu.kt`, `OtiskSchematuData.kt` | `core/commonMain` | 7b |
-| `core/src/androidDeviceTest/…/platform/*` | `core` | kontrakt a doplňky na zařízení |
-| `shared/…/di/ModulyProstredi.kt` | `shared/commonMain` | jediné místo `OtevreniParametry(`, `ktorEetOdesilacFactory(` (P3) |
-| `shared/…/pozadi/{RelaceDb,PlanovacOdesilaniImpl,PlanovacPopredi,StavPopredi}.kt` | `shared/commonMain` | logika testovatelná na hostu a iOS |
-| `shared/…/pozadi/*.android.kt` | `shared/androidMain` | WorkManager, worker, továrna, síť, přijímače, notifikace, keyguard |
-| `shared/…/pozadi/*.ios.kt` | `shared/iosMain` | no-op plánovač na pozadí |
-| `androidApp/…/PokladnaApplication.kt` | `androidApp` | `Configuration.Provider`, kontrola procesu |
-| `androidApp/src/androidTest/…` | `androidApp` | nové device testy (`:androidApp:connectedDebugAndroidTest`) |
+| `core/src/androidDeviceTest/…` | `core` | kontrakt, doplňky, hodiny (testovací balíček `cz.ok3nko.pokladna.core.test`) |
+| `shared/…/di/ModulyProstredi.kt` | `shared/commonMain` | jediné `OtevreniParametry(`, `ktorEetOdesilacFactory(` (P3) |
+| `shared/…/pozadi/{RelaceDb,PlanovacOdesilaniImpl,PlanovacPopredi,StavPopredi,PlanovacPozadi}.kt` | `shared/commonMain` | 7d1 |
+| `shared/…/pozadi/*.android.kt` | `shared/androidMain` | 7d2 |
+| `shared/…/pozadi/*.ios.kt` | `shared/iosMain` | no-op pozadí, konstanta „PRODUKCE neotevírat“ |
+| `shared/src/androidDeviceTest/…` | `shared` (nové, `withDeviceTestBuilder { sourceSetTreeName = "test" }`) | testy 7d2 na zařízení [OP-4] |
+| `androidApp/…/PokladnaApplication.kt`, `AndroidManifest.xml` | `androidApp` | `Configuration.Provider`, kontrola procesu, manifest |
 
-**Proč trezor a hodiny v `core`, ne v `shared`** [P7-7 A]: kontrakt je `internal` v `core/commonTest` a na zařízení ho spustí stávající `:core:connectedAndroidDeviceTest`; implementace nepotřebuje Compose ani Koin; výjimka Z12 zůstane v `core` vedle `UpravySouboruFile` (stejné pomocníky pro `fsync`). Precedens: `ulozisteDb(context)` je také v `core/androidMain`. KDoc `Platforma.kt` „implementuje `shared`“ se upraví. B (vše v `shared`) by vyžadovala kopii kontraktu nebo test-fixtures KMP.
+Trezor a hodiny v `core` [P7-7 A, D]: kontrakt je `internal` v `core/commonTest` a běží přes `:core:connectedAndroidDeviceTest`; bez Compose a Koinu; výjimka Z12 vedle `UpravySouboruFile`; precedens `ulozisteDb(context)`. WorkManager, síť, životní cyklus a DI v `shared` (Koin jen v `shared`).
 
-WorkManager, síť, přijímače, životní cyklus a DI jsou v `shared` (Android framework + Koin; Koin jen v `shared`).
+**Testy na zařízení jen v knihovnách** [OP-4]: `:core:` a `:shared:connectedAndroidDeviceTest` mají vlastní testovací balíček (`….core.test`, `….shared.test`), výchozí `Application` a přístup k `internal`. `androidApp` instrumentované testy **nemá**: `connectedDebugAndroidTest` by po běhu odinstaloval `cz.ok3nko.pokladna.debug` (autorovi by zmizela PG DB i klíč `.p12`) a `PokladnaApplication` by spustila Koin a WorkManager. V testovacím balíčku `shared` vyhodnotí pojistka `Zablokovano` (P4) – testy si sestaví vlastní graf.
 
 ---
 
 ## 3. Trezor Android (`ZarizeniTrezor`, PR 7a)
 
-### 3.1 Rozhraní (aditivní změny `Platforma.kt`)
+### 3.1 Rozhraní (aditivně k `Platforma.kt`)
 
 ```kotlin
 // core/commonMain platform/Platforma.kt – kódy Trezor.Nedostupny z platformy (záporné, mimo kódy SQLite a KeyStore)
 const val KOD_TREZOR_IO: Int = -1001              // IOException při čtení/zápisu souboru
-const val KOD_TREZOR_VADNY: Int = -1002           // soubor čitelný, ale formát/součet/položka neplatné (deterministické)
+const val KOD_TREZOR_VADNY: Int = -1002           // soubor čitelný, ale formát/součet/položka neplatné
 const val KOD_KEYSTORE_PRECHODNY: Int = -1003     // android.security.KeyStoreException.isTransientFailure (API 33+)
 const val KOD_KEYSTORE: Int = -1004               // ostatní chyby KeyStore (API 31–32 vždy)
 const val KOD_TREZOR_NEPODPOROVAN: Int = -1005    // iOS náhrada do iOS release
 
 interface ZarizeniTrezor {
     /* …beze změny… */
-    /** [P7-6]: odloží vadný soubor stavu prostředí (přejmenuje, nikdy nemaže); `false` = nic nebo selhalo. */
+    /** [P7-6]: pod zámkem znovu přečte, a jen je-li soubor stále vadný, ho přejmenuje (nikdy nemaže); jinak `false`. */
     fun odlozVadnyStav(prostredi: EetEnvironment): Boolean = false
 }
 
 // core/androidMain
-fun zarizeniTrezor(context: Context): ZarizeniTrezor   // jedna instance na proces (lazy singleton), adresář odvozuje core
+fun zarizeniTrezor(context: Context): ZarizeniTrezor   // jedna instance na proces; adresář odvozuje core
 internal class AndroidZarizeniTrezor(
     private val adresar: File,                         // context.noBackupFilesDir/trezor
     private val klice: KlicoveUloziste,                // existujeAlias (eet, PR 4b)
-    private val keyStore: () -> KeyStore,              // "AndroidKeyStore".load(null); testy injekce
+    private val keyStore: () -> KeyStore,              // "AndroidKeyStore".load(null)
     private val ted: () -> Long = ::epochSecondsNow,   // jen čas v názvu odloženého souboru
 ) : ZarizeniTrezor {
     override val podporujeStavRady = true
@@ -151,153 +165,152 @@ internal class AndroidZarizeniTrezor(
 }
 ```
 
-`prechodneKody` jsou **vlastní** stabilní kódy, ne `numericErrorCode`: přechodnost určí `isTransientFailure` v okamžiku chyby; číselný kód KeyStore jde jen do logu (číslo, bez zprávy). API 31–32 přechodnost nerozliší → `KOD_KEYSTORE` (fail-closed, stejně jako `31` kap. 4.2).
+`prechodneKody` jsou vlastní stabilní kódy; přechodnost určí `isTransientFailure` v okamžiku chyby, číselný kód KeyStore jde jen do logu. API 31–32 → `KOD_KEYSTORE` (fail-closed, jako `31` kap. 4.2).
 
 ### 3.2 Značka instalace (AndroidKeyStore)
 
-- Alias `eet-instalace-{produkce|playground}-{uuid}` (malými písmeny, UUID ověřený regexem). Klíč AES-256 `KeyGenParameterSpec(PURPOSE_ENCRYPT)`, **bez autentizace uživatele, bez StrongBoxu** (`24` kap. 2.2, `31` kap. 4.2; moto g06 StrongBox nejspíš nemá a StrongBox je pomalý). Klíč se nikdy nepoužije, nese jen alias.
-- `znackaInstalace`: projde `aliases()`, vezme jen přesný tvar; 0 → `Chybi`; 1 → `Nalezeno(uuid)`; více → nejnovější podle `getCreationDate`, při shodě nebo chybějícím datu `Chybi` (smlouva „nejnovější, nebo Chybi“).
-- `ulozZnackuInstalace`: neplatné UUID → `false`. Nejdřív založí nový alias, **pak** smaže ostatní aliasy téhož prostředí (bez okna bez značky). Selhání mazání → `true` + log W (další `znackaInstalace` vrátí nejnovější).
-- `existujeAlias(alias, instalace)`: tvar podle `AliasKlice` (jinak `Nalezeno(false)`), prostředí z prefixu, `KlicoveUloziste.existuje(prostredi, alias, null)` → `containsAlias` bez načtení klíče; `instalace` Android nepoužije.
-- Výjimky KeyStore → `Nedostupny(KOD_KEYSTORE_PRECHODNY | KOD_KEYSTORE)`, log jen `simpleName` + číselný kód (vzor `PodpisChyby.android.kt`).
+- Alias `eet-instalace-{produkce|playground}-{uuid}`; klíč AES-256 `PURPOSE_ENCRYPT`, **bez autentizace a bez StrongBoxu** (`24` kap. 2.2, `31` kap. 4.2). Klíč se nepoužívá, nese jen alias.
+- `znackaInstalace`: jen aliasy přesně odpovídající `^eet-instalace-(produkce|playground)-[0-9a-f-]{36}$` pro dané prostředí; 0 → `Chybi`; 1 → `Nalezeno`; více → nejnovější podle `getCreationDate`, při shodě či chybějícím datu `Chybi`.
+- `ulozZnackuInstalace`: neplatné UUID → `false`; nejdřív založit nový alias, pak smazat ostatní aliasy **téhož prostředí, které projdou regexem výše** – `deleteEntry` se nikdy nezavolá na `eet-prod-*`/`eet-pg-*` ani jiný tvar [BZ-6]. Selhání mazání → `true` + log W.
+- `existujeAlias(alias, instalace)`: tvar podle `AliasKlice` (jinak `Nalezeno(false)`), `KlicoveUloziste.existuje(prostredi z prefixu, alias, null)` → `containsAlias`.
+- Výjimky KeyStore → `Nedostupny(-1003 | -1004)`, log jen `simpleName` + číselný kód.
 
 ### 3.3 Stav řady a čas FS (soubor) [P7-5]
 
-**Umístění:** `noBackupFilesDir/trezor/stav-{produkce|playground}.v1` (oddělený adresář od DB: úklid ani odkládání DB se ho nedotknou). Android ho vylučuje ze zálohy i z D2D vždy, `dataExtractionRules` jsou druhá vrstva.
+**Umístění:** `noBackupFilesDir/trezor/stav-{produkce|playground}.v1` (mimo adresář DB). Android ho vylučuje ze zálohy i D2D vždy.
 
-**Formát** (ASCII, řádky `\n`, nejvýš 16 KiB, jinak `KOD_TREZOR_VADNY`):
+**Formát** (ASCII, `\n`, nejvýš 16 KiB):
 
 ```
 POKLADNA-TREZOR 1
 prostredi=PRODUKCE
-r=<rok>;<z>;<posledni>;<poradi>        ← 0–27 řádků; poradi = pořadí prvního zápisu (vyklízení v rámci roku)
+r=<rok>;<z>;<posledni>;<poradi>        ← 0–27 řádků; poradi = pořadí prvního zápisu
 c=<casFs s>                             ← 0–1 řádek
 sha256=<hex SHA-256 všech předchozích bajtů>
 ```
 
-- **Čtení:** soubor chybí → stavy `Nalezeno(∅)`, `casFs` → `Chybi`. Hlavička, prostředí, součet, rozsahy (`StavRady.init`, rok `casFs` 2026–2099), duplicitní `(rok, Z)`, > 27 položek → `Nedostupny(KOD_TREZOR_VADNY)`. `IOException` → `Nedostupny(KOD_TREZOR_IO)`.
-- **Zápis** (`ulozStavRady`, `ulozCasFs`): serializovaný read-modify-write pod zámkem procesu (`synchronized` na objektu podle cesty; fronta běží v jednom procesu, kap. 7.7). Čtení selže nebo je vadné → `false`, **nic se nepřepíše** (bezpecak S3). Jinak nový obsah → `stav-….v1.tmp` → `FileOutputStream` + `fd.sync()` → `rename` přes cíl → `fsync` adresáře (vzor `UpravySouboruFile`, `fsyncAdresareAndroid`). Pravidla smlouvy: přidat nebo zvýšit, nikdy nesnížit; vyklízení podle roku ([ODCHYLKA] `24` 2.2 / `25` 2.2); `casFs` = monotónní maximum, mimo 2026–2099 `false`.
-- **Pozůstatek `.tmp`** po pádu se ignoruje a další zápis ho přepíše (nemaže se, Z12).
-- **Integrita:** SHA-256 chrání proti poškození (přerušený zápis na vadném flash, chyba programu), **ne proti útočníkovi** – kdo soubor zapíše (root, `run-as` jen u debug), přepočte i součet. Proti úpravě chrání jen to, že release není `debuggable` a soubor nejde do zálohy ani D2D (kap. 10, H-T1).
-- **Výjimka Z12/Z12b:** přesná cesta `core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/platform/SouborTrezoru.android.kt` (zápis `.tmp`, `rename`, odložení vadného) a `deleteEntry(` v `AndroidZarizeniTrezor.kt` (jen aliasy `eet-instalace-*`); samotest kontroly rozšířit.
+- **Čtení:** soubor chybí → stavy `Nalezeno(∅)`, `casFs` `Chybi`. Hlavička, prostředí, součet, rozsahy, duplicita `(rok, Z)`, > 27 položek, > 16 KiB → `Nedostupny(KOD_TREZOR_VADNY)`. `IOException` → `Nedostupny(KOD_TREZOR_IO)`.
+- **Zápis:** read-modify-write pod zámkem **jednoho objektu na kanonickou cestu** (statická mapa cesta → zámek, ne `synchronized(File)`) [BZ-7]. Nečitelné/vadné → `false`, nic se nepřepíše. Jinak `.tmp` → `FileOutputStream` + `fd.sync()` → `rename` → `fsync` adresáře (vzor `UpravySouboruFile`). Pravidla smlouvy beze změny (nikdy nesnížit, vyklízení podle roku, `casFs` monotónní maximum, 2026–2099).
+- Pozůstatek `.tmp` se ignoruje a přepíše dalším zápisem.
+- **Integrita:** SHA-256 chrání proti poškození, ne proti útočníkovi (kap. 10, H-T1).
+- **Výjimka Z12/Z12b** vázaná na přesné cesty `SouborTrezoru.android.kt` (zápis, `rename`) a `AndroidZarizeniTrezor.kt` (`deleteEntry` jen v řádku s regexem kap. 3.2); samotest rozšířit.
+- **Varianta pro autora** (bezpecak, P7-5 B): soubor založit už se zápisem značky; „soubor chybí ∧ značka existuje“ → `Nedostupny(KOD_TREZOR_CHYBI)` (smazání souboru se projeví K5). Přidává falešný poplach po pádu mezi zápisem značky a souboru.
 
 ### 3.4 Vadný soubor a cesta opravy [P7-6]
 
 ```kotlin
-// core/commonMain PokladnaCore (veřejné, jen PRODUKCE)
+// core/commonMain PokladnaCore (veřejné, jen PRODUKCE; v release dosažitelné až z UI fáze 4 za PINem)
 suspend fun opravTrezor(): OpravaTrezoru
 sealed interface OpravaTrezoru { data object Ok; data object NeniCo; data class Selhalo(val kod: Int) }
 ```
 
-1. Podmínka: poslední čtení stavů v tomto běhu skončilo `KOD_TREZOR_VADNY` (jinak `NeniCo`; přechodnou nebo I/O chybu oprava neřeší).
-2. Audit `TREZOR_NEDOSTUPNY("op=OPRAVA;kod=-1002")` v transakci (nový člen `OperaceTrezoru.OPRAVA`; prefix `op=OPRAVA;` se do K5 nepočítá), **pak** `trezor.odlozVadnyStav(PRODUKCE)` → přejmenování na `stav-produkce.v1.vadny-<epoch s>` (nikdy mazání).
-3. `StavRadyTrezor` zapomene načtení (`nacteno = false`), další prodej načte prázdný stav; nové přidělení ho znovu zapíše. Stav se z DB **nedoplňuje** (DB může být vrácená kopie – legitimizovali bychom ji).
-4. UI (obsluha, PIN) **[fáze 4]**; v 7a API, test a tlačítko v diagnostice debug buildu.
+1. Pod zámkem trezoru **znovu přečíst** stav (ne „poslední čtení v běhu“) [OP-14b]; není `KOD_TREZOR_VADNY` → `NeniCo`.
+2. `trezor.odlozVadnyStav(PRODUKCE)`: pod týmž zámkem znovu ověří `KOD_TREZOR_VADNY` těsně před `rename` na `stav-produkce.v1.vadny-<epoch s>`; cíl existuje → přípona `-1`, `-2`…, jinak `false` [BZ-7]. Nikdy mazání.
+3. Audit **s výsledkem** `TREZOR_NEDOSTUPNY("op=OPRAVA;kod=-1002;vysledek=OK|SELHALO")` (nový člen `OperaceTrezoru.OPRAVA`; do K5 se nepočítá) – zapíše se i při selhání [OP-14c].
+4. `StavRadyTrezor` zapomene načtení; další prodej načte prázdný stav a nové přidělení ho zapíše. Z DB se stav nedoplňuje (vrácená kopie DB by se legitimizovala).
+5. UI [fáze 4]. **Žádné tlačítko v debug diagnostice** – debug je jen PG, stav řady jen PRODUKCE [OP-14a]; testuje se testy (kap. 11).
 
-Do opravy: prodej běží (kód mimo `prechodneKody`, K5 zastaví prodej až po > 72 h), audit 1×/24 h, trvalé upozornění `TrezorNedostupny`. Varianty: A (doporučeno) výše; B automatická oprava při prvním zjištění (méně kroků, ale vadný soubor zmizí bez rozhodnutí obsluhy a prakticky jde o mazání historie); C jen K5 (porušuje požadavek review 2c „vadná položka nesmí zastavit prodej natrvalo“).
+Do opravy prodej běží, K5 ho zastaví po > 72 h, trvalé `TrezorNedostupny`.
 
 ### 3.5 Chování v životním cyklu
 
 | Situace | DB | Soubor trezoru | Značka (AKS) | Klíč certifikátu | Krok 7 (`24` kap. 4) |
 |---|---|---|---|---|---|
-| aktualizace aplikace | zůstává | zůstává | zůstává | zůstává | ř. 6 |
-| smazání dat / odinstalace a instalace | pryč | pryč | pryč (Android maže klíče UID; ověřit, kap. 11.4) | pryč | ř. 7 → onboarding (otázka na dřívější používání, K3/K6) |
-| cloud obnova, D2D, nový telefon | nepřenese se | nepřenese se | nepřenositelná | nepřenositelný | nová instalace |
-| kopie `/data` rootem na jiný telefon (klon) | přenese | přenese | ne | ne | ř. 10 `ZNACKA_CHYBI` → nové Z; přenesený stav řady pomůže `prideleni` (kolize) |
-| ztráta KeyStore na témže telefonu | zůstává | zůstává | pryč | pryč | ř. 10 (falešný klon, K1 A) |
-| poškození DB | odložena | **zůstává** (účel K6) | zůstává | zůstává | ř. 3 `NOVA_DB`, stav řady ze souboru |
-| vadný soubor trezoru | – | `Nedostupny(VADNY)` | – | – | prodej běží, K5, oprava (kap. 3.4) |
+| aktualizace | zůstává | zůstává | zůstává | zůstává | ř. 6 |
+| vymazání dat / odinstalace | pryč | pryč | pryč (bezpecak ověřil; R-12) | pryč | ř. 7 → onboarding |
+| archivace (Android 15, `pm archive`) | zůstává | zůstává | zůstává (ověří R-14) | zůstává | ř. 6 po obnovení |
+| cloud obnova, D2D | nepřenese se | nepřenese se | nepřenositelná | nepřenositelný | nová instalace |
+| kopie `/data` rootem (klon) | přenese | přenese | ne | ne | ř. 10 → nové Z |
+| ztráta KeyStore na témže telefonu | zůstává | zůstává | pryč | pryč | ř. 10 (K1 A) |
+| poškození DB | odložena | zůstává (účel K6) | zůstává | zůstává | ř. 3 `NOVA_DB` |
+| vadný soubor trezoru | – | `Nedostupny(-1002)` | – | – | prodej běží, K5, oprava |
 
 ### 3.6 StrongBox, autentizace
 
-Ne (rozhodnuto v `24` K-řadě a `31`). Na moto g06 nemusí StrongBox existovat; pro alias značky by nic nepřinesl. Test jen informativně vypíše `KeyInfo.securityLevel`.
+Ne (`24`, `31`). Test informativně vypíše `KeyInfo.securityLevel`.
 
 ### 3.7 iOS náhrada a kontrakt pro [iOS release] [P7-12]
 
 ```kotlin
 // core/iosMain – do fáze „iOS release“
 internal object NepodporovanyTrezor : ZarizeniTrezor {
-    override val podporujeStavRady = false                                   // PRODUKCE: prodej stojí TREZOR_BEZ_PODPORY
+    override val podporujeStavRady = false                                        // PRODUKCE: prodej TREZOR_BEZ_PODPORY
     override fun znackaInstalace(p) = Trezor.Nedostupny(KOD_TREZOR_NEPODPOROVAN)  // ≠ −25308 → otevření pokračuje
-    override fun ulozZnackuInstalace(p, uuid) = false                         // PG: selhání se ignoruje (`24` kap. 9)
+    override fun ulozZnackuInstalace(p, uuid) = false                             // PG: ignoruje se (`24` kap. 9)
     override fun stavyRady(p) = Trezor.Nalezeno(emptyList())
     override fun ulozStavRady(p, s) = false
     override fun casFs(p) = Trezor.Nedostupny(KOD_TREZOR_NEPODPOROVAN)
     override fun ulozCasFs(p, c) = false
     override fun existujeAlias(a, i) = Trezor.Nedostupny(KOD_TREZOR_NEPODPOROVAN)
 }
-fun zarizeniTrezor(): ZarizeniTrezor = NepodporovanyTrezor
+// shared: expect val PRODUKCE_POVOLENA_NA_PLATFORME: Boolean   // Android true, iOS false do [iOS release] [BZ-16]
 ```
 
-- PG na simulátoru funguje (PG trezor nevyžaduje). PRODUKCE: `core` zastaví prodej (`TREZOR_BEZ_PODPORY`, testováno v `PrideleniTrezorTest`), druhá vrstva: iOS `RelaceDb` PRODUKCI neotevře (kap. 8.2). Paměťový trezor (splnil by kontrakt) se **nepoužije** – umožnil by produkční provoz bez perzistence.
-- `NepodporovanyTrezor` kontrakt nesplňuje záměrně; test `NepodporovanyTrezorTest` (iosTest) ověří: nic nehází, `Nalezeno(∅)`, zápisy `false`, krok 1a nevrací `NedostupnaDoOdemceni`.
-- **Kontrakt pro [iOS release]:** `IosZarizeniTrezor` podle `24` kap. 2.2 (Keychain `AfterFirstUnlockThisDeviceOnly`, `Synchronizable=false`, bez access group, `kSecAttrService` podle prostředí, stav řady a `casFs` v Keychainu, K2 A `kSecAttrGeneric`), podtřída `ZarizeniTrezorKontrakt` v `core/iosTest` + běh na iPhonu [MERGE], `prechodneKody ⊇ {−25308}`, `odlozVadnyStav`.
+- Paměťový trezor (splnil by kontrakt) se nepoužije – umožnil by produkci bez perzistence.
+- **Kontrakt [iOS release]:** `IosZarizeniTrezor` podle `24` kap. 2.2 (Keychain `AfterFirstUnlockThisDeviceOnly`, `Synchronizable=false`, bez access group, `kSecAttrService` podle prostředí, K2 A), kontrakt v `core/iosTest` + na iPhonu [MERGE], `prechodneKody ⊇ {−25308}`, `odlozVadnyStav`; přepnutí `PRODUKCE_POVOLENA_NA_PLATFORME` = změna k posouzení bezpecakem (zapsat do `12` a `SECURITY.md` kontrolního seznamu).
 
-### 3.8 Chyby a logování trezoru
+### 3.8 Logování trezoru
 
-Žádná metoda nehází (každá má vlastní `try`, obal `BezpecnyTrezor` zůstává). Log: operace, náš kód, případně číselný kód KeyStore; nikdy alias, UUID, cesta ani zpráva výjimky.
+Žádná metoda nehází; log: operace, náš kód, číselný kód KeyStore. Nikdy alias, UUID, cesta, zpráva výjimky.
 
-### 3.9 KDoc `Platforma.kt` (`12` ř. 65)
+### 3.9 KDoc `Platforma.kt`
 
-Upravit podle skutečného stavu: Android úložiště (alias v AKS, soubor v `noBackupFilesDir/trezor`, bez StrongBoxu); `casFs` „±10 min“ → „≤ 300 s, jen první zaslání, PRODUKCE s ověřeným podpisem“ (`ulozCasFs` „±600 s“ totéž); `prechodneKody` = `{KOD_KEYSTORE_PRECHODNY}` (Android), iOS `{−25308, …}` [iOS release]; kódy `KOD_TREZOR_*`; `odlozVadnyStav`; „implementuje `core` (Android/iOS), `shared` předá instanci“. Pořadí vyklízení beze změny (už odpovídá).
+`casFs`/`ulozCasFs` (≤ 300 s) a test spánku už odpovídají (#68). Doplnit: Android úložiště (alias v AKS, soubor `noBackupFilesDir/trezor`, bez StrongBoxu, zámek na cestu); `prechodneKody` Android `{KOD_KEYSTORE_PRECHODNY}`, iOS [iOS release]; kódy `KOD_TREZOR_*`; `odlozVadnyStav`; „implementuje `core` (Android/iOS), `shared` předá instanci“ (místo „implementuje `shared`“). `Fronta.kt` KDoc `naplanuj`: „spustit `zpracuj(PLAN)`“ → „spouštěč určí platforma (`PLAN`, v popředí `POPREDI`)“ [EET-7].
 
 ---
 
-## 4. Hodiny (PR 7a, [#68])
+## 4. Hodiny (PR 7a)
 
 ### 4.1 Implementace
 
 ```kotlin
-// core/commonMain platform
+// core/commonMain platform/SystemoveHodiny.kt
 class SystemoveHodiny internal constructor(
     private val mono: () -> Long,
     override val monotonicVcetneSpanku: Boolean,
 ) : Hodiny {
-    override fun ted(): Long = epochSecondsNow()        // stejný zdroj jako dat_odesl (`28` DOH-8)
+    override fun ted(): Long = epochSecondsNow()        // = dat_odesl (`28` DOH-8)
     override fun monotonicMs(): Long = mono()
 }
 expect fun systemoveHodiny(): Hodiny
-// androidMain: SystemoveHodiny(SystemClock::elapsedRealtime, monotonicVcetneSpanku = SPANEK_OVEREN_ANDROID)
+// androidMain: SystemoveHodiny(SystemClock::elapsedRealtime, SPANEK_OVEREN_ANDROID)
 // iosMain:     SystemoveHodiny({ clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) / 1_000_000 }, false)   // [iOS release]
 // jvmMain:     SystemoveHodiny({ System.nanoTime() / 1_000_000 }, false)                             // jen testy
 ```
 
-`SPANEK_OVEREN_ANDROID` je `private const val` v `androidMain`; přepne se samostatným commitem až po kap. 4.2 [P7-10]. Do té doby `StavCasu.zivy = false` a 2a ani O-C8 neplatí (`29` kap. 2.3, 19). Backoff a limit dávky používají `elapsedRealtime` hned (smlouva `28` DOH-8 – spánek počítá vždy, příznak hlídá jen extrapolaci kotvy).
+`SPANEK_OVEREN_ANDROID` (`private const val`, `androidMain`) se přepne samostatným commitem po kap. 4.2 [P7-10]. Backoff a limit dávky používají `elapsedRealtime` hned (spánek počítá vždy; příznak hlídá jen extrapolaci kotvy).
 
 ### 4.2 Kontraktní test spánku a driftu
 
+Kritérium = KDoc `Platforma.kt` a `29` kap. 11: **telefon prokazatelně spal ≥ 5 min a |Δmono − Δreal| ≤ 1 s** [EET-8].
+
 | Test | Kde | Co | Podmínka |
 |---|---|---|---|
-| `SystemoveHodinyAndroidTest` | `:core:connectedAndroidDeviceTest` (Motorola, API 31) | 10 000 čtení monotónně neklesá; `elapsedRealtime ≥ uptimeMillis`; drift proti `currentTimeMillis` za 30 s ≤ 20 ms (bez změny času) | [MERGE 7a] |
-| `SpanekHodinTest` (opt-in, dvoufázový) | Motorola | fáze `spanek=zacatek` uloží `(wall ms, elapsedRealtime, uptimeMillis)` do `noBackupFilesDir` testovací aplikace; obsluha odpojí USB, zamkne, nechá ≥ 30 min (lépe přes noc); fáze `spanek=konec`: `Δuptime ≤ Δelapsed − 5 min` (důkaz, že telefon spal), `|Δelapsed − Δwall| ≤ 1 000 ms + 100 ppm·Δ` | podmínka pro `SPANEK_OVEREN_ANDROID = true`; výsledek do `09` |
-| emulátor API 31 | – | spánek nesimuluje; jen automatická část | – |
+| `SystemoveHodinyAndroidTest` | `:core:connectedAndroidDeviceTest`, Motorola (Android 15, API 35) + emulátor API 31 | 10 000 čtení neklesá; `elapsedRealtime ≥ uptimeMillis`; drift proti `currentTimeMillis` za 30 s ≤ 20 ms | [MERGE 7a] |
+| `SpanekHodinTest` (opt-in, dvoufázový) | Motorola | fáze 1 (`spanek=zacatek`) vypíše `(wall ms, elapsedRealtime, uptimeMillis)` do výstupu instrumentace; obsluha odpojí USB, zamkne, ≥ 30 min; fáze 2 dostane hodnoty argumentem `-Pandroid.testInstrumentationRunnerArguments.spanek_zacatek=<wall>,<elapsed>,<uptime>` a ověří `Δelapsed − Δuptime ≥ 5 min` a `|Δelapsed − Δwall| ≤ 1 000 ms` | podmínka `SPANEK_OVEREN_ANDROID = true`; výsledek do `09` |
 
-Spánek nejde automatizovat: připojené USB a ADB drží zařízení vzhůru, `dumpsys deviceidle force-idle` mění plánování úloh, ne suspend CPU. Automatický AUTO_TIME musí být zapnutý a čas se během testu nesmí měnit (jinak test hlásí „neprůkazné“, ne „prošlo“).
+Hodnoty jdou argumentem, protože `connectedAndroidDeviceTest` testovací balíček po běhu odinstaluje [OP-5]. Změna času během testu (AUTO_TIME) → „neprůkazné“, ne „prošlo“. Emulátor spánek nesimuluje.
 
-**[P7-10]:** A (doporučeno) zapnout v 7a po `SpanekHodinTest` na Motorole: `elapsedRealtime` je dokumentovaná smlouva Androidu (včetně hlubokého spánku), test ji jen potvrdí na reálném OEM; kontrola za běhu (`29` kap. 2.3) zůstává. B nechat `false` do pilotu – 2a by v Android buildech do pilotu jen varovala (stav ze `29` kap. 4.1 „chová se jako C“).
+### 4.3 `StavCasu.monoNespolehlive`
 
-### 4.3 `StavCasu.monoNespolehlive` [#68]
+Aditivní pole ve `StavCasu` z `SnimekPameti`, test v `StavCasuFlowTest`. UI [fáze 4].
 
-Aditivní pole `val monoNespolehlive: Boolean` v `StavCasu` (plní se ze `SnimekPameti`, `29` kap. 2.3), test v `StavCasuFlowTest`. UI vysvětlení **[fáze 4]**.
+### 4.4 `prepocitejCas()` (7d2)
 
-### 4.4 `prepocitejCas()` (PR 7d)
+- Přijímač na `applicationContext` jen ve stavu `Povoleno`, po celý život procesu: `ContextCompat.registerReceiver(app, r, IntentFilter(ACTION_TIME_CHANGED, ACTION_TIMEZONE_CHANGED, ACTION_DATE_CHANGED), RECEIVER_NOT_EXPORTED)`; `onReceive` nečte extras.
+- `onReceive` → `prepocitejCas()` u otevřených `PokladnaCore` a přeplánování upozornění R7 z uloženého `cas` (zpoždění se počítá z reálného času) [EET-5]. Totéž při návratu do popředí.
+- Chráněné systémové broadcasty se `NOT_EXPORTED` doručí (bezpecak ověřil); kdyby ne, zpozdí se jen `StavCasu` pro UI.
 
-- Přijímač registrovaný dynamicky na `applicationContext` jen ve stavu `Povoleno`, pro celý život procesu: `ContextCompat.registerReceiver(app, r, IntentFilter(ACTION_TIME_CHANGED, ACTION_TIMEZONE_CHANGED, ACTION_DATE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)`; v manifestu nic.
-- `onReceive` → pro každou otevřenou `PokladnaCore` `prepocitejCas()` (levné, bez DB, `29` kap. 3.2). Totéž při návratu do popředí (kap. 7.3).
-- Dokumentace Androidu: přijímač `NOT_EXPORTED` dostává „některé systémové broadcasty“, ne od privilegovaných aplikací mimo UID systému. `TIME_SET`/`TIMEZONE_CHANGED`/`DATE_CHANGED` posílá `system_server` → očekáváme doručení; **ověří ruční test** (kap. 11.4). Kdyby nedošly, zpozdí se jen `StavCasu` pro UI – kontrola v prodeji čte hodiny vždy znovu.
-
-### 4.5 Co z `29` kap. 11 patří kam
+### 4.5 Kam patří požadavky z `29` kap. 11
 
 | Požadavek | Kam |
 |---|---|
-| `Hodiny` Android, příznak po kontraktním testu | 7a |
-| `monoNespolehlive` ve `StavCasu` | 7a |
-| `prepocitejCas()` při změně času a návratu do popředí, `RECEIVER_NOT_EXPORTED` | 7d |
-| PIN u potvrzení 2a vynucuje `shared`; text „hodiny telefonu jsou správné, čas FS ne“; PIN nenabízet bez tokenu | [fáze 4] |
-| D8: varování FS 5 nevydávat za chybu hodin | [fáze 4] |
-| H10: obnova zálohy nepřebírá `odchylka_casu_s` (bz 6), export | [fáze 4] |
-| nápověda z `odchylkaS`, Android `AUTO_TIME` | [fáze 4] |
-| iOS `mach_continuous_time`/`CLOCK_MONOTONIC_RAW` s příznakem `true`, `NSSystemClockDidChangeNotification` | [iOS release] |
+| `Hodiny` Android, příznak po testu | 7a |
+| `monoNespolehlive` | 7a |
+| `prepocitejCas()` (přijímač, popředí) | 7d2 (popředí 7d1) |
+| PIN u 2a, D8, nápověda, `AUTO_TIME` | [fáze 4] – P7-13 |
+| H10 | [fáze 4] |
+| iOS hodiny s příznakem, notifikace změny času | [iOS release] |
 
 ---
 
@@ -305,39 +318,43 @@ Aditivní pole `val monoNespolehlive: Boolean` v `StavCasu` (plní se ze `Snimek
 
 ### 5.1 Účel
 
-Doplňuje vyměnitelné triggery O11 (Z11 po objektech): zachytí trvale odebraný, zeslabený nebo přidaný objekt schématu a chybu migrace. Neochrání před útočníkem s rootem, který objekt vrátí zpět ve stejném znění (kap. 10, H-S1).
+Doplňuje vyměnitelné triggery O11: zachytí trvale odebraný, zeslabený nebo přidaný objekt a chybu migrace. Neochrání před rootem, který objekt vrátí ve stejném znění (H-S1).
 
 ### 5.2 Algoritmus
 
 ```kotlin
 // core/commonMain db/OtiskSchematu.kt
 internal object OtiskSchematu {
-    /** sqlite_master bez `sqlite_%` a `android_metadata`; klíč "typ:název:tabulka", hodnota SHA-256 (eet Sha256) hex. */
+    /** sqlite_master bez `sqlite_%` a `android_metadata`; klíč "typ:název:tabulka", hodnota SHA-256 (eet Sha256) hex
+     *  ze SYROVÉHO sql (jen \r\n → \n) [BZ-10]. Čte v transakci na primárním spojení [D]. */
     fun spocti(d: SqlDriver): Map<String, String>
-    /** null = shoda s OTISKY[verze]; čte v transakci na primárním spojení (pravidlo `16` 3.5 krok 4) [D]. */
+    /** null = shoda s OTISKY[verze]; výjimka → mapování podle sqliteKod (MapovaniVyjimek), nikdy t.message. */
     fun over(d: SqlDriver, verze: Long): Neshoda?
-    /** Jen bílé znaky → jedna mezera, ořez okrajů; velikost písmen a uvozovky beze změny. */
-    internal fun normalizuj(sql: String?): String
 }
 internal class Neshoda(val chybi: List<String>, val navic: List<String>, val zmenene: List<String>) {
     val pocet: Int get() = chybi.size + navic.size + zmenene.size
 }
-// db/OtiskSchematuData.kt – GENERUJE test (kap. 5.4), ručně neupravovat
-internal val OTISKY: Map<Long, Map<String, Set<String>>>   // verze → objekt → povolené otisky
+// db/OtiskSchematuData.kt
+internal val OTISKY: Map<Long, Map<String, Set<String>>>   // verze → objekt → povolené otisky (po vydání jen přibývají)
 ```
 
-- Shoda ⇔ množina klíčů je přesně rovna povolené a otisk každého objektu je v jeho povolené množině. Objekt navíc (např. trigger s `RAISE(IGNORE)`) je neshoda.
-- SQLite ukládá do `sqlite_master` text `CREATE …` sám normalizovaný (např. bez `IF NOT EXISTS`); text pochází z kódu SQLDelight, proto by měl být stejný na JVM, Androidu 12 (SQLite 3.32) i iOS – **ověří `OtiskSchematuTest` na všech třech cílech** [MERGE 7b].
-- `ALTER TABLE … ADD COLUMN` v budoucí migraci změní text tabulky jinak než čerstvé `CREATE` → proto množina povolených otisků na objekt, ne jedna hodnota [P7-9].
+- **Shoda** ⇔ množina klíčů je rovna povolené ∧ otisk každého objektu ∈ jeho povolené množině [OP-8c]. Objekt navíc = neshoda.
+- **Syrový text** místo normalizace bílých znaků: normalizace by šla obejít změnou uvnitř komentářů a řetězců; `SchemaSnimekTest` (S2) už hlídá, že DDL neobsahuje `--` ani `/*` [BZ-10].
+- `ALTER TABLE … ADD COLUMN` v budoucí migraci → více povolených variant na objekt [P7-9 D].
 
-### 5.3 Místo v otevření (`OtevreniDb.poOtevreni`)
+### 5.3 Místo v otevření (`OtevreniDb`)
 
-Nový krok **6c** hned po `sprava.overIdentitu(d)` (po migraci, před `quick_check` a před **jakýmkoli** zápisem v `poOtevreni` – `KONTROLA_PO_MIGRACI`, `POSKOZENI_NEPOTVRZENO`, krok 7, T8). Probíhá i u právě založené DB. U instance z registru se neopakuje [D].
+1. **Před migrací** (v háku správy schématu, jen když `user_version < aktuální` a `OTISKY[user_version]` existuje, tj. zmrazená vydaná verze): neshoda → stejná reakce jako níže, migrace neproběhne [BZ-10].
+2. **Krok 6c** po `sprava.overIdentitu(d)`, před `quick_check` a **před jakýmkoli zápisem** v `poOtevreni` (`KONTROLA_PO_MIGRACI`, `POSKOZENI_NEPOTVRZENO`, krok 7, T8, fronta). I u právě založené DB. U instance z registru se neopakuje [D].
 
 ```kotlin
 OtiskSchematu.over(d, PokladnaDb.Schema.version)?.let { n ->
-    log?.w { "Otevření DB $prostredi: schéma neodpovídá otisku (chybí ${n.chybi.size}, navíc ${n.navic.size}, " +
-             "změněno ${n.zmenene.size}): ${(n.chybi + n.navic + n.zmenene).take(10)}" }   // jen názvy objektů, nikdy SQL
+    log?.w { "Otevření DB $prostredi: schéma neodpovídá (chybí ${n.chybi.size}, navíc ${n.navic.size}, " +
+             "změněno ${n.zmenene.size}): ${(n.chybi + n.navic + n.zmenene).take(10).map(::sanitujNazev)}" }
+    // sanitujNazev: [A-Za-z0-9_:] max 64 znaků, jinak "<jiný>" [BZ-9]
+    if (!KontrolaIntegrity.quickCheckOk(d)) { zavirac.zavri(); return odloz(DuvodPoskozeni.KONTROLA, null) } // [OP-7]
+    if (prostredi == PLAYGROUND) { zavirac.zavri(); return odloz(DuvodPoskozeni.SCHEMA, null) }          // [D] vývoj v1
+    odkladani.zapisNeshoduSchematu(ted, n.pocet)          // záznam mimo DB (UpravySouboruDb, atomicky) [OP-7]
     zavirac.zavri()
     return OtevreniVysledek.SchemaNeodpovida(verze = PokladnaDb.Schema.version, rozdilu = n.pocet)
 }
@@ -345,24 +362,31 @@ OtiskSchematu.over(d, PokladnaDb.Schema.version)?.let { n ->
 
 ```kotlin
 // core/commonMain Otevreni.kt (aditivně)
-/** Objekty schématu neodpovídají otisku verze (pozměněná DB nebo chyba migrace). Nic se nezapsalo ani nepřesunulo. */
+/** Objekty schématu neodpovídají otisku (pozměněná DB nebo chyba aplikace); quick_check prošel. Nic se nezapsalo
+ *  ani nepřesunulo; trvalý záznam neshody je mimo DB. */
 data class SchemaNeodpovida(val verze: Long, val rozdilu: Int) : OtevreniVysledek
 ```
 
-Migrace (snímek, `migrate`, `MIGRACE`) proběhne před kontrolou – je to náš kód; pozměněné schéma před migrací se projeví neshodou po ní. Neshoda **neprovede** krok 7, T8 ani spuštění fronty.
+- **`quick_check` při neshodě** [OP-7]: poškozená stránka `sqlite_master` by jinak skončila trvalým `SchemaNeodpovida` bez cesty ven → selže-li, jde DB cestou poškození (odložení, `Poskozena`).
+- **PLAYGROUND** [D]: dokud v1 není zmrazená, každá změna DDL v1 skončí na vývojových zařízeních neshodou → v PG cesta poškození (odložení, nová DB; PG nemá ostrá data). V PRODUKCI vždy `SchemaNeodpovida`. Zapsat do `11`.
+- **Záznam neshody mimo DB** `pokladna-<p>.neshoda-schematu` (čas, počet; bez SQL a názvů) přes `UpravySouboruDb` (stávající výjimka Z12) – trvalá stopa i bez zápisu do DB. Po nápravě (aktualizace, odložení obsluhou) se při dalším úspěšném otevření zapíše audit do DB a záznam se odloží (tvar auditu určí 7b, přednostně existující typ bez změny DDL).
+- Notifikace „evidence neběží“ nezávislá na otevřené DB: 7d2 (kap. 7.8).
 
 ### 5.4 Konstanta a vztah k migracím
 
-- `OtiskSchematuTest` (`commonTest`: JVM, iOS simulátor, Android zařízení): otisk čerstvé DB = `OTISKY[aktuální verze]` (přesně). Při neshodě vypíše hotový obsah `OtiskSchematuData.kt` – změna schématu bez aktualizace otisku neprojde žádným během testů.
-- `OtiskMigraceJvmTest` (`jvmTest`): každý `databases/N.db` zmigruje na aktuální verzi a jeho otisk musí být v povolené množině; vypíše chybějící varianty. `verifyMigrations` dál hlídá strukturní shodu, otisk navíc textovou.
-- Změna `OtiskSchematuData.kt` = změna schématu → koder opus, review bezpecak (kap. 1).
-- Do zmrazení v1 jen verze 1 (`1.db` se přegeneruje, otisk také).
+- `OtiskSchematuTest` (`commonTest`: JVM, iOS, Android API 31 a 35): otisk čerstvé DB ∈ `OTISKY[aktuální]`. Při neshodě vypíše **jen chybějící varianty k doplnění** – nikdy celou novou množinu (např. po upgradu SQLDelight se varianty přidají, staré nezmizí) [OP-8b].
+- `OtiskMigraceTest` (`commonTest`, všechny cíle): každý `databases/N.db` (Android: přibalit jako asset `androidDeviceTest`; iOS: zdroj testu; mechanismus ověří koder) zmigrovat a otisk ∈ povolené [OP-8a, EET-3].
+- `OtiskVydaneTest` (JVM): `OTISKY[v] ⊇ OTISKY_VYDANE[v]` pro každou vydanou verzi (`OtiskSchematuVydane.kt` se mění jen při vydání) [OP-8b].
+- **Podmínka merge každého PR, který mění schéma:** `OtiskSchematuTest` + `OtiskMigraceTest` na emulátoru API 31 (SQLite 3.32) [EET-3] – do `15`/`30`.
+- Změna `OtiskSchematuData.kt` = změna schématu → review bezpecak.
 
-### 5.5 Reakce na neshodu [P7-8]
+### 5.5 Reakce na neshodu [P7-8] – [ODCHYLKA]
 
-A (doporučeno) `SchemaNeodpovida`: DB se neotevře, nic se nezapíše ani nepřejmenuje, fronta i prodej stojí. Chyba v naší migraci nebo konstantě se napraví aktualizací aplikace bez ztráty a bez zásahu. Audit do DB nejde zapsat (DB je nedůvěryhodná a zápis by porušil „neotevřít pro zápis“) → log W + trvalý stav v `shared`; **[fáze 4]** UI „evidence neběží“ a výslovné odložení obsluhou s auditem (stejná cesta jako `ChybaIo(cekaPriznak)`, `22` kap. 15).
-B „jako poškození“: automaticky odložit a založit novou DB. Chyba v konstantě by po aktualizaci odložila DB **všem** uživatelům a tržby `CEKA` by do fáze 4 (doslání z odložené DB) nikdo neodeslal – nevhodné.
-C otevřít jen pro čtení: fronta stejně zapisuje pokusy; přínos jen pro export (fáze 4 to umí přes `CteniZarizeni`).
+Zadání (`12` ř. 70) zní „fail-closed, jako poškození, audit a upozornění“, `22` kap. 15 „notifikace nezávislá na otevřené DB“. **[ODCHYLKA]** v PRODUKCI: ne automatické odložení, ale `SchemaNeodpovida` bez zápisu.
+
+- A (doporučeno): PRODUKCE → `quick_check`; selže → poškození; projde → `SchemaNeodpovida`, záznam mimo DB, notifikace (7d2), PG → odložení. Chyba v aplikaci nebo v konstantě se napraví aktualizací bez ztráty dat; pozměněná DB zůstane na místě pro posouzení. **Cesta ven [fáze 4, podmínka ostrého provozu]** [EET-3]: výslovné odložení obsluhou s auditem → odložená DB → doslání z odložené DB (O14) a upozornění podle Q8 A.
+- B (doslova zadání): i v PRODUKCI jako poškození – automaticky odložit, založit novou DB. Chybná konstanta by po aktualizaci odložila DB všem a tržby `CEKA` by čekaly na fázi 4.
+- C: otevřít jen pro čtení – fronta stejně zapisuje.
 
 ---
 
@@ -375,25 +399,32 @@ C otevřít jen pro čtení: fronta stejně zapisuje pokusy; přínos jen pro ex
     android:allowBackup="false"
     android:dataExtractionRules="@xml/data_extraction_rules"
     android:networkSecurityConfig="@xml/network_security_config" … >
+    <!-- Android 16+: zálohovací agent jen v omezeném režimu (bez naší Application); název ověřit [BZ-13] -->
+    <property android:name="android.app.PROPERTY_USE_RESTRICTED_BACKUP_MODE" android:value="true"/>
 ```
 
 ```xml
 <!-- res/xml/data_extraction_rules.xml – vše vyloučit (D-g); noBackupFilesDir a cache Android vylučuje vždy -->
 <data-extraction-rules>
   <cloud-backup>
-    <exclude domain="root" path="."/>       <exclude domain="file" path="."/>
-    <exclude domain="database" path="."/>   <exclude domain="sharedpref" path="."/>
-    <exclude domain="external" path="."/>   <exclude domain="device_root" path="."/>
+    <exclude domain="root" path="."/>        <exclude domain="file" path="."/>
+    <exclude domain="database" path="."/>    <exclude domain="sharedpref" path="."/>
+    <exclude domain="external" path="."/>    <exclude domain="device_root" path="."/>
     <exclude domain="device_file" path="."/> <exclude domain="device_database" path="."/>
     <exclude domain="device_sharedpref" path="."/>
   </cloud-backup>
   <device-transfer> …stejných 9 pravidel… </device-transfer>
+  <!-- Android 16 QPR2: chybějící sekce = režim plně povolený (bezpecak ověřil) [BZ-5] -->
+  <cross-platform-transfer platform="ios">
+    …stejných 9 pravidel…
+    <platform-specific-params bundleId="cz.ok3nko.pokladna" teamId="<veřejné Team ID>" contentVersion="0"/>
+  </cross-platform-transfer>
 </data-extraction-rules>
 ```
 
-- Proč i při `allowBackup=false`: u aplikací s target ≥ 31 `allowBackup=false` na zařízeních některých výrobců nevypne D2D (dokumentace Androidu). Citlivá data jsou v `noBackupFilesDir` (vyloučeno vždy), pravidla kryjí ostatní (`databases/androidx.work.workdb` WorkManageru, případné `shared_prefs`).
+- I při `allowBackup=false`: u target ≥ 31 to u některých výrobců nevypne D2D. Citlivá data jsou v `noBackupFilesDir` (vyloučeno vždy; tam je od WorkManageru 2.1 i jeho DB) – pravidla jsou druhá vrstva a blokují i **obnovu** podvržených souborů [OP-12, BZ-4].
+- `teamId` je veřejný údaj, dosud nenastavený (`iosApp/Configuration/Config.xcconfig`); do registrace týmu zástupná hodnota a položka v [iOS release]. Na API 31 ověřit, že starší parser sekci ignoruje (R-9).
 - `fullBackupContent` není potřeba (minSdk 31).
-- **`<cross-platform-transfer platform="ios">`** (Android 16 QPR2): chybějící sekce znamená podle dokumentace „režim povolen“. Koder ověří, zda lint/AAPT přijme sekci se stejnými `exclude` bez `<platform-specific-params>`; když ne, zdokumentovat, že přenos vyžaduje párovou iOS aplikaci s naším `bundleId`/`teamId` a `noBackupFilesDir` se nepřenáší nikdy (otevřená položka O-1).
 
 ```xml
 <!-- res/xml/network_security_config.xml – jen systémové CA, bez cleartextu, BEZ debug-overrides (i v debug) -->
@@ -404,271 +435,284 @@ C otevřít jen pro čtení: fronta stejně zapisuje pokusy; přínos jen pro ex
 </network-security-config>
 ```
 
-Výchozí hodnoty pro target ≥ 28 jsou stejné; soubor je výslovný a CI ho hlídá. Ladění přes proxy s vlastní CA tím nejde ani v debug (přijato, `19` kap. 5).
+- **Direct boot:** žádné `directBootAware`/`defaultToDeviceProtectedStorage`.
+- **Odebrané komponenty a oprávnění** (7d2, `tools:node="remove"` v `androidApp`) [BZ-1, BZ-2]: `androidx.work.impl.foreground.SystemForegroundService`, `android.permission.FOREGROUND_SERVICE` (minSdk 31: expedited jde přes JobScheduler, `setForeground` se nepoužije), `androidx.work.impl.diagnostics.DiagnosticsReceiver` (v obou buildech; R-13 z v1 odpadá).
 
-- **Direct boot:** žádné `android:directBootAware`/`defaultToDeviceProtectedStorage`; komponenty WorkManageru mají `directBootAware="false"`. Před prvním odemčením po restartu nic neběží (DB je v úložišti chráněném heslem).
-- **`sharedUserId`** se nepoužije (CI M1).
+### 6.2 CI kontrola manifestu (`tools/ci/kontrola-manifestu.sh`)
 
-### 6.2 CI kontrola sloučeného manifestu a XML v APK
-
-Nový `tools/ci/kontrola-manifestu.sh` (+ `--samotest` nad falešným `aapt2`), job `jvm-android` nad debug i release APK z `output-metadata.json` (stejný mechanismus jako `check-apk-prostredi.sh`; varianta s `bundletool dump manifest` pro AAB zůstává otevřená, `27` kap. 4.4 b). Vstup `aapt2 dump xmltree --file AndroidManifest.xml` a `--file res/xml/…`:
+Vstup: debug i release APK z `output-metadata.json` (`aapt2 dump xmltree --file AndroidManifest.xml` a `--file res/xml/…`); přepínač `--aab <soubor>`: `bundletool dump manifest` + `bundletool build-apks --mode=universal` (testovací klíč) a nad výsledkem stejná pravidla [BZ-3]. `--samotest` nad falešným `aapt2`/`bundletool`. Job `jvm-android`.
 
 | # | Pravidlo |
 |---|---|
-| M1 | `application`: `allowBackup=false`, `dataExtractionRules` a `networkSecurityConfig` nastavené; bez `usesCleartextTraffic=true`, bez `sharedUserId`, release bez `debuggable` a `testOnly` |
-| M2 | žádné `android:process` u žádné komponenty (jeden proces, bz 13) |
+| M1 | `application`: `allowBackup=false`, `dataExtractionRules`, `networkSecurityConfig`; zakázáno `usesCleartextTraffic=true`, `sharedUserId`, `backupAgent`, `fullBackupOnly`, `backupInForeground`, `testOnly`; release bez `debuggable` [BZ-13] |
+| M2 | žádné `android:process` |
 | M3 | žádné `directBootAware="true"`, `defaultToDeviceProtectedStorage` |
-| M4 | exportované komponenty jen z allowlistu (spouštěcí `MainActivity`; komponenty WorkManageru s oprávněním `BIND_JOB_SERVICE`/`DUMP`); každá jiná exportovaná = chyba |
-| M5 | (od 7d) `InitializationProvider` bez `androidx.work.WorkManagerInitializer` |
-| M6 | NSC: `base-config cleartextTrafficPermitted="false"`, kotvy jen `system`, žádné `debug-overrides`, `src="user"` ani `domain-config` s jinou kotvou |
-| M7 | `data_extraction_rules`: obě sekce, 9 domén `exclude path="."`, žádné `include` |
-| M8 | `uses-permission` jen z allowlistu; nové oprávnění = review bezpecaka (seznam vznikne z prvního sloučeného manifestu 7d) |
+| M4 | exportované komponenty jen jako **přesné dvojice (FQCN, `android:permission`)** včetně `enabled`: `cz.ok3nko.pokladna.MainActivity` (launcher, bez oprávnění), `androidx.profileinstaller.ProfileInstallReceiver` (`android.permission.DUMP`), od 7d2 `androidx.work.impl.background.systemjob.SystemJobService` (`android.permission.BIND_JOB_SERVICE`); cokoli jiného = chyba [BZ-2, OP-12] |
+| M5 | (od 7d2) `InitializationProvider` bez `androidx.work.WorkManagerInitializer`; `SystemForegroundService` a `DiagnosticsReceiver` chybí |
+| M6 | NSC: `cleartextTrafficPermitted="false"`, kotvy jen `system`, žádné `debug-overrides`, `src="user"`, `domain-config` s jinou kotvou |
+| M7 | `data_extraction_rules`: **tři sekce**, v každé 9 domén `exclude path="."`, žádné `include` [BZ-5] |
+| M8 | **allowlist** `uses-permission`: `INTERNET`, `ACCESS_NETWORK_STATE`, `BLUETOOTH_SCAN` (`neverForLocation`), `BLUETOOTH_CONNECT`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `POST_NOTIFICATIONS`, `<appId>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` (deklarace s `protectionLevel="signature"`); **denylist** `FOREGROUND_SERVICE*`, `*LOCATION*`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`, `QUERY_ALL_PACKAGES`, `SYSTEM_ALERT_WINDOW` [BZ-1]; v 7c už s hodnotami, které přinese 7d2 |
+| M9 | `FILE_PROVIDER_PATHS` provideru FileKitu → `@xml/filekit_file_paths` jen s `cache-path export-logu/` [BZ-13] |
 
-Zdrojový grep zůstává jen levná první vrstva; rozhoduje artefakt (`27` kap. 4.4).
+Zdrojový grep je jen levná první vrstva; rozhoduje artefakt (`27` kap. 4.4). Volání `--aab` nad podepsaným AAB doplní autor do `build-release.sh` a checklistu `21` (Dopad).
 
-### 6.3 Ověření `PRIVACY.md` (ručně, Motorola + emulátor API 31)
+### 6.3 Ověření `PRIVACY.md` (ručně) [BZ-4]
 
-Skripty `tools/android/test-zaloha-cloud.sh`, `test-zaloha-d2d.sh` (převzaté z dokumentace „Test backup and restore“, upravené: **neodinstalovávat** s produkčními daty, jen debug balíček s testovacími tržbami PG):
+Skripty `tools/android/test-zaloha-cloud.sh` a `test-zaloha-d2d.sh`: balíček **napevno** `cz.ok3nko.pokladna.debug`, žádný parametr, `set -euo pipefail`; před krokem `pm path`; `bmgr enabled` a `backup_enable_d2d_test_mode` zjistit předem a `trap` vrátí transport i nastavení. Data jen testovací tržby PG.
 
-| Test | Postup | Očekáváno |
-|---|---|---|
-| cloud | `adb shell bmgr enable true`; `bmgr transport com.android.localtransport/.LocalTransport`; `settings put secure backup_local_transport_parameters 'is_encrypted=true'`; `bmgr backupnow cz.ok3nko.pokladna.debug`; přeinstalace | žádná záloha / „doesn't have any backup data“; po instalaci prázdný stav (`Chybi`/onboarding) |
-| D2D | `settings put secure backup_enable_d2d_test_mode 1`; `bmgr transport com.google.android.gms/.backup.migrate.service.D2dTransport`; `bmgr init …`; `bmgr backupnow …`; přeinstalace; úklid | totéž (jen zařízení s GMS – Motorola; emulátor jen s obrazem Google APIs) |
-| druhá vrstva | dočasná **lokální** větev s `allowBackup="true"` (nikdy merge, jako P5/P6 v `27`), D2D test | „doesn't have any backup data“ – důkaz, že `dataExtractionRules` stačí samy |
+| Test | Kritérium |
+|---|---|
+| cloud (LocalTransport, `is_encrypted=true`) | `bmgr backupnow` → „Backup is not allowed“ nebo ekvivalent; na emulátoru (Google APIs) prázdný adresář LocalTransportu |
+| D2D (`D2dTransport`, test mode; Motorola s GMS) | po obnově `run-as cz.ok3nko.pokladna.debug find . -type f` shodné s čistou instalací – nesmí přibýt nic z `no_backup/` ani DB WorkManageru |
+| druhá vrstva | dočasná **lokální** větev s `allowBackup="true"` (nikdy merge), D2D → žádná data |
 
-Výsledky do `09` (nová kap. S11) a do `PRIVACY.md` datum ověření. `adb backup` je zastaralý a s `allowBackup=false` nic nezálohuje – nepoužívá se.
+Finální XML na API 31 i 35; opakovat po merge 7a a 7d2 [OP-9]. Výsledky do `09` (S11) a datum do `PRIVACY.md`.
 
 ---
 
-## 7. Plánování a práce na pozadí (PR 7d)
+## 7. Plánování a práce na pozadí (PR 7d1, 7d2)
 
 ### 7.1 Architektura [P7-2]
 
 ```
-core FrontaEet ──naplanuj(p, d) / naplanujUpozorneni / zrusUpozorneni──▶ PlanovacOdesilaniImpl (shared/commonMain)
-                                                                         ├─ PlanovacPopredi  (commonMain: časovač, jen v popředí)
-                                                                         └─ PlanovacPozadi   (Android: WorkManager; iOS: no-op → BGTask [iOS release])
-PlanovacPopredi / workery ──zpracuj(spouštěč, limit)──▶ RelaceDb.otevrena(p)?.fronta
+core FrontaEet ──naplanuj / naplanujUpozorneni / zrusUpozorneni──▶ PlanovacOdesilaniImpl (commonMain, 7d1)
+                                                                   ├─ PlanovacPopredi (commonMain: časovač v popředí)
+                                                                   └─ PlanovacPozadi  (Android: WorkManager 7d2; iOS: no-op)
+PlanovacPopredi / workery / síť ──zpracuj(spouštěč, limit)──▶ RelaceDb ─▶ PokladnaCore.fronta
 ```
 
 ```kotlin
-// shared/commonMain pozadi/
-internal class PlanovacOdesilaniImpl(
-    private val popredi: PlanovacPopredi,
-    private val pozadi: PlanovacPozadi,
-) : PlanovacOdesilani {
-    override fun naplanuj(prostredi: EetEnvironment, nejdrive: Duration) {     // neblokuje, nehází (vlastní catch + log)
-        popredi.naplanuj(prostredi, nejdrive)                                    // slot v paměti; v popředí (re)start časovače
-        pozadi.naplanuj(prostredi, nejdrive + if (popredi.aktivni) REZERVA_POPREDI else ZERO)  // pojistka; REZERVA 60 s [D]
+// shared/commonMain pozadi/ (7d1)
+internal class PlanovacOdesilaniImpl(private val popredi: PlanovacPopredi, private val pozadi: PlanovacPozadi)
+    : PlanovacOdesilani {
+    override fun naplanuj(prostredi: EetEnvironment, nejdrive: Duration) {      // neblokuje, nehází (catch + log)
+        popredi.naplanuj(prostredi, nejdrive)
+        pozadi.naplanuj(prostredi, nejdrive + if (popredi.aktivni) REZERVA_POPREDI else ZERO)   // 60 s [D]
     }
     override fun naplanujUpozorneni(prostredi: EetEnvironment, cas: Long) = pozadi.naplanujUpozorneni(prostredi, cas)
     override fun zrusUpozorneni(prostredi: EetEnvironment) = pozadi.zrusUpozorneni(prostredi)
 }
 
 internal interface PlanovacPozadi {
-    fun naplanuj(p: EetEnvironment, nejdrive: Duration)        // jeden slot na prostředí, sémantika REPLACE (smlouva Fronta.kt)
-    fun naplanujUpozorneni(p: EetEnvironment, casS: Long)
-    fun zrusUpozorneni(p: EetEnvironment)
-    fun poStartu(povolene: Set<PovolenaDb>)                     // každý start Povoleno: plán KEEP + periodická pojistka KEEP
-    fun poObnoveSite(p: EetEnvironment)                         // Android: expedited SIT; iOS no-op
+    fun naplanuj(p: EetEnvironment, nejdrive: Duration)    // jeden slot, sémantika REPLACE (Fronta.kt)
+    fun naplanujUpozorneni(p: EetEnvironment, casS: Long)  // stejný cas → nic (kap. 7.8)
+    fun zrusUpozorneni(p: EetEnvironment)                   // zruší plán i zobrazenou notifikaci
+    fun poStartu(povolene: Set<PovolenaDb>)                 // plán KEEP + periodická pojistka KEEP
+    fun poObnoveSite(p: EetEnvironment)                     // Android expedited SIT; iOS no-op
 }
 
-internal class PlanovacPopredi(
-    private val scope: CoroutineScope,
-    private val stav: StateFlow<Popredi>,                       // kap. 7.3
-    private val hodiny: Hodiny,
-    private val spust: suspend (EetEnvironment, Spoustec) -> Unit,   // RelaceDb.otevrena(p)?.fronta?.zpracuj(s)
-    private val pozadi: PlanovacPozadi,
-) {
-    val aktivni: Boolean                                         // popředí
-    fun naplanuj(p: EetEnvironment, nejdrive: Duration)         // slot = mono + nejdrive (nahradí); v popředí delay → spust(p, POPREDI|PLAN)
-    // ON_START (po debounce 1 s): pro otevřená prostředí spust(p, POPREDI), core.prepocitejCas()
-    // ON_STOP: zrušit časovače (sloty zůstávají) → pozadi.naplanuj(p, zbývá) bez rezervy
+internal class PlanovacPopredi(scope, stav: StateFlow<Popredi>, hodiny: Hodiny,
+                               spust: suspend (EetEnvironment, Spoustec) -> Unit,
+                               cekajici: (EetEnvironment) -> Boolean,     // RelaceDb: stav.cekajici > 0 nebo běží dávka
+                               pozadi: PlanovacPozadi) {
+    val aktivni: Boolean
+    fun naplanuj(p: EetEnvironment, nejdrive: Duration)   // slot = mono + nejdrive; v popředí delay → spust(p, POPREDI|PLAN)
+    // ON_START: spust(p, POPREDI) pro otevřená prostředí (odemčeno), prepocitejCas()
+    // ON_STOP: zrušit časovače; pro každé prostředí pozadi.naplanuj(p, min(zbývá slot, 60 s)) když slot existuje
+    //          nebo cekajici(p) [EET-1, OP-2]
 }
 ```
 
-**Proč hybrid (A):** časovač v popředí je přesný a nezávisí na WorkManageru (jeho DB, inicializace), je to `commonMain` kód testovatelný s virtuálním časem a **na iOS je to hlavní mechanismus** (BGTask je oportunistický) – iOS release ho převezme beze změny. WorkManager je vždy zapsaný jako pojistka pro smrt procesu. Dvojí spuštění neškodí: `zpracuj` slučuje požadavky do jedné dávky (N4, F9).
-B jen WorkManager se spouštěčem podle stavu v okamžiku běhu: v procesu ho obslouží `GreedyScheduler`, takže i v popředí je přesný; méně kódu, ale iOS by stejně potřeboval vlastní časovač a D-f by záviselo na WorkManageru. C vlastní smyčka a WorkManager až při přechodu na pozadí: pád procesu v popředí nechá frontu bez plánu do dalšího startu.
+Hybrid (A): časovač v popředí je přesný, nezávislý na WorkManageru, testovatelný s virtuálním časem a **na iOS bude hlavním mechanismem**; WorkManager je pojistka pro smrt procesu. Dvojí spuštění sloučí `zpracuj` (N4, F9).
 
 ### 7.2 Kdo rozhoduje o čase dalšího pokusu
 
-- **Jen `core`** (`BackoffGlobalni`, `BackoffTrzby`, blokace N14, plán na `platny_od`): každé `naplanuj(p, d)` je úplný pokyn „nejdřív za `d`“. Worker vrací `Result.success()` i po neúspěšných pokusech – nikdy `Result.retry()` kvůli EET, jinak by se backoff zdvojil.
-- **WorkManager-backoff** (`EXPONENTIAL`, 60 s [D]) jen když `core` není k dispozici: DB nejde otevřít přechodnou chybou (`ChybaIo`) → `Result.retry()`.
-- Lhůty 24/48 h počítá `core` (`Lhuty`); plánovač je nezná, jen doručí `naplanujUpozorneni`.
+- **`core`** (backoff globální i tržby, blokace N14, `platny_od`): `naplanuj(p, d)` = úplný pokyn. Worker kvůli EET nevrací `Result.retry()`.
+- **Výjimky v `shared`** (`core` je nenaplánuje):
+  - `VysledekDavky.Limit` (rozpočet workeru nestačil) a `Chyba` → `naplanuj(p, 30 s)` přes odložený plán (kap. 7.4) [OP-2, EET-1];
+  - odchod do pozadí uprostřed dávky nebo s čekajícími tržbami → plán ≤ 60 s (kap. 7.1).
+  Doplnit `naplanuj` přímo do `FrontaEet` při `Limit` je čistší, ale mění `core` – navrženo jako Dopad do `28` (kap. 15), `shared` to kryje i tak.
+- **WorkManager-backoff** (`EXPONENTIAL`, 60 s) jen při `ChybaIo` (DB nejde otevřít).
+- Lhůty 24/48 h počítá `core`.
 
-### 7.3 Stav popředí a D-f [P7-3]
+### 7.3 Stav popředí, D-f a spouštěče [P7-3]
 
 ```kotlin
-// shared/commonMain
+// shared/commonMain (7d1)
 internal data class Popredi(val viditelne: Boolean, val odemceno: Boolean)
-// zdroj: LifecycleStartEffect v kořenovém Composable App() (lifecycle-runtime-compose, už v závislostech),
-// debounce 1 s (rekreace Activity); Android odemceno = !KeyguardManager.isDeviceLocked, iOS true [iOS release upřesní]
+internal interface StavPopredi { val stav: StateFlow<Popredi> }
+// Android (7d2): ProcessLifecycleOwner (ON_START/ON_STOP, vestavěný debounce 700 ms) + KeyguardManager.isDeviceLocked
+// iOS (7d1, do iOS release): lifecycle kořenového Composable; odemceno = true
 ```
 
-| Zdroj | Spouštěč | Backoff | D-f (`28` 4.2: 2× `KLIC_DOCASNE…` → `PODPIS`) |
+[P7-3 D, přehodnoceno OP-13]: `lifecycle-process` je už tranzitivně v závislostech (a ve `verification-metadata.xml`), nezávisí na UI (worker bez UI = pozadí), má vestavěný debounce. Do `libs.versions.toml` se uvede výslovně (stejná verze jako v grafu).
+
+| Zdroj | Spouštěč | Backoff | D-f |
 |---|---|---|---|
-| UI po `otevri` → `Ok` | `START` | respektuje | ne |
-| návrat do popředí (ON_START) | `POPREDI` při odemčeno, jinak nic | respektuje | **ano** |
-| časovač v popředí | `POPREDI` při odemčeno, jinak `PLAN` | respektuje | **ano** jen s `POPREDI` |
+| start ve stavu `Povoleno` (kap. 8.1) → `Ok` | `START` | respektuje | ne |
+| návrat do popředí | `POPREDI` jen odemčeno | respektuje | **ano** |
+| časovač v popředí | `POPREDI` odemčeno, jinak `PLAN` | respektuje | **ano** s `POPREDI` |
 | WorkManager plán | `PLAN` | respektuje | ne |
-| WorkManager pojistka (periodicky 6 h [D]) | `POZADI` | respektuje | ne |
-| síť obnovena | `SIT` | ruší jen `NEDORUCENO` | ne |
+| WorkManager pojistka (6 h) | `POZADI` | respektuje | ne |
+| síť obnovena | `SIT` (nejvýš 1× za 30 s na prostředí) | ruší jen `NEDORUCENO` | ne |
 
-`POPREDI` vzniká **jen** tam, kde obsluha drží odemčený telefon s viditelnou aplikací – to je přesný význam D-f (R10 v `28` kap. 17 se tím uzavírá).
+`POPREDI` jen tam, kde obsluha drží odemčený telefon s viditelnou aplikací – uzavírá R10 v `28` kap. 17. `28` kap. 7.3 upravit (Dopad) [EET-7].
 
-**Proč ne `ProcessLifecycleOwner`:** nová závislost `androidx.lifecycle:lifecycle-process` jen pro Android, iOS by potřeboval jiný zdroj; jediná Activity a kořenový Composable dávají totéž na obou platformách. Varianta B (ProcessLifecycleOwner) je rovnocenná, pokud by se ukázalo, že stav z Compose nestačí (např. budoucí druhá Activity).
+### 7.4 WorkManager (7d2)
 
-### 7.4 WorkManager (Android)
-
-- **Verze** `androidx.work:work-runtime` **2.12.0** (stabilní 23. 9. 2026, minSdk 24; `CoroutineWorker` je v `work-runtime` od 2.9). Testy `androidx.work:work-testing` (jen `androidTest`). Bez `work-multiprocess`. Transitivně Room a `androidx.sqlite` – ověřit sjednocení s `androidx-sqlite` 2.7.1 (`:androidApp:dependencies`), doplnit `verification-metadata.xml`.
-- **Inicializace na požádání:** v manifestu ponechat `androidx.startup.InitializationProvider` (potřebuje ho např. Compose/Lifecycle), odebrat jen meta-data `androidx.work.WorkManagerInitializer` (`tools:node="remove"`); `PokladnaApplication : Configuration.Provider`.
+- **Závislosti** [BZ-12]: `androidx.work:work-runtime` 2.12.0 (tranzitivně `room-runtime` 2.7.0, `lifecycle-service` 2.6.2, `tracing-ktx`, `concurrent-futures-ktx`); bez `work-multiprocess`; test `work-testing`. `verification-metadata.xml` je TOFU (`verify-signatures=false`) → nové položky ručně zkontrolovat. `androidx.sqlite` musí zůstat 2.7.1: `strictly` constraint nebo CI kontrola `:androidApp:dependencies`. Renovate skupina `androidx.work` bez automerge.
+- **Inicializace na požádání:** v manifestu jen meta-data `androidx.work.WorkManagerInitializer` `tools:node="remove"` (`InitializationProvider` zůstává – potřebuje ho `ProcessLifecycleInitializer`).
 
 ```kotlin
 class PokladnaApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
-        if (Application.getProcessName() != packageName) return    // jen hlavní proces (`22` bz N-k, `28` bz 13)
-        startPokladnaDi(this)                                       // pojistka → logy → Koin (docs/27)
-        spustPraciNaPozadi(this)                                    // shared/androidMain: jen ve stavu Povoleno
+        if (!jeHlavniProces(Application.getProcessName(), packageName)) return   // `22` bz N-k, `28` bz 13
+        startPokladnaDi(this)                                                     // pojistka → logy → Koin
+        spustPraciNaPozadi(this)                                                  // jen ve stavu Povoleno
     }
-    override val workManagerConfiguration: Configuration
-        get() = pokladnaWorkConfiguration(this)                     // shared/androidMain
+    override val workManagerConfiguration: Configuration get() = pokladnaWorkConfiguration(this)
 }
 
-// shared/androidMain pozadi/
+// shared/androidMain
 fun pokladnaWorkConfiguration(app: Application): Configuration = Configuration.Builder()
     .setWorkerFactory(PokladnaWorkerFactory { getKoinOrNull() })
-    .setMinimumLoggingLevel(Log.ERROR)          // bez logů WorkManageru o datech práce [D]
+    .setMinimumLoggingLevel(Log.ERROR)
     .build()
 
 internal class PokladnaWorkerFactory(private val graf: () -> Koin?) : WorkerFactory() {
-    /** NIKDY null (null = reflexní výchozí továrna = obejití pojistky, `27` kap. 2.4). */
-    override fun createWorker(ctx: Context, trida: String, params: WorkerParameters): ListenableWorker {
-        val koin = graf()
-        val stav = koin?.getOrNull<StavStartu>()
-        return when {
-            stav !is StavStartu.Povoleno -> NoOpWorker(ctx, params)               // Result.failure(), nic neotevírá
+    /** NIKDY null (null = reflexní výchozí továrna = obejití pojistky). Celé v try → NoOpWorker [BZ-8]. */
+    override fun createWorker(ctx: Context, trida: String, params: WorkerParameters): ListenableWorker = try {
+        val koin = graf(); val stav = koin?.getOrNull<StavStartu>()
+        when {
+            stav !is StavStartu.Povoleno -> NoOpWorker(ctx, params)              // Result.failure(), nic neotevírá
             trida == DoslaniWorker::class.java.name -> DoslaniWorker(ctx, params, koin.get(), koin.get())
             trida == UpozorneniWorker::class.java.name -> UpozorneniWorker(ctx, params, koin.get())
-            else -> NoOpWorker(ctx, params)                                        // neznámá třída (stará verze)
+            else -> NoOpWorker(ctx, params)                                       // i interní workery knihovny
         }
-    }
+    } catch (t: Throwable) { if (t is CancellationException) throw t; NoOpWorker(ctx, params) }
 }
 ```
 
-- **Práce (unikátní jména podle prostředí):**
+- **Stav `Zablokovano`:** `spustPraciNaPozadi` nic nevolá, ale WorkManager se **přesto inicializuje**, pokud existují persistované úlohy (spustí je `SystemJobService`, `ForceStopRunnable`/`RescheduleReceiver` zavolají `getInstance`) – ochranu nese jen továrna (`NoOpWorker`) [BZ-8].
+- **Práce:**
 
 | Jméno | Typ | Politika | Constraints | Spouštěč, limit |
 |---|---|---|---|---|
-| `eet-doslani-<p>` | OneTime, `setInitialDelay(d)` | `REPLACE` (core `naplanuj`), `KEEP` (start) | `CONNECTED` | `PLAN`, 8 min |
-| `eet-sit-<p>` | OneTime, `setExpedited(RUN_AS_NON_EXPEDITED_WORK_REQUEST)` | `KEEP` | `CONNECTED` | `SIT`, 2 min [D] |
+| `eet-doslani-<p>` | OneTime, `setInitialDelay(d)` | `REPLACE` (přes ochranu běžícího), `KEEP` při startu | `CONNECTED` | `PLAN`, 8 min |
+| `eet-sit-<p>` | OneTime, `setExpedited(RUN_AS_NON_EXPEDITED_WORK_REQUEST)` | `KEEP` | `CONNECTED` | `SIT`, 2 min |
 | `eet-pojistka-<p>` | Periodic 6 h | `KEEP` | `CONNECTED` | `POZADI`, 8 min |
-| `eet-upozorneni-<p>` | OneTime, zpoždění do `cas` | `REPLACE`; `zrusUpozorneni` = `cancelUniqueWork` | – | – |
+| `eet-upozorneni-<p>` | OneTime, zpoždění do `cas`, `cas` ve vstupu | kap. 7.8 | – | – |
 
-  `<p>` a vstupní data nesou jen název prostředí; worker ho přijme **jen** když odpovídá `PovolenaDb` z `overene.povoleneDb(false)` s režimem `PLNY` (porovnání s instancí, žádné `EetEnvironment.valueOf`/`entries` – P3/P4), jinak `Result.failure()` bez otevření DB (R1). Limit 8 min = rezerva pod 10min limitem WorkManageru.
-- **REPLACE a běžící worker:** `REPLACE` zruší i **běžící** práci téhož jména (dokumentace WorkManageru). `core` volá `naplanuj` během dávky, kterou worker právě spustil → worker by se sám zrušil. Proto `PlanovacWorkManager` drží v paměti `bezi: Set<EetEnvironment>` (nastavuje worker) a `odlozeny: Map<EetEnvironment, Long>` (mono deadline). Během běhu se `naplanuj` jen uloží; worker v `finally` zapíše poslední odložený plán s `REPLACE` (svůj dokončený běh tím označí za zrušený – výsledek už nic neřídí). Zmizí-li proces dřív, kryje to opakování zastaveného workeru WorkManagerem, pojistka a `START`.
+- **Prostředí workeru** [BZ-8]: ve stavu `Povoleno` je v `povoleneDb(false)` právě jedna položka `PLNY`; worker vezme ji a vstup (název prostředí) **jen porovná** – neshoda → `Result.failure()` bez otevření DB (R1). Spouštěč z vstupu explicitním `when` (`"PLAN"`, `"POZADI"`, `"SIT"`), ne `valueOf`.
+- **Ochrana běžícího `eet-doslani-<p>`** [OP-1a]: `REPLACE` ruší i běžící práci. `PlanovacWorkManager` drží pod jedním zámkem `doslaniBezi: Set<EetEnvironment>` a `odlozeny: Map<EetEnvironment, Long>` (mono deadline). Příznak nastavuje a ruší **jen `DoslaniWorker` běžící jako `eet-doslani-<p>`** (ne `eet-sit`, ne `eet-pojistka` – ty mají jiná jména a `REPLACE` slotu je neruší). `naplanuj` při běžícím slotu jen uloží odložený plán; worker v `finally` pod zámkem zruší příznak a zapíše poslední odložený plán s `REPLACE` (svůj dokončený běh tím WorkManager označí za zrušený – výsledek nic neřídí). Přechod je atomický pod zámkem.
 - **Worker:**
 
 ```kotlin
-internal class DoslaniWorker(ctx, params, private val relace: RelaceDb, private val planovac: PlanovacWorkManager)
+internal class DoslaniWorker(…, private val relace: RelaceDb, private val planovac: PlanovacWorkManager)
     : CoroutineWorker(ctx, params) {
-    override suspend fun doWork(): Result {
-        val db = relace.povolenaPlna(inputData.getString(K_PROSTREDI)) ?: return Result.failure()   // R1
-        val spoustec = spoustecZVstupu(inputData) ?: return Result.failure()                       // jen PLAN | POZADI | SIT
-        return planovac.behem(db.prostredi) {
-            when (val v = relace.otevri(db, Zalozeni.NEZAKLADAT)) {      // pozadí NIKDY nezakládá DB
-                is OtevreniVysledek.Ok -> { v.core.fronta.zpracuj(spoustec, limitPro(spoustec)); Result.success() }
-                is OtevreniVysledek.ChybaIo -> Result.retry()
-                else -> Result.success()                                   // Chybi, Poskozena, SchemaNeodpovida, …: log, nic
+    override suspend fun doWork(): Result = try {                                  // žádná výjimka ven [BZ-9]
+        logovaniProcesu()                                                          // `27` kap. 2.4 [OP-16]
+        val db = relace.jedinaPlna()?.takeIf { it.prostredi.name == inputData.getString(K_P) } ?: return Result.failure()
+        val s = spoustecZVstupu(inputData) ?: return Result.failure()
+        planovac.behem(db.prostredi, slot = jeSlotDoslani(tags)) {
+            when (val v = relace.otevri(db, Zalozeni.NEZAKLADAT)) {                 // pozadí NIKDY nezakládá DB
+                is OtevreniVysledek.Ok -> when (v.core.fronta.zpracuj(s, limitPro(s))) {
+                    VysledekDavky.Limit, is VysledekDavky.Chyba -> planovac.naplanuj(db.prostredi, 30.seconds)
+                    else -> Unit
+                }.let { Result.success() }
+                is OtevreniVysledek.ChybaIo -> { notifikaceEvidence.zkontroluj(v); Result.retry() }
+                else -> { notifikaceEvidence.zkontroluj(v); Result.success() }    // SchemaNeodpovida, Poskozena, Chybi…
             }
         }
-    }
+    } catch (t: Throwable) { if (t is CancellationException) throw t; log.w { "Pozadi: ${t::class.simpleName}" }; Result.success() }
 }
 ```
 
-  Výsledek `zpracuj` se jen loguje (typ). Stav tržby worker nikdy nemění (`27` kap. 2.4).
-- **Start ve stavu Povoleno** (`spustPraciNaPozadi`): `poStartu(povolene)` → `eet-doslani-<p>` `KEEP` bez zpoždění + `eet-pojistka-<p>` `KEEP`, registrace síťového callbacku a přijímače času. Ve stavu `Zablokovano` se nic z toho nevolá (WorkManager se neinicializuje); naplánované úlohy z dřívějška narazí na `NoOpWorker`.
+- **Start ve stavu `Povoleno`:** `poStartu(povolene)` → `eet-doslani-<p>` `KEEP` bez zpoždění + `eet-pojistka-<p>` `KEEP`; registrace síťového callbacku a přijímače času.
 
-### 7.5 Síť [P7-4]
+### 7.5 Síť [P7-2]
 
-- `ConnectivityManager.registerDefaultNetworkCallback` jednou za proces (jen `Povoleno`). Událost „dostupná“ = přechod na `NET_CAPABILITY_INTERNET ∧ NET_CAPABILITY_VALIDATED` **a** `onBlockedStatusChanged(blocked = false)` (Doze, Data Saver); první callback po registraci se nebere jako obnovení; debounce 2 s [D].
-- Akce: v popředí přímo `zpracuj(SIT)` pro otevřená prostředí; na pozadí `poObnoveSite(p)` → expedited `eet-sit-<p>` pro povolená prostředí `PLNY` (worker DB otevře sám). `SIT` ruší globální backoff z `NEDORUCENO` (§ 20 „bezodkladně po pominutí příčiny“).
-- Mimo běžící proces nic z toho neplatí; tam nastoupí constraint `CONNECTED` plánu (doslání nejpozději po uplynutí backoffu, ≤ 10 min) – vyhovuje lhůtě 48 h i R7.
-- Varianty: A (doporučeno) výše. B jen constraint plánu – po obnovení sítě se čeká na konec backoffu (až 10 min), jednodušší. C foreground service (`dataSync`) po dobu čekajících tržeb – zamítnuto: trvalá notifikace, zákaz startu z pozadí (Android 12+), limit `dataSync` 6 h/24 h (Android 15), deklarace v Play.
-- Expedited: na API 31+ JobScheduler bez FGS; kvóta podle standby bucketu, při vyčerpání běží jako běžná práce. `getForegroundInfo` se na 12+ pro expedited nevolá – ověří `work-testing` (O-3); kdyby ano, vrátit minimální notifikaci kanálu z kap. 7.8.
+- `registerDefaultNetworkCallback` jednou za proces (jen `Povoleno`). „Dostupná“ = `INTERNET ∧ VALIDATED` a `onBlockedStatusChanged(blocked = false)`. **První callback po registraci se ignoruje jen tehdy, když síť byla validovaná už při registraci** (start offline → první validace = obnovení) [OP-11].
+- Akce: v popředí `zpracuj(SIT)` u otevřených DB, na pozadí `poObnoveSite(p)` → expedited `eet-sit-<p>`. **Nejvýš 1× za 30 s na prostředí** (rozkmitaná síť) [BZ-11, EET-7]; 30 s, protože první krok globálního backoffu je 15 s a „bezodkladně“ (§ 20) nesnese minuty.
+- Mimo běžící proces platí constraint `CONNECTED` plánu – doslání nejpozději po uplynutí plánu (globální backoff ≤ 10 min, backoff tržby až 1 h, plán na `platny_od` i později) [EET-7].
+- Log jen booleany; nikdy `toString()` `NetworkCapabilities`/`LinkProperties` [BZ-9].
+- Expedited na API 31+ přes JobScheduler bez FGS; při vyčerpané kvótě běžná práce. `getForegroundInfo` na 12+ nepotřebuje (ověří `work-testing`, O-3).
+- Foreground service zamítnuta (trvalá notifikace, zákaz startu z pozadí, limit `dataSync` 6 h/24 h na Androidu 15, deklarace v Play).
 
 ### 7.6 Omezení Androidu a dopad na lhůty
 
 | Situace | Chování | Dopad na 48 h / R7 | Opatření |
 |---|---|---|---|
-| Doze (obrazovka zhasnutá, klid) | práce jen v okně údržby; síť blokovaná mimo okno; expedited méně omezené | zpoždění v řádu hodin | pojistka 6 h, R7 upozornění |
-| standby bucket `rare`/`restricted` | práce zhruba 1× denně; expedited omezené | R7 může nastat, 48 h zpravidla ne | [fáze 4] návod „neomezovat baterii“ (bez `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) |
-| `am kill` / systém zabije proces | WorkManager plán zůstává | žádný | – |
-| **vynucené zastavení (force-stop)** | zrušeny úlohy i upozornění, nic se nespustí do ručního otevření (Android 15 „stopped state“ i bez boot broadcastu) | **riziko 48 h**, R7 nepřijde | dokumentovat; [fáze 4] text v onboardingu a v nápovědě; po otevření `START` + `poStartu` |
-| restart telefonu | persistované úlohy WorkManageru (deklaruje `RECEIVE_BOOT_COMPLETED`) po prvním odemčení; aplikace není direct-boot aware | do prvního odemčení nic | – |
-| letadlový režim | constraint `CONNECTED` čeká; po vypnutí callback → `SIT` | žádný | ruční test |
-| aktualizace aplikace | úlohy zůstávají; první start `poStartu` | žádný | – |
+| Doze | práce jen v oknech údržby | zpoždění v hodinách; R7 notifikace také [EET-5] | pojistka 6 h |
+| standby `rare`/`restricted` | zhruba 1× denně | R7 může nastat | [fáze 4] návod k baterii |
+| `am kill` / systém zabije proces | plán zůstává | žádný | – |
+| **force-stop** | úlohy i upozornění zrušeny, nic do ručního otevření (Android 15 „stopped state“) | **riziko 48 h**, R7 nepřijde | přijmout [P7-14]; [fáze 4] texty, banner po startu (`ActivityManager.getHistoricalProcessExitReasons`) [EET-4] |
+| **hibernace** (Android 12+, měsíce bez použití) | práce i oprávnění odebrány | jako force-stop | [fáze 4] totéž [EET-4] |
+| vymazání dat | zahodí i tržby `CEKA` | ztráta evidence | [fáze 4] úvaha `android:manageSpaceActivity` s varováním (dopad M4) [EET-4] |
+| restart | persistované úlohy po prvním odemčení | do odemčení nic | – |
+| letadlový režim | `CONNECTED` čeká; callback → `SIT` | žádný | R-6 |
+| aktualizace | úlohy zůstávají | žádný | – |
 
 ### 7.7 Jeden proces (bz 13)
 
-- Manifest: žádné `android:process` (CI M2); WorkManager bez `work-multiprocess`, takže `SystemJobService` a přijímače WorkManageru běží v hlavním procesu.
-- Za běhu: `PokladnaApplication.onCreate` mimo hlavní proces nic nespustí; `RelaceDb` a `zarizeniTrezor` navíc `check` (jen log + odmítnutí, fail-closed) [D].
-- Proč: registr DB (`RegistrDb`), zámek souboru trezoru, single-flight trezoru a dávka fronty (F9) jsou v paměti procesu; druhý proces by je obešel.
-- Test: `JedenProcesTest` (kap. 11.1).
+- Manifest bez `android:process` (CI M2), bez `work-multiprocess`.
+- Za běhu `jeHlavniProces()` v `PokladnaApplication`; `RelaceDb` a `zarizeniTrezor` ho navíc ověří (fail-closed: odmítnutí + log) [D].
+- Proč: `RegistrDb`, zámek souboru trezoru, single-flight trezoru, dávka fronty (F9) jsou v paměti procesu.
 
-### 7.8 Upozornění R7 [P7-11]
+### 7.8 Notifikace (R7 a „evidence neběží“) [P7-11]
 
-- `naplanujUpozorneni(p, cas)` → `eet-upozorneni-<p>` se zpožděním `cas − ted` (core plán obnovuje při každé změně hranice). `core` ho volá **jen v PRODUKCI** – před onboardingem (fáze 4) se tedy nespustí.
-- `UpozorneniWorker`: otevře DB (`NEZAKLADAT`), počká na první přepočet `fronta.stav` (≤ 5 s); `po24h > 0 ∨ po48h > 0` → notifikace; DB nejde otevřít → obecná notifikace „Evidence tržeb potřebuje pozornost“ (fail-safe).
-- Kanál `evidence` (výchozí důležitost), text z Compose resources (`getString` mimo kompozici), **bez částek, čísel účtenek a EIČ**; `PendingIntent` explicitně na `MainActivity`, `FLAG_IMMUTABLE` (MainActivity intent stejně přepíše na `ACTION_MAIN`).
-- `POST_NOTIFICATIONS` v manifestu; **žádost o oprávnění [fáze 4]** (onboarding). Bez oprávnění se jen zaloguje I.
-- Varianty: A (doporučeno) plánování a zobrazení v 7d; B celé do fáze 4 (7d jen log) – riziko, že se na R7 zapomene, a `PlanovacOdesilani` by zůstal neúplný.
+**Upozornění R7** (`eet-upozorneni-<p>`):
+
+- `naplanujUpozorneni(p, cas)` neblokuje: na sériovém executoru přečte `getWorkInfosForUniqueWork`; existuje práce se **stejným `cas`** (vstup/tag) ve stavu `ENQUEUED`, `RUNNING` nebo `SUCCEEDED` → nic [OP-1b]. Jinak `REPLACE` se zpožděním `cas − ted`; běží-li právě `UpozorneniWorker`, platí stejná ochrana jako u doslání (odložit do jeho konce). Důvod: `PrepocetStavu` začíná v každém novém procesu s `hraniceUpozorneni = null` a stejnou hranici naplánuje znovu – bez pravidla by `UpozorneniWorker` sám sebe zrušil a notifikace by se opakovala.
+- Opakování: **1× za hranici**; po vyčištění historie WorkManageru (~1 den) nejvýš 1×/24 h. Pevné ID notifikace na prostředí, `setOnlyAlertOnce(true)`. `zrusUpozorneni` zruší plán i zobrazenou notifikaci [EET-5]. Při změně času (kap. 4.4) se přeplánuje z uloženého `cas`.
+- `UpozorneniWorker`: prostředí jako `DoslaniWorker` (mimo povolená → `failure` bez DB a bez notifikace) [BZ-8]; otevře DB (`NEZAKLADAT`), počká na první přepočet `fronta.stav` (≤ 5 s); notifikuje při `po24h > 0 ∨ po48h > 0` **nebo** při odložených DB (`UpozorneniPriOtevreni.OdlozeneDb`) [EET-2]; DB nejde otevřít → obecná notifikace (fail-safe). Text při `po48h > 0` silnější; samostatná druhá notifikace na 48 h [fáze 4].
+- **Odložené DB bez čekajících tržeb:** `PrepocetStavu` dnes plán nevytvoří (`hraniceUpozorneni` zůstane bez hodnoty). 7d2 to kryje pojistkou (6 h): v PRODUKCI při `OdlozeneDb` zobrazí notifikaci (stejné ID, `setOnlyAlertOnce`). Plán upozornění z odložených DB přímo v `core` → Dopad `28` a `12` fáze 4 [EET-2].
+- Doze notifikaci zpozdí stejně jako doslání; `AlarmManager.setAndAllowWhileIdle` (nepřesný, bez oprávnění k přesným alarmům) je varianta pro fázi 4, pokud se zpoždění ukáže [EET-5].
+
+**„Evidence neběží“** (`22` kap. 15 ke S6, nezávislé na otevřené DB) [OP-7]: `DoslaniWorker`/pojistka při `SchemaNeodpovida`, `ChybaIo(cekaPriznak = true)`, `Poskozena` nebo `NeocekavanaChyba` v PRODUKCI (v PG jen log) → notifikace „Evidence tržeb neběží – otevřete aplikaci“, stejná pravidla opakování.
+
+**Společné:** kanál `evidence`, text z Compose resources (`getString` mimo kompozici), **bez částek, čísel účtenek a EIČ**; `PendingIntent` explicitně na `MainActivity`, `FLAG_IMMUTABLE`. `POST_NOTIFICATIONS` v manifestu, **žádost o oprávnění [fáze 4]**; bez oprávnění jen log I. Ověření na zařízení: `UpozorneniWorkerTest` s fake stavem (kap. 11.1) a v debug diagnostice akce „testovací upozornění“ (zobrazí notifikaci přes stejnou cestu); end-to-end z `core` až s PRODUKCÍ ve fázi 4 [OP-9].
+
+### 7.9 Logování na pozadí
+
+Workery volají `logovaniProcesu()` (`27` kap. 2.4); žádná výjimka neopustí `doWork` (WorkManager by logoval zprávu); jen `simpleName` a kódy [BZ-9].
 
 ---
 
-## 8. DI a životní cyklus (PR 7d)
+## 8. DI a životní cyklus (PR 7d1)
 
-### 8.1 Graf
+### 8.1 Graf a otevření DB při startu
 
 ```kotlin
 // shared/commonMain di/ModulyProstredi.kt – jediné místo OtevreniParametry( a ktorEetOdesilacFactory( (P3)
 internal fun moduloveProstredi(overene: OvereneProstredi, platforma: PlatformaPozadi): Module = module {
-    single { StavPopredi() }
-    single { PlanovacPopredi(get(), get<StavPopredi>().stav, platforma.hodiny, spust = { p, s -> get<RelaceDb>().zpracuj(p, s) }, platforma.pozadi) }
+    single<StavPopredi> { platforma.stavPopredi }
+    single { PlanovacPopredi(…, spust = { p, s -> get<RelaceDb>().zpracuj(p, s) }, cekajici = { get<RelaceDb>().ceka(it) }, platforma.pozadi) }
     single<PlanovacOdesilani> { PlanovacOdesilaniImpl(get(), platforma.pozadi) }
     single {
-        val povolene = overene.povoleneDb(vyvojarskyRezim = false)            // scope vývojářského režimu [fáze 4]
+        val povolene = overene.povoleneDb(vyvojarskyRezim = false)                  // scope vývojářského režimu [fáze 4]
         val odesilace = ktorEetOdesilacFactory(povolene.map { it.prostredi }.toSet())
-        RelaceDb(overene, povolene) { db, zalozeni ->
+        RelaceDb(overene, povolene, PRODUKCE_POVOLENA_NA_PLATFORME) { db, zalozeni ->
             OtevreniParametry(db.prostredi, db.rezim, platforma.uloziste, platforma.trezor, platforma.hodiny, zalozeni,
                 ParametryEet(odesilace, platforma.klice, get(), platforma.verzeAplikace), logger = getOrNull())
         }
     }
 }
-// expect: PlatformaPozadi(uloziste: UlozisteDb, trezor: ZarizeniTrezor, hodiny: Hodiny, klice: UlozisteKlicu,
-//                         pozadi: PlanovacPozadi, verzeAplikace: Int)   // Android: versionCode z PackageInfo
-```
+// expect PlatformaPozadi(uloziste, trezor, hodiny, klice: UlozisteKlicu, pozadi: PlanovacPozadi,
+//                        stavPopredi: StavPopredi, verzeAplikace: Int)   // Android versionCode z PackageInfo
 
-- `modulyGrafu(Povoleno)` přidá `moduloveProstredi`; `Zablokovano` beze změny (žádná DB, trezor, plánovač – `PojistkaProstrediTest` rozšířit o `getOrNull<RelaceDb>() == null`, `getOrNull<PlanovacOdesilani>() == null`).
-- `RelaceDb`:
-
-```kotlin
-internal class RelaceDb(overene: OvereneProstredi, povolene: Set<PovolenaDb>, parametry: (PovolenaDb, Zalozeni) -> OtevreniParametry) {
-    /** db ∉ povolene → NeocekavanaChyba("NepovolenaDb") bez I/O; iOS: PRODUKCE → totéž do [iOS release] (P7-12). */
+internal class RelaceDb(…) {
+    /** db ∉ povolene, nebo PRODUKCE na platformě bez povolení → NeocekavanaChyba("NepovolenaDb") bez I/O. */
     suspend fun otevri(db: PovolenaDb, zalozeni: Zalozeni): OtevreniVysledek
-    fun povolenaPlna(nazev: String?): PovolenaDb?          // jen pro worker (R1)
+    fun jedinaPlna(): PovolenaDb?                           // pro worker (R1)
     fun otevrena(p: EetEnvironment): PokladnaCore?          // poslední Ok se zdravím OK
-    suspend fun zpracuj(p: EetEnvironment, s: Spoustec)     // otevrena(p)?.fronta?.zpracuj(s); jinak nic
-    val stav: StateFlow<Map<PovolenaDb, StavRelace>>        // pro UI [fáze 4] („evidence neběží“)
+    fun ceka(p: EetEnvironment): Boolean                    // stav.cekajici > 0 nebo aktivni = Bezi
+    suspend fun zpracuj(p: EetEnvironment, s: Spoustec)
+    val stav: StateFlow<Map<PovolenaDb, StavRelace>>        // pro UI [fáze 4]
+    suspend fun poStartu()                                  // viz níže
 }
 ```
 
-- **Logování (review #64):** výsledek otevření jen `simpleName` + `kod` (`ChybaIo.kod` = primární kód SQLite) nebo `NeocekavanaChyba.typ`; výjimka mimo `core` jen `t::class.simpleName`. Nikdy `t.message`, cesta, alias. Tag `Pozadi` (lokální konstanta jako `TAG_PROSTREDI`) [D].
-- `zalozeni`: worker vždy `NEZAKLADAT`; UI v 7d (diagnostika) PG `ZALOZIT`, PRODUKCE `NEZAKLADAT` až do onboardingu [fáze 4].
+- **Otevření při startu** [OP-3]: `poStartu()` (volá start ve stavu `Povoleno`, mimo hlavní vlákno) otevře povolené DB `PLNY` – **PG `ZALOZIT`** (debug, žádná ostrá data) [D], **PRODUKCE `NEZAKLADAT`** (založí onboarding ve fázi 4) – a při `Ok` zavolá `zpracuj(START)`. Tím mají smysl časovač, `POPREDI`, D-f i `SIT` v popředí (R-4, R-6).
+- Worker a UI dostanou **stejnou instanci** `PokladnaCore` (registr podle klíče `RegistrDb`) – test [EET-6].
+- `aktivni = Neaktivni(CHYBA)` (smyčka dávky skončila chybou programu) → `RelaceDb` instanci zavře a při dalším `otevri` otevře znovu, nejvýš 1× za 10 min, log W [D, EET-6].
+- **Logování (review #64):** výsledek otevření jen `simpleName` + kód (`ChybaIo.kod`) / `NeocekavanaChyba.typ`; výjimka jen `simpleName`. Nikdy `t.message`, cesta, alias. Tag `Pozadi` [D].
+- `modulyGrafu(Zablokovano)` beze změny; `PojistkaProstrediTest`: `getOrNull<RelaceDb>()` a `getOrNull<PlanovacOdesilani>()` jsou `null`.
 
-### 8.2 iOS v 7d
+### 8.2 iOS v 7d1
 
-`PlatformaPozadi` iOS: `ulozisteDb()`, `NepodporovanyTrezor`, `systemoveHodiny()` (příznak `false`), `KlicoveUloziste` (PR 4b), `PlanovacPozadi` no-op. PG na simulátoru tak dosílá v popředí. `RelaceDb` na iOS PRODUKCI neotevře (`NepovolenaDb`) – druhá vrstva vedle `TREZOR_BEZ_PODPORY`. **[iOS release]:** BGTaskScheduler (registrace při každém startu, při blokaci `setTaskCompleted(false)` + `cancelAllTaskRequests()`, `27` kap. 2.4), `NWPathMonitor`, `UIApplication` notifikace změny času, trezor, ochrana souborů.
+`PlatformaPozadi` iOS: `ulozisteDb()`, `NepodporovanyTrezor`, `systemoveHodiny()` (`false`), `KlicoveUloziste`, `PlanovacPozadi` no-op, `StavPopredi` z kořenového Composable, `PRODUKCE_POVOLENA_NA_PLATFORME = false` (test na simulátoru) [BZ-16]. PG na simulátoru dosílá v popředí. [iOS release]: BGTaskScheduler (registrace při startu, při blokaci `setTaskCompleted(false)` + `cancelAllTaskRequests()`), `NWPathMonitor`, notifikace změny času, trezor, ochrana souborů, entitlements, ATS.
 
 ---
 
@@ -676,17 +720,19 @@ internal class RelaceDb(overene: OvereneProstredi, povolene: Set<PovolenaDb>, pa
 
 | Stav | Kde | Reakce | Viditelnost |
 |---|---|---|---|
-| soubor trezoru vadný | trezor | `Nedostupny(-1002)`, nic se nepřepíše | `TrezorNedostupny`, K5 po 72 h; oprava (kap. 3.4) |
+| soubor trezoru vadný | trezor | `Nedostupny(-1002)`, nepřepsat | `TrezorNedostupny`, K5; oprava [fáze 4] |
 | I/O trezoru | trezor | `Nedostupny(-1001)` / zápis `false` | audit 1×/24 h, K5 |
 | KeyStore přechodně | trezor | `Nedostupny(-1003)` ∈ `prechodneKody` | K5 jen varuje |
-| schéma neodpovídá otisku | `core` 7b | `SchemaNeodpovida`, nic nezapsáno | log W; [fáze 4] UI |
-| worker: prostředí mimo povolená | 7d | `Result.failure()`, bez I/O | log W |
-| worker: `Zablokovano` / neznámá třída | 7d | `NoOpWorker` → `failure()` | log W (pokud existuje logování) |
-| worker: `ChybaIo` | 7d | `Result.retry()` (WorkManager-backoff) | log |
-| worker: jiný výsledek ≠ `Ok` | 7d | `success()`, nic | log; [fáze 4] stav relace |
-| `naplanuj` selže (výjimka WorkManageru) | 7d | spolknout + log; časovač v popředí běží dál | – |
-| notifikace bez oprávnění | 7d | nic | log I |
-| jiný než hlavní proces | 7d | nic se nespustí | log W |
+| neshoda otisku, `quick_check` selže | 7b | cesta poškození | `Poskozena` |
+| neshoda otisku, PG | 7b | odložení | `Poskozena` |
+| neshoda otisku, PRODUKCE | 7b | `SchemaNeodpovida`, záznam mimo DB | notifikace (7d2), UI [fáze 4] |
+| worker: prostředí nesedí / `Zablokovano` / neznámá třída / výjimka v továrně | 7d2 | `NoOpWorker` nebo `failure()` bez I/O | log W |
+| worker: `ChybaIo` | 7d2 | `retry()`; v PRODUKCI s `cekaPriznak` notifikace | log |
+| worker: `Limit`, `Chyba` | 7d2 | plán 30 s | log |
+| `naplanuj` selže | 7d1/7d2 | catch + log; časovač běží dál | – |
+| notifikace bez oprávnění | 7d2 | nic | log I |
+| jiný než hlavní proces | 7d2 | nic se nespustí | log W |
+| PRODUKCE na iOS | 7d1 | `NepovolenaDb` | log |
 
 ---
 
@@ -694,77 +740,83 @@ internal class RelaceDb(overene: OvereneProstredi, povolene: Set<PovolenaDb>, pa
 
 | # | Hrozba | Opatření | Zbytek |
 |---|---|---|---|
-| H-T1 | úprava souboru trezoru (snížení stavu řady) | soubor jen v `noBackupFilesDir`, release není `debuggable`, mimo zálohu a D2D; součet jen proti poškození | root (U7, mimo rozsah `16` kap. 11) |
-| H-T2 | přepsání dobrých dat po přechodné chybě | nečitelné/vadné se nepřepisuje; oprava jen výslovně s auditem | – |
-| H-S1 | pozměněné schéma (odebraný trigger) | otisk per objekt, fail-closed bez zápisu | root vrátí objekt ve stejném znění |
-| H-W1 | podvržená práce WorkManageru (jiné prostředí ve vstupu) | vstup jen název, porovnání s `povoleneDb`; DB WorkManageru jen pro aplikaci | root |
-| H-W2 | obejití továrny reflexí | továrna nikdy `null`, `NoOpWorker` | – |
-| H-R1 | podvržený broadcast změny času | `RECEIVER_NOT_EXPORTED`; reakce je jen `prepocitejCas()` (idempotentní, bez dat) | – |
-| H-N1 | únik údajů notifikací (zamčená obrazovka) | text bez částek, čísel a EIČ | – |
-| H-P1 | druhý proces obejde registr a zámky | CI M2, kontrola za běhu | budoucí knihovna s `android:process` → CI |
-| H-B1 | záloha/D2D vynese DB nebo frontu | `noBackupFilesDir`, `allowBackup=false`, `dataExtractionRules`, CI M1/M7, ruční bmgr testy | cross-platform transfer (O-1) |
-| H-C1 | MITM s uživatelskou CA | NSC jen `system`, bez `debug-overrides`, ruční test s proxy musí selhat | – |
-| H-D1 | nové závislosti (WorkManager, Room transitivně) | review bezpecaka, `verification-metadata.xml`, Renovate | – |
+| H-T1 | úprava souboru trezoru | `noBackupFilesDir`, release není `debuggable`, mimo zálohu a D2D; součet jen proti poškození | root (U7) |
+| H-T2 | přepsání dobrých dat po přechodné chybě | nečitelné se nepřepisuje; oprava jen výslovně, opětovné ověření pod zámkem, audit s výsledkem | – |
+| H-T3 | `deleteEntry` smaže klíč certifikátu | jen aliasy podle regexu značky; test, že alias certifikátu přežije | – |
+| H-S1 | pozměněné schéma | otisk ze syrového textu, i před migrací; fail-closed bez zápisu | root vrátí objekt ve stejném znění |
+| H-W1 | podvržená práce (jiné prostředí) | prostředí z `povoleneDb`, vstup jen porovnán | root |
+| H-W2 | obejití továrny | nikdy `null`, celé v `try`, `NoOpWorker` i v `Zablokovano` s persistovanými úlohami | – |
+| H-R1 | podvržený broadcast změny času | `RECEIVER_NOT_EXPORTED`, chráněné broadcasty, extras se nečtou | – |
+| H-N1 | únik údajů notifikací | bez částek, čísel, EIČ | – |
+| H-P1 | druhý proces | CI M2, kontrola za běhu | – |
+| H-B1 | záloha/D2D/cross-platform vynese nebo **obnoví** data | `noBackupFilesDir`, 3 sekce pravidel, restricted backup mode, CI M1/M7, R-9 | – |
+| H-C1 | MITM s uživatelskou CA | NSC, R-8 s pozitivní kontrolou | – |
+| H-E1 | exportované komponenty | M4 přesné dvojice; odebrán `DiagnosticsReceiver`, `SystemForegroundService` | – |
+| H-D1 | nové závislosti | review, ruční kontrola metadat (TOFU), `strictly` `androidx.sqlite`, Renovate bez automerge | – |
+| H-L1 | únik v logu | `simpleName`, sanitované názvy objektů, booleany sítě | – |
 
 ---
 
 ## 11. Testy
 
-### 11.1 Na zařízení (Motorola moto g06 Android 15 + emulátor `Pokladna_API_31`)
+### 11.1 Na zařízení (Motorola moto g06 Android 15 / API 35, emulátor `Pokladna_API_31`)
 
-| Sada a příkaz | Test | Ověřuje | Merge |
+| Sada | Test | Ověřuje | Merge |
 |---|---|---|---|
-| `:core:connectedAndroidDeviceTest` (7a) | `AndroidTrezorKontraktTest : ZarizeniTrezorKontrakt` | celá smlouva `24` kap. 2.2 nad skutečným AKS a souborem (adresář testu v `noBackupFilesDir`, aliasy s prefixem testu a úklid) | **[MERGE 7a]** obě zařízení |
-| | `AndroidTrezorDoplnekTest` | vadný soubor (součet, hlavička, > 27, duplicita, 16 KiB) → `Nedostupny(-1002)` a soubor **bajtově beze změny** po `ulozStavRady`/`ulozCasFs`; `.tmp` po přerušení ignorován; 8 vláken × 50 zápisů → nic neztraceno, maximum správně; nová instance čte totéž; prostředí oddělená; 2 aliasy značky → nejnovější; selhání mazání → `true`; `odlozVadnyStav` přejmenuje, nesmaže; `prechodneKody`; `podporujeStavRady`; žádná metoda nehází | **[MERGE 7a]** |
-| | `SystemoveHodinyAndroidTest` | kap. 4.2 | **[MERGE 7a]** |
-| | `SpanekHodinTest` (opt-in `spanek=zacatek\|konec`) | kap. 4.2 | podmínka `SPANEK_OVEREN_ANDROID` |
-| | `OtiskSchematuTest` (`commonTest`) (7b) | textová shoda otisku na SQLite 3.32 a 3.4x | **[MERGE 7b]** obě zařízení |
-| | `MereniProdejeTest` (opt-in `mereni=1`) | `25` kap. 11: roční a pětiletý vzorek (tržby `POTVRZENA` + pokusy `PRIJATO`, část `CEKA`), p50/p95/max `prodejHotove` (100×), první prodej v běhu včetně čtení skutečného trezoru (`TestPlatforma.trezor()` – Android skutečný, JVM/iOS fake), scénář „potvrzení času před rokem“; výpis bez assertu | výsledek do `09` |
-| `:androidApp:connectedDebugAndroidTest` (7d, nové, `work-testing`) | `WorkerFactoryTest` | `Zablokovano` (fake graf) → pro každou třídu i neznámou `NoOpWorker`, `failure`, žádné otevření DB; `Povoleno` → správný worker; nikdy `null` | **[MERGE 7d]** |
-| | `DoslaniWorkerTest` | prostředí mimo povolená → `failure` bez I/O; PRODUKCE v debug → `failure`; DB chybí → `success`, soubor nevznikne; PG s `CEKA` a fake odesílačem → `zpracuj(PLAN)`; `ChybaIo` → `retry` | **[MERGE 7d]** |
-| | `PlanovacWorkManagerTest` | jeden slot (`REPLACE`), `KEEP` při startu, běžící worker se `naplanuj` nezruší a odložený plán se zapíše po doběhnutí, `initialDelay`, `CONNECTED`, jména podle prostředí (`TestDriver.setInitialDelayMet`/`setAllConstraintsMet`) | **[MERGE 7d]** |
-| | `JedenProcesTest` | ve workeru `Application.getProcessName() == packageName`; `PackageManager`: žádná komponenta s jiným `processName` | **[MERGE 7d]** |
-| | `SitCallbackTest` | logika přechodů (validovaná/blokovaná) přes fake `NetworkCapabilities` | – |
+| `:core:connectedAndroidDeviceTest` (7a) | `AndroidTrezorKontraktTest : ZarizeniTrezorKontrakt` | smlouva `24` kap. 2.2; `novy()` smaže všechny `eet-instalace-*` testovacího balíčku i adresář trezoru [OP-15] | **[MERGE 7a]** oba |
+| | `AndroidTrezorDoplnekTest` | vadný soubor (součet, hlavička, > 27, duplicita, 16 KiB) → `-1002` a soubor **bajtově beze změny** po zápisech; `.tmp`; 8 vláken × 50 zápisů; nová instance čte totéž; prostředí oddělená; 2 aliasy → nejnovější; **alias certifikátu `eet-pg-…` přežije `ulozZnackuInstalace`** [BZ-6]; `odlozVadnyStav`: přejmenuje, nesmaže, existující cíl → přípona, platný soubor → `false` [BZ-7]; žádná metoda nehází | **[MERGE 7a]** oba |
+| | `SystemoveHodinyAndroidTest` | kap. 4.2 | **[MERGE 7a]** oba |
+| | `SpanekHodinTest` (opt-in) | kap. 4.2 | podmínka příznaku, Motorola |
+| | `OtiskSchematuTest`, `OtiskMigraceTest` (`commonTest`) (7b) | otisk na SQLite 3.32 a 3.4x | **[MERGE 7b]** oba |
+| | `MereniProdejeTest` (opt-in `mereni=1`) | `25` kap. 11: roční a pětiletý vzorek, p50/p95/max `prodejHotove`, první prodej se skutečným trezorem (`TestPlatforma.trezor()`), „potvrzení času před rokem“ | výsledek do `09` |
+| `:shared:connectedAndroidDeviceTest` (7d2, nové) | `WorkerFactoryTest` | `Zablokovano` → `NoOpWorker` pro každou třídu (i interní knihovny), `failure`, **soubor DB nevznikne**; výjimka v grafu → `NoOpWorker`; nikdy `null` | **[MERGE 7d2]** |
+| | `ZablokovanoPersistovanaPraceTest` | persistovaná `eet-doslani` + graf `Zablokovano` → `NoOpWorker`, DB nevznikne [BZ-8] | **[MERGE 7d2]** |
+| | `DoslaniWorkerTest` | prostředí nesedí → `failure` bez I/O; DB chybí → `success`, nevznikne; PG s `CEKA` a **fake odesílačem** (nikdy skutečná síť) → `zpracuj(PLAN)`; `Limit` → plán 30 s; `ChybaIo` → `retry` | **[MERGE 7d2]** |
+| | `PlanovacWorkManagerTest` | slot `REPLACE`, `KEEP` při startu, **souběh `eet-doslani` + `eet-sit` + `eet-pojistka`: doběhnutí SIT/pojistky nezruší běžící doslání** [OP-1a], odložený plán se zapíše po doběhnutí slotu, `ON_STOP` s čekajícími → plán ≤ 60 s [EET-1] | **[MERGE 7d2]** |
+| | `UpozorneniWorkerTest` | stejný `cas` → nepřeplánuje ani nezruší běžícího; nový proces s `hraniceUpozorneni = null` → bez opakování; `OdlozeneDb` → notifikace; prostředí nesedí → `failure` bez DB i notifikace; text bez částek a EIČ; `zrusUpozorneni` zruší zobrazenou | **[MERGE 7d2]** |
+| | `RelaceDbZarizeniTest` | worker a UI dostanou stejnou instanci `PokladnaCore` [EET-6] | – |
+| | `SitCallbackTest` | přechody validovaná/blokovaná, první callback, limit 30 s | – |
+
+Testy 7d2 používají `WorkManagerTestInitHelper` – v testovacím balíčku `shared` neběží `PokladnaApplication` ani skutečný WorkManager.
 
 ### 11.2 JVM, host, iOS simulátor
 
 | Sada | Test | Ověřuje |
 |---|---|---|
-| `:core:jvmTest` + iOS (7a) | `OpravaTrezoruTest` | `KOD_TREZOR_VADNY` → `opravTrezor` → audit `op=OPRAVA` před odložením, další prodej s prázdným stavem; jiné kódy → `NeniCo`; PG → `NeniCo`; K5 se `op=OPRAVA` nepočítá |
-| | `StavCasuFlowTest` (rozšíření) | `monoNespolehlive` |
-| `iosSimulatorArm64Test` (7a) | `NepodporovanyTrezorTest` | kap. 3.7; PRODUKCE prodej `TREZOR_BEZ_PODPORY`, PG prodej projde |
-| `:core:jvmTest` (7b) | `OtiskMigraceJvmTest` | každý `N.db` po migraci ∈ povolené |
-| `commonTest` (7b) | `SchemaNeodpovidaTest` | `DROP TRIGGER`, trigger navíc, změněné `WHEN`, `DROP INDEX`, tabulka/pohled navíc → `SchemaNeodpovida`; hlavní soubor bajtově beze změny, žádný řádek `udalost`, driver zavřený, opakované otevření totéž; `android_metadata`, `sqlite_stat1` po `ANALYZE` ignorovány; výpis bez SQL (`VypisyTest`) |
-| | `OtiskNormalizaceTest` | bílé znaky, `null` sql |
-| `:shared:testAndroidHostTest` + iOS (7d) | `PlanovacPoprediTest` | virtuální čas: slot nahrazuje, časovač jen v popředí, ON_STOP zruší a předá zbytek na pozadí bez rezervy, ON_START → `POPREDI` jen odemčeno, debounce, výjimka `spust` neshodí smyčku |
-| | `PlanovacOdesilaniImplTest` | rezerva 60 s jen v popředí; `naplanuj` nehází |
-| | `ModulyProstrediTest`, `PojistkaProstrediTest`, `KoinVerifyTest` | `OtevreniParametry` jen z `povoleneDb`; `Zablokovano` bez `RelaceDb`/plánovače; `verify()` obou grafů |
-| | `RelaceDbTest` | nepovolená DB bez I/O; iOS PRODUKCE odmítnuta; log bez `message` (Kermit test writer) |
-| `tools/ci` (7c, 7a) | `kontrola-manifestu.sh --samotest`, `kontrola-sql.sh --samotest` | M1–M8 včetně obejití (process v knihovně, `debug-overrides`, `src="user"`, `include`); nové výjimky Z12/Z12b vázané na přesnou cestu |
+| `:core:jvmTest` + iOS (7a) | `OpravaTrezoruTest` | opětovné čtení, `NeniCo` pro jiné kódy a PG, audit s výsledkem i při selhání, K5 bez `op=OPRAVA` |
+| | `StavCasuFlowTest` | `monoNespolehlive` |
+| iOS (7a, 7d1) | `NepodporovanyTrezorTest`, `ProdukceNaPlatformeTest` | kap. 3.7; PRODUKCE prodej `TREZOR_BEZ_PODPORY`, `RelaceDb` PRODUKCI neotevře |
+| `:core:jvmTest` (7b) | `OtiskVydaneTest` | `OTISKY ⊇ OTISKY_VYDANE` |
+| `commonTest` (7b) | `SchemaNeodpovidaTest` | `DROP TRIGGER`, trigger navíc, změněné `WHEN`, změna jen v bílých znacích, `DROP INDEX`, tabulka/pohled navíc → PRODUKCE `SchemaNeodpovida` (soubor bajtově beze změny, žádná `udalost`, driver zavřen, záznam neshody), PG → odložení; poškozená stránka `sqlite_master` → `Poskozena`; kontrola před migrací; `android_metadata`, `sqlite_stat1` ignorovány; log bez SQL, sanitované názvy |
+| `:shared:testAndroidHostTest` + iOS (7d1) | `PlanovacPoprediTest` | virtuální čas: slot, jen v popředí, ON_STOP předá zbytek (≤ 60 s při čekajících), ON_START → `POPREDI` jen odemčeno, výjimka `spust` neshodí smyčku |
+| | `PlanovacOdesilaniImplTest`, `RelaceDbTest` | rezerva 60 s; nepovolená DB bez I/O; `poStartu` (PG `ZALOZIT`, PRODUKCE `NEZAKLADAT`, `START`); `Neaktivni(CHYBA)` → znovuotevření s limitem; log bez `message` |
+| | `ModulyProstrediTest`, `PojistkaProstrediTest`, `KoinVerifyTest` | `OtevreniParametry` jen z `povoleneDb`; `Zablokovano` bez `RelaceDb`/plánovače |
+| `:shared:testAndroidHostTest` (7d2) | `JeHlavniProcesTest`, `SpoustecZVstupuTest` | čisté funkce |
+| `tools/ci` | `kontrola-manifestu.sh --samotest` (7c), `kontrola-sql.sh --samotest` (7a) | M1–M9 včetně obejití; Z12 výjimky vázané na cestu a regex |
 
 ### 11.3 CI
 
-7c: `kontrola-manifestu.sh` v jobu `jvm-android` nad debug i release APK. 7a/7b: kompilace `androidDeviceTest` (jako dnes), `:core:jvmTest`. 7d: kompilace `:androidApp:compileDebugAndroidTestKotlin`; device testy jen lokálně (`30`).
+7c: `kontrola-manifestu.sh` nad debug a release APK (`--aab` lokálně/autor). 7a/7b: `:core:jvmTest`, kompilace `androidDeviceTest`. 7d1: `:shared:testAndroidHostTest`. 7d2: `:shared:compileAndroidDeviceTest`. Testy na zařízení lokálně (`30`).
 
-### 11.4 Ruční scénáře (Motorola, část emulátor)
+### 11.4 Ruční scénáře
 
-| # | Scénář | Příkazy | Očekáváno |
-|---|---|---|---|
-| R-1 | Doze | `adb shell dumpsys battery unplug`; `adb shell dumpsys deviceidle force-idle`; … `unforce`; `battery reset` | tržba `CEKA` se odešle nejpozději v okně údržby / po `unforce` |
-| R-2 | standby bucket | `adb shell am set-standby-bucket cz.ok3nko.pokladna.debug rare` (pak `restricted`, `active`); `am get-standby-bucket` | doslání zpožděné, ne ztracené; zapsat zpoždění |
-| R-3 | zabití procesu | aplikace na pozadí, `adb shell am kill cz.ok3nko.pokladna.debug` | plán WorkManageru proběhne |
-| R-4 | force-stop | `adb shell am force-stop …`; čekat přes plán | **nic se nespustí** do otevření; po otevření `START` odešle; zapsat do `11`/`17` |
-| R-5 | restart | `adb reboot`, odemknout | po prvním odemčení proběhne plán (`dumpsys jobscheduler \| grep pokladna`) |
-| R-6 | letadlový režim | `adb shell cmd connectivity airplane-mode enable` → prodej → `disable` | do několika sekund `SIT` a doslání (v popředí přímo, na pozadí expedited) |
-| R-7 | změna času a pásma | Nastavení → ruční čas ±15 min, jiné pásmo, datum (vypnout automatický čas) | přijímač → `prepocitejCas()` (log), `StavCasu` se změní bez prodeje |
-| R-8 | proxy + uživatelská CA | mitmproxy CA jako uživatelská, Wi-Fi proxy, ověřovací zpráva PG | TLS selže (`Nedoruceno`), do `09` S10 |
-| R-9 | záloha / D2D | kap. 6.3 | bez dat |
-| R-10 | spánek hodin | `SpanekHodinTest` | kap. 4.2 |
-| R-11 | upozornění R7 | `PlanovacWorkManagerTest` s krátkým časem + `adb shell pm grant … android.permission.POST_NOTIFICATIONS` | notifikace bez částek a EIČ |
-| R-12 | smazání dat | Nastavení → Vymazat data; `UlozisteKlicu`/diagnostika | aliasy AKS zmizely (ověření kap. 3.5) |
-| R-13 | diagnostika WorkManageru | `adb shell am broadcast -a androidx.work.diagnostics.REQUEST_DIAGNOSTICS -p cz.ok3nko.pokladna.debug` | stav prací v logcatu (jen ladění) |
+| # | Scénář | Postup | Očekáváno | Zařízení, merge |
+|---|---|---|---|---|
+| R-1 | Doze | `dumpsys battery unplug`; `dumpsys deviceidle force-idle`; `unforce`; `battery reset` | doslání v okně údržby / po `unforce` | Motorola, informativní |
+| R-2 | standby bucket | `am set-standby-bucket … rare`, `restricted`, `active` | zpožděné, ne ztracené | Motorola, informativní |
+| R-3 | zabití procesu | na pozadí `am kill cz.ok3nko.pokladna.debug` | plán proběhne | Motorola, **[MERGE 7d2]** |
+| R-4 | force-stop | `am force-stop …`, čekat přes plán, otevřít | nic do otevření; po otevření `START` odešle | Motorola, **[MERGE 7d2]** |
+| R-5 | restart | `adb reboot`, odemknout | plán po prvním odemčení | Motorola, **[MERGE 7d2]** |
+| R-6 | letadlový režim | `cmd connectivity airplane-mode enable` → prodej → `disable` (v popředí i na pozadí) | `SIT` a doslání do několika s | Motorola + API 31, **[MERGE 7d2]** |
+| R-7 | změna času, pásma, data | Nastavení (vypnout automatický čas) | log `prepocitejCas`, `StavCasu` se změní | Motorola + API 31, **[MERGE 7d2]** |
+| R-8 | proxy + uživatelská CA | mitmproxy CA jako uživatelská, Wi-Fi proxy; **pozitivní kontrola**: Chrome přes proxy vidí dešifrovaný provoz; aplikace (debug) ověřovací zpráva PG | log mitmproxy `CONNECT pg.trzbyeet.gov.cz:443` + „client does not trust the proxy's certificate“, aplikace `Nedoruceno` se `SSLHandshakeException` [BZ-14] | Motorola, **[MERGE 7c]** |
+| R-9 | záloha / D2D | kap. 6.3 | bez dat | API 31 (cloud) + Motorola (D2D), **[MERGE 7c]**, opakovat po 7a a 7d2 |
+| R-10 | spánek hodin | `SpanekHodinTest` | kap. 4.2 | Motorola, podmínka příznaku |
+| R-11 | testovací upozornění | akce v debug diagnostice | notifikace bez citlivých údajů, pevné ID | Motorola, informativní |
+| R-12 | vymazání dat | Nastavení → Vymazat data | aliasy AKS pryč, `Chybi`/onboarding | Motorola, **[MERGE 7a]** |
+| R-14 | archivace (Android 15) | `pm archive cz.ok3nko.pokladna.debug`, obnovit | značka, klíč a plán zachovány | Motorola, informativní [BZ-15] |
 
-Přesný tvar `cmd connectivity airplane-mode` a případných `cmd alarm` ověří tester na API 31 a 35; záložně ručně v Nastavení.
+Přesný tvar `cmd connectivity` a `pm archive` ověří tester; záložně ručně v Nastavení. Jeden proces ručně: `adb shell ps -A | grep cz.ok3nko` (jeden řádek).
 
 ---
 
@@ -772,81 +824,83 @@ Přesný tvar `cmd connectivity airplane-mode` a případných `cmd alarm` ově�
 
 | # | Riziko | Opatření |
 |---|---|---|
-| R1 | OEM/Doze/standby zpozdí doslání | pojistka 6 h, R7, `START`; [fáze 4] návod k baterii |
-| R2 | force-stop zastaví vše do otevření (48 h) | dokumentace, [fáze 4] texty; nejde technicky obejít |
-| R3 | `REPLACE` zruší běžící worker | odložený plán, `PlanovacWorkManagerTest` |
-| R4 | chybná konstanta otisku po aktualizaci zastaví evidenci všem | test na 3 cílech + migrace ze všech `N.db`; A je vratné aktualizací |
-| R5 | `NOT_EXPORTED` nedoručí změnu času | ON_START + kontrola v prodeji; R-7 |
-| R6 | expedited kvóta | `RUN_AS_NON_EXPEDITED`; constraint plánu |
-| R7 | `monotonicVcetneSpanku = true` na OEM neplatí | `SpanekHodinTest`, kontrola za běhu (`29` 2.3) |
-| R8 | nové závislosti, konflikt `androidx.sqlite`/Room | bezpecak, `:androidApp:dependencies`, verification metadata |
-| R9 | Android 16+: zálohovací režim instancuje naši `Application` (opt-out z restricted mode) | záloha nic neobsahuje; `onCreate` jen plánuje (`KEEP`), nic nemaže |
-| R10 | iOS PRODUKCE z Xcode Release | `TREZOR_BEZ_PODPORY` + `RelaceDb` neotevře; B-2 |
-| R11 | velikost 7d | volitelné oddělení 7e (kap. 1) |
+| R1 | Doze/standby/OEM zpozdí doslání i R7 | pojistka 6 h, `START`; [fáze 4] návod k baterii, případně `setAndAllowWhileIdle` |
+| R2 | force-stop, hibernace | přijmout [P7-14], [fáze 4] texty a banner |
+| R3 | `REPLACE` zruší běžící worker | ochrana jen slotu `eet-doslani`, souběhový test |
+| R4 | chybná konstanta otisku zastaví evidenci | test na 3 cílech + migrace ze všech `N.db` + `OTISKY ⊇ vydané`; A vratné aktualizací; cesta ven ve fázi 4 |
+| R5 | `Limit`/odchod do pozadí uprostřed dávky | plán ≤ 60 s (shared), návrh doplnit do `core` |
+| R6 | expedited kvóta | `RUN_AS_NON_EXPEDITED` |
+| R7 | příznak spánku na OEM neplatí | `SpanekHodinTest`, kontrola za běhu |
+| R8 | závislosti, `androidx.sqlite` | `strictly`, ruční kontrola metadat |
+| R9 | Android 16+ zálohovací režim s naší `Application` | `PROPERTY_USE_RESTRICTED_BACKUP_MODE=true`, záloha prázdná |
+| R10 | iOS PRODUKCE z Xcode | platformní konstanta + `TREZOR_BEZ_PODPORY` + B-2 |
+| R11 | `Q7` bez `casFs` (P7-15) | rozhodne autor |
 
 ---
 
 ## 13. Rozhodnutí (souhrn)
 
-| ID | Otázka | Doporučeno | Autor |
+| ID | Otázka | Doporučeno | Kdo |
 |---|---|---|---|
-| P7-1 | rozdělení | A: 7c → [#68] → 7a ∥ 7b → 7d | ano |
-| P7-2 | plánování a D-f | A: časovač v popředí (`commonMain`) + WorkManager vždy | ano |
-| P7-3 | zdroj popředí | A: lifecycle kořenového Composable + keyguard | [D] |
-| P7-4 | síť na pozadí | A: expedited `SIT`, bez FGS | ano |
-| P7-5 | úložiště stavu řady a `casFs` | A: soubor + SHA-256, bez šifrování | ano |
-| P7-6 | vadný soubor | A: cesta opravy s auditem, UI fáze 4 | ano |
-| P7-7 | umístění | A: trezor a hodiny v `core`, ostatní `shared` | [D] |
-| P7-8 | reakce na neshodu otisku | A: `SchemaNeodpovida`, nic nezapsat | ano |
-| P7-9 | forma otisku | A: per objekt, povolené varianty z migrací | [D] |
-| P7-10 | příznak spánku | A: zapnout v 7a po testu na Motorole | ano |
-| P7-11 | upozornění R7 | A: v 7d, žádost o oprávnění fáze 4 | ano |
-| P7-12 | iOS mezitím | A: trezor bez podpory + PRODUKCE neotevřít | [D] |
-| P7-13 | UI požadavky (evidence neběží, odložení, oprava trezoru, PIN 2a, D8, H10) | A: fáze 4 (produkční DB do onboardingu neexistuje) | [D] |
+| P7-1 | rozdělení | A: 7c → 7a ∥ 7b → 7d1 → 7d2 | autor (Q1) |
+| P7-2 | plánování a síť (sloučeno s P7-4 z v1) | A: časovač v popředí + WorkManager + expedited `SIT` | autor (Q2) |
+| P7-3 | zdroj popředí | `ProcessLifecycleOwner` (Android) + keyguard; iOS kořenový Composable | [D] (přehodnoceno OP-13) |
+| P7-5/6 | úložiště stavu řady, vadný soubor | A: soubor + SHA-256, oprava obsluhou s auditem | autor (Q3) |
+| P7-7 | umístění | trezor a hodiny v `core` | [D] |
+| P7-8 | neshoda otisku [ODCHYLKA] | A: PRODUKCE `SchemaNeodpovida` (+ `quick_check`, záznam, notifikace), PG odložení | autor (Q4) |
+| P7-9 | forma otisku | per objekt, syrový text, varianty jen přibývají | [D] |
+| P7-10 | příznak spánku | A: v 7a po testu na Motorole | autor (Q5) |
+| P7-11 | notifikace v 7d2 | součást Q7 | autor (Q7) |
+| P7-12 | iOS mezitím | stub + platformní konstanta | [D] |
+| P7-13 | UI požadavky → fáze 4 | součást Q7 | autor (Q7) |
+| P7-14 | zbytkové riziko force-stop / hibernace | A: přijmout + opatření fáze 4 | autor (Q8) |
+| P7-15 (Q7-1) | Q7 bez načteného času FS | A: zapsat neúplnost a pokračovat | autor (Q6) |
 
 ---
 
 ## 14. Otázky pro autora
 
-Doporučená varianta je první. Každou otázku položí řídicí session dialogem.
+Doporučená varianta je první. Řídicí session je položí dialogem.
 
-**P7-1 – Na kolik PR rozdělit práci na pozadí a platformní služby Androidu?**
-- **A (doporučeno): čtyři menší PR** – ochrana dat hned (nezávisí na PR 8), po merge PR 8 souběžně trezor + hodiny a otisk databáze, nakonec práce na pozadí. Menší diffy, review jednou na konci zůstane spolehlivé, ochrana dat nečeká.
-- B: dva PR – jádro (`core`) a aplikace (`shared` + manifest). Méně režie, ale větší diffy a ochrana dat čeká na PR 8.
-- C: jeden PR. Diff kolem 4 000 řádků, review by bylo nespolehlivé.
+**Q1 (P7-1) – Na kolik PR rozdělit práci na pozadí a platformní služby Androidu?**
+- **A (doporučeno): pět menších PR** – ochrana dat hned; pak souběžně trezor a hodiny a otisk databáze; nakonec práce na pozadí ve dvou krocích (společný kód, pak Android). Malé diffy, spolehlivé review.
+- B: tři PR – ochrana dat, jádro (`core`), aplikace (`shared`). Méně režie, větší diffy (aplikace ~2 200 řádků).
+- C: jeden PR (~4 000 řádků). Review by nebylo spolehlivé.
 
-**P7-2 – Jak plánovat další pokusy o odeslání tržeb?**
-- **A (doporučeno): vlastní časovač, dokud je aplikace na obrazovce, a WorkManager vždy jako pojistka pro pozadí.** Přesné v popředí, nezávislé na WorkManageru, stejný kód poslouží i iPhonu; zdvojené spuštění fronta sloučí.
-- B: jen WorkManager, spouštěč podle stavu v okamžiku běhu. Méně kódu, iPhone ale bude stejně potřebovat vlastní časovač.
-- C: vlastní časovač a WorkManager až při odchodu do pozadí. Pád aplikace v popředí nechá frontu bez plánu do dalšího spuštění.
+**Q2 (P7-2) – Jak plánovat další pokusy o odeslání tržeb a co dělat po obnovení internetu?**
+- **A (doporučeno): vlastní časovač, dokud je aplikace na obrazovce, WorkManager vždy jako pojistka; po obnovení sítě na pozadí krátká prioritní úloha (expedited).** Přesné, nezávislé na WorkManageru, stejný časovač poslouží iPhonu; bez trvalé notifikace.
+- B: totéž, ale po obnovení sítě na pozadí nic zvláštního – počkat na naplánovaný pokus (minuty, u backoffu tržby až hodina). Jednodušší.
+- C: jen WorkManager (bez vlastního časovače). Méně kódu, iPhone bude stejně potřebovat vlastní časovač.
 
-**P7-4 – Co udělat, když se na pozadí obnoví připojení k internetu?**
-- **A (doporučeno): hned krátkou prioritní úlohou (expedited work) doslat čekající tržby.** Bez trvalé notifikace; při vyčerpané systémové kvótě poběží jako běžná úloha.
-- B: nic zvláštního – počkat na naplánovaný pokus (nejvýš 10 min po obnovení sítě). Jednodušší, lhůty to splní.
-- C: službu v popředí s trvalou notifikací. Nedoporučeno: omezení Androidu 12–15, trvalá notifikace, deklarace v Google Play.
+**Q3 (P7-5, P7-6) – Kam na Androidu ukládat stav číselné řady a co dělat, když je ten soubor poškozený?**
+- **A (doporučeno): malý soubor mimo zálohy s kontrolním součtem, bez šifrování; poškozený se nepřepisuje, prodej běží (po 72 h se zastaví) a obsluha ho může výslovně „opravit“ – soubor se odloží, nesmaže, zapíše se audit.** Tlačítko ve fázi 4.
+- B: jako A, navíc hlídat zmizení souboru (soubor se založí se značkou instalace; chybí-li později → stejný postup jako u poškození). Odhalí smazání, ale přidá falešný poplach po pádu.
+- C: soubor podepsaný klíčem z AndroidKeyStore (HMAC). Odhalí přenos souboru jinam, ztráta klíče = nečitelný stav a blokace.
+- D: jako A, ale poškozený soubor opravit automaticky bez obsluhy (s auditem).
 
-**P7-5 – Kam na Androidu ukládat stav číselné řady a čas ověřený Finanční správou?**
-- **A (doporučeno): malý soubor v úložišti aplikace mimo zálohy, s kontrolním součtem, bez šifrování.** Hodnoty nejsou tajné (jsou i v čísle účtenky), soubor přežije poškození databáze; součet odhalí poškození, ne úmyslnou úpravu (tu by stejně provedl jen root).
-- B: soubor podepsaný klíčem z AndroidKeyStore (HMAC). Odhalí přenos souboru jinam, ale přidá další způsob selhání (ztráta klíče = nečitelný stav, blokace po 72 h).
-- C: soubor šifrovaný klíčem z AndroidKeyStore (AES-GCM). Důvěrnost nepotřebujeme, nevýhody jako B.
+**Q4 (P7-8) – Co když produkční databáze při otevření neodpovídá otisku schématu (chybí nebo přebývá trigger, index…)? Zadání říká „jako poškození“; návrh se od něj odchyluje.**
+- **A (doporučeno): nejdřív kontrola integrity – selže-li, jako poškození; jinak databázi neotevřít ani nepřesunout, zapsat záznam mimo databázi a ukázat notifikaci „evidence neběží“; v playgroundu odložit jako poškozenou.** Chyba v aplikaci se opraví aktualizací bez ztráty dat; cestu ven (odložení obsluhou a doslání) přinese fáze 4.
+- B: doslova podle zadání – vždy jako poškození (automaticky odložit, založit novou). Chyba v aplikaci by odložila databázi všem a neodeslané tržby by čekaly na fázi 4.
+- C: otevřít jen pro čtení. Fronta stejně musí zapisovat, přínos jen pro export.
 
-**P7-6 – Co dělat, když je soubor se stavem číselné řady poškozený?**
-- **A (doporučeno): nepřepisovat ho; prodej běží, po 72 h se zastaví; obsluha ho může výslovně „opravit“ (soubor se odloží, nesmaže, zapíše se audit).** Tlačítko v aplikaci přijde ve fázi 4, API a test hned.
-- B: opravit automaticky při prvním zjištění (odložit a začít znovu) s auditem. Méně kroků, ale bez rozhodnutí obsluhy.
-- C: jen dnešní pravidlo – po 72 h prodej stojí bez cesty ven. Odporuje požadavku z review („vadná položka nesmí zastavit prodej natrvalo“).
+**Q5 (P7-10) – Kdy začít věřit, že hodiny Androidu počítají i spánek telefonu (zapnou se blokace prodeje podle času Finanční správy)?**
+- **A (doporučeno): hned v PR 7a po ručním testu na Motorole (telefon zamčený ≥ 30 min, odchylka ≤ 1 s).** Dokumentované chování Androidu, za běhu ho hlídá i kontrola každým měřením.
+- B: až po pilotu. Do té doby odchylka hodin od FS jen varuje.
 
-**P7-8 – Co když databáze při otevření neodpovídá otisku schématu (chybí nebo přebývá trigger, index…)?**
-- **A (doporučeno): databázi neotevřít, nic do ní nezapsat ani ji nepřesunout; evidence stojí, dokud to nevyřeší aktualizace nebo obsluha.** Chyba v aplikaci se opraví aktualizací bez ztráty dat.
-- B: zacházet s ní jako s poškozenou – automaticky odložit a založit novou. Chyba v aplikaci by odložila databázi všem uživatelům a neodeslané tržby by čekaly na fázi 4.
-- C: otevřít jen pro čtení. Fronta stejně musí zapisovat, takže přínos jen pro export.
+**Q6 (P7-15, Q7-1 z `25`) – Smí se zapsat stisk „Zaplaceno“ po restartu číselné řady, když nejde přečíst trezor (není známý čas ověřený FS a pravidlo hodin 4 se přeskočí)?**
+- **A (doporučeno): ano, ale do záznamu stisku a auditu zapsat „neúplná kontrola hodin“.** Platba už proběhla a blokace by evidenci jen posunula (§ 16); v PRODUKCI se čas FS do fáze 5 stejně nezapisuje, takže pravidlo 4 dnes nic nekontroluje.
+- B: zablokovat, dokud trezor nejde přečíst. Přísnější, ale zastaví evidenci už zaplacené tržby.
+- C: ponechat beze změny a vrátit se k tomu ve fázi 5 (s ověřeným podpisem odpovědi).
 
-**P7-10 – Kdy začít věřit, že monotónní hodiny Androidu počítají i spánek telefonu (zapnou se blokace podle času FS)?**
-- **A (doporučeno): v PR 7a po ručním testu spánku na Motorole** (telefon zamčený ≥ 30 min, výsledek do `09`). Je to dokumentované chování Androidu, test ho jen potvrdí; za běhu ho hlídá i kontrola každým měřením.
-- B: až po pilotu. Do té doby by odchylka hodin od FS jen varovala.
+**Q7 (P7-11, P7-13) – Které uživatelské části patří do PR 7 a které až do fáze 4 (MVP)?**
+- **A (doporučeno): v PR 7 jen notifikace (tržby čekají déle než 24 h, evidence neběží) bez žádosti o oprávnění; obrazovky a dialogy (PIN u potvrzení odchylky hodin, texty k varování FS 5, odložení databáze obsluhou, oprava trezoru, žádost o oprávnění) ve fázi 4.** Produkční databáze do onboardingu (fáze 4) stejně nevznikne, takže bez UI nic nechybí.
+- B: všechno včetně notifikací až ve fázi 4. Méně práce teď, plánovač upozornění zůstane neověřený.
+- C: do PR 7 i minimální UI pro odložení databáze a opravu trezoru. PR 7 se zvětší o UI a designéra.
 
-**P7-11 – Má PR 7 už zobrazovat upozornění „tržby čekají déle než 24 h“?**
-- **A (doporučeno): ano – naplánování i notifikace hned, žádost o oprávnění k notifikacím až v onboardingu (fáze 4).** Plánovač bude úplný a otestovaný.
-- B: celé až ve fázi 4. Méně práce teď, riziko, že se na to zapomene.
+**Q8 (P7-14) – Přijímáte zbytkové riziko, že po vynuceném ukončení aplikace (nebo po jejím uspání systémem po měsících nepoužívání) Android nespustí doslání ani upozornění, dokud aplikaci někdo neotevře?**
+- **A (doporučeno): přijmout; ve fázi 4 přidat vysvětlení v onboardingu a po spuštění upozornit, pokud byla aplikace naposledy ukončena vynuceně a čekají tržby.** Technicky to obejít nejde.
+- B: přijmout bez dalších opatření.
+- C: nepřijmout – před ostrým provozem hledat jiné řešení (žádné spolehlivé není známé; ani služba v popředí po vynuceném ukončení neběží).
 
 ---
 
@@ -854,38 +908,106 @@ Doporučená varianta je první. Každou otázku položí řídicí session dial
 
 | Dokument | Co změnit | Kdy |
 |---|---|---|
-| `12` fáze 3 | řádek PR 7 rozdělit na 7c, 7a, 7b, 7d (odkaz `32`); po merge odškrtnout po částech; ř. 65 (KDoc, `MereniProdejeTest`) → 7a; ř. 71–72 → 7c (iOS část → „iOS release“) | po schválení / po merge |
-| `12` fáze 4 | doplnit: žádost o `POST_NOTIFICATIONS`; UI „evidence neběží“ (`RelaceDb.stav`); odložení obsluhou pro `ChybaIo(cekaPriznak)`, `PoskozeniNepotvrzeno(true)`, `SchemaNeodpovida`; oprava trezoru za PINem; PIN 2a, D8, H10, nápověda k hodinám; texty o force-stop a omezení baterie; scope vývojářského režimu | po schválení |
-| `12` „iOS release“ | `IosZarizeniTrezor` podle kap. 3.7 + kontrakt na iPhonu; hodiny iOS s příznakem po testu spánku; BGTask a `NWPathMonitor` nad `PlanovacPozadi`; `RelaceDb` povolí PRODUKCI | po schválení |
+| `12` fáze 3 | řádek PR 7 rozdělit na 7c, 7a, 7b, 7d1, 7d2 (odkaz `32`); ř. 65 → 7a; ř. 71–72 → 7c (iOS → „iOS release“); Q7-1 (P7-15) podle rozhodnutí | po schválení |
+| `12` fáze 4 | `POST_NOTIFICATIONS`, ukazatel R7 (podmínka fáze 4); UI „evidence neběží“; odložení obsluhou (`ChybaIo(cekaPriznak)`, `PoskozeniNepotvrzeno(true)`, `SchemaNeodpovida`) → doslání z odložené DB (O14) – **podmínka ostrého provozu** [EET-3]; oprava trezoru za PINem; PIN 2a, D8, H10, nápověda; texty o force-stop/hibernaci a baterii, banner z `getHistoricalProcessExitReasons`; úvaha `manageSpaceActivity`; plán upozornění i z odložených DB; druhá notifikace 48 h; `setAndAllowWhileIdle` při zpoždění R7 | po schválení |
+| `12` „iOS release“ | kap. 3.7, 8.2 a 0.3: trezor + kontrakt na iPhonu, hodiny s příznakem, BGTask, `NWPathMonitor`, ochrana souborů DB, snímků a příznaku, `UIFileSharingEnabled`/`LSSupportsOpeningDocumentsInPlace`, ATS/`plutil`, entitlements v `check-bundle-id.sh`, `chranenaDataDostupna`, `PRIVACY.md` na iPhonu, `teamId` v `data_extraction_rules`, přepnutí `PRODUKCE_POVOLENA_NA_PLATFORME` s bezpecakem | po schválení |
 | `00` | řádek `32` | po schválení |
-| `11` | příkazy `:androidApp:connectedDebugAndroidTest`, `SpanekHodinTest` (argumenty), `kontrola-manifestu.sh`, skripty bmgr, Doze/bucket/force-stop příkazy (kap. 11.4); Z12/Z12b nové výjimky; `MereniProdejeTest` už existuje | s PR |
-| `16` | kap. 3.4: `Hodiny` (`SystemoveHodiny`, příznak), trezor Android (soubor `noBackupFilesDir/trezor`, kódy, `odlozVadnyStav`), „implementuje `core`/`shared`“, `Konektivita` zrušit (síť řeší `shared`); kap. 3.5: krok 6c otisk; kap. 5.12: skutečná práce na pozadí odkazem na `32`; kap. 11: hrozby H-T1–H-B1 | po merge 7a/7b/7d |
-| `17` | kap. fronta: doslání po obnovení sítě (`SIT`), force-stop zastaví doslání do otevření (48 h) | po merge 7d |
-| `22` | kap. 2.1/4: `SchemaNeodpovida`; kap. 15: řádky PR 7 → splněno / přesunuto do fáze 4 (UI) / iOS release | po merge 7b, 7d |
-| `24` | kap. 2.2: Android úložiště a kódy; kap. 14: řádky PR 7 splněny (kontrakt na zařízení, přechodné kódy, soubor K6, vadná položka); K5 poznámka „nejstarší neukončená chyba“ – beze změny | po merge 7a |
-| `25` | kap. 11: `MereniProdejeTest` hotov; kap. 15/17: řádky PR 7 | po merge 7a |
-| `27` | kap. 2.4 PR 7 Android splněno (factory, `KEEP`, `sharedUserId`); kap. 4.4: kontrola manifestu (M1–M8), AAB dál otevřené | po merge 7c/7d |
-| `28` | kap. 2.2 smlouva `Hodiny` splněna; 7.3/7.4 skutečné spouštěče (tabulka kap. 7.3); R10 uzavřeno | po merge 7d |
-| `29` | kap. 11 splněno (7a, 7d), zbytek fáze 4; `monoNespolehlive` | po merge 7a |
-| `30` | nové sady (`androidApp` device test, kontrola manifestu), ruční scénáře R-1–R-13 | po merge 7d |
-| `19` | kap. 5: NSC hotovo; S10 Android výsledek | po 7c |
-| `09` | S10 (proxy), S11 (záloha/D2D), spánek hodin, `MereniProdejeTest`, R-scénáře | po ručních testech |
-| `08` | stack: WorkManager 2.12.0 (+ `work-testing`) | po merge 7d |
-| `14` | CI job: `kontrola-manifestu.sh` | po merge 7c |
-| `21` | checklist vydání: kontrola manifestu nad podepsaným APK (a AAB) | po merge 7c |
-| `PRIVACY.md` | „ověřeno na zařízení (datum)“; zmínit notifikace bez osobních údajů; WorkManager neukládá osobní údaje | po 7c a 7d |
+| `11` | `:shared:connectedAndroidDeviceTest`, `SpanekHodinTest` (argumenty), `kontrola-manifestu.sh` (`--aab`), skripty bmgr, příkazy R-1–R-14; Z12 výjimky; **„dokud v1 není zmrazená, změna DDL v1 skončí v PG odložením DB, v PRODUKCI `SchemaNeodpovida` (pomůže vymazání dat)“** [OP-7] | s PR |
+| `15`, `30` | podmínka merge PR měnících schéma: `OtiskSchematuTest` + `OtiskMigraceTest` na API 31 [EET-3]; testy na zařízení jen v knihovnách (`androidApp` by smazal debug data) [OP-4] | po merge 7b, 7d2 |
+| `16` | 3.4: `SystemoveHodiny`, trezor Android, kódy, `odlozVadnyStav`, `Konektivita` zrušit; 3.5: kroky otisku (před migrací, 6c); 5.12 → `32`; 11: hrozby kap. 10 | po merge |
+| `17` | doslání po obnovení sítě (`SIT`, 30 s), force-stop/hibernace zastaví doslání do otevření | po merge 7d2 |
+| `21` | checklist: `kontrola-manifestu.sh --aab` nad podepsaným AAB, volání v `build-release.sh` (doplní autor) [BZ-3] | po merge 7c |
+| `22` | 2.1/4: `SchemaNeodpovida`, záznam neshody; 15: řádky PR 7 → splněno / fáze 4 / iOS release; brána „žádná produkční DB před PR 7“ padá po merge 7a, 7c, 7d2 [OP-16] | po merge 7b, 7d2 |
+| `24` | 2.2: Android úložiště, kódy, regex mazání; 14: řádky PR 7 splněny | po merge 7a |
+| `25` | 11: `MereniProdejeTest` hotov; 17: řádek „PR 7 (Q7-1)“ podle Q6 | po merge 7a |
+| `27` | 2.4: továrna, `KEEP`, `logovaniProcesu`; 4.4: M1–M9, AAB přes `--aab` | po merge 7c, 7d2 |
+| `28` | 2.2 `Hodiny` splněno; 7.3 tabulka spouštěčů (kap. 7.3), KDoc `naplanuj` (`Fronta.kt`); 7.4/8.2 plán upozornění i při odložených DB [EET-2]; návrh `naplanuj` při `Limit` v `FrontaEet` [OP-2]; R10 uzavřeno | po merge 7d2 |
+| `29` | 11 splněno (7a, 7d2), zbytek fáze 4 | po merge 7a |
+| `19` | 5: NSC hotovo; S10 Android (R-8) | po 7c |
+| `09` | S10, S11, spánek hodin, `MereniProdejeTest`, R-scénáře | po ručních testech |
+| `08` | stack: WorkManager 2.12.0, `lifecycle-process` výslovně | po merge 7d2 |
+| `14` | CI job `kontrola-manifestu.sh` | po merge 7c |
+| `PRIVACY.md` | datum ověření; notifikace bez osobních údajů; WorkManager neukládá osobní údaje | po 7c a 7d2 |
+| `SECURITY.md` | kontrolní bod: povolení PRODUKCE na iOS jen s bezpecakem [BZ-16] | s 7d1 |
 | `CLAUDE.md` | beze změny | – |
 
 ---
 
 ## 16. Otevřené položky (ověří koder/tester)
 
-- **O-1** `<cross-platform-transfer>` bez `platform-specific-params` (kap. 6.1).
-- **O-2** smazání dat aplikace maže aliasy AndroidKeyStore (R-12).
-- **O-3** WorkManager na API 31+ u expedited nevolá `getForegroundInfo`; limit běhu expedited (zvoleno 2 min).
-- **O-4** doručení `TIME_SET`/`TIMEZONE_CHANGED`/`DATE_CHANGED` přijímači `RECEIVER_NOT_EXPORTED` (R-7).
-- **O-5** `aapt2 dump xmltree` u `res/xml` v APK (zkompilované XML) – cesty souborů po kompilaci zdrojů.
-- **O-6** shoda textu `sqlite_master` mezi JVM, Androidem 12 a iOS (`OtiskSchematuTest`).
+- **O-1** (vyřešeno BZ-5): `cross-platform-transfer` přidán; zbývá ověřit, že parser API 31 sekci ignoruje (R-9).
+- **O-2** (ověřeno bezpecakem): vymazání dat maže namespace AKS; potvrdí R-12.
+- **O-3** expedited na API 31+ bez `getForegroundInfo`; limit běhu (zvoleno 2 min).
+- **O-4** (ověřeno bezpecakem): chráněné broadcasty času s `NOT_EXPORTED`; potvrdí R-7.
+- **O-5** `aapt2 dump xmltree` u zkompilovaných `res/xml` a `bundletool build-apks --mode=universal` s testovacím klíčem.
+- **O-6** textová shoda `sqlite_master` na JVM, API 31, iOS (`OtiskSchematuTest`).
+- **O-7** přibalení `databases/N.db` do testů na Androidu a iOS (`OtiskMigraceTest`).
+- **O-8** název a účinek `PROPERTY_USE_RESTRICTED_BACKUP_MODE`.
+- **O-9** tvar auditu po nápravě neshody otisku bez změny DDL.
+
+---
+
+## 17. Vypořádání review (kolo 1)
+
+### 17.1 Oponent
+
+| Nález | Řešení / kam |
+|---|---|
+| OP-1a souběžné workery a ochrana `REPLACE` | ochrana jen slotu `eet-doslani-<p>`, atomicky pod zámkem, souběhový test (7.4, 11.1) |
+| OP-1b `eet-upozorneni` ruší sám sebe, opakuje se | stejný `cas` → nic, ochrana běžícího, pevné ID, 1× za hranici / 24 h, test (7.8, 11.1) |
+| OP-2 `Limit` nikdo nepřeplánuje | worker při `Limit`/`Chyba` plán 30 s; návrh do `core` jako Dopad `28` (7.2, 7.4, 15) |
+| OP-3 DB při startu nikdo neotevírá | `RelaceDb.poStartu`: PG `ZALOZIT`, PRODUKCE `NEZAKLADAT`, `START` (8.1) |
+| OP-4 testy v `androidApp` neproveditelné, smazaly by data | testy v `:shared:connectedAndroidDeviceTest`; `androidApp` bez instrumentace; jeden proces CI + čistá funkce + ruční kontrola (2, 11) |
+| OP-5 `SpanekHodinTest` ztratí data fáze 1; API | hodnoty argumentem; Motorola API 35, emulátor API 31 (4.2) |
+| OP-6 Q7-1 z `25` kap. 17 | otázka Q6 (P7-15), Dopady `12`, `25` |
+| OP-7 neoznačená odchylka od „jako poškození“ | [ODCHYLKA] v 5.5 a Q4; `quick_check` při neshodě; záznam mimo DB; notifikace z workeru (7.8); PG odložení; poznámka do `11` |
+| OP-8 otisk migrací jen na JVM, množina, „přesně“ | `OtiskMigraceTest` na všech cílech, `OtiskVydaneTest`, výpis jen chybějících variant, definice shody (5.2, 5.4) |
+| OP-9 ruční scénáře bez podmínek merge; R-11 | sloupec zařízení/merge (11.4); R-9 opakovat; R-11 → `UpozorneniWorkerTest` + akce v diagnostice; „otestovaný“ zmírněno (7.8) |
+| OP-10 zastaralý základ | 0.4, 0.5, 3.9 podle `c3296e2` |
+| OP-11 první callback offline | ignorovat jen při validaci už při registraci (7.5) |
+| OP-12 obsah sloučeného manifestu, DB WorkManageru | 0.4, M4/M8, 6.1 |
+| OP-13 `lifecycle-process` už v grafu | P7-3 přehodnoceno na `ProcessLifecycleOwner` (7.3) |
+| OP-14 `opravTrezor` | bez tlačítka v debug, opětovné čtení pod zámkem, audit s výsledkem (3.4) |
+| OP-15 aliasy s prefixem testu | `novy()` maže vše testovacího balíčku (11.1) |
+| OP-16 iOS release položky, `logovaniProcesu`, brána `22` | 0.3, 0.5, 7.9, Dopady |
+| OP-17 opus pro 7b, kontrolor-eet, rozdělení 7d | 7b sonnet + tester opus (výjimka autorem), krátké review kontrolor-eet; 7d1/7d2 (1) |
+| OP-18 otázky autorovi | P7-13 a force-stop autorovi (Q7, Q8), Q6 nová, P7-8 s [ODCHYLKA]; otázky sloučeny na 8 (14) |
+
+### 17.2 Bezpecak
+
+| Nález | Řešení / kam |
+|---|---|
+| BZ-1 oprávnění WorkManageru, allowlist/denylist | `tools:node="remove"` `FOREGROUND_SERVICE`, `SystemForegroundService`; M8 výslovně v 7c (6.1, 6.2) |
+| BZ-2 M4 přesné dvojice, `DiagnosticsReceiver` | M4/M5; receiver odebrán v obou buildech; R-13 zrušen (6.1, 6.2) |
+| BZ-3 AAB | `--aab` (bundletool); Dopad `21`, `build-release.sh` (6.2, 15) |
+| BZ-4 skripty bmgr, kritéria | 6.3 |
+| BZ-5 `cross-platform-transfer` | třetí sekce s `platform-specific-params`, M7, ověření na API 31 (6.1) |
+| BZ-6 `deleteEntry` jen regex značky | 3.2, test 11.1, výjimka Z12 s regexem |
+| BZ-7 `odlozVadnyStav` pod zámkem, cíl, zámek na cestu, release UI | 3.3, 3.4 |
+| BZ-8 WorkManager se v `Zablokovano` inicializuje; továrna v `try`; testy; `valueOf` | 7.4, 11.1 |
+| BZ-9 logy | 5.3, 7.4, 7.5, 7.9 |
+| BZ-10 syrový text, kontrola před migrací, `sqliteKod` | 5.2, 5.3 |
+| BZ-11 rozkmitaná síť | 1× za 30 s, sjednoceno s EET-7 (7.5) |
+| BZ-12 závislosti | 7.4 |
+| BZ-13 M1 rozšířit, restricted backup mode, M9 | 6.1, 6.2 |
+| BZ-14 R-8 pozitivní kontrola | 11.4 |
+| BZ-15 archivace | R-14, 3.5 |
+| BZ-16 iOS konstanta, SECURITY, iOS release | 3.7, 8.2, Dopady |
+| Stanoviska (P7-5 A, volitelná `KOD_TREZOR_CHYBI`, P7-6 A s BZ-7) | Q3 varianty A a B |
+
+### 17.3 Kontrolor-eet
+
+| Nález | Řešení / kam |
+|---|---|
+| EET-1 `Limit` a `ON_STOP` uprostřed dávky | plán ≤ 60 s, test (7.1, 7.2, 11.1); sloučeno s OP-2 |
+| EET-2 upozornění při odložených DB | worker i pojistka notifikují při `OdlozeneDb`; plán v `core` jako Dopad `28`, `12` (7.8, 15) |
+| EET-3 migrační otisk na API 31; cesta ven | podmínka merge PR se změnou schématu (5.4, Dopady `15`/`30`); cesta ven ve fázi 4 jako podmínka ostrého provozu (5.5, Dopady `12`) |
+| EET-4 force-stop, hibernace, vymazání dat | 7.6; otázka Q8; fáze 4 (banner, `manageSpaceActivity`) |
+| EET-5 R7 v Doze, změna času, zrušení, 48 h | 7.8, 4.4; fáze 4 |
+| EET-6 stejná instance, `Neaktivni(CHYBA)` | 8.1, test 11.1 |
+| EET-7 KDoc `naplanuj`, „≤ 10 min“, limit SIT | 3.9, 7.3, 7.5, Dopad `28` |
+| EET-8 = OP-10; kritérium spánku; B-2 | 4.2 sjednoceno s KDoc a `29`; věta o B-2 v hlavičce |
+| Stanoviska (P7-2 A, P7-4 A, P7-8 A, P7-10 A, P7-11 A) | promítnuto do doporučení Q2, Q4, Q5, Q7 |
 
 ---
 
@@ -893,10 +1015,10 @@ Doporučená varianta je první. Každou otázku položí řídicí session dial
 
 - Interní: viz „Vazby“.
 - Android (ověřeno 15. 12. 2026):
-  - [WorkManager – releases](https://developer.android.com/jetpack/androidx/releases/work) (2.12.0, 23. 9. 2026; `work-runtime-ktx` prázdné od 2.9)
-  - [WorkManager – custom configuration](https://developer.android.com/develop/background-work/background-tasks/persistent/configuration/custom-configuration) (odebrání `WorkManagerInitializer`, `Configuration.Provider`)
-  - [WorkManager – define work](https://developer.android.com/develop/background-work/background-tasks/persistent/getting-started/define-work) (expedited, kvóty, backoff)
+  - [WorkManager – releases](https://developer.android.com/jetpack/androidx/releases/work) (2.12.0, 23. 9. 2026)
+  - [WorkManager – custom configuration](https://developer.android.com/develop/background-work/background-tasks/persistent/configuration/custom-configuration)
+  - [WorkManager – define work](https://developer.android.com/develop/background-work/background-tasks/persistent/getting-started/define-work)
   - [WorkManager – manage work](https://developer.android.com/develop/background-work/background-tasks/persistent/how-to/manage-work) (`REPLACE` ruší i běžící práci, limit 10 min)
-  - [Broadcasts](https://developer.android.com/develop/background-work/background-tasks/broadcasts) (`ContextCompat.registerReceiver`, `RECEIVER_NOT_EXPORTED` a systémové broadcasty)
-  - [Auto Backup](https://developer.android.com/identity/data/autobackup) (`data-extraction-rules`, `noBackupFilesDir` vždy vyloučen, D2D u `allowBackup=false`)
-  - [Test backup and restore](https://developer.android.com/identity/data/testingbackup) (bmgr, D2D test mode)
+  - [Broadcasts](https://developer.android.com/develop/background-work/background-tasks/broadcasts)
+  - [Auto Backup](https://developer.android.com/identity/data/autobackup) (`data-extraction-rules`, `cross-platform-transfer`, `noBackupFilesDir`)
+  - [Test backup and restore](https://developer.android.com/identity/data/testingbackup)
