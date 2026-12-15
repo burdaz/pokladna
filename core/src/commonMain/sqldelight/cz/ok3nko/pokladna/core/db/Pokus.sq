@@ -53,6 +53,10 @@ CREATE INDEX pokus_trzba ON pokus_odeslani (trzba_id, id);
 -- docs/25 kap. 2.5 (oponent 6): ověřený čas FS pro kontrolu hodin (datPrijOvereny)
 CREATE INDEX pokus_prijato ON pokus_odeslani (dat_prij) WHERE stav = 'PRIJATO';
 
+-- odchylka_casu_s (PR 8, docs/29 kap. 1.1, 12; DDL beze změny): znaménko "čas zařízení − čas FS", tj. > 0 = hodiny
+-- napřed; plní se jen u PRIJATO prvního zaslání (prvni_zaslani = 1) s platným měřením (v PRODUKCI s ověřeným
+-- podpisem), jinak NULL (opakování, zahozené měření, pokusy před PR 8).
+
 -- D6: pokus vzniká jen jako PROBIHA k čekající tržbě; prvni_zaslani = žádný pokus, který mohl
 -- opustit zařízení (R24, docs/16 kap. 5.4). Obnova (kap. 6.6.2) proto přehrává pokusy v pořadí id.
 CREATE TRIGGER pokus_vznik BEFORE INSERT ON pokus_odeslani
@@ -207,11 +211,13 @@ prerusitBezici:
 UPDATE pokus_odeslani SET stav = 'PRERUSENO', ukonceno = :ukonceno WHERE stav = 'PROBIHA';
 
 -- docs/25 kap. 2.4, 4.1: ověřený čas FS; index pokus_prijato, podmínka částečného indexu literálem (S4).
--- PR 6 (docs/28 kap. 3.4, 13.4; nález 16, bz 3, bz 1) [DOH-8]: tolerance 600 → 300 s (= pravidlo 4 KontrolaHodin)
--- a v PRODUKCI jen s ověřeným podpisem odpovědi (do fáze 5 nikdy). PR 8 nahradí měřením s nejistotou.
+-- PR 8 (docs/29 kap. 1.4, 12): jedna definice ověřeného času FS = platné měření prvního zaslání (odchylka_casu_s se
+-- plní jen u něj: první zaslání, v PRODUKCI ověřený podpis) s |o| + n <= 300 s. :mezDb = VypocetCasu.MEZ_DB_S (287 =
+-- floor((300 000 - 12 000 - 500) / 1 000); nejistota se neukládá, proto konzervativně). Opakování a pokusy před PR 8
+-- (odchylka_casu_s NULL) se nepočítají: pravidlo 4 jen ztratí zdroj (bezpečný směr).
 datPrijOvereny:
-SELECT dat_prij FROM pokus_odeslani WHERE stav = 'PRIJATO' AND abs(dat_prij - dat_odesl) <= 300
-  AND (podpis_overen IS 1 OR (SELECT prostredi FROM db_info WHERE id = 1) IS 'PLAYGROUND')
+SELECT dat_prij FROM pokus_odeslani
+WHERE stav = 'PRIJATO' AND odchylka_casu_s IS NOT NULL AND abs(odchylka_casu_s) <= :mezDb
 ORDER BY dat_prij DESC LIMIT 1;
 
 -- docs/25 kap. 4.1: datum ověřené odpovědí FS (pravidlo 6 OVERIT_DATUM); index pokus_prijato
@@ -272,14 +278,15 @@ SELECT id FROM pokus_odeslani WHERE trzba_id = :id AND stav = 'PRIJATO' ORDER BY
 posledniPrijeti:
 SELECT ukonceno FROM pokus_odeslani WHERE stav = 'PRIJATO' ORDER BY dat_prij DESC LIMIT 1;
 
--- zdroj=POTVRZENI (docs/28 kap. 13.4) [DOH-8]: jen první zaslání (fsNemohlVidet)
+-- zdroj=POTVRZENI (docs/28 kap. 13.4) [DOH-8]: jen první zaslání (fsNemohlVidet); PR 8 (docs/29 kap. 10.1 bod 9):
+-- jen s platným měřením (odchylka_casu_s IS NOT NULL), takže zahozené měření kontrolu nespotřebuje
 prvniPrijatoPo:
 SELECT EXISTS (SELECT 1 FROM pokus_odeslani WHERE stav = 'PRIJATO' AND prvni_zaslani = 1
-                 AND ukonceno >= :cas AND id != :krome);
+                 AND odchylka_casu_s IS NOT NULL AND ukonceno >= :cas AND id != :krome);
 
 prijatoShodnePo:
 SELECT EXISTS (SELECT 1 FROM pokus_odeslani WHERE stav = 'PRIJATO' AND prvni_zaslani = 1
-                 AND ukonceno >= :cas AND abs(dat_prij - ukonceno) <= 300);
+                 AND odchylka_casu_s IS NOT NULL AND ukonceno >= :cas AND abs(dat_prij - ukonceno) <= 300);
 
 -- Noční rozhodnutí (vstupy F10 (a)): poslední ukončené pokusy pro detekci opakovaného SIT s výjimkou programu
 poslednichSText:

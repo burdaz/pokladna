@@ -460,9 +460,12 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
         test: Long? = if (stav == StavPokusu.PRIJATO) testProstredi else null,
         // přijatý pokus s ověřeným podpisem FS (potvrzení mimo PLAYGROUND ho vyžaduje, trzba_potvrzeni_podpis)
         podpisOveren: Long? = if (stav == StavPokusu.PRIJATO) 1 else null,
+        // PR 8: odchylka z platného měření prvního zaslání (> 0 = hodiny napřed), jinak NULL
+        odchylkaCasuS: Long? = null,
     ) = db.pokusQueries.ukoncit(
         stav = stav, duvod = duvod, kodChyby = kodChyby, text = text, pok = pok, datPrij = datPrij, test = test,
-        httpStatus = null, transactionId = transactionId, trvaniMs = null, velikostB = null, odchylkaCasuS = null,
+        httpStatus = null, transactionId = transactionId, trvaniMs = null, velikostB = null,
+        odchylkaCasuS = odchylkaCasuS,
         podpisOveren = podpisOveren, ukonceno = cas, id = pokusId,
     )
 

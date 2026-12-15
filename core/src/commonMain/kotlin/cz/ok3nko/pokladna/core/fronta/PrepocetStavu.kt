@@ -3,6 +3,7 @@ package cz.ok3nko.pokladna.core.fronta
 import co.touchlab.kermit.Logger
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.ZdraviDb
+import cz.ok3nko.pokladna.core.cas.VypocetCasu
 import cz.ok3nko.pokladna.core.db.DbZavrenaException
 import cz.ok3nko.pokladna.core.db.PokladnaDb
 import cz.ok3nko.pokladna.core.model.Spoustec
@@ -135,7 +136,7 @@ internal class PrepocetStavu(
         val ted = hodiny.ted()
         val politika = f.politika()
         val r = repo.cti {
-            val datPrij = pokusQueries.datPrijOvereny().executeAsOneOrNull()?.dat_prij
+            val datPrij = pokusQueries.datPrijOvereny(VypocetCasu.MEZ_DB_S).executeAsOneOrNull()?.dat_prij
             val ref = Lhuty.tedRef(ted, casFs(), datPrij)
             val c = trzbaQueries.souhrnCeka(ref).executeAsOne()
             val o = trzbaQueries.souhrnOdmitnute(ref).executeAsOne()
@@ -306,7 +307,7 @@ internal class PrepocetStavu(
 
     private fun cteniTrzby(db: PokladnaDb, id: Long): StavEetTrzby {
         val t = db.trzbaQueries.stavTrzby(id).executeAsOneOrNull() ?: return StavEetTrzby.Neexistuje
-        val datPrij = db.pokusQueries.datPrijOvereny().executeAsOneOrNull()?.dat_prij
+        val datPrij = db.pokusQueries.datPrijOvereny(VypocetCasu.MEZ_DB_S).executeAsOneOrNull()?.dat_prij
         val ref = Lhuty.tedRef(hodiny.ted(), casFs(), datPrij)
         val lhuta = Lhuty.lhuta(t.dat_trzby, ref)
         val posledni = db.pokusQueries.posledniPokusTrzby(id).executeAsOneOrNull()

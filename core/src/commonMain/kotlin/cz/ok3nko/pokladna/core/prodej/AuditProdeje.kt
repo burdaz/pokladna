@@ -11,6 +11,7 @@ import cz.ok3nko.pokladna.core.rada.VerdiktHodin
  * `porad` (bezpecak N4): `klic=hodnota` oddělené `;`, ASCII, ≤ 200 znaků; nikdy EIČ, IČO, instalace, značka,
  * alias ani Data. Volá se uvnitř zápisové transakce. Běžný prodej a storno audit nepíší.
  */
+@Suppress("TooManyFunctions") // všechny audity prodeje a času na jednom místě – oprávnění hlídá Z17
 internal object AuditProdeje {
     /** `NEVEROHODNY_CAS("duvod=…;ted=…;mez=…")` nejvýš 1× za 10 min pro důvod (budoucí záznam = mimo okno). */
     fun neverohodnyCas(db: PokladnaDb, v: VerdiktHodin.Neverohodne, ted: Long) {
@@ -29,6 +30,57 @@ internal object AuditProdeje {
             TypUdalosti.NEVEROHODNY_CAS,
             "$PREFIX_POTVRZENO" + "duvod=$duvod;ted=$ted;idT=$idT;idC=$idC",
         )
+    }
+
+    /**
+     * `NEVEROHODNY_CAS("duvod=ODCHYLKA_OD_FS;ted=…;mez=<odhad FS>")` – blokace 2a (docs/29 kap. 4.2). Rate-limit
+     * 1× za 10 min řeší volající v paměti podle monotónních hodin (posun `ted` ho neobejde, bz 6).
+     */
+    fun blokaceOdchylky(db: PokladnaDb, v: VerdiktHodin.Neverohodne, ted: Long) {
+        db.udalostQueries.zapsat(ted, TypUdalosti.NEVEROHODNY_CAS, "duvod=${v.duvod};ted=$ted;mez=${v.mez}")
+    }
+
+    /**
+     * `NEVEROHODNY_CAS("potvrzeno;duvod=ODCHYLKA_OD_FS;ted=…;idT=…;idC=…;odchylka=<ms>;pokus=<id>;kryje=<D+D|->")`
+     * (O-C1 A; docs/29 kap. 4.2). Snímek `idT`/`idC` kryje i pravidla 3 a 5 (platí poslední potvrzení, docs/25 4.5).
+     */
+    fun potvrzeniOdchylky(
+        db: PokladnaDb,
+        ted: Long,
+        idT: Long,
+        idC: Long,
+        odchylkaMs: Long,
+        pokusId: Long?,
+        kryje: Set<DuvodNeverohodnehoCasu>,
+    ) {
+        val k = if (kryje.isEmpty()) "-" else kryje.sorted().joinToString("+")
+        db.udalostQueries.zapsat(
+            ted,
+            TypUdalosti.NEVEROHODNY_CAS,
+            PREFIX_POTVRZENO + "duvod=${DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS};ted=$ted;idT=$idT;idC=$idC;" +
+                "odchylka=$odchylkaMs;pokus=${pokusId ?: 0};kryje=$k",
+        )
+    }
+
+    /**
+     * Automatické splnění pravidla 3 nebo 5 živou kotvou (O-C8; docs/29 kap. 4.4):
+     * `NEVEROHODNY_CAS("potvrzeno;duvod=<D>;ted=…;idT=…;idC=…;zdroj=FS;pokus=<kotva>")`. **Jediný volající
+     * `rada/PrideleniCisla.kt`** (Z17, vzor `cisloPropadloPoRestartu`): audit funguje jako oprávnění.
+     */
+    fun potvrzeniKotvou(db: PokladnaDb, duvod: DuvodNeverohodnehoCasu, ted: Long, idT: Long, idC: Long, pokusId: Long) {
+        db.udalostQueries.zapsat(
+            ted,
+            TypUdalosti.NEVEROHODNY_CAS,
+            PREFIX_POTVRZENO + "duvod=$duvod;ted=$ted;idT=$idT;idC=$idC;zdroj=FS;pokus=$pokusId",
+        )
+    }
+
+    /**
+     * `ODCHYLKA_CASU` s hotovým [detail] z `cas/AuditCasu` – spotřeba potvrzení 2a v prodejní transakci (vynucený audit
+     * pásma bez anti-flapu, docs/29 kap. 4.2); detail tvoří výhradně `AuditCasu` (Z17).
+     */
+    fun pasmoFs(db: PokladnaDb, ted: Long, detail: String) {
+        db.udalostQueries.zapsat(ted, TypUdalosti.ODCHYLKA_CASU, detail)
     }
 
     /** `ODCHYLKA_CASU("zdroj=TREZOR;rok=…")` nejvýš 1× za 24 h pro rok. */

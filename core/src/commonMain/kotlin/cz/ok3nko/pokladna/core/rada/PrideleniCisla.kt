@@ -4,6 +4,10 @@ import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.format.PragueTime
 import cz.ok3nko.pokladna.core.PokladnaCore
 import cz.ok3nko.pokladna.core.RozdilRady
+import cz.ok3nko.pokladna.core.cas.HlidaniCasuZaklad
+import cz.ok3nko.pokladna.core.cas.OdhadFs
+import cz.ok3nko.pokladna.core.cas.PotvrzeniOdchylky
+import cz.ok3nko.pokladna.core.cas.VypocetCasu
 import cz.ok3nko.pokladna.core.db.PokladnaDb
 import cz.ok3nko.pokladna.core.model.Pokladna
 import cz.ok3nko.pokladna.core.model.StavCisla
@@ -51,16 +55,63 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
         check(core.driver.currentTransaction() != null) { "predProdejem jen v zápisové transakci" }
         core.overZarizeniProProdej() // [MERGE] (c): výjimka → rollback, nic se nezapíše
         val ted = core.ted()
+        val cas = vstupCasu(ted) // docs/29 kap. 4.2: `ted` a mono se čtou jednou
         val p = pokladna() ?: return Predprodej.Odmitnuto(ProdejVysledek.Nenakonfigurovano)
-        return when (val v = KontrolaHodin.vyhodnot(ted, vstupyHodin(ted))) {
+        // spotřeba potvrzení 2a: vynucený audit pásma bez anti-flapu (kap. 4.2)
+        core.hlidaniCasu.vyzvedniSpotrebu()?.let { AuditProdeje.pasmoFs(this, ted, it) }
+        return when (val v = KontrolaHodin.vyhodnot(ted, vstupyHodin(ted, cas = cas))) {
             is VerdiktHodin.Neverohodne -> {
-                AuditProdeje.neverohodnyCas(this, v, ted)
-                val token = if (v.potvrditLze) TokenPotvrzeni(ted, v.duvod, core.prostredi) else null
-                Predprodej.Odmitnuto(ProdejVysledek.NeverohodnyCas(v.duvod, token))
+                if (v.duvod == DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS) {
+                    // rate-limit 1× za 10 min v paměti podle mono (posun `ted` ho neobejde, bz 6)
+                    if (core.hlidaniCasu.smiZapsatBlokaci(cas.mono)) AuditProdeje.blokaceOdchylky(this, v, ted)
+                } else {
+                    AuditProdeje.neverohodnyCas(this, v, ted)
+                }
+                Predprodej.Odmitnuto(neverohodnyCas(v, ted))
             }
 
-            is VerdiktHodin.Ok -> Predprodej.Ok(KontextProdeje(ted, PragueTime.rok(ted), p, varovaniCasu(v, ted)))
+            is VerdiktHodin.Ok -> {
+                zapisAutomatickePotvrzeni(v, ted)
+                Predprodej.Ok(KontextProdeje(ted, PragueTime.rok(ted), p, varovaniCasu(v, ted)))
+            }
         }
+    }
+
+    /** Verdikt s tokenem (lze-li potvrdit); token 2a nese odchylku a `kryje`. */
+    private fun neverohodnyCas(v: VerdiktHodin.Neverohodne, ted: Long): ProdejVysledek.NeverohodnyCas {
+        val token = if (v.potvrditLze) TokenPotvrzeni(ted, v.duvod, core.prostredi, v.odchylkaMs, v.kryje) else null
+        return ProdejVysledek.NeverohodnyCas(v.duvod, token, v.ocekavanyCas, v.kryje)
+    }
+
+    /**
+     * O-C8: audit automatického splnění pravidel 3 a 5 živou kotvou, ve stejné transakci a se stejným `ted` a snímkem
+     * jako přidělení (chrání i po restartu). Jediné místo volání `AuditProdeje.potvrzeniKotvou` (Z17).
+     */
+    private fun PokladnaDb.zapisAutomatickePotvrzeni(v: VerdiktHodin.Ok, ted: Long) {
+        if (v.automatickePotvrzeni.isEmpty()) return
+        val s = ciselnaRadaQueries.snimekId().executeAsOne()
+        v.automatickePotvrzeni.forEach {
+            AuditProdeje.potvrzeniKotvou(this, it, ted, s.idT, s.idC, v.kotvaPokusId ?: 0L)
+        }
+    }
+
+    /** Odhad hodin z kotvy a potvrzení 2a pro kontrolu hodin (kap. 4.2); mono se čte jednou. */
+    private class VstupCasu(val odhad: OdhadFs?, val potvrzeni: PotvrzeniOdchylky?, val mono: Long)
+
+    /**
+     * Odhad z kotvy (nikdy nehází) a potvrzení 2a. Autoritou je DB (poslední audit `potvrzeno;duvod=ODCHYLKA_OD_FS;`
+     * včetně spotřeby); paměť jen doplní spotřebu téhož potvrzení (zápis jejího auditu ještě čeká).
+     */
+    private fun PokladnaDb.vstupCasu(ted: Long): VstupCasu {
+        val h = core.hlidaniCasu
+        val mono = h.monoMs()
+        val odhad = h.odhadProKontrolu(ted, mono)
+        val potvrzeni = odhad?.takeIf { VypocetCasu.jisteNad600(it.odchylkaMs, it.nejistotaMs) }?.let {
+            val db = HlidaniCasuZaklad.potvrzeniZDb(this)
+            val pam = h.potvrzeni()
+            db?.let { d -> if (pam != null && pam.id == d.id && pam.spotrebovano) d.copy(spotrebovano = true) else d }
+        }
+        return VstupCasu(odhad, potvrzeni, mono)
     }
 
     /**
@@ -127,9 +178,10 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
      * věrohodný, jinak výsledek s tokenem potvrzení (lze-li potvrdit). [ted] = tentýž čas, kterým se pak zapíše stisk.
      */
     fun PokladnaDb.hodinyBezAuditu(ted: Long): ProdejVysledek.NeverohodnyCas? {
-        val v = KontrolaHodin.vyhodnot(ted, vstupyHodin(ted)) as? VerdiktHodin.Neverohodne ?: return null
-        val token = if (v.potvrditLze) TokenPotvrzeni(ted, v.duvod, core.prostredi) else null
-        return ProdejVysledek.NeverohodnyCas(v.duvod, token)
+        // automatické splnění pravidel 3 a 5 kotvou se jen vyhodnotí, nezapíše (op 5); zápis až při zaevidování
+        val v = KontrolaHodin.vyhodnot(ted, vstupyHodin(ted, cas = vstupCasu(ted))) as? VerdiktHodin.Neverohodne
+            ?: return null
+        return neverohodnyCas(v, ted)
     }
 
     /**
@@ -140,16 +192,29 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
     fun PokladnaDb.potvrdCas(token: TokenPotvrzeni): ProdejVysledek.NeverohodnyCas? {
         val ted = core.ted()
         // v == null: čas je teď věrohodný, není co potvrzovat
-        val v = KontrolaHodin.vyhodnot(ted, vstupyHodin(ted)) as? VerdiktHodin.Neverohodne ?: return null
+        val v = KontrolaHodin.vyhodnot(ted, vstupyHodin(ted, cas = vstupCasu(ted))) as? VerdiktHodin.Neverohodne
+            ?: return null
         val platny = token.prostredi == core.prostredi && v.duvod == token.duvod && v.potvrditLze &&
-            abs(ted - token.ted) <= OKNO_TOKENU_S
-        if (!platny) {
-            val novy = if (v.potvrditLze) TokenPotvrzeni(ted, v.duvod, core.prostredi) else null
-            return ProdejVysledek.NeverohodnyCas(v.duvod, novy)
-        }
+            abs(ted - token.ted) <= OKNO_TOKENU_S && souhlasiOdchylka(v, token)
+        if (!platny) return neverohodnyCas(v, ted)
         val s = ciselnaRadaQueries.snimekId().executeAsOne()
-        AuditProdeje.potvrzeniCasu(this, v.duvod, ted, s.idT, s.idC)
+        val o = v.odchylkaMs
+        if (v.duvod == DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS && o != null) {
+            AuditProdeje.potvrzeniOdchylky(this, ted, s.idT, s.idC, o, v.kotvaPokusId, v.kryje)
+            val id = udalostQueries.posledniTypu(TypUdalosti.NEVEROHODNY_CAS).executeAsOne().id
+            core.hlidaniCasu.poPotvrzeni(PotvrzeniOdchylky(id, ted, o, spotrebovano = false))
+        } else {
+            AuditProdeje.potvrzeniCasu(this, v.duvod, ted, s.idT, s.idC)
+        }
         return null
+    }
+
+    /** 2a: potvrzení platí jen pro tutéž odchylku (±120 s) a stejná kryta pravidla (docs/29 kap. 4.2). */
+    private fun souhlasiOdchylka(v: VerdiktHodin.Neverohodne, token: TokenPotvrzeni): Boolean {
+        if (v.duvod != DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS) return true
+        val o = v.odchylkaMs
+        val t = token.odchylkaMs
+        return o != null && t != null && abs(o - t) <= VypocetCasu.TOLERANCE_POTVRZENI_MS && v.kryje == token.kryje
     }
 
     /**
@@ -181,6 +246,7 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
             add(VarovaniProdeje.OdlehlyRokVTrezoru(r))
         }
         if (v.predMinimalnimDatem) add(VarovaniProdeje.PredMinimalnimDatem)
+        v.odchylkaS?.let { add(VarovaniProdeje.OdchylkaCasu(it)) }
     }
 
     /**
@@ -191,6 +257,7 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
         ted: Long,
         rokOdlNavic: Int? = null,
         cerstvy: CerstvyTrezor? = null,
+        cas: VstupCasu? = null,
     ): VstupyHodin {
         val prod = core.prostredi == EetEnvironment.PRODUKCE
         val (casDb, rokDb) = vlastniZaznamy()
@@ -205,12 +272,14 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
             prostredi = core.prostredi,
             posledniCasDb = casDb,
             rokyVlastni = rokDb,
-            datPrijOvereny = pokusQueries.datPrijOvereny().executeAsOneOrNull()?.dat_prij,
+            datPrijOvereny = pokusQueries.datPrijOvereny(VypocetCasu.MEZ_DB_S).executeAsOneOrNull()?.dat_prij,
             casFs = casFs,
             rokOdlozenych = listOfNotNull(rokOdlozenych(rok), rokOdlNavic?.takeIf { it <= rok + 1 }).maxOrNull(),
             stavyTrezoru = stavy,
             datumOvereno = prod && (casFs != null || datumOverenoVDb()),
             evidencePrazdna = ciselnaRadaQueries.evidencePrazdna().executeAsOne(),
+            odhadFs = cas?.odhad,
+            potvrzeniOdchylky = cas?.potvrzeni,
         )
     }
 

@@ -36,32 +36,43 @@ class HlidaniCasuTest {
 
     private val bezPotvrzeni = KontextCasu(null, false)
 
+    private val hPg = HlidaniCasuZaklad({ _, _ -> }, null, PLAYGROUND)
+
+    /** PR 8 (docs/29 kap. 1.4): `casFs` jen z platného měření s |o| + n ≤ 300 s (trvání 100 ms → n = 1 050 ms). */
     @Test
     fun casFsMez300JenProdukceAOvereny() {
-        assertTrue(h.vyhodnot(p(300), bezPotvrzeni).ulozitCasFs)
-        assertTrue(h.vyhodnot(p(-300), bezPotvrzeni).ulozitCasFs)
-        assertFalse(h.vyhodnot(p(301), bezPotvrzeni).ulozitCasFs)
-        assertFalse(h.vyhodnot(p(-301), bezPotvrzeni).ulozitCasFs)
-        assertFalse(h.vyhodnot(p(0, PLAYGROUND), bezPotvrzeni).ulozitCasFs)
+        assertTrue(h.vyhodnot(p(298), bezPotvrzeni).ulozitCasFs)
+        assertTrue(h.vyhodnot(p(-298), bezPotvrzeni).ulozitCasFs)
+        assertFalse(h.vyhodnot(p(300), bezPotvrzeni).ulozitCasFs)
+        assertFalse(h.vyhodnot(p(-300), bezPotvrzeni).ulozitCasFs)
+        assertFalse(hPg.vyhodnot(p(0, PLAYGROUND), bezPotvrzeni).ulozitCasFs)
         assertFalse(h.vyhodnot(p(0, prvni = false), bezPotvrzeni).ulozitCasFs)
         assertFalse(h.vyhodnot(p(0, overeno = null), bezPotvrzeni).ulozitCasFs)
         assertFalse(h.vyhodnot(p(0, overeno = false), bezPotvrzeni).ulozitCasFs)
-        assertNull(h.vyhodnot(p(0), bezPotvrzeni).odchylkaPokusuS)
+        assertEquals(0L, h.vyhodnot(p(0), bezPotvrzeni).odchylkaPokusuS)
+        assertNull(h.vyhodnot(p(0, prvni = false), bezPotvrzeni).odchylkaPokusuS)
     }
 
     @Test
     fun zdrojPotvrzeni600Sekund() {
         val k = KontextCasu(PotvrzeniCasu(5, ted - 100), uzVyhodnoceno = false)
-        assertTrue(h.vyhodnot(p(600), k).udalosti.isEmpty())
-        val u = h.vyhodnot(p(601), k).udalosti.single()
+
+        // jen události `zdroj=POTVRZENI` (audit pásma `zdroj=FS` je samostatná věc, `HlidaniCasuT5Test`)
+        fun ZaverCasu.potv() = udalosti.filter { it.detail.startsWith("zdroj=POTVRZENI") }
+        // |o| + n ≤ 600 s: bez události (n = 1 050 ms)
+        assertTrue(h.vyhodnot(p(598), k).potv().isEmpty())
+        val u = h.vyhodnot(p(601), k).potv().single()
         assertEquals(TypUdalosti.ODCHYLKA_CASU, u.typ)
-        assertEquals("zdroj=POTVRZENI;odchylka=601", u.detail)
-        assertEquals("zdroj=POTVRZENI;odchylka=-601", h.vyhodnot(p(-601), k).udalosti.single().detail)
+        // znaménko jednotně: > 0 = hodiny napřed (dat_prij před časem zařízení → záporné)
+        assertEquals("zdroj=POTVRZENI;odchylka=-601", u.detail)
+        assertEquals("zdroj=POTVRZENI;odchylka=601", h.vyhodnot(p(-601), k).potv().single().detail)
         // jen první zaslání, jen jednou, jen po potvrzení (i v PG)
-        assertTrue(h.vyhodnot(p(700, prvni = false), k).udalosti.isEmpty())
-        assertTrue(h.vyhodnot(p(700), KontextCasu(k.potvrzeni, uzVyhodnoceno = true)).udalosti.isEmpty())
-        assertTrue(h.vyhodnot(p(700), bezPotvrzeni).udalosti.isEmpty())
-        assertEquals(1, h.vyhodnot(p(700, PLAYGROUND, overeno = null), k).udalosti.size)
+        assertTrue(h.vyhodnot(p(700, prvni = false), k).potv().isEmpty())
+        assertTrue(h.vyhodnot(p(700), KontextCasu(k.potvrzeni, uzVyhodnoceno = true)).potv().isEmpty())
+        assertTrue(h.vyhodnot(p(700), bezPotvrzeni).potv().isEmpty())
+        assertEquals(1, hPg.vyhodnot(p(700, PLAYGROUND, overeno = null), k).potv().size)
+        // PRODUKCE bez ověřeného podpisu měření zahodí → kontrolu po potvrzení nespotřebuje ani nevyvolá
+        assertTrue(h.vyhodnot(p(700, overeno = null), k).potv().isEmpty())
     }
 
     @Test
@@ -105,7 +116,17 @@ class HlidaniCasuTest {
         val tr = t.trzba()
         val p = t.pokus(tr)
         assertFalse(h.kontext(t.db).uzVyhodnoceno)
+        // zahozené měření (odchylka_casu_s NULL) kontrolu po potvrzení nespotřebuje (docs/29 kap. 10.1 bod 9)
         t.ukonci(p, StavPokusu.PRIJATO, pok = t.pokProstredi(Uuid.random().toString()), datPrij = t.cas)
+        assertFalse(h.kontext(t.db).uzVyhodnoceno)
+        val p2 = t.pokus(t.trzba())
+        t.ukonci(
+            p2,
+            StavPokusu.PRIJATO,
+            pok = t.pokProstredi(Uuid.random().toString()),
+            datPrij = t.cas,
+            odchylkaCasuS = 0,
+        )
         assertTrue(h.kontext(t.db).uzVyhodnoceno)
     }
 
@@ -115,10 +136,22 @@ class HlidaniCasuTest {
         assertTrue(HlidaniCasuZaklad.odchylkaPoPotvrzeni(t.db))
         val p = t.pokus(t.trzba())
         // dat_prij − ukonceno > 300 → neshodné
-        t.ukonci(p, StavPokusu.PRIJATO, pok = t.pokProstredi(Uuid.random().toString()), datPrij = t.cas + 400)
+        t.ukonci(
+            p,
+            StavPokusu.PRIJATO,
+            pok = t.pokProstredi(Uuid.random().toString()),
+            datPrij = t.cas + 400,
+            odchylkaCasuS = -400,
+        )
         assertTrue(HlidaniCasuZaklad.odchylkaPoPotvrzeni(t.db))
         val p2 = t.pokus(t.trzba())
-        t.ukonci(p2, StavPokusu.PRIJATO, pok = t.pokProstredi(Uuid.random().toString()), datPrij = t.cas + 10)
+        t.ukonci(
+            p2,
+            StavPokusu.PRIJATO,
+            pok = t.pokProstredi(Uuid.random().toString()),
+            datPrij = t.cas + 10,
+            odchylkaCasuS = -10,
+        )
         assertFalse(HlidaniCasuZaklad.odchylkaPoPotvrzeni(t.db))
     }
 

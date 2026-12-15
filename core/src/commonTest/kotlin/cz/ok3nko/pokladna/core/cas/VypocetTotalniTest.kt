@@ -86,7 +86,9 @@ class VypocetTotalniTest {
                 )
             }
             val m = VypocetCasu.zmer(p, p.prostredi) as? Mereni.Platne ?: return@repeat
-            VypocetCasu.odhad(m.kotva, TED + rnd.nextLong(-1_000, 100_000), m.kotva.monoMs + rnd.nextLong(-5, 100_000_000), true, 0)
+            val ted = TED + rnd.nextLong(-1_000, 100_000)
+            val mono = m.kotva.monoMs + rnd.nextLong(-5, 100_000_000)
+            VypocetCasu.odhad(m.kotva, ted, mono, zivy = true, maxTrzbaIdPriStartu = 0)
         }
     }
 

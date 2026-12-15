@@ -44,7 +44,8 @@ class NejistaZonaTest {
 
     @Test
     fun mezDbVyplyvaZKonstant() {
-        // MEZ_DB_S = floor((MEZ_OVERENI_MS − MAX_NEJISTOTA_MS − 500) / 1 000) s MAX_NEJISTOTA_MS = MAX_TRVANI_MS/2 + 1 000
+        // MEZ_DB_S = floor((MEZ_OVERENI_MS − MAX_NEJISTOTA_MS − 500) / 1 000)
+        // MAX_NEJISTOTA_MS = MAX_TRVANI_MS / 2 + 1 000
         val maxNejistota = VypocetCasu.MAX_TRVANI_MS / 2 + 1_000
         assertEquals(maxNejistota, VypocetCasu.MAX_NEJISTOTA_MS)
         assertEquals((VypocetCasu.MEZ_OVERENI_MS - maxNejistota - 500) / 1_000, VypocetCasu.MEZ_DB_S)

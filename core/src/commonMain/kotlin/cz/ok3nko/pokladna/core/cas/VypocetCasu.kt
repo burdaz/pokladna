@@ -13,13 +13,7 @@ internal enum class DuvodZahozeni { OPAKOVANI, PODPIS, ROZSAH, MONO_ZPET, TRVANI
  * Kotva = poslední platné měření: čas FS ([casFsMs], střed sekundy `dat_prij`) v okamžiku monotónních hodin
  * [monoMs]; [nejistotaMs] měření. [pokusId] a [trzbaId] nesou původ (O-C8: kotva z tržby tohoto běhu).
  */
-internal class Kotva(
-    val casFsMs: Long,
-    val monoMs: Long,
-    val nejistotaMs: Long,
-    val pokusId: Long,
-    val trzbaId: Long,
-)
+internal class Kotva(val casFsMs: Long, val monoMs: Long, val nejistotaMs: Long, val pokusId: Long, val trzbaId: Long)
 
 /** Výsledek měření jednoho přijetí (docs/29 kap. 1). */
 internal sealed interface Mereni {
@@ -40,13 +34,9 @@ internal class OdhadFs(
 )
 
 /** Potvrzení odchylky obsluhou (2a, docs/29 kap. 4.2): [id] = `udalost.id` auditu, [tS] = `ted` potvrzení. */
-internal data class PotvrzeniOdchylky(
-    val id: Long,
-    val tS: Long,
-    val odchylkaMs: Long,
-    val spotrebovano: Boolean,
-)
+internal data class PotvrzeniOdchylky(val id: Long, val tS: Long, val odchylkaMs: Long, val spotrebovano: Boolean)
 
+@Suppress("TooManyFunctions") // čisté pomocné funkce výpočtu času na jednom místě (kap. 9.1)
 internal object VypocetCasu {
     /** Pásmo `VAROVANI` od dolní meze (`06` kap. 11). */
     const val MEZ_VAROVANI_MS = 120_000L
@@ -123,7 +113,8 @@ internal object VypocetCasu {
         val polovina = divZ(trvaniMs, 2)
         val odchylkaMs = (p.tedOdeslaniS - p.datPrijS) * MS + polovina
         val nejistotaMs = polovina + MS
-        val kotva = Kotva(p.datPrijS * MS + POL_SEKUNDY_MS, p.odeslaniMonoMs + polovina, nejistotaMs, p.pokusId, p.trzbaId)
+        val casFsMs = p.datPrijS * MS + POL_SEKUNDY_MS
+        val kotva = Kotva(casFsMs, p.odeslaniMonoMs + polovina, nejistotaMs, p.pokusId, p.trzbaId)
         return Mereni.Platne(odchylkaMs, nejistotaMs, kotva)
     }
 
@@ -135,11 +126,10 @@ internal object VypocetCasu {
      * Odhad rozdílu hodin z kotvy (kap. 2.2); `null` = nelze (mimo příznak spánku, mono zpět, kotva starší 24 h,
      * hodnoty mimo rozsah). Kotvu nikdy nemaže.
      */
-    @Suppress("ReturnCount") // každá podmínka „nelze odhadnout“ vlastním řádkem
     fun odhad(k: Kotva, tedS: Long, monoMs: Long, zivy: Boolean, maxTrzbaIdPriStartu: Long): OdhadFs? {
-        if (!zivy || !kotvaOk(k) || !monoOk(monoMs) || !vRozsahuS(tedS)) return null
-        if (monoMs < k.monoMs || monoMs - k.monoMs > MAX_STARI_KOTVY_MS) return null
+        val vRozsahu = kotvaOk(k) && monoOk(monoMs) && vRozsahuS(tedS)
         val stariMs = monoMs - k.monoMs
+        if (!zivy || !vRozsahu || stariMs !in 0..MAX_STARI_KOTVY_MS) return null
         val odchylkaMs = tedS * MS + POL_SEKUNDY_MS - (k.casFsMs + stariMs)
         val nejistotaMs = k.nejistotaMs + POL_SEKUNDY_MS + divZ(stariMs, DRIFT_DELITEL)
         return OdhadFs(odchylkaMs, nejistotaMs, true, k.pokusId, k.trzbaId > maxTrzbaIdPriStartu)
@@ -171,9 +161,8 @@ internal object VypocetCasu {
      * měření v ms. `ted` v rozdílu není, takže změna hodin obsluhou kontrolu neovlivní.
      */
     fun nesouladSpanku(stara: Kotva, nova: Kotva): Long? {
-        if (!kotvaOk(stara) || !kotvaOk(nova)) return null
         val dMono = nova.monoMs - stara.monoMs
-        if (dMono < 0 || dMono > MAX_STARI_KOTVY_MS) return null
+        if (!(kotvaOk(stara) && kotvaOk(nova) && dMono in 0..MAX_STARI_KOTVY_MS)) return null
         val rozdil = abs(nova.casFsMs - (stara.casFsMs + dMono))
         val limit = stara.nejistotaMs + nova.nejistotaMs + divZ(dMono, DRIFT_DELITEL) + REZERVA_FS_UZLU_MS
         return rozdil.takeIf { it > limit }
@@ -184,9 +173,10 @@ internal object VypocetCasu {
      * a není spotřebovaná.
      */
     fun potvrzena(p: PotvrzeniOdchylky?, tedS: Long, odhad: OdhadFs?): Boolean {
-        if (p == null || odhad == null || p.spotrebovano || !vRozsahuS(p.tS) || !vRozsahuS(tedS)) return false
-        if (tedS < p.tS || tedS - p.tS > PLATNOST_POTVRZENI_S) return false
-        if (abs(p.odchylkaMs) > MAX_MONO_MS || abs(odhad.odchylkaMs) > MAX_MONO_MS) return false
-        return abs(odhad.odchylkaMs - p.odchylkaMs) <= TOLERANCE_POTVRZENI_MS + odhad.nejistotaMs
+        if (p == null || odhad == null || p.spotrebovano) return false
+        val vCase = vRozsahuS(p.tS) && vRozsahuS(tedS) && tedS - p.tS in 0..PLATNOST_POTVRZENI_S
+        val mez = -MAX_MONO_MS..MAX_MONO_MS
+        val vMezich = p.odchylkaMs in mez && odhad.odchylkaMs in mez
+        return vCase && vMezich && abs(odhad.odchylkaMs - p.odchylkaMs) <= TOLERANCE_POTVRZENI_MS + odhad.nejistotaMs
     }
 }
