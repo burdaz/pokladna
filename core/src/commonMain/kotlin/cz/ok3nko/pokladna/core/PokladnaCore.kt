@@ -23,12 +23,16 @@ import cz.ok3nko.pokladna.core.db.ZapisDb
 import cz.ok3nko.pokladna.core.db.ZaviracDriveru
 import cz.ok3nko.pokladna.core.db.Zaznam
 import cz.ok3nko.pokladna.core.db.obsluhaVyjimek
+import cz.ok3nko.pokladna.core.konfigurace.PoAktivaciCertifikatu
+import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatu
+import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatuImpl
 import cz.ok3nko.pokladna.core.log.Tagy
 import cz.ok3nko.pokladna.core.model.Pokladna
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.platform.BezpecnyTrezor
 import cz.ok3nko.pokladna.core.platform.ERR_SEC_INTERACTION_NOT_ALLOWED
 import cz.ok3nko.pokladna.core.platform.Hodiny
+import cz.ok3nko.pokladna.core.platform.SpravaKlicu
 import cz.ok3nko.pokladna.core.platform.Trezor
 import cz.ok3nko.pokladna.core.platform.ZarizeniTrezor
 import cz.ok3nko.pokladna.core.prodej.DataTrzby
@@ -66,6 +70,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicReference
@@ -545,6 +550,33 @@ class PokladnaCore internal constructor(
 
     /** Konfigurace pokladny (docs/25 kap. 6.5, 9): Z jen přes volbu, PLAYGROUND Z = 0. */
     val konfigurace: KonfiguracePokladny get() = volbaZ
+
+    /** Import certifikátu (docs/31 kap. 5.1): jeden zámek na DB – serializuje i importy přes víc instancí správy. */
+    internal val zamekCertifikatu = Mutex()
+
+    /** Háček po commitu aktivace certifikátu (docs/31 kap. 5.7); výchozí no-op, frontu zapojí PR 4b/PR 6 [MERGE]. */
+    @Volatile
+    internal var poAktivaciCertifikatu: PoAktivaciCertifikatu = PoAktivaciCertifikatu { }
+
+    /**
+     * Správa certifikátu nad úložištěm klíčů [klice] (docs/31 kap. 5 [C1 A]; `shared`: `SpravaKlicuPlatforma`).
+     * Lehký obal – všechny instance téže DB sdílí [zamekCertifikatu].
+     */
+    fun spravaCertifikatu(klice: SpravaKlicu): SpravaCertifikatu = SpravaCertifikatuImpl(this, klice)
+
+    /**
+     * Existují nevyřešené odložené DB (docs/31 kap. 5.2 krok 7 [C8 A]: úklid klíčů pak nic nemaže). Chyba čtení
+     * adresáře = `true` (fail-safe: raději klíč ponechat). Blokující (výpis adresáře).
+     */
+    internal fun maOdlozeneDb(): Boolean = try {
+        odkladani.odlozene().isNotEmpty()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
+        // nečitelný adresář: odložené DB nejde vyloučit → úklid klíčů se odloží
+        true
+    }
+
     private var kontrola: Job? = null
     private var zavreno = false
 

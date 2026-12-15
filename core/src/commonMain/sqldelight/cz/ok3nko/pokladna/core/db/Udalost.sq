@@ -213,3 +213,12 @@ SELECT cas, detail FROM udalost
 WHERE typ IN ('ROZHODNUTI_ZARIZENI', 'KLON_INSTALACE', 'RESTART_RADY', 'ZMENA_POKLADNY')
   AND (instr(detail, ';rucne=') > 0 OR instr(detail, ';posledni=') > 0 OR instr(detail, ';rokOdl=') > 0)
   AND cas >= :od;
+
+-- Audit importu a aktivace certifikátu (docs/31 kap. 5.5): typ pevně v SQL, volá jen
+-- konfigurace/SpravaCertifikatuImpl.kt (kontrola-sql Z17, samostatný záznam). Tvar detailu hlídá
+-- udalost_certifikat_detail, řez udalost_certifikat_rez; AKTIVACE je oprávnění pro certifikat_aktivace_audit.
+zapsatImportCertifikatu:
+INSERT INTO udalost (cas, typ, detail) VALUES (:cas, 'CERTIFIKAT_IMPORT', :detail);
+
+zapsatAktivaciCertifikatu:
+INSERT INTO udalost (cas, typ, detail) VALUES (:cas, 'CERTIFIKAT_AKTIVACE', :detail);

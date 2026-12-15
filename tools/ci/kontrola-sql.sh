@@ -199,6 +199,9 @@ ocekavej 1 "Z12 File.delete()"           "$(vzorek A.kt 'File(a, n).delete()')"
 ocekavej 1 "Z12 deleteIfExists"          "$(vzorek A.kt 'Files.deleteIfExists(p)')"
 ocekavej 1 "Z12 deleteRecursively"       "$(vzorek A.kt 'dir.deleteRecursively()')"
 ocekavej 1 "Z12 deleteDatabase"          "$(vzorek A.kt 'context.deleteDatabase(n)')"
+ocekavej 0 "Z12 deleteEntry v AndroidKlice" "$(vzorekCesta eet/src/androidMain/kotlin/cz/ok3nko/eet/crypto/AndroidKlice.kt 'if (ks.containsAlias(a)) ks.deleteEntry(a)')"
+ocekavej 1 "Z12 deleteEntry jinde"        "$(vzorekCesta eet/src/androidMain/kotlin/cz/ok3nko/eet/crypto/Jine.kt 'ks.deleteEntry(a)')"
+ocekavej 1 "Z12 deleteDatabase v AndroidKlice" "$(vzorekCesta eet/src/androidMain/kotlin/cz/ok3nko/eet/crypto/AndroidKlice.kt 'context.deleteDatabase(n)')"
 ocekavej 1 "Z12 REPLACE_EXISTING"        "$(vzorek A.kt 'Files.move(a, b, StandardCopyOption.REPLACE_EXISTING)')"
 ocekavej 1 "Z12 ATOMIC_MOVE"             "$(vzorek A.kt 'Files.move(a, b, ATOMIC_MOVE)')"
 ocekavej 1 "Z12 removeItemAtPath"        "$(vzorek A.kt 'fm.removeItemAtPath(c, null)')"
@@ -373,6 +376,13 @@ ocekavej 1 "Z17 reference ::qrPoRestartuOdmitnuta" "$(vzorekCesta $K/PokladnaCor
 ocekavej 0 "Z17 label zaplacenoPredRestartem ve VolbaZ" "$(vzorekCesta $K/rada/VolbaZ.kt 'ciselnaRadaQueries.zaplacenoPredRestartem(p).executeAsOne()')"
 ocekavej 0 "Z14c parametr poCommitu mimo prodej/" "$(vzorekCesta $K/rada/A.kt 'fun f(poCommitu: () -> Unit) = poCommitu()')"
 ocekavej 1 "Z14c reference ::poCommitu"  "$(vzorekCesta $K/zarizeni/A.kt 'val f = stavRady::poCommitu')"
+# docs/31 kap. 5.5 (PR 4b): audit a zápis certifikátu jen v konfigurace/SpravaCertifikatuImpl.kt
+ocekavej 0 "Z17 audit certifikátu v SpravaCertifikatuImpl" "$(vzorekCesta $K/konfigurace/SpravaCertifikatuImpl.kt 'udalostQueries.zapsatImportCertifikatu(t, d); udalostQueries.zapsatAktivaciCertifikatu(t, d); certifikatQueries.deaktivovat(); certifikatQueries.aktivovat(id)')"
+ocekavej 1 "Z17 zapsatAktivaciCertifikatu mimo import" "$(vzorekCesta $K/rada/VolbaZ.kt 'udalostQueries.zapsatAktivaciCertifikatu(t, d)')"
+ocekavej 1 "Z17 reference ::zapsatImportCertifikatu" "$(vzorekCesta $K/PokladnaCore.kt 'val f = db.udalostQueries::zapsatImportCertifikatu')"
+ocekavej 1 "Z17 certifikatQueries.aktivovat mimo import" "$(vzorekCesta $K/PokladnaCore.kt 'db.certifikatQueries . aktivovat(id)')"
+ocekavej 1 "Z17 certifikatQueries.vlozit mimo import" "$(vzorekCesta $K/konfigurace/SpravaCertifikatu.kt 'certifikatQueries.vlozit(a, b)')"
+ocekavej 0 "Z17 čtení certifikátu volné" "$(vzorekCesta $K/rada/VolbaZ.kt 'certifikatQueries.eicAktivniho().executeAsOneOrNull()')"
 
 # Známé chyby kontroly (tester 5a, obdoba @Ignore): obejití Z15c/Z15d/Z16 a falešná hlášení. Nepočítají se do
 # selhání; když se kontrola opraví, samotest vyzve přesunout vzorek do ocekavej. Hlavní ochrana jsou triggery DB.
