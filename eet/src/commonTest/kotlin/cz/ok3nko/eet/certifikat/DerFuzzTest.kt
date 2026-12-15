@@ -121,5 +121,6 @@ class DerFuzzTest {
             assertTrue(z.none { it.isISOControl() || it.category == CharCategory.FORMAT }, "iterace $n")
         }
         assertEquals(u.jeSelfSigned, u.subjekt.der.contentEquals(u.vydavatel.der), "iterace $n")
+        KontrolaLeaf.over(u) // nehází ani nad mutovanými údaji
     }
 }
