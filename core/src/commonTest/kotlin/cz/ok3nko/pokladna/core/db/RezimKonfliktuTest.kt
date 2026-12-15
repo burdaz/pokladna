@@ -86,8 +86,10 @@ class RezimKonfliktuTest {
         // součet částek, data_xml, znaménko
         t.sql(t.insert("trzba", t.trzbaRadek() + ("castka_qr" to "1"), "INSERT OR IGNORE"))
         t.sql(t.insert("trzba", t.trzbaRadek() + ("data_xml" to "'<x/>'"), "INSERT OR IGNORE"))
-        t.sql("UPDATE OR IGNORE trzba SET castka_hotove = 4001 WHERE id = $tr")
-        t.sql("UPDATE OR IGNORE trzba SET castka_hotove = -1, castka_qr = 10001 WHERE id = $tr")
+        // rozpad platby: RAISE(ABORT) z trzba_platba_oprava (docs/35 Q2 A) OR IGNORE nepotlačí
+        val platba = "zpusob platby nelze zmenit"
+        t.odmitneSql(platba, "UPDATE OR IGNORE trzba SET castka_hotove = 4001 WHERE id = $tr", "trzba")
+        t.odmitneSql(platba, "UPDATE OR IGNORE trzba SET castka_hotove = -1, castka_qr = 10001 WHERE id = $tr", "trzba")
         assertEquals(pred, t.tabulka("trzba"))
 
         // číslo: uzavren u rezervace, porad_cis neodpovídá (rok, Z, pořadí)

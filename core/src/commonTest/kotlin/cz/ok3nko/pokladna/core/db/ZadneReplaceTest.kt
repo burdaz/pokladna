@@ -254,17 +254,20 @@ class ZadneReplaceTest {
         )
         val aliasA = t.d.dotazString("SELECT alias FROM certifikat WHERE id = ${x.certA}")!!
         val otiskA = t.d.dotazString("SELECT otisk_sha256 FROM certifikat WHERE id = ${x.certA}")!!
+        // konflikt jen na aliasu: jiný otisk se stejným otiskem16 (projde certifikat_alias_presny)
         t.odmitnuto(
             t.insert(
                 "certifikat",
-                t.certifikatRadek(aliasA) + ("otisk_sha256" to lit("f".repeat(64))),
+                t.certifikatRadek(aliasA) + ("otisk_sha256" to lit(otiskA.take(16) + "f".repeat(48))),
                 "INSERT OR REPLACE",
             ),
             msg,
         )
+        // konflikt jen na otisku: s jiným aliasem ho odmítne už certifikat_alias_presny (docs/35 kap. 3.7)
         t.odmitnuto(
             t.insert("certifikat", t.certifikatRadek() + ("otisk_sha256" to lit(otiskA)), "INSERT OR REPLACE"),
             msg,
+            "alias certifikatu neodpovida otisku",
         )
         t.odmitnuto(t.insert("certifikat", mapOf("id" to "${x.certA}") + t.certifikatRadek(), "INSERT OR REPLACE"), msg)
         t.odmitnuto(

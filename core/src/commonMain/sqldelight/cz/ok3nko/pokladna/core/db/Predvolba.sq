@@ -1,0 +1,33 @@
+-- Předvolby položek (docs/35 kap. 3.2, 4). Konfigurace, ne evidence: položka tržby nese snímek názvu a ceny,
+-- predvolba_id je jen vazba pro přehledy. Nemaže se, jen archivuje (aktivni = 0) [Q7 A].
+-- Komentáře jen nad příkazy (S2). Labely pro správu předvoleb přidá PR B (docs/35 kap. 3.9).
+
+CREATE TABLE predvolba (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  nazev TEXT NOT NULL CHECK (length(nazev) BETWEEN 1 AND 100 AND instr(CAST(nazev AS BLOB), zeroblob(1)) = 0),
+  cena_jednotkova INTEGER NOT NULL CHECK (cena_jednotkova BETWEEN 1 AND 9999999999),
+  poradi INTEGER NOT NULL CHECK (poradi BETWEEN 0 AND 9999),
+  aktivni INTEGER NOT NULL DEFAULT 1 CHECK (aktivni IN (0, 1)),
+  vytvoreno INTEGER NOT NULL,
+  zmeneno INTEGER NOT NULL
+);
+
+CREATE INDEX predvolba_poradi ON predvolba (aktivni, poradi, id);
+
+-- D5: UPDATE jde obejít přes SET rowid =
+CREATE TRIGGER predvolba_id_nemenne BEFORE UPDATE ON predvolba WHEN new.id IS NOT old.id
+BEGIN SELECT RAISE(ABORT, 'id predvolby je nemenne'); END;
+
+-- Q7 A: jen archivace; na předvolbu odkazují položky tržeb a rezervací (FK bez akce)
+CREATE TRIGGER predvolba_nemazat BEFORE DELETE ON predvolba
+BEGIN SELECT RAISE(ABORT, 'predvolbu nelze smazat'); END;
+
+vlozit:
+INSERT INTO predvolba (nazev, cena_jednotkova, poradi, vytvoreno, zmeneno)
+VALUES (:nazev, :cenaJednotkova, :poradi, :vytvoreno, :zmeneno);
+
+vlozenoId:
+SELECT last_insert_rowid();
+
+podleId:
+SELECT id, nazev, cena_jednotkova, poradi, aktivni, vytvoreno, zmeneno FROM predvolba WHERE id = :id;

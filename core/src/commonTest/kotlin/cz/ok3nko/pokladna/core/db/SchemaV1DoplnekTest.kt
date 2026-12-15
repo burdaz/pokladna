@@ -77,10 +77,13 @@ class SchemaV1DoplnekTest {
         t.zasahOdmitnuta(t.auditTrzby(a))
         t.sql(upsert + "stav_eet = 'CEKA'")
         assertEquals("CEKA", t.stav(a))
-        // jiné sloupce u ODMITNUTA (oprava způsobu platby) stav_eet neřeší → bez auditu projdou
+        // rozpad platby u ODMITNUTA: docs/35 Q2 A – neměnný (trzba_platba_oprava), stav se nemění
         val b = t.trzba(celkem = 100)
         t.odmitni(b)
-        t.sql("UPDATE trzba SET castka_hotove = 40, castka_qr = 60 WHERE id = $b")
+        val platba = "UPDATE trzba SET castka_hotove = 40, castka_qr = 60 WHERE id = $b"
+        t.odmitneSql("zpusob platby nelze zmenit", platba, "trzba")
+        // dalsi_pokus_po (jiný sloupec) stav_eet ani rozpad neřeší → bez auditu projde
+        t.sql("UPDATE trzba SET dalsi_pokus_po = 7 WHERE id = $b")
         assertEquals("ODMITNUTA", t.stav(b))
     }
 

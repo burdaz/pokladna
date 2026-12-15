@@ -3,16 +3,24 @@
 -- (docs/16 kap. 4.2, kontrola SQL Z3). Komentáře jen nad příkazy (S2: komentář uvnitř CREATE
 -- by se uložil do sqlite_master).
 
+-- Limity prodejce (docs/34 kap. 3.2, docs/35 kap. 3.4a). iban: jen CZ IBAN, za 'CZ' jen číslice (dohoda P6).
+-- qr_zprava: uložená normalizovaná (docs/34 kap. 4.3). Textová pole bez NUL (length() v SQLite končí na NUL);
+-- zeroblob(1) = bajt 0x00 jako BLOB (literál x'00' z docs/35 generátor schématu SQLDelight neprovede – incomplete input).
+-- Ořez, řídicí znaky a Unicode Cf hlídá API.
 CREATE TABLE prodejce (
   id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
-  jmeno TEXT NOT NULL,
+  jmeno TEXT NOT NULL CHECK (length(jmeno) BETWEEN 1 AND 100 AND instr(CAST(jmeno AS BLOB), zeroblob(1)) = 0),
   ico TEXT CHECK (ico IS NULL OR (length(ico) = 8 AND ico NOT GLOB '*[^0-9]*')),
-  adresa TEXT NOT NULL,
-  provozovna TEXT,
-  text_paticka TEXT,
-  vychozi_popis TEXT,
-  iban TEXT CHECK (iban IS NULL OR length(iban) BETWEEN 15 AND 34),
-  qr_zprava TEXT CHECK (qr_zprava IS NULL OR (instr(qr_zprava, '*') = 0 AND length(qr_zprava) <= 60)),
+  adresa TEXT NOT NULL CHECK (length(adresa) BETWEEN 1 AND 200 AND instr(CAST(adresa AS BLOB), zeroblob(1)) = 0),
+  provozovna TEXT CHECK (provozovna IS NULL
+                         OR (length(provozovna) BETWEEN 1 AND 100 AND instr(CAST(provozovna AS BLOB), zeroblob(1)) = 0)),
+  text_paticka TEXT CHECK (text_paticka IS NULL
+                           OR (length(text_paticka) BETWEEN 1 AND 200 AND instr(CAST(text_paticka AS BLOB), zeroblob(1)) = 0)),
+  vychozi_popis TEXT CHECK (vychozi_popis IS NULL
+                            OR (length(vychozi_popis) BETWEEN 1 AND 100 AND instr(CAST(vychozi_popis AS BLOB), zeroblob(1)) = 0)),
+  iban TEXT CHECK (iban IS NULL OR (length(iban) = 24 AND substr(iban, 1, 2) = 'CZ' AND substr(iban, 3) NOT GLOB '*[^0-9]*')),
+  qr_zprava TEXT CHECK (qr_zprava IS NULL OR (length(qr_zprava) BETWEEN 1 AND 60 AND instr(qr_zprava, '*') = 0
+                        AND instr(CAST(qr_zprava AS BLOB), zeroblob(1)) = 0)),
   zmeneno INTEGER NOT NULL
 );
 

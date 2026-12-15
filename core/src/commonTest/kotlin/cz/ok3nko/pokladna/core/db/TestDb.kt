@@ -78,12 +78,14 @@ internal fun poradCis(rok: Int, z: Int, poradi: Long) =
 internal fun SqlDriver.odmitniTrzbu(id: Long) {
     val cert = dotazLong("SELECT id FROM certifikat WHERE aktivni = 1") ?: run {
         val p = if (dotazString("SELECT prostredi FROM db_info WHERE id = 1") == "PRODUKCE") "prod" else "pg"
+        // alias = prefix + otisk16 (certifikat_alias_presny, docs/35 kap. 3.7)
+        val alias = "eet-$p-${"b".repeat(16)}"
         exec(
             "INSERT INTO certifikat (alias, der, otisk_sha256, subjekt, vydavatel, platny_od, platny_do, importovan, " +
-                "aktivni) VALUES ('eet-$p-odmitnuti', zeroblob(400), '${"b".repeat(64)}', 'CN=Test', 'CN=Vydavatel', " +
+                "aktivni) VALUES ('$alias', zeroblob(400), '${"b".repeat(64)}', 'CN=Test', 'CN=Vydavatel', " +
                 "1700000000, 4000000000, 0, 0)",
         )
-        val c = dotazLong("SELECT id FROM certifikat WHERE alias = 'eet-$p-odmitnuti'")!!
+        val c = dotazLong("SELECT id FROM certifikat WHERE alias = '$alias'")!!
         // aktivace s auditem (certifikat_aktivace_audit, docs/31 kap. 5.2)
         exec(
             "INSERT INTO udalost (cas, typ, detail) VALUES (0, 'CERTIFIKAT_AKTIVACE', " +
@@ -422,6 +424,12 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
     fun polozka(trzbaId: Long, poradi: Long = ++poradiPolozky): Long {
         db.polozkaQueries.vlozit(trzbaId, poradi, "Káva", 1000, 5000, 5000)
         return maxId("polozka")
+    }
+
+    /** Předvolba (docs/35 kap. 3.2) přes label `vlozit`; vrací id (vlozenoId platí jen v téže transakci). */
+    fun predvolba(nazev: String = "Káva", cena: Long = 5000, poradi: Long = 0): Long {
+        db.predvolbaQueries.vlozit(nazev, cena, poradi, cas, cas)
+        return maxId("predvolba")
     }
 
     // --- pokusy ---

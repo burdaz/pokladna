@@ -86,7 +86,10 @@ class ImportCertifikatuDoplnekTest {
         val k = ObalKlicu(FakeSpravaKlicu())
         val t = c.t()
         k.poUlozeni = {
-            t.vlozCertifikat(t.certifikatRadek(aliasA) + ("otisk_sha256" to lit("c".repeat(64))))
+            // jiný otisk se stejným otiskem16 = týž alias (certifikat_alias_presny, docs/35 kap. 3.7)
+            t.vlozCertifikat(
+                t.certifikatRadek(aliasA) + ("otisk_sha256" to lit(leafA.otiskSha256.take(16) + "c".repeat(48))),
+            )
         }
         assertEquals(
             ImportVysledek.Odmitnut(DuvodOdmitnutiImportu.KolizeAliasu),

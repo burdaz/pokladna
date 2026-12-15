@@ -59,6 +59,14 @@ CREATE TRIGGER certifikat_vznik_neaktivni BEFORE INSERT ON certifikat
 WHEN new.aktivni IS NOT 0
 BEGIN SELECT RAISE(ABORT, 'certifikat vznika jen neaktivni'); END;
 
+-- docs/31 kap. 14, docs/35 kap. 3.7: alias v přesném tvaru AliasKlice.pro (prefix + prvních 16 znaků otisku), ne jen
+-- prefix (certifikat_prostredi). Řádek s jiným tvarem by fronta trvale odmítla (PROSTREDI_NEPOVOLENO). Fail-closed
+-- i pro NULL. Nevyměnitelný (Z11).
+CREATE TRIGGER certifikat_alias_presny BEFORE INSERT ON certifikat
+WHEN new.alias IS NOT ('eet-pg-' || substr(new.otisk_sha256, 1, 16))
+ AND new.alias IS NOT ('eet-prod-' || substr(new.otisk_sha256, 1, 16))
+BEGIN SELECT RAISE(ABORT, 'alias certifikatu neodpovida otisku'); END;
+
 vlozit:
 INSERT INTO certifikat (alias, der, otisk_sha256, subjekt, eic, vydavatel, vydavatel_aki, root_otisk,
                         politika_oid, platny_od, platny_do, importovan, aktivni)

@@ -100,6 +100,7 @@ CREATE TABLE rezervace_polozka (
   mnozstvi_tisicin INTEGER NOT NULL,
   cena_jednotkova INTEGER NOT NULL,
   cena_celkem INTEGER NOT NULL,
+  predvolba_id INTEGER REFERENCES predvolba (id),
   PRIMARY KEY (porad_cis, poradi)
 );
 

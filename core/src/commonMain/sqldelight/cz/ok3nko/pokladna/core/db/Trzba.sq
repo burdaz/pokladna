@@ -132,12 +132,17 @@ WHEN NOT EXISTS (SELECT 1 FROM trzba WHERE porad_cis = new.porad_cis)
                          AND r.castka_qr = new.castka_qr)))
 BEGIN SELECT RAISE(ABORT, 'trzba neodpovida cislu dokladu'); END;
 
--- Data tržby jsou neměnná bez výjimky – NEvyměnitelný trigger (bz 3, op 3; castka_hotove/castka_qr jsou
--- měnitelné – opravitZpusobPlatby, chrání je CHECK součtu). Sloupce vazby storna hlídá trzba_vazba_nemenna.
+-- Data tržby jsou neměnná bez výjimky – NEvyměnitelný trigger (bz 3, op 3). Rozpad platby (castka_hotove,
+-- castka_qr) hlídá vyměnitelný trzba_platba_oprava, sloupce vazby storna trzba_vazba_nemenna.
 CREATE TRIGGER trzba_data_nemenna
 BEFORE UPDATE OF prostredi, typ, porad_cis, eic_popl, id_jednotky, id_pokl, dat_trzby, celk_trzba,
                  data_xml, vytvoreno ON trzba
 BEGIN SELECT RAISE(ABORT, 'data trzby jsou nemenna'); END;
+
+-- docs/35 kap. 3.5, Q2 A: rozpad platby (castka_hotove, castka_qr) je neměnný. Vyměnitelný (Z11): služba opravy
+-- (fáze 4) ho nahradí variantou s auditem OPRAVA_PLATBY, zámkem uzávěrkou a ročním exportem (docs/35 kap. 6.3).
+CREATE TRIGGER trzba_platba_oprava BEFORE UPDATE OF castka_hotove, castka_qr ON trzba
+BEGIN SELECT RAISE(ABORT, 'zpusob platby nelze zmenit'); END;
 
 -- Vazba storna (O10) je neměnná; vyměnitelný (O11 [F2]) kvůli jediné výjimce N11 (docs/16 kap. 13 O10, fáze 4):
 -- před smazáním roku Y storno z pozdějšího roku převede vazbu na prodej z Y na „bez vazby“: puvodni_trzba_id → NULL,

@@ -590,6 +590,9 @@ class FrontaDoplnekTest {
     fun aliasNesvazanySOtiskemBlokuje() = sCore { a ->
         val f = FrontaTest(a)
         val c = f.otevri(trzeb = 1, cert = false) { t ->
+            // takový řádek odmítne už DB (certifikat_alias_presny, docs/35 kap. 3.7); T4 je druhá vrstva – ověřit
+            // i bez stráže schématu
+            t.sql("DROP TRIGGER certifikat_alias_presny")
             t.vlozCertifikat(t.certifikatRadek(aktivni = true) + ("otisk_sha256" to "'${"f".repeat(64)}'"))
         }
         assertEquals(VysledekDavky.Blokovano(Blokace.PROSTREDI_NEPOVOLENO), realne { c.fronta.zpracuj(Spoustec.RUCNE) })
