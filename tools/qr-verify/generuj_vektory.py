@@ -4,6 +4,11 @@
 Orákulum je knihovna segno (verze a otisk v requirements.txt), alfanumerický režim, korekce M, bez boost_error.
 Vektory jsou matice bez tiché zóny, řádky odshora, bity MSB first, hex malými písmeny.
 
+Před generováním se opraví chyba segno 1.6.6 (`oprav_segno`): `segno.encoder.write_padding_bits` přidá při
+`length % 8 == 0` celý nulový bajt, ISO/IEC 18004:2015 kap. 7.4.10 chce doplnit nuly jen do hranice bajtu
+(`(8 - length % 8) % 8`) a pak pad slova EC 11. Žádný vektor se proto nevynechává (včetně plné kapacity v40
+a SPAYD bez MSG).
+
   .venv/bin/python tools/qr-verify/generuj_vektory.py             # přepíše core/src/commonTest/.../qr/QrZlateVektory.kt
   .venv/bin/python tools/qr-verify/generuj_vektory.py --kontrola   # jen porovná soubor s čerstvě vygenerovaným (exit 1 = liší se)
 
@@ -104,29 +109,33 @@ def kotlin_text(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$") + '"'
 
 
-def segno_pada_spatne(text, verze):
-    """segno 1.6.6 přidá nulový bajt, když proud bitů po ukončovači končí přesně na hranici bajtu (nebo zaplní
-    kapacitu): místo pad slov EC 11 vloží 00, resp. přeteče. Dekodéry to ignorují, ale není to ISO/IEC 18004
-    kap. 7.4.10, proti kterému se kodér ověřuje; takové vektory se vynechají."""
-    n = len(text)
-    bity_poctu = 9 if verze <= 9 else (11 if verze <= 26 else 13)
-    delka = 4 + bity_poctu + (n // 2) * 11 + (n % 2) * 6
-    kapacita = consts.SYMBOL_CAPACITY[verze][consts.ERROR_LEVEL_M]
-    po_ukoncovaci = delka + min(4, kapacita - delka)
-    return po_ukoncovaci % 8 == 0
+def oprav_segno():
+    """Oprava chyby segno 1.6.6 před generováním (žádný vektor se nevynechává).
+
+    `segno.encoder.write_padding_bits` doplňuje nuly do hranice bajtu vzorcem `8 - (length % 8)`, takže když proud
+    bitů po ukončovači končí přesně na hranici bajtu (`length % 8 == 0`), přidá celý nulový bajt 00 místo žádných
+    bitů. ISO/IEC 18004:2015 kap. 7.4.10 žádá doplnit nuly jen do hranice slova, tedy `(8 - length % 8) % 8`
+    (a pak pad slova EC 11 do kapacity). Micro QR (M1, M3) se nemění. Opravený tvar odpovídá normě a kodéru
+    v `QrKoder.datoveBajty`; cílený test: `QrKoderTest.proudKonciNaHraniciBajtuPokracujePadSlovyEc11`."""
+    puvodni = segno.encoder.write_padding_bits
+
+    def write_padding_bits(buff, version, length):
+        if version not in (consts.VERSION_M1, consts.VERSION_M3):
+            buff.extend([0] * ((8 - (length % 8)) % 8))
+
+    if puvodni.__name__ != "write_padding_bits":
+        sys.exit("segno.encoder.write_padding_bits nenalezeno, oprava se nedá použít")
+    segno.encoder.write_padding_bits = write_padding_bits
 
 
 def vygeneruj():
     if segno.__version__ != SEGNO_VERZE:
         sys.exit("Očekáváno segno %s, nainstalováno %s" % (SEGNO_VERZE, segno.__version__))
+    oprav_segno()
     radky = []
-    vynechano = []
     for text, verze, maska in vektory():
         qr = segno.make(text, error="m", version=verze, mode="alphanumeric", mask=maska, micro=False,
                         boost_error=False)
-        if segno_pada_spatne(text, qr.version):
-            vynechano.append(text[:30])
-            continue
         velikost = len(qr.matrix)
         assert velikost == 17 + 4 * qr.version, (velikost, qr.version)
         radky.append(
@@ -145,6 +154,8 @@ def vygeneruj():
     hlavicka = (
         "// GENEROVÁNO nástrojem tools/qr-verify/generuj_vektory.py (segno %s, alfanumerický režim, korekce M).\n"
         "// Neupravovat ručně; kontrola: .venv/bin/python tools/qr-verify/generuj_vektory.py --kontrola\n"
+        "// Před generováním opravena chyba segno 1.6.6: write_padding_bits přidá při length %% 8 == 0 celý nulový bajt;\n"
+        "// ISO/IEC 18004:2015 kap. 7.4.10 chce nuly jen do hranice bajtu ((8 - length %% 8) %% 8), pak pad slova EC 11.\n"
         "@file:Suppress(\"ktlint:standard:max-line-length\", \"MaxLineLength\", \"MatchingDeclarationName\")\n\n"
         "package cz.ok3nko.pokladna.core.qr\n\n"
         "/** Zlatý vektor: vstup ([pevnaVerze], [pevnaMaska] null = automaticky), očekávaná [verze], [maska] a matice. */\n"

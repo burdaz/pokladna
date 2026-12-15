@@ -91,6 +91,37 @@ class QrKoderTest {
         for (v in 1..40) assertEquals(ocekavano[v - 1], QrKoder.pocetDatovychSlov(v), "verze $v")
     }
 
+    /**
+     * Proud bitů po ukončovači končí přesně na hranici bajtu (ISO/IEC 18004 kap. 7.4.10): žádné vyrovnávací nuly
+     * a datové bajty pokračují pad slovy EC 11, nikoli bajtem 00 (chyba segno 1.6.6, kvůli níž se vektory vynechávaly).
+     */
+    @Test
+    fun proudKonciNaHraniciBajtuPokracujePadSlovyEc11() {
+        // 10 znaků ve verzi 1: 4 + 9 + 5 · 11 = 68 b, s ukončovačem 72 b = 9 bajtů
+        val hodnoty = IntArray(10) { 10 } // „AAAAAAAAAA“
+        val data = QrKoder.datoveBajty(hodnoty, 1)
+        assertEquals(16, data.size)
+        assertContentEquals(
+            intArrayOf(0xEC, 0x11, 0xEC, 0x11, 0xEC, 0x11, 0xEC),
+            data.copyOfRange(9, 16),
+        )
+        // obecně: kdykoli data po ukončovači končí na hranici bajtu a nezaplní kapacitu, následuje EC
+        for (verze in 1..40) {
+            val bityPoctu = if (verze <= 9) 9 else if (verze <= 26) 11 else 13
+            val kapacita = QrKoder.pocetDatovychSlov(verze)
+            for (znaku in 0..(kapacita * 8 / 11 * 2 + 2)) {
+                val bity = 4 + bityPoctu + (znaku / 2) * 11 + (znaku % 2) * 6
+                if (bity > kapacita * 8) continue
+                val sUkoncovacem = bity + minOf(4, kapacita * 8 - bity)
+                val bajtu = sUkoncovacem / 8
+                if (sUkoncovacem % 8 != 0 || bajtu >= kapacita) continue
+                val d = QrKoder.datoveBajty(IntArray(znaku) { 10 }, verze)
+                assertEquals(0xEC, d[bajtu], "v$verze, $znaku znaků")
+                if (bajtu + 1 < kapacita) assertEquals(0x11, d[bajtu + 1], "v$verze, $znaku znaků")
+            }
+        }
+    }
+
     @Test
     fun hraniceKapacity() {
         val cyklus = QrKoder.ALFANUMERICKE_ZNAKY.repeat(80)
