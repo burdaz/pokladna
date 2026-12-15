@@ -116,6 +116,9 @@ class BackoffLhutyTest {
         assertTrue(PolitikaProstredi.aliasOdpovida("eet-pg-0123456789abcdef", PLAYGROUND))
         assertFalse(PolitikaProstredi.aliasOdpovida("eet-prod-0123456789abcdef", PLAYGROUND))
         assertFalse(PolitikaProstredi.aliasOdpovida("eet-pg-0123456789abcdef", PRODUKCE))
+        // po merge 4b přesný tvar AliasKlice (otisk16 malou hex), ne jen prefix
+        assertFalse(PolitikaProstredi.aliasOdpovida("eet-pg-xyz", PLAYGROUND))
+        assertFalse(PolitikaProstredi.aliasOdpovida("eet-pg-0123456789ABCDEF", PLAYGROUND))
     }
 
     /** Tripwire (kap. 10.3): brána B-2 zůstává zavřená v obou vrstvách, dokud fáze 5 nedodá ověření podpisu. */

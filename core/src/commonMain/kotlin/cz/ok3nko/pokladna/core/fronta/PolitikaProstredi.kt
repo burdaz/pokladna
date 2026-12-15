@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.core.fronta
 
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.eet.certifikat.AliasKlice
 import cz.ok3nko.eet.transport.OVERENI_PODPISU_ODPOVEDI
 import cz.ok3nko.pokladna.core.db.RezimDb
 
@@ -29,9 +30,9 @@ internal object PolitikaProstredi {
         else -> null
     }
 
-    /** Prefix aliasu certifikátu podle prostředí DB (D12, bz 6). */
-    fun aliasOdpovida(alias: String, prostredi: EetEnvironment): Boolean = when (prostredi) {
-        EetEnvironment.PLAYGROUND -> alias.startsWith("eet-pg-")
-        EetEnvironment.PRODUKCE -> alias.startsWith("eet-prod-")
-    }
+    /**
+     * Alias certifikátu odpovídá prostředí DB (D12, bz 6): přesný tvar `AliasKlice` (prefix prostředí + otisk16);
+     * literály prefixů jen v `AliasKlice.kt` (kontrola-klice K6, PR 4b).
+     */
+    fun aliasOdpovida(alias: String, prostredi: EetEnvironment): Boolean = AliasKlice.platny(prostredi, alias)
 }
