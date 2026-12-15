@@ -24,6 +24,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 /**
  * docs/32 kap. 3.4, 11.2: `PokladnaCore.opravTrezor` – opětovné čtení pod zámkem, `NeniCo` pro jiné kódy a PG,
@@ -219,7 +220,7 @@ class OpravaTrezoruTest {
         var zavreni: Deferred<Unit>? = null
         o.trezor.priOdlozeni = {
             zavreni = GlobalScope.async(Dispatchers.Default) { c.zavri() }
-            Thread.sleep(300) // zavření už běží a čeká na rozběhnutou zápisovou operaci
+            drz(300) // zavření už běží a čeká na rozběhnutou zápisovou operaci
         }
         assertEquals(OpravaTrezoru.Ok, c.opravTrezor())
         realne { zavreni?.await() }
@@ -235,7 +236,7 @@ class OpravaTrezoruTest {
         val c = o.produkce()
         c.stavRady.limitCteni = 300.milliseconds
         o.trezor.stavyVysledek = vadny
-        o.trezor.priCteniStavu = { Thread.sleep(1_500) }
+        o.trezor.priCteniStavu = { drz(1_500) }
         assertEquals(OpravaTrezoru.Selhalo(StavRadyTrezor.KOD_CASOVY_LIMIT), c.opravTrezor())
         assertEquals(0, o.trezor.odlozeno)
         assertEquals(0, c.udalosti().count { it.contains("op=OPRAVA") })
@@ -248,7 +249,7 @@ class OpravaTrezoruTest {
         val c = o.produkce()
         c.stavRady.limitCteni = 300.milliseconds
         o.trezor.stavyVysledek = vadny
-        o.trezor.priZapisuStavu = { Thread.sleep(1_500) }
+        o.trezor.priZapisuStavu = { drz(1_500) }
         c.stavRady.poCommitu(StavRady(ROK, 1, 5)) // rozběhne zápis, který drží zámek
         assertEquals(OpravaTrezoru.Selhalo(StavRadyTrezor.KOD_CASOVY_LIMIT), c.opravTrezor())
         assertEquals(0, o.trezor.odlozeno)
@@ -264,7 +265,7 @@ class OpravaTrezoruTest {
         val c = o.produkce()
         c.stavRady.limitCteni = 300.milliseconds
         var n = 0
-        o.trezor.priCteniStavu = { if (n++ == 0) Thread.sleep(1_500) }
+        o.trezor.priCteniStavu = { if (n++ == 0) drz(1_500) }
         c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok() // čtení vyprší, prodej běží
         assertTrue(c.stavRady.cteniSelhalo)
         val stare = checkNotNull(c.stavRady.bezicimCtenim)
@@ -342,6 +343,15 @@ class OpravaTrezoruTest {
         job.join()
         assertEquals(1, o.trezor.odlozeno, "přejmenování proběhlo")
         assertTrue(c.udalosti().contains("TREZOR_NEDOSTUPNY|op=OPRAVA;kod=$KOD_TREZOR_VADNY;vysledek=OK"))
+    }
+
+    /** Aktivní čekání (commonTest nemá blokující `sleep`): zaseklé čtení nebo zápis trezoru. */
+    private fun drz(ms: Long) {
+        val od = TimeSource.Monotonic.markNow()
+        @Suppress("ControlFlowWithEmptyBody")
+        while (od.elapsedNow() < ms.milliseconds) {
+            // zaseklý Keychain/AndroidKeyStore
+        }
     }
 
     private val k5 = ProdejVysledek.ZarizeniNeovereno(DuvodBlokaceProdeje.TREZOR_DLOUHODOBE)
