@@ -259,6 +259,7 @@ class VycetCheckTest {
         t.sql("DROP TRIGGER qr_po_restartu")
         t.sql("DROP TRIGGER udalost_overeni_spojeni")
         t.sql("DROP TRIGGER udalost_certifikat_detail")
+        t.sql("DROP TRIGGER udalost_certifikat_rez")
         for (typ in TypUdalosti.entries) t.udalost(typ)
         assertEquals(26L, t.pocet("udalost"))
         assertEquals(kody(TypUdalosti.entries), t.d.radky("SELECT DISTINCT typ FROM udalost", 1).toSet())

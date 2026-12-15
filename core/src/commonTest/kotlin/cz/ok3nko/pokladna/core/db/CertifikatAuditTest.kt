@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.core.db
 
+import cz.ok3nko.pokladna.core.model.StavPokusu
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -92,12 +93,66 @@ class CertifikatAuditTest {
         assertEquals(null, t.aktivni())
     }
 
+    /**
+     * UPDATE OR REPLACE s platným auditem, když je aktivní jiný certifikát: REPLACE by smazal konfliktní aktivní
+     * řádek (index certifikat_jeden_aktivni) – odmítne ho certifikat_nemazat, oba řádky zůstanou beze změny.
+     */
+    @Test
+    fun orReplaceSAuditemPriJinemAktivnim() = sDb { t ->
+        val a = t.certifikat(aktivni = true)
+        val b = t.certifikat(aktivni = false)
+        t.aktivace(t.auditAktivace(b))
+        t.odmitneNekterou(
+            listOf("certifikat nelze smazat", "UNIQUE constraint failed"),
+            "UPDATE OR REPLACE certifikat SET aktivni = 1 WHERE id = $b",
+            "certifikat",
+        )
+        assertEquals(listOf("$a|1", "$b|0"), t.d.radky("SELECT id, aktivni FROM certifikat ORDER BY id", 2))
+    }
+
+    /**
+     * Řez 'pokus=' u AKTIVACE a opakovaného IMPORTu nesmí mířit nad poslední pokus (udalost_certifikat_rez,
+     * nevyměnitelný; bezpecak VYSOKÉ): max + 1 a 10^17 selžou, max a 0 projdou; nový import řez nemá.
+     */
+    @Test
+    fun rezNejvysPoslednimPokusem() = sDb { t ->
+        val rez = "audit certifikatu: rez nad poslednim pokusem"
+        val a = t.certifikat(aktivni = false)
+        // bez pokusů: max = 0
+        t.odmitne(rez, "udalost") { t.aktivace("id=$a;predchozi=-;zmena=NOVY;pokus=1") }
+        t.aktivace("id=$a;predchozi=-;zmena=NOVY;pokus=0")
+        // s pokusy (certPokusu = aktivní certifikát, aktivace s auditem)
+        val tr = t.trzba()
+        t.ukonci(t.pokus(tr), StavPokusu.DOCASNA_CHYBA)
+        t.pokus(tr)
+        val max = t.d.dotazLong("SELECT max(id) FROM pokus_odeslani")!!
+        val e17 = "1" + "0".repeat(17)
+        for (n in listOf("${max + 1}", e17)) {
+            t.odmitne(rez, "udalost") { t.aktivace("id=$a;predchozi=-;zmena=ZNOVU;pokus=$n") }
+            t.odmitne(rez, "udalost") { t.import("id=$a;otisk=$otisk;opakovany=1;klic=OBNOVEN;pokus=$n") }
+        }
+        for (n in listOf("$max", "0")) {
+            t.aktivace("id=$a;predchozi=-;zmena=ZNOVU;pokus=$n")
+            t.import("id=$a;otisk=$otisk;opakovany=1;klic=EXISTOVAL;pokus=$n")
+        }
+        t.import("id=$a;otisk=$otisk;zdroj=ROOT;potvrzeno=-")
+        // i kdyby tvar detailu (vyměnitelný trigger) chyběl, řez bez 'pokus=' ani s cizím číslem neprojde
+        t.sql("DROP TRIGGER udalost_certifikat_detail")
+        t.odmitne(rez, "udalost") { t.aktivace("id=$a") }
+        t.odmitne(rez, "udalost") { t.aktivace(null) }
+        t.odmitne(rez, "udalost") { t.aktivace("id=$a;pokus=${max + 1};x") }
+        t.odmitne(rez, "udalost") { t.import("id=$a;opakovany=1;pokus=$e17") }
+    }
+
     /** Všechny tvary z docs/31 kap. 5.5 projdou. */
     @Test
     fun platneTvary() = sDb { t ->
         val a = t.certifikat(aktivni = false)
         val b = t.certifikat(aktivni = false)
         val n18 = "9".repeat(18)
+        // pokus s id 9×18, aby řez s 18 číslicemi nemířil nad poslední pokus (udalost_certifikat_rez)
+        t.vloz("pokus_odeslani", t.pokusRadek(t.trzba()) + ("id" to n18))
+        val odUdalosti = t.maxId("udalost")
         val importy = listOf("ROOT", "SUBCA", "AKI", "ZNAK_TESTU").map { "id=$a;otisk=$otisk;zdroj=$it;potvrzeno=-" } +
             listOf(
                 "id=$a;otisk=$otisk;zdroj=ROOT;potvrzeno=OID_NEZNAME",
@@ -116,7 +171,7 @@ class CertifikatAuditTest {
         for (d in aktivace) t.aktivace(d)
         assertEquals(
             importy + aktivace,
-            t.d.radky("SELECT detail FROM udalost WHERE typ LIKE 'CERTIFIKAT_%' ORDER BY id", 1),
+            t.d.radky("SELECT detail FROM udalost WHERE typ LIKE 'CERTIFIKAT_%' AND id > $odUdalosti ORDER BY id", 1),
         )
         // jiné typy událostí trigger neřeší
         t.db.udalostQueries.zapsat(t.cas, TypUdalosti.MIGRACE, "id=x;cokoli")
@@ -127,6 +182,9 @@ class CertifikatAuditTest {
     fun neplatneTvary() = sDb { t ->
         val a = t.certifikat(aktivni = false)
         val b = t.certifikat(aktivni = false)
+        // jen tvar (udalost_certifikat_detail); horní mez řezu testuje rezNejvysPoslednimPokusem – jinak by u tvarů
+        // s velkým 'pokus=' záleželo na pořadí triggerů
+        t.sql("DROP TRIGGER udalost_certifikat_rez")
         val importy = listOf(
             null,
             "",
@@ -147,6 +205,9 @@ class CertifikatAuditTest {
             "id=$a;otisk=$otisk;zdroj=ROOT;potvrzeno=,OID_NEZNAME",
             "id=$a;otisk=$otisk;zdroj=ROOT;potvrzeno=OID_NEZNAME,,BRZY_KONCI",
             "id=$a;otisk=$otisk;zdroj=ROOT;potvrzeno=OID_NEZNAME,OID_NEZNAME",
+            // duplicita s jiným názvem mezi (replace bez překryvu ji neodhalí – kontrola délky ano)
+            "id=$a;otisk=$otisk;zdroj=ROOT;potvrzeno=OID_NEZNAME,BRZY_KONCI,OID_NEZNAME",
+            "id=$a;otisk=$otisk;zdroj=ROOT;potvrzeno=BRZY_KONCI,OID_NEZNAME,EIC_FRONTA_JINY,BRZY_KONCI",
             "id=$a;otisk=$otisk;zdroj=ROOT;potvrzeno=OID_NEZNAMEBRZY_KONCI",
             "id=$a;otisk=$otisk;zdroj=ROOT;potvrzeno=-;eic=CZ00000019",
             "id=$a;otisk=$otisk;zdroj=ROOT;potvrzeno=--",

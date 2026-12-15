@@ -97,6 +97,7 @@ internal val ZLATY_SEZNAM_V1: List<String> = listOf(
     "trigger:udalost_append_only_d:udalost",
     "trigger:udalost_append_only_u:udalost",
     "trigger:udalost_certifikat_detail:udalost",
+    "trigger:udalost_certifikat_rez:udalost",
     "trigger:udalost_overeni_spojeni:udalost",
     "trigger:udalost_typ_i:udalost",
     "trigger:udalost_typ_u:udalost",

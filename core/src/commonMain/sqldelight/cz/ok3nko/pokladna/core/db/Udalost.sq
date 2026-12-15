@@ -80,7 +80,13 @@ WHEN new.typ IN ('CERTIFIKAT_IMPORT', 'CERTIFIKAT_AKTIVACE') AND NOT coalesce((
                       OR (length(substr(z.r2, z.b + 11)) BETWEEN 1 AND 120
                           AND replace(replace(replace(replace(replace(',' || substr(z.r2, z.b + 11) || ',',
                                 ',OID_NEZNAME,', ','), ',EIC_JINY_NEZ_POKLADNA,', ','), ',EIC_FRONTA_JINY,', ','),
-                                ',VYDAVATEL_PG_NEZNAMY,', ','), ',BRZY_KONCI,', ',') = ',')))
+                                ',VYDAVATEL_PG_NEZNAMY,', ','), ',BRZY_KONCI,', ',') = ','
+                          AND length(substr(z.r2, z.b + 11)) + 1
+                              = (instr(',' || substr(z.r2, z.b + 11) || ',', ',OID_NEZNAME,') > 0) * 12
+                              + (instr(',' || substr(z.r2, z.b + 11) || ',', ',EIC_JINY_NEZ_POKLADNA,') > 0) * 22
+                              + (instr(',' || substr(z.r2, z.b + 11) || ',', ',EIC_FRONTA_JINY,') > 0) * 16
+                              + (instr(',' || substr(z.r2, z.b + 11) || ',', ',VYDAVATEL_PG_NEZNAMY,') > 0) * 21
+                              + (instr(',' || substr(z.r2, z.b + 11) || ',', ',BRZY_KONCI,') > 0) * 11)))
              OR (substr(z.r2, 1, 18) = ';opakovany=1;klic=' AND z.c > 19
                  AND substr(z.r2, 19, z.c - 19) IN ('OBNOVEN', 'EXISTOVAL')
                  AND substr(z.r2, z.c + 7) NOT GLOB '*[^0-9]*' AND length(substr(z.r2, z.c + 7)) BETWEEN 1 AND 18
@@ -98,6 +104,18 @@ WHEN new.typ IN ('CERTIFIKAT_IMPORT', 'CERTIFIKAT_AKTIVACE') AND NOT coalesce((
                      substr(x.d, x.i + 23) AS r2
               FROM (SELECT new.detail AS d, new.typ AS t, instr(new.detail, ';') AS i) x) y) z), 0)
 BEGIN SELECT RAISE(ABORT, 'audit certifikatu: neplatny detail'); END;
+
+-- Cílené ověření triggerů certifikátu (bezpecak VYSOKÉ, kontrolor-eet): řez certifikátu 'pokus=<n>' (docs/31 kap. 5.7)
+-- u CERTIFIKAT_AKTIVACE a opakovaného CERTIFIKAT_IMPORT nesmí mířit nad poslední pokus – jinak by budoucí pokusy
+-- (např. odmítnutí kódem 4 se starým certifikátem) spadly „před řez“. <= (ne =) kvůli obnově zálohy, kde se
+-- aktivace s původním řezem přehrává po pokusech (docs/16 kap. 6.6.2). Fail-closed i bez 'pokus='.
+-- NEvyměnitelný (Z11): smí se jen zpřísnit novým triggerem; tvar detailu hlídá vyměnitelný udalost_certifikat_detail.
+CREATE TRIGGER udalost_certifikat_rez BEFORE INSERT ON udalost
+WHEN (new.typ IS 'CERTIFIKAT_AKTIVACE' OR (new.typ IS 'CERTIFIKAT_IMPORT' AND instr(new.detail, ';opakovany=1;') > 0))
+ AND NOT coalesce(instr(new.detail, ';pokus=') > 0
+                  AND CAST(substr(new.detail, instr(new.detail, ';pokus=') + 7) AS INTEGER)
+                      <= (SELECT coalesce(max(id), 0) FROM pokus_odeslani), 0)
+BEGIN SELECT RAISE(ABORT, 'audit certifikatu: rez nad poslednim pokusem'); END;
 
 CREATE TRIGGER udalost_append_only_u BEFORE UPDATE ON udalost
 BEGIN SELECT RAISE(ABORT, 'udalost je jen pro pripis'); END;
