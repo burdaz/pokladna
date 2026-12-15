@@ -127,6 +127,45 @@ internal abstract class ZarizeniTrezorKontrakt {
         assertEquals(Trezor.Chybi, t.casFs(pg))
     }
 
+    /**
+     * Meze 2026–2099 podle **pražského** roku (SEČ, `PragueTime.rok`), ne UTC: 31. 12. 2025 23:00:00 UTC je už
+     * 1. 1. 2026 v Praze (platné), 31. 12. 2099 23:00:00 UTC už rok 2100 (neplatné). Mimo meze nic nezapíše.
+     */
+    @Test
+    fun casFsMezeRokuVPrazskemCase() {
+        val t = novy()
+        assertFalse(t.ulozCasFs(prod, ZACATEK_2026 - 1), "31. 12. 2025 23:59:59 SEČ")
+        assertEquals(Trezor.Chybi, t.casFs(prod))
+        assertTrue(t.ulozCasFs(prod, ZACATEK_2026), "1. 1. 2026 00:00:00 SEČ = 31. 12. 2025 23:00:00 UTC")
+        assertEquals(Trezor.Nalezeno(ZACATEK_2026), t.casFs(prod))
+        assertFalse(t.ulozCasFs(prod, ZACATEK_2100), "1. 1. 2100 00:00:00 SEČ = 31. 12. 2099 23:00:00 UTC")
+        assertEquals(Trezor.Nalezeno(ZACATEK_2026), t.casFs(prod))
+        assertTrue(t.ulozCasFs(prod, ZACATEK_2100 - 1), "31. 12. 2099 23:59:59 SEČ")
+        assertEquals(Trezor.Nalezeno(ZACATEK_2100 - 1), t.casFs(prod))
+        assertEquals(Trezor.Chybi, t.casFs(pg), "prostředí oddělená")
+    }
+
+    /**
+     * Pořadí vyklízení v rámci roku = pořadí **prvního** zápisu (docs/25 kap. 2.2), ne číslo Z ani poslední zápis:
+     * rok 2026 se plní od Z 9 dolů a Z 9 se před přetečením zvýší – odpadne přesto první (Z 9), pak Z 8.
+     */
+    @Test
+    fun vyklizeniVRamciRokuPodlePrvnihoZapisu() {
+        val t = novy()
+        if (!t.podporujeStavRady) return
+        (9 downTo 1).forEach { z -> assertTrue(t.ulozStavRady(prod, StavRady(2026, z, 1))) }
+        (2027..2028).forEach { r -> (1..9).forEach { z -> assertTrue(t.ulozStavRady(prod, StavRady(r, z, 1))) } }
+        assertTrue(t.ulozStavRady(prod, StavRady(2026, 9, 77))) // zvýšení nemění pořadí prvního zápisu
+        assertTrue(t.ulozStavRady(prod, StavRady(2029, 1, 1)))
+        val po = t.stavy()
+        assertEquals(ZarizeniTrezor.MAX_STAVU_RADY, po.size)
+        assertTrue(po.none { it.rok == 2026 && it.z == 9 }, "odpadla dříve založená (2026, 9): $po")
+        assertTrue(po.any { it.rok == 2026 && it.z == 1 })
+        assertTrue(t.ulozStavRady(prod, StavRady(2029, 2, 1)))
+        assertTrue(t.stavy().none { it.rok == 2026 && it.z == 8 }, "pak (2026, 8)")
+        assertEquals(7, t.stavy().count { it.rok == 2026 })
+    }
+
     @Test
     fun bezPodporyStavu() {
         val t = novy()
@@ -174,6 +213,14 @@ internal abstract class ZarizeniTrezorKontrakt {
         t.podporujeStavRady
         t.prechodneKody
         t.produkcni
+    }
+
+    private companion object {
+        /** 1. 1. 2026 00:00:00 SEČ (= 31. 12. 2025 23:00:00 UTC). */
+        const val ZACATEK_2026 = 1_767_222_000L
+
+        /** 1. 1. 2100 00:00:00 SEČ (= 31. 12. 2099 23:00:00 UTC). */
+        const val ZACATEK_2100 = 4_102_441_200L
     }
 }
 

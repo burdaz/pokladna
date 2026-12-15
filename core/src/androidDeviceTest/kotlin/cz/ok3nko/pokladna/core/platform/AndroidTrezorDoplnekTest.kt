@@ -2,8 +2,10 @@ package cz.ok3nko.pokladna.core.platform
 
 import android.security.keystore.KeyInfo
 import cz.ok3nko.eet.api.EetEnvironment
+import org.junit.Assume.assumeFalse
 import java.io.File
 import java.security.MessageDigest
+import java.util.concurrent.Callable
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -44,14 +46,31 @@ internal class AndroidTrezorDoplnekTest {
 
     private fun trezor() = TrezorTestPomoc.novyTrezor(adresar)
 
+    /** Spustí [vlaken] vláken naráz (společný start) a sečte jejich výsledky (počty chyb). */
+    private fun soubezne(vlaken: Int, prace: (Int) -> Int): Int {
+        val pool = Executors.newFixedThreadPool(vlaken)
+        val start = CountDownLatch(1)
+        val vysledky = (0 until vlaken).map { i ->
+            pool.submit(
+                Callable {
+                    start.await()
+                    prace(i)
+                },
+            )
+        }
+        start.countDown()
+        pool.shutdown()
+        assertTrue(pool.awaitTermination(120, TimeUnit.SECONDS))
+        return vysledky.sumOf { it.get() }
+    }
+
     private fun sha(b: ByteArray) =
         MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 
     /** Tělo + správný součet (aby byla vadná jen zkoumaná část). */
-    private fun sSouctem(telo: String): ByteArray {
-        val b = telo.toByteArray(Charsets.US_ASCII)
-        return b + "sha256=${sha(b)}\n".toByteArray(Charsets.US_ASCII)
-    }
+    private fun sSouctem(telo: String): ByteArray = sSouctem(telo.toByteArray(Charsets.UTF_8))
+
+    private fun sSouctem(b: ByteArray): ByteArray = b + "sha256=${sha(b)}\n".toByteArray(Charsets.US_ASCII)
 
     private fun platne() = SouborTrezoru.serializuj(
         prod,
@@ -68,6 +87,8 @@ internal class AndroidTrezorDoplnekTest {
             it[i] = if (it[i] == 'a'.code.toByte()) 'b'.code.toByte() else 'a'.code.toByte()
         }
         val dvacetOsm = (0 until 28).joinToString("") { radek(2026 + it / 9, it % 9 + 1, it + 1) }
+        val platnyText = String(platne(), Charsets.US_ASCII)
+        val hex = platnyText.substringAfter("sha256=").trim()
         return mapOf(
             "součet" to spatnySoucet,
             "hlavička" to sSouctem("POKLADNA-TREZOR 2\nprostredi=PRODUKCE\n" + radek(2027, 1, 1)),
@@ -77,6 +98,36 @@ internal class AndroidTrezorDoplnekTest {
             "rozsah" to sSouctem(hlavicka + "r=2027;10;1;1\n"),
             "16 KiB" to ByteArray(SouborTrezoru.MAX_BAJTU + 1) { 'x'.code.toByte() },
             "prázdný" to ByteArray(0),
+            // další tvary, které musí skončit -1002 (docs/32 kap. 3.3)
+            "16 KiB s platným začátkem" to (platne() + ByteArray(SouborTrezoru.MAX_BAJTU) { '\n'.code.toByte() }),
+            "ne-ASCII" to sSouctem(hlavicka + "r=2027;1;1;1\nc=18000000é0\n"),
+            "ne-ASCII v hlavičce" to sSouctem("POKLADNA-TREZOR 1\nprostredi=PRODUKCÉ\n"),
+            "chybí sha256" to (hlavicka + radek(2027, 1, 1)).toByteArray(Charsets.US_ASCII),
+            "jen hlavička a součet" to sSouctem("POKLADNA-TREZOR 1\n"),
+            "dva řádky sha256" to sSouctem(hlavicka + "sha256=" + "0".repeat(64) + "\n"),
+            "součet velkými písmeny" to platnyText.replace(hex, hex.uppercase()).toByteArray(Charsets.US_ASCII),
+            "součet krátký" to platnyText.replace(hex, hex.drop(1)).toByteArray(Charsets.US_ASCII),
+            "CRLF" to sSouctem("POKLADNA-TREZOR 1\r\nprostredi=PRODUKCE\r\n"),
+            "bez koncového LF" to platne().copyOf(platne().size - 1),
+            "prázdný řádek" to sSouctem(hlavicka + "\n"),
+            "neznámý řádek" to sSouctem(hlavicka + "x=1\n"),
+            "mezera" to sSouctem(hlavicka + "r=2027; 1;1;1\n"),
+            "5 polí" to sSouctem(hlavicka + "r=2027;1;1;1;1\n"),
+            "3 pole" to sSouctem(hlavicka + "r=2027;1;1\n"),
+            "rok 2025" to sSouctem(hlavicka + "r=2025;1;1;1\n"),
+            "rok 2100" to sSouctem(hlavicka + "r=2100;1;1;1\n"),
+            "Z 0" to sSouctem(hlavicka + "r=2027;0;1;1\n"),
+            "poslední 0" to sSouctem(hlavicka + "r=2027;1;0;1\n"),
+            "poslední 10^7" to sSouctem(hlavicka + "r=2027;1;10000000;1\n"),
+            "záporné" to sSouctem(hlavicka + "r=2027;1;-1;1\n"),
+            "úvodní nula" to sSouctem(hlavicka + "r=2027;01;1;1\n"),
+            "pořadí 0" to sSouctem(hlavicka + "r=2027;1;1;0\n"),
+            "19 číslic" to sSouctem(hlavicka + "r=2027;1;1;1000000000000000000\n"),
+            "čas FS 0" to sSouctem(hlavicka + "c=0\n"),
+            "čas FS rok 2025 (SEČ)" to sSouctem(hlavicka + "c=1767221999\n"),
+            "čas FS rok 2100 (SEČ)" to sSouctem(hlavicka + "c=4102441200\n"),
+            "r za c" to sSouctem(hlavicka + "c=1800000000\n" + radek(2027, 1, 1)),
+            "dvě c" to sSouctem(hlavicka + "c=1800000000\nc=1800000001\n"),
         )
     }
 
@@ -91,6 +142,61 @@ internal class AndroidTrezorDoplnekTest {
             assertFalse(t.ulozCasFs(prod, 1_800_000_100L), popis)
             assertContentEquals(bajty, souborProd.readBytes(), "soubor beze změny: $popis")
         }
+    }
+
+    /** Každý druh vadného souboru jde odložit (cesta opravy): přejmenuje se, obsah zůstane bajtově, nic se nesmaže. */
+    @Test
+    fun kazdyVadnySouborJdeOdlozit() {
+        for ((i, e) in vadneSoubory().entries.withIndex()) {
+            val (popis, bajty) = e
+            val ted = 1_800_000_000L + i
+            souborProd.writeBytes(bajty)
+            val t = TrezorTestPomoc.novyTrezor(adresar) { ted }
+            assertTrue(t.odlozVadnyStav(prod), popis)
+            assertFalse(souborProd.exists(), popis)
+            assertContentEquals(bajty, File(adresar, "stav-produkce.v1.vadny-$ted").readBytes(), popis)
+            assertEquals(Trezor.Nalezeno(emptyList()), t.stavyRady(prod), popis)
+            assertFalse(t.odlozVadnyStav(prod), "chybějící soubor: $popis")
+        }
+        assertEquals(vadneSoubory().size, adresar.listFiles().orEmpty().size, "nic se nesmazalo ani nepřibylo")
+    }
+
+    /** `IOException` (cesta souboru je adresář) → -1001 u čtení, zápisy `false`, odložení `false`, nic se nezmění. */
+    @Test
+    fun adresarMistoSouboruJeMinus1001() {
+        assertTrue(File(souborProd, "uvnitr").mkdirs())
+        val t = trezor()
+        assertEquals(Trezor.Nedostupny(KOD_TREZOR_IO), t.stavyRady(prod))
+        assertEquals(Trezor.Nedostupny(KOD_TREZOR_IO), t.casFs(prod))
+        assertFalse(t.ulozStavRady(prod, StavRady(2027, 1, 1)))
+        assertFalse(t.ulozCasFs(prod, 1_800_000_000L))
+        assertFalse(t.odlozVadnyStav(prod), "nečitelný ≠ vadný")
+        assertTrue(souborProd.isDirectory && File(souborProd, "uvnitr").isDirectory, "adresář zůstal")
+        assertFalse(File(adresar, "stav-produkce.v1.tmp").exists())
+        // druhé prostředí tím netrpí
+        assertTrue(t.ulozStavRady(pg, StavRady(2027, 1, 1)))
+        assertEquals(Trezor.Nalezeno(listOf(StavRady(2027, 1, 1))), t.stavyRady(pg))
+    }
+
+    /** Nečitelný soubor (bez práva čtení) → -1001; zápisy ho nepřepíší (H-T2) ani neodloží. */
+    @Test
+    fun necitelnySouborJeMinus1001ANikdyHoNeprepise() {
+        val bajty = platne()
+        souborProd.writeBytes(bajty)
+        assertTrue(souborProd.setReadable(false, false))
+        try {
+            assumeFalse("proces čte i bez práva čtení (root)", souborProd.canRead())
+            val t = trezor()
+            assertEquals(Trezor.Nedostupny(KOD_TREZOR_IO), t.stavyRady(prod))
+            assertEquals(Trezor.Nedostupny(KOD_TREZOR_IO), t.casFs(prod))
+            assertFalse(t.ulozStavRady(prod, StavRady(2027, 1, 9)))
+            assertFalse(t.ulozCasFs(prod, 1_800_000_100L))
+            assertFalse(t.odlozVadnyStav(prod))
+        } finally {
+            souborProd.setReadable(true, true)
+        }
+        assertContentEquals(bajty, souborProd.readBytes(), "soubor beze změny")
+        assertEquals(Trezor.Nalezeno(listOf(StavRady(2027, 1, 5))), trezor().stavyRady(prod))
     }
 
     @Test
@@ -129,6 +235,68 @@ internal class AndroidTrezorDoplnekTest {
         assertEquals(0, chyby.get())
         val stavy = assertIs<Trezor.Nalezeno<List<StavRady>>>(t.stavyRady(prod)).hodnota
         assertEquals((1..8).map { StavRady(2027, it, 50) }.toSet(), stavy.toSet())
+    }
+
+    /** Souběh nad týmž `(rok, Z)` a časem FS: výsledek = maximum, soubor platný, bez pozůstatku `.tmp`. */
+    @Test
+    fun osmVlaken50ZapisuTehozKliceJeMaximum() {
+        val t = trezor()
+        val chyby = soubezne(8) { i ->
+            (0 until 50).count { n ->
+                val v = n * 8L + i + 1
+                !t.ulozStavRady(prod, StavRady(2027, 1, v)) || !t.ulozCasFs(prod, 1_800_000_000L + v)
+            }
+        }
+        assertEquals(0, chyby)
+        val t2 = trezor()
+        assertEquals(Trezor.Nalezeno(listOf(StavRady(2027, 1, 400))), t2.stavyRady(prod))
+        assertEquals(Trezor.Nalezeno(1_800_000_400L), t2.casFs(prod))
+        assertFalse(File(adresar, "stav-produkce.v1.tmp").exists())
+    }
+
+    /**
+     * [BZ-7] Zámek na **kanonickou** cestu: dvě instance s různě zapsanou cestou k témuž adresáři (`…/x/../x`) se
+     * nepřepisují (read-modify-write bez společného zámku by ztrácel položky).
+     */
+    @Test
+    fun zamekNaKanonickouCestuMeziInstancemi() {
+        val jinak = File(adresar, "../" + adresar.name)
+        assertNotEquals(adresar.path, jinak.path)
+        assertEquals(adresar.canonicalPath, jinak.canonicalPath)
+        val instance = listOf(trezor(), TrezorTestPomoc.novyTrezor(jinak))
+        val chyby = soubezne(8) { i ->
+            val t = instance[i % 2]
+            (1..50).count { n -> !t.ulozStavRady(prod, StavRady(2027, i + 1, n.toLong())) }
+        }
+        assertEquals(0, chyby)
+        val stavy = assertIs<Trezor.Nalezeno<List<StavRady>>>(trezor().stavyRady(prod)).hodnota
+        assertEquals((1..8).map { StavRady(2027, it, 50) }.toSet(), stavy.toSet(), "žádný zápis se neztratil")
+    }
+
+    /**
+     * Pořadí prvního zápisu (`poradi`) přežije novou instanci: `stavyRady` vrací pořadí prvního zápisu a vyklízení
+     * podle roku po znovunačtení odebere dříve založenou položku (shodně s `FakeTrezor` a KDoc).
+     */
+    @Test
+    fun poradiPrezijeNovouInstanci() {
+        val t = trezor()
+        val vse = (9 downTo 1).map { StavRady(2026, it, 1) } +
+            (2027..2028).flatMap { r -> (1..9).map { StavRady(r, it, 1) } }
+        vse.forEach { assertTrue(t.ulozStavRady(prod, it)) }
+        assertTrue(t.ulozStavRady(prod, StavRady(2026, 9, 5))) // zvýšení pořadí nemění
+        val t2 = trezor()
+        assertEquals(
+            listOf(StavRady(2026, 9, 5)) + vse.drop(1),
+            assertIs<Trezor.Nalezeno<List<StavRady>>>(t2.stavyRady(prod)).hodnota,
+        )
+        assertTrue(t2.ulozStavRady(prod, StavRady(2029, 1, 1)))
+        val po = assertIs<Trezor.Nalezeno<List<StavRady>>>(trezor().stavyRady(prod)).hodnota
+        assertEquals(vse.drop(1) + StavRady(2029, 1, 1), po, "odpadla (2026, 9), nová na konci")
+        // další nová položka je opět poslední (pořadí za maximem) a vyklidí se (2026, 8)
+        assertTrue(trezor().ulozStavRady(prod, StavRady(2029, 2, 1)))
+        val po2 = assertIs<Trezor.Nalezeno<List<StavRady>>>(trezor().stavyRady(prod)).hodnota
+        assertEquals(listOf(StavRady(2029, 1, 1), StavRady(2029, 2, 1)), po2.takeLast(2))
+        assertTrue(po2.none { it.rok == 2026 && it.z == 8 })
     }
 
     @Test
@@ -198,9 +366,35 @@ internal class AndroidTrezorDoplnekTest {
             assertEquals(Trezor.Nalezeno(true), t.existujeAlias(aliasy[1], "x"))
             assertEquals(Trezor.Nalezeno(false), t.existujeAlias("eet-pg-ffffffffffffffff", "x"))
             assertEquals(Trezor.Nalezeno(false), t.existujeAlias("eet-instalace-produkce-x", "x"))
+            // úklid testů (`novy()` kontraktu) maže jen značky instalace, aliasy certifikátu nechá
+            TrezorTestPomoc.smazZnacky()
+            val ks2 = TrezorTestPomoc.keyStore()
+            aliasy.forEach { assertTrue(ks2.containsAlias(it), "úklid testu nesmazal $it") }
+            assertTrue(ks2.aliases().toList().none { it.startsWith("eet-instalace-") })
         } finally {
             aliasy.forEach(TrezorTestPomoc::smazAlias)
         }
+    }
+
+    /**
+     * Aliasy s prefixem značky, ale mimo regex (`…-zzz`, UUID velkými písmeny, jiné prostředí v textu) se
+     * neberou za značku a `ulozZnackuInstalace` je nesmaže (deleteEntry jen podle regexu, BZ-6).
+     */
+    @Test
+    fun aliasyMimoRegexSeIgnorujiANemazou() {
+        val t = trezor()
+        val ks = TrezorTestPomoc.keyStore()
+        val cizi = listOf(
+            "eet-instalace-produkce-zzz",
+            "eet-instalace-produkce-ABCDEFAB-1111-1111-1111-111111111111",
+            "eet-instalace-produkce-11111111-1111-1111-1111-111111111111-x",
+            "eet-instalace-produkcex-11111111-1111-1111-1111-111111111111",
+        )
+        cizi.forEach { TrezorTestPomoc.zalozAes(it) }
+        assertEquals(Trezor.Chybi, t.znackaInstalace(prod), "aliasy mimo regex nejsou značka")
+        assertTrue(t.ulozZnackuInstalace(prod, "22222222-2222-2222-2222-222222222222"))
+        cizi.forEach { assertTrue(ks.containsAlias(it), "nesmazáno: $it") }
+        assertEquals(Trezor.Nalezeno("22222222-2222-2222-2222-222222222222"), t.znackaInstalace(prod))
     }
 
     @Test
@@ -223,6 +417,28 @@ internal class AndroidTrezorDoplnekTest {
         souborProd.writeBytes(ByteArray(42) { 5 })
         assertTrue(t.odlozVadnyStav(prod))
         assertEquals(42, File(adresar, "stav-produkce.v1.vadny-1800000000-2").length().toInt())
+    }
+
+    /** Odložení je oddělené podle prostředí: vadný PG soubor PRODUKCE neodloží a naopak; nic se nesmaže. */
+    @Test
+    fun odlozVadnyStavProstrediOddelena() {
+        val t = trezor()
+        val souborPg = File(adresar, "stav-playground.v1")
+        val vadnyPg = ByteArray(33) { 9 }
+        souborPg.writeBytes(vadnyPg)
+        assertTrue(t.ulozStavRady(prod, StavRady(2027, 1, 5)))
+        val platnyProd = souborProd.readBytes()
+        assertEquals(Trezor.Nedostupny(KOD_TREZOR_VADNY), t.stavyRady(pg))
+        assertFalse(t.odlozVadnyStav(prod), "PRODUKCE je platná")
+        assertContentEquals(vadnyPg, souborPg.readBytes())
+        assertTrue(t.odlozVadnyStav(pg))
+        assertFalse(souborPg.exists())
+        assertContentEquals(vadnyPg, File(adresar, "stav-playground.v1.vadny-1800000000").readBytes())
+        assertContentEquals(platnyProd, souborProd.readBytes(), "PRODUKCE beze změny")
+        assertEquals(
+            setOf("stav-produkce.v1", "stav-playground.v1.vadny-1800000000"),
+            adresar.list().orEmpty().toSet(),
+        )
     }
 
     @Test

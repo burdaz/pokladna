@@ -2,9 +2,12 @@ package cz.ok3nko.pokladna.core.db
 
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.OpravaTrezoru
+import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.platform.KOD_TREZOR_VADNY
 import cz.ok3nko.pokladna.core.platform.Trezor
+import cz.ok3nko.pokladna.core.prodej.DuvodBlokaceProdeje
+import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -89,5 +92,66 @@ class OpravaTrezoruTest {
         assertEquals(0L, pocet)
         o.trezor.odlozitUspeje = true
         c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok() // K5 neblokuje: prodej běží
+    }
+
+    /**
+     * [OP-14b] Opětovné čtení, ne „poslední čtení v běhu“: trezor se v běhu načetl v pořádku a vadným se stal až
+     * potom (žádné další čtení) → oprava ho přesto zjistí a odloží.
+     */
+    @Test
+    fun opravaZnovuCteIPoUspesnemNacteni() = sCore { a ->
+        val o = Otevirac(a)
+        val c = o.produkce()
+        c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok() // trezor načten v pořádku
+        o.trezor.stavyVysledek = vadny
+        val cteniPred = o.trezor.cteniStavu
+        assertEquals(OpravaTrezoru.Ok, c.opravTrezor())
+        assertEquals(cteniPred + 1, o.trezor.cteniStavu, "oprava čte trezor znovu")
+        assertEquals(1, o.trezor.odlozeno)
+        assertTrue(c.udalosti().contains("TREZOR_NEDOSTUPNY|op=OPRAVA;kod=$KOD_TREZOR_VADNY;vysledek=OK"))
+    }
+
+    /** Opak: poslední čtení v běhu bylo vadné, soubor je ale už platný → `NeniCo`, nic se neodloží ani nezapíše. */
+    @Test
+    fun posledniCteniVadneAleTrezorUzPlatny() = sCore { a ->
+        val o = Otevirac(a)
+        val c = o.produkce()
+        o.trezor.stavyVysledek = vadny
+        c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok()
+        assertTrue(c.udalosti().contains("TREZOR_NEDOSTUPNY|op=STAVY;kod=$KOD_TREZOR_VADNY"))
+        o.trezor.stavyVysledek = null
+        assertEquals(OpravaTrezoru.NeniCo, c.opravTrezor())
+        assertEquals(0, o.trezor.odlozeno)
+        assertEquals(0, c.udalosti().count { it.contains("op=OPRAVA") })
+    }
+
+    /**
+     * K5 jen z běhu (`StavRadyTrezor.k5Cteni`; při otevření byl trezor v pořádku): prodej stojí, po opravě blokující
+     * upozornění zmizí hned (ne až po restartu) a prodej běží.
+     */
+    @Test
+    fun opravaUvolniK5ZBehu() = sCore { a ->
+        val o = Otevirac(a)
+        val ted = o.hodiny.cas
+        val c = o.prodejni(EetEnvironment.PRODUKCE) { t ->
+            t.trzba(porad = t.cislo(z = 1))
+            for (i in 1..3) {
+                t.db.udalostQueries.zapsat(ted - (4 - i) * DEN_S, TypUdalosti.TREZOR_NEDOSTUPNY, k5Detail)
+            }
+        }
+        assertEquals(null, c.krok7.trezorNedostupny, "při otevření trezor v pořádku")
+        o.trezor.stavyVysledek = vadny
+        assertEquals(k5, c.prodej.prodejHotove(listOf(pol()), h(4_500)))
+        assertTrue(c.upozorneni.value.contains(UpozorneniPriOtevreni.TrezorNedostupny(KOD_TREZOR_VADNY, true, true)))
+        assertEquals(OpravaTrezoru.Ok, c.opravTrezor())
+        assertTrue(c.upozorneni.value.none { it is UpozorneniPriOtevreni.TrezorNedostupny }, "${c.upozorneni.value}")
+        c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok()
+    }
+
+    private val k5 = ProdejVysledek.ZarizeniNeovereno(DuvodBlokaceProdeje.TREZOR_DLOUHODOBE)
+    private val k5Detail = "op=STAVY;kod=$KOD_TREZOR_VADNY"
+
+    private companion object {
+        const val DEN_S = 86_400L
     }
 }
