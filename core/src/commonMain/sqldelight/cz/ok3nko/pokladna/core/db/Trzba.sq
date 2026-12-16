@@ -250,6 +250,12 @@ SELECT last_insert_rowid();
 podleId:
 SELECT id, typ, stav_eet, celk_trzba, porad_cis FROM trzba WHERE id = :id;
 
+-- Údaje dokladu pro účtenku (docs/34 kap. 6, docs/35 kap. 5): vše z tržby, nikdy z aktuální konfigurace pokladny
+podkladUctenky:
+SELECT prostredi, typ, porad_cis, dat_trzby, celk_trzba, castka_hotove, castka_qr, eic_popl, id_jednotky, id_pokl,
+       stav_eet, pok, puvodni_porad_cis
+FROM trzba WHERE id = :id;
+
 -- Součet storen prodeje :id jako v trzba_storno: s vazbou a převedená podle N11 (bez vazby se stejným číslem prodeje)
 sumaStoren:
 SELECT (SELECT coalesce(sum(celk_trzba), 0) FROM trzba WHERE puvodni_trzba_id = :id)

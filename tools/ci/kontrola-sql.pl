@@ -33,6 +33,8 @@
 #      jen PolitikaProstredi.kt, vytvor jen FrontaEet.kt, podpisOveren jen ze ZdrojOvereniPodpisu, vlastní
 #      PodpisProcesu jen VYCHOZI, ve fronta/ a cas/ žádné .message ani throwable =. Z17 + AuditFronty.kt,
 #      zdroj=POTVRZENI jen cas/HlidaniCasuZaklad.kt; Z14c + ZapisCasuFs/poPrijeti jen cas/, StavRadyTrezor, PokladnaCore.
+# Z20 (docs/35 kap. 3.8, PR B): zápisové labely předvoleb jen core/…/predvolby/, vydanaUctenkaQueries.vlozit jen
+#      core/…/vydani/EvidenceUctenekDb.kt (i typy PredvolbaQueries, VydanaUctenkaQueries).
 # Z21 (docs/35 kap. 3.8): VACUUM bez INTO nikde, VACUUM INTO jen db/Snimkovac.kt; Z15c i nad tabulkami fáze 4.
 # Použití: perl tools/ci/kontrola-sql.pl <soubory…>
 #          perl tools/ci/kontrola-sql.pl --stdin0 < seznam   (názvy oddělené NUL, volá kontrola-sql.sh)
@@ -85,6 +87,18 @@ if (-e $povolene_soubor) {
 
 # Text právě kontrolovaného souboru (bez komentářů) pro Z11: CREATE téhož objektu v témže .sqm
 my $aktualni_text = '';
+my $aktualni_pozice = 0;    # začátek aktuálního nálezu v $aktualni_text (pro pravidla závislá na okolí)
+
+# Pozice uvnitř těla triggeru (poslední CREATE TRIGGER před ní je novější než poslední END;): Z20 – těla triggerů
+# smějí číst i měnit jiné tabulky, jen samostatné DML mimo vlastní .sq ne.
+sub v_tele_triggeru {
+    my ($text, $poz) = @_;
+    my $pred = substr($text, 0, $poz);
+    my ($a, $b) = (-1, -1);
+    while ($pred =~ /\bCREATE\s+TRIGGER\b/gi) { $a = $-[0] }
+    while ($pred =~ /\bEND\s*;/gi) { $b = $-[0] }
+    return $a > $b ? 1 : 0;
+}
 
 sub z11_povoleno {
     my ($f, $m) = @_;
@@ -302,6 +316,23 @@ my @ZAKAZY = (
     { id => 'Z21', re => qr/\bVACUUM\b(?!\s+INTO\b)/i, povoleno => sub { 0 } },
     { id => 'Z21', re => qr/\bVACUUM\s+INTO\b/i,
       povoleno => sub { relativni($_[0]) =~ m{^$CORE/db/Snimkovac\.kt$} } },
+    # Z20 (docs/35 kap. 3.8, PR B; uzaverka/export přibudou s PR C a D): obrácené pravidlo (review PR B: with(…) {},
+    #      run/let/apply, proměnná s *Queries by pravidlo nad zápisovými labely obešly). Mimo povolené soubory je
+    #      zakázaný každý výskyt predvolbaQueries / PredvolbaQueries (resp. vydanaUctenkaQueries / VydanaUctenkaQueries),
+    #      pokud za ním přímo nenásleduje „.“ a čtecí label. Předvolby: jen predvolby/; vydání: jen
+    #      vydani/EvidenceUctenekDb.kt.
+    { id => 'Z20', jen_kt => 1,
+      re => qr/\b[pP]redvolbaQueries\b(?!\s*\.\s*(?:aktivni|vsechny|podleId|pocetAktivnich|maxPoradi|vlozenoId)\b)/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/predvolby/[^/]+\.kt$} } },
+    { id => 'Z20', jen_kt => 1,
+      re => qr/\b[vV]ydanaUctenkaQueries\b(?!\s*\.\s*(?:podleTrzby|dalsiPoradi|existujeVydaniKopie|popisPrvniho)\b)/,
+      povoleno => sub { relativni($_[0]) =~ m{^$CORE/vydani/EvidenceUctenekDb\.kt$} } },
+    #      DML nad tabulkami v .sq: predvolba jen v Predvolba.sq, vydana_uctenka jen ve VydanaUctenka.sq
+    #      (těla triggerů jsou výjimka); .kt hlídá Z15c
+    { id => 'Z20', re => qr/\b(?:INSERT\s+(?:OR\s+\w+\s+)?INTO|REPLACE\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+[`"\[]?predvolba\b/i,
+      povoleno => sub { $_[0] !~ /\.sqm?$/ || $_[0] =~ m{(?:^|/)Predvolba\.sq$} || v_tele_triggeru($aktualni_text, $aktualni_pozice) } },
+    { id => 'Z20', re => qr/\b(?:INSERT\s+(?:OR\s+\w+\s+)?INTO|REPLACE\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+[`"\[]?vydana_uctenka\b/i,
+      povoleno => sub { $_[0] !~ /\.sqm?$/ || $_[0] =~ m{(?:^|/)VydanaUctenka\.sq$} || v_tele_triggeru($aktualni_text, $aktualni_pozice) } },
     # Z18 (docs/28 kap. 14.3): fronta EET
     #      zápisové labely fronty jen fronta/RepozitarFronty.kt (i reference ::)
     { id => 'Z18', jen_kt => 1, re => qr/\bpokusQueries\s*(?:\.|::)\s*(?:zahajit|ukoncit|naLokalniChybu|prerusit)\b|\btrzbaQueries\s*(?:\.|::)\s*(?:potvrdit|odmitnout|neuspech|znovuZaradit|zrusitBackoffKodu8)\b/,
@@ -464,6 +495,7 @@ for my $f (@soubory) {
         next if $z->{jen_kt} && $f !~ /\.kt$/;
         while ($t =~ /$z->{re}/g) {
             my $m = $&;
+            $aktualni_pozice = $-[0];
             next if $z->{povoleno}->($f, $m);
             $z21_nalezeno = 1 if $z->{id} eq 'Z21';
             my $radek = 1 + (() = substr($t, 0, $-[0]) =~ /\n/g);

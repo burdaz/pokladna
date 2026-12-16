@@ -27,6 +27,7 @@ import cz.ok3nko.pokladna.core.db.ZaviracDriveru
 import cz.ok3nko.pokladna.core.db.Zaznam
 import cz.ok3nko.pokladna.core.db.obsluhaVyjimek
 import cz.ok3nko.pokladna.core.db.zmenyTabulek
+import cz.ok3nko.pokladna.core.db.zmenyTabulekSPocatkem
 import cz.ok3nko.pokladna.core.fronta.EetFronta
 import cz.ok3nko.pokladna.core.fronta.FrontaEet
 import cz.ok3nko.pokladna.core.fronta.NastaveniFronty
@@ -47,6 +48,8 @@ import cz.ok3nko.pokladna.core.platform.ParametryEet
 import cz.ok3nko.pokladna.core.platform.SpravaKlicu
 import cz.ok3nko.pokladna.core.platform.Trezor
 import cz.ok3nko.pokladna.core.platform.ZarizeniTrezor
+import cz.ok3nko.pokladna.core.predvolby.Predvolby
+import cz.ok3nko.pokladna.core.predvolby.PredvolbyDb
 import cz.ok3nko.pokladna.core.prodej.DataTrzby
 import cz.ok3nko.pokladna.core.prodej.DuvodBlokaceProdeje
 import cz.ok3nko.pokladna.core.prodej.PoVznikuTrzby
@@ -58,6 +61,9 @@ import cz.ok3nko.pokladna.core.rada.PrideleniCisla
 import cz.ok3nko.pokladna.core.rada.StavRadyTrezor
 import cz.ok3nko.pokladna.core.rada.TokenVolby
 import cz.ok3nko.pokladna.core.rada.VolbaZ
+import cz.ok3nko.pokladna.core.uctenka.EvidenceUctenek
+import cz.ok3nko.pokladna.core.uctenka.UctenkyService
+import cz.ok3nko.pokladna.core.vydani.EvidenceUctenekDb
 import cz.ok3nko.pokladna.core.zarizeni.CteniZ
 import cz.ok3nko.pokladna.core.zarizeni.CteniZarizeni
 import cz.ok3nko.pokladna.core.zarizeni.KrokZarizeni
@@ -602,6 +608,16 @@ class PokladnaCore internal constructor(
 
     /** Prodej (docs/25 kap. 5): hotově, QR, storno. V PRODUKCI stojí do vyřešení rozhodnutí o zařízení. */
     val prodej: ProdejService = ProdejServiceImpl(this)
+
+    /** Evidence vydaných účtenek (docs/35 kap. 5); jediný zdroj pro [uctenky]. */
+    internal val evidenceUctenek: EvidenceUctenek = EvidenceUctenekDb(zapis, db, brana, rezim, log)
+
+    /** Předvolby položek (docs/35 kap. 4). */
+    val predvolby: Predvolby =
+        PredvolbyDb(zapis, db, brana, rezim, driver.zmenyTabulekSPocatkem("predvolba"), ted, log)
+
+    /** Vydání a náhled účtenky (docs/34 kap. 9). */
+    val uctenky: UctenkyService = UctenkyService.vytvor(evidenceUctenek, ted, logger)
 
     /** Volba Z a konfigurace pokladny (docs/25 kap. 6); jediné místo změny Z a instalace (kontrola Z15b). */
     internal val volbaZ = VolbaZ(this)

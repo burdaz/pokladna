@@ -1,13 +1,14 @@
+import cz.ok3nko.pokladna.core.uctenka.KanalUctenky;
+
 -- Vydané účtenky (docs/34 kap. 9.2, docs/35 kap. 3.4, 5, 10): append-only, bez snímku (U2). „KOPIE“ odvozuje port
 -- z dřívějších PDF/TISK/EMAIL (U3). U řetězce nápravy (26 D1) je trzba_id kořen. E-mail zákazníka se neukládá.
--- Evidence (docs/16 kap. 8: jen ADD COLUMN). Typ KanalUctenky (AS) a ostatní labely přidá PR B s portem docs/34
--- (sqlite_master se tím nemění). Komentáře jen nad příkazy (S2).
+-- Evidence (docs/16 kap. 8: jen ADD COLUMN). Typ KanalUctenky (AS) sqlite_master nemění. Komentáře jen nad příkazy (S2).
 
 CREATE TABLE vydana_uctenka (
   id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
   trzba_id INTEGER NOT NULL REFERENCES trzba (id) ON DELETE CASCADE,
   poradi INTEGER NOT NULL CHECK (poradi BETWEEN 1 AND 9999),
-  kanal TEXT NOT NULL CHECK (kanal IN ('DISPLEJ', 'PDF', 'TISK', 'EMAIL')),
+  kanal TEXT AS KanalUctenky NOT NULL CHECK (kanal IN ('DISPLEJ', 'PDF', 'TISK', 'EMAIL')),
   cas INTEGER NOT NULL,
   popis_sortimentu TEXT CHECK (popis_sortimentu IS NULL OR (length(popis_sortimentu) BETWEEN 1 AND 100
                                AND instr(CAST(popis_sortimentu AS BLOB), zeroblob(1)) = 0)),
@@ -42,3 +43,15 @@ BEGIN SELECT RAISE(ABORT, 'vydanou uctenku nelze smazat'); END;
 vlozit:
 INSERT INTO vydana_uctenka (trzba_id, poradi, kanal, cas, popis_sortimentu)
 VALUES (:trzbaId, :poradi, :kanal, :cas, :popisSortimentu);
+
+podleTrzby:
+SELECT poradi, kanal, cas, popis_sortimentu FROM vydana_uctenka WHERE trzba_id = :trzbaId ORDER BY poradi;
+
+dalsiPoradi:
+SELECT coalesce(max(poradi), 0) + 1 FROM vydana_uctenka WHERE trzba_id = :trzbaId;
+
+existujeVydaniKopie:
+SELECT EXISTS (SELECT 1 FROM vydana_uctenka WHERE trzba_id = :trzbaId AND kanal IN ('PDF', 'TISK', 'EMAIL'));
+
+popisPrvniho:
+SELECT popis_sortimentu FROM vydana_uctenka WHERE trzba_id = :trzbaId AND poradi = 1;

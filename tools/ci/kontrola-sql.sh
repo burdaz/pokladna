@@ -18,8 +18,9 @@ pl=tools/ci/kontrola-sql.pl
 if [ "${1:-}" != "--samotest" ]; then
   unset KONTROLA_SQL_KOREN # odříznutí prefixu jen v samotestu; v hlavním režimu cesty od kořene repa
   # Testy: KMP sady src/*Test (commonTest, jvmTest…) a Android unit testy src/test, src/testDebug (docs/32 kap. 8a.2).
-  # Android sady ukotvené ke kořeni modulu (`*` v glob nepřejde `/`): vnořené …/src/commonMain/…/src/test/ se kontroluje.
-  ps=( '*.kt' '*.sq' '*.sqm' ':(exclude,glob)**/src/*Test/**' ':(exclude,glob)*/src/test/**' ':(exclude,glob)*/src/testDebug/**' )
+  # Všechny vzory ukotvené ke kořeni modulu `<modul>/src/<sada>/` (`*` v glob nepřejde `/`):
+  # vnořené …/src/commonMain/…/src/jvmTest/ ani …/src/test/ se kontroluje.
+  ps=( '*.kt' '*.sq' '*.sqm' ':(exclude,glob)*/src/*Test/**' ':(exclude,glob)*/src/test/**' ':(exclude,glob)*/src/testDebug/**' )
   seznam=$(mktemp)
   trap 'rm -f "$seznam"' EXIT
   # -z: názvy s diakritikou bez quotování; seznam jde perlu přes stdin (jeden proces, bez xargs:
@@ -579,6 +580,46 @@ ocekavej 0 "Z21 VACUUM INTO přes řádek v Snimkovac.kt" "$(vzorekCesta $K/db/S
   INTO ?""", 1) { }')"
 ocekavej 0 "Z21 komentář a auto_vacuum"  "$(vzorekCesta $K/db/A.kt '// VACUUM by změnilo rowid
 val p = "PRAGMA auto_vacuum"; val q = "incremental_vacuum"')"
+# docs/35 kap. 3.8 (PR B): Z20 zápisové labely předvoleb a vydané účtenky
+ocekavej 0 "Z20 predvolby/ vlozit"       "$(vzorekCesta $K/predvolby/PredvolbyDb.kt 'predvolbaQueries.vlozit(a, b, c, d, e)')"
+ocekavej 0 "Z20 predvolby/ archivovat"   "$(vzorekCesta $K/predvolby/PredvolbyDb.kt 'db.predvolbaQueries.archivovat(t, id)')"
+ocekavej 0 "Z20 predvolby/ typ"          "$(vzorekCesta $K/predvolby/PredvolbyDb.kt 'class A(val q: PredvolbaQueries)')"
+ocekavej 1 "Z20 predvolbaQueries.vlozit v prodej/" "$(vzorekCesta $K/prodej/A.kt 'predvolbaQueries.vlozit(a, b, c, d, e)')"
+ocekavej 1 "Z20 upravit mimo predvolby/" "$(vzorekCesta $K/rada/A.kt 'db.predvolbaQueries . upravit(a, b, c, d)')"
+ocekavej 1 "Z20 reference ::nastavitPoradi" "$(vzorekCesta $K/prodej/A.kt 'val f = predvolbaQueries::nastavitPoradi')"
+ocekavej 1 "Z20 typ PredvolbaQueries mimo predvolby/" "$(vzorekCesta $K/prodej/A.kt 'fun f(q: PredvolbaQueries) = with(q) { archivovat(1, 2) }')"
+ocekavej 1 "Z20 predvolby/ v shared"     "$(vzorekCesta shared/src/commonMain/kotlin/cz/ok3nko/pokladna/core/predvolby/A.kt 'predvolbaQueries.obnovit(1, 2, 3)')"
+ocekavej 0 "Z20 čtecí label předvoleb jinde" "$(vzorekCesta $K/prodej/A.kt 'predvolbaQueries.aktivni().executeAsList()')"
+ocekavej 0 "Z20 vydani/ vlozit"          "$(vzorekCesta $K/vydani/EvidenceUctenekDb.kt 'vydanaUctenkaQueries.vlozit(a, b, c, d, e)')"
+ocekavej 1 "Z20 vydani/ jiný soubor"     "$(vzorekCesta $K/vydani/A.kt 'vydanaUctenkaQueries.vlozit(a, b, c, d, e)')"
+ocekavej 1 "Z20 vlozit v uctenka/"       "$(vzorekCesta $K/uctenka/A.kt 'db.vydanaUctenkaQueries . vlozit(a, b, c, d, e)')"
+ocekavej 1 "Z20 reference ::vlozit"      "$(vzorekCesta $K/prodej/A.kt 'val f = vydanaUctenkaQueries::vlozit')"
+ocekavej 1 "Z20 typ VydanaUctenkaQueries" "$(vzorekCesta $K/prodej/A.kt 'fun f(q: VydanaUctenkaQueries) = with(q) { vlozit(1, 2, k, 3, null) }')"
+ocekavej 0 "Z20 čtení vydání jinde"      "$(vzorekCesta $K/uctenka/A.kt 'vydanaUctenkaQueries.podleTrzby(1).executeAsList()')"
+# Z20 obrácené pravidlo: obcházení přes with/run/let/apply a proměnnou (review PR B)
+ocekavej 1 "Z20 with(db.predvolbaQueries)" "$(vzorekCesta $K/prodej/A.kt 'with(db.predvolbaQueries) { archivovat(1, 2) }')"
+ocekavej 1 "Z20 proměnná s predvolbaQueries" "$(vzorekCesta $K/prodej/A.kt 'val q = db.predvolbaQueries; q.vlozit(a, b, c, d, e)')"
+ocekavej 1 "Z20 vydanaUctenkaQueries.run" "$(vzorekCesta $K/uctenka/A.kt 'db.vydanaUctenkaQueries.run { vlozit(1, 2, k, 3, null) }')"
+ocekavej 1 "Z20 predvolbaQueries.let"    "$(vzorekCesta $K/prodej/A.kt 'db.predvolbaQueries.let { it.obnovit(1, 2, 3) }')"
+ocekavej 1 "Z20 predvolbaQueries.apply"  "$(vzorekCesta $K/prodej/A.kt 'db.predvolbaQueries.apply { archivovat(1, 2) }')"
+ocekavej 1 "Z20 vydanaUctenkaQueries.apply" "$(vzorekCesta $K/prodej/A.kt 'db.vydanaUctenkaQueries.apply { vlozit(1, 2, k, 3, null) }')"
+ocekavej 1 "Z20 vydanaUctenkaQueries proměnná" "$(vzorekCesta $K/prodej/A.kt 'val q = vydanaUctenkaQueries')"
+ocekavej 0 "Z20 vsechny/podleId/maxPoradi jinde" "$(vzorekCesta $K/prodej/A.kt 'predvolbaQueries.vsechny(); predvolbaQueries . podleId(1); db.predvolbaQueries.maxPoradi()')"
+ocekavej 0 "Z20 dalsiPoradi/popisPrvniho jinde" "$(vzorekCesta $K/uctenka/A.kt 'vydanaUctenkaQueries.dalsiPoradi(1); vydanaUctenkaQueries.popisPrvniho(1)')"
+ocekavej 0 "Z20 with v predvolby/"       "$(vzorekCesta $K/predvolby/PredvolbyDb.kt 'with(db.predvolbaQueries) { archivovat(1, 2) }')"
+ocekavej 0 "Z20 with v EvidenceUctenekDb" "$(vzorekCesta $K/vydani/EvidenceUctenekDb.kt 'db.vydanaUctenkaQueries.run { vlozit(1, 2, k, 3, null) }')"
+# Z20 DML v .sq: predvolba jen Predvolba.sq, vydana_uctenka jen VydanaUctenka.sq, těla triggerů výjimka
+ocekavej 0 "Z20 DML predvolba v Predvolba.sq" "$(vzorek Predvolba.sq 'x: UPDATE predvolba SET aktivni = 0 WHERE id = 1;')"
+ocekavej 1 "Z20 DML predvolba jinde"     "$(vzorek Polozka.sq 'x: UPDATE predvolba SET aktivni = 0 WHERE id = 1;')"
+ocekavej 1 "Z20 INSERT predvolba jinde"  "$(vzorek Trzba.sq 'x: INSERT INTO predvolba (nazev) VALUES (1);')"
+ocekavej 1 "Z20 DELETE predvolba jinde"  "$(vzorek Trzba.sq 'x: DELETE FROM predvolba;')"
+ocekavej 1 "Z20 DML vydana_uctenka jinde" "$(vzorek Trzba.sq 'x: INSERT INTO vydana_uctenka (trzba_id) VALUES (1);')"
+ocekavej 1 "Z20 UPDATE OR REPLACE predvolba" "$(vzorek Trzba.sq 'x: UPDATE OR REPLACE predvolba SET nazev = 1;')"
+ocekavej 0 "Z20 DML vydana_uctenka ve VydanaUctenka.sq" "$(vzorek VydanaUctenka.sq 'x: INSERT INTO vydana_uctenka (trzba_id) VALUES (1);')"
+ocekavej 0 "Z20 DML v těle triggeru"     "$(vzorek Trzba.sq 'CREATE TRIGGER t AFTER INSERT ON trzba BEGIN UPDATE predvolba SET aktivni = 0; END;')"
+ocekavej 1 "Z20 DML po těle triggeru"    "$(vzorek Trzba.sq 'CREATE TRIGGER t AFTER INSERT ON trzba BEGIN SELECT 1; END;
+x: UPDATE predvolba SET aktivni = 0;')"
+ocekavej 0 "Z20 SELECT z predvolba jinde" "$(vzorek Trzba.sq 'x: SELECT id FROM predvolba;')"
 # falešná hlášení (správně nemá hlásit = 0)
 znamaChyba 0 "Z15c český log „Update pokladna …“" "$(vzorekCesta $K/prodej/A.kt 'log.w { "Update pokladna selhal" }')"
 znamaChyba 0 "Z15d .execute(1, …) jiného API" "$(vzorekCesta $K/prodej/A.kt 'fun f() = job.execute(1, 2)')"
@@ -808,6 +849,16 @@ printf 'val s = "DROP TABLE trzba"\n' > "$repo/androidApp/src/main/kotlin/src/te
 git -C "$repo" add androidApp/src/main
 hlavni 1 "porušení ve vnořeném …/src/main/kotlin/src/testDebug (produkční sada)"
 git -C "$repo" rm -q --cached androidApp/src/main/kotlin/src/testDebug/Y.kt
+# totéž pro KMP sady (src/*Test) a src/test: vnořené …/src/commonMain/kotlin/src/jvmTest se kontroluje
+mkdir -p "$repo/shared/src/commonMain/kotlin/src/jvmTest" "$repo/androidApp/src/main/kotlin/src/test"
+printf 'val s = "DROP TABLE trzba"\n' > "$repo/shared/src/commonMain/kotlin/src/jvmTest/Z.kt"
+git -C "$repo" add shared/src/commonMain/kotlin/src/jvmTest/Z.kt
+hlavni 1 "porušení ve vnořeném …/src/commonMain/kotlin/src/jvmTest (produkční sada)"
+git -C "$repo" rm -q --cached shared/src/commonMain/kotlin/src/jvmTest/Z.kt
+printf 'val s = "DROP TABLE trzba"\n' > "$repo/androidApp/src/main/kotlin/src/test/Q.kt"
+git -C "$repo" add androidApp/src/main/kotlin/src/test/Q.kt
+hlavni 1 "porušení ve vnořeném …/src/main/kotlin/src/test (produkční sada)"
+git -C "$repo" rm -q --cached androidApp/src/main/kotlin/src/test/Q.kt
 printf 'x: INSERT OR REPLACE INTO t VALUES (1);\n' > "$repo/core/src/commonMain/sqldelight/ř/příklad.sq"
 git -C "$repo" add "core/src/commonMain/sqldelight/ř/příklad.sq"
 hlavni 1 "porušení ve sledovaném souboru s diakritikou v cestě"
