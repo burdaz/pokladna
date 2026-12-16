@@ -27,6 +27,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.ok3nko.pokladna.cas.AkceCasu
 import cz.ok3nko.pokladna.cas.DialogPotvrzeniCasu
+import cz.ok3nko.pokladna.cas.textHlasky
 import cz.ok3nko.pokladna.core.DuvodRozhodnuti
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_back
@@ -193,6 +194,7 @@ private fun QrOtazka(stav: DialogZarizeniUi, akce: AkceZarizeni, vlastnosti: Dia
             Column(verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera)) {
                 Text(stringResource(Res.string.dev_qr_text, formatCas(q.pridelen)))
                 stav.hlaska?.let { Hlaska(it) }
+                stav.cas.poznamka?.let { StavovyPruh(UrovenStavu.VAROVANI, stringResource(textHlasky(it))) }
                 // `NeverohodnyCas` s tokenem: potvrdit čas (dialog z U2b s opsáním data) a stisk se zopakuje
                 if (stav.cas.lzePotvrdit) {
                     SekundarniAkce(stringResource(Res.string.time_correct), akce.onHodinySpravne)

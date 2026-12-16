@@ -33,8 +33,13 @@ private fun NavHostController.naProdej() = navigate(Prodej) {
 }
 
 /** Oprava údajů nebo certifikátu z výsledku testu spojení: bez duplicit v zásobníku, po uložení zpět na test. */
-private fun NavHostController.naOpravuZTestu(krok: KrokOnboardingu) =
-    navigate(Onboarding(krok, zpetPoDokonceni = true)) { launchSingleTop = true }
+private fun NavHostController.naOpravuZTestu(krok: KrokOnboardingu) {
+    // bez `launchSingleTop`: OVERENI je také trasa `Onboarding` a singleTop by jen přepsal jeho argumenty;
+    // proti dvojímu ťuknutí stačí, že horní položka už není oprava
+    val horni = currentBackStackEntry
+    val uzOprava = horni?.destination?.hasRoute<Onboarding>() == true && horni.toRoute<Onboarding>().zpetPoDokonceni
+    if (!uzOprava) navigate(Onboarding(krok, zpetPoDokonceni = true))
+}
 
 /**
  * Graf tras + dialog rozhodnutí o zařízení (klon, nová DB, restart řady) hostovaný jednou nad celým grafem: modální

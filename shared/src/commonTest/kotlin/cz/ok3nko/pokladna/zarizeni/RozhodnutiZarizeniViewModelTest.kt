@@ -372,14 +372,46 @@ class RozhodnutiZarizeniViewModelTest {
     }
 
     @Test
-    fun k1UzVyrizenoJeFailClosedNeniStiskZapsan() = testVm {
+    fun k1UzVyrizenoZnovuNacteRezervaci() = testVm {
         val s = sestav()
         s.j.prodej.rezervace = rezervace()
         s.j.prodej.zaplaceno = ProdejVysledek.UzVyrizeno("2810000001")
         s.nastav(rozhodnuti(DuvodRozhodnuti.RESTART_RADY))
+        val pred = s.j.prodej.pocetOtevrena
+        s.j.prodej.rezervace = null // mezitím vyřízena jinde
         s.vm.qrAno()
-        assertEquals(HlaskaZarizeni.QR_CHYBA, s.dialog?.hlaska)
-        assertEquals(FazeDialogu.QR_OTAZKA, s.dialog?.faze)
+        assertTrue(s.j.prodej.pocetOtevrena > pred) // rezervace se načetla znovu
+        assertEquals(FazeDialogu.VOLBA, s.dialog?.faze)
+    }
+
+    @Test
+    fun bezPokladnyJenUNovaDbMizi() = testVm {
+        val s = sestav()
+        s.j.cteniPokladny = cz.ok3nko.pokladna.jadro.CtenaPokladna.Zadna
+        s.nastav(rozhodnuti(DuvodRozhodnuti.JINA_INSTALACE))
+        assertEquals(FazeDialogu.CTENI_SELHALO, s.dialog?.faze) // nekonzistence → fail-closed
+    }
+
+    @Test
+    fun novyRozhodnutiVynulujeStareVerdiktyCasuAOdpovedK1() = testVm {
+        val s = sestav()
+        s.j.prodej.rezervace = rezervace()
+        s.j.prodej.blokaceCasu = TestovaciTovarny.neverohodnyCas(potvrditLze = true)
+        s.nastav(rozhodnuti(DuvodRozhodnuti.RESTART_RADY))
+        s.vm.qrNe() // potvrzení „Ne“ + kombinovaná → přes stisk; tady čistá QR: jen dialog
+        s.vm.zavriPotvrzeniNe()
+        s.vm.qrAno()
+        assertTrue(assertNotNull(s.dialog).cas.lzePotvrdit)
+        // rozhodnutí zanikne a vznikne nové: starý verdikt nesmí být potvrditelný
+        s.nastav(null)
+        s.j.prodej.blokaceCasu = null
+        s.j.prodej.zaplaceno = ProdejVysledek.RestartRady
+        s.nastav(rozhodnuti(DuvodRozhodnuti.RESTART_RADY))
+        assertFalse(assertNotNull(s.dialog).cas.lzePotvrdit)
+        s.vm.hodinySpravne() // bez verdiktu nevznikne dialog
+        assertNull(s.dialog?.cas?.dialog)
+        s.vm.casPotvrd()
+        assertEquals(0, s.j.prodej.pocetPotvrdCas)
     }
 
     @Test

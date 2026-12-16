@@ -64,7 +64,8 @@ internal class RelaceDb(
      * `NEZAKLADAT` (zakládá onboarding). Otevřená DB → existující `Ok`.
      */
     override suspend fun znovuOtevrit(): OtevreniVysledek {
-        val db = jedinaPlna() ?: return OtevreniVysledek.NeocekavanaChyba(NEPOVOLENA_DB)
+        // bez PLNY DB: stejně jako `otevriInterni` trvalá karta, ne věčné „Načítám…“
+        val db = jedinaPlna() ?: return otevriInterni(null, Zalozeni.NEZAKLADAT, true)
         val zalozeni = if (db.prostredi == EetEnvironment.PLAYGROUND) Zalozeni.ZALOZIT else Zalozeni.NEZAKLADAT
         return otevriInterni(db, zalozeni, true)
     }

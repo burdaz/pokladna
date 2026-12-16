@@ -221,6 +221,12 @@ class PotvrzeniCasu(private val relace: ProdejRelace, private val hodiny: () -> 
         }
     }
 
+    /** Zahodí verdikt, kartu i dialog (změna nebo zánik rozhodnutí o zařízení: starý token už nesmí nic potvrdit). */
+    fun reset() {
+        verdikt.value = null
+        _ui.value = PotvrzeniCasuUi()
+    }
+
     fun zavriDialog() {
         _ui.update { s -> if (s.dialog?.bezi == true) s else s.copy(dialog = null) }
     }

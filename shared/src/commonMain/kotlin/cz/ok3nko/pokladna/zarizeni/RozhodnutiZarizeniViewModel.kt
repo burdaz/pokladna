@@ -146,11 +146,14 @@ class RozhodnutiZarizeniViewModel(
     private fun jadro(): Jadro? = (zdroj.stav.value as? StavJadra.Otevreno)?.jadro
 
     private suspend fun prijmi(r: RozhodnutiZarizeni?) {
+        if (r != null && lok.value?.rozhodnuti === r) return
+        // změna i zánik rozhodnutí: starý verdikt času a odpověď K1 nesmí platit pro nové rozhodnutí
+        posledniNe = false
+        cas.reset()
         if (r == null) {
             lok.value = null
             return
         }
-        if (lok.value?.rozhodnuti === r) return
         lok.value = DialogZarizeniUi(r.duvod, r.puvodniTelefonPovolen, rozhodnuti = r)
         uvod(r)
     }
@@ -165,9 +168,12 @@ class RozhodnutiZarizeniViewModel(
             is CtenaPokladna.Existuje -> soucasnyIdPokl = p.udaje.idPokl
 
             // onboarding volí Z sám (`nactiVolbuZ(r, …)` + `zalozPokladnu`), dialog by mu zasahoval
-            CtenaPokladna.Zadna -> {
+            CtenaPokladna.Zadna -> if (r.duvod == DuvodRozhodnuti.NOVA_DB) {
                 lok.update { s -> if (s?.rozhodnuti === r) null else s }
                 return
+            } else {
+                // bez pokladny jen u `NOVA_DB`; jiný důvod bez pokladny je nekonzistence → fail-closed
+                return upravPro(r) { it.copy(faze = FazeDialogu.CTENI_SELHALO) }
             }
 
             else -> return upravPro(r) { it.copy(faze = FazeDialogu.CTENI_SELHALO) }
@@ -259,7 +265,14 @@ class RozhodnutiZarizeniViewModel(
                     upravPro(r) { it.copy(prace = false, hlaska = HlaskaZarizeni.QR_NEZAPSANO) }
                 }
 
-                // včetně `UzVyrizeno`: neočekávané, fail-closed (nepokračovat bez zapsaného stisku)
+                // platba už je vyřízená: rezervace se načte znovu (úvod rozhodne, zda je ještě otevřená)
+                is ProdejVysledek.UzVyrizeno -> {
+                    relace.oznamZmenuRezervace()
+                    upravPro(r) { it.copy(prace = false, faze = FazeDialogu.NACITAM) }
+                    uvod(r)
+                }
+
+                // jiná chyba: fail-closed (nepokračovat bez zapsaného stisku)
                 else -> upravPro(r) { it.copy(prace = false, hlaska = HlaskaZarizeni.QR_CHYBA) }
             }
         }

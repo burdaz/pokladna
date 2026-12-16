@@ -150,7 +150,7 @@ class ProdejViewModel(
     private val nastaveni: NastaveniProdeje,
     private val logger: Logger? = null,
     spoustec: SpousteciNastaveni? = null,
-    /** TODO U10a: QR se v PRODUKCI nezapíná (RESTART_RADY bez dialogu klonu); zatím jen `jeLadici`. */
+    /** QR jen v PLAYGROUNDU (podle prostředí otevřené DB); v PRODUKCI až po stráži `zrusQr` v core. */
     private val qrZapnuto: Boolean = false,
     /** Popis položky zadané jen částkou, když ho prodejce nemá (text z Compose resources, docs/06 kap. 5.3). */
     private val vychoziPopisZdroj: suspend () -> String = { "" },
