@@ -51,6 +51,7 @@ class MiniXmlRezimyTest {
     private val korpus: List<String> =
         C14nVektory.ODPOVEDI.map { Base64.decode(it.b64).decodeToString() } +
             C14nVektory.OKRAJE.map { it.xml } +
+            C14nVektory.NAHODNE.map { it.xml } +
             listOf(
                 "${Char(0xFEFF)}<a/>",
                 "<?xml version=\"1.0\"?>\r\n<!-- k --><a b=\"x\ty\r\nz\" c='&#13;&#9;'>" +

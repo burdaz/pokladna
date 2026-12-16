@@ -86,10 +86,22 @@ class ExcC14nTest {
 
     @Test
     fun okrajeProfiluJakoLxml() {
-        assertTrue(C14nVektory.OKRAJE.size >= 20)
+        assertTrue(C14nVektory.OKRAJE.size >= 45)
         for (o in C14nVektory.OKRAJE) {
             val apex = prvky(verne(o.xml))[o.apex]
             assertContentEquals(o.c14n.encodeToByteArray(), ExcC14n.kanonizuj(apex), o.nazev)
+        }
+    }
+
+    @Test
+    fun nahodneDokumentyJakoLxml() {
+        // diferenciální srovnání s lxml na náhodných dokumentech v profilu (generátor, pevné semínko); apex i
+        // ostatní prvky téhož dokumentu musí dát bajty (lxml je kanonizoval bez chyby)
+        assertTrue(C14nVektory.NAHODNE.size >= 20)
+        for (o in C14nVektory.NAHODNE) {
+            val strom = prvky(verne(o.xml))
+            assertContentEquals(o.c14n.encodeToByteArray(), ExcC14n.kanonizuj(strom[o.apex]), "${o.nazev}: ${o.xml}")
+            for (e in strom) assertNotNull(ExcC14n.kanonizuj(e), o.nazev)
         }
     }
 

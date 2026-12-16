@@ -14,7 +14,11 @@ Obsah:
      Kontroly: SHA-256(c14n Body) = DigestValue v dokumentu (= co podepsala FS); žádné EIČ (`CZ` + 8–10 číslic).
   2. OKRAJE – malé textové XML pokrývající profil kroku 0 (výchozí NS, `xmlns=""`, předeklarace, nepoužité
      deklarace, alias URI, řazení, escapování, normalizace konců řádků a atributů, bílé uzly, `xml:*` na předcích,
-     apex s předky, Unicode). `apex` = pořadí prvku v dokumentu (pre-order, kořen 0).
+     apex s předky, Unicode; prefix jen atributem, deklarace vykreslená o úrovně níž, znakové odkazy CR/TAB/LF,
+     Base64 s `&#13;`, prázdné prvky, řazení atributů, `InclusiveNamespaces` jen jako data). `apex` = pořadí prvku
+     v dokumentu (pre-order, kořen 0).
+  3. NAHODNE – náhodné dokumenty v profilu s pevným semínkem (různé prefixy, alias URI, `xmlns=""`, bílé znaky
+     ve značkách, uvozovky, entity a znakové odkazy) – diferenciální srovnání Kotlin × lxml.
 """
 import argparse
 import base64
@@ -85,7 +89,127 @@ OKRAJE = [
     ('signedinfo_jako_odpoved',
      '<Envelope xmlns:ds="urn:ds"><Signature xmlns="urn:ds">\n<SignedInfo>\n  <M A="x"/>\n  <R URI="#B">\n'
      '    <T><X A="y"/></T>\n  </R>\n</SignedInfo>\n    <V>v</V></Signature></Envelope>', 2),
+    # diferenciální okraje (tester, docs/37 kap. 10.1)
+    ('prefix_jen_atributem_predeklarovany_u_potomka',
+     '<r xmlns:p="urn:1"><a p:x="1"><b xmlns:p="urn:2" p:y="2"><c p:z="3"/></b></a></r>', 1),
+    ('prefix_jen_atributem_stejna_predeklarace',
+     '<r xmlns:p="urn:1"><a p:x="1"><b xmlns:p="urn:1" p:y="2"><c xmlns:p="urn:2"/></b></a></r>', 1),
+    ('dva_prefixy_stejne_uri_prvek_atribut',
+     '<r xmlns:p="urn:s" xmlns:q="urn:s"><p:a q:x="1" p:y="2"><q:b p:z="3"/></p:a></r>', 1),
+    ('dva_prefixy_stejne_uri_razeni',
+     '<a xmlns:q="urn:s" xmlns:p="urn:s" xmlns:r="urn:r" q:b="1" r:a="2" p:a="3"/>', 0),
+    ('xmlns_prazdny_u_prefixovaneho_pod_vychozim',
+     '<a xmlns="urn:d"><p:b xmlns:p="urn:p" xmlns=""><c/><p:d/></p:b><e/></a>', 0),
+    ('xmlns_prazdny_u_prefixovaneho_apex',
+     '<a xmlns="urn:d"><p:b xmlns:p="urn:p" xmlns=""><c/><p:d/></p:b><e/></a>', 1),
+    ('vychozi_nepouzity_prefixovanym_prvkem_ani_atributem',
+     '<p:a xmlns="urn:d" xmlns:p="urn:p" x="1"><b y="2"/></p:a>', 0),
+    ('deklarace_o_dve_urovne_vys',
+     '<p:r xmlns:p="urn:p" xmlns="urn:d"><a><b><c p:x="1"><p:d/></c></b></a></p:r>', 0),
+    ('deklarace_o_dve_urovne_vys_apex_uprostred',
+     '<p:r xmlns:p="urn:p" xmlns="urn:d"><a><b><c p:x="1"><p:d/></c></b></a></p:r>', 2),
+    ('deklarace_predka_az_u_sourozencu',
+     '<r xmlns:p="urn:p"><a><b><p:c><p:d/></p:c><p:e/></b></a></r>', 1),
+    ('sourozenci_nepreberou_deklarace',
+     '<r><a xmlns="urn:1"/><b/><p:a xmlns:p="urn:1"/><p:a xmlns:p="urn:2"/><c><p:f xmlns:p="urn:2"/></c></r>', 0),
+    ('znakove_odkazy_cr_tab_lf',
+     '<a x="&#13;&#9;&#10;" y="a&#13;&#10;b&#9;c" z="&#xD;&#xA;&#x9;">&#13;&#9;&#10;x&#13;&#10;y&#xD;</a>', 0),
+    ('znakove_odkazy_vs_doslovne',
+     '<a x="\t\n\r\n" y="&#9;&#10;&#13;&#10;">\t\n\r\n|&#9;&#10;&#13;&#10;</a>', 0),
+    ('specialni_znaky_text_atribut',
+     '<a x="&gt;&amp;&lt;&quot;" y=\'"&gt;>\' z="&apos;\'">&gt;&amp;&lt;&quot;"&apos;\'>]&gt;</a>', 0),
+    ('base64_s_cr_lf',
+     '<v a="QUJD&#13;\nREVG">QUJD&#13;\nREVG&#13;\nR0g=</v>', 0),
+    ('base64_s_cr_lf_v_potomcich',
+     '<r xmlns="urn:ds"><SignatureValue>QUJD&#13;\nREVG&#13;\n</SignatureValue>'
+     '<X509Certificate>\nTUlJ&#xD;\n</X509Certificate></r>', 0),
+    ('prazdne_prvky_samouzavrene_vs_par',
+     '<r><a/><a></a><a> </a><a\n/><a\t></a\n></r>', 0),
+    ('razeni_atributu_uri_a_lokalni_jmeno',
+     '<a xmlns:z="urn:a" xmlns:y="urn:b" xmlns:x="urn:a2" y:b="1" z:c="2" x:a="3" z:a="4" c="5" a="6"/>', 0),
+    ('razeni_uri_ascii_interpunkce',
+     '<a xmlns:a="urn:x-" xmlns:b="urn:x." xmlns:c="urn:x_" xmlns:d="urn:xA" d:k="1" c:k="2" b:k="3" a:k="4"/>', 0),
+    ('atributy_bez_ns_a_s_ns_stejne_lokalni',
+     '<a xmlns:p="urn:p" p:a="1" a="2" b="3" p:b="4"><b xmlns:q="urn:p" q:b="5" b="6"/></a>', 0),
+    ('inclusive_namespaces_jen_data',
+     '<ds:SignedInfo xmlns:ds="urn:ds" xmlns:soap="urn:s" xmlns="urn:d"><ds:CanonicalizationMethod '
+     'Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"><ec:InclusiveNamespaces '
+     'xmlns:ec="http://www.w3.org/2001/10/xml-exc-c14n#" PrefixList="#default soap"/></ds:CanonicalizationMethod>'
+     '</ds:SignedInfo>', 0),
 ]
+
+# Náhodné dokumenty v profilu (pevné semínko): diferenciální srovnání s lxml. Absolutní URI (relativní lxml odmítne),
+# bez `xml:*`, komentářů, PI a CDATA; ']' se nepoužívá (']]>' v textu není well-formed).
+NAHODNE_SEMINKO = 20261216
+NAHODNE_POCET = 24
+N_PREFIXY = ['p', 'q', 'soap', 'soapenv', 'A', '_x', 'p.1']
+N_URI = ['urn:a', 'urn:b', 'urn:a:b', 'http://x.cz/n#', 'urn:A', 'urn:a-']
+N_LOKALNI = ['a', 'b', 'x', 'Id', 'B', '_', 'a-b', 'a.b']
+N_TEXT = ['x', 'Ž', ' ', '\n', '\t', '\r\n', '\r', '&amp;', '&lt;', '>', '&gt;', '"', "'", '&#13;', '&#9;', '&#10;',
+          '&#xD;&#xA;', '😀', '&#x1F600;', 'QUJD&#13;\n', '&quot;', '&apos;']
+N_HODNOTA = ['x', ' ', '\t', '\n', '\r\n', '\r', '&amp;', '&lt;', '>', '&gt;', '&#9;', '&#10;', '&#13;', '&#32;',
+             'ž', '&#x1F600;', '=', '/', '#']
+N_BILE = [' ', '\n', '\t', '  ', '\r\n', '\r']
+
+
+def nahodny_dokument(rnd):
+    """(XML, apex): náhodný well-formed dokument v profilu; apex = pořadí prvku (pre-order)."""
+    pocet = [0]
+
+    def hodnota(uvozovka):
+        out = []
+        for _ in range(rnd.randrange(0, 5)):
+            f = rnd.choice(N_HODNOTA + ['"', "'"])
+            if f == uvozovka:
+                f = '&quot;' if f == '"' else '&apos;'
+            out.append(f)
+        return ''.join(out)
+
+    def prvek(hloubka, rozsah):
+        pocet[0] += 1
+        polozky = []  # (qName, hodnota) deklarací i atributů
+        novy = dict(rozsah)
+        deklarovane = set()
+        for _ in range(rnd.choice([0, 0, 1, 1, 2, 3])):
+            p = rnd.choice(N_PREFIXY + ['', ''])
+            if p in deklarovane:
+                continue
+            deklarovane.add(p)
+            uri = '' if p == '' and rnd.random() < 0.3 else rnd.choice(N_URI)
+            novy[p] = uri
+            polozky.append(('xmlns' if p == '' else 'xmlns:' + p, uri))
+        vazane = sorted(p for p, u in novy.items() if p)
+        prefix = rnd.choice(vazane) if vazane and rnd.random() < 0.5 else None
+        klice = set()
+        atributy = []
+        for _ in range(rnd.choice([0, 0, 1, 1, 2, 3])):
+            loc = rnd.choice(N_LOKALNI)
+            ap = rnd.choice(vazane) if vazane and rnd.random() < 0.5 else None
+            if (novy[ap] if ap else None, loc) in klice:
+                continue
+            klice.add((novy[ap] if ap else None, loc))
+            atributy.append((ap + ':' + loc) if ap else loc)
+        polozky += [(a, None) for a in atributy]
+        rnd.shuffle(polozky)
+        qname = (prefix + ':' if prefix else '') + rnd.choice(N_LOKALNI)
+        tag = ['<', qname]
+        for jmeno, h in polozky:
+            u = rnd.choice(['"', "'"])
+            tag += [rnd.choice(N_BILE), jmeno, '=', u, hodnota(u) if h is None else h, u]
+        obsah = []
+        for _ in range(rnd.choice([0, 1, 2, 3, 3, 4])):
+            if hloubka < 6 and pocet[0] < 10 and rnd.random() < (0.7 if hloubka < 2 else 0.45):
+                obsah.append(prvek(hloubka + 1, novy))
+            else:
+                obsah.append(''.join(rnd.choice(N_TEXT) for _ in range(rnd.randrange(1, 4))))
+        if not obsah and rnd.random() < 0.5:
+            tag += [rnd.choice(['', ' ', '\n']), '/>']
+            return ''.join(tag)
+        tag.append('>')
+        return ''.join(tag) + ''.join(obsah) + '</' + qname + rnd.choice(['', ' ', '\n']) + '>'
+
+    xml = prvek(0, {})
+    return xml, rnd.randrange(pocet[0])
 
 
 def parser():
@@ -133,6 +257,17 @@ def okraje():
     for nazev, xml, apex in OKRAJE:
         doc = etree.fromstring(xml.encode('utf-8'), parser())
         out.append((nazev, xml, apex, exc_c14n(prvky(doc)[apex]).decode('utf-8')))
+    return out
+
+
+def nahodne(pocet=NAHODNE_POCET):
+    import random
+    rnd = random.Random(NAHODNE_SEMINKO)
+    out = []
+    for k in range(pocet):
+        xml, apex = nahodny_dokument(rnd)
+        doc = etree.fromstring(xml.encode('utf-8'), parser())
+        out.append((f'n{k:02d}', xml, apex, exc_c14n(prvky(doc)[apex]).decode('utf-8')))
     return out
 
 
@@ -214,6 +349,17 @@ def generuj():
     p('')
     p('    val OKRAJE: List<Okraj> = listOf(')
     for nazev, xml, apex, c in okraje():
+        p('        Okraj(')
+        p(f'            nazev = "{nazev}",')
+        p(kt_argument('xml', xml))
+        p(f'            apex = {apex},')
+        p(kt_argument('c14n', c))
+        p('        ),')
+    p('    )')
+    p('')
+    p(f'    /** Náhodné dokumenty v profilu (semínko {NAHODNE_SEMINKO}) pro diferenciální srovnání s lxml. */')
+    p('    val NAHODNE: List<Okraj> = listOf(')
+    for nazev, xml, apex, c in nahodne():
         p('        Okraj(')
         p(f'            nazev = "{nazev}",')
         p(kt_argument('xml', xml))
