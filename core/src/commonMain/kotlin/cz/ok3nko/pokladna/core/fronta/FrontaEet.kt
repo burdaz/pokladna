@@ -887,10 +887,19 @@ internal class FrontaEet(
     }
 
     /** Odesílač jen při otevřené politice (kap. 10.2); výsledek v paměti. */
+    private fun odesilac(): EetOdesilac? = if (politika() != null) null else odesilacBezPolitiky()
+
+    /**
+     * Odesílač pro ověřovací zprávu (docs/36 REQ 3, jediný další odběratel továrny): B-2 platí stejně
+     * ([PolitikaProstredi.overeniPovoleno]), ale režim `JEN_OVERENI` smí (R22). Sdílí cache a trvalé
+     * `PROSTREDI_NEPOVOLENO` s [odesilac].
+     */
+    internal fun odesilacProOvereni(): EetOdesilac? =
+        if (nepovoleno || !PolitikaProstredi.overeniPovoleno(prostredi)) null else odesilacBezPolitiky()
+
     @Suppress("ReturnCount")
-    private fun odesilac(): EetOdesilac? {
+    private fun odesilacBezPolitiky(): EetOdesilac? {
         odesilacCache?.let { return it }
-        if (politika() != null) return null
         return try {
             val o = p.odesilace.vytvor(prostredi)
             if (o.prostredi != prostredi) {

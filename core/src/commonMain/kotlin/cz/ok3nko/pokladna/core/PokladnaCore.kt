@@ -748,6 +748,7 @@ class PokladnaCore internal constructor(
         brana = brana,
         db = db,
         p = eet,
+        zdrojOdesilace = frontaImpl::odesilacProOvereni,
         podpis = nastaveniFronty.podpis,
         ted = ted,
         casFs = { stavRady.casFs },

@@ -47,19 +47,23 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * REQ 3 (docs/36 kap. 10.1): test spojení ověřovací zprávou. Fake odesílač a klíče jako ve frontě; nic se nepošle do sítě.
+ * REQ 3 (docs/36 kap. 10.1): test spojení ověřovací zprávou. Fake odesílač a klíče jako ve frontě; bez sítě.
  */
 class OvereniSpojeniTest {
-    private val tabulky = listOf("trzba", "cislo_dokladu", "pokus_odeslani", "ciselna_rada", "rezervace_qr", "varovani")
+    private val tabulky =
+        listOf("trzba", "cislo_dokladu", "pokus_odeslani", "ciselna_rada", "rezervace_qr", "varovani")
 
     /** Počty řádků tabulek, které ověření nesmí změnit, a audity jiných typů než `OVERENI_SPOJENI`. */
-    private fun PokladnaCore.snimek(): List<Long> =
-        tabulky.map { pocet("SELECT count(*) FROM $it") } +
-            pocet("SELECT count(*) FROM udalost WHERE typ != 'OVERENI_SPOJENI'") +
-            pocet("SELECT coalesce(sum(posledni), 0) FROM ciselna_rada")
+    private fun PokladnaCore.snimek(): List<Long> {
+        val radky = tabulky.map { pocet("SELECT count(*) FROM $it") }
+        val jine = pocet("SELECT count(*) FROM udalost WHERE typ != 'OVERENI_SPOJENI'")
+        return radky + jine + pocet("SELECT coalesce(sum(posledni), 0) FROM ciselna_rada")
+    }
 
-    private fun overenoOk(test: Boolean = true, varovani: List<Varovani> = emptyList()): (PripravenaZprava) -> EetResult =
-        { z -> EetResult.OverenoOk(test, z.uuidZpravy, varovani, false, 200, "tx") }
+    private fun overenoOk(
+        test: Boolean = true,
+        varovani: List<Varovani> = emptyList(),
+    ): (PripravenaZprava) -> EetResult = { z -> EetResult.OverenoOk(test, z.uuidZpravy, varovani, false, 200, "tx") }
 
     /** Chyba s kladným kódem z playgroundu (`test=true`). */
     private fun odmitnutoPg(kod: Int): (PripravenaZprava) -> EetResult =
@@ -67,15 +71,19 @@ class OvereniSpojeniTest {
 
     private fun PokladnaCore.certId(): Long = pocet("SELECT id FROM certifikat")
 
-    private suspend fun jenOvereni(a: String, f: FrontaTest, pokladna: Boolean = true, cert: Boolean = true) =
-        run {
-            pripravDb(a, PLAYGROUND, RezimDb.JEN_OVERENI) { t ->
-                if (pokladna) t.pokladna()
-                if (cert) t.certifikat(aktivni = true)
-            }
-            f.o.fronta = NastaveniFronty()
-            assertIs<OtevreniVysledek.Ok>(f.o.otevri(PLAYGROUND, RezimDb.JEN_OVERENI)).core
+    private suspend fun jenOvereni(
+        a: String,
+        f: FrontaTest,
+        pokladna: Boolean = true,
+        cert: Boolean = true,
+    ): PokladnaCore {
+        pripravDb(a, PLAYGROUND, RezimDb.JEN_OVERENI) { t ->
+            if (pokladna) t.pokladna()
+            if (cert) t.certifikat(aktivni = true)
         }
+        f.o.fronta = NastaveniFronty()
+        return assertIs<OtevreniVysledek.Ok>(f.o.otevri(PLAYGROUND, RezimDb.JEN_OVERENI)).core
+    }
 
     @Test
     fun kod0VPlaygroundu() = sCore { a ->
@@ -155,7 +163,7 @@ class OvereniSpojeniTest {
         val f = FrontaTest(a, PRODUKCE)
         val c = f.otevri(trzeb = 0)
         val sluzba = OvereniSpojeniImpl(
-            PRODUKCE, c.zapis, c.brana, c.db, f.eet.parametry, PodpisProcesu.VYCHOZI, c.ted, { null },
+            PRODUKCE, c.zapis, c.brana, c.db, f.eet.parametry, { f.odesilac }, PodpisProcesu.VYCHOZI, c.ted, { null },
             ::epochSecondsNow, EetFormat::newUuid, null,
         ) { PolitikaProstredi.overeniPovolenoPro(it, branaEet = true, branaCore = true) }
         f.odesilac.skript(overenoOk(test = true))
@@ -194,7 +202,7 @@ class OvereniSpojeniTest {
     )
 
     @Test
-    fun odmitnutiKod2() = overeni("kód 2", odmitnutoPg(2),VysledekOvereniSpojeni.Odmitnuto(2), "ODMITNUTO;kod=2;")
+    fun odmitnutiKod2() = overeni("kód 2", odmitnutoPg(2), VysledekOvereniSpojeni.Odmitnuto(2), "ODMITNUTO;kod=2;")
 
     @Test
     fun kod8JeDocasnaChyba() = overeni(
