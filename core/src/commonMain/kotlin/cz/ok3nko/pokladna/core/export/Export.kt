@@ -55,7 +55,7 @@ class RokEvidence internal constructor(
     val nepotvrzene: Int,
     val exporty: List<ExportInfo>,
     val prekazkyUplnosti: Set<PrekazkaUplnosti>,
-    /** Nevyřešené odložené DB (docs/35 kap. 7.3): při > 0 UI varuje, že jejich tržby v exportu nejsou; −1 = nezjištěno. */
+    /** Nevyřešené odložené DB (docs/35 kap. 7.3): při > 0 UI varuje, že jejich tržby nejsou; −1 = nezjištěno. */
     val odlozeneDb: Int = 0,
 ) {
     override fun toString() = "RokEvidence(rok=$rok, cisel=$pocetCisel, trzeb=$pocetTrzeb)"

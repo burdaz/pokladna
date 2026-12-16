@@ -47,13 +47,10 @@ class UzaverkaTest {
     private suspend fun PokladnaCore.navrh() =
         assertIs<UzaverkaVysledek.Ok<NavrhUzaverky>>(uzaverky.navrh(0.seconds)).hodnota
 
-    private suspend fun PokladnaCore.uzavri(
-        n: NavrhUzaverky,
-        pocatek: Long? = null,
-        konec: Long? = null,
-    ) = assertIs<UzaverkaVysledek.Ok<Uzaverka>>(
-        uzaverky.uzavri(n, pocatek?.let(::Halere), konec?.let(::Halere)),
-    ).hodnota
+    private suspend fun PokladnaCore.uzavri(n: NavrhUzaverky, pocatek: Long? = null, konec: Long? = null): Uzaverka {
+        val v = uzaverky.uzavri(n, pocatek?.let(::Halere), konec?.let(::Halere))
+        return assertIs<UzaverkaVysledek.Ok<Uzaverka>>(v).hodnota
+    }
 
     @Test
     fun souctyOdpovidajiNezavislemuVypoctu() = sCore { adresar ->
@@ -116,7 +113,8 @@ class UzaverkaTest {
         assertEquals(emptySet(), u.blokace)
         // očekávaná hotovost: 50 000 + prodej hotově 19 500 + storno hotově −3 500 = 66 000; konec 70 000 → +4 000
         assertEquals(Halere(4_000), u.rozdilHotovosti)
-        assertEquals(c.uzaverky.seznam().let { assertIs<UzaverkaVysledek.Ok<List<Uzaverka>>>(it).hodnota.single().id }, u.id)
+        val ulozene = assertIs<UzaverkaVysledek.Ok<List<Uzaverka>>>(c.uzaverky.seznam()).hodnota
+        assertEquals(u.id, ulozene.single().id)
     }
 
     @Test
@@ -225,8 +223,9 @@ class UzaverkaTest {
     fun jenOvereniNeuzavira() = sCore { adresar ->
         val c = jadro(adresar, rezim = RezimDb.JEN_OVERENI)
         assertEquals(UzaverkaVysledek.JenOvereni, c.uzaverky.navrh(0.seconds))
-        val n = NavrhUzaverky(0, 0, SouhrnTrzeb(0, 0, Halere(0), Halere(0), Halere(0), Halere(0), Halere(0), 0, 0, 0, 0, null, null),
-            emptyList(), c.fronta.stav.value, null)
+        val nula = Halere(0)
+        val souhrn = SouhrnTrzeb(0, 0, nula, nula, nula, nula, nula, 0, 0, 0, 0, null, null)
+        val n = NavrhUzaverky(0, 0, souhrn, emptyList(), c.fronta.stav.value, null)
         assertEquals(UzaverkaVysledek.JenOvereni, c.uzaverky.uzavri(n, null, null))
         // přehled je jen čtení
         assertIs<UzaverkaVysledek.Ok<SouhrnTrzeb>>(c.uzaverky.prehled(0, 10))

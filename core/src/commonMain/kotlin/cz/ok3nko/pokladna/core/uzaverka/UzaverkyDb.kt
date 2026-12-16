@@ -19,6 +19,7 @@ import cz.ok3nko.pokladna.core.db.Uzaverka as RadekUzaverky
  * Implementace [Uzaverky] (docs/35 kap. 6). Zápisový label `uzaverkaQueries.vlozit` jen tady. `uzavri` běží v jedné
  * zápisové transakci: rozsah, součty i stav fronty (lhůty a blokace se stejným `tedRef`, 0.1a) se čtou v ní.
  */
+@Suppress("TooManyFunctions") // jedna služba = jeden soubor
 internal class UzaverkyDb(private val core: PokladnaCore) : Uzaverky {
     override suspend fun prehled(od: Long, doExkl: Long): UzaverkaVysledek<SouhrnTrzeb> {
         if (od >= doExkl) return UzaverkaVysledek.NeplatnyVstup(listOf("obdobi"))
@@ -117,7 +118,7 @@ internal class UzaverkyDb(private val core: PokladnaCore) : Uzaverky {
     private suspend fun <T> cti(blok: PokladnaDb.() -> T): T =
         withContext(core.zapis.dispatcher) { core.brana.operace { core.brana.hlidej { core.db.blok() } } }
 
-    /** Rozsah (po, do]: `po` = konec poslední uzávěrky, `do` = max(id) tržeb, nikdy méně než `po` (po smazání tržeb). */
+    /** Rozsah (po, do]: `po` = konec poslední uzávěrky, `do` = max(id) tržeb, nejméně `po` (po smazání tržeb). */
     private fun PokladnaDb.rozsah(posledni: RadekUzaverky?): Pair<Long, Long> {
         val po = posledni?.trzba_do ?: 0L
         return po to maxOf(po, trzbaQueries.maxId().executeAsOne())

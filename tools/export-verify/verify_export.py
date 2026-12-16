@@ -36,6 +36,17 @@ CISLO = {
 }
 CASY = {"pridelen", "uzavren", "dat_trzby", "dat_prij", "prvni_pokus_odesl", "prijato_dat_odesl", "cas_udalosti"}
 CASTKY = {"rezervace_qr_kc", "rezervace_celkem_kc", "celk_trzba_kc", "hotove_kc", "prevod_kc"}
+SLOUPCE_UZ = [
+    "typ_radku", "id", "vytvoreno", "trzba_po", "trzba_do", "cas_od", "cas_do", "pocet_prodeju", "pocet_storen",
+    "prodej_hotove_kc", "prodej_qr_kc", "storno_hotove_kc", "storno_prevod_kc", "vratky_bez_vazby_kc",
+    "pocet_propadlych", "eet_potvrzeno", "eet_ceka", "eet_odmitnuto", "fronta_ceka", "fronta_odmitnuto",
+    "fronta_po24h", "fronta_po48h", "fronta_blokace", "hotovost_pocatek_kc", "hotovost_konec_kc",
+    "rozdil_hotovosti_kc", "verze", "info",
+]
+UZ_TEXT = {"typ_radku", "fronta_blokace", "info"}
+UZ_CASY = {"vytvoreno", "cas_od", "cas_do"}
+UZ_CASTKY = {n for n in SLOUPCE_UZ if n.endswith("_kc")}
+UZ_CISLO = set(SLOUPCE_UZ) - UZ_TEXT - UZ_CASY - UZ_CASTKY
 TYPY_RADKU = {"EXPORT", "CISLO", "PRECHOD_Z", "KONCE_RAD", "POTVRZENI_CASU"}
 
 RE_CISLO = re.compile(r"-?[0-9]+")
@@ -121,16 +132,21 @@ def over(data):
         return [str(e)]
     if not radky:
         return ["prázdný soubor"]
-    if [h for h, _ in radky[0]] != SLOUPCE:
-        return ["hlavička neodpovídá verzi 1 (47 sloupců)"]
+    hlavicka = [h for h, _ in radky[0]]
+    uzaverky = hlavicka == SLOUPCE_UZ
+    if hlavicka != SLOUPCE and not uzaverky:
+        return ["hlavička neodpovídá verzi 1 (47 sloupců čísel nebo 28 sloupců uzávěrek)"]
+    sloupce, text, cisla, casy, castky = (
+        (SLOUPCE_UZ, UZ_TEXT, UZ_CISLO, UZ_CASY, UZ_CASTKY) if uzaverky else (SLOUPCE, TEXT, CISLO, CASY, CASTKY)
+    )
     radky = radky[1:]
     for n, r in enumerate(radky, start=2):
-        if len(r) != len(SLOUPCE):
-            chyby.append(f"řádek {n}: {len(r)} polí místo {len(SLOUPCE)}")
+        if len(r) != len(sloupce):
+            chyby.append(f"řádek {n}: {len(r)} polí místo {len(sloupce)}")
             continue
-        for nazev, (hodnota, uvozeno) in zip(SLOUPCE, r):
+        for nazev, (hodnota, uvozeno) in zip(sloupce, r):
             misto = f"řádek {n}, {nazev}"
-            if nazev in TEXT:
+            if nazev in text:
                 if not hodnota and not uvozeno:
                     continue  # chybějící hodnota
                 if not uvozeno:
@@ -141,13 +157,20 @@ def over(data):
                 chyby.append(f"{misto}: číselné nebo časové pole v uvozovkách")
             elif not hodnota:
                 continue
-            elif nazev in CISLO and not RE_CISLO.fullmatch(hodnota):
+            elif nazev in cisla and not RE_CISLO.fullmatch(hodnota):
                 chyby.append(f"{misto}: neplatné číslo")
-            elif nazev in CASTKY and not RE_CASTKA.fullmatch(hodnota):
+            elif nazev in castky and not RE_CASTKA.fullmatch(hodnota):
                 chyby.append(f"{misto}: neplatná částka")
-            elif nazev in CASY and not RE_CAS.fullmatch(hodnota):
+            elif nazev in casy and not RE_CAS.fullmatch(hodnota):
                 chyby.append(f"{misto}: neplatný čas")
     if chyby:
+        return chyby
+    if uzaverky:
+        typy = [r[0][0] for r in radky]
+        if not typy or typy[0] != "EXPORT" or any(t != "UZAVERKA" for t in typy[1:]):
+            chyby.append("uzávěrky: první řádek EXPORT, další UZAVERKA")
+        elif not radky[0][-1][0].startswith("format=pokladna-uzaverky;verze=1;"):
+            chyby.append("uzávěrky: metadata nezačínají format=pokladna-uzaverky;verze=1")
         return chyby
     radky = [{k: v for k, (v, _) in zip(SLOUPCE, r)} for r in radky]
     return chyby + over_obsah(radky)
@@ -208,6 +231,16 @@ def selftest():
     zaklad = ("﻿" + hlavicka + meta).encode("utf-8")
     if over(zaklad):
         print("samotest: minimální soubor má projít", over(zaklad))
+        return 1
+    n = len(SLOUPCE_UZ)
+    meta_uz = '"EXPORT"' + ";" * (n - 1) + '"format=pokladna-uzaverky;verze=1;prostredi=PLAYGROUND;pocet=1"\r\n'
+    radek_uz = ('"UZAVERKA";1;2027-01-15T09:00:00+01:00' + ";" * (n - 3) + "\r\n").replace(";;", ";0;", 0)
+    uz = ("﻿" + ";".join(SLOUPCE_UZ) + "\r\n" + meta_uz + radek_uz).encode("utf-8")
+    if over(uz):
+        print("samotest: minimální soubor uzávěrek má projít", over(uz))
+        return 1
+    if not over(uz.replace(b";1;2027", b";x;2027", 1)):
+        print("samotest: neplatné číslo v uzávěrkách má selhat")
         return 1
     zkazene = {
         "bez BOM": zaklad[3:],

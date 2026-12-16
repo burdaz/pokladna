@@ -234,7 +234,8 @@ internal class ExportDb(private val core: PokladnaCore) :
         ExportVysledek.Ok(
             cti {
                 ciselnaRadaQueries.roky().executeAsList().filter { it < aktualniRok }.mapNotNull { rok ->
-                    val odlozeno = konfiguraceQueries.nastaveni("$KLIC_PRIPOMINKY$rok").executeAsOneOrNull()?.toLongOrNull()
+                    val odlozeno = konfiguraceQueries.nastaveni("$KLIC_PRIPOMINKY$rok").executeAsOneOrNull()
+                        ?.toLongOrNull()
                     val vyrizeno = exportQueries.rocni(rok).executeAsList()
                         .any { (it.potvrzeno != null || it.overeno != null) && !zastaraly(it) }
                     if (vyrizeno || (odlozeno != null && ted < odlozeno)) {

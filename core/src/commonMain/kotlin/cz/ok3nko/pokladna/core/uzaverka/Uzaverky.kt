@@ -11,7 +11,8 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * Součty tržeb rozsahu nebo období (docs/35 kap. 6.2). Hotovost zahrnuje zaokrouhlení a spropitné (docs/25 kap. 5.1);
- * [prodejQr] a [stornoPrevod] jsou částky převodem; [vratkyBezVazby] jsou storna bez vazby na prodej (součet `celk_trzba`).
+ * [prodejQr] a [stornoPrevod] jsou částky převodem; [vratkyBezVazby] jsou storna bez vazby na prodej
+ * (součet `celk_trzba`).
  * `ODMITNUTA` se v UI ukazuje jako „nezaevidováno“.
  */
 class SouhrnTrzeb internal constructor(
@@ -67,8 +68,8 @@ class Uzaverka internal constructor(
     val hotovostKonec: Halere?,
 ) {
     /**
-     * Skutečný konec minus očekávaný (`počátek + prodej hotově + storno hotově`); `null`, když chybí počátek nebo konec.
-     * Počítá se, neukládá se.
+     * Skutečný konec minus očekávaný (`počátek + prodej hotově + storno hotově`); `null`, když chybí počátek
+     * nebo konec. Počítá se, neukládá se.
      */
     val rozdilHotovosti: Halere?
         get() {
