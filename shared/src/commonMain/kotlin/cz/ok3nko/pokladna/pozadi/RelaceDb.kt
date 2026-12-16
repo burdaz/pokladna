@@ -92,30 +92,15 @@ internal class RelaceDb(
     }
 
     private suspend fun otevriInterni(db: PovolenaDb?, zalozeni: Zalozeni, spustitStart: Boolean): OtevreniVysledek {
-        if (db == null || db !in povolene || (db.prostredi == EetEnvironment.PRODUKCE && !produkcePovolena)) {
-            return OtevreniVysledek.NeocekavanaChyba(NEPOVOLENA_DB)
-        }
+        if (db == null || !smiSeOtevrit(db)) return OtevreniVysledek.NeocekavanaChyba(NEPOVOLENA_DB)
         val hlavni = db == jedinaPlna()
         return zamek.withLock {
             otevrena(db.prostredi)?.let { return@withLock okZ(it) }
             if (hlavni) aktualni.value = StavRelace.Otevira
-            val vysledek = try {
-                otevriCore(db, zalozeni)
-            } catch (e: CancellationException) {
-                if (hlavni) aktualni.value = StavRelace.Neotevreno
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                OtevreniVysledek.NeocekavanaChyba(e::class.simpleName ?: "Vyjimka")
-            }
+            val vysledek = zavolejOtevreni(db, zalozeni, hlavni)
             logger?.i(tag = TAG_POZADI) { "otevreni: ${popis(vysledek)}" }
             if (vysledek is OtevreniVysledek.Ok) jadra.update { it + (db.prostredi to vysledek.core) }
-            if (hlavni) {
-                aktualni.value = when (vysledek) {
-                    is OtevreniVysledek.Ok -> StavRelace.Otevreno(vysledek.core)
-                    is OtevreniVysledek.Chybi -> StavRelace.Neotevreno
-                    else -> StavRelace.Chyba(vysledek)
-                }
-            }
+            if (hlavni) aktualni.value = stavZ(vysledek)
             if (vysledek is OtevreniVysledek.Ok && spustitStart) {
                 scope.launch { zpracuj(db.prostredi, Spoustec.START) }
             }
@@ -123,15 +108,33 @@ internal class RelaceDb(
         }
     }
 
-    private fun popis(v: OtevreniVysledek): String = when (v) {
-        is OtevreniVysledek.ChybaIo -> "ChybaIo kod=${v.kod}"
-        is OtevreniVysledek.NeocekavanaChyba -> "NeocekavanaChyba typ=${v.typ}"
-        else -> v::class.simpleName ?: "?"
+    private fun smiSeOtevrit(db: PovolenaDb): Boolean =
+        db in povolene && (db.prostredi != EetEnvironment.PRODUKCE || produkcePovolena)
+
+    private suspend fun zavolejOtevreni(db: PovolenaDb, zalozeni: Zalozeni, hlavni: Boolean): OtevreniVysledek = try {
+        otevriCore(db, zalozeni)
+    } catch (e: CancellationException) {
+        if (hlavni) aktualni.value = StavRelace.Neotevreno
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        OtevreniVysledek.NeocekavanaChyba(e::class.simpleName ?: "Vyjimka")
     }
 
     private companion object {
         const val NEPOVOLENA_DB = "NepovolenaDb"
     }
+}
+
+private fun stavZ(v: OtevreniVysledek): StavRelace = when (v) {
+    is OtevreniVysledek.Ok -> StavRelace.Otevreno(v.core)
+    is OtevreniVysledek.Chybi -> StavRelace.Neotevreno
+    else -> StavRelace.Chyba(v)
+}
+
+private fun popis(v: OtevreniVysledek): String = when (v) {
+    is OtevreniVysledek.ChybaIo -> "ChybaIo kod=${v.kod}"
+    is OtevreniVysledek.NeocekavanaChyba -> "NeocekavanaChyba typ=${v.typ}"
+    else -> v::class.simpleName ?: "?"
 }
 
 private fun okZ(core: PokladnaCore): OtevreniVysledek.Ok = OtevreniVysledek.Ok(core, core.upozorneni.value)

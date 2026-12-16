@@ -36,9 +36,8 @@ fun startPokladnaDi(app: Application, dodatecneModuly: List<Module> = emptyList(
                 }
                 // platforma (observer popředí) vzniká jen při Povoleno
                 if (stav is StavStartu.Povoleno) {
-                    includes(
-                        platformniModulPovoleno(stav, platformaPozadi(app), listOf(modulNastaveniCasu()) + dodatecneModuly),
-                    )
+                    val moduly = listOf(modulNastaveniCasu()) + dodatecneModuly
+                    includes(platformniModulPovoleno(stav, platformaPozadi(app), moduly))
                 }
             }
         },

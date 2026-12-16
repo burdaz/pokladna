@@ -5,8 +5,8 @@ import cz.ok3nko.pokladna.core.db.ulozisteDb
 import cz.ok3nko.pokladna.core.platform.systemoveHodiny
 import cz.ok3nko.pokladna.core.platform.zarizeniTrezor
 import cz.ok3nko.pokladna.log.inicializujLogovani
-import cz.ok3nko.pokladna.pozadi.Popredi
 import cz.ok3nko.pokladna.pozadi.PlanovacPozadiLog
+import cz.ok3nko.pokladna.pozadi.Popredi
 import cz.ok3nko.pokladna.pozadi.StavPopredi
 import cz.ok3nko.pokladna.prostredi.StavStartu
 import cz.ok3nko.pokladna.prostredi.provedStart

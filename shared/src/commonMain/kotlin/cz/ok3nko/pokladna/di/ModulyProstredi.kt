@@ -101,16 +101,13 @@ internal fun modulProstredi(overene: OvereneProstredi): Module = module {
  * Platformní modul pro start procesu (Android i iOS): [PlatformaPozadi], služby z ní, [UlozisteKlicu] a [dodatecne]
  * moduly (vývojové náhrady) **jen při `Povoleno`**; při `Zablokovano` je modul prázdný (hradlo je testované).
  */
-internal fun platformniModulPovoleno(
-    stav: StavStartu,
-    platforma: PlatformaPozadi,
-    dodatecne: List<Module>,
-): Module = module {
-    if (stav is StavStartu.Povoleno) {
-        includes(modulPlatformyPozadi(platforma))
-        includes(dodatecne)
+internal fun platformniModulPovoleno(stav: StavStartu, platforma: PlatformaPozadi, dodatecne: List<Module>): Module =
+    module {
+        if (stav is StavStartu.Povoleno) {
+            includes(modulPlatformyPozadi(platforma))
+            includes(dodatecne)
+        }
     }
-}
 
 /**
  * Platformní vstupy společné pro Android i iOS. Služby se z [platforma] vytvoří až při prvním `get()` (lambda
