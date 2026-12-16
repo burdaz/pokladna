@@ -2,8 +2,11 @@ package cz.ok3nko.pokladna.core.testovani
 
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.DuvodRozhodnuti
+import cz.ok3nko.pokladna.core.Neuplnost
 import cz.ok3nko.pokladna.core.RozdilRady
 import cz.ok3nko.pokladna.core.RozhodnutiZarizeni
+import cz.ok3nko.pokladna.core.VolbaZVysledek
+import cz.ok3nko.pokladna.core.VyloucenaZ
 import cz.ok3nko.pokladna.core.fronta.StavFronty
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.TrzbaId
@@ -112,6 +115,16 @@ object TestovaciTovarny {
         puvodniTelefonPovolen,
         "0123456789abcdef",
     )
+
+    /**
+     * Volba Z (U10), jak ji vrací `nactiVolbuZ`: [vyloucena] určuje [VolbaZVysledek.Volba.volnaZ] (všech 9 Z tvrdě
+     * vyloučeno = `volnaZ` prázdná) a [neuplnost] [VolbaZVysledek.Volba.uplne] / `navrhZ()`. Instance nenese token:
+     * `zvolZ`/`zalozPokladnu` skutečného `core` ji odmítnou jako `Neaktualni`.
+     */
+    fun volbaZ(
+        vyloucena: List<VyloucenaZ> = emptyList(),
+        neuplnost: List<Neuplnost> = emptyList(),
+    ): VolbaZVysledek.Volba = VolbaZVysledek.Volba(vyloucena, neuplnost)
 
     /** Souhrn fronty: klidný, **přepočtený** stav (`prepocteno = true`); [zmen] upraví zbylé hodnoty. */
     fun stavFronty(zmen: (StavFronty) -> StavFronty = { it }): StavFronty =

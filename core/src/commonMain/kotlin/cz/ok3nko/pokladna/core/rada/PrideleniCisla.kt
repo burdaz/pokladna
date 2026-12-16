@@ -57,8 +57,11 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
     fun cteniTrezoruSelhalo(): Boolean = stavRady.cteniSelhalo
 
     /** Krok 1–3b (kap. 3.5): zařízení, pokladna, hodiny a varování. */
+    @Suppress("ReturnCount") // strážní podmínky v pořadí kap. 3.5, každá s vlastním výsledkem
     fun PokladnaDb.predProdejem(): Predprodej {
         check(core.driver.currentTransaction() != null) { "predProdejem jen v zápisové transakci" }
+        // REQ U10-1: brána B-2 fail-closed (stejný predikát jako fronta), před čímkoli jiným – nic se nezapíše
+        if (core.prodejZakazanBranouB2()) return Predprodej.Odmitnuto(ProdejVysledek.ProstrediNepovoleno)
         core.overZarizeniProProdej() // [MERGE] (c): výjimka → rollback, nic se nezapíše
         val ted = core.ted()
         val cas = vstupCasu(ted) // docs/29 kap. 4.2: `ted` a mono se čtou jednou
