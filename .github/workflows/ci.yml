@@ -106,8 +106,8 @@ jobs:
         run: tools/ci/kontrola-zdroju.sh
       - name: EET jádro – testy na JVM (golden testy proti vzorům FS)
         run: ./gradlew :eet:jvmTest --stacktrace
-      - name: Core – testy na JVM a kompilace Android části (vč. device testů pro S7)
-        run: ./gradlew :core:jvmTest :core:compileAndroidMain :core:compileAndroidDeviceTest --stacktrace
+      - name: Core – testy na JVM a kompilace Android části (vč. device testů pro S7 a práci na pozadí v shared)
+        run: ./gradlew :core:jvmTest :core:compileAndroidMain :core:compileAndroidDeviceTest :shared:compileAndroidDeviceTest --stacktrace
       - name: Android – sestavení
         run: ./gradlew :androidApp:assembleDebug --stacktrace
       - name: "shared: testy na JVM hostiteli (Android host test)"
