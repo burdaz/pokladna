@@ -5,6 +5,7 @@ import cz.ok3nko.pokladna.core.db.RezimDb
 import cz.ok3nko.pokladna.core.platform.Hodiny
 import cz.ok3nko.pokladna.core.platform.PlanovacOdesilani
 import cz.ok3nko.pokladna.core.platform.ZarizeniTrezor
+import cz.ok3nko.pokladna.pozadi.RelaceDb
 import cz.ok3nko.pokladna.pozadi.RelacePokladny
 import org.koin.dsl.koinApplication
 import kotlin.test.Test
@@ -210,6 +211,7 @@ class PojistkaProstrediTest {
                 assertNull(app.koin.getOrNull<Hodiny>(), "hodiny v Zablokovano: $duvod")
                 assertNull(app.koin.getOrNull<PlanovacOdesilani>(), "plánovač v Zablokovano: $duvod")
                 assertNull(app.koin.getOrNull<RelacePokladny>(), "relace v Zablokovano: $duvod")
+                assertNull(app.koin.getOrNull<RelaceDb>(), "RelaceDb v Zablokovano: $duvod")
             } finally {
                 app.close()
             }

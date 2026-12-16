@@ -1,12 +1,12 @@
 package cz.ok3nko.pokladna.di
 
-import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.Zalozeni
-import cz.ok3nko.pokladna.core.platform.StavRady
-import cz.ok3nko.pokladna.core.platform.Trezor
+import cz.ok3nko.pokladna.core.platform.Hodiny
+import cz.ok3nko.pokladna.core.platform.PlanovacOdesilani
 import cz.ok3nko.pokladna.core.platform.UlozisteKlicu
 import cz.ok3nko.pokladna.core.platform.ZarizeniTrezor
+import cz.ok3nko.pokladna.pozadi.PlanovacPopredi
 import cz.ok3nko.pokladna.pozadi.RelacePokladny
 import cz.ok3nko.pokladna.pozadi.StavRelace
 import cz.ok3nko.pokladna.prostredi.DuvodBlokace
@@ -16,69 +16,21 @@ import cz.ok3nko.pokladna.prostredi.OvereneProstredi
 import cz.ok3nko.pokladna.prostredi.StavStartu
 import cz.ok3nko.pokladna.prostredi.VstupyPojistky
 import cz.ok3nko.pokladna.prostredi.modulyGrafu
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-/** Dočasná relace (docs/32 kap. 8a.2): fail-closed bez platformních služeb, bez I/O. */
+/** Graf Povoleno: úplnost platformních služeb (docs/32 kap. 8a.2, O-8a-4) a hradlo Zablokovano. */
 class ModulyProstrediTest {
 
     private val ladici = VstupyPojistky(ladiciBinarka = true, idAplikace = ID_LADICI)
     private val produkce = VstupyPojistky(ladiciBinarka = false, idAplikace = ID_PRODUKCE)
-
-    private suspend fun RelacePokladny.dokoncenyStav(): StavRelace =
-        stav.first { it !is StavRelace.Neotevreno && it !is StavRelace.Otevira }
-
-    private fun overBezPlatformy(vysledek: StavRelace) {
-        val chyba = assertIs<StavRelace.Chyba>(vysledek)
-        assertEquals(OtevreniVysledek.NeocekavanaChyba("BezPlatformy"), chyba.vysledek)
-    }
-
-    @Test
-    fun bezPlatformnichSluzebJeChybaBezPlatformy() = runTest {
-        for (vstupy in listOf(ladici, produkce)) {
-            val app = koinApplication { modules(modulyGrafu(OvereneProstredi.vyhodnot(vstupy))) }
-            try {
-                overBezPlatformy(app.koin.get<RelacePokladny>().dokoncenyStav())
-            } finally {
-                app.close()
-            }
-        }
-    }
-
-    @Test
-    fun vytvoreniSluzbyHodiVyjimkuJeChybaBezPlatformy() = runTest {
-        val app = koinApplication {
-            modules(
-                modulyGrafu(OvereneProstredi.vyhodnot(ladici)) +
-                    module { single<ZarizeniTrezor> { throw IllegalArgumentException("require(PLAYGROUND)") } },
-            )
-        }
-        try {
-            overBezPlatformy(app.koin.get<RelacePokladny>().dokoncenyStav())
-        } finally {
-            app.close()
-        }
-    }
-
-    private val platformaDb = PlatformaDb({ error("bez I/O") }, { error("bez I/O") })
-
-    private object FalesnyTrezor : ZarizeniTrezor {
-        override fun znackaInstalace(prostredi: EetEnvironment) = Trezor.Chybi
-        override fun ulozZnackuInstalace(prostredi: EetEnvironment, uuid: String) = false
-        override val podporujeStavRady = false
-        override fun stavyRady(prostredi: EetEnvironment) = Trezor.Nalezeno(emptyList<StavRady>())
-        override fun ulozStavRady(prostredi: EetEnvironment, stav: StavRady) = false
-        override fun casFs(prostredi: EetEnvironment) = Trezor.Chybi
-        override fun ulozCasFs(prostredi: EetEnvironment, cas: Long) = false
-        override fun existujeAlias(alias: String, instalace: String) = Trezor.Nalezeno(false)
-    }
 
     private val falesneModuly = listOf(module { single<ZarizeniTrezor> { FalesnyTrezor } })
 
@@ -86,12 +38,13 @@ class ModulyProstrediTest {
     fun zablokovanoHradloNepustiPlatformuAniDodatecneModuly() {
         for (duvod in DuvodBlokace.entries) {
             val app = koinApplication {
-                modules(platformniModulPovoleno(StavStartu.Zablokovano(duvod, "?"), platformaDb, falesneModuly))
+                modules(platformniModulPovoleno(StavStartu.Zablokovano(duvod, "?"), falesnaPlatforma(), falesneModuly))
             }
             try {
                 assertNull(app.koin.getOrNull<ZarizeniTrezor>(), "trezor: $duvod")
-                assertNull(app.koin.getOrNull<PlatformaDb>(), "PlatformaDb: $duvod")
+                assertNull(app.koin.getOrNull<PlatformaPozadi>(), "PlatformaPozadi: $duvod")
                 assertNull(app.koin.getOrNull<UlozisteKlicu>(), "UlozisteKlicu: $duvod")
+                assertNull(app.koin.getOrNull<Hodiny>(), "Hodiny: $duvod")
             } finally {
                 app.close()
             }
@@ -99,35 +52,48 @@ class ModulyProstrediTest {
     }
 
     @Test
-    fun povolenoHradloPustiPlatformuIDodatecneModuly() {
+    fun grafPovolenoJeUplnyPriPlatforme() {
+        for (vstupy in listOf(ladici, produkce)) {
+            val overene = OvereneProstredi.vyhodnot(vstupy)
+            val app = koinApplication {
+                modules(modulyGrafu(overene) + platformniModulPovoleno(overene, falesnaPlatforma(), emptyList()))
+            }
+            try {
+                assertNotNull(app.koin.get<RelacePokladny>())
+                assertNotNull(app.koin.get<PlanovacOdesilani>())
+                assertNotNull(app.koin.get<PlanovacPopredi>())
+                assertNotNull(app.koin.get<ZarizeniTrezor>())
+                assertNotNull(app.koin.get<Hodiny>())
+                assertIs<StavRelace.Neotevreno>(app.koin.get<RelacePokladny>().stav.value)
+            } finally {
+                app.close()
+            }
+        }
+    }
+
+    @Test
+    fun bezPlatformnihoModuluGrafSpadne() {
+        for (vstupy in listOf(ladici, produkce)) {
+            val app = koinApplication { modules(modulyGrafu(OvereneProstredi.vyhodnot(vstupy))) }
+            try {
+                assertFailsWith<Exception> { app.koin.get<RelacePokladny>() }
+                assertFailsWith<Exception> { app.koin.get<PlanovacOdesilani>() }
+            } finally {
+                app.close()
+            }
+        }
+    }
+
+    @Test
+    fun relaceBezIoPoVytvoreniAProdukceNaPlatformeBezPovoleniSeNeotevre() = runTest {
+        val overene = OvereneProstredi.vyhodnot(produkce)
         val app = koinApplication {
-            modules(platformniModulPovoleno(OvereneProstredi.vyhodnot(ladici), platformaDb, falesneModuly))
+            modules(modulyGrafu(overene) + platformniModulPovoleno(overene, falesnaPlatforma(false), emptyList()))
         }
         try {
-            assertNotNull(app.koin.getOrNull<ZarizeniTrezor>())
-            assertNotNull(app.koin.getOrNull<PlatformaDb>())
-            assertNotNull(app.koin.getOrNull<UlozisteKlicu>())
-        } finally {
-            app.close()
-        }
-    }
-
-    @Test
-    fun guardOtevreniVraciExistujiciJenVeStavuOtevreno() {
-        // pozitivní větev (Otevreno → existující Ok) vyžaduje skutečné PokladnaCore (interní konstruktor, DB);
-        // pokrývá ji zkouška na zařízení. Zde: ostatní stavy guard nepustí.
-        assertNull(existujiciOk(StavRelace.Neotevreno))
-        assertNull(existujiciOk(StavRelace.Otevira))
-        assertNull(existujiciOk(StavRelace.Chyba(OtevreniVysledek.NeocekavanaChyba("x"))))
-    }
-
-    @Test
-    fun vyslovneOtevriBezPlatformyVratiChybuBezIo() = runTest {
-        val app = koinApplication { modules(modulyGrafu(OvereneProstredi.vyhodnot(ladici))) }
-        try {
-            val relace = app.koin.get<RelacePokladny>()
-            assertEquals(OtevreniVysledek.NeocekavanaChyba("BezPlatformy"), relace.otevri(Zalozeni.ZALOZIT))
-            overBezPlatformy(relace.stav.value)
+            // lambdy platformy hází (bez I/O): NepovolenaDb se vrátí dřív, než se na ně sáhne
+            val vysledek = app.koin.get<RelacePokladny>().otevri(Zalozeni.NEZAKLADAT)
+            assertEquals(OtevreniVysledek.NeocekavanaChyba("NepovolenaDb"), vysledek)
         } finally {
             app.close()
         }
