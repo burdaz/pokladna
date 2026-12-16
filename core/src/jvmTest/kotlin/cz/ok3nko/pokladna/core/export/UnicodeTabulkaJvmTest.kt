@@ -4,11 +4,16 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * Pevná tabulka ([UnicodeTabulka], Unicode 15.1) proti kategoriím JVM pro celý BMP. Povolené rozdíly: kódové body,
- * které přidal Unicode > 13 a starší JDK je nezná (U+0890/0891 jsou Cf od Unicode 14). Jiný rozdíl = chyba tabulky.
+ * Pevná tabulka ([UnicodeTabulka], Unicode 15.1) proti kategoriím JVM. JVM zná jen svou verzi Unicode (JDK 17 v CI
+ * = Unicode 13, JDK 21 = 15.0, JDK 22+ = 15.1): kódový bod, který tabulka má a JVM ho **vůbec nezná**
+ * (`Character.isDefined` = false), je povolený rozdíl novější verze Unicode (např. U+0890/0891 od 14, U+13439 od 15).
+ * Jiný rozdíl = chyba tabulky. Kategorie, kterou JVM zná a tabulka ne (novější Unicode než 15.1), test zastaví
+ * záměrně: změna tabulky mění výstup exportu, tedy verzi formátu.
  */
 class UnicodeTabulkaJvmTest {
-    private val znameRozdily = setOf(0x0890, 0x0891)
+    /** Rozdíl jen proto, že JVM kódový bod nezná (starší Unicode než tabulka). */
+    private fun novejsiNezJvm(cp: Int, jvm: Boolean, tabulka: Boolean): Boolean =
+        tabulka && !jvm && !Character.isDefined(cp)
 
     @Test
     fun tabulkaOdpovidaKategoriimJvmProCelyBmp() {
@@ -18,9 +23,9 @@ class UnicodeTabulkaJvmTest {
             val typ = Character.getType(cp)
             val cf = typ == Character.FORMAT.toInt()
             val zs = typ == Character.SPACE_SEPARATOR.toInt()
-            if (cf != UnicodeTabulka.jeCf(cp) || zs != UnicodeTabulka.jeZs(cp)) {
-                if (cp !in znameRozdily) rozdily += "U+${cp.toString(16)} jvm(cf=$cf, zs=$zs)"
-            }
+            val cfOk = cf == UnicodeTabulka.jeCf(cp) || novejsiNezJvm(cp, cf, UnicodeTabulka.jeCf(cp))
+            val zsOk = zs == UnicodeTabulka.jeZs(cp) || novejsiNezJvm(cp, zs, UnicodeTabulka.jeZs(cp))
+            if (!cfOk || !zsOk) rozdily += "U+${cp.toString(16)} jvm(cf=$cf, zs=$zs)"
             val zlzp = typ == Character.LINE_SEPARATOR.toInt() || typ == Character.PARAGRAPH_SEPARATOR.toInt()
             assertEquals(zlzp, UnicodeTabulka.jeZlZp(cp), "Zl/Zp U+${cp.toString(16)}")
         }
@@ -29,13 +34,20 @@ class UnicodeTabulkaJvmTest {
 
     @Test
     fun cfMimoBmpOdpovidaJvm() {
+        val rozdily = mutableListOf<String>()
         for (cp in 0x10000..0x10FFFF) {
             val cf = Character.getType(cp) == Character.FORMAT.toInt()
-            if (cf != UnicodeTabulka.jeCf(cp)) {
-                // novější Unicode než tabulka nesmí přidat Cf mimo tabulku bez vědomé změny verze formátu
-                assertEquals(false, cf, "JVM má Cf U+${cp.toString(16)} mimo tabulku")
-                assertEquals(false, UnicodeTabulka.jeCf(cp), "tabulka má Cf U+${cp.toString(16)}, JVM ne")
+            val tabulka = UnicodeTabulka.jeCf(cp)
+            if (cf != tabulka && !novejsiNezJvm(cp, cf, tabulka)) {
+                rozdily += if (cf) "JVM má Cf U+${cp.toString(16)} mimo tabulku" else "tabulka má Cf U+${cp.toString(16)}, JVM ne"
             }
         }
+        assertEquals(emptyList(), rozdily)
+    }
+
+    @Test
+    fun znameNovejsiBodyJsouVTabulce() {
+        // nezávisle na verzi JDK: body přidané po Unicode 13 tabulka obsahuje (determinismus mezi platformami)
+        listOf(0x0890, 0x0891, 0x13439, 0x1343F).forEach { assertEquals(true, UnicodeTabulka.jeCf(it), "U+${it.toString(16)}") }
     }
 }
