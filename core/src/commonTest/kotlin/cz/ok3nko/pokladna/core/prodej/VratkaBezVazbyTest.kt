@@ -394,14 +394,23 @@ class VratkaBezVazbyTest {
             val prijato = runCatching { t.stornoBezVazby(-1, duvod.kod, s) }.isSuccess
             assertEquals(prijato, ValidaceProdeje.puvodniCisloOk(duvod, s), "$duvod '${s.map { it.code }}'")
         }
-        // NUL jako v produkci: vazbou parametru labelu `vlozit` (v literálu SQL by NUL nešel předat)
+        // NUL jako v produkci: vazbou parametru labelu `vlozit` (v literálu SQL by NUL nešel předat). Hlavní stráž je
+        // Kotlin (NUL do DB nepustí). JVM driver předá NUL celé a trigger ho odmítne formátem; nativní driver (iOS,
+        // sqlite3_bind_text s délkou −1) řetězec na NUL ořízne – pak se uloží jen platná část bez NUL.
         val sNul = listOf("Ab\u0000", "\u0000", "Ab\u0000x@", "123456789\u0000", "1234567890\u0000", "12345\u000067890")
         for (duvod in DuvodBezVazby.entries) {
             for (s in sNul) {
-                val e = runCatching { t.vratkaParametrem(duvod, s) }.exceptionOrNull()
-                // odmítnutí formátem triggeru, ne jinou chybou (driver, jiná stráž)
-                assertTrue(e?.zpravy()?.contains("puvodni porad_cis neni") == true, "$duvod '${s.map { it.code }}'")
-                assertFalse(ValidaceProdeje.puvodniCisloOk(duvod, s), "$duvod '${s.map { it.code }}'")
+                val popis = "$duvod '${s.map { it.code }}'"
+                assertFalse(ValidaceProdeje.puvodniCisloOk(duvod, s), popis)
+                val v = runCatching { t.vratkaParametrem(duvod, s) }
+                val e = v.exceptionOrNull()
+                if (e != null) {
+                    // odmítnutí formátem triggeru, ne jinou chybou (driver, jiná stráž)
+                    assertTrue(e.zpravy().contains("puvodni porad_cis neni"), popis)
+                } else {
+                    val ulozeno = t.db.trzbaQueries.historieDoplnek(v.getOrThrow()).executeAsOne().puvodni_porad_cis
+                    assertEquals(s.substringBefore('\u0000'), ulozeno, popis)
+                }
             }
         }
         // kontrola, že cesta parametrem jinak projde
@@ -409,11 +418,15 @@ class VratkaBezVazbyTest {
     }
 
     /** Storno bez vazby přes label `trzbaQueries.vlozit` (hodnoty vázané parametrem jako v `ProdejServiceImpl`). */
-    private fun TestDb.vratkaParametrem(duvod: DuvodBezVazby, puvodniPoradCis: String) {
+    private fun TestDb.vratkaParametrem(duvod: DuvodBezVazby, puvodniPoradCis: String): Long {
         val porad = cislo(UcelCisla.STORNO)
-        db.trzbaQueries.vlozit(
-            prostredi!!, TypTrzby.STORNO, porad, EIC, 1, ID_POKL, cas, -1, -1, 0,
-            dataXml(porad, -1), null, duvod, puvodniPoradCis, cas,
-        )
+        // last_insert_rowid jen ve stejném spojení: nativní driver mimo transakci čte jiným spojením
+        return db.transactionWithResult {
+            db.trzbaQueries.vlozit(
+                prostredi!!, TypTrzby.STORNO, porad, EIC, 1, ID_POKL, cas, -1, -1, 0,
+                dataXml(porad, -1), null, duvod, puvodniPoradCis, cas,
+            )
+            db.trzbaQueries.vlozenoId().executeAsOne()
+        }
     }
 }
