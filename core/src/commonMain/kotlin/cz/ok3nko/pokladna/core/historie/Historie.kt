@@ -31,6 +31,7 @@ interface Historie {
      * Signál změny (první hodnota hned) tabulek `trzba`, `pokus_odeslani` a `udalost`: nová tržba/storno, každý
      * pokus a jeho výsledek, potvrzení, odmítnutí, `znovuZaradit`/`znovuZaraditVse` i `uvolnitBlokaci` (zapisuje
      * jen audit do `udalost`). UI po něm znovu načte seznam; hodnoty jsou sloučené (conflate).
+     * Po zavření nebo výměně DB (`ZdraviDb.ZAVRENA`) flow skončí; UI se pak přihlásí k nové instanci core.
      */
     val zmeny: Flow<Unit>
 
@@ -57,15 +58,21 @@ data class FiltrHistorie(
 )
 
 /** Filtr stavu EET: `ODMITNUTO` = `stav_eet` `ODMITNUTA`, `PRIJATO` = `POTVRZENA`. */
-enum class FiltrStavu(internal val stavEet: StavEet?) {
-    VSE(null),
-    CEKA(StavEet.CEKA),
-    ODMITNUTO(StavEet.ODMITNUTA),
-    PRIJATO(StavEet.POTVRZENA),
-}
+enum class FiltrStavu { VSE, CEKA, ODMITNUTO, PRIJATO }
 
-/** Neprůhledný kurzor stránkování (poslední řádek stránky). */
-class KurzorHistorie internal constructor(internal val datTrzby: Long, internal val id: Long)
+/** Neprůhledný kurzor stránkování (poslední řádek stránky); rovnost podle hodnot, ať jsou stránky srovnatelné. */
+class KurzorHistorie internal constructor(internal val datTrzby: Long, internal val id: Long) {
+    override fun equals(other: Any?): Boolean =
+        other is KurzorHistorie && other.datTrzby == datTrzby && other.id == id
+
+    override fun hashCode(): Int = datTrzby.hashCode() * HASH + id.hashCode()
+
+    override fun toString(): String = "KurzorHistorie($datTrzby, $id)"
+
+    private companion object {
+        const val HASH = 31
+    }
+}
 
 /** Stránka seznamu; [dalsi] = `null`, když další tržby nejsou. */
 data class StrankaHistorie(val polozky: List<RadekHistorie>, val dalsi: KurzorHistorie?)
@@ -134,6 +141,7 @@ data class PokusDetailu(
     val kod: Int?,
     val prvniZaslani: Boolean,
     val spoustec: Spoustec,
+    /** `X-Global-Transaction-Id` odpovědi FS: nedůvěryhodný text, v UI jen prostý text. */
     val transactionId: String?,
     val zpravaFs: String?,
     val varovani: List<VarovaniFs>,

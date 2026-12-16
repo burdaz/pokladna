@@ -1048,7 +1048,7 @@ internal class FrontaEet(
 
     override suspend fun znovuZaradit(id: TrzbaId): ZasahVysledek = zasah {
         if (!repo.znovuZaradit(id.hodnota)) return@zasah ZasahVysledek.NeniCo
-        zaradit(Spoustec.RUCNE)
+        zaradPoZasahu()
         ZasahVysledek.Ok
     }
 
@@ -1057,14 +1057,22 @@ internal class FrontaEet(
         val vysledek = zasah {
             pocet = repo.znovuZaraditVse()
             if (pocet == 0) return@zasah ZasahVysledek.NeniCo
-            zaradit(Spoustec.RUCNE)
+            zaradPoZasahu()
             ZasahVysledek.Ok
         }
-        return HromadnyZasah(if (vysledek == ZasahVysledek.Ok) pocet else 0, vysledek)
+        // pocet se nastaví až po commitu: výjimka po něm vrátí skutečný počet s Chyba, před ním 0
+        return HromadnyZasah(pocet, vysledek)
+    }
+
+    /** Po commitu zásahu: spouštěč a přepočet se zařadí i při zrušení volajícího (jinak by tržby zůstaly bez spouštěče). */
+    private suspend fun zaradPoZasahu() = withContext(NonCancellable) {
+        zaradit(Spoustec.RUCNE)
+        prepocet.podnet()
     }
 
     /** Snímek stavu tržby pro detail historie (docs/38): tentýž výpočet jako [stavTrzby]; volá se uvnitř čtení DB. */
-    internal fun snimekStavuTrzby(db: PokladnaDb, id: Long): StavEetTrzby = prepocet.cteniTrzby(db, id)
+    internal fun snimekStavuTrzby(db: PokladnaDb, id: Long, tedRef: Long): StavEetTrzby =
+        prepocet.cteniTrzby(db, id, tedRef)
 
     /** `tedRef` lhůt R7 pro čtení historie ve stejné DB (jako [PrepocetStavu]). */
     internal fun PokladnaDb.tedRefLhut(): Long =

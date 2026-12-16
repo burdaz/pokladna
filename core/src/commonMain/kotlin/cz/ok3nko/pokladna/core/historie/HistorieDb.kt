@@ -13,6 +13,10 @@ import cz.ok3nko.pokladna.core.model.StavPokusu
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.model.TypTrzby
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -22,7 +26,14 @@ import kotlin.coroutines.cancellation.CancellationException
  * `fronta.stavTrzby` (`FrontaEet.snimekStavuTrzby`).
  */
 internal class HistorieDb(private val core: PokladnaCore) : Historie {
-    override val zmeny: Flow<Unit> = core.zmenyHistorie()
+    /** Změny DB; po zavření (`ZdraviDb.ZAVRENA`) flow skončí, ať nevisí na starém driveru. */
+    override val zmeny: Flow<Unit> = merge(
+        core.zmenyHistorie().map { true },
+        core.zdravi.map { it != ZdraviDb.ZAVRENA }.filter { !it },
+    ).transformWhile { pokracovat ->
+        if (pokracovat) emit(Unit)
+        pokracovat
+    }
 
     override suspend fun seznam(
         filtr: FiltrHistorie,
@@ -33,16 +44,18 @@ internal class HistorieDb(private val core: PokladnaCore) : Historie {
         val vse = cti {
             val mapper = mapperRadku(tedRef())
             // limit + 1: další stránka existuje právě tehdy, když se vrátí řádek navíc
-            trzbaQueries.historieSeznam(
-                stav = filtr.stav.stavEet,
-                typ = filtr.typ,
-                od = filtr.od,
-                doExkl = filtr.doExkl,
-                kd = kurzor?.datTrzby,
-                ki = kurzor?.id ?: 0L,
-                limit = (n + 1).toLong(),
-                mapper = mapper,
-            ).executeAsList()
+            // nenullable zarážky (index): první stránka kd = ki = MAX, bez období MIN/MAX
+            val kd = kurzor?.datTrzby ?: Long.MAX_VALUE
+            val ki = kurzor?.id ?: Long.MAX_VALUE
+            val od = filtr.od ?: Long.MIN_VALUE
+            val doExkl = filtr.doExkl ?: Long.MAX_VALUE
+            val lim = (n + 1).toLong()
+            when (filtr.stav) {
+                FiltrStavu.VSE -> trzbaQueries.historieVse(kd, ki, od, doExkl, filtr.typ, lim, mapper)
+                FiltrStavu.CEKA -> trzbaQueries.historieCeka(kd, ki, od, doExkl, filtr.typ, lim, mapper)
+                FiltrStavu.ODMITNUTO -> trzbaQueries.historieOdmitnuto(kd, ki, od, doExkl, filtr.typ, lim, mapper)
+                FiltrStavu.PRIJATO -> trzbaQueries.historiePrijato(kd, ki, od, doExkl, filtr.typ, lim, mapper)
+            }.executeAsList()
         }
         val polozky = vse.take(n)
         val dalsi = if (vse.size > n) polozky.last().let { KurzorHistorie(it.cas, it.id.hodnota) } else null
@@ -58,9 +71,9 @@ internal class HistorieDb(private val core: PokladnaCore) : Historie {
 
     private fun PokladnaDb.tedRef(): Long = with(core.frontaImpl) { tedRefLhut() }
 
-    @Suppress("LongMethod") // jedno čtení detailu v jedné operaci brány
     private fun PokladnaDb.detailTrzby(id: Long): DetailTrzby? {
-        val mapper = mapperRadku(tedRef())
+        val ref = tedRef() // jeden tedRef pro lhuty řádků i stavEet
+        val mapper = mapperRadku(ref)
         val r = trzbaQueries.historieRadek(id, mapper).executeAsOneOrNull() ?: return null
         val doplnek = trzbaQueries.historieDoplnek(id).executeAsOne()
         val prodej = r.typ == TypTrzby.PRODEJ
@@ -97,7 +110,7 @@ internal class HistorieDb(private val core: PokladnaCore) : Historie {
             puvodni = puvodni,
             duvodBezVazby = doplnek.duvod_bez_vazby,
             puvodniPoradCis = doplnek.puvodni_porad_cis,
-            stavEet = core.frontaImpl.snimekStavuTrzby(this, id),
+            stavEet = core.frontaImpl.snimekStavuTrzby(this, id, ref),
             pokusy = pokusy,
         )
     }
@@ -136,7 +149,9 @@ internal class HistorieDb(private val core: PokladnaCore) : Historie {
     } catch (e: CancellationException) {
         throw e
     } catch (@Suppress("SwallowedException") e: DbZavrenaException) {
-        HistorieVysledek.Zavreno
+        // jen skutečně zavřená DB; poškozená (POSKOZENA) i jiný stav = DbNedostupna, jako UzaverkyDb
+        val zdravi = core.zdravi.value
+        if (zdravi == ZdraviDb.ZAVRENA) HistorieVysledek.Zavreno else HistorieVysledek.DbNedostupna(zdravi)
     } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
         // zpráva SQLite může nést hodnoty → jen typ
         core.log?.w { "Historie selhala: ${e::class.simpleName}" }

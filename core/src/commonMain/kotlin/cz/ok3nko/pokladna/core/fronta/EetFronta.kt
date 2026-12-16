@@ -35,8 +35,10 @@ interface EetFronta {
     /**
      * Hromadné [znovuZaradit] (R29, docs/38 kap. 3): všechny tržby `ODMITNUTA` s `id ≤ max` v jedné transakci s jedním
      * auditem `ZASAH_ODMITNUTA("vse;do=<max>;pokus=<maxId>")`. Žádná odmítnutá → `NeniCo`, [HromadnyZasah.pocet] = 0,
-     * bez auditu. Pak `RUCNE` bez čekání. Data se nemění; opakovaný kód 2, 3, 7 nebo `FAULT_CLIENT` 2× po sobě
-     * založí blokaci `SYSTEMOVA` (uvolnitelnou [uvolnitBlokaci]).
+     * bez auditu. Pak `RUCNE` bez čekání; spouštěč a přepočet se po commitu zařadí i při zrušení volajícího
+     * (`NonCancellable`); totéž u [znovuZaradit]. Výjimka až po commitu vrátí skutečný [HromadnyZasah.pocet]
+     * s `Chyba`. Data se nemění; opakovaný kód 2, 3, 7 nebo `FAULT_CLIENT` 2× po sobě založí blokaci `SYSTEMOVA`
+     * (uvolnitelnou [uvolnitBlokaci]).
      */
     suspend fun znovuZaraditVse(): HromadnyZasah
 
@@ -135,7 +137,10 @@ sealed interface StavEetTrzby {
         val dalsiPokusPo: Long?,
         val lhuta: Lhuta,
         val opakovana8: Boolean,
-        /** `X-Global-Transaction-Id` posledního ukončeného pokusu (B-3, pro podporu), nebo `null`. */
+        /**
+         * `X-Global-Transaction-Id` posledního ukončeného pokusu (B-3, pro podporu), nebo `null`. Hodnota je
+         * nedůvěryhodný text FS: v UI jen jako prostý text.
+         */
         val transactionId: String? = null,
     ) : StavEetTrzby
 
@@ -153,7 +158,7 @@ sealed interface StavEetTrzby {
         }
     }
 
-    /** [transactionId] jako u [Ceka]. */
+    /** [transactionId] jako u [Ceka] (nedůvěryhodný text FS, v UI jen prostý text). */
     data class Odmitnuta(val kod: Int?, val duvod: DuvodPokusu?, val lhuta: Lhuta, val transactionId: String? = null) :
         StavEetTrzby
 }
@@ -185,7 +190,10 @@ sealed interface VysledekDavky {
     data class Chyba(val typ: String) : VysledekDavky
 }
 
-/** Výsledek [EetFronta.znovuZaraditVse]: [pocet] znovu zařazených tržeb (`NeniCo` ⇒ 0) a [vysledek] zásahu. */
+/**
+ * Výsledek [EetFronta.znovuZaraditVse]: [pocet] znovu zařazených tržeb a [vysledek] zásahu. `NeniCo` a chyba před
+ * commitem ⇒ 0; `Chyba` po commitu nese skutečný počet zařazených.
+ */
 data class HromadnyZasah(val pocet: Int, val vysledek: ZasahVysledek)
 
 /** Výsledek zásahu ([EetFronta.znovuZaradit], [EetFronta.uvolnitBlokaci]). */
