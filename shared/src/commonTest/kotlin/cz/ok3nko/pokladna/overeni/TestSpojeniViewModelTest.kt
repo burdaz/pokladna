@@ -152,6 +152,33 @@ class TestSpojeniViewModelTest {
     }
 
     @Test
+    fun vynulujPoNavratuZahodiStaryVysledekABehNepreruší() = testVm {
+        val j = FakeJadro()
+        val vm = TestSpojeniViewModel(FakeZdroj(j))
+        vm.otestuj()
+        assertIs<StavTestu.Hotovo>(vm.stav.value)
+        vm.vynuluj()
+        assertEquals(StavTestu.Nespusteno, vm.stav.value)
+        assertEquals(1, j.overeni.pocet) // sám nic neposílá
+        val brana = CompletableDeferred<Unit>()
+        j.overeni.brana = brana
+        vm.otestuj()
+        vm.vynuluj() // běžící test se nepřerušuje
+        assertEquals(StavTestu.Bezi, vm.stav.value)
+        brana.complete(Unit)
+    }
+
+    @Test
+    fun pocetKrokuOnboardinguJeJedenProVsechnyKroky() {
+        // Prodejce (4.) i Test spojení (5.) berou počet z jedné konstanty; Test je poslední krok
+        assertEquals(
+            cz.ok3nko.pokladna.onboarding.POCET_KROKU_ONBOARDINGU,
+            cz.ok3nko.pokladna.onboarding.KrokOnboardingu.entries.size,
+        )
+        assertEquals(5, cz.ok3nko.pokladna.onboarding.KrokOnboardingu.OVERENI.ordinal + 1)
+    }
+
+    @Test
     fun bezOtevreneEvidenceJeDbNedostupna() = testVm {
         val vm = TestSpojeniViewModel(FakeZdroj(StavJadra.ZadnaDb()))
         vm.otestuj()

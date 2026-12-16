@@ -211,6 +211,7 @@
     <string name="onb_field_register">ID pokladny</string>
     <string name="onb_field_invalid">Neplatná hodnota</string>
     <string name="onb_save_start">ULOŽIT A ZAČÍT</string>
+    <string name="onb_save">ULOŽIT</string>
     <string name="onb_go_to_sale">POKRAČOVAT NA PRODEJ</string>
     <string name="onb_result_title">Údaje se nepodařilo uložit</string>
     <string name="onb_confirm_title">Potvrďte údaje</string>

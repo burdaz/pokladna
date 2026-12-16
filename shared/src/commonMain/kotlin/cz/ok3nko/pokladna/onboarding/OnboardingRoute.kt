@@ -33,6 +33,7 @@ fun OnboardingRoute(
     onZpet: (() -> Unit)?,
     onDale: () -> Unit,
     onEvidenceNebezi: () -> Unit,
+    oprava: Boolean = false,
     viewModel: OnboardingViewModel = koinViewModel(),
     certVm: CertifikatViewModel = koinViewModel(),
 ) {
@@ -120,5 +121,5 @@ fun OnboardingRoute(
             onZaloz = viewModel::zaloz,
         )
     }
-    OnboardingObsah(krok, stav, cert, nazev, akce, souborMoc = souborMoc)
+    OnboardingObsah(krok, stav, cert, nazev, akce, souborMoc = souborMoc, oprava = oprava)
 }

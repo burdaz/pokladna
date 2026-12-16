@@ -9,6 +9,7 @@ import cz.ok3nko.pokladna.jadro.ZdrojJadra
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -96,6 +97,14 @@ sealed interface StavTestu {
 class TestSpojeniViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
     private val _stav = MutableStateFlow<StavTestu>(StavTestu.Nespusteno)
     val stav: StateFlow<StavTestu> = _stav.asStateFlow()
+
+    /**
+     * Návrat na obrazovku (např. po opravě údajů nebo certifikátu): starý výsledek přestal platit → „neotestováno“.
+     * Test se sám nespouští (posílá zprávu do FS) a běžící test se nepřerušuje.
+     */
+    fun vynuluj() {
+        _stav.update { if (it is StavTestu.Hotovo) StavTestu.Nespusteno else it }
+    }
 
     fun otestuj() {
         if (_stav.value == StavTestu.Bezi) return

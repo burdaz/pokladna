@@ -120,6 +120,7 @@ import cz.ok3nko.pokladna.resources.onb_res_z_taken
 import cz.ok3nko.pokladna.resources.onb_responsibility_text
 import cz.ok3nko.pokladna.resources.onb_responsibility_title
 import cz.ok3nko.pokladna.resources.onb_result_title
+import cz.ok3nko.pokladna.resources.onb_save
 import cz.ok3nko.pokladna.resources.onb_save_activate
 import cz.ok3nko.pokladna.resources.onb_save_start
 import cz.ok3nko.pokladna.resources.onb_skip
@@ -185,13 +186,28 @@ fun OnboardingObsah(
     akce: OnboardingAkce,
     modifier: Modifier = Modifier,
     souborMoc: Boolean = false,
+    /** Krok otevřený z Nastavení / z testu spojení: bez čísla kroku v záhlaví a s tlačítkem „Uložit“. */
+    oprava: Boolean = false,
 ) {
     val rozmery = PokladnaTheme.rozmery
     Column(
         modifier = modifier.fillMaxSize().safeDrawingPadding().padding(rozmery.okraj),
         verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
-        ObrazovkaHlavicka(stringResource(Res.string.onb_step, krok.ordinal + 1, POCET_KROKU), akce.onZpet)
+        val titulek = if (oprava) {
+            stringResource(
+                if (krok ==
+                    KrokOnboardingu.CERTIFIKAT
+                ) {
+                    Res.string.onb_cert_title
+                } else {
+                    Res.string.onb_data_title
+                },
+            )
+        } else {
+            stringResource(Res.string.onb_step, krok.ordinal + 1, POCET_KROKU_ONBOARDINGU)
+        }
+        ObrazovkaHlavicka(titulek, akce.onZpet)
         Column(
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
@@ -211,7 +227,7 @@ fun OnboardingObsah(
                 KrokOnboardingu.PRODEJCE, KrokOnboardingu.OVERENI -> Unit
             }
         }
-        HlavniAkceKroku(krok, stav, cert, akce)
+        HlavniAkceKroku(krok, stav, cert, akce, oprava)
     }
     cert.dialog?.let { DialogCertifikatu(it.varovani, it.neodeslanychJinyEic, akce) }
     stav.dialog?.let { DialogUdaju(it.varovani, it.neodeslanych, akce) }
@@ -220,14 +236,13 @@ fun OnboardingObsah(
 /** Počet kroků onboardingu: odpovědnost, certifikát, údaje (v PRODUKCI i zařízení), prodejce, test spojení. */
 const val POCET_KROKU_ONBOARDINGU = 5
 
-private const val POCET_KROKU = POCET_KROKU_ONBOARDINGU
-
 @Composable
 private fun HlavniAkceKroku(
     krok: KrokOnboardingu,
     stav: OnboardingUiState,
     cert: CertifikatUiState,
     akce: OnboardingAkce,
+    oprava: Boolean,
 ) {
     when (krok) {
         KrokOnboardingu.ODPOVEDNOST -> PrimaryActionButton(
@@ -250,21 +265,21 @@ private fun HlavniAkceKroku(
             }
         }
 
-        KrokOnboardingu.UDAJE -> HlavniAkceUdaju(stav, akce)
+        KrokOnboardingu.UDAJE -> HlavniAkceUdaju(stav, akce, oprava)
 
         KrokOnboardingu.PRODEJCE, KrokOnboardingu.OVERENI -> Unit
     }
 }
 
 @Composable
-private fun HlavniAkceUdaju(stav: OnboardingUiState, akce: OnboardingAkce) {
+private fun HlavniAkceUdaju(stav: OnboardingUiState, akce: OnboardingAkce, oprava: Boolean) {
     val zakladani = stav.produkce && !stav.uprava
     when {
         stav.vysledek == VysledekUdaju.ZNACKA_ZAPISUJE_SE ->
             PrimaryActionButton(stringResource(Res.string.onb_go_to_sale), akce.onPokracovat)
 
         !zakladani -> PrimaryActionButton(
-            text = stringResource(Res.string.onb_save_start),
+            text = stringResource(if (oprava) Res.string.onb_save else Res.string.onb_save_start),
             onClick = akce.onUlozit,
             enabled = !stav.prace,
         )

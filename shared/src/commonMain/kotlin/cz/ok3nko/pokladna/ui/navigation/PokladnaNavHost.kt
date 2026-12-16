@@ -94,6 +94,7 @@ private fun PokladnaGraf(navController: NavHostController) {
 
                 else -> OnboardingRoute(
                     krok = krok,
+                    oprava = trasa.zpetPoDokonceni,
                     onZpet = zpet,
                     onDale = {
                         if (trasa.zpetPoDokonceni) {
