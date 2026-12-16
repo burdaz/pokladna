@@ -192,8 +192,10 @@ nezměnilo (žádné číslo, tržba ani pokus); položky a doplněk (`Zaokrouhl
   10místné `puvodniPoradCis` s vlastním prefixem `RRZ` (aktuální rok a Z) a pořadím nad maximem řady (DB i trezor)
   není skutečný dřívější prodej → `NeplatnyVstup(PuvodniCislo)`, číslo se nespotřebuje. Jinak by se vratka překlepem
   spárovala (N11) s budoucím vlastním prodejem a jeho storno by skončilo `PREVYSUJE_ZBYTEK` (slepá ulička). Zahrnuje
-  i číslo, které by vratka sama dostala (dříve `Chyba` z triggeru). Čísla do maxima trezoru projdou (ztracená DB,
-  restart řady), jiné Z a roky také.
+  i číslo, které by vratka sama dostala (dříve `Chyba` z triggeru). Čísla do maxima trezoru projdou kontrolou vratky
+  (ztracená DB), v téže řadě je pak zastaví `RestartRady` při přidělení; jiné Z a roky projdou. Vědomě ponecháno:
+  vlastní Z s **budoucím rokem** (např. `28Z…` v roce 2027) – překlep o rok dopředu je nepravděpodobný a párování
+  N11 je konzervativní; únikem je vratka bez čísla.
 - `PRODEJ_V_POKLADNE` jen pro číslo prodeje této DB (→ storno z Historie); jiné číslo této DB (propadlé QR, storno,
   vratka) → `CISLO_TETO_POKLADNY` (vratku s ním nelze, UI nabídne vratku bez čísla).
 - **Zadání pro U4 (kontrolor-eet):** dialog nad limitem připomene, že vratka musí odpovídat skutečně vráceným penězům
