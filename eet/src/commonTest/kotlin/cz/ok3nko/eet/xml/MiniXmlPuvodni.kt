@@ -6,7 +6,7 @@ package cz.ok3nko.eet.xml
 // ZMRAZENÁ KOPIE `MiniXml` před věrným režimem (větev feat/eet-overeni-podpisu, b23d3939), jen pro test
 // `MiniXmlRezimyTest`: výchozí režim nového `MiniXml` musí dát na stejném vstupu stejný strom i stejnou chybu
 // (docs/37 kap. 5.2, PR 1a „bez změny chování“). Mimo přejmenování (`PuvodniPrvek`, `MiniXmlPuvodni`, bez
-// vlastní `XmlParseException`) beze změny; neupravovat. Smazat, až výchozí režim projde dalším review.
+// vlastní `XmlParseException`) beze změny; neupravovat. Smazat v PR 1b, pokud 1b nemění výchozí režim MiniXml.
 
 /** Prvek dokumentu z [MiniXmlPuvodni] (zmrazená kopie `XmlElement`). */
 internal class PuvodniPrvek(

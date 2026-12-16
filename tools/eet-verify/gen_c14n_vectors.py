@@ -5,7 +5,9 @@ Použití (z kořene repa):
     .venv/bin/python tools/eet-verify/gen_c14n_vectors.py --kontrola \\
         eet/src/commonTest/kotlin/cz/ok3nko/eet/xml/C14nVektory.kt           # shoda commitnutého souboru
 
-Výstup je zdroj `C14nVektory.kt` (commonTest); soubor se do repa ukládá ručně (Write), skript nic nepřepisuje.
+Výstup je zdroj `C14nVektory.kt` (commonTest); skript sám nic nepřepisuje. Bajtově jistá cesta je přesměrování
+`… gen_c14n_vectors.py > eet/src/commonTest/kotlin/cz/ok3nko/eet/xml/C14nVektory.kt`; ruční přenos (editor,
+nástroj) ověřit `--kontrola`.
 `--kontrola` ověří, že commitnutý soubor odpovídá vektorům i lxml (kód 0 = shoda, 1 = rozdíl, 2 = chyba použití).
 
 Obsah:
