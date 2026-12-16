@@ -41,8 +41,16 @@ private fun NavHostController.naProdej() = navigate(Prodej) {
  * něj (Prodej → Detail A → Detail B → Detail A nevytváří nekonečný zásobník), jinak se otevře nový.
  */
 private fun NavHostController.naDetail(id: Long) {
-    if (!popBackStack(HistorieDetail(id), inclusive = false)) {
-        navigate(HistorieDetail(id)) { launchSingleTop = true }
+    // `popBackStack(HistorieDetail(id))` porovnává jen trasu, ne `trzbaId`: našel by i aktuální Detail jiné tržby
+    // a nenavigoval by (vazba storno → původní nic neudělala). Hledá se proto položka se stejným `trzbaId`.
+    val zasobnik = currentBackStack.value
+    val cil = zasobnik.indexOfLast {
+        it.destination.hasRoute<HistorieDetail>() && it.toRoute<HistorieDetail>().trzbaId == id
+    }
+    when {
+        cil < 0 -> navigate(HistorieDetail(id))
+        cil == zasobnik.lastIndex -> Unit
+        else -> repeat(zasobnik.lastIndex - cil) { popBackStack() }
     }
 }
 
