@@ -91,10 +91,11 @@ internal class NotifikaceEvidence(
             is OtevreniVysledek.Chybi -> v.odlozene.isNotEmpty()
             else -> false
         }
+        // každý výsledek kromě Ok, Chybi a přechodného stavu před prvním odemčením = evidence neběží (docs/22
+        // kap. 15 ke S6): i MigraceSelhala, NovejsiSchema, Nesoulad…, NevhodnaPlatforma, ChybaIo bez příznaku
         val nebezi = when (v) {
-            is OtevreniVysledek.ChybaIo -> v.cekaPriznak
-            is OtevreniVysledek.Poskozena, is OtevreniVysledek.NeocekavanaChyba -> true
-            else -> false
+            is OtevreniVysledek.Ok, is OtevreniVysledek.Chybi, OtevreniVysledek.NedostupnaDoOdemceni -> false
+            else -> true
         }
         val duvod = when {
             odlozene -> DuvodNotifikace.ODLOZENE_DB

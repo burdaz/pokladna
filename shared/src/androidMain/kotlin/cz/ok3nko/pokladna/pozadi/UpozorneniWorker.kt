@@ -34,22 +34,25 @@ internal class UpozorneniWorker(
                 ?: return Result.failure()
             val p = db.prostredi
             val v = relace.otevriProPozadi(db, Zalozeni.NEZAKLADAT)
+            // Přechodné stavy → retry: úloha nesmí skončit SUCCEEDED bez rozhodnutí, jinak by naplanujUpozorneni
+            // stejnou hranici R7 už znovu nenaplánoval (stejný tag času).
             if (v is OtevreniVysledek.Ok) {
                 val fronta = v.core.fronta
                 val stav = withTimeoutOrNull(CEKANI_PREPOCTU_MS) { fronta.stav.first { it != StavFronty.POCATECNI } }
-                    ?: fronta.stav.value
+                    ?: return Result.retry()
                 val odlozene = v.upozorneni.any { it is UpozorneniPriOtevreni.OdlozeneDb }
                 if (stav.po24h > 0 || stav.po48h > 0) notifikace.zobraz(p, DuvodNotifikace.TRZBY_CEKAJI)
                 if (odlozene) notifikace.poOtevreni(p, v)
             } else {
                 notifikace.poOtevreni(p, v)
+                if (v is OtevreniVysledek.ChybaIo || v == OtevreniVysledek.NedostupnaDoOdemceni) return Result.retry()
             }
             return Result.success()
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
             logger?.w(tag = TAG_POZADI) { "upozorneni: ${t::class.simpleName}" }
-            return Result.success()
+            return Result.retry()
         }
     }
 
