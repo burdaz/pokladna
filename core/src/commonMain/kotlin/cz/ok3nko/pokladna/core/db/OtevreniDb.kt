@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.core.db
 
 import app.cash.sqldelight.db.SqlDriver
+import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.KontrolaDb
 import cz.ok3nko.pokladna.core.OtevreniParametry
 import cz.ok3nko.pokladna.core.OtevreniVysledek
@@ -43,6 +44,11 @@ internal class HakyOtevreni(
     val poKroku7: ((SqlDriver) -> Unit)? = null,
     /** Fronta EET pro testy (docs/28 kap. 15, op 15); produkce výchozí. */
     var fronta: NastaveniFronty = NastaveniFronty(),
+    /**
+     * Otisky schématu (docs/32 kap. 5); `null` = bez kontroly. Výchozí jen pro skutečnou verzi schématu – testy
+     * s falešnou verzí (`verze = 2`) jejich migrace schéma mění, a otisk pro ně neexistuje.
+     */
+    val otisky: Map<Long, Map<String, Set<String>>>? = if (verze == PokladnaDb.Schema.version) OTISKY else null,
 )
 
 /**
@@ -181,6 +187,7 @@ internal class OtevreniDb(
             ted = p.hodiny::ted,
             verze = haky.verze,
             migrace = haky.migrace ?: { d, z, na -> PokladnaDb.Schema.migrate(d, z, na).value },
+            otisky = haky.otisky,
         )
         val d = otevriBezPredkontroly(u.tovarna, s, sprava) { brana.hlasPoskozeni(DuvodPoskozeni.SQLITE_CORRUPT) }
         if (brana.poskozeniPriOtevirani) {
@@ -205,6 +212,9 @@ internal class OtevreniDb(
             val db = pokladnaDb(d)
             // 6b identita: u nové DB a bez migrace (jinak už v háku správy, kap. 3.3)
             sprava.overIdentitu(d)
+            // 6c otisk schématu (docs/32 kap. 5.3): před quick_check a před jakýmkoli zápisem, i u právě založené DB;
+            // neshoda = výjimka (driver zavře catch níže, reakce ji mapuje)
+            overOtisk(d)
             // 4 quick_check: po migraci, dokud značka R5 trvá, nebo vždy; nad právě založenou DB ne
             val ceka = kontrolaPoMigraciCeka(db)
             val synchronne = sprava.provedena != null || ceka || p.kontrola == KontrolaDb.VZDY_SYNCHRONNE
@@ -222,6 +232,7 @@ internal class OtevreniDb(
                     .onSuccess { cekaPriznak = false }
                     .onFailure { log?.w { "Smazání příznaku po kontrole selhalo: ${it::class.simpleName}" } }
             }
+            auditNeshodySchematuPoNaprave(zapis)
             // 7 klon a restart řady (docs/24 kap. 3): pod zámkem, v režimu otevírání brány (CORRUPT → odložení)
             haky.predKrokem7?.invoke(d)
             val k7 = KrokZarizeni(
@@ -273,6 +284,40 @@ internal class OtevreniDb(
         return if (pocet >= PokladnaCore.OPAKOVANI_POCET) null else UpozorneniPriOtevreni.PoskozeniNepotvrzeno(false)
     }
 
+    /**
+     * Krok 6c: neshoda otisku schématu = [SchemaNeodpovidaException]. Kontrola otisku běží PŘED krokem 4
+     * (`quick_check` po migraci / z konfigurace); při neshodě [OtiskSchematu.vynut] provede `quick_check` se stále
+     * otevřeným driverem (poškození má přednost před neshodou), teprve pak hodí výjimku.
+     */
+    private fun overOtisk(d: SqlDriver) {
+        haky.otisky?.let { OtiskSchematu.vynut(d, haky.verze, it) }
+    }
+
+    /**
+     * Audit po nápravě neshody schématu (docs/32 kap. 5.3): otisk teď sedí a existuje záznam neshody → zápis
+     * `udalost` + po commitu smazání záznamu. Typ [TypUdalosti.NESHODA_SCHEMATU] (rozhodnutí autora 16. 12. 2026,
+     * varianta A, docs/32 kap. 5.6; `POSKOZENI_NEPOTVRZENO` by falešně zvedal „opakované poškození“), detail
+     * `rozdilu=<n>;zjisteno=<cas>` (neplatný záznam → `null`). Chyba čtení záznamu otevření NEZASTAVÍ (evidence má
+     * přednost): zaloguje se jen typ výjimky, audit se přeskočí a záznam zůstane; selhání smazání se také jen
+     * zaloguje a audit se příště zopakuje.
+     */
+    private fun auditNeshodySchematuPoNaprave(zapis: ZapisDb) {
+        val z = try {
+            odkladani.nactiNeshoduSchematu()
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            log?.w { "Čtení záznamu neshody schématu selhalo: ${e::class.simpleName}" }
+            null
+        } ?: return
+        val ted = p.hodiny.ted()
+        val detail = if (z.cas != null && z.rozdilu != null) "rozdilu=${z.rozdilu};zjisteno=${z.cas}" else null
+        zapis.zapisovaTransakce { udalostQueries.zapsat(ted, TypUdalosti.NESHODA_SCHEMATU, detail) }
+        try {
+            odkladani.smazNeshoduSchematu()
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            log?.w { "Smazání záznamu neshody schématu selhalo: ${e::class.simpleName}" }
+        }
+    }
+
     private fun kontrolaPoMigraciCeka(db: PokladnaDb): Boolean =
         db.konfiguraceQueries.nastaveni(ZalozeniDb.KONTROLA_PO_MIGRACI).executeAsOneOrNull().let {
             it != null &&
@@ -288,7 +333,29 @@ internal class OtevreniDb(
         Mapovani.ChybiPrazdny -> runCatching { OtevreniVysledek.Chybi(odkladani.odlozene(), true) }
             .getOrElse { OtevreniVysledek.ChybaIo(KodSqlite.IOERR) }
 
+        is Mapovani.SchemaNeodpovida -> schemaNeodpovida(m)
+
         else -> m.naVysledek()
+    }
+
+    /**
+     * Neshoda otisku schématu při `quick_check` v pořádku (driver je už zavřený; docs/32 kap. 5.3). Log jen počty
+     * a nejvýš 10 sanitovaných názvů. PLAYGROUND: cesta poškození (odložení, nová DB). PRODUKCE: trvalý záznam
+     * mimo DB a `SchemaNeodpovida`; selže-li zápis záznamu, výsledek zůstává stejný.
+     */
+    private fun schemaNeodpovida(m: Mapovani.SchemaNeodpovida): OtevreniVysledek {
+        val n = m.neshoda
+        log?.w {
+            "Otevření DB ${p.prostredi}: schéma neodpovídá (chybí ${n.chybi.size}, navíc ${n.navic.size}, " +
+                "změněno ${n.zmenene.size}): ${n.klice().take(MAX_NAZVU_V_LOGU).map(OtiskSchematu::sanitujNazev)}"
+        }
+        if (p.prostredi == EetEnvironment.PLAYGROUND) return odloz(DuvodPoskozeni.SCHEMA, null)
+        try {
+            odkladani.zapisNeshoduSchematu(p.hodiny.ted(), n.pocet)
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            log?.w { "Zápis záznamu neshody schématu selhal: ${e::class.simpleName}" }
+        }
+        return OtevreniVysledek.SchemaNeodpovida(m.verze, n.pocet)
     }
 
     /** Odložení pod zámkem se zavřeným driverem (kap. 6.3); chyba výpočtu cíle = I/O, nic se nepřesunulo. */
@@ -310,6 +377,9 @@ internal class OtevreniDb(
     }
 }
 
+/** Nejvýš tolik (sanitovaných) názvů objektů v logu neshody schématu. */
+private const val MAX_NAZVU_V_LOGU = 10
+
 private fun Mapovani.naVysledek(): OtevreniVysledek = when (this) {
     is Mapovani.ChybaIo -> OtevreniVysledek.ChybaIo(kod)
     Mapovani.NedostupnaDoOdemceni -> OtevreniVysledek.NedostupnaDoOdemceni
@@ -318,6 +388,7 @@ private fun Mapovani.naVysledek(): OtevreniVysledek = when (this) {
     is Mapovani.NesouladProstredi -> OtevreniVysledek.NesouladProstredi(vDb)
     is Mapovani.NesouladRezimu -> OtevreniVysledek.NesouladRezimu(vDb)
     is Mapovani.NevhodnaPlatforma -> OtevreniVysledek.NevhodnaPlatforma(neshody)
+    is Mapovani.SchemaNeodpovida -> OtevreniVysledek.SchemaNeodpovida(verze, neshoda.pocet)
     is Mapovani.NeocekavanaChyba -> OtevreniVysledek.NeocekavanaChyba(typ)
     is Mapovani.Odlozit, Mapovani.ChybiPrazdny -> error("řeší volající")
 }

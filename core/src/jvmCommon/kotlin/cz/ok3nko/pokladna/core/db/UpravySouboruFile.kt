@@ -43,8 +43,12 @@ internal class UpravySouboruFile(private val adresar: File, private val fsyncAdr
 
     override fun existuje(n: NazevSouboru): Boolean = souborovaOperace { lstat(cesta(n)) != null }
 
-    override fun ctiPriznak(n: NazevSouboru.Smazatelny.Priznak): ByteArray? = souborovaOperace {
-        if (lstat(cesta(n)) == null) return null
+    override fun ctiSmazatelny(n: NazevSouboru.Smazatelny.Cteny): ByteArray? = souborovaOperace {
+        // lstat před open: FIFO/zařízení by `open` zablokoval; neregulární soubor = typovaná chyba.
+        // Zbývá okno mezi lstat a open (JVM/Android): záměna za FIFO by blokovala čtení; vyžaduje zápis do sandboxu
+        // aplikace (akceptováno review). iOS to řeší `O_NONBLOCK` + `fstat`.
+        val a = lstat(cesta(n)) ?: return null
+        if (!a.isRegularFile) throw ChybaSouboruException.neniSoubor()
         Files.newInputStream(cesta(n), LinkOption.NOFOLLOW_LINKS).use { ctiNejvys(it, UpravySouboruDb.MAX_CTENI) }
     }
 

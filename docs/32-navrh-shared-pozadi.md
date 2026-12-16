@@ -1,6 +1,6 @@
 # 32 – Návrh: práce na pozadí a platformní služby Androidu (PR 7 `feat/shared-pozadi`)
 
-**Stav: návrh v3.1 – implementace 7a hotová (kap. 17.6); návrh v3 schválen autorem 15. 12. 2026** (Q1–Q8 rozhodnuty, kap. 14; [ODCHYLKA] P7-8 schválena autorem). Po 2 kolech review a cíleném ověření kap. 8a a 5.4 (kap. 17.5). Zadání: `12` fáze 3 „Práce na pozadí (PR 7)“, „Ochrana dat v aplikaci“, „Ověřit tvrzení `PRIVACY.md`“; rozhodnutí autora 15. 12. 2026: **teď jen Android, iOS až ve fázi „iOS release“**. Výjimka z brány S1–S5 platí (autor 14. 12. 2026). Základ: `main` `c3296e2` (PR 8 #68 a #69 mergnuté).
+**Stav: návrh v3.2 – implementace 7a (kap. 17.6) a 7b (kap. 5.6) hotová; návrh v3 schválen autorem 15. 12. 2026** (Q1–Q8 rozhodnuty, kap. 14; [ODCHYLKA] P7-8 schválena autorem). Po 2 kolech review a cíleném ověření kap. 8a a 5.4 (kap. 17.5). Zadání: `12` fáze 3 „Práce na pozadí (PR 7)“, „Ochrana dat v aplikaci“, „Ověřit tvrzení `PRIVACY.md`“; rozhodnutí autora 15. 12. 2026: **teď jen Android, iOS až ve fázi „iOS release“**. Výjimka z brány S1–S5 platí (autor 14. 12. 2026). Základ: `main` `c3296e2` (PR 8 #68 a #69 mergnuté).
 
 **Historie:**
 
@@ -11,6 +11,7 @@
 | v2.1 | 15. 12. 2026 | 2. kolo review (BZ-17–23, D1–D7, R2-1–5; kap. 17.4) a požadavky řídicí session: správný název `android.app.backup.PROPERTY_USE_RESTRICTED_BACKUP_MODE`, platná zástupná `teamId`, záznam neshody jako vlastní typ souboru, `ZALOZIT` až z prvního ON_START, trvalé omezení notifikací 1×/24 h, 7b až po 7a a po PR schématu z `35`, generátor otisku (kap. 5.4), nová kap. 8a „Rozhraní pro UI (fáze 4)“, upřesnění Q1, Q2, Q3, Q4, Q5, Q6 |
 | v3 | 15. 12. 2026 | **schváleno autorem**: Q1–Q4 A, **Q5 B** (příznak spánku `false` až do pilotu, test spánku se v 7a provede jen pro záznam), Q6–Q8 A; 7b koder sonnet; cílené ověření kap. 8a a 5.4 (kap. 17.5): `vyvojoveModuly()` ve zdrojových sadách debug/release, náhrady v balíčku `cz.ok3nko.pokladna.vyvoj` s kontrolou dexu v CI, `ZarizeniTrezor.produkcni` (7a), generátor otisku nemění množinu objektů a neběží v CI, vazba otisku na tagy a změny schématu; souběh s UI rozhodnut A (změny kap. 8a značené [v3]); PIN volitelný → „potvrzení obsluhou (PIN, je-li zapnutý)“ |
 | v3.1 | 15. 12. 2026 | implementace 7a (trezor Android, hodiny, oprava trezoru, `produkcni`, Q6 A): upřesnění kap. 3.3, 3.4, 3.10, 4.2, 11.1 podle skutečné implementace a rozhodnutí autora (oprava A, Q6 A); review implementace (kap. 17.6) |
+| v3.2 | 16. 12. 2026 | implementace 7b: nová kap. 5.6 (odchylky a upřesnění), oprava 5.1/5.2 (vynechané objekty), doplněné dopady (kap. 15) z review 7b pro 7d2 a fázi 4, O-6/O-7/O-9 |
 
 **Vazby:**
 
@@ -355,14 +356,14 @@ Aditivní pole ve `StavCasu` z `SnimekPameti`, test v `StavCasuFlowTest`. UI [f�
 
 Doplňuje vyměnitelné triggery O11: zachytí trvale odebraný, zeslabený nebo přidaný objekt a chybu migrace. Neochrání před rootem, který objekt vrátí ve stejném znění (H-S1).
 
-**Rozsah:** **všechny** objekty schématu (`table`, `index`, `trigger`, `view`) platné v okamžiku implementace 7b – tedy i tabulky z PR schématu `35` (`predvolba`, `vydana_uctenka`, `uzaverka`) a jejich triggery a indexy. Nic se nevyjímá podle tabulky; vynechány jsou jen interní `sqlite_%` a `android_metadata`. Proto 7b až po merge PR z `35` (kap. 0.5).
+**Rozsah:** **všechny** objekty schématu (`table`, `index`, `trigger`, `view`) platné v okamžiku implementace 7b – tedy i tabulky z PR schématu `35` (`predvolba`, `vydana_uctenka`, `uzaverka`) a jejich triggery a indexy. Nic se nevyjímá podle tabulky; vynechány jsou jen `sqlite_stat1–4` a `android_metadata`; `sqlite_sequence` a autoindexy jsou v otisku (viz 5.6). Proto 7b až po merge PR z `35` (kap. 0.5).
 
 ### 5.2 Algoritmus
 
 ```kotlin
 // core/commonMain db/OtiskSchematu.kt
 internal object OtiskSchematu {
-    /** sqlite_master bez `sqlite_%` a `android_metadata`; klíč "typ:název:tabulka", hodnota SHA-256 (eet Sha256) hex
+    /** sqlite_master bez `sqlite_stat1–4` a `android_metadata` (jiný objekt s prefixem `sqlite_` = neshoda, 5.6); klíč "typ:název:tabulka", hodnota SHA-256 (eet Sha256) hex
      *  ze SYROVÉHO sql (jen \r\n → \n) [BZ-10]. Čte v transakci na primárním spojení [D]. */
     fun spocti(d: SqlDriver): Map<String, String>
     /** null = shoda s OTISKY[verze]; výjimka → mapování podle sqliteKod (MapovaniVyjimek), nikdy t.message. */
@@ -406,8 +407,8 @@ data class SchemaNeodpovida(val verze: Long, val rozdilu: Int) : OtevreniVyslede
 
 - **`quick_check` při neshodě** [OP-7]: poškozená stránka `sqlite_master` by jinak skončila trvalým `SchemaNeodpovida` bez cesty ven → selže-li, jde DB cestou poškození (odložení, `Poskozena`).
 - **PLAYGROUND** [D]: dokud v1 není zmrazená, každá změna DDL v1 skončí na vývojových zařízeních neshodou → v PG cesta poškození (odložení, nová DB; PG nemá ostrá data). V PRODUKCI vždy `SchemaNeodpovida`. Zapsat do `11`.
-- **Záznam neshody mimo DB** `pokladna-<p>.neshoda-schematu` (čas, počet; bez SQL a názvů) přes `UpravySouboruDb` (stávající výjimka Z12) – trvalá stopa i bez zápisu do DB. Po nápravě (aktualizace, odložení obsluhou) se při dalším úspěšném otevření zapíše audit do DB a záznam se odloží (tvar auditu určí 7b, přednostně existující typ bez změny DDL). „Nic do DB“ znamená: DB beze změny, vedle vznikne právě tento jeden soubor.
-- **Záznam jako vlastní typ souboru** [BZ-19]: nový podtyp `NazevSouboru.NeshodaSchematu` (projde kontrolou tvaru v `ParametryDb.kt`, Z13). Test: výpis odložených a snímků (krok 7, `nactiVolbuZ`, úklid, `odlozeneZVypisu`, `PredkontrolaDb`) ho nevezme za DB ani za neznámý soubor. Obsah se čte jako nedůvěryhodný (limit 1 KiB, parsování bez výjimek). Existence záznamu **nikdy** neotevře DB ani nepřeskočí kontrolu otisku – řídí jen audit po nápravě.
+- **Záznam neshody mimo DB** `pokladna-<p>.neshoda-schematu` (čas, počet; bez SQL a názvů) přes `UpravySouboruDb` (stávající výjimka Z12) – trvalá stopa i bez zápisu do DB. Po nápravě (aktualizace, odložení obsluhou) se při dalším úspěšném otevření zapíše audit do DB a záznam se smaže (viz 5.6; tvar auditu určil 7b, přednostně existující typ bez změny DDL). „Nic do DB“ znamená: DB beze změny, vedle vznikne právě tento jeden soubor.
+- **Záznam jako vlastní typ souboru** [BZ-19]: nový podtyp `NazevSouboru.NeshodaSchematu` (projde kontrolou tvaru v `ParametryDb.kt`, Z13). Test: výpis odložených a snímků (krok 7, `nactiVolbuZ`, úklid, `odlozeneZVypisu`, `PredkontrolaDb`) ho nevezme za DB ani za neznámý soubor. Obsah se čte jako nedůvěryhodný (limit 256 B, čte se 257 B, parsování bez výjimek; viz 5.6). Existence záznamu **nikdy** neotevře DB ani nepřeskočí kontrolu otisku – řídí jen audit po nápravě.
 - Notifikace „evidence neběží“ nezávislá na otevřené DB: 7d2 (kap. 7.8).
 
 ### 5.4 Konstanta a vztah k migracím
@@ -430,6 +431,15 @@ Zadání (`12` ř. 70) zní „fail-closed, jako poškození, audit a upozorněn
 - A (doporučeno): PRODUKCE → `quick_check`; selže → poškození; projde → `SchemaNeodpovida`, záznam mimo DB, notifikace (7d2), PG → odložení. Chyba v aplikaci nebo v konstantě se napraví aktualizací bez ztráty dat; pozměněná DB zůstane na místě pro posouzení. **Cesta ven [fáze 4, podmínka ostrého provozu]** [EET-3]: výslovné odložení obsluhou s auditem → odložená DB → doslání z odložené DB (O14) a upozornění podle Q8 A.
 - B (doslova zadání): i v PRODUKCI jako poškození – automaticky odložit, založit novou DB. Chybná konstanta by po aktualizaci odložila DB všem a tržby `CEKA` by čekaly na fázi 4.
 - C: otevřít jen pro čtení – fronta stejně zapisuje.
+
+### 5.6 Implementace 7b – odchylky a upřesnění
+
+- **Vynechané objekty:** jen tabulky `sqlite_stat1–4` a `android_metadata`. `sqlite_sequence` a autoindexy jsou v otisku. Objekt s prefixem `sqlite_` mimo tento seznam = neshoda (nález review: podstrčení objektu přes `writable_schema`).
+- **Záznam neshody:** obsah `v1;cas=…;rozdilu=…`, nejvýš 256 B (čte se 257 B, ne 1 KiB), jen regulární soubor; existující záznam se nepřepisuje. Po auditu se **maže** (ne „odkládá“).
+- **Audit po nápravě:** `udalost` typu `NESHODA_SCHEMATU` (rozhodnutí autora 16. 12. 2026, varianta A; nový literál v triggerech `udalost_typ_i/_u` v1), detail `rozdilu=<n>;zjisteno=<cas>`, při neplatném záznamu `NULL`; do opakovaného poškození se nepočítá. Chyba čtení záznamu otevření nezastaví (log typu chyby, audit se přeskočí).
+- **Testy:** `OtiskMigraceTest` staví starou DB z `N.sql`; generátor zapisuje commitnutý `DumpySchematuData.kt` do commonTest, `DumpSchematuJvmTest` hlídá shodu – bez změny zdrojových sad, kontrola-zdroju Z2 – řeší O-7. O-9 řešeno (audit výše). O-6 ověří test na API 31 (dosud neběžel – chybí emulátor).
+- **Generátor:** `OTISKY[n]` = `N.db` ∪ zmigrované `M.db` ∪ `OTISKY_VYDANE[n]`; `OtiskReprodukceTest` vyžaduje přesnou rovnost `OTISKY == reprodukce` u všech verzí včetně vydaných (ručně přidaný otisk = červený test). U vydané verze se klíče `N.db` musí rovnat klíčům `OTISKY_VYDANE[v]`; varianta, která by z vydané verze zmizela, = chyba „doplňte do `OTISKY_VYDANE`“. CI (job `zmeny`, `tools/ci/kontrola-otisku.sh`): trojice (verze, klíč, otisk) z každého tagu `v*` jsou v HEAD, `N.db`/`N.sql` verze tagu jsou v HEAD beze změny, klon není mělký, neprázdné `OTISKY_VYDANE` bez tagu = chyba; změna `OtiskSchematu.kt` změnu dat jen povoluje, změny generátoru, testů otisku, skriptu a `ci.yml` vyvolají upozornění (`::warning::`). Release skript (`build-release.sh`) kontrolu zatím nevolá – doplní autor. **Checklist vydání (`21`, Dopad):** `OTISKY_VYDANE[v] := OTISKY[v]` z commitu tagu, pak spustit kontrolu otisků. Upozornění na změnu skriptu, `ci.yml` a generátoru je jen informativní (PR je může změnit) – skutečnou kontrolou je review diffu. **Otevřené [NÍZKÉ] (bezpecak, před prvním tagem):** N-1 porovnávat s HEAD všechny `databases/*.db`/`*.sql` z tagů (dnes jen nejvyšší verzi tagu); N-2 bez tagu vyžadovat přesně `OTISKY_VYDANE = emptyMap()`; N-3 upozornění i na `core/build.gradle.kts` a `DumpSchematu.kt`.
+- **Android:** při neshodě v `onConfigure` proběhne kontrola 2× (opakování helperu, O5).
 
 ---
 
@@ -899,7 +909,7 @@ Testy 7d2 používají `WorkManagerTestInitHelper` – v testovacím balíčku `
 | | `StavCasuFlowTest` | `monoNespolehlive` |
 | | `OtevreniNeprodukcniTrezorTest` | PRODUKCE + trezor s `produkcni = false` → odmítnuto bez I/O, žádný soubor; PG → projde [O-8a-2] |
 | iOS (7a, 7d1) | `NepodporovanyTrezorTest`, `ProdukceNaPlatformeTest` | kap. 3.7; PRODUKCE prodej `TREZOR_BEZ_PODPORY`, `RelaceDb` PRODUKCI neotevře |
-| `:core:jvmTest` (7b) | `OtiskVydaneTest` | `OTISKY ⊇ OTISKY_VYDANE` |
+| `:core:jvmTest` (7b) | `OtiskVydaneTest`, `OtiskReprodukceTest` | `OTISKY ⊇ OTISKY_VYDANE`, vydané neprázdné; `OTISKY == reprodukce` (kap. 5.6) |
 | `commonTest` (7b) | `SchemaNeodpovidaTest` | `DROP TRIGGER`, trigger navíc, změněné `WHEN`, změna jen v bílých znacích, `DROP INDEX`, tabulka/pohled navíc → PRODUKCE `SchemaNeodpovida` (soubor bajtově beze změny, žádná `udalost`, driver zavřen, záznam neshody), PG → odložení; poškozená stránka `sqlite_master` → `Poskozena`; kontrola před migrací; `android_metadata`, `sqlite_stat1` ignorovány; log bez SQL, sanitované názvy; záznam neshody: výpis odložených, snímků, `nactiVolbuZ`, úklid a `PredkontrolaDb` ho neberou za DB ani neznámý soubor, vadný/obří obsah bez výjimky, jeho existence neotevře DB ani nepřeskočí kontrolu [BZ-19] |
 | `:shared:testAndroidHostTest` + iOS (7d1) | `PlanovacPoprediTest` | virtuální čas: slot, jen v popředí, ON_STOP předá zbytek (≤ 60 s při čekajících), ON_START → `POPREDI` jen odemčeno, výjimka `spust` neshodí smyčku |
 | | `PlanovacOdesilaniImplTest`, `RelaceDbTest` | rezerva 60 s; nepovolená DB bez I/O; start procesu bez UI nezaloží DB ani v PG [BZ-20]; `poPrvnimPopredi` (PG `ZALOZIT`, PRODUKCE `NEZAKLADAT`, `START`); `RelacePokladny` bez platformních služeb → `Chyba(BezPlatformy)` bez I/O (kap. 8a); `Neaktivni(CHYBA)` → znovuotevření s limitem; log bez `message` |
@@ -1034,7 +1044,7 @@ Doporučená varianta je první. **Autor rozhodl 15. 12. 2026** (u každé otáz
 | `15`, `30` | podmínka merge PR měnících schéma: `OtiskSchematuTest` + `OtiskMigraceTest` na API 31 [EET-3]; testy na zařízení jen v knihovnách (`androidApp` by smazal debug data) [OP-4] | po merge 7b, 7d2 |
 | `16` | 3.4: `SystemoveHodiny` (Android příznak `false` do pilotu), trezor Android, kódy, `odlozVadnyStav`, `produkcni`, `Konektivita` zrušit; 3.5: odmítnutí neprodukčního trezoru pro PRODUKCI; 3.5: kroky otisku (před migrací, 6c); 5.12 → `32`; 11: hrozby kap. 10 | po merge |
 | `17` | doslání po obnovení sítě (`SIT`, 30 s), force-stop/hibernace zastaví doslání do otevření; kap. 1 (hodiny): odchylka od FS do pilotu jen varuje (Q5 B) | po merge 7a, 7d2 |
-| `21` | checklist: `kontrola-manifestu.sh --aab` nad podepsaným AAB, volání v `build-release.sh` (doplní autor) [BZ-3]; `build-apks` jen ladicím/testovacím klíčem, nikdy produkčním, heslo nikdy v argumentech [BZ-22]; při vydání aktualizovat `OtiskSchematuVydane.kt` | po merge 7c |
+| `21` | checklist: `kontrola-manifestu.sh --aab` nad podepsaným AAB, volání v `build-release.sh` (doplní autor) [BZ-3]; `build-apks` jen ladicím/testovacím klíčem, nikdy produkčním, heslo nikdy v argumentech [BZ-22]; při vydání `OTISKY_VYDANE[v] := OTISKY[v]` z commitu tagu (`OtiskSchematuVydane.kt`) a volání `tools/ci/kontrola-otisku.sh` v release skriptu (7b, kap. 5.6) | po merge 7c |
 | `22` | 2.1/4: `SchemaNeodpovida`, záznam neshody (vedle DB vznikne jeden soubor `NeshodaSchematu`, DB beze změny) [BZ-19]; 15: řádky PR 7 → splněno / fáze 4 / iOS release; brána „žádná produkční DB před PR 7“ padá po merge 7a, 7c, 7d2 [OP-16] | po merge 7b, 7d2 |
 | `24` | 2.2: Android úložiště, kódy, regex mazání, vlastnost `produkcni` (PRODUKCE jen s produkčním trezorem); 14: řádky PR 7 splněny | po merge 7a |
 | `25` | 11: `MereniProdejeTest` (7a: kostra, vzorky zbývají); 17: řádek „PR 7 (Q7-1)“ podle Q6 (kap. 3.10) | po merge 7a |
@@ -1047,6 +1057,10 @@ Doporučená varianta je první. **Autor rozhodl 15. 12. 2026** (u každé otáz
 | `14` | CI job `kontrola-manifestu.sh` | po merge 7c |
 | `PRIVACY.md` | datum ověření; notifikace bez osobních údajů; WorkManager neukládá osobní údaje | po 7c a 7d2 |
 | `SECURITY.md` | kontrolní bod: povolení PRODUKCE na iOS jen s bezpecakem [BZ-16] | s 7d1 |
+| 7d2 (z review 7b) | notifikace „evidence neběží“ při `SchemaNeodpovida` (PRODUKCE) z workeru i pojistky, 1×/24 h; při neotevřitelné DB odhad stáří R7 z `cas` záznamu neshody; notifikovat i dlouhotrvající `ChybaIo` bez `cekaPriznak` | s 7d2 |
+| fáze 4 (z review 7b, podmínka ostrého provozu) | odložení obsluhou + doslání z odložené DB (O14); pravidlo „notifikace 24 h se nezruší, dokud jsou odložené DB s `CEKA`“ rozšířit i na `SchemaNeodpovida`; doslání z DB s neshodou schématu odesílá přesně uložená `Data` bez reserializace a ověří konzistenci s PKP/BKP, jinak zásah; odložené DB otevírané jen pro čtení (O14, export) před čtením ověří otisk; vlastní text UI pro `SchemaNeodpovida` (dnes `OBECNA`) | při fázi 4 |
+| před první `.sqm` | `OtiskMigraceTest` na API 31/35 a iOS; v pravidlech migrací (`16`/`13`) doplnit „bez `ALTER TABLE … RENAME`“ (přepis `sql` se liší mezi verzemi SQLite) | před první `.sqm` |
+| `12`, `16`, `22`, `21`, `15`/`30` | promítne řídicí session/dokumentarista po merge 7b (zde neměněno): `12` odškrtnutí 7b, `16` kroky otisku a kap. 5.6, `22` `SchemaNeodpovida`, `21` aktualizace `OtiskSchematuVydane.kt` a volání `kontrola-otisku.sh` v release skriptu, `15`/`30` podmínka merge | po merge 7b |
 | `CLAUDE.md` | beze změny | – |
 
 ---
@@ -1058,10 +1072,10 @@ Doporučená varianta je první. **Autor rozhodl 15. 12. 2026** (u každé otáz
 - **O-3** (uzavřeno BZ-21): na API 31+ WorkManager FGS ani `getForegroundInfo` nepoužije; hlídá M10. Limit běhu expedited zvolen 2 min.
 - **O-4** (ověřeno bezpecakem): chráněné broadcasty času s `NOT_EXPORTED`; potvrdí R-7.
 - **O-5** `aapt2 dump xmltree` u zkompilovaných `res/xml` a `bundletool build-apks --mode=universal` s testovacím klíčem.
-- **O-6** textová shoda `sqlite_master` na JVM, API 31, iOS (`OtiskSchematuTest`).
-- **O-7** přibalení `databases/N.db` do testů na Androidu a iOS (`OtiskMigraceTest`).
+- **O-6** textová shoda `sqlite_master` na JVM, API 31, iOS (`OtiskSchematuTest`); JVM a iOS ověřeno, API 31 zbývá (emulátor dosud neběžel, 5.6).
+- **O-7** (vyřešeno v 7b): `OtiskMigraceTest` staví starou DB z `N.sql` (5.6).
 - **O-8** (uzavřeno BZ-17): `android.app.backup.PROPERTY_USE_RESTRICTED_BACKUP_MODE`, kap. 6.1.
-- **O-9** tvar auditu po nápravě neshody otisku bez změny DDL.
+- **O-9** (vyřešeno v 7b, rozhodnutí autora 16. 12. 2026, varianta A): audit po nápravě = vlastní typ `NESHODA_SCHEMATU` s detailem `rozdilu=<n>;zjisteno=<cas>` (5.6).
 
 ---
 

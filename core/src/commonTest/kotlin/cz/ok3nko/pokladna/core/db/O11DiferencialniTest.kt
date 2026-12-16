@@ -31,7 +31,7 @@ class O11DiferencialniTest {
         "'UZAVERKA'))" to "'UZAVERKA', 'CERTIFIKAT'))",
     )
     private val nahradyUdalosti = listOf(
-        "'QR_PO_RESTARTU'))" to "'QR_PO_RESTARTU', 'OVERENI_SPOJENI', 'ROCNI_MAZANI'))",
+        "'QR_PO_RESTARTU'))" to "'QR_PO_RESTARTU', 'OVERENI_SPOJENI', 'ROCNI_MAZANI', 'NESHODA_SCHEMATU'))",
     )
 
     @Test
