@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Kontrola, že kontroly založené na cestě (kontrola-klice, kontrola-site, kontrola-prostredi, kontrola-manifestu M10)
-# nelze obejít přesunem nebo skrytím zdrojů (bezpecak A). Blokující krok CI.
+# Pojistka kontrol založených na cestě (kontrola-klice, kontrola-site, kontrola-prostredi, kontrola-manifestu M10)
+# proti přesunu nebo skrytí zdrojů (bezpecak A). Blokující krok CI. Známé meze (textový vzor Z2): docs/11, Kontrola zdrojů.
 #   Z1  žádný sledovaný symlink (mode 120000) ani gitlink/submodul (160000) kdekoli v repu: `git grep` obsah
 #       symlinku neprochází, ale Gradle/kotlinc ho zkompiluje, takže by ho kontroly K*, S*, P* neviděly
 #   Z2  volání měnící zdrojové sady (`srcDir`, `srcDirs`, `setSrcDirs`, `srcFile`, `projectDir` modulu,
