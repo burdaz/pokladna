@@ -59,7 +59,14 @@ interface PripravaUctenek {
     /** Nastavení `uctenka.eic`: `true` = 1, `false` = 0; výchozí stav (chybí) = vypnuto. */
     suspend fun nastavZobrazitEic(zobrazit: Boolean)
 
-    suspend fun potvrd(trzba: TrzbaId, pok: String)
+    /**
+     * Potvrdí tržbu s POK; vrací POK, který je u tržby skutečně uložen (DB fixture nemůže uložit libovolný řetězec:
+     * CHECK délky 39 a tvar podle prostředí, proto vrátí platný POK; fake vrací [pok]).
+     */
+    suspend fun potvrd(trzba: TrzbaId, pok: String): String
+
+    /** Fixture umí tržby obou prostředí v jedné evidenci (DB je jen jednoho prostředí, test se přeskočí). */
+    val podporujeVicProstredi: Boolean get() = true
 
     /** Fixture umí QR po restartu řady ([qrPoRestartu]); jinak se test přeskočí. */
     val podporujeQrPoRestartu: Boolean get() = true
@@ -189,6 +196,7 @@ abstract class EvidenceUctenekKontrakt {
     @Test
     fun prostrediPlaygroundSeBereZTrzby() = runTest {
         val p = priprava()
+        if (!p.podporujeVicProstredi) return@runTest
         val test = p.trzba(prostredi = EetEnvironment.PLAYGROUND)
         val ostra = p.trzba()
         assertEquals(EetEnvironment.PLAYGROUND, p.vydani(test).doklad.prostredi)
@@ -277,10 +285,10 @@ abstract class EvidenceUctenekKontrakt {
         val p = priprava()
         val t = p.trzba()
         assertEquals(StavEet.CEKA, p.vydani(t, KanalUctenky.DISPLEJ).doklad.stavEet)
-        p.potvrd(t, POK_UKAZKA)
+        val pok = p.potvrd(t, POK_UKAZKA)
         val v = p.vydani(t)
         assertEquals(StavEet.POTVRZENA, v.doklad.stavEet)
-        assertEquals(POK_UKAZKA, v.doklad.pok)
+        assertEquals(pok, v.doklad.pok)
     }
 
     @Test
@@ -302,16 +310,16 @@ abstract class EvidenceUctenekKontrakt {
         val koren = p.trzba()
         val prvni = p.vydani(koren)
         val novy = p.naprava(koren)
-        p.potvrd(novy, POK_UKAZKA)
+        val pok = p.potvrd(novy, POK_UKAZKA)
         val dalsi = p.vydani(novy)
         assertEquals(prvni.poradi + 1, dalsi.poradi, "pořadí vydání se počítá u kořene řetězce")
         assertEquals(StavEet.POTVRZENA, dalsi.doklad.stavEet, "stav a POK z posledního článku")
-        assertEquals(POK_UKAZKA, dalsi.doklad.pok)
+        assertEquals(pok, dalsi.doklad.pok)
         assertEquals(prvni.doklad.poradCis, dalsi.doklad.poradCis, "číslo dokladu z kořene")
         assertTrue(dalsi.jeKopie)
         val zKorene = assertIs<VysledekUctenky.Ok<Vydani>>(p.evidence.nacti(koren)).hodnota
         assertEquals(dalsi.poradi + 1, zKorene.poradi)
-        assertEquals(POK_UKAZKA, zKorene.doklad.pok)
+        assertEquals(pok, zKorene.doklad.pok)
     }
 
     @Test

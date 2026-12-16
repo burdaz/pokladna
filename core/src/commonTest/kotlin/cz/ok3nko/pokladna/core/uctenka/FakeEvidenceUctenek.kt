@@ -200,8 +200,9 @@ internal class FakeEvidenceUctenek :
         zaznamy.remove(trzba.hodnota)
     }
 
-    override suspend fun potvrd(trzba: TrzbaId, pok: String) {
+    override suspend fun potvrd(trzba: TrzbaId, pok: String): String {
         trzby.getValue(trzba.hodnota).pok = pok
+        return pok
     }
 
     override suspend fun qrPoRestartu(trzba: TrzbaId, vs: String) {

@@ -173,6 +173,12 @@ BEGIN SELECT RAISE(ABORT, 'qr po restartu: neplatny zaznam'); END;
 zapsat:
 INSERT INTO udalost (cas, typ, detail) VALUES (?, ?, ?);
 
+-- docs/34 U22, docs/35 kap. 5: VS, kterým zákazník platil QR po restartu řady = propadlé číslo z vazby
+-- 'porad=<nové>;puvodni=<propadlé>' (udalost se nemaže, Q6 A); žádný řádek = tržba není po restartu
+vsPlatbyQrPoRestartu:
+SELECT substr(detail, -10) FROM udalost
+WHERE typ = 'QR_PO_RESTARTU' AND substr(detail, 1, 6) = 'porad=' AND substr(detail, 7, 10) = :poradCis LIMIT 1;
+
 posledniTypu:
 SELECT id, cas, detail FROM udalost WHERE typ = :typ ORDER BY id DESC LIMIT 1;
 

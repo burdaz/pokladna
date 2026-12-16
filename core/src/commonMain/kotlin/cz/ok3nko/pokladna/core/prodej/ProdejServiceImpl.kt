@@ -63,6 +63,7 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
             is ValidaceProdeje.Vysledek.Chyba -> return ProdejVysledek.NeplatnyVstup(v.chyba)
             is ValidaceProdeje.Vysledek.Ok -> v.polozky
         }
+        overPredvolby(pol)?.let { return it }
         return transakce {
             val p = with(pc) { prideleni(UcelCisla.HOTOVE, sestavData = data(celkem.hodnota)) }
             poPrideleni(p) { ok ->
@@ -94,6 +95,7 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
             is ValidaceProdeje.Vysledek.Chyba -> return ProdejVysledek.NeplatnyVstup(v.chyba)
             is ValidaceProdeje.Vysledek.Ok -> v.polozky
         }
+        overPredvolby(pol)?.let { return it }
         val castkaQr = celkem.hodnota - ch
         return transakce(poCommitu = { r -> core.rezervaceTohotoBehu.update { it + r.poradCis } }) {
             val p = with(pc) { prideleni(UcelCisla.QR, kontrola = { otevrena() }) }
@@ -107,6 +109,7 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
                         x.mnozstviTisicin,
                         x.cenaJednotkova.hodnota,
                         x.cenaCelkem.hodnota,
+                        x.predvolba?.hodnota,
                     )
                 }
                 Interni.Ok(RezervaceQr(ok.porad, Halere(castkaQr), celkem, ok.k.ted), ok.stav)
@@ -227,7 +230,15 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
         val castky = Castky(TypTrzby.PRODEJ, r.celkem, castHotove, r.castkaQr)
         val id = vlozTrzbu(ok.k, ok.porad, ok.data!!, castky, datTrzby = r.stisk)
         ciselnaRadaQueries.rezervacniPolozky(r.porad).executeAsList().forEach {
-            polozkaQueries.vlozit(id, it.poradi, it.nazev, it.mnozstvi_tisicin, it.cena_jednotkova, it.cena_celkem)
+            polozkaQueries.vlozit(
+                id,
+                it.poradi,
+                it.nazev,
+                it.mnozstvi_tisicin,
+                it.cena_jednotkova,
+                it.cena_celkem,
+                it.predvolba_id,
+            )
         }
         ciselnaRadaQueries.smazatRezervacniPolozky(r.porad) // číslo je uzavřené (PROPADLO), položky přešly do tržby
         AuditProdeje.qrPoRestartuZaevidovana(this, ok.porad, r.porad, ok.k.ted)
@@ -253,6 +264,7 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
             is ValidaceProdeje.Vysledek.Chyba -> return ProdejVysledek.NeplatnyVstup(v.chyba)
             is ValidaceProdeje.Vysledek.Ok -> v.polozky
         }
+        overPredvolby(pol)?.let { return it }
         val celk = -castka.hodnota
         val castky = if (zpusob == ZpusobVraceni.HOTOVE) {
             Castky(TypTrzby.STORNO, celk, celk, 0, puvodni.hodnota)
@@ -393,6 +405,27 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
     }
 
     /**
+     * Zadaná předvolba musí existovat (archivovaná také; předvolba se nemaže). Čte se před transakcí, takže odmítnutí
+     * nespotřebuje číslo dokladu ani nezaloží rezervaci; neexistující id je [ChybaVstupu.Polozka] (index položky).
+     */
+    private suspend fun overPredvolby(pol: List<NovaPolozka>): ProdejVysledek<Nothing>? {
+        if (pol.none { it.predvolba != null }) return null
+        val r = cteni {
+            pol.indexOfFirst { p ->
+                p.predvolba != null && predvolbaQueries.podleId(p.predvolba.hodnota).executeAsOneOrNull() == null
+            }
+        }
+        return when (r) {
+            is ProdejVysledek.Ok -> r.hodnota.takeIf { it >= 0 }
+                ?.let { ProdejVysledek.NeplatnyVstup(ChybaVstupu.Polozka(it)) }
+
+            is ProdejVysledek.DbNedostupna -> r
+
+            else -> ProdejVysledek.Chyba("Predvolba")
+        }
+    }
+
+    /**
      * Čtení přes dispečer a bránu (bezpecak N6). Chyba je typovaná (`DbNedostupna`/`Chyba`), nikdy prázdný
      * výsledek – „žádná tržba“ by UI vedlo k dvojímu prodeji (oponent S2). Ven propadá jen zrušení.
      */
@@ -469,7 +502,15 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
         check(ciselnaRadaQueries.pouzitRezervaci(k.ted, porad).value == 1L) { "Rezervace se nezměnila" }
         val id = vlozTrzbu(k, porad, data, Castky(TypTrzby.PRODEJ, celkem, castHotove, r.castka_qr))
         ciselnaRadaQueries.rezervacniPolozky(porad).executeAsList().forEach {
-            polozkaQueries.vlozit(id, it.poradi, it.nazev, it.mnozstvi_tisicin, it.cena_jednotkova, it.cena_celkem)
+            polozkaQueries.vlozit(
+                id,
+                it.poradi,
+                it.nazev,
+                it.mnozstvi_tisicin,
+                it.cena_jednotkova,
+                it.cena_celkem,
+                it.predvolba_id,
+            )
         }
         ciselnaRadaQueries.smazatRezervacniPolozky(porad)
         val pozde = VarovaniProdeje.DokoncenoPozde(r.pridelen).takeIf { k.ted - r.pridelen > POZDE_S }
@@ -542,6 +583,7 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
                 x.mnozstviTisicin,
                 x.cenaJednotkova.hodnota,
                 x.cenaCelkem.hodnota,
+                x.predvolba?.hodnota,
             )
         }
     }

@@ -104,6 +104,10 @@ ON CONFLICT (klic) DO UPDATE SET hodnota = excluded.hodnota;
 nastaveni:
 SELECT hodnota FROM nastaveni WHERE klic = :klic;
 
+-- Aktuální údaje prodejce pro účtenku (docs/34 kap. 3.2); žádný řádek = prodejce nenastaven
+prodejce:
+SELECT jmeno, ico, adresa, provozovna, text_paticka, vychozi_popis FROM prodejce WHERE id = 1;
+
 -- Detekce zařízení (docs/24 kap. 2.4): Z aktuální DB; žádný řádek = nenakonfigurováno
 cisloZarizeni:
 SELECT cislo_zarizeni FROM pokladna WHERE id = 1;

@@ -345,7 +345,13 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
     }
 
     /** QR rezervace (T2): číslo REZERVOVANO + rezervace_qr + položky. */
-    fun rezervace(castkaQr: Long = 10_000, celkem: Long = castkaQr, polozek: Int = 1, rok: Int = ROK): String {
+    fun rezervace(
+        castkaQr: Long = 10_000,
+        celkem: Long = castkaQr,
+        polozek: Int = 1,
+        rok: Int = ROK,
+        predvolbaId: Long? = null,
+    ): String {
         val porad = cislo(UcelCisla.QR, StavCisla.REZERVOVANO, rok)
         db.ciselnaRadaQueries.vlozitRezervaci(porad, castkaQr, celkem)
         for (i in 1..polozek) {
@@ -356,6 +362,7 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
                 1000,
                 celkem,
                 celkem,
+                predvolbaId,
             )
         }
         return porad
@@ -421,8 +428,8 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
     /** Detail hromadného zásahu: 'vse;do=<t>;pokus=<max id pokusu>'. */
     fun auditVse(doId: Long) = "vse;do=$doId;pokus=${d.dotazLong("SELECT coalesce(max(id), 0) FROM pokus_odeslani")}"
 
-    fun polozka(trzbaId: Long, poradi: Long = ++poradiPolozky): Long {
-        db.polozkaQueries.vlozit(trzbaId, poradi, "Káva", 1000, 5000, 5000)
+    fun polozka(trzbaId: Long, poradi: Long = ++poradiPolozky, predvolbaId: Long? = null): Long {
+        db.polozkaQueries.vlozit(trzbaId, poradi, "Káva", 1000, 5000, 5000, predvolbaId)
         return maxId("polozka")
     }
 

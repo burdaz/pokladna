@@ -14,9 +14,15 @@ import cz.ok3nko.pokladna.core.prodej.DataTrzby
 import cz.ok3nko.pokladna.core.prodej.DuvodBlokaceProdeje
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.prodej.VarovaniProdeje
+import cz.ok3nko.pokladna.core.uctenka.KanalUctenky
+import cz.ok3nko.pokladna.core.uctenka.TEXTY
+import cz.ok3nko.pokladna.core.uctenka.VydanaUctenka
+import cz.ok3nko.pokladna.core.uctenka.Vydani
+import cz.ok3nko.pokladna.core.uctenka.VysledekUctenky
 import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
@@ -36,12 +42,14 @@ class QrPoRestartuTest {
     private suspend fun Otevirac.restartSRezervaci(
         castkaQr: Long = 10_000,
         celkem: Long = castkaQr,
+        sPredvolbou: Boolean = false,
     ): Triple<PokladnaCore, String, Long> {
         var porad = ""
         val inst = pripravProdukci(adresar) { t ->
             t.pokladna(1)
             t.certifikat(ALIAS_PROD, aktivni = true)
-            porad = t.rezervace(castkaQr, celkem, polozek = 2, rok = STARSI)
+            val predvolba = if (sPredvolbou) t.predvolba() else null
+            porad = t.rezervace(castkaQr, celkem, polozek = 2, rok = STARSI, predvolbaId = predvolba)
         }
         trezor.znacka = Trezor.Nalezeno(inst)
         trezor.stavy[PROD] = mutableListOf(StavRady(STARSI, 1, 3))
@@ -121,6 +129,31 @@ class QrPoRestartuTest {
         val propadle = c.prodej.propadlaCisla(0, Long.MAX_VALUE).ok().single { it.poradCis == porad }
         assertTrue(propadle.poRestartu)
         assertEquals(t.poradCis, propadle.zaevidovanoJako)
+        overInvariantRady(c.driver)
+    }
+
+    /**
+     * Celá cesta přes skutečné služby (review PR B): `predvolba_id` z rezervace přejde do tržby pod novým číslem,
+     * účtenka (originál a kopie) nese nové číslo dokladu a VS platby = propadlé číslo.
+     */
+    @Test
+    fun uctenkaPoRestartuNesePredvolbuNoveCisloAVsPlatby() = sCore { adresar ->
+        val (c, porad, _) = Otevirac(adresar).restartSRezervaci(castkaQr = 6_000, celkem = 10_000, sPredvolbou = true)
+        val ulozProdejce = c.db.konfiguraceQueries::ulozitProdejce
+        ulozProdejce("Včelařství Novák", "12345678", "Medová 1", null, null, null, null, null, 1)
+        val t = c.prodej.zaevidujPropadlouQr(porad, h(10_000), h(4_000)).ok()
+        assertEquals("2720000001", t.poradCis)
+        val sql = "SELECT poradi, predvolba_id FROM polozka WHERE trzba_id = ${t.id.hodnota} ORDER BY poradi"
+        assertEquals(listOf("1|1", "2|1"), c.driver.radky(sql, 2))
+        val original = c.uctenky.vydej(t.id, KanalUctenky.PDF, null, TEXTY)
+        val o = assertIs<VysledekUctenky.Ok<VydanaUctenka>>(original).hodnota
+        assertEquals(1, o.poradi)
+        assertTrue(o.zaznamenano)
+        val v = assertIs<VysledekUctenky.Ok<Vydani>>(c.evidenceUctenek.nacti(t.id)).hodnota
+        assertEquals(t.poradCis, v.doklad.poradCis)
+        assertEquals(porad, v.doklad.vsPlatby, "VS platby = propadlé číslo")
+        assertEquals(2, v.poradi)
+        assertTrue(v.jeKopie, "po PDF je další vydání kopie")
         overInvariantRady(c.driver)
     }
 

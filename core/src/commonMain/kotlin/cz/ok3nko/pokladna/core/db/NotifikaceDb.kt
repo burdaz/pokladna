@@ -17,5 +17,16 @@ internal fun SqlDriver.zmenyTabulek(vararg tabulky: String): Flow<Unit> = callba
     awaitClose { removeListener(*tabulky, listener = l) }
 }.conflate()
 
+/**
+ * Jako [zmenyTabulek], ale první signál vyšle až **po** registraci posluchače: čtení po něm nemůže minout změnu
+ * mezi počátečním čtením a registrací (docs/35 kap. 4, review PR B).
+ */
+internal fun SqlDriver.zmenyTabulekSPocatkem(vararg tabulky: String): Flow<Unit> = callbackFlow {
+    val l = Query.Listener { trySend(Unit) }
+    addListener(*tabulky, listener = l)
+    trySend(Unit)
+    awaitClose { removeListener(*tabulky, listener = l) }
+}.conflate()
+
 /** Tabulky, jejichž změna mění stav fronty. */
 internal val TABULKY_FRONTY = arrayOf("trzba", "pokus_odeslani", "udalost", "certifikat", "pokladna")

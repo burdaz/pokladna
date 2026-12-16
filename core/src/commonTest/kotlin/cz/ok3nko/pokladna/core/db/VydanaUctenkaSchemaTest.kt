@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.core.db
 
+import cz.ok3nko.pokladna.core.uctenka.KanalUctenky
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -21,7 +22,7 @@ class VydanaUctenkaSchemaTest {
     fun poradiAKanaly() = sDb { t ->
         val tr = t.trzba()
         t.polozka(tr)
-        t.db.vydanaUctenkaQueries.vlozit(tr, 1, "DISPLEJ", t.cas, null)
+        t.db.vydanaUctenkaQueries.vlozit(tr, 1, KanalUctenky.DISPLEJ, t.cas, null)
         for ((i, k) in listOf("PDF", "TISK", "EMAIL").withIndex()) t.vloz(tab, t.radek(tr, i + 2L, k))
         // mezera, opakování a NULL v pořadí
         t.odmitneSql("poradi vydani neni souvisle", t.insert(tab, t.radek(tr, 6)), tab)

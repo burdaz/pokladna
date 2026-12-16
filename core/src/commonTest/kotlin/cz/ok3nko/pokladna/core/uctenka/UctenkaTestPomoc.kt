@@ -35,7 +35,8 @@ internal val TEXTY = TextyUctenky(
     pdfNazevTest = "Účtenka TEST",
 )
 
-internal const val POK_UKAZKA = "c1a2b3c4-d5e6f708-91a2b3c4-d5e6f708-91a2b3c4"
+/** POK platného tvaru (39 znaků, docs/01 kap. 5.1). */
+internal const val POK_UKAZKA = "987a6be5-6af5-44f3-b4fc-987654321000-02"
 
 internal fun polozka(nazev: String, mnozstviTisicin: Long, cenaJednotkova: Long, cenaCelkem: Long) =
     PolozkaUctenky(nazev, mnozstviTisicin, Halere(cenaJednotkova), Halere(cenaCelkem))

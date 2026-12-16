@@ -6,6 +6,7 @@ import cz.ok3nko.pokladna.core.model.StavCisla
 import cz.ok3nko.pokladna.core.model.StavPokusu
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.model.UcelCisla
+import cz.ok3nko.pokladna.core.uctenka.KanalUctenky
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -59,9 +60,9 @@ class ZadneReplaceTest {
         val rez = t.rezervace(polozek = 2)
         val u = t.udalost()
         // fáze 4 (docs/35 kap. 3): vydání obou tržeb, dvě navazující uzávěrky, úplný export roku STARSI s otiskem
-        t.db.vydanaUctenkaQueries.vlozit(ts, 1, "DISPLEJ", t.cas, null)
-        t.db.vydanaUctenkaQueries.vlozit(ts, 2, "PDF", t.cas, null)
-        t.db.vydanaUctenkaQueries.vlozit(tr, 1, "TISK", t.cas, null)
+        t.db.vydanaUctenkaQueries.vlozit(ts, 1, KanalUctenky.DISPLEJ, t.cas, null)
+        t.db.vydanaUctenkaQueries.vlozit(ts, 2, KanalUctenky.PDF, t.cas, null)
+        t.db.vydanaUctenkaQueries.vlozit(tr, 1, KanalUctenky.TISK, t.cas, null)
         t.vloz("uzaverka", uzaverkaRadek(t, 0, 0))
         t.vloz("uzaverka", uzaverkaRadek(t, 0, ts))
         t.vloz("export_dat", exportRadek(t))
@@ -493,7 +494,7 @@ class ZadneReplaceTest {
         t.odmitnuto("UPDATE OR REPLACE uzaverka SET id = 1 WHERE id = 2", "uzaverka je nemenna")
         t.odmitnuto("UPDATE OR REPLACE export_dat SET rowid = 9", "id exportu je nemenne")
         // kontrola: řádky bez kolize projdou (REPLACE výše tedy došel ke konfliktu)
-        t.db.vydanaUctenkaQueries.vlozit(x.tr, 2, "PDF", t.cas, null)
+        t.db.vydanaUctenkaQueries.vlozit(x.tr, 2, KanalUctenky.PDF, t.cas, null)
         t.vloz("uzaverka", uzaverkaRadek(t, x.ts, x.ts))
         t.vloz("export_dat", exportRadek(t))
         assertEquals(

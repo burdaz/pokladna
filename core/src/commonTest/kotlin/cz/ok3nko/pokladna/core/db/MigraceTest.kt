@@ -7,6 +7,7 @@ import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.model.StavPokusu
 import cz.ok3nko.pokladna.core.model.TypUdalosti
+import cz.ok3nko.pokladna.core.uctenka.KanalUctenky
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -66,8 +67,8 @@ class MigraceTest {
             t.rezervace()
             t.udalost(TypUdalosti.RESTART_RADY)
             // fáze 4 (docs/35 kap. 3.8): vydání, uzávěrka a export roku bez čísel (obnova)
-            t.db.vydanaUctenkaQueries.vlozit(id, 1, "DISPLEJ", t.cas, null)
-            t.db.vydanaUctenkaQueries.vlozit(id, 2, "PDF", t.cas, null)
+            t.db.vydanaUctenkaQueries.vlozit(id, 1, KanalUctenky.DISPLEJ, t.cas, null)
+            t.db.vydanaUctenkaQueries.vlozit(id, 2, KanalUctenky.PDF, t.cas, null)
             t.db.uzaverkaQueries.vlozit(
                 t.cas, 0, id, t.cas, t.cas, 1, 0, 10_000, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, null, 0, 10_000, 1,
             )
