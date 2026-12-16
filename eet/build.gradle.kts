@@ -84,8 +84,8 @@ kotlin {
             implementation(libs.ktor.client.mock)
         }
         jvmTest { kotlin.srcDir("src/jvmCommonTest/kotlin") }
+        getByName("androidDeviceTest").kotlin.srcDir("src/jvmCommonTest/kotlin")
         getByName("androidDeviceTest") {
-            kotlin.srcDir("src/jvmCommonTest/kotlin")
             dependencies {
                 implementation(libs.androidx.test.runner)
             }
