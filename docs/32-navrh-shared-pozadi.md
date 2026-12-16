@@ -1234,6 +1234,32 @@ Cílené ověření oprav (2 kola):
 | oponent R3 | přepočet čte KeyStore na zápisovém dispečeru bez limitu | přijato jako známé omezení (kap. 3.4) |
 | oponent D1–D5 | drobnosti | opraveny |
 
+### 17.7 Implementace 7d1 (16. 12. 2026)
+
+Zaměření autora 16. 12. 2026: co nejdřív funkční aplikace pro stánkaře, bez teoretických pojistek navíc. Review: oponent a kontrolor-eet nad diffem 7d1 – nic [BLOKUJE] ani [KRITICKÉ]; kontrolor-eet: v souladu s EET (R1, spouštěče, B-2 beze změny, `PokladnaCore.kt` beze změny).
+
+**Odchylky od návrhu (rozhodnuto doporučenou variantou, bez změny chování EET):**
+
+| # | Odchylka | Důvod / dopad |
+|---|---|---|
+| I-1 | `StavPopredi` Androidu (`ProcessLifecycleOwner` + `KeyguardManager`) už v 7d1, ne v 7d2 | časovač v popředí a první ON_START ho potřebují; 7d1 je tak samostatně funkční (pozadí v 7d1 jen loguje) |
+| I-2 | iOS `StavPopredi` = konstanta `Popredi(true, true)` místo kořenového Composable (kap. 8.2) | do [iOS release]; jen PG, klíč `AfterFirstUnlock` nevrací `KLIC_DOCASNE_NEDOSTUPNY` (kontrolor-eet NÍZKÉ) |
+| I-3 | vývojové náhrady (`VyvojovyTrezor`, `VyvojoveHodiny`, `VyvojovyPlanovac`) smazány; debug `vyvojoveModuly()` = `emptyList()` | skutečný `AndroidZarizeniTrezor` funguje i pro PG (PG stav řady neřeší); P8 a kontrola dexu zůstávají |
+| I-4 | test úplnosti grafu jen v `shared` (`ModulyProstrediTest`), ne v `androidApp` | `:androidApp:testReleaseUnitTest` neexistuje; debug i release přidávají stejně nic (`emptyList()`) |
+| I-5 | znovuotevření po `Neaktivni(CHYBA)` (kap. 8.1) neimplementováno | MVP; chyba programu – obnoví se restartem procesu (oponent, kontrolor-eet NÍZKÉ) |
+| I-6 | `androidx.startup:startup-runtime` 1.2.0 výslovně v `shared` | `lifecycle-process` v knihovně by jinak vzal 1.1.1 (graf aplikace má 1.2.0); verification-metadata beze změny |
+| I-7 | `fun zarizeniTrezor()` v `core/iosMain` (jediná změna `core`) | `NepodporovanyTrezor` je `internal`, `shared` potřebuje veřejnou továrnu |
+
+**Doplněno z review:** nezdařené první otevření (přechodná `ChybaIo`, nedostupný trezor) se zopakuje při dalším návratu do popředí; test zapojení `spustPlanovani` → první popředí → otevření; test úplnosti grafu i pro služby brané až při otevření (`UlozisteKlicu`, `StavPopredi`, `PlanovacPozadi`, `PlatformaPozadi`).
+
+**Zapsané nálezy NÍZKÉ (neřešit teď):**
+
+- Souběh rezervy 60 s s odchodem do pozadí může plán pozadí oddálit až o 60 s, tržba se neztratí (oponent N2).
+- `odemceno` se čte jen při ON_START; po odemčení otiskem ověřit na Motorole spouštěč v logu (oponent N4).
+- Chybí test, že `poNavratu(odemceno = false)` nespustí `POPREDI` (kontrolor-eet).
+
+**Dopady:** `28` kap. 7.3 – `POPREDI` jen při odemčeném telefonu a viditelné aplikaci (EET-7).
+
 ---
 
 ## Odkazy
