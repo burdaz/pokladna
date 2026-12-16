@@ -12,7 +12,9 @@ import cz.ok3nko.pokladna.vyvoj.vyvojoveModuly
  * Start grafu DI jednou za proces (přežije rekreaci Activity) a práce na pozadí (WorkManager se inicializuje na
  * požádání přes [workManagerConfiguration], docs/32 kap. 7.4). Mimo hlavní proces se nic nestartuje.
  */
-class PokladnaApplication : Application(), Configuration.Provider {
+class PokladnaApplication :
+    Application(),
+    Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         if (!jeHlavniProces(getProcessName(), packageName)) return

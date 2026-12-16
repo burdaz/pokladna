@@ -36,6 +36,7 @@ internal class NotifikaceEvidence(
     private val logger: Logger?,
     private val texty: suspend (DuvodNotifikace) -> TextNotifikace = ::textyZResources,
 ) {
+    @Suppress("ReturnCount") // brzké návraty: notifikace vypnuté, už aktivní
     suspend fun zobraz(p: EetEnvironment, duvod: DuvodNotifikace) {
         try {
             val nm = context.getSystemService(NotificationManager::class.java) ?: return
@@ -51,7 +52,8 @@ internal class NotifikaceEvidence(
             )
             val spusteni = context.packageManager.getLaunchIntentForPackage(context.packageName)
             val akce = spusteni?.let {
-                PendingIntent.getActivity(context, id, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                val priznaky = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                PendingIntent.getActivity(context, id, it, priznaky)
             }
             val n = Notification.Builder(context, KANAL_EVIDENCE)
                 .setSmallIcon(android.R.drawable.stat_sys_warning)
@@ -84,12 +86,19 @@ internal class NotifikaceEvidence(
      */
     suspend fun poOtevreni(p: EetEnvironment, v: OtevreniVysledek) {
         if (p != EetEnvironment.PRODUKCE) return
-        val duvod = when (v) {
-            is OtevreniVysledek.Ok ->
-                DuvodNotifikace.ODLOZENE_DB.takeIf { v.upozorneni.any { it is UpozorneniPriOtevreni.OdlozeneDb } }
-            is OtevreniVysledek.Chybi -> DuvodNotifikace.ODLOZENE_DB.takeIf { v.odlozene.isNotEmpty() }
-            is OtevreniVysledek.ChybaIo -> DuvodNotifikace.EVIDENCE_NEBEZI.takeIf { v.cekaPriznak }
-            is OtevreniVysledek.Poskozena, is OtevreniVysledek.NeocekavanaChyba -> DuvodNotifikace.EVIDENCE_NEBEZI
+        val odlozene = when (v) {
+            is OtevreniVysledek.Ok -> v.upozorneni.any { it is UpozorneniPriOtevreni.OdlozeneDb }
+            is OtevreniVysledek.Chybi -> v.odlozene.isNotEmpty()
+            else -> false
+        }
+        val nebezi = when (v) {
+            is OtevreniVysledek.ChybaIo -> v.cekaPriznak
+            is OtevreniVysledek.Poskozena, is OtevreniVysledek.NeocekavanaChyba -> true
+            else -> false
+        }
+        val duvod = when {
+            odlozene -> DuvodNotifikace.ODLOZENE_DB
+            nebezi -> DuvodNotifikace.EVIDENCE_NEBEZI
             else -> null
         }
         if (duvod != null) zobraz(p, duvod)
@@ -107,13 +116,10 @@ internal fun idNotifikace(p: EetEnvironment, duvod: DuvodNotifikace): Int =
     ID_ZAKLAD + p.ordinal * DuvodNotifikace.entries.size + duvod.ordinal
 
 private suspend fun textyZResources(duvod: DuvodNotifikace): TextNotifikace {
-    val kanal = getString(Res.string.notif_channel_name)
-    return when (duvod) {
-        DuvodNotifikace.TRZBY_CEKAJI ->
-            TextNotifikace(getString(Res.string.notif_late_title), getString(Res.string.notif_late_text), kanal)
-        DuvodNotifikace.EVIDENCE_NEBEZI ->
-            TextNotifikace(getString(Res.string.notif_stopped_title), getString(Res.string.notif_stopped_text), kanal)
-        DuvodNotifikace.ODLOZENE_DB ->
-            TextNotifikace(getString(Res.string.notif_old_db_title), getString(Res.string.notif_old_db_text), kanal)
+    val (titulek, text) = when (duvod) {
+        DuvodNotifikace.TRZBY_CEKAJI -> Res.string.notif_late_title to Res.string.notif_late_text
+        DuvodNotifikace.EVIDENCE_NEBEZI -> Res.string.notif_stopped_title to Res.string.notif_stopped_text
+        DuvodNotifikace.ODLOZENE_DB -> Res.string.notif_old_db_title to Res.string.notif_old_db_text
     }
+    return TextNotifikace(getString(titulek), getString(text), getString(Res.string.notif_channel_name))
 }

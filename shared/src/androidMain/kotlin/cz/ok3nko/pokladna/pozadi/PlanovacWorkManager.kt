@@ -29,6 +29,7 @@ import kotlin.time.Duration.Companion.seconds
  * se nepřepisuje**: `naplanuj` za běhu jen uloží odložený plán a worker ho po doběhnutí zapíše (REPLACE ruší i běžící
  * práci). Žádná metoda nehází; `naplanujUpozorneni` neblokuje (sériový executor).
  */
+@Suppress("TooManyFunctions") // rozhraní PlanovacPozadi (5) + ochrana běžícího doslání a pomocné zápisy práce
 internal class PlanovacWorkManager(
     context: Context,
     private val mono: () -> Long,
@@ -41,7 +42,9 @@ internal class PlanovacWorkManager(
     private val doslaniBezi = HashSet<EetEnvironment>()
     private val odlozeny = HashMap<EetEnvironment, Long>()
     private val naposledyNaplanovano = HashMap<EetEnvironment, Long>()
-    private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "pozadi-planovac").apply { isDaemon = true } }
+    private val executor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "pozadi-planovac").apply { isDaemon = true }
+    }
     private val sit = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
     override fun naplanuj(p: EetEnvironment, nejdrive: Duration) = bezpecne("naplanuj") {

@@ -26,6 +26,7 @@ internal class UpozorneniWorker(
     private val logger: Logger?,
 ) : CoroutineWorker(ctx, params) {
 
+    @Suppress("ReturnCount") // brzký návrat `failure` před otevřením DB
     override suspend fun doWork(): Result {
         try {
             logovaniProcesu()

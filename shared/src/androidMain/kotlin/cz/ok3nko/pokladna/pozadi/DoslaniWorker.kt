@@ -28,6 +28,7 @@ internal class DoslaniWorker(
     private val logger: Logger?,
 ) : CoroutineWorker(ctx, params) {
 
+    @Suppress("ReturnCount") // brzké návraty `failure` před otevřením DB jsou čitelnější než vnořování
     override suspend fun doWork(): Result {
         try {
             logovaniProcesu()
@@ -48,18 +49,14 @@ internal class DoslaniWorker(
         val p = db.prostredi
         val v = relace.otevriProPozadi(db, Zalozeni.NEZAKLADAT)
         planovac.notifikace.poOtevreni(p, v)
-        return when (v) {
-            is OtevreniVysledek.Ok -> {
-                when (v.core.fronta.zpracuj(s, limitPro(s))) {
-                    VysledekDavky.Limit, is VysledekDavky.Chyba ->
-                        planovac.naplanujNejvyse(p, PLAN_PO_LIMITU, zacatek)
-                    else -> Unit
-                }
-                Result.success()
+        if (v is OtevreniVysledek.Ok) {
+            val davka = v.core.fronta.zpracuj(s, limitPro(s))
+            if (davka == VysledekDavky.Limit || davka is VysledekDavky.Chyba) {
+                planovac.naplanujNejvyse(p, PLAN_PO_LIMITU, zacatek)
             }
-            is OtevreniVysledek.ChybaIo -> Result.retry()
-            else -> Result.success()
+            return Result.success()
         }
+        return if (v is OtevreniVysledek.ChybaIo) Result.retry() else Result.success()
     }
 }
 

@@ -7,9 +7,9 @@ import android.net.NetworkCapabilities
 import co.touchlab.kermit.Logger
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.db.RezimDb
-import cz.ok3nko.pokladna.di.NAZEV_SCOPE_APLIKACE
 import cz.ok3nko.pokladna.core.model.Spoustec
 import cz.ok3nko.pokladna.core.platform.Hodiny
+import cz.ok3nko.pokladna.di.NAZEV_SCOPE_APLIKACE
 import cz.ok3nko.pokladna.prostredi.OvereneProstredi
 import cz.ok3nko.pokladna.prostredi.StavStartu
 import kotlinx.coroutines.CoroutineScope
@@ -64,15 +64,17 @@ internal class SitAndroid(
     private fun obnovena() {
         logger?.d(tag = TAG_POZADI) { "sit: obnovena, popredi=${vPopredi()}" }
         for (p in prostredi) {
-            when (val r = okno.zadost(p)) {
-                RozhodnutiOkna.Hned -> akce(p)
-                is RozhodnutiOkna.Odlozit -> scope.launch {
-                    delay(r.ms)
-                    okno.odlozeneSpusteno(p)
-                    akce(p)
-                }
-                RozhodnutiOkna.Zahodit -> Unit
-            }
+            val r = okno.zadost(p)
+            if (r == RozhodnutiOkna.Hned) akce(p)
+            if (r is RozhodnutiOkna.Odlozit) odlozit(p, r.ms)
+        }
+    }
+
+    private fun odlozit(p: EetEnvironment, ms: Long) {
+        scope.launch {
+            delay(ms)
+            okno.odlozeneSpusteno(p)
+            akce(p)
         }
     }
 
@@ -95,6 +97,7 @@ private val sitSpustena = AtomicBoolean(false)
  * Po startu grafu (jen `Povoleno`, jen hlavní proces): zaregistruje síťový callback. Jednou za proces; nehází.
  * Plán a pojistku zakládá `spustPlanovani` (`poStartu`).
  */
+@Suppress("ReturnCount") // brzké návraty: bez grafu, ne Povoleno, už spuštěno
 fun spustPraciNaPozadi(app: Application) {
     try {
         val koin = KoinPlatform.getKoinOrNull() ?: return
