@@ -13,6 +13,8 @@ import cz.ok3nko.pokladna.core.uctenka.StylRadku
 import cz.ok3nko.pokladna.core.uctenka.TextyUctenky
 import cz.ok3nko.pokladna.core.uctenka.Uctenka
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -36,6 +38,9 @@ class PdfUctenkyAndroid(private val adresar: File, private val ted: () -> Long =
         private fun aktualniCas(): Long = System.currentTimeMillis() / MS_NA_S
 
         private const val MS_NA_S = 1000L
+
+        /** Jeden zámek na proces: chrání i při více instancích (DI `factory`, přímé volání [pro]). */
+        private val zapisMutex = Mutex()
     }
 
     private fun paint(styl: StylRadku) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -56,7 +61,9 @@ class PdfUctenkyAndroid(private val adresar: File, private val ted: () -> Long =
         if (nazev == null) {
             VysledekPdf.Chyba("NeplatnyNazev")
         } else {
-            zapis(u, nazev)
+            // dvě souběžná volání se stejným názvem by zapisovala do stejného `<název>.tmp` (název musí odpovídat
+            // vzoru úklidu, proto bez náhodné přípony); zápisy serializuje zámek společný pro proces
+            zapisMutex.withLock { zapis(u, nazev) }
         }
     }
 

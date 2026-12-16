@@ -1,6 +1,6 @@
 # 34 – Návrh: QR platba (SPAYD) a účtenka (fáze 4, `feat/qr-uctenka`)
 
-**Stav: v2.1, 15. 12. 2026 – implementováno ve větvi `feat/qr-uctenka`.** Zapracovává review návrhu (kap. 15), připomínky [35] (kap. 9.2) a review kódu (kap. 16). Rozhodnutí U1–U23 zvolila řídicí session podle doporučených variant a čekají na potvrzení autorem (kap. 12).
+**Stav: v2.2, 15. 12. 2026 – implementováno ve větvích `feat/qr-uctenka` (#73) a `feat/qr-okamzita` (`PT:IP`, kap. 4.5).** Zapracovává review návrhu (kap. 15), připomínky [35] (kap. 9.2) a review kódu (kap. 16). Rozhodnutí U24 učinil autor. Rozhodnutí U1–U23 zvolila řídicí session podle doporučených variant a čekají na potvrzení autorem (kap. 12).
 
 **Zadání:** `12` fáze 4 (QR platba, Účtenka na žádost); `06` kap. 4.1 (F-03, F-07), 5.2, 5.3, 6, 7, 9, 12.1.
 
@@ -20,7 +20,7 @@ Návrh obsahuje jen signatury, pravidla a testy, žádný produkční kód. Navr
 
 ## 0. Shrnutí a rozsah
 
-- **SPAYD** (`core.qr`) je čistá funkce `IBAN + částka + VS (= porad_cis) + MSG`. Po normalizaci je řetězec vždy v **alfanumerické sadě QR**, takže escapování není potřeba. Nepoužíváme RN ani CRC32.
+- **SPAYD** (`core.qr`) je čistá funkce `IBAN + částka + VS (= porad_cis) + MSG`, standardně s požadavkem na okamžitou platbu `PT:IP` (kap. 4.5, U24). Po normalizaci je řetězec vždy v **alfanumerické sadě QR**, takže escapování není potřeba. Nepoužíváme RN ani CRC32.
 - **Bankovní účet** (`core.konfigurace.Iban`): vstup „IBAN nebo číslo účtu“, kontrola mod 97 a mod 11. V1 přijímá jen CZ IBAN. Každé čtení `prodejce.iban` jde přes `Iban.parsuj`.
 - **QR kodér:** vlastní port Nayuki (MIT), **jen alfanumerický režim**, ECC M. Ověřuje se zlatými vektory ze `segno` (dev nástroj mimo Gradle a CI).
 - **Účtenka** (`core.uctenka`): strukturované řádky nezávislé na šířce a jedno rozvržení s měřidlem šířky textu pro text 32/48 znaků, PDF i budoucí rastr.
@@ -125,7 +125,8 @@ Stejné limity platí pro CHECK v `prodejce` [35] i pro validaci v API, které p
 ### 4.1 Rozhraní
 
 ```kotlin
-class PlatbaQr(val iban: Iban, val castka: Halere, val vs: String, val zprava: String?, val prostredi: EetEnvironment)
+class PlatbaQr(val iban: Iban, val castka: Halere, val vs: String, val zprava: String?, val prostredi: EetEnvironment,
+               val okamzita: Boolean = true)                                   // PT:IP (kap. 4.5)
 sealed interface VysledekSpayd { class Ok(val text: String) : VysledekSpayd; data class Chyba(val chyba: ChybaSpayd) : VysledekSpayd }
 enum class ChybaSpayd { CASTKA_NEKLADNA, CASTKA_NAD_LIMIT, VS_FORMAT }
 object Spayd {
@@ -137,7 +138,7 @@ object Spayd {
 
 ### 4.2 Sestavení
 
-Tvar je `SPD*1.0*ACC:<IBAN>*AM:<částka>*CC:CZK[*MSG:<zpráva>]*X-VS:<vs>`, pevné pořadí a na konci žádná `*`.
+Tvar je `SPD*1.0*ACC:<IBAN>*AM:<částka>*CC:CZK[*PT:IP][*MSG:<zpráva>]*X-VS:<vs>`, pevné pořadí a na konci žádná `*`. `PT:IP` stojí před `MSG` jako v oficiálním příkladu ČBA 5.2.2.
 
 - **`AM`:** 1–999 999 999 hal., formát `"%d.%02d"`.
 - **`X-VS`:** `^[0-9]{10}$`.
@@ -170,7 +171,13 @@ sealed interface VysledekQrPlatby {
 }
 object QrPlatba {
     fun overPredRezervaci(ibanText: String?, castkaQr: Halere): VysledekQrPlatby?    // null = lze rezervovat
-    fun sestav(ibanText: String?, rezervace: RezervaceQr, zprava: String?, prostredi: EetEnvironment): VysledekQrPlatby
+    fun sestav(ibanText: String?, rezervace: RezervaceQr, zprava: String?, prostredi: EetEnvironment,
+               okamzitaPlatba: Boolean = true): VysledekQrPlatby                // PT:IP (kap. 4.5)
+}
+object NastaveniQr {                                                              // klíč tabulky nastaveni
+    const val KLIC_OKAMZITA = "qr.okamzita"
+    fun okamzita(hodnota: String?): Boolean      // null a cokoli kromě "0" = zapnuto
+    fun hodnota(zapnuto: Boolean): String        // zápis "1" / "0"
 }
 ```
 
@@ -181,6 +188,20 @@ object QrPlatba {
   - černé na bílém, tichá zóna 4 moduly;
   - v PLAYGROUNDU pruh „Testovací prostředí – neplaťte“.
 - **[U13]** QR v UI se zapne až s PR, které ukládá prodejce za PINem a zapisuje audit `ZMENA_PRODEJCE` (účet maskovaně, poslední 4 číslice).
+
+### 4.5 Okamžitá platba `PT:IP` [U24]
+
+**Zjištění (badatel, 15. 12. 2026, primární zdroj):**
+
+- **Specifikace:** ČBA „Formát pro sdílení platebních údajů v rámci tuzemského platebního styku v CZK prostřednictvím QR kódů“ v1.2 (vydání 1. 6. 2021, účinnost 1. 1. 2022; https://qr-platba.cz/wp-content/uploads/1645-standard-qr-v1-2-cerven-2021.pdf, s. 6, 10, 15, 17; shodně https://qr-platba.cz/pro-vyvojare/specifikace-formatu/).
+- **Pole:** klíč `PT` je nepovinný, má nejvýš 3 znaky, jediná popsaná hodnota je `IP`: „požadavek na provedení příkazu k úhradě formou okamžité platby, pokud je to v dané bance možné“. Oficiální příklad 5.2.2 ho řadí před `MSG`.
+- **Podpora bank není zaručená:** tabulka 3 specifikace (atributy, které zpracují všechny banky) obsahuje jen ACC, ALT-ACC, AM, CC, DT, MSG, X-VS, X-SS a X-KS, `PT` mezi nimi není. Podporu u ČS, KB, ČSOB, Air Bank, Fio, Raiffeisenbank, mBank ani Moneta se dohledat nepodařilo.
+- **Neznámé atributy:** specifikace výslovně nežádá, aby přijímač neznámé klíče ignoroval. Případ, kdy by banka QR s `PT:IP` odmítla, se nenašel, to ale není důkaz, že k tomu nedochází.
+- **Poplatky:** podle ČNB banky za okamžité platby v CZK většinou neúčtují nic. Nařízení EU 2024/886 o cenové paritě se týká eurových okamžitých plateb.
+
+**Rozhodnutí autora:** přepínač, výchozí **zapnuto** (`PlatbaQr.okamzita`, `QrPlatba.sestav(okamzitaPlatba)`, klíč `qr.okamzita`). Hodnotu z `nastaveni` čte a předává volající. Veřejné API pro čtení a zápis nastavení (`PokladnaCore`) a UI přepínače přijdou s Nastavením (kap. 14).
+
+**Povinný ruční test před ostrým provozem (kap. 10):** sken QR ve 2–3 bankovních aplikacích ověří i to, že banky pole `PT:IP` snesou, tedy že QR načtou a nabídnou okamžitou nebo běžnou platbu. Pokud některá větší banka QR s `PT:IP` odmítne, výchozí hodnota se přepne na vypnuto.
 
 ---
 
@@ -202,7 +223,7 @@ object QrKoder {
   - jeden segment, `boostEcl = false`;
   - verze 1–40, maska podle penalizace z normy;
   - znak mimo 45 alfanumerických → `NepodporovanyZnak`.
-- **Typická velikost:** SPAYD ~80 znaků → verze 4; nejvýš ~141 znaků → verze 6.
+- **Typická velikost:** SPAYD ~80 znaků → verze 4; nejvýš ~141 znaků → verze 6. S `PT:IP` (+6 znaků) přejde typická platba se zprávou kolem 20 znaků z verze 4 do verze 5 (moduly na displeji o něco menší); maximum 144 znaků zůstává ve verzi 6-M (kapacita 154).
 - **Varianty:**
   - A: port, doporučeno;
   - B: `qrose-encoder-matrix` – runtime závislost;
@@ -466,7 +487,7 @@ Kaskáda při mazání tržby se testuje jen u fake; nad DB ji nelze vyvolat př
 | `PdfUctenkyAndroidTest` | emulátor, instrumentovaný – **samostatný PR** | totéž; `FileProvider` sdílí jen `uctenky/`. Z tohoto PR vypuštěn: `androidDeviceTest` v `shared` potřebuje doplnit `verification-metadata.xml` (2 soubory `kotlin-stdlib-*.module`) a `ci.yml` (bezpecak, review kódu) |
 
 **Ručně (povinné):**
-- sken QR ve 2–3 bankovních aplikacích: částka, VS, zpráva, v PLAYGROUNDU `TEST`;
+- sken QR ve 2–3 bankovních aplikacích: částka, VS, zpráva, v PLAYGROUNDU `TEST`; QR s `PT:IP` banka načte a nabídne okamžitou (nebo běžnou) platbu, i s `qr.okamzita = 0` (kap. 4.5);
 - PDF otevřít v Gmailu a v iOS Souborech.
 
 ---
@@ -508,6 +529,7 @@ Kaskáda při mazání tržby se testuje jen u fake; nad DB ji nelze vyvolat př
 | U21 | U řetězce nápravy: EET údaje z posledního článku, pořadí vydání u kořene |
 | U22 | `vsPlatby` + řádek „Platba QR, VS P“ |
 | U23 | Vydání se zapisuje před výstupem i po připomínce [35] P4 (kap. 9.2); u budoucího tisku až po odeslání tiskárně |
+| U24 | **Rozhodl autor 15. 12. 2026:** `PT:IP` (okamžitá platba) přepínačem, **výchozí zapnuto**; klíč `nastaveni` `qr.okamzita`, zápis `"1"`/`"0"`, při čtení vypíná jen `"0"` (kap. 4.5) |
 
 ---
 
@@ -548,7 +570,7 @@ U Q1, Q2, Q4 a Q5 zvolila řídicí session doporučenou variantu (U1, U18, U11,
 | `00` | řádek `34` |
 | `06` kap. 7 | text EET „čeká na potvrzení“ místo „evidováno, potvrzení bude doplněno“ (U7); PLAYGROUND (U4); EIČ (U18); kopie s aktuálními údaji (U2) |
 | `06` kap. 12.1 | `VydanaUctenka` podle kap. 9.2 |
-| `12` fáze 4 | odkazy na `34`; **pořadí:** QR v UI až po PR prodejce za PINem s auditem `ZMENA_PRODEJCE` (U13); upozornění „účet pro QR změněn <datum>“ na hlavní obrazovce; po obnově zálohy s jiným IBAN potvrzení účtu obsluhou |
+| `12` fáze 4 | odkazy na `34`; **pořadí:** QR v UI až po PR prodejce za PINem s auditem `ZMENA_PRODEJCE` (U13); upozornění „účet pro QR změněn <datum>“ na hlavní obrazovce; po obnově zálohy s jiným IBAN potvrzení účtu obsluhou; s Nastavením veřejné API `PokladnaCore` pro `qr.okamzita` (čtení a zápis přes `NastaveniQr`) a přepínač v UI (U24) |
 | `12` PR 7 | `dataExtractionRules` (vyloučit cache i `uctenky/`), `allowBackup=false` nestačí |
 | `16` kap. 3.2, 4.3, 4.4, 13 | balíčky `core.qr` a `core.uctenka`; CHECKy prodejce (kap. 3.2); `vydana_uctenka` (kap. 9.2); O1 uzavřena (U2) |
 | `25` kap. 5.1 | `CastkaQrMimoRozsah` (U6), vyhrazené názvy doplňku (U10) |
