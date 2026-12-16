@@ -10,6 +10,7 @@ import cz.ok3nko.pokladna.core.db.Export_dat
 import cz.ok3nko.pokladna.core.db.PokladnaDb
 import cz.ok3nko.pokladna.core.db.RezimDb
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
