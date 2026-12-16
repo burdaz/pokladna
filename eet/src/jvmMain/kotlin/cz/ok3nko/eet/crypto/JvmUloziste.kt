@@ -44,7 +44,7 @@ internal object JvmUloziste : PlatformaKlicu {
         certifikatDer: ByteArray,
         instalace: String,
     ): ZapisKlice {
-        val k = (klic as? JcaKlic)?.privatni ?: return ZapisKlice.Chyba("typKlice")
+        val k = (klic as? JcaKlic)?.privatni ?: return ZapisKlice.Chyba("typKlice-jca")
         // vlastní kopie (PKCS#8), nezávislá na zahození klíče v NactenyP12
         val kopie = KeyFactory.getInstance(k.algorithm).generatePrivate(PKCS8EncodedKeySpec(k.encoded))
         vlozProTesty(prostredi, alias, kopie, certifikatDer, instalace)

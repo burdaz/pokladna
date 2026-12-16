@@ -90,8 +90,35 @@ internal abstract class UlozisteKlicuKontrakt {
     fun jinyTypKlice() {
         val c = Pripad()
         val p12 = p12(TestovaciKlice.ec(), c.der)
-        assertEquals(UlozeniKlice.Chyba("typKlice"), uloziste.uloz(c.overeny, p12, INSTALACE))
+        assertEquals(UlozeniKlice.Chyba("typKlice-verejny"), uloziste.uloz(c.overeny, p12, INSTALACE))
         assertEquals(StavAliasu.Ne, uloziste.existuje(PLAYGROUND, c.alias, null))
+    }
+
+    /**
+     * Klíč jen `RSAPrivateKey` bez veřejného exponentu (Android 12: Conscrypt `OpenSSLRSAPrivateKey` z PKCS12):
+     * e z certifikátu, pár potvrdí zkušební podpis; uloží se a podepíše. iOS takový klíč nemá (null = nic).
+     */
+    @Test
+    fun klicBezVerejnehoExponentuSeUlozi() {
+        val c = Pripad()
+        val klic = TestovaciKlice.bezVerejnehoExponentu(c.par) ?: return
+        assertEquals(UlozeniKlice.Ulozeno(novy = true), uloziste.uloz(c.overeny, p12(klic, c.der), INSTALACE))
+        assertEquals(OvereniKlice.Ok, uloziste.overUlozeny(PLAYGROUND, c.alias, c.der))
+        overPodpis(c.der, uloziste.podepisovac(PLAYGROUND, c.alias, c.der))
+    }
+
+    /** Klíč bez exponentu: cizí modul, i stejný modul s jiným e v certifikátu → ParNesouhlasi, nic nezapsáno. */
+    @Test
+    fun klicBezVerejnehoExponentuCiziParNesouhlasi() {
+        val a = Pripad()
+        val b = Pripad()
+        val klic = TestovaciKlice.bezVerejnehoExponentu(a.par) ?: return
+        assertEquals(UlozeniKlice.ParNesouhlasi, uloziste.uloz(b.overeny, p12(klic, b.der), INSTALACE))
+        // stejný modul, jiný e (3): shoda (n, e) projde jen díky e z certifikátu → rozhodne zkušební podpis
+        val jinyE = Pripad(par = TestovaciPar(a.par.klic, a.par.modul, byteArrayOf(3)))
+        assertEquals(UlozeniKlice.ParNesouhlasi, uloziste.uloz(jinyE.overeny, p12(klic, jinyE.der), INSTALACE))
+        assertEquals(StavAliasu.Ne, uloziste.existuje(PLAYGROUND, b.alias, null))
+        assertEquals(StavAliasu.Ne, uloziste.existuje(PLAYGROUND, jinyE.alias, null))
     }
 
     @Test

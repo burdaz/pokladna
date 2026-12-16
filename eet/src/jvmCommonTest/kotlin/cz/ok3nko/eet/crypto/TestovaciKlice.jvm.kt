@@ -4,6 +4,7 @@ import java.math.BigInteger
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.interfaces.RSAPrivateCrtKey
+import java.security.interfaces.RSAPrivateKey
 import java.security.spec.RSAPrivateCrtKeySpec
 
 /** JVM a Android (`src/jvmCommonTest`): efemérní klíče přes JCA `KeyPairGenerator` (v paměti, ne AKS). */
@@ -32,4 +33,20 @@ internal actual object TestovaciKlice {
 
     actual fun ec(): KlicVPameti =
         JcaKlic(KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair().private)
+
+    actual fun bezVerejnehoExponentu(par: TestovaciPar): KlicVPameti? =
+        JcaKlic(BezVerejnehoExponentu((par.klic as JcaKlic).privatni as RSAPrivateCrtKey))
+
+    /** Jen rozhraní `RSAPrivateKey` (n, d), PKCS#8 úplné – podpis i AndroidKeyStore ho berou přes `encoded`. */
+    private class BezVerejnehoExponentu(private val k: RSAPrivateCrtKey) : RSAPrivateKey {
+        override fun getModulus(): BigInteger = k.modulus
+
+        override fun getPrivateExponent(): BigInteger = k.privateExponent
+
+        override fun getAlgorithm(): String = k.algorithm
+
+        override fun getFormat(): String = k.format
+
+        override fun getEncoded(): ByteArray = k.encoded
+    }
 }

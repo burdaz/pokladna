@@ -73,7 +73,7 @@ internal object AndroidKlice : PlatformaKlicu {
     ): ZapisKlice = nastav(alias, klic, certifikatDer)
 
     private fun nastav(alias: String, klic: KlicVPameti, certifikatDer: ByteArray): ZapisKlice {
-        val k: PrivateKey = (klic as? JcaKlic)?.privatni ?: return ZapisKlice.Chyba("typKlice")
+        val k: PrivateKey = (klic as? JcaKlic)?.privatni ?: return ZapisKlice.Chyba("typKlice-jca")
         return try {
             val cert = CertificateFactory.getInstance("X.509").generateCertificate(ByteArrayInputStream(certifikatDer))
             aks().setEntry(alias, KeyStore.PrivateKeyEntry(k, arrayOf(cert)), ochrana())
