@@ -55,6 +55,8 @@ class RokEvidence internal constructor(
     val nepotvrzene: Int,
     val exporty: List<ExportInfo>,
     val prekazkyUplnosti: Set<PrekazkaUplnosti>,
+    /** Nevyřešené odložené DB (docs/35 kap. 7.3): při > 0 UI varuje, že jejich tržby v exportu nejsou; −1 = nezjištěno. */
+    val odlozeneDb: Int = 0,
 ) {
     override fun toString() = "RokEvidence(rok=$rok, cisel=$pocetCisel, trzeb=$pocetTrzeb)"
 }
@@ -132,4 +134,25 @@ interface Export {
 
     /** Průběžný export čísel s `pridelen` v `[od, doExkl)` (bez záznamu a otisku, `stav=prubezny`). */
     suspend fun zapisObdobi(od: Long, doExkl: Long, cil: CilExportu): ExportVysledek<Unit>
+
+    /**
+     * Uzávěrky s `vytvoreno` v `[od, doExkl)` (`null` = bez meze) jako samostatný soubor `typ_radku = UZAVERKA`
+     * (vlastní hlavička, bez záznamu a otisku; docs/35 kap. 7.1).
+     */
+    suspend fun zapisUzaverky(od: Long?, doExkl: Long?, cil: CilExportu): ExportVysledek<Unit>
+
+    /**
+     * Roční připomenutí exportu (kap. 9): roky skončené v Praze, které mají čísla dokladu a nemají potvrzený nebo
+     * ověřený nezastaralý úplný export, mimo odložené ([odloz]). Jen PRODUKCE; v PLAYGROUNDu a `JEN_OVERENI` prázdné.
+     * Čas se bere z hodin jádra (ne z UI).
+     */
+    suspend fun pripominky(): ExportVysledek<List<RocniExport>>
+
+    /** Odloží připomenutí roku [rok] o 14 dní (`nastaveni` `pripominka_exportu.<rok>`). */
+    suspend fun odloz(rok: Int): ExportVysledek<Unit>
+}
+
+/** Připomenutí ročního exportu: [nepotvrzene] tržby roku brání úplnému exportu (UI nabídne doslání nebo neúplný). */
+class RocniExport internal constructor(val rok: Int, val nepotvrzene: Int) {
+    override fun toString() = "RocniExport(rok=$rok, nepotvrzene=$nepotvrzene)"
 }

@@ -341,3 +341,11 @@ WHERE c.rok = :rok AND c.ucel = 'QR' AND c.stav = 'PROPADLO' AND c.duvod_propadn
                   AND (u.detail = 'odmitnuto;puvodni=' || c.porad_cis
                        OR (substr(u.detail, 1, 6) = 'porad=' AND substr(u.detail, -10) = c.porad_cis)))
 ORDER BY c.rowid;
+
+-- Uzávěrka (docs/35 kap. 6.2): propadlá čísla uzavřená od času [od] (vytvoření předchozí uzávěrky)
+pocetPropadlychOd:
+SELECT count(*) FROM cislo_dokladu WHERE stav = 'PROPADLO' AND uzavren >= :od;
+
+-- Přehled za období (docs/35 kap. 6.1)
+pocetPropadlychVObdobi:
+SELECT count(*) FROM cislo_dokladu WHERE stav = 'PROPADLO' AND uzavren >= :od AND uzavren < :doExkl;

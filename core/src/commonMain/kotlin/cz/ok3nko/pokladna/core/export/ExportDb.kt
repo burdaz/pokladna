@@ -27,6 +27,11 @@ object NazvyExportu {
     fun obdobi(prostredi: EetEnvironment, od: Long, doExkl: Long) =
         "pokladna_${znacka(prostredi)}_${den(od)}_${den(doExkl - 1)}_v${Sloupec.VERZE}.csv"
 
+    /** Export uzávěrek: `pokladna_<PROD|TEST>_uzaverky_<od>_<do>_v1.csv`; chybějící mez = `zacatek` / `dosud`. */
+    fun uzaverky(prostredi: EetEnvironment, od: Long?, doExkl: Long?) =
+        "pokladna_${znacka(prostredi)}_uzaverky_${od?.let(::den) ?: "zacatek"}_" +
+            "${doExkl?.let { den(it - 1) } ?: "dosud"}_v${Sloupec.VERZE}.csv"
+
     private fun znacka(p: EetEnvironment) = if (p == EetEnvironment.PRODUKCE) "PROD" else "TEST"
 
     private fun den(epochS: Long) = PragueTime.format(epochS).take(DEN_ZNAKU).replace("-", "")
@@ -51,6 +56,7 @@ internal class ExportDb(private val core: PokladnaCore) :
     override suspend fun roky(): ExportVysledek<List<RokEvidence>> = osetri {
         val ted = core.ted()
         val aktualniRok = PragueTime.rok(ted)
+        val odlozene = odlozene()
         ExportVysledek.Ok(
             cti {
                 ciselnaRadaQueries.roky().executeAsList().map { rok ->
@@ -62,6 +68,7 @@ internal class ExportDb(private val core: PokladnaCore) :
                         stav.nepotvrzene.toInt(),
                         exportQueries.rocni(rok).executeAsList().map { info(it, zastaraly(it)) },
                         prekazky(rok.toInt(), aktualniRok, stav.nepotvrzene),
+                        odlozene,
                     )
                 }
             },
@@ -202,6 +209,53 @@ internal class ExportDb(private val core: PokladnaCore) :
         zapisBezZaznamu(rozsah, cil)
     }
 
+    override suspend fun zapisUzaverky(od: Long?, doExkl: Long?, cil: CilExportu): ExportVysledek<Unit> = osetri {
+        if (core.rezim == RezimDb.JEN_OVERENI) return@osetri ExportVysledek.JenOvereni
+        if (od != null && doExkl != null && od >= doExkl) return@osetri ExportVysledek.NeplatneObdobi
+        val radky = cti { uzaverkaQueries.vObdobi(od, doExkl).executeAsList() }
+        val info = "format=pokladna-uzaverky;verze=${Sloupec.VERZE};prostredi=${core.prostredi};" +
+            "vytvoreno=${PragueTime.format(core.ted())};pocet=${radky.size};neutralizace=apostrof"
+        val out = BajtovyBufer(limitBajtu)
+        val ok = out.pridej(Csv.BOM) && out.pridej(UzaverkyCsv.hlavicka()) && out.pridej(UzaverkyCsv.metadata(info)) &&
+            radky.all { out.pridej(UzaverkyCsv.radek(it)) }
+        when {
+            !ok -> ExportVysledek.PrilisVelky
+            zapisDoCile(out.bajty(), cil) -> ExportVysledek.Ok(Unit)
+            else -> ExportVysledek.ChybaZapisu
+        }
+    }
+
+    override suspend fun pripominky(): ExportVysledek<List<RocniExport>> = osetri {
+        if (core.rezim == RezimDb.JEN_OVERENI || core.prostredi != EetEnvironment.PRODUKCE) {
+            return@osetri ExportVysledek.Ok(emptyList())
+        }
+        val ted = core.ted()
+        val aktualniRok = PragueTime.rok(ted)
+        ExportVysledek.Ok(
+            cti {
+                ciselnaRadaQueries.roky().executeAsList().filter { it < aktualniRok }.mapNotNull { rok ->
+                    val odlozeno = konfiguraceQueries.nastaveni("$KLIC_PRIPOMINKY$rok").executeAsOneOrNull()?.toLongOrNull()
+                    val vyrizeno = exportQueries.rocni(rok).executeAsList()
+                        .any { (it.potvrzeno != null || it.overeno != null) && !zastaraly(it) }
+                    if (vyrizeno || (odlozeno != null && ted < odlozeno)) {
+                        null
+                    } else {
+                        RocniExport(rok.toInt(), trzbaQueries.stavRoku(rok).executeAsOne().nepotvrzene.toInt())
+                    }
+                }
+            },
+        )
+    }
+
+    override suspend fun odloz(rok: Int): ExportVysledek<Unit> = osetri {
+        if (core.rezim == RezimDb.JEN_OVERENI) return@osetri ExportVysledek.JenOvereni
+        if (rok !in MIN_ROK..MAX_ROK) return@osetri ExportVysledek.NeplatneObdobi
+        core.zapis.zapis {
+            konfiguraceQueries.ulozitNastaveni("$KLIC_PRIPOMINKY$rok", (core.ted() + ODLOZENI_PRIPOMINKY_S).toString())
+        }
+        ExportVysledek.Ok(Unit)
+    }
+
     private suspend fun zapisBezZaznamu(rozsah: RozsahExportu, cil: CilExportu): ExportVysledek<Unit> {
         val g = when (val v = ExportGenerator(this, rozsah, limitBajtu).generuj()) {
             is ExportVysledek.Ok -> v.hodnota
@@ -306,6 +360,8 @@ internal class ExportDb(private val core: PokladnaCore) :
         private const val MIN_ROK = 2026
         private const val MAX_ROK = 2099
         private const val CHUNK = 64 * 1024
+        private const val KLIC_PRIPOMINKY = "pripominka_exportu."
+        private const val ODLOZENI_PRIPOMINKY_S = 14 * 86_400L
 
         /** 1. 1. [rok] 00:00 v Praze (leden = SEČ, UTC+1), epoch s. */
         fun zacatekRoku(rok: Int): Long = dnuOdEpochy(rok) * SEKUND_ZA_DEN - SEC_OFFSET_S

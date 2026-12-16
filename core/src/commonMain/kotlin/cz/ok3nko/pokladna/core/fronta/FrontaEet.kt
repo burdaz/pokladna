@@ -455,6 +455,25 @@ internal class FrontaEet(
 
     internal fun tedRef(datPrijOvereny: Long?): Long = Lhuty.tedRef(hodiny.ted(), casFs(), datPrijOvereny)
 
+    /**
+     * Podklady uzávěrky (docs/35 kap. 0.1a, 6.2): lhůty a blokace počítané **v téže transakci** jako součty uzávěrky,
+     * se stejným `tedRef` jako [PrepocetStavu]. Jen čtení; volá se uvnitř zápisové transakce.
+     */
+    internal fun PokladnaDb.podkladyUzaverky(ted: Long): PodkladyUzaverky {
+        val datPrij = pokusQueries.datPrijOvereny(VypocetCasu.MEZ_DB_S).executeAsOneOrNull()?.dat_prij
+        val ref = Lhuty.tedRef(ted, casFs(), datPrij)
+        val c = trzbaQueries.souhrnCeka(ref).executeAsOne()
+        val o = trzbaQueries.souhrnOdmitnute(ref).executeAsOne()
+        val blokace = VyhodnoceniBlokaci.vyhodnot(with(repo) { snimek(politika()) }, ted, ref, verze).blokace
+        return PodkladyUzaverky(
+            c.pocet.toInt(),
+            o.pocet.toInt(),
+            (c.po24h + o.po24h).toInt(),
+            (c.po48h + o.po48h).toInt(),
+            blokace,
+        )
+    }
+
     /** Blokace z DB (kap. 5.1); `tedRef` z ověřeného času. */
     internal suspend fun blokace(): StavBlokaci {
         val (s, datPrij) = repo.cti {

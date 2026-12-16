@@ -65,6 +65,8 @@ import cz.ok3nko.pokladna.core.rada.TokenVolby
 import cz.ok3nko.pokladna.core.rada.VolbaZ
 import cz.ok3nko.pokladna.core.uctenka.EvidenceUctenek
 import cz.ok3nko.pokladna.core.uctenka.UctenkyService
+import cz.ok3nko.pokladna.core.uzaverka.Uzaverky
+import cz.ok3nko.pokladna.core.uzaverka.UzaverkyDb
 import cz.ok3nko.pokladna.core.vydani.EvidenceUctenekDb
 import cz.ok3nko.pokladna.core.zarizeni.CteniZ
 import cz.ok3nko.pokladna.core.zarizeni.CteniZarizeni
@@ -623,6 +625,9 @@ class PokladnaCore internal constructor(
 
     /** Vydání a náhled účtenky (docs/34 kap. 9). */
     val uctenky: UctenkyService = UctenkyService.vytvor(evidenceUctenek, ted, logger)
+
+    /** Uzávěrka a přehledy (docs/35 kap. 6). */
+    val uzaverky: Uzaverky = UzaverkyDb(this)
 
     /** Volba Z a konfigurace pokladny (docs/25 kap. 6); jediné místo změny Z a instalace (kontrola Z15b). */
     internal val volbaZ = VolbaZ(this)
