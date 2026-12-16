@@ -131,6 +131,7 @@ private const val MAX_VSTUP = 10
  * Společná logika karty času a potvrzení bez PINu pro Prodej, QR a Stav EET: `overCas` přes [ProdejRelace] (jeden
  * `Mutex`), potvrzení zmrazeným tokenem přes `potvrdCas`. Doménu nerozhoduje (verdikty dodává `core`).
  */
+@Suppress("TooManyFunctions") // karta, dialog a potvrzení času jednoho automatu
 class PotvrzeniCasu(private val relace: ProdejRelace, private val hodiny: () -> Long = ::epochSecondsNow) {
     private val _ui = MutableStateFlow(PotvrzeniCasuUi())
     val ui: StateFlow<PotvrzeniCasuUi> = _ui.asStateFlow()
@@ -184,6 +185,15 @@ class PotvrzeniCasu(private val relace: ProdejRelace, private val hodiny: () -> 
      */
     suspend fun otevriDialog() {
         over()
+        otevriDialogZVerdiktu()
+    }
+
+    /**
+     * Dialog z posledního verdiktu **bez** nového `overCas()`: za trvajícího rozhodnutí o zařízení `overCas` vrací
+     * `ZarizeniNeovereno` (karta by zmizela), ale `potvrdCasTelefonu` projde (U10a, K1). Token starší než okno `core`
+     * (600 s) `potvrd` odmítne novým verdiktem.
+     */
+    fun otevriDialogZVerdiktu() {
         val k = verdikt.value ?: return
         val token = k.potvrzeni ?: return
         // datum telefonu z hodin, s nimiž se kontrola vyhodnotila; jinak z hodin aplikace

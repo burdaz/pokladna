@@ -53,7 +53,22 @@ class RelaceDbTest {
         assertEquals(OtevreniVysledek.NeocekavanaChyba("NepovolenaDb"), r.otevri(Zalozeni.NEZAKLADAT))
         assertEquals(OtevreniVysledek.NeocekavanaChyba("NepovolenaDb"), r.znovuOtevrit())
         assertEquals(0, z.volani.size)
-        assertIs<StavRelace.Neotevreno>(r.stav.value)
+        // trvalá karta, ne věčné „Načítám…“ (iOS release bez povolené PRODUKCE)
+        assertEquals(
+            OtevreniVysledek.NeocekavanaChyba("NepovolenaDb"),
+            assertIs<StavRelace.Chyba>(r.stav.value).vysledek,
+        )
+        assertEquals(EetEnvironment.PRODUKCE, r.prostredi)
+    }
+
+    @Test
+    fun chybiVPgNeniZadnaDbAChybiSOdlozenymiMaPriznak() = runTest {
+        val pgChybi = relace(backgroundScope, setOf(pg), Zaznam { OtevreniVysledek.Chybi(emptyList(), false) })
+        pgChybi.znovuOtevrit()
+        assertIs<StavRelace.Chyba>(pgChybi.stav.value)
+        val odlozena = relace(backgroundScope, setOf(prod), Zaznam { OtevreniVysledek.Chybi(listOf("x.db"), false) })
+        odlozena.otevri(Zalozeni.NEZAKLADAT)
+        assertEquals(StavRelace.ZadnaDb(odlozene = true), odlozena.stav.value)
     }
 
     @Test

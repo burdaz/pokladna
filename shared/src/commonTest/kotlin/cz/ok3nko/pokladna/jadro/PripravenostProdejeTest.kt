@@ -90,6 +90,18 @@ class PripravenostProdejeTest {
     }
 
     @Test
+    fun produkceBezPrepoctuFrontyZakazujeProdejFailClosed() {
+        val produkce = vstup().copy(produkce = true)
+        assertFalse(pripravenostProdeje(produkce).prodejPovolen)
+        assertEquals(KartaProdeje.PROSTREDI_NEPOVOLENO, pripravenostProdeje(produkce).karta)
+        // po přepočtu bez blokace se prodej odemkne (zamyká ho jen core přes blokace)
+        val prepocteno = produkce.copy(fronta = StavFronty.POCATECNI.copy(prepocteno = true))
+        assertTrue(pripravenostProdeje(prepocteno).prodejPovolen)
+        // PG beze změny
+        assertTrue(pripravenostProdeje(vstup()).prodejPovolen)
+    }
+
+    @Test
     fun jinaBlokacePruhProdejPovolen() {
         val f = StavFronty.POCATECNI.copy(blokace = setOf(Blokace.CERT_NEPOUZITELNY), odmitnute = 1, po24h = 2)
         val p = pripravenostProdeje(vstup(fronta = f))

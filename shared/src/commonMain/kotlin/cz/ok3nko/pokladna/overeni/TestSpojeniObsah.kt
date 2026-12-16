@@ -15,12 +15,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.test_again
+import cz.ok3nko.pokladna.resources.test_also_warnings
 import cz.ok3nko.pokladna.resources.test_button
 import cz.ok3nko.pokladna.resources.test_err_cert_key
 import cz.ok3nko.pokladna.resources.test_err_cert_unusable
 import cz.ok3nko.pokladna.resources.test_err_closed
 import cz.ok3nko.pokladna.resources.test_err_db
 import cz.ok3nko.pokladna.resources.test_err_eic
+import cz.ok3nko.pokladna.resources.test_err_eic_rejected
 import cz.ok3nko.pokladna.resources.test_err_eic_unit
 import cz.ok3nko.pokladna.resources.test_err_environment
 import cz.ok3nko.pokladna.resources.test_err_generic
@@ -46,6 +48,7 @@ import cz.ok3nko.pokladna.resources.test_ok_warning
 import cz.ok3nko.pokladna.resources.test_prod_note
 import cz.ok3nko.pokladna.resources.test_running
 import cz.ok3nko.pokladna.resources.test_title
+import cz.ok3nko.pokladna.resources.test_warn_time
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
@@ -87,12 +90,18 @@ fun TestSpojeniKarta(stav: StavTestu, akce: AkceTestu, modifier: Modifier = Modi
 @Composable
 private fun VysledekTestuObsah(v: VysledekTestu, akce: AkceTestu) {
     StavovyPruh(uroven(v), textVysledku(v))
+    // další kódy varování u chyby nastavení se neztrácejí (u výsledků, které je uvádějí už v hlavním textu, ne)
+    if (v.kody.isNotEmpty() && !v.kodyVTextu) {
+        StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.test_also_warnings, v.kody.joinToString(", ")))
+    }
     if (v.odkazUdaje) SekundarniAkce(stringResource(Res.string.test_link_data), akce.onUdajePokladny)
     if (v.odkazCertifikat) SekundarniAkce(stringResource(Res.string.test_link_cert), akce.onCertifikat)
 }
 
 private fun uroven(v: VysledekTestu): UrovenStavu = when {
     v.uspech -> UrovenStavu.OK
+
+    v.druh == DruhTestu.CAS_VAROVANI -> UrovenStavu.VAROVANI
 
     // zavřená brána B-2 není chyba uživatele, jen stav verze
     v.druh == DruhTestu.ZAVRENO -> UrovenStavu.INFO
@@ -110,6 +119,8 @@ private fun textVysledku(v: VysledekTestu): String = when (v.druh) {
     DruhTestu.NASTAVENI_EIC -> stringResource(Res.string.test_err_eic)
     DruhTestu.NASTAVENI_JEDNOTKA -> stringResource(Res.string.test_err_unit)
     DruhTestu.NASTAVENI_EIC_A_JEDNOTKA -> stringResource(Res.string.test_err_eic_unit)
+    DruhTestu.CAS_VAROVANI -> stringResource(Res.string.test_warn_time, v.kody.joinToString(", "))
+    DruhTestu.ODMITNUTO_EIC -> stringResource(Res.string.test_err_eic_rejected)
     DruhTestu.CERTIFIKAT_KLIC -> stringResource(Res.string.test_err_cert_key)
     DruhTestu.ODMITNUTO -> stringResource(Res.string.test_err_rejected, v.kod ?: 0)
     DruhTestu.ODMITNUTO_BEZ_KODU -> stringResource(Res.string.test_err_rejected_no_code)

@@ -10,7 +10,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.ok3nko.pokladna.cas.AkceCasu
 import cz.ok3nko.pokladna.cas.platformniKontext
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
-import cz.ok3nko.pokladna.zarizeni.RozhodnutiZarizeniHost
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -83,6 +82,4 @@ fun ProdejRoute(
         )
     }
     ProdejObsah(uiState = uiState, test = test, akce = akce)
-    // klon, nová DB, restart řady: modální dialog, prodej je do rozhodnutí zakázaný (docs/36 kap. 2.5)
-    RozhodnutiZarizeniHost()
 }

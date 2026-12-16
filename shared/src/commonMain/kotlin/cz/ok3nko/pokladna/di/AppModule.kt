@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.di
 
+import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.crypto.KlicoveUloziste
 import cz.ok3nko.pokladna.certifikat.CertifikatViewModel
 import cz.ok3nko.pokladna.certifikat.SpravaKlicuPlatforma
@@ -15,6 +16,7 @@ import cz.ok3nko.pokladna.nastaveni.NastaveniViewModel
 import cz.ok3nko.pokladna.onboarding.OnboardingViewModel
 import cz.ok3nko.pokladna.overeni.TestSpojeniViewModel
 import cz.ok3nko.pokladna.potvrzeni.PotvrzeniViewModel
+import cz.ok3nko.pokladna.pozadi.RelacePokladny
 import cz.ok3nko.pokladna.predvolby.PredvolbyJadro
 import cz.ok3nko.pokladna.predvolby.PredvolbyZdroj
 import cz.ok3nko.pokladna.predvolby.SpravaPredvolbyViewModel
@@ -53,8 +55,8 @@ internal val appModule = module {
 
     viewModelOf(::StartViewModel)
     // SpousteciNastaveni registruje jen platformní modul (Android; iOS bez otevření) → getOrNull
-    // QR je zapnuté i v PRODUKCI: `RESTART_RADY` má od U10a dialog klonu (K1); prodej v PRODUKCI do fáze 5 zakazuje
-    // brána B-2 (`PROSTREDI_NEPOVOLENO`), ne příznak UI
+    // QR jen v PLAYGROUNDU (prostředí otevřené DB, ne typ buildu). V PRODUKCI až po stráži `zrusQr` v core:
+    // `core.zrusQr` nehlídá zapsaný stisk Zaplaceno před restartem řady (docs/36 kap. 1.1; kontrolor 3)
     viewModel {
         ProdejViewModel(
             get(),
@@ -63,7 +65,7 @@ internal val appModule = module {
             get(),
             getOrNull(),
             getOrNull(),
-            true,
+            get<RelacePokladny>().prostredi == EetEnvironment.PLAYGROUND,
             { getString(Res.string.sale_default_description) },
         )
     }
@@ -71,8 +73,11 @@ internal val appModule = module {
     viewModelOf(::ProdejceViewModel)
     viewModel { params -> PotvrzeniViewModel(params.get(), get(), get(), get(), get()) }
     viewModel { StavEetViewModel(get(), get(), get(), getOrNull(), get()) }
-    // PRODUKCE = build bez ladění: DB zakládá onboarding přes `RelacePokladny.otevri(ZALOZIT)` (docs/36 kap. 2.5)
-    viewModel { OnboardingViewModel(get(), relace = get(), produkce = !get<SestaveniInfo>().jeLadici) }
+    // PRODUKCE = prostředí jediné PLNY DB (ne typ buildu): DB zakládá onboarding přes `otevri(ZALOZIT)` (docs/36 2.5)
+    viewModel {
+        val relace = get<RelacePokladny>()
+        OnboardingViewModel(get(), relace = relace, produkce = relace.prostredi == EetEnvironment.PRODUKCE)
+    }
     viewModelOf(::TestSpojeniViewModel)
     viewModel { RozhodnutiZarizeniViewModel(get(), get()) }
     viewModel { CertifikatViewModel(get(), get<SestaveniInfo>()) }

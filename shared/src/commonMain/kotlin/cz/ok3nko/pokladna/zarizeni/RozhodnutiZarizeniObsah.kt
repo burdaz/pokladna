@@ -25,6 +25,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cz.ok3nko.pokladna.cas.AkceCasu
+import cz.ok3nko.pokladna.cas.DialogPotvrzeniCasu
 import cz.ok3nko.pokladna.core.DuvodRozhodnuti
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_back
@@ -36,7 +38,6 @@ import cz.ok3nko.pokladna.resources.dev_dialog_continue
 import cz.ok3nko.pokladna.resources.dev_dialog_error
 import cz.ok3nko.pokladna.resources.dev_dialog_id_register
 import cz.ok3nko.pokladna.resources.dev_dialog_id_register_hint
-import cz.ok3nko.pokladna.resources.dev_dialog_incomplete_confirm
 import cz.ok3nko.pokladna.resources.dev_dialog_invalid_data
 import cz.ok3nko.pokladna.resources.dev_dialog_needs_confirm
 import cz.ok3nko.pokladna.resources.dev_dialog_new_db
@@ -45,6 +46,7 @@ import cz.ok3nko.pokladna.resources.dev_dialog_not_allowed
 import cz.ok3nko.pokladna.resources.dev_dialog_original_sells
 import cz.ok3nko.pokladna.resources.dev_dialog_original_sells_no
 import cz.ok3nko.pokladna.resources.dev_dialog_original_sells_yes
+import cz.ok3nko.pokladna.resources.dev_dialog_original_unused_note
 import cz.ok3nko.pokladna.resources.dev_dialog_other_install
 import cz.ok3nko.pokladna.resources.dev_dialog_other_phone
 import cz.ok3nko.pokladna.resources.dev_dialog_other_phone_hint
@@ -60,18 +62,25 @@ import cz.ok3nko.pokladna.resources.dev_dialog_time
 import cz.ok3nko.pokladna.resources.dev_dialog_title
 import cz.ok3nko.pokladna.resources.dev_dialog_z_exhausted
 import cz.ok3nko.pokladna.resources.dev_dialog_z_taken
+import cz.ok3nko.pokladna.resources.dev_incomplete_confirm
 import cz.ok3nko.pokladna.resources.dev_qr_failed
 import cz.ok3nko.pokladna.resources.dev_qr_no
+import cz.ok3nko.pokladna.resources.dev_qr_no_confirm
+import cz.ok3nko.pokladna.resources.dev_qr_no_confirm_text
+import cz.ok3nko.pokladna.resources.dev_qr_no_confirm_title
 import cz.ok3nko.pokladna.resources.dev_qr_not_recorded
 import cz.ok3nko.pokladna.resources.dev_qr_text
 import cz.ok3nko.pokladna.resources.dev_qr_title
 import cz.ok3nko.pokladna.resources.dev_qr_unknown
 import cz.ok3nko.pokladna.resources.dev_qr_yes
+import cz.ok3nko.pokladna.resources.dev_read_failed
+import cz.ok3nko.pokladna.resources.dev_unsent_note
 import cz.ok3nko.pokladna.resources.onb_dev_z_incomplete
 import cz.ok3nko.pokladna.resources.onb_dev_z_none
 import cz.ok3nko.pokladna.resources.onb_dev_z_proposal
 import cz.ok3nko.pokladna.resources.onb_dev_z_title
 import cz.ok3nko.pokladna.resources.start_loading
+import cz.ok3nko.pokladna.resources.time_correct
 import cz.ok3nko.pokladna.ui.components.PlnaAkce
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.components.StavovyPruh
@@ -88,7 +97,11 @@ class AkceZarizeni(
     val onQrAno: () -> Unit = {},
     val onQrNevim: () -> Unit = {},
     val onQrNe: () -> Unit = {},
-    val onZkusZnovuRezervaci: () -> Unit = {},
+    val onQrNeZrusit: () -> Unit = {},
+    val onQrNePotvrd: () -> Unit = {},
+    val onZkusZnovuCteni: () -> Unit = {},
+    val cas: AkceCasu = AkceCasu.Zadne,
+    val onHodinySpravne: () -> Unit = {},
     val onJinyTelefon: (Boolean) -> Unit = {},
     val onPuvodniProdava: (Boolean) -> Unit = {},
     val onIdPokl: (String) -> Unit = {},
@@ -113,7 +126,17 @@ fun RozhodnutiZarizeniHost(viewModel: RozhodnutiZarizeniViewModel = koinViewMode
             onQrAno = viewModel::qrAno,
             onQrNevim = viewModel::qrNevim,
             onQrNe = viewModel::qrNe,
-            onZkusZnovuRezervaci = viewModel::zkusZnovuRezervaci,
+            onQrNeZrusit = viewModel::zavriPotvrzeniNe,
+            onQrNePotvrd = viewModel::potvrdQrNe,
+            onZkusZnovuCteni = viewModel::zkusZnovuCteni,
+            onHodinySpravne = viewModel::hodinySpravne,
+            cas = AkceCasu(
+                onNastavitCas = {},
+                onHodinySpravne = viewModel::hodinySpravne,
+                onVstup = viewModel::casVstup,
+                onPotvrdit = viewModel::casPotvrd,
+                onZavrit = viewModel::casZavri,
+            ),
             onJinyTelefon = viewModel::vyberJinyTelefon,
             onPuvodniProdava = viewModel::odpovedPuvodniProdava,
             onIdPokl = viewModel::zmenIdPokl,
@@ -142,13 +165,13 @@ fun RozhodnutiZarizeniDialog(stav: DialogZarizeniUi, akce: AkceZarizeni) {
             confirmButton = {},
         )
 
-        FazeDialogu.QR_CTENI_SELHALO -> AlertDialog(
+        FazeDialogu.CTENI_SELHALO -> AlertDialog(
             onDismissRequest = {},
             properties = nemodalni,
             title = { Text(stringResource(Res.string.dev_dialog_title)) },
-            text = { Text(stringResource(Res.string.dev_qr_failed)) },
+            text = { Text(stringResource(Res.string.dev_read_failed)) },
             confirmButton = {
-                TextButton(onClick = akce.onZkusZnovuRezervaci) { Text(stringResource(Res.string.common_try_again)) }
+                TextButton(onClick = akce.onZkusZnovuCteni) { Text(stringResource(Res.string.common_try_again)) }
             },
         )
 
@@ -170,6 +193,10 @@ private fun QrOtazka(stav: DialogZarizeniUi, akce: AkceZarizeni, vlastnosti: Dia
             Column(verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera)) {
                 Text(stringResource(Res.string.dev_qr_text, formatCas(q.pridelen)))
                 stav.hlaska?.let { Hlaska(it) }
+                // `NeverohodnyCas` s tokenem: potvrdit čas (dialog z U2b s opsáním data) a stisk se zopakuje
+                if (stav.cas.lzePotvrdit) {
+                    SekundarniAkce(stringResource(Res.string.time_correct), akce.onHodinySpravne)
+                }
             }
         },
         confirmButton = {
@@ -180,6 +207,20 @@ private fun QrOtazka(stav: DialogZarizeniUi, akce: AkceZarizeni, vlastnosti: Dia
             }
         },
     )
+    stav.cas.dialog?.let { DialogPotvrzeniCasu(it, akce.cas) }
+    if (stav.potvrzeniNe) {
+        AlertDialog(
+            onDismissRequest = akce.onQrNeZrusit,
+            title = { Text(stringResource(Res.string.dev_qr_no_confirm_title)) },
+            text = { Text(stringResource(Res.string.dev_qr_no_confirm_text, q.poradCis, formatKc(q.celkem))) },
+            confirmButton = {
+                TextButton(onClick = akce.onQrNePotvrd) { Text(stringResource(Res.string.dev_qr_no_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = akce.onQrNeZrusit) { Text(stringResource(Res.string.common_back)) }
+            },
+        )
+    }
 }
 
 @Composable
@@ -196,6 +237,10 @@ private fun VolbaDialog(stav: DialogZarizeniUi, akce: AkceZarizeni, vlastnosti: 
                 verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2),
             ) {
                 Text(stringResource(textDuvodu(r.duvod)), style = MaterialTheme.typography.bodyMedium)
+                if (r.duvod != DuvodRozhodnuti.RESTART_RADY) {
+                    // docs/22 kap. 15: neodeslané tržby původního telefonu / předchozí instalace
+                    Text(stringResource(Res.string.dev_unsent_note), style = MaterialTheme.typography.bodyMedium)
+                }
                 if (stav.puvodniTelefonPovolen) {
                     // výchozí vždy „Jiný telefon“; „Tentýž telefon“ jen při `puvodniTelefonPovolen`
                     Text(stringResource(Res.string.dev_dialog_question), style = MaterialTheme.typography.titleMedium)
@@ -243,6 +288,10 @@ private fun JinyTelefon(stav: DialogZarizeniUi, akce: AkceZarizeni) {
         RadekVolby(stringResource(Res.string.dev_dialog_original_sells_no), stav.puvodniProdava == false) {
             akce.onPuvodniProdava(false)
         }
+        if (stav.puvodniProdava == false) {
+            // docs/25 kap. 6.4: „ne“ → `id_pokl` beze změny + upozornění
+            StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.dev_dialog_original_unused_note))
+        }
         if (stav.puvodniProdava == true) {
             OutlinedTextField(
                 value = stav.idPokl,
@@ -263,7 +312,7 @@ private fun JinyTelefon(stav: DialogZarizeniUi, akce: AkceZarizeni) {
         else -> {
             if (stav.vybraneZ != null) {
                 Text(stringResource(Res.string.onb_dev_z_proposal, stav.vybraneZ))
-            } else if (!volba.uplne) {
+            } else if (stav.vyzadujePotvrzeni) {
                 StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.onb_dev_z_none))
             }
             volba.volnaZ.chunked(CHIPU_V_RADE).forEach { rada ->
@@ -271,6 +320,7 @@ private fun JinyTelefon(stav: DialogZarizeniUi, akce: AkceZarizeni) {
                     rada.forEach { cislo ->
                         FilterChip(
                             selected = stav.vybraneZ == cislo,
+                            enabled = !stav.prace,
                             onClick = { akce.onVyberZ(cislo) },
                             label = { Text(cislo.toString(), style = MaterialTheme.typography.titleMedium) },
                             modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
@@ -278,17 +328,21 @@ private fun JinyTelefon(stav: DialogZarizeniUi, akce: AkceZarizeni) {
                     }
                 }
             }
-            if (!volba.uplne) {
+            if (stav.vyzadujePotvrzeni) {
                 StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.onb_dev_z_incomplete))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska)
-                        .clickable { akce.onPotvrdNeuplnou(!stav.potvrzeniNeuplne) },
+                        .clickable(enabled = !stav.prace) { akce.onPotvrdNeuplnou(!stav.potvrzeniNeuplne) },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Checkbox(checked = stav.potvrzeniNeuplne, onCheckedChange = akce.onPotvrdNeuplnou)
-                    Text(stringResource(Res.string.dev_dialog_incomplete_confirm))
+                    Checkbox(
+                        checked = stav.potvrzeniNeuplne,
+                        onCheckedChange = akce.onPotvrdNeuplnou,
+                        enabled = !stav.prace,
+                    )
+                    Text(stringResource(Res.string.dev_incomplete_confirm))
                 }
             }
         }

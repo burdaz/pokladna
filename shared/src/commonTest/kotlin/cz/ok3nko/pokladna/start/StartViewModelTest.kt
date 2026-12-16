@@ -6,48 +6,35 @@ import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.testVm
-import cz.ok3nko.pokladna.prostredi.SestaveniInfo
-import cz.ok3nko.pokladna.prostredi.overeneProTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
 class StartViewModelTest {
-    private fun vm(z: FakeZdroj, ladici: Boolean = true) = StartViewModel(z, SestaveniInfo(overeneProTest(ladici)))
+    private fun vm(z: FakeZdroj) = StartViewModel(z)
 
     @Test
-    fun neotevrenoJeNacitamVPgIVProdukci() = testVm {
+    fun neotevrenoJeNacitam() = testVm {
         assertEquals(StartStav.Nacitam, vm(FakeZdroj()).stav.value)
-        assertEquals(StartStav.Nacitam, vm(FakeZdroj(), ladici = false).stav.value)
         assertEquals(StartStav.Nacitam, vm(FakeZdroj(StavJadra.Otevira)).stav.value)
     }
 
     @Test
     fun produkceBezDbJeOnboarding() = testVm {
-        assertEquals(StartStav.Onboarding, vm(FakeZdroj(StavJadra.ZadnaDb), ladici = false).stav.value)
-    }
-
-    @Test
-    fun produkceSDbBezPokladnyJeOnboardingSPokladnouProdej() = testVm {
-        val bez = FakeJadro().also { it.cteniPokladny = CtenaPokladna.Zadna }
-        assertEquals(StartStav.Onboarding, vm(FakeZdroj(bez), ladici = false).stav.value)
-        assertEquals(StartStav.Prodej, vm(FakeZdroj(FakeJadro()), ladici = false).stav.value)
+        assertEquals(StartStav.Onboarding, vm(FakeZdroj(StavJadra.ZadnaDb())).stav.value)
+        assertEquals(StartStav.Onboarding, vm(FakeZdroj(StavJadra.ZadnaDb(odlozene = true))).stav.value)
     }
 
     @Test
     fun produkceChybaOtevreniJeKartaEvidenceNikdyOnboarding() = testVm {
         val chyba = FakeZdroj(StavJadra.Chyba(OtevreniVysledek.ChybaIo(1)))
-        assertEquals(StartStav.Evidence(DruhChybyEvidence.CHYBA_IO, "1"), vm(chyba, ladici = false).stav.value)
-        val nedostupna = FakeJadro().also { it.cteniPokladny = CtenaPokladna.Nedostupna }
-        assertEquals(StartStav.BlokaceDb, vm(FakeZdroj(nedostupna), ladici = false).stav.value)
+        assertEquals(StartStav.Evidence(DruhChybyEvidence.CHYBA_IO, "1"), vm(chyba).stav.value)
     }
 
     @Test
-    fun zadnaDbVPgJeFailClosedKartaNeOnboarding() = testVm {
-        assertEquals(
-            StartStav.Evidence(DruhChybyEvidence.OBECNA, "Chybi"),
-            vm(FakeZdroj(StavJadra.ZadnaDb), ladici = true).stav.value,
-        )
+    fun nepovolenaDbJeKartaOstryProvozNedostupnyNeNacitam() = testVm {
+        val z = FakeZdroj(StavJadra.Chyba(OtevreniVysledek.NeocekavanaChyba("NepovolenaDb")))
+        assertEquals(StartStav.Evidence(DruhChybyEvidence.OSTRY_PROVOZ_NEDOSTUPNY, null), vm(z).stav.value)
     }
 
     @Test

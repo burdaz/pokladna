@@ -494,8 +494,15 @@ class FakeZarizeni : ZarizeniPristup {
 
     class ZvolZVolani(val z: Int, val idPokl: String, val odpovedi: OdpovediVolby)
 
-    override suspend fun nactiVolbuZ(rucne: RucniVylouceni): VolbaZ? {
+    val nactenoR = mutableListOf<RozhodnutiZarizeni?>()
+
+    /** Je-li nastaveno, `nactiVolbuZ` čeká na dokončení (test souběhu). */
+    var branaNacti: CompletableDeferred<Unit>? = null
+
+    override suspend fun nactiVolbuZ(r: RozhodnutiZarizeni?, rucne: RucniVylouceni): VolbaZ? {
         nactenoRucne += rucne
+        nactenoR += r
+        branaNacti?.await()
         return volba
     }
 
@@ -545,6 +552,7 @@ class FakeJadro(
     override val zarizeni: FakeZarizeni = FakeZarizeni(),
     override val overeni: FakeOvereni = FakeOvereni(),
 ) : Jadro {
+    override var prostredi: EetEnvironment = EetEnvironment.PLAYGROUND
     val casFlow = MutableStateFlow(StavCasu.NEOVERENO)
     val zdraviFlow = MutableStateFlow(ZdraviDb.OK)
     val rozhodnutiFlow = MutableStateFlow<RozhodnutiZarizeni?>(null)

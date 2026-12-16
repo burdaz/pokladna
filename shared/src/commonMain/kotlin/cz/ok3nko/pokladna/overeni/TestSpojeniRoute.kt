@@ -4,7 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import cz.ok3nko.pokladna.prostredi.SestaveniInfo
+import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.pokladna.pozadi.RelacePokladny
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.onb_step
 import org.jetbrains.compose.resources.stringResource
@@ -23,7 +24,7 @@ fun TestSpojeniKrokRoute(
     viewModel: TestSpojeniViewModel = koinViewModel(),
 ) {
     val stav by viewModel.stav.collectAsStateWithLifecycle()
-    val produkce = !koinInject<SestaveniInfo>().jeLadici
+    val produkce = koinInject<RelacePokladny>().prostredi == EetEnvironment.PRODUKCE
     val akce = remember(viewModel, onUdajePokladny, onCertifikat) {
         AkceTestu(viewModel::otestuj, onUdajePokladny, onCertifikat)
     }

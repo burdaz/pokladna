@@ -50,6 +50,8 @@ internal class RelaceDb(
     /** Jediná DB režimu PLNY aktivního prostředí, nebo `null`. */
     fun jedinaPlna(): PovolenaDb? = povolene.singleOrNull { it.rezim == RezimDb.PLNY }
 
+    override val prostredi: EetEnvironment? get() = jedinaPlna()?.prostredi
+
     /** UI/onboarding: otevře jedinou PLNY DB a při `Ok` spustí `zpracuj(START)`. */
     override suspend fun otevri(zalozeni: Zalozeni): OtevreniVysledek = otevriInterni(jedinaPlna(), zalozeni, true)
 
@@ -108,8 +110,14 @@ internal class RelaceDb(
         }
     }
 
+    @Suppress("CyclomaticComplexMethod") // nepovolená DB, otevření, PG odložení, spuštění START na jednom místě
     private suspend fun otevriInterni(db: PovolenaDb?, zalozeni: Zalozeni, spustitStart: Boolean): OtevreniVysledek {
-        if (db == null || !smiSeOtevrit(db)) return OtevreniVysledek.NeocekavanaChyba(NEPOVOLENA_DB)
+        if (db == null || !smiSeOtevrit(db)) {
+            val v = OtevreniVysledek.NeocekavanaChyba(NEPOVOLENA_DB)
+            // hlavní DB nepovolená (PRODUKCE v iOS release) = trvalá karta, ne věčné „Načítám…“; pozadí stav nemění
+            if (db == null || db == jedinaPlna()) aktualni.value = StavRelace.Chyba(v)
+            return v
+        }
         val hlavni = db == jedinaPlna()
         return zamek.withLock {
             otevrena(db.prostredi)?.let { return@withLock okZ(it) }
@@ -126,7 +134,7 @@ internal class RelaceDb(
                 jadra.update { it + (db.prostredi to vysledek.core) }
                 scope.launch { hlidejNoveTrzby(vysledek.core, logger) { priNoveTrzbe(db.prostredi) } }
             }
-            if (hlavni) aktualni.value = stavZ(vysledek, novaVyvojovaDb)
+            if (hlavni) aktualni.value = stavZ(vysledek, novaVyvojovaDb, db.prostredi)
             if (vysledek is OtevreniVysledek.Ok && spustitStart) {
                 scope.launch { zpracuj(db.prostredi, Spoustec.START) }
             }
@@ -151,9 +159,13 @@ internal class RelaceDb(
     }
 }
 
-private fun stavZ(v: OtevreniVysledek, novaVyvojovaDb: Boolean): StavRelace = when (v) {
-    is OtevreniVysledek.Ok -> StavRelace.Otevreno(v.core, novaVyvojovaDb)
-    is OtevreniVysledek.Chybi -> StavRelace.ZadnaDb
+private fun stavZ(v: OtevreniVysledek, novaVyvojovaDb: Boolean, prostredi: EetEnvironment): StavRelace = when {
+    v is OtevreniVysledek.Ok -> StavRelace.Otevreno(v.core, novaVyvojovaDb)
+
+    // jen PRODUKCE (`NEZAKLADAT`); v PG by `Chybi` byla chyba programu → fail-closed karta, ne onboarding
+    v is OtevreniVysledek.Chybi && prostredi == EetEnvironment.PRODUKCE ->
+        StavRelace.ZadnaDb(odlozene = v.odlozene.isNotEmpty())
+
     else -> StavRelace.Chyba(v)
 }
 

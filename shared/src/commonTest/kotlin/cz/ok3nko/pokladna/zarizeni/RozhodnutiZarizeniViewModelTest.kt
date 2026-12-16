@@ -31,7 +31,7 @@ import kotlin.test.assertTrue
 
 /** U10a: dialog klonu a K1 (docs/36 kap. 2.5). */
 class RozhodnutiZarizeniViewModelTest {
-    private class S(val vm: RozhodnutiZarizeniViewModel, val j: FakeJadro) {
+    private class S(val vm: RozhodnutiZarizeniViewModel, val j: FakeJadro, val relace: ProdejRelace) {
         fun nastav(r: RozhodnutiZarizeni?) {
             j.rozhodnutiFlow.value = r
         }
@@ -42,7 +42,8 @@ class RozhodnutiZarizeniViewModelTest {
     private fun TestScope.sestav(): S {
         val j = FakeJadro()
         val z = FakeZdroj(j)
-        return S(RozhodnutiZarizeniViewModel(z, ProdejRelace(z, backgroundScope), Random(1)), j)
+        val relace = ProdejRelace(z, backgroundScope)
+        return S(RozhodnutiZarizeniViewModel(z, relace, Random(1)), j, relace)
     }
 
     private fun rozhodnuti(d: DuvodRozhodnuti, puvodniTelefon: Boolean = false) =
@@ -167,7 +168,7 @@ class RozhodnutiZarizeniViewModelTest {
         val r = rozhodnuti(DuvodRozhodnuti.NOVA_DB)
         s.nastav(r)
         s.nastav(rozhodnuti(DuvodRozhodnuti.JINA_INSTALACE)) // jiná instance = jiné rozhodnutí
-        assertEquals(DuvodRozhodnuti.JINA_INSTALACE, s.dialog?.rozhodnuti?.duvod)
+        assertEquals(DuvodRozhodnuti.JINA_INSTALACE, s.dialog?.duvod)
         assertEquals(FazeDialogu.VOLBA, s.dialog?.faze)
     }
 
@@ -257,6 +258,13 @@ class RozhodnutiZarizeniViewModelTest {
         s.j.prodej.rezervace = rezervace()
         s.nastav(rozhodnuti(DuvodRozhodnuti.RESTART_RADY))
         s.vm.qrNe()
+        // „Ne, nepřišla“ nejdřív potvrzovací dialog; bez potvrzení se nic neděje
+        assertTrue(assertNotNull(s.dialog).potvrzeniNe)
+        assertEquals(FazeDialogu.QR_OTAZKA, s.dialog?.faze)
+        s.vm.zavriPotvrzeniNe()
+        assertFalse(assertNotNull(s.dialog).potvrzeniNe)
+        s.vm.qrNe()
+        s.vm.potvrdQrNe()
         assertEquals(0, s.j.prodej.pocetZaplaceno)
         assertEquals(FazeDialogu.VOLBA, s.dialog?.faze)
         assertNotNull(s.dialog?.volba)
@@ -269,6 +277,7 @@ class RozhodnutiZarizeniViewModelTest {
         s.j.prodej.zaplaceno = ProdejVysledek.RestartRady
         s.nastav(rozhodnuti(DuvodRozhodnuti.RESTART_RADY))
         s.vm.qrNe()
+        s.vm.potvrdQrNe()
         assertEquals(listOf(Triple("2710000007", Halere(10_000), Halere(4_000))), s.j.prodej.zaplacenoVolani)
         assertEquals(FazeDialogu.VOLBA, s.dialog?.faze)
     }
@@ -318,13 +327,120 @@ class RozhodnutiZarizeniViewModelTest {
         val s = sestav()
         s.j.prodej.otevrenaVynucena = ProdejVysledek.DbNedostupna(ZdraviDb.OK)
         s.nastav(rozhodnuti(DuvodRozhodnuti.RESTART_RADY))
-        assertEquals(FazeDialogu.QR_CTENI_SELHALO, s.dialog?.faze)
+        assertEquals(FazeDialogu.CTENI_SELHALO, s.dialog?.faze)
         assertNull(s.dialog?.volba)
         s.vm.zvolZ()
         assertTrue(s.j.zarizeni.zvolenoZ.isEmpty())
         s.j.prodej.otevrenaVynucena = null
-        s.vm.zkusZnovuRezervaci()
+        s.vm.zkusZnovuCteni()
         assertEquals(FazeDialogu.VOLBA, s.dialog?.faze)
+    }
+
+    @Test
+    fun selhaniCteniPokladnyJeChybovaFazeFailClosed() = testVm {
+        val s = sestav()
+        s.j.cteniPokladny = cz.ok3nko.pokladna.jadro.CtenaPokladna.Nedostupna
+        s.nastav(rozhodnuti(DuvodRozhodnuti.NOVA_DB))
+        assertEquals(FazeDialogu.CTENI_SELHALO, s.dialog?.faze)
+        assertEquals("", s.dialog?.idPokl)
+        assertNull(s.dialog?.volba)
+        s.vm.zvolZ()
+        assertTrue(s.j.zarizeni.zvolenoZ.isEmpty())
+        s.j.cteniPokladny = cz.ok3nko.pokladna.jadro.CtenaPokladna.Existuje(
+            cz.ok3nko.pokladna.core.UdajePokladny("CZ12345678", 1, "MOBIL-ABCD", 3_000),
+        )
+        s.vm.zkusZnovuCteni()
+        assertEquals(FazeDialogu.VOLBA, s.dialog?.faze)
+        assertEquals("MOBIL-ABCD", s.dialog?.idPokl)
+    }
+
+    @Test
+    fun bezPokladnyDialogNevznikaOnboardingVoliSam() = testVm {
+        val s = sestav()
+        s.j.cteniPokladny = cz.ok3nko.pokladna.jadro.CtenaPokladna.Zadna
+        s.nastav(rozhodnuti(DuvodRozhodnuti.NOVA_DB))
+        assertNull(s.dialog)
+        assertTrue(s.j.zarizeni.nactenoR.isEmpty())
+    }
+
+    @Test
+    fun volbaSeNacitaSRozhodnutimVyslovne() = testVm {
+        val s = sestav()
+        val r = rozhodnuti(DuvodRozhodnuti.NOVA_DB)
+        s.nastav(r)
+        assertTrue(s.j.zarizeni.nactenoR.single() === r)
+    }
+
+    @Test
+    fun k1UzVyrizenoJeFailClosedNeniStiskZapsan() = testVm {
+        val s = sestav()
+        s.j.prodej.rezervace = rezervace()
+        s.j.prodej.zaplaceno = ProdejVysledek.UzVyrizeno("2810000001")
+        s.nastav(rozhodnuti(DuvodRozhodnuti.RESTART_RADY))
+        s.vm.qrAno()
+        assertEquals(HlaskaZarizeni.QR_CHYBA, s.dialog?.hlaska)
+        assertEquals(FazeDialogu.QR_OTAZKA, s.dialog?.faze)
+    }
+
+    @Test
+    fun k1NeverohodnyCasSTokenemNabidnePotvrzeniCasuAStiskSeZopakuje() = testVm {
+        val s = sestav()
+        s.j.prodej.rezervace = rezervace()
+        s.j.prodej.blokaceCasu = TestovaciTovarny.neverohodnyCas(potvrditLze = true)
+        s.j.prodej.zaplaceno = ProdejVysledek.RestartRady
+        s.nastav(rozhodnuti(DuvodRozhodnuti.RESTART_RADY))
+        s.vm.qrAno()
+        assertTrue(assertNotNull(s.dialog).cas.lzePotvrdit)
+        // dialog z verdiktu bez `overCas` (za trvajícího rozhodnutí by ho `core` odmítl jako ZarizeniNeovereno)
+        s.vm.hodinySpravne()
+        val datum = assertNotNull(s.dialog?.cas?.dialog).datum
+        s.vm.casVstup(datum)
+        s.vm.casPotvrd()
+        assertEquals(1, s.j.prodej.pocetPotvrdCas)
+        assertEquals(2, s.j.prodej.pocetZaplaceno) // stisk se po potvrzení času zopakoval
+        assertEquals(FazeDialogu.VOLBA, s.dialog?.faze)
+    }
+
+    @Test
+    fun k1NeverohodnyCasBezTokenuJenHlaska() = testVm {
+        val s = sestav()
+        s.j.prodej.rezervace = rezervace()
+        s.j.prodej.blokaceCasu = TestovaciTovarny.neverohodnyCas(potvrditLze = false)
+        s.nastav(rozhodnuti(DuvodRozhodnuti.RESTART_RADY))
+        s.vm.qrAno()
+        assertEquals(HlaskaZarizeni.QR_NEZAPSANO, s.dialog?.hlaska)
+        assertFalse(assertNotNull(s.dialog).cas.lzePotvrdit)
+    }
+
+    @Test
+    fun zapsanyStiskAZvolZZvednouZmenuRezervace() = testVm {
+        val s = sestav()
+        s.j.prodej.rezervace = rezervace()
+        s.j.prodej.zaplaceno = ProdejVysledek.RestartRady
+        s.nastav(rozhodnuti(DuvodRozhodnuti.RESTART_RADY))
+        val pred = s.relace.zmenaRezervace.value
+        s.vm.qrAno()
+        val poStisku = s.relace.zmenaRezervace.value
+        assertTrue(poStisku > pred)
+        s.vm.zvolZ()
+        assertTrue(s.relace.zmenaRezervace.value > poStisku)
+    }
+
+    @Test
+    fun zvolZVyzadujePotvrzeniZapneZaskrtavatkoUUplneVolby() = testVm {
+        val s = sestav()
+        s.j.zarizeni.zvolVysledek = ZmenaZVysledek.VyzadujePotvrzeni
+        s.nastav(rozhodnuti(DuvodRozhodnuti.NOVA_DB))
+        assertFalse(assertNotNull(s.dialog).vyzadujePotvrzeni)
+        s.vm.zvolZ()
+        assertEquals(HlaskaZarizeni.VYZADUJE_POTVRZENI, s.dialog?.hlaska)
+        assertTrue(assertNotNull(s.dialog).potvrzeniVyzadovano)
+        assertFalse(assertNotNull(s.dialog).lzeZvolit) // bez zaškrtnutí nejde
+        s.vm.potvrdNeuplnou(true)
+        assertTrue(assertNotNull(s.dialog).lzeZvolit)
+        s.j.zarizeni.zvolVysledek = ZmenaZVysledek.Zmeneno(true)
+        s.vm.zvolZ()
+        assertTrue(s.j.zarizeni.zvolenoZ.last().odpovedi.potvrzeniNeuplne)
     }
 
     @Test

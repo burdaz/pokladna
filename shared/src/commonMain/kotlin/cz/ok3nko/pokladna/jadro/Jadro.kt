@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.jadro
 
+import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.KonfiguracePokladny
 import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.PokladnaCore
@@ -113,6 +114,9 @@ interface Jadro {
     val upozorneni: StateFlow<List<UpozorneniPriOtevreni>>
     val certifikaty: SpravaCertifikatu
 
+    /** Prostředí otevřené DB (ne typ buildu): rozhoduje o PRODUKČNÍM chování UI. */
+    val prostredi: EetEnvironment
+
     /** Volba Z, klon a potvrzení původního telefonu (U10a, docs/36 kap. 2.5). */
     val zarizeni: ZarizeniPristup
 
@@ -186,6 +190,7 @@ class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu) : Jadro {
     override val rozhodnutiZarizeni: StateFlow<RozhodnutiZarizeni?> get() = core.rozhodnutiZarizeni
     override val upozorneni: StateFlow<List<UpozorneniPriOtevreni>> get() = core.upozorneni
     override val certifikaty: SpravaCertifikatu = core.spravaCertifikatu(klice)
+    override val prostredi: EetEnvironment get() = core.prostredi
     override val zarizeni: ZarizeniPristup = ZarizeniCore(core)
     override val overeni: OvereniSpojeni get() = core.overeni
     override val nastaveni: NastaveniPokladny get() = core.nastaveni
@@ -220,7 +225,7 @@ sealed interface StavJadra {
     data object Otevira : StavJadra
 
     /** PRODUKCE: DB ještě neexistuje → onboarding ji založí po potvrzení odpovědnosti (U10a). */
-    data object ZadnaDb : StavJadra
+    data class ZadnaDb(val odlozene: Boolean = false) : StavJadra
 
     class Otevreno(val jadro: Jadro) : StavJadra
 
@@ -245,7 +250,7 @@ class ZdrojJadraRelace(relace: RelacePokladny, private val klice: SpravaKlicu, s
 
         StavRelace.Otevira -> StavJadra.Otevira
 
-        StavRelace.ZadnaDb -> StavJadra.ZadnaDb
+        is StavRelace.ZadnaDb -> StavJadra.ZadnaDb(s.odlozene)
 
         is StavRelace.Chyba -> StavJadra.Chyba(s.vysledek)
 

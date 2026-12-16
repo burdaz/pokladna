@@ -14,6 +14,9 @@
     <string name="test_link_data">Údaje pokladny</string>
     <string name="test_link_cert">Certifikát</string>
     <string name="test_err_cert_key">FS odmítla podpis zprávy (chyba 4). Zkontrolujte, že je aktivní správný certifikát a že jeho klíč je k dispozici.</string>
+    <string name="test_warn_time">Spojení navázáno, ale FS hlásí problém s časem (kód %1$s). Zkontrolujte datum a čas telefonu a zapněte automatické nastavení.</string>
+    <string name="test_err_eic_rejected">FS odmítla EIČ pokladny (chyba 6). Opravte údaje pokladny nebo aktivujte správný certifikát.</string>
+    <string name="test_also_warnings">FS vrátila i další varování (kód %1$s).</string>
     <string name="test_err_rejected">FS zprávu odmítla (kód %1$d).</string>
     <string name="test_err_rejected_no_code">FS zprávu odmítla.</string>
     <string name="test_err_temporary">FS hlásí dočasnou chybu. Zkuste to později.</string>

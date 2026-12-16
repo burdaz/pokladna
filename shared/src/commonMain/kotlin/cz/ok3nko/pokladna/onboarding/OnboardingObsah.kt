@@ -70,6 +70,7 @@ import cz.ok3nko.pokladna.resources.cert_warn_oid
 import cz.ok3nko.pokladna.resources.common_cancel
 import cz.ok3nko.pokladna.resources.common_confirm
 import cz.ok3nko.pokladna.resources.common_continue
+import cz.ok3nko.pokladna.resources.dev_incomplete_confirm
 import cz.ok3nko.pokladna.resources.error_db
 import cz.ok3nko.pokladna.resources.error_generic
 import cz.ok3nko.pokladna.resources.error_time
@@ -91,7 +92,6 @@ import cz.ok3nko.pokladna.resources.onb_dev_used_z
 import cz.ok3nko.pokladna.resources.onb_dev_yes
 import cz.ok3nko.pokladna.resources.onb_dev_z_exhausted
 import cz.ok3nko.pokladna.resources.onb_dev_z_incomplete
-import cz.ok3nko.pokladna.resources.onb_dev_z_incomplete_confirm
 import cz.ok3nko.pokladna.resources.onb_dev_z_none
 import cz.ok3nko.pokladna.resources.onb_dev_z_proposal
 import cz.ok3nko.pokladna.resources.onb_dev_z_title
@@ -105,6 +105,7 @@ import cz.ok3nko.pokladna.resources.onb_prod_cert_text
 import cz.ok3nko.pokladna.resources.onb_prod_data_next
 import cz.ok3nko.pokladna.resources.onb_prod_eic_hint
 import cz.ok3nko.pokladna.resources.onb_prod_id_register_hint
+import cz.ok3nko.pokladna.resources.onb_prod_previous_set_aside
 import cz.ok3nko.pokladna.resources.onb_prod_responsibility_text
 import cz.ok3nko.pokladna.resources.onb_res_closed
 import cz.ok3nko.pokladna.resources.onb_res_needs_confirm
@@ -297,6 +298,9 @@ private fun Odpovednost(stav: OnboardingUiState, akce: OnboardingAkce) {
         ),
         style = MaterialTheme.typography.bodyLarge,
     )
+    if (stav.predchoziOdlozena) {
+        StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.onb_prod_previous_set_aside))
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -395,20 +399,21 @@ private fun VysledekUdajuKarta(stav: OnboardingUiState) {
 private fun ZarizeniKrok(stav: OnboardingUiState, akce: OnboardingAkce) {
     val z = stav.zarizeni
     Text(stringResource(Res.string.onb_dev_title), style = MaterialTheme.typography.headlineSmall)
-    if (z.volba == null) OtazkaDrive(z, akce) else VolbaZObsah(z, akce)
+    if (z.volba == null) OtazkaDrive(z, akce, stav.prace) else VolbaZObsah(z, akce, stav.prace)
     VysledekUdajuKarta(stav)
 }
 
 @Composable
-private fun OtazkaDrive(z: ZarizeniUiState, akce: OnboardingAkce) {
+private fun OtazkaDrive(z: ZarizeniUiState, akce: OnboardingAkce, prace: Boolean) {
     Text(stringResource(Res.string.onb_dev_question), style = MaterialTheme.typography.titleLarge)
-    // bez výchozí odpovědi: dokud obsluha nevybere, tlačítko dole zůstává zakázané
-    VolbaRadek(stringResource(Res.string.onb_dev_no), z.drivePouzivano == false) { akce.onOdpovedDrive(false) }
-    VolbaRadek(stringResource(Res.string.onb_dev_yes), z.drivePouzivano == true) { akce.onOdpovedDrive(true) }
+    // bez výchozí odpovědi: dokud obsluha nevybere, tlačítko dole zůstává zakázané; během práce jsou vstupy zakázané
+    VolbaRadek(stringResource(Res.string.onb_dev_no), z.drivePouzivano == false, !prace) { akce.onOdpovedDrive(false) }
+    VolbaRadek(stringResource(Res.string.onb_dev_yes), z.drivePouzivano == true, !prace) { akce.onOdpovedDrive(true) }
     if (z.drivePouzivano == true) {
         OutlinedTextField(
             value = z.drivePouzitaZ,
             onValueChange = akce.onDrivePouzitaZ,
+            enabled = !prace,
             label = { Text(stringResource(Res.string.onb_dev_used_z)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -417,6 +422,7 @@ private fun OtazkaDrive(z: ZarizeniUiState, akce: OnboardingAkce) {
         OutlinedTextField(
             value = z.posledniCislo,
             onValueChange = akce.onPosledniCislo,
+            enabled = !prace,
             label = { Text(stringResource(Res.string.onb_dev_last_number)) },
             isError = z.posledniNeplatne,
             supportingText = if (z.posledniNeplatne) {
@@ -433,7 +439,7 @@ private fun OtazkaDrive(z: ZarizeniUiState, akce: OnboardingAkce) {
 }
 
 @Composable
-private fun VolbaZObsah(z: ZarizeniUiState, akce: OnboardingAkce) {
+private fun VolbaZObsah(z: ZarizeniUiState, akce: OnboardingAkce, prace: Boolean) {
     val volba = z.volba ?: return
     Text(stringResource(Res.string.onb_dev_z_title), style = MaterialTheme.typography.titleLarge)
     if (volba.volnaZ.isEmpty()) {
@@ -442,7 +448,7 @@ private fun VolbaZObsah(z: ZarizeniUiState, akce: OnboardingAkce) {
         // `navrhZ()` je náhodný: návrh se losuje jednou při načtení volby (ViewModel), tady se jen ukazuje výběr
         if (z.vybraneZ != null) {
             Text(stringResource(Res.string.onb_dev_z_proposal, z.vybraneZ), style = MaterialTheme.typography.bodyLarge)
-        } else if (!volba.uplne) {
+        } else if (z.vyzadujePotvrzeni) {
             StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.onb_dev_z_none))
         }
         volba.volnaZ.chunked(CHIPU_V_RADE).forEach { rada ->
@@ -450,6 +456,7 @@ private fun VolbaZObsah(z: ZarizeniUiState, akce: OnboardingAkce) {
                 rada.forEach { cislo ->
                     FilterChip(
                         selected = z.vybraneZ == cislo,
+                        enabled = !prace,
                         onClick = { akce.onVyberZ(cislo) },
                         label = { Text(cislo.toString(), style = MaterialTheme.typography.titleMedium) },
                         modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
@@ -457,43 +464,45 @@ private fun VolbaZObsah(z: ZarizeniUiState, akce: OnboardingAkce) {
                 }
             }
         }
-        if (!volba.uplne) {
+        if (z.vyzadujePotvrzeni) {
             StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.onb_dev_z_incomplete))
-            VolbaRadekCheckbox(stringResource(Res.string.onb_dev_z_incomplete_confirm), z.potvrzeniNeuplne) {
-                akce.onPotvrdNeuplnou(it)
-            }
+            VolbaRadekCheckbox(
+                text = stringResource(Res.string.dev_incomplete_confirm),
+                zaskrtnuto = z.potvrzeniNeuplne,
+                enabled = !prace,
+            ) { akce.onPotvrdNeuplnou(it) }
         }
         Text(stringResource(Res.string.onb_prod_id_register_hint), style = MaterialTheme.typography.bodyMedium)
     }
-    SekundarniAkce(stringResource(Res.string.onb_dev_change_answer), akce.onZmenOdpoved)
+    SekundarniAkce(stringResource(Res.string.onb_dev_change_answer), akce.onZmenOdpoved, enabled = !prace)
 }
 
 private const val CHIPU_V_RADE = 5
 
 @Composable
-private fun VolbaRadek(text: String, vybrano: Boolean, onClick: () -> Unit) {
+private fun VolbaRadek(text: String, vybrano: Boolean, enabled: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska)
-            .clickable(onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = vybrano, onClick = onClick)
+        RadioButton(selected = vybrano, onClick = onClick, enabled = enabled)
         Text(text, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
 @Composable
-private fun VolbaRadekCheckbox(text: String, zaskrtnuto: Boolean, onZmena: (Boolean) -> Unit) {
+private fun VolbaRadekCheckbox(text: String, zaskrtnuto: Boolean, enabled: Boolean, onZmena: (Boolean) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska)
-            .clickable { onZmena(!zaskrtnuto) },
+            .clickable(enabled = enabled) { onZmena(!zaskrtnuto) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(checked = zaskrtnuto, onCheckedChange = onZmena)
+        Checkbox(checked = zaskrtnuto, onCheckedChange = onZmena, enabled = enabled)
         Text(text, style = MaterialTheme.typography.bodyLarge)
     }
 }

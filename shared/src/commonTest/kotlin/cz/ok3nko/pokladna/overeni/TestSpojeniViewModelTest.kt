@@ -56,11 +56,31 @@ class TestSpojeniViewModelTest {
 
     @Test
     fun varovani1A6SpolecneAJinaVarovaniInformace() = testVm {
-        assertEquals(DruhTestu.NASTAVENI_EIC_A_JEDNOTKA, vysledek(FakeJadro(), ok(6, 1, 4)).druh)
-        val v = vysledek(FakeJadro(), ok(4, 4, 5))
+        val oba = vysledek(FakeJadro(), ok(6, 1, 4))
+        assertEquals(DruhTestu.NASTAVENI_EIC_A_JEDNOTKA, oba.druh)
+        assertEquals(listOf(4), oba.kody) // ostatní kódy se neztrácejí
+        val v = vysledek(FakeJadro(), ok(9, 9, 12))
         assertEquals(DruhTestu.SPOJENI_S_VAROVANIM, v.druh)
-        assertEquals(listOf(4, 5), v.kody)
+        assertEquals(listOf(9, 12), v.kody)
         assertTrue(v.uspech)
+    }
+
+    @Test
+    fun varovaniOCaseJeVarovaniNeZelenyUspech() = testVm {
+        val v = vysledek(FakeJadro(), ok(4, 5))
+        assertEquals(DruhTestu.CAS_VAROVANI, v.druh)
+        assertEquals(listOf(4, 5), v.kody)
+        assertFalse(v.uspech)
+        // 1/6 mají přednost, kódy o čase zůstanou
+        assertEquals(listOf(5), vysledek(FakeJadro(), ok(1, 5)).kody)
+    }
+
+    @Test
+    fun odmitnuto6JeEicSOdkazyNaUdajeACertifikat() = testVm {
+        val v = vysledek(FakeJadro(), VysledekOvereniSpojeni.Odmitnuto(6))
+        assertEquals(DruhTestu.ODMITNUTO_EIC, v.druh)
+        assertTrue(v.odkazUdaje)
+        assertTrue(v.odkazCertifikat)
     }
 
     @Test
@@ -133,7 +153,7 @@ class TestSpojeniViewModelTest {
 
     @Test
     fun bezOtevreneEvidenceJeDbNedostupna() = testVm {
-        val vm = TestSpojeniViewModel(FakeZdroj(StavJadra.ZadnaDb))
+        val vm = TestSpojeniViewModel(FakeZdroj(StavJadra.ZadnaDb()))
         vm.otestuj()
         assertEquals(DruhTestu.DB_NEDOSTUPNA, assertIs<StavTestu.Hotovo>(vm.stav.value).vysledek.druh)
     }

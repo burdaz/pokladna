@@ -1,5 +1,8 @@
+@file:OptIn(JenProTesty::class)
+
 package cz.ok3nko.pokladna.onboarding
 
+import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.Neuplnost
 import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.UdajePokladny
@@ -7,6 +10,8 @@ import cz.ok3nko.pokladna.core.VarovaniUdaju
 import cz.ok3nko.pokladna.core.Zalozeni
 import cz.ok3nko.pokladna.core.ZmenaZVysledek
 import cz.ok3nko.pokladna.core.konfigurace.InfoCertifikatu
+import cz.ok3nko.pokladna.core.testovani.JenProTesty
+import cz.ok3nko.pokladna.core.testovani.TestovaciTovarny
 import cz.ok3nko.pokladna.jadro.CtenaPokladna
 import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
@@ -27,27 +32,29 @@ import kotlin.test.assertTrue
 
 /** Onboarding PRODUKCE (U10a, docs/36 kap. 2.5 a 6.6): zakládání DB, otázka „dříve“, volba Z, `zalozPokladnu`. */
 class OnboardingProdukceTest {
-    /** Fake relace: `Ok` nejde vyrobit bez `PokladnaCore`, proto „otevření“ přepne `FakeZdroj` na `Otevreno`. */
+    /** Fake relace: `Ok` nejde vyrobit bez `PokladnaCore`, proto `zalozEvidenci` přepne `FakeZdroj` na `Otevreno`. */
     private class FakeRelace(val zdroj: FakeZdroj, val jadro: FakeJadro?) : RelacePokladny {
-        override val stav: StateFlow<StavRelace> = MutableStateFlow(StavRelace.ZadnaDb)
+        override val stav: StateFlow<StavRelace> = MutableStateFlow(StavRelace.ZadnaDb())
+        override val prostredi: EetEnvironment = EetEnvironment.PRODUKCE
         val volani = mutableListOf<Zalozeni>()
-        var vysledek: OtevreniVysledek = OtevreniVysledek.NeocekavanaChyba("Test")
 
-        override suspend fun otevri(zalozeni: Zalozeni): OtevreniVysledek {
-            volani += zalozeni
+        override suspend fun otevri(zalozeni: Zalozeni): OtevreniVysledek = OtevreniVysledek.NeocekavanaChyba("Test")
+
+        override suspend fun zalozEvidenci(): Boolean {
+            volani += Zalozeni.ZALOZIT
             if (jadro != null) zdroj.stavFlow.value = StavJadra.Otevreno(jadro)
-            return vysledek
+            return jadro != null
         }
     }
 
     private class S(val vm: OnboardingViewModel, val j: FakeJadro, val relace: FakeRelace)
 
-    private fun sestav(otevre: Boolean = true, certifikat: Boolean = true): S {
+    private fun sestav(otevre: Boolean = true, certifikat: Boolean = true, odlozene: Boolean = false): S {
         val j = FakeJadro().apply {
             cteniPokladny = CtenaPokladna.Zadna
             if (certifikat) certifikaty.aktivniInfo = InfoCertifikatu(1, "CZ99999999", 0, 1, "abcd", "CA")
         }
-        val z = FakeZdroj(StavJadra.ZadnaDb)
+        val z = FakeZdroj(StavJadra.ZadnaDb(odlozene))
         val r = FakeRelace(z, j.takeIf { otevre })
         return S(OnboardingViewModel(z, Random(1), r, produkce = true), j, r)
     }
@@ -297,5 +304,125 @@ class OnboardingProdukceTest {
             s.j.zarizeni.zalozeno.map { it.potvrzena },
         )
         assertTrue(s.vm.stav.value.hotovo)
+    }
+
+    // --- opravy po review ---
+
+    @Test
+    fun anoDriveBezUdajuJeNeuplnaVolbaBezNavrhuZASPotvrzenim() = testVm {
+        val s = sestav() // volba z core je úplná, ale „Ano, dříve“ bez údajů kolizi nevyloučí
+        s.kZarizeni()
+        s.vm.odpovedDrive(true)
+        s.vm.nactiVolbu()
+        val z = s.vm.stav.value.zarizeni
+        assertTrue(assertNotNull(z.volba).uplne)
+        assertTrue(z.neuplnaBezUdaju)
+        assertNull(z.vybraneZ) // Z se nenavrhuje
+        assertTrue(z.vyzadujePotvrzeni)
+        s.vm.vyberZ(5)
+        assertFalse(s.vm.stav.value.zarizeni.lzeZalozit)
+        s.vm.potvrdNeuplnou(true)
+        assertTrue(s.vm.stav.value.zarizeni.lzeZalozit)
+        s.vm.zaloz()
+        assertTrue(s.j.zarizeni.zalozeno.single().onboarding.potvrzeniNeuplne)
+    }
+
+    @Test
+    fun anoDriveSUdajiNeniNeuplna() = testVm {
+        val s = sestav()
+        s.kZarizeni()
+        s.vm.odpovedDrive(true)
+        s.vm.zmenDrivePouzitaZ("2")
+        s.vm.nactiVolbu()
+        val z = s.vm.stav.value.zarizeni
+        assertFalse(z.neuplnaBezUdaju)
+        assertNotNull(z.vybraneZ)
+        assertTrue(z.lzeZalozit)
+    }
+
+    @Test
+    fun vyzadujePotvrzeniUUplneVolbyZapneZaskrtavatko() = testVm {
+        val s = sestav()
+        s.j.zarizeni.zalozVysledek = ZmenaZVysledek.VyzadujePotvrzeni
+        s.kZarizeni()
+        s.vm.odpovedDrive(false)
+        s.vm.nactiVolbu()
+        s.vm.zaloz()
+        var z = s.vm.stav.value.zarizeni
+        assertTrue(z.potvrzeniVyzadovano)
+        assertEquals(VysledekUdaju.VYZADUJE_POTVRZENI, s.vm.stav.value.vysledek)
+        // bez zaškrtnutí se znovu nezakládá; po zaškrtnutí ano
+        assertFalse(z.lzeZalozit)
+        s.vm.potvrdNeuplnou(true)
+        z = s.vm.stav.value.zarizeni
+        assertTrue(z.lzeZalozit)
+        s.j.zarizeni.zalozVysledek = ZmenaZVysledek.Zmeneno(true)
+        s.vm.zaloz()
+        assertTrue(s.j.zarizeni.zalozeno.last().onboarding.potvrzeniNeuplne)
+        assertTrue(s.vm.stav.value.hotovo)
+    }
+
+    @Test
+    fun behemPraceSeVstupyIgnorujiAVysledekSeZahodiPoZmeneSnimku() = testVm {
+        val s = sestav()
+        s.kZarizeni()
+        s.vm.odpovedDrive(true)
+        s.vm.zmenDrivePouzitaZ("3")
+        val brana = kotlinx.coroutines.CompletableDeferred<Unit>()
+        s.j.zarizeni.branaNacti = brana
+        s.vm.nactiVolbu()
+        assertTrue(s.vm.stav.value.prace)
+        // vstupy během práce nic nezmění
+        s.vm.odpovedDrive(false)
+        s.vm.zmenDrivePouzitaZ("9")
+        s.vm.zmenPosledniCislo("2713000001")
+        val z = s.vm.stav.value.zarizeni
+        assertEquals(true, z.drivePouzivano)
+        assertEquals("3", z.drivePouzitaZ)
+        assertEquals("", z.posledniCislo)
+        // obsluha odejde na formulář (mění snímek) → výsledek načtení se zahodí
+        s.vm.zpetNaFormular()
+        brana.complete(Unit)
+        assertNull(s.vm.stav.value.zarizeni.volba)
+        assertFalse(s.vm.stav.value.prace)
+    }
+
+    @Test
+    fun zmenaPoleVynulujePotvrzenaVarovani() = testVm {
+        val j = FakeJadro().apply { cteniPokladny = CtenaPokladna.Zadna }
+        j.konfigurace.zalozVysledek =
+            ZmenaZVysledek.VyzadujePotvrzeniUdaju(setOf(VarovaniUdaju.EIC_KONTROLNI_SOUCET))
+        val vm = OnboardingViewModel(FakeZdroj(j), Random(1))
+        vm.zmenEic("cz12345678")
+        vm.zmenIdJednotky("12")
+        vm.zmenIdPokl("MOBIL-ABCD")
+        vm.uloz()
+        vm.potvrdVarovani() // varování potvrzena pro tento EIČ (core ho vrací znovu)
+        assertEquals(setOf(VarovaniUdaju.EIC_KONTROLNI_SOUCET), j.konfigurace.zalozeno.last().second)
+        vm.zmenEic("CZ87654321") // jiná hodnota = nová potvrzení
+        j.konfigurace.zalozVysledek = ZmenaZVysledek.Zmeneno(true)
+        vm.uloz()
+        assertEquals(emptySet(), j.konfigurace.zalozeno.last().second)
+    }
+
+    @Test
+    fun odlozenaPredchoziDbMaPriznakNaKrokuOdpovednosti() = testVm {
+        assertTrue(sestav(odlozene = true).vm.stav.value.predchoziOdlozena)
+        assertFalse(sestav(odlozene = false).vm.stav.value.predchoziOdlozena)
+    }
+
+    @Test
+    fun volbaSePredavaRozhodnutiVyslovne() = testVm {
+        val s = sestav()
+        s.kZarizeni()
+        s.vm.odpovedDrive(false)
+        s.vm.nactiVolbu()
+        // bez rozhodnutí se předává `null`; s trvajícím `NOVA_DB` jde `nactiVolbuZ(r, …)` výslovně
+        assertNull(s.j.zarizeni.nactenoR.single())
+        val r = TestovaciTovarny.rozhodnutiZarizeni()
+        s.j.rozhodnutiFlow.value = r
+        s.vm.zmenOdpoved()
+        s.vm.nactiVolbu()
+        assertTrue(s.j.zarizeni.nactenoR.last() === r)
     }
 }

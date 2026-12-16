@@ -9,7 +9,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.ok3nko.pokladna.cas.AkceCasu
 import cz.ok3nko.pokladna.cas.platformniKontext
-import cz.ok3nko.pokladna.zarizeni.RozhodnutiZarizeniHost
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -60,6 +59,4 @@ fun QrPlatbaRoute(
         )
     }
     QrObsah(uiState, akce)
-    // rozhodnutí o zařízení (K1 a volba Z) překryje QR obrazovku: Zaplaceno ani Zrušit pod ním nejde stisknout
-    RozhodnutiZarizeniHost()
 }

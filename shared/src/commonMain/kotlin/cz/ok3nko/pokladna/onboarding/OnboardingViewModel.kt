@@ -3,11 +3,9 @@ package cz.ok3nko.pokladna.onboarding
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cz.ok3nko.pokladna.core.OdpovediOnboardingu
-import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.RucniVylouceni
 import cz.ok3nko.pokladna.core.UdajePokladny
 import cz.ok3nko.pokladna.core.VarovaniUdaju
-import cz.ok3nko.pokladna.core.Zalozeni
 import cz.ok3nko.pokladna.core.ZmenaZVysledek
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.jadro.CtenaPokladna
@@ -46,10 +44,24 @@ data class ZarizeniUiState(
     val volba: VolbaZ? = null,
     val vybraneZ: Int? = null,
     val potvrzeniNeuplne: Boolean = false,
+    /**
+     * Volba je neúplná, i když ji `core` nehlásí: „Ano, dříve“ bez údajů (`RucniVylouceni` prázdné) – Z se pak
+     * nenavrhuje a obsluha ho potvrdí ručně (K3 A).
+     */
+    val neuplnaBezUdaju: Boolean = false,
+    /** `zalozPokladnu` vrátilo `VyzadujePotvrzeni` i u úplné volby (např. nečitelný čas FS): potvrzení je nutné. */
+    val potvrzeniVyzadovano: Boolean = false,
+    /** Odpověď a ruční vyloučení z jednoho snímku, ze kterého je [volba] načtená (předají se `zalozPokladnu`). */
+    val driveNactene: Boolean? = null,
+    val rucneNactene: RucniVylouceni = RucniVylouceni(),
 ) {
-    /** Z lze založit: Z vybráno z volných a neúplná volba výslovně potvrzena. */
+    /** Je třeba výslovné potvrzení obsluhy (neúplná volba z `core`, chybějící údaje, nebo požadavek `core`). */
+    val vyzadujePotvrzeni: Boolean get() = volba != null && (!volba.uplne || neuplnaBezUdaju || potvrzeniVyzadovano)
+
+    /** Z lze založit: Z vybráno z volných a případné potvrzení udělené. */
     val lzeZalozit: Boolean
-        get() = volba != null && vybraneZ != null && vybraneZ in volba.volnaZ && (volba.uplne || potvrzeniNeuplne)
+        get() = volba != null && vybraneZ != null && vybraneZ in volba.volnaZ &&
+            (!vyzadujePotvrzeni || potvrzeniNeuplne)
 }
 
 /** Pole formuláře údajů (mapuje názvy polí z `core`). */
@@ -98,6 +110,8 @@ data class OnboardingUiState(
     val odpovednostHotova: Boolean = false,
     /** Otevření evidence selhalo → Start ukáže kartu „Evidence neběží“ (nikdy onboarding). */
     val evidenceNebezi: Boolean = false,
+    /** PRODUKCE: dříve existovala odložená (poškozená) DB, která mohla obsahovat neodeslané tržby. */
+    val predchoziOdlozena: Boolean = false,
 )
 
 /**
@@ -112,14 +126,16 @@ class OnboardingViewModel(
     private val relace: RelacePokladny? = null,
     produkce: Boolean = false,
 ) : ViewModel() {
-    private val _stav = MutableStateFlow(OnboardingUiState(produkce = produkce))
+    private val _stav = MutableStateFlow(
+        OnboardingUiState(
+            produkce = produkce,
+            predchoziOdlozena = (zdroj.stav.value as? StavJadra.ZadnaDb)?.odlozene == true,
+        ),
+    )
     val stav: StateFlow<OnboardingUiState> = _stav.asStateFlow()
 
     private var potvrzena: Set<VarovaniUdaju> = emptySet()
     private var predvyplneno = false
-
-    /** Ruční vyloučení z poslední načtené volby (stejné se předá `zalozPokladnu`). */
-    private var rucne = RucniVylouceni()
 
     /** Mezní doba odezvy: výchozí 3 s (`FrontaEet.MEZNI_DOBA_VYCHOZI_MS`), u existující pokladny její hodnota. */
     private var mezniDobaMs = MEZNI_DOBA_MS
@@ -145,15 +161,13 @@ class OnboardingViewModel(
         val r = relace ?: return _stav.update { it.copy(evidenceNebezi = true) }
         _stav.update { it.copy(prace = true) }
         viewModelScope.launch {
-            val v = try {
-                r.otevri(Zalozeni.ZALOZIT)
+            val otevreno = try {
+                r.zalozEvidenci()
             } catch (e: CancellationException) {
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
-                OtevreniVysledek.NeocekavanaChyba(e::class.simpleName ?: "Vyjimka")
+                false
             }
-            // úspěch = `Ok` z relace; stav jádra je záloha (testy `Ok` bez `PokladnaCore` nevyrobí)
-            val otevreno = v is OtevreniVysledek.Ok || zdroj.stav.value is StavJadra.Otevreno
             _stav.update {
                 if (otevreno) {
                     it.copy(prace = false, odpovednostHotova = true)
@@ -206,6 +220,8 @@ class OnboardingViewModel(
     fun zmenIdPokl(v: String) = zmen { it.copy(idPokl = v.trim()) }
 
     private fun zmen(f: (FormularUdaju) -> FormularUdaju) {
+        // potvrzená varování patřila k předchozím hodnotám: po změně pole se potvrzují znovu
+        potvrzena = emptySet()
         _stav.update { it.copy(formular = f(it.formular), chybnaPole = emptySet(), vysledek = null) }
     }
 
@@ -226,19 +242,20 @@ class OnboardingViewModel(
 
     /** Zpět z části Zařízení na formulář údajů. */
     fun zpetNaFormular() {
+        potvrzena = emptySet()
         _stav.update { it.copy(faze = FazeUdaju.FORMULAR, vysledek = null, zarizeni = ZarizeniUiState()) }
     }
 
     // --- Zařízení (PRODUKCE, docs/36 kap. 2.5) ---
 
     /** Odpověď na „Používali jste aplikaci dříve?“ (bez výchozí hodnoty); změna odpovědi zahodí načtenou volbu. */
-    fun odpovedDrive(ano: Boolean) = zmenZarizeni { it.copy(drivePouzivano = ano, volba = null, vybraneZ = null) }
+    fun odpovedDrive(ano: Boolean) = zmenVstup { it.copy(drivePouzivano = ano, volba = null, vybraneZ = null) }
 
-    fun zmenDrivePouzitaZ(v: String) = zmenZarizeni {
+    fun zmenDrivePouzitaZ(v: String) = zmenVstup {
         it.copy(drivePouzitaZ = v.filter { c -> c in '1'..'9' }.toSet().sorted().joinToString(""), volba = null)
     }
 
-    fun zmenPosledniCislo(v: String) = zmenZarizeni {
+    fun zmenPosledniCislo(v: String) = zmenVstup {
         it.copy(posledniCislo = v.filter(Char::isDigit).take(DELKA_CISLA), posledniNeplatne = false, volba = null)
     }
 
@@ -246,14 +263,21 @@ class OnboardingViewModel(
         _stav.update { it.copy(zarizeni = f(it.zarizeni), vysledek = null) }
     }
 
+    /** Vstup obsluhy: během práce (načítání volby, zakládání) se ignoruje, aby se výsledek nevztáhl k jiným vstupům. */
+    private fun zmenVstup(f: (ZarizeniUiState) -> ZarizeniUiState) {
+        _stav.update { if (it.prace) it else it.copy(zarizeni = f(it.zarizeni), vysledek = null) }
+    }
+
     /** Přepnutí zpět na otázku „dříve“ (z Z). */
-    fun zmenOdpoved() = zmenZarizeni { it.copy(volba = null, vybraneZ = null, potvrzeniNeuplne = false) }
+    fun zmenOdpoved() = zmenVstup {
+        it.copy(volba = null, vybraneZ = null, potvrzeniNeuplne = false, potvrzeniVyzadovano = false)
+    }
 
     /**
      * `nactiVolbuZ(rucne)` z odpovědi „dříve“ (`RucniVylouceni`; formát čísla ověřen předem, jinak by core vyhodilo
      * `IllegalArgumentException`) → návrh Z (`navrhZ`, jen úplná volba); neúplná volba vyžaduje ruční potvrzení.
      */
-    @Suppress("ReturnCount") // stráže: bez odpovědi, běží práce, neplatné číslo, zavřená evidence
+    @Suppress("ReturnCount", "CyclomaticComplexMethod") // stráže + vyhodnocení snímku vstupů a volby
     fun nactiVolbu() {
         val s = _stav.value
         val z = s.zarizeni
@@ -269,35 +293,51 @@ class OnboardingViewModel(
         )
         val j = jadro() ?: return _stav.update { it.copy(vysledek = VysledekUdaju.ZAVRENO) }
         _stav.update { it.copy(prace = true, vysledek = null) }
+        // `ano` a `vylouceni` jsou jeden snímek: stejné se uloží k volbě a předají `zalozPokladnu`
+        val snimek = Triple(ano, z.drivePouzitaZ, z.posledniCislo)
         viewModelScope.launch {
             val volba = try {
-                j.zarizeni.nactiVolbuZ(vylouceni)
+                // v onboardingu může trvat `NOVA_DB`: volba pak jde s rozhodnutím (docs/25 kap. 6.1)
+                j.zarizeni.nactiVolbuZ(j.rozhodnutiZarizeni.value, vylouceni)
             } catch (e: CancellationException) {
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
                 null
             }
-            rucne = vylouceni
-            _stav.update {
-                if (volba == null) {
-                    it.copy(prace = false, vysledek = VysledekUdaju.NEAKTUALNI)
-                } else {
-                    it.copy(
-                        prace = false,
-                        zarizeni = it.zarizeni.copy(
-                            volba = volba,
-                            vybraneZ = volba.navrhZ(nahoda),
-                            potvrzeniNeuplne = false,
-                        ),
-                    )
+            _stav.update { s ->
+                val ted = s.zarizeni
+                // vstupy se od snímku změnily (nebo obsluha odešla na formulář): výsledek se zahodí
+                val shoda = s.faze == FazeUdaju.ZARIZENI &&
+                    Triple(ted.drivePouzivano, ted.drivePouzitaZ, ted.posledniCislo) == snimek
+                when {
+                    !shoda -> s.copy(prace = false)
+
+                    volba == null -> s.copy(prace = false, vysledek = VysledekUdaju.NEAKTUALNI)
+
+                    else -> {
+                        // „Ano, dříve“ bez údajů nelze vyloučit kolizi → neúplná volba, Z se nenavrhuje
+                        val bezUdaju = ano && vylouceni.drivePouzitaZ.isEmpty() && vylouceni.posledniCislo == null
+                        s.copy(
+                            prace = false,
+                            zarizeni = ted.copy(
+                                volba = volba,
+                                vybraneZ = volba.navrhZ(nahoda).takeIf { !bezUdaju },
+                                potvrzeniNeuplne = false,
+                                potvrzeniVyzadovano = false,
+                                neuplnaBezUdaju = bezUdaju,
+                                driveNactene = ano,
+                                rucneNactene = vylouceni,
+                            ),
+                        )
+                    }
                 }
             }
         }
     }
 
-    fun vyberZ(z: Int) = zmenZarizeni { s -> if (s.volba?.volnaZ?.contains(z) == true) s.copy(vybraneZ = z) else s }
+    fun vyberZ(z: Int) = zmenVstup { s -> if (s.volba?.volnaZ?.contains(z) == true) s.copy(vybraneZ = z) else s }
 
-    fun potvrdNeuplnou(ano: Boolean) = zmenZarizeni { it.copy(potvrzeniNeuplne = ano) }
+    fun potvrdNeuplnou(ano: Boolean) = zmenVstup { it.copy(potvrzeniNeuplne = ano) }
 
     /**
      * `zalozPokladnu(volba, údaje, Z, odpovědi, potvrzená varování)`: jediné místo, kde PRODUKCE zakládá pokladnu.
@@ -309,11 +349,11 @@ class OnboardingViewModel(
         val z = s.zarizeni
         val volba = z.volba
         val vybrane = z.vybraneZ
-        val ano = z.drivePouzivano
+        val ano = z.driveNactene
         if (s.prace || ano == null || volba == null || vybrane == null || !z.lzeZalozit) return
         val udaje = sestav(s.formular) ?: return
         val j = jadro() ?: return _stav.update { it.copy(vysledek = VysledekUdaju.ZAVRENO) }
-        val odpovedi = OdpovediOnboardingu(ano, rucne, z.potvrzeniNeuplne)
+        val odpovedi = OdpovediOnboardingu(ano, z.rucneNactene, z.potvrzeniNeuplne)
         _stav.update { it.copy(prace = true, vysledek = null, chybnaPole = emptySet()) }
         viewModelScope.launch {
             val v = try {
@@ -323,8 +363,19 @@ class OnboardingViewModel(
             } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
                 ZmenaZVysledek.Chyba(e::class.simpleName ?: "Vyjimka")
             }
-            if (v == ZmenaZVysledek.Neaktualni) zmenZarizeni { it.copy(volba = null, vybraneZ = null) }
             zpracuj(v)
+            // hláška z `zpracuj` zůstává; mění se jen část Zařízení
+            when (v) {
+                // volba už neplatí: načíst znovu
+                ZmenaZVysledek.Neaktualni ->
+                    _stav.update { it.copy(zarizeni = it.zarizeni.copy(volba = null, vybraneZ = null)) }
+
+                // `core` žádá potvrzení i u úplné volby (např. nečitelný čas FS): zaškrtávátko je pak povinné
+                ZmenaZVysledek.VyzadujePotvrzeni ->
+                    _stav.update { it.copy(zarizeni = it.zarizeni.copy(potvrzeniVyzadovano = true)) }
+
+                else -> Unit
+            }
         }
     }
 

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- U10: produkční onboarding, volba Z, dialog klonu a test spojení (docs/36 kap. 2.5, 6.6). -->
 <resources>
+    <string name="evidence_production_closed">Ostrý provoz zatím není v této verzi dostupný. Tržby se neevidují.</string>
+
     <!-- Onboarding PRODUKCE: odpovědnost a certifikát -->
     <string name="onb_prod_responsibility_text">Aplikace je open-source nástroj bez záruky. Za správné evidování tržeb a plnění povinností vůči FS odpovídáte vy. Odesílání tržeb do FS je v této verzi zatím zavřené, prodej zůstane zakázán do ostrého provozu. Pokračováním se na tomto telefonu založí evidence.</string>
     <string name="onb_prod_cert_text">Vyberte soubor .p12 s produkčním certifikátem a zadejte heslo. Bez certifikátu nelze pokračovat.</string>
@@ -22,8 +24,11 @@
     <string name="onb_dev_z_title">Číslo zařízení Z</string>
     <string name="onb_dev_z_proposal">Vybrané Z: %1$d (navrženo z volných, lze změnit)</string>
     <string name="onb_dev_z_none">Z nejde navrhnout, ověřte ručně.</string>
-    <string name="onb_dev_z_incomplete">Volba je neúplná (nečitelná odložená databáze, trezor nebo hodiny). Vyberte Z ručně a potvrďte, že jste ověřili, že žádná dřívější kopie toto Z nepoužívá.</string>
-    <string name="onb_dev_z_incomplete_confirm">Ověřil(a) jsem, že vybrané Z nepoužívá jiná kopie</string>
+    <string name="onb_dev_z_incomplete">Volbu Z nelze ověřit úplně (nečitelná odložená databáze, trezor nebo hodiny, chybí údaje o dřívějším používání, nebo to vyžaduje evidence). Vyberte Z ručně a potvrďte, že jste ověřili, že žádná dřívější kopie toto Z nepoužívá.</string>
+    <string name="dev_incomplete_confirm">Ověřil(a) jsem, že vybrané Z nepoužívá jiná kopie</string>
+    <string name="onb_prod_previous_set_aside">Předchozí evidence byla odložena (poškozená) a může obsahovat neodeslané tržby. Pokračováním založíte novou.</string>
+    <string name="dev_unsent_note">Měl-li původní telefon nebo předchozí instalace neodeslané tržby, dosílejte je tam nebo ověřte v DIS+; tento telefon je neodešle.</string>
+    <string name="dev_dialog_original_unused_note">ID pokladny zůstává stejné jako na originále. Originál i tento telefon nikdy nepoužívejte současně.</string>
     <string name="onb_dev_z_exhausted">Všechna čísla zařízení jsou vyčerpána. Prodej na tomto telefonu nelze zahájit, kontaktujte podporu.</string>
     <string name="onb_dev_change_answer">Změnit odpověď</string>
     <string name="onb_dev_create">ZALOŽIT POKLADNU</string>
@@ -49,7 +54,6 @@
     <string name="dev_dialog_id_register">ID pokladny po klonu</string>
     <string name="dev_dialog_id_register_hint">Originál prodává dál: ID pokladny musí být nové, jiné než dosavadní.</string>
     <string name="dev_dialog_continue">Pokračovat</string>
-    <string name="dev_dialog_incomplete_confirm">Ověřil(a) jsem, že vybrané Z nepoužívá jiná kopie</string>
     <string name="dev_dialog_stale">Situace se mezitím změnila. Načtěte volbu znovu.</string>
     <string name="dev_dialog_z_taken">Zvolené Z už není volné. Načtěte volbu znovu.</string>
     <string name="dev_dialog_z_exhausted">Všechna čísla zařízení jsou vyčerpána. Kontaktujte podporu.</string>
@@ -70,4 +74,8 @@
     <string name="dev_qr_no">Ne, nepřišla</string>
     <string name="dev_qr_not_recorded">Stisk se nezapsal. Opravte hodiny telefonu a zkuste to znovu; Z zatím nevolte.</string>
     <string name="dev_qr_failed">Platbu se nepodařilo poznamenat. Zkuste to znovu.</string>
+    <string name="dev_qr_no_confirm_title">Platba opravdu nepřišla?</string>
+    <string name="dev_qr_no_confirm_text">QR č. %1$s (%2$s) propadne a nelze to vrátit. Nejdřív zkontrolujte banku a telefon zákazníka.</string>
+    <string name="dev_qr_no_confirm">Ano, nepřišla</string>
+    <string name="dev_read_failed">Stav evidence se nepodařilo přečíst. Prodej zůstává zastaven, zkuste to znovu.</string>
 </resources>

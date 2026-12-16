@@ -1,6 +1,9 @@
 package cz.ok3nko.pokladna.ui.navigation
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -21,6 +24,7 @@ import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.qr.QrPlatbaRoute
 import cz.ok3nko.pokladna.start.StartRoute
 import cz.ok3nko.pokladna.staveet.StavEetRoute
+import cz.ok3nko.pokladna.zarizeni.RozhodnutiZarizeniHost
 import org.koin.compose.koinInject
 
 private fun NavHostController.naProdej() = navigate(Prodej) {
@@ -28,9 +32,25 @@ private fun NavHostController.naProdej() = navigate(Prodej) {
     launchSingleTop = true
 }
 
+/** Oprava údajů nebo certifikátu z výsledku testu spojení: bez duplicit v zásobníku, po uložení zpět na test. */
+private fun NavHostController.naOpravuZTestu(krok: KrokOnboardingu) =
+    navigate(Onboarding(krok, zpetPoDokonceni = true)) { launchSingleTop = true }
+
+/**
+ * Graf tras + dialog rozhodnutí o zařízení (klon, nová DB, restart řady) hostovaný jednou nad celým grafem: modální
+ * nad každou obrazovkou, prodej je do rozhodnutí zakázaný (docs/36 kap. 2.5).
+ */
+@Composable
+fun PokladnaNavHost(navController: NavHostController = rememberNavController()) {
+    Box(Modifier.fillMaxSize()) {
+        PokladnaGraf(navController)
+        RozhodnutiZarizeniHost()
+    }
+}
+
 @Composable
 @Suppress("LongMethod") // jeden graf tras na jednom místě
-fun PokladnaNavHost(navController: NavHostController = rememberNavController()) {
+private fun PokladnaGraf(navController: NavHostController) {
     val sestaveni = koinInject<SestaveniInfo>()
     NavHost(navController = navController, startDestination = Start) {
         composable<Start> {
@@ -44,7 +64,8 @@ fun PokladnaNavHost(navController: NavHostController = rememberNavController()) 
             )
         }
         composable<Onboarding> { entry ->
-            val krok = entry.toRoute<Onboarding>().krok
+            val trasa = entry.toRoute<Onboarding>()
+            val krok = trasa.krok
             // 1. krok bez předchozí obrazovky: Zpět se nezobrazí (jinak prázdný zásobník)
             val zpet: (() -> Unit)? =
                 if (navController.previousBackStackEntry == null) null else ({ navController.popBackStack() })
@@ -61,8 +82,8 @@ fun PokladnaNavHost(navController: NavHostController = rememberNavController()) 
                     cisloKroku = KrokOnboardingu.OVERENI.ordinal + 1,
                     pocetKroku = POCET_KROKU_ONBOARDINGU,
                     onZpet = zpet,
-                    onUdajePokladny = { navController.navigate(Onboarding(KrokOnboardingu.UDAJE)) },
-                    onCertifikat = { navController.navigate(Onboarding(KrokOnboardingu.CERTIFIKAT)) },
+                    onUdajePokladny = { navController.naOpravuZTestu(KrokOnboardingu.UDAJE) },
+                    onCertifikat = { navController.naOpravuZTestu(KrokOnboardingu.CERTIFIKAT) },
                     onDokoncit = { navController.naProdej() },
                 )
 
@@ -70,15 +91,20 @@ fun PokladnaNavHost(navController: NavHostController = rememberNavController()) 
                     krok = krok,
                     onZpet = zpet,
                     onDale = {
-                        when (krok) {
-                            KrokOnboardingu.ODPOVEDNOST ->
-                                navController.navigate(Onboarding(KrokOnboardingu.CERTIFIKAT))
+                        if (trasa.zpetPoDokonceni) {
+                            // oprava z výsledku testu spojení: zpět na test, ne dalšími kroky onboardingu
+                            navController.popBackStack()
+                        } else {
+                            when (krok) {
+                                KrokOnboardingu.ODPOVEDNOST ->
+                                    navController.navigate(Onboarding(KrokOnboardingu.CERTIFIKAT))
 
-                            KrokOnboardingu.CERTIFIKAT -> navController.navigate(Onboarding(KrokOnboardingu.UDAJE))
+                                KrokOnboardingu.CERTIFIKAT -> navController.navigate(Onboarding(KrokOnboardingu.UDAJE))
 
-                            KrokOnboardingu.UDAJE -> navController.navigate(Onboarding(KrokOnboardingu.PRODEJCE))
+                                KrokOnboardingu.UDAJE -> navController.navigate(Onboarding(KrokOnboardingu.PRODEJCE))
 
-                            KrokOnboardingu.PRODEJCE, KrokOnboardingu.OVERENI -> Unit
+                                KrokOnboardingu.PRODEJCE, KrokOnboardingu.OVERENI -> Unit
+                            }
                         }
                     },
                     // otevření evidence selhalo: karta „Evidence neběží“ na Startu, ne onboarding
@@ -139,8 +165,8 @@ fun PokladnaNavHost(navController: NavHostController = rememberNavController()) 
                 onZpet = { navController.popBackStack() },
                 onPredvolby = { navController.navigate(Predvolby) { launchSingleTop = true } },
                 onProdejce = { navController.navigate(Prodejce) { launchSingleTop = true } },
-                onUdajePokladny = { navController.navigate(Onboarding(KrokOnboardingu.UDAJE)) },
-                onCertifikat = { navController.navigate(Onboarding(KrokOnboardingu.CERTIFIKAT)) },
+                onUdajePokladny = { navController.naOpravuZTestu(KrokOnboardingu.UDAJE) },
+                onCertifikat = { navController.naOpravuZTestu(KrokOnboardingu.CERTIFIKAT) },
                 onOtevritDiagnostiku = {
                     if (sestaveni.jeLadici) navController.navigate(Diagnostika) { launchSingleTop = true }
                 },

@@ -29,8 +29,14 @@ enum class DruhTestu {
     /** Varování 1 i 6. */
     NASTAVENI_EIC_A_JEDNOTKA,
 
+    /** `Ok` s varováním 4 nebo 5 (čas tržby): zkontrolovat datum a čas telefonu; není to zelené „v pořádku“. */
+    CAS_VAROVANI,
+
     /** `Odmitnuto(4)`: neplatný podpis zprávy → certifikát a klíč. */
     CERTIFIKAT_KLIC,
+
+    /** `Odmitnuto(6)`: EIČ → Údaje pokladny / certifikát. */
+    ODMITNUTO_EIC,
     ODMITNUTO,
     ODMITNUTO_BEZ_KODU,
     DOCASNA_CHYBA,
@@ -57,14 +63,19 @@ data class VysledekTestu(val druh: DruhTestu, val kod: Int? = null, val kody: Li
     /** Chyba nastavení s odkazem na Údaje pokladny / certifikát (varování 1 a 6, kód 4). */
     val odkazUdaje: Boolean
         get() = druh == DruhTestu.NASTAVENI_EIC || druh == DruhTestu.NASTAVENI_JEDNOTKA ||
-            druh == DruhTestu.NASTAVENI_EIC_A_JEDNOTKA || druh == DruhTestu.NENAKONFIGUROVANO
+            druh == DruhTestu.NASTAVENI_EIC_A_JEDNOTKA || druh == DruhTestu.NENAKONFIGUROVANO ||
+            druh == DruhTestu.ODMITNUTO_EIC
 
     val odkazCertifikat: Boolean
         get() = druh == DruhTestu.NASTAVENI_EIC || druh == DruhTestu.NASTAVENI_EIC_A_JEDNOTKA ||
             druh == DruhTestu.CERTIFIKAT_KLIC || druh == DruhTestu.CERTIFIKAT_CHYBI ||
-            druh == DruhTestu.CERTIFIKAT_NEPOUZITELNY || druh == DruhTestu.LOKALNI_CHYBA
+            druh == DruhTestu.CERTIFIKAT_NEPOUZITELNY || druh == DruhTestu.LOKALNI_CHYBA ||
+            druh == DruhTestu.ODMITNUTO_EIC
 
-    /** Zeleně jen „spojení navázáno“; zavřená brána je informace, ostatní chyba. */
+    /** Kódy varování už jsou v hlavním textu výsledku (jinak se ukážou zvlášť). */
+    val kodyVTextu: Boolean get() = druh == DruhTestu.SPOJENI_S_VAROVANIM || druh == DruhTestu.CAS_VAROVANI
+
+    /** Zeleně jen „spojení navázáno“ (i s jiným varováním než 1, 4, 5, 6); zavřená brána je informace. */
     val uspech: Boolean get() = druh == DruhTestu.SPOJENI_NAVAZANO || druh == DruhTestu.SPOJENI_S_VAROVANIM
 }
 
@@ -126,6 +137,7 @@ class TestSpojeniViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
 
         is VysledekOvereniSpojeni.Odmitnuto -> when (v.kod) {
             KOD_PODPIS -> VysledekTestu(DruhTestu.CERTIFIKAT_KLIC, v.kod)
+            KOD_EIC_CHYBA -> VysledekTestu(DruhTestu.ODMITNUTO_EIC, v.kod)
             null -> VysledekTestu(DruhTestu.ODMITNUTO_BEZ_KODU)
             else -> VysledekTestu(DruhTestu.ODMITNUTO, v.kod)
         }
@@ -154,11 +166,19 @@ class TestSpojeniViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
         val eic = KOD_EIC in v.varovani
         val jednotka = KOD_JEDNOTKA in v.varovani
         val ostatni = v.varovani.filter { it != KOD_EIC && it != KOD_JEDNOTKA }.distinct()
+        // ostatní kódy se neztrácejí: [VysledekTestu.kody] nesou i chyby nastavení a varování o čase
         return when {
-            eic && jednotka -> VysledekTestu(DruhTestu.NASTAVENI_EIC_A_JEDNOTKA)
-            eic -> VysledekTestu(DruhTestu.NASTAVENI_EIC)
-            jednotka -> VysledekTestu(DruhTestu.NASTAVENI_JEDNOTKA)
+            eic && jednotka -> VysledekTestu(DruhTestu.NASTAVENI_EIC_A_JEDNOTKA, kody = ostatni)
+
+            eic -> VysledekTestu(DruhTestu.NASTAVENI_EIC, kody = ostatni)
+
+            jednotka -> VysledekTestu(DruhTestu.NASTAVENI_JEDNOTKA, kody = ostatni)
+
+            ostatni.any { it == KOD_CAS_NAPRED || it == KOD_CAS_MIN_DATUM } ->
+                VysledekTestu(DruhTestu.CAS_VAROVANI, kody = ostatni)
+
             ostatni.isNotEmpty() -> VysledekTestu(DruhTestu.SPOJENI_S_VAROVANIM, kody = ostatni)
+
             else -> VysledekTestu(DruhTestu.SPOJENI_NAVAZANO)
         }
     }
@@ -172,5 +192,12 @@ class TestSpojeniViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
 
         /** Chyba 4: neplatný podpis zprávy. */
         const val KOD_PODPIS = 4
+
+        /** Chyba 6: EIČ (blokace `EIC`, docs/17). */
+        const val KOD_EIC_CHYBA = 6
+
+        /** Varování 4: `dat_trzby` v budoucnosti (hodiny napřed); 5: tržba před minimálním datem. */
+        const val KOD_CAS_NAPRED = 4
+        const val KOD_CAS_MIN_DATUM = 5
     }
 }

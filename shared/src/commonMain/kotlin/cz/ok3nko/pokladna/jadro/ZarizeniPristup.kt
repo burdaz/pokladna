@@ -16,8 +16,8 @@ import kotlin.random.Random
 
 /**
  * UI kopie `VolbaZVysledek.Volba` (docs/36 kap. 2.5). Originál má interní konstruktor, a tak se nedá vyrobit v testech
- * `shared`; [core] drží původní objekt (token) jen pro [JadroCore]. Žádná logika navíc: [volnaZ] a [neuplnost] jsou
- * hodnoty z `core`, [navrhZ] opakuje jeho definici (jen úplná volba, náhodně z volných Z).
+ * `shared`; [core] drží původní objekt (token) jen pro [ZarizeniCore]. Žádná logika navíc: [volnaZ] a [neuplnost] jsou
+ * hodnoty z `core`, [navrhZ] u skutečné volby deleguje na `core.navrhZ`.
  */
 class VolbaZ(
     val vyloucena: List<VyloucenaZ>,
@@ -28,18 +28,19 @@ class VolbaZ(
     val uplne: Boolean get() = neuplnost.isEmpty()
 
     /** `null` = nic volného nebo neúplná volba (Z se jako výchozí nenabídne, [K3 A]). */
-    fun navrhZ(nahoda: Random = Random.Default): Int? = if (uplne) volnaZ.randomOrNull(nahoda) else null
+    fun navrhZ(nahoda: Random = Random.Default): Int? =
+        core?.navrhZ(nahoda) ?: if (core == null && uplne) volnaZ.randomOrNull(nahoda) else null
 
     override fun toString() = "VolbaZ(vyloučeno=${vyloucena.size}, neúplnost=${neuplnost.size}, volná=$volnaZ)"
 }
 
 /**
- * Výřez `PokladnaCore` pro volbu Z a klon (docs/36 kap. 2.5): jen předání volání, žádná logika. [nactiVolbuZ] bere
- * rozhodnutí z `core` sama (`rozhodnutiZarizeni.value`): při jeho trvání `nactiVolbuZ(r, rucne)`, jinak bez rozhodnutí.
+ * Výřez `PokladnaCore` pro volbu Z a klon (docs/36 kap. 2.5): jen předání volání, žádná logika. Rozhodnutí [r] se
+ * předává výslovně (`null` = volba bez rozhodnutí: onboarding, změna Z v nastavení).
  */
 interface ZarizeniPristup {
     /** `null` = `VolbaZVysledek.Neaktualni` (rozhodnutí už neplatí, PLAYGROUND). */
-    suspend fun nactiVolbuZ(rucne: RucniVylouceni): VolbaZ?
+    suspend fun nactiVolbuZ(r: RozhodnutiZarizeni?, rucne: RucniVylouceni): VolbaZ?
 
     /** První konfigurace PRODUKCE (`volba` z [nactiVolbuZ]); `Chyba` při cizí volbě. */
     suspend fun zalozPokladnu(
@@ -56,12 +57,23 @@ interface ZarizeniPristup {
     suspend fun potvrdPuvodniTelefon(r: RozhodnutiZarizeni): PotvrzeniZarizeni
 }
 
-internal class ZarizeniCore(private val core: PokladnaCore) : ZarizeniPristup {
-    override suspend fun nactiVolbuZ(rucne: RucniVylouceni): VolbaZ? {
-        val r = core.rozhodnutiZarizeni.value
-        val v = if (r != null) core.nactiVolbuZ(r, rucne) else core.nactiVolbuZ(rucne)
-        return (v as? VolbaZVysledek.Volba)?.let { VolbaZ(it.vyloucena, it.neuplnost, it.volnaZ, it) }
-    }
+/** Adaptér nad operacemi `core` jako funkce (test adaptéru bez `PokladnaCore`, které nejde vyrobit). */
+internal class ZarizeniCore(
+    private val nacti: suspend (RozhodnutiZarizeni?, RucniVylouceni) -> VolbaZVysledek,
+    private val zaloz: suspend (VolbaZVysledek.Volba, UdajePokladny, Int, OdpovediOnboardingu, Set<VarovaniUdaju>) ->
+    ZmenaZVysledek,
+    private val zvol: suspend (VolbaZVysledek.Volba, Int, String, OdpovediVolby) -> ZmenaZVysledek,
+    private val potvrd: suspend (RozhodnutiZarizeni) -> PotvrzeniZarizeni,
+) : ZarizeniPristup {
+    constructor(core: PokladnaCore) : this(
+        nacti = { r, rucne -> if (r != null) core.nactiVolbuZ(r, rucne) else core.nactiVolbuZ(rucne) },
+        zaloz = { v, udaje, z, o, p -> core.konfigurace.zalozPokladnu(v, udaje, z, o, p) },
+        zvol = { v, z, idPokl, o -> core.zvolZ(v, z, idPokl, o) },
+        potvrd = { r -> core.potvrdPuvodniTelefon(r) },
+    )
+
+    override suspend fun nactiVolbuZ(r: RozhodnutiZarizeni?, rucne: RucniVylouceni): VolbaZ? =
+        (nacti(r, rucne) as? VolbaZVysledek.Volba)?.let { VolbaZ(it.vyloucena, it.neuplnost, it.volnaZ, it) }
 
     override suspend fun zalozPokladnu(
         volba: VolbaZ,
@@ -71,17 +83,17 @@ internal class ZarizeniCore(private val core: PokladnaCore) : ZarizeniPristup {
         potvrzenaVarovani: Set<VarovaniUdaju>,
     ): ZmenaZVysledek {
         val c = volba.core ?: return ZmenaZVysledek.Chyba(CIZI_VOLBA)
-        return core.konfigurace.zalozPokladnu(c, udaje, z, onboarding, potvrzenaVarovani)
+        return zaloz(c, udaje, z, onboarding, potvrzenaVarovani)
     }
 
     override suspend fun zvolZ(volba: VolbaZ, z: Int, idPokl: String, odpovedi: OdpovediVolby): ZmenaZVysledek {
         val c = volba.core ?: return ZmenaZVysledek.Chyba(CIZI_VOLBA)
-        return core.zvolZ(c, z, idPokl, odpovedi)
+        return zvol(c, z, idPokl, odpovedi)
     }
 
-    override suspend fun potvrdPuvodniTelefon(r: RozhodnutiZarizeni): PotvrzeniZarizeni = core.potvrdPuvodniTelefon(r)
+    override suspend fun potvrdPuvodniTelefon(r: RozhodnutiZarizeni): PotvrzeniZarizeni = potvrd(r)
 
-    private companion object {
+    internal companion object {
         const val CIZI_VOLBA = "CiziVolba"
     }
 }

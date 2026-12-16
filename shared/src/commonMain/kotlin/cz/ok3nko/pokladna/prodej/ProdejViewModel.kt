@@ -3,6 +3,7 @@ package cz.ok3nko.pokladna.prodej
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
+import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.epochSecondsNow
 import cz.ok3nko.pokladna.cas.NastaveniCasuUi
 import cz.ok3nko.pokladna.cas.OvladaniNastaveniCasu
@@ -310,7 +311,7 @@ class ProdejViewModel(
     private fun externiZJadra(j: Jadro): Flow<Externi> {
         val pokladna = flow { emit(pokladnaExistuje(j)) }
         val zaklad = combine(j.zdravi, j.rozhodnutiZarizeni, j.upozorneni, j.cas, j.fronta.stav) { z, r, u, c, f ->
-            VstupPripravenosti(z, r != null, u, c, f, null)
+            VstupPripravenosti(z, r != null, u, c, f, null, produkce = j.prostredi == EetEnvironment.PRODUKCE)
         }
         return combine(zaklad, pokladna, j.upozorneni) { v, p, u ->
             val vstup = v.copy(pokladnaExistuje = p)

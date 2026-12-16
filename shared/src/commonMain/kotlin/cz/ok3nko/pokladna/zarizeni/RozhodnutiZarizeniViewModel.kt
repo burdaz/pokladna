@@ -2,6 +2,8 @@ package cz.ok3nko.pokladna.zarizeni
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cz.ok3nko.pokladna.cas.PotvrzeniCasu
+import cz.ok3nko.pokladna.cas.PotvrzeniCasuUi
 import cz.ok3nko.pokladna.core.DuvodRozhodnuti
 import cz.ok3nko.pokladna.core.OdpovediVolby
 import cz.ok3nko.pokladna.core.PotvrzeniZarizeni
@@ -33,14 +35,14 @@ import kotlin.random.Random
 
 /** Fáze dialogu rozhodnutí o zařízení (docs/36 kap. 2.5). */
 enum class FazeDialogu {
-    /** Zjišťuje se, zda je u `RESTART_RADY` otevřená QR rezervace. */
+    /** Zjišťuje se pokladna a u `RESTART_RADY` otevřená QR rezervace. */
     NACITAM,
 
     /** K1: „Přišla platba za QR č. X (Y Kč)?“ před volbou Z. */
     QR_OTAZKA,
 
-    /** Rezervaci nešlo přečíst: volba Z se nepustí (fail-closed), jen „Zkusit znovu“. */
-    QR_CTENI_SELHALO,
+    /** Pokladnu nebo rezervaci nešlo přečíst: volba Z se nepustí (fail-closed), jen „Zkusit znovu“. */
+    CTENI_SELHALO,
 
     /** Volba Z (a odpovědi o klonu). */
     VOLBA,
@@ -85,16 +87,25 @@ data class DialogZarizeniUi(
     val hlaska: HlaskaZarizeni? = null,
     /** Potvrzovací dialog bez PINu před `potvrdPuvodniTelefon`. */
     val potvrzeniPuvodni: Boolean = false,
+    /** `zvolZ` vrátilo `VyzadujePotvrzeni` i u úplné volby: zaškrtnutí je pak povinné. */
+    val potvrzeniVyzadovano: Boolean = false,
+    /** Potvrzovací dialog před „Ne, nepřišla“ (rezervace propadne, nelze to vrátit). */
+    val potvrzeniNe: Boolean = false,
+    /** Karta a dialog potvrzení času (K1, `NeverohodnyCas` s tokenem). */
+    val cas: PotvrzeniCasuUi = PotvrzeniCasuUi(),
     /** Rozhodnutí z `core` (identita `===`); `null` jen v ukázkách (preview). */
     val rozhodnuti: RozhodnutiZarizeni? = null,
 ) {
     val klon: Boolean
         get() = duvod == DuvodRozhodnuti.JINA_INSTALACE || duvod == DuvodRozhodnuti.ZNACKA_CHYBI
 
-    /** Lze volat `zvolZ`: Z z volných, úplná (nebo potvrzená) volba, u klonu zodpovězené „originál prodává dál“. */
+    /** Je třeba výslovné potvrzení (neúplná volba z `core`, nebo požadavek `core` po `zvolZ`). */
+    val vyzadujePotvrzeni: Boolean get() = volba != null && (!volba.uplne || potvrzeniVyzadovano)
+
+    /** Lze volat `zvolZ`: Z z volných, potvrzená neúplná volba, u klonu zodpovězené „originál prodává dál“. */
     val lzeZvolit: Boolean
         get() = jinyTelefon && !prace && volba != null && vybraneZ != null && vybraneZ in volba.volnaZ &&
-            (volba.uplne || potvrzeniNeuplne) && (!klon || puvodniProdava != null) &&
+            (!vyzadujePotvrzeni || potvrzeniNeuplne) && (!klon || puvodniProdava != null) &&
             (puvodniProdava != true || idPokl.isNotBlank())
 }
 
@@ -110,18 +121,23 @@ class RozhodnutiZarizeniViewModel(
     private val relace: ProdejRelace,
     private val nahoda: Random = Random.Default,
 ) : ViewModel() {
+    private val cas = PotvrzeniCasu(relace)
+
     private val rozhodnuti: Flow<RozhodnutiZarizeni?> = zdroj.stav.flatMapLatest { s ->
         (s as? StavJadra.Otevreno)?.jadro?.rozhodnutiZarizeni ?: flowOf(null)
     }
     private val lok = MutableStateFlow<DialogZarizeniUi?>(null)
 
-    /** Stav dialogu; `null` = žádné rozhodnutí o zařízení (dialog se nezobrazí). */
-    val stav: StateFlow<DialogZarizeniUi?> = combine(rozhodnuti, lok) { r, l ->
-        l?.takeIf { r != null && it.rozhodnuti === r }
+    /** Stav dialogu; `null` = žádné rozhodnutí o zařízení (nebo ho řeší onboarding): dialog se nezobrazí. */
+    val stav: StateFlow<DialogZarizeniUi?> = combine(rozhodnuti, lok, cas.ui) { r, l, c ->
+        l?.takeIf { r != null && it.rozhodnuti === r }?.copy(cas = c)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    /** Soudobý `id_pokl` pokladny (výchozí hodnota u klonu bez změny). */
+    /** Dosavadní `id_pokl` pokladny (výchozí hodnota u klonu bez změny). */
     private var soucasnyIdPokl = ""
+
+    /** Poslední odpověď K1 (po potvrzení času se stisk zopakuje). */
+    private var posledniNe = false
 
     init {
         viewModelScope.launch { rozhodnuti.collect { prijmi(it) } }
@@ -139,10 +155,23 @@ class RozhodnutiZarizeniViewModel(
         uvod(r)
     }
 
-    /** Úvod: `id_pokl` pokladny a u `RESTART_RADY` otevřená QR rezervace (K1), jinak rovnou volba Z. */
+    /**
+     * Úvod: `id_pokl` pokladny (nečitelná pokladna = chybová fáze, fail-closed) a u `RESTART_RADY` otevřená QR
+     * rezervace (K1), jinak rovnou volba Z. Bez pokladny (onboarding PRODUKCE s `NOVA_DB`) dialog nevzniká.
+     */
+    @Suppress("ReturnCount") // větve úvodu: bez pokladny, chyba čtení, volba Z
     private suspend fun uvod(r: RozhodnutiZarizeni) {
-        val j = jadro()
-        soucasnyIdPokl = ((j?.pokladna() as? CtenaPokladna.Existuje)?.udaje?.idPokl).orEmpty()
+        when (val p = jadro()?.pokladna()) {
+            is CtenaPokladna.Existuje -> soucasnyIdPokl = p.udaje.idPokl
+
+            // onboarding volí Z sám (`nactiVolbuZ(r, …)` + `zalozPokladnu`), dialog by mu zasahoval
+            CtenaPokladna.Zadna -> {
+                lok.update { s -> if (s?.rozhodnuti === r) null else s }
+                return
+            }
+
+            else -> return upravPro(r) { it.copy(faze = FazeDialogu.CTENI_SELHALO) }
+        }
         upravPro(r) { it.copy(idPokl = soucasnyIdPokl) }
         if (r.duvod != DuvodRozhodnuti.RESTART_RADY) return prejdiNaVolbu(r)
         when (val v = relace.nactiRezervaci()) {
@@ -155,12 +184,12 @@ class RozhodnutiZarizeniViewModel(
                 }
             }
 
-            else -> upravPro(r) { it.copy(faze = FazeDialogu.QR_CTENI_SELHALO) }
+            else -> upravPro(r) { it.copy(faze = FazeDialogu.CTENI_SELHALO) }
         }
     }
 
-    /** „Zkusit znovu“ po selhání čtení rezervace. */
-    fun zkusZnovuRezervaci() {
+    /** „Zkusit znovu“ po selhání čtení pokladny nebo rezervace. */
+    fun zkusZnovuCteni() {
         val r = lok.value?.rozhodnuti ?: return
         upravPro(r) { it.copy(faze = FazeDialogu.NACITAM, hlaska = null) }
         viewModelScope.launch { uvod(r) }
@@ -173,22 +202,37 @@ class RozhodnutiZarizeniViewModel(
 
     // --- K1: platba za otevřenou QR ---
 
-    fun qrAno() = qrOdpoved(propadneBezKarty = false)
+    fun qrAno() = qrOdpoved(ne = false)
 
     /** „Nevím“ = jako „Ano“: nejdřív se zapíše stisk, aby platba nezmizela. */
-    fun qrNevim() = qrOdpoved(propadneBezKarty = false)
+    fun qrNevim() = qrOdpoved(ne = false)
 
-    /** „Ne“: bez stisku a karty jen u čisté QR (`castkaQr = celkem`); u kombinované platby vždy přes stisk. */
-    fun qrNe() = qrOdpoved(propadneBezKarty = true)
+    /** „Ne, nepřišla“ nejdřív potvrzovací dialog (rezervace propadne a nelze to vrátit). */
+    fun qrNe() {
+        val s = lok.value ?: return
+        if (s.faze == FazeDialogu.QR_OTAZKA && !s.prace) upravPro(s.rozhodnuti) { it.copy(potvrzeniNe = true) }
+    }
+
+    fun zavriPotvrzeniNe() {
+        val s = lok.value ?: return
+        upravPro(s.rozhodnuti) { it.copy(potvrzeniNe = false) }
+    }
+
+    /** Potvrzené „Ne“: bez stisku a karty jen u čisté QR (`castkaQr = celkem`); kombinovaná vždy přes stisk. */
+    fun potvrdQrNe() {
+        val s = lok.value ?: return
+        upravPro(s.rozhodnuti) { it.copy(potvrzeniNe = false) }
+        qrOdpoved(ne = true)
+    }
 
     @Suppress("ReturnCount") // stráže stavu dialogu před zápisem stisku
-    private fun qrOdpoved(propadneBezKarty: Boolean) {
+    private fun qrOdpoved(ne: Boolean) {
         val s = lok.value ?: return
         val q = s.qr ?: return
         if (s.prace || s.faze != FazeDialogu.QR_OTAZKA) return
         val r = s.rozhodnuti ?: return
-        val cista = q.castkaQr == q.celkem
-        if (propadneBezKarty && cista) {
+        posledniNe = ne
+        if (ne && q.castkaQr == q.celkem) {
             viewModelScope.launch { prejdiNaVolbu(r) }
             return
         }
@@ -202,20 +246,37 @@ class RozhodnutiZarizeniViewModel(
                 null
             }
             when (v) {
-                // `RestartRady` = stisk zapsán; `RezervaceNeplatna`/`UzVyrizeno` = už není co zapisovat → volba Z
-                ProdejVysledek.RestartRady, ProdejVysledek.RezervaceNeplatna, is ProdejVysledek.UzVyrizeno -> {
+                // `RestartRady` = stisk zapsán; `RezervaceNeplatna` = rezervace už není otevřená (není co zapsat)
+                ProdejVysledek.RestartRady, ProdejVysledek.RezervaceNeplatna -> {
+                    relace.oznamZmenuRezervace()
                     upravPro(r) { it.copy(prace = false) }
                     prejdiNaVolbu(r)
                 }
 
-                // stisk se nezapsal: na `zvolZ` se nepokračuje (opravit hodiny, zopakovat)
-                is ProdejVysledek.NeverohodnyCas -> upravPro(r) {
-                    it.copy(prace = false, hlaska = HlaskaZarizeni.QR_NEZAPSANO)
+                // stisk se nezapsal: na `zvolZ` se nepokračuje; s tokenem lze potvrdit čas a stisk zopakovat
+                is ProdejVysledek.NeverohodnyCas -> {
+                    cas.prijmi(v)
+                    upravPro(r) { it.copy(prace = false, hlaska = HlaskaZarizeni.QR_NEZAPSANO) }
                 }
 
+                // včetně `UzVyrizeno`: neočekávané, fail-closed (nepokračovat bez zapsaného stisku)
                 else -> upravPro(r) { it.copy(prace = false, hlaska = HlaskaZarizeni.QR_CHYBA) }
             }
         }
+    }
+
+    // --- potvrzení času u K1 (bez PINu; dialog z U2b) ---
+
+    /** „Hodiny jsou správné“: dialog z posledního verdiktu (`overCas` by za rozhodnutí vrátil `ZarizeniNeovereno`). */
+    fun hodinySpravne() = cas.otevriDialogZVerdiktu()
+
+    fun casVstup(v: String) = cas.zmenVstup(v)
+
+    fun casZavri() = cas.zavriDialog()
+
+    /** Potvrdí čas; je-li po potvrzení v pořádku, stisk Zaplaceno se zopakuje. */
+    fun casPotvrd() {
+        viewModelScope.launch { if (cas.potvrd()) qrOdpoved(ne = posledniNe) }
     }
 
     // --- odpovědi o zařízení ---
@@ -256,16 +317,17 @@ class RozhodnutiZarizeniViewModel(
 
     /** Znovu načte volbu Z (po `Neaktualni`, `ZNeniVolne`). */
     fun nactiZnovu() {
-        val s = lok.value ?: return
-        val r = s.rozhodnuti ?: return
+        val r = lok.value?.rozhodnuti ?: return
         viewModelScope.launch { nactiVolbu(r) }
     }
 
     private suspend fun nactiVolbu(r: RozhodnutiZarizeni) {
         val j = jadro() ?: return upravPro(r) { it.copy(hlaska = HlaskaZarizeni.ZAVRENO) }
-        upravPro(r) { it.copy(prace = true, volba = null, vybraneZ = null, potvrzeniNeuplne = false) }
+        upravPro(r) {
+            it.copy(prace = true, volba = null, vybraneZ = null, potvrzeniNeuplne = false, potvrzeniVyzadovano = false)
+        }
         val volba = try {
-            j.zarizeni.nactiVolbuZ(RucniVylouceni())
+            j.zarizeni.nactiVolbuZ(r, RucniVylouceni())
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
@@ -288,8 +350,8 @@ class RozhodnutiZarizeniViewModel(
         val volba = s.volba
         val z = s.vybraneZ
         val j = jadro()
-        if (!s.lzeZvolit || volba == null || z == null || j == null) return
-        val r = s.rozhodnuti ?: return
+        val r = s.rozhodnuti
+        if (!s.lzeZvolit || volba == null || z == null || j == null || r == null) return
         upravPro(r) { it.copy(prace = true, hlaska = null) }
         viewModelScope.launch {
             val v = try {
@@ -300,7 +362,11 @@ class RozhodnutiZarizeniViewModel(
                 ZmenaZVysledek.Chyba(e::class.simpleName ?: "Vyjimka")
             }
             val h = hlaska(v)
-            upravPro(r) { it.copy(prace = false, hlaska = h) }
+            // zvolZ mohlo propadnout rezervaci (QR obrazovka a karta Nedokončená QR ji znovu přečtou)
+            if (v is ZmenaZVysledek.Zmeneno) relace.oznamZmenuRezervace()
+            upravPro(r) {
+                it.copy(prace = false, hlaska = h, potvrzeniVyzadovano = it.potvrzeniVyzadovano || h == VYZADUJE)
+            }
             // `Neaktualni`/`ZNeniVolne`: volba se načte znovu (rozhodnutí může zmizet i změnit se)
             if (v == ZmenaZVysledek.Neaktualni || v == ZmenaZVysledek.ZNeniVolne) nactiVolbu(r)
         }
@@ -320,7 +386,7 @@ class RozhodnutiZarizeniViewModel(
     }
 
     /** „Tentýž telefon“: jen `puvodniTelefonPovolen`, jen po potvrzovacím dialogu (nikdy výchozí volba). */
-    @Suppress("ReturnCount", "ComplexCondition") // stráže před jediným voláním `potvrdPuvodniTelefon`
+    @Suppress("ReturnCount", "ComplexCondition", "CyclomaticComplexMethod") // stráže + mapování `PotvrzeniZarizeni`
     fun potvrdPuvodniTelefon() {
         val s = lok.value ?: return
         val j = jadro()
@@ -345,6 +411,7 @@ class RozhodnutiZarizeniViewModel(
 
                 is PotvrzeniZarizeni.Chyba -> HlaskaZarizeni.CHYBA
             }
+            if (v is PotvrzeniZarizeni.Potvrzeno) relace.oznamZmenuRezervace()
             upravPro(r) { it.copy(prace = false, hlaska = h) }
         }
     }
@@ -358,7 +425,7 @@ class RozhodnutiZarizeniViewModel(
 
         ZmenaZVysledek.ZNeniVolne -> HlaskaZarizeni.Z_NENI_VOLNE
 
-        ZmenaZVysledek.VyzadujePotvrzeni -> HlaskaZarizeni.VYZADUJE_POTVRZENI
+        ZmenaZVysledek.VyzadujePotvrzeni -> VYZADUJE
 
         ZmenaZVysledek.ZVycerpano -> HlaskaZarizeni.Z_VYCERPANO
 
@@ -387,5 +454,7 @@ class RozhodnutiZarizeniViewModel(
     private companion object {
         /** `id_pokl` je `STRING20`. */
         const val MAX_ID_POKL = 20
+
+        val VYZADUJE = HlaskaZarizeni.VYZADUJE_POTVRZENI
     }
 }

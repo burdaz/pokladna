@@ -18,6 +18,7 @@ import cz.ok3nko.pokladna.resources.evidence_io
 import cz.ok3nko.pokladna.resources.evidence_locked
 import cz.ok3nko.pokladna.resources.evidence_migration
 import cz.ok3nko.pokladna.resources.evidence_newer
+import cz.ok3nko.pokladna.resources.evidence_production_closed
 import cz.ok3nko.pokladna.resources.evidence_title
 import cz.ok3nko.pokladna.resources.sale_loading_text
 import cz.ok3nko.pokladna.resources.start_loading
@@ -65,4 +66,5 @@ private fun textEvidence(d: DruhChybyEvidence) = when (d) {
     DruhChybyEvidence.NOVEJSI_SCHEMA -> Res.string.evidence_newer
     DruhChybyEvidence.MIGRACE_SELHALA -> Res.string.evidence_migration
     DruhChybyEvidence.OBECNA -> Res.string.evidence_generic
+    DruhChybyEvidence.OSTRY_PROVOZ_NEDOSTUPNY -> Res.string.evidence_production_closed
 }
