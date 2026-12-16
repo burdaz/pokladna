@@ -376,8 +376,8 @@ class UctenkaTextTest {
             """
             |$cara32
             |            EET POK
-            |  c1a2b3c4-d5e6f708-91a2b3c4-
-            |       d5e6f708-91a2b3c4
+            |    987a6be5-6af5-44f3-b4fc-
+            |        987654321000-02
             |  EJ 181 · pokladna MOBIL-K7M3
             """.trimMargin(),
             text(v, 32).substringAfter("Zaplaceno hotově\n"),
@@ -386,7 +386,7 @@ class UctenkaTextTest {
             """
             |$cara48
             |                    EET POK
-            |  c1a2b3c4-d5e6f708-91a2b3c4-d5e6f708-91a2b3c4
+            |    987a6be5-6af5-44f3-b4fc-987654321000-02
             |          EJ 181 · pokladna MOBIL-K7M3
             """.trimMargin(),
             text(v, 48).substringAfter("Zaplaceno hotově\n"),
