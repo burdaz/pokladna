@@ -88,10 +88,12 @@ internal fun ProdejVysledek<*>.naChybuStorna(): ChybaStorna = when (this) {
     else -> naChybu().naChybuStorna()
 }
 
+/** `PRODEJ_V_POKLADNE` a `CISLO_TETO_POKLADNY` jsou důvody vratky bez vazby; storno podle id tržby je nevrací. */
 private fun DuvodStorna.naChybuStorna() = when (this) {
     DuvodStorna.PUVODNI_NEEXISTUJE -> ChybaStorna.PUVODNI_NEEXISTUJE
     DuvodStorna.NENI_PRODEJ -> ChybaStorna.NENI_PRODEJ
     DuvodStorna.PREVYSUJE_ZBYTEK -> ChybaStorna.PREVYSUJE_ZBYTEK
+    DuvodStorna.PRODEJ_V_POKLADNE, DuvodStorna.CISLO_TETO_POKLADNY -> ChybaStorna.CHYBA_PROGRAMU
 }
 
 private fun ChybaVstupu.naChybuStorna() = when (this) {

@@ -5,12 +5,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 @Composable
 fun PotvrzeniRoute(
     trzbaId: Long,
+    duvodVratky: DuvodBezVazby?,
     onZavrit: () -> Unit,
     onStavEet: () -> Unit,
     onImportovatCertifikat: () -> Unit,
@@ -41,5 +43,5 @@ fun PotvrzeniRoute(
             },
         )
     }
-    PotvrzeniObsah(uiState = uiState, akce = akce)
+    PotvrzeniObsah(uiState = uiState.copy(duvodVratky = duvodVratky), akce = akce)
 }

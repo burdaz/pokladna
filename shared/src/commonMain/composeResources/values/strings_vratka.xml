@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vratka bez dokladu (C3-REQ23, docs/36 kap. 4.2 bod 7, docs/38 kap. 6). -->
+<resources>
+    <string name="vratka_title">Vratka bez dokladu</string>
+    <string name="vratka_open">Vratka bez dokladu</string>
+    <string name="vratka_responsibility">Vratka musí odpovídat skutečně vráceným penězům.</string>
+    <string name="vratka_irreversible">Nelze vzít zpět.</string>
+    <string name="vratka_amount_label">Vrátit (Kč)</string>
+    <string name="vratka_method_title">Jak vracíte peníze</string>
+    <string name="vratka_reason_title">Proč není doklad v této pokladně</string>
+    <string name="vratka_reason_other_device">Prodej z jiné pokladny nebo telefonu</string>
+    <string name="vratka_reason_unavailable">Prodej v této pokladně už není (smazaný rok, jiná databáze)</string>
+    <string name="vratka_number_label">Číslo původního dokladu (nepovinné)</string>
+    <string name="vratka_number_hint_other_device">1 až 25 znaků: písmena, číslice a . , : ; / # _ - mezera.</string>
+    <string name="vratka_number_hint_unavailable">Přesně 10 číslic, například 2610000123.</string>
+    <string name="vratka_number_invalid">Číslo nemá platný tvar.</string>
+    <string name="vratka_number_rejected">Toto číslo nelze použít. Zkontrolujte ho, nebo vratku zadejte bez čísla.</string>
+    <string name="vratka_action">Vrátit %1$s</string>
+    <string name="vratka_input_zero">Zadejte částku větší než nula.</string>
+    <string name="vratka_input_invalid">Zadejte částku v Kč, například 150 nebo 24,50.</string>
+    <string name="vratka_input_cash_cents">Hotově jen v celých Kč. Haléře vraťte převodem.</string>
+
+    <!-- potvrzovací dialog -->
+    <string name="vratka_confirm_title">Vrátit bez dokladu?</string>
+    <string name="vratka_confirm_text">Vrátit %1$s (%2$s)? Nelze vzít zpět.</string>
+    <string name="vratka_confirm_over_title">Opravdu vrátit %1$s bez dokladu?</string>
+    <string name="vratka_confirm_over_text">Částka je nad %1$s. Vratka musí odpovídat skutečně vráceným penězům a nelze ji vzít zpět.</string>
+    <string name="vratka_confirm_add_number">Číslo původního dokladu zatím chybí. Pokud ho zákazník má, doplňte ho (lépe se pak prokáže).</string>
+    <string name="vratka_confirm_add_number_action">Doplnit číslo dokladu</string>
+    <string name="vratka_confirm_yes">Vrátit</string>
+
+    <!-- výsledky s vlastní nabídkou -->
+    <string name="vratka_in_register_title">Prodej je v této pokladně</string>
+    <string name="vratka_in_register_text">Prodej je v této pokladně – použijte storno z Historie. Tam se hlídá i zbývající částka.</string>
+    <string name="vratka_in_register_action">Otevřít Historii</string>
+    <string name="vratka_own_number_title">Číslo patří této pokladně</string>
+    <string name="vratka_own_number_text">Toto číslo vydala tato pokladna a není to prodej (je to storno, vratka nebo nedokončená platba). Vratku s ním nelze.</string>
+    <string name="vratka_own_number_action">Vratka bez čísla</string>
+
+    <!-- uloženo jinde a nejasný výsledek -->
+    <string name="vratka_saved_title">Vratka uložena</string>
+    <string name="vratka_saved_text">Vratka už vznikla. Otevřete její potvrzení.</string>
+    <string name="vratka_saved_open">Otevřít potvrzení</string>
+    <string name="vratka_unclear_title">Nejde ověřit, zda se vratka uložila</string>
+    <string name="vratka_unclear_text">Neprovádějte vratku znovu, dokud to neověříte. Vratka se mohla uložit.</string>
+    <string name="vratka_unclear_action">Ověřit znovu</string>
+    <string name="vratka_time_note">Vratka nebyla provedena. Po vyřešení času ji zadejte znovu.</string>
+
+    <!-- Potvrzení a Historie -->
+    <string name="confirm_vratka_title">Vratka bez dokladu</string>
+    <string name="confirm_vratka_reason_other_device">Důvod: prodej z jiné pokladny nebo telefonu.</string>
+    <string name="confirm_vratka_reason_unavailable">Důvod: prodej v této pokladně už není.</string>
+    <string name="history_row_vratka">Vratka</string>
+    <string name="detail_vratka_label">Vratka</string>
+</resources>

@@ -71,9 +71,11 @@ import cz.ok3nko.pokladna.resources.history_retry_all_text
 import cz.ok3nko.pokladna.resources.history_retry_all_title
 import cz.ok3nko.pokladna.resources.history_row_storno
 import cz.ok3nko.pokladna.resources.history_row_time
+import cz.ok3nko.pokladna.resources.history_row_vratka
 import cz.ok3nko.pokladna.resources.history_title
 import cz.ok3nko.pokladna.resources.history_waiting_db
 import cz.ok3nko.pokladna.resources.queue_blocked_note
+import cz.ok3nko.pokladna.resources.vratka_open
 import cz.ok3nko.pokladna.staveet.AkceBlokaceSada
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
@@ -100,6 +102,8 @@ class HistorieAkce(
     val onUvolnit: (Blokace) -> Unit,
     val onStavEet: () -> Unit,
     val onZavritZpravu: () -> Unit,
+    /** „Vratka bez dokladu“ (C3-REQ23). */
+    val onVratka: () -> Unit = {},
 ) {
     companion object {
         val Zadne = HistorieAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
@@ -154,6 +158,8 @@ fun HistorieObsah(uiState: HistorieUiState, akce: HistorieAkce, modifier: Modifi
                 enabled = !uiState.bezi,
             )
         }
+        // zákazník vrací zboží z jiné pokladny nebo ze smazaného roku: doklad v této pokladně není
+        SekundarniAkce(stringResource(Res.string.vratka_open), akce.onVratka)
     }
     if (uiState.dialogVse) DialogVse(uiState.odmitnute, akce)
 }
@@ -280,7 +286,7 @@ private fun RadekSeznamu(r: RadekHistorie, test: Boolean, onClick: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
-                    text = (if (r.typ == TypTrzby.STORNO) stringResource(Res.string.history_row_storno) + " " else "") +
+                    text = (if (r.typ == TypTrzby.STORNO) stringResource(stornoPopisek(r.bezVazby)) + " " else "") +
                         r.poradCis,
                     style = MaterialTheme.typography.titleMedium,
                 )
@@ -296,6 +302,10 @@ private fun RadekSeznamu(r: RadekHistorie, test: Boolean, onClick: () -> Unit) {
         }
     }
 }
+
+/** Záporná tržba bez vazby na prodej v této pokladně je „Vratka“, s vazbou „Storno“. */
+internal fun stornoPopisek(bezVazby: Boolean) =
+    if (bezVazby) Res.string.history_row_vratka else Res.string.history_row_storno
 
 /** Druh chipu řádku: čekající s časem v budoucnosti má před lhůtami přednost (core pro ni vrací `VAROVANI_24H`). */
 internal enum class DruhChipu { POTVRZENO, ODMITNUTO, CEKA, CEKA_24H, CEKA_48H, CEKA_BUDOUCNOST }

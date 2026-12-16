@@ -7,6 +7,7 @@ import cz.ok3nko.pokladna.core.fronta.Lhuta
 import cz.ok3nko.pokladna.core.fronta.StavEetTrzby
 import cz.ok3nko.pokladna.core.fronta.StavFronty
 import cz.ok3nko.pokladna.core.fronta.VarovaniFs
+import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.model.TypTrzby
@@ -137,6 +138,8 @@ data class PotvrzeniUiState(
     val zavrit: Boolean = false,
     /** Playground (texty závislé na prostředí, např. minimální datum). */
     val test: Boolean = false,
+    /** Vratka bez dokladu z obrazovky vratky (nadpis a věta o důvodu); `null` = běžné storno nebo prodej. */
+    val duvodVratky: DuvodBezVazby? = null,
 ) {
     /** Tržba je storno (nadpis „Storno“, záporná částka). */
     val storno: Boolean get() = trzba?.typ == TypTrzby.STORNO

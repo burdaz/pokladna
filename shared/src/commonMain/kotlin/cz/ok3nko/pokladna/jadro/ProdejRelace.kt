@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.jadro
 
+import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.NovaPolozka
 import cz.ok3nko.pokladna.core.model.TrzbaId
@@ -34,6 +35,9 @@ enum class TypOperace {
 
     /** Storno z Detailu tržby (U4): vytváří zápornou tržbu. */
     STORNO,
+
+    /** Vratka bez vazby na prodej (C3-REQ23): vytváří zápornou tržbu; vlastní typ (Storno obrazovka ji nepřevezme). */
+    VRATKA,
 }
 
 /** Stav operace s tržbou nezávislý na obrazovce (docs/33 kap. 3.3, docs/36 kap. 2.7). */
@@ -171,6 +175,18 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
         val zaporne = Halere(-castka.hodnota)
         return spustTrzbu(TypOperace.STORNO, zaporne, { it.typ == TypTrzby.STORNO && it.celkem == zaporne }) { p ->
             p.storno(puvodni, castka, zpusob)
+        }
+    }
+
+    /**
+     * C3-REQ23: vratka bez vazby (`celkem = −castka`), vlastní typ [TypOperace.VRATKA] (Storno obrazovka ji nepřevezme,
+     * Prodej ji nezobrazí); jinak jako [storno]: `false` = jiná operace běží nebo čeká na ověření. Po `Chyba` /
+     * `DbNedostupna` se vratka dohledá přes `posledniTrzba()` (nová tržba typu `STORNO` s `celkem = −castka`).
+     */
+    fun vratkaBezVazby(castka: Halere, zpusob: ZpusobVraceni, duvod: DuvodBezVazby, puvodniPoradCis: String?): Boolean {
+        val zaporne = Halere(-castka.hodnota)
+        return spustTrzbu(TypOperace.VRATKA, zaporne, { it.typ == TypTrzby.STORNO && it.celkem == zaporne }) { p ->
+            p.vratkaBezVazby(castka, zpusob, duvod, puvodniPoradCis)
         }
     }
 
@@ -397,7 +413,7 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
                 nejistyNeboSelhal(typ, shoda)
             }
             pouzij(konec)
-            if (typ != TypOperace.PRODEJ_HOTOVE && typ != TypOperace.STORNO) zmenaRezervace()
+            if (typ.meniRezervaci) zmenaRezervace()
         }
         return true
     }
@@ -497,4 +513,8 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
 
 private val TypOperace.vytvariTrzbu: Boolean
     get() = this == TypOperace.PRODEJ_HOTOVE || this == TypOperace.QR_ZAPLACENO ||
-        this == TypOperace.PROPADLA_ZAEVIDOVANA || this == TypOperace.STORNO
+        this == TypOperace.PROPADLA_ZAEVIDOVANA || this == TypOperace.STORNO || this == TypOperace.VRATKA
+
+/** Operace, po které se znovu čte otevřená rezervace (ne prodej hotově, storno ani vratka). */
+private val TypOperace.meniRezervaci: Boolean
+    get() = this != TypOperace.PRODEJ_HOTOVE && this != TypOperace.STORNO && this != TypOperace.VRATKA

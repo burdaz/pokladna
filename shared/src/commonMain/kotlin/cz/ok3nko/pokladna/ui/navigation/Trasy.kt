@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.ui.navigation
 
+import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import cz.ok3nko.pokladna.historie.ChipHistorie
 import cz.ok3nko.pokladna.onboarding.KrokOnboardingu
 import kotlinx.serialization.Serializable
@@ -25,7 +26,13 @@ data class Potvrzeni(
     val trzbaId: Long,
     /** Storno: id původní tržby (odkaz z varování „Původní tržba nebyla zaevidovaná“); jinak `null`. */
     val puvodniId: Long? = null,
+    /** Vratka bez dokladu: důvod (nadpis „Vratka bez dokladu“ a věta o důvodu); jinak `null`. */
+    val duvodVratky: DuvodBezVazby? = null,
 )
+
+/** Vratka bez dokladu z Historie (C3-REQ23, docs/36 kap. 4.2 bod 7). */
+@Serializable
+data object Vratka
 
 /** Storno z Detailu tržby (U4, docs/36 kap. 4.2); argument je id původní tržby, žádné tajemství. */
 @Serializable

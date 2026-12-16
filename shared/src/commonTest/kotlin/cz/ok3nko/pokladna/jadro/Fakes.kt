@@ -26,6 +26,7 @@ import cz.ok3nko.pokladna.core.fronta.ZasahVysledek
 import cz.ok3nko.pokladna.core.konfigurace.ImportVysledek
 import cz.ok3nko.pokladna.core.konfigurace.InfoCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatu
+import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.NovaPolozka
 import cz.ok3nko.pokladna.core.model.Spoustec
@@ -210,6 +211,37 @@ class FakeProdej : ProdejPristup {
         vyjimkaPriStornu?.let { throw it }
         posledniPoStornu?.let { posledni = it }
         val v = stornoVysledek
+        if (v is ProdejVysledek.Ok) posledni = ProdejVysledek.Ok(v.hodnota)
+        v
+    }
+
+    // --- vratka bez vazby (C3-REQ23) ---
+
+    data class VratkaVolani(
+        val castka: Halere,
+        val zpusob: ZpusobVraceni,
+        val duvod: DuvodBezVazby,
+        val cislo: String?,
+    )
+
+    var vratkaVysledek: ProdejVysledek<HotovaTrzba> = ProdejVysledek.Ok(hotovoStorno(10, 10_000, "2710000010"))
+    val vratkaVolani = mutableListOf<VratkaVolani>()
+
+    /** Změna `posledni` po `vratkaBezVazby` (simulace commitu před chybou/výjimkou). */
+    var posledniPoVratce: ProdejVysledek<HotovaTrzba?>? = null
+    var vyjimkaPriVratce: Throwable? = null
+
+    override suspend fun vratkaBezVazby(
+        castka: Halere,
+        zpusob: ZpusobVraceni,
+        duvod: DuvodBezVazby,
+        puvodniPoradCis: String?,
+    ) = souhrn {
+        vratkaVolani += VratkaVolani(castka, zpusob, duvod, puvodniPoradCis)
+        blokaceCasu?.let { return@souhrn it }
+        vyjimkaPriVratce?.let { throw it }
+        posledniPoVratce?.let { posledni = it }
+        val v = vratkaVysledek
         if (v is ProdejVysledek.Ok) posledni = ProdejVysledek.Ok(v.hodnota)
         v
     }

@@ -87,6 +87,7 @@ import cz.ok3nko.pokladna.resources.storno_unclear_text
 import cz.ok3nko.pokladna.resources.tag_retry
 import cz.ok3nko.pokladna.resources.tag_retry_failed
 import cz.ok3nko.pokladna.resources.time_open_settings
+import cz.ok3nko.pokladna.resources.vratka_unclear_text
 import cz.ok3nko.pokladna.ui.components.CastkaText
 import cz.ok3nko.pokladna.ui.components.FrontaChip
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
@@ -272,13 +273,7 @@ private fun StavovaKarta(uiState: ProdejUiState, akce: ProdejAkce) {
         is StavProdeje.Nejasny -> KartaBlokace(
             titulek = stringResource(Res.string.sale_unclear_title),
             // rezervace a zrušení QR nejsou „prodej“: text bez tvrzení, že se prodej uložil
-            text = stringResource(
-                when (s.typ) {
-                    TypOperace.PRODEJ_HOTOVE -> Res.string.sale_unclear_text
-                    TypOperace.STORNO -> Res.string.storno_unclear_text
-                    else -> Res.string.qr_unclear_text
-                },
-            ),
+            text = stringResource(textNejasneho(s.typ)),
         ) {
             PrimaryActionButton(text = stringResource(Res.string.sale_verify_again), onClick = akce.onOverZnovu)
         }
@@ -305,6 +300,13 @@ private fun StavovaKarta(uiState: ProdejUiState, akce: ProdejAkce) {
 
         else -> Unit
     }
+}
+
+private fun textNejasneho(typ: TypOperace) = when (typ) {
+    TypOperace.PRODEJ_HOTOVE -> Res.string.sale_unclear_text
+    TypOperace.STORNO -> Res.string.storno_unclear_text
+    TypOperace.VRATKA -> Res.string.vratka_unclear_text
+    else -> Res.string.qr_unclear_text
 }
 
 @Composable

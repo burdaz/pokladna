@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.core.fronta.Lhuta
+import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import cz.ok3nko.pokladna.core.prodej.VarovaniProdeje
 import cz.ok3nko.pokladna.prodej.textBlokaceSPoznamkou
 import cz.ok3nko.pokladna.resources.Res
@@ -45,6 +46,9 @@ import cz.ok3nko.pokladna.resources.confirm_receipt_soon
 import cz.ok3nko.pokladna.resources.confirm_rejected_no_retry
 import cz.ok3nko.pokladna.resources.confirm_sold
 import cz.ok3nko.pokladna.resources.confirm_storno_title
+import cz.ok3nko.pokladna.resources.confirm_vratka_reason_other_device
+import cz.ok3nko.pokladna.resources.confirm_vratka_reason_unavailable
+import cz.ok3nko.pokladna.resources.confirm_vratka_title
 import cz.ok3nko.pokladna.resources.confirm_warnings_unavailable
 import cz.ok3nko.pokladna.resources.eet_status_title
 import cz.ok3nko.pokladna.resources.warn_before_min_date
@@ -107,11 +111,21 @@ fun PotvrzeniObsah(uiState: PotvrzeniUiState, akce: PotvrzeniAkce, modifier: Mod
             verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
         ) {
             Text(
-                text = "✔ " + stringResource(
-                    if (uiState.storno) Res.string.confirm_storno_title else Res.string.confirm_sold,
-                ),
+                text = "✔ " + stringResource(nadpis(uiState)),
                 style = MaterialTheme.typography.headlineMedium,
             )
+            uiState.duvodVratky?.let {
+                Text(
+                    stringResource(
+                        if (it == DuvodBezVazby.JINE_ZARIZENI) {
+                            Res.string.confirm_vratka_reason_other_device
+                        } else {
+                            Res.string.confirm_vratka_reason_unavailable
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
             uiState.celkem?.let { CastkaText(it, modifier = Modifier.fillMaxWidth()) }
             uiState.trzba?.let {
                 Text(
@@ -145,6 +159,12 @@ fun PotvrzeniObsah(uiState: PotvrzeniUiState, akce: PotvrzeniAkce, modifier: Mod
             onClick = akce.onNovyProdej,
         )
     }
+}
+
+private fun nadpis(s: PotvrzeniUiState) = when {
+    s.duvodVratky != null -> Res.string.confirm_vratka_title
+    s.storno -> Res.string.confirm_storno_title
+    else -> Res.string.confirm_sold
 }
 
 @Composable

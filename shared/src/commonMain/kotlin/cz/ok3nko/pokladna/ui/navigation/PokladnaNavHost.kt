@@ -28,6 +28,7 @@ import cz.ok3nko.pokladna.qr.QrPlatbaRoute
 import cz.ok3nko.pokladna.start.StartRoute
 import cz.ok3nko.pokladna.staveet.StavEetRoute
 import cz.ok3nko.pokladna.storno.StornoRoute
+import cz.ok3nko.pokladna.vratka.VratkaRoute
 import cz.ok3nko.pokladna.zarizeni.RozhodnutiZarizeniHost
 import org.koin.compose.koinInject
 
@@ -166,6 +167,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 chip = entry.toRoute<Historie>().chip,
                 onZpet = { navController.popBackStack() },
                 onDetail = { id -> navController.naDetail(id) },
+                onVratka = { navController.navigate(Vratka) { launchSingleTop = true } },
                 // Historie ↔ Stav EET: je-li Stav EET v zásobníku, vrátí se na něj (zásobník neroste)
                 onStavEet = {
                     if (!navController.popBackStack<StavEet>(inclusive = false)) {
@@ -180,6 +182,18 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onZpet = { navController.popBackStack() },
                 onStorno = { id -> navController.navigate(Storno(id)) { launchSingleTop = true } },
                 onDetail = { id -> navController.naDetail(id) },
+            )
+        }
+        composable<Vratka> {
+            VratkaRoute(
+                onZpet = { navController.popBackStack() },
+                // vratka vznikla: Potvrzení nad Historií (obrazovka vratky se odstraní)
+                onPotvrzeni = { id, duvod ->
+                    navController.navigate(Potvrzeni(id, duvodVratky = duvod)) {
+                        popUpTo<Vratka> { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
             )
         }
         composable<Storno> { entry ->
@@ -214,6 +228,7 @@ private fun PokladnaGraf(navController: NavHostController) {
             val trasa = entry.toRoute<Potvrzeni>()
             PotvrzeniRoute(
                 trzbaId = trasa.trzbaId,
+                duvodVratky = trasa.duvodVratky,
                 onZavrit = { zavrit() },
                 // odkaz na původní (nezaevidovanou) tržbu: Detail nad Prodejem, Potvrzení se opouští
                 onOtevritPuvodni = trasa.puvodniId?.let { puvodni ->
