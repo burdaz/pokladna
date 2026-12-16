@@ -44,13 +44,8 @@ zapnutým – viz otázka O1.
 
 ### 1.3 Build
 
-1. Release PR: verze v `version.properties`, `MIN_CAS_KODU_S`, odškrtnutí `12`; `main` zelený (`21` kap. 8 body 1–2).
-2. Tag `vX.Y.Z` lokálně; **žádná session Claude Code neběží** (ani agenti na pozadí; `ps -axo pid,command | grep -F
-   .claude/worktrees`).
-3. Autor v terminálu: `tools/release/build-release.sh` (dialogy Keychain bez „Always Allow“; `21` kap. 3).
-4. Kontrola výstupu: otisk certifikátu shodný, SHA-256 zapsat; `tools/release/check-apk-prostredi.sh
-   build/release/pokladna-X.Y.Z.apk` (ID `cz.ok3nko.pokladna`, bez `application-debuggable`; `21` kap. 8 bod 7).
-5. Distribuce pro test: **jen sideload podepsaného APK na Motorolu** (`adb install`), ne Google Play – viz O3.
+Podepsaný release build s B-2 = `true` jen pro Motorolu: postup v kap. 3. Distribuce pro test **jen sideload**
+(`adb install`), ne Google Play ani GitHub Release – viz O3.
 
 ---
 
@@ -79,11 +74,63 @@ Zapisovat čas každého kroku (protokol, kap. 6).
 
 ---
 
-## 3. Co se zapisuje do protokolu (kap. 6)
+## 3. Podepsaný release build s B-2 = `true` pro Motorolu (autor)
 
-Čas kroků, verze a SHA-256 APK, Z, `id_pokl`, čísla dokladů, **POK jen zkráceně** (prvních 8 znaků), `transactionId`
-obou pokusů, přibližná doba do zobrazení POK (stopky), případná varování FS. Nezapisovat heslo `.p12`,
-celé POK ani EIČ do veřejného repa (protokol mimo repo, nebo do `09` jen anonymizovaně).
+Podklad: `21` kap. 1, 3 a 8. **Skript `tools/release/build-release.sh` agent nečte ani nespouští** (`21` kap. 3,
+pravidla `.claude/settings.json`); kroky níže vycházejí z popisu skriptu v `21` kap. 3 „Co skript dělá“. Co skript
+skutečně kontroluje, ověří autor (otázka O10).
+
+### 3.1 Výchozí stav (16. 12. 2026)
+
+- `version.properties`: `MARKETING_VERSION=0.1.0`; v repu **žádný tag `v*`** – první tag bude první release.
+- Konstanty B-2: `OVERENI_PODPISU_ODPOVEDI = false` (`eet/…/transport/EetTransport.kt`), `OSTRY_PROVOZ_CORE = false`
+  (`core/…/fronta/PolitikaProstredi.kt`). Hodnotu `false` hlídají testy (`TransportTest`, `BranaB2Test`) a vazbu
+  na skutečný zdroj tripwire `BranaB2VazbaTest` a `kontrola-sql` Z18 – přepnutí je proto PR se změnou testů (K2).
+- `MIN_CAS_KODU_S` (`core/…/rada/KontrolaHodin.kt`) – před buildem aktualizovat (`21` kap. 8 bod 11).
+
+### 3.2 Odkud build (podle O1)
+
+| Varianta | Postup | Dopad |
+|---|---|---|
+| **A (doporučeno): B-2 přepnutá v `main`** – fáze 5 hotová (K1 + PR přepnutí K2 sloučené) | release PR (verze + `MIN_CAS_KODU_S`) → `main` → tag | běžný postup `21` kap. 8; každý další release už má B-2 `true` – pak nesmí jít do obchodu dřív, než autor rozhodne o ostrém provozu (Play/GitHub až po testu) |
+| B: testovací větev `release/b2-test` s přepnutím jen pro tento build, `main` dál B-2 `false` | commit přepnutí na větvi, tag na tomto commitu | skript podle `21` kontroluje jen „HEAD = tag“ a monotónnost verze, ne větev (ověřit, O10); tag spotřebuje číslo verze – další veřejný release musí mít vyšší; riziko záměny buildů → APK nikdy do obchodu ani na GitHub |
+
+### 3.3 Kroky
+
+1. **PR přepnutí B-2** (K2, varianta A do `main`): obě konstanty `true` jedním PR, skutečný `ZdrojOvereniPodpisu`,
+   upravené testy B-2; plný postup `eet` (kontrolor-eet, bezpecak, oponent), zelené CI, iOS lokálně.
+2. **Release PR:** `version.properties` → `0.1.0` (první release; jinak další `MINOR`/`PATCH`), `MIN_CAS_KODU_S` na
+   půlnoc (Praha) dne PR, odškrtnutí `12`; zelené CI, merge (`21` kap. 8 body 1–2, kap. 1 „Postup zvýšení verze“).
+3. Lokální `main`: `git pull`, čistý strom (`git status`), `tools/release/check-version.sh` OK.
+4. **Tag** `v0.1.0` lokálně na sloučeném commitu (`git tag v0.1.0`). Push tagu až po úspěšném testu, nebo vůbec
+   (interní build) – rozhodne autor.
+5. **Ukončit všechny sessions Claude Code** včetně agentů na pozadí a worktrees: `ps -axo pid,command | grep -F
+   .claude/worktrees` nesmí nic vypsat (`21` kap. 3 a kap. 8 bod 4; skript sám hledá proces s „claude“ a chce „ano“).
+6. Ve vlastním terminálu autora (ne z Claude Code): `tools/release/build-release.sh`. Skript (`21` kap. 3):
+   - odmítne neinteraktivní běh a `CLAUDECODE`, init skripty Gradlu a agenty JVM v `gradle.properties`;
+   - ověří čistý strom, `HEAD` = tag `v$MARKETING_VERSION`, monotónnost verze, `tools/release/cert-sha256.txt`,
+     keystore a nástroje;
+   - načte hesla z Keychain – **dialogy potvrdit jen „Povolit“, nikdy „Vždy povolit“**;
+   - sestaví `bundleRelease` + `assembleRelease` bez daemonu a cache, prohledá výstupy na heslo, ověří podpis
+     a otisk APK i AAB a zkopíruje `build/release/pokladna-0.1.0.apk` a `.aab` se SHA-256.
+7. Zapsat otisk a SHA-256 z výstupu do protokolu (kap. 6).
+8. **Pojistka prostředí nad podepsaným APK:** `tools/release/check-apk-prostredi.sh build/release/pokladna-0.1.0.apk`
+   (ID `cz.ok3nko.pokladna`, bez `application-debuggable`; `21` kap. 8 bod 7). AAB kontrola (`kontrola-manifestu.sh
+   --aab`) jen pro obchod – pro sideload není potřeba.
+9. **Instalace na Motorolu:** `adb devices` (při více zařízeních `ANDROID_SERIAL`), `adb install
+   build/release/pokladna-0.1.0.apk`. Debug instalace `cz.ok3nko.pokladna.debug` je jiná aplikace s vlastní DB a
+   zůstává. Případný `INSTALL_FAILED_UPDATE_INCOMPATIBLE` = na telefonu je release podepsaný jiným klíčem → stop,
+   neodinstalovávat bez kontroly evidence (O4).
+10. **Důkaz, že build má B-2 zapnutou:** krok 7 kap. 2 – test spojení v PRODUKCI vrátí výsledek FS (ne `Zavreno`).
+    `Zavreno` = build bez přepnutí → stop, nic neprodávat.
+11. Po buildu: `git status` čistý, nic z `~/.pokladna-signing` v repu; dočasné soubory smazat (`21` kap. 8 bod 13).
+
+### 3.4 Co při buildu nedělat
+
+- Nespouštět build z Claude Code, přes `tools/claude/gradle.sh` ani `./gradlew assembleRelease` s hesly v prostředí;
+  hesla nikdy přes `-P`, `local.properties` ani `export` (`21` kap. 3).
+- Nenahrávat APK/AAB s B-2 `true` do Google Play ani GitHub Releases před rozhodnutím o ostrém provozu.
+- Neměnit `build-release.sh` kvůli testu (změny skriptu jen autor, `21`).
 
 ---
 
@@ -146,6 +193,10 @@ prostředí; jakákoli chyba DB (`ZdraviDb ≠ OK`). Telefon nechat bez odinstal
 
 ## 6. Protokol (šablona)
 
+Zapisuje se: čas kroků, verze a SHA-256 APK, Z, `id_pokl`, čísla dokladů, **POK jen zkráceně** (prvních 8 znaků),
+`transactionId` obou pokusů, přibližná doba do zobrazení POK (stopky), případná varování FS. Nezapisovat heslo
+`.p12`, celé POK ani EIČ do veřejného repa (protokol mimo repo, nebo do `09` jen anonymizovaně).
+
 | Pole | Hodnota |
 |---|---|
 | Datum, čas začátku | |
@@ -183,3 +234,8 @@ prostředí; jakákoli chyba DB (`ZdraviDb ≠ OK`). Telefon nechat bez odinstal
    není debuggable). Doporučeno: nepřímý důkaz stačí; přímý údaj v detailu pokusu jen pokud ho autor chce i pro provoz.
 9. **O9 – Storno v UI:** test počítá se stornem z Detailu (U4). Pokud U4 v době testu nebude hotové, test omezit na
    prodej (storno později) – prodej 1 Kč bez storna zůstane v evidenci jako skutečná tržba.
+10. **O10 – Kontroly skriptu `build-release.sh`:** kap. 3 vychází jen z popisu v `21` (agent skript nečte). Autor ověří,
+    zda skript kontroluje jen „HEAD = tag“ (varianta B kap. 3.2 projde) a zda má volat `check-apk-prostredi.sh` sám
+    (`12` fáze 2 bod (c), `21` kap. 8 bod 7).
+11. **O11 – Push tagu `v0.1.0`:** tag prvního interního buildu pushnout (pak je to „release 0.1.0“ bez obchodu), nebo
+    nechat lokálně a první veřejný release označit až vyšší verzí? Doporučeno pushnout až po úspěšném testu.
