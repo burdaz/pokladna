@@ -120,4 +120,67 @@ posunutých zpět, filtr + kurzor), `ZnovuZaraditVseTest` (`NeniCo`, audit a po�
   `sumaStoren`, `historieStorna`) nebere ohled na `duvod_bez_vazby`. Vratka `JINE_ZARIZENI` s cizím 10místným číslem,
   které se později shoduje s vlastním číslem prodeje, by se započetla do jeho zbytku (konzervativně – zbytek jen
   sníží, dvojí vratku nepovolí). Případná oprava (párovat jen `PRODEJ_NEDOSTUPNY`) mění trigger, `sumaStoren`
-  i `historieStorna` najednou – posoudit v C3 (vratka bez vazby).
+  i `historieStorna` najednou – posoudit v C3 (vratka bez vazby). **C3: ponecháno** (kap. 6.4).
+
+## 6. C3 – vratka bez vazby ([REQ 23], samostatný PR nad C2)
+
+Realizuje `36` [REQ 23] a [Q 8] A (podmínka ostrého provozu), `16` kap. 13 O10, `17` kap. 7. Schéma beze změny
+(sloupce `duvod_bez_vazby`, `puvodni_porad_cis` a trigger `trzba_storno` už jsou). `PokladnaCore.kt` se nemění.
+
+### 6.1 API (`ProdejService`)
+
+Varianta **samostatná funkce** (jednodušší než `storno(puvodni: TrzbaId?, …)`: storno s vazbou zůstává beze změny,
+žádný nullable parametr s větvením výsledků):
+
+```kotlin
+/**
+ * Vratka bez vazby (O10): storno, jehož prodej v této DB není – prodej z jiného zařízení ([DuvodBezVazby.JINE_ZARIZENI])
+ * nebo ze smazaného roku / jiné DB ([DuvodBezVazby.PRODEJ_NEDOSTUPNY]). Záporná tržba v téže číselné řadě (účel
+ * STORNO), okamžitý první pokus. [puvodniPoradCis] nepovinné: u PRODEJ_NEDOSTUPNY 10 číslic, u JINE_ZARIZENI
+ * porad_cis podle XSD (1–25 znaků [0-9a-zA-Z.,:;/#_ -]). Limit částky core nemá (jen měkké varování v UI).
+ */
+suspend fun vratkaBezVazby(
+    castka: Halere,
+    zpusob: ZpusobVraceni,
+    duvod: DuvodBezVazby,
+    puvodniPoradCis: String? = null,
+    polozky: List<NovaPolozka> = emptyList(),
+    doplnek: Doplnek? = null,
+): ProdejVysledek<NovaTrzba>
+```
+
+### 6.2 Pravidla
+
+- **Stejné kontroly jako prodej a storno** (sdílená cesta `transakce` → `prideleni(UcelCisla.STORNO, …)` →
+  `poPrideleni`): čas (`NeverohodnyCas`), zařízení (`ZarizeniNeovereno`), brána B-2 (`ProstrediNepovoleno`), restart
+  řady (`RestartRady`), `JenOvereni`, `RadaVycerpana`, `Nenakonfigurovano`, `NeplatnaData`, `DbNedostupna`/`Chyba`;
+  po commitu `poVznikuTrzby` (okamžitý první pokus). Žádná vlastní kopie kontrol – jen jiná `kontrola` a `Castky`.
+- **Vstup** (před transakcí, číslo se nespotřebuje): `castka` jako storno (`CastkaMimoRozsah`), položky a doplněk
+  jako storno (doplněk jen `Zaokrouhleni` u `HOTOVE`); `puvodniPoradCis` formát podle důvodu jako trigger
+  `trzba_storno` → nová `ChybaVstupu.PuvodniCislo` (prázdný řetězec = chyba, ne `null`).
+- **V transakci** (`kontrola` po `predProdejem`): číslo `puvodniPoradCis` existuje v této DB (`trzba` nebo
+  `cislo_dokladu`) → `StornoNelze(DuvodStorna.PRODEJ_V_POKLADNE)` – UI nabídne storno z Historie (s vazbou a zbytkem).
+  Trigger to hlídá taky (fail-closed), ale typovaný výsledek je pro UI.
+- **Zápis:** `typ = STORNO`, `celk_trzba = −castka`, rozpad podle `zpusob` (HOTOVE → `castka_hotove`, PREVOD →
+  `castka_qr`), `puvodni_trzba_id = NULL`, `duvod_bez_vazby = duvod`, `puvodni_porad_cis` dle vstupu. Data zprávy
+  stejná jako u storna (bez vazby u FS, `17` kap. 7). Varování `PuvodniOdmitnuta` se neuplatní.
+- **Limit** jen v UI (rozhodnutí autora 16. 12. 2026: dialog nad nastavitelnou částkou, výchozí 1 000 Kč); core limit
+  ani audit `udalost` nemá – odchylka od `16` kap. 13 O10 („potvrzení / PIN a `udalost`“) podle tohoto rozhodnutí.
+- Uzávěrka a export už vratky bez vazby počítají (`vratky_bez_vazby`); historie je ukáže (`bezVazby`, detail
+  `duvodBezVazby`, `puvodniPoradCis`).
+
+### 6.3 Testy (`VratkaBezVazbyTest`)
+
+Ok pro oba důvody a oba způsoby (DB: typ, částky, `duvod_bez_vazby`, `puvodni_porad_cis`, číslo v téže řadě za
+prodejem, `ucel = STORNO`, `data_xml` se záporným `celk_trzba`), okamžitý první pokus (fake FS: pokus `PRODEJ`,
+`prvni_zaslani = 1`, potvrzení); `PuvodniCislo` (špatný formát pro každý důvod, číslo se nespotřebuje);
+`PRODEJ_V_POKLADNE` (číslo vlastního prodeje i vlastního propadlého čísla); každá chybová větev kontrol
+(`NeverohodnyCas`, `ZarizeniNeovereno`, B-2 `ProstrediNepovoleno` v PRODUKCI, `RestartRady`, `JenOvereni`) = nic se
+nezměnilo (žádné číslo, tržba ani pokus); položky a doplněk (`Zaokrouhleni` u PREVOD odmítnut); historie: řádek
+`bezVazby = true`, detail s důvodem a číslem; uzávěrka `vratky_bez_vazby`.
+
+### 6.4 Ponecháno
+
+- Párování N11 bez ohledu na důvod (kap. 5): oprava = změna triggeru (migrace schématu) kvůli okrajovému a
+  konzervativnímu jevu; nepřiměřené.
+- `VRATNY_OBAL` (O10) až s UI pro vratné obaly.
