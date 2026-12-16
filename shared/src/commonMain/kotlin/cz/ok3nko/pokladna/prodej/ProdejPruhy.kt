@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import cz.ok3nko.pokladna.cas.NastaveniCasuUi
+import cz.ok3nko.pokladna.cas.NavodCasu
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.jadro.KartaProdeje
@@ -49,10 +51,13 @@ import cz.ok3nko.pokladna.resources.queue_rejected
 import cz.ok3nko.pokladna.resources.queue_repeated_8
 import cz.ok3nko.pokladna.resources.time_confirmed
 import cz.ok3nko.pokladna.resources.time_critical
+import cz.ok3nko.pokladna.resources.time_guide_android
+import cz.ok3nko.pokladna.resources.time_guide_ios
 import cz.ok3nko.pokladna.resources.time_hint_12h
 import cz.ok3nko.pokladna.resources.time_hint_date
 import cz.ok3nko.pokladna.resources.time_hint_hours
 import cz.ok3nko.pokladna.resources.time_last_measurement
+import cz.ok3nko.pokladna.resources.time_open_settings
 import cz.ok3nko.pokladna.resources.time_warning
 import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
@@ -68,6 +73,8 @@ internal fun ProdejPruhy(
     pruhy: List<PruhProdeje>,
     onZavriUpozorneni: (UpozorneniPriOtevreni) -> Unit,
     modifier: Modifier = Modifier,
+    nastaveniCasu: NastaveniCasuUi = NastaveniCasuUi.Zadne,
+    onNastavitCas: () -> Unit = {},
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2)) {
         pruhy.forEach { p ->
@@ -77,11 +84,17 @@ internal fun ProdejPruhy(
                 is PruhProdeje.CasVarovani ->
                     StavovyPruh(UrovenStavu.VAROVANI, textCasu(Res.string.time_warning, p.odchylkaS, p.napoveda))
 
-                is PruhProdeje.CasPosledniMereni ->
-                    StavovyPruh(UrovenStavu.CHYBA, textCasu(Res.string.time_last_measurement, p.odchylkaS, p.napoveda))
+                is PruhProdeje.CasPosledniMereni -> PruhCasuSAkci(
+                    textCasu(Res.string.time_last_measurement, p.odchylkaS, p.napoveda),
+                    nastaveniCasu,
+                    onNastavitCas,
+                )
 
-                is PruhProdeje.CasKriticke ->
-                    StavovyPruh(UrovenStavu.CHYBA, textCasu(Res.string.time_critical, p.odchylkaS, p.napoveda))
+                is PruhProdeje.CasKriticke -> PruhCasuSAkci(
+                    textCasu(Res.string.time_critical, p.odchylkaS, p.napoveda),
+                    nastaveniCasu,
+                    onNastavitCas,
+                )
 
                 PruhProdeje.CasPotvrzen -> StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.time_confirmed))
 
@@ -89,6 +102,23 @@ internal fun ProdejPruhy(
             }
         }
     }
+}
+
+/** Pruh času s tlačítkem „Nastavit čas“ (Android) a/nebo textovým návodem (iOS, selhání otevření). */
+@Composable
+private fun PruhCasuSAkci(text: String, nastaveni: NastaveniCasuUi, onNastavit: () -> Unit) {
+    val navod = nastaveni.navod?.let { stringResource(textNavoduCasu(it)) }
+    StavovyPruh(
+        UrovenStavu.CHYBA,
+        if (navod == null) text else "$text $navod",
+        akce = if (nastaveni.tlacitko) stringResource(Res.string.time_open_settings) else null,
+        onAkce = if (nastaveni.tlacitko) onNastavit else null,
+    )
+}
+
+internal fun textNavoduCasu(n: NavodCasu): StringResource = when (n) {
+    NavodCasu.ANDROID -> Res.string.time_guide_android
+    NavodCasu.IOS -> Res.string.time_guide_ios
 }
 
 @Composable

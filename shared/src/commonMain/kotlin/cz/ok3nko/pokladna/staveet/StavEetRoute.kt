@@ -17,7 +17,13 @@ fun StavEetRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.priNavratuDoPopredi() }
     val akce = remember(viewModel) {
-        StavEetAkce(onZpet, viewModel::odeslatNyni, viewModel::zkusitZnovu, onImportovatCertifikat)
+        StavEetAkce(
+            onZpet,
+            viewModel::odeslatNyni,
+            viewModel::zkusitZnovu,
+            onImportovatCertifikat,
+            viewModel::nastavitCas,
+        )
     }
     StavEetObsah(uiState, akce)
 }

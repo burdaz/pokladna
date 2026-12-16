@@ -90,6 +90,11 @@
     <string name="time_confirmed">Odchylka času potvrzena obsluhou (platí nejvýš 24 hodin).</string>
     <string name="time_hint_hours">Odchylka je ~%1$d h, zkontrolujte časové pásmo a automatický čas.</string>
     <string name="time_hint_12h">Odchylka je 12 h, zkontrolujte AM/PM a automatický čas.</string>
+    <string name="time_open_settings">Nastavit čas</string>
+    <string name="time_guide_android">Otevřete Nastavení › Systém › Datum a čas a zapněte automatické datum a čas.</string>
+    <string name="time_guide_ios">Otevřete Nastavení › Obecné › Datum a čas a zapněte „Nastavit automaticky“.</string>
+    <string name="sale_presets_more">Další</string>
+    <string name="sale_presets_title">Předvolby</string>
     <string name="time_hint_date">Zkontrolujte datum telefonu.</string>
     <string name="notice_deferred_db">Odložená databáze může obsahovat neodeslané tržby.</string>
     <string name="notice_damage_repeated">Databáze opakovaně hlásí problém. Pošlete log podpoře.</string>

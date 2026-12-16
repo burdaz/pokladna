@@ -45,6 +45,9 @@ fun ProdejRoute(
             onNastaveni = onNastaveni,
             onPosledni = onPotvrzeni,
             onOnboarding = onOnboarding,
+            onNastavitCas = viewModel::nastavitCas,
+            onDalsiPredvolby = viewModel::otevriPredvolby,
+            onZavritPredvolby = viewModel::zavriPredvolby,
         )
     }
     ProdejObsah(uiState = uiState, test = test, akce = akce)

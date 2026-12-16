@@ -3,6 +3,9 @@ package cz.ok3nko.pokladna.prodej
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
+import cz.ok3nko.pokladna.cas.NastaveniCasuUi
+import cz.ok3nko.pokladna.cas.OvladaniNastaveniCasu
+import cz.ok3nko.pokladna.cas.SpousteciNastaveni
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.NovaPolozka
@@ -67,6 +70,10 @@ data class ProdejUiState(
     val prijato: Halere? = null,
     val chyba: ChybaProdeje? = null,
     val hotovoId: TrzbaId? = null,
+    /** Sheet „Další“ se všemi předvolbami (docs/36 kap. 2.1). */
+    val predvolbyVse: Boolean = false,
+    /** Tlačítko „Nastavit čas“ a/nebo návod (docs/36 kap. 2.1). */
+    val nastaveniCasu: NastaveniCasuUi = NastaveniCasuUi.Zadne,
 ) {
     val probiha: Boolean get() = stavProdeje is StavProdeje.Probiha
     val nejasny: Boolean get() = stavProdeje is StavProdeje.Nejasny
@@ -95,7 +102,9 @@ class ProdejViewModel(
     predvolby: PredvolbyZdroj,
     private val nastaveni: NastaveniProdeje,
     private val logger: Logger? = null,
+    spoustec: SpousteciNastaveni? = null,
 ) : ViewModel() {
+    private val nastaveniCasu = OvladaniNastaveniCasu(spoustec)
 
     private data class Lokalni(
         val vstup: String = "",
@@ -103,6 +112,7 @@ class ProdejViewModel(
         val sheetOtevren: Boolean = false,
         val prijato: Halere? = null,
         val posledni: HotovaTrzba? = null,
+        val predvolbyVse: Boolean = false,
     )
 
     private class Externi(val pripravenost: Pripravenost?, val chip: ChipFronty)
@@ -134,7 +144,8 @@ class ProdejViewModel(
         externi,
         predvolby.predvolby,
         relace.stav,
-    ) { l, e, p, sp -> sestav(l, e, p, sp) }
+        nastaveniCasu.ui,
+    ) { l, e, p, sp, nc -> sestav(l, e, p, sp, nc) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, ProdejUiState())
 
     init {
@@ -175,7 +186,13 @@ class ProdejViewModel(
         CtenaPokladna.Nedostupna -> null // chyba čtení ≠ prázdná DB
     }
 
-    private fun sestav(l: Lokalni, e: Externi, p: List<Predvolba>, sp: StavProdeje): ProdejUiState {
+    private fun sestav(
+        l: Lokalni,
+        e: Externi,
+        p: List<Predvolba>,
+        sp: StavProdeje,
+        nc: NastaveniCasuUi,
+    ): ProdejUiState {
         val radky = radky(l)
         return ProdejUiState(
             vstup = l.vstup,
@@ -190,6 +207,8 @@ class ProdejViewModel(
             prijato = l.prijato,
             chyba = (sp as? StavProdeje.Selhal)?.vysledek?.naChybu(),
             hotovoId = (sp as? StavProdeje.Hotovo)?.trzba?.id,
+            predvolbyVse = l.predvolbyVse,
+            nastaveniCasu = nc,
         )
     }
 
@@ -236,7 +255,7 @@ class ProdejViewModel(
             } else {
                 l.kosik.toMutableList().also { it[i] = it[i].copy(mnozstvi = it[i].mnozstvi + 1) }
             }
-            l.copy(kosik = novy)
+            l.copy(kosik = novy, predvolbyVse = false)
         }
     }
 
@@ -288,6 +307,13 @@ class ProdejViewModel(
     }
 
     // --- stavy ---
+
+    /** „Nastavit čas“: otevře systémové nastavení, jinak se ukáže návod. */
+    fun nastavitCas() = nastaveniCasu.otevri()
+
+    fun otevriPredvolby() = lokalni.update { it.copy(predvolbyVse = true) }
+
+    fun zavriPredvolby() = lokalni.update { it.copy(predvolbyVse = false) }
 
     fun overZnovu() = relace.overZnovu()
 
