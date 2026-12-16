@@ -67,10 +67,18 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
         return transakce {
             val p = with(pc) { prideleni(UcelCisla.HOTOVE, sestavData = data(celkem.hodnota)) }
             poPrideleni(p) { ok ->
-                val id =
-                    vlozTrzbu(ok.k, ok.porad, ok.data!!, Castky(TypTrzby.PRODEJ, celkem.hodnota, celkem.hodnota, 0))
+                val castky = Castky(TypTrzby.PRODEJ, celkem.hodnota, celkem.hodnota, 0)
+                val id = vlozTrzbu(ok.k, ok.porad, ok.data!!, castky)
                 vlozPolozky(id, pol)
-                Interni.Ok(NovaTrzba(TrzbaId(id), ok.porad, ok.k.ted, ok.k.varovani), ok.stav, TrzbaId(id))
+                val nova = NovaTrzba(
+                    TrzbaId(id),
+                    ok.porad,
+                    ok.k.ted,
+                    ok.k.varovani,
+                    Halere(castky.celk),
+                    castky.typ,
+                )
+                Interni.Ok(nova, ok.stav, TrzbaId(id))
             }
         }
     }
@@ -244,7 +252,14 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
         AuditProdeje.qrPoRestartuZaevidovana(this, ok.porad, r.porad, ok.k.ted)
         // DokoncenoPozde jako u T2a: čas stisku (dat_trzby) proti přidělení propadlého čísla
         val pozde = VarovaniProdeje.DokoncenoPozde(r.pridelen).takeIf { r.stisk - r.pridelen > POZDE_S }
-        val trzba = NovaTrzba(TrzbaId(id), ok.porad, r.stisk, ok.k.varovani + listOfNotNull(pozde))
+        val trzba = NovaTrzba(
+            TrzbaId(id),
+            ok.porad,
+            r.stisk,
+            ok.k.varovani + listOfNotNull(pozde),
+            Halere(castky.celk),
+            castky.typ,
+        )
         return Interni.Ok(trzba, ok.stav, TrzbaId(id))
     }
 
@@ -284,7 +299,8 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
                 val id = vlozTrzbu(ok.k, ok.porad, ok.data!!, castky)
                 vlozPolozky(id, pol)
                 val varovani = ok.k.varovani + listOfNotNull(VarovaniProdeje.PuvodniOdmitnuta.takeIf { odmitnuta })
-                Interni.Ok(NovaTrzba(TrzbaId(id), ok.porad, ok.k.ted, varovani), ok.stav, TrzbaId(id))
+                val nova = NovaTrzba(TrzbaId(id), ok.porad, ok.k.ted, varovani, Halere(castky.celk), castky.typ)
+                Interni.Ok(nova, ok.stav, TrzbaId(id))
             }
         }
     }
@@ -306,7 +322,7 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
 
     override suspend fun posledniTrzba(): ProdejVysledek<NovaTrzba?> = cteni {
         trzbaQueries.posledniTrzba().executeAsOneOrNull()?.let {
-            NovaTrzba(TrzbaId(it.id), it.porad_cis, it.dat_trzby, emptyList())
+            NovaTrzba(TrzbaId(it.id), it.porad_cis, it.dat_trzby, emptyList(), Halere(it.celk_trzba), it.typ)
         }
     }
 
@@ -500,7 +516,8 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
         val data = core.sestavData(k.pokladna, porad, k.ted, celkem)
             ?: return Interni.Odmitnuto(ProdejVysledek.NeplatnaData) // rezervace zůstává
         check(ciselnaRadaQueries.pouzitRezervaci(k.ted, porad).value == 1L) { "Rezervace se nezměnila" }
-        val id = vlozTrzbu(k, porad, data, Castky(TypTrzby.PRODEJ, celkem, castHotove, r.castka_qr))
+        val castky = Castky(TypTrzby.PRODEJ, celkem, castHotove, r.castka_qr)
+        val id = vlozTrzbu(k, porad, data, castky)
         ciselnaRadaQueries.rezervacniPolozky(porad).executeAsList().forEach {
             polozkaQueries.vlozit(
                 id,
@@ -514,7 +531,15 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
         }
         ciselnaRadaQueries.smazatRezervacniPolozky(porad)
         val pozde = VarovaniProdeje.DokoncenoPozde(r.pridelen).takeIf { k.ted - r.pridelen > POZDE_S }
-        return Interni.Ok(NovaTrzba(TrzbaId(id), porad, k.ted, k.varovani + listOfNotNull(pozde)), trzba = TrzbaId(id))
+        val nova = NovaTrzba(
+            TrzbaId(id),
+            porad,
+            k.ted,
+            k.varovani + listOfNotNull(pozde),
+            Halere(castky.celk),
+            castky.typ,
+        )
+        return Interni.Ok(nova, trzba = TrzbaId(id))
     }
 
     /**
