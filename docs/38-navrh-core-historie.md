@@ -83,19 +83,41 @@ data class HromadnyZasah(val pocet: Int, val vysledek: ZasahVysledek)   // NeniC
   opakování = nové `uuid_zpravy`, `prvni_zaslani=false` (beze změny fronty). Opakovaný kód 2, 3, 7 nebo
   `FAULT_CLIENT` 2× po sobě → `SYSTEMOVA` (R29) – viditelná ve `stav.blokace`, uvolnitelná `uvolnitBlokaci`.
 - **`transactionId`** = `X-Global-Transaction-Id` posledního ukončeného pokusu (B-3, pro podporu); `null`, není-li.
+  Nedůvěryhodný text FS (jen délka ≤ 64) – v UI jen prostý text.
+- **Výkon seznamu:** filtry a kurzor bez nullable podmínek (zarážky `Long.MIN_VALUE`/`MAX_VALUE`), `CEKA` a `ODMITNUTO`
+  samostatnými dotazy s literálem stavu (částečné indexy `trzba_fronta`, `trzba_odmitnute`, S4) – čtení běží na
+  zápisovém dispečeru po každém signálu `zmeny`, plný průchod tabulkou by brzdil prodej (oponent C2).
+- **Zrušení volajícího:** po commitu zásahu (`znovuZaradit`, `znovuZaraditVse`) se `RUCNE` a přepočet stavu zařadí
+  i při zrušení korutiny UI (`NonCancellable`); chyba až po commitu vrací `HromadnyZasah(pocet, Chyba)` se skutečným
+  počtem.
+- **Rozhodnutí C2-1 (TOCTOU hromadného zařazení, oponent 6, kontrolor N1) – přijato, A:** `do` a řez pokusů se berou
+  v okamžiku potvrzení, ne ze snímku dialogu; tržba odmítnutá mezi zobrazením dialogu a potvrzením se zařadí také.
+  Dopad na EET žádný (stejná Data, R29 chrání `SYSTEMOVA`); stejně funguje jednotlivý `znovuZaradit`. UI po zásahu
+  zobrazí skutečný `HromadnyZasah.pocet`, ne počet z dialogu. Varianta B (parametr `doId` ze snímku) by vyžadovala
+  i řez pokusů ze snímku a nový výsledek při nesouladu – nepřiměřené.
+- **`zmeny` po zavření DB** skončí (sleduje `zdravi` = `ZAVRENA`); po výměně DB (obnova, klon) se UI přihlásí
+  k nové instanci core.
 
 ## 4. Testy
 
 `HistorieTest` (řazení, stránkování, filtry, záporné storno, způsob platby, detail prodeje s položkami a stornem,
 `zbytekKStornu`, `puvodni`, pokusy s kódem/varováním/`transactionId`/`zpravaFs`, `NeniTrzba`, `lhuta` 24/48 h
 a `vBudoucnosti`, `zmeny` po prodeji, po pokusu (potvrzení i odmítnutí), po `znovuZaradit`/`znovuZaraditVse`
-a po `uvolnitBlokaci`, `Zavreno` po zavření), `ZnovuZaraditVseTest` (`NeniCo`, audit a počet, data beze změny, opakovaný kód
-→ `SYSTEMOVA` viditelná a uvolnitelná, `Zavreno`), `transactionId` v `Ceka`/`Odmitnuta`.
+a po `uvolnitBlokaci`, `zmeny` skončí po zavření, `Zavreno` po zavření, `DbNedostupna`, řazení při hodinách
+posunutých zpět, filtr + kurzor), `ZnovuZaraditVseTest` (`NeniCo`, audit a počet, data beze změny, opakovaný kód
+→ `SYSTEMOVA` viditelná a uvolnitelná, při blokaci `CERTIFIKAT_ODMITNUT` se nic neodešle a kód 4 zůstane `CEKA`,
+`Zavreno`), `transactionId` v `Ceka`/`Odmitnuta` (i když poslední pokus `PROBIHA`).
 
 ## 5. Dopady
 
 - `shared` `FakeFronta` (commonTest) dostane `znovuZaraditVse` už v C2 (jinak by `:shared` testy nešly přeložit);
   UI session (U3) na to navazuje.
 - UI filtr „Storna“ = `FiltrHistorie(typ = STORNO)`.
-- `16` kap. 3 (přehled rozhraní: `znovuZaraditVse(): Int`) a `36` kap. 10.1 (REQ 8, 17, 19 hotovo) – mění řídicí
-  session / dokumentarista.
+- `16` kap. 3 (přehled rozhraní: `znovuZaraditVse(): Int` → `HromadnyZasah`) a `36` kap. 10.1 (REQ 8, 17, 19
+  hotovo) – mění řídicí session / dokumentarista. `17` (oblast „2, 3, 6, 7“) může odkázat na hromadné zařazení (R29,
+  kap. 3 zde).
+- **K zapsání, mimo C2 (kontrolor-eet, starší stav):** párování N11 podle `puvodni_porad_cis` (`trzba_storno`,
+  `sumaStoren`, `historieStorna`) nebere ohled na `duvod_bez_vazby`. Vratka `JINE_ZARIZENI` s cizím 10místným číslem,
+  které se později shoduje s vlastním číslem prodeje, by se započetla do jeho zbytku (konzervativně – zbytek jen
+  sníží, dvojí vratku nepovolí). Případná oprava (párovat jen `PRODEJ_NEDOSTUPNY`) mění trigger, `sumaStoren`
+  i `historieStorna` najednou – posoudit v C3 (vratka bez vazby).
