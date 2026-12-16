@@ -27,6 +27,13 @@
 
 ## 1. Rozdělení do PR
 
+**Změna plánu (autor, 16. 12. 2026):** priorita je funkčnost pro stánkaře – předvolba nebo částka → Hotově, nebo QR → Zaplaceno → EET.
+- **PIN (U2a) odložen**; rozpracovaná větev `feat/ui-u2a-pin` (hotová a zrevidovaná) čeká. Citlivé akce do té doby bez PINu (jen potvrzovací dialog tam, kde je uveden).
+- **Zámek orientace na výšku** (Android `screenOrientation`, iOS `Info.plist`) – #86.
+- **QR platba bez PINu a bez auditu `ZMENA_PRODEJCE`** – ruší se podmínka `34` U13 / bezpecak V1 a [REQ 20] (`UcetPoZmene`). Účet pro QR (IBAN nebo číslo účtu) se zadává v onboardingu i v Nastavení spolu se jménem a adresou prodejce (NOT NULL), obyčejné uložení se stávajícími CHECKy. Core API: `prodejce()`/`ulozProdejce()`, `qrOkamzita`/`nastavQrOkamzita`, volitelně [REQ 6] (core session „C-QR“). **První QR PR jen na celou částku**, kombinovaná platba ([REQ 22]) ve druhém kroku.
+- **Pořadí:** na výšku → úprava předvoleb (`core.predvolby`, #81) → QR (celá částka) → QR kombinovaná (REQ 22) → U2b potvrzení času (po C0; scénář kap. 2.1).
+- **`bezpecak`** jen u odesílání do EET a klíče certifikátu (pravidlo úměrnosti autora).
+
 ### 1.1 Doporučená varianta (A)
 
 | PR | Obsah | Závisí na | Agenti (`15`) | Odhad |
