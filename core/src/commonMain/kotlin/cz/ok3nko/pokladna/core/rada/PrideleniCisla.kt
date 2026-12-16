@@ -90,7 +90,7 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
     /** Verdikt s tokenem (lze-li potvrdit); token 2a nese odchylku a `kryje`. */
     private fun neverohodnyCas(v: VerdiktHodin.Neverohodne, ted: Long): ProdejVysledek.NeverohodnyCas {
         val token = if (v.potvrditLze) TokenPotvrzeni(ted, v.duvod, core.prostredi, v.odchylkaMs, v.kryje) else null
-        return ProdejVysledek.NeverohodnyCas(v.duvod, token, v.ocekavanyCas, v.kryje)
+        return ProdejVysledek.NeverohodnyCas(v.duvod, token, v.ocekavanyCas, v.kryje, v.mez, ted)
     }
 
     /**
@@ -195,6 +195,17 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
     }
 
     /**
+     * `overCas` (docs/36 REQ 1): kroky přidělení před číslem (zařízení, hodiny se stejnými vstupy) bez čísla, tržby,
+     * rezervace a auditu. `null` = čas věrohodný, jinak výsledek s tokenem (lze-li potvrdit). Neověřené zařízení
+     * hlásí jako prodej ([ZarizeniNeovereneException] → rollback, nic se nezapíše).
+     */
+    fun PokladnaDb.overCasBezProdeje(): ProdejVysledek.NeverohodnyCas? {
+        check(core.driver.currentTransaction() != null) { "overCas jen v zápisové transakci" }
+        core.overZarizeniProProdej() // [MERGE] (c): stejné jako v predProdejem
+        return hodinyBezAuditu(core.ted())
+    }
+
+    /**
      * Potvrzení času obsluhou (P2 A, P1 A; kap. 4.5): verdikt se přepočítá s čerstvým časem; zapíše se jen
      * při stejném důvodu, který lze potvrdit, a |teď − token| ≤ 600 s. Jinak nový verdikt s novým tokenem.
      */
@@ -207,7 +218,7 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
         // v == null: čas je teď věrohodný, není co potvrzovat
         val v = KontrolaHodin.vyhodnot(ted, vstupyHodin(ted, cas = vstupCasu(ted))) as? VerdiktHodin.Neverohodne
             ?: return null
-        val platny = token.prostredi == core.prostredi && v.duvod == token.duvod && v.potvrditLze &&
+        val platny = !token.testovaci && token.prostredi == core.prostredi && v.duvod == token.duvod && v.potvrditLze &&
             abs(ted - token.ted) <= OKNO_TOKENU_S && souhlasiOdchylka(v, token)
         if (!platny) return neverohodnyCas(v, ted)
         val s = ciselnaRadaQueries.snimekId().executeAsOne()

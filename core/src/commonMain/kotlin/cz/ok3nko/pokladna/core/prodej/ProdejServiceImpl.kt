@@ -335,6 +335,10 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
         }
     }
 
+    override suspend fun overCas(): ProdejVysledek<Unit> = transakce {
+        with(pc) { overCasBezProdeje() }?.let { Interni.Odmitnuto(it) } ?: Interni.Ok(Unit)
+    }
+
     override suspend fun potvrdCasTelefonu(token: TokenPotvrzeni): ProdejVysledek<Unit> {
         // potvrzení 2a se do paměti (`StavCasu`, spotřeba) dostane až po commitu (docs/29 kap. 3.2; bez „fantomu“)
         var nove: PotvrzeniOdchylky? = null

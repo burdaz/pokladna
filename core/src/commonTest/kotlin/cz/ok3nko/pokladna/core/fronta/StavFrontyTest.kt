@@ -40,6 +40,14 @@ class StavFrontyTest {
         return fronta.stav.value
     }
 
+    /** REQ 14: `POCATECNI` nese `prepocteno = false`, každý stav z přepočtu `true`. */
+    @Test
+    fun prepocteno() = sCore { a ->
+        assertEquals(false, StavFronty.POCATECNI.prepocteno)
+        val c = FrontaTest(a).otevri(trzeb = 0)
+        assertEquals(true, c.stav().prepocteno)
+    }
+
     @Test
     fun lhutyHraniceAVBudoucnosti() = sCore { a ->
         val f = FrontaTest(a)

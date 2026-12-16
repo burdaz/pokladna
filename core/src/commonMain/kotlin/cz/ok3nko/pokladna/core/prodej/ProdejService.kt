@@ -15,6 +15,7 @@ import cz.ok3nko.pokladna.core.model.ZpusobVraceni
  * **Požadavek fáze 4:** UI volá prodej ve scope nezávislém na obrazovce; po zrušení nebo nejasném výsledku
  * načte [posledniTrzba], aby nevznikl dvojí prodej.
  */
+@Suppress("TooManyFunctions") // jedna veřejná služba prodeje (docs/25 kap. 2.1)
 interface ProdejService {
     /** T1: celá částka hotově; [doplnek] zaokrouhlení (spočítá `core`) nebo spropitné. */
     suspend fun prodejHotove(
@@ -83,6 +84,19 @@ interface ProdejService {
 
     /** Propadlá čísla uzavřená v `[od, doExkl)` (kap. 7); chyba čtení ≠ prázdný seznam. */
     suspend fun propadlaCisla(od: Long, doExkl: Long): ProdejVysledek<List<PropadleCislo>>
+
+    /**
+     * Kontrola hodin **bez prodeje** (docs/36 REQ 1): stejné vstupy jako přidělení čísla (rozhodnutí o zařízení,
+     * vlastní záznamy, kotva 2a, odložené DB, trezor v PRODUKCI, jedno čtení v zápisové transakci), ale číslo se
+     * nepřidělí, tržba ani rezervace nevznikne a nezapíše se **žádný audit** (ani blokace, ani automatické potvrzení
+     * kotvou – ten se zapíše až při dalším prodeji). Jediné vedlejší efekty jsou paměťové, stejné jako u prodeje:
+     * přepočet pásma a `StavCasu` z kotvy.
+     *
+     * [ProdejVysledek.Ok] = čas je věrohodný; [ProdejVysledek.NeverohodnyCas] s tokenem (lze-li potvrdit) použitelným
+     * v [potvrdCasTelefonu] stejně jako token z prodeje. Neověřené zařízení (`ZarizeniNeovereno`), `RestartRady` a
+     * režim `JenOvereni` se hlásí jako u prodeje. `core` žádný PIN nevyžaduje – ověření obsluhy je věcí UI.
+     */
+    suspend fun overCas(): ProdejVysledek<Unit>
 
     /** P2 A / P1 A: potvrzení času nebo data obsluhou (UI za PINem); verdikt se v transakci přepočítá. */
     suspend fun potvrdCasTelefonu(token: TokenPotvrzeni): ProdejVysledek<Unit>
