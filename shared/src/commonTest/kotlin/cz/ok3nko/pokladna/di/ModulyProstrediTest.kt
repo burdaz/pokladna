@@ -7,7 +7,11 @@ import cz.ok3nko.pokladna.core.platform.PlanovacOdesilani
 import cz.ok3nko.pokladna.core.platform.UlozisteKlicu
 import cz.ok3nko.pokladna.core.platform.ZarizeniTrezor
 import cz.ok3nko.pokladna.pozadi.PlanovacPopredi
+import cz.ok3nko.pokladna.pozadi.PlanovacPozadi
+import cz.ok3nko.pokladna.pozadi.Popredi
+import cz.ok3nko.pokladna.pozadi.RelaceDb
 import cz.ok3nko.pokladna.pozadi.RelacePokladny
+import cz.ok3nko.pokladna.pozadi.StavPopredi
 import cz.ok3nko.pokladna.pozadi.StavRelace
 import cz.ok3nko.pokladna.prostredi.DuvodBlokace
 import cz.ok3nko.pokladna.prostredi.ID_LADICI
@@ -16,7 +20,14 @@ import cz.ok3nko.pokladna.prostredi.OvereneProstredi
 import cz.ok3nko.pokladna.prostredi.StavStartu
 import cz.ok3nko.pokladna.prostredi.VstupyPojistky
 import cz.ok3nko.pokladna.prostredi.modulyGrafu
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import kotlin.test.Test
@@ -25,6 +36,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /** Graf Povoleno: úplnost platformních služeb (docs/32 kap. 8a.2, O-8a-4) a hradlo Zablokovano. */
 class ModulyProstrediTest {
@@ -64,10 +77,48 @@ class ModulyProstrediTest {
                 assertNotNull(app.koin.get<PlanovacPopredi>())
                 assertNotNull(app.koin.get<ZarizeniTrezor>())
                 assertNotNull(app.koin.get<Hodiny>())
+                // služby, které si lambda otevření bere až při otevření (chybějící = tiché vypnutí evidence)
+                assertNotNull(app.koin.get<UlozisteKlicu>())
+                assertNotNull(app.koin.get<StavPopredi>())
+                assertNotNull(app.koin.get<PlanovacPozadi>())
+                assertNotNull(app.koin.get<PlatformaPozadi>())
+                assertNotNull(app.koin.get<RelaceDb>())
                 assertIs<StavRelace.Neotevreno>(app.koin.get<RelacePokladny>().stav.value)
             } finally {
                 app.close()
             }
+        }
+    }
+
+    /**
+     * Zapojení startu: `spustPlanovani` → první viditelnost → `RelaceDb.poPrvnimPopredi` → lambda otevření. Platforma
+     * bez I/O (`ulozisteDb` hází), takže otevření skončí `Chyba(NeocekavanaChyba)` – důkaz, že se o otevření pokusilo.
+     * Před první viditelností se nic neotevírá (start procesu bez UI DB nezakládá).
+     */
+    @Test
+    fun startPlanovaniOtevreDbAzPriPrvnimPopredi() = runTest {
+        val overene = OvereneProstredi.vyhodnot(ladici)
+        val popredi = MutableStateFlow(Popredi(viditelne = false, odemceno = false))
+        val stavPopredi = object : StavPopredi {
+            override val stav: StateFlow<Popredi> = popredi
+        }
+        val platforma = falesnaPlatforma(stavPopredi = stavPopredi)
+        val app = koinApplication {
+            modules(modulyGrafu(overene) + platformniModulPovoleno(overene, platforma, emptyList()))
+        }
+        try {
+            spustPlanovani(app.koin)
+            val relace = app.koin.get<RelacePokladny>()
+            withContext(Dispatchers.Default) { delay(CEKANI_BEZ_POPREDI) }
+            assertIs<StavRelace.Neotevreno>(relace.stav.value)
+
+            popredi.value = Popredi(viditelne = true, odemceno = true)
+            val vysledek = withContext(Dispatchers.Default) {
+                withTimeout(LIMIT_OTEVRENI) { relace.stav.first { it is StavRelace.Chyba } }
+            }
+            assertIs<OtevreniVysledek.NeocekavanaChyba>(assertIs<StavRelace.Chyba>(vysledek).vysledek)
+        } finally {
+            app.close()
         }
     }
 
@@ -97,5 +148,10 @@ class ModulyProstrediTest {
         } finally {
             app.close()
         }
+    }
+
+    private companion object {
+        val CEKANI_BEZ_POPREDI = 200.milliseconds
+        val LIMIT_OTEVRENI = 5.seconds
     }
 }

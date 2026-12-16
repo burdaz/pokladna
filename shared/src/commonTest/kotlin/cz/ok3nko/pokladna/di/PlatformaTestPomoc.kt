@@ -33,11 +33,14 @@ internal object FalesnyStavPopredi : StavPopredi {
 }
 
 /** Platforma s lambdami bez I/O (`error` při zavolání) – graf se z ní složí, ale nic se neotevře. */
-internal fun falesnaPlatforma(produkcePovolena: Boolean = true): PlatformaPozadi = PlatformaPozadi(
+internal fun falesnaPlatforma(
+    produkcePovolena: Boolean = true,
+    stavPopredi: StavPopredi = FalesnyStavPopredi,
+): PlatformaPozadi = PlatformaPozadi(
     ulozisteDb = { error("bez I/O") },
     trezor = { FalesnyTrezor },
     hodiny = FalesneHodiny,
-    stavPopredi = FalesnyStavPopredi,
+    stavPopredi = stavPopredi,
     pozadi = PlanovacPozadiLog(null),
     verzeAplikace = { error("bez I/O") },
     produkcePovolena = produkcePovolena,

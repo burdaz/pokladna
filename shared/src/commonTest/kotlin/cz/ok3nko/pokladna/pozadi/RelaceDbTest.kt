@@ -56,6 +56,16 @@ class RelaceDbTest {
     }
 
     @Test
+    fun nezdareneOtevreniSeZopakujePriNavratuDoPopredi() = runTest {
+        val z = Zaznam { OtevreniVysledek.ChybaIo(kod = 1) }
+        val r = relace(backgroundScope, setOf(pg), z)
+        r.poPrvnimPopredi()
+        assertIs<StavRelace.Chyba>(r.stav.value)
+        r.poNavratu(odemceno = false)
+        assertEquals(listOf(pg to Zalozeni.ZALOZIT, pg to Zalozeni.ZALOZIT), z.volani)
+    }
+
+    @Test
     fun dbMimoPovoleneSeNeotevre() = runTest {
         val z = Zaznam()
         val r = relace(backgroundScope, setOf(pg), z)

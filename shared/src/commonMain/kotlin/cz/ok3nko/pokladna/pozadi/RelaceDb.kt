@@ -77,8 +77,15 @@ internal class RelaceDb(
         }
     }
 
-    /** Návrat do popředí: přepočet času proti FS a při odemčení i dávka `POPREDI`. */
+    /**
+     * Návrat do popředí: přepočet času proti FS a při odemčení i dávka `POPREDI`. Nevyšlo-li dosud otevření (např.
+     * přechodná `ChybaIo` nebo nedostupný trezor při prvním ON_START), zkusí se znovu jako při prvním popředí.
+     */
     suspend fun poNavratu(odemceno: Boolean) {
+        if (jadra.value.isEmpty()) {
+            poPrvnimPopredi()
+            return
+        }
         for ((p, core) in jadra.value) {
             try {
                 core.prepocitejCas()
@@ -138,9 +145,3 @@ private fun popis(v: OtevreniVysledek): String = when (v) {
 }
 
 private fun okZ(core: PokladnaCore): OtevreniVysledek.Ok = OtevreniVysledek.Ok(core, core.upozorneni.value)
-
-/**
- * Guard proti druhému otevření: ve stavu `Otevreno` se vrátí existující `Ok` (nikdy druhé `PokladnaCore` nad stejnou
- * DB, nikdy zavření běžící instance); jinak `null` = otevřít.
- */
-internal fun existujiciOk(stav: StavRelace): OtevreniVysledek.Ok? = (stav as? StavRelace.Otevreno)?.let { okZ(it.core) }
