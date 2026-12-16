@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import cz.ok3nko.pokladna.core.cas.PasmoCasu
 import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.jadro.BarvaChipu
+import cz.ok3nko.pokladna.prodej.AkceNastaveniCasu
 import cz.ok3nko.pokladna.prodej.textBlokaceSPoznamkou
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.chip_unknown
@@ -55,9 +56,10 @@ class StavEetAkce(
     val onOdeslatNyni: () -> Unit,
     val onZkusitZnovu: (Blokace) -> Unit,
     val onImportovatCertifikat: () -> Unit,
+    val onNastavitCas: () -> Unit,
 ) {
     companion object {
-        val Zadne = StavEetAkce({}, {}, {}, {})
+        val Zadne = StavEetAkce({}, {}, {}, {}, {})
     }
 }
 
@@ -97,7 +99,7 @@ fun StavEetObsah(uiState: StavEetUiState, akce: StavEetAkce, modifier: Modifier 
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }
-            CasKarta(uiState)
+            CasKarta(uiState, akce)
             uiState.blokace.forEach { b -> BlokaceKarta(b, akce) }
             uiState.akce.vysledek?.let {
                 Text(text = stringResource(textVysledku(it)), style = MaterialTheme.typography.bodyMedium)
@@ -110,7 +112,7 @@ fun StavEetObsah(uiState: StavEetUiState, akce: StavEetAkce, modifier: Modifier 
 }
 
 @Composable
-private fun CasKarta(uiState: StavEetUiState) {
+private fun CasKarta(uiState: StavEetUiState, akce: StavEetAkce) {
     val c = uiState.cas ?: return
     val text = if (c.pasmo == PasmoCasu.NEOVERENO) {
         stringResource(Res.string.eet_time_unverified)
@@ -118,6 +120,10 @@ private fun CasKarta(uiState: StavEetUiState) {
         stringResource(Res.string.eet_time_deviation, (c.odchylkaS ?: 0L).let { if (it < 0) -it else it })
     }
     Text(text = text, style = MaterialTheme.typography.bodyLarge)
+    // odchylka z varování a kritického pásma se řeší nastavením času telefonu
+    if (c.pasmo == PasmoCasu.VAROVANI || c.pasmo == PasmoCasu.KRITICKE) {
+        AkceNastaveniCasu(uiState.nastaveniCasu, akce.onNastavitCas)
+    }
 }
 
 @Composable

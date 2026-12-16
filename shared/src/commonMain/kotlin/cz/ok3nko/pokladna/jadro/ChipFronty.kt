@@ -45,6 +45,8 @@ enum class BarvaChipu { NEUTRALNI, ZELENA, ZLUTA, CERVENA }
  * neutrální „Nic nečeká“ ([StavFronty.POCATECNI] se od klidné prázdné fronty neliší, [REQ] příznak `prepocteno`;
  * před prvním přepočtem je to jen okamžik po otevření DB). Bez jádra (fronta neznámá) platí [ChipFronty.Neznamy].
  */
+// TODO(U1, docs/36 kap. 2.1, REQ 13 a 14): chip `POCATECNI`/klid podle příznaku `prepocteno` a továrny `Jadro`
+// přijdou až s C0 v `core`; do té doby se neimplementují.
 fun chipFronty(f: StavFronty): ChipFronty = when {
     f.aktivni is AktivitaFronty.Neaktivni -> ChipFronty.OdesilaniVypnuto
     f.po48h > 0 || f.odmitnute > 0 || f.blokace.isNotEmpty() -> ChipFronty.ZasahNutny

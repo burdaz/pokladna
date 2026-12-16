@@ -44,9 +44,10 @@ internal val appModule = module {
     }
 
     viewModelOf(::StartViewModel)
-    viewModel { ProdejViewModel(get(), get(), get(), get(), getOrNull()) }
+    // SpousteciNastaveni registruje jen platformní modul (Android; iOS bez otevření) → getOrNull
+    viewModel { ProdejViewModel(get(), get(), get(), get(), getOrNull(), getOrNull()) }
     viewModel { params -> PotvrzeniViewModel(params.get(), get(), get(), get(), get()) }
-    viewModelOf(::StavEetViewModel)
+    viewModel { StavEetViewModel(get(), get(), get(), getOrNull()) }
     viewModel { OnboardingViewModel(get()) }
     viewModel { CertifikatViewModel(get(), get<SestaveniInfo>()) }
     viewModelOf(::NastaveniViewModel)

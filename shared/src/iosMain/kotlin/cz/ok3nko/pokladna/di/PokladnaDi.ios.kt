@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.di
 
+import cz.ok3nko.pokladna.cas.modulNastaveniCasu
 import cz.ok3nko.pokladna.core.db.ulozisteDb
 import cz.ok3nko.pokladna.log.inicializujLogovani
 import cz.ok3nko.pokladna.prostredi.provedStart
@@ -25,7 +26,7 @@ fun startPokladnaDi() {
                     single { logovani }
                     single { logovani.logger }
                 }
-                includes(platformniModulPovoleno(stav, platformaDb, emptyList()))
+                includes(platformniModulPovoleno(stav, platformaDb, listOf(modulNastaveniCasu())))
             }
         },
     )
