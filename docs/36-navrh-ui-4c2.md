@@ -1,6 +1,6 @@
 # 36 – Návrh: UI 4c-2 (produkční onboarding, nastavení, PIN, QR, historie, storno, účtenka)
 
-**Verze 2.1, 15. 12. 2026 – po 2 kolech review (`oponent`, `kontrolor-eet`, `bezpecak`), čeká na schválení autorem.** Jen návrh (obrazovky, toky, rozhraní, rozdělení do PR); žádný kód. Modul `shared` (Compose MP); iOS se jen kompiluje. **[D]** = drobnost zvolená doporučenou variantou, k potvrzení autorem; bezpečnostní a EET rozhodnutí jsou otázky v kap. 9. Vypořádání review: kap. 11.
+**Verze 3, 16. 12. 2026 – schváleno autorem 16. 12. 2026** (v2.1 po 2 kolech review `oponent`, `kontrolor-eet`, `bezpecak`; v3 rozhodnutí autora Q1–Q8, kap. 9). Jen návrh (obrazovky, toky, rozhraní, rozdělení do PR); žádný kód. Modul `shared` (Compose MP); iOS se jen kompiluje. **[D]** = drobnost zvolená doporučenou variantou, k potvrzení autorem; bezpečnostní a EET rozhodnutí jsou otázky v kap. 9. Vypořádání review: kap. 11.
 
 **Vazby:** `33` v2.1 (kap. 10, 11, 12, 14) · `34` (QR, účtenka; U13, U24) · `35` (schéma, PR A–D) · `25` kap. 5, 17 · `26` D1 · `28` · `17` kap. 7 · `32` kap. 8, 8a (7d1) · `31` · `06` kap. 3–7 · `12` fáze 4.
 
@@ -166,7 +166,7 @@ interface OvereniObsluhy {
 
 ### 3.2 Bez PINu a rozpor `35`
 
-Bez PINu potvrzovací dialog s větou specifickou pro akci, výchozí fokus „Zrušit“, potvrzení jiným tlačítkem v jiné poloze; storno dialog má větu „Nelze vzít zpět“. **[Q 3]:** u účtu QR, obnovy zálohy a ročního mazání vyžadovat systémový zámek zařízení, je-li nastaven (`35` Z-4 chce u mazání systémový zámek – sjednocení v [Q 3]).
+Bez PINu potvrzovací dialog s větou specifickou pro akci, výchozí fokus „Zrušit“, potvrzení jiným tlačítkem v jiné poloze; storno dialog má větu „Nelze vzít zpět“. **[Q 3] B (autor):** bez PINu **vždy jen potvrzovací dialog**, systémový zámek zařízení se nepoužije ani u účtu QR, obnovy zálohy a ročního mazání (dopad: `35` Z-4 upravit, kap. 10.2).
 
 ### 3.3 Uložení, pokusy a zapomenutý PIN (návrh pro `bezpecak`, [Q 2])
 
@@ -357,6 +357,19 @@ VM v `commonTest` s fake `Jadro` ([REQ 13]); preview světlý/tmavý, velké pí
 
 ## 9. Otázky pro autora (doporučená první)
 
+**Rozhodnutí autora (16. 12. 2026):**
+- **Q1 A** – 11 UI PR + 5 PR `core` (kap. 1.1).
+- **Q2 A** – PIN jen se zámkem zařízení; zmizí-li zámek, vypnutí po 72 h; data se nikdy nemažou.
+- **Q3 B** – bez PINu u citlivých akcí **vždy jen potvrzovací dialog**; systémový zámek se nepoužije ani u účtu QR, obnovy zálohy a ročního mazání (kap. 3.2; dopad `35` Z-4, kap. 10.2).
+- **Q4 A** – audit změny účtu QR: starý i nový účet jako kód banky + poslední 4 číslice.
+- **Q5 A** – u odmítnuté tržby primárně Zařadit znovu, storno sekundárně s varováním.
+- **Q6 A** – spropitné ne v 4c-2.
+- **Q7 A** – v 4c-2 jen odeslání stejných dat; způsob nápravy (`26` D1) rozhodne autor zvlášť před ostrým provozem.
+- **Q8 A** – vratka bez vazby je podmínkou ostrého provozu ([REQ 23] v C3, tlačítko v U4).
+- **Drobnosti [D]** platí podle doporučení.
+
+Původní znění otázek:
+
 **[Q 1] Rozdělení 4c-2.** **A (Recommended):** 11 UI PR + 5 PR `core` (kap. 1.1) · B 5 větších PR · C produkční onboarding dřív.
 
 **[Q 2] Zapomenutý PIN (`bezpecak`).** **A (Recommended):** PIN lze zapnout jen se zámkem zařízení; zmizí-li zámek, PIN se vypne se zpožděním 72 h (banner, zrušitelné správným PINem, audit); obnova zámkem; nikdy mazání dat · B zpožděné vypnutí vždy jako druhá cesta (i se zámkem) · C jen vymazání dat aplikace (ztráta evidence).
@@ -412,7 +425,7 @@ VM v `commonTest` s fake `Jadro` ([REQ 13]); preview světlý/tmavý, velké pí
 | `00` | řádek `36` |
 | `33` kap. 12 | odkaz na `36` |
 | `12` fáze 4 | rozepsat na C0–C4, U1–U10b; **vratka bez vazby** jako podmínka ostrého provozu ([Q 8]); odškrtávat po merge |
-| `34` kap. 14, `35` | U13 → U7/U8; PR B napojí `Predvolby` a `EvidenceUctenekDb` do `PokladnaCore`; **rozpor `06` kap. 7 × `34` U7** (text „čeká na potvrzení“) sjednotit; `35` Z-4 (roční mazání bez PINu = zámek) × [Q 3] |
+| `34` kap. 14, `35` | U13 → U7/U8; PR B napojí `Predvolby` a `EvidenceUctenekDb` do `PokladnaCore`; **rozpor `06` kap. 7 × `34` U7** (text „čeká na potvrzení“) sjednotit; **`35` Z-4 upravit:** roční mazání bez PINu = jen potvrzovací dialog, bez systémového zámku ([Q 3] B, autor 16. 12. 2026) |
 | `28` | REQ 19 |
 | `32` kap. 8a | 7d1 vlastní `ModulyProstredi`/`RelacePokladny`, pevné místo v pořadí |
 | `kontrola-manifestu` (M8) | allowlist `USE_BIOMETRIC` (U2) |
