@@ -306,6 +306,8 @@ interface EetFronta {
  * v3.10 (`28`): `monotonicMs` počítá i hluboký spánek (elapsedRealtime / uptime se spánkem), `ted()` = `epochSecondsNow`.
  * v3.11 (PR 8, `29` kap. 2.3, 19): `monotonicVcetneSpanku` (výchozí `false`, konzervativně; `true` až po kontraktním testu PR 7 na zařízení).
  * Bez příznaku se kotva neextrapoluje přes spánek a kontrola spánku za běhu se nepoužije.
+ * PR 7a (`32` kap. 4): `SystemoveHodiny` (Android, `core/androidMain`; `elapsedRealtime` počítá spánek, backoff a limit dávky ho používají hned);
+ * příznak `monotonicVcetneSpanku` zůstává na Androidu `false` až do pilotu (Q5 B; `SPANEK_OVEREN_ANDROID`), `SpanekHodinTest` je jen podklad (`32` kap. 4.2).
  */
 interface Hodiny { fun ted(): Long; fun monotonicMs(): Long; val monotonicVcetneSpanku: Boolean get() = false }
 
@@ -335,7 +337,9 @@ interface ZarizeniTrezor {
     fun znackaInstalace(prostredi: EetEnvironment): Trezor<String>
     fun ulozZnackuInstalace(prostredi: EetEnvironment, uuid: String): Boolean
     val podporujeStavRady: Boolean                   // iOS true (Keychain přežije přeinstalaci), Android true podle [K6 A] (soubor mimo DB, PR 7)
-    val prechodneKody: Set<Int>                      // výchozí ∅, dodá PR 7 pro [K5 A]; dokud je prázdná, je každý kód „neočekávaný“
+    val prechodneKody: Set<Int>                      // výchozí ∅; Android (PR 7a) `{KOD_KEYSTORE_PRECHODNY}` pro [K5 A]; prázdná = každý kód „neočekávaný“
+    fun odlozVadnyStav(prostredi: EetEnvironment): Boolean = false   // PR 7a: cesta opravy `KOD_TREZOR_VADNY`, přejmenuje `…vadny-<epoch s>`, nikdy nemaže (`32` kap. 3.4)
+    val produkcni: Boolean get() = false             // PR 7a: jen skutečný trvalý trezor zařízení; PRODUKCE s `false` se bez I/O neotevře
     fun stavyRady(prostredi: EetEnvironment): Trezor<List<StavRady>>    // všechny uložené (rok, Z, posledni), nejvýš 27; jen PRODUKCE
     fun ulozStavRady(prostredi: EetEnvironment, stav: StavRady): Boolean   // volá jen `StavRadyTrezor` (PR 5a), jen PRODUKCE; core v kroku 7 ne
     fun casFs(prostredi: EetEnvironment): Trezor<Long>               // [P1 A] poslední ověřený čas FS (`dat_prij`), jen PRODUKCE; abstraktní, bez výchozí implementace
@@ -344,6 +348,9 @@ interface ZarizeniTrezor {
 }
 data class StavRady(val rok: Int, val z: Int, val posledni: Long)   // rok 2026..2099, Z 1..9, posledni 1..9 999 999
 const val KOD_VYJIMKA_TREZORU: Int = Int.MIN_VALUE
+// Kódy platformy (PR 7a, `Platforma.kt`): KOD_TREZOR_IO −1001, KOD_TREZOR_VADNY −1002, KOD_KEYSTORE_PRECHODNY −1003 (isTransientFailure, API 33+), KOD_KEYSTORE −1004, KOD_TREZOR_NEPODPOROVAN −1005 (iOS do „iOS release“).
+// Android trezor (PR 7a, `32` kap. 3): značka = alias v AndroidKeyStore (HMAC-SHA256 `PURPOSE_SIGN`, nepoužívá se); stav řady a čas FS = soubor `noBackupFilesDir/trezor/stav-{produkce|playground}.v1` se součtem SHA-256;
+// čas FS mimo 1 767 222 000 ≤ c < 4 102 441 200 s → false (čtení i zápis); oprava `PokladnaCore.opravTrezor()` (NonCancellable, po Ok krok 7 znovu, maxima přidělená v běhu se zapíší do nového souboru).
 // Smlouva doplněná v PR 2b/2c (22 kap. 2.2; skutečný trezor PR 7, v 2b/2c jen fake):
 //  - ulozZnackuInstalace NAHRADÍ předchozí značku prostředí (Android: založí nový alias, ostatní eet-instalace-{prostredi}-* smaže);
 //  - znackaInstalace při více aliasech vrátí nejnovější, nebo Chybi, nikdy výjimku;
@@ -383,6 +390,7 @@ API je dostupné až po posledním kroku (K3). Kroky:
 
    Android: aplikace není direct-boot aware, takže DB v úložišti chráněném heslem je dostupná po prvním odemčení.
    **Krok 1a (PR 2c, `24` nález 14):** výjimka z `znackaInstalace` se obalem převede na `Nedostupny(KOD_VYJIMKA_TREZORU)` (dřív `NeocekavanaChyba`, která zastavila i doslání).
+   **PR 7a:** PRODUKCE se `ZarizeniTrezor.produkcni == false` se **neotevře** (odmítnutí bez I/O, jistič proti náhradě trezoru; `32` kap. 3.1, O-8a-2); playground ho nevyžaduje. Kroky otisku `sqlite_master` (před migrací, 6c) přibudou v PR 7b.
    **Pořadí kroků v kódu** je v `22` kap. 3.1 (`Chybi` se zjišťuje před otevřením, identita DB před migrací, `povolitZalozeni` v `ZalozeniDb`, mapování výjimek `22` kap. 4).
    **Předkontrola souborů (PR 1, společná pro všechny platformy, před otevřením, bez zápisu):** vadný stav je soubor chybějící nebo 0 B s `-wal` > 0 B (rollback `-journal` k prázdné DB nic nenese a vzniká běžně při založení), soubor 1–99 B, neplatná hlavička SQLite, záporná nebo novější `user_version`. Nic se nepřejmenuje ani nezapíše; PR 2b výsledek mapuje na `OtevreniVysledek` (`Poskozena`, `NovejsiSchema`, `Chybi`).
 2. **Poškození (K-1, N-3).** `Poskozena` vznikne jen ze tří příčin:
@@ -1752,11 +1760,12 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 | K3r import certifikátu „vypere“ nevyřešený klon | A4 | [K2 A] `KLON_INSTALACE(zjisteno)`; zbytek (přechodná chyba přesně na 1. startu klonu) přijat |
 | K4r stejný `.p12` na více zařízeních, Android ř. 9 bez vazby na instalaci | A4 | ř. 9 jen bez nevyřešeného klonu; iOS vazba na `instalace` jen proti přeinstalaci; Android přijato |
 | K6r nečitelná odložená DB → neznámé Z | A4 | [K3 A] neúplná volba, výslovné potvrzení obsluhy (PR 5) |
-| K8r trvale nedostupný nebo vyhazující trezor, trvale nezapsaná značka | A4 | [K5 A] po > 72 h při tržbách v DB prodej stojí (fronta běží); neočekávaná chyba = každý kód, dokud PR 7 nedodá `prechodneKody` |
+| K8r trvale nedostupný nebo vyhazující trezor, trvale nezapsaná značka | A4 | [K5 A] po > 72 h při tržbách v DB prodej stojí (fronta běží); neočekávaná chyba = každý kód mimo `prechodneKody` (Android od PR 7a `{KOD_KEYSTORE_PRECHODNY}`, iOS do „iOS release“ ∅) |
 | K10r podvržený soubor v adresáři DB (chyba parseru, nekonečné čtení) | A2, A4 | zpevněné čtení `24` 5.3: `lstat`/`NOFOLLOW`, limity, `DEFENSIVE`, `trusted_schema=OFF`, `cell_size_check`, `mmap_size=0`, allowlist DDL, jen literální `SELECT` s `LIMIT`, časový rozpočet 2 s/soubor a 5 s celkem; kontrola Z14a–d |
 | K11r iOS přímý přenos zařízení × `isExcludedFromBackup` | A4 | neověřeno, ověřit v PR 7 |
 | K14r `CIZI_ZNACKA` není plně vázaný na zařízení (root, zásah do Keychainu) | A4 | přijato, root/jailbreak mimo rozsah (U7) |
 | K15r osamělý odlehlý rok v trezoru | A4 | vylučuje jen svá Z; kontrolu hodin ani restart neblokuje bez potvrzení (kap. 6.2) |
+| Vadný nebo podvržený soubor trezoru (stav řady, čas FS) – PR 7a | A4 | součet SHA-256 chrání proti poškození, ne útočníkovi (`32` kap. 10, H-T1); čtení `NOFOLLOW_LINKS`, limit 16 KiB, vadný → `KOD_TREZOR_VADNY` bez přepisu; oprava jen přejmenováním (nikdy mazání) s auditem, maxima jen z paměti běhu, nikdy z DB (`32` kap. 3.4) |
 | Záměna `.p12` mezi prostředími | A6 | kontrola vydavatele (N-4) |
 | Nevěrohodné hodiny → špatné `dat_trzby` a rok čísla | A3, A4 | kontrola D-d, `ODCHYLKA_CASU` |
 | U2 podvržená odpověď | A2 | TLS bez výjimek, kontrola POK/UUID/`test`; ověření podpisu odpovědi je brána v kódu (B-2, kap. 7), do fáze 5 produkce nepovolená |

@@ -1272,7 +1272,7 @@ Testy jsou v `commonTest` (JVM, iOS simulátor, Android). Fake: hodiny, trezor (
 | `DataTrzbyTest` + `KontrolaDatTest` (`eet`, P6 A) | `kontrolaDat` diferenciálně = `priprav`; vrací jen jména atributů; limit 512 B |
 | `kontrola-sql.sh --samotest` | Z14c, Z15, Z15b, Z15c, Z15d, Z16 včetně vzorků obejití (`"UPDATE " + "ciselna_rada"`, `driver.execute` mimo `db/`) |
 | `ZarizeniTrezorKontrakt` (úprava 2c) | pořadí vyklízení kap. 2.2 (minulé, budoucí nejvzdálenější, rok − 1; rok položky nikdy); `FakeTrezor` upraven |
-| `MereniProdejeTest` (opt-in) | Android 12, iPhone; vzorek s tržbami `POTVRZENA` a pokusy `PRIJATO` (oponent 6); scénář „potvrzení času před rokem“ (oponent N5) |
+| `MereniProdejeTest` (opt-in) | Android 12, iPhone; vzorek s tržbami `POTVRZENA` a pokusy `PRIJATO` (oponent 6); scénář „potvrzení času před rokem“ (oponent N5). **Stav PR 7a (15. 12. 2026): zatím jen kostra** (první prodej se skutečným trezorem, p50/p95/max na prázdné PRODUKČNÍ DB); roční a pětiletý vzorek a „potvrzení času před rokem“ zbývají – otevřená položka |
 
 Na zařízení: `:core:connectedAndroidDeviceTest` (API 31, 35), iOS simulátor. Při P6 A `:eet:jvmTest --rerun` včetně `GoldenTest`, `SignatureJvmTest` a `verify_template.py` (kontrolor 9).
 
@@ -1609,7 +1609,7 @@ Verdikty: `oponent`, `bezpecak` a `kontrolor-eet` – lze předložit autorovi, 
 | UI fáze 4 (Q7 A, přijaté riziko R18) | dvojí evidence u staré kopie DB (rezervace zaplacená a zaevidovaná ve ztraceném novějším stavu): před `zaevidujPropadlouQr` varovat s `pridelen`; při zjištění dvojí evidence náprava stornem |
 | UI fáze 4 (review 5b, oponent R-c) | před volbou Z při `RESTART_RADY` s otevřenou rezervací se zeptat „přišla platba za otevřenou QR?“ a při „ano“ zavolat `zaplacenoQr` (záznam stisku, Q7) |
 | fáze 4 – obnova (review 5b, oponent R-d) | vazba `QR_PO_RESTARTU` musí jít hned po svém čísle (trigger: nové číslo je poslední podle `rowid`) – přehrávání obnovy proto prokládá evidenci a audit |
-| PR 7 (review 5b, bezpecak Q7-1) | Q7 při nečitelném trezoru (čas FS nenačtený) přeskočí pravidlo hodin 4 – varianty (blokovat, nebo neúplnost) doplní PR 7 se skutečným trezorem |
+| PR 7 (review 5b, bezpecak Q7-1) | **Vyřešeno v PR 7a (Q6 A, P7-15; `32` kap. 3.10):** detail stisku `QR_PO_RESTARTU("zaplaceno;porad=<P>")` beze změny, ve stejné transakci hned za ním `NEVEROHODNY_CAS("qr;porad=<P>;hodiny=NEUPLNE")`; podmínka = čtení trezoru v tomto běhu selhalo (chyba, výjimka, časový limit), ne „čas FS nikdy nezapsán“; obě cesty stisku (Q7 i T2a/Q3 A); zápis jen `AuditProdeje.kt` (Z17), bez změny DDL; testy `QrPoRestartuTest`. Původně: Q7 při nečitelném trezoru přeskočí pravidlo hodin 4 – varianty (blokovat, nebo neúplnost) |
 | fáze 4 – export (review 5b, bezpecak Q8-1) | snímek konců `konce;rady=…` nerozlišuje zdroj čísla (trezor jako dolní mez × odložená DB); rozlišení případně doplnit (např. `;zdroj=`) |
 | `21` | checklist: `MIN_CAS_KODU_S`; žádný release s PR 5 bez PR 6 |
 | `11` | Z14c, Z15, Z15b, Z15c, Z16; `MereniProdejeTest` |

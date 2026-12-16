@@ -1,6 +1,6 @@
 # 32 – Návrh: práce na pozadí a platformní služby Androidu (PR 7 `feat/shared-pozadi`)
 
-**Stav: návrh v3, schválen autorem 15. 12. 2026** (Q1–Q8 rozhodnuty, kap. 14; [ODCHYLKA] P7-8 schválena autorem). Po 2 kolech review a cíleném ověření kap. 8a a 5.4 (kap. 17.5). Zadání: `12` fáze 3 „Práce na pozadí (PR 7)“, „Ochrana dat v aplikaci“, „Ověřit tvrzení `PRIVACY.md`“; rozhodnutí autora 15. 12. 2026: **teď jen Android, iOS až ve fázi „iOS release“**. Výjimka z brány S1–S5 platí (autor 14. 12. 2026). Základ: `main` `c3296e2` (PR 8 #68 a #69 mergnuté).
+**Stav: návrh v3.1 – implementace 7a hotová (kap. 17.6); návrh v3 schválen autorem 15. 12. 2026** (Q1–Q8 rozhodnuty, kap. 14; [ODCHYLKA] P7-8 schválena autorem). Po 2 kolech review a cíleném ověření kap. 8a a 5.4 (kap. 17.5). Zadání: `12` fáze 3 „Práce na pozadí (PR 7)“, „Ochrana dat v aplikaci“, „Ověřit tvrzení `PRIVACY.md`“; rozhodnutí autora 15. 12. 2026: **teď jen Android, iOS až ve fázi „iOS release“**. Výjimka z brány S1–S5 platí (autor 14. 12. 2026). Základ: `main` `c3296e2` (PR 8 #68 a #69 mergnuté).
 
 **Historie:**
 
@@ -10,6 +10,7 @@
 | v2 | 15. 12. 2026 | 1. kolo review (OP-1–18, BZ-1–16, EET-1–8; kap. 17): rozdělení 7d na 7d1/7d2, testy `shared` na zařízení místo `androidApp`, ochrana běžícího workeru jen pro `eet-doslani`, upozornění R7 bez opakování a i z odložených DB, plán po `Limit` a při odchodu do pozadí, otevření DB při startu, otisk ze syrového textu s kontrolou před migrací a [ODCHYLKA] od „jako poškození“, `ProcessLifecycleOwner`, allowlisty M4/M8, kontrola AAB, `cross-platform-transfer`, otázka Q7-1, otázky autorovi sloučené na 8 |
 | v2.1 | 15. 12. 2026 | 2. kolo review (BZ-17–23, D1–D7, R2-1–5; kap. 17.4) a požadavky řídicí session: správný název `android.app.backup.PROPERTY_USE_RESTRICTED_BACKUP_MODE`, platná zástupná `teamId`, záznam neshody jako vlastní typ souboru, `ZALOZIT` až z prvního ON_START, trvalé omezení notifikací 1×/24 h, 7b až po 7a a po PR schématu z `35`, generátor otisku (kap. 5.4), nová kap. 8a „Rozhraní pro UI (fáze 4)“, upřesnění Q1, Q2, Q3, Q4, Q5, Q6 |
 | v3 | 15. 12. 2026 | **schváleno autorem**: Q1–Q4 A, **Q5 B** (příznak spánku `false` až do pilotu, test spánku se v 7a provede jen pro záznam), Q6–Q8 A; 7b koder sonnet; cílené ověření kap. 8a a 5.4 (kap. 17.5): `vyvojoveModuly()` ve zdrojových sadách debug/release, náhrady v balíčku `cz.ok3nko.pokladna.vyvoj` s kontrolou dexu v CI, `ZarizeniTrezor.produkcni` (7a), generátor otisku nemění množinu objektů a neběží v CI, vazba otisku na tagy a změny schématu; souběh s UI rozhodnut A (změny kap. 8a značené [v3]); PIN volitelný → „potvrzení obsluhou (PIN, je-li zapnutý)“ |
+| v3.1 | 15. 12. 2026 | implementace 7a (trezor Android, hodiny, oprava trezoru, `produkcni`, Q6 A): upřesnění kap. 3.3, 3.4, 3.10, 4.2, 11.1 podle skutečné implementace a rozhodnutí autora (oprava A, Q6 A); review implementace (kap. 17.6) |
 
 **Vazby:**
 
@@ -180,7 +181,7 @@ internal class AndroidZarizeniTrezor(
 
 ### 3.2 Značka instalace (AndroidKeyStore)
 
-- Alias `eet-instalace-{produkce|playground}-{uuid}`; klíč AES-256 `PURPOSE_ENCRYPT`, **bez autentizace a bez StrongBoxu** (`24` kap. 2.2, `31` kap. 4.2). Klíč se nepoužívá, nese jen alias.
+- Alias `eet-instalace-{produkce|playground}-{uuid}`; klíč **HMAC-SHA256 `PURPOSE_SIGN`**, **bez autentizace a bez StrongBoxu** (`24` kap. 2.2, `31` kap. 4.2). Klíč se nepoužívá, nese jen alias. **[ODCHYLKA] k potvrzení autorem (7a, 16. 12. 2026):** návrh předepisoval AES-256 `PURPOSE_ENCRYPT`, ale CI kontrola klíčů K1 (`tools/ci/kontrola-klice.sh`, `31` kap. 8.6) v produkčním kódu zakazuje jiný účel než podpis i volání `setUserAuthenticationRequired`. Bezpecak: HMAC je pro značku rovnocenný (mazání s daty aplikace, nepřenositelnost, žádná používaná schopnost) a lepší než výjimka v K1. Rozpoznání značky závisí jen na aliasu, ne na typu klíče.
 - `znackaInstalace`: jen aliasy přesně odpovídající `^eet-instalace-(produkce|playground)-[0-9a-f-]{36}$` pro dané prostředí; 0 → `Chybi`; 1 → `Nalezeno`; více → nejnovější podle `getCreationDate`, při shodě či chybějícím datu `Chybi`.
 - `ulozZnackuInstalace`: neplatné UUID → `false`; nejdřív založit nový alias, pak smazat ostatní aliasy **téhož prostředí, které projdou regexem výše** – `deleteEntry` se nikdy nezavolá na `eet-prod-*`/`eet-pg-*` ani jiný tvar [BZ-6]. Selhání mazání → `true` + log W.
 - `existujeAlias(alias, instalace)`: tvar podle `AliasKlice` (jinak `Nalezeno(false)`), `KlicoveUloziste.existuje(prostredi z prefixu, alias, null)` → `containsAlias`.
@@ -204,7 +205,8 @@ sha256=<hex SHA-256 všech předchozích bajtů>
 - **Zápis:** read-modify-write pod zámkem **jednoho objektu na kanonickou cestu** (statická mapa cesta → zámek, ne `synchronized(File)`) [BZ-7]. Nečitelné/vadné → `false`, nic se nepřepíše. Jinak `.tmp` → `FileOutputStream` + `fd.sync()` → `rename` → `fsync` adresáře (vzor `UpravySouboruFile`). Pravidla smlouvy beze změny (nikdy nesnížit, vyklízení podle roku, `casFs` monotónní maximum, 2026–2099).
 - Pozůstatek `.tmp` se ignoruje a přepíše dalším zápisem.
 - **Integrita:** SHA-256 chrání proti poškození, ne proti útočníkovi (kap. 10, H-T1).
-- **Výjimka Z12/Z12b** vázaná na přesné cesty `SouborTrezoru.android.kt` (zápis, `rename`) a `AndroidZarizeniTrezor.kt` (`deleteEntry` jen v řádku s regexem kap. 3.2); samotest rozšířit.
+- **Čtení (implementace 7a):** soubor se čte přes `Files.readAttributes(NOFOLLOW_LINKS)`; jako „chybí“ platí jen `NoSuchFileException`, symlink nebo neregulární soubor → `Nedostupny(KOD_TREZOR_IO)`. Bez `readNBytes` (API 33+; min. 31). Hex součtu bez `Locale`. Čas FS: mez na `Long` `1 767 222 000 ≤ c < 4 102 441 200` (SEČ 2026–2099) při čtení **i zápisu** (bez přetečení roku při převodu).
+- **Výjimka Z12/Z12b** vázaná na přesnou cestu a přesný tvar volání: `ks.deleteEntry(a)` v `AndroidZarizeniTrezor.kt`; `tmp.renameTo(soubor)`, `soubor.renameTo(cil)` a `java.io.FileOutputStream(tmp)` v `SouborTrezoru.android.kt`; samotest hotov. Že `a` prošlo regexem značky (kap. 3.2), hlídá kód a test `ulozZnackuSmazeJenStareZnackyTehozProstredi` – skript tok dat nevidí.
 - **Varianta pro autora** (bezpecak, P7-5 B): soubor založit už se zápisem značky; „soubor chybí ∧ značka existuje“ → `Nedostupny(KOD_TREZOR_CHYBI)` (smazání souboru se projeví K5). Přidává falešný poplach po pádu mezi zápisem značky a souboru.
 
 ### 3.4 Vadný soubor a cesta opravy [P7-6]
@@ -220,6 +222,17 @@ sealed interface OpravaTrezoru { data object Ok; data object NeniCo; data class 
 3. Audit **s výsledkem** `TREZOR_NEDOSTUPNY("op=OPRAVA;kod=-1002;vysledek=OK|SELHALO")` (nový člen `OperaceTrezoru.OPRAVA`; do K5 se nepočítá) – zapíše se i při selhání [OP-14c].
 4. `StavRadyTrezor` zapomene načtení; další prodej načte prázdný stav a nové přidělení ho zapíše. Z DB se stav nedoplňuje (vrácená kopie DB by se legitimizovala).
 5. UI [fáze 4]. **Žádné tlačítko v debug diagnostice** – debug je jen PG, stav řady jen PRODUKCE [OP-14a]; testuje se testy (kap. 11).
+
+**Rozhodnutí autora (A, 15. 12. 2026) a implementace 7a:**
+
+- Po úspěšné opravě se do nového souboru zapíšou **maxima z paměti běhu** = max(hodnoty načtené z trezoru v tomto běhu, hodnoty přidělené v tomto běhu); nikdy z DB (vrácená kopie DB by se legitimizovala).
+- Oprava běží `NonCancellable` v `brana.operace`; zavřená DB → `Selhalo` bez přejmenování. Zavření driveru počká na běžící operaci.
+- **Jedna zápisová operace:** přejmenování (`odlozVadnyStav`) a audit `op=OPRAVA;…;vysledek=` běží v jedné `zapis.zapis`; brána se ověří těsně před přejmenováním.
+- **Limity:** zámky a opětovné čtení mají společný termín `limitCteni` (3 s < `LIMIT_CEKANI` 5 s); překročení → `Selhalo(KOD_CASOVY_LIMIT)`. Výjimka trezoru při opětovném čtení → `Selhalo` (dříve `NeniCo`). Samotné přejmenování je bez limitu.
+- **Selže-li INSERT/COMMIT po přejmenování:** `log.e` „odloženo bez auditu“, best-effort audit samostatnou operací, stav načtení se zapomene (jako po `Ok`) a vrací se `Selhalo`. Zbytkové riziko: odložený soubor bez auditu jen při chybě DB; stopou je soubor `.vadny-*` a log.
+- `cteniSelhalo` (Q6 A) oprava nenuluje; vynuluje ho až úspěšné čtení.
+- **Přepočet kroku 7 po `Ok`** (`opakujKrok7`) běží asynchronně ve scope core uvnitř `brana.operace`, se snímkem kroku 7 z doby před opravou. Příznaky čtení zahodí jen u snímku s `KOD_TREZOR_VADNY` a ponechá `uplny` (K5 jiného původu, např. čtení značky z KeyStore, opravu přežije). `Ok` ≠ přepočet hotov. `brana.operace` obaluje každé `opakujKrok7`, i cestu přes registr. Známé omezení: přepočet čte trezor (KeyStore) na zápisovém dispečeru bez limitu, stejně jako přepočet při návratu instance z registru.
+- **KDoc `odlozVadnyStav`:** běží v zápisové transakci na jediném zápisovém vlákně, proto musí být rychlá, bez Keychain/KeyStore a bez čekání (požadavek i pro budoucí iOS).
 
 Do opravy prodej běží, K5 ho zastaví po > 72 h, trvalé `TrezorNedostupny`.
 
@@ -270,7 +283,9 @@ internal object NepodporovanyTrezor : ZarizeniTrezor {
 
 ### 3.10 Q7 při nečitelném trezoru (P7-15, podle rozhodnutí Q6)
 
-Při Q6 A: `ProdejService.zaplacenoQr` při trvajícím `RESTART_RADY` (cesta Q7, `hodinyBezAuditu`) s nenačteným časem FS (`StavRadyTrezor.casFs == null` po neúspěšném čtení) zapíše do detailu záznamu stisku a do auditu příznak `hodiny=NEUPLNE` [D6]. Patří do **7a** (skutečný trezor, `core/prodej`). Koder ověří, že triggery `qr_po_restartu`, vazba stisku a kontrola Z17 přijmou rozšířený detail **bez změny DDL**; vyžádá-li si změnu triggeru, jde o změnu schématu (koder opus, nový otisk – musí být hotová před 7b). Test v `PrideleniTrezorTest`. Při Q6 B: `zaplacenoQr` vrátí `NeverohodnyCas` bez tokenu (blokace); při Q6 C beze změny.
+Při Q6 A: `ProdejService.zaplacenoQr` při trvajícím `RESTART_RADY` (cesta Q7, `hodinyBezAuditu`) s nenačteným časem FS (`StavRadyTrezor.casFs == null` po neúspěšném čtení) zapíše do detailu záznamu stisku a do auditu příznak `hodiny=NEUPLNE` [D6]. Patří do **7a** (skutečný trezor, `core/prodej`).
+
+**Upřesnění autora k Q6 A (implementace 7a):** detail stisku `QR_PO_RESTARTU("zaplaceno;porad=<P>")` zůstává beze změny (trigger `qr_po_restartu` jiný tvar nepřijme). Ve **stejné transakci hned za ním** se zapíše `NEVEROHODNY_CAS("qr;porad=<P>;hodiny=NEUPLNE")`. Podmínka = čtení trezoru v tomto běhu **selhalo** (chyba, výjimka, časový limit), ne „čas FS nikdy nezapsán“. Platí pro obě cesty stisku (Q7 i T2a/Q3 A). Zápis jen v `AuditProdeje.kt` (Z17), bez změny DDL. Testy v `QrPoRestartuTest`. Koder ověří, že triggery `qr_po_restartu`, vazba stisku a kontrola Z17 přijmou rozšířený detail **bez změny DDL**; vyžádá-li si změnu triggeru, jde o změnu schématu (koder opus, nový otisk – musí být hotová před 7b). Při Q6 B: `zaplacenoQr` vrátí `NeverohodnyCas` bez tokenu (blokace); při Q6 C beze změny.
 
 ---
 
@@ -304,7 +319,11 @@ Kritérium = KDoc `Platforma.kt` a `29` kap. 11: **telefon prokazatelně spal �
 | `SystemoveHodinyAndroidTest` | `:core:connectedAndroidDeviceTest`, Motorola (Android 15, API 35) + emulátor API 31 | 10 000 čtení neklesá; `elapsedRealtime ≥ uptimeMillis`; drift proti `currentTimeMillis` za 30 s ≤ 20 ms | [MERGE 7a] |
 | `SpanekHodinTest` (opt-in, dvoufázový) | Motorola | fáze 1 (`spanek=zacatek`) vypíše `(wall ms, elapsedRealtime, uptimeMillis)` do výstupu instrumentace; obsluha odpojí USB, zamkne, ≥ 30 min; fáze 2 dostane hodnoty argumentem `-Pandroid.testInstrumentationRunnerArguments.spanek_zacatek=<wall>,<elapsed>,<uptime>` a ověří `Δelapsed − Δuptime ≥ 5 min` a `|Δelapsed − Δwall| ≤ 1 000 ms` | provede se v 7a, výsledek do `09`; příznak se **nemění** (podklad pro změnu po pilotu, Q5 B) |
 
-Hodnoty jdou argumentem, protože `connectedAndroidDeviceTest` testovací balíček po běhu odinstaluje [OP-5]. Změna času během testu (AUTO_TIME) → „neprůkazné“, ne „prošlo“. Emulátor spánek nesimuluje.
+Hodnoty jdou argumentem, protože `connectedAndroidDeviceTest` testovací balíček po běhu odinstaluje [OP-5]. Změna času během testu (AUTO_TIME) → „neprůkazné“, ne „prošlo“.
+
+**Implementace 7a:** argument fáze 2 má 4 hodnoty `spanek_zacatek=<wall>,<elapsed>,<uptime>,<auto>` (`auto` = AUTO_TIME při začátku). Spánek < 5 min, nebo odchylka > 1 s při zapnutém AUTO_TIME = **neprůkazné** (přeskočeno); odchylka > 1 s bez AUTO_TIME = selhání. Emulátor spánek nesimuluje.
+
+**Vyhodnocení (po opravě):** při vypnutém AUTO_TIME se spánek měří `Δwall − Δuptime`, při zapnutém `Δelapsed − Δuptime`. Restart mezi fázemi (záporné/nekonzistentní Δ) → NEPRŮKAZNÉ. Při zapnutém AUTO_TIME a spánku podle wall ≥ 5 min, ale `Δelapsed − Δuptime` < 5 min, vypíše „elapsedRealtime spánek nepočítá?“ (NEPRŮKAZNÉ). Výstup PROŠLO/SELHALO/NEPRŮKAZNÉ jde do instrumentace i logcatu (tag `SpanekHodin`).
 
 ### 4.3 `StavCasu.monoNespolehlive`
 
@@ -861,7 +880,7 @@ Z `StavRelace.Otevreno.core` čte UI existující API `core` (nic nového v `sha
 | | `SystemoveHodinyAndroidTest` | kap. 4.2 | **[MERGE 7a]** oba |
 | | `SpanekHodinTest` (opt-in) | kap. 4.2 | Motorola; výsledek do `09`, příznak zůstává `false` (Q5 B) |
 | | `OtiskSchematuTest`, `OtiskMigraceTest` (`commonTest`) (7b) | otisk na SQLite 3.32 a 3.4x | **[MERGE 7b]** oba |
-| | `MereniProdejeTest` (opt-in `mereni=1`) | `25` kap. 11: roční a pětiletý vzorek, p50/p95/max `prodejHotove`, první prodej se skutečným trezorem (`TestPlatforma.trezor()`), „potvrzení času před rokem“ | výsledek do `09` |
+| | `MereniProdejeTest` (opt-in `mereni=1`) | `25` kap. 11: roční a pětiletý vzorek, p50/p95/max `prodejHotove`, první prodej se skutečným trezorem (`TestPlatforma.trezor()`), „potvrzení času před rokem“. **Stav 7a: zatím kostra** (první prodej, p50/p95/max na prázdné PRODUKČNÍ DB); roční/pětiletý vzorek a „potvrzení času před rokem“ zbývají (otevřená položka) | výsledek do `09` |
 | `:shared:connectedAndroidDeviceTest` (7d2, nové) | `WorkerFactoryTest` | `Zablokovano` → `NoOpWorker` pro každou třídu (i interní knihovny), `failure`, **soubor DB nevznikne**; výjimka v grafu → `NoOpWorker`; nikdy `null` | **[MERGE 7d2]** |
 | | `ZablokovanoPersistovanaPraceTest` | persistovaná `eet-doslani` + graf `Zablokovano` → `NoOpWorker`, DB nevznikne [BZ-8] | **[MERGE 7d2]** |
 | | `DoslaniWorkerTest` | prostředí nesedí → `failure` bez I/O; DB chybí → `success`, nevznikne; PG s `CEKA` a **fake odesílačem** (nikdy skutečná síť) → `zpracuj(PLAN)`; `Limit` → plán 30 s; `ChybaIo` → `retry` | **[MERGE 7d2]** |
@@ -1018,7 +1037,7 @@ Doporučená varianta je první. **Autor rozhodl 15. 12. 2026** (u každé otáz
 | `21` | checklist: `kontrola-manifestu.sh --aab` nad podepsaným AAB, volání v `build-release.sh` (doplní autor) [BZ-3]; `build-apks` jen ladicím/testovacím klíčem, nikdy produkčním, heslo nikdy v argumentech [BZ-22]; při vydání aktualizovat `OtiskSchematuVydane.kt` | po merge 7c |
 | `22` | 2.1/4: `SchemaNeodpovida`, záznam neshody (vedle DB vznikne jeden soubor `NeshodaSchematu`, DB beze změny) [BZ-19]; 15: řádky PR 7 → splněno / fáze 4 / iOS release; brána „žádná produkční DB před PR 7“ padá po merge 7a, 7c, 7d2 [OP-16] | po merge 7b, 7d2 |
 | `24` | 2.2: Android úložiště, kódy, regex mazání, vlastnost `produkcni` (PRODUKCE jen s produkčním trezorem); 14: řádky PR 7 splněny | po merge 7a |
-| `25` | 11: `MereniProdejeTest` hotov; 17: řádek „PR 7 (Q7-1)“ podle Q6 (kap. 3.10) | po merge 7a |
+| `25` | 11: `MereniProdejeTest` (7a: kostra, vzorky zbývají); 17: řádek „PR 7 (Q7-1)“ podle Q6 (kap. 3.10) | po merge 7a |
 | `27` | 2.4: továrna, `KEEP`, `logovaniProcesu`; 2.4: `vyvojoveModuly()` jen ve větvi `Povoleno`; 4.3: pravidlo P8 (balíček `cz.ok3nko.pokladna.vyvoj` jen v `androidApp/src/{debug,release}`); 4.4: M1–M10, AAB přes `--aab`, kontrola dexu každé ne-debug varianty (balíček `…vyvoj` bez náhrad) v CI | po merge 7c, 7d1, 7d2 |
 | `28` | 2.2 `Hodiny` splněno; 7.3 tabulka spouštěčů (kap. 7.3), KDoc `naplanuj` (`Fronta.kt`); 7.4/8.2 plán upozornění i při odložených DB [EET-2]; návrh `naplanuj` při `Limit` v `FrontaEet` [OP-2]; R10 uzavřeno | po merge 7d2 |
 | `29` | 11 splněno (7a, 7d2), zbytek fáze 4; kap. 11/19: „PIN u 2a vynucuje `shared`“ → „potvrzení obsluhou (dialog; PIN, je-li zapnutý – výchozí vypnutý)“; `core` beze změny (`TokenPotvrzeni`, `potvrdCasTelefonu(token)`, okno 10 min, audit `potvrzeno;…` PIN nikdy nevyžadovaly); text „hodiny telefonu jsou správné, čas FS ne“ platí pro dialog i PIN; kap. 2.3/4.1/11: příznak spánku na Androidu zůstává `false` až do pilotu (Q5 B), 2a a O-C8 do té doby jen varují; test spánku proveden (odkaz `09`) | po merge 7a |
@@ -1151,6 +1170,55 @@ Verdikty: oponent „schválit“, kontrolor-eet „schválit“, bezpecak „sc
 | Autor: model 7b | koder sonnet, tester opus; opus jen při změně triggeru/DDL (1) |
 | Autor: souběh s UI – **rozhodnuto A** | 8a.2 [v3]: UI session založí `RelacePokladny.kt`, dočasný `ModulyProstredi.kt`, `VyvojovaPlatforma` (debug/release) a pravidlo P8 s kontrolou dexu; 7d1 převezme a rozšíří; nikdy souběžně; Dopad `33` |
 | Autor (UI fáze 4): PIN volitelný, výchozí vypnutý | „za PINem“ → „potvrzení obsluhou (PIN, je-li zapnutý)“ v 0.3, 3.4, 4.5, 8a.1, 8a.2, 14 (Q7), Dopady `12`, `29`, `33`; `core` beze změny (token, okno, audit PIN nevyžadují) |
+
+### 17.6 Review implementace 7a
+
+**Testy na zařízení ([MERGE] splněno, podrobně `09` kap. 9):** `:core:connectedAndroidDeviceTest` s konečným kódem (klíč značky HMAC) Motorola 1267/0, emulátor API 31 po rebase na `main` 7a7f83b 1472/0 (kontrakt 13, doplňky 25, hodiny). `SpanekHodinTest` na Motorole PROŠLO (spánek ≈ 8 h 50 min, Δelapsed − Δwall = 0 ms), příznak spánku zůstává `false` (Q5 B). `StavFrontyTest.opakovana8D3` je na API 31 nestabilní i nad čistým `main` (chyba PR 6, mimo 7a).
+
+**Odchylka po review – klíč značky (k potvrzení autorem):** kontrola klíčů K1 zakazuje AES `PURPOSE_ENCRYPT`, proto HMAC-SHA256 `PURPOSE_SIGN` (kap. 3.2); bezpecak doporučil před výjimkou v K1.
+
+| Zdroj | Nález | Řešení |
+|---|---|---|
+| oponent | `readNBytes` (API 33+) [BLOKUJE] | čtení bez `readNBytes`; odhaleno během testu na emulátoru API 31 |
+| oponent | `NonCancellable` / brána | oprava v `NonCancellable` v `brana.operace`; zavřená DB → `Selhalo` |
+| oponent | zápis z běhu po opravě | rozhodnutí autora A: maxima z běhu, nikdy z DB (kap. 3.4) |
+| oponent | chybějící iOS test | doplněn |
+| oponent | `isKeyEntry` | kontrola `isKeyEntry` u značky |
+| oponent | limity zámků | `limitCteni` u čtení, přejmenování bez limitu |
+| oponent | `bezici.cancel` | ošetřeno |
+| oponent | Q6 A druhá cesta | `NEVEROHODNY_CAS` na obou cestách stisku (kap. 3.10) |
+| oponent | Z12 | výjimky na přesnou cestu a tvar volání (kap. 3.3) |
+| oponent | `SpanekHodinTest` | 4 hodnoty argumentu, neprůkazné případy (kap. 4.2) |
+| bezpecak | B-1 `readNBytes` | viz výše (odhaleno během testu na emulátoru API 31) |
+| bezpecak | D-1 `exists` → lstat | `readAttributes(NOFOLLOW_LINKS)` |
+| bezpecak | D-2 `Throwable` | zachycen, `Nedostupny` |
+| bezpecak | D-3 Z12 | viz výše |
+| bezpecak | D-4 audit při zavřené DB | oprava při zavřené DB neproběhne; audit vždy po přejmenování |
+| bezpecak | D-5 `isKeyEntry` | viz výše |
+| bezpecak | D-6 hex bez Locale | opraveno |
+| kontrolor-eet | verdikt souhlas | drobnosti: dokumentace Q6 A (kap. 3.10), tahák `17` po Q5 B (řídicí session), test nedoplnění z DB – doplněn |
+| tester | K5 z kroku 7 po opravě neuvolněn | `opakujKrok7` |
+| tester | přetečení roku času FS | mez na `Long` (kap. 3.3) |
+| tester | `Throwable` | viz bezpecak D-2 |
+| tester | Z12 | samotest |
+
+Cílené ověření oprav (2 kola):
+
+| Zdroj | Nález | Řešení |
+|---|---|---|
+| oponent N1, bezpecak N-1 | souběh opravy se zavřením: přejmenování bez auditu | přejmenování i audit v jedné zápisové operaci (kap. 3.4) |
+| oponent N2, bezpecak N-2 | přepočet kroku 7 blokoval | běží asynchronně |
+| bezpecak N-3, oponent D4 | chybějící testy: symlink, limity, zastaralé čtení | doplněny |
+| oponent D1–D3 | `SpanekHodinTest`, `NonCancellable` zámky, K5 po opravě | opraveno |
+
+3. ověření oponentem:
+
+| Zdroj | Nález | Řešení |
+|---|---|---|
+| oponent R1 | zahození K5 jiného původu | zahazuje se jen `KOD_TREZOR_VADNY`, `uplny` zůstává |
+| oponent R2 | snímek, brána | opraveno |
+| oponent R3 | přepočet čte KeyStore na zápisovém dispečeru bez limitu | přijato jako známé omezení (kap. 3.4) |
+| oponent D1–D5 | drobnosti | opraveny |
 
 ---
 

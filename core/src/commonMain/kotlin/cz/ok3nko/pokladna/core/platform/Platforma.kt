@@ -2,7 +2,8 @@ package cz.ok3nko.pokladna.core.platform
 
 import cz.ok3nko.eet.api.EetEnvironment
 
-// Platformní rozhraní, která implementuje `shared` (docs/16 kap. 3.4, docs/22 kap. 2.2, docs/24 kap. 2.2).
+// Platformní rozhraní (docs/16 kap. 3.4, docs/22 kap. 2.2, docs/24 kap. 2.2). Trezor a hodiny implementuje `core`
+// (Android/iOS), `shared` předá instanci; ostatní rozhraní implementuje `shared`.
 
 /**
  * Hodiny: [ted] = epoch sekundy (čas tržeb, auditu), [monotonicMs] = monotónní milisekundy (měření).
@@ -18,7 +19,8 @@ interface Hodiny {
 
     /**
      * Pevná hodnota implementace (docs/29 kap. 2.3, O-C5): `true` jen po kontraktním testu na zařízení (uspat ≥ 5 min,
-     * Δmono ≈ Δreal ± 1 s; PR 7). Bez ní `core` z kotvy neextrapoluje: `StavCasu.zivy = false`, pravidlo 2a ani
+     * Δmono ≈ Δreal ± 1 s; `SpanekHodinTest`, PR 7a). Android zůstává `false` až do pilotu (docs/32 Q5 B). Bez ní
+     * `core` z kotvy neextrapoluje: `StavCasu.zivy = false`, pravidlo 2a ani
      * automatické splnění pravidel 3 a 5 neplatí. Android `SystemClock.elapsedRealtime()`, iOS `CLOCK_MONOTONIC_RAW`
      * nebo `mach_continuous_time()` (ne `CLOCK_UPTIME_RAW`, ne `systemUptime`).
      */
@@ -42,6 +44,23 @@ sealed interface Trezor<out T> {
 
 /** Kód [Trezor.Nedostupny] pro výjimku z trezoru (obal v `core`, docs/24 kap. 2.2); jen `simpleName` do logu. */
 const val KOD_VYJIMKA_TREZORU: Int = Int.MIN_VALUE
+
+// Kódy [Trezor.Nedostupny] z platformy (záporné, mimo kódy SQLite a KeyStore; docs/32 kap. 3.1)
+
+/** `IOException` při čtení nebo zápisu souboru trezoru. */
+const val KOD_TREZOR_IO: Int = -1001
+
+/** Soubor trezoru je čitelný, ale formát, součet nebo položka jsou neplatné (cesta opravy: `odlozVadnyStav`). */
+const val KOD_TREZOR_VADNY: Int = -1002
+
+/** `android.security.KeyStoreException.isTransientFailure` (API 33+); patří do `prechodneKody`. */
+const val KOD_KEYSTORE_PRECHODNY: Int = -1003
+
+/** Ostatní chyby KeyStore (API 31–32 vždy, fail-closed). */
+const val KOD_KEYSTORE: Int = -1004
+
+/** iOS náhrada trezoru do fáze „iOS release“. */
+const val KOD_TREZOR_NEPODPOROVAN: Int = -1005
 
 /**
  * Stav číselné řady v trezoru: (rok, Z, poslední přidělené pořadí) – **jen PRODUKCE** (Z 1–9,
@@ -72,19 +91,28 @@ data class StavRady(val rok: Int, val z: Int, val posledni: Long) {
  *   položka. Bez podpory `false` bez účinku. Volá ji jen PR 5 a jen v PRODUKCI; detekce (krok 7) **nikdy**;
  * - [ulozStavRady] a [ulozCasFs] nad nečitelným nebo neplatným úložištěm vrátí `false` a nic nepřepíší
  *   (bezpecak S3); vadná položka nesmí zastavit prodej natrvalo (kód mimo [prechodneKody], cesta opravy
- *   s auditem – PR 7);
+ *   s auditem – `PokladnaCore.opravTrezor`, docs/32 kap. 3.4);
  * - [casFs] = nejvyšší čas potvrzený FS (`dat_prij` jen z prvního zaslání, v PRODUKCI s ověřeným podpisem, při
  *   |odchylka| + nejistota ≤ 300 s; P1 A, docs/29 kap. 1.4); [Trezor.Chybi] = nikdy nezapsán. [ulozCasFs] =
- *   monotónní maximum, mimo roky 2026–2099 `false` (zapisuje PR 6);
+ *   monotónní maximum, mimo rozsah 1 767 222 000 ≤ čas < 4 102 441 200 s (SEČ 2026–2099) `false` – platí při čtení
+ *   i zápisu (zapisuje PR 6);
  * - [existujeAlias] bez načtení klíče (Android `containsAlias`, iOS `SecItemCopyMatching` bez
  *   `kSecReturnData`); iOS `true` jen s aktuální [instalace] v `kSecAttrGeneric` položky certifikátu
  *   (K2 A, chrání jen před přeinstalací), Android [instalace] nepoužije;
- * - [prechodneKody] = známé přechodné kódy [Trezor.Nedostupny] (Android `isTransientFailure`, iOS …; K5 A,
- *   dodá PR 7): trvalá nedostupnost s takovým kódem jen varuje, jinak po > 72 h zastaví prodej.
+ * - [prechodneKody] = známé přechodné kódy [Trezor.Nedostupny] (K5 A): trvalá nedostupnost s takovým kódem jen
+ *   varuje, jinak po > 72 h zastaví prodej. Android `{KOD_KEYSTORE_PRECHODNY}` (podle
+ *   `KeyStoreException.isTransientFailure`), iOS až ve fázi „iOS release“ (≥ `ERR_SEC_INTERACTION_NOT_ALLOWED`);
+ * - [odlozVadnyStav] = cesta opravy vadného souboru stavu (`KOD_TREZOR_VADNY`), viz metoda;
+ * - [produkcni] = jen trvalý trezor zařízení; `core` jiný pro PRODUKCI neotevře.
  *
- * Úložiště (PR 7): iOS `AfterFirstUnlockThisDeviceOnly`, `Synchronizable = false`, bez sdílené access
- * group, `kSecAttrService` podle prostředí; Android bez autentizace uživatele a bez StrongBox, stav řady
- * v souboru mimo DB (K6 A).
+ * Úložiště: iOS `AfterFirstUnlockThisDeviceOnly`, `Synchronizable = false`, bez sdílené access
+ * group, `kSecAttrService` podle prostředí (fáze „iOS release“). Android (implementuje `core`, `shared` předá
+ * instanci): značka instalace = alias v AndroidKeyStore (`eet-instalace-{prostredi}-{uuid}`, HMAC, bez
+ * autentizace uživatele a bez StrongBox), stav řady a čas FS v souboru `noBackupFilesDir/trezor` (K6 A) se
+ * součtem SHA-256; zápis jednoho souboru serializuje zámek na kanonickou cestu.
+ *
+ * Kódy [Trezor.Nedostupny] z platformy: [KOD_TREZOR_IO], [KOD_TREZOR_VADNY], [KOD_KEYSTORE_PRECHODNY],
+ * [KOD_KEYSTORE], [KOD_TREZOR_NEPODPOROVAN].
  */
 interface ZarizeniTrezor {
     fun znackaInstalace(prostredi: EetEnvironment): Trezor<String>
@@ -96,13 +124,33 @@ interface ZarizeniTrezor {
     /** Čas FS v s od epochy (P1 A, docs/25 kap. 2.2); `Chybi` = nikdy nezapsán. */
     fun casFs(prostredi: EetEnvironment): Trezor<Long>
 
-    /** Monotónní maximum; mimo 2026–2099 → `false` (po `PRIJATO` prvního zaslání, jen při shodě s hodinami ≤ 300 s). */
+    /**
+     * Monotónní maximum; mimo 1 767 222 000 ≤ cas < 4 102 441 200 (SEČ 2026–2099) → `false` (po `PRIJATO`
+     * prvního zaslání, jen při shodě s hodinami ≤ 300 s).
+     */
     fun ulozCasFs(prostredi: EetEnvironment, cas: Long): Boolean
 
     /** `Nalezeno(true/false)` | `Nedostupny(kod)`; bez načtení klíče. */
     fun existujeAlias(alias: String, instalace: String): Trezor<Boolean>
 
     val prechodneKody: Set<Int> get() = emptySet()
+
+    /**
+     * Cesta opravy [P7-6]: pod zámkem souboru znovu přečte stav a **jen je-li stále vadný**
+     * ([KOD_TREZOR_VADNY]) ho přejmenuje stranou (`…vadny-<epoch s>`, při kolizi s příponou `-1`, `-2`…);
+     * **nikdy nemaže**. Jinak (platný, chybějící, nečitelný, bez podpory) `false`.
+     *
+     * Volá se uvnitř zápisové DB transakce na jediném zápisovém vlákně (přejmenování a audit s výsledkem jsou jedna
+     * operace): implementace musí být **rychlá, bez volání Keychain/KeyStore a bez čekání** (jen lokální přejmenování
+     * souboru; to platí i pro budoucí iOS implementaci).
+     */
+    fun odlozVadnyStav(prostredi: EetEnvironment): Boolean = false
+
+    /**
+     * Jistič proti náhradě trezoru v PRODUKCI [O-8a-2]: `true` mají jen skutečné trvalé trezory zařízení
+     * (Android, budoucí iOS). `core` při otevření PRODUKCE trezor s `false` odmítne bez I/O.
+     */
+    val produkcni: Boolean get() = false
 
     companion object {
         /** Strop počtu stavů řady v trezoru (3 roky × 9 Z; docs/24 kap. 2.2). */
