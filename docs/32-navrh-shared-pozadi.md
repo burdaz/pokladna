@@ -1274,7 +1274,7 @@ Review: oponent, kontrolor-eet (odesílání), bezpecak (WorkManager, manifest, 
 | I-9 | omezení přímých notifikací 1×/24 h souborem (`OmezeniNotifikaci`, výjimka Z12) vynecháno | pevné ID + `setOnlyAlertOnce` + nezobrazovat znovu aktivní notifikaci; po zavření uživatelem se může zobrazit znovu s dalším během workeru |
 | I-10 | navíc odebrána `androidx.room.MultiInstanceInvalidationService` (tranzitivně z `work-runtime`, `directBootAware` – M3) | WorkManager více instancí DB nepoužívá |
 | I-11 | odebrání meta-data `WorkManagerInitializer` i v manifestu `androidApp` | lint `RemoveWorkManagerInitializer` čte jen manifest aplikace |
-| I-12 | „evidence neběží“ při `SchemaNeodpovida` | doplní se po 7b (výsledek v `OtevreniVysledek` zatím není); notifikace v PRODUKCI platí pro každý výsledek kromě `Ok`, `Chybi` a `NedostupnaDoOdemceni` |
+| I-12 | „evidence neběží“ bez výčtu důvodů | notifikace v PRODUKCI platí pro každý výsledek otevření kromě `Ok`, `Chybi` a `NedostupnaDoOdemceni` – tedy i `SchemaNeodpovida` (7b) bez zvláštní větve |
 | I-13 | `UpozorneniWorkerTest`, `ZablokovanoPersistovanaPraceTest`, `RelaceDbZarizeniTest`, `SitCallbackTest` (kap. 11.1) nenapsány; cesta `Ok` workeru bez testu | zablokovaný graf kryje `WorkerFactoryTest`; cestu `Ok` a doslání ověřují ruční scénáře R-3, R-4, R-6 |
 | I-14 | `androidx.sqlite` bez `strictly` | v grafu zůstává 2.7.1 (Room 2.7.0 chce 2.5.0, vyřeší se výš) |
 
