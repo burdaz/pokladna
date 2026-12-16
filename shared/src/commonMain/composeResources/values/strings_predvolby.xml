@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Předvolby: správa v Nastavení (docs/36 kap. 2.2) a odkaz z Prodeje. -->
+<resources>
+    <string name="presets_row_title">Předvolby</string>
+    <string name="presets_row_hint">Název, cena a pořadí tlačítek v prodeji</string>
+    <string name="presets_title">Předvolby</string>
+    <string name="presets_loading">Načítám předvolby…</string>
+    <string name="presets_empty_title">Zatím žádné předvolby</string>
+    <string name="presets_empty_text">Přidejte zboží, které prodáváte nejčastěji. V prodeji pak stačí jedno ťuknutí.</string>
+    <string name="presets_add">Přidat předvolbu</string>
+    <string name="presets_edit">Upravit</string>
+    <string name="presets_archive">Archivovat</string>
+    <string name="presets_restore">Obnovit</string>
+    <string name="presets_save">Uložit</string>
+    <string name="presets_move_up">Posunout nahoru: %1$s</string>
+    <string name="presets_move_down">Posunout dolů: %1$s</string>
+    <string name="presets_archived_toggle">Archivované (%1$d)</string>
+    <string name="presets_archived_hint">Archivované předvolby se v prodeji nenabízejí. V historii tržeb zůstávají.</string>
+    <string name="presets_editor_add_title">Nová předvolba</string>
+    <string name="presets_editor_edit_title">Upravit předvolbu</string>
+    <string name="presets_field_name">Název</string>
+    <string name="presets_field_price">Cena (Kč)</string>
+    <string name="presets_field_price_suffix">Kč</string>
+    <string name="presets_error_name">Zadejte název (nejvýš 100 znaků).</string>
+    <string name="presets_error_price">Zadejte cenu v celých korunách, větší než nula.</string>
+    <string name="presets_archive_title">Archivovat předvolbu?</string>
+    <string name="presets_archive_text">Předvolba „%1$s“ zmizí z prodeje, v historii tržeb zůstane.</string>
+    <string name="presets_error_title">Předvolby se nepodařilo načíst</string>
+    <string name="presets_error_db">Databáze teď není dostupná. Zkuste to znovu; nic se neztratilo.</string>
+    <string name="presets_error_generic">Něco se nepovedlo. Zkuste to znovu.</string>
+    <string name="presets_error_too_many">Aktivních předvoleb je příliš mnoho. Nejdřív některou archivujte.</string>
+    <string name="presets_error_missing">Předvolba už neexistuje. Seznam byl obnoven.</string>
+    <string name="presets_error_verify_only">V ověřovacím režimu nelze předvolby měnit.</string>
+    <string name="sale_presets_add">Přidat předvolby</string>
+</resources>

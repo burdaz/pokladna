@@ -1,39 +1,48 @@
 package cz.ok3nko.pokladna.predvolby
 
 import cz.ok3nko.pokladna.core.model.Halere
-import cz.ok3nko.pokladna.prostredi.SestaveniInfo
+import cz.ok3nko.pokladna.jadro.StavJadra
+import cz.ok3nko.pokladna.jadro.ZdrojJadra
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 
 /** Předvolba prodeje: název a cena v haléřích (na jedno ťuknutí přidá položku do košíku). */
 data class Predvolba(val id: Long, val nazev: String, val cena: Halere)
 
-/**
- * TODO-F: dočasné rozhraní v `shared`; nahradí schéma „predvolba“ (session Schéma, uzávěrka, export). Mění se jen
- * vazba v Koinu (docs/33 kap. 4).
- */
+/** Aktivní předvolby pro Prodej; po změně v Nastavení se seznam obnoví sám (Flow z `core`). */
 interface PredvolbyZdroj {
     val predvolby: StateFlow<List<Predvolba>>
+
+    /** `false`, dokud se seznam z databáze nenačetl (prázdný seznam ≠ ještě nenačteno). */
+    val nacteno: StateFlow<Boolean> get() = JE_NACTENO
 }
 
-/**
- * TODO-F: dočasné vzorové předvolby. **Jen v ladicím sestavení**; v release je seznam prázdný (vzorová data se
- * nikdy neukážou).
- */
-class PredvolbyDocasne(sestaveni: SestaveniInfo) : PredvolbyZdroj {
-    override val predvolby: StateFlow<List<Predvolba>> = MutableStateFlow(
-        if (sestaveni.jeLadici) VZOROVE else emptyList(),
-    ).asStateFlow()
+private val JE_NACTENO: StateFlow<Boolean> = MutableStateFlow(true)
 
-    private companion object {
-        val VZOROVE = listOf(
-            Predvolba(1, "Med květový 500 g", Halere(18_000)),
-            Predvolba(2, "Propolis", Halere(25_000)),
-            Predvolba(3, "Svíčka", Halere(9_000)),
-            Predvolba(4, "Perník", Halere(4_500)),
-            Predvolba(5, "Mýdlo", Halere(12_000)),
-            Predvolba(6, "Čaj", Halere(8_000)),
-        )
-    }
+/** [PredvolbyZdroj] nad `core.predvolby` aktuálně otevřeného jádra (docs/36 kap. 2.1). */
+@OptIn(ExperimentalCoroutinesApi::class)
+class PredvolbyJadro(zdroj: ZdrojJadra, scope: CoroutineScope) : PredvolbyZdroj {
+    private class Nacteno(val seznam: List<Predvolba>, val nacteno: Boolean)
+
+    private val data: StateFlow<Nacteno> = zdroj.stav.flatMapLatest { s ->
+        val toky: Flow<Nacteno> = when (s) {
+            is StavJadra.Otevreno -> s.jadro.predvolby.aktivni.map { Nacteno(it, true) }
+            else -> flowOf(Nacteno(emptyList(), false))
+        }
+        toky
+    }.stateIn(scope, SharingStarted.Eagerly, Nacteno(emptyList(), false))
+
+    override val predvolby: StateFlow<List<Predvolba>> =
+        data.map { it.seznam }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    override val nacteno: StateFlow<Boolean> =
+        data.map { it.nacteno }.stateIn(scope, SharingStarted.Eagerly, false)
 }

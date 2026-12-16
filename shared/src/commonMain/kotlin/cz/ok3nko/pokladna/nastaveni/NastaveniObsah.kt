@@ -2,25 +2,35 @@ package cz.ok3nko.pokladna.nastaveni
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.nav_diagnostics
+import cz.ok3nko.pokladna.resources.presets_row_hint
+import cz.ok3nko.pokladna.resources.presets_row_title
 import cz.ok3nko.pokladna.resources.settings_title
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import org.jetbrains.compose.resources.stringResource
 
-/** Bezstavový obsah obrazovky Nastavení (preview, testy); v 4c-1 jen Diagnostika v debugu. */
+/** Bezstavový obsah obrazovky Nastavení (preview, testy): Předvolby a v debugu Diagnostika. */
 @Composable
 fun NastaveniObsah(
     uiState: NastaveniUiState,
     onZpet: () -> Unit,
+    onPredvolby: () -> Unit,
     onOtevritDiagnostiku: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -33,6 +43,11 @@ fun NastaveniObsah(
         verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
         ObrazovkaHlavicka(titulek = stringResource(Res.string.settings_title), onZpet = onZpet)
+        RadekNastaveni(
+            titulek = stringResource(Res.string.presets_row_title),
+            popis = stringResource(Res.string.presets_row_hint),
+            onClick = onPredvolby,
+        )
         // hlavní akce dole v zóně palce
         Spacer(Modifier.weight(1f))
         if (uiState.diagnostikaDostupna) {
@@ -40,6 +55,31 @@ fun NastaveniObsah(
                 text = stringResource(Res.string.nav_diagnostics),
                 onClick = onOtevritDiagnostiku,
             )
+        }
+    }
+}
+
+/** Řádek nastavení: titulek, popis a šipka; celý řádek je cíl (≥ 64 dp). */
+@Composable
+private fun RadekNastaveni(titulek: String, popis: String, onClick: () -> Unit) {
+    val rozmery = PokladnaTheme.rozmery
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().heightIn(min = rozmery.hlavniAkceVyska),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Row(
+            modifier = Modifier.padding(rozmery.okraj),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(rozmery.mezera),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = titulek, style = MaterialTheme.typography.titleMedium)
+                Text(text = popis, style = MaterialTheme.typography.bodyMedium)
+            }
+            Text(text = "›", style = MaterialTheme.typography.headlineSmall)
         }
     }
 }

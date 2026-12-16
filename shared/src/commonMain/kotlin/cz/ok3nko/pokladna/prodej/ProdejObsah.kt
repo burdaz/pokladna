@@ -60,6 +60,7 @@ import cz.ok3nko.pokladna.resources.sale_failed_title
 import cz.ok3nko.pokladna.resources.sale_last_receipt
 import cz.ok3nko.pokladna.resources.sale_loading_text
 import cz.ok3nko.pokladna.resources.sale_loading_title
+import cz.ok3nko.pokladna.resources.sale_presets_add
 import cz.ok3nko.pokladna.resources.sale_presets_more
 import cz.ok3nko.pokladna.resources.sale_presets_title
 import cz.ok3nko.pokladna.resources.sale_qr_soon
@@ -106,9 +107,10 @@ class ProdejAkce(
     val onNastavitCas: () -> Unit,
     val onDalsiPredvolby: () -> Unit,
     val onZavritPredvolby: () -> Unit,
+    val onPridatPredvolby: () -> Unit,
 ) {
     companion object {
-        val Zadne = ProdejAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        val Zadne = ProdejAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 }
 
@@ -327,7 +329,18 @@ private fun KosikRadky(uiState: ProdejUiState, akce: ProdejAkce) {
 /** Nejvýš 2 řady (2 × 56 dp + mezera); zbytek za tlačítkem „Další“ (sheet se všemi), číselník zůstává celý vidět. */
 @Composable
 private fun Predvolby(uiState: ProdejUiState, akce: ProdejAkce) {
-    if (uiState.predvolby.isEmpty()) return
+    if (uiState.predvolby.isEmpty()) {
+        // prázdný seznam: odkaz do Nastavení (ne u ještě nenačtených předvoleb – nesmí problikávat)
+        if (uiState.predvolbyNactene) {
+            TextButton(
+                onClick = akce.onPridatPredvolby,
+                modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
+            ) {
+                Text(text = stringResource(Res.string.sale_presets_add), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        return
+    }
     // vlastní rozložení (PredvolbyRozlozeni.kt): předvolby, poslední dítě je „Další“ (vidět jen při přetečení)
     RadyPredvoleb(PREDVOLBY_RAD, PokladnaTheme.rozmery.mezera / 2, Modifier.fillMaxWidth()) {
         uiState.predvolby.forEach { p -> TlacitkoPredvolby(p, uiState.prodejDostupny, akce) }

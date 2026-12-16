@@ -25,7 +25,9 @@ import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.NovaPolozka
 import cz.ok3nko.pokladna.core.model.Spoustec
 import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.core.predvolby.PredvolbyVysledek
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.predvolby.Predvolba
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -143,8 +145,83 @@ class FakeCertifikaty : SpravaCertifikatu {
     override suspend fun aktivni(): ProdejVysledek<InfoCertifikatu?> = ProdejVysledek.Ok(aktivniInfo)
 }
 
+/** Fake předvoleb v paměti: drží pořadí aktivních a archivované; chování jádra (limit 200, validace názvu a ceny). */
+@Suppress("ReturnCount") // fake: předčasné návraty = vynucený výsledek, neplatný vstup, neexistuje
+class FakePredvolby(vararg pocatek: PredvolbaRadek) : PredvolbyPristup {
+    private val radky = MutableStateFlow(pocatek.toList())
+    private var dalsiId = (pocatek.maxOfOrNull { it.id } ?: 0L) + 1
+
+    /** Je-li nastaveno, každá operace (i čtení `vsechny`) vrátí tento výsledek a nic nezmění. */
+    var vynucenyVysledek: PredvolbyVysledek<Nothing>? = null
+    val volaniSerad = mutableListOf<List<Long>>()
+    var pocetCteni = 0
+
+    override val aktivni: Flow<List<Predvolba>> =
+        radky.map { r -> r.filter { it.aktivni }.map { Predvolba(it.id, it.nazev, it.cena) } }
+
+    private fun serazene() = radky.value.filter { it.aktivni } + radky.value.filter { !it.aktivni }
+
+    override suspend fun vsechny(): PredvolbyVysledek<List<PredvolbaRadek>> {
+        pocetCteni++
+        vynucenyVysledek?.let { return it }
+        return PredvolbyVysledek.Ok(serazene())
+    }
+
+    private fun neplatne(nazev: String, cena: Halere): PredvolbyVysledek.NeplatnyVstup? {
+        val pole = buildList {
+            if (nazev.isBlank()) add("nazev")
+            if (cena.hodnota <= 0) add("cena")
+        }
+        return if (pole.isEmpty()) null else PredvolbyVysledek.NeplatnyVstup(pole)
+    }
+
+    override suspend fun pridej(nazev: String, cena: Halere): PredvolbyVysledek<Unit> {
+        vynucenyVysledek?.let { return it }
+        neplatne(nazev, cena)?.let { return it }
+        radky.value = radky.value + PredvolbaRadek(dalsiId++, nazev.trim(), cena, true)
+        return PredvolbyVysledek.Ok(Unit)
+    }
+
+    override suspend fun uprav(id: Long, nazev: String, cena: Halere): PredvolbyVysledek<Unit> {
+        vynucenyVysledek?.let { return it }
+        neplatne(nazev, cena)?.let { return it }
+        if (radky.value.none { it.id == id && it.aktivni }) return PredvolbyVysledek.Neexistuje
+        radky.value = radky.value.map { if (it.id == id) it.copy(nazev = nazev.trim(), cena = cena) else it }
+        return PredvolbyVysledek.Ok(Unit)
+    }
+
+    override suspend fun archivuj(id: Long): PredvolbyVysledek<Unit> {
+        vynucenyVysledek?.let { return it }
+        if (radky.value.none { it.id == id }) return PredvolbyVysledek.Neexistuje
+        radky.value = radky.value.map { if (it.id == id) it.copy(aktivni = false) else it }
+        return PredvolbyVysledek.Ok(Unit)
+    }
+
+    override suspend fun obnov(id: Long): PredvolbyVysledek<Unit> {
+        vynucenyVysledek?.let { return it }
+        val r = radky.value.firstOrNull { it.id == id } ?: return PredvolbyVysledek.Neexistuje
+        // obnovená jde na konec aktivních
+        val ostatni = radky.value.filter { it.id != id }
+        radky.value = ostatni.filter { it.aktivni } + r.copy(aktivni = true) + ostatni.filter { !it.aktivni }
+        return PredvolbyVysledek.Ok(Unit)
+    }
+
+    override suspend fun serad(poradi: List<Long>): PredvolbyVysledek<Unit> {
+        volaniSerad += poradi
+        vynucenyVysledek?.let { return it }
+        val aktivni = radky.value.filter { it.aktivni }
+        if (poradi.toSet().size != poradi.size || poradi.any { id -> aktivni.none { it.id == id } }) {
+            return PredvolbyVysledek.NeplatnyVstup(listOf("poradi"))
+        }
+        val nove = poradi.map { id -> aktivni.first { it.id == id } } + aktivni.filter { it.id !in poradi }
+        radky.value = nove + radky.value.filter { !it.aktivni }
+        return PredvolbyVysledek.Ok(Unit)
+    }
+}
+
 class FakeJadro(
     override val prodej: FakeProdej = FakeProdej(),
+    override val predvolby: FakePredvolby = FakePredvolby(),
     override val konfigurace: FakeKonfigurace = FakeKonfigurace(),
     override val fronta: FakeFronta = FakeFronta(),
     override val certifikaty: FakeCertifikaty = FakeCertifikaty(),

@@ -59,6 +59,8 @@ data class ProdejUiState(
     val vstup: String = "",
     val kosik: List<RadekKosiku> = emptyList(),
     val predvolby: List<Predvolba> = emptyList(),
+    /** `false`, dokud se předvolby z databáze nenačetly (prázdný seznam ≠ nenačteno). */
+    val predvolbyNactene: Boolean = false,
     val celkem: Halere = Halere(0),
     /** `null` = jádro (ještě) neběží. */
     val pripravenost: Pripravenost? = null,
@@ -142,7 +144,7 @@ class ProdejViewModel(
     val uiState: StateFlow<ProdejUiState> = combine(
         lokalni,
         externi,
-        predvolby.predvolby,
+        combine(predvolby.predvolby, predvolby.nacteno) { p, n -> p to n },
         relace.stav,
         nastaveniCasu.ui,
     ) { l, e, p, sp, nc -> sestav(l, e, p, sp, nc) }
@@ -189,7 +191,7 @@ class ProdejViewModel(
     private fun sestav(
         l: Lokalni,
         e: Externi,
-        p: List<Predvolba>,
+        p: Pair<List<Predvolba>, Boolean>,
         sp: StavProdeje,
         nc: NastaveniCasuUi,
     ): ProdejUiState {
@@ -197,7 +199,8 @@ class ProdejViewModel(
         return ProdejUiState(
             vstup = l.vstup,
             kosik = radky,
-            predvolby = p,
+            predvolby = p.first,
+            predvolbyNactene = p.second,
             celkem = Halere(radky.sumOf { it.celkem.hodnota }),
             pripravenost = e.pripravenost,
             chip = e.chip,
