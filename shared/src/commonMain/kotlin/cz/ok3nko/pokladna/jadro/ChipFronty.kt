@@ -17,6 +17,11 @@ sealed interface ChipFronty {
         override val barva = BarvaChipu.NEUTRALNI
     }
 
+    /** Před prvním přepočtem fronty (`prepocteno = false`): výchozí hodnoty nejsou skutečný stav (docs/36 REQ 14). */
+    data object Zjistuji : ChipFronty {
+        override val barva = BarvaChipu.NEUTRALNI
+    }
+
     data object OdesilaniVypnuto : ChipFronty {
         override val barva = BarvaChipu.CERVENA
     }
@@ -41,14 +46,14 @@ sealed interface ChipFronty {
 enum class BarvaChipu { NEUTRALNI, ZELENA, ZLUTA, CERVENA }
 
 /**
- * Zelená „Vše přijato/evidováno“ jen při úplné podmínce a `posledniPrijeti != null`; prázdná fronta bez přijetí je
- * neutrální „Nic nečeká“ ([StavFronty.POCATECNI] se od klidné prázdné fronty neliší, [REQ] příznak `prepocteno`;
- * před prvním přepočtem je to jen okamžik po otevření DB). Bez jádra (fronta neznámá) platí [ChipFronty.Neznamy].
+ * Zelená „Vše přijato/evidováno“ jen při úplné podmínce a `posledniPrijeti != null`; přepočtená prázdná fronta bez
+ * přijetí je neutrální „Nic nečeká“. Před prvním přepočtem (`prepocteno = false`, docs/36 REQ 14) hodnoty nejsou
+ * skutečný stav, proto „Zjišťuji stav…“; přednost má jen vypnuté odesílání. Bez jádra (fronta neznámá) platí
+ * [ChipFronty.Neznamy].
  */
-// TODO(U1, docs/36 kap. 2.1, REQ 13 a 14): chip `POCATECNI`/klid podle příznaku `prepocteno` a továrny `Jadro`
-// přijdou až s C0 v `core`; do té doby se neimplementují.
 fun chipFronty(f: StavFronty): ChipFronty = when {
     f.aktivni is AktivitaFronty.Neaktivni -> ChipFronty.OdesilaniVypnuto
+    !f.prepocteno -> ChipFronty.Zjistuji
     f.po48h > 0 || f.odmitnute > 0 || f.blokace.isNotEmpty() -> ChipFronty.ZasahNutny
     f.po24h > 0 || f.opakovana8 > 0 -> ChipFronty.CekaPres24h(maxOf(f.po24h, f.opakovana8))
     f.cekajici > 0 -> ChipFronty.Ceka(f.cekajici)

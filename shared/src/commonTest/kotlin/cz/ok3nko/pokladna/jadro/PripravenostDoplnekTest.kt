@@ -27,7 +27,8 @@ class PripravenostDoplnekTest {
 
     @Test
     fun prazdnaFrontaBezPrijetiJeNeutralniNicNeceka() {
-        assertEquals(ChipFronty.NicNeceka, chipFronty(StavFronty.POCATECNI.copy(cekajici = 0, posledniPrijeti = null)))
-        assertEquals(BarvaChipu.NEUTRALNI, chipFronty(StavFronty.POCATECNI).barva)
+        val f = StavFronty.POCATECNI.copy(prepocteno = true, cekajici = 0, posledniPrijeti = null)
+        assertEquals(ChipFronty.NicNeceka, chipFronty(f))
+        assertEquals(BarvaChipu.NEUTRALNI, chipFronty(f).barva)
     }
 }

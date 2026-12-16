@@ -2,14 +2,18 @@ package cz.ok3nko.pokladna.staveet
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cz.ok3nko.eet.epochSecondsNow
 import cz.ok3nko.pokladna.cas.NastaveniCasuUi
 import cz.ok3nko.pokladna.cas.OvladaniNastaveniCasu
+import cz.ok3nko.pokladna.cas.PotvrzeniCasu
+import cz.ok3nko.pokladna.cas.PotvrzeniCasuUi
 import cz.ok3nko.pokladna.cas.SpousteciNastaveni
 import cz.ok3nko.pokladna.core.cas.StavCasu
 import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.core.fronta.StavFronty
 import cz.ok3nko.pokladna.jadro.ChipFronty
 import cz.ok3nko.pokladna.jadro.NapovedaCasu
+import cz.ok3nko.pokladna.jadro.ProdejRelace
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
 import cz.ok3nko.pokladna.jadro.chipFronty
@@ -22,6 +26,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** Akce u blokace (docs/33 kap. 2.5); `ZKUSIT_ZNOVU` = `uvolnitBlokaci` (globální zásah). */
 enum class AkceBlokace { IMPORTOVAT_CERTIFIKAT, ZKUSIT_ZNOVU, AKTUALIZOVAT_APLIKACI, SDILET_LOG }
@@ -65,6 +70,8 @@ data class StavEetUiState(
     /** Playground: „Vše přijato (test)“ místo „Vše evidováno“. */
     val test: Boolean = false,
     val nastaveniCasu: NastaveniCasuUi = NastaveniCasuUi.Zadne,
+    /** Karta času s „Hodiny jsou správné“, existuje-li token z `overCas` (docs/36 kap. 2.1). */
+    val potvrzeniCasu: PotvrzeniCasuUi = PotvrzeniCasuUi(),
 )
 
 /** ViewModel Stavu EET: chip, počty, hodiny, blokace s akcemi, Odeslat nyní. Doménu nerozhoduje. */
@@ -74,9 +81,12 @@ class StavEetViewModel(
     sestaveni: SestaveniInfo,
     private val rucne: RucniOdeslani,
     spoustec: SpousteciNastaveni? = null,
+    relace: ProdejRelace,
+    hodiny: () -> Long = ::epochSecondsNow,
 ) : ViewModel() {
     private val test = sestaveni.jeLadici
     private val nastaveniCasu = OvladaniNastaveniCasu(spoustec)
+    private val cas = PotvrzeniCasu(relace, hodiny)
 
     private class Data(val fronta: StavFronty, val cas: StavCasu)
 
@@ -87,12 +97,13 @@ class StavEetViewModel(
         }
     }
 
-    val uiState: StateFlow<StavEetUiState> = combine(data, rucne.stav, nastaveniCasu.ui) { d, a, nc ->
+    val uiState: StateFlow<StavEetUiState> = combine(data, rucne.stav, nastaveniCasu.ui, cas.ui) { d, a, nc, pc ->
         if (d == null) {
-            StavEetUiState(akce = a, test = test, nastaveniCasu = nc)
+            StavEetUiState(akce = a, test = test, nastaveniCasu = nc, potvrzeniCasu = pc)
         } else {
             StavEetUiState(
                 nastaveniCasu = nc,
+                potvrzeniCasu = pc,
                 fronta = d.fronta,
                 chip = chipFronty(d.fronta),
                 cas = d.cas,
@@ -115,5 +126,19 @@ class StavEetViewModel(
 
     fun priNavratuDoPopredi() {
         (zdroj.stav.value as? StavJadra.Otevreno)?.jadro?.prepocitejCas()
+        // karta času s tokenem (po návratu z „Nastavit čas“ se ověří znovu)
+        viewModelScope.launch { cas.over() }
+    }
+
+    /** „Hodiny jsou správné“: otevře potvrzovací dialog bez PINu (jen s tokenem). */
+    fun hodinySpravne() = cas.otevriDialog()
+
+    fun zmenVstupCasu(vstup: String) = cas.zmenVstup(vstup)
+
+    fun zavriDialogCasu() = cas.zavriDialog()
+
+    /** Potvrzení času zmrazeným příkazem: jedno ťuknutí = jedno volání `potvrdCasTelefonu`, pak znovu `overCas`. */
+    fun potvrdCas() {
+        viewModelScope.launch { cas.potvrd() }
     }
 }

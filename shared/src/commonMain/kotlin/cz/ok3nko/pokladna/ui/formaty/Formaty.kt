@@ -38,6 +38,13 @@ private fun seskup(n: Long): String {
 /** `HH:MM` v českém čase (SEČ/SELČ) z epoch sekund. */
 fun formatCas(epochSekundy: Long): String = PragueTime.format(epochSekundy).substring(POZICE_HH, POZICE_HH_MM_KONEC)
 
+/** `DD.MM.RRRR` (s nulami) v českém čase z epoch sekund; tvar, který obsluha opisuje při potvrzení času. */
+fun formatDatumDdMmRrrr(epochSekundy: Long): String {
+    val iso = PragueTime.format(epochSekundy).substring(0, POZICE_DATA_KONEC)
+    val (r, m, d) = iso.split('-')
+    return "$d.$m.$r"
+}
+
 /** `D. M. RRRR` v českém čase z epoch sekund. */
 fun formatDatum(epochSekundy: Long): String {
     val iso = PragueTime.format(epochSekundy).substring(0, POZICE_DATA_KONEC)

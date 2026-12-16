@@ -1,19 +1,35 @@
+@file:OptIn(JenProTesty::class)
+
 package cz.ok3nko.pokladna.jadro
 
 import cz.ok3nko.pokladna.core.fronta.AktivitaFronty
 import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.core.fronta.DuvodNeaktivity
 import cz.ok3nko.pokladna.core.fronta.StavFronty
+import cz.ok3nko.pokladna.core.testovani.JenProTesty
+import cz.ok3nko.pokladna.core.testovani.TestovaciTovarny
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class FrontaChipTest {
-    private val klid = StavFronty.POCATECNI.copy(posledniPrijeti = 100)
+    private val klid = TestovaciTovarny.stavFronty { it.copy(posledniPrijeti = 100) }
 
     @Test
     fun pocatecniStavJeNeutralniNeZeleny() {
-        assertEquals(ChipFronty.NicNeceka, chipFronty(StavFronty.POCATECNI))
+        // před prvním přepočtem (REQ 14) hodnoty nic netvrdí: „Zjišťuji stav…“
+        assertEquals(ChipFronty.Zjistuji, chipFronty(StavFronty.POCATECNI))
         assertEquals(BarvaChipu.NEUTRALNI, chipFronty(StavFronty.POCATECNI).barva)
+    }
+
+    @Test
+    fun prepocteneAPrazdneJeNicNeceka() {
+        assertEquals(ChipFronty.NicNeceka, chipFronty(TestovaciTovarny.stavFronty()))
+    }
+
+    @Test
+    fun nepripocteneZachovavaVypnuteOdesilani() {
+        val f = StavFronty.POCATECNI.copy(aktivni = AktivitaFronty.Neaktivni(DuvodNeaktivity.POSKOZENA))
+        assertEquals(ChipFronty.OdesilaniVypnuto, chipFronty(f))
     }
 
     @Test

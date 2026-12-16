@@ -4,6 +4,7 @@ import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.NovaPolozka
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.core.prodej.TokenPotvrzeni
 import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -25,6 +26,9 @@ enum class TypOperace {
     QR_ZRUSENO,
     PROPADLA_ZAEVIDOVANA,
     PROPADLA_ODMITNUTA,
+
+    /** Potvrzení hodin telefonu (`potvrdCasTelefonu`); tržbu nevytváří. */
+    POTVRZENI_CASU,
 }
 
 /** Stav operace s tržbou nezávislý na obrazovce (docs/33 kap. 3.3, docs/36 kap. 2.7). */
@@ -213,6 +217,39 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
         behRezervace(TypOperace.PROPADLA_ODMITNUTA, ProdejVysledek.Chyba("Nejasne")) { p ->
             p.odmitniPropadlouQr(poradCis)
         }
+
+    /**
+     * Ověří čas bez vzniku tržby (karta času před převzetím hotovosti, docs/29 kap. 4.3); jen čtení pod stejným
+     * `Mutex`, stav operace nemění.
+     */
+    suspend fun overCas(): ProdejVysledek<Unit> = try {
+        vykonej { it.overCas() }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
+        ProdejVysledek.Chyba(e::class.simpleName ?: "Vyjimka")
+    }
+
+    /**
+     * Potvrzení hodin telefonu zmrazeným [token]em (jedno ověření = jedna akce): jedna operace pod `Mutex`, jiná běžící
+     * operace dostane `Obsazeno`. Opakování po chybě je bezpečné, proto výjimka není `Nejasny`, ale `Chyba`.
+     */
+    suspend fun potvrdCas(token: TokenPotvrzeni): Odpoved<ProdejVysledek<Unit>> {
+        if (!zahaj(TypOperace.POTVRZENI_CASU)) return Odpoved.Obsazeno(_stav.value)
+        val beh = scope.async {
+            val vysledek = try {
+                vykonej { it.potvrdCasTelefonu(token) }
+            } catch (e: CancellationException) {
+                if (!isActive) throw e
+                ProdejVysledek.Chyba("Zruseno")
+            } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
+                ProdejVysledek.Chyba(e::class.simpleName ?: "Vyjimka")
+            }
+            _stav.value = StavProdeje.Volny
+            vysledek
+        }
+        return Odpoved.Hotova(beh.await())
+    }
 
     /** Přečte otevřenou rezervaci (karta „Nedokončená QR“); jen čtení, počká na běžící operaci. */
     suspend fun nactiRezervaci(): ProdejVysledek<QrRezervace?> = try {

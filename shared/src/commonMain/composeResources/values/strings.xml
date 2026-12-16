@@ -126,6 +126,7 @@
     <!-- Chip fronty -->
     <string name="chip_idle">Nic nečeká</string>
     <string name="chip_unknown">Stav EET neznámý</string>
+    <string name="chip_checking">Zjišťuji stav…</string>
     <string name="chip_sending_off">Odesílání vypnuto</string>
     <string name="chip_action_needed">Zásah nutný</string>
     <string name="chip_over_24h">Přes 24 h: %1$d</string>

@@ -38,6 +38,7 @@ import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.chip_action_needed
 import cz.ok3nko.pokladna.resources.chip_all_done
 import cz.ok3nko.pokladna.resources.chip_all_done_test
+import cz.ok3nko.pokladna.resources.chip_checking
 import cz.ok3nko.pokladna.resources.chip_idle
 import cz.ok3nko.pokladna.resources.chip_over_24h
 import cz.ok3nko.pokladna.resources.chip_pending
@@ -217,6 +218,8 @@ fun textChipu(chip: ChipFronty, test: Boolean): String = when (chip) {
     ChipFronty.NicNeceka -> stringResource(Res.string.chip_idle)
 
     ChipFronty.Neznamy -> stringResource(Res.string.chip_unknown)
+
+    ChipFronty.Zjistuji -> stringResource(Res.string.chip_checking)
 
     ChipFronty.OdesilaniVypnuto -> stringResource(Res.string.chip_sending_off)
 

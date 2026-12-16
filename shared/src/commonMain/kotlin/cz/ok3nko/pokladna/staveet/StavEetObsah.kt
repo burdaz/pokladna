@@ -13,6 +13,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import cz.ok3nko.pokladna.cas.AkceCasu
+import cz.ok3nko.pokladna.cas.DialogPotvrzeniCasu
+import cz.ok3nko.pokladna.cas.KartaCasu
 import cz.ok3nko.pokladna.core.cas.PasmoCasu
 import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.jadro.BarvaChipu
@@ -57,6 +60,8 @@ class StavEetAkce(
     val onZkusitZnovu: (Blokace) -> Unit,
     val onImportovatCertifikat: () -> Unit,
     val onNastavitCas: () -> Unit,
+    /** Karta času s „Hodiny jsou správné“ a potvrzovací dialog bez PINu. */
+    val cas: AkceCasu = AkceCasu.Zadne,
 ) {
     companion object {
         val Zadne = StavEetAkce({}, {}, {}, {}, {})
@@ -99,6 +104,7 @@ fun StavEetObsah(uiState: StavEetUiState, akce: StavEetAkce, modifier: Modifier 
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }
+            KartaCasu(uiState.potvrzeniCasu, uiState.nastaveniCasu, akce.cas, zakazProdeje = false)
             CasKarta(uiState, akce)
             uiState.blokace.forEach { b -> BlokaceKarta(b, akce) }
             uiState.akce.vysledek?.let {
@@ -109,6 +115,7 @@ fun StavEetObsah(uiState: StavEetUiState, akce: StavEetAkce, modifier: Modifier 
             PrimaryActionButton(stringResource(Res.string.common_send_now), akce.onOdeslatNyni)
         }
     }
+    uiState.potvrzeniCasu.dialog?.let { DialogPotvrzeniCasu(it, akce.cas) }
 }
 
 @Composable
@@ -121,7 +128,8 @@ private fun CasKarta(uiState: StavEetUiState, akce: StavEetAkce) {
     }
     Text(text = text, style = MaterialTheme.typography.bodyLarge)
     // odchylka z varování a kritického pásma se řeší nastavením času telefonu
-    if (c.pasmo == PasmoCasu.VAROVANI || c.pasmo == PasmoCasu.KRITICKE) {
+    // (s kartou času je tlačítko „Nastavit čas“ už v ní)
+    if ((c.pasmo == PasmoCasu.VAROVANI || c.pasmo == PasmoCasu.KRITICKE) && !uiState.potvrzeniCasu.blokuje) {
         AkceNastaveniCasu(uiState.nastaveniCasu, akce.onNastavitCas)
     }
 }
