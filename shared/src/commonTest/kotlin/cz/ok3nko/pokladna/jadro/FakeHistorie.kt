@@ -2,26 +2,28 @@ package cz.ok3nko.pokladna.jadro
 
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.fronta.Blokace
+import cz.ok3nko.pokladna.core.fronta.HromadnyZasah
 import cz.ok3nko.pokladna.core.fronta.Lhuta
 import cz.ok3nko.pokladna.core.fronta.StavEetTrzby
 import cz.ok3nko.pokladna.core.fronta.ZasahVysledek
+import cz.ok3nko.pokladna.core.historie.DetailTrzby
+import cz.ok3nko.pokladna.core.historie.FiltrHistorie
+import cz.ok3nko.pokladna.core.historie.FiltrStavu
+import cz.ok3nko.pokladna.core.historie.HistorieVysledek
+import cz.ok3nko.pokladna.core.historie.KurzorHistorie
+import cz.ok3nko.pokladna.core.historie.RadekHistorie
+import cz.ok3nko.pokladna.core.historie.StrankaHistorie
+import cz.ok3nko.pokladna.core.historie.ZpusobPlatby
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.StavEet
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.model.TypTrzby
-import cz.ok3nko.pokladna.jadro.historie.DetailTrzby
-import cz.ok3nko.pokladna.jadro.historie.FiltrHistorie
-import cz.ok3nko.pokladna.jadro.historie.FiltrStavu
 import cz.ok3nko.pokladna.jadro.historie.HistoriePristup
-import cz.ok3nko.pokladna.jadro.historie.HistorieVysledek
-import cz.ok3nko.pokladna.jadro.historie.HromadnyZasah
-import cz.ok3nko.pokladna.jadro.historie.KurzorHistorie
-import cz.ok3nko.pokladna.jadro.historie.RadekHistorie
-import cz.ok3nko.pokladna.jadro.historie.StrankaHistorie
-import cz.ok3nko.pokladna.jadro.historie.ZpusobPlatby
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.launch
 
 fun radek(
     id: Long,
@@ -42,6 +44,7 @@ fun radek(
     stavEet = stav,
     bezVazby = false,
     lhuta = lhuta,
+    vBudoucnosti = false,
 )
 
 fun detail(
@@ -73,8 +76,23 @@ class FakeHistorie(private val fronta: FakeFronta = FakeFronta()) : HistoriePris
     var pocetDetailu = 0
 
     val zmenyFlow = MutableSharedFlow<Unit>(replay = 0, extraBufferCapacity = 8)
-    override val zmeny: Flow<Unit> = zmenyFlow
+    private val zmenyKonec = CompletableDeferred<Unit>()
 
+    /** Tok [zmeny] skončí jako po zavření DB v `core` (`ZdraviDb.ZAVRENA`). */
+    fun zavriZmeny() {
+        zmenyKonec.complete(Unit)
+    }
+
+    override val zmeny: Flow<Unit> = channelFlow {
+        val sber = launch { zmenyFlow.collect { send(it) } }
+        zmenyKonec.await()
+        sber.cancel()
+    }
+
+    /**
+     * Seznam bez stránkování: `KurzorHistorie` má v `core` interní konstruktor a `TestovaciTovarny` pro něj továrnu
+     * nemá, takže [StrankaHistorie.dalsi] je vždy `null` a předaný [kurzor] se jen zaznamená.
+     */
     override suspend fun seznam(
         filtr: FiltrHistorie,
         kurzor: KurzorHistorie?,
@@ -85,13 +103,7 @@ class FakeHistorie(private val fronta: FakeFronta = FakeFronta()) : HistoriePris
         val serazene = radky
             .filter { shoduje(filtr, it) }
             .sortedWith(compareByDescending<RadekHistorie> { it.cas }.thenByDescending { it.id.hodnota })
-            .filter {
-                kurzor == null || it.cas < kurzor.datTrzby ||
-                    (it.cas == kurzor.datTrzby && it.id.hodnota < kurzor.id)
-            }
-        val stranka = serazene.take(limit)
-        val dalsi = if (serazene.size > limit) stranka.last().let { KurzorHistorie(it.cas, it.id.hodnota) } else null
-        return HistorieVysledek.Ok(StrankaHistorie(stranka, dalsi))
+        return HistorieVysledek.Ok(StrankaHistorie(serazene.take(limit), null))
     }
 
     private fun shoduje(f: FiltrHistorie, r: RadekHistorie): Boolean {

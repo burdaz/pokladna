@@ -3,17 +3,15 @@ package cz.ok3nko.pokladna.historie
 import cz.ok3nko.pokladna.core.fronta.Lhuta
 import cz.ok3nko.pokladna.core.fronta.StavEetTrzby
 import cz.ok3nko.pokladna.core.fronta.ZasahVysledek
+import cz.ok3nko.pokladna.core.historie.HistorieVysledek
 import cz.ok3nko.pokladna.core.model.Halere
-import cz.ok3nko.pokladna.core.model.Spoustec
 import cz.ok3nko.pokladna.core.model.StavEet
-import cz.ok3nko.pokladna.core.model.StavPokusu
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
+import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.detail
-import cz.ok3nko.pokladna.jadro.historie.HistorieVysledek
-import cz.ok3nko.pokladna.jadro.historie.PokusDetailu
 import cz.ok3nko.pokladna.jadro.radek
 import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
@@ -41,20 +39,6 @@ class DetailViewModelTest {
 
     private fun vm(j: FakeJadro) = DetailViewModel(5, FakeZdroj(j), SestaveniInfo(overeneProTest(true)))
 
-    private fun pokus(id: Long, tx: String?) = PokusDetailu(
-        id = id,
-        datOdesl = 1_800_000_000L + id,
-        ukonceno = 1_800_000_001L + id,
-        stav = StavPokusu.ODMITNUTO,
-        duvod = null,
-        kod = 7,
-        prvniZaslani = id == 1L,
-        spoustec = Spoustec.PRODEJ,
-        transactionId = tx,
-        zpravaFs = "text",
-        varovani = emptyList(),
-    )
-
     @Test
     fun nactePoDetailAEetZiva() = testVm {
         val v = vm(jadroSOdmitnutou())
@@ -66,12 +50,38 @@ class DetailViewModelTest {
     }
 
     @Test
-    fun transactionIdZNejnovejsihoPokusuSId() = testVm {
+    fun transactionIdSeCteZOdmitnuteTrzby() = testVm {
         val j = jadroSOdmitnutou()
-        // pokusy od nejnovějšího: nejnovější bez ID, starší s ID
-        j.historie.detaily[5] = detail(radek(5, stav = StavEet.ODMITNUTA), odmitnuta)
-            .copy(pokusy = listOf(pokus(3, null), pokus(2, "tx-2"), pokus(1, "tx-1")))
+        val stav = StavEetTrzby.Odmitnuta(7, null, Lhuta.OK, transactionId = "tx-2")
+        j.historie.detaily[5] = detail(radek(5, stav = StavEet.ODMITNUTA), stav)
+        j.fronta.trzba(5).value = stav
         assertEquals("tx-2", vm(j).uiState.value.transactionId)
+    }
+
+    @Test
+    fun transactionIdMimoOdmitnutouTrzbuNeni() = testVm {
+        val j = FakeJadro()
+        j.historie.detaily[5] = detail(radek(5), StavEetTrzby.Potvrzena("POK", 1, emptyList()))
+        j.fronta.trzba(5).value = StavEetTrzby.Potvrzena("POK", 1, emptyList())
+        assertNull(vm(j).uiState.value.transactionId)
+    }
+
+    @Test
+    fun zmenyPoZavreniDbSeVmPrihlasiKNoveInstanciJadra() = testVm {
+        val stare = jadroSOdmitnutou()
+        val zdroj = FakeZdroj(stare)
+        val v = DetailViewModel(5, zdroj, SestaveniInfo(overeneProTest(true)))
+        assertNotNull(v.uiState.value.detail)
+        stare.historie.zavriZmeny()
+        val novy = FakeJadro()
+        novy.historie.detaily[5] = detail(radek(5, celkem = 7_000), StavEetTrzby.Potvrzena("P", 1, emptyList()))
+        zdroj.stavFlow.value = StavJadra.Otevira
+        zdroj.stavFlow.value = StavJadra.Otevreno(novy)
+        assertEquals(7_000L, v.uiState.value.detail?.radek?.celkem?.hodnota)
+        // změna v nové instanci se načte
+        novy.historie.detaily[5] = detail(radek(5, celkem = 9_000), StavEetTrzby.Potvrzena("P", 1, emptyList()))
+        novy.historie.zmenyFlow.tryEmit(Unit)
+        assertEquals(9_000L, v.uiState.value.detail?.radek?.celkem?.hodnota)
     }
 
     @Test
@@ -158,9 +168,6 @@ class DetailViewModelTest {
         j.historie.vynucenyDetail = HistorieVysledek.NeniTrzba
         val v = vm(j)
         assertEquals(ChybaHistorie.NENALEZENO, v.uiState.value.chyba)
-        j.historie.vynucenyDetail = HistorieVysledek.Nenapojeno
-        v.zkusitZnovu()
-        assertEquals(ChybaHistorie.NENAPOJENO, v.uiState.value.chyba)
         j.historie.vynucenyDetail = HistorieVysledek.Chyba("X")
         v.zkusitZnovu()
         assertEquals(ChybaHistorie.CHYBA, v.uiState.value.chyba)

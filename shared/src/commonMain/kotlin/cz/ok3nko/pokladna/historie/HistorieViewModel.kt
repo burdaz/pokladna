@@ -4,15 +4,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.core.fronta.ZasahVysledek
+import cz.ok3nko.pokladna.core.historie.FiltrHistorie
+import cz.ok3nko.pokladna.core.historie.FiltrStavu
+import cz.ok3nko.pokladna.core.historie.HistorieVysledek
+import cz.ok3nko.pokladna.core.historie.KurzorHistorie
+import cz.ok3nko.pokladna.core.historie.RadekHistorie
 import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.jadro.Jadro
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
-import cz.ok3nko.pokladna.jadro.historie.FiltrHistorie
-import cz.ok3nko.pokladna.jadro.historie.FiltrStavu
-import cz.ok3nko.pokladna.jadro.historie.HistorieVysledek
-import cz.ok3nko.pokladna.jadro.historie.KurzorHistorie
-import cz.ok3nko.pokladna.jadro.historie.RadekHistorie
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -52,9 +52,6 @@ enum class ChipHistorie {
 
 /** Proč seznam/detail nejde ukázat. */
 enum class ChybaHistorie {
-    /** Čtení není v této verzi napojené („Historie bude dostupná v další verzi“). */
-    NENAPOJENO,
-
     /** DB zavřená: čeká se na znovuotevření, bez tlačítka. */
     CEKA_NA_DB,
 
@@ -72,6 +69,9 @@ sealed interface ZpravaHistorie {
     data object NicKZarazeni : ZpravaHistorie
 
     data object ZarazeniSelhalo : ZpravaHistorie
+
+    /** `Chyba` po commitu: [pocet] tržeb už je zařazeno (skutečný počet z `core`), zásah ale skončil chybou. */
+    data class ZarazeniCastecne(val pocet: Int) : ZpravaHistorie
 
     data object BlokaceUvolnena : ZpravaHistorie
 
@@ -239,7 +239,7 @@ class HistorieViewModel(private val zdroj: ZdrojJadra, pocatecni: ChipHistorie, 
                 zprava.value = when (v.vysledek) {
                     ZasahVysledek.Ok -> ZpravaHistorie.VseZarazeno(v.pocet)
                     ZasahVysledek.NeniCo -> ZpravaHistorie.NicKZarazeni
-                    else -> ZpravaHistorie.ZarazeniSelhalo
+                    else -> chybaZarazeni(v.pocet)
                 }
             } finally {
                 bezi.value = false
@@ -273,8 +273,11 @@ class HistorieViewModel(private val zdroj: ZdrojJadra, pocatecni: ChipHistorie, 
     }
 }
 
+/** Zásah skončil chybou: po commitu už je [pocet] tržeb zařazeno (skutečný počet z `core`), jinak nic. */
+private fun chybaZarazeni(pocet: Int): ZpravaHistorie =
+    if (pocet > 0) ZpravaHistorie.ZarazeniCastecne(pocet) else ZpravaHistorie.ZarazeniSelhalo
+
 internal fun naChybu(v: HistorieVysledek<*>): ChybaHistorie = when (v) {
-    HistorieVysledek.Nenapojeno -> ChybaHistorie.NENAPOJENO
     HistorieVysledek.Zavreno -> ChybaHistorie.CEKA_NA_DB
     HistorieVysledek.NeniTrzba -> ChybaHistorie.NENALEZENO
     is HistorieVysledek.DbNedostupna, is HistorieVysledek.Chyba, is HistorieVysledek.Ok -> ChybaHistorie.CHYBA

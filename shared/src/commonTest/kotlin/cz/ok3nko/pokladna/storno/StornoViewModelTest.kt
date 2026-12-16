@@ -5,6 +5,9 @@ import co.touchlab.kermit.StaticConfig
 import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.fronta.Lhuta
 import cz.ok3nko.pokladna.core.fronta.StavEetTrzby
+import cz.ok3nko.pokladna.core.historie.DetailTrzby
+import cz.ok3nko.pokladna.core.historie.HistorieVysledek
+import cz.ok3nko.pokladna.core.historie.ZpusobPlatby
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.StavEet
 import cz.ok3nko.pokladna.core.model.TrzbaId
@@ -23,9 +26,6 @@ import cz.ok3nko.pokladna.jadro.ProdejRelace
 import cz.ok3nko.pokladna.jadro.StavProdeje
 import cz.ok3nko.pokladna.jadro.TypOperace
 import cz.ok3nko.pokladna.jadro.detail
-import cz.ok3nko.pokladna.jadro.historie.DetailTrzby
-import cz.ok3nko.pokladna.jadro.historie.HistorieVysledek
-import cz.ok3nko.pokladna.jadro.historie.ZpusobPlatby
 import cz.ok3nko.pokladna.jadro.hotova
 import cz.ok3nko.pokladna.jadro.hotovoStorno
 import cz.ok3nko.pokladna.jadro.polozka
@@ -104,8 +104,9 @@ class StornoViewModelTest {
             bezhotovostne = Halere(qr),
             zpusob = ZpusobPlatby.KOMBINOVANA,
         )
-        val vracenoHotove = storna.sumOf { it.radek.hotove.hodnota }
-        val vracenoQr = storna.sumOf { it.radek.bezhotovostne.hodnota }
+        // storno v `core` má `castka_hotove` a `castka_qr` záporné (CHECK `typ = STORNO`)
+        val vracenoHotove = -storna.sumOf { it.radek.hotove.hodnota }
+        val vracenoQr = -storna.sumOf { it.radek.bezhotovostne.hodnota }
         return detail(r, StavEetTrzby.Potvrzena("POK", 1, emptyList()))
             .copy(
                 zbytekKStornu = Halere(hotove + qr - vracenoHotove - vracenoQr),
@@ -211,11 +212,11 @@ class StornoViewModelTest {
     }
 
     @Test
-    fun chybaNacteniDetailuNenapojeno() = testVm {
+    fun chybaNacteniDetailu() = testVm {
         val j = FakeJadro()
-        j.historie.vynucenyDetail = HistorieVysledek.Nenapojeno
+        j.historie.vynucenyDetail = HistorieVysledek.Chyba("X")
         val st = sestav(j).vm.uiState.value
-        assertEquals(ChybaHistorie.NENAPOJENO, st.chybaNacteni)
+        assertEquals(ChybaHistorie.CHYBA, st.chybaNacteni)
         assertFalse(st.lzeVratit)
     }
 
@@ -236,7 +237,8 @@ class StornoViewModelTest {
         assertIs<StavProdeje.Hotovo>(relace.stav.value)
         relace.novy()
         // 2. krok po prvním stornu: zbývá QR část, výchozí způsob převod
-        j.historie.detaily[5] = kombinovana(storna = listOf(detail(radek(9, celkem = 10_000))))
+        val stornoHotove = radek(9, celkem = 10_000, typ = TypTrzby.STORNO).copy(hotove = Halere(-10_000))
+        j.historie.detaily[5] = kombinovana(storna = listOf(detail(stornoHotove)))
         val druhy = sestav(j, relace = relace)
         assertEquals(ZpusobVraceni.PREVOD, druhy.vm.uiState.value.zpusob)
         assertEquals("150", druhy.vm.uiState.value.vstup)

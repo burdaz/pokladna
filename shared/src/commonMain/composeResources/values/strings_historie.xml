@@ -10,7 +10,6 @@
     <string name="history_filter_storno">Storna</string>
     <string name="history_empty">Zatím žádné tržby.</string>
     <string name="history_empty_filtered">V tomto filtru nic není.</string>
-    <string name="history_not_wired">Historie bude dostupná v další verzi.</string>
     <string name="history_waiting_db">Evidence se právě otevírá. Chvilku strpení.</string>
     <string name="history_error">Historii se nepodařilo načíst.</string>
     <string name="history_loading">Načítám…</string>
@@ -22,6 +21,7 @@
     <string name="history_eet_pending">● Čeká</string>
     <string name="history_eet_pending_24h">⚠ Čeká přes 24 h</string>
     <string name="history_eet_pending_48h">⛔ Čeká přes 48 h</string>
+    <string name="history_eet_pending_future">⚠ Čas v budoucnosti</string>
     <string name="history_eet_rejected">⛔ Odmítnuto</string>
     <string name="history_retry_all">Zařadit znovu všechny odmítnuté (%1$d)</string>
     <string name="history_retry_all_title">Zařadit znovu %1$d odmítnutých tržeb?</string>
@@ -31,6 +31,7 @@
     <string name="history_retry_all_done">Zařazeno do fronty: %1$d. Odešlou se na pozadí.</string>
     <string name="history_retry_all_none">Není co zařadit.</string>
     <string name="history_retry_all_failed">Zařazení se nepodařilo. Zkuste to znovu.</string>
+    <string name="history_retry_all_partial">Zařazeno do fronty: %1$d, zásah ale skončil chybou. Zkontrolujte odmítnuté tržby.</string>
     <string name="history_block_released">Blokace uvolněna, odesílání pokračuje.</string>
     <string name="history_block_release_failed">Blokaci se nepodařilo uvolnit.</string>
     <string name="history_block_card_title">Odesílání je zablokované</string>
@@ -94,7 +95,6 @@
     <string name="detail_retry_closed">Evidence se právě zavírá. Zkuste to za chvíli.</string>
     <string name="detail_retry_failed">Zařazení se nepodařilo. Zkuste to znovu.</string>
     <string name="detail_storno_rejected_warning">Tržba NENÍ zaevidovaná. Storno ji nenapraví, nejdřív ji zařaďte znovu.</string>
-    <string name="detail_not_wired">Detail bude dostupný v další verzi.</string>
     <string name="detail_not_found">Tržba nebyla nalezena.</string>
     <string name="detail_error">Detail se nepodařilo načíst.</string>
     <string name="eet_open_rejected">Odmítnuté tržby (%1$d) ›</string>

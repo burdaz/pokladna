@@ -1,4 +1,4 @@
-@file:Suppress("MatchingDeclarationName") // obrazovka = composable + pomocná třída akcí
+@file:Suppress("MatchingDeclarationName", "TooManyFunctions") // obrazovka = composable + pomocné části
 
 package cz.ok3nko.pokladna.historie
 
@@ -30,9 +30,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.core.fronta.Lhuta
+import cz.ok3nko.pokladna.core.historie.RadekHistorie
 import cz.ok3nko.pokladna.core.model.StavEet
 import cz.ok3nko.pokladna.core.model.TypTrzby
-import cz.ok3nko.pokladna.jadro.historie.RadekHistorie
 import cz.ok3nko.pokladna.prodej.textBlokaceSPoznamkou
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_cancel
@@ -46,6 +46,7 @@ import cz.ok3nko.pokladna.resources.history_eet_accepted_test
 import cz.ok3nko.pokladna.resources.history_eet_pending
 import cz.ok3nko.pokladna.resources.history_eet_pending_24h
 import cz.ok3nko.pokladna.resources.history_eet_pending_48h
+import cz.ok3nko.pokladna.resources.history_eet_pending_future
 import cz.ok3nko.pokladna.resources.history_eet_rejected
 import cz.ok3nko.pokladna.resources.history_empty
 import cz.ok3nko.pokladna.resources.history_empty_filtered
@@ -57,13 +58,13 @@ import cz.ok3nko.pokladna.resources.history_filter_rejected
 import cz.ok3nko.pokladna.resources.history_filter_storno
 import cz.ok3nko.pokladna.resources.history_load_more
 import cz.ok3nko.pokladna.resources.history_loading
-import cz.ok3nko.pokladna.resources.history_not_wired
 import cz.ok3nko.pokladna.resources.history_open_eet_status
 import cz.ok3nko.pokladna.resources.history_retry_all
 import cz.ok3nko.pokladna.resources.history_retry_all_confirm
 import cz.ok3nko.pokladna.resources.history_retry_all_done
 import cz.ok3nko.pokladna.resources.history_retry_all_failed
 import cz.ok3nko.pokladna.resources.history_retry_all_none
+import cz.ok3nko.pokladna.resources.history_retry_all_partial
 import cz.ok3nko.pokladna.resources.history_retry_all_release
 import cz.ok3nko.pokladna.resources.history_retry_all_text
 import cz.ok3nko.pokladna.resources.history_retry_all_title
@@ -141,13 +142,17 @@ fun HistorieObsah(uiState: HistorieUiState, akce: HistorieAkce, modifier: Modifi
     if (uiState.dialogVse) DialogVse(uiState.odmitnute, akce)
 }
 
-private fun ZpravaHistorie.jeChyba() = this == ZpravaHistorie.ZarazeniSelhalo || this == ZpravaHistorie.UvolneniSelhalo
+private fun ZpravaHistorie.jeChyba() = when (this) {
+    ZpravaHistorie.ZarazeniSelhalo, ZpravaHistorie.UvolneniSelhalo, is ZpravaHistorie.ZarazeniCastecne -> true
+    is ZpravaHistorie.VseZarazeno, ZpravaHistorie.NicKZarazeni, ZpravaHistorie.BlokaceUvolnena -> false
+}
 
 @Composable
 private fun textZpravy(z: ZpravaHistorie): String = when (z) {
     is ZpravaHistorie.VseZarazeno -> stringResource(Res.string.history_retry_all_done, z.pocet)
     ZpravaHistorie.NicKZarazeni -> stringResource(Res.string.history_retry_all_none)
     ZpravaHistorie.ZarazeniSelhalo -> stringResource(Res.string.history_retry_all_failed)
+    is ZpravaHistorie.ZarazeniCastecne -> stringResource(Res.string.history_retry_all_partial, z.pocet)
     ZpravaHistorie.BlokaceUvolnena -> stringResource(Res.string.history_block_released)
     ZpravaHistorie.UvolneniSelhalo -> stringResource(Res.string.history_block_release_failed)
 }
@@ -202,14 +207,13 @@ private fun ChybaBlok(chyba: ChybaHistorie, onZkusitZnovu: () -> Unit) {
         Text(
             text = stringResource(
                 when (chyba) {
-                    ChybaHistorie.NENAPOJENO -> Res.string.history_not_wired
                     ChybaHistorie.CEKA_NA_DB -> Res.string.history_waiting_db
                     ChybaHistorie.CHYBA, ChybaHistorie.NENALEZENO -> Res.string.history_error
                 },
             ),
             style = MaterialTheme.typography.bodyLarge,
         )
-        // opakování pomůže jen u chyby čtení (ne u nenapojené funkce, ne při čekání na znovuotevření DB)
+        // opakování pomůže jen u chyby čtení (ne při čekání na znovuotevření DB)
         if (chyba == ChybaHistorie.CHYBA) {
             SekundarniAkce(stringResource(Res.string.common_try_again), onZkusitZnovu)
         }
@@ -268,40 +272,53 @@ private fun RadekSeznamu(r: RadekHistorie, test: Boolean, onClick: () -> Unit) {
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
-                ChipStavuEet(r.stavEet, r.lhuta, test)
+                ChipStavuEet(r.stavEet, r.lhuta, test, vBudoucnosti = r.vBudoucnosti)
             }
         }
     }
 }
 
-/** Chip vlastního stavu EET řádku: ikona + text, barva jen doplněk. */
+/** Druh chipu řádku: čekající s časem v budoucnosti má před lhůtami přednost (core pro ni vrací `VAROVANI_24H`). */
+internal enum class DruhChipu { POTVRZENO, ODMITNUTO, CEKA, CEKA_24H, CEKA_48H, CEKA_BUDOUCNOST }
+
+internal fun druhChipu(stav: StavEet, lhuta: Lhuta?, vBudoucnosti: Boolean): DruhChipu = when {
+    stav == StavEet.POTVRZENA -> DruhChipu.POTVRZENO
+    stav == StavEet.ODMITNUTA -> DruhChipu.ODMITNUTO
+    vBudoucnosti -> DruhChipu.CEKA_BUDOUCNOST
+    lhuta == Lhuta.KRITICKE_48H -> DruhChipu.CEKA_48H
+    lhuta == Lhuta.VAROVANI_24H -> DruhChipu.CEKA_24H
+    else -> DruhChipu.CEKA
+}
+
+/**
+ * Chip vlastního stavu EET řádku: ikona + text, barva jen doplněk. Lhůta R7 [F5] jako v Prodeji; čekající tržba s časem
+ * v budoucnosti ([vBudoucnosti]) není „přes 24 h“, má vlastní text (core pro ni vrací `VAROVANI_24H`).
+ */
 @Composable
-internal fun ChipStavuEet(stav: StavEet, lhuta: Lhuta?, test: Boolean, modifier: Modifier = Modifier) {
+internal fun ChipStavuEet(
+    stav: StavEet,
+    lhuta: Lhuta?,
+    test: Boolean,
+    modifier: Modifier = Modifier,
+    vBudoucnosti: Boolean = false,
+) {
     val s = PokladnaTheme.stavy
     val m = MaterialTheme.colorScheme
-    val (pozadi, text) = when (stav) {
-        StavEet.POTVRZENA -> s.okKontejner to s.naOkKontejner
-
-        StavEet.ODMITNUTA -> m.errorContainer to m.onErrorContainer
-
-        StavEet.CEKA -> when (lhuta) {
-            Lhuta.KRITICKE_48H -> m.errorContainer to m.onErrorContainer
-            Lhuta.VAROVANI_24H -> s.varovaniKontejner to s.naVarovaniKontejner
-            else -> m.surfaceVariant to m.onSurfaceVariant
-        }
+    val druh = druhChipu(stav, lhuta, vBudoucnosti)
+    val (pozadi, text) = when (druh) {
+        DruhChipu.POTVRZENO -> s.okKontejner to s.naOkKontejner
+        DruhChipu.ODMITNUTO, DruhChipu.CEKA_48H -> m.errorContainer to m.onErrorContainer
+        DruhChipu.CEKA_24H, DruhChipu.CEKA_BUDOUCNOST -> s.varovaniKontejner to s.naVarovaniKontejner
+        DruhChipu.CEKA -> m.surfaceVariant to m.onSurfaceVariant
     }
     val popis = stringResource(
-        when (stav) {
-            StavEet.POTVRZENA ->
-                if (test) Res.string.history_eet_accepted_test else Res.string.history_eet_accepted
-
-            StavEet.ODMITNUTA -> Res.string.history_eet_rejected
-
-            StavEet.CEKA -> when (lhuta) {
-                Lhuta.KRITICKE_48H -> Res.string.history_eet_pending_48h
-                Lhuta.VAROVANI_24H -> Res.string.history_eet_pending_24h
-                else -> Res.string.history_eet_pending
-            }
+        when (druh) {
+            DruhChipu.POTVRZENO -> if (test) Res.string.history_eet_accepted_test else Res.string.history_eet_accepted
+            DruhChipu.ODMITNUTO -> Res.string.history_eet_rejected
+            DruhChipu.CEKA_BUDOUCNOST -> Res.string.history_eet_pending_future
+            DruhChipu.CEKA_48H -> Res.string.history_eet_pending_48h
+            DruhChipu.CEKA_24H -> Res.string.history_eet_pending_24h
+            DruhChipu.CEKA -> Res.string.history_eet_pending
         },
     )
     Surface(color = pozadi, contentColor = text, shape = MaterialTheme.shapes.extraLarge, modifier = modifier) {

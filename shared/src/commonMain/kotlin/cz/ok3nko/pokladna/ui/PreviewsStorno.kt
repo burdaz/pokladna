@@ -11,6 +11,9 @@ import androidx.compose.ui.unit.Density
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.fronta.Lhuta
 import cz.ok3nko.pokladna.core.fronta.StavEetTrzby
+import cz.ok3nko.pokladna.core.historie.DetailTrzby
+import cz.ok3nko.pokladna.core.historie.RadekHistorie
+import cz.ok3nko.pokladna.core.historie.ZpusobPlatby
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.StavEet
 import cz.ok3nko.pokladna.core.model.TrzbaId
@@ -21,9 +24,6 @@ import cz.ok3nko.pokladna.historie.DetailAkce
 import cz.ok3nko.pokladna.historie.DetailObsah
 import cz.ok3nko.pokladna.historie.DetailUiState
 import cz.ok3nko.pokladna.jadro.HotovaTrzba
-import cz.ok3nko.pokladna.jadro.historie.DetailTrzby
-import cz.ok3nko.pokladna.jadro.historie.RadekHistorie
-import cz.ok3nko.pokladna.jadro.historie.ZpusobPlatby
 import cz.ok3nko.pokladna.potvrzeni.PotvrzeniAkce
 import cz.ok3nko.pokladna.potvrzeni.PotvrzeniObsah
 import cz.ok3nko.pokladna.potvrzeni.PotvrzeniUiState
@@ -223,6 +223,7 @@ private fun odmitnutyDetail(): DetailTrzby {
         stavEet = StavEet.ODMITNUTA,
         bezVazby = false,
         lhuta = Lhuta.OK,
+        vBudoucnosti = false,
     )
     return DetailTrzby(
         radek = r,

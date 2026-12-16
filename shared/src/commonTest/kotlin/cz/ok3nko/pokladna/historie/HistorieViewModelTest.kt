@@ -2,16 +2,18 @@ package cz.ok3nko.pokladna.historie
 
 import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.fronta.Blokace
+import cz.ok3nko.pokladna.core.fronta.HromadnyZasah
+import cz.ok3nko.pokladna.core.fronta.Lhuta
 import cz.ok3nko.pokladna.core.fronta.StavFronty
 import cz.ok3nko.pokladna.core.fronta.ZasahVysledek
+import cz.ok3nko.pokladna.core.historie.FiltrHistorie
+import cz.ok3nko.pokladna.core.historie.FiltrStavu
+import cz.ok3nko.pokladna.core.historie.HistorieVysledek
 import cz.ok3nko.pokladna.core.model.StavEet
 import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
-import cz.ok3nko.pokladna.jadro.historie.FiltrHistorie
-import cz.ok3nko.pokladna.jadro.historie.FiltrStavu
-import cz.ok3nko.pokladna.jadro.historie.HistorieVysledek
-import cz.ok3nko.pokladna.jadro.historie.HromadnyZasah
+import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.radek
 import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
@@ -20,7 +22,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -84,26 +85,51 @@ class HistorieViewModelTest {
         assertEquals(listOf(2L), st.radky.map { it.id.hodnota })
     }
 
+    // Stránkování kurzorem se tu netestuje: `KurzorHistorie` má v `core` interní konstruktor a `TestovaciTovarny`
+    // pro něj nemá továrnu (požadavek na core); stránkování pokrývá `HistorieTest` v `core`.
+
     @Test
-    fun strankovaniKurzorem() = testVm {
+    fun zmenyPoZavreniDbSeVmPrihlasiKNoveInstanciJadra() = testVm {
+        val stare = FakeJadro()
+        stare.historie.radky += radek(1)
+        val zdroj = FakeZdroj(stare)
+        val v = HistorieViewModel(zdroj, ChipHistorie.VSE, SestaveniInfo(overeneProTest(true)))
+        assertEquals(1, v.uiState.value.radky.size)
+        // DB se zavřela: tok `zmeny` skončí, nic se nenačítá, VM zůstává u posledních dat
+        stare.historie.zavriZmeny()
+        val novy = FakeJadro()
+        novy.historie.radky += listOf(radek(1), radek(2))
+        zdroj.stavFlow.value = StavJadra.Otevira
+        zdroj.stavFlow.value = StavJadra.Otevreno(novy)
+        assertEquals(2, v.uiState.value.radky.size)
+        // změna v nové instanci se zase načte; ve staré už ne
+        novy.historie.radky += radek(3)
+        novy.historie.zmenyFlow.tryEmit(Unit)
+        assertEquals(3, v.uiState.value.radky.size)
+        stare.historie.radky += radek(9)
+        stare.historie.zmenyFlow.tryEmit(Unit)
+        assertEquals(3, v.uiState.value.radky.size)
+    }
+
+    @Test
+    fun chipRadkuOdpovidaLhuteAFutureMaVlastniDruh() {
+        assertEquals(DruhChipu.CEKA, druhChipu(StavEet.CEKA, Lhuta.OK, false))
+        assertEquals(DruhChipu.CEKA_24H, druhChipu(StavEet.CEKA, Lhuta.VAROVANI_24H, false))
+        assertEquals(DruhChipu.CEKA_48H, druhChipu(StavEet.CEKA, Lhuta.KRITICKE_48H, false))
+        // čas v budoucnosti (core: lhuta VAROVANI_24H) není „přes 24 h“
+        assertEquals(DruhChipu.CEKA_BUDOUCNOST, druhChipu(StavEet.CEKA, Lhuta.VAROVANI_24H, true))
+        assertEquals(DruhChipu.POTVRZENO, druhChipu(StavEet.POTVRZENA, null, false))
+        assertEquals(DruhChipu.ODMITNUTO, druhChipu(StavEet.ODMITNUTA, Lhuta.KRITICKE_48H, false))
+    }
+
+    @Test
+    fun hromadneChybaPoCommituUkazeSkutecnyPocet() = testVm {
         val j = FakeJadro()
-        for (i in 1L..70L) j.historie.radky += radek(i, cas = i)
+        j.fronta.stavFlow.value = fronta(odmitnute = 3)
+        j.historie.vseVysledek = HromadnyZasah(2, ZasahVysledek.Chyba("X"))
         val v = vm(j)
-        assertEquals(30, v.uiState.value.radky.size)
-        assertTrue(v.uiState.value.maDalsi)
-        assertEquals(70L, v.uiState.value.radky.first().id.hodnota)
-        v.dalsiStranka()
-        assertEquals(60, v.uiState.value.radky.size)
-        v.dalsiStranka()
-        val ids = v.uiState.value.radky.map { it.id.hodnota }
-        assertEquals(70, ids.size)
-        assertEquals(70, ids.toSet().size)
-        assertEquals((70L downTo 1L).toList(), ids)
-        assertFalse(v.uiState.value.maDalsi)
-        val volani = j.historie.seznamVolani.size
-        v.dalsiStranka() // konec: nic se nenačítá
-        assertEquals(volani, j.historie.seznamVolani.size)
-        assertNotNull(j.historie.seznamVolani[1].second)
+        v.potvrditVse()
+        assertEquals(ZpravaHistorie.ZarazeniCastecne(2), v.uiState.value.zprava)
     }
 
     @Test
@@ -118,9 +144,9 @@ class HistorieViewModelTest {
         j.historie.vynucenySeznam = HistorieVysledek.Zavreno
         v.zkusitZnovu()
         assertEquals(ChybaHistorie.CEKA_NA_DB, v.uiState.value.chyba)
-        j.historie.vynucenySeznam = HistorieVysledek.Nenapojeno
+        j.historie.vynucenySeznam = HistorieVysledek.NeniTrzba
         v.zkusitZnovu()
-        assertEquals(ChybaHistorie.NENAPOJENO, v.uiState.value.chyba)
+        assertEquals(ChybaHistorie.NENALEZENO, v.uiState.value.chyba)
         // po opravě „Zkusit znovu“ ukáže data
         j.historie.vynucenySeznam = null
         j.historie.radky += radek(1)

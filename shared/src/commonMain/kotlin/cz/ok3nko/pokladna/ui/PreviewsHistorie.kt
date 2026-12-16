@@ -11,6 +11,11 @@ import androidx.compose.ui.unit.Density
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.fronta.Lhuta
 import cz.ok3nko.pokladna.core.fronta.StavEetTrzby
+import cz.ok3nko.pokladna.core.historie.DetailTrzby
+import cz.ok3nko.pokladna.core.historie.PokusDetailu
+import cz.ok3nko.pokladna.core.historie.PolozkaDetailu
+import cz.ok3nko.pokladna.core.historie.RadekHistorie
+import cz.ok3nko.pokladna.core.historie.ZpusobPlatby
 import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.Spoustec
@@ -27,11 +32,6 @@ import cz.ok3nko.pokladna.historie.HistorieAkce
 import cz.ok3nko.pokladna.historie.HistorieObsah
 import cz.ok3nko.pokladna.historie.HistorieUiState
 import cz.ok3nko.pokladna.historie.ZpravaHistorie
-import cz.ok3nko.pokladna.jadro.historie.DetailTrzby
-import cz.ok3nko.pokladna.jadro.historie.PokusDetailu
-import cz.ok3nko.pokladna.jadro.historie.PolozkaDetailu
-import cz.ok3nko.pokladna.jadro.historie.RadekHistorie
-import cz.ok3nko.pokladna.jadro.historie.ZpusobPlatby
 import cz.ok3nko.pokladna.ui.components.PlaygroundPruh
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 
@@ -44,6 +44,7 @@ private fun radek(
     typ: TypTrzby = TypTrzby.PRODEJ,
     zpusob: ZpusobPlatby = ZpusobPlatby.HOTOVE,
     lhuta: Lhuta? = null,
+    vBudoucnosti: Boolean = false,
 ) = RadekHistorie(
     id = TrzbaId(id),
     poradCis = "26100001" + id.toString().padStart(2, '0'),
@@ -56,9 +57,11 @@ private fun radek(
     stavEet = stav,
     bezVazby = false,
     lhuta = lhuta,
+    vBudoucnosti = vBudoucnosti,
 )
 
 private val RADKY = listOf(
+    radek(24, 3_000, StavEet.CEKA, lhuta = Lhuta.VAROVANI_24H, vBudoucnosti = true),
     radek(23, 25_000, StavEet.POTVRZENA, zpusob = ZpusobPlatby.KOMBINOVANA),
     radek(22, 8_000, StavEet.POTVRZENA, typ = TypTrzby.STORNO),
     radek(21, 5_000, StavEet.ODMITNUTA, lhuta = Lhuta.OK),
@@ -109,12 +112,6 @@ private fun HistorieChybaPreview() = Obal {
         HistorieUiState(nacitani = false, chyba = ChybaHistorie.CHYBA),
         HistorieAkce.Zadne,
     )
-}
-
-@Preview(widthDp = 360, heightDp = 800)
-@Composable
-private fun HistorieNenapojenaPreview() = Obal {
-    HistorieObsah(HistorieUiState(nacitani = false, chyba = ChybaHistorie.NENAPOJENO), HistorieAkce.Zadne)
 }
 
 @Preview(widthDp = 360, heightDp = 800)

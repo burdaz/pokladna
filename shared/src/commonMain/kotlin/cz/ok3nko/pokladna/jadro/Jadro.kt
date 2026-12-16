@@ -26,7 +26,7 @@ import cz.ok3nko.pokladna.core.prodej.TokenPotvrzeni
 import cz.ok3nko.pokladna.core.prodej.VarovaniProdeje
 import cz.ok3nko.pokladna.core.qr.QrPlatba
 import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
-import cz.ok3nko.pokladna.jadro.historie.HistorieCoreDocasna
+import cz.ok3nko.pokladna.jadro.historie.HistorieCore
 import cz.ok3nko.pokladna.jadro.historie.HistoriePristup
 import cz.ok3nko.pokladna.pozadi.RelacePokladny
 import cz.ok3nko.pokladna.pozadi.StavRelace
@@ -211,7 +211,7 @@ class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu) : Jadro {
     override val zarizeni: ZarizeniPristup = ZarizeniCore(core)
     override val overeni: OvereniSpojeni get() = core.overeni
     override val nastaveni: NastaveniPokladny get() = core.nastaveni
-    override val historie: HistoriePristup = HistorieCoreDocasna(core.fronta) // TODO C2: adaptér nad core.historie
+    override val historie: HistoriePristup = HistorieCore(core.historie, core.fronta)
 
     override suspend fun pokladna(): CtenaPokladna = when (val p = core.konfigurace.pokladna()) {
         is ProdejVysledek.Ok -> p.hodnota?.let {

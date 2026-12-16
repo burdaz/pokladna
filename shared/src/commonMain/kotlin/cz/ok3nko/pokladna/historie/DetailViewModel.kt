@@ -5,13 +5,13 @@ import androidx.lifecycle.viewModelScope
 import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.core.fronta.StavEetTrzby
 import cz.ok3nko.pokladna.core.fronta.ZasahVysledek
+import cz.ok3nko.pokladna.core.historie.DetailTrzby
+import cz.ok3nko.pokladna.core.historie.HistorieVysledek
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.jadro.Jadro
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
-import cz.ok3nko.pokladna.jadro.historie.DetailTrzby
-import cz.ok3nko.pokladna.jadro.historie.HistorieVysledek
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -51,7 +51,7 @@ data class DetailUiState(
     val eet: StavEetTrzby? = null,
     /** Hlavní blokace fronty (vysvětlení u čekající tržby). */
     val blokace: Blokace? = null,
-    /** Z nejnovějšího pokusu s `transactionId` (B-3); do přidání pole do `StavEetTrzby` (C2). */
+    /** `X-Global-Transaction-Id` ze `StavEetTrzby.Odmitnuta` (B-3, pro podporu); `null` mimo odmítnutou tržbu. */
     val transactionId: String? = null,
     val dialogZnovu: Boolean = false,
     val dialogStorno: Boolean = false,
@@ -111,7 +111,7 @@ class DetailViewModel(private val trzbaId: Long, private val zdroj: ZdrojJadra, 
             chyba = s.chyba,
             eet = eet,
             blokace = z.blokace,
-            transactionId = s.detail?.pokusy?.firstOrNull { it.transactionId != null }?.transactionId,
+            transactionId = (eet as? StavEetTrzby.Odmitnuta)?.transactionId,
             dialogZnovu = a.znovu,
             dialogStorno = a.storno,
             bezi = a.bezi,

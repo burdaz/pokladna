@@ -24,12 +24,12 @@ import androidx.compose.ui.text.font.FontWeight
 import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.core.fronta.Lhuta
 import cz.ok3nko.pokladna.core.fronta.StavEetTrzby
+import cz.ok3nko.pokladna.core.historie.DetailTrzby
+import cz.ok3nko.pokladna.core.historie.PokusDetailu
+import cz.ok3nko.pokladna.core.historie.ZpusobPlatby
 import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import cz.ok3nko.pokladna.core.model.StavPokusu
 import cz.ok3nko.pokladna.core.model.TypTrzby
-import cz.ok3nko.pokladna.jadro.historie.DetailTrzby
-import cz.ok3nko.pokladna.jadro.historie.PokusDetailu
-import cz.ok3nko.pokladna.jadro.historie.ZpusobPlatby
 import cz.ok3nko.pokladna.potvrzeni.ocistiTextFs
 import cz.ok3nko.pokladna.prodej.textBlokaceSPoznamkou
 import cz.ok3nko.pokladna.resources.Res
@@ -84,7 +84,6 @@ import cz.ok3nko.pokladna.resources.detail_link_storna_row
 import cz.ok3nko.pokladna.resources.detail_no_link_other_device
 import cz.ok3nko.pokladna.resources.detail_no_link_unavailable
 import cz.ok3nko.pokladna.resources.detail_not_found
-import cz.ok3nko.pokladna.resources.detail_not_wired
 import cz.ok3nko.pokladna.resources.detail_payment_cash
 import cz.ok3nko.pokladna.resources.detail_payment_combined
 import cz.ok3nko.pokladna.resources.detail_payment_transfer
@@ -193,7 +192,6 @@ private fun ChybaDetailu(chyba: ChybaHistorie, onZkusitZnovu: () -> Unit) {
     Text(
         text = stringResource(
             when (chyba) {
-                ChybaHistorie.NENAPOJENO -> Res.string.detail_not_wired
                 ChybaHistorie.CEKA_NA_DB -> Res.string.history_waiting_db
                 ChybaHistorie.NENALEZENO -> Res.string.detail_not_found
                 ChybaHistorie.CHYBA -> Res.string.detail_error

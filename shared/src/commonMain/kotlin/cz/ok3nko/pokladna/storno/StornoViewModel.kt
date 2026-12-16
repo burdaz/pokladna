@@ -12,6 +12,9 @@ import cz.ok3nko.pokladna.cas.PotvrzeniCasu
 import cz.ok3nko.pokladna.cas.PotvrzeniCasuUi
 import cz.ok3nko.pokladna.cas.SpousteciNastaveni
 import cz.ok3nko.pokladna.core.fronta.StavEetTrzby
+import cz.ok3nko.pokladna.core.historie.DetailTrzby
+import cz.ok3nko.pokladna.core.historie.HistorieVysledek
+import cz.ok3nko.pokladna.core.historie.ZpusobPlatby
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.model.TypTrzby
@@ -27,9 +30,6 @@ import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.StavProdeje
 import cz.ok3nko.pokladna.jadro.TypOperace
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
-import cz.ok3nko.pokladna.jadro.historie.DetailTrzby
-import cz.ok3nko.pokladna.jadro.historie.HistorieVysledek
-import cz.ok3nko.pokladna.jadro.historie.ZpusobPlatby
 import cz.ok3nko.pokladna.prodej.ChybaProdeje
 import cz.ok3nko.pokladna.prodej.naChybu
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo

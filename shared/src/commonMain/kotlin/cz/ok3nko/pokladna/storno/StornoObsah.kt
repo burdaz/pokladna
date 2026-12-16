@@ -43,7 +43,6 @@ import cz.ok3nko.pokladna.resources.common_understood
 import cz.ok3nko.pokladna.resources.detail_eet_loading
 import cz.ok3nko.pokladna.resources.detail_error
 import cz.ok3nko.pokladna.resources.detail_not_found
-import cz.ok3nko.pokladna.resources.detail_not_wired
 import cz.ok3nko.pokladna.resources.detail_storno_rejected_warning
 import cz.ok3nko.pokladna.resources.error_environment_closed
 import cz.ok3nko.pokladna.resources.history_waiting_db
@@ -155,7 +154,6 @@ private fun ChybaNacteni(chyba: ChybaHistorie, akce: StornoAkce) {
     Text(
         text = stringResource(
             when (chyba) {
-                ChybaHistorie.NENAPOJENO -> Res.string.detail_not_wired
                 ChybaHistorie.CEKA_NA_DB -> Res.string.history_waiting_db
                 ChybaHistorie.NENALEZENO -> Res.string.detail_not_found
                 ChybaHistorie.CHYBA -> Res.string.detail_error
