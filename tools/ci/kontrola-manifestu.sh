@@ -22,8 +22,11 @@
 #       EXPORTED_PERMISSION se signature) + denylist (FOREGROUND_SERVICE*, *LOCATION*, REQUEST_IGNORE_BATTERY_
 #       OPTIMIZATIONS, SCHEDULE_EXACT_ALARM, USE_EXACT_ALARM, QUERY_ALL_PACKAGES, SYSTEM_ALERT_WINDOW)
 #   M9  provider FileKitu: FILE_PROVIDER_PATHS -> xml/filekit_file_paths jen s cache-path export-logu/ a uctenky/ (každá nejvýš jednou)
-#   M10 (zdroje) žádné setForeground(, setForegroundAsync( ani getForegroundInfo v `src/*Main` všech modulů
-#       a v androidApp/src/{main,debug,release}; komentáře se nevynechávají (stačí přeformulovat)
+#   M10 (zdroje) žádné setForeground(, setForegroundAsync( ani getForegroundInfo v `<modul>/src/**/*.kt|*.java`
+#       kromě testových sad (`src/*Test`, `src/test`, `src/testDebug`; vč. jvmCommon, který jde přes srcDir do
+#       androidMain); komentáře se nevynechávají (stačí přeformulovat)
+#   Výpis aapt2 xmltree se čte přísně (jen řádky N:/E:/A:, bez duplicitních atributů, hodnoty podle gramatiky;
+#   cokoli jiného = chyba nástroje, exit 2)
 # Nástroje: aapt2 z AAPT2, jinak nejnovější $ANDROID_HOME (nebo $ANDROID_SDK_ROOT)/build-tools/*/aapt2, jinak PATH.
 # --aab <soubor>: `bundletool dump manifest` + `bundletool build-apks --mode=universal` podepsané JEN ladicím
 #   keystore (soubor debug.keystore: $ANDROID_DEBUG_KEYSTORE, jinak ~/.android/debug.keystore; heslo jen přes
