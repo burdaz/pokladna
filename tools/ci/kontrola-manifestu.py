@@ -96,7 +96,7 @@ class Uzel:
 RE_E = re.compile(r"^(\s*)E: (\S+) \(line=(\d+)\)\s*$")
 RE_A = re.compile(r"^(\s*)A: ([^=]*)=(.*)$")
 RE_ID = re.compile(r"\(0x[0-9a-fA-F]+\)$")
-RE_HODNOTA = re.compile(r'^"(.*?)"(?: \(Raw: ".*"\))?$')
+RAW_DELIC = '" (Raw: "'
 
 
 def jmeno_atributu(lhs):
@@ -108,10 +108,22 @@ def jmeno_atributu(lhs):
 
 
 def hodnota_atributu(zbytek):
-    m = RE_HODNOTA.match(zbytek.strip())
-    if m:
-        return m.group(1)
-    return zbytek.strip()
+    """Hodnota z `A: …=zbytek`. Textová hodnota je `"h"` nebo `"h" (Raw: "h")`; Raw se musí shodovat s hodnotou
+    a oddělovač musí být jednoznačný (jinak ChybaNastroje – raději odmítnout než tiše přijmout).
+    Netextové hodnoty (`true`, `0x…`, `@0x…`) se vrací beze změny."""
+    z = zbytek.strip()
+    if not z.startswith('"'):
+        return z
+    if z.endswith('")') and RAW_DELIC in z:
+        if z.count(RAW_DELIC) != 1:
+            raise ChybaNastroje("výstup aapt2: nejednoznačná hodnota atributu s (Raw: …)")
+        hodnota, raw = z[1:-2].split(RAW_DELIC)
+        if hodnota != raw:
+            raise ChybaNastroje("výstup aapt2: hodnota atributu se neshoduje s Raw")
+        return hodnota
+    if len(z) >= 2 and z.endswith('"') and "(Raw: " not in z:
+        return z[1:-1]
+    raise ChybaNastroje("výstup aapt2: neočekávaný tvar hodnoty atributu")
 
 
 def parsuj_xmltree(text):
@@ -400,6 +412,7 @@ def kontrola_zaloha(k, cesty):
 
 
 M9_POVOLENE = frozenset({("cache-path", "export-logu/"), ("cache-path", "uctenky/")})
+RE_M9_CESTA = re.compile(r"[a-z-]+/\Z")
 
 
 def kontrola_fileprovider(k, app):
@@ -421,8 +434,10 @@ def kontrola_fileprovider(k, app):
                     obsah.append(("zanořený element", None))
                 # Povolené jsou jen tyto položky, každá nejvýš jednou (export logu; PDF účtenky, docs/34,
                 # autor 15. 12. 2026). Jiný typ, jiná cesta, duplicita nebo další položka = chyba.
+                # Cesta musí mít tvar `^[a-z-]+/$` (bez uvozovek, `..`, vnoření) i bez ohledu na seznam povolených.
                 if koren.tag != "paths" or not obsah or len(set(obsah)) != len(obsah) \
-                        or any(o not in M9_POVOLENE for o in obsah):
+                        or any(o not in M9_POVOLENE for o in obsah) \
+                        or any(p is None or not RE_M9_CESTA.match(p) for _, p in obsah):
                     k.chyba("M9", "%s (%s): povoleny jen %s, je %s" % (kde, cesta, sorted(M9_POVOLENE), obsah))
     if not nalezeno:
         k.chyba("M9", "provider %s s FILE_PROVIDER_PATHS nenalezen (FileKit změněn? upravit pravidlo M9)" % FILEKIT_PROVIDER)
@@ -671,6 +686,15 @@ class Raw(str):
     """Hodnota atributu bez uvozovek (číslo, boolean, odkaz)."""
 
 
+class RawJiny(str):
+    """Textová hodnota, jejíž část (Raw: "…") se liší od hodnoty (výpis aapt2 se nesmí tiše přijmout)."""
+
+    def __new__(cls, hodnota, raw):
+        o = super().__new__(cls, hodnota)
+        o.raw = raw
+        return o
+
+
 def E(tag, atr=None, deti=None):
     return {"tag": tag, "atr": dict(atr or {}), "deti": list(deti or [])}
 
@@ -686,6 +710,8 @@ def vykresli(uzel, odsazeni=2):
             rhs = str(hodnota)
         elif isinstance(hodnota, bool):
             rhs = "true" if hodnota else "false"
+        elif isinstance(hodnota, RawJiny):
+            rhs = '"%s" (Raw: "%s")' % (hodnota, hodnota.raw)
         else:
             rhs = '"%s" (Raw: "%s")' % (hodnota, hodnota)
         radky.append("%sA: %s=%s" % (" " * (odsazeni + 2), lhs, rhs))
@@ -1068,6 +1094,19 @@ def samotest(skript):
             "deti"].append(E("root-path", {"name": "r", "path": ""})), "M9")
         apk_pripad("M9 zanořená povolená položka", 1, lambda o: o[o["_cesty"]["filekit_file_paths"]]["deti"][0][
             "deti"].append(E("cache-path", {"name": "u", "path": "uctenky/"})), "M9")
+        for popis, cesta in (("s uvozovkou", 'u"x/'), ("../", "../"), ("Export/", "Export/"), ("a/b/", "a/b/"),
+                             ("bez lomítka", "uctenky"), ("prázdná", "")):
+            apk_pripad("M9 path %s" % popis, 1, lambda o, c=cesta: o[o["_cesty"]["filekit_file_paths"]]["deti"][0][
+                "atr"].update({"path": c}), "M9")
+        # hodnoty atributů z aapt2: Raw se musí shodovat s hodnotou (jinak chyba nástroje, exit 2)
+        apk_pripad("hodnota s Raw shodným je OK", 0, lambda o: app(o)["atr"].update(
+            {"android:label": RawJiny("Pokladna", "Pokladna")}))
+        apk_pripad("hodnota s uvozovkou a shodným Raw je OK", 0, lambda o: app(o)["atr"].update(
+            {"android:label": 'Poklad"na'}))
+        apk_pripad("hodnota s Raw odlišným = chyba nástroje", 2, lambda o: app(o)["atr"].update(
+            {"android:label": RawJiny("Pokladna", "Jina")}))
+        apk_pripad("hodnota s nejednoznačným Raw oddělovačem = chyba nástroje", 2, lambda o: app(o)["atr"].update(
+            {"android:label": 'a" (Raw: "a'}))
         apk_pripad("M9 prázdné paths", 1, lambda o: o[o["_cesty"]["filekit_file_paths"]]["deti"].clear(), "M9")
         apk_pripad("M9 provider chybí", 1, lambda o: app(o)["deti"].remove(najdi(app(o), "provider", FILEKIT_PROVIDER)), "M9")
         apk_pripad("M9 provider ukazuje na jiný zdroj", 1, lambda o: najdi(app(o), "provider", FILEKIT_PROVIDER)["deti"][0][
@@ -1153,6 +1192,15 @@ def samotest(skript):
         aab_pripad("AAB: bundletool neexistuje", 2, env={"BUNDLETOOL": os.path.join(tmp, "neexistuje")})
         rc, err = spust(["--aab", os.path.join(tmp, "neexistuje.aab")])
         ocekavej("AAB: soubor neexistuje", 2, rc, err)
+
+        # M9: tvar cesty přímo na regexu (případy APK výše zachytí už seznam M9_POVOLENE, regex je druhá pojistka)
+        for cesta, ocek in (("uctenky/", True), ("export-logu/", True), ("uctenky/\n", False), ("Uctenky/", False),
+                            ("a/b/", False), ("../", False), ('u"x/', False), ("uctenky", False), ("", False),
+                            ("/", False)):
+            pocet[0] += 1
+            if bool(RE_M9_CESTA.match(cesta)) != ocek:
+                sys.stdout.write("samotest SELHAL: RE_M9_CESTA %r (čekáno %s)\n" % (cesta, ocek))
+                selhalo[0] += 1
 
         # M10: zdrojový grep v dočasném repu
         def zdroj_pripad(popis, rc_ocek, soubor, obsah, pravidlo=None):

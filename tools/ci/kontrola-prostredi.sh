@@ -27,7 +27,7 @@
 #       Regexy jsou jen pojistka proti omylu (zápis s backticky nebo mezerami v názvu balíčku je obejde);
 #       SKUTEČNOU kontrolou je dex release: tools/release/check-apk-vyvoj.sh (CI)
 # Rozsah P1–P5: `shared/src/**/*.kt`, `androidApp/src/**/*.kt` (i src/debug, src/release), `iosApp/**/*.swift`;
-# testové zdroje (`src/*Test`, `src/test`) vyňaté. Povolené soubory přesnou celou cestou.
+# testové zdroje (`<modul>/src/*Test`, `<modul>/src/test`, ukotveno ke kořeni modulu) vyňaté. Povolené soubory přesnou celou cestou.
 # Komentáře se nevynechávají (zákaz platí i pro ně – stačí je přeformulovat). Literály
 # `EetEnvironment.PRODUKCE/PLAYGROUND` v porovnáních (UI, B-2, pruh TEST) jsou legitimní a nehlídají se.
 # Exit: 0 = v pořádku, 1 = porušení, 2 = chyba (git, prázdný rozsah, nečitelné konstanty).
@@ -59,7 +59,7 @@ VR=androidApp/src/release/kotlin/cz/ok3nko/pokladna/vyvoj/VyvojovaPlatforma.kt
 PA=androidApp/src/main/kotlin/cz/ok3nko/pokladna/PokladnaApplication.kt
 
 ZDROJE=( ':(glob)shared/src/**/*.kt' ':(glob)androidApp/src/**/*.kt' ':(glob)iosApp/**/*.swift'
-  ':(exclude,glob)**/src/*Test/**' ':(exclude,glob)**/src/test/**' )
+  ':(exclude,glob)*/src/*Test/**' ':(exclude,glob)*/src/test/**' )
 SWIFT=( ':(glob)iosApp/**/*.swift' )
 # P6a (přepis vstupu z Xcode): build soubory, iosApp, workflow a skripty; P6b (-g, debuggable): build soubory
 OVERRIDE=( ':(glob)**/*.kts' ':(glob)**/gradle.properties' ':(glob)iosApp/**' ':(glob).github/workflows/**'
@@ -402,6 +402,9 @@ pripad 1 "P3 PovolenaDb s mezerou"              "$ST" 'val d = PovolenaDb (p, Re
 pripad 1 "P3 ::PovolenaDb"                      "$N" 'val f = ::PovolenaDb'
 pripad 0 "P3 PovolenaDb jako typ povolen"       "$MP" 'fun otevri(d: PovolenaDb) = d.rezim'
 pripad 0 "P3 PovolenaDb v testu povolen"        shared/src/commonTest/kotlin/B.kt 'val d = PovolenaDb(EetEnvironment.PRODUKCE, RezimDb.PLNY)'
+pripad 0 "P3 PovolenaDb v androidApp/src/test"  androidApp/src/test/kotlin/B.kt 'val d = PovolenaDb(EetEnvironment.PRODUKCE, RezimDb.PLNY)'
+pripad 1 "P3 vnořené …/src/commonMain/kotlin/src/jvmTest" shared/src/commonMain/kotlin/src/jvmTest/B.kt 'val d = PovolenaDb(EetEnvironment.PRODUKCE, RezimDb.PLNY)'
+pripad 1 "P3 vnořené …/src/main/kotlin/src/test"          androidApp/src/main/kotlin/src/test/B.kt 'val d = PovolenaDb(EetEnvironment.PRODUKCE, RezimDb.PLNY)'
 pripad 1 "P3 startKoin { v adaptéru DI"         "$DA" 'fun x() = startKoin { modules(m) }'
 pripad 1 "P3 GlobalContext.startKoin("          androidApp/src/main/kotlin/A.kt 'val k = GlobalContext.startKoin(app)'
 pripad 1 "P3 startKoin v jiném souboru di"      "$SH/di/AppModule.kt" 'fun x() = startKoin{ modules(m) }'

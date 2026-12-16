@@ -7,7 +7,7 @@
 #       `okhttp3`, `NSURLSession`, `NSURLConnection`, `URLSession`)
 #   S2  kdekoli mimo dokumentaci: žádný `ktor-client-logging` (katalog, build, verification-metadata,
 #       přístupový objekt `libs.ktor.client.logging`, import `io.ktor.client.plugins.logging`)
-#   S3  produkční zdroje (`src/**` kromě `src/*Test`, `src/test`; i `src/debug`, `src/release`) a `iosApp`
+#   S3  produkční zdroje (`src/**` kromě `<modul>/src/*Test`, `<modul>/src/test`, ukotveno ke kořeni modulu; i `src/debug`, `src/release`) a `iosApp`
 #       (`*.plist`, `*.swift`): žádné interceptory (`addInterceptor`, `interceptors()` …), cleartext
 #       (`CLEARTEXT`, `usesCleartextTraffic`, `cleartextTrafficPermitted`), vlastní TLS (`sslSocketFactory`,
 #       `hostnameVerifier`, `certificatePinner`, `X509TrustManager`, `credentialForTrust`,
@@ -39,7 +39,7 @@ S2_CESTY=( '.' ':(exclude)docs/**' ':(exclude,glob)**/*.md' ':(exclude)tools/ci/
 # s hodnotou false (S3b), ostatní vzory S3 platí i tam; podrobná pravidla NSC dává M6 (kontrola-manifestu.sh).
 NSC=androidApp/src/main/res/xml/network_security_config.xml
 S3_VZOR_NSC='addInterceptor|addNetworkInterceptor|[iI]nterceptors\(\)|CLEARTEXT|usesCleartextTraffic|sslSocketFactory|hostnameVerifier|certificatePinner|X509TrustManager|credentialForTrust|URLCredential\(trust|debug-overrides|src=.user|overridePins|NSAppTransportSecurity|cleartextTrafficPermitted[[:space:]]*=[[:space:]]*["'"'"']([^f]|f[^a])'
-S3_CESTY=( ':(glob)**/src/**' ":(exclude)$NSC" ':(exclude,glob)**/src/*Test/**' ':(exclude,glob)**/src/test/**' ':(glob)iosApp/**/*.plist' ':(glob)iosApp/**/*.swift' )
+S3_CESTY=( ':(glob)**/src/**' ":(exclude)$NSC" ':(exclude,glob)*/src/*Test/**' ':(exclude,glob)*/src/test/**' ':(glob)iosApp/**/*.plist' ':(glob)iosApp/**/*.swift' )
 
 poruseni=0
 
@@ -182,6 +182,8 @@ pripad 1 "S3 debug-overrides"             androidApp/src/release/res/xml/nsc.xml
 pripad 1 "S3 NSAppTransportSecurity"      iosApp/iosApp/Info.plist '<?xml version="1.0"?><plist><dict><key>NSAppTransportSecurity</key><dict/></dict></plist>'
 pripad 1 "S4 binární plist"               iosApp/iosApp/Info.plist 'bplist00'
 pripad 0 "S3 v src/test povolen"          androidApp/src/test/kotlin/C.kt 'b.hostnameVerifier { _, _ -> true }'
+pripad 1 "S3 vnořené …/src/commonMain/kotlin/src/jvmTest" shared/src/commonMain/kotlin/src/jvmTest/C.kt 'b.hostnameVerifier { _, _ -> true }'
+pripad 1 "S3 vnořené …/src/main/kotlin/src/test"          androidApp/src/main/kotlin/src/test/C.kt 'b.hostnameVerifier { _, _ -> true }'
 # .gitattributes -diff nesmí kontrolu vypnout (git grep bez -I)
 printf 'shared/** -diff\n' > "$repo/.gitattributes"
 pripad 1 "S1 i se shared/** -diff v .gitattributes" shared/src/commonMain/kotlin/C.kt 'import io.ktor.client.HttpClient'
