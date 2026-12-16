@@ -93,6 +93,16 @@ Normativní je `.sq` v kódu; DDL v kap. 3 je stav návrhu.
 - `PokladnaCore` vystavuje `predvolby`, `uctenky` (`UctenkyService.vytvor`), `internal evidenceUctenek`.
 - Kontrakt `34` (`commonTest`): `PripravaUctenek.podporujeVicProstredi`, `potvrd` vrací uložený POK (DB fixtura nemůže uložit libovolný POK – trigger D11); `POK_UKAZKA` opraven na 39 znaků (`01` kap. 5.1).
 - **Známé body na později:** porovnání vyhrazených názvů doplňků po normalizaci NFC (`bz` D6, stav z U10); CI pravidlo, že `hakPredZapisem` se nastavuje jen v `commonTest` (`bz` D5).
+### 0.1c Implementace PR C – odchylky (16. 12. 2026; rozhodnuto doporučenou variantou, k potvrzení autorem)
+
+- **`odlozene_db` není v úplném ročním exportu** (počet odložených DB se mezi dvěma zápisy může změnit → rozbil by otisk). Je jen v neúplném a průběžném exportu (`-1` = nezjištěno); varování `ke` D-10 nese `RokEvidence.odlozeneDb` a UI ho ukáže před exportem.
+- Překážka úplnosti `QR_PO_RESTARTU` se jmenuje **`NEVYRIZENA_QR`** (Z17 zakazuje literál typu auditu mimo audit); sloupec CSV zůstává `qr_po_restartu`.
+- `ExportVysledek.NeverohodnyCas`: `zalozRocni` při nevěrohodných hodinách nic nevloží.
+- `POTVRZENI_CASU.platnost`: u `ODCHYLKA_OD_FS` čas potvrzení + 24 h, jinak `do_mereni`; řádky ze `zdroj=FS` mají v `info` `;zdroj=FS`.
+- Název neúplného ročního exportu `pokladna_<PROD|TEST>_<rok>_neuplny_v1.csv` (`NazvyExportu`); labely navíc `CiselnaRada.prvniCisloRady`, parametry snímku u `cislaRokuProExport`.
+- Zastaralost (c) navíc `maxIdRoku > trzba_max`.
+
+- **Pravidlo autora 16. 12. 2026 (bezpečnost úměrně):** CI kontroly se dál nezpřísňují – rozšíření Z20 o `exportQueries` (kap. 3.8) se v PR C nedělá, jen zapisuje; nízké a teoretické nálezy se jen zapisují sem.
 
 ### 0.2 Dřívější verze
 
