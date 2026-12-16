@@ -14,9 +14,13 @@ internal object PolitikaProstredi {
     /** [F6] Vlastní konstanta `core`; fáze 5 přepíná spolu s `eet` (`OVERENI_PODPISU_ODPOVEDI`). */
     internal const val OSTRY_PROVOZ_CORE = false
 
-    /** Produkční volání – bez parametrů brány (bz 8; Z18: `vyhodnotPro` volají jen testy). */
-    fun vyhodnot(prostredi: EetEnvironment, rezim: RezimDb): Blokace? =
-        vyhodnotPro(prostredi, rezim, OVERENI_PODPISU_ODPOVEDI, OSTRY_PROVOZ_CORE)
+    /**
+     * Produkční volání – bez parametrů brány (bz 8; Z18: `vyhodnotPro` volají jen testy). [otevrenaTest] jen testy
+     * fronty (`NastaveniFronty.branaB2OtevrenaTest`, docs/37 kap. 10.3) jako `bezBrany` u [prodejZakazan]; produkce
+     * vždy `false` (`NastaveniFronty` s argumenty smí jen testy, Z18).
+     */
+    fun vyhodnot(prostredi: EetEnvironment, rezim: RezimDb, otevrenaTest: Boolean = false): Blokace? =
+        vyhodnotPro(prostredi, rezim, OVERENI_PODPISU_ODPOVEDI || otevrenaTest, OSTRY_PROVOZ_CORE || otevrenaTest)
 
     /**
      * REQ U10-1: prodej v PRODUKCI zakázán (stejný predikát jako fronta); PLAYGROUND nikdy. [bezBrany] jen testy

@@ -12,16 +12,11 @@ import cz.ok3nko.eet.odesilani.OdeslaniVysledek
  * výsledek ověření z `eet` ([PodpisOdpovedi]). [VYCHOZI] (vždy `null`, fail-closed) zůstává pro testy a tripwire (a).
  */
 internal fun interface ZdrojOvereniPodpisu {
-    /**
-     * `true` = podpis odpovědi ověřen; `false`/`null` = neověřeno.
-     *
-     * @param datTrzby `dat_trzby` odesílané tržby (s od epochy, hodiny zařízení při prodeji) – dolní mez
-     *   věrohodnosti podepsaného `dat_prij` (viz [MAX_ZPETNE_DATOVANI_S])
-     */
-    fun overeno(o: OdeslaniVysledek, datTrzby: Long): Boolean?
+    /** `true` = podpis odpovědi ověřen; `false`/`null` = neověřeno. */
+    fun overeno(k: OdpovedKOvereni): Boolean?
 
     companion object {
-        val VYCHOZI = ZdrojOvereniPodpisu { _, _ -> null }
+        val VYCHOZI = ZdrojOvereniPodpisu { null }
 
         /**
          * Věrohodnost podepsaného `dat_prij` (docs/37 kap. 8.2, bz N1, op 10): ověřené `dat_prij` nesmí ležet víc než
@@ -59,12 +54,21 @@ internal fun interface ZdrojOvereniPodpisu {
  * ([ZdrojOvereniPodpisu.MAX_ZPETNE_DATOVANI_S]).
  * Jiný podpis (`JineProstredi`, `Neoveren`) → `false`; jiný výsledek než `Prijato` → `null`.
  */
-private val Z_EET = ZdrojOvereniPodpisu { o, datTrzby ->
-    val r = o.result as? EetResult.Prijato ?: return@ZdrojOvereniPodpisu null
+private val Z_EET = ZdrojOvereniPodpisu { k ->
+    val r = k.vysledek.result as? EetResult.Prijato ?: return@ZdrojOvereniPodpisu null
     val p = r.podpis
     p is PodpisOdpovedi.Overen && r.uuidZpravy != null && p.uuidZpravy == r.uuidZpravy && p.pok == r.pok &&
         p.datPrij == r.datPrij && p.test == r.test &&
-        p.datPrij >= datTrzby - ZdrojOvereniPodpisu.MAX_ZPETNE_DATOVANI_S
+        p.datPrij >= k.datTrzby - ZdrojOvereniPodpisu.MAX_ZPETNE_DATOVANI_S
+}
+
+/**
+ * Vstup zdroje ověření (docs/37 kap. 8.2, rozšíření kontextu minimálně, bez DDL): výsledek odeslání a [datTrzby]
+ * odesílané tržby (s od epochy, hodiny zařízení při prodeji) – dolní mez věrohodnosti podepsaného `dat_prij`
+ * ([ZdrojOvereniPodpisu.MAX_ZPETNE_DATOVANI_S]). Nese odpověď FS – `toString` bez hodnot (bz 11).
+ */
+internal class OdpovedKOvereni(val vysledek: OdeslaniVysledek, val datTrzby: Long) {
+    override fun toString(): String = "OdpovedKOvereni"
 }
 
 /** Prvních 16 znaků otisku certifikátu v logu (jako `eet`). */

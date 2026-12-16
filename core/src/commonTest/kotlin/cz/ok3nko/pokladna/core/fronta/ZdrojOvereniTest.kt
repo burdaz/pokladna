@@ -26,7 +26,9 @@ class ZdrojOvereniTest {
     /** `dat_trzby` těsně před přijetím (běžný stav). */
     private val datTrzby = DAT_PRIJ - 5
 
-    private fun over(r: EetResult, dt: Long = datTrzby) = z.overeno(vysledek(r), dt)
+    private fun k(r: EetResult, dt: Long = datTrzby) = OdpovedKOvereni(vysledek(r), dt)
+
+    private fun over(r: EetResult, dt: Long = datTrzby) = z.overeno(k(r, dt))
 
     @Test
     fun stabilniInstanceProObeProstrediJinaNezVychozi() {
@@ -44,7 +46,7 @@ class ZdrojOvereniTest {
         assertEquals(DAT_PRIJ, prijato.datPrij)
         assertEquals(true, over(prijato))
         // rozdíl PG × PRODUKCE dělá klasifikace, zdroj je týž
-        assertEquals(true, ZdrojOvereniPodpisu.zdrojOvereniPro(PRODUKCE).overeno(vysledek(prijato), datTrzby))
+        assertEquals(true, ZdrojOvereniPodpisu.zdrojOvereniPro(PRODUKCE).overeno(k(prijato)))
     }
 
     /** Podvržené `Prijato` (MITM změní hodnotu mimo podepsané bajty): každá ze čtyř hodnot rozhoduje. */
@@ -115,8 +117,8 @@ class ZdrojOvereniTest {
         )
         for (r in jine) {
             assertNull(over(r), "$r")
-            assertNull(ZdrojOvereniPodpisu.VYCHOZI.overeno(vysledek(r), datTrzby))
+            assertNull(ZdrojOvereniPodpisu.VYCHOZI.overeno(k(r)))
         }
-        assertNull(ZdrojOvereniPodpisu.VYCHOZI.overeno(vysledek(prijato), datTrzby))
+        assertNull(ZdrojOvereniPodpisu.VYCHOZI.overeno(k(prijato)))
     }
 }

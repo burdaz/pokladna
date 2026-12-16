@@ -89,8 +89,9 @@ class BranaB2Test {
             OdeslaniVysledek(EetResult.Nedoruceno(DuvodNedoruceni.SIT, "x", null, null), 0, 0),
             OdeslaniVysledek(EetResult.SoapFault(DruhFaultu.SERVER, "s", "x", 500, null), 0, 0),
         )
-        for (o in vstupy) assertTrue(ZdrojOvereniPodpisu.VYCHOZI.overeno(o, DAT_TRZBY) != true)
-        assertTrue(ZdrojOvereniPodpisu.zdrojOvereniPro(PRODUKCE).overeno(prijatoProd, DAT_TRZBY) != true)
+        for (o in vstupy) assertTrue(ZdrojOvereniPodpisu.VYCHOZI.overeno(OdpovedKOvereni(o, DAT_TRZBY)) != true)
+        val k = OdpovedKOvereni(prijatoProd, DAT_TRZBY)
+        assertTrue(ZdrojOvereniPodpisu.zdrojOvereniPro(PRODUKCE).overeno(k) != true)
     }
 
     /**
@@ -104,10 +105,10 @@ class BranaB2Test {
         assertFalse(PolitikaProstredi.OSTRY_PROVOZ_CORE)
         val z = ZdrojOvereniPodpisu.zdrojOvereniPro(PRODUKCE)
         assertNotSame(ZdrojOvereniPodpisu.VYCHOZI, z)
-        assertEquals(false, z.overeno(prijatoProd, DAT_TRZBY)) // výchozí podpis (NEPROVEDENO)
+        assertEquals(false, z.overeno(OdpovedKOvereni(prijatoProd, DAT_TRZBY))) // výchozí podpis (NEPROVEDENO)
         val r = prijatoProd.result as EetResult.Prijato
         val overenJinde = OdeslaniVysledek(r.copy(podpis = OdpovedPgVektor.overen), 10, 100)
-        assertEquals(false, z.overeno(overenJinde, DAT_TRZBY))
+        assertEquals(false, z.overeno(OdpovedKOvereni(overenJinde, DAT_TRZBY)))
     }
 
     @Test
@@ -122,7 +123,7 @@ class BranaB2Test {
     /** ZdrojOvereniTest: hodnota zdroje dojde beze změny do klasifikace i do `pokus_odeslani.podpis_overen`. */
     private fun zdroj(hodnota: Boolean?, ocekavano: String) = sCore { a ->
         val f = FrontaTest(a)
-        val c = f.otevri(trzeb = 1, nastaveni = NastaveniFronty(zdrojOvereni = ZdrojOvereniPodpisu { _, _ -> hodnota }))
+        val c = f.otevri(trzeb = 1, nastaveni = NastaveniFronty(zdrojOvereni = ZdrojOvereniPodpisu { hodnota }))
         assertEquals(VysledekDavky.Hotovo, realne { c.fronta.zpracuj(Spoustec.RUCNE) })
         assertEquals(listOf("PRIJATO|$ocekavano"), c.driver.radky("SELECT stav, podpis_overen FROM pokus_odeslani", 2))
     }

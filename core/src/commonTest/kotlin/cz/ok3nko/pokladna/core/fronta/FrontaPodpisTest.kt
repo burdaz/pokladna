@@ -40,7 +40,7 @@ class FrontaPodpisTest {
             nastaveni = NastaveniFronty(
                 pasivni = true,
                 branaB2OtevrenaTest = true,
-                zdrojOvereni = ZdrojOvereniPodpisu { _, _ -> true },
+                zdrojOvereni = ZdrojOvereniPodpisu { true },
             ),
         )
         assertEquals(VysledekDavky.Hotovo, realne { c.fronta.zpracuj(Spoustec.RUCNE) })
@@ -60,7 +60,7 @@ class FrontaPodpisTest {
             nastaveni = NastaveniFronty(
                 pasivni = true,
                 branaB2OtevrenaTest = true,
-                zdrojOvereni = ZdrojOvereniPodpisu { _, _ -> false },
+                zdrojOvereni = ZdrojOvereniPodpisu { false },
             ),
         )
         f.odesilac.skript(f.neoveren(DuvodNeovereni.VYDAVATEL, "CN=Cizi CA"))
@@ -128,7 +128,7 @@ class FrontaPodpisTest {
         val f = FrontaTest(a)
         val c = f.otevri(
             trzeb = 1,
-            nastaveni = NastaveniFronty(pasivni = true, zdrojOvereni = ZdrojOvereniPodpisu { _, _ -> true }),
+            nastaveni = NastaveniFronty(pasivni = true, zdrojOvereni = ZdrojOvereniPodpisu { true }),
         )
         assertEquals(VysledekDavky.Hotovo, realne { c.fronta.zpracuj(Spoustec.RUCNE) })
         assertEquals(listOf("POTVRZENA"), c.stavyTrzeb())
