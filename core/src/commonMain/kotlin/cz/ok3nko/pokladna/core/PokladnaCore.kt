@@ -37,6 +37,8 @@ import cz.ok3nko.pokladna.core.fronta.FrontaEet
 import cz.ok3nko.pokladna.core.fronta.NastaveniFronty
 import cz.ok3nko.pokladna.core.fronta.PolitikaProstredi
 import cz.ok3nko.pokladna.core.fronta.ZdrojOvereniPodpisu
+import cz.ok3nko.pokladna.core.historie.Historie
+import cz.ok3nko.pokladna.core.historie.HistorieDb
 import cz.ok3nko.pokladna.core.konfigurace.PoAktivaciCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatuImpl
@@ -666,6 +668,9 @@ class PokladnaCore internal constructor(
 
     /** Uzávěrka a přehledy (docs/35 kap. 6). */
     val uzaverky: Uzaverky = UzaverkyDb(this)
+
+    /** Historie tržeb: seznam, detail a signál změn (docs/38). */
+    val historie: Historie = HistorieDb(this)
 
     /** Volba Z a konfigurace pokladny (docs/25 kap. 6); jediné místo změny Z a instalace (kontrola Z15b). */
     internal val volbaZ = VolbaZ(this)

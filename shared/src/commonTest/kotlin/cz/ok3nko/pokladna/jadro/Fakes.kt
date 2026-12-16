@@ -18,6 +18,7 @@ import cz.ok3nko.pokladna.core.ZmenaZVysledek
 import cz.ok3nko.pokladna.core.cas.StavCasu
 import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.core.fronta.EetFronta
+import cz.ok3nko.pokladna.core.fronta.HromadnyZasah
 import cz.ok3nko.pokladna.core.fronta.StavEetTrzby
 import cz.ok3nko.pokladna.core.fronta.StavFronty
 import cz.ok3nko.pokladna.core.fronta.VysledekDavky
@@ -316,6 +317,8 @@ class FakeFronta(pocatek: StavFronty = StavFronty.POCATECNI.copy(prepocteno = tr
     }
 
     override suspend fun znovuZaradit(id: TrzbaId): ZasahVysledek = ZasahVysledek.NeniCo
+
+    override suspend fun znovuZaraditVse(): HromadnyZasah = HromadnyZasah(0, ZasahVysledek.NeniCo)
 
     override suspend fun uvolnitBlokaci(b: Blokace): ZasahVysledek {
         uvolnene += b

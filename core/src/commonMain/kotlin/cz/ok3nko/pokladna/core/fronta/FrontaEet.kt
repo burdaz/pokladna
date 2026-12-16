@@ -1048,9 +1048,35 @@ internal class FrontaEet(
 
     override suspend fun znovuZaradit(id: TrzbaId): ZasahVysledek = zasah {
         if (!repo.znovuZaradit(id.hodnota)) return@zasah ZasahVysledek.NeniCo
-        zaradit(Spoustec.RUCNE)
+        zaradPoZasahu()
         ZasahVysledek.Ok
     }
+
+    override suspend fun znovuZaraditVse(): HromadnyZasah {
+        var pocet = 0
+        val vysledek = zasah {
+            pocet = repo.znovuZaraditVse()
+            if (pocet == 0) return@zasah ZasahVysledek.NeniCo
+            zaradPoZasahu()
+            ZasahVysledek.Ok
+        }
+        // pocet se nastaví až po commitu: výjimka po něm vrátí skutečný počet s Chyba, před ním 0
+        return HromadnyZasah(pocet, vysledek)
+    }
+
+    /** Po commitu zásahu: spouštěč a přepočet i při zrušení volajícího (jinak by tržby zůstaly bez spouštěče). */
+    private suspend fun zaradPoZasahu() = withContext(NonCancellable) {
+        zaradit(Spoustec.RUCNE)
+        prepocet.podnet()
+    }
+
+    /** Snímek stavu tržby pro detail historie (docs/38): tentýž výpočet jako [stavTrzby]; volá se uvnitř čtení DB. */
+    internal fun snimekStavuTrzby(db: PokladnaDb, id: Long, tedRef: Long): StavEetTrzby =
+        prepocet.cteniTrzby(db, id, tedRef)
+
+    /** `tedRef` lhůt R7 pro čtení historie ve stejné DB (jako [PrepocetStavu]). */
+    internal fun PokladnaDb.tedRefLhut(): Long =
+        tedRef(pokusQueries.datPrijOvereny(VypocetCasu.MEZ_DB_S).executeAsOneOrNull()?.dat_prij)
 
     override suspend fun uvolnitBlokaci(b: Blokace): ZasahVysledek = zasah {
         if (b == Blokace.CERT_NEPOUZITELNY || b == Blokace.PROSTREDI_NEPOVOLENO) return@zasah ZasahVysledek.NelzeUvolnit
