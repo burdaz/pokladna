@@ -22,7 +22,6 @@ import cz.ok3nko.pokladna.jadro.ZdrojJadra
 import cz.ok3nko.pokladna.prodej.NastaveniProdeje
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.storno.ChybaStorna
-import cz.ok3nko.pokladna.storno.formatVstup
 import cz.ok3nko.pokladna.storno.naChybuStorna
 import cz.ok3nko.pokladna.storno.parsujKc
 import kotlinx.coroutines.channels.Channel
@@ -31,6 +30,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -81,7 +81,10 @@ data class VratkaUiState(
     val ulozeno: Long? = null,
     val chyba: ChybaStorna? = null,
     val vyjimka: VyjimkaVratky? = null,
-    val limit: Halere = LIMIT_VYCHOZI,
+    /** Měkký limit z [NastaveniProdeje] (jediný zdroj výchozí hodnoty je `NastaveniProdeje.VYCHOZI_LIMIT_VRATKY`). */
+    val limit: Halere = NastaveniProdeje.VYCHOZI_LIMIT_VRATKY,
+    /** Jednorázový příznak: pole čísla má dostat fokus („Doplnit číslo dokladu“); UI ho vyřídí `fokusVyrizen`. */
+    val fokusCisla: Boolean = false,
     val cas: PotvrzeniCasuUi = PotvrzeniCasuUi(),
     val nastaveniCasu: NastaveniCasuUi = NastaveniCasuUi.Zadne,
     val test: Boolean = false,
@@ -89,10 +92,9 @@ data class VratkaUiState(
     val lzeVratit: Boolean
         get() = castka != null && !chybaCisla && !ukladam && !nejasny && ulozeno == null && dialog == null
 
-    companion object {
-        /** Výchozí měkký limit (rozhodnutí autora 16. 12. 2026, docs/36 kap. 4.2 bod 7). */
-        val LIMIT_VYCHOZI = Halere(100_000)
-    }
+    /** Je co ukázat nad formulářem (karta nebo pruh s výsledkem); UI na to formulář odroluje nahoru. */
+    val maVysledek: Boolean
+        get() = nejasny || chyba != null || vyjimka != null
 }
 
 /**
@@ -123,6 +125,7 @@ class VratkaViewModel(
         val chyba: ChybaStorna? = null,
         val vyjimka: VyjimkaVratky? = null,
         val predanoId: Long? = null,
+        val fokusCisla: Boolean = false,
     )
 
     private val lokalni = MutableStateFlow(Lokalni())
@@ -134,19 +137,34 @@ class VratkaViewModel(
     /** Výsledek vratky (spuštěné zde, nebo převzaté) se po `Hotovo` otevře na Potvrzení, po `Selhal` ukáže. */
     private var prevzit = false
 
-    /** Vratku spustila tato obrazovka (zná důvod pro Potvrzení). */
+    /** Vratku spustila tato obrazovka (důvod pro událost bere ze zmrazeného příkazu). */
     private var vlastni = false
 
-    val uiState: StateFlow<VratkaUiState> = combine(lokalni, relace.stav, cas.ui, nastaveniCasu.ui) { l, s, c, nc ->
-        sestav(l, s, c, nc)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, VratkaUiState(test = test))
+    /** Důvod ze zmrazeného příkazu dialogu (ne z aktuálního formuláře, který se může během ukládání změnit). */
+    private var potvrzenyDuvod: DuvodBezVazby? = null
+
+    /** Platný měkký limit: hodnota ≤ 0 z nastavení je neplatná a nahradí se výchozí. */
+    private val limit: Flow<Halere> = nastaveni.limitVratkyBezDokladu.map {
+        if (it.hodnota > 0L) it else NastaveniProdeje.VYCHOZI_LIMIT_VRATKY
+    }
+
+    val uiState: StateFlow<VratkaUiState> =
+        combine(lokalni, relace.stav, cas.ui, nastaveniCasu.ui, limit) { l, s, c, nc, lim ->
+            sestav(l, s, c, nc, lim)
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, VratkaUiState(test = test))
 
     init {
         cas.sledujZmenyHodin(viewModelScope, zdroj)
         viewModelScope.launch { relace.stav.collect { prevezmi(it) } }
     }
 
-    private fun sestav(l: Lokalni, s: StavProdeje, c: PotvrzeniCasuUi, nc: NastaveniCasuUi): VratkaUiState {
+    private fun sestav(
+        l: Lokalni,
+        s: StavProdeje,
+        c: PotvrzeniCasuUi,
+        nc: NastaveniCasuUi,
+        lim: Halere,
+    ): VratkaUiState {
         val (castka, chybaCastky) = zkontrolujCastku(l.vstup, l.zpusob)
         return VratkaUiState(
             vstup = l.vstup,
@@ -164,7 +182,8 @@ class VratkaViewModel(
                 ?.trzba?.id?.hodnota,
             chyba = l.chyba,
             vyjimka = l.vyjimka,
-            limit = nastaveni.limitVratkyBezDokladu,
+            limit = lim,
+            fokusCisla = l.fokusCisla,
             cas = c,
             nastaveniCasu = nc,
             test = test,
@@ -173,44 +192,44 @@ class VratkaViewModel(
 
     // --- zadání ---
 
+    /**
+     * Zadání je zamčené (zmrazený příkaz): při otevřeném dialogu a po celou dobu operace (`Probiha`, `Nejasny`), takže
+     * vratka se provede přesně tak, jak ji obsluha potvrdila.
+     */
+    private fun zamceno(l: Lokalni) = l.dialog != null || prevzit
+
     fun zmenVstup(vstup: String) {
         val cisty = vstup.filter { it.isDigit() || it == '.' || it == ',' }.take(MAX_VSTUP)
-        lokalni.update { if (it.dialog != null) it else it.copy(vstup = cisty, chyba = null, vyjimka = null) }
+        // nezměněná hodnota (textové pole ji po zavření dialogu nebo návratu fokusu hlásí znovu) výsledek nesmaže
+        lokalni.update {
+            if (zamceno(it) || it.vstup == cisty) it else it.copy(vstup = cisty, chyba = null, vyjimka = null)
+        }
     }
 
-    /** Hotově jen celé Kč: přepnutí na HOTOVE zaokrouhlí zadanou částku dolů, převodem zůstane beze změny. */
+    /** Přepnutí způsobu nepřepisuje částku: hotově s haléři ukáže chybu `HALERE_HOTOVE` (vede na převod). */
     fun zvolZpusob(zpusob: ZpusobVraceni) {
         lokalni.update { l ->
-            if (l.dialog != null || l.zpusob == zpusob) {
-                l
-            } else {
-                val h = parsujKc(l.vstup)
-                val vstup = if (zpusob == ZpusobVraceni.HOTOVE && h != null) {
-                    formatVstup(Halere(h.hodnota / HALERU_NA_KC * HALERU_NA_KC))
-                } else {
-                    l.vstup
-                }
-                l.copy(zpusob = zpusob, vstup = vstup, chyba = null, vyjimka = null)
-            }
+            if (zamceno(l) || l.zpusob == zpusob) l else l.copy(zpusob = zpusob, chyba = null, vyjimka = null)
         }
     }
 
     fun zvolDuvod(duvod: DuvodBezVazby) {
         lokalni.update {
-            if (it.dialog != null || it.duvod == duvod) it else it.copy(duvod = duvod, chyba = null, vyjimka = null)
+            if (zamceno(it) || it.duvod == duvod) it else it.copy(duvod = duvod, chyba = null, vyjimka = null)
         }
     }
 
-    /** Číslo původního dokladu (jen povolené znaky se neomezují: formát hlídá [zkontrolujCislo] a `core`). */
+    /** Číslo původního dokladu (formát hlídá [zkontrolujCislo] a `core`). */
     fun zmenCislo(cislo: String) {
+        val nove = cislo.take(MAX_CISLO)
         lokalni.update {
-            if (it.dialog != null) it else it.copy(cislo = cislo.take(MAX_CISLO), chyba = null, vyjimka = null)
+            if (zamceno(it) || it.cislo == nove) it else it.copy(cislo = nove, chyba = null, vyjimka = null)
         }
     }
 
     /** „Vratka bez čísla“ po `CISLO_TETO_POKLADNY` (nabídka, ne automatika). */
     fun bezCisla() {
-        lokalni.update { if (it.dialog != null) it else it.copy(cislo = "", chyba = null, vyjimka = null) }
+        lokalni.update { if (zamceno(it)) it else it.copy(cislo = "", chyba = null, vyjimka = null) }
     }
 
     // --- dialog a operace ---
@@ -227,8 +246,11 @@ class VratkaViewModel(
 
     fun zavriDialog() = lokalni.update { it.copy(dialog = null) }
 
-    /** Dialog nad limitem: „Doplnit číslo dokladu“ se vrací k poli (dialog se zavře, zadání zůstává). */
-    fun doplnitCislo() = zavriDialog()
+    /** Dialog nad limitem: „Doplnit číslo dokladu“ zavře dialog (zadání zůstává) a pole čísla dostane fokus. */
+    fun doplnitCislo() = lokalni.update { it.copy(dialog = null, fokusCisla = true) }
+
+    /** UI fokus vyřídilo: příznak je jednorázový. */
+    fun fokusVyrizen() = lokalni.update { it.copy(fokusCisla = false) }
 
     /** Potvrzená vratka; dvojí ťuk = jedno volání (dialog se odebere atomicky, relace hlídá souběh). */
     fun potvrd() {
@@ -237,9 +259,11 @@ class VratkaViewModel(
         if (!lokalni.compareAndSet(l, l.copy(dialog = null, chyba = null, vyjimka = null))) return
         prevzit = true
         vlastni = true
+        potvrzenyDuvod = d.duvod
         if (!relace.vratkaBezVazby(d.castka, d.zpusob, d.duvod, d.cislo)) {
             prevzit = false
             vlastni = false
+            potvrzenyDuvod = null
             lokalni.update { it.copy(chyba = ChybaStorna.OBSAZENO) }
         }
     }
@@ -260,11 +284,12 @@ class VratkaViewModel(
         val bezi = (s as? StavProdeje.Probiha)?.typ ?: (s as? StavProdeje.Nejasny)?.typ
         if (bezi == TypOperace.VRATKA) prevzit = true
         if (!prevzit) return
-        val duvod = if (vlastni) lokalni.value.duvod else null
+        val duvod = if (vlastni) potvrzenyDuvod else null
         when {
             s is StavProdeje.Hotovo && s.typ == TypOperace.VRATKA -> {
                 prevzit = false
                 vlastni = false
+                potvrzenyDuvod = null
                 lokalni.update { it.copy(predanoId = s.trzba.id.hodnota) }
                 logger?.i(tag = "Vratka") { "vratka ok: nova=${s.trzba.id.hodnota}" }
                 kanal.trySend(UdalostVratky.Potvrzeni(s.trzba.id.hodnota, duvod))
@@ -273,11 +298,12 @@ class VratkaViewModel(
             s is StavProdeje.Selhal && s.typ == TypOperace.VRATKA -> {
                 prevzit = false
                 vlastni = false
+                potvrzenyDuvod = null
                 logger?.w(tag = "Vratka") { "vratka selhala: ${s.vysledek::class.simpleName}" }
                 if (s.vysledek is ProdejVysledek.NeverohodnyCas) cas.prijmi(s.vysledek)
                 val vyjimka = s.vysledek.naVyjimku()
                 lokalni.update {
-                    it.copy(vyjimka = vyjimka, chyba = if (vyjimka == null) s.vysledek.naChybuStorna() else null)
+                    it.copy(vyjimka = vyjimka, chyba = if (vyjimka == null) s.vysledek.naChybuVratky() else null)
                 }
                 relace.novy()
             }
@@ -320,6 +346,15 @@ private fun ProdejVysledek<*>.naVyjimku(): VyjimkaVratky? = when {
     this is ProdejVysledek.StornoNelze && duvod == DuvodStorna.CISLO_TETO_POKLADNY -> VyjimkaVratky.CISLO_TETO_POKLADNY
     this is ProdejVysledek.NeplatnyVstup && chyba == ChybaVstupu.PuvodniCislo -> VyjimkaVratky.CISLO_ODMITNUTO
     else -> null
+}
+
+/**
+ * Obecná chyba vratky: výsledky storna s vazbou na prodej (`PREVYSUJE_ZBYTEK`, `PUVODNI_NEEXISTUJE`, `NENI_PRODEJ`)
+ * `vratkaBezVazby` nevrací; kdyby přišly, je to chyba programu (nenabízí se z nich žádná cesta, ani vratka bez čísla).
+ */
+private fun ProdejVysledek<*>.naChybuVratky(): ChybaStorna = when (val c = naChybuStorna()) {
+    ChybaStorna.PREVYSUJE_ZBYTEK, ChybaStorna.PUVODNI_NEEXISTUJE, ChybaStorna.NENI_PRODEJ -> ChybaStorna.CHYBA_PROGRAMU
+    else -> c
 }
 
 /** Kontrola částky: nula, neplatný zápis, haléře u hotově (jen celé Kč); horní mez nemá UI ani limit, `core` ano. */

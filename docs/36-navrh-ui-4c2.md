@@ -241,7 +241,15 @@ Bez PINu potvrzovací dialog s větou specifickou pro akci, výchozí fokus „Z
    - sjednotit text odmítnutí bez kódu („FS odpověď bez kódu“ v Detailu vs. „FS zprávu odmítla (SOAP Fault)“ na Potvrzení);
    - odkaz z karty blokace `EIC` v Historii rovnou na Údaje pokladny;
    - Historie s více než 200 načtenými řádky: tichá obnova po `zmeny` zkrátí seznam na 200 (data se neztrácí, posuv skočí) – ponechat konec seznamu za novým kurzorem, nebo obnovovat po stránkách;
-   - storno `Nejasny` ověřené z Prodeje („Ověřit znovu“) s výsledkem `Selhal(STORNO)`: karta zmizí bez hlášky, že se storno neuložilo (stávající chování) – v Prodeji krátká karta „Storno se neuložilo“.
+   - storno `Nejasny` ověřené z Prodeje („Ověřit znovu“) s výsledkem `Selhal(STORNO)`: karta zmizí bez hlášky, že se storno neuložilo (stávající chování) – v Prodeji krátká karta „Storno se neuložilo“; **platí obdobně pro vratku** (`Nejasny` → `Selhal` z Prodeje bez hlášky).
+10. **Stav po C3-REQ23 (vratka bez dokladu, 17. 12. 2026):**
+    - **Odchylka: limit zatím nenastavitelný.** `shared` nemá úložiště UI nastavení a do `core` ho ukládat nesmíme, proto je měkký limit konstantní tok `NastaveniProdeje.limitVratkyBezDokladu` (výchozí **1 000 Kč**, hodnota ≤ 0 je neplatná a platí výchozí); řádek v Nastavení přijde s úložištěm. **Čeká na potvrzení autorem.**
+    - `PRODEJ_V_POKLADNE` vede do Historie (API Historie neumí hledat podle čísla dokladu), ne do Detailu té tržby;
+    - vratka jen částkou (bez položek a doplňku), HOTOVE celé Kč, haléře jen PREVOD; přepnutí na HOTOVE částku nepřepisuje, ukáže chybu;
+    - Potvrzení odvozuje nadpis „Vratka bez dokladu“ a důvod z tržby (`historie.detail`: `bezVazby`, `duvodBezVazby`), ne z trasy; kdyby detail nešel načíst, zůstane nadpis „Storno“ bez věty o důvodu;
+    - zadání je zamčené (zmrazený příkaz) při otevřeném dialogu i po celou dobu `Probiha`/`Nejasny`; důvod pro událost se bere ze zmrazeného příkazu;
+    - výsledek (karta, pruh) se staví nad formulář a formulář se k němu odroluje (výsledek pod polem čísla zůstal mimo obrazovku); nezměněná hodnota pole výsledek nesmaže;
+    - `CISLO_TETO_POKLADNY`: text bez tvrzení „není to prodej“, dvě akce „Otevřít Historii“ a „Vratka bez čísla“; výsledky storna s vazbou (`PREVYSUJE_ZBYTEK`, `PUVODNI_NEEXISTUJE`, `NENI_PRODEJ`) jsou u vratky chyba programu a nenabízí se z nich vratka bez čísla.
 
 ### 4.3 Zařazení odmítnutých zpět (REQ 7, podmínka ostrého provozu)
 

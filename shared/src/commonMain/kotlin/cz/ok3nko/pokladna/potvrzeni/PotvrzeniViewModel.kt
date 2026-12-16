@@ -7,6 +7,7 @@ import cz.ok3nko.pokladna.core.fronta.Lhuta
 import cz.ok3nko.pokladna.core.fronta.StavEetTrzby
 import cz.ok3nko.pokladna.core.fronta.StavFronty
 import cz.ok3nko.pokladna.core.fronta.VarovaniFs
+import cz.ok3nko.pokladna.core.historie.HistorieVysledek
 import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.TrzbaId
@@ -163,7 +164,13 @@ class PotvrzeniViewModel(
     private val zbyva = MutableStateFlow<Int?>(null)
     private val zavrit = MutableStateFlow(false)
 
-    private class Detail(val trzba: HotovaTrzba, val celkem: Halere?, val dohledana: Boolean)
+    private class Detail(
+        val trzba: HotovaTrzba,
+        val celkem: Halere?,
+        val dohledana: Boolean,
+        /** Důvod vratky bez dokladu z tržby (`historie.detail`); `null` = storno s vazbou, prodej, nezjištěno. */
+        val duvodVratky: DuvodBezVazby? = null,
+    )
 
     private class EetStav(
         val radek: RadekEet,
@@ -209,6 +216,7 @@ class PotvrzeniViewModel(
             trzba = d?.trzba,
             celkem = d?.celkem,
             dohledana = d?.dohledana == true,
+            duvodVratky = d?.duvodVratky,
             eet = e.radek,
             varovaniFs = e.fs,
             // jen u čekání bez blokace a jen do 24 h / po 24 h (ne při 48 h, ne při blokaci)
@@ -223,7 +231,15 @@ class PotvrzeniViewModel(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, PotvrzeniUiState())
 
     init {
-        viewModelScope.launch { detail.value = nactiDetail() }
+        viewModelScope.launch {
+            val d = nactiDetail()
+            detail.value = d
+            // nadpis a důvod vratky se odvozují z tržby (ne z trasy): přežije restart i otevření z Prodeje
+            if (d != null && d.trzba.typ == TypTrzby.STORNO) {
+                val duvod = nactiDuvodVratky()
+                if (duvod != null) detail.value = Detail(d.trzba, d.celkem, d.dohledana, duvod)
+            }
+        }
         viewModelScope.launch {
             // auto-zavření: odpočet se restartuje při každé změně způsobilosti
             combine(eet, detail) { e, d -> zpusobile(e, d) }.distinctUntilChanged().collectLatest { ok ->
@@ -248,6 +264,13 @@ class PotvrzeniViewModel(
             UrovenRadku.NEUTRALNI, UrovenRadku.ZELENA -> e.radek != RadekEet.Nacitam
             UrovenRadku.ZLUTA, UrovenRadku.CERVENA -> false
         }
+    }
+
+    /** `duvodBezVazby` tržby z `historie.detail` (jen u vratky bez vazby); chyba čtení = `null` (bez věty o důvodu). */
+    private suspend fun nactiDuvodVratky(): DuvodBezVazby? {
+        val j = (zdroj.stav.value as? StavJadra.Otevreno)?.jadro ?: return null
+        val v = j.historie.detail(TrzbaId(trzbaId))
+        return (v as? HistorieVysledek.Ok)?.hodnota?.takeIf { it.radek.bezVazby }?.duvodBezVazby
     }
 
     @Suppress("ReturnCount") // detail z prodeje / dohledaný / nenalezen

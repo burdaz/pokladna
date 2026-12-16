@@ -293,7 +293,8 @@ class StornoViewModel(
     /** Pole částky: jen číslice a jeden oddělovač (číselná klávesnice vkládá i čárku). */
     fun zmenVstup(vstup: String) {
         val cisty = vstup.filter { it.isDigit() || it == '.' || it == ',' }.take(MAX_VSTUP)
-        lokalni.update { if (it.dialog != null) it else it.copy(vstup = cisty, chyba = null) }
+        // nezměněná hodnota (pole ji po zavření dialogu hlásí znovu) hlášku o výsledku nesmaže
+        lokalni.update { if (it.dialog != null || it.vstup == cisty) it else it.copy(vstup = cisty, chyba = null) }
     }
 
     /** Volba způsobu vrácení; částka se přepíše výchozí hodnotou pro daný způsob (hotově jen celé Kč). */

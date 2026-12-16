@@ -39,6 +39,7 @@ import cz.ok3nko.pokladna.core.model.ZpusobVraceni
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_cancel
 import cz.ok3nko.pokladna.resources.common_understood
+import cz.ok3nko.pokladna.resources.error_environment_closed
 import cz.ok3nko.pokladna.resources.storno_confirm_cash
 import cz.ok3nko.pokladna.resources.storno_confirm_transfer
 import cz.ok3nko.pokladna.resources.storno_method_cash
@@ -49,11 +50,26 @@ import cz.ok3nko.pokladna.resources.vratka_action
 import cz.ok3nko.pokladna.resources.vratka_amount_label
 import cz.ok3nko.pokladna.resources.vratka_confirm_add_number
 import cz.ok3nko.pokladna.resources.vratka_confirm_add_number_action
+import cz.ok3nko.pokladna.resources.vratka_confirm_method
+import cz.ok3nko.pokladna.resources.vratka_confirm_number
 import cz.ok3nko.pokladna.resources.vratka_confirm_over_text
 import cz.ok3nko.pokladna.resources.vratka_confirm_over_title
 import cz.ok3nko.pokladna.resources.vratka_confirm_text
 import cz.ok3nko.pokladna.resources.vratka_confirm_title
 import cz.ok3nko.pokladna.resources.vratka_confirm_yes
+import cz.ok3nko.pokladna.resources.vratka_err_amount
+import cz.ok3nko.pokladna.resources.vratka_err_busy
+import cz.ok3nko.pokladna.resources.vratka_err_data
+import cz.ok3nko.pokladna.resources.vratka_err_db
+import cz.ok3nko.pokladna.resources.vratka_err_device
+import cz.ok3nko.pokladna.resources.vratka_err_exhausted
+import cz.ok3nko.pokladna.resources.vratka_err_generic
+import cz.ok3nko.pokladna.resources.vratka_err_keystore
+import cz.ok3nko.pokladna.resources.vratka_err_not_configured
+import cz.ok3nko.pokladna.resources.vratka_err_program
+import cz.ok3nko.pokladna.resources.vratka_err_restart
+import cz.ok3nko.pokladna.resources.vratka_err_time
+import cz.ok3nko.pokladna.resources.vratka_err_verify_only
 import cz.ok3nko.pokladna.resources.vratka_in_register_action
 import cz.ok3nko.pokladna.resources.vratka_in_register_text
 import cz.ok3nko.pokladna.resources.vratka_in_register_title
@@ -82,13 +98,13 @@ import cz.ok3nko.pokladna.resources.vratka_unclear_action
 import cz.ok3nko.pokladna.resources.vratka_unclear_text
 import cz.ok3nko.pokladna.resources.vratka_unclear_title
 import cz.ok3nko.pokladna.storno.ChybaStorna
-import cz.ok3nko.pokladna.storno.textChyby
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PlnaAkce
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
 import cz.ok3nko.pokladna.ui.components.SdiletLogTlacitko
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
+import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
@@ -108,12 +124,14 @@ class VratkaAkce(
     val onZavriHlasku: () -> Unit,
     val onBezCisla: () -> Unit,
     val onOtevriUlozene: () -> Unit,
+    /** Pole čísla dostalo fokus po „Doplnit číslo dokladu“ (zruší jednorázový příznak). */
+    val onFokusVyrizen: () -> Unit,
     /** Návrat do Historie (výsledek `PRODEJ_V_POKLADNE`: storno vede přes Historii). */
     val onHistorie: () -> Unit,
     val cas: AkceCasu = AkceCasu.Zadne,
 ) {
     companion object {
-        val Zadne = VratkaAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        val Zadne = VratkaAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 }
 
@@ -151,10 +169,22 @@ fun VratkaObsah(stav: VratkaUiState, akce: VratkaAkce, modifier: Modifier = Modi
 private fun ColumnScope.Formular(stav: VratkaUiState, akce: VratkaAkce) {
     val rozmery = PokladnaTheme.rozmery
     val zakazano = stav.ukladam || stav.nejasny
+    val posun = rememberScrollState()
+    val fokusCisla = remember { FocusRequester() }
+    // výsledek (karta, pruh) je nahoře a formulář se k němu odroluje: dole pod polem čísla by zůstal mimo obrazovku
+    LaunchedEffect(stav.nejasny, stav.chyba, stav.vyjimka) { if (stav.maVysledek) posun.animateScrollTo(0) }
+    // „Doplnit číslo dokladu“: fokus do pole čísla (jednorázový příznak)
+    LaunchedEffect(stav.fokusCisla) {
+        if (stav.fokusCisla) {
+            fokusCisla.requestFocus()
+            akce.onFokusVyrizen()
+        }
+    }
     Column(
-        modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+        modifier = Modifier.weight(1f).verticalScroll(posun),
         verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
+        Hlasky(stav, akce)
         Text(
             stringResource(Res.string.vratka_responsibility),
             style = MaterialTheme.typography.titleMedium,
@@ -164,8 +194,7 @@ private fun ColumnScope.Formular(stav: VratkaUiState, akce: VratkaAkce) {
         PoleCastky(stav, akce, !zakazano)
         VolbaZpusobu(stav, akce, !zakazano)
         VolbaDuvodu(stav, akce, !zakazano)
-        PoleCisla(stav, akce, !zakazano)
-        Hlasky(stav, akce)
+        PoleCisla(stav, akce, !zakazano, fokusCisla)
     }
     PrimaryActionButton(
         // bez platné částky jen „Vrátit“ (ne „Vrátit 0 Kč“)
@@ -241,7 +270,7 @@ private fun VolbaDuvodu(stav: VratkaUiState, akce: VratkaAkce, povoleno: Boolean
 }
 
 @Composable
-private fun PoleCisla(stav: VratkaUiState, akce: VratkaAkce, povoleno: Boolean) {
+private fun PoleCisla(stav: VratkaUiState, akce: VratkaAkce, povoleno: Boolean, fokus: FocusRequester) {
     val napoveda = if (stav.duvod == DuvodBezVazby.PRODEJ_NEDOSTUPNY) {
         Res.string.vratka_number_hint_unavailable
     } else {
@@ -266,7 +295,7 @@ private fun PoleCisla(stav: VratkaUiState, akce: VratkaAkce, povoleno: Boolean) 
         },
         singleLine = true,
         enabled = povoleno,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().focusRequester(fokus),
     )
 }
 
@@ -302,10 +331,16 @@ private fun Hlasky(stav: VratkaUiState, akce: VratkaAkce) {
         VyjimkaVratky.CISLO_TETO_POKLADNY -> KartaBlokace(
             titulek = stringResource(Res.string.vratka_own_number_title),
             text = stringResource(Res.string.vratka_own_number_text),
-        ) { PlnaAkce(stringResource(Res.string.vratka_own_number_action), akce.onBezCisla) }
+        ) {
+            PlnaAkce(stringResource(Res.string.vratka_in_register_action), akce.onHistorie)
+            PlnaAkce(stringResource(Res.string.vratka_own_number_action), akce.onBezCisla)
+        }
 
-        // chyba u pole čísla je v poli samotném
-        VyjimkaVratky.CISLO_ODMITNUTO, null -> Unit
+        // chyba je i v poli čísla, ale to je ve formuláři pod fold: pruh nahoře
+        VyjimkaVratky.CISLO_ODMITNUTO ->
+            StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.vratka_number_rejected))
+
+        null -> Unit
     }
     val chyba = stav.chyba ?: return
     // `NeverohodnyCas`: karta času z U2b (údaje, „Nastavit čas“, „Hodiny jsou správné“)
@@ -320,12 +355,34 @@ private fun Hlasky(stav: VratkaUiState, akce: VratkaAkce) {
         )
         return
     }
-    KartaBlokace(titulek = stringResource(Res.string.vratka_title), text = stringResource(textChyby(chyba))) {
+    KartaBlokace(titulek = stringResource(Res.string.vratka_title), text = stringResource(textChybyVratky(chyba))) {
         SekundarniAkce(stringResource(Res.string.common_understood), akce.onZavriHlasku)
         if (chyba == ChybaStorna.DB_NEDOSTUPNA || chyba == ChybaStorna.CHYBA || chyba == ChybaStorna.CHYBA_PROGRAMU) {
             SdiletLogTlacitko()
         }
     }
+}
+
+/**
+ * Texty chyb vratky (neutrální, ne „storno“). `else` = chyba programu a výsledky, které `vratkaBezVazby` nevrací
+ * (storno s vazbou, doplněk, součet položek; viz `naChybuVratky`).
+ */
+@Suppress("CyclomaticComplexMethod") // vyčerpávající mapování enumu na texty
+internal fun textChybyVratky(c: ChybaStorna) = when (c) {
+    ChybaStorna.OBSAZENO -> Res.string.vratka_err_busy
+    ChybaStorna.CASTKA_MIMO_ROZSAH -> Res.string.vratka_err_amount
+    ChybaStorna.NEPLATNA_DATA -> Res.string.vratka_err_data
+    ChybaStorna.CAS -> Res.string.vratka_err_time
+    ChybaStorna.ZARIZENI_CEKA -> Res.string.vratka_err_device
+    ChybaStorna.TREZOR -> Res.string.vratka_err_keystore
+    ChybaStorna.RESTART_RADY -> Res.string.vratka_err_restart
+    ChybaStorna.RADA_VYCERPANA -> Res.string.vratka_err_exhausted
+    ChybaStorna.NENAKONFIGUROVANO -> Res.string.vratka_err_not_configured
+    ChybaStorna.JEN_OVERENI -> Res.string.vratka_err_verify_only
+    ChybaStorna.PROSTREDI_NEPOVOLENO -> Res.string.error_environment_closed
+    ChybaStorna.DB_NEDOSTUPNA -> Res.string.vratka_err_db
+    ChybaStorna.CHYBA -> Res.string.vratka_err_generic
+    else -> Res.string.vratka_err_program
 }
 
 /**
@@ -362,10 +419,19 @@ private fun DialogPotvrzeni(d: DialogVratky, stav: VratkaUiState, akce: VratkaAk
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     Text(stringResource(Res.string.vratka_responsibility), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(Res.string.vratka_confirm_method, zpusob),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
                     if (d.cislo == null) {
                         Text(
                             stringResource(Res.string.vratka_confirm_add_number),
                             style = MaterialTheme.typography.bodyMedium,
+                        )
+                    } else {
+                        Text(
+                            stringResource(Res.string.vratka_confirm_number, d.cislo),
+                            style = MaterialTheme.typography.bodyLarge,
                         )
                     }
                 } else {

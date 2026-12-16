@@ -44,6 +44,7 @@ fun VratkaRoute(
             onZavriHlasku = viewModel::zavriHlasku,
             onBezCisla = viewModel::bezCisla,
             onOtevriUlozene = viewModel::otevriUlozene,
+            onFokusVyrizen = viewModel::fokusVyrizen,
             onHistorie = onZpet,
             cas = AkceCasu(
                 onNastavitCas = { viewModel.nastavitCas(kontext) },

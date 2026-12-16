@@ -188,8 +188,9 @@ private fun PokladnaGraf(navController: NavHostController) {
             VratkaRoute(
                 onZpet = { navController.popBackStack() },
                 // vratka vznikla: Potvrzení nad Historií (obrazovka vratky se odstraní)
-                onPotvrzeni = { id, duvod ->
-                    navController.navigate(Potvrzeni(id, duvodVratky = duvod)) {
+                // nadpis a důvod vratky odvozuje Potvrzení z tržby (ne z trasy)
+                onPotvrzeni = { id, _ ->
+                    navController.navigate(Potvrzeni(id)) {
                         popUpTo<Vratka> { inclusive = true }
                         launchSingleTop = true
                     }
@@ -228,7 +229,6 @@ private fun PokladnaGraf(navController: NavHostController) {
             val trasa = entry.toRoute<Potvrzeni>()
             PotvrzeniRoute(
                 trzbaId = trasa.trzbaId,
-                duvodVratky = trasa.duvodVratky,
                 onZavrit = { zavrit() },
                 // odkaz na původní (nezaevidovanou) tržbu: Detail nad Prodejem, Potvrzení se opouští
                 onOtevritPuvodni = trasa.puvodniId?.let { puvodni ->

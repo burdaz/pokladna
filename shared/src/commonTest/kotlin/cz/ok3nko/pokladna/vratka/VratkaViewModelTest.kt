@@ -28,6 +28,8 @@ import cz.ok3nko.pokladna.prostredi.overeneProTest
 import cz.ok3nko.pokladna.storno.ChybaStorna
 import cz.ok3nko.pokladna.storno.StornoViewModel
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlin.test.Test
@@ -52,10 +54,11 @@ class VratkaViewModelTest {
         j: FakeJadro = FakeJadro(),
         relace: ProdejRelace = ProdejRelace(FakeZdroj(j), backgroundScope),
         limit: Halere? = null,
+        limitTok: MutableStateFlow<Halere> = MutableStateFlow(limit ?: NastaveniProdeje.VYCHOZI_LIMIT_VRATKY),
     ): S {
         val log = mutableListOf<String>()
         val nastaveni = object : NastaveniProdeje {
-            override val limitVratkyBezDokladu: Halere get() = limit ?: super.limitVratkyBezDokladu
+            override val limitVratkyBezDokladu: StateFlow<Halere> = limitTok
         }
         val vm = VratkaViewModel(
             zdroj = FakeZdroj(j),
@@ -95,10 +98,11 @@ class VratkaViewModelTest {
         s.vm.zvolZpusob(ZpusobVraceni.PREVOD)
         assertEquals(Halere(2_450), s.vm.uiState.value.castka)
         assertTrue(s.vm.uiState.value.lzeVratit)
-        // zpět na hotově: zaokrouhleno dolů na celé Kč
+        // zpět na hotově: částka se nepřepisuje, haléře ukáže chyba (vede na převod)
         s.vm.zvolZpusob(ZpusobVraceni.HOTOVE)
-        assertEquals("24", s.vm.uiState.value.vstup)
-        assertEquals(Halere(2_400), s.vm.uiState.value.castka)
+        assertEquals("24,50", s.vm.uiState.value.vstup)
+        assertEquals(ChybaCastky.HALERE_HOTOVE, s.vm.uiState.value.chybaCastky)
+        assertNull(s.vm.uiState.value.castka)
     }
 
     @Test
@@ -205,6 +209,113 @@ class VratkaViewModelTest {
         assertEquals("A-77", assertNotNull(s.vm.uiState.value.dialog).cislo)
     }
 
+    @Test
+    fun limitJeTokZeNastaveniAHodnotaNulaNeboZapornaPadaNaVychozi() = testVm {
+        val tok = MutableStateFlow(Halere(50_000))
+        val s = sestav(limitTok = tok)
+        assertEquals(Halere(50_000), s.vm.uiState.value.limit)
+        tok.value = Halere(200_000)
+        assertEquals(Halere(200_000), s.vm.uiState.value.limit)
+        for (neplatny in listOf(Halere(0), Halere(-100))) {
+            tok.value = neplatny
+            assertEquals(NastaveniProdeje.VYCHOZI_LIMIT_VRATKY, s.vm.uiState.value.limit)
+        }
+        // změna limitu za běhu se projeví při dalším „Vrátit“
+        tok.value = Halere(10_000)
+        s.vm.zmenVstup("101")
+        s.vm.vratit()
+        assertTrue(assertNotNull(s.vm.uiState.value.dialog).nadLimit)
+    }
+
+    @Test
+    fun behemUkladaniAvNejasnemStavuJeZadaniZamcene() = testVm {
+        for (nejasny in listOf(false, true)) {
+            val j = FakeJadro()
+            if (nejasny) {
+                j.prodej.vyjimkaPriVratce = IllegalStateException("x")
+            } else {
+                j.prodej.branaQr = CompletableDeferred()
+            }
+            val s = sestav(j)
+            s.vm.zvolDuvod(DuvodBezVazby.PRODEJ_NEDOSTUPNY)
+            s.vm.zmenCislo("2610000123")
+            s.zadejAPotvrd("100")
+            assertTrue(s.vm.uiState.value.ukladam || s.vm.uiState.value.nejasny)
+            val pred = s.vm.uiState.value
+            s.vm.zmenVstup("999")
+            s.vm.zvolZpusob(ZpusobVraceni.PREVOD)
+            s.vm.zvolDuvod(DuvodBezVazby.JINE_ZARIZENI)
+            s.vm.zmenCislo("X")
+            s.vm.bezCisla()
+            s.vm.vratit()
+            val po = s.vm.uiState.value
+            assertEquals(pred.vstup, po.vstup)
+            assertEquals(pred.zpusob, po.zpusob)
+            assertEquals(pred.duvod, po.duvod)
+            assertEquals(pred.cislo, po.cislo)
+            assertNull(po.dialog)
+            // jádro dostalo přesně potvrzený příkaz (volání se zapíše až po uvolnění brány)
+            j.prodej.branaQr?.complete(Unit)
+            assertEquals(
+                VratkaVolani(Halere(10_000), ZpusobVraceni.HOTOVE, DuvodBezVazby.PRODEJ_NEDOSTUPNY, "2610000123"),
+                j.prodej.vratkaVolani.single(),
+            )
+        }
+    }
+
+    @Test
+    fun potvrdPosilaHodnotyZDialoguAPoNavratuZadaniOdemcene() = testVm {
+        val s = sestav()
+        s.vm.zvolZpusob(ZpusobVraceni.PREVOD)
+        s.vm.zvolDuvod(DuvodBezVazby.PRODEJ_NEDOSTUPNY)
+        s.vm.zmenCislo(" 2610000123 ")
+        s.vm.zmenVstup("12,34")
+        s.vm.vratit()
+        val d = assertNotNull(s.vm.uiState.value.dialog)
+        s.vm.potvrd()
+        assertEquals(
+            VratkaVolani(d.castka, d.zpusob, d.duvod, d.cislo),
+            s.jadro.prodej.vratkaVolani.single(),
+        )
+        assertEquals(
+            VratkaVolani(Halere(1_234), ZpusobVraceni.PREVOD, DuvodBezVazby.PRODEJ_NEDOSTUPNY, "2610000123"),
+            s.jadro.prodej.vratkaVolani.single(),
+        )
+    }
+
+    @Test
+    fun doplnitCisloDaFokusPoliAPriznakJeJednorazovy() = testVm {
+        val s = sestav()
+        s.vm.zmenVstup("2000")
+        s.vm.vratit()
+        assertTrue(assertNotNull(s.vm.uiState.value.dialog).nadLimit)
+        s.vm.doplnitCislo()
+        assertNull(s.vm.uiState.value.dialog)
+        assertTrue(s.vm.uiState.value.fokusCisla)
+        s.vm.fokusVyrizen()
+        assertFalse(s.vm.uiState.value.fokusCisla)
+    }
+
+    @Test
+    fun dvojiTukPotvrdPresZahajRelaceZDruheObrazovky() = testVm {
+        // druhá instance obrazovky (jiný ViewModel nad stejnou relací) nemůže spustit vratku, dokud první běží
+        val j = FakeJadro()
+        j.prodej.branaQr = CompletableDeferred()
+        val relace = ProdejRelace(FakeZdroj(j), backgroundScope)
+        val a = sestav(j, relace)
+        val b = sestav(j, relace)
+        a.vm.zmenVstup("100")
+        a.vm.vratit()
+        b.vm.zmenVstup("100")
+        b.vm.vratit()
+        a.vm.potvrd()
+        // `b` převzal běžící vratku (zamčené zadání), dialog už dávno držel zmrazený příkaz: druhé volání je Obsazeno
+        b.vm.potvrd()
+        assertEquals(ChybaStorna.OBSAZENO, b.vm.uiState.value.chyba)
+        j.prodej.branaQr!!.complete(Unit)
+        assertEquals(1, j.prodej.vratkaVolani.size)
+    }
+
     // --- operace ---
 
     @Test
@@ -292,6 +403,45 @@ class VratkaViewModelTest {
     }
 
     @Test
+    fun prusvihZEmulatoruVlastniProdejKazdyStornoNelzeUkazeVysledekNahore() = testVm {
+        // emulátor: vratka 10 Kč hotově, PRODEJ_NEDOSTUPNY, číslo vlastního prodeje → core vrací
+        // `StornoNelze(PRODEJ_V_POKLADNE)` (ověřeno v `ProdejServiceImpl.kontrolaBezVazby`: `cisloVTetoDb.prodej`).
+        // Dřív se karta kreslila pod polem čísla na konci posuvného formuláře, tedy mimo obrazovku; teď je výsledek
+        // v `VratkaUiState.maVysledek` (UI ho staví nahoru a formulář k němu odroluje).
+        for (duvod in DuvodStorna.entries) {
+            val s = sestav()
+            s.jadro.prodej.vratkaVysledek = ProdejVysledek.StornoNelze(duvod)
+            s.vm.zvolDuvod(DuvodBezVazby.PRODEJ_NEDOSTUPNY)
+            s.vm.zmenCislo("2600000030")
+            s.zadejAPotvrd("10")
+            assertEquals(
+                VratkaVolani(Halere(1_000), ZpusobVraceni.HOTOVE, DuvodBezVazby.PRODEJ_NEDOSTUPNY, "2600000030"),
+                s.jadro.prodej.vratkaVolani.single(),
+            )
+            val st = s.vm.uiState.value
+            assertTrue(st.maVysledek, duvod.name)
+            assertTrue(st.vyjimka != null || st.chyba != null, duvod.name)
+        }
+    }
+
+    @Test
+    fun nezmenenaHodnotaPoleVysledekNesmaze() = testVm {
+        // textové pole po zavření dialogu hlásí stejnou hodnotu znovu: výsledek (karta) z obrazovky nesmí zmizet
+        val s = sestav()
+        s.jadro.prodej.vratkaVysledek = ProdejVysledek.StornoNelze(DuvodStorna.PRODEJ_V_POKLADNE)
+        s.vm.zvolDuvod(DuvodBezVazby.PRODEJ_NEDOSTUPNY)
+        s.vm.zmenCislo("2600000030")
+        s.zadejAPotvrd("10")
+        assertEquals(VyjimkaVratky.PRODEJ_V_POKLADNE, s.vm.uiState.value.vyjimka)
+        s.vm.zmenCislo("2600000030")
+        s.vm.zmenVstup("10")
+        assertEquals(VyjimkaVratky.PRODEJ_V_POKLADNE, s.vm.uiState.value.vyjimka)
+        // skutečná změna hodnoty výsledek zruší
+        s.vm.zmenCislo("2600000031")
+        assertNull(s.vm.uiState.value.vyjimka)
+    }
+
+    @Test
     fun cisloTetoPokladnyNabidneVratkuBezCisla() = testVm {
         val s = sestav()
         s.jadro.prodej.vratkaVysledek = ProdejVysledek.StornoNelze(DuvodStorna.CISLO_TETO_POKLADNY)
@@ -326,8 +476,8 @@ class VratkaViewModelTest {
         s.jadro.prodej.vratkaVysledek = ProdejVysledek.StornoNelze(DuvodStorna.PREVYSUJE_ZBYTEK)
         s.zadejAPotvrd("100")
         assertNull(s.vm.uiState.value.vyjimka)
-        // obecná hláška, žádná nabídka vratky bez čísla (kontrolor-eet, docs/38 kap. 6.4)
-        assertEquals(ChybaStorna.PREVYSUJE_ZBYTEK, s.vm.uiState.value.chyba)
+        // obecná hláška (chyba programu, `vratkaBezVazby` ho nevrací), žádná nabídka vratky bez čísla
+        assertEquals(ChybaStorna.CHYBA_PROGRAMU, s.vm.uiState.value.chyba)
     }
 
     @Test

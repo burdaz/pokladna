@@ -46,7 +46,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -77,7 +76,8 @@ class VratkaViewModelDoplnekTest {
         log: MutableList<String> = mutableListOf(),
     ): S {
         val nastaveni = object : NastaveniProdeje {
-            override val limitVratkyBezDokladu: Halere get() = limit ?: super.limitVratkyBezDokladu
+            override val limitVratkyBezDokladu: StateFlow<Halere> =
+                MutableStateFlow(limit ?: NastaveniProdeje.VYCHOZI_LIMIT_VRATKY)
         }
         val vm = VratkaViewModel(
             zdroj = FakeZdroj(j),
@@ -514,17 +514,20 @@ class VratkaViewModelDoplnekTest {
     }
 
     @Test
-    fun prepnutiNaHotoveSHaleriPodKorunuVyprazdniPole() = testVm {
+    fun prepnutiNaHotoveSHaleriCastkuNepreisujeAUkazeChybu() = testVm {
         val s = sestav()
         s.vm.zvolZpusob(ZpusobVraceni.PREVOD)
         s.vm.zmenVstup("0,50")
         assertEquals(Halere(50), s.vm.uiState.value.castka)
         s.vm.zvolZpusob(ZpusobVraceni.HOTOVE)
-        // zaokrouhleno dolů na 0 Kč = prázdné pole (bez výtky, tlačítko zakázané)
-        assertEquals("", s.vm.uiState.value.vstup)
+        // částka zůstává; hotově jen celé Kč, haléře vede chyba na převod
+        assertEquals("0,50", s.vm.uiState.value.vstup)
         assertNull(s.vm.uiState.value.castka)
-        assertNull(s.vm.uiState.value.chybaCastky)
+        assertEquals(ChybaCastky.HALERE_HOTOVE, s.vm.uiState.value.chybaCastky)
         assertFalse(s.vm.uiState.value.lzeVratit)
+        // zpět na převod: stejná částka je zase platná
+        s.vm.zvolZpusob(ZpusobVraceni.PREVOD)
+        assertEquals(Halere(50), s.vm.uiState.value.castka)
     }
 
     @Test
@@ -753,10 +756,11 @@ class VratkaViewModelDoplnekTest {
 
     @Test
     fun ostatniDuvodyStornaNemajiNabidkuVratky() = testVm {
+        // `vratkaBezVazby` tyto výsledky nevrací: obecná chyba programu, ne storno-hláška o zbytku
         for ((duvod, chyba) in listOf(
-            DuvodStorna.PREVYSUJE_ZBYTEK to ChybaStorna.PREVYSUJE_ZBYTEK,
-            DuvodStorna.PUVODNI_NEEXISTUJE to ChybaStorna.PUVODNI_NEEXISTUJE,
-            DuvodStorna.NENI_PRODEJ to ChybaStorna.NENI_PRODEJ,
+            DuvodStorna.PREVYSUJE_ZBYTEK to ChybaStorna.CHYBA_PROGRAMU,
+            DuvodStorna.PUVODNI_NEEXISTUJE to ChybaStorna.CHYBA_PROGRAMU,
+            DuvodStorna.NENI_PRODEJ to ChybaStorna.CHYBA_PROGRAMU,
         )) {
             val s = sestav()
             s.jadro.prodej.vratkaVysledek = ProdejVysledek.StornoNelze(duvod)
@@ -838,11 +842,6 @@ class VratkaViewModelDoplnekTest {
         }
     }
 
-    // NALEZENÁ CHYBA [NÍZKÉ] (nahlášeno řídicí session): `prevezmi` bere důvod pro Potvrzení z `lokalni.value.duvod`
-    // (aktuální formulář), ne ze zmrazeného příkazu dialogu. `zvolDuvod` je blokované jen při otevřeném dialogu, ne
-    // během `ukladam`/`nejasny`; dnes to kryje jen UI (pole zakázaná při `ukladam || nejasny`). Po opravě (důvod
-    // uložit při `potvrd`) odebrat @Ignore.
-    @Ignore
     @Test
     fun duvodVPotvrzeniJeZeZmrazenehoPrikazu() = testVm {
         // Potvrzení má nést důvod vratky, která se skutečně provedla (zmrazený příkaz dialogu), ne aktuální hodnotu
