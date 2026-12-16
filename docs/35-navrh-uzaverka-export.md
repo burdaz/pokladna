@@ -93,6 +93,32 @@ Normativní je `.sq` v kódu; DDL v kap. 3 je stav návrhu.
 - `PokladnaCore` vystavuje `predvolby`, `uctenky` (`UctenkyService.vytvor`), `internal evidenceUctenek`.
 - Kontrakt `34` (`commonTest`): `PripravaUctenek.podporujeVicProstredi`, `potvrd` vrací uložený POK (DB fixtura nemůže uložit libovolný POK – trigger D11); `POK_UKAZKA` opraven na 39 znaků (`01` kap. 5.1).
 - **Známé body na později:** porovnání vyhrazených názvů doplňků po normalizaci NFC (`bz` D6, stav z U10); CI pravidlo, že `hakPredZapisem` se nastavuje jen v `commonTest` (`bz` D5).
+### 0.1c Implementace PR C – odchylky (16. 12. 2026; rozhodnuto doporučenou variantou, k potvrzení autorem)
+
+- **`odlozene_db` není v úplném ročním exportu** (počet odložených DB se mezi dvěma zápisy může změnit → rozbil by otisk). Je jen v neúplném a průběžném exportu (`-1` = nezjištěno); varování `ke` D-10 nese `RokEvidence.odlozeneDb` a UI ho ukáže před exportem.
+- Překážka úplnosti `QR_PO_RESTARTU` se jmenuje **`NEVYRIZENA_QR`** (Z17 zakazuje literál typu auditu mimo audit); sloupec CSV zůstává `qr_po_restartu`.
+- `ExportVysledek.NeverohodnyCas`: `zalozRocni` při nevěrohodných hodinách nic nevloží.
+- `POTVRZENI_CASU.platnost`: u `ODCHYLKA_OD_FS` čas potvrzení + 24 h, jinak `do_mereni`; řádky ze `zdroj=FS` mají v `info` `;zdroj=FS`.
+- Název neúplného ročního exportu `pokladna_<PROD|TEST>_<rok>_neuplny_v1.csv` (`NazvyExportu`); labely navíc `CiselnaRada.prvniCisloRady`, parametry snímku u `cislaRokuProExport`.
+- Zastaralost (c) navíc `maxIdRoku > trzba_max`.
+- `pripominky()` a `odloz(rok)` berou čas z hodin jádra (ne parametr z UI); odložení = `pripominka_exportu.<rok>` = čas + 14 dní.
+- Export uzávěrek je samostatný soubor s vlastní hlavičkou (`typ_radku = UZAVERKA`, 28 sloupců, bez otisku), název `pokladna_<PROD|TEST>_uzaverky_<od|zacatek>_<do|dosud>_v1.csv`.
+- Uzávěrka čte podklady fronty (24/48 h, blokace) v téže zápisové transakci přes `FrontaEet.podkladyUzaverky` (jen čtení); křížová kontrola eet × fronta jen loguje.
+- Neutralizace CSV používá **pevnou tabulku** Cf/Zs/Zl/Zp (jedna verze Unicode) místo `CharCategory` platformy – jinak by se otisk lišil mezi JVM, iOS a Androidem 12 (U+0890/0891, tester); `verify_export.py` stejnou tabulku.
+- **Známé body (tester, nízké):** schéma nebrání `INSERT INTO varovani` k ukončenému pokusu potvrzené tržby – obsah exportovaného roku by se změnil, export ale selže fail-closed (`NekonzistentniExport`); trigger „varování jen k běžícímu pokusu“ případně s nejbližší změnou schématu. `prvniCisloRady` nerespektuje snímek `ridMax` (teoreticky jen v neúplném exportu při souběhu).
+- **Rok exportu = rok čísla dokladu** (RR), ne rok `dat_trzby` – export je doklad logické řady; `dat_trzby` je v každém řádku a daňový pohled podle `dat_trzby` dává `Uzaverky.prehled(od, doExkl)`. Týká se QR přes přelom roku a QR po restartu; položka `25` kap. 17 („podle `dat_trzby`“) se tím uzavírá (`ke`).
+- `odlozene_db` v úplném exportu ne (viz výše) – soubor se `stav=uplny` tedy neříká, že tržby téhož roku mohou ležet v odložené DB; varuje UI z `RokEvidence.odlozeneDb` a dokumentace exportu to musí uvést (`ke`, k potvrzení autorem).
+- `verify_export.py` kontroluje formát a neutralizaci; porovnání s DIS+ a odstranění úvodního `'` (kap. 7.5) zatím **nedělá** – při porovnání ručně (`id_pokl` je jediné pole šestice, kterému může apostrof přibýt, a jen před `-`).
+- Neúplný a průběžný export čtou stav čísla bez snímku (tržba se snímkem): QR dokončená během generování může dát `POUZITO` bez údajů tržby. Úplný export se netýká (`op`).
+- **Bezpečnost (úměrně, `bz`, nízké – jen zapsáno):** `potvrd`/`overUlozeny` kontrolují zastaralost mimo zápisovou transakci (mikroskopické okno; **PR D musí zastaralost ověřit ve své transakci/triggeru**, kap. 8.3); zastaralost nepokrývá změny na místě (viz varování k ukončenému pokusu; PR D před mazáním export znovu vygeneruje a porovná otisk, nebo trigger varování); `uzavri` bere `vytvoreno` bez kontroly hodin (vliv jen na počet propadlých a datum v exportu uzávěrek, ne na EET); časová pole bez uvozovek (formátovač, čtyřmístný rok).
+- **`shared` (`bz` D-1):** soubor pro `overUlozeny` číst proudově nejvýš 64 MiB + 1 bajt; při překročení `PrilisVelky` bez volání core.
+- **Po review (`op`, `ke`):** `KONCE_RAD` i pro `rady=` prázdné s `neuplna=1` (NOVA_DB); generování a SHA-256 na `Dispatchers.Default`, zápis do `CilExportu` na `Dispatchers.IO`; dvojí `uzavri` téhož návrhu → `Neaktualni` (`NavrhUzaverky.posledniId`); propadlá čísla `uzavren <= ted`; `zalozRocni` pro rok bez čísel → `Neexistuje` (větev triggeru zůstává pro obnovu).
+- **`navrh()` výchozí limit doslání se odvozuje z fronty** (kap. 6.4 uváděla 10 s): fronta nezačne pokus, když limit nestačí na timeout opakování `max(mezní doba, 10 s)` + rezervu 2 s (R5); výchozí limit = timeout opakování + rezerva fronty + vlastní rezerva (mezní doba 2–20 s). Kap. 6.4 „10 s“ tím neplatí.
+- Pokusy nemají mez snímku (`pokus_max`): pokus zapsaný mezi stránkami neúplného/průběžného exportu u tržby ze snímku změní počet a poslední pokus. Úplný export se netýká (nepotvrzené tržby jsou překážkou); platilo i před dávkovými dotazy (`ke`, známý bod).
+- **Výkon:** údaje pokusů, varování, auditu blokace a položky se čtou dávkově po rozsazích tržeb (`Pokus.souhrnProExport`, `Polozka.podleRozsahuTrzeb`); labely `Export.posledniPotvrzeny`, `Udalost.prvniPokusBlokovan` a `max_id` ve `stavRoku` zrušeny (kap. 3.9 je uvádí). Měření `MereniExportuTest` (opt-in, 50 000 čísel / 5 let): roční úplný 10 000 řádků 4,2 MiB – JVM 0,32 s, iOS simulátor 1,57 s; průběžný 50 000 řádků 20,8 MiB – JVM 0,88 s, iOS 6,09 s. **Android 12 změřit** (`-Pandroid.testInstrumentationRunnerArguments.mereni=1`).
+- **Paměť:** buffer po kouscích 256 KiB, jedna kopie na přesnou délku; `Sha256.digest` v `eet` kopíruje vstup do paddingu (špička ≈ 2× soubor) – úprava (rozsah/průběžný hash) patří do `eet`, při limitu 64 MiB zatím přijatelné (známý bod).
+
+- **Pravidlo autora 16. 12. 2026 (bezpečnost úměrně):** CI kontroly se dál nezpřísňují – rozšíření Z20 o `exportQueries` (kap. 3.8) se v PR C nedělá, jen zapisuje; nízké a teoretické nálezy se jen zapisují sem.
 
 ### 0.2 Dřívější verze
 
