@@ -95,36 +95,40 @@ sealed interface ProdejVysledek<out T> {
      * (epoch s, jen pro informaci u `ODCHYLKA_OD_FS`; UI vede k zapnutí automatického času, ne k opsání). [kryje] =
      * potvrditelná pravidla 3 a 5, která potvrzení odchylky kryje (UI ukáže jejich údaje).
      *
-     * [mez] a [aktualniCas] (docs/36 REQ 9) nesou hodnoty pro text karty času; význam [mez] podle [duvod]: čas
-     * (epoch s) pod kterým hodiny nesmí být (`PRED_POSLEDNIM_ZAZNAMEM`: poslední záznam − tolerance, `PRED_CASEM_FS`:
-     * čas FS − tolerance, `PRED_VERZI_APLIKACE`: nejmenší čas kódu, `ODCHYLKA_OD_FS`: očekávaný čas FS), nebo rok
-     * (`ROK_MIMO_ROZSAH`, `ROK_PRED_POTVRZENYM`); `0` u `OVERIT_DATUM`. Čitelně jsou hodnoty vystavené vlastnostmi
-     * [casPoslednihoZaznamu], [casFs], [rok] a [aktualniRok]. [aktualniCas] = čas telefonu (epoch s), s nímž se
-     * kontrola vyhodnotila.
+     * Hodnoty pro text karty času (docs/36 REQ 9) jsou typované vlastnosti [casPoslednihoZaznamu], [casFs], [rok] a
+     * [aktualniRok]; u `ODCHYLKA_OD_FS` jsou vyplněné i pro pravidla z [kryje]. [aktualniCas] = čas telefonu
+     * (epoch s), s nímž se kontrola vyhodnotila.
      */
     class NeverohodnyCas(
         val duvod: DuvodNeverohodnehoCasu,
         val potvrzeni: TokenPotvrzeni?,
         val ocekavanyCas: Long? = null,
         val kryje: Set<DuvodNeverohodnehoCasu> = emptySet(),
-        val mez: Long = 0L,
+        /** Surová mez verdiktu (význam podle důvodu: čas − tolerance, nebo rok); navenek jen typované vlastnosti. */
+        internal val mez: Long = 0L,
         val aktualniCas: Long = 0L,
+        /** `ODCHYLKA_OD_FS`: meze pravidel z [kryje]. */
+        internal val mezeKryje: Map<DuvodNeverohodnehoCasu, Long> = emptyMap(),
     ) : ProdejVysledek<Nothing> {
-        /** Čas posledního vlastního záznamu (tržba, číslo; epoch s) u `PRED_POSLEDNIM_ZAZNAMEM`, jinak `null`. */
+        private fun mezPravidla(d: DuvodNeverohodnehoCasu): Long? = if (duvod == d) mez else mezeKryje[d]
+
+        /** Čas posledního vlastního záznamu (epoch s): pravidlo 3 samo, nebo kryté 2a; jinak `null`. */
         val casPoslednihoZaznamu: Long?
-            get() = mez.takeIf { duvod == DuvodNeverohodnehoCasu.PRED_POSLEDNIM_ZAZNAMEM }
-                ?.let { it + KontrolaHodin.TOLERANCE_S }
+            get() = mezPravidla(DuvodNeverohodnehoCasu.PRED_POSLEDNIM_ZAZNAMEM)?.let { it + KontrolaHodin.TOLERANCE_S }
 
         /** Nejvyšší známý čas FS (epoch s) u `PRED_CASEM_FS`, jinak `null`. */
         val casFs: Long?
             get() = mez.takeIf { duvod == DuvodNeverohodnehoCasu.PRED_CASEM_FS }?.let { it + KontrolaHodin.TOLERANCE_S }
 
-        /** Rok, který hodiny nesplnily (`ROK_PRED_POTVRZENYM`: potvrzený, `ROK_MIMO_ROZSAH`: z hodin), jinak `null`. */
+        /**
+         * Rok, který hodiny nesplnily: `ROK_PRED_POTVRZENYM` (potvrzený rok; i kryté 2a) nebo `ROK_MIMO_ROZSAH` (rok
+         * z hodin); jinak `null`.
+         */
         val rok: Int?
-            get() = when (duvod) {
-                DuvodNeverohodnehoCasu.ROK_PRED_POTVRZENYM, DuvodNeverohodnehoCasu.ROK_MIMO_ROZSAH -> mez.toInt()
-                else -> null
-            }
+            get() = (
+                mezPravidla(DuvodNeverohodnehoCasu.ROK_PRED_POTVRZENYM)
+                    ?: mez.takeIf { duvod == DuvodNeverohodnehoCasu.ROK_MIMO_ROZSAH }
+                )?.toInt()
 
         /** Rok podle hodin telefonu v [aktualniCas] (Praha), `null` když čas nebyl předán (0). */
         val aktualniRok: Int? get() = aktualniCas.takeIf { it != 0L }?.let { PragueTime.rok(it) }

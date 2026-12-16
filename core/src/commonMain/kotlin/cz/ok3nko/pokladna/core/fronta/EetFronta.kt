@@ -93,7 +93,9 @@ data class StavFronty(
     val opakovanaChybaSite: Boolean = false,
     /**
      * `false` = od otevření ještě neproběhl první přepočet (hodnoty jsou jen výchozí [POCATECNI], ne skutečný stav);
-     * UI ukáže „Zjišťuji stav…“ místo klidného „Nic nečeká“. Každý stav z přepočtu má `true`.
+     * UI ukáže „Zjišťuji stav…“ místo klidného „Nic nečeká“. Každý stav z přepočtu má `true`. Přednost v UI mají
+     * `aktivni is Neaktivni` (fronta zavřená, `JEN_OVERENI`, chyba) a `ZdraviDb ≠ OK`: i při `prepocteno = false`
+     * se zobrazí ony, ne „Zjišťuji stav…“ (přepočet, který selhal, `prepocteno` nezvedne).
      */
     val prepocteno: Boolean = true,
 ) {

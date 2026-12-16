@@ -92,9 +92,12 @@ interface ProdejService {
      * kotvou – ten se zapíše až při dalším prodeji). Jediné vedlejší efekty jsou paměťové, stejné jako u prodeje:
      * přepočet pásma a `StavCasu` z kotvy.
      *
-     * [ProdejVysledek.Ok] = čas je věrohodný; [ProdejVysledek.NeverohodnyCas] s tokenem (lze-li potvrdit) použitelným
-     * v [potvrdCasTelefonu] stejně jako token z prodeje. Neověřené zařízení (`ZarizeniNeovereno`), `RestartRady` a
-     * režim `JenOvereni` se hlásí jako u prodeje. `core` žádný PIN nevyžaduje – ověření obsluhy je věcí UI.
+     * [ProdejVysledek.Ok] znamená **jen „hodiny jsou věrohodné“**, ne „prodej projde“: nevrací `RestartRady` (krok (b)
+     * přidělení), `RadaVycerpana` ani varování (ta UI bere ze `StavCasu`). [ProdejVysledek.NeverohodnyCas] nese token
+     * (lze-li potvrdit) použitelný v [potvrdCasTelefonu] stejně jako token z prodeje. Pořadí jako u přidělení:
+     * neověřené zařízení (`ZarizeniNeovereno`), `Nenakonfigurovano` (bez pokladny žádný token), pak hodiny; režim
+     * `JenOvereni` jako u prodeje. Nezapíše žádný audit, takže nespotřebuje 10min rate-limit blokace 2a (následný
+     * prodej ji zapíše). `core` žádný PIN nevyžaduje – ověření obsluhy je věcí UI.
      */
     suspend fun overCas(): ProdejVysledek<Unit>
 

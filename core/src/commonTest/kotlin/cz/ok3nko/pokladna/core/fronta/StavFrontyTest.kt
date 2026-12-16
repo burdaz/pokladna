@@ -48,6 +48,28 @@ class StavFrontyTest {
         assertEquals(true, c.stav().prepocteno)
     }
 
+    /** Zavření fronty před prvním přepočtem: `prepocteno` zůstává `false`, `aktivni` je `Neaktivni`. */
+    @Test
+    fun zavreniPredPrvnimPrepoctem() = sCore { a ->
+        val c = FrontaTest(a).otevri(trzeb = 0, nastaveni = NastaveniFronty(pasivni = true))
+        assertEquals(false, c.fronta.stav.value.prepocteno)
+        c.zavri()
+        val s = c.fronta.stav.value
+        assertEquals(false, s.prepocteno)
+        assertIs<AktivitaFronty.Neaktivni>(s.aktivni)
+    }
+
+    /** První přepočet po zavření DB (`DbZavrenaException`): `prepocteno` se nezvedne, fronta je `Neaktivni`. */
+    @Test
+    fun selhaniPrvnihoPrepoctu() = sCore { a ->
+        val c = FrontaTest(a).otevri(trzeb = 0, nastaveni = NastaveniFronty(pasivni = true))
+        c.zavri()
+        realne { c.frontaImpl.prepocitejStav() }
+        val s = c.fronta.stav.value
+        assertEquals(false, s.prepocteno)
+        assertIs<AktivitaFronty.Neaktivni>(s.aktivni)
+    }
+
     @Test
     fun lhutyHraniceAVBudoucnosti() = sCore { a ->
         val f = FrontaTest(a)

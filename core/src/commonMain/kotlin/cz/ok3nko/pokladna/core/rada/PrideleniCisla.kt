@@ -90,7 +90,7 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
     /** Verdikt s tokenem (lze-li potvrdit); token 2a nese odchylku a `kryje`. */
     private fun neverohodnyCas(v: VerdiktHodin.Neverohodne, ted: Long): ProdejVysledek.NeverohodnyCas {
         val token = if (v.potvrditLze) TokenPotvrzeni(ted, v.duvod, core.prostredi, v.odchylkaMs, v.kryje) else null
-        return ProdejVysledek.NeverohodnyCas(v.duvod, token, v.ocekavanyCas, v.kryje, v.mez, ted)
+        return ProdejVysledek.NeverohodnyCas(v.duvod, token, v.ocekavanyCas, v.kryje, v.mez, ted, v.mezeKryje)
     }
 
     /**
@@ -199,9 +199,10 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
      * rezervace a auditu. `null` = čas věrohodný, jinak výsledek s tokenem (lze-li potvrdit). Neověřené zařízení
      * hlásí jako prodej ([ZarizeniNeovereneException] → rollback, nic se nezapíše).
      */
-    fun PokladnaDb.overCasBezProdeje(): ProdejVysledek.NeverohodnyCas? {
+    fun PokladnaDb.overCasBezProdeje(): ProdejVysledek<Nothing>? {
         check(core.driver.currentTransaction() != null) { "overCas jen v zápisové transakci" }
-        core.overZarizeniProProdej() // [MERGE] (c): stejné jako v predProdejem
+        core.overZarizeniProProdej() // [MERGE] (c): stejné pořadí jako v predProdejem
+        pokladna() ?: return ProdejVysledek.Nenakonfigurovano // bez pokladny žádný token (např. OVERIT_DATUM)
         return hodinyBezAuditu(core.ted())
     }
 

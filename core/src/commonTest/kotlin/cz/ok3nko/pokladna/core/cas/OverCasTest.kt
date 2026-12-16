@@ -2,21 +2,33 @@ package cz.ok3nko.pokladna.core.cas
 
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.format.EetFormat
+import cz.ok3nko.pokladna.core.DuvodRozhodnuti
 import cz.ok3nko.pokladna.core.PokladnaCore
+import cz.ok3nko.pokladna.core.PotvrzeniZarizeni
+import cz.ok3nko.pokladna.core.VolbaZVysledek
 import cz.ok3nko.pokladna.core.db.Otevirac
+import cz.ok3nko.pokladna.core.db.PROD
+import cz.ok3nko.pokladna.core.db.RezimDb
 import cz.ok3nko.pokladna.core.db.dotazLong
 import cz.ok3nko.pokladna.core.db.h
 import cz.ok3nko.pokladna.core.db.ok
 import cz.ok3nko.pokladna.core.db.pol
+import cz.ok3nko.pokladna.core.db.prod
 import cz.ok3nko.pokladna.core.db.prodejni
+import cz.ok3nko.pokladna.core.db.realne
 import cz.ok3nko.pokladna.core.db.sCore
 import cz.ok3nko.pokladna.core.db.udalosti
+import cz.ok3nko.pokladna.core.platform.StavRady
+import cz.ok3nko.pokladna.core.prodej.DuvodBlokaceProdeje
 import cz.ok3nko.pokladna.core.prodej.DuvodNeverohodnehoCasu
 import cz.ok3nko.pokladna.core.prodej.NovaTrzba
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.prodej.TokenPotvrzeni
 import cz.ok3nko.pokladna.core.testovani.JenProTesty
 import cz.ok3nko.pokladna.core.testovani.TestovaciTovarny
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -182,12 +194,180 @@ class OverCasTest {
         assertEquals(0, c.auditTypu("NEVEROHODNY_CAS").count { it.startsWith("potvrzeno;") })
     }
 
+    /** REQ 9 u 2a: hodnoty kryté pravidlo 3 přes skutečný `overCas` (tržba v budoucnu, hodiny zpět, kotva napřed). */
+    @Test
+    fun pravidlo2aSKrytymPravidlem3() = sCore { a ->
+        val o = Otevirac(a)
+        val c = o.core()
+        val t = o.hodiny.cas
+        c.prodej2().ok()
+        o.hodiny.cas = t - 3_600
+        o.mereni(c, napredS = 900)
+        val n = c.prodej.overCas().neverohodny(DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS)
+        assertEquals(setOf(DuvodNeverohodnehoCasu.PRED_POSLEDNIM_ZAZNAMEM), n.kryje)
+        assertEquals(t, n.casPoslednihoZaznamu)
+        assertNull(n.rok)
+    }
+
+    /** Typované hodnoty u 2a z továrny: kryté pravidlo 3 i 5. */
+    @Test
+    fun tovarna2aSKryjeAHodnotami() {
+        val n = TestovaciTovarny.neverohodnyCas(
+            DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS,
+            aktualniCas = 2_000,
+            casPoslednihoZaznamu = 5_000,
+            rok = 2028,
+            ocekavanyCas = 1_100,
+            kryje = setOf(DuvodNeverohodnehoCasu.PRED_POSLEDNIM_ZAZNAMEM, DuvodNeverohodnehoCasu.ROK_PRED_POTVRZENYM),
+        )
+        assertEquals(5_000L, n.casPoslednihoZaznamu)
+        assertEquals(2028, n.rok)
+        assertNull(n.casFs)
+    }
+
+    /** `Nenakonfigurovano` před hodinami: bez pokladny žádný token (ani `OVERIT_DATUM`). */
+    @Test
+    fun bezPokladnyNenakonfigurovano() = sCore { a ->
+        val c = Otevirac(a).ok()
+        assertEquals(ProdejVysledek.Nenakonfigurovano, c.prodej.overCas())
+    }
+
+    /** PRODUKCE: neověřené zařízení → `ZarizeniNeovereno`, nic se nezapíše. */
+    @Test
+    fun produkceZarizeniNeovereno() = sCore { a ->
+        val o = Otevirac(a)
+        o.trezor.zapisUspeje = false
+        val c = o.prod()
+        val pred = c.udalosti()
+        assertEquals(
+            ProdejVysledek.ZarizeniNeovereno(DuvodBlokaceProdeje.ZNACKA_NEZAPSANA),
+            c.prodej.overCas(),
+        )
+        assertEquals(pred, c.udalosti())
+    }
+
+    @Test
+    fun jenOvereni() = sCore { a ->
+        val c = Otevirac(a).ok(rezim = RezimDb.JEN_OVERENI)
+        assertEquals(ProdejVysledek.JenOvereni, c.prodej.overCas())
+    }
+
+    @Test
+    fun zavrenaDbJeNedostupna() = sCore { a ->
+        val c = Otevirac(a).prodejni()
+        c.zavri()
+        assertIs<ProdejVysledek.DbNedostupna>(c.prodej.overCas())
+    }
+
+    @Test
+    fun rokMimoRozsah() = sCore { a ->
+        val o = Otevirac(a)
+        val c = o.prodejni()
+        o.hodiny.cas = 1_700_000_000 // 2023
+        val n = c.prodej.overCas().neverohodny(DuvodNeverohodnehoCasu.ROK_MIMO_ROZSAH)
+        assertNull(n.potvrzeni)
+        assertEquals(2023, n.rok)
+        assertEquals(2023, n.aktualniRok)
+    }
+
+    @Test
+    fun rokPredPotvrzenym() = sCore { a ->
+        val o = Otevirac(a)
+        o.trezor.stavy[PROD] = mutableListOf(StavRady(2028, 2, 3), StavRady(2028, 3, 1))
+        val c = o.prodejni(EetEnvironment.PRODUKCE)
+        val n = c.prodej.overCas().neverohodny(DuvodNeverohodnehoCasu.ROK_PRED_POTVRZENYM)
+        assertNull(n.potvrzeni)
+        assertEquals(2028, n.rok)
+    }
+
+    /** `Ok` z `overCas` je jen „hodiny věrohodné“: prodej pak ještě vrátí `RestartRady` (krok (b)). */
+    @Test
+    fun okNeznamenaProdejProjde() = sCore { a ->
+        val o = Otevirac(a)
+        val c = o.prodejni(EetEnvironment.PRODUKCE)
+        o.trezor.stavy[PROD] = mutableListOf(StavRady(2027, 1, 5))
+        c.prodej.overCas().ok()
+        assertEquals(ProdejVysledek.RestartRady, c.prodej2())
+    }
+
+    /** 2a: `overCas` nespotřebuje rate-limit blokace – následný prodej ji zapíše. */
+    @Test
+    fun overCasNespotrebujeRateLimit2a() = sCore { a ->
+        val o = Otevirac(a)
+        val c = o.core()
+        o.mereni(c, napredS = 900)
+        c.prodej.overCas().neverohodny(DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS)
+        assertEquals(0, c.auditTypu("NEVEROHODNY_CAS").size)
+        c.prodej2().neverohodny(DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS)
+        assertEquals(1, c.auditTypu("NEVEROHODNY_CAS").count { it.startsWith("duvod=ODCHYLKA_OD_FS;") })
+    }
+
+    /** PRODUKCE: nová DB bez času FS → `OVERIT_DATUM` přes `overCas`, potvrzení, prodej projde. */
+    @Test
+    fun overitDatumPresOverCas() = sCore { a ->
+        val o = Otevirac(a)
+        val c = o.prodejni(EetEnvironment.PRODUKCE, casFs = false)
+        val n = c.prodej.overCas().neverohodny(DuvodNeverohodnehoCasu.OVERIT_DATUM)
+        c.prodej.potvrdCasTelefonu(assertNotNull(n.potvrzeni)).ok()
+        c.prodej.overCas().ok()
+        c.prodej2().ok()
+    }
+
+    /** O-C8: `overCas` vrátí `Ok` bez auditu `zdroj=FS`; ten zapíše až prodej. */
+    @Test
+    fun automatickePotvrzeniZapiseAzProdej() = sCore { a ->
+        val o = Otevirac(a)
+        val c = o.core()
+        o.mereni(c, napredS = 3_600)
+        val n = c.prodej2().neverohodny(DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS)
+        c.prodej.potvrdCasTelefonu(assertNotNull(n.potvrzeni)).ok()
+        c.prodej2().ok() // tržba s časem o hodinu napřed
+        o.hodiny.skok(-3_600) // obsluha hodiny opravila
+        c.hlidaniCasu.prepocitej()
+        val pred = c.udalosti()
+        c.prodej.overCas().ok()
+        assertEquals(pred, c.udalosti())
+        c.prodej2().ok()
+        assertTrue(c.auditTypu("NEVEROHODNY_CAS").last().contains(";zdroj=FS;"))
+    }
+
+    /** Souběh `overCas` a prodeje: nic navíc (jedna tržba, žádný audit, souvislá řada). */
+    @Test
+    fun soubehSProdejem() = sCore { a ->
+        val o = Otevirac(a)
+        val c = o.prodejni()
+        val pred = c.udalosti()
+        val vysledky = (1..10).map { i ->
+            async(Dispatchers.Default) { if (i % 2 == 0) c.prodej.overCas() else c.prodej2() }
+        }
+        val v = realne { vysledky.awaitAll() }
+        assertTrue(v.all { it is ProdejVysledek.Ok<*> }, "$v")
+        assertEquals(5L, c.pocetTrzeb())
+        assertEquals(5L, c.pocetCisel())
+        assertEquals(pred, c.udalosti())
+    }
+
+    /** `rozhodnutiZarizeni` z továrny `core` odmítne jako neaktuální (`potvrdPuvodniTelefon`, `nactiVolbuZ`). */
+    @Test
+    fun tovarnaRozhodnutiNeniAktualni() = sCore { a ->
+        val c = Otevirac(a).prodejni()
+        val r = TestovaciTovarny.rozhodnutiZarizeni(DuvodRozhodnuti.ZNACKA_CHYBI, puvodniTelefonPovolen = true)
+        assertEquals(PotvrzeniZarizeni.Neaktualni, c.potvrdPuvodniTelefon(r))
+        assertEquals(VolbaZVysledek.Neaktualni, c.nactiVolbuZ(r))
+    }
+
+    @Test
+    fun tovarnaStavFronty() {
+        assertTrue(TestovaciTovarny.stavFronty().prepocteno)
+        assertEquals(3, TestovaciTovarny.stavFronty { it.copy(cekajici = 3) }.cekajici)
+    }
+
     /** REQ 13: továrna vrací použitelné veřejné modely; testovací token nese jen zvolené hodnoty. */
     @Test
     fun tovarny() {
         val n = TestovaciTovarny.neverohodnyCas(
             DuvodNeverohodnehoCasu.ROK_PRED_POTVRZENYM,
-            mez = 2028,
+            rok = 2028,
             aktualniCas = 1_800_000_000,
         )
         assertEquals(2028, n.rok)
