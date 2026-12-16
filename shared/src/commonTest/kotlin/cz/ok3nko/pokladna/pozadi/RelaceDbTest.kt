@@ -50,7 +50,7 @@ class RelaceDbTest {
         val z = Zaznam()
         val r = relace(backgroundScope, setOf(prod), z, produkce = false)
         assertEquals(OtevreniVysledek.NeocekavanaChyba("NepovolenaDb"), r.otevri(Zalozeni.NEZAKLADAT))
-        r.poPrvnimPopredi()
+        assertEquals(OtevreniVysledek.NeocekavanaChyba("NepovolenaDb"), r.znovuOtevrit())
         assertEquals(0, z.volani.size)
         assertIs<StavRelace.Neotevreno>(r.stav.value)
     }
@@ -59,7 +59,7 @@ class RelaceDbTest {
     fun nezdareneOtevreniSeZopakujePriNavratuDoPopredi() = runTest {
         val z = Zaznam { OtevreniVysledek.ChybaIo(kod = 1) }
         val r = relace(backgroundScope, setOf(pg), z)
-        r.poPrvnimPopredi()
+        r.znovuOtevrit()
         assertIs<StavRelace.Chyba>(r.stav.value)
         r.poNavratu(odemceno = false)
         assertEquals(listOf(pg to Zalozeni.ZALOZIT, pg to Zalozeni.ZALOZIT), z.volani)
@@ -108,14 +108,40 @@ class RelaceDbTest {
     }
 
     @Test
-    fun poPrvnimPoprediZakladaJenPlayground() = runTest {
+    fun znovuOtevritZakladaJenPlayground() = runTest {
         val zPg = Zaznam()
-        relace(backgroundScope, setOf(pg), zPg).poPrvnimPopredi()
+        relace(backgroundScope, setOf(pg), zPg).znovuOtevrit()
         assertEquals(listOf(pg to Zalozeni.ZALOZIT), zPg.volani)
 
         val zProd = Zaznam()
-        relace(backgroundScope, setOf(prod), zProd).poPrvnimPopredi()
+        relace(backgroundScope, setOf(prod), zProd).znovuOtevrit()
         assertEquals(listOf(prod to Zalozeni.NEZAKLADAT), zProd.volani)
+    }
+
+    @Test
+    fun playgroundPoOdlozeniPoskozeneZalozNovouDbHned() = runTest {
+        val vysledky = ArrayDeque(
+            listOf(OtevreniVysledek.Poskozena("stara.db", odlozeniDokonceno = true), OtevreniVysledek.ChybaIo(kod = 5)),
+        )
+        val z = Zaznam { vysledky.removeFirst() }
+        val r = relace(backgroundScope, setOf(pg), z)
+        assertEquals(OtevreniVysledek.ChybaIo(kod = 5), r.znovuOtevrit())
+        assertEquals(listOf(pg to Zalozeni.ZALOZIT, pg to Zalozeni.ZALOZIT), z.volani)
+    }
+
+    @Test
+    fun poskozenaBezNovePriNedokoncenemOdlozeniVProdukciANaPozadi() = runTest {
+        val nedokonceno = Zaznam { OtevreniVysledek.Poskozena("stara.db", odlozeniDokonceno = false) }
+        relace(backgroundScope, setOf(pg), nedokonceno).znovuOtevrit()
+        assertEquals(1, nedokonceno.volani.size)
+
+        val produkce = Zaznam { OtevreniVysledek.Poskozena("stara.db", odlozeniDokonceno = true) }
+        relace(backgroundScope, setOf(prod), produkce).otevri(Zalozeni.ZALOZIT)
+        assertEquals(1, produkce.volani.size)
+
+        val pozadi = Zaznam { OtevreniVysledek.Poskozena("stara.db", odlozeniDokonceno = true) }
+        relace(backgroundScope, setOf(pg), pozadi).otevriProPozadi(pg, Zalozeni.NEZAKLADAT)
+        assertEquals(1, pozadi.volani.size)
     }
 
     @Test

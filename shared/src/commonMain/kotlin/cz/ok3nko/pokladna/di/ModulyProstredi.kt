@@ -61,7 +61,7 @@ internal fun modulProstredi(overene: OvereneProstredi): Module = module {
             monoMs = { get<Hodiny>().monotonicMs() },
             spust = { p, s -> get<RelaceDb>().zpracuj(p, s) },
             cekajici = { get<RelaceDb>().ceka(it) },
-            prvniPopredi = { get<RelaceDb>().poPrvnimPopredi() },
+            prvniPopredi = { get<RelaceDb>().znovuOtevrit() },
             poNavratu = { get<RelaceDb>().poNavratu(it) },
             prostredi = overene.povoleneDb(vyvojarskyRezim = false).map { it.prostredi }.toSet(),
             pozadi = get(),

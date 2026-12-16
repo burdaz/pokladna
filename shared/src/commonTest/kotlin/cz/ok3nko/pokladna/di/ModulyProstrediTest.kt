@@ -91,7 +91,7 @@ class ModulyProstrediTest {
     }
 
     /**
-     * Zapojení startu: `spustPlanovani` → první viditelnost → `RelaceDb.poPrvnimPopredi` → lambda otevření. Platforma
+     * Zapojení startu: `spustPlanovani` → první viditelnost → `RelaceDb.znovuOtevrit` → lambda otevření. Platforma
      * bez I/O (`ulozisteDb` hází), takže otevření skončí `Chyba(NeocekavanaChyba)` – důkaz, že se o otevření pokusilo.
      * Před první viditelností se nic neotevírá (start procesu bez UI DB nezakládá).
      */

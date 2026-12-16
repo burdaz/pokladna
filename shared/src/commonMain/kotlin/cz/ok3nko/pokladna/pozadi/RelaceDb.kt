@@ -50,11 +50,14 @@ internal class RelaceDb(
     suspend fun otevriProPozadi(db: PovolenaDb, zalozeni: Zalozeni): OtevreniVysledek =
         otevriInterni(db, zalozeni, false)
 
-    /** První ON_START: PLAYGROUND `ZALOZIT`, PRODUKCE `NEZAKLADAT` (zakládá onboarding). */
-    suspend fun poPrvnimPopredi() {
-        val db = jedinaPlna() ?: return
+    /**
+     * První ON_START, návrat bez otevřené DB a tlačítko „Znovu otevřít“ (REQ 11): PLAYGROUND `ZALOZIT`, PRODUKCE
+     * `NEZAKLADAT` (zakládá onboarding). Otevřená DB → existující `Ok`.
+     */
+    override suspend fun znovuOtevrit(): OtevreniVysledek {
+        val db = jedinaPlna() ?: return OtevreniVysledek.NeocekavanaChyba(NEPOVOLENA_DB)
         val zalozeni = if (db.prostredi == EetEnvironment.PLAYGROUND) Zalozeni.ZALOZIT else Zalozeni.NEZAKLADAT
-        otevriInterni(db, zalozeni, true)
+        return otevriInterni(db, zalozeni, true)
     }
 
     fun otevrena(p: EetEnvironment): PokladnaCore? = jadra.value[p]
@@ -83,7 +86,7 @@ internal class RelaceDb(
      */
     suspend fun poNavratu(odemceno: Boolean) {
         if (jadra.value.isEmpty()) {
-            poPrvnimPopredi()
+            znovuOtevrit()
             return
         }
         for ((p, core) in jadra.value) {
@@ -104,10 +107,16 @@ internal class RelaceDb(
         return zamek.withLock {
             otevrena(db.prostredi)?.let { return@withLock okZ(it) }
             if (hlavni) aktualni.value = StavRelace.Otevira
-            val vysledek = zavolejOtevreni(db, zalozeni, hlavni)
-            logger?.i(tag = TAG_POZADI) { "otevreni: ${popis(vysledek)}" }
+            val prvni = zavolejOtevreni(db, zalozeni, hlavni)
+            logger?.i(tag = TAG_POZADI) { "otevreni: ${popis(prvni)}" }
+            // PLAYGROUND: DB odložená jako poškozená (u vývojové verze typicky neshoda otisku schématu, 7b) → hned
+            // založit novou; v PG nejsou ostrá data (REQ 11). PRODUKCE a pozadí (NEZAKLADAT) beze změny.
+            val novaVyvojovaDb = db.prostredi == EetEnvironment.PLAYGROUND && zalozeni == Zalozeni.ZALOZIT &&
+                prvni is OtevreniVysledek.Poskozena && prvni.odlozeniDokonceno
+            val vysledek = if (novaVyvojovaDb) zavolejOtevreni(db, zalozeni, hlavni) else prvni
+            if (novaVyvojovaDb) logger?.w(tag = TAG_POZADI) { "PG DB odložena, nová: ${popis(vysledek)}" }
             if (vysledek is OtevreniVysledek.Ok) jadra.update { it + (db.prostredi to vysledek.core) }
-            if (hlavni) aktualni.value = stavZ(vysledek)
+            if (hlavni) aktualni.value = stavZ(vysledek, novaVyvojovaDb)
             if (vysledek is OtevreniVysledek.Ok && spustitStart) {
                 scope.launch { zpracuj(db.prostredi, Spoustec.START) }
             }
@@ -132,8 +141,8 @@ internal class RelaceDb(
     }
 }
 
-private fun stavZ(v: OtevreniVysledek): StavRelace = when (v) {
-    is OtevreniVysledek.Ok -> StavRelace.Otevreno(v.core)
+private fun stavZ(v: OtevreniVysledek, novaVyvojovaDb: Boolean): StavRelace = when (v) {
+    is OtevreniVysledek.Ok -> StavRelace.Otevreno(v.core, novaVyvojovaDb)
     is OtevreniVysledek.Chybi -> StavRelace.Neotevreno
     else -> StavRelace.Chyba(v)
 }
