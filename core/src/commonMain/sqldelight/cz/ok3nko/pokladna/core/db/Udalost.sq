@@ -272,3 +272,20 @@ odchylkaCasuPo:
 SELECT id, cas FROM udalost
 WHERE typ = 'ODCHYLKA_CASU' AND id > :id AND :prefix = substr(detail, 1, length(:prefix))
 ORDER BY id DESC LIMIT 1;
+
+-- Export (docs/35 kap. 3.9, 7.3; op Z3): jen audity zapisované do CSV (přechody Z, konce řad, potvrzení času), nikdy
+-- nad :udalostMax, stránkově podle id; období cas v [:casOd, :casDo). Detail čte export jen přes allowlist klíčů.
+udalostiProExport:
+SELECT id, cas, typ, detail FROM udalost
+WHERE id > :po AND id <= :udalostMax AND cas >= :casOd AND cas < :casDo
+  AND (typ IN ('ZMENA_POKLADNY', 'ROZHODNUTI_ZARIZENI', 'KLON_INSTALACE', 'RESTART_RADY')
+       OR (typ = 'NEVEROHODNY_CAS' AND substr(detail, 1, 10) = 'potvrzeno;'))
+ORDER BY id LIMIT :limit;
+
+-- Zastaralost exportu (docs/35 kap. 7.6 (a), (b)): obnova zálohy nebo dokončené roční mazání po snímku exportu
+zastaralostExportu:
+SELECT EXISTS (SELECT 1 FROM udalost WHERE id > :udalostMax
+               AND (typ = 'OBNOVA_ZALOHY' OR (typ = 'ROCNI_MAZANI' AND substr(detail, 1, 6) = 'hotovo')));
+
+maxId:
+SELECT coalesce(max(id), 0) FROM udalost;

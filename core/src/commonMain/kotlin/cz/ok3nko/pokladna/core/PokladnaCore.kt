@@ -28,6 +28,8 @@ import cz.ok3nko.pokladna.core.db.Zaznam
 import cz.ok3nko.pokladna.core.db.obsluhaVyjimek
 import cz.ok3nko.pokladna.core.db.zmenyTabulek
 import cz.ok3nko.pokladna.core.db.zmenyTabulekSPocatkem
+import cz.ok3nko.pokladna.core.export.Export
+import cz.ok3nko.pokladna.core.export.ExportDb
 import cz.ok3nko.pokladna.core.fronta.EetFronta
 import cz.ok3nko.pokladna.core.fronta.FrontaEet
 import cz.ok3nko.pokladna.core.fronta.NastaveniFronty
@@ -65,6 +67,8 @@ import cz.ok3nko.pokladna.core.rada.TokenVolby
 import cz.ok3nko.pokladna.core.rada.VolbaZ
 import cz.ok3nko.pokladna.core.uctenka.EvidenceUctenek
 import cz.ok3nko.pokladna.core.uctenka.UctenkyService
+import cz.ok3nko.pokladna.core.uzaverka.Uzaverky
+import cz.ok3nko.pokladna.core.uzaverka.UzaverkyDb
 import cz.ok3nko.pokladna.core.vydani.EvidenceUctenekDb
 import cz.ok3nko.pokladna.core.zarizeni.CteniZ
 import cz.ok3nko.pokladna.core.zarizeni.CteniZarizeni
@@ -611,6 +615,9 @@ class PokladnaCore internal constructor(
     /** Prodej (docs/25 kap. 5): hotově, QR, storno. V PRODUKCI stojí do vyřešení rozhodnutí o zařízení. */
     val prodej: ProdejService = ProdejServiceImpl(this)
 
+    /** Export CSV (docs/35 kap. 7): roční úplný se záznamem a otiskem, neúplný a průběžný bez nich. */
+    val export: Export = ExportDb(this)
+
     /** Evidence vydaných účtenek (docs/35 kap. 5); jediný zdroj pro [uctenky]. */
     internal val evidenceUctenek: EvidenceUctenek = EvidenceUctenekDb(zapis, db, brana, rezim, log)
 
@@ -623,6 +630,9 @@ class PokladnaCore internal constructor(
 
     /** Vydání a náhled účtenky (docs/34 kap. 9). */
     val uctenky: UctenkyService = UctenkyService.vytvor(evidenceUctenek, ted, logger)
+
+    /** Uzávěrka a přehledy (docs/35 kap. 6). */
+    val uzaverky: Uzaverky = UzaverkyDb(this)
 
     /** Volba Z a konfigurace pokladny (docs/25 kap. 6); jediné místo změny Z a instalace (kontrola Z15b). */
     internal val volbaZ = VolbaZ(this)
@@ -642,6 +652,15 @@ class PokladnaCore internal constructor(
      * Lehký obal – všechny instance téže DB sdílí [zamekCertifikatu].
      */
     fun spravaCertifikatu(klice: SpravaKlicu): SpravaCertifikatu = SpravaCertifikatuImpl(this, klice)
+
+    /** Počet nevyřešených odložených DB (metadata exportu, docs/35 kap. 7.3); `-1` = nezjištěno. Blokující (výpis). */
+    internal fun pocetOdlozenychDb(): Int = try {
+        odkladani.odlozene().size
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
+        -1
+    }
 
     /**
      * Existují nevyřešené odložené DB (docs/31 kap. 5.2 krok 7 [C8 A]: úklid klíčů pak nic nemaže; fronta
