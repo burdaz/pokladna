@@ -34,7 +34,8 @@ class KotvyFs internal constructor(kotvy: List<Pair<String, ByteArray>>, zakazan
 
     companion object {
         /** `I.CA Public CA/RSA 06/2022`, SN 100001063 (`5F5E527`), 20. 6. 2022 – 17. 6. 2032 (docs/37 kap. 6.1). */
-        internal const val PIN_ICA_PUBLIC_RSA_06_2022 = "df5baf6d7e1a7d14e9911c5b8c676ec6ebcad9354a74f4ac7314e133e07a94de"
+        internal const val PIN_ICA_PUBLIC_RSA_06_2022 =
+            "df5baf6d7e1a7d14e9911c5b8c676ec6ebcad9354a74f4ac7314e133e07a94de"
 
         /** Zakázané certifikáty FS (prázdné; doplnit aktualizací aplikace při kompromitaci, docs/37 kap. 6.5). */
         internal val ZAKAZANE_OTISKY: Set<String> = emptySet()

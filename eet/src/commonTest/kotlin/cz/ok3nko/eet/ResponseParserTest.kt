@@ -601,7 +601,8 @@ class ResponseParserTest {
     fun zkraceneVzoryNevyhodi() {
         vzory.forEach { v ->
             for (n in 0..v.length) {
-                overVysledek(EetResponseParser.parse(200, v.substring(0, n), "tx", EetEnvironment.PLAYGROUND), 200, "tx")
+                val r = EetResponseParser.parse(200, v.substring(0, n), "tx", EetEnvironment.PLAYGROUND)
+                overVysledek(r, 200, "tx")
             }
         }
     }

@@ -616,8 +616,8 @@ def vystup(vektory, test_kotvy, koren_der, cas):
     p('    )')
     p('')
     p(f'    /** `I.CA Root CA/RSA 05/2022` (DER, Base64), SHA-256 {PIN_KOREN[:16]}…; jen testy (docs/37 kap. 6.1). */')
-    p(kt_argument('val KOREN_ICA_05_2022: String', base64.b64encode(koren_der).decode(), sirka=80, odsazeni=4)
-      .rstrip(','))
+    p(kt_argument('const val KOREN_ICA_05_2022: String', base64.b64encode(koren_der).decode(), sirka=72,
+                  odsazeni=4).rstrip(','))
     p('')
     p('    val VEKTORY: List<Vektor> = listOf(')
     for nazev, popis, kotvy, pg, pr, jdk, zdroj, raw in vektory:
@@ -647,7 +647,8 @@ def nacti_kt(cesta):
     kotvy_blok = re.search(r'val TEST_KOTVY: List<String> = listOf\((.*?)\n    \)', text, re.S).group(1)
     test_kotvy = [x509.load_der_x509_certificate(base64.b64decode(retezce(b)))
                   for b in re.split(r',\n', kotvy_blok) if '"' in b]
-    koren = base64.b64decode(retezce(re.search(r'val KOREN_ICA_05_2022: String = (.*?)\n\n', text, re.S).group(1)))
+    koren = base64.b64decode(retezce(re.search(r'const val KOREN_ICA_05_2022: String = (.*?)\n\n', text,
+                                               re.S).group(1)))
     vektory = []
     for blok in re.findall(r'        Vektor\((.*?)\n        \),', text, re.S):
         pole = {}

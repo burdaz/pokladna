@@ -89,7 +89,8 @@ class OdpovediFsJdkTest {
         val cf = CertificateFactory.getInstance("X.509")
         val mezilehla = KotvyFs.VYCHOZI.kotvy.single()
         val m = cf.generateCertificate(ByteArrayInputStream(mezilehla.der))
-        val k = cf.generateCertificate(ByteArrayInputStream(Base64.getDecoder().decode(OdpovediFsVektory.KOREN_ICA_05_2022)))
+        val korenDer = Base64.getDecoder().decode(OdpovediFsVektory.KOREN_ICA_05_2022)
+        val k = cf.generateCertificate(ByteArrayInputStream(korenDer))
         m.verify(k.publicKey)
         val otisk = MessageDigest.getInstance("SHA-256").digest(mezilehla.der).joinToString("") { "%02x".format(it) }
         assertTrue(otisk == KotvyFs.PIN_ICA_PUBLIC_RSA_06_2022)

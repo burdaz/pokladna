@@ -52,46 +52,56 @@ internal object KontrolaCertifikatuFs {
     )
 
     fun over(der: ByteArray, cas: Long, kotvy: KotvyFs): VysledekCertifikatuFs {
-        val leaf = when (val r = DerCteni.certifikat(der, MAX_DER_CA_B)) {
-            is VysledekDer.Ok -> r.udaje
-            is VysledekDer.Chyba -> return chyba(DuvodNeovereni.CERTIFIKAT, "DER ${r.duvod}")
-        }
-        val otisk = leaf.otiskSha256
-        val kratky = "otisk ${otisk.take(OTISK_V_DETAILU)}"
-        if (otisk in kotvy.zakazaneOtisky) return chyba(DuvodNeovereni.VYDAVATEL, "zakázaný $kratky")
+        val r = DerCteni.certifikat(der, MAX_DER_CA_B)
+        if (r !is VysledekDer.Ok) return chyba(DuvodNeovereni.CERTIFIKAT, "DER ${(r as VysledekDer.Chyba).duvod}")
+        val leaf = r.udaje
+        val kratky = "otisk ${leaf.otiskSha256.take(OTISK_V_DETAILU)}"
         val kotva = kotvy.kotvy.firstOrNull { k ->
             val aki = leaf.akiSurove
             leaf.vydavatel.derSurove.contentEquals(k.subjekt.derSurove) && aki != null && aki.contentEquals(k.skiSurove)
-        } ?: return chyba(DuvodNeovereni.VYDAVATEL, popisVydavatele(leaf))
-        if (!podepsanoKotvou(leaf, kotva)) {
-            return chyba(DuvodNeovereni.VYDAVATEL, "podpis vydavatelem neplatný, ${popisVydavatele(leaf)}")
         }
-        val bitu = leaf.rsaBitu
-        val ku = leaf.keyUsage
-        return when {
+        val chyba = when {
+            leaf.otiskSha256 in kotvy.zakazaneOtisky -> chyba(DuvodNeovereni.VYDAVATEL, "zakázaný $kratky")
+
+            kotva == null -> chyba(DuvodNeovereni.VYDAVATEL, popisVydavatele(leaf))
+
+            !podepsanoKotvou(leaf, kotva) ->
+                chyba(DuvodNeovereni.VYDAVATEL, "podpis vydavatelem neplatný, ${popisVydavatele(leaf)}")
+
             cas !in kotva.platnyOd..kotva.platnyDo -> chyba(DuvodNeovereni.PLATNOST, "kotva neplatí k dat_prij")
 
             cas !in leaf.platnyOd..leaf.platnyDo -> chyba(DuvodNeovereni.PLATNOST, "$kratky neplatí k dat_prij")
 
-            leaf.jeCa == true -> chyba(DuvodNeovereni.CERTIFIKAT, "$kratky je CA")
-
-            ku == null || KeyUsage.DIGITAL_SIGNATURE !in ku ->
-                chyba(DuvodNeovereni.CERTIFIKAT, "$kratky bez digitalSignature")
-
-            leaf.algoritmusKlice != X509Udaje.OID_RSA || bitu == null ||
-                bitu !in KontrolaLeaf.MIN_RSA_BITU..KontrolaLeaf.MAX_RSA_BITU ->
-                chyba(DuvodNeovereni.CERTIFIKAT, "$kratky klíč není RSA 2048–4096")
-
-            leaf.kritickaNeznama.isNotEmpty() -> chyba(DuvodNeovereni.CERTIFIKAT, "$kratky neznámé kritické rozšíření")
-
-            leaf.subjekt.atribut(OID_O) != O_GFR -> chyba(DuvodNeovereni.SUBJEKT, "$kratky O")
-
-            leaf.subjekt.atribut(OID_ORG_ID) != ORG_ID_GFR -> chyba(DuvodNeovereni.SUBJEKT, "$kratky organizationIdentifier")
-
-            OID_POLITIKY_GFR !in leaf.politiky -> chyba(DuvodNeovereni.SUBJEKT, "$kratky bez OID politiky GFŘ")
-
-            else -> VysledekCertifikatuFs.Ok(prostrediPodleCn(leaf.subjekt.cn), otisk)
+            else -> chybaLeaf(leaf, kratky) ?: chybaSubjektu(leaf, kratky)
         }
+        return chyba ?: VysledekCertifikatuFs.Ok(prostrediPodleCn(leaf.subjekt.cn), leaf.otiskSha256)
+    }
+
+    /** Krok 4: ne CA, keyUsage s digitalSignature, RSA 2048–4096, bez neznámých kritických rozšíření. */
+    private fun chybaLeaf(leaf: X509Udaje, kratky: String): VysledekCertifikatuFs.Chyba? {
+        val bitu = leaf.rsaBitu
+        val ku = leaf.keyUsage
+        val rsa = leaf.algoritmusKlice == X509Udaje.OID_RSA && bitu != null &&
+            bitu in KontrolaLeaf.MIN_RSA_BITU..KontrolaLeaf.MAX_RSA_BITU
+        val proc = when {
+            leaf.jeCa == true -> "je CA"
+            ku == null || KeyUsage.DIGITAL_SIGNATURE !in ku -> "bez digitalSignature"
+            !rsa -> "klíč není RSA 2048–4096"
+            leaf.kritickaNeznama.isNotEmpty() -> "neznámé kritické rozšíření"
+            else -> null
+        }
+        return proc?.let { chyba(DuvodNeovereni.CERTIFIKAT, "$kratky $it") }
+    }
+
+    /** Krok 5: O, organizationIdentifier (každý právě 1×, přesně) a OID politiky GFŘ. */
+    private fun chybaSubjektu(leaf: X509Udaje, kratky: String): VysledekCertifikatuFs.Chyba? {
+        val proc = when {
+            leaf.subjekt.atribut(OID_O) != O_GFR -> "O"
+            leaf.subjekt.atribut(OID_ORG_ID) != ORG_ID_GFR -> "organizationIdentifier"
+            OID_POLITIKY_GFR !in leaf.politiky -> "bez OID politiky GFŘ"
+            else -> null
+        }
+        return proc?.let { chyba(DuvodNeovereni.SUBJEKT, "$kratky $it") }
     }
 
     /** CN přesně rovný CN prostředí; jinak null (neznámé, docs/37 kap. 6.4). */

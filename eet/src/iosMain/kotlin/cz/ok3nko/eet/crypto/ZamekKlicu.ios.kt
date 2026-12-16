@@ -45,18 +45,17 @@ internal actual fun overRsa(
     pkcs1: ByteArray,
     data: ByteArray,
     podpis: ByteArray,
-): Boolean =
-    CfObor().use { cf ->
-        val pub = verejnyZPkcs1(cf, pkcs1) ?: return false
-        SecKeyVerifySignature(
-            pub,
-            when (hash) {
-                HashRsa.SHA256 -> kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA256
-                HashRsa.SHA384 -> kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA384
-                HashRsa.SHA512 -> kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA512
-            },
-            cf.data(data),
-            cf.data(podpis),
-            null,
-        )
-    }
+): Boolean = CfObor().use { cf ->
+    val pub = verejnyZPkcs1(cf, pkcs1) ?: return false
+    SecKeyVerifySignature(
+        pub,
+        when (hash) {
+            HashRsa.SHA256 -> kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA256
+            HashRsa.SHA384 -> kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA384
+            HashRsa.SHA512 -> kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA512
+        },
+        cf.data(data),
+        cf.data(podpis),
+        null,
+    )
+}

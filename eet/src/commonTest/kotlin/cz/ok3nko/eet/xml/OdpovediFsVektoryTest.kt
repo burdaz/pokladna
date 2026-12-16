@@ -49,7 +49,8 @@ class OdpovediFsVektoryTest {
         assertTrue(OdpovediFsVektory.VEKTORY.size >= 40)
         for (v in OdpovediFsVektory.VEKTORY) {
             val xml = text(v)
-            for ((prostredi, ocekavani) in listOf(EetEnvironment.PLAYGROUND to v.pg, EetEnvironment.PRODUKCE to v.produkce)) {
+            val pripady = listOf(EetEnvironment.PLAYGROUND to v.pg, EetEnvironment.PRODUKCE to v.produkce)
+            for ((prostredi, ocekavani) in pripady) {
                 val p = OvereniOdpovediFs.over(xml, prostredi, kotvy(v))
                 assertEquals(ocekavani, popis(p), "${v.nazev} ($prostredi): $p")
             }
@@ -73,18 +74,17 @@ class OdpovediFsVektoryTest {
     @Test
     fun overenaHodnotyZPodepsanehoBodyShodneSParserem() {
         // syntetické vektory mění jen certifikát a podpis SignedInfo; Body = a_prijato
-        val a = assertIs<EetResult.Prijato>(
-            EetResponseParser.parse(200, text(OdpovediFsVektory.VEKTORY.single { it.nazev == "a_prijato" }), null, null),
-        )
+        val vzor = OdpovediFsVektory.VEKTORY.single { it.nazev == "a_prijato" }
+        val a = assertIs<EetResult.Prijato>(EetResponseParser.parse(200, text(vzor), null, null))
         assertEquals(OdpovediFsVektory.DAT_PRIJ_A, a.datPrij)
+        val ocekavane = listOf(a.pok, a.uuidZpravy, a.datPrij, a.test)
         for (v in OdpovediFsVektory.VEKTORY.filter { it.kotvy == "TEST" }) {
-            val p = OvereniOdpovediFs.over(text(v), EetEnvironment.PLAYGROUND, testKotvy)
-            val (pok, uuid, datPrij, test) = when (p) {
+            val hodnoty = when (val p = OvereniOdpovediFs.over(text(v), EetEnvironment.PLAYGROUND, testKotvy)) {
                 is PodpisOdpovedi.Overen -> listOf(p.pok, p.uuidZpravy, p.datPrij, p.test)
                 is PodpisOdpovedi.JineProstredi -> listOf(p.pok, p.uuidZpravy, p.datPrij, p.test)
                 is PodpisOdpovedi.Neoveren -> continue
             }
-            assertEquals(listOf(a.pok, a.uuidZpravy, a.datPrij, a.test), listOf(pok, uuid, datPrij, test), v.nazev)
+            assertEquals(ocekavane, hodnoty, v.nazev)
         }
     }
 

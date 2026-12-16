@@ -45,23 +45,13 @@ object EetResponseParser {
      *   ověření podpisu rozliší `Overen` a `JineProstredi`; null jen testy parseru (podpis `NEPROVEDENO`).
      */
     fun parse(status: Int, body: String?, transactionId: String?, prostredi: EetEnvironment?): EetResult {
-        val vysledek = parseBezPodpisu(status, body, transactionId)
-        // ověření mimo try parseru: OvereniOdpovediFs.over nikdy nehází (výjimka → Neoveren(INTERNI))
-        return if (vysledek is EetResult.Prijato && prostredi != null && body != null) {
-            vysledek.copy(podpis = OvereniOdpovediFs.over(body, prostredi))
-        } else {
-            vysledek
-        }
-    }
-
-    private fun parseBezPodpisu(status: Int, body: String?, transactionId: String?): EetResult {
         val tx = try {
             Ocisteni.id(transactionId)
         } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
             // vadné X-Global-Transaction-Id nesmí ovlivnit výsledek; id je jen diagnostika
             null
         }
-        return try {
+        val vysledek = try {
             parseInner(status, body, tx)
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             // [parse] nikdy nevyhodí (viz KDoc): jakákoli chyba parseru = NeplatnaOdpoved, tržba se zopakuje
@@ -73,6 +63,12 @@ object EetResponseParser {
                 httpStatus = status,
                 transactionId = tx,
             )
+        }
+        // ověření mimo try parseru: OvereniOdpovediFs.over nikdy nehází (výjimka → Neoveren(INTERNI))
+        return if (vysledek is EetResult.Prijato && prostredi != null && body != null) {
+            vysledek.copy(podpis = OvereniOdpovediFs.over(body, prostredi))
+        } else {
+            vysledek
         }
     }
 

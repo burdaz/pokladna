@@ -60,7 +60,7 @@ internal object OvereniOdpovediFs {
         }
         if (!koren.je(EetXml.NS_SOAP, "Envelope")) odmitni(DuvodNeovereni.STRUKTURA, "kořen není soap:Envelope")
         val vsechny = vsechnyPrvky(koren)
-        bezAtributu(koren, DuvodNeovereni.STRUKTURA)
+        presneAtributy(koren, DuvodNeovereni.STRUKTURA)
         val (header, body) = presneDeti(koren, DuvodNeovereni.STRUKTURA, S_HEADER, S_BODY)
         if (vsechny.count { it.je(EetXml.NS_SOAP, "Body") } != 1) odmitni(DuvodNeovereni.STRUKTURA, "více soap:Body")
 
@@ -68,19 +68,19 @@ internal object OvereniOdpovediFs {
         val podpisy = vsechny.filter { it.localName == "Signature" }
         if (podpisy.isEmpty()) odmitni(DuvodNeovereni.CHYBI)
         if (podpisy.size > 1) odmitni(DuvodNeovereni.VICE_PODPISU)
-        bezAtributu(header, DuvodNeovereni.STRUKTURA)
+        presneAtributy(header, DuvodNeovereni.STRUKTURA)
         val (security) = presneDeti(header, DuvodNeovereni.STRUKTURA, WSSE_SECURITY)
         if (security.atributyQ.any { !(it.namespaceUri == EetXml.NS_SOAP && it.localName == "mustUnderstand") }) {
             odmitni(DuvodNeovereni.STRUKTURA, "atribut wsse:Security")
         }
         val (token, signature) = presneDeti(security, DuvodNeovereni.STRUKTURA, WSSE_BST, DS_SIGNATURE)
         if (signature !== podpisy[0]) odmitni(DuvodNeovereni.STRUKTURA, "Signature mimo wsse:Security")
-        bezAtributu(signature, DuvodNeovereni.STRUKTURA)
+        presneAtributy(signature, DuvodNeovereni.STRUKTURA)
         val (signedInfo, signatureValue, keyInfo) =
             presneDeti(signature, DuvodNeovereni.STRUKTURA, DS_SIGNED_INFO, DS_SIGNATURE_VALUE, DS_KEY_INFO)
 
         // 3 SignedInfo
-        bezAtributu(signedInfo, DuvodNeovereni.STRUKTURA)
+        presneAtributy(signedInfo, DuvodNeovereni.STRUKTURA)
         val (c14n, metoda, reference) =
             presneDeti(signedInfo, DuvodNeovereni.STRUKTURA, DS_C14N, DS_SIGNATURE_METHOD, DS_REFERENCE)
         algoritmus(c14n, EetXml.ALG_EXC_C14N)
@@ -90,7 +90,7 @@ internal object OvereniOdpovediFs {
         if (!ID_REFERENCE.matches(uri)) odmitni(DuvodNeovereni.REFERENCE, "URI reference")
         val (transforms, digestMethod, digestValue) =
             presneDeti(reference, DuvodNeovereni.STRUKTURA, DS_TRANSFORMS, DS_DIGEST_METHOD, DS_DIGEST_VALUE)
-        bezAtributu(transforms, DuvodNeovereni.ALGORITMUS)
+        presneAtributy(transforms, DuvodNeovereni.ALGORITMUS)
         val (transform) = presneDeti(transforms, DuvodNeovereni.ALGORITMUS, DS_TRANSFORM)
         algoritmus(transform, EetXml.ALG_EXC_C14N)
         algoritmus(digestMethod, EetXml.ALG_SHA256)
@@ -114,9 +114,9 @@ internal object OvereniOdpovediFs {
         if (!Sha256.digest(kanonickeBody).contentEquals(digest)) odmitni(DuvodNeovereni.DIGEST)
 
         // 6 KeyInfo → BinarySecurityToken z kroku 2
-        bezAtributu(keyInfo, DuvodNeovereni.KLIC_INFO)
+        presneAtributy(keyInfo, DuvodNeovereni.KLIC_INFO)
         val (str) = presneDeti(keyInfo, DuvodNeovereni.KLIC_INFO, WSSE_STR)
-        bezAtributu(str, DuvodNeovereni.KLIC_INFO)
+        presneAtributy(str, DuvodNeovereni.KLIC_INFO)
         val (strRef) = presneDeti(str, DuvodNeovereni.KLIC_INFO, WSSE_REFERENCE)
         presneAtributy(strRef, DuvodNeovereni.KLIC_INFO, null to "URI", null to "ValueType")
         bezDeti(strRef, DuvodNeovereni.KLIC_INFO)
@@ -124,7 +124,13 @@ internal object OvereniOdpovediFs {
         val tokenOk = ID_REFERENCE.matches(tokenUri) && ids[tokenUri.substring(1)] === token &&
             strRef.atribut(null, "ValueType") == EetXml.VT_X509V3
         if (!tokenOk) odmitni(DuvodNeovereni.KLIC_INFO, "SecurityTokenReference")
-        presneAtributy(token, DuvodNeovereni.KLIC_INFO, EetXml.NS_WSU to "Id", null to "EncodingType", null to "ValueType")
+        presneAtributy(
+            token,
+            DuvodNeovereni.KLIC_INFO,
+            EetXml.NS_WSU to "Id",
+            null to "EncodingType",
+            null to "ValueType",
+        )
         if (token.atribut(null, "EncodingType") != EetXml.ENC_BASE64 ||
             token.atribut(null, "ValueType") != EetXml.VT_X509V3
         ) {
@@ -135,7 +141,7 @@ internal object OvereniOdpovediFs {
 
         // 7 podpis SignedInfo; hodnoty z kanonických bajtů Body (see what is signed)
         val kanonickeSi = ExcC14n.kanonizuj(signedInfo) ?: odmitni(DuvodNeovereni.C14N, "SignedInfo")
-        bezAtributu(signatureValue, DuvodNeovereni.STRUKTURA)
+        presneAtributy(signatureValue, DuvodNeovereni.STRUKTURA)
         val podpis = hodnota(signatureValue, DuvodNeovereni.PODPIS)
         if (!OvereniPodpisuRsa.over(der, kanonickeSi, podpis)) odmitni(DuvodNeovereni.PODPIS)
         val o = EetResponseParser.prijatoZKanonickehoBody(kanonickeBody)
@@ -193,7 +199,7 @@ internal object OvereniOdpovediFs {
 
     /** Text uzlu jen z bílých znaků XML a bez komentáře, PI či CDATA. */
     private fun jenBileTexty(e: XmlElement): Boolean =
-        !e.mimoProfil && e.uzly.all { it !is Uzel.Text || it.text.all { c -> isXmlWs(c) } }
+        !e.mimoProfil && e.uzly.all { it !is Uzel.Text || it.text.all { c -> c in BILE } }
 
     /** Děti [e] přesně [jmena] v tomto pořadí, mezi nimi jen bílé texty; jinak [duvod]. */
     private fun presneDeti(e: XmlElement, duvod: DuvodNeovereni, vararg jmena: Jmeno): List<XmlElement> {
@@ -208,8 +214,6 @@ internal object OvereniOdpovediFs {
         val ok = e.atributyQ.size == jmena.size && jmena.all { (ns, local) -> e.atribut(ns, local) != null }
         if (!ok) odmitni(duvod, "atributy ${e.localName}")
     }
-
-    private fun bezAtributu(e: XmlElement, duvod: DuvodNeovereni) = presneAtributy(e, duvod)
 
     private fun bezDeti(e: XmlElement, duvod: DuvodNeovereni) {
         if (e.children.isNotEmpty() || !jenBileTexty(e)) odmitni(duvod, "obsah ${e.localName}")
@@ -228,7 +232,7 @@ internal object OvereniOdpovediFs {
      */
     private fun hodnota(e: XmlElement, duvod: DuvodNeovereni): ByteArray {
         if (e.children.isNotEmpty() || e.mimoProfil) odmitni(duvod, "obsah ${e.localName}")
-        val b64 = e.text.filterNot { isXmlWs(it) }
+        val b64 = e.text.filterNot { it in BILE }
         val bajty = try {
             Base64.decode(b64)
         } catch (@Suppress("SwallowedException") _: IllegalArgumentException) {
@@ -238,5 +242,6 @@ internal object OvereniOdpovediFs {
         return bajty
     }
 
-    private fun isXmlWs(c: Char) = c == ' ' || c == '\t' || c == '\r' || c == '\n'
+    /** Bílé znaky XML (S). */
+    private const val BILE = " \t\r\n"
 }

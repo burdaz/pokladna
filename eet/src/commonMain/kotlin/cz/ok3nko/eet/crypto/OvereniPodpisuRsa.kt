@@ -35,4 +35,10 @@ object OvereniPodpisuRsa {
  * Platformní ověření RSA PKCS#1 v1.5 s [hash]: JVM/Android z [spki] (`X509EncodedKeySpec`), iOS z [pkcs1]
  * (`SecKeyCreateWithData`). Smí házet; [OvereniPodpisuRsa.overKlicem] to převede na false.
  */
-internal expect fun overRsa(hash: HashRsa, spki: ByteArray, pkcs1: ByteArray, data: ByteArray, podpis: ByteArray): Boolean
+internal expect fun overRsa(
+    hash: HashRsa,
+    spki: ByteArray,
+    pkcs1: ByteArray,
+    data: ByteArray,
+    podpis: ByteArray,
+): Boolean
