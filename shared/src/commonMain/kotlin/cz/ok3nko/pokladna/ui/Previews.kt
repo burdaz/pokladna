@@ -23,8 +23,11 @@ import cz.ok3nko.pokladna.jadro.ChipFronty
 import cz.ok3nko.pokladna.jadro.HotovaTrzba
 import cz.ok3nko.pokladna.jadro.KartaProdeje
 import cz.ok3nko.pokladna.jadro.NapovedaCasu
+import cz.ok3nko.pokladna.jadro.PredvolbaRadek
 import cz.ok3nko.pokladna.jadro.Pripravenost
 import cz.ok3nko.pokladna.jadro.PruhProdeje
+import cz.ok3nko.pokladna.nastaveni.NastaveniObsah
+import cz.ok3nko.pokladna.nastaveni.NastaveniUiState
 import cz.ok3nko.pokladna.onboarding.FormularUdaju
 import cz.ok3nko.pokladna.onboarding.KrokOnboardingu
 import cz.ok3nko.pokladna.onboarding.OnboardingAkce
@@ -34,7 +37,13 @@ import cz.ok3nko.pokladna.potvrzeni.PotvrzeniAkce
 import cz.ok3nko.pokladna.potvrzeni.PotvrzeniObsah
 import cz.ok3nko.pokladna.potvrzeni.PotvrzeniUiState
 import cz.ok3nko.pokladna.potvrzeni.RadekEet
+import cz.ok3nko.pokladna.predvolby.ChybaPredvoleb
+import cz.ok3nko.pokladna.predvolby.EditorPredvolby
+import cz.ok3nko.pokladna.predvolby.NacteniPredvoleb
 import cz.ok3nko.pokladna.predvolby.Predvolba
+import cz.ok3nko.pokladna.predvolby.SpravaPredvolbyAkce
+import cz.ok3nko.pokladna.predvolby.SpravaPredvolbyObsah
+import cz.ok3nko.pokladna.predvolby.SpravaPredvolbyUiState
 import cz.ok3nko.pokladna.prodej.ProdejAkce
 import cz.ok3nko.pokladna.prodej.ProdejObsah
 import cz.ok3nko.pokladna.prodej.ProdejUiState
@@ -72,6 +81,7 @@ private fun prodej(
     nastaveniCasu: NastaveniCasuUi = NastaveniCasuUi.Zadne,
     predvolbyVse: Boolean = false,
 ) = ProdejUiState(
+    predvolbyNactene = true,
     nastaveniCasu = nastaveniCasu,
     predvolbyVse = predvolbyVse,
     vstup = vstup,
@@ -302,4 +312,95 @@ private fun OnboardingUdajePreview() = Obal(tmave = true) {
         null,
         OnboardingAkce.Zadne,
     )
+}
+
+// Prodej bez předvoleb: odkaz „Přidat předvolby“ do Nastavení.
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejBezPredvolebPreview() = Obal {
+    ProdejObsah(prodej(predvolby = emptyList()), true, ProdejAkce.Zadne)
+}
+
+@Preview
+@Composable
+private fun NastaveniPreview() = Obal {
+    NastaveniObsah(NastaveniUiState(diagnostikaDostupna = true), {}, {}, {})
+}
+
+private val RADKY_PREDVOLEB = listOf(
+    PredvolbaRadek(1, "Med květový 500 g", Halere(18_000), true),
+    PredvolbaRadek(2, "Propolis", Halere(25_000), true),
+    PredvolbaRadek(3, "Svíčka", Halere(9_000), true),
+)
+
+private val ARCHIVOVANA = PredvolbaRadek(4, "Perník – vánoční edice s polevou", Halere(4_500), false)
+
+private fun sprava(
+    aktivni: List<PredvolbaRadek> = RADKY_PREDVOLEB,
+    archivovane: List<PredvolbaRadek> = emptyList(),
+    nacteni: NacteniPredvoleb = NacteniPredvoleb.HOTOVO,
+    rozbaleno: Boolean = false,
+    editor: EditorPredvolby? = null,
+    kArchivaci: PredvolbaRadek? = null,
+    chyba: ChybaPredvoleb? = null,
+) = SpravaPredvolbyUiState(nacteni, aktivni, archivovane, rozbaleno, editor, kArchivaci, false, chyba)
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun PredvolbySeznamPreview() = Obal {
+    SpravaPredvolbyObsah(sprava(archivovane = listOf(ARCHIVOVANA)), SpravaPredvolbyAkce.Zadne)
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun PredvolbySeznamTmavyPismo130Preview() = Obal(tmave = true, pismo = 1.3f) {
+    SpravaPredvolbyObsah(
+        sprava(archivovane = listOf(ARCHIVOVANA), rozbaleno = true),
+        SpravaPredvolbyAkce.Zadne,
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun PredvolbyPrazdnePreview() = Obal {
+    SpravaPredvolbyObsah(sprava(aktivni = emptyList()), SpravaPredvolbyAkce.Zadne)
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun PredvolbyEditorChybyPreview() = Obal {
+    SpravaPredvolbyObsah(
+        sprava(editor = EditorPredvolby(null, "", "", chybaNazvu = true, chybaCeny = true)),
+        SpravaPredvolbyAkce.Zadne,
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun PredvolbyEditorCenaSHaleriPreview() = Obal(tmave = true) {
+    SpravaPredvolbyObsah(
+        sprava(editor = EditorPredvolby(2, "Propolis", "250", puvodniCena = Halere(25_050))),
+        SpravaPredvolbyAkce.Zadne,
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun PredvolbyArchivaceDialogPreview() = Obal(tmave = true) {
+    SpravaPredvolbyObsah(sprava(kArchivaci = RADKY_PREDVOLEB.first()), SpravaPredvolbyAkce.Zadne)
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun PredvolbyChybaDbPreview() = Obal {
+    SpravaPredvolbyObsah(
+        sprava(aktivni = emptyList(), nacteni = NacteniPredvoleb.CHYBA, chyba = ChybaPredvoleb.DB_NEDOSTUPNA),
+        SpravaPredvolbyAkce.Zadne,
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun PredvolbyChybaAkcePreview() = Obal {
+    SpravaPredvolbyObsah(sprava(chyba = ChybaPredvoleb.PRILIS_MNOHO), SpravaPredvolbyAkce.Zadne)
 }
