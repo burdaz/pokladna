@@ -27,8 +27,10 @@ sealed interface PruhProdeje {
         val po48h: Int,
         val opakovana8: Int,
         val podpisAutomatPo: Long? = null,
+        /** Tržby s časem v budoucnosti (hodiny byly napřed); v [po24h] už nejsou (viz [cekajiciPres24h]). */
+        val vBudoucnosti: Int = 0,
     ) : PruhProdeje {
-        val maDuvod: Boolean get() = blokace != null || odmitnute + po24h + po48h + opakovana8 > 0
+        val maDuvod: Boolean get() = blokace != null || odmitnute + po24h + po48h + opakovana8 + vBudoucnosti > 0
     }
 
     data class CasVarovani(val odchylkaS: Long?, val napoveda: NapovedaCasu) : PruhProdeje
@@ -81,7 +83,15 @@ private fun UpozorneniPriOtevreni.blokujeTrezor() = (this is UpozorneniPriOtevre
 private fun pruhy(v: VstupPripravenosti): List<PruhProdeje> = buildList {
     val f = v.fronta
     val blokace = f.hlavniBlokace?.takeIf { it != Blokace.PROSTREDI_NEPOVOLENO }
-    val pruh = PruhProdeje.Fronta(blokace, f.odmitnute, f.po24h, f.po48h, f.opakovana8, f.podpisAutomatPo)
+    val pruh = PruhProdeje.Fronta(
+        blokace,
+        f.odmitnute,
+        f.cekajiciPres24h(),
+        f.po48h,
+        f.opakovana8,
+        f.podpisAutomatPo,
+        f.vBudoucnosti,
+    )
     if (pruh.maDuvod) add(pruh)
     pruhCasu(v.cas)?.let { add(it) }
     v.upozorneni.filterNot { it.blokujeTrezor() }.forEach { add(PruhProdeje.Upozorneni(it)) }

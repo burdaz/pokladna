@@ -7,6 +7,8 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cz.ok3nko.pokladna.cas.AkceCasu
+import cz.ok3nko.pokladna.cas.platformniKontext
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -33,7 +35,8 @@ fun QrPlatbaRoute(
     // návrat z Nastavení (oprava účtu) nebo z pozadí: QR se znovu ověří proti otevřené rezervaci
     LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.priNavratu() }
     QrObrazovkaRezim()
-    val akce = remember(viewModel, onNastaveniProdejce) {
+    val kontext = platformniKontext()
+    val akce = remember(viewModel, onNastaveniProdejce, kontext) {
         QrAkce(
             onZpet = viewModel::zpet,
             onZaplaceno = viewModel::zaplaceno,
@@ -46,6 +49,13 @@ fun QrPlatbaRoute(
             onNacti = viewModel::nacti,
             onZpetDoProdeje = viewModel::zpetDoProdeje,
             onNastaveniProdejce = onNastaveniProdejce,
+            cas = AkceCasu(
+                onNastavitCas = { viewModel.nastavitCas(kontext) },
+                onHodinySpravne = viewModel::hodinySpravne,
+                onVstup = viewModel::zmenVstupCasu,
+                onPotvrdit = viewModel::potvrdCas,
+                onZavrit = viewModel::zavriDialogCasu,
+            ),
         )
     }
     QrObsah(uiState, akce)

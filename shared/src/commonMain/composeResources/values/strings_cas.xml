@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Karta času a potvrzení času bez PINu (docs/36 kap. 2.1, 3.1, 3.2; docs/29 kap. 4.2, 4.3, 11). -->
+<resources>
+    <string name="time_card_title">Čas telefonu nevypadá správně</string>
+    <string name="time_card_check">Zapněte automatické datum a čas a zkontrolujte hodiny telefonu. Pokud jsou správné, potvrďte.</string>
+    <string name="time_card_fix">Zapněte automatické datum a čas nebo opravte hodiny telefonu. Tuto kontrolu nejde potvrdit.</string>
+    <string name="time_card_sale_stopped">Hotově a QR jsou zakázané, dokud se čas nevyřeší.</string>
+
+    <string name="time_why_deviation">Hodiny telefonu se liší od času FS o víc než 10 minut (~%1$d min).</string>
+    <string name="time_why_deviation_plain">Hodiny telefonu se liší od času FS o víc než 10 minut.</string>
+    <string name="time_why_before_last">Poslední záznam pokladny je z %1$s, telefon ukazuje dřívější čas.</string>
+    <string name="time_why_before_fs">Telefon ukazuje čas před posledním časem z FS, o ~%1$d min.</string>
+    <string name="time_why_before_fs_plain">Telefon ukazuje čas před posledním časem z FS.</string>
+    <string name="time_why_year_range">Telefon ukazuje rok %1$d, to nedává smysl.</string>
+    <string name="time_why_before_version">Telefon ukazuje čas před vydáním této verze aplikace.</string>
+    <string name="time_why_year_before">Telefon ukazuje rok %1$d, ale pokladna už zapsala rok %2$d.</string>
+    <string name="time_why_verify_date">Po delší době bez ověření času zkontrolujte, že je datum telefonu dnešní.</string>
+    <string name="time_why_unknown">Čas telefonu se nepodařilo ověřit.</string>
+    <string name="time_why_also_before_last">Navíc: poslední záznam pokladny je z %1$s.</string>
+    <string name="time_why_also_year_before">Navíc: pokladna už zapsala rok %1$d.</string>
+
+    <string name="time_qr_note">Platba už přišla, tržba se zaeviduje až po vyřešení času (pozdní evidence). Vyřešte ihned. QR platba zůstává otevřená; po potvrzení se Zaplaceno zopakuje, po opravě času stiskněte Zaplaceno znovu.</string>
+
+    <string name="time_correct">Hodiny jsou správné</string>
+    <string name="time_dialog_title">Potvrzení času telefonu</string>
+    <string name="time_dialog_deviation">Hodiny telefonu jsou správné, čas FS ne.</string>
+    <string name="time_dialog_before_last">Poslední záznam je z budoucnosti (%1$s). Potvrďte, že hodiny telefonu jsou správné.</string>
+    <string name="time_dialog_year">Hodiny telefonu ukazují rok %1$d. Potvrďte, že jsou správné.</string>
+    <string name="time_dialog_year_before">Hodiny telefonu ukazují rok %1$d, pokladna už zapsala rok %2$d. Potvrďte, že hodiny jsou správné.</string>
+    <string name="time_dialog_general">Potvrďte, že hodiny telefonu jsou správné.</string>
+    <string name="time_dialog_today">Datum telefonu: %1$s</string>
+    <string name="time_dialog_field">Opište dnešní datum (DD.MM.RRRR)</string>
+    <string name="time_dialog_mismatch">Datum nesouhlasí s datem telefonu.</string>
+    <string name="time_dialog_confirm">Potvrdit čas</string>
+
+    <string name="time_msg_busy">Dokončete předchozí operaci a zkuste to znovu.</string>
+    <string name="time_msg_changed">Stav hodin se mezitím změnil. Zkontrolujte kartu znovu.</string>
+    <string name="time_msg_db">Databáze není dostupná, čas se nepotvrdil. Zkuste to znovu.</string>
+    <string name="time_msg_error">Čas se nepotvrdil. Zkuste to znovu.</string>
+</resources>

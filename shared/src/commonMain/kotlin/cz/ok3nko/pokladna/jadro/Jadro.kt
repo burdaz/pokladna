@@ -19,6 +19,7 @@ import cz.ok3nko.pokladna.core.platform.SpravaKlicu
 import cz.ok3nko.pokladna.core.prodej.NovaTrzba
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.prodej.RezervaceQr
+import cz.ok3nko.pokladna.core.prodej.TokenPotvrzeni
 import cz.ok3nko.pokladna.core.prodej.VarovaniProdeje
 import cz.ok3nko.pokladna.core.qr.QrPlatba
 import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
@@ -77,6 +78,12 @@ interface ProdejPristup {
     suspend fun odmitniPropadlouQr(poradCis: String): ProdejVysledek<Unit>
 
     suspend fun otevrenaRezervace(): ProdejVysledek<QrRezervace?>
+
+    /** Ověří čas bez vzniku tržby (docs/36 REQ 1): `NeverohodnyCas` nese token a hodnoty karty času, jinak `Ok`. */
+    suspend fun overCas(): ProdejVysledek<Unit>
+
+    /** Potvrzení hodin telefonu (token z `overCas` nebo z prodeje); `Ok` = potvrzeno, nebo čas už věrohodný. */
+    suspend fun potvrdCasTelefonu(token: TokenPotvrzeni): ProdejVysledek<Unit>
 
     /**
      * Sestaví QR platbu pro otevřenou rezervaci [rezervace] (`QrPlatba.sestav`, prostředí z DB, nikdy z typu
@@ -138,6 +145,10 @@ class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu) : Jadro {
         override suspend fun odmitniPropadlouQr(poradCis: String) = core.prodej.odmitniPropadlouQr(poradCis)
 
         override suspend fun otevrenaRezervace() = core.prodej.otevrenaRezervace().mapuj { it?.naKopii() }
+
+        override suspend fun overCas() = core.prodej.overCas()
+
+        override suspend fun potvrdCasTelefonu(token: TokenPotvrzeni) = core.prodej.potvrdCasTelefonu(token)
 
         override suspend fun sestavQr(
             rezervace: QrRezervace,

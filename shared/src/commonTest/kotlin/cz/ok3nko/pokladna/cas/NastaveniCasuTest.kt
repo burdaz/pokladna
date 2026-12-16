@@ -124,7 +124,13 @@ class NastaveniCasuTest {
     fun stavEetViewModelPredaAkciALaunchera() = testVm {
         val f = FakeSpousteci(vysledek = false)
         val z = FakeZdroj(FakeJadro())
-        val vm = StavEetViewModel(z, SestaveniInfo(overeneProTest(true)), RucniOdeslani(z, backgroundScope), f)
+        val vm = StavEetViewModel(
+            z,
+            SestaveniInfo(overeneProTest(true)),
+            RucniOdeslani(z, backgroundScope),
+            f,
+            ProdejRelace(z, backgroundScope),
+        )
         assertTrue(vm.uiState.value.nastaveniCasu.tlacitko)
         vm.nastavitCas(null)
         assertEquals(1, f.otevreno)

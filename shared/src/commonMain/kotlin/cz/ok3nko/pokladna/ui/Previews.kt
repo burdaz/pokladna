@@ -8,8 +8,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
+import cz.ok3nko.pokladna.cas.DialogCasu
+import cz.ok3nko.pokladna.cas.HlaskaCasu
+import cz.ok3nko.pokladna.cas.KartaCasuUi
 import cz.ok3nko.pokladna.cas.NastaveniCasuUi
 import cz.ok3nko.pokladna.cas.NavodCasu
+import cz.ok3nko.pokladna.cas.PotvrzeniCasuUi
 import cz.ok3nko.pokladna.certifikat.CertifikatUiState
 import cz.ok3nko.pokladna.certifikat.PopisCertifikatu
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
@@ -23,6 +27,7 @@ import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.nastaveni.ChybaPoleProdejce
 import cz.ok3nko.pokladna.core.nastaveni.PoleProdejce
+import cz.ok3nko.pokladna.core.prodej.DuvodNeverohodnehoCasu
 import cz.ok3nko.pokladna.core.qr.QrKoder
 import cz.ok3nko.pokladna.core.qr.VysledekQr
 import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
@@ -592,4 +597,155 @@ private fun ProdejceVarovaniUctuPreview() = Obal {
         false,
         ProdejceAkce.Zadne,
     )
+}
+
+// --- Karta času a potvrzení bez PINu (docs/36 kap. 2.1, 3.2) ---
+
+/** Ukázková karta času a dialog z vlastního UI modelu (bez tokenu a bez testovacích továren). */
+private fun casUi(
+    duvod: DuvodNeverohodnehoCasu,
+    potvrditLze: Boolean = true,
+    kryje: Set<DuvodNeverohodnehoCasu> = emptySet(),
+    dialogVstup: String? = null,
+    hlaska: HlaskaCasu? = null,
+): PotvrzeniCasuUi {
+    val karta = KartaCasuUi(
+        duvod = duvod,
+        lzePotvrdit = potvrditLze,
+        aktualniCas = 1_800_000_000L,
+        ocekavanyCas = 1_799_999_100L,
+        casPoslednihoZaznamu = 1_800_000_900L,
+        casFs = 1_800_000_900L,
+        rok = 2027,
+        aktualniRok = 2027,
+        kryje = kryje,
+    )
+    val dialog = dialogVstup?.let {
+        DialogCasu(
+            token = null,
+            duvod = duvod,
+            casPoslednihoZaznamu = karta.casPoslednihoZaznamu,
+            rok = karta.rok,
+            aktualniRok = karta.aktualniRok,
+            datum = "15.01.2027",
+            vstup = it,
+            hlaska = hlaska,
+        )
+    }
+    return PotvrzeniCasuUi(karta = karta, dialog = dialog)
+}
+
+private val NASTAVIT_CAS = NastaveniCasuUi(tlacitko = true)
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejKartaCasuOdchylkaPreview() = Obal {
+    ProdejObsah(
+        prodej("90", KOSIK_QR, nastaveniCasu = NASTAVIT_CAS).copy(
+            qrZapnuto = true,
+            cas = casUi(
+                DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS,
+                kryje = setOf(DuvodNeverohodnehoCasu.PRED_POSLEDNIM_ZAZNAMEM),
+            ),
+        ),
+        true,
+        ProdejAkce.Zadne,
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejKartaCasuPredPoslednimTmavyPreview() = Obal(tmave = true) {
+    ProdejObsah(
+        prodej("90", KOSIK_QR, nastaveniCasu = NASTAVIT_CAS).copy(
+            cas = casUi(DuvodNeverohodnehoCasu.PRED_POSLEDNIM_ZAZNAMEM),
+        ),
+        true,
+        ProdejAkce.Zadne,
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejKartaCasuBezTokenuIosPreview() = Obal {
+    ProdejObsah(
+        prodej("90", KOSIK_QR, nastaveniCasu = NastaveniCasuUi(navod = NavodCasu.IOS)).copy(
+            cas = casUi(DuvodNeverohodnehoCasu.PRED_CASEM_FS, potvrditLze = false),
+        ),
+        true,
+        ProdejAkce.Zadne,
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejKartaCasuPismo130Preview() = Obal(pismo = 1.3f) {
+    ProdejObsah(
+        prodej("90", KOSIK_QR, nastaveniCasu = NASTAVIT_CAS).copy(
+            cas = casUi(
+                DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS,
+                kryje = setOf(DuvodNeverohodnehoCasu.PRED_POSLEDNIM_ZAZNAMEM),
+            ),
+        ),
+        true,
+        ProdejAkce.Zadne,
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejDialogCasuPreview() = Obal {
+    ProdejObsah(
+        prodej("90", KOSIK_QR, nastaveniCasu = NASTAVIT_CAS).copy(
+            cas = casUi(DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS, dialogVstup = "15.01."),
+        ),
+        true,
+        ProdejAkce.Zadne,
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejDialogCasuSpatneDatumTmavyPreview() = Obal(tmave = true) {
+    ProdejObsah(
+        prodej("90", KOSIK_QR, nastaveniCasu = NASTAVIT_CAS).copy(
+            cas = casUi(
+                DuvodNeverohodnehoCasu.PRED_POSLEDNIM_ZAZNAMEM,
+                dialogVstup = "16.01.2027",
+                hlaska = HlaskaCasu.DB,
+            ),
+        ),
+        true,
+        ProdejAkce.Zadne,
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun QrKartaCasuPreview() = Obal {
+    QrObsah(
+        qrStav(hlaska = HlaskaZaplaceno.NEVEROHODNY_CAS).copy(
+            nastaveniCasu = NASTAVIT_CAS,
+            cas = casUi(DuvodNeverohodnehoCasu.PRED_POSLEDNIM_ZAZNAMEM),
+        ),
+        QrAkce.Zadne,
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun StavEetKartaCasuPreview() = Obal(tmave = true) {
+    StavEetObsah(
+        StavEetUiState(
+            nastaveniCasu = NASTAVIT_CAS,
+            potvrzeniCasu = casUi(DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS),
+        ),
+        StavEetAkce.Zadne,
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejChipZjistujiPreview() = Obal {
+    ProdejObsah(prodej("90", KOSIK_QR, chip = ChipFronty.Zjistuji), true, ProdejAkce.Zadne)
 }
