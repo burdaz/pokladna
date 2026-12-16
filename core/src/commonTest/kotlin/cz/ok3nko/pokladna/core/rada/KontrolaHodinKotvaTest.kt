@@ -75,12 +75,15 @@ class KontrolaHodinKotvaTest {
         val v = ne(vstupy(odhad(900_000), posledniCasDb = ted + 3_600))
         assertEquals(DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS, v.duvod)
         assertEquals(setOf(DuvodNeverohodnehoCasu.PRED_POSLEDNIM_ZAZNAMEM), v.kryje)
+        // REQ 9: mez kryté pravidla pro údaje v UI (poslední záznam − tolerance)
+        assertEquals(mapOf(DuvodNeverohodnehoCasu.PRED_POSLEDNIM_ZAZNAMEM to ted + 3_600 - 300), v.mezeKryje)
     }
 
     @Test
     fun kryjePravidlo5JenVlastniCisla() {
         val vlastni = ne(vstupy(odhad(900_000), rokyVlastni = 2028))
         assertEquals(setOf(DuvodNeverohodnehoCasu.ROK_PRED_POTVRZENYM), vlastni.kryje)
+        assertEquals(mapOf(DuvodNeverohodnehoCasu.ROK_PRED_POTVRZENYM to 2028L), vlastni.mezeKryje)
         assertTrue(vlastni.potvrditLze)
         // rok z trezoru (≥ 2 Z): nepotvrditelné pravidlo 5 má přednost, bez tokenu
         val trezor = ne(

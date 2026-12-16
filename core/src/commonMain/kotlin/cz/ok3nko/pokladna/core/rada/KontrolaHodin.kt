@@ -68,6 +68,8 @@ internal sealed interface VerdiktHodin {
         val kryje: Set<DuvodNeverohodnehoCasu> = emptySet(),
         val ocekavanyCas: Long? = null,
         val kotvaPokusId: Long? = null,
+        /** Jen `ODCHYLKA_OD_FS`: meze (`mez` samostatných verdiktů) pravidel z [kryje], pro údaje v UI (REQ 9). */
+        val mezeKryje: Map<DuvodNeverohodnehoCasu, Long> = emptyMap(),
     ) : VerdiktHodin
 }
 
@@ -104,6 +106,7 @@ internal object KontrolaHodin {
             kryje = zasahy.filter { it.kotva }.map { it.verdikt.duvod }.toSet(),
             ocekavanyCas = ocekavany,
             kotvaPokusId = o.kotvaPokusId,
+            mezeKryje = zasahy.filter { it.kotva }.associate { it.verdikt.duvod to it.verdikt.mez },
         )
     }
 

@@ -1,11 +1,13 @@
 package cz.ok3nko.pokladna.core.prodej
 
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.eet.format.PragueTime
 import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.model.DuvodPropadnuti
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.model.TypTrzby
+import cz.ok3nko.pokladna.core.rada.KontrolaHodin
 
 // Výsledky prodeje (docs/25 kap. 2.1). Typy s tokenem nejsou `data class` (copy(), bezpecak).
 
@@ -81,6 +83,8 @@ class TokenPotvrzeni internal constructor(
     internal val odchylkaMs: Long? = null,
     /** `ODCHYLKA_OD_FS`: pravidla 3 a 5, která potvrzení kryje (musí se shodovat při potvrzení). */
     internal val kryje: Set<DuvodNeverohodnehoCasu> = emptySet(),
+    /** Token z `TestovaciTovarny`: `potvrdCasTelefonu` ho vždy odmítne (nikdy nic nezapíše). */
+    internal val testovaci: Boolean = false,
 ) {
     override fun toString() = "TokenPotvrzeni($duvod)"
 }
@@ -95,13 +99,45 @@ sealed interface ProdejVysledek<out T> {
      * [potvrzeni] ≠ `null` = obsluha smí čas potvrdit (`potvrdCasTelefonu`, za PINem). [ocekavanyCas] = odhad času FS
      * (epoch s, jen pro informaci u `ODCHYLKA_OD_FS`; UI vede k zapnutí automatického času, ne k opsání). [kryje] =
      * potvrditelná pravidla 3 a 5, která potvrzení odchylky kryje (UI ukáže jejich údaje).
+     *
+     * Hodnoty pro text karty času (docs/36 REQ 9) jsou typované vlastnosti [casPoslednihoZaznamu], [casFs], [rok] a
+     * [aktualniRok]; u `ODCHYLKA_OD_FS` jsou vyplněné i pro pravidla z [kryje]. [aktualniCas] = čas telefonu
+     * (epoch s), s nímž se kontrola vyhodnotila.
      */
     class NeverohodnyCas(
         val duvod: DuvodNeverohodnehoCasu,
         val potvrzeni: TokenPotvrzeni?,
         val ocekavanyCas: Long? = null,
         val kryje: Set<DuvodNeverohodnehoCasu> = emptySet(),
+        /** Surová mez verdiktu (význam podle důvodu: čas − tolerance, nebo rok); navenek jen typované vlastnosti. */
+        internal val mez: Long = 0L,
+        val aktualniCas: Long = 0L,
+        /** `ODCHYLKA_OD_FS`: meze pravidel z [kryje]. */
+        internal val mezeKryje: Map<DuvodNeverohodnehoCasu, Long> = emptyMap(),
     ) : ProdejVysledek<Nothing> {
+        private fun mezPravidla(d: DuvodNeverohodnehoCasu): Long? = if (duvod == d) mez else mezeKryje[d]
+
+        /** Čas posledního vlastního záznamu (epoch s): pravidlo 3 samo, nebo kryté 2a; jinak `null`. */
+        val casPoslednihoZaznamu: Long?
+            get() = mezPravidla(DuvodNeverohodnehoCasu.PRED_POSLEDNIM_ZAZNAMEM)?.let { it + KontrolaHodin.TOLERANCE_S }
+
+        /** Nejvyšší známý čas FS (epoch s) u `PRED_CASEM_FS`, jinak `null`. */
+        val casFs: Long?
+            get() = mez.takeIf { duvod == DuvodNeverohodnehoCasu.PRED_CASEM_FS }?.let { it + KontrolaHodin.TOLERANCE_S }
+
+        /**
+         * Rok, který hodiny nesplnily: `ROK_PRED_POTVRZENYM` (potvrzený rok; i kryté 2a) nebo `ROK_MIMO_ROZSAH` (rok
+         * z hodin); jinak `null`.
+         */
+        val rok: Int?
+            get() = (
+                mezPravidla(DuvodNeverohodnehoCasu.ROK_PRED_POTVRZENYM)
+                    ?: mez.takeIf { duvod == DuvodNeverohodnehoCasu.ROK_MIMO_ROZSAH }
+                )?.toInt()
+
+        /** Rok podle hodin telefonu v [aktualniCas] (Praha), `null` když čas nebyl předán (0). */
+        val aktualniRok: Int? get() = aktualniCas.takeIf { it != 0L }?.let { PragueTime.rok(it) }
+
         override fun toString() = "NeverohodnyCas($duvod, potvrditLze=${potvrzeni != null})"
     }
 
