@@ -503,6 +503,17 @@ internal class RepozitarFronty(
         true
     }
 
+    /**
+     * R29 (docs/38 kap. 3): hromadné T10 v jedné transakci – `do` = max id odmítnuté tržby, audit `vse;do=;pokus=`,
+     * pak UPDATE všech `ODMITNUTA` s id ≤ `do`. Vrací počet zařazených (0 = nic, bez auditu).
+     */
+    suspend fun znovuZaraditVse(): Int = zapis.zapis {
+        val doId = trzbaQueries.maxIdOdmitnute().executeAsOne()
+        if (doId == 0L) return@zapis 0
+        AuditFronty.zasahOdmitnutaVse(this, doId, pokusQueries.maxId().executeAsOne(), ted())
+        trzbaQueries.znovuZaraditOdmitnute(doId).value.toInt()
+    }
+
     /** Řez zásahu (op 8): `ZASAH_BLOKACE("blokace=<B>;pokus=<maxId>")`. */
     suspend fun uvolnitBlokaci(b: Blokace) {
         zapis.zapis { AuditFronty.zasahBlokace(this, b, pokusQueries.maxId().executeAsOne(), ted()) }

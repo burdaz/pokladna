@@ -297,6 +297,14 @@ UPDATE trzba SET stav_eet = 'ODMITNUTA', dalsi_pokus_po = NULL WHERE id = :id AN
 znovuZaradit:
 UPDATE trzba SET stav_eet = 'CEKA', dalsi_pokus_po = NULL WHERE id = :id AND stav_eet = 'ODMITNUTA';
 
+-- Hromadné zařazení (R29, docs/38 kap. 3): všechny ODMITNUTA s id ≤ :do; audit 'vse;do=<do>;pokus=<p>' je v téže
+-- transakci před UPDATE (trigger trzba_znovu_audit). Podmínka částečného indexu literálem (S4). Zápis jen RepozitarFronty.
+znovuZaraditOdmitnute:
+UPDATE trzba SET stav_eet = 'CEKA', dalsi_pokus_po = NULL WHERE stav_eet = 'ODMITNUTA' AND id <= :doId;
+
+maxIdOdmitnute:
+SELECT coalesce(max(id), 0) FROM trzba WHERE stav_eet = 'ODMITNUTA';
+
 -- N10 (docs/16 kap. 4.5): PRIJATO ruší backoff tržeb, jejichž poslední pokus skončil kódem 8
 zrusitBackoffKodu8:
 UPDATE trzba SET dalsi_pokus_po = NULL
@@ -401,3 +409,49 @@ FROM trzba WHERE dat_trzby >= :od AND dat_trzby < :doExkl;
 nepotvrzeneVRozsahu:
 SELECT id, porad_cis, stav_eet, celk_trzba, dat_trzby FROM trzba
 WHERE id > :po AND id <= :doId AND stav_eet != 'POTVRZENA' ORDER BY id LIMIT :limit;
+
+-- Historie (docs/38 kap. 2, 3): jen čtení. Všechny dotazy vracejí stejný tvar řádku (jeden mapper v HistorieDb).
+-- Seznam: období [od, doExkl) a kurzor (dat_trzby, id) < (:kd, :ki) s nenullable zarážkami (Long.MIN_VALUE/MAX_VALUE,
+-- první stránka kd = ki = MAX_VALUE), aby šel použít index. Stav = samostatný dotaz s literálem (částečné indexy
+-- trzba_fronta / trzba_odmitnute, S4); VSE a PRIJATO přes trzba_cas. typ smí zůstat (:typ IS NULL OR typ = :typ).
+historieVse:
+SELECT id, typ, porad_cis, dat_trzby, celk_trzba, castka_hotove, castka_qr, stav_eet, puvodni_trzba_id
+FROM trzba
+WHERE (dat_trzby, id) < (:kd, :ki) AND dat_trzby >= :od AND dat_trzby < :doExkl AND (:typ IS NULL OR typ = :typ)
+ORDER BY dat_trzby DESC, id DESC LIMIT :limit;
+
+historieCeka:
+SELECT id, typ, porad_cis, dat_trzby, celk_trzba, castka_hotove, castka_qr, stav_eet, puvodni_trzba_id
+FROM trzba
+WHERE stav_eet = 'CEKA' AND (dat_trzby, id) < (:kd, :ki) AND dat_trzby >= :od AND dat_trzby < :doExkl
+  AND (:typ IS NULL OR typ = :typ)
+ORDER BY dat_trzby DESC, id DESC LIMIT :limit;
+
+historieOdmitnuto:
+SELECT id, typ, porad_cis, dat_trzby, celk_trzba, castka_hotove, castka_qr, stav_eet, puvodni_trzba_id
+FROM trzba
+WHERE stav_eet = 'ODMITNUTA' AND (dat_trzby, id) < (:kd, :ki) AND dat_trzby >= :od AND dat_trzby < :doExkl
+  AND (:typ IS NULL OR typ = :typ)
+ORDER BY dat_trzby DESC, id DESC LIMIT :limit;
+
+historiePrijato:
+SELECT id, typ, porad_cis, dat_trzby, celk_trzba, castka_hotove, castka_qr, stav_eet, puvodni_trzba_id
+FROM trzba
+WHERE stav_eet = 'POTVRZENA' AND (dat_trzby, id) < (:kd, :ki) AND dat_trzby >= :od AND dat_trzby < :doExkl
+  AND (:typ IS NULL OR typ = :typ)
+ORDER BY dat_trzby DESC, id DESC LIMIT :limit;
+
+historieRadek:
+SELECT id, typ, porad_cis, dat_trzby, celk_trzba, castka_hotove, castka_qr, stav_eet, puvodni_trzba_id
+FROM trzba WHERE id = :id;
+
+-- Storna prodeje :id: s vazbou i převedená podle N11 (bez vazby se stejným číslem prodeje, jako sumaStoren)
+historieStorna:
+SELECT id, typ, porad_cis, dat_trzby, celk_trzba, castka_hotove, castka_qr, stav_eet, puvodni_trzba_id
+FROM trzba
+WHERE puvodni_trzba_id = :id
+   OR (puvodni_trzba_id IS NULL AND typ = 'STORNO' AND puvodni_porad_cis = (SELECT porad_cis FROM trzba WHERE id = :id))
+ORDER BY id;
+
+historieDoplnek:
+SELECT prostredi, duvod_bez_vazby, puvodni_porad_cis, puvodni_trzba_id FROM trzba WHERE id = :id;

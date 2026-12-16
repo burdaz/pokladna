@@ -265,8 +265,11 @@ pocetNeuspechuTrzby:
 SELECT count(*) FROM pokus_odeslani WHERE trzba_id = :id
   AND ((stav = 'DOCASNA_CHYBA' AND kod_chyby = 8) OR stav = 'NEPLATNA_ODPOVED');
 
+-- transaction_id = z posledního ukončeného pokusu (B-3, docs/38 kap. 3); běžící pokus ho nemá
 posledniPokusTrzby:
-SELECT stav, duvod, kod_chyby, (SELECT count(*) FROM pokus_odeslani WHERE trzba_id = :id) AS pocet
+SELECT stav, duvod, kod_chyby, (SELECT count(*) FROM pokus_odeslani WHERE trzba_id = :id) AS pocet,
+       (SELECT transaction_id FROM pokus_odeslani WHERE trzba_id = :id AND stav != 'PROBIHA' ORDER BY id DESC LIMIT 1)
+         AS transaction_id
 FROM pokus_odeslani WHERE trzba_id = :id ORDER BY id DESC LIMIT 1;
 
 posledniPokusTrzbyCislo:
@@ -330,3 +333,8 @@ LEFT JOIN pokus_odeslani l ON l.id = (SELECT max(x.id) FROM pokus_odeslani x
 LEFT JOIN pokus_odeslani p ON p.id = (SELECT max(y.id) FROM pokus_odeslani y
                                       WHERE y.trzba_id = t.id AND y.stav = 'PRIJATO')
 WHERE t.id >= :odId AND t.id <= :doId ORDER BY t.id;
+
+-- Historie (docs/38 kap. 2): pokusy tržby podle id; text jen pro zpravaFs (ODMITNUTO, DOCASNA_CHYBA – rozhoduje HistorieDb)
+historiePokusy:
+SELECT id, dat_odesl, ukonceno, stav, duvod, kod_chyby, prvni_zaslani, spoustec, transaction_id, text
+FROM pokus_odeslani WHERE trzba_id = :id ORDER BY id;
