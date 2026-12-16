@@ -1,16 +1,44 @@
 package cz.ok3nko.eet.xml
 
 /**
- * Prvek dokumentu z [MiniXml]. Namespace se neřeší – prvky i atributy jsou podle lokálního jména.
+ * Uzel obsahu prvku ve věrném režimu [MiniXml] v pořadí dokumentu: prvek ([XmlElement]) nebo text ([Uzel.Text]).
+ */
+internal sealed interface Uzel {
+    /**
+     * Souvislý text mezi značkami: entity dekódované, konce řádků normalizované (XML 1.0 §2.11), bílé znaky beze
+     * změny. Text oddělený komentářem, PI nebo CDATA tvoří více uzlů (prvek je pak [XmlElement.mimoProfil]).
+     */
+    class Text(val text: String) : Uzel
+}
+
+/** Deklarace NS ve věrném režimu: [prefix] "" = výchozí NS; [uri] "" (jen u výchozího) = `xmlns=""`. */
+internal class DeklaraceNs(val prefix: String, val uri: String)
+
+/** Atribut (ne deklarace NS) ve věrném režimu; [prefix] a [nsUri] null = atribut bez NS. */
+internal class AtributQ(val prefix: String?, val localName: String, val nsUri: String?, val value: String)
+
+/**
+ * Prvek dokumentu z [MiniXml]. Ve výchozím režimu se namespace neřeší – prvky i atributy jsou podle lokálního jména.
  *
  * [duplicitniAtributy]: lokální jména, která se v tagu opakují pod různými QName (`pok` + `x:pok`);
  * v [attributes] je hodnota prvního z nich.
+ *
+ * Věrný režim ([verny], `MiniXml.parse(xml, verny = true)`, jen odpověď FS pro ověření podpisu, docs/37 kap. 5.2)
+ * navíc nese [qName], [prefix], [namespaceUri], [parent], [nsDeklarace] (v pořadí, i nepoužité a `xmlns=""`),
+ * [atributyQ] (v pořadí), [uzly] a [mimoProfil]. Ve výchozím režimu jsou prázdné. Identita uzlu = instance.
  */
 internal class XmlElement(
     val localName: String,
     val attributes: Map<String, String>,
     val duplicitniAtributy: Set<String> = emptySet(),
-) {
+    val verny: Boolean = false,
+    val qName: String = "",
+    val prefix: String? = null,
+    val namespaceUri: String? = null,
+    val parent: XmlElement? = null,
+    val nsDeklarace: List<DeklaraceNs> = emptyList(),
+    val atributyQ: List<AtributQ> = emptyList(),
+) : Uzel {
     val children: MutableList<XmlElement> = mutableListOf()
 
     private val textBuilder = StringBuilder()
@@ -19,7 +47,33 @@ internal class XmlElement(
         textBuilder.append(t)
     }
 
+    private val uzlyVerne = ArrayList<Uzel>()
+
+    /** Děti (prvky a texty) v pořadí dokumentu; jen věrný režim. */
+    val uzly: List<Uzel> get() = uzlyVerne
+    internal fun pridejUzel(u: Uzel) {
+        uzlyVerne.add(u)
+    }
+
+    /** Přímý obsah prvku měl komentář, instrukci zpracování nebo CDATA (jen věrný režim). */
+    var mimoProfil: Boolean = false
+        internal set
+
     fun attr(localName: String): String? = attributes[localName]
+
+    /**
+     * URI NS svázané s [prefix] v rozsahu prvku (null nebo "" = výchozí NS). null = nesvázaný prefix nebo bez
+     * výchozího NS (i po `xmlns=""`). Prefix `xml` je svázaný vždy. Jen věrný režim.
+     */
+    fun nsUri(prefix: String?): String? {
+        val p = prefix ?: ""
+        if (p == "xml") return MiniXml.NS_XML
+        // nejbližší deklarace: prvek, pak předci (prefix je na jednom prvku deklarovaný nejvýš jednou)
+        val d = generateSequence(this) { it.parent }
+            .flatMap { it.nsDeklarace.asSequence() }
+            .firstOrNull { it.prefix == p }
+        return d?.uri?.ifEmpty { null }
+    }
 
     /** Přímé děti s daným lokálním jménem. */
     fun deti(localName: String): List<XmlElement> = children.filter { it.localName == localName }
@@ -52,6 +106,19 @@ internal class XmlParseException(message: String) : Exception(message)
  *    CDATA a hodnotách atributů také jen XML Char, jinak výjimka;
  *  - limity hloubky, počtu prvků, atributů a délky jmen;
  *  - DOCTYPE/DTD odmítne (XXE); komentáře a instrukce zpracování přeskočí, CDATA jako text.
+ *
+ * **Věrný režim** (`verny = true`, jen odpověď FS pro exc-c14n a ověření podpisu, docs/37 kap. 5.2): stejná
+ * gramatika, limity a odmítnutí DTD, navíc
+ *  - normalizace XML 1.0: konce řádků (§2.11, CRLF a CR → LF, před parsováním) a hodnoty atributů (§3.3.3,
+ *    doslovné TAB, LF → mezera; znakové odkazy `&#9;`, `&#10;`, `&#13;` zůstanou);
+ *  - NS podle Namespaces in XML 1.0: deklarace v pořadí (i nepoužité, `xmlns=""`, dva prefixy na stejné URI),
+ *    URI NS prvků i atributů; nesvázaný prefix, `xmlns:p=""`, deklarace `xml`/`xmlns` a prvek s prefixem
+ *    `xml`/`xmlns` → výjimka; duplicitní atribut podle (URI NS, lokální jméno) → výjimka;
+ *  - strom s rodiči a uzly v pořadí (prvek | text); komentář, PI a CDATA uvnitř prvku označí prvek
+ *    [XmlElement.mimoProfil] (c14n je pak odmítne).
+ *
+ * Výchozí režim (parser odpovědi, `EetPriprava.kontrolaDat`) se věrným režimem nemění.
+ * [MAX_ATRIBUTU] počítá i deklarace `xmlns` (odpověď PG nejvýš 7, docs/37 P11).
  */
 internal object MiniXml {
 
@@ -61,9 +128,32 @@ internal object MiniXml {
     const val MAX_DELKA_JMENA = 64
     const val MAX_DELKA_ENTITY = 10
 
-    fun parse(xml: String): XmlElement = Parser(xml).parse()
+    const val NS_XML = "http://www.w3.org/XML/1998/namespace"
+    const val NS_XMLNS = "http://www.w3.org/2000/xmlns/"
+    private const val XMLNS_PREFIX = "xmlns:"
 
-    private class Parser(private val s: String) {
+    fun parse(xml: String, verny: Boolean = false): XmlElement =
+        if (verny) Parser(normalizujKonceRadku(xml), true).parse() else Parser(xml, false).parse()
+
+    /** XML 1.0 §2.11: CRLF a samotné CR → LF (procesor to dělá před parsováním). */
+    private fun normalizujKonceRadku(s: String): String {
+        if (s.indexOf('\r') < 0) return s
+        val sb = StringBuilder(s.length)
+        var j = 0
+        while (j < s.length) {
+            val c = s[j]
+            if (c == '\r') {
+                sb.append('\n')
+                if (j + 1 < s.length && s[j + 1] == '\n') j++
+            } else {
+                sb.append(c)
+            }
+            j++
+        }
+        return sb.toString()
+    }
+
+    private class Parser(private val s: String, private val verny: Boolean) {
         private var i = 0
         private val stack = ArrayList<XmlElement>()
         private val qnames = ArrayList<String>()
@@ -75,23 +165,39 @@ internal object MiniXml {
 
         fun parse(): XmlElement {
             // jeden BOM na začátku je v XML povolený (Ktor bodyAsText ho ponechá jako znak)
-            if (s.isNotEmpty() && s[0] == '\uFEFF') i = 1
+            if (s.isNotEmpty() && s[0] == '﻿') i = 1
             while (i < s.length) {
                 if (s[i] != '<') {
                     text()
                     continue
                 }
                 when {
-                    s.startsWith("<?", i) -> skipPast(i + 2, "?>", "neukončená instrukce zpracování")
-                    s.startsWith("<!--", i) -> skipPast(i + 4, "-->", "neukončený komentář")
+                    s.startsWith("<?", i) -> {
+                        oznacMimoProfil()
+                        skipPast(i + 2, "?>", "neukončená instrukce zpracování")
+                    }
+
+                    s.startsWith("<!--", i) -> {
+                        oznacMimoProfil()
+                        skipPast(i + 4, "-->", "neukončený komentář")
+                    }
+
                     s.startsWith("<![CDATA[", i) -> cdata()
+
                     s.startsWith("<!", i) -> fail("DTD/DOCTYPE není podporováno")
+
                     s.startsWith("</", i) -> endTag()
+
                     else -> startTag()
                 }
             }
             if (stack.isNotEmpty()) fail("neukončený prvek")
             return root ?: fail("prázdný dokument")
+        }
+
+        /** Věrný režim: komentář nebo PI uvnitř prvku (mimo kořen se nic neoznačí). */
+        private fun oznacMimoProfil() {
+            if (verny) stack.lastOrNull()?.mimoProfil = true
         }
 
         private fun skipPast(from: Int, terminator: String, kategorie: String) {
@@ -109,6 +215,7 @@ internal object MiniXml {
                 val sb = StringBuilder(end - i)
                 decode(i, end, sb)
                 parent.appendText(sb)
+                if (verny) parent.pridejUzel(Uzel.Text(sb.toString()))
             }
             i = end
         }
@@ -119,10 +226,15 @@ internal object MiniXml {
             if (end < 0) fail("neukončená CDATA")
             overZnaky(i + 9, end)
             parent.appendText(s.subSequence(i + 9, end))
+            if (verny) {
+                parent.mimoProfil = true
+                parent.pridejUzel(Uzel.Text(s.substring(i + 9, end)))
+            }
             i = end + 3
         }
 
         private fun startTag() {
+            val zacatek = i
             i++ // '<'
             val qName = readName()
             if (stack.isEmpty() && root != null) fail("více kořenových prvků")
@@ -132,6 +244,7 @@ internal object MiniXml {
             val attrs = LinkedHashMap<String, String>()
             val qnamesAtributu = HashSet<String>()
             val duplicitni = LinkedHashSet<String>()
+            val surove = if (verny) ArrayList<Pair<String, String>>() else null
             var pocetAtributu = 0
             val selfClosing: Boolean
             while (true) {
@@ -172,19 +285,106 @@ internal object MiniXml {
                 i++ // uzavírací uvozovka
                 if (!qnamesAtributu.add(an)) fail("duplicitní atribut", valStart)
                 val sb = StringBuilder(valEnd - valStart)
-                decode(valStart, valEnd, sb)
+                decode(valStart, valEnd, sb, atribut = true)
+                surove?.add(an to sb.toString())
                 if (an == "xmlns" || an.startsWith("xmlns:")) continue
                 val local = localName(an)
                 if (local in attrs) duplicitni += local else attrs[local] = sb.toString()
             }
 
-            val element = XmlElement(localName(qName), attrs, duplicitni)
             val parent = stack.lastOrNull()
-            if (parent == null) root = element else parent.children += element
+            val element = if (surove != null) {
+                vernyPrvek(qName, attrs, duplicitni, surove, parent, zacatek)
+            } else {
+                XmlElement(localName(qName), attrs, duplicitni)
+            }
+            if (parent == null) {
+                root = element
+            } else {
+                parent.children += element
+                if (verny) parent.pridejUzel(element)
+            }
             if (!selfClosing) {
                 stack.add(element)
                 qnames.add(qName)
             }
+        }
+
+        /** Věrný režim: deklarace NS, URI NS prvku a atributů podle Namespaces in XML 1.0. */
+        private fun vernyPrvek(
+            qName: String,
+            attrs: Map<String, String>,
+            duplicitni: Set<String>,
+            surove: List<Pair<String, String>>,
+            parent: XmlElement?,
+            pozice: Int,
+        ): XmlElement {
+            val deklarace = deklaraceNs(surove, pozice)
+
+            /** URI NS prefixu ("" = výchozí) v rozsahu nového prvku; null = nesvázaný / bez výchozího. */
+            fun uri(p: String): String? {
+                val d = deklarace.firstOrNull { it.prefix == p }
+                return if (d != null) d.uri.ifEmpty { null } else parent?.nsUri(p)
+            }
+
+            val prefix = prefixQName(qName)
+            if (prefix == "xml" || prefix == "xmlns") fail("vyhrazený prefix prvku", pozice)
+            val nsPrvku = if (prefix == null) uri("") else uri(prefix) ?: fail("nesvázaný prefix", pozice)
+            val atributy = atributyQ(surove, pozice) { uri(it) }
+            return XmlElement(
+                localName = localName(qName),
+                attributes = attrs,
+                duplicitniAtributy = duplicitni,
+                verny = true,
+                qName = qName,
+                prefix = prefix,
+                namespaceUri = nsPrvku,
+                parent = parent,
+                nsDeklarace = deklarace,
+                atributyQ = atributy,
+            )
+        }
+
+        /**
+         * Atributy tagu (bez deklarací NS) v pořadí s URI NS: bez prefixu bez NS, `xml` → [NS_XML], jinak podle [uri].
+         * Nesvázaný prefix a duplicitní (URI NS, lokální jméno) → výjimka.
+         */
+        private fun atributyQ(
+            surove: List<Pair<String, String>>,
+            pozice: Int,
+            uri: (String) -> String?,
+        ): List<AtributQ> {
+            val out = ArrayList<AtributQ>()
+            val klice = HashSet<Pair<String?, String>>()
+            for ((an, v) in surove) {
+                if (jeDeklaraceNs(an)) continue
+                val ap = prefixQName(an)
+                val ns = when (ap) {
+                    null -> null
+                    "xml" -> NS_XML
+                    else -> uri(ap) ?: fail("nesvázaný prefix", pozice)
+                }
+                val local = localName(an)
+                if (!klice.add(ns to local)) fail("duplicitní atribut (NS)", pozice)
+                out += AtributQ(ap, local, ns, v)
+            }
+            return out
+        }
+
+        /**
+         * Deklarace NS z atributů tagu v pořadí. `xmlns:p=""`, deklarace prefixu `xml`/`xmlns` a vazba na URI
+         * `xml`/`xmlns` → výjimka (Namespaces in XML 1.0; v profilu kroku 0 nejsou).
+         */
+        private fun deklaraceNs(surove: List<Pair<String, String>>, pozice: Int): List<DeklaraceNs> {
+            val out = ArrayList<DeklaraceNs>()
+            for ((an, v) in surove) {
+                if (!jeDeklaraceNs(an)) continue
+                val p = if (an == "xmlns") "" else an.substring(XMLNS_PREFIX.length)
+                val vyhrazene = p == "xml" || p == "xmlns" || v == NS_XML || v == NS_XMLNS
+                if (vyhrazene || (p.isNotEmpty() && v.isEmpty())) fail("neplatná deklarace NS", pozice)
+                out += DeklaraceNs(p, v)
+            }
+            return out
         }
 
         private fun endTag() {
@@ -229,38 +429,52 @@ internal object MiniXml {
             return i > start
         }
 
-        /** Dekóduje entity v úseku [from, to) vstupu do [sb]. Jméno entity se hledá jen v okně [MAX_DELKA_ENTITY] znaků. */
-        private fun decode(from: Int, to: Int, sb: StringBuilder) {
+        /**
+         * Dekóduje entity v úseku [from, to) vstupu do [sb]. Jméno entity se hledá jen v okně [MAX_DELKA_ENTITY]
+         * znaků. Ve věrném režimu u hodnoty atributu ([atribut]) doslovné TAB, LF a CR → mezera (XML 1.0 §3.3.3).
+         */
+        private fun decode(from: Int, to: Int, sb: StringBuilder, atribut: Boolean = false) {
+            val normalizuj = verny && atribut
             var j = from
             while (j < to) {
                 val c = s[j]
-                if (c != '&') {
-                    j = pripojZnak(j, to, sb)
-                    continue
-                }
-                val maxK = minOf(to - 1, j + 1 + MAX_DELKA_ENTITY)
-                var k = j + 1
-                while (k <= maxK && s[k] != ';') k++
-                if (k > maxK) fail("neukončená nebo příliš dlouhá entita", j)
-                when (val name = s.substring(j + 1, k)) {
-                    "lt" -> sb.append('<')
+                j = when {
+                    c == '&' -> entita(j, to, sb)
 
-                    "gt" -> sb.append('>')
-
-                    "amp" -> sb.append('&')
-
-                    "quot" -> sb.append('"')
-
-                    "apos" -> sb.append('\'')
-
-                    else -> if (name.startsWith("#")) {
-                        appendCodePoint(sb, charRef(j + 2, k, j))
-                    } else {
-                        fail("neznámá entita", j)
+                    normalizuj && isWs(c) -> {
+                        sb.append(' ') // TAB, LF (CR po §2.11 nezbývá); mezera zůstane mezerou
+                        j + 1
                     }
+
+                    else -> pripojZnak(j, to, sb)
                 }
-                j = k + 1
             }
+        }
+
+        /** Entita nebo znakový odkaz na pozici [j] (`&`) v úseku do [to]: připojí znak do [sb], vrátí index za `;`. */
+        private fun entita(j: Int, to: Int, sb: StringBuilder): Int {
+            val maxK = minOf(to - 1, j + 1 + MAX_DELKA_ENTITY)
+            var k = j + 1
+            while (k <= maxK && s[k] != ';') k++
+            if (k > maxK) fail("neukončená nebo příliš dlouhá entita", j)
+            when (val name = s.substring(j + 1, k)) {
+                "lt" -> sb.append('<')
+
+                "gt" -> sb.append('>')
+
+                "amp" -> sb.append('&')
+
+                "quot" -> sb.append('"')
+
+                "apos" -> sb.append('\'')
+
+                else -> if (name.startsWith("#")) {
+                    appendCodePoint(sb, charRef(j + 2, k, j))
+                } else {
+                    fail("neznámá entita", j)
+                }
+            }
+            return k + 1
         }
 
         /** Ověří, že úsek [from, to) obsahuje jen XML Char. */
@@ -318,6 +532,12 @@ internal object MiniXml {
     private fun isNameChar(c: Char) = isNameStart(c) || c in '0'..'9' || c == '.' || c == '-'
 
     private fun localName(qName: String): String = qName.substringAfter(':')
+
+    private fun jeDeklaraceNs(qName: String): Boolean = qName == "xmlns" || qName.startsWith(XMLNS_PREFIX)
+
+    /** Prefix QName, null = bez prefixu. */
+    private fun prefixQName(qName: String): String? =
+        qName.indexOf(':').let { if (it < 0) null else qName.substring(0, it) }
 
     private fun appendCodePoint(sb: StringBuilder, cp: Int) {
         if (cp < 0x10000) {
