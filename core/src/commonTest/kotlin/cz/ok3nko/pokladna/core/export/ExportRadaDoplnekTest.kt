@@ -388,19 +388,19 @@ class ExportRadaDoplnekTest {
             t.cisloV(STARSI, T2, UcelCisla.QR, StavCisla.PROPADLO) // propadlé číslo mezeru netvoří
             // rok 2027 začíná číslem č. 2 (č. 1 chybí – obnova z vadné zálohy)
             t.rada(STARSI + 1)
-            t.sql("DROP TRIGGER cislo_z_rady")
-            t.sql("DROP TRIGGER rada_po_jedne")
-            t.sql("UPDATE ciselna_rada SET posledni = 2 WHERE rok = ${STARSI + 1}")
-            t.db.ciselnaRadaQueries.vlozitCislo(
-                poradCis(STARSI + 1, 0, 2),
-                STARSI + 1L,
-                0,
-                2,
-                UcelCisla.HOTOVE,
-                StavCisla.POUZITO,
-                CAS_PRIPRAVY,
-                CAS_PRIPRAVY,
-            )
+            t.bezTriggeru("cislo_z_rady", "rada_po_jedne") {
+                t.sql("UPDATE ciselna_rada SET posledni = 2 WHERE rok = ${STARSI + 1}")
+                t.db.ciselnaRadaQueries.vlozitCislo(
+                    poradCis(STARSI + 1, 0, 2),
+                    STARSI + 1L,
+                    0,
+                    2,
+                    UcelCisla.HOTOVE,
+                    StavCisla.POUZITO,
+                    CAS_PRIPRAVY,
+                    CAS_PRIPRAVY,
+                )
+            }
         }
         assertEquals(2, c.neuplny(STARSI).typ("CISLO").size)
         val s = SbirkaCile()

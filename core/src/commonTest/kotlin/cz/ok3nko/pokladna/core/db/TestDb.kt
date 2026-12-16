@@ -223,6 +223,19 @@ internal class TestDb(val d: SqlDriver, val prostredi: EetEnvironment?) {
     fun auditZ(detail: String, typ: TypUdalosti = TypUdalosti.ZMENA_POKLADNY, kdy: Long = cas) =
         db.udalostQueries.zapsat(kdy, typ, detail)
 
+    /**
+     * Dočasně zruší [triggery], provede [blok] a vrátí je v původním znění – fixture obejde stráž schématu, ale otisk
+     * schématu DB (PR 7b) při otevření zůstane shodný.
+     */
+    fun bezTriggeru(vararg triggery: String, blok: () -> Unit) {
+        val puvodni = triggery.map { n ->
+            d.dotazString("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = '$n'")!!
+        }
+        triggery.forEach { sql("DROP TRIGGER $it") }
+        blok()
+        puvodni.forEach { sql(it) }
+    }
+
     /** Testy CHECK a Z ↔ prostředí přímým SQL: zruší triggery auditu změny Z, které by je zakryly. */
     fun bezAudituZ() {
         sql("DROP TRIGGER pokladna_z_audit")

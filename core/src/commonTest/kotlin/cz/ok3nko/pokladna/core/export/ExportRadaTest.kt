@@ -296,19 +296,19 @@ class ExportRadaTest {
         val c = jadro(adresar) { t ->
             t.cisloV(STARSI, T1)
             // obejití triggerů řady: číslo č. 3 bez č. 2 (obnova ze vadné zálohy, ruční zásah)
-            t.sql("DROP TRIGGER cislo_z_rady")
-            t.sql("DROP TRIGGER rada_po_jedne")
-            t.sql("UPDATE ciselna_rada SET posledni = 3 WHERE rok = $STARSI")
-            t.db.ciselnaRadaQueries.vlozitCislo(
-                poradCis(STARSI, 0, 3),
-                STARSI.toLong(),
-                0,
-                3,
-                UcelCisla.HOTOVE,
-                StavCisla.POUZITO,
-                T2,
-                T2,
-            )
+            t.bezTriggeru("cislo_z_rady", "rada_po_jedne") {
+                t.sql("UPDATE ciselna_rada SET posledni = 3 WHERE rok = $STARSI")
+                t.db.ciselnaRadaQueries.vlozitCislo(
+                    poradCis(STARSI, 0, 3),
+                    STARSI.toLong(),
+                    0,
+                    3,
+                    UcelCisla.HOTOVE,
+                    StavCisla.POUZITO,
+                    T2,
+                    T2,
+                )
+            }
         }
         val s = SbirkaCile()
         assertEquals(ExportVysledek.NekonzistentniRada(STARSI, 0), c.export.zapisRocniNeuplny(STARSI, s))
