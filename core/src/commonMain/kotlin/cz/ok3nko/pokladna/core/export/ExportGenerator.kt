@@ -2,9 +2,9 @@ package cz.ok3nko.pokladna.core.export
 
 import cz.ok3nko.eet.format.PragueTime
 import cz.ok3nko.pokladna.core.db.CislaRokuProExport
+import cz.ok3nko.pokladna.core.db.PodleRozsahuTrzeb
 import cz.ok3nko.pokladna.core.db.PokladnaDb
 import cz.ok3nko.pokladna.core.db.SouhrnProExport
-import cz.ok3nko.pokladna.core.db.polozka.PodleTrzby
 import cz.ok3nko.pokladna.core.model.StavPokusu
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 
@@ -41,7 +41,7 @@ private class CisloSTrzbou(
     val souhrn: SouhrnProExport?,
     val blokovan: Boolean,
     val varovani: List<Long>,
-    val polozky: List<PodleTrzby>,
+    val polozky: List<PodleRozsahuTrzeb>,
 )
 
 private class UdalostExportu(val cas: Long, val radek: RadekCsv)
@@ -103,18 +103,28 @@ internal class ExportGenerator(
         val cisla = ciselnaRadaQueries.cislaRokuProExport(
             r.udalostMax, r.trzbaMax, po, r.ridMax, r.rokOd.toLong(), r.rokDo.toLong(), r.od, r.doExkl, strana.toLong(),
         ).executeAsList()
+        // souhrn pokusů a položky celé stránky dvěma dotazy (ne dotazem na řádek: každý dotaz stojí desetiny ms)
+        val ids = cisla.mapNotNull { it.trzba_id }
+        val souhrny = if (ids.isEmpty()) {
+            emptyMap()
+        } else {
+            pokusQueries.souhrnProExport(r.udalostMax, ids.min(), ids.max()).executeAsList().associateBy { it.trzba_id }
+        }
+        val polozky = if (ids.isEmpty()) {
+            emptyMap()
+        } else {
+            polozkaQueries.podleRozsahuTrzeb(ids.min(), ids.max()).executeAsList().groupBy { it.trzba_id }
+        }
         return cisla.map { c ->
             val id = c.trzba_id
-            val souhrn = id?.let { pokusQueries.souhrnProExport(it).executeAsOneOrNull() }
+            val souhrn = id?.let { souhrny[it] }
             CisloSTrzbou(
                 c,
                 souhrn,
-                blokovan = souhrn?.prvni_blokace == 1L ||
-                    (id != null && udalostQueries.prvniPokusBlokovan(r.udalostMax, id.toString()).executeAsOne()),
-                varovani = souhrn?.posledni_id
-                    ?.let { p -> pokusQueries.varovaniPokusu(p).executeAsList().map { it.kod } }
-                    ?: emptyList(),
-                polozky = id?.let { polozkaQueries.podleTrzby(it).executeAsList() } ?: emptyList(),
+                blokovan = souhrn?.prvni_blokace == 1L || souhrn?.blokovan_audit == true,
+                varovani = souhrn?.varovani?.takeIf { it.isNotEmpty() }?.split('|')?.sorted()
+                    ?.map { it.substringAfter(':').toLong() } ?: emptyList(),
+                polozky = id?.let { polozky[it] } ?: emptyList(),
             )
         }
     }
@@ -183,7 +193,7 @@ internal class ExportGenerator(
         else -> stav.kod
     }
 
-    private fun polozky(p: List<PodleTrzby>): String = p.joinToString(" | ") {
+    private fun polozky(p: List<PodleRozsahuTrzeb>): String = p.joinToString(" | ") {
         "${escapuj(it.nazev)} ${mnozstvi(it.mnozstvi_tisicin)} × ${Csv.castka(it.cena_jednotkova)} = " +
             Csv.castka(it.cena_celkem)
     }
@@ -219,11 +229,14 @@ internal class ExportGenerator(
     }
 
     private fun konceRad(d: DetailAuditu, cas: Long, rok: Int): RadekCsv? {
-        val rady = d.hodnota("rady", Regex("[0-9]{10}(,[0-9]{10}){0,15}")) ?: return null
+        val neuplna = d.hodnota("neuplna", Regex("1")) != null
+        // prázdné `rady=` je platné jen s `neuplna=1` (NOVA_DB bez čitelných zdrojů, docs/25 kap. 0.9 Q8 A)
+        val tvar = if (neuplna) Regex("([0-9]{10}(,[0-9]{10}){0,15})?") else Regex("[0-9]{10}(,[0-9]{10}){0,15}")
+        val rady = d.hodnota("rady", tvar) ?: return null
         return RadekCsv("KONCE_RAD").also {
             it[Sloupec.ROK] = Csv.cislo(rok.toLong())
             it[Sloupec.CAS_UDALOSTI] = Csv.cas(cas)
-            it[Sloupec.NEUPLNE] = if (d.hodnota("neuplna", Regex("1")) != null) "1" else "0"
+            it[Sloupec.NEUPLNE] = if (neuplna) "1" else "0"
             it[Sloupec.INFO] = Csv.text("rady=$rady")
         }
     }

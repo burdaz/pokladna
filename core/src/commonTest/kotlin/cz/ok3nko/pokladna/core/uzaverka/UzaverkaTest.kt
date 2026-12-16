@@ -13,6 +13,7 @@ import cz.ok3nko.pokladna.core.db.sCore
 import cz.ok3nko.pokladna.core.export.CAS_PRIPRAVY
 import cz.ok3nko.pokladna.core.export.cisloV
 import cz.ok3nko.pokladna.core.export.trzbaV
+import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.StavCisla
 import cz.ok3nko.pokladna.core.model.StavEet
@@ -179,12 +180,35 @@ class UzaverkaTest {
     }
 
     @Test
+    fun druheUzavreniTehozNavrhuJeNeaktualniIKdyzJePrazdny() = sCore { adresar ->
+        val c = jadro(adresar)
+        val n = c.navrh()
+        c.uzavri(n)
+        assertEquals(UzaverkaVysledek.Neaktualni, c.uzaverky.uzavri(n, null, null))
+        assertEquals(1L, c.driver.dotazLong("SELECT count(*) FROM uzaverka"))
+    }
+
+    @Test
+    fun blokaceSeUkladajiAParsujiZpet() = sCore { adresar ->
+        val c = jadro(adresar) {
+            db.uzaverkaQueries.vlozit(
+                cas, 0, 0, null, null, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                "CERT_NEPOUZITELNY,PODPIS", null, null, 1,
+            )
+        }
+        val u = assertIs<UzaverkaVysledek.Ok<List<Uzaverka>>>(c.uzaverky.seznam()).hodnota.single()
+        assertEquals(setOf(Blokace.CERT_NEPOUZITELNY, Blokace.PODPIS), u.blokace)
+    }
+
+    @Test
     fun propadlaCislaPoPredchoziUzaverce() = sCore { adresar ->
         val c = jadro(adresar) { cisloV(ROK, CAS_PRIPRAVY - 100, UcelCisla.QR, StavCisla.PROPADLO) }
         val prvni = c.uzavri(c.navrh())
         assertEquals(1, prvni.souhrn.pocetPropadlych) // první uzávěrka bere všechna
         // propadlé číslo uzavřené po vzniku první uzávěrky
-        c.fixtura().cisloV(ROK, CAS_PRIPRAVY + 10, UcelCisla.QR, StavCisla.PROPADLO)
+        c.fixtura().cisloV(ROK, CAS_PRIPRAVY - 1, UcelCisla.QR, StavCisla.PROPADLO) // uzavřeno v čase vzniku uzávěrky
+        // číslo uzavřené „v budoucnosti“ (hodiny šly zpět) se nepočítá (uzavren ≤ teď)
+        c.fixtura().cisloV(ROK, CAS_PRIPRAVY + 100, UcelCisla.QR, StavCisla.PROPADLO)
         assertEquals(1, c.uzavri(c.navrh()).souhrn.pocetPropadlych)
     }
 
@@ -225,7 +249,7 @@ class UzaverkaTest {
         assertEquals(UzaverkaVysledek.JenOvereni, c.uzaverky.navrh(0.seconds))
         val nula = Halere(0)
         val souhrn = SouhrnTrzeb(0, 0, nula, nula, nula, nula, nula, 0, 0, 0, 0, null, null)
-        val n = NavrhUzaverky(0, 0, souhrn, emptyList(), c.fronta.stav.value, null)
+        val n = NavrhUzaverky(0, 0, 0, souhrn, emptyList(), c.fronta.stav.value, null)
         assertEquals(UzaverkaVysledek.JenOvereni, c.uzaverky.uzavri(n, null, null))
         // přehled je jen čtení
         assertIs<UzaverkaVysledek.Ok<SouhrnTrzeb>>(c.uzaverky.prehled(0, 10))

@@ -307,11 +307,17 @@ class ExportDeterminismusTest {
     }
 
     @Test
-    fun rokBezCiselJdeZalozitAExportovatJenMetadata() = sCore { adresar ->
+    fun rokBezCiselApiNezaloziAleZaznamPrimoOExportovatJde() = sCore { adresar ->
         val c = jadro(adresar) { pokladna() }
-        val e = c.zaloz()
-        assertEquals(0, e.pocetCisel)
-        val tab = parsujCsv(c.zapis(e.id).second.bajty)
+        assertEquals(ExportVysledek.Neexistuje, c.export.zalozRocni(STARSI))
+        assertEquals(0L, c.driver.dotazLong("SELECT count(*) FROM export_dat"))
+        // trigger záznam pro rok bez čísel připouští (obnova smazaného roku); export pak nese jen metadata
+        c.driver.exec(
+            "INSERT INTO export_dat (rok, verze_formatu, trzba_max, udalost_max, pocet_trzeb, pocet_cisel, " +
+                "vytvoreno) VALUES ($STARSI, 1, 0, 0, 0, 0, $CAS_PRIPRAVY)",
+        )
+        val id = c.driver.dotazLong("SELECT id FROM export_dat")!!
+        val tab = parsujCsv(c.zapis(id).second.bajty)
         assertEquals(listOf("EXPORT"), tab.radky.map { it["typ_radku"] })
     }
 

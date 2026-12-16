@@ -4,7 +4,8 @@ import cz.ok3nko.pokladna.core.ZdraviDb
 
 /**
  * Cíl zápisu exportu (docs/35 kap. 7.7). Implementuje `shared` (systémový výběr umístění, kopie pro sdílení);
- * `core` žádné soubory nepíše. Volá se po částech v pořadí bajtů souboru; výjimka = [ExportVysledek.ChybaZapisu].
+ * `core` žádné soubory nepíše. Volá se po částech v pořadí bajtů souboru **na `Dispatchers.IO`** (ne na vlákně
+ * volajícího); výjimka = [ExportVysledek.ChybaZapisu].
  */
 fun interface CilExportu {
     fun zapis(bajty: ByteArray, od: Int, delka: Int)
@@ -103,10 +104,7 @@ sealed interface ExportVysledek<out T> {
     data class Chyba(val typ: String) : ExportVysledek<Nothing>
 }
 
-/**
- * Export CSV (docs/35 kap. 7). Roční úplný export má záznam a otisk v DB; neúplný roční a průběžný ne (nejsou snímek).
- * Export uzávěrek (`zapisUzaverky`) přibude s uzávěrkou.
- */
+/** Export CSV (docs/35 kap. 7). Roční úplný export má záznam a otisk v DB; neúplný roční a průběžný ne. */
 interface Export {
     /** Roky s čísly dokladu (vzestupně) s exporty a překážkami úplnosti. */
     suspend fun roky(): ExportVysledek<List<RokEvidence>>
@@ -125,7 +123,8 @@ interface Export {
 
     /**
      * Zpětně přečtený soubor ze systémového výběru [bajty]: shoduje-li se SHA-256 s uloženým otiskem, zapíše `overeno`
-     * (podklad mazání); jinak [ExportVysledek.NekonzistentniExport].
+     * (podklad mazání); jinak [ExportVysledek.NekonzistentniExport]. Volající čte nejvýš 64 MiB + 1 bajt; při
+     * překročení 64 MiB je výsledek [ExportVysledek.PrilisVelky] bez dalšího výpočtu.
      */
     suspend fun overUlozeny(id: Long, bajty: ByteArray): ExportVysledek<ExportInfo>
 

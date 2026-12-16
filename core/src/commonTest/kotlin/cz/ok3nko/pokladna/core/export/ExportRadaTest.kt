@@ -336,6 +336,20 @@ class ExportRadaTest {
     }
 
     @Test
+    fun konceRadBezCiselJenSNeuplnouVolbou() = sCore { adresar ->
+        val c = jadro(adresar) { t ->
+            t.cisloV(STARSI, T1)
+            // NOVA_DB bez čitelných zdrojů: ZMENA_POKLADNY("konce;rady=;neuplna=1") (VolbaZ, docs/25 kap. 0.9 Q8 A)
+            t.audit(TypUdalosti.ZMENA_POKLADNY, "konce;rady=;neuplna=1", T2)
+            t.audit(TypUdalosti.ZMENA_POKLADNY, "konce;rady=", T2 + 1) // prázdné bez neuplna: neplatné, nevypíše se
+        }
+        val k = c.neuplny().typ("KONCE_RAD")
+        assertEquals(1, k.size)
+        assertEquals("rady=", k[0]["info"])
+        assertEquals("1", k[0]["neuplne"])
+    }
+
+    @Test
     fun nazvySouboru() {
         val prod = EetEnvironment.PRODUKCE
         val pg = EetEnvironment.PLAYGROUND

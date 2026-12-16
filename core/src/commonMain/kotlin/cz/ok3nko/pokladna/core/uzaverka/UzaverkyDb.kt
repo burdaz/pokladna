@@ -46,7 +46,7 @@ internal class UzaverkyDb(private val core: PokladnaCore) : Uzaverky {
             val n = cti {
                 val po = uzaverkaQueries.posledni().executeAsOneOrNull()
                 val rozsah = rozsah(po)
-                val p = ciselnaRadaQueries.pocetPropadlychOd(po?.vytvoreno ?: 0).executeAsOne().toInt()
+                val p = ciselnaRadaQueries.pocetPropadlychOd(po?.vytvoreno ?: 0, core.ted()).executeAsOne().toInt()
                 val s = trzbaQueries.souhrnRozsahu(rozsah.first, rozsah.second, ::souhrn).executeAsOne()(p)
                 val nepotvrzene = trzbaQueries.nepotvrzeneVRozsahu(rozsah.first, rozsah.second, MAX_NEPOTVRZENYCH)
                     .executeAsList()
@@ -54,6 +54,7 @@ internal class UzaverkyDb(private val core: PokladnaCore) : Uzaverky {
                 NavrhUzaverky(
                     rozsah.first,
                     rozsah.second,
+                    po?.id ?: 0L,
                     s,
                     nepotvrzene,
                     core.fronta.stav.value,
@@ -82,10 +83,13 @@ internal class UzaverkyDb(private val core: PokladnaCore) : Uzaverky {
                 val ted = core.ted()
                 val posledni = uzaverkaQueries.posledni().executeAsOneOrNull()
                 val rozsah = rozsah(posledni)
-                if (rozsah.first != navrh.trzbaPo || rozsah.second != navrh.trzbaDo) {
+                if (rozsah.first != navrh.trzbaPo || rozsah.second != navrh.trzbaDo ||
+                    (posledni?.id ?: 0L) != navrh.posledniId
+                ) {
                     return@zapis UzaverkaVysledek.Neaktualni
                 }
-                val propadlych = ciselnaRadaQueries.pocetPropadlychOd(posledni?.vytvoreno ?: 0).executeAsOne().toInt()
+                val od = posledni?.vytvoreno ?: 0
+                val propadlych = ciselnaRadaQueries.pocetPropadlychOd(od, ted).executeAsOne().toInt()
                 val s = trzbaQueries.souhrnRozsahu(rozsah.first, rozsah.second, ::souhrn).executeAsOne()(propadlych)
                 val fronta = with(core.frontaImpl) { podkladyUzaverky(ted) }
                 // křížová kontrola eet × fronta: jen log (náprava D1 nebo souběh smí rozdíl způsobit, CHECK není)

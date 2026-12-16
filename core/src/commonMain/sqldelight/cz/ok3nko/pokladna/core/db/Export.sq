@@ -106,9 +106,3 @@ rocni:
 SELECT id, rok, verze_formatu, trzba_max, udalost_max, pocet_trzeb, pocet_cisel, vytvoreno, otisk_sha256, potvrzeno,
        overeno
 FROM export_dat WHERE rok = :rok ORDER BY id;
-
--- Poslední export roku potvrzený obsluhou nebo ověřený (podklad připomenutí a mazání; zastaralost se odvozuje zvlášť)
-posledniPotvrzeny:
-SELECT id, rok, verze_formatu, trzba_max, udalost_max, pocet_trzeb, pocet_cisel, vytvoreno, otisk_sha256, potvrzeno,
-       overeno
-FROM export_dat WHERE rok = :rok AND (potvrzeno IS NOT NULL OR overeno IS NOT NULL) ORDER BY id DESC LIMIT 1;

@@ -281,11 +281,6 @@ WHERE id > :po AND id <= :udalostMax AND cas >= :casOd AND cas < :casDo
        OR (typ = 'NEVEROHODNY_CAS' AND substr(detail, 1, 10) = 'potvrzeno;'))
 ORDER BY id LIMIT :limit;
 
--- Doklad včasného prvního pokusu (docs/35 kap. 7.3): PRVNI_POKUS_BLOKOVAN 'trzba=<id>;…', nejvýš po :udalostMax
-prvniPokusBlokovan:
-SELECT EXISTS (SELECT 1 FROM udalost WHERE typ = 'PRVNI_POKUS_BLOKOVAN' AND id <= :udalostMax
-               AND substr(detail, 1, length('trzba=' || :trzbaId || ';')) = 'trzba=' || :trzbaId || ';');
-
 -- Zastaralost exportu (docs/35 kap. 7.6 (a), (b)): obnova zálohy nebo dokončené roční mazání po snímku exportu
 zastaralostExportu:
 SELECT EXISTS (SELECT 1 FROM udalost WHERE id > :udalostMax

@@ -210,6 +210,12 @@ def over_obsah(radky):
         if r["typ_radku"] not in TYPY_RADKU - {"EXPORT"}:
             chyby.append(f"řádek {n}: neznámý typ_radku {r['typ_radku']!r}")
             continue
+        if r["typ_radku"] == "KONCE_RAD":
+            m = re.fullmatch(r"rady=((?:[0-9]{10})(?:,[0-9]{10}){0,15})?", r["info"])
+            if not m:
+                chyby.append(f"řádek {n}: KONCE_RAD s neplatným info")
+            elif not m.group(1) and r["neuplne"] != "1":
+                chyby.append(f"řádek {n}: KONCE_RAD bez čísel smí být jen s neuplne=1")
         if r["typ_radku"] != "CISLO":
             continue
         porad = r["porad_cis"]

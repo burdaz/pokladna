@@ -48,6 +48,8 @@ class TrzbaKratce internal constructor(
 class NavrhUzaverky internal constructor(
     internal val trzbaPo: Long,
     internal val trzbaDo: Long,
+    /** Id poslední uzávěrky při návrhu (0 = žádná): druhé uzavření téhož návrhu, i prázdného, je `Neaktualni`. */
+    internal val posledniId: Long,
     val souhrn: SouhrnTrzeb,
     val nepotvrzene: List<TrzbaKratce>,
     val fronta: StavFronty,
@@ -108,8 +110,12 @@ interface Uzaverky {
     /** Přehled kalendářního dne (Europe/Prague) okamžiku [ted]. */
     suspend fun prehledDne(ted: Long): UzaverkaVysledek<SouhrnTrzeb>
 
-    /** Návrh uzávěrky od poslední uzávěrky do teď; předtím se pokusí doslat tržby (nejvýš [limitDoslani]). */
-    suspend fun navrh(limitDoslani: Duration = 10.seconds): UzaverkaVysledek<NavrhUzaverky>
+    /**
+     * Návrh uzávěrky od poslední uzávěrky do teď; předtím se pokusí doslat tržby (nejvýš [limitDoslani]). Fronta
+     * pokus nezačne, když limit nestačí na opakování (≥ 10 s) + rezervu 2 s, proto je výchozí limit 15 s (10 s z návrhu
+     * by nikdy nic neodeslalo).
+     */
+    suspend fun navrh(limitDoslani: Duration = 15.seconds): UzaverkaVysledek<NavrhUzaverky>
 
     /**
      * Uzavře směnu: v jedné zápisové transakci přepočítá rozsah a součty a uloží je. Jiný rozsah než v [navrh] =

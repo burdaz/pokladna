@@ -85,6 +85,10 @@ internal class ExportDb(private val core: PokladnaCore) :
             val ted = core.ted()
             // datum vzniku (export_dat.vytvoreno) se bere až po kontrole hodin (docs/35 kap. 0.1a)
             if (with(core.prideleniCisla) { hodinyBezAuditu(ted) } != null) return@zapis ExportVysledek.NeverohodnyCas
+            // rok bez čísel nemá co exportovat (trigger export_dat_vznik takový záznam pro obnovu připouští, API ne)
+            if (ciselnaRadaQueries.pocetCiselRoku(rok.toLong()).executeAsOne() == 0L) {
+                return@zapis ExportVysledek.Neexistuje
+            }
             val stav = trzbaQueries.stavRoku(rok.toLong()).executeAsOne()
             val prekazky = prekazky(rok, PragueTime.rok(ted), stav.nepotvrzene)
             if (prekazky.isNotEmpty()) return@zapis ExportVysledek.NeniUplny(prekazky)
@@ -125,14 +129,14 @@ internal class ExportDb(private val core: PokladnaCore) :
                 odlozene = null,
             ),
         )
-        val g = when (val v = ExportGenerator(this, rozsah, limitBajtu).generuj()) {
+        val g = when (val v = generuj(rozsah)) {
             is ExportVysledek.Ok -> v.hodnota
             else -> return@osetri v.bezHodnoty()
         }
         if (g.pocetCisel.toLong() != e.pocet_cisel || g.pocetTrzeb.toLong() != e.pocet_trzeb) {
             return@osetri ExportVysledek.NekonzistentniExport
         }
-        val otisk = hex(Sha256.digest(g.bajty))
+        val otisk = spocitejOtisk(g.bajty)
         val ulozeny = e.otisk_sha256
         if (ulozeny != null && ulozeny != otisk) return@osetri ExportVysledek.NekonzistentniExport
         val aktualni = if (ulozeny == null) {
@@ -164,7 +168,7 @@ internal class ExportDb(private val core: PokladnaCore) :
         if (cti { zastaraly(e) }) return@osetri ExportVysledek.Zastaraly
         val otisk = e.otisk_sha256 ?: return@osetri ExportVysledek.NekonzistentniExport
         if (bajty.size > limitBajtu) return@osetri ExportVysledek.PrilisVelky
-        if (hex(Sha256.digest(bajty)) != otisk) return@osetri ExportVysledek.NekonzistentniExport
+        if (spocitejOtisk(bajty) != otisk) return@osetri ExportVysledek.NekonzistentniExport
         if (e.overeno != null) return@osetri ExportVysledek.Ok(cti { info(e, false) })
         val po = core.zapis.zapis {
             exportQueries.overit(core.ted(), id)
@@ -258,7 +262,7 @@ internal class ExportDb(private val core: PokladnaCore) :
     }
 
     private suspend fun zapisBezZaznamu(rozsah: RozsahExportu, cil: CilExportu): ExportVysledek<Unit> {
-        val g = when (val v = ExportGenerator(this, rozsah, limitBajtu).generuj()) {
+        val g = when (val v = generuj(rozsah)) {
             is ExportVysledek.Ok -> v.hodnota
             else -> return v.bezHodnoty()
         }
@@ -293,21 +297,32 @@ internal class ExportDb(private val core: PokladnaCore) :
         exportQueries.podleId(id).executeAsOneOrNull()?.takeIf { it.otisk_sha256 == otisk }
     }
 
-    private fun zapisDoCile(bajty: ByteArray, cil: CilExportu): Boolean = try {
-        var od = 0
-        while (od < bajty.size) {
-            val delka = minOf(CHUNK, bajty.size - od)
-            cil.zapis(bajty, od, delka)
-            od += delka
+    /** Zápis do [cil] po částech na `Dispatchers.IO` (volající je často Main; [CilExportu] píše do souboru). */
+    private suspend fun zapisDoCile(bajty: ByteArray, cil: CilExportu): Boolean = withContext(Dispatchers.IO) {
+        try {
+            var od = 0
+            while (od < bajty.size) {
+                val delka = minOf(CHUNK, bajty.size - od)
+                cil.zapis(bajty, od, delka)
+                od += delka
+            }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // zpráva může nést cestu k souboru → jen typ
+            core.log?.w { "Zápis exportu selhal: ${e::class.simpleName}" }
+            false
         }
-        true
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        // zpráva může nést cestu k souboru → jen typ
-        core.log?.w { "Zápis exportu selhal: ${e::class.simpleName}" }
-        false
     }
+
+    /** SHA-256 (hex) mimo vlákno volajícího (CPU práce přes celý soubor). */
+    private suspend fun spocitejOtisk(bajty: ByteArray): String =
+        withContext(Dispatchers.Default) { hex(Sha256.digest(bajty)) }
+
+    /** Generování řádků mimo vlákno volajícího; čtení DB si samo přepíná na dispečer zápisů ([cti]). */
+    private suspend fun generuj(rozsah: RozsahExportu): ExportVysledek<Vygenerovano> =
+        withContext(Dispatchers.Default) { ExportGenerator(this@ExportDb, rozsah, limitBajtu).generuj() }
 
     /** Odvozená zastaralost (kap. 7.6 (a)–(c)); čte DB, volá se v [cti] nebo v zápisové transakci. */
     private fun PokladnaDb.zastaraly(e: Export_dat): Boolean =

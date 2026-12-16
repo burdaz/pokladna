@@ -77,28 +77,54 @@ internal class RadekCsv(typ: String) {
 
 /** Bajtový buffer exportu s horním limitem (kap. 7.6: soubor se drží v paměti, nad limit `PrilisVelky`). */
 internal class BajtovyBufer(private val limit: Int) {
-    private var pole = ByteArray(PRIDELENI)
+    // kousky pevné velikosti: růst bez kopírování a bez zdvojnásobování (špička paměti ≈ obsah + jeden kousek)
+    private val kousky = ArrayList<ByteArray>()
+    private var vKousku = KOUSEK
     var delka = 0
         private set
 
     /** `false`, když by přidání překročilo limit (nic se nepřidá). */
     fun pridej(b: ByteArray): Boolean {
         if (b.size.toLong() + delka > limit) return false
-        if (delka + b.size > pole.size) {
-            pole = pole.copyOf(maxOf(pole.size * 2L, (delka + b.size).toLong()).coerceAtMost(limit.toLong()).toInt())
+        var od = 0
+        while (od < b.size) {
+            if (vKousku == KOUSEK) {
+                kousky += ByteArray(KOUSEK)
+                vKousku = 0
+            }
+            val n = minOf(KOUSEK - vKousku, b.size - od)
+            b.copyInto(kousky.last(), vKousku, od, od + n)
+            vKousku += n
+            od += n
         }
-        b.copyInto(pole, delka)
         delka += b.size
         return true
     }
 
     fun pridej(s: String): Boolean = pridej(s.encodeToByteArray())
 
-    /** Přesná kopie obsahu. */
-    fun bajty(): ByteArray = pole.copyOf(delka)
+    /**
+     * Jediné pole přesné délky ([delka]) pro hash a zápis (bez další kopie). Kousky se po zkopírování uvolňují,
+     * buffer je pak prázdný; volá se nejvýš jednou.
+     */
+    fun bajty(): ByteArray {
+        val out = ByteArray(delka)
+        var od = 0
+        for (i in kousky.indices) {
+            val n = minOf(KOUSEK, delka - od)
+            kousky[i].copyInto(out, od, 0, n)
+            kousky[i] = EMPTY
+            od += n
+        }
+        kousky.clear()
+        delka = 0
+        vKousku = KOUSEK
+        return out
+    }
 
     private companion object {
-        const val PRIDELENI = 64 * 1024
+        const val KOUSEK = 256 * 1024
+        val EMPTY = ByteArray(0)
     }
 }
 

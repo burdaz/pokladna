@@ -303,6 +303,8 @@ SELECT EXISTS (SELECT 1 FROM cislo_dokladu WHERE rok = :rok AND stav = 'REZERVOV
 pocetCiselRoku:
 SELECT count(*) FROM cislo_dokladu WHERE rok = :rok;
 
+-- Unární + u rok a pridelen vypíná jejich indexy: jinak SQLite čte přes index a řadí všechny zbylé řádky (včetně
+-- korelovaných poddotazů v seznamu sloupců) pro každou stránku = kvadratická doba; takto jde rowid sken s LIMIT.
 -- Export (kap. 7.2, 7.3): stránka čísel podle rowid (chronologicky), rok(y) a období pridelen [:od, :doExkl);
 -- tržba jen s id <= :trzbaMax (snímek exportu); vazby QR po restartu jen z auditů s id <= :udalostMax (op Z3).
 -- zaevidovano_jako = nové číslo, pod kterým se QR po restartu zaevidovala; qr_puvodni_porad = VS, kterým zákazník platil.
@@ -321,7 +323,8 @@ SELECT c.rowid AS rid, c.porad_cis, c.rok, c.zarizeni, c.poradi, c.ucel, c.stav,
 FROM cislo_dokladu c
 LEFT JOIN rezervace_qr r ON r.porad_cis = c.porad_cis
 LEFT JOIN trzba t ON t.porad_cis = c.porad_cis AND t.id <= :trzbaMax
-WHERE c.rowid > :po AND c.rowid <= :ridMax AND c.rok >= :rokOd AND c.rok <= :rokDo AND c.pridelen >= :od AND c.pridelen < :doExkl
+WHERE c.rowid > :po AND c.rowid <= :ridMax AND +c.rok >= :rokOd AND +c.rok <= :rokDo AND +c.pridelen >= :od
+  AND +c.pridelen < :doExkl
 ORDER BY c.rowid LIMIT :limit;
 
 -- Export (kap. 7.3): první číslo řady Z po přechodu (pridelen >= čas přechodu) v roce přechodu
@@ -342,9 +345,9 @@ WHERE c.rok = :rok AND c.ucel = 'QR' AND c.stav = 'PROPADLO' AND c.duvod_propadn
                        OR (substr(u.detail, 1, 6) = 'porad=' AND substr(u.detail, -10) = c.porad_cis)))
 ORDER BY c.rowid;
 
--- Uzávěrka (docs/35 kap. 6.2): propadlá čísla uzavřená od času [od] (vytvoření předchozí uzávěrky)
+-- Uzávěrka (docs/35 kap. 6.2): propadlá čísla uzavřená od času [od] (vytvoření předchozí uzávěrky), ne v budoucnosti
 pocetPropadlychOd:
-SELECT count(*) FROM cislo_dokladu WHERE stav = 'PROPADLO' AND uzavren >= :od;
+SELECT count(*) FROM cislo_dokladu WHERE stav = 'PROPADLO' AND uzavren >= :od AND uzavren <= :ted;
 
 -- Přehled za období (docs/35 kap. 6.1)
 pocetPropadlychVObdobi:

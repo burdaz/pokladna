@@ -358,8 +358,7 @@ SELECT coalesce(max(id), 0) FROM trzba;
 
 -- Export: tržby roku čísla dokladu (kap. 7.6); nepotvrzené = vše mimo POTVRZENA (překážka úplnosti, zastaralost)
 stavRoku:
-SELECT count(*) AS pocet, count(CASE WHEN t.stav_eet IS NOT 'POTVRZENA' THEN 1 END) AS nepotvrzene,
-       coalesce(max(t.id), 0) AS max_id
+SELECT count(*) AS pocet, count(CASE WHEN t.stav_eet IS NOT 'POTVRZENA' THEN 1 END) AS nepotvrzene
 FROM cislo_dokladu c JOIN trzba t ON t.porad_cis = c.porad_cis WHERE c.rok = :rok;
 
 pocetTrzebRoku:
