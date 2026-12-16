@@ -124,7 +124,7 @@ internal object Klasifikace {
 
     /**
      * Text `PODPIS_NEOVEREN` (docs/37 kap. 8.2): `podpis: <duvod>[ <detail>]`; `Overen`, které zdroj nepřijal
-     * (nesouhlas hodnot s `Prijato` nebo nevěrohodné `dat_prij`), → `podpis: NESOUHLAS`. `detail` je očištěný v `eet`.
+     * (nesouhlas hodnot s `Prijato`), → `podpis: NESOUHLAS`. `detail` je očištěný v `eet`.
      */
     private fun textPodpisu(p: PodpisOdpovedi): String = orez(
         when (p) {

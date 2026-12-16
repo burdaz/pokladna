@@ -10,7 +10,6 @@ import cz.ok3nko.eet.api.EetResult
 import cz.ok3nko.eet.api.PodpisOdpovedi
 import cz.ok3nko.pokladna.core.fronta.OdpovedPgVektor.DAT_PRIJ
 import cz.ok3nko.pokladna.core.fronta.OdpovedPgVektor.vysledek
-import cz.ok3nko.pokladna.core.fronta.ZdrojOvereniPodpisu.Companion.MAX_ZPETNE_DATOVANI_S
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -23,12 +22,9 @@ class ZdrojOvereniTest {
     private val z = ZdrojOvereniPodpisu.zdrojOvereniPro(PLAYGROUND)
     private val prijato = OdpovedPgVektor.prijato(PLAYGROUND)
 
-    /** `dat_trzby` těsně před přijetím (běžný stav). */
-    private val datTrzby = DAT_PRIJ - 5
+    private fun k(r: EetResult) = vysledek(r)
 
-    private fun k(r: EetResult, dt: Long = datTrzby) = OdpovedKOvereni(vysledek(r), dt)
-
-    private fun over(r: EetResult, dt: Long = datTrzby) = z.overeno(k(r, dt))
+    private fun over(r: EetResult) = z.overeno(k(r))
 
     @Test
     fun stabilniInstanceProObeProstrediJinaNezVychozi() {
@@ -88,21 +84,6 @@ class ZdrojOvereniTest {
         val jine = OdpovedPgVektor.prijato(PRODUKCE)
         assertIs<PodpisOdpovedi.JineProstredi>(jine.podpis)
         assertEquals(false, over(jine))
-    }
-
-    /**
-     * Věrohodnost `dat_prij` (bz N1, op 10): ověřené `dat_prij` víc než [MAX_ZPETNE_DATOVANI_S] před `dat_trzby`
-     * (zpětné datování do platnosti prošlého certifikátu) → `false`; hranice včetně. Horní mez není (hodiny zařízení
-     * pozadu, opakování s původním `dat_prij`).
-     */
-    @Test
-    fun zpetneDatovaneDatPrijNeniOvereno() {
-        assertEquals(true, over(prijato, DAT_PRIJ + MAX_ZPETNE_DATOVANI_S))
-        assertEquals(false, over(prijato, DAT_PRIJ + MAX_ZPETNE_DATOVANI_S + 1))
-        assertEquals(false, over(prijato, DAT_PRIJ + 365L * MAX_ZPETNE_DATOVANI_S))
-        // hodiny zařízení při prodeji pozadu (dat_trzby dávno před dat_prij) – bez horní meze
-        assertEquals(true, over(prijato, DAT_PRIJ - 30L * MAX_ZPETNE_DATOVANI_S))
-        assertEquals(true, over(prijato, 0))
     }
 
     @Test

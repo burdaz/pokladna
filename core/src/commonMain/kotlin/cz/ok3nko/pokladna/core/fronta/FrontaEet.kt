@@ -781,8 +781,7 @@ internal class FrontaEet(
             // čas odpovědi hned po návratu z `odesli`, před ověřením podpisu a klasifikací (docs/29 kap. 10.1 bod 3)
             val tedOdpovedi = hodiny.ted()
             val monoOdpovedi = hodiny.monotonicMs()
-            val kOvereni = OdpovedKOvereni(o, t.datTrzby)
-            val podpisOveren: Boolean? = zdrojOvereni.overeno(kOvereni)
+            val podpisOveren: Boolean? = zdrojOvereni.overeno(o)
             logPodpisuOdpovedi(log, o, podpisOveren)
             val v = Klasifikace.vyhodnot(o, zprava.uuidZpravy, prostredi, podpisOveren)
             val prijeti = (v as? Vysledek.Prijato)?.let {

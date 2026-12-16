@@ -28,10 +28,6 @@ import kotlin.test.assertTrue
 
 /** docs/28 kap. 10.3: B-2 jako 3. vrstva v core (BranaB2CoreTest), vazba na ověření podpisu (BranaB2VazbaTest). */
 class BranaB2Test {
-    private companion object {
-        const val DAT_TRZBY = 1_800_000_000L
-    }
-
     private val uuid = "3f1a2b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b"
     private val prijatoProd = OdeslaniVysledek(
         EetResult.Prijato(
@@ -89,9 +85,8 @@ class BranaB2Test {
             OdeslaniVysledek(EetResult.Nedoruceno(DuvodNedoruceni.SIT, "x", null, null), 0, 0),
             OdeslaniVysledek(EetResult.SoapFault(DruhFaultu.SERVER, "s", "x", 500, null), 0, 0),
         )
-        for (o in vstupy) assertTrue(ZdrojOvereniPodpisu.VYCHOZI.overeno(OdpovedKOvereni(o, DAT_TRZBY)) != true)
-        val k = OdpovedKOvereni(prijatoProd, DAT_TRZBY)
-        assertTrue(ZdrojOvereniPodpisu.zdrojOvereniPro(PRODUKCE).overeno(k) != true)
+        for (o in vstupy) assertTrue(ZdrojOvereniPodpisu.VYCHOZI.overeno(o) != true)
+        assertTrue(ZdrojOvereniPodpisu.zdrojOvereniPro(PRODUKCE).overeno(prijatoProd) != true)
     }
 
     /**
@@ -105,10 +100,14 @@ class BranaB2Test {
         assertFalse(PolitikaProstredi.OSTRY_PROVOZ_CORE)
         val z = ZdrojOvereniPodpisu.zdrojOvereniPro(PRODUKCE)
         assertNotSame(ZdrojOvereniPodpisu.VYCHOZI, z)
-        assertEquals(false, z.overeno(OdpovedKOvereni(prijatoProd, DAT_TRZBY))) // výchozí podpis (NEPROVEDENO)
+        assertEquals(false, z.overeno(prijatoProd)) // výchozí podpis (NEPROVEDENO)
         val r = prijatoProd.result as EetResult.Prijato
         val overenJinde = OdeslaniVysledek(r.copy(podpis = OdpovedPgVektor.overen), 10, 100)
-        assertEquals(false, z.overeno(OdpovedKOvereni(overenJinde, DAT_TRZBY)))
+        assertEquals(false, z.overeno(overenJinde))
+        // kontrola (op 4): týž `Overen` se shodnými hodnotami zdroj přijme – `false` výše je jen nesouhlas hodnot
+        val pravy = OdpovedPgVektor.prijato(PLAYGROUND)
+        assertEquals(true, z.overeno(OdpovedPgVektor.vysledek(pravy)))
+        assertEquals(true, z.overeno(OdpovedPgVektor.vysledek(pravy.copy(podpis = OdpovedPgVektor.overen))))
     }
 
     @Test
