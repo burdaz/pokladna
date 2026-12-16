@@ -1173,7 +1173,9 @@ Verdikty: oponent „schválit“, kontrolor-eet „schválit“, bezpecak „sc
 
 ### 17.6 Review implementace 7a
 
-Stav testů na zařízení zatím nevyplněn (doplní řídicí session do `09`).
+**Testy na zařízení ([MERGE] splněno, podrobně `09` kap. 9):** `:core:connectedAndroidDeviceTest` s konečným kódem (klíč značky HMAC) Motorola 1267/0, emulátor API 31 po rebase na `main` 7a7f83b 1472/0 (kontrakt 13, doplňky 25, hodiny). `SpanekHodinTest` na Motorole PROŠLO (spánek ≈ 8 h 50 min, Δelapsed − Δwall = 0 ms), příznak spánku zůstává `false` (Q5 B). `StavFrontyTest.opakovana8D3` je na API 31 nestabilní i nad čistým `main` (chyba PR 6, mimo 7a).
+
+**Odchylka po review – klíč značky (k potvrzení autorem):** kontrola klíčů K1 zakazuje AES `PURPOSE_ENCRYPT`, proto HMAC-SHA256 `PURPOSE_SIGN` (kap. 3.2); bezpecak doporučil před výjimkou v K1.
 
 | Zdroj | Nález | Řešení |
 |---|---|---|
