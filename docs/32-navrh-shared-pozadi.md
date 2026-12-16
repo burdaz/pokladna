@@ -1262,6 +1262,40 @@ Zaměření autora 16. 12. 2026: co nejdřív funkční aplikace pro stánkaře,
 
 **Dopady:** `28` kap. 7.3 – `POPREDI` jen při odemčeném telefonu a viditelné aplikaci (EET-7).
 
+### 17.8 Implementace 7d2 (16. 12. 2026)
+
+Review: oponent, kontrolor-eet (odesílání), bezpecak (WorkManager, manifest, závislosti) nad diffem 7d2 – nic [BLOKUJE] ani [KRITICKÉ]. Device testy `:shared:connectedAndroidDeviceTest` na emulátoru API 31: 252 testů, 0 selhání.
+
+**Odchylky od návrhu:**
+
+| # | Odchylka | Důvod / dopad |
+|---|---|---|
+| I-8 | přijímač změny času (kap. 4.4, 7.4) neimplementován | MVP; `prepocitejCas()` volá každý návrat do popředí |
+| I-9 | omezení přímých notifikací 1×/24 h souborem (`OmezeniNotifikaci`, výjimka Z12) vynecháno | pevné ID + `setOnlyAlertOnce` + nezobrazovat znovu aktivní notifikaci; po zavření uživatelem se může zobrazit znovu s dalším během workeru |
+| I-10 | navíc odebrána `androidx.room.MultiInstanceInvalidationService` (tranzitivně z `work-runtime`, `directBootAware` – M3) | WorkManager více instancí DB nepoužívá |
+| I-11 | odebrání meta-data `WorkManagerInitializer` i v manifestu `androidApp` | lint `RemoveWorkManagerInitializer` čte jen manifest aplikace |
+| I-12 | „evidence neběží“ při `SchemaNeodpovida` | doplní se po 7b (výsledek v `OtevreniVysledek` zatím není); notifikace v PRODUKCI platí pro každý výsledek kromě `Ok`, `Chybi` a `NedostupnaDoOdemceni` |
+| I-13 | `UpozorneniWorkerTest`, `ZablokovanoPersistovanaPraceTest`, `RelaceDbZarizeniTest`, `SitCallbackTest` (kap. 11.1) nenapsány; cesta `Ok` workeru bez testu | zablokovaný graf kryje `WorkerFactoryTest`; cestu `Ok` a doslání ověřují ruční scénáře R-3, R-4, R-6 |
+| I-14 | `androidx.sqlite` bez `strictly` | v grafu zůstává 2.7.1 (Room 2.7.0 chce 2.5.0, vyřeší se výš) |
+
+**Doplněno z review:**
+
+- **Pojistný plán pro tržbu v letu** (oponent STŘEDNÍ): `core` plánuje až po výsledku prvního pokusu – prodej a okamžité zavření aplikace by nechaly tržbu bez plánu ve WorkManageru do pojistky 6 h. `RelaceDb` při nárůstu `cekajici` naplánuje pozadí za 60 s; plán z `core` ho po výsledku nahradí. Čistší je `naplanuj` na začátku prvního pokusu ve `FrontaEet` → Dopad `28`.
+- **R7 se neztratí** (kontrolor-eet STŘEDNÍ): `UpozorneniWorker` vrací `retry` při vypršení čekání na přepočet stavu, `ChybaIo`, `NedostupnaDoOdemceni` a výjimce (jinak by úloha skončila SUCCEEDED a stejnou hranici by už nikdo nenaplánoval); „evidence neběží“ v PRODUKCI pro každé neotevření kromě výše uvedených (`22` kap. 15).
+- `naplanujNejvyse` porovnává čas zadání plánu, ne jeho termín (oponent NÍZKÉ).
+
+**Zapsané nálezy NÍZKÉ (neřešit teď):**
+
+- `onBlockedStatusChanged` na pozadí může hlásit odblokování podle stavu aplikace (Doze, standby) jako obnovení sítě → zbytečný expedited `eet-sit` a zrušení backoffu `NEDORUCENO`; ověřit na Motorole (oponent).
+- `eet-sit` s `KEEP` zahodí nové obnovení, dokud předchozí čeká nebo běží; uplatní se plán z `core` (≤ 10 min) (kontrolor-eet).
+- Odebrání komponent WorkManageru jen v manifestu `shared`, `androidApp` závisí na `work-runtime` i přímo – regresi chytí M3/M4/M5/M8 v CI (bezpecak).
+- `NoOpWorker` po přechodné výjimce v továrně ukončí jednorázovou práci `failure` – doslání převezme pojistka nebo popředí (bezpecak).
+- Bez žádosti o `POST_NOTIFICATIONS` (fáze 4, Q7 A) se na Androidu 13+ upozornění R7 a „evidence neběží“ nezobrazí, jen zalogují (bezpecak, kontrolor-eet).
+- Smíšené verze `lifecycle-livedata` ve verification-metadata (bezpecak).
+- Negativní kontrola `Thread.sleep(300)` v `PlanovacWorkManagerTest` (oponent).
+
+**Dopady:** `28` – `naplanuj` na začátku prvního pokusu (nahradí pojistný plán v `RelaceDb`); `12` fáze 4 – žádost o `POST_NOTIFICATIONS` je podmínkou funkčního R7 na Androidu 13+.
+
 ---
 
 ## Odkazy
