@@ -57,11 +57,12 @@ ZAKAZANE_KOMPONENTY = (
     "androidx.work.impl.WorkManagerInitializer",
 )
 M10_VZOR = r"setForeground\(|setForegroundAsync\(|getForegroundInfo"
+# Všechny zdroje modulů (`<modul>/src/…`) kromě testových sad (`*Test`, `test`, `testDebug`; ukotveno na modul, vnořený
+# adresář `src/jvmTest` uvnitř produkční sady se nevyjímá). Nový adresář zdrojů (např. core/src/jvmCommon, který jde
+# přes srcDir do androidMain) tak nikdy nevypadne; testové jvmCommonTest sedí na `*Test`.
 M10_CESTY = (
-    ":(glob)**/src/*Main/**/*.kt", ":(glob)**/src/*Main/**/*.java",
-    ":(glob)androidApp/src/main/**/*.kt", ":(glob)androidApp/src/main/**/*.java",
-    ":(glob)androidApp/src/debug/**/*.kt", ":(glob)androidApp/src/debug/**/*.java",
-    ":(glob)androidApp/src/release/**/*.kt", ":(glob)androidApp/src/release/**/*.java",
+    ":(glob)*/src/**/*.kt", ":(glob)*/src/**/*.java",
+    ":(exclude,glob)*/src/*Test/**", ":(exclude,glob)*/src/test/**", ":(exclude,glob)*/src/testDebug/**",
 )
 
 
@@ -93,10 +94,21 @@ class Uzel:
         return [d for d in self.deti if d.tag == tag]
 
 
-RE_E = re.compile(r"^(\s*)E: (\S+) \(line=(\d+)\)\s*$")
-RE_A = re.compile(r"^(\s*)A: ([^=]*)=(.*)$")
+# Přísná gramatika řádků `aapt2 dump xmltree` (bezpecak B): řádek se dělí jen na "\n" (U+2028, U+0085 a další
+# znaky, na které dělí str.splitlines(), zůstávají v hodnotě); cokoli mimo tyto tvary = ChybaNastroje.
+RE_N = re.compile(r"^( *)N: ([^\s=]*)=(\S*) \(line=\d+\)$")
+RE_E = re.compile(r"^( *)E: (\S+) \(line=(\d+)\)$")
+RE_A = re.compile(r"^( *)A: ([^\s=\"]+)=(.*)$")
 RE_ID = re.compile(r"\(0x[0-9a-fA-F]+\)$")
 RAW_DELIC = '" (Raw: "'
+# netextové hodnoty (bez uvozovek): boolean, celé číslo dec/hex, odkaz na zdroj/atribut, typované hodnoty
+RE_NETEXT = re.compile(
+    r"^(?:true|false|-?\d+|0x[0-9a-fA-F]+|[@?]0x[0-9a-fA-F]{8}|@null|-?\d+(?:\.\d+)?(?:dp|sp|px|pt|in|mm|%|f)?"
+    r"|\(type 0x[0-9a-fA-F]+\)0x[0-9a-fA-F]+)$")
+
+
+def kratce(radek):
+    return repr(radek[:100])
 
 
 def jmeno_atributu(lhs):
@@ -107,30 +119,42 @@ def jmeno_atributu(lhs):
     return lhs
 
 
-def hodnota_atributu(zbytek):
-    """Hodnota z `A: …=zbytek`. Textová hodnota je `"h"` nebo `"h" (Raw: "h")`; Raw se musí shodovat s hodnotou
-    a oddělovač musí být jednoznačný (jinak ChybaNastroje – raději odmítnout než tiše přijmout).
-    Netextové hodnoty (`true`, `0x…`, `@0x…`) se vrací beze změny."""
-    z = zbytek.strip()
-    if not z.startswith('"'):
+def hodnota_atributu(zbytek, radek):
+    """Hodnota z `A: …=zbytek`. Textová hodnota je `"h" (Raw: "h")` (jen prázdná i `""`); Raw se musí shodovat s hodnotou
+    a oddělovač musí být jednoznačný (#78). Netextová hodnota (bez uvozovek) jen z gramatiky RE_NETEXT (bezpecak B).
+    Cokoli jiného = ChybaNastroje (raději odmítnout než tiše přijmout)."""
+    z = zbytek
+    if z.startswith('"'):
+        if z.endswith('")') and RAW_DELIC in z:
+            if z.count(RAW_DELIC) != 1:
+                raise ChybaNastroje("výstup aapt2: nejednoznačná hodnota atributu s (Raw: …): %s" % kratce(radek))
+            hodnota, raw = z[1:-2].split(RAW_DELIC)
+            if hodnota != raw:
+                raise ChybaNastroje("výstup aapt2: hodnota atributu se neshoduje s Raw: %s" % kratce(radek))
+            return hodnota
+        if z == '""':  # prázdná hodnota; neprázdný text bez Raw by šel podvrhnout přes LF (bezpecak)
+            return ""
+        raise ChybaNastroje("výstup aapt2: neočekávaný tvar hodnoty atributu: %s" % kratce(radek))
+    if RE_NETEXT.match(z):
         return z
-    if z.endswith('")') and RAW_DELIC in z:
-        if z.count(RAW_DELIC) != 1:
-            raise ChybaNastroje("výstup aapt2: nejednoznačná hodnota atributu s (Raw: …)")
-        hodnota, raw = z[1:-2].split(RAW_DELIC)
-        if hodnota != raw:
-            raise ChybaNastroje("výstup aapt2: hodnota atributu se neshoduje s Raw")
-        return hodnota
-    if len(z) >= 2 and z.endswith('"') and "(Raw: " not in z:
-        return z[1:-1]
-    raise ChybaNastroje("výstup aapt2: neočekávaný tvar hodnoty atributu")
+    raise ChybaNastroje("výstup aapt2: hodnota atributu mimo gramatiku: %s" % kratce(radek))
 
 
 def parsuj_xmltree(text):
-    """Strom elementů z `aapt2 dump xmltree` (odsazení: potomek +4, atributy elementu +2)."""
+    """Strom elementů z `aapt2 dump xmltree` (odsazení: potomek +4, atributy elementu +2).
+
+    Přísně: řádky jen N:/E:/A: (a jediný prázdný řádek na konci), duplicitní atribut, atribut s jiným odsazením
+    než element + 2 a hodnota mimo gramatiku jsou ChybaNastroje (nikdy tiché přeskočení nebo přepsání).
+    """
     koren = None
     zasobnik = []  # (odsazení, uzel)
-    for radek in text.splitlines():
+    radky = text.split("\n")
+    if radky and radky[-1] == "":
+        radky.pop()
+    for radek in radky:
+        m = RE_N.match(radek)
+        if m:
+            continue
         m = RE_E.match(radek)
         if m:
             odsazeni = len(m.group(1))
@@ -146,37 +170,67 @@ def parsuj_xmltree(text):
             zasobnik.append((odsazeni, uzel))
             continue
         m = RE_A.match(radek)
-        if m and zasobnik:
-            zasobnik[-1][1].atr[jmeno_atributu(m.group(2))] = hodnota_atributu(m.group(3))
+        if m:
+            if not zasobnik:
+                raise ChybaNastroje("výstup aapt2: atribut mimo element: %s" % kratce(radek))
+            odsazeni_elementu, uzel = zasobnik[-1]
+            if len(m.group(1)) != odsazeni_elementu + 2:
+                raise ChybaNastroje("výstup aapt2: atribut má jiné odsazení než element + 2: %s" % kratce(radek))
+            nazev = jmeno_atributu(m.group(2))
+            if nazev in uzel.atr:
+                raise ChybaNastroje("výstup aapt2: duplicitní atribut %s v elementu %s: %s" % (nazev, uzel.tag, kratce(radek)))
+            uzel.atr[nazev] = hodnota_atributu(m.group(3), radek)
+            continue
+        raise ChybaNastroje("výstup aapt2: neznámý tvar řádku: %s" % kratce(radek))
     if koren is None:
         raise ChybaNastroje("výstup aapt2 neobsahuje žádný element")
     return koren
 
 
-RE_ZDROJ = re.compile(r"^\s*resource (0x[0-9a-fA-F]+) (\S+)\s*$")
-RE_SOUBOR = re.compile(r"\(file\) (\S+)")
-RE_BOOL = re.compile(r"^\s+\([^)]*\) (true|false)\s*$")
+RE_ZDROJ = re.compile(r"^( *)resource (0x[0-9a-fA-F]+) (\S+)$")
+RE_ZDROJ_VOLNE = re.compile(r"^\s*resource\s")
+RE_SOUBOR = re.compile(r"^( +)\([^)]*\) \(file\) (\S+)(?: type=\S+)?$")
+RE_SOUBOR_VOLNE = re.compile(r"^\s*\([^)]*\) \(file\)")
+RE_BOOL = re.compile(r"^( +)\([^)]*\) (true|false)$")
+RE_BOOL_VOLNE = re.compile(r"^\s*\([^)]*\) (?:true|false)\s*$")
 
 
 def parsuj_zdroje(text):
-    """id -> (jméno např. xml/foo, [cesty souborů], [boolean hodnoty všech konfigurací]) z `aapt2 dump resources`."""
+    """id -> (jméno např. xml/foo, [cesty souborů], [boolean hodnoty všech konfigurací]) z `aapt2 dump resources`.
+
+    Přísně (bezpecak): duplicitní id nebo jméno zdroje a řádky `resource …`, `(file)`, boolean mimo očekávaný tvar
+    a odsazení (hodnota přímo pod `resource`, odsazení + 2) jsou ChybaNastroje – řetězec s LF nesmí podvrhnout
+    zdroj ani jeho hodnotu. Ostatní řádky (řetězce, styly…) se přeskakují."""
     zdroje = {}
+    jmena = set()
     aktualni = None
-    for radek in text.splitlines():
+    odsazeni_zdroje = 0
+    for radek in text.split("\n"):
         m = RE_ZDROJ.match(radek)
         if m:
-            aktualni = (m.group(2), [], [])
-            zdroje[m.group(1).lower()] = aktualni
+            id_zdroje = m.group(2).lower()
+            if id_zdroje in zdroje or m.group(3) in jmena:
+                raise ChybaNastroje("výstup aapt2 dump resources: duplicitní zdroj: %s" % kratce(radek))
+            aktualni = (m.group(3), [], [])
+            odsazeni_zdroje = len(m.group(1))
+            zdroje[id_zdroje] = aktualni
+            jmena.add(m.group(3))
             continue
-        if aktualni is None:
-            continue
-        m = RE_SOUBOR.search(radek)
+        if RE_ZDROJ_VOLNE.match(radek):
+            raise ChybaNastroje("výstup aapt2 dump resources: řádek zdroje mimo očekávaný tvar: %s" % kratce(radek))
+        m = RE_SOUBOR.match(radek)
+        if m is None:
+            m = RE_BOOL.match(radek)
+            pole = 2
+        else:
+            pole = 1
         if m:
-            aktualni[1].append(m.group(1))
+            if aktualni is None or len(m.group(1)) != odsazeni_zdroje + 2:
+                raise ChybaNastroje("výstup aapt2 dump resources: hodnota zdroje s jiným odsazením: %s" % kratce(radek))
+            aktualni[pole].append(m.group(2))
             continue
-        m = RE_BOOL.match(radek)
-        if m:
-            aktualni[2].append(m.group(1))
+        if RE_SOUBOR_VOLNE.match(radek) or RE_BOOL_VOLNE.match(radek):
+            raise ChybaNastroje("výstup aapt2 dump resources: hodnota zdroje mimo očekávaný tvar: %s" % kratce(radek))
     return zdroje
 
 
@@ -482,7 +536,7 @@ def kontrola_zdroju():
     if seznam.returncode != 0:
         raise ChybaNastroje("git ls-files selhal (M10)")
     if not seznam.stdout.strip():
-        raise ChybaNastroje("M10: žádné soubory v rozsahu *Main (přejmenovaný modul by pravidlo tiše vypnul)")
+        raise ChybaNastroje("M10: žádné soubory v rozsahu <modul>/src (přejmenovaný modul by pravidlo tiše vypnul)")
     p = subprocess.run(["git", "grep", "-n", "-E", "-e", M10_VZOR, "--"] + list(M10_CESTY), cwd=top,
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if p.returncode == 1:
@@ -686,6 +740,10 @@ class Raw(str):
     """Hodnota atributu bez uvozovek (číslo, boolean, odkaz)."""
 
 
+class BezRaw(str):
+    """Textová hodnota vypsaná bez (Raw: "…")."""
+
+
 class RawJiny(str):
     """Textová hodnota, jejíž část (Raw: "…") se liší od hodnoty (výpis aapt2 se nesmí tiše přijmout)."""
 
@@ -710,6 +768,8 @@ def vykresli(uzel, odsazeni=2):
             rhs = str(hodnota)
         elif isinstance(hodnota, bool):
             rhs = "true" if hodnota else "false"
+        elif isinstance(hodnota, BezRaw):
+            rhs = '"%s"' % hodnota
         elif isinstance(hodnota, RawJiny):
             rhs = '"%s" (Raw: "%s")' % (hodnota, hodnota.raw)
         else:
@@ -1107,10 +1167,83 @@ def samotest(skript):
             {"android:label": RawJiny("Pokladna", "Jina")}))
         apk_pripad("hodnota s nejednoznačným Raw oddělovačem = chyba nástroje", 2, lambda o: app(o)["atr"].update(
             {"android:label": 'a" (Raw: "a'}))
+        # textová hodnota bez Raw jen prázdná (jinak by LF podvrhl atribut; bezpecak)
+        apk_pripad("prázdná hodnota bez Raw je OK", 0, lambda o: app(o)["atr"].update({"android:label": BezRaw("")}))
+        apk_pripad("prázdná hodnota s Raw je OK", 0, lambda o: app(o)["atr"].update({"android:label": ""}))
+        apk_pripad("neprázdná hodnota bez Raw = chyba nástroje", 2, lambda o: app(o)["atr"].update(
+            {"android:label": BezRaw("Pokladna")}))
+
+        def podvrh_allow_backup(o, hodnota):
+            app(o)["atr"].pop("android:allowBackup")
+            app(o)["atr"]["android:label"] = hodnota(
+                'x"\n' + " " * 8 + "A: " + ANDROID_NS + ":allowBackup(0x01010003)=false\n" + " " * 8 + 'A: foo="y')
+
+        apk_pripad("podvržený allowBackup přes LF v hodnotě bez Raw = chyba nástroje", 2,
+                   lambda o: podvrh_allow_backup(o, BezRaw))
+        apk_pripad("podvržený allowBackup přes LF v hodnotě s Raw = chyba nástroje", 2,
+                   lambda o: podvrh_allow_backup(o, str))
+        # přísný parser aapt2 dump resources: podvržený/duplicitní zdroj a hodnota se špatným odsazením (bezpecak)
+        def pridej_zdroje(o, *radky):
+            o["resources"] += "\n".join(radky) + "\n"
+
+        apk_pripad("zdroje: nový bool zdroj se správným odsazením je OK", 0, lambda o: pridej_zdroje(
+            o, "      resource 0x7f040001 bool/x", "        () true"))
+        apk_pripad("zdroje: duplicitní id se `() true` = chyba nástroje", 2, lambda o: pridej_zdroje(
+            o, "      resource 0x7f0f0002 bool/x", "        () true"))
+        apk_pripad("zdroje: duplicitní id s jiným zápisem hex = chyba nástroje", 2, lambda o: pridej_zdroje(
+            o, "      resource 0x7F0F0002 bool/x", "        () true"))
+        apk_pripad("zdroje: duplicitní jméno = chyba nástroje", 2, lambda o: pridej_zdroje(
+            o, "      resource 0x7f040001 xml/network_security_config"))
+        apk_pripad("zdroje: bool se špatným odsazením = chyba nástroje", 2, lambda o: pridej_zdroje(
+            o, "      resource 0x7f040001 bool/x", "          () true"))
+        apk_pripad("zdroje: bool mimo resource = chyba nástroje", 2, lambda o: o.update(
+            {"resources": "        () true\n" + o["resources"]}))
+        apk_pripad("zdroje: (file) se špatným odsazením = chyba nástroje", 2, lambda o: pridej_zdroje(
+            o, "      resource 0x7f040001 xml/x", "      () (file) res/x.xml type=XML"))
+        apk_pripad("zdroje: řádek resource mimo tvar = chyba nástroje", 2, lambda o: pridej_zdroje(
+            o, "      resource 0x7f040001"))
+        apk_pripad("zdroje: bool s jinou hodnotou = chyba nástroje", 2, lambda o: pridej_zdroje(
+            o, "      resource 0x7f040001 bool/x", "        () true  "))
         apk_pripad("M9 prázdné paths", 1, lambda o: o[o["_cesty"]["filekit_file_paths"]]["deti"].clear(), "M9")
         apk_pripad("M9 provider chybí", 1, lambda o: app(o)["deti"].remove(najdi(app(o), "provider", FILEKIT_PROVIDER)), "M9")
         apk_pripad("M9 provider ukazuje na jiný zdroj", 1, lambda o: najdi(app(o), "provider", FILEKIT_PROVIDER)["deti"][0][
             "atr"].update({"android:resource": Raw("@0x7f0f0000")}), "M9")
+        # přísný parser výpisu xmltree (bezpecak B): podvržený atribut, neznámý řádek, duplicita, hodnota mimo gramatiku
+        def text_manifestu(o, uprava):
+            o["AndroidManifest.xml"] = uprava(vykresli_dump(man(o)))
+
+        odsaz_atr = " " * 12  # atributy komponenty v application
+        pod_exported = ANDROID_NS + ":exported(0x01010010)=false"
+        apk_pripad("parser: hodnota s \\n a podvržený řádek (neuzavřený řetězec)", 2, lambda o: pridej_app(o, E("service", {
+            "android:name": "x.Sluzba", "android:exported": True,
+            "android:label": "x\n" + odsaz_atr + "A: " + pod_exported})))
+        apk_pripad("parser: hodnota s \\n, uzavřená uvozovka, podvržený exported (duplicita)", 2, lambda o: pridej_app(
+            o, E("service", {"android:name": "x.Sluzba", "android:exported": True,
+                             "android:label": 'x"\n' + odsaz_atr + "A: " + pod_exported + "\n" + odsaz_atr + 'A: foo="y'})))
+        apk_pripad("parser: hodnota s \\n, podvržený exported u komponenty bez exported", 2, lambda o: pridej_app(
+            o, E("service", {"android:name": "x.Sluzba",
+                             "android:label": 'x"\n' + odsaz_atr + "A: " + pod_exported + "\n" + odsaz_atr + 'A: foo="y'},
+                 [E("intent-filter", {}, [E("action", {"android:name": "x"})])])))
+        apk_pripad("parser: U+2028 v hodnotě nepodvrhne atribut (exportovaná služba zůstane exported=true)", 1,
+                   lambda o: pridej_app(o, E("service", {
+                       "android:name": "x.Sluzba", "android:exported": True,
+                       "android:label": "x " + odsaz_atr + "A: " + pod_exported})), "M4")
+        apk_pripad("parser: U+0085 v hodnotě nepodvrhne atribut", 1, lambda o: pridej_app(o, E("service", {
+            "android:name": "x.Sluzba", "android:exported": True,
+            "android:label": "x\u0085" + odsaz_atr + "A: " + pod_exported})), "M4")
+        apk_pripad("parser: neznámý tvar řádku", 2, lambda o: text_manifestu(o, lambda t: t + "Z: neco\n"))
+        apk_pripad("parser: prázdný řádek uprostřed", 2, lambda o: text_manifestu(o, lambda t: t.replace(
+            "  E: manifest", "\n  E: manifest", 1)))
+        apk_pripad("parser: text T: (neznámý tvar)", 2, lambda o: text_manifestu(o, lambda t: t + "      T: 'x'\n"))
+        apk_pripad("parser: duplicitní atribut", 2, lambda o: text_manifestu(o, lambda t: t.replace(
+            '    A: package=', '    A: package="x" (Raw: "x")\n    A: package=', 1)))
+        apk_pripad("parser: hodnota atributu mimo gramatiku", 2, lambda o: text_manifestu(o, lambda t: t.replace(
+            "=31\n", "=maybe\n", 1)))
+        apk_pripad("parser: neuzavřený řetězec", 2, lambda o: text_manifestu(o, lambda t: t.replace(
+            '(Raw: "cz.ok3nko.pokladna")', '(Raw: "cz.ok3nko.pokladna', 1)))
+        apk_pripad("parser: špatné odsazení atributu", 2, lambda o: text_manifestu(o, lambda t: t + "   A: x=true\n"))
+        apk_pripad("parser: atribut mimo element", 2, lambda o: text_manifestu(o, lambda t: "A: x=true\n" + t))
+        apk_pripad("parser: dva kořenové elementy", 2, lambda o: text_manifestu(o, lambda t: t + "  E: manifest (line=9)\n"))
         # chyby prostředí (exit 2)
         apk_pripad("chyba: chybí zdroj v APK", 2, lambda o: o.pop(o["_cesty"]["network_security_config"]))
         apk_pripad("chyba: odkaz na neexistující zdroj", 2, lambda o: app(o)["atr"].update(
@@ -1221,6 +1354,15 @@ def samotest(skript):
         zdroj_pripad("M10 getForegroundInfo v eet/jvmMain", 1, "eet/src/jvmMain/kotlin/B.kt", "override suspend fun getForegroundInfo()", "M10")
         zdroj_pripad("M10 getForegroundInfo v androidApp/main", 1, "androidApp/src/main/kotlin/B.kt", "fun getForegroundInfo()", "M10")
         zdroj_pripad("M10 setForeground( v androidApp/debug (Java)", 1, "androidApp/src/debug/java/B.java", "w.setForeground(i);", "M10")
+        zdroj_pripad("M10 setForeground( v core/jvmCommon (srcDir do androidMain)", 1, "core/src/jvmCommon/kotlin/B.kt",
+                     "w.setForeground(info)", "M10")
+        zdroj_pripad("M10 setForeground( v eet/jvmCommon", 1, "eet/src/jvmCommon/kotlin/B.kt", "w.setForeground(info)", "M10")
+        zdroj_pripad("M10 v core/jvmCommonTest (testová sada) povoleno", 0, "core/src/jvmCommonTest/kotlin/B.kt",
+                     "w.setForeground(info)")
+        zdroj_pripad("M10 v androidApp/testDebug povoleno", 0, "androidApp/src/testDebug/kotlin/B.kt", "w.setForeground(info)")
+        zdroj_pripad("M10 ve vnořeném src/jvmTest uvnitř produkční sady", 1,
+                     "shared/src/androidMain/kotlin/src/jvmTest/B.kt", "w.setForeground(info)", "M10")
+        zdroj_pripad("M10 v novém adresáři zdrojů", 1, "shared/src/nova/kotlin/B.kt", "w.setForeground(info)", "M10")
         zdroj_pripad("M10 v testu povoleno", 0, "shared/src/androidHostTest/kotlin/B.kt", "w.setForeground(info)")
         zdroj_pripad("M10 setForegroundX bez závorky povoleno", 0, "shared/src/androidMain/kotlin/B.kt", "val setForegroundColor = 1")
         # chyba: prázdný rozsah (žádné zdroje *Main)
