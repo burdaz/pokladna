@@ -13,9 +13,11 @@ class KonfiguraceSchemaTest {
     private val chk = "CHECK constraint failed"
     private val z = "cislo zarizeni neodpovida prostredi"
 
+    /** Limity prodejce (docs/34 kap. 3.2, docs/35 kap. 3.4a): délky, CZ IBAN (24 znaků, za CZ číslice), bez NUL. */
     @Test
     fun checkProdejce() = sDb { t ->
         val r = t.prodejceRadek()
+        val nul = "'a' || char(0) || 'b'"
         for (prepis in listOf(
             "id" to "2",
             "ico" to "'1234567'",
@@ -23,17 +25,103 @@ class KonfiguraceSchemaTest {
             "ico" to "'123456789'",
             "iban" to "'CZ12345678901'",
             "iban" to "'${"C".repeat(35)}'",
+            "iban" to "'CZ650800000019200014539'",
+            "iban" to "'CZ65080000001920001453990'",
+            "iban" to "'cz6508000000192000145399'",
+            "iban" to "'SK6508000000192000145399'",
+            "iban" to "'CZ65080000001920001453 9'",
+            "iban" to "'CZ650800000019200014539A'",
+            "iban" to "'DE89370400440532013000'",
             "qr_zprava" to "'a*b'",
             "qr_zprava" to "'${"x".repeat(61)}'",
+            "qr_zprava" to "''",
+            "qr_zprava" to nul,
+            "jmeno" to "''",
+            "jmeno" to "'${"j".repeat(101)}'",
+            "jmeno" to nul,
+            "adresa" to "''",
+            "adresa" to "'${"a".repeat(201)}'",
+            "adresa" to nul,
+            "provozovna" to "''",
+            "provozovna" to "'${"p".repeat(101)}'",
+            "provozovna" to nul,
+            "text_paticka" to "''",
+            "text_paticka" to "'${"t".repeat(201)}'",
+            "text_paticka" to nul,
+            "vychozi_popis" to "''",
+            "vychozi_popis" to "'${"v".repeat(101)}'",
+            "vychozi_popis" to nul,
         )) {
             t.odmitneSql(chk, t.insert("prodejce", r + prepis), "prodejce")
         }
         t.vloz(
             "prodejce",
             r + ("ico" to "'12345678'") + ("iban" to "'CZ6508000000192000145399'") +
-                ("qr_zprava" to "'${"x".repeat(60)}'"),
+                ("qr_zprava" to "'${"x".repeat(60)}'") + ("jmeno" to "'${"j".repeat(100)}'") +
+                ("adresa" to "'${"á".repeat(200)}'") + ("provozovna" to "'${"p".repeat(100)}'") +
+                ("text_paticka" to "'${"t".repeat(200)}'") + ("vychozi_popis" to "'${"v".repeat(100)}'"),
         )
         assertEquals(1L, t.pocet("prodejce"))
+    }
+
+    /**
+     * docs/35 kap. 3.4a (P6): IBAN přesně 24 znaků, „CZ“ a 22 ASCII číslic – písmena kdekoli za CZ, ne-ASCII číslice,
+     * bílé znaky ne; textová pole bez NUL i na konci (length() končí na NUL, hlídá instr nad BLOB); totéž v UPDATE
+     * i v upsertu labelu ulozitProdejce.
+     */
+    @Test
+    fun prodejceIbanANul() = sDb { t ->
+        val r = t.prodejceRadek()
+        val platny = "CZ6508000000192000145399"
+        for (iban in listOf(
+            "CZ12AB000000192000145399",
+            "CZAB08000000192000145399",
+            // plnošířkové číslice U+FF19 a arabsko-indická číslice U+0669
+            "CZ65080000001920001453９９",
+            "CZ650800000019200014539٩",
+            "CZ6508000000192000145\n99",
+            "CZ6508000000192000145\t99",
+            " CZ650800000019200014539",
+            "CZ-508000000192000145399",
+            "CZ+508000000192000145399",
+        )) {
+            t.odmitneSql(chk, t.insert("prodejce", r + ("iban" to lit(iban))), "prodejce")
+        }
+        for (s in listOf("jmeno", "adresa", "provozovna", "text_paticka", "vychozi_popis", "qr_zprava")) {
+            for (nul in listOf("'ab' || char(0)", "'ab' || char(0) || 'c'", "char(0) || 'ab'", "char(0)")) {
+                t.odmitneSql(chk, t.insert("prodejce", r + (s to nul)), "prodejce")
+            }
+        }
+        t.vloz("prodejce", r + ("iban" to lit(platny)))
+        // UPDATE a upsert (DO UPDATE) drží stejné CHECKy
+        t.odmitneSql(chk, "UPDATE prodejce SET iban = 'CZ12AB000000192000145399'", "prodejce")
+        t.odmitneSql(chk, "UPDATE prodejce SET jmeno = 'x' || char(0)", "prodejce")
+        val q = t.db.konfiguraceQueries
+        t.odmitne(chk, "prodejce") {
+            q.ulozitProdejce("A", null, "Adresa", null, null, null, "CZ12AB000000192000145399", null, 2)
+        }
+        // Vázaný parametr s NUL: JVM ho předá celý a CHECK ho odmítne; nativní driver iOS ho na NUL tiše ořízne
+        // a uloží začátek (Android neověřeno). NUL se do DB nedostane; ořez na iOS musí zachytit API.
+        val nul: List<Triple<String, String, () -> Unit>> = listOf(
+            Triple("jmeno", "A", { q.ulozitProdejce("A\u0000B", null, "Adresa", null, null, null, null, null, 2) }),
+            Triple("qr_zprava", "zpr", {
+                q.ulozitProdejce("A", null, "Adresa", null, null, null, null, "zpr\u0000x", 2)
+            }),
+        )
+        for ((sloupec, zacatek, zapis) in nul) {
+            if (platforma.nazev == "iOS") {
+                zapis()
+                assertEquals(
+                    listOf("$zacatek|${zacatek.length}"),
+                    t.d.radky("SELECT $sloupec, length(CAST($sloupec AS BLOB)) FROM prodejce", 2),
+                    "iOS: $sloupec oříznuté na NUL",
+                )
+            } else {
+                t.odmitne(chk, "prodejce") { zapis() }
+            }
+        }
+        q.ulozitProdejce("Ž".repeat(100), null, "Adresa", null, null, null, platny, "Děkujeme", 3)
+        assertEquals(listOf("100|$platny|3"), t.d.radky("SELECT length(jmeno), iban, zmeneno FROM prodejce", 3))
     }
 
     @Test

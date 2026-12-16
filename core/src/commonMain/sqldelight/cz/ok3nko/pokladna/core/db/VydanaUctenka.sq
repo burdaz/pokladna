@@ -1,0 +1,44 @@
+-- Vydané účtenky (docs/34 kap. 9.2, docs/35 kap. 3.4, 5, 10): append-only, bez snímku (U2). „KOPIE“ odvozuje port
+-- z dřívějších PDF/TISK/EMAIL (U3). U řetězce nápravy (26 D1) je trzba_id kořen. E-mail zákazníka se neukládá.
+-- Evidence (docs/16 kap. 8: jen ADD COLUMN). Typ KanalUctenky (AS) a ostatní labely přidá PR B s portem docs/34
+-- (sqlite_master se tím nemění). Komentáře jen nad příkazy (S2).
+
+CREATE TABLE vydana_uctenka (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  trzba_id INTEGER NOT NULL REFERENCES trzba (id) ON DELETE CASCADE,
+  poradi INTEGER NOT NULL CHECK (poradi BETWEEN 1 AND 9999),
+  kanal TEXT NOT NULL CHECK (kanal IN ('DISPLEJ', 'PDF', 'TISK', 'EMAIL')),
+  cas INTEGER NOT NULL,
+  popis_sortimentu TEXT CHECK (popis_sortimentu IS NULL OR (length(popis_sortimentu) BETWEEN 1 AND 100
+                               AND instr(CAST(popis_sortimentu AS BLOB), zeroblob(1)) = 0)),
+  UNIQUE (trzba_id, poradi)
+);
+
+-- Souvislé pořadí vydání tržby (fail-closed i pro NULL). Nevyměnitelný.
+CREATE TRIGGER vydana_uctenka_poradi BEFORE INSERT ON vydana_uctenka
+WHEN new.poradi IS NOT (SELECT coalesce(max(poradi), 0) + 1 FROM vydana_uctenka WHERE trzba_id = new.trzba_id)
+BEGIN SELECT RAISE(ABORT, 'poradi vydani neni souvisle'); END;
+
+-- Popis sortimentu jen u prvního vydání. Vyměnitelný (Z11).
+CREATE TRIGGER vydana_uctenka_popis_prvni BEFORE INSERT ON vydana_uctenka
+WHEN new.poradi IS NOT 1 AND new.popis_sortimentu IS NOT NULL
+BEGIN SELECT RAISE(ABORT, 'popis sortimentu jen u prvniho vydani'); END;
+
+-- Tržba bez položek má u prvního vydání popis povinný (pojistka totálního sestavení). Vyměnitelný (Z11).
+CREATE TRIGGER vydana_uctenka_popis_povinny BEFORE INSERT ON vydana_uctenka
+WHEN new.poradi IS 1 AND new.popis_sortimentu IS NULL
+ AND NOT EXISTS (SELECT 1 FROM polozka WHERE trzba_id = new.trzba_id)
+BEGIN SELECT RAISE(ABORT, 'trzba bez polozek vyzaduje popis sortimentu'); END;
+
+-- Append-only (i SET rowid =). Nevyměnitelný.
+CREATE TRIGGER vydana_uctenka_nemenna BEFORE UPDATE ON vydana_uctenka
+BEGIN SELECT RAISE(ABORT, 'vydana uctenka je nemenna'); END;
+
+-- Jen kaskádou se smazáním tržby (vzor polozka_nemazat). Nevyměnitelný.
+CREATE TRIGGER vydana_uctenka_nemazat BEFORE DELETE ON vydana_uctenka
+WHEN EXISTS (SELECT 1 FROM trzba WHERE id = old.trzba_id)
+BEGIN SELECT RAISE(ABORT, 'vydanou uctenku nelze smazat'); END;
+
+vlozit:
+INSERT INTO vydana_uctenka (trzba_id, poradi, kanal, cas, popis_sortimentu)
+VALUES (:trzbaId, :poradi, :kanal, :cas, :popisSortimentu);

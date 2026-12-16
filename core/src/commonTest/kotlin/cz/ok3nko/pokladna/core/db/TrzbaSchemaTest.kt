@@ -151,14 +151,16 @@ class TrzbaSchemaTest {
     @Test
     fun opravaRozpaduAStavy() = sDb { t ->
         val id = t.trzba(celkem = 10_000)
-        t.sql("UPDATE trzba SET castka_hotove = 4000, castka_qr = 6000 WHERE id = $id")
-        t.odmitneSql(chk, "UPDATE trzba SET castka_hotove = 4001 WHERE id = $id", "trzba")
-        t.odmitneSql(chk, "UPDATE trzba SET castka_hotove = -1, castka_qr = 10001 WHERE id = $id", "trzba")
+        // docs/35 Q2 A: rozpad platby je neměnný (trzba_platba_oprava) – i když by CHECK součtu prošel
+        val platba = "zpusob platby nelze zmenit"
+        t.odmitneSql(platba, "UPDATE trzba SET castka_hotove = 4000, castka_qr = 6000 WHERE id = $id", "trzba")
+        t.odmitneSql(platba, "UPDATE trzba SET castka_hotove = 4001 WHERE id = $id", "trzba")
+        t.odmitneSql(platba, "UPDATE trzba SET castka_hotove = -1, castka_qr = 10001 WHERE id = $id", "trzba")
         t.odmitni(id)
         t.zasahOdmitnuta(t.auditTrzby(id))
         t.sql("UPDATE trzba SET stav_eet = 'CEKA', dalsi_pokus_po = 5 WHERE id = $id")
         assertEquals(
-            listOf("4000|6000|CEKA|5"),
+            listOf("10000|0|CEKA|5"),
             t.d.radky("SELECT castka_hotove, castka_qr, stav_eet, dalsi_pokus_po FROM trzba", 4),
         )
     }

@@ -7,6 +7,8 @@ import cz.ok3nko.pokladna.core.model.TypTrzby;
 -- (CLAUDE.md, EET – pravidla). Evidence: ve fázi 2 se nemaže (D1).
 -- CHECK shody data_xml se sloupci: atributy eic_popl, id_jednotky, id_pokl, porad_cis, celk_trzba
 -- (EetXml.dataAttributes, EetFormat.amount; povolené znaky se neescapují). dat_trzby kontroluje aplikace.
+-- data_xml bez NUL (length() na něm končí; instr a || pracují s bajty, takže shoda atributů je pak bez NUL i ve
+-- sloupcích); pok délka i v bajtech (docs/35, review PR A).
 -- Dotazy fronty (PR 6) musí mít podmínku částečného indexu ve WHERE literálem (S4): stav_eet = 'CEKA' / 'ODMITNUTA'.
 -- O10 (docs/16 kap. 13, rozhodnutí autora 14. 12. 2026): storno má buď vazbu puvodni_trzba_id na prodej v této DB,
 -- nebo duvod_bez_vazby (vratka bez vazby: JINE_ZARIZENI, PRODEJ_NEDOSTUPNY; výčet jen v triggeru trzba_storno).
@@ -26,7 +28,8 @@ CREATE TABLE trzba (
   celk_trzba INTEGER NOT NULL CHECK (abs(celk_trzba) < 10000000000),
   castka_hotove INTEGER NOT NULL,
   castka_qr INTEGER NOT NULL,
-  data_xml TEXT NOT NULL CHECK (substr(data_xml, 1, 9) = '<v4:Data ' AND length(data_xml) <= 2048),
+  data_xml TEXT NOT NULL CHECK (substr(data_xml, 1, 9) = '<v4:Data ' AND length(data_xml) <= 2048
+                                AND instr(CAST(data_xml AS BLOB), zeroblob(1)) = 0),
   puvodni_trzba_id INTEGER REFERENCES trzba (id),
   duvod_bez_vazby TEXT AS DuvodBezVazby,
   puvodni_porad_cis TEXT,
@@ -42,7 +45,7 @@ CREATE TABLE trzba (
     OR (typ = 'STORNO' AND celk_trzba < 0 AND castka_hotove <= 0 AND castka_qr <= 0)
   ),
   CHECK ((stav_eet = 'POTVRZENA') = (pok IS NOT NULL)),
-  CHECK (pok IS NULL OR length(pok) = 39),
+  CHECK (pok IS NULL OR (length(pok) = 39 AND length(CAST(pok AS BLOB)) = 39)),
   CHECK ((pok IS NULL) = (dat_prij IS NULL)),
   CHECK (instr(data_xml, ' eic_popl="' || eic_popl || '"') > 0),
   CHECK (instr(data_xml, ' id_jednotky="' || id_jednotky || '"') > 0),
@@ -132,12 +135,17 @@ WHEN NOT EXISTS (SELECT 1 FROM trzba WHERE porad_cis = new.porad_cis)
                          AND r.castka_qr = new.castka_qr)))
 BEGIN SELECT RAISE(ABORT, 'trzba neodpovida cislu dokladu'); END;
 
--- Data tržby jsou neměnná bez výjimky – NEvyměnitelný trigger (bz 3, op 3; castka_hotove/castka_qr jsou
--- měnitelné – opravitZpusobPlatby, chrání je CHECK součtu). Sloupce vazby storna hlídá trzba_vazba_nemenna.
+-- Data tržby jsou neměnná bez výjimky – NEvyměnitelný trigger (bz 3, op 3). Rozpad platby (castka_hotove,
+-- castka_qr) hlídá vyměnitelný trzba_platba_oprava, sloupce vazby storna trzba_vazba_nemenna.
 CREATE TRIGGER trzba_data_nemenna
 BEFORE UPDATE OF prostredi, typ, porad_cis, eic_popl, id_jednotky, id_pokl, dat_trzby, celk_trzba,
                  data_xml, vytvoreno ON trzba
 BEGIN SELECT RAISE(ABORT, 'data trzby jsou nemenna'); END;
+
+-- docs/35 kap. 3.5, Q2 A: rozpad platby (castka_hotove, castka_qr) je neměnný. Vyměnitelný (Z11): služba opravy
+-- (fáze 4) ho nahradí variantou s auditem OPRAVA_PLATBY, zámkem uzávěrkou a ročním exportem (docs/35 kap. 6.3).
+CREATE TRIGGER trzba_platba_oprava BEFORE UPDATE OF castka_hotove, castka_qr ON trzba
+BEGIN SELECT RAISE(ABORT, 'zpusob platby nelze zmenit'); END;
 
 -- Vazba storna (O10) je neměnná; vyměnitelný (O11 [F2]) kvůli jediné výjimce N11 (docs/16 kap. 13 O10, fáze 4):
 -- před smazáním roku Y storno z pozdějšího roku převede vazbu na prodej z Y na „bez vazby“: puvodni_trzba_id → NULL,

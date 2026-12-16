@@ -65,6 +65,14 @@ class MigraceTest {
             t.ukonci(pokus, StavPokusu.NEDORUCENO, t.vychoziDuvod(StavPokusu.NEDORUCENO))
             t.rezervace()
             t.udalost(TypUdalosti.RESTART_RADY)
+            // fáze 4 (docs/35 kap. 3.8): vydání, uzávěrka a export roku bez čísel (obnova)
+            t.db.vydanaUctenkaQueries.vlozit(id, 1, "DISPLEJ", t.cas, null)
+            t.db.vydanaUctenkaQueries.vlozit(id, 2, "PDF", t.cas, null)
+            t.db.uzaverkaQueries.vlozit(
+                t.cas, 0, id, t.cas, t.cas, 1, 0, 10_000, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, null, 0, 10_000, 1,
+            )
+            t.db.exportQueries.vlozit(STARSI.toLong(), 1, id2, 0, 0, 0, t.cas)
+            t.sql("UPDATE export_dat SET otisk_sha256 = '${"0a".repeat(32)}'")
             pred = otiskEvidence(t)
         }
         val c = Otevirac(adresar).ok(haky = v2)
@@ -86,7 +94,7 @@ class MigraceTest {
         /** Tabulky evidence (docs/16 kap. 8) kromě `udalost` (ta dostane řádek MIGRACE). */
         val EVIDENCE = listOf(
             "ciselna_rada", "cislo_dokladu", "rezervace_qr", "trzba", "polozka", "pokus_odeslani", "varovani",
-            "certifikat", "db_info",
+            "certifikat", "db_info", "vydana_uctenka", "uzaverka", "export_dat",
         )
     }
 

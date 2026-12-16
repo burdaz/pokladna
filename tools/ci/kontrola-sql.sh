@@ -533,6 +533,33 @@ ocekavej 0 "Z19 cas/ bez zakázaných typů" "$(vzorekCesta $K/cas/VypocetCasu.k
 ocekavej 1 "Z14c ulozCasFs v cas/"       "$(vzorekCesta $K/cas/HlidaniCasuZaklad.kt 'trezor.ulozCasFs(p, c)')"
 ocekavej 1 "Z14c ulozStavRady v cas/"    "$(vzorekCesta $K/cas/HlidaniCasuZaklad.kt 'trezor.ulozStavRady(p, s)')"
 ocekavej 1 "Z14c stavRady.poCommitu v cas/" "$(vzorekCesta $K/cas/HlidaniCasuZaklad.kt 'stavRady.poCommitu(s)')"
+# docs/35 kap. 3.8 (PR A): Z15c nad tabulkami fáze 4, Z21 VACUUM
+ocekavej 1 "Z15c INSERT predvolba"       "$(vzorekCesta $K/predvolby/A.kt 'val s = "INSERT INTO predvolba (nazev) VALUES (?)"')"
+ocekavej 1 "Z15c UPDATE vydana_uctenka"  "$(vzorekCesta $K/vydani/A.kt 'val s = "UPDATE vydana_uctenka SET cas = 0"')"
+ocekavej 1 "Z15c DELETE uzaverka"        "$(vzorekCesta $K/uzaverka/A.kt 'val s = "DELETE FROM uzaverka"')"
+ocekavej 1 "Z15c rozdělený export_dat"   "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'val s = "UPDATE " + "export_dat SET potvrzeno = 1"')"
+ocekavej 0 "Z15c fáze 4 v db/"           "$(vzorekCesta $K/db/A.kt 'd.x("INSERT INTO export_dat (rok) VALUES (1)"); d.x("DELETE FROM predvolba")')"
+ocekavej 0 "Z15c SELECT fáze 4"          "$(vzorekCesta $K/export/A.kt 'val s = "SELECT * FROM export_dat JOIN uzaverka ON 1 = 1"')"
+ocekavej 1 "Z21 VACUUM v .kt"            "$(vzorekCesta $K/db/Snimkovac.kt 'd.execute(null, "VACUUM", 0)')"
+ocekavej 1 "Z21 VACUUM main"             "$(vzorekCesta $K/db/A.kt 'd.execute(null, "vacuum main", 0)')"
+ocekavej 1 "Z21 VACUUM v .sq"            "$(vzorek A.sq 'x: VACUUM;')"
+ocekavej 1 "Z21 VACUUM v .sqm"           "$(vzorek 2.sqm 'VACUUM;')"
+ocekavej 1 "Z21 VACUUM INTO v .sq"       "$(vzorek A.sq "x: VACUUM INTO 'a.db';")"
+ocekavej 1 "Z21 VACUUM INTO mimo Snimkovac" "$(vzorekCesta $K/db/SpravaSchematu.kt 'd.execute(null, "VACUUM INTO ?", 1) { }')"
+ocekavej 1 "Z21 Snimkovac.kt jinde"      "$(vzorekCesta shared/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/Snimkovac.kt 'd.execute(null, "VACUUM INTO ?", 1) { }')"
+ocekavej 1 "Z21 spojení VACUUM + INTO"   "$(vzorekCesta $K/db/Snimkovac.kt 'd.execute(null, "VACUUM " + "INTO ?", 1) { }')"
+ocekavej 1 "Z21 VAC + UUM"               "$(vzorekCesta $K/db/A.kt 'd.execute(null, "VAC" + "UUM", 0)')"
+ocekavej 1 "Z21 VAC + UUM INTO mimo Snimkovac" "$(vzorekCesta $K/db/A.kt 'val s = "VAC" +
+    "UUM INTO ?"')"
+ocekavej 1 "Z21 VAC + UUM v Snimkovac (bez INTO)" "$(vzorekCesta $K/db/Snimkovac.kt 'd.execute(null, "VAC" + "UUM", 0)')"
+ocekavej 0 "Z21 VAC + UUM INTO v Snimkovac" "$(vzorekCesta $K/db/Snimkovac.kt 'd.execute(null, "VAC" + "UUM INTO ?", 1) { }')"
+ocekavej 1 "Z21 VACUUM přes konec řádku" "$(vzorekCesta $K/db/A.kt 'val s = """VACUUM
+"""')"
+ocekavej 0 "Z21 VACUUM INTO v Snimkovac.kt" "$(vzorekCesta $K/db/Snimkovac.kt 'd.execute(null, "VACUUM INTO ?", 1) { bindString(0, c) }')"
+ocekavej 0 "Z21 VACUUM INTO přes řádek v Snimkovac.kt" "$(vzorekCesta $K/db/Snimkovac.kt 'd.execute(null, """VACUUM
+  INTO ?""", 1) { }')"
+ocekavej 0 "Z21 komentář a auto_vacuum"  "$(vzorekCesta $K/db/A.kt '// VACUUM by změnilo rowid
+val p = "PRAGMA auto_vacuum"; val q = "incremental_vacuum"')"
 # falešná hlášení (správně nemá hlásit = 0)
 znamaChyba 0 "Z15c český log „Update pokladna …“" "$(vzorekCesta $K/prodej/A.kt 'log.w { "Update pokladna selhal" }')"
 znamaChyba 0 "Z15d .execute(1, …) jiného API" "$(vzorekCesta $K/prodej/A.kt 'fun f() = job.execute(1, 2)')"

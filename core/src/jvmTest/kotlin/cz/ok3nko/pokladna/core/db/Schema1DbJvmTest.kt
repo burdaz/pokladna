@@ -47,7 +47,8 @@ class Schema1DbJvmTest {
                     "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'",
                     1,
                 )
-                assertEquals(14, tabulky.size)
+                // docs/35 kap. 3: + predvolba, vydana_uctenka, uzaverka, export_dat
+                assertEquals(18, tabulky.size)
                 for (t in tabulky) assertEquals(0L, d.dotazLong("SELECT count(*) FROM $t"), "tabulka $t v 1.db má data")
                 assertEquals(0L, d.dotazLong("PRAGMA freelist_count"))
             }

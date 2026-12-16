@@ -1,20 +1,21 @@
 -- Položky tržby (docs/16 kap. 4.3). Neměnné; mazat jen kaskádou se smazáním tržby (D2).
--- Fáze 4 (stále v1) přidá ADD COLUMN predvolba_id INTEGER REFERENCES predvolba (id) ON DELETE SET NULL;
--- polozka_nemenna proto vyjmenovává sloupce, aby SET NULL na predvolba_id prošlo (N11).
+-- predvolba_id (docs/35 kap. 3.3): vazba na předvolbu pro přehledy, FK bez akce (předvolba se nemaže, jen
+-- archivuje), proto bez indexu. Snímek názvu a ceny je v položce.
 
 CREATE TABLE polozka (
   id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
   trzba_id INTEGER NOT NULL REFERENCES trzba (id) ON DELETE CASCADE,
   poradi INTEGER NOT NULL,
-  nazev TEXT NOT NULL CHECK (length(nazev) BETWEEN 1 AND 100),
+  nazev TEXT NOT NULL CHECK (length(nazev) BETWEEN 1 AND 100 AND instr(CAST(nazev AS BLOB), zeroblob(1)) = 0),
   mnozstvi_tisicin INTEGER NOT NULL CHECK (mnozstvi_tisicin != 0),
   cena_jednotkova INTEGER NOT NULL,
   cena_celkem INTEGER NOT NULL,
+  predvolba_id INTEGER REFERENCES predvolba (id),
   UNIQUE (trzba_id, poradi)
 );
 
-CREATE TRIGGER polozka_nemenna
-BEFORE UPDATE OF trzba_id, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem ON polozka
+-- docs/35 kap. 3.3: bez výčtu sloupců (důvod výčtu – SET NULL, N11 – odpadl), neměnné jsou i budoucí sloupce
+CREATE TRIGGER polozka_nemenna BEFORE UPDATE ON polozka
 BEGIN SELECT RAISE(ABORT, 'polozky jsou nemenne'); END;
 
 -- D5

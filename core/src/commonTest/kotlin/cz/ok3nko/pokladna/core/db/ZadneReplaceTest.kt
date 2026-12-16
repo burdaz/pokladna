@@ -21,7 +21,7 @@ class ZadneReplaceTest {
 
     private val evidence = arrayOf(
         "db_info", "ciselna_rada", "cislo_dokladu", "rezervace_qr", "rezervace_polozka", "trzba", "polozka",
-        "pokus_odeslani", "varovani", "certifikat", "udalost",
+        "pokus_odeslani", "varovani", "certifikat", "udalost", "vydana_uctenka", "uzaverka", "export_dat",
     )
 
     private class Data(
@@ -58,8 +58,38 @@ class ZadneReplaceTest {
         t.cislo(UcelCisla.QR, StavCisla.PROPADLO, STARSI)
         val rez = t.rezervace(polozek = 2)
         val u = t.udalost()
+        // fáze 4 (docs/35 kap. 3): vydání obou tržeb, dvě navazující uzávěrky, úplný export roku STARSI s otiskem
+        t.db.vydanaUctenkaQueries.vlozit(ts, 1, "DISPLEJ", t.cas, null)
+        t.db.vydanaUctenkaQueries.vlozit(ts, 2, "PDF", t.cas, null)
+        t.db.vydanaUctenkaQueries.vlozit(tr, 1, "TISK", t.cas, null)
+        t.vloz("uzaverka", uzaverkaRadek(t, 0, 0))
+        t.vloz("uzaverka", uzaverkaRadek(t, 0, ts))
+        t.vloz("export_dat", exportRadek(t))
+        t.sql("UPDATE export_dat SET otisk_sha256 = '${"0a".repeat(32)}'")
         return Data(certA, certB, ts, tr, t3, pokusTsPrijato, p1, p2, polozkaTr, rez, u)
     }
+
+    /** Prázdná uzávěrka (po, do] (CHECKy fronty i času splněné nulami). */
+    private fun uzaverkaRadek(t: TestDb, po: Long, doId: Long) = mapOf(
+        "vytvoreno" to "${t.cas}", "trzba_po" to "$po", "trzba_do" to "$doId", "pocet_prodeju" to "0",
+        "pocet_storen" to "0", "prodej_hotove" to "0", "prodej_qr" to "0", "storno_hotove" to "0",
+        "storno_prevod" to "0", "vratky_bez_vazby" to "0", "pocet_propadlych" to "0", "eet_potvrzeno" to "0",
+        "eet_ceka" to "0", "eet_odmitnuto" to "0", "fronta_ceka" to "0", "fronta_odmitnuto" to "0",
+        "fronta_po24h" to "0", "fronta_po48h" to "0", "verze" to "1",
+    )
+
+    /** Úplný export roku STARSI podle stavu DB (počty, maxima). */
+    private fun exportRadek(t: TestDb) = mapOf(
+        "rok" to "$STARSI",
+        "verze_formatu" to "1",
+        "trzba_max" to "${t.d.dotazLong("SELECT max(id) FROM trzba")}",
+        "udalost_max" to "${t.d.dotazLong("SELECT max(id) FROM udalost")}",
+        "pocet_trzeb" to "${t.d.dotazLong(
+            "SELECT count(*) FROM trzba t JOIN cislo_dokladu c ON c.porad_cis = t.porad_cis WHERE c.rok = $STARSI",
+        )}",
+        "pocet_cisel" to "${t.d.dotazLong("SELECT count(*) FROM cislo_dokladu WHERE rok = $STARSI")}",
+        "vytvoreno" to "${t.cas}",
+    )
 
     private fun TestDb.odmitnuto(sql: String, vararg zpravy: String) = odmitneNekterou(zpravy.toList(), sql, *evidence)
 
@@ -254,17 +284,20 @@ class ZadneReplaceTest {
         )
         val aliasA = t.d.dotazString("SELECT alias FROM certifikat WHERE id = ${x.certA}")!!
         val otiskA = t.d.dotazString("SELECT otisk_sha256 FROM certifikat WHERE id = ${x.certA}")!!
+        // konflikt jen na aliasu: jiný otisk se stejným otiskem16 (projde certifikat_alias_presny)
         t.odmitnuto(
             t.insert(
                 "certifikat",
-                t.certifikatRadek(aliasA) + ("otisk_sha256" to lit("f".repeat(64))),
+                t.certifikatRadek(aliasA) + ("otisk_sha256" to lit(otiskA.take(16) + "f".repeat(48))),
                 "INSERT OR REPLACE",
             ),
             msg,
         )
+        // konflikt jen na otisku: s jiným aliasem ho odmítne už certifikat_alias_presny (docs/35 kap. 3.7)
         t.odmitnuto(
             t.insert("certifikat", t.certifikatRadek() + ("otisk_sha256" to lit(otiskA)), "INSERT OR REPLACE"),
             msg,
+            "alias certifikatu neodpovida otisku",
         )
         t.odmitnuto(t.insert("certifikat", mapOf("id" to "${x.certA}") + t.certifikatRadek(), "INSERT OR REPLACE"), msg)
         t.odmitnuto(
@@ -428,6 +461,51 @@ class ZadneReplaceTest {
     }
 
     /**
+     * Fáze 4 (docs/35 kap. 3.8): `vydana_uctenka`, `uzaverka`, `export_dat` – REPLACE na PK (i skryté rowid,
+     * _rowid_, oid) a UNIQUE (trzba_id, poradi), zkratka REPLACE INTO, UPDATE OR REPLACE; evidence se nezmění.
+     */
+    @Test
+    fun faze4() = sDb { t ->
+        val x = naplnit(t)
+        val vu = "vydana_uctenka"
+        val sloupceVu = "trzba_id, poradi, kanal, cas, popis_sortimentu"
+        for (pr in listOf("INSERT OR REPLACE", "REPLACE")) {
+            for (sl in listOf("id", "rowid", "_rowid_", "oid")) {
+                // platné další pořadí tr (2) – projde stráží pořadí, kolize jen na id
+                t.odmitnuto(
+                    "$pr INTO $vu ($sl, $sloupceVu) VALUES (1, ${x.tr}, 2, 'PDF', 1, NULL)",
+                    "vydanou uctenku nelze smazat",
+                )
+                t.odmitnuto(
+                    t.insert("uzaverka", mapOf(sl to "1") + uzaverkaRadek(t, x.ts, x.ts), pr),
+                    "uzaverku nelze smazat",
+                )
+                t.odmitnuto(t.insert("export_dat", mapOf(sl to "1") + exportRadek(t), pr), "export nelze smazat")
+            }
+            // UNIQUE (trzba_id, poradi): stráž souvislosti dřív než konflikt
+            t.odmitnuto("$pr INTO $vu ($sloupceVu) VALUES (${x.ts}, 1, 'PDF', 1, NULL)", "poradi vydani neni souvisle")
+        }
+        t.odmitnuto(
+            "UPDATE OR REPLACE $vu SET poradi = 1 WHERE trzba_id = ${x.ts} AND poradi = 2",
+            "vydana uctenka je nemenna",
+        )
+        t.odmitnuto("UPDATE OR REPLACE $vu SET rowid = 1 WHERE trzba_id = ${x.tr}", "vydana uctenka je nemenna")
+        t.odmitnuto("UPDATE OR REPLACE uzaverka SET id = 1 WHERE id = 2", "uzaverka je nemenna")
+        t.odmitnuto("UPDATE OR REPLACE export_dat SET rowid = 9", "id exportu je nemenne")
+        // kontrola: řádky bez kolize projdou (REPLACE výše tedy došel ke konfliktu)
+        t.db.vydanaUctenkaQueries.vlozit(x.tr, 2, "PDF", t.cas, null)
+        t.vloz("uzaverka", uzaverkaRadek(t, x.ts, x.ts))
+        t.vloz("export_dat", exportRadek(t))
+        assertEquals(
+            listOf("4|3|2"),
+            t.d.radky(
+                "SELECT (SELECT count(*) FROM $vu), (SELECT count(*) FROM uzaverka), (SELECT count(*) FROM export_dat)",
+                3,
+            ),
+        )
+    }
+
+    /**
      * `pokus_jeden_prvni` jako druhá vrstva: se zrušeným `pokus_vznik` (testovací DB) zastaví druhý
      * první pokus index; REPLACE na něm narazí na stráž mazání. Pokus s LOKALNI_CHYBA se nepočítá.
      */
@@ -465,6 +543,9 @@ class ZadneReplaceTest {
             Triple("certifikat", "id = ${x.certA}", "subjekt = 'CN=Jiny'"),
             Triple("rezervace_qr", "1 = 1", "castka_qr = 1"),
             Triple("udalost", "id = ${x.udalost}", "detail = 'jiny'"),
+            Triple("vydana_uctenka", "trzba_id = ${x.ts}", "kanal = 'TISK'"),
+            Triple("uzaverka", "id = 2", "hotovost_konec = 1"),
+            Triple("export_dat", "1 = 1", "potvrzeno = 1"),
         )
         for ((tab, kde, zmena) in pripady) {
             val z = assertFails {
