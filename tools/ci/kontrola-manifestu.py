@@ -120,7 +120,7 @@ def jmeno_atributu(lhs):
 
 
 def hodnota_atributu(zbytek, radek):
-    """Hodnota z `A: …=zbytek`. Textová hodnota je `"h"` nebo `"h" (Raw: "h")`; Raw se musí shodovat s hodnotou
+    """Hodnota z `A: …=zbytek`. Textová hodnota je `"h" (Raw: "h")` (jen prázdná i `""`); Raw se musí shodovat s hodnotou
     a oddělovač musí být jednoznačný (#78). Netextová hodnota (bez uvozovek) jen z gramatiky RE_NETEXT (bezpecak B).
     Cokoli jiného = ChybaNastroje (raději odmítnout než tiše přijmout)."""
     z = zbytek
@@ -132,8 +132,8 @@ def hodnota_atributu(zbytek, radek):
             if hodnota != raw:
                 raise ChybaNastroje("výstup aapt2: hodnota atributu se neshoduje s Raw: %s" % kratce(radek))
             return hodnota
-        if len(z) >= 2 and z.endswith('"') and "(Raw: " not in z:
-            return z[1:-1]
+        if z == '""':  # prázdná hodnota; neprázdný text bez Raw by šel podvrhnout přes LF (bezpecak)
+            return ""
         raise ChybaNastroje("výstup aapt2: neočekávaný tvar hodnoty atributu: %s" % kratce(radek))
     if RE_NETEXT.match(z):
         return z
@@ -187,30 +187,50 @@ def parsuj_xmltree(text):
     return koren
 
 
-RE_ZDROJ = re.compile(r"^\s*resource (0x[0-9a-fA-F]+) (\S+)\s*$")
-RE_SOUBOR = re.compile(r"\(file\) (\S+)")
-RE_BOOL = re.compile(r"^\s+\([^)]*\) (true|false)\s*$")
+RE_ZDROJ = re.compile(r"^( *)resource (0x[0-9a-fA-F]+) (\S+)$")
+RE_ZDROJ_VOLNE = re.compile(r"^\s*resource\s")
+RE_SOUBOR = re.compile(r"^( +)\([^)]*\) \(file\) (\S+)(?: type=\S+)?$")
+RE_SOUBOR_VOLNE = re.compile(r"^\s*\([^)]*\) \(file\)")
+RE_BOOL = re.compile(r"^( +)\([^)]*\) (true|false)$")
+RE_BOOL_VOLNE = re.compile(r"^\s*\([^)]*\) (?:true|false)\s*$")
 
 
 def parsuj_zdroje(text):
-    """id -> (jméno např. xml/foo, [cesty souborů], [boolean hodnoty všech konfigurací]) z `aapt2 dump resources`."""
+    """id -> (jméno např. xml/foo, [cesty souborů], [boolean hodnoty všech konfigurací]) z `aapt2 dump resources`.
+
+    Přísně (bezpecak): duplicitní id nebo jméno zdroje a řádky `resource …`, `(file)`, boolean mimo očekávaný tvar
+    a odsazení (hodnota přímo pod `resource`, odsazení + 2) jsou ChybaNastroje – řetězec s LF nesmí podvrhnout
+    zdroj ani jeho hodnotu. Ostatní řádky (řetězce, styly…) se přeskakují."""
     zdroje = {}
+    jmena = set()
     aktualni = None
+    odsazeni_zdroje = 0
     for radek in text.split("\n"):
         m = RE_ZDROJ.match(radek)
         if m:
-            aktualni = (m.group(2), [], [])
-            zdroje[m.group(1).lower()] = aktualni
+            id_zdroje = m.group(2).lower()
+            if id_zdroje in zdroje or m.group(3) in jmena:
+                raise ChybaNastroje("výstup aapt2 dump resources: duplicitní zdroj: %s" % kratce(radek))
+            aktualni = (m.group(3), [], [])
+            odsazeni_zdroje = len(m.group(1))
+            zdroje[id_zdroje] = aktualni
+            jmena.add(m.group(3))
             continue
-        if aktualni is None:
-            continue
-        m = RE_SOUBOR.search(radek)
+        if RE_ZDROJ_VOLNE.match(radek):
+            raise ChybaNastroje("výstup aapt2 dump resources: řádek zdroje mimo očekávaný tvar: %s" % kratce(radek))
+        m = RE_SOUBOR.match(radek)
+        if m is None:
+            m = RE_BOOL.match(radek)
+            pole = 2
+        else:
+            pole = 1
         if m:
-            aktualni[1].append(m.group(1))
+            if aktualni is None or len(m.group(1)) != odsazeni_zdroje + 2:
+                raise ChybaNastroje("výstup aapt2 dump resources: hodnota zdroje s jiným odsazením: %s" % kratce(radek))
+            aktualni[pole].append(m.group(2))
             continue
-        m = RE_BOOL.match(radek)
-        if m:
-            aktualni[2].append(m.group(1))
+        if RE_SOUBOR_VOLNE.match(radek) or RE_BOOL_VOLNE.match(radek):
+            raise ChybaNastroje("výstup aapt2 dump resources: hodnota zdroje mimo očekávaný tvar: %s" % kratce(radek))
     return zdroje
 
 
@@ -720,6 +740,10 @@ class Raw(str):
     """Hodnota atributu bez uvozovek (číslo, boolean, odkaz)."""
 
 
+class BezRaw(str):
+    """Textová hodnota vypsaná bez (Raw: "…")."""
+
+
 class RawJiny(str):
     """Textová hodnota, jejíž část (Raw: "…") se liší od hodnoty (výpis aapt2 se nesmí tiše přijmout)."""
 
@@ -744,6 +768,8 @@ def vykresli(uzel, odsazeni=2):
             rhs = str(hodnota)
         elif isinstance(hodnota, bool):
             rhs = "true" if hodnota else "false"
+        elif isinstance(hodnota, BezRaw):
+            rhs = '"%s"' % hodnota
         elif isinstance(hodnota, RawJiny):
             rhs = '"%s" (Raw: "%s")' % (hodnota, hodnota.raw)
         else:
@@ -1141,6 +1167,43 @@ def samotest(skript):
             {"android:label": RawJiny("Pokladna", "Jina")}))
         apk_pripad("hodnota s nejednoznačným Raw oddělovačem = chyba nástroje", 2, lambda o: app(o)["atr"].update(
             {"android:label": 'a" (Raw: "a'}))
+        # textová hodnota bez Raw jen prázdná (jinak by LF podvrhl atribut; bezpecak)
+        apk_pripad("prázdná hodnota bez Raw je OK", 0, lambda o: app(o)["atr"].update({"android:label": BezRaw("")}))
+        apk_pripad("prázdná hodnota s Raw je OK", 0, lambda o: app(o)["atr"].update({"android:label": ""}))
+        apk_pripad("neprázdná hodnota bez Raw = chyba nástroje", 2, lambda o: app(o)["atr"].update(
+            {"android:label": BezRaw("Pokladna")}))
+
+        def podvrh_allow_backup(o, hodnota):
+            app(o)["atr"].pop("android:allowBackup")
+            app(o)["atr"]["android:label"] = hodnota(
+                'x"\n' + " " * 8 + "A: " + ANDROID_NS + ":allowBackup(0x01010003)=false\n" + " " * 8 + 'A: foo="y')
+
+        apk_pripad("podvržený allowBackup přes LF v hodnotě bez Raw = chyba nástroje", 2,
+                   lambda o: podvrh_allow_backup(o, BezRaw))
+        apk_pripad("podvržený allowBackup přes LF v hodnotě s Raw = chyba nástroje", 2,
+                   lambda o: podvrh_allow_backup(o, str))
+        # přísný parser aapt2 dump resources: podvržený/duplicitní zdroj a hodnota se špatným odsazením (bezpecak)
+        def pridej_zdroje(o, *radky):
+            o["resources"] += "\n".join(radky) + "\n"
+
+        apk_pripad("zdroje: nový bool zdroj se správným odsazením je OK", 0, lambda o: pridej_zdroje(
+            o, "      resource 0x7f040001 bool/x", "        () true"))
+        apk_pripad("zdroje: duplicitní id se `() true` = chyba nástroje", 2, lambda o: pridej_zdroje(
+            o, "      resource 0x7f0f0002 bool/x", "        () true"))
+        apk_pripad("zdroje: duplicitní id s jiným zápisem hex = chyba nástroje", 2, lambda o: pridej_zdroje(
+            o, "      resource 0x7F0F0002 bool/x", "        () true"))
+        apk_pripad("zdroje: duplicitní jméno = chyba nástroje", 2, lambda o: pridej_zdroje(
+            o, "      resource 0x7f040001 xml/network_security_config"))
+        apk_pripad("zdroje: bool se špatným odsazením = chyba nástroje", 2, lambda o: pridej_zdroje(
+            o, "      resource 0x7f040001 bool/x", "          () true"))
+        apk_pripad("zdroje: bool mimo resource = chyba nástroje", 2, lambda o: o.update(
+            {"resources": "        () true\n" + o["resources"]}))
+        apk_pripad("zdroje: (file) se špatným odsazením = chyba nástroje", 2, lambda o: pridej_zdroje(
+            o, "      resource 0x7f040001 xml/x", "      () (file) res/x.xml type=XML"))
+        apk_pripad("zdroje: řádek resource mimo tvar = chyba nástroje", 2, lambda o: pridej_zdroje(
+            o, "      resource 0x7f040001"))
+        apk_pripad("zdroje: bool s jinou hodnotou = chyba nástroje", 2, lambda o: pridej_zdroje(
+            o, "      resource 0x7f040001 bool/x", "        () true  "))
         apk_pripad("M9 prázdné paths", 1, lambda o: o[o["_cesty"]["filekit_file_paths"]]["deti"].clear(), "M9")
         apk_pripad("M9 provider chybí", 1, lambda o: app(o)["deti"].remove(najdi(app(o), "provider", FILEKIT_PROVIDER)), "M9")
         apk_pripad("M9 provider ukazuje na jiný zdroj", 1, lambda o: najdi(app(o), "provider", FILEKIT_PROVIDER)["deti"][0][
