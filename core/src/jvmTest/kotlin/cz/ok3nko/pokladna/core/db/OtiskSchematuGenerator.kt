@@ -11,7 +11,8 @@ import kotlin.test.fail
  *
  *     POKLADNA_OTISK_ZAPIS=1 tools/claude/gradle.sh :core:jvmTest --tests '*OtiskSchematuGenerator*' --rerun
  *
- * Přepíše `OtiskSchematuData.kt` a ke každému `databases/N.db` zapíše textový dump `N.sql`. Výpočet je v
+ * Přepíše `OtiskSchematuData.kt`, `DumpySchematuData.kt` (commonTest) a ke každému `databases/N.db` zapíše
+ * textový dump `N.sql`. Výpočet je v
  * [OtiskReprodukce] (sdílí ho `OtiskReprodukceTest`, který v CI hlídá, že data jdou z `.sq`/`N.db` zreprodukovat).
  * Nic navíc se nelegalizuje: povolené otisky = reprodukce z `.sq`/`N.db` ∪ [OTISKY_VYDANE]. Dosavadní varianta vydané
  * verze, která v reprodukci není, je chyba (musí se ručně doplnit do [OTISKY_VYDANE]).
@@ -45,7 +46,11 @@ class OtiskSchematuGenerator {
         }
         for ((n, dump) in v.dumpy) File(databases, "$n.sql").writeText(dump)
         cil.writeText(zdroj(v.otisky))
-        println("Zapsáno: ${cil.name}, dumpy ${v.dumpy.keys.sorted().joinToString { "$it.sql" }}")
+        val cilDumpu = File(System.getProperty("pokladna.dumpyData") ?: error("chybí pokladna.dumpyData"))
+        cilDumpu.writeText(DumpySchematuZdroj.vykresli(DumpySchematuZdroj.nactiDumpy(databases)))
+        println(
+            "Zapsáno: ${cil.name}, ${cilDumpu.name}, dumpy ${v.dumpy.keys.sorted().joinToString { "$it.sql" }}",
+        )
     }
 
     private fun zdroj(vysledek: Map<Long, Map<String, Set<String>>>): String = buildString {

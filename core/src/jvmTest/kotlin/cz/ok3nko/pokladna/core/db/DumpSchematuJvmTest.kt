@@ -43,6 +43,16 @@ class DumpSchematuJvmTest {
     }
 
     @Test
+    fun commitnutyZdrojDumpuOdpovidaSql() {
+        val cil = File(System.getProperty("pokladna.dumpyData") ?: error("chybí pokladna.dumpyData"))
+        assertEquals(
+            DumpySchematuZdroj.vykresli(DumpySchematuZdroj.nactiDumpy(databases)),
+            cil.readText(),
+            "DumpySchematuData.kt neodpovídá N.sql – spusť generátor",
+        )
+    }
+
+    @Test
     fun dumpSeDaRozebratAZnovuSlozit() {
         for (n in cisla("sql")) {
             val text = File(databases, "$n.sql").readText()

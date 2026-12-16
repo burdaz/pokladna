@@ -95,7 +95,7 @@ EET_PLAYGROUND=1 ./gradlew :eet:jvmTest --tests '*PlaygroundIT*'   # reálně na
 ./gradlew :core:connectedAndroidDeviceTest   # instrumentované testy DB na všech připojených zařízeních (emulátor i telefon)
 ./gradlew :core:verifySqlDelightMigration    # ověření schématu a migrací .sqm proti 1.db (= :core:verifyCommonMainPokladnaDbMigration)
 rm core/src/commonMain/sqldelight/databases/1.db && ./gradlew :core:generateCommonMainPokladnaDbSchema   # přegenerovat 1.db po změně DDL v .sq (samostatný běh Gradlu)
-# generátor otisku schématu (docs/32 kap. 5.4, 5.6): po přegenerování N.db přepíše OtiskSchematuData.kt a dump N.sql
+# generátor otisku schématu (docs/32 kap. 5.4, 5.6): po přegenerování N.db přepíše OtiskSchematuData.kt, DumpySchematuData.kt (commonTest) a dump N.sql
 POKLADNA_OTISK_ZAPIS=1 tools/claude/gradle.sh :core:jvmTest --tests '*OtiskSchematuGenerator*' --rerun
 # pravidla: spouští každý PR měnící .sq/.sqm/verzi SQLDelight (po přegenerování N.db); nikdy v CI (při CI/GITHUB_ACTIONS selže);
 #   nemění množinu objektů; zapisuje i dump N.sql vedle N.db; OtiskReprodukceTest ověří, že data jdou zreprodukovat;
