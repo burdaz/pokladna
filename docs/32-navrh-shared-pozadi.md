@@ -420,7 +420,7 @@ data class SchemaNeodpovida(val verze: Long, val rozdilu: Int) : OtevreniVyslede
 - `OtiskMigraceTest` (`commonTest`, všechny cíle): každý `databases/N.db` (Android: přibalit jako asset `androidDeviceTest`; iOS: zdroj testu; mechanismus ověří koder) zmigrovat a otisk ∈ povolené [OP-8a, EET-3].
 - `OtiskVydaneTest` (JVM): `OTISKY[v] ⊇ OTISKY_VYDANE[v]` pro každou vydanou verzi [OP-8b]. **Vazba na tagy** [O-5.4-2]: CI (a release skript) ověří, že verze schématu každého tagu `v*` je v `OtiskSchematuVydane.kt` – ne ruční checklist.
 - **Binární `N.db`** [O-5.4-3]: mění se jen přes `generateCommonMainPokladnaDbSchema`; vedle se commituje textový dump `N.sql` (`sqlite_master` seřazené) a CI ověří, že dump odpovídá souboru – změna je pak čitelná v review.
-- **Vazba změn v CI** (`tools/ci/zmeny.sh` nebo samostatná kontrola) [O-5.4-4]: změna `OtiskSchematuData.kt` ⇔ ve stejném PR změna `.sq`/`.sqm`/`N.db`/verze SQLDelight. Přidání varianty k **vydané** verzi = povinné zdůvodnění v popisu PR a review bezpecaka.
+- **Vazba změn v CI** (`tools/ci/zmeny.sh` nebo samostatná kontrola) [O-5.4-4]: změna `OtiskSchematuData.kt` ⇔ ve stejném PR skutečná změna schématu: `.sqm`/`N.db`/`N.sql`/verze SQLDelight (samotná změna `.sq` – dotazy, labely – schéma nemění; změnu DDL v `.sq` bez přegenerované `N.db` odmítne `verifySqlDelightMigration`; oprava 16. 12. 2026 po PR C). Přidání varianty k **vydané** verzi = povinné zdůvodnění v popisu PR a review bezpecaka.
 - **Podmínka merge každého PR, který mění schéma:** `OtiskSchematuTest` + `OtiskMigraceTest` na emulátoru API 31 (SQLite 3.32) [EET-3] – do `15`/`30`.
 - Změna `OtiskSchematuData.kt` = změna schématu → review bezpecak.
 
