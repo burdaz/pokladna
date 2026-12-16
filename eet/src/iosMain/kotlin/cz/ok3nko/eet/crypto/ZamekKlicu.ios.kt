@@ -13,6 +13,8 @@ import platform.Security.kSecAttrKeyClassPublic
 import platform.Security.kSecAttrKeyType
 import platform.Security.kSecAttrKeyTypeRSA
 import platform.Security.kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA256
+import platform.Security.kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA384
+import platform.Security.kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA512
 
 internal actual class ZamekKlicu actual constructor() {
     // review 4b (bz d7): reentrantní jako ReentrantLock na JVM/Androidu (vnořené `s` ve stejném vlákně neuvázne)
@@ -37,12 +39,22 @@ internal fun verejnyZPkcs1(cf: CfObor, pkcs1: ByteArray): SecKeyRef? {
     return cf.drz(SecKeyCreateWithData(cf.data(pkcs1), atributy, null))
 }
 
-internal actual fun overRsaSha256(spki: ByteArray, pkcs1: ByteArray, data: ByteArray, podpis: ByteArray): Boolean =
+internal actual fun overRsa(
+    hash: HashRsa,
+    spki: ByteArray,
+    pkcs1: ByteArray,
+    data: ByteArray,
+    podpis: ByteArray,
+): Boolean =
     CfObor().use { cf ->
         val pub = verejnyZPkcs1(cf, pkcs1) ?: return false
         SecKeyVerifySignature(
             pub,
-            kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA256,
+            when (hash) {
+                HashRsa.SHA256 -> kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA256
+                HashRsa.SHA384 -> kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA384
+                HashRsa.SHA512 -> kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA512
+            },
             cf.data(data),
             cf.data(podpis),
             null,

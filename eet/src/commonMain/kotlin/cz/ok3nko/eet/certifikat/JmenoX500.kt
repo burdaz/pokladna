@@ -24,6 +24,22 @@ class JmenoX500 internal constructor(private val derJmena: ByteArray, private va
     internal val derSurove: ByteArray get() = derJmena
 
     /**
+     * Hodnota atributu [oid] pro kontrolu certifikátu FS (docs/37 kap. 6.2): null, když chybí, je víckrát
+     * nebo není platný UTF8String, PrintableString či BMPString (striktně, vč. BMP bez surogátů).
+     * [zobrazeni] a [cn] se tím nemění (BMPString tam zůstává `#hex`).
+     */
+    internal fun atribut(oid: String): String? {
+        val a = rdn.flatten().filter { it.oid == oid }.singleOrNull() ?: return null
+        val t = DerCtecka(a.tlv, 0, a.tlv.size, 0).dalsi()
+        return when (t.tag) {
+            DerTag.UTF8_STRING -> DerRetezce.utf8(a.tlv, t)
+            DerTag.PRINTABLE_STRING -> DerRetezce.printable(a.tlv, t)
+            DerTag.BMP_STRING -> DerRetezce.bmp(a.tlv, t)
+            else -> null
+        }
+    }
+
+    /**
      * RFC 4514 (pořadí RDN obráceně, víc atributů v RDN přes `+`): CN, O, C, organizationIdentifier, description
      * jménem, jiné jako OID; nepodporovaný typ hodnoty jako `#hex`. Unicode Cc a Cf (a Zl, Zp) → `\uXXXX`;
      * nejvýš [MAX_ZOBRAZENI] znaků. Zkracuje se po celých výstupních jednotkách (znak i se surogátním párem,

@@ -16,6 +16,7 @@ internal object DerTag {
     const val UTF8_STRING = 0x0C
     const val PRINTABLE_STRING = 0x13
     const val IA5_STRING = 0x16
+    const val BMP_STRING = 0x1E
     const val UTC_TIME = 0x17
     const val GENERALIZED_TIME = 0x18
     const val SEQUENCE = 0x30

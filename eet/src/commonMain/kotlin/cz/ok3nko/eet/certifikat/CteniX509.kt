@@ -28,11 +28,12 @@ internal class CteniX509(private val b: ByteArray) {
         val rozsireni = zbytekTbs(tbs)
 
         val algVnejsi = cert.dalsi(DerTag.SEQUENCE)
-        DerHodnoty.algoritmus(b, cert, algVnejsi)
+        val algPodpisu = DerHodnoty.algoritmus(b, cert, algVnejsi)
         if (!b.tlvBajty(algTbs).contentEquals(b.tlvBajty(algVnejsi))) {
             chybaDer(ChybaDer.ALGORITMUS_NESHODA, algVnejsi.zacatek)
         }
-        DerHodnoty.bitString0(b, cert.dalsi(DerTag.BIT_STRING))
+        val podpisTlv = cert.dalsi(DerTag.BIT_STRING)
+        val podpisOd = DerHodnoty.bitString0(b, podpisTlv)
         cert.konec()
 
         return X509Udaje(
@@ -48,8 +49,21 @@ internal class CteniX509(private val b: ByteArray) {
                 spki = b.tlvBajty(spkiTlv),
                 rsa = rsa,
                 rozsireni = rozsireni,
+                podpis = PodpisX509(
+                    tbs = b.tlvBajty(tbsTlv),
+                    algoritmus = algPodpisu,
+                    parametry = parametryAlgoritmu(algVnejsi),
+                    hodnota = b.copyOfRange(podpisOd, podpisTlv.konec),
+                ),
             ),
         )
+    }
+
+    /** Tag parametrů AlgorithmIdentifier (už zkontrolovaného [DerHodnoty.algoritmus]), −1 = parametry chybí. */
+    private fun parametryAlgoritmu(t: Tlv): Int {
+        val a = DerCtecka(b, t.od, t.konec, 0)
+        a.dalsi(DerTag.OID)
+        return a.dalsiTag()
     }
 
     /** `[0] EXPLICIT INTEGER` = 2 (v3); chybí nebo jiná → [ChybaDer.VERZE]. */
