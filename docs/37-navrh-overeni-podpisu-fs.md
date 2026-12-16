@@ -208,9 +208,10 @@ internal class XmlElement(/* stávající pole */) {
     val qName: String; val prefix: String?; val parent: XmlElement?
     val nsDeklarace: List<DeklaraceNs>            // prefix "" = default
     val atributyQ: List<AtributQ>
-    val uzly: List<Uzel>                          // Uzel.Prvek | Uzel.Text
+    val uzly: List<Uzel>                          // XmlElement : Uzel | Uzel.Text (implementace PR 1a)
     val mimoProfil: Boolean                       // komentář, CDATA nebo PI přímo v obsahu
-    fun nsUri(prefix: String?): String?
+    fun nsVRozsahu(prefix: String?): String?      // PR 1a: přejmenováno z nsUri
+    fun atribut(namespaceUri: String?, localName: String): String?  // PR 1a: kontroly podpisu jen přes toto a namespaceUri
 }
 ```
 
@@ -466,9 +467,9 @@ private val Z_EET = ZdrojOvereniPodpisu { o ->
 | R7 | revokace | ne ve v1; `ZAKAZANE_OTISKY` | návrh |
 | R8 | čas | k `dat_prij`, meze včetně; náš výklad SEM s. 53 | návrh (ke D6, bz N4) |
 | R9 | `PODPIS_NEOVEREN` | nekritická, do O4 B, `text` s důvodem a detailem | návrh (ke D10) |
-| Q1 | reakce na neověřený podpis (PG/PRODUKCE) | otevřené | autor |
-| Q2 | ověřovací zprávy do PRODUKCE (O14) | otevřené | autor |
-| Q3 | vektory PG v repu | otevřené | autor |
+| Q1 | reakce na neověřený podpis (PG/PRODUKCE) | A (kap. 15) | autor 16. 12. 2026 |
+| Q2 | ověřovací zprávy do PRODUKCE (O14) | A (kap. 15) | autor 16. 12. 2026 |
+| Q3 | vektory PG v repu | A (kap. 15) | autor 16. 12. 2026 |
 
 ---
 
