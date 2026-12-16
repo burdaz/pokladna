@@ -31,3 +31,30 @@ SELECT last_insert_rowid();
 
 podleId:
 SELECT id, nazev, cena_jednotkova, poradi, aktivni, vytvoreno, zmeneno FROM predvolba WHERE id = :id;
+
+upravit:
+UPDATE predvolba SET nazev = :nazev, cena_jednotkova = :cenaJednotkova, zmeneno = :zmeneno
+WHERE id = :id AND aktivni = 1;
+
+archivovat:
+UPDATE predvolba SET aktivni = 0, zmeneno = :zmeneno WHERE id = :id AND aktivni = 1;
+
+obnovit:
+UPDATE predvolba SET aktivni = 1, poradi = :poradi, zmeneno = :zmeneno WHERE id = :id AND aktivni = 0;
+
+nastavitPoradi:
+UPDATE predvolba SET poradi = :poradi, zmeneno = :zmeneno WHERE id = :id AND aktivni = 1;
+
+aktivni:
+SELECT id, nazev, cena_jednotkova, poradi, aktivni, vytvoreno, zmeneno FROM predvolba
+WHERE aktivni = 1 ORDER BY poradi, id;
+
+vsechny:
+SELECT id, nazev, cena_jednotkova, poradi, aktivni, vytvoreno, zmeneno FROM predvolba
+ORDER BY aktivni DESC, poradi, id;
+
+pocetAktivnich:
+SELECT count(*) FROM predvolba WHERE aktivni = 1;
+
+maxPoradi:
+SELECT coalesce(max(poradi), -1) FROM predvolba WHERE aktivni = 1;

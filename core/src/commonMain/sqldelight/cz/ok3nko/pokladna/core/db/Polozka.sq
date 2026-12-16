@@ -28,5 +28,9 @@ WHEN EXISTS (SELECT 1 FROM trzba WHERE id = old.trzba_id)
 BEGIN SELECT RAISE(ABORT, 'polozku nelze smazat'); END;
 
 vlozit:
-INSERT INTO polozka (trzba_id, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem)
-VALUES (?, ?, ?, ?, ?, ?);
+INSERT INTO polozka (trzba_id, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem, predvolba_id)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+podleTrzby:
+SELECT poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem, predvolba_id
+FROM polozka WHERE trzba_id = :trzbaId ORDER BY poradi;

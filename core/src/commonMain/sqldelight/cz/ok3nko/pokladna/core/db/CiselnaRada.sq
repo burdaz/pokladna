@@ -178,8 +178,8 @@ vlozitRezervaci:
 INSERT INTO rezervace_qr (porad_cis, castka_qr, celkem) VALUES (?, ?, ?);
 
 vlozitRezervacniPolozku:
-INSERT INTO rezervace_polozka (porad_cis, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem)
-VALUES (?, ?, ?, ?, ?, ?);
+INSERT INTO rezervace_polozka (porad_cis, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem, predvolba_id)
+VALUES (?, ?, ?, ?, ?, ?, ?);
 
 smazatRezervacniPolozky:
 DELETE FROM rezervace_polozka WHERE porad_cis = ?;
@@ -246,7 +246,7 @@ FROM cislo_dokladu c JOIN rezervace_qr r ON r.porad_cis = c.porad_cis
 WHERE c.porad_cis = :poradCis AND c.stav = 'REZERVOVANO' AND c.ucel = 'QR';
 
 rezervacniPolozky:
-SELECT poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem
+SELECT poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem, predvolba_id
 FROM rezervace_polozka WHERE porad_cis = :poradCis ORDER BY poradi;
 
 propadlaVObdobi:

@@ -255,7 +255,7 @@ class ProdejViewModel(
 
     /**
      * Tlačítko Hotově: bez pomůcky vrácení (výchozí) tržba vznikne hned jedním ťuknutím; s pomůckou se otevře
-     * sheet „Přijato → Vrátit“ (rozhodnutí autora 16. 12. 2026, docs/33 kap. 10).
+     * sheet „Přijato → Vrátit“ (rozhodnutí autora 15. 12. 2026, docs/33 kap. 10).
      */
     fun hotove() {
         if (nastaveni.pomuckaVraceni) otevriHotove() else potvrditHotove()

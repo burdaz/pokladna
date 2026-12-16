@@ -83,6 +83,17 @@ Normativní je `.sq` v kódu; DDL v kap. 3 je stav návrhu.
 - P2 doplněn: **náprava D1 × uzávěrka** (zařazení nahrazené tržby do souhrnu) – požadavek na PR nápravy.
 - **Ověření na Androidu 12 (API 31)** `CAST … AS BLOB`, `instr` nad BLOB, `zeroblob`, `strftime(…,'unixepoch')`, JOIN v triggerech: `:core:connectedAndroidDeviceTest` na AVD `Pokladna_API_31` před merge PR A (`op` D3).
 
+### 0.1b Implementace PR B – odchylky a známé body (16. 12. 2026)
+
+- `PredvolbaId` je v `model/Prodej.kt` (vedle `TrzbaId`), aby `model` nezávisel na `predvolby/`; `NovaPolozka.predvolba` volitelné.
+- Neexistující předvolba se ověří čtecím labelem před transakcí prodeje (předvolba se nemaže, jen archivuje; FK zůstává pojistkou) → `NeplatnyVstup(ChybaVstupu.Polozka(i))`, číslo se nespotřebuje.
+- `EvidenceUctenekDb`: čas z portu (bez hodin); porušení omezení: `Soubeh` jen UNIQUE/trigger pořadí, `_popis_*` → `ChybiPopis`, ostatní → `Chyba` (nouzové vydání U17), vždy log typu a kódu. V `JEN_OVERENI` vrací `Chyba("JenOvereni")` – bez nové varianty portu (**k potvrzení autorem**).
+- Label VS platby je `Udalost.vsPlatbyQrPoRestartu` (čte `udalost`), ne v `VydanaUctenka.sq`.
+- **Z20** obráceně: mimo `predvolby/*` a `vydani/EvidenceUctenekDb.kt` jen výslovně povolené čtecí labely `PredvolbaQueries`/`VydanaUctenkaQueries` (nový čtecí label je nutné doplnit do `kontrola-sql.pl`); DML na `predvolba`/`vydana_uctenka` jen v jejich `.sq` (mimo těla triggerů).
+- `PokladnaCore` vystavuje `predvolby`, `uctenky` (`UctenkyService.vytvor`), `internal evidenceUctenek`.
+- Kontrakt `34` (`commonTest`): `PripravaUctenek.podporujeVicProstredi`, `potvrd` vrací uložený POK (DB fixtura nemůže uložit libovolný POK – trigger D11); `POK_UKAZKA` opraven na 39 znaků (`01` kap. 5.1).
+- **Známé body na později:** porovnání vyhrazených názvů doplňků po normalizaci NFC (`bz` D6, stav z U10); CI pravidlo, že `hakPredZapisem` se nastavuje jen v `commonTest` (`bz` D5).
+
 ### 0.2 Dřívější verze
 
 - **v1.1:** převzat tvar `vydana_uctenka`, port a limity prodejce z `34`.
