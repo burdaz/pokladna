@@ -18,8 +18,9 @@ pl=tools/ci/kontrola-sql.pl
 if [ "${1:-}" != "--samotest" ]; then
   unset KONTROLA_SQL_KOREN # odříznutí prefixu jen v samotestu; v hlavním režimu cesty od kořene repa
   # Testy: KMP sady src/*Test (commonTest, jvmTest…) a Android unit testy src/test, src/testDebug (docs/32 kap. 8a.2).
-  # Android sady ukotvené ke kořeni modulu (`*` v glob nepřejde `/`): vnořené …/src/commonMain/…/src/test/ se kontroluje.
-  ps=( '*.kt' '*.sq' '*.sqm' ':(exclude,glob)**/src/*Test/**' ':(exclude,glob)*/src/test/**' ':(exclude,glob)*/src/testDebug/**' )
+  # Všechny vzory ukotvené ke kořeni modulu `<modul>/src/<sada>/` (`*` v glob nepřejde `/`):
+  # vnořené …/src/commonMain/…/src/jvmTest/ ani …/src/test/ se kontroluje.
+  ps=( '*.kt' '*.sq' '*.sqm' ':(exclude,glob)*/src/*Test/**' ':(exclude,glob)*/src/test/**' ':(exclude,glob)*/src/testDebug/**' )
   seznam=$(mktemp)
   trap 'rm -f "$seznam"' EXIT
   # -z: názvy s diakritikou bez quotování; seznam jde perlu přes stdin (jeden proces, bez xargs:
@@ -768,6 +769,16 @@ printf 'val s = "DROP TABLE trzba"\n' > "$repo/androidApp/src/main/kotlin/src/te
 git -C "$repo" add androidApp/src/main
 hlavni 1 "porušení ve vnořeném …/src/main/kotlin/src/testDebug (produkční sada)"
 git -C "$repo" rm -q --cached androidApp/src/main/kotlin/src/testDebug/Y.kt
+# totéž pro KMP sady (src/*Test) a src/test: vnořené …/src/commonMain/kotlin/src/jvmTest se kontroluje
+mkdir -p "$repo/shared/src/commonMain/kotlin/src/jvmTest" "$repo/androidApp/src/main/kotlin/src/test"
+printf 'val s = "DROP TABLE trzba"\n' > "$repo/shared/src/commonMain/kotlin/src/jvmTest/Z.kt"
+git -C "$repo" add shared/src/commonMain/kotlin/src/jvmTest/Z.kt
+hlavni 1 "porušení ve vnořeném …/src/commonMain/kotlin/src/jvmTest (produkční sada)"
+git -C "$repo" rm -q --cached shared/src/commonMain/kotlin/src/jvmTest/Z.kt
+printf 'val s = "DROP TABLE trzba"\n' > "$repo/androidApp/src/main/kotlin/src/test/Q.kt"
+git -C "$repo" add androidApp/src/main/kotlin/src/test/Q.kt
+hlavni 1 "porušení ve vnořeném …/src/main/kotlin/src/test (produkční sada)"
+git -C "$repo" rm -q --cached androidApp/src/main/kotlin/src/test/Q.kt
 printf 'x: INSERT OR REPLACE INTO t VALUES (1);\n' > "$repo/core/src/commonMain/sqldelight/ř/příklad.sq"
 git -C "$repo" add "core/src/commonMain/sqldelight/ř/příklad.sq"
 hlavni 1 "porušení ve sledovaném souboru s diakritikou v cestě"
