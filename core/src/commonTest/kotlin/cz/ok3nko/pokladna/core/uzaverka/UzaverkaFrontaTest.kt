@@ -6,6 +6,7 @@ import cz.ok3nko.pokladna.core.db.h
 import cz.ok3nko.pokladna.core.db.ok
 import cz.ok3nko.pokladna.core.db.radky
 import cz.ok3nko.pokladna.core.db.sCore
+import cz.ok3nko.pokladna.core.fronta.AktivitaFronty
 import cz.ok3nko.pokladna.core.fronta.FrontaTest
 import cz.ok3nko.pokladna.core.fronta.naIo
 import cz.ok3nko.pokladna.core.fronta.nedoruceno
@@ -58,11 +59,12 @@ class UzaverkaFrontaTest {
         val c = f.otevri(trzeb = 2)
         f.odesilac.skript(nedoruceno, prijatoPg())
         naIo { c.uzaverky.navrh() }
+        // StavFronty se přepočítává asynchronně (notifikace DB, scope fronty) a fronta může po dávce ještě něco
+        // dokončovat (interní požadavky): `stav.value` hned po návratu `navrh` je neurčité → počkat na klid fronty
+        // a na přepočet backoffu (reálný čas, korutiny DB běží na IO)
+        cekejNa { c.fronta.stav.value.aktivni == AktivitaFronty.Necinna && c.fronta.stav.value.backoffDoMs != null }
         val po1 = c.pokusy().size
         assertTrue(po1 >= 1)
-        // StavFronty se přepočítává asynchronně (notifikace DB, scope fronty): `stav.value` hned po návratu `navrh`
-        // ještě backoff mít nemusí → počkat (reálný čas, korutiny DB běží na IO)
-        cekejNa { c.fronta.stav.value.backoffDoMs != null }
         assertNotNull(c.fronta.stav.value.backoffDoMs, "po NEDORUCENO běží globální backoff")
         // další návrh hned po neúspěchu: backoff platí, žádný nový pokus
         val n = assertIs<UzaverkaVysledek.Ok<NavrhUzaverky>>(naIo { c.uzaverky.navrh() }).hodnota
