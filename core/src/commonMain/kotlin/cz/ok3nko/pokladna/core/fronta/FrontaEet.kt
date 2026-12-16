@@ -97,6 +97,7 @@ internal class FrontaEet(
 
     @Volatile
     private var odesilacCache: EetOdesilac? = null
+    private val odesilacZamek = Mutex()
 
     /** Registr běžících pokusů (kap. 4.1, v3.1): **jen na `zapis.dispatcher`**. */
     private val bezici = mutableSetOf<Long>()
@@ -887,38 +888,49 @@ internal class FrontaEet(
     }
 
     /** Odesílač jen při otevřené politice (kap. 10.2); výsledek v paměti. */
-    private fun odesilac(): EetOdesilac? = if (politika() != null) null else odesilacBezPolitiky()
+    private suspend fun odesilac(): EetOdesilac? =
+        if (politika() != null) null else (odesilacBezPolitiky(planovat = true) as? OdesilacProOvereni.Ok)?.odesilac
 
     /**
      * Odesílač pro ověřovací zprávu (docs/36 REQ 3, jediný další odběratel továrny): B-2 platí stejně
      * ([PolitikaProstredi.overeniPovoleno]), ale režim `JEN_OVERENI` smí (R22). Sdílí cache a trvalé
-     * `PROSTREDI_NEPOVOLENO` s [odesilac].
+     * `PROSTREDI_NEPOVOLENO` s [odesilac]; přechodná chyba továrny **neplánuje** nic ve frontě.
      */
-    internal fun odesilacProOvereni(): EetOdesilac? =
-        if (nepovoleno || !PolitikaProstredi.overeniPovoleno(prostredi)) null else odesilacBezPolitiky()
+    internal suspend fun odesilacProOvereni(): OdesilacProOvereni = when {
+        !PolitikaProstredi.overeniPovoleno(prostredi) -> OdesilacProOvereni.Zavreno
+        nepovoleno -> OdesilacProOvereni.Nepovoleno
+        else -> odesilacBezPolitiky(planovat = false)
+    }
+
+    /** Vytvoření se serializuje [odesilacZamek]: souběžné `vytvor` z fronty a z ověření nevyrobí dva klienty. */
+    private suspend fun odesilacBezPolitiky(planovat: Boolean): OdesilacProOvereni {
+        odesilacCache?.let { return OdesilacProOvereni.Ok(it) }
+        return odesilacZamek.withLock { vytvorOdesilac(planovat) }
+    }
 
     @Suppress("ReturnCount")
-    private fun odesilacBezPolitiky(): EetOdesilac? {
-        odesilacCache?.let { return it }
+    private fun vytvorOdesilac(planovat: Boolean): OdesilacProOvereni {
+        odesilacCache?.let { return OdesilacProOvereni.Ok(it) }
         return try {
             val o = p.odesilace.vytvor(prostredi)
             if (o.prostredi != prostredi) {
                 trvaleNepovoleno("odesílač jiného prostředí")
-                null
+                OdesilacProOvereni.Nepovoleno
             } else {
                 o.also { odesilacCache = it }
+                OdesilacProOvereni.Ok(o)
             }
         } catch (e: CancellationException) {
             throw e // bz 6: konzistence (CE vždy první)
         } catch (e: IllegalArgumentException) {
             log?.e { "Odesílač nepovolen: ${e::class.simpleName}" }
             trvaleNepovoleno("vytvor")
-            null
+            OdesilacProOvereni.Nepovoleno
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             // líně stavěný HTTP klient (EetOdesilacFactory): aplikace nesmí spadnout, zkusí se znovu
             log?.w { "Odesílač nevznikl: ${e::class.simpleName}" }
-            naplanuj(N14)
-            null
+            if (planovat) naplanuj(N14)
+            OdesilacProOvereni.Nedostupny
         }
     }
 

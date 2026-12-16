@@ -7,6 +7,7 @@ import cz.ok3nko.eet.odesilani.DruhChybyPripravy
 import cz.ok3nko.eet.odesilani.EetOdesilac
 import cz.ok3nko.eet.odesilani.Priprava
 import cz.ok3nko.eet.odesilani.PripravenaZprava
+import cz.ok3nko.pokladna.core.cas.VypocetCasu
 import cz.ok3nko.pokladna.core.db.BranaDb
 import cz.ok3nko.pokladna.core.db.DbZavrenaException
 import cz.ok3nko.pokladna.core.db.PokladnaDb
@@ -14,6 +15,7 @@ import cz.ok3nko.pokladna.core.db.ZapisDb
 import cz.ok3nko.pokladna.core.fronta.AuditFronty
 import cz.ok3nko.pokladna.core.fronta.CertifikatPokusu
 import cz.ok3nko.pokladna.core.fronta.Lhuty
+import cz.ok3nko.pokladna.core.fronta.OdesilacProOvereni
 import cz.ok3nko.pokladna.core.fronta.PodpisProcesu
 import cz.ok3nko.pokladna.core.fronta.PodpisVysledek
 import cz.ok3nko.pokladna.core.fronta.PolitikaProstredi
@@ -21,6 +23,7 @@ import cz.ok3nko.pokladna.core.log.Tagy
 import cz.ok3nko.pokladna.core.model.Pokladna
 import cz.ok3nko.pokladna.core.platform.ParametryEet
 import cz.ok3nko.pokladna.core.prodej.DataTrzby
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -47,7 +50,7 @@ internal class OvereniSpojeniImpl(
     private val brana: BranaDb,
     private val db: PokladnaDb,
     private val p: ParametryEet,
-    private val zdrojOdesilace: () -> EetOdesilac?,
+    private val zdrojOdesilace: suspend () -> OdesilacProOvereni,
     private val podpis: PodpisProcesu,
     private val ted: () -> Long,
     private val casFs: () -> Long?,
@@ -82,7 +85,7 @@ internal class OvereniSpojeniImpl(
         VysledekOvereniSpojeni.Chyba(e::class.simpleName ?: "?")
     }
 
-    private class Podklad(val pokladna: Pokladna?, val cert: CertifikatPokusu?)
+    private class Podklad(val pokladna: Pokladna?, val cert: CertifikatPokusu?, val datPrij: Long?)
 
     @Suppress("ReturnCount") // postupné kontroly před odesláním
     private suspend fun postup(): VysledekOvereniSpojeni {
@@ -90,10 +93,15 @@ internal class OvereniSpojeniImpl(
         val pokladna = podklad.pokladna ?: return VysledekOvereniSpojeni.Nenakonfigurovano
         val cert = podklad.cert ?: return VysledekOvereniSpojeni.CertifikatChybi
         val datOdesl = realnyCas()
-        if (!certifikatPouzitelny(cert, datOdesl)) return VysledekOvereniSpojeni.CertifikatNepouzitelny
+        nepouzitelny(cert, datOdesl, podklad.datPrij)?.let { return VysledekOvereniSpojeni.CertifikatNepouzitelny(it) }
         val dataXml = DataTrzby.sestav(pokladna, PORAD_CIS, datOdesl, CELKEM_HALERE)
             ?: return lokalni(cert, DruhChybyPripravy.SESTAVENI)
-        val odesilac = zdrojOdesilace() ?: return VysledekOvereniSpojeni.Zavreno // továrna prostředí nepovolila
+        val odesilac = when (val z = zdrojOdesilace()) {
+            is OdesilacProOvereni.Ok -> z.odesilac
+            OdesilacProOvereni.Zavreno -> return VysledekOvereniSpojeni.Zavreno
+            OdesilacProOvereni.Nepovoleno -> return VysledekOvereniSpojeni.Nepovoleno
+            OdesilacProOvereni.Nedostupny -> return VysledekOvereniSpojeni.OdesilacNedostupny
+        }
         val h = TrzbaHlavicka(uuid(), datOdesl, prvniZaslani = true, overeni = true)
         val zprava = when (val pr = podpis.priprav { priprav(odesilac, cert, h, dataXml) }) {
             is PodpisVysledek.Ok -> when (val r = pr.priprava) {
@@ -114,13 +122,18 @@ internal class OvereniSpojeniImpl(
         },
         certifikatQueries.aktivni().executeAsOneOrNull()
             ?.let { CertifikatPokusu(it.id, it.alias, it.der, it.platny_od, it.platny_do, it.otisk_sha256) },
+        pokusQueries.datPrijOvereny(VypocetCasu.MEZ_DB_S).executeAsOneOrNull()?.dat_prij,
     )
 
-    /** Jako první pokus fronty (docs/28 kap. 6.3): platnost s rezervou a alias svázaný s prostředím a otiskem. */
-    private fun certifikatPouzitelny(cert: CertifikatPokusu, datOdesl: Long): Boolean {
-        val platiDo = Lhuty.tedRef(ted(), casFs(), null) + Lhuty.REZERVA_PLATNOSTI_S
-        return cert.platnyOd <= datOdesl && cert.platnyDo > platiDo &&
-            PolitikaProstredi.aliasOdpovida(cert.alias, cert.otiskSha256, prostredi)
+    /** Jako první pokus fronty (`odesliJednu`): `tedRef` s ověřeným `dat_prij`, rezerva platnosti, alias. */
+    private fun nepouzitelny(cert: CertifikatPokusu, datOdesl: Long, datPrij: Long?): DuvodNepouzitelnosti? {
+        val platiDo = Lhuty.tedRef(ted(), casFs(), datPrij) + Lhuty.REZERVA_PLATNOSTI_S
+        return when {
+            cert.platnyDo <= platiDo -> DuvodNepouzitelnosti.VYPRSI
+            cert.platnyOd > datOdesl -> DuvodNepouzitelnosti.NEPLATI_JESTE
+            !PolitikaProstredi.aliasOdpovida(cert.alias, cert.otiskSha256, prostredi) -> DuvodNepouzitelnosti.ALIAS
+            else -> null
+        }
     }
 
     /** Blokující podpis (AndroidKeyStore = IPC) běží v [PodpisProcesu], sdíleném s frontou. */
@@ -140,6 +153,8 @@ internal class OvereniSpojeniImpl(
         val o = try {
             odesilac.odesli(zprava, timeout)
         } catch (e: CancellationException) {
+            // po zahájení `odesli`: zrušení se zapíše (zpráva mohla odejít) a pošle dál; zámek se uvolní
+            withContext(NonCancellable) { zapisAudit("PRERUSENO", null, cert.id, zprava.uuidZpravy) }
             throw e // CancellationException je podtřída ISE – první
         } catch (e: IllegalArgumentException) {
             return chybaOdesli(e, cert, zprava)
@@ -147,16 +162,17 @@ internal class OvereniSpojeniImpl(
             return chybaOdesli(e, cert, zprava)
         }
         val v = VyhodnoceniOvereni.vyhodnot(o, zprava.uuidZpravy, prostredi)
-        zapisAudit(v.audit, v.kod, cert.id, zprava.uuidZpravy)
+        withContext(NonCancellable) { zapisAudit(v.audit, v.kod, cert.id, zprava.uuidZpravy) }
         return v.vysledek
     }
 
+    /** Chyba programu z kontrol před I/O (stáří, prostředí): nic neodešlo. */
     private suspend fun chybaOdesli(
         e: Exception,
         cert: CertifikatPokusu,
         zprava: PripravenaZprava,
     ): VysledekOvereniSpojeni {
-        zapisAudit("PRERUSENO", null, cert.id, zprava.uuidZpravy)
+        withContext(NonCancellable) { zapisAudit("LOKALNI_CHYBA", null, cert.id, zprava.uuidZpravy) }
         return VysledekOvereniSpojeni.Chyba(e::class.simpleName ?: "?")
     }
 

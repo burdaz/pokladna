@@ -10,7 +10,12 @@ internal class Verdikt(val vysledek: VysledekOvereniSpojeni, val audit: String, 
 
 /**
  * Vyhodnocení odpovědi na ověřovací zprávu. Pořadí jako `Klasifikace` fronty (F11): UUID, prostředí (`test`), kód.
- * Potvrzení (`Prijato`) není odpověď na ověřovací zprávu → neplatná odpověď (POK se nikam nekopíruje).
+ * Potvrzení (`Prijato`) není odpověď na ověřovací zprávu → neplatná odpověď (POK se nikam nekopíruje); chyba 0 bez
+ * UUID také (úspěch vyžaduje shodné UUID).
+ *
+ * Mapování do auditu (`udalost_overeni_spojeni` vynucuje `kod` u `ODMITNUTO`/`DOCASNA_CHYBA`, Fault ho nemá):
+ * SOAP Fault `Server` → `NEDORUCENO`, `Client`/nerozpoznaný → `NEPLATNA_ODPOVED`. Volajícímu se vrací věrně
+ * (`DocasnaChyba(null)`, `Odmitnuto(null)`); audit je tedy hrubší než výsledek.
  */
 internal object VyhodnoceniOvereni {
     private const val KOD_8 = 8
@@ -20,7 +25,7 @@ internal object VyhodnoceniOvereni {
     fun vyhodnot(o: OdeslaniVysledek, uuidOdeslany: String, prostredi: EetEnvironment): Verdikt {
         val r = o.result
         val ocekavanyTest = prostredi == EetEnvironment.PLAYGROUND
-        if (cizeUuid(r, uuidOdeslany)) return neplatna()
+        if (cizeUuid(r, uuidOdeslany) || (r is EetResult.OverenoOk && r.uuidZpravy == null)) return neplatna()
         return when (r) {
             is EetResult.OverenoOk -> overenoOk(r, o, prostredi, ocekavanyTest)
             is EetResult.DocasnaChyba -> docasna(r, ocekavanyTest)

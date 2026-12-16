@@ -18,17 +18,34 @@ interface OvereniSpojeni {
      * **V PRODUKCI do fáze 5 vrací [VysledekOvereniSpojeni.Zavreno] a `eet` se nevolá vůbec** (brána B-2 platí i pro
      * ověřovací mód; ověření podpisu odpovědi FS je podmínkou ostrého provozu). Souběžná volání se řadí za sebe;
      * podpis sdílí procesní serializaci s frontou. Nikdy nehází kromě zrušení volajícího.
+     *
+     * Fronta se tím nemění (žádné číslo, tržba, pokus ani plán), s jedinou výjimkou: odmítne-li továrna odesílačů
+     * prostředí (`IllegalArgumentException`) nebo vrátí odesílač jiného prostředí, nastaví se trvalé
+     * `PROSTREDI_NEPOVOLENO` i pro frontu (R1, fail-closed) a výsledek je [VysledekOvereniSpojeni.Nepovoleno].
+     * Přechodná chyba továrny je [VysledekOvereniSpojeni.OdesilacNedostupny] a nic neplánuje.
+     *
+     * [VysledekOvereniSpojeni.Ok] v PRODUKCI po fázi 5 nezávisí na ověřeném podpisu odpovědi FS, protože ověřovací
+     * zpráva nedává POK ani čas (chyba 0 je nepodepsaná). Ve fázi 5 to znovu zvážit.
      */
     suspend fun overSpojeni(): VysledekOvereniSpojeni
 }
+
+/** Proč je aktivní certifikát nepoužitelný: ještě neplatí, do 10 min vyprší, alias neodpovídá prostředí a otisku. */
+enum class DuvodNepouzitelnosti { NEPLATI_JESTE, VYPRSI, ALIAS }
 
 /** Výsledek [OvereniSpojeni.overSpojeni]. Žádná varianta nenese POK, EIČ, Data ani texty FS. */
 sealed interface VysledekOvereniSpojeni {
     /** Chyba 0, shodný UUID a `test` odpovídá prostředí. [varovani] = kódy varování FS, [trvaniMs] = doba výměny. */
     data class Ok(val prostredi: EetEnvironment, val varovani: List<Int>, val trvaniMs: Long) : VysledekOvereniSpojeni
 
-    /** Odesílání zatím zavřené (B-2: PRODUKCE před fází 5, nebo odesílač prostředí není povolen). Nic se neodeslalo. */
+    /** Odesílání zatím zavřené: jen brána B-2 (PRODUKCE před fází 5). Nic se neodeslalo, `eet` se nevolalo. */
     data object Zavreno : VysledekOvereniSpojeni
+
+    /** Prostředí je trvale nepovolené (továrna odmítla prostředí, odesílač jiného prostředí). Viz KDoc služby. */
+    data object Nepovoleno : VysledekOvereniSpojeni
+
+    /** Přechodná chyba továrny nebo HTTP klienta – „Zkusit znovu“. Nic se neodeslalo. */
+    data object OdesilacNedostupny : VysledekOvereniSpojeni
 
     /** V DB není pokladna (EIČ, id provozovny, id pokladny). */
     data object Nenakonfigurovano : VysledekOvereniSpojeni
@@ -36,8 +53,8 @@ sealed interface VysledekOvereniSpojeni {
     /** V DB není aktivní certifikát. */
     data object CertifikatChybi : VysledekOvereniSpojeni
 
-    /** Certifikát ještě neplatí, brzy (10 min) vyprší nebo alias neodpovídá prostředí a otisku. */
-    data object CertifikatNepouzitelny : VysledekOvereniSpojeni
+    /** Certifikát nelze použít z důvodu [duvod]. */
+    data class CertifikatNepouzitelny(val duvod: DuvodNepouzitelnosti) : VysledekOvereniSpojeni
 
     /** Zprávu se nepodařilo sestavit nebo podepsat (klíč chybí/dočasně nedostupný, podpis, velikost, Data). */
     data class LokalniChyba(val druh: DruhChybyPripravy) : VysledekOvereniSpojeni

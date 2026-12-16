@@ -13,6 +13,20 @@ internal class TrzbaKOdeslani(
     override fun toString(): String = "Trzba($id)"
 }
 
+/** Výsledek získání odesílače pro ověřovací zprávu (`FrontaEet.odesilacProOvereni`). */
+internal sealed interface OdesilacProOvereni {
+    class Ok(val odesilac: cz.ok3nko.eet.odesilani.EetOdesilac) : OdesilacProOvereni
+
+    /** B-2: PRODUKCE před fází 5. */
+    data object Zavreno : OdesilacProOvereni
+
+    /** Trvalé nepovolení prostředí (IAE z továrny, odesílač jiného prostředí). */
+    data object Nepovoleno : OdesilacProOvereni
+
+    /** Přechodná chyba továrny nebo HTTP klienta – zkusit znovu. */
+    data object Nedostupny : OdesilacProOvereni
+}
+
 /** Aktivní certifikát z DB [F7]; klíč je v platformním úložišti pod [alias] (= `AliasKlice.pro(prostředí, otisk)`). */
 internal class CertifikatPokusu(
     val id: Long,

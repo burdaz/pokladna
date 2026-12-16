@@ -18,25 +18,32 @@ import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.PokladnaCore
 import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.db.RezimDb
+import cz.ok3nko.pokladna.core.db.cekejNa
 import cz.ok3nko.pokladna.core.db.pripravDb
 import cz.ok3nko.pokladna.core.db.radky
 import cz.ok3nko.pokladna.core.db.realne
 import cz.ok3nko.pokladna.core.db.sCore
+import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.core.fronta.FrontaTest
 import cz.ok3nko.pokladna.core.fronta.NastaveniFronty
+import cz.ok3nko.pokladna.core.fronta.OdesilacProOvereni
 import cz.ok3nko.pokladna.core.fronta.PodpisProcesu
 import cz.ok3nko.pokladna.core.fronta.PolitikaProstredi
 import cz.ok3nko.pokladna.core.fronta.nedoruceno
 import cz.ok3nko.pokladna.core.fronta.pocet
 import cz.ok3nko.pokladna.core.fronta.skript
 import cz.ok3nko.pokladna.core.fronta.udalostiTypu
+import cz.ok3nko.pokladna.core.fronta.zablokuj
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.fetchAndIncrement
 import kotlin.test.Test
@@ -45,6 +52,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * REQ 3 (docs/36 kap. 10.1): test spojení ověřovací zprávou. Fake odesílač a klíče jako ve frontě; bez sítě.
@@ -163,8 +172,8 @@ class OvereniSpojeniTest {
         val f = FrontaTest(a, PRODUKCE)
         val c = f.otevri(trzeb = 0)
         val sluzba = OvereniSpojeniImpl(
-            PRODUKCE, c.zapis, c.brana, c.db, f.eet.parametry, { f.odesilac }, PodpisProcesu.VYCHOZI, c.ted, { null },
-            ::epochSecondsNow, EetFormat::newUuid, null,
+            PRODUKCE, c.zapis, c.brana, c.db, f.eet.parametry, { OdesilacProOvereni.Ok(f.odesilac) },
+            PodpisProcesu.VYCHOZI, c.ted, { null }, ::epochSecondsNow, EetFormat::newUuid, null,
         ) { PolitikaProstredi.overeniPovolenoPro(it, branaEet = true, branaCore = true) }
         f.odesilac.skript(overenoOk(test = true))
         assertEquals(VysledekOvereniSpojeni.ProstrediNesedi, realne { sluzba.overSpojeni() })
@@ -175,6 +184,86 @@ class OvereniSpojeniTest {
             c.udalostiTypu("OVERENI_SPOJENI").map { it.substringAfter("vysledek=").substringBefore(';') },
         )
     }
+
+    /** Vrstva 3b: i s otevřenou vrstvou služby fronta (`odesilacProOvereni`) v PRODUKCI nevytvoří odesílač. */
+    @Test
+    fun produkceSOtevrenouSluzbouZavrenaVeFronte() = sCore { a ->
+        val f = FrontaTest(a, PRODUKCE)
+        val c = f.otevri(trzeb = 0)
+        val sluzba = OvereniSpojeniImpl(
+            PRODUKCE, c.zapis, c.brana, c.db, f.eet.parametry, { c.frontaImpl.odesilacProOvereni() },
+            PodpisProcesu.VYCHOZI, c.ted, { null }, ::epochSecondsNow, EetFormat::newUuid, null,
+        ) { true }
+        assertEquals(VysledekOvereniSpojeni.Zavreno, realne { sluzba.overSpojeni() })
+        assertEquals(0, f.eet.tovarna.vytvoreni.load())
+        assertEquals(0, f.eet.klice.podepisovacu.load())
+        assertEquals(0, f.odesilac.pocet)
+    }
+
+    /** Zaseknutý podpis (limit): nic se nepodepíše dál ani neodešle. */
+    @Test
+    fun podpisPresahlLimitNeboJeZaseknuty() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 0)
+        val uvolnit = AtomicBoolean(false)
+        f.eet.klice.priPodpisu = { zablokuj(uvolnit, 5.seconds) }
+        val podpis = PodpisProcesu(Dispatchers.IO, Dispatchers.Default, 200.milliseconds)
+        val sluzba = OvereniSpojeniImpl(
+            PLAYGROUND, c.zapis, c.brana, c.db, f.eet.parametry, { OdesilacProOvereni.Ok(f.odesilac) },
+            podpis, c.ted, { null }, ::epochSecondsNow, EetFormat::newUuid, null,
+        )
+        val lokalni = VysledekOvereniSpojeni.LokalniChyba(DruhChybyPripravy.PODPIS)
+        assertEquals(lokalni, realne { sluzba.overSpojeni() }) // Limit
+        assertEquals(lokalni, realne { sluzba.overSpojeni() }) // Zaseknuty
+        uvolnit.store(true)
+        assertEquals(0, f.odesilac.pocet)
+        assertEquals(2, c.udalostiTypu("OVERENI_SPOJENI").count { it.startsWith("vysledek=LOKALNI_CHYBA;cert=") })
+    }
+
+    /** Zrušení po zahájení `odesli`: audit `PRERUSENO`, výjimka jde dál a zámek se uvolní. */
+    @Test
+    fun zruseniZapisePreruseno() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 0)
+        f.odesilac.odpoved = { _, _ -> awaitCancellation() }
+        val job = launch(Dispatchers.Default) { c.overeni.overSpojeni() }
+        cekejNa { f.odesilac.pocet == 1 }
+        job.cancelAndJoin()
+        assertTrue(c.udalostiTypu("OVERENI_SPOJENI").single().startsWith("vysledek=PRERUSENO;cert="))
+        f.odesilac.skript(overenoOk())
+        assertIs<VysledekOvereniSpojeni.Ok>(realne { c.overeni.overSpojeni() })
+    }
+
+    @Test
+    fun obecnaVyjimkaTovarnyNicNeplanuje() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 0)
+        val plany = f.eet.planovac.plany.load()
+        f.eet.tovarna.vyjimka = IllegalStateException("klient")
+        assertEquals(VysledekOvereniSpojeni.OdesilacNedostupny, realne { c.overeni.overSpojeni() })
+        assertEquals(plany, f.eet.planovac.plany.load())
+        assertNull(c.frontaImpl.politika())
+        assertEquals(0, f.odesilac.pocet)
+    }
+
+    @Test
+    fun iaeZTovarnyJeTrvaleNepovolenoIProFrontu() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 0)
+        f.eet.tovarna.vyjimka = IllegalArgumentException("nepovolené prostředí")
+        assertEquals(VysledekOvereniSpojeni.Nepovoleno, realne { c.overeni.overSpojeni() })
+        assertEquals(Blokace.PROSTREDI_NEPOVOLENO, c.frontaImpl.politika())
+        f.eet.tovarna.vyjimka = null
+        assertEquals(VysledekOvereniSpojeni.Nepovoleno, realne { c.overeni.overSpojeni() })
+    }
+
+    @Test
+    fun overenoOkBezUuidJeNeplatnaOdpoved() = overeni(
+        "chyba 0 bez UUID",
+        { EetResult.OverenoOk(true, null, emptyList(), false, 200, null) },
+        VysledekOvereniSpojeni.NeplatnaOdpoved,
+        "NEPLATNA_ODPOVED;",
+    )
 
     private fun overeni(
         nazev: String,
@@ -301,7 +390,7 @@ class OvereniSpojeniTest {
         assertEquals(0, f.odesilac.pocet)
     }
 
-    private fun certifikatNepouzitelny(platnyOd: String, platnyDo: String) = sCore { a ->
+    private fun certifikatNepouzitelny(platnyOd: String, platnyDo: String, duvod: DuvodNepouzitelnosti) = sCore { a ->
         val f = FrontaTest(a)
         pripravDb(a, PLAYGROUND, RezimDb.JEN_OVERENI) { t ->
             t.pokladna()
@@ -311,19 +400,24 @@ class OvereniSpojeniTest {
         }
         f.o.fronta = NastaveniFronty()
         val c = assertIs<OtevreniVysledek.Ok>(f.o.otevri(PLAYGROUND, RezimDb.JEN_OVERENI)).core
-        assertEquals(VysledekOvereniSpojeni.CertifikatNepouzitelny, realne { c.overeni.overSpojeni() })
+        assertEquals(VysledekOvereniSpojeni.CertifikatNepouzitelny(duvod), realne { c.overeni.overSpojeni() })
         assertEquals(0, f.odesilac.pocet)
         assertEquals(0, f.eet.klice.podepisovacu.load())
     }
 
     @Test
-    fun prosleCertifikat() = certifikatNepouzitelny("1700000000", "1700000100")
+    fun prosleCertifikat() = certifikatNepouzitelny("1700000000", "1700000100", DuvodNepouzitelnosti.VYPRSI)
 
     @Test
-    fun certifikatSPlatnostiZaRezervou() = certifikatNepouzitelny("1700000000", "${epochSecondsNow() + 300}")
+    fun certifikatSPlatnostiZaRezervou() =
+        certifikatNepouzitelny("1700000000", "${epochSecondsNow() + 300}", DuvodNepouzitelnosti.VYPRSI)
 
     @Test
-    fun budouciCertifikat() = certifikatNepouzitelny("${epochSecondsNow() + 100_000}", "${epochSecondsNow() + 200_000}")
+    fun budouciCertifikat() = certifikatNepouzitelny(
+        "${epochSecondsNow() + 20_000_000}", // za hodinami fixture (1,8e9)
+        "${epochSecondsNow() + 30_000_000}",
+        DuvodNepouzitelnosti.NEPLATI_JESTE,
+    )
 
     @Test
     fun podepisovacSelheje() = sCore { a ->
@@ -346,7 +440,7 @@ class OvereniSpojeniTest {
         val c = f.otevri(trzeb = 0)
         f.odesilac.odpoved = { _, _ -> throw IllegalArgumentException("stare") }
         assertEquals(VysledekOvereniSpojeni.Chyba("IllegalArgumentException"), realne { c.overeni.overSpojeni() })
-        assertTrue(c.udalostiTypu("OVERENI_SPOJENI").single().startsWith("vysledek=PRERUSENO;cert="))
+        assertTrue(c.udalostiTypu("OVERENI_SPOJENI").single().startsWith("vysledek=LOKALNI_CHYBA;cert="))
     }
 
     @Test
@@ -354,7 +448,7 @@ class OvereniSpojeniTest {
         val f = FrontaTest(a)
         val c = f.otevri(trzeb = 0)
         f.eet.tovarna.vyjimka = IllegalArgumentException("nepovolené prostředí")
-        assertEquals(VysledekOvereniSpojeni.Zavreno, realne { c.overeni.overSpojeni() })
+        assertEquals(VysledekOvereniSpojeni.Nepovoleno, realne { c.overeni.overSpojeni() })
         assertEquals(0, f.odesilac.pocet)
     }
 
@@ -399,12 +493,10 @@ class OvereniSpojeniTest {
         val f = FrontaTest(a)
         val c = f.otevri(trzeb = 0)
         val bezi = AtomicInt(0)
-        val nejvic = AtomicInt(0)
         f.odesilac.odpoved = { z, _ ->
-            val ted = bezi.fetchAndIncrement() + 1
-            if (ted > nejvic.load()) nejvic.store(ted)
+            assertEquals(0, bezi.fetchAndIncrement(), "souběžné odeslání")
             delay(100)
-            bezi.store(bezi.load() - 1)
+            bezi.store(0)
             OdeslaniVysledek(EetResult.OverenoOk(true, z.uuidZpravy, emptyList(), false, 200, null), 1, 1)
         }
         val vysledky = withContext(Dispatchers.Default) {
@@ -421,7 +513,6 @@ class OvereniSpojeniTest {
             l
         }
         assertEquals(3, vysledky.count { it is VysledekOvereniSpojeni.Ok })
-        assertEquals(1, nejvic.load())
         assertNull(vysledky.firstOrNull { it !is VysledekOvereniSpojeni.Ok })
         assertEquals(3, f.odesilac.pocet)
     }
