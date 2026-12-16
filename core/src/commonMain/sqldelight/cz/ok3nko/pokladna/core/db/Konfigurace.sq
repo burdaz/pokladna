@@ -108,6 +108,10 @@ SELECT hodnota FROM nastaveni WHERE klic = :klic;
 prodejce:
 SELECT jmeno, ico, adresa, provozovna, text_paticka, vychozi_popis FROM prodejce WHERE id = 1;
 
+-- Všechny uložené údaje prodejce vč. účtu pro QR platbu (NastaveniPokladny.prodejce); žádný řádek = nenastaven
+udajeProdejce:
+SELECT jmeno, ico, adresa, provozovna, text_paticka, vychozi_popis, iban, qr_zprava FROM prodejce WHERE id = 1;
+
 -- Detekce zařízení (docs/24 kap. 2.4): Z aktuální DB; žádný řádek = nenakonfigurováno
 cisloZarizeni:
 SELECT cislo_zarizeni FROM pokladna WHERE id = 1;

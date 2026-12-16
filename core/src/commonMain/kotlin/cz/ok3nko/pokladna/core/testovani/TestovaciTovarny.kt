@@ -7,6 +7,7 @@ import cz.ok3nko.pokladna.core.RozhodnutiZarizeni
 import cz.ok3nko.pokladna.core.fronta.StavFronty
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.core.prodej.DuvodNeverohodnehoCasu
 import cz.ok3nko.pokladna.core.prodej.NovaTrzba
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
@@ -121,7 +122,9 @@ object TestovaciTovarny {
         poradCis: String = "2710000001",
         datTrzby: Long = CAS_TESTU,
         varovani: List<VarovaniProdeje> = emptyList(),
-    ): NovaTrzba = NovaTrzba(TrzbaId(id), poradCis, datTrzby, varovani)
+        celkem: Halere = Halere(CASTKA_TESTU),
+        typ: TypTrzby = TypTrzby.PRODEJ,
+    ): NovaTrzba = NovaTrzba(TrzbaId(id), poradCis, datTrzby, varovani, celkem, typ)
 
     fun rezervaceQr(
         poradCis: String = "2710000001",

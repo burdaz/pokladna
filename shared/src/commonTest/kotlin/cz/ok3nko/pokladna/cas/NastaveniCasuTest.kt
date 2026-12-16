@@ -5,6 +5,7 @@ import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
 import cz.ok3nko.pokladna.jadro.ProdejRelace
 import cz.ok3nko.pokladna.jadro.testVm
+import cz.ok3nko.pokladna.predvolby.NactenePredvolby
 import cz.ok3nko.pokladna.predvolby.Predvolba
 import cz.ok3nko.pokladna.predvolby.PredvolbyZdroj
 import cz.ok3nko.pokladna.prodej.NastaveniProdeje
@@ -40,7 +41,7 @@ class NastaveniCasuTest {
     }
 
     private class Predvolby(vararg p: Predvolba) : PredvolbyZdroj {
-        override val predvolby: StateFlow<List<Predvolba>> = MutableStateFlow(p.toList())
+        override val predvolby: StateFlow<NactenePredvolby> = MutableStateFlow(NactenePredvolby(p.toList(), true))
     }
 
     private val med = Predvolba(1, "Med", Halere(18_000))

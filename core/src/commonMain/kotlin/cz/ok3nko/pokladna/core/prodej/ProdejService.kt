@@ -75,7 +75,9 @@ interface ProdejService {
     ): ProdejVysledek<NovaTrzba>
 
     /**
-     * Poslední tržba (id, číslo, čas) – UI ji načte po zrušeném nebo ztraceném výsledku prodeje (kap. 3.2).
+     * Poslední tržba (id, číslo, čas, `celkem`, `typ`) – UI ji načte po zrušeném nebo ztraceném výsledku prodeje
+     * (kap. 3.2). Novou tržbu pozná podle `id` proti stavu před operací; `celkem` a `typ` jen doplňují (u storna je
+     * `celkem` záporné; QR po restartu má nové číslo a `datTrzby` = čas stisku, nerozhodovat podle času).
      * `Ok(null)` = žádná tržba; chyba čtení je `DbNedostupna`/`Chyba`, nikdy `null` (oponent S2).
      */
     suspend fun posledniTrzba(): ProdejVysledek<NovaTrzba?>

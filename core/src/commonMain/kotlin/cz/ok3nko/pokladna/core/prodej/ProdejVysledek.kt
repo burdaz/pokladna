@@ -6,6 +6,7 @@ import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.model.DuvodPropadnuti
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.core.rada.KontrolaHodin
 
 // Výsledky prodeje (docs/25 kap. 2.1). Typy s tokenem nejsou `data class` (copy(), bezpecak).
@@ -20,14 +21,18 @@ class RezervaceQr internal constructor(
     override fun toString() = "RezervaceQr($poradCis, qr=${castkaQr.hodnota}, celkem=${celkem.hodnota})"
 }
 
-/** Vzniklá tržba (stav `CEKA`, první pokus PR 6). */
+/**
+ * Vzniklá tržba (stav `CEKA`, první pokus PR 6). [celkem] = `celk_trzba` (u storna záporné), [typ] = `trzba.typ`.
+ */
 class NovaTrzba internal constructor(
     val id: TrzbaId,
     val poradCis: String,
     val datTrzby: Long,
     val varovani: List<VarovaniProdeje>,
+    val celkem: Halere,
+    val typ: TypTrzby,
 ) {
-    override fun toString() = "NovaTrzba(${id.hodnota}, $poradCis, $datTrzby, $varovani)"
+    override fun toString() = "NovaTrzba(${id.hodnota}, $poradCis, $datTrzby, $varovani, ${celkem.hodnota}, $typ)"
 }
 
 /** Varování, která prodej nezastaví (UI je ukáže). */
