@@ -8,6 +8,7 @@ import cz.ok3nko.pokladna.cas.OvladaniNastaveniCasu
 import cz.ok3nko.pokladna.cas.PotvrzeniCasu
 import cz.ok3nko.pokladna.cas.PotvrzeniCasuUi
 import cz.ok3nko.pokladna.cas.SpousteciNastaveni
+import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.cas.StavCasu
 import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.core.fronta.StavFronty
@@ -88,11 +89,18 @@ class StavEetViewModel(
     private val nastaveniCasu = OvladaniNastaveniCasu(spoustec)
     private val cas = PotvrzeniCasu(relace, hodiny)
 
-    private class Data(val fronta: StavFronty, val cas: StavCasu)
+    init {
+        // změna hodin na otevřené obrazovce obnoví kartu času
+        cas.sledujZmenyHodin(viewModelScope, zdroj)
+    }
+
+    private class Data(val fronta: StavFronty, val cas: StavCasu, val zdravi: ZdraviDb)
 
     private val data: Flow<Data?> = zdroj.stav.flatMapLatest { s ->
         when (s) {
-            is StavJadra.Otevreno -> combine(s.jadro.fronta.stav, s.jadro.cas) { f, c -> Data(f, c) }
+            is StavJadra.Otevreno ->
+                combine(s.jadro.fronta.stav, s.jadro.cas, s.jadro.zdravi) { f, c, z -> Data(f, c, z) }
+
             else -> flowOf(null)
         }
     }
@@ -105,7 +113,7 @@ class StavEetViewModel(
                 nastaveniCasu = nc,
                 potvrzeniCasu = pc,
                 fronta = d.fronta,
-                chip = chipFronty(d.fronta),
+                chip = chipFronty(d.fronta, d.zdravi),
                 cas = d.cas,
                 napovedaCasu = NapovedaCasu.z(d.cas.odchylkaS, d.cas.nejistotaS),
                 blokace = d.fronta.blokace.sortedBy { it.priorita }
@@ -131,7 +139,9 @@ class StavEetViewModel(
     }
 
     /** „Hodiny jsou správné“: otevře potvrzovací dialog bez PINu (jen s tokenem). */
-    fun hodinySpravne() = cas.otevriDialog()
+    fun hodinySpravne() {
+        viewModelScope.launch { cas.otevriDialog() }
+    }
 
     fun zmenVstupCasu(vstup: String) = cas.zmenVstup(vstup)
 

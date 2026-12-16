@@ -10,6 +10,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import cz.ok3nko.pokladna.cas.DialogCasu
 import cz.ok3nko.pokladna.cas.HlaskaCasu
+import cz.ok3nko.pokladna.cas.KartaCasuUi
 import cz.ok3nko.pokladna.cas.NastaveniCasuUi
 import cz.ok3nko.pokladna.cas.NavodCasu
 import cz.ok3nko.pokladna.cas.PotvrzeniCasuUi
@@ -30,8 +31,6 @@ import cz.ok3nko.pokladna.core.prodej.DuvodNeverohodnehoCasu
 import cz.ok3nko.pokladna.core.qr.QrKoder
 import cz.ok3nko.pokladna.core.qr.VysledekQr
 import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
-import cz.ok3nko.pokladna.core.testovani.JenProTesty
-import cz.ok3nko.pokladna.core.testovani.TestovaciTovarny
 import cz.ok3nko.pokladna.jadro.ChipFronty
 import cz.ok3nko.pokladna.jadro.HotovaTrzba
 import cz.ok3nko.pokladna.jadro.KartaProdeje
@@ -602,23 +601,7 @@ private fun ProdejceVarovaniUctuPreview() = Obal {
 
 // --- Karta času a potvrzení bez PINu (docs/36 kap. 2.1, 3.2) ---
 
-/** Ukázkový verdikt (jen preview): token i hodnoty z testovací továrny, nikdy skutečný výsledek `core`. */
-@OptIn(JenProTesty::class)
-private fun verdiktCasu(
-    duvod: DuvodNeverohodnehoCasu,
-    potvrditLze: Boolean = true,
-    kryje: Set<DuvodNeverohodnehoCasu> = emptySet(),
-) = TestovaciTovarny.neverohodnyCas(
-    duvod = duvod,
-    potvrditLze = potvrditLze,
-    aktualniCas = 1_800_000_000L,
-    casPoslednihoZaznamu = 1_800_000_900L,
-    casFs = 1_800_000_900L,
-    rok = 2027,
-    ocekavanyCas = 1_799_999_100L,
-    kryje = kryje,
-)
-
+/** Ukázková karta času a dialog z vlastního UI modelu (bez tokenu a bez testovacích továren). */
 private fun casUi(
     duvod: DuvodNeverohodnehoCasu,
     potvrditLze: Boolean = true,
@@ -626,19 +609,30 @@ private fun casUi(
     dialogVstup: String? = null,
     hlaska: HlaskaCasu? = null,
 ): PotvrzeniCasuUi {
-    val v = verdiktCasu(duvod, potvrditLze, kryje)
+    val karta = KartaCasuUi(
+        duvod = duvod,
+        lzePotvrdit = potvrditLze,
+        aktualniCas = 1_800_000_000L,
+        ocekavanyCas = 1_799_999_100L,
+        casPoslednihoZaznamu = 1_800_000_900L,
+        casFs = 1_800_000_900L,
+        rok = 2027,
+        aktualniRok = 2027,
+        kryje = kryje,
+    )
     val dialog = dialogVstup?.let {
         DialogCasu(
-            token = requireNotNull(v.potvrzeni),
+            token = null,
             duvod = duvod,
-            casPoslednihoZaznamu = v.casPoslednihoZaznamu,
-            rok = v.rok,
+            casPoslednihoZaznamu = karta.casPoslednihoZaznamu,
+            rok = karta.rok,
+            aktualniRok = karta.aktualniRok,
             datum = "15.01.2027",
             vstup = it,
             hlaska = hlaska,
         )
     }
-    return PotvrzeniCasuUi(karta = v, dialog = dialog)
+    return PotvrzeniCasuUi(karta = karta, dialog = dialog)
 }
 
 private val NASTAVIT_CAS = NastaveniCasuUi(tlacitko = true)

@@ -20,9 +20,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.KeyboardType
 import cz.ok3nko.pokladna.core.prodej.DuvodNeverohodnehoCasu
-import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.prodej.AkceNastaveniCasu
 import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.common_back
 import cz.ok3nko.pokladna.resources.common_cancel
 import cz.ok3nko.pokladna.resources.time_card_check
 import cz.ok3nko.pokladna.resources.time_card_fix
@@ -38,6 +38,7 @@ import cz.ok3nko.pokladna.resources.time_dialog_mismatch
 import cz.ok3nko.pokladna.resources.time_dialog_title
 import cz.ok3nko.pokladna.resources.time_dialog_today
 import cz.ok3nko.pokladna.resources.time_dialog_year
+import cz.ok3nko.pokladna.resources.time_dialog_year_before
 import cz.ok3nko.pokladna.resources.time_msg_busy
 import cz.ok3nko.pokladna.resources.time_msg_changed
 import cz.ok3nko.pokladna.resources.time_msg_db
@@ -45,6 +46,7 @@ import cz.ok3nko.pokladna.resources.time_msg_error
 import cz.ok3nko.pokladna.resources.time_why_also_before_last
 import cz.ok3nko.pokladna.resources.time_why_also_year_before
 import cz.ok3nko.pokladna.resources.time_why_before_fs
+import cz.ok3nko.pokladna.resources.time_why_before_fs_plain
 import cz.ok3nko.pokladna.resources.time_why_before_last
 import cz.ok3nko.pokladna.resources.time_why_before_version
 import cz.ok3nko.pokladna.resources.time_why_deviation
@@ -75,8 +77,9 @@ class AkceCasu(
 
 /**
  * Karta času (docs/36 kap. 2.1): stručný důvod z hodnot verdiktu, „Nastavit čas“ a (jen s tokenem) „Hodiny jsou
- * správné“. Text nikdy netvrdí, že automatický čas není zapnutý: vede ke kontrole data a času telefonu.
- * [zakazProdeje] přidá větu, že Hotově a QR jsou zakázané; [uvod] je věta navíc (např. u QR).
+ * správné“. Text vede k automatickému datu a času a ke kontrole hodin, nikdy k opsání času FS.
+ * [zakazProdeje] přidá větu, že Hotově a QR jsou zakázané; [uvod] je věta navíc (např. u QR); [onZpet] přidá
+ * tlačítko „Zpět“ (QR obrazovka).
  */
 @Composable
 fun KartaCasu(
@@ -86,9 +89,10 @@ fun KartaCasu(
     modifier: Modifier = Modifier,
     zakazProdeje: Boolean = true,
     uvod: String? = null,
+    onZpet: (() -> Unit)? = null,
 ) {
     val k = ui.karta ?: return
-    val vedeKPotvrzeni = k.potvrzeni != null
+    val vedeKPotvrzeni = k.lzePotvrdit
     val text = buildList {
         uvod?.let { add(it) }
         ui.poznamka?.let { add(stringResource(textHlasky(it))) }
@@ -101,16 +105,17 @@ fun KartaCasu(
         if (vedeKPotvrzeni) {
             SekundarniAkce(text = stringResource(Res.string.time_correct), onClick = akce.onHodinySpravne)
         }
+        if (onZpet != null) SekundarniAkce(text = stringResource(Res.string.common_back), onClick = onZpet)
     }
 }
 
 /** Věta o důvodu z typovaných hodnot verdiktu (i pravidel, která u `ODCHYLKA_OD_FS` kryje potvrzení). */
 @Composable
-private fun duvodTextu(k: ProdejVysledek.NeverohodnyCas): String =
+private fun duvodTextu(k: KartaCasuUi): String =
     (listOf(zakladDuvodu(k) ?: stringResource(Res.string.time_why_unknown)) + navicKryte(k)).joinToString(" ")
 
 @Composable
-private fun zakladDuvodu(k: ProdejVysledek.NeverohodnyCas): String? {
+private fun zakladDuvodu(k: KartaCasuUi): String? {
     val rok = k.rok
     val aktualniRok = k.aktualniRok
     return when (k.duvod) {
@@ -119,8 +124,8 @@ private fun zakladDuvodu(k: ProdejVysledek.NeverohodnyCas): String? {
         DuvodNeverohodnehoCasu.PRED_POSLEDNIM_ZAZNAMEM ->
             k.casPoslednihoZaznamu?.let { stringResource(Res.string.time_why_before_last, datumACas(it)) }
 
-        DuvodNeverohodnehoCasu.PRED_CASEM_FS ->
-            k.casFs?.let { stringResource(Res.string.time_why_before_fs, datumACas(it)) }
+        // čas FS se neukazuje (nesmí se opisovat), jen odchylka
+        DuvodNeverohodnehoCasu.PRED_CASEM_FS -> odchylkaFs(k)
 
         DuvodNeverohodnehoCasu.ROK_MIMO_ROZSAH ->
             aktualniRok?.let { stringResource(Res.string.time_why_year_range, it) }
@@ -140,7 +145,7 @@ private fun zakladDuvodu(k: ProdejVysledek.NeverohodnyCas): String? {
 
 /** `ODCHYLKA_OD_FS` nese i údaje pravidel 3 a 5, která potvrzení kryje (čas posledního záznamu, rok). */
 @Composable
-private fun navicKryte(k: ProdejVysledek.NeverohodnyCas): List<String> {
+private fun navicKryte(k: KartaCasuUi): List<String> {
     if (k.duvod != DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS) return emptyList()
     val posledni = k.casPoslednihoZaznamu
     val rok = k.rok
@@ -155,11 +160,20 @@ private fun navicKryte(k: ProdejVysledek.NeverohodnyCas): List<String> {
 }
 
 @Composable
-private fun odchylkaText(k: ProdejVysledek.NeverohodnyCas): String {
+private fun odchylkaText(k: KartaCasuUi): String {
     val ocekavany = k.ocekavanyCas
     if (ocekavany == null || k.aktualniCas == 0L) return stringResource(Res.string.time_why_deviation_plain)
     val minut = (kotlin.math.abs(k.aktualniCas - ocekavany) / SEKUND_V_MINUTE).toInt()
     return stringResource(Res.string.time_why_deviation, minut)
+}
+
+/** Pravidlo 4: telefon je před posledním známým časem FS; ukáže se jen o kolik (čas FS se neopisuje). */
+@Composable
+private fun odchylkaFs(k: KartaCasuUi): String {
+    val fs = k.casFs
+    if (fs == null || k.aktualniCas == 0L) return stringResource(Res.string.time_why_before_fs_plain)
+    val minut = (kotlin.math.abs(fs - k.aktualniCas) / SEKUND_V_MINUTE).toInt()
+    return stringResource(Res.string.time_why_before_fs, minut)
 }
 
 private fun datumACas(epochS: Long): String = "${formatDatum(epochS)} ${formatCas(epochS)}"
@@ -178,7 +192,6 @@ private fun textHlasky(h: HlaskaCasu) = when (h) {
 @Composable
 fun DialogPotvrzeniCasu(d: DialogCasu, akce: AkceCasu) {
     val fokusZrusit = remember { FocusRequester() }
-    LaunchedEffect(Unit) { fokusZrusit.requestFocus() }
     AlertDialog(
         onDismissRequest = akce.onZavrit,
         title = { Text(stringResource(Res.string.time_dialog_title)) },
@@ -223,6 +236,8 @@ fun DialogPotvrzeniCasu(d: DialogCasu, akce: AkceCasu) {
             ) { Text(stringResource(Res.string.time_dialog_confirm)) }
         },
         dismissButton = {
+            // fokus se žádá až uvnitř okna dialogu, kde je `FocusRequester` už připojený
+            LaunchedEffect(Unit) { fokusZrusit.requestFocus() }
             TextButton(
                 onClick = akce.onZavrit,
                 enabled = !d.bezi,
@@ -242,8 +257,16 @@ private fun vetaDialogu(d: DialogCasu): String = when (d.duvod) {
         d.casPoslednihoZaznamu?.let { stringResource(Res.string.time_dialog_before_last, datumACas(it)) }
             ?: stringResource(Res.string.time_dialog_general)
 
-    DuvodNeverohodnehoCasu.ROK_PRED_POTVRZENYM, DuvodNeverohodnehoCasu.ROK_MIMO_ROZSAH ->
-        d.rok?.let { stringResource(Res.string.time_dialog_year, it) } ?: stringResource(Res.string.time_dialog_general)
+    DuvodNeverohodnehoCasu.ROK_PRED_POTVRZENYM ->
+        if (d.aktualniRok != null && d.rok != null) {
+            stringResource(Res.string.time_dialog_year_before, d.aktualniRok, d.rok)
+        } else {
+            stringResource(Res.string.time_dialog_general)
+        }
+
+    DuvodNeverohodnehoCasu.ROK_MIMO_ROZSAH ->
+        (d.rok ?: d.aktualniRok)?.let { stringResource(Res.string.time_dialog_year, it) }
+            ?: stringResource(Res.string.time_dialog_general)
 
     DuvodNeverohodnehoCasu.PRED_VERZI_APLIKACE,
     DuvodNeverohodnehoCasu.PRED_CASEM_FS,

@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.jadro
 
+import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.fronta.AktivitaFronty
 import cz.ok3nko.pokladna.core.fronta.StavFronty
 
@@ -48,11 +49,13 @@ enum class BarvaChipu { NEUTRALNI, ZELENA, ZLUTA, CERVENA }
 /**
  * Zelená „Vše přijato/evidováno“ jen při úplné podmínce a `posledniPrijeti != null`; přepočtená prázdná fronta bez
  * přijetí je neutrální „Nic nečeká“. Před prvním přepočtem (`prepocteno = false`, docs/36 REQ 14) hodnoty nejsou
- * skutečný stav, proto „Zjišťuji stav…“; přednost má jen vypnuté odesílání. Bez jádra (fronta neznámá) platí
+ * skutečný stav, proto „Zjišťuji stav…“; přednost má vypnuté odesílání a nezdravá DB (přepočet nikdy neproběhl,
+ * chip ukáže zásah místo „Zjišťuji stav…“). Bez jádra (fronta neznámá) platí
  * [ChipFronty.Neznamy].
  */
-fun chipFronty(f: StavFronty): ChipFronty = when {
+fun chipFronty(f: StavFronty, zdravi: ZdraviDb = ZdraviDb.OK): ChipFronty = when {
     f.aktivni is AktivitaFronty.Neaktivni -> ChipFronty.OdesilaniVypnuto
+    !f.prepocteno && zdravi != ZdraviDb.OK -> ChipFronty.ZasahNutny
     !f.prepocteno -> ChipFronty.Zjistuji
     f.po48h > 0 || f.odmitnute > 0 || f.blokace.isNotEmpty() -> ChipFronty.ZasahNutny
     f.po24h > 0 || f.opakovana8 > 0 -> ChipFronty.CekaPres24h(maxOf(f.po24h, f.opakovana8))

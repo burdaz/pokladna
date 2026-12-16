@@ -235,6 +235,8 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
      * operace dostane `Obsazeno`. Opakování po chybě je bezpečné, proto výjimka není `Nejasny`, ale `Chyba`.
      */
     suspend fun potvrdCas(token: TokenPotvrzeni): Odpoved<ProdejVysledek<Unit>> {
+        // chybová karta po `Selhal` patří někomu jinému: po potvrzení se vrátí (z Volny zůstane Volny)
+        val pred = _stav.value
         if (!zahaj(TypOperace.POTVRZENI_CASU)) return Odpoved.Obsazeno(_stav.value)
         val beh = scope.async {
             val vysledek = try {
@@ -245,7 +247,7 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
             } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
                 ProdejVysledek.Chyba(e::class.simpleName ?: "Vyjimka")
             }
-            _stav.value = StavProdeje.Volny
+            _stav.value = if (pred is StavProdeje.Selhal) pred else StavProdeje.Volny
             vysledek
         }
         return Odpoved.Hotova(beh.await())

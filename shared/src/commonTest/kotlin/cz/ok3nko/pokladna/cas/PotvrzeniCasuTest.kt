@@ -13,8 +13,11 @@ import cz.ok3nko.pokladna.core.testovani.TestovaciTovarny
 import cz.ok3nko.pokladna.jadro.ChipFronty
 import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
+import cz.ok3nko.pokladna.jadro.Odpoved
 import cz.ok3nko.pokladna.jadro.ProdejRelace
 import cz.ok3nko.pokladna.jadro.StavProdeje
+import cz.ok3nko.pokladna.jadro.TypOperace
+import cz.ok3nko.pokladna.jadro.chipFronty
 import cz.ok3nko.pokladna.jadro.hotova
 import cz.ok3nko.pokladna.jadro.polozka
 import cz.ok3nko.pokladna.jadro.qrRezervace
@@ -402,6 +405,203 @@ class PotvrzeniCasuTest {
         assertEquals(ChipFronty.Zjistuji, vm.uiState.value.chip)
         j.fronta.stavFlow.value = TestovaciTovarny.stavFronty()
         assertEquals(ChipFronty.NicNeceka, vm.uiState.value.chip)
+    }
+
+    // --- opravy po review ---
+
+    @Test
+    fun dialogPravidla5UkazeRokTelefonuARokUzZapsany() = testVm {
+        val j = FakeJadro()
+        j.prodej.blokaceCasu = TestovaciTovarny.neverohodnyCas(
+            duvod = DuvodNeverohodnehoCasu.ROK_PRED_POTVRZENYM,
+            aktualniCas = CAS_TELEFONU,
+            rok = 2030,
+        )
+        val vm = prodej(j)
+        vm.hodinySpravne()
+        val d = assertNotNull(vm.uiState.value.cas.dialog)
+        assertEquals(2030, d.rok) // rok, který pokladna už zapsala
+        assertEquals(2027, d.aktualniRok) // rok podle hodin telefonu
+        val k = assertNotNull(vm.uiState.value.cas.karta)
+        assertEquals(2027, k.aktualniRok)
+    }
+
+    @Test
+    fun nesouhlasiSeUkazeUPlnemKratsimDatu() {
+        val d = DialogCasu(null, DuvodNeverohodnehoCasu.OVERIT_DATUM, null, null, 2027, "15.01.2027", "5.1.2026")
+        assertTrue(d.nesouhlasi)
+        assertFalse(d.copy(vstup = "5.1.").nesouhlasi)
+        assertFalse(d.copy(vstup = "15.01.2027").nesouhlasi)
+    }
+
+    @Test
+    fun zmenaHodinNaOtevreneObrazovceObnoviKartu() = testVm {
+        val j = FakeJadro()
+        val vm = prodej(j)
+        vm.pridejPredvolbu(med)
+        assertNull(vm.uiState.value.cas.karta)
+        // core změnil stav hodin (nová blokace) bez přepnutí obrazovky
+        j.prodej.blokaceCasu = blokace(DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS)
+        j.casFlow.value = j.casFlow.value.copy(blokujeProdej = true)
+        assertEquals(DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS, vm.uiState.value.cas.karta?.duvod)
+        assertFalse(vm.uiState.value.lzeHotove)
+    }
+
+    @Test
+    fun hotovePredPrevzetimOverCasAKartaMistoGenerickeChyby() = testVm {
+        val j = FakeJadro()
+        val vm = prodej(j)
+        vm.pridejPredvolbu(med)
+        // hodiny se změnily bez události z core
+        j.prodej.blokaceCasu = blokace()
+        vm.hotove()
+        assertNotNull(vm.uiState.value.cas.karta)
+        assertEquals(0, j.prodej.pocetProdeju)
+        vm.otevriHotove()
+        assertFalse(vm.uiState.value.sheetOtevren)
+    }
+
+    @Test
+    fun rezervujQrSNeverohodnymCasemUkazeKartu() = testVm {
+        val j = FakeJadro()
+        val vm = prodej(j)
+        vm.pridejPredvolbu(med)
+        // `overCas` ještě nic nevidí, až `rezervujQr` (hodiny se změnily mezi voláními)
+        j.prodej.overCasVynuceny = ProdejVysledek.Ok(Unit)
+        j.prodej.blokaceCasu = blokace()
+        vm.qr()
+        assertEquals(1, j.prodej.pocetRezervaci)
+        assertNotNull(vm.uiState.value.cas.karta)
+        assertNull(vm.uiState.value.qrHlaska)
+    }
+
+    @Test
+    fun overCasOkZavreOtevrenyDialog() = testVm {
+        val j = FakeJadro()
+        j.prodej.blokaceCasu = blokace()
+        val vm = prodej(j)
+        vm.hodinySpravne()
+        assertNotNull(vm.uiState.value.cas.dialog)
+        // hodiny se mezitím opravily
+        j.prodej.blokaceCasu = null
+        vm.priNavratuDoPopredi()
+        assertNull(vm.uiState.value.cas.dialog)
+        assertNull(vm.uiState.value.cas.karta)
+    }
+
+    @Test
+    fun dialogSeStaviZCerstvehoVerdiktuPresPulnoc() = testVm {
+        val j = FakeJadro()
+        j.prodej.blokaceCasu = blokace()
+        val vm = prodej(j)
+        // o půlnoci: nový verdikt s novým datem a novým tokenem, karta v UI je ještě stará
+        val dalsiDen = TestovaciTovarny.neverohodnyCas(
+            duvod = DuvodNeverohodnehoCasu.PRED_POSLEDNIM_ZAZNAMEM,
+            aktualniCas = CAS_TELEFONU + 86_400L,
+            casPoslednihoZaznamu = CAS_TELEFONU + 86_400L + 900,
+        )
+        j.prodej.blokaceCasu = dalsiDen
+        vm.hodinySpravne()
+        val d = assertNotNull(vm.uiState.value.cas.dialog)
+        assertEquals(formatDatumDdMmRrrr(CAS_TELEFONU + 86_400L), d.datum)
+        vm.zmenVstupCasu(d.datum)
+        vm.potvrdCas()
+        assertEquals(listOf(dalsiDen.potvrzeni), j.prodej.potvrzeneTokeny)
+    }
+
+    @Test
+    fun potvrzeniCasuNesmazeCiziChybovouKartu() = testVm {
+        val j = FakeJadro()
+        val zdroj = FakeZdroj(j)
+        val relace = ProdejRelace(zdroj, backgroundScope)
+        j.prodej.prodej = ProdejVysledek.NeplatnaData
+        relace.prodejHotove(listOf(polozka(100)), Halere(10_000))
+        val selhal = relace.stav.value
+        assertIs<StavProdeje.Selhal>(selhal)
+        j.prodej.branaPotvrdCas = CompletableDeferred()
+        val token = TestovaciTovarny.tokenPotvrzeni()
+        backgroundScope.launch { relace.potvrdCas(token) }
+        assertEquals(TypOperace.POTVRZENI_CASU, (relace.stav.value as StavProdeje.Probiha).typ)
+        j.prodej.branaPotvrdCas!!.complete(Unit)
+        assertEquals(selhal, relace.stav.value)
+    }
+
+    @Test
+    fun probihaPotvrzeniCasuNeniUkladamVProdejiANaQr() = testVm {
+        val j = FakeJadro()
+        j.prodej.blokaceCasu = blokace()
+        j.prodej.branaPotvrdCas = CompletableDeferred()
+        val vm = prodej(j)
+        vm.hodinySpravne()
+        vm.zmenVstupCasu(datumTelefonu)
+        vm.potvrdCas()
+        assertFalse(vm.uiState.value.probiha)
+        j.prodej.branaPotvrdCas!!.complete(Unit)
+
+        val j2 = FakeJadro()
+        j2.prodej.blokaceCasu = blokace()
+        j2.prodej.branaPotvrdCas = CompletableDeferred()
+        val (qr, _) = qr(j2)
+        qr.potvrdZaplaceno()
+        qr.hodinySpravne()
+        qr.zmenVstupCasu(datumTelefonu)
+        qr.potvrdCas()
+        assertTrue(qr.uiState.value.probiha)
+        assertFalse(qr.uiState.value.ukladam)
+        j2.prodej.branaPotvrdCas!!.complete(Unit)
+    }
+
+    @Test
+    fun vyjimkaVPotvrzeniCasuJeChybaAStavVolny() = testVm {
+        val j = FakeJadro()
+        val zdroj = FakeZdroj(j)
+        val relace = ProdejRelace(zdroj, backgroundScope)
+        j.prodej.vyjimkaPotvrdCas = IllegalStateException("x")
+        val o = relace.potvrdCas(TestovaciTovarny.tokenPotvrzeni())
+        val v = assertIs<Odpoved.Hotova<ProdejVysledek<Unit>>>(o).hodnota
+        assertIs<ProdejVysledek.Chyba>(v)
+        assertEquals(StavProdeje.Volny, relace.stav.value)
+    }
+
+    @Test
+    fun overCasDbNedostupnaKartuNezmeni() = testVm {
+        val j = FakeJadro()
+        j.prodej.blokaceCasu = blokace(DuvodNeverohodnehoCasu.ODCHYLKA_OD_FS)
+        val zdroj = FakeZdroj(j)
+        val vm = cz.ok3nko.pokladna.staveet.StavEetViewModel(
+            zdroj,
+            SestaveniInfo(overeneProTest(true)),
+            cz.ok3nko.pokladna.staveet.RucniOdeslani(zdroj, backgroundScope),
+            relace = ProdejRelace(zdroj, backgroundScope),
+        )
+        vm.priNavratuDoPopredi()
+        assertNotNull(vm.uiState.value.potvrzeniCasu.karta)
+        j.prodej.overCasVynuceny = ProdejVysledek.DbNedostupna(ZdraviDb.POSKOZENA)
+        vm.priNavratuDoPopredi()
+        assertNotNull(vm.uiState.value.potvrzeniCasu.karta)
+        // Stav EET sleduje i změnu hodin v core
+        j.prodej.overCasVynuceny = null
+        j.prodej.blokaceCasu = null
+        j.casFlow.value = j.casFlow.value.copy(potvrzeno = true)
+        assertNull(vm.uiState.value.potvrzeniCasu.karta)
+    }
+
+    @Test
+    fun qrZmenaHodinSmazeHlaskuOPozdniEvidenci() = testVm {
+        val j = FakeJadro()
+        j.prodej.blokaceCasu = blokace(DuvodNeverohodnehoCasu.PRED_CASEM_FS, potvrditLze = false)
+        val (vm, _) = qr(j)
+        vm.potvrdZaplaceno()
+        assertEquals(HlaskaZaplaceno.NEVEROHODNY_CAS, vm.uiState.value.hlaska)
+        j.prodej.blokaceCasu = null
+        j.casFlow.value = j.casFlow.value.copy(blokujeProdej = true)
+        assertNull(vm.uiState.value.hlaska)
+    }
+
+    @Test
+    fun chipNepripocteneSNezdravouDbNeniZjistuji() {
+        assertEquals(ChipFronty.ZasahNutny, chipFronty(StavFronty.POCATECNI, ZdraviDb.POSKOZENA))
+        assertEquals(ChipFronty.Zjistuji, chipFronty(StavFronty.POCATECNI, ZdraviDb.OK))
     }
 
     private companion object {

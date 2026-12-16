@@ -106,7 +106,8 @@ data class ProdejUiState(
     /** Karta času z `overCas`/prodeje a potvrzovací dialog bez PINu (docs/36 kap. 2.1, 3.2). */
     val cas: PotvrzeniCasuUi = PotvrzeniCasuUi(),
 ) {
-    val probiha: Boolean get() = stavProdeje is StavProdeje.Probiha
+    /** „Ukládám…“ při prodeji a QR; potvrzení času („Hodiny jsou správné“) se jako ukládání tržby netváří. */
+    val probiha: Boolean get() = stavProdeje is StavProdeje.Probiha && stavProdeje.typ != TypOperace.POTVRZENI_CASU
     val nejasny: Boolean get() = stavProdeje is StavProdeje.Nejasny
 
     /** Číselník a předvolby jsou aktivní jen při povolené připravenosti a bez rozpracovaného prodeje. */
@@ -230,6 +231,8 @@ class ProdejViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, ProdejUiState())
 
     init {
+        // změna hodin na otevřené obrazovce obnoví kartu času (docs/29 kap. 4.3)
+        cas.sledujZmenyHodin(viewModelScope, zdroj)
         // Hotovo → vyprázdnit košík (při Selhal zůstává); jen prodej hotově a QR vzniklá z tohoto košíku
         viewModelScope.launch {
             var predchozi: StavProdeje = relace.stav.value
@@ -311,7 +314,7 @@ class ProdejViewModel(
         }
         return combine(zaklad, pokladna, j.upozorneni) { v, p, u ->
             val vstup = v.copy(pokladnaExistuje = p)
-            Externi(pripravenostProdeje(vstup), chipFronty(vstup.fronta), u)
+            Externi(pripravenostProdeje(vstup), chipFronty(vstup.fronta, vstup.zdravi), u)
         }
     }
 
@@ -435,10 +438,24 @@ class ProdejViewModel(
      * sheet „Přijato → Vrátit“ (rozhodnutí autora 15. 12. 2026, docs/33 kap. 10).
      */
     fun hotove() {
-        if (nastaveni.pomuckaVraceni) otevriHotove() else potvrditHotove()
+        viewModelScope.launch {
+            // čas se ověří těsně před převzetím hotovosti: karta s tokenem, ne až generická chyba
+            if (!overPredHotovosti()) return@launch
+            if (nastaveni.pomuckaVraceni) otevriSheetHotove() else potvrditHotove()
+        }
     }
 
     fun otevriHotove() {
+        viewModelScope.launch { if (overPredHotovosti()) otevriSheetHotove() }
+    }
+
+    /** `overCas()` a rozhodnutí, zda je Hotově (stále) povoleno. */
+    private suspend fun overPredHotovosti(): Boolean {
+        cas.over()
+        return !cas.ui.value.blokuje
+    }
+
+    private fun otevriSheetHotove() {
         if (!uiState.value.lzeHotove) return
         lokalni.update { it.copy(sheetOtevren = true, prijato = null) }
     }
@@ -494,6 +511,8 @@ class ProdejViewModel(
     @Suppress("ReturnCount") // předčasné návraty = hlášky před spotřebováním čísla
     private suspend fun rezervuj(polozky: List<NovaPolozka>, celkem: Halere, radkyPri: List<RadekKosiku>) {
         val j = jadro() ?: return
+        // QR jen s věrohodným časem: karta s tokenem dřív než číslo dokladu
+        if (!overPredHotovosti()) return
         val prodejce = when (val p = j.nastaveni.prodejce()) {
             is ProdejVysledek.Ok -> p.hodnota
             else -> return hlaska(HlaskaQr.Chyba(p.naChybu()))
@@ -522,13 +541,7 @@ class ProdejViewModel(
                 kanalQr.trySend(v.rezervace.poradCis)
             }
 
-            is VysledekRezervace.Selhala -> hlaska(
-                if (v.vysledek is ProdejVysledek.RezervaceExistuje) {
-                    HlaskaQr.RezervaceExistuje
-                } else {
-                    HlaskaQr.Chyba(v.vysledek.naChybu())
-                },
-            )
+            is VysledekRezervace.Selhala -> selhalaRezervace(v.vysledek)
 
             is VysledekRezervace.SestaveniSelhalo -> if (v.zruseno) {
                 hlaska(HlaskaQr.SestaveniSelhalo)
@@ -540,6 +553,15 @@ class ProdejViewModel(
 
             // stav Nejasny: karta „Nejde ověřit“ s tlačítkem Ověřit znovu
             VysledekRezervace.Nejasna -> Unit
+        }
+    }
+
+    /** `NeverohodnyCas` z `rezervujQr` (hodiny se změnily po `overCas`) ukáže kartu času, ne obecnou chybu. */
+    private fun selhalaRezervace(v: ProdejVysledek<Any?>) {
+        when (v) {
+            is ProdejVysledek.NeverohodnyCas -> cas.prijmi(v)
+            is ProdejVysledek.RezervaceExistuje -> hlaska(HlaskaQr.RezervaceExistuje)
+            else -> hlaska(HlaskaQr.Chyba(v.naChybu()))
         }
     }
 
@@ -637,7 +659,9 @@ class ProdejViewModel(
     fun nastavitCas(kontext: Any?) = nastaveniCasu.otevri(kontext)
 
     /** „Hodiny jsou správné“: otevře potvrzovací dialog bez PINu (jen s tokenem). */
-    fun hodinySpravne() = cas.otevriDialog()
+    fun hodinySpravne() {
+        viewModelScope.launch { cas.otevriDialog() }
+    }
 
     fun zmenVstupCasu(vstup: String) = cas.zmenVstup(vstup)
 

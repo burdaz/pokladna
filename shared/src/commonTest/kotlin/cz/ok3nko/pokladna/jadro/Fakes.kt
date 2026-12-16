@@ -141,6 +141,7 @@ class FakeProdej : ProdejPristup {
     ): ProdejVysledek<QrRezervace> = souhrn {
         pocetRezervaci++
         rezervujVolani += polozky to celkem
+        blokaceCasu?.let { return@souhrn it }
         rezervaceVznikla?.let { rezervace = it }
         val v = rezervuj
         if (v is ProdejVysledek.Ok) rezervace = v.hodnota
@@ -216,6 +217,9 @@ class FakeProdej : ProdejPristup {
     /** Je-li nastaveno, `potvrdCasTelefonu` čeká na dokončení (dvojí ťuk). */
     var branaPotvrdCas: CompletableDeferred<Unit>? = null
 
+    /** Výjimka z `potvrdCasTelefonu` (selhání pod `Mutex`). */
+    var vyjimkaPotvrdCas: Throwable? = null
+
     override suspend fun overCas(): ProdejVysledek<Unit> {
         pocetOverCas++
         return overCasVynuceny ?: blokaceCasu ?: ProdejVysledek.Ok(Unit)
@@ -225,6 +229,7 @@ class FakeProdej : ProdejPristup {
         pocetPotvrdCas++
         potvrzeneTokeny += token
         branaPotvrdCas?.await()
+        vyjimkaPotvrdCas?.let { throw it }
         val b = blokaceCasu
         val vynuceny = potvrdCasVynuceny
         return when {

@@ -244,6 +244,7 @@ private fun Hlaska(h: HlaskaZaplaceno, stav: QrUiState, akce: QrAkce) {
             akce = akce.cas,
             zakazProdeje = false,
             uvod = stringResource(Res.string.time_qr_note),
+            onZpet = akce.onZavriHlasku,
         )
         return
     }
@@ -277,7 +278,7 @@ private fun Akce(stav: QrUiState, akce: QrAkce) {
         if (stav.chyba == ChybaQr.NENI_OTEVRENA) return@Column
         // Zaplaceno: hlavní akce 64 dp; musí se stisknout hned, jak je platba vidět v telefonu zákazníka (R17)
         PrimaryActionButton(
-            text = if (stav.probiha) stringResource(Res.string.sale_saving) else stringResource(Res.string.qr_paid),
+            text = if (stav.ukladam) stringResource(Res.string.sale_saving) else stringResource(Res.string.qr_paid),
             onClick = akce.onZaplaceno,
             enabled = stav.lzeJednat,
         )

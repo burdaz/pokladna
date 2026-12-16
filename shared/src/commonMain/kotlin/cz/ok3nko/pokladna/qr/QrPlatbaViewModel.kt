@@ -28,7 +28,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -79,6 +81,8 @@ data class QrUiState(
     val dialog: DialogQr? = null,
     val hlaska: HlaskaZaplaceno? = null,
     val probiha: Boolean = false,
+    /** „Ukládám…“ jen u operací s tržbou (potvrzení času tržbu nevytváří). */
+    val ukladam: Boolean = false,
     /** Nejde ověřit výsledek operace: nové operace stojí, nabízí se Ověřit znovu. */
     val nejasny: Boolean = false,
     /** `RestartRady`: Zrušit se skryje (rezervace má zapsaný stisk Zaplaceno, docs/36 D2). */
@@ -150,6 +154,7 @@ class QrPlatbaViewModel(
             dialog = l.dialog,
             hlaska = l.hlaska,
             probiha = s is StavProdeje.Probiha,
+            ukladam = s is StavProdeje.Probiha && s.typ != TypOperace.POTVRZENI_CASU,
             nejasny = s is StavProdeje.Nejasny,
             zrusitSkryto = l.zrusitSkryto,
             test = test,
@@ -162,6 +167,13 @@ class QrPlatbaViewModel(
 
     init {
         nacti()
+        // změna hodin na otevřené obrazovce obnoví kartu; zmizí-li, zmizí i hláška o pozdní evidenci
+        cas.sledujZmenyHodin(viewModelScope, zdroj)
+        viewModelScope.launch {
+            cas.ui.map { it.karta == null }.distinctUntilChanged().collect { bezKarty ->
+                if (bezKarty && lokalni.value.hlaska == HlaskaZaplaceno.NEVEROHODNY_CAS) zavriHlasku()
+            }
+        }
         viewModelScope.launch {
             relace.stav.collect { s ->
                 when {
@@ -212,7 +224,9 @@ class QrPlatbaViewModel(
     fun nastavitCas(kontext: Any?) = nastaveniCasu.otevri(kontext)
 
     /** „Hodiny jsou správné“: otevře potvrzovací dialog bez PINu (jen s tokenem). */
-    fun hodinySpravne() = cas.otevriDialog()
+    fun hodinySpravne() {
+        viewModelScope.launch { cas.otevriDialog() }
+    }
 
     fun zmenVstupCasu(vstup: String) = cas.zmenVstup(vstup)
 
