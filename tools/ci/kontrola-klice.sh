@@ -22,7 +22,8 @@
 #   K6  literály aliasu `eet-pg-`/`eet-prod-` mimo testy jen v AliasKlice.kt (.sq se nekontroluje)
 #   K7  mimo `src/*Test`: `TestovaciApiEet` (i `@OptIn`, `@file:OptIn`, `optIn`/`-opt-in` v `*.kts`)
 #       a `.testovaci(` jen v NactenyP12.kt (definice); `INVISIBLE_REFERENCE`/`INVISIBLE_MEMBER` nikde
-# Rozsah: sledované `*.kt` mimo `src/*Test` a `src/test` (u K6 i `*.kts` a Swift, u K7 i `*.kts`
+# Rozsah: sledované `*.kt` mimo testové sady přímo v modulu (`<modul>/src/*Test`, `<modul>/src/test`; vnořené
+# cesty jako `…/src/commonMain/kotlin/src/jvmTest` se kontrolují) (u K6 i `*.kts` a Swift, u K7 i `*.kts`
 # a `gradle.properties`). Řádky jen s komentářem (`//`, `/*`, `*`) se u K1–K6 vynechávají, K7 je hlídá
 # i v komentářích; importy se vynechávají jen u klíčů atributů v K2 a u K3 (nepovolené hodnoty K2 i v importu).
 # Povolené soubory přesnou cestou.
@@ -46,7 +47,7 @@ SH=shared/src/commonMain/kotlin/cz/ok3nko/pokladna
 DIAG=$SH/DiagnostikaScreen.kt
 DIAG_VM=$SH/certifikat/DiagnostikaCertifikatuViewModel.kt
 
-NETEST=( ':(glob)**/*.kt' ':(exclude,glob)**/src/*Test/**' ':(exclude,glob)**/src/test/**' )
+NETEST=( ':(glob)**/*.kt' ':(exclude,glob)*/src/*Test/**' ':(exclude,glob)*/src/test/**' )
 IOS=( ':(glob)**/src/iosMain/**/*.kt' )
 K4_ROZSAH=( ':(glob)eet/src/*Main/**/crypto/**/*.kt' ':(glob)eet/src/*Main/**/certifikat/**/*.kt'
   ':(glob)eet/src/jvmCommon/**/crypto/**/*.kt' ':(glob)core/src/*Main/**/SpravaCertifikatu*.kt'
@@ -402,6 +403,10 @@ val x = 1'
 pripad 1 "K5 P12Loader v diagnostice"            "$DIAG" 'val c = P12Loader.load(b, h)'
 pripad 1 "K5 P12Loader ve ViewModelu"            "$DIAG_VM" 'val c = P12Loader.load(b, h)'
 pripad 0 "K5 P12Loader v testu"                  shared/src/commonTest/kotlin/A.kt 'val c = P12Loader.load(b, h)'
+pripad 0 "K5 P12Loader v shared/src/jvmTest"     shared/src/jvmTest/kotlin/A.kt 'val c = P12Loader.load(b, h)'
+pripad 0 "K5 P12Loader v androidApp/src/test"    androidApp/src/test/kotlin/A.kt 'val c = P12Loader.load(b, h)'
+pripad 1 "K5 vnořené …/src/commonMain/kotlin/src/jvmTest" shared/src/commonMain/kotlin/src/jvmTest/A.kt 'val c = P12Loader.load(b, h)'
+pripad 1 "K5 vnořené …/src/main/kotlin/src/test"  androidApp/src/main/kotlin/src/test/A.kt 'val c = P12Loader.load(b, h)'
 pripad 0 "K5 P12Loader v komentáři"              "$EC/crypto/EetSigner.kt" '/** Výsledek [P12Loader.load]. */'
 # K6
 pripad 1 "K6 literál eet-pg- v core"             "$CK/A.kt" 'val a = "eet-pg-" + otisk'

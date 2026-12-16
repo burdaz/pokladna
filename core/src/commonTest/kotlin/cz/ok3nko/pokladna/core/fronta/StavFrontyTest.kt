@@ -16,18 +16,22 @@ import cz.ok3nko.pokladna.core.db.ok
 import cz.ok3nko.pokladna.core.db.pol
 import cz.ok3nko.pokladna.core.db.pripravDb
 import cz.ok3nko.pokladna.core.db.realne
+import cz.ok3nko.pokladna.core.db.realneNeboNull
 import cz.ok3nko.pokladna.core.db.sCore
 import cz.ok3nko.pokladna.core.model.Spoustec
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 /** docs/28 kap. 7.4, 8 (LhutyTest, StavFrontyTest, StavFrontyFlowTest), 14.1 (LogFrontyTest), ProstrediFrontyTest. */
 class StavFrontyTest {
@@ -85,19 +89,39 @@ class StavFrontyTest {
         assertEquals(VysledekDavky.Neaktivni(DuvodNeaktivity.ZAVRENO), realne { c.fronta.zpracuj(Spoustec.RUCNE) })
     }
 
+    /**
+     * D3: ≥ 5× kód 8 a nejstarší ≥ 24 h. Posun hodin o 30 000 s (> 1 h) vždy ukončí backoff tržby
+     * (`dalsi_pokus_po`), takže přepočet stavu správně zařadí `PLAN` (review PR 6, op 1) a ten odešle další pokus.
+     * Dřív test posouval hodiny i po pátém ručním pokusu: na pomalém zařízení (emulátor API 31) stihl `PLAN` šestý
+     * pokus – ze závěrečného `c.stav()`, nebo z přepočtu kolektoru, který doběhl až po posunu (pak `PLAN` i `RUCNE`
+     * v téže iteraci).
+     *
+     * Teď pokusy 2–5 dělá `PLAN` a test na každý počká. Determinismus nestojí na počtu zařazených `PLAN` (souběžný
+     * `c.stav()` a kolektor ho mohou zařadit dvakrát), ale na tom, že pokus s kódem 8 zapíše `dalsi_pokus_po > teď` ve
+     * stejné transakci, průchody běží po jednom a hodiny se posunou až po dokončení průchodu: pro jednu hodnotu hodin
+     * vznikne nejvýš jeden pokus, další `PLAN` je prázdný průchod. Po pátém pokusu se hodiny neposouvají.
+     */
     @Test
     fun opakovana8D3() = sCore { a ->
         val f = FrontaTest(a)
         val c = f.otevri(trzeb = 1)
         f.odesilac.skript(docasna(8))
-        repeat(5) {
-            realne { c.fronta.zpracuj(Spoustec.RUCNE) }
-            f.hodiny.posun(30_000)
+        realne { c.fronta.zpracuj(Spoustec.RUCNE) }
+        for (n in 2L..5L) {
+            f.hodiny.posun(30_000) // nejstarší 8 po čtyřech posunech: 120 000 s ≥ 24 h
+            c.stav() // konec backoffu tržby → PLAN
+            val hotovo = realneNeboNull(10.seconds) {
+                while (c.pocet(POKUSU_8) != n || c.frontaImpl.pruchodBezi) delay(10)
+            }
+            assertNotNull(hotovo, "PLAN po konci backoffu tržby neodeslal pokus $n (pokusů ${c.pocet(POKUSU_8)})")
+            // hranice D3: po 4. pokusu je nejstarší 8 starší než 24 h (90 000 s), ale pokusů je méně než 5
+            if (n == 4L) assertEquals(0, c.stav().opakovana8)
         }
         assertEquals(1, c.stav().opakovana8)
         val st = assertIs<StavEetTrzby.Ceka>(realne { c.fronta.stavTrzby(TrzbaId(1)).first() })
         assertTrue(st.opakovana8)
         assertEquals(5, st.pokusu)
+        assertEquals(5L, c.pocet("SELECT count(*) FROM pokus_odeslani"))
     }
 
     @Test
@@ -286,4 +310,9 @@ class StavFrontyTest {
     }
 
     private fun cz.ok3nko.pokladna.core.PokladnaCore.pocetNull(sql: String): Long? = driver.dotazLong(sql)
+
+    private companion object {
+        /** Dokončené pokusy s kódem 8 (stav `PROBIHA` se nepočítá). */
+        const val POKUSU_8 = "SELECT count(*) FROM pokus_odeslani WHERE stav = 'DOCASNA_CHYBA' AND kod_chyby = 8"
+    }
 }
