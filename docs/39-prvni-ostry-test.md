@@ -1,0 +1,185 @@
+# 39 – Návrh: první ostrý test v produkci (Motorola)
+
+**Verze 1 – 16. 12. 2026, NÁVRH (neschváleno).** Postup prvního skutečného zaevidování tržby do produkčního
+prostředí FS z release buildu na Motorole (moto g06, Android 15): jedna hotovostní tržba 1 Kč a její storno.
+Vychází z `12` (brána prvního releasu, fáze 5–6), `21` (vydání a podpis), `37` (ověření podpisu, přepnutí B-2),
+`17` (pravidla EET), `02` (certifikáty, DIS+), `36` (UI U3, U4, U10) a `38` (historie, storno). Kód se tímto
+dokumentem nemění. Otevřené otázky jsou v kap. 7.
+
+**Proč:** první podepsaná produkční odpověď je první test produkčního certifikátu i ověření podpisu odpovědi FS
+(`37` kap. 13 bod 5; chyba 0 ověřovací zprávy je nepodepsaná). Playground to neověří (jiný vydavatel, POK `-ff`).
+
+**Upozornění:** tržba v produkci je **skutečná evidence** poplatníka (autora) – zůstává u FS i v DB pokladny, nejde
+smazat (`16` D1) a patří do účetnictví/daňové evidence. Storno ji nesmaže, jen vyrovná (záporná tržba, `17` kap. 7).
+
+---
+
+## 1. Předpoklady (vše splněné před dnem testu)
+
+### 1.1 Kód a brány
+
+| # | Předpoklad | Zdroj | Stav 16. 12. 2026 |
+|---|---|---|---|
+| K1 | Ověření podpisu odpovědi FS: PR 1a, 1b, 2 v `main`; `PlaygroundIT` s `Overen`, Android test na Motorole, iOS simulátor | `37` kap. 12, 13 bod 1 | 1a hotovo (#101), 1b a 2 běží |
+| K2 | **Přepnutí brány B-2** jedním PR: `OVERENI_PODPISU_ODPOVEDI` (`eet`) a `OSTRY_PROVOZ_CORE` (`core`) = `true`, skutečný `ZdrojOvereniPodpisu` (tripwire `BranaB2VazbaTest`) – **samostatné rozhodnutí autora** | `37` kap. 13 bod 6, `28` F6, `12` fáze 5 | čeká na K1 |
+| K3 | Ověřovací zprávy do PRODUKCE (test spojení v onboardingu) až s přepnutím B-2 [Q2 A]; do té doby `overSpojeni` v PRODUKCI vrací `Zavreno` | `37` [Q2], `36` REQ 3 | s K2 |
+| K4 | UI: U3 historie a detail (C2 #104 hotovo), U4 storno z Detailu (C3 hotovo v `core`, UI běží) | `36` kap. 2.3, 4.2 | U3/U4 běží |
+| K5 | Brána prvního releasu (`12`): R-8 proxy + user CA na telefonu (`09` kap. 8a), restart s čekající tržbou, PRODUKCE onboarding (klon, K1) s produkčním certifikátem, diagnostika jen v `debug` | `12` brána prvního releasu | otevřené |
+| K6 | `MIN_CAS_KODU_S` aktualizovaný (jinak `PRED_VERZI_APLIKACE` zablokuje prodej) | `21` kap. 8 bod 11 | při release PR |
+| K7 | QR v PRODUKCI vypnuté (autor 16. 12. 2026) – test jen **Hotově** | `12` stav 16. 12. | platí |
+
+**Varianta „test před fází 5“ není možná:** bez přepnutí B-2 prodej v PRODUKCI vrací `ProstrediNepovoleno`
+(`PrideleniCisla`, brána v prodeji #98) a nic se neodešle. První ostrý test je tedy zároveň první release s B-2
+zapnutým – viz otázka O1.
+
+### 1.2 Údaje a certifikát (autor, mimo aplikaci)
+
+1. **Evidenční jednotka** v DIS+ (MOJE daně → EVIDENCE TRŽEB): číslo EJ pro `id_jednotky` (`[1-9][0-9]{0,8}`, aspoň
+   2 cifry a poslední cifra 1–4, jinak varování 6; `17` kap. 1).
+2. **Produkční pokladní certifikát** `.p12` + heslo z Obslužného portálu EET („Správa pokladních certifikátů EET“).
+   Stáhnout do 30 dní od vydání a potvrdit převzetí (`02` kap. 2.4). Soubor jen na Mac autora mimo repo
+   a mimo cloud; heslo nikdy do gitu, logu ani konverzace s agentem (CLAUDE.md, `02` kap. 2.6).
+3. EIČ poplatníka (`CZ…`) – musí odpovídat CN certifikátu (jinak varování 1).
+4. `id_pokl` – výchozí `MOBIL-` + 4 znaky, nebo vlastní (string20 z XSD).
+
+### 1.3 Build
+
+1. Release PR: verze v `version.properties`, `MIN_CAS_KODU_S`, odškrtnutí `12`; `main` zelený (`21` kap. 8 body 1–2).
+2. Tag `vX.Y.Z` lokálně; **žádná session Claude Code neběží** (ani agenti na pozadí; `ps -axo pid,command | grep -F
+   .claude/worktrees`).
+3. Autor v terminálu: `tools/release/build-release.sh` (dialogy Keychain bez „Always Allow“; `21` kap. 3).
+4. Kontrola výstupu: otisk certifikátu shodný, SHA-256 zapsat; `tools/release/check-apk-prostredi.sh
+   build/release/pokladna-X.Y.Z.apk` (ID `cz.ok3nko.pokladna`, bez `application-debuggable`; `21` kap. 8 bod 7).
+5. Distribuce pro test: **jen sideload podepsaného APK na Motorolu** (`adb install`), ne Google Play – viz O3.
+
+---
+
+## 2. Postup na Motorole
+
+Před začátkem: telefon s aktuálním časem (automatický čas), mobilní data i Wi-Fi funkční, baterie > 50 %.
+Zapisovat čas každého kroku (protokol, kap. 6).
+
+| Krok | Akce | Očekávaný výsledek | Při odchylce |
+|---|---|---|---|
+| 1 | Odinstalovat případnou starší produkční instalaci (`cz.ok3nko.pokladna`, ne `.debug`) – jen pokud v ní **není** evidence (viz O4) | čistá instalace | stop, kap. 4.5 |
+| 2 | `adb install build/release/pokladna-X.Y.Z.apk`, spustit | obrazovka pojistky prostředí **neukáže** blokaci; onboarding PRODUKCE; v UI žádný pruh „TEST“ | blokace pojistky = stop (`27`) |
+| 3 | Onboarding: potvrzení odpovědnosti, otázka na dřívější používání („ne“), volba Z (návrh `navrhZ`, Z ≠ 0) | `zalozPokladnu` OK; Z uložené, značka v trezoru zapsaná | `ZnackaNezapsana` → „Zkusit zapsat značku“ |
+| 4 | Údaje pokladny: EIČ, `id_jednotky` (EJ z DIS+), `id_pokl`, mezní doba odezvy (výchozí) | uloženo | `NeplatneUdaje(pole)` → opravit |
+| 5 | Import `.p12` přes výběr souboru (SAF), zadat heslo | certifikát aktivní; vydavatel produkční CA EET; platnost; případné varování neznámého OID (O6) výslovně potvrdit | `JineProstredi`/odmítnutí = stop |
+| 6 | Hned po importu smazat `.p12` z úložiště telefonu (Stažené soubory) | kopie jen u autora mimo telefon | – |
+| 7 | **Test spojení** (ověřovací zpráva, `overSpojeni`, U10b) | `Ok`, kód 0, `test` = produkce; **bez varování 1 a 6** (EIČ ≠ certifikát, formát EJ); žádné číslo, tržba ani pokus nevznikne | varování 1/6 → opravit údaje, opakovat; `Zavreno` = B-2 nezapnutá (stop); síť → kap. 4.4 |
+| 8 | Potvrzení času (karta času, opsání dnešního data, U2b), je-li vyžádáno | prodej povolen | `NeverohodnyCas` → opravit hodiny |
+| 9 | **Prodej Hotově 1 Kč** (jedno ťuknutí) | Potvrzení: číslo `RRZ0000001`, stav EET během ≤ mezní doby **POK** (39 znaků, nekončí `-ff`) | „Čeká ve frontě“ → kap. 4.1; „NENÍ zaevidovaná“ → kap. 4.2 |
+| 10 | Historie → detail tržby | stav `Potvrzena` s POK, 1 pokus `PRIJATO`, `prvni_zaslani`, `transactionId` vyplněné, varování FS žádná (nebo zapsat) | varování → zapsat kód a text |
+| 11 | **Kontrola ověřeného podpisu:** stav `POTVRZENA` v PRODUKCI implikuje `podpis_overen = 1` (trigger `trzba_potvrzeni_podpis` jinak potvrzení nedovolí; `37` kap. 8.3) | tržba potvrzená = podpis odpovědi ověřen | `PODPIS_NEOVEREN` (tržba čeká) → kap. 4.3 |
+| 12 | Detail prodeje → **Storno**, částka 1 Kč (výchozí zbytek), způsob HOTOVE, potvrdit | Potvrzení „Storno“: nové číslo `RRZ0000002`, celkem −1 Kč, POK | jako krok 9 |
+| 13 | Historie: oba řádky; detail prodeje `zbytekKStornu = 0` („Plně vráceno“), vazba na storno; detail storna s vazbou na prodej, vlastní POK | vazby a stavy sedí | rozdíl → zapsat, kap. 4 |
+| 14 | Stav EET (karta fronty): nic nečeká, žádná blokace, žádné odmítnuté | čisto | blokace → kap. 4.3 |
+| 15 | Volitelně: kontrola na straně FS – zda Obslužný portál EET v DIS+ ukazuje přijaté zprávy (O5) | 2 zprávy, součet 0 Kč | – |
+
+---
+
+## 3. Co se zapisuje do protokolu (kap. 6)
+
+Čas kroků, verze a SHA-256 APK, Z, `id_pokl`, čísla dokladů, **POK jen zkráceně** (prvních 8 znaků), `transactionId`
+obou pokusů, přibližná doba do zobrazení POK (stopky), případná varování FS. Nezapisovat heslo `.p12`,
+celé POK ani EIČ do veřejného repa (protokol mimo repo, nebo do `09` jen anonymizovaně).
+
+---
+
+## 4. Když něco selže
+
+### 4.1 Tržba „Čeká ve frontě“ (bez POK)
+
+- Příčina: síť, timeout (mezní doba odezvy ≥ 2 s, § 19), kód −1/8 nebo neplatná odpověď. Tržba **je** evidovaná
+  včas, pokud první pokus proběhl (§ 20: doslat bezodkladně, nejpozději do 48 h; `17` kap. 4).
+- Postup: nechat aplikaci v popředí s funkční sítí – fronta doslání plánuje sama (backoff); nic neodesílat ručně
+  znovu jako novou tržbu (vznikl by duplikát). Po obnovení sítě do minut POK. Opakování = stejná Data, nové UUID,
+  `prvni_zaslani=false` (`17` kap. 4).
+- Opakovaný kód 8 (`Ceka.opakovana8`) → karta „FS tržbu opakovaně nezpracoval“ → kontakt FS (`36` kap. 4.3).
+- Od 24 h upozornění R7, po 48 h se posílá dál.
+
+### 4.2 Tržba „NENÍ zaevidovaná“ (odmítnutá, kód 2, 3, 6, 7)
+
+- Detail ukáže kód FS a `transactionId` (pro podporu FS). Kód 6 = formát `id_jednotky` → blokace `EIC`; 2× po sobě
+  stejný kód 2, 3, 7 → blokace `SYSTEMOVA` (R29).
+- Postup: opravit příčinu (údaje pokladny), pak **Zařadit znovu** v detailu (`znovuZaradit`, audit) – odešlou se
+  **stejná Data**. Kódy 3 a 6 se stejnými Daty neprojdou (D1): náprava s opravenými Daty je [Q 7] / R17
+  a v této verzi není → zapsat, nestornovat (storno odmítnutou tržbu nenapraví, `36` kap. 4.1), řešit s autorem.
+- Hromadně (`znovuZaraditVse`) jen při více odmítnutých; uvolnění blokace: Stav EET → karta blokace →
+  `uvolnitBlokaci`.
+
+### 4.3 Kód 4, `PODPIS_NEOVEREN`, blokace certifikátu
+
+- **Kód 4** (certifikát/podpis odmítnut FS): tržba čeká, blokace `CERTIFIKAT_ODMITNUT` do nového certifikátu nebo
+  zásahu (R17). Ověřit, že `.p12` je produkční a platný (portál), případně vydat nový.
+- **`PODPIS_NEOVEREN`** (odpověď FS bez ověřeného podpisu): tržba čeká, backoff, bez blokace (`37` kap. 8.3).
+  Diagnóza z `pokus.text` (důvod + vydavatel/otisk); nestačí-li, jednorázově `ZachyceniOdpovediFsIT` proti produkci
+  z Macu (`37` kap. 13 bod 5). Pravděpodobné příčiny: jiná mezilehlá CA než přibalená kotva (`37` kap. 6.1, 6.6),
+  OID politiky. Oprava = nový release s kotvou; tržba se pak doposílá (stejná Data).
+- `ODPOVED_PROSTREDI` (odpověď s příznakem `test`) = chybné prostředí → stop, nic dalšího neprodávat.
+
+### 4.4 Test spojení neprojde (krok 7)
+
+Síť: zkusit Wi-Fi i data; `Zavreno` = B-2 v buildu vypnutá (špatný build); varování 1/6 = údaje. Dokud test spojení
+neprojde, neprodávat.
+
+### 4.5 Stop podmínky (test ukončit, nic dalšího neprodávat)
+
+Pojistka prostředí blokuje; vydavatel certifikátu není produkční; `ODPOVED_PROSTREDI`; tržba v neočekávaném
+prostředí; jakákoli chyba DB (`ZdraviDb ≠ OK`). Telefon nechat bez odinstalace (evidence je v DB), zapsat stav.
+
+---
+
+## 5. Po testu
+
+- **Tržby zůstávají v evidenci** (prodej +1 Kč a storno −1 Kč) – u FS i v DB pokladny; nemazat aplikaci ani data
+  (`allowBackup=false`: odinstalace = ztráta lokální evidence, `16` D1). Produkční instalace na Motorole zůstává
+  jako pokladna s řadou Z – další ostrý provoz na tomto telefonu pokračuje v téže řadě.
+- **Uzávěrka:** provést uzávěrku (počet prodejů 1, storen 1, součet 0 Kč, EET potvrzeno 2) a **roční export**
+  podle `35` až na konci roku; průběžný export CSV pro účetnictví autora.
+- Certifikát: `.p12` uložit mimo telefon (podle `02` kap. 2.6); na telefonu jen klíč v AndroidKeyStore.
+- Zapsat výsledek do `09` (anonymizovaně) a odškrtnout v `12` (řídicí session).
+- Případné nálezy → issue / úkol do `12`.
+
+---
+
+## 6. Protokol (šablona)
+
+| Pole | Hodnota |
+|---|---|
+| Datum, čas začátku | |
+| Verze, SHA-256 APK, commit tagu | |
+| Telefon, Android, síť | |
+| Z, `id_pokl`, EJ (jen zda varování 6) | |
+| Test spojení: výsledek, kód, varování | |
+| Prodej: číslo, čas, POK (8 znaků), `transactionId`, odezva | |
+| Storno: číslo, čas, POK (8 znaků), `transactionId`, odezva | |
+| Uzávěrka | |
+| Odchylky a nálezy | |
+
+---
+
+## 7. Otevřené otázky
+
+1. **O1 – Pořadí vůči fázi 5:** první ostrý test = první build s přepnutou B-2. Má to být (a) **interní release jen
+   pro Motorolu (sideload), bez obchodu** (doporučeno), nebo (b) přímo první veřejný release? Při (a) zůstává pravidlo
+   „každý release před fází 5 má B-2 `false`“ (`12`) – testovací build ho výslovně porušuje, potřebuje výjimku autora.
+2. **O2 – Datum:** EET 2.0 je v ostrém provozu od 1. 1. 2027. Přijímá produkční prostředí FS tržby už v prosinci
+   2026, a pokud ano, je tržba z prosince 2026 povinnou evidencí? Ověřit u FS / v metodice (`04`); jinak test až
+   od 1. 1. 2027.
+3. **O3 – Distribuce:** sideload podepsaného APK vs. interní test Google Play. Doporučeno sideload (bez obchodu, rychlé;
+   Play až pro veřejný release).
+4. **O4 – Existující produkční instalace:** je na Motorole už produkční instalace (např. z testu onboardingu K1)?
+   Pokud obsahuje evidenci, neodinstalovat a test provést v ní.
+5. **O5 – Kontrola u FS:** ukazuje Obslužný portál EET v DIS+ přijaté zprávy poplatníka? Pokud ano, přidat krok 15
+   jako povinný.
+6. **O6 – OID produkčního certifikátu** (`02` kap. 2.2, O8): neověřené; při importu varování a potvrzení. Zapsat skutečné
+   OID do `02` po prvním importu.
+7. **O7 – Částka:** 1 Kč hotově, nebo raději realistická částka (např. 10 Kč) kvůli kontrole zaokrouhlení? Doporučeno
+   1 Kč (celé Kč, bez zaokrouhlení).
+8. **O8 – Kontrola ověřeného podpisu v UI:** dnes jen nepřímo (`POTVRZENA` v PRODUKCI ⇒ `podpis_overen = 1`, trigger
+   `trzba_potvrzeni_podpis`). Diagnostika je jen v `debug` a release DB přes `adb` číst nejde (`allowBackup=false`,
+   není debuggable). Doporučeno: nepřímý důkaz stačí; přímý údaj v detailu pokusu jen pokud ho autor chce i pro provoz.
+9. **O9 – Storno v UI:** test počítá se stornem z Detailu (U4). Pokud U4 v době testu nebude hotové, test omezit na
+   prodej (storno později) – prodej 1 Kč bez storna zůstane v evidenci jako skutečná tržba.
