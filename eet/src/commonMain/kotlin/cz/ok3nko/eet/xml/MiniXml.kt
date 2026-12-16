@@ -131,6 +131,7 @@ internal object MiniXml {
     const val NS_XML = "http://www.w3.org/XML/1998/namespace"
     const val NS_XMLNS = "http://www.w3.org/2000/xmlns/"
     private const val XMLNS_PREFIX = "xmlns:"
+    private const val BOM = 0xFEFF
 
     fun parse(xml: String, verny: Boolean = false): XmlElement =
         if (verny) Parser(normalizujKonceRadku(xml), true).parse() else Parser(xml, false).parse()
@@ -165,7 +166,7 @@ internal object MiniXml {
 
         fun parse(): XmlElement {
             // jeden BOM na začátku je v XML povolený (Ktor bodyAsText ho ponechá jako znak)
-            if (s.isNotEmpty() && s[0] == '﻿') i = 1
+            if (s.isNotEmpty() && s[0].code == BOM) i = 1
             while (i < s.length) {
                 if (s[i] != '<') {
                     text()
