@@ -795,7 +795,9 @@ interface RelacePokladny {
 }
 
 sealed interface StavRelace {
-    data object Neotevreno : StavRelace                    // před prvním ON_START, PRODUKCE před onboardingem (Chybi)
+    data object Neotevreno : StavRelace                    // před prvním ON_START (Start ukazuje „Načítám…“)
+    data class ZadnaDb(val odlozene: Boolean) : StavRelace // U10: PRODUKCE s Chybi → onboarding; odlozene = dřívější DB odložena
+                                                           // (PG: ZadnaDb nevzniká; nepovolená DB → Chyba, nikdy onboarding)
     data object Otevira : StavRelace
     class Otevreno(val core: PokladnaCore) : StavRelace     // vše další čte UI přímo z core
     /** Evidence neběží: SchemaNeodpovida, ChybaIo, Poskozena, NesouladProstredi, NeocekavanaChyba… */
