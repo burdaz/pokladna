@@ -51,6 +51,11 @@ import cz.ok3nko.pokladna.resources.warn_far_year
 import cz.ok3nko.pokladna.resources.warn_finished_late
 import cz.ok3nko.pokladna.resources.warn_fs_ahead
 import cz.ok3nko.pokladna.resources.warn_fs_date
+import cz.ok3nko.pokladna.resources.warn_fs_eic_cert
+import cz.ok3nko.pokladna.resources.warn_fs_eic_delegating
+import cz.ok3nko.pokladna.resources.warn_fs_eic_same
+import cz.ok3nko.pokladna.resources.warn_fs_other
+import cz.ok3nko.pokladna.resources.warn_fs_unit
 import cz.ok3nko.pokladna.resources.warn_original_rejected
 import cz.ok3nko.pokladna.resources.warn_time_deviation
 import cz.ok3nko.pokladna.staveet.AkceBlokaceSada
@@ -63,6 +68,7 @@ import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.formaty.formatCas
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 class PotvrzeniAkce(
@@ -207,20 +213,36 @@ private fun textVarovaniProdeje(v: VarovaniProdeje, test: Boolean): String = whe
 }
 
 /**
- * Varování FS: kód 4 = čas tržby napřed (signál hodin), kód 5 není chyba hodin (D8). K naší větě se vždy připojí
- * prostý text FS očištěný [ocistiTextFs] (bez řídicích a formátovacích znaků, nejvýš 200 znaků).
+ * Vlastní česká hláška ke známému kódu varování FS (`docs/01` kap. 5.1; `docs/17`: v UI vlastní hláška podle kódu).
+ * Kód 4 = čas tržby napřed (signál hodin), kód 5 není chyba hodin (D8). Kód 3 FS ve v4 nepoužívá. `null` = neznámý kód
+ * (rezervované 8–999 i 3): pak obecná hláška s číslem a očištěný prostý text FS.
+ */
+internal fun textVarovaniFsRes(kod: Int): StringResource? = when (kod) {
+    FS_EIC_CERTIFIKAT -> Res.string.warn_fs_eic_cert
+    FS_EIC_POVERUJICI -> Res.string.warn_fs_eic_delegating
+    FS_CAS_NAPRED -> Res.string.warn_fs_ahead
+    FS_DATUM -> Res.string.warn_fs_date
+    FS_ID_JEDNOTKY -> Res.string.warn_fs_unit
+    FS_EIC_SHODNE -> Res.string.warn_fs_eic_same
+    else -> null
+}
+
+/**
+ * Varování FS: u známého kódu jen naše věta (surový text FS je bez diakritiky a pro obsluhu nesrozumitelný); u
+ * neznámého „FS vrátila varování č. X“ + prostý text FS očištěný [ocistiTextFs] (bez řídicích a formátovacích znaků,
+ * nejvýš 200 znaků). Varování nebrání přijetí.
  */
 @Composable
 private fun textVarovaniFs(kod: Int, text: String): String {
-    val vlastni = when (kod) {
-        FS_CAS_NAPRED -> stringResource(Res.string.warn_fs_ahead)
-        FS_DATUM -> stringResource(Res.string.warn_fs_date)
-        else -> null
-    }
+    textVarovaniFsRes(kod)?.let { return stringResource(it) }
     val fs = ocistiTextFs(text)
-    return listOfNotNull(vlastni, fs.takeIf { it.isNotEmpty() }).joinToString(" ")
+    return listOfNotNull(stringResource(Res.string.warn_fs_other, kod), fs.takeIf { it.isNotEmpty() }).joinToString(" ")
 }
 
 private const val POK_ZNAKU = 4
+private const val FS_EIC_CERTIFIKAT = 1
+private const val FS_EIC_POVERUJICI = 2
 private const val FS_CAS_NAPRED = 4
 private const val FS_DATUM = 5
+private const val FS_ID_JEDNOTKY = 6
+private const val FS_EIC_SHODNE = 7
