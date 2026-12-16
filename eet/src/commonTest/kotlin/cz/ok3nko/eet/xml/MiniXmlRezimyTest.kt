@@ -79,6 +79,21 @@ class MiniXmlRezimyTest {
     }
 
     @Test
+    fun vernyAVychoziStromShodneNaOdpovedichPg() {
+        // vektory PG nemají CR ani bílé znaky v atributech → normalizace věrného režimu nic nemění
+        for (v in C14nVektory.ODPOVEDI) {
+            val x = Base64.decode(v.b64).decodeToString()
+            assertTrue('\r' !in x, v.nazev)
+            val verny = MiniXml.parse(x, verny = true)
+            val atributy = prvkyVerne(verny).flatMap { it.atributyQ }
+            assertTrue(atributy.isNotEmpty() && atributy.none { a -> a.value.any { it in "\t\n" } }, v.nazev)
+            assertEquals(vypis(MiniXml.parse(x)), vypis(verny), v.nazev)
+        }
+    }
+
+    private fun prvkyVerne(e: XmlElement): List<XmlElement> = listOf(e) + e.children.flatMap { prvkyVerne(it) }
+
+    @Test
     fun mutaceStejneJakoPuvodni() {
         val rnd = Random(20261216)
         val znaky = "<>&\"'=:;/\r\n\t x![]?-#"

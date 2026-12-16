@@ -47,7 +47,7 @@ class MiniXmlVernyTest {
             ),
             deklarace(env),
         )
-        assertEquals(EetXml.NS_SOAP, env.nsUri("soap"), "alias URI soap = soapenv")
+        assertEquals(EetXml.NS_SOAP, env.nsVRozsahu("soap"), "alias URI soap = soapenv")
 
         val header = env.dite("Header")
         val body = env.dite("Body")
@@ -55,17 +55,20 @@ class MiniXmlVernyTest {
         assertSame(env, body.parent)
         assertEquals(listOf<Uzel>(header, body), env.uzly)
         val bodyId = body.atributyQ.single()
-        assertEquals("wsu" to EetXml.NS_WSU, bodyId.prefix to bodyId.nsUri)
+        assertEquals("wsu" to EetXml.NS_WSU, bodyId.prefix to bodyId.namespaceUri)
         assertEquals("Id", bodyId.localName)
 
         val security = header.dite("Security")
         assertEquals(EetXml.NS_WSSE, security.namespaceUri)
         val mu = security.atributyQ.single()
-        assertEquals(Triple("soapenv", "mustUnderstand", EetXml.NS_SOAP), Triple(mu.prefix, mu.localName, mu.nsUri))
+        assertEquals(
+            Triple("soapenv", "mustUnderstand", EetXml.NS_SOAP),
+            Triple(mu.prefix, mu.localName, mu.namespaceUri),
+        )
 
         val bst = security.dite("BinarySecurityToken")
         assertEquals(listOf("Id", "EncodingType", "ValueType"), bst.atributyQ.map { it.localName })
-        assertEquals(listOf(EetXml.NS_WSU, null, null), bst.atributyQ.map { it.nsUri })
+        assertEquals(listOf(EetXml.NS_WSU, null, null), bst.atributyQ.map { it.namespaceUri })
 
         // Signature ve výchozím NS bez prefixu, nepoužité xmlns:ds na Envelope
         val sig = security.dite("Signature")
@@ -79,7 +82,7 @@ class MiniXmlVernyTest {
         assertEquals(EetXml.NS_DS, sig.dite("KeyInfo").namespaceUri)
         assertEquals(listOf("" to ""), deklarace(str))
         assertEquals(EetXml.NS_WSSE, str.namespaceUri)
-        assertNull(str.nsUri(null), "výchozí NS zrušen")
+        assertNull(str.nsVRozsahu(null), "výchozí NS zrušen")
         assertEquals(EetXml.NS_WSSE, str.dite("Reference").namespaceUri)
     }
 
@@ -120,7 +123,7 @@ class MiniXmlVernyTest {
     fun vychoziNsAZruseni() {
         val a = verne("<a xmlns=\"urn:1\" b=\"1\"><c xmlns=\"\"><d/></c><e/></a>")
         assertEquals("urn:1", a.namespaceUri)
-        assertNull(a.atributyQ.single().nsUri, "atribut bez prefixu nemá NS ani pod výchozím")
+        assertNull(a.atributyQ.single().namespaceUri, "atribut bez prefixu nemá NS ani pod výchozím")
         val c = a.dite("c")
         assertNull(c.namespaceUri)
         assertNull(c.dite("d").namespaceUri)
@@ -132,17 +135,43 @@ class MiniXmlVernyTest {
     fun predeklaraceANepouzite() {
         val r = verne("<p:r xmlns:p=\"urn:1\" xmlns:x=\"urn:x\"><p:a xmlns:p=\"urn:2\" p:at=\"v\"/><p:b/></p:r>")
         assertEquals("urn:2", r.dite("a").namespaceUri)
-        assertEquals("urn:2", r.dite("a").atributyQ.single().nsUri)
+        assertEquals("urn:2", r.dite("a").atributyQ.single().namespaceUri)
         assertEquals("urn:1", r.dite("b").namespaceUri)
         assertEquals(listOf("p" to "urn:1", "x" to "urn:x"), deklarace(r))
-        assertEquals(MiniXml.NS_XML, r.nsUri("xml"))
-        assertNull(r.nsUri("neni"))
+        assertEquals(MiniXml.NS_XML, r.nsVRozsahu("xml"))
+        assertNull(r.nsVRozsahu("neni"))
+    }
+
+    @Test
+    fun atributPodleNsALokalnihoJmena() {
+        val e = verne("<a xmlns:wsu=\"${EetXml.NS_WSU}\" Id=\"bez-ns\" wsu:Id=\"wsu\"/>")
+        assertEquals("bez-ns", e.atribut(null, "Id"))
+        assertEquals("wsu", e.atribut(EetXml.NS_WSU, "Id"))
+        assertNull(e.atribut(EetXml.NS_DS, "Id"))
+        assertNull(e.atribut(null, "id"))
+        // attr() podle lokálního jména NS nerozliší (první z duplicit) – pro kontroly podpisu se nepoužívá
+        assertEquals("bez-ns", e.attr("Id"))
+        assertEquals(setOf("Id"), e.duplicitniAtributy)
+        // skutečná odpověď: Body nese jen wsu:Id
+        val body = odpoved("a_prijato").dite("Body")
+        assertTrue(body.atribut(EetXml.NS_WSU, "Id")!!.startsWith("Body-"))
+        assertNull(body.atribut(null, "Id"))
+    }
+
+    @Test
+    fun konecCdataVTextuOdmitne() {
+        assertTrue(chyba("<a>x]]>y</a>").startsWith("]]> v textu"))
+        assertTrue(chyba("<a><b/>]]></a>").startsWith("]]> v textu"))
+        // escapované a v atributu je v pořádku; výchozí režim beze změny
+        assertEquals("]]>", verne("<a>]]&gt;</a>").text)
+        assertEquals("]]>", verne("<a b=\"]]>\"/>").atribut(null, "b"))
+        assertEquals("x]]>y", MiniXml.parse("<a>x]]>y</a>").text)
     }
 
     @Test
     fun xmlAtributJeVNsXml() {
         val a = verne("<a xml:lang=\"cs\"/>").atributyQ.single()
-        assertEquals(Triple("xml", "lang", MiniXml.NS_XML), Triple(a.prefix, a.localName, a.nsUri))
+        assertEquals(Triple("xml", "lang", MiniXml.NS_XML), Triple(a.prefix, a.localName, a.namespaceUri))
     }
 
     @Test
@@ -163,7 +192,7 @@ class MiniXmlVernyTest {
         assertEquals(setOf("x"), MiniXml.parse(dup).duplicitniAtributy)
         // různé URI → v pořádku, jako duplicita lokálního jména jen označené
         val ok = verne("<a xmlns:p=\"urn:1\" xmlns:q=\"urn:2\" p:x=\"1\" q:x=\"2\" x=\"3\"/>")
-        assertEquals(listOf("urn:1", "urn:2", null), ok.atributyQ.map { it.nsUri })
+        assertEquals(listOf("urn:1", "urn:2", null), ok.atributyQ.map { it.namespaceUri })
         assertEquals(setOf("x"), ok.duplicitniAtributy)
         // výchozí režim NS neřeší
         assertEquals("a", MiniXml.parse("<p:a q:b=\"1\"/>").localName)

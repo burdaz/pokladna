@@ -14,8 +14,8 @@ internal sealed interface Uzel {
 /** Deklarace NS ve věrném režimu: [prefix] "" = výchozí NS; [uri] "" (jen u výchozího) = `xmlns=""`. */
 internal class DeklaraceNs(val prefix: String, val uri: String)
 
-/** Atribut (ne deklarace NS) ve věrném režimu; [prefix] a [nsUri] null = atribut bez NS. */
-internal class AtributQ(val prefix: String?, val localName: String, val nsUri: String?, val value: String)
+/** Atribut (ne deklarace NS) ve věrném režimu; [prefix] a [namespaceUri] null = atribut bez NS. */
+internal class AtributQ(val prefix: String?, val localName: String, val namespaceUri: String?, val value: String)
 
 /**
  * Prvek dokumentu z [MiniXml]. Ve výchozím režimu se namespace neřeší – prvky i atributy jsou podle lokálního jména.
@@ -26,6 +26,10 @@ internal class AtributQ(val prefix: String?, val localName: String, val nsUri: S
  * Věrný režim ([verny], `MiniXml.parse(xml, verny = true)`, jen odpověď FS pro ověření podpisu, docs/37 kap. 5.2)
  * navíc nese [qName], [prefix], [namespaceUri], [parent], [nsDeklarace] (v pořadí, i nepoužité a `xmlns=""`),
  * [atributyQ] (v pořadí), [uzly] a [mimoProfil]. Ve výchozím režimu jsou prázdné. Identita uzlu = instance.
+ *
+ * **Kontroly podpisu (PR 1b) ve věrném stromu** rozlišují prvky jen podle [namespaceUri] (a lokálního jména
+ * spolu s ním) a atributy jen přes [atribut] (URI NS + lokální jméno), nikdy přes [attr], [attributes],
+ * [deti], [descendants] či [first] podle samotného [localName] – ty NS neřeší (`Id` ≠ `wsu:Id`).
  */
 internal class XmlElement(
     val localName: String,
@@ -47,25 +51,35 @@ internal class XmlElement(
         textBuilder.append(t)
     }
 
-    private val uzlyVerne = ArrayList<Uzel>()
+    /** Alokuje se až prvním uzlem (výchozí režim nealokuje nic). */
+    private var uzlyVerne: ArrayList<Uzel>? = null
 
     /** Děti (prvky a texty) v pořadí dokumentu; jen věrný režim. */
-    val uzly: List<Uzel> get() = uzlyVerne
+    val uzly: List<Uzel> get() = uzlyVerne ?: emptyList()
     internal fun pridejUzel(u: Uzel) {
-        uzlyVerne.add(u)
+        (uzlyVerne ?: ArrayList<Uzel>().also { uzlyVerne = it }).add(u)
     }
 
     /** Přímý obsah prvku měl komentář, instrukci zpracování nebo CDATA (jen věrný režim). */
     var mimoProfil: Boolean = false
         internal set
 
+    /** Podle lokálního jména bez NS – ve věrném stromu pro kontroly podpisu nepoužívat, viz [atribut]. */
     fun attr(localName: String): String? = attributes[localName]
+
+    /**
+     * Hodnota atributu s URI NS [namespaceUri] (null = bez NS) a lokálním jménem [localName]; jen věrný režim.
+     * Jednoznačná: duplicitní (URI NS, lokální jméno) věrný parser odmítne. Jediný způsob čtení atributů pro
+     * kontroly podpisu (PR 1b).
+     */
+    fun atribut(namespaceUri: String?, localName: String): String? =
+        atributyQ.firstOrNull { it.namespaceUri == namespaceUri && it.localName == localName }?.value
 
     /**
      * URI NS svázané s [prefix] v rozsahu prvku (null nebo "" = výchozí NS). null = nesvázaný prefix nebo bez
      * výchozího NS (i po `xmlns=""`). Prefix `xml` je svázaný vždy. Jen věrný režim.
      */
-    fun nsUri(prefix: String?): String? {
+    fun nsVRozsahu(prefix: String?): String? {
         val p = prefix ?: ""
         if (p == "xml") return MiniXml.NS_XML
         // nejbližší deklarace: prvek, pak předci (prefix je na jednom prvku deklarovaný nejvýš jednou)
@@ -114,6 +128,7 @@ internal class XmlParseException(message: String) : Exception(message)
  *  - NS podle Namespaces in XML 1.0: deklarace v pořadí (i nepoužité, `xmlns=""`, dva prefixy na stejné URI),
  *    URI NS prvků i atributů; nesvázaný prefix, `xmlns:p=""`, deklarace `xml`/`xmlns` a prvek s prefixem
  *    `xml`/`xmlns` → výjimka; duplicitní atribut podle (URI NS, lokální jméno) → výjimka;
+ *  - doslovné `]]>` v textu → výjimka (XML 1.0 §2.4);
  *  - strom s rodiči a uzly v pořadí (prvek | text); komentář, PI a CDATA uvnitř prvku označí prvek
  *    [XmlElement.mimoProfil] (c14n je pak odmítne).
  *
@@ -213,12 +228,20 @@ internal object MiniXml {
             if (parent == null) {
                 for (k in i until end) if (!isWs(s[k])) fail("text mimo kořenový prvek", k)
             } else {
+                if (verny) bezKonceCdata(i, end)
                 val sb = StringBuilder(end - i)
                 decode(i, end, sb)
                 parent.appendText(sb)
                 if (verny) parent.pridejUzel(Uzel.Text(sb.toString()))
             }
             i = end
+        }
+
+        /** Věrný režim: doslovné `]]>` v textu XML 1.0 (§2.4) nedovoluje (lxml ho odmítne); jen úsek [from, to). */
+        private fun bezKonceCdata(from: Int, to: Int) {
+            for (k in from until to - 2) {
+                if (s[k] == ']' && s[k + 1] == ']' && s[k + 2] == '>') fail("]]> v textu", k)
+            }
         }
 
         private fun cdata() {
@@ -325,7 +348,7 @@ internal object MiniXml {
             /** URI NS prefixu ("" = výchozí) v rozsahu nového prvku; null = nesvázaný / bez výchozího. */
             fun uri(p: String): String? {
                 val d = deklarace.firstOrNull { it.prefix == p }
-                return if (d != null) d.uri.ifEmpty { null } else parent?.nsUri(p)
+                return if (d != null) d.uri.ifEmpty { null } else parent?.nsVRozsahu(p)
             }
 
             val prefix = prefixQName(qName)

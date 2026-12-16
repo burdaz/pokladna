@@ -28,9 +28,9 @@ class ExcC14nInjektivitaTest {
 
     private fun verna(e: XmlElement, sb: StringBuilder) {
         sb.append("<{").append(d(e.namespaceUri)).append('}').append(e.qName)
-        val atributy = e.atributyQ.sortedWith(compareBy({ it.nsUri ?: "" }, { it.localName }))
+        val atributy = e.atributyQ.sortedWith(compareBy({ it.namespaceUri ?: "" }, { it.localName }))
         for (a in atributy) {
-            sb.append(" {").append(d(a.nsUri)).append('}').append(a.prefix).append(':')
+            sb.append(" {").append(d(a.namespaceUri)).append('}').append(a.prefix).append(':')
             sb.append(a.localName).append('=').append(d(a.value))
         }
         sb.append('>')

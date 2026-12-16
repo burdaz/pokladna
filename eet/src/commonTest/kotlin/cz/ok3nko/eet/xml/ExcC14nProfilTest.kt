@@ -177,8 +177,8 @@ class ExcC14nProfilTest {
 
     @Test
     fun hlubokeVnoreniSMnohaDeklaracemi() {
-        // kořen deklaruje 15 prefixů, každá úroveň předeklaruje 15 jiných (nsUri prochází předky), prvky používají
-        // prefix z kořene; 32 úrovní (limit hloubky) v 7 větvích ≈ 64 KiB (limit těla odpovědi)
+        // kořen deklaruje 15 prefixů, každá úroveň předeklaruje 15 jiných (nsVRozsahu prochází předky), prvky
+        // používají prefix z kořene; 32 úrovní (limit hloubky) v 7 větvích ≈ 64 KiB (limit těla odpovědi)
         val n = MiniXml.MAX_ATRIBUTU - 1
         val koren = (0 until n).joinToString(" ", "<k ", ">") { "xmlns:p$it=\"urn:p$it\"" }
         val uroven = (0 until n).joinToString(" ", "<p0:e ", ">") { "xmlns:q$it=\"urn:q$it\"" }

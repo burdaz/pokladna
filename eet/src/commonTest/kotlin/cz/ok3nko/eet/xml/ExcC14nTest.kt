@@ -131,6 +131,28 @@ class ExcC14nTest {
     }
 
     @Test
+    fun uriNsMimoProfilIUNepouzitychDeklaraci() {
+        val odmitnout = listOf(
+            "<a xmlns:x=\"rel\"/>" to 0, // nepoužitá relativní na apexu
+            "<a><b xmlns:x=\"../x\"/></a>" to 0, // nepoužitá relativní u potomka
+            "<r xmlns:x=\"x\"><a/></r>" to 1, // nepoužitá relativní na předkovi
+            "<a xmlns=\"urn:ž\"/>" to 0, // znak mimo ASCII
+            "<a xmlns:x=\"urn:a b\"/>" to 0, // mezera
+            "<a xmlns:x=\"1urn:a\"/>" to 0, // schéma nezačíná písmenem
+            "<a xmlns:x=\"ur_n:a\"/>" to 0, // nepovolený znak ve schématu
+            "<a xmlns:x=\":a\"/>" to 0, // prázdné schéma
+        )
+        for ((xml, apex) in odmitnout) assertNull(c14n(prvky(verne(xml))[apex]), xml)
+        val prijmout = listOf(
+            "<a xmlns=\"\"/>" to "<a></a>",
+            "<a xmlns:x=\"urn:a\"/>" to "<a></a>",
+            "<a xmlns:x=\"a+b.c-d:x\"/>" to "<a></a>",
+            "<p:a xmlns:p=\"http://x.cz/n#\"/>" to "<p:a xmlns:p=\"http://x.cz/n#\"></p:a>",
+        )
+        for ((xml, ocekavano) in prijmout) assertEquals(ocekavano, c14n(verne(xml)), xml)
+    }
+
+    @Test
     fun vychoziRezimNeniVeProfilu() {
         assertNull(ExcC14n.kanonizuj(MiniXml.parse("<a/>")))
         assertNull(ExcC14n.kanonizuj(MiniXml.parse("<a><b/></a>").children.single()))
@@ -149,7 +171,7 @@ class ExcC14nTest {
     }
 
     @Test
-    fun hloubkaNaLimituBezRekurze() {
+    fun hloubkaNaLimitu() {
         val n = MiniXml.MAX_HLOUBKA
         val xml = "<a xmlns=\"urn:x\">" + "<a>".repeat(n - 1) + "t" + "</a>".repeat(n)
         val ocekavano = "<a xmlns=\"urn:x\">" + "<a>".repeat(n - 1) + "t" + "</a>".repeat(n)

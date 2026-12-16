@@ -6,7 +6,9 @@ package cz.ok3nko.eet.xml
  * `InclusiveNamespaces` (PrefixList prázdný). Co profil nemá, se odmítne (`null` → `C14N`), nezobecňuje se:
  *  - prvek ne z věrného režimu;
  *  - komentář, instrukce zpracování nebo CDATA kdekoli v podstromu ([XmlElement.mimoProfil]);
- *  - atribut `xml:*` v podstromu (na předcích nevadí: exc-c14n je nedědí).
+ *  - atribut `xml:*` v podstromu (na předcích nevadí: exc-c14n je nedědí);
+ *  - deklarace NS (i nepoužitá) na apexu, potomcích nebo předcích s URI, které není absolutní ASCII URI se
+ *    schématem (relativní URI exc-c14n nedefinuje, lxml kanonizaci odmítne); `xmlns=""` je v pořádku.
  *
  * Pravidla (docs/37 kap. 5.3):
  *  - UTF-8; prvek `<qName` + deklarace NS + atributy + `>` … `</qName>`, prázdný prvek jako pár;
@@ -25,7 +27,8 @@ internal object ExcC14n {
     fun kanonizuj(apex: XmlElement): ByteArray? {
         val out = StringBuilder()
         val zasobnik = ArrayList<Ramec>()
-        var dalsi: Ramec? = otevri(apex, emptyMap(), out)
+        val predciVProfilu = generateSequence(apex.parent) { it.parent }.all { p -> p.nsDeklarace.all { platna(it) } }
+        var dalsi: Ramec? = if (predciVProfilu) otevri(apex, emptyMap(), out) else null
         var vProfilu = dalsi != null
         while (dalsi != null) {
             zasobnik.add(dalsi)
@@ -57,7 +60,8 @@ internal object ExcC14n {
 
     /** Vypíše počáteční tag [e]; null = mimo profil. */
     private fun otevri(e: XmlElement, vykreslenePredky: Map<String, String>, out: StringBuilder): Ramec? {
-        val mimoProfil = !e.verny || e.mimoProfil || e.atributyQ.any { it.nsUri == MiniXml.NS_XML }
+        val mimoProfil = !e.verny || e.mimoProfil || e.atributyQ.any { it.namespaceUri == MiniXml.NS_XML } ||
+            !e.nsDeklarace.all { platna(it) }
         val nove = if (mimoProfil) null else noveDeklarace(e, vykreslenePredky)
         if (nove == null) return null
         out.append('<').append(e.qName)
@@ -67,7 +71,8 @@ internal object ExcC14n {
             out.append('"')
         }
         val atributy = e.atributyQ.sortedWith { a, b ->
-            porovnej(a.nsUri ?: "", b.nsUri ?: "").let { if (it != 0) it else porovnej(a.localName, b.localName) }
+            val podleNs = porovnej(a.namespaceUri ?: "", b.namespaceUri ?: "")
+            if (podleNs != 0) podleNs else porovnej(a.localName, b.localName)
         }
         for (a in atributy) {
             out.append(' ')
@@ -92,12 +97,27 @@ internal object ExcC14n {
         val nove = ArrayList<Pair<String, String>>()
         for (p in pouzite) {
             val vychozi = p.isEmpty()
-            val uri = e.nsUri(p) ?: if (vychozi) "" else return null
+            val uri = e.nsVRozsahu(p) ?: if (vychozi) "" else return null
             val predek = vykreslenePredky[p] ?: if (vychozi) "" else null
             if (uri != predek) nove += p to uri
         }
         return nove
     }
+
+    /**
+     * Deklarace v profilu: `xmlns=""`, nebo absolutní URI se schématem (`[A-Za-z][A-Za-z0-9+.-]*:`), celé jen
+     * z tisknutelného ASCII bez mezery. Relativní URI exc-c14n nedefinuje (lxml kanonizaci odmítne).
+     */
+    private fun platna(d: DeklaraceNs): Boolean = (d.prefix.isEmpty() && d.uri.isEmpty()) || absolutniUri(d.uri)
+
+    private fun absolutniUri(u: String): Boolean {
+        val schema = u.indexOf(':')
+        return schema > 0 && pismenoAscii(u[0]) &&
+            (1 until schema).all { pismenoAscii(u[it]) || u[it] in '0'..'9' || u[it] in "+.-" } &&
+            u.all { it.code in TISK_OD..TISK_DO }
+    }
+
+    private fun pismenoAscii(c: Char): Boolean = c in 'A'..'Z' || c in 'a'..'z'
 
     private fun escapujText(t: String, out: StringBuilder) {
         for (c in t) {
@@ -137,4 +157,6 @@ internal object ExcC14n {
     }
 
     private const val BAJT = 0xFF
+    private const val TISK_OD = 0x21
+    private const val TISK_DO = 0x7E
 }
