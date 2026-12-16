@@ -52,8 +52,7 @@ internal fun TestDb.goldenRok() {
     pokusFixni(qrPoRestartu(STARSI, vyrizeno = true).second.let { poradTrzbyId(it!!) }, UUID_4, StavPokusu.PRIJATO)
 }
 
-private fun TestDb.poradTrzbyId(porad: String): Long =
-    d.dotazLong("SELECT id FROM trzba WHERE porad_cis = '$porad'")!!
+private fun TestDb.poradTrzbyId(porad: String): Long = d.dotazLong("SELECT id FROM trzba WHERE porad_cis = '$porad'")!!
 
 /** Vytvoří DB s [goldenRok], založí a zapíše úplný export roku 2026; vrací bajty souboru. */
 internal suspend fun vytvorGolden(adresar: String): ByteArray {

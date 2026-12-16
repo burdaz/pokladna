@@ -18,7 +18,7 @@ internal const val T1 = 1_780_000_000L
 internal const val T2 = T1 + 1_000
 internal const val T3 = T1 + 2_000
 
-/** Čas, kterým fixtura `TestDb` zapisuje pokusy, přijetí a spol. (`TestDb.cas`, 15. 1. 2027); hodiny jádra běží stejně. */
+/** Čas, kterým fixtura `TestDb` zapisuje pokusy a přijetí (`TestDb.cas`, 15. 1. 2027); hodiny jádra běží stejně. */
 internal const val CAS_PRIPRAVY = 1_800_000_000L
 
 /** Číslo dokladu v řadě roku [rok] s časem [pridelen] (a uzavřením shodným, `PROPADLO` o sekundu později). */

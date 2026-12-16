@@ -23,6 +23,7 @@ internal object Csv {
      *
      * Uvozovky ([text]) přidává až volající. Výsledek je idempotentní.
      */
+    @Suppress("MagicNumber") // převod surogátového páru na kódový bod
     fun neutralizuj(vstup: String): String {
         val sb = StringBuilder(vstup.length + 1)
         var i = 0
@@ -56,6 +57,7 @@ internal object Csv {
         if (hodnota == null) "" else "\"" + neutralizuj(hodnota).replace("\"", "\"\"") + "\""
 
     /** Částka v haléřích → `-?[0-9]+,[0-9]{2}`; `null` = prázdné pole. */
+    @Suppress("MagicNumber") // haléře → koruny
     fun castka(halere: Long?): String {
         if (halere == null) return ""
         val abs = if (halere < 0) -halere else halere
@@ -73,6 +75,7 @@ internal object Csv {
      * Kategorie Cf mimo BMP (surogátové páry; `Char.category` je u nich nevidí): U+110BD, U+110CD, U+13430–1343F,
      * U+1BCA0–1BCA3, U+1D173–1D17A, U+E0001, U+E0020–E007F.
      */
+    @Suppress("MagicNumber") // rozsahy kódových bodů Unicode
     private fun jeFormatMimoBmp(cp: Int): Boolean = cp == 0x110BD || cp == 0x110CD || cp in 0x13430..0x1343F ||
         cp in 0x1BCA0..0x1BCA3 || cp in 0x1D173..0x1D17A || cp == 0xE0001 || cp in 0xE0020..0xE007F
 

@@ -7,8 +7,8 @@ import cz.ok3nko.pokladna.core.db.STARSI
 import cz.ok3nko.pokladna.core.db.TestDb
 import cz.ok3nko.pokladna.core.db.dataXml
 import cz.ok3nko.pokladna.core.db.dotazLong
-import cz.ok3nko.pokladna.core.db.lit
 import cz.ok3nko.pokladna.core.db.dotazString
+import cz.ok3nko.pokladna.core.db.lit
 import cz.ok3nko.pokladna.core.db.poradCis
 import cz.ok3nko.pokladna.core.db.pripravDb
 import cz.ok3nko.pokladna.core.db.sCore
@@ -68,7 +68,8 @@ class ExportRadaTest {
         assertEquals("ZRUSENO", tab.typ("CISLO")[1]["duvod_propadnuti"])
         assertEquals(Csv.cas(T2), tab.typ("CISLO")[0]["pridelen"])
         val meta = assertIs<String>(tab.typ("EXPORT").single()["info"])
-        assertTrue(meta.startsWith("format=pokladna-export;verze=1;export=-;prostredi=PLAYGROUND;rok=$STARSI;stav=neuplny;"))
+        val zacatek = "format=pokladna-export;verze=1;export=-;prostredi=PLAYGROUND;rok=$STARSI;stav=neuplny;"
+        assertTrue(meta.startsWith(zacatek))
         assertTrue(meta.contains(";neutralizace=apostrof;odlozene_db=0"), meta)
     }
 
@@ -100,10 +101,18 @@ class ExportRadaTest {
         val tab = c.neuplny()
         assertEquals(
             listOf(
-                "EXPORT", "CISLO:${p[0]}", "POTVRZENI_CASU:${Csv.cas(T1 + 10)}", "POTVRZENI_CASU:${Csv.cas(T2)}",
-                "CISLO:${p[1]}", "CISLO:${p[2]}", "POTVRZENI_CASU:${Csv.cas(T3 + 5)}",
+                "EXPORT",
+                "CISLO:${p[0]}",
+                "POTVRZENI_CASU:${Csv.cas(T1 + 10)}",
+                "POTVRZENI_CASU:${Csv.cas(T2)}",
+                "CISLO:${p[1]}",
+                "CISLO:${p[2]}",
+                "POTVRZENI_CASU:${Csv.cas(T3 + 5)}",
             ),
-            tab.radky.map { it["typ_radku"] + (it["porad_cis"]?.let { c -> ":$c" } ?: it["cas_udalosti"]?.let { c -> ":$c" } ?: "") },
+            tab.radky.map { r ->
+                val klic = r["porad_cis"] ?: r["cas_udalosti"]
+                r["typ_radku"] + (klic?.let { ":$it" } ?: "")
+            },
         )
         val potvrzeni = tab.typ("POTVRZENI_CASU")
         assertEquals("OVERIT_DATUM", potvrzeni[0]["duvod_udalosti"])
@@ -120,7 +129,8 @@ class ExportRadaTest {
                 "potvrzeno;duvod=ODCHYLKA_OD_FS;ted=1;idT=1;idC=1;odchylka=5;pokus=0;kryje=-",
                 T2,
             )
-            t.audit(TypUdalosti.NEVEROHODNY_CAS, "potvrzeno;duvod=ROK_PRED_POTVRZENYM;ted=1;idT=1;idC=1;zdroj=FS;pokus=3", T3)
+            val fs = "potvrzeno;duvod=ROK_PRED_POTVRZENYM;ted=1;idT=1;idC=1;zdroj=FS;pokus=3"
+            t.audit(TypUdalosti.NEVEROHODNY_CAS, fs, T3)
         }
         val p = c.neuplny().typ("POTVRZENI_CASU")
         assertEquals("duvod=ODCHYLKA_OD_FS;platnost=${Csv.cas(T2 + 86_400)}", p[0]["info"])
@@ -134,7 +144,8 @@ class ExportRadaTest {
             p = listOf(t.cisloV(STARSI, T2), t.cisloV(STARSI, T3))
             t.audit(TypUdalosti.ZMENA_POKLADNY, "prvni;z=->0;drivePouzivano=0", T1) // první nastavení před 1. číslem
             t.audit(TypUdalosti.ZMENA_POKLADNY, "zmena;z=0->0;pole=x", T2) // a = b: není přechod
-            t.audit(TypUdalosti.ROZHODNUTI_ZARIZENI, "situace=${"b".repeat(16)};duvod=NOVA_DB;volba=NOVE_Z;z=0->7;konec=2600000001", T3 + 1)
+            val situace = "situace=${"b".repeat(16)};duvod=NOVA_DB;volba=NOVE_Z;z=0->7;konec=2600000001"
+            t.audit(TypUdalosti.ROZHODNUTI_ZARIZENI, situace, T3 + 1)
             t.audit(TypUdalosti.RESTART_RADY, "zjisteno;rok=$STARSI;z=0;vDb=1;vTrezoru=3", T3 + 2) // není přechod
         }
         val z = c.neuplny().typ("PRECHOD_Z")
@@ -194,7 +205,8 @@ class ExportRadaTest {
             uuid = t.d.dotazString("SELECT uuid_zpravy FROM pokus_odeslani WHERE trzba_id = $a AND stav = 'PRIJATO'")!!
             t.varovani(t.d.dotazLong("SELECT id FROM pokus_odeslani WHERE trzba_id = $a AND stav = 'PRIJATO'")!!)
             val b = t.trzbaV(t.cisloV(STARSI, T2), T2)
-            t.ukonci(t.pokus(b, priBlokaci = true), StavPokusu.PRIJATO, pok = t.pokProstredi("x".repeat(36)), datPrij = T2 + 3)
+            val pok = t.pokProstredi("x".repeat(36))
+            t.ukonci(t.pokus(b, priBlokaci = true), StavPokusu.PRIJATO, pok = pok, datPrij = T2 + 3)
             val d = t.trzbaV(t.cisloV(STARSI, T3), T3) // bez pokusu, ale s auditem blokace
             t.audit(TypUdalosti.PRVNI_POKUS_BLOKOVAN, "trzba=$d;blokace=SYSTEMOVA")
             t.audit(TypUdalosti.PRVNI_POKUS_BLOKOVAN, "trzba=${d}1;blokace=SYSTEMOVA") // jiné id se stejným prefixem
@@ -274,7 +286,13 @@ class ExportRadaTest {
             t.sql("UPDATE ciselna_rada SET posledni = 3 WHERE rok = $STARSI")
             t.db.ciselnaRadaQueries.vlozitCislo(
                 poradCis(STARSI, 0, 3),
-                STARSI.toLong(), 0, 3, UcelCisla.HOTOVE, StavCisla.POUZITO, T2, T2,
+                STARSI.toLong(),
+                0,
+                3,
+                UcelCisla.HOTOVE,
+                StavCisla.POUZITO,
+                T2,
+                T2,
             )
         }
         val s = SbirkaCile()

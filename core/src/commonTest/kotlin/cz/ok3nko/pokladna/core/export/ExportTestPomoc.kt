@@ -28,6 +28,7 @@ internal class TabulkaCsv(val hlavicka: List<String>, val radky: List<Map<String
 }
 
 /** Naparsuje obsah souboru (BOM se odstraní); chyba formátu = selhání testu. */
+@Suppress("CyclomaticComplexMethod") // stavový automat parseru
 internal fun parsujCsv(bajty: ByteArray): TabulkaCsv {
     assertTrue(bajty.size >= 3 && bajty[0] == 0xEF.toByte() && bajty[1] == 0xBB.toByte() && bajty[2] == 0xBF.toByte())
     val text = bajty.decodeToString(3, bajty.size)

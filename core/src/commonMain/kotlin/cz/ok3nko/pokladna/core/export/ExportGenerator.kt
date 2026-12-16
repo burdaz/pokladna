@@ -56,6 +56,7 @@ internal class ExportGenerator(
     private val limitBajtu: Int = LIMIT_BAJTU,
     private val strana: Int = STRANA,
 ) {
+    @Suppress("CyclomaticComplexMethod", "ReturnCount") // jeden průchod: limit, souvislost řady, Data, slévání událostí
     suspend fun generuj(): ExportVysledek<Vygenerovano> {
         val out = BajtovyBufer(limitBajtu)
         val metadata = RadekCsv("EXPORT").also { it[Sloupec.INFO] = Csv.text(r.metadata) }
@@ -98,10 +99,11 @@ internal class ExportGenerator(
 
     // --- čísla dokladu ---
 
-    private fun PokladnaDb.nactiStranu(po: Long): List<CisloSTrzbou> =
-        ciselnaRadaQueries.cislaRokuProExport(
+    private fun PokladnaDb.nactiStranu(po: Long): List<CisloSTrzbou> {
+        val cisla = ciselnaRadaQueries.cislaRokuProExport(
             r.udalostMax, r.trzbaMax, po, r.ridMax, r.rokOd.toLong(), r.rokDo.toLong(), r.od, r.doExkl, strana.toLong(),
-        ).executeAsList().map { c ->
+        ).executeAsList()
+        return cisla.map { c ->
             val id = c.trzba_id
             val souhrn = id?.let { pokusQueries.souhrnProExport(it).executeAsOneOrNull() }
             CisloSTrzbou(
@@ -109,11 +111,13 @@ internal class ExportGenerator(
                 souhrn,
                 blokovan = souhrn?.prvni_blokace == 1L ||
                     (id != null && udalostQueries.prvniPokusBlokovan(r.udalostMax, id.toString()).executeAsOne()),
-                varovani = souhrn?.posledni_id?.let { p -> pokusQueries.varovaniPokusu(p).executeAsList().map { it.kod } }
+                varovani = souhrn?.posledni_id
+                    ?.let { p -> pokusQueries.varovaniPokusu(p).executeAsList().map { it.kod } }
                     ?: emptyList(),
                 polozky = id?.let { polozkaQueries.podleTrzby(it).executeAsList() } ?: emptyList(),
             )
         }
+    }
 
     /** `null` = `dat_trzby` v uložených Datech se liší od sloupce (fail-closed, `ke` D-5). */
     private fun radekCisla(cislo: CisloSTrzbou): RadekCsv? {
@@ -224,6 +228,7 @@ internal class ExportGenerator(
         }
     }
 
+    @Suppress("ReturnCount") // strážní podmínky allowlistu
     private fun potvrzeniCasu(d: DetailAuditu, cas: Long, rok: Int): RadekCsv? {
         if (!d.ma("potvrzeno")) return null
         val duvod = d.hodnota("duvod", DetailAuditu.VYCET) ?: return null
@@ -238,8 +243,10 @@ internal class ExportGenerator(
         }
     }
 
+    @Suppress("ReturnCount") // strážní podmínky allowlistu
     private fun PokladnaDb.prechodZ(typ: TypUdalosti, d: DetailAuditu, cas: Long, rok: Int): RadekCsv? {
-        val prechod = DetailAuditu.PRECHOD.matchEntire(d.hodnota("z", DetailAuditu.PRECHOD) ?: return null) ?: return null
+        val z = d.hodnota("z", DetailAuditu.PRECHOD) ?: return null
+        val prechod = DetailAuditu.PRECHOD.matchEntire(z) ?: return null
         val puvodni = prechod.groupValues[1]
         val nove = prechod.groupValues[2]
         if (puvodni == nove) return null
@@ -273,6 +280,7 @@ internal class ExportGenerator(
         val TRANSACTION_ID = Regex("[\\u0021-\\u007E]{1,64}")
 
         /** `dat_trzby="…"` z uložených Dat (`<v4:Data … />`); `null` = atribut chybí nebo je nejednoznačný. */
+        @Suppress("ReturnCount") // strážní podmínky
         fun atributDatTrzby(dataXml: String?): String? {
             if (dataXml == null) return null
             val klic = " dat_trzby=\""

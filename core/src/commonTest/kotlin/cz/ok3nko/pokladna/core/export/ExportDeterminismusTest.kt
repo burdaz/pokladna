@@ -26,8 +26,8 @@ import kotlin.test.assertTrue
 
 /**
  * Úplný roční export (docs/35 kap. 3.6, 7.6, 12): založení a překážky úplnosti, determinismus (týž otisk po nových
- * tržbách, pokusech, vydáních a pozdějších auditech), zastaralost (obnova, smazání roku, nové číslo), potvrzení a ověření
- * uloženého souboru, `NekonzistentniExport`, `PrilisVelky`, `ChybaZapisu`, `JenOvereni`, nevěrohodné hodiny.
+ * tržbách, pokusech, vydáních a pozdějších auditech), zastaralost (obnova, smazání roku, nové číslo), potvrzení
+ * a ověření uloženého souboru, `NekonzistentniExport`, `PrilisVelky`, `ChybaZapisu`, `JenOvereni`, nevěrohodné hodiny.
  */
 class ExportDeterminismusTest {
     /** Rok 2026: dvě potvrzené tržby a jedno propadlé číslo – úplný; hodiny jádra jsou v lednu 2027. */
@@ -49,7 +49,8 @@ class ExportDeterminismusTest {
 
     private fun PokladnaCore.fixtura() = TestDb(driver, EetEnvironment.PLAYGROUND)
 
-    private fun hex(b: ByteArray) = Sha256.digest(b).joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
+    private fun hex(b: ByteArray) =
+        Sha256.digest(b).joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
 
     private suspend fun PokladnaCore.zaloz(rok: Int = STARSI) =
         assertIs<ExportVysledek.Ok<ExportInfo>>(export.zalozRocni(rok)).hodnota
@@ -77,7 +78,8 @@ class ExportDeterminismusTest {
         val tab = parsujCsv(cil.bajty)
         assertEquals(3, tab.typ("CISLO").size)
         val meta = tab.typ("EXPORT").single()["info"]!!
-        assertTrue(meta.startsWith("format=pokladna-export;verze=1;export=${e.id};prostredi=PLAYGROUND;rok=$STARSI;stav=uplny;"), meta)
+        val zacatek = "format=pokladna-export;verze=1;export=${e.id};prostredi=PLAYGROUND;rok=$STARSI;stav=uplny;"
+        assertTrue(meta.startsWith(zacatek), meta)
         assertTrue(meta.contains("vytvoreno=${Csv.cas(CAS_PRIPRAVY)};trzba_max=2;"), meta)
         assertTrue(meta.endsWith(";neutralizace=apostrof"), meta) // bez odlozene_db: obsah je deterministický
         // roky() ukáže export s otiskem a roku bez překážek
@@ -179,7 +181,8 @@ class ExportDeterminismusTest {
 
         val chybny = cil.bajty.copyOf().also { it[it.size - 3] = (it[it.size - 3] + 1).toByte() }
         assertEquals(ExportVysledek.NekonzistentniExport, c.export.overUlozeny(e.id, chybny))
-        assertEquals(ExportVysledek.NekonzistentniExport, c.export.overUlozeny(e.id, cil.bajty.copyOf(cil.bajty.size - 2)))
+        val zkraceny = cil.bajty.copyOf(cil.bajty.size - 2)
+        assertEquals(ExportVysledek.NekonzistentniExport, c.export.overUlozeny(e.id, zkraceny))
         assertNull(c.driver.dotazLong("SELECT overeno FROM export_dat WHERE id = ${e.id}"))
 
         val potvrzeny = assertIs<ExportVysledek.Ok<ExportInfo>>(c.export.potvrd(e.id)).hodnota
@@ -280,7 +283,10 @@ class ExportDeterminismusTest {
 
     @Test
     fun nevyrizenaQrPoRestartuBlokujeAVyrizenaNe() = sCore { adresar ->
-        val blokuje = jadro(adresar) { pokladna(); qrPoRestartu(STARSI, vyrizeno = false) }
+        val blokuje = jadro(adresar) {
+            pokladna()
+            qrPoRestartu(STARSI, vyrizeno = false)
+        }
         assertEquals(
             ExportVysledek.NeniUplny(setOf(PrekazkaUplnosti.QR_PO_RESTARTU)),
             blokuje.export.zalozRocni(STARSI),
@@ -341,7 +347,7 @@ class ExportDeterminismusTest {
         val e = c.zaloz()
         c.driver.exec("DROP TRIGGER cislo_z_rady")
         c.driver.exec("DROP TRIGGER rada_po_jedne")
-        // číslo č. 3 bez č. 2 po vytvoření exportu: počty by sedly jen s další změnou, proto se zvyšuje i záznam exportu
+        // číslo č. 3 bez č. 2 po vytvoření exportu; počet čísel v záznamu se upraví, aby export nebyl zastaralý
         c.driver.exec("DROP TRIGGER export_dat_nemenny")
         c.driver.exec("UPDATE ciselna_rada SET posledni = 3 WHERE rok = $STARSI")
         c.driver.exec(

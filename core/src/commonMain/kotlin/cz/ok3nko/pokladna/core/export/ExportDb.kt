@@ -22,7 +22,7 @@ object NazvyExportu {
     fun rocniNeuplny(prostredi: EetEnvironment, rok: Int) =
         "pokladna_${znacka(prostredi)}_${rok}_neuplny_v${Sloupec.VERZE}.csv"
 
-    /** Průběžný export: `pokladna_<PROD|TEST>_<od>_<do>_v1.csv` (dny `RRRRMMDD` v Praze, `do` = poslední zahrnutý den). */
+    /** Průběžný export: `pokladna_<PROD|TEST>_<od>_<do>_v1.csv` (dny `RRRRMMDD` v Praze, `do` = poslední den). */
     fun obdobi(prostredi: EetEnvironment, od: Long, doExkl: Long) =
         "pokladna_${znacka(prostredi)}_${den(od)}_${den(doExkl - 1)}_v${Sloupec.VERZE}.csv"
 
@@ -39,7 +39,9 @@ object NazvyExportu {
  * transakci; konzistenci drží meze snímku (`trzba_max`, `udalost_max`, `rowid`) a konečnost čtených řádků (kap. 7.6).
  */
 @Suppress("TooManyFunctions") // jedna služba = jeden soubor (Z20 hlídá cestu export/)
-internal class ExportDb(private val core: PokladnaCore) : Export, CteniDb {
+internal class ExportDb(private val core: PokladnaCore) :
+    Export,
+    CteniDb {
     override suspend fun <T> cti(blok: PokladnaDb.() -> T): T =
         withContext(core.zapis.dispatcher) { core.brana.operace { core.brana.hlidej { core.db.blok() } } }
 
@@ -109,8 +111,8 @@ internal class ExportDb(private val core: PokladnaCore) : Export, CteniDb {
             casUdalostiDo = zacatekRoku(rok + 1),
             prisneRada = true,
             metadata = metadata(
-                "export=$id;prostredi=${core.prostredi};rok=$rok;stav=uplny;vytvoreno=${PragueTime.format(e.vytvoreno)};" +
-                    "trzba_max=${e.trzba_max};udalost_max=${e.udalost_max}",
+                "export=$id;prostredi=${core.prostredi};rok=$rok;stav=uplny;" +
+                    "vytvoreno=${PragueTime.format(e.vytvoreno)};trzba_max=${e.trzba_max};udalost_max=${e.udalost_max}",
                 // odlozene_db se do úplného exportu nedává: obsah musí být deterministický (kap. 7.6, odchylka)
                 odlozene = null,
             ),
@@ -125,7 +127,11 @@ internal class ExportDb(private val core: PokladnaCore) : Export, CteniDb {
         val otisk = hex(Sha256.digest(g.bajty))
         val ulozeny = e.otisk_sha256
         if (ulozeny != null && ulozeny != otisk) return@osetri ExportVysledek.NekonzistentniExport
-        val aktualni = if (ulozeny == null) doplnOtisk(id, otisk) ?: return@osetri ExportVysledek.NekonzistentniExport else e
+        val aktualni = if (ulozeny == null) {
+            doplnOtisk(id, otisk) ?: return@osetri ExportVysledek.NekonzistentniExport
+        } else {
+            e
+        }
         if (!zapisDoCile(g.bajty, cil)) return@osetri ExportVysledek.ChybaZapisu
         ExportVysledek.Ok(cti { info(aktualni, zastaraly(aktualni)) })
     }
@@ -169,8 +175,11 @@ internal class ExportDb(private val core: PokladnaCore) : Export, CteniDb {
         val rozsah = RozsahExportu(
             rok, rok, Long.MIN_VALUE, Long.MAX_VALUE, s.trzbaMax, s.udalostMax, s.ridMax,
             zacatekRoku(rok), zacatekRoku(rok + 1), prisneRada = true,
-            metadata = metadata("export=-;prostredi=${core.prostredi};rok=$rok;stav=neuplny;vytvoreno=${PragueTime.format(core.ted())};" +
-                "trzba_max=${s.trzbaMax};udalost_max=${s.udalostMax}", odlozene()),
+            metadata = metadata(
+                "export=-;prostredi=${core.prostredi};rok=$rok;stav=neuplny;" +
+                    "vytvoreno=${PragueTime.format(core.ted())};trzba_max=${s.trzbaMax};udalost_max=${s.udalostMax}",
+                odlozene(),
+            ),
         )
         zapisBezZaznamu(rozsah, cil)
     }
@@ -182,9 +191,12 @@ internal class ExportDb(private val core: PokladnaCore) : Export, CteniDb {
         val rozsah = RozsahExportu(
             MIN_ROK, MAX_ROK, od, doExkl, s.trzbaMax, s.udalostMax, s.ridMax,
             od, doExkl, prisneRada = false,
-            metadata = metadata("export=-;prostredi=${core.prostredi};stav=prubezny;od=${PragueTime.format(od)};" +
-                "do=${PragueTime.format(doExkl)};vytvoreno=${PragueTime.format(core.ted())};trzba_max=${s.trzbaMax};" +
-                "udalost_max=${s.udalostMax}", odlozene()),
+            metadata = metadata(
+                "export=-;prostredi=${core.prostredi};stav=prubezny;od=${PragueTime.format(od)};" +
+                    "do=${PragueTime.format(doExkl)};vytvoreno=${PragueTime.format(core.ted())};" +
+                    "trzba_max=${s.trzbaMax};udalost_max=${s.udalostMax}",
+                odlozene(),
+            ),
         )
         zapisBezZaznamu(rozsah, cil)
     }
@@ -298,6 +310,7 @@ internal class ExportDb(private val core: PokladnaCore) : Export, CteniDb {
         fun zacatekRoku(rok: Int): Long = dnuOdEpochy(rok) * SEKUND_ZA_DEN - SEC_OFFSET_S
 
         /** Dny od 1. 1. 1970 do 1. 1. [rok] (proleptický gregoriánský kalendář; algoritmus days_from_civil). */
+        @Suppress("MagicNumber") // konstanty algoritmu days_from_civil
         private fun dnuOdEpochy(rok: Int): Long {
             val y = rok - 1L // leden: rok se posouvá o 1 (březnový rok)
             val era = if (y >= 0) y / ROKU_V_ERE else (y - ROKU_V_ERE + 1) / ROKU_V_ERE
@@ -307,6 +320,7 @@ internal class ExportDb(private val core: PokladnaCore) : Export, CteniDb {
             return era * DNU_V_ERE + doe - POSUN_EPOCHY
         }
 
+        @Suppress("MagicNumber") // bajt na dvě hex číslice
         private fun hex(b: ByteArray): String =
             b.joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
 

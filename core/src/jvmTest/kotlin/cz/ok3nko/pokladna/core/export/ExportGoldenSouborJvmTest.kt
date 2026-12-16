@@ -7,7 +7,8 @@ import kotlin.test.assertContentEquals
 
 /**
  * `tools/export-verify/golden-v1.csv` (vstup `verify_export.py`) musí být bajtově shodný s [GOLDEN_V1]. Při změně
- * formátu (nová verze) soubor přegenerujte: `EXPORT_GOLDEN_ZAPIS=1 ./gradlew :core:jvmTest --tests '*ExportGoldenSoubor*'`.
+ * formátu (nová verze) soubor přegenerujte: `EXPORT_GOLDEN_ZAPIS=1 tools/claude/gradle.sh :core:jvmTest --rerun`
+ * (jen test `ExportGoldenSouborJvmTest`).
  */
 class ExportGoldenSouborJvmTest {
     private val soubor = File("../tools/export-verify/golden-v1.csv")
