@@ -6,6 +6,7 @@ import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.core.fronta.StavEetTrzby
 import cz.ok3nko.pokladna.core.fronta.ZasahVysledek
 import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.jadro.Jadro
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
@@ -13,6 +14,7 @@ import cz.ok3nko.pokladna.jadro.historie.DetailTrzby
 import cz.ok3nko.pokladna.jadro.historie.HistorieVysledek
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,11 +26,22 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 enum class ZpravaDetailu { ZARAZENO, NENI_ODMITNUTA, ZAVRENO, SELHALO }
+
+/** Tlačítko Storno: jen prodej a jen se zbytkem k vrácení (docs/36 kap. 4.2 bod 1); jinak „Plně vráceno“ / nic. */
+val DetailTrzby.lzeStornovat: Boolean
+    get() = radek.typ == TypTrzby.PRODEJ && (zbytekKStornu?.hodnota ?: 0L) > 0L
+
+/** Jednorázové události Detailu (navigace). */
+sealed interface UdalostDetailu {
+    /** Otevřít obrazovku Storna původní tržby. */
+    data object Storno : UdalostDetailu
+}
 
 data class DetailUiState(
     val nacitani: Boolean = true,
@@ -67,6 +80,9 @@ class DetailViewModel(private val trzbaId: Long, private val zdroj: ZdrojJadra, 
     private val dialogStorno = MutableStateFlow(false)
     private val bezi = MutableStateFlow(false)
     private val zprava = MutableStateFlow<ZpravaDetailu?>(null)
+    private val kanal = Channel<UdalostDetailu>(Channel.BUFFERED)
+
+    val udalosti: Flow<UdalostDetailu> = kanal.receiveAsFlow()
 
     private val jadroFlow: Flow<Jadro?> = zdroj.stav.map { (it as? StavJadra.Otevreno)?.jadro }.distinctUntilChanged()
 
@@ -161,9 +177,26 @@ class DetailViewModel(private val trzbaId: Long, private val zdroj: ZdrojJadra, 
         }
     }
 
-    /** Storno je U4: zatím jen informace „bude v další verzi“ (u odmítnuté s varováním). */
+    /**
+     * „Storno“ (U4): u odmítnuté tržby nejdřív varovný dialog (primárně Zařadit znovu), jinak rovnou obrazovka Storna.
+     * Nabídka je jen u prodeje se zbytkem k vrácení (tlačítko skrývá UI; `core` to hlídá znovu).
+     */
     fun otevriStorno() {
-        dialogStorno.value = true
+        val st = uiState.value
+        if (st.detail?.lzeStornovat != true) return
+        if (st.odmitnuta) dialogStorno.value = true else kanal.trySend(UdalostDetailu.Storno)
+    }
+
+    /** Z varovného dialogu: „Přesto stornovat“ vede na obrazovku Storna (stejná jako u přijaté tržby). */
+    fun pokracovatStorno() {
+        dialogStorno.value = false
+        kanal.trySend(UdalostDetailu.Storno)
+    }
+
+    /** Z varovného dialogu: „Zařadit znovu“ je primární cesta u odmítnuté tržby (otevře její potvrzení). */
+    fun zaraditMisto() {
+        dialogStorno.value = false
+        otevriZnovu()
     }
 
     fun zavriStorno() {

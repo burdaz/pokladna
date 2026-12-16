@@ -25,7 +25,6 @@ import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.core.fronta.Lhuta
 import cz.ok3nko.pokladna.core.fronta.StavEetTrzby
 import cz.ok3nko.pokladna.core.model.DuvodBezVazby
-import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.StavPokusu
 import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.jadro.historie.DetailTrzby
@@ -104,13 +103,14 @@ import cz.ok3nko.pokladna.resources.detail_sale_by_amount
 import cz.ok3nko.pokladna.resources.detail_storno_by_amount
 import cz.ok3nko.pokladna.resources.detail_storno_label
 import cz.ok3nko.pokladna.resources.detail_storno_rejected_warning
-import cz.ok3nko.pokladna.resources.detail_storno_soon
 import cz.ok3nko.pokladna.resources.detail_title
 import cz.ok3nko.pokladna.resources.detail_transaction_id
 import cz.ok3nko.pokladna.resources.history_waiting_db
+import cz.ok3nko.pokladna.resources.storno_rejected_title
 import cz.ok3nko.pokladna.ui.components.CastkaText
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
+import cz.ok3nko.pokladna.ui.components.PlnaAkce
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
 import cz.ok3nko.pokladna.ui.components.SdiletLogTlacitko
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
@@ -131,6 +131,10 @@ class DetailAkce(
     val onZavritStorno: () -> Unit,
     val onZkusitZnovu: () -> Unit,
     val onZavritZpravu: () -> Unit,
+    /** Z varovného dialogu u odmítnuté tržby: „Přesto stornovat“ (obrazovka Storna). */
+    val onPokracovatStorno: () -> Unit = {},
+    /** Z varovného dialogu u odmítnuté tržby: primární „Zařadit znovu“. */
+    val onZaraditMisto: () -> Unit = {},
 ) {
     companion object {
         val Zadne = DetailAkce({}, {}, {}, {}, {}, {}, {}, {})
@@ -181,7 +185,7 @@ fun DetailObsah(
         }
     }
     if (uiState.dialogZnovu) DialogZnovu(akce)
-    if (uiState.dialogStorno) DialogStorno(uiState.odmitnuta, akce)
+    if (uiState.dialogStorno) DialogStorno(akce)
 }
 
 @Composable
@@ -470,7 +474,7 @@ private fun Akce(d: DetailTrzby, uiState: DetailUiState, akce: DetailAkce) {
                 onAkce = akce.onZavritZpravu,
             )
         }
-        val storno = d.radek.typ == TypTrzby.PRODEJ && d.zbytekKStornu != Halere(0)
+        val storno = d.lzeStornovat
         if (uiState.odmitnuta) {
             // primárně Zařadit znovu; Storno jen sekundárně a s varováním (docs/36 kap. 0 bod 7)
             PrimaryActionButton(
@@ -511,25 +515,27 @@ private fun DialogZnovu(akce: DetailAkce) {
     )
 }
 
+/** Varování u odmítnuté tržby (docs/36 kap. 0 bod 7): primární „Zařadit znovu“, storno jen „přesto“. */
 @Composable
-private fun DialogStorno(odmitnuta: Boolean, akce: DetailAkce) {
+private fun DialogStorno(akce: DetailAkce) {
     AlertDialog(
         onDismissRequest = akce.onZavritStorno,
-        title = { Text(stringResource(Res.string.detail_storno_label)) },
+        title = { Text(stringResource(Res.string.storno_rejected_title)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
-            ) {
-                if (odmitnuta) Text(stringResource(Res.string.detail_storno_rejected_warning))
-                Text(stringResource(Res.string.detail_storno_soon))
-            }
+            ) { Text(stringResource(Res.string.detail_storno_rejected_warning)) }
         },
         confirmButton = {
-            TextButton(
-                onClick = akce.onZavritStorno,
-                modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
-            ) { Text(stringResource(Res.string.common_understood)) }
+            Column(verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2)) {
+                PlnaAkce(stringResource(Res.string.detail_action_retry), akce.onZaraditMisto)
+                SekundarniAkce(stringResource(Res.string.detail_action_storno_secondary), akce.onPokracovatStorno)
+                TextButton(
+                    onClick = akce.onZavritStorno,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
+                ) { Text(stringResource(Res.string.common_cancel)) }
+            }
         },
     )
 }

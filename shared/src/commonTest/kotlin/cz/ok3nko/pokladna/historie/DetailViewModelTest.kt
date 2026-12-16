@@ -3,10 +3,12 @@ package cz.ok3nko.pokladna.historie
 import cz.ok3nko.pokladna.core.fronta.Lhuta
 import cz.ok3nko.pokladna.core.fronta.StavEetTrzby
 import cz.ok3nko.pokladna.core.fronta.ZasahVysledek
+import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.Spoustec
 import cz.ok3nko.pokladna.core.model.StavEet
 import cz.ok3nko.pokladna.core.model.StavPokusu
 import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
 import cz.ok3nko.pokladna.jadro.detail
@@ -17,6 +19,8 @@ import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.prostredi.overeneProTest
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -178,13 +182,67 @@ class DetailViewModelTest {
         assertNotNull(v.uiState.value.detail)
     }
 
+    private fun TestScope.udalosti(v: DetailViewModel): MutableList<UdalostDetailu> {
+        val u = mutableListOf<UdalostDetailu>()
+        backgroundScope.launch { v.udalosti.collect { u += it } }
+        return u
+    }
+
     @Test
-    fun stornoZatimJenInformace() = testVm {
+    fun stornoOdmitnuteNejdriVarovaniAPrestoVedeNaStorno() = testVm {
         val v = vm(jadroSOdmitnutou())
+        val u = udalosti(v)
         v.otevriStorno()
         assertTrue(v.uiState.value.dialogStorno)
+        assertTrue(u.isEmpty())
         v.zavriStorno()
         assertFalse(v.uiState.value.dialogStorno)
+        assertTrue(u.isEmpty())
+        v.otevriStorno()
+        v.pokracovatStorno()
+        assertFalse(v.uiState.value.dialogStorno)
+        assertEquals(listOf<UdalostDetailu>(UdalostDetailu.Storno), u)
+    }
+
+    @Test
+    fun varovaniOdmitnuteVedePrimarneKZarazeniZnovu() = testVm {
+        val j = jadroSOdmitnutou()
+        val v = vm(j)
+        val u = udalosti(v)
+        v.otevriStorno()
+        v.zaraditMisto()
+        assertFalse(v.uiState.value.dialogStorno)
+        assertTrue(v.uiState.value.dialogZnovu)
+        assertTrue(u.isEmpty())
+        v.potvrditZnovu()
+        assertEquals(listOf(TrzbaId(5)), j.fronta.znovuZarazene)
+    }
+
+    @Test
+    fun stornoPrijateTrzbyJdeRovnoNaStorno() = testVm {
+        val j = FakeJadro()
+        j.historie.detaily[5] = detail(radek(5), StavEetTrzby.Potvrzena("POK", 1, emptyList()))
+        val v = vm(j)
+        val u = udalosti(v)
+        v.otevriStorno()
+        assertFalse(v.uiState.value.dialogStorno)
+        assertEquals(listOf<UdalostDetailu>(UdalostDetailu.Storno), u)
+    }
+
+    @Test
+    fun plneVraceneAStornoNemajiStorno() = testVm {
+        val j = FakeJadro()
+        j.historie.detaily[5] = detail(radek(5), StavEetTrzby.Potvrzena("POK", 1, emptyList()), zbytek = Halere(0))
+        val v = vm(j)
+        val u = udalosti(v)
+        v.otevriStorno()
+        assertTrue(u.isEmpty())
+        assertFalse(v.uiState.value.detail!!.lzeStornovat)
+        j.historie.detaily[5] = detail(radek(5, typ = TypTrzby.STORNO), StavEetTrzby.Potvrzena("POK", 1, emptyList()))
+        v.zkusitZnovu()
+        v.otevriStorno()
+        assertTrue(u.isEmpty())
+        assertFalse(v.uiState.value.detail!!.lzeStornovat)
     }
 
     @Test

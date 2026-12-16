@@ -83,6 +83,7 @@ import cz.ok3nko.pokladna.resources.sale_to_pay
 import cz.ok3nko.pokladna.resources.sale_unclear_text
 import cz.ok3nko.pokladna.resources.sale_unclear_title
 import cz.ok3nko.pokladna.resources.sale_verify_again
+import cz.ok3nko.pokladna.resources.storno_unclear_text
 import cz.ok3nko.pokladna.resources.tag_retry
 import cz.ok3nko.pokladna.resources.tag_retry_failed
 import cz.ok3nko.pokladna.resources.time_open_settings
@@ -272,7 +273,11 @@ private fun StavovaKarta(uiState: ProdejUiState, akce: ProdejAkce) {
             titulek = stringResource(Res.string.sale_unclear_title),
             // rezervace a zrušení QR nejsou „prodej“: text bez tvrzení, že se prodej uložil
             text = stringResource(
-                if (s.typ == TypOperace.PRODEJ_HOTOVE) Res.string.sale_unclear_text else Res.string.qr_unclear_text,
+                when (s.typ) {
+                    TypOperace.PRODEJ_HOTOVE -> Res.string.sale_unclear_text
+                    TypOperace.STORNO -> Res.string.storno_unclear_text
+                    else -> Res.string.qr_unclear_text
+                },
             ),
         ) {
             PrimaryActionButton(text = stringResource(Res.string.sale_verify_again), onClick = akce.onOverZnovu)

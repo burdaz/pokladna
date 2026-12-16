@@ -21,7 +21,15 @@ data class Onboarding(
 data object Prodej
 
 @Serializable
-data class Potvrzeni(val trzbaId: Long)
+data class Potvrzeni(
+    val trzbaId: Long,
+    /** Storno: id původní tržby (odkaz z varování „Původní tržba nebyla zaevidovaná“); jinak `null`. */
+    val puvodniId: Long? = null,
+)
+
+/** Storno z Detailu tržby (U4, docs/36 kap. 4.2); argument je id původní tržby, žádné tajemství. */
+@Serializable
+data class Storno(val trzbaId: Long)
 
 @Serializable
 data object StavEet

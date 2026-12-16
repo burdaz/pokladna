@@ -168,7 +168,7 @@
     <string name="warn_before_min_date">Datum tržby je před 1. 1. 2027 (začátek evidence).</string>
     <string name="warn_before_min_date_playground">Datum tržby je před 1. 7. 2026 (playground).</string>
     <string name="warn_finished_late">Prodej byl dokončen pozdě.</string>
-    <string name="warn_original_rejected">Původní tržba byla odmítnuta.</string>
+    <string name="warn_original_rejected">Původní tržba nebyla zaevidovaná. Zařaďte ji do fronty.</string>
     <string name="warn_time_deviation">Hodiny telefonu se liší od času FS.</string>
     <string name="warn_fs_ahead">FS: čas tržby je napřed. Zkontrolujte hodiny telefonu.</string>
     <string name="warn_fs_date">FS upozornila na datum tržby. Tržba je přijata.</string>

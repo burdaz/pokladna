@@ -14,6 +14,7 @@ fun PotvrzeniRoute(
     onZavrit: () -> Unit,
     onStavEet: () -> Unit,
     onImportovatCertifikat: () -> Unit,
+    onOtevritPuvodni: (() -> Unit)? = null,
     viewModel: PotvrzeniViewModel = koinViewModel { parametersOf(trzbaId) },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -30,6 +31,7 @@ fun PotvrzeniRoute(
             onOdeslatNyni = viewModel::odeslatNyni,
             onUvolnit = viewModel::uvolnitBlokaci,
             onStavEet = onStavEet,
+            onOtevritPuvodni = onOtevritPuvodni,
         )
     }
     PotvrzeniObsah(uiState = uiState, akce = akce)

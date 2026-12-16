@@ -15,6 +15,7 @@ import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.NovaPolozka
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.model.TypTrzby
+import cz.ok3nko.pokladna.core.model.ZpusobVraceni
 import cz.ok3nko.pokladna.core.nastaveni.NastaveniPokladny
 import cz.ok3nko.pokladna.core.overeni.OvereniSpojeni
 import cz.ok3nko.pokladna.core.platform.SpravaKlicu
@@ -59,6 +60,7 @@ data class QrRezervace(val poradCis: String, val castkaQr: Halere, val celkem: H
 }
 
 /** Výřez `ProdejService`, který UI používá (docs/33 kap. 3.1, docs/36 kap. 5, REQ 21). */
+@Suppress("TooManyFunctions") // 1:1 výřez `ProdejService` (prodej, QR, storno, čas)
 interface ProdejPristup {
     suspend fun prodejHotove(polozky: List<NovaPolozka>, celkem: Halere): ProdejVysledek<HotovaTrzba>
 
@@ -82,6 +84,12 @@ interface ProdejPristup {
     suspend fun odmitniPropadlouQr(poradCis: String): ProdejVysledek<Unit>
 
     suspend fun otevrenaRezervace(): ProdejVysledek<QrRezervace?>
+
+    /**
+     * T3 (REQ 21): storno jako samostatná záporná tržba (`celkem = −castka`). UI v U4 posílá jen částku, **bez položek
+     * a bez doplňku** (docs/36 kap. 4.2 bod 3): u [ZpusobVraceni.HOTOVE] celé Kč, haléřový zbytek jen `PREVOD`.
+     */
+    suspend fun storno(puvodni: TrzbaId, castka: Halere, zpusob: ZpusobVraceni): ProdejVysledek<HotovaTrzba>
 
     /** Ověří čas bez vzniku tržby (docs/36 REQ 1): `NeverohodnyCas` nese token a hodnoty karty času, jinak `Ok`. */
     suspend fun overCas(): ProdejVysledek<Unit>
@@ -141,6 +149,7 @@ interface Jadro {
 
 /** [Jadro] nad skutečným `PokladnaCore`. */
 class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu) : Jadro {
+    @Suppress("TooManyFunctions") // tenký adaptér 1:1 nad `ProdejService`
     override val prodej: ProdejPristup = object : ProdejPristup {
         override suspend fun prodejHotove(polozky: List<NovaPolozka>, celkem: Halere) =
             core.prodej.prodejHotove(polozky, celkem).mapuj { it.naHotovou() }
@@ -161,6 +170,9 @@ class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu) : Jadro {
         override suspend fun odmitniPropadlouQr(poradCis: String) = core.prodej.odmitniPropadlouQr(poradCis)
 
         override suspend fun otevrenaRezervace() = core.prodej.otevrenaRezervace().mapuj { it?.naKopii() }
+
+        override suspend fun storno(puvodni: TrzbaId, castka: Halere, zpusob: ZpusobVraceni) =
+            core.prodej.storno(puvodni, castka, zpusob).mapuj { it.naHotovou() }
 
         override suspend fun overCas() = core.prodej.overCas()
 

@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.historie
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,9 +41,17 @@ fun HistorieRoute(
 fun DetailRoute(
     trzbaId: Long,
     onZpet: () -> Unit,
+    onStorno: (Long) -> Unit,
     viewModel: DetailViewModel = koinViewModel { parametersOf(trzbaId) },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel) {
+        viewModel.udalosti.collect {
+            when (it) {
+                UdalostDetailu.Storno -> onStorno(trzbaId)
+            }
+        }
+    }
     val akce = remember(viewModel) {
         DetailAkce(
             onZpet = onZpet,
@@ -53,6 +62,8 @@ fun DetailRoute(
             onZavritStorno = viewModel::zavriStorno,
             onZkusitZnovu = viewModel::zkusitZnovu,
             onZavritZpravu = viewModel::zavriZpravu,
+            onPokracovatStorno = viewModel::pokracovatStorno,
+            onZaraditMisto = viewModel::zaraditMisto,
         )
     }
     DetailObsah(uiState, akce)

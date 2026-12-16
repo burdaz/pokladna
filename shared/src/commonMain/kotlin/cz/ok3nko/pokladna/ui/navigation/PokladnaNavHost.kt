@@ -27,6 +27,7 @@ import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.qr.QrPlatbaRoute
 import cz.ok3nko.pokladna.start.StartRoute
 import cz.ok3nko.pokladna.staveet.StavEetRoute
+import cz.ok3nko.pokladna.storno.StornoRoute
 import cz.ok3nko.pokladna.zarizeni.RozhodnutiZarizeniHost
 import org.koin.compose.koinInject
 
@@ -154,6 +155,20 @@ private fun PokladnaGraf(navController: NavHostController) {
             DetailRoute(
                 trzbaId = entry.toRoute<HistorieDetail>().trzbaId,
                 onZpet = { navController.popBackStack() },
+                onStorno = { id -> navController.navigate(Storno(id)) { launchSingleTop = true } },
+            )
+        }
+        composable<Storno> { entry ->
+            StornoRoute(
+                trzbaId = entry.toRoute<Storno>().trzbaId,
+                onZpet = { navController.popBackStack() },
+                // storno vzniklo: Potvrzení nad Detailem (Storno obrazovka se odstraní, Zpět nevede na formulář)
+                onPotvrzeni = { id, puvodniId ->
+                    navController.navigate(Potvrzeni(id, puvodniId)) {
+                        popUpTo<Storno> { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
             )
         }
         composable<QrPlatba> { entry ->
@@ -172,9 +187,19 @@ private fun PokladnaGraf(navController: NavHostController) {
         }
         composable<Potvrzeni> { entry ->
             val zavrit = { navController.popBackStack(Prodej, inclusive = false) }
+            val trasa = entry.toRoute<Potvrzeni>()
             PotvrzeniRoute(
-                trzbaId = entry.toRoute<Potvrzeni>().trzbaId,
+                trzbaId = trasa.trzbaId,
                 onZavrit = { zavrit() },
+                // odkaz na původní (nezaevidovanou) tržbu: Detail nad Prodejem, Potvrzení se opouští
+                onOtevritPuvodni = trasa.puvodniId?.let { puvodni ->
+                    {
+                        navController.navigate(HistorieDetail(puvodni)) {
+                            popUpTo<Prodej> { inclusive = false }
+                            launchSingleTop = true
+                        }
+                    }
+                },
                 onStavEet = { navController.navigate(StavEet) },
                 onImportovatCertifikat = { navController.navigate(Onboarding(KrokOnboardingu.CERTIFIKAT)) },
             )
