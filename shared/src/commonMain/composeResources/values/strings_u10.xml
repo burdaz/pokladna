@@ -3,6 +3,14 @@
 <resources>
     <string name="evidence_production_closed">Ostrý provoz zatím není v této verzi dostupný. Tržby se neevidují.</string>
 
+    <string name="error_environment_closed">Ostrý provoz zatím není spuštěný – v této verzi nejde v PRODUKCI prodávat ani evidovat tržby.</string>
+    <string name="error_paid_before_restart">Tuto QR nejde zrušit: platba za ni byla potvrzena (Zaplaceno) před restartem řady. Otevřete QR a stiskněte Zaplaceno, nebo dokončete rozhodnutí o zařízení.</string>
+
+    <string name="card_tag_title">Značka zařízení se nezapsala</string>
+    <string name="card_tag_text">Prodej čeká, dokud se značka tohoto telefonu nezapíše. Zkuste to znovu; zápis se zopakuje i při dalším otevření aplikace.</string>
+    <string name="tag_retry">Zkusit zapsat značku</string>
+    <string name="tag_retry_failed">Značka se zatím nezapsala. Zkuste to za chvíli; zápis se zopakuje i při dalším otevření aplikace.</string>
+
     <!-- Onboarding PRODUKCE: odpovědnost a certifikát -->
     <string name="onb_prod_responsibility_text">Aplikace je open-source nástroj bez záruky. Za správné evidování tržeb a plnění povinností vůči FS odpovídáte vy. Odesílání tržeb do FS je v této verzi zatím zavřené, prodej zůstane zakázán do ostrého provozu. Pokračováním se na tomto telefonu založí evidence.</string>
     <string name="onb_prod_cert_text">Vyberte soubor .p12 s produkčním certifikátem a zadejte heslo. Bez certifikátu nelze pokračovat.</string>
@@ -34,7 +42,7 @@
     <string name="onb_dev_create">ZALOŽIT POKLADNU</string>
 
     <!-- Výsledky zápisu (doplnění k onb_res_*) -->
-    <string name="onb_res_tag_pending_prod">Pokladna je založena, ale značka zařízení se zatím nezapsala. Prodej stojí; zápis se zopakuje při dalším otevření aplikace.</string>
+    <string name="onb_res_tag_pending_prod">Pokladna je založena, ale značka zařízení se zatím nezapsala. Prodej stojí, dokud se značka nezapíše. Zkuste ji zapsat tlačítkem níže; zápis se zopakuje i při dalším otevření aplikace.</string>
 
     <!-- Dialog rozhodnutí o zařízení (klon) -->
     <string name="dev_dialog_title">Rozhodněte o tomto telefonu</string>

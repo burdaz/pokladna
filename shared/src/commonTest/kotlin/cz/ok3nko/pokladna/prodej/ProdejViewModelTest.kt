@@ -239,12 +239,40 @@ class ProdejViewModelTest {
     }
 
     @Test
+    fun zkusZapsatZnackuVolaCoreAPoFalseHlasi() = testVm {
+        val s = sestav()
+        s.jadro.zarizeni.znackaVysledek = false
+        s.vm.zkusZapsatZnacku()
+        assertEquals(1, s.jadro.zarizeni.pocetZnacka)
+        assertTrue(s.vm.uiState.value.znackaSelhala)
+        assertFalse(s.vm.uiState.value.znackaBezi)
+        s.jadro.zarizeni.znackaVysledek = true
+        s.vm.zkusZapsatZnacku()
+        assertFalse(s.vm.uiState.value.znackaSelhala)
+    }
+
+    @Test
+    fun zkusZapsatZnackuDvojiTukSeZahodi() = testVm {
+        val s = sestav()
+        val brana = kotlinx.coroutines.CompletableDeferred<Unit>()
+        s.jadro.zarizeni.branaZnacka = brana
+        s.vm.zkusZapsatZnacku()
+        assertTrue(s.vm.uiState.value.znackaBezi)
+        s.vm.zkusZapsatZnacku()
+        assertEquals(1, s.jadro.zarizeni.pocetZnacka)
+        brana.complete(Unit)
+        assertFalse(s.vm.uiState.value.znackaBezi)
+    }
+
+    @Test
     fun vsechnyVetveVysledkuMajiChybu() {
         val mapovani = mapOf<ProdejVysledek<Any?>, ChybaProdeje>(
             ProdejVysledek.ZarizeniNeovereno(DuvodBlokaceProdeje.ROZHODNUTI_ZARIZENI) to ChybaProdeje.ZARIZENI_CEKA,
             ProdejVysledek.ZarizeniNeovereno(DuvodBlokaceProdeje.TREZOR_DLOUHODOBE) to ChybaProdeje.TREZOR,
             ProdejVysledek.NeverohodnyCas(DuvodNeverohodnehoCasu.OVERIT_DATUM, null) to ChybaProdeje.CAS,
             ProdejVysledek.RestartRady to ChybaProdeje.RESTART_RADY,
+            ProdejVysledek.ProstrediNepovoleno to ChybaProdeje.PROSTREDI_NEPOVOLENO,
+            ProdejVysledek.ZaplacenoPredRestartem to ChybaProdeje.ZAPLACENO_PRED_RESTARTEM,
             ProdejVysledek.Nenakonfigurovano to ChybaProdeje.NENAKONFIGUROVANO,
             ProdejVysledek.NeplatnaData to ChybaProdeje.NELZE_DOKONCIT,
             ProdejVysledek.RadaVycerpana to ChybaProdeje.NELZE_DOKONCIT,

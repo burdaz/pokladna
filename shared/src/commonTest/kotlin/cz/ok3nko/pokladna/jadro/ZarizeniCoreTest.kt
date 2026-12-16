@@ -24,6 +24,8 @@ class ZarizeniCoreTest {
         val nacti = mutableListOf<Pair<RozhodnutiZarizeni?, RucniVylouceni>>()
         var volanoZaloz = 0
         var volanoZvol = 0
+        var volanoZnacka = 0
+        var vysledekZnacka = true
         var potvrzeno: RozhodnutiZarizeni? = null
         var vysledekNacti: VolbaZVysledek = VolbaZVysledek.Neaktualni
 
@@ -43,6 +45,10 @@ class ZarizeniCoreTest {
             potvrd = {
                 potvrzeno = it
                 PotvrzeniZarizeni.Potvrzeno(true)
+            },
+            znacka = {
+                volanoZnacka++
+                vysledekZnacka
             },
         )
     }
@@ -80,6 +86,16 @@ class ZarizeniCoreTest {
         val r = TestovaciTovarny.rozhodnutiZarizeni()
         assertEquals(PotvrzeniZarizeni.Potvrzeno(true), z.adapter().potvrdPuvodniTelefon(r))
         assertTrue(z.potvrzeno === r)
+    }
+
+    @Test
+    fun zkusZapsatZnackuDelegujeNaCore() = kotlinx.coroutines.test.runTest {
+        val z = Zaznam()
+        val a = z.adapter()
+        assertTrue(a.zkusZapsatZnacku())
+        z.vysledekZnacka = false
+        assertEquals(false, a.zkusZapsatZnacku())
+        assertEquals(2, z.volanoZnacka)
     }
 
     @Test

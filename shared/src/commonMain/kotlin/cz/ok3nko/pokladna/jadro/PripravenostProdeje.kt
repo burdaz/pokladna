@@ -12,6 +12,9 @@ enum class KartaProdeje {
     DB_NEDOSTUPNA,
     ZARIZENI_CEKA,
     TREZOR,
+
+    /** Značka zařízení se nezapsala (blokující `ZnackaNezapsana`): karta s „Zkusit zapsat značku“. */
+    ZNACKA,
     ONBOARDING,
     CAS_BLOKUJE,
     PROSTREDI_NEPOVOLENO,
@@ -74,7 +77,9 @@ private fun karta(v: VstupPripravenosti): KartaProdeje? = when {
 
     v.rozhodnutiZarizeniCeka -> KartaProdeje.ZARIZENI_CEKA
 
-    v.upozorneni.any { it.blokujeTrezor() } -> KartaProdeje.TREZOR
+    v.upozorneni.any { it is UpozorneniPriOtevreni.TrezorNedostupny && it.blokuje } -> KartaProdeje.TREZOR
+
+    v.upozorneni.any { it is UpozorneniPriOtevreni.ZnackaNezapsana && it.blokuje } -> KartaProdeje.ZNACKA
 
     v.pokladnaExistuje == false -> KartaProdeje.ONBOARDING
 

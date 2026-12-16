@@ -131,6 +131,8 @@ import cz.ok3nko.pokladna.resources.onb_warn_eic_checksum
 import cz.ok3nko.pokladna.resources.onb_warn_eic_unsent
 import cz.ok3nko.pokladna.resources.onb_warn_unit_unassigned
 import cz.ok3nko.pokladna.resources.onb_warn_unsent
+import cz.ok3nko.pokladna.resources.tag_retry
+import cz.ok3nko.pokladna.resources.tag_retry_failed
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PlnaAkce
@@ -161,6 +163,7 @@ class OnboardingAkce(
     val onPotvrditVarovaniUdaju: () -> Unit,
     val onZrusitDialogUdaju: () -> Unit,
     val onPokracovat: () -> Unit,
+    val onZkusZnacku: () -> Unit = {},
     // PRODUKCE: Zařízení a volba Z (U10a)
     val onOdpovedDrive: (Boolean) -> Unit = {},
     val onDrivePouzitaZ: (String) -> Unit = {},
@@ -271,12 +274,25 @@ private fun HlavniAkceKroku(
     }
 }
 
+private val ZNACKOVE_VYSLEDKY = setOf(
+    VysledekUdaju.ZNACKA_ZAPISUJE_SE,
+    VysledekUdaju.ZNACKA_NEZAPSANA,
+    VysledekUdaju.ZNACKA_ZATIM_NE,
+)
+
 @Composable
 private fun HlavniAkceUdaju(stav: OnboardingUiState, akce: OnboardingAkce, oprava: Boolean) {
     val zakladani = stav.produkce && !stav.uprava
+    val znacka = stav.vysledek in ZNACKOVE_VYSLEDKY
     when {
-        stav.vysledek == VysledekUdaju.ZNACKA_ZAPISUJE_SE ->
+        // pokladna je založená, značka čeká: zkusit zapsat, nebo pokračovat na Prodej (stojí, dokud se nezapíše)
+        znacka && stav.uprava -> Column(verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2)) {
+            SekundarniAkce(stringResource(Res.string.tag_retry), akce.onZkusZnacku, enabled = !stav.prace)
             PrimaryActionButton(stringResource(Res.string.onb_go_to_sale), akce.onPokracovat)
+        }
+
+        // `ZnackaNezapsana` před založením: po zápisu se znovu zadá Založit
+        znacka -> PrimaryActionButton(stringResource(Res.string.tag_retry), akce.onZkusZnacku, enabled = !stav.prace)
 
         !zakladani -> PrimaryActionButton(
             text = stringResource(if (oprava) Res.string.onb_save else Res.string.onb_save_start),
@@ -618,6 +634,8 @@ private fun textVysledkuUdaju(v: VysledekUdaju, produkce: Boolean) = when (v) {
     VysledekUdaju.ID_POKL_MUSI_BYT_NOVE -> Res.string.onb_res_new_register_id
 
     VysledekUdaju.ZNACKA_NEZAPSANA -> Res.string.onb_res_tag_not_written
+
+    VysledekUdaju.ZNACKA_ZATIM_NE -> Res.string.tag_retry_failed
 
     VysledekUdaju.NEVEROHODNY_CAS -> Res.string.error_time
 

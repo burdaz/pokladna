@@ -34,8 +34,10 @@ import cz.ok3nko.pokladna.resources.common_back
 import cz.ok3nko.pokladna.resources.common_try_again
 import cz.ok3nko.pokladna.resources.error_cannot_complete
 import cz.ok3nko.pokladna.resources.error_db
+import cz.ok3nko.pokladna.resources.error_environment_closed
 import cz.ok3nko.pokladna.resources.error_generic
 import cz.ok3nko.pokladna.resources.error_not_configured
+import cz.ok3nko.pokladna.resources.error_paid_before_restart
 import cz.ok3nko.pokladna.resources.qr_account
 import cz.ok3nko.pokladna.resources.qr_back_to_sale
 import cz.ok3nko.pokladna.resources.qr_cancel
@@ -253,6 +255,7 @@ private fun Hlaska(h: HlaskaZaplaceno, stav: QrUiState, akce: QrAkce) {
     }
 }
 
+@Suppress("CyclomaticComplexMethod") // vyčerpávající mapování enumu na texty
 private fun textHlasky(h: HlaskaZaplaceno): StringResource = when (h) {
     HlaskaZaplaceno.NEVEROHODNY_CAS -> Res.string.qr_res_late
     HlaskaZaplaceno.RESTART_RADY -> Res.string.qr_res_restart
@@ -266,6 +269,8 @@ private fun textHlasky(h: HlaskaZaplaceno): StringResource = when (h) {
     HlaskaZaplaceno.DB_NEDOSTUPNA -> Res.string.error_db
     HlaskaZaplaceno.CHYBA -> Res.string.error_generic
     HlaskaZaplaceno.OBSAZENO -> Res.string.qr_res_busy
+    HlaskaZaplaceno.PROSTREDI_NEPOVOLENO -> Res.string.error_environment_closed
+    HlaskaZaplaceno.ZAPLACENO_PRED_RESTARTEM -> Res.string.error_paid_before_restart
 }
 
 @Composable

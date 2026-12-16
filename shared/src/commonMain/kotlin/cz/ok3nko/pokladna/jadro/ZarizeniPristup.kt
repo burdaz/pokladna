@@ -55,6 +55,12 @@ interface ZarizeniPristup {
 
     /** „Tentýž telefon, data nebyla přenesena“ (jen `puvodniTelefonPovolen`; potvrzovací dialog bez PINu). */
     suspend fun potvrdPuvodniTelefon(r: RozhodnutiZarizeni): PotvrzeniZarizeni
+
+    /**
+     * „Zkusit zapsat značku“ (`core.zkusZapsatZnacku`): idempotentní, nevyhazuje; `false` neříká proč (trvá rozhodnutí,
+     * trezor, zavřená DB) – důvody ukazují `rozhodnutiZarizeni` a `upozorneni`.
+     */
+    suspend fun zkusZapsatZnacku(): Boolean
 }
 
 /** Adaptér nad operacemi `core` jako funkce (test adaptéru bez `PokladnaCore`, které nejde vyrobit). */
@@ -64,12 +70,14 @@ internal class ZarizeniCore(
     ZmenaZVysledek,
     private val zvol: suspend (VolbaZVysledek.Volba, Int, String, OdpovediVolby) -> ZmenaZVysledek,
     private val potvrd: suspend (RozhodnutiZarizeni) -> PotvrzeniZarizeni,
+    private val znacka: suspend () -> Boolean,
 ) : ZarizeniPristup {
     constructor(core: PokladnaCore) : this(
         nacti = { r, rucne -> if (r != null) core.nactiVolbuZ(r, rucne) else core.nactiVolbuZ(rucne) },
         zaloz = { v, udaje, z, o, p -> core.konfigurace.zalozPokladnu(v, udaje, z, o, p) },
         zvol = { v, z, idPokl, o -> core.zvolZ(v, z, idPokl, o) },
         potvrd = { r -> core.potvrdPuvodniTelefon(r) },
+        znacka = { core.zkusZapsatZnacku() },
     )
 
     override suspend fun nactiVolbuZ(r: RozhodnutiZarizeni?, rucne: RucniVylouceni): VolbaZ? =
@@ -92,6 +100,8 @@ internal class ZarizeniCore(
     }
 
     override suspend fun potvrdPuvodniTelefon(r: RozhodnutiZarizeni): PotvrzeniZarizeni = potvrd(r)
+
+    override suspend fun zkusZapsatZnacku(): Boolean = znacka()
 
     internal companion object {
         const val CIZI_VOLBA = "CiziVolba"

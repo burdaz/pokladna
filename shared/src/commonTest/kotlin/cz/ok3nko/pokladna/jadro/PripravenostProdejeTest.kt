@@ -58,7 +58,10 @@ class PripravenostProdejeTest {
         val trezor = listOf(UpozorneniPriOtevreni.TrezorNedostupny(1, blokuje = true))
         assertEquals(KartaProdeje.TREZOR, pripravenostProdeje(vstup(upozorneni = trezor, pokladna = false)).karta)
         val znacka = listOf(UpozorneniPriOtevreni.ZnackaNezapsana(blokuje = true))
-        assertEquals(KartaProdeje.TREZOR, pripravenostProdeje(vstup(upozorneni = znacka)).karta)
+        // značka má vlastní kartu s „Zkusit zapsat značku“; trezor zůstává TREZOR a má přednost
+        assertEquals(KartaProdeje.ZNACKA, pripravenostProdeje(vstup(upozorneni = znacka)).karta)
+        assertEquals(KartaProdeje.TREZOR, pripravenostProdeje(vstup(upozorneni = trezor + znacka)).karta)
+        assertTrue(pripravenostProdeje(vstup(upozorneni = znacka)).pruhy.isEmpty())
         assertEquals(
             KartaProdeje.ONBOARDING,
             pripravenostProdeje(vstup(pokladna = false, cas = cas(PasmoCasu.KRITICKE, blokuje = true))).karta,

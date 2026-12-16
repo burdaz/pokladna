@@ -405,6 +405,65 @@ class OnboardingProdukceTest {
         assertEquals(emptySet(), j.konfigurace.zalozeno.last().second)
     }
 
+    private fun S.kZnacce(vysledek: ZmenaZVysledek) {
+        j.zarizeni.zalozVysledek = vysledek
+        kZarizeni()
+        vm.odpovedDrive(false)
+        vm.nactiVolbu()
+        vm.zaloz()
+    }
+
+    @Test
+    fun zkusitZapsatZnackuTrueUPoZalozeniPokracuje() = testVm {
+        val s = sestav()
+        s.kZnacce(ZmenaZVysledek.Zmeneno(znackaZapsana = false))
+        assertEquals(VysledekUdaju.ZNACKA_ZAPISUJE_SE, s.vm.stav.value.vysledek)
+        assertFalse(s.vm.stav.value.hotovo)
+        s.vm.zkusZapsatZnacku()
+        assertEquals(1, s.j.zarizeni.pocetZnacka)
+        assertTrue(s.vm.stav.value.hotovo)
+        assertNull(s.vm.stav.value.vysledek)
+    }
+
+    @Test
+    fun zkusitZapsatZnackuFalseJeHlaskaAJdeZopakovat() = testVm {
+        val s = sestav()
+        s.kZnacce(ZmenaZVysledek.Zmeneno(znackaZapsana = false))
+        s.j.zarizeni.znackaVysledek = false
+        s.vm.zkusZapsatZnacku()
+        assertEquals(VysledekUdaju.ZNACKA_ZATIM_NE, s.vm.stav.value.vysledek)
+        assertFalse(s.vm.stav.value.hotovo)
+        assertFalse(s.vm.stav.value.prace)
+        s.j.zarizeni.znackaVysledek = true
+        s.vm.zkusZapsatZnacku()
+        assertTrue(s.vm.stav.value.hotovo)
+    }
+
+    @Test
+    fun zkusitZapsatZnackuJeBehemBehuZakazane() = testVm {
+        val s = sestav()
+        s.kZnacce(ZmenaZVysledek.Zmeneno(znackaZapsana = false))
+        val brana = kotlinx.coroutines.CompletableDeferred<Unit>()
+        s.j.zarizeni.branaZnacka = brana
+        s.vm.zkusZapsatZnacku()
+        assertTrue(s.vm.stav.value.prace) // tlačítko je zakázané podle `prace`
+        s.vm.zkusZapsatZnacku()
+        assertEquals(1, s.j.zarizeni.pocetZnacka)
+        brana.complete(Unit)
+        assertFalse(s.vm.stav.value.prace)
+    }
+
+    @Test
+    fun znackaNezapsanaPredZalozenimPoZapisuUmoziZalozit() = testVm {
+        val s = sestav()
+        s.kZnacce(ZmenaZVysledek.ZnackaNezapsana)
+        assertEquals(VysledekUdaju.ZNACKA_NEZAPSANA, s.vm.stav.value.vysledek)
+        s.vm.zkusZapsatZnacku()
+        assertNull(s.vm.stav.value.vysledek)
+        assertFalse(s.vm.stav.value.hotovo) // pokladna se teprve zakládá (znovu Založit)
+        assertFalse(s.vm.stav.value.uprava)
+    }
+
     @Test
     fun odlozenaPredchoziDbMaPriznakNaKrokuOdpovednosti() = testVm {
         assertTrue(sestav(odlozene = true).vm.stav.value.predchoziOdlozena)

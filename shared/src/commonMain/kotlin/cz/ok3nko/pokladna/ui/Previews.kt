@@ -217,6 +217,16 @@ private fun ProdejPredvolbySheetPreview() = Obal {
     ProdejObsah(prodej(predvolby = MNOHO_PREDVOLEB, predvolbyVse = true), true, ProdejAkce.Zadne)
 }
 
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejKartaZnackaPreview() = Obal(pismo = 1.3f) {
+    ProdejObsah(
+        prodej(pripravenost = pripravena(karta = KartaProdeje.ZNACKA)),
+        true,
+        ProdejAkce.Zadne,
+    )
+}
+
 @Preview
 @Composable
 private fun ProdejKartaCasuPreview() = Obal {

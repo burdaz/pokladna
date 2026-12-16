@@ -220,7 +220,7 @@
     <string name="onb_warn_eic_unsent">Neodeslané tržby patří jinému EIČ.</string>
     <string name="onb_warn_eic_cert">EIČ se liší od EIČ v certifikátu.</string>
     <string name="onb_warn_unsent">Počet neodeslaných tržeb: %1$d.</string>
-    <string name="onb_res_tag_pending">Prodej čeká na zápis značky zařízení. Aplikace zápis zopakuje.</string>
+    <string name="onb_res_tag_pending">Prodej čeká na zápis značky zařízení. Zkuste ji zapsat tlačítkem níže; zápis se zopakuje i při dalším otevření aplikace.</string>
     <string name="onb_res_stale">Údaje se mezitím změnily, zkuste to znovu.</string>
     <string name="onb_res_z_taken">Číslo zařízení už je obsazené.</string>
     <string name="onb_res_z_exhausted">Čísla zařízení jsou vyčerpána.</string>

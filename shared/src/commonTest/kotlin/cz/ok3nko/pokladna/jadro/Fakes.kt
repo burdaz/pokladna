@@ -523,6 +523,18 @@ class FakeZarizeni : ZarizeniPristup {
         return zvolVysledek
     }
 
+    var znackaVysledek = true
+    var pocetZnacka = 0
+
+    /** Je-li nastaveno, `zkusZapsatZnacku` čeká na dokončení (tlačítko zakázané během běhu). */
+    var branaZnacka: CompletableDeferred<Unit>? = null
+
+    override suspend fun zkusZapsatZnacku(): Boolean {
+        pocetZnacka++
+        branaZnacka?.await()
+        return znackaVysledek
+    }
+
     override suspend fun potvrdPuvodniTelefon(r: RozhodnutiZarizeni): PotvrzeniZarizeni {
         pocetPuvodni++
         return puvodniVysledek

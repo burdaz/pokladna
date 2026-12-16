@@ -111,6 +111,7 @@ fun OnboardingRoute(
             onPotvrditVarovaniUdaju = viewModel::potvrdVarovani,
             onZrusitDialogUdaju = viewModel::zrusDialog,
             onPokracovat = viewModel::pokracuj,
+            onZkusZnacku = viewModel::zkusZapsatZnacku,
             onOdpovedDrive = viewModel::odpovedDrive,
             onDrivePouzitaZ = viewModel::zmenDrivePouzitaZ,
             onPosledniCislo = viewModel::zmenPosledniCislo,

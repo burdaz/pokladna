@@ -79,6 +79,9 @@ enum class VysledekUdaju {
     Z_VYCERPANO,
     ID_POKL_MUSI_BYT_NOVE,
     ZNACKA_NEZAPSANA,
+
+    /** „Zkusit zapsat značku“ vrátilo `false`: zkusit za chvíli, zápis se zopakuje i při dalším otevření. */
+    ZNACKA_ZATIM_NE,
     NEVEROHODNY_CAS,
     NEPOVOLENO,
     ZAVRENO,
@@ -389,6 +392,34 @@ class OnboardingViewModel(
 
     fun zrusDialog() {
         _stav.update { it.copy(dialog = null) }
+    }
+
+    /**
+     * „Zkusit zapsat značku“ (`core.zkusZapsatZnacku`) po `ZNACKA_ZAPISUJE_SE` / `ZNACKA_NEZAPSANA`. `true`: pokladna
+     * už je založená → pokračovat, jinak se zbývá znovu zadat Založit; `false` → hláška (zápis se zopakuje i při
+     * dalším otevření). Během volání je tlačítko zakázané (`prace`).
+     */
+    fun zkusZapsatZnacku() {
+        val s = _stav.value
+        val j = jadro() ?: return
+        if (s.prace) return
+        _stav.update { it.copy(prace = true) }
+        viewModelScope.launch {
+            val ok = try {
+                j.zarizeni.zkusZapsatZnacku()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
+                false
+            }
+            _stav.update {
+                when {
+                    !ok -> it.copy(prace = false, vysledek = VysledekUdaju.ZNACKA_ZATIM_NE)
+                    it.uprava -> it.copy(prace = false, vysledek = null, hotovo = true)
+                    else -> it.copy(prace = false, vysledek = null)
+                }
+            }
+        }
     }
 
     /** Po kartě „značka se zapisuje“: pokračovat na Prodej (prodej stojí, dokud `core` značku nezapíše). */
