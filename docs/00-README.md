@@ -2,7 +2,7 @@
 
 Pracovní složka projektu: open-source Android aplikace pro prodejce ve stánku (hotovost + okamžitá QR platba), s evidencí tržeb v EET 2.0 a s offline frontou, která se dosynchronizuje po obnovení připojení.
 
-Stav podkladů: **14. 12. 2026** (fáze 2 – PR 1, 2, 2b, 2c, 3a–3c, 5a a základy `shared` hotové; plán a stav v `12`). Ostrý provoz EET 2.0 začíná **1. 1. 2027**.
+Stav podkladů: **16. 12. 2026** (fáze 3 hotová pro Android včetně PR 7; fáze 4 – UI MVP, QR, uzávěrka a export v `core`, produkční onboarding; běží B-2 ověření podpisu, historie a storno; plán a stav v `12`). Ostrý provoz EET 2.0 začíná **1. 1. 2027**.
 
 ## Obsah složky
 
@@ -24,7 +24,7 @@ Stav podkladů: **14. 12. 2026** (fáze 2 – PR 1, 2, 2b, 2c, 3a–3c, 5a a zá
 | `13-zakladni-rozhodnuti.md` | **ADR – 25 základních rozhodnutí** (podpis, distribuce, prostředí, moduly, architektura UI, DI, navigace, texty, vzhled, logy, migrace, kvalita kódu, verzování) |
 | `14-nastaveni-repozitare.md` | nastavení Claude Code (`.claude/settings.json`), gitu a GitHubu – checklist, pracovní postup commit/push, hosting a CI |
 | `15-rizeni-agentu.md` | řízení sessions a agentů Claude Code: role a modely agentů (architekt, oponent, bezpecak, koder, tester, kontrolor-eet, dokumentarista, badatel, designer), postup úkolu, worktree, zásady úspory |
-| `16-navrh-modulu-core.md` | **návrh modulu `core`** (v3.11, schváleno 12. 12. 2026, aktualizováno o PR 5a, 6, 4b a 8): datový model a schéma v1, stavový automat fronty EET, blokace, číselná řada, oddělení prostředí, otevření a obnova DB, model hrozeb, rozhodnutí R1–R29, pořadí PR |
+| `16-navrh-modulu-core.md` | **návrh modulu `core`** (v3.11, schváleno 12. 12. 2026, aktualizováno o PR 5a, 6, 4b a 8; novější návrhy `32`–`37`): datový model a schéma v1, stavový automat fronty EET, blokace, číselná řada, oddělení prostředí, otevření a obnova DB, model hrozeb, rozhodnutí R1–R29, pořadí PR |
 | `17-eet-tahak.md` | **tahák pravidel EET**: rejstřík (položky, podpis, fronta, chyby, prostředí, storno, QR) s odkazem na kapitolu v `01`–`04` u každého bodu |
 | `18-navrh-eet-odpoved.md` | **návrh parseru odpovědi FS** (PR 3a, schváleno 12. 12. 2026, implementováno): typy `EetResult`, pravidla `EetResponseParser` a zpevněného `MiniXml`, Fault bez kódu, mapování na klasifikaci `16` kap. 5.2, odchylky implementace |
 | `19-navrh-eet-transport.md` | **návrh transportu EET** (PR 3c, schváleno a implementováno 12. 12. 2026): konfigurace OkHttp a Darwin, jeden POST bez opakování, limit těla 64 KiB, brána ostrého provozu B-2, pinning (O1), HTTP/1.1 na iOS (O3), model hrozeb, odchylky implementace |
@@ -40,6 +40,12 @@ Stav podkladů: **14. 12. 2026** (fáze 2 – PR 1, 2, 2b, 2c, 3a–3c, 5a a zá
 | `29-navrh-core-cas.md` | **návrh PR 8 – hlídání času proti `dat_prij`** (v3, schváleno 14. 12. 2026, O-C1–O-C8 A): odchylka jen z prvního zaslání, pásma (> 2 min varování, > 10 min blokace potvrditelná PINem), kotva času v paměti, `StavCasu`, ověřený čas FS ≤ 300 s, automatické uznání času ověřeného FS; rozhraní s PR 6 (kap. 10) |
 | `30-testovaci-strategie.md` | **testovací strategie** (v1, 14. 12. 2026): skutečný stav sad (eet/core/shared, JVM, iOS simulátor, Android host a zařízení, golden testy, `verify_*.py`, samotesty `tools/ci`), co pouští CI (`zmeny` + `ci-ok`), ruční testy na zařízeních (`09` S1–S10), pravidla spouštění; dopady O10/O12 (kap. 8) |
 | `31-navrh-eet-certifikat.md` | **návrh certifikátu a klíče** (PR 4, v3.1, schváleno 15. 12. 2026, C1–C12 A; 4a implementováno #62): striktní parser DER, kontrola prostředí podle vydavatele (N-4), `ZnameCa`, klíč v AndroidKeyStore / iOS Keychain, import v `core` (N13), háček aktivace a řez certifikátu pro frontu |
+| `32-navrh-shared-pozadi.md` | **návrh PR 7 – práce na pozadí a platformní služby Androidu** (v3.2, schváleno 15. 12. 2026, Q1–Q8): rozdělení 7c → 7a trezor a hodiny → 7b otisk schématu → 7d1 společný kód (`RelacePokladny`) → 7d2 WorkManager; implementováno #72, #82, #83, #92, #93 |
+| `33-navrh-ui-mvp.md` | **návrh UI MVP 4c-1** (v2.1, schváleno 15. 12. 2026): onboarding PG, prodej Hotově jedním ťuknutím, potvrzení se živým stavem EET, blokace; požadavky REQ 1–14 (kap. 11, 14); implementováno #74 |
+| `34-navrh-qr-uctenka.md` | **návrh QR platby a účtenky** (v2.2, 15. 12. 2026): SPAYD s vlastním kodérem QR, okamžitá platba `PT:IP`, model účtenky, PDF 80 mm; implementováno #73, #75; rozhodnutí U1–U24 |
+| `35-navrh-uzaverka-export.md` | **návrh uzávěrky, exportu a schématu předvoleb a účtenek** (v1.2, schváleno 15. 12. 2026, Q1–Q7 A): PR A schéma #76, PR B předvolby a `EvidenceUctenek` #81, PR C uzávěrka, export CSV a roční připomenutí #89; PR D roční mazání se zálohou a obnovou zbývá |
+| `36-navrh-ui-4c2.md` | **návrh UI 4c-2** (v3, schváleno 16. 12. 2026): produkční onboarding, nastavení, QR, historie, storno, účtenka, potvrzení času; rozdělení na PR U1–U10, požadavky REQ 15+ na `core`; PIN odložen (U2a) |
+| `37-navrh-overeni-podpisu-fs.md` | **návrh ověření podpisu odpovědi FS** (v2, schváleno 16. 12. 2026, Q1–Q3 A): podpis Body, řetězec I.CA, atributy certifikátu FS, shoda prostředí; PR 1a (#101) → 1b → 2; brána B-2 ostrého provozu |
 | `zdroje/oficialni/eet.gov.cz/` | originály z eet.gov.cz (PDF, XSD, WSDL, vzorové zprávy, CA certifikáty, testovací .p12) |
 | `zdroje/oficialni/txt/` | textové převody PDF (pdftotext), vhodné pro grep |
 | `zdroje/oficialni/rozbalene/` | rozbalené `caeetapi_jwt.yml` (OpenAPI CA EET) a testovací certifikáty pro playground |
