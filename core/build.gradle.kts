@@ -90,4 +90,17 @@ tasks.named<Test>("jvmTest") {
     val databases = layout.projectDirectory.dir("src/commonMain/sqldelight/databases")
     inputs.files(databases).withPropertyName("schemaDatabases").withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("pokladna.schema1db", databases.file("1.db").asFile.absolutePath)
+    // OtiskSchematuGenerator (docs/32 kap. 5.4): adresář `N.db`/`N.sql` a cíl generovaného `OtiskSchematuData.kt`
+    systemProperty("pokladna.schemaDatabases", databases.asFile.absolutePath)
+    systemProperty(
+        "pokladna.otiskData",
+        layout.projectDirectory
+            .file("src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/OtiskSchematuData.kt").asFile.absolutePath,
+    )
+    // commitnutý zdroj dumpů pro commonTest (DumpSchematuJvmTest ho hlídá, generátor zapisuje)
+    val dumpyData = layout.projectDirectory
+        .file("src/commonTest/kotlin/cz/ok3nko/pokladna/core/db/DumpySchematuData.kt")
+    inputs.file(dumpyData).withPropertyName("dumpyData").withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("pokladna.dumpyData", dumpyData.asFile.absolutePath)
+    inputs.property("otiskZapis", providers.environmentVariable("POKLADNA_OTISK_ZAPIS").orElse(""))
 }

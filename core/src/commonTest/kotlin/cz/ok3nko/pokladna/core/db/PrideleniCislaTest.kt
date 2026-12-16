@@ -76,8 +76,11 @@ class PrideleniCislaTest {
     fun radaVycerpana() = sCore { adresar ->
         val c = Otevirac(adresar).prodejni { t ->
             t.rada()
-            t.sql("DROP TRIGGER rada_po_jedne") // jen příprava stavu řady na hranici
+            // jen příprava stavu řady na hranici; trigger se vrátí v původním znění (otisk schématu při otevření)
+            val triggerSql = t.d.dotazString("SELECT sql FROM sqlite_master WHERE name = 'rada_po_jedne'")!!
+            t.sql("DROP TRIGGER rada_po_jedne")
             t.sql("UPDATE ciselna_rada SET posledni = 9999999")
+            t.sql(triggerSql)
         }
         val p = assertIs<Prideleni.Odmitnuto>(c.pridel())
         assertEquals(ProdejVysledek.RadaVycerpana, p.vysledek)

@@ -62,10 +62,51 @@ internal data class ObjektSchematu(val typ: String, val nazev: String, val tabul
     val sql: String? get() = sqlSurove?.let(::normalizujSql)
 }
 
-/** SQL bez komentářů `--` a se sloučenými bílými znaky (jako VerifyMigrationTask, bez změny velikosti písmen). */
-internal fun normalizujSql(sql: String): String = sql.lines().joinToString(" ") {
-    it.substringBefore("--")
-}.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+/**
+ * SQL bez komentářů `--` a se sloučenými bílými znaky (jako VerifyMigrationTask, bez změny velikosti písmen).
+ * Normalizuje se **jen mimo literály** `'…'` a `"…"` (zdvojená uvozovka = escape): obsah literálu zůstává beze změny,
+ * takže rozdíl v bílých znacích nebo `--` uvnitř textu se při srovnání projeví.
+ */
+internal fun normalizujSql(sql: String): String {
+    val v = StringBuilder()
+    var mezera = false
+    var i = 0
+    while (i < sql.length) {
+        val c = sql[i]
+        val konec = when {
+            c == '\'' || c == '"' -> konecLiteralu(sql, i)
+            c == '-' && sql.startsWith("--", i) -> konecKomentare(sql, i)
+            c.isWhitespace() -> i + 1
+            else -> i + 1
+        }
+        if ((c == '-' && sql.startsWith("--", i)) || c.isWhitespace()) {
+            mezera = true
+        } else {
+            if (mezera && v.isNotEmpty()) v.append(' ')
+            mezera = false
+            v.append(sql, i, konec)
+        }
+        i = konec
+    }
+    return v.toString()
+}
+
+/** Index za koncem literálu začínajícího uvozovkou na [zacatek] (zdvojená uvozovka = escape); nedokončený = konec. */
+private fun konecLiteralu(sql: String, zacatek: Int): Int {
+    val q = sql[zacatek]
+    var i = zacatek + 1
+    while (i < sql.length) {
+        if (sql[i] == q && !(i + 1 < sql.length && sql[i + 1] == q)) return i + 1
+        i += if (sql[i] == q) 2 else 1
+    }
+    return sql.length
+}
+
+/** Index konce řádkového komentáře `--` (na znaku `\n` nebo konec textu). */
+private fun konecKomentare(sql: String, zacatek: Int): Int {
+    val i = sql.indexOf('\n', zacatek)
+    return if (i < 0) sql.length else i
+}
 
 /**
  * Snímek schématu (PR 2, docs/16 kap. 9): `type, name, tbl_name, sql` ze `sqlite_master`

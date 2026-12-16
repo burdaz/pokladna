@@ -1,0 +1,112 @@
+package cz.ok3nko.pokladna.core.db
+
+import app.cash.sqldelight.db.QueryResult
+import app.cash.sqldelight.db.SqlDriver
+import cz.ok3nko.eet.crypto.Sha256
+
+/** Rozdíly mezi objekty schématu v DB a povolenými otisky (docs/32 kap. 5.2); položky = klíče `typ:název:tabulka`. */
+internal data class Neshoda(val chybi: List<String>, val navic: List<String>, val zmenene: List<String>) {
+    val pocet: Int get() = chybi.size + navic.size + zmenene.size
+
+    /** Všechny rozdílné klíče (chybí, navíc, změněné) pro log; vždy až přes [sanitujNazev]. */
+    fun klice(): List<String> = chybi + navic + zmenene
+}
+
+/**
+ * Otisk `sqlite_master` (docs/32 kap. 5): zachytí trvale odebraný, zeslabený nebo přidaný objekt schématu
+ * i chybu migrace. Neochrání před rootem, který objekt vrátí ve stejném znění.
+ */
+internal object OtiskSchematu {
+    /**
+     * Tabulky, které se do otisku NEZAHRNUJÍ (přesný allowlist, rozlišuje velikost písmen): statistiky plánovače
+     * (`ANALYZE`/`PRAGMA optimize`, bez triggerů a zápisů uživatele) a tabulka Androidu. Cokoli jiného – i objekt
+     * s předponou `sqlite_` (trigger/pohled/index podstrčený přes `writable_schema`) – je součástí otisku.
+     * `sqlite_sequence` a `sqlite_autoindex_*` (`sql IS NULL` → otisk prázdného textu) jsou deterministické,
+     * proto se zahrnují.
+     */
+    internal val VYNECHANE_TABULKY: List<String> =
+        listOf("sqlite_stat1", "sqlite_stat2", "sqlite_stat3", "sqlite_stat4", "android_metadata")
+
+    private val DOTAZ: String = "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE NOT (type = 'table' AND " +
+        "name IN (${VYNECHANE_TABULKY.joinToString(", ") { "'$it'" }})) ORDER BY type, name"
+
+    /**
+     * `sqlite_master` bez [VYNECHANE_TABULKY]; klíč `typ:název:tabulka`, hodnota SHA-256 (hex)
+     * ze SYROVÉHO `sql` (jen `\r\n` → `\n`, BZ-10). Duplicitní klíč (jen přes `writable_schema`) se nepřepíše:
+     * další výskyt dostane klíč s příponou `#duplicita<n>`, takže skončí jako objekt „navíc“. Čte v transakci
+     * na primárním spojení (pravidlo #26, [PragmySchematu]); výjimku z čtení nechává propadnout (mapuje ji [mapuj]).
+     */
+    fun spocti(d: SqlDriver): Map<String, String> {
+        val cti = {
+            d.executeQuery(
+                null,
+                DOTAZ,
+                { c ->
+                    val radky = mutableListOf<Pair<String, String>>()
+                    while (c.next().value) {
+                        radky += "${c.getString(0)}:${c.getString(1)}:${c.getString(2)}" to (c.getString(3) ?: "")
+                    }
+                    QueryResult.Value(sestav(radky))
+                },
+                0,
+            ).value
+        }
+        return if (d.currentTransaction() != null) cti() else vTransakci(d, cti)
+    }
+
+    /** Řádky `klíč → SQL` na `klíč → otisk`; duplicitní klíč dostane příponu `#duplicita<n>` (nikdy se nepřepíše). */
+    internal fun sestav(radky: List<Pair<String, String>>): Map<String, String> {
+        val v = linkedMapOf<String, String>()
+        for ((klic, sql) in radky) {
+            var k = klic
+            var n = 1
+            while (k in v) k = "$klic#duplicita${n++}"
+            v[k] = otisk(sql)
+        }
+        return v
+    }
+
+    /**
+     * `null` = shoda s [otisky] pro [verze]. **Shoda** ⇔ množina klíčů je rovna povolené ∧ otisk každého objektu
+     * patří do jeho povolené množiny; objekt navíc = neshoda. Chybí-li pro [verze] záznam, je to neshoda
+     * (fail-closed): všechny objekty jsou „navíc“.
+     */
+    fun over(d: SqlDriver, verze: Long, otisky: Map<Long, Map<String, Set<String>>>): Neshoda? {
+        val skutecne = spocti(d)
+        val povolene = otisky[verze] ?: return Neshoda(emptyList(), skutecne.keys.sorted(), emptyList())
+        val chybi = (povolene.keys - skutecne.keys).sorted()
+        val navic = (skutecne.keys - povolene.keys).sorted()
+        val zmenene = skutecne.filter { (k, o) -> k in povolene && o !in povolene.getValue(k) }.keys.sorted()
+        return if (chybi.isEmpty() && navic.isEmpty() && zmenene.isEmpty()) null else Neshoda(chybi, navic, zmenene)
+    }
+
+    /**
+     * Sdílená kontrola pro hák před migrací i krok 6c: při neshodě **se stále otevřeným driverem** provede
+     * `quick_check` a hodí [SchemaNeodpovidaException]. Selže-li čtení nebo `quick_check`, výjimka propadne.
+     */
+    fun vynut(d: SqlDriver, verze: Long, otisky: Map<Long, Map<String, Set<String>>>) {
+        val n = over(d, verze, otisky) ?: return
+        throw SchemaNeodpovidaException(n, verze, PragmySchematu.quickCheckOk(d))
+    }
+
+    fun otisk(sql: String): String = buildString {
+        for (b in Sha256.digest(sql.replace("\r\n", "\n").encodeToByteArray())) {
+            val c = b.toInt() and BAJT
+            append(HEX[c shr NIBBLE])
+            append(HEX[c and NIBBLE_MASKA])
+        }
+    }
+
+    /** Název pro log (BZ-9): jen `[A-Za-z0-9_:]`, nejvýš 64 znaků, jinak `<jiný>`. */
+    fun sanitujNazev(nazev: String): String {
+        val platny = nazev.length <= MAX_NAZEV &&
+            nazev.all { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it == '_' || it == ':' }
+        return if (platny) nazev else "<jiný>"
+    }
+
+    private const val MAX_NAZEV = 64
+    private const val HEX = "0123456789abcdef"
+    private const val BAJT = 0xFF
+    private const val NIBBLE = 4
+    private const val NIBBLE_MASKA = 0xF
+}

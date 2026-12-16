@@ -65,6 +65,13 @@ sealed interface OtevreniVysledek {
 
     data class NevhodnaPlatforma(val neshody: List<NeshodaPragmy>) : OtevreniVysledek
 
+    /**
+     * Objekty schématu neodpovídají otisku (pozměněná DB nebo chyba aplikace); `quick_check` prošel (docs/32
+     * kap. 5.3). Nic se nezapsalo ani nepřesunulo; trvalý záznam neshody je mimo DB. [verze] = ověřovaná verze
+     * schématu, [rozdilu] = počet rozdílných objektů (bez názvů).
+     */
+    data class SchemaNeodpovida(val verze: Long, val rozdilu: Int) : OtevreniVysledek
+
     /** [Q10 A]: chyba programu; [typ] = jen název třídy výjimky, bez zprávy. Soubory beze změny. */
     data class NeocekavanaChyba(val typ: String) : OtevreniVysledek
 }

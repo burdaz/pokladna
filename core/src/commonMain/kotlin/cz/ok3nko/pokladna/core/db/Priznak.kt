@@ -57,7 +57,7 @@ internal class Odkladani(private val u: UpravySouboruDb, private val s: SouborDb
 
     /** Načte příznak; neplatný (i > 256 B) = `ZJISTENO` s důvodem `PRIZNAK` a cílem podle teď. */
     fun nactiPriznak(): Priznak? {
-        val b = u.ctiPriznak(s.priznak) ?: return null
+        val b = u.ctiSmazatelny(s.priznak) ?: return null
         return Priznak.parse(b) ?: Priznak(StavPriznaku.ZJISTENO, ted(), 1, DuvodPoskozeni.PRIZNAK, ted())
     }
 
@@ -123,7 +123,7 @@ internal class Odkladani(private val u: UpravySouboruDb, private val s: SouborDb
      * Pád uprostřed nechá starý platný příznak, nebo žádný – nikdy 0B příznak.
      */
     private fun zapisAtomicky(p: Priznak, prepsat: Boolean) {
-        val stavajici = if (prepsat) u.ctiPriznak(s.priznak)?.let { Priznak.parse(it) } else null
+        val stavajici = if (prepsat) u.ctiSmazatelny(s.priznak)?.let { Priznak.parse(it) } else null
         check(!prepsat || p.stav == StavPriznaku.ODKLADANI) { "Přepsat smí jen ODKLADANI" }
         check(stavajici?.stav != StavPriznaku.ODKLADANI) { "Příznak ODKLADANI se nepřepisuje" }
         u.smaz(s.priznakTmp)
@@ -133,6 +133,28 @@ internal class Odkladani(private val u: UpravySouboruDb, private val s: SouborDb
         } else if (!u.presun(s.priznakTmp, s.priznak)) {
             throw ChybaSouboruException(ChybaSouboruException.ENOENT, ChybaSouboruException.POSIX, pristup = false)
         }
+        u.fsyncAdresare()
+    }
+
+    /**
+     * Trvalá stopa neshody schématu mimo DB (docs/32 kap. 5.3): `.tmp` + přesun bez přepsání + fsync adresáře
+     * (vzor příznaku). **Existující záznam se nepřepisuje** (stopa prvního výskytu). Selhání se předá volajícímu.
+     */
+    fun zapisNeshoduSchematu(cas: Long, pocet: Int) {
+        if (u.existuje(s.neshodaSchematu)) return
+        u.smaz(s.neshodaSchematuTmp)
+        u.zapisNovy(s.neshodaSchematuTmp, ZaznamNeshody(cas, pocet).bajty())
+        if (!u.presun(s.neshodaSchematuTmp, s.neshodaSchematu)) {
+            throw ChybaSouboruException(ChybaSouboruException.ENOENT, ChybaSouboruException.POSIX, pristup = false)
+        }
+        u.fsyncAdresare()
+    }
+
+    /** Záznam neshody: `null` = neexistuje; neplatný obsah = [ZaznamNeshody.NEZNAMY] (nikdy výjimka z parseru). */
+    fun nactiNeshoduSchematu(): ZaznamNeshody? = u.ctiSmazatelny(s.neshodaSchematu)?.let(ZaznamNeshody::parse)
+
+    fun smazNeshoduSchematu() {
+        u.smaz(s.neshodaSchematu)
         u.fsyncAdresare()
     }
 

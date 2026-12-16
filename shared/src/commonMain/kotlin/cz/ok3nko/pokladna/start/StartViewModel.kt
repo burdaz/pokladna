@@ -84,6 +84,8 @@ class StartViewModel(zdroj: ZdrojJadra, sestaveni: SestaveniInfo) : ViewModel() 
 
         is OtevreniVysledek.NevhodnaPlatforma -> StartStav.Evidence(DruhChybyEvidence.OBECNA, "NevhodnaPlatforma")
 
+        is OtevreniVysledek.SchemaNeodpovida -> StartStav.Evidence(DruhChybyEvidence.OBECNA, "SchemaNeodpovida")
+
         is OtevreniVysledek.NeocekavanaChyba -> StartStav.Evidence(DruhChybyEvidence.OBECNA, v.typ)
     }
 }
