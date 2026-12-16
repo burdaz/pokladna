@@ -41,6 +41,18 @@ class QrPlatbaTest {
     }
 
     @Test
+    fun okamzitaPlatbaVychoziZapnutaAVypnuta() {
+        val vychozi = ok(QrPlatba.sestav(ucet, rezervace(), "Med", EetEnvironment.PRODUKCE))
+        assertTrue(vychozi.spayd.contains("*CC:CZK*PT:IP*MSG:MED*X-VS:"))
+        val vypnuta = ok(QrPlatba.sestav(ucet, rezervace(), "Med", EetEnvironment.PRODUKCE, okamzitaPlatba = false))
+        assertFalse(vypnuta.spayd.contains("PT:"))
+        // text pod QR se nemění
+        assertEquals(vychozi.ucet, vypnuta.ucet)
+        assertEquals(vychozi.castka, vypnuta.castka)
+        assertEquals(vychozi.vs, vypnuta.vs)
+    }
+
+    @Test
     fun matriceOdpovidaKodru() {
         val v = ok(QrPlatba.sestav("CZ6508000000192000145399", rezervace(), null, EetEnvironment.PRODUKCE))
         val primo = assertIs<VysledekQr.Ok>(QrKoder.koduj(v.spayd)).matice

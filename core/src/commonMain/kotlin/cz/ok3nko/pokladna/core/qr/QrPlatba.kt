@@ -50,10 +50,11 @@ object QrPlatba {
         rezervace: RezervaceQr,
         zprava: String?,
         prostredi: EetEnvironment,
+        okamzitaPlatba: Boolean = true,
     ): VysledekQrPlatby {
         val (iban, chyba) = ucet(ibanText)
         if (iban == null) return chyba ?: VysledekQrPlatby.UcetNeplatny
-        val platba = PlatbaQr(iban, rezervace.castkaQr, rezervace.poradCis, zprava, prostredi)
+        val platba = PlatbaQr(iban, rezervace.castkaQr, rezervace.poradCis, zprava, prostredi, okamzitaPlatba)
         val spayd = when (val s = Spayd.sestav(platba)) {
             is VysledekSpayd.Chyba -> return VysledekQrPlatby.Spayd(s.chyba)
             is VysledekSpayd.Ok -> s.text

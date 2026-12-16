@@ -6,6 +6,7 @@ import cz.ok3nko.pokladna.core.model.Halere
 
 /**
  * Platba pro QR (docs/34 kap. 4.1). [prostredi] je vždy z DB (`PokladnaCore.prostredi`), nikdy z typu buildu (U19).
+ * [okamzita] přidá `PT:IP` (okamžitá platba, specifikace ČBA v1.2; pokud to banka umí). Výchozí zapnuto.
  * [toString] neobsahuje IBAN ani zprávu (U16).
  */
 class PlatbaQr(
@@ -14,6 +15,7 @@ class PlatbaQr(
     val vs: String,
     val zprava: String?,
     val prostredi: EetEnvironment,
+    val okamzita: Boolean = true,
 ) {
     override fun toString() = "PlatbaQr(…)"
 }
@@ -85,6 +87,7 @@ object Spayd {
             "ACC:${p.iban.hodnota}",
             "AM:$castka",
             "CC:CZK",
+            if (p.okamzita) "PT:IP" else null,
             zprava?.let { "MSG:$it" },
             "X-VS:${p.vs}",
         )

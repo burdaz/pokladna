@@ -20,7 +20,38 @@ class SpaydTest {
         vs: String = "2700000001",
         zprava: String? = null,
         prostredi: EetEnvironment = EetEnvironment.PRODUKCE,
-    ) = PlatbaQr(iban, Halere(castka), vs, zprava, prostredi)
+        okamzita: Boolean = false,
+    ) = PlatbaQr(iban, Halere(castka), vs, zprava, prostredi, okamzita)
+
+    @Test
+    fun okamzitaPlatbaPtIp() {
+        assertEquals(
+            "SPD*1.0*ACC:CZ6508000000192000145399*AM:45.00*CC:CZK*PT:IP*X-VS:2700000001",
+            text(platba(okamzita = true)),
+        )
+        assertEquals(
+            "SPD*1.0*ACC:CZ6508000000192000145399*AM:480.50*CC:CZK*PT:IP*MSG:PLATBA ZA ZBOZI*X-VS:1234567890",
+            text(platba(48_050, "1234567890", "Platba za zboží", okamzita = true)),
+        )
+        assertFalse(text(platba(okamzita = false)).contains("PT:"))
+        // výchozí hodnota parametru konstruktoru je zapnuto
+        val vychozi = PlatbaQr(iban, Halere(100), "2700000001", null, EetEnvironment.PRODUKCE)
+        assertTrue(text(vychozi).contains("*CC:CZK*PT:IP*X-VS:"))
+    }
+
+    @Test
+    fun okamzitaPlatbaAlfanumerickaSadaADelka() {
+        val sada = QrKoder.ALFANUMERICKE_ZNAKY.toSet()
+        val zprava = "Y".repeat(100)
+        for (p in EetEnvironment.entries) {
+            val s = text(platba(zprava = zprava, prostredi = p, okamzita = true))
+            val bez = text(platba(zprava = zprava, prostredi = p, okamzita = false))
+            assertTrue(s.all { it in sada })
+            assertEquals(bez.length + "PT:IP*".length, s.length)
+            assertEquals(7, s.count { it == '*' })
+            assertIs<VysledekQr.Ok>(QrKoder.koduj(s))
+        }
+    }
 
     private fun text(p: PlatbaQr): String = assertIs<VysledekSpayd.Ok>(Spayd.sestav(p)).text
 
@@ -131,12 +162,16 @@ class SpaydTest {
         )
         for (z in vstupy) {
             for (p in EetEnvironment.entries) {
-                val s = text(platba(zprava = z, prostredi = p))
-                assertTrue(s.all { it in sada }, z)
-                assertEquals(if (s.contains("*MSG:")) 6 else 5, s.count { it == '*' }, z) // pevný počet oddělovačů
-                assertEquals(1, s.split("*").count { it.startsWith("X-VS:") }, z)
-                assertTrue(s.endsWith("*X-VS:2700000001"), z)
-                assertIs<VysledekQr.Ok>(QrKoder.koduj(s), z) // text projde kodérem
+                for (ok in listOf(false, true)) {
+                    val s = text(platba(zprava = z, prostredi = p, okamzita = ok))
+                    assertTrue(s.all { it in sada }, z)
+                    val oddelovacu = 5 + (if (s.contains("*MSG:")) 1 else 0) + (if (ok) 1 else 0)
+                    assertEquals(oddelovacu, s.count { it == '*' }, z) // pevný počet oddělovačů
+                    assertEquals(if (ok) 1 else 0, s.split("*").count { it == "PT:IP" }, z)
+                    assertEquals(1, s.split("*").count { it.startsWith("X-VS:") }, z)
+                    assertTrue(s.endsWith("*X-VS:2700000001"), z)
+                    assertIs<VysledekQr.Ok>(QrKoder.koduj(s), z) // text projde kodérem
+                }
             }
         }
     }
