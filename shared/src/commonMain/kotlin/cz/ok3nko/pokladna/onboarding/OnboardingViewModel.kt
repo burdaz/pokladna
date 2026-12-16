@@ -28,7 +28,7 @@ import kotlin.random.Random
  * Kroky onboardingu v playgroundu (docs/33 kap. 5.3); v trase jako `@Serializable` argument. [PRODEJCE] = „Prodejce a
  * účet pro QR“ (docs/36 kap. 1): vlastní obrazovka s vlastním ViewModelem, [OnboardingObsah] ji nevykresluje.
  */
-enum class KrokOnboardingu { ODPOVEDNOST, CERTIFIKAT, UDAJE, PRODEJCE }
+enum class KrokOnboardingu { ODPOVEDNOST, CERTIFIKAT, UDAJE, PRODEJCE, OVERENI }
 
 /** Podkrok kroku [KrokOnboardingu.UDAJE] v PRODUKCI: formulář údajů → Zařízení (otázka „dříve“ a volba Z). */
 enum class FazeUdaju { FORMULAR, ZARIZENI }

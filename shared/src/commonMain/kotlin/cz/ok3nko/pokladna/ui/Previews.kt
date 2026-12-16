@@ -51,6 +51,11 @@ import cz.ok3nko.pokladna.onboarding.OnboardingAkce
 import cz.ok3nko.pokladna.onboarding.OnboardingObsah
 import cz.ok3nko.pokladna.onboarding.OnboardingUiState
 import cz.ok3nko.pokladna.onboarding.ZarizeniUiState
+import cz.ok3nko.pokladna.overeni.AkceTestu
+import cz.ok3nko.pokladna.overeni.DruhTestu
+import cz.ok3nko.pokladna.overeni.StavTestu
+import cz.ok3nko.pokladna.overeni.TestSpojeniKrokObsah
+import cz.ok3nko.pokladna.overeni.VysledekTestu
 import cz.ok3nko.pokladna.potvrzeni.PotvrzeniAkce
 import cz.ok3nko.pokladna.potvrzeni.PotvrzeniObsah
 import cz.ok3nko.pokladna.potvrzeni.PotvrzeniUiState
@@ -760,7 +765,7 @@ private fun ProdejChipZjistujiPreview() = Obal {
     ProdejObsah(prodej("90", KOSIK_QR, chip = ChipFronty.Zjistuji), true, ProdejAkce.Zadne)
 }
 
-// --- U10a: produkční onboarding, dialog klonu, K1 ---
+// --- U10: produkční onboarding, dialog klonu, K1, test spojení ---
 
 private val PRODUKCNI_ZARIZENI = OnboardingUiState(
     produkce = true,
@@ -858,4 +863,49 @@ private fun DialogKlonuK1Preview() = Obal(pismo = 1.3f) {
         },
         AkceZarizeni(),
     )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun TestSpojeniOkPreview() = Obal {
+    TestSpojeniKrokObsah(
+        StavTestu.Hotovo(VysledekTestu(DruhTestu.SPOJENI_NAVAZANO)),
+        produkce = false,
+        titulek = "Krok 5 z 5",
+        akce = AkceTestu.Zadne,
+        onZpet = {},
+        onDokoncit = {},
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun TestSpojeniChybaNastaveniPreview() = Obal(tmave = true) {
+    TestSpojeniKrokObsah(
+        StavTestu.Hotovo(VysledekTestu(DruhTestu.NASTAVENI_EIC_A_JEDNOTKA)),
+        produkce = false,
+        titulek = "Krok 5 z 5",
+        akce = AkceTestu.Zadne,
+        onZpet = {},
+        onDokoncit = {},
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun TestSpojeniProdukceZavrenoPreview() = Obal(pismo = 1.3f) {
+    TestSpojeniKrokObsah(
+        StavTestu.Hotovo(VysledekTestu(DruhTestu.ZAVRENO)),
+        produkce = true,
+        titulek = "Krok 5 z 5",
+        akce = AkceTestu.Zadne,
+        onZpet = {},
+        onDokoncit = {},
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun TestSpojeniBeziPreview() = Obal {
+    TestSpojeniKrokObsah(StavTestu.Bezi, false, "Krok 5 z 5", AkceTestu.Zadne, {}, {})
 }

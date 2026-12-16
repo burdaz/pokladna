@@ -15,6 +15,7 @@ import cz.ok3nko.pokladna.core.model.NovaPolozka
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.core.nastaveni.NastaveniPokladny
+import cz.ok3nko.pokladna.core.overeni.OvereniSpojeni
 import cz.ok3nko.pokladna.core.platform.SpravaKlicu
 import cz.ok3nko.pokladna.core.prodej.NovaTrzba
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
@@ -115,6 +116,9 @@ interface Jadro {
     /** Volba Z, klon a potvrzení původního telefonu (U10a, docs/36 kap. 2.5). */
     val zarizeni: ZarizeniPristup
 
+    /** Test spojení ověřovací zprávou (U10b); v PRODUKCI do fáze 5 `Zavreno`. */
+    val overeni: OvereniSpojeni
+
     /** Údaje prodejce a účet pro QR (docs/34 kap. 3.2). */
     val nastaveni: NastaveniPokladny
 
@@ -183,6 +187,7 @@ class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu) : Jadro {
     override val upozorneni: StateFlow<List<UpozorneniPriOtevreni>> get() = core.upozorneni
     override val certifikaty: SpravaCertifikatu = core.spravaCertifikatu(klice)
     override val zarizeni: ZarizeniPristup = ZarizeniCore(core)
+    override val overeni: OvereniSpojeni get() = core.overeni
     override val nastaveni: NastaveniPokladny get() = core.nastaveni
 
     override suspend fun pokladna(): CtenaPokladna = when (val p = core.konfigurace.pokladna()) {

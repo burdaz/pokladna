@@ -206,8 +206,8 @@ fun OnboardingObsah(
                     UdajeKrok(stav, akce)
                 }
 
-                // vlastní obrazovka (ProdejceRoute)
-                KrokOnboardingu.PRODEJCE -> Unit
+                // vlastní obrazovky (ProdejceRoute, TestSpojeniKrokRoute)
+                KrokOnboardingu.PRODEJCE, KrokOnboardingu.OVERENI -> Unit
             }
         }
         HlavniAkceKroku(krok, stav, cert, akce)
@@ -216,8 +216,10 @@ fun OnboardingObsah(
     stav.dialog?.let { DialogUdaju(it.varovani, it.neodeslanych, akce) }
 }
 
-/** Počet kroků onboardingu: odpovědnost, certifikát, údaje (v PRODUKCI i zařízení), prodejce. */
-private const val POCET_KROKU = 4
+/** Počet kroků onboardingu: odpovědnost, certifikát, údaje (v PRODUKCI i zařízení), prodejce, test spojení. */
+const val POCET_KROKU_ONBOARDINGU = 5
+
+private const val POCET_KROKU = POCET_KROKU_ONBOARDINGU
 
 @Composable
 private fun HlavniAkceKroku(
@@ -249,7 +251,7 @@ private fun HlavniAkceKroku(
 
         KrokOnboardingu.UDAJE -> HlavniAkceUdaju(stav, akce)
 
-        KrokOnboardingu.PRODEJCE -> Unit
+        KrokOnboardingu.PRODEJCE, KrokOnboardingu.OVERENI -> Unit
     }
 }
 

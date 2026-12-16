@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.jadro
 
+import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.certifikat.VarovaniCertifikatu
 import cz.ok3nko.eet.crypto.NactenyP12
 import cz.ok3nko.pokladna.core.KonfiguracePokladny
@@ -31,6 +32,8 @@ import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.nastaveni.NastaveniPokladny
 import cz.ok3nko.pokladna.core.nastaveni.UdajeProdejce
 import cz.ok3nko.pokladna.core.nastaveni.VysledekProdejce
+import cz.ok3nko.pokladna.core.overeni.OvereniSpojeni
+import cz.ok3nko.pokladna.core.overeni.VysledekOvereniSpojeni
 import cz.ok3nko.pokladna.core.predvolby.PredvolbyVysledek
 import cz.ok3nko.pokladna.core.prodej.NazvyDoplnku
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
@@ -519,6 +522,19 @@ class FakeZarizeni : ZarizeniPristup {
     }
 }
 
+/** Fake testu spojení: výsledek se nastavuje, [brana] drží test „v běhu“. */
+class FakeOvereni : OvereniSpojeni {
+    var vysledek: VysledekOvereniSpojeni = VysledekOvereniSpojeni.Ok(EetEnvironment.PLAYGROUND, emptyList(), 120)
+    var brana: CompletableDeferred<Unit>? = null
+    var pocet = 0
+
+    override suspend fun overSpojeni(): VysledekOvereniSpojeni {
+        pocet++
+        brana?.await()
+        return vysledek
+    }
+}
+
 class FakeJadro(
     override val prodej: FakeProdej = FakeProdej(),
     override val predvolby: FakePredvolby = FakePredvolby(),
@@ -527,6 +543,7 @@ class FakeJadro(
     override val certifikaty: FakeCertifikaty = FakeCertifikaty(),
     override val nastaveni: FakeNastaveni = FakeNastaveni(),
     override val zarizeni: FakeZarizeni = FakeZarizeni(),
+    override val overeni: FakeOvereni = FakeOvereni(),
 ) : Jadro {
     val casFlow = MutableStateFlow(StavCasu.NEOVERENO)
     val zdraviFlow = MutableStateFlow(ZdraviDb.OK)

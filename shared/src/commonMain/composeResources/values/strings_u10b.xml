@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- U10b: test spojení ověřovacím módem (docs/36 kap. 2.5). -->
+<resources>
+    <string name="test_title">Test spojení</string>
+    <string name="test_hint">Pošle ověřovací zprávu do FS. Tržba se nezaeviduje a číslo účtenky se nespotřebuje.</string>
+    <string name="test_button">Otestovat spojení</string>
+    <string name="test_again">Zkusit znovu</string>
+    <string name="test_running">Testuji spojení…</string>
+    <string name="test_ok">Spojení navázáno. Test neověřuje podpis odpovědi FS.</string>
+    <string name="test_ok_warning">Spojení navázáno, FS vrátila varování (kód %1$s).</string>
+    <string name="test_err_eic">FS hlásí, že EIČ pokladny neodpovídá certifikátu. Opravte údaje pokladny, nebo aktivujte správný certifikát.</string>
+    <string name="test_err_unit">FS hlásí neplatnou evidenční jednotku (id provozovny). Opravte údaje pokladny.</string>
+    <string name="test_err_eic_unit">FS hlásí neshodu EIČ s certifikátem i neplatnou evidenční jednotku. Opravte údaje pokladny nebo certifikát.</string>
+    <string name="test_link_data">Údaje pokladny</string>
+    <string name="test_link_cert">Certifikát</string>
+    <string name="test_err_cert_key">FS odmítla podpis zprávy (chyba 4). Zkontrolujte, že je aktivní správný certifikát a že jeho klíč je k dispozici.</string>
+    <string name="test_err_rejected">FS zprávu odmítla (kód %1$d).</string>
+    <string name="test_err_rejected_no_code">FS zprávu odmítla.</string>
+    <string name="test_err_temporary">FS hlásí dočasnou chybu. Zkuste to později.</string>
+    <string name="test_err_network">Bez spojení s FS. Zkontrolujte připojení a zkuste to znovu.</string>
+    <string name="test_err_timeout">FS neodpověděla včas. Zkuste to znovu.</string>
+    <string name="test_err_undelivered">Odpověď FS se nepodařilo získat. Zkuste to později.</string>
+    <string name="test_err_closed">Odesílání do FS je v této verzi ještě zavřené.</string>
+    <string name="test_err_not_allowed">Odesílání v tomto prostředí není povoleno.</string>
+    <string name="test_err_sender">Odesílač není dostupný. Zkuste to za chvíli.</string>
+    <string name="test_err_not_configured">Pokladna ještě nemá uložené údaje.</string>
+    <string name="test_err_no_cert">Chybí aktivní certifikát.</string>
+    <string name="test_err_cert_unusable">Aktivní certifikát nelze použít (ještě neplatí, brzy vyprší, nebo neodpovídá prostředí).</string>
+    <string name="test_err_local">Zprávu se nepodařilo sestavit nebo podepsat. Zkontrolujte certifikát.</string>
+    <string name="test_err_invalid_response">Odpověď FS je neplatná. Zkuste to později.</string>
+    <string name="test_err_environment">Odpověď FS neodpovídá prostředí.</string>
+    <string name="test_err_db">Evidence není dostupná.</string>
+    <string name="test_err_generic">Test se nepodařilo provést.</string>
+    <string name="test_finish">DOKONČIT</string>
+    <string name="test_prod_note">Prodej zůstane zakázán do ostrého provozu. Test lze přeskočit.</string>
+</resources>

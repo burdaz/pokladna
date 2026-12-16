@@ -11,6 +11,8 @@ import cz.ok3nko.pokladna.DiagnostikaScreen
 import cz.ok3nko.pokladna.nastaveni.NastaveniRoute
 import cz.ok3nko.pokladna.onboarding.KrokOnboardingu
 import cz.ok3nko.pokladna.onboarding.OnboardingRoute
+import cz.ok3nko.pokladna.onboarding.POCET_KROKU_ONBOARDINGU
+import cz.ok3nko.pokladna.overeni.TestSpojeniKrokRoute
 import cz.ok3nko.pokladna.potvrzeni.PotvrzeniRoute
 import cz.ok3nko.pokladna.predvolby.SpravaPredvolbyRoute
 import cz.ok3nko.pokladna.prodej.ProdejRoute
@@ -47,11 +49,21 @@ fun PokladnaNavHost(navController: NavHostController = rememberNavController()) 
             val zpet: (() -> Unit)? =
                 if (navController.previousBackStackEntry == null) null else ({ navController.popBackStack() })
             when (krok) {
-                // krok „Prodejce a účet pro QR“: uložit i „Vyplnit později“ vedou do Prodeje (docs/36 kap. 1)
+                // krok „Prodejce a účet pro QR“: uložit i „Vyplnit později“ vedou na test spojení (docs/36 kap. 1)
                 KrokOnboardingu.PRODEJCE -> ProdejceRoute(
                     onboarding = true,
                     onZpet = zpet,
-                    onHotovo = { navController.naProdej() },
+                    onHotovo = { navController.navigate(Onboarding(KrokOnboardingu.OVERENI)) },
+                )
+
+                // poslední krok (PRODUKCE i PG): test spojení nic neblokuje, „Dokončit“ vede do Prodeje
+                KrokOnboardingu.OVERENI -> TestSpojeniKrokRoute(
+                    cisloKroku = KrokOnboardingu.OVERENI.ordinal + 1,
+                    pocetKroku = POCET_KROKU_ONBOARDINGU,
+                    onZpet = zpet,
+                    onUdajePokladny = { navController.navigate(Onboarding(KrokOnboardingu.UDAJE)) },
+                    onCertifikat = { navController.navigate(Onboarding(KrokOnboardingu.CERTIFIKAT)) },
+                    onDokoncit = { navController.naProdej() },
                 )
 
                 else -> OnboardingRoute(
@@ -66,7 +78,7 @@ fun PokladnaNavHost(navController: NavHostController = rememberNavController()) 
 
                             KrokOnboardingu.UDAJE -> navController.navigate(Onboarding(KrokOnboardingu.PRODEJCE))
 
-                            KrokOnboardingu.PRODEJCE -> navController.naProdej()
+                            KrokOnboardingu.PRODEJCE, KrokOnboardingu.OVERENI -> Unit
                         }
                     },
                     // otevření evidence selhalo: karta „Evidence neběží“ na Startu, ne onboarding
@@ -127,6 +139,8 @@ fun PokladnaNavHost(navController: NavHostController = rememberNavController()) 
                 onZpet = { navController.popBackStack() },
                 onPredvolby = { navController.navigate(Predvolby) { launchSingleTop = true } },
                 onProdejce = { navController.navigate(Prodejce) { launchSingleTop = true } },
+                onUdajePokladny = { navController.navigate(Onboarding(KrokOnboardingu.UDAJE)) },
+                onCertifikat = { navController.navigate(Onboarding(KrokOnboardingu.CERTIFIKAT)) },
                 onOtevritDiagnostiku = {
                     if (sestaveni.jeLadici) navController.navigate(Diagnostika) { launchSingleTop = true }
                 },

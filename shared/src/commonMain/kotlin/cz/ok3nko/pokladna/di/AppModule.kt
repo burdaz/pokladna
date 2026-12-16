@@ -13,6 +13,7 @@ import cz.ok3nko.pokladna.log.SdileniLoguViewModel
 import cz.ok3nko.pokladna.log.sdilejLog
 import cz.ok3nko.pokladna.nastaveni.NastaveniViewModel
 import cz.ok3nko.pokladna.onboarding.OnboardingViewModel
+import cz.ok3nko.pokladna.overeni.TestSpojeniViewModel
 import cz.ok3nko.pokladna.potvrzeni.PotvrzeniViewModel
 import cz.ok3nko.pokladna.predvolby.PredvolbyJadro
 import cz.ok3nko.pokladna.predvolby.PredvolbyZdroj
@@ -72,6 +73,7 @@ internal val appModule = module {
     viewModel { StavEetViewModel(get(), get(), get(), getOrNull(), get()) }
     // PRODUKCE = build bez ladění: DB zakládá onboarding přes `RelacePokladny.otevri(ZALOZIT)` (docs/36 kap. 2.5)
     viewModel { OnboardingViewModel(get(), relace = get(), produkce = !get<SestaveniInfo>().jeLadici) }
+    viewModelOf(::TestSpojeniViewModel)
     viewModel { RozhodnutiZarizeniViewModel(get(), get()) }
     viewModel { CertifikatViewModel(get(), get<SestaveniInfo>()) }
     viewModelOf(::NastaveniViewModel)
