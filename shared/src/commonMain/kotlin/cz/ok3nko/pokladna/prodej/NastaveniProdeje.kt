@@ -8,7 +8,7 @@ interface NastaveniProdeje {
     val vychoziPopis: String
 
     /**
-     * Pomůcka „Přijato → Vrátit“ před potvrzením hotovosti (docs/33 kap. 10, rozhodnutí autora 16. 12. 2026).
+     * Pomůcka „Přijato → Vrátit“ před potvrzením hotovosti (docs/33 kap. 10, rozhodnutí autora 15. 12. 2026).
      * Výchozí vypnutá: Hotově = jedno ťuknutí, tržba vznikne hned (EET potřebuje jen celkovou částku).
      */
     val pomuckaVraceni: Boolean get() = false
