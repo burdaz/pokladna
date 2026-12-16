@@ -284,7 +284,8 @@ Návrh `32` kap. 3, 4, 11.1. Podmínka merge 7a: `ZarizeniTrezorKontrakt` (skute
 | Emulátor `Pokladna_API_31` (Android 12) | po opravě `readNBytes` | 1228, 0 selhání | kontrakt 11, doplňky 13, `SystemoveHodinyAndroidTest` 5 |
 | Motorola moto g06 power (Android 15, API 35) | po opravách review, klíč AES | 1265, 0 selhání | kontrakt 13, doplňky 25 |
 | Motorola moto g06 power | **konečný (klíč značky HMAC)**, 16. 12. | **1267, 0 selhání** | kontrakt 13, doplňky 25 (vadné soubory, symlink, souběh 8 × 50, aliasy, `odlozVadnyStav`, `Error` z KeyStore), `SystemoveHodinyAndroidTest` 5, `SystemoveHodinyTest` 3; klíč značky `KeyInfo.securityLevel = 1` (TEE) |
-| Emulátor `Pokladna_API_31` | **konečný (klíč značky HMAC)**, 16. 12. | **1267, 1 selhání mimo 7a** | kontrakt 13, doplňky 25, hodiny – vše prošlo |
+| Emulátor `Pokladna_API_31` | **konečný (klíč značky HMAC)**, 16. 12. | 1267, 1 selhání mimo 7a | kontrakt 13, doplňky 25, hodiny – vše prošlo |
+| Emulátor `Pokladna_API_31` | **konečný po rebase na `main` 7a7f83b**, 16. 12. | **1472, 0 selhání** | vše prošlo |
 
 - **API 31 odhalil chybu:** `InputStream.readNBytes(int)` je na Androidu až od API 33 → na Androidu 12 byl každý existující soubor trezoru nečitelný (`NoSuchMethodError`); opraveno (`ctiNejvys`). Testy na API 31 jsou proto pro každou změnu `androidMain` nutné.
 - **Existující chyba mimo 7a:** `StavFrontyTest.opakovana8D3` (fronta, PR 6) na API 31 v plné sadě selhává (`pokusu` 6 místo 5); **selhává stejně i nad čistým `main` 7a7f83b**, samostatně projde (12/12). Na API 31 se plná sada od PR 6 nepouštěla (`30`). K opravě samostatně.
