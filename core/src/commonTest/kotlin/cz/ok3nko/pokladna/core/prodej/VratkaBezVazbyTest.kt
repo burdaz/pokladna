@@ -107,7 +107,10 @@ class VratkaBezVazbyTest {
         )
         assertEquals(
             listOf("1|HOTOVE", "2|STORNO", "3|STORNO", "4|STORNO", "5|STORNO"),
-            c.driver.radky("SELECT poradi, ucel FROM cislo_dokladu WHERE rok = 2027 AND zarizeni = 0 ORDER BY poradi", 2),
+            c.driver.radky(
+                "SELECT poradi, ucel FROM cislo_dokladu WHERE rok = 2027 AND zarizeni = 0 ORDER BY poradi",
+                2,
+            ),
         )
         val data = c.driver.dotazString("SELECT data_xml FROM trzba WHERE id = ${v1.id.hodnota}")!!
         assertTrue(data.contains(" celk_trzba=\"-12.34\""), data)

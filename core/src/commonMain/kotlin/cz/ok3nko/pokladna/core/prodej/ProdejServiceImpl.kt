@@ -328,7 +328,12 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
             var odmitnuta = false
             val kontrola = { _: KontextProdeje ->
                 when (vazba) {
-                    is Vazba.SVazbou -> kontrolaStorna(vazba.puvodni, castka.hodnota).also { odmitnuta = it.second }.first
+                    is Vazba.SVazbou -> {
+                        val (v, puvodniOdmitnuta) = kontrolaStorna(vazba.puvodni, castka.hodnota)
+                        odmitnuta = puvodniOdmitnuta
+                        v
+                    }
+
                     is Vazba.BezVazby -> kontrolaBezVazby(vazba.puvodniPoradCis)
                 }
             }

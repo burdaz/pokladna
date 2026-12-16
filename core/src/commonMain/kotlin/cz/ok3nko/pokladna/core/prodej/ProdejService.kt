@@ -8,9 +8,9 @@ import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.model.ZpusobVraceni
 
 /**
- * Prodej (docs/25 kap. 2.1, 5): hotově (T1), QR (T2, T2a, T2b), storno (T3), vratka bez vazby (docs/38 kap. 6). Tržba vzniká `CEKA` s Daty
- * serializovanými jednou (první pokus o odeslání je PR 6). Výsledky jsou typované – ven propadá jen
- * `CancellationException`, a to jen před vstupem do transakce; transakce a kroky po commitu běží
+ * Prodej (docs/25 kap. 2.1, 5): hotově (T1), QR (T2, T2a, T2b), storno (T3), vratka bez vazby (docs/38 kap. 6).
+ * Tržba vzniká `CEKA` s Daty serializovanými jednou (první pokus o odeslání je PR 6). Výsledky jsou typované
+ * – ven propadá jen `CancellationException`, a to jen před vstupem do transakce; transakce a kroky po commitu běží
  * v `NonCancellable` a po commitu je výsledek vždy [ProdejVysledek.Ok] (kap. 3.2).
  *
  * **Požadavek fáze 4:** UI volá prodej ve scope nezávislém na obrazovce; po zrušení nebo nejasném výsledku
