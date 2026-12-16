@@ -2,9 +2,11 @@
 # Kontrola otisků schématu v CI (docs/32 kap. 5.4, O-5.4-2 a O-5.4-4). FAIL-CLOSED: jakákoli nejasnost nebo chyba
 # gitu = exit 1 (diagnostika jen na stderr; cesty a názvy tagů přes `printf %q`, nic z nich se nevykonává).
 #
-#  1. VAZBA ZMĚN (jen událost `pull_request`): změna generovaného `OtiskSchematuData.kt` ⇔ ve stejném PR změna
-#     `*.sq`, `*.sqm` (jen pod `core/src/commonMain/sqldelight/`), `core/src/commonMain/sqldelight/databases/*.db`
-#     nebo verze SQLDelight (řádek `sqldelight = ` v `gradle/libs.versions.toml`). Přidání souboru (vznik v tomto PR)
+#  1. VAZBA ZMĚN (jen událost `pull_request`): změna generovaného `OtiskSchematuData.kt` ⇔ ve stejném PR skutečná
+#     změna schématu: `*.sqm` (jen pod `core/src/commonMain/sqldelight/`), `core/src/commonMain/sqldelight/databases/
+#     *.db` nebo `*.sql` (dump) nebo verze SQLDelight (řádek `sqldelight = ` v `gradle/libs.versions.toml`). Samotná
+#     změna `*.sq` schéma nemění (dotazy, labely): změnu DDL v `.sq` bez přegenerované `N.db` odmítne
+#     `verifySqlDelightMigration`, s přegenerovanou `N.db` ji vazba zachytí. Přidání souboru (vznik v tomto PR)
 #     se povoluje bez změny schématu. Změna `OtiskSchematuVydane.kt` nebo `OtiskSchematu.kt` (algoritmus otisku) =
 #     jen UPOZORNĚNÍ (vydání / změna algoritmu: zdůvodnění v popisu PR a review bezpecaka).
 #  2. TAGY (vždy): pro každý tag `v*` se zjistí verze schématu tagu (nejvyšší `N` z `databases/N.db` ve stromu tagu);
@@ -40,11 +42,11 @@ upozorni() {
   fi
 }
 
-# je_schema <cesta> – 0 = cesta mění schéma (.sq, .sqm, databases/N.db)
+# je_schema <cesta> – 0 = cesta mění schéma (.sqm, databases/N.db, databases/N.sql); .sq samo ne (dotazy, labely)
 je_schema() {
   case $1 in
-    "$SQLDELIGHT"/*.sq | "$SQLDELIGHT"/*.sqm) return 0 ;;
-    "$DATABASES"/*.db) return 0 ;;
+    "$SQLDELIGHT"/*.sqm) return 0 ;;
+    "$DATABASES"/*.db | "$DATABASES"/*.sql) return 0 ;;
   esac
   return 1
 }
@@ -160,9 +162,9 @@ vazba_zmen() {
     upozorni "změna generátoru, reprodukce, testů otisků, kontroly otisků nebo CI"
   fi
   if [ "$data_zmena" -eq 1 ] && git cat-file -e "$base:$DATA" 2>/dev/null; then
-    [ "$schema_zmena" -eq 1 ] || [ "$algoritmus_zmena" -eq 1 ] || chyba "OtiskSchematuData.kt se změnil bez změny schématu (.sq/.sqm/N.db/verze SQLDelight)"
+    [ "$schema_zmena" -eq 1 ] || [ "$algoritmus_zmena" -eq 1 ] || chyba "OtiskSchematuData.kt se změnil bez změny schématu (.sqm/N.db/N.sql/verze SQLDelight)"
   elif [ "$data_zmena" -eq 0 ]; then
-    [ "$schema_zmena" -eq 0 ] || chyba "změna schématu (.sq/.sqm/N.db/verze SQLDelight) bez přegenerovaného OtiskSchematuData.kt"
+    [ "$schema_zmena" -eq 0 ] || chyba "změna schématu (.sqm/N.db/N.sql/verze SQLDelight) bez přegenerovaného OtiskSchematuData.kt"
   fi
   # soubor dat vznikl v tomto PR (není v base): povoleno bez změny schématu
 }
@@ -330,6 +332,7 @@ pr() {
 SQ='core/src/commonMain/sqldelight/cz/ok3nko/pokladna/core/db/Trzba.sq'
 SQM='core/src/commonMain/sqldelight/migrations/1.sqm'
 DB="$DATABASES/1.db"
+DBSQL="$DATABASES/1.sql"
 
 # základ: soubor dat existuje, v tomto repu není žádný tag
 g read-tree --empty
@@ -343,13 +346,17 @@ zaklad=$(uloz)
 vydane_pracovni 'internal val OTISKY_VYDANE: Map<Long, Map<String, Set<String>>> = emptyMap()'
 
 pr ok "bez změny schématu i dat" README.md
-pr ok "změna .sq spolu s daty" "$SQ" "$DATA"
+pr ok "změna .sq (DDL) + N.db spolu s daty" "$SQ" "$DB" "$DATA"
 pr ok "změna .sqm spolu s daty" "$SQM" "$DATA"
 pr ok "změna N.db spolu s daty" "$DB" "$DATA"
+pr ok "změna N.sql spolu s daty" "$DBSQL" "$DATA"
+pr ok "změna .sq bez dat (jen dotazy/labely)" "$SQ"
 pr chyba "data bez změny schématu" "$DATA"
-pr chyba "změna .sq bez dat" "$SQ"
+pr chyba "data + jen .sq bez N.db" "$SQ" "$DATA"
+pr chyba "změna .sq + N.db bez dat" "$SQ" "$DB"
 pr chyba "změna .sqm bez dat" "$SQM"
 pr chyba "změna N.db bez dat" "$DB"
+pr chyba "změna N.sql bez dat" "$DBSQL"
 pr chyba "data + jen README" "$DATA" README.md
 pr chyba "data + .sq mimo sqldelight" "$DATA" core/src/commonMain/kotlin/Foo.sq
 pr ok "data + algoritmus otisku (upozornění)" "$DATA" "$ALGORITMUS"
