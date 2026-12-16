@@ -55,7 +55,12 @@ interface ProdejService {
      */
     suspend fun odmitniPropadlouQr(poradCis: String): ProdejVysledek<Unit>
 
-    /** T2b: zrušení rezervace (číslo propadne: `ZRUSENO` v tomto běhu, jinak `NEDOKONCENO`). */
+    /**
+     * T2b: zrušení rezervace (číslo propadne: `ZRUSENO` v tomto běhu, jinak `NEDOKONCENO`). Je-li u rezervace zapsaný
+     * stisk „Zaplaceno“ před restartem řady (docs/25 kap. 0.9), nezruší ji a vrátí
+     * [ProdejVysledek.ZaplacenoPredRestartem] (platba mohla přijít; vyřídí se `zaevidujPropadlouQr` /
+     * `odmitniPropadlouQr`; docs/36 REQ 22).
+     */
     suspend fun zrusQr(poradCis: String): ProdejVysledek<Unit>
 
     /**

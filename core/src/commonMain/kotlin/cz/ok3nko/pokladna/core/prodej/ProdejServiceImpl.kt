@@ -137,6 +137,9 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
             // T2b bez predProdejem: zrušení nic neeviduje (docs/25 kap. 5.3)
             if (ciselnaRadaQueries.rezervace(poradCis).executeAsOneOrNull() == null) {
                 Interni.Odmitnuto(ProdejVysledek.RezervaceNeplatna)
+            } else if (ciselnaRadaQueries.zaplacenoPredRestartem(poradCis).executeAsOne()) {
+                // REQ 22: zapsaný stisk Zaplaceno před restartem řady – platba mohla přijít, nezrušit
+                Interni.Odmitnuto(ProdejVysledek.ZaplacenoPredRestartem)
             } else {
                 val duvod = if (poradCis in core.rezervaceTohotoBehu.load()) {
                     DuvodPropadnuti.ZRUSENO

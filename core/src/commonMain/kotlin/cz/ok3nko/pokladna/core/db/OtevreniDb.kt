@@ -45,6 +45,11 @@ internal class HakyOtevreni(
     /** Fronta EET pro testy (docs/28 kap. 15, op 15); produkce výchozí. */
     var fronta: NastaveniFronty = NastaveniFronty(),
     /**
+     * Jen testy: prodej v PRODUKCI se nezastaví branou B-2 (REQ U10-1). Neměnná hodnota; produkční výchozí `false`
+     * (`PokladnaCore.otevri(p)` háky nepoužívá).
+     */
+    val prodejBezBranyB2: Boolean = false,
+    /**
      * Otisky schématu (docs/32 kap. 5); `null` = bez kontroly. Výchozí jen pro skutečnou verzi schématu – testy
      * s falešnou verzí (`verze = 2`) jejich migrace schéma mění, a otisk pro ně neexistuje.
      */
@@ -254,6 +259,7 @@ internal class OtevreniDb(
                 jednorazova, p.logger, haky.kontrolaNaPozadi,
                 trezor = trezor, uloziste = u, krok7 = k7,
                 eet = p.eet, hodiny = p.hodiny, nastaveniFronty = haky.fronta,
+                prodejBezBranyB2 = haky.prodejBezBranyB2,
             )
             core.obnovOdvozenaUpozorneni() // ještě v režimu otevírání: CORRUPT → výjimka a odložení
             val obsluha = obsluhaVyjimek(log)

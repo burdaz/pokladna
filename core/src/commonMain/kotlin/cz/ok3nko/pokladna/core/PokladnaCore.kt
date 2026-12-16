@@ -33,6 +33,7 @@ import cz.ok3nko.pokladna.core.export.ExportDb
 import cz.ok3nko.pokladna.core.fronta.EetFronta
 import cz.ok3nko.pokladna.core.fronta.FrontaEet
 import cz.ok3nko.pokladna.core.fronta.NastaveniFronty
+import cz.ok3nko.pokladna.core.fronta.PolitikaProstredi
 import cz.ok3nko.pokladna.core.fronta.ZdrojOvereniPodpisu
 import cz.ok3nko.pokladna.core.konfigurace.PoAktivaciCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatu
@@ -163,6 +164,8 @@ class PokladnaCore internal constructor(
     private val hodiny: Hodiny,
     /** Testy (`HakyOtevreni.fronta`); produkce výchozí. */
     private val nastaveniFronty: NastaveniFronty = NastaveniFronty(),
+    /** Testy (`HakyOtevreni.prodejBezBranyB2`): prodej v PRODUKCI bez brány B-2; produkce vždy `false`. */
+    private val prodejBezBranyB2: Boolean = false,
 ) {
     /** Poslední výsledek kroku 7 (otevření, registr); mění se jen na `zapis.dispatcher` (docs/24 kap. 8). */
     @Volatile
@@ -359,7 +362,7 @@ class PokladnaCore internal constructor(
             // audit je zapsaný: odtud už jen Potvrzeno (op 3). Zavření mezitím: rozběhnuté potvrzení doběhne,
             // značka nezávisí na DB (docs/24 kap. 8); jiná chyba → značka nezapsaná, prodej stojí
             val ok = try {
-                zkusZapsatZnacku()
+                zapisZnackuInterne()
             } catch (e: CancellationException) {
                 throw e
             } catch (@Suppress("SwallowedException") e: DbZavrenaException) {
@@ -388,7 +391,7 @@ class PokladnaCore internal constructor(
      * Při přeskočené detekci (`NEZJISTENO`) nezapisuje nic (zápis by obešel detekci klonu).
      * @return `true` = značka je zapsaná
      */
-    internal suspend fun zkusZapsatZnacku(): Boolean = withContext(zapis.dispatcher) {
+    internal suspend fun zapisZnackuInterne(): Boolean = withContext(zapis.dispatcher) {
         if (_rozhodnutiZarizeni.value != null) return@withContext false
         val k = krok7
         when (k.znacka) {
@@ -403,6 +406,32 @@ class PokladnaCore internal constructor(
         aktualizujUpozorneniZarizeni()
         ok
     }
+
+    /**
+     * UI (docs/36 kap. 2.5, U10): „Zkusit zapsat značku“ po `ZmenaZVysledek.Zmeneno(znackaZapsana = false)`.
+     * Idempotentní: značka už zapsaná → `true` bez zápisu; trvá-li rozhodnutí o zařízení nebo byla detekce přeskočena,
+     * nezapíše nic (`false`). Nikdy nevyhazuje (kromě zrušení korutiny): zavřená DB nebo jiná chyba → `false`.
+     * `false` neříká proč: UI vedle výsledku sleduje [rozhodnutiZarizeni] (dialog klonu; zápis se do jeho vyřešení
+     * odmítá) a [upozorneni] (`ZnackaNezapsana`, `TrezorNedostupny`); selhání trezoru je v nich, ne ve výsledku.
+     * V PLAYGROUNDU a `JEN_OVERENI` se jen doplní značka v trezoru, bez auditu a bez zápisu do DB.
+     * @return `true` = značka je zapsaná
+     */
+    suspend fun zkusZapsatZnacku(): Boolean = try {
+        zapisZnackuInterne()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("SwallowedException") e: DbZavrenaException) {
+        false
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        log?.w { "Zápis značky selhal: ${e::class.simpleName}" }
+        false
+    }
+
+    /**
+     * REQ U10-1: brána B-2 pro prodej (docs/36 kap. 1 bod 9): v PRODUKCI `true`, dokud `PolitikaProstredi` (stejný
+     * predikát jako fronta) vrací blokaci. PLAYGROUND nikdy; `prodejBezBranyB2` jen testy.
+     */
+    internal fun prodejZakazanBranouB2() = PolitikaProstredi.prodejZakazan(prostredi, rezim, prodejBezBranyB2)
 
     /**
      * PR 5: volat **uvnitř `zapis {}`** na jediném místě přidělení čísla (docs/24 kap. 14). V PRODUKCI vyhodí
@@ -469,7 +498,7 @@ class PokladnaCore internal constructor(
      * **po vyřešení** (potvrzení, potlačení) nebo po úplném běhu: jen nový pokus o zápis – celá detekce se
      * nepřepočítává (op 2, tester 3). Po neúplném běhu (trezor nedostupný, i u ř. 7–9 s čekající značkou) se
      * krok 7 zopakuje celý: zapíše značku a zopakuje i kontrolu restartu řady. Stav se čte až na
-     * `zapis.dispatcher` (souběh se `zkusZapsatZnacku`); instance rozhodnutí se mění jen při změně situace (op N-N1).
+     * `zapis.dispatcher` (souběh se `zapisZnackuInterne`); instance rozhodnutí se mění jen při změně situace (op N-N1).
      */
     internal suspend fun opakujKrok7(poOprave: VysledekKroku7? = null) {
         withContext(zapis.dispatcher) {
