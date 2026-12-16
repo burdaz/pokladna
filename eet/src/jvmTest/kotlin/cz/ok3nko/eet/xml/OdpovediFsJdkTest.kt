@@ -84,6 +84,21 @@ class OdpovediFsJdkTest {
     }
 
     @Test
+    fun overeneMutaceJdkTakePrijme() {
+        // diferenciálně: každá mutace pravé odpovědi, kterou náš kód ověří (nepodepsané změny obálky, Header, tokenu,
+        // SignatureValue), je kryptograficky platná i pro JDK – nepřijmeme nic, co JDK odmítne
+        var overenych = 0
+        for (m in OdpovediFsVektory.MUTACE) {
+            val xml = m.bajty()
+            val p = OvereniOdpovediFs.over(xml.decodeToString(), EetEnvironment.PLAYGROUND, KotvyFs.VYCHOZI)
+            if (p !is PodpisOdpovedi.Overen) continue
+            overenych++
+            assertTrue(jdkPlatny(xml), "${m.nazev}: náš kód ověřil, JDK podpis odmítl")
+        }
+        assertTrue(overenych >= 50, "ověřených mutací $overenych")
+    }
+
+    @Test
     fun kotvaIcaShodnaSJdk() {
         // pin a podpis mezilehlé kořenem 05/2022 nezávisle přes JCA
         val cf = CertificateFactory.getInstance("X.509")

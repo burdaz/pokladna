@@ -20,24 +20,37 @@ Vektory (všechny z pravé odpovědi PG `a_prijato`, Body beze změny):
      cizí vydavatel, stejné jméno jiný klíč, self-signed s atributy GFŘ, prošlá kotva.
   3. PROFIL – kryptograficky platné, ale mimo profil kroku 0: rsa-sha1, digest sha1, `InclusiveNamespaces`,
      druhá Reference, `Object`, `X509Data`.
+  4. SYNT s jiným Body (`synt_body_*`): Body upravené bajtově, DigestValue přepočtené (lxml c14n), SignedInfo
+     podepsané syntetickým klíčem – čas `dat_prij` (SEČ/SELČ, `Z`, zlomek sekundy, chybí, bez zóny) u mezí platnosti.
   Skutečné odpovědi PG (`vektory/odpovedi-pg`) jsou ve výstupu jen odkazem (`zdroj`), bajty má `C14nVektory`.
 
-Klíče syntetických certifikátů jsou efemérní (nikam se neukládají), výstup proto není deterministický.
+MUTACE (diferenciální fuzz Kotlin × Python): změny pravé odpovědi PG `a_prijato` (podpis FS beze změny) uložené jako
+seznam změn `od:po:Base64` proti jejím bajtům (difflib) – pojmenované (přesun Body, `wsu:Id`, druhá Signature,
+Reference, algoritmy, Transform, KeyInfo, BinarySecurityToken, Id bez NS, atributy navíc, text/komentáře/CDATA, DTD,
+nepodepsané změny) a náhodné se semínkem SEMINKO (záměrné rozdíly proti lxml vynechané, viz mutace_nahodne).
+Očekávání = verdikt nezávislého Pythonu (hrubý tvar); u pojmenovaných navíc přesný důvod Kotlinu. Mutace jsou
+deterministické (--kontrola je vyrobí znovu a porovná se souborem).
 
-`--kontrola`: pro každý vektor nezávislé přísné ověření (lxml exc-c14n, cryptography) v obou prostředích = hrubý
-tvar očekávání v souboru (OVEREN, OVEREN_CN_NEZNAME, JINE_PROSTREDI, NEOVEREN); tatáž očekávání (přesně, s důvodem)
-ověřuje Kotlin (`OdpovediFsVektoryTest`) – tím Kotlin = Python na všech vektorech (docs/37 kap. 10.2). Dále piny
-kotev a žádné EIČ. Kód 0 = shoda, 1 = rozdíl, 2 = chyba použití.
+Klíče syntetických certifikátů jsou efemérní (nikam se neukládají), výstup proto není deterministický (mimo MUTACE).
+
+`--kontrola`: pro každý vektor a mutaci nezávislé přísné ověření (lxml exc-c14n, cryptography) v obou prostředích =
+hrubý tvar očekávání v souboru (OVEREN, OVEREN_CN_NEZNAME, JINE_PROSTREDI, NEOVEREN); tatáž očekávání (přesně,
+s důvodem) ověřuje Kotlin (`OdpovediFsVektoryTest`) – tím Kotlin = Python na všech vektorech (docs/37 kap. 10.2).
+Dále piny kotev, otisk základu mutací, MUTACE = znovu vyrobené ze semínka a žádné EIČ. Kód 0 = shoda, 1 = rozdíl,
+2 = chyba použití.
 """
 import argparse
 import base64
 import copy
 import datetime
+import difflib
 import glob
 import hashlib
 import os
+import random
 import re
 import sys
+import warnings
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -46,6 +59,8 @@ from cryptography.x509.name import _ASN1Type
 from cryptography.x509.oid import ExtendedKeyUsageOID, ExtensionOID, NameOID, SignatureAlgorithmOID
 from lxml import etree
 
+# CN_VYDAVATELE_RIDICI je záměrně delší než ub-common-name (64)
+warnings.filterwarnings('ignore', message="Attribute's length must be")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gen_c14n_vectors import kt_argument  # noqa: E402 – sdílené formátování literálů
 
@@ -83,6 +98,21 @@ PODPIS_VYDAVATELE = {SignatureAlgorithmOID.RSA_WITH_SHA256, SignatureAlgorithmOI
 RE_EIC = re.compile(rb'CZ[0-9]{8,10}')
 RE_ID = re.compile(r'#[A-Za-z_][A-Za-z0-9._-]*\Z')
 UTC = datetime.timezone.utc
+# dat_prij jako EetFormat.parseDateTime: zlomek sekundy se zahodí (celé sekundy), zóna Z nebo ±hh:mm (≤ 14:00)
+RE_CAS = re.compile(r'([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(\.[0-9]{1,9})?'
+                    r'(Z|[+-][0-9]{2}:[0-9]{2})\Z')
+RE_POK = re.compile(r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}-'
+                    r'[0-9a-fA-F]{2}\Z')
+DAT_PRIJ_OD = datetime.datetime(2020, 1, 1, tzinfo=UTC)
+DAT_PRIJ_DO = datetime.datetime(2100, 1, 1, tzinfo=UTC)
+CN_TYPY = (_ASN1Type.UTF8String, _ASN1Type.PrintableString)  # docs/31 kap. 2.2: CN jen tyto, jinak vadný DER
+PARAMETRY_RSA = (b'', b'\x05\x00')  # parametry AlgorithmIdentifier RSA PKCS#1 v1.5: chybí nebo NULL
+SEMINKO = 20261216
+POCET_NAHODNYCH = 240
+# CN vydavatele mimo kotvy: C0 (NUL, ESC, CR, LF, TAB), DEL, C1 (NEL), bidi (RLO), ZWSP, LS, emoji (pár surogátů)
+# kolem 120. kódového bodu detailu; ≤ 256 B UTF-8 (limit hodnoty jména, docs/31 kap. 2.2)
+CN_VYDAVATELE_RIDICI = ('TEST\x00vydavatel\x1b[31m\u202eobraceny\u200b\u2028\x7f\x85\r\n\t' + 'Ž' * 80 +
+                        '\U0001F642' + 'x' * 20)
 
 
 def parser():
@@ -100,6 +130,75 @@ def b64_prisne(text):
     if base64.b64encode(b).decode() != s:
         raise ValueError('nekanonický Base64')
     return b
+
+
+def cas_prisne(text):
+    """`dat_prij` stejně přísně jako Kotlin (EetFormat.parseDateTime + rozsah parseru); None = neplatné."""
+    m = RE_CAS.match((text or '').strip(' \t\r\n'))
+    if not m:
+        return None
+    r, mes, d, h, mi, s, _zlomek, zona = m.groups()
+    try:
+        t = datetime.datetime(int(r), int(mes), int(d), int(h), int(mi), int(s), tzinfo=UTC)
+    except ValueError:
+        return None
+    if zona != 'Z':
+        oh, om = int(zona[1:3]), int(zona[4:6])
+        if om > 59 or oh * 60 + om > 14 * 60:
+            return None
+        t -= (-1 if zona[0] == '-' else 1) * datetime.timedelta(hours=oh, minutes=om)
+    return t if DAT_PRIJ_OD <= t < DAT_PRIJ_DO else None
+
+
+# ---------------------------------------------------------------- DER (jen úprava a kontrola AlgorithmIdentifier)
+
+def der_tlv(b, i):
+    """(tag, délka hlavičky, délka obsahu, konec) TLV na pozici i (jen krátká a dlouhá forma délky)."""
+    tag, d, h = b[i], b[i + 1], 2
+    if d & 0x80:
+        n = d & 0x7f
+        d, h = int.from_bytes(b[i + 2:i + 2 + n], 'big'), 2 + n
+    return tag, h, d, i + h + d
+
+
+def der_obsah(t):
+    _tag, h, d, _konec = der_tlv(t, 0)
+    return t[h:h + d]
+
+
+def der_deti(obsah):
+    deti, i = [], 0
+    while i < len(obsah):
+        k = der_tlv(obsah, i)[3]
+        deti.append(obsah[i:k])
+        i = k
+    return deti
+
+
+def der_obal(tag, obsah):
+    n = len(obsah)
+    if n < 0x80:
+        return bytes([tag, n]) + obsah
+    nb = n.to_bytes((n.bit_length() + 7) // 8, 'big')
+    return bytes([tag, 0x80 | len(nb)]) + nb + obsah
+
+
+def algoritmy_podpisu(der):
+    """(vnitřní AlgorithmIdentifier z tbsCertificate, vnější) jako DER TLV."""
+    tbs, alg, _podpis = der_deti(der_obsah(der))
+    return der_deti(der_obsah(tbs))[2], alg
+
+
+def preparametruj(der, klic_vydavatele, hash_alg, vnitrni, vnejsi):
+    """Certifikát s parametry AlgorithmIdentifier podpisu [vnitrni] v tbsCertificate a [vnejsi] venku (b'' = chybí),
+    tbsCertificate znovu podepsané [klic_vydavatele] (RSA PKCS#1 v1.5, [hash_alg])."""
+    tbs, alg, _podpis = der_deti(der_obsah(der))
+    oid = der_deti(der_obsah(alg))[0]
+    pole = der_deti(der_obsah(tbs))
+    pole[2] = der_obal(0x30, oid + vnitrni)
+    novy_tbs = der_obal(0x30, b''.join(pole))
+    podpis = klic_vydavatele.sign(novy_tbs, padding.PKCS1v15(), hash_alg())
+    return der_obal(0x30, novy_tbs + der_obal(0x30, oid + vnejsi) + der_obal(0x03, b'\x00' + podpis))
 
 
 # ---------------------------------------------------------------- nezávislé přísné ověření (docs/37 kap. 4, 6)
@@ -126,6 +225,8 @@ def _verdikt(raw, kotvy, prostredi):  # noqa: C901 – kroky v pořadí návrhu
         doc = etree.fromstring(raw, parser())
     except etree.XMLSyntaxError:
         ne('XML')
+    if doc.getroottree().docinfo.doctype:
+        ne('DOCTYPE')  # MiniXml DTD odmítá (XXE), lxml s load_dtd=False ho jen přeskočí
 
     def q(e):
         return (etree.QName(e).namespace, etree.QName(e).localname) if isinstance(e.tag, str) else None
@@ -228,6 +329,13 @@ def _verdikt(raw, kotvy, prostredi):  # noqa: C901 – kroky v pořadí návrhu
         ne('Base64/DER')
     if len(sv) or sv.attrib or len(der) > 8192:
         ne('SignatureValue/velikost')
+    # DER navíc proti cryptography (RFC 5280 4.1.1.2, docs/31 kap. 2.2): vnitřní = vnější AlgorithmIdentifier,
+    # CN subjektu i vydavatele jen UTF8String/PrintableString
+    vnitrni, vnejsi = algoritmy_podpisu(der)
+    if vnitrni != vnejsi:
+        ne('AlgorithmIdentifier vnitřní ≠ vnější')
+    if any(a.oid == NameOID.COMMON_NAME and a._type not in CN_TYPY for a in list(leaf.subject) + list(leaf.issuer)):
+        ne('typ řetězce CN')
     try:
         leaf.public_key().verify(podpis, c14n(si), padding.PKCS1v15(), hashes.SHA256())
     except Exception:  # noqa: BLE001 – jakákoli chyba = neplatný podpis
@@ -235,14 +343,22 @@ def _verdikt(raw, kotvy, prostredi):  # noqa: C901 – kroky v pořadí návrhu
 
     # see what is signed: hodnoty z kanonických bajtů Body
     b = etree.fromstring(kan_body, parser())
-    odp = [x for x in b if isinstance(x.tag, str)]
+    odp = [x for x in b if isinstance(x.tag, str) and etree.QName(x).localname in ('Odpoved', 'Fault')]
     if len(odp) != 1 or etree.QName(odp[0]).localname != 'Odpoved':
         ne('Odpoved')
-    hl = [x for x in odp[0] if isinstance(x.tag, str) and etree.QName(x).localname == 'Hlavicka']
-    po = [x for x in odp[0] if isinstance(x.tag, str) and etree.QName(x).localname == 'Potvrzeni']
-    if len(hl) != 1 or len(po) != 1 or not hl[0].get('dat_prij') or not po[0].get('pok'):
+
+    def deti_jmenem(e, jmeno):
+        return [x for x in e if isinstance(x.tag, str) and etree.QName(x).localname == jmeno]
+
+    hl, po = deti_jmenem(odp[0], 'Hlavicka'), deti_jmenem(odp[0], 'Potvrzeni')
+    if len(hl) != 1 or len(po) != 1 or deti_jmenem(odp[0], 'Chyba'):
         ne('Potvrzeni')
-    cas = datetime.datetime.fromisoformat(hl[0].get('dat_prij')).astimezone(UTC)
+    if not RE_POK.match(po[0].get('pok') or '') or \
+            (po[0].get('test') or 'false').strip(' \t\r\n') not in ('true', '1', 'false', '0'):
+        ne('pok/test')
+    cas = cas_prisne(hl[0].get('dat_prij'))
+    if cas is None:
+        ne('dat_prij')
 
     def aki(c):
         try:
@@ -261,7 +377,8 @@ def _verdikt(raw, kotvy, prostredi):  # noqa: C901 – kroky v pořadí návrhu
     if not kandidati:
         ne('vydavatel')
     kotva = kandidati[0]
-    if leaf.signature_algorithm_oid not in PODPIS_VYDAVATELE:
+    if leaf.signature_algorithm_oid not in PODPIS_VYDAVATELE or \
+            b''.join(der_deti(der_obsah(vnejsi))[1:]) not in PARAMETRY_RSA:
         ne('algoritmus vydavatele')
     try:
         kotva.public_key().verify(leaf.signature, leaf.tbs_certificate_bytes, padding.PKCS1v15(),
@@ -342,7 +459,9 @@ def jmeno(cn, o=O_GFR, ic=ORG_ID_GFR, o_typ=_ASN1Type.UTF8String):
 
 def ca(cn, od, do, klic=None, ski=None, vydavatel=None):
     klic = klic or rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    subjekt = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn), x509.NameAttribute(NameOID.COUNTRY_NAME, 'CZ'),
+    # _validate=False: CN s řídicími znaky a delší než 64 znaků (vydavatel v detailu odmítnutí, bz N7)
+    subjekt = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn, _validate=False),
+                         x509.NameAttribute(NameOID.COUNTRY_NAME, 'CZ'),
                          x509.NameAttribute(NameOID.ORGANIZATION_NAME, 'SYNTETICKY – jen test')])
     ski_ext = x509.SubjectKeyIdentifier(ski) if ski else x509.SubjectKeyIdentifier.from_public_key(klic.public_key())
     c = (x509.CertificateBuilder().subject_name(subjekt).issuer_name(vydavatel or subjekt)
@@ -357,9 +476,9 @@ def ca(cn, od, do, klic=None, ski=None, vydavatel=None):
 
 def leaf(vydavatel, klic_vydavatele, cas, cn=CN_PG, o=O_GFR, ic=ORG_ID_GFR, o_typ=_ASN1Type.UTF8String,
          politika=True, ku_ds=True, je_ca=False, nezname=False, bitu=2048, hash_alg=hashes.SHA512, pss=False,
-         od=None, do=None, self_signed=False):
+         od=None, do=None, self_signed=False, subjekt=None):
     klic = rsa.generate_private_key(public_exponent=65537, key_size=bitu)
-    subjekt = jmeno(cn, o, ic, o_typ)
+    subjekt = subjekt or jmeno(cn, o, ic, o_typ)
     od = od or cas - datetime.timedelta(days=191)
     do = do or cas + datetime.timedelta(days=174)
     vyd_klic = klic if self_signed else klic_vydavatele
@@ -404,6 +523,35 @@ def podepis(raw, klic, cert, uprav=None, hash_alg=hashes.SHA256, prefixy=None):
     sig = klic.sign(c14n(si, prefixy), padding.PKCS1v15(), hash_alg())
     najdi(doc, NS_DS, 'SignatureValue').text = base64.b64encode(sig).decode()
     return etree.tostring(doc, xml_declaration=True, encoding='UTF-8')
+
+
+def nahrad_jednou(text, co, cim):
+    if text.count(co) != 1:
+        raise SystemExit(f'„{co!r}“ není v textu právě jednou')
+    return text.replace(co, cim)
+
+
+def podepis_surove(raw, klic, der, body_nahrady=()):
+    """Kopie odpovědi a bez přeserializace: náhrady v Body (bajtově), DigestValue přepočtené z lxml c14n,
+    BST = [der], SignedInfo podepsané [klic] (RSA-SHA256)."""
+    m = re.search(rb'<soapenv:Body .*?</soapenv:Body>', raw, re.S)
+    body = m.group(0)
+    for co, cim in body_nahrady:
+        body = nahrad_jednou(body, co, cim)
+    x = raw[:m.start()] + body + raw[m.end():]
+    digest = base64.b64encode(hashlib.sha256(c14n(etree.fromstring(x, parser()).find(f'{{{NS_SOAP}}}Body'))).digest())
+    x = re.sub(rb'<DigestValue>[^<]*</DigestValue>', lambda _: b'<DigestValue>' + digest + b'</DigestValue>', x,
+               count=1)
+    x = re.sub(rb'(<wsse:BinarySecurityToken [^>]*>)[^<]*(</wsse:BinarySecurityToken>)',
+               lambda t: t.group(1) + base64.b64encode(der) + t.group(2), x, count=1)
+    sig = klic.sign(c14n(najdi(etree.fromstring(x, parser()), NS_DS, 'SignedInfo')), padding.PKCS1v15(),
+                    hashes.SHA256())
+    return re.sub(rb'<SignatureValue>[^<]*</SignatureValue>',
+                  lambda _: b'<SignatureValue>' + base64.b64encode(sig) + b'</SignatureValue>', x, count=1)
+
+
+def der_certifikatu(c):
+    return c.public_bytes(serialization.Encoding.DER)
 
 
 def xsw(raw):
@@ -481,6 +629,421 @@ def profil_upravy(raw):
     ]
 
 
+# ---------------------------------------------------------------- MUTACE (diferenciální fuzz Kotlin × Python)
+
+def mutace_pojmenovane(raw):  # noqa: C901 – katalog
+    """Pojmenované mutace pravé odpovědi a (podpis FS beze změny): (název, popis, bajty, přesný výsledek Kotlinu
+    v PLAYGROUND). V PRODUKCI: OVEREN → JINE_PROSTREDI (certifikát PG), NEOVEREN_* beze změny."""
+    def n(co, cim, x=raw):
+        return nahrad_jednou(x, co, cim)
+
+    m_body = re.search(rb'<soapenv:Body wsu:Id="([^"]+)">.*?</soapenv:Body>', raw, re.S)
+    body, bid = m_body.group(0), m_body.group(1)
+    m_tok = re.search(rb'<wsse:BinarySecurityToken wsu:Id="([^"]+)"[^>]*>([^<]+)</wsse:BinarySecurityToken>', raw)
+    token, tid, tb64 = m_tok.group(0), m_tok.group(1), m_tok.group(2)
+    sig = re.search(rb'<Signature xmlns="[^"]+">.*?</Signature>', raw, re.S).group(0)
+    sv64 = re.search(rb'<SignatureValue>([^<]+)</SignatureValue>', raw).group(1)
+    keyinfo = re.search(rb'<KeyInfo>.*?</KeyInfo>', raw, re.S).group(0)
+    strf = re.search(rb'<wsse:SecurityTokenReference .*?</wsse:SecurityTokenReference>', raw).group(0)
+    strref = re.search(rb'<wsse:Reference [^>]*/>', raw).group(0)
+    header = re.search(rb'<soapenv:Header>.*?</soapenv:Header>', raw, re.S).group(0)
+    decl = b'<?xml version="1.0" encoding="UTF-8"?>\n'
+    sec = b'<wsse:Security soapenv:mustUnderstand="1">'
+    podvrzene = re.sub(rb' wsu:Id="[^"]+"', b'', body).replace(b'pok="c', b'pok="d')
+    uri_b, uri_t = b'URI="#' + bid + b'"', b'URI="#' + tid + b'"'
+    c14n_el = b'<CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/>'
+    sm_el = b'<SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"/>'
+    tr_el = b'<Transform Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/>'
+    dm_el = b'<DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/>'
+    atr_tok = re.search(rb' EncodingType="[^"]+" ValueType="[^"]+"', token).group(0)
+    der = base64.b64decode(tb64)
+    ica_der = der_certifikatu(kotva_ica())
+
+    def zalom(b64, sirka, sep):
+        return sep.join(b64[i:i + sirka] for i in range(0, len(b64), sirka))
+
+    def tok_text(novy):
+        return n(b'>' + tb64 + b'<', b'>' + novy + b'<')
+
+    ok, st, rf, kl, al = 'OVEREN', 'NEOVEREN_STRUKTURA', 'NEOVEREN_REFERENCE', 'NEOVEREN_KLIC_INFO', \
+        'NEOVEREN_ALGORITMUS'
+    vp, dg, cn, pd = 'NEOVEREN_VICE_PODPISU', 'NEOVEREN_DIGEST', 'NEOVEREN_C14N', 'NEOVEREN_PODPIS'
+    wsu_decl = b' xmlns:u="' + NS_WSU.encode() + b'"'
+    return [
+        # -------- nepodepsané změny: podpis FS platí a hodnoty se nemění (docs/37 kap. 4.2 krok 7)
+        ('u_bez_deklarace', 'bez XML deklarace', n(decl, b''), ok),
+        ('u_bom', 'BOM UTF-8 na začátku', b'\xef\xbb\xbf' + raw, ok),
+        ('u_komentar_pred_korenem', 'komentář a PI před kořenem', n(decl, decl + b'<!--k--><?pi x?>\n'), ok),
+        ('u_komentar_za_korenem', 'komentář a PI za kořenem', raw + b'\n<!--k--><?pi x?>\n', ok),
+        ('u_crlf', 'konce řádků CRLF (i v SignedInfo; XML 1.0 §2.11)', raw.replace(b'\n', b'\r\n'), ok),
+        ('u_cr', 'konce řádků CR', raw.replace(b'\n', b'\r'), ok),
+        ('u_bile_v_obalce', 'bílé znaky mezi prvky obálky, Header, Security a KeyInfo',
+         n(b'</KeyInfo>', b'\n</KeyInfo>', n(b'<KeyInfo>', b'<KeyInfo>\n\t', n(b'</Signature>', b'</Signature>\n',
+           n(sec, sec + b'\n  ', n(b'<soapenv:Header>', b'<soapenv:Header>\n',
+             n(b'</soapenv:Header>', b'</soapenv:Header>\n\t',
+               n(b'</soapenv:Body>', b'</soapenv:Body>\n'))))))), ok),
+        ('u_bile_v_str', 'bílé znaky v SecurityTokenReference', n(strref, b'\n ' + strref + b' \n'), ok),
+        ('u_deklarace_navic_obalka', 'nepoužité deklarace NS a výchozí NS na Envelope',
+         n(b'<soapenv:Envelope ', b'<soapenv:Envelope xmlns:x="urn:x" xmlns="urn:vychozi" '), ok),
+        ('u_deklarace_na_body', 'nepoužitá deklarace a výchozí NS na Body (exc-c14n je nevykreslí)',
+         n(b'<soapenv:Body ', b'<soapenv:Body xmlns:x="urn:x" xmlns="urn:y" '), ok),
+        ('u_redeklarace_soapenv_body', 'Body znovu deklaruje soapenv (stejné URI)',
+         n(b'<soapenv:Body ', b'<soapenv:Body xmlns:soapenv="' + NS_SOAP.encode() + b'" '), ok),
+        ('u_redeklarace_wsu_body', 'Body znovu deklaruje wsu (stejné URI)',
+         n(b'<soapenv:Body ', b'<soapenv:Body xmlns:wsu="' + NS_WSU.encode() + b'" '), ok),
+        ('u_prefix_obalky', 'Envelope s jiným prefixem téhož URI',
+         n(b'</soapenv:Envelope>', b'</S:Envelope>',
+           n(b'<soapenv:Envelope ', b'<S:Envelope xmlns:S="' + NS_SOAP.encode() + b'" ')), ok),
+        ('u_header_alias_soap', 'Header s prefixem soap (alias URI soapenv)',
+         n(b'</soapenv:Header>', b'</soap:Header>', n(b'<soapenv:Header>', b'<soap:Header>')), ok),
+        ('u_signature_s_prefixem', 'Signature s prefixem ds, děti ve výchozím NS',
+         n(b'</Signature>', b'</ds:Signature>', n(b'<Signature xmlns=', b'<ds:Signature xmlns=')), ok),
+        ('u_str_bez_xmlns_prazdne', 'SecurityTokenReference bez xmlns=""', n(b' xmlns=""', b''), ok),
+        ('u_str_jiny_vychozi', 'SecurityTokenReference s jiným výchozím NS', n(b' xmlns=""', b' xmlns="urn:x"'), ok),
+        ('u_mustunderstand_alias', 'mustUnderstand s prefixem soap', n(b'soapenv:mustUnderstand', b'soap:mustUnderstand'),
+         ok),
+        ('u_mustunderstand_0', 'mustUnderstand="0"', n(b'mustUnderstand="1"', b'mustUnderstand="0"'), ok),
+        ('u_bez_mustunderstand', 'Security bez mustUnderstand', n(b' soapenv:mustUnderstand="1"', b''), ok),
+        # docs/37 kap. 4.2: bílé znaky XML se před dekódováním Base64 odstraní → MIME zalomení přijmout
+        ('u_bst_mime_crlf', 'BinarySecurityToken s MIME zalomením CRLF po 76 znacích (docs/37 kap. 4.2)',
+         tok_text(b'\r\n' + zalom(tb64, 76, b'\r\n') + b'\r\n'), ok),
+        ('u_bst_lf_64', 'BinarySecurityToken zalomený LF po 64 znacích (PEM)', tok_text(zalom(tb64, 64, b'\n')), ok),
+        ('u_bst_mezery_taby', 'BinarySecurityToken s mezerami a tabulátory', tok_text(b' \t' + zalom(tb64, 4, b' ') +
+                                                                                     b'\t '), ok),
+        ('u_bst_odkazy_crlf', 'BinarySecurityToken zalomený znakovými odkazy &#13;&#10;',
+         tok_text(zalom(tb64, 76, b'&#13;&#10;')), ok),
+        ('u_bst_odkaz_znaku', 'první znak BinarySecurityToken jako znakový odkaz',
+         tok_text(b'&#%d;' % tb64[0] + tb64[1:]), ok),
+        ('u_sv_mime_crlf', 'SignatureValue s MIME zalomením CRLF po 76 znacích',
+         n(b'>' + sv64 + b'<', b'>\r\n' + zalom(sv64, 76, b'\r\n') + b'\r\n<'), ok),
+        ('u_bst_poradi_atributu', 'BinarySecurityToken s jiným pořadím atributů',
+         n(b'<wsse:BinarySecurityToken wsu:Id="' + tid + b'"' + atr_tok + b'>',
+           b'<wsse:BinarySecurityToken' + atr_tok + b' wsu:Id="' + tid + b'">'), ok),
+        ('u_bst_jiny_prefix', 'BinarySecurityToken a wsu:Id s jinými prefixy týchž URI',
+         n(b'</wsse:BinarySecurityToken>', b'</t:BinarySecurityToken>',
+           n(b'<wsse:BinarySecurityToken wsu:Id=', b'<t:BinarySecurityToken xmlns:t="' + NS_WSSE.encode() + b'"' +
+             wsu_decl + b' u:Id=')), ok),
+        ('u_apostrofy_str', 'atributy wsse:Reference v apostrofech', n(strref, strref.replace(b'"', b"'")), ok),
+        ('u_odkaz_v_uri_str', 'URI v SecurityTokenReference se znakovým odkazem',
+         n(uri_t, uri_t.replace(b'-', b'&#45;', 1)), ok),
+        ('u_odkaz_v_uri_reference', 'URI v podepsané Reference se znakovým odkazem (c14n stejné)',
+         n(uri_b, uri_b.replace(b'-', b'&#45;', 1)), ok),
+        ('u_si_par_misto_prazdneho', 'prázdné prvky SignedInfo jako pár tagů (c14n stejné)',
+         n(c14n_el, c14n_el[:-2] + b'></CanonicalizationMethod>'), ok),
+        ('u_si_redundantni_xmlns', 'SignedInfo znovu deklaruje výchozí NS (stejné URI)',
+         n(b'<SignedInfo>', b'<SignedInfo xmlns="' + NS_DS.encode() + b'">'), ok),
+        ('u_si_redundantni_xmlns_dite', 'Transform znovu deklaruje výchozí NS (stejné URI)',
+         n(tr_el, tr_el.replace(b'<Transform ', b'<Transform xmlns="' + NS_DS.encode() + b'" ')), ok),
+        ('u_si_nepouzita_deklarace', 'nepoužitá deklarace na SignedInfo', n(b'<SignedInfo>', b'<SignedInfo '
+                                                                            b'xmlns:x="urn:x">'), ok),
+        ('u_body_par_misto_prazdneho', 'Hlavicka jako pár tagů', n(b'+01:00"/>', b'+01:00"></eet:Hlavicka>'), ok),
+        ('u_body_apostrofy', 'pok v apostrofech', n(b'pok="c', b"pok='c", n(b'-ff" test', b"-ff' test")), ok),
+        ('u_body_poradi_atributu', 'test před pok', n(b'pok="c', b'test="true" pok="c', n(b' test="true"', b'')), ok),
+        ('u_body_znakove_odkazy', 'pok a uuid_zpravy se znakovými odkazy',
+         n(b'pok="c05178b7-', b'pok="c05178b7&#45;', n(b'uuid_zpravy="33a4', b'uuid_zpravy="&#51;3a4')), ok),
+        ('u_body_mezery_v_tagu', 'mezery a LF mezi atributy a před />',
+         n(b'<eet:Potvrzeni pok=', b'<eet:Potvrzeni\n  pok=', n(b'test="true"/>', b'test="true"  />')), ok),
+        ('u_body_mezera_v_koncovem_tagu', 'mezera v koncovém tagu', n(b'</eet:Odpoved>', b'</eet:Odpoved >'), ok),
+        ('u_odpoved_redundantni_eet', 'Odpoved znovu deklaruje eet (stejné URI)',
+         n(b'<eet:Odpoved>', b'<eet:Odpoved xmlns:eet="http://fs.gov.cz/eet/schema/v4">'), ok),
+        ('u_eet_jen_na_odpovedi', 'deklarace eet přesunutá z Envelope na Odpoved',
+         n(b'<eet:Odpoved>', b'<eet:Odpoved xmlns:eet="http://fs.gov.cz/eet/schema/v4">',
+           n(b' xmlns:eet="http://fs.gov.cz/eet/schema/v4"', b'')), ok),
+        ('u_body_hex_odkazy', 'pok s hexadecimálním znakovým odkazem', n(b'pok="c05178b7-', b'pok="c05178b7&#x2d;'), ok),
+        ('u_body_mezera_pred_gt', 'mezera a LF před > v tagu Body',
+         n(b'<soapenv:Body wsu:Id="' + bid + b'">', b'<soapenv:Body\n wsu:Id="' + bid + b'" >'), ok),
+        ('u_si_lf_v_tagu', 'LF a mezery mezi jménem a atributem v podepsané Reference',
+         n(b'<Reference ' + uri_b, b'<Reference\n      ' + uri_b), ok),
+        ('u_si_apostrofy', 'atribut SignatureMethod v apostrofech', n(sm_el, sm_el.replace(b'"', b"'")), ok),
+
+        # -------- přesun Body (XSW)
+        ('r_body_pred_header', 'Body před Header', n(header + body, body + header), st),
+        ('r_body_v_security', 'podepsané Body v Security, podvržené v obálce',
+         n(b'</Signature></wsse:Security>', b'</Signature>' + body + b'</wsse:Security>', n(body, podvrzene)), st),
+        ('r_body_v_headeru_pred_security', 'podepsané Body první v Header, podvržené v obálce',
+         n(b'<soapenv:Header>', b'<soapenv:Header>' + body, n(body, podvrzene)), st),
+        ('r_body_jen_v_headeru', 'podepsané Body v Header, obálka bez Body',
+         n(b'</soapenv:Header>' + body, body + b'</soapenv:Header>'), st),
+        ('r_body_v_keyinfo', 'podepsané Body v KeyInfo, podvržené v obálce',
+         n(b'</KeyInfo>', body + b'</KeyInfo>', n(body, podvrzene)), st),
+        ('r_body_v_obalovem_prvku', 'Body zabalené do cizího prvku',
+         n(body, b'<x:Obal xmlns:x="urn:x">' + body + b'</x:Obal>'), st),
+        ('r_body_soap12', 'Body v NS SOAP 1.2',
+         n(b'</soapenv:Body>', b'</s12:Body>',
+           n(b'<soapenv:Body ', b'<s12:Body xmlns:s12="http://www.w3.org/2003/05/soap-envelope" ')), st),
+        ('r_obalka_soap12', 'celá obálka v NS SOAP 1.2',
+         n(b'xmlns:soapenv="' + NS_SOAP.encode(), b'xmlns:soapenv="http://www.w3.org/2003/05/soap-envelope'), st),
+        ('r_body_alias_soap', 'Body s prefixem soap (c14n vykreslí jiný prefix)',
+         n(b'</soapenv:Body>', b'</soap:Body>', n(b'<soapenv:Body ', b'<soap:Body ')), dg),
+
+        # -------- wsu:Id
+        ('r_body_bez_id', 'Body bez wsu:Id', n(b'<soapenv:Body wsu:Id="' + bid + b'"', b'<soapenv:Body'), rf),
+        ('r_token_bez_id', 'BinarySecurityToken bez wsu:Id', n(b' wsu:Id="' + tid + b'"', b''), kl),
+        ('r_token_id_body', 'BinarySecurityToken s Id Body, STR na něj (duplicitní wsu:Id)',
+         n(uri_t, uri_b, n(b' wsu:Id="' + tid + b'"', b' wsu:Id="' + bid + b'"')), rf),
+        ('r_id_body_na_str', 'wsu:Id Body zdvojené na SecurityTokenReference',
+         n(b'<wsse:SecurityTokenReference ', b'<wsse:SecurityTokenReference wsu:Id="' + bid + b'" '), rf),
+        ('r_id_body_na_signaturevalue', 'wsu:Id Body zdvojené na SignatureValue',
+         n(b'<SignatureValue>', b'<SignatureValue wsu:Id="' + bid + b'">'), rf),
+        ('r_id_body_na_header', 'wsu:Id Body zdvojené na Header',
+         n(b'<soapenv:Header>', b'<soapenv:Header wsu:Id="' + bid + b'">'), st),
+        ('r_id_body_na_obalce', 'wsu:Id Body zdvojené na Envelope',
+         n(b'<soapenv:Envelope ', b'<soapenv:Envelope wsu:Id="' + bid + b'" '), st),
+        ('r_id_body_na_security', 'wsu:Id Body zdvojené na Security',
+         n(sec, sec.replace(b'>', b' wsu:Id="' + bid + b'">')), st),
+        ('r_id_body_na_signature', 'wsu:Id Body zdvojené na Signature',
+         n(b'<Signature xmlns=', b'<Signature wsu:Id="' + bid + b'" xmlns='), st),
+        ('r_id_body_na_signedinfo', 'wsu:Id na SignedInfo', n(b'<SignedInfo>', b'<SignedInfo wsu:Id="si">'), st),
+        ('r_id_tokenu_jine', 'BinarySecurityToken s jiným wsu:Id než STR',
+         n(b' wsu:Id="' + tid + b'"', b' wsu:Id="SecurityToken-x"'), kl),
+        ('r_id_body_jiny_prefix', 'wsu:Id Body s jiným prefixem (c14n vykreslí jiný prefix)',
+         n(b'<soapenv:Body wsu:Id=', b'<soapenv:Body' + wsu_decl + b' u:Id='), dg),
+        ('r_uri_jina_velikost', 'Reference URI s velkými písmeny', n(uri_b, uri_b.upper()), rf),
+        ('r_wsu_id_na_strref', 'wsu:Id navíc na wsse:Reference', n(b'<wsse:Reference ', b'<wsse:Reference '
+                                                                     b'wsu:Id="r" '), kl),
+
+        # -------- Id bez NS
+        ('r_id_bez_ns_body', 'Body s Id bez NS místo wsu:Id', n(b'<soapenv:Body wsu:Id=', b'<soapenv:Body Id='), st),
+        ('r_id_bez_ns_token', 'BinarySecurityToken s Id bez NS', n(b' wsu:Id="' + tid + b'"', b' Id="' + tid + b'"'),
+         st),
+        ('r_ID_na_tokenu', 'ID navíc na BinarySecurityToken', n(b'<wsse:BinarySecurityToken ',
+                                                                 b'<wsse:BinarySecurityToken ID="t" '), st),
+        ('r_id_na_keyinfo', 'Id na KeyInfo', n(b'<KeyInfo>', b'<KeyInfo Id="k">'), st),
+        ('r_id_cizi_ns_token', 'x:Id v cizím NS na BinarySecurityToken',
+         n(b'<wsse:BinarySecurityToken ', b'<wsse:BinarySecurityToken xmlns:x="urn:x" x:Id="t" '), st),
+
+        # -------- druhá Signature
+        ('r_signature_v_body', 'Signature v podepsaném Body',
+         n(b'<eet:Odpoved>', b'<eet:Odpoved><Signature xmlns="urn:x"/>'), vp),
+        ('r_signature_cizi_ns', 'prázdná Signature v cizím NS v Header',
+         n(b'<soapenv:Header>', b'<soapenv:Header><x:Signature xmlns:x="urn:x"/>'), vp),
+        ('r_signature_kopie_v_headeru', 'kopie Signature v Header za Security',
+         n(b'</wsse:Security>', b'</wsse:Security>' + sig), vp),
+        ('r_signature_mimo_security', 'Signature v Header mimo Security',
+         n(b'</wsse:Security>', b'</wsse:Security>' + sig, n(sig, b'')), st),
+        ('r_signature_pred_tokenem', 'Signature před BinarySecurityToken', n(token + sig, sig + token), st),
+
+        # -------- Reference na jiný prvek
+        ('r_ref_na_token', 'Reference na BinarySecurityToken', n(uri_b, uri_t), rf),
+        ('r_ref_prazdna', 'Reference URI=""', n(uri_b, b'URI=""'), rf),
+        ('r_ref_xpointer', 'Reference URI="#xpointer(/)"', n(uri_b, b'URI="#xpointer(/)"'), rf),
+        ('r_ref_bez_krizku', 'Reference URI bez #', n(uri_b, b'URI="' + bid + b'"'), rf),
+        ('r_ref_mezera', 'Reference URI s mezerou na konci', n(uri_b, b'URI="#' + bid + b' "'), rf),
+        ('r_ref_dva_krizky', 'Reference URI ##', n(uri_b, b'URI="##' + bid + b'"'), rf),
+        ('r_ref_bez_uri', 'Reference bez URI', n(b' ' + uri_b, b''), rf),
+        ('r_ref_type', 'Reference s atributem Type', n(uri_b, uri_b + b' Type="' + NS_DS.encode() + b'Object"'), rf),
+
+        # -------- algoritmy
+        ('r_alg_c14n_inkluzivni', 'CanonicalizationMethod c14n 1.0',
+         n(c14n_el, b'<CanonicalizationMethod Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315"/>'), al),
+        ('r_alg_c14n_s_komentari', 'CanonicalizationMethod exc-c14n WithComments',
+         n(c14n_el, c14n_el.replace(b'c14n#"', b'c14n#WithComments"')), al),
+        ('r_alg_rsa_sha512', 'SignatureMethod rsa-sha512', n(sm_el, sm_el.replace(b'sha256', b'sha512')), al),
+        ('r_alg_hmac', 'SignatureMethod hmac-sha1',
+         n(sm_el, b'<SignatureMethod Algorithm="http://www.w3.org/2000/09/xmldsig#hmac-sha1"/>'), al),
+        ('r_alg_hmac_delka', 'SignatureMethod s HMACOutputLength',
+         n(sm_el, sm_el[:-2] + b'><HMACOutputLength>8</HMACOutputLength></SignatureMethod>'), al),
+        ('r_alg_digest_sha512', 'DigestMethod sha512', n(dm_el, dm_el.replace(b'sha256', b'sha512')), al),
+        ('r_alg_digest_sha1', 'DigestMethod sha1',
+         n(dm_el, b'<DigestMethod Algorithm="http://www.w3.org/2000/09/xmldsig#sha1"/>'), al),
+        ('r_alg_mezera', 'Algorithm s mezerou na konci', n(sm_el, sm_el.replace(b'sha256"', b'sha256 "')), al),
+        ('r_alg_atribut_navic', 'CanonicalizationMethod s atributem navíc', n(c14n_el, c14n_el[:-2] + b' x="1"/>'),
+         al),
+
+        # -------- Transform navíc
+        ('r_transform_enveloped', 'Transform enveloped-signature místo exc-c14n',
+         n(tr_el, b'<Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"/>'), al),
+        ('r_transform_navic', 'druhý Transform enveloped-signature',
+         n(tr_el, b'<Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"/>' + tr_el), al),
+        ('r_transform_dvakrat', 'exc-c14n dvakrát', n(tr_el, tr_el + tr_el), al),
+        ('r_transform_xpath', 'Transform s XPath', n(tr_el, tr_el[:-2] + b'><XPath>1</XPath></Transform>'), al),
+        ('r_transform_inclusive_ns', 'Transform s InclusiveNamespaces',
+         n(tr_el, tr_el[:-2] + b'><ec:InclusiveNamespaces xmlns:ec="' + NS_EC.encode() + b'" PrefixList="eet"/>'
+           b'</Transform>'), al),
+        ('r_bez_transforms', 'Reference bez Transforms',
+         re.sub(rb'<Transforms>.*?</Transforms>\s*', b'', raw, count=1, flags=re.S), st),
+
+        # -------- KeyInfo jiný tvar
+        ('r_ki_keyname', 'KeyInfo s KeyName', n(keyinfo, b'<KeyInfo><KeyName>FS</KeyName></KeyInfo>'), kl),
+        ('r_ki_x509data', 'KeyInfo s X509Data (tentýž certifikát)',
+         n(keyinfo, b'<KeyInfo><X509Data><X509Certificate>' + tb64 + b'</X509Certificate></X509Data></KeyInfo>'), kl),
+        ('r_ki_keyvalue', 'KeyInfo s KeyValue', n(keyinfo, b'<KeyInfo><KeyValue/></KeyInfo>'), kl),
+        ('r_ki_prazdny', 'prázdné KeyInfo', n(keyinfo, b'<KeyInfo/>'), kl),
+        ('r_ki_dva_str', 'dvě SecurityTokenReference', n(strf, strf + strf), kl),
+        ('r_ki_keyidentifier', 'STR s KeyIdentifier',
+         n(strref, b'<wsse:KeyIdentifier ValueType="' + VT_X509V3.encode() + b'">' + tb64[:20] +
+           b'</wsse:KeyIdentifier>'), kl),
+        ('r_ki_embedded', 'STR s Embedded kopií tokenu (duplicitní wsu:Id)',
+         n(strref, b'<wsse:Embedded>' + token + b'</wsse:Embedded>'), rf),
+        ('r_ki_str_bez_valuetype', 'wsse:Reference bez ValueType', n(strref, re.sub(rb' ValueType="[^"]+"', b'',
+                                                                                     strref)), kl),
+        ('r_ki_str_valuetype_jiny', 'wsse:Reference s ValueType PKCS7',
+         n(strref, strref.replace(b'#X509v3', b'#X509PKIPathv1')), kl),
+        ('r_ki_str_uri_bez_krizku', 'wsse:Reference URI bez #', n(uri_t, b'URI="' + tid + b'"'), kl),
+        ('r_ki_str_dite', 'wsse:Reference s dítětem', n(strref, strref[:-2] + b'><x:a xmlns:x="urn:x"/>'
+                                                                               b'</wsse:Reference>'), kl),
+        ('r_ki_text', 'text v KeyInfo', n(b'<KeyInfo>', b'<KeyInfo>x'), kl),
+
+        # -------- BinarySecurityToken jinde nebo jinak
+        ('r_bst_v_headeru', 'BinarySecurityToken v Header před Security', n(sec + token, token + sec), st),
+        ('r_bst_za_security', 'BinarySecurityToken v Header za Security',
+         n(b'</wsse:Security>', b'</wsse:Security>' + token, n(token, b'')), st),
+        ('r_bst_v_signature', 'BinarySecurityToken v Signature za KeyInfo',
+         n(b'</KeyInfo></Signature>', b'</KeyInfo>' + token + b'</Signature>', n(token, b'')), st),
+        ('r_bst_misto_str', 'BinarySecurityToken v KeyInfo místo STR',
+         n(strf, token, n(token + sig, sig)), st),
+        ('r_bst_cizi_ns', 'BinarySecurityToken v cizím NS',
+         n(b'</wsse:BinarySecurityToken>', b'</x:BinarySecurityToken>',
+           n(b'<wsse:BinarySecurityToken ', b'<x:BinarySecurityToken xmlns:x="urn:x" ')), st),
+        ('r_bst_encoding_jiny', 'EncodingType HexBinary', n(b'#Base64Binary"', b'#HexBinary"'), kl),
+        ('r_bst_valuetype_jiny', 'ValueType tokenu PKCS7', n(b'#X509v3">' + tb64, b'#PKCS7">' + tb64), kl),
+        ('r_bst_bez_encodingtype', 'BinarySecurityToken bez EncodingType',
+         n(re.search(rb' EncodingType="[^"]+"', token).group(0), b''), kl),
+        ('r_bst_url_safe', 'Base64 URL-safe abeceda', tok_text(tb64.replace(b'+', b'-').replace(b'/', b'_')), kl),
+        ('r_bst_bez_paddingu', 'Base64 bez výplně =', tok_text(tb64.rstrip(b'=')) if tb64.endswith(b'=') else
+         tok_text(tb64 + b'='), kl),
+        ('r_bst_padding_uprostred', 'Base64 ze dvou částí s výplní uprostřed',
+         tok_text(base64.b64encode(der[:100]) + base64.b64encode(der[100:])), kl),
+        ('r_bst_nbsp', 'NBSP (&#160;) v Base64', tok_text(tb64[:40] + b'&#160;' + tb64[40:]), kl),
+        ('r_bst_amp', 'znak & v Base64', tok_text(tb64[:40] + b'&amp;' + tb64[40:]), kl),
+        ('r_bst_prazdny', 'prázdný BinarySecurityToken', tok_text(b''), kl),
+        ('r_bst_jiny_certifikat', 'BinarySecurityToken = mezilehlá I.CA (jiný klíč)',
+         tok_text(base64.b64encode(ica_der)), pd),
+
+        # -------- atributy navíc
+        ('r_attr_envelope_encodingstyle', 'soapenv:encodingStyle na Envelope',
+         n(b'<soapenv:Envelope ', b'<soapenv:Envelope soapenv:encodingStyle="urn:x" '), st),
+        ('r_attr_header', 'atribut na Header', n(b'<soapenv:Header>', b'<soapenv:Header a="1">'), st),
+        ('r_attr_security_actor', 'soapenv:actor na Security', n(sec, sec.replace(b'>', b' soapenv:actor="x">')), st),
+        ('r_attr_security_cizi', 'x:a na Security', n(sec, sec.replace(b'>', b' xmlns:x="urn:x" x:a="1">')), st),
+        ('r_attr_bst', 'atribut navíc na BinarySecurityToken', n(b'<wsse:BinarySecurityToken ',
+                                                                  b'<wsse:BinarySecurityToken a="1" '), kl),
+        ('r_attr_signature', 'atribut na Signature', n(b'<Signature xmlns=', b'<Signature a="1" xmlns='), st),
+        ('r_attr_signaturevalue', 'atribut na SignatureValue', n(b'<SignatureValue>', b'<SignatureValue a="1">'),
+         st),
+        ('r_attr_keyinfo', 'atribut na KeyInfo', n(b'<KeyInfo>', b'<KeyInfo a="1">'), kl),
+        ('r_attr_str', 'atribut na SecurityTokenReference', n(b'<wsse:SecurityTokenReference ',
+                                                               b'<wsse:SecurityTokenReference a="1" '), kl),
+        ('r_attr_str_tokentype', 'wsse11:TokenType na SecurityTokenReference',
+         n(b'<wsse:SecurityTokenReference ', b'<wsse:SecurityTokenReference xmlns:w11="urn:w11" w11:TokenType="x" '),
+         kl),
+        ('r_attr_strref', 'atribut na wsse:Reference', n(b'<wsse:Reference ', b'<wsse:Reference a="1" '), kl),
+        ('r_attr_body', 'atribut na Body', n(b'<soapenv:Body ', b'<soapenv:Body a="1" '), st),
+        ('r_attr_body_xml_lang', 'xml:lang na Body', n(b'<soapenv:Body ', b'<soapenv:Body xml:lang="cs" '), st),
+        ('r_attr_body_cizi', 'x:a na Body', n(b'<soapenv:Body ', b'<soapenv:Body xmlns:x="urn:x" x:a="1" '), st),
+        ('r_attr_odpoved_xml_lang', 'xml:lang v podepsaném podstromu', n(b'<eet:Odpoved>',
+                                                                          b'<eet:Odpoved xml:lang="cs">'), cn),
+
+        # -------- text, komentáře, CDATA, PI mimo profil
+        ('r_text_v_obalce', 'text v Envelope', n(b'</soapenv:Header>', b'</soapenv:Header>x'), st),
+        ('r_text_v_headeru', 'text v Header', n(b'<soapenv:Header>', b'<soapenv:Header>x'), st),
+        ('r_text_v_security', 'text v Security', n(sec, sec + b'x'), st),
+        ('r_text_v_signature', 'text v Signature', n(b'</SignatureValue>', b'</SignatureValue>x'), st),
+        ('r_komentar_v_obalce', 'komentář v Envelope', n(b'</soapenv:Header>', b'</soapenv:Header><!--k-->'), st),
+        ('r_komentar_v_headeru', 'komentář v Header', n(b'<soapenv:Header>', b'<soapenv:Header><!--k-->'), st),
+        ('r_komentar_v_security', 'komentář v Security', n(sec, sec + b'<!--k-->'), st),
+        ('r_pi_v_signature', 'PI v Signature', n(b'</SignatureValue>', b'</SignatureValue><?pi x?>'), st),
+        ('r_komentar_v_keyinfo', 'komentář v KeyInfo', n(b'<KeyInfo>', b'<KeyInfo><!--k-->'), kl),
+        ('r_komentar_v_str', 'komentář v SecurityTokenReference', n(strref, b'<!--k-->' + strref), kl),
+        ('r_komentar_v_strref', 'komentář v wsse:Reference', n(strref, strref[:-2] + b'><!--k--></wsse:Reference>'),
+         kl),
+        ('r_komentar_v_bst', 'komentář v BinarySecurityToken', tok_text(tb64[:40] + b'<!--k-->' + tb64[40:]), kl),
+        ('r_cdata_v_bst', 'Base64 tokenu v CDATA', tok_text(b'<![CDATA[' + tb64 + b']]>'), kl),
+        ('r_cdata_v_signaturevalue', 'SignatureValue v CDATA', n(b'>' + sv64 + b'<', b'><![CDATA[' + sv64 + b']]><'),
+         pd),
+
+        # -------- DTD a dokument
+        ('r_doctype', 'DOCTYPE bez entit', n(decl, decl + b'<!DOCTYPE soapenv:Envelope>\n'), st),
+        ('r_doctype_entita', 'DOCTYPE s interní entitou', n(decl, decl + b'<!DOCTYPE x [<!ENTITY e "a">]>\n'), st),
+        ('r_dva_koreny', 'druhý kořenový prvek', raw + b'<x/>', st),
+        ('r_text_za_korenem', 'text za kořenem', raw + b'x', st),
+    ]
+
+
+def jen_neplatne_uri_ns(x):
+    """lxml odmítne dokument jen kvůli neplatnému URI jmenného prostoru (libxml2 WAR_NS_URI)."""
+    p = parser()
+    try:
+        etree.fromstring(x, p)
+        return False
+    except etree.XMLSyntaxError:
+        # log parseru (ne e.error_log: ten může nést i chyby předchozích parsování)
+        log = list(p.error_log)
+        return len(log) > 0 and all(z.type_name == 'WAR_NS_URI' for z in log)
+
+
+def mutace_nahodne(raw, pocet=POCET_NAHODNYCH, seminko=SEMINKO):
+    """Náhodné bajtové mutace (smazání, vložení, záměna znaku z abecedy XML) se semínkem, změny v okně ±16 B.
+
+    Záměrné rozdíly Kotlin × lxml, které do fuzzu nepatří (Kotlin je řeší jinde, viz OvereniOdpovediFsOkrajeTest):
+    - XML deklarace: Kotlin dostává text dekódovaný transportem jako UTF-8 a deklaraci přeskočí jako PI (kódování
+      z ní nečte), lxml ji vyhodnocuje (`encoding="UTF-"` odmítne) → pozice až od Envelope;
+    - URI jmenného prostoru: Kotlin (MiniXml, exc-c14n) bere URI jako řetězec, lxml odmítne syntakticky neplatné URI
+      (WAR_NS_URI) i v nepoužité deklaraci → takové mutace se přeskočí.
+    85 % pozic mimo Base64 (token, SignatureValue, DigestValue), aby mutace zasahovaly strukturu."""
+    rnd = random.Random(seminko)
+    abeceda = b'<>&"\'=:;/ \n\t#x-'
+    zacatek = raw.index(b'<soapenv:Envelope')
+    base64_pozice = set()
+    for m in re.finditer(rb'>([A-Za-z0-9+/=]{20,})<', raw):
+        base64_pozice.update(range(m.start(1), m.end(1)))
+    mimo = [p for p in range(zacatek, len(raw)) if p not in base64_pozice]
+    uvnitr = sorted(base64_pozice)
+    out = []
+    while len(out) < pocet:
+        i = len(out)
+        b = bytearray(raw)
+        stred = rnd.choice(mimo) if rnd.random() < 0.85 else rnd.choice(uvnitr)
+        for _ in range(rnd.randint(1, 3)):
+            # změny blízko sebe (okno ±16 B): záznam v souboru zůstane malý
+            p = min(max(stred + rnd.randint(-16, 16), zacatek), len(b) - 1)
+            op = rnd.randrange(3)
+            if op == 0:
+                del b[p]
+            elif op == 1:
+                b.insert(p, rnd.choice(abeceda))
+            else:
+                b[p] = rnd.choice(abeceda)
+        if not jen_neplatne_uri_ns(bytes(b)):
+            out.append((f'n{i:03d}', '', bytes(b), None))
+    return out
+
+
+def zmeny(a, b):
+    """Změny a → b jako text `od:po:Base64(vložit)` oddělené `;` (pozice v a, vzestupně, nepřekrývají se)."""
+    ops = difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes()
+    return ';'.join(f'{i1}:{i2}:{base64.b64encode(b[j1:j2]).decode()}' for tag, i1, i2, j1, j2 in ops if tag != 'equal')
+
+
+def aplikuj(a, text):
+    """Inverze [zmeny] (stejně jako Kotlin v OdpovediFsVektoryTest)."""
+    out, pos = [], 0
+    for z in text.split(';') if text else []:
+        od, po, b64 = z.split(':')
+        od, po = int(od), int(po)
+        if od < pos or po < od or po > len(a):
+            raise ValueError(f'změna {od}:{po} mimo pořadí nebo rozsah')
+        out += [a[pos:od], base64.b64decode(b64, validate=True)]
+        pos = po
+    return b''.join(out + [a[pos:]])
+
+
+def mutace(raw, ica):
+    """MUTACE: (název, popis, změny, pg, produkce); pg/produkce = přesný výsledek Kotlinu u pojmenovaných (Python ho
+    ověří v hrubém tvaru), u náhodných hrubý verdikt Pythonu."""
+    out = []
+    for nazev, popis, x, kotlin in mutace_pojmenovane(raw) + mutace_nahodne(raw):
+        if kotlin is None:
+            pg, pr = (verdikt(x, ica, p).split(':')[0] for p in ('PLAYGROUND', 'PRODUKCE'))
+        else:
+            pg, pr = kotlin, ('JINE_PROSTREDI' if kotlin == 'OVEREN' else kotlin)
+        z = zmeny(raw, x)
+        if aplikuj(raw, z) != x:
+            raise SystemExit(f'{nazev}: změny nevratné')
+        out.append((nazev, popis, z, pg, pr))
+    return out
+
+
 def generuj(koren_der):
     if hashlib.sha256(koren_der).hexdigest() != PIN_KOREN:
         raise SystemExit('--koren-ica: otisk nesedí s I.CA Root CA/RSA 05/2022 (docs/37 kap. 6.1)')
@@ -541,6 +1104,95 @@ def generuj(koren_der):
     for nazev, popis, uprav, h, prefixy, ocek, jdk in profil_upravy(raw):
         c, k = leaf(kotva, kk, cas)
         vektory.append((nazev, popis, 'TEST', ocek, ocek, jdk, None, podepis(raw, k, c, uprav, h, prefixy)))
+
+    # -------- více kotev, meze platnosti kotvy, vydavatel s řídicími znaky (docs/37 kap. 6.1, 6.3, 6.6)
+    rok = datetime.timedelta(days=365)
+    kotva2, kk2 = ca('TEST I.CA Public CA', datetime.datetime(2026, 1, 1, tzinfo=UTC),
+                     datetime.datetime(2030, 1, 1, tzinfo=UTC))
+    kotva_do, kkd = ca('TEST CA notAfter = dat_prij', cas - rok, cas)
+    kotva_do_m, kkdm = ca('TEST CA notAfter = dat_prij - 1 s', cas - rok, cas - s)
+    kotva_od, kko = ca('TEST CA notBefore = dat_prij', cas, cas + 3 * rok)
+    kotva_od_p, kkop = ca('TEST CA notBefore = dat_prij + 1 s', cas + s, cas + 3 * rok)
+    ridici, kr = ca(CN_VYDAVATELE_RIDICI, datetime.datetime(2026, 1, 1, tzinfo=UTC),
+                    datetime.datetime(2030, 1, 1, tzinfo=UTC))
+    for nazev, popis, (c, k), pg, pr in [
+        ('synt_druha_kotva_stejne_jmeno', 'vydavatel = třetí testovací kotva se jménem první, jiný klíč a SKI',
+         leaf(kotva2, kk2, cas), PG, JP),
+        ('synt_kotva_do_rovno', 'kotva notAfter = dat_prij (mez včetně)', leaf(kotva_do, kkd, cas), PG, JP),
+        ('synt_kotva_do_minus', 'kotva notAfter = dat_prij − 1 s', leaf(kotva_do_m, kkdm, cas), 'NEOVEREN_PLATNOST',
+         'NEOVEREN_PLATNOST'),
+        ('synt_kotva_od_rovno', 'kotva notBefore = dat_prij (mez včetně)', leaf(kotva_od, kko, cas), PG, JP),
+        ('synt_kotva_od_plus', 'kotva notBefore = dat_prij + 1 s', leaf(kotva_od_p, kkop, cas), 'NEOVEREN_PLATNOST',
+         'NEOVEREN_PLATNOST'),
+        ('synt_vydavatel_ridici_znaky', 'vydavatel mimo kotvy, CN s řídicími a bidi znaky (detail očištěný, ≤ 120)',
+         leaf(ridici, kr, cas), 'NEOVEREN_VYDAVATEL', 'NEOVEREN_VYDAVATEL'),
+    ]:
+        vektory.append((nazev, popis, 'TEST', pg, pr, True, None, podepis_surove(raw, k, der_certifikatu(c))))
+
+    # -------- CN (docs/37 kap. 6.4: prostředí jen podle přesného CN, jinak neznámé)
+    def subjekt(*cn):
+        return x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, h, _type=t) for h, t in cn] +
+                         list(jmeno('x'))[1:])
+
+    u8, pr_s, bmp = _ASN1Type.UTF8String, _ASN1Type.PrintableString, _ASN1Type.BMPString
+    for nazev, popis, sub, pg, pr in [
+        ('synt_dve_cn', 'dvě CN (playground a produkce) → neznámé', subjekt((CN_PG, u8), (CN_PRODUKCE, u8)), NZ, NZ),
+        ('synt_cn_velka_mala', 'CN playground velkými písmeny → neznámé', subjekt((CN_PG.upper(), u8)), NZ, NZ),
+        ('synt_cn_printable_produkce', 'CN produkce jako PrintableString', subjekt((CN_PRODUKCE, pr_s)), JP, PR),
+        ('synt_cn_bmp', 'CN playground jako BMPString (docs/31: CN jen UTF8String/PrintableString → vadný DER)',
+         subjekt((CN_PG, bmp)), 'NEOVEREN_PODPIS', 'NEOVEREN_PODPIS'),
+    ]:
+        c, k = leaf(kotva, kk, cas, subjekt=sub)
+        vektory.append((nazev, popis, 'TEST', pg, pr, True, None, podepis_surove(raw, k, der_certifikatu(c))))
+
+    # -------- parametry AlgorithmIdentifier podpisu vydavatele (RFC 4055: NULL, smí chybět)
+    for nazev, popis, vnitrni, vnejsi, pg, pr, jdk in [
+        ('synt_alg_param_null', 'parametry podpisu vydavatele NULL (jako I.CA)', b'\x05\x00', b'\x05\x00', PG, JP,
+         True),
+        ('synt_alg_param_chybi', 'parametry podpisu vydavatele chybí', b'', b'', PG, JP, True),
+        ('synt_alg_param_jine', 'parametry podpisu vydavatele prázdná SEQUENCE', b'\x30\x00', b'\x30\x00',
+         'NEOVEREN_VYDAVATEL', 'NEOVEREN_VYDAVATEL', True),
+        ('synt_alg_param_nesoulad', 'vnitřní AlgorithmIdentifier s NULL, vnější bez parametrů (vadný DER)',
+         b'\x05\x00', b'', 'NEOVEREN_PODPIS', 'NEOVEREN_PODPIS', False),
+    ]:
+        c, k = leaf(kotva, kk, cas)
+        d = preparametruj(der_certifikatu(c), kk, hashes.SHA512, vnitrni, vnejsi)
+        vektory.append((nazev, popis, 'TEST', pg, pr, jdk, None, podepis_surove(raw, k, d)))
+
+    # -------- jiné podepsané Body: čas dat_prij k mezím platnosti (R8, SEČ/SELČ), see what is signed
+    dp = b'dat_prij="2026-12-16T15:18:09+01:00"'
+    for nazev, popis, kw, nahrady, pg, pr in [
+        ('synt_body_selc_na_notafter', 'dat_prij v +02:00, týž okamžik = notAfter', dict(do=cas),
+         [(dp, b'dat_prij="2026-12-16T16:18:09+02:00"')], PG, JP),
+        ('synt_body_selc_po_notafter', 'dat_prij v +02:00 = notAfter + 1 s', dict(do=cas),
+         [(dp, b'dat_prij="2026-12-16T16:18:10+02:00"')], 'NEOVEREN_PLATNOST', 'NEOVEREN_PLATNOST'),
+        ('synt_body_utc_na_notbefore', 'dat_prij se zónou Z = notBefore', dict(od=cas),
+         [(dp, b'dat_prij="2026-12-16T14:18:09Z"')], PG, JP),
+        ('synt_body_utc_pred_notbefore', 'dat_prij se zónou Z = notBefore − 1 s', dict(od=cas),
+         [(dp, b'dat_prij="2026-12-16T14:18:08Z"')], 'NEOVEREN_PLATNOST', 'NEOVEREN_PLATNOST'),
+        ('synt_body_zlomek_na_notafter', 'dat_prij notAfter + 0,999 s: zlomek se zahodí (celé sekundy)',
+         dict(do=cas), [(dp, b'dat_prij="2026-12-16T15:18:09.999+01:00"')], PG, JP),
+        ('synt_body_letni_cas', 'dat_prij v letním čase (+02:00) uvnitř platnosti', dict(),
+         [(dp, b'dat_prij="2026-07-01T12:00:00+02:00"')], PG, JP),
+        ('synt_body_dat_prij_chybi', 'podepsané Body bez dat_prij', dict(), [(b' ' + dp, b'')],
+         'NEOVEREN_STRUKTURA', 'NEOVEREN_STRUKTURA'),
+        ('synt_body_dat_prij_bez_zony', 'dat_prij bez časové zóny', dict(),
+         [(dp, b'dat_prij="2026-12-16T15:18:09"')], 'NEOVEREN_STRUKTURA', 'NEOVEREN_STRUKTURA'),
+        ('synt_body_dat_prij_2100', 'dat_prij 2100-01-01T00:00Z (mimo věrohodný rozsah)', dict(),
+         [(dp, b'dat_prij="2100-01-01T01:00:00+01:00"')], 'NEOVEREN_STRUKTURA', 'NEOVEREN_STRUKTURA'),
+        ('synt_body_chyba', 'podepsané Body s Chyba (kód 0) místo Potvrzeni', dict(),
+         [(re.search(rb'<eet:Potvrzeni [^>]*/>', raw).group(0), b'<eet:Chyba kod="0" test="true">OK</eet:Chyba>')],
+         'NEOVEREN_STRUKTURA', 'NEOVEREN_STRUKTURA'),
+        ('synt_body_dve_potvrzeni', 'podepsané Body se dvěma Potvrzeni', dict(),
+         [(b'</eet:Odpoved>', re.search(rb'<eet:Potvrzeni [^>]*/>', raw).group(0) + b'</eet:Odpoved>')],
+         'NEOVEREN_STRUKTURA', 'NEOVEREN_STRUKTURA'),
+        ('synt_body_bez_test', 'podepsané Body bez atributu test (test = false)', dict(), [(b' test="true"', b'')],
+         PG, JP),
+    ]:
+        c, k = leaf(kotva, kk, cas, **kw)
+        vektory.append((nazev, popis, 'TEST', pg, pr, True, None,
+                        podepis_surove(raw, k, der_certifikatu(c), nahrady)))
+
     for nazev, popis, x, ocek in xsw(raw):
         vektory.append((nazev, popis, 'ICA', ocek, ocek, True, None, x))
     for cesta in sorted(glob.glob(os.path.join(ADR_ODPOVEDI, '*.xml'))):
@@ -549,9 +1201,24 @@ def generuj(koren_der):
         pg, pr = ('OVEREN', 'JINE_PROSTREDI') if podepsana else ('NEOVEREN_CHYBI', 'NEOVEREN_CHYBI')
         vektory.append((nazev, 'skutečná odpověď PG (krok 0)', 'ICA', pg, pr, podepsana, nazev, None))
 
-    test_kotvy = [kotva, prosla]
+    test_kotvy = [kotva, prosla, kotva2, kotva_do, kotva_do_m, kotva_od, kotva_od_p]
+    muts = mutace(raw, [ica])
     kontrola_vektoru(vektory, [ica], test_kotvy)
-    return vystup(vektory, test_kotvy, koren_der, cas)
+    kontrola_mutaci(muts, raw, [ica])
+    return vystup(vektory, test_kotvy, koren_der, cas, muts, hashlib.sha256(raw).hexdigest())
+
+
+def kontrola_mutaci(muts, raw, ica):
+    """Python (přísně) = hrubý tvar očekávání každé mutace v obou prostředích."""
+    chyby = []
+    for nazev, _popis, z, pg, pr in muts:
+        x = aplikuj(raw, z)
+        for prostredi, ocek in (('PLAYGROUND', pg), ('PRODUKCE', pr)):
+            v = verdikt(x, ica, prostredi)
+            if v.split(':')[0] != hruby(ocek):
+                chyby.append(f'{nazev} {prostredi}: Python {v} × očekávání {ocek}')
+    if chyby:
+        raise SystemExit('NESHODA MUTACÍ:\n  ' + '\n  '.join(chyby))
 
 
 def kontrola_vektoru(vektory, ica, test_kotvy):
@@ -575,7 +1242,7 @@ def kt_text(s):
     return '"' + s.replace('\\', '\\\\').replace('"', '\\"').replace('$', '\\$') + '"'
 
 
-def vystup(vektory, test_kotvy, koren_der, cas):
+def vystup(vektory, test_kotvy, koren_der, cas, muts, zaklad_sha):
     r = []
     p = r.append
     p('// Vygenerováno: .venv/bin/python tools/eet-verify/gen_xsw_vectors.py (docs/37 kap. 10.2). Ručně neupravovat;')
@@ -608,7 +1275,10 @@ def vystup(vektory, test_kotvy, koren_der, cas):
     p(f'    /** `dat_prij` odpovědi `a_prijato` ({cas.isoformat()}), s od epochy. */')
     p(f'    const val DAT_PRIJ_A: Long = {int(cas.timestamp())}L')
     p('')
-    p('    /** Syntetické kotvy (DER, Base64): platná a prošlá k [DAT_PRIJ_A]; klíče zanikly s generátorem. */')
+    p('    /**')
+    p('     * Syntetické kotvy (DER, Base64): platná, prošlá k [DAT_PRIJ_A], druhá se jménem první, meze platnosti')
+    p('     * k [DAT_PRIJ_A] (notAfter =, −1 s, notBefore =, +1 s); klíče zanikly s generátorem.')
+    p('     */')
     p('    val TEST_KOTVY: List<String> = listOf(')
     for c in test_kotvy:
         p(kt_argument('der', base64.b64encode(c.public_bytes(serialization.Encoding.DER)).decode(), sirka=96,
@@ -632,7 +1302,40 @@ def vystup(vektory, test_kotvy, koren_der, cas):
         p(kt_argument('b64', base64.b64encode(raw).decode() if raw is not None else None, sirka=96))
         p('        ),')
     p('    )')
+    p('')
+    p('    /**')
+    p('     * Mutace odpovědi [ZAKLAD_MUTACI] (podpis FS beze změny). [zmeny] = `od:po:Base64` oddělené `;`: úsek základu')
+    p('     * [od, po) se nahradí dekódovaným Base64 (pozice v základu, vzestupně). [pg], [produkce] = očekávaný')
+    p('     * výsledek s `KotvyFs.VYCHOZI`: přesně (`NEOVEREN_<důvod>`) u pojmenovaných, hrubě (`NEOVEREN`) u náhodných')
+    p('     * `nNNN` – tam je to verdikt nezávislého Pythonu.')
+    p('     */')
+    p('    class Mutace(val nazev: String, val popis: String, val zmeny: String, val pg: String, val produkce: String)')
+    p('')
+    p('    /** Základ mutací: název v `C14nVektory.ODPOVEDI` a SHA-256 jeho bajtů. */')
+    p('    const val ZAKLAD_MUTACI: String = "a_prijato"')
+    p(f'    const val ZAKLAD_MUTACI_SHA256: String = "{zaklad_sha}"')
+    p('')
+    p(f'    /** Semínko náhodných mutací (`gen_xsw_vectors.py`, {POCET_NAHODNYCH} mutací). */')
+    p(f'    const val SEMINKO: Int = {SEMINKO}')
+    p('')
+    p('    val MUTACE: List<Mutace> = listOf(')
+    for nazev, popis, z, pg, pr in muts:
+        radek = f'        Mutace("{nazev}", {kt_text(popis)}, "{z}", "{pg}", "{pr}"),'
+        if len(radek) <= 120:
+            p(radek)
+            continue
+        p('        Mutace(')
+        p(f'            nazev = "{nazev}",')
+        p(f'            popis = {kt_text(popis)},')
+        p(kt_argument('zmeny', z, sirka=90))
+        p(f'            pg = "{pg}",')
+        p(f'            produkce = "{pr}",')
+        p('        ),')
+    p('    )')
     p('}')
+    dlouhe = [x for x in '\n'.join(r).split('\n') if len(x) > 120]
+    if dlouhe:
+        raise SystemExit('řádky > 120 znaků (zkrátit popis):\n  ' + '\n  '.join(dlouhe))
     return '\n'.join(r) + '\n'
 
 
@@ -660,12 +1363,29 @@ def nacti_kt(cesta):
         pole['raw'] = None if m.group(1) == 'null' else base64.b64decode(retezce(m.group(1)), validate=True)
         vektory.append((pole['nazev'], pole['popis'], pole['kotvy'], pole['pg'], pole['produkce'], pole['jdk'],
                         pole['zdroj'], pole['raw']))
-    return vektory, test_kotvy, koren
+    zaklad_sha = re.search(r'const val ZAKLAD_MUTACI_SHA256: String = "([0-9a-f]{64})"', text).group(1)
+    def text_literalu(literal):
+        return re.sub(r'\\(.)', r'\1', retezce(literal))  # jen escapy kt_text: \\ \" \$
+
+    lit = r'("(?:[^"\\]|\\.)*")'
+    muts = []
+    blok_mutaci = text[text.index('    val MUTACE: List<Mutace> = listOf('):]
+    for m in re.finditer(rf'        Mutace\({lit}, {lit}, {lit}, {lit}, {lit}\),\n|        Mutace\(\n(.*?)\n        \),\n',
+                         blok_mutaci, re.S):
+        if m.group(6) is None:
+            muts.append(tuple(text_literalu(m.group(i)) for i in range(1, 6)))
+            continue
+        blok = '\n' + m.group(6)
+        pole = {j: text_literalu(re.search(rf'\n            {j} = {lit},', blok).group(1))
+                for j in ('nazev', 'popis', 'pg', 'produkce')}
+        pole['zmeny'] = retezce(re.search(r'\n            zmeny = ((?:"[^"]*"(?: \+\s*)?)+),', blok, re.S).group(1))
+        muts.append((pole['nazev'], pole['popis'], pole['zmeny'], pole['pg'], pole['produkce']))
+    return vektory, test_kotvy, koren, muts, zaklad_sha
 
 
 def kontrola(cesta):
     try:
-        vektory, test_kotvy, koren = nacti_kt(cesta)
+        vektory, test_kotvy, koren, muts, zaklad_sha = nacti_kt(cesta)
     except (OSError, AttributeError, ValueError) as e:
         print(f'nelze načíst {cesta}: {e!r}', file=sys.stderr)
         return 2
@@ -677,12 +1397,22 @@ def kontrola(cesta):
         print('mezilehlá nevydaná kořenem 05/2022', file=sys.stderr)
         return 1
     ica.verify_directly_issued_by(x509.load_der_x509_certificate(koren))
+    raw, _cas = odpoved_a()
+    if hashlib.sha256(raw).hexdigest() != zaklad_sha:
+        print('ZAKLAD_MUTACI_SHA256: nesedí s vektory/odpovedi-pg/a_prijato.xml', file=sys.stderr)
+        return 1
+    # mutace jsou deterministické: soubor = generátor (stejné změny, očekávání i pořadí)
+    if mutace(raw, [ica]) != muts:
+        print('MUTACE: soubor neodpovídá generátoru (znovu vygenerovat)', file=sys.stderr)
+        return 1
     try:
         kontrola_vektoru(vektory, [ica], test_kotvy)
+        kontrola_mutaci(muts, raw, [ica])
     except SystemExit as e:
         print(e, file=sys.stderr)
         return 1
-    print(f'OK: {len(vektory)} vektorů, Python = očekávání v obou prostředích; piny kotev v pořádku')
+    print(f'OK: {len(vektory)} vektorů a {len(muts)} mutací, Python = očekávání v obou prostředích; piny kotev '
+          f'v pořádku')
     return 0
 
 
