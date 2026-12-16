@@ -305,7 +305,8 @@ internal class PrepocetStavu(
             s != null
         }.distinctUntilChanged()
 
-    private fun cteniTrzby(db: PokladnaDb, id: Long): StavEetTrzby {
+    /** Jeden snímek stavu tržby (i detail historie, docs/38): stejný výpočet jako [stavTrzby]. */
+    internal fun cteniTrzby(db: PokladnaDb, id: Long): StavEetTrzby {
         val t = db.trzbaQueries.stavTrzby(id).executeAsOneOrNull() ?: return StavEetTrzby.Neexistuje
         val datPrij = db.pokusQueries.datPrijOvereny(VypocetCasu.MEZ_DB_S).executeAsOneOrNull()?.dat_prij
         val ref = Lhuty.tedRef(hodiny.ted(), casFs(), datPrij)
@@ -320,7 +321,8 @@ internal class PrepocetStavu(
                 StavEetTrzby.Potvrzena(checkNotNull(t.pok), checkNotNull(t.dat_prij), varovani)
             }
 
-            StavEet.ODMITNUTA -> StavEetTrzby.Odmitnuta(posledni?.kod_chyby?.toInt(), posledni?.duvod, lhuta)
+            StavEet.ODMITNUTA ->
+                StavEetTrzby.Odmitnuta(posledni?.kod_chyby?.toInt(), posledni?.duvod, lhuta, posledni?.transaction_id)
 
             StavEet.CEKA -> StavEetTrzby.Ceka(
                 pokusu = (posledni?.pocet ?: 0L).toInt(),
@@ -331,6 +333,7 @@ internal class PrepocetStavu(
                 dalsiPokusPo = t.dalsi_pokus_po,
                 lhuta = lhuta,
                 opakovana8 = id in db.trzbaQueries.opakovana8(D3_POCET, hodiny.ted(), D3_STARI_S).executeAsList(),
+                transactionId = posledni?.transaction_id,
             )
         }
     }

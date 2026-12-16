@@ -48,6 +48,14 @@ internal object AuditFronty {
         db.udalostQueries.zapsat(ted, TypUdalosti.ZASAH_ODMITNUTA, detailZasahuOdmitnuta(trzba, pokus))
     }
 
+    /**
+     * `ZASAH_ODMITNUTA("vse;do=<max id tržby>;pokus=<maxId>")` – hromadné zařazení (R29, docs/38 kap. 3); tvar ověřuje
+     * trigger `trzba_znovu_audit`, musí být posledním záznamem `udalost` a v téže transakci před UPDATE.
+     */
+    fun zasahOdmitnutaVse(db: PokladnaDb, doId: Long, pokus: Long, ted: Long) {
+        db.udalostQueries.zapsat(ted, TypUdalosti.ZASAH_ODMITNUTA, "vse;do=$doId;pokus=$pokus")
+    }
+
     fun detailZasahuOdmitnuta(trzba: Long, pokus: Long): String = "trzba=$trzba;pokus=$pokus"
 
     /** `ZASAH_BLOKACE("blokace=<B>;pokus=<maxId>")` – řez pro blokace odvozené z pokusů (op 8). */

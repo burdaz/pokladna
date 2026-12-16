@@ -33,6 +33,14 @@ interface EetFronta {
     suspend fun znovuZaradit(id: TrzbaId): ZasahVysledek
 
     /**
+     * Hromadné [znovuZaradit] (R29, docs/38 kap. 3): všechny tržby `ODMITNUTA` s `id ≤ max` v jedné transakci s jedním
+     * auditem `ZASAH_ODMITNUTA("vse;do=<max>;pokus=<maxId>")`. Žádná odmítnutá → `NeniCo`, [HromadnyZasah.pocet] = 0,
+     * bez auditu. Pak `RUCNE` bez čekání. Data se nemění; opakovaný kód 2, 3, 7 nebo `FAULT_CLIENT` 2× po sobě
+     * založí blokaci `SYSTEMOVA` (uvolnitelnou [uvolnitBlokaci]).
+     */
+    suspend fun znovuZaraditVse(): HromadnyZasah
+
+    /**
      * Zásah u blokací z pokusů: `ZASAH_BLOKACE("blokace=<B>;pokus=<maxId>")`. Řez je **globální** (docs/16 kap. 5.3,
      * docs/28 kap. 5.1, op 8): uvolní všechny blokace odvozené z pokusů do `maxId`, ne jen [b] (bz 5 – schválený
      * návrh). Pak zařadí interní požadavek `RUCNE` a nečeká: `Ok` = zásah zapsaný, ne odesláno.
@@ -127,6 +135,8 @@ sealed interface StavEetTrzby {
         val dalsiPokusPo: Long?,
         val lhuta: Lhuta,
         val opakovana8: Boolean,
+        /** `X-Global-Transaction-Id` posledního ukončeného pokusu (B-3, pro podporu), nebo `null`. */
+        val transactionId: String? = null,
     ) : StavEetTrzby
 
     /** `toString` bez POK (bz 11): POK nepatří do logu. */
@@ -143,7 +153,13 @@ sealed interface StavEetTrzby {
         }
     }
 
-    data class Odmitnuta(val kod: Int?, val duvod: DuvodPokusu?, val lhuta: Lhuta) : StavEetTrzby
+    /** [transactionId] jako u [Ceka]. */
+    data class Odmitnuta(
+        val kod: Int?,
+        val duvod: DuvodPokusu?,
+        val lhuta: Lhuta,
+        val transactionId: String? = null,
+    ) : StavEetTrzby
 }
 
 /** Varování FS u potvrzené tržby (text je nedůvěryhodný vstup – v UI jen prostý text, bz 7). */
@@ -172,6 +188,9 @@ sealed interface VysledekDavky {
     /** [typ] = jen `simpleName` výjimky (op 4). */
     data class Chyba(val typ: String) : VysledekDavky
 }
+
+/** Výsledek [EetFronta.znovuZaraditVse]: [pocet] znovu zařazených tržeb (`NeniCo` ⇒ 0) a [vysledek] zásahu. */
+data class HromadnyZasah(val pocet: Int, val vysledek: ZasahVysledek)
 
 /** Výsledek zásahu ([EetFronta.znovuZaradit], [EetFronta.uvolnitBlokaci]). */
 sealed interface ZasahVysledek {
