@@ -28,3 +28,6 @@ internal object NepodporovanyTrezor : ZarizeniTrezor {
     override fun existujeAlias(alias: String, instalace: String): Trezor<Boolean> =
         Trezor.Nedostupny(KOD_TREZOR_NEPODPOROVAN)
 }
+
+/** Trezor iOS pro `shared` (do „iOS release“ náhrada [NepodporovanyTrezor]; PRODUKCE se s ním neotevře). */
+fun zarizeniTrezor(): ZarizeniTrezor = NepodporovanyTrezor

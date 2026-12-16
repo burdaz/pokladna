@@ -7,6 +7,7 @@ android-minSdk = "31"
 android-targetSdk = "37"
 androidx-activity = "1.13.0"
 androidx-lifecycle = "2.9.6"
+androidx-lifecycle-process = "2.10.0"  # = verze už v grafu (tranzitivně přes emoji2); výslovně kvůli ProcessLifecycleOwner (docs/32 kap. 7.3)
 androidx-navigation = "2.9.2"
 compose-multiplatform = "1.11.1"
 compose-material3 = "1.11.0-alpha07"
@@ -25,6 +26,8 @@ androidx-test-runner = "1.7.0"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
+androidx-startup-runtime = { module = "androidx.startup:startup-runtime", version = "1.2.0" }  # = verze v grafu aplikace; lifecycle-process v knihovně shared by jinak vzal 1.1.1 (bez položky ve verification-metadata)
+androidx-lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "androidx-lifecycle-process" }
 androidx-lifecycle-runtimeCompose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "androidx-lifecycle" }
 androidx-lifecycle-viewmodelCompose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "androidx-lifecycle" }
 androidx-navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "androidx-navigation" }
