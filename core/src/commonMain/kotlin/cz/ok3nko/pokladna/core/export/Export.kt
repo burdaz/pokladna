@@ -21,8 +21,11 @@ enum class PrekazkaUplnosti {
     /** Rok má rezervované (nedokončené) číslo. */
     OTEVRENA_REZERVACE,
 
-    /** Rok má QR zaplacenou před restartem řady, která není vyřízená (QRC, op Z2). */
-    QR_PO_RESTARTU,
+    /**
+     * Rok má QR zaplacenou před restartem řady, která není vyřízená (QRC, op Z2). Název se liší od `docs/35`
+     * (`QR_PO_RESTARTU`): ten je název auditu, jehož literál kontrola SQL (Z17) mimo audit zakazuje.
+     */
+    NEVYRIZENA_QR,
 }
 
 /**

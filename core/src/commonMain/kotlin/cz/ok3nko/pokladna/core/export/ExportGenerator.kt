@@ -132,7 +132,7 @@ internal class ExportGenerator(
         radek[Sloupec.PRIDELEN] = Csv.cas(c.pridelen)
         radek[Sloupec.UZAVREN] = Csv.cas(c.uzavren)
         radek[Sloupec.DUVOD_PROPADNUTI] = Csv.text(c.duvod_propadnuti?.kod)
-        radek[Sloupec.QR_PO_RESTARTU] = if (c.po_restartu) "1" else "0"
+        radek[Sloupec.QR_RESTART] = if (c.po_restartu) "1" else "0"
         radek[Sloupec.ZAEVIDOVANO_JAKO] = Csv.text(c.zaevidovano_jako)
         radek[Sloupec.QR_PUVODNI_PORAD] = Csv.text(c.qr_puvodni_porad)
         radek[Sloupec.REZERVACE_QR_KC] = Csv.castka(c.rez_qr)
@@ -234,7 +234,7 @@ internal class ExportGenerator(
         val duvod = d.hodnota("duvod", DetailAuditu.VYCET) ?: return null
         // ODCHYLKA_OD_FS platí 24 h od potvrzení (docs/29 kap. 4.2), ostatní důvody do prvního měření
         val platnost = if (duvod == "ODCHYLKA_OD_FS") Csv.cas(cas + PLATNOST_2A_S) else "do_mereni"
-        val zdroj = if (d.hodnota("zdroj", Regex("FS")) != null) ";zdroj=FS" else ""
+        val zdroj = d.hodnota("zdroj", Regex("FS"))?.let { ";zdroj=$it" } ?: ""
         return RadekCsv("POTVRZENI_CASU").also {
             it[Sloupec.ROK] = Csv.cislo(rok.toLong())
             it[Sloupec.CAS_UDALOSTI] = Csv.cas(cas)

@@ -12,7 +12,7 @@ internal enum class Sloupec(val nazev: String) {
     PRIDELEN("pridelen"),
     UZAVREN("uzavren"),
     DUVOD_PROPADNUTI("duvod_propadnuti"),
-    QR_PO_RESTARTU("qr_po_restartu"),
+    QR_RESTART("qr_po_restartu"),
     ZAEVIDOVANO_JAKO("zaevidovano_jako"),
     QR_PUVODNI_PORAD("qr_puvodni_porad"),
     REZERVACE_QR_KC("rezervace_qr_kc"),

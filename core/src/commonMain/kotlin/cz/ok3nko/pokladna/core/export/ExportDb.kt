@@ -265,7 +265,7 @@ internal class ExportDb(private val core: PokladnaCore) :
         if (nepotvrzene > 0) add(PrekazkaUplnosti.NEPOTVRZENE_TRZBY)
         if (ciselnaRadaQueries.rezervovanoVRoce(rok.toLong()).executeAsOne()) add(PrekazkaUplnosti.OTEVRENA_REZERVACE)
         if (ciselnaRadaQueries.qrCekajiciVRoce(rok.toLong()).executeAsList().isNotEmpty()) {
-            add(PrekazkaUplnosti.QR_PO_RESTARTU)
+            add(PrekazkaUplnosti.NEVYRIZENA_QR)
         }
     }
 

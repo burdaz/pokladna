@@ -257,7 +257,7 @@ class ExportDeterminismusTest {
             setOf(
                 PrekazkaUplnosti.NEPOTVRZENE_TRZBY,
                 PrekazkaUplnosti.OTEVRENA_REZERVACE,
-                PrekazkaUplnosti.QR_PO_RESTARTU,
+                PrekazkaUplnosti.NEVYRIZENA_QR,
             ),
             r.prekazkyUplnosti,
         )
@@ -288,7 +288,7 @@ class ExportDeterminismusTest {
             qrPoRestartu(STARSI, vyrizeno = false)
         }
         assertEquals(
-            ExportVysledek.NeniUplny(setOf(PrekazkaUplnosti.QR_PO_RESTARTU)),
+            ExportVysledek.NeniUplny(setOf(PrekazkaUplnosti.NEVYRIZENA_QR)),
             blokuje.export.zalozRocni(STARSI),
         )
     }
