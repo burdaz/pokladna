@@ -62,8 +62,7 @@ enum class FiltrStavu { VSE, CEKA, ODMITNUTO, PRIJATO }
 
 /** Neprůhledný kurzor stránkování (poslední řádek stránky); rovnost podle hodnot, ať jsou stránky srovnatelné. */
 class KurzorHistorie internal constructor(internal val datTrzby: Long, internal val id: Long) {
-    override fun equals(other: Any?): Boolean =
-        other is KurzorHistorie && other.datTrzby == datTrzby && other.id == id
+    override fun equals(other: Any?): Boolean = other is KurzorHistorie && other.datTrzby == datTrzby && other.id == id
 
     override fun hashCode(): Int = datTrzby.hashCode() * HASH + id.hashCode()
 

@@ -1064,7 +1064,7 @@ internal class FrontaEet(
         return HromadnyZasah(pocet, vysledek)
     }
 
-    /** Po commitu zásahu: spouštěč a přepočet se zařadí i při zrušení volajícího (jinak by tržby zůstaly bez spouštěče). */
+    /** Po commitu zásahu: spouštěč a přepočet i při zrušení volajícího (jinak by tržby zůstaly bez spouštěče). */
     private suspend fun zaradPoZasahu() = withContext(NonCancellable) {
         zaradit(Spoustec.RUCNE)
         prepocet.podnet()

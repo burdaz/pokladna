@@ -5,19 +5,26 @@ package cz.ok3nko.pokladna.core.historie
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.api.EetResult
 import cz.ok3nko.eet.api.Varovani
+import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.PokladnaCore
+import cz.ok3nko.pokladna.core.ZdraviDb
+import cz.ok3nko.pokladna.core.db.DuvodPoskozeni
 import cz.ok3nko.pokladna.core.db.Otevirac
+import cz.ok3nko.pokladna.core.db.RezimDb
 import cz.ok3nko.pokladna.core.db.TestDb
 import cz.ok3nko.pokladna.core.db.cekejNa
+import cz.ok3nko.pokladna.core.db.dotazLong
 import cz.ok3nko.pokladna.core.db.dotazString
 import cz.ok3nko.pokladna.core.db.exec
 import cz.ok3nko.pokladna.core.db.h
 import cz.ok3nko.pokladna.core.db.odmitniTrzbu
 import cz.ok3nko.pokladna.core.db.ok
 import cz.ok3nko.pokladna.core.db.pol
+import cz.ok3nko.pokladna.core.db.pripravDb
 import cz.ok3nko.pokladna.core.db.prodejni
 import cz.ok3nko.pokladna.core.db.realne
 import cz.ok3nko.pokladna.core.db.sCore
+import cz.ok3nko.pokladna.core.fronta.AktivitaFronty
 import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.core.fronta.FrontaTest
 import cz.ok3nko.pokladna.core.fronta.Lhuta
@@ -37,15 +44,15 @@ import cz.ok3nko.pokladna.core.model.StavEet
 import cz.ok3nko.pokladna.core.model.StavPokusu
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.model.TypTrzby
+import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.model.ZpusobVraceni
 import cz.ok3nko.pokladna.core.prodej.PoVznikuTrzby
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -93,6 +100,9 @@ class HistorieTest {
         val s = c.prodej.storno(t1.id, h(1_000), ZpusobVraceni.PREVOD).ok()
 
         // od nejnovější (dat_trzby, id) sestupně; shodný čas se řadí podle id sestupně
+        assertEquals(t2.datTrzby, tQr.datTrzby)
+        assertEquals(t2.datTrzby, tKomb.datTrzby)
+        assertTrue(t1.datTrzby < t2.datTrzby && t2.datTrzby < s.datTrzby)
         val vse = c.seznamOk()
         assertEquals(listOf(s.id, tKomb.id, tQr.id, t2.id, t1.id).map { it.hodnota }, vse.ids())
         assertNull(vse.dalsi)
@@ -138,6 +148,32 @@ class HistorieTest {
         assertEquals(emptyList(), c.seznamOk(FiltrHistorie(od = s.datTrzby + 1)).ids())
     }
 
+    /** Tržba s vyšším id a nižším `dat_trzby` (hodiny zpět): řazení a stránkování přes tu hranici. */
+    @Test
+    fun razeniPresHranicuCasuAId() = sCore { a ->
+        val (f, c) = otevri(a)
+        val t1 = c.prodej.prodejHotove(emptyList(), h(1_000)).ok()
+        f.hodiny.posun(100)
+        val t2 = c.prodej.prodejHotove(emptyList(), h(2_000)).ok()
+        f.hodiny.skok(-50)
+        val t3 = c.prodej.prodejHotove(emptyList(), h(3_000)).ok()
+        assertTrue(t3.id.hodnota > t2.id.hodnota && t3.datTrzby < t2.datTrzby && t3.datTrzby > t1.datTrzby)
+        val ocekavane = listOf(t2.id.hodnota, t3.id.hodnota, t1.id.hodnota)
+        assertEquals(ocekavane, c.seznamOk().ids())
+        for (limit in 1..2) {
+            val ids = mutableListOf<Long>()
+            var kurzor: KurzorHistorie? = null
+            do {
+                val st = c.seznamOk(kurzor = kurzor, limit = limit)
+                ids += st.ids()
+                kurzor = st.dalsi
+            } while (kurzor != null)
+            assertEquals(ocekavane, ids, "limit $limit")
+        }
+        // kurzor je rovný podle hodnot: stejná stránka dvakrát je equal
+        assertEquals(c.seznamOk(limit = 1), c.seznamOk(limit = 1))
+    }
+
     @Test
     fun filtrStavuCekaOdmitnutoPrijato() = sCore { a ->
         val (f, c) = otevri(a)
@@ -154,8 +190,26 @@ class HistorieTest {
         assertEquals(listOf(t2.id.hodnota), c.seznamOk(FiltrHistorie(stav = FiltrStavu.ODMITNUTO)).ids())
         assertEquals(listOf(t1.id.hodnota), c.seznamOk(FiltrHistorie(stav = FiltrStavu.PRIJATO)).ids())
         assertEquals(3, c.seznamOk(FiltrHistorie(stav = FiltrStavu.VSE)).polozky.size)
-        // kombinace filtrů a kurzoru: stav + typ
+        // kombinace filtrů: stav + typ
         assertEquals(emptyList(), c.seznamOk(FiltrHistorie(stav = FiltrStavu.PRIJATO, typ = TypTrzby.STORNO)).ids())
+        // stav + kurzor po 1: další CEKA tržby (t4 s vyšším id a stejným časem jako t3)
+        val t4 = c.prodej.prodejHotove(emptyList(), h(4_000)).ok()
+        val t5 = c.prodej.prodejHotove(emptyList(), h(5_000)).ok()
+        val ceka = FiltrHistorie(stav = FiltrStavu.CEKA)
+        val ocekavane = listOf(t5.id.hodnota, t4.id.hodnota, t3.id.hodnota)
+        val ids = mutableListOf<Long>()
+        var kurzor: KurzorHistorie? = null
+        do {
+            val st = c.seznamOk(ceka, kurzor, limit = 1)
+            assertTrue(st.polozky.all { it.stavEet == StavEet.CEKA })
+            ids += st.ids()
+            kurzor = st.dalsi
+        } while (kurzor != null)
+        assertEquals(ocekavane, ids)
+        assertEquals(
+            listOf(t2.id.hodnota),
+            c.seznamOk(FiltrHistorie(stav = FiltrStavu.ODMITNUTO), c.seznamOk(limit = 1).dalsi, limit = 1).ids(),
+        )
         val r = c.seznamOk().polozky.associateBy { it.id.hodnota }
         assertNull(r.getValue(t1.id.hodnota).lhuta) // potvrzená bez lhůty
         assertFalse(r.getValue(t1.id.hodnota).vBudoucnosti)
@@ -231,10 +285,52 @@ class HistorieTest {
     }
 
     @Test
-    fun detailNeexistujicihoIdAJenOveriSeNezapisuje() = sCore { a ->
+    fun detailNeexistujicihoId() = sCore { a ->
         val (_, c) = otevri(a)
         assertEquals(HistorieVysledek.NeniTrzba, realne { c.historie.detail(TrzbaId(42)) })
         assertEquals(emptyList(), c.seznamOk().polozky)
+    }
+
+    /** `JEN_OVERENI` čte (prázdná DB) a nic nezapisuje. */
+    @Test
+    fun jenOvereniCtePrazdnouDb() = sCore { a ->
+        val f = FrontaTest(a)
+        pripravDb(a, EetEnvironment.PLAYGROUND, RezimDb.JEN_OVERENI)
+        val c = assertIs<OtevreniVysledek.Ok>(f.o.otevri(EetEnvironment.PLAYGROUND, RezimDb.JEN_OVERENI)).core
+        val udalosti = c.pocet("SELECT count(*) FROM udalost")
+        assertEquals(emptyList(), c.seznamOk().polozky)
+        assertEquals(HistorieVysledek.NeniTrzba, realne { c.historie.detail(TrzbaId(1)) })
+        assertEquals(udalosti, c.pocet("SELECT count(*) FROM udalost"))
+        assertEquals(0L, c.pocet("SELECT count(*) FROM trzba"))
+    }
+
+    /** Poškozená DB: `DbNedostupna(POSKOZENA)`, ne `Zavreno` ani „žádné tržby“. */
+    @Test
+    fun dbNedostupnaPoPoskozeni() = sCore { a ->
+        val (_, c) = otevri(a, trzeb = 1)
+        c.brana.hlasPoskozeni(DuvodPoskozeni.KONTROLA)
+        assertEquals(ZdraviDb.POSKOZENA, c.zdravi.value)
+        assertEquals(HistorieVysledek.DbNedostupna(ZdraviDb.POSKOZENA), realne { c.historie.seznam() })
+        assertEquals(HistorieVysledek.DbNedostupna(ZdraviDb.POSKOZENA), realne { c.historie.detail(TrzbaId(1)) })
+    }
+
+    /** Poslední pokus běží (`PROBIHA`), předchozí ukončený má `transactionId`: stav vrací ten předchozí. */
+    @Test
+    fun transactionIdZPredchozihoUkonceneho() = sCore { a ->
+        val (f, c) = otevri(a, trzeb = 1)
+        f.odesilac.skript({ z -> EetResult.DocasnaChyba(8, "x", z.uuidZpravy, false, 200, "tx-8") })
+        realne { c.fronta.zpracuj(Spoustec.RUCNE) }
+        val cert = c.driver.dotazLong("SELECT id FROM certifikat WHERE aktivni = 1")!!
+        c.zapis.zapis {
+            pokusQueries.zahajit(1L, "00000000-0000-4000-8000-000000000001", 0L, f.hodiny.cas, Spoustec.RUCNE, 0L, cert)
+        }
+        val s = assertIs<StavEetTrzby.Ceka>(realne { c.fronta.stavTrzby(TrzbaId(1)).first() })
+        assertTrue(s.odesilaSe)
+        assertEquals("tx-8", s.transactionId)
+        val d = c.detailOk(1)
+        assertEquals(listOf(StavPokusu.DOCASNA_CHYBA, StavPokusu.PROBIHA), d.pokusy.map { it.stav })
+        assertNull(d.pokusy.last().ukonceno)
+        assertEquals("tx-8", assertIs<StavEetTrzby.Ceka>(d.stavEet).transactionId)
     }
 
     @Test
@@ -382,7 +478,12 @@ class HistorieTest {
         }
         try {
             realne { ch.receive() } // úvodní hodnota
-            withContext(Dispatchers.Default) { delay(UKLID_MS) }
+            // klidový stav fronty: nic neběží ani se nepřepočítává, nepřijde další zápis ze starší akce
+            cekejNa {
+                frontaImpl.prepocitejStav()
+                val s = fronta.stav.value
+                s.prepocteno && s.aktivni == AktivitaFronty.Necinna
+            }
             while (ch.tryReceive().isSuccess) Unit // zbytky po předchozích zápisech
             akce()
             try {
@@ -428,7 +529,31 @@ class HistorieTest {
         c.zmenaPo("uvolnitBlokaci") { c.fronta.uvolnitBlokaci(Blokace.SYSTEMOVA) }
     }
 
-    private companion object {
-        const val UKLID_MS = 100L
+    /** Signál přímo ze zápisu do `udalost` (bez fronty). */
+    @Test
+    fun zmenyPoZapisuUdalosti() = sCore { a ->
+        val (f, c) = otevri(a)
+        c.zmenaPo("udalost") {
+            c.zapis.zapis {
+                udalostQueries.zapsat(f.hodiny.cas, TypUdalosti.ZASAH_BLOKACE, "blokace=SYSTEMOVA;pokus=0")
+            }
+        }
+    }
+
+    /** Po zavření DB (`ZdraviDb.ZAVRENA`) flow `zmeny` skončí. */
+    @Test
+    fun zmenySkonciPoZavreni() = sCore { a ->
+        val (_, c) = otevri(a)
+        val prvni = CompletableDeferred<Unit>()
+        val job = CoroutineScope(Dispatchers.Default).launch {
+            c.historie.zmeny.collect { prvni.complete(Unit) }
+        }
+        realne { prvni.await() }
+        assertTrue(job.isActive)
+        c.zavri()
+        realne { job.join() }
+        assertTrue(job.isCompleted && !job.isCancelled)
+        // nový přihlášený po zavření skončí hned
+        realne { c.historie.zmeny.collect { } }
     }
 }

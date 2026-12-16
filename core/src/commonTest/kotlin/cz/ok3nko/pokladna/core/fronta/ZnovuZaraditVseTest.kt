@@ -85,6 +85,35 @@ class ZnovuZaraditVseTest {
         assertEquals(ZasahVysledek.NeniCo, realne { c.fronta.uvolnitBlokaci(Blokace.SYSTEMOVA) })
     }
 
+    /** Aktivní blokace (kód 4 → `CERTIFIKAT_ODMITNUT`): zásah tržbu zařadí, ale dávka nic neodešle, blokace trvá. */
+    @Test
+    fun aktivniBlokaceNicNeodesle() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 2)
+        c.zapis.zapis { c.driver.odmitniTrzbu(1) }
+        f.odesilac.skript(odmitnuto(4))
+        realne { c.fronta.zpracuj(Spoustec.RUCNE) }
+        assertEquals(listOf("ODMITNUTA", "CEKA"), c.stavyTrzeb()) // kód 4: tržba čeká
+        realne { c.frontaImpl.prepocitejStav() }
+        assertEquals(setOf(Blokace.CERTIFIKAT_ODMITNUT), c.fronta.stav.value.blokace)
+        val pokusu = c.pocet("SELECT count(*) FROM pokus_odeslani")
+        val odeslano = f.odesilac.pocet
+        val data = c.driver.radky("SELECT data_xml FROM trzba ORDER BY id", 1)
+
+        assertEquals(HromadnyZasah(1, ZasahVysledek.Ok), realne { c.fronta.znovuZaraditVse() })
+        assertEquals(listOf("CEKA", "CEKA"), c.stavyTrzeb())
+        assertEquals(
+            VysledekDavky.Blokovano(Blokace.CERTIFIKAT_ODMITNUT),
+            realne { c.fronta.zpracuj(Spoustec.RUCNE) },
+        )
+        realne { c.frontaImpl.prepocitejStav() }
+        assertEquals(setOf(Blokace.CERTIFIKAT_ODMITNUT), c.fronta.stav.value.blokace)
+        assertEquals(pokusu, c.pocet("SELECT count(*) FROM pokus_odeslani")) // nový pokus nevznikl
+        assertEquals(odeslano, f.odesilac.pocet)
+        assertEquals(data, c.driver.radky("SELECT data_xml FROM trzba ORDER BY id", 1))
+        assertEquals(1, c.udalostiTypu("ZASAH_ODMITNUTA").size)
+    }
+
     @Test
     fun zavrenoPoZavreni() = sCore { a ->
         val c = FrontaTest(a).otevri(trzeb = 1)
