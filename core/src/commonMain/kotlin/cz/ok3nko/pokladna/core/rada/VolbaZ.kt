@@ -366,7 +366,7 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
 
     /** Značka (nové) instalace po vyřešení; po zavření DB přímo přes trezor (oponent 7), jinak chyba = `false`. */
     private suspend fun zapisZnacku(inst: String): Boolean = try {
-        core.zkusZapsatZnacku()
+        core.zapisZnackuInterne()
     } catch (e: CancellationException) {
         throw e
     } catch (@Suppress("SwallowedException") e: DbZavrenaException) {
@@ -395,7 +395,7 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
     /** ř. 7/8: čekající značka napřed; přeskočená detekce (`NEZJISTENO`, trezor nečitelný) → ne (fail-closed). */
     private suspend fun znackaNapred(): Boolean = when (core.krok7.znacka) {
         StavZnacky.ZAPSANA -> true
-        StavZnacky.CEKA_BLOKUJE, StavZnacky.CEKA_NEBLOKUJE -> core.zkusZapsatZnacku()
+        StavZnacky.CEKA_BLOKUJE, StavZnacky.CEKA_NEBLOKUJE -> core.zapisZnackuInterne()
         StavZnacky.NEZJISTENO -> false
     }
 

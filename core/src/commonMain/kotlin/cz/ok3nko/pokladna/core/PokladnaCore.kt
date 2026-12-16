@@ -33,6 +33,7 @@ import cz.ok3nko.pokladna.core.export.ExportDb
 import cz.ok3nko.pokladna.core.fronta.EetFronta
 import cz.ok3nko.pokladna.core.fronta.FrontaEet
 import cz.ok3nko.pokladna.core.fronta.NastaveniFronty
+import cz.ok3nko.pokladna.core.fronta.PolitikaProstredi
 import cz.ok3nko.pokladna.core.fronta.ZdrojOvereniPodpisu
 import cz.ok3nko.pokladna.core.konfigurace.PoAktivaciCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatu
@@ -357,7 +358,7 @@ class PokladnaCore internal constructor(
             // audit je zapsaný: odtud už jen Potvrzeno (op 3). Zavření mezitím: rozběhnuté potvrzení doběhne,
             // značka nezávisí na DB (docs/24 kap. 8); jiná chyba → značka nezapsaná, prodej stojí
             val ok = try {
-                zkusZapsatZnacku()
+                zapisZnackuInterne()
             } catch (e: CancellationException) {
                 throw e
             } catch (@Suppress("SwallowedException") e: DbZavrenaException) {
@@ -386,7 +387,7 @@ class PokladnaCore internal constructor(
      * Při přeskočené detekci (`NEZJISTENO`) nezapisuje nic (zápis by obešel detekci klonu).
      * @return `true` = značka je zapsaná
      */
-    internal suspend fun zkusZapsatZnacku(): Boolean = withContext(zapis.dispatcher) {
+    internal suspend fun zapisZnackuInterne(): Boolean = withContext(zapis.dispatcher) {
         if (_rozhodnutiZarizeni.value != null) return@withContext false
         val k = krok7
         when (k.znacka) {
@@ -401,6 +402,31 @@ class PokladnaCore internal constructor(
         aktualizujUpozorneniZarizeni()
         ok
     }
+
+    /**
+     * UI (docs/36 kap. 2.5, U10): „Zkusit zapsat značku“ po `ZmenaZVysledek.Zmeneno(znackaZapsana = false)`.
+     * Idempotentní: značka už zapsaná → `true` bez zápisu; trvá-li rozhodnutí o zařízení nebo byla detekce přeskočena,
+     * nezapíše nic (`false`). Nikdy nevyhazuje (kromě zrušení korutiny): zavřená DB nebo jiná chyba → `false`.
+     * @return `true` = značka je zapsaná
+     */
+    suspend fun zkusZapsatZnacku(): Boolean = try {
+        zapisZnackuInterne()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("SwallowedException") e: DbZavrenaException) {
+        false
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        log?.w { "Zápis značky selhal: ${e::class.simpleName}" }
+        false
+    }
+
+    /**
+     * REQ U10-1: brána B-2 pro prodej (docs/36 kap. 1 bod 9): v PRODUKCI `true`, dokud `PolitikaProstredi` (stejný
+     * predikát jako fronta) vrací blokaci. PLAYGROUND nikdy; [NastaveniFronty.branaProdejeOtevrena] jen testy.
+     */
+    internal fun prodejZakazanBranouB2(): Boolean = prostredi == EetEnvironment.PRODUKCE &&
+        !nastaveniFronty.branaProdejeOtevrena &&
+        PolitikaProstredi.vyhodnot(prostredi, rezim) != null
 
     /**
      * PR 5: volat **uvnitř `zapis {}`** na jediném místě přidělení čísla (docs/24 kap. 14). V PRODUKCI vyhodí

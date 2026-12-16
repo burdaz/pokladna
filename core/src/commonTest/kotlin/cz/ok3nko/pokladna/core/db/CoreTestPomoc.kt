@@ -48,6 +48,8 @@ internal class Otevirac(
     /** Fronta EET (docs/28): výchozí fake a pasivní fronta pro testy, které ji netestují. */
     var eet: ParametryEet = FakeEet().parametry,
     var fronta: NastaveniFronty = NastaveniFronty(pasivni = true),
+    /** Brána B-2 pro prodej v PRODUKCI (REQ U10-1): testy prodeje ji mají otevřenou, test brány `false`. */
+    var branaProdejeOtevrena: Boolean = true,
     /** Obal čtení jen pro čtení (porucha kontroly po příznaku). */
     var cteni: ((NazevSouboru) -> CteciSpojeni) -> (NazevSouboru) -> CteciSpojeni = { it },
 ) {
@@ -78,7 +80,7 @@ internal class Otevirac(
         chranena: Boolean? = true,
     ): OtevreniVysledek = PokladnaCore.otevri(
         OtevreniParametry(prostredi, rezim, uloziste(), trezor, hodiny, zalozeni, eet, kontrola, { chranena }, logger),
-        haky.also { it.fronta = fronta },
+        haky.also { h -> h.fronta = fronta.also { it.branaProdejeOtevrena = branaProdejeOtevrena } },
     )
 
     suspend fun ok(
