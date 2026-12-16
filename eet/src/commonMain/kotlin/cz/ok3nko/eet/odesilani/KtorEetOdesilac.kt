@@ -130,7 +130,7 @@ internal class KtorEetOdesilac(
     /** MIMO mezní dobu; parse je omezený (3a) a nikdy nevyhodí – podmínka kontraktu F10 (stejně `popisSite`). */
     private fun mapuj(o: SurovaOdpoved): EetResult = when (o) {
         // 3xx: Telo("") → parser vrátí REDIRECT (3a); očištění transactionId dělá parser
-        is SurovaOdpoved.Telo -> EetResponseParser.parse(o.status, o.text, o.transactionId)
+        is SurovaOdpoved.Telo -> EetResponseParser.parse(o.status, o.text, o.transactionId, prostredi)
 
         is SurovaOdpoved.PrilisVelke ->
             EetResult.Nedoruceno(

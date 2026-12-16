@@ -3,6 +3,7 @@ package cz.ok3nko.eet
 import cz.ok3nko.eet.api.DruhFaultu
 import cz.ok3nko.eet.api.DuvodNedoruceni
 import cz.ok3nko.eet.api.DuvodNeplatnosti
+import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.api.EetResult
 import cz.ok3nko.eet.xml.EetResponseParser
 import kotlin.random.Random
@@ -43,7 +44,8 @@ class ResponseParserTest {
     private fun chyba(kod: String?, text: String = "Text chyby", extra: String = ""): String =
         "<eet:Chyba" + (kod?.let { " kod=\"$it\"" } ?: "") + "$extra>$text</eet:Chyba>"
 
-    private fun parse(body: String?, status: Int = 200, tx: String? = TX) = EetResponseParser.parse(status, body, tx)
+    private fun parse(body: String?, status: Int = 200, tx: String? = TX) =
+        EetResponseParser.parse(status, body, tx, null)
 
     private fun neplatna(r: EetResult, duvod: DuvodNeplatnosti): EetResult.NeplatnaOdpoved {
         val n = assertIs<EetResult.NeplatnaOdpoved>(r, r.toString())
@@ -599,7 +601,7 @@ class ResponseParserTest {
     fun zkraceneVzoryNevyhodi() {
         vzory.forEach { v ->
             for (n in 0..v.length) {
-                overVysledek(EetResponseParser.parse(200, v.substring(0, n), "tx"), 200, "tx")
+                overVysledek(EetResponseParser.parse(200, v.substring(0, n), "tx", EetEnvironment.PLAYGROUND), 200, "tx")
             }
         }
     }
@@ -607,9 +609,9 @@ class ResponseParserTest {
     @Test
     fun hlubokeZanoreniNevyhodi() {
         val hluboke = "<a>".repeat(8_000) + "</a>".repeat(8_000) // pod limitem délky těla
-        nedoruceno(EetResponseParser.parse(200, hluboke, null), DuvodNedoruceni.NENI_XML)
+        nedoruceno(EetResponseParser.parse(200, hluboke, null, null), DuvodNedoruceni.NENI_XML)
         val vBody = soap("<x>".repeat(5_000) + "</x>".repeat(5_000))
-        nedoruceno(EetResponseParser.parse(200, vBody, null), DuvodNedoruceni.NENI_XML)
+        nedoruceno(EetResponseParser.parse(200, vBody, null, null), DuvodNedoruceni.NENI_XML)
     }
 
     @Test
@@ -620,7 +622,7 @@ class ResponseParserTest {
             val len = rnd.nextInt(0, 300)
             val s = buildString { repeat(len) { append(abeceda[rnd.nextInt(abeceda.length)]) } }
             val status = rnd.nextInt(100, 600)
-            val r = EetResponseParser.parse(status, s, "t")
+            val r = EetResponseParser.parse(status, s, "t", EetEnvironment.PLAYGROUND)
             overVysledek(r, status, "t")
         }
     }
@@ -641,7 +643,7 @@ class ResponseParserTest {
                     else -> sb[p] = znaky[rnd.nextInt(znaky.length)]
                 }
             }
-            val r = EetResponseParser.parse(200, sb.toString(), "tx")
+            val r = EetResponseParser.parse(200, sb.toString(), "tx", EetEnvironment.PLAYGROUND)
             overVysledek(r, 200, "tx")
             if (r is EetResult.Prijato) {
                 // přijetí po mutaci jen s platným POK a dat_prij

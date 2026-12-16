@@ -37,6 +37,11 @@ sealed interface EetResult {
         val varovaniZkracena: Boolean,
         override val httpStatus: Int,
         override val transactionId: String?,
+        /**
+         * Výsledek ověření podpisu odpovědi FS (docs/37 kap. 8.1). Hodnoty v [PodpisOdpovedi.Overen] jsou
+         * z podepsaných bajtů; shodu s tímto `Prijato` porovná `core` (see what is signed, docs/37 R3).
+         */
+        val podpis: PodpisOdpovedi = PodpisOdpovedi.Neoveren(DuvodNeovereni.NEPROVEDENO, null),
     ) : EetResult
 
     /** Chyba 0 (ověřovací mód). Zda byla zpráva ověřovací, rozhodne `core`. */
@@ -110,6 +115,90 @@ enum class DruhFaultu { SERVER, CLIENT, NEROZPOZNANY }
 enum class DuvodNeplatnosti { POK_NEPLATNY, DAT_PRIJ_NEPLATNY, STRUKTURA }
 
 enum class DuvodNedoruceni { TIMEOUT, SIT, HTTP, REDIRECT, NENI_XML, TELO_PRILIS_VELKE }
+
+/**
+ * Výsledek ověření podpisu potvrzení FS (docs/37 kap. 4, 6, 8.1). Ověřuje se jen [EetResult.Prijato]; chyby
+ * a Fault FS nepodepisuje (docs/37 P13, B-3).
+ */
+sealed interface PodpisOdpovedi {
+
+    /**
+     * Podpis, kotva I.CA a atributy certifikátu GFŘ v pořádku. [pok], [uuidZpravy], [datPrij] a [test] jsou
+     * přečtené z kanonických bajtů podepsaného Body (docs/37 kap. 4.2 krok 7); `core` je porovná s
+     * [EetResult.Prijato]. Vzniká jen ověřením v `eet` (konstruktor `internal`).
+     *
+     * [otiskCertifikatu] = SHA-256 DER certifikátu podpisu (malá hex); [cnZnamy] = false, když CN certifikátu
+     * nepatří žádnému prostředí (přejmenování u FS potvrzování nezastaví, docs/37 kap. 6.4).
+     */
+    class Overen internal constructor(
+        val pok: String,
+        val uuidZpravy: String?,
+        val datPrij: Long,
+        val test: Boolean,
+        val otiskCertifikatu: String,
+        val cnZnamy: Boolean,
+    ) : PodpisOdpovedi {
+        override fun toString(): String =
+            "Overen(otisk=${otiskCertifikatu.take(OTISK_VE_VYPISU)}…, cnZnamy=$cnZnamy, test=$test)"
+    }
+
+    /**
+     * Podpis platný, ale CN certifikátu patří druhému prostředí ([prostrediCertifikatu]) – `core` zablokuje
+     * odesílání jako u příznaku `test` (docs/37 kap. 6.4, ke Z1). Hodnoty z podepsaných bajtů jako u [Overen].
+     */
+    class JineProstredi internal constructor(
+        val prostrediCertifikatu: EetEnvironment,
+        val pok: String,
+        val uuidZpravy: String?,
+        val datPrij: Long,
+        val test: Boolean,
+    ) : PodpisOdpovedi {
+        override fun toString(): String = "JineProstredi($prostrediCertifikatu, test=$test)"
+    }
+
+    /** [detail]: očištěný, nejvýš 120 znaků (CN vydavatele, AKI, otisk nebo popis místa), bez obsahu těla. */
+    data class Neoveren(val duvod: DuvodNeovereni, val detail: String?) : PodpisOdpovedi
+}
+
+private const val OTISK_VE_VYPISU = 16
+
+/** Důvod neověření podpisu odpovědi (docs/37 kap. 4.2, 9). */
+enum class DuvodNeovereni {
+    /** Ověření neproběhlo (výchozí hodnota, parser bez prostředí). */
+    NEPROVEDENO,
+
+    /** Odpověď bez `Signature`. */
+    CHYBI,
+    VICE_PODPISU,
+
+    /** Struktura mimo profil kroku 0 (obálka, Security, Signature, SignedInfo, Id, podepsané Odpoved). */
+    STRUKTURA,
+    ALGORITMUS,
+    REFERENCE,
+
+    /** Podepsaný podstrom mimo profil exc-c14n (komentář, PI, CDATA, `xml:*`). */
+    C14N,
+    DIGEST,
+    KLIC_INFO,
+
+    /** Podpis SignedInfo neplatný. */
+    PODPIS,
+
+    /** Certifikát podpisu: vadný DER, CA, keyUsage, klíč, neznámé kritické rozšíření. */
+    CERTIFIKAT,
+
+    /** Certifikát nevydala přibalená kotva I.CA (nebo je zakázaný). */
+    VYDAVATEL,
+
+    /** Kotva nebo certifikát neplatí k `dat_prij`. */
+    PLATNOST,
+
+    /** O, organizationIdentifier nebo OID politiky neodpovídá GFŘ. */
+    SUBJEKT,
+
+    /** Pojistka: výjimka ověření; testy ji zakazují. */
+    INTERNI,
+}
 
 /** Varování (propustná chyba); neplatný `kod_varov` = 0, text max. 300 znaků. */
 data class Varovani(val kod: Int, val text: String)
