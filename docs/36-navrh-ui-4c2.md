@@ -131,6 +131,12 @@ Start  ──► Onboarding(PRODUKCE: ODPOVEDNOST → ZARIZENI → CERTIFIKAT �
 - **`ZmenaZVysledek`:** `Zmeneno(znackaZapsana)` (`false` → „Zkusit zapsat značku“), `Neaktualni` (znovu načíst volbu), `VyzadujePotvrzeni` (dialog), `VyzadujePotvrzeniUdaju(varovani)`, `ZNeniVolne`, `ZVycerpano`, `IdPoklMusiBytNove`, `NeverohodnyCas`, `NeplatneUdaje(pole)`, `ZnackaNezapsana`, `Nepovoleno`, `Zavreno`, `Chyba`.
 - **Dialog klonu** (`rozhodnutiZarizeni` ≠ null: `NOVA_DB`, `JINA_INSTALACE`, `ZNACKA_CHYBI`, `RESTART_RADY`): modální, prodej zakázán, výchozí odpověď vždy „Jiný telefon“; `potvrdPuvodniTelefon` jen při `puvodniTelefonPovolen`.
 - **K1 – `RESTART_RADY` s otevřenou rezervací:** před `zvolZ` dialog **„Přišla platba za QR č. X (Y Kč)?“** (číslo, čas `pridelen`). **Ano i Nevím:** nejprve `zaplacenoQr(poradCis, celkem, castHotove)` (zapíše stisk; `25` kap. 17, R-c, 0.9 Q7 A), pak `zvolZ`, pak karta `PropadlaQrPoRestartu` (kap. 5.4): **Platba přišla** → `zaevidujPropadlouQr`, **Nepřišla** → `odmitniPropadlouQr`. Karta i `zaevidujPropadlouQr` vyžadují zapsaný stisk (`Otevreni.kt`, `ProdejServiceImpl`, `CiselnaRada.sq`, `25`); bez stisku se položky smažou a platba by zmizela, proto **bez karty končí jen jednoznačné „Ne“** u čistě QR rezervace (`castkaQr = celkem`). Vrátí-li `zaplacenoQr` `NeverohodnyCas` (stisk se nezapsal), dialog na `zvolZ` **nepokračuje** (opravit hodiny, zopakovat). U **kombinované platby** (`castkaQr < celkem`) ani „Ne“ nesmí rezervaci jen propadnout: vždy přes stisk a karta pak nabídne `odmitniPropadlouQrProdejHotove` ([REQ 22]), jinak by hotovostní část zůstala bez evidence. `zvolZ` a `potvrdPuvodniTelefon` jdou **mimo `vykonej`**; QR obrazovka reaguje na `rozhodnutiZarizeni` (zablokuje Zaplaceno/Zrušit a ukáže dialog).
+- **U10b – test ověřovacím módem (C4, řídicí session 16. 12. 2026):**
+  - `Ok` s **varováním kódu 1** (EIČ ≠ certifikát) nebo **6** (`id_jednotky`) je přesně ta chyba nastavení, kterou má test najít → UI ji ukáže jako výsledek k opravě (s odkazem na Údaje pokladny / certifikát), ne jen „OK“.
+  - `Odmitnuto(4)` → hláška o certifikátu a klíči (neplatný podpis zprávy, ověřit certifikát; jako u kódu 4 v kap. 4.1).
+  - Tlačítko **Otestovat** je během běhu zakázané (jeden test najednou).
+  - Úspěch = text „**spojení navázáno**“, ne „ověřeno FS“ – podpis odpovědi FS se do fáze 5 neověřuje (B-2/B-3).
+  - Stav **`Zavreno`** (jen B-2 v PRODUKCI, odesílání do FS zatím zavřené) má vlastní text, odlišný od `Nepovoleno` (prostředí) a `OdesilacNedostupny` (síť/odesílač).
 
 ### 2.6 Prodej s QR (U8) – krátce
 

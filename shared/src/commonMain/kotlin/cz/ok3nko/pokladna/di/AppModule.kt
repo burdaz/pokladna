@@ -64,10 +64,10 @@ internal val appModule = module {
             { getString(Res.string.sale_default_description) },
         )
     }
-    viewModel { params -> QrPlatbaViewModel(params.get(), get(), get(), get()) }
+    viewModel { params -> QrPlatbaViewModel(params.get(), get(), get(), get(), getOrNull()) }
     viewModelOf(::ProdejceViewModel)
     viewModel { params -> PotvrzeniViewModel(params.get(), get(), get(), get(), get()) }
-    viewModel { StavEetViewModel(get(), get(), get(), getOrNull()) }
+    viewModel { StavEetViewModel(get(), get(), get(), getOrNull(), get()) }
     viewModel { OnboardingViewModel(get()) }
     viewModel { CertifikatViewModel(get(), get<SestaveniInfo>()) }
     viewModelOf(::NastaveniViewModel)

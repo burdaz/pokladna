@@ -1,3 +1,5 @@
+@file:OptIn(JenProTesty::class)
+
 package cz.ok3nko.pokladna.staveet
 
 import cz.ok3nko.pokladna.core.cas.PasmoCasu
@@ -6,10 +8,13 @@ import cz.ok3nko.pokladna.core.fronta.AktivitaFronty
 import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.core.fronta.StavFronty
 import cz.ok3nko.pokladna.core.model.Spoustec
+import cz.ok3nko.pokladna.core.testovani.JenProTesty
+import cz.ok3nko.pokladna.core.testovani.TestovaciTovarny
 import cz.ok3nko.pokladna.jadro.ChipFronty
 import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
 import cz.ok3nko.pokladna.jadro.NapovedaCasu
+import cz.ok3nko.pokladna.jadro.ProdejRelace
 import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.prostredi.overeneProTest
@@ -22,11 +27,16 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class StavEetViewModelTest {
-    private val klid = StavFronty.POCATECNI.copy(posledniPrijeti = 100)
+    private val klid = TestovaciTovarny.stavFronty { it.copy(posledniPrijeti = 100) }
 
     private fun TestScope.vm(j: FakeJadro): StavEetViewModel {
         val z = FakeZdroj(j)
-        return StavEetViewModel(z, SestaveniInfo(overeneProTest(true)), RucniOdeslani(z, backgroundScope))
+        return StavEetViewModel(
+            z,
+            SestaveniInfo(overeneProTest(true)),
+            RucniOdeslani(z, backgroundScope),
+            relace = ProdejRelace(z, backgroundScope),
+        )
     }
 
     @Test
@@ -110,7 +120,12 @@ class StavEetViewModelTest {
     @Test
     fun bezJadraPrazdnyStav() = testVm {
         val z = FakeZdroj()
-        val v = StavEetViewModel(z, SestaveniInfo(overeneProTest(true)), RucniOdeslani(z, backgroundScope))
+        val v = StavEetViewModel(
+            z,
+            SestaveniInfo(overeneProTest(true)),
+            RucniOdeslani(z, backgroundScope),
+            relace = ProdejRelace(z, backgroundScope),
+        )
         assertNull(v.uiState.value.fronta)
         assertEquals(ChipFronty.Neznamy, v.uiState.value.chip)
     }

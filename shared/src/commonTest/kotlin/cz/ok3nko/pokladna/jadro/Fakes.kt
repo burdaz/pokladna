@@ -31,6 +31,7 @@ import cz.ok3nko.pokladna.core.nastaveni.VysledekProdejce
 import cz.ok3nko.pokladna.core.predvolby.PredvolbyVysledek
 import cz.ok3nko.pokladna.core.prodej.NazvyDoplnku
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.core.prodej.TokenPotvrzeni
 import cz.ok3nko.pokladna.core.qr.QrKoder
 import cz.ok3nko.pokladna.core.qr.VysledekQr
 import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
@@ -69,6 +70,7 @@ class FakeProdej : ProdejPristup {
     override suspend fun prodejHotove(polozky: List<NovaPolozka>, celkem: Halere): ProdejVysledek<HotovaTrzba> {
         poslednePolozky = polozky
         pocetProdeju++
+        blokaceCasu?.let { return it }
         soucasne++
         maxSoucasne = maxOf(maxSoucasne, soucasne)
         try {
@@ -139,6 +141,7 @@ class FakeProdej : ProdejPristup {
     ): ProdejVysledek<QrRezervace> = souhrn {
         pocetRezervaci++
         rezervujVolani += polozky to celkem
+        blokaceCasu?.let { return@souhrn it }
         rezervaceVznikla?.let { rezervace = it }
         val v = rezervuj
         if (v is ProdejVysledek.Ok) rezervace = v.hodnota
@@ -148,6 +151,7 @@ class FakeProdej : ProdejPristup {
     override suspend fun zaplacenoQr(poradCis: String, celkem: Halere, castHotove: Halere) = souhrn {
         pocetZaplaceno++
         zaplacenoVolani += Triple(poradCis, celkem, castHotove)
+        blokaceCasu?.let { return@souhrn it }
         vyjimkaPriZaplaceno?.let { throw it }
         posledniPoZaplaceno?.let { posledni = it }
         val v = zaplaceno
@@ -192,6 +196,55 @@ class FakeProdej : ProdejPristup {
         zprava: String?,
         okamzita: Boolean,
     ): ProdejVysledek<VysledekQrPlatby> = sestav
+
+    // --- čas (docs/36 REQ 1; verdikty z `TestovaciTovarny`) ---
+
+    /**
+     * Stav hodin „v core“: je-li nastaven, `overCas`, `prodejHotove` a `zaplacenoQr` vrací tento verdikt (tržba
+     * nevznikne). Hodiny „opraví“ test nastavením na `null`; úspěšné `potvrdCasTelefonu` ho vyřeší také.
+     */
+    var blokaceCasu: ProdejVysledek.NeverohodnyCas? = null
+
+    /** Vynucený výsledek `overCas` (např. `DbNedostupna`); má přednost před [blokaceCasu]. */
+    var overCasVynuceny: ProdejVysledek<Unit>? = null
+
+    /** Vynucený výsledek `potvrdCasTelefonu`; `null` = Ok, když token patří k [blokaceCasu], jinak nový verdikt. */
+    var potvrdCasVynuceny: ProdejVysledek<Unit>? = null
+    var pocetOverCas = 0
+    var pocetPotvrdCas = 0
+    val potvrzeneTokeny = mutableListOf<TokenPotvrzeni>()
+
+    /** Je-li nastaveno, `potvrdCasTelefonu` čeká na dokončení (dvojí ťuk). */
+    var branaPotvrdCas: CompletableDeferred<Unit>? = null
+
+    /** Výjimka z `potvrdCasTelefonu` (selhání pod `Mutex`). */
+    var vyjimkaPotvrdCas: Throwable? = null
+
+    override suspend fun overCas(): ProdejVysledek<Unit> {
+        pocetOverCas++
+        return overCasVynuceny ?: blokaceCasu ?: ProdejVysledek.Ok(Unit)
+    }
+
+    override suspend fun potvrdCasTelefonu(token: TokenPotvrzeni): ProdejVysledek<Unit> {
+        pocetPotvrdCas++
+        potvrzeneTokeny += token
+        branaPotvrdCas?.await()
+        vyjimkaPotvrdCas?.let { throw it }
+        val b = blokaceCasu
+        val vynuceny = potvrdCasVynuceny
+        return when {
+            vynuceny != null -> vynuceny
+
+            b == null -> ProdejVysledek.Ok(Unit)
+
+            b.potvrzeni !== token -> b
+
+            else -> {
+                blokaceCasu = null
+                ProdejVysledek.Ok(Unit)
+            }
+        }
+    }
 }
 
 fun qrRezervace(poradCis: String = "2710000002", kc: Long = 100) =
@@ -233,7 +286,8 @@ class FakeNastaveni : NastaveniPokladny {
     }
 }
 
-class FakeFronta(pocatek: StavFronty = StavFronty.POCATECNI) : EetFronta {
+/** Fronta po prvním přepočtu (`prepocteno = true`); „před přepočtem“ je `StavFronty.POCATECNI`. */
+class FakeFronta(pocatek: StavFronty = StavFronty.POCATECNI.copy(prepocteno = true)) : EetFronta {
     val stavFlow = MutableStateFlow(pocatek)
     override val stav: StateFlow<StavFronty> = stavFlow.asStateFlow()
     val trzby = HashMap<Long, MutableStateFlow<StavEetTrzby>>()

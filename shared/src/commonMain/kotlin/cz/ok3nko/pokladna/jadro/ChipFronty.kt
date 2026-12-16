@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.jadro
 
+import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.fronta.AktivitaFronty
 import cz.ok3nko.pokladna.core.fronta.StavFronty
 
@@ -14,6 +15,11 @@ sealed interface ChipFronty {
 
     /** Stav fronty není znám (jádro neběží nebo se otevírá) – nic netvrdí o EET. */
     data object Neznamy : ChipFronty {
+        override val barva = BarvaChipu.NEUTRALNI
+    }
+
+    /** Před prvním přepočtem fronty (`prepocteno = false`): výchozí hodnoty nejsou skutečný stav (docs/36 REQ 14). */
+    data object Zjistuji : ChipFronty {
         override val barva = BarvaChipu.NEUTRALNI
     }
 
@@ -41,17 +47,26 @@ sealed interface ChipFronty {
 enum class BarvaChipu { NEUTRALNI, ZELENA, ZLUTA, CERVENA }
 
 /**
- * Zelená „Vše přijato/evidováno“ jen při úplné podmínce a `posledniPrijeti != null`; prázdná fronta bez přijetí je
- * neutrální „Nic nečeká“ ([StavFronty.POCATECNI] se od klidné prázdné fronty neliší, [REQ] příznak `prepocteno`;
- * před prvním přepočtem je to jen okamžik po otevření DB). Bez jádra (fronta neznámá) platí [ChipFronty.Neznamy].
+ * Zelená „Vše přijato/evidováno“ jen při úplné podmínce a `posledniPrijeti != null`; přepočtená prázdná fronta bez
+ * přijetí je neutrální „Nic nečeká“. Před prvním přepočtem (`prepocteno = false`, docs/36 REQ 14) hodnoty nejsou
+ * skutečný stav, proto „Zjišťuji stav…“; přednost má vypnuté odesílání a nezdravá DB (přepočet nikdy neproběhl,
+ * chip ukáže zásah místo „Zjišťuji stav…“). Bez jádra (fronta neznámá) platí
+ * [ChipFronty.Neznamy].
  */
-// TODO(U1, docs/36 kap. 2.1, REQ 13 a 14): chip `POCATECNI`/klid podle příznaku `prepocteno` a továrny `Jadro`
-// přijdou až s C0 v `core`; do té doby se neimplementují.
-fun chipFronty(f: StavFronty): ChipFronty = when {
+fun chipFronty(f: StavFronty, zdravi: ZdraviDb = ZdraviDb.OK): ChipFronty = when {
     f.aktivni is AktivitaFronty.Neaktivni -> ChipFronty.OdesilaniVypnuto
+    !f.prepocteno && zdravi != ZdraviDb.OK -> ChipFronty.ZasahNutny
+    !f.prepocteno -> ChipFronty.Zjistuji
     f.po48h > 0 || f.odmitnute > 0 || f.blokace.isNotEmpty() -> ChipFronty.ZasahNutny
-    f.po24h > 0 || f.opakovana8 > 0 -> ChipFronty.CekaPres24h(maxOf(f.po24h, f.opakovana8))
+    f.cekajiciPres24h() > 0 || f.opakovana8 > 0 -> ChipFronty.CekaPres24h(maxOf(f.cekajiciPres24h(), f.opakovana8))
     f.cekajici > 0 -> ChipFronty.Ceka(f.cekajici)
     f.posledniPrijeti != null -> ChipFronty.VseEvidovano
     else -> ChipFronty.NicNeceka
 }
+
+/**
+ * Tržby čekající skutečně přes 24 h (R7). `core` záměrně počítá do `po24h` i tržby s časem v budoucnosti (hodiny byly
+ * napřed; pojistka F5, docs/28 kap. 8.1); UI je ukazuje zvlášť ([StavFronty.vBudoucnosti]), aby varování 24 h
+ * netvrdilo, že tržba čeká den. Varování 48 h ([StavFronty.po48h]) zůstává podle skutečného stáří.
+ */
+fun StavFronty.cekajiciPres24h(): Int = (po24h - vBudoucnosti).coerceAtLeast(0)

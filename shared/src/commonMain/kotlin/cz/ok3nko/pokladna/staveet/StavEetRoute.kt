@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cz.ok3nko.pokladna.cas.AkceCasu
 import cz.ok3nko.pokladna.cas.platformniKontext
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -25,6 +26,13 @@ fun StavEetRoute(
             viewModel::zkusitZnovu,
             onImportovatCertifikat,
             { viewModel.nastavitCas(kontext) },
+            AkceCasu(
+                onNastavitCas = { viewModel.nastavitCas(kontext) },
+                onHodinySpravne = viewModel::hodinySpravne,
+                onVstup = viewModel::zmenVstupCasu,
+                onPotvrdit = viewModel::potvrdCas,
+                onZavrit = viewModel::zavriDialogCasu,
+            ),
         )
     }
     StavEetObsah(uiState, akce)

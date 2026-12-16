@@ -25,6 +25,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import cz.ok3nko.pokladna.cas.AkceCasu
+import cz.ok3nko.pokladna.cas.DialogPotvrzeniCasu
+import cz.ok3nko.pokladna.cas.KartaCasu
 import cz.ok3nko.pokladna.core.qr.QrMatice
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_back
@@ -72,6 +75,7 @@ import cz.ok3nko.pokladna.resources.qr_unclear_title
 import cz.ok3nko.pokladna.resources.qr_verify_again
 import cz.ok3nko.pokladna.resources.qr_vs
 import cz.ok3nko.pokladna.resources.sale_saving
+import cz.ok3nko.pokladna.resources.time_qr_note
 import cz.ok3nko.pokladna.ui.components.CastkaText
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
@@ -97,6 +101,8 @@ class QrAkce(
     val onNacti: () -> Unit,
     val onZpetDoProdeje: () -> Unit,
     val onNastaveniProdejce: () -> Unit,
+    /** Karta času po „Zaplaceno“ a potvrzovací dialog bez PINu (docs/36 kap. 3.2). */
+    val cas: AkceCasu = AkceCasu.Zadne,
 ) {
     companion object {
         val Zadne = QrAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
@@ -121,7 +127,7 @@ fun QrObsah(stav: QrUiState, akce: QrAkce, modifier: Modifier = Modifier) {
         ) {
             if (stav.test) StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.qr_test_banner))
             Telo(stav, akce)
-            stav.hlaska?.let { Hlaska(it, akce) }
+            stav.hlaska?.let { Hlaska(it, stav, akce) }
             if (stav.nejasny) {
                 KartaBlokace(
                     titulek = stringResource(Res.string.qr_unclear_title),
@@ -134,6 +140,7 @@ fun QrObsah(stav: QrUiState, akce: QrAkce, modifier: Modifier = Modifier) {
         Akce(stav, akce)
     }
     stav.dialog?.let { Dialogy(it, stav, akce) }
+    stav.cas.dialog?.let { DialogPotvrzeniCasu(it, akce.cas) }
 }
 
 @Composable
@@ -228,24 +235,37 @@ private const val TICHA_ZONA = 4
 private const val PRESAH_PX = 0.5f
 
 @Composable
-private fun Hlaska(h: HlaskaZaplaceno, akce: QrAkce) {
-    val text: StringResource = when (h) {
-        HlaskaZaplaceno.NEVEROHODNY_CAS -> Res.string.qr_res_late
-        HlaskaZaplaceno.RESTART_RADY -> Res.string.qr_res_restart
-        HlaskaZaplaceno.UZ_VYRIZENO -> Res.string.qr_res_already_done
-        HlaskaZaplaceno.NESOULAD_CASTKY -> Res.string.qr_res_mismatch
-        HlaskaZaplaceno.REZERVACE_NEPLATNA -> Res.string.qr_res_not_open
-        HlaskaZaplaceno.ZARIZENI_NEOVERENO -> Res.string.qr_res_device_unverified
-        HlaskaZaplaceno.JEN_OVERENI -> Res.string.qr_res_verify_only
-        HlaskaZaplaceno.NENAKONFIGUROVANO -> Res.string.error_not_configured
-        HlaskaZaplaceno.NELZE_DOKONCIT -> Res.string.error_cannot_complete
-        HlaskaZaplaceno.DB_NEDOSTUPNA -> Res.string.error_db
-        HlaskaZaplaceno.CHYBA -> Res.string.error_generic
-        HlaskaZaplaceno.OBSAZENO -> Res.string.qr_res_busy
+private fun Hlaska(h: HlaskaZaplaceno, stav: QrUiState, akce: QrAkce) {
+    // `NeverohodnyCas` po Zaplaceno: karta času s údaji, „Nastavit čas“ a (s tokenem) „Hodiny jsou správné“
+    if (h == HlaskaZaplaceno.NEVEROHODNY_CAS && stav.cas.karta != null) {
+        KartaCasu(
+            ui = stav.cas,
+            nastaveni = stav.nastaveniCasu,
+            akce = akce.cas,
+            zakazProdeje = false,
+            uvod = stringResource(Res.string.time_qr_note),
+            onZpet = akce.onZavriHlasku,
+        )
+        return
     }
-    KartaBlokace(titulek = stringResource(Res.string.qr_res_title), text = stringResource(text)) {
+    KartaBlokace(titulek = stringResource(Res.string.qr_res_title), text = stringResource(textHlasky(h))) {
         SekundarniAkce(stringResource(Res.string.common_back), akce.onZavriHlasku)
     }
+}
+
+private fun textHlasky(h: HlaskaZaplaceno): StringResource = when (h) {
+    HlaskaZaplaceno.NEVEROHODNY_CAS -> Res.string.qr_res_late
+    HlaskaZaplaceno.RESTART_RADY -> Res.string.qr_res_restart
+    HlaskaZaplaceno.UZ_VYRIZENO -> Res.string.qr_res_already_done
+    HlaskaZaplaceno.NESOULAD_CASTKY -> Res.string.qr_res_mismatch
+    HlaskaZaplaceno.REZERVACE_NEPLATNA -> Res.string.qr_res_not_open
+    HlaskaZaplaceno.ZARIZENI_NEOVERENO -> Res.string.qr_res_device_unverified
+    HlaskaZaplaceno.JEN_OVERENI -> Res.string.qr_res_verify_only
+    HlaskaZaplaceno.NENAKONFIGUROVANO -> Res.string.error_not_configured
+    HlaskaZaplaceno.NELZE_DOKONCIT -> Res.string.error_cannot_complete
+    HlaskaZaplaceno.DB_NEDOSTUPNA -> Res.string.error_db
+    HlaskaZaplaceno.CHYBA -> Res.string.error_generic
+    HlaskaZaplaceno.OBSAZENO -> Res.string.qr_res_busy
 }
 
 @Composable
@@ -258,7 +278,7 @@ private fun Akce(stav: QrUiState, akce: QrAkce) {
         if (stav.chyba == ChybaQr.NENI_OTEVRENA) return@Column
         // Zaplaceno: hlavní akce 64 dp; musí se stisknout hned, jak je platba vidět v telefonu zákazníka (R17)
         PrimaryActionButton(
-            text = if (stav.probiha) stringResource(Res.string.sale_saving) else stringResource(Res.string.qr_paid),
+            text = if (stav.ukladam) stringResource(Res.string.sale_saving) else stringResource(Res.string.qr_paid),
             onClick = akce.onZaplaceno,
             enabled = stav.lzeJednat,
         )

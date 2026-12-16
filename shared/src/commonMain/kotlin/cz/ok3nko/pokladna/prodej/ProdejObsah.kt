@@ -33,6 +33,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import cz.ok3nko.pokladna.cas.AkceCasu
+import cz.ok3nko.pokladna.cas.DialogPotvrzeniCasu
+import cz.ok3nko.pokladna.cas.KartaCasu
 import cz.ok3nko.pokladna.cas.NastaveniCasuUi
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.model.Halere
@@ -115,6 +118,8 @@ class ProdejAkce(
     val onZavritPredvolby: () -> Unit,
     val onPridatPredvolby: () -> Unit,
     val qr: ProdejQrAkce = ProdejQrAkce.Zadne,
+    /** Karta času a potvrzovací dialog bez PINu (docs/36 kap. 3.2). */
+    val cas: AkceCasu = AkceCasu.Zadne,
 ) {
     companion object {
         val Zadne = ProdejAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
@@ -134,6 +139,9 @@ fun ProdejObsah(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce, modifie
     ) {
         Lista(uiState, test, akce)
         val povoleno = uiState.pripravenost?.prodejPovolen == true
+        // karta času blokuje Hotově a QR: číselník a předvolby ustoupí, aby karta s tlačítky dostala místo i při
+        // velkém písmu (částka a zakázané Hotově/QR zůstávají vidět)
+        val padVidet = povoleno && !uiState.cas.blokuje
         // Ukotvení ke spodku: předvolby, součet, číselník a Hotově jsou pevně dole (nehýbou se při změně košíku);
         // volné místo mezi lištou a předvolbami dostane `weight(1f)` oblast s pruhy, kartami a košíkem (vlastní
         // posuv, bez pevné minimální výšky). Při velkém písmu se posouvá jen tato horní část.
@@ -141,6 +149,9 @@ fun ProdejObsah(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce, modifie
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
         ) {
+            // chybové karty (čas, výsledek prodeje, připravenost) jsou nad pruhy; čas je vždy první
+            KartaCasu(uiState.cas, uiState.nastaveniCasu, akce.cas)
+            StavovaKarta(uiState, akce)
             uiState.pripravenost?.let {
                 ProdejPruhy(
                     it.pruhy,
@@ -149,7 +160,6 @@ fun ProdejObsah(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce, modifie
                     onNastavitCas = akce.onNastavitCas,
                 )
             }
-            StavovaKarta(uiState, akce)
             QrKarty(uiState, akce.qr)
             PosledniTrzba(uiState, akce)
             if (povoleno) Kosik(uiState, akce)
@@ -157,13 +167,16 @@ fun ProdejObsah(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce, modifie
         if (povoleno) {
             // částka a předvolby hned pod ní (i při prázdném košíku): nad předvolbami nezůstává volné místo
             CastkaText(uiState.celkem, modifier = Modifier.fillMaxWidth())
-            Predvolby(uiState, akce)
-            Cislovnik(uiState.prodejDostupny, akce)
+            if (padVidet) {
+                Predvolby(uiState, akce)
+                Cislovnik(uiState.prodejDostupny, akce)
+            }
             HlavniAkce(uiState, akce)
         }
     }
     if (uiState.sheetOtevren) HotoveSheet(uiState, akce)
     if (uiState.predvolbyVse) PredvolbySheet(uiState, akce)
+    uiState.cas.dialog?.let { DialogPotvrzeniCasu(it, akce.cas) }
     QrDialogy(uiState, akce.qr)
 }
 
@@ -231,7 +244,9 @@ private fun StavovaKarta(uiState: ProdejUiState, akce: ProdejAkce) {
             uroven = UrovenStavu.INFO,
         )
 
-        karta != null -> KartaPripravenosti(karta, akce, uiState.nastaveniCasu, akce.onNastavitCas)
+        // karta času z `overCas` (s údaji a potvrzením) nahrazuje obecnou kartu „Zkontrolujte datum a čas“
+        karta != null && !(karta == KartaProdeje.CAS_BLOKUJE && uiState.cas.blokuje) ->
+            KartaPripravenosti(karta, akce, uiState.nastaveniCasu, akce.onNastavitCas)
     }
     when (val s = uiState.stavProdeje) {
         is StavProdeje.Nejasny -> KartaBlokace(

@@ -2,6 +2,12 @@ package cz.ok3nko.pokladna.qr
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cz.ok3nko.eet.epochSecondsNow
+import cz.ok3nko.pokladna.cas.NastaveniCasuUi
+import cz.ok3nko.pokladna.cas.OvladaniNastaveniCasu
+import cz.ok3nko.pokladna.cas.PotvrzeniCasu
+import cz.ok3nko.pokladna.cas.PotvrzeniCasuUi
+import cz.ok3nko.pokladna.cas.SpousteciNastaveni
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
 import cz.ok3nko.pokladna.jadro.Jadro
@@ -22,7 +28,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -73,12 +81,17 @@ data class QrUiState(
     val dialog: DialogQr? = null,
     val hlaska: HlaskaZaplaceno? = null,
     val probiha: Boolean = false,
+    /** „Ukládám…“ jen u operací s tržbou (potvrzení času tržbu nevytváří). */
+    val ukladam: Boolean = false,
     /** Nejde ověřit výsledek operace: nové operace stojí, nabízí se Ověřit znovu. */
     val nejasny: Boolean = false,
     /** `RestartRady`: Zrušit se skryje (rezervace má zapsaný stisk Zaplaceno, docs/36 D2). */
     val zrusitSkryto: Boolean = false,
     /** Playground: pruh „neplaťte“. */
     val test: Boolean = false,
+    /** Karta času (`NeverohodnyCas` po „Zaplaceno“) a potvrzovací dialog bez PINu (docs/36 kap. 3.2). */
+    val cas: PotvrzeniCasuUi = PotvrzeniCasuUi(),
+    val nastaveniCasu: NastaveniCasuUi = NastaveniCasuUi.Zadne,
 ) {
     val lzeJednat: Boolean get() = qr != null && rezervace != null && !probiha && !nejasny
 
@@ -107,7 +120,12 @@ class QrPlatbaViewModel(
     private val zdroj: ZdrojJadra,
     private val relace: ProdejRelace,
     sestaveni: SestaveniInfo,
+    spoustec: SpousteciNastaveni? = null,
+    hodiny: () -> Long = ::epochSecondsNow,
 ) : ViewModel() {
+    private val nastaveniCasu = OvladaniNastaveniCasu(spoustec)
+    private val cas = PotvrzeniCasu(relace, hodiny)
+
     private data class Lokalni(
         val nacitam: Boolean = true,
         val rezervace: QrRezervace? = null,
@@ -127,7 +145,7 @@ class QrPlatbaViewModel(
 
     val udalosti: Flow<UdalostQr> = kanal.receiveAsFlow()
 
-    val uiState: StateFlow<QrUiState> = combine(lokalni, relace.stav) { l, s ->
+    val uiState: StateFlow<QrUiState> = combine(lokalni, relace.stav, cas.ui, nastaveniCasu.ui) { l, s, c, nc ->
         QrUiState(
             nacitam = l.nacitam,
             rezervace = l.rezervace,
@@ -136,9 +154,12 @@ class QrPlatbaViewModel(
             dialog = l.dialog,
             hlaska = l.hlaska,
             probiha = s is StavProdeje.Probiha,
+            ukladam = s is StavProdeje.Probiha && s.typ != TypOperace.POTVRZENI_CASU,
             nejasny = s is StavProdeje.Nejasny,
             zrusitSkryto = l.zrusitSkryto,
             test = test,
+            cas = c,
+            nastaveniCasu = nc,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, QrUiState(test = test))
 
@@ -146,6 +167,13 @@ class QrPlatbaViewModel(
 
     init {
         nacti()
+        // změna hodin na otevřené obrazovce obnoví kartu; zmizí-li, zmizí i hláška o pozdní evidenci
+        cas.sledujZmenyHodin(viewModelScope, zdroj)
+        viewModelScope.launch {
+            cas.ui.map { it.karta == null }.distinctUntilChanged().collect { bezKarty ->
+                if (bezKarty && lokalni.value.hlaska == HlaskaZaplaceno.NEVEROHODNY_CAS) zavriHlasku()
+            }
+        }
         viewModelScope.launch {
             relace.stav.collect { s ->
                 when {
@@ -178,6 +206,43 @@ class QrPlatbaViewModel(
             return
         }
         nacti()
+        overCasPoNavratu()
+    }
+
+    /** Po návratu z „Nastavit čas“: karta času se znovu ověří; je-li čas v pořádku, hláška o času zmizí. */
+    private fun overCasPoNavratu() {
+        if (lokalni.value.hlaska != HlaskaZaplaceno.NEVEROHODNY_CAS) return
+        viewModelScope.launch {
+            cas.over()
+            if (cas.ui.value.karta == null && lokalni.value.hlaska == HlaskaZaplaceno.NEVEROHODNY_CAS) zavriHlasku()
+        }
+    }
+
+    // --- čas ---
+
+    /** „Nastavit čas“: otevře systémové nastavení, jinak se ukáže návod. */
+    fun nastavitCas(kontext: Any?) = nastaveniCasu.otevri(kontext)
+
+    /** „Hodiny jsou správné“: otevře potvrzovací dialog bez PINu (jen s tokenem). */
+    fun hodinySpravne() {
+        viewModelScope.launch { cas.otevriDialog() }
+    }
+
+    fun zmenVstupCasu(vstup: String) = cas.zmenVstup(vstup)
+
+    fun zavriDialogCasu() = cas.zavriDialog()
+
+    /**
+     * Potvrzení času zmrazeným příkazem (jedno ťuknutí = jedno volání `potvrdCasTelefonu`). Je-li čas pak v pořádku,
+     * „Zaplaceno“ se zopakuje nad stejnou rezervací (obsluha ho už potvrdila dialogem).
+     */
+    fun potvrdCas() {
+        viewModelScope.launch {
+            if (cas.potvrd()) {
+                lokalni.update { it.copy(hlaska = null) }
+                potvrdZaplaceno()
+            }
+        }
     }
 
     /**
@@ -278,6 +343,7 @@ class QrPlatbaViewModel(
 
     private fun zobrazVysledek(v: ProdejVysledek<Any?>) {
         val h = naHlasku(v)
+        if (v is ProdejVysledek.NeverohodnyCas) cas.prijmi(v)
         lokalni.update { it.copy(hlaska = h, zrusitSkryto = it.zrusitSkryto || h == HlaskaZaplaceno.RESTART_RADY) }
         // rezervace už není otevřená / platba už je vyřízená: QR se skryje a ukáže se „QR už neplatí“
         if (h == HlaskaZaplaceno.REZERVACE_NEPLATNA || h == HlaskaZaplaceno.UZ_VYRIZENO) nacti()
