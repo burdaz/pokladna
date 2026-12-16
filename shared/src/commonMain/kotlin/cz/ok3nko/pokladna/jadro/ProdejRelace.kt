@@ -340,6 +340,12 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
         op(j.prodej)
     }
 
+    /**
+     * Dialog rozhodnutí o zařízení (U10a): zápis stisku Zaplaceno, `zvolZ` nebo `potvrdPuvodniTelefon` mohly změnit
+     * rezervaci (po `zvolZ` propadne), proto QR obrazovka a karta Nedokončená QR ji znovu přečtou.
+     */
+    fun oznamZmenuRezervace() = zmenaRezervace()
+
     private fun zmenaRezervace() {
         _zmenaRezervace.update { it + 1 }
     }

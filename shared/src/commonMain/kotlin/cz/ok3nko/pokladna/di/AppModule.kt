@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.di
 
+import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.crypto.KlicoveUloziste
 import cz.ok3nko.pokladna.certifikat.CertifikatViewModel
 import cz.ok3nko.pokladna.certifikat.SpravaKlicuPlatforma
@@ -13,7 +14,9 @@ import cz.ok3nko.pokladna.log.SdileniLoguViewModel
 import cz.ok3nko.pokladna.log.sdilejLog
 import cz.ok3nko.pokladna.nastaveni.NastaveniViewModel
 import cz.ok3nko.pokladna.onboarding.OnboardingViewModel
+import cz.ok3nko.pokladna.overeni.TestSpojeniViewModel
 import cz.ok3nko.pokladna.potvrzeni.PotvrzeniViewModel
+import cz.ok3nko.pokladna.pozadi.RelacePokladny
 import cz.ok3nko.pokladna.predvolby.PredvolbyJadro
 import cz.ok3nko.pokladna.predvolby.PredvolbyZdroj
 import cz.ok3nko.pokladna.predvolby.SpravaPredvolbyViewModel
@@ -28,6 +31,7 @@ import cz.ok3nko.pokladna.resources.sale_default_description
 import cz.ok3nko.pokladna.start.StartViewModel
 import cz.ok3nko.pokladna.staveet.RucniOdeslani
 import cz.ok3nko.pokladna.staveet.StavEetViewModel
+import cz.ok3nko.pokladna.zarizeni.RozhodnutiZarizeniViewModel
 import org.jetbrains.compose.resources.getString
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
@@ -51,7 +55,8 @@ internal val appModule = module {
 
     viewModelOf(::StartViewModel)
     // SpousteciNastaveni registruje jen platformní modul (Android; iOS bez otevření) → getOrNull
-    // TODO U10a: QR se v PRODUKCI nezapíná (RESTART_RADY bez dialogu klonu, docs/36 kap. 1.1) → jen `jeLadici`
+    // QR jen v PLAYGROUNDU (prostředí otevřené DB, ne typ buildu). V PRODUKCI až po stráži `zrusQr` v core:
+    // `core.zrusQr` nehlídá zapsaný stisk Zaplaceno před restartem řady (docs/36 kap. 1.1; kontrolor 3)
     viewModel {
         ProdejViewModel(
             get(),
@@ -60,7 +65,7 @@ internal val appModule = module {
             get(),
             getOrNull(),
             getOrNull(),
-            get<SestaveniInfo>().jeLadici,
+            get<RelacePokladny>().prostredi == EetEnvironment.PLAYGROUND,
             { getString(Res.string.sale_default_description) },
         )
     }
@@ -68,7 +73,13 @@ internal val appModule = module {
     viewModelOf(::ProdejceViewModel)
     viewModel { params -> PotvrzeniViewModel(params.get(), get(), get(), get(), get()) }
     viewModel { StavEetViewModel(get(), get(), get(), getOrNull(), get()) }
-    viewModel { OnboardingViewModel(get()) }
+    // PRODUKCE = prostředí jediné PLNY DB (ne typ buildu): DB zakládá onboarding přes `otevri(ZALOZIT)` (docs/36 2.5)
+    viewModel {
+        val relace = get<RelacePokladny>()
+        OnboardingViewModel(get(), relace = relace, produkce = relace.prostredi == EetEnvironment.PRODUKCE)
+    }
+    viewModelOf(::TestSpojeniViewModel)
+    viewModel { RozhodnutiZarizeniViewModel(get(), get()) }
     viewModel { CertifikatViewModel(get(), get<SestaveniInfo>()) }
     viewModelOf(::NastaveniViewModel)
     viewModelOf(::SpravaPredvolbyViewModel)

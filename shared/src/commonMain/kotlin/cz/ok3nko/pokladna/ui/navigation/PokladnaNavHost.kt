@@ -1,6 +1,9 @@
 package cz.ok3nko.pokladna.ui.navigation
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -11,6 +14,8 @@ import cz.ok3nko.pokladna.DiagnostikaScreen
 import cz.ok3nko.pokladna.nastaveni.NastaveniRoute
 import cz.ok3nko.pokladna.onboarding.KrokOnboardingu
 import cz.ok3nko.pokladna.onboarding.OnboardingRoute
+import cz.ok3nko.pokladna.onboarding.POCET_KROKU_ONBOARDINGU
+import cz.ok3nko.pokladna.overeni.TestSpojeniKrokRoute
 import cz.ok3nko.pokladna.potvrzeni.PotvrzeniRoute
 import cz.ok3nko.pokladna.predvolby.SpravaPredvolbyRoute
 import cz.ok3nko.pokladna.prodej.ProdejRoute
@@ -19,6 +24,7 @@ import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.qr.QrPlatbaRoute
 import cz.ok3nko.pokladna.start.StartRoute
 import cz.ok3nko.pokladna.staveet.StavEetRoute
+import cz.ok3nko.pokladna.zarizeni.RozhodnutiZarizeniHost
 import org.koin.compose.koinInject
 
 private fun NavHostController.naProdej() = navigate(Prodej) {
@@ -26,9 +32,30 @@ private fun NavHostController.naProdej() = navigate(Prodej) {
     launchSingleTop = true
 }
 
+/** Oprava údajů nebo certifikátu z výsledku testu spojení: bez duplicit v zásobníku, po uložení zpět na test. */
+private fun NavHostController.naOpravuZTestu(krok: KrokOnboardingu) {
+    // bez `launchSingleTop`: OVERENI je také trasa `Onboarding` a singleTop by jen přepsal jeho argumenty;
+    // proti dvojímu ťuknutí stačí, že horní položka už není oprava
+    val horni = currentBackStackEntry
+    val uzOprava = horni?.destination?.hasRoute<Onboarding>() == true && horni.toRoute<Onboarding>().zpetPoDokonceni
+    if (!uzOprava) navigate(Onboarding(krok, zpetPoDokonceni = true))
+}
+
+/**
+ * Graf tras + dialog rozhodnutí o zařízení (klon, nová DB, restart řady) hostovaný jednou nad celým grafem: modální
+ * nad každou obrazovkou, prodej je do rozhodnutí zakázaný (docs/36 kap. 2.5).
+ */
+@Composable
+fun PokladnaNavHost(navController: NavHostController = rememberNavController()) {
+    Box(Modifier.fillMaxSize()) {
+        PokladnaGraf(navController)
+        RozhodnutiZarizeniHost()
+    }
+}
+
 @Composable
 @Suppress("LongMethod") // jeden graf tras na jednom místě
-fun PokladnaNavHost(navController: NavHostController = rememberNavController()) {
+private fun PokladnaGraf(navController: NavHostController) {
     val sestaveni = koinInject<SestaveniInfo>()
     NavHost(navController = navController, startDestination = Start) {
         composable<Start> {
@@ -42,28 +69,53 @@ fun PokladnaNavHost(navController: NavHostController = rememberNavController()) 
             )
         }
         composable<Onboarding> { entry ->
-            val krok = entry.toRoute<Onboarding>().krok
+            val trasa = entry.toRoute<Onboarding>()
+            val krok = trasa.krok
             // 1. krok bez předchozí obrazovky: Zpět se nezobrazí (jinak prázdný zásobník)
             val zpet: (() -> Unit)? =
                 if (navController.previousBackStackEntry == null) null else ({ navController.popBackStack() })
-            if (krok == KrokOnboardingu.PRODEJCE) {
-                // krok „Prodejce a účet pro QR“: uložit i „Vyplnit později“ vedou do Prodeje (docs/36 kap. 1)
-                ProdejceRoute(onboarding = true, onZpet = zpet, onHotovo = { navController.naProdej() })
-            } else {
-                OnboardingRoute(
+            when (krok) {
+                // krok „Prodejce a účet pro QR“: uložit i „Vyplnit později“ vedou na test spojení (docs/36 kap. 1)
+                KrokOnboardingu.PRODEJCE -> ProdejceRoute(
+                    onboarding = true,
+                    onZpet = zpet,
+                    onHotovo = { navController.navigate(Onboarding(KrokOnboardingu.OVERENI)) },
+                )
+
+                // poslední krok (PRODUKCE i PG): test spojení nic neblokuje, „Dokončit“ vede do Prodeje
+                KrokOnboardingu.OVERENI -> TestSpojeniKrokRoute(
+                    cisloKroku = KrokOnboardingu.OVERENI.ordinal + 1,
+                    pocetKroku = POCET_KROKU_ONBOARDINGU,
+                    onZpet = zpet,
+                    onUdajePokladny = { navController.naOpravuZTestu(KrokOnboardingu.UDAJE) },
+                    onCertifikat = { navController.naOpravuZTestu(KrokOnboardingu.CERTIFIKAT) },
+                    onDokoncit = { navController.naProdej() },
+                )
+
+                else -> OnboardingRoute(
                     krok = krok,
+                    oprava = trasa.zpetPoDokonceni,
                     onZpet = zpet,
                     onDale = {
-                        when (krok) {
-                            KrokOnboardingu.ODPOVEDNOST ->
-                                navController.navigate(Onboarding(KrokOnboardingu.CERTIFIKAT))
+                        if (trasa.zpetPoDokonceni) {
+                            // oprava z výsledku testu spojení: zpět na test, ne dalšími kroky onboardingu
+                            navController.popBackStack()
+                        } else {
+                            when (krok) {
+                                KrokOnboardingu.ODPOVEDNOST ->
+                                    navController.navigate(Onboarding(KrokOnboardingu.CERTIFIKAT))
 
-                            KrokOnboardingu.CERTIFIKAT -> navController.navigate(Onboarding(KrokOnboardingu.UDAJE))
+                                KrokOnboardingu.CERTIFIKAT -> navController.navigate(Onboarding(KrokOnboardingu.UDAJE))
 
-                            KrokOnboardingu.UDAJE -> navController.navigate(Onboarding(KrokOnboardingu.PRODEJCE))
+                                KrokOnboardingu.UDAJE -> navController.navigate(Onboarding(KrokOnboardingu.PRODEJCE))
 
-                            KrokOnboardingu.PRODEJCE -> navController.naProdej()
+                                KrokOnboardingu.PRODEJCE, KrokOnboardingu.OVERENI -> Unit
+                            }
                         }
+                    },
+                    // otevření evidence selhalo: karta „Evidence neběží“ na Startu, ne onboarding
+                    onEvidenceNebezi = {
+                        navController.navigate(Start) { popUpTo(0) { inclusive = true } }
                     },
                 )
             }
@@ -119,6 +171,8 @@ fun PokladnaNavHost(navController: NavHostController = rememberNavController()) 
                 onZpet = { navController.popBackStack() },
                 onPredvolby = { navController.navigate(Predvolby) { launchSingleTop = true } },
                 onProdejce = { navController.navigate(Prodejce) { launchSingleTop = true } },
+                onUdajePokladny = { navController.naOpravuZTestu(KrokOnboardingu.UDAJE) },
+                onCertifikat = { navController.naOpravuZTestu(KrokOnboardingu.CERTIFIKAT) },
                 onOtevritDiagnostiku = {
                     if (sestaveni.jeLadici) navController.navigate(Diagnostika) { launchSingleTop = true }
                 },

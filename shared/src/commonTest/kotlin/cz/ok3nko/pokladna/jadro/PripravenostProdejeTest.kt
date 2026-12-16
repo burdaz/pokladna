@@ -58,7 +58,10 @@ class PripravenostProdejeTest {
         val trezor = listOf(UpozorneniPriOtevreni.TrezorNedostupny(1, blokuje = true))
         assertEquals(KartaProdeje.TREZOR, pripravenostProdeje(vstup(upozorneni = trezor, pokladna = false)).karta)
         val znacka = listOf(UpozorneniPriOtevreni.ZnackaNezapsana(blokuje = true))
-        assertEquals(KartaProdeje.TREZOR, pripravenostProdeje(vstup(upozorneni = znacka)).karta)
+        // značka má vlastní kartu s „Zkusit zapsat značku“; trezor zůstává TREZOR a má přednost
+        assertEquals(KartaProdeje.ZNACKA, pripravenostProdeje(vstup(upozorneni = znacka)).karta)
+        assertEquals(KartaProdeje.TREZOR, pripravenostProdeje(vstup(upozorneni = trezor + znacka)).karta)
+        assertTrue(pripravenostProdeje(vstup(upozorneni = znacka)).pruhy.isEmpty())
         assertEquals(
             KartaProdeje.ONBOARDING,
             pripravenostProdeje(vstup(pokladna = false, cas = cas(PasmoCasu.KRITICKE, blokuje = true))).karta,
@@ -87,6 +90,18 @@ class PripravenostProdejeTest {
         val p = pripravenostProdeje(vstup(fronta = f))
         assertEquals(KartaProdeje.PROSTREDI_NEPOVOLENO, p.karta)
         assertTrue(p.pruhy.isEmpty())
+    }
+
+    @Test
+    fun produkceBezPrepoctuFrontyZakazujeProdejFailClosed() {
+        val produkce = vstup().copy(produkce = true)
+        assertFalse(pripravenostProdeje(produkce).prodejPovolen)
+        assertEquals(KartaProdeje.PROSTREDI_NEPOVOLENO, pripravenostProdeje(produkce).karta)
+        // po přepočtu bez blokace se prodej odemkne (zamyká ho jen core přes blokace)
+        val prepocteno = produkce.copy(fronta = StavFronty.POCATECNI.copy(prepocteno = true))
+        assertTrue(pripravenostProdeje(prepocteno).prodejPovolen)
+        // PG beze změny
+        assertTrue(pripravenostProdeje(vstup()).prodejPovolen)
     }
 
     @Test

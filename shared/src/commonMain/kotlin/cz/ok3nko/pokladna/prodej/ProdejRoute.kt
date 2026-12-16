@@ -54,6 +54,7 @@ fun ProdejRoute(
             onPosledni = onPotvrzeni,
             onOnboarding = onOnboarding,
             onNastavitCas = { viewModel.nastavitCas(kontext) },
+            onZkusZnacku = viewModel::zkusZapsatZnacku,
             onDalsiPredvolby = viewModel::otevriPredvolby,
             onZavritPredvolby = viewModel::zavriPredvolby,
             onPridatPredvolby = onPredvolby,

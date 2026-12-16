@@ -3,18 +3,22 @@ package cz.ok3nko.pokladna.nastaveni
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import cz.ok3nko.pokladna.overeni.AkceTestu
+import cz.ok3nko.pokladna.overeni.StavTestu
+import cz.ok3nko.pokladna.overeni.TestSpojeniKarta
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.nav_diagnostics
 import cz.ok3nko.pokladna.resources.presets_row_hint
@@ -36,6 +40,8 @@ fun NastaveniObsah(
     onOtevritDiagnostiku: () -> Unit,
     modifier: Modifier = Modifier,
     onProdejce: () -> Unit = {},
+    testSpojeni: StavTestu = StavTestu.Nespusteno,
+    akceTestu: AkceTestu = AkceTestu.Zadne,
 ) {
     val rozmery = PokladnaTheme.rozmery
     Column(
@@ -46,18 +52,24 @@ fun NastaveniObsah(
         verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
         ObrazovkaHlavicka(titulek = stringResource(Res.string.settings_title), onZpet = onZpet)
-        RadekNastaveni(
-            titulek = stringResource(Res.string.presets_row_title),
-            popis = stringResource(Res.string.presets_row_hint),
-            onClick = onPredvolby,
-        )
-        RadekNastaveni(
-            titulek = stringResource(Res.string.seller_row_title),
-            popis = stringResource(Res.string.seller_row_hint),
-            onClick = onProdejce,
-        )
+        Column(
+            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
+        ) {
+            RadekNastaveni(
+                titulek = stringResource(Res.string.presets_row_title),
+                popis = stringResource(Res.string.presets_row_hint),
+                onClick = onPredvolby,
+            )
+            RadekNastaveni(
+                titulek = stringResource(Res.string.seller_row_title),
+                popis = stringResource(Res.string.seller_row_hint),
+                onClick = onProdejce,
+            )
+            // test spojení ověřovacím módem (U10b): PG i PRODUKCE (tam do fáze 5 „zavřeno“)
+            TestSpojeniKarta(testSpojeni, akceTestu)
+        }
         // hlavní akce dole v zóně palce
-        Spacer(Modifier.weight(1f))
         if (uiState.diagnostikaDostupna) {
             PrimaryActionButton(
                 text = stringResource(Res.string.nav_diagnostics),

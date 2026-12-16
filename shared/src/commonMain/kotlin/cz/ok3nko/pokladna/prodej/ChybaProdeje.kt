@@ -29,6 +29,15 @@ enum class ChybaProdeje {
 
     /** Větve, které `prodejHotove` nevrací: chyba programu (+ log). */
     CHYBA_PROGRAMU,
+
+    /** Brána B-2: PRODUKCE před fází 5, tržba ani rezervace nevznikne (platba propadlé QR se nezaeviduje). */
+    PROSTREDI_NEPOVOLENO,
+
+    /**
+     * `zrusQr` odmítlo zrušit rezervaci se stiskem „Zaplaceno“ před restartem řady: platba mohla přijít; vede se k QR
+     * (Zaplaceno), nebo k rozhodnutí o zařízení.
+     */
+    ZAPLACENO_PRED_RESTARTEM,
 }
 
 /** Vyčerpávající `when` bez `else`: nová větev `core` rozbije překlad (docs/33 kap. 2.6). */
@@ -57,11 +66,9 @@ fun ProdejVysledek<*>.naChybu(): ChybaProdeje = when (this) {
 
     is ProdejVysledek.Chyba -> ChybaProdeje.CHYBA
 
-    // brána B-2 (PRODUKCE před fází 5): zatím obecná chyba, U10 doplní vlastní hodnotu a text
-    ProdejVysledek.ProstrediNepovoleno -> ChybaProdeje.CHYBA
+    ProdejVysledek.ProstrediNepovoleno -> ChybaProdeje.PROSTREDI_NEPOVOLENO
 
-    // `zrusQr` po stisku Zaplaceno před restartem řady: nejbližší hodnota, U10 upřesní
-    ProdejVysledek.ZaplacenoPredRestartem -> ChybaProdeje.RESTART_RADY
+    ProdejVysledek.ZaplacenoPredRestartem -> ChybaProdeje.ZAPLACENO_PRED_RESTARTEM
 
     ProdejVysledek.JenOvereni,
     is ProdejVysledek.NeplatnyVstup,

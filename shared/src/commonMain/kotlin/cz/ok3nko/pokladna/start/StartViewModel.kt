@@ -6,7 +6,6 @@ import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.jadro.CtenaPokladna
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
-import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,15 +20,16 @@ enum class DruhChybyEvidence {
     NOVEJSI_SCHEMA,
     MIGRACE_SELHALA,
     OBECNA,
+
+    /** DB prostředí tohoto sestavení není povolená (PRODUKCE v iOS release). */
+    OSTRY_PROVOZ_NEDOSTUPNY,
 }
 
 /** Kam Start vede (docs/33 kap. 1.2). */
 sealed interface StartStav {
     data object Nacitam : StartStav
 
-    /** PRODUKCE před onboardingem: v této verzi nedostupná (fail-closed). */
-    data object ProdukceNedostupna : StartStav
-
+    /** PG: prázdná DB; PRODUKCE: DB ještě není (založí ji onboarding po potvrzení odpovědnosti, U10a). */
     data object Onboarding : StartStav
 
     data object Prodej : StartStav
@@ -43,14 +43,15 @@ sealed interface StartStav {
 
 /** ViewModel Startu: z `StavJadra` rozhodne, kam dál; `core` je autorita, UI jen směruje. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class StartViewModel(zdroj: ZdrojJadra, sestaveni: SestaveniInfo) : ViewModel() {
+class StartViewModel(zdroj: ZdrojJadra) : ViewModel() {
     val stav: StateFlow<StartStav> = zdroj.stav.mapLatest { s ->
-        // 4c-1 je jen playground: v produkčním sestavení vždy „Ostrý provoz zatím není dostupný“ (fail-closed)
-        if (!sestaveni.jeLadici) return@mapLatest StartStav.ProdukceNedostupna
         when (s) {
             StavJadra.Neotevreno -> StartStav.Nacitam
 
             StavJadra.Otevira -> StartStav.Nacitam
+
+            // vzniká jen v PRODUKCI (`RelaceDb`: `NEZAKLADAT` → `Chybi`); v PG je `Chybi` karta Evidence neběží
+            is StavJadra.ZadnaDb -> StartStav.Onboarding
 
             is StavJadra.Otevreno -> when (s.jadro.pokladna()) {
                 CtenaPokladna.Zadna -> StartStav.Onboarding
@@ -86,6 +87,17 @@ class StartViewModel(zdroj: ZdrojJadra, sestaveni: SestaveniInfo) : ViewModel() 
 
         is OtevreniVysledek.SchemaNeodpovida -> StartStav.Evidence(DruhChybyEvidence.OBECNA, "SchemaNeodpovida")
 
-        is OtevreniVysledek.NeocekavanaChyba -> StartStav.Evidence(DruhChybyEvidence.OBECNA, v.typ)
+        // prostředí buildu není povolené (např. PRODUKCE v iOS release): trvalá karta, ne věčné „Načítám…“
+        is OtevreniVysledek.NeocekavanaChyba ->
+            if (v.typ == NEPOVOLENA_DB) {
+                StartStav.Evidence(DruhChybyEvidence.OSTRY_PROVOZ_NEDOSTUPNY, null)
+            } else {
+                StartStav.Evidence(DruhChybyEvidence.OBECNA, v.typ)
+            }
+    }
+
+    private companion object {
+        /** Typ chyby z `RelaceDb`: DB prostředí není v tomto sestavení povolená. */
+        const val NEPOVOLENA_DB = "NepovolenaDb"
     }
 }

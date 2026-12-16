@@ -136,6 +136,28 @@ class QrPlatbaViewModelTest {
     }
 
     @Test
+    fun zaplacenoPredRestartemPriZruseniSkryjeZrusitANabidneZaplaceno() = testVm {
+        val s = sestav()
+        s.jadro.prodej.zrus = ProdejVysledek.ZaplacenoPredRestartem
+        s.vm.zeptejSeNaZruseni()
+        s.vm.zrus()
+        val st = s.vm.uiState.value
+        assertEquals(HlaskaZaplaceno.ZAPLACENO_PRED_RESTARTEM, st.hlaska)
+        assertTrue(st.zrusitSkryto)
+        assertTrue(s.udalosti.isEmpty())
+        assertNotNull(s.jadro.prodej.rezervace) // rezervace zůstala, Zaplaceno zůstává dostupné
+    }
+
+    @Test
+    fun prostrediNepovolenoMaVlastniHlasku() = testVm {
+        val s = sestav()
+        s.jadro.prodej.zaplaceno = ProdejVysledek.ProstrediNepovoleno
+        s.vm.potvrdZaplaceno()
+        assertEquals(HlaskaZaplaceno.PROSTREDI_NEPOVOLENO, s.vm.uiState.value.hlaska)
+        assertFalse(s.vm.uiState.value.zrusitSkryto)
+    }
+
+    @Test
     fun ostatniVysledkyMajiSvouHlasku() = testVm {
         val ocekavane = listOf(
             ProdejVysledek.UzVyrizeno("2710000009") to HlaskaZaplaceno.UZ_VYRIZENO,
