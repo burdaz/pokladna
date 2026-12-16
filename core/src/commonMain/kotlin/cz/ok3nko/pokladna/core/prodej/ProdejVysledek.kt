@@ -158,13 +158,17 @@ sealed interface ProdejVysledek<out T> {
     /**
      * Brána B-2 (docs/28 F6, docs/36 kap. 1 bod 9): v PRODUKCI nesmí vzniknout tržba ani rezervace čísla, dokud
      * `PolitikaProstredi` nepovolí ostrý provoz (`PROSTREDI_NEPOVOLENO`); nic se nezapíše, číslo se nespotřebuje.
-     * PLAYGROUND se netýká.
+     * PLAYGROUND se netýká. Jediná výjimka je stisk „Zaplaceno“ při trvajícím `RESTART_RADY` (`zaplacenoQr` vrátí
+     * `RestartRady` a zapíše jen záznam stisku, bez čísla a tržby; onboarding U10a); `zaevidujPropadlouQr` pak vrátí
+     * toto, `odmitniPropadlouQr` projde.
      */
     data object ProstrediNepovoleno : ProdejVysledek<Nothing>
 
     /**
      * `zrusQr`: u rezervace je zapsaný stisk „Zaplaceno“ před restartem řady (`QR_PO_RESTARTU zaplaceno;…`) – platba
-     * mohla přijít, rezervace se nezruší (docs/36 REQ 22); vyřídí se `zaevidujPropadlouQr` / `odmitniPropadlouQr`.
+     * mohla přijít, rezervace se nezruší (docs/36 REQ 22). Řešení je až po vyřešení `RESTART_RADY` (`zvolZ`: číslo pak
+     * propadne a vyřídí se `zaevidujPropadlouQr` / `odmitniPropadlouQr`). Trvá-li restart, UI vede k volbě Z; netrvá-li
+     * (rezervace zůstala `REZERVOVANO` se stiskem), UI znovu pošle `zaplacenoQr` (dokončí tržbu, nebo vyvolá restart).
      */
     data object ZaplacenoPredRestartem : ProdejVysledek<Nothing>
 

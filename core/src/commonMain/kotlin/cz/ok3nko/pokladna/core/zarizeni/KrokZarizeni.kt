@@ -227,7 +227,7 @@ internal class KrokZarizeni(
         return zaver.duvod to Situace.spocti(zaver.podklad)
     }
 
-    /** Opakovaný zápis značky (registr, `zkusZapsatZnacku`; docs/24 kap. 7.1): audit jen při [audit] ≠ `null`. */
+    /** Opakovaný zápis značky (registr, `zapisZnackuInterne`; docs/24 kap. 7.1): audit jen při [audit] ≠ `null`. */
     fun zapisZnackuZnovu(audit: DuvodObnovy?): Boolean {
         chyby.clear()
         val inst = zdroj.instalace()

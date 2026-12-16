@@ -80,7 +80,18 @@ internal class Otevirac(
         chranena: Boolean? = true,
     ): OtevreniVysledek = PokladnaCore.otevri(
         OtevreniParametry(prostredi, rezim, uloziste(), trezor, hodiny, zalozeni, eet, kontrola, { chranena }, logger),
-        haky.also { h -> h.fronta = fronta.also { it.branaProdejeOtevrena = branaProdejeOtevrena } },
+        // kopie háků: cizí instanci neměníme; výslovné `prodejBezBranyB2` v hácích má přednost (test brány B-2)
+        HakyOtevreni(
+            haky.verze,
+            haky.migrace,
+            haky.priOtevirani,
+            haky.kontrolaNaPozadi,
+            haky.predKrokem7,
+            haky.poKroku7,
+            fronta,
+            haky.prodejBezBranyB2 || branaProdejeOtevrena,
+            haky.otisky,
+        ),
     )
 
     suspend fun ok(

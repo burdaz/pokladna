@@ -18,6 +18,13 @@ internal object PolitikaProstredi {
     fun vyhodnot(prostredi: EetEnvironment, rezim: RezimDb): Blokace? =
         vyhodnotPro(prostredi, rezim, OVERENI_PODPISU_ODPOVEDI, OSTRY_PROVOZ_CORE)
 
+    /**
+     * REQ U10-1: prodej v PRODUKCI zakázán (stejný predikát jako fronta); PLAYGROUND nikdy. [bezBrany] jen testy
+     * (`HakyOtevreni.prodejBezBranyB2`), produkce vždy `false`.
+     */
+    fun prodejZakazan(prostredi: EetEnvironment, rezim: RezimDb, bezBrany: Boolean): Boolean =
+        prostredi == EetEnvironment.PRODUKCE && !bezBrany && vyhodnot(prostredi, rezim) != null
+
     /** Fail-closed: jiný režim než `PLNY` a PRODUKCE bez obou bran → `PROSTREDI_NEPOVOLENO`. */
     internal fun vyhodnotPro(
         prostredi: EetEnvironment,

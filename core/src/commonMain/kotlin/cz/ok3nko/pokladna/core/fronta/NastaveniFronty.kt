@@ -13,8 +13,6 @@ import kotlin.random.Random
  *   stavu se nespouští
  *   (dávka na výslovné `zpracuj` běží)
  * @param zdrojOvereni jen testy (`ZdrojOvereniTest`); `null` = produkční výběr
- * @param branaProdejeOtevrena jen testy: prodej v PRODUKCI se nezastaví branou B-2 (`PolitikaProstredi`); produkce
- *   vždy `false`
  */
 internal class NastaveniFronty(
     val pasivni: Boolean = false,
@@ -23,5 +21,4 @@ internal class NastaveniFronty(
     val nahoda: Random = Random.Default,
     val podpis: PodpisProcesu = PodpisProcesu.VYCHOZI,
     val zdrojOvereni: ZdrojOvereniPodpisu? = null,
-    var branaProdejeOtevrena: Boolean = false,
 )

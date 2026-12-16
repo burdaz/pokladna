@@ -242,7 +242,7 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
         val r = t.r
         if (r != null && r.duvod != DuvodRozhodnuti.NOVA_DB) return@vysledek ZmenaZVysledek.Neaktualni
         // review 5b oponent R2: volba bez rozhodnutí při rozhodnutí, které mezitím vzniklo → Neaktualni ještě před
-        // zápisem značky (zkusZapsatZnacku by při rozhodnutí stejně odmítl, výsledek by ale byl ZnackaNezapsana)
+        // zápisem značky (zapisZnackuInterne by při rozhodnutí stejně odmítl, výsledek by ale byl ZnackaNezapsana)
         if (r == null && core.rozhodnutiZarizeni.value != null) return@vysledek ZmenaZVysledek.Neaktualni
         // ř. 7/8 bez rozhodnutí: čekající značka napřed, bez ní se nepokračuje (docs/24 kap. 14, op S2)
         if (r == null && !znackaNapred()) return@vysledek ZmenaZVysledek.ZnackaNezapsana
