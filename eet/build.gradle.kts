@@ -24,6 +24,8 @@ val eetP12DirExists = eetP12Dir.isDirectory
 // Zařízení (ImportTestovacimP12AndroidTest) soubory Macu nevidí: .p12 a heslo dostane v argumentech
 // instrumentace (Base64; `eetP12_<EIČ>`, `eetP12Heslo`). Bez adresáře se třída vynechá (`notClass`).
 // EIČ = FsVzory.ALL; chybějící soubor = chybějící argument = selhání testu. Čte Gradle, ne test.
+// Jen veřejné PG certifikáty FS: obsah jde do konfigurace (a configuration cache). Pro produkční certifikát
+// se tento postup použít NESMÍ – tam jen cesta, čtení za běhu, bez cache (bz d10, docs/31 kap. 6.2).
 val eetP12Eic = listOf("CZ00000019", "CZ683555118", "CZ8551015704")
 val eetP12AndroidTest = "cz.ok3nko.eet.crypto.ImportTestovacimP12AndroidTest"
 

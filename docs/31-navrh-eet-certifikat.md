@@ -70,7 +70,7 @@ Jen návrh: signatury, pseudokód, SQL, tabulky a testy, žádný produkční k�
 | op d2 + bz d2 – výměna na Android 31/32 | Android atomicky `setEntry` (týž pár); iOS smazání + zápis, selhání = `UlozeniSelhalo`; mazání po `overUlozeny` jen při `Nesouhlasi` | 4.1.1, 5.2 |
 | bz d1 – n, e nedokazují pár | v kroku 1 navíc zkušební podpis klíčem v paměti + ověření veřejným klíčem z DER | 4.1.1 |
 | op d3 – zámek v K/N | `expect class ZamekKlicu`: iOS `NSLock`, JVM/Android `ReentrantLock`; bez nové závislosti | 4.1.1 |
-| op d5 – jiný typ klíče | `Chyba("typKlice")`, ne `ParNesouhlasi` | 4.1.1, 4.2 |
+| op d5 – jiný typ klíče | `Chyba("typKlice-verejny")` (certifikát bez RSA `typKlice-pkcs1`), ne `ParNesouhlasi` (O-52) | 4.1.1, 4.2 |
 | op d6 – negativní testy háčku | `EIC`/`SYSTEMOVA` → žádný pokus; `CERTIFIKAT_ODMITNUT` po A→B→A → právě jeden | 14 |
 | op d7 – dopady u všech variant | doplněno C1–C12; zdůvodnění jednou větou | 12 |
 | bz d3 – `ApplicationLabel` | nepočítat SHA-1; label z `SecKeyCopyAttributes` veřejného `SecKey` (`SecKeyCreateWithData`) | 4.3 |
@@ -415,7 +415,7 @@ sealed interface UlozeniKlice {
     data object ParNesouhlasi                 // klíč z .p12 netvoří pár s certifikátem – nic nezapsáno
     data object JinyKlicPodAliasem
     data class Nedostupne(val kod: Long?)
-    data class Chyba(val puvod: String)        // mj. "typKlice", "vymena", "atributy", "vicePolozek", "produkceVDebug", "testovaci"
+    data class Chyba(val puvod: String)        // mj. "typKlice-*", "vymena", "atributy", "vicePolozek", "produkceVDebug", "testovaci"
 }
 sealed interface OvereniKlice { data object Ok; data object Nesouhlasi; data class Chyba(val druh: DruhChybyPodpisu, val kod: Long?) }
 sealed interface StavAliasu { data object Ano; data object Ne; data class Nedostupny(val kod: Long?) }
@@ -427,8 +427,10 @@ expect object OvereniPodpisuRsa { fun over(certifikatDer: ByteArray, data: ByteA
 ```
 0  overeny.leaf.der ≡ p12.certifikatDer, jinak Chyba("nesoulad"); dál jen overeny.leaf.der (kopie)
 1  PÁR V PAMĚTI:
-   a) typ: Android RSAPrivateCrtKey, iOS RSA SecKey; jinak Chyba("typKlice")                        (op d5)
-   b) (n, e) veřejného klíče z privátního ≡ (rsaModul, rsaExponent) leaf                            (op d12)
+   a) typ: JVM/Android RSAPrivateCrtKey → (n, e) z klíče; jen RSAPrivateKey (Android 12: Conscrypt
+      OpenSSLRSAPrivateKey z PKCS12) → n z klíče, e z leaf; iOS RSA SecKey; jinak Chyba("typKlice-verejny"),
+      certifikát bez RSA Chyba("typKlice-pkcs1")                                                    (op d5, O-52)
+   b) (n, e) veřejného klíče z privátního ≡ (rsaModul, rsaExponent) leaf; u klíče bez e jen shoda modulu (op d12)
    c) zkušební podpis klíčem v PAMĚTI + OvereniPodpisuRsa.over(leaf.der, …)                         (bz d1)
    b) nebo c) selže → ParNesouhlasi, nic nezapsáno
 2  pod aliasem nic → zapiš → Ulozeno(novy = true); alias do zapsaneVTomtoBehu
@@ -454,7 +456,7 @@ expect object OvereniPodpisuRsa { fun over(certifikatDer: ByteArray, data: ByteA
 | Krok | Volání |
 |---|---|
 | načtení | `KeyStore("PKCS12").load` (volající na `Dispatchers.Default`), právě jeden `isKeyEntry`, ostatní certifikáty, heslo `fill(0)` |
-| pár | `RSAPrivateCrtKey.modulus/publicExponent` + `Signature` v paměti + ověření; jiný typ → `Chyba("typKlice")` |
+| pár | `RSAPrivateCrtKey.modulus/publicExponent`, jen `RSAPrivateKey` (API 31: Conscrypt `OpenSSLRSAPrivateKey`) → modul z klíče, exponent z certifikátu; + `Signature` v paměti + ověření; jiný typ → `Chyba("typKlice-verejny")`, klíč mimo JCA → `Chyba("typKlice-jca")` (O-52) |
 | zápis | `setEntry(alias, PrivateKeyEntry(klic, řetězec), KeyProtection.Builder(PURPOSE_SIGN).setDigests(SHA256).setSignaturePaddings(RSA_PKCS1).build())`; `containsAlias` předem (krok 2/3) |
 | shoda uloženého | modul z `(getKey(alias) as RSAKey).modulus`, exponent z `getCertificate(alias)` |
 | zakázáno | `setUnlockedDeviceRequired`, `setUserAuthenticationRequired`, `setIsStrongBoxBacked`, `setUserConfirmationRequired` |
@@ -751,7 +753,7 @@ Nic jiného: žádné `uvolnitBlokaci`, `ZASAH_BLOKACE` ani `RUCNE` (op K1).
 | varování | `OID_NEZNAME`, `EIC_JINY_NEZ_POKLADNA`, `EIC_FRONTA_JINY` [C12] | `VyzadujePotvrzeni` | potvrdit; u `EIC_FRONTA_JINY` „N neodeslaných tržeb bude podepsáno certifikátem jiného EIČ; nejdřív je doslat“ |
 | pár, klíč | `ParNesouhlasi`, `KlicNesouhlasi`, `KolizeAliasu` | odmítnuto | jiný soubor / podpora |
 | klíč | `Nedostupne` | `KlicNedostupny` | odemknout, znovu |
-| klíč | `Chyba` (`typKlice`, `vymena`, `atributy`, `vicePolozek`, `produkceVDebug`) | `UlozeniSelhalo` | znovu / podpora |
+| klíč | `Chyba` (`typKlice-*`, `vymena`, `atributy`, `vicePolozek`, `produkceVDebug`) | `UlozeniSelhalo` | znovu / podpora |
 | ověření | `Nesouhlasi` / chyba | `OvereniPodpisuSelhalo` (nový klíč smazán jen u `Nesouhlasi`) | podpora / znovu |
 | DB | zavřená, poškozená, nejistý commit | `Zavreno`, `DbNedostupna`, `Chyba` (klíč zůstává) | znovu |
 | po commitu | úklid nebo háček | `Aktivovan` (log W) | nic |
@@ -782,7 +784,9 @@ Nic jiného: žádné `uvolnitBlokaci`, `ZASAH_BLOKACE` ani `RUCNE` (op K1).
   - zápis, opakování, jiný pár pod aliasem;
   - **cizí certifikát → `ParNesouhlasi`, nic nezapsáno**;
   - **klíč se správným (n, e), ale chybným d → `ParNesouhlasi`** (zkušební podpis, bz d1);
-  - jiný typ klíče → `Chyba("typKlice")`;
+  - jiný typ klíče → `Chyba("typKlice-verejny")`;
+  - klíč jen `RSAPrivateKey` bez veřejného exponentu (úplné PKCS#8): uloží se a podepíše; cizí modul i stejný modul
+    s jiným e v certifikátu → `ParNesouhlasi`, nic nezapsáno (iOS takový klíč nemá – případ nic nedělá; O-52);
   - řízená výměna (iOS přes fake `KeychainApi`, JVM injekcí; Android atomické `setEntry`);
   - iOS: selhání zápisu po smazání → `Chyba("vymena")`, další `uloz` projde;
   - `existuje` bez metadat nebo bez klíče → `Ne`;
@@ -806,6 +810,7 @@ Nic jiného: žádné `uvolnitBlokaci`, `ZASAH_BLOKACE` ani `RUCNE` (op K1).
   - `kSecImportItemCertChain`.
   - Riziko −34018 vyřešeno [Q-4b-1 A]: `eet/simulator-test.entitlements` (fiktivní tým, jen `TestExecutable` pro `iosSimulatorArm64`), `KotlinNativeSimulatorTest` se `standalone = false` a bootem výchozího simulátoru v `doFirst` (`xcrun simctl bootstatus … -b`). Fake `KeychainApi` jen pro chybové stavy; nikdy tiché přeskočení.
 - **`androidDeviceTest`:** zahrnuje `commonTest` (`FUZZ_ITERACI` na Androidu 2 000, O-27); kontrakt, `KeyInfo.isUserAuthenticationRequired == false`, `purposes == PURPOSE_SIGN`, `digests` = {SHA-256}, modul z `RSAKey`, výměna `setEntry` na tentýž alias, `vymenaObnoviOchranuKlice` (po výměně přesně PURPOSE_SIGN, jen SHA-256, bez autentizace). `KeyInfo.isUnlockedDeviceRequired` na API 31 ani 35 neexistuje (`NoSuchMethodError`) – test ho volá reflexí jen tam, kde metoda je; jinak to hlídá CI K1 a pevná `ochrana()` (O-49). [MERGE] emulátor API 31 + moto g06 – **oba prošly 15. 12. 2026** (všechny sady 0 selhání, `UlozisteKlicuAndroidTest` 15/15).
+  `ImportTestovacimP12AndroidTest` (O-52): reálná PG `.p12` přes `P12Import` → `KlicoveUloziste.uloz` (AndroidKeyStore) → podpis vzorů FS bajtově. `.p12` a heslo předá Gradle Base64 v argumentech instrumentace (jen veřejné PG podklady; produkční certifikát nikdy – bz d10); bez `docs/zdroje` `notClass`. Na API 31 vrací PKCS12 `OpenSSLRSAPrivateKey` bez CRT (16. 12. 2026: před opravou `Chyba("typKlice")`, po opravě prošlo, `UlozisteKlicuAndroidTest` 17/17). Device testy v CI neběží a na novějším Androidu jde import větví CRT → změny `crypto` a importu ověřit ručně na emulátoru API 31 (s `docs/zdroje`) i na aktuálním API.
 
 ### 8.3 `core`
 
@@ -1022,7 +1027,7 @@ Rozhodnuto po implementaci 4b:
 | O-28 | `31` v3 4.1 | `OvereniPodpisuRsa` s `expect fun overRsaSha256` | 4.1 |
 | O-29 | `31` v3 4.3 | iOS dotazy tag + label `MatchLimitAll` právě 1; když s labelem nic, hledá se podle samotného tagu → `JinyKlicPodAliasem` / `KLIC_CHYBI` | 4.3 |
 | O-30 | `31` v3 4.2 | Android `existuje` ignoruje instalaci (AKS zaniká s aplikací); `aktualizujInstalaci` = `existuje` | 4.2 |
-| O-31 | `31` v3 4.1, 4.5 | `UlozeniKlice` hodnoty a `puvod` (`typKlice`, `vymena`, `atributy`, `vicePolozek`, `metadata`, `nesoulad`, `alias`, `testovaci`, `zavreno`, `produkceVDebug`) | 4.1, 4.5 |
+| O-31 | `31` v3 4.1, 4.5 | `UlozeniKlice` hodnoty a `puvod` (`typKlice-pkcs1`/`-verejny`/`-jca`/`-ios` – O-52, `vymena`, `atributy`, `vicePolozek`, `metadata`, `nesoulad`, `alias`, `testovaci`, `zavreno`, `produkceVDebug`) | 4.1, 4.5 |
 | O-32 | `31` v3 4.1.1 | `ZamekKlicu` internal; `KlicoveUloziste` zamyká samo (i `NactenyP12.close()`); iOS zámek `NSRecursiveLock` (reentrantní jako JVM `ReentrantLock`) | 4.1.1 |
 | O-33 | `31` v3 5.1 | `SpravaKlicu.zapsaneVTomtoBehu()` navíc | 5.1 |
 | O-34 | `31` v3 5.5, `16` Z17 | audit přes vlastní labely `Udalost.sq: zapsatImportCertifikatu` / `zapsatAktivaciCertifikatu` (typ v SQL) se samostatnými záznamy Z17; `TypUdalosti.CERTIFIKAT_IMPORT\|AKTIVACE` jen v `SpravaCertifikatuImpl.kt` | 5.4, 5.5 |
@@ -1042,6 +1047,7 @@ Rozhodnuto po implementaci 4b:
 | O-49 | `31` v3 8.2 | Android kontrakt: `rizenaVymenaTehozParu` vkládá místo klíče s poškozenými CRT (KeyMint ho neimportuje) platný klíč téhož páru chráněný jen pro SHA-512 (`INCOMPATIBLE_DIGEST` → řízená výměna); háček `vlozNepodepisujici` jen v testech; JVM a iOS beze změny. `KeyInfo.isUnlockedDeviceRequired` (na API 31 i 35 chybí) se volá reflexí jen, když metoda existuje | 8.2 |
 | O-50 | `31` v3.3 5.7 | `FrontaEet.poAktivaciCertifikatu` ignoruje pasivní frontu (`if (pasivni) return`); pasivní fronta existuje jen v testech (Z18) | 5.7 |
 | O-51 | `31` v3.3 5.4 | `PolitikaProstredi.aliasOdpovida` volá `AliasKlice.platny` (přesný tvar prefix + otisk16) místo literálů prefixu (kontrola-klice K6) | 5.4 |
+| O-52 | `31` v3 4.1.1, 4.2, 8.2 | Android 12 (API 31): PKCS12 vrací Conscrypt `OpenSSLRSAPrivateKey` (jen `RSAPrivateKey`; `KeyFactory` ani PKCS#8 na CRT nepřevede) → `KlicVPameti.verejnyRsa(leaf)`: n z klíče, e z leaf; shoda (n, e) je pak jen shoda modulu, pár dokazuje nepodmíněný zkušební podpis (bz d1). `puvod` rozlišen: `typKlice-pkcs1`, `-verejny`, `-jca`, `-ios`. Test `ImportTestovacimP12AndroidTest` s reálnými PG `.p12` | 4.1.1, 4.2, 8.2 |
 | O-48 | `31` v3 5.2 | transakce importu i kroky po commitu (úklid, háček) v jednom bloku `withContext(NonCancellable)` – zrušení volajícího nezahodí háček (vzor `ProdejServiceImpl`) | 5.2, 5.7 |
 
 ### 13.2 Soubory

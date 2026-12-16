@@ -27,7 +27,7 @@ sealed interface UlozeniKlice {
 
     /**
      * Jiná chyba; [puvod] mj. `typKlice-pkcs1` (certifikát bez RSA), `typKlice-verejny` (klíč není RSA),
-     * `typKlice-jca` / `typKlice` (platforma nedostala svůj typ klíče), `vymena`, `atributy`, `vicePolozek`,
+     * `typKlice-jca` / `typKlice-ios` (platforma nedostala svůj typ klíče), `vymena`, `atributy`, `vicePolozek`,
      * `metadata`, `nesoulad`, `testovaci`, `zavreno` nebo `simpleName` výjimky ([PuvodChyby.z]).
      * `produkceVDebug` doplní adaptér v `shared`.
      */
@@ -111,6 +111,8 @@ class KlicoveUloziste internal constructor(private val platforma: PlatformaKlicu
     /**
      * Kroky 0 a 1 (kap. 4.1.1): jen certifikát, který prošel N-4, s klíčem téhož `.p12`; pár v paměti – typ,
      * (n, e) a zkušební podpis klíčem z `.p12` ověřený veřejným klíčem z DER (bz d1). Nic nezapisuje.
+     * Invariant: zkušební podpis je nepodmíněný – u klíče bez veřejného exponentu (e z leaf, [KlicVPameti.verejnyRsa])
+     * shoda (n, e) prověří jen modul a pár dokazuje teprve podpis.
      */
     @Suppress("ReturnCount") // každá vada vstupu má vlastní výsledek (kap. 4.1.1 kroky 0–1)
     private fun overVstupAPar(overeny: OverenyCertifikat, p12: NactenyP12): Vstup {

@@ -22,12 +22,14 @@ internal class JcaKlic(klic: PrivateKey) : KlicVPameti {
 
     /**
      * CRT klíč: (n, e) z klíče. Jen `RSAPrivateKey` (Android 12: Conscrypt `OpenSSLRSAPrivateKey` z PKCS12, ani
-     * `KeyFactory` ho na CRT nepřevede): n z klíče, e z [leaf]. Pár ověří zkušební podpis (KlicoveUloziste).
+     * `KeyFactory` ho na CRT nepřevede) nebo CRT bez e (pojistka pro jiné poskytovatele): n z klíče, e z [leaf].
+     * Pár ověří zkušební podpis (KlicoveUloziste).
      */
-    override fun verejnyRsa(leaf: X509Udaje): RsaVerejny? = when (val k = klicPole) {
-        is RSAPrivateCrtKey -> RsaVerejny.z(k.modulus.toByteArray(), k.publicExponent.toByteArray())
-        is RSAPrivateKey -> leaf.rsaExponent?.let { RsaVerejny.z(k.modulus.toByteArray(), it) }
-        else -> null
+    override fun verejnyRsa(leaf: X509Udaje): RsaVerejny? {
+        val k = klicPole as? RSAPrivateKey ?: return null
+        val n = k.modulus.toByteArray()
+        val crt = (k as? RSAPrivateCrtKey)?.publicExponent?.let { RsaVerejny.z(n, it.toByteArray()) }
+        return crt ?: leaf.rsaExponent?.let { RsaVerejny.z(n, it) }
     }
 
     override fun podepis(data: ByteArray): ByteArray {
