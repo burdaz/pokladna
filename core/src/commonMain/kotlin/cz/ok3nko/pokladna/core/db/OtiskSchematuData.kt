@@ -372,10 +372,10 @@ internal val OTISKY: Map<Long, Map<String, Set<String>>> = mapOf(
             "473e6b7ea0dbe309bd2e04b93308c5bacf6b033fef3934d268fcef6237209f30",
         ),
         "trigger:udalost_typ_i:udalost" to setOf(
-            "2018f2aaf33659de64c19590d7e23d756e67a1de179bc6a7d376b6a424c0d7a5",
+            "689a005f3d5ec5abd1c988dac3441ccbc10cdac3eceba657e8e944d2dfe48e83",
         ),
         "trigger:udalost_typ_u:udalost" to setOf(
-            "90e5cf7ee3fe58924de42903fe745b3bcb5229ea40afc5e1c782aac60be2e0f1",
+            "58c9b2e55a9102afaac6242f11552fffc16d1712eb74e6825fa8fc61f8723e34",
         ),
         "trigger:uzaverka_navaznost:uzaverka" to setOf(
             "2ae142657ab6f3e4f0b15ad2dca2ef8d2e5f02cfa9e4662fc4aef1f9719b56d8",

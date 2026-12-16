@@ -7,6 +7,7 @@ import co.touchlab.kermit.StaticConfig
 import co.touchlab.kermit.TestLogWriter
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.OtevreniVysledek
+import cz.ok3nko.pokladna.core.PokladnaCore
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.fronta.FakeEet
 import cz.ok3nko.pokladna.core.fronta.NastaveniFronty
@@ -374,9 +375,12 @@ class SchemaNeodpovidaTest {
         o.hodiny.posun(60)
         val ok = assertIs<OtevreniVysledek.Ok>(o.otevri(prod))
         val core = ok.core
-        val u = core.db.udalostQueries.posledniTypu(TypUdalosti.MIGRACE).executeAsOne()
-        assertEquals("otisk=naprava;rozdilu=1;zjisteno=$cas", u.detail)
+        val u = core.db.udalostQueries.posledniTypu(TypUdalosti.NESHODA_SCHEMATU).executeAsOne()
+        assertEquals("rozdilu=1;zjisteno=$cas", u.detail)
         assertEquals(0L, core.db.udalostQueries.pocetTypuOd(TypUdalosti.POSKOZENI_NEPOTVRZENO, 0).executeAsOne())
+        // rozhodnutí autora 16. 12. 2026 (varianta A): vlastní typ, ne MIGRACE, a nepočítá se do opakovaného poškození
+        assertEquals(0L, core.db.udalostQueries.pocetTypuOd(TypUdalosti.MIGRACE, 0).executeAsOne())
+        assertEquals(0L, PokladnaCore.pocetNepotvrzenychVOkne(core.db, o.hodiny.ted()))
         assertEquals(o.hodiny.ted(), u.cas)
         assertFalse(platforma.existuje(zaznam(adresar, prod)), "záznam po auditu smazán")
         // první audit neshody sám nevyvolá upozornění na poškození
@@ -384,7 +388,7 @@ class SchemaNeodpovidaTest {
         core.zavri()
         // bez záznamu už audit nevzniká
         val core2 = assertIs<OtevreniVysledek.Ok>(o.otevri(prod)).core
-        val pocet = core2.db.udalostQueries.pocetTypuOd(TypUdalosti.MIGRACE, 0).executeAsOne()
+        val pocet = core2.db.udalostQueries.pocetTypuOd(TypUdalosti.NESHODA_SCHEMATU, 0).executeAsOne()
         assertEquals(1L, pocet)
     }
 
@@ -409,7 +413,7 @@ class SchemaNeodpovidaTest {
         c1.zavri()
         selhat = false
         val c2 = assertIs<OtevreniVysledek.Ok>(o.otevri(prod)).core
-        assertEquals(2L, c2.db.udalostQueries.pocetTypuOd(TypUdalosti.MIGRACE, 0).executeAsOne())
+        assertEquals(2L, c2.db.udalostQueries.pocetTypuOd(TypUdalosti.NESHODA_SCHEMATU, 0).executeAsOne())
         assertFalse(platforma.existuje(zaznam(adresar, prod)))
     }
 
@@ -434,7 +438,7 @@ class SchemaNeodpovidaTest {
             },
         )
         val core = assertIs<OtevreniVysledek.Ok>(o.otevri(prod)).core
-        assertEquals(0L, core.db.udalostQueries.pocetTypuOd(TypUdalosti.MIGRACE, 0).executeAsOne())
+        assertEquals(0L, core.db.udalostQueries.pocetTypuOd(TypUdalosti.NESHODA_SCHEMATU, 0).executeAsOne())
         assertTrue(platforma.existuje(zaznam(adresar, prod)), "záznam zůstal")
         val radek = zachyt.logs.single { "Čtení záznamu neshody schématu selhalo" in it.message }
         assertTrue(radek.message.endsWith("ChybaSouboruException"), radek.message)
@@ -446,8 +450,8 @@ class SchemaNeodpovidaTest {
         pripravDb(adresar, prod)
         platforma.zapis(zaznam(adresar, prod), "cokoli\u0000\n".encodeToByteArray())
         val core = assertIs<OtevreniVysledek.Ok>(Otevirac(adresar).otevri(prod)).core
-        val u = core.db.udalostQueries.posledniTypu(TypUdalosti.MIGRACE).executeAsOne()
-        assertEquals("otisk=naprava", u.detail)
+        val u = core.db.udalostQueries.posledniTypu(TypUdalosti.NESHODA_SCHEMATU).executeAsOne()
+        assertNull(u.detail)
         assertFalse(platforma.existuje(zaznam(adresar, prod)))
     }
 
@@ -457,8 +461,8 @@ class SchemaNeodpovidaTest {
         pripravDb(adresar, prod)
         platforma.zapis(zaznam(adresar, prod), ByteArray(1 shl 20) { 'v'.code.toByte() })
         val core = assertIs<OtevreniVysledek.Ok>(Otevirac(adresar).otevri(prod)).core
-        val u = core.db.udalostQueries.posledniTypu(TypUdalosti.MIGRACE).executeAsOne()
-        assertEquals("otisk=naprava", u.detail)
+        val u = core.db.udalostQueries.posledniTypu(TypUdalosti.NESHODA_SCHEMATU).executeAsOne()
+        assertNull(u.detail)
         assertFalse(platforma.existuje(zaznam(adresar, prod)))
     }
 

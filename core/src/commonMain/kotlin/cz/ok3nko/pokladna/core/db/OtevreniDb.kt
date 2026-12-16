@@ -295,11 +295,11 @@ internal class OtevreniDb(
 
     /**
      * Audit po nápravě neshody schématu (docs/32 kap. 5.3): otisk teď sedí a existuje záznam neshody → zápis
-     * `udalost` + po commitu smazání záznamu. DOČASNÁ VOLBA K POTVRZENÍ AUTOREM (doporučen vlastní typ – změna
-     * triggerů `udalost_typ_i/_u` v `.sqm`): typ `MIGRACE` (nikdo ho nepočítá ani neparsuje; `POSKOZENI_NEPOTVRZENO`
-     * by falešně zvedal „opakované poškození“), detail `otisk=naprava;rozdilu=<n>;zjisteno=<cas>` (neplatný
-     * záznam → `otisk=naprava`). Chyba čtení záznamu otevření NEZASTAVÍ (evidence má přednost): zaloguje se jen typ
-     * výjimky, audit se přeskočí a záznam zůstane; selhání smazání se také jen zaloguje a audit se příště zopakuje.
+     * `udalost` + po commitu smazání záznamu. Typ [TypUdalosti.NESHODA_SCHEMATU] (rozhodnutí autora 16. 12. 2026,
+     * varianta A, docs/32 kap. 5.6; `POSKOZENI_NEPOTVRZENO` by falešně zvedal „opakované poškození“), detail
+     * `rozdilu=<n>;zjisteno=<cas>` (neplatný záznam → `null`). Chyba čtení záznamu otevření NEZASTAVÍ (evidence má
+     * přednost): zaloguje se jen typ výjimky, audit se přeskočí a záznam zůstane; selhání smazání se také jen
+     * zaloguje a audit se příště zopakuje.
      */
     private fun auditNeshodySchematuPoNaprave(zapis: ZapisDb) {
         val z = try {
@@ -309,12 +309,8 @@ internal class OtevreniDb(
             null
         } ?: return
         val ted = p.hodiny.ted()
-        val detail = if (z.cas != null && z.rozdilu != null) {
-            "otisk=naprava;rozdilu=${z.rozdilu};zjisteno=${z.cas}"
-        } else {
-            "otisk=naprava"
-        }
-        zapis.zapisovaTransakce { udalostQueries.zapsat(ted, TypUdalosti.MIGRACE, detail) }
+        val detail = if (z.cas != null && z.rozdilu != null) "rozdilu=${z.rozdilu};zjisteno=${z.cas}" else null
+        zapis.zapisovaTransakce { udalostQueries.zapsat(ted, TypUdalosti.NESHODA_SCHEMATU, detail) }
         try {
             odkladani.smazNeshoduSchematu()
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
