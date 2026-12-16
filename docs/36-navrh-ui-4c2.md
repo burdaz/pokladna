@@ -137,6 +137,16 @@ Start  ──► Onboarding(PRODUKCE: ODPOVEDNOST → ZARIZENI → CERTIFIKAT �
   - Tlačítko **Otestovat** je během běhu zakázané (jeden test najednou).
   - Úspěch = text „**spojení navázáno**“, ne „ověřeno FS“ – podpis odpovědi FS se do fáze 5 neověřuje (B-2/B-3).
   - Stav **`Zavreno`** (jen B-2 v PRODUKCI, odesílání do FS zatím zavřené) má vlastní text, odlišný od `Nepovoleno` (prostředí) a `OdesilacNedostupny` (síť/odesílač).
+  - Varování 4/5 (čas tržby) = varování k hodinám (žlutě), ne úspěch; `Odmitnuto(6)` (struktura EIČ) s odkazem na Údaje a Certifikát.
+- **Stav po U10 (16. 12. 2026, review oponent + kontrolor-eet + bezpecak):**
+  - Prostředí se v UI bere z otevřené DB (`RelacePokladny.prostredi`), ne z typu sestavení; v PRODUKCI prodej zakázán i **před prvním přepočtem fronty** (fail-closed, `prepocteno = false` → `PROSTREDI_NEPOVOLENO`). Nepovolená DB (iOS release) = trvalá karta „Ostrý provoz zatím není dostupný“.
+  - **QR v PRODUKCI zůstává vypnuté**, dokud `core.zrusQr` neodmítne zrušení rezervace se stiskem zapsaným před restartem (REQ-U10-2; jinak zaplacená QR bez evidence).
+  - Krok „Potvrďte dnešní datum“ na konci onboardingu **vypuštěn** (řídicí session 16. 12., Q1 A): hodiny při prvním prodeji hlídá karta času z U2b (opsání data).
+  - `Zmeneno(false)` jen text „zápis značky se zopakuje při dalším otevření“; tlačítko „Zkusit zapsat značku“ po REQ-U10-3 (Q2 A).
+  - **Požadavky na `core`:** REQ-U10-1 `predProdejem`/`rezervujQr` v PRODUKCI odmítne podle `PolitikaProstredi` (B-2 nejen v UI); REQ-U10-2 stráž `zrusQr` (stisk před restartem); REQ-U10-3 veřejné `zkusZapsatZnacku()`; REQ-U10-4 `TestovaciTovarny.volbaZ(…)`; REQ-U10-5 `RezervaceQr` nese příznak zapsaného stisku (K1 se po vlastním „Zaplaceno“ na QR obrazovce nemá ptát znovu).
+  - **Odloženo:** K1 u kombinované platby (titulek `castkaQr`, `odmitniPropadlouQrProdejHotove`, REQ 22) – až s kombinovanou platbou; varování při návratu `id_pokl` originálu v Nastavení po klonu (`25` kap. 17); `NOVA_DB` s prázdnou evidencí navrhne nové Z místo stávajícího (`25` kap. 6.1).
+  - **Nález (nízký, stávající, certifikát / U6):** pole hesla `.p12` (`BasicSecureTextField`) je na displeji maskované, ale v accessibility stromu (uiautomator dump) je heslo čitelné → služba přístupnosti ho přečte. U produkčního certifikátu řešit (sémantika hesla / `password()`), ověřit na zařízení.
+  - **Ruční test U10b proti PG FS čeká na opravu importu `.p12` na Androidu 12** (`UlozeniSelhalo(typKlice)`, samostatná oprava v `eet`).
 
 ### 2.6 Prodej s QR (U8) – krátce
 
@@ -322,11 +332,14 @@ EET POK  xxxxxxxx-xxxx-…(zalomeno za „-“)  ·  EJ 1 · pokladna MOBIL-AB2C
 ### 6.6 Produkční onboarding
 
 ```
-Krok 2/5 Zařízení: Používali jste pokladnu jinde? (●) Ne ( ) Ano → poslední číslo [____]
-   Navržené Z: 4 [Změnit] · „Ruční vyloučení Z platí 2 roky“ · id_pokl po klonu nové
+Krok 1/5 Odpovědnost: potvrzení → teprve pak se založí DB (otevri(ZALOZIT)); odložená DB → karta „Předchozí evidence byla odložena…“
+Krok 2/5 Certifikát: povinný (bez „Přeskočit“), Shoda(PRODUKCE)
+Krok 3/5 Údaje pokladny (EIČ z certifikátu) → Zařízení: Používali jste aplikaci dříve? ( ) Ne ( ) Ano  ← bez výchozí odpovědi
+   Ano → dříve použitá Z / poslední číslo (RucniVylouceni) · „Ruční vyloučení Z platí 2 roky“
+   Navržené Z: 4 [Změnit] · neúplná volba nebo Ano bez údajů → Z se nenavrhne, [✓] ruční potvrzení · id_pokl po klonu nové
 Krok 4/5 Prodejce a účet: jméno · adresa · IČO · IBAN/číslo účtu (lze přeskočit)
 Krok 5/5 Ověření: test ověřovacím módem ●/✓/✕ [Zkusit znovu] · „Odesílání zatím zavřené (B-2)“ (PRODUKCE před fází 5)
-   Potvrďte dnešní datum [__.__.____]  [ Dokončit ]  → prodej zůstane zakázán do ostrého provozu
+   [ Dokončit ] → Prodej; prodej zůstane zakázán do ostrého provozu (krok „Potvrďte dnešní datum“ vypuštěn, kap. 2.5)
 ```
 
 ---
