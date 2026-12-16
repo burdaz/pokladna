@@ -2,6 +2,9 @@ package cz.ok3nko.pokladna.staveet
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cz.ok3nko.pokladna.cas.NastaveniCasuUi
+import cz.ok3nko.pokladna.cas.OvladaniNastaveniCasu
+import cz.ok3nko.pokladna.cas.SpousteciNastaveni
 import cz.ok3nko.pokladna.core.cas.StavCasu
 import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.core.fronta.StavFronty
@@ -61,13 +64,19 @@ data class StavEetUiState(
     val akce: StavAkci = StavAkci(),
     /** Playground: „Vše přijato (test)“ místo „Vše evidováno“. */
     val test: Boolean = false,
+    val nastaveniCasu: NastaveniCasuUi = NastaveniCasuUi.Zadne,
 )
 
 /** ViewModel Stavu EET: chip, počty, hodiny, blokace s akcemi, Odeslat nyní. Doménu nerozhoduje. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class StavEetViewModel(private val zdroj: ZdrojJadra, sestaveni: SestaveniInfo, private val rucne: RucniOdeslani) :
-    ViewModel() {
+class StavEetViewModel(
+    private val zdroj: ZdrojJadra,
+    sestaveni: SestaveniInfo,
+    private val rucne: RucniOdeslani,
+    spoustec: SpousteciNastaveni? = null,
+) : ViewModel() {
     private val test = sestaveni.jeLadici
+    private val nastaveniCasu = OvladaniNastaveniCasu(spoustec)
 
     private class Data(val fronta: StavFronty, val cas: StavCasu)
 
@@ -78,11 +87,12 @@ class StavEetViewModel(private val zdroj: ZdrojJadra, sestaveni: SestaveniInfo, 
         }
     }
 
-    val uiState: StateFlow<StavEetUiState> = combine(data, rucne.stav) { d, a ->
+    val uiState: StateFlow<StavEetUiState> = combine(data, rucne.stav, nastaveniCasu.ui) { d, a, nc ->
         if (d == null) {
-            StavEetUiState(akce = a, test = test)
+            StavEetUiState(akce = a, test = test, nastaveniCasu = nc)
         } else {
             StavEetUiState(
+                nastaveniCasu = nc,
                 fronta = d.fronta,
                 chip = chipFronty(d.fronta),
                 cas = d.cas,
@@ -97,6 +107,9 @@ class StavEetViewModel(private val zdroj: ZdrojJadra, sestaveni: SestaveniInfo, 
     }.stateIn(viewModelScope, SharingStarted.Eagerly, StavEetUiState(test = test))
 
     fun odeslatNyni() = rucne.odesliNyni()
+
+    /** „Nastavit čas“: otevře systémové nastavení, jinak se ukáže návod. */
+    fun nastavitCas(kontext: Any?) = nastaveniCasu.otevri(kontext)
 
     fun zkusitZnovu(b: Blokace) = rucne.uvolni(b)
 

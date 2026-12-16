@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cz.ok3nko.pokladna.cas.platformniKontext
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -26,7 +27,8 @@ fun ProdejRoute(
     LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.priNavratuDoPopredi() }
     // jednorázová událost (přechod Probiha → Hotovo), ne stav: Potvrzení se po návratu znovu neotevře
     LaunchedEffect(viewModel) { viewModel.otevreniPotvrzeni.collect { onPotvrzeni(it) } }
-    val akce = remember(viewModel) {
+    val kontext = platformniKontext()
+    val akce = remember(viewModel, kontext) {
         ProdejAkce(
             onCislice = viewModel::cislice,
             onDveNuly = viewModel::dveNuly,
@@ -45,6 +47,9 @@ fun ProdejRoute(
             onNastaveni = onNastaveni,
             onPosledni = onPotvrzeni,
             onOnboarding = onOnboarding,
+            onNastavitCas = { viewModel.nastavitCas(kontext) },
+            onDalsiPredvolby = viewModel::otevriPredvolby,
+            onZavritPredvolby = viewModel::zavriPredvolby,
         )
     }
     ProdejObsah(uiState = uiState, test = test, akce = akce)
