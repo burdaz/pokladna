@@ -184,3 +184,11 @@ nezměnilo (žádné číslo, tržba ani pokus); položky a doplněk (`Zaokrouhl
 - Párování N11 bez ohledu na důvod (kap. 5): oprava = změna triggeru (migrace schématu) kvůli okrajovému a
   konzervativnímu jevu; nepřiměřené.
 - `VRATNY_OBAL` (O10) až s UI pro vratné obaly.
+- **Rozhodnutí C3-1 – A:** `puvodniPoradCis` rovné číslu, které by vratka sama dostala, kontrola před přidělením
+  nezachytí; odmítne ho trigger `trzba_storno` → `Chyba` s rollbackem, nic se nezapíše ani nespotřebuje (test
+  `cisloSamotneVratkyFailClosed`). Prakticky nenastane (obsluha by musela opsat budoucí vlastní číslo); typovaný
+  výsledek by duplikoval logiku přidělení čísla.
+- Mezery na začátku a konci `puvodniPoradCis` u `JINE_ZARIZENI` core neořezává (mezera je platný znak XSD) – ořízne
+  UI dialog (U4).
+- Implementace: `storno` a `vratkaBezVazby` sdílejí privátní `zapornaTrzba` (vstup → `prideleni(STORNO)` →
+  `poPrideleni`), liší se jen kontrolou vazby v transakci.
