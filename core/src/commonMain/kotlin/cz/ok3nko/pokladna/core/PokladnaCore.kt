@@ -21,10 +21,14 @@ import cz.ok3nko.pokladna.core.db.PokladnaDb
 import cz.ok3nko.pokladna.core.db.RegistrDb
 import cz.ok3nko.pokladna.core.db.RezimDb
 import cz.ok3nko.pokladna.core.db.SouborDb
+import cz.ok3nko.pokladna.core.db.TABULKY_FRONTY
 import cz.ok3nko.pokladna.core.db.ZapisDb
 import cz.ok3nko.pokladna.core.db.ZaviracDriveru
 import cz.ok3nko.pokladna.core.db.Zaznam
+import cz.ok3nko.pokladna.core.db.existujiOdlozene
 import cz.ok3nko.pokladna.core.db.obsluhaVyjimek
+import cz.ok3nko.pokladna.core.db.pocetOdlozenych
+import cz.ok3nko.pokladna.core.db.zmenyTabulek
 import cz.ok3nko.pokladna.core.db.zmenyTabulekSPocatkem
 import cz.ok3nko.pokladna.core.export.Export
 import cz.ok3nko.pokladna.core.export.ExportDb
@@ -32,6 +36,7 @@ import cz.ok3nko.pokladna.core.fronta.EetFronta
 import cz.ok3nko.pokladna.core.fronta.FrontaEet
 import cz.ok3nko.pokladna.core.fronta.NastaveniFronty
 import cz.ok3nko.pokladna.core.fronta.PolitikaProstredi
+import cz.ok3nko.pokladna.core.fronta.ZdrojOvereniPodpisu
 import cz.ok3nko.pokladna.core.konfigurace.PoAktivaciCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatuImpl
@@ -42,6 +47,7 @@ import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.nastaveni.NastaveniPokladny
 import cz.ok3nko.pokladna.core.nastaveni.NastaveniPokladnyDb
 import cz.ok3nko.pokladna.core.overeni.OvereniSpojeni
+import cz.ok3nko.pokladna.core.overeni.overeniSpojeniPro
 import cz.ok3nko.pokladna.core.platform.BezpecnyTrezor
 import cz.ok3nko.pokladna.core.platform.ERR_SEC_INTERACTION_NOT_ALLOWED
 import cz.ok3nko.pokladna.core.platform.Hodiny
@@ -681,26 +687,13 @@ class PokladnaCore internal constructor(
     fun spravaCertifikatu(klice: SpravaKlicu): SpravaCertifikatu = SpravaCertifikatuImpl(this, klice)
 
     /** Počet nevyřešených odložených DB (metadata exportu, docs/35 kap. 7.3); `-1` = nezjištěno. Blokující (výpis). */
-    internal fun pocetOdlozenychDb(): Int = try {
-        odkladani.odlozene().size
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
-        -1
-    }
+    internal fun pocetOdlozenychDb(): Int = odkladani.pocetOdlozenych()
 
     /**
      * Existují nevyřešené odložené DB (docs/31 kap. 5.2 krok 7 [C8 A]: úklid klíčů pak nic nemaže; fronta
      * `existujiOdlozene`, docs/28). Chyba čtení adresáře = `true` (fail-safe). Blokující (výpis adresáře).
      */
-    internal fun maOdlozeneDb(): Boolean = try {
-        odkladani.odlozene().isNotEmpty()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
-        // nečitelný adresář: odložené DB nejde vyloučit → úklid klíčů se odloží
-        true
-    }
+    internal fun maOdlozeneDb(): Boolean = odkladani.existujiOdlozene()
 
     /** Hlídání času po přijetí (docs/28 kap. 13); `ZapisCasuFs` implementuje stav řady (Z14c). */
     internal val hlidaniCasu = HlidaniCasuZaklad(
@@ -737,11 +730,28 @@ class PokladnaCore internal constructor(
         }
     }
 
-    /** Fronta EET a test spojení (docs/28, docs/36 REQ 3); vyčleněno do [SluzbyEet], pořadí inicializace stejné. */
-    private val sluzbyEet = SluzbyEet(this, eet, hodiny, nastaveniFronty, scope, logger)
-
-    /** Implementace fronty EET (docs/28) pro `core` a testy. */
-    internal val frontaImpl: FrontaEet get() = sluzbyEet.fronta
+    /**
+     * Fronta EET (docs/28): zdroj ověření podpisu odpovědi povinně z [ZdrojOvereniPodpisu.zdrojOvereniPro] (v3.1, bz;
+     * tripwire `BranaB2VazbaTest`); jinak jen testy přes `HakyOtevreni.fronta`.
+     */
+    internal val frontaImpl = FrontaEet(
+        prostredi = prostredi,
+        rezim = rezim,
+        zapis = zapis,
+        brana = brana,
+        db = db,
+        zdravi = brana.zdravi,
+        p = eet,
+        hodiny = hodiny,
+        hlidani = hlidaniCasu,
+        casFs = { stavRady.casFs },
+        zmeny = driver.zmenyTabulek(*TABULKY_FRONTY),
+        existujiOdlozene = { maOdlozeneDb() },
+        scope = scope,
+        logger = logger,
+        zdrojOvereni = nastaveniFronty.zdrojOvereni ?: ZdrojOvereniPodpisu.zdrojOvereniPro(prostredi),
+        n = nastaveniFronty,
+    )
 
     /** Fronta EET: stav, `zpracuj` (spouštěče PR 7), zásahy. */
     val fronta: EetFronta get() = frontaImpl
@@ -750,7 +760,7 @@ class PokladnaCore internal constructor(
      * Test spojení ověřovací zprávou (docs/36 REQ 3): bez čísla, tržby a pokusu; v PRODUKCI do fáze 5 `Zavreno`
      * bez volání `eet`. Podpis sdílí procesní serializaci s frontou ([NastaveniFronty.podpis]).
      */
-    val overeni: OvereniSpojeni get() = sluzbyEet.overeni
+    val overeni: OvereniSpojeni = overeniSpojeniPro(this, eet, nastaveniFronty, logger)
 
     init {
         // docs/25 kap. 0.4: první pokus po commitu prodeje (jen scope.launch, nikdy neblokuje)
