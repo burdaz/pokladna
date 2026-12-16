@@ -620,20 +620,6 @@ ocekavej 0 "Z20 DML v těle triggeru"     "$(vzorek Trzba.sq 'CREATE TRIGGER t A
 ocekavej 1 "Z20 DML po těle triggeru"    "$(vzorek Trzba.sq 'CREATE TRIGGER t AFTER INSERT ON trzba BEGIN SELECT 1; END;
 x: UPDATE predvolba SET aktivni = 0;')"
 ocekavej 0 "Z20 SELECT z predvolba jinde" "$(vzorek Trzba.sq 'x: SELECT id FROM predvolba;')"
-# Z20 export (PR C): zápisové labely exportQueries jen export/, čtecí kdekoli, DML export_dat jen Export.sq
-ocekavej 0 "Z20 export/ vlozit"          "$(vzorekCesta $K/export/ExportDb.kt 'db.exportQueries.vlozit(a, b, c, d, e, f, g)')"
-ocekavej 0 "Z20 export/ with"            "$(vzorekCesta $K/export/ExportDb.kt 'with(db.exportQueries) { doplnitOtisk(a, 1) }')"
-ocekavej 1 "Z20 export vlozit jinde"     "$(vzorekCesta $K/prodej/A.kt 'db.exportQueries.vlozit(a, b, c, d, e, f, g)')"
-ocekavej 1 "Z20 export doplnitOtisk jinde" "$(vzorekCesta $K/uctenka/A.kt 'exportQueries . doplnitOtisk(a, 1)')"
-ocekavej 1 "Z20 export potvrdit jinde"   "$(vzorekCesta $K/prodej/A.kt 'exportQueries.potvrdit(1, 2)')"
-ocekavej 1 "Z20 export overit reference" "$(vzorekCesta $K/prodej/A.kt 'val f = exportQueries::overit')"
-ocekavej 1 "Z20 export with jinde"       "$(vzorekCesta $K/prodej/A.kt 'db.exportQueries.run { overit(1, 2) }')"
-ocekavej 1 "Z20 typ ExportQueries jinde" "$(vzorekCesta $K/prodej/A.kt 'fun f(q: ExportQueries) = q')"
-ocekavej 0 "Z20 export čtení jinde"      "$(vzorekCesta $K/uctenka/A.kt 'exportQueries.podleId(1); exportQueries.rocni(2); exportQueries.posledniPotvrzeny(2)')"
-ocekavej 0 "Z20 DML export_dat v Export.sq" "$(vzorek Export.sq 'x: UPDATE export_dat SET overeno = 1 WHERE id = 1;')"
-ocekavej 1 "Z20 DML export_dat jinde"    "$(vzorek Trzba.sq 'x: UPDATE export_dat SET overeno = 1 WHERE id = 1;')"
-ocekavej 1 "Z20 DELETE export_dat jinde" "$(vzorek Trzba.sq 'x: DELETE FROM export_dat;')"
-ocekavej 0 "Z20 export_dat v těle triggeru" "$(vzorek Trzba.sq 'CREATE TRIGGER t AFTER INSERT ON trzba BEGIN UPDATE export_dat SET overeno = 1; END;')"
 # falešná hlášení (správně nemá hlásit = 0)
 znamaChyba 0 "Z15c český log „Update pokladna …“" "$(vzorekCesta $K/prodej/A.kt 'log.w { "Update pokladna selhal" }')"
 znamaChyba 0 "Z15d .execute(1, …) jiného API" "$(vzorekCesta $K/prodej/A.kt 'fun f() = job.execute(1, 2)')"

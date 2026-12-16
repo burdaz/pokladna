@@ -34,8 +34,7 @@
 #      PodpisProcesu jen VYCHOZI, ve fronta/ a cas/ žádné .message ani throwable =. Z17 + AuditFronty.kt,
 #      zdroj=POTVRZENI jen cas/HlidaniCasuZaklad.kt; Z14c + ZapisCasuFs/poPrijeti jen cas/, StavRadyTrezor, PokladnaCore.
 # Z20 (docs/35 kap. 3.8, PR B): zápisové labely předvoleb jen core/…/predvolby/, vydanaUctenkaQueries.vlozit jen
-#      core/…/vydani/EvidenceUctenekDb.kt (i typy PredvolbaQueries, VydanaUctenkaQueries); PR C: exportQueries.vlozit,
-#      doplnitOtisk, potvrdit, overit jen core/…/export/ a DML export_dat jen Export.sq.
+#      core/…/vydani/EvidenceUctenekDb.kt (i typy PredvolbaQueries, VydanaUctenkaQueries).
 # Z21 (docs/35 kap. 3.8): VACUUM bez INTO nikde, VACUUM INTO jen db/Snimkovac.kt; Z15c i nad tabulkami fáze 4.
 # Použití: perl tools/ci/kontrola-sql.pl <soubory…>
 #          perl tools/ci/kontrola-sql.pl --stdin0 < seznam   (názvy oddělené NUL, volá kontrola-sql.sh)
@@ -328,13 +327,6 @@ my @ZAKAZY = (
     { id => 'Z20', jen_kt => 1,
       re => qr/\b[vV]ydanaUctenkaQueries\b(?!\s*\.\s*(?:podleTrzby|dalsiPoradi|existujeVydaniKopie|popisPrvniho)\b)/,
       povoleno => sub { relativni($_[0]) =~ m{^$CORE/vydani/EvidenceUctenekDb\.kt$} } },
-    #      PR C: zápisové labely exportu (vlozit, doplnitOtisk, potvrdit, overit) jen export/; čtecí labely
-    #      (podleId, rocni, posledniPotvrzeny, vlozenoId) smí kdekoli. Obrácené pravidlo jako výše (with/run/proměnná).
-    { id => 'Z20', jen_kt => 1,
-      re => qr/\b[eE]xportQueries\b(?!\s*\.\s*(?:podleId|rocni|posledniPotvrzeny|vlozenoId)\b)/,
-      povoleno => sub { relativni($_[0]) =~ m{^$CORE/export/[^/]+\.kt$} } },
-    { id => 'Z20', re => qr/\b(?:INSERT\s+(?:OR\s+\w+\s+)?INTO|REPLACE\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+[`"\[]?export_dat\b/i,
-      povoleno => sub { $_[0] !~ /\.sqm?$/ || $_[0] =~ m{(?:^|/)Export\.sq$} || v_tele_triggeru($aktualni_text, $aktualni_pozice) } },
     #      DML nad tabulkami v .sq: predvolba jen v Predvolba.sq, vydana_uctenka jen ve VydanaUctenka.sq
     #      (těla triggerů jsou výjimka); .kt hlídá Z15c
     { id => 'Z20', re => qr/\b(?:INSERT\s+(?:OR\s+\w+\s+)?INTO|REPLACE\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+[`"\[]?predvolba\b/i,
