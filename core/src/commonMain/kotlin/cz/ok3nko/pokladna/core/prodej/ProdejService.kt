@@ -1,13 +1,14 @@
 package cz.ok3nko.pokladna.core.prodej
 
 import cz.ok3nko.pokladna.core.model.Doplnek
+import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.NovaPolozka
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.model.ZpusobVraceni
 
 /**
- * Prodej (docs/25 kap. 2.1, 5): hotově (T1), QR (T2, T2a, T2b), storno (T3). Tržba vzniká `CEKA` s Daty
+ * Prodej (docs/25 kap. 2.1, 5): hotově (T1), QR (T2, T2a, T2b), storno (T3), vratka bez vazby (docs/38 kap. 6). Tržba vzniká `CEKA` s Daty
  * serializovanými jednou (první pokus o odeslání je PR 6). Výsledky jsou typované – ven propadá jen
  * `CancellationException`, a to jen před vstupem do transakce; transakce a kroky po commitu běží
  * v `NonCancellable` a po commitu je výsledek vždy [ProdejVysledek.Ok] (kap. 3.2).
@@ -75,6 +76,28 @@ interface ProdejService {
         puvodni: TrzbaId,
         castka: Halere,
         zpusob: ZpusobVraceni,
+        polozky: List<NovaPolozka> = emptyList(),
+        doplnek: Doplnek? = null,
+    ): ProdejVysledek<NovaTrzba>
+
+    /**
+     * Vratka bez vazby (O10, docs/38 kap. 6): storno, jehož prodej v této DB není – prodej z jiného zařízení
+     * ([DuvodBezVazby.JINE_ZARIZENI]) nebo ze smazaného roku / jiné DB ([DuvodBezVazby.PRODEJ_NEDOSTUPNY]). Záporná
+     * tržba (`celk_trzba = −castka`) v téže číselné řadě (účel STORNO), okamžitý první pokus; kontroly (čas, zařízení,
+     * brána B-2, restart řady, `JenOvereni` …), [zpusob], [polozky] a [doplnek] jako u [storno].
+     *
+     * [puvodniPoradCis] nepovinné: u PRODEJ_NEDOSTUPNY 10 číslic, u JINE_ZARIZENI `porad_cis` podle XSD (1–25 znaků
+     * `[0-9a-zA-Z.,:;/#_ -]`), jinak [ChybaVstupu.PuvodniCislo] (prázdný řetězec také; bez čísla = `null`). Je-li číslo
+     * v této DB (tržba nebo číslo dokladu), vrátí [ProdejVysledek.StornoNelze] s [DuvodStorna.PRODEJ_V_POKLADNE] – UI
+     * nabídne storno z Historie. Odmítnutí vstupu číslo dokladu nespotřebuje. Limit částky core nemá (jen měkké
+     * varování v UI).
+     */
+    @Suppress("LongParameterList") // API podle docs/38 kap. 6.1 (vazba, důvod a číslo + parametry storna)
+    suspend fun vratkaBezVazby(
+        castka: Halere,
+        zpusob: ZpusobVraceni,
+        duvod: DuvodBezVazby,
+        puvodniPoradCis: String? = null,
         polozky: List<NovaPolozka> = emptyList(),
         doplnek: Doplnek? = null,
     ): ProdejVysledek<NovaTrzba>

@@ -235,7 +235,24 @@ sealed interface ChybaVstupu {
     data object PrilisPolozek : ChybaVstupu
 
     data object Doplnek : ChybaVstupu
+
+    /**
+     * Vratka bez vazby (docs/38 kap. 6.2): číslo původního prodeje neodpovídá důvodu – u `PRODEJ_NEDOSTUPNY` 10 číslic,
+     * u `JINE_ZARIZENI` `porad_cis` podle XSD (1–25 znaků `[0-9a-zA-Z.,:;/#_ -]`); prázdný řetězec je chyba (bez čísla
+     * = `null`). Číslo dokladu se nespotřebuje.
+     */
+    data object PuvodniCislo : ChybaVstupu
 }
 
 /** Proč storno nejde (docs/25 kap. 5.5; P3 A: odmítnutou tržbu stornovat lze). */
-enum class DuvodStorna { PUVODNI_NEEXISTUJE, NENI_PRODEJ, PREVYSUJE_ZBYTEK }
+enum class DuvodStorna {
+    PUVODNI_NEEXISTUJE,
+    NENI_PRODEJ,
+    PREVYSUJE_ZBYTEK,
+
+    /**
+     * Vratka bez vazby (docs/38 kap. 6.2): prodej je v této pokladně (číslo je v této DB jako tržba nebo číslo
+     * dokladu) – storno z Historie (s vazbou a zbytkem).
+     */
+    PRODEJ_V_POKLADNE,
+}

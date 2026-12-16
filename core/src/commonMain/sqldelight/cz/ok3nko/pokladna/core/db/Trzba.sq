@@ -262,6 +262,12 @@ SELECT (SELECT coalesce(sum(celk_trzba), 0) FROM trzba WHERE puvodni_trzba_id = 
      + (SELECT coalesce(sum(celk_trzba), 0) FROM trzba WHERE puvodni_trzba_id IS NULL AND typ = 'STORNO'
           AND puvodni_porad_cis = (SELECT porad_cis FROM trzba WHERE id = :id));
 
+-- Vratka bez vazby (docs/38 kap. 6.2): číslo původního prodeje je v této DB (tržba nebo číslo dokladu) jako
+-- v trzba_storno – typovaný výsledek PRODEJ_V_POKLADNE; trigger zůstává pojistkou. Jen čtení.
+cisloVTetoDb:
+SELECT EXISTS (SELECT 1 FROM trzba WHERE porad_cis = :poradCis)
+    OR EXISTS (SELECT 1 FROM cislo_dokladu WHERE porad_cis = :poradCis);
+
 -- review 5b (kontrolor M4): neodeslané tržby s jiným EIČ než nové (i po dvou změnách EIČ za sebou)
 neodeslaneEic:
 SELECT count(*) FROM trzba WHERE stav_eet IN ('CEKA', 'ODMITNUTA') AND eic_popl <> :noveEic;
