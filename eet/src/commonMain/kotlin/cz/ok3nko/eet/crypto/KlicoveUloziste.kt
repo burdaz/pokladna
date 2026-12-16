@@ -26,8 +26,10 @@ sealed interface UlozeniKlice {
     data class Nedostupne(val kod: Long?) : UlozeniKlice
 
     /**
-     * Jiná chyba; [puvod] mj. `typKlice`, `vymena`, `atributy`, `vicePolozek`, `metadata`, `nesoulad`, `testovaci`,
-     * `zavreno` nebo `simpleName` výjimky ([PuvodChyby.z]). `produkceVDebug` doplní adaptér v `shared`.
+     * Jiná chyba; [puvod] mj. `typKlice-pkcs1` (certifikát bez RSA), `typKlice-verejny` (klíč není RSA),
+     * `typKlice-jca` / `typKlice` (platforma nedostala svůj typ klíče), `vymena`, `atributy`, `vicePolozek`,
+     * `metadata`, `nesoulad`, `testovaci`, `zavreno` nebo `simpleName` výjimky ([PuvodChyby.z]).
+     * `produkceVDebug` doplní adaptér v `shared`.
      */
     data class Chyba(val puvod: String) : UlozeniKlice
 }
@@ -118,8 +120,9 @@ class KlicoveUloziste internal constructor(private val platforma: PlatformaKlicu
         if (!AliasKlice.platny(overeny.prostredi, overeny.alias)) return Vstup.Vada(UlozeniKlice.Chyba("alias"))
         val klic = p12.klic
             ?: return Vstup.Vada(UlozeniKlice.Chyba(if (p12.jeTestovaci) "testovaci" else "zavreno"))
-        val pkcs1 = leaf.rsaPkcs1 ?: return Vstup.Vada(UlozeniKlice.Chyba("typKlice"))
-        val verejny = klic.verejnyRsa() ?: return Vstup.Vada(UlozeniKlice.Chyba("typKlice"))
+        // typKlice-*: místo, kde typ neprošel (diagnostika); certifikát bez RSA / klíč bez (n, e)
+        val pkcs1 = leaf.rsaPkcs1 ?: return Vstup.Vada(UlozeniKlice.Chyba("typKlice-pkcs1"))
+        val verejny = klic.verejnyRsa(leaf) ?: return Vstup.Vada(UlozeniKlice.Chyba("typKlice-verejny"))
         val par = verejny.shoda(leaf) &&
             try {
                 zkusebniPodpis(leafDer) { klic.podepis(it) }

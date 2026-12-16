@@ -24,6 +24,12 @@ internal expect object TestovaciKlice {
 
     /** Klíč jiného typu než RSA (EC P-256). */
     fun ec(): KlicVPameti
+
+    /**
+     * Klíč [par] jen jako `RSAPrivateKey` bez veřejného exponentu, s úplným PKCS#8 (jako Conscrypt
+     * `OpenSSLRSAPrivateKey` z PKCS12 na Androidu 12); null = platforma takový klíč nemá (iOS).
+     */
+    fun bezVerejnehoExponentu(par: TestovaciPar): KlicVPameti?
 }
 
 /** Efemérní pár: privátní klíč v paměti a veřejná část (n, e) bez úvodních nul. */

@@ -1,5 +1,7 @@
 package cz.ok3nko.eet.crypto
 
+import cz.ok3nko.eet.certifikat.X509Udaje
+
 /**
  * API jen pro testy (docs/31 kap. 4.1, op D7): mimo testovací zdrojové sady zakázané (CI pravidlo 7).
  * Úroveň ERROR: bez výslovného `@OptIn` se nepřeloží.
@@ -63,8 +65,12 @@ class NactenyP12 internal constructor(
  * Privátní klíč z `.p12` v paměti procesu (platformní: JCA `PrivateKey`, iOS `SecKeyRef`). Nikdy neopustí `eet`.
  */
 internal interface KlicVPameti {
-    /** Veřejná část (n, e) z privátního klíče; null = klíč není RSA s dostupným (n, e) → `Chyba("typKlice")`. */
-    fun verejnyRsa(): RsaVerejny?
+    /**
+     * Veřejná část (n, e) z privátního klíče; null = klíč není RSA → `Chyba("typKlice-verejny")`. Klíč bez
+     * veřejného exponentu (Android 12: Conscrypt `OpenSSLRSAPrivateKey` z PKCS12 není `RSAPrivateCrtKey`) vezme
+     * `e` z [leaf]; pár pak potvrdí shoda modulu a zkušební podpis ověřený veřejným klíčem certifikátu.
+     */
+    fun verejnyRsa(leaf: X509Udaje): RsaVerejny?
 
     /** SHA256withRSA (PKCS#1 v1.5). Hází jen [EetPodpisException]. */
     fun podepis(data: ByteArray): ByteArray

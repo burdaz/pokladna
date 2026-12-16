@@ -2,6 +2,7 @@ import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import java.io.OutputStream
+import java.util.Base64
 
 // EET 2.0 jádro: model, formáty, kanonická serializace, podpis (rozhraní), odesílání (Ktor, internal),
 // parser odpovědí. Platformně: import .p12 + podpis (AndroidKeyStore / iOS Security / JVM).
@@ -9,6 +10,31 @@ import java.io.OutputStream
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidMultiplatformLibrary)
+}
+
+// S2/S3 (SignatureJvmTest, SignatureIosTest): testovací .p12 z CAEET_Playground_2026_v1 nejsou v gitu.
+// Adresář existuje → cesta jde testům v EET_P12_DIR a všechny soubory jsou povinné (chybějící = selhání).
+// Adresář chybí (CI) → test s .p12 se vynechá filtrem a build vypíše lifecycle hlášku.
+// Simulátor vidí soubory Macu absolutní cestou; `xcrun simctl spawn` předá procesu testu jen proměnné
+// s prefixem SIMCTL_CHILD_ (prefix odebere).
+val eetP12Cesta = "docs/zdroje/oficialni/rozbalene/CAEET_Playground_2026_v1"
+val eetP12Dir: File = rootProject.layout.projectDirectory.dir(eetP12Cesta).asFile
+val eetP12DirExists = eetP12Dir.isDirectory
+
+// Zařízení (ImportTestovacimP12AndroidTest) soubory Macu nevidí: .p12 a heslo dostane v argumentech
+// instrumentace (Base64; `eetP12_<EIČ>`, `eetP12Heslo`). Bez adresáře se třída vynechá (`notClass`).
+// EIČ = FsVzory.ALL; chybějící soubor = chybějící argument = selhání testu. Čte Gradle, ne test.
+val eetP12Eic = listOf("CZ00000019", "CZ683555118", "CZ8551015704")
+val eetP12AndroidTest = "cz.ok3nko.eet.crypto.ImportTestovacimP12AndroidTest"
+
+fun eetP12ArgumentyInstrumentace(): Map<String, String> {
+    if (!eetP12DirExists) return mapOf("notClass" to eetP12AndroidTest)
+    fun base64(nazev: String): String? =
+        providers.fileContents(rootProject.layout.projectDirectory.file("$eetP12Cesta/$nazev"))
+            .asBytes.orNull?.let { Base64.getEncoder().encodeToString(it) }
+    val soubory = eetP12Eic.map { "eetP12_$it" to "CA_EET-Playground-$it.p12" } +
+        ("eetP12Heslo" to "password_pokladni_cert_playground.txt")
+    return soubory.mapNotNull { (klic, nazev) -> base64(nazev)?.let { klic to it } }.toMap()
 }
 
 kotlin {
@@ -39,6 +65,7 @@ kotlin {
             sourceSetTreeName = "test"
         }.configure {
             instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+            instrumentationRunnerArguments.putAll(eetP12ArgumentyInstrumentace())
         }
     }
 
@@ -92,15 +119,6 @@ kotlin {
         }
     }
 }
-
-// S2/S3 (SignatureJvmTest, SignatureIosTest): testovací .p12 z CAEET_Playground_2026_v1 nejsou v gitu.
-// Adresář existuje → cesta jde testům v EET_P12_DIR a všechny soubory jsou povinné (chybějící = selhání).
-// Adresář chybí (CI) → test s .p12 se vynechá filtrem a build vypíše lifecycle hlášku.
-// Simulátor vidí soubory Macu absolutní cestou; `xcrun simctl spawn` předá procesu testu jen proměnné
-// s prefixem SIMCTL_CHILD_ (prefix odebere).
-val eetP12Dir: File = rootProject.layout.projectDirectory
-    .dir("docs/zdroje/oficialni/rozbalene/CAEET_Playground_2026_v1").asFile
-val eetP12DirExists = eetP12Dir.isDirectory
 
 fun AbstractTestTask.eetP12(setEnv: (String) -> Unit) {
     inputs.property("eetP12DirExists", eetP12DirExists)

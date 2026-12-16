@@ -72,7 +72,8 @@ internal object ImportTestovacimP12 {
         // uložení klíče a podpis vzoru FS uloženým klíčem (bajtová shoda, RSA PKCS#1 v1.5 je deterministický)
         val ov = pg.overeny
         try {
-            assertIs<UlozeniKlice.Ulozeno>(uloziste.uloz(ov, p12, "instalace-p12"), "$eic: uloz")
+            val ulozeni = uloziste.uloz(ov, p12, "instalace-p12")
+            assertIs<UlozeniKlice.Ulozeno>(ulozeni, "$eic: uloz → $ulozeni")
             assertEquals(OvereniKlice.Ok, uloziste.overUlozeny(ov.prostredi, ov.alias, leaf.der), "$eic: overUlozeny")
             val vzor = FsVzory.ALL.single { it.eic == eic }
             val signer = uloziste.podepisovac(ov.prostredi, ov.alias, leaf.der)

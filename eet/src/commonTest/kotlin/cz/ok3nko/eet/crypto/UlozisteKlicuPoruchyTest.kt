@@ -121,7 +121,7 @@ internal class UlozisteKlicuPoruchyTest {
         val poskozeny = p12(TestovaciKlice.poskozeny(a.par), a.der)
         assertEquals(UlozeniKlice.ParNesouhlasi, uloziste.uloz(a.overeny, poskozeny, INSTALACE))
         val ec = p12(TestovaciKlice.ec(), a.der)
-        assertEquals(UlozeniKlice.Chyba("typKlice"), uloziste.uloz(a.overeny, ec, INSTALACE))
+        assertEquals(UlozeniKlice.Chyba("typKlice-verejny"), uloziste.uloz(a.overeny, ec, INSTALACE))
         // alias jiného prostředí než ověřený certifikát (chyba volajícího) → nic
         val cizi = OverenyCertifikat(PRODUKCE, a.overeny.leaf, a.alias)
         assertEquals(UlozeniKlice.Chyba("alias"), uloziste.uloz(cizi, a.p12, INSTALACE))

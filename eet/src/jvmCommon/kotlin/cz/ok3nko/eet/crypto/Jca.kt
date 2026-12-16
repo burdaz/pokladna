@@ -1,9 +1,11 @@
 package cz.ok3nko.eet.crypto
 
+import cz.ok3nko.eet.certifikat.X509Udaje
 import java.security.KeyFactory
 import java.security.PrivateKey
 import java.security.Signature
 import java.security.interfaces.RSAPrivateCrtKey
+import java.security.interfaces.RSAPrivateKey
 import java.security.spec.X509EncodedKeySpec
 import java.util.concurrent.locks.ReentrantLock
 import javax.security.auth.DestroyFailedException
@@ -18,9 +20,14 @@ internal class JcaKlic(klic: PrivateKey) : KlicVPameti {
     /** Pro zápis do úložiště (Android `setEntry`, JVM kopie); null po [zahod]. */
     val privatni: PrivateKey? get() = klicPole
 
-    override fun verejnyRsa(): RsaVerejny? {
-        val k = klicPole as? RSAPrivateCrtKey ?: return null
-        return RsaVerejny.z(k.modulus.toByteArray(), k.publicExponent.toByteArray())
+    /**
+     * CRT klíč: (n, e) z klíče. Jen `RSAPrivateKey` (Android 12: Conscrypt `OpenSSLRSAPrivateKey` z PKCS12, ani
+     * `KeyFactory` ho na CRT nepřevede): n z klíče, e z [leaf]. Pár ověří zkušební podpis (KlicoveUloziste).
+     */
+    override fun verejnyRsa(leaf: X509Udaje): RsaVerejny? = when (val k = klicPole) {
+        is RSAPrivateCrtKey -> RsaVerejny.z(k.modulus.toByteArray(), k.publicExponent.toByteArray())
+        is RSAPrivateKey -> leaf.rsaExponent?.let { RsaVerejny.z(k.modulus.toByteArray(), it) }
+        else -> null
     }
 
     override fun podepis(data: ByteArray): ByteArray {
