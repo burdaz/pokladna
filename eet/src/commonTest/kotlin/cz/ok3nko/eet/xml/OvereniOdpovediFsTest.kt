@@ -78,6 +78,23 @@ class OvereniOdpovediFsTest {
     }
 
     @Test
+    fun rovnostPodleHodnot() {
+        // op 1: Prijato (data class) ze stejné odpovědi jsou si rovná i s Overen / JineProstredi
+        for (prostredi in EetEnvironment.entries) {
+            val r1 = EetResponseParser.parse(200, a, "tx", prostredi)
+            val r2 = EetResponseParser.parse(200, a, "tx", prostredi)
+            assertEquals(r1, r2, prostredi.name)
+            assertEquals(r1.hashCode(), r2.hashCode(), prostredi.name)
+        }
+        val pg = OvereniOdpovediFs.over(a, EetEnvironment.PLAYGROUND)
+        val pr = OvereniOdpovediFs.over(a, EetEnvironment.PRODUKCE)
+        assertIs<PodpisOdpovedi.Overen>(pg)
+        assertIs<PodpisOdpovedi.JineProstredi>(pr)
+        assertTrue(pg != pr && pg != OvereniOdpovediFs.over(text("b_varovani"), EetEnvironment.PLAYGROUND))
+        assertTrue(pr != OvereniOdpovediFs.over(text("b_varovani"), EetEnvironment.PRODUKCE))
+    }
+
+    @Test
     fun parserBezProstrediNeoveruje() {
         val r = assertIs<EetResult.Prijato>(EetResponseParser.parse(200, a, null, null))
         assertEquals(PodpisOdpovedi.Neoveren(DuvodNeovereni.NEPROVEDENO, null), r.podpis)
@@ -166,7 +183,10 @@ class OvereniOdpovediFsTest {
         neoveren(k, "nekanonický Base64 (nenulové výplňové bity)", nahrad(tokenB64, "AAF="))
         neoveren(k, "certifikát > 8 KiB", nahrad(tokenB64, "A".repeat(11_000)))
         neoveren(k, "EncodingType", nahrad("EncodingType=\"", "EncodingType=\"x"))
-        neoveren(DuvodNeovereni.PODPIS, "token není certifikát", nahrad(tokenB64, "MIIB"))
+        // DER tokenu se čte hned v kroku 6 (op 3): vadný DER = CERTIFIKAT dřív, než se ověřuje podpis
+        neoveren(DuvodNeovereni.CERTIFIKAT, "token není certifikát", nahrad(tokenB64, "MIIB"))
+        val jinyDer = Base64.encode(byteArrayOf(0x30, 0x03, 0x02, 0x01, 0x01))
+        neoveren(DuvodNeovereni.CERTIFIKAT, "token je DER, ale ne X.509", nahrad(tokenB64, jinyDer))
     }
 
     @Test

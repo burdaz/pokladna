@@ -3,10 +3,12 @@ package cz.ok3nko.eet.xml
 import cz.ok3nko.eet.api.DuvodNeovereni
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.api.PodpisOdpovedi
+import cz.ok3nko.eet.certifikat.DerCteni
 import cz.ok3nko.eet.certifikat.KontrolaCertifikatuFs
 import cz.ok3nko.eet.certifikat.KotvyFs
 import cz.ok3nko.eet.certifikat.MAX_DER_CA_B
 import cz.ok3nko.eet.certifikat.VysledekCertifikatuFs
+import cz.ok3nko.eet.certifikat.VysledekDer
 import cz.ok3nko.eet.crypto.OvereniPodpisuRsa
 import cz.ok3nko.eet.crypto.Sha256
 import kotlin.io.encoding.Base64
@@ -38,8 +40,12 @@ internal object OvereniOdpovediFs {
 
     private fun odmitni(duvod: DuvodNeovereni, detail: String? = null): Nothing = throw Odmitnuti(duvod, detail)
 
-    fun over(text: String, prostredi: EetEnvironment, kotvy: KotvyFs = KotvyFs.VYCHOZI): PodpisOdpovedi = try {
-        overInner(text, prostredi, kotvy)
+    /**
+     * @param kotvy null = [KotvyFs.VYCHOZI]; vyhodnotí se až uvnitř (nenačtená vestavěná kotva = chyba programu →
+     *   `Neoveren(INTERNI)`, ne výjimka ven).
+     */
+    fun over(text: String, prostredi: EetEnvironment, kotvy: KotvyFs? = null): PodpisOdpovedi = try {
+        overInner(text, prostredi, kotvy ?: KotvyFs.VYCHOZI)
     } catch (e: Odmitnuti) {
         PodpisOdpovedi.Neoveren(e.duvod, e.detail)
     } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
@@ -138,6 +144,8 @@ internal object OvereniOdpovediFs {
         }
         val der = hodnota(token, DuvodNeovereni.KLIC_INFO)
         if (der.isEmpty() || der.size > MAX_DER_CA_B) odmitni(DuvodNeovereni.KLIC_INFO, "velikost certifikátu")
+        val derChyba = DerCteni.certifikat(der, MAX_DER_CA_B) as? VysledekDer.Chyba
+        if (derChyba != null) odmitni(DuvodNeovereni.CERTIFIKAT, "DER ${derChyba.duvod}")
 
         // 7 podpis SignedInfo; hodnoty z kanonických bajtů Body (see what is signed)
         val kanonickeSi = ExcC14n.kanonizuj(signedInfo) ?: odmitni(DuvodNeovereni.C14N, "SignedInfo")
@@ -146,16 +154,17 @@ internal object OvereniOdpovediFs {
         if (!OvereniPodpisuRsa.over(der, kanonickeSi, podpis)) odmitni(DuvodNeovereni.PODPIS)
         val o = EetResponseParser.prijatoZKanonickehoBody(kanonickeBody)
             ?: odmitni(DuvodNeovereni.STRUKTURA, "podepsané Body není platné potvrzení")
+        val uuid = o.uuidZpravy ?: odmitni(DuvodNeovereni.STRUKTURA, "podepsané Body bez uuid_zpravy")
 
         // 8 certifikát k dat_prij, prostředí podle CN
         return when (val c = KontrolaCertifikatuFs.over(der, o.datPrij, kotvy)) {
             is VysledekCertifikatuFs.Chyba -> PodpisOdpovedi.Neoveren(c.duvod, c.detail)
 
             is VysledekCertifikatuFs.Ok -> if (c.prostredi != null && c.prostredi != prostredi) {
-                PodpisOdpovedi.JineProstredi(c.prostredi, o.pok, o.uuidZpravy, o.datPrij, o.test)
+                PodpisOdpovedi.JineProstredi(c.prostredi, o.pok, uuid, o.datPrij, o.test)
             } else {
                 // 9
-                PodpisOdpovedi.Overen(o.pok, o.uuidZpravy, o.datPrij, o.test, c.otisk, cnZnamy = c.prostredi != null)
+                PodpisOdpovedi.Overen(o.pok, uuid, o.datPrij, o.test, c.otisk, cnZnamy = c.prostredi != null)
             }
         }
     }

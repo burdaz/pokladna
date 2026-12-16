@@ -128,31 +128,47 @@ sealed interface PodpisOdpovedi {
      * [EetResult.Prijato]. Vzniká jen ověřením v `eet` (konstruktor `internal`).
      *
      * [otiskCertifikatu] = SHA-256 DER certifikátu podpisu (malá hex); [cnZnamy] = false, když CN certifikátu
-     * nepatří žádnému prostředí (přejmenování u FS potvrzování nezastaví, docs/37 kap. 6.4).
+     * nepatří žádnému prostředí (přejmenování u FS potvrzování nezastaví, docs/37 kap. 6.4). [uuidZpravy] je
+     * povinné: podepsané Body bez `uuid_zpravy` je `Neoveren(STRUKTURA)`.
+     *
+     * Rovnost podle hodnot (`Prijato` ze stejné odpovědi jsou si rovná); bez `copy` – nejde vyrobit mimo `eet`.
      */
     class Overen internal constructor(
         val pok: String,
-        val uuidZpravy: String?,
+        val uuidZpravy: String,
         val datPrij: Long,
         val test: Boolean,
         val otiskCertifikatu: String,
         val cnZnamy: Boolean,
     ) : PodpisOdpovedi {
+        override fun equals(other: Any?): Boolean = other is Overen && pok == other.pok &&
+            uuidZpravy == other.uuidZpravy && datPrij == other.datPrij && test == other.test &&
+            otiskCertifikatu == other.otiskCertifikatu && cnZnamy == other.cnZnamy
+
+        override fun hashCode(): Int = listOf(pok, uuidZpravy, datPrij, test, otiskCertifikatu, cnZnamy).hashCode()
+
         override fun toString(): String =
             "Overen(otisk=${otiskCertifikatu.take(OTISK_VE_VYPISU)}…, cnZnamy=$cnZnamy, test=$test)"
     }
 
     /**
      * Podpis platný, ale CN certifikátu patří druhému prostředí ([prostrediCertifikatu]) – `core` zablokuje
-     * odesílání jako u příznaku `test` (docs/37 kap. 6.4, ke Z1). Hodnoty z podepsaných bajtů jako u [Overen].
+     * odesílání jako u příznaku `test` (docs/37 kap. 6.4, ke Z1). Hodnoty z podepsaných bajtů a rovnost jako u
+     * [Overen].
      */
     class JineProstredi internal constructor(
         val prostrediCertifikatu: EetEnvironment,
         val pok: String,
-        val uuidZpravy: String?,
+        val uuidZpravy: String,
         val datPrij: Long,
         val test: Boolean,
     ) : PodpisOdpovedi {
+        override fun equals(other: Any?): Boolean = other is JineProstredi &&
+            prostrediCertifikatu == other.prostrediCertifikatu && pok == other.pok &&
+            uuidZpravy == other.uuidZpravy && datPrij == other.datPrij && test == other.test
+
+        override fun hashCode(): Int = listOf(prostrediCertifikatu, pok, uuidZpravy, datPrij, test).hashCode()
+
         override fun toString(): String = "JineProstredi($prostrediCertifikatu, test=$test)"
     }
 
