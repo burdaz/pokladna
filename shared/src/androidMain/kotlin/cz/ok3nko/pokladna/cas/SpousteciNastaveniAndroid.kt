@@ -30,7 +30,7 @@ internal class SpousteciNastaveniAndroid : SpousteciNastaveni {
     }
 }
 
-private tailrec fun Context.najdiActivity(): Activity? = when (this) {
+internal tailrec fun Context.najdiActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.najdiActivity()
     else -> null

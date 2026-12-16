@@ -13,10 +13,15 @@ import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatu
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.NovaPolozka
 import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.core.model.TypTrzby
+import cz.ok3nko.pokladna.core.nastaveni.NastaveniPokladny
 import cz.ok3nko.pokladna.core.platform.SpravaKlicu
 import cz.ok3nko.pokladna.core.prodej.NovaTrzba
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.core.prodej.RezervaceQr
 import cz.ok3nko.pokladna.core.prodej.VarovaniProdeje
+import cz.ok3nko.pokladna.core.qr.QrPlatba
+import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
 import cz.ok3nko.pokladna.pozadi.RelacePokladny
 import cz.ok3nko.pokladna.pozadi.StavRelace
 import kotlinx.coroutines.CoroutineScope
@@ -34,13 +39,55 @@ data class HotovaTrzba(
     val poradCis: String,
     val datTrzby: Long,
     val varovani: List<VarovaniProdeje> = emptyList(),
+    /** `celk_trzba` z `core` (REQ 6, u storna záporné); `null` jen u ručně vyrobené tržby v testech. */
+    val celkem: Halere? = null,
+    val typ: TypTrzby = TypTrzby.PRODEJ,
 )
 
-/** Výřez `ProdejService`, který UI v 4c-1 používá (docs/33 kap. 3.1). */
+/**
+ * Otevřená QR rezervace (docs/36 kap. 5). `RezervaceQr` z `core` má interní konstruktor, proto UI pracuje s touto
+ * kopií; [castkaQr] = částka v QR, [celkem] = celá tržba, [pridelen] = čas přidělení čísla (epoch s).
+ */
+data class QrRezervace(val poradCis: String, val castkaQr: Halere, val celkem: Halere, val pridelen: Long) {
+    /** Hotovostní část kombinované platby (v tomto PR vždy 0: QR jen na celou částku). */
+    val castHotove: Halere get() = Halere(celkem.hodnota - castkaQr.hodnota)
+}
+
+/** Výřez `ProdejService`, který UI používá (docs/33 kap. 3.1, docs/36 kap. 5, REQ 21). */
 interface ProdejPristup {
     suspend fun prodejHotove(polozky: List<NovaPolozka>, celkem: Halere): ProdejVysledek<HotovaTrzba>
 
     suspend fun posledniTrzba(): ProdejVysledek<HotovaTrzba?>
+
+    /** T2: přidělí číslo (= VS v QR) a rezervuje. */
+    suspend fun rezervujQr(
+        polozky: List<NovaPolozka>,
+        celkem: Halere,
+        castHotove: Halere = Halere(0),
+    ): ProdejVysledek<QrRezervace>
+
+    /** T2a: ruční „Zaplaceno“. */
+    suspend fun zaplacenoQr(poradCis: String, celkem: Halere, castHotove: Halere): ProdejVysledek<HotovaTrzba>
+
+    suspend fun zrusQr(poradCis: String): ProdejVysledek<Unit>
+
+    /** Platba propadlé QR po restartu řady potvrzena obsluhou (před voláním povinné varování, docs/36 kap. 5.4). */
+    suspend fun zaevidujPropadlouQr(poradCis: String, celkem: Halere, castHotove: Halere): ProdejVysledek<HotovaTrzba>
+
+    suspend fun odmitniPropadlouQr(poradCis: String): ProdejVysledek<Unit>
+
+    suspend fun otevrenaRezervace(): ProdejVysledek<QrRezervace?>
+
+    /**
+     * Sestaví QR platbu pro otevřenou rezervaci [rezervace] (`QrPlatba.sestav`, prostředí z DB, nikdy z typu
+     * buildu). `RezervaceNeplatna` = rezervace už není otevřená.
+     */
+    suspend fun sestavQr(
+        rezervace: QrRezervace,
+        iban: String?,
+        zprava: String?,
+        okamzita: Boolean,
+    ): ProdejVysledek<VysledekQrPlatby>
 }
 
 /**
@@ -58,6 +105,9 @@ interface Jadro {
     val upozorneni: StateFlow<List<UpozorneniPriOtevreni>>
     val certifikaty: SpravaCertifikatu
 
+    /** Údaje prodejce a účet pro QR (docs/34 kap. 3.2). */
+    val nastaveni: NastaveniPokladny
+
     /** Přečte uloženou pokladnu (`konfigurace.pokladna()`). */
     suspend fun pokladna(): CtenaPokladna
 
@@ -73,6 +123,42 @@ class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu) : Jadro {
             core.prodej.prodejHotove(polozky, celkem).mapuj { it.naHotovou() }
 
         override suspend fun posledniTrzba() = core.prodej.posledniTrzba().mapuj { it?.naHotovou() }
+
+        override suspend fun rezervujQr(polozky: List<NovaPolozka>, celkem: Halere, castHotove: Halere) =
+            core.prodej.rezervujQr(polozky, celkem, castHotove).mapuj { it.naKopii() }
+
+        override suspend fun zaplacenoQr(poradCis: String, celkem: Halere, castHotove: Halere) =
+            core.prodej.zaplacenoQr(poradCis, celkem, castHotove).mapuj { it.naHotovou() }
+
+        override suspend fun zrusQr(poradCis: String) = core.prodej.zrusQr(poradCis)
+
+        override suspend fun zaevidujPropadlouQr(poradCis: String, celkem: Halere, castHotove: Halere) =
+            core.prodej.zaevidujPropadlouQr(poradCis, celkem, castHotove).mapuj { it.naHotovou() }
+
+        override suspend fun odmitniPropadlouQr(poradCis: String) = core.prodej.odmitniPropadlouQr(poradCis)
+
+        override suspend fun otevrenaRezervace() = core.prodej.otevrenaRezervace().mapuj { it?.naKopii() }
+
+        override suspend fun sestavQr(
+            rezervace: QrRezervace,
+            iban: String?,
+            zprava: String?,
+            okamzita: Boolean,
+        ): ProdejVysledek<VysledekQrPlatby> {
+            // `RezervaceQr` jde vyrobit jen v `core`: znovu se přečte otevřená rezervace a ověří se shoda čísla
+            return when (val o = core.prodej.otevrenaRezervace()) {
+                is ProdejVysledek.Ok -> {
+                    val r = o.hodnota
+                    if (r == null || r.poradCis != rezervace.poradCis) {
+                        ProdejVysledek.RezervaceNeplatna
+                    } else {
+                        ProdejVysledek.Ok(QrPlatba.sestav(iban, r, zprava, core.prostredi, okamzita))
+                    }
+                }
+
+                else -> o.mapuj { error("jen Ok se mapuje") }
+            }
+        }
     }
     override val predvolby: PredvolbyPristup = PredvolbyPristupCore(core.predvolby)
     override val konfigurace: KonfiguracePokladny get() = core.konfigurace
@@ -82,6 +168,7 @@ class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu) : Jadro {
     override val rozhodnutiZarizeni: StateFlow<RozhodnutiZarizeni?> get() = core.rozhodnutiZarizeni
     override val upozorneni: StateFlow<List<UpozorneniPriOtevreni>> get() = core.upozorneni
     override val certifikaty: SpravaCertifikatu = core.spravaCertifikatu(klice)
+    override val nastaveni: NastaveniPokladny get() = core.nastaveni
 
     override suspend fun pokladna(): CtenaPokladna = when (val p = core.konfigurace.pokladna()) {
         is ProdejVysledek.Ok -> p.hodnota?.let {
@@ -96,7 +183,9 @@ class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu) : Jadro {
     override fun potvrd(u: UpozorneniPriOtevreni) = core.potvrd(u)
 }
 
-private fun NovaTrzba.naHotovou() = HotovaTrzba(id, poradCis, datTrzby, varovani)
+private fun NovaTrzba.naHotovou() = HotovaTrzba(id, poradCis, datTrzby, varovani, celkem, typ)
+
+private fun RezervaceQr.naKopii() = QrRezervace(poradCis, castkaQr, celkem, pridelen)
 
 @Suppress("UNCHECKED_CAST") // každá jiná větev než Ok je ProdejVysledek<Nothing>
 private inline fun <T, R> ProdejVysledek<T>.mapuj(f: (T) -> R): ProdejVysledek<R> = when (this) {

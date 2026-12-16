@@ -25,9 +25,15 @@ import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.NovaPolozka
 import cz.ok3nko.pokladna.core.model.Spoustec
 import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.core.nastaveni.NastaveniPokladny
+import cz.ok3nko.pokladna.core.nastaveni.UdajeProdejce
+import cz.ok3nko.pokladna.core.nastaveni.VysledekProdejce
 import cz.ok3nko.pokladna.core.predvolby.PredvolbyVysledek
 import cz.ok3nko.pokladna.core.prodej.NazvyDoplnku
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.core.qr.QrKoder
+import cz.ok3nko.pokladna.core.qr.VysledekQr
+import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
 import cz.ok3nko.pokladna.predvolby.Predvolba
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
@@ -36,7 +42,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 
-fun hotova(id: Long = 1, poradCis: String = "2710000001") = HotovaTrzba(TrzbaId(id), poradCis, 1_800_000_000L)
+fun hotova(id: Long = 1, poradCis: String = "2710000001", celkem: Halere? = null) =
+    HotovaTrzba(TrzbaId(id), poradCis, 1_800_000_000L, celkem = celkem)
 
 fun polozka(kc: Long = 100) = NovaPolozka("Zboží", 1_000, Halere(kc * 100), Halere(kc * 100))
 
@@ -78,6 +85,151 @@ class FakeProdej : ProdejPristup {
         pocetCteni++
         vyjimkaPriCteni?.let { throw it }
         return posledni
+    }
+
+    // --- QR ---
+
+    /** Otevřená rezervace (stav „DB“); `rezervujQr` ji nastaví, `zrusQr` a `zaplacenoQr` zruší. */
+    var rezervace: QrRezervace? = null
+    var rezervuj: ProdejVysledek<QrRezervace> = ProdejVysledek.Ok(qrRezervace())
+    var zaplaceno: ProdejVysledek<HotovaTrzba> = ProdejVysledek.Ok(hotova(5, "2710000002"))
+    var zrus: ProdejVysledek<Unit> = ProdejVysledek.Ok(Unit)
+    var zaevidujPropadlou: ProdejVysledek<HotovaTrzba> = ProdejVysledek.Ok(hotova(6, "2710000003", Halere(10_000)))
+    var odmitniPropadlou: ProdejVysledek<Unit> = ProdejVysledek.Ok(Unit)
+
+    /** Vynucený výsledek čtení `otevrenaRezervace` (chyba čtení). */
+    var otevrenaVynucena: ProdejVysledek<QrRezervace?>? = null
+    var sestav: ProdejVysledek<VysledekQrPlatby> = ProdejVysledek.Ok(testQr())
+    var pocetRezervaci = 0
+    var pocetZaplaceno = 0
+    val zrusena = mutableListOf<String>()
+    val zaplacenoVolani = mutableListOf<Triple<String, Halere, Halere>>()
+    val rezervujVolani = mutableListOf<Pair<List<NovaPolozka>, Halere>>()
+    val propadlaZaevidovana = mutableListOf<Triple<String, Halere, Halere>>()
+    val propadlaOdmitnuta = mutableListOf<String>()
+
+    /** Je-li nastaveno, `rezervujQr` / `zaplacenoQr` čeká na dokončení (test souběhu pod jedním Mutex). */
+    var branaQr: CompletableDeferred<Unit>? = null
+
+    /** Změna `posledni` po `zaevidujPropadlouQr` (simulace commitu před chybou). */
+    var posledniPoPropadle: ProdejVysledek<HotovaTrzba?>? = null
+
+    /** Změna `posledni` po `zaplacenoQr` (simulace commitu před chybou). */
+    var posledniPoZaplaceno: ProdejVysledek<HotovaTrzba?>? = null
+
+    /** Je-li nastaveno, `rezervujQr` po sobě nechá rezervaci vzniklou, i když vrátí chybu (commit před výjimkou). */
+    var rezervaceVznikla: QrRezervace? = null
+    var vyjimkaPriZaplaceno: Throwable? = null
+
+    private suspend fun <T> souhrn(blok: suspend () -> T): T {
+        soucasne++
+        maxSoucasne = maxOf(maxSoucasne, soucasne)
+        try {
+            branaQr?.await()
+            return blok()
+        } finally {
+            soucasne--
+        }
+    }
+
+    override suspend fun rezervujQr(
+        polozky: List<NovaPolozka>,
+        celkem: Halere,
+        castHotove: Halere,
+    ): ProdejVysledek<QrRezervace> = souhrn {
+        pocetRezervaci++
+        rezervujVolani += polozky to celkem
+        rezervaceVznikla?.let { rezervace = it }
+        val v = rezervuj
+        if (v is ProdejVysledek.Ok) rezervace = v.hodnota
+        v
+    }
+
+    override suspend fun zaplacenoQr(poradCis: String, celkem: Halere, castHotove: Halere) = souhrn {
+        pocetZaplaceno++
+        zaplacenoVolani += Triple(poradCis, celkem, castHotove)
+        vyjimkaPriZaplaceno?.let { throw it }
+        posledniPoZaplaceno?.let { posledni = it }
+        val v = zaplaceno
+        if (v is ProdejVysledek.Ok) {
+            rezervace = null
+            posledni = ProdejVysledek.Ok(v.hodnota)
+        }
+        v
+    }
+
+    override suspend fun zrusQr(poradCis: String): ProdejVysledek<Unit> = souhrn {
+        zrusena += poradCis
+        val v = zrus
+        if (v is ProdejVysledek.Ok) rezervace = null
+        v
+    }
+
+    override suspend fun zaevidujPropadlouQr(poradCis: String, celkem: Halere, castHotove: Halere) = souhrn {
+        propadlaZaevidovana += Triple(poradCis, celkem, castHotove)
+        posledniPoPropadle?.let { posledni = it }
+        val v = zaevidujPropadlou
+        if (v is ProdejVysledek.Ok) posledni = ProdejVysledek.Ok(v.hodnota)
+        v
+    }
+
+    override suspend fun odmitniPropadlouQr(poradCis: String): ProdejVysledek<Unit> = souhrn {
+        propadlaOdmitnuta += poradCis
+        odmitniPropadlou
+    }
+
+    /** Počet vstupů do `otevrenaRezervace` (test: čtení musí počkat, dokud běží jiná operace pod Mutex). */
+    var pocetOtevrena = 0
+
+    override suspend fun otevrenaRezervace(): ProdejVysledek<QrRezervace?> {
+        pocetOtevrena++
+        return otevrenaVynucena ?: ProdejVysledek.Ok(rezervace)
+    }
+
+    override suspend fun sestavQr(
+        rezervace: QrRezervace,
+        iban: String?,
+        zprava: String?,
+        okamzita: Boolean,
+    ): ProdejVysledek<VysledekQrPlatby> = sestav
+}
+
+fun qrRezervace(poradCis: String = "2710000002", kc: Long = 100) =
+    QrRezervace(poradCis, Halere(kc * 100), Halere(kc * 100), 1_800_000_000L)
+
+/** Skutečná matice z `QrKoder` (konstruktor `QrMatice` je interní). */
+fun testQr(poradCis: String = "2710000002", kc: Long = 100): VysledekQrPlatby.Ok {
+    val spayd = "SPD*1.0*ACC:CZ6508000000001920014539*AM:$kc.00*CC:CZK*X-VS:$poradCis"
+    val matice = (QrKoder.koduj(spayd) as VysledekQr.Ok).matice
+    return VysledekQrPlatby.Ok(spayd, matice, Halere(kc * 100), poradCis, "19-2000145399/0800")
+}
+
+/** Fake `NastaveniPokladny` v paměti: `ulozProdejce` je úplná náhrada řádku jako v `core`. */
+class FakeNastaveni : NastaveniPokladny {
+    var udaje: UdajeProdejce? =
+        UdajeProdejce("Jan Novák", null, "Stánková 1, Praha", null, null, null, "19-2000145399/0800", null)
+    var cteni: ProdejVysledek<UdajeProdejce?>? = null
+    var okamzita = true
+    var nastavOkamzitouVysledek: ProdejVysledek<Unit> = ProdejVysledek.Ok(Unit)
+    val ulozene = mutableListOf<UdajeProdejce>()
+
+    /** Je-li nastaveno, `ulozProdejce` vrátí tento výsledek a nic nezapíše. */
+    var ulozVysledek: VysledekProdejce? = null
+
+    override suspend fun prodejce(): ProdejVysledek<UdajeProdejce?> = cteni ?: ProdejVysledek.Ok(udaje)
+
+    override suspend fun ulozProdejce(udaje: UdajeProdejce): VysledekProdejce {
+        ulozene += udaje
+        ulozVysledek?.let { return it }
+        this.udaje = udaje
+        return VysledekProdejce.Ulozeno(udaje, emptySet())
+    }
+
+    override suspend fun qrOkamzita(): Boolean = okamzita
+
+    override suspend fun nastavQrOkamzita(zapnuto: Boolean): ProdejVysledek<Unit> {
+        if (nastavOkamzitouVysledek is ProdejVysledek.Ok) okamzita = zapnuto
+        return nastavOkamzitouVysledek
     }
 }
 
@@ -266,6 +418,7 @@ class FakeJadro(
     override val konfigurace: FakeKonfigurace = FakeKonfigurace(),
     override val fronta: FakeFronta = FakeFronta(),
     override val certifikaty: FakeCertifikaty = FakeCertifikaty(),
+    override val nastaveni: FakeNastaveni = FakeNastaveni(),
 ) : Jadro {
     val casFlow = MutableStateFlow(StavCasu.NEOVERENO)
     val zdraviFlow = MutableStateFlow(ZdraviDb.OK)

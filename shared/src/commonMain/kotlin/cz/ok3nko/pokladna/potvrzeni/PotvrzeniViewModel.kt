@@ -246,10 +246,13 @@ class PotvrzeniViewModel(
     @Suppress("ReturnCount") // detail z prodeje / dohledaný / nenalezen
     private suspend fun nactiDetail(): Detail? {
         val s = relace.stav.value
-        if (s is StavProdeje.Hotovo && s.trzba.id.hodnota == trzbaId) return Detail(s.trzba, s.celkem, s.dohledana)
+        if (s is StavProdeje.Hotovo && s.trzba.id.hodnota == trzbaId) {
+            // dohledaná tržba nese `celkem` z `core` (REQ 6), takže částka je vidět i po nejasném výsledku
+            return Detail(s.trzba, s.celkem ?: s.trzba.celkem, s.dohledana)
+        }
         // po restartu: karta „Poslední tržba“ → dohledané čtení; varování prodeje nejsou k dispozici
         val t = relace.nactiPosledni()?.takeIf { it.id.hodnota == trzbaId } ?: return null
-        return Detail(t.copy(varovani = emptyList()), null, true)
+        return Detail(t.copy(varovani = emptyList()), t.celkem, true)
     }
 
     fun odeslatNyni() = rucne.odesliNyni()

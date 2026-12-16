@@ -19,6 +19,8 @@ import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.nav_diagnostics
 import cz.ok3nko.pokladna.resources.presets_row_hint
 import cz.ok3nko.pokladna.resources.presets_row_title
+import cz.ok3nko.pokladna.resources.seller_row_hint
+import cz.ok3nko.pokladna.resources.seller_row_title
 import cz.ok3nko.pokladna.resources.settings_title
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
@@ -33,6 +35,7 @@ fun NastaveniObsah(
     onPredvolby: () -> Unit,
     onOtevritDiagnostiku: () -> Unit,
     modifier: Modifier = Modifier,
+    onProdejce: () -> Unit = {},
 ) {
     val rozmery = PokladnaTheme.rozmery
     Column(
@@ -47,6 +50,11 @@ fun NastaveniObsah(
             titulek = stringResource(Res.string.presets_row_title),
             popis = stringResource(Res.string.presets_row_hint),
             onClick = onPredvolby,
+        )
+        RadekNastaveni(
+            titulek = stringResource(Res.string.seller_row_title),
+            popis = stringResource(Res.string.seller_row_hint),
+            onClick = onProdejce,
         )
         // hlavní akce dole v zóně palce
         Spacer(Modifier.weight(1f))

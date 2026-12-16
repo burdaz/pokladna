@@ -56,9 +56,7 @@ class NastaveniCasuTest {
             zdroj,
             ProdejRelace(zdroj, backgroundScope),
             Predvolby(*predvolby.toTypedArray()),
-            object : NastaveniProdeje {
-                override val vychoziPopis = "Zboží"
-            },
+            object : NastaveniProdeje {},
             spoustec = s,
         )
     }

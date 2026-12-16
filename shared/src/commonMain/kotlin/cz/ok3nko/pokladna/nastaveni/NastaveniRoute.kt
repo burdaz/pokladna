@@ -10,6 +10,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun NastaveniRoute(
     onZpet: () -> Unit,
     onPredvolby: () -> Unit,
+    onProdejce: () -> Unit,
     onOtevritDiagnostiku: () -> Unit,
     viewModel: NastaveniViewModel = koinViewModel(),
 ) {
@@ -19,5 +20,6 @@ fun NastaveniRoute(
         onZpet = onZpet,
         onPredvolby = onPredvolby,
         onOtevritDiagnostiku = onOtevritDiagnostiku,
+        onProdejce = onProdejce,
     )
 }
