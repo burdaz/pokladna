@@ -4,7 +4,7 @@ import cz.ok3nko.pokladna.core.PokladnaCore
 import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.db.DbZavrenaException
 import cz.ok3nko.pokladna.core.db.PokladnaDb
-import cz.ok3nko.pokladna.core.db.zmenyTabulekSPocatkem
+import cz.ok3nko.pokladna.core.db.zmenyHistorie
 import cz.ok3nko.pokladna.core.fronta.Lhuty
 import cz.ok3nko.pokladna.core.fronta.VarovaniFs
 import cz.ok3nko.pokladna.core.model.Halere
@@ -22,7 +22,7 @@ import kotlin.coroutines.cancellation.CancellationException
  * `fronta.stavTrzby` (`FrontaEet.snimekStavuTrzby`).
  */
 internal class HistorieDb(private val core: PokladnaCore) : Historie {
-    override val zmeny: Flow<Unit> = core.driver.zmenyTabulekSPocatkem("trzba", "pokus_odeslani", "udalost")
+    override val zmeny: Flow<Unit> = core.zmenyHistorie()
 
     override suspend fun seznam(
         filtr: FiltrHistorie,
@@ -34,8 +34,14 @@ internal class HistorieDb(private val core: PokladnaCore) : Historie {
             val mapper = mapperRadku(tedRef())
             // limit + 1: další stránka existuje právě tehdy, když se vrátí řádek navíc
             trzbaQueries.historieSeznam(
-                filtr.stav.stavEet, filtr.typ, filtr.od, filtr.doExkl, kurzor?.datTrzby, kurzor?.id ?: 0L, (n + 1).toLong(),
-                mapper,
+                stav = filtr.stav.stavEet,
+                typ = filtr.typ,
+                od = filtr.od,
+                doExkl = filtr.doExkl,
+                kd = kurzor?.datTrzby,
+                ki = kurzor?.id ?: 0L,
+                limit = (n + 1).toLong(),
+                mapper = mapper,
             ).executeAsList()
         }
         val polozky = vse.take(n)
@@ -76,7 +82,9 @@ internal class HistorieDb(private val core: PokladnaCore) : Historie {
                 transactionId = p.transaction_id,
                 // text FS jen u odmítnutí a dočasné chyby; u ostatních stavů je lokální (výjimka)
                 zpravaFs = p.text.takeIf { p.stav == StavPokusu.ODMITNUTO || p.stav == StavPokusu.DOCASNA_CHYBA },
-                varovani = pokusQueries.varovaniPokusu(p.id).executeAsList().map { VarovaniFs(it.kod.toInt(), it.text) },
+                varovani = pokusQueries.varovaniPokusu(p.id).executeAsList().map {
+                    VarovaniFs(it.kod.toInt(), it.text)
+                },
             )
         }
         val zbytek = if (prodej) Halere(r.celkem.hodnota + trzbaQueries.sumaStoren(id).executeAsOne()) else null
@@ -94,7 +102,7 @@ internal class HistorieDb(private val core: PokladnaCore) : Historie {
         )
     }
 
-    /** Mapper sloupců řádku (`id, typ, porad_cis, dat_trzby, celk_trzba, castka_hotove, castka_qr, stav_eet, vazba`). */
+    /** Mapper sloupců řádku (`id, typ, porad_cis, dat_trzby, celk_trzba, castka_hotove, castka_qr, stav, vazba`). */
     private fun mapperRadku(
         ref: Long,
     ): (Long, TypTrzby, String, Long, Long, Long, Long, StavEet, Long?) -> RadekHistorie =

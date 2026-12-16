@@ -39,6 +39,7 @@ import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.core.model.ZpusobVraceni
 import cz.ok3nko.pokladna.core.prodej.PoVznikuTrzby
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -56,8 +57,11 @@ import kotlin.test.assertTrue
 /** docs/38 kap. 4 (REQ 17, 8): seznam, detail a signál změn historie tržeb. */
 class HistorieTest {
     /** Jádro s aktivním certifikátem a fake FS; první pokus po vzniku tržby se nespouští (testy volají `zpracuj`). */
-    private suspend fun otevri(a: String, trzeb: Int = 0, priprava: (TestDb) -> Unit = {}):
-        Pair<FrontaTest, PokladnaCore> {
+    private suspend fun otevri(
+        a: String,
+        trzeb: Int = 0,
+        priprava: (TestDb) -> Unit = {},
+    ): Pair<FrontaTest, PokladnaCore> {
         val f = FrontaTest(a)
         val c = f.otevri(trzeb = trzeb, priprava = priprava)
         c.poVznikuTrzby = PoVznikuTrzby { }
@@ -322,8 +326,14 @@ class HistorieTest {
         val (f, c) = otevri(a, trzeb = 1)
         f.odesilac.skript({ z ->
             EetResult.Prijato(
-                pokPro(z.uuidZpravy, EetEnvironment.PLAYGROUND), z.uuidZpravy, z.datOdesl, true,
-                listOf(Varovani(1, "Varování FS")), false, 200, "tx-ok",
+                pok = pokPro(z.uuidZpravy, EetEnvironment.PLAYGROUND),
+                uuidZpravy = z.uuidZpravy,
+                datPrij = z.datOdesl,
+                test = true,
+                varovani = listOf(Varovani(1, "Varování FS")),
+                varovaniZkracena = false,
+                httpStatus = 200,
+                transactionId = "tx-ok",
             )
         })
         realne { c.fronta.zpracuj(Spoustec.RUCNE) }
@@ -367,7 +377,9 @@ class HistorieTest {
     /** Po [akce] přijde další signál `zmeny` (první hodnota hned po přihlášení se přeskočí). */
     private suspend fun PokladnaCore.zmenaPo(popis: String, akce: suspend () -> Unit) {
         val ch = Channel<Unit>(Channel.UNLIMITED)
-        val job = kotlinx.coroutines.CoroutineScope(Dispatchers.Default).launch { historie.zmeny.collect { ch.send(it) } }
+        val job = CoroutineScope(Dispatchers.Default).launch {
+            historie.zmeny.collect { ch.send(it) }
+        }
         try {
             realne { ch.receive() } // úvodní hodnota
             withContext(Dispatchers.Default) { delay(UKLID_MS) }

@@ -154,12 +154,8 @@ sealed interface StavEetTrzby {
     }
 
     /** [transactionId] jako u [Ceka]. */
-    data class Odmitnuta(
-        val kod: Int?,
-        val duvod: DuvodPokusu?,
-        val lhuta: Lhuta,
-        val transactionId: String? = null,
-    ) : StavEetTrzby
+    data class Odmitnuta(val kod: Int?, val duvod: DuvodPokusu?, val lhuta: Lhuta, val transactionId: String? = null) :
+        StavEetTrzby
 }
 
 /** Varování FS u potvrzené tržby (text je nedůvěryhodný vstup – v UI jen prostý text, bz 7). */
