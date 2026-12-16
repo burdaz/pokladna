@@ -19,6 +19,7 @@ import cz.ok3nko.eet.odesilani.Priprava
 import cz.ok3nko.pokladna.core.db.KodSqlite
 import cz.ok3nko.pokladna.core.db.SqliteKodException
 import cz.ok3nko.pokladna.core.db.cekejNa
+import cz.ok3nko.pokladna.core.db.dotazString
 import cz.ok3nko.pokladna.core.db.h
 import cz.ok3nko.pokladna.core.db.ok
 import cz.ok3nko.pokladna.core.db.pol
@@ -592,8 +593,11 @@ class FrontaDoplnekTest {
         val c = f.otevri(trzeb = 1, cert = false) { t ->
             // takový řádek odmítne už DB (certifikat_alias_presny, docs/35 kap. 3.7); T4 je druhá vrstva – ověřit
             // i bez stráže schématu
+            // (trigger se po vložení vrátí v původním znění, jinak by otisk schématu DB odmítl už při otevření)
+            val triggerSql = t.d.dotazString("SELECT sql FROM sqlite_master WHERE name = 'certifikat_alias_presny'")!!
             t.sql("DROP TRIGGER certifikat_alias_presny")
             t.vlozCertifikat(t.certifikatRadek(aktivni = true) + ("otisk_sha256" to "'${"f".repeat(64)}'"))
+            t.sql(triggerSql)
         }
         assertEquals(VysledekDavky.Blokovano(Blokace.PROSTREDI_NEPOVOLENO), realne { c.fronta.zpracuj(Spoustec.RUCNE) })
         assertEquals(0, f.eet.klice.podepisovacu.load())

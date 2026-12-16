@@ -150,6 +150,14 @@ enum class TypUdalosti(override val kod: String) : KodDb {
      * v triggeru `trzba_data_nemenna` (převod storna z pozdějšího roku na „bez vazby“, docs/16 kap. 13 O10).
      */
     ROCNI_MAZANI("ROCNI_MAZANI"),
+
+    /**
+     * Audit po nápravě neshody otisku schématu (docs/32 kap. 5.3 a 5.6; rozhodnutí autora 16. 12. 2026, varianta A):
+     * otisk při otevření sedí a existuje záznam neshody. Detail `rozdilu=<n>;zjisteno=<epoch s>` (jen ASCII čísla
+     * ze záznamu neshody), při neplatném záznamu `null`. Nepočítá se do opakovaného poškození
+     * (`POSKOZENI_NEPOTVRZENO`).
+     */
+    NESHODA_SCHEMATU("NESHODA_SCHEMATU"),
 }
 
 /** `trzba.duvod_bez_vazby` – storno bez vazby na prodej v této DB (O10, docs/16 kap. 13; trigger `trzba_storno`). */

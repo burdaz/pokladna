@@ -59,6 +59,9 @@ internal sealed interface Mapovani {
     data class NesouladProstredi(val vDb: EetEnvironment) : Mapovani
     data class NesouladRezimu(val vDb: RezimDb) : Mapovani
     data class NevhodnaPlatforma(val neshody: List<NeshodaPragmy>) : Mapovani
+
+    /** Otisk schématu nesedí, `quick_check` prošel (neprošel → [Odlozit] `KONTROLA`); PG/PRODUKCI rozhodne volající. */
+    data class SchemaNeodpovida(val neshoda: Neshoda, val verze: Long) : Mapovani
     data class NeocekavanaChyba(val typ: String) : Mapovani
 }
 
@@ -106,6 +109,9 @@ private fun typovana(x: Throwable, jeIos: Boolean, chranena: () -> Boolean?): Ma
     is NeshodaPragmatZapisException -> Mapovani.NevhodnaPlatforma(x.neshody)
 
     is ZalozeniZakazanoException -> Mapovani.ChybiPrazdny
+
+    is SchemaNeodpovidaException ->
+        if (x.integritaOk) Mapovani.SchemaNeodpovida(x.neshoda, x.verze) else Mapovani.Odlozit(DuvodPoskozeni.KONTROLA)
 
     is ChybaSouboruException -> io(if (x.pristup) KodSqlite.PERM else KodSqlite.IOERR, jeIos, chranena)
 

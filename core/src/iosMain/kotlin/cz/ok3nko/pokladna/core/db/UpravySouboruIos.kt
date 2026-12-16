@@ -101,7 +101,7 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
     override fun existuje(n: NazevSouboru): Boolean = atributy(cesta(n)) != null
 
     /** `open(O_NOFOLLOW)` + `fstat` jen regulární soubor (bz 4: bez TOCTOU po lstat). */
-    override fun ctiPriznak(n: NazevSouboru.Smazatelny.Priznak): ByteArray? =
+    override fun ctiSmazatelny(n: NazevSouboru.Smazatelny.Cteny): ByteArray? =
         ctiRegularni(cesta(n), UpravySouboruDb.MAX_CTENI)
 
     override fun zapisNovy(n: NazevSouboru.Smazatelny, obsah: ByteArray) {

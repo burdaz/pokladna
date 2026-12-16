@@ -101,7 +101,7 @@ class VycetCheckTest {
             )
         }
         assertEquals(22, DuvodPokusu.entries.size)
-        assertEquals(26, TypUdalosti.entries.size)
+        assertEquals(27, TypUdalosti.entries.size)
         assertEquals(9, Spoustec.entries.size)
     }
 
@@ -264,7 +264,7 @@ class VycetCheckTest {
         t.sql("DROP TRIGGER udalost_certifikat_detail")
         t.sql("DROP TRIGGER udalost_certifikat_rez")
         for (typ in TypUdalosti.entries) t.udalost(typ)
-        assertEquals(26L, t.pocet("udalost"))
+        assertEquals(27L, t.pocet("udalost"))
         assertEquals(kody(TypUdalosti.entries), t.d.radky("SELECT DISTINCT typ FROM udalost", 1).toSet())
         t.odmitneSql("typ udalosti mimo vycet", "INSERT INTO udalost (cas, typ) VALUES (1, 'JINY')", "udalost")
         t.odmitneSql("typ udalosti mimo vycet", "INSERT INTO udalost (cas, typ) VALUES (1, NULL)", "udalost")

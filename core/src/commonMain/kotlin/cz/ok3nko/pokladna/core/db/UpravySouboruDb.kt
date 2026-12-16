@@ -27,8 +27,12 @@ internal interface UpravySouboruDb {
     /** lstat: `false` jen při ENOENT; symbolický odkaz → výjimka (bz N-c). */
     fun existuje(n: NazevSouboru): Boolean
 
-    /** Obsah příznaku, nejvýš [MAX_CTENI] B (delší = neplatný); `null` = příznak neexistuje. */
-    fun ctiPriznak(n: NazevSouboru.Smazatelny.Priznak): ByteArray?
+    /**
+     * Obsah příznaku nebo záznamu neshody schématu, nejvýš [MAX_CTENI] B (delší = neplatný); `null` = soubor
+     * neexistuje; existující neregulární soubor (FIFO, adresář, zařízení) = [ChybaSouboruException.neniSoubor],
+     * čtení se nikdy nezablokuje, odkaz = výjimka. Obsah je nedůvěryhodný (parsuje ho volající).
+     */
+    fun ctiSmazatelny(n: NazevSouboru.Smazatelny.Cteny): ByteArray?
 
     /**
      * Založí [n] s `CREATE_NEW` (existuje-li → výjimka), zapíše [obsah] a provede fsync.

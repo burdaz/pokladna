@@ -56,6 +56,17 @@ jobs:
           esac
           echo "$vysledek" >> "$GITHUB_OUTPUT"
           echo "Změny: \`$vysledek\`" >> "$GITHUB_STEP_SUMMARY"
+      # Kontrola otisků schématu (docs/32 kap. 5.4) běží tady: job má plnou historii a tagy (fetch-depth: 0),
+      # nespouští Gradle a neskáče se u PR jen s dokumentací; selhání shodí `zmeny`, tedy i `ci-ok`.
+      - name: Kontrola otisků schématu – samotest
+        run: tools/ci/kontrola-otisku.sh --samotest
+      # Událost a SHA jen přes env (žádná interpolace ${{ }} v run); mimo pull_request se kontrolují jen tagy v*
+      - name: Kontrola otisků schématu – vazba změn na schéma a tagy v* ve vydaných (docs/32 kap. 5.4)
+        env:
+          UDALOST: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: tools/ci/kontrola-otisku.sh "$UDALOST" "$BASE" "$HEAD_SHA"
 
   jvm-android:
     needs: zmeny

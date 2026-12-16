@@ -24,6 +24,26 @@ class UdalostSchemaTest {
         t.odmitneNekterou(listOf(msg, "typ udalosti mimo vycet"), "UPDATE udalost SET typ = 'JINY'", "udalost")
     }
 
+    /**
+     * Rozhodnutí autora 16. 12. 2026 (varianta A, docs/32 kap. 5.6): audit po nápravě neshody otisku má vlastní typ
+     * NESHODA_SCHEMATU. Výčet v udalost_typ_i/_u ho přijme (s detailem i bez), podobné neznámé typy dál odmítne.
+     */
+    @Test
+    fun neshodaSchematuVeVyctu() = sDb { t ->
+        t.db.udalostQueries.zapsat(t.cas, TypUdalosti.NESHODA_SCHEMATU, "rozdilu=2;zjisteno=7")
+        t.db.udalostQueries.zapsat(t.cas, TypUdalosti.NESHODA_SCHEMATU, null)
+        assertEquals(2L, t.pocet("udalost", "typ = 'NESHODA_SCHEMATU'"))
+        val mimo = "typ udalosti mimo vycet"
+        for (typ in listOf("'NESHODA'", "'neshoda_schematu'", "'NESHODA_SCHEMATU '", "'JINY'", "NULL")) {
+            t.odmitneSql(mimo, "INSERT INTO udalost (cas, typ) VALUES (1, $typ)", "udalost")
+        }
+        // UPDATE (udalost_typ_u) bez append-only: nový typ projde, neznámý ne
+        t.sql("DROP TRIGGER udalost_append_only_u")
+        t.sql("UPDATE udalost SET typ = 'NESHODA_SCHEMATU' WHERE typ = 'NESHODA_SCHEMATU'")
+        t.odmitneSql(mimo, "UPDATE udalost SET typ = 'NESHODA'", "udalost")
+        assertEquals(2L, t.pocet("udalost", "typ = 'NESHODA_SCHEMATU'"))
+    }
+
     private val neplatny = "overeni spojeni: neplatny detail"
     private val uuid = "0123abcd-4567-89ef-0123-456789abcdef"
 

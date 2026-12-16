@@ -46,7 +46,8 @@ internal class ParametryDb(
  * - `pokladna-<p>.db` (+ `-wal`, `-shm`, `-journal`);
  * - příznak `pokladna-<p>.poskozena` (+ `.tmp` pro atomický zápis);
  * - odložený `pokladna-<p>.db.poskozena-<epoch s>[-n]` (+ pomocné soubory se stejnými příponami);
- * - snímek `pokladna-<p>.db.pred-migraci-v<z>[-n]` (+ `.tmp`).
+ * - snímek `pokladna-<p>.db.pred-migraci-v<z>[-n]` (+ `.tmp`);
+ * - záznam neshody schématu `pokladna-<p>.neshoda-schematu` (+ `.tmp`; docs/32 kap. 5.3).
  * Pořadí `n` začíná 1 (bez přípony), kolize → `-2`, `-3` … (nejvýš [MAX_N]).
  */
 internal class SouborDb(val prostredi: EetEnvironment) {
@@ -63,6 +64,12 @@ internal class SouborDb(val prostredi: EetEnvironment) {
         get() = NazevSouboru.Smazatelny.Priznak.zeSouboruDb("$zaklad.poskozena")
     val priznakTmp: NazevSouboru.Smazatelny.PriznakTmp
         get() = NazevSouboru.Smazatelny.PriznakTmp.zeSouboruDb("$zaklad.poskozena.tmp")
+
+    /** Záznam neshody schématu mimo DB (docs/32 kap. 5.3) a jeho `.tmp` pro atomický zápis. */
+    val neshodaSchematu: NazevSouboru.Smazatelny.NeshodaSchematu
+        get() = NazevSouboru.Smazatelny.NeshodaSchematu.zeSouboruDb("$zaklad.neshoda-schematu")
+    val neshodaSchematuTmp: NazevSouboru.Smazatelny.NeshodaSchematuTmp
+        get() = NazevSouboru.Smazatelny.NeshodaSchematuTmp.zeSouboruDb("$zaklad.neshoda-schematu.tmp")
 
     fun odlozeny(cas: Long, n: Int): NazevSouboru.Odlozeny {
         require(cas in 0..MAX_CAS && n in 1..MAX_N) { "Neplatný název odloženého souboru" }
@@ -149,7 +156,10 @@ internal sealed class NazevSouboru(val nazev: String) {
             require(tvar.matches(nazev)) { "Neplatný název smazatelného souboru" }
         }
 
-        class Priznak private constructor(nazev: String) : Smazatelny(nazev, PRIZNAK) {
+        /** Smazatelné soubory, jejichž obsah se čte ([UpravySouboruDb.ctiSmazatelny]): příznak a záznam neshody. */
+        sealed class Cteny(nazev: String, tvar: Regex) : Smazatelny(nazev, tvar)
+
+        class Priznak private constructor(nazev: String) : Cteny(nazev, PRIZNAK) {
             internal companion object {
                 fun zeSouboruDb(nazev: String) = Priznak(nazev)
             }
@@ -167,7 +177,21 @@ internal sealed class NazevSouboru(val nazev: String) {
             }
         }
 
+        class NeshodaSchematu private constructor(nazev: String) : Cteny(nazev, NESHODA) {
+            internal companion object {
+                fun zeSouboruDb(nazev: String) = NeshodaSchematu(nazev)
+            }
+        }
+
+        class NeshodaSchematuTmp private constructor(nazev: String) : Smazatelny(nazev, NESHODA_TMP) {
+            internal companion object {
+                fun zeSouboruDb(nazev: String) = NeshodaSchematuTmp(nazev)
+            }
+        }
+
         private companion object {
+            val NESHODA = Regex("""^pokladna-(?:playground|produkce)\.neshoda-schematu$""")
+            val NESHODA_TMP = Regex("""^pokladna-(?:playground|produkce)\.neshoda-schematu\.tmp$""")
             val PRIZNAK = Regex("""^pokladna-(?:playground|produkce)\.poskozena$""")
             val PRIZNAK_TMP = Regex("""^pokladna-(?:playground|produkce)\.poskozena\.tmp$""")
             val SNIMEK_TMP =

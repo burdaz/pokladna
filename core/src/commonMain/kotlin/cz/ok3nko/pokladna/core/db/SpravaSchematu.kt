@@ -60,6 +60,8 @@ internal class ZalozeniDb(
     private val ted: () -> Long = { p.vytvoreno },
     override val verze: Long = PokladnaDb.Schema.version,
     private val migrace: (SqlDriver, Long, Long) -> Unit = { d, z, na -> PokladnaDb.Schema.migrate(d, z, na).value },
+    /** Otisky schématu před migrací (docs/32 kap. 5.3); `null` = bez kontroly (testy, falešná verze). */
+    private val otisky: Map<Long, Map<String, Set<String>>>? = null,
 ) : SpravaSchematu {
     override val prostredi: EetEnvironment get() = p.prostredi
 
@@ -91,6 +93,9 @@ internal class ZalozeniDb(
     // mimo transakci, idempotentní (Android ho může volat 2×, O5): existující vyhovující snímek se použije znovu
     // – i bez nového fsync adresáře, pokud ten v prvním pokusu selhal (tester 2, docs/22 kap. 13 R15)
     override fun predMigraci(driver: SqlDriver, z: Long, na: Long) {
+        // otisk zmrazené vydané verze před snímkem a migrací (docs/32 kap. 5.3); driver je stále otevřený.
+        // Android helper při selhání `onConfigure` háček opakuje (O5) → kontrola proběhne 2× (výsledek stejný)
+        if (otisky != null && z in otisky) OtiskSchematu.vynut(driver, z, otisky)
         val s = snimkovac ?: throw MigraceException(z, na, IllegalStateException("Migrace bez snímku"))
         snimek = s.snimek(driver, z)
     }
