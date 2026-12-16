@@ -351,3 +351,19 @@ SELECT min(dalsi_pokus_po) AS pristi FROM trzba WHERE stav_eet = 'CEKA';
 -- N1 (review PR 6, op 1): konec backoffu dané tržby
 dalsiPokusTrzby:
 SELECT dalsi_pokus_po FROM trzba WHERE id = :id AND stav_eet = 'CEKA';
+
+-- Export (docs/35 kap. 3.9, 7.6): globální maximum id (trzba_max exportu), čtení bez zápisu
+maxId:
+SELECT coalesce(max(id), 0) FROM trzba;
+
+-- Export: tržby roku čísla dokladu (kap. 7.6); nepotvrzené = vše mimo POTVRZENA (překážka úplnosti, zastaralost)
+stavRoku:
+SELECT count(*) AS pocet, count(CASE WHEN t.stav_eet IS NOT 'POTVRZENA' THEN 1 END) AS nepotvrzene,
+       coalesce(max(t.id), 0) AS max_id
+FROM cislo_dokladu c JOIN trzba t ON t.porad_cis = c.porad_cis WHERE c.rok = :rok;
+
+pocetTrzebRoku:
+SELECT count(*) FROM cislo_dokladu c JOIN trzba t ON t.porad_cis = c.porad_cis WHERE c.rok = :rok;
+
+maxIdRoku:
+SELECT coalesce(max(t.id), 0) FROM cislo_dokladu c JOIN trzba t ON t.porad_cis = c.porad_cis WHERE c.rok = :rok;

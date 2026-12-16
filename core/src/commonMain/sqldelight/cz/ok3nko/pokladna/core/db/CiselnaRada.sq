@@ -292,3 +292,52 @@ ORDER BY c.pridelen, c.porad_cis;
 -- Q3 A: záznam stisku Zaplaceno s RestartRady už existuje (zapisuje se jednou)
 zaplacenoPredRestartem:
 SELECT EXISTS (SELECT 1 FROM udalost WHERE typ = 'QR_PO_RESTARTU' AND detail = 'zaplaceno;porad=' || :poradCis);
+
+-- Export (docs/35 kap. 3.9, 7): roky s čísly dokladu
+roky:
+SELECT DISTINCT rok FROM cislo_dokladu ORDER BY rok;
+
+rezervovanoVRoce:
+SELECT EXISTS (SELECT 1 FROM cislo_dokladu WHERE rok = :rok AND stav = 'REZERVOVANO');
+
+pocetCiselRoku:
+SELECT count(*) FROM cislo_dokladu WHERE rok = :rok;
+
+-- Export (kap. 7.2, 7.3): stránka čísel podle rowid (chronologicky), rok(y) a období pridelen [:od, :doExkl);
+-- tržba jen s id <= :trzbaMax (snímek exportu); vazby QR po restartu jen z auditů s id <= :udalostMax (op Z3).
+-- zaevidovano_jako = nové číslo, pod kterým se QR po restartu zaevidovala; qr_puvodni_porad = VS, kterým zákazník platil.
+cislaRokuProExport:
+SELECT c.rowid AS rid, c.porad_cis, c.rok, c.zarizeni, c.poradi, c.ucel, c.stav, c.pridelen, c.uzavren,
+  c.duvod_propadnuti, r.castka_qr AS rez_qr, r.celkem AS rez_celkem,
+  EXISTS (SELECT 1 FROM udalost p WHERE p.typ = 'CISLO_PROPADLO' AND p.id <= :udalostMax
+          AND p.detail = 'porad=' || c.porad_cis || ';duvod=NEDOKONCENO;restart=1') AS po_restartu,
+  (SELECT substr(u.detail, 7, 10) FROM udalost u WHERE u.typ = 'QR_PO_RESTARTU' AND u.id <= :udalostMax
+   AND substr(u.detail, 1, 6) = 'porad=' AND substr(u.detail, -10) = c.porad_cis ORDER BY u.id LIMIT 1) AS zaevidovano_jako,
+  (SELECT substr(u.detail, -10) FROM udalost u WHERE u.typ = 'QR_PO_RESTARTU' AND u.id <= :udalostMax
+   AND substr(u.detail, 1, 16) = 'porad=' || c.porad_cis AND substr(u.detail, 17, 9) = ';puvodni=' ORDER BY u.id LIMIT 1)
+   AS qr_puvodni_porad,
+  t.id AS trzba_id, t.typ AS trzba_typ, t.dat_trzby, t.celk_trzba, t.castka_hotove, t.castka_qr, t.eic_popl,
+  t.id_jednotky, t.id_pokl, t.stav_eet, t.pok, t.dat_prij, t.data_xml, t.puvodni_porad_cis, t.duvod_bez_vazby
+FROM cislo_dokladu c
+LEFT JOIN rezervace_qr r ON r.porad_cis = c.porad_cis
+LEFT JOIN trzba t ON t.porad_cis = c.porad_cis AND t.id <= :trzbaMax
+WHERE c.rowid > :po AND c.rowid <= :ridMax AND c.rok >= :rokOd AND c.rok <= :rokDo AND c.pridelen >= :od AND c.pridelen < :doExkl
+ORDER BY c.rowid LIMIT :limit;
+
+-- Export (kap. 7.3): první číslo řady Z po přechodu (pridelen >= čas přechodu) v roce přechodu
+prvniCisloRady:
+SELECT porad_cis FROM cislo_dokladu WHERE rok = :rok AND zarizeni = :zarizeni AND pridelen >= :cas
+ORDER BY poradi LIMIT 1;
+
+-- Export (kap. 3.6, 7.6): QRC(rok) = přesně podmínka triggeru export_dat_vznik (bez JOIN na rezervace_qr; shodná
+-- s propadleQrCekajici jen při invariantu „každé číslo QR má rezervaci“). Vrací blokující čísla pro UI.
+qrCekajiciVRoce:
+SELECT c.porad_cis FROM cislo_dokladu c
+JOIN udalost pr ON pr.typ = 'CISLO_PROPADLO' AND pr.detail = 'porad=' || c.porad_cis || ';duvod=NEDOKONCENO;restart=1'
+JOIN udalost v ON v.id = pr.id + 1 AND v.typ = 'RESTART_RADY' AND substr(v.detail, 1, 8) = 'situace='
+WHERE c.rok = :rok AND c.ucel = 'QR' AND c.stav = 'PROPADLO' AND c.duvod_propadnuti = 'NEDOKONCENO'
+  AND EXISTS (SELECT 1 FROM udalost z WHERE z.typ = 'QR_PO_RESTARTU' AND z.detail = 'zaplaceno;porad=' || c.porad_cis)
+  AND NOT EXISTS (SELECT 1 FROM udalost u WHERE u.typ = 'QR_PO_RESTARTU'
+                  AND (u.detail = 'odmitnuto;puvodni=' || c.porad_cis
+                       OR (substr(u.detail, 1, 6) = 'porad=' AND substr(u.detail, -10) = c.porad_cis)))
+ORDER BY c.rowid;

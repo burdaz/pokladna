@@ -308,3 +308,20 @@ klicPokusu:
 SELECT coalesce(max(id), 0) AS maxId,
        (SELECT count(*) FROM pokus_odeslani WHERE stav = 'PROBIHA') AS bezicich
 FROM pokus_odeslani;
+
+-- Export (docs/35 kap. 3.9, 7.3): jeden řádek na tržbu. Počet bez LOKALNI_CHYBA; první zaslání (jediný pokus
+-- prvni_zaslani = 1 mimo LOKALNI_CHYBA, pokus_jeden_prvni); poslední ukončený pokus (bez LOKALNI_CHYBA); přijatý pokus.
+-- Texty FS se nevybírají (jen kódy).
+souhrnProExport:
+SELECT (SELECT count(*) FROM pokus_odeslani WHERE trzba_id = t.id AND stav != 'LOKALNI_CHYBA') AS pocet,
+       f.dat_odesl AS prvni_odesl, f.stav AS prvni_stav, f.duvod AS prvni_duvod, f.kod_chyby AS prvni_kod,
+       f.pri_blokaci AS prvni_blokace, f.odchylka_casu_s AS prvni_odchylka,
+       l.id AS posledni_id, l.stav AS posledni_stav, l.duvod AS posledni_duvod, l.kod_chyby AS posledni_kod,
+       p.uuid_zpravy AS prijato_uuid, p.dat_odesl AS prijato_odesl, p.transaction_id AS prijato_transaction
+FROM trzba t
+LEFT JOIN pokus_odeslani f ON f.trzba_id = t.id AND f.prvni_zaslani = 1 AND f.stav != 'LOKALNI_CHYBA'
+LEFT JOIN pokus_odeslani l ON l.id = (SELECT max(x.id) FROM pokus_odeslani x
+                                      WHERE x.trzba_id = t.id AND x.stav NOT IN ('PROBIHA', 'LOKALNI_CHYBA'))
+LEFT JOIN pokus_odeslani p ON p.id = (SELECT max(y.id) FROM pokus_odeslani y
+                                      WHERE y.trzba_id = t.id AND y.stav = 'PRIJATO')
+WHERE t.id = :trzbaId;

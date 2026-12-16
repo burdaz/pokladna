@@ -1,0 +1,132 @@
+package cz.ok3nko.pokladna.core.export
+
+import cz.ok3nko.pokladna.core.ZdraviDb
+
+/**
+ * Cíl zápisu exportu (docs/35 kap. 7.7). Implementuje `shared` (systémový výběr umístění, kopie pro sdílení);
+ * `core` žádné soubory nepíše. Volá se po částech v pořadí bajtů souboru; výjimka = [ExportVysledek.ChybaZapisu].
+ */
+fun interface CilExportu {
+    fun zapis(bajty: ByteArray, od: Int, delka: Int)
+}
+
+/** Co brání úplnému ročnímu exportu (kap. 3.6, 7.7); UI k nim ukáže, co vyřešit. */
+enum class PrekazkaUplnosti {
+    /** Rok ještě neskončil (v Praze). */
+    ROK_NEUKONCEN,
+
+    /** Některá tržba roku není `POTVRZENA` (čeká nebo je odmítnutá). */
+    NEPOTVRZENE_TRZBY,
+
+    /** Rok má rezervované (nedokončené) číslo. */
+    OTEVRENA_REZERVACE,
+
+    /** Rok má QR zaplacenou před restartem řady, která není vyřízená (QRC, op Z2). */
+    QR_PO_RESTARTU,
+}
+
+/**
+ * Úplný roční export zaznamenaný v DB (`export_dat`). [zastaraly] se odvozuje při čtení (kap. 7.6 (a)–(c)); zastaralý
+ * export nelze potvrdit, ověřit ani zapsat. [otisk] = SHA-256 souboru (malá hex), `null` do prvního zápisu.
+ */
+class ExportInfo internal constructor(
+    val id: Long,
+    val rok: Int,
+    val vytvoreno: Long,
+    val potvrzeno: Long?,
+    val overeno: Long?,
+    val otisk: String?,
+    val zastaraly: Boolean,
+    val nazevSouboru: String,
+    val pocetTrzeb: Int,
+    val pocetCisel: Int,
+) {
+    override fun toString() = "ExportInfo(id=$id, rok=$rok, zastaraly=$zastaraly)"
+}
+
+/** Přehled roku evidence pro obrazovku exportu (kap. 7.7). */
+class RokEvidence internal constructor(
+    val rok: Int,
+    val pocetCisel: Int,
+    val pocetTrzeb: Int,
+    val nepotvrzene: Int,
+    val exporty: List<ExportInfo>,
+    val prekazkyUplnosti: Set<PrekazkaUplnosti>,
+) {
+    override fun toString() = "RokEvidence(rok=$rok, cisel=$pocetCisel, trzeb=$pocetTrzeb)"
+}
+
+/** Výsledek operací exportu (kap. 7.7); texty chyb a hodnoty z DB se do výsledků ani do logu nedostanou. */
+sealed interface ExportVysledek<out T> {
+    data class Ok<T>(val hodnota: T) : ExportVysledek<T>
+
+    /** Export s tímto id neexistuje. */
+    data object Neexistuje : ExportVysledek<Nothing>
+
+    /** Rok nelze exportovat jako úplný (kap. 3.6). */
+    data class NeniUplny(val prekazky: Set<PrekazkaUplnosti>) : ExportVysledek<Nothing>
+
+    /** Export zastaral (po obnově, smazání roku nebo novém čísle roku) – vytvořte nový. */
+    data object Zastaraly : ExportVysledek<Nothing>
+
+    /** Rok mimo rozsah nebo prázdné či převrácené období. */
+    data object NeplatneObdobi : ExportVysledek<Nothing>
+
+    /** Soubor přesáhl 64 MiB (export se drží v paměti). */
+    data object PrilisVelky : ExportVysledek<Nothing>
+
+    /** Otisk souboru se liší od uloženého (obsah se od prvního zápisu změnil) nebo export nemá otisk. */
+    data object NekonzistentniExport : ExportVysledek<Nothing>
+
+    /** Řada roku [rok] má mezeru v pořadí řady [z] mimo propadlá čísla (fail-closed, 26 D6). */
+    data class NekonzistentniRada(val rok: Int, val z: Int) : ExportVysledek<Nothing>
+
+    /** `dat_trzby` v uložených Datech tržby [trzbaId] se liší od sloupce. */
+    data class NekonzistentniData(val trzbaId: Long) : ExportVysledek<Nothing>
+
+    /** [CilExportu] selhal při zápisu. */
+    data object ChybaZapisu : ExportVysledek<Nothing>
+
+    /** DB jen pro ověření (`JEN_OVERENI`): nic se nezaznamenává ani neexportuje. */
+    data object JenOvereni : ExportVysledek<Nothing>
+
+    /** Hodiny nejsou věrohodné (kontrola hodin, docs/25 kap. 4): datum vzniku exportu by bylo nespolehlivé. */
+    data object NeverohodnyCas : ExportVysledek<Nothing>
+
+    data class DbNedostupna(val zdravi: ZdraviDb) : ExportVysledek<Nothing>
+
+    data class Chyba(val typ: String) : ExportVysledek<Nothing>
+}
+
+/**
+ * Export CSV (docs/35 kap. 7). Roční úplný export má záznam a otisk v DB; neúplný roční a průběžný ne (nejsou snímek).
+ * Export uzávěrek (`zapisUzaverky`) přibude s uzávěrkou.
+ */
+interface Export {
+    /** Roky s čísly dokladu (vzestupně) s exporty a překážkami úplnosti. */
+    suspend fun roky(): ExportVysledek<List<RokEvidence>>
+
+    /** Založí záznam úplného exportu roku [rok] (snímek maxim a počtů); soubor se zapíše [zapisRocni]. */
+    suspend fun zalozRocni(rok: Int): ExportVysledek<ExportInfo>
+
+    /**
+     * Zapíše soubor exportu [id] do [cil]: čte po stránkách jen v mezích snímku, při prvním zápisu uloží otisk,
+     * další zápis musí dát týž otisk (jinak [ExportVysledek.NekonzistentniExport]; do [cil] se pak nezapíše nic).
+     */
+    suspend fun zapisRocni(id: Long, cil: CilExportu): ExportVysledek<ExportInfo>
+
+    /** Obsluha potvrdila uložení souboru (vypne připomenutí); idempotentní. */
+    suspend fun potvrd(id: Long): ExportVysledek<ExportInfo>
+
+    /**
+     * Zpětně přečtený soubor ze systémového výběru [bajty]: shoduje-li se SHA-256 s uloženým otiskem, zapíše `overeno`
+     * (podklad mazání); jinak [ExportVysledek.NekonzistentniExport].
+     */
+    suspend fun overUlozeny(id: Long, bajty: ByteArray): ExportVysledek<ExportInfo>
+
+    /** Neúplný roční export (bez záznamu a otisku, `stav=neuplny`). */
+    suspend fun zapisRocniNeuplny(rok: Int, cil: CilExportu): ExportVysledek<Unit>
+
+    /** Průběžný export čísel s `pridelen` v `[od, doExkl)` (bez záznamu a otisku, `stav=prubezny`). */
+    suspend fun zapisObdobi(od: Long, doExkl: Long, cil: CilExportu): ExportVysledek<Unit>
+}

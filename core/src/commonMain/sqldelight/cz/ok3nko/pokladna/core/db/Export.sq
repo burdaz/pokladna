@@ -90,3 +90,25 @@ podleId:
 SELECT id, rok, verze_formatu, trzba_max, udalost_max, pocet_trzeb, pocet_cisel, vytvoreno, otisk_sha256, potvrzeno,
        overeno
 FROM export_dat WHERE id = :id;
+
+-- Zápisové labely jen core/…/export/ (kontrola SQL Z20). Otisk se doplní jednou (docs/35 kap. 7.6 bod 3).
+doplnitOtisk:
+UPDATE export_dat SET otisk_sha256 = :otisk WHERE id = :id AND otisk_sha256 IS NULL;
+
+-- Potvrzení obsluhou a ověření zpětným přečtením: každé jednou, jen nad exportem s otiskem (trigger export_dat_doplneni)
+potvrdit:
+UPDATE export_dat SET potvrzeno = :cas WHERE id = :id AND potvrzeno IS NULL AND otisk_sha256 IS NOT NULL;
+
+overit:
+UPDATE export_dat SET overeno = :cas WHERE id = :id AND overeno IS NULL AND otisk_sha256 IS NOT NULL;
+
+rocni:
+SELECT id, rok, verze_formatu, trzba_max, udalost_max, pocet_trzeb, pocet_cisel, vytvoreno, otisk_sha256, potvrzeno,
+       overeno
+FROM export_dat WHERE rok = :rok ORDER BY id;
+
+-- Poslední export roku potvrzený obsluhou nebo ověřený (podklad připomenutí a mazání; zastaralost se odvozuje zvlášť)
+posledniPotvrzeny:
+SELECT id, rok, verze_formatu, trzba_max, udalost_max, pocet_trzeb, pocet_cisel, vytvoreno, otisk_sha256, potvrzeno,
+       overeno
+FROM export_dat WHERE rok = :rok AND (potvrzeno IS NOT NULL OR overeno IS NOT NULL) ORDER BY id DESC LIMIT 1;
