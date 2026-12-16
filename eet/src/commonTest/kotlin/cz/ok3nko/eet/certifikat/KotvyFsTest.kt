@@ -62,6 +62,16 @@ class KotvyFsTest {
     }
 
     @Test
+    fun zakazaneOtiskyAPinyJsouMalaHex() {
+        // KotvyFs porovnává otisky přesně (malá hex, docs/37 kap. 6.5): otisk zapsaný velkými písmeny nebo
+        // s dvojtečkami (výstup openssl) by se v nouzové aktualizaci tiše minul – tripwire na konstanty
+        val hex64 = Regex("[0-9a-f]{64}")
+        assertTrue(hex64.matches(KotvyFs.PIN_ICA_PUBLIC_RSA_06_2022))
+        for (o in KotvyFs.ZAKAZANE_OTISKY) assertTrue(hex64.matches(o), "ZAKAZANE_OTISKY: „$o“ není malá hex (64)")
+        for (k in KotvyFs.VYCHOZI.kotvy) assertTrue(hex64.matches(k.otiskSha256))
+    }
+
+    @Test
     fun prostrediPodleCnPresne() {
         assertEquals(
             EetEnvironment.PLAYGROUND,
