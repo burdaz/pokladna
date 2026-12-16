@@ -89,6 +89,10 @@ jobs:
         run: tools/ci/kontrola-prostredi.sh
       - name: Kontrola klíčů – samotest a atributy Keychainu, volby AndroidKeyStore, export klíče, výpisy chyb (docs/31 kap. 8.6)
         run: tools/ci/kontrola-klice.sh --samotest && tools/ci/kontrola-klice.sh
+      - name: Kontrola zdrojů – samotest (symlinky, změny zdrojových sad)
+        run: tools/ci/kontrola-zdroju.sh --samotest
+      - name: Kontrola zdrojů – žádný symlink, srcDir/projectDir jen z allowlistu (kontroly podle cesty nelze obejít)
+        run: tools/ci/kontrola-zdroju.sh
       - name: EET jádro – testy na JVM (golden testy proti vzorům FS)
         run: ./gradlew :eet:jvmTest --stacktrace
       - name: Core – testy na JVM a kompilace Android části (vč. device testů pro S7)
