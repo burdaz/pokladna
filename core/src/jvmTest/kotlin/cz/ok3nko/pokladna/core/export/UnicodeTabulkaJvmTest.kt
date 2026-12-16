@@ -39,7 +39,8 @@ class UnicodeTabulkaJvmTest {
             val cf = Character.getType(cp) == Character.FORMAT.toInt()
             val tabulka = UnicodeTabulka.jeCf(cp)
             if (cf != tabulka && !novejsiNezJvm(cp, cf, tabulka)) {
-                rozdily += if (cf) "JVM má Cf U+${cp.toString(16)} mimo tabulku" else "tabulka má Cf U+${cp.toString(16)}, JVM ne"
+                val bod = "U+${cp.toString(16)}"
+                rozdily += if (cf) "JVM má Cf $bod mimo tabulku" else "tabulka má Cf $bod, JVM ne"
             }
         }
         assertEquals(emptyList(), rozdily)
@@ -48,6 +49,8 @@ class UnicodeTabulkaJvmTest {
     @Test
     fun znameNovejsiBodyJsouVTabulce() {
         // nezávisle na verzi JDK: body přidané po Unicode 13 tabulka obsahuje (determinismus mezi platformami)
-        listOf(0x0890, 0x0891, 0x13439, 0x1343F).forEach { assertEquals(true, UnicodeTabulka.jeCf(it), "U+${it.toString(16)}") }
+        for (cp in listOf(0x0890, 0x0891, 0x13439, 0x1343F)) {
+            assertEquals(true, UnicodeTabulka.jeCf(cp), "U+${cp.toString(16)}")
+        }
     }
 }
