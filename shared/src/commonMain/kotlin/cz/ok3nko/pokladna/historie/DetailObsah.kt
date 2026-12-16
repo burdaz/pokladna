@@ -435,7 +435,9 @@ private fun OdmitnutaKarta(
         // lhůty jsou jen upozornění, u odmítnuté neplatí ochrana 48 h
         Text(
             text = if (vBudoucnosti) {
-                stringResource(Res.string.detail_time_future)
+                // čas v budoucnosti nahradí jen lhůtu; věta o chybějící ochraně 48 h u odmítnuté zůstává
+                stringResource(Res.string.detail_time_future) + " " +
+                    stringResource(Res.string.confirm_eet_rejected_deadline)
             } else {
                 stringResource(
                     when (s.lhuta) {

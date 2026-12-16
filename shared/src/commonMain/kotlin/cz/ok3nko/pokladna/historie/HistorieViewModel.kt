@@ -289,7 +289,7 @@ class HistorieViewModel(private val zdroj: ZdrojJadra, pocatecni: ChipHistorie, 
         }
     }
 
-    /** Uvolnění blokace (v Historii jen `SYSTEMOVA`); globální zásah, potvrzení řeší dialog v UI. */
+    /** Uvolnění blokace (v Historii `SYSTEMOVA` a `EIC`); globální zásah, potvrzení řeší dialog v UI. */
     fun uvolnitBlokaci(b: Blokace) {
         val j = jadro() ?: return
         if (!bezi.compareAndSet(false, true)) return

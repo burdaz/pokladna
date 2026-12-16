@@ -31,7 +31,14 @@ fun PotvrzeniRoute(
             onOdeslatNyni = viewModel::odeslatNyni,
             onUvolnit = viewModel::uvolnitBlokaci,
             onStavEet = onStavEet,
-            onOtevritPuvodni = onOtevritPuvodni,
+            // jako `zavrit`: výsledek převzít dřív, než se otevře Detail/Storno (jinak by Storno jiné tržby krátce
+            // ukázalo „Storno uloženo“ s tímto stornem, dokud `onCleared` nezavolá `novy()`)
+            onOtevritPuvodni = onOtevritPuvodni?.let { otevri ->
+                {
+                    viewModel.novyProdej()
+                    otevri()
+                }
+            },
         )
     }
     PotvrzeniObsah(uiState = uiState, akce = akce)

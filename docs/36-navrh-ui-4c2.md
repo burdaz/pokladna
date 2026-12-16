@@ -239,7 +239,9 @@ Bez PINu potvrzovací dialog s větou specifickou pro akci, výchozí fokus „Z
    - dohledané storno (po `Chyba`) nemá varování `PuvodniOdmitnuta` ani odkaz na původní tržbu (`HotovaTrzba` nenese vazbu; zpřísnění dohledání i u vratky bez vazby až s vazbou v `HotovaTrzba` – požadavek na core);
    - karta opakované chyby 8 (`Ceka.opakovana8`) v Detailu (dnes jen souhrnný pruh v Prodeji);
    - sjednotit text odmítnutí bez kódu („FS odpověď bez kódu“ v Detailu vs. „FS zprávu odmítla (SOAP Fault)“ na Potvrzení);
-   - odkaz z karty blokace `EIC` v Historii rovnou na Údaje pokladny.
+   - odkaz z karty blokace `EIC` v Historii rovnou na Údaje pokladny;
+   - Historie s více než 200 načtenými řádky: tichá obnova po `zmeny` zkrátí seznam na 200 (data se neztrácí, posuv skočí) – ponechat konec seznamu za novým kurzorem, nebo obnovovat po stránkách;
+   - storno `Nejasny` ověřené z Prodeje („Ověřit znovu“) s výsledkem `Selhal(STORNO)`: karta zmizí bez hlášky, že se storno neuložilo (stávající chování) – v Prodeji krátká karta „Storno se neuložilo“.
 
 ### 4.3 Zařazení odmítnutých zpět (REQ 7, podmínka ostrého provozu)
 

@@ -135,7 +135,9 @@ fun HistorieObsah(uiState: HistorieUiState, akce: HistorieAkce, modifier: Modifi
             StavovyPruh(
                 uroven = if (it.jeChyba()) UrovenStavu.CHYBA else UrovenStavu.INFO,
                 text = textZpravy(it) +
-                    if (uiState.zablokovano && it is ZpravaHistorie.VseZarazeno) {
+                    if (uiState.zablokovano &&
+                        (it is ZpravaHistorie.VseZarazeno || it is ZpravaHistorie.ZarazeniCastecne)
+                    ) {
                         " " + stringResource(Res.string.queue_blocked_note)
                     } else {
                         ""
