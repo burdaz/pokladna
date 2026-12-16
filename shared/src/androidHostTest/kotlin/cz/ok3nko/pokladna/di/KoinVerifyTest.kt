@@ -3,6 +3,11 @@ package cz.ok3nko.pokladna.di
 import android.content.Context
 import co.touchlab.kermit.Logger
 import cz.ok3nko.pokladna.core.log.Logovani
+import cz.ok3nko.pokladna.core.platform.Hodiny
+import cz.ok3nko.pokladna.core.platform.UlozisteKlicu
+import cz.ok3nko.pokladna.core.platform.ZarizeniTrezor
+import cz.ok3nko.pokladna.pozadi.PlanovacPozadi
+import cz.ok3nko.pokladna.pozadi.StavPopredi
 import cz.ok3nko.pokladna.prostredi.DuvodBlokace
 import cz.ok3nko.pokladna.prostredi.ID_LADICI
 import cz.ok3nko.pokladna.prostredi.ID_PRODUKCE
@@ -25,6 +30,22 @@ class KoinVerifyTest {
         Logovani::class,
         Logger::class,
         Long::class,
+        kotlinx.coroutines.flow.StateFlow::class,
+        kotlinx.coroutines.CoroutineScope::class,
+        Set::class,
+        Boolean::class,
+        Function0::class,
+        Function1::class,
+        Function2::class,
+        Function3::class,
+        kotlin.coroutines.CoroutineContext::class,
+        kotlinx.coroutines.CoroutineDispatcher::class,
+        PlatformaPozadi::class,
+        ZarizeniTrezor::class,
+        Hodiny::class,
+        StavPopredi::class,
+        PlanovacPozadi::class,
+        UlozisteKlicu::class,
     )
 
     @Test

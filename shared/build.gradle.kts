@@ -67,6 +67,8 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
+            implementation(libs.androidx.lifecycle.process)
+            implementation(libs.androidx.startup.runtime)
             implementation(libs.kotlinx.coroutines.android)
         }
         commonTest.dependencies {

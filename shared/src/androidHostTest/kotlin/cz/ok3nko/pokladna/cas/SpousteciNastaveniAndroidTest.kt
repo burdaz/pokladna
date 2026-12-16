@@ -1,6 +1,6 @@
 package cz.ok3nko.pokladna.cas
 
-import cz.ok3nko.pokladna.di.PlatformaDb
+import cz.ok3nko.pokladna.di.falesnaPlatforma
 import cz.ok3nko.pokladna.di.platformniModulPovoleno
 import cz.ok3nko.pokladna.prostredi.DuvodBlokace
 import cz.ok3nko.pokladna.prostredi.ID_LADICI
@@ -16,7 +16,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 
 class SpousteciNastaveniAndroidTest {
-    private val platformaDb = PlatformaDb({ error("bez I/O") }, { error("bez I/O") })
+    private val platformaDb = falesnaPlatforma()
     private val povoleno = OvereneProstredi.vyhodnot(VstupyPojistky(ladiciBinarka = true, idAplikace = ID_LADICI))
 
     @Test

@@ -15,6 +15,13 @@ interface RelacePokladny {
 
     /** Onboarding PRODUKCE (fáze 4): jediné místo, kde UI smí zadat ZALOZIT. */
     suspend fun otevri(zalozeni: Zalozeni): OtevreniVysledek
+
+    /**
+     * Tlačítko „Znovu otevřít“ na kartě „Evidence neběží“ (REQ 11) – bez restartu aplikace. Znovu otevře DB jako při
+     * startu: PLAYGROUND zakládá (`ZALOZIT`), PRODUKCE ne (`NEZAKLADAT`); otevřená DB → existující `Ok`.
+     * Výchozí implementace jen pro testovací náhrady.
+     */
+    suspend fun znovuOtevrit(): OtevreniVysledek = otevri(Zalozeni.NEZAKLADAT)
 }
 
 /** Stav relace s DB aktivního prostředí (docs/32 kap. 8a.1). */
@@ -24,8 +31,11 @@ sealed interface StavRelace {
 
     data object Otevira : StavRelace
 
-    /** Vše další čte UI přímo z [core]. */
-    class Otevreno(val core: PokladnaCore) : StavRelace
+    /**
+     * Vše další čte UI přímo z [core]. [novaVyvojovaDb] = PLAYGROUND: předchozí DB byla odložena (vývojová verze
+     * schématu, neshoda otisku 7b) a založena nová – UI ukáže „vývojová verze schématu – založena nová DB“.
+     */
+    class Otevreno(val core: PokladnaCore, val novaVyvojovaDb: Boolean = false) : StavRelace
 
     /** Evidence neběží: SchemaNeodpovida, ChybaIo, Poskozena, NesouladProstredi, NeocekavanaChyba… */
     class Chyba(val vysledek: OtevreniVysledek) : StavRelace
