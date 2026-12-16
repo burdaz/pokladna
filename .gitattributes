@@ -1,3 +1,5 @@
 *.db binary
 # Zdroj verze se čte jako .properties (Gradle) i jako .xcconfig (Xcode) – vždy LF (CRLF by Gradle odmítl).
 version.properties text eol=lf
+# Testovací vektory (surová těla odpovědí FS, docs/37 Q3): bajty beze změny, bez převodu konců řádků.
+tools/eet-verify/vektory/** -text

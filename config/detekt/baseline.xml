@@ -189,7 +189,6 @@
     <ID>MaxLineLength:MapovaniTabulkaTest.kt:MapovaniTabulkaTest$// FULL, BUSY (BUSY_RECOVERY 261, BUSY_SNAPSHOT 517), LOCKED (LOCKED_SHAREDCACHE 262), NOMEM, INTERRUPT, PROTOCOL</ID>
     <ID>MaxLineLength:MapovaniVyjimek.kt:*</ID>
     <ID>MaxLineLength:MapovaniVyjimek.kt:KodSqlite$/** Příčiny `MigraceException`, které zůstanou `ChybaIo` (I/O, plný disk, přechodné BUSY); jinak `MigraceSelhala`. */</ID>
-    <ID>MaxLineLength:MiniXml.kt:MiniXml.Parser$/** Dekóduje entity v úseku [from, to) vstupu do [sb]. Jméno entity se hledá jen v okně [MAX_DELKA_ENTITY] znaků. */</ID>
     <ID>MaxLineLength:MiniXmlTest.kt:MiniXmlTest$"&lt;X a=\"\t\n\r\uD7FF\uE000\uFFFD\uD83D\uDE00\"&gt;\t\n\r \u007F\u0085\uD7FF\uE000\uFFFD\uDBFF\uDFFF&lt;![CDATA[\uD83D\uDE00\r]]&gt;&lt;/X&gt;"</ID>
     <ID>MaxLineLength:MiniXmlTest.kt:MiniXmlTest$"&lt;eet:Varovani kod_varov=\"1\"&gt;EIC poplatnika&lt;/eet:Varovani&gt;&lt;/eet:Odpoved&gt;&lt;/soapenv:Body&gt;&lt;/soapenv:Envelope&gt;"</ID>
     <ID>MaxLineLength:ObnovaPoPaduTest.kt:ObnovaPoPaduTest$/** Každý `PROBIHA` → `PRERUSENO` (`ukonceno` = teď, `duvod` NULL) + audit s pokusem a tržbou; ostatní pokusy a tržby beze změny. */</ID>
