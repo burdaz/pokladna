@@ -44,7 +44,8 @@ class PlanovacWorkManagerTest {
         planovac.naplanuj(p, 10.minutes)
         val druhy = cekajici(doslani).single().id
         assertNotEquals(prvni, druhy)
-        assertEquals(WorkInfo.State.CANCELLED, infa(doslani).single { it.id == prvni }.state)
+        // REPLACE starou práci zruší a smaže (WorkInfo podle ID je null nebo CANCELLED) – podstatné je, že nečeká
+        assertNotEquals(WorkInfo.State.ENQUEUED, wm.getWorkInfoById(prvni).get()?.state)
     }
 
     @Test

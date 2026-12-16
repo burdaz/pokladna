@@ -31,7 +31,10 @@ class WorkerFactoryTest {
             override fun createWorker(appContext: Context, workerClassName: String, p: WorkerParameters) =
                 tovarna.createWorker(appContext, trida, p)
         }
-        return TestListenableWorkerBuilder<NoOpWorker>(testCtx()).setWorkerFactory(obal).build()
+        // builder kontroluje typ přes isAssignableFrom: ListenableWorker připustí každý worker továrny
+        return TestListenableWorkerBuilder.from(testCtx(), ListenableWorker::class.java)
+            .setWorkerFactory(obal)
+            .build()
     }
 
     private fun overNoOp(tovarna: WorkerFactory) {
