@@ -41,6 +41,8 @@ import cz.ok3nko.pokladna.core.konfigurace.ZmenaCertifikatu
 import cz.ok3nko.pokladna.core.log.Tagy
 import cz.ok3nko.pokladna.core.model.Pokladna
 import cz.ok3nko.pokladna.core.model.TypUdalosti
+import cz.ok3nko.pokladna.core.nastaveni.NastaveniPokladny
+import cz.ok3nko.pokladna.core.nastaveni.NastaveniPokladnyDb
 import cz.ok3nko.pokladna.core.platform.BezpecnyTrezor
 import cz.ok3nko.pokladna.core.platform.ERR_SEC_INTERACTION_NOT_ALLOWED
 import cz.ok3nko.pokladna.core.platform.Hodiny
@@ -622,6 +624,9 @@ class PokladnaCore internal constructor(
     /** Předvolby položek (docs/35 kap. 4). */
     val predvolby: Predvolby =
         PredvolbyDb(zapis, db, brana, rezim, driver.zmenyTabulekSPocatkem("predvolba"), ted, log)
+
+    /** Údaje prodejce a QR platba (docs/34 kap. 3.2): prodejce, účet pro QR a okamžitá platba. */
+    val nastaveni: NastaveniPokladny = NastaveniPokladnyDb(zapis, db, brana, rezim, ted, log)
 
     /** Vydání a náhled účtenky (docs/34 kap. 9). */
     val uctenky: UctenkyService = UctenkyService.vytvor(evidenceUctenek, ted, logger)

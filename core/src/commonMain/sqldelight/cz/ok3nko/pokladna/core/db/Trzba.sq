@@ -268,7 +268,7 @@ SELECT count(*) FROM trzba WHERE stav_eet IN ('CEKA', 'ODMITNUTA') AND eic_popl 
 
 -- ProdejService.posledniTrzba (docs/25 kap. 3.2): UI ji načte po zrušeném nebo ztraceném výsledku prodeje
 posledniTrzba:
-SELECT id, porad_cis, dat_trzby FROM trzba ORDER BY id DESC LIMIT 1;
+SELECT id, porad_cis, dat_trzby, celk_trzba, typ FROM trzba ORDER BY id DESC LIMIT 1;
 
 -- docs/31 kap. 5.2 [C12 A]: neodeslané tržby s jiným EIČ než importovaný certifikát (certifikát bez EIČ = všechny)
 neodeslaneJinyEic:

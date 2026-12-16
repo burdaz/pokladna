@@ -7,6 +7,7 @@ import cz.ok3nko.pokladna.core.RozdilRady
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.ZmenaZVysledek
 import cz.ok3nko.pokladna.core.model.DuvodPropadnuti
+import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.platform.StavRady
 import cz.ok3nko.pokladna.core.platform.Trezor
@@ -90,6 +91,11 @@ class QrPoRestartuTest {
         val t = c.prodej.zaevidujPropadlouQr(porad, h(10_000), h(4_000)).ok()
         assertEquals("2720000001", t.poradCis)
         assertEquals(stisk, t.datTrzby, "dat_trzby = čas stisku Zaplaceno (Q3 A)")
+        // REQ 6: celkem = celá tržba (hotově + QR), shodně v posledniTrzba()
+        assertEquals(h(10_000), t.celkem)
+        assertEquals(TypTrzby.PRODEJ, t.typ)
+        val posledni = c.prodej.posledniTrzba().ok()!!
+        assertEquals(listOf(t.id, t.celkem, t.typ), listOf(posledni.id, posledni.celkem, posledni.typ))
         assertTrue(t.varovani.none { it is VarovaniProdeje.DokoncenoPozde }, "stisk krátce po přidělení: ${t.varovani}")
         assertEquals(
             listOf("PRODEJ|CEKA|10000|4000|6000|MOBIL-AB23|$stisk"),
