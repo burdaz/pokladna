@@ -1250,6 +1250,8 @@ Zaměření autora 16. 12. 2026: co nejdřív funkční aplikace pro stánkaře,
 | I-6 | `androidx.startup:startup-runtime` 1.2.0 výslovně v `shared` | `lifecycle-process` v knihovně by jinak vzal 1.1.1 (graf aplikace má 1.2.0); verification-metadata beze změny |
 | I-7 | `fun zarizeniTrezor()` v `core/iosMain` (jediná změna `core`) | `NepodporovanyTrezor` je `internal`, `shared` potřebuje veřejnou továrnu |
 
+**REQ 11 (řídicí session, 16. 12. 2026):** `RelacePokladny.znovuOtevrit()` pro tlačítko „Znovu otevřít“ na kartě „Evidence neběží“ (bez restartu aplikace; PG `ZALOZIT`, PRODUKCE `NEZAKLADAT`). V PLAYGROUND po `Poskozena` s dokončeným odložením (neshoda otisku nezmrazené v1, 7b) `RelaceDb` hned založí novou DB a nastaví `StavRelace.Otevreno.novaVyvojovaDb = true` → UI text „vývojová verze schématu – založena nová DB“. Tlačítko a text doplní UI session (soubory obrazovek).
+
 **Doplněno z review:** nezdařené první otevření (přechodná `ChybaIo`, nedostupný trezor) se zopakuje při dalším návratu do popředí; test zapojení `spustPlanovani` → první popředí → otevření; test úplnosti grafu i pro služby brané až při otevření (`UlozisteKlicu`, `StavPopredi`, `PlanovacPozadi`, `PlatformaPozadi`).
 
 **Zapsané nálezy NÍZKÉ (neřešit teď):**
