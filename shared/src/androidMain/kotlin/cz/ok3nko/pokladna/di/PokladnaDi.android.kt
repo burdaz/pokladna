@@ -2,6 +2,7 @@ package cz.ok3nko.pokladna.di
 
 import android.app.Application
 import android.content.Context
+import cz.ok3nko.pokladna.cas.modulNastaveniCasu
 import cz.ok3nko.pokladna.core.db.ulozisteDb
 import cz.ok3nko.pokladna.log.inicializujLogovani
 import cz.ok3nko.pokladna.prostredi.provedStart
@@ -28,7 +29,7 @@ fun startPokladnaDi(app: Application, dodatecneModuly: List<Module> = emptyList(
                     single { logovani }
                     single { logovani.logger }
                 }
-                includes(platformniModulPovoleno(stav, platformaDb, dodatecneModuly))
+                includes(platformniModulPovoleno(stav, platformaDb, listOf(modulNastaveniCasu()) + dodatecneModuly))
             }
         },
     )
