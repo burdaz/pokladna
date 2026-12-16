@@ -75,6 +75,9 @@ class FakeHistorie(private val fronta: FakeFronta = FakeFronta()) : HistoriePris
     val seznamVolani = mutableListOf<Triple<FiltrHistorie, KurzorHistorie?, Int>>()
     var pocetDetailu = 0
 
+    /** Brána podle filtru: `seznam` s tímto filtrem po zaznamenání volání čeká (test: výsledek patří starému čipu). */
+    val branySeznamu = HashMap<FiltrHistorie, CompletableDeferred<Unit>>()
+
     val zmenyFlow = MutableSharedFlow<Unit>(replay = 0, extraBufferCapacity = 8)
     private val zmenyKonec = CompletableDeferred<Unit>()
 
@@ -99,6 +102,7 @@ class FakeHistorie(private val fronta: FakeFronta = FakeFronta()) : HistoriePris
         limit: Int,
     ): HistorieVysledek<StrankaHistorie> {
         seznamVolani += Triple(filtr, kurzor, limit)
+        branySeznamu[filtr]?.await()
         vynucenySeznam?.let { return it }
         val serazene = radky
             .filter { shoduje(filtr, it) }
