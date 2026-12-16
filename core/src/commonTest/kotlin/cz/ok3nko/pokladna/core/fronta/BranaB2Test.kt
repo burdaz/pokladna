@@ -28,6 +28,10 @@ import kotlin.test.assertTrue
 
 /** docs/28 kap. 10.3: B-2 jako 3. vrstva v core (BranaB2CoreTest), vazba na ověření podpisu (BranaB2VazbaTest). */
 class BranaB2Test {
+    private companion object {
+        const val DAT_TRZBY = 1_800_000_000L
+    }
+
     private val uuid = "3f1a2b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b"
     private val prijatoProd = OdeslaniVysledek(
         EetResult.Prijato(
@@ -85,23 +89,25 @@ class BranaB2Test {
             OdeslaniVysledek(EetResult.Nedoruceno(DuvodNedoruceni.SIT, "x", null, null), 0, 0),
             OdeslaniVysledek(EetResult.SoapFault(DruhFaultu.SERVER, "s", "x", 500, null), 0, 0),
         )
-        for (o in vstupy) assertTrue(ZdrojOvereniPodpisu.VYCHOZI.overeno(o) != true)
-        assertTrue(ZdrojOvereniPodpisu.zdrojOvereniPro(PRODUKCE).overeno(prijatoProd) != true)
+        for (o in vstupy) assertTrue(ZdrojOvereniPodpisu.VYCHOZI.overeno(o, DAT_TRZBY) != true)
+        assertTrue(ZdrojOvereniPodpisu.zdrojOvereniPro(PRODUKCE).overeno(prijatoProd, DAT_TRZBY) != true)
     }
 
     /**
-     * Tripwire (b): s otevřenou bránou `core` musí produkce dostat jiný než výchozí zdroj, který podvržený `Prijato`
-     * bez platného podpisu odmítne. Přepnutí konstant bez skutečného ověření podpisu test shodí.
+     * Tripwire (b), od fáze 5 nepodmíněně (docs/37 kap. 8.2): produkce dostane jiný než výchozí zdroj, který podvržený
+     * `Prijato` bez platného podpisu i `Overen` s jinými hodnotami než `Prijato` odmítne. Konstanty B-2 zůstávají
+     * `false` (přepnutí je samostatné rozhodnutí autora, kap. 13).
      */
     @Test
     fun otevrenaBranaVyzadujeSkutecnyZdroj() {
         assertFalse(OVERENI_PODPISU_ODPOVEDI)
         assertFalse(PolitikaProstredi.OSTRY_PROVOZ_CORE)
-        if (PolitikaProstredi.OSTRY_PROVOZ_CORE || OVERENI_PODPISU_ODPOVEDI) {
-            val z = ZdrojOvereniPodpisu.zdrojOvereniPro(PRODUKCE)
-            assertNotSame(ZdrojOvereniPodpisu.VYCHOZI, z)
-            assertEquals(false, z.overeno(prijatoProd))
-        }
+        val z = ZdrojOvereniPodpisu.zdrojOvereniPro(PRODUKCE)
+        assertNotSame(ZdrojOvereniPodpisu.VYCHOZI, z)
+        assertEquals(false, z.overeno(prijatoProd, DAT_TRZBY)) // výchozí podpis (NEPROVEDENO)
+        val r = prijatoProd.result as EetResult.Prijato
+        val overenJinde = OdeslaniVysledek(r.copy(podpis = OdpovedPgVektor.overen), 10, 100)
+        assertEquals(false, z.overeno(overenJinde, DAT_TRZBY))
     }
 
     @Test
@@ -116,7 +122,7 @@ class BranaB2Test {
     /** ZdrojOvereniTest: hodnota zdroje dojde beze změny do klasifikace i do `pokus_odeslani.podpis_overen`. */
     private fun zdroj(hodnota: Boolean?, ocekavano: String) = sCore { a ->
         val f = FrontaTest(a)
-        val c = f.otevri(trzeb = 1, nastaveni = NastaveniFronty(zdrojOvereni = ZdrojOvereniPodpisu { hodnota }))
+        val c = f.otevri(trzeb = 1, nastaveni = NastaveniFronty(zdrojOvereni = ZdrojOvereniPodpisu { _, _ -> hodnota }))
         assertEquals(VysledekDavky.Hotovo, realne { c.fronta.zpracuj(Spoustec.RUCNE) })
         assertEquals(listOf("PRIJATO|$ocekavano"), c.driver.radky("SELECT stav, podpis_overen FROM pokus_odeslani", 2))
     }

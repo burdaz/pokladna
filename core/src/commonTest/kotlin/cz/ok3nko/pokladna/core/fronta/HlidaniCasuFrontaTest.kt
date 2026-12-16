@@ -119,7 +119,7 @@ class HlidaniCasuFrontaTest {
     fun prijetiFsNeseFsNemohlVidetPodpisACasy() = sCore { a ->
         val f = FrontaTest(a)
         val h = FakeHlidani()
-        val (c, v) = f.vlastni(trzeb = 2, h = h, zdroj = ZdrojOvereniPodpisu { false })
+        val (c, v) = f.vlastni(trzeb = 2, h = h, zdroj = ZdrojOvereniPodpisu { _, _ -> false })
         f.odesilac.skript(
             nedoruceno,
             { z -> f.odesilac.prijato(z).result },
