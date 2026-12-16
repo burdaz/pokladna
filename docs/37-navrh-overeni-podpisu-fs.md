@@ -1,6 +1,6 @@
 # 37 – Návrh: ověření podpisu odpovědi FS (fáze 5, brána B-2)
 
-**Stav: v2 – 16. 12. 2026. Zapracované výsledky kroku 0 (skutečné odpovědi PG), review v1 (`oponent`, `kontrolor-eet`, `bezpecak`) a pokyny k rozsahu (řídicí session za autora). Čeká na odpovědi autora na 3 otázky (kap. 15).** Jen návrh: signatury, pseudokód, tabulky a testy, žádný produkční kód. Ostatní dokumenty se nemění, dopady jsou v kap. 16.
+**Stav: v2 – 16. 12. 2026. Zapracované výsledky kroku 0 (skutečné odpovědi PG), review v1 (`oponent`, `kontrolor-eet`, `bezpecak`) a pokyny k rozsahu (řídicí session za autora). Schváleno autorem 16. 12. 2026: Q1 A, Q2 A, Q3 A (kap. 15). Implementace: PR 1a → 1b → 2 (kap. 12).** Jen návrh: signatury, pseudokód, tabulky a testy, žádný produkční kód. Ostatní dokumenty se nemění, dopady jsou v kap. 16.
 
 **Zadání (autor 16. 12. 2026):** `eet` ověří XML podpis potvrzení FS a certifikát proti řetězci I.CA přibalenému v aplikaci; `core` vezme výsledek jako zdroj `podpisOveren`. **Konstanty B-2 `OVERENI_PODPISU_ODPOVEDI` (`eet`) a `OSTRY_PROVOZ_CORE` (`core`) zůstávají `false`**, přepnutí je samostatné rozhodnutí autora (kap. 13).
 
@@ -473,6 +473,12 @@ private val Z_EET = ZdrojOvereniPodpisu { o ->
 ---
 
 ## 15. Otázky pro autora
+
+**Rozhodnuto autorem 16. 12. 2026 – vše (A):**
+
+- **Q1 A:** v PRODUKCI neověřený podpis → tržba čeká a opakuje se (`PODPIS_NEOVEREN`, bez blokace; 2× po sobě → globální backoff O4 B; upozornění od 24 h). V PLAYGROUND se výsledek jen zapíše (`podpis_overen = 0`) a zaloguje, tržba se potvrdí; `PlaygroundIT` ověření vyžaduje (podmínka merge 1b). Platný podpis s certifikátem druhého prostředí → blokace `ODPOVED_PROSTREDI`.
+- **Q2 A:** ověřovací zprávy do PRODUKCE až spolu s přepnutím B-2 (O14 A beze změny).
+- **Q3 A:** zachycené odpovědi PG (jen tělo, bez HTTP hlaviček) smí do repa jako testovací vektory (`eet` a `core`, bajty beze změny – Base64 konstanty nebo soubory s `-text` v `.gitattributes`); před commitem ruční kontrola, že neobsahují jiné EIČ než testovací.
 
 **Q1 – Co má aplikace udělat, když podpis potvrzení FS nejde ověřit?** V produkci FS tržbu nejspíš přijal, jen jí nemůžeme věřit; na playgroundu POK neplatí. Ve všech variantách platí: když je podpis platný, ale certifikát patří druhému prostředí, fronta se zablokuje jako dnes u příznaku `test`.
 - **A (doporučeno):** v produkci tržba čeká a opakuje se (nekritická neplatná odpověď, globální backoff po 2 po sobě, bez blokace, upozornění od 24 h). Na playgroundu se výsledek jen zapíše a zaloguje a tržba se potvrdí; `PlaygroundIT` ověření vyžaduje.
