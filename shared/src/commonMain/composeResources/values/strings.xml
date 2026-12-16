@@ -172,6 +172,11 @@
     <string name="warn_time_deviation">Hodiny telefonu se liší od času FS.</string>
     <string name="warn_fs_ahead">FS: čas tržby je napřed. Zkontrolujte hodiny telefonu.</string>
     <string name="warn_fs_date">FS upozornila na datum tržby. Tržba je přijata.</string>
+    <string name="warn_fs_eic_cert">FS: EIČ v údajích pokladny se liší od EIČ v certifikátu. Tržba je přijata; opravte údaje pokladny nebo certifikát.</string>
+    <string name="warn_fs_eic_delegating">FS: chybný formát EIČ pověřujícího. Tržba je přijata; zkontrolujte údaje pokladny.</string>
+    <string name="warn_fs_unit">FS: číslo evidenční jednotky neodpovídá přidělenému formátu. Tržba je přijata; zkontrolujte číslo jednotky z DIS+ v údajích pokladny.</string>
+    <string name="warn_fs_eic_same">FS: EIČ pověřujícího je stejné jako EIČ poplatníka. Tržba je přijata; zkontrolujte údaje pokladny.</string>
+    <string name="warn_fs_other">FS vrátila varování č. %1$d. Tržba je přijata.</string>
 
     <!-- Stav EET -->
     <string name="eet_status_title">Stav EET</string>
