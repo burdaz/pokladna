@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- QR platba v Prodeji (docs/36 kap. 5, 6.2) a údaje prodejce s účtem pro QR (docs/34 kap. 3.2). -->
+<resources>
+    <string name="sale_qr">QR</string>
+
+    <!-- Prodej: hlášky tlačítka QR -->
+    <string name="qr_msg_title">QR platba</string>
+    <string name="qr_msg_no_account">Nejdřív nastavte číslo účtu, na který mají zákazníci platit. Najdete ho v Nastavení › Údaje prodejce a účet pro QR.</string>
+    <string name="qr_msg_invalid_account">Uložený účet nelze použít. Opravte ho v Nastavení › Údaje prodejce a účet pro QR.</string>
+    <string name="qr_msg_amount">Částku nelze zaplatit přes QR (nad 9 999 999,99 Kč nebo nulová).</string>
+    <string name="qr_msg_build">QR kód se nepodařilo sestavit. Číslo dokladu se zrušilo, košík zůstává. Zkuste to znovu.</string>
+    <string name="qr_msg_exists">Jedna QR platba už čeká na dokončení. Dokončete ji, nebo zrušte.</string>
+    <string name="qr_msg_busy">Dokončete předchozí operaci a zkuste to znovu.</string>
+
+    <!-- Prodej: karty nedokončené a propadlé QR -->
+    <string name="qr_card_title">Nedokončená QR platba</string>
+    <string name="qr_card_text">Doklad č. %1$s na %2$s, číslo přiděleno v %3$s. Zkontrolujte v bance, zda platba přišla.</string>
+    <string name="qr_amount_unknown">částku nezjištěnou</string>
+    <string name="qr_card_finish">Dokončit</string>
+    <string name="qr_card_cancel">Zrušit</string>
+    <string name="qr_lost_title">Platba QR po restartu řady</string>
+    <string name="qr_lost_text">Platba QR č. %1$s (%2$s) – zkontrolujte banku. Doklad už nelze dokončit pod původním číslem.</string>
+    <string name="qr_lost_arrived">Platba přišla</string>
+    <string name="qr_lost_not_arrived">Platba nepřišla</string>
+    <string name="qr_lost_warning_title">Zaevidovat platbu?</string>
+    <string name="qr_lost_warning_time">Číslo QR č. %1$s bylo přiděleno v %2$s.</string>
+    <string name="qr_lost_warning_other_copy">Pokud jste platbu zaevidovali v jiné kopii nebo na jiném zařízení, nepokračujte.</string>
+    <string name="qr_lost_warning_confirm">Zaevidovat</string>
+    <string name="qr_unclear_text">Nejde ověřit stav QR platby. Neprodávejte znovu, dokud to neověříte.</string>
+
+    <!-- QR obrazovka -->
+    <string name="qr_title">QR platba</string>
+    <string name="qr_test_banner">TESTOVACÍ PROSTŘEDÍ – NEPLAŤTE</string>
+    <string name="qr_loading">Připravuji QR kód…</string>
+    <string name="qr_vs">Variabilní symbol: %1$s</string>
+    <string name="qr_account">Číslo účtu: %1$s</string>
+    <string name="qr_code_description">QR kód pro platbu</string>
+    <string name="qr_paid">Zaplaceno</string>
+    <string name="qr_cancel">Zrušit</string>
+    <string name="qr_stay">Zůstat</string>
+    <string name="qr_back_to_sale">Zpět do prodeje</string>
+    <string name="qr_open_seller">Otevřít Údaje prodejce</string>
+    <string name="qr_verify_again">Ověřit znovu</string>
+    <string name="qr_unclear_title">Nejde ověřit výsledek</string>
+    <string name="qr_err_title">QR kód nelze ukázat</string>
+    <string name="qr_err_account_missing">Chybí číslo účtu prodejce. Nastavte ho a QR platbu pak dokončete, nebo ji zrušte.</string>
+    <string name="qr_err_account_invalid">Uložený účet nelze použít. Opravte ho v nastavení prodejce, nebo QR platbu zrušte.</string>
+    <string name="qr_err_build">QR kód se nepodařilo sestavit. QR platbu zrušte a zkuste to znovu.</string>
+    <string name="qr_err_read">Údaje QR platby se nepodařilo načíst. Zkuste to znovu.</string>
+    <string name="qr_err_not_open">Tato QR platba už není otevřená.</string>
+    <string name="qr_res_title">Zaplaceno se nepodařilo</string>
+    <string name="qr_res_late">Pozdní evidence, opravte hodiny ihned. QR platba zůstává otevřená, po opravě času stiskněte Zaplaceno znovu.</string>
+    <string name="qr_res_restart">Platba je potvrzená, ale nejdřív je třeba zvolit nové Z a platbu zaevidovat. Zrušení není možné.</string>
+    <string name="qr_res_already_done">Tato platba už je zaevidovaná. Vraťte se do prodeje.</string>
+    <string name="qr_res_mismatch">Částka platby se neshoduje s rezervací. QR platbu zrušte a začněte znovu.</string>
+    <string name="qr_res_not_open">Tato QR platba už není otevřená.</string>
+    <string name="qr_res_device_unverified">Zařízení čeká na ověření, tržbu teď nelze zaevidovat. QR platba zůstává otevřená.</string>
+    <string name="qr_res_verify_only">Tato databáze slouží jen k ověření spojení, tržby se neevidují.</string>
+    <string name="qr_res_busy">Dokončete předchozí operaci a zkuste to znovu.</string>
+    <string name="qr_paid_confirm_title">Zákazník zaplatil %1$s?</string>
+    <string name="qr_paid_confirm_text">Potvrďte, až vám platba přišla. Vznikne tržba a odešle se do EET.</string>
+    <string name="qr_paid_confirm">Ano, zaplatil</string>
+    <string name="qr_paid_not_yet">Ještě ne</string>
+    <string name="qr_cancel_confirm_title">Zrušit QR platbu?</string>
+    <string name="qr_cancel_confirm_text">Číslo dokladu propadne a košík zůstane. Pokud už zákazník zaplatil, platbu nerušte.</string>
+    <string name="qr_cancel_confirm">Zrušit platbu</string>
+    <string name="qr_leave_title">Opustit QR platbu?</string>
+    <string name="qr_leave_text">Platba zůstává otevřená. Vyberte, jak pokračovat.</string>
+
+    <!-- Nastavení › Údaje prodejce a účet pro QR (+ krok onboardingu) -->
+    <string name="seller_row_title">Údaje prodejce a účet pro QR</string>
+    <string name="seller_row_hint">Jméno, adresa, číslo účtu a výchozí popis zboží</string>
+    <string name="seller_title">Údaje prodejce</string>
+    <string name="seller_onb_title">Krok 4 z 4 · Prodejce a účet pro QR</string>
+    <string name="seller_onb_intro">Jméno a adresa jsou povinné (potřebuje je účtenka). Číslo účtu můžete doplnit i později v Nastavení; bez něj nepůjde platit přes QR.</string>
+    <string name="seller_loading">Načítám údaje prodejce…</string>
+    <string name="seller_load_failed">Údaje prodejce se nepodařilo načíst. Zkuste to znovu.</string>
+    <string name="seller_name">Jméno nebo název</string>
+    <string name="seller_address">Adresa</string>
+    <string name="seller_ico">IČO (nepovinné)</string>
+    <string name="seller_premises">Provozovna (nepovinné)</string>
+    <string name="seller_footer">Patička účtenky (nepovinné)</string>
+    <string name="seller_default_description">Výchozí popis zboží</string>
+    <string name="seller_default_description_hint">Použije se u prodeje zadaného jen částkou. Prázdné = Zboží.</string>
+    <string name="seller_account">Číslo účtu pro QR (nepovinné)</string>
+    <string name="seller_account_hint">IBAN nebo číslo účtu, např. 19-2000145399/0800</string>
+    <string name="seller_qr_message">Zpráva pro příjemce (nepovinné)</string>
+    <string name="seller_instant">Okamžitá platba</string>
+    <string name="seller_instant_hint">QR požádá banku o okamžitou platbu, pokud ji banka zákazníka umí.</string>
+    <string name="seller_save">Uložit</string>
+    <string name="seller_save_continue">Uložit a pokračovat</string>
+    <string name="seller_skip_account">Přeskočit účet</string>
+    <string name="seller_later">Vyplnit později</string>
+    <string name="seller_continue">Rozumím, pokračovat</string>
+    <string name="seller_warn_mod11">Číslo účtu je uloženo, ale neprojde kontrolou čísla (modulo 11). Zkontrolujte ho, než přijmete první platbu.</string>
+    <string name="seller_res_verify_only">Tato databáze slouží jen k ověření spojení, údaje se neukládají.</string>
+    <string name="seller_err_required">Povinné pole.</string>
+    <string name="seller_err_length">Nejvýše %1$d znaků.</string>
+    <string name="seller_err_chars">Obsahuje nepovolený znak.</string>
+    <string name="seller_err_format_ico">IČO má 8 číslic.</string>
+    <string name="seller_err_account_format">Neznámý tvar účtu. Zadejte IBAN nebo číslo ve tvaru 19-2000145399/0800.</string>
+    <string name="seller_err_account_not_cz">Podporujeme jen české účty (IBAN začínající CZ).</string>
+    <string name="seller_err_account_iban_length">Český IBAN má 24 znaků.</string>
+    <string name="seller_err_account_checksum">Číslo účtu neprojde kontrolou. Zkontrolujte překlepy.</string>
+    <string name="seller_err_account_digits">Číslo účtu má příliš málo nenulových číslic.</string>
+</resources>

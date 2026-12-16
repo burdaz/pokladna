@@ -164,6 +164,7 @@ fun OnboardingObsah(
                 KrokOnboardingu.ODPOVEDNOST -> Odpovednost(stav, akce)
                 KrokOnboardingu.CERTIFIKAT -> CertifikatKrok(cert, nazevSouboru, akce, souborMoc)
                 KrokOnboardingu.UDAJE -> UdajeKrok(stav, akce)
+                KrokOnboardingu.PRODEJCE -> Unit // vlastní obrazovka (ProdejceRoute)
             }
         }
         HlavniAkceKroku(krok, stav, cert, akce)
@@ -172,7 +173,7 @@ fun OnboardingObsah(
     stav.dialog?.let { DialogUdaju(it.varovani, it.neodeslanych, akce) }
 }
 
-private const val POCET_KROKU = 3
+private const val POCET_KROKU = 4
 
 @Composable
 private fun HlavniAkceKroku(
@@ -210,6 +211,8 @@ private fun HlavniAkceKroku(
                 enabled = !stav.prace,
             )
         }
+
+        KrokOnboardingu.PRODEJCE -> Unit
     }
 }
 

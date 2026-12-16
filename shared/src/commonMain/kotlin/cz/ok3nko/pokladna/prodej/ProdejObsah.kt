@@ -39,6 +39,7 @@ import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.jadro.KartaProdeje
 import cz.ok3nko.pokladna.jadro.StavProdeje
+import cz.ok3nko.pokladna.jadro.TypOperace
 import cz.ok3nko.pokladna.predvolby.Predvolba
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.card_onboarding_action
@@ -53,6 +54,7 @@ import cz.ok3nko.pokladna.resources.error_not_configured
 import cz.ok3nko.pokladna.resources.error_program
 import cz.ok3nko.pokladna.resources.error_restart_series
 import cz.ok3nko.pokladna.resources.error_time
+import cz.ok3nko.pokladna.resources.qr_unclear_text
 import cz.ok3nko.pokladna.resources.sale_cash
 import cz.ok3nko.pokladna.resources.sale_confirm_cash
 import cz.ok3nko.pokladna.resources.sale_exact
@@ -63,7 +65,7 @@ import cz.ok3nko.pokladna.resources.sale_loading_title
 import cz.ok3nko.pokladna.resources.sale_presets_add
 import cz.ok3nko.pokladna.resources.sale_presets_more
 import cz.ok3nko.pokladna.resources.sale_presets_title
-import cz.ok3nko.pokladna.resources.sale_qr_soon
+import cz.ok3nko.pokladna.resources.sale_qr
 import cz.ok3nko.pokladna.resources.sale_received
 import cz.ok3nko.pokladna.resources.sale_received_too_low
 import cz.ok3nko.pokladna.resources.sale_return
@@ -83,6 +85,7 @@ import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.formaty.formatCas
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** Akce obrazovky Prodej (volá ViewModel, navigace přichází z NavHostu). */
@@ -108,6 +111,7 @@ class ProdejAkce(
     val onDalsiPredvolby: () -> Unit,
     val onZavritPredvolby: () -> Unit,
     val onPridatPredvolby: () -> Unit,
+    val qr: ProdejQrAkce = ProdejQrAkce.Zadne,
 ) {
     companion object {
         val Zadne = ProdejAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
@@ -143,6 +147,7 @@ fun ProdejObsah(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce, modifie
                 )
             }
             StavovaKarta(uiState, akce)
+            QrKarty(uiState, akce.qr)
             PosledniTrzba(uiState, akce)
             if (povoleno) Kosik(uiState, akce)
         }
@@ -156,6 +161,7 @@ fun ProdejObsah(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce, modifie
     }
     if (uiState.sheetOtevren) HotoveSheet(uiState, akce)
     if (uiState.predvolbyVse) PredvolbySheet(uiState, akce)
+    QrDialogy(uiState, akce.qr)
 }
 
 @Composable
@@ -227,7 +233,10 @@ private fun StavovaKarta(uiState: ProdejUiState, akce: ProdejAkce) {
     when (val s = uiState.stavProdeje) {
         is StavProdeje.Nejasny -> KartaBlokace(
             titulek = stringResource(Res.string.sale_unclear_title),
-            text = stringResource(Res.string.sale_unclear_text),
+            // rezervace a zrušení QR nejsou „prodej“: text bez tvrzení, že se prodej uložil
+            text = stringResource(
+                if (s.typ == TypOperace.PRODEJ_HOTOVE) Res.string.sale_unclear_text else Res.string.qr_unclear_text,
+            ),
         ) {
             PrimaryActionButton(text = stringResource(Res.string.sale_verify_again), onClick = akce.onOverZnovu)
         }
@@ -426,12 +435,15 @@ private fun HlavniAkce(uiState: ProdejUiState, akce: ProdejAkce) {
         modifier = Modifier.fillMaxWidth().padding(bottom = rozmery.mezera),
         horizontalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
-        OutlinedButton(
-            onClick = {},
-            enabled = false,
-            modifier = Modifier.weight(1f).heightIn(min = rozmery.hlavniAkceVyska),
-        ) {
-            Text(text = stringResource(Res.string.sale_qr_soon), style = MaterialTheme.typography.labelMedium)
+        // QR jen v playgroundu (TODO U10a: v PRODUKCI skryté, dokud nebude dialog klonu pro RESTART_RADY)
+        if (uiState.qrZapnuto) {
+            OutlinedButton(
+                onClick = akce.qr.onQr,
+                enabled = uiState.lzeQr,
+                modifier = Modifier.weight(1f).heightIn(min = rozmery.hlavniAkceVyska),
+            ) {
+                Text(text = stringResource(Res.string.sale_qr), style = MaterialTheme.typography.labelLarge)
+            }
         }
         PrimaryActionButton(
             text = if (uiState.probiha) {
@@ -521,16 +533,16 @@ private fun VolbaPrijato(text: String, vybrano: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun textChyby(c: ChybaProdeje): String = stringResource(
-    when (c) {
-        ChybaProdeje.ZARIZENI_CEKA -> Res.string.error_device_waiting
-        ChybaProdeje.TREZOR -> Res.string.error_keystore
-        ChybaProdeje.CAS -> Res.string.error_time
-        ChybaProdeje.RESTART_RADY -> Res.string.error_restart_series
-        ChybaProdeje.NENAKONFIGUROVANO -> Res.string.error_not_configured
-        ChybaProdeje.NELZE_DOKONCIT -> Res.string.error_cannot_complete
-        ChybaProdeje.DB_NEDOSTUPNA -> Res.string.error_db
-        ChybaProdeje.CHYBA -> Res.string.error_generic
-        ChybaProdeje.CHYBA_PROGRAMU -> Res.string.error_program
-    },
-)
+internal fun textChyby(c: ChybaProdeje): String = stringResource(textChybyRes(c))
+
+internal fun textChybyRes(c: ChybaProdeje): StringResource = when (c) {
+    ChybaProdeje.ZARIZENI_CEKA -> Res.string.error_device_waiting
+    ChybaProdeje.TREZOR -> Res.string.error_keystore
+    ChybaProdeje.CAS -> Res.string.error_time
+    ChybaProdeje.RESTART_RADY -> Res.string.error_restart_series
+    ChybaProdeje.NENAKONFIGUROVANO -> Res.string.error_not_configured
+    ChybaProdeje.NELZE_DOKONCIT -> Res.string.error_cannot_complete
+    ChybaProdeje.DB_NEDOSTUPNA -> Res.string.error_db
+    ChybaProdeje.CHYBA -> Res.string.error_generic
+    ChybaProdeje.CHYBA_PROGRAMU -> Res.string.error_program
+}

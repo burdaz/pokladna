@@ -21,7 +21,6 @@ class PredvolbyJadroTest {
     private val med = PredvolbaRadek(1, "Med", Halere(18_000), true)
 
     private val nastaveni = object : NastaveniProdeje {
-        override val vychoziPopis = "Zboží"
         override val pomuckaVraceni = false
     }
 

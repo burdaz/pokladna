@@ -28,6 +28,14 @@ data object Nastaveni
 @Serializable
 data object Predvolby
 
+/** Nastavení › Prodejce a účet pro QR (docs/36 kap. 1). */
+@Serializable
+data object Prodejce
+
+/** QR platba nad otevřenou rezervací; argument je číslo dokladu (= VS), žádné tajemství (docs/36 kap. 5.3). */
+@Serializable
+data class QrPlatba(val poradCis: String)
+
 /** Jen v ladicím buildu – v release se trasa do grafu vůbec nepřidá (R22). */
 @Serializable
 data object Diagnostika

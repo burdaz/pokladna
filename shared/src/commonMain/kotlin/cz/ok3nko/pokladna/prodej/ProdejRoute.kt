@@ -20,6 +20,8 @@ fun ProdejRoute(
     onNastaveni: () -> Unit,
     onOnboarding: () -> Unit,
     onPredvolby: () -> Unit,
+    onQr: (String) -> Unit,
+    onNastaveniProdejce: () -> Unit,
     viewModel: ProdejViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -28,6 +30,8 @@ fun ProdejRoute(
     LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.priNavratuDoPopredi() }
     // jednorázová událost (přechod Probiha → Hotovo), ne stav: Potvrzení se po návratu znovu neotevře
     LaunchedEffect(viewModel) { viewModel.otevreniPotvrzeni.collect { onPotvrzeni(it) } }
+    // jednorázová událost: QR obrazovka po rezervaci nebo „Dokončit“
+    LaunchedEffect(viewModel) { viewModel.otevreniQr.collect { onQr(it) } }
     val kontext = platformniKontext()
     val akce = remember(viewModel, kontext) {
         ProdejAkce(
@@ -52,6 +56,19 @@ fun ProdejRoute(
             onDalsiPredvolby = viewModel::otevriPredvolby,
             onZavritPredvolby = viewModel::zavriPredvolby,
             onPridatPredvolby = onPredvolby,
+            qr = ProdejQrAkce(
+                onQr = viewModel::qr,
+                onZavriHlasku = viewModel::zavriHlaskuQr,
+                onNastaveniProdejce = onNastaveniProdejce,
+                onDokoncit = viewModel::dokonciQr,
+                onZrusit = viewModel::zeptejSeNaZruseniQr,
+                onPotvrditZruseni = viewModel::zrusQr,
+                onZavritZruseni = viewModel::zavriZruseniQr,
+                onPropadlaPrisla = viewModel::zeptejSeNaPropadlou,
+                onPotvrditPropadlou = viewModel::zaevidujPropadlou,
+                onZavritPropadlou = viewModel::zavriPropadlou,
+                onPropadlaNeprisla = viewModel::odmitniPropadlou,
+            ),
         )
     }
     ProdejObsah(uiState = uiState, test = test, akce = akce)

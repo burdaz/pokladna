@@ -1,0 +1,199 @@
+package cz.ok3nko.pokladna.qr
+
+import cz.ok3nko.pokladna.core.ZdraviDb
+import cz.ok3nko.pokladna.core.model.Halere
+import cz.ok3nko.pokladna.core.prodej.DuvodNeverohodnehoCasu
+import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
+import cz.ok3nko.pokladna.jadro.FakeJadro
+import cz.ok3nko.pokladna.jadro.FakeZdroj
+import cz.ok3nko.pokladna.jadro.ProdejRelace
+import cz.ok3nko.pokladna.jadro.StavProdeje
+import cz.ok3nko.pokladna.jadro.TypOperace
+import cz.ok3nko.pokladna.jadro.hotova
+import cz.ok3nko.pokladna.jadro.qrRezervace
+import cz.ok3nko.pokladna.jadro.testVm
+import cz.ok3nko.pokladna.prostredi.SestaveniInfo
+import cz.ok3nko.pokladna.prostredi.overeneProTest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class QrPlatbaViewModelTest {
+    private class S(
+        val vm: QrPlatbaViewModel,
+        val relace: ProdejRelace,
+        val jadro: FakeJadro,
+        val udalosti: MutableList<UdalostQr>,
+    )
+
+    private fun TestScope.sestav(j: FakeJadro = FakeJadro(), otevrena: Boolean = true): S {
+        if (otevrena) j.prodej.rezervace = qrRezervace()
+        val zdroj = FakeZdroj(j)
+        val relace = ProdejRelace(zdroj, backgroundScope)
+        val vm = QrPlatbaViewModel("2710000002", zdroj, relace, SestaveniInfo(overeneProTest(true)))
+        val udalosti = mutableListOf<UdalostQr>()
+        backgroundScope.launch { vm.udalosti.collect { udalosti += it } }
+        return S(vm, relace, j, udalosti)
+    }
+
+    @Test
+    fun nactePripravenyQrSCastkouVsAUctem() = testVm {
+        val s = sestav()
+        val st = s.vm.uiState.value
+        assertFalse(st.nacitam)
+        val qr = assertNotNull(st.qr)
+        assertEquals("2710000002", qr.vs)
+        assertEquals("19-2000145399/0800", qr.ucet)
+        assertTrue(st.lzeJednat)
+        assertTrue(st.test)
+    }
+
+    @Test
+    fun rezervaceUzNeniOtevrenaJeChyba() = testVm {
+        val s = sestav(otevrena = false)
+        assertEquals(ChybaQr.NENI_OTEVRENA, s.vm.uiState.value.chyba)
+        assertNull(s.vm.uiState.value.qr)
+    }
+
+    @Test
+    fun bezUctuJeChybaSOdkazem() = testVm {
+        val j = FakeJadro()
+        j.prodej.sestav = ProdejVysledek.Ok(VysledekQrPlatby.UcetNenastaven)
+        val s = sestav(j)
+        assertEquals(ChybaQr.UCET_NENASTAVEN, s.vm.uiState.value.chyba)
+        // Zrušit zůstává dostupné (rezervace existuje), Zaplaceno ne
+        assertFalse(s.vm.uiState.value.lzeJednat)
+        assertNotNull(s.vm.uiState.value.rezervace)
+    }
+
+    @Test
+    fun zpetUkazeDialogANezahodiRezervaci() = testVm {
+        val s = sestav()
+        s.vm.zpet()
+        assertEquals(DialogQr.ZPET, s.vm.uiState.value.dialog)
+        assertEquals(0, s.jadro.prodej.zrusena.size)
+        s.vm.zavriDialog() // Zůstat
+        assertNull(s.vm.uiState.value.dialog)
+        assertNotNull(s.jadro.prodej.rezervace)
+    }
+
+    @Test
+    fun zaplacenoVyzadujePotvrzeniAPakOtevrePotvrzeni() = testVm {
+        val s = sestav()
+        s.vm.zaplaceno()
+        assertEquals(DialogQr.ZAPLACENO, s.vm.uiState.value.dialog)
+        assertEquals(0, s.jadro.prodej.pocetZaplaceno)
+        s.vm.potvrdZaplaceno()
+        assertEquals(1, s.jadro.prodej.pocetZaplaceno)
+        assertEquals(listOf(Triple("2710000002", Halere(10_000), Halere(0))), s.jadro.prodej.zaplacenoVolani)
+        assertEquals(listOf<UdalostQr>(UdalostQr.Potvrzeni(5)), s.udalosti)
+        val h = assertIs<StavProdeje.Hotovo>(s.relace.stav.value)
+        assertEquals(TypOperace.QR_ZAPLACENO, h.typ)
+    }
+
+    @Test
+    fun zrusitVraciDoProdejeAZrusiRezervaci() = testVm {
+        val s = sestav()
+        s.vm.zeptejSeNaZruseni()
+        assertEquals(DialogQr.ZRUSIT, s.vm.uiState.value.dialog)
+        s.vm.zrus()
+        assertEquals(listOf("2710000002"), s.jadro.prodej.zrusena)
+        assertEquals(listOf<UdalostQr>(UdalostQr.ZpetDoProdeje), s.udalosti)
+    }
+
+    @Test
+    fun neverohodnyCasHlasiPozdniEvidenciARezervaceZustava() = testVm {
+        val s = sestav()
+        s.jadro.prodej.zaplaceno = ProdejVysledek.NeverohodnyCas(DuvodNeverohodnehoCasu.PRED_CASEM_FS, null)
+        s.vm.potvrdZaplaceno()
+        assertEquals(HlaskaZaplaceno.NEVEROHODNY_CAS, s.vm.uiState.value.hlaska)
+        assertNotNull(s.jadro.prodej.rezervace)
+        assertFalse(s.vm.uiState.value.zrusitSkryto)
+        assertTrue(s.udalosti.isEmpty())
+        // po zavření hlášky lze Zaplaceno zopakovat
+        s.vm.zavriHlasku()
+        s.jadro.prodej.zaplaceno = ProdejVysledek.Ok(hotova(5, "2710000002"))
+        s.vm.potvrdZaplaceno()
+        assertEquals(listOf<UdalostQr>(UdalostQr.Potvrzeni(5)), s.udalosti)
+    }
+
+    @Test
+    fun restartRadySkryjeZrusit() = testVm {
+        val s = sestav()
+        s.jadro.prodej.zaplaceno = ProdejVysledek.RestartRady
+        s.vm.potvrdZaplaceno()
+        val st = s.vm.uiState.value
+        assertEquals(HlaskaZaplaceno.RESTART_RADY, st.hlaska)
+        assertTrue(st.zrusitSkryto)
+    }
+
+    @Test
+    fun ostatniVysledkyMajiSvouHlasku() = testVm {
+        val ocekavane = listOf(
+            ProdejVysledek.UzVyrizeno("2710000009") to HlaskaZaplaceno.UZ_VYRIZENO,
+            ProdejVysledek.NesouladCastky to HlaskaZaplaceno.NESOULAD_CASTKY,
+            ProdejVysledek.RezervaceNeplatna to HlaskaZaplaceno.REZERVACE_NEPLATNA,
+            ProdejVysledek.JenOvereni to HlaskaZaplaceno.JEN_OVERENI,
+            ProdejVysledek.Nenakonfigurovano to HlaskaZaplaceno.NENAKONFIGUROVANO,
+            ProdejVysledek.NeplatnaData to HlaskaZaplaceno.NELZE_DOKONCIT,
+        )
+        for ((vysledek, hlaska) in ocekavane) {
+            val s = sestav()
+            s.jadro.prodej.zaplaceno = vysledek
+            s.vm.potvrdZaplaceno()
+            assertEquals(hlaska, s.vm.uiState.value.hlaska)
+        }
+    }
+
+    @Test
+    fun dbNedostupnaPoZaplacenoBezNoveTrzbyJeHlaska() = testVm {
+        val s = sestav()
+        s.jadro.prodej.zaplaceno = ProdejVysledek.DbNedostupna(ZdraviDb.POSKOZENA)
+        s.vm.potvrdZaplaceno()
+        assertEquals(HlaskaZaplaceno.DB_NEDOSTUPNA, s.vm.uiState.value.hlaska)
+        assertNotNull(s.jadro.prodej.rezervace)
+    }
+
+    @Test
+    fun chybaPoZaplacenoSNovouTrzbouOtevrePotvrzeni() = testVm {
+        val s = sestav()
+        s.jadro.prodej.zaplaceno = ProdejVysledek.Chyba("x")
+        s.jadro.prodej.posledniPoZaplaceno = ProdejVysledek.Ok(hotova(8, "2710000002"))
+        s.vm.potvrdZaplaceno()
+        assertEquals(listOf<UdalostQr>(UdalostQr.Potvrzeni(8)), s.udalosti)
+    }
+
+    @Test
+    fun nejasnyVysledekBlokujeAkceANabidneOveritZnovu() = testVm {
+        val s = sestav()
+        s.jadro.prodej.vyjimkaPriZaplaceno = IllegalStateException("x")
+        s.vm.potvrdZaplaceno()
+        val st = s.vm.uiState.value
+        assertTrue(st.nejasny)
+        assertFalse(st.lzeJednat)
+        // commit proběhl: po ověření se otevře Potvrzení
+        s.jadro.prodej.vyjimkaPriZaplaceno = null
+        s.jadro.prodej.posledni = ProdejVysledek.Ok(hotova(9, "2710000002"))
+        s.vm.overZnovu()
+        assertEquals(listOf<UdalostQr>(UdalostQr.Potvrzeni(9)), s.udalosti)
+    }
+
+    @Test
+    fun zaplacenoKdyzBeziJinaOperaceHlasiObsazeno() = testVm {
+        val s = sestav()
+        // jiná operace s tržbou čeká na ověření (Nejasny prodeje)
+        s.jadro.prodej.vyjimkaPriProdeji = IllegalStateException("x")
+        s.relace.prodejHotove(listOf(cz.ok3nko.pokladna.jadro.polozka()), Halere(10_000))
+        assertIs<StavProdeje.Nejasny>(s.relace.stav.value)
+        s.vm.potvrdZaplaceno()
+        assertEquals(HlaskaZaplaceno.OBSAZENO, s.vm.uiState.value.hlaska)
+        assertEquals(0, s.jadro.prodej.pocetZaplaceno)
+    }
+}

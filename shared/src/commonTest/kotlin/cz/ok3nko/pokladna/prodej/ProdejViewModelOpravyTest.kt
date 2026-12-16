@@ -29,9 +29,7 @@ class ProdejViewModelOpravyTest {
     }
 
     private val med = Predvolba(1, "Med", Halere(18_000))
-    private val popis = object : NastaveniProdeje {
-        override val vychoziPopis = "Zboží"
-    }
+    private val popis = object : NastaveniProdeje {}
 
     private fun TestScope.sestav(j: FakeJadro = FakeJadro()): Triple<ProdejViewModel, ProdejRelace, FakeJadro> {
         val zdroj = FakeZdroj(j)
@@ -94,7 +92,7 @@ class ProdejViewModelOpravyTest {
         vm.zadej("100")
         vm.otevriHotove()
         vm.potvrditHotove()
-        assertEquals(StavProdeje.Probiha, relace.stav.value)
+        assertEquals(StavProdeje.Probiha(), relace.stav.value)
         vm.viewModelScope.cancel() // zavření obrazovky
         j.prodej.brana!!.complete(Unit)
         runCurrent()
