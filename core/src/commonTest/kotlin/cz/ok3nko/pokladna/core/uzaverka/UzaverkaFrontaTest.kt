@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.core.uzaverka
 
+import cz.ok3nko.pokladna.core.db.cekejNa
 import cz.ok3nko.pokladna.core.db.dotazLong
 import cz.ok3nko.pokladna.core.db.h
 import cz.ok3nko.pokladna.core.db.ok
@@ -59,6 +60,9 @@ class UzaverkaFrontaTest {
         naIo { c.uzaverky.navrh() }
         val po1 = c.pokusy().size
         assertTrue(po1 >= 1)
+        // StavFronty se přepočítává asynchronně (notifikace DB, scope fronty): `stav.value` hned po návratu `navrh`
+        // ještě backoff mít nemusí → počkat (reálný čas, korutiny DB běží na IO)
+        cekejNa { c.fronta.stav.value.backoffDoMs != null }
         assertNotNull(c.fronta.stav.value.backoffDoMs, "po NEDORUCENO běží globální backoff")
         // další návrh hned po neúspěchu: backoff platí, žádný nový pokus
         val n = assertIs<UzaverkaVysledek.Ok<NavrhUzaverky>>(naIo { c.uzaverky.navrh() }).hodnota
