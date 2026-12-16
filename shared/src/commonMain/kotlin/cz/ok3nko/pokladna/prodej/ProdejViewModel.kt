@@ -3,6 +3,7 @@ package cz.ok3nko.pokladna.prodej
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
+import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.epochSecondsNow
 import cz.ok3nko.pokladna.cas.NastaveniCasuUi
 import cz.ok3nko.pokladna.cas.OvladaniNastaveniCasu
@@ -52,6 +53,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Řádek košíku; částky v haléřích (v 4c-1 vždy celé Kč). [volna] = částka z číselníku (výchozí popis), odebírá se
@@ -90,8 +92,12 @@ data class ProdejUiState(
     val predvolbyVse: Boolean = false,
     /** Tlačítko „Nastavit čas“ a/nebo návod (docs/36 kap. 2.1). */
     val nastaveniCasu: NastaveniCasuUi = NastaveniCasuUi.Zadne,
-    /** Tlačítko QR se ukazuje jen v playgroundu (TODO U10a: v PRODUKCI skryté, docs/36 kap. 1.1). */
+    /** Tlačítko QR se ukazuje jen v playgroundu (v PRODUKCI až po stráži `zrusQr` v core, docs/36 kap. 1.1). */
     val qrZapnuto: Boolean = false,
+    /** „Zkusit zapsat značku“ právě běží (karta `ZNACKA`). */
+    val znackaBezi: Boolean = false,
+    /** Poslední pokus o zápis značky neuspěl (`false` z core). */
+    val znackaSelhala: Boolean = false,
     val qrHlaska: HlaskaQr? = null,
     val nedokoncenaQr: NedokoncenaQrKarta? = null,
     val propadleQr: List<PropadlaQrKarta> = emptyList(),
@@ -149,7 +155,7 @@ class ProdejViewModel(
     private val nastaveni: NastaveniProdeje,
     private val logger: Logger? = null,
     spoustec: SpousteciNastaveni? = null,
-    /** TODO U10a: QR se v PRODUKCI nezapíná (RESTART_RADY bez dialogu klonu); zatím jen `jeLadici`. */
+    /** QR jen v PLAYGROUNDU (podle prostředí otevřené DB); v PRODUKCI až po stráži `zrusQr` v core. */
     private val qrZapnuto: Boolean = false,
     /** Popis položky zadané jen částkou, když ho prodejce nemá (text z Compose resources, docs/06 kap. 5.3). */
     private val vychoziPopisZdroj: suspend () -> String = { "" },
@@ -178,6 +184,8 @@ class ProdejViewModel(
         val dialogPropadla: PropadlaQrKarta? = null,
         val dialogZrusitQr: NedokoncenaQrKarta? = null,
         val dialogNeprisla: PropadlaQrKarta? = null,
+        val znackaBezi: Boolean = false,
+        val znackaSelhala: Boolean = false,
     )
 
     private class Externi(
@@ -310,7 +318,7 @@ class ProdejViewModel(
     private fun externiZJadra(j: Jadro): Flow<Externi> {
         val pokladna = flow { emit(pokladnaExistuje(j)) }
         val zaklad = combine(j.zdravi, j.rozhodnutiZarizeni, j.upozorneni, j.cas, j.fronta.stav) { z, r, u, c, f ->
-            VstupPripravenosti(z, r != null, u, c, f, null)
+            VstupPripravenosti(z, r != null, u, c, f, null, produkce = j.prostredi == EetEnvironment.PRODUKCE)
         }
         return combine(zaklad, pokladna, j.upozorneni) { v, p, u ->
             val vstup = v.copy(pokladnaExistuje = p)
@@ -353,6 +361,8 @@ class ProdejViewModel(
             predvolbyVse = l.predvolbyVse && e.pripravenost?.prodejPovolen == true,
             nastaveniCasu = nc,
             qrZapnuto = qrZapnuto,
+            znackaBezi = l.znackaBezi,
+            znackaSelhala = l.znackaSelhala,
             qrHlaska = l.qrHlaska,
             nedokoncenaQr = nedokoncena(l, e.upozorneni),
             rezervaceKosiku = vazbaPlati(l),
@@ -566,6 +576,26 @@ class ProdejViewModel(
     }
 
     private fun hlaska(h: HlaskaQr) = lokalni.update { it.copy(qrHlaska = h) }
+
+    /**
+     * Karta `ZNACKA`: „Zkusit zapsat značku“ (`core.zkusZapsatZnacku`). `true` → karta zmizí sama (core aktualizuje
+     * `upozorneni`); `false` → hláška, zápis se zopakuje i při dalším otevření. Dvojí ťuk se zahodí.
+     */
+    fun zkusZapsatZnacku() {
+        val j = (zdroj.stav.value as? StavJadra.Otevreno)?.jadro ?: return
+        if (lokalni.value.znackaBezi) return
+        lokalni.update { it.copy(znackaBezi = true, znackaSelhala = false) }
+        viewModelScope.launch {
+            val ok = try {
+                j.zarizeni.zkusZapsatZnacku()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
+                false
+            }
+            lokalni.update { it.copy(znackaBezi = false, znackaSelhala = !ok) }
+        }
+    }
 
     fun zavriHlaskuQr() = lokalni.update { it.copy(qrHlaska = null) }
 

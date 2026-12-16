@@ -18,9 +18,11 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -68,6 +70,7 @@ import cz.ok3nko.pokladna.resources.cert_warn_oid
 import cz.ok3nko.pokladna.resources.common_cancel
 import cz.ok3nko.pokladna.resources.common_confirm
 import cz.ok3nko.pokladna.resources.common_continue
+import cz.ok3nko.pokladna.resources.dev_incomplete_confirm
 import cz.ok3nko.pokladna.resources.error_db
 import cz.ok3nko.pokladna.resources.error_generic
 import cz.ok3nko.pokladna.resources.error_time
@@ -76,11 +79,34 @@ import cz.ok3nko.pokladna.resources.onb_cert_text
 import cz.ok3nko.pokladna.resources.onb_cert_title
 import cz.ok3nko.pokladna.resources.onb_confirm_title
 import cz.ok3nko.pokladna.resources.onb_data_title
+import cz.ok3nko.pokladna.resources.onb_dev_change_answer
+import cz.ok3nko.pokladna.resources.onb_dev_create
+import cz.ok3nko.pokladna.resources.onb_dev_exclusion_note
+import cz.ok3nko.pokladna.resources.onb_dev_last_number
+import cz.ok3nko.pokladna.resources.onb_dev_last_number_invalid
+import cz.ok3nko.pokladna.resources.onb_dev_load
+import cz.ok3nko.pokladna.resources.onb_dev_no
+import cz.ok3nko.pokladna.resources.onb_dev_question
+import cz.ok3nko.pokladna.resources.onb_dev_title
+import cz.ok3nko.pokladna.resources.onb_dev_used_z
+import cz.ok3nko.pokladna.resources.onb_dev_yes
+import cz.ok3nko.pokladna.resources.onb_dev_z_exhausted
+import cz.ok3nko.pokladna.resources.onb_dev_z_incomplete
+import cz.ok3nko.pokladna.resources.onb_dev_z_none
+import cz.ok3nko.pokladna.resources.onb_dev_z_proposal
+import cz.ok3nko.pokladna.resources.onb_dev_z_title
 import cz.ok3nko.pokladna.resources.onb_field_eic
 import cz.ok3nko.pokladna.resources.onb_field_invalid
 import cz.ok3nko.pokladna.resources.onb_field_register
 import cz.ok3nko.pokladna.resources.onb_field_unit
 import cz.ok3nko.pokladna.resources.onb_go_to_sale
+import cz.ok3nko.pokladna.resources.onb_prod_cert_required
+import cz.ok3nko.pokladna.resources.onb_prod_cert_text
+import cz.ok3nko.pokladna.resources.onb_prod_data_next
+import cz.ok3nko.pokladna.resources.onb_prod_eic_hint
+import cz.ok3nko.pokladna.resources.onb_prod_id_register_hint
+import cz.ok3nko.pokladna.resources.onb_prod_previous_set_aside
+import cz.ok3nko.pokladna.resources.onb_prod_responsibility_text
 import cz.ok3nko.pokladna.resources.onb_res_closed
 import cz.ok3nko.pokladna.resources.onb_res_needs_confirm
 import cz.ok3nko.pokladna.resources.onb_res_new_register_id
@@ -88,11 +114,13 @@ import cz.ok3nko.pokladna.resources.onb_res_not_allowed
 import cz.ok3nko.pokladna.resources.onb_res_stale
 import cz.ok3nko.pokladna.resources.onb_res_tag_not_written
 import cz.ok3nko.pokladna.resources.onb_res_tag_pending
+import cz.ok3nko.pokladna.resources.onb_res_tag_pending_prod
 import cz.ok3nko.pokladna.resources.onb_res_z_exhausted
 import cz.ok3nko.pokladna.resources.onb_res_z_taken
 import cz.ok3nko.pokladna.resources.onb_responsibility_text
 import cz.ok3nko.pokladna.resources.onb_responsibility_title
 import cz.ok3nko.pokladna.resources.onb_result_title
+import cz.ok3nko.pokladna.resources.onb_save
 import cz.ok3nko.pokladna.resources.onb_save_activate
 import cz.ok3nko.pokladna.resources.onb_save_start
 import cz.ok3nko.pokladna.resources.onb_skip
@@ -103,6 +131,8 @@ import cz.ok3nko.pokladna.resources.onb_warn_eic_checksum
 import cz.ok3nko.pokladna.resources.onb_warn_eic_unsent
 import cz.ok3nko.pokladna.resources.onb_warn_unit_unassigned
 import cz.ok3nko.pokladna.resources.onb_warn_unsent
+import cz.ok3nko.pokladna.resources.tag_retry
+import cz.ok3nko.pokladna.resources.tag_retry_failed
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PlnaAkce
@@ -133,6 +163,16 @@ class OnboardingAkce(
     val onPotvrditVarovaniUdaju: () -> Unit,
     val onZrusitDialogUdaju: () -> Unit,
     val onPokracovat: () -> Unit,
+    val onZkusZnacku: () -> Unit = {},
+    // PRODUKCE: Zařízení a volba Z (U10a)
+    val onOdpovedDrive: (Boolean) -> Unit = {},
+    val onDrivePouzitaZ: (String) -> Unit = {},
+    val onPosledniCislo: (String) -> Unit = {},
+    val onNactiVolbu: () -> Unit = {},
+    val onVyberZ: (Int) -> Unit = {},
+    val onPotvrdNeuplnou: (Boolean) -> Unit = {},
+    val onZmenOdpoved: () -> Unit = {},
+    val onZaloz: () -> Unit = {},
 ) {
     companion object {
         val Zadne = OnboardingAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
@@ -149,31 +189,55 @@ fun OnboardingObsah(
     akce: OnboardingAkce,
     modifier: Modifier = Modifier,
     souborMoc: Boolean = false,
+    /** Krok otevřený z Nastavení / z testu spojení: bez čísla kroku v záhlaví a s tlačítkem „Uložit“. */
+    oprava: Boolean = false,
 ) {
     val rozmery = PokladnaTheme.rozmery
     Column(
         modifier = modifier.fillMaxSize().safeDrawingPadding().padding(rozmery.okraj),
         verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
-        ObrazovkaHlavicka(stringResource(Res.string.onb_step, krok.ordinal + 1, POCET_KROKU), akce.onZpet)
+        val titulek = if (oprava) {
+            stringResource(
+                if (krok ==
+                    KrokOnboardingu.CERTIFIKAT
+                ) {
+                    Res.string.onb_cert_title
+                } else {
+                    Res.string.onb_data_title
+                },
+            )
+        } else {
+            stringResource(Res.string.onb_step, krok.ordinal + 1, POCET_KROKU_ONBOARDINGU)
+        }
+        ObrazovkaHlavicka(titulek, akce.onZpet)
         Column(
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
         ) {
             when (krok) {
                 KrokOnboardingu.ODPOVEDNOST -> Odpovednost(stav, akce)
-                KrokOnboardingu.CERTIFIKAT -> CertifikatKrok(cert, nazevSouboru, akce, souborMoc)
-                KrokOnboardingu.UDAJE -> UdajeKrok(stav, akce)
-                KrokOnboardingu.PRODEJCE -> Unit // vlastní obrazovka (ProdejceRoute)
+
+                KrokOnboardingu.CERTIFIKAT -> CertifikatKrok(cert, nazevSouboru, akce, souborMoc, stav.produkce)
+
+                KrokOnboardingu.UDAJE -> if (stav.produkce && stav.faze == FazeUdaju.ZARIZENI) {
+                    ZarizeniKrok(stav, akce)
+                } else {
+                    UdajeKrok(stav, akce)
+                }
+
+                // vlastní obrazovky (ProdejceRoute, TestSpojeniKrokRoute)
+                KrokOnboardingu.PRODEJCE, KrokOnboardingu.OVERENI -> Unit
             }
         }
-        HlavniAkceKroku(krok, stav, cert, akce)
+        HlavniAkceKroku(krok, stav, cert, akce, oprava)
     }
     cert.dialog?.let { DialogCertifikatu(it.varovani, it.neodeslanychJinyEic, akce) }
     stav.dialog?.let { DialogUdaju(it.varovani, it.neodeslanych, akce) }
 }
 
-private const val POCET_KROKU = 4
+/** Počet kroků onboardingu: odpovědnost, certifikát, údaje (v PRODUKCI i zařízení), prodejce, test spojení. */
+const val POCET_KROKU_ONBOARDINGU = 5
 
 @Composable
 private fun HlavniAkceKroku(
@@ -181,19 +245,21 @@ private fun HlavniAkceKroku(
     stav: OnboardingUiState,
     cert: CertifikatUiState,
     akce: OnboardingAkce,
+    oprava: Boolean,
 ) {
     when (krok) {
         KrokOnboardingu.ODPOVEDNOST -> PrimaryActionButton(
             text = stringResource(Res.string.common_continue),
             onClick = akce.onDale,
-            enabled = stav.odpovednostPotvrzena,
+            enabled = stav.odpovednostPotvrzena && !stav.prace,
         )
 
         KrokOnboardingu.CERTIFIKAT -> if (cert.aktivovano) {
             PrimaryActionButton(stringResource(Res.string.common_continue), akce.onDale)
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2)) {
-                SekundarniAkce(stringResource(Res.string.onb_skip), akce.onPreskocit)
+                // PRODUKCE: certifikát je povinný, krok nejde přeskočit
+                if (!stav.produkce) SekundarniAkce(stringResource(Res.string.onb_skip), akce.onPreskocit)
                 PrimaryActionButton(
                     text = stringResource(Res.string.onb_save_activate),
                     onClick = akce.onAktivovat,
@@ -202,24 +268,70 @@ private fun HlavniAkceKroku(
             }
         }
 
-        KrokOnboardingu.UDAJE -> if (stav.vysledek == VysledekUdaju.ZNACKA_ZAPISUJE_SE) {
+        KrokOnboardingu.UDAJE -> HlavniAkceUdaju(stav, akce, oprava)
+
+        KrokOnboardingu.PRODEJCE, KrokOnboardingu.OVERENI -> Unit
+    }
+}
+
+private val ZNACKOVE_VYSLEDKY = setOf(
+    VysledekUdaju.ZNACKA_ZAPISUJE_SE,
+    VysledekUdaju.ZNACKA_NEZAPSANA,
+    VysledekUdaju.ZNACKA_ZATIM_NE,
+)
+
+@Composable
+private fun HlavniAkceUdaju(stav: OnboardingUiState, akce: OnboardingAkce, oprava: Boolean) {
+    val zakladani = stav.produkce && !stav.uprava
+    val znacka = stav.vysledek in ZNACKOVE_VYSLEDKY
+    when {
+        // pokladna je založená, značka čeká: zkusit zapsat, nebo pokračovat na Prodej (stojí, dokud se nezapíše)
+        znacka && stav.uprava -> Column(verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2)) {
+            SekundarniAkce(stringResource(Res.string.tag_retry), akce.onZkusZnacku, enabled = !stav.prace)
             PrimaryActionButton(stringResource(Res.string.onb_go_to_sale), akce.onPokracovat)
-        } else {
-            PrimaryActionButton(
-                text = stringResource(Res.string.onb_save_start),
-                onClick = akce.onUlozit,
-                enabled = !stav.prace,
-            )
         }
 
-        KrokOnboardingu.PRODEJCE -> Unit
+        // `ZnackaNezapsana` před založením: po zápisu se znovu zadá Založit
+        znacka -> PrimaryActionButton(stringResource(Res.string.tag_retry), akce.onZkusZnacku, enabled = !stav.prace)
+
+        !zakladani -> PrimaryActionButton(
+            text = stringResource(if (oprava) Res.string.onb_save else Res.string.onb_save_start),
+            onClick = akce.onUlozit,
+            enabled = !stav.prace,
+        )
+
+        stav.faze == FazeUdaju.FORMULAR -> PrimaryActionButton(
+            text = stringResource(Res.string.onb_prod_data_next),
+            onClick = akce.onUlozit,
+            enabled = !stav.prace && stav.certifikatAktivni == true,
+        )
+
+        stav.zarizeni.volba == null -> PrimaryActionButton(
+            text = stringResource(Res.string.onb_dev_load),
+            onClick = akce.onNactiVolbu,
+            enabled = !stav.prace && stav.zarizeni.drivePouzivano != null,
+        )
+
+        else -> PrimaryActionButton(
+            text = stringResource(Res.string.onb_dev_create),
+            onClick = akce.onZaloz,
+            enabled = !stav.prace && stav.zarizeni.lzeZalozit,
+        )
     }
 }
 
 @Composable
 private fun Odpovednost(stav: OnboardingUiState, akce: OnboardingAkce) {
     Text(stringResource(Res.string.onb_responsibility_title), style = MaterialTheme.typography.headlineSmall)
-    Text(stringResource(Res.string.onb_responsibility_text), style = MaterialTheme.typography.bodyLarge)
+    Text(
+        stringResource(
+            if (stav.produkce) Res.string.onb_prod_responsibility_text else Res.string.onb_responsibility_text,
+        ),
+        style = MaterialTheme.typography.bodyLarge,
+    )
+    if (stav.predchoziOdlozena) {
+        StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.onb_prod_previous_set_aside))
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -233,11 +345,20 @@ private fun Odpovednost(stav: OnboardingUiState, akce: OnboardingAkce) {
 }
 
 @Composable
-private fun CertifikatKrok(cert: CertifikatUiState, nazevSouboru: String?, akce: OnboardingAkce, souborMoc: Boolean) {
+private fun CertifikatKrok(
+    cert: CertifikatUiState,
+    nazevSouboru: String?,
+    akce: OnboardingAkce,
+    souborMoc: Boolean,
+    produkce: Boolean,
+) {
     // heslo v TextFieldState (ne v String), po předání se vymaže; známé omezení: IME/Compose paměť negarantuje
     val heslo = remember { TextFieldState() }
     Text(stringResource(Res.string.onb_cert_title), style = MaterialTheme.typography.headlineSmall)
-    Text(stringResource(Res.string.onb_cert_text), style = MaterialTheme.typography.bodyLarge)
+    Text(
+        stringResource(if (produkce) Res.string.onb_prod_cert_text else Res.string.onb_cert_text),
+        style = MaterialTheme.typography.bodyLarge,
+    )
     if (cert.aktivovano) {
         StavovyPruh(UrovenStavu.OK, stringResource(Res.string.cert_activated))
         cert.aktivovanoInfo.forEach { StavovyPruh(UrovenStavu.INFO, textVarovaniCertifikatu(it)) }
@@ -268,16 +389,18 @@ private fun CertifikatKrok(cert: CertifikatUiState, nazevSouboru: String?, akce:
         )
     }
     cert.chyba?.let { StavovyPruh(UrovenStavu.CHYBA, textChybyCertifikatu(it)) }
-    StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.onb_cert_skip_warning))
+    if (!produkce) StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.onb_cert_skip_warning))
 }
 
 @Composable
 private fun UdajeKrok(stav: OnboardingUiState, akce: OnboardingAkce) {
     Text(stringResource(Res.string.onb_data_title), style = MaterialTheme.typography.headlineSmall)
     if (stav.certifikatAktivni == false) {
-        StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.onb_cert_skip_warning))
+        val text = if (stav.produkce) Res.string.onb_prod_cert_required else Res.string.onb_cert_skip_warning
+        StavovyPruh(if (stav.produkce) UrovenStavu.CHYBA else UrovenStavu.VAROVANI, stringResource(text))
     }
     PoleText(stav.formular.eic, akce.onEic, Res.string.onb_field_eic, PoleUdaju.EIC in stav.chybnaPole)
+    if (stav.produkce) Text(stringResource(Res.string.onb_prod_eic_hint), style = MaterialTheme.typography.bodyMedium)
     PoleText(
         stav.formular.idJednotky,
         akce.onIdJednotky,
@@ -286,12 +409,132 @@ private fun UdajeKrok(stav: OnboardingUiState, akce: OnboardingAkce) {
         KeyboardType.Number,
     )
     PoleText(stav.formular.idPokl, akce.onIdPokl, Res.string.onb_field_register, PoleUdaju.ID_POKL in stav.chybnaPole)
+    if (stav.produkce) {
+        Text(stringResource(Res.string.onb_prod_id_register_hint), style = MaterialTheme.typography.bodyMedium)
+    }
+    VysledekUdajuKarta(stav)
+}
+
+@Composable
+private fun VysledekUdajuKarta(stav: OnboardingUiState) {
     stav.vysledek?.let {
         KartaBlokace(
             titulek = stringResource(Res.string.onb_result_title),
-            text = stringResource(textVysledkuUdaju(it)),
+            text = stringResource(textVysledkuUdaju(it, stav.produkce)),
             uroven = if (it == VysledekUdaju.ZNACKA_ZAPISUJE_SE) UrovenStavu.VAROVANI else UrovenStavu.CHYBA,
         )
+    }
+}
+
+@Composable
+private fun ZarizeniKrok(stav: OnboardingUiState, akce: OnboardingAkce) {
+    val z = stav.zarizeni
+    Text(stringResource(Res.string.onb_dev_title), style = MaterialTheme.typography.headlineSmall)
+    if (z.volba == null) OtazkaDrive(z, akce, stav.prace) else VolbaZObsah(z, akce, stav.prace)
+    VysledekUdajuKarta(stav)
+}
+
+@Composable
+private fun OtazkaDrive(z: ZarizeniUiState, akce: OnboardingAkce, prace: Boolean) {
+    Text(stringResource(Res.string.onb_dev_question), style = MaterialTheme.typography.titleLarge)
+    // bez výchozí odpovědi: dokud obsluha nevybere, tlačítko dole zůstává zakázané; během práce jsou vstupy zakázané
+    VolbaRadek(stringResource(Res.string.onb_dev_no), z.drivePouzivano == false, !prace) { akce.onOdpovedDrive(false) }
+    VolbaRadek(stringResource(Res.string.onb_dev_yes), z.drivePouzivano == true, !prace) { akce.onOdpovedDrive(true) }
+    if (z.drivePouzivano == true) {
+        OutlinedTextField(
+            value = z.drivePouzitaZ,
+            onValueChange = akce.onDrivePouzitaZ,
+            enabled = !prace,
+            label = { Text(stringResource(Res.string.onb_dev_used_z)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = z.posledniCislo,
+            onValueChange = akce.onPosledniCislo,
+            enabled = !prace,
+            label = { Text(stringResource(Res.string.onb_dev_last_number)) },
+            isError = z.posledniNeplatne,
+            supportingText = if (z.posledniNeplatne) {
+                ({ Text(stringResource(Res.string.onb_dev_last_number_invalid)) })
+            } else {
+                null
+            },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.onb_dev_exclusion_note))
+    }
+}
+
+@Composable
+private fun VolbaZObsah(z: ZarizeniUiState, akce: OnboardingAkce, prace: Boolean) {
+    val volba = z.volba ?: return
+    Text(stringResource(Res.string.onb_dev_z_title), style = MaterialTheme.typography.titleLarge)
+    if (volba.volnaZ.isEmpty()) {
+        StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.onb_dev_z_exhausted))
+    } else {
+        // `navrhZ()` je náhodný: návrh se losuje jednou při načtení volby (ViewModel), tady se jen ukazuje výběr
+        if (z.vybraneZ != null) {
+            Text(stringResource(Res.string.onb_dev_z_proposal, z.vybraneZ), style = MaterialTheme.typography.bodyLarge)
+        } else if (z.vyzadujePotvrzeni) {
+            StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.onb_dev_z_none))
+        }
+        volba.volnaZ.chunked(CHIPU_V_RADE).forEach { rada ->
+            Row(horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2)) {
+                rada.forEach { cislo ->
+                    FilterChip(
+                        selected = z.vybraneZ == cislo,
+                        enabled = !prace,
+                        onClick = { akce.onVyberZ(cislo) },
+                        label = { Text(cislo.toString(), style = MaterialTheme.typography.titleMedium) },
+                        modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
+                    )
+                }
+            }
+        }
+        if (z.vyzadujePotvrzeni) {
+            StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.onb_dev_z_incomplete))
+            VolbaRadekCheckbox(
+                text = stringResource(Res.string.dev_incomplete_confirm),
+                zaskrtnuto = z.potvrzeniNeuplne,
+                enabled = !prace,
+            ) { akce.onPotvrdNeuplnou(it) }
+        }
+        Text(stringResource(Res.string.onb_prod_id_register_hint), style = MaterialTheme.typography.bodyMedium)
+    }
+    SekundarniAkce(stringResource(Res.string.onb_dev_change_answer), akce.onZmenOdpoved, enabled = !prace)
+}
+
+private const val CHIPU_V_RADE = 5
+
+@Composable
+private fun VolbaRadek(text: String, vybrano: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska)
+            .clickable(enabled = enabled, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = vybrano, onClick = onClick, enabled = enabled)
+        Text(text, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun VolbaRadekCheckbox(text: String, zaskrtnuto: Boolean, enabled: Boolean, onZmena: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska)
+            .clickable(enabled = enabled) { onZmena(!zaskrtnuto) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = zaskrtnuto, onCheckedChange = onZmena, enabled = enabled)
+        Text(text, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -378,17 +621,30 @@ private fun textVarovaniUdaju(v: VarovaniUdaju) = when (v) {
     VarovaniUdaju.EIC_JINY_NEZ_CERTIFIKAT -> Res.string.onb_warn_eic_cert
 }
 
-private fun textVysledkuUdaju(v: VysledekUdaju) = when (v) {
-    VysledekUdaju.ZNACKA_ZAPISUJE_SE -> Res.string.onb_res_tag_pending
+private fun textVysledkuUdaju(v: VysledekUdaju, produkce: Boolean) = when (v) {
+    VysledekUdaju.ZNACKA_ZAPISUJE_SE ->
+        if (produkce) Res.string.onb_res_tag_pending_prod else Res.string.onb_res_tag_pending
+
     VysledekUdaju.NEAKTUALNI -> Res.string.onb_res_stale
+
     VysledekUdaju.Z_NENI_VOLNE -> Res.string.onb_res_z_taken
+
     VysledekUdaju.Z_VYCERPANO -> Res.string.onb_res_z_exhausted
+
     VysledekUdaju.ID_POKL_MUSI_BYT_NOVE -> Res.string.onb_res_new_register_id
+
     VysledekUdaju.ZNACKA_NEZAPSANA -> Res.string.onb_res_tag_not_written
+
+    VysledekUdaju.ZNACKA_ZATIM_NE -> Res.string.tag_retry_failed
+
     VysledekUdaju.NEVEROHODNY_CAS -> Res.string.error_time
+
     VysledekUdaju.NEPOVOLENO -> Res.string.onb_res_not_allowed
+
     VysledekUdaju.ZAVRENO -> Res.string.onb_res_closed
+
     VysledekUdaju.CHYBA -> Res.string.error_generic
+
     VysledekUdaju.VYZADUJE_POTVRZENI -> Res.string.onb_res_needs_confirm
 }
 

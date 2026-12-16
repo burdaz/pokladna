@@ -33,6 +33,8 @@ import cz.ok3nko.pokladna.resources.card_keystore_text
 import cz.ok3nko.pokladna.resources.card_keystore_title
 import cz.ok3nko.pokladna.resources.card_onboarding_text
 import cz.ok3nko.pokladna.resources.card_onboarding_title
+import cz.ok3nko.pokladna.resources.card_tag_text
+import cz.ok3nko.pokladna.resources.card_tag_title
 import cz.ok3nko.pokladna.resources.card_time_text
 import cz.ok3nko.pokladna.resources.card_time_title
 import cz.ok3nko.pokladna.resources.common_understood
@@ -261,6 +263,7 @@ internal fun textyKarty(k: KartaProdeje): Pair<StringResource, StringResource> =
     KartaProdeje.DB_NEDOSTUPNA -> Res.string.card_db_title to Res.string.card_db_text
     KartaProdeje.ZARIZENI_CEKA -> Res.string.card_device_title to Res.string.card_device_text
     KartaProdeje.TREZOR -> Res.string.card_keystore_title to Res.string.card_keystore_text
+    KartaProdeje.ZNACKA -> Res.string.card_tag_title to Res.string.card_tag_text
     KartaProdeje.ONBOARDING -> Res.string.card_onboarding_title to Res.string.card_onboarding_text
     KartaProdeje.CAS_BLOKUJE -> Res.string.card_time_title to Res.string.card_time_text
     KartaProdeje.PROSTREDI_NEPOVOLENO -> Res.string.card_environment_title to Res.string.card_environment_text

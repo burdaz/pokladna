@@ -18,11 +18,10 @@ import cz.ok3nko.pokladna.resources.evidence_io
 import cz.ok3nko.pokladna.resources.evidence_locked
 import cz.ok3nko.pokladna.resources.evidence_migration
 import cz.ok3nko.pokladna.resources.evidence_newer
+import cz.ok3nko.pokladna.resources.evidence_production_closed
 import cz.ok3nko.pokladna.resources.evidence_title
 import cz.ok3nko.pokladna.resources.sale_loading_text
 import cz.ok3nko.pokladna.resources.start_loading
-import cz.ok3nko.pokladna.resources.start_production_text
-import cz.ok3nko.pokladna.resources.start_production_title
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.SdiletLogTlacitko
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
@@ -47,12 +46,6 @@ fun StartObsah(stav: StartStav, modifier: Modifier = Modifier) {
                 uroven = UrovenStavu.INFO,
             )
 
-            StartStav.ProdukceNedostupna -> KartaBlokace(
-                titulek = stringResource(Res.string.start_production_title),
-                text = stringResource(Res.string.start_production_text),
-                uroven = UrovenStavu.VAROVANI,
-            )
-
             StartStav.BlokaceDb -> KartaBlokace(
                 titulek = stringResource(Res.string.card_db_title),
                 text = stringResource(Res.string.card_db_text),
@@ -73,4 +66,5 @@ private fun textEvidence(d: DruhChybyEvidence) = when (d) {
     DruhChybyEvidence.NOVEJSI_SCHEMA -> Res.string.evidence_newer
     DruhChybyEvidence.MIGRACE_SELHALA -> Res.string.evidence_migration
     DruhChybyEvidence.OBECNA -> Res.string.evidence_generic
+    DruhChybyEvidence.OSTRY_PROVOZ_NEDOSTUPNY -> Res.string.evidence_production_closed
 }

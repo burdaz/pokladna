@@ -80,7 +80,7 @@
     <string name="seller_row_title">Údaje prodejce a účet pro QR</string>
     <string name="seller_row_hint">Jméno, adresa, číslo účtu a výchozí popis zboží</string>
     <string name="seller_title">Údaje prodejce</string>
-    <string name="seller_onb_title">Krok 4 z 4 · Prodejce a účet pro QR</string>
+    <string name="seller_onb_title">Krok %1$d z %2$d · Prodejce a účet pro QR</string>
     <string name="seller_onb_intro">Jméno a adresa jsou povinné (potřebuje je účtenka). Číslo účtu můžete doplnit i později v Nastavení; bez něj nepůjde platit přes QR.</string>
     <string name="seller_loading">Načítám údaje prodejce…</string>
     <string name="seller_load_failed">Údaje prodejce se nepodařilo načíst. Zkuste to znovu.</string>

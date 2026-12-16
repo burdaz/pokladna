@@ -178,7 +178,7 @@ private fun odchylkaFs(k: KartaCasuUi): String {
 
 private fun datumACas(epochS: Long): String = "${formatDatum(epochS)} ${formatCas(epochS)}"
 
-private fun textHlasky(h: HlaskaCasu) = when (h) {
+internal fun textHlasky(h: HlaskaCasu) = when (h) {
     HlaskaCasu.OBSAZENO -> Res.string.time_msg_busy
     HlaskaCasu.STAV_ZMENEN -> Res.string.time_msg_changed
     HlaskaCasu.DB -> Res.string.time_msg_db

@@ -12,6 +12,9 @@ enum class KartaProdeje {
     DB_NEDOSTUPNA,
     ZARIZENI_CEKA,
     TREZOR,
+
+    /** Značka zařízení se nezapsala (blokující `ZnackaNezapsana`): karta s „Zkusit zapsat značku“. */
+    ZNACKA,
     ONBOARDING,
     CAS_BLOKUJE,
     PROSTREDI_NEPOVOLENO,
@@ -55,6 +58,8 @@ data class VstupPripravenosti(
     val fronta: StavFronty,
     /** `null` = ještě nepřečteno (pak se onboarding neposuzuje). */
     val pokladnaExistuje: Boolean?,
+    /** Prostředí otevřené DB je PRODUKCE (ne typ buildu). */
+    val produkce: Boolean = false,
 )
 
 data class Pripravenost(val karta: KartaProdeje?, val pruhy: List<PruhProdeje>) {
@@ -69,11 +74,22 @@ fun pripravenostProdeje(v: VstupPripravenosti): Pripravenost = Pripravenost(kart
 
 private fun karta(v: VstupPripravenosti): KartaProdeje? = when {
     v.zdravi != ZdraviDb.OK -> KartaProdeje.DB_NEDOSTUPNA
+
     v.rozhodnutiZarizeniCeka -> KartaProdeje.ZARIZENI_CEKA
-    v.upozorneni.any { it.blokujeTrezor() } -> KartaProdeje.TREZOR
+
+    v.upozorneni.any { it is UpozorneniPriOtevreni.TrezorNedostupny && it.blokuje } -> KartaProdeje.TREZOR
+
+    v.upozorneni.any { it is UpozorneniPriOtevreni.ZnackaNezapsana && it.blokuje } -> KartaProdeje.ZNACKA
+
     v.pokladnaExistuje == false -> KartaProdeje.ONBOARDING
+
     v.cas.blokujeProdej -> KartaProdeje.CAS_BLOKUJE
+
     Blokace.PROSTREDI_NEPOVOLENO in v.fronta.blokace -> KartaProdeje.PROSTREDI_NEPOVOLENO
+
+    // fail-closed: v PRODUKCI do prvního přepočtu fronty (blokace ještě neznámé) se neprodává; PG beze změny
+    v.produkce && !v.fronta.prepocteno -> KartaProdeje.PROSTREDI_NEPOVOLENO
+
     else -> null
 }
 

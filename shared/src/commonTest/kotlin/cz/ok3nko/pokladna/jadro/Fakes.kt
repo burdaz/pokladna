@@ -1,10 +1,14 @@
 package cz.ok3nko.pokladna.jadro
 
+import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.certifikat.VarovaniCertifikatu
 import cz.ok3nko.eet.crypto.NactenyP12
 import cz.ok3nko.pokladna.core.KonfiguracePokladny
 import cz.ok3nko.pokladna.core.OdpovediOnboardingu
+import cz.ok3nko.pokladna.core.OdpovediVolby
+import cz.ok3nko.pokladna.core.PotvrzeniZarizeni
 import cz.ok3nko.pokladna.core.RozhodnutiZarizeni
+import cz.ok3nko.pokladna.core.RucniVylouceni
 import cz.ok3nko.pokladna.core.UdajePokladny
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.VarovaniUdaju
@@ -28,6 +32,8 @@ import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.nastaveni.NastaveniPokladny
 import cz.ok3nko.pokladna.core.nastaveni.UdajeProdejce
 import cz.ok3nko.pokladna.core.nastaveni.VysledekProdejce
+import cz.ok3nko.pokladna.core.overeni.OvereniSpojeni
+import cz.ok3nko.pokladna.core.overeni.VysledekOvereniSpojeni
 import cz.ok3nko.pokladna.core.predvolby.PredvolbyVysledek
 import cz.ok3nko.pokladna.core.prodej.NazvyDoplnku
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
@@ -466,6 +472,88 @@ class FakePredvolby(vararg pocatek: PredvolbaRadek) : PredvolbyPristup {
     }
 }
 
+/** Fake volby Z a klonu (U10a): zaznamenává volání, výsledky se nastavují. */
+class FakeZarizeni : ZarizeniPristup {
+    /** Volba vrácená z `nactiVolbuZ`; `null` = `Neaktualni`. */
+    var volba: VolbaZ? = VolbaZ(emptyList(), emptyList(), listOf(1, 2, 3, 4, 5, 6, 7, 8, 9))
+    var zalozVysledek: ZmenaZVysledek = ZmenaZVysledek.Zmeneno(true)
+    var zvolVysledek: ZmenaZVysledek = ZmenaZVysledek.Zmeneno(true)
+    var puvodniVysledek: PotvrzeniZarizeni = PotvrzeniZarizeni.Potvrzeno(true)
+    val nactenoRucne = mutableListOf<RucniVylouceni>()
+    val zalozeno = mutableListOf<ZalozeniVolani>()
+    val zvolenoZ = mutableListOf<ZvolZVolani>()
+    val poradi = mutableListOf<String>()
+    var pocetPuvodni = 0
+
+    class ZalozeniVolani(
+        val udaje: UdajePokladny,
+        val z: Int,
+        val onboarding: OdpovediOnboardingu,
+        val potvrzena: Set<VarovaniUdaju>,
+    )
+
+    class ZvolZVolani(val z: Int, val idPokl: String, val odpovedi: OdpovediVolby)
+
+    val nactenoR = mutableListOf<RozhodnutiZarizeni?>()
+
+    /** Je-li nastaveno, `nactiVolbuZ` čeká na dokončení (test souběhu). */
+    var branaNacti: CompletableDeferred<Unit>? = null
+
+    override suspend fun nactiVolbuZ(r: RozhodnutiZarizeni?, rucne: RucniVylouceni): VolbaZ? {
+        nactenoRucne += rucne
+        nactenoR += r
+        branaNacti?.await()
+        return volba
+    }
+
+    override suspend fun zalozPokladnu(
+        volba: VolbaZ,
+        udaje: UdajePokladny,
+        z: Int,
+        onboarding: OdpovediOnboardingu,
+        potvrzenaVarovani: Set<VarovaniUdaju>,
+    ): ZmenaZVysledek {
+        zalozeno += ZalozeniVolani(udaje, z, onboarding, potvrzenaVarovani)
+        return zalozVysledek
+    }
+
+    override suspend fun zvolZ(volba: VolbaZ, z: Int, idPokl: String, odpovedi: OdpovediVolby): ZmenaZVysledek {
+        poradi += "zvolZ"
+        zvolenoZ += ZvolZVolani(z, idPokl, odpovedi)
+        return zvolVysledek
+    }
+
+    var znackaVysledek = true
+    var pocetZnacka = 0
+
+    /** Je-li nastaveno, `zkusZapsatZnacku` čeká na dokončení (tlačítko zakázané během běhu). */
+    var branaZnacka: CompletableDeferred<Unit>? = null
+
+    override suspend fun zkusZapsatZnacku(): Boolean {
+        pocetZnacka++
+        branaZnacka?.await()
+        return znackaVysledek
+    }
+
+    override suspend fun potvrdPuvodniTelefon(r: RozhodnutiZarizeni): PotvrzeniZarizeni {
+        pocetPuvodni++
+        return puvodniVysledek
+    }
+}
+
+/** Fake testu spojení: výsledek se nastavuje, [brana] drží test „v běhu“. */
+class FakeOvereni : OvereniSpojeni {
+    var vysledek: VysledekOvereniSpojeni = VysledekOvereniSpojeni.Ok(EetEnvironment.PLAYGROUND, emptyList(), 120)
+    var brana: CompletableDeferred<Unit>? = null
+    var pocet = 0
+
+    override suspend fun overSpojeni(): VysledekOvereniSpojeni {
+        pocet++
+        brana?.await()
+        return vysledek
+    }
+}
+
 class FakeJadro(
     override val prodej: FakeProdej = FakeProdej(),
     override val predvolby: FakePredvolby = FakePredvolby(),
@@ -473,7 +561,10 @@ class FakeJadro(
     override val fronta: FakeFronta = FakeFronta(),
     override val certifikaty: FakeCertifikaty = FakeCertifikaty(),
     override val nastaveni: FakeNastaveni = FakeNastaveni(),
+    override val zarizeni: FakeZarizeni = FakeZarizeni(),
+    override val overeni: FakeOvereni = FakeOvereni(),
 ) : Jadro {
+    override var prostredi: EetEnvironment = EetEnvironment.PLAYGROUND
     val casFlow = MutableStateFlow(StavCasu.NEOVERENO)
     val zdraviFlow = MutableStateFlow(ZdraviDb.OK)
     val rozhodnutiFlow = MutableStateFlow<RozhodnutiZarizeni?>(null)

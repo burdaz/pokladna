@@ -51,9 +51,11 @@ import cz.ok3nko.pokladna.resources.common_understood
 import cz.ok3nko.pokladna.resources.error_cannot_complete
 import cz.ok3nko.pokladna.resources.error_db
 import cz.ok3nko.pokladna.resources.error_device_waiting
+import cz.ok3nko.pokladna.resources.error_environment_closed
 import cz.ok3nko.pokladna.resources.error_generic
 import cz.ok3nko.pokladna.resources.error_keystore
 import cz.ok3nko.pokladna.resources.error_not_configured
+import cz.ok3nko.pokladna.resources.error_paid_before_restart
 import cz.ok3nko.pokladna.resources.error_program
 import cz.ok3nko.pokladna.resources.error_restart_series
 import cz.ok3nko.pokladna.resources.error_time
@@ -80,6 +82,8 @@ import cz.ok3nko.pokladna.resources.sale_to_pay
 import cz.ok3nko.pokladna.resources.sale_unclear_text
 import cz.ok3nko.pokladna.resources.sale_unclear_title
 import cz.ok3nko.pokladna.resources.sale_verify_again
+import cz.ok3nko.pokladna.resources.tag_retry
+import cz.ok3nko.pokladna.resources.tag_retry_failed
 import cz.ok3nko.pokladna.resources.time_open_settings
 import cz.ok3nko.pokladna.ui.components.CastkaText
 import cz.ok3nko.pokladna.ui.components.FrontaChip
@@ -93,6 +97,9 @@ import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+
+/** Stav tlačítka „Zkusit zapsat značku“ na kartě `ZNACKA`. */
+internal data class StavZnacky(val bezi: Boolean = false, val selhala: Boolean = false)
 
 /** Akce obrazovky Prodej (volá ViewModel, navigace přichází z NavHostu). */
 class ProdejAkce(
@@ -120,6 +127,8 @@ class ProdejAkce(
     val qr: ProdejQrAkce = ProdejQrAkce.Zadne,
     /** Karta času a potvrzovací dialog bez PINu (docs/36 kap. 3.2). */
     val cas: AkceCasu = AkceCasu.Zadne,
+    /** Karta `ZNACKA`: „Zkusit zapsat značku“. */
+    val onZkusZnacku: () -> Unit = {},
 ) {
     companion object {
         val Zadne = ProdejAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
@@ -246,7 +255,13 @@ private fun StavovaKarta(uiState: ProdejUiState, akce: ProdejAkce) {
 
         // karta času z `overCas` (s údaji a potvrzením) nahrazuje obecnou kartu „Zkontrolujte datum a čas“
         karta != null && !(karta == KartaProdeje.CAS_BLOKUJE && uiState.cas.blokuje) ->
-            KartaPripravenosti(karta, akce, uiState.nastaveniCasu, akce.onNastavitCas)
+            KartaPripravenosti(
+                karta,
+                akce,
+                uiState.nastaveniCasu,
+                akce.onNastavitCas,
+                StavZnacky(uiState.znackaBezi, uiState.znackaSelhala),
+            )
     }
     when (val s = uiState.stavProdeje) {
         is StavProdeje.Nejasny -> KartaBlokace(
@@ -289,6 +304,7 @@ private fun KartaPripravenosti(
     akce: ProdejAkce,
     nastaveniCasu: NastaveniCasuUi,
     onNastavitCas: () -> Unit,
+    znacka: StavZnacky = StavZnacky(),
 ) {
     val (titulek, text) = textyKarty(karta)
     KartaBlokace(titulek = stringResource(titulek), text = stringResource(text)) {
@@ -301,6 +317,15 @@ private fun KartaPripravenosti(
             )
 
             KartaProdeje.CAS_BLOKUJE -> AkceNastaveniCasu(nastaveniCasu, onNastavitCas)
+
+            KartaProdeje.ZNACKA -> {
+                if (znacka.selhala) Text(stringResource(Res.string.tag_retry_failed))
+                SekundarniAkce(
+                    text = stringResource(Res.string.tag_retry),
+                    onClick = akce.onZkusZnacku,
+                    enabled = !znacka.bezi,
+                )
+            }
 
             KartaProdeje.ZARIZENI_CEKA, KartaProdeje.TREZOR -> Unit
         }
@@ -575,4 +600,6 @@ internal fun textChybyRes(c: ChybaProdeje): StringResource = when (c) {
     ChybaProdeje.DB_NEDOSTUPNA -> Res.string.error_db
     ChybaProdeje.CHYBA -> Res.string.error_generic
     ChybaProdeje.CHYBA_PROGRAMU -> Res.string.error_program
+    ChybaProdeje.PROSTREDI_NEPOVOLENO -> Res.string.error_environment_closed
+    ChybaProdeje.ZAPLACENO_PRED_RESTARTEM -> Res.string.error_paid_before_restart
 }

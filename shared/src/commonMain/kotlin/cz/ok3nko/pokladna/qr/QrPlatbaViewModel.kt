@@ -58,6 +58,12 @@ enum class HlaskaZaplaceno {
 
     /** Jiná operace běží nebo čeká na ověření. */
     OBSAZENO,
+
+    /** Brána B-2 (PRODUKCE před fází 5): tržba nevznikne. */
+    PROSTREDI_NEPOVOLENO,
+
+    /** `zrusQr` odmítnuto: platba byla potvrzena před restartem řady; Zrušit je skryté, nabídne se Zaplaceno. */
+    ZAPLACENO_PRED_RESTARTEM,
 }
 
 /** Dialogy QR obrazovky; Zpět nikdy nezahodí rezervaci (docs/36 kap. 5.3). */
@@ -344,12 +350,17 @@ class QrPlatbaViewModel(
     private fun zobrazVysledek(v: ProdejVysledek<Any?>) {
         val h = naHlasku(v)
         if (v is ProdejVysledek.NeverohodnyCas) cas.prijmi(v)
-        lokalni.update { it.copy(hlaska = h, zrusitSkryto = it.zrusitSkryto || h == HlaskaZaplaceno.RESTART_RADY) }
+        lokalni.update { it.copy(hlaska = h, zrusitSkryto = it.zrusitSkryto || skryjeZrusit(h)) }
         // rezervace už není otevřená / platba už je vyřízená: QR se skryje a ukáže se „QR už neplatí“
         if (h == HlaskaZaplaceno.REZERVACE_NEPLATNA || h == HlaskaZaplaceno.UZ_VYRIZENO) nacti()
     }
 
-    private fun naHlasku(v: ProdejVysledek<Any?>): HlaskaZaplaceno = when (v) {
+    private fun skryjeZrusit(h: HlaskaZaplaceno) =
+        h == HlaskaZaplaceno.RESTART_RADY || h == HlaskaZaplaceno.ZAPLACENO_PRED_RESTARTEM
+
+    internal fun naHlasku(v: ProdejVysledek<Any?>): HlaskaZaplaceno = when (v) {
+        ProdejVysledek.ProstrediNepovoleno -> HlaskaZaplaceno.PROSTREDI_NEPOVOLENO
+        ProdejVysledek.ZaplacenoPredRestartem -> HlaskaZaplaceno.ZAPLACENO_PRED_RESTARTEM
         is ProdejVysledek.NeverohodnyCas -> HlaskaZaplaceno.NEVEROHODNY_CAS
         ProdejVysledek.RestartRady -> HlaskaZaplaceno.RESTART_RADY
         is ProdejVysledek.UzVyrizeno -> HlaskaZaplaceno.UZ_VYRIZENO

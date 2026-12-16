@@ -25,8 +25,6 @@
 
     <!-- Start, chyby evidence -->
     <string name="start_loading">Načítám…</string>
-    <string name="start_production_title">Ostrý provoz zatím není dostupný</string>
-    <string name="start_production_text">Ostrý provoz zatím není v této verzi dostupný. Tržby se neevidují.</string>
     <string name="evidence_title">Evidence neběží</string>
     <string name="evidence_locked">Odemkněte telefon a otevřete aplikaci znovu.</string>
     <string name="evidence_damaged">Databáze se poškodila a byla odložena. Neodeslané tržby mohou být v odložené kopii.</string>
@@ -213,6 +211,7 @@
     <string name="onb_field_register">ID pokladny</string>
     <string name="onb_field_invalid">Neplatná hodnota</string>
     <string name="onb_save_start">ULOŽIT A ZAČÍT</string>
+    <string name="onb_save">ULOŽIT</string>
     <string name="onb_go_to_sale">POKRAČOVAT NA PRODEJ</string>
     <string name="onb_result_title">Údaje se nepodařilo uložit</string>
     <string name="onb_confirm_title">Potvrďte údaje</string>
@@ -221,7 +220,7 @@
     <string name="onb_warn_eic_unsent">Neodeslané tržby patří jinému EIČ.</string>
     <string name="onb_warn_eic_cert">EIČ se liší od EIČ v certifikátu.</string>
     <string name="onb_warn_unsent">Počet neodeslaných tržeb: %1$d.</string>
-    <string name="onb_res_tag_pending">Prodej čeká na zápis značky zařízení. Aplikace zápis zopakuje.</string>
+    <string name="onb_res_tag_pending">Prodej čeká na zápis značky zařízení. Zkuste ji zapsat tlačítkem níže; zápis se zopakuje i při dalším otevření aplikace.</string>
     <string name="onb_res_stale">Údaje se mezitím změnily, zkuste to znovu.</string>
     <string name="onb_res_z_taken">Číslo zařízení už je obsazené.</string>
     <string name="onb_res_z_exhausted">Čísla zařízení jsou vyčerpána.</string>

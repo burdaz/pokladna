@@ -10,7 +10,11 @@ import kotlinx.serialization.Serializable
 data object Start
 
 @Serializable
-data class Onboarding(val krok: KrokOnboardingu)
+data class Onboarding(
+    val krok: KrokOnboardingu,
+    /** Krok otevřený z výsledku testu spojení: po uložení se vrátit zpět, ne pokračovat dalšími kroky. */
+    val zpetPoDokonceni: Boolean = false,
+)
 
 @Serializable
 data object Prodej

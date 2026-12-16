@@ -32,6 +32,8 @@ fun OnboardingRoute(
     krok: KrokOnboardingu,
     onZpet: (() -> Unit)?,
     onDale: () -> Unit,
+    onEvidenceNebezi: () -> Unit,
+    oprava: Boolean = false,
     viewModel: OnboardingViewModel = koinViewModel(),
     certVm: CertifikatViewModel = koinViewModel(),
 ) {
@@ -64,11 +66,26 @@ fun OnboardingRoute(
     }
     LaunchedEffect(krok) { if (krok == KrokOnboardingu.UDAJE) viewModel.nactiUdaje() }
     LaunchedEffect(stav.hotovo) { if (stav.hotovo) onDale() }
-    val akce = remember(viewModel, certVm) {
+    // jednorázové události odpovědnosti: DB otevřena → další krok; otevření selhalo → karta „Evidence neběží“
+    LaunchedEffect(stav.odpovednostHotova) {
+        if (stav.odpovednostHotova) {
+            viewModel.odpovednostSpotrebovana()
+            onDale()
+        }
+    }
+    LaunchedEffect(stav.evidenceNebezi) {
+        if (stav.evidenceNebezi) {
+            viewModel.odpovednostSpotrebovana()
+            onEvidenceNebezi()
+        }
+    }
+    // v části Zařízení vede Zpět na formulář údajů, ne z obrazovky
+    val vZarizeni = stav.faze == FazeUdaju.ZARIZENI
+    val akce = remember(viewModel, certVm, onZpet, vZarizeni) {
         OnboardingAkce(
-            onZpet = onZpet,
+            onZpet = if (vZarizeni) viewModel::zpetNaFormular else onZpet,
             onOdpovednost = viewModel::potvrdOdpovednost,
-            onDale = onDale,
+            onDale = if (krok == KrokOnboardingu.ODPOVEDNOST) viewModel::pokracujPoOdpovednosti else onDale,
             onVybratP12 = { picker.launch() },
             onNactiP12 = { heslo ->
                 val s = soubor
@@ -94,7 +111,16 @@ fun OnboardingRoute(
             onPotvrditVarovaniUdaju = viewModel::potvrdVarovani,
             onZrusitDialogUdaju = viewModel::zrusDialog,
             onPokracovat = viewModel::pokracuj,
+            onZkusZnacku = viewModel::zkusZapsatZnacku,
+            onOdpovedDrive = viewModel::odpovedDrive,
+            onDrivePouzitaZ = viewModel::zmenDrivePouzitaZ,
+            onPosledniCislo = viewModel::zmenPosledniCislo,
+            onNactiVolbu = viewModel::nactiVolbu,
+            onVyberZ = viewModel::vyberZ,
+            onPotvrdNeuplnou = viewModel::potvrdNeuplnou,
+            onZmenOdpoved = viewModel::zmenOdpoved,
+            onZaloz = viewModel::zaloz,
         )
     }
-    OnboardingObsah(krok, stav, cert, nazev, akce, souborMoc = souborMoc)
+    OnboardingObsah(krok, stav, cert, nazev, akce, souborMoc = souborMoc, oprava = oprava)
 }

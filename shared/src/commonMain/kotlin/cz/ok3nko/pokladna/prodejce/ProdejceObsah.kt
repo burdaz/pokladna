@@ -25,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import cz.ok3nko.pokladna.core.konfigurace.ChybaUctu
 import cz.ok3nko.pokladna.core.nastaveni.ChybaPoleProdejce
+import cz.ok3nko.pokladna.onboarding.KrokOnboardingu
+import cz.ok3nko.pokladna.onboarding.POCET_KROKU_ONBOARDINGU
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_try_again
 import cz.ok3nko.pokladna.resources.error_db
@@ -103,7 +105,15 @@ fun ProdejceObsah(stav: ProdejceUiState, onboarding: Boolean, akce: ProdejceAkce
         verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
         ObrazovkaHlavicka(
-            stringResource(if (onboarding) Res.string.seller_onb_title else Res.string.seller_title),
+            if (onboarding) {
+                stringResource(
+                    Res.string.seller_onb_title,
+                    KrokOnboardingu.PRODEJCE.ordinal + 1,
+                    POCET_KROKU_ONBOARDINGU,
+                )
+            } else {
+                stringResource(Res.string.seller_title)
+            },
             akce.onZpet,
         )
         Column(
