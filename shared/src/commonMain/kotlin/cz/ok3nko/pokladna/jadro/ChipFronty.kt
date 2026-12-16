@@ -58,8 +58,15 @@ fun chipFronty(f: StavFronty, zdravi: ZdraviDb = ZdraviDb.OK): ChipFronty = when
     !f.prepocteno && zdravi != ZdraviDb.OK -> ChipFronty.ZasahNutny
     !f.prepocteno -> ChipFronty.Zjistuji
     f.po48h > 0 || f.odmitnute > 0 || f.blokace.isNotEmpty() -> ChipFronty.ZasahNutny
-    f.po24h > 0 || f.opakovana8 > 0 -> ChipFronty.CekaPres24h(maxOf(f.po24h, f.opakovana8))
+    f.cekajiciPres24h() > 0 || f.opakovana8 > 0 -> ChipFronty.CekaPres24h(maxOf(f.cekajiciPres24h(), f.opakovana8))
     f.cekajici > 0 -> ChipFronty.Ceka(f.cekajici)
     f.posledniPrijeti != null -> ChipFronty.VseEvidovano
     else -> ChipFronty.NicNeceka
 }
+
+/**
+ * Tržby čekající skutečně přes 24 h (R7). `core` záměrně počítá do `po24h` i tržby s časem v budoucnosti (hodiny byly
+ * napřed; pojistka F5, docs/28 kap. 8.1); UI je ukazuje zvlášť ([StavFronty.vBudoucnosti]), aby varování 24 h
+ * netvrdilo, že tržba čeká den. Varování 48 h ([StavFronty.po48h]) zůstává podle skutečného stáří.
+ */
+fun StavFronty.cekajiciPres24h(): Int = (po24h - vBudoucnosti).coerceAtLeast(0)

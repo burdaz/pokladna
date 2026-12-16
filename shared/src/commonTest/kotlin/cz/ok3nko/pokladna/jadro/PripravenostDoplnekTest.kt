@@ -20,6 +20,24 @@ class PripravenostDoplnekTest {
     }
 
     @Test
+    fun trzbaVBudoucnostiJeSamostatnyPruhNe24h() {
+        // F5: po24h z core obsahuje i tržby v budoucnosti; pruh 24 h je bez nich, budoucnost zvlášť
+        val r = p(StavFronty.POCATECNI.copy(cekajici = 2, po24h = 2, vBudoucnosti = 1))
+        val pruh = r.pruhy.single() as PruhProdeje.Fronta
+        assertEquals(1, pruh.po24h)
+        assertEquals(1, pruh.vBudoucnosti)
+    }
+
+    @Test
+    fun jenBudoucnostStaciNaPruh() {
+        val r = p(StavFronty.POCATECNI.copy(cekajici = 1, po24h = 1, vBudoucnosti = 1))
+        val pruh = r.pruhy.single() as PruhProdeje.Fronta
+        assertEquals(0, pruh.po24h)
+        assertEquals(1, pruh.vBudoucnosti)
+        assertTrue(pruh.maDuvod)
+    }
+
+    @Test
     fun podpisPredaCasAutomatickehoPokusu() {
         val r = p(StavFronty.POCATECNI.copy(blokace = setOf(Blokace.PODPIS), podpisAutomatPo = 1_800_000_000))
         assertEquals(1_800_000_000L, (r.pruhy.single() as PruhProdeje.Fronta).podpisAutomatPo)

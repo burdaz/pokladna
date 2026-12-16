@@ -19,6 +19,7 @@ import cz.ok3nko.pokladna.cas.KartaCasu
 import cz.ok3nko.pokladna.core.cas.PasmoCasu
 import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.jadro.BarvaChipu
+import cz.ok3nko.pokladna.jadro.cekajiciPres24h
 import cz.ok3nko.pokladna.prodej.AkceNastaveniCasu
 import cz.ok3nko.pokladna.prodej.textBlokaceSPoznamkou
 import cz.ok3nko.pokladna.resources.Res
@@ -95,7 +96,13 @@ fun StavEetObsah(uiState: StavEetUiState, akce: StavEetAkce, modifier: Modifier 
                     textChipu(uiState.chip, uiState.test),
                 )
                 Text(
-                    text = stringResource(Res.string.eet_counts, f.cekajici, f.odmitnute, f.po24h, f.vBudoucnosti),
+                    text = stringResource(
+                        Res.string.eet_counts,
+                        f.cekajici,
+                        f.odmitnute,
+                        f.cekajiciPres24h(),
+                        f.vBudoucnosti,
+                    ),
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 Text(

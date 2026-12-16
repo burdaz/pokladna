@@ -44,6 +44,7 @@ import cz.ok3nko.pokladna.resources.notice_migration
 import cz.ok3nko.pokladna.resources.notice_tag_pending
 import cz.ok3nko.pokladna.resources.notice_time_after_confirm
 import cz.ok3nko.pokladna.resources.notice_trezor
+import cz.ok3nko.pokladna.resources.queue_future
 import cz.ok3nko.pokladna.resources.queue_over_24h
 import cz.ok3nko.pokladna.resources.queue_over_48h
 import cz.ok3nko.pokladna.resources.queue_rejected
@@ -146,6 +147,12 @@ private fun PruhFronty(p: PruhProdeje.Fronta) {
     }
     if (p.opakovana8 > 0) {
         StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.queue_repeated_8, p.opakovana8))
+    }
+    if (p.vBudoucnosti > 0) {
+        StavovyPruh(
+            UrovenStavu.INFO,
+            pluralStringResource(Res.plurals.queue_future, p.vBudoucnosti, p.vBudoucnosti),
+        )
     }
 }
 

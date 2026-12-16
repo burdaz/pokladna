@@ -99,6 +99,12 @@
     <string name="notice_deferred_db">Odložená databáze může obsahovat neodeslané tržby.</string>
     <string name="notice_damage_repeated">Databáze opakovaně hlásí problém. Pošlete log podpoře.</string>
     <string name="notice_damage_unconfirmed">Databáze hlásila problém, ale nic nebylo ztraceno.</string>
+    <plurals name="queue_future">
+        <item quantity="one">%1$d tržba má čas v budoucnosti (hodiny byly napřed), odešle se.</item>
+        <item quantity="few">%1$d tržby mají čas v budoucnosti (hodiny byly napřed), odešlou se.</item>
+        <item quantity="many">%1$d tržeb má čas v budoucnosti (hodiny byly napřed), odešlou se.</item>
+        <item quantity="other">%1$d tržeb má čas v budoucnosti (hodiny byly napřed), odešlou se.</item>
+    </plurals>
     <plurals name="notice_interrupted_attempts">
         <item quantity="one">Odesílání bylo přerušeno u %1$d tržby, odešle se znovu.</item>
         <item quantity="few">Odesílání bylo přerušeno u %1$d tržeb, odešlou se znovu.</item>
