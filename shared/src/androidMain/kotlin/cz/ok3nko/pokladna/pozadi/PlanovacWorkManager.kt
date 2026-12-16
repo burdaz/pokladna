@@ -41,16 +41,19 @@ internal class PlanovacWorkManager(
     private val zamek = Any()
     private val doslaniBezi = HashSet<EetEnvironment>()
     private val odlozeny = HashMap<EetEnvironment, Long>()
-    private val naposledyNaplanovano = HashMap<EetEnvironment, Long>()
+
+    /** Poslední plán: (mono čas zadání, mono termín) – pro [naplanujNejvyse]. */
+    private val naposledyNaplanovano = HashMap<EetEnvironment, Pair<Long, Long>>()
     private val executor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "pozadi-planovac").apply { isDaemon = true }
     }
     private val sit = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
     override fun naplanuj(p: EetEnvironment, nejdrive: Duration) = bezpecne("naplanuj") {
-        val deadline = mono() + nejdrive.inWholeMilliseconds.coerceAtLeast(0)
+        val ted = mono()
+        val deadline = ted + nejdrive.inWholeMilliseconds.coerceAtLeast(0)
         synchronized(zamek) {
-            naposledyNaplanovano[p] = deadline
+            naposledyNaplanovano[p] = ted to deadline
             if (p in doslaniBezi) odlozeny[p] = deadline else zapisDoslani(p, nejdrive, ExistingWorkPolicy.REPLACE)
         }
     }
@@ -60,11 +63,13 @@ internal class PlanovacWorkManager(
      * (mono ms), se nepřepíše.
      */
     fun naplanujNejvyse(p: EetEnvironment, nejdrive: Duration, zacatekDavky: Long) = bezpecne("naplanujNejvyse") {
-        val deadline = mono() + nejdrive.inWholeMilliseconds
+        val ted = mono()
+        val deadline = ted + nejdrive.inWholeMilliseconds
         synchronized(zamek) {
+            // kratší plán, který core zadal během dávky (podle času zadání, ne termínu – review 7d2)
             val core = naposledyNaplanovano[p]
-            if (core != null && core >= zacatekDavky && core <= deadline) return@bezpecne
-            naposledyNaplanovano[p] = deadline
+            if (core != null && core.first >= zacatekDavky && core.second <= deadline) return@bezpecne
+            naposledyNaplanovano[p] = ted to deadline
             if (p in doslaniBezi) odlozeny[p] = deadline else zapisDoslani(p, nejdrive, ExistingWorkPolicy.REPLACE)
         }
     }
