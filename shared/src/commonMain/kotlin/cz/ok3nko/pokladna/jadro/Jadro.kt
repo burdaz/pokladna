@@ -49,6 +49,7 @@ interface ProdejPristup {
  */
 interface Jadro {
     val prodej: ProdejPristup
+    val predvolby: PredvolbyPristup
     val konfigurace: KonfiguracePokladny
     val fronta: EetFronta
     val cas: StateFlow<StavCasu>
@@ -73,6 +74,7 @@ class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu) : Jadro {
 
         override suspend fun posledniTrzba() = core.prodej.posledniTrzba().mapuj { it?.naHotovou() }
     }
+    override val predvolby: PredvolbyPristup = PredvolbyPristupCore(core.predvolby)
     override val konfigurace: KonfiguracePokladny get() = core.konfigurace
     override val fronta: EetFronta get() = core.fronta
     override val cas: StateFlow<StavCasu> get() = core.cas

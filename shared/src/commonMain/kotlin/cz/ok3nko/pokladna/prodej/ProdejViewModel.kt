@@ -9,6 +9,7 @@ import cz.ok3nko.pokladna.cas.SpousteciNastaveni
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.NovaPolozka
+import cz.ok3nko.pokladna.core.model.PredvolbaId
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.jadro.ChipFronty
 import cz.ok3nko.pokladna.jadro.CtenaPokladna
@@ -22,6 +23,7 @@ import cz.ok3nko.pokladna.jadro.VstupPripravenosti
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
 import cz.ok3nko.pokladna.jadro.chipFronty
 import cz.ok3nko.pokladna.jadro.pripravenostProdeje
+import cz.ok3nko.pokladna.predvolby.NactenePredvolby
 import cz.ok3nko.pokladna.predvolby.Predvolba
 import cz.ok3nko.pokladna.predvolby.PredvolbyZdroj
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -59,6 +61,8 @@ data class ProdejUiState(
     val vstup: String = "",
     val kosik: List<RadekKosiku> = emptyList(),
     val predvolby: List<Predvolba> = emptyList(),
+    /** `false`, dokud se předvolby z databáze nenačetly (prázdný seznam ≠ nenačteno). */
+    val predvolbyNactene: Boolean = false,
     val celkem: Halere = Halere(0),
     /** `null` = jádro (ještě) neběží. */
     val pripravenost: Pripravenost? = null,
@@ -189,7 +193,7 @@ class ProdejViewModel(
     private fun sestav(
         l: Lokalni,
         e: Externi,
-        p: List<Predvolba>,
+        p: NactenePredvolby,
         sp: StavProdeje,
         nc: NastaveniCasuUi,
     ): ProdejUiState {
@@ -197,7 +201,8 @@ class ProdejViewModel(
         return ProdejUiState(
             vstup = l.vstup,
             kosik = radky,
-            predvolby = p,
+            predvolby = p.seznam,
+            predvolbyNactene = p.nacteno,
             celkem = Halere(radky.sumOf { it.celkem.hodnota }),
             pripravenost = e.pripravenost,
             chip = e.chip,
@@ -250,7 +255,8 @@ class ProdejViewModel(
     fun pridejPredvolbu(p: Predvolba) {
         if (!uiState.value.prodejDostupny) return
         lokalni.update { l ->
-            val i = l.kosik.indexOfFirst { it.predvolbaId == p.id }
+            // sloučit jen při shodě id, ceny i názvu: po změně předvolby se stará cena nesmí dostat do EET
+            val i = l.kosik.indexOfFirst { it.predvolbaId == p.id && it.cenaKs == p.cena && it.nazev == p.nazev }
             val novy = if (i < 0) {
                 l.kosik + RadekKosiku(p.nazev, 1, p.cena, p.id)
             } else {
@@ -300,7 +306,7 @@ class ProdejViewModel(
         val s = uiState.value
         if (!s.lzePotvrditHotove) return
         val polozky = radky(lokalni.value).map { r ->
-            NovaPolozka(r.nazev, r.mnozstvi * TISICIN, r.cenaKs, r.celkem)
+            NovaPolozka(r.nazev, r.mnozstvi * TISICIN, r.cenaKs, r.celkem, r.predvolbaId?.let(::PredvolbaId))
         }
         lokalni.update { it.copy(sheetOtevren = false) }
         // celkem je vždy součet položek (core to vyžaduje)

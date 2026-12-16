@@ -9,9 +9,15 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun NastaveniRoute(
     onZpet: () -> Unit,
+    onPredvolby: () -> Unit,
     onOtevritDiagnostiku: () -> Unit,
     viewModel: NastaveniViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    NastaveniObsah(uiState = uiState, onZpet = onZpet, onOtevritDiagnostiku = onOtevritDiagnostiku)
+    NastaveniObsah(
+        uiState = uiState,
+        onZpet = onZpet,
+        onPredvolby = onPredvolby,
+        onOtevritDiagnostiku = onOtevritDiagnostiku,
+    )
 }

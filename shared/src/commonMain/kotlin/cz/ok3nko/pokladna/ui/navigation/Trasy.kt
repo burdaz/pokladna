@@ -24,6 +24,10 @@ data object StavEet
 @Serializable
 data object Nastaveni
 
+/** Nastavení › Předvolby (docs/36 kap. 2.2). */
+@Serializable
+data object Predvolby
+
 /** Jen v ladicím buildu – v release se trasa do grafu vůbec nepřidá (R22). */
 @Serializable
 data object Diagnostika

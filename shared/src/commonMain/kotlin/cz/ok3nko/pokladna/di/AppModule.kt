@@ -14,8 +14,9 @@ import cz.ok3nko.pokladna.log.sdilejLog
 import cz.ok3nko.pokladna.nastaveni.NastaveniViewModel
 import cz.ok3nko.pokladna.onboarding.OnboardingViewModel
 import cz.ok3nko.pokladna.potvrzeni.PotvrzeniViewModel
-import cz.ok3nko.pokladna.predvolby.PredvolbyDocasne
+import cz.ok3nko.pokladna.predvolby.PredvolbyJadro
 import cz.ok3nko.pokladna.predvolby.PredvolbyZdroj
+import cz.ok3nko.pokladna.predvolby.SpravaPredvolbyViewModel
 import cz.ok3nko.pokladna.prodej.NastaveniProdeje
 import cz.ok3nko.pokladna.prodej.NastaveniProdejeDocasne
 import cz.ok3nko.pokladna.prodej.ProdejViewModel
@@ -36,7 +37,7 @@ internal val appModule = module {
     single { ProdejRelace(get(), get(named("aplikace"))) }
     // ruční odeslání a zásahy: aplikační scope, společný cooldown pro Potvrzení i Stav EET
     single { RucniOdeslani(get(), get(named("aplikace"))) }
-    single<PredvolbyZdroj> { PredvolbyDocasne(get()) } // TODO-F: nahradí schéma „predvolba“
+    single<PredvolbyZdroj> { PredvolbyJadro(get(), get(named("aplikace"))) }
     single<NastaveniProdeje> { NastaveniProdejeDocasne() } // TODO-F
     single<SdileniLoguAkce> {
         val logovani = getOrNull<Logovani>()
@@ -51,5 +52,6 @@ internal val appModule = module {
     viewModel { OnboardingViewModel(get()) }
     viewModel { CertifikatViewModel(get(), get<SestaveniInfo>()) }
     viewModelOf(::NastaveniViewModel)
+    viewModelOf(::SpravaPredvolbyViewModel)
     viewModelOf(::SdileniLoguViewModel)
 }

@@ -12,6 +12,7 @@ import cz.ok3nko.pokladna.nastaveni.NastaveniRoute
 import cz.ok3nko.pokladna.onboarding.KrokOnboardingu
 import cz.ok3nko.pokladna.onboarding.OnboardingRoute
 import cz.ok3nko.pokladna.potvrzeni.PotvrzeniRoute
+import cz.ok3nko.pokladna.predvolby.SpravaPredvolbyRoute
 import cz.ok3nko.pokladna.prodej.ProdejRoute
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.start.StartRoute
@@ -65,6 +66,7 @@ fun PokladnaNavHost(navController: NavHostController = rememberNavController()) 
                 onStavEet = { navController.navigate(StavEet) },
                 onNastaveni = { navController.navigate(Nastaveni) },
                 onOnboarding = { navController.navigate(Onboarding(KrokOnboardingu.ODPOVEDNOST)) },
+                onPredvolby = { navController.navigate(Predvolby) { launchSingleTop = true } },
             )
         }
         composable<Potvrzeni> { entry ->
@@ -85,11 +87,13 @@ fun PokladnaNavHost(navController: NavHostController = rememberNavController()) 
         composable<Nastaveni> {
             NastaveniRoute(
                 onZpet = { navController.popBackStack() },
+                onPredvolby = { navController.navigate(Predvolby) { launchSingleTop = true } },
                 onOtevritDiagnostiku = {
                     if (sestaveni.jeLadici) navController.navigate(Diagnostika) { launchSingleTop = true }
                 },
             )
         }
+        composable<Predvolby> { SpravaPredvolbyRoute(onZpet = { navController.popBackStack() }) }
         // R22: diagnostika posílá na playground natvrdo → v release trasa v grafu neexistuje
         if (sestaveni.jeLadici) {
             composable<Diagnostika> { DiagnostikaScreen() }
