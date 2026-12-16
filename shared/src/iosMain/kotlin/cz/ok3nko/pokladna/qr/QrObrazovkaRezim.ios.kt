@@ -6,6 +6,9 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import platform.UIKit.UIApplication
 import platform.UIKit.UIScreen
 
+// TODO(iOS release, docs/36 U8; autor 16. 12. 2026 varianta A): gesto zpět od okraje obejde dialog QR obrazovky
+// (Zaplaceno / Zrušit / Zůstat). Opravit společným BackHandlerem (org.jetbrains.compose.ui:ui-backhandler, nová
+// závislost). Do té doby rezervaci převezme karta „Nedokončená QR“ v Prodeji, nic se neztratí.
 @Composable
 internal actual fun ZachytitZpet(onZpet: () -> Unit) = Unit
 
