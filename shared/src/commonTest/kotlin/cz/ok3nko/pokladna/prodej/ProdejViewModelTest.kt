@@ -18,6 +18,7 @@ import cz.ok3nko.pokladna.jadro.ProdejRelace
 import cz.ok3nko.pokladna.jadro.StavProdeje
 import cz.ok3nko.pokladna.jadro.hotova
 import cz.ok3nko.pokladna.jadro.testVm
+import cz.ok3nko.pokladna.predvolby.NactenePredvolby
 import cz.ok3nko.pokladna.predvolby.Predvolba
 import cz.ok3nko.pokladna.predvolby.PredvolbyZdroj
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,7 +33,7 @@ import kotlin.test.assertTrue
 
 class ProdejViewModelTest {
     private class Predvolby(vararg p: Predvolba) : PredvolbyZdroj {
-        override val predvolby: StateFlow<List<Predvolba>> = MutableStateFlow(p.toList())
+        override val predvolby: StateFlow<NactenePredvolby> = MutableStateFlow(NactenePredvolby(p.toList(), true))
     }
 
     private val med = Predvolba(1, "Med", Halere(18_000))

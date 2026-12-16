@@ -21,7 +21,8 @@
     <string name="presets_field_name">Název</string>
     <string name="presets_field_price">Cena (Kč)</string>
     <string name="presets_field_price_suffix">Kč</string>
-    <string name="presets_error_name">Zadejte název (nejvýš 100 znaků).</string>
+    <string name="presets_error_name">Zadejte název (1 až 100 znaků, bez řídicích a neviditelných znaků). Názvy „Spropitné“ a „Zaokrouhlení“ jsou vyhrazené.</string>
+    <string name="presets_price_locked">Cenu s haléři zde nelze měnit. Uloží se beze změny.</string>
     <string name="presets_error_price">Zadejte cenu v celých korunách, větší než nula.</string>
     <string name="presets_archive_title">Archivovat předvolbu?</string>
     <string name="presets_archive_text">Předvolba „%1$s“ zmizí z prodeje, v historii tržeb zůstane.</string>
@@ -29,7 +30,7 @@
     <string name="presets_error_db">Databáze teď není dostupná. Zkuste to znovu; nic se neztratilo.</string>
     <string name="presets_error_generic">Něco se nepovedlo. Zkuste to znovu.</string>
     <string name="presets_error_too_many">Aktivních předvoleb je příliš mnoho. Nejdřív některou archivujte.</string>
-    <string name="presets_error_missing">Předvolba už neexistuje. Seznam byl obnoven.</string>
+    <string name="presets_error_missing">Předvolba už neexistuje. Seznam je aktuální.</string>
     <string name="presets_error_verify_only">V ověřovacím režimu nelze předvolby měnit.</string>
     <string name="sale_presets_add">Přidat předvolby</string>
 </resources>

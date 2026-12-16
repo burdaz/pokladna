@@ -377,6 +377,15 @@ private fun PredvolbyEditorChybyPreview() = Obal {
 
 @Preview(widthDp = 360, heightDp = 800)
 @Composable
+private fun PredvolbyEditorCenaSHaleriPreview() = Obal(tmave = true) {
+    SpravaPredvolbyObsah(
+        sprava(editor = EditorPredvolby(2, "Propolis", "250", puvodniCena = Halere(25_050))),
+        SpravaPredvolbyAkce.Zadne,
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
 private fun PredvolbyArchivaceDialogPreview() = Obal(tmave = true) {
     SpravaPredvolbyObsah(sprava(kArchivaci = RADKY_PREDVOLEB.first()), SpravaPredvolbyAkce.Zadne)
 }

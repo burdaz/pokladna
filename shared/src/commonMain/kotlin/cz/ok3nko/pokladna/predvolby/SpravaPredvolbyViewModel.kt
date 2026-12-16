@@ -22,7 +22,8 @@ enum class NacteniPredvoleb { NACITA, HOTOVO, CHYBA }
 
 /**
  * Formulář přidání/úpravy. [id] `null` = nová předvolba. [cenaKc] jsou jen číslice (celé Kč). Příznaky `chyba…`
- * pocházejí z `NeplatnyVstup.pole` jádra; [chyba] je ostatní důvod selhání uložení.
+ * pocházejí z `NeplatnyVstup.pole` jádra; [chyba] je ostatní důvod selhání uložení. [puvodniCena] je cena upravované
+ * předvolby; má-li haléře (budoucí import), cenu v editoru nelze změnit ([cenaZamcena]) a uloží se beze změny.
  */
 data class EditorPredvolby(
     val id: Long? = null,
@@ -31,7 +32,12 @@ data class EditorPredvolby(
     val chybaNazvu: Boolean = false,
     val chybaCeny: Boolean = false,
     val chyba: ChybaPredvoleb? = null,
-)
+    val puvodniCena: Halere? = null,
+) {
+    val cenaZamcena: Boolean get() = puvodniCena != null && puvodniCena.hodnota % HALERU_NA_KC != 0L
+}
+
+private const val HALERU_NA_KC = 100L
 
 /** Stav obrazovky Nastavení › Předvolby. */
 data class SpravaPredvolbyUiState(
@@ -43,7 +49,7 @@ data class SpravaPredvolbyUiState(
     val editor: EditorPredvolby? = null,
     /** Předvolba čekající na potvrzení archivace. */
     val kArchivaci: PredvolbaRadek? = null,
-    /** Probíhá zápis; další akce se ignorují. */
+    /** Probíhá zápis (včetně následného načtení seznamu); další akce se ignorují. */
     val bezi: Boolean = false,
     /** Selhání načtení nebo akce mimo editor. */
     val chyba: ChybaPredvoleb? = null,
@@ -51,7 +57,8 @@ data class SpravaPredvolbyUiState(
 
 /**
  * ViewModel správy předvoleb (docs/36 kap. 2.2). Úprava je bez PINu (rozhodnutí autora 16. 12. 2026); archivace má
- * potvrzení. Validaci vstupu dělá jen jádro, UI zobrazí `NeplatnyVstup.pole`.
+ * potvrzení. Validaci vstupu dělá jen jádro, UI zobrazí `NeplatnyVstup.pole`. Zápisy se nepřekrývají: příznak
+ * `bezi` trvá do znovunačtení seznamu, takže další akce vždy vychází z aktuálního pořadí.
  */
 @Suppress("TooManyFunctions") // akce seznamu, editoru a dialogu archivace
 class SpravaPredvolbyViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
@@ -59,12 +66,25 @@ class SpravaPredvolbyViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
     val uiState: StateFlow<SpravaPredvolbyUiState> = _uiState.asStateFlow()
 
     init {
-        nacti()
+        // jádro se může otevírat až po vstupu na obrazovku: do otevření se jen čeká, chyba jen při selhání otevření
+        viewModelScope.launch {
+            zdroj.stav.collect { s ->
+                when (s) {
+                    is StavJadra.Otevreno -> obnovSeznam()
+
+                    is StavJadra.Chyba -> _uiState.update {
+                        it.copy(nacteni = NacteniPredvoleb.CHYBA, chyba = ChybaPredvoleb.DB_NEDOSTUPNA)
+                    }
+
+                    else -> _uiState.update { it.copy(nacteni = NacteniPredvoleb.NACITA, chyba = null) }
+                }
+            }
+        }
     }
 
     private fun pristup(): PredvolbyPristup? = (zdroj.stav.value as? StavJadra.Otevreno)?.jadro?.predvolby
 
-    /** Načte všechny předvolby; selhání = karta chyby se „Zkusit znovu“. */
+    /** „Zkusit znovu“: znovu načte všechny předvolby. */
     fun nacti() {
         _uiState.update {
             val nacteni = if (it.nacteni == NacteniPredvoleb.CHYBA) NacteniPredvoleb.NACITA else it.nacteni
@@ -98,7 +118,8 @@ class SpravaPredvolbyViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
     fun pridat() = _uiState.update { it.copy(editor = EditorPredvolby()) }
 
     fun upravit(r: PredvolbaRadek) = _uiState.update {
-        it.copy(editor = EditorPredvolby(r.id, r.nazev, (r.cena.hodnota / HALERU_NA_KC).toString()))
+        val kc = r.cena.hodnota / HALERU_NA_KC
+        it.copy(editor = EditorPredvolby(r.id, r.nazev, kc.toString(), puvodniCena = r.cena))
     }
 
     fun zavritEditor() = _uiState.update { it.copy(editor = null) }
@@ -107,10 +128,12 @@ class SpravaPredvolbyViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
         s.copy(editor = s.editor?.copy(nazev = nazev, chybaNazvu = false, chyba = null))
     }
 
-    /** Jen číslice (celé Kč); ostatní znaky se zahodí. */
+    /** Jen číslice (celé Kč); ostatní znaky se zahodí. U ceny s haléři se změna ignoruje. */
     fun zmenCenu(cenaKc: String) = _uiState.update { s ->
+        val e = s.editor
+        if (e == null || e.cenaZamcena) return@update s
         val c = cenaKc.filter { it in '0'..'9' }.trimStart('0').take(MAX_CISLIC)
-        s.copy(editor = s.editor?.copy(cenaKc = c, chybaCeny = false, chyba = null))
+        s.copy(editor = e.copy(cenaKc = c, chybaCeny = false, chyba = null))
     }
 
     fun ulozit() {
@@ -122,15 +145,25 @@ class SpravaPredvolbyViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
             _uiState.update { it.copy(editor = e.copy(chyba = ChybaPredvoleb.DB_NEDOSTUPNA)) }
             return
         }
-        val cena = Halere((e.cenaKc.toLongOrNull() ?: 0L) * HALERU_NA_KC)
+        val cena = e.puvodniCena?.takeIf { e.cenaZamcena } ?: Halere((e.cenaKc.toLongOrNull() ?: 0L) * HALERU_NA_KC)
         _uiState.update { it.copy(bezi = true) }
         viewModelScope.launch {
             val v = if (e.id == null) p.pridej(e.nazev, cena) else p.uprav(e.id, e.nazev, cena)
             if (v is PredvolbyVysledek.Ok) {
-                _uiState.update { it.copy(editor = null, bezi = false) }
+                _uiState.update { it.copy(editor = null) }
                 obnovSeznam()
+                _uiState.update { it.copy(bezi = false) }
+            } else if (v == PredvolbyVysledek.Neexistuje) {
+                // upravovaná předvolba mezitím zmizela: editor se zavře, seznam se obnoví a hláška je v seznamu
+                _uiState.update { it.copy(editor = null) }
+                obnovSeznam()
+                _uiState.update { it.copy(bezi = false, chyba = ChybaPredvoleb.NEEXISTUJE) }
             } else {
-                _uiState.update { it.copy(editor = e.sChybou(v), bezi = false) }
+                // chybu zapsat jen do stále otevřeného editoru téže předvolby (zavřený se znovu neotevře)
+                _uiState.update {
+                    val ed = it.editor
+                    it.copy(editor = if (ed != null && ed.id == e.id) ed.sChybou(v) else ed, bezi = false)
+                }
             }
         }
     }
@@ -155,8 +188,11 @@ class SpravaPredvolbyViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
 
     fun zrusitArchivaci() = _uiState.update { it.copy(kArchivaci = null) }
 
+    /** Za běžícího zápisu se nic neděje a dialog zůstane (potvrzení je v UI zakázané). */
     fun potvrditArchivaci() {
-        val r = _uiState.value.kArchivaci ?: return
+        val s = _uiState.value
+        val r = s.kArchivaci
+        if (r == null || s.bezi) return
         _uiState.update { it.copy(kArchivaci = null) }
         zapis { it.archivuj(r.id) }
     }
@@ -170,6 +206,7 @@ class SpravaPredvolbyViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
     fun posunDolu(r: PredvolbaRadek) = posun(r, 1)
 
     private fun posun(r: PredvolbaRadek, o: Int) {
+        if (_uiState.value.bezi) return
         val ids = _uiState.value.aktivni.map { it.id }.toMutableList()
         val i = ids.indexOf(r.id)
         val j = i + o
@@ -178,16 +215,18 @@ class SpravaPredvolbyViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
         zapis { it.serad(ids) }
     }
 
-    /** Zápis jedné operace; po ní vždy znovu načte seznam (i po chybě – ukáže skutečný stav). */
+    /**
+     * Zápis jedné operace; po ní vždy znovu načte seznam (i po chybě – ukáže skutečný stav) a teprve potom uvolní
+     * [SpravaPredvolbyUiState.bezi].
+     */
     private fun zapis(operace: suspend (PredvolbyPristup) -> PredvolbyVysledek<*>) {
         if (_uiState.value.bezi) return
         val p = pristup() ?: return _uiState.update { it.copy(chyba = ChybaPredvoleb.DB_NEDOSTUPNA) }
         _uiState.update { it.copy(bezi = true, chyba = null) }
         viewModelScope.launch {
             val v = operace(p)
-            _uiState.update { it.copy(bezi = false) }
             obnovSeznam()
-            if (v !is PredvolbyVysledek.Ok) _uiState.update { it.copy(chyba = v.naChybu()) }
+            _uiState.update { it.copy(bezi = false, chyba = if (v is PredvolbyVysledek.Ok) it.chyba else v.naChybu()) }
         }
     }
 
@@ -200,7 +239,6 @@ class SpravaPredvolbyViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
     }
 
     private companion object {
-        const val HALERU_NA_KC = 100L
         const val MAX_CISLIC = 7
     }
 }

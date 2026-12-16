@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.predvolby
 
+import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.predvolby.PredvolbyVysledek
@@ -9,6 +10,16 @@ import cz.ok3nko.pokladna.jadro.FakeZdroj
 import cz.ok3nko.pokladna.jadro.PredvolbaRadek
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.testVm
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -144,10 +155,161 @@ class SpravaPredvolbyViewModelTest {
     }
 
     @Test
-    fun bezOtevrenehoJadraJeDbNedostupna() = testVm {
-        val vm = SpravaPredvolbyViewModel(FakeZdroj(StavJadra.Neotevreno))
+    fun doOtevreniJadraSeCekaAPakSeNacte() = testVm {
+        val zdroj = FakeZdroj(StavJadra.Neotevreno)
+        val vm = SpravaPredvolbyViewModel(zdroj)
+        assertEquals(NacteniPredvoleb.NACITA, vm.uiState.value.nacteni)
+        assertNull(vm.uiState.value.chyba)
+        zdroj.stavFlow.value = StavJadra.Otevira
+        assertEquals(NacteniPredvoleb.NACITA, vm.uiState.value.nacteni)
+        zdroj.stavFlow.value = StavJadra.Otevreno(FakeJadro(predvolby = FakePredvolby(med)))
+        assertEquals(NacteniPredvoleb.HOTOVO, vm.uiState.value.nacteni)
+        assertEquals(listOf("Med"), vm.nazvy())
+    }
+
+    @Test
+    fun selhaniOtevreniJadraJeDbNedostupna() = testVm {
+        val vm = SpravaPredvolbyViewModel(FakeZdroj(StavJadra.Chyba(OtevreniVysledek.ChybaIo(1))))
         assertEquals(NacteniPredvoleb.CHYBA, vm.uiState.value.nacteni)
         assertEquals(ChybaPredvoleb.DB_NEDOSTUPNA, vm.uiState.value.chyba)
+    }
+
+    @Test
+    fun cenaSHalerisePriUpraveNeusekneAUlozisePuvodni() = testVm {
+        val sHaleri = PredvolbaRadek(1, "Med", Halere(18_050), true)
+        val (vm, _) = sestav(sHaleri)
+        vm.upravit(sHaleri)
+        assertTrue(assertNotNull(vm.uiState.value.editor).cenaZamcena)
+        vm.zmenCenu("5")
+        vm.zmenNazev("Med lipový")
+        vm.ulozit()
+        val ulozena = vm.uiState.value.aktivni.single()
+        assertEquals("Med lipový", ulozena.nazev)
+        assertEquals(Halere(18_050), ulozena.cena)
+    }
+
+    @Test
+    fun cenaVCelychKcNeniZamcena() = testVm {
+        val (vm, _) = sestav(med)
+        vm.upravit(med)
+        assertFalse(assertNotNull(vm.uiState.value.editor).cenaZamcena)
+    }
+
+    @Test
+    fun upravaPredvolbyCoMezitimZmizelaZavreEditorAUkazeChybuVSeznamu() = testVm {
+        val (vm, _) = sestav()
+        vm.upravit(med)
+        vm.zmenCenu("200")
+        vm.ulozit()
+        assertNull(vm.uiState.value.editor)
+        assertEquals(ChybaPredvoleb.NEEXISTUJE, vm.uiState.value.chyba)
+        assertFalse(vm.uiState.value.bezi)
+    }
+
+    @Test
+    fun nadLimitAktivnichPredvolebJePrilisMnoho() = testVm {
+        val plno = (1L..200L).map { PredvolbaRadek(it, "P$it", Halere(100), true) }
+        val (vm, _) = sestav(*plno.toTypedArray())
+        vm.pridat()
+        vm.zmenNazev("Další")
+        vm.zmenCenu("1")
+        vm.ulozit()
+        assertEquals(ChybaPredvoleb.PRILIS_MNOHO, vm.uiState.value.editor?.chyba)
+    }
+
+    // --- souběh: fake suspenduje, dispatcher není Unconfined ---
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun souBeh(blok: suspend TestScope.() -> Unit) {
+        val d = StandardTestDispatcher()
+        Dispatchers.setMain(d)
+        try {
+            runTest(d) { blok() }
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun druheTuknutiNaSipkuPocasZapisuSeIgnorujeAPotomPocitaZAktualnihoPoradi() = souBeh {
+        val (vm, p) = sestav(med, propolis, svicka)
+        advanceUntilIdle()
+        val brana = CompletableDeferred<Unit>()
+        p.branaSerad = brana
+        vm.posunDolu(med)
+        runCurrent()
+        assertTrue(vm.uiState.value.bezi)
+        // zastaralé pořadí [med, propolis, svicka]: bez ochrany by vzniklo [1, 3, 2] s ignorovaným prvním posunem
+        vm.posunDolu(propolis)
+        runCurrent()
+        assertEquals(listOf(listOf(2L, 1L, 3L)), p.volaniSerad)
+        brana.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.bezi)
+        assertEquals(listOf("Propolis", "Med", "Svíčka"), vm.nazvy())
+        p.branaSerad = null
+        vm.posunDolu(med)
+        advanceUntilIdle()
+        assertEquals(listOf(listOf(2L, 1L, 3L), listOf(2L, 3L, 1L)), p.volaniSerad)
+        assertEquals(listOf("Propolis", "Svíčka", "Med"), vm.nazvy())
+    }
+
+    @Test
+    fun bezUvolniAzPoZnovunacteniSeznamu() = souBeh {
+        val (vm, p) = sestav(med, propolis)
+        advanceUntilIdle()
+        val cteni = CompletableDeferred<Unit>()
+        p.branaCteni = cteni
+        vm.posunDolu(med)
+        runCurrent()
+        // serad už doběhl, seznam se ještě čte: další posun se musí ignorovat
+        assertEquals(1, p.volaniSerad.size)
+        assertTrue(vm.uiState.value.bezi)
+        vm.posunNahoru(med)
+        runCurrent()
+        assertEquals(1, p.volaniSerad.size)
+        cteni.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.bezi)
+        assertEquals(listOf("Propolis", "Med"), vm.nazvy())
+    }
+
+    @Test
+    fun zavrenyEditorSeZChybyUlozeniZnovuNeotevre() = souBeh {
+        val (vm, p) = sestav()
+        advanceUntilIdle()
+        vm.pridat()
+        vm.zmenNazev("Med")
+        vm.zmenCenu("10")
+        val brana = CompletableDeferred<Unit>()
+        p.branaZapis = brana
+        vm.ulozit()
+        runCurrent()
+        vm.zavritEditor()
+        p.vynucenyVysledek = PredvolbyVysledek.DbNedostupna(ZdraviDb.POSKOZENA)
+        brana.complete(Unit)
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.editor)
+        assertFalse(vm.uiState.value.bezi)
+    }
+
+    @Test
+    fun potvrzeniArchivacePocasZapisuNesmazeDialog() = souBeh {
+        val (vm, p) = sestav(med, propolis)
+        advanceUntilIdle()
+        val brana = CompletableDeferred<Unit>()
+        p.branaSerad = brana
+        vm.posunDolu(med)
+        runCurrent()
+        vm.pozadatArchivaci(propolis)
+        vm.potvrditArchivaci()
+        assertEquals(propolis, vm.uiState.value.kArchivaci)
+        brana.complete(Unit)
+        advanceUntilIdle()
+        vm.potvrditArchivaci()
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.kArchivaci)
+        assertEquals(listOf("Propolis"), vm.uiState.value.archivovane.map { it.nazev })
     }
 
     @Test

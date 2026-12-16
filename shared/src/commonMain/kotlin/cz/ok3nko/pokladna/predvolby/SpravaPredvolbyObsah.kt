@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -30,6 +34,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.jadro.PredvolbaRadek
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_cancel
@@ -59,6 +64,7 @@ import cz.ok3nko.pokladna.resources.presets_field_price_suffix
 import cz.ok3nko.pokladna.resources.presets_loading
 import cz.ok3nko.pokladna.resources.presets_move_down
 import cz.ok3nko.pokladna.resources.presets_move_up
+import cz.ok3nko.pokladna.resources.presets_price_locked
 import cz.ok3nko.pokladna.resources.presets_restore
 import cz.ok3nko.pokladna.resources.presets_save
 import cz.ok3nko.pokladna.resources.presets_title
@@ -107,22 +113,27 @@ fun SpravaPredvolbyObsah(uiState: SpravaPredvolbyUiState, akce: SpravaPredvolbyA
         verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
         ObrazovkaHlavicka(titulek = stringResource(Res.string.presets_title), onZpet = akce.onZpet)
-        Column(
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+        // LazyColumn: seznam může mít stovky předvoleb (limit jádra 200), kreslí se jen viditelné řádky
+        LazyColumn(
+            modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
         ) {
             when (uiState.nacteni) {
-                NacteniPredvoleb.NACITA -> Text(
-                    text = stringResource(Res.string.presets_loading),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
+                NacteniPredvoleb.NACITA -> item(key = "nacita") {
+                    Text(
+                        text = stringResource(Res.string.presets_loading),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
 
-                NacteniPredvoleb.CHYBA -> KartaBlokace(
-                    titulek = stringResource(Res.string.presets_error_title),
-                    text = uiState.chyba?.let { textChyby(it) } ?: stringResource(Res.string.presets_error_generic),
-                ) { SekundarniAkce(stringResource(Res.string.common_try_again), akce.onNacti) }
+                NacteniPredvoleb.CHYBA -> item(key = "chyba") {
+                    KartaBlokace(
+                        titulek = stringResource(Res.string.presets_error_title),
+                        text = uiState.chyba?.let { textChyby(it) } ?: stringResource(Res.string.presets_error_generic),
+                    ) { SekundarniAkce(stringResource(Res.string.common_try_again), akce.onNacti) }
+                }
 
-                NacteniPredvoleb.HOTOVO -> Seznam(uiState, akce)
+                NacteniPredvoleb.HOTOVO -> seznam(uiState, akce)
             }
         }
         if (uiState.nacteni == NacteniPredvoleb.HOTOVO) {
@@ -134,28 +145,30 @@ fun SpravaPredvolbyObsah(uiState: SpravaPredvolbyUiState, akce: SpravaPredvolbyA
         }
     }
     uiState.editor?.let { Editor(it, uiState.bezi, akce) }
-    uiState.kArchivaci?.let { ArchivaceDialog(it, akce) }
+    uiState.kArchivaci?.let { ArchivaceDialog(it, uiState.bezi, akce) }
 }
 
-@Composable
-private fun Seznam(uiState: SpravaPredvolbyUiState, akce: SpravaPredvolbyAkce) {
-    val rozmery = PokladnaTheme.rozmery
-    uiState.chyba?.let {
-        StavovyPruh(
-            uroven = UrovenStavu.CHYBA,
-            text = textChyby(it),
-            akce = stringResource(Res.string.common_try_again),
-            onAkce = akce.onNacti,
-        )
+private fun LazyListScope.seznam(uiState: SpravaPredvolbyUiState, akce: SpravaPredvolbyAkce) {
+    uiState.chyba?.let { chyba ->
+        item(key = "pruh") {
+            StavovyPruh(
+                uroven = UrovenStavu.CHYBA,
+                text = textChyby(chyba),
+                akce = stringResource(Res.string.common_try_again),
+                onAkce = akce.onNacti,
+            )
+        }
     }
     if (uiState.aktivni.isEmpty()) {
-        KartaBlokace(
-            titulek = stringResource(Res.string.presets_empty_title),
-            text = stringResource(Res.string.presets_empty_text),
-            uroven = UrovenStavu.INFO,
-        )
+        item(key = "prazdno") {
+            KartaBlokace(
+                titulek = stringResource(Res.string.presets_empty_title),
+                text = stringResource(Res.string.presets_empty_text),
+                uroven = UrovenStavu.INFO,
+            )
+        }
     }
-    uiState.aktivni.forEachIndexed { i, r ->
+    itemsIndexed(uiState.aktivni, key = { _, r -> "a${r.id}" }) { i, r ->
         RadekAktivni(
             r = r,
             prvni = i == 0,
@@ -165,23 +178,27 @@ private fun Seznam(uiState: SpravaPredvolbyUiState, akce: SpravaPredvolbyAkce) {
         )
     }
     if (uiState.archivovane.isNotEmpty()) {
-        TextButton(
-            onClick = akce.onPrepnoutArchivovane,
-            modifier = Modifier.fillMaxWidth().heightIn(min = rozmery.tlacitkoVyska),
-        ) {
-            val sipka = if (uiState.archivovaneRozbaleno) "▲" else "▼"
-            Text(
-                text = "$sipka ${stringResource(Res.string.presets_archived_toggle, uiState.archivovane.size)}",
-                style = MaterialTheme.typography.titleMedium,
-            )
+        item(key = "prepinac") {
+            TextButton(
+                onClick = akce.onPrepnoutArchivovane,
+                modifier = Modifier.fillMaxWidth().heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
+            ) {
+                val sipka = if (uiState.archivovaneRozbaleno) "▲" else "▼"
+                Text(
+                    text = "$sipka ${stringResource(Res.string.presets_archived_toggle, uiState.archivovane.size)}",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
         }
         if (uiState.archivovaneRozbaleno) {
-            Text(
-                text = stringResource(Res.string.presets_archived_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            uiState.archivovane.forEach { r -> RadekArchivovany(r, !uiState.bezi, akce) }
+            item(key = "napoveda") {
+                Text(
+                    text = stringResource(Res.string.presets_archived_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            items(uiState.archivovane, key = { "x${it.id}" }) { r -> RadekArchivovany(r, !uiState.bezi, akce) }
         }
     }
 }
@@ -294,16 +311,18 @@ private fun Editor(e: EditorPredvolby, bezi: Boolean, akce: SpravaPredvolbyAkce)
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
+            val zamcena = e.cenaZamcena
             OutlinedTextField(
-                value = e.cenaKc,
+                value = if (zamcena) formatKc(e.puvodniCena ?: Halere(0)) else e.cenaKc,
                 onValueChange = akce.onCena,
+                readOnly = zamcena,
                 label = { Text(stringResource(Res.string.presets_field_price)) },
-                suffix = { Text(stringResource(Res.string.presets_field_price_suffix)) },
+                suffix = if (zamcena) null else ({ Text(stringResource(Res.string.presets_field_price_suffix)) }),
                 isError = e.chybaCeny,
-                supportingText = if (e.chybaCeny) {
-                    { Text(stringResource(Res.string.presets_error_price)) }
-                } else {
-                    null
+                supportingText = when {
+                    e.chybaCeny -> ({ Text(stringResource(Res.string.presets_error_price)) })
+                    zamcena -> ({ Text(stringResource(Res.string.presets_price_locked)) })
+                    else -> null
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
@@ -323,7 +342,7 @@ private fun Editor(e: EditorPredvolby, bezi: Boolean, akce: SpravaPredvolbyAkce)
 }
 
 @Composable
-private fun ArchivaceDialog(r: PredvolbaRadek, akce: SpravaPredvolbyAkce) {
+private fun ArchivaceDialog(r: PredvolbaRadek, bezi: Boolean, akce: SpravaPredvolbyAkce) {
     AlertDialog(
         onDismissRequest = akce.onZrusitArchivaci,
         title = { Text(stringResource(Res.string.presets_archive_title)) },
@@ -331,6 +350,7 @@ private fun ArchivaceDialog(r: PredvolbaRadek, akce: SpravaPredvolbyAkce) {
         confirmButton = {
             TextButton(
                 onClick = akce.onPotvrditArchivaci,
+                enabled = !bezi,
                 modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
             ) { Text(stringResource(Res.string.presets_archive), style = MaterialTheme.typography.labelLarge) }
         },

@@ -26,6 +26,7 @@ import cz.ok3nko.pokladna.core.model.NovaPolozka
 import cz.ok3nko.pokladna.core.model.Spoustec
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.predvolby.PredvolbyVysledek
+import cz.ok3nko.pokladna.core.prodej.NazvyDoplnku
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.predvolby.Predvolba
 import kotlinx.coroutines.CompletableDeferred
@@ -55,7 +56,11 @@ class FakeProdej : ProdejPristup {
     var vyjimkaPriCteni: Exception? = null
     var vyjimkaPriProdeji: Throwable? = null
 
+    /** Položky posledního volání `prodejHotove`. */
+    var poslednePolozky: List<NovaPolozka> = emptyList()
+
     override suspend fun prodejHotove(polozky: List<NovaPolozka>, celkem: Halere): ProdejVysledek<HotovaTrzba> {
+        poslednePolozky = polozky
         pocetProdeju++
         soucasne++
         maxSoucasne = maxOf(maxSoucasne, soucasne)
@@ -145,7 +150,11 @@ class FakeCertifikaty : SpravaCertifikatu {
     override suspend fun aktivni(): ProdejVysledek<InfoCertifikatu?> = ProdejVysledek.Ok(aktivniInfo)
 }
 
-/** Fake předvoleb v paměti: drží pořadí aktivních a archivované; chování jádra (limit 200, validace názvu a ceny). */
+/**
+ * Fake předvoleb v paměti, sladěný s `PredvolbyDb`: limit 200 aktivních (`PrilisMnoho` při přidání i obnovení
+ * archivované), název ořezaný 1–100 znaků bez řídicích znaků a bez vyhrazených názvů doplňku, cena 1 až 9 999 999 999
+ * haléřů, `obnov` aktivní předvolby ji nechá na místě, archivovaná jde na konec aktivních.
+ */
 @Suppress("ReturnCount") // fake: předčasné návraty = vynucený výsledek, neplatný vstup, neexistuje
 class FakePredvolby(vararg pocatek: PredvolbaRadek) : PredvolbyPristup {
     private val radky = MutableStateFlow(pocatek.toList())
@@ -156,33 +165,56 @@ class FakePredvolby(vararg pocatek: PredvolbaRadek) : PredvolbyPristup {
     val volaniSerad = mutableListOf<List<Long>>()
     var pocetCteni = 0
 
-    override val aktivni: Flow<List<Predvolba>> =
-        radky.map { r -> r.filter { it.aktivni }.map { Predvolba(it.id, it.nazev, it.cena) } }
+    /** Je-li nastaveno, `serad` / `vsechny` před provedením suspenduje, dokud se nedokončí (test souběhu). */
+    var branaSerad: CompletableDeferred<Unit>? = null
+    var branaCteni: CompletableDeferred<Unit>? = null
+
+    /** Totéž pro `pridej` a `uprav`. */
+    var branaZapis: CompletableDeferred<Unit>? = null
+
+    /** Je-li `true`, další změna seznamu shodí tok `aktivni` výjimkou (selhání čtení). */
+    var chybaCteniAktivnich = false
+
+    override val aktivni: Flow<List<Predvolba>> = radky.map { r ->
+        check(!chybaCteniAktivnich) { "čtení selhalo" }
+        r.filter { it.aktivni }.map { Predvolba(it.id, it.nazev, it.cena) }
+    }
 
     private fun serazene() = radky.value.filter { it.aktivni } + radky.value.filter { !it.aktivni }
 
     override suspend fun vsechny(): PredvolbyVysledek<List<PredvolbaRadek>> {
         pocetCteni++
+        branaCteni?.await()
         vynucenyVysledek?.let { return it }
         return PredvolbyVysledek.Ok(serazene())
     }
 
+    private fun nazevOk(nazev: String): Boolean {
+        val t = nazev.trim()
+        return t.length in 1..MAX_NAZEV && t.none { it.isISOControl() } && !NazvyDoplnku.jeDoplnek(t)
+    }
+
     private fun neplatne(nazev: String, cena: Halere): PredvolbyVysledek.NeplatnyVstup? {
         val pole = buildList {
-            if (nazev.isBlank()) add("nazev")
-            if (cena.hodnota <= 0) add("cena")
+            if (!nazevOk(nazev)) add("nazev")
+            if (cena.hodnota !in 1..MAX_CENA) add("cena")
         }
         return if (pole.isEmpty()) null else PredvolbyVysledek.NeplatnyVstup(pole)
     }
 
+    private fun pocetAktivnich() = radky.value.count { it.aktivni }
+
     override suspend fun pridej(nazev: String, cena: Halere): PredvolbyVysledek<Unit> {
+        branaZapis?.await()
         vynucenyVysledek?.let { return it }
         neplatne(nazev, cena)?.let { return it }
+        if (pocetAktivnich() >= LIMIT_AKTIVNICH) return PredvolbyVysledek.PrilisMnoho
         radky.value = radky.value + PredvolbaRadek(dalsiId++, nazev.trim(), cena, true)
         return PredvolbyVysledek.Ok(Unit)
     }
 
     override suspend fun uprav(id: Long, nazev: String, cena: Halere): PredvolbyVysledek<Unit> {
+        branaZapis?.await()
         vynucenyVysledek?.let { return it }
         neplatne(nazev, cena)?.let { return it }
         if (radky.value.none { it.id == id && it.aktivni }) return PredvolbyVysledek.Neexistuje
@@ -200,6 +232,8 @@ class FakePredvolby(vararg pocatek: PredvolbaRadek) : PredvolbyPristup {
     override suspend fun obnov(id: Long): PredvolbyVysledek<Unit> {
         vynucenyVysledek?.let { return it }
         val r = radky.value.firstOrNull { it.id == id } ?: return PredvolbyVysledek.Neexistuje
+        if (r.aktivni) return PredvolbyVysledek.Ok(Unit)
+        if (pocetAktivnich() >= LIMIT_AKTIVNICH) return PredvolbyVysledek.PrilisMnoho
         // obnovená jde na konec aktivních
         val ostatni = radky.value.filter { it.id != id }
         radky.value = ostatni.filter { it.aktivni } + r.copy(aktivni = true) + ostatni.filter { !it.aktivni }
@@ -208,6 +242,7 @@ class FakePredvolby(vararg pocatek: PredvolbaRadek) : PredvolbyPristup {
 
     override suspend fun serad(poradi: List<Long>): PredvolbyVysledek<Unit> {
         volaniSerad += poradi
+        branaSerad?.await()
         vynucenyVysledek?.let { return it }
         val aktivni = radky.value.filter { it.aktivni }
         if (poradi.toSet().size != poradi.size || poradi.any { id -> aktivni.none { it.id == id } }) {
@@ -216,6 +251,12 @@ class FakePredvolby(vararg pocatek: PredvolbaRadek) : PredvolbyPristup {
         val nove = poradi.map { id -> aktivni.first { it.id == id } } + aktivni.filter { it.id !in poradi }
         radky.value = nove + radky.value.filter { !it.aktivni }
         return PredvolbyVysledek.Ok(Unit)
+    }
+
+    private companion object {
+        const val LIMIT_AKTIVNICH = 200
+        const val MAX_NAZEV = 100
+        const val MAX_CENA = 9_999_999_999L
     }
 }
 
