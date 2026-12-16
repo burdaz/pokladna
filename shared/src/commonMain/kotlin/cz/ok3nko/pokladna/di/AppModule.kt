@@ -6,6 +6,8 @@ import cz.ok3nko.pokladna.certifikat.CertifikatViewModel
 import cz.ok3nko.pokladna.certifikat.SpravaKlicuPlatforma
 import cz.ok3nko.pokladna.core.log.Logovani
 import cz.ok3nko.pokladna.core.platform.SpravaKlicu
+import cz.ok3nko.pokladna.historie.DetailViewModel
+import cz.ok3nko.pokladna.historie.HistorieViewModel
 import cz.ok3nko.pokladna.jadro.ProdejRelace
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
 import cz.ok3nko.pokladna.jadro.ZdrojJadraRelace
@@ -72,6 +74,8 @@ internal val appModule = module {
     viewModel { params -> QrPlatbaViewModel(params.get(), get(), get(), get(), getOrNull()) }
     viewModelOf(::ProdejceViewModel)
     viewModel { params -> PotvrzeniViewModel(params.get(), get(), get(), get(), get()) }
+    viewModel { params -> HistorieViewModel(get(), params.get(), get()) }
+    viewModel { params -> DetailViewModel(params.get(), get(), get()) }
     viewModel { StavEetViewModel(get(), get(), get(), getOrNull(), get()) }
     // PRODUKCE = prostředí jediné PLNY DB (ne typ buildu): DB zakládá onboarding přes `otevri(ZALOZIT)` (docs/36 2.5)
     viewModel {

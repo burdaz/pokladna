@@ -316,7 +316,17 @@ class FakeFronta(pocatek: StavFronty = StavFronty.POCATECNI.copy(prepocteno = tr
         return vysledekDavky
     }
 
-    override suspend fun znovuZaradit(id: TrzbaId): ZasahVysledek = ZasahVysledek.NeniCo
+    var vysledekZnovu: ZasahVysledek = ZasahVysledek.NeniCo
+    val znovuZarazene = mutableListOf<TrzbaId>()
+
+    /** Je-li nastaveno, `znovuZaradit` čeká na dokončení (test dvojího ťuku). */
+    var branaZnovu: CompletableDeferred<Unit>? = null
+
+    override suspend fun znovuZaradit(id: TrzbaId): ZasahVysledek {
+        znovuZarazene += id
+        branaZnovu?.await()
+        return vysledekZnovu
+    }
 
     override suspend fun znovuZaraditVse(): HromadnyZasah = HromadnyZasah(0, ZasahVysledek.NeniCo)
 
@@ -566,6 +576,7 @@ class FakeJadro(
     override val nastaveni: FakeNastaveni = FakeNastaveni(),
     override val zarizeni: FakeZarizeni = FakeZarizeni(),
     override val overeni: FakeOvereni = FakeOvereni(),
+    override val historie: FakeHistorie = FakeHistorie(fronta),
 ) : Jadro {
     override var prostredi: EetEnvironment = EetEnvironment.PLAYGROUND
     val casFlow = MutableStateFlow(StavCasu.NEOVERENO)

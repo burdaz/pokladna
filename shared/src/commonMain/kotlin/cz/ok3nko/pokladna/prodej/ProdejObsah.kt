@@ -59,6 +59,7 @@ import cz.ok3nko.pokladna.resources.error_paid_before_restart
 import cz.ok3nko.pokladna.resources.error_program
 import cz.ok3nko.pokladna.resources.error_restart_series
 import cz.ok3nko.pokladna.resources.error_time
+import cz.ok3nko.pokladna.resources.history_open
 import cz.ok3nko.pokladna.resources.qr_unclear_text
 import cz.ok3nko.pokladna.resources.sale_cash
 import cz.ok3nko.pokladna.resources.sale_confirm_cash
@@ -129,6 +130,9 @@ class ProdejAkce(
     val cas: AkceCasu = AkceCasu.Zadne,
     /** Karta `ZNACKA`: „Zkusit zapsat značku“. */
     val onZkusZnacku: () -> Unit = {},
+    /** „Poslední tržba ›“ vede na Detail (Historie, U3); [onPosledni] zůstává pro nepřevzatý Hotovo. */
+    val onDetailPosledni: (Long) -> Unit = {},
+    val onHistorie: () -> Unit = {},
 ) {
     companion object {
         val Zadne = ProdejAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
@@ -345,14 +349,23 @@ internal fun AkceNastaveniCasu(nastaveni: NastaveniCasuUi, onNastavit: () -> Uni
 private fun PosledniTrzba(uiState: ProdejUiState, akce: ProdejAkce) {
     // vždy viditelná (nemizí při přidání položky → rozvržení se neposouvá)
     val t = uiState.posledni ?: return
-    Text(
-        text = stringResource(Res.string.sale_last_receipt, t.poradCis, formatCas(t.datTrzby)),
-        style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = PokladnaTheme.rozmery.dotykMin)
-            .clickable { akce.onPosledni(t.id.hodnota) },
-    )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(Res.string.sale_last_receipt, t.poradCis, formatCas(t.datTrzby)),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = PokladnaTheme.rozmery.dotykMin)
+                .clickable { akce.onDetailPosledni(t.id.hodnota) },
+        )
+        TextButton(
+            onClick = akce.onHistorie,
+            modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.dotykMin),
+        ) { Text(stringResource(Res.string.history_open), style = MaterialTheme.typography.labelLarge) }
+    }
 }
 
 @Composable

@@ -11,6 +11,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import cz.ok3nko.pokladna.DiagnostikaScreen
+import cz.ok3nko.pokladna.historie.ChipHistorie
+import cz.ok3nko.pokladna.historie.DetailRoute
+import cz.ok3nko.pokladna.historie.HistorieRoute
 import cz.ok3nko.pokladna.nastaveni.NastaveniRoute
 import cz.ok3nko.pokladna.onboarding.KrokOnboardingu
 import cz.ok3nko.pokladna.onboarding.OnboardingRoute
@@ -135,6 +138,22 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onPredvolby = { navController.navigate(Predvolby) { launchSingleTop = true } },
                 onQr = { poradCis -> navController.navigate(QrPlatba(poradCis)) { launchSingleTop = true } },
                 onNastaveniProdejce = { navController.navigate(Prodejce) { launchSingleTop = true } },
+                onHistorie = { navController.navigate(Historie()) { launchSingleTop = true } },
+                onDetailPosledni = { id -> navController.navigate(HistorieDetail(id)) { launchSingleTop = true } },
+            )
+        }
+        composable<Historie> { entry ->
+            HistorieRoute(
+                chip = entry.toRoute<Historie>().chip,
+                onZpet = { navController.popBackStack() },
+                onDetail = { id -> navController.navigate(HistorieDetail(id)) { launchSingleTop = true } },
+                onStavEet = { navController.navigate(StavEet) { launchSingleTop = true } },
+            )
+        }
+        composable<HistorieDetail> { entry ->
+            DetailRoute(
+                trzbaId = entry.toRoute<HistorieDetail>().trzbaId,
+                onZpet = { navController.popBackStack() },
             )
         }
         composable<QrPlatba> { entry ->
@@ -164,6 +183,7 @@ private fun PokladnaGraf(navController: NavHostController) {
             StavEetRoute(
                 onZpet = { navController.popBackStack() },
                 onImportovatCertifikat = { navController.navigate(Onboarding(KrokOnboardingu.CERTIFIKAT)) },
+                onOdmitnute = { navController.navigate(Historie(ChipHistorie.ODMITNUTO)) { launchSingleTop = true } },
             )
         }
         composable<Nastaveni> {

@@ -1,0 +1,195 @@
+package cz.ok3nko.pokladna.historie
+
+import cz.ok3nko.pokladna.core.fronta.Lhuta
+import cz.ok3nko.pokladna.core.fronta.StavEetTrzby
+import cz.ok3nko.pokladna.core.fronta.ZasahVysledek
+import cz.ok3nko.pokladna.core.model.Spoustec
+import cz.ok3nko.pokladna.core.model.StavEet
+import cz.ok3nko.pokladna.core.model.StavPokusu
+import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.jadro.FakeJadro
+import cz.ok3nko.pokladna.jadro.FakeZdroj
+import cz.ok3nko.pokladna.jadro.detail
+import cz.ok3nko.pokladna.jadro.historie.HistorieVysledek
+import cz.ok3nko.pokladna.jadro.historie.PokusDetailu
+import cz.ok3nko.pokladna.jadro.radek
+import cz.ok3nko.pokladna.jadro.testVm
+import cz.ok3nko.pokladna.prostredi.SestaveniInfo
+import cz.ok3nko.pokladna.prostredi.overeneProTest
+import kotlinx.coroutines.CompletableDeferred
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class DetailViewModelTest {
+    private val odmitnuta = StavEetTrzby.Odmitnuta(7, null, Lhuta.OK)
+
+    private fun jadroSOdmitnutou(): FakeJadro {
+        val j = FakeJadro()
+        val r = radek(5, stav = StavEet.ODMITNUTA)
+        j.historie.detaily[5] = detail(r, odmitnuta)
+        j.fronta.trzba(5).value = odmitnuta
+        return j
+    }
+
+    private fun vm(j: FakeJadro) = DetailViewModel(5, FakeZdroj(j), SestaveniInfo(overeneProTest(true)))
+
+    private fun pokus(id: Long, tx: String?) = PokusDetailu(
+        id = id,
+        datOdesl = 1_800_000_000L + id,
+        ukonceno = 1_800_000_001L + id,
+        stav = StavPokusu.ODMITNUTO,
+        duvod = null,
+        kod = 7,
+        prvniZaslani = id == 1L,
+        spoustec = Spoustec.PRODEJ,
+        transactionId = tx,
+        zpravaFs = "text",
+        varovani = emptyList(),
+    )
+
+    @Test
+    fun nactePoDetailAEetZiva() = testVm {
+        val v = vm(jadroSOdmitnutou())
+        val st = v.uiState.value
+        assertFalse(st.nacitani)
+        assertNotNull(st.detail)
+        assertEquals(odmitnuta, st.eet)
+        assertTrue(st.odmitnuta)
+    }
+
+    @Test
+    fun transactionIdZNejnovejsihoPokusuSId() = testVm {
+        val j = jadroSOdmitnutou()
+        // pokusy od nejnovějšího: nejnovější bez ID, starší s ID
+        j.historie.detaily[5] = detail(radek(5, stav = StavEet.ODMITNUTA), odmitnuta)
+            .copy(pokusy = listOf(pokus(3, null), pokus(2, "tx-2"), pokus(1, "tx-1")))
+        assertEquals("tx-2", vm(j).uiState.value.transactionId)
+    }
+
+    @Test
+    fun odmitnutaBezKoduZustaneNull() = testVm {
+        val j = FakeJadro()
+        j.historie.detaily[5] = detail(radek(5, stav = StavEet.ODMITNUTA), StavEetTrzby.Odmitnuta(null, null, Lhuta.OK))
+        j.fronta.trzba(5).value = StavEetTrzby.Odmitnuta(null, null, Lhuta.VAROVANI_24H)
+        val e = vm(j).uiState.value.eet
+        assertTrue(e is StavEetTrzby.Odmitnuta && e.kod == null && e.lhuta == Lhuta.VAROVANI_24H)
+    }
+
+    @Test
+    fun zivyStavSePrepise() = testVm {
+        val j = jadroSOdmitnutou()
+        val v = vm(j)
+        j.fronta.trzba(5).value = StavEetTrzby.Ceka(0, null, null, null, false, null, Lhuta.OK, false)
+        assertFalse(v.uiState.value.odmitnuta)
+        j.fronta.trzba(5).value = StavEetTrzby.Potvrzena("pok-1", 1_800_000_100L, emptyList())
+        assertTrue(v.uiState.value.eet is StavEetTrzby.Potvrzena)
+    }
+
+    @Test
+    fun znovuZaraditVetve() = testVm {
+        val j = jadroSOdmitnutou()
+        val v = vm(j)
+        v.otevriZnovu()
+        assertTrue(v.uiState.value.dialogZnovu)
+        v.zavriZnovu()
+        assertFalse(v.uiState.value.dialogZnovu)
+        assertTrue(j.fronta.znovuZarazene.isEmpty())
+
+        val vetve = mapOf(
+            ZasahVysledek.Ok to ZpravaDetailu.ZARAZENO,
+            ZasahVysledek.NeniCo to ZpravaDetailu.NENI_ODMITNUTA,
+            ZasahVysledek.Zavreno to ZpravaDetailu.ZAVRENO,
+            ZasahVysledek.Chyba("X") to ZpravaDetailu.SELHALO,
+            ZasahVysledek.NelzeUvolnit to ZpravaDetailu.SELHALO,
+        )
+        for ((vysledek, zprava) in vetve) {
+            j.fronta.vysledekZnovu = vysledek
+            v.otevriZnovu()
+            v.potvrditZnovu()
+            assertEquals(zprava, v.uiState.value.zprava)
+            assertFalse(v.uiState.value.dialogZnovu)
+            assertFalse(v.uiState.value.bezi)
+            v.zavriZpravu()
+            assertNull(v.uiState.value.zprava)
+        }
+        assertEquals(vetve.size, j.fronta.znovuZarazene.size)
+        assertTrue(j.fronta.znovuZarazene.all { it == TrzbaId(5) })
+    }
+
+    @Test
+    fun znovuNejdeUNeodmitnute() = testVm {
+        val j = jadroSOdmitnutou()
+        j.fronta.trzba(5).value = StavEetTrzby.Potvrzena("pok", 1L, emptyList())
+        val v = vm(j)
+        v.otevriZnovu()
+        assertFalse(v.uiState.value.dialogZnovu)
+    }
+
+    @Test
+    fun dvojiTukJeJednoVolani() = testVm {
+        val j = jadroSOdmitnutou()
+        j.fronta.vysledekZnovu = ZasahVysledek.Ok
+        val brana = CompletableDeferred<Unit>()
+        j.fronta.branaZnovu = brana
+        val v = vm(j)
+        v.otevriZnovu()
+        v.potvrditZnovu()
+        assertTrue(v.uiState.value.bezi)
+        v.otevriZnovu() // za běhu se dialog znovu neotevře
+        assertFalse(v.uiState.value.dialogZnovu)
+        v.potvrditZnovu()
+        assertEquals(1, j.fronta.znovuZarazene.size)
+        brana.complete(Unit)
+        assertFalse(v.uiState.value.bezi)
+        assertEquals(1, j.fronta.znovuZarazene.size)
+    }
+
+    @Test
+    fun chybyDetailu() = testVm {
+        val j = jadroSOdmitnutou()
+        j.historie.vynucenyDetail = HistorieVysledek.NeniTrzba
+        val v = vm(j)
+        assertEquals(ChybaHistorie.NENALEZENO, v.uiState.value.chyba)
+        j.historie.vynucenyDetail = HistorieVysledek.Nenapojeno
+        v.zkusitZnovu()
+        assertEquals(ChybaHistorie.NENAPOJENO, v.uiState.value.chyba)
+        j.historie.vynucenyDetail = HistorieVysledek.Chyba("X")
+        v.zkusitZnovu()
+        assertEquals(ChybaHistorie.CHYBA, v.uiState.value.chyba)
+        j.historie.vynucenyDetail = HistorieVysledek.Zavreno
+        v.zkusitZnovu()
+        assertEquals(ChybaHistorie.CEKA_NA_DB, v.uiState.value.chyba)
+        j.historie.vynucenyDetail = null
+        v.zkusitZnovu()
+        assertNull(v.uiState.value.chyba)
+        assertNotNull(v.uiState.value.detail)
+    }
+
+    @Test
+    fun tichaObnovaPoChyceNezahodiDetail() = testVm {
+        val j = jadroSOdmitnutou()
+        val v = vm(j)
+        j.historie.vynucenyDetail = HistorieVysledek.Chyba("X")
+        j.historie.zmenyFlow.tryEmit(Unit)
+        assertNotNull(v.uiState.value.detail)
+    }
+
+    @Test
+    fun stornoZatimJenInformace() = testVm {
+        val v = vm(jadroSOdmitnutou())
+        v.otevriStorno()
+        assertTrue(v.uiState.value.dialogStorno)
+        v.zavriStorno()
+        assertFalse(v.uiState.value.dialogStorno)
+    }
+
+    @Test
+    fun jadroNebezi() = testVm {
+        val v = DetailViewModel(5, FakeZdroj(), SestaveniInfo(overeneProTest(true)))
+        assertEquals(ChybaHistorie.CEKA_NA_DB, v.uiState.value.chyba)
+    }
+}

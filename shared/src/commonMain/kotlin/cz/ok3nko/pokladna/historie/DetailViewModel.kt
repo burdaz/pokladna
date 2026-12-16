@@ -1,0 +1,176 @@
+package cz.ok3nko.pokladna.historie
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import cz.ok3nko.pokladna.core.fronta.Blokace
+import cz.ok3nko.pokladna.core.fronta.StavEetTrzby
+import cz.ok3nko.pokladna.core.fronta.ZasahVysledek
+import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.jadro.Jadro
+import cz.ok3nko.pokladna.jadro.StavJadra
+import cz.ok3nko.pokladna.jadro.ZdrojJadra
+import cz.ok3nko.pokladna.jadro.historie.DetailTrzby
+import cz.ok3nko.pokladna.jadro.historie.HistorieVysledek
+import cz.ok3nko.pokladna.prostredi.SestaveniInfo
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+enum class ZpravaDetailu { ZARAZENO, NENI_ODMITNUTA, ZAVRENO, SELHALO }
+
+data class DetailUiState(
+    val nacitani: Boolean = true,
+    val detail: DetailTrzby? = null,
+    val chyba: ChybaHistorie? = null,
+    /** Živý stav EET (`stavTrzby`), do prvního údaje snímek z detailu; `null` = načítám. */
+    val eet: StavEetTrzby? = null,
+    /** Hlavní blokace fronty (vysvětlení u čekající tržby). */
+    val blokace: Blokace? = null,
+    /** Z nejnovějšího pokusu s `transactionId` (B-3); do přidání pole do `StavEetTrzby` (C2). */
+    val transactionId: String? = null,
+    val dialogZnovu: Boolean = false,
+    val dialogStorno: Boolean = false,
+    val bezi: Boolean = false,
+    val zprava: ZpravaDetailu? = null,
+    val test: Boolean = false,
+) {
+    val odmitnuta: Boolean get() = eet is StavEetTrzby.Odmitnuta
+}
+
+/** ViewModel Detailu tržby: snímek z `historie.detail`, stav EET živě, „Zařadit znovu“ s potvrzením. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class DetailViewModel(private val trzbaId: Long, private val zdroj: ZdrojJadra, sestaveni: SestaveniInfo) :
+    ViewModel() {
+    private val test = sestaveni.jeLadici
+    private val id = TrzbaId(trzbaId)
+
+    private class Snimek(
+        val nacitani: Boolean = true,
+        val detail: DetailTrzby? = null,
+        val chyba: ChybaHistorie? = null,
+    )
+
+    private val snimek = MutableStateFlow(Snimek())
+    private val dialogZnovu = MutableStateFlow(false)
+    private val dialogStorno = MutableStateFlow(false)
+    private val bezi = MutableStateFlow(false)
+    private val zprava = MutableStateFlow<ZpravaDetailu?>(null)
+
+    private val jadroFlow: Flow<Jadro?> = zdroj.stav.map { (it as? StavJadra.Otevreno)?.jadro }.distinctUntilChanged()
+
+    private class Zivy(val eet: StavEetTrzby?, val blokace: Blokace?)
+
+    private val zivy: Flow<Zivy> = jadroFlow.flatMapLatest { j ->
+        if (j == null) {
+            flowOf(Zivy(null, null))
+        } else {
+            // Flow skončí při zavření DB: není to „Neexistuje“ (null = načítám)
+            val t = j.fronta.stavTrzby(id).map<StavEetTrzby, StavEetTrzby?> { it }
+                .onCompletion { cause -> if (cause == null) emit(null) }
+            combine(t, j.fronta.stav) { s, f -> Zivy(s, f.hlavniBlokace) }
+        }
+    }
+
+    private val akce = combine(dialogZnovu, dialogStorno, bezi, zprava) { a, b, c, d -> Akce(a, b, c, d) }
+
+    private class Akce(val znovu: Boolean, val storno: Boolean, val bezi: Boolean, val zprava: ZpravaDetailu?)
+
+    val uiState: StateFlow<DetailUiState> = combine(snimek, zivy, akce) { s, z, a ->
+        val eet = z.eet ?: s.detail?.stavEet
+        DetailUiState(
+            nacitani = s.nacitani,
+            detail = s.detail,
+            chyba = s.chyba,
+            eet = eet,
+            blokace = z.blokace,
+            transactionId = s.detail?.pokusy?.firstOrNull { it.transactionId != null }?.transactionId,
+            dialogZnovu = a.znovu,
+            dialogStorno = a.storno,
+            bezi = a.bezi,
+            zprava = a.zprava,
+            test = test,
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, DetailUiState(test = test))
+
+    init {
+        viewModelScope.launch {
+            jadroFlow.collectLatest { j ->
+                if (j == null) {
+                    snimek.update { Snimek(nacitani = false, detail = it.detail, chyba = ChybaHistorie.CEKA_NA_DB) }
+                } else {
+                    nacti(j, ticho = false)
+                    j.historie.zmeny.collect { nacti(j, ticho = true) }
+                }
+            }
+        }
+    }
+
+    private fun jadro(): Jadro? = (zdroj.stav.value as? StavJadra.Otevreno)?.jadro
+
+    private suspend fun nacti(j: Jadro, ticho: Boolean) {
+        if (!ticho) snimek.value = Snimek()
+        snimek.value = when (val v = j.historie.detail(id)) {
+            is HistorieVysledek.Ok -> Snimek(nacitani = false, detail = v.hodnota)
+
+            // tichá obnova nesmí po chybě zahodit už ukázaný detail
+            else -> Snimek(nacitani = false, detail = if (ticho) snimek.value.detail else null, chyba = naChybu(v))
+        }
+    }
+
+    fun zkusitZnovu() {
+        val j = jadro() ?: return
+        viewModelScope.launch { nacti(j, ticho = false) }
+    }
+
+    fun otevriZnovu() {
+        if (uiState.value.odmitnuta && !bezi.value) dialogZnovu.value = true
+    }
+
+    fun zavriZnovu() {
+        dialogZnovu.value = false
+    }
+
+    /** Potvrzení „Zařadit znovu“; dvojí ťuk = jedno volání. */
+    fun potvrditZnovu() {
+        dialogZnovu.value = false
+        val j = jadro() ?: return
+        if (!bezi.compareAndSet(false, true)) return
+        viewModelScope.launch {
+            try {
+                zprava.value = when (j.historie.znovuZaradit(id)) {
+                    ZasahVysledek.Ok -> ZpravaDetailu.ZARAZENO
+                    ZasahVysledek.NeniCo -> ZpravaDetailu.NENI_ODMITNUTA
+                    ZasahVysledek.Zavreno -> ZpravaDetailu.ZAVRENO
+                    ZasahVysledek.NelzeUvolnit, is ZasahVysledek.Chyba -> ZpravaDetailu.SELHALO
+                }
+            } finally {
+                bezi.value = false
+            }
+        }
+    }
+
+    /** Storno je U4: zatím jen informace „bude v další verzi“ (u odmítnuté s varováním). */
+    fun otevriStorno() {
+        dialogStorno.value = true
+    }
+
+    fun zavriStorno() {
+        dialogStorno.value = false
+    }
+
+    fun zavriZpravu() {
+        zprava.value = null
+    }
+}

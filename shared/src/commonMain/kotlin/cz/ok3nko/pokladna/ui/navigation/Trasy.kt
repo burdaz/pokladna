@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.ui.navigation
 
+import cz.ok3nko.pokladna.historie.ChipHistorie
 import cz.ok3nko.pokladna.onboarding.KrokOnboardingu
 import kotlinx.serialization.Serializable
 
@@ -39,6 +40,14 @@ data object Prodejce
 /** QR platba nad otevřenou rezervací; argument je číslo dokladu (= VS), žádné tajemství (docs/36 kap. 5.3). */
 @Serializable
 data class QrPlatba(val poradCis: String)
+
+/** Historie tržeb (docs/36 kap. 2.3); [chip] = počáteční filtr (Stav EET → Odmítnuto). */
+@Serializable
+data class Historie(val chip: ChipHistorie = ChipHistorie.VSE)
+
+/** Detail tržby z Historie nebo z „Poslední tržba“ v Prodeji; argument je id tržby, žádné tajemství. */
+@Serializable
+data class HistorieDetail(val trzbaId: Long)
 
 /** Jen v ladicím buildu – v release se trasa do grafu vůbec nepřidá (R22). */
 @Serializable

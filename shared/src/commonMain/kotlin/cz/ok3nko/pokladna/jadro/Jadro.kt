@@ -25,6 +25,8 @@ import cz.ok3nko.pokladna.core.prodej.TokenPotvrzeni
 import cz.ok3nko.pokladna.core.prodej.VarovaniProdeje
 import cz.ok3nko.pokladna.core.qr.QrPlatba
 import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
+import cz.ok3nko.pokladna.jadro.historie.HistorieCoreDocasna
+import cz.ok3nko.pokladna.jadro.historie.HistoriePristup
 import cz.ok3nko.pokladna.pozadi.RelacePokladny
 import cz.ok3nko.pokladna.pozadi.StavRelace
 import kotlinx.coroutines.CoroutineScope
@@ -126,6 +128,9 @@ interface Jadro {
     /** Údaje prodejce a účet pro QR (docs/34 kap. 3.2). */
     val nastaveni: NastaveniPokladny
 
+    /** Historie tržeb a zařazení odmítnutých zpět (U3, docs/36 kap. 2.3). */
+    val historie: HistoriePristup
+
     /** Přečte uloženou pokladnu (`konfigurace.pokladna()`). */
     suspend fun pokladna(): CtenaPokladna
 
@@ -194,6 +199,7 @@ class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu) : Jadro {
     override val zarizeni: ZarizeniPristup = ZarizeniCore(core)
     override val overeni: OvereniSpojeni get() = core.overeni
     override val nastaveni: NastaveniPokladny get() = core.nastaveni
+    override val historie: HistoriePristup = HistorieCoreDocasna(core.fronta) // TODO C2: adaptér nad core.historie
 
     override suspend fun pokladna(): CtenaPokladna = when (val p = core.konfigurace.pokladna()) {
         is ProdejVysledek.Ok -> p.hodnota?.let {
