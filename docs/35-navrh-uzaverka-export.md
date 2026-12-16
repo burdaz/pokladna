@@ -101,6 +101,11 @@ Normativní je `.sq` v kódu; DDL v kap. 3 je stav návrhu.
 - `POTVRZENI_CASU.platnost`: u `ODCHYLKA_OD_FS` čas potvrzení + 24 h, jinak `do_mereni`; řádky ze `zdroj=FS` mají v `info` `;zdroj=FS`.
 - Název neúplného ročního exportu `pokladna_<PROD|TEST>_<rok>_neuplny_v1.csv` (`NazvyExportu`); labely navíc `CiselnaRada.prvniCisloRady`, parametry snímku u `cislaRokuProExport`.
 - Zastaralost (c) navíc `maxIdRoku > trzba_max`.
+- `pripominky()` a `odloz(rok)` berou čas z hodin jádra (ne parametr z UI); odložení = `pripominka_exportu.<rok>` = čas + 14 dní.
+- Export uzávěrek je samostatný soubor s vlastní hlavičkou (`typ_radku = UZAVERKA`, 28 sloupců, bez otisku), název `pokladna_<PROD|TEST>_uzaverky_<od|zacatek>_<do|dosud>_v1.csv`.
+- Uzávěrka čte podklady fronty (24/48 h, blokace) v téže zápisové transakci přes `FrontaEet.podkladyUzaverky` (jen čtení); křížová kontrola eet × fronta jen loguje.
+- Neutralizace CSV používá **pevnou tabulku** Cf/Zs/Zl/Zp (jedna verze Unicode) místo `CharCategory` platformy – jinak by se otisk lišil mezi JVM, iOS a Androidem 12 (U+0890/0891, tester); `verify_export.py` stejnou tabulku.
+- **Známé body (tester, nízké):** schéma nebrání `INSERT INTO varovani` k ukončenému pokusu potvrzené tržby – obsah exportovaného roku by se změnil, export ale selže fail-closed (`NekonzistentniExport`); trigger „varování jen k běžícímu pokusu“ případně s nejbližší změnou schématu. `prvniCisloRady` nerespektuje snímek `ridMax` (teoreticky jen v neúplném exportu při souběhu). `KONCE_RAD` s více než 16 řadami řádek allowlistu vynechá.
 
 - **Pravidlo autora 16. 12. 2026 (bezpečnost úměrně):** CI kontroly se dál nezpřísňují – rozšíření Z20 o `exportQueries` (kap. 3.8) se v PR C nedělá, jen zapisuje; nízké a teoretické nálezy se jen zapisují sem.
 
