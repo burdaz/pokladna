@@ -72,7 +72,7 @@ sealed interface ImportVysledek {
     /** Úložiště klíčů dočasně nedostupné (iOS před prvním odemčením); zkusit znovu. */
     data class KlicNedostupny(val kod: Long?) : ImportVysledek
 
-    /** Zápis klíče selhal ([puvod] mj. `typKlice`, `vymena`, `atributy`, `vicePolozek`, `produkceVDebug`). */
+    /** Zápis klíče selhal ([puvod] mj. `typKlice-*`, `vymena`, `atributy`, `vicePolozek`, `produkceVDebug`). */
     data class UlozeniSelhalo(val puvod: String) : ImportVysledek
 
     /** Uložený klíč neodpovídá certifikátu nebo nepodepisuje (nově zapsaný klíč se při neshodě smaže). */

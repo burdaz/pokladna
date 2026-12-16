@@ -26,8 +26,10 @@ sealed interface UlozeniKlice {
     data class Nedostupne(val kod: Long?) : UlozeniKlice
 
     /**
-     * Jiná chyba; [puvod] mj. `typKlice`, `vymena`, `atributy`, `vicePolozek`, `metadata`, `nesoulad`, `testovaci`,
-     * `zavreno` nebo `simpleName` výjimky ([PuvodChyby.z]). `produkceVDebug` doplní adaptér v `shared`.
+     * Jiná chyba; [puvod] mj. `typKlice-pkcs1` (certifikát bez RSA), `typKlice-verejny` (klíč není RSA),
+     * `typKlice-jca` / `typKlice-ios` (platforma nedostala svůj typ klíče), `vymena`, `atributy`, `vicePolozek`,
+     * `metadata`, `nesoulad`, `testovaci`, `zavreno` nebo `simpleName` výjimky ([PuvodChyby.z]).
+     * `produkceVDebug` doplní adaptér v `shared`.
      */
     data class Chyba(val puvod: String) : UlozeniKlice
 }
@@ -109,6 +111,8 @@ class KlicoveUloziste internal constructor(private val platforma: PlatformaKlicu
     /**
      * Kroky 0 a 1 (kap. 4.1.1): jen certifikát, který prošel N-4, s klíčem téhož `.p12`; pár v paměti – typ,
      * (n, e) a zkušební podpis klíčem z `.p12` ověřený veřejným klíčem z DER (bz d1). Nic nezapisuje.
+     * Invariant: zkušební podpis je nepodmíněný – u klíče bez veřejného exponentu (e z leaf, [KlicVPameti.verejnyRsa])
+     * shoda (n, e) prověří jen modul a pár dokazuje teprve podpis.
      */
     @Suppress("ReturnCount") // každá vada vstupu má vlastní výsledek (kap. 4.1.1 kroky 0–1)
     private fun overVstupAPar(overeny: OverenyCertifikat, p12: NactenyP12): Vstup {
@@ -118,8 +122,9 @@ class KlicoveUloziste internal constructor(private val platforma: PlatformaKlicu
         if (!AliasKlice.platny(overeny.prostredi, overeny.alias)) return Vstup.Vada(UlozeniKlice.Chyba("alias"))
         val klic = p12.klic
             ?: return Vstup.Vada(UlozeniKlice.Chyba(if (p12.jeTestovaci) "testovaci" else "zavreno"))
-        val pkcs1 = leaf.rsaPkcs1 ?: return Vstup.Vada(UlozeniKlice.Chyba("typKlice"))
-        val verejny = klic.verejnyRsa() ?: return Vstup.Vada(UlozeniKlice.Chyba("typKlice"))
+        // typKlice-*: místo, kde typ neprošel (diagnostika); certifikát bez RSA / klíč bez (n, e)
+        val pkcs1 = leaf.rsaPkcs1 ?: return Vstup.Vada(UlozeniKlice.Chyba("typKlice-pkcs1"))
+        val verejny = klic.verejnyRsa(leaf) ?: return Vstup.Vada(UlozeniKlice.Chyba("typKlice-verejny"))
         val par = verejny.shoda(leaf) &&
             try {
                 zkusebniPodpis(leafDer) { klic.podepis(it) }

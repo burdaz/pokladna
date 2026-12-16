@@ -62,6 +62,9 @@ internal actual object TestovaciKlice {
 
     actual fun ec(): KlicVPameti = IosKlic(nahodny(kSecAttrKeyTypeECSECPrimeRandom, 256))
 
+    /** `SecKeyRef` RSA vždy dá veřejný klíč (n, e) – klíč bez exponentu na iOS není. */
+    actual fun bezVerejnehoExponentu(par: TestovaciPar): KlicVPameti? = null
+
     private fun nahodny(typ: platform.CoreFoundation.CFStringRef?, bitu: Int): SecKeyRef = CfObor().use { cf ->
         val a = cf.slovnik()
         a.nastav(kSecAttrKeyType, typ)

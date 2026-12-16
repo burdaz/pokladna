@@ -2,6 +2,7 @@
 
 package cz.ok3nko.eet.crypto
 
+import cz.ok3nko.eet.certifikat.X509Udaje
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
@@ -139,7 +140,8 @@ internal class IosKlic(klic: SecKeyRef) : KlicVPameti {
     /** `SecKeyRef` pro zápis do Keychainu (jen pod zámkem klíčů); null po [zahod]. */
     val ref: SecKeyRef? get() = refPole
 
-    override fun verejnyRsa(): RsaVerejny? {
+    /** iOS: `SecKeyCopyPublicKey` dá vždy (n, e); [leaf] se nepoužije. */
+    override fun verejnyRsa(leaf: X509Udaje): RsaVerejny? {
         val pub = refPole?.takeIf { jeRsaPrivatni(it) }?.let { SecKeyCopyPublicKey(it) } ?: return null
         return try {
             verejnyKlic(pub)?.let { RsaVerejny.zPkcs1(it) }

@@ -116,7 +116,7 @@ internal class IosKeychain(private val api: KeychainApi) : PlatformaKlicu {
         certifikatDer: ByteArray,
         instalace: String,
     ): ZapisKlice = CfObor().use { cf ->
-        val ref = (klic as? IosKlic)?.ref ?: return ZapisKlice.Chyba("typKlice")
+        val ref = (klic as? IosKlic)?.ref ?: return ZapisKlice.Chyba("typKlice-ios")
         // label z atributů veřejného klíče téhož páru (kap. 4.3, bz d3)
         val verejny = cf.drz(SecKeyCopyPublicKey(ref)) ?: return ZapisKlice.Chyba("verejny")
         val label = labelKlice(cf, verejny) ?: return ZapisKlice.Chyba("label")
