@@ -224,7 +224,13 @@ Bez PINu potvrzovací dialog s větou specifickou pro akci, výchozí fokus „Z
 4. Potvrzení (kap. 3): dialog/PIN; do logu jen id a výsledek. `ProdejRelace.vykonej { storno(puvodni, castka, zpusob) }`; `Ok` → Potvrzení (nadpis „Storno“).
 5. Výsledky: `StornoNelze(PUVODNI_NEEXISTUJE | NENI_PRODEJ | PREVYSUJE_ZBYTEK)`; `NeplatnyVstup(CastkaMimoRozsah | Doplnek | SoucetPolozek)`; `NeplatnaData` („Zkontrolujte údaje pokladny“); `NeverohodnyCas`, `ZarizeniNeovereno`, `RestartRady`, `RadaVycerpana`, `Nenakonfigurovano`, `JenOvereni` jako u prodeje; `DbNedostupna`/`Chyba` → `posledniTrzba()` (po REQ 6 porovnat `typ`, `celkem`) → `Nejasny`/`Ok`.
 6. **`PuvodniOdmitnuta`** na Potvrzení: „Původní tržba nebyla zaevidovaná. Zařaďte ji do fronty.“ s odkazem do Detailu.
-7. **Vratka bez vazby** (`JINE_ZARIZENI`, `PRODEJ_NEDOSTUPNY`; `17` kap. 7, O10): zákazník vrací zboží z jiné kopie/zařízení → [REQ 23], tlačítko „Vratka bez dokladu“ v Historii, jen měkký limit; [Q 8].
+7. **Vratka bez vazby** (`JINE_ZARIZENI`, `PRODEJ_NEDOSTUPNY`; `17` kap. 7, O10): zákazník vrací zboží z jiné kopie/zařízení → [REQ 23], tlačítko „Vratka bez dokladu“ v Historii, jen měkký limit; [Q 8]. **Rozhodnutí autora (16. 12. 2026):** bez tvrdého limitu; nad nastavitelnou částkou (výchozí **1 000 Kč**) dialog „Opravdu vrátit X Kč bez dokladu?“, limit jen v UI. Není součástí U4 – přijde s C3-REQ23.
+8. **Stav po U4 (16. 12. 2026, odchylky schválené řídicí session):**
+   - storno **jen částkou** (bez položek a bez doplňku); haléřový zbytek jen `PREVOD`, `HOTOVE` jen celé Kč;
+   - kombinovaná platba: druhé storno se spouští znovu z Detailu (výchozí způsob a částka se přepočtou ze zbývajících částí), z Potvrzení přímé tlačítko není;
+   - automat operací (kap. 2.7) beze změny: storno blokuje jen běžící, nejasná nebo nepřevzatá operace (`Obsazeno`); otevřená QR rezervace storno neblokuje (není to běžící operace);
+   - obrazovka Storna nemá vlastní „Zařadit znovu“ (wireframe 6.4) – je v Detailu a ve varovném dialogu u odmítnuté tržby;
+   - po `NeverohodnyCas` karta času z U2b; storno se po potvrzení času samo nezopakuje, obsluha ho potvrdí znovu.
 
 ### 4.3 Zařazení odmítnutých zpět (REQ 7, podmínka ostrého provozu)
 
