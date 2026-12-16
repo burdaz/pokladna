@@ -42,6 +42,8 @@ import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.platform.BezpecnyTrezor
 import cz.ok3nko.pokladna.core.platform.ERR_SEC_INTERACTION_NOT_ALLOWED
 import cz.ok3nko.pokladna.core.platform.Hodiny
+import cz.ok3nko.pokladna.core.platform.KOD_TREZOR_VADNY
+import cz.ok3nko.pokladna.core.platform.KOD_VYJIMKA_TREZORU
 import cz.ok3nko.pokladna.core.platform.ParametryEet
 import cz.ok3nko.pokladna.core.platform.SpravaKlicu
 import cz.ok3nko.pokladna.core.platform.Trezor
@@ -461,32 +463,38 @@ class PokladnaCore internal constructor(
      * krok 7 zopakuje celý: zapíše značku a zopakuje i kontrolu restartu řady. Stav se čte až na
      * `zapis.dispatcher` (souběh se `zkusZapsatZnacku`); instance rozhodnutí se mění jen při změně situace (op N-N1).
      */
-    internal suspend fun opakujKrok7() {
+    internal suspend fun opakujKrok7(poOprave: VysledekKroku7? = null) {
         withContext(zapis.dispatcher) {
-            val k = krok7
-            val cekaZnacka = k.znacka == StavZnacky.CEKA_BLOKUJE || k.znacka == StavZnacky.CEKA_NEBLOKUJE
-            val novy = when {
-                // jen zápis značky: po vyřešení (op 2), nebo když minulý běh byl úplný; ř. 7–9 po neúplném běhu
-                // (např. nedostupné stavy řady) → celý krok 7 (zapíše značku i zopakuje kontrolu restartu)
-                cekaZnacka && _rozhodnutiZarizeni.value == null && (k.uplny || k.poVyreseni) -> {
-                    brana.overOk()
-                    val krok = krokZarizeni(db)
-                    val ok = krok.zapisZnackuZnovu(k.auditZnacky)
-                    krok.poZapisu(k, if (ok) StavZnacky.ZAPSANA else k.znacka)
-                }
+            // brana.operace: zavření počká (nejvýš `BranaDb.LIMIT_CEKANI`) na rozběhnutý přepočet; zavřená = výjimka
+            brana.operace {
+                val k = krok7
+                val cekaZnacka = k.znacka == StavZnacky.CEKA_BLOKUJE || k.znacka == StavZnacky.CEKA_NEBLOKUJE
+                // po opravě vadného souboru se zahazují příznaky čtení – jen z téhož snímku a jen kód vadného souboru
+                // (K5 z jiného čtení, např. značky nebo aliasu z KeyStore, se zahazovat nesmí)
+                val predchozi = if (poOprave === k && k.trezorNedostupny == KOD_TREZOR_VADNY) k.bezCteniTrezoru() else k
+                val novy = when {
+                    // jen zápis značky: po vyřešení (op 2), nebo když minulý běh byl úplný; ř. 7–9 po neúplném běhu
+                    // (např. nedostupné stavy řady) → celý krok 7 (zapíše značku i zopakuje kontrolu restartu)
+                    cekaZnacka && _rozhodnutiZarizeni.value == null && (k.uplny || k.poVyreseni) -> {
+                        val krok = krokZarizeni(db)
+                        val ok = krok.zapisZnackuZnovu(k.auditZnacky)
+                        krok.poZapisu(predchozi, if (ok) StavZnacky.ZAPSANA else k.znacka)
+                    }
 
-                !k.uplny -> {
-                    brana.overOk()
-                    val znacka = trezor.znackaInstalace(prostredi)
-                    if (znacka is Trezor.Nedostupny && znacka.kod == ERR_SEC_INTERACTION_NOT_ALLOWED) return@withContext
-                    krokZarizeni(db).proved(znacka, zalozeno = false)
-                }
+                    !k.uplny -> {
+                        val znacka = trezor.znackaInstalace(prostredi)
+                        if (znacka is Trezor.Nedostupny && znacka.kod == ERR_SEC_INTERACTION_NOT_ALLOWED) {
+                            return@withContext
+                        }
+                        krokZarizeni(db).proved(znacka, zalozeno = false)
+                    }
 
-                else -> return@withContext
+                    else -> return@withContext
+                }
+                krok7 = novy
+                nastavRozhodnuti(novy.rozhodnuti)
+                aktualizujUpozorneniZarizeni()
             }
-            krok7 = novy
-            nastavRozhodnuti(novy.rozhodnuti)
-            aktualizujUpozorneniZarizeni()
         }
     }
 
@@ -561,6 +569,39 @@ class PokladnaCore internal constructor(
 
     /** Jediné místo přidělení čísla (docs/25 kap. 3). */
     internal val prideleniCisla = PrideleniCisla(this, stavRady)
+
+    /**
+     * Oprava vadného souboru stavu řady v trezoru (docs/32 kap. 3.4), jen PRODUKCE (jinak `NeniCo`); UI (potvrzení
+     * obsluhou) až ve fázi 4. Odloží vadný soubor stranou (nikdy nemaže), zapíše audit s výsledkem a další prodej
+     * načte prázdný stav. `Ok` **neznamená, že je přepočet kroku 7 hotový**: ten běží asynchronně ve scope core
+     * (K5 a upozornění `TrezorNedostupny` zmizí až po něm) a čte trezor na zápisovém dispečeru (známé omezení, stejné
+     * jako u cesty přes registr).
+     */
+    suspend fun opravTrezor(): OpravaTrezoru = withContext(NonCancellable) {
+        try {
+            // brana.operace: zavření DB počká na rozběhnutou opravu; zavřená DB = Selhalo bez přejmenování
+            brana.operace {
+                val pred = krok7 // snímek před opravou: příznaky čtení se zahodí jen u téhož kroku 7
+                val v = stavRady.oprav()
+                // po opravě se krok 7 přepočítá (K5 a upozornění `TrezorNedostupny` zmizí), ale asynchronně ve scope
+                // core: výsledek opravy nečeká na trezor ani na `zapis.dispatcher`; zavření přepočet zruší
+                if (v == OpravaTrezoru.Ok) {
+                    prepocetPoOprave = scope.launch {
+                        runCatching { opakujKrok7(poOprave = pred) }
+                            .onFailure { log?.w { "Přepočet kroku 7: ${it::class.simpleName}" } }
+                    }
+                }
+                v
+            }
+        } catch (@Suppress("SwallowedException") e: DbZavrenaException) {
+            // DB zavřená: nic se nepřejmenovalo (kód = výjimka trezoru; důvod je zavření, ne soubor)
+            OpravaTrezoru.Selhalo(KOD_VYJIMKA_TREZORU)
+        }
+    }
+
+    /** Přepočet kroku 7 po opravě trezoru (testy na něj čekají). */
+    @Volatile
+    internal var prepocetPoOprave: Job? = null
 
     /** Sestavení Dat tržby (docs/25 kap. 5.6); testy ho nahradí (`NeplatnaData`, oponent 24). */
     internal var sestavData: (Pokladna, String, Long, Long) -> String? = DataTrzby::sestav
@@ -850,6 +891,12 @@ class PokladnaCore internal constructor(
         suspend fun otevri(p: OtevreniParametry): OtevreniVysledek = otevri(p, HakyOtevreni())
 
         internal suspend fun otevri(p: OtevreniParametry, haky: HakyOtevreni): OtevreniVysledek {
+            // krok 0 (docs/32 kap. 3.1, O-8a-2): PRODUKCE jen s trvalým trezorem zařízení; bez I/O, před registrem
+            val logTrezoru = p.logger?.withTag(Tagy.DB)
+            if (p.prostredi == EetEnvironment.PRODUKCE && !BezpecnyTrezor(p.trezor, logTrezoru).produkcni) {
+                logTrezoru?.w { "Otevření PRODUKCE odmítnuto: trezor není produkční" }
+                return OtevreniVysledek.NeocekavanaChyba("NeprodukcniTrezor")
+            }
             val z = RegistrDb.zaznam(klicRegistru(p))
             return z.zamkni {
                 withContext(Dispatchers.IO + NonCancellable) {

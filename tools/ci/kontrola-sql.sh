@@ -77,6 +77,8 @@ UF=core/src/jvmCommon/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruFile.kt
 UI=core/src/iosMain/kotlin/cz/ok3nko/pokladna/core/db/UpravySouboruIos.kt
 LOG=core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/log/ExportLogu.kt
 PD=core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/db/ParametryDb.kt
+ST=core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/platform/SouborTrezoru.android.kt
+AZ=core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/platform/AndroidZarizeniTrezor.kt
 
 : > "$tmp/povoleno.txt"
 
@@ -205,6 +207,18 @@ ocekavej 1 "Z12 deleteDatabase"          "$(vzorek A.kt 'context.deleteDatabase(
 ocekavej 0 "Z12 deleteEntry v AndroidKlice" "$(vzorekCesta eet/src/androidMain/kotlin/cz/ok3nko/eet/crypto/AndroidKlice.kt 'if (ks.containsAlias(a)) ks.deleteEntry(a)')"
 ocekavej 1 "Z12 deleteEntry jinde"        "$(vzorekCesta eet/src/androidMain/kotlin/cz/ok3nko/eet/crypto/Jine.kt 'ks.deleteEntry(a)')"
 ocekavej 1 "Z12 deleteDatabase v AndroidKlice" "$(vzorekCesta eet/src/androidMain/kotlin/cz/ok3nko/eet/crypto/AndroidKlice.kt 'context.deleteDatabase(n)')"
+# PR 7a: výjimky trezoru jen na přesných cestách a jen pro povolené tokeny
+ocekavej 0 "Z12 renameTo v SouborTrezoru.android.kt" "$(vzorekCesta "$ST" 'if (!tmp.renameTo(soubor)) return false')"
+ocekavej 1 "Z12 renameTo jinde (trezor v jiné cestě)" "$(vzorekCesta core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/platform/Jiny.kt 'tmp.renameTo(soubor)')"
+ocekavej 1 "Z12 renameTo v AndroidZarizeniTrezor.kt" "$(vzorekCesta "$AZ" 'tmp.renameTo(soubor)')"
+ocekavej 1 "Z12 renameTo v SouborTrezoru pod jiným kořenem" "$(vzorekCesta "x/$ST" 'tmp.renameTo(soubor)')"
+ocekavej 1 "Z12 delete() v SouborTrezoru.android.kt" "$(vzorekCesta "$ST" 'soubor.delete()')"
+ocekavej 1 "Z12 deleteRecursively v SouborTrezoru.android.kt" "$(vzorekCesta "$ST" 'adresar.deleteRecursively()')"
+ocekavej 1 "Z12 deleteEntry v SouborTrezoru.android.kt" "$(vzorekCesta "$ST" 'ks.deleteEntry(a)')"
+ocekavej 0 "Z12 deleteEntry v AndroidZarizeniTrezor.kt" "$(vzorekCesta "$AZ" 'ks.deleteEntry(a)')"
+ocekavej 1 "Z12 deleteEntry v trezoru v jiné cestě" "$(vzorekCesta core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/platform/Jiny.kt 'ks.deleteEntry(a)')"
+ocekavej 1 "Z12 delete() v AndroidZarizeniTrezor.kt" "$(vzorekCesta "$AZ" 'File(a).delete()')"
+ocekavej 1 "Z12 deleteDatabase v AndroidZarizeniTrezor.kt" "$(vzorekCesta "$AZ" 'context.deleteDatabase(n)')"
 ocekavej 1 "Z12 REPLACE_EXISTING"        "$(vzorek A.kt 'Files.move(a, b, StandardCopyOption.REPLACE_EXISTING)')"
 ocekavej 1 "Z12 ATOMIC_MOVE"             "$(vzorek A.kt 'Files.move(a, b, ATOMIC_MOVE)')"
 ocekavej 1 "Z12 removeItemAtPath"        "$(vzorek A.kt 'fm.removeItemAtPath(c, null)')"
@@ -380,6 +394,11 @@ ocekavej 0 "Z17 QR_PO_RESTARTU v AuditProdeje" "$(vzorekCesta $K/prodej/AuditPro
 ocekavej 0 "Z17 QR_PO_RESTARTU ve výčtu" "$(vzorekCesta $K/model/Vycty.kt 'QR_PO_RESTARTU("QR_PO_RESTARTU"),')"
 ocekavej 1 "Z17 QR_PO_RESTARTU v ProdejServiceImpl" "$(vzorekCesta $K/prodej/ProdejServiceImpl.kt 'udalostQueries.zapsat(t, TypUdalosti.QR_PO_RESTARTU, d)')"
 ocekavej 1 "Z17 QR_PO_RESTARTU ve VolbaZ" "$(vzorekCesta $K/rada/VolbaZ.kt 'val t = TypUdalosti.QR_PO_RESTARTU')"
+# PR 7a, Q6 A: značka neúplné kontroly hodin jen v AuditProdeje.kt
+ocekavej 0 "Z17 hodiny=NEUPLNE v AuditProdeje" "$(vzorekCesta $K/prodej/AuditProdeje.kt 'val d = "qr;porad=$p;hodiny=NEUPLNE"')"
+ocekavej 1 "Z17 hodiny=NEUPLNE v ProdejServiceImpl" "$(vzorekCesta $K/prodej/ProdejServiceImpl.kt 'val d = "qr;porad=$p;hodiny=NEUPLNE"')"
+ocekavej 1 "Z17 hodiny=NEUPLNE v PrideleniCisla" "$(vzorekCesta $K/rada/PrideleniCisla.kt 'val d = "qr;porad=$p;hodiny=NEUPLNE"')"
+ocekavej 1 "Z17 hodiny=NEUPLNE v StavRadyTrezor" "$(vzorekCesta $K/rada/StavRadyTrezor.kt 'zapsat(t, X, "hodiny=NEUPLNE")')"
 # review 5b (bezpecak D3): zápis auditu QR po restartu jen z ProdejServiceImpl.kt; čtecí label je volný
 ocekavej 0 "Z17 AuditProdeje.qrPoRestartu* v ProdejServiceImpl" "$(vzorekCesta $K/prodej/ProdejServiceImpl.kt 'AuditProdeje.zaplacenoPredRestartem(this, p, t); AuditProdeje.qrPoRestartuOdmitnuta(this, p, t)')"
 ocekavej 1 "Z17 AuditProdeje.qrPoRestartuZaevidovana ve VolbaZ" "$(vzorekCesta $K/rada/VolbaZ.kt 'AuditProdeje.qrPoRestartuZaevidovana(this, n, p, t)')"
@@ -651,6 +670,27 @@ ocekavej 0 "Z12b v PdfUctenkyIos.kt"     "$(vzorekCesta "$PUI" 'data.writeToFile
 ocekavej 1 "Z12b jiný soubor v uctenka/" "$(vzorekCesta shared/src/iosMain/kotlin/cz/ok3nko/pokladna/uctenka/A.kt 'data.writeToFile(c, options = 0u, error = e)')"
 ocekavej 0 "Z12b v core/log"             "$(vzorekCesta "$LOG" 'SystemFileSystem.sink(p); fs.atomicMove(a, b)')"
 ocekavej 1 "Z12b UpravySouboruFile.kt jinde" "$(vzorek UpravySouboruFile.kt 'Files.write(p, b)')"
+# PR 7a (zúžení): jen přesné tvary volání v trezoru; jiný argument nebo příjemce = porušení
+ocekavej 0 "Z12 soubor.renameTo(cil) v SouborTrezoru" "$(vzorekCesta "$ST" 'if (!soubor.renameTo(cil)) return@zamek false')"
+ocekavej 1 "Z12 renameTo(jiny) v SouborTrezoru" "$(vzorekCesta "$ST" 'tmp.renameTo(jiny)')"
+ocekavej 1 "Z12 jiny.renameTo(soubor) v SouborTrezoru" "$(vzorekCesta "$ST" 'jiny.renameTo(soubor)')"
+ocekavej 1 "Z12 File(x).renameTo(File(y)) v SouborTrezoru" "$(vzorekCesta "$ST" 'File(x).renameTo(File(y))')"
+ocekavej 1 "Z12 soubor.delete() v SouborTrezoru" "$(vzorekCesta "$ST" 'soubor.delete()')"
+ocekavej 1 "Z12 soubor.delete(x) v SouborTrezoru" "$(vzorekCesta "$ST" 'soubor.delete(x)')"
+ocekavej 1 "Z12 ks.deleteEntry(jiny) v AndroidZarizeniTrezor" "$(vzorekCesta "$AZ" 'ks.deleteEntry(jiny)')"
+ocekavej 1 "Z12 jiny.deleteEntry(a) v AndroidZarizeniTrezor" "$(vzorekCesta "$AZ" 'jiny.deleteEntry(a)')"
+ocekavej 1 "Z12 ks.deleteEntry(a, b) v AndroidZarizeniTrezor" "$(vzorekCesta "$AZ" 'ks.deleteEntry(a, b)')"
+ocekavej 1 "Z12 ks.deleteEntry(\"eet-prod-x\") v AndroidZarizeniTrezor" "$(vzorekCesta "$AZ" 'ks.deleteEntry("eet-prod-x")')"
+ocekavej 0 "Z12 ks.deleteEntry(a) v AndroidKlice (libovolný argument)" "$(vzorekCesta eet/src/androidMain/kotlin/cz/ok3nko/eet/crypto/AndroidKlice.kt 'ks.deleteEntry(alias)')"
+ocekavej 1 "Z12b FileOutputStream(jiny) v SouborTrezoru" "$(vzorekCesta "$ST" 'FileOutputStream(jiny).use { }')"
+ocekavej 1 "Z12b FileOutputStream(File(x)) v SouborTrezoru" "$(vzorekCesta "$ST" 'FileOutputStream(File(x))')"
+# PR 7a: soubor trezoru – jen FileOutputStream v SouborTrezoru.android.kt
+ocekavej 0 "Z12b FileOutputStream v SouborTrezoru.android.kt" "$(vzorekCesta "$ST" 'FileOutputStream(tmp).use { it.fd.sync() }')"
+ocekavej 1 "Z12b FileOutputStream v AndroidZarizeniTrezor.kt" "$(vzorekCesta "$AZ" 'FileOutputStream(tmp).use { }')"
+ocekavej 1 "Z12b FileOutputStream v trezoru v jiné cestě" "$(vzorekCesta core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/platform/Jiny.kt 'FileOutputStream(tmp)')"
+ocekavej 1 "Z12b writeBytes v SouborTrezoru.android.kt" "$(vzorekCesta "$ST" 'tmp.writeBytes(b)')"
+ocekavej 1 "Z12b Files.write v SouborTrezoru.android.kt" "$(vzorekCesta "$ST" 'Files.write(p, b)')"
+ocekavej 1 "Z12b FileOutputStream v SouborTrezoru pod jiným kořenem" "$(vzorekCesta "x/$ST" 'FileOutputStream(tmp)')"
 ocekavej 0 "Z12b appendText (MiniXml)"   "$(vzorek A.kt 'sb.appendText(x)')"
 ocekavej 0 "Z12b komentář"               "$(vzorek A.kt '// nikdy File.writeBytes()')"
 ocekavej 0 "Z12b slova v textu řetězce bez vzoru" "$(vzorek A.kt 'val s = "kopie dat"')"

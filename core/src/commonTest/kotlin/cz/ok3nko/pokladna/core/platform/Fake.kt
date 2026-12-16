@@ -1,7 +1,6 @@
 package cz.ok3nko.pokladna.core.platform
 
 import cz.ok3nko.eet.api.EetEnvironment
-import cz.ok3nko.eet.format.PragueTime
 
 /** Hodiny pro testy: [ted] nastavitelné, monotónní čas roste s [posun]. */
 internal class FakeHodiny(var cas: Long = 1_800_000_000L) : Hodiny {
@@ -9,7 +8,15 @@ internal class FakeHodiny(var cas: Long = 1_800_000_000L) : Hodiny {
 
     /** Pevná hodnota implementace (PR 8, docs/29 kap. 2.3); testy hlídání času ji zapínají. */
     override var monotonicVcetneSpanku: Boolean = false
-    override fun ted(): Long = cas
+
+    /** Test selhání zápisu: `true` → [ted] vyhodí výjimku (např. uvnitř transakce). */
+    var padaTed: (() -> Boolean)? = null
+
+    override fun ted(): Long {
+        check(padaTed?.invoke() != true) { "ted() selhalo (test)" }
+        return cas
+    }
+
     override fun monotonicMs(): Long = monotonic
     fun posun(sekund: Long) {
         cas += sekund
@@ -44,7 +51,28 @@ internal class FakeTrezor(
     znacka: Trezor<String> = Trezor.Chybi,
     var zapisUspeje: Boolean = true,
     var podpora: Boolean = true,
+    /** Jistič PRODUKCE (docs/32 kap. 3.1): skutečný trezor `true`; výchozí `false`, testy PRODUKCE ho zapínají. */
+    override val produkcni: Boolean = false,
 ) : ZarizeniTrezor {
+    /** Počet odložení vadného stavu a jejich úspěch ([odlozVadnyStav]). */
+    var odlozeno = 0
+    var odlozitUspeje = true
+
+    /** Těsně před přejmenováním vadného souboru (souběh opravy se zavřením). */
+    var priOdlozeni: (() -> Unit)? = null
+
+    /** Jako skutečný trezor: odloží jen vadný stav (`stavyVysledek` = `Nedostupny(KOD_TREZOR_VADNY)`). */
+    override fun odlozVadnyStav(prostredi: EetEnvironment): Boolean {
+        hod("odlozVadnyStav")
+        val vadny = (stavyVysledek as? Trezor.Nedostupny)?.kod == KOD_TREZOR_VADNY
+        if (!vadny || !odlozitUspeje) return false
+        priOdlozeni?.invoke()
+        odlozeno++
+        stavyVysledek = null
+        stavy[prostredi]?.clear()
+        return true
+    }
+
     var znacka: Trezor<String> = znacka
         set(v) {
             field = v
@@ -154,7 +182,8 @@ internal class FakeTrezor(
 
     override fun ulozCasFs(prostredi: EetEnvironment, cas: Long): Boolean {
         hod("ulozCasFs")
-        if (PragueTime.rok(cas) !in 2026..2099) return false
+        // 1. 1. 2026 00:00 SEČ až 1. 1. 2100 00:00 SEČ (mimo), na Long: `PragueTime.rok` přetéká Int
+        if (cas !in 1_767_222_000L until 4_102_441_200L) return false
         casyFs[prostredi] = maxOf(cas, casyFs[prostredi] ?: cas)
         return true
     }

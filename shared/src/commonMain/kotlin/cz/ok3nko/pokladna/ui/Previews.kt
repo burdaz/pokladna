@@ -8,6 +8,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
+import cz.ok3nko.pokladna.cas.NastaveniCasuUi
+import cz.ok3nko.pokladna.cas.NavodCasu
 import cz.ok3nko.pokladna.certifikat.CertifikatUiState
 import cz.ok3nko.pokladna.certifikat.PopisCertifikatu
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
@@ -52,15 +54,29 @@ private val TRZBA = HotovaTrzba(TrzbaId(1), "2710000123", 1_800_000_000L)
 
 private fun pripravena(vararg pruhy: PruhProdeje, karta: KartaProdeje? = null) = Pripravenost(karta, pruhy.toList())
 
+private val MNOHO_PREDVOLEB = listOf(
+    MED,
+    PROPOLIS,
+    Predvolba(3, "Svíčka", Halere(9_000)),
+    Predvolba(4, "Perník", Halere(4_500)),
+    Predvolba(5, "Mýdlo", Halere(12_000)),
+    Predvolba(6, "Čaj", Halere(8_000)),
+)
+
 private fun prodej(
     vstup: String = "",
     kosik: List<RadekKosiku> = emptyList(),
     pripravenost: Pripravenost? = pripravena(),
     chip: ChipFronty = ChipFronty.VseEvidovano,
+    predvolby: List<Predvolba> = listOf(MED, PROPOLIS),
+    nastaveniCasu: NastaveniCasuUi = NastaveniCasuUi.Zadne,
+    predvolbyVse: Boolean = false,
 ) = ProdejUiState(
+    nastaveniCasu = nastaveniCasu,
+    predvolbyVse = predvolbyVse,
     vstup = vstup,
     kosik = kosik,
-    predvolby = listOf(MED, PROPOLIS),
+    predvolby = predvolby,
     celkem = Halere(kosik.sumOf { it.celkem.hodnota } + (vstup.toLongOrNull() ?: 0L) * 100),
     pripravenost = pripravenost,
     chip = chip,
@@ -131,10 +147,62 @@ private fun ProdejKosik360x800Pismo130Preview() = Obal(pismo = 1.3f) {
     ProdejObsah(prodej("90", kosik, chip = ChipFronty.VseEvidovano), true, ProdejAkce.Zadne)
 }
 
+// Předvolby: víc než 2 řady → „Další“ (sheet se všemi), blok hned pod částkou i při prázdném košíku.
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejMnohoPredvoleb360x800Preview() = Obal {
+    ProdejObsah(prodej(predvolby = MNOHO_PREDVOLEB), true, ProdejAkce.Zadne)
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejMnohoPredvoleb360x800Pismo130Preview() = Obal(tmave = true, pismo = 1.3f) {
+    ProdejObsah(prodej("90", predvolby = MNOHO_PREDVOLEB), true, ProdejAkce.Zadne)
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejPredvolbySheetPreview() = Obal {
+    ProdejObsah(prodej(predvolby = MNOHO_PREDVOLEB, predvolbyVse = true), true, ProdejAkce.Zadne)
+}
+
 @Preview
 @Composable
 private fun ProdejKartaCasuPreview() = Obal {
-    ProdejObsah(prodej(pripravenost = pripravena(karta = KartaProdeje.CAS_BLOKUJE)), true, ProdejAkce.Zadne)
+    ProdejObsah(
+        prodej(
+            pripravenost = pripravena(karta = KartaProdeje.CAS_BLOKUJE),
+            nastaveniCasu = NastaveniCasuUi(tlacitko = true),
+        ),
+        true,
+        ProdejAkce.Zadne,
+    )
+}
+
+@Preview
+@Composable
+private fun ProdejKartaCasuIosNavodPreview() = Obal {
+    ProdejObsah(
+        prodej(
+            pripravenost = pripravena(karta = KartaProdeje.CAS_BLOKUJE),
+            nastaveniCasu = NastaveniCasuUi(navod = NavodCasu.IOS),
+        ),
+        true,
+        ProdejAkce.Zadne,
+    )
+}
+
+@Preview
+@Composable
+private fun ProdejPruhCasuNastavitPreview() = Obal {
+    ProdejObsah(
+        prodej(
+            pripravenost = pripravena(PruhProdeje.CasPosledniMereni(900, NapovedaCasu.Zadna)),
+            nastaveniCasu = NastaveniCasuUi(tlacitko = true, navod = NavodCasu.ANDROID),
+        ),
+        true,
+        ProdejAkce.Zadne,
+    )
 }
 
 @Preview

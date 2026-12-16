@@ -469,7 +469,7 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
     }
 
     /** T2a (kap. 5.3): predProdejem → rezervace → kontrola proti trezoru → částky → Data → tržba. */
-    @Suppress("ReturnCount") // kroky T2a v pořadí kap. 5.3, každý s vlastním výsledkem
+    @Suppress("ReturnCount", "CyclomaticComplexMethod") // kroky T2a v pořadí kap. 5.3, každý s vlastním výsledkem
     private fun PokladnaDb.zaplaceni(porad: String, celkem: Long, castHotove: Long): Interni<NovaTrzba> {
         // Q7 A: trvající RESTART_RADY (zjištěný při otevření nebo jiným prodejem) – jen záznam stisku, bez predProdejem
         // (čteno na dispečeru v transakci, bez TOCTOU; jiné rozhodnutí dál zastaví predProdejem)
@@ -490,7 +490,7 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
             // Q3 A: obsluha stiskla Zaplaceno – záznam stisku (čas = dat_trzby při pozdějším zaevidování pod novým
             // číslem); commitne se s auditem RESTART_RADY, zapisuje se jednou
             if (!ciselnaRadaQueries.zaplacenoPredRestartem(porad).executeAsOne()) {
-                AuditProdeje.zaplacenoPredRestartem(this, porad, k.ted)
+                AuditProdeje.zaplacenoPredRestartem(this, porad, k.ted, with(pc) { cteniTrezoruSelhalo() })
             }
             return Interni.Restart(it)
         }
@@ -520,8 +520,9 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
     /**
      * Q7 A: Zaplaceno při trvajícím `RESTART_RADY` – kontrola hodin (stejné vstupy jako `predProdejem`, nevěrohodný čas
      * → nic se nezapíše), rezervace musí být `REZERVOVANO`, pak záznam stisku `QR_PO_RESTARTU("zaplaceno;porad=…")`
-     * jen jednou (commitne se i s výsledkem `RestartRady`). Částky se nekontrolují – stejně jako v T2a, kde restart
-     * vyjde před kontrolou částek; zkontroluje je až `zaevidujPropadlouQr`.
+     * jen jednou (commitne se i s výsledkem `RestartRady`); selhalo-li v tomto běhu čtení trezoru, zapíše se hned za
+     * stisk i `NEVEROHODNY_CAS("qr;porad=…;hodiny=NEUPLNE")` (Q6 A, jen při zápisu stisku). Částky se nekontrolují –
+     * stejně jako v T2a, kde restart vyjde před kontrolou částek; zkontroluje je až `zaevidujPropadlouQr`.
      */
     @Suppress("ReturnCount") // hodiny / rezervace / zapsáno – každé s vlastním výsledkem
     private fun PokladnaDb.stiskPriRestartu(porad: String): ProdejVysledek<Nothing> {
@@ -529,7 +530,8 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
         with(pc) { hodinyBezAuditu(ted) }?.let { return it }
         if (ciselnaRadaQueries.rezervace(porad).executeAsOneOrNull() == null) return ProdejVysledek.RezervaceNeplatna
         if (!ciselnaRadaQueries.zaplacenoPredRestartem(porad).executeAsOne()) {
-            AuditProdeje.zaplacenoPredRestartem(this, porad, ted)
+            // Q6 A: selhalo-li čtení trezoru, AuditProdeje zapíše hned za stisk i `hodiny=NEUPLNE`
+            AuditProdeje.zaplacenoPredRestartem(this, porad, ted, with(pc) { cteniTrezoruSelhalo() })
         }
         return ProdejVysledek.RestartRady
     }
