@@ -20,10 +20,14 @@ import cz.ok3nko.pokladna.core.uctenka.VydanaUctenka
 import cz.ok3nko.pokladna.core.uctenka.Vydani
 import cz.ok3nko.pokladna.core.uctenka.VysledekUctenky
 import kotlinx.coroutines.withContext
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * QR zaplacená před restartem řady (docs/25 kap. 5.4, 0.9; rozhodnutí autora 14. 12. 2026, Q1, Q3–Q5 A; review 5b
@@ -227,6 +231,140 @@ class QrPoRestartuTest {
         assertEquals(stisk, t.datTrzby)
         assertEquals("QR_PO_RESTARTU|porad=${t.poradCis};puvodni=$porad", c.udalosti().last())
         overInvariantRady(c.driver)
+    }
+
+    /**
+     * Q6 A (docs/32 kap. 3.10): při trvajícím `RESTART_RADY` a selhaném čtení trezoru v tomto běhu zapíše stisk
+     * hned za sebe `NEVEROHODNY_CAS("qr;porad=…;hodiny=NEUPLNE")`; opakovaný stisk nic nepřidá, výsledek je
+     * stejný a zaevidování pod novým číslem (trigger `qr_po_restartu`) dál projde.
+     */
+    @Test
+    fun stiskSNenactenymTrezoremZapiseHodinyNeuplne() = sCore { adresar ->
+        val o = Otevirac(adresar)
+        val (c, porad) = o.sRezervaci(listOf(StavRady(ROK, 1, 5)))
+        val r = c.rozhodnutiZarizeni.value!!
+        // trezor je nečitelný až v běhu (při otevření se restart zjistil)
+        o.trezor.stavyVysledek = Trezor.Nedostupny(-7)
+        o.hodiny.posun(300)
+        val stisk = o.hodiny.cas
+        assertEquals(ProdejVysledek.RestartRady, c.prodej.zaplacenoQr(porad, h(10_000), h(0)))
+        val u = c.udalosti()
+        assertEquals("QR_PO_RESTARTU|zaplaceno;porad=$porad", u[u.size - 2])
+        assertEquals("NEVEROHODNY_CAS|qr;porad=$porad;hodiny=NEUPLNE", u.last())
+        assertEquals(
+            listOf(stisk.toString(), stisk.toString()),
+            c.driver.radky("SELECT cas FROM udalost WHERE id > (SELECT max(id) - 2 FROM udalost)", 1),
+        )
+        // opakovaný stisk (trezor dál nečitelný) nic nezdvojí
+        o.hodiny.posun(60)
+        val pocet = c.udalosti().size
+        assertEquals(ProdejVysledek.RestartRady, c.prodej.zaplacenoQr(porad, h(10_000), h(0)))
+        assertEquals(pocet, c.udalosti().size, "opakovaný stisk nic nezapsal")
+        assertEquals(1, c.udalosti().count { it.endsWith("hodiny=NEUPLNE") })
+        assertEquals(1, c.udalosti().count { it == "QR_PO_RESTARTU|zaplaceno;porad=$porad" })
+        // příznak nic nepotvrzuje (čtení `potvrzeno;`, 2a ani K5 ho nepočítá)
+        assertEquals(
+            0L,
+            c.driver.dotazLong(
+                "SELECT count(*) FROM udalost WHERE typ = 'NEVEROHODNY_CAS' AND detail LIKE 'potvrzeno;%'",
+            ),
+        )
+        // zotavení trezoru, volba Z, zaevidování pod novým číslem projde přes trigger
+        o.trezor.stavyVysledek = null
+        assertEquals(ZmenaZVysledek.Zmeneno(true), c.zvolZ(c.volba(r), 2, ID_POKL, OdpovediVolby(null, false)))
+        val t = c.prodej.zaevidujPropadlouQr(porad, h(10_000), h(0)).ok()
+        assertEquals(stisk, t.datTrzby)
+        assertEquals("QR_PO_RESTARTU|porad=${t.poradCis};puvodni=$porad", c.udalosti().last())
+        overInvariantRady(c.driver)
+    }
+
+    /**
+     * Q6 A, druhá cesta stisku (`zaplaceni` → `overRezervaciProtiTrezoru`): restart zjištěný až při Zaplaceno z maxima
+     * přiděleného v tomto běhu, přitom čtení trezoru selhalo → stejný druhý audit hned za stiskem.
+     */
+    @Test
+    fun stiskDruhouCestouSNenactenymTrezoremZapiseHodinyNeuplne() = sCore { adresar ->
+        val o = Otevirac(adresar)
+        val (c, porad) = o.sRezervaci(emptyList())
+        assertEquals(null, c.rozhodnutiZarizeni.value, "při otevření restart není")
+        o.trezor.stavyVysledek = Trezor.Nedostupny(-7)
+        c.stavRady.poCommitu(StavRady(ROK, 1, 99)) // maximum z běhu výrazně nad DB
+        o.hodiny.posun(300)
+        assertEquals(ProdejVysledek.RestartRady, c.prodej.zaplacenoQr(porad, h(10_000), h(0)))
+        val u = c.udalosti()
+        assertEquals("QR_PO_RESTARTU|zaplaceno;porad=$porad", u[u.size - 2])
+        assertEquals("NEVEROHODNY_CAS|qr;porad=$porad;hodiny=NEUPLNE", u.last())
+    }
+
+    /** Q6 A: čitelný trezor (i „čas FS nikdy nezapsán“) = úplná kontrola → jen záznam stisku. */
+    @Test
+    fun stiskSNactenymTrezoremBezHodinNeuplne() = sCore { adresar ->
+        val o = Otevirac(adresar)
+        val (c, porad) = o.sRezervaci(listOf(StavRady(ROK, 1, 5)))
+        assertEquals(Trezor.Chybi, o.trezor.casFs(PROD), "čas FS v trezoru nikdy nezapsán")
+        o.hodiny.posun(300)
+        assertEquals(ProdejVysledek.RestartRady, c.prodej.zaplacenoQr(porad, h(10_000), h(0)))
+        assertEquals("QR_PO_RESTARTU|zaplaceno;porad=$porad", c.udalosti().last())
+        assertEquals(0, c.udalosti().count { it.contains("hodiny=NEUPLNE") })
+    }
+
+    /**
+     * Q6 A, další druhy selhání čtení trezoru v běhu (KDoc `StavRadyTrezor.cteniSelhalo`): nedostupný jen čas FS,
+     * výjimka trezoru a časový limit čtení – každý zapíše za stisk `hodiny=NEUPLNE`.
+     */
+    @OptIn(ExperimentalAtomicApi::class)
+    @Test
+    fun stiskPriRuznychSelhanichCteniZapiseHodinyNeuplne() = sCore { adresar ->
+        val pust = AtomicBoolean(false)
+        val pripravy: List<Pair<String, (Otevirac, PokladnaCore) -> Unit>> = listOf(
+            "čas FS nedostupný" to { o, _ -> o.trezor.casFsVysledek = Trezor.Nedostupny(-8) },
+            "výjimka trezoru" to { o, _ -> o.trezor.hazet = setOf("stavyRady") },
+            "časový limit" to { o, c ->
+                c.stavRady.limitCteni = 200.milliseconds
+                o.trezor.priCteniStavu = {
+                    @Suppress("ControlFlowWithEmptyBody")
+                    while (!pust.load()) {
+                        // zaseklé čtení trezoru
+                    }
+                }
+            },
+        )
+        try {
+            for ((i, p) in pripravy.withIndex()) {
+                val (popis, priprav) = p
+                val o = Otevirac(cesta(adresar, "s$i").also { platforma.mkdir(it) })
+                val (c, porad) = o.sRezervaci(listOf(StavRady(ROK, 1, 5)))
+                priprav(o, c)
+                o.hodiny.posun(300)
+                val v = realne(5.seconds) { c.prodej.zaplacenoQr(porad, h(10_000), h(0)) }
+                assertEquals(ProdejVysledek.RestartRady, v, popis)
+                val u = c.udalosti()
+                assertEquals("QR_PO_RESTARTU|zaplaceno;porad=$porad", u[u.size - 2], popis)
+                assertEquals("NEVEROHODNY_CAS|qr;porad=$porad;hodiny=NEUPLNE", u.last(), popis)
+            }
+        } finally {
+            pust.store(true)
+        }
+    }
+
+    /**
+     * Q6 A: příznak platí pro **poslední** pokus o čtení – po selhání a následném úspěšném čtení (jiná transakce
+     * v běhu) se stisk zapíše bez `hodiny=NEUPLNE`.
+     */
+    @Test
+    fun stiskPoZotaveniTrezoruBezHodinNeuplne() = sCore { adresar ->
+        val o = Otevirac(adresar)
+        val (c, porad) = o.sRezervaci(listOf(StavRady(ROK, 1, 5)))
+        o.trezor.stavyVysledek = Trezor.Nedostupny(-7)
+        // transakce bez zápisu (neexistující rezervace) – jen pokus o čtení trezoru, selže
+        assertEquals(ProdejVysledek.RezervaceNeplatna, c.prodej.zaplacenoQr("2719999999", h(10_000), h(0)))
+        assertTrue(c.stavRady.cteniSelhalo)
+        o.trezor.stavyVysledek = null
+        o.hodiny.posun(300)
+        assertEquals(ProdejVysledek.RestartRady, c.prodej.zaplacenoQr(porad, h(10_000), h(0)))
+        assertEquals(false, c.stavRady.cteniSelhalo, "úspěšné čtení příznak shodí")
+        assertEquals("QR_PO_RESTARTU|zaplaceno;porad=$porad", c.udalosti().last())
+        assertEquals(0, c.udalosti().count { it.contains("hodiny=NEUPLNE") })
     }
 
     /** Q7 A: restart zjištěný v `prodejHotove` (kontrola (b)), pak Zaplaceno → záznam stisku; odmítnutí. */

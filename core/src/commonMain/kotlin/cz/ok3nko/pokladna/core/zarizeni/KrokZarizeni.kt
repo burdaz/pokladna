@@ -56,6 +56,16 @@ internal class VysledekKroku7(
      */
     val poVyreseni: Boolean get() = vyreseno || auditZnacky == DuvodObnovy.PO_ROZHODNUTI
 
+    /**
+     * Kopie bez příznaků čtení trezoru (po opravě vadného souboru, docs/32 kap. 3.4): bez K5 ze čtení a bez kódu
+     * nedostupnosti. [uplny] zůstává – po zapsání čekající značky se celý krok 7 zopakuje. Volat jen při
+     * `trezorNedostupny == KOD_TREZOR_VADNY`; chyby čtení jiného původu (značka, alias) se tím nesmí zahodit.
+     */
+    fun bezCteniTrezoru() = VysledekKroku7(
+        rozhodnuti, null, znacka, uplny = uplny, dlouhodobe = false, k5BlokujeCteni = false,
+        znackaDlouhodobe = znackaDlouhodobe, auditZnacky = auditZnacky, vyreseno = vyreseno,
+    )
+
     /** Kopie po vyřešení rozhodnutí: bez rozhodnutí, s novým stavem značky (příznaky čtení zůstanou). */
     fun sZnackou(stav: StavZnacky, audit: DuvodObnovy?) = VysledekKroku7(
         null, trezorNedostupny, stav, uplny, dlouhodobe, k5BlokujeCteni, znackaDlouhodobe, audit, vyreseno = true,

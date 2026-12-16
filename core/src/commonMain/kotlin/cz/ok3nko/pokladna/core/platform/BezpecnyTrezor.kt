@@ -36,6 +36,26 @@ internal class BezpecnyTrezor(private val t: ZarizeniTrezor, private val log: Lo
             emptySet()
         }
 
+    /** [ZarizeniTrezor.produkcni]; výjimka = `false` (fail-closed: PRODUKCE se neotevře). */
+    val produkcni: Boolean
+        get() = try {
+            t.produkcni
+        } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+            // cizí kód trezoru: i Error → neprodukční
+            if (e is CancellationException) throw e
+            vyjimka("produkcni", e)
+            false
+        }
+
+    /** Cesta opravy (docs/32 kap. 3.4): výjimka = `false`. */
+    fun odlozVadnyStav(p: EetEnvironment): Boolean = try {
+        t.odlozVadnyStav(p)
+    } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+        if (e is CancellationException) throw e
+        vyjimka("odlozVadnyStav", e)
+        false
+    }
+
     fun znackaInstalace(p: EetEnvironment): Trezor<String> = cti("znackaInstalace") { t.znackaInstalace(p) }
 
     fun stavyRady(p: EetEnvironment): Trezor<List<StavRady>> = cti("stavyRady") { t.stavyRady(p) }

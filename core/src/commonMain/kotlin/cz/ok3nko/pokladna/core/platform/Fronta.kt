@@ -29,7 +29,10 @@ fun interface UlozisteKlicu {
  * (log W) a plán zopakuje při dalším průchodu.
  */
 interface PlanovacOdesilani {
-    /** Spustit `zpracuj(PLAN)` nejdříve za [nejdrive]; nahrazuje dřívější plán téhož prostředí. */
+    /**
+     * Spustit zpracování nejdříve za [nejdrive]; nahrazuje dřívější plán téhož prostředí. Spouštěč určí
+     * platforma (`PLAN`, v popředí `POPREDI`).
+     */
     fun naplanuj(prostredi: EetEnvironment, nejdrive: Duration)
 
     /** Upozornění na hranici 24 h (R7); `core` volá jen při změně hranice, v PLAYGROUNDU nikdy [D]. */

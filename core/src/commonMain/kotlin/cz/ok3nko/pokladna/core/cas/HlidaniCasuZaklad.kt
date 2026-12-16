@@ -196,7 +196,11 @@ internal class HlidaniCasuZaklad(
 
     /** `StavCasu` z jednoho snímku: živý odhad z kotvy, jinak poslední měření, jinak `NEOVERENO`. */
     private fun stavZ(p: SnimekPameti, odhad: OdhadFs?, tedS: Long): StavCasu {
-        val zaklad = StavCasu.NEOVERENO.copy(trzbaNapredS = p.trzbaNapredS, varovaniFs = p.varovaniFs)
+        val zaklad = StavCasu.NEOVERENO.copy(
+            trzbaNapredS = p.trzbaNapredS,
+            varovaniFs = p.varovaniFs,
+            monoNespolehlive = p.monoNespolehlive,
+        )
         return when {
             odhad != null -> {
                 val kritice = p.pasmo == PasmoCasu.KRITICKE

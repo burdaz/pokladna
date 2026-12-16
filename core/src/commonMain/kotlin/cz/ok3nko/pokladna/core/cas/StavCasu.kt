@@ -22,6 +22,8 @@ data class StavCasu(
     val trzbaNapredS: Long?,
     /** Kódy varování FS 4 a 5 z odpovědí v tomto běhu. */
     val varovaniFs: Set<Int>,
+    /** V tomto běhu se ukázalo, že monotónní hodiny nepočítají spánek (UI [fáze 4]: nápověda k hodinám). */
+    val monoNespolehlive: Boolean = false,
 ) {
     companion object {
         val NEOVERENO = StavCasu(PasmoCasu.NEOVERENO, null, null, false, false, false, null, emptySet())

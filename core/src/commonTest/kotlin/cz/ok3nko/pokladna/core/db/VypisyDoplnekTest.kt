@@ -129,6 +129,7 @@ class VypisyDoplnekTest {
             override fun ulozZnackuInstalace(prostredi: EetEnvironment, uuid: String) =
                 throw IllegalStateException("Keychain $adresar/$znacka")
             override val podporujeStavRady = true
+            override val produkcni = true
             override fun stavyRady(prostredi: EetEnvironment): Trezor<List<StavRady>> =
                 throw IllegalStateException("Keychain $adresar/$znacka")
             override fun ulozStavRady(prostredi: EetEnvironment, stav: StavRady) = false
