@@ -130,7 +130,8 @@ class SchemaSnimekTest {
                 pocet++
             }
         }
-        assertEquals(9, pocet, "počet FK ve schématu v1")
+        // docs/35 kap. 3: + vydana_uctenka → trzba, polozka a rezervace_polozka → predvolba
+        assertEquals(12, pocet, "počet FK ve schématu v1")
     }
 
     /** Množiny sloupců klíčů tabulky: první = PK, pak UNIQUE indexy bez podmínky. */

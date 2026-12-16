@@ -1,0 +1,92 @@
+-- Úplný roční export (docs/35 kap. 3.6, 7.6): rok skončil, všechna čísla uzavřená, všechny tržby POTVRZENA, žádná
+-- nevyřízená QR po restartu. Neúplné a průběžné exporty se nezaznamenávají. Vazba na stav DB přes počty a trzba.id
+-- (AUTOINCREMENT), ne rowid. Cyklus: vznik → otisk (jednou) → potvrzení obsluhou a/nebo ověření zpětným přečtením
+-- (každé jednou). Nemaže se. Evidence (docs/16 kap. 8: jen ADD COLUMN). Labely exportu přidá PR C (docs/35 kap. 3.9).
+-- Komentáře jen nad příkazy (S2).
+
+CREATE TABLE export_dat (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  rok INTEGER NOT NULL CHECK (rok BETWEEN 2026 AND 2099),
+  verze_formatu INTEGER NOT NULL CHECK (verze_formatu BETWEEN 1 AND 99),
+  trzba_max INTEGER NOT NULL CHECK (trzba_max >= 0),
+  udalost_max INTEGER NOT NULL CHECK (udalost_max >= 0),
+  pocet_trzeb INTEGER NOT NULL CHECK (pocet_trzeb >= 0),
+  pocet_cisel INTEGER NOT NULL CHECK (pocet_cisel >= 0),
+  vytvoreno INTEGER NOT NULL,
+  otisk_sha256 TEXT CHECK (otisk_sha256 IS NULL OR (length(otisk_sha256) = 64 AND length(CAST(otisk_sha256 AS BLOB)) = 64
+                                                    AND otisk_sha256 NOT GLOB '*[^0-9a-f]*')),
+  potvrzeno INTEGER,
+  overeno INTEGER,
+  CHECK ((potvrzeno IS NULL AND overeno IS NULL) OR otisk_sha256 IS NOT NULL)
+);
+
+CREATE INDEX export_dat_rok ON export_dat (rok, id);
+
+-- Vznik jen v PLNY (op D8), bez otisku a potvrzení, s maximy ne nad stavem DB (op D3, bz D-7). Rok skončil (rok(vytvoreno)
+-- v Praze; 1. 1. je vždy zimní čas, proto UTC rok z vytvoreno + 3600). Buď rok nemá čísla (obnova záznamu o smazaném
+-- roce, kap. 11 Z13), nebo počty sedí, nic není REZERVOVANO, všechny tržby roku jsou POTVRZENA s id ≤ trzba_max a platí
+-- QRC(rok): rok nemá nevyřízenou QR zaplacenou před restartem řady – přesně CiselnaRada.propadleQrCekajici omezené
+-- na rok (op Z2). Trigger záměrně nespojuje s rezervace_qr (fail-closed: chybějící rezervace QR nevyřadí);
+-- ekvivalence s propadleQrCekajici (JOIN rezervace_qr) stojí na invariantu, že každé číslo QR má rezervace_qr
+-- a ta se nemaže (rezervace_qr_nemazat). Label pro UI (PR C, qrCekajiciVRoce) musí přesně odpovídat tomuto
+-- triggeru, ne propadleQrCekajici. Vyměnitelný (Z11).
+CREATE TRIGGER export_dat_vznik BEFORE INSERT ON export_dat
+WHEN NOT coalesce(
+  (SELECT rezim FROM db_info WHERE id = 1) IS 'PLNY'
+  AND new.otisk_sha256 IS NULL AND new.potvrzeno IS NULL AND new.overeno IS NULL
+  AND new.trzba_max <= (SELECT coalesce(max(id), 0) FROM trzba)
+  AND new.udalost_max <= (SELECT coalesce(max(id), 0) FROM udalost)
+  AND new.rok < CAST(strftime('%Y', new.vytvoreno + 3600, 'unixepoch') AS INTEGER)
+  AND (NOT EXISTS (SELECT 1 FROM cislo_dokladu WHERE rok = new.rok)
+    OR (new.pocet_cisel = (SELECT count(*) FROM cislo_dokladu WHERE rok = new.rok)
+        AND new.pocet_trzeb = (SELECT count(*) FROM cislo_dokladu c JOIN trzba t ON t.porad_cis = c.porad_cis
+                               WHERE c.rok = new.rok)
+        AND NOT EXISTS (SELECT 1 FROM cislo_dokladu WHERE rok = new.rok AND stav = 'REZERVOVANO')
+        AND NOT EXISTS (SELECT 1 FROM cislo_dokladu c JOIN trzba t ON t.porad_cis = c.porad_cis
+                        WHERE c.rok = new.rok AND (t.stav_eet IS NOT 'POTVRZENA' OR t.id > new.trzba_max))
+        AND NOT EXISTS (SELECT 1 FROM cislo_dokladu c
+          JOIN udalost pr ON pr.typ = 'CISLO_PROPADLO' AND pr.detail = 'porad=' || c.porad_cis || ';duvod=NEDOKONCENO;restart=1'
+          JOIN udalost v ON v.id = pr.id + 1 AND v.typ = 'RESTART_RADY' AND substr(v.detail, 1, 8) = 'situace='
+          WHERE c.rok = new.rok AND c.ucel = 'QR' AND c.stav = 'PROPADLO' AND c.duvod_propadnuti = 'NEDOKONCENO'
+            AND EXISTS (SELECT 1 FROM udalost z WHERE z.typ = 'QR_PO_RESTARTU' AND z.detail = 'zaplaceno;porad=' || c.porad_cis)
+            AND NOT EXISTS (SELECT 1 FROM udalost u WHERE u.typ = 'QR_PO_RESTARTU'
+                            AND (u.detail = 'odmitnuto;puvodni=' || c.porad_cis
+                                 OR (substr(u.detail, 1, 6) = 'porad=' AND substr(u.detail, -10) = c.porad_cis)))))),
+  0)
+BEGIN SELECT RAISE(ABORT, 'export neodpovida stavu databaze'); END;
+
+-- Nevyměnitelný
+CREATE TRIGGER export_dat_nemenny
+BEFORE UPDATE OF rok, verze_formatu, trzba_max, udalost_max, pocet_trzeb, pocet_cisel, vytvoreno ON export_dat
+BEGIN SELECT RAISE(ABORT, 'export je nemenny'); END;
+
+-- D5: UPDATE OF jde obejít přes SET rowid =
+CREATE TRIGGER export_dat_id_nemenne BEFORE UPDATE ON export_dat WHEN new.id IS NOT old.id
+BEGIN SELECT RAISE(ABORT, 'id exportu je nemenne'); END;
+
+-- Přechody: otisk jednou (bez potvrzení a ověření); potvrzení a ověření každé jednou, otisk beze změny. Nevyměnitelný.
+CREATE TRIGGER export_dat_doplneni BEFORE UPDATE OF otisk_sha256, potvrzeno, overeno ON export_dat
+WHEN NOT coalesce(
+  (old.otisk_sha256 IS NULL AND new.otisk_sha256 IS NOT NULL AND new.potvrzeno IS NULL AND new.overeno IS NULL)
+  OR (old.otisk_sha256 IS NOT NULL AND new.otisk_sha256 IS old.otisk_sha256
+      AND (old.potvrzeno IS NULL OR new.potvrzeno IS old.potvrzeno)
+      AND (old.overeno IS NULL OR new.overeno IS old.overeno)
+      AND (new.potvrzeno IS NOT old.potvrzeno OR new.overeno IS NOT old.overeno)),
+  0)
+BEGIN SELECT RAISE(ABORT, 'export: neplatna zmena'); END;
+
+-- Nevyměnitelný (podklad ročního mazání a historie exportů, docs/35 kap. 8)
+CREATE TRIGGER export_dat_nemazat BEFORE DELETE ON export_dat
+BEGIN SELECT RAISE(ABORT, 'export nelze smazat'); END;
+
+vlozit:
+INSERT INTO export_dat (rok, verze_formatu, trzba_max, udalost_max, pocet_trzeb, pocet_cisel, vytvoreno)
+VALUES (:rok, :verzeFormatu, :trzbaMax, :udalostMax, :pocetTrzeb, :pocetCisel, :vytvoreno);
+
+vlozenoId:
+SELECT last_insert_rowid();
+
+podleId:
+SELECT id, rok, verze_formatu, trzba_max, udalost_max, pocet_trzeb, pocet_cisel, vytvoreno, otisk_sha256, potvrzeno,
+       overeno
+FROM export_dat WHERE id = :id;

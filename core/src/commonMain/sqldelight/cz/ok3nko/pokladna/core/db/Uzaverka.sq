@@ -1,0 +1,69 @@
+-- Uzávěrka (docs/35 kap. 3.5, 6): směnová (Q3 A), rozsah (trzba_po, trzba_do]. Neměnný snímek; součty počítá core
+-- v téže zápisové transakci, trigger hlídá navázání a horní mez (přepočet součtů by znemožnil obnovu uzávěrek
+-- smazaných let). Evidence (docs/16 kap. 8: jen ADD COLUMN). Labely souhrnů přidá PR C (docs/35 kap. 3.9).
+-- CHECKy jen uvnitř údajů rozsahu (eet_*, počty, částky) nebo uvnitř stavu fronty (fronta_*), ne křížově: náprava
+-- R17/D1 (docs/26 D1, docs/28 kap. 5.4) nahrazenou tržbu do odmítnutých fronty nepočítá, takže eet_odmitnuto může
+-- být > fronta_odmitnuto; CHECK evidence po zmrazení v1 změnit nejde. Křížovou kontrolu dělá core (PR C).
+-- fronta_blokace = kódy blokací (A–Z, 0–9, _), oddělené čárkou. Komentáře jen nad příkazy (S2).
+
+CREATE TABLE uzaverka (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  vytvoreno INTEGER NOT NULL,
+  trzba_po INTEGER NOT NULL CHECK (trzba_po >= 0),
+  trzba_do INTEGER NOT NULL,
+  cas_od INTEGER,
+  cas_do INTEGER,
+  pocet_prodeju INTEGER NOT NULL CHECK (pocet_prodeju >= 0),
+  pocet_storen INTEGER NOT NULL CHECK (pocet_storen >= 0),
+  prodej_hotove INTEGER NOT NULL CHECK (prodej_hotove >= 0),
+  prodej_qr INTEGER NOT NULL CHECK (prodej_qr >= 0),
+  storno_hotove INTEGER NOT NULL CHECK (storno_hotove <= 0),
+  storno_prevod INTEGER NOT NULL CHECK (storno_prevod <= 0),
+  vratky_bez_vazby INTEGER NOT NULL CHECK (vratky_bez_vazby <= 0),
+  pocet_propadlych INTEGER NOT NULL CHECK (pocet_propadlych >= 0),
+  eet_potvrzeno INTEGER NOT NULL CHECK (eet_potvrzeno >= 0),
+  eet_ceka INTEGER NOT NULL CHECK (eet_ceka >= 0),
+  eet_odmitnuto INTEGER NOT NULL CHECK (eet_odmitnuto >= 0),
+  fronta_ceka INTEGER NOT NULL CHECK (fronta_ceka >= 0),
+  fronta_odmitnuto INTEGER NOT NULL CHECK (fronta_odmitnuto >= 0),
+  fronta_po24h INTEGER NOT NULL CHECK (fronta_po24h >= 0),
+  fronta_po48h INTEGER NOT NULL CHECK (fronta_po48h >= 0),
+  fronta_blokace TEXT CHECK (fronta_blokace IS NULL
+                             OR (length(fronta_blokace) BETWEEN 1 AND 200
+                                 AND length(CAST(fronta_blokace AS BLOB)) = length(fronta_blokace)
+                                 AND fronta_blokace NOT GLOB '*[^A-Z0-9_,]*')),
+  hotovost_pocatek INTEGER CHECK (hotovost_pocatek IS NULL OR hotovost_pocatek BETWEEN 0 AND 9999999999),
+  hotovost_konec INTEGER CHECK (hotovost_konec IS NULL OR hotovost_konec BETWEEN 0 AND 9999999999),
+  verze INTEGER NOT NULL CHECK (verze BETWEEN 1 AND 99),
+  CHECK (trzba_do >= trzba_po),
+  CHECK ((cas_od IS NULL) = (cas_do IS NULL) AND (cas_od IS NULL OR cas_od <= cas_do)),
+  CHECK ((cas_od IS NULL) = (pocet_prodeju + pocet_storen = 0)),
+  CHECK (eet_potvrzeno + eet_ceka + eet_odmitnuto = pocet_prodeju + pocet_storen),
+  CHECK (fronta_po48h <= fronta_po24h AND fronta_po24h <= fronta_ceka + fronta_odmitnuto),
+  CHECK (vratky_bez_vazby >= storno_hotove + storno_prevod)
+);
+
+-- Jen v režimu PLNY (fail-closed bez db_info, op D8); trzba_po = trzba_do poslední uzávěrky; trzba_do = trzba_po
+-- (prázdná, i po smazání posledních tržeb) nebo ≤ max(trzba.id) (op D2). Vyměnitelný (Z11).
+CREATE TRIGGER uzaverka_navaznost BEFORE INSERT ON uzaverka
+WHEN NOT coalesce(
+  (SELECT rezim FROM db_info WHERE id = 1) IS 'PLNY'
+  AND new.trzba_po = coalesce((SELECT trzba_do FROM uzaverka WHERE id = (SELECT max(id) FROM uzaverka)), 0)
+  AND (new.trzba_do = new.trzba_po OR new.trzba_do <= (SELECT coalesce(max(id), 0) FROM trzba)),
+  0)
+BEGIN SELECT RAISE(ABORT, 'uzaverka nenavazuje'); END;
+
+-- Neměnný snímek (i SET rowid =). Nevyměnitelný.
+CREATE TRIGGER uzaverka_nemenna BEFORE UPDATE ON uzaverka
+BEGIN SELECT RAISE(ABORT, 'uzaverka je nemenna'); END;
+
+-- Nevyměnitelný (roční mazání uzávěrky nemaže, docs/35 kap. 8)
+CREATE TRIGGER uzaverka_nemazat BEFORE DELETE ON uzaverka
+BEGIN SELECT RAISE(ABORT, 'uzaverku nelze smazat'); END;
+
+vlozit:
+INSERT INTO uzaverka (vytvoreno, trzba_po, trzba_do, cas_od, cas_do, pocet_prodeju, pocet_storen, prodej_hotove,
+                      prodej_qr, storno_hotove, storno_prevod, vratky_bez_vazby, pocet_propadlych, eet_potvrzeno,
+                      eet_ceka, eet_odmitnuto, fronta_ceka, fronta_odmitnuto, fronta_po24h, fronta_po48h,
+                      fronta_blokace, hotovost_pocatek, hotovost_konec, verze)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);

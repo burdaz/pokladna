@@ -12,6 +12,7 @@ import cz.ok3nko.pokladna.core.model.StavPokusu
 import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.model.UcelCisla
+import cz.ok3nko.pokladna.core.uctenka.KanalUctenky
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -45,6 +46,8 @@ class VycetCheckTest {
         Sloupec("cislo_dokladu", "ucel", kody(UcelCisla.entries)),
         Sloupec("cislo_dokladu", "stav", kody(StavCisla.entries)),
         Sloupec("pokus_odeslani", "stav", kody(StavPokusu.entries)),
+        // docs/35 kap. 3.4, oponent D1: enum portu docs/34; typ AS KanalUctenky přidá PR B
+        Sloupec("vydana_uctenka", "kanal", kody(KanalUctenky.entries)),
     )
 
     private val vTriggerech = listOf(
