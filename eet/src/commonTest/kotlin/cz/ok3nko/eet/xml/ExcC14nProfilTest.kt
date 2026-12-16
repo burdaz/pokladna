@@ -126,6 +126,24 @@ class ExcC14nProfilTest {
     }
 
     @Test
+    fun relativniUriNsMimoProfil() {
+        // NÁLEZ (tester, B-2 PR 1a): relativní URI NS exc-c14n nedefinuje (W3C C14N 1.0 / XML Plenary) a orákulum
+        // lxml (libxml2) kanonizaci odmítne („C14N failed“); profil kroku 0 má jen absolutní URI (P9). ExcC14n vrací
+        // bajty – „co profil nemá, se odmítne“ (docs/37 kap. 5.1) tu neplatí. Bez dopadu na bezpečnost (podpis FS
+        // nad relativním URI nevznikne), jde o odchylku od orákula a principu fail-closed.
+        val pripady = listOf(
+            "<p:a xmlns:p=\"rel\"/>" to 0,
+            "<a xmlns=\"rel/x\"/>" to 0,
+            "<r xmlns:p=\"../p\"><p:b/></r>" to 1,
+            "<r xmlns=\"d\"><b><c/></b></r>" to 1,
+        )
+        for ((xml, apex) in pripady) {
+            val e = prvky(verne(xml))[apex]
+            assertNull(ExcC14n.kanonizuj(e)?.decodeToString(), "relativní URI NS: $xml (apex $apex)")
+        }
+    }
+
+    @Test
     fun inclusiveNamespacesJeJenData() {
         // kanonizuj nemá PrefixList: InclusiveNamespaces v SignedInfo se nevykoná (#default ani prefix se nevykreslí);
         // odmítnutí patří ověření SignedInfo (PR 1b, krok 3), c14n ho nesmí potichu použít
