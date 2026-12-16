@@ -31,6 +31,17 @@ internal object PolitikaProstredi {
     }
 
     /**
+     * B-2 pro ověřovací zprávu (`overeni=true`, docs/20 O14 A): platí stejně jako pro ostrou – v PRODUKCI se `eet` do
+     * fáze 5 nevolá vůbec. PLAYGROUND smí v obou režimech (`JEN_OVERENI` je právě pro ověřovací zprávy, R22).
+     */
+    fun overeniPovoleno(prostredi: EetEnvironment): Boolean =
+        overeniPovolenoPro(prostredi, OVERENI_PODPISU_ODPOVEDI, OSTRY_PROVOZ_CORE)
+
+    /** Jen testy (viz [vyhodnotPro]). */
+    internal fun overeniPovolenoPro(prostredi: EetEnvironment, branaEet: Boolean, branaCore: Boolean): Boolean =
+        prostredi != EetEnvironment.PRODUKCE || (branaEet && branaCore)
+
+    /**
      * Alias certifikátu odpovídá prostředí DB a certifikátu (D12, bz 6; review po merge PR 6): přesný tvar
      * `AliasKlice` (prefix prostředí + otisk16) svázaný s otiskem certifikátu, `alias == AliasKlice.pro(prostredi,
      * otisk)`. Literály prefixů jen v `AliasKlice.kt` (kontrola-klice K6). Otisk mimo tvar 64 malé hex → `false`

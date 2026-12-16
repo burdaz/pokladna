@@ -43,6 +43,8 @@ import cz.ok3nko.pokladna.core.model.Pokladna
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.nastaveni.NastaveniPokladny
 import cz.ok3nko.pokladna.core.nastaveni.NastaveniPokladnyDb
+import cz.ok3nko.pokladna.core.overeni.OvereniSpojeni
+import cz.ok3nko.pokladna.core.overeni.OvereniSpojeniImpl
 import cz.ok3nko.pokladna.core.platform.BezpecnyTrezor
 import cz.ok3nko.pokladna.core.platform.ERR_SEC_INTERACTION_NOT_ALLOWED
 import cz.ok3nko.pokladna.core.platform.Hodiny
@@ -735,6 +737,25 @@ class PokladnaCore internal constructor(
 
     /** Fronta EET: stav, `zpracuj` (spouštěče PR 7), zásahy. */
     val fronta: EetFronta get() = frontaImpl
+
+    /**
+     * Test spojení ověřovací zprávou (docs/36 REQ 3): bez čísla, tržby a pokusu; v PRODUKCI do fáze 5 `Zavreno`
+     * bez volání `eet`. Podpis sdílí procesní serializaci s frontou ([NastaveniFronty.podpis]).
+     */
+    val overeni: OvereniSpojeni = OvereniSpojeniImpl(
+        prostredi = prostredi,
+        zapis = zapis,
+        brana = brana,
+        db = db,
+        p = eet,
+        zdrojOdesilace = { frontaImpl.odesilacProOvereni() },
+        podpis = nastaveniFronty.podpis,
+        ted = ted,
+        casFs = { stavRady.casFs },
+        realnyCas = nastaveniFronty.realnyCas,
+        uuid = nastaveniFronty.uuid,
+        logger = logger,
+    )
 
     init {
         // docs/25 kap. 0.4: první pokus po commitu prodeje (jen scope.launch, nikdy neblokuje)

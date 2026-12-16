@@ -10,6 +10,7 @@ import cz.ok3nko.pokladna.core.model.TypUdalosti
  * Detail jen `klic=hodnota` oddělené `;`, ASCII, výhradně z výčtů a čísel – nikdy POK, EIČ, Data ani texty FS.
  * Volá se uvnitř zápisové transakce.
  */
+@Suppress("TooManyFunctions") // jediné místo zápisu `udalost` z fronty (Z17): jedna funkce na typ auditu
 internal object AuditFronty {
     /** Zdroj auditu `BLOKACE`. */
     enum class Zdroj { POKUS, ZAPIS, ODESLI }
@@ -60,6 +61,14 @@ internal object AuditFronty {
         if (posledni == null || posledni <= ted - DEN_S || posledni > ted) {
             db.udalostQueries.zapsat(ted, TypUdalosti.NEPLATNA_ODPOVED, "duvod=$duvod")
         }
+    }
+
+    /**
+     * `OVERENI_SPOJENI("vysledek=<V>[;kod=<k>];cert=<id>[;uuid=<uuid>]")` – test spojení ověřovací zprávou
+     * (`core/overeni`, docs/36 REQ 3); tvar hlídá trigger `udalost_overeni_spojeni`. Nevyvolává číslo ani pokus.
+     */
+    fun overeniSpojeni(db: PokladnaDb, detail: String, ted: Long) {
+        db.udalostQueries.zapsat(ted, TypUdalosti.OVERENI_SPOJENI, detail)
     }
 
     /** Událost hlídání času z T5 (`ODCHYLKA_CASU`, docs/28 kap. 6.4, 13.3). */
