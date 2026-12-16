@@ -11,7 +11,9 @@ import cz.ok3nko.pokladna.core.db.otevriDb
 import cz.ok3nko.pokladna.core.db.parametry
 import cz.ok3nko.pokladna.core.db.platforma
 import cz.ok3nko.pokladna.core.konfigurace.ChybaUctu
+import cz.ok3nko.pokladna.core.konfigurace.VarovaniUctu
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.core.prodej.ValidaceProdeje
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -115,6 +117,16 @@ class NastaveniPokladnyDbTest {
     }
 
     @Test
+    fun varovaniVnitrnihoMod11SeUloziAVrati() = runTest {
+        val o = otevri()
+        // mod 97 platný, číslo účtu 124 neprojde vnitřní kontrolou mod 11 → jen varování, účet se uloží
+        val r = ulozeno(o.n.ulozProdejce(udaje(iban = "CZ1108000000000000000124")))
+        assertEquals(setOf(VarovaniUctu.VNITRNI_MOD11), r.varovaniUctu)
+        assertEquals("CZ1108000000000000000124", o.nactene()?.iban)
+        assertEquals(emptySet(), ulozeno(o.n.ulozProdejce(udaje(iban = "19-2000145399/0800"))).varovaniUctu)
+    }
+
+    @Test
     fun prepisAZruseniUctu() = runTest {
         val o = otevri()
         o.n.ulozProdejce(udaje(jmeno = "První", iban = "19-2000145399/0800"))
@@ -165,10 +177,24 @@ class NastaveniPokladnyDbTest {
         )
     }
 
+    /** Výchozí popis je návrh popisu sortimentu: uložený musí projít i kontrolou při vydání účtenky (oponent S1). */
+    @Test
+    fun vychoziPopisJakoNazevPolozky() = runTest {
+        val o = otevri()
+        val emoji = "😀"
+        val popis = ulozeno(o.n.ulozProdejce(udaje(popis = emoji.repeat(50)))).udaje.vychoziPopis
+        assertEquals(emoji.repeat(50), ValidaceProdeje.ocistiPopis(checkNotNull(popis)))
+        assertEquals(
+            mapOf(PoleProdejce.VYCHOZI_POPIS to ChybaPoleProdejce.Delka(100)),
+            chyby(o.n.ulozProdejce(udaje(popis = emoji.repeat(51)))),
+        )
+    }
+
     @Test
     fun zakazaneZnaky() = runTest {
         val o = otevri()
-        val vstup = udaje(jmeno = "Jan\nNovák", adresa = "Ulice ${lrm}1", provozovna = "a b", paticka = "\uD83D")
+        val vstup =
+            udaje(jmeno = "Jan\nNovák", adresa = "Ulice ${lrm}1", provozovna = "a b", paticka = "\uD83D")
         val r = chyby(o.n.ulozProdejce(vstup))
         assertEquals(ChybaPoleProdejce.ZakazaneZnaky, r[PoleProdejce.JMENO])
         assertEquals(ChybaPoleProdejce.ZakazaneZnaky, r[PoleProdejce.ADRESA])

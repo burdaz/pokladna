@@ -19,7 +19,11 @@ interface NastaveniPokladny {
      */
     suspend fun prodejce(): ProdejVysledek<UdajeProdejce?>
 
-    /** Ověří, normalizuje a uloží (upsert) údaje prodejce; neplatné údaje se nezapíšou, chyby jsou po polích. */
+    /**
+     * Ověří, normalizuje a uloží údaje prodejce jako **úplnou náhradu** (upsert celého řádku): volitelné pole `null`
+     * nebo prázdné = smazat (prázdný [UdajeProdejce.iban] zruší účet pro QR). UI proto posílá vždy všechna pole
+     * načtená z [prodejce]. Neplatné údaje se nezapíšou, chyby jsou po polích.
+     */
     suspend fun ulozProdejce(udaje: UdajeProdejce): VysledekProdejce
 
     /** Okamžitá platba v QR (`PT:IP`); výchozí `true`, i při chybě čtení. */
@@ -83,7 +87,10 @@ sealed interface ChybaPoleProdejce {
     /** Povinné pole (jméno, adresa) je po ořezu prázdné. */
     data object Povinne : ChybaPoleProdejce
 
-    /** Pole je po ořezu delší než [max] znaků (kódových bodů). */
+    /**
+     * Pole je po ořezu delší než [max] znaků: kódových bodů (jako SQLite `length()`), u výchozího popisu jednotek
+     * UTF-16 (jako název položky, emoji = 2).
+     */
     data class Delka(val max: Int) : ChybaPoleProdejce
 
     /** Řídicí znak, Unicode Cf, oddělovač řádku či odstavce nebo osamocený náhradní znak. */

@@ -39,6 +39,12 @@ class NovaTrzbaCelkemTypTest {
         assertEquals(storno.id, posledniStorno.id)
         assertEquals(storno.celkem, posledniStorno.celkem)
         assertEquals(storno.typ, posledniStorno.typ)
+
+        val prevodem = c.prodej.storno(hotove.id, h(1_500), ZpusobVraceni.PREVOD).ok()
+        assertEquals(h(-1_500), prevodem.celkem)
+        assertEquals(TypTrzby.STORNO, prevodem.typ)
+        souhlasi(c, prevodem.id.hodnota, -1_500, "STORNO")
+        assertEquals(prevodem.celkem, assertNotNull(c.prodej.posledniTrzba().ok()).celkem)
     }
 
     private fun souhlasi(c: cz.ok3nko.pokladna.core.PokladnaCore, id: Long, celkem: Long, typ: String) {

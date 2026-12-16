@@ -142,12 +142,18 @@ internal object ValidaceProdejce {
     fun over(v: UdajeProdejce): Vysledek {
         val chyby = LinkedHashMap<PoleProdejce, ChybaPoleProdejce>()
 
-        fun text(pole: PoleProdejce, vstup: String?, max: Int, povinne: Boolean): String? {
+        fun text(
+            pole: PoleProdejce,
+            vstup: String?,
+            max: Int,
+            povinne: Boolean,
+            delka: (String) -> Int = ::pocetZnaku,
+        ): String? {
             val t = vstup?.trim().orEmpty()
             when {
                 t.isEmpty() -> if (povinne) chyby[pole] = ChybaPoleProdejce.Povinne
                 ValidaceTextu.obsahujeZakazany(t) -> chyby[pole] = ChybaPoleProdejce.ZakazaneZnaky
-                pocetZnaku(t) > max -> chyby[pole] = ChybaPoleProdejce.Delka(max)
+                delka(t) > max -> chyby[pole] = ChybaPoleProdejce.Delka(max)
             }
             return t.ifEmpty { null }
         }
@@ -156,7 +162,9 @@ internal object ValidaceProdejce {
         val adresa = text(PoleProdejce.ADRESA, v.adresa, MAX_ADRESA, true)
         val provozovna = text(PoleProdejce.PROVOZOVNA, v.provozovna, MAX_PROVOZOVNA, false)
         val paticka = text(PoleProdejce.TEXT_PATICKA, v.textPaticka, MAX_PATICKA, false)
-        val popis = text(PoleProdejce.VYCHOZI_POPIS, v.vychoziPopis, MAX_POPIS, false)
+        // výchozí popis je návrh popisu sortimentu účtenky → stejné pravidlo jako ValidaceProdeje.ocistiPopis
+        // (délka v jednotkách UTF-16), jinak by uložený popis při vydání vrátil NeplatnyPopis (oponent S1)
+        val popis = text(PoleProdejce.VYCHOZI_POPIS, v.vychoziPopis, MAX_POPIS, false, delka = String::length)
 
         val ico = v.ico?.filter { !it.isWhitespace() }?.ifEmpty { null }
         if (ico != null && (ico.length != ICO_DELKA || !ico.all { it in '0'..'9' })) {
