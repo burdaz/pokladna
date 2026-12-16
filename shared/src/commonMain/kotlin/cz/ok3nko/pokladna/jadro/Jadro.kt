@@ -112,6 +112,9 @@ interface Jadro {
     val upozorneni: StateFlow<List<UpozorneniPriOtevreni>>
     val certifikaty: SpravaCertifikatu
 
+    /** Volba Z, klon a potvrzení původního telefonu (U10a, docs/36 kap. 2.5). */
+    val zarizeni: ZarizeniPristup
+
     /** Údaje prodejce a účet pro QR (docs/34 kap. 3.2). */
     val nastaveni: NastaveniPokladny
 
@@ -179,6 +182,7 @@ class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu) : Jadro {
     override val rozhodnutiZarizeni: StateFlow<RozhodnutiZarizeni?> get() = core.rozhodnutiZarizeni
     override val upozorneni: StateFlow<List<UpozorneniPriOtevreni>> get() = core.upozorneni
     override val certifikaty: SpravaCertifikatu = core.spravaCertifikatu(klice)
+    override val zarizeni: ZarizeniPristup = ZarizeniCore(core)
     override val nastaveni: NastaveniPokladny get() = core.nastaveni
 
     override suspend fun pokladna(): CtenaPokladna = when (val p = core.konfigurace.pokladna()) {
@@ -210,6 +214,9 @@ sealed interface StavJadra {
 
     data object Otevira : StavJadra
 
+    /** PRODUKCE: DB ještě neexistuje → onboarding ji založí po potvrzení odpovědnosti (U10a). */
+    data object ZadnaDb : StavJadra
+
     class Otevreno(val jadro: Jadro) : StavJadra
 
     class Chyba(val vysledek: OtevreniVysledek) : StavJadra
@@ -232,6 +239,8 @@ class ZdrojJadraRelace(relace: RelacePokladny, private val klice: SpravaKlicu, s
         StavRelace.Neotevreno -> StavJadra.Neotevreno
 
         StavRelace.Otevira -> StavJadra.Otevira
+
+        StavRelace.ZadnaDb -> StavJadra.ZadnaDb
 
         is StavRelace.Chyba -> StavJadra.Chyba(s.vysledek)
 

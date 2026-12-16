@@ -27,9 +27,7 @@ enum class DruhChybyEvidence {
 sealed interface StartStav {
     data object Nacitam : StartStav
 
-    /** PRODUKCE před onboardingem: v této verzi nedostupná (fail-closed). */
-    data object ProdukceNedostupna : StartStav
-
+    /** PG: prázdná DB; PRODUKCE: DB ještě není (založí ji onboarding po potvrzení odpovědnosti, U10a). */
     data object Onboarding : StartStav
 
     data object Prodej : StartStav
@@ -45,12 +43,14 @@ sealed interface StartStav {
 @OptIn(ExperimentalCoroutinesApi::class)
 class StartViewModel(zdroj: ZdrojJadra, sestaveni: SestaveniInfo) : ViewModel() {
     val stav: StateFlow<StartStav> = zdroj.stav.mapLatest { s ->
-        // 4c-1 je jen playground: v produkčním sestavení vždy „Ostrý provoz zatím není dostupný“ (fail-closed)
-        if (!sestaveni.jeLadici) return@mapLatest StartStav.ProdukceNedostupna
         when (s) {
             StavJadra.Neotevreno -> StartStav.Nacitam
 
             StavJadra.Otevira -> StartStav.Nacitam
+
+            // jen PRODUKCE (`NEZAKLADAT` → `Chybi`); v PG by to byla chyba programu → fail-closed, ne onboarding
+            StavJadra.ZadnaDb ->
+                if (sestaveni.jeLadici) StartStav.Evidence(DruhChybyEvidence.OBECNA, "Chybi") else StartStav.Onboarding
 
             is StavJadra.Otevreno -> when (s.jadro.pokladna()) {
                 CtenaPokladna.Zadna -> StartStav.Onboarding

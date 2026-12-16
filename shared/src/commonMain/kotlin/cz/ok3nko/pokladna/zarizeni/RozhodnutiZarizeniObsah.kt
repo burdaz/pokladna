@@ -1,0 +1,356 @@
+@file:Suppress("TooManyFunctions", "MatchingDeclarationName") // dialog = hlavní obsah + pomocné composable + akce
+
+package cz.ok3nko.pokladna.zarizeni
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cz.ok3nko.pokladna.core.DuvodRozhodnuti
+import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.common_back
+import cz.ok3nko.pokladna.resources.common_cancel
+import cz.ok3nko.pokladna.resources.common_confirm
+import cz.ok3nko.pokladna.resources.common_try_again
+import cz.ok3nko.pokladna.resources.dev_dialog_closed
+import cz.ok3nko.pokladna.resources.dev_dialog_continue
+import cz.ok3nko.pokladna.resources.dev_dialog_error
+import cz.ok3nko.pokladna.resources.dev_dialog_id_register
+import cz.ok3nko.pokladna.resources.dev_dialog_id_register_hint
+import cz.ok3nko.pokladna.resources.dev_dialog_incomplete_confirm
+import cz.ok3nko.pokladna.resources.dev_dialog_invalid_data
+import cz.ok3nko.pokladna.resources.dev_dialog_needs_confirm
+import cz.ok3nko.pokladna.resources.dev_dialog_new_db
+import cz.ok3nko.pokladna.resources.dev_dialog_new_id_required
+import cz.ok3nko.pokladna.resources.dev_dialog_not_allowed
+import cz.ok3nko.pokladna.resources.dev_dialog_original_sells
+import cz.ok3nko.pokladna.resources.dev_dialog_original_sells_no
+import cz.ok3nko.pokladna.resources.dev_dialog_original_sells_yes
+import cz.ok3nko.pokladna.resources.dev_dialog_other_install
+import cz.ok3nko.pokladna.resources.dev_dialog_other_phone
+import cz.ok3nko.pokladna.resources.dev_dialog_other_phone_hint
+import cz.ok3nko.pokladna.resources.dev_dialog_question
+import cz.ok3nko.pokladna.resources.dev_dialog_restart
+import cz.ok3nko.pokladna.resources.dev_dialog_same_phone
+import cz.ok3nko.pokladna.resources.dev_dialog_same_phone_confirm_text
+import cz.ok3nko.pokladna.resources.dev_dialog_same_phone_confirm_title
+import cz.ok3nko.pokladna.resources.dev_dialog_stale
+import cz.ok3nko.pokladna.resources.dev_dialog_tag_missing
+import cz.ok3nko.pokladna.resources.dev_dialog_tag_not_written
+import cz.ok3nko.pokladna.resources.dev_dialog_time
+import cz.ok3nko.pokladna.resources.dev_dialog_title
+import cz.ok3nko.pokladna.resources.dev_dialog_z_exhausted
+import cz.ok3nko.pokladna.resources.dev_dialog_z_taken
+import cz.ok3nko.pokladna.resources.dev_qr_failed
+import cz.ok3nko.pokladna.resources.dev_qr_no
+import cz.ok3nko.pokladna.resources.dev_qr_not_recorded
+import cz.ok3nko.pokladna.resources.dev_qr_text
+import cz.ok3nko.pokladna.resources.dev_qr_title
+import cz.ok3nko.pokladna.resources.dev_qr_unknown
+import cz.ok3nko.pokladna.resources.dev_qr_yes
+import cz.ok3nko.pokladna.resources.onb_dev_z_incomplete
+import cz.ok3nko.pokladna.resources.onb_dev_z_none
+import cz.ok3nko.pokladna.resources.onb_dev_z_proposal
+import cz.ok3nko.pokladna.resources.onb_dev_z_title
+import cz.ok3nko.pokladna.resources.start_loading
+import cz.ok3nko.pokladna.ui.components.PlnaAkce
+import cz.ok3nko.pokladna.ui.components.SekundarniAkce
+import cz.ok3nko.pokladna.ui.components.StavovyPruh
+import cz.ok3nko.pokladna.ui.components.UrovenStavu
+import cz.ok3nko.pokladna.ui.formaty.formatCas
+import cz.ok3nko.pokladna.ui.formaty.formatKc
+import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+
+/** Akce dialogu rozhodnutí o zařízení. */
+class AkceZarizeni(
+    val onQrAno: () -> Unit = {},
+    val onQrNevim: () -> Unit = {},
+    val onQrNe: () -> Unit = {},
+    val onZkusZnovuRezervaci: () -> Unit = {},
+    val onJinyTelefon: (Boolean) -> Unit = {},
+    val onPuvodniProdava: (Boolean) -> Unit = {},
+    val onIdPokl: (String) -> Unit = {},
+    val onVyberZ: (Int) -> Unit = {},
+    val onPotvrdNeuplnou: (Boolean) -> Unit = {},
+    val onNactiZnovu: () -> Unit = {},
+    val onZvolZ: () -> Unit = {},
+    val onZeptejSeNaPuvodni: () -> Unit = {},
+    val onZavriPotvrzeniPuvodni: () -> Unit = {},
+    val onPotvrdPuvodni: () -> Unit = {},
+)
+
+/**
+ * Modální dialog rozhodnutí o zařízení (klon, nová DB, restart řady) nad obrazovkou; ukáže se, jen když `core` drží
+ * `rozhodnutiZarizeni`. Prodej je do rozhodnutí zakázaný (karta `ZARIZENI_CEKA`).
+ */
+@Composable
+fun RozhodnutiZarizeniHost(viewModel: RozhodnutiZarizeniViewModel = koinViewModel()) {
+    val stav by viewModel.stav.collectAsStateWithLifecycle()
+    val akce = remember(viewModel) {
+        AkceZarizeni(
+            onQrAno = viewModel::qrAno,
+            onQrNevim = viewModel::qrNevim,
+            onQrNe = viewModel::qrNe,
+            onZkusZnovuRezervaci = viewModel::zkusZnovuRezervaci,
+            onJinyTelefon = viewModel::vyberJinyTelefon,
+            onPuvodniProdava = viewModel::odpovedPuvodniProdava,
+            onIdPokl = viewModel::zmenIdPokl,
+            onVyberZ = viewModel::vyberZ,
+            onPotvrdNeuplnou = viewModel::potvrdNeuplnou,
+            onNactiZnovu = viewModel::nactiZnovu,
+            onZvolZ = viewModel::zvolZ,
+            onZeptejSeNaPuvodni = viewModel::zeptejSeNaPuvodni,
+            onZavriPotvrzeniPuvodni = viewModel::zavriPotvrzeniPuvodni,
+            onPotvrdPuvodni = viewModel::potvrdPuvodniTelefon,
+        )
+    }
+    stav?.let { RozhodnutiZarizeniDialog(it, akce) }
+}
+
+/** Bezstavový obsah dialogu (preview, testy). */
+@Composable
+fun RozhodnutiZarizeniDialog(stav: DialogZarizeniUi, akce: AkceZarizeni) {
+    val nemodalni = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)
+    when (stav.faze) {
+        FazeDialogu.NACITAM -> AlertDialog(
+            onDismissRequest = {},
+            properties = nemodalni,
+            title = { Text(stringResource(Res.string.dev_dialog_title)) },
+            text = { Text(stringResource(Res.string.start_loading)) },
+            confirmButton = {},
+        )
+
+        FazeDialogu.QR_CTENI_SELHALO -> AlertDialog(
+            onDismissRequest = {},
+            properties = nemodalni,
+            title = { Text(stringResource(Res.string.dev_dialog_title)) },
+            text = { Text(stringResource(Res.string.dev_qr_failed)) },
+            confirmButton = {
+                TextButton(onClick = akce.onZkusZnovuRezervaci) { Text(stringResource(Res.string.common_try_again)) }
+            },
+        )
+
+        FazeDialogu.QR_OTAZKA -> QrOtazka(stav, akce, nemodalni)
+
+        FazeDialogu.VOLBA -> VolbaDialog(stav, akce, nemodalni)
+    }
+}
+
+/** K1: „Přišla platba za QR č. X (Y Kč)?“ – Ano i Nevím zapíšou stisk, Ne jen u čisté QR bez karty. */
+@Composable
+private fun QrOtazka(stav: DialogZarizeniUi, akce: AkceZarizeni, vlastnosti: DialogProperties) {
+    val q = stav.qr ?: return
+    AlertDialog(
+        onDismissRequest = {},
+        properties = vlastnosti,
+        title = { Text(stringResource(Res.string.dev_qr_title, q.poradCis, formatKc(q.celkem))) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera)) {
+                Text(stringResource(Res.string.dev_qr_text, formatCas(q.pridelen)))
+                stav.hlaska?.let { Hlaska(it) }
+            }
+        },
+        confirmButton = {
+            Column(verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2)) {
+                PlnaAkce(stringResource(Res.string.dev_qr_yes), akce.onQrAno, enabled = !stav.prace)
+                SekundarniAkce(stringResource(Res.string.dev_qr_unknown), akce.onQrNevim, enabled = !stav.prace)
+                SekundarniAkce(stringResource(Res.string.dev_qr_no), akce.onQrNe, enabled = !stav.prace)
+            }
+        },
+    )
+}
+
+@Composable
+@Suppress("LongMethod") // obsah dialogu: důvod, odpovědi o klonu, Z, hlášky
+private fun VolbaDialog(stav: DialogZarizeniUi, akce: AkceZarizeni, vlastnosti: DialogProperties) {
+    val r = stav
+    AlertDialog(
+        onDismissRequest = {},
+        properties = vlastnosti,
+        title = { Text(stringResource(Res.string.dev_dialog_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2),
+            ) {
+                Text(stringResource(textDuvodu(r.duvod)), style = MaterialTheme.typography.bodyMedium)
+                if (stav.puvodniTelefonPovolen) {
+                    // výchozí vždy „Jiný telefon“; „Tentýž telefon“ jen při `puvodniTelefonPovolen`
+                    Text(stringResource(Res.string.dev_dialog_question), style = MaterialTheme.typography.titleMedium)
+                    RadekVolby(stringResource(Res.string.dev_dialog_other_phone), stav.jinyTelefon) {
+                        akce.onJinyTelefon(true)
+                    }
+                    RadekVolby(stringResource(Res.string.dev_dialog_same_phone), !stav.jinyTelefon) {
+                        akce.onJinyTelefon(false)
+                    }
+                }
+                if (stav.jinyTelefon) {
+                    JinyTelefon(stav, akce)
+                }
+                stav.hlaska?.let { Hlaska(it) }
+            }
+        },
+        confirmButton = {
+            if (stav.jinyTelefon) {
+                TextButton(onClick = akce.onZvolZ, enabled = stav.lzeZvolit) {
+                    Text(stringResource(Res.string.dev_dialog_continue))
+                }
+            } else {
+                TextButton(onClick = akce.onZeptejSeNaPuvodni, enabled = !stav.prace) {
+                    Text(stringResource(Res.string.dev_dialog_continue))
+                }
+            }
+        },
+    )
+    if (stav.potvrzeniPuvodni) PotvrzeniPuvodniDialog(akce)
+}
+
+@Composable
+@Suppress("LongMethod") // odpovědi o klonu + volba Z + potvrzení neúplné volby na jednom místě
+private fun JinyTelefon(stav: DialogZarizeniUi, akce: AkceZarizeni) {
+    val volba = stav.volba
+    if (stav.puvodniTelefonPovolen) {
+        Text(stringResource(Res.string.dev_dialog_other_phone_hint), style = MaterialTheme.typography.bodySmall)
+    }
+    if (stav.klon) {
+        // u klonu povinná odpověď bez výchozí hodnoty
+        Text(stringResource(Res.string.dev_dialog_original_sells), style = MaterialTheme.typography.titleMedium)
+        RadekVolby(stringResource(Res.string.dev_dialog_original_sells_yes), stav.puvodniProdava == true) {
+            akce.onPuvodniProdava(true)
+        }
+        RadekVolby(stringResource(Res.string.dev_dialog_original_sells_no), stav.puvodniProdava == false) {
+            akce.onPuvodniProdava(false)
+        }
+        if (stav.puvodniProdava == true) {
+            OutlinedTextField(
+                value = stav.idPokl,
+                onValueChange = akce.onIdPokl,
+                label = { Text(stringResource(Res.string.dev_dialog_id_register)) },
+                supportingText = { Text(stringResource(Res.string.dev_dialog_id_register_hint)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+    Text(stringResource(Res.string.onb_dev_z_title), style = MaterialTheme.typography.titleMedium)
+    when {
+        volba == null -> Text(stringResource(Res.string.start_loading))
+
+        volba.volnaZ.isEmpty() -> StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.dev_dialog_z_exhausted))
+
+        else -> {
+            if (stav.vybraneZ != null) {
+                Text(stringResource(Res.string.onb_dev_z_proposal, stav.vybraneZ))
+            } else if (!volba.uplne) {
+                StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.onb_dev_z_none))
+            }
+            volba.volnaZ.chunked(CHIPU_V_RADE).forEach { rada ->
+                Row(horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2)) {
+                    rada.forEach { cislo ->
+                        FilterChip(
+                            selected = stav.vybraneZ == cislo,
+                            onClick = { akce.onVyberZ(cislo) },
+                            label = { Text(cislo.toString(), style = MaterialTheme.typography.titleMedium) },
+                            modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
+                        )
+                    }
+                }
+            }
+            if (!volba.uplne) {
+                StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.onb_dev_z_incomplete))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska)
+                        .clickable { akce.onPotvrdNeuplnou(!stav.potvrzeniNeuplne) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = stav.potvrzeniNeuplne, onCheckedChange = akce.onPotvrdNeuplnou)
+                    Text(stringResource(Res.string.dev_dialog_incomplete_confirm))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PotvrzeniPuvodniDialog(akce: AkceZarizeni) {
+    AlertDialog(
+        onDismissRequest = akce.onZavriPotvrzeniPuvodni,
+        title = { Text(stringResource(Res.string.dev_dialog_same_phone_confirm_title)) },
+        text = { Text(stringResource(Res.string.dev_dialog_same_phone_confirm_text)) },
+        confirmButton = {
+            TextButton(onClick = akce.onPotvrdPuvodni) { Text(stringResource(Res.string.common_confirm)) }
+        },
+        dismissButton = {
+            // výchozí cesta je „zpět“: bez potvrzení se nic nezapíše
+            TextButton(onClick = akce.onZavriPotvrzeniPuvodni) { Text(stringResource(Res.string.common_back)) }
+        },
+    )
+}
+
+@Composable
+private fun RadekVolby(text: String, vybrano: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska)
+            .clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = vybrano, onClick = onClick)
+        Text(text, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun Hlaska(h: HlaskaZarizeni) {
+    StavovyPruh(UrovenStavu.CHYBA, stringResource(textHlasky(h)))
+}
+
+private const val CHIPU_V_RADE = 5
+
+private fun textDuvodu(d: DuvodRozhodnuti): StringResource = when (d) {
+    DuvodRozhodnuti.NOVA_DB -> Res.string.dev_dialog_new_db
+    DuvodRozhodnuti.JINA_INSTALACE -> Res.string.dev_dialog_other_install
+    DuvodRozhodnuti.ZNACKA_CHYBI -> Res.string.dev_dialog_tag_missing
+    DuvodRozhodnuti.RESTART_RADY -> Res.string.dev_dialog_restart
+}
+
+private fun textHlasky(h: HlaskaZarizeni): StringResource = when (h) {
+    HlaskaZarizeni.NEAKTUALNI -> Res.string.dev_dialog_stale
+    HlaskaZarizeni.Z_NENI_VOLNE -> Res.string.dev_dialog_z_taken
+    HlaskaZarizeni.Z_VYCERPANO -> Res.string.dev_dialog_z_exhausted
+    HlaskaZarizeni.ID_POKL_MUSI_BYT_NOVE -> Res.string.dev_dialog_new_id_required
+    HlaskaZarizeni.VYZADUJE_POTVRZENI -> Res.string.dev_dialog_needs_confirm
+    HlaskaZarizeni.NEVEROHODNY_CAS -> Res.string.dev_dialog_time
+    HlaskaZarizeni.NEPLATNE_UDAJE -> Res.string.dev_dialog_invalid_data
+    HlaskaZarizeni.ZNACKA_NEZAPSANA -> Res.string.dev_dialog_tag_not_written
+    HlaskaZarizeni.NEPOVOLENO -> Res.string.dev_dialog_not_allowed
+    HlaskaZarizeni.ZAVRENO -> Res.string.dev_dialog_closed
+    HlaskaZarizeni.CHYBA -> Res.string.dev_dialog_error
+    HlaskaZarizeni.QR_NEZAPSANO -> Res.string.dev_qr_not_recorded
+    HlaskaZarizeni.QR_CHYBA -> Res.string.dev_qr_failed
+}

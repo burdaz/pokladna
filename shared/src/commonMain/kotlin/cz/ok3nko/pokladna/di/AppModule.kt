@@ -28,6 +28,7 @@ import cz.ok3nko.pokladna.resources.sale_default_description
 import cz.ok3nko.pokladna.start.StartViewModel
 import cz.ok3nko.pokladna.staveet.RucniOdeslani
 import cz.ok3nko.pokladna.staveet.StavEetViewModel
+import cz.ok3nko.pokladna.zarizeni.RozhodnutiZarizeniViewModel
 import org.jetbrains.compose.resources.getString
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
@@ -51,7 +52,8 @@ internal val appModule = module {
 
     viewModelOf(::StartViewModel)
     // SpousteciNastaveni registruje jen platformní modul (Android; iOS bez otevření) → getOrNull
-    // TODO U10a: QR se v PRODUKCI nezapíná (RESTART_RADY bez dialogu klonu, docs/36 kap. 1.1) → jen `jeLadici`
+    // QR je zapnuté i v PRODUKCI: `RESTART_RADY` má od U10a dialog klonu (K1); prodej v PRODUKCI do fáze 5 zakazuje
+    // brána B-2 (`PROSTREDI_NEPOVOLENO`), ne příznak UI
     viewModel {
         ProdejViewModel(
             get(),
@@ -60,7 +62,7 @@ internal val appModule = module {
             get(),
             getOrNull(),
             getOrNull(),
-            get<SestaveniInfo>().jeLadici,
+            true,
             { getString(Res.string.sale_default_description) },
         )
     }
@@ -68,7 +70,9 @@ internal val appModule = module {
     viewModelOf(::ProdejceViewModel)
     viewModel { params -> PotvrzeniViewModel(params.get(), get(), get(), get(), get()) }
     viewModel { StavEetViewModel(get(), get(), get(), getOrNull(), get()) }
-    viewModel { OnboardingViewModel(get()) }
+    // PRODUKCE = build bez ladění: DB zakládá onboarding přes `RelacePokladny.otevri(ZALOZIT)` (docs/36 kap. 2.5)
+    viewModel { OnboardingViewModel(get(), relace = get(), produkce = !get<SestaveniInfo>().jeLadici) }
+    viewModel { RozhodnutiZarizeniViewModel(get(), get()) }
     viewModel { CertifikatViewModel(get(), get<SestaveniInfo>()) }
     viewModelOf(::NastaveniViewModel)
     viewModelOf(::SpravaPredvolbyViewModel)

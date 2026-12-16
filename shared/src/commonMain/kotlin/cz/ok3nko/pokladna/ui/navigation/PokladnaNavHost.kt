@@ -46,11 +46,15 @@ fun PokladnaNavHost(navController: NavHostController = rememberNavController()) 
             // 1. krok bez předchozí obrazovky: Zpět se nezobrazí (jinak prázdný zásobník)
             val zpet: (() -> Unit)? =
                 if (navController.previousBackStackEntry == null) null else ({ navController.popBackStack() })
-            if (krok == KrokOnboardingu.PRODEJCE) {
+            when (krok) {
                 // krok „Prodejce a účet pro QR“: uložit i „Vyplnit později“ vedou do Prodeje (docs/36 kap. 1)
-                ProdejceRoute(onboarding = true, onZpet = zpet, onHotovo = { navController.naProdej() })
-            } else {
-                OnboardingRoute(
+                KrokOnboardingu.PRODEJCE -> ProdejceRoute(
+                    onboarding = true,
+                    onZpet = zpet,
+                    onHotovo = { navController.naProdej() },
+                )
+
+                else -> OnboardingRoute(
                     krok = krok,
                     onZpet = zpet,
                     onDale = {
@@ -64,6 +68,10 @@ fun PokladnaNavHost(navController: NavHostController = rememberNavController()) 
 
                             KrokOnboardingu.PRODEJCE -> navController.naProdej()
                         }
+                    },
+                    // otevření evidence selhalo: karta „Evidence neběží“ na Startu, ne onboarding
+                    onEvidenceNebezi = {
+                        navController.navigate(Start) { popUpTo(0) { inclusive = true } }
                     },
                 )
             }

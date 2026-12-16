@@ -26,8 +26,14 @@ interface RelacePokladny {
 
 /** Stav relace s DB aktivního prostředí (docs/32 kap. 8a.1). */
 sealed interface StavRelace {
-    /** Před prvním ON_START, PRODUKCE před onboardingem (Chybi). */
+    /** Před prvním ON_START (otevření se ještě nezkusilo). */
     data object Neotevreno : StavRelace
+
+    /**
+     * PRODUKCE: otevření s `NEZAKLADAT` vrátilo `Chybi` (DB ještě neexistuje) → Start vede do onboardingu, který DB
+     * založí až po potvrzení odpovědnosti (`otevri(ZALOZIT)`, docs/36 kap. 2.5).
+     */
+    data object ZadnaDb : StavRelace
 
     data object Otevira : StavRelace
 

@@ -21,8 +21,6 @@ import cz.ok3nko.pokladna.resources.evidence_newer
 import cz.ok3nko.pokladna.resources.evidence_title
 import cz.ok3nko.pokladna.resources.sale_loading_text
 import cz.ok3nko.pokladna.resources.start_loading
-import cz.ok3nko.pokladna.resources.start_production_text
-import cz.ok3nko.pokladna.resources.start_production_title
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.SdiletLogTlacitko
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
@@ -45,12 +43,6 @@ fun StartObsah(stav: StartStav, modifier: Modifier = Modifier) {
                 titulek = stringResource(Res.string.start_loading),
                 text = stringResource(Res.string.sale_loading_text),
                 uroven = UrovenStavu.INFO,
-            )
-
-            StartStav.ProdukceNedostupna -> KartaBlokace(
-                titulek = stringResource(Res.string.start_production_title),
-                text = stringResource(Res.string.start_production_text),
-                uroven = UrovenStavu.VAROVANI,
             )
 
             StartStav.BlokaceDb -> KartaBlokace(

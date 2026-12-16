@@ -16,17 +16,38 @@ class StartViewModelTest {
     private fun vm(z: FakeZdroj, ladici: Boolean = true) = StartViewModel(z, SestaveniInfo(overeneProTest(ladici)))
 
     @Test
-    fun neotevrenoPgJeNacitamProdukceNedostupna() = testVm {
+    fun neotevrenoJeNacitamVPgIVProdukci() = testVm {
         assertEquals(StartStav.Nacitam, vm(FakeZdroj()).stav.value)
-        assertEquals(StartStav.ProdukceNedostupna, vm(FakeZdroj(), ladici = false).stav.value)
+        assertEquals(StartStav.Nacitam, vm(FakeZdroj(), ladici = false).stav.value)
         assertEquals(StartStav.Nacitam, vm(FakeZdroj(StavJadra.Otevira)).stav.value)
     }
 
     @Test
-    fun releaseJeVzdyProdukceNedostupna() = testVm {
-        assertEquals(StartStav.ProdukceNedostupna, vm(FakeZdroj(FakeJadro()), ladici = false).stav.value)
+    fun produkceBezDbJeOnboarding() = testVm {
+        assertEquals(StartStav.Onboarding, vm(FakeZdroj(StavJadra.ZadnaDb), ladici = false).stav.value)
+    }
+
+    @Test
+    fun produkceSDbBezPokladnyJeOnboardingSPokladnouProdej() = testVm {
+        val bez = FakeJadro().also { it.cteniPokladny = CtenaPokladna.Zadna }
+        assertEquals(StartStav.Onboarding, vm(FakeZdroj(bez), ladici = false).stav.value)
+        assertEquals(StartStav.Prodej, vm(FakeZdroj(FakeJadro()), ladici = false).stav.value)
+    }
+
+    @Test
+    fun produkceChybaOtevreniJeKartaEvidenceNikdyOnboarding() = testVm {
         val chyba = FakeZdroj(StavJadra.Chyba(OtevreniVysledek.ChybaIo(1)))
-        assertEquals(StartStav.ProdukceNedostupna, vm(chyba, ladici = false).stav.value)
+        assertEquals(StartStav.Evidence(DruhChybyEvidence.CHYBA_IO, "1"), vm(chyba, ladici = false).stav.value)
+        val nedostupna = FakeJadro().also { it.cteniPokladny = CtenaPokladna.Nedostupna }
+        assertEquals(StartStav.BlokaceDb, vm(FakeZdroj(nedostupna), ladici = false).stav.value)
+    }
+
+    @Test
+    fun zadnaDbVPgJeFailClosedKartaNeOnboarding() = testVm {
+        assertEquals(
+            StartStav.Evidence(DruhChybyEvidence.OBECNA, "Chybi"),
+            vm(FakeZdroj(StavJadra.ZadnaDb), ladici = true).stav.value,
+        )
     }
 
     @Test

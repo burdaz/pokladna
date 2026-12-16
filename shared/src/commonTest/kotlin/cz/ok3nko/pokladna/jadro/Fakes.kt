@@ -4,7 +4,10 @@ import cz.ok3nko.eet.certifikat.VarovaniCertifikatu
 import cz.ok3nko.eet.crypto.NactenyP12
 import cz.ok3nko.pokladna.core.KonfiguracePokladny
 import cz.ok3nko.pokladna.core.OdpovediOnboardingu
+import cz.ok3nko.pokladna.core.OdpovediVolby
+import cz.ok3nko.pokladna.core.PotvrzeniZarizeni
 import cz.ok3nko.pokladna.core.RozhodnutiZarizeni
+import cz.ok3nko.pokladna.core.RucniVylouceni
 import cz.ok3nko.pokladna.core.UdajePokladny
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.VarovaniUdaju
@@ -466,6 +469,56 @@ class FakePredvolby(vararg pocatek: PredvolbaRadek) : PredvolbyPristup {
     }
 }
 
+/** Fake volby Z a klonu (U10a): zaznamenává volání, výsledky se nastavují. */
+class FakeZarizeni : ZarizeniPristup {
+    /** Volba vrácená z `nactiVolbuZ`; `null` = `Neaktualni`. */
+    var volba: VolbaZ? = VolbaZ(emptyList(), emptyList(), listOf(1, 2, 3, 4, 5, 6, 7, 8, 9))
+    var zalozVysledek: ZmenaZVysledek = ZmenaZVysledek.Zmeneno(true)
+    var zvolVysledek: ZmenaZVysledek = ZmenaZVysledek.Zmeneno(true)
+    var puvodniVysledek: PotvrzeniZarizeni = PotvrzeniZarizeni.Potvrzeno(true)
+    val nactenoRucne = mutableListOf<RucniVylouceni>()
+    val zalozeno = mutableListOf<ZalozeniVolani>()
+    val zvolenoZ = mutableListOf<ZvolZVolani>()
+    val poradi = mutableListOf<String>()
+    var pocetPuvodni = 0
+
+    class ZalozeniVolani(
+        val udaje: UdajePokladny,
+        val z: Int,
+        val onboarding: OdpovediOnboardingu,
+        val potvrzena: Set<VarovaniUdaju>,
+    )
+
+    class ZvolZVolani(val z: Int, val idPokl: String, val odpovedi: OdpovediVolby)
+
+    override suspend fun nactiVolbuZ(rucne: RucniVylouceni): VolbaZ? {
+        nactenoRucne += rucne
+        return volba
+    }
+
+    override suspend fun zalozPokladnu(
+        volba: VolbaZ,
+        udaje: UdajePokladny,
+        z: Int,
+        onboarding: OdpovediOnboardingu,
+        potvrzenaVarovani: Set<VarovaniUdaju>,
+    ): ZmenaZVysledek {
+        zalozeno += ZalozeniVolani(udaje, z, onboarding, potvrzenaVarovani)
+        return zalozVysledek
+    }
+
+    override suspend fun zvolZ(volba: VolbaZ, z: Int, idPokl: String, odpovedi: OdpovediVolby): ZmenaZVysledek {
+        poradi += "zvolZ"
+        zvolenoZ += ZvolZVolani(z, idPokl, odpovedi)
+        return zvolVysledek
+    }
+
+    override suspend fun potvrdPuvodniTelefon(r: RozhodnutiZarizeni): PotvrzeniZarizeni {
+        pocetPuvodni++
+        return puvodniVysledek
+    }
+}
+
 class FakeJadro(
     override val prodej: FakeProdej = FakeProdej(),
     override val predvolby: FakePredvolby = FakePredvolby(),
@@ -473,6 +526,7 @@ class FakeJadro(
     override val fronta: FakeFronta = FakeFronta(),
     override val certifikaty: FakeCertifikaty = FakeCertifikaty(),
     override val nastaveni: FakeNastaveni = FakeNastaveni(),
+    override val zarizeni: FakeZarizeni = FakeZarizeni(),
 ) : Jadro {
     val casFlow = MutableStateFlow(StavCasu.NEOVERENO)
     val zdraviFlow = MutableStateFlow(ZdraviDb.OK)

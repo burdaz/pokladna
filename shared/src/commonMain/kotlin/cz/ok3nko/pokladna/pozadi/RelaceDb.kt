@@ -153,7 +153,7 @@ internal class RelaceDb(
 
 private fun stavZ(v: OtevreniVysledek, novaVyvojovaDb: Boolean): StavRelace = when (v) {
     is OtevreniVysledek.Ok -> StavRelace.Otevreno(v.core, novaVyvojovaDb)
-    is OtevreniVysledek.Chybi -> StavRelace.Neotevreno
+    is OtevreniVysledek.Chybi -> StavRelace.ZadnaDb
     else -> StavRelace.Chyba(v)
 }
 

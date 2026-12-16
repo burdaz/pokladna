@@ -97,10 +97,10 @@ class RelaceDbTest {
     }
 
     @Test
-    fun chybiJeNeotevreno() = runTest {
+    fun chybiJeZadnaDb() = runTest {
         val r = relace(backgroundScope, setOf(prod), Zaznam())
         r.otevri(Zalozeni.NEZAKLADAT)
-        assertIs<StavRelace.Neotevreno>(r.stav.value)
+        assertIs<StavRelace.ZadnaDb>(r.stav.value)
     }
 
     @Test

@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- U10: produkční onboarding, volba Z, dialog klonu a test spojení (docs/36 kap. 2.5, 6.6). -->
+<resources>
+    <!-- Onboarding PRODUKCE: odpovědnost a certifikát -->
+    <string name="onb_prod_responsibility_text">Aplikace je open-source nástroj bez záruky. Za správné evidování tržeb a plnění povinností vůči FS odpovídáte vy. Odesílání tržeb do FS je v této verzi zatím zavřené, prodej zůstane zakázán do ostrého provozu. Pokračováním se na tomto telefonu založí evidence.</string>
+    <string name="onb_prod_cert_text">Vyberte soubor .p12 s produkčním certifikátem a zadejte heslo. Bez certifikátu nelze pokračovat.</string>
+    <string name="onb_prod_cert_required">Produkční certifikát je povinný. Aktivujte ho, jinak nelze uložit údaje pokladny.</string>
+    <string name="onb_prod_eic_hint">EIČ se přebírá z certifikátu. Měnit ho lze jen u téhož poplatníka (DIČ ↔ rodné číslo); jiný poplatník znamená novou evidenci.</string>
+    <string name="onb_prod_id_register_hint">Po přenosu na nový telefon musí mít pokladna nové ID pokladny. Dvě zařízení se stejným ID jsou častá chyba.</string>
+    <string name="onb_prod_data_next">DÁLE: ZAŘÍZENÍ</string>
+
+    <!-- Onboarding PRODUKCE: zařízení a volba Z -->
+    <string name="onb_dev_title">Zařízení</string>
+    <string name="onb_dev_question">Používali jste aplikaci dříve?</string>
+    <string name="onb_dev_no">Ne, na tomto telefonu poprvé</string>
+    <string name="onb_dev_yes">Ano, dříve jsem ji používal(a)</string>
+    <string name="onb_dev_used_z">Dříve použitá čísla zařízení (1–9)</string>
+    <string name="onb_dev_last_number">Poslední číslo účtenky (10 číslic)</string>
+    <string name="onb_dev_last_number_invalid">Číslo účtenky má tvar RRZNNNNNNN (10 číslic).</string>
+    <string name="onb_dev_exclusion_note">Ruční vyloučení Z platí 2 roky (rok zadání a následující). Bez údajů je volba neúplná a Z je třeba potvrdit ručně.</string>
+    <string name="onb_dev_load">POKRAČOVAT NA VOLBU Z</string>
+    <string name="onb_dev_z_title">Číslo zařízení Z</string>
+    <string name="onb_dev_z_proposal">Vybrané Z: %1$d (navrženo z volných, lze změnit)</string>
+    <string name="onb_dev_z_none">Z nejde navrhnout, ověřte ručně.</string>
+    <string name="onb_dev_z_incomplete">Volba je neúplná (nečitelná odložená databáze, trezor nebo hodiny). Vyberte Z ručně a potvrďte, že jste ověřili, že žádná dřívější kopie toto Z nepoužívá.</string>
+    <string name="onb_dev_z_incomplete_confirm">Ověřil(a) jsem, že vybrané Z nepoužívá jiná kopie</string>
+    <string name="onb_dev_z_exhausted">Všechna čísla zařízení jsou vyčerpána. Prodej na tomto telefonu nelze zahájit, kontaktujte podporu.</string>
+    <string name="onb_dev_change_answer">Změnit odpověď</string>
+    <string name="onb_dev_create">ZALOŽIT POKLADNU</string>
+
+    <!-- Výsledky zápisu (doplnění k onb_res_*) -->
+    <string name="onb_res_tag_pending_prod">Pokladna je založena, ale značka zařízení se zatím nezapsala. Prodej stojí; zápis se zopakuje při dalším otevření aplikace.</string>
+
+    <!-- Dialog rozhodnutí o zařízení (klon) -->
+    <string name="dev_dialog_title">Rozhodněte o tomto telefonu</string>
+    <string name="dev_dialog_new_db">Na tomto telefonu je nová evidence. Prodej je zastaven, dokud nezvolíte číslo zařízení.</string>
+    <string name="dev_dialog_other_install">Evidence vypadá jako zkopírovaná z jiného telefonu. Prodej je zastaven, dokud nezvolíte číslo zařízení.</string>
+    <string name="dev_dialog_tag_missing">Značka tohoto telefonu v evidenci chybí. Prodej je zastaven, dokud se nerozhodne.</string>
+    <string name="dev_dialog_restart">Řada čísel účtenek se vrátila zpět. Prodej je zastaven, dokud nezvolíte nové číslo zařízení.</string>
+    <string name="dev_dialog_question">Jak se používá tento telefon?</string>
+    <string name="dev_dialog_other_phone">Jiný telefon (výchozí)</string>
+    <string name="dev_dialog_other_phone_hint">Evidence se přenesla; zvolíte nové Z.</string>
+    <string name="dev_dialog_same_phone">Tentýž telefon, data nebyla přenesena</string>
+    <string name="dev_dialog_same_phone_confirm_title">Potvrdit původní telefon?</string>
+    <string name="dev_dialog_same_phone_confirm_text">Potvrzujete, že (a) se s touto evidencí na jiném zařízení neprodává a (b) evidence obsahuje všechna čísla, která tento telefon přidělil. Při pochybnostech zvolte Jiný telefon.</string>
+    <string name="dev_dialog_original_sells">Prodává se na původním telefonu dál?</string>
+    <string name="dev_dialog_original_sells_yes">Ano, originál prodává dál</string>
+    <string name="dev_dialog_original_sells_no">Ne, originál se už nepoužívá</string>
+    <string name="dev_dialog_id_register">ID pokladny po klonu</string>
+    <string name="dev_dialog_id_register_hint">Originál prodává dál: ID pokladny musí být nové, jiné než dosavadní.</string>
+    <string name="dev_dialog_continue">Pokračovat</string>
+    <string name="dev_dialog_incomplete_confirm">Ověřil(a) jsem, že vybrané Z nepoužívá jiná kopie</string>
+    <string name="dev_dialog_stale">Situace se mezitím změnila. Načtěte volbu znovu.</string>
+    <string name="dev_dialog_z_taken">Zvolené Z už není volné. Načtěte volbu znovu.</string>
+    <string name="dev_dialog_z_exhausted">Všechna čísla zařízení jsou vyčerpána. Kontaktujte podporu.</string>
+    <string name="dev_dialog_new_id_required">Pro tento telefon je třeba nové ID pokladny.</string>
+    <string name="dev_dialog_needs_confirm">Neúplnou volbu je třeba výslovně potvrdit.</string>
+    <string name="dev_dialog_not_allowed">Tuto změnu nelze provést.</string>
+    <string name="dev_dialog_closed">Evidence je zavřená.</string>
+    <string name="dev_dialog_time">Hodiny telefonu nejsou věrohodné. Opravte datum a čas a zkuste to znovu.</string>
+    <string name="dev_dialog_error">Rozhodnutí se nepodařilo uložit.</string>
+    <string name="dev_dialog_invalid_data">Údaje nejsou platné.</string>
+    <string name="dev_dialog_tag_not_written">Značka zařízení se nezapsala.</string>
+
+    <!-- K1: platba za otevřenou QR při restartu řady -->
+    <string name="dev_qr_title">Přišla platba za QR č. %1$s (%2$s)?</string>
+    <string name="dev_qr_text">Číslo bylo přiděleno v %1$s. Nejdřív se zapíše, co se stalo, a teprve potom se zvolí nové Z.</string>
+    <string name="dev_qr_yes">Ano, přišla</string>
+    <string name="dev_qr_unknown">Nevím</string>
+    <string name="dev_qr_no">Ne, nepřišla</string>
+    <string name="dev_qr_not_recorded">Stisk se nezapsal. Opravte hodiny telefonu a zkuste to znovu; Z zatím nevolte.</string>
+    <string name="dev_qr_failed">Platbu se nepodařilo poznamenat. Zkuste to znovu.</string>
+</resources>

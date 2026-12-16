@@ -16,6 +16,8 @@ import cz.ok3nko.pokladna.cas.NavodCasu
 import cz.ok3nko.pokladna.cas.PotvrzeniCasuUi
 import cz.ok3nko.pokladna.certifikat.CertifikatUiState
 import cz.ok3nko.pokladna.certifikat.PopisCertifikatu
+import cz.ok3nko.pokladna.core.DuvodRozhodnuti
+import cz.ok3nko.pokladna.core.Neuplnost
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.cas.PasmoCasu
 import cz.ok3nko.pokladna.core.fronta.Blokace
@@ -39,13 +41,16 @@ import cz.ok3nko.pokladna.jadro.PredvolbaRadek
 import cz.ok3nko.pokladna.jadro.Pripravenost
 import cz.ok3nko.pokladna.jadro.PruhProdeje
 import cz.ok3nko.pokladna.jadro.QrRezervace
+import cz.ok3nko.pokladna.jadro.VolbaZ
 import cz.ok3nko.pokladna.nastaveni.NastaveniObsah
 import cz.ok3nko.pokladna.nastaveni.NastaveniUiState
+import cz.ok3nko.pokladna.onboarding.FazeUdaju
 import cz.ok3nko.pokladna.onboarding.FormularUdaju
 import cz.ok3nko.pokladna.onboarding.KrokOnboardingu
 import cz.ok3nko.pokladna.onboarding.OnboardingAkce
 import cz.ok3nko.pokladna.onboarding.OnboardingObsah
 import cz.ok3nko.pokladna.onboarding.OnboardingUiState
+import cz.ok3nko.pokladna.onboarding.ZarizeniUiState
 import cz.ok3nko.pokladna.potvrzeni.PotvrzeniAkce
 import cz.ok3nko.pokladna.potvrzeni.PotvrzeniObsah
 import cz.ok3nko.pokladna.potvrzeni.PotvrzeniUiState
@@ -82,6 +87,11 @@ import cz.ok3nko.pokladna.staveet.StavEetUiState
 import cz.ok3nko.pokladna.ui.components.FrontaChip
 import cz.ok3nko.pokladna.ui.components.PlaygroundPruh
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zarizeni.AkceZarizeni
+import cz.ok3nko.pokladna.zarizeni.DialogZarizeniUi
+import cz.ok3nko.pokladna.zarizeni.FazeDialogu
+import cz.ok3nko.pokladna.zarizeni.HlaskaZarizeni
+import cz.ok3nko.pokladna.zarizeni.RozhodnutiZarizeniDialog
 
 private val MED = Predvolba(1, "Med květový 500 g", Halere(18_000))
 private val PROPOLIS = Predvolba(2, "Propolis", Halere(25_000))
@@ -748,4 +758,104 @@ private fun StavEetKartaCasuPreview() = Obal(tmave = true) {
 @Composable
 private fun ProdejChipZjistujiPreview() = Obal {
     ProdejObsah(prodej("90", KOSIK_QR, chip = ChipFronty.Zjistuji), true, ProdejAkce.Zadne)
+}
+
+// --- U10a: produkční onboarding, dialog klonu, K1 ---
+
+private val PRODUKCNI_ZARIZENI = OnboardingUiState(
+    produkce = true,
+    faze = FazeUdaju.ZARIZENI,
+    certifikatAktivni = true,
+    formular = FormularUdaju("CZ12345678", "11", "MOBIL-A2B3"),
+)
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun OnboardingProdukceOdpovedPreview() = Obal {
+    OnboardingObsah(
+        KrokOnboardingu.UDAJE,
+        PRODUKCNI_ZARIZENI.copy(zarizeni = ZarizeniUiState(drivePouzivano = true, drivePouzitaZ = "3")),
+        CertifikatUiState(),
+        null,
+        OnboardingAkce.Zadne,
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun OnboardingProdukceVolbaZPreview() = Obal(tmave = true, pismo = 1.3f) {
+    OnboardingObsah(
+        KrokOnboardingu.UDAJE,
+        PRODUKCNI_ZARIZENI.copy(
+            zarizeni = ZarizeniUiState(
+                drivePouzivano = false,
+                volba = VolbaZ(emptyList(), emptyList(), listOf(1, 2, 4, 5, 6, 7, 8, 9)),
+                vybraneZ = 4,
+            ),
+        ),
+        CertifikatUiState(),
+        null,
+        OnboardingAkce.Zadne,
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun OnboardingProdukceNeuplnaVolbaPreview() = Obal {
+    OnboardingObsah(
+        KrokOnboardingu.UDAJE,
+        PRODUKCNI_ZARIZENI.copy(
+            zarizeni = ZarizeniUiState(
+                drivePouzivano = true,
+                volba = VolbaZ(emptyList(), listOf(Neuplnost.HodinyNeverohodne), listOf(2, 3, 6)),
+            ),
+        ),
+        CertifikatUiState(),
+        null,
+        OnboardingAkce.Zadne,
+    )
+}
+
+private fun dialogKlonu(
+    d: DuvodRozhodnuti,
+    puvodni: Boolean = false,
+    zmen: (DialogZarizeniUi) -> DialogZarizeniUi = { it },
+) = zmen(
+    DialogZarizeniUi(
+        duvod = d,
+        puvodniTelefonPovolen = puvodni,
+        faze = FazeDialogu.VOLBA,
+        volba = VolbaZ(emptyList(), emptyList(), listOf(1, 2, 4, 5, 6, 8, 9)),
+        vybraneZ = 4,
+    ),
+)
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun DialogKlonuJinaInstalacePreview() = Obal {
+    RozhodnutiZarizeniDialog(
+        dialogKlonu(DuvodRozhodnuti.JINA_INSTALACE) { it.copy(puvodniProdava = true, idPokl = "MOBIL-K7X2") },
+        AkceZarizeni(),
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun DialogKlonuZnackaChybiAndroidPreview() = Obal(tmave = true) {
+    RozhodnutiZarizeniDialog(dialogKlonu(DuvodRozhodnuti.ZNACKA_CHYBI, puvodni = true), AkceZarizeni())
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun DialogKlonuK1Preview() = Obal(pismo = 1.3f) {
+    RozhodnutiZarizeniDialog(
+        dialogKlonu(DuvodRozhodnuti.RESTART_RADY) {
+            it.copy(
+                faze = FazeDialogu.QR_OTAZKA,
+                qr = QrRezervace("2710000007", Halere(18_000), Halere(18_000), 1_800_000_000L),
+                hlaska = HlaskaZarizeni.QR_NEZAPSANO,
+            )
+        },
+        AkceZarizeni(),
+    )
 }
