@@ -67,3 +67,21 @@ INSERT INTO uzaverka (vytvoreno, trzba_po, trzba_do, cas_od, cas_do, pocet_prode
                       eet_ceka, eet_odmitnuto, fronta_ceka, fronta_odmitnuto, fronta_po24h, fronta_po48h,
                       fronta_blokace, hotovost_pocatek, hotovost_konec, verze)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+posledni:
+SELECT * FROM uzaverka ORDER BY id DESC LIMIT 1;
+
+-- Stránkování od nejnovější: :predId = id, před kterým se pokračuje (NULL = od začátku)
+seznam:
+SELECT * FROM uzaverka WHERE (:predId IS NULL OR id < :predId) ORDER BY id DESC LIMIT :limit;
+
+podleId:
+SELECT * FROM uzaverka WHERE id = :id;
+
+-- Export uzávěrek (docs/35 kap. 7.1): vytvoreno v [:od, :doExkl), NULL = bez meze
+vObdobi:
+SELECT * FROM uzaverka WHERE (:od IS NULL OR vytvoreno >= :od) AND (:doExkl IS NULL OR vytvoreno < :doExkl)
+ORDER BY id;
+
+vlozenoId:
+SELECT last_insert_rowid();

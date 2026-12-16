@@ -34,3 +34,8 @@ VALUES (?, ?, ?, ?, ?, ?, ?);
 podleTrzby:
 SELECT poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem, predvolba_id
 FROM polozka WHERE trzba_id = :trzbaId ORDER BY poradi;
+
+-- Export (docs/35 kap. 7.3): položky dávky tržeb s id v [:odId, :doId] jedním dotazem (po tržbě a pořadí)
+podleRozsahuTrzeb:
+SELECT trzba_id, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem
+FROM polozka WHERE trzba_id >= :odId AND trzba_id <= :doId ORDER BY trzba_id, poradi;

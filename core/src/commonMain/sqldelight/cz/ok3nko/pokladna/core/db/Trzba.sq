@@ -351,3 +351,53 @@ SELECT min(dalsi_pokus_po) AS pristi FROM trzba WHERE stav_eet = 'CEKA';
 -- N1 (review PR 6, op 1): konec backoffu dané tržby
 dalsiPokusTrzby:
 SELECT dalsi_pokus_po FROM trzba WHERE id = :id AND stav_eet = 'CEKA';
+
+-- Export (docs/35 kap. 3.9, 7.6): globální maximum id (trzba_max exportu), čtení bez zápisu
+maxId:
+SELECT coalesce(max(id), 0) FROM trzba;
+
+-- Export: tržby roku čísla dokladu (kap. 7.6); nepotvrzené = vše mimo POTVRZENA (překážka úplnosti, zastaralost)
+stavRoku:
+SELECT count(*) AS pocet, count(CASE WHEN t.stav_eet IS NOT 'POTVRZENA' THEN 1 END) AS nepotvrzene
+FROM cislo_dokladu c JOIN trzba t ON t.porad_cis = c.porad_cis WHERE c.rok = :rok;
+
+pocetTrzebRoku:
+SELECT count(*) FROM cislo_dokladu c JOIN trzba t ON t.porad_cis = c.porad_cis WHERE c.rok = :rok;
+
+maxIdRoku:
+SELECT coalesce(max(t.id), 0) FROM cislo_dokladu c JOIN trzba t ON t.porad_cis = c.porad_cis WHERE c.rok = :rok;
+
+-- Uzávěrka (docs/35 kap. 3.9, 6.2): součty rozsahu (po, do] podle trzba.id; zaokrouhlení a spropitné jsou v hotovosti
+souhrnRozsahu:
+SELECT count(CASE WHEN typ = 'PRODEJ' THEN 1 END) AS pocet_prodeju,
+       count(CASE WHEN typ = 'STORNO' THEN 1 END) AS pocet_storen,
+       coalesce(sum(CASE WHEN typ = 'PRODEJ' THEN castka_hotove END), 0) AS prodej_hotove,
+       coalesce(sum(CASE WHEN typ = 'PRODEJ' THEN castka_qr END), 0) AS prodej_qr,
+       coalesce(sum(CASE WHEN typ = 'STORNO' THEN castka_hotove END), 0) AS storno_hotove,
+       coalesce(sum(CASE WHEN typ = 'STORNO' THEN castka_qr END), 0) AS storno_prevod,
+       coalesce(sum(CASE WHEN typ = 'STORNO' AND duvod_bez_vazby IS NOT NULL THEN celk_trzba END), 0) AS vratky_bez_vazby,
+       count(CASE WHEN stav_eet = 'POTVRZENA' THEN 1 END) AS eet_potvrzeno,
+       count(CASE WHEN stav_eet = 'CEKA' THEN 1 END) AS eet_ceka,
+       count(CASE WHEN stav_eet = 'ODMITNUTA' THEN 1 END) AS eet_odmitnuto,
+       min(dat_trzby) AS cas_od, max(dat_trzby) AS cas_do
+FROM trzba WHERE id > :po AND id <= :doId;
+
+-- Přehled za období podle dat_trzby (index trzba_cas); nic se nezapisuje
+souhrnObdobi:
+SELECT count(CASE WHEN typ = 'PRODEJ' THEN 1 END) AS pocet_prodeju,
+       count(CASE WHEN typ = 'STORNO' THEN 1 END) AS pocet_storen,
+       coalesce(sum(CASE WHEN typ = 'PRODEJ' THEN castka_hotove END), 0) AS prodej_hotove,
+       coalesce(sum(CASE WHEN typ = 'PRODEJ' THEN castka_qr END), 0) AS prodej_qr,
+       coalesce(sum(CASE WHEN typ = 'STORNO' THEN castka_hotove END), 0) AS storno_hotove,
+       coalesce(sum(CASE WHEN typ = 'STORNO' THEN castka_qr END), 0) AS storno_prevod,
+       coalesce(sum(CASE WHEN typ = 'STORNO' AND duvod_bez_vazby IS NOT NULL THEN celk_trzba END), 0) AS vratky_bez_vazby,
+       count(CASE WHEN stav_eet = 'POTVRZENA' THEN 1 END) AS eet_potvrzeno,
+       count(CASE WHEN stav_eet = 'CEKA' THEN 1 END) AS eet_ceka,
+       count(CASE WHEN stav_eet = 'ODMITNUTA' THEN 1 END) AS eet_odmitnuto,
+       min(dat_trzby) AS cas_od, max(dat_trzby) AS cas_do
+FROM trzba WHERE dat_trzby >= :od AND dat_trzby < :doExkl;
+
+-- Nepotvrzené tržby rozsahu (UI před uzávěrkou; ODMITNUTA se ukáže jako „nezaevidováno“)
+nepotvrzeneVRozsahu:
+SELECT id, porad_cis, stav_eet, celk_trzba, dat_trzby FROM trzba
+WHERE id > :po AND id <= :doId AND stav_eet != 'POTVRZENA' ORDER BY id LIMIT :limit;

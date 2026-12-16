@@ -442,7 +442,7 @@ internal class FrontaEet(
     }
 
     /** R5: opakování `max(mezni_doba_ms, 10 s)` v mezích 2–20 s. */
-    private suspend fun timeoutOpakovani(): Long = maxOf(
+    internal suspend fun timeoutOpakovani(): Long = maxOf(
         repo.mezniDobaMs() ?: MEZNI_DOBA_VYCHOZI_MS,
         MIN_OPAKOVANI_MS,
     ).coerceIn(EetOdesilac.MIN_TIMEOUT_MS, EetOdesilac.MAX_TIMEOUT_MS)
@@ -454,6 +454,25 @@ internal class FrontaEet(
     internal fun politika(): Blokace? = if (nepovoleno) Blokace.PROSTREDI_NEPOVOLENO else politika0
 
     internal fun tedRef(datPrijOvereny: Long?): Long = Lhuty.tedRef(hodiny.ted(), casFs(), datPrijOvereny)
+
+    /**
+     * Podklady uzávěrky (docs/35 kap. 0.1a, 6.2): lhůty a blokace počítané **v téže transakci** jako součty uzávěrky,
+     * se stejným `tedRef` jako [PrepocetStavu]. Jen čtení; volá se uvnitř zápisové transakce.
+     */
+    internal fun PokladnaDb.podkladyUzaverky(ted: Long): PodkladyUzaverky {
+        val datPrij = pokusQueries.datPrijOvereny(VypocetCasu.MEZ_DB_S).executeAsOneOrNull()?.dat_prij
+        val ref = Lhuty.tedRef(ted, casFs(), datPrij)
+        val c = trzbaQueries.souhrnCeka(ref).executeAsOne()
+        val o = trzbaQueries.souhrnOdmitnute(ref).executeAsOne()
+        val blokace = VyhodnoceniBlokaci.vyhodnot(with(repo) { snimek(politika()) }, ted, ref, verze).blokace
+        return PodkladyUzaverky(
+            c.pocet.toInt(),
+            o.pocet.toInt(),
+            (c.po24h + o.po24h).toInt(),
+            (c.po48h + o.po48h).toInt(),
+            blokace,
+        )
+    }
 
     /** Blokace z DB (kap. 5.1); `tedRef` z ověřeného času. */
     internal suspend fun blokace(): StavBlokaci {
