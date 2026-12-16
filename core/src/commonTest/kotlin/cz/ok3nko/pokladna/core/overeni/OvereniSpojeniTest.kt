@@ -35,6 +35,7 @@ import cz.ok3nko.pokladna.core.fronta.skript
 import cz.ok3nko.pokladna.core.fronta.udalostiTypu
 import cz.ok3nko.pokladna.core.fronta.zablokuj
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
