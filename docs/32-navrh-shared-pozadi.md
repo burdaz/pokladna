@@ -1262,6 +1262,55 @@ Zaměření autora 16. 12. 2026: co nejdřív funkční aplikace pro stánkaře,
 
 **Dopady:** `28` kap. 7.3 – `POPREDI` jen při odemčeném telefonu a viditelné aplikaci (EET-7).
 
+### 17.8 Implementace 7d2 (16. 12. 2026)
+
+Review: oponent, kontrolor-eet (odesílání), bezpecak (WorkManager, manifest, závislosti) nad diffem 7d2 – nic [BLOKUJE] ani [KRITICKÉ]. Device testy `:shared:connectedAndroidDeviceTest` na emulátoru API 31: 252 testů, 0 selhání.
+
+**Odchylky od návrhu:**
+
+| # | Odchylka | Důvod / dopad |
+|---|---|---|
+| I-8 | přijímač změny času (kap. 4.4, 7.4) neimplementován | MVP; `prepocitejCas()` volá každý návrat do popředí |
+| I-9 | omezení přímých notifikací 1×/24 h souborem (`OmezeniNotifikaci`, výjimka Z12) vynecháno | pevné ID + `setOnlyAlertOnce` + nezobrazovat znovu aktivní notifikaci; po zavření uživatelem se může zobrazit znovu s dalším během workeru |
+| I-10 | navíc odebrána `androidx.room.MultiInstanceInvalidationService` (tranzitivně z `work-runtime`, `directBootAware` – M3) | WorkManager více instancí DB nepoužívá |
+| I-11 | odebrání meta-data `WorkManagerInitializer` i v manifestu `androidApp` | lint `RemoveWorkManagerInitializer` čte jen manifest aplikace |
+| I-12 | „evidence neběží“ bez výčtu důvodů | notifikace v PRODUKCI platí pro každý výsledek otevření kromě `Ok`, `Chybi` a `NedostupnaDoOdemceni` – tedy i `SchemaNeodpovida` (7b) bez zvláštní větve |
+| I-13 | `UpozorneniWorkerTest`, `ZablokovanoPersistovanaPraceTest`, `RelaceDbZarizeniTest`, `SitCallbackTest` (kap. 11.1) nenapsány; cesta `Ok` workeru bez testu | zablokovaný graf kryje `WorkerFactoryTest`; cestu `Ok` a doslání ověřují ruční scénáře R-3, R-4, R-6 |
+| I-14 | `androidx.sqlite` bez `strictly` | v grafu zůstává 2.7.1 (Room 2.7.0 chce 2.5.0, vyřeší se výš) |
+
+**Doplněno z review:**
+
+- **Pojistný plán pro tržbu v letu** (oponent STŘEDNÍ): `core` plánuje až po výsledku prvního pokusu – prodej a okamžité zavření aplikace by nechaly tržbu bez plánu ve WorkManageru do pojistky 6 h. `RelaceDb` při nárůstu `cekajici` naplánuje pozadí za 60 s; plán z `core` ho po výsledku nahradí. Čistší je `naplanuj` na začátku prvního pokusu ve `FrontaEet` → Dopad `28`.
+- **R7 se neztratí** (kontrolor-eet STŘEDNÍ): `UpozorneniWorker` vrací `retry` při vypršení čekání na přepočet stavu, `ChybaIo`, `NedostupnaDoOdemceni` a výjimce (jinak by úloha skončila SUCCEEDED a stejnou hranici by už nikdo nenaplánoval); „evidence neběží“ v PRODUKCI pro každé neotevření kromě výše uvedených (`22` kap. 15).
+- `naplanujNejvyse` porovnává čas zadání plánu, ne jeho termín (oponent NÍZKÉ).
+- **Smyčka `eet-sit` na pozadí** (oponent NÍZKÉ, na Motorole potvrzeno): Android 15 aplikaci na pozadí blokuje síť mimo běh úlohy a každá úloha ji odblokuje; `onBlockedStatusChanged(false)` se bral jako obnovení sítě → dávka `SIT` každých 30 s, dokud proces žil. Odblokování je obnovením jen v popředí; na pozadí kryje obnovení constraint `CONNECTED`.
+
+**Ruční ověření na Motorole moto g06 (Android 15), 16. 12. 2026** (debug, PG; výpadek sítě = vypnutí Wi-Fi při zapnutém letadlovém režimu):
+
+| # | Scénář | Výsledek |
+|---|---|---|
+| 0 | start po aktualizaci nad existující PG DB se skutečným trezorem | ✅ `otevreni: Ok`, START; prodej ale selhal na staré PG DB bez `polozka.predvolba_id` (schéma v1 změněné v PR B bez migrace, mimo 7d) → se souhlasem autora DB přesunuta do `files/zaloha-pg-20261216/`, nová DB, nový import PG `.p12` |
+| 1 | online prodej Hotově | ✅ přijato za 0,3 s |
+| 2 | výpadek a obnovení sítě v popředí | ✅ dávka `SIT` po validaci Wi-Fi, přijato |
+| 3 | prodej offline, Domů, obnovení sítě | ✅ přijato ~1 min po obnovení (WorkManager `PLAN` i `SIT`) |
+| 4 | prodej offline, okamžitě zavřít z přehledu (proces ukončen), obnovení sítě | ✅ WorkManager spustil proces sám, přijato ~1,5 min po obnovení, bez otevření aplikace |
+| 5 | `am kill` s čekající tržbou | ✅ přijato ~25 s po obnovení sítě |
+| 6 | `am force-stop` s čekající tržbou | ✅ nic do otevření (Q8); po otevření dávka START přijala |
+| 7 | restart telefonu | neprovedeno (vyžaduje odemčení autorem; volitelné) |
+| 8 | jeden proces | ✅ `ps` jeden řádek |
+| 9 | spouštěč po odemčení otiskem | neprovedeno (vyžaduje autora); smyčka `SIT` na pozadí nalezena a opravena (výše) |
+
+**Zapsané nálezy NÍZKÉ (neřešit teď):**
+
+- `eet-sit` s `KEEP` zahodí nové obnovení, dokud předchozí čeká nebo běží; uplatní se plán z `core` (≤ 10 min) (kontrolor-eet).
+- Odebrání komponent WorkManageru jen v manifestu `shared`, `androidApp` závisí na `work-runtime` i přímo – regresi chytí M3/M4/M5/M8 v CI (bezpecak).
+- `NoOpWorker` po přechodné výjimce v továrně ukončí jednorázovou práci `failure` – doslání převezme pojistka nebo popředí (bezpecak).
+- Bez žádosti o `POST_NOTIFICATIONS` (fáze 4, Q7 A) se na Androidu 13+ upozornění R7 a „evidence neběží“ nezobrazí, jen zalogují (bezpecak, kontrolor-eet).
+- Smíšené verze `lifecycle-livedata` ve verification-metadata (bezpecak).
+- Negativní kontrola `Thread.sleep(300)` v `PlanovacWorkManagerTest` (oponent).
+
+**Dopady:** `28` – `naplanuj` na začátku prvního pokusu (nahradí pojistný plán v `RelaceDb`); `12` fáze 4 – žádost o `POST_NOTIFICATIONS` je podmínkou funkčního R7 na Androidu 13+.
+
 ---
 
 ## Odkazy

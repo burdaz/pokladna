@@ -16,6 +16,8 @@ dependencies {
     implementation(projects.core)
     implementation(projects.eet)
     implementation(libs.koin.core)
+    // Configuration.Provider v PokladnaApplication (WorkManager na požádání, docs/32 kap. 7.4)
+    implementation(libs.androidx.work.runtime)
     // Test vývojových náhrad (src/testDebug, jen debug)
     testDebugImplementation(kotlin("test-junit"))
     implementation(libs.androidx.activity.compose)

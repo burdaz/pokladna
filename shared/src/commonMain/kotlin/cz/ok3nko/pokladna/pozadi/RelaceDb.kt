@@ -11,9 +11,11 @@ import cz.ok3nko.pokladna.core.model.Spoustec
 import cz.ok3nko.pokladna.prostredi.PovolenaDb
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -31,6 +33,11 @@ internal class RelaceDb(
     private val produkcePovolena: Boolean,
     private val scope: CoroutineScope,
     private val logger: Logger?,
+    /**
+     * Pojistný plán pozadí při nové čekající tržbě (počet `cekajici` vzroste): `core` plánuje až po výsledku prvního
+     * pokusu, takže tržba v letu by po okamžitém zavření aplikace neměla plán ve WorkManageru (review 7d2).
+     */
+    private val priNoveTrzbe: (EetEnvironment) -> Unit = {},
     private val otevriCore: suspend (PovolenaDb, Zalozeni) -> OtevreniVysledek,
 ) : RelacePokladny {
 
@@ -115,7 +122,10 @@ internal class RelaceDb(
                 prvni is OtevreniVysledek.Poskozena && prvni.odlozeniDokonceno
             val vysledek = if (novaVyvojovaDb) zavolejOtevreni(db, zalozeni, hlavni) else prvni
             if (novaVyvojovaDb) logger?.w(tag = TAG_POZADI) { "PG DB odložena, nová: ${popis(vysledek)}" }
-            if (vysledek is OtevreniVysledek.Ok) jadra.update { it + (db.prostredi to vysledek.core) }
+            if (vysledek is OtevreniVysledek.Ok) {
+                jadra.update { it + (db.prostredi to vysledek.core) }
+                scope.launch { hlidejNoveTrzby(vysledek.core, logger) { priNoveTrzbe(db.prostredi) } }
+            }
             if (hlavni) aktualni.value = stavZ(vysledek, novaVyvojovaDb)
             if (vysledek is OtevreniVysledek.Ok && spustitStart) {
                 scope.launch { zpracuj(db.prostredi, Spoustec.START) }
@@ -151,6 +161,26 @@ private fun popis(v: OtevreniVysledek): String = when (v) {
     is OtevreniVysledek.ChybaIo -> "ChybaIo kod=${v.kod}"
     is OtevreniVysledek.NeocekavanaChyba -> "NeocekavanaChyba typ=${v.typ}"
     else -> v::class.simpleName ?: "?"
+}
+
+/** Pojistný plán při nové čekající tržbě (nárůst `cekajici`); výjimka akce se jen zaloguje. */
+private suspend fun hlidejNoveTrzby(core: PokladnaCore, logger: Logger?, akce: () -> Unit) =
+    hlidejNarust(core.fronta.stav.map { it.cekajici }) {
+        try {
+            akce()
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            logger?.w(tag = TAG_POZADI) { "priNoveTrzbe: ${e::class.simpleName}" }
+        }
+    }
+
+/** Zavolá [akce] při každém nárůstu hodnoty proti předchozí (první hodnota je jen výchozí). */
+internal suspend fun hlidejNarust(hodnoty: Flow<Int>, akce: () -> Unit) {
+    var predchozi: Int? = null
+    hodnoty.collect { h ->
+        val pred = predchozi
+        predchozi = h
+        if (pred != null && h > pred) akce()
+    }
 }
 
 private fun okZ(core: PokladnaCore): OtevreniVysledek.Ok = OtevreniVysledek.Ok(core, core.upozorneni.value)

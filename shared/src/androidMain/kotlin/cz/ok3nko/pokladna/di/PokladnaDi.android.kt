@@ -2,12 +2,14 @@ package cz.ok3nko.pokladna.di
 
 import android.app.Application
 import android.content.Context
+import co.touchlab.kermit.Logger
 import cz.ok3nko.pokladna.cas.modulNastaveniCasu
 import cz.ok3nko.pokladna.core.db.ulozisteDb
 import cz.ok3nko.pokladna.core.platform.systemoveHodiny
 import cz.ok3nko.pokladna.core.platform.zarizeniTrezor
 import cz.ok3nko.pokladna.log.inicializujLogovani
-import cz.ok3nko.pokladna.pozadi.PlanovacPozadiLog
+import cz.ok3nko.pokladna.pozadi.NotifikaceEvidence
+import cz.ok3nko.pokladna.pozadi.PlanovacWorkManager
 import cz.ok3nko.pokladna.pozadi.StavPoprediAndroid
 import cz.ok3nko.pokladna.prostredi.StavStartu
 import cz.ok3nko.pokladna.prostredi.provedStart
@@ -37,7 +39,7 @@ fun startPokladnaDi(app: Application, dodatecneModuly: List<Module> = emptyList(
                 // platforma (observer popředí) vzniká jen při Povoleno
                 if (stav is StavStartu.Povoleno) {
                     val moduly = listOf(modulNastaveniCasu()) + dodatecneModuly
-                    includes(platformniModulPovoleno(stav, platformaPozadi(app), moduly))
+                    includes(platformniModulPovoleno(stav, platformaPozadi(app, logovani?.logger), moduly))
                 }
             }
         },
@@ -46,15 +48,24 @@ fun startPokladnaDi(app: Application, dodatecneModuly: List<Module> = emptyList(
 }
 
 /** Platformní vstupy; lambdy se volají až při otevření DB (bez I/O při startu). */
-internal fun platformaPozadi(app: Application): PlatformaPozadi = PlatformaPozadi(
-    ulozisteDb = { ulozisteDb(app) },
-    trezor = { zarizeniTrezor(app) },
-    hodiny = systemoveHodiny(),
-    stavPopredi = StavPoprediAndroid(app),
-    pozadi = PlanovacPozadiLog(),
-    verzeAplikace = { verzeAplikace(app) },
-    produkcePovolena = true,
-)
+internal fun platformaPozadi(app: Application, logger: Logger? = null): PlatformaPozadi {
+    val hodiny = systemoveHodiny()
+    return PlatformaPozadi(
+        ulozisteDb = { ulozisteDb(app) },
+        trezor = { zarizeniTrezor(app) },
+        hodiny = hodiny,
+        stavPopredi = StavPoprediAndroid(app),
+        pozadi = PlanovacWorkManager(
+            context = app,
+            mono = { hodiny.monotonicMs() },
+            tedS = { hodiny.ted() },
+            logger = logger,
+            notifikace = NotifikaceEvidence(app, logger),
+        ),
+        verzeAplikace = { verzeAplikace(app) },
+        produkcePovolena = true,
+    )
+}
 
 /** `versionCode` z PackageInfo (minSdk 31 → `longVersionCode`). Hází jen při chybě systému; volá se v `try` relace. */
 private fun verzeAplikace(app: Application): Int =
