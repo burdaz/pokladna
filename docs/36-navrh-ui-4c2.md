@@ -232,6 +232,14 @@ Bez PINu potvrzovací dialog s větou specifickou pro akci, výchozí fokus „Z
    - automat operací (kap. 2.7) beze změny: storno blokuje jen běžící, nejasná nebo nepřevzatá operace (`Obsazeno`); otevřená QR rezervace storno neblokuje (není to běžící operace);
    - obrazovka Storna nemá vlastní „Zařadit znovu“ (wireframe 6.4) – je v Detailu a ve varovném dialogu u odmítnuté tržby;
    - po `NeverohodnyCas` karta času z U2b; storno se po potvrzení času samo nezopakuje, obsluha ho potvrdí znovu.
+9. **Další krok po U3+U4 (odloženo z review 16. 12. 2026, drobné):**
+   - nepřevzaté `Hotovo` z Potvrzení v zásobníku (Potvrzení → Stav EET → Detail → storno) blokuje storno `Obsazeno` – Potvrzení má výsledek převzít při odchodu, nebo Storno vysvětlit, co dokončit;
+   - `ProdejRelace.zahaj` povolí start z cizího `Selhal` (storno přepíše chybovou kartu prodeje; košík zůstane);
+   - proces zabitý během storna: po obnovení obrazovky příznak „storno odesláno“ v `SavedStateHandle` a dohledání přes `posledniTrzba()`;
+   - dohledané storno (po `Chyba`) nemá varování `PuvodniOdmitnuta` ani odkaz na původní tržbu (`HotovaTrzba` nenese vazbu; zpřísnění dohledání i u vratky bez vazby až s vazbou v `HotovaTrzba` – požadavek na core);
+   - karta opakované chyby 8 (`Ceka.opakovana8`) v Detailu (dnes jen souhrnný pruh v Prodeji);
+   - sjednotit text odmítnutí bez kódu („FS odpověď bez kódu“ v Detailu vs. „FS zprávu odmítla (SOAP Fault)“ na Potvrzení);
+   - odkaz z karty blokace `EIC` v Historii rovnou na Údaje pokladny.
 
 ### 4.3 Zařazení odmítnutých zpět (REQ 7, podmínka ostrého provozu)
 
