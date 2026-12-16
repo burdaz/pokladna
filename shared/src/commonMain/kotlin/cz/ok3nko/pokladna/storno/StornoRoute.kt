@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.ok3nko.pokladna.cas.AkceCasu
 import cz.ok3nko.pokladna.cas.platformniKontext
+import cz.ok3nko.pokladna.qr.ZachytitZpet
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -15,7 +16,7 @@ import org.koin.core.parameter.parametersOf
 fun StornoRoute(
     trzbaId: Long,
     onZpet: () -> Unit,
-    onPotvrzeni: (trzbaId: Long, puvodniId: Long) -> Unit,
+    onPotvrzeni: (trzbaId: Long, puvodniId: Long?) -> Unit,
     viewModel: StornoViewModel = koinViewModel { parametersOf(trzbaId) },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -26,6 +27,8 @@ fun StornoRoute(
             }
         }
     }
+    // během ukládání storna systémové Zpět nic neudělá (Android; na iOS Zpět není, šipka je v hlavičce skrytá)
+    if (uiState.ukladam) ZachytitZpet {}
     val kontext = platformniKontext()
     val akce = remember(viewModel, onZpet, kontext) {
         StornoAkce(
@@ -38,6 +41,7 @@ fun StornoRoute(
             onOverZnovu = viewModel::overZnovu,
             onZavriHlasku = viewModel::zavriHlasku,
             onZkusitZnovu = viewModel::zkusitZnovu,
+            onOtevriUlozene = viewModel::otevriUlozene,
             cas = AkceCasu(
                 onNastavitCas = { viewModel.nastavitCas(kontext) },
                 onHodinySpravne = viewModel::hodinySpravne,

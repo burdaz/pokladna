@@ -36,6 +36,16 @@ private fun NavHostController.naProdej() = navigate(Prodej) {
     launchSingleTop = true
 }
 
+/**
+ * Odkaz na Detail tržby (původní prodej storna, storna prodeje): je-li Detail téže tržby už v zásobníku, vrátí se na
+ * něj (Prodej → Detail A → Detail B → Detail A nevytváří nekonečný zásobník), jinak se otevře nový.
+ */
+private fun NavHostController.naDetail(id: Long) {
+    if (!popBackStack(HistorieDetail(id), inclusive = false)) {
+        navigate(HistorieDetail(id)) { launchSingleTop = true }
+    }
+}
+
 /** Oprava údajů nebo certifikátu z výsledku testu spojení: bez duplicit v zásobníku, po uložení zpět na test. */
 private fun NavHostController.naOpravuZTestu(krok: KrokOnboardingu) {
     // bez `launchSingleTop`: OVERENI je také trasa `Onboarding` a singleTop by jen přepsal jeho argumenty;
@@ -58,7 +68,7 @@ fun PokladnaNavHost(navController: NavHostController = rememberNavController()) 
 }
 
 @Composable
-@Suppress("LongMethod") // jeden graf tras na jednom místě
+@Suppress("LongMethod", "CyclomaticComplexMethod") // jeden graf tras na jednom místě
 private fun PokladnaGraf(navController: NavHostController) {
     val sestaveni = koinInject<SestaveniInfo>()
     NavHost(navController = navController, startDestination = Start) {
@@ -147,8 +157,13 @@ private fun PokladnaGraf(navController: NavHostController) {
             HistorieRoute(
                 chip = entry.toRoute<Historie>().chip,
                 onZpet = { navController.popBackStack() },
-                onDetail = { id -> navController.navigate(HistorieDetail(id)) { launchSingleTop = true } },
-                onStavEet = { navController.navigate(StavEet) { launchSingleTop = true } },
+                onDetail = { id -> navController.naDetail(id) },
+                // Historie ↔ Stav EET: je-li Stav EET v zásobníku, vrátí se na něj (zásobník neroste)
+                onStavEet = {
+                    if (!navController.popBackStack<StavEet>(inclusive = false)) {
+                        navController.navigate(StavEet) { launchSingleTop = true }
+                    }
+                },
             )
         }
         composable<HistorieDetail> { entry ->
@@ -156,6 +171,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 trzbaId = entry.toRoute<HistorieDetail>().trzbaId,
                 onZpet = { navController.popBackStack() },
                 onStorno = { id -> navController.navigate(Storno(id)) { launchSingleTop = true } },
+                onDetail = { id -> navController.naDetail(id) },
             )
         }
         composable<Storno> { entry ->
@@ -208,7 +224,11 @@ private fun PokladnaGraf(navController: NavHostController) {
             StavEetRoute(
                 onZpet = { navController.popBackStack() },
                 onImportovatCertifikat = { navController.navigate(Onboarding(KrokOnboardingu.CERTIFIKAT)) },
-                onOdmitnute = { navController.navigate(Historie(ChipHistorie.ODMITNUTO)) { launchSingleTop = true } },
+                onOdmitnute = {
+                    // existující Historie se nahradí novou s filtrem Odmitnuto (Stav EET ↔ Historie nenarůstá)
+                    navController.popBackStack<Historie>(inclusive = true)
+                    navController.navigate(Historie(ChipHistorie.ODMITNUTO)) { launchSingleTop = true }
+                },
             )
         }
         composable<Nastaveni> {

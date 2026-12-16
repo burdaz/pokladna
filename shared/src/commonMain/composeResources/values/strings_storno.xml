@@ -12,7 +12,6 @@
     <string name="storno_method_transfer_hint">Potvrďte až po odeslání převodu.</string>
     <string name="storno_method_cash_hint">Hotově jen v celých Kč. Haléřový zbytek vraťte převodem.</string>
     <string name="storno_combined_hint">Kombinovaná platba se vrací dvěma stornami, každá část zvlášť. K vrácení zbývá hotově %1$s a převodem %2$s. Druhé storno uděláte stejným postupem z Detailu.</string>
-    <string name="storno_rejected_warning">Tržba NENÍ zaevidovaná. Storno ji nenapraví. Nejdřív ji zařaďte znovu.</string>
     <string name="storno_action">Vrátit %1$s</string>
     <string name="storno_close">Zavřít</string>
     <string name="storno_none_left">Plně vráceno, není co stornovat.</string>
@@ -21,6 +20,7 @@
     <string name="storno_input_zero">Zadejte částku větší než nula.</string>
     <string name="storno_input_invalid">Zadejte částku v Kč, například 150 nebo 24,50.</string>
     <string name="storno_input_over">Nejvýš %1$s.</string>
+    <string name="storno_input_over_part">Z této části zbývá vrátit jen %1$s.</string>
     <string name="storno_input_cash_cents">Hotově jen v celých Kč. Haléře vraťte převodem.</string>
 
     <!-- potvrzovací dialog -->
@@ -54,6 +54,11 @@
     <string name="storno_err_generic">Něco se nepovedlo, storno nevzniklo. Zkuste to znovu.</string>
     <string name="storno_err_program">Storno nevzniklo, chyba programu. Pošlete log podpoře.</string>
     <string name="storno_time_note">Storno nebylo provedeno. Po vyřešení času ho zadejte znovu.</string>
+
+    <!-- storno spuštěné jinde (po návratu na obrazovku) -->
+    <string name="storno_saved_title">Storno uloženo</string>
+    <string name="storno_saved_text">Storno už vzniklo. Otevřete jeho potvrzení.</string>
+    <string name="storno_saved_open">Otevřít potvrzení</string>
 
     <!-- nejasný výsledek -->
     <string name="storno_unclear_title">Nejde ověřit, zda se storno uložilo</string>

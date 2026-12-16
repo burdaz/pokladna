@@ -172,15 +172,22 @@ class StornoViewModelDoplnekTest {
     }
 
     @Test
-    fun kombinovanaHotoveNadHotovostniCastUiPustiDoCelehoZbytku() = testVm {
-        // DOKUMENTACE CHOVÁNÍ: UI hlídá jen celkový zbytek, ne zbytek zvolené části; výchozí částka je po částech,
-        // ručně zadanou vyšší částku posoudí `core` (KDoc `zkontroluj`: „Finální slovo má core“)
+    fun kombinovanaUiHlidaZbytekZvoleneCasti() = testVm {
+        // docs/36 kap. 4.2 bod 8: HOTOVE ≤ zbývající hotová část, PREVOD ≤ zbývající QR část, celkem ≤ zbytek
         val s = sestav(FakeJadro().sProdejem(hotove = 10_000, qr = 15_000))
         assertEquals(ZpusobVraceni.HOTOVE, s.vm.uiState.value.zpusob)
-        s.vm.zmenVstup("250")
-        assertEquals(Zadani(Halere(25_000), null), s.vm.uiState.value.zadani)
+        s.vm.zmenVstup("100")
+        assertEquals(Zadani(Halere(10_000), null), s.vm.uiState.value.zadani)
+        s.vm.zmenVstup("101")
+        assertEquals(ChybaZadani.PREVYSUJE_CAST, s.vm.uiState.value.zadani.chyba)
+        assertFalse(s.vm.uiState.value.lzeVratit)
         s.vm.zmenVstup("251")
         assertEquals(ChybaZadani.PREVYSUJE, s.vm.uiState.value.zadani.chyba)
+        s.vm.zvolZpusob(ZpusobVraceni.PREVOD)
+        s.vm.zmenVstup("150")
+        assertEquals(Zadani(Halere(15_000), null), s.vm.uiState.value.zadani)
+        s.vm.zmenVstup("150,01")
+        assertEquals(ChybaZadani.PREVYSUJE_CAST, s.vm.uiState.value.zadani.chyba)
     }
 
     @Test

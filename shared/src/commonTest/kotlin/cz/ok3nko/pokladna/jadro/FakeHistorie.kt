@@ -1,3 +1,5 @@
+@file:OptIn(JenProTesty::class)
+
 package cz.ok3nko.pokladna.jadro
 
 import cz.ok3nko.eet.api.EetEnvironment
@@ -18,6 +20,8 @@ import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.StavEet
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.model.TypTrzby
+import cz.ok3nko.pokladna.core.testovani.JenProTesty
+import cz.ok3nko.pokladna.core.testovani.TestovaciTovarny
 import cz.ok3nko.pokladna.jadro.historie.HistoriePristup
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
@@ -86,16 +90,17 @@ class FakeHistorie(private val fronta: FakeFronta = FakeFronta()) : HistoriePris
         zmenyKonec.complete(Unit)
     }
 
+    /** Jako `core`: první hodnota hned, pak při každé změně; po [zavriZmeny] skončí. */
     override val zmeny: Flow<Unit> = channelFlow {
+        send(Unit)
         val sber = launch { zmenyFlow.collect { send(it) } }
         zmenyKonec.await()
         sber.cancel()
     }
 
-    /**
-     * Seznam bez stránkování: `KurzorHistorie` má v `core` interní konstruktor a `TestovaciTovarny` pro něj továrnu
-     * nemá, takže [StrankaHistorie.dalsi] je vždy `null` a předaný [kurzor] se jen zaznamená.
-     */
+    /** Kurzory vydané fake (`KurzorHistorie` je v `core` neprůhledný): `(cas, id)` posledního řádku stránky. */
+    private val kurzory = HashMap<KurzorHistorie, Pair<Long, Long>>()
+
     override suspend fun seznam(
         filtr: FiltrHistorie,
         kurzor: KurzorHistorie?,
@@ -104,10 +109,22 @@ class FakeHistorie(private val fronta: FakeFronta = FakeFronta()) : HistoriePris
         seznamVolani += Triple(filtr, kurzor, limit)
         branySeznamu[filtr]?.await()
         vynucenySeznam?.let { return it }
+        val pozice = kurzor?.let { kurzory[it] }
         val serazene = radky
             .filter { shoduje(filtr, it) }
             .sortedWith(compareByDescending<RadekHistorie> { it.cas }.thenByDescending { it.id.hodnota })
-        return HistorieVysledek.Ok(StrankaHistorie(serazene.take(limit), null))
+            .filter {
+                pozice == null || it.cas < pozice.first || (it.cas == pozice.first && it.id.hodnota < pozice.second)
+            }
+        val stranka = serazene.take(limit)
+        val dalsi = if (serazene.size > limit) {
+            stranka.last().let { r ->
+                TestovaciTovarny.kurzorHistorie(r.cas, r.id.hodnota).also { kurzory[it] = r.cas to r.id.hodnota }
+            }
+        } else {
+            null
+        }
+        return HistorieVysledek.Ok(StrankaHistorie(stranka, dalsi))
     }
 
     private fun shoduje(f: FiltrHistorie, r: RadekHistorie): Boolean {

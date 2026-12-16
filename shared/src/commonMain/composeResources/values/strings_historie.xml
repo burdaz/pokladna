@@ -24,14 +24,31 @@
     <string name="history_eet_pending_future">⚠ Čas v budoucnosti</string>
     <string name="history_eet_rejected">⛔ Odmítnuto</string>
     <string name="history_retry_all">Zařadit znovu všechny odmítnuté (%1$d)</string>
-    <string name="history_retry_all_title">Zařadit znovu %1$d odmítnutých tržeb?</string>
+    <plurals name="history_retry_all_title">
+        <item quantity="one">Zařadit znovu %1$d odmítnutou tržbu?</item>
+        <item quantity="few">Zařadit znovu %1$d odmítnuté tržby?</item>
+        <item quantity="many">Zařadit znovu %1$d odmítnuté tržby?</item>
+        <item quantity="other">Zařadit znovu %1$d odmítnutých tržeb?</item>
+    </plurals>
     <string name="history_retry_all_text">Odešlou se stejná data. Pokud FS opakovaně odmítne (kód 2, 3, 7), odesílání se zablokuje (SYSTEMOVA) i pro ostatní tržby, dokud blokaci neuvolníte nebo neaktualizujete aplikaci.</string>
+    <string name="history_retry_all_eic">U kódu 6 se odesílání zablokuje (EIČ), dokud neopravíte EIČ nebo blokaci neuvolníte.</string>
     <string name="history_retry_all_release">Blokaci uvolníte ve Stavu EET (karta blokace, Zkusit znovu); objeví-li se, nabídne se i tady v Historii.</string>
     <string name="history_retry_all_confirm">Zařadit znovu</string>
-    <string name="history_retry_all_done">Zařazeno do fronty: %1$d. Odešlou se na pozadí.</string>
+    <plurals name="history_retry_all_done">
+        <item quantity="one">Zařazeno do fronty: %1$d tržba.</item>
+        <item quantity="few">Zařazeno do fronty: %1$d tržby.</item>
+        <item quantity="many">Zařazeno do fronty: %1$d tržby.</item>
+        <item quantity="other">Zařazeno do fronty: %1$d tržeb.</item>
+    </plurals>
+    <string name="queue_blocked_note">Odesílání je zablokované – viz Stav EET.</string>
     <string name="history_retry_all_none">Není co zařadit.</string>
     <string name="history_retry_all_failed">Zařazení se nepodařilo. Zkuste to znovu.</string>
-    <string name="history_retry_all_partial">Zařazeno do fronty: %1$d, zásah ale skončil chybou. Zkontrolujte odmítnuté tržby.</string>
+    <plurals name="history_retry_all_partial">
+        <item quantity="one">Zařazena %1$d tržba, zásah ale skončil chybou. Zkontrolujte odmítnuté tržby.</item>
+        <item quantity="few">Zařazeny %1$d tržby, zásah ale skončil chybou. Zkontrolujte odmítnuté tržby.</item>
+        <item quantity="many">Zařazeny %1$d tržby, zásah ale skončil chybou. Zkontrolujte odmítnuté tržby.</item>
+        <item quantity="other">Zařazeno %1$d tržeb, zásah ale skončil chybou. Zkontrolujte odmítnuté tržby.</item>
+    </plurals>
     <string name="history_block_released">Blokace uvolněna, odesílání pokračuje.</string>
     <string name="history_block_release_failed">Blokaci se nepodařilo uvolnit.</string>
     <string name="history_block_card_title">Odesílání je zablokované</string>
@@ -90,7 +107,9 @@
     <string name="detail_action_storno_secondary">Přesto stornovat</string>
     <string name="detail_retry_title">Zařadit tržbu znovu?</string>
     <string name="detail_retry_text">Odešlou se stejná data jako dřív. Kódy 2, 3, 6 a 7 se stejnými daty zpravidla neprojdou.</string>
-    <string name="detail_retry_done">Zařazeno do fronty, odešle se na pozadí.</string>
+    <string name="detail_retry_block">Opakované odmítnutí může zablokovat odesílání i ostatních tržeb (blokaci uvolníte ve Stavu EET).</string>
+    <string name="detail_retry_done">Zařazeno do fronty.</string>
+    <string name="detail_time_future">Čas tržby je v budoucnosti – zkontrolujte hodiny telefonu.</string>
     <string name="detail_retry_none">Tržba už není odmítnutá.</string>
     <string name="detail_retry_closed">Evidence se právě zavírá. Zkuste to za chvíli.</string>
     <string name="detail_retry_failed">Zařazení se nepodařilo. Zkuste to znovu.</string>

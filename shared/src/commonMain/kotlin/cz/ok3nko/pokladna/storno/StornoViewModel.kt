@@ -116,7 +116,7 @@ private fun ChybaProdeje.naChybuStorna() = when (this) {
 }
 
 /** Co je s částkou v poli (prázdné pole = bez výtky, jen tlačítko je zakázané). */
-enum class ChybaZadani { NULA, NEPLATNA, PREVYSUJE, HALERE_HOTOVE }
+enum class ChybaZadani { NULA, NEPLATNA, PREVYSUJE, HALERE_HOTOVE, PREVYSUJE_CAST }
 
 /** Zadaná částka po kontrole: [castka] jen je-li platná, jinak [chyba] (nebo obojí `null` u prázdného pole). */
 data class Zadani(val castka: Halere?, val chyba: ChybaZadani?)
@@ -132,7 +132,7 @@ enum class Stornovatelnost { MOZNE, PLNE_VRACENO, NENI_PRODEJ }
 
 sealed interface UdalostStorna {
     /** Storno vzniklo: Potvrzení nové tržby; [puvodniId] pro odkaz z varování `PuvodniOdmitnuta`. */
-    data class Potvrzeni(val trzbaId: Long, val puvodniId: Long) : UdalostStorna
+    data class Potvrzeni(val trzbaId: Long, val puvodniId: Long?) : UdalostStorna
 }
 
 data class StornoUiState(
@@ -149,6 +149,8 @@ data class StornoUiState(
     val dialog: DialogStorna? = null,
     val ukladam: Boolean = false,
     val nejasny: Boolean = false,
+    /** Id tržby storna, které vzniklo jinde a čeká na převzetí (karta „Storno uloženo“); jinak `null`. */
+    val ulozeno: Long? = null,
     val chyba: ChybaStorna? = null,
     val cas: PotvrzeniCasuUi = PotvrzeniCasuUi(),
     val nastaveniCasu: NastaveniCasuUi = NastaveniCasuUi.Zadne,
@@ -157,7 +159,7 @@ data class StornoUiState(
     /** Tlačítko „Vrátit“: platná částka, nic neběží a není otevřený dialog. */
     val lzeVratit: Boolean
         get() = zadani.castka != null && stornovatelnost == Stornovatelnost.MOZNE && !ukladam && !nejasny &&
-            dialog == null
+            ulozeno == null && dialog == null
 }
 
 /**
@@ -189,6 +191,8 @@ class StornoViewModel(
         val dialog: DialogStorna? = null,
         val chyba: ChybaStorna? = null,
         val inicializovano: Boolean = false,
+        /** Id storna, které už se předalo Potvrzení (karta „uloženo“ se pro něj neukáže). */
+        val predanoId: Long? = null,
     )
 
     private val lokalni = MutableStateFlow(Lokalni())
@@ -197,8 +201,11 @@ class StornoViewModel(
     /** Jednorázové události (navigace na Potvrzení). */
     val udalosti: Flow<UdalostStorna> = kanal.receiveAsFlow()
 
-    /** Storno z této obrazovky běží/běželo: jen tehdy se po `Hotovo` otevře Potvrzení a po `Selhal` ukáže hláška. */
-    private var iniciovano = false
+    /** Výsledek storna (spuštěného zde, nebo převzatého) se po `Hotovo` otevře na Potvrzení a po `Selhal` ukáže. */
+    private var prevzit = false
+
+    /** Storno spustila tato obrazovka (zná původní tržbu pro odkaz z Potvrzení). */
+    private var vlastni = false
 
     val uiState: StateFlow<StornoUiState> = combine(lokalni, relace.stav, cas.ui, nastaveniCasu.ui) { l, s, c, nc ->
         sestav(l, s, c, nc)
@@ -211,8 +218,12 @@ class StornoViewModel(
                 if (j == null) {
                     lokalni.update { it.copy(nacitani = false, chybaNacteni = ChybaHistorie.CEKA_NA_DB) }
                 } else {
-                    nacti(j, ticho = false)
-                    j.historie.zmeny.collect { nacti(j, ticho = true) }
+                    // první hodnota `zmeny` je první načtení (s blikáním), další jsou tiché obnovy
+                    var prvni = true
+                    j.historie.zmeny.collect {
+                        nacti(j, ticho = !prvni)
+                        prvni = false
+                    }
                 }
             }
         }
@@ -250,20 +261,24 @@ class StornoViewModel(
     private fun sestav(l: Lokalni, s: StavProdeje, c: PotvrzeniCasuUi, nc: NastaveniCasuUi): StornoUiState {
         val d = l.detail
         val zbytek = d?.zbytekKStornu ?: Halere(0)
+        val komb = d?.let { kombinovana(it) }
         return StornoUiState(
             nacitani = l.nacitani,
             chybaNacteni = l.chybaNacteni,
             poradCis = d?.radek?.poradCis,
             stornovatelnost = stornovatelnost(d),
             zbytek = zbytek,
-            kombinovana = d?.let { kombinovana(it) },
+            kombinovana = komb,
             vstup = l.vstup,
             zpusob = l.zpusob,
-            zadani = zkontroluj(l.vstup, l.zpusob, zbytek),
+            zadani = zkontroluj(l.vstup, l.zpusob, zbytek, komb),
             odmitnuta = d?.stavEet is StavEetTrzby.Odmitnuta,
             dialog = l.dialog,
             ukladam = s is StavProdeje.Probiha && s.typ == TypOperace.STORNO,
             nejasny = s is StavProdeje.Nejasny && s.typ == TypOperace.STORNO,
+            ulozeno = (s as? StavProdeje.Hotovo)
+                ?.takeIf { it.typ == TypOperace.STORNO && !prevzit && it.trzba.id.hodnota != l.predanoId }
+                ?.trzba?.id?.hodnota,
             chyba = l.chyba,
             cas = c,
             nastaveniCasu = nc,
@@ -310,14 +325,23 @@ class StornoViewModel(
         val l = lokalni.value
         val d = l.dialog ?: return
         if (!lokalni.compareAndSet(l, l.copy(dialog = null, chyba = null))) return
-        iniciovano = true
+        prevzit = true
+        vlastni = true
         if (!relace.storno(id, d.castka, d.zpusob)) {
-            iniciovano = false
+            prevzit = false
+            vlastni = false
             lokalni.update { it.copy(chyba = ChybaStorna.OBSAZENO) }
         }
     }
 
     fun overZnovu() = relace.overZnovu()
+
+    /** „Otevřít potvrzení“ u storna, které vzniklo jinde (uložené cizí `Hotovo`). */
+    fun otevriUlozene() {
+        val ulozeno = uiState.value.ulozeno ?: return
+        lokalni.update { it.copy(predanoId = ulozeno) }
+        kanal.trySend(UdalostStorna.Potvrzeni(ulozeno, null))
+    }
 
     /** Znovu načte detail po chybě čtení. */
     fun zkusitZnovu() {
@@ -327,18 +351,29 @@ class StornoViewModel(
 
     fun zavriHlasku() = lokalni.update { it.copy(chyba = null) }
 
-    /** Výsledek operace této obrazovky z automatu operací. */
+    /**
+     * Výsledek operace z automatu operací. Storno, které tato obrazovka nespustila, ale které právě běží nebo čeká na
+     * ověření (`Probiha`/`Nejasny`, např. po návratu na obrazovku), se převezme: „Ověřit znovu“ funguje a výsledek
+     * skončí na Potvrzení (bez odkazu na původní tržbu, ten nevíme). Už uložené cizí storno ukáže karta
+     * [StornoUiState.ulozeno].
+     */
     private fun prevezmi(s: StavProdeje) {
-        if (!iniciovano) return
+        val bezi = (s as? StavProdeje.Probiha)?.typ ?: (s as? StavProdeje.Nejasny)?.typ
+        if (bezi == TypOperace.STORNO) prevzit = true
+        if (!prevzit) return
+        val puvodni = if (vlastni) trzbaId else null
         when {
             s is StavProdeje.Hotovo && s.typ == TypOperace.STORNO -> {
-                iniciovano = false
+                prevzit = false
+                vlastni = false
+                lokalni.update { it.copy(predanoId = s.trzba.id.hodnota) }
                 logger?.i(tag = "Storno") { "storno ok: puvodni=$trzbaId nova=${s.trzba.id.hodnota}" }
-                kanal.trySend(UdalostStorna.Potvrzeni(s.trzba.id.hodnota, trzbaId))
+                kanal.trySend(UdalostStorna.Potvrzeni(s.trzba.id.hodnota, puvodni))
             }
 
             s is StavProdeje.Selhal && s.typ == TypOperace.STORNO -> {
-                iniciovano = false
+                prevzit = false
+                vlastni = false
                 val chyba = s.vysledek.naChybuStorna()
                 logger?.w(tag = "Storno") { "storno selhalo: puvodni=$trzbaId ${s.vysledek::class.simpleName}" }
                 if (s.vysledek is ProdejVysledek.NeverohodnyCas) cas.prijmi(s.vysledek)
@@ -437,15 +472,23 @@ internal fun parsujKc(vstup: String): Halere? {
  * Kontrola zadání: nula, neplatný zápis, nad zbytek, haléře u hotově (docs/36 kap. 4.2 bod 3). Finální slovo má
  * `core`.
  */
-internal fun zkontroluj(vstup: String, zpusob: ZpusobVraceni, zbytek: Halere): Zadani {
+internal fun zkontroluj(
+    vstup: String,
+    zpusob: ZpusobVraceni,
+    zbytek: Halere,
+    kombinovana: KombinovaneStorno? = null,
+): Zadani {
     val h = parsujKc(vstup)
     val halereHotove = zpusob == ZpusobVraceni.HOTOVE && (h?.hodnota ?: 0L) % HALERU_NA_KC != 0L
+    // kombinovaná platba = dvě storna: zvolená část (hotová, nebo QR) se nevrací víc, než z ní zbývá
+    val cast = kombinovana?.let { if (zpusob == ZpusobVraceni.HOTOVE) it.hotove else it.prevod }
     return when {
         vstup.isBlank() -> Zadani(null, null)
         h == null -> Zadani(null, ChybaZadani.NEPLATNA)
         h.hodnota <= 0L -> Zadani(null, ChybaZadani.NULA)
         halereHotove -> Zadani(null, ChybaZadani.HALERE_HOTOVE)
         h.hodnota > zbytek.hodnota -> Zadani(null, ChybaZadani.PREVYSUJE)
+        cast != null && h.hodnota > cast.hodnota -> Zadani(null, ChybaZadani.PREVYSUJE_CAST)
         else -> Zadani(h, null)
     }
 }

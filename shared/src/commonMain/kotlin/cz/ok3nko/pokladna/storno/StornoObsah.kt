@@ -34,6 +34,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import cz.ok3nko.pokladna.cas.AkceCasu
 import cz.ok3nko.pokladna.cas.DialogPotvrzeniCasu
 import cz.ok3nko.pokladna.cas.KartaCasu
+import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.ZpusobVraceni
 import cz.ok3nko.pokladna.historie.ChybaHistorie
 import cz.ok3nko.pokladna.resources.Res
@@ -77,6 +78,7 @@ import cz.ok3nko.pokladna.resources.storno_err_verify_only
 import cz.ok3nko.pokladna.resources.storno_input_cash_cents
 import cz.ok3nko.pokladna.resources.storno_input_invalid
 import cz.ok3nko.pokladna.resources.storno_input_over
+import cz.ok3nko.pokladna.resources.storno_input_over_part
 import cz.ok3nko.pokladna.resources.storno_input_zero
 import cz.ok3nko.pokladna.resources.storno_irreversible
 import cz.ok3nko.pokladna.resources.storno_method_cash
@@ -86,6 +88,9 @@ import cz.ok3nko.pokladna.resources.storno_method_transfer
 import cz.ok3nko.pokladna.resources.storno_method_transfer_hint
 import cz.ok3nko.pokladna.resources.storno_none_left
 import cz.ok3nko.pokladna.resources.storno_remaining
+import cz.ok3nko.pokladna.resources.storno_saved_open
+import cz.ok3nko.pokladna.resources.storno_saved_text
+import cz.ok3nko.pokladna.resources.storno_saved_title
 import cz.ok3nko.pokladna.resources.storno_time_note
 import cz.ok3nko.pokladna.resources.storno_title
 import cz.ok3nko.pokladna.resources.storno_title_loading
@@ -116,6 +121,8 @@ class StornoAkce(
     val onZkusitZnovu: () -> Unit,
     /** Karta času po `NeverohodnyCas` a potvrzovací dialog času bez PINu. */
     val cas: AkceCasu = AkceCasu.Zadne,
+    /** „Otevřít potvrzení“ u storna, které vzniklo jinde. */
+    val onOtevriUlozene: () -> Unit = {},
 ) {
     companion object {
         val Zadne = StornoAkce({}, {}, {}, {}, {}, {}, {}, {}, {})
@@ -136,9 +143,11 @@ fun StornoObsah(stav: StornoUiState, akce: StornoAkce, modifier: Modifier = Modi
         ObrazovkaHlavicka(
             titulek = stav.poradCis?.let { stringResource(Res.string.storno_title, it) }
                 ?: stringResource(Res.string.storno_title_loading),
-            onZpet = akce.onZpet,
+            // během ukládání se z obrazovky neodchází (výsledek by se ztratil z dohledu)
+            onZpet = if (stav.ukladam) null else akce.onZpet,
         )
         when {
+            stav.ulozeno != null -> KartaKrokUlozeno(akce)
             stav.nacitani -> Text(stringResource(Res.string.detail_eet_loading))
             stav.chybaNacteni != null -> ChybaNacteni(stav.chybaNacteni, akce)
             stav.stornovatelnost != Stornovatelnost.MOZNE -> NelzeStornovat(stav, akce)
@@ -147,6 +156,18 @@ fun StornoObsah(stav: StornoUiState, akce: StornoAkce, modifier: Modifier = Modi
     }
     stav.dialog?.let { DialogPotvrzeni(it, akce) }
     stav.cas.dialog?.let { DialogPotvrzeniCasu(it, akce.cas) }
+}
+
+/** Storno vzniklo jinde (např. po návratu na obrazovku): nic se nespouští znovu, jen se otevře jeho potvrzení. */
+@Composable
+private fun KartaKrokUlozeno(akce: StornoAkce) {
+    KartaBlokace(
+        titulek = stringResource(Res.string.storno_saved_title),
+        text = stringResource(Res.string.storno_saved_text),
+        uroven = UrovenStavu.OK,
+    ) {
+        PrimaryActionButton(stringResource(Res.string.storno_saved_open), akce.onOtevriUlozene)
+    }
 }
 
 @Composable
@@ -207,7 +228,7 @@ private fun ColumnScope.Formular(stav: StornoUiState, akce: StornoAkce) {
         onClick = akce.onVratit,
         enabled = stav.lzeVratit,
     )
-    SekundarniAkce(stringResource(Res.string.common_cancel), akce.onZpet)
+    SekundarniAkce(stringResource(Res.string.common_cancel), akce.onZpet, enabled = !stav.ukladam)
 }
 
 @Composable
@@ -226,11 +247,16 @@ private fun PoleCastky(stav: StornoUiState, akce: StornoAkce) {
     )
 }
 
+/** Zbývá vrátit ze zvolené části kombinované platby (hotové, nebo QR). */
+private fun zbytekCasti(stav: StornoUiState): Halere =
+    stav.kombinovana?.let { if (stav.zpusob == ZpusobVraceni.HOTOVE) it.hotove else it.prevod } ?: stav.zbytek
+
 @Composable
 private fun textZadani(c: ChybaZadani, stav: StornoUiState): String = when (c) {
     ChybaZadani.NULA -> stringResource(Res.string.storno_input_zero)
     ChybaZadani.NEPLATNA -> stringResource(Res.string.storno_input_invalid)
     ChybaZadani.PREVYSUJE -> stringResource(Res.string.storno_input_over, formatKc(stav.zbytek))
+    ChybaZadani.PREVYSUJE_CAST -> stringResource(Res.string.storno_input_over_part, formatKc(zbytekCasti(stav)))
     ChybaZadani.HALERE_HOTOVE -> stringResource(Res.string.storno_input_cash_cents)
 }
 

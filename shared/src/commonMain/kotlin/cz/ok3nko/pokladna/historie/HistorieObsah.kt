@@ -62,6 +62,7 @@ import cz.ok3nko.pokladna.resources.history_open_eet_status
 import cz.ok3nko.pokladna.resources.history_retry_all
 import cz.ok3nko.pokladna.resources.history_retry_all_confirm
 import cz.ok3nko.pokladna.resources.history_retry_all_done
+import cz.ok3nko.pokladna.resources.history_retry_all_eic
 import cz.ok3nko.pokladna.resources.history_retry_all_failed
 import cz.ok3nko.pokladna.resources.history_retry_all_none
 import cz.ok3nko.pokladna.resources.history_retry_all_partial
@@ -72,6 +73,7 @@ import cz.ok3nko.pokladna.resources.history_row_storno
 import cz.ok3nko.pokladna.resources.history_row_time
 import cz.ok3nko.pokladna.resources.history_title
 import cz.ok3nko.pokladna.resources.history_waiting_db
+import cz.ok3nko.pokladna.resources.queue_blocked_note
 import cz.ok3nko.pokladna.staveet.AkceBlokaceSada
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
@@ -83,6 +85,7 @@ import cz.ok3nko.pokladna.ui.formaty.formatCas
 import cz.ok3nko.pokladna.ui.formaty.formatDatum
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 class HistorieAkce(
@@ -113,19 +116,30 @@ fun HistorieObsah(uiState: HistorieUiState, akce: HistorieAkce, modifier: Modifi
     ) {
         ObrazovkaHlavicka(stringResource(Res.string.history_title), akce.onZpet)
         Chipy(uiState.chip, akce.onChip)
-        if (uiState.blokaceSystemova) {
+        // blokace, kterou může způsobit „Zařadit znovu“ (kód 2, 3, 7 → SYSTEMOVA, kód 6 → EIC): uvolnění přímo tady
+        val blokace = when {
+            uiState.blokaceSystemova -> Blokace.SYSTEMOVA
+            uiState.blokaceEic -> Blokace.EIC
+            else -> null
+        }
+        if (blokace != null) {
             KartaBlokace(
                 titulek = stringResource(Res.string.history_block_card_title),
-                text = textBlokaceSPoznamkou(Blokace.SYSTEMOVA),
+                text = textBlokaceSPoznamkou(blokace),
             ) {
-                AkceBlokaceSada(Blokace.SYSTEMOVA, {}, akce.onUvolnit, enabled = !uiState.bezi)
+                AkceBlokaceSada(blokace, {}, akce.onUvolnit, enabled = !uiState.bezi)
                 SekundarniAkce(stringResource(Res.string.history_open_eet_status), akce.onStavEet)
             }
         }
         uiState.zprava?.let {
             StavovyPruh(
                 uroven = if (it.jeChyba()) UrovenStavu.CHYBA else UrovenStavu.INFO,
-                text = textZpravy(it),
+                text = textZpravy(it) +
+                    if (uiState.zablokovano && it is ZpravaHistorie.VseZarazeno) {
+                        " " + stringResource(Res.string.queue_blocked_note)
+                    } else {
+                        ""
+                    },
                 akce = stringResource(Res.string.common_understood),
                 onAkce = akce.onZavritZpravu,
             )
@@ -148,11 +162,14 @@ private fun ZpravaHistorie.jeChyba() = when (this) {
 }
 
 @Composable
+private fun textCastecne(pocet: Int) = pluralStringResource(Res.plurals.history_retry_all_partial, pocet, pocet)
+
+@Composable
 private fun textZpravy(z: ZpravaHistorie): String = when (z) {
-    is ZpravaHistorie.VseZarazeno -> stringResource(Res.string.history_retry_all_done, z.pocet)
+    is ZpravaHistorie.VseZarazeno -> pluralStringResource(Res.plurals.history_retry_all_done, z.pocet, z.pocet)
     ZpravaHistorie.NicKZarazeni -> stringResource(Res.string.history_retry_all_none)
     ZpravaHistorie.ZarazeniSelhalo -> stringResource(Res.string.history_retry_all_failed)
-    is ZpravaHistorie.ZarazeniCastecne -> stringResource(Res.string.history_retry_all_partial, z.pocet)
+    is ZpravaHistorie.ZarazeniCastecne -> textCastecne(z.pocet)
     ZpravaHistorie.BlokaceUvolnena -> stringResource(Res.string.history_block_released)
     ZpravaHistorie.UvolneniSelhalo -> stringResource(Res.string.history_block_release_failed)
 }
@@ -334,13 +351,14 @@ internal fun ChipStavuEet(
 private fun DialogVse(pocet: Int, akce: HistorieAkce) {
     AlertDialog(
         onDismissRequest = akce.onZavritVse,
-        title = { Text(stringResource(Res.string.history_retry_all_title, pocet)) },
+        title = { Text(pluralStringResource(Res.plurals.history_retry_all_title, pocet, pocet)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
             ) {
                 Text(stringResource(Res.string.history_retry_all_text))
+                Text(stringResource(Res.string.history_retry_all_eic))
                 Text(stringResource(Res.string.history_retry_all_release))
             }
         },

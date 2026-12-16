@@ -288,11 +288,16 @@ class ProdejViewModel(
      */
     private fun prevezmiSelhani(s: StavProdeje.Selhal) {
         val v = s.vysledek
-        if (v is ProdejVysledek.NeverohodnyCas && s.typ != TypOperace.QR_ZAPLACENO && s.typ != TypOperace.STORNO) {
-            cas.prijmi(v)
-            relace.novy()
-        } else {
-            zalogujSelhani(s)
+        when {
+            // storno patří Storno obrazovce: Prodej ho nepřevezme, nezobrazí ani nezaloguje
+            s.typ == TypOperace.STORNO -> Unit
+
+            v is ProdejVysledek.NeverohodnyCas && s.typ != TypOperace.QR_ZAPLACENO -> {
+                cas.prijmi(v)
+                relace.novy()
+            }
+
+            else -> zalogujSelhani(s)
         }
     }
 

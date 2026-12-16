@@ -2,6 +2,7 @@
 
 package cz.ok3nko.pokladna.historie
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -19,8 +21,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.core.fronta.Lhuta
 import cz.ok3nko.pokladna.core.fronta.StavEetTrzby
@@ -31,6 +36,7 @@ import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import cz.ok3nko.pokladna.core.model.StavPokusu
 import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.potvrzeni.ocistiTextFs
+import cz.ok3nko.pokladna.potvrzeni.textVarovaniFsRes
 import cz.ok3nko.pokladna.prodej.textBlokaceSPoznamkou
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_cancel
@@ -92,6 +98,7 @@ import cz.ok3nko.pokladna.resources.detail_refund_cash
 import cz.ok3nko.pokladna.resources.detail_refund_combined
 import cz.ok3nko.pokladna.resources.detail_refund_transfer
 import cz.ok3nko.pokladna.resources.detail_remaining
+import cz.ok3nko.pokladna.resources.detail_retry_block
 import cz.ok3nko.pokladna.resources.detail_retry_closed
 import cz.ok3nko.pokladna.resources.detail_retry_done
 import cz.ok3nko.pokladna.resources.detail_retry_failed
@@ -102,9 +109,11 @@ import cz.ok3nko.pokladna.resources.detail_sale_by_amount
 import cz.ok3nko.pokladna.resources.detail_storno_by_amount
 import cz.ok3nko.pokladna.resources.detail_storno_label
 import cz.ok3nko.pokladna.resources.detail_storno_rejected_warning
+import cz.ok3nko.pokladna.resources.detail_time_future
 import cz.ok3nko.pokladna.resources.detail_title
 import cz.ok3nko.pokladna.resources.detail_transaction_id
 import cz.ok3nko.pokladna.resources.history_waiting_db
+import cz.ok3nko.pokladna.resources.queue_blocked_note
 import cz.ok3nko.pokladna.resources.storno_rejected_title
 import cz.ok3nko.pokladna.ui.components.CastkaText
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
@@ -134,6 +143,8 @@ class DetailAkce(
     val onPokracovatStorno: () -> Unit = {},
     /** Z varovného dialogu u odmítnuté tržby: primární „Zařadit znovu“. */
     val onZaraditMisto: () -> Unit = {},
+    /** Odkaz na jinou tržbu (původní prodej storna, storna prodeje). */
+    val onDetail: (Long) -> Unit = {},
 ) {
     companion object {
         val Zadne = DetailAkce({}, {}, {}, {}, {}, {}, {}, {})
@@ -173,11 +184,20 @@ fun DetailObsah(
             uiState.nacitani -> Text(stringResource(Res.string.detail_eet_loading))
 
             d != null -> {
+                // chyba obnovy nebo zavřená DB: ukázaný snímek je neaktuální, akce jsou zakázané
+                if (chyba != null) {
+                    StavovyPruh(
+                        uroven = UrovenStavu.CHYBA,
+                        text = stringResource(textChybyDetailu(chyba)),
+                        akce = if (chyba == ChybaHistorie.CHYBA) stringResource(Res.string.common_try_again) else null,
+                        onAkce = if (chyba == ChybaHistorie.CHYBA) akce.onZkusitZnovu else null,
+                    )
+                }
                 Column(
                     modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
-                ) { Telo(d, uiState, sdiletLog) }
-                Akce(d, uiState, akce)
+                ) { Telo(d, uiState, akce, sdiletLog) }
+                Akce(d, uiState, akce, povoleno = chyba == null)
             }
 
             chyba != null -> ChybaDetailu(chyba, akce.onZkusitZnovu)
@@ -187,23 +207,23 @@ fun DetailObsah(
     if (uiState.dialogStorno) DialogStorno(akce)
 }
 
+private fun textChybyDetailu(chyba: ChybaHistorie) = when (chyba) {
+    ChybaHistorie.CEKA_NA_DB -> Res.string.history_waiting_db
+    ChybaHistorie.NENALEZENO -> Res.string.detail_not_found
+    ChybaHistorie.CHYBA -> Res.string.detail_error
+}
+
 @Composable
 private fun ChybaDetailu(chyba: ChybaHistorie, onZkusitZnovu: () -> Unit) {
     Text(
-        text = stringResource(
-            when (chyba) {
-                ChybaHistorie.CEKA_NA_DB -> Res.string.history_waiting_db
-                ChybaHistorie.NENALEZENO -> Res.string.detail_not_found
-                ChybaHistorie.CHYBA -> Res.string.detail_error
-            },
-        ),
+        text = stringResource(textChybyDetailu(chyba)),
         style = MaterialTheme.typography.bodyLarge,
     )
     if (chyba == ChybaHistorie.CHYBA) SekundarniAkce(stringResource(Res.string.common_try_again), onZkusitZnovu)
 }
 
 @Composable
-private fun Telo(d: DetailTrzby, uiState: DetailUiState, sdiletLog: @Composable () -> Unit) {
+private fun Telo(d: DetailTrzby, uiState: DetailUiState, akce: DetailAkce, sdiletLog: @Composable () -> Unit) {
     val r = d.radek
     val storno = r.typ == TypTrzby.STORNO
     Text(
@@ -230,9 +250,9 @@ private fun Telo(d: DetailTrzby, uiState: DetailUiState, sdiletLog: @Composable 
             )
         }
     }
-    Vazby(d)
+    Vazby(d, akce.onDetail)
     HorizontalDivider()
-    EetKarta(uiState, sdiletLog)
+    EetKarta(uiState, d.radek.vBudoucnosti, sdiletLog)
     Pokusy(d.pokusy)
 }
 
@@ -295,12 +315,9 @@ private fun Polozky(d: DetailTrzby) {
 }
 
 @Composable
-private fun Vazby(d: DetailTrzby) {
+private fun Vazby(d: DetailTrzby, onDetail: (Long) -> Unit) {
     d.puvodni?.let {
-        Text(
-            stringResource(Res.string.detail_link_original, it.poradCis),
-            style = MaterialTheme.typography.bodyLarge,
-        )
+        Odkaz(stringResource(Res.string.detail_link_original, it.poradCis)) { onDetail(it.id.hodnota) }
     } ?: d.puvodniPoradCis?.let {
         Text(stringResource(Res.string.detail_link_original, it), style = MaterialTheme.typography.bodyLarge)
     }
@@ -319,16 +336,31 @@ private fun Vazby(d: DetailTrzby) {
     if (d.storna.isNotEmpty()) {
         Text(stringResource(Res.string.detail_link_storna), style = MaterialTheme.typography.titleMedium)
         d.storna.forEach {
-            Text(
-                stringResource(Res.string.detail_link_storna_row, it.poradCis, formatKc(it.celkem)),
-                style = MaterialTheme.typography.bodyLarge,
-            )
+            Odkaz(stringResource(Res.string.detail_link_storna_row, it.poradCis, formatKc(it.celkem))) {
+                onDetail(it.id.hodnota)
+            }
         }
     }
 }
 
+/** Klikací odkaz na jiný Detail (dotyková plocha ≥ 48 dp, podtržený text jako příznak odkazu). */
 @Composable
-private fun EetKarta(uiState: DetailUiState, sdiletLog: @Composable () -> Unit) {
+private fun Odkaz(text: String, onClick: () -> Unit) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.primary,
+        textDecoration = TextDecoration.Underline,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = PokladnaTheme.rozmery.dotykMin)
+            .clickable(role = Role.Button, onClick = onClick)
+            .wrapContentHeight(Alignment.CenterVertically),
+    )
+}
+
+@Composable
+private fun EetKarta(uiState: DetailUiState, vBudoucnosti: Boolean, sdiletLog: @Composable () -> Unit) {
     val s = uiState.eet
     val titulek = stringResource(Res.string.detail_eet_title)
     when (s) {
@@ -346,25 +378,28 @@ private fun EetKarta(uiState: DetailUiState, sdiletLog: @Composable () -> Unit) 
                 ),
                 uroven = UrovenStavu.OK,
             )
-            s.varovani.forEach {
-                StavovyPruh(
-                    UrovenStavu.INFO,
-                    stringResource(Res.string.detail_fs_warning, it.kod, ocistiTextFs(it.text)),
-                )
-            }
+            // vlastní česká hláška ke známému kódu (jako na Potvrzení); surový text FS jen u neznámého kódu
+            s.varovani.forEach { StavovyPruh(UrovenStavu.INFO, textVarovaniFs(it.kod, it.text)) }
         }
 
-        is StavEetTrzby.Ceka -> CekaKarta(titulek, s, uiState.blokace)
+        is StavEetTrzby.Ceka -> CekaKarta(titulek, s, uiState.blokace, vBudoucnosti)
 
-        is StavEetTrzby.Odmitnuta -> OdmitnutaKarta(titulek, s, uiState.transactionId, sdiletLog)
+        is StavEetTrzby.Odmitnuta -> OdmitnutaKarta(titulek, s, uiState.transactionId, vBudoucnosti, sdiletLog)
     }
 }
 
+@Composable
+private fun textVarovaniFs(kod: Int, text: String): String = textVarovaniFsRes(kod)?.let { stringResource(it) }
+    ?: stringResource(Res.string.detail_fs_warning, kod, ocistiTextFs(text))
+
 /** Čekající tržba: blokace fronty přebíjí lhůty, pak odesílání, jinak čekání (stejná priorita jako Potvrzení). */
 @Composable
-private fun CekaKarta(titulek: String, s: StavEetTrzby.Ceka, blokace: Blokace?) {
+private fun CekaKarta(titulek: String, s: StavEetTrzby.Ceka, blokace: Blokace?, vBudoucnosti: Boolean) {
     val (uroven, text) = when {
         blokace != null -> UrovenStavu.CHYBA to textBlokaceSPoznamkou(blokace)
+
+        // čas tržby v budoucnosti (core pro ni vrací lhůtu 24 h): důvod jsou hodiny, ne zpoždění odeslání
+        vBudoucnosti -> UrovenStavu.VAROVANI to stringResource(Res.string.detail_time_future)
 
         s.lhuta == Lhuta.KRITICKE_48H -> UrovenStavu.CHYBA to stringResource(Res.string.confirm_eet_over_48h)
 
@@ -385,6 +420,7 @@ private fun OdmitnutaKarta(
     titulek: String,
     s: StavEetTrzby.Odmitnuta,
     transactionId: String?,
+    vBudoucnosti: Boolean,
     sdiletLog: @Composable () -> Unit,
 ) {
     KartaBlokace(titulek, stringResource(Res.string.detail_eet_rejected), uroven = UrovenStavu.CHYBA) {
@@ -398,13 +434,17 @@ private fun OdmitnutaKarta(
         }
         // lhůty jsou jen upozornění, u odmítnuté neplatí ochrana 48 h
         Text(
-            text = stringResource(
-                when (s.lhuta) {
-                    Lhuta.OK -> Res.string.confirm_lhuta_ok
-                    Lhuta.VAROVANI_24H -> Res.string.confirm_lhuta_24h
-                    Lhuta.KRITICKE_48H -> Res.string.confirm_lhuta_48h
-                },
-            ) + " " + stringResource(Res.string.confirm_eet_rejected_deadline),
+            text = if (vBudoucnosti) {
+                stringResource(Res.string.detail_time_future)
+            } else {
+                stringResource(
+                    when (s.lhuta) {
+                        Lhuta.OK -> Res.string.confirm_lhuta_ok
+                        Lhuta.VAROVANI_24H -> Res.string.confirm_lhuta_24h
+                        Lhuta.KRITICKE_48H -> Res.string.confirm_lhuta_48h
+                    },
+                ) + " " + stringResource(Res.string.confirm_eet_rejected_deadline)
+            },
             style = MaterialTheme.typography.bodyMedium,
         )
         sdiletLog()
@@ -455,9 +495,10 @@ private fun StavPokusu.popisek() = when (this) {
 }
 
 @Composable
-private fun Akce(d: DetailTrzby, uiState: DetailUiState, akce: DetailAkce) {
+private fun Akce(d: DetailTrzby, uiState: DetailUiState, akce: DetailAkce, povoleno: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera)) {
         uiState.zprava?.let {
+            val zablokovano = uiState.blokace != null && it == ZpravaDetailu.ZARAZENO
             StavovyPruh(
                 uroven = if (it == ZpravaDetailu.ZARAZENO) UrovenStavu.OK else UrovenStavu.INFO,
                 text = stringResource(
@@ -467,7 +508,7 @@ private fun Akce(d: DetailTrzby, uiState: DetailUiState, akce: DetailAkce) {
                         ZpravaDetailu.ZAVRENO -> Res.string.detail_retry_closed
                         ZpravaDetailu.SELHALO -> Res.string.detail_retry_failed
                     },
-                ),
+                ) + if (zablokovano) " " + stringResource(Res.string.queue_blocked_note) else "",
                 akce = stringResource(Res.string.common_understood),
                 onAkce = akce.onZavritZpravu,
             )
@@ -478,16 +519,24 @@ private fun Akce(d: DetailTrzby, uiState: DetailUiState, akce: DetailAkce) {
             PrimaryActionButton(
                 stringResource(Res.string.detail_action_retry),
                 akce.onZnovu,
-                enabled = !uiState.bezi,
+                enabled = povoleno && !uiState.bezi,
             )
-            if (storno) SekundarniAkce(stringResource(Res.string.detail_action_storno_secondary), akce.onStorno)
+            if (storno) {
+                SekundarniAkce(
+                    stringResource(Res.string.detail_action_storno_secondary),
+                    akce.onStorno,
+                    enabled = povoleno,
+                )
+            }
         } else {
             OutlinedButton(
                 onClick = {},
                 enabled = false,
                 modifier = Modifier.fillMaxWidth().heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
             ) { Text(stringResource(Res.string.confirm_receipt_soon)) }
-            if (storno) SekundarniAkce(stringResource(Res.string.detail_action_storno), akce.onStorno)
+            if (storno) {
+                SekundarniAkce(stringResource(Res.string.detail_action_storno), akce.onStorno, enabled = povoleno)
+            }
         }
     }
 }
@@ -497,7 +546,12 @@ private fun DialogZnovu(akce: DetailAkce) {
     AlertDialog(
         onDismissRequest = akce.onZavritZnovu,
         title = { Text(stringResource(Res.string.detail_retry_title)) },
-        text = { Text(stringResource(Res.string.detail_retry_text)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera)) {
+                Text(stringResource(Res.string.detail_retry_text))
+                Text(stringResource(Res.string.detail_retry_block))
+            }
+        },
         confirmButton = {
             TextButton(
                 onClick = akce.onPotvrditZnovu,

@@ -8,11 +8,12 @@ import cz.ok3nko.pokladna.core.fronta.ZasahVysledek
 import cz.ok3nko.pokladna.core.historie.DetailTrzby
 import cz.ok3nko.pokladna.core.historie.HistorieVysledek
 import cz.ok3nko.pokladna.core.model.TrzbaId
-import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.jadro.Jadro
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
+import cz.ok3nko.pokladna.storno.Stornovatelnost
+import cz.ok3nko.pokladna.storno.stornovatelnost
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -35,7 +36,7 @@ enum class ZpravaDetailu { ZARAZENO, NENI_ODMITNUTA, ZAVRENO, SELHALO }
 
 /** Tlačítko Storno: jen prodej a jen se zbytkem k vrácení (docs/36 kap. 4.2 bod 1); jinak „Plně vráceno“ / nic. */
 val DetailTrzby.lzeStornovat: Boolean
-    get() = radek.typ == TypTrzby.PRODEJ && (zbytekKStornu?.hodnota ?: 0L) > 0L
+    get() = stornovatelnost(this) == Stornovatelnost.MOZNE
 
 /** Jednorázové události Detailu (navigace). */
 sealed interface UdalostDetailu {
@@ -126,8 +127,12 @@ class DetailViewModel(private val trzbaId: Long, private val zdroj: ZdrojJadra, 
                 if (j == null) {
                     snimek.update { Snimek(nacitani = false, detail = it.detail, chyba = ChybaHistorie.CEKA_NA_DB) }
                 } else {
-                    nacti(j, ticho = false)
-                    j.historie.zmeny.collect { nacti(j, ticho = true) }
+                    // první hodnota `zmeny` je první načtení (s blikáním), další jsou tiché obnovy
+                    var prvni = true
+                    j.historie.zmeny.collect {
+                        nacti(j, ticho = !prvni)
+                        prvni = false
+                    }
                 }
             }
         }

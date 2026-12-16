@@ -227,7 +227,8 @@ Bez PINu potvrzovací dialog s větou specifickou pro akci, výchozí fokus „Z
 7. **Vratka bez vazby** (`JINE_ZARIZENI`, `PRODEJ_NEDOSTUPNY`; `17` kap. 7, O10): zákazník vrací zboží z jiné kopie/zařízení → [REQ 23], tlačítko „Vratka bez dokladu“ v Historii, jen měkký limit; [Q 8]. **Rozhodnutí autora (16. 12. 2026):** bez tvrdého limitu; nad nastavitelnou částkou (výchozí **1 000 Kč**) dialog „Opravdu vrátit X Kč bez dokladu?“, limit jen v UI. Není součástí U4 – přijde s C3-REQ23.
 8. **Stav po U4 (16. 12. 2026, odchylky schválené řídicí session):**
    - storno **jen částkou** (bez položek a bez doplňku); haléřový zbytek jen `PREVOD`, `HOTOVE` jen celé Kč;
-   - kombinovaná platba: druhé storno se spouští znovu z Detailu (výchozí způsob a částka se přepočtou ze zbývajících částí), z Potvrzení přímé tlačítko není;
+   - kombinovaná platba: druhé storno se spouští znovu z Detailu (výchozí způsob a částka se přepočtou ze zbývajících částí), z Potvrzení přímé tlačítko není; **UI hlídá i zbytek zvolené části** (rozhodnutí podle doporučení oponenta, 16. 12. 2026): `HOTOVE` ≤ zbývající hotová část, `PREVOD` ≤ zbývající QR část (`ChybaZadani.PREVYSUJE_CAST`), vedle celkového zbytku; `core` hlídá jen celkový zbytek;
+   - Storno obrazovka převezme operaci `STORNO`, kterou nespustila (`Probiha`/`Nejasny`: „Ověřit znovu“ funguje; cizí `Hotovo`: karta „Storno uloženo – Otevřít potvrzení“); během ukládání je Zpět a Zrušit zakázáno;
    - automat operací (kap. 2.7) beze změny: storno blokuje jen běžící, nejasná nebo nepřevzatá operace (`Obsazeno`); otevřená QR rezervace storno neblokuje (není to běžící operace);
    - obrazovka Storna nemá vlastní „Zařadit znovu“ (wireframe 6.4) – je v Detailu a ve varovném dialogu u odmítnuté tržby;
    - po `NeverohodnyCas` karta času z U2b; storno se po potvrzení času samo nezopakuje, obsluha ho potvrdí znovu.
@@ -235,7 +236,7 @@ Bez PINu potvrzovací dialog s větou specifickou pro akci, výchozí fokus „Z
 ### 4.3 Zařazení odmítnutých zpět (REQ 7, podmínka ostrého provozu)
 
 - **Jedna tržba:** `fronta.znovuZaradit(id)` už sám zařadí a spustí `RUCNE` zpracování; **bez** `RucniOdeslani` a cooldownu v UI. `Ok` → „Čeká ve frontě“ (stav živě ze `stavTrzby`); `NeniCo` → obnovit; `Zavreno`, `Chyba`.
-- **Hromadně** ([REQ 19]): dialog s počtem a textem: „Odešlou se stejná data. **Pokud FS opakovaně odmítne (kód 2, 3, 7), odesílání se zablokuje (`SYSTEMOVA`) i pro ostatní tržby**, dokud blokaci neuvolníte nebo neaktualizujete aplikaci.“ Postup uvolnění: Stav EET → karta blokace → `uvolnitBlokaci(SYSTEMOVA)`. Test: `znovuZaraditVse` + opakovaný kód → blokace viditelná a uvolnitelná; `kontrolor-eet` v C2.
+- **Hromadně** ([REQ 19]): dialog s počtem a textem: „Odešlou se stejná data. **Pokud FS opakovaně odmítne (kód 2, 3, 7), odesílání se zablokuje (`SYSTEMOVA`) i pro ostatní tržby**, dokud blokaci neuvolníte nebo neaktualizujete aplikaci.“ **U kódu 6 se odesílání zablokuje (EIČ), dokud neopravíte EIČ nebo blokaci neuvolníte** (`Blokace.EIC`; kontrolor-eet, review U3). Postup uvolnění: Stav EET → karta blokace → `uvolnitBlokaci(SYSTEMOVA)`; karta blokace je i v Historii a platí stejně pro `SYSTEMOVA` i `EIC`. Dialog jednotlivého „Zařadit znovu“ varuje stejně: „Opakované odmítnutí může zablokovat odesílání i ostatních tržeb (blokaci uvolníte ve Stavu EET).“ Zpráva po zařazení při aktivní blokaci dodá „Odesílání je zablokované – viz Stav EET.“ Test: `znovuZaraditVse` + opakovaný kód → blokace viditelná a uvolnitelná; `kontrolor-eet` v C2.
 - Kódy 3 a 6: stejná data neprojdou (D1). Náprava s opravenými daty je [Q 7]; v 4c-2 ne.
 - Opakovaná chyba 8 (`Ceka.opakovana8`): karta „FS tržbu opakovaně nezpracoval“ → podpora.
 

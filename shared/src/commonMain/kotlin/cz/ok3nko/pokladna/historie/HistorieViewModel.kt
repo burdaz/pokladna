@@ -8,6 +8,7 @@ import cz.ok3nko.pokladna.core.historie.FiltrHistorie
 import cz.ok3nko.pokladna.core.historie.FiltrStavu
 import cz.ok3nko.pokladna.core.historie.HistorieVysledek
 import cz.ok3nko.pokladna.core.historie.KurzorHistorie
+import cz.ok3nko.pokladna.core.historie.MAX_LIMIT
 import cz.ok3nko.pokladna.core.historie.RadekHistorie
 import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.jadro.Jadro
@@ -89,6 +90,10 @@ data class HistorieUiState(
     /** Počet odmítnutých z fronty (tlačítko „Zařadit znovu všechny“). */
     val odmitnute: Int = 0,
     val blokaceSystemova: Boolean = false,
+    /** Blokace `EIC` (kód 6): karta stejně jako u `SYSTEMOVA`. */
+    val blokaceEic: Boolean = false,
+    /** Fronta má jakoukoli blokaci: zprávy o zařazení varují, že se neodesílá. */
+    val zablokovano: Boolean = false,
     val dialogVse: Boolean = false,
     val bezi: Boolean = false,
     val zprava: ZpravaHistorie? = null,
@@ -100,11 +105,12 @@ data class HistorieUiState(
  * blokace `SYSTEMOVA`. Doménu nerozhoduje; UI nikdy nečeká na EET.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@Suppress("TooManyFunctions") // akce seznamu, načítání a zásahů jedné obrazovky
 class HistorieViewModel(private val zdroj: ZdrojJadra, pocatecni: ChipHistorie, sestaveni: SestaveniInfo) :
     ViewModel() {
     private val test = sestaveni.jeLadici
 
-    private class Seznam(
+    private data class Seznam(
         val chip: ChipHistorie,
         val radky: List<RadekHistorie> = emptyList(),
         val nacitani: Boolean = true,
@@ -117,14 +123,21 @@ class HistorieViewModel(private val zdroj: ZdrojJadra, pocatecni: ChipHistorie, 
     private val dialogVse = MutableStateFlow(false)
     private val bezi = MutableStateFlow(false)
     private val zprava = MutableStateFlow<ZpravaHistorie?>(null)
+
+    /** Jediné běžící načítání (první stránka, tichá obnova, doplnění); nové předchozí zruší. */
     private var nacitaniJob: Job? = null
 
-    private class Fronta(val odmitnute: Int, val systemova: Boolean)
+    /** Generace načítání: výsledek zrušeného nebo předběhnutého načítání se nikdy nepoužije. */
+    private var generace = 0
+
+    private class Fronta(val odmitnute: Int, val systemova: Boolean, val eic: Boolean, val zablokovano: Boolean)
 
     private val jadroFlow: Flow<Jadro?> = zdroj.stav.map { (it as? StavJadra.Otevreno)?.jadro }.distinctUntilChanged()
 
     private val fronta: Flow<Fronta> = jadroFlow.flatMapLatest { j ->
-        j?.fronta?.stav?.map { Fronta(it.odmitnute, Blokace.SYSTEMOVA in it.blokace) } ?: flowOf(Fronta(0, false))
+        j?.fronta?.stav?.map {
+            Fronta(it.odmitnute, Blokace.SYSTEMOVA in it.blokace, Blokace.EIC in it.blokace, it.blokace.isNotEmpty())
+        } ?: flowOf(Fronta(0, false, false, false))
     }
 
     val uiState: StateFlow<HistorieUiState> = combine(seznam, fronta, dialogVse, bezi, zprava) { s, f, d, b, z ->
@@ -137,6 +150,8 @@ class HistorieViewModel(private val zdroj: ZdrojJadra, pocatecni: ChipHistorie, 
             chyba = s.chyba,
             odmitnute = f.odmitnute,
             blokaceSystemova = f.systemova,
+            blokaceEic = f.eic,
+            zablokovano = f.zablokovano,
             dialogVse = d,
             bezi = b,
             zprava = z,
@@ -148,11 +163,16 @@ class HistorieViewModel(private val zdroj: ZdrojJadra, pocatecni: ChipHistorie, 
         viewModelScope.launch {
             jadroFlow.collectLatest { j ->
                 if (j == null) {
+                    zrusNacitani()
                     seznam.update { Seznam(it.chip, chyba = ChybaHistorie.CEKA_NA_DB, nacitani = false) }
                 } else {
-                    nactiPrvni(j, ticho = false)
-                    // signál změny: znovu první stránka bez blikání (paginace se vrací na začátek)
-                    j.historie.zmeny.collect { nactiPrvni(j, ticho = true) }
+                    // `zmeny` vydá první hodnotu hned (to je první načtení, s blikáním), pak při každé změně
+                    // (tichá obnova); po zavření DB tok skončí a čeká se na novou instanci jádra
+                    var prvni = true
+                    j.historie.zmeny.collect {
+                        spustPrvni(j, ticho = !prvni)
+                        prvni = false
+                    }
                 }
             }
         }
@@ -160,35 +180,55 @@ class HistorieViewModel(private val zdroj: ZdrojJadra, pocatecni: ChipHistorie, 
 
     private fun jadro(): Jadro? = (zdroj.stav.value as? StavJadra.Otevreno)?.jadro
 
-    private suspend fun nactiPrvni(j: Jadro, ticho: Boolean) {
-        val chip = seznam.value.chip
-        if (!ticho) seznam.update { Seznam(chip) }
-        val v = j.historie.seznam(chip.filtr(), null, LIMIT)
-        // mezitím se změnil filtr: výsledek patří starému čipu
-        if (seznam.value.chip != chip) return
-        seznam.value = when (v) {
-            is HistorieVysledek.Ok -> Seznam(chip, v.hodnota.polozky, nacitani = false, kurzor = v.hodnota.dalsi)
-            else -> Seznam(chip, nacitani = false, chyba = naChybu(v))
+    /** Zruší běžící načítání a zneplatní jeho výsledek. */
+    private fun zrusNacitani(): Int {
+        nacitaniJob?.cancel()
+        return ++generace
+    }
+
+    /** První stránka (nebo tichá obnova); předchozí načítání zruší, takže běží nejvýš jedno. */
+    private fun spustPrvni(j: Jadro, ticho: Boolean) {
+        val g = zrusNacitani()
+        nacitaniJob = viewModelScope.launch { nactiPrvni(j, ticho, g) }
+    }
+
+    /**
+     * Tichá obnova (po `zmeny`) nevrací na 1. stránku: načte `max(LIMIT, dosud načteno)` řádků (nejvýš `MAX_LIMIT`),
+     * takže doplněné stránky zůstanou. Chyba tiché obnovy načtené řádky nesmaže.
+     */
+    private suspend fun nactiPrvni(j: Jadro, ticho: Boolean, g: Int) {
+        val pred = seznam.value
+        if (!ticho) seznam.value = Seznam(pred.chip)
+        val limit = if (ticho) pred.radky.size.coerceIn(LIMIT, MAX_LIMIT) else LIMIT
+        val v = j.historie.seznam(pred.chip.filtr(), null, limit)
+        // zrušené nebo předběhnuté načítání, nebo mezitím jiný filtr: výsledek se zahodí
+        if (g != generace || seznam.value.chip != pred.chip) return
+        seznam.value = when {
+            v is HistorieVysledek.Ok ->
+                Seznam(pred.chip, v.hodnota.polozky, nacitani = false, kurzor = v.hodnota.dalsi)
+
+            ticho && seznam.value.radky.isNotEmpty() -> seznam.value.copy(nacitani = false, nacitaniDalsi = false)
+
+            else -> Seznam(pred.chip, nacitani = false, chyba = naChybu(v))
         }
     }
 
     fun zmenChip(chip: ChipHistorie) {
         if (seznam.value.chip == chip) return
         val j = jadro()
-        nacitaniJob?.cancel()
+        zrusNacitani()
         seznam.value = Seznam(chip)
         if (j == null) {
             seznam.value = Seznam(chip, chyba = ChybaHistorie.CEKA_NA_DB, nacitani = false)
             return
         }
-        nacitaniJob = viewModelScope.launch { nactiPrvni(j, ticho = true) }
+        spustPrvni(j, ticho = true)
     }
 
     /** „Zkusit znovu“ po chybě čtení. */
     fun zkusitZnovu() {
         val j = jadro() ?: return
-        nacitaniJob?.cancel()
-        nacitaniJob = viewModelScope.launch { nactiPrvni(j, ticho = false) }
+        spustPrvni(j, ticho = false)
     }
 
     /** Další stránka (kurzor); jedno načítání najednou. */
@@ -196,13 +236,15 @@ class HistorieViewModel(private val zdroj: ZdrojJadra, pocatecni: ChipHistorie, 
         val s = seznam.value
         val kurzor = s.kurzor
         val j = jadro()
-        val zaneprazdneno = s.nacitani || s.nacitaniDalsi || s.chyba != null
+        val zaneprazdneno = s.nacitani || s.nacitaniDalsi || s.chyba != null || nacitaniJob?.isActive == true
         if (kurzor == null || j == null || zaneprazdneno) return
         seznam.value = Seznam(s.chip, s.radky, nacitani = false, nacitaniDalsi = true, kurzor = kurzor)
+        val g = zrusNacitani()
         nacitaniJob = viewModelScope.launch {
             val v = j.historie.seznam(s.chip.filtr(), kurzor, LIMIT)
             val akt = seznam.value
-            if (akt.chip != s.chip) return@launch
+            // zrušené načítání, jiný filtr, nebo se seznam mezitím změnil (obnova): doplnění se nepřipojí
+            if (g != generace || akt.chip != s.chip || akt.kurzor != kurzor) return@launch
             seznam.value = when (v) {
                 is HistorieVysledek.Ok -> {
                     val znama = akt.radky.mapTo(HashSet()) { it.id }
