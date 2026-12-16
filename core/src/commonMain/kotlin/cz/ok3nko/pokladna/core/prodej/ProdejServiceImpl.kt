@@ -26,6 +26,7 @@ import cz.ok3nko.pokladna.core.qr.Spayd
 import cz.ok3nko.pokladna.core.rada.KontextProdeje
 import cz.ok3nko.pokladna.core.rada.Predprodej
 import cz.ok3nko.pokladna.core.rada.Prideleni
+import cz.ok3nko.pokladna.core.rada.PrideleniCisla
 import cz.ok3nko.pokladna.core.zarizeni.ZarizeniNeovereneException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -326,7 +327,7 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
         val castky = Castky(TypTrzby.STORNO, celk, hot, celk - hot, vazba)
         return transakce {
             var odmitnuta = false
-            val kontrola = { _: KontextProdeje ->
+            val kontrola = { k: KontextProdeje ->
                 when (vazba) {
                     is Vazba.SVazbou -> {
                         val (v, puvodniOdmitnuta) = kontrolaStorna(vazba.puvodni, castka.hodnota)
@@ -334,7 +335,7 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
                         v
                     }
 
-                    is Vazba.BezVazby -> kontrolaBezVazby(vazba.puvodniPoradCis)
+                    is Vazba.BezVazby -> kontrolaBezVazby(k, vazba.puvodniPoradCis)
                 }
             }
             val p = with(pc) { prideleni(UcelCisla.STORNO, kontrola = kontrola, sestavData = data(celk)) }
@@ -362,12 +363,33 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
     }
 
     /**
-     * Kontrola vratky bez vazby (docs/38 kap. 6.2) v transakci po `predProdejem`: číslo původního prodeje v této DB
-     * (tržba nebo číslo dokladu) → storno z Historie. Trigger `trzba_storno` to hlídá taky (fail-closed).
+     * Kontrola vratky bez vazby (docs/38 kap. 6.2) v transakci po `predProdejem` (před přidělením čísla):
+     * - číslo v této DB: prodej → `PRODEJ_V_POKLADNE` (storno z Historie), jiné číslo (storno, vratka, QR, bez tržby)
+     *   → `CISLO_TETO_POKLADNY`; trigger `trzba_storno` to hlídá taky (fail-closed);
+     * - budoucí číslo vlastní řady (`RRZ` z [k], pořadí nad maximem DB i trezoru) → `PuvodniCislo`: takové číslo tato
+     *   pokladna teprve vydá (i číslo, které by dostala sama vratka). Čísla mezi posledním v DB a trezorem projdou
+     *   (vydala je ztracená DB / restart řady).
      */
-    private fun PokladnaDb.kontrolaBezVazby(puvodniPoradCis: String?): ProdejVysledek<Nothing>? =
-        puvodniPoradCis?.takeIf { trzbaQueries.cisloVTetoDb(it).executeAsOne() }
-            ?.let { ProdejVysledek.StornoNelze(DuvodStorna.PRODEJ_V_POKLADNE) }
+    private fun PokladnaDb.kontrolaBezVazby(k: KontextProdeje, puvodniPoradCis: String?): ProdejVysledek<Nothing>? {
+        if (puvodniPoradCis == null) return null
+        val c = trzbaQueries.cisloVTetoDb(puvodniPoradCis).executeAsOne()
+        return when {
+            c.prodej -> ProdejVysledek.StornoNelze(DuvodStorna.PRODEJ_V_POKLADNE)
+            c.teto -> ProdejVysledek.StornoNelze(DuvodStorna.CISLO_TETO_POKLADNY)
+            budouciVlastni(k, puvodniPoradCis) -> ProdejVysledek.NeplatnyVstup(ChybaVstupu.PuvodniCislo)
+            else -> null
+        }
+    }
+
+    /** 10 číslic s prefixem vlastní řady (rok a Z z [k] jako přidělení) a pořadím, které pokladna ještě nevydala. */
+    private fun PokladnaDb.budouciVlastni(k: KontextProdeje, cislo: String): Boolean {
+        val z = k.pokladna.z
+        val prefix = PrideleniCisla.formatPoradCis(k.rok, z, 0).dropLast(DELKA_PORADI)
+        val poradi = cislo.drop(prefix.length)
+        val vlastni = cislo.length == prefix.length + DELKA_PORADI && cislo.startsWith(prefix) &&
+            poradi.all { it in '0'..'9' }
+        return vlastni && poradi.toLong() > with(pc) { maxVydanePoradi(k.rok, z) }
+    }
 
     // --- čtení ---
 
@@ -681,5 +703,8 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
     private companion object {
         /** QR dokončena víc než 1 h po přidělení → varování (kontrolor 5). */
         const val POZDE_S = 3_600L
+
+        /** Číslic pořadí v `RRZNNNNNNN` (R8). */
+        const val DELKA_PORADI = 7
     }
 }

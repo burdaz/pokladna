@@ -2,10 +2,14 @@ package cz.ok3nko.pokladna.core.prodej
 
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.PokladnaCore
+import cz.ok3nko.pokladna.core.db.EIC
+import cz.ok3nko.pokladna.core.db.ID_POKL
 import cz.ok3nko.pokladna.core.db.Otevirac
 import cz.ok3nko.pokladna.core.db.PROD
 import cz.ok3nko.pokladna.core.db.RezimDb
+import cz.ok3nko.pokladna.core.db.TestDb
 import cz.ok3nko.pokladna.core.db.cekejNa
+import cz.ok3nko.pokladna.core.db.dataXml
 import cz.ok3nko.pokladna.core.db.dotazString
 import cz.ok3nko.pokladna.core.db.h
 import cz.ok3nko.pokladna.core.db.ok
@@ -19,6 +23,7 @@ import cz.ok3nko.pokladna.core.db.realne
 import cz.ok3nko.pokladna.core.db.sCore
 import cz.ok3nko.pokladna.core.db.sDb
 import cz.ok3nko.pokladna.core.db.udalosti
+import cz.ok3nko.pokladna.core.db.zpravy
 import cz.ok3nko.pokladna.core.fronta.FrontaTest
 import cz.ok3nko.pokladna.core.fronta.pocet
 import cz.ok3nko.pokladna.core.fronta.pokusy
@@ -29,6 +34,7 @@ import cz.ok3nko.pokladna.core.historie.StrankaHistorie
 import cz.ok3nko.pokladna.core.model.Doplnek
 import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import cz.ok3nko.pokladna.core.model.TypTrzby
+import cz.ok3nko.pokladna.core.model.UcelCisla
 import cz.ok3nko.pokladna.core.model.ZpusobVraceni
 import cz.ok3nko.pokladna.core.platform.StavRady
 import cz.ok3nko.pokladna.core.uzaverka.SouhrnTrzeb
@@ -159,7 +165,10 @@ class VratkaBezVazbyTest {
         overInvariantRady(c.driver)
     }
 
-    /** Číslo v této DB (vlastní prodej, vlastní propadlé číslo, vlastní storno) → storno z Historie; nic se nezmění. */
+    /**
+     * Číslo v této DB: vlastní prodej → `PRODEJ_V_POKLADNE` (storno z Historie); propadlé a otevřené QR, storno
+     * a vratka → `CISLO_TETO_POKLADNY`. Nic se nezmění.
+     */
     @Test
     fun prodejVPokladne() = sCore { adresar ->
         val c = Otevirac(adresar).prodejni()
@@ -168,27 +177,56 @@ class VratkaBezVazbyTest {
         c.prodej.zrusQr(qr.poradCis).ok()
         val s = c.prodej.storno(p.id, h(100), ZpusobVraceni.HOTOVE).ok()
         val v = c.vratka(duvod = DuvodBezVazby.JINE_ZARIZENI, puvodni = "Cizi-1").ok()
-        val nelze = ProdejVysledek.StornoNelze(DuvodStorna.PRODEJ_V_POKLADNE)
-        for (cislo in listOf(p.poradCis, qr.poradCis, s.poradCis, v.poradCis)) {
+        val otevrena = c.prodej.rezervujQr(listOf(pol()), h(4_500)).ok()
+        val prodej = ProdejVysledek.StornoNelze(DuvodStorna.PRODEJ_V_POKLADNE)
+        val cislo = ProdejVysledek.StornoNelze(DuvodStorna.CISLO_TETO_POKLADNY)
+        val pripady = listOf(p.poradCis to prodej) +
+            listOf(qr.poradCis, s.poradCis, v.poradCis, otevrena.poradCis).map { it to cislo }
+        for ((porad, ocekavano) in pripady) {
             for (duvod in DuvodBezVazby.entries) {
-                c.beze(nelze) { c.vratka(duvod = duvod, puvodni = cislo) }
+                c.beze(ocekavano) { c.vratka(duvod = duvod, puvodni = porad) }
             }
         }
         overInvariantRady(c.driver)
     }
 
     /**
-     * Číslo, které by vratka právě dostala: kontrola v transakci běží před přidělením, odmítne ho až trigger
-     * `trzba_storno` (fail-closed) – `Chyba`, rollback, nic se nezapíše.
+     * Budoucí číslo vlastní řady (rok a Z pokladny, pořadí nad posledním v DB) → `PuvodniCislo` pro oba důvody,
+     * i číslo, které by vratka dostala sama (dřív `Chyba` z triggeru). Jiné Z, jiný rok a cizí formát projdou.
      */
     @Test
-    fun cisloSamotneVratkyFailClosed() = sCore { adresar ->
+    fun budouciCisloVlastniRady() = sCore { adresar ->
         val c = Otevirac(adresar).prodejni()
         c.prodej.prodejHotove(emptyList(), h(1_000)).ok()
-        val pred = c.evidence()
-        assertIs<ProdejVysledek.Chyba>(c.vratka(puvodni = "2700000002"))
-        assertEquals(pred, c.evidence())
+        val chyba = ProdejVysledek.NeplatnyVstup(ChybaVstupu.PuvodniCislo)
+        for (porad in listOf("2700000002", "2700000003", "2709999999")) {
+            for (duvod in DuvodBezVazby.entries) {
+                c.beze(chyba) { c.vratka(duvod = duvod, puvodni = porad) }
+            }
+        }
+        // jiné Z, jiný rok (i následující), cizí formát u JINE_ZARIZENI
+        c.vratka(duvod = DuvodBezVazby.PRODEJ_NEDOSTUPNY, puvodni = "2710000002").ok()
+        c.vratka(duvod = DuvodBezVazby.PRODEJ_NEDOSTUPNY, puvodni = "2600000009").ok()
+        c.vratka(duvod = DuvodBezVazby.PRODEJ_NEDOSTUPNY, puvodni = "2800000009").ok()
+        c.vratka(duvod = DuvodBezVazby.JINE_ZARIZENI, puvodni = "27000000099").ok()
+        c.vratka(duvod = DuvodBezVazby.JINE_ZARIZENI, puvodni = "270-000099").ok()
         overInvariantRady(c.driver)
+    }
+
+    /**
+     * PRODUKCE: maximum řady bere i trezor. Číslo mezi posledním v DB a trezorem (vydala ho ztracená DB) kontrolou
+     * vratky projde – zastaví ho až restart řady při přidělení; číslo nad trezorem → `PuvodniCislo` (bez auditu).
+     */
+    @Test
+    fun budouciCisloSTrezorem() = sCore { adresar ->
+        val o = Otevirac(adresar)
+        val c = o.prodejni(EetEnvironment.PRODUKCE)
+        o.trezor.stavy[PROD] = mutableListOf(StavRady(2027, 1, 5))
+        val udalosti = c.udalosti()
+        c.beze(ProdejVysledek.NeplatnyVstup(ChybaVstupu.PuvodniCislo)) { c.vratka(puvodni = "2710000006") }
+        assertEquals(udalosti, c.udalosti(), "odmítnutí vstupu bez auditu")
+        c.beze(ProdejVysledek.RestartRady) { c.vratka(puvodni = "2710000005") }
+        assertTrue(c.udalosti().any { it.startsWith("RESTART_RADY|zjisteno;rok=2027;z=1;") }, "${c.udalosti()}")
     }
 
     // --- kontroly sdílené cesty ---
@@ -356,5 +394,26 @@ class VratkaBezVazbyTest {
             val prijato = runCatching { t.stornoBezVazby(-1, duvod.kod, s) }.isSuccess
             assertEquals(prijato, ValidaceProdeje.puvodniCisloOk(duvod, s), "$duvod '${s.map { it.code }}'")
         }
+        // NUL jako v produkci: vazbou parametru labelu `vlozit` (v literálu SQL by NUL nešel předat)
+        val sNul = listOf("Ab\u0000", "\u0000", "Ab\u0000x@", "123456789\u0000", "1234567890\u0000", "12345\u000067890")
+        for (duvod in DuvodBezVazby.entries) {
+            for (s in sNul) {
+                val e = runCatching { t.vratkaParametrem(duvod, s) }.exceptionOrNull()
+                // odmítnutí formátem triggeru, ne jinou chybou (driver, jiná stráž)
+                assertTrue(e?.zpravy()?.contains("puvodni porad_cis neni") == true, "$duvod '${s.map { it.code }}'")
+                assertFalse(ValidaceProdeje.puvodniCisloOk(duvod, s), "$duvod '${s.map { it.code }}'")
+            }
+        }
+        // kontrola, že cesta parametrem jinak projde
+        t.vratkaParametrem(DuvodBezVazby.JINE_ZARIZENI, "Ab")
+    }
+
+    /** Storno bez vazby přes label `trzbaQueries.vlozit` (hodnoty vázané parametrem jako v `ProdejServiceImpl`). */
+    private fun TestDb.vratkaParametrem(duvod: DuvodBezVazby, puvodniPoradCis: String) {
+        val porad = cislo(UcelCisla.STORNO)
+        db.trzbaQueries.vlozit(
+            prostredi!!, TypTrzby.STORNO, porad, EIC, 1, ID_POKL, cas, -1, -1, 0,
+            dataXml(porad, -1), null, duvod, puvodniPoradCis, cas,
+        )
     }
 }

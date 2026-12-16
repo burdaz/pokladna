@@ -87,10 +87,11 @@ interface ProdejService {
      * brána B-2, restart řady, `JenOvereni` …), [zpusob], [polozky] a [doplnek] jako u [storno].
      *
      * [puvodniPoradCis] nepovinné: u PRODEJ_NEDOSTUPNY 10 číslic, u JINE_ZARIZENI `porad_cis` podle XSD (1–25 znaků
-     * `[0-9a-zA-Z.,:;/#_ -]`), jinak [ChybaVstupu.PuvodniCislo] (prázdný řetězec také; bez čísla = `null`). Je-li číslo
-     * v této DB (tržba nebo číslo dokladu), vrátí [ProdejVysledek.StornoNelze] s [DuvodStorna.PRODEJ_V_POKLADNE] – UI
-     * nabídne storno z Historie. Odmítnutí vstupu číslo dokladu nespotřebuje. Limit částky core nemá (jen měkké
-     * varování v UI).
+     * `[0-9a-zA-Z.,:;/#_ -]`), jinak [ChybaVstupu.PuvodniCislo] (prázdný řetězec také; bez čísla = `null`); totéž
+     * u budoucího čísla vlastní řady (rok a Z pokladny, pořadí nad posledním vydaným podle DB i trezoru). Je-li číslo
+     * prodejem v této DB, vrátí [ProdejVysledek.StornoNelze] s [DuvodStorna.PRODEJ_V_POKLADNE] – UI nabídne storno
+     * z Historie; jiné číslo této DB (storno, vratka, QR, číslo bez tržby) → [DuvodStorna.CISLO_TETO_POKLADNY].
+     * Odmítnutí číslo dokladu nespotřebuje. Limit částky core nemá (jen měkké varování v UI).
      */
     @Suppress("LongParameterList") // API podle docs/38 kap. 6.1 (vazba, důvod a číslo + parametry storna)
     suspend fun vratkaBezVazby(
