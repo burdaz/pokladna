@@ -13,8 +13,8 @@ import kotlin.random.Random
  *   stavu se nespouští
  *   (dávka na výslovné `zpracuj` běží)
  * @param zdrojOvereni jen testy (`ZdrojOvereniTest`); `null` = produkční výběr
- * @param branaB2OtevrenaTest jen testy (docs/37 kap. 10.3): fronta vyhodnotí bránu B-2 přes
- *   `PolitikaProstredi.vyhodnotPro` s otevřenými konstantami, aby šla ověřit cesta PRODUKCE k `POTVRZENA` (trigger
+ * @param branaB2OtevrenaTest jen testy (docs/37 kap. 10.3): fronta vyhodnotí bránu B-2 jako otevřenou
+ *   (`PolitikaProstredi.vyhodnot(…, otevrenaTest)`), aby šla ověřit cesta PRODUKCE k `POTVRZENA` (trigger
  *   `trzba_potvrzeni_podpis`). Konstanty B-2 ani prodej v PRODUKCI se nemění; produkce vždy `false`.
  */
 internal class NastaveniFronty(
