@@ -57,6 +57,12 @@ fun ProdejVysledek<*>.naChybu(): ChybaProdeje = when (this) {
 
     is ProdejVysledek.Chyba -> ChybaProdeje.CHYBA
 
+    // brána B-2 (PRODUKCE před fází 5): zatím obecná chyba, U10 doplní vlastní hodnotu a text
+    ProdejVysledek.ProstrediNepovoleno -> ChybaProdeje.CHYBA
+
+    // `zrusQr` po stisku Zaplaceno před restartem řady: nejbližší hodnota, U10 upřesní
+    ProdejVysledek.ZaplacenoPredRestartem -> ChybaProdeje.RESTART_RADY
+
     ProdejVysledek.JenOvereni,
     is ProdejVysledek.NeplatnyVstup,
     is ProdejVysledek.RezervaceExistuje,
