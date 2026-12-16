@@ -1283,10 +1283,25 @@ Review: oponent, kontrolor-eet (odesílání), bezpecak (WorkManager, manifest, 
 - **Pojistný plán pro tržbu v letu** (oponent STŘEDNÍ): `core` plánuje až po výsledku prvního pokusu – prodej a okamžité zavření aplikace by nechaly tržbu bez plánu ve WorkManageru do pojistky 6 h. `RelaceDb` při nárůstu `cekajici` naplánuje pozadí za 60 s; plán z `core` ho po výsledku nahradí. Čistší je `naplanuj` na začátku prvního pokusu ve `FrontaEet` → Dopad `28`.
 - **R7 se neztratí** (kontrolor-eet STŘEDNÍ): `UpozorneniWorker` vrací `retry` při vypršení čekání na přepočet stavu, `ChybaIo`, `NedostupnaDoOdemceni` a výjimce (jinak by úloha skončila SUCCEEDED a stejnou hranici by už nikdo nenaplánoval); „evidence neběží“ v PRODUKCI pro každé neotevření kromě výše uvedených (`22` kap. 15).
 - `naplanujNejvyse` porovnává čas zadání plánu, ne jeho termín (oponent NÍZKÉ).
+- **Smyčka `eet-sit` na pozadí** (oponent NÍZKÉ, na Motorole potvrzeno): Android 15 aplikaci na pozadí blokuje síť mimo běh úlohy a každá úloha ji odblokuje; `onBlockedStatusChanged(false)` se bral jako obnovení sítě → dávka `SIT` každých 30 s, dokud proces žil. Odblokování je obnovením jen v popředí; na pozadí kryje obnovení constraint `CONNECTED`.
+
+**Ruční ověření na Motorole moto g06 (Android 15), 16. 12. 2026** (debug, PG; výpadek sítě = vypnutí Wi-Fi při zapnutém letadlovém režimu):
+
+| # | Scénář | Výsledek |
+|---|---|---|
+| 0 | start po aktualizaci nad existující PG DB se skutečným trezorem | ✅ `otevreni: Ok`, START; prodej ale selhal na staré PG DB bez `polozka.predvolba_id` (schéma v1 změněné v PR B bez migrace, mimo 7d) → se souhlasem autora DB přesunuta do `files/zaloha-pg-20261216/`, nová DB, nový import PG `.p12` |
+| 1 | online prodej Hotově | ✅ přijato za 0,3 s |
+| 2 | výpadek a obnovení sítě v popředí | ✅ dávka `SIT` po validaci Wi-Fi, přijato |
+| 3 | prodej offline, Domů, obnovení sítě | ✅ přijato ~1 min po obnovení (WorkManager `PLAN` i `SIT`) |
+| 4 | prodej offline, okamžitě zavřít z přehledu (proces ukončen), obnovení sítě | ✅ WorkManager spustil proces sám, přijato ~1,5 min po obnovení, bez otevření aplikace |
+| 5 | `am kill` s čekající tržbou | ✅ přijato ~25 s po obnovení sítě |
+| 6 | `am force-stop` s čekající tržbou | ✅ nic do otevření (Q8); po otevření dávka START přijala |
+| 7 | restart telefonu | neprovedeno (vyžaduje odemčení autorem; volitelné) |
+| 8 | jeden proces | ✅ `ps` jeden řádek |
+| 9 | spouštěč po odemčení otiskem | neprovedeno (vyžaduje autora); smyčka `SIT` na pozadí nalezena a opravena (výše) |
 
 **Zapsané nálezy NÍZKÉ (neřešit teď):**
 
-- `onBlockedStatusChanged` na pozadí může hlásit odblokování podle stavu aplikace (Doze, standby) jako obnovení sítě → zbytečný expedited `eet-sit` a zrušení backoffu `NEDORUCENO`; ověřit na Motorole (oponent).
 - `eet-sit` s `KEEP` zahodí nové obnovení, dokud předchozí čeká nebo běží; uplatní se plán z `core` (≤ 10 min) (kontrolor-eet).
 - Odebrání komponent WorkManageru jen v manifestu `shared`, `androidApp` závisí na `work-runtime` i přímo – regresi chytí M3/M4/M5/M8 v CI (bezpecak).
 - `NoOpWorker` po přechodné výjimce v továrně ukončí jednorázovou práci `failure` – doslání převezme pojistka nebo popředí (bezpecak).
