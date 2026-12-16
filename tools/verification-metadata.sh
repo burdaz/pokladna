@@ -24,7 +24,7 @@ VM=gradle/verification-metadata.xml
 
 # Udržovat shodně s .github/workflows/ci.yml (job jvm-android, job ios).
 ULOHY_JVM_ANDROID=(:eet:jvmTest :core:jvmTest :core:compileAndroidMain :core:compileAndroidDeviceTest :androidApp:assembleDebug
-  :shared:testAndroidHostTest :core:verifySqlDelightMigration :androidApp:assembleRelease)
+  :shared:testAndroidHostTest :shared:compileAndroidDeviceTest :core:verifySqlDelightMigration :androidApp:assembleRelease)
 # Poslední dvě úlohy pokrývají resolvování zdrojů (kotlin_resources.zip), které si vyžádá xcodebuild
 # přes :shared:embedAndSignAppleFrameworkForXcode (krok Xcode build v ci.yml); samotné linkDebugFramework… ho nezachytí.
 ULOHY_IOS=(:eet:iosSimulatorArm64Test :core:iosSimulatorArm64Test :shared:linkDebugFrameworkIosSimulatorArm64
@@ -35,7 +35,7 @@ ULOHY_LINT=(ktlintCheck detekt)
 # Lokální úlohy mimo CI (docs/11): Android lint a APK instrumentovaných testů (connectedAndroidDeviceTest)
 # resolvují artefakty, které úlohy CI nepotřebují; bez nich by lokální build padal na verifikaci.
 # Jen krok 1 a 4 (macOS) – do kontejneru se lokální úlohy neposílají.
-ULOHY_LOKALNI=(:androidApp:lintDebug :core:assembleAndroidDeviceTest)
+ULOHY_LOKALNI=(:androidApp:lintDebug :core:assembleAndroidDeviceTest :shared:assembleAndroidDeviceTest)
 # Image nástroje generování připnutý na digest (tag 17-jdk, digest k 12. 12. 2026).
 # Obnovit ručně (docker buildx imagetools inspect eclipse-temurin:17-jdk); Renovate ho v .sh neaktualizuje.
 IMAGE='eclipse-temurin:17-jdk@sha256:1d0ac6d98a063ae0e3971141faa815077dbf7a76aff7759fd1123d7256307ca9'

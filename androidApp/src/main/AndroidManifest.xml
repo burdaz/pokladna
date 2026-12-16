@@ -6,6 +6,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- Upozornění na neodeslané tržby a „evidence neběží“ (docs/32 kap. 7.8); žádost o oprávnění řeší fáze 4 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- BLE tiskárna (minSdk 31 = Android 12+: bez oprávnění k poloze) -->
     <uses-permission
         android:name="android.permission.BLUETOOTH_SCAN"
@@ -28,6 +31,19 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Pokladna">
+        <!-- WorkManager na požádání (Configuration.Provider v PokladnaApplication). Odebrání je i v manifestu
+             shared; zde ho vyžaduje lint (RemoveWorkManagerInitializer čte jen manifest aplikace).
+             InitializationProvider zůstává kvůli ProcessLifecycleInitializer. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
         <!-- Zálohovací agent v omezeném režimu (bez naší Application: pojistka, Koin) -->
         <property
             android:name="android.app.backup.PROPERTY_USE_RESTRICTED_BACKUP_MODE"

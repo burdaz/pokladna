@@ -37,6 +37,12 @@ kotlin {
         }
         // commonTest i na JVM hostiteli: :shared:testAndroidHostTest
         withHostTest {}
+        // Testy práce na pozadí (WorkManager) na zařízení: :shared:connectedAndroidDeviceTest (docs/32 kap. 11.1)
+        withDeviceTestBuilder {
+            sourceSetTreeName = "test"
+        }.configure {
+            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        }
     }
 
     compilerOptions {
@@ -70,11 +76,16 @@ kotlin {
             implementation(libs.androidx.lifecycle.process)
             implementation(libs.androidx.startup.runtime)
             implementation(libs.kotlinx.coroutines.android)
+            implementation(libs.androidx.work.runtime)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.koin.test)
+        }
+        getByName("androidDeviceTest").dependencies {
+            implementation(libs.androidx.test.runner)
+            implementation(libs.androidx.work.testing)
         }
     }
 }

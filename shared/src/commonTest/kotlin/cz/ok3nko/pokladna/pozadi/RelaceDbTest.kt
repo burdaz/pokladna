@@ -8,6 +8,7 @@ import cz.ok3nko.pokladna.prostredi.PovolenaDb
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -32,7 +33,7 @@ class RelaceDbTest {
     }
 
     private fun relace(scope: CoroutineScope, povolene: Set<PovolenaDb>, z: Zaznam, produkce: Boolean = true) =
-        RelaceDb(povolene, produkce, scope, null, z::otevri)
+        RelaceDb(povolene, produkce, scope, null, otevriCore = z::otevri)
 
     @Test
     fun zacinaNeotevrenoABezIo() = runTest {
@@ -63,6 +64,16 @@ class RelaceDbTest {
         assertIs<StavRelace.Chyba>(r.stav.value)
         r.poNavratu(odemceno = false)
         assertEquals(listOf(pg to Zalozeni.ZALOZIT, pg to Zalozeni.ZALOZIT), z.volani)
+    }
+
+    @Test
+    fun pojistnyPlanJenPriNarustuCekajicich() = runTest {
+        var volani = 0
+        hlidejNarust(flowOf(0, 1, 1, 0, 2, 3)) { volani++ }
+        assertEquals(3, volani) // 0→1, 0→2, 2→3; první hodnota jen výchozí, pokles ani stejná hodnota nic
+        volani = 0
+        hlidejNarust(flowOf(5)) { volani++ }
+        assertEquals(0, volani)
     }
 
     @Test

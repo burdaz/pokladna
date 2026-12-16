@@ -23,6 +23,7 @@ filekit = "0.15.0"  # ne 0.16+: vyžaduje Compose MP 1.12 (docs/08)
 sqldelight = "2.4.1"  # plugin, runtime a drivery vždy stejná verze (Renovate skupina SQLDelight)
 androidx-sqlite = "2.7.1"  # = verze, kterou používá sqldelight android-driver (jen runtime scope, core ho potřebuje ke kompilaci)
 androidx-test-runner = "1.7.0"
+androidx-work = "2.12.0"  # WorkManager (docs/32 kap. 7.4); bez work-multiprocess
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
@@ -73,6 +74,8 @@ sqldelight-dialect-sqlite330 = { module = "app.cash.sqldelight:sqlite-3-30-diale
 
 androidx-sqlite-framework = { module = "androidx.sqlite:sqlite-framework", version.ref = "androidx-sqlite" }
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidx-test-runner" }
+androidx-work-runtime = { module = "androidx.work:work-runtime", version.ref = "androidx-work" }
+androidx-work-testing = { module = "androidx.work:work-testing", version.ref = "androidx-work" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

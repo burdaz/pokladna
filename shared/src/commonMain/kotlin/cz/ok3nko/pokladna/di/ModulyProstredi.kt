@@ -26,11 +26,15 @@ import org.koin.core.Koin
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
+import kotlin.time.Duration.Companion.seconds
 
 // Jediné místo, kde vzniká OtevreniParametry a odesílač EET (P3, docs/27 kap. 4.3).
 
 /** Qualifier aplikačního scope (přežije Activity; UI i relace ho berou přes `get(NAZEV_SCOPE_APLIKACE)`). */
 internal val NAZEV_SCOPE_APLIKACE = named("aplikace")
+
+/** Pojistný plán pozadí při nové čekající tržbě (plán z `core` ho po výsledku pokusu nahradí). */
+private val POJISTKA_NOVE_TRZBY = 60.seconds
 
 /**
  * Platformní vstupy relace a plánování (docs/32 kap. 8). Registruje je jen platformní modul a jen v grafu Povoleno.
@@ -77,6 +81,7 @@ internal fun modulProstredi(overene: OvereneProstredi): Module = module {
             produkcePovolena = platforma.produkcePovolena,
             scope = get(NAZEV_SCOPE_APLIKACE),
             logger = getOrNull<Logger>(),
+            priNoveTrzbe = { p -> get<PlanovacPozadi>().naplanuj(p, POJISTKA_NOVE_TRZBY) },
         ) { db, zalozeni ->
             val odesilace = ktorEetOdesilacFactory(povolene.map { it.prostredi }.toSet())
             val eet = ParametryEet(odesilace, get<UlozisteKlicu>(), get<PlanovacOdesilani>(), platforma.verzeAplikace())
