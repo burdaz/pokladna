@@ -67,7 +67,9 @@ fun ProdejRoute(
                 onPropadlaPrisla = viewModel::zeptejSeNaPropadlou,
                 onPotvrditPropadlou = viewModel::zaevidujPropadlou,
                 onZavritPropadlou = viewModel::zavriPropadlou,
-                onPropadlaNeprisla = viewModel::odmitniPropadlou,
+                onPropadlaNeprisla = viewModel::zeptejSeNaNeprislou,
+                onPotvrditNeprislou = viewModel::potvrdNeprislou,
+                onZavritNeprislou = viewModel::zavriNeprislou,
             ),
         )
     }

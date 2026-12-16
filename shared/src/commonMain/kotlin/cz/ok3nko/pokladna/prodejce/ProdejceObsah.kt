@@ -56,6 +56,7 @@ import cz.ok3nko.pokladna.resources.seller_onb_intro
 import cz.ok3nko.pokladna.resources.seller_onb_title
 import cz.ok3nko.pokladna.resources.seller_premises
 import cz.ok3nko.pokladna.resources.seller_qr_message
+import cz.ok3nko.pokladna.resources.seller_res_instant_failed
 import cz.ok3nko.pokladna.resources.seller_res_verify_only
 import cz.ok3nko.pokladna.resources.seller_save
 import cz.ok3nko.pokladna.resources.seller_save_continue
@@ -270,6 +271,7 @@ private fun textChybyUctu(c: ChybaUctu): StringResource = when (c) {
 
 private fun textVysledku(v: VysledekUlozeni): StringResource = when (v) {
     VysledekUlozeni.JEN_OVERENI -> Res.string.seller_res_verify_only
+    VysledekUlozeni.OKAMZITA_NEULOZENA -> Res.string.seller_res_instant_failed
     VysledekUlozeni.DB_NEDOSTUPNA -> Res.string.error_db
     VysledekUlozeni.CHYBA, VysledekUlozeni.ZAVRENO -> Res.string.error_generic
 }

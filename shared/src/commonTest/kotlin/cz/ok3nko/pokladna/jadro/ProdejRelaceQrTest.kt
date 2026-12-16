@@ -229,6 +229,68 @@ class ProdejRelaceQrTest {
     }
 
     @Test
+    fun dohledanaRezervaceSJinouCastkouSePrivlastnenaNeniAJeRezervaceExistuje() = runTest {
+        val (r, j) = nastav()
+        j.prodej.rezervuj = ProdejVysledek.Chyba("x")
+        j.prodej.rezervaceVznikla = qrRezervace("2710000007", kc = 250)
+        val v = r.rezervujQr(listOf(polozka()), celkem, ucet).hodnota()
+        assertIs<VysledekRezervace.Selhala>(v)
+        val e = assertIs<ProdejVysledek.RezervaceExistuje>(v.vysledek)
+        assertEquals("2710000007", e.poradCis)
+    }
+
+    @Test
+    fun sestaveniSelheAZrusSelheRezervaceZustavaOtevrena() = runTest {
+        val (r, j) = nastav()
+        j.prodej.sestav = ProdejVysledek.Ok(VysledekQrPlatby.Kodovani)
+        j.prodej.zrus = ProdejVysledek.Chyba("x")
+        val v = r.rezervujQr(listOf(polozka()), celkem, ucet).hodnota()
+        assertIs<VysledekRezervace.SestaveniSelhalo>(v)
+        assertFalse(v.zruseno)
+        assertEquals("2710000002", v.rezervace.poradCis)
+        assertEquals("2710000002", j.prodej.rezervace?.poradCis)
+    }
+
+    @Test
+    fun zaevidovanaPropadlaDohledanaJenSeShodnouCastkou() = runTest {
+        val (r, j) = nastav()
+        j.prodej.zaevidujPropadlou = ProdejVysledek.Chyba("x")
+        // commit proběhl s jinou částkou než žádanou: nepřivlastní se
+        j.prodej.posledniPoPropadle = ProdejVysledek.Ok(hotova(9, "2710000009", Halere(5_000)))
+        r.zaevidujPropadlouQr("2710000004", celkem, Halere(0))
+        runCurrent()
+        assertIs<StavProdeje.Selhal>(r.stav.value)
+        // se shodnou částkou je to hledaná tržba
+        val (r2, j2) = nastav()
+        j2.prodej.zaevidujPropadlou = ProdejVysledek.Chyba("x")
+        j2.prodej.posledniPoPropadle = ProdejVysledek.Ok(hotova(9, "2710000009", celkem))
+        r2.zaevidujPropadlouQr("2710000004", celkem, Halere(0))
+        runCurrent()
+        assertIs<StavProdeje.Hotovo>(r2.stav.value)
+    }
+
+    @Test
+    fun ctenaRezervaceCekaDokudBeziRezervaceJedenMutex() = runTest {
+        val (r, j) = nastav()
+        j.prodej.branaQr = CompletableDeferred()
+        val rezervace = async { r.rezervujQr(listOf(polozka()), celkem, ucet) }
+        runCurrent()
+        val cteni = async { r.nactiRezervaci() }
+        runCurrent()
+        // čtení nesmí vstoupit do `core`, dokud rezervace drží Mutex
+        assertEquals(0, j.prodej.pocetOtevrena)
+        assertFalse(cteni.isCompleted)
+        j.prodej.branaQr!!.complete(Unit)
+        runCurrent()
+        assertTrue(rezervace.isCompleted)
+        assertTrue(cteni.isCompleted)
+        assertEquals(1, j.prodej.maxSoucasne)
+        // čtení vidí rezervaci vzniklou předchozí operací
+        val c = cteni.await()
+        assertEquals("2710000002", ((c as ProdejVysledek.Ok).hodnota)?.poradCis)
+    }
+
+    @Test
     fun zmenaRezervaceSeZvysujePoOperaci() = runTest {
         val (r, j) = nastav()
         val pred = r.zmenaRezervace.value

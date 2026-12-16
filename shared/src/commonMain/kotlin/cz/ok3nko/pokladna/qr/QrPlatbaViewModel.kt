@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -80,6 +81,12 @@ data class QrUiState(
     val test: Boolean = false,
 ) {
     val lzeJednat: Boolean get() = qr != null && rezervace != null && !probiha && !nejasny
+
+    /**
+     * Obrazovka nemá co ukázat (načítání, chyba čtení, zavřené jádro, rezervace už není): Zpět nabídne „Zpět do
+     * prodeje“. Otevřená rezervace zůstane a převezme ji karta „Nedokončená QR“ v Prodeji.
+     */
+    val lzeOdejit: Boolean get() = rezervace == null || chyba != null
 }
 
 /** Jednorázové události navigace. */
@@ -135,12 +142,15 @@ class QrPlatbaViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, QrUiState(test = test))
 
+    private var prvniStart = true
+
     init {
         nacti()
         viewModelScope.launch {
             relace.stav.collect { s ->
                 when {
-                    s is StavProdeje.Hotovo && s.typ == TypOperace.QR_ZAPLACENO && iniciovano -> {
+                    // nepřevzatý Hotovo (VM obnoven po otočení/procesu): Potvrzení se otevře i bez našeho stisku
+                    s is StavProdeje.Hotovo && s.typ == TypOperace.QR_ZAPLACENO && s.trzba.poradCis == poradCis -> {
                         iniciovano = false
                         kanal.trySend(UdalostQr.Potvrzeni(s.trzba.id.hodnota))
                     }
@@ -152,21 +162,40 @@ class QrPlatbaViewModel(
                 }
             }
         }
+        // nejasné zrušení, Ověřit znovu, jiná operace: QR se vždy znovu ověří proti otevřené rezervaci (D2)
+        viewModelScope.launch { relace.zmenaRezervace.drop(1).collect { nacti() } }
     }
 
     private fun jadro(): Jadro? = (zdroj.stav.value as? StavJadra.Otevreno)?.jadro
 
-    /** Načte rezervaci a QR (po restartu i pro „Dokončit“); selže-li, ukáže důvod a Zrušit zůstává dostupné. */
+    /**
+     * Návrat do popředí (`ON_START`): znovu načte rezervaci a QR, takže oprava účtu v Prodejci obnoví QR a zrušená
+     * rezervace přestane ukazovat platné QR. První `ON_START` se přeskočí (načtení už běží z `init`).
+     */
+    fun priNavratu() {
+        if (prvniStart) {
+            prvniStart = false
+            return
+        }
+        nacti()
+    }
+
+    /**
+     * Načte rezervaci a QR (po restartu i pro „Dokončit“); selže-li, ukáže důvod. Dokud se QR nepotvrdí otevřenou
+     * rezervací, **není vidět** (zastaralé QR by zákazník mohl zaplatit s neplatným VS).
+     */
     fun nacti() {
-        lokalni.update { it.copy(nacitam = true, chyba = null) }
+        lokalni.update { it.copy(nacitam = true, chyba = null, qr = null) }
         viewModelScope.launch {
             val j = jadro()
-            if (j == null) {
+            val prodejce = j?.nastaveni?.prodejce()
+            if (j == null || prodejce !is ProdejVysledek.Ok) {
+                // chyba čtení prodejce není „chybí účet“ (ta by vedla k přepisu účtu)
                 lokalni.update { it.copy(nacitam = false, chyba = ChybaQr.CTENI) }
                 return@launch
             }
-            val prodejce = (j.nastaveni.prodejce() as? ProdejVysledek.Ok)?.hodnota
-            val ucet = ParametryQr(prodejce?.iban, prodejce?.qrZprava, j.nastaveni.qrOkamzita())
+            val p = prodejce.hodnota
+            val ucet = ParametryQr(p?.iban, p?.qrZprava, j.nastaveni.qrOkamzita())
             when (val n = relace.nactiQr(poradCis, ucet)) {
                 is NactenoQr.Ok -> lokalni.update { l ->
                     when (val q = n.qr) {
@@ -182,7 +211,8 @@ class QrPlatbaViewModel(
                     }
                 }
 
-                NactenoQr.Neni -> lokalni.update { it.copy(nacitam = false, chyba = ChybaQr.NENI_OTEVRENA) }
+                NactenoQr.Neni ->
+                    lokalni.update { it.copy(nacitam = false, rezervace = null, chyba = ChybaQr.NENI_OTEVRENA) }
 
                 is NactenoQr.Chyba -> lokalni.update { it.copy(nacitam = false, chyba = ChybaQr.CTENI) }
             }
@@ -249,6 +279,8 @@ class QrPlatbaViewModel(
     private fun zobrazVysledek(v: ProdejVysledek<Any?>) {
         val h = naHlasku(v)
         lokalni.update { it.copy(hlaska = h, zrusitSkryto = it.zrusitSkryto || h == HlaskaZaplaceno.RESTART_RADY) }
+        // rezervace už není otevřená / platba už je vyřízená: QR se skryje a ukáže se „QR už neplatí“
+        if (h == HlaskaZaplaceno.REZERVACE_NEPLATNA || h == HlaskaZaplaceno.UZ_VYRIZENO) nacti()
     }
 
     private fun naHlasku(v: ProdejVysledek<Any?>): HlaskaZaplaceno = when (v) {

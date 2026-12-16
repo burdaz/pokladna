@@ -14,12 +14,16 @@
 
     <!-- Prodej: karty nedokončené a propadlé QR -->
     <string name="qr_card_title">Nedokončená QR platba</string>
-    <string name="qr_card_text">Doklad č. %1$s na %2$s, číslo přiděleno v %3$s. Zkontrolujte v bance, zda platba přišla.</string>
+    <string name="qr_card_text">Doklad č. %1$s na %2$s, číslo přiděleno v %3$s. Pokud zákazník platbu už odeslal, zvolte Dokončit a Zaplaceno.</string>
     <string name="qr_amount_unknown">částku nezjištěnou</string>
     <string name="qr_card_finish">Dokončit</string>
     <string name="qr_card_cancel">Zrušit</string>
     <string name="qr_lost_title">Platba QR po restartu řady</string>
-    <string name="qr_lost_text">Platba QR č. %1$s (%2$s) – zkontrolujte banku. Doklad už nelze dokončit pod původním číslem.</string>
+    <string name="qr_lost_text">Platba QR č. %1$s (%2$s) – zákazník ji mohl odeslat. Ověřte to v jeho telefonu nebo v bance. Doklad už nelze dokončit pod původním číslem.</string>
+    <string name="qr_lost_decline_title">Platba nepřišla?</string>
+    <string name="qr_lost_decline_text">Platba QR č. %1$s (%2$s) se odmítne a nelze to vrátit. Nejdřív zkontrolujte banku a telefon zákazníka.</string>
+    <string name="qr_lost_decline_confirm">Odmítnout platbu</string>
+    <string name="qr_msg_build_open">QR kód se nepodařilo sestavit a platbu se nepodařilo zrušit. QR platba zůstala otevřená, zrušte ji na kartě Nedokončená QR platba.</string>
     <string name="qr_lost_arrived">Platba přišla</string>
     <string name="qr_lost_not_arrived">Platba nepřišla</string>
     <string name="qr_lost_warning_title">Zaevidovat platbu?</string>
@@ -47,7 +51,11 @@
     <string name="qr_err_account_invalid">Uložený účet nelze použít. Opravte ho v nastavení prodejce, nebo QR platbu zrušte.</string>
     <string name="qr_err_build">QR kód se nepodařilo sestavit. QR platbu zrušte a zkuste to znovu.</string>
     <string name="qr_err_read">Údaje QR platby se nepodařilo načíst. Zkuste to znovu.</string>
-    <string name="qr_err_not_open">Tato QR platba už není otevřená.</string>
+    <string name="qr_err_not_open">QR už neplatí. Neplaťte podle něj a vraťte se do prodeje.</string>
+    <string name="sale_saved_title">Tržba uložena</string>
+    <string name="sale_saved_text">Tržba je uložená a odešle se do EET. Otevřete její potvrzení.</string>
+    <string name="sale_saved_open">Zobrazit potvrzení</string>
+    <string name="seller_res_instant_failed">Údaje jsou uloženy, ale okamžitou platbu se nepodařilo nastavit. Zkuste to znovu.</string>
     <string name="qr_res_title">Zaplaceno se nepodařilo</string>
     <string name="qr_res_late">Pozdní evidence, opravte hodiny ihned. QR platba zůstává otevřená, po opravě času stiskněte Zaplaceno znovu.</string>
     <string name="qr_res_restart">Platba je potvrzená, ale nejdřív je třeba zvolit nové Z a platbu zaevidovat. Zrušení není možné.</string>
@@ -58,11 +66,12 @@
     <string name="qr_res_verify_only">Tato databáze slouží jen k ověření spojení, tržby se neevidují.</string>
     <string name="qr_res_busy">Dokončete předchozí operaci a zkuste to znovu.</string>
     <string name="qr_paid_confirm_title">Zákazník zaplatil %1$s?</string>
-    <string name="qr_paid_confirm_text">Potvrďte, až vám platba přišla. Vznikne tržba a odešle se do EET.</string>
+    <string name="qr_paid_confirm_text">Potvrďte hned, jak vidíte odeslanou platbu v telefonu zákazníka. Vznikne tržba a odešle se do EET.</string>
     <string name="qr_paid_confirm">Ano, zaplatil</string>
     <string name="qr_paid_not_yet">Ještě ne</string>
     <string name="qr_cancel_confirm_title">Zrušit QR platbu?</string>
-    <string name="qr_cancel_confirm_text">Číslo dokladu propadne a košík zůstane. Pokud už zákazník zaplatil, platbu nerušte.</string>
+    <string name="qr_cancel_confirm_text">Číslo dokladu propadne a košík zůstane. Pokud zákazník platbu už odeslal, nerušte – stiskněte Zaplaceno.</string>
+    <string name="qr_card_cancel_confirm_text">Pokud zákazník už zaplatil, nerušte – zvolte Dokončit a Zaplaceno. Číslo dokladu propadne.</string>
     <string name="qr_cancel_confirm">Zrušit platbu</string>
     <string name="qr_leave_title">Opustit QR platbu?</string>
     <string name="qr_leave_text">Platba zůstává otevřená. Vyberte, jak pokračovat.</string>

@@ -13,13 +13,16 @@ import cz.ok3nko.pokladna.resources.common_back
 import cz.ok3nko.pokladna.resources.common_understood
 import cz.ok3nko.pokladna.resources.qr_amount_unknown
 import cz.ok3nko.pokladna.resources.qr_cancel_confirm
-import cz.ok3nko.pokladna.resources.qr_cancel_confirm_text
 import cz.ok3nko.pokladna.resources.qr_cancel_confirm_title
 import cz.ok3nko.pokladna.resources.qr_card_cancel
+import cz.ok3nko.pokladna.resources.qr_card_cancel_confirm_text
 import cz.ok3nko.pokladna.resources.qr_card_finish
 import cz.ok3nko.pokladna.resources.qr_card_text
 import cz.ok3nko.pokladna.resources.qr_card_title
 import cz.ok3nko.pokladna.resources.qr_lost_arrived
+import cz.ok3nko.pokladna.resources.qr_lost_decline_confirm
+import cz.ok3nko.pokladna.resources.qr_lost_decline_text
+import cz.ok3nko.pokladna.resources.qr_lost_decline_title
 import cz.ok3nko.pokladna.resources.qr_lost_not_arrived
 import cz.ok3nko.pokladna.resources.qr_lost_text
 import cz.ok3nko.pokladna.resources.qr_lost_title
@@ -29,6 +32,7 @@ import cz.ok3nko.pokladna.resources.qr_lost_warning_time
 import cz.ok3nko.pokladna.resources.qr_lost_warning_title
 import cz.ok3nko.pokladna.resources.qr_msg_amount
 import cz.ok3nko.pokladna.resources.qr_msg_build
+import cz.ok3nko.pokladna.resources.qr_msg_build_open
 import cz.ok3nko.pokladna.resources.qr_msg_busy
 import cz.ok3nko.pokladna.resources.qr_msg_exists
 import cz.ok3nko.pokladna.resources.qr_msg_invalid_account
@@ -59,9 +63,11 @@ class ProdejQrAkce(
     val onPotvrditPropadlou: () -> Unit,
     val onZavritPropadlou: () -> Unit,
     val onPropadlaNeprisla: (PropadlaQrKarta) -> Unit,
+    val onPotvrditNeprislou: () -> Unit,
+    val onZavritNeprislou: () -> Unit,
 ) {
     companion object {
-        val Zadne = ProdejQrAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        val Zadne = ProdejQrAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 }
 
@@ -113,6 +119,7 @@ internal fun QrKarty(uiState: ProdejUiState, akce: ProdejQrAkce) {
 
 /** Dialogy QR v Prodeji: hláška, zrušení nedokončené QR a povinné varování před `zaevidujPropadlouQr`. */
 @Composable
+@Suppress("LongMethod") // čtyři dialogy jednoho toku na jednom místě
 internal fun QrDialogy(uiState: ProdejUiState, akce: ProdejQrAkce) {
     uiState.qrHlaska?.let { h ->
         val bezUctu = h == HlaskaQr.BezUctu || h == HlaskaQr.UcetNeplatny
@@ -141,12 +148,28 @@ internal fun QrDialogy(uiState: ProdejUiState, akce: ProdejQrAkce) {
         AlertDialog(
             onDismissRequest = akce.onZavritZruseni,
             title = { Text(stringResource(Res.string.qr_cancel_confirm_title)) },
-            text = { Text(stringResource(Res.string.qr_cancel_confirm_text)) },
+            text = { Text(stringResource(Res.string.qr_card_cancel_confirm_text)) },
             confirmButton = {
                 TextButton(onClick = akce.onPotvrditZruseni) { Text(stringResource(Res.string.qr_cancel_confirm)) }
             },
             dismissButton = {
                 TextButton(onClick = akce.onZavritZruseni) { Text(stringResource(Res.string.qr_stay)) }
+            },
+        )
+    }
+    uiState.dialogNeprisla?.let { k ->
+        // odmítnutí je nevratné (smaže položky rezervace): potvrzení s číslem a částkou
+        AlertDialog(
+            onDismissRequest = akce.onZavritNeprislou,
+            title = { Text(stringResource(Res.string.qr_lost_decline_title)) },
+            text = { Text(stringResource(Res.string.qr_lost_decline_text, k.poradCis, formatKc(k.celkem))) },
+            confirmButton = {
+                TextButton(onClick = akce.onPotvrditNeprislou) {
+                    Text(stringResource(Res.string.qr_lost_decline_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = akce.onZavritNeprislou) { Text(stringResource(Res.string.qr_stay)) }
             },
         )
     }
@@ -178,6 +201,7 @@ private fun textHlasky(h: HlaskaQr): StringResource = when (h) {
     HlaskaQr.UcetNeplatny -> Res.string.qr_msg_invalid_account
     HlaskaQr.CastkaMimoRozsah -> Res.string.qr_msg_amount
     HlaskaQr.SestaveniSelhalo -> Res.string.qr_msg_build
+    HlaskaQr.SestaveniSelhaloOtevrena -> Res.string.qr_msg_build_open
     HlaskaQr.RezervaceExistuje -> Res.string.qr_msg_exists
     HlaskaQr.Obsazeno -> Res.string.qr_msg_busy
     is HlaskaQr.Chyba -> textChybyRes(h.chyba)

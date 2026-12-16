@@ -96,6 +96,10 @@ data class ProdejUiState(
     val dialogPropadla: PropadlaQrKarta? = null,
     /** Potvrzení zrušení nedokončené QR z karty. */
     val dialogZrusitQr: NedokoncenaQrKarta? = null,
+    /** Potvrzení nevratného „Platba nepřišla“ (`odmitniPropadlouQr`). */
+    val dialogNeprisla: PropadlaQrKarta? = null,
+    /** Číslo otevřené QR rezervace vzniklé z právě zobrazeného košíku (jinak `null`). */
+    val rezervaceKosiku: String? = null,
 ) {
     val probiha: Boolean get() = stavProdeje is StavProdeje.Probiha
     val nejasny: Boolean get() = stavProdeje is StavProdeje.Nejasny
@@ -105,8 +109,16 @@ data class ProdejUiState(
         get() = pripravenost?.prodejPovolen == true &&
             (stavProdeje is StavProdeje.Volny || stavProdeje is StavProdeje.Selhal)
 
+    /**
+     * Hotově je zakázáno, dokud je otevřená QR rezervace z tohoto košíku: zákazník ji mohl zaplatit a tržba by se
+     * evidovala dvakrát (docs/36 kap. 5). Rezervaci je třeba dokončit (Zaplaceno) nebo zrušit.
+     */
+    val hotoveZakazano: Boolean get() = rezervaceKosiku != null && nedokoncenaQr?.poradCis == rezervaceKosiku
+
+    val lzeHotove: Boolean get() = prodejDostupny && celkem.hodnota > 0 && !hotoveZakazano
+
     val lzePotvrditHotove: Boolean
-        get() = prodejDostupny && celkem.hodnota > 0 && (prijato == null || prijato.hodnota >= celkem.hodnota)
+        get() = lzeHotove && (prijato == null || prijato.hodnota >= celkem.hodnota)
 
     /** QR jen na celou částku; dokud existuje nedokončená nebo propadlá QR, nový QR nelze (`RezervaceExistuje`). */
     val lzeQr: Boolean
@@ -131,6 +143,8 @@ class ProdejViewModel(
     spoustec: SpousteciNastaveni? = null,
     /** TODO U10a: QR se v PRODUKCI nezapíná (RESTART_RADY bez dialogu klonu); zatím jen `jeLadici`. */
     private val qrZapnuto: Boolean = false,
+    /** Popis položky zadané jen částkou, když ho prodejce nemá (text z Compose resources, docs/06 kap. 5.3). */
+    private val vychoziPopisZdroj: suspend () -> String = { "" },
 ) : ViewModel() {
     private val nastaveniCasu = OvladaniNastaveniCasu(spoustec)
 
@@ -141,15 +155,19 @@ class ProdejViewModel(
         val prijato: Halere? = null,
         val posledni: HotovaTrzba? = null,
         val predvolbyVse: Boolean = false,
-        /** Výchozí popis z `prodejce.vychozi_popis`; do načtení (nebo bez prodejce) [VYCHOZI_POPIS]. */
-        val vychoziPopis: String = VYCHOZI_POPIS,
+        /** Výchozí popis z `prodejce.vychozi_popis`; do načtení (nebo bez prodejce) z resources. */
+        val vychoziPopis: String = "",
         val qrHlaska: HlaskaQr? = null,
         /** Otevřená rezervace přečtená z DB; `null` = žádná nebo čtení selhalo (pak karta z upozornění). */
         val rezervace: QrRezervace? = null,
-        /** Číslo rezervace vzniklé z aktuálního košíku (po Zaplaceno se košík vyprázdní jen u ní). */
-        val rezervaceKosiku: String? = null,
+        /**
+         * Rezervace vzniklá z aktuálního košíku (po Zaplaceno se košík vyprázdní jen u ní, Hotově je do jejího
+         * vyřízení zakázáno). Platí jen, dokud se košík nezmění ([vazbaPlati]).
+         */
+        val vazba: Vazba? = null,
         val dialogPropadla: PropadlaQrKarta? = null,
         val dialogZrusitQr: NedokoncenaQrKarta? = null,
+        val dialogNeprisla: PropadlaQrKarta? = null,
     )
 
     private class Externi(
@@ -169,6 +187,9 @@ class ProdejViewModel(
     val otevreniPotvrzeni: Flow<Long> = kanalPotvrzeni.receiveAsFlow()
 
     private val kanalQr = Channel<String>(Channel.BUFFERED)
+
+    /** Rezervace QR právě běží (lokální příznak proti dvojímu ťuknutí, stav relace se mění až se zpožděním). */
+    private var qrBezi = false
 
     /** Jednorázová událost „otevři QR obrazovku (číslo rezervace)“ po rezervaci nebo ťuknutí na „Dokončit“. */
     val otevreniQr: Flow<String> = kanalQr.receiveAsFlow()
@@ -210,7 +231,7 @@ class ProdejViewModel(
                                 kosik = emptyList(),
                                 sheetOtevren = false,
                                 prijato = null,
-                                rezervaceKosiku = null,
+                                vazba = null,
                             )
                         }
                     }
@@ -238,9 +259,14 @@ class ProdejViewModel(
         viewModelScope.launch { relace.zmenaRezervace.collect { nactiRezervaci() } }
     }
 
+    /** Číslo rezervace vzniklé z právě zobrazeného košíku; po jakékoli změně košíku `null`. */
+    private fun vazbaPlati(l: Lokalni): String? = l.vazba?.takeIf { it.radky == radky(l) }?.poradCis
+
+    private class Vazba(val poradCis: String, val radky: List<RadekKosiku>)
+
     private fun vyprazdniKosik(s: StavProdeje.Hotovo): Boolean = when (s.typ) {
         TypOperace.PRODEJ_HOTOVE -> true
-        TypOperace.QR_ZAPLACENO -> s.trzba.poradCis == lokalni.value.rezervaceKosiku
+        TypOperace.QR_ZAPLACENO -> s.trzba.poradCis == vazbaPlati(lokalni.value)
         else -> false
     }
 
@@ -291,6 +317,8 @@ class ProdejViewModel(
             qrZapnuto = qrZapnuto,
             qrHlaska = l.qrHlaska,
             nedokoncenaQr = nedokoncena(l, e.upozorneni),
+            rezervaceKosiku = vazbaPlati(l),
+            dialogNeprisla = l.dialogNeprisla,
             propadleQr = e.upozorneni.filterIsInstance<UpozorneniPriOtevreni.PropadlaQrPoRestartu>()
                 .map { PropadlaQrKarta(it.poradCis, it.pridelen, Halere(it.castkaQr), Halere(it.celkem)) },
             dialogPropadla = l.dialogPropadla,
@@ -375,7 +403,7 @@ class ProdejViewModel(
     }
 
     fun otevriHotove() {
-        if (uiState.value.celkem.hodnota <= 0 || !uiState.value.prodejDostupny) return
+        if (!uiState.value.lzeHotove) return
         lokalni.update { it.copy(sheetOtevren = true, prijato = null) }
     }
 
@@ -412,36 +440,49 @@ class ProdejViewModel(
      */
     fun qr() {
         val s = uiState.value
-        if (!s.lzeQr) return
+        // dvojí ťuknutí: druhé se zahodí hned (jinak by vyskočil zastaralý dialog „Dokončete předchozí operaci“)
+        if (!s.lzeQr || qrBezi) return
+        qrBezi = true
         val polozky = polozkyKosiku()
         val celkem = soucet(polozky)
+        val radkyPri = radky(lokalni.value)
         viewModelScope.launch {
-            val j = jadro() ?: return@launch
-            val prodejce = when (val p = j.nastaveni.prodejce()) {
-                is ProdejVysledek.Ok -> p.hodnota
-                else -> return@launch hlaska(HlaskaQr.Chyba(p.naChybu()))
-            }
-            // bez účtu, s neplatným účtem nebo s nepřípustnou částkou se číslo vůbec nespotřebuje
-            when (QrPlatba.overPredRezervaci(prodejce?.iban, celkem)) {
-                null -> Unit
-                VysledekQrPlatby.UcetNenastaven -> return@launch hlaska(HlaskaQr.BezUctu)
-                VysledekQrPlatby.UcetNeplatny -> return@launch hlaska(HlaskaQr.UcetNeplatny)
-                is VysledekQrPlatby.Spayd -> return@launch hlaska(HlaskaQr.CastkaMimoRozsah)
-                else -> return@launch hlaska(HlaskaQr.SestaveniSelhalo)
-            }
-            lokalni.update { it.copy(qrHlaska = null) }
-            val ucet = ParametryQr(prodejce?.iban, prodejce?.qrZprava, j.nastaveni.qrOkamzita())
-            when (val o = relace.rezervujQr(polozky, celkem, ucet)) {
-                is Odpoved.Obsazeno -> hlaska(HlaskaQr.Obsazeno)
-                is Odpoved.Hotova -> zpracujRezervaci(o.hodnota)
+            try {
+                rezervuj(polozky, celkem, radkyPri)
+            } finally {
+                qrBezi = false
             }
         }
     }
 
-    private fun zpracujRezervaci(v: VysledekRezervace) {
+    @Suppress("ReturnCount") // předčasné návraty = hlášky před spotřebováním čísla
+    private suspend fun rezervuj(polozky: List<NovaPolozka>, celkem: Halere, radkyPri: List<RadekKosiku>) {
+        val j = jadro() ?: return
+        val prodejce = when (val p = j.nastaveni.prodejce()) {
+            is ProdejVysledek.Ok -> p.hodnota
+            else -> return hlaska(HlaskaQr.Chyba(p.naChybu()))
+        }
+        // bez účtu, s neplatným účtem nebo s nepřípustnou částkou se číslo vůbec nespotřebuje
+        when (QrPlatba.overPredRezervaci(prodejce?.iban, celkem)) {
+            null -> Unit
+            VysledekQrPlatby.UcetNenastaven -> return hlaska(HlaskaQr.BezUctu)
+            VysledekQrPlatby.UcetNeplatny -> return hlaska(HlaskaQr.UcetNeplatny)
+            is VysledekQrPlatby.Spayd -> return hlaska(HlaskaQr.CastkaMimoRozsah)
+            else -> return hlaska(HlaskaQr.SestaveniSelhalo)
+        }
+        lokalni.update { it.copy(qrHlaska = null) }
+        val ucet = ParametryQr(prodejce?.iban, prodejce?.qrZprava, j.nastaveni.qrOkamzita())
+        when (val o = relace.rezervujQr(polozky, celkem, ucet)) {
+            is Odpoved.Obsazeno -> hlaska(HlaskaQr.Obsazeno)
+            is Odpoved.Hotova -> zpracujRezervaci(o.hodnota, radkyPri)
+        }
+    }
+
+    /** `rezervujQr` + sestavení QR; vazba na košík jen pro rezervaci se shodnou částkou (garantuje [ProdejRelace]). */
+    private fun zpracujRezervaci(v: VysledekRezervace, radkyPri: List<RadekKosiku>) {
         when (v) {
             is VysledekRezervace.Ok -> {
-                lokalni.update { it.copy(rezervaceKosiku = v.rezervace.poradCis) }
+                lokalni.update { it.copy(vazba = Vazba(v.rezervace.poradCis, radkyPri)) }
                 kanalQr.trySend(v.rezervace.poradCis)
             }
 
@@ -453,7 +494,13 @@ class ProdejViewModel(
                 },
             )
 
-            is VysledekRezervace.SestaveniSelhalo -> hlaska(HlaskaQr.SestaveniSelhalo)
+            is VysledekRezervace.SestaveniSelhalo -> if (v.zruseno) {
+                hlaska(HlaskaQr.SestaveniSelhalo)
+            } else {
+                // `zrusQr` selhal: rezervace zůstala otevřená z tohoto košíku (karta „Nedokončená QR“ ji nabídne)
+                lokalni.update { it.copy(vazba = Vazba(v.rezervace.poradCis, radkyPri)) }
+                hlaska(HlaskaQr.SestaveniSelhaloOtevrena)
+            }
 
             // stav Nejasny: karta „Nejde ověřit“ s tlačítkem Ověřit znovu
             VysledekRezervace.Nejasna -> Unit
@@ -483,7 +530,7 @@ class ProdejViewModel(
                 is Odpoved.Obsazeno -> hlaska(HlaskaQr.Obsazeno)
 
                 is Odpoved.Hotova -> when (val v = o.hodnota) {
-                    VysledekZruseni.Zruseno -> lokalni.update { it.copy(rezervaceKosiku = null) }
+                    VysledekZruseni.Zruseno -> lokalni.update { it.copy(vazba = null) }
                     is VysledekZruseni.Selhalo -> hlaska(HlaskaQr.Chyba(v.vysledek.naChybu()))
                     VysledekZruseni.Nejasne -> Unit
                 }
@@ -504,8 +551,19 @@ class ProdejViewModel(
         if (!relace.zaevidujPropadlouQr(k.poradCis, k.celkem, castHotove)) hlaska(HlaskaQr.Obsazeno)
     }
 
-    /** „Platba nepřišla“ → `odmitniPropadlouQr`. */
-    fun odmitniPropadlou(k: PropadlaQrKarta) {
+    /** „Platba nepřišla“ je nevratná: nejdřív potvrzení s číslem a částkou. */
+    fun zeptejSeNaNeprislou(k: PropadlaQrKarta) = lokalni.update { it.copy(dialogNeprisla = k) }
+
+    fun zavriNeprislou() = lokalni.update { it.copy(dialogNeprisla = null) }
+
+    /** Potvrzené „Platba nepřišla“ → `odmitniPropadlouQr`. */
+    fun potvrdNeprislou() {
+        val k = lokalni.value.dialogNeprisla ?: return
+        lokalni.update { it.copy(dialogNeprisla = null) }
+        odmitniPropadlou(k)
+    }
+
+    private fun odmitniPropadlou(k: PropadlaQrKarta) {
         viewModelScope.launch {
             when (val o = relace.odmitniPropadlouQr(k.poradCis)) {
                 is Odpoved.Obsazeno -> hlaska(HlaskaQr.Obsazeno)
@@ -524,13 +582,16 @@ class ProdejViewModel(
         }
     }
 
-    /** Výchozí popis zboží jen z `prodejce.vychozi_popis` (docs/36 REQ 15); bez něj [VYCHOZI_POPIS]. */
+    /**
+     * Výchozí popis zboží jen z `prodejce.vychozi_popis` (docs/36 REQ 15); bez něj text z Compose resources
+     * ([vychoziPopisZdroj], ne z Kotlinu).
+     */
     private fun nactiPopis() {
         val j = jadro() ?: return
         viewModelScope.launch {
             val popis = ((j.nastaveni.prodejce() as? ProdejVysledek.Ok)?.hodnota?.vychoziPopis)
                 ?.takeIf { it.isNotBlank() }
-            lokalni.update { it.copy(vychoziPopis = popis ?: VYCHOZI_POPIS) }
+            lokalni.update { it.copy(vychoziPopis = popis ?: vychoziPopisZdroj()) }
         }
     }
 
@@ -571,8 +632,6 @@ class ProdejViewModel(
     }
 
     private companion object {
-        /** Popis položky zadané částkou, dokud prodejce nemá vlastní (docs/06 kap. 5.3). */
-        const val VYCHOZI_POPIS = "Zboží"
         const val MAX_CISLIC = 7
         const val HALERU_NA_KC = 100L
         const val TISICIN = 1_000L

@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -28,6 +30,8 @@ fun QrPlatbaRoute(
     }
     // Zpět (systémové i šipka) nikdy nezahodí rezervaci: ukáže se volba Zaplaceno / Zrušit / Zůstat
     ZachytitZpet(viewModel::zpet)
+    // návrat z Nastavení (oprava účtu) nebo z pozadí: QR se znovu ověří proti otevřené rezervaci
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.priNavratu() }
     QrObrazovkaRezim()
     val akce = remember(viewModel, onNastaveniProdejce) {
         QrAkce(

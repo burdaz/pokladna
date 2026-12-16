@@ -34,7 +34,8 @@ class ProdejViewModelOpravyTest {
     private fun TestScope.sestav(j: FakeJadro = FakeJadro()): Triple<ProdejViewModel, ProdejRelace, FakeJadro> {
         val zdroj = FakeZdroj(j)
         val relace = ProdejRelace(zdroj, backgroundScope)
-        return Triple(ProdejViewModel(zdroj, relace, Predvolby(med), popis), relace, j)
+        val vm = ProdejViewModel(zdroj, relace, Predvolby(med), popis, vychoziPopisZdroj = { "Zboží" })
+        return Triple(vm, relace, j)
     }
 
     private fun ProdejViewModel.zadej(c: String) = c.forEach { cislice(it) }

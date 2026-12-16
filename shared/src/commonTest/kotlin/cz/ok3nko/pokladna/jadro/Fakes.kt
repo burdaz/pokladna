@@ -42,7 +42,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 
-fun hotova(id: Long = 1, poradCis: String = "2710000001") = HotovaTrzba(TrzbaId(id), poradCis, 1_800_000_000L)
+fun hotova(id: Long = 1, poradCis: String = "2710000001", celkem: Halere? = null) =
+    HotovaTrzba(TrzbaId(id), poradCis, 1_800_000_000L, celkem = celkem)
 
 fun polozka(kc: Long = 100) = NovaPolozka("Zboží", 1_000, Halere(kc * 100), Halere(kc * 100))
 
@@ -93,7 +94,7 @@ class FakeProdej : ProdejPristup {
     var rezervuj: ProdejVysledek<QrRezervace> = ProdejVysledek.Ok(qrRezervace())
     var zaplaceno: ProdejVysledek<HotovaTrzba> = ProdejVysledek.Ok(hotova(5, "2710000002"))
     var zrus: ProdejVysledek<Unit> = ProdejVysledek.Ok(Unit)
-    var zaevidujPropadlou: ProdejVysledek<HotovaTrzba> = ProdejVysledek.Ok(hotova(6, "2710000003"))
+    var zaevidujPropadlou: ProdejVysledek<HotovaTrzba> = ProdejVysledek.Ok(hotova(6, "2710000003", Halere(10_000)))
     var odmitniPropadlou: ProdejVysledek<Unit> = ProdejVysledek.Ok(Unit)
 
     /** Vynucený výsledek čtení `otevrenaRezervace` (chyba čtení). */
@@ -109,6 +110,9 @@ class FakeProdej : ProdejPristup {
 
     /** Je-li nastaveno, `rezervujQr` / `zaplacenoQr` čeká na dokončení (test souběhu pod jedním Mutex). */
     var branaQr: CompletableDeferred<Unit>? = null
+
+    /** Změna `posledni` po `zaevidujPropadlouQr` (simulace commitu před chybou). */
+    var posledniPoPropadle: ProdejVysledek<HotovaTrzba?>? = null
 
     /** Změna `posledni` po `zaplacenoQr` (simulace commitu před chybou). */
     var posledniPoZaplaceno: ProdejVysledek<HotovaTrzba?>? = null
@@ -163,6 +167,7 @@ class FakeProdej : ProdejPristup {
 
     override suspend fun zaevidujPropadlouQr(poradCis: String, celkem: Halere, castHotove: Halere) = souhrn {
         propadlaZaevidovana += Triple(poradCis, celkem, castHotove)
+        posledniPoPropadle?.let { posledni = it }
         val v = zaevidujPropadlou
         if (v is ProdejVysledek.Ok) posledni = ProdejVysledek.Ok(v.hodnota)
         v
@@ -173,8 +178,13 @@ class FakeProdej : ProdejPristup {
         odmitniPropadlou
     }
 
-    override suspend fun otevrenaRezervace(): ProdejVysledek<QrRezervace?> =
-        otevrenaVynucena ?: ProdejVysledek.Ok(rezervace)
+    /** Počet vstupů do `otevrenaRezervace` (test: čtení musí počkat, dokud běží jiná operace pod Mutex). */
+    var pocetOtevrena = 0
+
+    override suspend fun otevrenaRezervace(): ProdejVysledek<QrRezervace?> {
+        pocetOtevrena++
+        return otevrenaVynucena ?: ProdejVysledek.Ok(rezervace)
+    }
 
     override suspend fun sestavQr(
         rezervace: QrRezervace,

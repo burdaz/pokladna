@@ -67,6 +67,10 @@
 
 **Přechodné chování před U10a (K1 kontrolora, R17):** `RestartRady` u `zaplacenoQr` je v PRODUKCI nepřípustné bez dialogu klonu; proto QR v PRODUKCI do U10a skryté (PG volbu Z nemá, `RestartRady` nenastane).
 
+**Podmínky zapnutí QR v PRODUKCI (U10a; v kódu `TODO U10a`, QR se dnes zapíná jen podle `jeLadici`):**
+- **Skrytí „Zrušit“ odvozené z DB**, ne jen z výsledku `RestartRady` v paměti: buď `zaplacenoPredRestartem` (zapsaný stisk Zaplaceno) skryje Zrušit na kartě „Nedokončená QR“ i na QR obrazovce po restartu, nebo stráž v `core.zrusQr` ([REQ 22]). Do té doby by po restartu šlo zrušit rezervaci se zaplacenou platbou.
+- **Potvrzení času u `NeverohodnyCas` s tokenem (U2b):** UI zatím jen hlásí „pozdní evidence, opravte hodiny“; v PRODUKCI musí jít `potvrdCasTelefonu(token)`.
+
 ### 1.2 Alternativy
 
 - **B – 5 větších PR** (U1+U2, U3–U5, U6+U7, U8+U9, U10): méně režie, ale diffy nad 1500 řádků a PIN s QR v jednom PR; nedoporučeno.

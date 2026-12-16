@@ -121,6 +121,35 @@ class ProdejceViewModelTest {
     }
 
     @Test
+    fun selhaniOkamziteOznamiUlozeniAProdejceZustaneUlozen() = testVm {
+        val (vm, j) = sestav()
+        j.nastaveni.nastavOkamzitouVysledek = ProdejVysledek.Chyba("x")
+        vm.nastavOkamzitou(false)
+        vm.uloz()
+        val s = vm.stav.value
+        assertEquals(VysledekUlozeni.OKAMZITA_NEULOZENA, s.vysledek)
+        assertFalse(s.hotovo)
+        assertEquals(1, j.nastaveni.ulozene.size) // údaje prodejce jsou uložené
+        // lze zkusit znovu
+        assertTrue(s.lzeUlozit)
+    }
+
+    @Test
+    fun selhaniOkamziteNezahodiVarovaniUctu() = testVm {
+        val (vm, j) = sestav()
+        j.nastaveni.nastavOkamzitouVysledek = ProdejVysledek.Chyba("x")
+        j.nastaveni.ulozVysledek = VysledekProdejce.Ulozeno(
+            UdajeProdejce("Jan Novák", null, "Praha", null, null, null, "CZ…", null),
+            setOf(VarovaniUctu.VNITRNI_MOD11),
+        )
+        vm.uloz()
+        val s = vm.stav.value
+        assertEquals(VysledekUlozeni.OKAMZITA_NEULOZENA, s.vysledek)
+        assertEquals(setOf(VarovaniUctu.VNITRNI_MOD11), s.varovaniUctu)
+        assertFalse(s.hotovo)
+    }
+
+    @Test
     fun jenOvereniAChybyJsouKarta() = testVm {
         val vysledky = listOf(
             VysledekProdejce.JenOvereni to VysledekUlozeni.JEN_OVERENI,

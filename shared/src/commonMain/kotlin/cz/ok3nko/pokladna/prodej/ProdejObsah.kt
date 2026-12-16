@@ -69,6 +69,9 @@ import cz.ok3nko.pokladna.resources.sale_qr
 import cz.ok3nko.pokladna.resources.sale_received
 import cz.ok3nko.pokladna.resources.sale_received_too_low
 import cz.ok3nko.pokladna.resources.sale_return
+import cz.ok3nko.pokladna.resources.sale_saved_open
+import cz.ok3nko.pokladna.resources.sale_saved_text
+import cz.ok3nko.pokladna.resources.sale_saved_title
 import cz.ok3nko.pokladna.resources.sale_saving
 import cz.ok3nko.pokladna.resources.sale_to_pay
 import cz.ok3nko.pokladna.resources.sale_unclear_text
@@ -239,6 +242,18 @@ private fun StavovaKarta(uiState: ProdejUiState, akce: ProdejAkce) {
             ),
         ) {
             PrimaryActionButton(text = stringResource(Res.string.sale_verify_again), onClick = akce.onOverZnovu)
+        }
+
+        // nepřevzatý Hotovo (Potvrzení se neotevřelo, např. po obnovení obrazovky): jinak by Prodej zůstal zamrzlý
+        is StavProdeje.Hotovo -> KartaBlokace(
+            titulek = stringResource(Res.string.sale_saved_title),
+            text = stringResource(Res.string.sale_saved_text),
+            uroven = UrovenStavu.OK,
+        ) {
+            PrimaryActionButton(
+                text = stringResource(Res.string.sale_saved_open),
+                onClick = { akce.onPosledni(s.trzba.id.hodnota) },
+            )
         }
 
         is StavProdeje.Selhal -> KartaBlokace(
@@ -452,7 +467,7 @@ private fun HlavniAkce(uiState: ProdejUiState, akce: ProdejAkce) {
                 stringResource(Res.string.sale_cash, formatKc(uiState.celkem))
             },
             onClick = akce.onHotove,
-            enabled = uiState.prodejDostupny && uiState.celkem.hodnota > 0,
+            enabled = uiState.lzeHotove,
             modifier = Modifier.weight(2f),
         )
     }

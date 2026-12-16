@@ -40,6 +40,7 @@
     <string name="sale_loading_text">Chvilku strpení, otevírám databázi.</string>
     <string name="sale_cash">HOTOVĚ  %1$s</string>
     <string name="sale_saving">Ukládám…</string>
+    <string name="sale_default_description">Zboží</string>
     <string name="sale_to_pay">K zaplacení</string>
     <string name="sale_received">Přijato</string>
     <string name="sale_exact">Přesně</string>

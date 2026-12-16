@@ -44,6 +44,9 @@ enum class PoleFormulare { JMENO, ADRESA, ICO, PROVOZOVNA, PATICKA, POPIS, UCET,
 enum class VysledekUlozeni {
     /** Playground v režimu jen pro ověření: nic se neukládá (R22). */
     JEN_OVERENI,
+
+    /** Údaje prodejce se uložily, ale `nastavQrOkamzita` selhalo. */
+    OKAMZITA_NEULOZENA,
     DB_NEDOSTUPNA,
     CHYBA,
     ZAVRENO,
@@ -183,8 +186,15 @@ class ProdejceViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
                 val ok = j.nastaveni.nastavQrOkamzita(f.okamzita) is ProdejVysledek.Ok
                 _stav.update { s ->
                     when {
-                        !ok -> s.copy(uklada = false, vysledek = VysledekUlozeni.CHYBA)
+                        // prodejce je uložen (včetně varování účtu), jen okamžitá platba ne: nic se nezahazuje
+                        !ok -> s.copy(
+                            uklada = false,
+                            vysledek = VysledekUlozeni.OKAMZITA_NEULOZENA,
+                            varovaniUctu = v.varovaniUctu,
+                        )
+
                         v.varovaniUctu.isNotEmpty() -> s.copy(uklada = false, varovaniUctu = v.varovaniUctu)
+
                         else -> s.copy(uklada = false, hotovo = true)
                     }
                 }

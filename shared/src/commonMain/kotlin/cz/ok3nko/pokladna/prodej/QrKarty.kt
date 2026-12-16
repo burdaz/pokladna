@@ -30,6 +30,9 @@ sealed interface HlaskaQr {
     /** QR nejde sestavit; rezervace se zrušila. */
     data object SestaveniSelhalo : HlaskaQr
 
+    /** QR nejde sestavit a `zrusQr` selhal: rezervace zůstala otevřená, zrušit ji lze na kartě „Nedokončená QR“. */
+    data object SestaveniSelhaloOtevrena : HlaskaQr
+
     /** Rezervace QR už existuje (karta „Nedokončená QR“). */
     data object RezervaceExistuje : HlaskaQr
 

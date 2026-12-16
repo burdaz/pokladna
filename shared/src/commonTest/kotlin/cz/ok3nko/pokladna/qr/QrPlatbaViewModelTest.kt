@@ -12,6 +12,7 @@ import cz.ok3nko.pokladna.jadro.StavProdeje
 import cz.ok3nko.pokladna.jadro.TypOperace
 import cz.ok3nko.pokladna.jadro.hotova
 import cz.ok3nko.pokladna.jadro.qrRezervace
+import cz.ok3nko.pokladna.jadro.testQr
 import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.prostredi.overeneProTest
@@ -183,6 +184,132 @@ class QrPlatbaViewModelTest {
         s.jadro.prodej.posledni = ProdejVysledek.Ok(hotova(9, "2710000002"))
         s.vm.overZnovu()
         assertEquals(listOf<UdalostQr>(UdalostQr.Potvrzeni(9)), s.udalosti)
+    }
+
+    @Test
+    fun poNejasnemZruseniAOverZnovuSeQrZnovuNacteASkryje() = testVm {
+        val s = sestav()
+        // zrušení skončilo nejasně: nejde ověřit, zda rezervace ještě je
+        s.jadro.prodej.zrus = ProdejVysledek.Chyba("x")
+        s.jadro.prodej.otevrenaVynucena = ProdejVysledek.Chyba("cteni")
+        s.vm.zrus()
+        assertTrue(s.vm.uiState.value.nejasny)
+        assertFalse(s.vm.uiState.value.lzeJednat)
+        // zrušení se ve skutečnosti provedlo
+        s.jadro.prodej.otevrenaVynucena = null
+        s.jadro.prodej.rezervace = null
+        s.vm.overZnovu()
+        val st = s.vm.uiState.value
+        assertEquals(ChybaQr.NENI_OTEVRENA, st.chyba)
+        assertNull(st.qr) // propadlé číslo se už neukazuje
+        assertFalse(st.lzeJednat)
+        assertTrue(st.lzeOdejit)
+    }
+
+    @Test
+    fun rezervaceNeplatnaPriZaplacenoSkryjeQr() = testVm {
+        val s = sestav()
+        s.jadro.prodej.zaplaceno = ProdejVysledek.RezervaceNeplatna
+        s.jadro.prodej.rezervace = null // mezitím zanikla
+        s.vm.potvrdZaplaceno()
+        val st = s.vm.uiState.value
+        assertEquals(HlaskaZaplaceno.REZERVACE_NEPLATNA, st.hlaska)
+        assertEquals(ChybaQr.NENI_OTEVRENA, st.chyba)
+        assertNull(st.qr)
+    }
+
+    @Test
+    fun uzVyrizenoPriZaplacenoSkryjeQr() = testVm {
+        val s = sestav()
+        s.jadro.prodej.zaplaceno = ProdejVysledek.UzVyrizeno("2710000009")
+        s.jadro.prodej.rezervace = null
+        s.vm.potvrdZaplaceno()
+        assertEquals(ChybaQr.NENI_OTEVRENA, s.vm.uiState.value.chyba)
+        assertNull(s.vm.uiState.value.qr)
+    }
+
+    @Test
+    fun poOpraveUctuSeChybaObnoviPriNavratu() = testVm {
+        val j = FakeJadro()
+        j.prodej.sestav = ProdejVysledek.Ok(VysledekQrPlatby.UcetNenastaven)
+        val s = sestav(j)
+        assertEquals(ChybaQr.UCET_NENASTAVEN, s.vm.uiState.value.chyba)
+        s.vm.priNavratu() // první ON_START se přeskočí
+        assertEquals(ChybaQr.UCET_NENASTAVEN, s.vm.uiState.value.chyba)
+        // účet opraven v Prodejci → návrat (ON_START) QR obnoví
+        j.prodej.sestav = ProdejVysledek.Ok(testQr())
+        s.vm.priNavratu()
+        assertNull(s.vm.uiState.value.chyba)
+        assertNotNull(s.vm.uiState.value.qr)
+        assertTrue(s.vm.uiState.value.lzeJednat)
+    }
+
+    @Test
+    fun chybaCteniProdejceJeCteniNeChybiUcet() = testVm {
+        val j = FakeJadro()
+        j.nastaveni.cteni = ProdejVysledek.DbNedostupna(ZdraviDb.POSKOZENA)
+        val s = sestav(j)
+        assertEquals(ChybaQr.CTENI, s.vm.uiState.value.chyba)
+        assertNull(s.vm.uiState.value.qr)
+    }
+
+    @Test
+    fun bezNactenehoQrNabidneZpetDoProdejeZpetDialog() = testVm {
+        val j = FakeJadro()
+        j.nastaveni.cteni = ProdejVysledek.Chyba("x")
+        val s = sestav(j)
+        s.vm.zpet()
+        assertEquals(DialogQr.ZPET, s.vm.uiState.value.dialog)
+        assertTrue(s.vm.uiState.value.lzeOdejit)
+        s.vm.zpetDoProdeje()
+        assertEquals(listOf<UdalostQr>(UdalostQr.ZpetDoProdeje), s.udalosti)
+        // rezervace se nezahazuje (převezme ji karta v Prodeji)
+        assertNotNull(j.prodej.rezervace)
+        assertTrue(j.prodej.zrusena.isEmpty())
+    }
+
+    @Test
+    fun sNactenymQrNeniVychodMimoZaplacenoZrusitZustat() = testVm {
+        val s = sestav()
+        assertFalse(s.vm.uiState.value.lzeOdejit)
+    }
+
+    @Test
+    fun zavreneJadroNabidneVychod() = testVm {
+        val zdroj = FakeZdroj()
+        val relace = ProdejRelace(zdroj, backgroundScope)
+        val vm = QrPlatbaViewModel("2710000002", zdroj, relace, SestaveniInfo(overeneProTest(true)))
+        assertEquals(ChybaQr.CTENI, vm.uiState.value.chyba)
+        assertTrue(vm.uiState.value.lzeOdejit)
+    }
+
+    @Test
+    fun neprevzatyHotovoSePriStartuOtevreBezStisku() = testVm {
+        val j = FakeJadro()
+        j.prodej.rezervace = qrRezervace()
+        val zdroj = FakeZdroj(j)
+        val relace = ProdejRelace(zdroj, backgroundScope)
+        relace.zaplacenoQr("2710000002", Halere(10_000), Halere(0))
+        assertIs<StavProdeje.Hotovo>(relace.stav.value)
+        // QR obrazovka se obnovila (nový VM), Hotovo nikdo nepřevzal
+        val vm = QrPlatbaViewModel("2710000002", zdroj, relace, SestaveniInfo(overeneProTest(true)))
+        val udalosti = mutableListOf<UdalostQr>()
+        backgroundScope.launch { vm.udalosti.collect { udalosti += it } }
+        assertEquals(listOf<UdalostQr>(UdalostQr.Potvrzeni(5)), udalosti)
+    }
+
+    @Test
+    fun hotovoCizihoCislaSeNenavigujeNaTutoObrazovku() = testVm {
+        val j = FakeJadro()
+        j.prodej.rezervace = qrRezervace("2710000002")
+        j.prodej.zaplaceno = ProdejVysledek.Ok(hotova(5, "2710000099"))
+        val zdroj = FakeZdroj(j)
+        val relace = ProdejRelace(zdroj, backgroundScope)
+        relace.zaplacenoQr("2710000099", Halere(10_000), Halere(0))
+        val vm = QrPlatbaViewModel("2710000002", zdroj, relace, SestaveniInfo(overeneProTest(true)))
+        val udalosti = mutableListOf<UdalostQr>()
+        backgroundScope.launch { vm.udalosti.collect { udalosti += it } }
+        assertTrue(udalosti.isEmpty())
     }
 
     @Test

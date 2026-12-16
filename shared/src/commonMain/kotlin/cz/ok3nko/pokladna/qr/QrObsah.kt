@@ -254,7 +254,9 @@ private fun Akce(stav: QrUiState, akce: QrAkce) {
         modifier = Modifier.padding(bottom = PokladnaTheme.rozmery.mezera),
         verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2),
     ) {
-        // Zaplaceno: hlavní akce 64 dp; musí se stisknout bezodkladně po přijetí platby (docs/36 kap. 5.3, R17)
+        // „QR už neplatí“: Zaplaceno ani Zrušit nemají co dělat, zbývá jen návrat (karta v chybě má tlačítko)
+        if (stav.chyba == ChybaQr.NENI_OTEVRENA) return@Column
+        // Zaplaceno: hlavní akce 64 dp; musí se stisknout hned, jak je platba vidět v telefonu zákazníka (R17)
         PrimaryActionButton(
             text = if (stav.probiha) stringResource(Res.string.sale_saving) else stringResource(Res.string.qr_paid),
             onClick = akce.onZaplaceno,
@@ -316,6 +318,11 @@ private fun Dialogy(dialog: DialogQr, stav: QrUiState, akce: QrAkce) {
                             onClick = akce.onZeptejSeNaZruseni,
                             enabled = stav.rezervace != null && !stav.probiha && !stav.nejasny,
                         )
+                    }
+                    // bez načtené rezervace (chyba čtení, zavřené jádro) by jinak nebyl východ; rezervace zůstane
+                    // otevřená a převezme ji karta „Nedokončená QR“ v Prodeji
+                    if (stav.lzeOdejit) {
+                        SekundarniAkce(stringResource(Res.string.qr_back_to_sale), akce.onZpetDoProdeje)
                     }
                     SekundarniAkce(stringResource(Res.string.qr_stay), akce.onZavriDialog)
                 }

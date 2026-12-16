@@ -68,8 +68,12 @@ sealed interface VysledekRezervace {
     /** Rezervace nevznikla. */
     class Selhala(val vysledek: ProdejVysledek<Any?>) : VysledekRezervace
 
-    /** Rezervace vznikla, ale QR nejde sestavit; číslo je zrušené ([zruseno]), jinak zůstává otevřená. */
-    class SestaveniSelhalo(val qr: VysledekQrPlatby?, val zruseno: Boolean) : VysledekRezervace
+    /**
+     * Rezervace [rezervace] vznikla, ale QR nejde sestavit. [zruseno] = číslo se zrušilo; `false` = `zrusQr` selhal a
+     * rezervace **zůstala otevřená** (UI to řekne a odkáže na kartu „Nedokončená QR“).
+     */
+    class SestaveniSelhalo(val qr: VysledekQrPlatby?, val zruseno: Boolean, val rezervace: QrRezervace) :
+        VysledekRezervace
 
     /** Nejde ověřit, zda rezervace vznikla (stav `Nejasny`). */
     data object Nejasna : VysledekRezervace
@@ -144,7 +148,7 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
 
     /** Obsluha potvrdila platbu propadlé QR po restartu (varování bylo zobrazeno před voláním). */
     fun zaevidujPropadlouQr(poradCis: String, celkem: Halere, castHotove: Halere): Boolean =
-        spustTrzbu(TypOperace.PROPADLA_ZAEVIDOVANA, celkem, { true }) { p ->
+        spustTrzbu(TypOperace.PROPADLA_ZAEVIDOVANA, celkem, { it.celkem == celkem }) { p ->
             p.zaevidujPropadlouQr(poradCis, celkem, castHotove)
         }
 
@@ -159,9 +163,7 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
 
                 // rollback nebo ztracený výsledek: rezervace mohla vzniknout → ověřit čtením
                 is ProdejVysledek.Chyba, is ProdejVysledek.DbNedostupna -> when (val o = p.otevrenaRezervace()) {
-                    is ProdejVysledek.Ok -> o.hodnota?.let { VysledekRezervace.Ok(it, dohledana = true) }
-                        ?: VysledekRezervace.Selhala(v)
-
+                    is ProdejVysledek.Ok -> dohledana(o.hodnota, celkem, v)
                     else -> VysledekRezervace.Nejasna
                 }
 
@@ -169,13 +171,24 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
             }
         }
 
+    /**
+     * Rezervace nalezená po nejasném `rezervujQr` patří tomuto pokusu jen při shodné částce (`celkem` a bez hotovostní
+     * části). Jiná otevřená rezervace (např. z dřívějška) se nepřivlastní: je to `RezervaceExistuje` a převezme ji
+     * karta „Nedokončená QR“.
+     */
+    private fun dohledana(r: QrRezervace?, celkem: Halere, puvodni: ProdejVysledek<Any?>): VysledekRezervace = when {
+        r == null -> VysledekRezervace.Selhala(puvodni)
+        r.celkem == celkem && r.castHotove.hodnota == 0L -> VysledekRezervace.Ok(r, dohledana = true)
+        else -> VysledekRezervace.Selhala(ProdejVysledek.RezervaceExistuje(r.poradCis))
+    }
+
     private suspend fun sestavNeboZrus(p: ProdejPristup, r: QrRezervace, ucet: ParametryQr): VysledekRezervace {
         val q = p.sestavQr(r, ucet.iban, ucet.zprava, ucet.okamzita)
         val ok = (q as? ProdejVysledek.Ok)?.hodnota is VysledekQrPlatby.Ok
         if (ok) return VysledekRezervace.Ok(r)
         // QR nejde ukázat → číslo se nesmí držet otevřené
         val zruseno = p.zrusQr(r.poradCis) is ProdejVysledek.Ok
-        return VysledekRezervace.SestaveniSelhalo((q as? ProdejVysledek.Ok)?.hodnota, zruseno)
+        return VysledekRezervace.SestaveniSelhalo((q as? ProdejVysledek.Ok)?.hodnota, zruseno, r)
     }
 
     /** T2b: zrušení rezervace (číslo propadne). */
