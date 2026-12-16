@@ -23,6 +23,9 @@ class JmenoX500 internal constructor(private val derJmena: ByteArray, private va
 
     internal val derSurove: ByteArray get() = derJmena
 
+    /** Jméno má aspoň jeden atribut [oid] (v libovolném RDN, s jakoukoli hodnotou). */
+    internal fun obsahuje(oid: String): Boolean = rdn.any { r -> r.any { it.oid == oid } }
+
     /**
      * Hodnota atributu [oid] pro kontrolu certifikátu FS (docs/37 kap. 6.2): null, když chybí, je víckrát
      * nebo není platný UTF8String, PrintableString či BMPString (striktně, vč. BMP bez surogátů).

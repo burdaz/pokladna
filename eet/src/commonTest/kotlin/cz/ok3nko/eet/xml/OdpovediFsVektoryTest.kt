@@ -61,6 +61,20 @@ class OdpovediFsVektoryTest {
     private val prostredi = listOf(EetEnvironment.PLAYGROUND, EetEnvironment.PRODUKCE)
 
     @Test
+    fun obnovenaKotvaPrvniNeplatnaKDatPrij() {
+        // ke D3: dvě kotvy se stejným subjektem, klíčem a SKI; první (stará) k dat_prij neplatí → použije se druhá
+        val v = OdpovediFsVektory.VEKTORY.single { it.nazev == "synt_kotva_obnovena" }
+        val (stara, nova) = OdpovediFsVektory.TEST_KOTVY.takeLast(2).map { b64 ->
+            Base64.decode(b64).let { Sha256.digest(it).naHex() to it }
+        }
+        fun over(vararg k: Pair<String, ByteArray>) =
+            OvereniOdpovediFs.over(text(v), EetEnvironment.PLAYGROUND, KotvyFs(k.toList(), emptySet()))
+        assertTrue(assertIs<PodpisOdpovedi.Overen>(over(stara, nova)).cnZnamy)
+        assertIs<PodpisOdpovedi.Overen>(over(nova, stara))
+        assertEquals(DuvodNeovereni.PLATNOST, assertIs<PodpisOdpovedi.Neoveren>(over(stara)).duvod)
+    }
+
+    @Test
     fun testovaciKotvyNacteny() {
         // všechny syntetické kotvy projdou pinem a parserem (žádná se tiše nevynechá)
         assertTrue(OdpovediFsVektory.TEST_KOTVY.size >= 7)

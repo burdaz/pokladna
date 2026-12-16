@@ -5,10 +5,12 @@ import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.crypto.HashRsa
 import cz.ok3nko.eet.crypto.OvereniPodpisuRsa
 import cz.ok3nko.eet.crypto.Sha256
+import cz.ok3nko.eet.xml.C14nVektory
 import cz.ok3nko.eet.xml.OdpovediFsVektory
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -69,6 +71,33 @@ class KotvyFsTest {
         assertTrue(hex64.matches(KotvyFs.PIN_ICA_PUBLIC_RSA_06_2022))
         for (o in KotvyFs.ZAKAZANE_OTISKY) assertTrue(hex64.matches(o), "ZAKAZANE_OTISKY: „$o“ není malá hex (64)")
         for (k in KotvyFs.VYCHOZI.kotvy) assertTrue(hex64.matches(k.otiskSha256))
+    }
+
+    @Test
+    fun zakazaneOtiskyNormalizovaneAVadneOdmitnute() {
+        // bz N3: velká písmena a dvojtečky (výstup openssl) se normalizují; jiný formát = výjimka, ne tiché minutí
+        val otisk = "b810009edeaf22f6004fb5951e4a10a17ee71e41ab207f912c086ef4cafbf93b"
+        val sDvojteckami = otisk.uppercase().chunked(2).joinToString(":")
+        val k = KotvyFs(emptyList(), setOf(sDvojteckami))
+        assertEquals(setOf(otisk), k.zakazaneOtisky.toSet())
+        for (vadny in listOf("", "b810", otisk + "00", otisk.replaceFirst('b', 'g'), " $otisk", "$otisk-")) {
+            assertFailsWith<IllegalArgumentException>(vadny) { KotvyFs(emptyList(), setOf(vadny)) }
+        }
+    }
+
+    @Test
+    fun subjektLeafPgBezAtributuFyzickeOsoby() {
+        // bz N2: givenName, surname, pseudonym se odmítají; skutečný leaf PG je nemá a projde
+        val a = Base64.decode(C14nVektory.ODPOVEDI.single { it.nazev == "a_prijato" }.b64).decodeToString()
+        val b64 = Regex("<wsse:BinarySecurityToken [^>]*>([^<]+)<").find(a)!!.groupValues[1]
+        val der = Base64.decode(b64)
+        val leaf = assertIs<VysledekDer.Ok>(DerCteni.certifikat(der, MAX_DER_CA_B)).udaje
+        for (oid in listOf("2.5.4.42", "2.5.4.4", "2.5.4.65")) assertTrue(!leaf.subjekt.obsahuje(oid), oid)
+        assertTrue(leaf.subjekt.obsahuje("2.5.4.10"))
+        val ok = assertIs<VysledekCertifikatuFs.Ok>(
+            KontrolaCertifikatuFs.over(der, OdpovediFsVektory.DAT_PRIJ_A, KotvyFs.VYCHOZI),
+        )
+        assertEquals(EetEnvironment.PLAYGROUND, ok.prostredi)
     }
 
     @Test

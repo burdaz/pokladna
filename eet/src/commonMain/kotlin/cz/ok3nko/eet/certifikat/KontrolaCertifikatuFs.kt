@@ -21,12 +21,12 @@ internal sealed interface VysledekCertifikatuFs {
  * 1. DER (strukturálně, [DerCteni], limit [MAX_DER_CA_B]) → `CERTIFIKAT`;
  * 2. zakázaný otisk, vydavatel = subjekt kotvy (DER) a AKI = SKI kotvy, algoritmus sha256/384/512WithRSAEncryption
  *    (parametry NULL nebo chybí; PSS ne; vnější = vnitřní hlídá parser), podpis `tbsCertificate` klíčem kotvy
- *    → `VYDAVATEL`;
+ *    → `VYDAVATEL`; z kotev se shodným subjektem a SKI se použije první, jejíž klíč podpis ověří a která platí;
  * 3. kotva i certifikát platí k [cas], obě meze včetně (R8) → `PLATNOST`;
  * 4. ne CA, keyUsage s digitalSignature (jiné bity nevadí), RSA 2048–4096, bez neznámých kritických rozšíření
  *    → `CERTIFIKAT`;
  * 5. O = „Generální finanční ředitelství“, organizationIdentifier = NTRCZ-72080043 (každý právě 1×, přesně),
- *    OID politiky [OID_POLITIKY_GFR] → `SUBJEKT`;
+ *    OID politiky [OID_POLITIKY_GFR], bez givenName/surname/pseudonym → `SUBJEKT`;
  * 6. CN: přesně CN prostředí → [VysledekCertifikatuFs.Ok.prostredi], jinak null (neznámé).
  *
  * Revokace se nekontroluje (R7), nouzově [KotvyFs.zakazaneOtisky].
@@ -45,6 +45,9 @@ internal object KontrolaCertifikatuFs {
     private const val OID_ORG_ID = "2.5.4.97"
     private const val OTISK_V_DETAILU = 16
 
+    /** givenName, surname, pseudonym. */
+    private val OID_OSOBA = listOf("2.5.4.42", "2.5.4.4", "2.5.4.65")
+
     private val HASH_PODPISU = mapOf(
         "1.2.840.113549.1.1.11" to HashRsa.SHA256,
         "1.2.840.113549.1.1.12" to HashRsa.SHA384,
@@ -56,19 +59,23 @@ internal object KontrolaCertifikatuFs {
         if (r !is VysledekDer.Ok) return chyba(DuvodNeovereni.CERTIFIKAT, "DER ${(r as VysledekDer.Chyba).duvod}")
         val leaf = r.udaje
         val kratky = "otisk ${leaf.otiskSha256.take(OTISK_V_DETAILU)}"
-        val kotva = kotvy.kotvy.firstOrNull { k ->
+        // všechny kotvy se shodným subjektem a AKI = SKI (např. obnovená kotva se stejným klíčem); vybere se první,
+        // jejíž klíč podpis ověří a která platí k [cas] (ke D3)
+        val kandidati = kotvy.kotvy.filter { k ->
             val aki = leaf.akiSurove
             leaf.vydavatel.derSurove.contentEquals(k.subjekt.derSurove) && aki != null && aki.contentEquals(k.skiSurove)
         }
+        val podepsane = kandidati.filter { podepsanoKotvou(leaf, it) }
+        val kotva = podepsane.firstOrNull { cas in it.platnyOd..it.platnyDo }
         val chyba = when {
             leaf.otiskSha256 in kotvy.zakazaneOtisky -> chyba(DuvodNeovereni.VYDAVATEL, "zakázaný $kratky")
 
-            kotva == null -> chyba(DuvodNeovereni.VYDAVATEL, popisVydavatele(leaf))
+            kandidati.isEmpty() -> chyba(DuvodNeovereni.VYDAVATEL, popisVydavatele(leaf))
 
-            !podepsanoKotvou(leaf, kotva) ->
+            podepsane.isEmpty() ->
                 chyba(DuvodNeovereni.VYDAVATEL, "podpis vydavatelem neplatný, ${popisVydavatele(leaf)}")
 
-            cas !in kotva.platnyOd..kotva.platnyDo -> chyba(DuvodNeovereni.PLATNOST, "kotva neplatí k dat_prij")
+            kotva == null -> chyba(DuvodNeovereni.PLATNOST, "kotva neplatí k dat_prij")
 
             cas !in leaf.platnyOd..leaf.platnyDo -> chyba(DuvodNeovereni.PLATNOST, "$kratky neplatí k dat_prij")
 
@@ -93,12 +100,16 @@ internal object KontrolaCertifikatuFs {
         return proc?.let { p -> chyba(DuvodNeovereni.CERTIFIKAT, "$kratky $p") }
     }
 
-    /** Krok 5: O, organizationIdentifier (každý právě 1×, přesně) a OID politiky GFŘ. */
+    /**
+     * Krok 5: O, organizationIdentifier (každý právě 1×, přesně), OID politiky GFŘ a subjekt bez atributů fyzické
+     * osoby (givenName, surname, pseudonym – certifikát zaměstnance GFŘ od téže CA, bz N2).
+     */
     private fun chybaSubjektu(leaf: X509Udaje, kratky: String): VysledekCertifikatuFs.Chyba? {
         val proc = when {
             leaf.subjekt.atribut(OID_O) != O_GFR -> "O"
             leaf.subjekt.atribut(OID_ORG_ID) != ORG_ID_GFR -> "organizationIdentifier"
             OID_POLITIKY_GFR !in leaf.politiky -> "bez OID politiky GFŘ"
+            OID_OSOBA.any { leaf.subjekt.obsahuje(it) } -> "atribut fyzické osoby"
             else -> null
         }
         return proc?.let { p -> chyba(DuvodNeovereni.SUBJEKT, "$kratky $p") }

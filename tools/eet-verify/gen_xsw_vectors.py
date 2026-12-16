@@ -32,6 +32,8 @@ Očekávání = verdikt nezávislého Pythonu (hrubý tvar); u pojmenovaných na
 deterministické (--kontrola je vyrobí znovu a porovná se souborem).
 
 Klíče syntetických certifikátů jsou efemérní (nikam se neukládají), výstup proto není deterministický (mimo MUTACE).
+**Regenerace přepíše všechny syntetické vektory** (nové klíče a certifikáty): znamená nové review vektorů
+a `--kontrola`. Generovat jen při změně profilu ověření nebo kotev, ne kvůli kosmetice.
 
 `--kontrola`: pro každý vektor a mutaci nezávislé přísné ověření (lxml exc-c14n, cryptography) v obou prostředích =
 hrubý tvar očekávání v souboru (OVEREN, OVEREN_CN_NEZNAME, JINE_PROSTREDI, NEOVEREN); tatáž očekávání (přesně,
@@ -359,6 +361,8 @@ def _verdikt(raw, kotvy, prostredi):  # noqa: C901 – kroky v pořadí návrhu
     cas = cas_prisne(hl[0].get('dat_prij'))
     if cas is None:
         ne('dat_prij')
+    if not (hl[0].get('uuid_zpravy') or '').strip(' \t\r\n'):
+        ne('uuid_zpravy')
 
     def aki(c):
         try:
@@ -376,18 +380,25 @@ def _verdikt(raw, kotvy, prostredi):  # noqa: C901 – kroky v pořadí návrhu
                  aki(leaf) is not None and aki(leaf) == ski(k)]
     if not kandidati:
         ne('vydavatel')
-    kotva = kandidati[0]
     if leaf.signature_algorithm_oid not in PODPIS_VYDAVATELE or \
             b''.join(der_deti(der_obsah(vnejsi))[1:]) not in PARAMETRY_RSA:
         ne('algoritmus vydavatele')
-    try:
-        kotva.public_key().verify(leaf.signature, leaf.tbs_certificate_bytes, padding.PKCS1v15(),
+
+    def podepsala(k):
+        try:
+            k.public_key().verify(leaf.signature, leaf.tbs_certificate_bytes, padding.PKCS1v15(),
                                   leaf.signature_hash_algorithm)
-    except Exception:  # noqa: BLE001
+            return True
+        except Exception:  # noqa: BLE001
+            return False
+
+    # první kotva se shodným subjektem a SKI, jejíž klíč podpis ověří a která platí k dat_prij (ke D3)
+    podepsane = [k for k in kandidati if podepsala(k)]
+    if not podepsane:
         ne('podpis vydavatele')
-    for c in (kotva, leaf):
-        if not c.not_valid_before_utc <= cas <= c.not_valid_after_utc:
-            ne('platnost')
+    platne = [k for k in podepsane if k.not_valid_before_utc <= cas <= k.not_valid_after_utc]
+    if not platne or not leaf.not_valid_before_utc <= cas <= leaf.not_valid_after_utc:
+        ne('platnost')
     try:
         if leaf.extensions.get_extension_for_class(x509.BasicConstraints).value.ca:
             ne('CA')
@@ -414,6 +425,8 @@ def _verdikt(raw, kotvy, prostredi):  # noqa: C901 – kroky v pořadí návrhu
         politiky = []
     if OID_POLITIKY_GFR not in politiky:
         ne('OID politiky')
+    if any(leaf.subject.get_attributes_for_oid(o) for o in (NameOID.GIVEN_NAME, NameOID.SURNAME, NameOID.PSEUDONYM)):
+        ne('atribut fyzické osoby')
     cn = leaf.subject.get_attributes_for_oid(NameOID.COMMON_NAME)
     env = {CN_PG: 'PLAYGROUND', CN_PRODUKCE: 'PRODUKCE'}.get(cn[0].value) if len(cn) == 1 else None
     if env is not None and env != prostredi:
@@ -1140,7 +1153,16 @@ def generuj(koren_der):
         ('synt_cn_velka_mala', 'CN playground velkými písmeny → neznámé', subjekt((CN_PG.upper(), u8)), NZ, NZ),
         ('synt_cn_printable_produkce', 'CN produkce jako PrintableString', subjekt((CN_PRODUKCE, pr_s)), JP, PR),
         ('synt_cn_bmp', 'CN playground jako BMPString (docs/31: CN jen UTF8String/PrintableString → vadný DER)',
-         subjekt((CN_PG, bmp)), 'NEOVEREN_PODPIS', 'NEOVEREN_PODPIS'),
+         subjekt((CN_PG, bmp)), 'NEOVEREN_CERTIFIKAT', 'NEOVEREN_CERTIFIKAT'),
+        ('synt_given_name', 'subjekt s givenName (fyzická osoba, bz N2)',
+         x509.Name(list(jmeno(CN_PG)) + [x509.NameAttribute(NameOID.GIVEN_NAME, 'Jan')]),
+         'NEOVEREN_SUBJEKT', 'NEOVEREN_SUBJEKT'),
+        ('synt_surname', 'subjekt se surname (fyzická osoba, bz N2)',
+         x509.Name(list(jmeno(CN_PG)) + [x509.NameAttribute(NameOID.SURNAME, 'Novak')]),
+         'NEOVEREN_SUBJEKT', 'NEOVEREN_SUBJEKT'),
+        ('synt_pseudonym', 'subjekt s pseudonym (bz N2)',
+         x509.Name(list(jmeno(CN_PG)) + [x509.NameAttribute(NameOID.PSEUDONYM, 'X')]),
+         'NEOVEREN_SUBJEKT', 'NEOVEREN_SUBJEKT'),
     ]:
         c, k = leaf(kotva, kk, cas, subjekt=sub)
         vektory.append((nazev, popis, 'TEST', pg, pr, True, None, podepis_surove(raw, k, der_certifikatu(c))))
@@ -1153,7 +1175,7 @@ def generuj(koren_der):
         ('synt_alg_param_jine', 'parametry podpisu vydavatele prázdná SEQUENCE', b'\x30\x00', b'\x30\x00',
          'NEOVEREN_VYDAVATEL', 'NEOVEREN_VYDAVATEL', True),
         ('synt_alg_param_nesoulad', 'vnitřní AlgorithmIdentifier s NULL, vnější bez parametrů (vadný DER)',
-         b'\x05\x00', b'', 'NEOVEREN_PODPIS', 'NEOVEREN_PODPIS', False),
+         b'\x05\x00', b'', 'NEOVEREN_CERTIFIKAT', 'NEOVEREN_CERTIFIKAT', False),
     ]:
         c, k = leaf(kotva, kk, cas)
         d = preparametruj(der_certifikatu(c), kk, hashes.SHA512, vnitrni, vnejsi)
@@ -1188,6 +1210,8 @@ def generuj(koren_der):
          'NEOVEREN_STRUKTURA', 'NEOVEREN_STRUKTURA'),
         ('synt_body_bez_test', 'podepsané Body bez atributu test (test = false)', dict(), [(b' test="true"', b'')],
          PG, JP),
+        ('synt_body_uuid_chybi', 'podepsané Body bez uuid_zpravy (uuid povinné, op 2)', dict(),
+         [(re.search(rb' uuid_zpravy="[^"]+"', raw).group(0), b'')], 'NEOVEREN_STRUKTURA', 'NEOVEREN_STRUKTURA'),
     ]:
         c, k = leaf(kotva, kk, cas, **kw)
         vektory.append((nazev, popis, 'TEST', pg, pr, True, None,
@@ -1201,7 +1225,16 @@ def generuj(koren_der):
         pg, pr = ('OVEREN', 'JINE_PROSTREDI') if podepsana else ('NEOVEREN_CHYBI', 'NEOVEREN_CHYBI')
         vektory.append((nazev, 'skutečná odpověď PG (krok 0)', 'ICA', pg, pr, podepsana, nazev, None))
 
-    test_kotvy = [kotva, prosla, kotva2, kotva_do, kotva_do_m, kotva_od, kotva_od_p]
+    # -------- obnovená kotva: dvě kotvy se stejným subjektem, klíčem a SKI; první (stará) k dat_prij neplatí (ke D3)
+    obnovena_stara, kob = ca('TEST CA obnovena', datetime.datetime(2024, 1, 1, tzinfo=UTC),
+                             datetime.datetime(2026, 6, 1, tzinfo=UTC))
+    obnovena_nova, _ = ca('TEST CA obnovena', datetime.datetime(2026, 5, 1, tzinfo=UTC),
+                          datetime.datetime(2030, 1, 1, tzinfo=UTC), klic=kob)
+    c, k = leaf(obnovena_nova, kob, cas)
+    vektory.append(('synt_kotva_obnovena', 'stará kotva (neplatí k dat_prij) před obnovenou se stejným klíčem',
+                    'TEST', PG, JP, True, None, podepis_surove(raw, k, der_certifikatu(c))))
+
+    test_kotvy = [kotva, prosla, kotva2, kotva_do, kotva_do_m, kotva_od, kotva_od_p, obnovena_stara, obnovena_nova]
     muts = mutace(raw, [ica])
     kontrola_vektoru(vektory, [ica], test_kotvy)
     kontrola_mutaci(muts, raw, [ica])
@@ -1277,7 +1310,8 @@ def vystup(vektory, test_kotvy, koren_der, cas, muts, zaklad_sha):
     p('')
     p('    /**')
     p('     * Syntetické kotvy (DER, Base64): platná, prošlá k [DAT_PRIJ_A], druhá se jménem první, meze platnosti')
-    p('     * k [DAT_PRIJ_A] (notAfter =, −1 s, notBefore =, +1 s); klíče zanikly s generátorem.')
+    p('     * k [DAT_PRIJ_A] (notAfter =, −1 s, notBefore =, +1 s), obnovená kotva (stará neplatná, pak nová se stejným')
+    p('     * klíčem); klíče zanikly s generátorem.')
     p('     */')
     p('    val TEST_KOTVY: List<String> = listOf(')
     for c in test_kotvy:

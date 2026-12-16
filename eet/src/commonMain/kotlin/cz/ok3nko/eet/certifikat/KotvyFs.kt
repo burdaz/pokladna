@@ -8,15 +8,18 @@ import kotlin.io.encoding.Base64
  * každá pinovaná otiskem SHA-256 DER. Certifikát FS musí být podepsaný klíčem jedné z nich (cesta délky 1,
  * kontroluje [KontrolaCertifikatuFs]).
  *
- * Konstruktor je `internal` (vzor [ZnameCa], bz d7): jiné kotvy jen v testech `eet`. Kotva, jejíž DER nejde
- * přečíst nebo nesedí s pinem, se vynechá (fail-closed: bez kotvy nic neověří); `KotvyFsTest` hlídá, že
- * [VYCHOZI] má všechny.
+ * Konstruktor je `internal` (vzor [ZnameCa], bz d7): jiné kotvy jen v testech `eet`. V konstruktoru se kotva,
+ * jejíž DER nejde přečíst nebo nesedí s pinem, tiše vynechá (fail-closed, jen pro testy). [VYCHOZI] je přísné:
+ * nenačtená vestavěná kotva je chyba programu a vyhodí výjimku (ověření ji převede na `Neoveren(INTERNI)`).
  *
- * Výměna vydavatele (docs/37 kap. 6.6): novou mezilehlou doplnit sem hned po zveřejnění v PG-CZ/PR-CZ kap. 3.3,
- * do docs/02 a do vektorů (`tools/eet-verify/vektory/kotvy-ica`); kotvy platí ještě ≥ 12 měsíců (checklist `21`).
+ * Výměna vydavatele (docs/37 kap. 6.6): novou mezilehlou doplnit sem hned po zveřejnění v PG-CZ/PR-CZ kap. 3.3
+ * a do docs/02 (AIA URL + pin; DER lokálně mimo git, .gitignore `*.der`); kotvy platí ještě ≥ 12 měsíců
+ * (checklist `21`).
  *
  * @param kotvy dvojice (pin = SHA-256 DER malá hex, DER).
- * @param zakazaneOtisky otisky SHA-256 (malá hex) certifikátů FS, které se odmítnou (nouzová cesta bez revokace, R7).
+ * @param zakazaneOtisky otisky SHA-256 certifikátů FS, které se odmítnou (nouzová cesta bez revokace, R7); hex
+ *   s velkými i malými písmeny, volitelně s dvojtečkami – normalizuje se na malá hex bez oddělovačů. Jiný formát
+ *   (ne 64 hex číslic) → [IllegalArgumentException], aby nouzová cesta nemohla tiše selhat.
  */
 class KotvyFs internal constructor(kotvy: List<Pair<String, ByteArray>>, zakazaneOtisky: Set<String>) {
 
@@ -28,7 +31,7 @@ class KotvyFs internal constructor(kotvy: List<Pair<String, ByteArray>>, zakazan
         },
     )
 
-    internal val zakazaneOtisky: Set<String> = NemennaMnozina(zakazaneOtisky)
+    internal val zakazaneOtisky: Set<String> = NemennaMnozina(zakazaneOtisky.map { normalizujOtisk(it) })
 
     override fun toString(): String = "KotvyFs(${kotvy.size})"
 
@@ -42,7 +45,7 @@ class KotvyFs internal constructor(kotvy: List<Pair<String, ByteArray>>, zakazan
 
         /**
          * DER z AIA `http://s.ica.cz/pca22_rsa.cer` a `https://www.ica.cz/…/pca22_rsa.der` (bajtově shodné,
-         * 16. 12. 2026); kopie v `tools/eet-verify/vektory/kotvy-ica/pca22_rsa.der`.
+         * 16. 12. 2026); AIA URL + pin; DER lokálně mimo git (.gitignore `*.der`).
          */
         private const val ICA_PUBLIC_RSA_06_2022 =
             "MIIHGDCCBQCgAwIBAgIEBfXlJzANBgkqhkiG9w0BAQsFADB4MSEwHwYDVQQDDBhJLkNBIFJvb3QgQ0EvUlNBIDA1LzIwMjIxLTAr" +
@@ -71,11 +74,26 @@ class KotvyFs internal constructor(kotvy: List<Pair<String, ByteArray>>, zakazan
                 "DR14H4qvROE989jpSUK6AVKWvjbOtEWbgTgfL9yqDiCkt+MBxcoHExK1fJ4MOzQq7s33FOt458gmfPbWVxeB3LWtyIaNnG8N+4rk" +
                 "cOqG9wgw7R9oTlTVHzkD7JPr9pY="
 
+        /**
+         * Vestavěné kotvy. Přístup vyhodí [IllegalStateException], když se kterákoli vestavěná kotva nenačte
+         * (pin, parser), a [IllegalArgumentException] při vadném formátu [ZAKAZANE_OTISKY] – chyba programu, ne
+         * odpovědi; `OvereniOdpovediFs.over` ji převede na `Neoveren(INTERNI)`.
+         */
         val VYCHOZI: KotvyFs by lazy {
-            KotvyFs(
-                listOf(PIN_ICA_PUBLIC_RSA_06_2022 to Base64.decode(ICA_PUBLIC_RSA_06_2022)),
-                ZAKAZANE_OTISKY,
-            )
+            val vestavene = listOf(PIN_ICA_PUBLIC_RSA_06_2022 to Base64.decode(ICA_PUBLIC_RSA_06_2022))
+            val k = KotvyFs(vestavene, ZAKAZANE_OTISKY)
+            check(k.kotvy.size == vestavene.size) { "vestavěná kotva FS se nenačetla" }
+            k
+        }
+
+        private const val DELKA_OTISKU = 64
+        private val HEX = Regex("[0-9a-f]+")
+
+        /** Malá hex bez dvojteček; jiný formát než 64 hex číslic → [IllegalArgumentException]. */
+        private fun normalizujOtisk(otisk: String): String {
+            val n = otisk.replace(":", "").lowercase()
+            require(n.length == DELKA_OTISKU && HEX.matches(n)) { "zakázaný otisk není SHA-256 hex" }
+            return n
         }
     }
 }
