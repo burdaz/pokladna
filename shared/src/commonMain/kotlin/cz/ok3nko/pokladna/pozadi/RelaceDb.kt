@@ -21,7 +21,7 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * [RelacePokladny] nad skutečnou DB (docs/32 kap. 8.1). Stav začíná `Neotevreno`; DB se otevírá až na výslovný
- * pokyn: první viditelnost aplikace ([poPrvnimPopredi]), onboarding ([otevri]) nebo worker ([otevriProPozadi]).
+ * pokyn: první viditelnost aplikace ([znovuOtevrit]), onboarding ([otevri]) nebo worker ([otevriProPozadi]).
  * Otevření je serializované zámkem a ve stavu `Otevreno` vrací existující `Ok` (nikdy druhé `PokladnaCore`).
  *
  * [otevriCore] staví `OtevreniParametry` (jen `di/ModulyProstredi.kt`, P3). Logy: jen `simpleName` a kódy.
