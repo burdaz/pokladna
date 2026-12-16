@@ -8,8 +8,9 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class NavodCasu { ANDROID, IOS }
 
 /**
- * Otevření systémového nastavení data a času (docs/36 kap. 2.1). Rozhraní v Koinu registruje jen platformní modul
- * (Android drží `Context`); bez registrace UI ukáže jen textový návod.
+ * Otevření systémového nastavení data a času (docs/36 kap. 2.1). Rozhraní v Koinu registruje jen platformní modul;
+ * bez registrace UI nepředstírá žádnou cestu (jen texty pruhů). Implementace nedrží `Context`: platformní kontext
+ * (na Androidu Activity) předává Composable při každém volání ([platformniKontext]).
  */
 interface SpousteciNastaveni {
     /** `true` = platforma umí nastavení otevřít (Android); iOS jen textový návod, bez tlačítka. */
@@ -17,8 +18,8 @@ interface SpousteciNastaveni {
 
     val navod: NavodCasu
 
-    /** `false` = nepodařilo se otevřít (UI ukáže návod). Nikdy nevyhazuje. */
-    fun otevriNastaveniCasu(): Boolean
+    /** `false` = nepodařilo se otevřít (UI ukáže návod). Chyby systému neprosakují ven (vrací `false`). */
+    fun otevriNastaveniCasu(kontext: Any?): Boolean
 }
 
 /** Co UI ukáže u času: tlačítko „Nastavit čas“ a/nebo textový návod (`null` = bez návodu). */
@@ -28,20 +29,21 @@ data class NastaveniCasuUi(val tlacitko: Boolean = false, val navod: NavodCasu? 
     }
 }
 
-/** Stav a akce „Nastavit čas“ společné pro Prodej a Stav EET; doménu nerozhoduje. */
+/** Stav a akce „Nastavit čas“ společné pro Prodej a Stav EET; doménu nerozhoduje a nedrží kontext. */
 class OvladaniNastaveniCasu(private val spoustec: SpousteciNastaveni?) {
     private val _ui = MutableStateFlow(vypocti(selhalo = false))
     val ui: StateFlow<NastaveniCasuUi> = _ui.asStateFlow()
 
     private fun vypocti(selhalo: Boolean): NastaveniCasuUi {
         val tlacitko = spoustec?.lzeOtevrit == true
-        val navod = if (!tlacitko || selhalo) spoustec?.navod ?: NavodCasu.ANDROID else null
+        // bez spouštěče žádný návod (nesmí se ukázat cesta cizí platformy)
+        val navod = if (!tlacitko || selhalo) spoustec?.navod else null
         return NastaveniCasuUi(tlacitko, navod)
     }
 
-    /** Tlačítko „Nastavit čas“: při neúspěchu (nebo bez launcheru) se ukáže návod. */
-    fun otevri() {
-        val ok = spoustec?.otevriNastaveniCasu() == true
+    /** Tlačítko „Nastavit čas“: při neúspěchu se ukáže návod. [kontext] se jen předá, nikam se neukládá. */
+    fun otevri(kontext: Any?) {
+        val ok = spoustec?.otevriNastaveniCasu(kontext) == true
         _ui.value = vypocti(selhalo = !ok)
     }
 }

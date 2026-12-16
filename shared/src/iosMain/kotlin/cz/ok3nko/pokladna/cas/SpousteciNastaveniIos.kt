@@ -8,7 +8,7 @@ internal class SpousteciNastaveniIos : SpousteciNastaveni {
     override val lzeOtevrit: Boolean = false
     override val navod: NavodCasu = NavodCasu.IOS
 
-    override fun otevriNastaveniCasu(): Boolean = false
+    override fun otevriNastaveniCasu(kontext: Any?): Boolean = false
 }
 
 /** Platformní modul iOS: jen vazba [SpousteciNastaveni] (přidává se do grafu `Povoleno` jako dodatečný modul). */

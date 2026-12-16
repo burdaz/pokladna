@@ -207,7 +207,8 @@ class ProdejViewModel(
             prijato = l.prijato,
             chyba = (sp as? StavProdeje.Selhal)?.vysledek?.naChybu(),
             hotovoId = (sp as? StavProdeje.Hotovo)?.trzba?.id,
-            predvolbyVse = l.predvolbyVse,
+            // sheet jen při povoleném prodeji (po ztrátě připravenosti se sám skryje)
+            predvolbyVse = l.predvolbyVse && e.pripravenost?.prodejPovolen == true,
             nastaveniCasu = nc,
         )
     }
@@ -309,7 +310,7 @@ class ProdejViewModel(
     // --- stavy ---
 
     /** „Nastavit čas“: otevře systémové nastavení, jinak se ukáže návod. */
-    fun nastavitCas() = nastaveniCasu.otevri()
+    fun nastavitCas(kontext: Any?) = nastaveniCasu.otevri(kontext)
 
     fun otevriPredvolby() = lokalni.update { it.copy(predvolbyVse = true) }
 

@@ -81,8 +81,12 @@ internal fun ProdejPruhy(
             when (p) {
                 is PruhProdeje.Fronta -> PruhFronty(p)
 
-                is PruhProdeje.CasVarovani ->
-                    StavovyPruh(UrovenStavu.VAROVANI, textCasu(Res.string.time_warning, p.odchylkaS, p.napoveda))
+                is PruhProdeje.CasVarovani -> PruhCasuSAkci(
+                    textCasu(Res.string.time_warning, p.odchylkaS, p.napoveda),
+                    nastaveniCasu,
+                    onNastavitCas,
+                    UrovenStavu.VAROVANI,
+                )
 
                 is PruhProdeje.CasPosledniMereni -> PruhCasuSAkci(
                     textCasu(Res.string.time_last_measurement, p.odchylkaS, p.napoveda),
@@ -96,7 +100,8 @@ internal fun ProdejPruhy(
                     onNastavitCas,
                 )
 
-                PruhProdeje.CasPotvrzen -> StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.time_confirmed))
+                PruhProdeje.CasPotvrzen ->
+                    PruhCasuSAkci(stringResource(Res.string.time_confirmed), nastaveniCasu, onNastavitCas)
 
                 is PruhProdeje.Upozorneni -> PruhUpozorneni(p.upozorneni, onZavriUpozorneni)
             }
@@ -106,10 +111,15 @@ internal fun ProdejPruhy(
 
 /** Pruh času s tlačítkem „Nastavit čas“ (Android) a/nebo textovým návodem (iOS, selhání otevření). */
 @Composable
-private fun PruhCasuSAkci(text: String, nastaveni: NastaveniCasuUi, onNastavit: () -> Unit) {
+private fun PruhCasuSAkci(
+    text: String,
+    nastaveni: NastaveniCasuUi,
+    onNastavit: () -> Unit,
+    uroven: UrovenStavu = UrovenStavu.CHYBA,
+) {
     val navod = nastaveni.navod?.let { stringResource(textNavoduCasu(it)) }
     StavovyPruh(
-        UrovenStavu.CHYBA,
+        uroven,
         if (navod == null) text else "$text $navod",
         akce = if (nastaveni.tlacitko) stringResource(Res.string.time_open_settings) else null,
         onAkce = if (nastaveni.tlacitko) onNastavit else null,

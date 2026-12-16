@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cz.ok3nko.pokladna.cas.platformniKontext
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -16,13 +17,14 @@ fun StavEetRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.priNavratuDoPopredi() }
-    val akce = remember(viewModel) {
+    val kontext = platformniKontext()
+    val akce = remember(viewModel, kontext) {
         StavEetAkce(
             onZpet,
             viewModel::odeslatNyni,
             viewModel::zkusitZnovu,
             onImportovatCertifikat,
-            viewModel::nastavitCas,
+            { viewModel.nastavitCas(kontext) },
         )
     }
     StavEetObsah(uiState, akce)

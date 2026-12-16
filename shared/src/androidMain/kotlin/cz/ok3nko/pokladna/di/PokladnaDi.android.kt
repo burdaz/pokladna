@@ -29,7 +29,7 @@ fun startPokladnaDi(app: Application, dodatecneModuly: List<Module> = emptyList(
                     single { logovani }
                     single { logovani.logger }
                 }
-                includes(platformniModulPovoleno(stav, platformaDb, dodatecneModuly + modulNastaveniCasu(app)))
+                includes(platformniModulPovoleno(stav, platformaDb, listOf(modulNastaveniCasu()) + dodatecneModuly))
             }
         },
     )

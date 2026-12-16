@@ -19,6 +19,8 @@ import kotlinx.coroutines.test.TestScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class NastaveniCasuTest {
@@ -28,9 +30,11 @@ class NastaveniCasuTest {
         private val vysledek: Boolean = true,
     ) : SpousteciNastaveni {
         var otevreno = 0
+        var posledniKontext: Any? = null
 
-        override fun otevriNastaveniCasu(): Boolean {
+        override fun otevriNastaveniCasu(kontext: Any?): Boolean {
             otevreno++
+            posledniKontext = kontext
             return vysledek
         }
     }
@@ -39,8 +43,14 @@ class NastaveniCasuTest {
         override val predvolby: StateFlow<List<Predvolba>> = MutableStateFlow(p.toList())
     }
 
-    private fun TestScope.prodej(s: SpousteciNastaveni?, predvolby: List<Predvolba> = emptyList()): ProdejViewModel {
-        val zdroj = FakeZdroj(FakeJadro())
+    private val med = Predvolba(1, "Med", Halere(18_000))
+
+    private fun TestScope.prodej(
+        s: SpousteciNastaveni?,
+        jadro: Boolean = true,
+        predvolby: List<Predvolba> = emptyList(),
+    ): ProdejViewModel {
+        val zdroj = if (jadro) FakeZdroj(FakeJadro()) else FakeZdroj()
         return ProdejViewModel(
             zdroj,
             ProdejRelace(zdroj, backgroundScope),
@@ -59,11 +69,13 @@ class NastaveniCasuTest {
     }
 
     @Test
-    fun tlacitkoVolaOtevreniAPriUspechuNavodNeukaze() {
+    fun tlacitkoVolaOtevreniSKontextemAPriUspechuNavodNeukaze() {
         val f = FakeSpousteci()
+        val kontext = Any()
         val o = OvladaniNastaveniCasu(f)
-        o.otevri()
+        o.otevri(kontext)
         assertEquals(1, f.otevreno)
+        assertSame(kontext, f.posledniKontext)
         assertEquals(NastaveniCasuUi(tlacitko = true, navod = null), o.ui.value)
     }
 
@@ -71,7 +83,7 @@ class NastaveniCasuTest {
     fun priNeuspechuSeUkazeNavodATlacitkoZustane() {
         val f = FakeSpousteci(vysledek = false)
         val o = OvladaniNastaveniCasu(f)
-        o.otevri()
+        o.otevri(null)
         assertEquals(1, f.otevreno)
         assertEquals(NastaveniCasuUi(tlacitko = true, navod = NavodCasu.ANDROID), o.ui.value)
     }
@@ -83,18 +95,28 @@ class NastaveniCasuTest {
     }
 
     @Test
-    fun bezLauncheruJenNavod() {
+    fun bezLauncheruNicNepredstira() {
         val o = OvladaniNastaveniCasu(null)
-        assertFalse(o.ui.value.tlacitko)
-        assertEquals(NavodCasu.ANDROID, o.ui.value.navod)
+        assertEquals(NastaveniCasuUi.Zadne, o.ui.value)
+        o.otevri(null)
+        assertEquals(NastaveniCasuUi.Zadne, o.ui.value)
     }
 
     @Test
-    fun prodejViewModelPredaAkciALaunchera() = testVm {
+    fun prodejViewModelPoUspechuNavodNeukaze() = testVm {
+        val f = FakeSpousteci()
+        val vm = prodej(f)
+        vm.nastavitCas(null)
+        assertEquals(1, f.otevreno)
+        assertNull(vm.uiState.value.nastaveniCasu.navod)
+    }
+
+    @Test
+    fun prodejViewModelPredaAkciAPriNeuspechuUkazeNavod() = testVm {
         val f = FakeSpousteci(vysledek = false)
         val vm = prodej(f)
         assertTrue(vm.uiState.value.nastaveniCasu.tlacitko)
-        vm.nastavitCas()
+        vm.nastavitCas(null)
         assertEquals(1, f.otevreno)
         assertEquals(NavodCasu.ANDROID, vm.uiState.value.nastaveniCasu.navod)
     }
@@ -105,15 +127,14 @@ class NastaveniCasuTest {
         val z = FakeZdroj(FakeJadro())
         val vm = StavEetViewModel(z, SestaveniInfo(overeneProTest(true)), RucniOdeslani(z, backgroundScope), f)
         assertTrue(vm.uiState.value.nastaveniCasu.tlacitko)
-        vm.nastavitCas()
+        vm.nastavitCas(null)
         assertEquals(1, f.otevreno)
         assertEquals(NavodCasu.ANDROID, vm.uiState.value.nastaveniCasu.navod)
     }
 
     @Test
     fun predvolbySheetSeOtevreAZavre() = testVm {
-        val med = Predvolba(1, "Med", Halere(18_000))
-        val vm = prodej(null, listOf(med))
+        val vm = prodej(null, predvolby = listOf(med))
         assertFalse(vm.uiState.value.predvolbyVse)
         vm.otevriPredvolby()
         assertTrue(vm.uiState.value.predvolbyVse)
@@ -123,11 +144,20 @@ class NastaveniCasuTest {
 
     @Test
     fun tuknutiNaPredvolbuZavreSheet() = testVm {
-        val med = Predvolba(1, "Med", Halere(18_000))
-        val vm = prodej(null, listOf(med))
+        val vm = prodej(null, predvolby = listOf(med))
         vm.otevriPredvolby()
         vm.pridejPredvolbu(med)
         assertFalse(vm.uiState.value.predvolbyVse)
         assertEquals(1, vm.uiState.value.kosik.size)
+    }
+
+    @Test
+    fun bezPovolenehoProdejeSeSheetNeukazeAPredvolbaNicNepridava() = testVm {
+        val vm = prodej(null, jadro = false, predvolby = listOf(med))
+        assertFalse(vm.uiState.value.prodejDostupny)
+        vm.otevriPredvolby()
+        assertFalse(vm.uiState.value.predvolbyVse)
+        vm.pridejPredvolbu(med)
+        assertTrue(vm.uiState.value.kosik.isEmpty())
     }
 }

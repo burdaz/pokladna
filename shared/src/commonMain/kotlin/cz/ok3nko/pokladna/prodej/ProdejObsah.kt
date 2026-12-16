@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.FlowRowOverflow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -326,25 +325,18 @@ private fun KosikRadky(uiState: ProdejUiState, akce: ProdejAkce) {
 }
 
 /** Nejvýš 2 řady (2 × 56 dp + mezera); zbytek za tlačítkem „Další“ (sheet se všemi), číselník zůstává celý vidět. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Predvolby(uiState: ProdejUiState, akce: ProdejAkce) {
     if (uiState.predvolby.isEmpty()) return
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2),
-        verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2),
-        maxLines = PREDVOLBY_RAD,
-        overflow = FlowRowOverflow.expandIndicator {
-            OutlinedButton(
-                onClick = akce.onDalsiPredvolby,
-                modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
-            ) {
-                Text(text = stringResource(Res.string.sale_presets_more), style = MaterialTheme.typography.labelMedium)
-            }
-        },
-    ) {
+    // vlastní rozložení (PredvolbyRozlozeni.kt): předvolby, poslední dítě je „Další“ (vidět jen při přetečení)
+    RadyPredvoleb(PREDVOLBY_RAD, PokladnaTheme.rozmery.mezera / 2, Modifier.fillMaxWidth()) {
         uiState.predvolby.forEach { p -> TlacitkoPredvolby(p, uiState.prodejDostupny, akce) }
+        OutlinedButton(
+            onClick = akce.onDalsiPredvolby,
+            modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
+        ) {
+            Text(text = stringResource(Res.string.sale_presets_more), style = MaterialTheme.typography.labelMedium)
+        }
     }
 }
 

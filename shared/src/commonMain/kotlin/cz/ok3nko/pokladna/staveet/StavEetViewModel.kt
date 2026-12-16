@@ -109,7 +109,7 @@ class StavEetViewModel(
     fun odeslatNyni() = rucne.odesliNyni()
 
     /** „Nastavit čas“: otevře systémové nastavení, jinak se ukáže návod. */
-    fun nastavitCas() = nastaveniCasu.otevri()
+    fun nastavitCas(kontext: Any?) = nastaveniCasu.otevri(kontext)
 
     fun zkusitZnovu(b: Blokace) = rucne.uvolni(b)
 

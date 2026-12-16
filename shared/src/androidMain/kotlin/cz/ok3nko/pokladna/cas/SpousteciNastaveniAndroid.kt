@@ -1,7 +1,8 @@
 package cz.ok3nko.pokladna.cas
 
-import android.content.ActivityNotFoundException
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.provider.Settings
 import org.koin.core.module.Module
@@ -9,25 +10,33 @@ import org.koin.dsl.module
 
 /**
  * Otevře systémové nastavení data a času (`ACTION_DATE_SETTINGS`; nevyžaduje oprávnění ani `<queries>`).
- * Drží aplikační `Context`, proto `FLAG_ACTIVITY_NEW_TASK`.
+ * Spouští se z Activity (předává Composable) **bez** `NEW_TASK`, aby Zpět vrátilo obsluhu do pokladny; sám žádný
+ * `Context` nedrží.
  */
-internal class SpousteciNastaveniAndroid(private val context: Context) : SpousteciNastaveni {
+internal class SpousteciNastaveniAndroid : SpousteciNastaveni {
     override val lzeOtevrit: Boolean = true
     override val navod: NavodCasu = NavodCasu.ANDROID
 
-    // nepodařené otevření = návod v UI; výjimka nenese žádná data k logování
-    @Suppress("SwallowedException")
-    override fun otevriNastaveniCasu(): Boolean = try {
-        context.startActivity(Intent(Settings.ACTION_DATE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
-    } catch (_: SecurityException) {
-        false
+    // nepodařené otevření (chybí aktivita, SecurityException, jiná chyba systému) = návod v UI; výjimka nenese data
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    override fun otevriNastaveniCasu(kontext: Any?): Boolean {
+        val activity = (kontext as? Context)?.najdiActivity() ?: return false
+        return try {
+            activity.startActivity(Intent(Settings.ACTION_DATE_SETTINGS))
+            true
+        } catch (e: RuntimeException) {
+            false
+        }
     }
 }
 
+private tailrec fun Context.najdiActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.najdiActivity()
+    else -> null
+}
+
 /** Platformní modul Androidu: jen vazba [SpousteciNastaveni] (přidává se do grafu `Povoleno` jako dodatečný modul). */
-internal fun modulNastaveniCasu(context: Context): Module = module {
-    single<SpousteciNastaveni> { SpousteciNastaveniAndroid(context) }
+internal fun modulNastaveniCasu(): Module = module {
+    single<SpousteciNastaveni> { SpousteciNastaveniAndroid() }
 }
