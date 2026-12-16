@@ -90,7 +90,7 @@ internal object KontrolaCertifikatuFs {
             leaf.kritickaNeznama.isNotEmpty() -> "neznámé kritické rozšíření"
             else -> null
         }
-        return proc?.let { chyba(DuvodNeovereni.CERTIFIKAT, "$kratky $it") }
+        return proc?.let { p -> chyba(DuvodNeovereni.CERTIFIKAT, "$kratky $p") }
     }
 
     /** Krok 5: O, organizationIdentifier (každý právě 1×, přesně) a OID politiky GFŘ. */
@@ -101,7 +101,7 @@ internal object KontrolaCertifikatuFs {
             OID_POLITIKY_GFR !in leaf.politiky -> "bez OID politiky GFŘ"
             else -> null
         }
-        return proc?.let { chyba(DuvodNeovereni.SUBJEKT, "$kratky $it") }
+        return proc?.let { p -> chyba(DuvodNeovereni.SUBJEKT, "$kratky $p") }
     }
 
     /** CN přesně rovný CN prostředí; jinak null (neznámé, docs/37 kap. 6.4). */
