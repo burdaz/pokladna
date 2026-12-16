@@ -17,7 +17,7 @@ internal object Csv {
      * Neutralizace textu proti CSV injection (`bz` Z-1), **přesně v tomto pořadí**:
      * 1. osamocené surogáty → U+FFFD;
      * 2. řídicí znaky (C0, C1 vč. NEL) a kategorie Zl/Zp (U+2028/2029) → mezera;
-     * 3. odstranit celou kategorii Cf (vč. ZWSP, BOM, bidi řízení; i mimo BMP, [jeFormatMimoBmp]);
+     * 3. odstranit celou kategorii Cf (vč. ZWSP, BOM, bidi řízení; i mimo BMP; pevná tabulka [UnicodeTabulka]);
      * 4. přeskočit úvodní bílé znaky vč. Zs (NBSP); je-li první další znak `= + - @ TAB CR LF` nebo plnošířkový
      *    `＝ ＋ － ＠`, předřadit `'` (před celý text).
      *
@@ -32,16 +32,15 @@ internal object Csv {
             when {
                 c.isHighSurrogate() && i + 1 < vstup.length && vstup[i + 1].isLowSurrogate() -> {
                     val cp = 0x10000 + ((c.code - 0xD800) shl 10) + (vstup[i + 1].code - 0xDC00)
-                    if (!jeFormatMimoBmp(cp)) sb.append(c).append(vstup[i + 1])
+                    if (!UnicodeTabulka.jeCf(cp)) sb.append(c).append(vstup[i + 1])
                     i++
                 }
 
                 c.isSurrogate() -> sb.append(NAHRADNI_ZNAK)
 
-                c.isISOControl() || c.category == CharCategory.LINE_SEPARATOR ||
-                    c.category == CharCategory.PARAGRAPH_SEPARATOR -> sb.append(' ')
+                c.isISOControl() || UnicodeTabulka.jeZlZp(c.code) -> sb.append(' ')
 
-                c.category == CharCategory.FORMAT -> Unit
+                UnicodeTabulka.jeCf(c.code) -> Unit
 
                 else -> sb.append(c)
             }
@@ -60,9 +59,13 @@ internal object Csv {
     @Suppress("MagicNumber") // haléře → koruny
     fun castka(halere: Long?): String {
         if (halere == null) return ""
-        val abs = if (halere < 0) -halere else halere
+        // po složkách: `-x` pro Long.MIN_VALUE přetéká; zbytek dělení má znaménko dělence, −99..0 se negovat smí
+        val celeKoruny = halere / 100
+        val zbytek = halere % 100
         val znamenko = if (halere < 0) "-" else ""
-        return znamenko + (abs / 100) + "," + (abs % 100).toString().padStart(2, '0')
+        val koruny = if (halere < 0) -celeKoruny else celeKoruny
+        val hal = if (halere < 0) -zbytek else zbytek
+        return znamenko + koruny + "," + hal.toString().padStart(2, '0')
     }
 
     /** Celé číslo bez uvozovek; `null` = prázdné pole. */
@@ -71,15 +74,8 @@ internal object Csv {
     /** Čas ISO 8601 s offsetem Prahy (`PragueTime.format`, jako v EET); `null` = prázdné pole. */
     fun cas(epochS: Long?): String = if (epochS == null) "" else PragueTime.format(epochS)
 
-    /**
-     * Kategorie Cf mimo BMP (surogátové páry; `Char.category` je u nich nevidí): U+110BD, U+110CD, U+13430–1343F,
-     * U+1BCA0–1BCA3, U+1D173–1D17A, U+E0001, U+E0020–E007F.
-     */
-    @Suppress("MagicNumber") // rozsahy kódových bodů Unicode
-    private fun jeFormatMimoBmp(cp: Int): Boolean = cp == 0x110BD || cp == 0x110CD || cp in 0x13430..0x1343F ||
-        cp in 0x1BCA0..0x1BCA3 || cp in 0x1D173..0x1D17A || cp == 0xE0001 || cp in 0xE0020..0xE007F
-
-    private fun jeBilyZnak(c: Char): Boolean = c.isWhitespace() || c.category == CharCategory.SPACE_SEPARATOR
+    /** Po krocích 2 a 3 zůstává jako „bílý“ jen mezera a Zs (pevná tabulka, ne platformní `isWhitespace`). */
+    private fun jeBilyZnak(c: Char): Boolean = c == ' ' || UnicodeTabulka.jeZs(c.code)
 
     private const val NAHRADNI_ZNAK = '�'
     private val NEBEZPECNE_PRVNI = setOf('=', '+', '-', '@', '\t', '\r', '\n', '＝', '＋', '－', '＠')

@@ -294,11 +294,12 @@ internal class ExportGenerator(
 
         /** Množství z tisícin: `2`, `1,5`, `0,25`; záporné se znaménkem. */
         fun mnozstvi(tisicin: Long): String {
-            val abs = if (tisicin < 0) -tisicin else tisicin
-            val cele = abs / 1000
-            val zbytek = abs % 1000
-            val z = if (zbytek == 0L) "" else "," + zbytek.toString().padStart(3, '0').trimEnd('0')
-            return (if (tisicin < 0) "-" else "") + cele + z
+            // po složkách: `-x` pro Long.MIN_VALUE přetéká (zbytek dělení má znaménko dělence)
+            val cele = tisicin / 1000
+            val zbytek = tisicin % 1000
+            val zlomek = if (tisicin < 0) -zbytek else zbytek
+            val z = if (zlomek == 0L) "" else "," + zlomek.toString().padStart(3, '0').trimEnd('0')
+            return (if (tisicin < 0) "-" else "") + (if (tisicin < 0) -cele else cele) + z
         }
     }
 }

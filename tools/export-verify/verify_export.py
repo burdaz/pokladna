@@ -12,7 +12,6 @@ Exit 0 = v pořádku, 1 = porušení, 2 = chyba použití.
 """
 import re
 import sys
-import unicodedata
 
 SLOUPCE = [
     "typ_radku", "porad_cis", "rok", "z", "poradi", "stav_cisla", "ucel", "pridelen", "uzavren",
@@ -54,22 +53,39 @@ RE_CASTKA = re.compile(r"-?[0-9]+,[0-9]{2}")
 RE_CAS = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+0[12]:00")
 NEBEZPECNE = set("=+-@\t\r\n＝＋－＠")
 
+# Pevná tabulka kategorií Unicode 15.1 (UnicodeData.txt 15.1.0) – stejná jako core/export/UnicodeTabulka.kt; nezávisí
+# na verzi Pythonu ani platformy (docs/35 kap. 7.5). Dvojice (od, do) včetně.
+CF = [
+    (0x00AD, 0x00AD), (0x0600, 0x0605), (0x061C, 0x061C), (0x06DD, 0x06DD), (0x070F, 0x070F), (0x0890, 0x0891),
+    (0x08E2, 0x08E2), (0x180E, 0x180E), (0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x2064), (0x2066, 0x206F),
+    (0xFEFF, 0xFEFF), (0xFFF9, 0xFFFB), (0x110BD, 0x110BD), (0x110CD, 0x110CD), (0x13430, 0x1343F),
+    (0x1BCA0, 0x1BCA3), (0x1D173, 0x1D17A), (0xE0001, 0xE0001), (0xE0020, 0xE007F),
+]
+ZS = [
+    (0x0020, 0x0020), (0x00A0, 0x00A0), (0x1680, 0x1680), (0x2000, 0x200A), (0x202F, 0x202F), (0x205F, 0x205F),
+    (0x3000, 0x3000),
+]
+
+
+def v_rozsahu(tabulka, cp):
+    return any(od <= cp <= do for od, do in tabulka)
+
 
 def neutralizuj(s):
     """Kroky 1–4 z kap. 7.5 (uvozovky přidává zapisovač): surogáty, řídicí/Zl/Zp, Cf, apostrof."""
     out = []
     for ch in s:
-        cat = unicodedata.category(ch)
-        if 0xD800 <= ord(ch) <= 0xDFFF:
+        cp = ord(ch)
+        if 0xD800 <= cp <= 0xDFFF:
             out.append("�")
-        elif cat == "Cc" or cat in ("Zl", "Zp"):
+        elif cp < 0x20 or 0x7F <= cp <= 0x9F or cp in (0x2028, 0x2029):  # C0, C1 (Cc), Zl, Zp
             out.append(" ")
-        elif cat == "Cf":
+        elif v_rozsahu(CF, cp):
             continue
         else:
             out.append(ch)
     vysledek = "".join(out)
-    prvni = next((c for c in vysledek if not (c.isspace() or unicodedata.category(c) == "Zs")), None)
+    prvni = next((c for c in vysledek if not (c == " " or v_rozsahu(ZS, ord(c)))), None)
     if prvni is not None and prvni in NEBEZPECNE:
         vysledek = "'" + vysledek
     return vysledek
@@ -217,7 +233,7 @@ def selftest():
     """Samotest: neutralizace a vynucení chyb na zkažené kopii golden souboru (v paměti)."""
     pripady = {
         "=1+1": "'=1+1", "​=1": "'=1", " =cmd": "' =cmd", "\u0085=x": "' =x", " @x": "' @x",
-        "＝1": "'＝1", "abc=1": "abc=1", "\U000e0001=x": "'=x", "\t=x": "' =x", "a​b": "ab", "  x": "  x",
+        "＝1": "'＝1", "abc=1": "abc=1", "\U000e0001=x": "'=x", "\t=x": "' =x", "a​b": "ab", "࢐=1": "'=1", "࢑@": "'@", "  x": "  x",
     }
     for vstup, ocekavano in pripady.items():
         if neutralizuj(vstup) != ocekavano:
