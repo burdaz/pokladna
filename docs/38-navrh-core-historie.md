@@ -121,6 +121,10 @@ posunutých zpět, filtr + kurzor), `ZnovuZaraditVseTest` (`NeniCo`, audit a po�
   které se později shoduje s vlastním číslem prodeje, by se započetla do jeho zbytku (konzervativně – zbytek jen
   sníží, dvojí vratku nepovolí). Případná oprava (párovat jen `PRODEJ_NEDOSTUPNY`) mění trigger, `sumaStoren`
   i `historieStorna` najednou – posoudit v C3 (vratka bez vazby). **C3: ponecháno** (kap. 6.4).
+- **C3 – pro dokumentaristu/řídicí session:** `16` kap. 13 O10 („nad limitem potvrzení / PIN a `udalost`“) doplnit
+  o rozhodnutí autora 16. 12. 2026 (limit jen dialog v UI, nastavitelná částka, výchozí 1 000 Kč, core bez limitu
+  a bez `udalost`); `16` ř. ~466 třída znaků `[0-9a-zA-Z.,:;/#-_ ]` → `[0-9a-zA-Z.,:;/#_ -]` (komentáře v `Trzba.sq`
+  opraveny v C3); `25` kap. 5.5 a `17` kap. 7 – vratka bez vazby má API `ProdejService.vratkaBezVazby` (kap. 6).
 
 ## 6. C3 – vratka bez vazby ([REQ 23], samostatný PR nad C2)
 
@@ -184,10 +188,17 @@ nezměnilo (žádné číslo, tržba ani pokus); položky a doplněk (`Zaokrouhl
 - Párování N11 bez ohledu na důvod (kap. 5): oprava = změna triggeru (migrace schématu) kvůli okrajovému a
   konzervativnímu jevu; nepřiměřené.
 - `VRATNY_OBAL` (O10) až s UI pro vratné obaly.
-- **Rozhodnutí C3-1 – A:** `puvodniPoradCis` rovné číslu, které by vratka sama dostala, kontrola před přidělením
-  nezachytí; odmítne ho trigger `trzba_storno` → `Chyba` s rollbackem, nic se nezapíše ani nespotřebuje (test
-  `cisloSamotneVratkyFailClosed`). Prakticky nenastane (obsluha by musela opsat budoucí vlastní číslo); typovaný
-  výsledek by duplikoval logiku přidělení čísla.
+- **Rozhodnutí C3-1 (po review, oponent [STŘEDNÍ], kontrolor-eet [NÍZKÉ]) – typované odmítnutí budoucího čísla:**
+  10místné `puvodniPoradCis` s vlastním prefixem `RRZ` (aktuální rok a Z) a pořadím nad maximem řady (DB i trezor)
+  není skutečný dřívější prodej → `NeplatnyVstup(PuvodniCislo)`, číslo se nespotřebuje. Jinak by se vratka překlepem
+  spárovala (N11) s budoucím vlastním prodejem a jeho storno by skončilo `PREVYSUJE_ZBYTEK` (slepá ulička). Zahrnuje
+  i číslo, které by vratka sama dostala (dříve `Chyba` z triggeru). Čísla do maxima trezoru projdou (ztracená DB,
+  restart řady), jiné Z a roky také.
+- `PRODEJ_V_POKLADNE` jen pro číslo prodeje této DB (→ storno z Historie); jiné číslo této DB (propadlé QR, storno,
+  vratka) → `CISLO_TETO_POKLADNY` (vratku s ním nelze, UI nabídne vratku bez čísla).
+- **Zadání pro U4 (kontrolor-eet):** dialog nad limitem připomene, že vratka musí odpovídat skutečně vráceným penězům
+  (PP str. 25), a nabídne zadání čísla původního dokladu (prokazatelnost); `PRODEJ_V_POKLADNE` vede na storno
+  z Historie; vratku bez čísla UI nenabízí automaticky jako cestu po `PREVYSUJE_ZBYTEK`.
 - Mezery na začátku a konci `puvodniPoradCis` u `JINE_ZARIZENI` core neořezává (mezera je platný znak XSD) – ořízne
   UI dialog (U4).
 - Implementace: `storno` a `vratkaBezVazby` sdílejí privátní `zapornaTrzba` (vstup → `prideleni(STORNO)` →
