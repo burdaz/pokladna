@@ -7,7 +7,6 @@ import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.StavEet
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * Součty tržeb rozsahu nebo období (docs/35 kap. 6.2). Hotovost zahrnuje zaokrouhlení a spropitné (docs/25 kap. 5.1);
@@ -112,10 +111,11 @@ interface Uzaverky {
 
     /**
      * Návrh uzávěrky od poslední uzávěrky do teď; předtím se pokusí doslat tržby (nejvýš [limitDoslani]). Fronta
-     * pokus nezačne, když limit nestačí na opakování (≥ 10 s) + rezervu 2 s, proto je výchozí limit 15 s (10 s z návrhu
-     * by nikdy nic neodeslalo).
+     * pokus nezačne, když limit nestačí na timeout opakování (`max(mezní doba, 10 s)`, nejvýš 20 s) + rezervu fronty
+     * 2 s. `null` (výchozí) = dopočte se z konfigurace fronty: timeout opakování + rezerva fronty + 3 s, tedy 15 s
+     * při výchozí mezní době a až 25 s při mezní době 20 s.
      */
-    suspend fun navrh(limitDoslani: Duration = 15.seconds): UzaverkaVysledek<NavrhUzaverky>
+    suspend fun navrh(limitDoslani: Duration? = null): UzaverkaVysledek<NavrhUzaverky>
 
     /**
      * Uzavře směnu: v jedné zápisové transakci přepočítá rozsah a součty a uloží je. Jiný rozsah než v [navrh] =

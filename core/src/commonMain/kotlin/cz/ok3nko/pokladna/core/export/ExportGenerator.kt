@@ -122,8 +122,11 @@ internal class ExportGenerator(
                 c,
                 souhrn,
                 blokovan = souhrn?.prvni_blokace == 1L || souhrn?.blokovan_audit == true,
-                varovani = souhrn?.varovani?.takeIf { it.isNotEmpty() }?.split('|')?.sorted()
-                    ?.map { it.substringAfter(':').toLong() } ?: emptyList(),
+                // 'poradi:kod' řazeno číselně podle poradi
+                varovani = souhrn?.varovani?.takeIf { it.isNotEmpty() }?.split('|')
+                    ?.sortedBy { it.substringBefore(':').toLong() }
+                    ?.map { it.substringAfter(':').toLong() }
+                    ?: emptyList(),
                 polozky = id?.let { polozky[it] } ?: emptyList(),
             )
         }

@@ -37,6 +37,21 @@ class UzaverkaFrontaTest {
     }
 
     @Test
+    fun vychoziLimitSeOdvodiOdMezniDobyAZacneDoslaniIPriDvaceti() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 1) { t -> t.pokladna(mezniDobaMs = 20_000) }
+        f.odesilac.skript(prijatoPg())
+        // pevných 15 s nestačí (timeout opakování 20 s + rezerva fronty 2 s): fronta pokus nezačne
+        naIo { c.uzaverky.navrh(15.seconds) }
+        assertEquals(listOf("CEKA"), c.stavyTrzeb())
+        assertEquals(emptyList(), c.pokusy())
+        // výchozí limit = 20 s + 2 s + 3 s: doslání začne a tržba je potvrzená
+        val n = assertIs<UzaverkaVysledek.Ok<NavrhUzaverky>>(naIo { c.uzaverky.navrh() }).hodnota
+        assertEquals(listOf("POTVRZENA"), c.stavyTrzeb())
+        assertEquals(1, n.souhrn.eetPotvrzeno)
+    }
+
+    @Test
     fun navrhRespektujeGlobalniBackoff() = sCore { a ->
         val f = FrontaTest(a)
         val c = f.otevri(trzeb = 2)

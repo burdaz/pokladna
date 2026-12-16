@@ -7,12 +7,15 @@ import cz.ok3nko.pokladna.core.db.DbZavrenaException
 import cz.ok3nko.pokladna.core.db.PokladnaDb
 import cz.ok3nko.pokladna.core.db.RezimDb
 import cz.ok3nko.pokladna.core.fronta.Blokace
+import cz.ok3nko.pokladna.core.fronta.FrontaEet
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.Spoustec
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import cz.ok3nko.pokladna.core.db.Uzaverka as RadekUzaverky
 
 /**
@@ -38,10 +41,10 @@ internal class UzaverkyDb(private val core: PokladnaCore) : Uzaverky {
         return prehled(od, zacatekDne(od + DEN_S + DEN_S / 2))
     }
 
-    override suspend fun navrh(limitDoslani: Duration): UzaverkaVysledek<NavrhUzaverky> {
+    override suspend fun navrh(limitDoslani: Duration?): UzaverkaVysledek<NavrhUzaverky> {
         if (core.rezim == RezimDb.JEN_OVERENI) return UzaverkaVysledek.JenOvereni
         // doslání je nepovinné: výsledek dávky návrh neovlivní, nehází (kromě zrušení volajícího)
-        core.fronta.zpracuj(Spoustec.UZAVERKA, limitDoslani)
+        core.fronta.zpracuj(Spoustec.UZAVERKA, limitDoslani ?: vychoziLimit())
         return osetri {
             val n = cti {
                 val po = uzaverkaQueries.posledni().executeAsOneOrNull()
@@ -119,6 +122,10 @@ internal class UzaverkyDb(private val core: PokladnaCore) : Uzaverky {
 
     // --- pomocné ---
 
+    /** Timeout opakování fronty (z mezní doby pokladny) + rezerva fronty + rezerva uzávěrky: fronta pokus začne. */
+    private suspend fun vychoziLimit(): Duration =
+        (core.frontaImpl.timeoutOpakovani() + FrontaEet.REZERVA_MS).milliseconds + REZERVA_UZAVERKY
+
     private suspend fun <T> cti(blok: PokladnaDb.() -> T): T =
         withContext(core.zapis.dispatcher) { core.brana.operace { core.brana.hlidej { core.db.blok() } } }
 
@@ -191,6 +198,7 @@ internal class UzaverkyDb(private val core: PokladnaCore) : Uzaverky {
 
     companion object {
         private const val VERZE = 1
+        private val REZERVA_UZAVERKY = 3.seconds
         private const val MAX_NEPOTVRZENYCH = 50L
         private const val MAX_SEZNAM = 200
         private const val MAX_HOTOVOST = 9_999_999_999L

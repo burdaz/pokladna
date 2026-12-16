@@ -442,7 +442,7 @@ internal class FrontaEet(
     }
 
     /** R5: opakování `max(mezni_doba_ms, 10 s)` v mezích 2–20 s. */
-    private suspend fun timeoutOpakovani(): Long = maxOf(
+    internal suspend fun timeoutOpakovani(): Long = maxOf(
         repo.mezniDobaMs() ?: MEZNI_DOBA_VYCHOZI_MS,
         MIN_OPAKOVANI_MS,
     ).coerceIn(EetOdesilac.MIN_TIMEOUT_MS, EetOdesilac.MAX_TIMEOUT_MS)

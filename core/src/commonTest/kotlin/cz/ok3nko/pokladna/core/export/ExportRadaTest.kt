@@ -233,6 +233,21 @@ class ExportRadaTest {
     }
 
     @Test
+    fun varovaniFsSeRadiCiselnePodlePoradiOdDesiti() = sCore { adresar ->
+        val c = jadro(adresar) { t ->
+            val a = t.trzbaV(t.cisloV(STARSI, T1), T1)
+            t.potvrd(a)
+            val pokus = t.d.dotazLong("SELECT id FROM pokus_odeslani WHERE trzba_id = $a AND stav = 'PRIJATO'")!!
+            // pořadí vložení záměrně promíchané; kód = pořadí × 100
+            for (p in listOf(12, 3, 1, 10, 2, 11, 9, 4, 8, 5, 7, 6)) {
+                t.db.pokusQueries.vlozitVarovani(pokus, p.toLong(), p * 100L, "x")
+            }
+        }
+        val r = c.neuplny().typ("CISLO").single()
+        assertEquals((1..12).joinToString("|") { "${it * 100}" }, r["varovani_fs"])
+    }
+
+    @Test
     fun polozkyEscapujiAneutralizuji() = sCore { adresar ->
         val c = jadro(adresar) { t ->
             val tr = t.trzbaV(t.cisloV(STARSI, T1), T1)
