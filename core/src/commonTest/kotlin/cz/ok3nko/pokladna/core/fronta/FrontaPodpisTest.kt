@@ -67,7 +67,7 @@ class FrontaPodpisTest {
         assertIs<VysledekDavky.Backoff>(realne { c.fronta.zpracuj(Spoustec.RUCNE) })
         assertEquals(2, f.odesilac.pocet) // třetí tržba už neodešla
         assertEquals(listOf("CEKA", "CEKA", "CEKA"), c.stavyTrzeb())
-        val neoveren = "NEPLATNA_ODPOVED|PODPIS_NEOVEREN|podpis: VYDAVATEL CN=Cizi CA|0"
+        val neoveren = "NEPLATNA_ODPOVED|PODPIS_NEOVEREN|podpis: VYDAVATEL CN=Cizi CA|∅" // op 6: NULL mimo PRIJATO
         assertEquals(listOf(neoveren, neoveren), pokusyPodpis(c))
         assertEquals(listOf("duvod=PODPIS_NEOVEREN"), c.udalostiTypu("NEPLATNA_ODPOVED"))
         assertTrue(c.fronta.stav.value.blokace.isEmpty())
@@ -85,7 +85,7 @@ class FrontaPodpisTest {
         f.odesilac.skript(f.neoveren(DuvodNeovereni.DIGEST, null))
         assertEquals(VysledekDavky.Hotovo, realne { c.fronta.zpracuj(Spoustec.RUCNE) })
         assertEquals(listOf("CEKA"), c.stavyTrzeb())
-        assertEquals(listOf("NEPLATNA_ODPOVED|PODPIS_NEOVEREN|podpis: DIGEST|0"), pokusyPodpis(c))
+        assertEquals(listOf("NEPLATNA_ODPOVED|PODPIS_NEOVEREN|podpis: DIGEST|∅"), pokusyPodpis(c))
         val log = f.log.text()
         assertTrue(log.contains("Warn Fronta Podpis odpovědi FS neověřen: DIGEST"), log)
         val pok = c.driver.radky("SELECT uuid_zpravy FROM pokus_odeslani", 1).single()

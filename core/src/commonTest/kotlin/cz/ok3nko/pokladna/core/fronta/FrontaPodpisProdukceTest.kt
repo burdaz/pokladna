@@ -87,7 +87,7 @@ class FrontaPodpisProdukceTest {
         f.odesilac.skript(f.prijatoProd(PodpisOdpovedi.Neoveren(DuvodNeovereni.PLATNOST, "notAfter")))
         assertEquals(VysledekDavky.Hotovo, realne { c.fronta.zpracuj(Spoustec.RUCNE) })
         assertEquals(listOf("CEKA"), c.stavyTrzeb())
-        assertEquals(listOf("NEPLATNA_ODPOVED|PODPIS_NEOVEREN|podpis: PLATNOST notAfter|0|∅"), c.pokusyPodpis())
+        assertEquals(listOf("NEPLATNA_ODPOVED|PODPIS_NEOVEREN|podpis: PLATNOST notAfter|∅|∅"), c.pokusyPodpis())
         assertEquals(1L, c.pocet("SELECT count(*) FROM trzba WHERE dalsi_pokus_po IS NOT NULL"))
         assertTrue(c.fronta.stav.value.blokace.isEmpty())
         assertNull(c.datPrijOvereny())
@@ -109,7 +109,7 @@ class FrontaPodpisProdukceTest {
         assertIs<VysledekDavky.Backoff>(realne { c.fronta.zpracuj(Spoustec.RUCNE) })
         assertEquals(2, f.odesilac.pocet)
         assertEquals(listOf("CEKA", "CEKA", "CEKA"), c.stavyTrzeb())
-        val nesouhlas = "NEPLATNA_ODPOVED|PODPIS_NEOVEREN|podpis: NESOUHLAS|0|∅"
+        val nesouhlas = "NEPLATNA_ODPOVED|PODPIS_NEOVEREN|podpis: NESOUHLAS|∅|∅"
         assertEquals(listOf(nesouhlas, nesouhlas), c.pokusyPodpis())
         assertEquals(listOf("duvod=PODPIS_NEOVEREN"), c.udalostiTypu("NEPLATNA_ODPOVED"))
         assertTrue(c.fronta.stav.value.blokace.isEmpty())
@@ -122,7 +122,8 @@ class FrontaPodpisProdukceTest {
         f.hodiny.posun(86_400)
         assertIs<VysledekDavky.Backoff>(realne { c.fronta.zpracuj(Spoustec.RUCNE) })
         assertEquals(List(2) { "duvod=PODPIS_NEOVEREN" }, c.udalostiTypu("NEPLATNA_ODPOVED"))
-        assertEquals(0L, c.pocet("SELECT count(*) FROM pokus_odeslani WHERE podpis_overen IS NOT 0"))
+        // op 6: podpis_overen jen u PRIJATO, u neplatné odpovědi NULL
+        assertEquals(0L, c.pocet("SELECT count(*) FROM pokus_odeslani WHERE podpis_overen IS NOT NULL"))
     }
 
     /**
@@ -195,7 +196,7 @@ class FrontaPodpisProdukceTest {
         assertEquals(VysledekDavky.Hotovo, realne { c.fronta.zpracuj(Spoustec.RUCNE) })
         assertEquals(1, f.odesilac.pocet)
         assertEquals(listOf("CEKA"), c.stavyTrzeb())
-        assertEquals(listOf("NEPLATNA_ODPOVED|PODPIS_NEOVEREN|podpis: NEPROVEDENO|0|∅"), c.pokusyPodpis())
+        assertEquals(listOf("NEPLATNA_ODPOVED|PODPIS_NEOVEREN|podpis: NEPROVEDENO|∅|∅"), c.pokusyPodpis())
         assertEquals(0L, c.pocet("SELECT count(*) FROM trzba WHERE stav_eet = 'POTVRZENA'"))
     }
 }

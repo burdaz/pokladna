@@ -15,9 +15,10 @@ internal object PolitikaProstredi {
     internal const val OSTRY_PROVOZ_CORE = false
 
     /**
-     * Produkční volání – bez parametrů brány (bz 8; Z18: `vyhodnotPro` volají jen testy). [otevrenaTest] jen testy
-     * fronty (`NastaveniFronty.branaB2OtevrenaTest`, docs/37 kap. 10.3) jako `bezBrany` u [prodejZakazan]; produkce
-     * vždy `false` (`NastaveniFronty` s argumenty smí jen testy, Z18).
+     * Produkční volání – bez parametrů brány (bz 8; Z18: `vyhodnotPro` volají jen testy), tj. **vždy bez třetího
+     * parametru**. [otevrenaTest] je jen pro testy, a to výhradně přes `NastaveniFronty.branaB2OtevrenaTest`
+     * (docs/37 kap. 10.3; obdoba `bezBrany` u [prodejZakazan]): kontrola Z18 zakazuje `NastaveniFronty(` s argumenty
+     * mimo testy, takže produkční fronta má vždy `false`. Vlastní pravidlo CI pro tento parametr není (ke D2, op 2).
      */
     fun vyhodnot(prostredi: EetEnvironment, rezim: RezimDb, otevrenaTest: Boolean = false): Blokace? =
         vyhodnotPro(prostredi, rezim, OVERENI_PODPISU_ODPOVEDI || otevrenaTest, OSTRY_PROVOZ_CORE || otevrenaTest)

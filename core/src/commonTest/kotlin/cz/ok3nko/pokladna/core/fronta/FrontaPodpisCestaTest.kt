@@ -152,8 +152,8 @@ class FrontaPodpisCestaTest {
 
     /**
      * Replay celé skutečné odpovědi k jiné zprávě (bod 4): podpis je pravý, ale UUID nesouhlasí s odeslanou zprávou →
-     * `UUID_NESOUHLASI` (nekritická), tržba čeká, nic se nepotvrdí ani nezměří. `podpis_overen` u neplatné odpovědi
-     * odráží jen platnost podpisu (zdroj nezná odeslané UUID); rozhoduje klasifikace (krok 1 F11).
+     * `UUID_NESOUHLASI` (nekritická), tržba čeká, nic se nepotvrdí ani nezměří. `podpis_overen` se zapisuje jen
+     * u výsledku `PRIJATO` (op 6), u neplatné odpovědi je NULL; rozhoduje klasifikace (krok 1 F11).
      */
     @Test
     fun replayOdpovediJineZpravyNepotvrdi() = sCore { a ->
@@ -162,7 +162,7 @@ class FrontaPodpisCestaTest {
         f.odesilac.skript({ parsuj(OdpovedPgVektor.telo) })
         assertEquals(VysledekDavky.Hotovo, realne { c.fronta.zpracuj(Spoustec.RUCNE) })
         assertEquals(listOf("CEKA|∅|∅"), c.trzbaPok())
-        assertEquals(listOf("NEPLATNA_ODPOVED|UUID_NESOUHLASI|∅|∅|1|1|∅"), c.pokusyPodpis())
+        assertEquals(listOf("NEPLATNA_ODPOVED|UUID_NESOUHLASI|∅|∅|1|∅|∅"), c.pokusyPodpis())
         assertNull(c.datPrijOvereny())
         assertTrue(c.fronta.stav.value.blokace.isEmpty())
     }
@@ -187,7 +187,7 @@ class FrontaPodpisCestaTest {
         val w = f.log.varovani().filter { "Podpis odpovědi FS" in it }
         assertEquals(
             listOf(
-                "Warn Fronta Podpis odpovědi FS ověřen, ale hodnoty nebo dat_prij nesouhlasí " +
+                "Warn Fronta Podpis odpovědi FS ověřen, ale hodnoty nesouhlasí " +
                     "(${overen.otiskCertifikatu.take(16)}) ",
             ),
             w,
