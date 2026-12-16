@@ -91,14 +91,22 @@ data class StavFronty(
      * chybu programu nebo prostředí, upozornit dřív než R7 (24 h).
      */
     val opakovanaChybaSite: Boolean = false,
+    /**
+     * `false` = od otevření ještě neproběhl první přepočet (hodnoty jsou jen výchozí [POCATECNI], ne skutečný stav);
+     * UI ukáže „Zjišťuji stav…“ místo klidného „Nic nečeká“. Každý stav z přepočtu má `true`. Přednost v UI mají
+     * `aktivni is Neaktivni` (fronta zavřená, `JEN_OVERENI`, chyba) a `ZdraviDb ≠ OK`: i při `prepocteno = false`
+     * se zobrazí ony, ne „Zjišťuji stav…“ (přepočet, který selhal, `prepocteno` nezvedne).
+     */
+    val prepocteno: Boolean = true,
 ) {
     /** Hlavní blokace (nejnižší priorita), nebo `null`. */
     val hlavniBlokace: Blokace? get() = blokace.minByOrNull { it.priorita }
 
     companion object {
-        /** Stav před prvním přepočtem. */
+        /** Stav před prvním přepočtem ([prepocteno] = `false`). */
         val POCATECNI = StavFronty(
             AktivitaFronty.Necinna, 0, 0, 0, 0, 0, 0, null, emptySet(), null, null, null,
+            prepocteno = false,
         )
     }
 }
