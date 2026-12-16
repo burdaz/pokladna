@@ -8,7 +8,10 @@
 #       `java.srcDir`, `kotlin.srcDirs` pokrývá `srcDir`) v build skriptech jen jako ALLOWLIST (soubor + celý řádek bez okrajových mezer,
 #       každý záznam nejvýš tolikrát, kolikrát je uveden). Výjimky testových sad se řídí NÁZVEM adresáře, takže
 #       `commonMain { kotlin.srcDir("src/xTest/kotlin") }` by produkční kód před kontrolami schovalo.
-# Rozsah Z2: všechny sledované `*.kts`, `*.gradle`, `buildSrc/**`, `build-logic/**` (i vnořené; settings.gradle.kts
+#   Z3  žádná sledovaná binárka (přípony `.jar`, `.aar`, `.class`, `.dex`, `.so`, `.klib`, `.zip`, `.apk`, `.aab`
+#       bez ohledu na velikost písmen) – zkompilovaný kód by unikl kontrolám zdrojů; jediná výjimka je přesná cesta
+#       `gradle/wrapper/gradle-wrapper.jar` (jiná cesta ke stejnému názvu je porušení)
+# Rozsah Z3: všechny sledované soubory (`git ls-files`). Rozsah Z2: všechny sledované `*.kts`, `*.gradle`, `buildSrc/**`, `build-logic/**` (i vnořené; settings.gradle.kts
 # tedy také – změna `projectDir` modulu je obdobné obejití). Komentáře se nevynechávají (stačí přeformulovat).
 # Řádkový vzor: víceřádkový zápis (`kotlin.srcDir(` na jednom řádku) se chytí na řádku s klíčovým slovem a v allowlistu
 # nebude. Změna allowlistu = vědomé rozhodnutí autora (nová položka níže + review).
@@ -31,11 +34,12 @@ ALLOWLIST=(
   'eet/build.gradle.kts|jvmMain { kotlin.srcDir("src/jvmCommon/kotlin") }'
   'eet/build.gradle.kts|androidMain { kotlin.srcDir("src/jvmCommon/kotlin") }'
   'eet/build.gradle.kts|jvmTest { kotlin.srcDir("src/jvmCommonTest/kotlin") }'
-  'eet/build.gradle.kts|kotlin.srcDir("src/jvmCommonTest/kotlin")'
+  'eet/build.gradle.kts|getByName("androidDeviceTest").kotlin.srcDir("src/jvmCommonTest/kotlin")'
 )
 
 # git grep -i -E; `projectDir` jen jako samostatné slovo (layout.projectDirectory se nehlídá)
 Z2_VZOR='srcdir|srcfile|setprojectdir|(^|[^A-Za-z0-9_])projectdir([^A-Za-z0-9_]|$)|maybecreate|sourcesets[^A-Za-z]*(\.|\?\.)[[:space:]]*(create|register|add|named|replace)'
+Z3_VYJIMKA='gradle/wrapper/gradle-wrapper.jar'
 SKRIPTY=( ':(glob)**/*.kts' ':(glob)**/*.gradle' ':(glob)**/buildSrc/**' ':(glob)**/build-logic/**' )
 
 poruseni=0
@@ -92,6 +96,14 @@ if [ -n "$nalezy" ]; then
   done <<< "$nalezy"
 fi
 
+# --- Z3: sledované binárky ---
+binarky=$(git ls-files -z | grep -z -i -E '\.(jar|aar|class|dex|so|klib|zip|apk|aab)$' | grep -z -v -x -F "$Z3_VYJIMKA" | tr '\0' '\n') || true
+if [ -n "$binarky" ]; then
+  printf '%s\n' "$binarky" >&2
+  echo "kontrola-zdroju: PORUŠENÍ Z3 – sledovaná binárka (jar/aar/class/dex/so/klib/zip/apk/aab) mimo gradle-wrapper.jar; jde mimo kontroly zdrojů" >&2
+  poruseni=$((poruseni + 1))
+fi
+
   if [ "$poruseni" -gt 0 ]; then exit 1; fi
   echo "kontrola-zdroju: OK"
   exit 0
@@ -128,8 +140,9 @@ zaklad() {
         jvmMain { kotlin.srcDir("src/jvmCommon/kotlin") }
         androidMain { kotlin.srcDir("src/jvmCommon/kotlin") }
         jvmTest { kotlin.srcDir("src/jvmCommonTest/kotlin") }
+        getByName("androidDeviceTest").kotlin.srcDir("src/jvmCommonTest/kotlin")
         getByName("androidDeviceTest") {
-            kotlin.srcDir("src/jvmCommonTest/kotlin")
+            dependencies { implementation(x) }
         }
     }
     val d = layout.projectDirectory.dir("x")
@@ -141,9 +154,11 @@ zaklad() {
   git -C "$repo" add -A
 }
 
+bez_add=0  # 1 = spust() nevolá `git add -A` (ten by ručně vložený gitlink smazal)
+
 spust() {
   local ocek=$1 popis=$2 rc
-  git -C "$repo" add -A
+  [ "$bez_add" -eq 1 ] || git -C "$repo" add -A
   set +e
   (cd "$repo" && env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE tools/ci/kontrola-zdroju.sh) >/dev/null 2>&1
   rc=$?
@@ -156,7 +171,8 @@ spust() {
 
 vrat() {
   git -C "$repo" rm -rq --cached . && rm -rf "$repo/core" "$repo/eet" "$repo/shared" "$repo/androidApp" "$repo/buildSrc" \
-    "$repo/build-logic" "$repo/settings.gradle.kts" "$repo/build.gradle.kts" "$repo/x" "$repo/odkaz" "$repo/odkaz.kt"
+    "$repo/build-logic" "$repo/settings.gradle.kts" "$repo/build.gradle.kts" "$repo/x" "$repo"/odkaz* \
+    "$repo/libs" "$repo/a" "$repo/gradle" "$repo/X.AAR"
   zaklad
 }
 
@@ -184,6 +200,25 @@ vrat
 ln -s nikam "$repo/odkaz"
 spust 1 "Z1 visící symlink v kořeni"
 vrat
+ln -s nikam "$repo/odkaz s mezerou á.kt"
+spust 1 "Z1 symlink s mezerou a diakritikou v názvu"
+vrat
+git -C "$repo" add -A
+git -C "$repo" update-index --add --cacheinfo 160000,0123456789abcdef0123456789abcdef01234567,x
+bez_add=1
+spust 1 "Z1 gitlink 160000"
+bez_add=0
+vrat
+# Z3 binárky
+pripad 1 "Z3 libs/x.jar"                         libs/x.jar 'x'
+pripad 1 "Z3 X.AAR velikost písmen"              X.AAR 'x'
+pripad 1 "Z3 a/b/c.so"                           a/b/c.so 'x'
+pripad 1 "Z3 .klib"                              a/b.klib 'x'
+pripad 1 "Z3 .dex"                               a/classes.dex 'x'
+pripad 1 "Z3 .apk"                               a/app.APK 'x'
+pripad 1 "Z3 gradle-wrapper.jar na jiné cestě"   x/gradle/wrapper/gradle-wrapper.jar 'x'
+pripad 0 "Z3 přesná cesta gradle-wrapper.jar"    gradle/wrapper/gradle-wrapper.jar 'x'
+pripad 0 "Z3 běžný soubor s příponou na konci názvu" a/jar.txt 'x'
 # Z2 mimo allowlist
 pripad 1 "Z2 srcDir v shared"                    shared/build.gradle.kts 'kotlin { sourceSets { commonMain { kotlin.srcDir("src/xTest/kotlin") } } }'
 pripad 1 "Z2 srcDir v core jiná cesta"           core/build.gradle.kts 'jvmMain { kotlin.srcDir("src/jvmCommonTest/kotlin") }'
@@ -208,7 +243,14 @@ pripad 1 "Z2 projectDir v settings"              settings.gradle.kts 'project(":
 pripad 1 "Z2 setProjectDir"                      settings.gradle.kts 'project(":shared").setProjectDir(file("x"))'
 pripad 1 "Z2 projectDir bez mezer"               settings.gradle.kts 'project(":shared").projectDir=file("x")'
 pripad 1 "Z2 sourceSets.create"                  shared/build.gradle.kts 'kotlin.sourceSets.create("x")'
-pripad 1 "Z2 maybeCreate"                        shared/build.gradle.kts 'kotlin.sourceSets.maybeCreate("x")'
+pripad 1 "Z2 sourceSets.register"                shared/build.gradle.kts 'kotlin.sourceSets.register("x")'
+pripad 1 "Z2 sourceSets.add"                     shared/build.gradle.kts 'android.sourceSets.add(x)'
+pripad 1 "Z2 sourceSets.named"                   shared/build.gradle.kts 'kotlin.sourceSets.named("x")'
+pripad 1 "Z2 sourceSets.replace"                 shared/build.gradle.kts 'kotlin.sourceSets.replace("x", y)'
+pripad 1 "Z2 povolený řádek v jiném bloku"       eet/build.gradle.kts 'getByName("androidMain") {
+    kotlin.srcDir("src/jvmCommonTest/kotlin")
+}'
+pripad 1 "Z2 maybeCreate"                       shared/build.gradle.kts 'kotlin.sourceSets.maybeCreate("x")'
 pripad 1 "Z2 assets sada"                        androidApp/build.gradle.kts 'android { sourceSets { getByName("main") { assets.srcDirs("x") } } }'
 pripad 0 "Z2 packaging resources povoleno"       androidApp/build.gradle.kts 'packaging { resources { excludes += "x" } }'
 pripad 1 "Z2 srcDir v *.gradle"                  shared/x.gradle 'sourceSets { main { java.srcDir "x" } }'
