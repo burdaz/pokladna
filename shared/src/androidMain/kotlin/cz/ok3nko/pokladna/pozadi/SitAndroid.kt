@@ -52,7 +52,10 @@ internal class SitAndroid(
                 }
 
                 override fun onBlockedStatusChanged(network: Network, blocked: Boolean) {
-                    if (sledovani.blokovano(blocked)) obnovena()
+                    // Na pozadí systém aplikaci síť blokuje mimo běh úlohy (Android 15) a každá úloha ji odblokuje:
+                    // odblokování na pozadí není obnovení sítě (jinak smyčka eet-sit každých 30 s, ověřeno na
+                    // Motorole). Skutečné obnovení na pozadí kryje constraint CONNECTED naplánovaných úloh.
+                    if (sledovani.blokovano(blocked) && vPopredi()) obnovena()
                 }
 
                 override fun onLost(network: Network) = sledovani.ztrata()
