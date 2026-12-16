@@ -1,0 +1,333 @@
+@file:Suppress("TooManyFunctions", "MatchingDeclarationName") // obrazovka = pomocné composable + třída akcí
+
+package cz.ok3nko.pokladna.qr
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import cz.ok3nko.pokladna.core.qr.QrMatice
+import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.common_back
+import cz.ok3nko.pokladna.resources.common_try_again
+import cz.ok3nko.pokladna.resources.error_cannot_complete
+import cz.ok3nko.pokladna.resources.error_db
+import cz.ok3nko.pokladna.resources.error_generic
+import cz.ok3nko.pokladna.resources.error_not_configured
+import cz.ok3nko.pokladna.resources.qr_account
+import cz.ok3nko.pokladna.resources.qr_back_to_sale
+import cz.ok3nko.pokladna.resources.qr_cancel
+import cz.ok3nko.pokladna.resources.qr_cancel_confirm
+import cz.ok3nko.pokladna.resources.qr_cancel_confirm_text
+import cz.ok3nko.pokladna.resources.qr_cancel_confirm_title
+import cz.ok3nko.pokladna.resources.qr_code_description
+import cz.ok3nko.pokladna.resources.qr_err_account_invalid
+import cz.ok3nko.pokladna.resources.qr_err_account_missing
+import cz.ok3nko.pokladna.resources.qr_err_build
+import cz.ok3nko.pokladna.resources.qr_err_not_open
+import cz.ok3nko.pokladna.resources.qr_err_read
+import cz.ok3nko.pokladna.resources.qr_err_title
+import cz.ok3nko.pokladna.resources.qr_leave_text
+import cz.ok3nko.pokladna.resources.qr_leave_title
+import cz.ok3nko.pokladna.resources.qr_loading
+import cz.ok3nko.pokladna.resources.qr_open_seller
+import cz.ok3nko.pokladna.resources.qr_paid
+import cz.ok3nko.pokladna.resources.qr_paid_confirm
+import cz.ok3nko.pokladna.resources.qr_paid_confirm_text
+import cz.ok3nko.pokladna.resources.qr_paid_confirm_title
+import cz.ok3nko.pokladna.resources.qr_paid_not_yet
+import cz.ok3nko.pokladna.resources.qr_res_already_done
+import cz.ok3nko.pokladna.resources.qr_res_busy
+import cz.ok3nko.pokladna.resources.qr_res_device_unverified
+import cz.ok3nko.pokladna.resources.qr_res_late
+import cz.ok3nko.pokladna.resources.qr_res_mismatch
+import cz.ok3nko.pokladna.resources.qr_res_not_open
+import cz.ok3nko.pokladna.resources.qr_res_restart
+import cz.ok3nko.pokladna.resources.qr_res_title
+import cz.ok3nko.pokladna.resources.qr_res_verify_only
+import cz.ok3nko.pokladna.resources.qr_stay
+import cz.ok3nko.pokladna.resources.qr_test_banner
+import cz.ok3nko.pokladna.resources.qr_title
+import cz.ok3nko.pokladna.resources.qr_unclear_text
+import cz.ok3nko.pokladna.resources.qr_unclear_title
+import cz.ok3nko.pokladna.resources.qr_verify_again
+import cz.ok3nko.pokladna.resources.qr_vs
+import cz.ok3nko.pokladna.resources.sale_saving
+import cz.ok3nko.pokladna.ui.components.CastkaText
+import cz.ok3nko.pokladna.ui.components.KartaBlokace
+import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
+import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
+import cz.ok3nko.pokladna.ui.components.SekundarniAkce
+import cz.ok3nko.pokladna.ui.components.StavovyPruh
+import cz.ok3nko.pokladna.ui.components.UrovenStavu
+import cz.ok3nko.pokladna.ui.formaty.formatKc
+import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+
+/** Akce QR obrazovky (volá ViewModel, navigace přichází z NavHostu). */
+class QrAkce(
+    val onZpet: () -> Unit,
+    val onZaplaceno: () -> Unit,
+    val onPotvrdZaplaceno: () -> Unit,
+    val onZeptejSeNaZruseni: () -> Unit,
+    val onZrus: () -> Unit,
+    val onZavriDialog: () -> Unit,
+    val onZavriHlasku: () -> Unit,
+    val onOverZnovu: () -> Unit,
+    val onNacti: () -> Unit,
+    val onZpetDoProdeje: () -> Unit,
+    val onNastaveniProdejce: () -> Unit,
+) {
+    companion object {
+        val Zadne = QrAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+    }
+}
+
+/**
+ * Bezstavový obsah QR obrazovky (preview, testy; docs/36 kap. 6.2). Pořadí shora: hlavička, pruh „neplaťte“ (PG),
+ * QR černé na bílém s tichou zónou, částka, VS a plné číslo účtu, výsledky, dole Zaplaceno (64 dp) a Zrušit (56 dp).
+ */
+@Composable
+fun QrObsah(stav: QrUiState, akce: QrAkce, modifier: Modifier = Modifier) {
+    val rozmery = PokladnaTheme.rozmery
+    Column(
+        modifier = modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = rozmery.okraj),
+        verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
+    ) {
+        ObrazovkaHlavicka(stringResource(Res.string.qr_title), akce.onZpet)
+        Column(
+            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
+        ) {
+            if (stav.test) StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.qr_test_banner))
+            Telo(stav, akce)
+            stav.hlaska?.let { Hlaska(it, akce) }
+            if (stav.nejasny) {
+                KartaBlokace(
+                    titulek = stringResource(Res.string.qr_unclear_title),
+                    text = stringResource(Res.string.qr_unclear_text),
+                ) {
+                    PrimaryActionButton(stringResource(Res.string.qr_verify_again), akce.onOverZnovu)
+                }
+            }
+        }
+        Akce(stav, akce)
+    }
+    stav.dialog?.let { Dialogy(it, stav, akce) }
+}
+
+@Composable
+private fun Telo(stav: QrUiState, akce: QrAkce) {
+    val qr = stav.qr
+    when {
+        stav.nacitam -> Text(stringResource(Res.string.qr_loading), style = MaterialTheme.typography.bodyLarge)
+
+        stav.chyba != null -> ChybaKarta(stav.chyba, akce)
+
+        qr != null -> {
+            QrObraz(qr.matice)
+            CastkaText(qr.castka, modifier = Modifier.fillMaxWidth(), velka = true)
+            Text(
+                text = stringResource(Res.string.qr_vs, qr.vs),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                text = stringResource(Res.string.qr_account, qr.ucet),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChybaKarta(chyba: ChybaQr, akce: QrAkce) {
+    KartaBlokace(
+        titulek = stringResource(Res.string.qr_err_title),
+        text = stringResource(
+            when (chyba) {
+                ChybaQr.UCET_NENASTAVEN -> Res.string.qr_err_account_missing
+                ChybaQr.UCET_NEPLATNY -> Res.string.qr_err_account_invalid
+                ChybaQr.SESTAVENI -> Res.string.qr_err_build
+                ChybaQr.CTENI -> Res.string.qr_err_read
+                ChybaQr.NENI_OTEVRENA -> Res.string.qr_err_not_open
+            },
+        ),
+    ) {
+        when (chyba) {
+            ChybaQr.UCET_NENASTAVEN, ChybaQr.UCET_NEPLATNY ->
+                PrimaryActionButton(stringResource(Res.string.qr_open_seller), akce.onNastaveniProdejce)
+
+            ChybaQr.CTENI -> PrimaryActionButton(stringResource(Res.string.common_try_again), akce.onNacti)
+
+            ChybaQr.NENI_OTEVRENA -> PrimaryActionButton(
+                stringResource(Res.string.qr_back_to_sale),
+                akce.onZpetDoProdeje,
+            )
+
+            ChybaQr.SESTAVENI -> Unit
+        }
+    }
+}
+
+/**
+ * QR černé na bílém s tichou zónou 4 moduly, největší možné (celá šířka, čtverec). Světlý ani tmavý režim kód
+ * nemění: čtečky bank potřebují tmavé moduly na světlém pozadí.
+ */
+@Composable
+private fun QrObraz(matice: QrMatice) {
+    val popis = stringResource(Res.string.qr_code_description)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .background(Color.White)
+            .semantics { contentDescription = popis },
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val n = matice.velikost
+            val bunka = size.width / (n + 2 * TICHA_ZONA)
+            for (y in 0 until n) {
+                for (x in 0 until n) {
+                    if (matice[x, y]) {
+                        drawRect(
+                            color = Color.Black,
+                            topLeft = Offset((x + TICHA_ZONA) * bunka, (y + TICHA_ZONA) * bunka),
+                            // lehké přesahy proti mezerám mezi moduly při neceločíselné velikosti buňky
+                            size = Size(bunka + PRESAH_PX, bunka + PRESAH_PX),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private const val TICHA_ZONA = 4
+private const val PRESAH_PX = 0.5f
+
+@Composable
+private fun Hlaska(h: HlaskaZaplaceno, akce: QrAkce) {
+    val text: StringResource = when (h) {
+        HlaskaZaplaceno.NEVEROHODNY_CAS -> Res.string.qr_res_late
+        HlaskaZaplaceno.RESTART_RADY -> Res.string.qr_res_restart
+        HlaskaZaplaceno.UZ_VYRIZENO -> Res.string.qr_res_already_done
+        HlaskaZaplaceno.NESOULAD_CASTKY -> Res.string.qr_res_mismatch
+        HlaskaZaplaceno.REZERVACE_NEPLATNA -> Res.string.qr_res_not_open
+        HlaskaZaplaceno.ZARIZENI_NEOVERENO -> Res.string.qr_res_device_unverified
+        HlaskaZaplaceno.JEN_OVERENI -> Res.string.qr_res_verify_only
+        HlaskaZaplaceno.NENAKONFIGUROVANO -> Res.string.error_not_configured
+        HlaskaZaplaceno.NELZE_DOKONCIT -> Res.string.error_cannot_complete
+        HlaskaZaplaceno.DB_NEDOSTUPNA -> Res.string.error_db
+        HlaskaZaplaceno.CHYBA -> Res.string.error_generic
+        HlaskaZaplaceno.OBSAZENO -> Res.string.qr_res_busy
+    }
+    KartaBlokace(titulek = stringResource(Res.string.qr_res_title), text = stringResource(text)) {
+        SekundarniAkce(stringResource(Res.string.common_back), akce.onZavriHlasku)
+    }
+}
+
+@Composable
+private fun Akce(stav: QrUiState, akce: QrAkce) {
+    Column(
+        modifier = Modifier.padding(bottom = PokladnaTheme.rozmery.mezera),
+        verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2),
+    ) {
+        // „QR už neplatí“: Zaplaceno ani Zrušit nemají co dělat, zbývá jen návrat (karta v chybě má tlačítko)
+        if (stav.chyba == ChybaQr.NENI_OTEVRENA) return@Column
+        // Zaplaceno: hlavní akce 64 dp; musí se stisknout hned, jak je platba vidět v telefonu zákazníka (R17)
+        PrimaryActionButton(
+            text = if (stav.probiha) stringResource(Res.string.sale_saving) else stringResource(Res.string.qr_paid),
+            onClick = akce.onZaplaceno,
+            enabled = stav.lzeJednat,
+        )
+        if (!stav.zrusitSkryto) {
+            SekundarniAkce(
+                text = stringResource(Res.string.qr_cancel),
+                onClick = akce.onZeptejSeNaZruseni,
+                enabled = !stav.probiha && !stav.nejasny && stav.rezervace != null,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Dialogy(dialog: DialogQr, stav: QrUiState, akce: QrAkce) {
+    val castka = stav.rezervace?.celkem?.let { formatKc(it) }.orEmpty()
+    when (dialog) {
+        DialogQr.ZAPLACENO -> AlertDialog(
+            onDismissRequest = akce.onZavriDialog,
+            title = { Text(stringResource(Res.string.qr_paid_confirm_title, castka)) },
+            text = { Text(stringResource(Res.string.qr_paid_confirm_text)) },
+            confirmButton = {
+                TextButton(onClick = akce.onPotvrdZaplaceno) { Text(stringResource(Res.string.qr_paid_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = akce.onZavriDialog) { Text(stringResource(Res.string.qr_paid_not_yet)) }
+            },
+        )
+
+        DialogQr.ZRUSIT -> AlertDialog(
+            onDismissRequest = akce.onZavriDialog,
+            title = { Text(stringResource(Res.string.qr_cancel_confirm_title)) },
+            text = { Text(stringResource(Res.string.qr_cancel_confirm_text)) },
+            confirmButton = {
+                TextButton(onClick = akce.onZrus) { Text(stringResource(Res.string.qr_cancel_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = akce.onZavriDialog) { Text(stringResource(Res.string.qr_stay)) }
+            },
+        )
+
+        // Zpět nezahodí rezervaci: Zaplaceno / Zrušit / Zůstat (docs/36 kap. 5.3)
+        DialogQr.ZPET -> AlertDialog(
+            onDismissRequest = akce.onZavriDialog,
+            title = { Text(stringResource(Res.string.qr_leave_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2)) {
+                    Text(stringResource(Res.string.qr_leave_text), style = MaterialTheme.typography.bodyLarge)
+                    PrimaryActionButton(
+                        text = stringResource(Res.string.qr_paid),
+                        onClick = akce.onZaplaceno,
+                        enabled = stav.lzeJednat,
+                    )
+                    if (!stav.zrusitSkryto) {
+                        SekundarniAkce(
+                            text = stringResource(Res.string.qr_cancel),
+                            onClick = akce.onZeptejSeNaZruseni,
+                            enabled = stav.rezervace != null && !stav.probiha && !stav.nejasny,
+                        )
+                    }
+                    // bez načtené rezervace (chyba čtení, zavřené jádro) by jinak nebyl východ; rezervace zůstane
+                    // otevřená a převezme ji karta „Nedokončená QR“ v Prodeji
+                    if (stav.lzeOdejit) {
+                        SekundarniAkce(stringResource(Res.string.qr_back_to_sale), akce.onZpetDoProdeje)
+                    }
+                    SekundarniAkce(stringResource(Res.string.qr_stay), akce.onZavriDialog)
+                }
+            },
+            confirmButton = {},
+        )
+    }
+}

@@ -20,10 +20,15 @@ import cz.ok3nko.pokladna.predvolby.SpravaPredvolbyViewModel
 import cz.ok3nko.pokladna.prodej.NastaveniProdeje
 import cz.ok3nko.pokladna.prodej.NastaveniProdejeDocasne
 import cz.ok3nko.pokladna.prodej.ProdejViewModel
+import cz.ok3nko.pokladna.prodejce.ProdejceViewModel
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
+import cz.ok3nko.pokladna.qr.QrPlatbaViewModel
+import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.sale_default_description
 import cz.ok3nko.pokladna.start.StartViewModel
 import cz.ok3nko.pokladna.staveet.RucniOdeslani
 import cz.ok3nko.pokladna.staveet.StavEetViewModel
+import org.jetbrains.compose.resources.getString
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.core.qualifier.named
@@ -46,7 +51,21 @@ internal val appModule = module {
 
     viewModelOf(::StartViewModel)
     // SpousteciNastaveni registruje jen platformní modul (Android; iOS bez otevření) → getOrNull
-    viewModel { ProdejViewModel(get(), get(), get(), get(), getOrNull(), getOrNull()) }
+    // TODO U10a: QR se v PRODUKCI nezapíná (RESTART_RADY bez dialogu klonu, docs/36 kap. 1.1) → jen `jeLadici`
+    viewModel {
+        ProdejViewModel(
+            get(),
+            get(),
+            get(),
+            get(),
+            getOrNull(),
+            getOrNull(),
+            get<SestaveniInfo>().jeLadici,
+            { getString(Res.string.sale_default_description) },
+        )
+    }
+    viewModel { params -> QrPlatbaViewModel(params.get(), get(), get(), get()) }
+    viewModelOf(::ProdejceViewModel)
     viewModel { params -> PotvrzeniViewModel(params.get(), get(), get(), get(), get()) }
     viewModel { StavEetViewModel(get(), get(), get(), getOrNull()) }
     viewModel { OnboardingViewModel(get()) }

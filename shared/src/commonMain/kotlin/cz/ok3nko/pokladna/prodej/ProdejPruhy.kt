@@ -41,7 +41,6 @@ import cz.ok3nko.pokladna.resources.notice_damage_unconfirmed
 import cz.ok3nko.pokladna.resources.notice_deferred_db
 import cz.ok3nko.pokladna.resources.notice_interrupted_attempts
 import cz.ok3nko.pokladna.resources.notice_migration
-import cz.ok3nko.pokladna.resources.notice_qr_unfinished
 import cz.ok3nko.pokladna.resources.notice_tag_pending
 import cz.ok3nko.pokladna.resources.notice_time_after_confirm
 import cz.ok3nko.pokladna.resources.notice_trezor
@@ -204,8 +203,8 @@ private fun PruhUpozorneni(u: UpozorneniPriOtevreni, onZavri: (UpozorneniPriOtev
         UpozorneniPriOtevreni.OdchylkaPoPotvrzeniCasu ->
             StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.notice_time_after_confirm))
 
-        is UpozorneniPriOtevreni.NedokoncenaQr, is UpozorneniPriOtevreni.PropadlaQrPoRestartu ->
-            StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.notice_qr_unfinished))
+        // karty „Nedokončená QR“ a „Propadlá QR“ s akcemi vykresluje `QrKarty` (docs/36 kap. 5.4)
+        is UpozorneniPriOtevreni.NedokoncenaQr, is UpozorneniPriOtevreni.PropadlaQrPoRestartu -> Unit
 
         is UpozorneniPriOtevreni.TrezorNedostupny ->
             StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.notice_trezor))

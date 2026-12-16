@@ -20,8 +20,11 @@ import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.random.Random
 
-/** Kroky onboardingu v playgroundu (docs/33 kap. 5.3); v trase jako `@Serializable` argument. */
-enum class KrokOnboardingu { ODPOVEDNOST, CERTIFIKAT, UDAJE }
+/**
+ * Kroky onboardingu v playgroundu (docs/33 kap. 5.3); v trase jako `@Serializable` argument. [PRODEJCE] = „Prodejce a
+ * účet pro QR“ (docs/36 kap. 1): vlastní obrazovka s vlastním ViewModelem, [OnboardingObsah] ji nevykresluje.
+ */
+enum class KrokOnboardingu { ODPOVEDNOST, CERTIFIKAT, UDAJE, PRODEJCE }
 
 /** Pole formuláře údajů (mapuje názvy polí z `core`). */
 enum class PoleUdaju { EIC, ID_JEDNOTKY, ID_POKL }

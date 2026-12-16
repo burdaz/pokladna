@@ -48,7 +48,6 @@ class ProdejViewModelTest {
             relace,
             Predvolby(med),
             object : NastaveniProdeje {
-                override val vychoziPopis = "Zboží"
                 override val pomuckaVraceni = pomucka
             },
         )
@@ -215,9 +214,7 @@ class ProdejViewModelTest {
             zdroj,
             relace,
             Predvolby(),
-            object : NastaveniProdeje {
-                override val vychoziPopis = "Zboží"
-            },
+            object : NastaveniProdeje {},
         )
         assertEquals(null, vm.uiState.value.pripravenost)
         assertFalse(vm.uiState.value.prodejDostupny)

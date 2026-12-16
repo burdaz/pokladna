@@ -17,8 +17,15 @@ import cz.ok3nko.pokladna.core.cas.PasmoCasu
 import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.core.fronta.Lhuta
 import cz.ok3nko.pokladna.core.fronta.StavFronty
+import cz.ok3nko.pokladna.core.konfigurace.ChybaUctu
+import cz.ok3nko.pokladna.core.konfigurace.VarovaniUctu
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.core.nastaveni.ChybaPoleProdejce
+import cz.ok3nko.pokladna.core.nastaveni.PoleProdejce
+import cz.ok3nko.pokladna.core.qr.QrKoder
+import cz.ok3nko.pokladna.core.qr.VysledekQr
+import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
 import cz.ok3nko.pokladna.jadro.ChipFronty
 import cz.ok3nko.pokladna.jadro.HotovaTrzba
 import cz.ok3nko.pokladna.jadro.KartaProdeje
@@ -26,6 +33,7 @@ import cz.ok3nko.pokladna.jadro.NapovedaCasu
 import cz.ok3nko.pokladna.jadro.PredvolbaRadek
 import cz.ok3nko.pokladna.jadro.Pripravenost
 import cz.ok3nko.pokladna.jadro.PruhProdeje
+import cz.ok3nko.pokladna.jadro.QrRezervace
 import cz.ok3nko.pokladna.nastaveni.NastaveniObsah
 import cz.ok3nko.pokladna.nastaveni.NastaveniUiState
 import cz.ok3nko.pokladna.onboarding.FormularUdaju
@@ -44,10 +52,23 @@ import cz.ok3nko.pokladna.predvolby.Predvolba
 import cz.ok3nko.pokladna.predvolby.SpravaPredvolbyAkce
 import cz.ok3nko.pokladna.predvolby.SpravaPredvolbyObsah
 import cz.ok3nko.pokladna.predvolby.SpravaPredvolbyUiState
+import cz.ok3nko.pokladna.prodej.HlaskaQr
+import cz.ok3nko.pokladna.prodej.NedokoncenaQrKarta
 import cz.ok3nko.pokladna.prodej.ProdejAkce
 import cz.ok3nko.pokladna.prodej.ProdejObsah
 import cz.ok3nko.pokladna.prodej.ProdejUiState
+import cz.ok3nko.pokladna.prodej.PropadlaQrKarta
 import cz.ok3nko.pokladna.prodej.RadekKosiku
+import cz.ok3nko.pokladna.prodejce.FormularProdejce
+import cz.ok3nko.pokladna.prodejce.ProdejceAkce
+import cz.ok3nko.pokladna.prodejce.ProdejceObsah
+import cz.ok3nko.pokladna.prodejce.ProdejceUiState
+import cz.ok3nko.pokladna.qr.ChybaQr
+import cz.ok3nko.pokladna.qr.DialogQr
+import cz.ok3nko.pokladna.qr.HlaskaZaplaceno
+import cz.ok3nko.pokladna.qr.QrAkce
+import cz.ok3nko.pokladna.qr.QrObsah
+import cz.ok3nko.pokladna.qr.QrUiState
 import cz.ok3nko.pokladna.staveet.AkceBlokace
 import cz.ok3nko.pokladna.staveet.RadekBlokace
 import cz.ok3nko.pokladna.staveet.StavEetAkce
@@ -403,4 +424,172 @@ private fun PredvolbyChybaDbPreview() = Obal {
 @Composable
 private fun PredvolbyChybaAkcePreview() = Obal {
     SpravaPredvolbyObsah(sprava(chyba = ChybaPredvoleb.PRILIS_MNOHO), SpravaPredvolbyAkce.Zadne)
+}
+
+// --- QR platba a údaje prodejce (docs/36 kap. 5, 6.2) ---
+
+private val KOSIK_QR = listOf(RadekKosiku("Med květový 500 g", 2, Halere(18_000), 1))
+
+private fun ukazkoveQr(): VysledekQrPlatby.Ok {
+    val spayd = "SPD*1.0*ACC:CZ6508000000001920014539*AM:250.00*CC:CZK*X-VS:2710000123"
+    val matice = (QrKoder.koduj(spayd) as VysledekQr.Ok).matice
+    return VysledekQrPlatby.Ok(spayd, matice, Halere(25_000), "2710000123", "19-2000145399/0800")
+}
+
+private val REZERVACE_QR = QrRezervace("2710000123", Halere(25_000), Halere(25_000), 1_800_000_000L)
+
+private fun qrStav(
+    dialog: DialogQr? = null,
+    hlaska: HlaskaZaplaceno? = null,
+    chyba: ChybaQr? = null,
+    probiha: Boolean = false,
+    nejasny: Boolean = false,
+    zrusitSkryto: Boolean = false,
+) = QrUiState(
+    nacitam = false,
+    rezervace = REZERVACE_QR,
+    qr = if (chyba == null) ukazkoveQr() else null,
+    chyba = chyba,
+    dialog = dialog,
+    hlaska = hlaska,
+    probiha = probiha,
+    nejasny = nejasny,
+    zrusitSkryto = zrusitSkryto,
+    test = true,
+)
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejSQrTlacitkemPreview() = Obal {
+    ProdejObsah(prodej("90", KOSIK_QR).copy(qrZapnuto = true), true, ProdejAkce.Zadne)
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejBezQrVProdukciPreview() = Obal {
+    ProdejObsah(prodej("90", KOSIK_QR), false, ProdejAkce.Zadne)
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejKartaNedokoncenaQrPreview() = Obal(tmave = true) {
+    ProdejObsah(
+        prodej("", KOSIK_QR).copy(
+            qrZapnuto = true,
+            nedokoncenaQr = NedokoncenaQrKarta("2710000123", 1_800_000_000L, Halere(25_000), Halere(25_000)),
+        ),
+        true,
+        ProdejAkce.Zadne,
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejPropadlaQrVarovaniPreview() = Obal {
+    val karta = PropadlaQrKarta("2710000123", 1_800_000_000L, Halere(25_000), Halere(25_000))
+    ProdejObsah(
+        prodej().copy(qrZapnuto = true, propadleQr = listOf(karta), dialogPropadla = karta),
+        true,
+        ProdejAkce.Zadne,
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejQrBezUctuPreview() = Obal {
+    ProdejObsah(
+        prodej("90", KOSIK_QR).copy(qrZapnuto = true, qrHlaska = HlaskaQr.BezUctu),
+        true,
+        ProdejAkce.Zadne,
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun QrObrazovkaPreview() = Obal { QrObsah(qrStav(), QrAkce.Zadne) }
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun QrObrazovkaTmavaPreview() = Obal(tmave = true) { QrObsah(qrStav(), QrAkce.Zadne) }
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun QrObrazovkaVelkePismoPreview() = Obal(pismo = 1.3f) { QrObsah(qrStav(), QrAkce.Zadne) }
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun QrZaplacenoDialogPreview() = Obal { QrObsah(qrStav(dialog = DialogQr.ZAPLACENO), QrAkce.Zadne) }
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun QrZpetDialogPreview() = Obal(tmave = true) { QrObsah(qrStav(dialog = DialogQr.ZPET), QrAkce.Zadne) }
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun QrPozdniEvidencePreview() = Obal {
+    QrObsah(qrStav(hlaska = HlaskaZaplaceno.NEVEROHODNY_CAS), QrAkce.Zadne)
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun QrRestartRadySkrytoZrusitPreview() = Obal(tmave = true) {
+    QrObsah(qrStav(hlaska = HlaskaZaplaceno.RESTART_RADY, zrusitSkryto = true), QrAkce.Zadne)
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun QrNejasnyPreview() = Obal { QrObsah(qrStav(nejasny = true), QrAkce.Zadne) }
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun QrBezUctuPreview() = Obal { QrObsah(qrStav(chyba = ChybaQr.UCET_NENASTAVEN), QrAkce.Zadne) }
+
+private val UKAZKOVY_PRODEJCE = FormularProdejce(
+    jmeno = "Jan Novák",
+    adresa = "Stánková 1, 110 00 Praha",
+    ico = "12345678",
+    ucet = "19-2000145399/0800",
+)
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejceNastaveniPreview() = Obal {
+    ProdejceObsah(ProdejceUiState(nacitam = false, formular = UKAZKOVY_PRODEJCE), false, ProdejceAkce.Zadne)
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejceOnboardingPrazdnyPreview() = Obal(tmave = true) {
+    ProdejceObsah(ProdejceUiState(nacitam = false), true, ProdejceAkce.Zadne)
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejceChybyPreview() = Obal(pismo = 1.3f) {
+    ProdejceObsah(
+        ProdejceUiState(
+            nacitam = false,
+            formular = UKAZKOVY_PRODEJCE.copy(jmeno = "", ucet = "19-2000145399/0801"),
+            chyby = mapOf(
+                PoleProdejce.JMENO to ChybaPoleProdejce.Povinne,
+                PoleProdejce.IBAN to ChybaPoleProdejce.Ucet(ChybaUctu.CISLO_KONTROLNI_SOUCET),
+            ),
+        ),
+        false,
+        ProdejceAkce.Zadne,
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
+private fun ProdejceVarovaniUctuPreview() = Obal {
+    ProdejceObsah(
+        ProdejceUiState(
+            nacitam = false,
+            formular = UKAZKOVY_PRODEJCE,
+            varovaniUctu = setOf(VarovaniUctu.VNITRNI_MOD11),
+        ),
+        false,
+        ProdejceAkce.Zadne,
+    )
 }

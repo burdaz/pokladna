@@ -40,7 +40,7 @@
     <string name="sale_loading_text">Chvilku strpení, otevírám databázi.</string>
     <string name="sale_cash">HOTOVĚ  %1$s</string>
     <string name="sale_saving">Ukládám…</string>
-    <string name="sale_qr_soon">QR (brzy)</string>
+    <string name="sale_default_description">Zboží</string>
     <string name="sale_to_pay">K zaplacení</string>
     <string name="sale_received">Přijato</string>
     <string name="sale_exact">Přesně</string>
@@ -107,7 +107,6 @@
     </plurals>
     <string name="notice_migration">Data byla aktualizována.</string>
     <string name="notice_time_after_confirm">Po potvrzení času ukázala FS odchylku větší než 10 min. Opravte čas telefonu.</string>
-    <string name="notice_qr_unfinished">Nedokončená QR platba.</string>
     <string name="notice_trezor">Úložiště klíčů je dočasně nedostupné.</string>
     <string name="notice_tag_pending">Značka zařízení se zatím nezapsala.</string>
 

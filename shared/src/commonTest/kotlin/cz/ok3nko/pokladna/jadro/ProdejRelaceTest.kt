@@ -40,7 +40,7 @@ class ProdejRelaceTest {
         r.prodejHotove(listOf(polozka()), celkem)
         r.prodejHotove(listOf(polozka()), celkem)
         runCurrent()
-        assertEquals(StavProdeje.Probiha, r.stav.value)
+        assertEquals(StavProdeje.Probiha(), r.stav.value)
         j.prodej.brana!!.complete(Unit)
         runCurrent()
         assertEquals(1, j.prodej.pocetProdeju)
@@ -52,7 +52,7 @@ class ProdejRelaceTest {
         j.prodej.vyjimkaPriProdeji = IllegalStateException("x")
         r.prodejHotove(listOf(polozka()), celkem)
         runCurrent()
-        assertEquals(StavProdeje.Nejasny, r.stav.value)
+        assertEquals(StavProdeje.Nejasny(), r.stav.value)
     }
 
     @Test
@@ -80,7 +80,7 @@ class ProdejRelaceTest {
         j.prodej.vyjimkaPriProdeji = kotlinx.coroutines.CancellationException("operace")
         r.prodejHotove(listOf(polozka()), celkem)
         runCurrent()
-        assertEquals(StavProdeje.Nejasny, r.stav.value)
+        assertEquals(StavProdeje.Nejasny(), r.stav.value)
     }
 
     @Test
@@ -153,7 +153,7 @@ class ProdejRelaceTest {
         j.prodej.brana = null
         j.prodej.posledniPoProdeji = ProdejVysledek.Chyba("cteni")
         runCurrent()
-        assertEquals(StavProdeje.Nejasny, r.stav.value)
+        assertEquals(StavProdeje.Nejasny(), r.stav.value)
         // nový prodej je zakázán
         r.prodejHotove(listOf(polozka()), celkem)
         runCurrent()
@@ -172,7 +172,7 @@ class ProdejRelaceTest {
         j.prodej.posledniPoProdeji = ProdejVysledek.Chyba("cteni")
         r.prodejHotove(listOf(polozka()), celkem)
         runCurrent()
-        assertEquals(StavProdeje.Nejasny, r.stav.value)
+        assertEquals(StavProdeje.Nejasny(), r.stav.value)
         j.prodej.posledni = ProdejVysledek.Ok(hotova(9))
         r.overZnovu()
         runCurrent()
@@ -188,7 +188,7 @@ class ProdejRelaceTest {
         stare.prodej.posledniPoProdeji = ProdejVysledek.Chyba("cteni")
         r.prodejHotove(listOf(polozka()), celkem)
         runCurrent()
-        assertEquals(StavProdeje.Nejasny, r.stav.value)
+        assertEquals(StavProdeje.Nejasny(), r.stav.value)
         // jádro se mezitím znovu otevřelo
         val nove = FakeJadro()
         nove.prodej.posledni = ProdejVysledek.Ok(hotova(11))
@@ -211,7 +211,7 @@ class ProdejRelaceTest {
         runCurrent()
         scope.cancel()
         runCurrent()
-        assertEquals(StavProdeje.Probiha, r.stav.value)
+        assertEquals(StavProdeje.Probiha(), r.stav.value)
     }
 
     @Test
@@ -239,7 +239,7 @@ class ProdejRelaceTest {
         r.prodejHotove(listOf(polozka()), celkem)
         runCurrent()
         r.novy() // Probiha se ignoruje
-        assertEquals(StavProdeje.Probiha, r.stav.value)
+        assertEquals(StavProdeje.Probiha(), r.stav.value)
         j.prodej.brana!!.complete(Unit)
         runCurrent()
         r.novy()

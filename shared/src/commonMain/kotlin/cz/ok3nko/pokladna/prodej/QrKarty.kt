@@ -1,0 +1,43 @@
+package cz.ok3nko.pokladna.prodej
+
+import cz.ok3nko.pokladna.core.model.Halere
+
+/**
+ * Karta „Nedokončená QR“ (docs/36 kap. 5.4): odvozená z `otevrenaRezervace()` (i z téhož běhu), při selhání čtení
+ * z upozornění `NedokoncenaQr`, jehož částky mohou být `null` („Částka nezjištěna“).
+ */
+data class NedokoncenaQrKarta(
+    val poradCis: String,
+    /** Čas přidělení čísla (epoch s). */
+    val pridelen: Long,
+    val castkaQr: Halere?,
+    val celkem: Halere?,
+)
+
+/** Karta „Propadlá QR po restartu“ (upozornění `PropadlaQrPoRestartu`): platbu je třeba zkontrolovat v bance. */
+data class PropadlaQrKarta(val poradCis: String, val pridelen: Long, val castkaQr: Halere, val celkem: Halere)
+
+/** Hláška k tlačítku QR v Prodeji (text z Compose resources). */
+sealed interface HlaskaQr {
+    /** Prodejce nemá účet: hláška s odkazem do Nastavení › Prodejce. */
+    data object BezUctu : HlaskaQr
+
+    /** Uložený účet neprojde kontrolou (poškozená data). */
+    data object UcetNeplatny : HlaskaQr
+
+    data object CastkaMimoRozsah : HlaskaQr
+
+    /** QR nejde sestavit; rezervace se zrušila. */
+    data object SestaveniSelhalo : HlaskaQr
+
+    /** QR nejde sestavit a `zrusQr` selhal: rezervace zůstala otevřená, zrušit ji lze na kartě „Nedokončená QR“. */
+    data object SestaveniSelhaloOtevrena : HlaskaQr
+
+    /** Rezervace QR už existuje (karta „Nedokončená QR“). */
+    data object RezervaceExistuje : HlaskaQr
+
+    /** Jiná operace běží nebo čeká na ověření. */
+    data object Obsazeno : HlaskaQr
+
+    data class Chyba(val chyba: ChybaProdeje) : HlaskaQr
+}
