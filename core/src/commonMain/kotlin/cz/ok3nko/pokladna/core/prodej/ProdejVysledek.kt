@@ -180,7 +180,11 @@ sealed interface ProdejVysledek<out T> {
 
     data object NesouladCastky : ProdejVysledek<Nothing>
 
-    data class StornoNelze(val duvod: DuvodStorna) : ProdejVysledek<Nothing>
+    /**
+     * Storno nebo vratku nelze. [prodej] jen u [DuvodStorna.PRODEJ_V_POKLADNE]: tržba prodeje k otevření Detailu
+     * (storno s vazbou) – u QR zaevidované po restartu řady tržba pod novým číslem, ne zadané propadlé číslo.
+     */
+    data class StornoNelze(val duvod: DuvodStorna, val prodej: TrzbaId? = null) : ProdejVysledek<Nothing>
 
     /** `n > 9 999 999` v řadě (rok, Z). */
     data object RadaVycerpana : ProdejVysledek<Nothing>
@@ -235,7 +239,32 @@ sealed interface ChybaVstupu {
     data object PrilisPolozek : ChybaVstupu
 
     data object Doplnek : ChybaVstupu
+
+    /**
+     * Vratka bez vazby (docs/38 kap. 6.2): číslo původního prodeje neodpovídá důvodu – u `PRODEJ_NEDOSTUPNY` 10 číslic,
+     * u `JINE_ZARIZENI` `porad_cis` podle XSD (1–25 znaků `[0-9a-zA-Z.,:;/#_ -]`); prázdný řetězec je chyba (bez čísla
+     * = `null`). Také budoucí číslo vlastní řady (rok a Z pokladny, pořadí nad posledním vydaným podle DB i trezoru),
+     * které tato pokladna teprve vydá. Číslo dokladu se nespotřebuje.
+     */
+    data object PuvodniCislo : ChybaVstupu
 }
 
 /** Proč storno nejde (docs/25 kap. 5.5; P3 A: odmítnutou tržbu stornovat lze). */
-enum class DuvodStorna { PUVODNI_NEEXISTUJE, NENI_PRODEJ, PREVYSUJE_ZBYTEK }
+enum class DuvodStorna {
+    PUVODNI_NEEXISTUJE,
+    NENI_PRODEJ,
+    PREVYSUJE_ZBYTEK,
+
+    /**
+     * Vratka bez vazby (docs/38 kap. 6.2): prodej je v této pokladně (číslo je tržbou typu PRODEJ v této DB, nebo
+     * propadlým QR číslem zaevidovaným po restartu řady pod novým číslem) – storno z Historie (s vazbou a zbytkem);
+     * tržbu nese [ProdejVysledek.StornoNelze.prodej].
+     */
+    PRODEJ_V_POKLADNE,
+
+    /**
+     * Vratka bez vazby (docs/38 kap. 6.2): číslo patří této pokladně, ale není to prodej (storno, vratka, propadlé nebo
+     * otevřené QR, číslo bez tržby) – vratku s ním nelze.
+     */
+    CISLO_TETO_POKLADNY,
+}

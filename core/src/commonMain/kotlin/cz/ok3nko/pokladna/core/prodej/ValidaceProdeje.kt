@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.core.prodej
 
 import cz.ok3nko.pokladna.core.model.Doplnek
+import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.NovaPolozka
 
@@ -77,6 +78,19 @@ internal object ValidaceProdeje {
         return t.takeIf { it.length in 1..MAX_NAZEV && !ValidaceTextu.obsahujeZakazany(it) }
     }
 
+    /**
+     * Číslo původního prodeje u vratky bez vazby (docs/38 kap. 6.2) přesně jako trigger `trzba_storno`:
+     * `PRODEJ_NEDOSTUPNY` = 10 číslic ASCII; `JINE_ZARIZENI` = `porad_cis` podle XSD, 1–25 znaků `[0-9a-zA-Z.,:;/#_ -]`
+     * (jen ASCII). Nic se neořezává (mezera je u cizí pokladny platný znak).
+     */
+    fun puvodniCisloOk(duvod: DuvodBezVazby, cislo: String): Boolean = when (duvod) {
+        DuvodBezVazby.PRODEJ_NEDOSTUPNY -> cislo.length == DELKA_PORAD_CIS && cislo.all { it in '0'..'9' }
+        DuvodBezVazby.JINE_ZARIZENI -> cislo.length in 1..MAX_PORAD_CIS_XSD && cislo.all { znakPoradCisXsd(it) }
+    }
+
+    private fun znakPoradCisXsd(c: Char): Boolean =
+        c in '0'..'9' || c in 'a'..'z' || c in 'A'..'Z' || c in ZNAKY_PORAD_CIS_XSD
+
     /** Součin s kontrolou přetečení; `null` = přeteklo. */
     fun nasob(a: Long, b: Long): Long? {
         if (a == 0L || b == 0L) return 0L
@@ -102,4 +116,9 @@ internal object ValidaceProdeje {
     const val ZAOKROUHLENI = NazvyDoplnku.ZAOKROUHLENI
     const val SPROPITNE = NazvyDoplnku.SPROPITNE
     private const val KC = 100L
+    private const val DELKA_PORAD_CIS = 10
+    private const val MAX_PORAD_CIS_XSD = 25
+
+    /** Interpunkce `porad_cis` podle XSD (mimo písmena a číslice). */
+    private const val ZNAKY_PORAD_CIS_XSD = ".,:;/#_ -"
 }

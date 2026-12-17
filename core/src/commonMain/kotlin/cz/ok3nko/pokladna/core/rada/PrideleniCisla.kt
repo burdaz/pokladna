@@ -174,6 +174,16 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
     }
 
     /**
+     * Nejvyšší pořadí řady (rok, Z), které tato pokladna už mohla vydat: max(poslední v DB, maximum z trezoru – jen
+     * PRODUKCE, stejné jako kontrola (b) v [prideleni]). Pořadí nad ním vydá až budoucí přidělení. Jen čtení
+     * (vratka bez vazby, docs/38 kap. 6.2).
+     */
+    fun PokladnaDb.maxVydanePoradi(rok: Int, z: Int): Long {
+        val vDb = ciselnaRadaQueries.posledniVRade(rok.toLong(), z.toLong()).executeAsOneOrNull() ?: 0L
+        return maxOf(vDb, stavRady.maximum(rok, z) ?: 0L)
+    }
+
+    /**
      * T2a (oponent 3, [MERGE]): rezervace ze starší kopie DB – čísla řady mohla evidovat ztracená DB.
      * `posledni` v DB < trezor → audit a rozdíl (→ `RESTART_RADY`).
      */

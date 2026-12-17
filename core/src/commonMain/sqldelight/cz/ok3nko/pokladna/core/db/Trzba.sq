@@ -14,7 +14,8 @@ import cz.ok3nko.pokladna.core.model.TypTrzby;
 -- nebo duvod_bez_vazby (vratka bez vazby: JINE_ZARIZENI, PRODEJ_NEDOSTUPNY; výčet jen v triggeru trzba_storno).
 -- puvodni_porad_cis = číslo původního prodeje (10 číslic, nepovinné, vyplňuje se i u storna s vazbou). CHECK hlídá
 -- u storna jen záporné částky; prodej nemá ani vazbu, ani důvod, ani původní číslo. Limit vratky bez vazby je jen
--- měkký (UI: potvrzení, udalost), schéma ho nehlídá.
+-- dialog v UI (rozhodnutí autora 16. 12. 2026: nastavitelná částka, výchozí 1 000 Kč); core ani schéma ho nehlídá,
+-- bez záznamu v udalost.
 
 CREATE TABLE trzba (
   id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
@@ -86,7 +87,7 @@ END;
 -- storen nepřesáhne prodej – včetně storen převedených podle N11 na „bez vazby“ se stejným puvodni_porad_cis
 -- (index trzba_bez_vazby; jinak dvojí vratka po převodu).
 -- Bez vazby: důvod z výčtu; puvodni_porad_cis nepovinné – u JINE_ZARIZENI ve tvaru porad_cis podle XSD (1–25 znaků
--- [0-9a-zA-Z.,:;/#-_ ], cizí pokladna), jinak 10 číslic; nesmí být číslem z této DB (cislo_dokladu, tedy ani tržbou
+-- [0-9a-zA-Z.,:;/#_ -], cizí pokladna), jinak 10 číslic; nesmí být číslem z této DB (cislo_dokladu, tedy ani tržbou
 -- ani vlastním číslem storna – dvojí vratka, obejití zbytku: pak jen s vazbou). Jen ASCII bez NUL.
 -- Pozn. R17/D1: s nápravou (nahrazuje_trzba_id) přestane být porad_cis v trzba jednoznačné – stráž upravit tam.
 CREATE TRIGGER trzba_storno BEFORE INSERT ON trzba WHEN new.typ IS 'STORNO'
@@ -261,6 +262,24 @@ sumaStoren:
 SELECT (SELECT coalesce(sum(celk_trzba), 0) FROM trzba WHERE puvodni_trzba_id = :id)
      + (SELECT coalesce(sum(celk_trzba), 0) FROM trzba WHERE puvodni_trzba_id IS NULL AND typ = 'STORNO'
           AND puvodni_porad_cis = (SELECT porad_cis FROM trzba WHERE id = :id));
+
+-- Vratka bez vazby (docs/38 kap. 6.2): číslo původního prodeje je v této DB (tržba nebo číslo dokladu) jako
+-- v trzba_storno → CISLO_TETO_POKLADNY, není-li to prodej (prodejKCislu). Trigger zůstává pojistkou. Jen čtení.
+cisloVTetoDb:
+SELECT EXISTS (SELECT 1 FROM trzba WHERE porad_cis = :poradCis)
+    OR EXISTS (SELECT 1 FROM cislo_dokladu WHERE porad_cis = :poradCis);
+
+-- Vratka bez vazby: tržba prodeje k číslu (PRODEJ_V_POKLADNE → storno s vazbou z Detailu). Buď prodej s tímto
+-- číslem, nebo propadlé QR zaevidované po restartu řady pod novým číslem (audit QR_PO_RESTARTU
+-- 'porad=<nové>;puvodni=<propadlé>', docs/25 kap. 0.9) – zákazník zná jen propadlé číslo (VS z výpisu; kontrolor-eet
+-- U4, docs/38 kap. 6.4). Větve se vylučují (propadlé QR číslo tržbu nemá). Jen čtení.
+prodejKCislu:
+SELECT id FROM trzba WHERE porad_cis = :poradCis AND typ = 'PRODEJ'
+UNION ALL
+SELECT t.id FROM udalost u JOIN trzba t ON t.porad_cis = substr(u.detail, 7, 10)
+WHERE u.typ = 'QR_PO_RESTARTU' AND substr(u.detail, 1, 6) = 'porad=' AND substr(u.detail, -10) = :poradCis
+  AND t.typ = 'PRODEJ'
+LIMIT 1;
 
 -- review 5b (kontrolor M4): neodeslané tržby s jiným EIČ než nové (i po dvou změnách EIČ za sebou)
 neodeslaneEic:
