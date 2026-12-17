@@ -12,6 +12,8 @@ import cz.ok3nko.pokladna.core.db.parametry
 import cz.ok3nko.pokladna.core.db.platforma
 import cz.ok3nko.pokladna.core.konfigurace.ChybaUctu
 import cz.ok3nko.pokladna.core.konfigurace.VarovaniUctu
+import cz.ok3nko.pokladna.core.model.Halere
+import cz.ok3nko.pokladna.core.prodej.ChybaVstupu
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.prodej.ValidaceProdeje
 import kotlinx.coroutines.test.runTest
@@ -257,5 +259,51 @@ class NastaveniPokladnyDbTest {
         assertEquals(ProdejVysledek.DbNedostupna(zavrena), o.n.prodejce())
         assertEquals(ProdejVysledek.DbNedostupna(zavrena), o.n.nastavQrOkamzita(true))
         assertTrue(o.n.qrOkamzita())
+        assertEquals(NastaveniVratky.VYCHOZI, o.n.limitVratkyBezDokladu())
+        assertEquals(ProdejVysledek.DbNedostupna(zavrena), o.n.nastavLimitVratkyBezDokladu(Halere(200_000L)))
+    }
+
+    @Test
+    fun limitVratkyVychoziAUlozeni() = runTest {
+        val o = otevri()
+        assertEquals(Halere(100_000L), o.n.limitVratkyBezDokladu())
+        assertEquals(ProdejVysledek.Ok(Unit), o.n.nastavLimitVratkyBezDokladu(Halere(250_000L)))
+        assertEquals(Halere(250_000L), o.n.limitVratkyBezDokladu())
+        assertEquals(ProdejVysledek.Ok(Unit), o.n.nastavLimitVratkyBezDokladu(NastaveniVratky.MIN))
+        assertEquals(NastaveniVratky.MIN, o.n.limitVratkyBezDokladu())
+        assertEquals(ProdejVysledek.Ok(Unit), o.n.nastavLimitVratkyBezDokladu(NastaveniVratky.MAX))
+        assertEquals(NastaveniVratky.MAX, o.n.limitVratkyBezDokladu())
+        assertEquals(1L, o.t.pocet("nastaveni", "klic = 'vratka.limit_bez_dokladu'"))
+    }
+
+    @Test
+    fun limitVratkyMimoRozsahAHalereSeNezapisi() = runTest {
+        val o = otevri()
+        o.n.nastavLimitVratkyBezDokladu(Halere(300_000L))
+        for (h in listOf(0L, 99L, 150L, 100_050L, 100_000_100L, -100L, Long.MAX_VALUE)) {
+            assertEquals(
+                ProdejVysledek.NeplatnyVstup(ChybaVstupu.CastkaMimoRozsah),
+                o.n.nastavLimitVratkyBezDokladu(Halere(h)),
+                "halere=$h",
+            )
+        }
+        assertEquals(Halere(300_000L), o.n.limitVratkyBezDokladu())
+    }
+
+    @Test
+    fun limitVratkyPoskozenaHodnotaDavaVychozi() = runTest {
+        val o = otevri()
+        for (h in listOf("abc", "", "-100", "150", "0", "999999999999", "1e5")) {
+            o.t.sql("INSERT OR REPLACE INTO nastaveni (klic, hodnota) VALUES ('vratka.limit_bez_dokladu', '$h')")
+            assertEquals(NastaveniVratky.VYCHOZI, o.n.limitVratkyBezDokladu(), "hodnota=$h")
+        }
+    }
+
+    @Test
+    fun limitVratkyJenOvereni() = runTest {
+        val o = otevri(RezimDb.JEN_OVERENI)
+        assertEquals(ProdejVysledek.JenOvereni, o.n.nastavLimitVratkyBezDokladu(Halere(200_000L)))
+        assertEquals(NastaveniVratky.VYCHOZI, o.n.limitVratkyBezDokladu())
+        assertEquals(0L, o.t.pocet("nastaveni"))
     }
 }

@@ -11,6 +11,8 @@ import cz.ok3nko.pokladna.core.db.ZapisDb
 import cz.ok3nko.pokladna.core.konfigurace.Iban
 import cz.ok3nko.pokladna.core.konfigurace.VarovaniUctu
 import cz.ok3nko.pokladna.core.konfigurace.VysledekUctu
+import cz.ok3nko.pokladna.core.model.Halere
+import cz.ok3nko.pokladna.core.prodej.ChybaVstupu
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.prodej.ValidaceTextu
 import cz.ok3nko.pokladna.core.qr.NastaveniQr
@@ -115,6 +117,41 @@ internal class NastaveniPokladnyDb(
             ProdejVysledek.DbNedostupna(brana.zdravi.value)
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             log?.w { "Zápis qr.okamzita selhal: ${e::class.simpleName}" }
+            if (brana.zdravi.value != ZdraviDb.OK) {
+                ProdejVysledek.DbNedostupna(brana.zdravi.value)
+            } else {
+                ProdejVysledek.Chyba(e::class.simpleName ?: "?")
+            }
+        }
+    }
+
+    override suspend fun limitVratkyBezDokladu(): Halere = try {
+        val h = withContext(zapis.dispatcher) {
+            brana.operace { brana.hlidej { q.nastaveni(NastaveniVratky.KLIC_LIMIT).executeAsOneOrNull() } }
+        }
+        NastaveniVratky.limit(h)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
+        log?.w { "Čtení vratka.limit_bez_dokladu selhalo: ${e::class.simpleName}" }
+        NastaveniVratky.VYCHOZI
+    }
+
+    @Suppress("ReturnCount") // JEN_OVERENI a neplatný vstup před zápisem
+    override suspend fun nastavLimitVratkyBezDokladu(limit: Halere): ProdejVysledek<Unit> {
+        if (rezim == RezimDb.JEN_OVERENI) return ProdejVysledek.JenOvereni
+        if (!NastaveniVratky.platny(limit)) return ProdejVysledek.NeplatnyVstup(ChybaVstupu.CastkaMimoRozsah)
+        return try {
+            zapis.zapis {
+                konfiguraceQueries.ulozitNastaveni(NastaveniVratky.KLIC_LIMIT, NastaveniVratky.hodnota(limit))
+            }
+            ProdejVysledek.Ok(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("SwallowedException") e: DbZavrenaException) {
+            ProdejVysledek.DbNedostupna(brana.zdravi.value)
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            log?.w { "Zápis vratka.limit_bez_dokladu selhal: ${e::class.simpleName}" }
             if (brana.zdravi.value != ZdraviDb.OK) {
                 ProdejVysledek.DbNedostupna(brana.zdravi.value)
             } else {
