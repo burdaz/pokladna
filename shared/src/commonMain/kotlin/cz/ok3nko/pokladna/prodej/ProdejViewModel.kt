@@ -577,7 +577,12 @@ class ProdejViewModel(
     private fun selhalaRezervace(v: ProdejVysledek<Any?>) {
         when (v) {
             is ProdejVysledek.NeverohodnyCas -> cas.prijmi(v)
+
             is ProdejVysledek.RezervaceExistuje -> hlaska(HlaskaQr.RezervaceExistuje)
+
+            // jediný zdroj u rezervace je zákaz QR v PRODUKCI (zavřená brána B-2 by vracela totéž)
+            ProdejVysledek.ProstrediNepovoleno -> hlaska(HlaskaQr.NedostupnaVProdukci)
+
             else -> hlaska(HlaskaQr.Chyba(v.naChybu()))
         }
     }

@@ -39,6 +39,7 @@ import cz.ok3nko.pokladna.resources.qr_msg_invalid_account
 import cz.ok3nko.pokladna.resources.qr_msg_no_account
 import cz.ok3nko.pokladna.resources.qr_msg_title
 import cz.ok3nko.pokladna.resources.qr_open_seller
+import cz.ok3nko.pokladna.resources.qr_production_unavailable
 import cz.ok3nko.pokladna.resources.qr_stay
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
@@ -204,5 +205,6 @@ private fun textHlasky(h: HlaskaQr): StringResource = when (h) {
     HlaskaQr.SestaveniSelhaloOtevrena -> Res.string.qr_msg_build_open
     HlaskaQr.RezervaceExistuje -> Res.string.qr_msg_exists
     HlaskaQr.Obsazeno -> Res.string.qr_msg_busy
+    HlaskaQr.NedostupnaVProdukci -> Res.string.qr_production_unavailable
     is HlaskaQr.Chyba -> textChybyRes(h.chyba)
 }
