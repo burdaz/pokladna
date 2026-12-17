@@ -30,7 +30,8 @@
 #      a migracích. Z17: zápis udalost jen na určených místech, prefix „potvrzeno;“ a „;restart=1“ jen
 #      AuditProdeje.kt, cisloPropadloPoRestartu jen rada/VolbaZ.kt. Z15b i zalozitPokladnu/upravitPokladnu.
 # Z18 (docs/28 kap. 14.3, PR 6): fronta EET – zápisové labely jen RepozitarFronty.kt, konstanty B-2 a vyhodnotPro
-#      jen PolitikaProstredi.kt, vytvor jen FrontaEet.kt, podpisOveren jen ze ZdrojOvereniPodpisu, vlastní
+#      jen PolitikaProstredi.kt (fáze 5: každá konstanta B-2 jediná `const val`; branaB2OtevrenaPro jen
+#      EetTransport.kt), vytvor jen FrontaEet.kt, podpisOveren jen ze ZdrojOvereniPodpisu, vlastní
 #      PodpisProcesu jen VYCHOZI, ve fronta/ a cas/ žádné .message ani throwable =. Z17 + AuditFronty.kt,
 #      zdroj=POTVRZENI jen cas/HlidaniCasuZaklad.kt; Z14c + ZapisCasuFs/poPrijeti jen cas/, StavRadyTrezor, PokladnaCore.
 # Z20 (docs/35 kap. 3.8, PR B): zápisové labely předvoleb jen core/…/predvolby/, vydanaUctenkaQueries.vlozit jen
@@ -337,9 +338,22 @@ my @ZAKAZY = (
     #      zápisové labely fronty jen fronta/RepozitarFronty.kt (i reference ::)
     { id => 'Z18', jen_kt => 1, re => qr/\bpokusQueries\s*(?:\.|::)\s*(?:zahajit|ukoncit|naLokalniChybu|prerusit)\b|\btrzbaQueries\s*(?:\.|::)\s*(?:potvrdit|odmitnout|neuspech|znovuZaradit|zrusitBackoffKodu8)\b/,
       povoleno => sub { relativni($_[0]) =~ m{^$CORE/fronta/RepozitarFronty\.kt$} } },
-    #      konstanty brány B-2 v core jen fronta/PolitikaProstredi.kt; vyhodnotPro (parametry brány) jen tamtéž a testy
-    { id => 'Z18', jen_kt => 1, re => qr/\b(?:OVERENI_PODPISU_ODPOVEDI|OSTRY_PROVOZ_CORE|vyhodnotPro)\b/,
+    #      konstanty brány B-2 a zákazu QR v core jen fronta/PolitikaProstredi.kt; *Pro (výslovné hodnoty) jen tamtéž
+    #      a testy
+    { id => 'Z18', jen_kt => 1, re => qr/\b(?:OVERENI_PODPISU_ODPOVEDI|OSTRY_PROVOZ_CORE|QR_V_PRODUKCI|vyhodnotPro|overeniPovolenoPro|qrZakazanoPro)\b/,
       povoleno => sub { my $r = relativni($_[0]); $r !~ m{^core/src/} || $r =~ m{^$CORE/fronta/PolitikaProstredi\.kt$} } },
+    #      fáze 5 (docs/37 kap. 13): každá konstanta brány B-2 jediná a `const val` (vlastnost s getterem, `var`
+    #      nebo druhá deklarace = obejití) – OVERENI_PODPISU_ODPOVEDI jen eet transport/EetTransport.kt,
+    #      OSTRY_PROVOZ_CORE jen fronta/PolitikaProstredi.kt
+    { id => 'Z18', jen_kt => 1, re => qr/(?:\bconst\s+)?\b(?:va[lr]|fun)\s+(?:OVERENI_PODPISU_ODPOVEDI|OSTRY_PROVOZ_CORE)\b/,
+      povoleno => sub {
+          my ($f, $m) = @_; my $r = relativni($f);
+          ($r eq 'eet/src/commonMain/kotlin/cz/ok3nko/eet/transport/EetTransport.kt' && $m =~ /^const\s+val\s+OVERENI_PODPISU_ODPOVEDI$/)
+              || ($r =~ m{^$CORE/fronta/PolitikaProstredi\.kt$} && $m =~ /^const\s+val\s+OSTRY_PROVOZ_CORE$/);
+      } },
+    #      predikát brány B-2 s výslovnou hodnotou v eet jen transport/EetTransport.kt (a testy)
+    { id => 'Z18', jen_kt => 1, re => qr/\bbranaB2OtevrenaPro\b/,
+      povoleno => sub { relativni($_[0]) eq 'eet/src/commonMain/kotlin/cz/ok3nko/eet/transport/EetTransport.kt' } },
     #      továrna odesílačů jen fronta/FrontaEet.kt
     { id => 'Z18', jen_kt => 1, re => qr/\bodesilace\s*(?:\.|::)\s*vytvor\b/,
       povoleno => sub { relativni($_[0]) =~ m{^$CORE/fronta/FrontaEet\.kt$} } },
