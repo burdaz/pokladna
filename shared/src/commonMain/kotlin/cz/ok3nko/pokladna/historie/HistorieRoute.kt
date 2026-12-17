@@ -15,6 +15,7 @@ fun HistorieRoute(
     onZpet: () -> Unit,
     onDetail: (Long) -> Unit,
     onStavEet: () -> Unit,
+    onVratka: () -> Unit,
     viewModel: HistorieViewModel = koinViewModel { parametersOf(chip) },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -31,6 +32,7 @@ fun HistorieRoute(
             onUvolnit = viewModel::uvolnitBlokaci,
             onStavEet = onStavEet,
             onZavritZpravu = viewModel::zavriZpravu,
+            onVratka = onVratka,
         )
     }
     HistorieObsah(uiState, akce)

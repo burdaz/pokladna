@@ -199,10 +199,14 @@ private fun NelzeStornovat(stav: StornoUiState, akce: StornoAkce) {
 @Composable
 private fun ColumnScope.Formular(stav: StornoUiState, akce: StornoAkce) {
     val rozmery = PokladnaTheme.rozmery
+    val posun = rememberScrollState()
+    // výsledek (karta) je nahoře a formulář se k němu odroluje: dole pod volbou způsobu by zůstal mimo obrazovku
+    LaunchedEffect(stav.nejasny, stav.chyba) { if (stav.nejasny || stav.chyba != null) posun.animateScrollTo(0) }
     Column(
-        modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+        modifier = Modifier.weight(1f).verticalScroll(posun),
         verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
+        Hlasky(stav, akce)
         if (stav.odmitnuta) StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.detail_storno_rejected_warning))
         Text(
             stringResource(Res.string.storno_irreversible),
@@ -221,7 +225,6 @@ private fun ColumnScope.Formular(stav: StornoUiState, akce: StornoAkce) {
         }
         PoleCastky(stav, akce)
         VolbaZpusobu(stav, akce)
-        Hlasky(stav, akce)
     }
     PrimaryActionButton(
         text = stringResource(Res.string.storno_action, formatKc(stav.zadani.castka ?: stav.zbytek)),

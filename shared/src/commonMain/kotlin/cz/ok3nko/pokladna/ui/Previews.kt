@@ -42,6 +42,8 @@ import cz.ok3nko.pokladna.jadro.Pripravenost
 import cz.ok3nko.pokladna.jadro.PruhProdeje
 import cz.ok3nko.pokladna.jadro.QrRezervace
 import cz.ok3nko.pokladna.jadro.VolbaZ
+import cz.ok3nko.pokladna.nastaveni.ChybaLimitu
+import cz.ok3nko.pokladna.nastaveni.EditaceLimitu
 import cz.ok3nko.pokladna.nastaveni.NastaveniObsah
 import cz.ok3nko.pokladna.nastaveni.NastaveniUiState
 import cz.ok3nko.pokladna.onboarding.FazeUdaju
@@ -376,6 +378,28 @@ private fun ProdejBezPredvolebPreview() = Obal {
 @Composable
 private fun NastaveniPreview() = Obal {
     NastaveniObsah(NastaveniUiState(diagnostikaDostupna = true), {}, {}, {})
+}
+
+@Preview
+@Composable
+private fun NastaveniLimitEditacePreview() = Obal {
+    NastaveniObsah(
+        NastaveniUiState(editaceLimitu = EditaceLimitu("2500")),
+        {},
+        {},
+        {},
+    )
+}
+
+@Preview
+@Composable
+private fun NastaveniLimitChybaPreview() = Obal {
+    NastaveniObsah(
+        NastaveniUiState(editaceLimitu = EditaceLimitu("0", ChybaLimitu.MIMO_ROZSAH)),
+        {},
+        {},
+        {},
+    )
 }
 
 private val RADKY_PREDVOLEB = listOf(

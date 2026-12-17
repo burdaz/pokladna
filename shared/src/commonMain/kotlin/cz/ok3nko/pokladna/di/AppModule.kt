@@ -23,7 +23,7 @@ import cz.ok3nko.pokladna.predvolby.PredvolbyJadro
 import cz.ok3nko.pokladna.predvolby.PredvolbyZdroj
 import cz.ok3nko.pokladna.predvolby.SpravaPredvolbyViewModel
 import cz.ok3nko.pokladna.prodej.NastaveniProdeje
-import cz.ok3nko.pokladna.prodej.NastaveniProdejeDocasne
+import cz.ok3nko.pokladna.prodej.NastaveniProdejeJadro
 import cz.ok3nko.pokladna.prodej.ProdejViewModel
 import cz.ok3nko.pokladna.prodejce.ProdejceViewModel
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
@@ -34,6 +34,7 @@ import cz.ok3nko.pokladna.start.StartViewModel
 import cz.ok3nko.pokladna.staveet.RucniOdeslani
 import cz.ok3nko.pokladna.staveet.StavEetViewModel
 import cz.ok3nko.pokladna.storno.StornoViewModel
+import cz.ok3nko.pokladna.vratka.VratkaViewModel
 import cz.ok3nko.pokladna.zarizeni.RozhodnutiZarizeniViewModel
 import org.jetbrains.compose.resources.getString
 import org.koin.core.module.dsl.viewModel
@@ -50,7 +51,7 @@ internal val appModule = module {
     // ruční odeslání a zásahy: aplikační scope, společný cooldown pro Potvrzení i Stav EET
     single { RucniOdeslani(get(), get(named("aplikace"))) }
     single<PredvolbyZdroj> { PredvolbyJadro(get(), get(named("aplikace"))) }
-    single<NastaveniProdeje> { NastaveniProdejeDocasne() } // TODO-F
+    single<NastaveniProdeje> { NastaveniProdejeJadro(get(), get(named("aplikace"))) }
     single<SdileniLoguAkce> {
         val logovani = getOrNull<Logovani>()
         SdileniLoguAkce { logovani?.sdilejLog() }
@@ -77,6 +78,7 @@ internal val appModule = module {
     viewModel { params -> PotvrzeniViewModel(params.get(), get(), get(), get(), get()) }
     viewModel { params -> HistorieViewModel(get(), params.get(), get()) }
     viewModel { params -> DetailViewModel(params.get(), get(), get()) }
+    viewModel { VratkaViewModel(get(), get(), get(), get(), getOrNull(), getOrNull()) }
     viewModel { params -> StornoViewModel(params.get(), get(), get(), get(), getOrNull(), getOrNull()) }
     viewModel { StavEetViewModel(get(), get(), get(), getOrNull(), get()) }
     // PRODUKCE = prostředí jediné PLNY DB (ne typ buildu): DB zakládá onboarding přes `otevri(ZALOZIT)` (docs/36 2.5)

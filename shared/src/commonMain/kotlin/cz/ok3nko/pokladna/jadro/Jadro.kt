@@ -11,6 +11,7 @@ import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.cas.StavCasu
 import cz.ok3nko.pokladna.core.fronta.EetFronta
 import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatu
+import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.NovaPolozka
 import cz.ok3nko.pokladna.core.model.TrzbaId
@@ -90,6 +91,17 @@ interface ProdejPristup {
      * a bez doplňku** (docs/36 kap. 4.2 bod 3): u [ZpusobVraceni.HOTOVE] celé Kč, haléřový zbytek jen `PREVOD`.
      */
     suspend fun storno(puvodni: TrzbaId, castka: Halere, zpusob: ZpusobVraceni): ProdejVysledek<HotovaTrzba>
+
+    /**
+     * C3-REQ23: vratka bez vazby na prodej v této DB (`celkem = −castka`), jen částkou (bez položek a doplňku, jako
+     * storno). [puvodniPoradCis] je už oříznuté UI (nebo `null`); formát podle [duvod] hlídá `core`.
+     */
+    suspend fun vratkaBezVazby(
+        castka: Halere,
+        zpusob: ZpusobVraceni,
+        duvod: DuvodBezVazby,
+        puvodniPoradCis: String?,
+    ): ProdejVysledek<HotovaTrzba>
 
     /** Ověří čas bez vzniku tržby (docs/36 REQ 1): `NeverohodnyCas` nese token a hodnoty karty času, jinak `Ok`. */
     suspend fun overCas(): ProdejVysledek<Unit>
@@ -173,6 +185,13 @@ class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu) : Jadro {
 
         override suspend fun storno(puvodni: TrzbaId, castka: Halere, zpusob: ZpusobVraceni) =
             core.prodej.storno(puvodni, castka, zpusob).mapuj { it.naHotovou() }
+
+        override suspend fun vratkaBezVazby(
+            castka: Halere,
+            zpusob: ZpusobVraceni,
+            duvod: DuvodBezVazby,
+            puvodniPoradCis: String?,
+        ) = core.prodej.vratkaBezVazby(castka, zpusob, duvod, puvodniPoradCis).mapuj { it.naHotovou() }
 
         override suspend fun overCas() = core.prodej.overCas()
 
