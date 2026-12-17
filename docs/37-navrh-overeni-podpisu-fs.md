@@ -69,7 +69,7 @@ Rozhodnuto doporučenou variantou (nemění chování vůči EET), k potvrzení 
   - Texty pokusu: `podpis: <DuvodNeovereni>[ <detail>]`, `podpis: NESOUHLAS` (Overen s jinými hodnotami), `podpis: JINE_PROSTREDI …`; log W (důvod, detail, 16 znaků otisku; nikdy POK, UUID, EIČ, Data).
   - Test-only `NastaveniFronty.branaB2OtevrenaTest` → `PolitikaProstredi.vyhodnot(…, otevrenaTest)`; produkce vždy bez parametru (Z18 hlídá `NastaveniFronty(` s argumenty; vlastní pravidlo pro třetí parametr není – CI se nezpřísňuje).
 
-**Zbytkové riziko doplněné k kap. 11:** zpětné datování `dat_prij` klíčem **prošlého** certifikátu GFŘ (platnost se měří k podepsanému `dat_prij`) – přijato; nouzová cesta `ZAKAZANE_OTISKY` (aktualizace aplikace). Alternativa pro autora: dolní mez z `min(dat_trzby, čas odeslání) − 24 h` s vlastním textem `podpis: DAT_PRIJ` (`op`).
+**Zbytkové riziko doplněné k kap. 11:** zpětné datování `dat_prij` klíčem **prošlého** certifikátu GFŘ (platnost se měří k podepsanému `dat_prij`) – **přijato, schváleno autorem 17. 12. 2026 (Q-B2-1 A)**; nouzová cesta `ZAKAZANE_OTISKY` (aktualizace aplikace). Zamítnutá alternativa B: dolní mez z `min(dat_trzby, čas odeslání) − 24 h` s vlastním textem `podpis: DAT_PRIJ` (`op`).
 
 **Pro dokumentaristu (kap. 16):** kap. 8.1 (`uuidZpravy: String`, log v `core`), 8.2 (`r.uuidZpravy != null`, `podpis_overen` jen `PRIJATO`, texty, `branaB2OtevrenaTest`), 8.3 (PRODUKCE `Neoveren` → `podpis_overen` NULL); `17` kap. 1, 2, 5; `19` B-4 bod 1 (Public CA/RSA 06/2022 je mezilehlá); `18` kap. 3.8 a `01` ř. 141 (SEM s. 44 „Klient ověřuje podpis odpovědi“); `01` kap. 5.3 (potvrzení PG je podepsané); `28` kap. 10.3; šablona PR a `11` (`gen_c14n_vectors.py --kontrola`, `gen_xsw_vectors.py --kontrola`).
 
