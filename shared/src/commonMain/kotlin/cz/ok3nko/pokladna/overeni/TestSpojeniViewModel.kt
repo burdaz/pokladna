@@ -15,7 +15,7 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /** Druh výsledku testu spojení pro UI (docs/36 kap. 2.5, U10b); text skládá UI z resources. */
 enum class DruhTestu {
-    /** `Ok` bez varování 1 a 6: „spojení navázáno“, ne „ověřeno FS“ (podpis odpovědi se do fáze 5 neověřuje). */
+    /** `Ok` bez varování 1 a 6: „spojení navázáno“, ne „ověřeno FS“ (chybu 0 FS nepodepisuje). */
     SPOJENI_NAVAZANO,
 
     /** `Ok` s jiným varováním než 1 a 6 (kódy v [VysledekTestu.kody]). */
@@ -45,7 +45,7 @@ enum class DruhTestu {
     TIMEOUT,
     NEDORUCENO,
 
-    /** Brána B-2: PRODUKCE před fází 5. */
+    /** Brána B-2 zavřená (PRODUKCE); od fáze 5 otevřená, `core` `Zavreno` nevrací. */
     ZAVRENO,
     NEPOVOLENO,
     ODESILAC_NEDOSTUPNY,
@@ -91,8 +91,8 @@ sealed interface StavTestu {
 
 /**
  * ViewModel testu spojení ověřovacím módem (`core.overeni.overSpojeni()`): krok onboardingu a řádek v Nastavení.
- * Doménu nerozhoduje – jen mapuje výsledek `core` na [DruhTestu]. V PRODUKCI do fáze 5 přijde `Zavreno`, což
- * onboarding neblokuje.
+ * Doménu nerozhoduje – jen mapuje výsledek `core` na [DruhTestu]. Při zavřené bráně B-2 by v PRODUKCI přišlo
+ * `Zavreno`, což onboarding neblokuje; od fáze 5 test v PRODUKCI volá `eet`.
  */
 class TestSpojeniViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
     private val _stav = MutableStateFlow<StavTestu>(StavTestu.Nespusteno)

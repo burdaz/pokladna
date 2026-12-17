@@ -20,7 +20,7 @@ import cz.ok3nko.eet.format.EetValidation
  * - [parse] nikdy nevyhodí výjimku.
  *
  * U `Prijato` parser ověří podpis odpovědi ([OvereniOdpovediFs], docs/37) a výsledek dá do
- * [EetResult.Prijato.podpis]; o reakci rozhoduje `core`. Brána B-2 (docs/19) zůstává, dokud ji autor nepřepne.
+ * [EetResult.Prijato.podpis]; o reakci rozhoduje `core`. Na ověření stojí brána B-2 (docs/19, otevřená fází 5).
  */
 object EetResponseParser {
 

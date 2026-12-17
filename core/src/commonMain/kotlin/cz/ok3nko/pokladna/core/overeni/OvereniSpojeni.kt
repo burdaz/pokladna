@@ -15,8 +15,8 @@ interface OvereniSpojeni {
      * Pošle ověřovací zprávu prostředí této DB a vyhodnotí odpověď. Úspěch = chyba 0 při `overeni=true` a `test`
      * v odpovědi odpovídá prostředí (PLAYGROUND `true`, PRODUKCE `false`).
      *
-     * **V PRODUKCI do fáze 5 vrací [VysledekOvereniSpojeni.Zavreno] a `eet` se nevolá vůbec** (brána B-2 platí i pro
-     * ověřovací mód; ověření podpisu odpovědi FS je podmínkou ostrého provozu). Souběžná volání se řadí za sebe;
+     * **Při zavřené bráně B-2 vrací v PRODUKCI [VysledekOvereniSpojeni.Zavreno] a `eet` se nevolá vůbec** (brána
+     * platí i pro ověřovací mód, docs/37 Q2 A; od fáze 5 otevřená). Souběžná volání se řadí za sebe;
      * podpis sdílí procesní serializaci s frontou. Nikdy nehází kromě zrušení volajícího.
      *
      * Fronta se tím nemění (žádné číslo, tržba, pokus ani plán), s jedinou výjimkou: odmítne-li továrna odesílačů
@@ -38,7 +38,7 @@ sealed interface VysledekOvereniSpojeni {
     /** Chyba 0, shodný UUID a `test` odpovídá prostředí. [varovani] = kódy varování FS, [trvaniMs] = doba výměny. */
     data class Ok(val prostredi: EetEnvironment, val varovani: List<Int>, val trvaniMs: Long) : VysledekOvereniSpojeni
 
-    /** Odesílání zatím zavřené: jen brána B-2 (PRODUKCE před fází 5). Nic se neodeslalo, `eet` se nevolalo. */
+    /** Odesílání zavřené: jen brána B-2 (PRODUKCE se zavřenou bránou). Nic se neodeslalo, `eet` se nevolalo. */
     data object Zavreno : VysledekOvereniSpojeni
 
     /** Prostředí je trvale nepovolené (továrna odmítla prostředí, odesílač jiného prostředí). Viz KDoc služby. */

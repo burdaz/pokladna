@@ -12,50 +12,38 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.TimeSource
 
 /**
- * Brána B-2 v `odesli` (docs/20 kap. 3.2, v2.2, 3c-1; test 6.2/15). Konstruktor `PRODUKCE` odmítne, kontrola
- * v `odesli` je proto běžnou cestou nedosažitelná a návrh ji svěřil review. Tady se odesílač `PRODUKCE`
- * vytvoří na JVM BEZ `init` (`Unsafe.allocateInstance`, pole reflexí) – produkční kód nemá žádný přepínač brány.
- *
- * Ověřuje: `IllegalStateException` propadne (není `SIT`, tj. `check` je mimo `try`), výměna se nezavolá
- * a zpráva se nespotřebuje (`check` je před `compareAndSet`).
+ * Brána B-2 v `odesli` (docs/20 kap. 3.2, v2.2, 3c-1; test 6.2/15) po otevření fází 5 (docs/37 kap. 13):
+ * odesílač `PRODUKCE` vznikne běžným konstruktorem a `odesli` projde kontrolou brány až do výměny – zpráva se
+ * spotřebuje, výsledek je `EetResult` (ne výjimka). Logiku zavřené brány hlídá `TransportTest.predikatBranyB2`.
  */
 class BranaB2OdesliJvmTest {
 
-    private fun produkcniBezInit(vymena: suspend (ByteArray) -> SurovaOdpoved): KtorEetOdesilac {
-        val unsafeTrida = Class.forName("sun.misc.Unsafe")
-        val unsafe = unsafeTrida.getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null)
-        val o = unsafeTrida.getMethod("allocateInstance", Class::class.java)
-            .invoke(unsafe, KtorEetOdesilac::class.java) as KtorEetOdesilac
-        fun nastav(jmeno: String, hodnota: Any) {
-            KtorEetOdesilac::class.java.getDeclaredField(jmeno).apply { isAccessible = true }.set(o, hodnota)
-        }
-        nastav("prostredi", EetEnvironment.PRODUKCE)
-        nastav("http", mockKlient { error("nevolat") })
-        nastav("cas", TimeSource.Monotonic)
-        nastav("realnyCas", { Pripravky.NOW })
-        nastav("vymena", vymena)
-        return o
-    }
-
     @Test
-    fun odesliProdukceSZavrenouBranouVyhodiIse() = runTest {
-        assertFalse(OVERENI_PODPISU_ODPOVEDI, "test platí, dokud je brána B-2 zavřená")
+    fun odesliProdukceSOtevrenouBranouDojdeDoVymeny() = runTest {
+        assertTrue(OVERENI_PODPISU_ODPOVEDI, "fáze 5: brána B-2 otevřená")
         val volani = AtomicInteger()
-        val o = produkcniBezInit {
+        val o = KtorEetOdesilac(
+            EetEnvironment.PRODUKCE,
+            mockKlient { error("MockEngine se nemá volat") },
+            TimeSource.Monotonic,
+            { Pripravky.NOW },
+        ) {
             volani.incrementAndGet()
-            error("výměna se nesmí zavolat")
+            SurovaOdpoved.Telo(200, null, null, "<a/>")
         }
         assertEquals(EetEnvironment.PRODUKCE, o.prostredi)
         val z = zprava(prostredi = EetEnvironment.PRODUKCE)
 
-        val e = assertFailsWith<IllegalStateException> { o.odesli(z, 2_000) }
-        assertTrue(e.message!!.contains("Brána B-2"), e.message)
-        assertEquals(0, volani.get(), "posliSoap(PRODUKCE) se nesmí zavolat")
-        assertFalse(z.odeslana.load(), "kontrola brány je před compareAndSet")
+        val v = o.odesli(z, 2_000) // výsledek, ne výjimka z kontroly brány
+        assertEquals(1, volani.get(), "posliSoap(PRODUKCE) se zavolá právě jednou")
+        assertEquals(z.velikostB, v.requestBytes)
+        assertTrue(z.odeslana.load(), "zpráva je spotřebovaná")
+        // jednorázovost platí i v produkci: druhé odesli výměnu nezavolá
+        assertFailsWith<IllegalArgumentException> { o.odesli(z, 2_000) }
+        assertEquals(1, volani.get())
     }
 }

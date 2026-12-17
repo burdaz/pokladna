@@ -30,7 +30,7 @@ enum class ChybaProdeje {
     /** Větve, které `prodejHotove` nevrací: chyba programu (+ log). */
     CHYBA_PROGRAMU,
 
-    /** Brána B-2: PRODUKCE před fází 5, tržba ani rezervace nevznikne (platba propadlé QR se nezaeviduje). */
+    /** `ProstrediNepovoleno` (zavřená brána B-2, QR v PRODUKCI vypnuté): tržba ani rezervace nevznikne. */
     PROSTREDI_NEPOVOLENO,
 
     /**

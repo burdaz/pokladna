@@ -15,7 +15,8 @@ import kotlin.random.Random
  * @param zdrojOvereni jen testy (`ZdrojOvereniTest`); `null` = produkční výběr
  * @param branaB2OtevrenaTest jen testy (docs/37 kap. 10.3): fronta vyhodnotí bránu B-2 jako otevřenou
  *   (`PolitikaProstredi.vyhodnot(…, otevrenaTest)`), aby šla ověřit cesta PRODUKCE k `POTVRZENA` (trigger
- *   `trzba_potvrzeni_podpis`). Konstanty B-2 ani prodej v PRODUKCI se nemění; produkce vždy `false`.
+ *   `trzba_potvrzeni_podpis`). Konstanty B-2 ani prodej v PRODUKCI se nemění; produkce vždy `false`. Od fáze 5
+ *   (konstanty `true`) bez účinku; zůstává, aby testy kladné cesty platily i po případném zavření brány.
  */
 internal class NastaveniFronty(
     val pasivni: Boolean = false,

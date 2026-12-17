@@ -58,11 +58,14 @@ class OkHttpTransportOkrajeTest {
     /** Interceptor, který zachytí výsledného OkHttp klienta a ukončí volání bez sítě. */
     private class Zachytac : Interceptor {
         @Volatile var klient: OkHttpClient? = null
+
+        @Volatile var url: String? = null
         val volani = AtomicInteger()
 
         override fun intercept(chain: Interceptor.Chain): okhttp3.Response {
             volani.incrementAndGet()
             klient = (chain.call() as RealCall).client
+            url = chain.request().url.toString()
             throw Zachyceno()
         }
     }
@@ -122,18 +125,22 @@ class OkHttpTransportOkrajeTest {
         assertEquals(1, zachytac.volani.get())
     }
 
-    /** Brána B-2 na skutečném klientovi: produkce skončí dřív, než OkHttp vůbec vytvoří volání. */
+    /**
+     * Brána B-2 otevřená fází 5 (docs/37 kap. 13) na skutečném klientovi: produkce dojde do OkHttp s endpointem
+     * z výčtu; aplikační interceptor volání ukončí před spojením (bez sítě).
+     */
     @Test
-    fun branaNaSkutecnemKlientuBezVolani() {
+    fun branaNaSkutecnemKlientuProdukceDojdeDoOkHttp() {
         val zachytac = Zachytac()
         defaultHttpClient().use { k ->
             (k.engine.config as OkHttpConfig).addInterceptor(zachytac)
-            assertFailsWith<IllegalStateException> {
-                runBlocking { k.posliSoap(EetEnvironment.PRODUKCE, zprava) }
+            assertFailsWith<IOException> {
+                runBlocking { withTimeout(10.seconds) { k.posliSoap(EetEnvironment.PRODUKCE, zprava) } }
             }
         }
-        assertEquals(0, zachytac.volani.get())
-        assertNull(zachytac.klient)
+        assertEquals(1, zachytac.volani.get())
+        assertNotNull(zachytac.klient)
+        assertEquals(EetEnvironment.PRODUKCE.endpoint, zachytac.url)
     }
 
     /**

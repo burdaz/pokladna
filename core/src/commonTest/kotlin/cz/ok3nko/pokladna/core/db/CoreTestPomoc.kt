@@ -80,7 +80,8 @@ internal class Otevirac(
         chranena: Boolean? = true,
     ): OtevreniVysledek = PokladnaCore.otevri(
         OtevreniParametry(prostredi, rezim, uloziste(), trezor, hodiny, zalozeni, eet, kontrola, { chranena }, logger),
-        // kopie háků: cizí instanci neměníme; výslovné `prodejBezBranyB2` v hácích má přednost (test brány B-2)
+        // kopie háků: cizí instanci neměníme; výslovné `prodejBezBranyB2` v hácích má přednost (test brány B-2);
+        // od fáze 5 háček vypíná už jen zákaz QR v PRODUKCI (`branaProdejeOtevrena = false` = produkční chování)
         HakyOtevreni(
             haky.verze,
             haky.migrace,

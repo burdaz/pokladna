@@ -557,7 +557,9 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
             ProdejVysledek.RezervaceExistuje(it.porad_cis)
         }
 
+    /** Vstup QR evidence (T2, T2a, propadlá QR) před transakcí; první je zákaz QR v PRODUKCI (nic se nezapíše). */
     private fun overQr(celkem: Halere, castHotove: Halere): ProdejVysledek<Nothing>? = when {
+        core.qrZakazano() -> ProdejVysledek.ProstrediNepovoleno
         !ValidaceProdeje.castkaOk(celkem) -> ProdejVysledek.NeplatnyVstup(ChybaVstupu.CastkaMimoRozsah)
         castHotove.hodnota !in 0 until celkem.hodnota -> ProdejVysledek.NeplatnyVstup(ChybaVstupu.CastHotoveNeplatna)
         else -> null
