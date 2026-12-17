@@ -288,16 +288,22 @@ class ProdejViewModel(
      */
     private fun prevezmiSelhani(s: StavProdeje.Selhal) {
         val v = s.vysledek
-        if (v is ProdejVysledek.NeverohodnyCas && s.typ != TypOperace.QR_ZAPLACENO) {
-            cas.prijmi(v)
-            relace.novy()
-        } else {
-            zalogujSelhani(s)
+        when {
+            // storno patří Storno obrazovce: Prodej ho nepřevezme, nezobrazí ani nezaloguje
+            s.typ == TypOperace.STORNO -> Unit
+
+            v is ProdejVysledek.NeverohodnyCas && s.typ != TypOperace.QR_ZAPLACENO -> {
+                cas.prijmi(v)
+                relace.novy()
+            }
+
+            else -> zalogujSelhani(s)
         }
     }
 
+    /** Selhání QR „Zaplaceno“ a storna patří jejich obrazovkám (Prodej je nezobrazí ani nezaloguje částku). */
     private fun patriJinemu(s: StavProdeje.Selhal) =
-        s.typ == TypOperace.QR_ZAPLACENO || s.vysledek is ProdejVysledek.NeverohodnyCas
+        s.typ == TypOperace.QR_ZAPLACENO || s.typ == TypOperace.STORNO || s.vysledek is ProdejVysledek.NeverohodnyCas
 
     /** `overCas()` před převzetím hotovosti: karta času musí být vidět dřív než prodej (docs/29 kap. 4.3). */
     private fun overCas() {

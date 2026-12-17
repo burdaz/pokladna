@@ -3,6 +3,8 @@ package cz.ok3nko.pokladna.jadro
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.NovaPolozka
 import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.core.model.TypTrzby
+import cz.ok3nko.pokladna.core.model.ZpusobVraceni
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.prodej.TokenPotvrzeni
 import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
@@ -29,6 +31,9 @@ enum class TypOperace {
 
     /** Potvrzení hodin telefonu (`potvrdCasTelefonu`); tržbu nevytváří. */
     POTVRZENI_CASU,
+
+    /** Storno z Detailu tržby (U4): vytváří zápornou tržbu. */
+    STORNO,
 }
 
 /** Stav operace s tržbou nezávislý na obrazovce (docs/33 kap. 3.3, docs/36 kap. 2.7). */
@@ -155,6 +160,19 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
         spustTrzbu(TypOperace.PROPADLA_ZAEVIDOVANA, celkem, { it.celkem == celkem }) { p ->
             p.zaevidujPropadlouQr(poradCis, celkem, castHotove)
         }
+
+    /**
+     * T3: storno [puvodni] tržby na [castka] (kladná; tržba storna má `celkem = −castka`). Výsledek jde do [stav]
+     * (`Hotovo`/`Selhal`/`Nejasny` s typem [TypOperace.STORNO]); `false` = jiná operace běží nebo čeká na ověření,
+     * nic se nezahodilo a volání jádra se neprovedlo. Po `Chyba`/`DbNedostupna` se storno dohledá přes
+     * `posledniTrzba()`: nová tržba typu `STORNO` s `celkem = −castka` (vazbu `HotovaTrzba` nenese).
+     */
+    fun storno(puvodni: TrzbaId, castka: Halere, zpusob: ZpusobVraceni): Boolean {
+        val zaporne = Halere(-castka.hodnota)
+        return spustTrzbu(TypOperace.STORNO, zaporne, { it.typ == TypTrzby.STORNO && it.celkem == zaporne }) { p ->
+            p.storno(puvodni, castka, zpusob)
+        }
+    }
 
     /**
      * T2: přidělí číslo a rezervuje QR na [celkem] (kombinovaná platba není, `castHotove = 0`). Ihned po rezervaci se
@@ -379,7 +397,7 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
                 nejistyNeboSelhal(typ, shoda)
             }
             pouzij(konec)
-            if (typ != TypOperace.PRODEJ_HOTOVE) zmenaRezervace()
+            if (typ != TypOperace.PRODEJ_HOTOVE && typ != TypOperace.STORNO) zmenaRezervace()
         }
         return true
     }
@@ -479,4 +497,4 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
 
 private val TypOperace.vytvariTrzbu: Boolean
     get() = this == TypOperace.PRODEJ_HOTOVE || this == TypOperace.QR_ZAPLACENO ||
-        this == TypOperace.PROPADLA_ZAEVIDOVANA
+        this == TypOperace.PROPADLA_ZAEVIDOVANA || this == TypOperace.STORNO

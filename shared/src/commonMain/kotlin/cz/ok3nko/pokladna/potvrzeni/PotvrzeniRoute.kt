@@ -14,6 +14,7 @@ fun PotvrzeniRoute(
     onZavrit: () -> Unit,
     onStavEet: () -> Unit,
     onImportovatCertifikat: () -> Unit,
+    onOtevritPuvodni: (() -> Unit)? = null,
     viewModel: PotvrzeniViewModel = koinViewModel { parametersOf(trzbaId) },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -30,6 +31,14 @@ fun PotvrzeniRoute(
             onOdeslatNyni = viewModel::odeslatNyni,
             onUvolnit = viewModel::uvolnitBlokaci,
             onStavEet = onStavEet,
+            // jako `zavrit`: výsledek převzít dřív, než se otevře Detail/Storno (jinak by Storno jiné tržby krátce
+            // ukázalo „Storno uloženo“ s tímto stornem, dokud `onCleared` nezavolá `novy()`)
+            onOtevritPuvodni = onOtevritPuvodni?.let { otevri ->
+                {
+                    viewModel.novyProdej()
+                    otevri()
+                }
+            },
         )
     }
     PotvrzeniObsah(uiState = uiState, akce = akce)

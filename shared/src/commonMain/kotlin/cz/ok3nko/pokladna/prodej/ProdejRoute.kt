@@ -23,6 +23,8 @@ fun ProdejRoute(
     onPredvolby: () -> Unit,
     onQr: (String) -> Unit,
     onNastaveniProdejce: () -> Unit,
+    onHistorie: () -> Unit,
+    onDetailPosledni: (Long) -> Unit,
     viewModel: ProdejViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -52,6 +54,8 @@ fun ProdejRoute(
             onStavEet = onStavEet,
             onNastaveni = onNastaveni,
             onPosledni = onPotvrzeni,
+            onDetailPosledni = onDetailPosledni,
+            onHistorie = onHistorie,
             onOnboarding = onOnboarding,
             onNastavitCas = { viewModel.nastavitCas(kontext) },
             onZkusZnacku = viewModel::zkusZapsatZnacku,

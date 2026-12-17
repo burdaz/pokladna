@@ -9,6 +9,7 @@ import cz.ok3nko.pokladna.core.fronta.StavFronty
 import cz.ok3nko.pokladna.core.fronta.VarovaniFs
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.jadro.HotovaTrzba
 import cz.ok3nko.pokladna.jadro.ProdejRelace
 import cz.ok3nko.pokladna.jadro.StavJadra
@@ -136,7 +137,10 @@ data class PotvrzeniUiState(
     val zavrit: Boolean = false,
     /** Playground (texty závislé na prostředí, např. minimální datum). */
     val test: Boolean = false,
-)
+) {
+    /** Tržba je storno (nadpis „Storno“, záporná částka). */
+    val storno: Boolean get() = trzba?.typ == TypTrzby.STORNO
+}
 
 /**
  * ViewModel Potvrzení: živý `stavTrzby` (UI nikdy nečeká na EET, jen pozoruje), auto-zavření za 10 s (ne při

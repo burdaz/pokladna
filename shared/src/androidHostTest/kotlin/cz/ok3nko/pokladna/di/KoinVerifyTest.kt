@@ -6,6 +6,7 @@ import cz.ok3nko.pokladna.core.log.Logovani
 import cz.ok3nko.pokladna.core.platform.Hodiny
 import cz.ok3nko.pokladna.core.platform.UlozisteKlicu
 import cz.ok3nko.pokladna.core.platform.ZarizeniTrezor
+import cz.ok3nko.pokladna.historie.ChipHistorie
 import cz.ok3nko.pokladna.pozadi.PlanovacPozadi
 import cz.ok3nko.pokladna.pozadi.StavPopredi
 import cz.ok3nko.pokladna.prostredi.DuvodBlokace
@@ -30,6 +31,7 @@ class KoinVerifyTest {
         Logovani::class,
         Logger::class,
         Long::class,
+        ChipHistorie::class,
         kotlinx.coroutines.flow.StateFlow::class,
         kotlinx.coroutines.CoroutineScope::class,
         Set::class,

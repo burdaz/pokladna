@@ -1,10 +1,14 @@
 package cz.ok3nko.pokladna.prodej
 
+import co.touchlab.kermit.Logger
+import co.touchlab.kermit.StaticConfig
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.cas.PasmoCasu
 import cz.ok3nko.pokladna.core.cas.StavCasu
 import cz.ok3nko.pokladna.core.model.Halere
+import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.core.model.ZpusobVraceni
 import cz.ok3nko.pokladna.core.prodej.ChybaVstupu
 import cz.ok3nko.pokladna.core.prodej.DuvodBlokaceProdeje
 import cz.ok3nko.pokladna.core.prodej.DuvodNeverohodnehoCasu
@@ -21,6 +25,7 @@ import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.predvolby.NactenePredvolby
 import cz.ok3nko.pokladna.predvolby.Predvolba
 import cz.ok3nko.pokladna.predvolby.PredvolbyZdroj
+import cz.ok3nko.pokladna.prostredi.ZachytLogu
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.TestScope
@@ -52,6 +57,27 @@ class ProdejViewModelTest {
             },
         )
         return Sestava(vm, relace, j)
+    }
+
+    @Test
+    fun selhaniStornaSeVProdejiNezalogujeAleSelhaniProdejeAno() = testVm {
+        val log = mutableListOf<String>()
+        val logger = Logger(StaticConfig(logWriterList = listOf(ZachytLogu(log))), "Test")
+        val j = FakeJadro()
+        val relace = ProdejRelace(FakeZdroj(j), backgroundScope)
+        val vm = ProdejViewModel(FakeZdroj(j), relace, Predvolby(med), object : NastaveniProdeje {}, logger)
+        // storno skončí `Selhal`: Prodej ho ani nezaloguje, ani nezobrazí
+        j.prodej.stornoVysledek = ProdejVysledek.StornoNelze(DuvodStorna.PREVYSUJE_ZBYTEK)
+        relace.storno(TrzbaId(5), Halere(10_000), ZpusobVraceni.HOTOVE)
+        assertIs<StavProdeje.Selhal>(relace.stav.value)
+        assertTrue(log.isEmpty())
+        assertEquals(StavProdeje.Volny, vm.uiState.value.stavProdeje)
+        // chybu prodeje zalogovat musí (kontrola, že logger jinak funguje)
+        relace.novy()
+        j.prodej.prodej = ProdejVysledek.NeplatnaData
+        vm.pridejPredvolbu(med)
+        vm.hotove()
+        assertTrue(log.any { it.contains("prodej selhal") })
     }
 
     @Test

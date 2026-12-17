@@ -15,6 +15,7 @@ import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.NovaPolozka
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.model.TypTrzby
+import cz.ok3nko.pokladna.core.model.ZpusobVraceni
 import cz.ok3nko.pokladna.core.nastaveni.NastaveniPokladny
 import cz.ok3nko.pokladna.core.overeni.OvereniSpojeni
 import cz.ok3nko.pokladna.core.platform.SpravaKlicu
@@ -25,6 +26,8 @@ import cz.ok3nko.pokladna.core.prodej.TokenPotvrzeni
 import cz.ok3nko.pokladna.core.prodej.VarovaniProdeje
 import cz.ok3nko.pokladna.core.qr.QrPlatba
 import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
+import cz.ok3nko.pokladna.jadro.historie.HistorieCore
+import cz.ok3nko.pokladna.jadro.historie.HistoriePristup
 import cz.ok3nko.pokladna.pozadi.RelacePokladny
 import cz.ok3nko.pokladna.pozadi.StavRelace
 import kotlinx.coroutines.CoroutineScope
@@ -57,6 +60,7 @@ data class QrRezervace(val poradCis: String, val castkaQr: Halere, val celkem: H
 }
 
 /** Výřez `ProdejService`, který UI používá (docs/33 kap. 3.1, docs/36 kap. 5, REQ 21). */
+@Suppress("TooManyFunctions") // 1:1 výřez `ProdejService` (prodej, QR, storno, čas)
 interface ProdejPristup {
     suspend fun prodejHotove(polozky: List<NovaPolozka>, celkem: Halere): ProdejVysledek<HotovaTrzba>
 
@@ -80,6 +84,12 @@ interface ProdejPristup {
     suspend fun odmitniPropadlouQr(poradCis: String): ProdejVysledek<Unit>
 
     suspend fun otevrenaRezervace(): ProdejVysledek<QrRezervace?>
+
+    /**
+     * T3 (REQ 21): storno jako samostatná záporná tržba (`celkem = −castka`). UI v U4 posílá jen částku, **bez položek
+     * a bez doplňku** (docs/36 kap. 4.2 bod 3): u [ZpusobVraceni.HOTOVE] celé Kč, haléřový zbytek jen `PREVOD`.
+     */
+    suspend fun storno(puvodni: TrzbaId, castka: Halere, zpusob: ZpusobVraceni): ProdejVysledek<HotovaTrzba>
 
     /** Ověří čas bez vzniku tržby (docs/36 REQ 1): `NeverohodnyCas` nese token a hodnoty karty času, jinak `Ok`. */
     suspend fun overCas(): ProdejVysledek<Unit>
@@ -126,6 +136,9 @@ interface Jadro {
     /** Údaje prodejce a účet pro QR (docs/34 kap. 3.2). */
     val nastaveni: NastaveniPokladny
 
+    /** Historie tržeb a zařazení odmítnutých zpět (U3, docs/36 kap. 2.3). */
+    val historie: HistoriePristup
+
     /** Přečte uloženou pokladnu (`konfigurace.pokladna()`). */
     suspend fun pokladna(): CtenaPokladna
 
@@ -136,6 +149,7 @@ interface Jadro {
 
 /** [Jadro] nad skutečným `PokladnaCore`. */
 class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu) : Jadro {
+    @Suppress("TooManyFunctions") // tenký adaptér 1:1 nad `ProdejService`
     override val prodej: ProdejPristup = object : ProdejPristup {
         override suspend fun prodejHotove(polozky: List<NovaPolozka>, celkem: Halere) =
             core.prodej.prodejHotove(polozky, celkem).mapuj { it.naHotovou() }
@@ -156,6 +170,9 @@ class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu) : Jadro {
         override suspend fun odmitniPropadlouQr(poradCis: String) = core.prodej.odmitniPropadlouQr(poradCis)
 
         override suspend fun otevrenaRezervace() = core.prodej.otevrenaRezervace().mapuj { it?.naKopii() }
+
+        override suspend fun storno(puvodni: TrzbaId, castka: Halere, zpusob: ZpusobVraceni) =
+            core.prodej.storno(puvodni, castka, zpusob).mapuj { it.naHotovou() }
 
         override suspend fun overCas() = core.prodej.overCas()
 
@@ -194,6 +211,7 @@ class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu) : Jadro {
     override val zarizeni: ZarizeniPristup = ZarizeniCore(core)
     override val overeni: OvereniSpojeni get() = core.overeni
     override val nastaveni: NastaveniPokladny get() = core.nastaveni
+    override val historie: HistoriePristup = HistorieCore(core.historie, core.fronta)
 
     override suspend fun pokladna(): CtenaPokladna = when (val p = core.konfigurace.pokladna()) {
         is ProdejVysledek.Ok -> p.hodnota?.let {

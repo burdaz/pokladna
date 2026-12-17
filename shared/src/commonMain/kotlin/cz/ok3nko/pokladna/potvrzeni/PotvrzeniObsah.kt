@@ -39,10 +39,12 @@ import cz.ok3nko.pokladna.resources.confirm_lhuta_48h
 import cz.ok3nko.pokladna.resources.confirm_lhuta_ok
 import cz.ok3nko.pokladna.resources.confirm_new_sale
 import cz.ok3nko.pokladna.resources.confirm_new_sale_timer
+import cz.ok3nko.pokladna.resources.confirm_open_original
 import cz.ok3nko.pokladna.resources.confirm_receipt_no
 import cz.ok3nko.pokladna.resources.confirm_receipt_soon
 import cz.ok3nko.pokladna.resources.confirm_rejected_no_retry
 import cz.ok3nko.pokladna.resources.confirm_sold
+import cz.ok3nko.pokladna.resources.confirm_storno_title
 import cz.ok3nko.pokladna.resources.confirm_warnings_unavailable
 import cz.ok3nko.pokladna.resources.eet_status_title
 import cz.ok3nko.pokladna.resources.warn_before_min_date
@@ -77,6 +79,8 @@ class PotvrzeniAkce(
     val onUvolnit: (Blokace) -> Unit,
     val onStavEet: () -> Unit,
     val onImportovatCertifikat: () -> Unit = {},
+    /** Storno odmítnuté tržby: odkaz do Detailu původní tržby (varování `PuvodniOdmitnuta`); `null` = bez odkazu. */
+    val onOtevritPuvodni: (() -> Unit)? = null,
 ) {
     companion object {
         val Zadne = PotvrzeniAkce({}, {}, {}, {})
@@ -102,7 +106,12 @@ fun PotvrzeniObsah(uiState: PotvrzeniUiState, akce: PotvrzeniAkce, modifier: Mod
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
         ) {
-            Text(text = "✔ " + stringResource(Res.string.confirm_sold), style = MaterialTheme.typography.headlineMedium)
+            Text(
+                text = "✔ " + stringResource(
+                    if (uiState.storno) Res.string.confirm_storno_title else Res.string.confirm_sold,
+                ),
+                style = MaterialTheme.typography.headlineMedium,
+            )
             uiState.celkem?.let { CastkaText(it, modifier = Modifier.fillMaxWidth()) }
             uiState.trzba?.let {
                 Text(
@@ -112,7 +121,15 @@ fun PotvrzeniObsah(uiState: PotvrzeniUiState, akce: PotvrzeniAkce, modifier: Mod
             }
             RadekEetKarta(uiState, akce)
             uiState.trzba?.varovani.orEmpty().forEach {
-                StavovyPruh(UrovenStavu.INFO, textVarovaniProdeje(it, uiState.test))
+                if (it == VarovaniProdeje.PuvodniOdmitnuta) {
+                    // původní tržba NENÍ zaevidovaná: nejdřív ji zařadit do fronty (odkaz do jejího Detailu)
+                    StavovyPruh(UrovenStavu.VAROVANI, textVarovaniProdeje(it, uiState.test))
+                    akce.onOtevritPuvodni?.let { otevrit ->
+                        SekundarniAkce(stringResource(Res.string.confirm_open_original), otevrit)
+                    }
+                } else {
+                    StavovyPruh(UrovenStavu.INFO, textVarovaniProdeje(it, uiState.test))
+                }
             }
             if (uiState.dohledana) {
                 StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.confirm_warnings_unavailable))

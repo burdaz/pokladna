@@ -40,6 +40,7 @@ import cz.ok3nko.pokladna.resources.eet_block_title
 import cz.ok3nko.pokladna.resources.eet_counts
 import cz.ok3nko.pokladna.resources.eet_last_accepted
 import cz.ok3nko.pokladna.resources.eet_last_accepted_none
+import cz.ok3nko.pokladna.resources.eet_open_rejected
 import cz.ok3nko.pokladna.resources.eet_status_title
 import cz.ok3nko.pokladna.resources.eet_time_deviation
 import cz.ok3nko.pokladna.resources.eet_time_unverified
@@ -63,6 +64,8 @@ class StavEetAkce(
     val onNastavitCas: () -> Unit,
     /** Karta času s „Hodiny jsou správné“ a potvrzovací dialog bez PINu. */
     val cas: AkceCasu = AkceCasu.Zadne,
+    /** Odmítnuté tržby → Historie s filtrem Odmítnuto (docs/36 kap. 2.3, REQ 7). */
+    val onOdmitnute: () -> Unit = {},
 ) {
     companion object {
         val Zadne = StavEetAkce({}, {}, {}, {}, {})
@@ -105,6 +108,9 @@ fun StavEetObsah(uiState: StavEetUiState, akce: StavEetAkce, modifier: Modifier 
                     ),
                     style = MaterialTheme.typography.bodyLarge,
                 )
+                if (f.odmitnute > 0) {
+                    SekundarniAkce(stringResource(Res.string.eet_open_rejected, f.odmitnute), akce.onOdmitnute)
+                }
                 Text(
                     text = f.posledniPrijeti?.let { stringResource(Res.string.eet_last_accepted, formatCas(it)) }
                         ?: stringResource(Res.string.eet_last_accepted_none),

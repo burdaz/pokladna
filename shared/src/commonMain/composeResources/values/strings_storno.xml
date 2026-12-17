@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Storno z Detailu tržby (U4, docs/36 kap. 4.2, 6.4). -->
+<resources>
+    <string name="storno_title">Storno dokladu č. %1$s</string>
+    <string name="storno_title_loading">Storno</string>
+    <string name="storno_irreversible">Nelze vzít zpět.</string>
+    <string name="storno_remaining">Zbývá vrátit %1$s</string>
+    <string name="storno_amount_label">Vrátit (Kč)</string>
+    <string name="storno_method_title">Jak vracíte peníze</string>
+    <string name="storno_method_cash">Z pokladny (hotově)</string>
+    <string name="storno_method_transfer">Převodem</string>
+    <string name="storno_method_transfer_hint">Potvrďte až po odeslání převodu.</string>
+    <string name="storno_method_cash_hint">Hotově jen v celých Kč. Haléřový zbytek vraťte převodem.</string>
+    <string name="storno_combined_hint">Kombinovaná platba se vrací dvěma stornami, každá část zvlášť. K vrácení zbývá hotově %1$s a převodem %2$s. Druhé storno uděláte stejným postupem z Detailu.</string>
+    <string name="storno_action">Vrátit %1$s</string>
+    <string name="storno_close">Zavřít</string>
+    <string name="storno_none_left">Plně vráceno, není co stornovat.</string>
+
+    <!-- chyby zadání -->
+    <string name="storno_input_zero">Zadejte částku větší než nula.</string>
+    <string name="storno_input_invalid">Zadejte částku v Kč, například 150 nebo 24,50.</string>
+    <string name="storno_input_over">Nejvýš %1$s.</string>
+    <string name="storno_input_over_part">Z této části zbývá vrátit jen %1$s.</string>
+    <string name="storno_input_cash_cents">Hotově jen v celých Kč. Haléře vraťte převodem.</string>
+
+    <!-- potvrzovací dialog -->
+    <string name="storno_confirm_title">Stornovat?</string>
+    <string name="storno_confirm_text">Opravdu stornovat %1$s (%2$s)? Nelze vzít zpět.</string>
+    <string name="storno_confirm_cash">hotově z pokladny</string>
+    <string name="storno_confirm_transfer">převodem</string>
+    <string name="storno_confirm_yes">Stornovat</string>
+
+    <!-- dialog u odmítnuté tržby v Detailu -->
+    <string name="storno_rejected_title">Tržba není zaevidovaná</string>
+
+    <!-- výsledky -->
+    <string name="storno_busy">Dokončete předchozí operaci a zkuste to znovu.</string>
+    <string name="storno_err_original_missing">Původní tržba neexistuje. Obnovte Historii.</string>
+    <string name="storno_err_not_sale">Stornovat lze jen prodej, ne jiné storno.</string>
+    <string name="storno_err_over">Částka je vyšší než zbývá vrátit. Obnovte Detail a zadejte menší částku.</string>
+    <string name="storno_err_amount">Částka je mimo povolený rozsah.</string>
+    <string name="storno_err_supplement">Zaokrouhlení u tohoto storna nejde použít. Zadejte celé Kč, nebo vraťte převodem.</string>
+    <string name="storno_err_sum">Součet položek nesouhlasí s částkou storna. Pošlete log podpoře.</string>
+    <string name="storno_err_invalid_input">Údaje storna nejsou platné. Pošlete log podpoře.</string>
+    <string name="storno_err_data">Zkontrolujte údaje pokladny.</string>
+    <string name="storno_err_device">Zařízení čeká na rozhodnutí, storno nelze dokončit.</string>
+    <string name="storno_err_keystore">Úložiště klíčů je nedostupné, storno nelze dokončit.</string>
+    <string name="storno_err_time">Zkontrolujte datum a čas telefonu (nastavte automatický čas).</string>
+    <string name="storno_err_restart">Řada dokladů se musí restartovat, storno nelze dokončit.</string>
+    <string name="storno_err_exhausted">Řada dokladů je vyčerpaná, storno nelze dokončit. Pošlete log podpoře.</string>
+    <string name="storno_err_not_configured">Pokladna není nastavená.</string>
+    <string name="storno_err_verify_only">Tato databáze slouží jen k ověření spojení, tržby se neevidují.</string>
+    <string name="storno_err_db">Databáze není dostupná. Storno se neuložilo.</string>
+    <string name="storno_err_generic">Něco se nepovedlo, storno nevzniklo. Zkuste to znovu.</string>
+    <string name="storno_err_program">Storno nevzniklo, chyba programu. Pošlete log podpoře.</string>
+    <string name="storno_time_note">Storno nebylo provedeno. Po vyřešení času ho zadejte znovu.</string>
+
+    <!-- storno spuštěné jinde (po návratu na obrazovku) -->
+    <string name="storno_saved_title">Storno uloženo</string>
+    <string name="storno_saved_text">Storno už vzniklo. Otevřete jeho potvrzení.</string>
+    <string name="storno_saved_open">Otevřít potvrzení</string>
+
+    <!-- nejasný výsledek -->
+    <string name="storno_unclear_title">Nejde ověřit, zda se storno uložilo</string>
+    <string name="storno_unclear_text">Neprovádějte storno znovu, dokud to neověříte. Storno se mohlo uložit.</string>
+    <string name="storno_unclear_action">Ověřit znovu</string>
+
+    <!-- Potvrzení storna a původní odmítnutá tržba -->
+    <string name="confirm_storno_title">Storno</string>
+    <string name="confirm_open_original">Otevřít původní tržbu</string>
+</resources>
