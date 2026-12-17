@@ -276,7 +276,7 @@ internal class RepozitarFronty(
     ): Vysledek = withContext(NonCancellable) {
         if (v !is Vysledek.Prijato) {
             return@withContext try {
-                zapis.zapis { zapisJinak(pokus, v, o, podpisOveren) }
+                zapis.zapis { zapisJinak(pokus, v, o) }
                 v
             } catch (e: CancellationException) {
                 throw e
@@ -391,8 +391,11 @@ internal class RepozitarFronty(
     /** T6/T7 v transakci. */
     // T6/T7 v jedné transakci (tabulka kap. 4.2)
     @Suppress("CyclomaticComplexMethod", "LongMethod", "ThrowsCount", "DestructuringDeclarationWithTooManyEntries")
-    private fun PokladnaDb.zapisJinak(pokus: PokusZabrany, v: Vysledek, o: OdeslaniVysledek, overeno: Boolean?) {
+    private fun PokladnaDb.zapisJinak(pokus: PokusZabrany, v: Vysledek, o: OdeslaniVysledek) {
         val tt = ted()
+        // docs/37 (op 6): podpis_overen jen u výsledku PRIJATO (t5); jinak NULL – ověření podpisu odpovědi, která
+        // tržbu nepotvrdila, nemá v pokusu význam (zápis zůstává ve tvaru, který hlídá kontrola Z18)
+        val overeno: Boolean? = null
         val r = o.result
         val (stav, duvod, kod, text) = when (v) {
             is Vysledek.Docasna -> Radek(

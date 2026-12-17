@@ -90,18 +90,24 @@ class BranaB2Test {
     }
 
     /**
-     * Tripwire (b): s otevřenou bránou `core` musí produkce dostat jiný než výchozí zdroj, který podvržený `Prijato`
-     * bez platného podpisu odmítne. Přepnutí konstant bez skutečného ověření podpisu test shodí.
+     * Tripwire (b), od fáze 5 nepodmíněně (docs/37 kap. 8.2): produkce dostane jiný než výchozí zdroj, který podvržený
+     * `Prijato` bez platného podpisu i `Overen` s jinými hodnotami než `Prijato` odmítne. Konstanty B-2 zůstávají
+     * `false` (přepnutí je samostatné rozhodnutí autora, kap. 13).
      */
     @Test
     fun otevrenaBranaVyzadujeSkutecnyZdroj() {
         assertFalse(OVERENI_PODPISU_ODPOVEDI)
         assertFalse(PolitikaProstredi.OSTRY_PROVOZ_CORE)
-        if (PolitikaProstredi.OSTRY_PROVOZ_CORE || OVERENI_PODPISU_ODPOVEDI) {
-            val z = ZdrojOvereniPodpisu.zdrojOvereniPro(PRODUKCE)
-            assertNotSame(ZdrojOvereniPodpisu.VYCHOZI, z)
-            assertEquals(false, z.overeno(prijatoProd))
-        }
+        val z = ZdrojOvereniPodpisu.zdrojOvereniPro(PRODUKCE)
+        assertNotSame(ZdrojOvereniPodpisu.VYCHOZI, z)
+        assertEquals(false, z.overeno(prijatoProd)) // výchozí podpis (NEPROVEDENO)
+        val r = prijatoProd.result as EetResult.Prijato
+        val overenJinde = OdeslaniVysledek(r.copy(podpis = OdpovedPgVektor.overen), 10, 100)
+        assertEquals(false, z.overeno(overenJinde))
+        // kontrola (op 4): týž `Overen` se shodnými hodnotami zdroj přijme – `false` výše je jen nesouhlas hodnot
+        val pravy = OdpovedPgVektor.prijato(PLAYGROUND)
+        assertEquals(true, z.overeno(OdpovedPgVektor.vysledek(pravy)))
+        assertEquals(true, z.overeno(OdpovedPgVektor.vysledek(pravy.copy(podpis = OdpovedPgVektor.overen))))
     }
 
     @Test
