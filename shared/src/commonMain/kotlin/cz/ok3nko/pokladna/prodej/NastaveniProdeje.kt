@@ -1,12 +1,22 @@
 package cz.ok3nko.pokladna.prodej
 
 import cz.ok3nko.pokladna.core.model.Halere
+import cz.ok3nko.pokladna.core.nastaveni.NastaveniVratky
+import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.jadro.StavJadra
+import cz.ok3nko.pokladna.jadro.ZdrojJadra
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 /**
- * TODO-F: nastavení prodeje do doby, než vznikne skutečné úložiště nastavení (další UI PR). Mění se jen vazba v Koinu.
- * Výchozí popis zboží už tu není: jediným zdrojem je `prodejce.vychozi_popis` (docs/36 REQ 15, [ProdejViewModel]).
+ * Nastavení prodeje pro UI. Pomůcka vrácení je zatím dočasná (TODO-F); limit vratky je v `core`
+ * ([NastaveniProdejeJadro]). Výchozí popis zboží tu není: jediným zdrojem je `prodejce.vychozi_popis`
+ * (docs/36 REQ 15, [ProdejViewModel]).
  */
 interface NastaveniProdeje {
     /**
@@ -16,20 +26,55 @@ interface NastaveniProdeje {
     val pomuckaVraceni: Boolean get() = false
 
     /**
-     * Měkký limit vratky bez dokladu (docs/36 kap. 4.2 bod 7, rozhodnutí autora 16. 12. 2026): nad ním dialog „Opravdu
-     * vrátit X Kč bez dokladu?“. Limit je jen v UI (`core` ho nemá). TODO-F: nastavitelný řádek v Nastavení (celé Kč)
-     * vyžaduje úložiště nastavení mimo `core` (`shared` žádné nemá, `core` nesmí) – do té doby konstantní tok 1 000 Kč.
-     * Tok kvůli budoucí změně za běhu; hodnota ≤ 0 je neplatná a UI použije [VYCHOZI_LIMIT_VRATKY].
+     * Měkký limit vratky bez dokladu (docs/36 kap. 4.2 bod 7, nastavitelný od 17. 12. 2026): nad ním dialog „Opravdu
+     * vrátit X Kč bez dokladu?“. Hodnota ≤ 0 je neplatná a UI použije [VYCHOZI_LIMIT_VRATKY].
      */
     val limitVratkyBezDokladu: StateFlow<Halere> get() = VYCHOZI_TOK
 
+    /** Uloží limit (celé Kč, 1 Kč – 1 000 000 Kč); po úspěchu se [limitVratkyBezDokladu] aktualizuje. */
+    suspend fun nastavLimitVratkyBezDokladu(limit: Halere): ProdejVysledek<Unit> = ProdejVysledek.Nenakonfigurovano
+
     companion object {
-        /** Výchozí měkký limit vratky bez dokladu (jediný zdroj; rozhodnutí autora 16. 12. 2026). */
-        val VYCHOZI_LIMIT_VRATKY = Halere(100_000L)
+        /** Výchozí měkký limit vratky bez dokladu; shodný s `NastaveniVratky.VYCHOZI` v `core`. */
+        val VYCHOZI_LIMIT_VRATKY = NastaveniVratky.VYCHOZI
 
         private val VYCHOZI_TOK: StateFlow<Halere> = MutableStateFlow(VYCHOZI_LIMIT_VRATKY)
     }
 }
 
-/** TODO-F: dočasná implementace (pomůcka vrácení vypnutá); přepínač přibude do Nastavení v dalším UI PR. */
+/** TODO-F: dočasná implementace (pomůcka vrácení vypnutá, limit výchozí a neměnný) pro náhledy a testy. */
 class NastaveniProdejeDocasne : NastaveniProdeje
+
+/**
+ * [NastaveniProdeje] nad `core.nastaveni` aktuálně otevřeného jádra: limit se načte při každém otevření jádra
+ * a po uložení se aktualizuje. Při neotevřeném jádru platí výchozí hodnota.
+ */
+class NastaveniProdejeJadro(private val zdroj: ZdrojJadra, scope: CoroutineScope) : NastaveniProdeje {
+    private val aktualni = MutableStateFlow(NastaveniProdeje.VYCHOZI_LIMIT_VRATKY)
+    override val limitVratkyBezDokladu: StateFlow<Halere> = aktualni.asStateFlow()
+
+    init {
+        scope.launch {
+            zdroj.stav.collectLatest { s ->
+                aktualni.value = if (s is StavJadra.Otevreno) {
+                    try {
+                        s.jadro.nastaveni.limitVratkyBezDokladu()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
+                        NastaveniProdeje.VYCHOZI_LIMIT_VRATKY
+                    }
+                } else {
+                    NastaveniProdeje.VYCHOZI_LIMIT_VRATKY
+                }
+            }
+        }
+    }
+
+    override suspend fun nastavLimitVratkyBezDokladu(limit: Halere): ProdejVysledek<Unit> {
+        val jadro = (zdroj.stav.value as? StavJadra.Otevreno)?.jadro ?: return ProdejVysledek.Nenakonfigurovano
+        val v = jadro.nastaveni.nastavLimitVratkyBezDokladu(limit)
+        if (v is ProdejVysledek.Ok) aktualni.value = limit
+        return v
+    }
+}

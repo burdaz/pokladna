@@ -67,4 +67,11 @@
     <string name="confirm_vratka_reason_unavailable">Důvod: prodej v této pokladně už není.</string>
     <string name="history_row_vratka">Vratka</string>
     <string name="detail_vratka_label">Vratka</string>
+    <string name="settings_return_limit_title">Limit vratky bez dokladu</string>
+    <string name="settings_return_limit_hint">Nad touto částkou se vratka bez dokladu potvrzuje zvláštním dialogem.</string>
+    <string name="settings_return_limit_label">Limit (celé Kč)</string>
+    <string name="settings_return_limit_save">Uložit</string>
+    <string name="settings_return_limit_err_invalid">Zadejte celé číslo, například 1000.</string>
+    <string name="settings_return_limit_err_range">Limit musí být od 1 Kč do 1 000 000 Kč.</string>
+    <string name="settings_return_limit_err_save">Limit se nepodařilo uložit. Zkuste to znovu.</string>
 </resources>

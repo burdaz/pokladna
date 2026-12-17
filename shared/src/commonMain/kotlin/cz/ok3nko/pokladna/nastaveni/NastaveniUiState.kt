@@ -1,4 +1,27 @@
 package cz.ok3nko.pokladna.nastaveni
 
+import cz.ok3nko.pokladna.core.model.Halere
+import cz.ok3nko.pokladna.prodej.NastaveniProdeje
+
 /** Stav obrazovky Nastavení. Bez hotových textů – texty řeší UI z Compose resources. */
-data class NastaveniUiState(val diagnostikaDostupna: Boolean = false)
+data class NastaveniUiState(
+    val diagnostikaDostupna: Boolean = false,
+    /** Aktuální limit vratky bez dokladu. */
+    val limitVratky: Halere = NastaveniProdeje.VYCHOZI_LIMIT_VRATKY,
+    /** Rozepsaná úprava limitu; `null` = řádek se jen zobrazuje. */
+    val editaceLimitu: EditaceLimitu? = null,
+)
+
+/** Úprava limitu vratky: [text] jsou celé Kč, [chyba] se ukáže pod polem. */
+data class EditaceLimitu(val text: String, val chyba: ChybaLimitu? = null, val uklada: Boolean = false)
+
+enum class ChybaLimitu {
+    /** Prázdné pole nebo něco jiného než celé Kč. */
+    NEPLATNE,
+
+    /** Mimo 1 Kč – 1 000 000 Kč. */
+    MIMO_ROZSAH,
+
+    /** Uložení selhalo (databáze nedostupná, jen ověřování apod.); nic se nezměnilo. */
+    ULOZENI,
+}

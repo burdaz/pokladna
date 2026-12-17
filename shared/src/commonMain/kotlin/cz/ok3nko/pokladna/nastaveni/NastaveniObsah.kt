@@ -9,25 +9,38 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import cz.ok3nko.pokladna.overeni.AkceTestu
 import cz.ok3nko.pokladna.overeni.StavTestu
 import cz.ok3nko.pokladna.overeni.TestSpojeniKarta
 import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.common_cancel
 import cz.ok3nko.pokladna.resources.nav_diagnostics
 import cz.ok3nko.pokladna.resources.presets_row_hint
 import cz.ok3nko.pokladna.resources.presets_row_title
 import cz.ok3nko.pokladna.resources.seller_row_hint
 import cz.ok3nko.pokladna.resources.seller_row_title
+import cz.ok3nko.pokladna.resources.settings_return_limit_err_invalid
+import cz.ok3nko.pokladna.resources.settings_return_limit_err_range
+import cz.ok3nko.pokladna.resources.settings_return_limit_err_save
+import cz.ok3nko.pokladna.resources.settings_return_limit_hint
+import cz.ok3nko.pokladna.resources.settings_return_limit_label
+import cz.ok3nko.pokladna.resources.settings_return_limit_save
+import cz.ok3nko.pokladna.resources.settings_return_limit_title
 import cz.ok3nko.pokladna.resources.settings_title
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
+import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -42,6 +55,7 @@ fun NastaveniObsah(
     onProdejce: () -> Unit = {},
     testSpojeni: StavTestu = StavTestu.Nespusteno,
     akceTestu: AkceTestu = AkceTestu.Zadne,
+    akceLimitu: AkceLimitu = AkceLimitu.Zadne,
 ) {
     val rozmery = PokladnaTheme.rozmery
     Column(
@@ -66,6 +80,7 @@ fun NastaveniObsah(
                 popis = stringResource(Res.string.seller_row_hint),
                 onClick = onProdejce,
             )
+            LimitVratky(uiState, akceLimitu)
             // test spojení ověřovacím módem (U10b): PG i PRODUKCE (tam do fáze 5 „zavřeno“)
             TestSpojeniKarta(testSpojeni, akceTestu)
         }
@@ -77,6 +92,76 @@ fun NastaveniObsah(
             )
         }
     }
+}
+
+/** Akce řádku limitu vratky; text v poli i ukládání řeší ViewModel. */
+class AkceLimitu(
+    val onZacit: () -> Unit,
+    val onZmenaTextu: (String) -> Unit,
+    val onUlozit: () -> Unit,
+    val onZrusit: () -> Unit,
+) {
+    companion object {
+        val Zadne = AkceLimitu({}, {}, {}, {})
+    }
+}
+
+/** Řádek „Limit vratky bez dokladu“: hodnota a vysvětlení; po ťuknutí pole v celých Kč s Uložit a Zrušit. */
+@Composable
+private fun LimitVratky(uiState: NastaveniUiState, akce: AkceLimitu) {
+    val rozmery = PokladnaTheme.rozmery
+    val editace = uiState.editaceLimitu
+    val titulek = stringResource(Res.string.settings_return_limit_title)
+    val vysvetleni = stringResource(Res.string.settings_return_limit_hint)
+    if (editace == null) {
+        RadekNastaveni(
+            titulek = titulek,
+            popis = formatKc(uiState.limitVratky) + "\n" + vysvetleni,
+            onClick = akce.onZacit,
+        )
+        return
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Column(modifier = Modifier.padding(rozmery.okraj), verticalArrangement = Arrangement.spacedBy(rozmery.mezera)) {
+            Text(text = titulek, style = MaterialTheme.typography.titleMedium)
+            OutlinedTextField(
+                value = editace.text,
+                onValueChange = akce.onZmenaTextu,
+                label = { Text(stringResource(Res.string.settings_return_limit_label)) },
+                isError = editace.chyba != null,
+                supportingText = {
+                    Text(editace.chyba?.let { stringResource(textChyby(it)) } ?: vysvetleni)
+                },
+                singleLine = true,
+                enabled = !editace.uklada,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            PrimaryActionButton(
+                text = stringResource(Res.string.settings_return_limit_save),
+                onClick = akce.onUlozit,
+                enabled = !editace.uklada,
+            )
+            TextButton(
+                onClick = akce.onZrusit,
+                enabled = !editace.uklada,
+                modifier = Modifier.fillMaxWidth().heightIn(min = rozmery.hlavniAkceVyska),
+            ) {
+                Text(stringResource(Res.string.common_cancel))
+            }
+        }
+    }
+}
+
+private fun textChyby(c: ChybaLimitu) = when (c) {
+    ChybaLimitu.NEPLATNE -> Res.string.settings_return_limit_err_invalid
+    ChybaLimitu.MIMO_ROZSAH -> Res.string.settings_return_limit_err_range
+    ChybaLimitu.ULOZENI -> Res.string.settings_return_limit_err_save
 }
 
 /** Řádek nastavení: titulek, popis a šipka; celý řádek je cíl (≥ 64 dp). */

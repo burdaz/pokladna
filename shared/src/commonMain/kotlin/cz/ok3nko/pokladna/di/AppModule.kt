@@ -23,7 +23,7 @@ import cz.ok3nko.pokladna.predvolby.PredvolbyJadro
 import cz.ok3nko.pokladna.predvolby.PredvolbyZdroj
 import cz.ok3nko.pokladna.predvolby.SpravaPredvolbyViewModel
 import cz.ok3nko.pokladna.prodej.NastaveniProdeje
-import cz.ok3nko.pokladna.prodej.NastaveniProdejeDocasne
+import cz.ok3nko.pokladna.prodej.NastaveniProdejeJadro
 import cz.ok3nko.pokladna.prodej.ProdejViewModel
 import cz.ok3nko.pokladna.prodejce.ProdejceViewModel
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
@@ -51,7 +51,7 @@ internal val appModule = module {
     // ruční odeslání a zásahy: aplikační scope, společný cooldown pro Potvrzení i Stav EET
     single { RucniOdeslani(get(), get(named("aplikace"))) }
     single<PredvolbyZdroj> { PredvolbyJadro(get(), get(named("aplikace"))) }
-    single<NastaveniProdeje> { NastaveniProdejeDocasne() } // TODO-F
+    single<NastaveniProdeje> { NastaveniProdejeJadro(get(), get(named("aplikace"))) }
     single<SdileniLoguAkce> {
         val logovani = getOrNull<Logovani>()
         SdileniLoguAkce { logovani?.sdilejLog() }

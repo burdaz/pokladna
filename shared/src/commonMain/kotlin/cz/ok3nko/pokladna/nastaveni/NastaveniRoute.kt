@@ -29,6 +29,14 @@ fun NastaveniRoute(
     val akceTestu = remember(test, onUdajePokladny, onCertifikat) {
         AkceTestu(test::otestuj, onUdajePokladny, onCertifikat)
     }
+    val akceLimitu = remember(viewModel) {
+        AkceLimitu(
+            viewModel::zacniEditaciLimitu,
+            viewModel::zmenText,
+            viewModel::ulozLimit,
+            viewModel::zrusEditaci,
+        )
+    }
     NastaveniObsah(
         uiState = uiState,
         onZpet = onZpet,
@@ -37,5 +45,6 @@ fun NastaveniRoute(
         onProdejce = onProdejce,
         testSpojeni = stavTestu,
         akceTestu = akceTestu,
+        akceLimitu = akceLimitu,
     )
 }

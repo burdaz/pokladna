@@ -1,6 +1,8 @@
 package cz.ok3nko.pokladna.di
 
 import cz.ok3nko.pokladna.nastaveni.NastaveniViewModel
+import cz.ok3nko.pokladna.prodej.NastaveniProdeje
+import cz.ok3nko.pokladna.prodej.NastaveniProdejeDocasne
 import cz.ok3nko.pokladna.prostredi.ID_LADICI
 import cz.ok3nko.pokladna.prostredi.ID_PRODUKCE
 import cz.ok3nko.pokladna.prostredi.OvereneProstredi
@@ -13,6 +15,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.koin.dsl.koinApplication
+import org.koin.dsl.module
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -35,7 +38,9 @@ class KoinModulyTest {
     }
 
     private fun graf(vstupy: VstupyPojistky) = koinApplication {
-        modules(modulyGrafu(OvereneProstredi.vyhodnot(vstupy)))
+        // NastaveniProdeje je jinak nad relací (platformní služby tu nejsou)
+        val nahrada = module { single<NastaveniProdeje> { NastaveniProdejeDocasne() } }
+        modules(modulyGrafu(OvereneProstredi.vyhodnot(vstupy)) + nahrada)
     }
 
     @Test

@@ -348,6 +348,18 @@ class FakeNastaveni : NastaveniPokladny {
         if (nastavOkamzitouVysledek is ProdejVysledek.Ok) okamzita = zapnuto
         return nastavOkamzitouVysledek
     }
+
+    var limitVratky = Halere(100_000L)
+    var nastavLimitVysledek: ProdejVysledek<Unit> = ProdejVysledek.Ok(Unit)
+    val ulozeneLimity = mutableListOf<Halere>()
+
+    override suspend fun limitVratkyBezDokladu(): Halere = limitVratky
+
+    override suspend fun nastavLimitVratkyBezDokladu(limit: Halere): ProdejVysledek<Unit> {
+        ulozeneLimity += limit
+        if (nastavLimitVysledek is ProdejVysledek.Ok) limitVratky = limit
+        return nastavLimitVysledek
+    }
 }
 
 /** Fronta po prvním přepočtu (`prepocteno = true`); „před přepočtem“ je `StavFronty.POCATECNI`. */

@@ -64,12 +64,10 @@ object NastaveniVratky {
     private const val HALERU_NA_KC = 100L
 
     /** Je [limit] celé Kč v povoleném rozsahu? */
-    fun platny(limit: Halere): Boolean =
-        limit.hodnota in MIN.hodnota..MAX.hodnota && limit.hodnota % HALERU_NA_KC == 0L
+    fun platny(limit: Halere): Boolean = limit.hodnota in MIN.hodnota..MAX.hodnota && limit.hodnota % HALERU_NA_KC == 0L
 
     /** Vyhodnotí uloženou hodnotu; `null`, nečíselná i mimo rozsah dávají [VYCHOZI]. */
-    fun limit(hodnota: String?): Halere =
-        hodnota?.toLongOrNull()?.let(::Halere)?.takeIf(::platny) ?: VYCHOZI
+    fun limit(hodnota: String?): Halere = hodnota?.toLongOrNull()?.let(::Halere)?.takeIf(::platny) ?: VYCHOZI
 
     /** Hodnota pro zápis klíče [KLIC_LIMIT]. */
     fun hodnota(limit: Halere): String = limit.hodnota.toString()

@@ -6,6 +6,8 @@ import co.touchlab.kermit.Severity
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.log.Logovani
 import cz.ok3nko.pokladna.nastaveni.NastaveniViewModel
+import cz.ok3nko.pokladna.prodej.NastaveniProdeje
+import cz.ok3nko.pokladna.prodej.NastaveniProdejeDocasne
 import cz.ok3nko.pokladna.ui.prostredi.ChybaProstrediViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -70,6 +72,8 @@ class ProvedStartTest {
                 udalosti += "platformniModul:${stav::class.simpleName}:${logovani != null}"
                 module {
                     if (logovani != null) single { logovani }
+                    // Nastavení potřebuje NastaveniProdeje nad relací (platformní služby tu nejsou)
+                    single<NastaveniProdeje> { NastaveniProdejeDocasne() }
                 }
             },
             spustKoin = { moduly: List<Module> ->
