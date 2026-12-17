@@ -1,4 +1,4 @@
-# 39 – Návrh: UI uzávěrky a exportu CSV (UZ1, EX1a, EX1b)
+# 40 – Návrh: UI uzávěrky a exportu CSV (UZ1, EX1a, EX1b)
 
 **Verze 2, 16. 12. 2026 – po 2. (posledním) kole review** (`oponent` 0 BLOKUJE, `bezpecak` 0 KRIT/VYS, souhlas s allowlistem za podmínek kap. 6.5). Čeká na schválení autorem. Jen návrh (obrazovky, toky, stavy, rozhraní, testy), žádný kód. Modul `shared` (Compose MP) a malý doplněk `core` jako první commit UZ1. iOS má jen stub (kap. 6.3).
 
@@ -619,7 +619,7 @@ R10 (iOS úklid) odpadá, je součástí R2.
 
 | Soubor | Změna |
 |---|---|
-| `00` | řádek `39` |
+| `00` | řádek `40` |
 | `12` fáze 4 | „UI uzávěrka a export“ → UZ1, EX1a, EX1b; export období jako odložená položka ([Q 7]) |
 | `35` kap. 7.7, 16 | požadavek „session 7c“ → EX1a; iOS (kopie, úklid, ochrana souboru) až ve fázi iOS; ověřené uložení vypíná připomenutí kamkoli (popis stávajícího chování) |
 | `36` kap. 2.0 | navigační graf: menu ☰, Uzávěrka, Export |
