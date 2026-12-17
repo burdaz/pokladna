@@ -34,6 +34,7 @@
     <string name="vratka_in_register_title">Prodej je v této pokladně</string>
     <string name="vratka_in_register_text">Prodej je v této pokladně – použijte storno z Historie. Tam se hlídá i zbývající částka.</string>
     <string name="vratka_in_register_action">Otevřít Historii</string>
+    <string name="vratka_in_register_open_sale">Otevřít prodej</string>
     <string name="vratka_own_number_title">Číslo patří této pokladně</string>
     <string name="vratka_own_number_text">Toto číslo vydala tato pokladna, ale prodej pod ním není. Jde-li o QR platbu zaevidovanou později pod jiným číslem, najděte prodej v Historii a stornujte ho tam.</string>
     <string name="vratka_own_number_action">Vratka bez čísla</string>

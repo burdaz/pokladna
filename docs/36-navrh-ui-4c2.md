@@ -244,7 +244,7 @@ Bez PINu potvrzovací dialog s větou specifickou pro akci, výchozí fokus „Z
    - storno `Nejasny` ověřené z Prodeje („Ověřit znovu“) s výsledkem `Selhal(STORNO)`: karta zmizí bez hlášky, že se storno neuložilo (stávající chování) – v Prodeji krátká karta „Storno se neuložilo“; **platí obdobně pro vratku** (`Nejasny` → `Selhal` z Prodeje bez hlášky).
 10. **Stav po C3-REQ23 (vratka bez dokladu, 17. 12. 2026):**
     - **Odchylka: limit nastavitelný v Nastavení** (klíč `vratka.limit_bez_dokladu` v `nastaveni`, rozhodnutí autora 17. 12. 2026, výjimka core v PR vratky): výchozí **1 000 Kč**, celé Kč 1 – 1 000 000, bez PINu; `NastaveniProdeje.limitVratkyBezDokladu` je tok nad `core.nastaveni`, při chybě čtení platí výchozí (R10).
-    - `PRODEJ_V_POKLADNE` vede do Historie (API Historie neumí hledat podle čísla dokladu), ne do Detailu té tržby;
+    - `PRODEJ_V_POKLADNE` s `prodej != null` otevře Detail té tržby („Otevřít prodej“), jinak vede do Historie;
     - vratka jen částkou (bez položek a doplňku), HOTOVE celé Kč, haléře jen PREVOD; přepnutí na HOTOVE částku nepřepisuje, ukáže chybu;
     - Potvrzení odvozuje nadpis „Vratka bez dokladu“ a důvod z tržby (`historie.detail`: `bezVazby`, `duvodBezVazby`), ne z trasy; kdyby detail nešel načíst, zůstane nadpis „Storno“ bez věty o důvodu;
     - zadání je zamčené (zmrazený příkaz) při otevřeném dialogu i po celou dobu `Probiha`/`Nejasny`; důvod pro událost se bere ze zmrazeného příkazu;

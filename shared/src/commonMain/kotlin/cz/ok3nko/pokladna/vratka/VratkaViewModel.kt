@@ -81,6 +81,8 @@ data class VratkaUiState(
     val ulozeno: Long? = null,
     val chyba: ChybaStorna? = null,
     val vyjimka: VyjimkaVratky? = null,
+    /** Tržba prodeje k otevření Detailu u `PRODEJ_V_POKLADNE`; `null` = jen Historie. */
+    val prodejKDetailu: Long? = null,
     /** Měkký limit z [NastaveniProdeje] (jediný zdroj výchozí hodnoty je `NastaveniProdeje.VYCHOZI_LIMIT_VRATKY`). */
     val limit: Halere = NastaveniProdeje.VYCHOZI_LIMIT_VRATKY,
     /** Jednorázový příznak: pole čísla má dostat fokus („Doplnit číslo dokladu“); UI ho vyřídí `fokusVyrizen`. */
@@ -124,6 +126,7 @@ class VratkaViewModel(
         val dialog: DialogVratky? = null,
         val chyba: ChybaStorna? = null,
         val vyjimka: VyjimkaVratky? = null,
+        val prodejKDetailu: Long? = null,
         val predanoId: Long? = null,
         val fokusCisla: Boolean = false,
     )
@@ -182,6 +185,7 @@ class VratkaViewModel(
                 ?.trzba?.id?.hodnota,
             chyba = l.chyba,
             vyjimka = l.vyjimka,
+            prodejKDetailu = l.prodejKDetailu.takeIf { l.vyjimka == VyjimkaVratky.PRODEJ_V_POKLADNE },
             limit = lim,
             fokusCisla = l.fokusCisla,
             cas = c,
@@ -303,7 +307,11 @@ class VratkaViewModel(
                 if (s.vysledek is ProdejVysledek.NeverohodnyCas) cas.prijmi(s.vysledek)
                 val vyjimka = s.vysledek.naVyjimku()
                 lokalni.update {
-                    it.copy(vyjimka = vyjimka, chyba = if (vyjimka == null) s.vysledek.naChybuVratky() else null)
+                    it.copy(
+                        vyjimka = vyjimka,
+                        prodejKDetailu = (s.vysledek as? ProdejVysledek.StornoNelze)?.prodej?.hodnota,
+                        chyba = if (vyjimka == null) s.vysledek.naChybuVratky() else null,
+                    )
                 }
                 relace.novy()
             }

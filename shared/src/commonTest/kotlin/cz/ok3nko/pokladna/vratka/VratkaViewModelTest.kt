@@ -391,6 +391,27 @@ class VratkaViewModelTest {
     // --- výsledky ---
 
     @Test
+    fun prodejVPokladneSTrzbouNabidneDetailTeTrzby() = testVm {
+        val s = sestav()
+        s.jadro.prodej.vratkaVysledek = ProdejVysledek.StornoNelze(DuvodStorna.PRODEJ_V_POKLADNE, TrzbaId(77))
+        s.vm.zmenCislo("2610000123")
+        s.zadejAPotvrd("100")
+        assertEquals(VyjimkaVratky.PRODEJ_V_POKLADNE, s.vm.uiState.value.vyjimka)
+        assertEquals(77L, s.vm.uiState.value.prodejKDetailu)
+        s.vm.zavriHlasku()
+        assertNull(s.vm.uiState.value.prodejKDetailu)
+    }
+
+    @Test
+    fun prodejVPokladneBezTrzbyNemaDetail() = testVm {
+        val s = sestav()
+        s.jadro.prodej.vratkaVysledek = ProdejVysledek.StornoNelze(DuvodStorna.PRODEJ_V_POKLADNE)
+        s.vm.zmenCislo("2610000123")
+        s.zadejAPotvrd("100")
+        assertNull(s.vm.uiState.value.prodejKDetailu)
+    }
+
+    @Test
     fun prodejVPokladneNabidneHistoriiAVratkuNeopakuje() = testVm {
         val s = sestav()
         s.jadro.prodej.vratkaVysledek = ProdejVysledek.StornoNelze(DuvodStorna.PRODEJ_V_POKLADNE)

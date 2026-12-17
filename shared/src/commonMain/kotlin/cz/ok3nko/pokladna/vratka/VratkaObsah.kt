@@ -71,6 +71,7 @@ import cz.ok3nko.pokladna.resources.vratka_err_restart
 import cz.ok3nko.pokladna.resources.vratka_err_time
 import cz.ok3nko.pokladna.resources.vratka_err_verify_only
 import cz.ok3nko.pokladna.resources.vratka_in_register_action
+import cz.ok3nko.pokladna.resources.vratka_in_register_open_sale
 import cz.ok3nko.pokladna.resources.vratka_in_register_text
 import cz.ok3nko.pokladna.resources.vratka_in_register_title
 import cz.ok3nko.pokladna.resources.vratka_input_cash_cents
@@ -128,10 +129,12 @@ class VratkaAkce(
     val onFokusVyrizen: () -> Unit,
     /** Návrat do Historie (výsledek `PRODEJ_V_POKLADNE`: storno vede přes Historii). */
     val onHistorie: () -> Unit,
+    /** Detail tržby prodeje (výsledek `PRODEJ_V_POKLADNE` s tržbou). */
+    val onDetailProdeje: (Long) -> Unit,
     val cas: AkceCasu = AkceCasu.Zadne,
 ) {
     companion object {
-        val Zadne = VratkaAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        val Zadne = VratkaAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 }
 
@@ -326,7 +329,14 @@ private fun Hlasky(stav: VratkaUiState, akce: VratkaAkce) {
         VyjimkaVratky.PRODEJ_V_POKLADNE -> KartaBlokace(
             titulek = stringResource(Res.string.vratka_in_register_title),
             text = stringResource(Res.string.vratka_in_register_text),
-        ) { PlnaAkce(stringResource(Res.string.vratka_in_register_action), akce.onHistorie) }
+        ) {
+            val prodej = stav.prodejKDetailu
+            if (prodej != null) {
+                PlnaAkce(stringResource(Res.string.vratka_in_register_open_sale), { akce.onDetailProdeje(prodej) })
+            } else {
+                PlnaAkce(stringResource(Res.string.vratka_in_register_action), akce.onHistorie)
+            }
+        }
 
         VyjimkaVratky.CISLO_TETO_POKLADNY -> KartaBlokace(
             titulek = stringResource(Res.string.vratka_own_number_title),

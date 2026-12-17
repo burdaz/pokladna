@@ -16,6 +16,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun VratkaRoute(
     onZpet: () -> Unit,
     onPotvrzeni: (trzbaId: Long, duvod: DuvodBezVazby?) -> Unit,
+    onDetail: (trzbaId: Long) -> Unit,
     viewModel: VratkaViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -29,7 +30,7 @@ fun VratkaRoute(
     // během ukládání vratky systémové Zpět nic neudělá (Android; na iOS Zpět není, šipka je v hlavičce skrytá)
     if (uiState.ukladam) ZachytitZpet {}
     val kontext = platformniKontext()
-    val akce = remember(viewModel, onZpet, kontext) {
+    val akce = remember(viewModel, onZpet, onDetail, kontext) {
         VratkaAkce(
             onZpet = onZpet,
             onVstup = viewModel::zmenVstup,
@@ -46,6 +47,7 @@ fun VratkaRoute(
             onOtevriUlozene = viewModel::otevriUlozene,
             onFokusVyrizen = viewModel::fokusVyrizen,
             onHistorie = onZpet,
+            onDetailProdeje = onDetail,
             cas = AkceCasu(
                 onNastavitCas = { viewModel.nastavitCas(kontext) },
                 onHodinySpravne = viewModel::hodinySpravne,

@@ -120,6 +120,19 @@ private fun VratkaDialogNadLimitemTmavyPreview() = Obal(tmave = true) {
 
 @Preview(widthDp = 360, heightDp = 800)
 @Composable
+private fun VratkaProdejVPokladneDetailPreview() = Obal {
+    VratkaObsah(
+        vychozi().copy(
+            cislo = "2610000123",
+            vyjimka = VyjimkaVratky.PRODEJ_V_POKLADNE,
+            prodejKDetailu = 42L,
+        ),
+        VratkaAkce.Zadne,
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 800)
+@Composable
 private fun VratkaProdejVPokladnePreview() = Obal {
     VratkaObsah(
         vychozi().copy(cislo = "2610000123", vyjimka = VyjimkaVratky.PRODEJ_V_POKLADNE),
