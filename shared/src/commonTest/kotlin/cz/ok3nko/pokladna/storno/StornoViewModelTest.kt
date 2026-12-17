@@ -327,6 +327,9 @@ class StornoViewModelTest {
             DuvodStorna.PUVODNI_NEEXISTUJE to ChybaStorna.PUVODNI_NEEXISTUJE,
             DuvodStorna.NENI_PRODEJ to ChybaStorna.NENI_PRODEJ,
             DuvodStorna.PREVYSUJE_ZBYTEK to ChybaStorna.PREVYSUJE_ZBYTEK,
+            // důvody vratky bez vazby: storno podle id je nikdy nevrací
+            DuvodStorna.PRODEJ_V_POKLADNE to ChybaStorna.CHYBA_PROGRAMU,
+            DuvodStorna.CISLO_TETO_POKLADNY to ChybaStorna.CHYBA_PROGRAMU,
         )
         for ((duvod, chyba) in ocekavano) {
             val s = sestav(FakeJadro().prodejHotove())

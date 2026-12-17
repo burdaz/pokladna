@@ -107,6 +107,7 @@ Start  ──► Onboarding(PRODUKCE: ODPOVEDNOST → ZARIZENI → CERTIFIKAT �
 | Okamžitá platba (PT:IP) | přepínač | zapnuto | `qr.okamzita` (`NastaveniQr`) | bez PINu [D] |
 | EIČ na účtence | přepínač | vypnuto | `uctenka.eic` | text: „U fyzické osoby může být EIČ rodné číslo.“ |
 | Výchozí popis zboží | text | „Zboží“ | **jediný zdroj `prodejce.vychozi_popis`** | klíč `prodej.vychozi_popis` se nezavádí; `NastaveniProdeje.vychoziPopis` čte z prodejce |
+| Limit vratky bez dokladu | celé Kč | 1 000 Kč | `nastaveni` klíč `vratka.limit_bez_dokladu` | bez PINu; 1 Kč – 1 000 000 Kč |
 | Údaje prodejce a účet | podobrazovka | – | `prodejce` | U7 |
 | Předvolby | seznam | – | `predvolba` (PR B) | bez PINu [D] |
 | Mezní doba odezvy (2–20 s) | výběr | z `UdajePokladny` | `upravPokladnu` | `CitlivaAkce.NASTAVENI_PROVOZU` |
@@ -224,7 +225,7 @@ Bez PINu potvrzovací dialog s větou specifickou pro akci, výchozí fokus „Z
 4. Potvrzení (kap. 3): dialog/PIN; do logu jen id a výsledek. `ProdejRelace.vykonej { storno(puvodni, castka, zpusob) }`; `Ok` → Potvrzení (nadpis „Storno“).
 5. Výsledky: `StornoNelze(PUVODNI_NEEXISTUJE | NENI_PRODEJ | PREVYSUJE_ZBYTEK)`; `NeplatnyVstup(CastkaMimoRozsah | Doplnek | SoucetPolozek)`; `NeplatnaData` („Zkontrolujte údaje pokladny“); `NeverohodnyCas`, `ZarizeniNeovereno`, `RestartRady`, `RadaVycerpana`, `Nenakonfigurovano`, `JenOvereni` jako u prodeje; `DbNedostupna`/`Chyba` → `posledniTrzba()` (po REQ 6 porovnat `typ`, `celkem`) → `Nejasny`/`Ok`.
 6. **`PuvodniOdmitnuta`** na Potvrzení: „Původní tržba nebyla zaevidovaná. Zařaďte ji do fronty.“ s odkazem do Detailu.
-7. **Vratka bez vazby** (`JINE_ZARIZENI`, `PRODEJ_NEDOSTUPNY`; `17` kap. 7, O10): zákazník vrací zboží z jiné kopie/zařízení → [REQ 23], tlačítko „Vratka bez dokladu“ v Historii, jen měkký limit; [Q 8]. **Rozhodnutí autora (16. 12. 2026):** bez tvrdého limitu; nad nastavitelnou částkou (výchozí **1 000 Kč**) dialog „Opravdu vrátit X Kč bez dokladu?“, limit jen v UI. Není součástí U4 – přijde s C3-REQ23.
+7. **Vratka bez vazby** (`JINE_ZARIZENI`, `PRODEJ_NEDOSTUPNY`; `17` kap. 7, O10): zákazník vrací zboží z jiné kopie/zařízení → [REQ 23], tlačítko „Vratka bez dokladu“ v Historii, jen měkký limit; [Q 8]. **Rozhodnutí autora (16. 12. 2026):** bez tvrdého limitu; nad nastavitelnou částkou (výchozí **1 000 Kč**) dialog „Opravdu vrátit X Kč bez dokladu?“, limit jen pro dialog v UI, hodnota v `nastaveni`. Není součástí U4 – přijde s C3-REQ23.
 8. **Stav po U4 (16. 12. 2026, odchylky schválené řídicí session):**
    - storno **jen částkou** (bez položek a bez doplňku); haléřový zbytek jen `PREVOD`, `HOTOVE` jen celé Kč;
    - kombinovaná platba: druhé storno se spouští znovu z Detailu (výchozí způsob a částka se přepočtou ze zbývajících částí), z Potvrzení přímé tlačítko není; **UI hlídá i zbytek zvolené části** (rozhodnutí podle doporučení oponenta, 16. 12. 2026): `HOTOVE` ≤ zbývající hotová část, `PREVOD` ≤ zbývající QR část (`ChybaZadani.PREVYSUJE_CAST`), vedle celkového zbytku; `core` hlídá jen celkový zbytek;
@@ -241,7 +242,15 @@ Bez PINu potvrzovací dialog s větou specifickou pro akci, výchozí fokus „Z
    - sjednotit text odmítnutí bez kódu („FS odpověď bez kódu“ v Detailu vs. „FS zprávu odmítla (SOAP Fault)“ na Potvrzení);
    - odkaz z karty blokace `EIC` v Historii rovnou na Údaje pokladny;
    - Historie s více než 200 načtenými řádky: tichá obnova po `zmeny` zkrátí seznam na 200 (data se neztrácí, posuv skočí) – ponechat konec seznamu za novým kurzorem, nebo obnovovat po stránkách;
-   - storno `Nejasny` ověřené z Prodeje („Ověřit znovu“) s výsledkem `Selhal(STORNO)`: karta zmizí bez hlášky, že se storno neuložilo (stávající chování) – v Prodeji krátká karta „Storno se neuložilo“.
+   - storno `Nejasny` ověřené z Prodeje („Ověřit znovu“) s výsledkem `Selhal(STORNO)`: karta zmizí bez hlášky, že se storno neuložilo (stávající chování) – v Prodeji krátká karta „Storno se neuložilo“; **platí obdobně pro vratku** (`Nejasny` → `Selhal` z Prodeje bez hlášky).
+10. **Stav po C3-REQ23 (vratka bez dokladu, 17. 12. 2026):**
+    - **Odchylka: limit nastavitelný v Nastavení** (klíč `vratka.limit_bez_dokladu` v `nastaveni`, rozhodnutí autora 17. 12. 2026, výjimka core v PR vratky): výchozí **1 000 Kč**, celé Kč 1 – 1 000 000, bez PINu; `NastaveniProdeje.limitVratkyBezDokladu` je tok nad `core.nastaveni`, při chybě čtení platí výchozí (R10); výchozí hodnota (1 000 Kč) platí i při chybě čtení, není to minimum.
+    - `PRODEJ_V_POKLADNE` s `prodej != null` otevře Detail té tržby („Otevřít prodej“), jinak vede do Historie;
+    - vratka jen částkou (bez položek a doplňku), HOTOVE celé Kč, haléře jen PREVOD; přepnutí na HOTOVE částku nepřepisuje, ukáže chybu;
+    - Potvrzení odvozuje nadpis „Vratka bez dokladu“ a důvod z tržby (`historie.detail`: `bezVazby`, `duvodBezVazby`), ne z trasy; kdyby detail nešel načíst, zůstane nadpis „Storno“ bez věty o důvodu;
+    - zadání je zamčené (zmrazený příkaz) při otevřeném dialogu i po celou dobu `Probiha`/`Nejasny`; důvod pro událost se bere ze zmrazeného příkazu;
+    - výsledek (karta, pruh) se staví nad formulář a formulář se k němu odroluje (výsledek pod polem čísla zůstal mimo obrazovku); nezměněná hodnota pole výsledek nesmaže;
+    - `CISLO_TETO_POKLADNY`: text bez tvrzení „není to prodej“, dvě akce „Otevřít Historii“ a „Vratka bez čísla“; výsledky storna s vazbou (`PREVYSUJE_ZBYTEK`, `PUVODNI_NEEXISTUJE`, `NENI_PRODEJ`) jsou u vratky chyba programu a nenabízí se z nich vratka bez čísla.
 
 ### 4.3 Zařazení odmítnutých zpět (REQ 7, podmínka ostrého provozu)
 
@@ -464,7 +473,7 @@ Původní znění otázek:
 | **20** | C1 (+ PR D) | `UpozorneniPriOtevreni.UcetPoZmene(datum)`: potvrdit lze až po restartu a za 24 h; část „po obnově zálohy s jiným IBAN“ patří do PR D |
 | **21** | `shared` (U2) | `ProdejPristup`/`Jadro` rozšířit o QR, storno, `potvrdCasTelefonu`, `otevrenaRezervace`, `propadlaCisla`; `HotovaTrzba` + `celkem`, `typ` |
 | **22** | C3 | `zrusQrProdejHotove(poradCis)` a `odmitniPropadlouQrProdejHotove`: kontrola před prodejem, pak v jedné transakci propadnutí a tržba hotově; číslo se přidělí jen přes `prideleni` (Z15); po commitu `poVznikuTrzby` (okamžitý první pokus); **stráž v `core` (i pro existující `zrusQr`):** ani jedna funkce nezruší rezervaci se zapsaným stiskem (`zaplacenoPredRestartem`) |
-| **23** | C3 | vratka bez vazby (`JINE_ZARIZENI`, `PRODEJ_NEDOSTUPNY`), limit jen měkký v UI |
+| **23** | C3 | vratka bez vazby (`JINE_ZARIZENI`, `PRODEJ_NEDOSTUPNY`), limit jen měkký, jen pro dialog v UI, hodnota v `nastaveni` |
 
 ### 10.2 Dopady na dokumenty
 

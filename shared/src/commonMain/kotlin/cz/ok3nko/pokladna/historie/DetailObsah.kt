@@ -112,6 +112,7 @@ import cz.ok3nko.pokladna.resources.detail_storno_rejected_warning
 import cz.ok3nko.pokladna.resources.detail_time_future
 import cz.ok3nko.pokladna.resources.detail_title
 import cz.ok3nko.pokladna.resources.detail_transaction_id
+import cz.ok3nko.pokladna.resources.detail_vratka_label
 import cz.ok3nko.pokladna.resources.history_waiting_db
 import cz.ok3nko.pokladna.resources.queue_blocked_note
 import cz.ok3nko.pokladna.resources.storno_rejected_title
@@ -227,7 +228,7 @@ private fun Telo(d: DetailTrzby, uiState: DetailUiState, akce: DetailAkce, sdile
     val r = d.radek
     val storno = r.typ == TypTrzby.STORNO
     Text(
-        text = (if (storno) stringResource(Res.string.detail_storno_label) + " " else "") +
+        text = (if (storno) stringResource(nadpisZaporne(r.bezVazby)) + " " else "") +
             stringResource(Res.string.detail_receipt_no, r.poradCis),
         style = MaterialTheme.typography.headlineSmall,
     )
@@ -255,6 +256,9 @@ private fun Telo(d: DetailTrzby, uiState: DetailUiState, akce: DetailAkce, sdile
     EetKarta(uiState, d.radek.vBudoucnosti, sdiletLog)
     Pokusy(d.pokusy)
 }
+
+private fun nadpisZaporne(bezVazby: Boolean) =
+    if (bezVazby) Res.string.detail_vratka_label else Res.string.detail_storno_label
 
 @Composable
 private fun textPlatby(d: DetailTrzby): String {

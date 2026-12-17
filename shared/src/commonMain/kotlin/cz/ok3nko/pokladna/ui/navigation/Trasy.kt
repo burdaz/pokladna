@@ -27,6 +27,10 @@ data class Potvrzeni(
     val puvodniId: Long? = null,
 )
 
+/** Vratka bez dokladu z Historie (C3-REQ23, docs/36 kap. 4.2 bod 7). */
+@Serializable
+data object Vratka
+
 /** Storno z Detailu tržby (U4, docs/36 kap. 4.2); argument je id původní tržby, žádné tajemství. */
 @Serializable
 data class Storno(val trzbaId: Long)

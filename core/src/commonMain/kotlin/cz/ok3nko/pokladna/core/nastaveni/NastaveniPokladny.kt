@@ -3,6 +3,7 @@ package cz.ok3nko.pokladna.core.nastaveni
 import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.konfigurace.ChybaUctu
 import cz.ok3nko.pokladna.core.konfigurace.VarovaniUctu
+import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 
 // Nastavení pro UI (docs/34 kap. 3.2): údaje prodejce vč. účtu pro QR platbu a přepínač okamžité platby. Bez PINu a
@@ -31,6 +32,45 @@ interface NastaveniPokladny {
 
     /** Nastaví okamžitou platbu v QR. */
     suspend fun nastavQrOkamzita(zapnuto: Boolean): ProdejVysledek<Unit>
+
+    /**
+     * Měkký limit vratky bez dokladu (docs/36 kap. 4.2 bod 7): nad ním UI žádá zvláštní potvrzení. Výchozí
+     * [NastaveniVratky.VYCHOZI]; chyba čtení i neplatná uložená hodnota dávají výchozí (R10), nikdy výjimku.
+     */
+    suspend fun limitVratkyBezDokladu(): Halere
+
+    /**
+     * Uloží [limit]: celé Kč v rozsahu [NastaveniVratky.MIN] až [NastaveniVratky.MAX], jinak
+     * [ProdejVysledek.NeplatnyVstup] s `CastkaMimoRozsah` (i pro haléře); v režimu jen pro ověření
+     * [ProdejVysledek.JenOvereni].
+     */
+    suspend fun nastavLimitVratkyBezDokladu(limit: Halere): ProdejVysledek<Unit>
+}
+
+/** Klíč tabulky `nastaveni` pro limit vratky bez dokladu a jeho vyhodnocení (čtení z DB dělá volající). */
+object NastaveniVratky {
+    /** Hodnota = částka v haléřích jako desetinné číslo (`"100000"`). */
+    const val KLIC_LIMIT = "vratka.limit_bez_dokladu"
+
+    /** Výchozí limit 1 000 Kč. */
+    val VYCHOZI = Halere(100_000L)
+
+    /** Nejmenší povolený limit 1 Kč. */
+    val MIN = Halere(100L)
+
+    /** Největší povolený limit 1 000 000 Kč. */
+    val MAX = Halere(100_000_000L)
+
+    private const val HALERU_NA_KC = 100L
+
+    /** Je [limit] celé Kč v povoleném rozsahu? */
+    fun platny(limit: Halere): Boolean = limit.hodnota in MIN.hodnota..MAX.hodnota && limit.hodnota % HALERU_NA_KC == 0L
+
+    /** Vyhodnotí uloženou hodnotu; `null`, nečíselná i mimo rozsah dávají [VYCHOZI]. */
+    fun limit(hodnota: String?): Halere = hodnota?.toLongOrNull()?.let(::Halere)?.takeIf(::platny) ?: VYCHOZI
+
+    /** Hodnota pro zápis klíče [KLIC_LIMIT]. */
+    fun hodnota(limit: Halere): String = limit.hodnota.toString()
 }
 
 /**

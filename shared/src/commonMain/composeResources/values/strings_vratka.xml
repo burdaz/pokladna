@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vratka bez dokladu (C3-REQ23, docs/36 kap. 4.2 bod 7, docs/38 kap. 6). -->
+<resources>
+    <string name="vratka_title">Vratka bez dokladu</string>
+    <string name="vratka_open">Vratka bez dokladu</string>
+    <string name="vratka_responsibility">Vratka musí odpovídat skutečně vráceným penězům.</string>
+    <string name="vratka_irreversible">Nelze vzít zpět.</string>
+    <string name="vratka_amount_label">Vrátit (Kč)</string>
+    <string name="vratka_reason_title">Proč není doklad v této pokladně</string>
+    <string name="vratka_reason_other_device">Prodej z jiné pokladny nebo telefonu</string>
+    <string name="vratka_reason_unavailable">Prodej v této pokladně už není (smazaný rok, jiná databáze)</string>
+    <string name="vratka_number_label">Číslo původního dokladu (nepovinné)</string>
+    <string name="vratka_number_hint_other_device">1 až 25 znaků: písmena, číslice a . , : ; / # _ - mezera.</string>
+    <string name="vratka_number_hint_unavailable">Přesně 10 číslic, například 2610000123.</string>
+    <string name="vratka_number_invalid">Číslo nemá platný tvar.</string>
+    <string name="vratka_number_rejected">Toto číslo nelze použít. Zkontrolujte ho, nebo vratku zadejte bez čísla.</string>
+    <string name="vratka_action">Vrátit %1$s</string>
+    <string name="vratka_input_zero">Zadejte částku větší než nula.</string>
+    <string name="vratka_input_invalid">Zadejte částku v Kč, například 150 nebo 24,50.</string>
+    <string name="vratka_input_cash_cents">Hotově jen v celých Kč. Haléře vraťte převodem.</string>
+
+    <!-- potvrzovací dialog -->
+    <string name="vratka_confirm_title">Vrátit bez dokladu?</string>
+    <string name="vratka_confirm_text">Vrátit %1$s (%2$s)? Nelze vzít zpět.</string>
+    <string name="vratka_confirm_over_title">Opravdu vrátit %1$s bez dokladu?</string>
+    <string name="vratka_confirm_over_text">Částka je nad %1$s. Nelze vzít zpět.</string>
+    <string name="vratka_confirm_method">Způsob vrácení: %1$s.</string>
+    <string name="vratka_confirm_number">Číslo původního dokladu: %1$s.</string>
+    <string name="vratka_confirm_add_number">Číslo původního dokladu zatím chybí. Pokud ho zákazník má, doplňte ho (lépe se pak prokáže).</string>
+    <string name="vratka_confirm_add_number_action">Doplnit číslo dokladu</string>
+    <string name="vratka_confirm_yes">Vrátit</string>
+
+    <!-- výsledky s vlastní nabídkou -->
+    <string name="vratka_in_register_title">Prodej je v této pokladně</string>
+    <string name="vratka_in_register_text">Prodej je v této pokladně – použijte storno z Historie. Tam se hlídá i zbývající částka.</string>
+    <string name="vratka_in_register_action">Otevřít Historii</string>
+    <string name="vratka_in_register_open_sale">Otevřít prodej</string>
+    <string name="vratka_own_number_title">Číslo patří této pokladně</string>
+    <string name="vratka_own_number_text">Toto číslo vydala tato pokladna, ale prodej pod ním není. Jde-li o QR platbu zaevidovanou později pod jiným číslem, najděte prodej v Historii a stornujte ho tam.</string>
+    <string name="vratka_own_number_action">Vratka bez čísla</string>
+
+    <!-- chyby vratky -->
+    <string name="vratka_err_busy">Dokončete předchozí operaci a zkuste to znovu.</string>
+    <string name="vratka_err_amount">Částka je mimo povolený rozsah.</string>
+    <string name="vratka_err_data">Zkontrolujte údaje pokladny.</string>
+    <string name="vratka_err_time">Zkontrolujte datum a čas telefonu (nastavte automatický čas).</string>
+    <string name="vratka_err_device">Zařízení čeká na rozhodnutí, vratku nelze dokončit.</string>
+    <string name="vratka_err_keystore">Úložiště klíčů je nedostupné, vratku nelze dokončit.</string>
+    <string name="vratka_err_restart">Řada dokladů se musí restartovat, vratku nelze dokončit.</string>
+    <string name="vratka_err_exhausted">Řada dokladů je vyčerpaná, vratku nelze dokončit. Pošlete log podpoře.</string>
+    <string name="vratka_err_not_configured">Pokladna není nastavená.</string>
+    <string name="vratka_err_verify_only">Tato databáze slouží jen k ověření spojení, tržby se neevidují.</string>
+    <string name="vratka_err_db">Databáze není dostupná. Vratka se neuložila.</string>
+    <string name="vratka_err_generic">Něco se nepovedlo, vratka nevznikla. Zkuste to znovu.</string>
+    <string name="vratka_err_program">Vratka nevznikla, chyba programu. Pošlete log podpoře.</string>
+    <!-- uloženo jinde a nejasný výsledek -->
+    <string name="vratka_saved_title">Vratka uložena</string>
+    <string name="vratka_saved_text">Vratka už vznikla. Otevřete její potvrzení.</string>
+    <string name="vratka_saved_open">Otevřít potvrzení</string>
+    <string name="vratka_unclear_title">Nejde ověřit, zda se vratka uložila</string>
+    <string name="vratka_unclear_text">Neprovádějte vratku znovu, dokud to neověříte. Vratka se mohla uložit.</string>
+    <string name="vratka_unclear_action">Ověřit znovu</string>
+    <string name="vratka_time_note">Vratka nebyla provedena. Po vyřešení času ji zadejte znovu.</string>
+
+    <!-- Potvrzení a Historie -->
+    <string name="confirm_vratka_title">Vratka bez dokladu</string>
+    <string name="confirm_vratka_reason_other_device">Důvod: prodej z jiné pokladny nebo telefonu.</string>
+    <string name="confirm_vratka_reason_unavailable">Důvod: prodej v této pokladně už není.</string>
+    <string name="history_row_vratka">Vratka</string>
+    <string name="detail_vratka_label">Vratka</string>
+    <string name="settings_return_limit_title">Limit vratky bez dokladu</string>
+    <string name="settings_return_limit_hint">Nad touto částkou se vratka bez dokladu potvrzuje zvláštním dialogem.</string>
+    <string name="settings_return_limit_label">Limit (celé Kč)</string>
+    <string name="settings_return_limit_save">Uložit</string>
+    <string name="settings_return_limit_err_invalid">Zadejte celé číslo, například 1000.</string>
+    <string name="settings_return_limit_err_range">Limit musí být od 1&#160;Kč do 1&#160;000&#160;000&#160;Kč.</string>
+    <string name="settings_return_limit_err_locked">V tomto režimu nelze limit měnit.</string>
+    <string name="settings_return_limit_err_save">Limit se nepodařilo uložit. Zkuste to znovu.</string>
+</resources>

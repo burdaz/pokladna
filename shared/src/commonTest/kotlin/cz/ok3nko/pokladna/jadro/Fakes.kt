@@ -26,6 +26,7 @@ import cz.ok3nko.pokladna.core.fronta.ZasahVysledek
 import cz.ok3nko.pokladna.core.konfigurace.ImportVysledek
 import cz.ok3nko.pokladna.core.konfigurace.InfoCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatu
+import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.NovaPolozka
 import cz.ok3nko.pokladna.core.model.Spoustec
@@ -214,6 +215,37 @@ class FakeProdej : ProdejPristup {
         v
     }
 
+    // --- vratka bez vazby (C3-REQ23) ---
+
+    data class VratkaVolani(
+        val castka: Halere,
+        val zpusob: ZpusobVraceni,
+        val duvod: DuvodBezVazby,
+        val cislo: String?,
+    )
+
+    var vratkaVysledek: ProdejVysledek<HotovaTrzba> = ProdejVysledek.Ok(hotovoStorno(10, 10_000, "2710000010"))
+    val vratkaVolani = mutableListOf<VratkaVolani>()
+
+    /** Změna `posledni` po `vratkaBezVazby` (simulace commitu před chybou/výjimkou). */
+    var posledniPoVratce: ProdejVysledek<HotovaTrzba?>? = null
+    var vyjimkaPriVratce: Throwable? = null
+
+    override suspend fun vratkaBezVazby(
+        castka: Halere,
+        zpusob: ZpusobVraceni,
+        duvod: DuvodBezVazby,
+        puvodniPoradCis: String?,
+    ) = souhrn {
+        vratkaVolani += VratkaVolani(castka, zpusob, duvod, puvodniPoradCis)
+        blokaceCasu?.let { return@souhrn it }
+        vyjimkaPriVratce?.let { throw it }
+        posledniPoVratce?.let { posledni = it }
+        val v = vratkaVysledek
+        if (v is ProdejVysledek.Ok) posledni = ProdejVysledek.Ok(v.hodnota)
+        v
+    }
+
     /** Počet vstupů do `otevrenaRezervace` (test: čtení musí počkat, dokud běží jiná operace pod Mutex). */
     var pocetOtevrena = 0
 
@@ -315,6 +347,28 @@ class FakeNastaveni : NastaveniPokladny {
     override suspend fun nastavQrOkamzita(zapnuto: Boolean): ProdejVysledek<Unit> {
         if (nastavOkamzitouVysledek is ProdejVysledek.Ok) okamzita = zapnuto
         return nastavOkamzitouVysledek
+    }
+
+    var limitVratky = Halere(100_000L)
+    var nastavLimitVysledek: ProdejVysledek<Unit> = ProdejVysledek.Ok(Unit)
+    val ulozeneLimity = mutableListOf<Halere>()
+
+    /** Čtení limitu vyhodí výjimku (kontrakt core to nedělá; ověřuje obranu `shared`). */
+    var chybaCteniLimitu = false
+
+    /** Je-li nastaveno, zápis limitu čeká, dokud se nedokončí. */
+    var branaZapisuLimitu: CompletableDeferred<Unit>? = null
+
+    override suspend fun limitVratkyBezDokladu(): Halere {
+        check(!chybaCteniLimitu) { "čtení selhalo" }
+        return limitVratky
+    }
+
+    override suspend fun nastavLimitVratkyBezDokladu(limit: Halere): ProdejVysledek<Unit> {
+        branaZapisuLimitu?.await()
+        ulozeneLimity += limit
+        if (nastavLimitVysledek is ProdejVysledek.Ok) limitVratky = limit
+        return nastavLimitVysledek
     }
 }
 
