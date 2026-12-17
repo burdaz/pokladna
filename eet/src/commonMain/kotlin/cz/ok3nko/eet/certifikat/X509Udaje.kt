@@ -27,7 +27,15 @@ internal class PoleX509(
     val spki: ByteArray,
     val rsa: RsaKlic?,
     val rozsireni: Rozsireni,
+    val podpis: PodpisX509,
 )
+
+/**
+ * Podpis certifikátu vydavatelem (docs/37 kap. 6.2): [tbs] = celý TLV `tbsCertificate` (podepsaná data),
+ * [algoritmus] = OID `signatureAlgorithm` (vnější = vnitřní, kontroluje [CteniX509]), [parametry] = tag
+ * parametrů (−1 = chybí), [hodnota] = obsah `signatureValue` bez bajtu nevyužitých bitů.
+ */
+internal class PodpisX509(val tbs: ByteArray, val algoritmus: String, val parametry: Int, val hodnota: ByteArray)
 
 /** Veřejný klíč RSA: modul a exponent bez úvodních nul, `RSAPublicKey` (PKCS#1) celý. */
 internal class RsaKlic(val modul: ByteArray, val exponent: ByteArray, val pkcs1: ByteArray) {
@@ -112,6 +120,11 @@ class X509Udaje internal constructor(private val p: PoleX509) {
     internal val derSurove: ByteArray get() = p.der
     internal val skiSurove: ByteArray? get() = p.rozsireni.ski
     internal val akiSurove: ByteArray? get() = p.rozsireni.aki
+    internal val rsaSurovy: RsaKlic? get() = p.rsa
+    internal val spkiSurove: ByteArray get() = p.spki
+
+    /** Podpis certifikátu vydavatelem (bez kopií, jen pro [KontrolaCertifikatuFs]). */
+    internal val podpisVydavatele: PodpisX509 get() = p.podpis
 
     override fun toString(): String = "X509Udaje(otisk=${p.otisk.take(OTISK_VE_VYPISU)}…, platnyDo=${p.platnyDo})"
 

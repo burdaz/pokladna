@@ -182,7 +182,7 @@ class MiniXmlTest {
         runCatching { MiniXml.parse(xml) }
         val mark = TimeSource.Monotonic.markNow()
         val vysledek = runCatching { MiniXml.parse(xml) }
-        val r = EetResponseParser.parse(200, xml, null)
+        val r = EetResponseParser.parse(200, xml, null, null)
         val t = mark.elapsedNow()
         assertTrue(vysledek.exceptionOrNull() is XmlParseException?, nazev)
         assertEquals(200, r.httpStatus)
@@ -272,7 +272,7 @@ class MiniXmlTest {
             } catch (e: XmlParseException) {
                 // očekávané
             }
-            assertEquals(200, EetResponseParser.parse(200, xml, null).httpStatus) // vrátí výsledek, nevyhodí
+            assertEquals(200, EetResponseParser.parse(200, xml, null, null).httpStatus) // vrátí výsledek, nevyhodí
         }
     }
 }
