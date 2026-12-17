@@ -30,6 +30,8 @@ import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.NovaPolozka
 import cz.ok3nko.pokladna.core.model.Spoustec
 import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.core.model.TypTrzby
+import cz.ok3nko.pokladna.core.model.ZpusobVraceni
 import cz.ok3nko.pokladna.core.nastaveni.NastaveniPokladny
 import cz.ok3nko.pokladna.core.nastaveni.UdajeProdejce
 import cz.ok3nko.pokladna.core.nastaveni.VysledekProdejce
@@ -52,6 +54,10 @@ import kotlinx.coroutines.flow.map
 
 fun hotova(id: Long = 1, poradCis: String = "2710000001", celkem: Halere? = null) =
     HotovaTrzba(TrzbaId(id), poradCis, 1_800_000_000L, celkem = celkem)
+
+/** Tržba typu storno; [halere] je vrácená částka (kladná), `celkem` je záporné. */
+fun hotovoStorno(id: Long = 9, halere: Long = 10_000, poradCis: String = "2710000009") =
+    HotovaTrzba(TrzbaId(id), poradCis, 1_800_000_000L, celkem = Halere(-halere), typ = TypTrzby.STORNO)
 
 fun polozka(kc: Long = 100) = NovaPolozka("Zboží", 1_000, Halere(kc * 100), Halere(kc * 100))
 
@@ -189,6 +195,25 @@ class FakeProdej : ProdejPristup {
         odmitniPropadlou
     }
 
+    // --- storno (U4) ---
+
+    var stornoVysledek: ProdejVysledek<HotovaTrzba> = ProdejVysledek.Ok(hotovoStorno(9, 10_000))
+    val stornoVolani = mutableListOf<Triple<TrzbaId, Halere, ZpusobVraceni>>()
+
+    /** Změna `posledni` po `storno` (simulace commitu před chybou/výjimkou). */
+    var posledniPoStornu: ProdejVysledek<HotovaTrzba?>? = null
+    var vyjimkaPriStornu: Throwable? = null
+
+    override suspend fun storno(puvodni: TrzbaId, castka: Halere, zpusob: ZpusobVraceni) = souhrn {
+        stornoVolani += Triple(puvodni, castka, zpusob)
+        blokaceCasu?.let { return@souhrn it }
+        vyjimkaPriStornu?.let { throw it }
+        posledniPoStornu?.let { posledni = it }
+        val v = stornoVysledek
+        if (v is ProdejVysledek.Ok) posledni = ProdejVysledek.Ok(v.hodnota)
+        v
+    }
+
     /** Počet vstupů do `otevrenaRezervace` (test: čtení musí počkat, dokud běží jiná operace pod Mutex). */
     var pocetOtevrena = 0
 
@@ -316,7 +341,17 @@ class FakeFronta(pocatek: StavFronty = StavFronty.POCATECNI.copy(prepocteno = tr
         return vysledekDavky
     }
 
-    override suspend fun znovuZaradit(id: TrzbaId): ZasahVysledek = ZasahVysledek.NeniCo
+    var vysledekZnovu: ZasahVysledek = ZasahVysledek.NeniCo
+    val znovuZarazene = mutableListOf<TrzbaId>()
+
+    /** Je-li nastaveno, `znovuZaradit` čeká na dokončení (test dvojího ťuku). */
+    var branaZnovu: CompletableDeferred<Unit>? = null
+
+    override suspend fun znovuZaradit(id: TrzbaId): ZasahVysledek {
+        znovuZarazene += id
+        branaZnovu?.await()
+        return vysledekZnovu
+    }
 
     override suspend fun znovuZaraditVse(): HromadnyZasah = HromadnyZasah(0, ZasahVysledek.NeniCo)
 
@@ -566,6 +601,7 @@ class FakeJadro(
     override val nastaveni: FakeNastaveni = FakeNastaveni(),
     override val zarizeni: FakeZarizeni = FakeZarizeni(),
     override val overeni: FakeOvereni = FakeOvereni(),
+    override val historie: FakeHistorie = FakeHistorie(fronta),
 ) : Jadro {
     override var prostredi: EetEnvironment = EetEnvironment.PLAYGROUND
     val casFlow = MutableStateFlow(StavCasu.NEOVERENO)

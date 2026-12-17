@@ -14,6 +14,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun StavEetRoute(
     onZpet: () -> Unit,
     onImportovatCertifikat: () -> Unit,
+    onOdmitnute: () -> Unit,
     viewModel: StavEetViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -33,6 +34,7 @@ fun StavEetRoute(
                 onPotvrdit = viewModel::potvrdCas,
                 onZavrit = viewModel::zavriDialogCasu,
             ),
+            onOdmitnute,
         )
     }
     StavEetObsah(uiState, akce)

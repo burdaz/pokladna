@@ -8,6 +8,7 @@ import cz.ok3nko.pokladna.core.RozhodnutiZarizeni
 import cz.ok3nko.pokladna.core.VolbaZVysledek
 import cz.ok3nko.pokladna.core.VyloucenaZ
 import cz.ok3nko.pokladna.core.fronta.StavFronty
+import cz.ok3nko.pokladna.core.historie.KurzorHistorie
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.model.TypTrzby
@@ -129,6 +130,9 @@ object TestovaciTovarny {
     /** Souhrn fronty: klidný, **přepočtený** stav (`prepocteno = true`); [zmen] upraví zbylé hodnoty. */
     fun stavFronty(zmen: (StavFronty) -> StavFronty = { it }): StavFronty =
         zmen(StavFronty.POCATECNI.copy(prepocteno = true))
+
+    /** Kurzor stránkování historie (poslední řádek stránky: `dat_trzby` a id) pro fake `HistoriePristup` v `shared`. */
+    fun kurzorHistorie(datTrzby: Long, id: Long): KurzorHistorie = KurzorHistorie(datTrzby, id)
 
     fun novaTrzba(
         id: Long = 1,
