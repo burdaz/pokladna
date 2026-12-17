@@ -110,9 +110,10 @@ class BackoffLhutyTest {
                 )
             }
         }
-        // produkční volání: brána zavřená
-        assertEquals(Blokace.PROSTREDI_NEPOVOLENO, PolitikaProstredi.vyhodnot(PRODUKCE, RezimDb.PLNY))
+        // produkční volání: brána otevřená fází 5 (docs/37 kap. 13), jiný režim než PLNY dál zavřený
+        assertNull(PolitikaProstredi.vyhodnot(PRODUKCE, RezimDb.PLNY))
         assertNull(PolitikaProstredi.vyhodnot(PLAYGROUND, RezimDb.PLNY))
+        assertEquals(Blokace.PROSTREDI_NEPOVOLENO, PolitikaProstredi.vyhodnot(PRODUKCE, RezimDb.JEN_OVERENI))
         // alias svázaný s otiskem certifikátu: přesný tvar AliasKlice (prefix + otisk16), review po merge PR 6
         val otisk = "0123456789abcdef" + "f".repeat(48)
         assertTrue(PolitikaProstredi.aliasOdpovida("eet-pg-0123456789abcdef", otisk, PLAYGROUND))
@@ -128,10 +129,22 @@ class BackoffLhutyTest {
         assertFalse(PolitikaProstredi.aliasOdpovida("eet-pg-0123456789abcdef", otisk.uppercase(), PLAYGROUND))
     }
 
-    /** Tripwire (kap. 10.3): brána B-2 zůstává zavřená v obou vrstvách, dokud fáze 5 nedodá ověření podpisu. */
+    /**
+     * Tripwire (kap. 10.3, docs/37 kap. 13): fáze 5 otevřela bránu B-2 v obou vrstvách najednou. Obě hodnoty musí
+     * být `const` (jinak [BRANA_B2_CONST] nejde přeložit – konstantu nejde nahradit vlastností s getterem) a stejné:
+     * přepnutí jen jedné vrstvy je chyba (zavřít produkci = obě `false`, jedním PR).
+     */
     @Test
     fun tripwireKonstanty() {
-        assertFalse(OVERENI_PODPISU_ODPOVEDI)
-        assertFalse(PolitikaProstredi.OSTRY_PROVOZ_CORE)
+        assertTrue(OVERENI_PODPISU_ODPOVEDI)
+        assertTrue(PolitikaProstredi.OSTRY_PROVOZ_CORE)
+        assertTrue(BRANA_B2_CONST)
+        assertNull(PolitikaProstredi.vyhodnot(PRODUKCE, RezimDb.PLNY))
+        assertTrue(PolitikaProstredi.overeniPovoleno(PRODUKCE))
+    }
+
+    private companion object {
+        /** Překladová kontrola: obě konstanty brány B-2 jsou `const val` (kap. 10.3, docs/37 kap. 13 bod 6). */
+        const val BRANA_B2_CONST = OVERENI_PODPISU_ODPOVEDI && PolitikaProstredi.OSTRY_PROVOZ_CORE
     }
 }

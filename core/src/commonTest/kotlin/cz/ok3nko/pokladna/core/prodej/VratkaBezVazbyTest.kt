@@ -251,17 +251,15 @@ class VratkaBezVazbyTest {
         c.beze(ProdejVysledek.ZarizeniNeovereno(DuvodBlokaceProdeje.ZNACKA_NEZAPSANA)) { c.vratka() }
     }
 
-    /** Brána B-2: v PRODUKCI se zavřenou bránou nic, ani audit. */
+    /** Brána B-2 otevřená fází 5: v PRODUKCI vratka vznikne i bez testovacího háku. */
     @Test
-    fun branaB2VProdukci() = sCore { adresar ->
+    fun branaB2VProdukciOtevrena() = sCore { adresar ->
         val o = Otevirac(adresar)
         o.branaProdejeOtevrena = false
         val c = o.prodejni(EetEnvironment.PRODUKCE)
-        val udalosti = c.udalosti()
-        c.beze(ProdejVysledek.ProstrediNepovoleno) {
-            c.vratka(duvod = DuvodBezVazby.JINE_ZARIZENI, puvodni = "A-1")
-        }
-        assertEquals(udalosti, c.udalosti(), "bez auditu")
+        val pred = c.pocet("SELECT count(*) FROM trzba WHERE typ = 'STORNO'")
+        c.vratka(duvod = DuvodBezVazby.JINE_ZARIZENI, puvodni = "A-1").ok()
+        assertEquals(pred + 1, c.pocet("SELECT count(*) FROM trzba WHERE typ = 'STORNO'"))
     }
 
     /** Restart řady (trezor má vyšší číslo): `RestartRady`, číslo nevznikne; další pokus zastaví rozhodnutí. */

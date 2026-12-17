@@ -139,14 +139,19 @@ class OvereniSpojeniTest {
         assertEquals(0L, c.pocet("SELECT count(*) FROM trzba"))
     }
 
+    /** Zavřená brána B-2 (výslovné hodnoty konstant `false`/`false`): v PRODUKCI se `eet` nevolá vůbec. */
     @Test
-    fun produkceJeZavrenaBezJedinehoVolaniEet() = sCore { a ->
+    fun produkceSeZavrenouBranouBezJedinehoVolaniEet() = sCore { a ->
         val f = FrontaTest(a, PRODUKCE)
-        val c = f.otevri(trzeb = 0) // certifikát i pokladna jsou, brána B-2 je zavřená
+        val c = f.otevri(trzeb = 0) // certifikát i pokladna jsou
+        val sluzba = OvereniSpojeniImpl(
+            PRODUKCE, c.zapis, c.brana, c.db, f.eet.parametry, { c.frontaImpl.odesilacProOvereni() },
+            PodpisProcesu.VYCHOZI, c.ted, { null }, ::epochSecondsNow, EetFormat::newUuid, null,
+        ) { PolitikaProstredi.overeniPovolenoPro(it, branaEet = false, branaCore = false) }
         f.odesilac.skript(overenoOk(test = false))
         val pred = c.snimek()
-        assertEquals(VysledekOvereniSpojeni.Zavreno, realne { c.overeni.overSpojeni() })
-        assertEquals(VysledekOvereniSpojeni.Zavreno, realne { c.overeni.overSpojeni() })
+        assertEquals(VysledekOvereniSpojeni.Zavreno, realne { sluzba.overSpojeni() })
+        assertEquals(VysledekOvereniSpojeni.Zavreno, realne { sluzba.overSpojeni() })
         assertEquals(0, f.eet.tovarna.vytvoreni.load(), "továrna odesílačů se nesmí volat")
         assertEquals(0, f.odesilac.pocet)
         assertTrue(f.odesilac.pripravene.load().isEmpty())
@@ -156,9 +161,10 @@ class OvereniSpojeniTest {
         assertEquals(pred, c.snimek())
     }
 
+    /** Fáze 5 (docs/37 kap. 13, Q2 A): ověřovací zprávy do PRODUKCE spolu s otevřením B-2; zavřená jen bez obou. */
     @Test
-    fun branaOvereniJeZavrenaJenProProdukci() {
-        assertFalse(PolitikaProstredi.overeniPovoleno(PRODUKCE))
+    fun branaOvereniOtevrenaAZavrenaJenProProdukci() {
+        assertTrue(PolitikaProstredi.overeniPovoleno(PRODUKCE))
         assertTrue(PolitikaProstredi.overeniPovoleno(PLAYGROUND))
         for ((eet, core) in listOf(false to false, true to false, false to true)) {
             assertFalse(PolitikaProstredi.overeniPovolenoPro(PRODUKCE, eet, core), "$eet $core")
@@ -167,7 +173,7 @@ class OvereniSpojeniTest {
         assertTrue(PolitikaProstredi.overeniPovolenoPro(PLAYGROUND, false, false))
     }
 
-    /** Fáze 5 (brána otevřená jen v testu): v PRODUKCI musí `test` odpovídat prostředí (`false`). */
+    /** Fáze 5 (výslovně otevřená brána): v PRODUKCI musí `test` odpovídat prostředí (`false`). */
     @Test
     fun produkceSOtevrenouBranouKontrolujeTest() = sCore { a ->
         val f = FrontaTest(a, PRODUKCE)
@@ -186,19 +192,26 @@ class OvereniSpojeniTest {
         )
     }
 
-    /** Vrstva 3b: i s otevřenou vrstvou služby fronta (`odesilacProOvereni`) v PRODUKCI nevytvoří odesílač. */
+    /**
+     * Fáze 5 (docs/37 Q2 A): produkční služba (`c.overeni`, výchozí `PolitikaProstredi.overeniPovoleno`) i fronta
+     * (`odesilacProOvereni`) v PRODUKCI pustí ověřovací zprávu do `eet` – test spojení v onboardingu PRODUKCE (U10b).
+     * Ověření se neeviduje: žádná tržba ani pokus, jen audit `OVERENI_SPOJENI`.
+     */
     @Test
-    fun produkceSOtevrenouSluzbouZavrenaVeFronte() = sCore { a ->
+    fun produkceSOtevrenouBranouVolaEet() = sCore { a ->
         val f = FrontaTest(a, PRODUKCE)
         val c = f.otevri(trzeb = 0)
-        val sluzba = OvereniSpojeniImpl(
-            PRODUKCE, c.zapis, c.brana, c.db, f.eet.parametry, { c.frontaImpl.odesilacProOvereni() },
-            PodpisProcesu.VYCHOZI, c.ted, { null }, ::epochSecondsNow, EetFormat::newUuid, null,
-        ) { true }
-        assertEquals(VysledekOvereniSpojeni.Zavreno, realne { sluzba.overSpojeni() })
-        assertEquals(0, f.eet.tovarna.vytvoreni.load())
-        assertEquals(0, f.eet.klice.podepisovacu.load())
-        assertEquals(0, f.odesilac.pocet)
+        f.odesilac.skript(overenoOk(test = false))
+        assertEquals(PRODUKCE, assertIs<VysledekOvereniSpojeni.Ok>(realne { c.overeni.overSpojeni() }).prostredi)
+        assertEquals(1, f.eet.tovarna.vytvoreni.load())
+        assertEquals(1, f.eet.klice.podpisu.load())
+        assertEquals(1, f.odesilac.pocet)
+        assertEquals(true, f.odesilac.pripravene.load().single().first.overeni)
+        assertEquals(true, f.odesilac.odeslane.load().single().overeni)
+        assertIs<OdesilacProOvereni.Ok>(realne { c.frontaImpl.odesilacProOvereni() })
+        assertEquals(1, c.udalostiTypu("OVERENI_SPOJENI").count { it.startsWith("vysledek=OK;") })
+        assertEquals(0L, c.pocet("SELECT count(*) FROM trzba"))
+        assertEquals(0L, c.pocet("SELECT count(*) FROM pokus_odeslani"))
     }
 
     /** Zaseknutý podpis (limit): nic se nepodepíše dál ani neodešle. */

@@ -9,6 +9,7 @@ import cz.ok3nko.eet.api.EetEnvironment.PRODUKCE
 import cz.ok3nko.eet.api.EetResult
 import cz.ok3nko.eet.odesilani.OdeslaniVysledek
 import cz.ok3nko.eet.transport.OVERENI_PODPISU_ODPOVEDI
+import cz.ok3nko.pokladna.core.db.RezimDb
 import cz.ok3nko.pokladna.core.db.cekejNa
 import cz.ok3nko.pokladna.core.db.h
 import cz.ok3nko.pokladna.core.db.ok
@@ -45,35 +46,43 @@ class BranaB2Test {
     )
 
     /**
-     * Produkční DB s továrnou, která pro PRODUKCI odesílač VRÁTÍ (bz 1): pro každý spouštěč se `vytvor`, `podepisovac`
-     * ani `sign` nezavolají, pokus nevznikne, tržby čekají a `StavFronty.blokace = {PROSTREDI_NEPOVOLENO}`.
+     * Fáze 5 (docs/37 kap. 13): produkční DB bez testovacího háku brány – brána B-2 otevřená. Pasivní fronta (dávky
+     * jen na výslovné `zpracuj`) se zdrojem `{ true }`, aby byl výsledek deterministický: první spouštěč odešle obě
+     * čekající tržby a potvrdí je, každý spouštěč skončí `Hotovo` (žádný `PROSTREDI_NEPOVOLENO`). Skutečný zdroj
+     * hlídá [produkcePrvniPokusSeSkutecnymZdrojem]; logiku zavřené brány `vyhodnotPro`/`overeniPovolenoPro`
+     * s výslovnými hodnotami (`BackoffLhutyTest`, `OvereniSpojeniTest`).
      */
     @Test
-    fun produkceZavrenaProVsechnySpoustece() = sCore { a ->
+    fun produkceOtevrenaProVsechnySpoustece() = sCore { a ->
+        assertFalse(NastaveniFronty().branaB2OtevrenaTest)
         val f = FrontaTest(a, PRODUKCE)
-        val c = f.otevri(trzeb = 2) { t -> t.odmitni(t.trzba()) } // + jedna ODMITNUTA tržba (fixture)
-        val pokusuPred = c.pocet("SELECT count(*) FROM pokus_odeslani")
-        for (s in Spoustec.entries) {
-            assertEquals(VysledekDavky.Blokovano(Blokace.PROSTREDI_NEPOVOLENO), realne { c.fronta.zpracuj(s) }, "$s")
-        }
-        // zásahy: znovuzařazení odmítnuté a dávka; uvolnění B-2 zásahem nejde
-        assertEquals(ZasahVysledek.Ok, realne { c.fronta.znovuZaradit(TrzbaId(3)) })
+        val n = NastaveniFronty(pasivni = true, zdrojOvereni = ZdrojOvereniPodpisu { true })
+        val c = f.otevri(trzeb = 2, nastaveni = n) { t -> t.odmitni(t.trzba()) } // + jedna ODMITNUTA (fixture)
+        assertEquals(null, c.frontaImpl.politika())
+        val vysledky = Spoustec.entries.associateWith { s -> realne { c.fronta.zpracuj(s) } }
+        assertEquals(Spoustec.entries.associateWith { VysledekDavky.Hotovo }, vysledky)
+        assertEquals(2, f.odesilac.pocet) // obě CEKA v první dávce, další spouštěče nemají co odeslat
+        assertEquals(1, f.eet.tovarna.vytvoreni.load())
+        assertEquals(2L, c.pocet("SELECT count(*) FROM trzba WHERE stav_eet = 'POTVRZENA'"))
+        // uvolnění PROSTREDI_NEPOVOLENO zásahem nejde ani po otevření (typ blokace, ne stav brány)
         assertEquals(ZasahVysledek.NelzeUvolnit, realne { c.fronta.uvolnitBlokaci(Blokace.PROSTREDI_NEPOVOLENO) })
-        assertEquals(VysledekDavky.Blokovano(Blokace.PROSTREDI_NEPOVOLENO), realne { c.fronta.zpracuj(Spoustec.RUCNE) })
-        // N14 automat ani časovač B-2 neobejdou
-        assertFalse(realne { c.frontaImpl.blokace() }.automat)
-        // první pokus po prodeji → PRVNI_POKUS_BLOKOVAN
-        val t = realne { c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok() }
-        cekejNa { c.udalostiTypu("PRVNI_POKUS_BLOKOVAN").any { it.endsWith(";blokace=PROSTREDI_NEPOVOLENO") } }
-        assertTrue(
-            c.udalostiTypu("PRVNI_POKUS_BLOKOVAN").contains("trzba=${t.id.hodnota};blokace=PROSTREDI_NEPOVOLENO"),
-        )
-        cekejNa { c.fronta.stav.value.blokace == setOf(Blokace.PROSTREDI_NEPOVOLENO) }
-        assertEquals(0, f.eet.tovarna.vytvoreni.load())
-        assertEquals(0, f.eet.klice.podepisovacu.load())
-        assertEquals(0, f.eet.klice.podpisu.load())
-        assertEquals(0, f.odesilac.pocet)
-        assertEquals(pokusuPred, c.pocet("SELECT count(*) FROM pokus_odeslani"))
+        c.stavRady.dokonci()
+    }
+
+    /**
+     * Výchozí nastavení fronty (bez háku, skutečný zdroj `zdrojOvereniPro(PRODUKCE)`): první pokus po prodeji není
+     * blokovaný, odesílač i podepisovač vzniknou; fake odpověď bez ověřeného podpisu se nepotvrdí (fail-closed).
+     */
+    @Test
+    fun produkcePrvniPokusSeSkutecnymZdrojem() = sCore { a ->
+        val f = FrontaTest(a, PRODUKCE)
+        val c = f.otevri(trzeb = 0)
+        realne { c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok() }
+        cekejNa { c.pocet("SELECT count(*) FROM pokus_odeslani WHERE duvod = 'PODPIS_NEOVEREN'") >= 1L }
+        assertTrue(c.udalostiTypu("PRVNI_POKUS_BLOKOVAN").isEmpty())
+        assertFalse(Blokace.PROSTREDI_NEPOVOLENO in c.fronta.stav.value.blokace)
+        assertEquals(1, f.eet.tovarna.vytvoreni.load())
+        assertTrue(f.eet.klice.podpisu.load() >= 1)
         assertEquals(0L, c.pocet("SELECT count(*) FROM trzba WHERE stav_eet = 'POTVRZENA'"))
     }
 
@@ -90,14 +99,15 @@ class BranaB2Test {
     }
 
     /**
-     * Tripwire (b), od fáze 5 nepodmíněně (docs/37 kap. 8.2): produkce dostane jiný než výchozí zdroj, který podvržený
-     * `Prijato` bez platného podpisu i `Overen` s jinými hodnotami než `Prijato` odmítne. Konstanty B-2 zůstávají
-     * `false` (přepnutí je samostatné rozhodnutí autora, kap. 13).
+     * Tripwire (b), nepodmíněně (docs/37 kap. 8.2, kap. 13 bod 6): brána B-2 je otevřená (obě konstanty `true`) a
+     * produkce dostane jiný než výchozí zdroj, který podvržený `Prijato` bez platného podpisu i `Overen` s jinými
+     * hodnotami než `Prijato` odmítne.
      */
     @Test
     fun otevrenaBranaVyzadujeSkutecnyZdroj() {
-        assertFalse(OVERENI_PODPISU_ODPOVEDI)
-        assertFalse(PolitikaProstredi.OSTRY_PROVOZ_CORE)
+        assertTrue(OVERENI_PODPISU_ODPOVEDI)
+        assertTrue(PolitikaProstredi.OSTRY_PROVOZ_CORE)
+        assertEquals(null, PolitikaProstredi.vyhodnot(PRODUKCE, RezimDb.PLNY))
         val z = ZdrojOvereniPodpisu.zdrojOvereniPro(PRODUKCE)
         assertNotSame(ZdrojOvereniPodpisu.VYCHOZI, z)
         assertEquals(false, z.overeno(prijatoProd)) // výchozí podpis (NEPROVEDENO)

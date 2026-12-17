@@ -65,7 +65,7 @@ internal class OvereniSpojeniImpl(
     private val zamek = Mutex()
 
     override suspend fun overSpojeni(): VysledekOvereniSpojeni {
-        // B-2 před jakýmkoli I/O: do fáze 5 se v PRODUKCI nevytvoří odesílač ani podepisovač
+        // B-2 před jakýmkoli I/O: při zavřené bráně se v PRODUKCI nevytvoří odesílač ani podepisovač
         if (!povoleno(prostredi)) return VysledekOvereniSpojeni.Zavreno
         val v = zamek.withLock { zachyt { postup() } }
         log?.i { "Ověření spojení: ${v::class.simpleName}" }

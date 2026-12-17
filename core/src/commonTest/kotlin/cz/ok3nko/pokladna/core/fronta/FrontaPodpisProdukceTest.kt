@@ -28,7 +28,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * docs/37 kap. 8.2, 8.3, 10.3: PRODUKCE s bránou B-2 otevřenou jen v testu (`NastaveniFronty.branaB2OtevrenaTest`).
+ * docs/37 kap. 8.2, 8.3, 10.3: PRODUKCE s bránou B-2 otevřenou (od fáze 5 konstantami; háček
+ * `NastaveniFronty.branaB2OtevrenaTest` drží testy kladné cesty platné i pro případ zavření).
  * Odpověď „PRODUKCE“ (bez `test`, POK bez `-ff`) vyrábí fake odesílač; `Overen` z PRODUKCE `core` vyrobit nemůže
  * (konstruktor `internal` v `eet`, kotva PRODUKCE), proto kladná cesta jde přes fake zdroj `{ true }` a záporné přes
  * skutečný zdroj `zdrojOvereniPro(PRODUKCE)`.
@@ -155,33 +156,31 @@ class FrontaPodpisProdukceTest {
     }
 
     /**
-     * Tripwire (bod 6): bez `branaB2OtevrenaTest` se v PRODUKCI nic neodešle ani nepotvrdí – i se zdrojem `{ true }`
-     * a odesílačem, který by vrátil platné přijetí. Konstanty B-2 jsou `false`, výchozí nastavení fronty i produkční
-     * volání `vyhodnot` bránu zavřou; otevřená testovací brána neotevře jiný režim než `PLNY`.
+     * Tripwire (bod 6) po fázi 5: obě konstanty B-2 jsou `true`, výchozí nastavení fronty (bez `branaB2OtevrenaTest`)
+     * i produkční volání `vyhodnot` bránu otevřou jen v režimu `PLNY`. Bez testovací brány se v PRODUKCI odešle
+     * a se zdrojem `{ true }` potvrdí; skutečný zdroj (výchozí nastavení) potvrzuje jen ověřený podpis
+     * (`otevrenaBranaBezOvereniNepotvrdi`).
      */
     @Test
-    fun bezTestovaciBranyNicNeodesleANepotvrdi() = sCore { a ->
-        assertFalse(OVERENI_PODPISU_ODPOVEDI)
-        assertFalse(PolitikaProstredi.OSTRY_PROVOZ_CORE)
+    fun bezTestovaciBranyOdesleAPotvrdi() = sCore { a ->
+        assertTrue(OVERENI_PODPISU_ODPOVEDI)
+        assertTrue(PolitikaProstredi.OSTRY_PROVOZ_CORE)
         assertFalse(NastaveniFronty().branaB2OtevrenaTest)
-        assertEquals(Blokace.PROSTREDI_NEPOVOLENO, PolitikaProstredi.vyhodnot(PRODUKCE, RezimDb.PLNY))
+        assertNull(PolitikaProstredi.vyhodnot(PRODUKCE, RezimDb.PLNY))
         assertNull(PolitikaProstredi.vyhodnot(PLAYGROUND, RezimDb.PLNY))
         for (r in RezimDb.entries.filter { it != RezimDb.PLNY }) {
+            assertEquals(Blokace.PROSTREDI_NEPOVOLENO, PolitikaProstredi.vyhodnot(PRODUKCE, r))
             assertEquals(Blokace.PROSTREDI_NEPOVOLENO, PolitikaProstredi.vyhodnot(PRODUKCE, r, otevrenaTest = true))
         }
-        assertNull(PolitikaProstredi.vyhodnot(PRODUKCE, RezimDb.PLNY, otevrenaTest = true))
 
         val f = FrontaTest(a, PRODUKCE)
         val c = f.otevri(trzeb = 2, nastaveni = nastaveni(ZdrojOvereniPodpisu { true }, brana = false))
-        f.odesilac.skript(f.prijatoProd())
-        for (s in Spoustec.entries) {
-            assertEquals(VysledekDavky.Blokovano(Blokace.PROSTREDI_NEPOVOLENO), realne { c.fronta.zpracuj(s) }, "$s")
-        }
-        assertEquals(0, f.odesilac.pocet)
-        assertEquals(0, f.eet.tovarna.vytvoreni.load())
-        assertEquals(0, f.eet.klice.podpisu.load())
-        assertEquals(0L, c.pocet("SELECT count(*) FROM pokus_odeslani"))
-        assertEquals(listOf("CEKA", "CEKA"), c.stavyTrzeb())
+        f.odesilac.skript(f.prijatoProd(), f.prijatoProd())
+        assertEquals(VysledekDavky.Hotovo, realne { c.fronta.zpracuj(Spoustec.RUCNE) })
+        assertEquals(2, f.odesilac.pocet)
+        assertEquals(1, f.eet.tovarna.vytvoreni.load())
+        assertEquals(listOf("POTVRZENA", "POTVRZENA"), c.stavyTrzeb())
+        c.stavRady.dokonci()
     }
 
     /**

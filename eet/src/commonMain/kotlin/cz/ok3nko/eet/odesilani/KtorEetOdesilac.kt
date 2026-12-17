@@ -13,6 +13,7 @@ import cz.ok3nko.eet.odesilani.EetOdesilac.Companion.MAX_TIMEOUT_MS
 import cz.ok3nko.eet.odesilani.EetOdesilac.Companion.MIN_TIMEOUT_MS
 import cz.ok3nko.eet.transport.OVERENI_PODPISU_ODPOVEDI
 import cz.ok3nko.eet.transport.SurovaOdpoved
+import cz.ok3nko.eet.transport.branaB2Otevrena
 import cz.ok3nko.eet.transport.posliSoap
 import cz.ok3nko.eet.transport.zakazanePluginy
 import cz.ok3nko.eet.xml.EetResponseParser
@@ -29,8 +30,9 @@ import kotlin.time.TimeSource
  * Jediné veřejné API implementace odesílače (docs/20 kap. 2, 3.5).
  *
  * `vytvor(p)` pro `p ∉ povolena` → `IllegalArgumentException` („nepovolené prostředí“). Množinu dodá `shared`
- * podle buildu (debug nikdy `PRODUKCE`, R22). Brána B-2 (O13): `vytvor(PRODUKCE)` → `IllegalArgumentException`,
- * dokud [OVERENI_PODPISU_ODPOVEDI] == false – `shared` to v release musí ošetřit, aplikace nesmí spadnout.
+ * podle buildu (debug nikdy `PRODUKCE`, R22). Brána B-2 (O13, od fáze 5 otevřená): `vytvor(PRODUKCE)` →
+ * `IllegalArgumentException`, kdyby [OVERENI_PODPISU_ODPOVEDI] byla false – `shared` to v release musí ošetřit,
+ * aplikace nesmí spadnout.
  * Při prvním `vytvor` se líně staví [eetHttpClient]; selhání enginu propadne jako jiná výjimka než IAE
  * (`shared` chytá obecně, viz [EetOdesilacFactory.vytvor]).
  */
@@ -38,17 +40,13 @@ fun ktorEetOdesilacFactory(povolena: Set<EetEnvironment>): EetOdesilacFactory {
     val kopie = povolena.toSet()
     return EetOdesilacFactory { prostredi ->
         require(prostredi in kopie) { "nepovolené prostředí $prostredi" }
-        require(branaOtevrena(prostredi)) { ZPRAVA_BRANA }
+        require(branaB2Otevrena(prostredi)) { ZPRAVA_BRANA }
         KtorEetOdesilac(prostredi)
     }
 }
 
 private const val ZPRAVA_BRANA =
     "Brána B-2: produkce je zavřená, dokud se neověřuje podpis odpovědi FS (docs/19 kap. 3.7)"
-
-/** Brána B-2: do produkce až po ověření podpisu odpovědi FS (fáze 5). */
-private fun branaOtevrena(prostredi: EetEnvironment): Boolean =
-    prostredi != EetEnvironment.PRODUKCE || OVERENI_PODPISU_ODPOVEDI
 
 /** Endpoint jen přes https (B12; vynucuje i 3c). Samostatně kvůli testu – endpointy jsou pevně ve výčtu. */
 internal fun jeHttps(endpoint: String): Boolean = endpoint.startsWith("https://")
@@ -70,7 +68,7 @@ internal class KtorEetOdesilac(
 
     init {
         require(jeHttps(prostredi.endpoint)) { "Endpoint EET musí být https" }
-        require(branaOtevrena(prostredi)) { ZPRAVA_BRANA }
+        require(branaB2Otevrena(prostredi)) { ZPRAVA_BRANA }
         val zakazane = http.zakazanePluginy()
         require(zakazane.isEmpty()) { "Klient EET má zakázané pluginy: $zakazane" }
     }
@@ -86,8 +84,9 @@ internal class KtorEetOdesilac(
         require(timeoutMs in MIN_TIMEOUT_MS..MAX_TIMEOUT_MS) { "Mezní doba $timeoutMs ms mimo 2–20 s (§ 19 ZoET)" }
         // B10, K8: neukládat; monotónní i reálné hodiny (S1, v2.3)
         require(zprava.stariVMezich(MAX_STARI, TOLERANCE_ZPET)) { "Zpráva starší než $MAX_STARI nebo posun hodin" }
-        // Brána B-2 MIMO try: ISE propadne jako chyba programu, nikdy SIT (v2.2, 3c-1). Dnes nedosažitelné (init).
-        check(branaOtevrena(prostredi)) { ZPRAVA_BRANA }
+        // Brána B-2 MIMO try: ISE propadne jako chyba programu, nikdy SIT (v2.2, 3c-1). Při zavřené bráně
+        // nedosažitelné (odmítne už init).
+        check(branaB2Otevrena(prostredi)) { ZPRAVA_BRANA }
         require(zprava.odeslana.compareAndSet(false, true)) { "Zpráva už byla odeslána (jednorázová)" } // B8, O10
 
         val mark = cas.markNow()

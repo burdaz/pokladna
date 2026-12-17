@@ -304,14 +304,32 @@ class TransportTest {
         assertEquals(128, MAX_TRANSACTION_ID)
     }
 
-    // T9
+    // T9 – brána B-2 otevřená fází 5 (docs/37 kap. 13): PRODUKCE projde `check` a dojde do enginu na endpoint z výčtu
     @Test
-    fun branaOstrehoProvozuOdmitneProdukciPredSpojenim() = test {
+    fun branaOstrehoProvozuOtevrenaProdukceJdeNaEndpointZEnumu() = test {
+        assertTrue(OVERENI_PODPISU_ODPOVEDI, "fáze 5: brána B-2 otevřená")
+        assertTrue(branaB2Otevrena(EetEnvironment.PRODUKCE))
         val citac = Citac()
-        val klient = klient(citac) { odpoved("<a/>".encodeToByteArray()) }
-        assertFalse(OVERENI_PODPISU_ODPOVEDI)
-        assertFailsWith<IllegalStateException> { klient.posliSoap(EetEnvironment.PRODUKCE, zprava) }
-        assertEquals(0, citac.volani)
+        var cil: Url? = null
+        val vysledek = klient(citac) { request ->
+            cil = request.url
+            odpoved("<a/>".encodeToByteArray())
+        }.posliSoap(EetEnvironment.PRODUKCE, zprava)
+        assertIs<SurovaOdpoved.Telo>(vysledek)
+        assertEquals(1, citac.volani)
+        assertEquals(Url(EetEnvironment.PRODUKCE.endpoint), cil)
+    }
+
+    /** Logika zavřené brány s výslovnou hodnotou konstanty: PRODUKCE jen s ověřením podpisu, PLAYGROUND vždy. */
+    @Test
+    fun predikatBranyB2() {
+        assertFalse(branaB2OtevrenaPro(EetEnvironment.PRODUKCE, overeniPodpisu = false))
+        assertTrue(branaB2OtevrenaPro(EetEnvironment.PRODUKCE, overeniPodpisu = true))
+        assertTrue(branaB2OtevrenaPro(EetEnvironment.PLAYGROUND, overeniPodpisu = false))
+        assertTrue(branaB2OtevrenaPro(EetEnvironment.PLAYGROUND, overeniPodpisu = true))
+        for (p in EetEnvironment.entries) {
+            assertEquals(branaB2OtevrenaPro(p, OVERENI_PODPISU_ODPOVEDI), branaB2Otevrena(p), p.name)
+        }
     }
 
     @Test
@@ -351,12 +369,8 @@ class TransportTest {
                 hlavicka = request.headers["SOAPAction"]
                 odpoved("<a/>".encodeToByteArray())
             }
-            // PRODUKCE: posliSoap má bránu B-2 → stejný řetězec konstant přes posliSoapNa
-            val vysledek = if (p == EetEnvironment.PRODUKCE && !OVERENI_PODPISU_ODPOVEDI) {
-                k.posliSoapNa(u, zprava, MAX_TELO_BAJTU)
-            } else {
-                k.posliSoap(p, zprava)
-            }
+            // brána B-2 otevřená (fáze 5): i PRODUKCE jde přes posliSoap
+            val vysledek = k.posliSoap(p, zprava)
             assertIs<SurovaOdpoved.Telo>(vysledek, p.name)
             assertEquals(1, citac.volani, p.name)
             assertEquals(u, cil, p.name)

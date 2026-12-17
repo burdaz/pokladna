@@ -94,6 +94,9 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
         castHotove: Halere,
         doplnek: Doplnek?,
     ): ProdejVysledek<RezervaceQr> {
+        // QR v PRODUKCI vypnuté (autor 16. 12. 2026): jen nová rezervace, před transakcí (nic se nezapíše). Existující
+        // rezervaci jde dál zaplatit i zaevidovat (zaplacenoQr, zaevidujPropadlouQr), aby vypnutí nezablokovalo platbu.
+        if (core.qrZakazano()) return ProdejVysledek.ProstrediNepovoleno
         overQr(celkem, castHotove)?.let { return it }
         val ch = castHotove.hodnota
         // U6: SPAYD unese nejvýš 9 999 999,99 Kč; kontrola před spotřebováním čísla

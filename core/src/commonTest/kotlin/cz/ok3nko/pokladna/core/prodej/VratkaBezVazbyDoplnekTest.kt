@@ -25,6 +25,7 @@ import cz.ok3nko.pokladna.core.fronta.FrontaTest
 import cz.ok3nko.pokladna.core.fronta.ZasahVysledek
 import cz.ok3nko.pokladna.core.fronta.docasna
 import cz.ok3nko.pokladna.core.fronta.odmitnuto
+import cz.ok3nko.pokladna.core.fronta.pocet
 import cz.ok3nko.pokladna.core.fronta.pokusy
 import cz.ok3nko.pokladna.core.fronta.prijatoPg
 import cz.ok3nko.pokladna.core.fronta.skript
@@ -132,20 +133,21 @@ class VratkaBezVazbyDoplnekTest {
     // --- PRODUKCE ---
 
     /**
-     * PRODUKCE (Z = 1): vratka vznikne v řadě `271…`, stav řady se zapíše do trezoru; fronta ji před bránou B-2
-     * neodešle (`PRVNI_POKUS_BLOKOVAN` s `PROSTREDI_NEPOVOLENO`), tržba čeká.
+     * PRODUKCE (Z = 1) po otevření brány B-2 (fáze 5): vratka vznikne v řadě `271…`, stav řady se zapíše do trezoru
+     * a první pokus ji odešle. Fake odpověď nemá ověřený podpis FS → `PODPIS_NEOVEREN`, tržba čeká (fail-closed).
      */
     @Test
-    fun produkceVznikneAleNeodesleSe() = sCore { a ->
+    fun produkceVznikneAOdesleSe() = sCore { a ->
         val f = FrontaTest(a, EetEnvironment.PRODUKCE)
         val c = f.otevri(trzeb = 0)
         val p = realne { c.prodej.prodejHotove(emptyList(), h(2_000)).ok() }
         val v = realne { c.vratka(700, duvod = DuvodBezVazby.JINE_ZARIZENI, puvodni = "A-1").ok() }
         assertEquals(listOf("2710000001", "2710000002"), listOf(p.poradCis, v.poradCis))
-        cekejNa {
-            c.udalostiTypu("PRVNI_POKUS_BLOKOVAN").contains("trzba=${v.id.hodnota};blokace=PROSTREDI_NEPOVOLENO")
-        }
-        assertEquals(0, f.odesilac.pocet)
+        val pokusVratky = "SELECT count(*) FROM pokus_odeslani WHERE trzba_id = ${v.id.hodnota} " +
+            "AND stav = 'NEPLATNA_ODPOVED' AND duvod = 'PODPIS_NEOVEREN'"
+        cekejNa { c.pocet(pokusVratky) >= 1L }
+        assertTrue(f.odesilac.pripravene.load().any { it.second.contains(" celk_trzba=\"-7.00\"") })
+        assertTrue(c.udalostiTypu("PRVNI_POKUS_BLOKOVAN").isEmpty())
         assertEquals(listOf("CEKA", "CEKA"), c.stavyTrzeb())
         realne { c.stavRady.dokonci() }
         cekejNa { f.o.trezor.stavy[PROD]?.toList()?.contains(StavRady(2027, 1, 2)) == true }
