@@ -64,7 +64,7 @@ Zapisovat čas každého kroku (protokol, kap. 6).
 | 6 | Hned po importu smazat `.p12` z úložiště telefonu (Stažené soubory) | kopie jen u autora mimo telefon | – |
 | 7 | **Test spojení** (ověřovací zpráva, `overSpojeni`, U10b) | `Ok`, kód 0, `test` = produkce; **bez varování 1 a 6** (EIČ ≠ certifikát, formát EJ); žádné číslo, tržba ani pokus nevznikne | varování 1/6 → opravit údaje, opakovat; `Zavreno` = B-2 nezapnutá (stop); síť → kap. 4.4 |
 | 8 | Potvrzení času (karta času, opsání dnešního data, U2b), je-li vyžádáno | prodej povolen | `NeverohodnyCas` → opravit hodiny |
-| 9 | **Prodej Hotově 1 Kč** (jedno ťuknutí) | Potvrzení: číslo `RRZ0000001`, stav EET během ≤ mezní doby **POK** (39 znaků, nekončí `-ff`) | „Čeká ve frontě“ → kap. 4.1; „NENÍ zaevidovaná“ → kap. 4.2 |
+| 9 | **Prodej Hotově 1 Kč** (jedno ťuknutí) | Potvrzení: číslo `RRZ0000001`, stav EET během ≤ mezní doby **POK** (39 znaků, nekončí `-ff`); v prosinci 2026 **varování 5** (datum před 1. 1. 2027, O2) – očekávané | „Čeká ve frontě“ → kap. 4.1; „NENÍ zaevidovaná“ → kap. 4.2 |
 | 10 | Historie → detail tržby | stav `Potvrzena` s POK, 1 pokus `PRIJATO`, `prvni_zaslani`, `transactionId` vyplněné, varování FS žádná (nebo zapsat) | varování → zapsat kód a text |
 | 11 | **Kontrola ověřeného podpisu:** stav `POTVRZENA` v PRODUKCI implikuje `podpis_overen = 1` (trigger `trzba_potvrzeni_podpis` jinak potvrzení nedovolí; `37` kap. 8.3) | tržba potvrzená = podpis odpovědi ověřen | `PODPIS_NEOVEREN` (tržba čeká) → kap. 4.3 |
 | 12 | Detail prodeje → **Storno**, částka 1 Kč (výchozí zbytek), způsob HOTOVE, potvrdit | Potvrzení „Storno“: nové číslo `RRZ0000002`, celkem −1 Kč, POK | jako krok 9 |
@@ -216,9 +216,13 @@ Zapisuje se: čas kroků, verze a SHA-256 APK, Z, `id_pokl`, čísla dokladů, *
 1. **O1 – Pořadí vůči fázi 5:** první ostrý test = první build s přepnutou B-2. Má to být (a) **interní release jen
    pro Motorolu (sideload), bez obchodu** (doporučeno), nebo (b) přímo první veřejný release? Při (a) zůstává pravidlo
    „každý release před fází 5 má B-2 `false`“ (`12`) – testovací build ho výslovně porušuje, potřebuje výjimku autora.
-2. **O2 – Datum:** EET 2.0 je v ostrém provozu od 1. 1. 2027. Přijímá produkční prostředí FS tržby už v prosinci
-   2026, a pokud ano, je tržba z prosince 2026 povinnou evidencí? Ověřit u FS / v metodice (`04`); jinak test až
-   od 1. 1. 2027.
+2. **O2 – Datum: ROZHODNUTO autorem 17. 12. 2026 – ostrý test (1 Kč + storno do PRODUKCE) už v prosinci 2026.**
+   Vědomé rozhodnutí s rizikem: badatel oficiální potvrzení nenašel. FS uvádí „přechodný režim od 01.11.2026“
+   a minimální datum přijetí tržby 01.01.2027; starší tržba dostane **varování 5**, status takové zprávy (zda je
+   evidencí) FS nevysvětluje. Postup: před ostrou zprávou vždy nejdřív **ověřovací zpráva** (`overeni=true`, krok 7);
+   u prodeje i storna z prosince se **čeká varování 5** – nebrání přijetí (POK se uloží, `17` kap. 5), zapsat ho do
+   protokolu, nejde o chybu. Riziko: nejasný status prosincových tržeb u FS; obě tržby (+1 Kč a −1 Kč) zůstávají
+   v evidenci pokladny.
 3. **O3 – Distribuce:** sideload podepsaného APK vs. interní test Google Play. Doporučeno sideload (bez obchodu, rychlé;
    Play až pro veřejný release).
 4. **O4 – Existující produkční instalace:** je na Motorole už produkční instalace (např. z testu onboardingu K1)?
@@ -239,3 +243,6 @@ Zapisuje se: čas kroků, verze a SHA-256 APK, Z, `id_pokl`, čísla dokladů, *
     (`12` fáze 2 bod (c), `21` kap. 8 bod 7).
 11. **O11 – Push tagu `v0.1.0`:** tag prvního interního buildu pushnout (pak je to „release 0.1.0“ bez obchodu), nebo
     nechat lokálně a první veřejný release označit až vyšší verzí? Doporučeno pushnout až po úspěšném testu.
+
+**Přijatá zbytková rizika:** O2 (prosincová tržba, výše); **Q-B2-1 A (autor 17. 12. 2026):** zpětné datování
+`dat_prij` v podepsané odpovědi FS je zbytkové riziko (`37`).
