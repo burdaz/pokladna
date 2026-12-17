@@ -26,7 +26,9 @@ import okhttp3.Protocol
 import okhttp3.internal.connection.RealCall
 import okhttp3.internal.tls.OkHostnameVerifier
 import java.io.IOException
+import java.net.Proxy
 import java.net.Socket
+import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -128,18 +130,30 @@ class OkHttpTransportOkrajeTest {
     /**
      * Brána B-2 otevřená fází 5 (docs/37 kap. 13) na skutečném klientovi: produkce dojde do OkHttp s endpointem
      * z výčtu; aplikační interceptor volání ukončí před spojením (bez sítě).
+     *
+     * Pojistka (bezpecak D4): kdyby se interceptor neuplatnil, nesmí odejít nic na produkční endpoint. Druhá, nezávislá
+     * vrstva jsou veřejné vlastnosti enginu `dns` (vždy selže) a `proxy` (`NO_PROXY`, proxy by DNS obešla adresou IP),
+     * které Ktor uplatní až po konfiguraci klienta; jejich nastavení se ověří PŘED voláním.
      */
     @Test
     fun branaNaSkutecnemKlientuProdukceDojdeDoOkHttp() {
         val zachytac = Zachytac()
+        val bezSite = Dns { throw UnknownHostException("test: bez sítě") }
         defaultHttpClient().use { k ->
-            (k.engine.config as OkHttpConfig).addInterceptor(zachytac)
+            val cfg = k.engine.config as OkHttpConfig
+            cfg.addInterceptor(zachytac)
+            cfg.dns = bezSite
+            cfg.proxy = Proxy.NO_PROXY
+            assertSame(bezSite, cfg.dns, "pojistka DNS musí být nastavená před voláním")
+            assertSame(Proxy.NO_PROXY, cfg.proxy, "pojistka proxy musí být nastavená před voláním")
             assertFailsWith<IOException> {
                 runBlocking { withTimeout(10.seconds) { k.posliSoap(EetEnvironment.PRODUKCE, zprava) } }
             }
         }
         assertEquals(1, zachytac.volani.get())
-        assertNotNull(zachytac.klient)
+        val c = assertNotNull(zachytac.klient)
+        assertSame(bezSite, c.dns, "výsledný klient má pojistku DNS")
+        assertSame(Proxy.NO_PROXY, c.proxy, "výsledný klient má pojistku proxy")
         assertEquals(EetEnvironment.PRODUKCE.endpoint, zachytac.url)
     }
 
