@@ -1,6 +1,7 @@
 # 39 – Návrh: první ostrý test v produkci (Motorola)
 
-**Verze 1 – 16. 12. 2026, NÁVRH (neschváleno).** Postup prvního skutečného zaevidování tržby do produkčního
+**Verze 2 – 17. 12. 2026, NÁVRH (neschváleno; O2 a Q-B2-1 rozhodnuty).** v2: stav po #105–#110 a PR otevření
+B-2 (`feat/b2-otevreni`), kap. 1.1, 1.3, 3, 7. **Verze 1 – 16. 12. 2026.** Postup prvního skutečného zaevidování tržby do produkčního
 prostředí FS z release buildu na Motorole (moto g06, Android 15): jedna hotovostní tržba 1 Kč a její storno.
 Vychází z `12` (brána prvního releasu, fáze 5–6), `21` (vydání a podpis), `37` (ověření podpisu, přepnutí B-2),
 `17` (pravidla EET), `02` (certifikáty, DIS+), `36` (UI U3, U4, U10) a `38` (historie, storno). Kód se tímto
@@ -18,19 +19,29 @@ smazat (`16` D1) a patří do účetnictví/daňové evidence. Storno ji nesmaž
 
 ### 1.1 Kód a brány
 
-| # | Předpoklad | Zdroj | Stav 16. 12. 2026 |
+| # | Předpoklad | Zdroj | Stav 17. 12. 2026 |
 |---|---|---|---|
-| K1 | Ověření podpisu odpovědi FS: PR 1a, 1b, 2 v `main`; `PlaygroundIT` s `Overen`, Android test na Motorole, iOS simulátor | `37` kap. 12, 13 bod 1 | 1a hotovo (#101), 1b a 2 běží |
-| K2 | **Přepnutí brány B-2** jedním PR: `OVERENI_PODPISU_ODPOVEDI` (`eet`) a `OSTRY_PROVOZ_CORE` (`core`) = `true`, skutečný `ZdrojOvereniPodpisu` (tripwire `BranaB2VazbaTest`) – **samostatné rozhodnutí autora** | `37` kap. 13 bod 6, `28` F6, `12` fáze 5 | čeká na K1 |
-| K3 | Ověřovací zprávy do PRODUKCE (test spojení v onboardingu) až s přepnutím B-2 [Q2 A]; do té doby `overSpojeni` v PRODUKCI vrací `Zavreno` | `37` [Q2], `36` REQ 3 | s K2 |
-| K4 | UI: U3 historie a detail (C2 #104 hotovo), U4 storno z Detailu (C3 hotovo v `core`, UI běží) | `36` kap. 2.3, 4.2 | U3/U4 běží |
-| K5 | Brána prvního releasu (`12`): R-8 proxy + user CA na telefonu (`09` kap. 8a), restart s čekající tržbou, PRODUKCE onboarding (klon, K1) s produkčním certifikátem, diagnostika jen v `debug` | `12` brána prvního releasu | otevřené |
-| K6 | `MIN_CAS_KODU_S` aktualizovaný (jinak `PRED_VERZI_APLIKACE` zablokuje prodej) | `21` kap. 8 bod 11 | při release PR |
-| K7 | QR v PRODUKCI vypnuté (autor 16. 12. 2026) – test jen **Hotově** | `12` stav 16. 12. | platí |
+| K1 | Ověření podpisu odpovědi FS: PR 1a, 1b, 2 v `main`; `PlaygroundIT` s `Overen`, Android test na Motorole, iOS simulátor | `37` kap. 12, 13 bod 1 | **v `main`**: 1a #101, 1b #105 (`PlaygroundIT` 5× `Overen`, iOS lokálně), 2 #107 (iOS lokálně); **Android test ověření na Motorole nezapsán** |
+| K2 | **Přepnutí brány B-2** jedním PR: `OVERENI_PODPISU_ODPOVEDI` (`eet`) a `OSTRY_PROVOZ_CORE` (`core`) = `true`, skutečný `ZdrojOvereniPodpisu` (tripwire `BranaB2VazbaTest`) – **samostatné rozhodnutí autora** | `37` kap. 13 bod 6, `28` F6, `12` fáze 5 | **PR připraven** (větev `feat/b2-otevreni`, kap. 1.3); čeká na push, CI a merge |
+| K3 | Ověřovací zprávy do PRODUKCE (test spojení v onboardingu) s přepnutím B-2 [Q2 A] | `37` [Q2], `36` REQ 3 | **součást K2**: `overeniPovoleno(PRODUKCE)` = `true`, test spojení volá `eet` (test `produkceSOtevrenouBranouVolaEet`); `Zavreno` v PRODUKCI nevznikne |
+| K4 | UI: U3 historie a detail, U4 storno z Detailu | `36` kap. 2.3, 4.2 | **hotovo**: C2 #104, U3/U4 #106, vratka bez vazby #109 (`core`) a #110 (UI) |
+| K5 | Brána prvního releasu (`12`): R-8 proxy + user CA na telefonu (`09` kap. 8a), restart s čekající tržbou, PRODUKCE onboarding (klon, K1) s produkčním certifikátem, diagnostika jen v `debug` | `12` brána prvního releasu | otevřené (oponent: `37` kap. 13 bod 4 je podmínkou přepnutí – O1) |
+| K6 | `MIN_CAS_KODU_S` ≤ den testu (jinak `PRED_VERZI_APLIKACE` zablokuje prodej) | `21` kap. 8 bod 11 | dnes 1. 12. 2026 – **prosincovému testu nebrání**; release PR ho posune na půlnoc dne PR (kap. 3.3 bod 2) |
+| K7 | QR v PRODUKCI vypnuté (autor 16. 12. 2026) – test jen **Hotově** | `12` stav 16. 12. | **v kódu**: K2 přidává `PolitikaProstredi.QR_V_PRODUKCI = false` (`rezervujQr` → `ProstrediNepovoleno`, nic se nezapíše); UI QR v PRODUKCI skrývá (`qrZapnuto` jen PG) |
+| K8 | Test jen z **release** buildu: debug build do PRODUKCE nesmí ani s otevřenou B-2 (R22, `OvereneProstredi.povoleneDb` v debug jen PG) | `13` R22 | platí (test `branaB2OtevrenaPropustiProdukci`) |
 
 **Varianta „test před fází 5“ není možná:** bez přepnutí B-2 prodej v PRODUKCI vrací `ProstrediNepovoleno`
 (`PrideleniCisla`, brána v prodeji #98) a nic se neodešle. První ostrý test je tedy zároveň první release s B-2
 zapnutým – viz otázka O1.
+
+**Co PR otevření B-2 (K2) odemyká** (report kodera, review `kontrolor-eet`, `bezpecak`, `oponent` 17. 12. 2026):
+prodej Hotově, storno a vratka v PRODUKCI (`prodejZakazan` = `false` pro `PLNY`); fronta `vytvor(PRODUKCE)`, podpis
+a odeslání, ruční odeslání a `znovuZaradit`; ověřovací zprávy do PRODUKCE. Tržba v PRODUKCI se potvrdí jen
+s `Overen` od `Z_EET` (shoda 4 hodnot s `Prijato`), jinak `PODPIS_NEOVEREN` a čeká (Q1 A); trigger
+`trzba_potvrzeni_podpis` zůstává. Zůstává zavřené: QR v PRODUKCI (K7), `JEN_OVERENI` v PRODUKCI, debug → PRODUKCE
+(K8), iOS PRODUKCE (`produkcePovolena = false` v `PokladnaDi.ios.kt`). **Důsledek (oponent):** po merge do `main` je
+každý Android release z `main` ostrý – brána B-2 už nejistí proti předčasnému releasu, jistí jen postup vydání
+(`21`) a rozhodnutí autora (O1, O3, O11).
 
 ### 1.2 Údaje a certifikát (autor, mimo aplikaci)
 
@@ -46,6 +57,16 @@ zapnutým – viz otázka O1.
 
 Podepsaný release build s B-2 = `true` jen pro Motorolu: postup v kap. 3. Distribuce pro test **jen sideload**
 (`adb install`), ne Google Play ani GitHub Release – viz O3.
+
+**PR otevření B-2 (K2), větev `feat/b2-otevreni`, 17. 12. 2026:** obě konstanty `true`; sdílený predikát
+`branaB2Otevrena` ve všech třech vrstvách (transport, odesílač, `core`), aby šla brána případně zavřít jen změnou
+konstant; hlídací testy a `kontrola-sql` Z18 hlídají nový stav (jediná `const` deklarace, `*Pro` funkce jen
+v `PolitikaProstredi`/`EetTransport`); pojistka `QR_V_PRODUKCI = false`; texty onboardingu a testu spojení PRODUKCE
+bez „prodej zůstane zakázán“; `17` a `19` kap. 3.7 aktualizované. Review: `kontrolor-eet` bez nálezu BLOKUJE/KRITICKÉ;
+`bezpecak` 0/0 (4 doporučení k CI pravidlům a testu OkHttp); `oponent` 0 BLOKUJE, 2 KRITICKÉ – texty UI (opraveno)
+a podmínky `37` kap. 13 bod 4 (O1). Zapsaná doporučení pro pozdější PR: integrační test zavřené brány (háček
+opačného smyslu), test pořadí `check` v `odesli`, samostatný háček pro QR v PRODUKCI, karta „Neprodávejte“ před
+prvním přepočtem fronty v PRODUKCI, pravidla Z18 pro backticky a testovací háčky prodeje.
 
 ---
 
@@ -64,7 +85,7 @@ Zapisovat čas každého kroku (protokol, kap. 6).
 | 6 | Hned po importu smazat `.p12` z úložiště telefonu (Stažené soubory) | kopie jen u autora mimo telefon | – |
 | 7 | **Test spojení** (ověřovací zpráva, `overSpojeni`, U10b) | `Ok`, kód 0, `test` = produkce; **bez varování 1 a 6** (EIČ ≠ certifikát, formát EJ); žádné číslo, tržba ani pokus nevznikne | varování 1/6 → opravit údaje, opakovat; `Zavreno` = B-2 nezapnutá (stop); síť → kap. 4.4 |
 | 8 | Potvrzení času (karta času, opsání dnešního data, U2b), je-li vyžádáno | prodej povolen | `NeverohodnyCas` → opravit hodiny |
-| 9 | **Prodej Hotově 1 Kč** (jedno ťuknutí) | Potvrzení: číslo `RRZ0000001`, stav EET během ≤ mezní doby **POK** (39 znaků, nekončí `-ff`); v prosinci 2026 **varování 5** (datum před 1. 1. 2027, O2) – očekávané | „Čeká ve frontě“ → kap. 4.1; „NENÍ zaevidovaná“ → kap. 4.2 |
+| 9 | **Prodej Hotově 1 Kč** (jedno ťuknutí) | Potvrzení: číslo `RRZ0000001`, stav EET během ≤ mezní doby **POK** (39 znaků, nekončí `-ff`); v prosinci 2026 **varování 5** (datum před 1. 1. 2027, O2) a v aplikaci varování `PredMinimalnimDatem` – obojí očekávané, prodej nezastaví | „Čeká ve frontě“ → kap. 4.1; „NENÍ zaevidovaná“ → kap. 4.2 |
 | 10 | Historie → detail tržby | stav `Potvrzena` s POK, 1 pokus `PRIJATO`, `prvni_zaslani`, `transactionId` vyplněné, varování FS žádná (nebo zapsat) | varování → zapsat kód a text |
 | 11 | **Kontrola ověřeného podpisu:** stav `POTVRZENA` v PRODUKCI implikuje `podpis_overen = 1` (trigger `trzba_potvrzeni_podpis` jinak potvrzení nedovolí; `37` kap. 8.3) | tržba potvrzená = podpis odpovědi ověřen | `PODPIS_NEOVEREN` (tržba čeká) → kap. 4.3 |
 | 12 | Detail prodeje → **Storno**, částka 1 Kč (výchozí zbytek), způsob HOTOVE, potvrdit | Potvrzení „Storno“: nové číslo `RRZ0000002`, celkem −1 Kč, POK | jako krok 9 |
@@ -80,13 +101,14 @@ Podklad: `21` kap. 1, 3 a 8. **Skript `tools/release/build-release.sh` agent ne�
 pravidla `.claude/settings.json`); kroky níže vycházejí z popisu skriptu v `21` kap. 3 „Co skript dělá“. Co skript
 skutečně kontroluje, ověří autor (otázka O10).
 
-### 3.1 Výchozí stav (16. 12. 2026)
+### 3.1 Výchozí stav (17. 12. 2026)
 
 - `version.properties`: `MARKETING_VERSION=0.1.0`; v repu **žádný tag `v*`** – první tag bude první release.
-- Konstanty B-2: `OVERENI_PODPISU_ODPOVEDI = false` (`eet/…/transport/EetTransport.kt`), `OSTRY_PROVOZ_CORE = false`
-  (`core/…/fronta/PolitikaProstredi.kt`). Hodnotu `false` hlídají testy (`TransportTest`, `BranaB2Test`) a vazbu
-  na skutečný zdroj tripwire `BranaB2VazbaTest` a `kontrola-sql` Z18 – přepnutí je proto PR se změnou testů (K2).
-- `MIN_CAS_KODU_S` (`core/…/rada/KontrolaHodin.kt`) – před buildem aktualizovat (`21` kap. 8 bod 11).
+- Konstanty B-2: v `main` ještě `false`; PR otevření (`feat/b2-otevreni`, K2) je přepíná na `true`
+  (`eet/…/transport/EetTransport.kt`, `core/…/fronta/PolitikaProstredi.kt`) včetně testů a Z18. Po jeho merge
+  platí varianta A kap. 3.2.
+- `MIN_CAS_KODU_S` (`core/…/rada/KontrolaHodin.kt`) = 1. 12. 2026 – prosincovému testu nebrání; release PR ho posune
+  (`21` kap. 8 bod 11).
 
 ### 3.2 Odkud build (podle O1)
 
@@ -98,7 +120,8 @@ skutečně kontroluje, ověří autor (otázka O10).
 ### 3.3 Kroky
 
 1. **PR přepnutí B-2** (K2, varianta A do `main`): obě konstanty `true` jedním PR, skutečný `ZdrojOvereniPodpisu`,
-   upravené testy B-2; plný postup `eet` (kontrolor-eet, bezpecak, oponent), zelené CI, iOS lokálně.
+   upravené testy B-2; plný postup `eet` (kontrolor-eet, bezpecak, oponent), zelené CI, iOS lokálně. **Stav
+   17. 12. 2026:** připraveno na větvi `feat/b2-otevreni` (kap. 1.3), čeká na push a merge.
 2. **Release PR:** `version.properties` → `0.1.0` (první release; jinak další `MINOR`/`PATCH`), `MIN_CAS_KODU_S` na
    půlnoc (Praha) dne PR, odškrtnutí `12`; zelené CI, merge (`21` kap. 8 body 1–2, kap. 1 „Postup zvýšení verze“).
 3. Lokální `main`: `git pull`, čistý strom (`git status`), `tools/release/check-version.sh` OK.
@@ -216,6 +239,11 @@ Zapisuje se: čas kroků, verze a SHA-256 APK, Z, `id_pokl`, čísla dokladů, *
 1. **O1 – Pořadí vůči fázi 5:** první ostrý test = první build s přepnutou B-2. Má to být (a) **interní release jen
    pro Motorolu (sideload), bez obchodu** (doporučeno), nebo (b) přímo první veřejný release? Při (a) zůstává pravidlo
    „každý release před fází 5 má B-2 `false`“ (`12`) – testovací build ho výslovně porušuje, potřebuje výjimku autora.
+   **Doplněno 17. 12. 2026:** PR otevření B-2 je připravený pro `main` (varianta A kap. 3.2). Oponent upozorňuje, že
+   `37` kap. 13 bod 4 (R-8, iPhone, release checklist s kontrolou kotev) a bod 1 (Android test na Motorole) splněné
+   nejsou a po merge je každý Android release z `main` ostrý. Doporučeno: **merge PR do `main` s výslovnou výjimkou
+   autora z bodu 4** (brána releasu `12` a postup `21` zůstávají samostatně; zapsat do `37` kap. 13 a `12`), první
+   build jen interní sideload (a); alternativa: PR nemergovat a build z větve (varianta B kap. 3.2).
 2. **O2 – Datum: ROZHODNUTO autorem 17. 12. 2026 – ostrý test (1 Kč + storno do PRODUKCE) už v prosinci 2026.**
    Vědomé rozhodnutí s rizikem: badatel oficiální potvrzení nenašel. FS uvádí „přechodný režim od 01.11.2026“
    a minimální datum přijetí tržby 01.01.2027; starší tržba dostane **varování 5**, status takové zprávy (zda je
@@ -237,7 +265,9 @@ Zapisuje se: čas kroků, verze a SHA-256 APK, Z, `id_pokl`, čísla dokladů, *
    `trzba_potvrzeni_podpis`). Diagnostika je jen v `debug` a release DB přes `adb` číst nejde (`allowBackup=false`,
    není debuggable). Doporučeno: nepřímý důkaz stačí; přímý údaj v detailu pokusu jen pokud ho autor chce i pro provoz.
 9. **O9 – Storno v UI:** test počítá se stornem z Detailu (U4). Pokud U4 v době testu nebude hotové, test omezit na
-   prodej (storno později) – prodej 1 Kč bez storna zůstane v evidenci jako skutečná tržba.
+   prodej (storno později) – prodej 1 Kč bez storna zůstane v evidenci jako skutečná tržba. **Doplněno 17. 12. 2026:**
+   U4 je v `main` (#106, vratka #109/#110) – doporučeno test se stornem podle kap. 2; otázka zůstává jen pro případ
+   chyby storna v PRODUKCI.
 10. **O10 – Kontroly skriptu `build-release.sh`:** kap. 3 vychází jen z popisu v `21` (agent skript nečte). Autor ověří,
     zda skript kontroluje jen „HEAD = tag“ (varianta B kap. 3.2 projde) a zda má volat `check-apk-prostredi.sh` sám
     (`12` fáze 2 bod (c), `21` kap. 8 bod 7).
