@@ -59,7 +59,7 @@ enum class HlaskaZaplaceno {
     /** Jiná operace běží nebo čeká na ověření. */
     OBSAZENO,
 
-    /** `ProstrediNepovoleno` (QR v PRODUKCI vypnuté, příp. zavřená brána B-2): tržba nevznikne. */
+    /** `ProstrediNepovoleno` (zavřená brána B-2; zákaz QR v PRODUKCI se existující rezervace netýká): bez tržby. */
     PROSTREDI_NEPOVOLENO,
 
     /** `zrusQr` odmítnuto: platba byla potvrzena před restartem řady; Zrušit je skryté, nabídne se Zaplaceno. */

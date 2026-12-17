@@ -61,8 +61,9 @@ internal object PolitikaProstredi {
     internal const val QR_V_PRODUKCI = false
 
     /**
-     * QR evidence (rezervace, Zaplaceno, zaevidování propadlé QR) v [prostredi] zakázána → `ProstrediNepovoleno`, nic
-     * se nezapíše. PLAYGROUND nikdy. Zrušení rezervace a odmítnutí propadlé QR nic neevidují, zákaz se jich netýká.
+     * Nová QR rezervace v [prostredi] zakázána → `rezervujQr` vrátí `ProstrediNepovoleno`, nic se nezapíše. PLAYGROUND
+     * nikdy. Existující rezervace (Zaplaceno, zaevidování propadlé QR, zrušení, odmítnutí) se zákaz netýká – vypnutí
+     * QR nesmí zablokovat zaplacenou platbu.
      * [bezBrany] jen testy (`HakyOtevreni.prodejBezBranyB2`, obdoba [prodejZakazan]), produkce vždy `false`.
      */
     fun qrZakazano(prostredi: EetEnvironment, bezBrany: Boolean): Boolean =

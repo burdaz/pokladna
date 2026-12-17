@@ -38,9 +38,10 @@ class PozadavkyU10Test {
 
     /**
      * REQ U10-1 po fázi 5 (docs/37 kap. 13): brána B-2 otevřená – v PRODUKCI se prodává hotově i stornuje bez
-     * testovacího háku. QR platba v PRODUKCI zůstává vypnutá (autor 16. 12. 2026): každá cesta QR evidence skončí
-     * `ProstrediNepovoleno` a nic se nezapíše; zrušení rezervace nic neeviduje a projde. Logiku zavřené brány hlídají
-     * `vyhodnotPro`/`overeniPovolenoPro` s výslovnými hodnotami (`BackoffLhutyTest`, `OvereniSpojeniTest`).
+     * testovacího háku. QR platba v PRODUKCI zůstává vypnutá (autor 16. 12. 2026): nová rezervace skončí
+     * `ProstrediNepovoleno` a nic se nezapíše; existující rezervaci jde dál zaplatit (vypnutí QR nesmí zablokovat
+     * zaplacenou platbu). Logiku zavřené brány hlídají `vyhodnotPro`/`overeniPovolenoPro` s výslovnými hodnotami
+     * (`BackoffLhutyTest`, `OvereniSpojeniTest`).
      */
     @Test
     fun produkceProdavaAleQrNe() = sCore { adresar ->
@@ -58,22 +59,18 @@ class PozadavkyU10Test {
         val cislaPred = c.driver.dotazLong("SELECT count(*) FROM cislo_dokladu")
         val trzebPred = c.driver.dotazLong("SELECT count(*) FROM trzba")
         val polozekPred = c.polozekRezervace()
-        val ocekavano = ProdejVysledek.ProstrediNepovoleno
-        assertEquals(ocekavano, c.prodej.rezervujQr(listOf(pol()), h(4_500)))
-        assertEquals(ocekavano, c.prodej.zaplacenoQr(porad, h(10_000), h(0)))
-        assertEquals(ocekavano, c.prodej.zaevidujPropadlouQr(porad, h(10_000), h(0)))
+        assertEquals(ProdejVysledek.ProstrediNepovoleno, c.prodej.rezervujQr(listOf(pol()), h(4_500)))
         assertEquals(pred, c.udalosti(), "bez auditu")
         assertEquals(cislaPred, c.driver.dotazLong("SELECT count(*) FROM cislo_dokladu"), "číslo se nespotřebuje")
         assertEquals(trzebPred, c.driver.dotazLong("SELECT count(*) FROM trzba"))
         assertEquals(polozekPred, c.polozekRezervace(), "položky rezervace beze změny")
         assertEquals("REZERVOVANO", c.driver.dotazString("SELECT stav FROM cislo_dokladu WHERE porad_cis = '$porad'"))
-        // zrušení nic neeviduje: projde
-        c.prodej.zrusQr(porad).ok()
-        assertEquals("PROPADLO/NEDOKONCENO", c.stavCisla(porad))
+        // existující rezervace: Zaplaceno projde (zákaz jen pro novou rezervaci)
+        assertEquals(porad, c.prodej.zaplacenoQr(porad, h(10_000), h(0)).ok().poradCis)
         // hotově a storno v PRODUKCI projdou bez háku
         c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok()
         c.prodej.storno(TrzbaId(trzba), h(1_000), ZpusobVraceni.HOTOVE).ok()
-        assertEquals(trzebPred?.plus(2), c.driver.dotazLong("SELECT count(*) FROM trzba"))
+        assertEquals(trzebPred?.plus(3), c.driver.dotazLong("SELECT count(*) FROM trzba"))
     }
 
     /** QR zákaz v PRODUKCI s výslovnou hodnotou přepínače; PLAYGROUND nikdy. */
@@ -129,11 +126,11 @@ class PozadavkyU10Test {
     }
 
     /**
-     * Q7 s QR v PRODUKCI vypnutým: `RESTART_RADY` z otevření → `zaplacenoQr` vrátí `ProstrediNepovoleno` dřív, než
-     * by zapsal stisk (nic se nezapíše); po `zvolZ` `zaevidujPropadlouQr` také `ProstrediNepovoleno`.
+     * Q7 / REQ 22 s QR v PRODUKCI vypnutým (bez testovacího háku): existující rezervace při `RESTART_RADY` – zákaz se
+     * jí netýká. `zaplacenoQr` zapíše jen stisk (`RestartRady`), bez čísla a tržby; po `zvolZ` provede [po] volbu
+     * obsluhy (zaevidovat pod novým číslem, nebo odmítnout).
      */
-    @Test
-    fun qrVProdukciIPriRestartuNicNezapise() = sCore { adresar ->
+    private fun restartVProdukci(po: suspend (PokladnaCore, String, Long?) -> Unit) = sCore { adresar ->
         val o = Otevirac(adresar)
         o.branaProdejeOtevrena = false
         var porad = ""
@@ -145,15 +142,27 @@ class PozadavkyU10Test {
         o.trezor.stavy[PROD] = mutableListOf(StavRady(ROK, 1, 5))
         val c = o.prod()
         val r = assertNotNull(c.rozhodnutiZarizeni.value)
-        val pred = c.udalosti()
         val cislaPred = c.driver.dotazLong("SELECT count(*) FROM cislo_dokladu")
         val trzebPred = c.driver.dotazLong("SELECT count(*) FROM trzba")
-        assertEquals(ProdejVysledek.ProstrediNepovoleno, c.prodej.zaplacenoQr(porad, h(10_000), h(0)))
-        assertEquals(pred, c.udalosti(), "bez záznamu stisku")
+        assertEquals(ProdejVysledek.RestartRady, c.prodej.zaplacenoQr(porad, h(10_000), h(0)))
+        assertEquals("QR_PO_RESTARTU|zaplaceno;porad=$porad", c.udalosti().last())
         assertEquals(cislaPred, c.driver.dotazLong("SELECT count(*) FROM cislo_dokladu"))
         assertEquals(trzebPred, c.driver.dotazLong("SELECT count(*) FROM trzba"))
         assertEquals(ZmenaZVysledek.Zmeneno(true), c.zvolZ(c.volba(r), 2, ID_POKL, OdpovediVolby(null, false)))
-        assertEquals(ProdejVysledek.ProstrediNepovoleno, c.prodej.zaevidujPropadlouQr(porad, h(10_000), h(0)))
+        po(c, porad, trzebPred)
+    }
+
+    /** Zaplacenou QR po restartu jde v PRODUKCI zaevidovat pod novým číslem i při vypnutém QR. */
+    @Test
+    fun stiskPriRestartuVProdukciZaevidovat() = restartVProdukci { c, porad, trzebPred ->
+        assertTrue(c.prodej.zaevidujPropadlouQr(porad, h(10_000), h(0)).ok().poradCis != porad)
+        assertEquals(trzebPred?.plus(1), c.driver.dotazLong("SELECT count(*) FROM trzba"))
+    }
+
+    /** Platbu po restartu jde v PRODUKCI odmítnout (nic se neeviduje). */
+    @Test
+    fun stiskPriRestartuVProdukciOdmitnout() = restartVProdukci { c, porad, trzebPred ->
+        c.prodej.odmitniPropadlouQr(porad).ok()
         assertEquals(trzebPred, c.driver.dotazLong("SELECT count(*) FROM trzba"))
     }
 
