@@ -6,13 +6,16 @@ import cz.ok3nko.pokladna.core.PokladnaCore
 import cz.ok3nko.pokladna.core.RozdilRady
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.ZmenaZVysledek
+import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import cz.ok3nko.pokladna.core.model.DuvodPropadnuti
 import cz.ok3nko.pokladna.core.model.TypTrzby
 import cz.ok3nko.pokladna.core.model.TypUdalosti
+import cz.ok3nko.pokladna.core.model.ZpusobVraceni
 import cz.ok3nko.pokladna.core.platform.StavRady
 import cz.ok3nko.pokladna.core.platform.Trezor
 import cz.ok3nko.pokladna.core.prodej.DataTrzby
 import cz.ok3nko.pokladna.core.prodej.DuvodBlokaceProdeje
+import cz.ok3nko.pokladna.core.prodej.DuvodStorna
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.prodej.VarovaniProdeje
 import cz.ok3nko.pokladna.core.uctenka.KanalUctenky
@@ -182,6 +185,67 @@ class QrPoRestartuTest {
         val propadle = c.prodej.propadlaCisla(0, Long.MAX_VALUE).ok().single { it.poradCis == porad }
         assertTrue(propadle.poRestartu)
         assertEquals(null, propadle.zaevidovanoJako)
+        assertEquals(0L, c.driver.dotazLong("SELECT count(*) FROM trzba"))
+    }
+
+    /**
+     * Vratka bez vazby s propadlým QR číslem (zákazník zná jen VS z výpisu; kontrolor-eet U4, docs/38 kap. 6.4):
+     * zaevidovaná pod novým číslem → `PRODEJ_V_POKLADNE` s tržbou nového čísla (storno s vazbou a zbytkem), nic se
+     * nezapíše; odmítnutá platba (bez tržby) → `CISLO_TETO_POKLADNY`.
+     */
+    @Test
+    fun vratkaSPropadlymCislemVedeNaNovouTrzbu() = sCore { adresar ->
+        val (c, porad, _) = Otevirac(adresar).restartSRezervaci()
+        val t = c.prodej.zaevidujPropadlouQr(porad, h(10_000), h(0)).ok()
+        val pred = listOf(
+            c.driver.dotazLong("SELECT count(*) FROM cislo_dokladu"),
+            c.driver.dotazLong("SELECT count(*) FROM trzba"),
+            c.driver.dotazLong("SELECT count(*) FROM udalost"),
+        )
+        for (duvod in DuvodBezVazby.entries) {
+            assertEquals(
+                ProdejVysledek.StornoNelze(DuvodStorna.PRODEJ_V_POKLADNE, t.id),
+                c.prodej.vratkaBezVazby(h(1_000), ZpusobVraceni.PREVOD, duvod, porad),
+                "$duvod",
+            )
+        }
+        // nové číslo samo: týž prodej
+        assertEquals(
+            ProdejVysledek.StornoNelze(DuvodStorna.PRODEJ_V_POKLADNE, t.id),
+            c.prodej.vratkaBezVazby(h(1_000), ZpusobVraceni.PREVOD, DuvodBezVazby.PRODEJ_NEDOSTUPNY, t.poradCis),
+        )
+        val po = listOf(
+            c.driver.dotazLong("SELECT count(*) FROM cislo_dokladu"),
+            c.driver.dotazLong("SELECT count(*) FROM trzba"),
+            c.driver.dotazLong("SELECT count(*) FROM udalost"),
+        )
+        assertEquals(pred, po, "odmítnutí vratky nic nezapíše ani nespotřebuje číslo")
+        // storno s vazbou k nové tržbě jde a hlídá zbytek celé tržby (10 000)
+        c.prodej.storno(t.id, h(1_000), ZpusobVraceni.PREVOD).ok()
+        assertEquals(
+            ProdejVysledek.StornoNelze(DuvodStorna.PREVYSUJE_ZBYTEK),
+            c.prodej.storno(t.id, h(9_001), ZpusobVraceni.PREVOD),
+        )
+        c.prodej.storno(t.id, h(9_000), ZpusobVraceni.PREVOD).ok()
+        overInvariantRady(c.driver)
+    }
+
+    /** Odmítnutá i ještě nevyřízená QR po restartu (bez tržby) → `CISLO_TETO_POKLADNY` (kontrolor-eet). */
+    @Test
+    fun vratkaSPropadlymCislemBezTrzby() = sCore { adresar ->
+        val (c, porad, _) = Otevirac(adresar).restartSRezervaci()
+        val cislo = ProdejVysledek.StornoNelze(DuvodStorna.CISLO_TETO_POKLADNY)
+        // nevyřízená: stisk Zaplaceno zapsaný, ani zaevidovaná, ani odmítnutá
+        assertEquals(1, c.upozorneniPropadle().size)
+        assertEquals(
+            cislo,
+            c.prodej.vratkaBezVazby(h(1_000), ZpusobVraceni.HOTOVE, DuvodBezVazby.PRODEJ_NEDOSTUPNY, porad),
+        )
+        c.prodej.odmitniPropadlouQr(porad).ok()
+        assertEquals(
+            cislo,
+            c.prodej.vratkaBezVazby(h(1_000), ZpusobVraceni.HOTOVE, DuvodBezVazby.PRODEJ_NEDOSTUPNY, porad),
+        )
         assertEquals(0L, c.driver.dotazLong("SELECT count(*) FROM trzba"))
     }
 

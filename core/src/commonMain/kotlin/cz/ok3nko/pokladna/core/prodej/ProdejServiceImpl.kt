@@ -12,6 +12,7 @@ import cz.ok3nko.pokladna.core.db.DbZavrenaException
 import cz.ok3nko.pokladna.core.db.PokladnaDb
 import cz.ok3nko.pokladna.core.db.RezimDb
 import cz.ok3nko.pokladna.core.model.Doplnek
+import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import cz.ok3nko.pokladna.core.model.DuvodPropadnuti
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.NovaPolozka
@@ -25,6 +26,7 @@ import cz.ok3nko.pokladna.core.qr.Spayd
 import cz.ok3nko.pokladna.core.rada.KontextProdeje
 import cz.ok3nko.pokladna.core.rada.Predprodej
 import cz.ok3nko.pokladna.core.rada.Prideleni
+import cz.ok3nko.pokladna.core.rada.PrideleniCisla
 import cz.ok3nko.pokladna.core.zarizeni.ZarizeniNeovereneException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -268,13 +270,50 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
 
     // --- T3 ---
 
-    @Suppress("ReturnCount") // neplatný vstup před transakcí
     override suspend fun storno(
         puvodni: TrzbaId,
         castka: Halere,
         zpusob: ZpusobVraceni,
         polozky: List<NovaPolozka>,
         doplnek: Doplnek?,
+    ): ProdejVysledek<NovaTrzba> = zapornaTrzba(castka, zpusob, polozky, doplnek, Vazba.SVazbou(puvodni))
+
+    // --- vratka bez vazby (docs/38 kap. 6) ---
+
+    @Suppress("LongParameterList") // API podle docs/38 kap. 6.1
+    override suspend fun vratkaBezVazby(
+        castka: Halere,
+        zpusob: ZpusobVraceni,
+        duvod: DuvodBezVazby,
+        puvodniPoradCis: String?,
+        polozky: List<NovaPolozka>,
+        doplnek: Doplnek?,
+    ): ProdejVysledek<NovaTrzba> {
+        // formát jako trigger trzba_storno, před transakcí (číslo dokladu se nespotřebuje)
+        if (puvodniPoradCis != null && !ValidaceProdeje.puvodniCisloOk(duvod, puvodniPoradCis)) {
+            return ProdejVysledek.NeplatnyVstup(ChybaVstupu.PuvodniCislo)
+        }
+        return zapornaTrzba(castka, zpusob, polozky, doplnek, Vazba.BezVazby(duvod, puvodniPoradCis))
+    }
+
+    /** Vazba záporné tržby (O10): storno prodeje této DB, nebo vratka bez vazby s důvodem a nepovinným číslem. */
+    private sealed interface Vazba {
+        class SVazbou(val puvodni: TrzbaId) : Vazba
+
+        class BezVazby(val duvod: DuvodBezVazby, val puvodniPoradCis: String?) : Vazba
+    }
+
+    /**
+     * T3 a vratka bez vazby (kap. 5.5, docs/38 kap. 6.2): jedna cesta – vstup před transakcí, pak `prideleni(STORNO)`
+     * se všemi kontrolami prodeje; liší se jen kontrola vazby v transakci a sloupce vazby tržby.
+     */
+    @Suppress("ReturnCount") // neplatný vstup před transakcí
+    private suspend fun zapornaTrzba(
+        castka: Halere,
+        zpusob: ZpusobVraceni,
+        polozky: List<NovaPolozka>,
+        doplnek: Doplnek?,
+        vazba: Vazba,
     ): ProdejVysledek<NovaTrzba> {
         if (!ValidaceProdeje.castkaOk(castka)) return ProdejVysledek.NeplatnyVstup(ChybaVstupu.CastkaMimoRozsah)
         val pravidla = ValidaceProdeje.PravidlaDoplnku(zpusob == ZpusobVraceni.HOTOVE, spropitne = false, null)
@@ -284,20 +323,22 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
         }
         overPredvolby(pol)?.let { return it }
         val celk = -castka.hodnota
-        val castky = if (zpusob == ZpusobVraceni.HOTOVE) {
-            Castky(TypTrzby.STORNO, celk, celk, 0, puvodni.hodnota)
-        } else {
-            Castky(TypTrzby.STORNO, celk, 0, celk, puvodni.hodnota)
-        }
+        val hot = if (zpusob == ZpusobVraceni.HOTOVE) celk else 0
+        val castky = Castky(TypTrzby.STORNO, celk, hot, celk - hot, vazba)
         return transakce {
             var odmitnuta = false
-            val p = with(pc) {
-                prideleni(
-                    UcelCisla.STORNO,
-                    kontrola = { kontrolaStorna(puvodni, castka.hodnota).also { odmitnuta = it.second }.first },
-                    sestavData = data(celk),
-                )
+            val kontrola = { k: KontextProdeje ->
+                when (vazba) {
+                    is Vazba.SVazbou -> {
+                        val (v, puvodniOdmitnuta) = kontrolaStorna(vazba.puvodni, castka.hodnota)
+                        odmitnuta = puvodniOdmitnuta
+                        v
+                    }
+
+                    is Vazba.BezVazby -> kontrolaBezVazby(k, vazba.puvodniPoradCis)
+                }
             }
+            val p = with(pc) { prideleni(UcelCisla.STORNO, kontrola = kontrola, sestavData = data(celk)) }
             poPrideleni(p) { ok ->
                 val id = vlozTrzbu(ok.k, ok.porad, ok.data!!, castky)
                 vlozPolozky(id, pol)
@@ -319,6 +360,37 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
             else -> null
         }
         return duvod?.let { ProdejVysledek.StornoNelze(it) } to (t?.stav_eet == StavEet.ODMITNUTA)
+    }
+
+    /**
+     * Kontrola vratky bez vazby (docs/38 kap. 6.2) v transakci po `predProdejem` (před přidělením čísla):
+     * - prodej k číslu (i propadlé QR zaevidované po restartu řady pod novým číslem) → `PRODEJ_V_POKLADNE` s jeho
+     *   tržbou (storno z Historie); jiné číslo této DB (storno, vratka, QR bez tržby) → `CISLO_TETO_POKLADNY`;
+     *   trigger `trzba_storno` to hlídá taky (fail-closed);
+     * - budoucí číslo vlastní řady (`RRZ` z [k], pořadí nad maximem DB i trezoru) → `PuvodniCislo`: takové číslo tato
+     *   pokladna teprve vydá (i číslo, které by dostala sama vratka). Čísla mezi posledním v DB a trezorem projdou
+     *   (vydala je ztracená DB / restart řady).
+     */
+    private fun PokladnaDb.kontrolaBezVazby(k: KontextProdeje, puvodniPoradCis: String?): ProdejVysledek<Nothing>? {
+        if (puvodniPoradCis == null) return null
+        val prodej = trzbaQueries.prodejKCislu(puvodniPoradCis).executeAsOneOrNull()
+        val teto = trzbaQueries.cisloVTetoDb(puvodniPoradCis).executeAsOne()
+        return when {
+            prodej != null -> ProdejVysledek.StornoNelze(DuvodStorna.PRODEJ_V_POKLADNE, TrzbaId(prodej))
+            teto -> ProdejVysledek.StornoNelze(DuvodStorna.CISLO_TETO_POKLADNY)
+            budouciVlastni(k, puvodniPoradCis) -> ProdejVysledek.NeplatnyVstup(ChybaVstupu.PuvodniCislo)
+            else -> null
+        }
+    }
+
+    /** 10 číslic s prefixem vlastní řady (rok a Z z [k] jako přidělení) a pořadím, které pokladna ještě nevydala. */
+    private fun PokladnaDb.budouciVlastni(k: KontextProdeje, cislo: String): Boolean {
+        val z = k.pokladna.z
+        val prefix = PrideleniCisla.formatPoradCis(k.rok, z, 0).dropLast(DELKA_PORADI)
+        val poradi = cislo.drop(prefix.length)
+        val vlastni = cislo.length == prefix.length + DELKA_PORADI && cislo.startsWith(prefix) &&
+            poradi.all { it in '0'..'9' }
+        return vlastni && poradi.toLong() > with(pc) { maxVydanePoradi(k.rok, z) }
     }
 
     // --- čtení ---
@@ -574,8 +646,8 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
         core.prepocitejNedokonceneQr()
     }
 
-    /** Rozpad tržby: [celk] = `celk_trzba`, [hot] + [qr] = [celk]; [puvodni] jen storno. */
-    private class Castky(val typ: TypTrzby, val celk: Long, val hot: Long, val qr: Long, val puvodni: Long? = null)
+    /** Rozpad tržby: [celk] = `celk_trzba`, [hot] + [qr] = [celk]; [vazba] jen storno (s vazbou nebo bez vazby). */
+    private class Castky(val typ: TypTrzby, val celk: Long, val hot: Long, val qr: Long, val vazba: Vazba? = null)
 
     /** [datTrzby] = `k.ted`, jen QR po restartu čas stisku Zaplaceno (Q3 A). */
     private fun PokladnaDb.vlozTrzbu(
@@ -586,8 +658,16 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
         datTrzby: Long = k.ted,
     ): Long {
         val p = k.pokladna
-        // O10: storno s vazbou nese číslo prodeje (trzba_storno ho vyžaduje; předpoklad převodu N11)
-        val puvodniPorad = c.puvodni?.let { trzbaQueries.podleId(it).executeAsOne().porad_cis }
+        val v = c.vazba
+        val puvodni = (v as? Vazba.SVazbou)?.puvodni?.hodnota
+        val duvodBezVazby = (v as? Vazba.BezVazby)?.duvod
+        // O10: storno s vazbou nese číslo prodeje (trzba_storno ho vyžaduje; předpoklad převodu N11), vratka bez vazby
+        // nepovinné číslo ze vstupu
+        val puvodniPorad = when (v) {
+            null -> null
+            is Vazba.SVazbou -> trzbaQueries.podleId(v.puvodni.hodnota).executeAsOne().porad_cis
+            is Vazba.BezVazby -> v.puvodniPoradCis
+        }
         trzbaQueries.vlozit(
             core.prostredi,
             c.typ,
@@ -600,8 +680,8 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
             c.hot,
             c.qr,
             data,
-            c.puvodni,
-            null,
+            puvodni,
+            duvodBezVazby,
             puvodniPorad,
             k.ted,
         )
@@ -625,5 +705,8 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
     private companion object {
         /** QR dokončena víc než 1 h po přidělení → varování (kontrolor 5). */
         const val POZDE_S = 3_600L
+
+        /** Číslic pořadí v `RRZNNNNNNN` (R8). */
+        const val DELKA_PORADI = 7
     }
 }
