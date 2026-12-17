@@ -73,6 +73,7 @@
     <string name="settings_return_limit_label">Limit (celé Kč)</string>
     <string name="settings_return_limit_save">Uložit</string>
     <string name="settings_return_limit_err_invalid">Zadejte celé číslo, například 1000.</string>
-    <string name="settings_return_limit_err_range">Limit musí být od 1 Kč do 1 000 000 Kč.</string>
+    <string name="settings_return_limit_err_range">Limit musí být od 1&#160;Kč do 1&#160;000&#160;000&#160;Kč.</string>
+    <string name="settings_return_limit_err_locked">V tomto režimu nelze limit měnit.</string>
     <string name="settings_return_limit_err_save">Limit se nepodařilo uložit. Zkuste to znovu.</string>
 </resources>

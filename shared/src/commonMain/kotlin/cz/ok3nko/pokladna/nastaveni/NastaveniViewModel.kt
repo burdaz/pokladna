@@ -34,10 +34,13 @@ class NastaveniViewModel(sestaveni: SestaveniInfo, private val nastaveni: Nastav
         editace.value = EditaceLimitu((uiState.value.limitVratky.hodnota / HALERU_NA_KC).toString())
     }
 
-    /** Přijme jen číslice (nejvýše 7); cokoli jiného se zahodí. */
+    /**
+     * Přijme číslice a oddělovač `,` / `.` (ten při uložení dává `NEPLATNE`, haléře ani tisíce se tiše nespojují);
+     * mezery a ostatní znaky se zahodí.
+     */
     fun zmenText(text: String) {
-        val cisla = text.filter(Char::isDigit).take(MAX_CIFER)
-        editace.update { e -> if (e == null || e.uklada) e else e.copy(text = cisla, chyba = null) }
+        val zadano = text.filter { it.isDigit() || it == ',' || it == '.' }.take(MAX_ZNAKU)
+        editace.update { e -> if (e == null || e.uklada) e else e.copy(text = zadano, chyba = null) }
     }
 
     fun zrusEditaci() {
@@ -46,7 +49,8 @@ class NastaveniViewModel(sestaveni: SestaveniInfo, private val nastaveni: Nastav
 
     fun ulozLimit() {
         val e = editace.value?.takeIf { !it.uklada } ?: return
-        val limit = e.text.toLongOrNull()?.let { Halere(it * HALERU_NA_KC) }
+        // koncový oddělovač se ignoruje; oddělovač s číslicemi za ním je neplatný vstup
+        val limit = e.text.trimEnd(',', '.').toLongOrNull()?.let { Halere(it * HALERU_NA_KC) }
         val chyba = when {
             limit == null -> ChybaLimitu.NEPLATNE
             !NastaveniVratky.platny(limit) -> ChybaLimitu.MIMO_ROZSAH
@@ -66,6 +70,10 @@ class NastaveniViewModel(sestaveni: SestaveniInfo, private val nastaveni: Nastav
                     editace.value = e.copy(chyba = if (mimo) ChybaLimitu.MIMO_ROZSAH else ChybaLimitu.ULOZENI)
                 }
 
+                // jen ověřovací režim nebo nenakonfigurovaná pokladna: opakování nepomůže
+                is ProdejVysledek.JenOvereni, is ProdejVysledek.Nenakonfigurovano ->
+                    editace.value = e.copy(chyba = ChybaLimitu.NELZE_MENIT)
+
                 else -> editace.value = e.copy(chyba = ChybaLimitu.ULOZENI)
             }
         }
@@ -73,6 +81,6 @@ class NastaveniViewModel(sestaveni: SestaveniInfo, private val nastaveni: Nastav
 
     private companion object {
         const val HALERU_NA_KC = 100L
-        const val MAX_CIFER = 7
+        const val MAX_ZNAKU = 12
     }
 }

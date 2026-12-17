@@ -22,6 +22,9 @@ enum class ChybaLimitu {
     /** Mimo 1 Kč – 1 000 000 Kč. */
     MIMO_ROZSAH,
 
-    /** Uložení selhalo (databáze nedostupná, jen ověřování apod.); nic se nezměnilo. */
+    /** Uložení selhalo (databáze nedostupná apod.); nic se nezměnilo, zkusit znovu má smysl. */
     ULOZENI,
+
+    /** Jen ověřovací režim nebo nenakonfigurovaná pokladna: limit nejde měnit, opakování nepomůže. */
+    NELZE_MENIT,
 }

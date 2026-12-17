@@ -187,7 +187,14 @@ private fun PokladnaGraf(navController: NavHostController) {
         composable<Vratka> {
             VratkaRoute(
                 onZpet = { navController.popBackStack() },
-                onDetail = { id -> navController.naDetail(id) },
+                // „Otevřít prodej“: Vratka se z zásobníku odstraní, jinak by po stornu Zpět vedl znovu na vratku
+                // ke stejnému prodeji
+                onDetail = { id ->
+                    navController.navigate(HistorieDetail(id)) {
+                        popUpTo<Vratka> { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
                 // vratka vznikla: Potvrzení nad Historií (obrazovka vratky se odstraní)
                 // nadpis a důvod vratky odvozuje Potvrzení z tržby (ne z trasy)
                 onPotvrzeni = { id, _ ->

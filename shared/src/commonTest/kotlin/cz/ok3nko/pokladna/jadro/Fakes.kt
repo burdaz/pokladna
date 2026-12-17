@@ -353,9 +353,19 @@ class FakeNastaveni : NastaveniPokladny {
     var nastavLimitVysledek: ProdejVysledek<Unit> = ProdejVysledek.Ok(Unit)
     val ulozeneLimity = mutableListOf<Halere>()
 
-    override suspend fun limitVratkyBezDokladu(): Halere = limitVratky
+    /** Čtení limitu vyhodí výjimku (kontrakt core to nedělá; ověřuje obranu `shared`). */
+    var chybaCteniLimitu = false
+
+    /** Je-li nastaveno, zápis limitu čeká, dokud se nedokončí. */
+    var branaZapisuLimitu: CompletableDeferred<Unit>? = null
+
+    override suspend fun limitVratkyBezDokladu(): Halere {
+        check(!chybaCteniLimitu) { "čtení selhalo" }
+        return limitVratky
+    }
 
     override suspend fun nastavLimitVratkyBezDokladu(limit: Halere): ProdejVysledek<Unit> {
+        branaZapisuLimitu?.await()
         ulozeneLimity += limit
         if (nastavLimitVysledek is ProdejVysledek.Ok) limitVratky = limit
         return nastavLimitVysledek

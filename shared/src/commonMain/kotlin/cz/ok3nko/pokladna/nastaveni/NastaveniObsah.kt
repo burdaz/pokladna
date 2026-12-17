@@ -31,6 +31,7 @@ import cz.ok3nko.pokladna.resources.presets_row_title
 import cz.ok3nko.pokladna.resources.seller_row_hint
 import cz.ok3nko.pokladna.resources.seller_row_title
 import cz.ok3nko.pokladna.resources.settings_return_limit_err_invalid
+import cz.ok3nko.pokladna.resources.settings_return_limit_err_locked
 import cz.ok3nko.pokladna.resources.settings_return_limit_err_range
 import cz.ok3nko.pokladna.resources.settings_return_limit_err_save
 import cz.ok3nko.pokladna.resources.settings_return_limit_hint
@@ -162,6 +163,7 @@ private fun textChyby(c: ChybaLimitu) = when (c) {
     ChybaLimitu.NEPLATNE -> Res.string.settings_return_limit_err_invalid
     ChybaLimitu.MIMO_ROZSAH -> Res.string.settings_return_limit_err_range
     ChybaLimitu.ULOZENI -> Res.string.settings_return_limit_err_save
+    ChybaLimitu.NELZE_MENIT -> Res.string.settings_return_limit_err_locked
 }
 
 /** Řádek nastavení: titulek, popis a šipka; celý řádek je cíl (≥ 64 dp). */

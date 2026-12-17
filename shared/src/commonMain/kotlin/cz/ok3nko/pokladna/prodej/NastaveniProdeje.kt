@@ -3,10 +3,12 @@ package cz.ok3nko.pokladna.prodej
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.nastaveni.NastaveniVratky
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.jadro.Jadro
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,34 +49,43 @@ class NastaveniProdejeDocasne : NastaveniProdeje
 
 /**
  * [NastaveniProdeje] nad `core.nastaveni` aktuálně otevřeného jádra: limit se načte při každém otevření jádra
- * a po uložení se aktualizuje. Při neotevřeném jádru platí výchozí hodnota.
+ * a po uložení se aktualizuje. Při neotevřeném jádru platí výchozí hodnota. Zápis i aktualizace běží v aplikačním
+ * [scope] (zrušení ViewModelu je nepřeruší).
  */
-class NastaveniProdejeJadro(private val zdroj: ZdrojJadra, scope: CoroutineScope) : NastaveniProdeje {
+class NastaveniProdejeJadro(private val zdroj: ZdrojJadra, private val scope: CoroutineScope) : NastaveniProdeje {
     private val aktualni = MutableStateFlow(NastaveniProdeje.VYCHOZI_LIMIT_VRATKY)
     override val limitVratkyBezDokladu: StateFlow<Halere> = aktualni.asStateFlow()
 
     init {
         scope.launch {
             zdroj.stav.collectLatest { s ->
-                aktualni.value = if (s is StavJadra.Otevreno) {
-                    try {
-                        s.jadro.nastaveni.limitVratkyBezDokladu()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
-                        NastaveniProdeje.VYCHOZI_LIMIT_VRATKY
-                    }
-                } else {
-                    NastaveniProdeje.VYCHOZI_LIMIT_VRATKY
-                }
+                aktualni.value = if (s is StavJadra.Otevreno) nacti(s.jadro) else NastaveniProdeje.VYCHOZI_LIMIT_VRATKY
             }
         }
     }
 
+    /** Chyba čtení = výchozí hodnota (R10). */
+    private suspend fun nacti(jadro: Jadro): Halere = try {
+        jadro.nastaveni.limitVratkyBezDokladu()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
+        NastaveniProdeje.VYCHOZI_LIMIT_VRATKY
+    }
+
     override suspend fun nastavLimitVratkyBezDokladu(limit: Halere): ProdejVysledek<Unit> {
         val jadro = (zdroj.stav.value as? StavJadra.Otevreno)?.jadro ?: return ProdejVysledek.Nenakonfigurovano
-        val v = jadro.nastaveni.nastavLimitVratkyBezDokladu(limit)
-        if (v is ProdejVysledek.Ok) aktualni.value = limit
-        return v
+        return scope.async {
+            val v = jadro.nastaveni.nastavLimitVratkyBezDokladu(limit)
+            if (v is ProdejVysledek.Ok) {
+                // jádro se mezitím mohlo vyměnit: hodnota patří jen tomu, do kterého se zapsalo
+                val soucasne = (zdroj.stav.value as? StavJadra.Otevreno)?.jadro
+                when {
+                    soucasne === jadro -> aktualni.value = limit
+                    soucasne != null -> aktualni.value = nacti(soucasne)
+                }
+            }
+            v
+        }.await()
     }
 }

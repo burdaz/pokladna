@@ -5,13 +5,16 @@ import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.log.Logovani
+import cz.ok3nko.pokladna.di.NAZEV_SCOPE_APLIKACE
+import cz.ok3nko.pokladna.jadro.FakeZdroj
+import cz.ok3nko.pokladna.jadro.ZdrojJadra
 import cz.ok3nko.pokladna.nastaveni.NastaveniViewModel
-import cz.ok3nko.pokladna.prodej.NastaveniProdeje
-import cz.ok3nko.pokladna.prodej.NastaveniProdejeDocasne
 import cz.ok3nko.pokladna.ui.prostredi.ChybaProstrediViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -72,8 +75,10 @@ class ProvedStartTest {
                 udalosti += "platformniModul:${stav::class.simpleName}:${logovani != null}"
                 module {
                     if (logovani != null) single { logovani }
-                    // Nastavení potřebuje NastaveniProdeje nad relací (platformní služby tu nejsou)
-                    single<NastaveniProdeje> { NastaveniProdejeDocasne() }
+                    // ZdrojJadra je jinak nad relací a aplikační scope dodává modul prostředí (platformní služby tu
+                    // nejsou): skutečná vazba NastaveniProdejeJadro zůstává
+                    single<ZdrojJadra> { FakeZdroj() }
+                    single(NAZEV_SCOPE_APLIKACE) { CoroutineScope(SupervisorJob() + Dispatchers.Unconfined) }
                 }
             },
             spustKoin = { moduly: List<Module> ->
