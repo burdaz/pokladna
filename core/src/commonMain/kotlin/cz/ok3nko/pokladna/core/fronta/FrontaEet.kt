@@ -88,8 +88,8 @@ internal class FrontaEet(
     internal val verze: Int get() = p.verzeAplikace
     internal val repo = RepozitarFronty(zapis, brana, db, hodiny::ted, p.verzeAplikace, n.nahoda, hlidani, logger)
 
-    /** B-2 (kap. 10.2): vyhodnoceno jednou při vzniku fronty. */
-    private val politika0: Blokace? = PolitikaProstredi.vyhodnot(prostredi, rezim)
+    /** B-2 (kap. 10.2): vyhodnoceno jednou při vzniku fronty; otevřená brána jen v testu (docs/37 kap. 10.3). */
+    private val politika0: Blokace? = PolitikaProstredi.vyhodnot(prostredi, rezim, n.branaB2OtevrenaTest)
 
     /** Trvalé `PROSTREDI_NEPOVOLENO` v paměti (odesílač jiného prostředí, IAE z `vytvor`, cizí alias – bz 12). */
     @Volatile
@@ -782,6 +782,7 @@ internal class FrontaEet(
             val tedOdpovedi = hodiny.ted()
             val monoOdpovedi = hodiny.monotonicMs()
             val podpisOveren: Boolean? = zdrojOvereni.overeno(o)
+            logPodpisuOdpovedi(log, o, podpisOveren)
             val v = Klasifikace.vyhodnot(o, zprava.uuidZpravy, prostredi, podpisOveren)
             val prijeti = (v as? Vysledek.Prijato)?.let {
                 PrijetiFs(

@@ -48,6 +48,31 @@
 
 ---
 
+## 0a. Implementace PR 1a, 1b, 2 – odchylky a rozhodnutí (16.–17. 12. 2026)
+
+Rozhodnuto doporučenou variantou (nemění chování vůči EET), k potvrzení autorem:
+
+- **PR 1a:** věrný režim `MiniXml` odmítá relativní URI NS (v `ExcC14n` → `null`) a `]]>` v textu; API `XmlElement.atribut(namespaceUri, localName)`, `nsVRozsahu(prefix)`; kontroly podpisu jen přes ně.
+- **PR 1b:**
+  - `Overen`/`JineProstredi`: `uuidZpravy: String` (povinné; chybí-li v podepsaném Body → `Neoveren(STRUKTURA)`), rovnost podle hodnot, `internal constructor`, bez `copy`.
+  - Nepodepsané potvrzení bez `Header` → `STRUKTURA` (ne `CHYBI`); token, který není X.509 DER → `CERTIFIKAT`.
+  - Profil přísnější v atributech než kap. 4.2 (Envelope, Header, Signature, … bez atributů; jiné `Id` než `wsu:Id` → `STRUKTURA`).
+  - Podpis certifikátu vydavatelem SHA-256/384/512 PKCS#1 (parametry NULL nebo chybí), PSS ne; O i v BMPString.
+  - Výběr kotvy: všechny kotvy se shodným subjektem a AKI = SKI, první s úspěšným podpisem a platností k `dat_prij`.
+  - `KotvyFs.VYCHOZI`: nenačtená vestavěná kotva = chyba programu → `Neoveren(INTERNI)`; `ZAKAZANE_OTISKY` se normalizují, jiný formát = výjimka.
+  - Subjekt s `givenName`/`surname`/`pseudonym` → `SUBJEKT` (osobní certifikáty).
+  - `eet` nemá logger – diagnostika v `Neoveren.detail` (očištěno, ≤ 120 znaků); log je v `core` (PR 2).
+  - DER kotev mimo git (`.gitignore *.der`); mezilehlá v `KotvyFs.kt` (Base64), kořen jen v testech; vektory `gen_xsw_vectors.py` (efemérní klíče – regenerace = nové review, `--kontrola`).
+- **PR 2:**
+  - `Z_EET` přesně podle kap. 8.2 + `r.uuidZpravy != null`; **bez kontroly času `dat_prij`** (navržená dolní mez `dat_trzby − 24 h` byla odstraněna – rozpor s EET: FS přijímá budoucí `dat_trzby` s varováním 4 a kontrola by vypnula hlídání hodin napřed; `ke` Z1, `op` 1).
+  - `podpis_overen` jen u pokusu `PRIJATO` (t5), u ostatních včetně `PODPIS_NEOVEREN` a replaye NULL (`op` 6).
+  - Texty pokusu: `podpis: <DuvodNeovereni>[ <detail>]`, `podpis: NESOUHLAS` (Overen s jinými hodnotami), `podpis: JINE_PROSTREDI …`; log W (důvod, detail, 16 znaků otisku; nikdy POK, UUID, EIČ, Data).
+  - Test-only `NastaveniFronty.branaB2OtevrenaTest` → `PolitikaProstredi.vyhodnot(…, otevrenaTest)`; produkce vždy bez parametru (Z18 hlídá `NastaveniFronty(` s argumenty; vlastní pravidlo pro třetí parametr není – CI se nezpřísňuje).
+
+**Zbytkové riziko doplněné k kap. 11:** zpětné datování `dat_prij` klíčem **prošlého** certifikátu GFŘ (platnost se měří k podepsanému `dat_prij`) – **přijato, schváleno autorem 17. 12. 2026 (Q-B2-1 A)**; nouzová cesta `ZAKAZANE_OTISKY` (aktualizace aplikace). Zamítnutá alternativa B: dolní mez z `min(dat_trzby, čas odeslání) − 24 h` s vlastním textem `podpis: DAT_PRIJ` (`op`).
+
+**Pro dokumentaristu (kap. 16):** kap. 8.1 (`uuidZpravy: String`, log v `core`), 8.2 (`r.uuidZpravy != null`, `podpis_overen` jen `PRIJATO`, texty, `branaB2OtevrenaTest`), 8.3 (PRODUKCE `Neoveren` → `podpis_overen` NULL); `17` kap. 1, 2, 5; `19` B-4 bod 1 (Public CA/RSA 06/2022 je mezilehlá); `18` kap. 3.8 a `01` ř. 141 (SEM s. 44 „Klient ověřuje podpis odpovědi“); `01` kap. 5.3 (potvrzení PG je podepsané); `28` kap. 10.3; šablona PR a `11` (`gen_c14n_vectors.py --kontrola`, `gen_xsw_vectors.py --kontrola`).
+
 ## 1. Kontext a rozsah
 
 ### 1.1 Proč

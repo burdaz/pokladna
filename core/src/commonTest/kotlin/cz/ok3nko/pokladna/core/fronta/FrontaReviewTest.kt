@@ -167,8 +167,8 @@ class FrontaReviewTest {
     }
 
     /**
-     * bz 1 (cílené ověření): i v PRODUKCI dostane fronta přesně instanci ze `zdrojOvereniPro(PRODUKCE)`. Dnes je test
-     * slabý (obě prostředí vrací `VYCHOZI`); požadavek fáze 5 je v KDoc `zdrojOvereniPro` (stabilní instance).
+     * bz 1 (cílené ověření): i v PRODUKCI dostane fronta přesně instanci ze `zdrojOvereniPro(PRODUKCE)` – od fáze 5
+     * stabilní instance jiná než `VYCHOZI` (docs/37 kap. 8.2, `ZdrojOvereniTest`).
      */
     @Test
     fun otevriPredaZdrojOvereniProVProdukci() = sCore { a ->
