@@ -220,19 +220,33 @@ class QrPoRestartuTest {
             c.driver.dotazLong("SELECT count(*) FROM udalost"),
         )
         assertEquals(pred, po, "odmítnutí vratky nic nezapíše ani nespotřebuje číslo")
-        // storno s vazbou k nové tržbě jde (zbytek celé tržby)
+        // storno s vazbou k nové tržbě jde a hlídá zbytek celé tržby (10 000)
         c.prodej.storno(t.id, h(1_000), ZpusobVraceni.PREVOD).ok()
+        assertEquals(
+            ProdejVysledek.StornoNelze(DuvodStorna.PREVYSUJE_ZBYTEK),
+            c.prodej.storno(t.id, h(9_001), ZpusobVraceni.PREVOD),
+        )
+        c.prodej.storno(t.id, h(9_000), ZpusobVraceni.PREVOD).ok()
         overInvariantRady(c.driver)
     }
 
+    /** Odmítnutá i ještě nevyřízená QR po restartu (bez tržby) → `CISLO_TETO_POKLADNY` (kontrolor-eet). */
     @Test
-    fun vratkaSOdmitnutymPropadlymCislem() = sCore { adresar ->
+    fun vratkaSPropadlymCislemBezTrzby() = sCore { adresar ->
         val (c, porad, _) = Otevirac(adresar).restartSRezervaci()
-        c.prodej.odmitniPropadlouQr(porad).ok()
+        val cislo = ProdejVysledek.StornoNelze(DuvodStorna.CISLO_TETO_POKLADNY)
+        // nevyřízená: stisk Zaplaceno zapsaný, ani zaevidovaná, ani odmítnutá
+        assertEquals(1, c.upozorneniPropadle().size)
         assertEquals(
-            ProdejVysledek.StornoNelze(DuvodStorna.CISLO_TETO_POKLADNY),
+            cislo,
             c.prodej.vratkaBezVazby(h(1_000), ZpusobVraceni.HOTOVE, DuvodBezVazby.PRODEJ_NEDOSTUPNY, porad),
         )
+        c.prodej.odmitniPropadlouQr(porad).ok()
+        assertEquals(
+            cislo,
+            c.prodej.vratkaBezVazby(h(1_000), ZpusobVraceni.HOTOVE, DuvodBezVazby.PRODEJ_NEDOSTUPNY, porad),
+        )
+        assertEquals(0L, c.driver.dotazLong("SELECT count(*) FROM trzba"))
     }
 
     /** Q4: upozornění se odvozuje z DB – přežije restart aplikace (nová instance) a zmizí po zaevidování. */

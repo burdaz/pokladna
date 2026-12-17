@@ -994,7 +994,7 @@ suspend fun prodejHotove(polozky, celkem, doplnek) = validace(…) ?: transakce(
 
 Bez technické vazby v Datech. Storno přes rok je povolené (N11).
 
-**Vratka bez vazby (C3, O10; `38` kap. 6):** `ProdejService.vratkaBezVazby(castka, zpusob, duvod, puvodniPoradCis?, polozky, doplnek?)` jde sdílenou cestou `transakce` → `prideleni(STORNO, kontrola, …)` → `poPrideleni` → `poVznikuTrzby`, tedy stejné kontroly jako prodej a storno (čas, zařízení, B-2, restart řady, `JenOvereni`, vyčerpání řady) a číslo účelu `STORNO` v téže řadě. Místo kroku 2: formát `puvodniPoradCis` ve vstupu (`ChybaVstupu.PuvodniCislo`) a v transakci kontrola čísla (prodej této DB → `StornoNelze(PRODEJ_V_POKLADNE)`, jiné číslo této DB → `CISLO_TETO_POKLADNY`). Zápis: `puvodni_trzba_id = NULL`, `duvod_bez_vazby`, `puvodni_porad_cis`; `PuvodniOdmitnuta` se neuplatní. Limit částky core nemá (jen dialog v UI).
+**Vratka bez vazby (C3, O10; `38` kap. 6):** `ProdejService.vratkaBezVazby(castka, zpusob, duvod, puvodniPoradCis?, polozky, doplnek?)` jde sdílenou cestou `transakce` → `prideleni(STORNO, kontrola, …)` → `poPrideleni` → `poVznikuTrzby`, tedy stejné kontroly jako prodej a storno (čas, zařízení, B-2, restart řady, `JenOvereni`, vyčerpání řady) a číslo účelu `STORNO` v téže řadě. Místo kroku 2: formát `puvodniPoradCis` ve vstupu (`ChybaVstupu.PuvodniCislo`) a v transakci kontrola čísla (prodej k číslu – i propadlé QR zaevidované po restartu pod novým číslem (audit `QR_PO_RESTARTU`) → `StornoNelze(PRODEJ_V_POKLADNE, prodej = id tržby)`, jiné číslo této DB → `CISLO_TETO_POKLADNY`). Zápis: `puvodni_trzba_id = NULL`, `duvod_bez_vazby`, `puvodni_porad_cis`; `PuvodniOdmitnuta` se neuplatní. Limit částky core nemá (jen dialog v UI).
 
 ### 5.6 Data
 

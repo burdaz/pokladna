@@ -88,9 +88,10 @@ interface ProdejService {
      *
      * [puvodniPoradCis] nepovinné: u PRODEJ_NEDOSTUPNY 10 číslic, u JINE_ZARIZENI `porad_cis` podle XSD (1–25 znaků
      * `[0-9a-zA-Z.,:;/#_ -]`), jinak [ChybaVstupu.PuvodniCislo] (prázdný řetězec také; bez čísla = `null`); totéž
-     * u budoucího čísla vlastní řady (rok a Z pokladny, pořadí nad posledním vydaným podle DB i trezoru). Je-li číslo
-     * prodejem v této DB, vrátí [ProdejVysledek.StornoNelze] s [DuvodStorna.PRODEJ_V_POKLADNE] – UI nabídne storno
-     * z Historie; jiné číslo této DB (storno, vratka, QR, číslo bez tržby) → [DuvodStorna.CISLO_TETO_POKLADNY].
+     * u budoucího čísla vlastní řady (rok a Z pokladny, pořadí nad posledním vydaným podle DB i trezoru). Je-li k číslu
+     * prodej v této DB (číslo prodeje, nebo propadlé QR zaevidované po restartu řady pod novým číslem), vrátí
+     * [ProdejVysledek.StornoNelze] s [DuvodStorna.PRODEJ_V_POKLADNE] a tržbou v `prodej` – UI otevře Detail a nabídne
+     * storno; jiné číslo této DB (storno, vratka, QR bez tržby) → [DuvodStorna.CISLO_TETO_POKLADNY].
      * Odmítnutí číslo dokladu nespotřebuje. Limit částky core nemá (jen měkké varování v UI).
      */
     @Suppress("LongParameterList") // API podle docs/38 kap. 6.1 (vazba, důvod a číslo + parametry storna)

@@ -162,9 +162,11 @@ suspend fun vratkaBezVazby(
 - **Vstup** (před transakcí, číslo se nespotřebuje): `castka` jako storno (`CastkaMimoRozsah`), položky a doplněk
   jako storno (doplněk jen `Zaokrouhleni` u `HOTOVE`); `puvodniPoradCis` formát podle důvodu jako trigger
   `trzba_storno` → nová `ChybaVstupu.PuvodniCislo` (prázdný řetězec = chyba, ne `null`).
-- **V transakci** (`kontrola` po `predProdejem`): číslo `puvodniPoradCis` existuje v této DB (`trzba` nebo
-  `cislo_dokladu`) → `StornoNelze(DuvodStorna.PRODEJ_V_POKLADNE)` – UI nabídne storno z Historie (s vazbou a zbytkem).
-  Trigger to hlídá taky (fail-closed), ale typovaný výsledek je pro UI.
+- **V transakci** (`kontrola` po `predProdejem`): k číslu `puvodniPoradCis` je prodej (tržba `PRODEJ` s tímto číslem,
+  nebo propadlé QR zaevidované po restartu řady pod novým číslem – audit `QR_PO_RESTARTU 'porad=<nové>;puvodni=<P>'`)
+  → `StornoNelze(DuvodStorna.PRODEJ_V_POKLADNE, prodej = id tržby)` – UI otevře Detail a nabídne storno s vazbou
+  a zbytkem; jiné číslo této DB (`trzba` nebo `cislo_dokladu`) → `CISLO_TETO_POKLADNY`. Trigger to hlídá taky
+  (fail-closed), ale typovaný výsledek je pro UI.
 - **Zápis:** `typ = STORNO`, `celk_trzba = −castka`, rozpad podle `zpusob` (HOTOVE → `castka_hotove`, PREVOD →
   `castka_qr`), `puvodni_trzba_id = NULL`, `duvod_bez_vazby = duvod`, `puvodni_porad_cis` dle vstupu. Data zprávy
   stejná jako u storna (bez vazby u FS, `17` kap. 7). Varování `PuvodniOdmitnuta` se neuplatní.
@@ -181,7 +183,9 @@ prodejem, `ucel = STORNO`, `data_xml` se záporným `celk_trzba`), okamžitý pr
 `PRODEJ_V_POKLADNE` (číslo vlastního prodeje i vlastního propadlého čísla); každá chybová větev kontrol
 (`NeverohodnyCas`, `ZarizeniNeovereno`, B-2 `ProstrediNepovoleno` v PRODUKCI, `RestartRady`, `JenOvereni`) = nic se
 nezměnilo (žádné číslo, tržba ani pokus); položky a doplněk (`Zaokrouhleni` u PREVOD odmítnut); historie: řádek
-`bezVazby = true`, detail s důvodem a číslem; uzávěrka `vratky_bez_vazby`.
+`bezVazby = true`, detail s důvodem a číslem; uzávěrka `vratky_bez_vazby`. `QrPoRestartuTest`: propadlé QR číslo
+zaevidované pod novým → `PRODEJ_V_POKLADNE` s tržbou nového čísla, storno s vazbou a zbytkem; odmítnutá
+i nevyřízená QR po restartu (bez tržby) → `CISLO_TETO_POKLADNY`.
 
 ### 6.4 Ponecháno
 
@@ -196,8 +200,11 @@ nezměnilo (žádné číslo, tržba ani pokus); položky a doplněk (`Zaokrouhl
   (ztracená DB), v téže řadě je pak zastaví `RestartRady` při přidělení; jiné Z a roky projdou. Vědomě ponecháno:
   vlastní Z s **budoucím rokem** (např. `28Z…` v roce 2027) – překlep o rok dopředu je nepravděpodobný a párování
   N11 je konzervativní; únikem je vratka bez čísla.
-- `PRODEJ_V_POKLADNE` jen pro číslo prodeje této DB (→ storno z Historie); jiné číslo této DB (propadlé QR, storno,
-  vratka) → `CISLO_TETO_POKLADNY` (vratku s ním nelze, UI nabídne vratku bez čísla).
+- `PRODEJ_V_POKLADNE` (s id tržby) jen pro prodej k číslu (→ Detail, storno z Historie): číslo prodeje této DB, nebo
+  propadlé QR zaevidované po restartu řady pod novým číslem (oprava po kontrolor-eet U4, 17. 12. 2026: zákazník zná jen
+  VS z výpisu; jinak by vratka bez čísla obešla storno s vazbou a zbytek). Jiné číslo této DB (storno, vratka,
+  zrušené/odmítnuté/nevyřízené QR bez tržby) → `CISLO_TETO_POKLADNY` (vratku s ním nelze, UI nabídne vratku bez
+  čísla; u nevyřízené QR po restartu UI může napovědět „nejdřív vyřiďte zaplacenou QR“ – U4).
 - **Zadání pro U4 (kontrolor-eet):** dialog nad limitem připomene, že vratka musí odpovídat skutečně vráceným penězům
   (PP str. 25), a nabídne zadání čísla původního dokladu (prokazatelnost); `PRODEJ_V_POKLADNE` vede na storno
   z Historie; vratku bez čísla UI nenabízí automaticky jako cestu po `PREVYSUJE_ZBYTEK`.
