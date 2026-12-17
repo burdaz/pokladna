@@ -264,12 +264,22 @@ SELECT (SELECT coalesce(sum(celk_trzba), 0) FROM trzba WHERE puvodni_trzba_id = 
           AND puvodni_porad_cis = (SELECT porad_cis FROM trzba WHERE id = :id));
 
 -- Vratka bez vazby (docs/38 kap. 6.2): číslo původního prodeje je v této DB (tržba nebo číslo dokladu) jako
--- v trzba_storno; prodej = tržba typu PRODEJ (PRODEJ_V_POKLADNE), jinak CISLO_TETO_POKLADNY. Trigger zůstává
--- pojistkou. Jen čtení.
+-- v trzba_storno → CISLO_TETO_POKLADNY, není-li to prodej (prodejKCislu). Trigger zůstává pojistkou. Jen čtení.
 cisloVTetoDb:
-SELECT EXISTS (SELECT 1 FROM trzba WHERE porad_cis = :poradCis AND typ = 'PRODEJ') AS prodej,
-       EXISTS (SELECT 1 FROM trzba WHERE porad_cis = :poradCis)
-    OR EXISTS (SELECT 1 FROM cislo_dokladu WHERE porad_cis = :poradCis) AS teto;
+SELECT EXISTS (SELECT 1 FROM trzba WHERE porad_cis = :poradCis)
+    OR EXISTS (SELECT 1 FROM cislo_dokladu WHERE porad_cis = :poradCis);
+
+-- Vratka bez vazby: tržba prodeje k číslu (PRODEJ_V_POKLADNE → storno s vazbou z Detailu). Buď prodej s tímto
+-- číslem, nebo propadlé QR zaevidované po restartu řady pod novým číslem (audit QR_PO_RESTARTU
+-- 'porad=<nové>;puvodni=<propadlé>', docs/25 kap. 0.9) – zákazník zná jen propadlé číslo (VS z výpisu; kontrolor-eet
+-- U4, docs/38 kap. 6.4). Větve se vylučují (propadlé QR číslo tržbu nemá). Jen čtení.
+prodejKCislu:
+SELECT id FROM trzba WHERE porad_cis = :poradCis AND typ = 'PRODEJ'
+UNION ALL
+SELECT t.id FROM udalost u JOIN trzba t ON t.porad_cis = substr(u.detail, 7, 10)
+WHERE u.typ = 'QR_PO_RESTARTU' AND substr(u.detail, 1, 6) = 'porad=' AND substr(u.detail, -10) = :poradCis
+  AND t.typ = 'PRODEJ'
+LIMIT 1;
 
 -- review 5b (kontrolor M4): neodeslané tržby s jiným EIČ než nové (i po dvou změnách EIČ za sebou)
 neodeslaneEic:

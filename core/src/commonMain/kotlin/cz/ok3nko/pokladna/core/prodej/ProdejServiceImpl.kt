@@ -364,18 +364,20 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
 
     /**
      * Kontrola vratky bez vazby (docs/38 kap. 6.2) v transakci po `predProdejem` (před přidělením čísla):
-     * - číslo v této DB: prodej → `PRODEJ_V_POKLADNE` (storno z Historie), jiné číslo (storno, vratka, QR, bez tržby)
-     *   → `CISLO_TETO_POKLADNY`; trigger `trzba_storno` to hlídá taky (fail-closed);
+     * - prodej k číslu (i propadlé QR zaevidované po restartu řady pod novým číslem) → `PRODEJ_V_POKLADNE` s jeho
+     *   tržbou (storno z Historie); jiné číslo této DB (storno, vratka, QR bez tržby) → `CISLO_TETO_POKLADNY`;
+     *   trigger `trzba_storno` to hlídá taky (fail-closed);
      * - budoucí číslo vlastní řady (`RRZ` z [k], pořadí nad maximem DB i trezoru) → `PuvodniCislo`: takové číslo tato
      *   pokladna teprve vydá (i číslo, které by dostala sama vratka). Čísla mezi posledním v DB a trezorem projdou
      *   (vydala je ztracená DB / restart řady).
      */
     private fun PokladnaDb.kontrolaBezVazby(k: KontextProdeje, puvodniPoradCis: String?): ProdejVysledek<Nothing>? {
         if (puvodniPoradCis == null) return null
-        val c = trzbaQueries.cisloVTetoDb(puvodniPoradCis).executeAsOne()
+        val prodej = trzbaQueries.prodejKCislu(puvodniPoradCis).executeAsOneOrNull()
+        val teto = trzbaQueries.cisloVTetoDb(puvodniPoradCis).executeAsOne()
         return when {
-            c.prodej -> ProdejVysledek.StornoNelze(DuvodStorna.PRODEJ_V_POKLADNE)
-            c.teto -> ProdejVysledek.StornoNelze(DuvodStorna.CISLO_TETO_POKLADNY)
+            prodej != null -> ProdejVysledek.StornoNelze(DuvodStorna.PRODEJ_V_POKLADNE, TrzbaId(prodej))
+            teto -> ProdejVysledek.StornoNelze(DuvodStorna.CISLO_TETO_POKLADNY)
             budouciVlastni(k, puvodniPoradCis) -> ProdejVysledek.NeplatnyVstup(ChybaVstupu.PuvodniCislo)
             else -> null
         }

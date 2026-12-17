@@ -210,13 +210,13 @@ class VratkaBezVazbyDoplnekTest {
     fun playgroundHraniceMaxima() = sCore { adresar ->
         val c = Otevirac(adresar).prodejni()
         c.prodej.prodejHotove(emptyList(), h(1_000)).ok()
-        c.prodej.prodejHotove(emptyList(), h(1_000)).ok()
+        val p2 = c.prodej.prodejHotove(emptyList(), h(1_000)).ok()
         val chyba = ProdejVysledek.NeplatnyVstup(ChybaVstupu.PuvodniCislo)
         for (porad in listOf("2700000003", "2700000050", "2709999999")) {
             assertEquals(chyba, c.vratka(puvodni = porad), porad)
         }
         assertEquals(
-            ProdejVysledek.StornoNelze(DuvodStorna.PRODEJ_V_POKLADNE),
+            ProdejVysledek.StornoNelze(DuvodStorna.PRODEJ_V_POKLADNE, p2.id),
             c.vratka(puvodni = "2700000002"),
             "max řady je prodej",
         )
@@ -240,7 +240,7 @@ class VratkaBezVazbyDoplnekTest {
         assertEquals("2710000001", p.poradCis)
         val chyba = ProdejVysledek.NeplatnyVstup(ChybaVstupu.PuvodniCislo)
         assertEquals(chyba, c.vratka(puvodni = "2710000002"))
-        assertEquals(ProdejVysledek.StornoNelze(DuvodStorna.PRODEJ_V_POKLADNE), c.vratka(puvodni = "2710000001"))
+        assertEquals(ProdejVysledek.StornoNelze(DuvodStorna.PRODEJ_V_POKLADNE, p.id), c.vratka(puvodni = "2710000001"))
         val v = c.vratka(puvodni = "2700000009").ok()
         assertEquals("2710000002", v.poradCis)
         assertEquals(ProdejVysledek.StornoNelze(DuvodStorna.CISLO_TETO_POKLADNY), c.vratka(puvodni = "2710000002"))
@@ -264,7 +264,7 @@ class VratkaBezVazbyDoplnekTest {
         o.hodiny.cas = EetFormat.parseDateTime("2028-01-01T00:30:00+01:00")!!
         assertEquals(1_830_295_800L, o.hodiny.cas, "2027-12-31T23:30:00Z")
         assertEquals(ProdejVysledek.NeplatnyVstup(ChybaVstupu.PuvodniCislo), c.vratka(puvodni = "2800000001"))
-        assertEquals(ProdejVysledek.StornoNelze(DuvodStorna.PRODEJ_V_POKLADNE), c.vratka(puvodni = "2700000001"))
+        assertEquals(ProdejVysledek.StornoNelze(DuvodStorna.PRODEJ_V_POKLADNE, p.id), c.vratka(puvodni = "2700000001"))
         val v = c.vratka(puvodni = "2700000002").ok()
         assertEquals("2800000001", v.poradCis)
         val data = c.dataXml(v.id.hodnota)
@@ -325,7 +325,9 @@ class VratkaBezVazbyDoplnekTest {
                     vratky.awaitAll()
                 }
             }
-            assertTrue(vysledky.all { it in ocekavane }, "$cil: $vysledky")
+            // PRODEJ_V_POKLADNE nese id prodeje, které se v souběhu předem nezná – porovnává se důvod
+            val bezId = vysledky.map { if (it is ProdejVysledek.StornoNelze) it.copy(prodej = null) else it }
+            assertTrue(bezId.all { it in ocekavane }, "$cil: $vysledky")
         }
         assertEquals(0L, c.driver.dotazLong("SELECT count(*) FROM trzba WHERE typ = 'STORNO'"))
         assertEquals(40L, c.driver.dotazLong("SELECT posledni FROM ciselna_rada"))

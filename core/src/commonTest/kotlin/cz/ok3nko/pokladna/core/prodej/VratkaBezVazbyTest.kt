@@ -178,7 +178,7 @@ class VratkaBezVazbyTest {
         val s = c.prodej.storno(p.id, h(100), ZpusobVraceni.HOTOVE).ok()
         val v = c.vratka(duvod = DuvodBezVazby.JINE_ZARIZENI, puvodni = "Cizi-1").ok()
         val otevrena = c.prodej.rezervujQr(listOf(pol()), h(4_500)).ok()
-        val prodej = ProdejVysledek.StornoNelze(DuvodStorna.PRODEJ_V_POKLADNE)
+        val prodej = ProdejVysledek.StornoNelze(DuvodStorna.PRODEJ_V_POKLADNE, p.id)
         val cislo = ProdejVysledek.StornoNelze(DuvodStorna.CISLO_TETO_POKLADNY)
         val pripady = listOf(p.poradCis to prodej) +
             listOf(qr.poradCis, s.poradCis, v.poradCis, otevrena.poradCis).map { it to cislo }

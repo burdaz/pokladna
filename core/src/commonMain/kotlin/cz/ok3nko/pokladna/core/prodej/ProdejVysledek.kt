@@ -180,7 +180,11 @@ sealed interface ProdejVysledek<out T> {
 
     data object NesouladCastky : ProdejVysledek<Nothing>
 
-    data class StornoNelze(val duvod: DuvodStorna) : ProdejVysledek<Nothing>
+    /**
+     * Storno nebo vratku nelze. [prodej] jen u [DuvodStorna.PRODEJ_V_POKLADNE]: tržba prodeje k otevření Detailu
+     * (storno s vazbou) – u QR zaevidované po restartu řady tržba pod novým číslem, ne zadané propadlé číslo.
+     */
+    data class StornoNelze(val duvod: DuvodStorna, val prodej: TrzbaId? = null) : ProdejVysledek<Nothing>
 
     /** `n > 9 999 999` v řadě (rok, Z). */
     data object RadaVycerpana : ProdejVysledek<Nothing>
@@ -252,8 +256,9 @@ enum class DuvodStorna {
     PREVYSUJE_ZBYTEK,
 
     /**
-     * Vratka bez vazby (docs/38 kap. 6.2): prodej je v této pokladně (číslo je tržbou typu PRODEJ v této DB) – storno
-     * z Historie (s vazbou a zbytkem).
+     * Vratka bez vazby (docs/38 kap. 6.2): prodej je v této pokladně (číslo je tržbou typu PRODEJ v této DB, nebo
+     * propadlým QR číslem zaevidovaným po restartu řady pod novým číslem) – storno z Historie (s vazbou a zbytkem);
+     * tržbu nese [ProdejVysledek.StornoNelze.prodej].
      */
     PRODEJ_V_POKLADNE,
 
