@@ -1,6 +1,6 @@
 # 39 – Návrh: první ostrý test v produkci (Motorola)
 
-**Verze 2 – 17. 12. 2026, NÁVRH (neschváleno; O2 a Q-B2-1 rozhodnuty).** v2: stav po #105–#110 a PR otevření
+**Verze 2 – 17. 12. 2026, SCHVÁLENO autorem 17. 12. 2026 (O1–O11 rozhodnuty, kap. 7).** v2: stav po #105–#110 a PR otevření
 B-2 (`feat/b2-otevreni`), kap. 1.1, 1.3, 3, 7. **Verze 1 – 16. 12. 2026.** Postup prvního skutečného zaevidování tržby do produkčního
 prostředí FS z release buildu na Motorole (moto g06, Android 15): jedna hotovostní tržba 1 Kč a její storno.
 Vychází z `12` (brána prvního releasu, fáze 5–6), `21` (vydání a podpis), `37` (ověření podpisu, přepnutí B-2),
@@ -234,7 +234,17 @@ Zapisuje se: čas kroků, verze a SHA-256 APK, Z, `id_pokl`, čísla dokladů, *
 
 ---
 
-## 7. Otevřené otázky
+## 7. Otázky (rozhodnuto 17. 12. 2026)
+
+**Rozhodnutí autora 17. 12. 2026:**
+- **O1 A:** PR otevření B-2 se merguje do `main` s výslovnou výjimkou z `37` kap. 13 (bod 4 a Android test z bodu 1;
+  zapsáno v `37` kap. 13); první build s B-2 **jen interní sideload** na Motorolu (varianta A kap. 3.2).
+- **O3–O11 podle doporučení:** O3 sideload; O4 existující produkční instalaci s evidencí neodinstalovat, test v ní;
+  O5 kontrola v portálu DIS+, je-li dostupná – pak krok 15 povinný; O6 OID zapsat do `02` po prvním importu; O7 1 Kč;
+  O8 nepřímý důkaz (`POTVRZENA` ⇒ `podpis_overen = 1`) stačí; O9 test se stornem (U4 v `main`); O10 kontroly
+  `build-release.sh` ověří autor; O11 tag `v0.1.0` pushnout až po úspěšném testu.
+
+Původní znění otázek s doporučeními:
 
 1. **O1 – Pořadí vůči fázi 5:** první ostrý test = první build s přepnutou B-2. Má to být (a) **interní release jen
    pro Motorolu (sideload), bez obchodu** (doporučeno), nebo (b) přímo první veřejný release? Při (a) zůstává pravidlo
