@@ -1,6 +1,6 @@
 # 40 – Návrh: UI uzávěrky a exportu CSV (UZ1, EX1a, EX1b)
 
-**Verze 2, 16. 12. 2026 – po 2. (posledním) kole review** (`oponent` 0 BLOKUJE, `bezpecak` 0 KRIT/VYS, souhlas s allowlistem za podmínek kap. 6.5). Čeká na schválení autorem. Jen návrh (obrazovky, toky, stavy, rozhraní, testy), žádný kód. Modul `shared` (Compose MP) a malý doplněk `core` jako první commit UZ1. iOS má jen stub (kap. 6.3).
+**Verze 2, 16. 12. 2026 – po 2. (posledním) kole review** (`oponent` 0 BLOKUJE, `bezpecak` 0 KRIT/VYS, souhlas s allowlistem za podmínek kap. 6.5). **Schváleno autorem 17. 12. 2026** (Q1–Q8 A, kap. 10). Jen návrh (obrazovky, toky, stavy, rozhraní, testy), žádný kód. Modul `shared` (Compose MP) a malý doplněk `core` jako první commit UZ1. iOS má jen stub (kap. 6.3).
 
 **Vazby:** `35` v1.2 (kap. 0.1c, 6, 7, 7.7, 9, 16) · `36` v3 (kap. 1 změna plánu 16. 12., 2.0, 3.1–3.2 [Q 3] B, 7) · `33` (kap. 2.5, 2.7, 5) · `38` (historie) · `13` body 23, 24 · `06` kap. 5.6, 10 · `11` (Z12/Z12b) · kód: `core/…/uzaverka/Uzaverky.kt`, `UzaverkyDb.kt`, `core/…/export/Export.kt`, `ExportDb.kt`, `shared/…/jadro/Jadro.kt`, `uctenka/PdfUctenkyAndroid.kt` (vzor souborů v cache), `core/src/iosMain/…/platform/NepodporovanyTrezor.kt` (vzor iOS stubu).
 
@@ -562,6 +562,8 @@ R10 (iOS úklid) odpadá, je součástí R2.
 ---
 
 ## 10. Otázky pro autora (doporučená varianta první)
+
+**Rozhodnutí autora (17. 12. 2026) – návrh SCHVÁLEN:** Q1 A (menu ☰ na Prodeji) · Q2 A (uzávěrka dobrovolná, nepřipomíná se) · Q3 A (hotovost nepovinně, celé Kč, rozdíl neblokuje) · Q4 A (výjimka Z12/Z12b pro `SouboryExportuAndroid.kt` a M9 `export-csv/` přesně podle kap. 6.5) · Q5 A (trvalá karta po sdílení, „Ano“ → `potvrd`) · Q6 A (pruh na Prodeji + tečka v menu) · Q7 A (export období a vlastní rozsahy odloženy) · Q8 A (UZ1 → EX1a → EX1b; rozhodla řídicí session). Související rozhodnutí k vratce (`36` kap. 4.2 bod 10): **úložiště UI nastavení hned** a v Nastavení řádek „Limit vratky bez dokladu“ (výchozí 1 000 Kč) – jde do PR vratky, před UZ1.
 
 **[Q 1] Kde bude vstup do Uzávěrky a Exportu?**
 - **A (Recommended):** ikona ☰ na Prodeji místo ⚙ otevře menu Historie · Uzávěrka · Export dat · Nastavení.
