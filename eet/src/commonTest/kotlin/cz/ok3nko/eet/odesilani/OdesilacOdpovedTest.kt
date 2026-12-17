@@ -2,9 +2,12 @@ package cz.ok3nko.eet.odesilani
 
 import cz.ok3nko.eet.api.DruhFaultu
 import cz.ok3nko.eet.api.DuvodNedoruceni
+import cz.ok3nko.eet.api.DuvodNeovereni
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.api.EetResult
+import cz.ok3nko.eet.api.PodpisOdpovedi
 import cz.ok3nko.eet.odesilani.Pripravky.zprava
+import cz.ok3nko.eet.xml.C14nVektory
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
@@ -18,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
+import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -190,6 +194,17 @@ class OdesilacOdpovedTest {
             },
         )
         assertEquals(200, r.httpStatus)
+    }
+
+    /** `mapuj` předá parseru prostředí odesílače (docs/37 kap. 8.1): pravá odpověď PG → podpis ověřen. */
+    @Test
+    fun podpisPotvrzeniOverenVProstrediOdesilace() {
+        val a = Base64.decode(C14nVektory.ODPOVEDI.single { it.nazev == "a_prijato" }.b64)
+        val r = assertIs<EetResult.Prijato>(odesli { respond(a, HttpStatusCode.OK) })
+        assertIs<PodpisOdpovedi.Overen>(r.podpis, r.podpis.toString())
+        // syntetické potvrzení bez Header a podpisu → ověřeno a odmítnuto (krok 1 docs/37 kap. 4.2), ne NEPROVEDENO
+        val bez = assertIs<EetResult.Prijato>(odesli { respond(potvrzeni, HttpStatusCode.OK) })
+        assertEquals(DuvodNeovereni.STRUKTURA, assertIs<PodpisOdpovedi.Neoveren>(bez.podpis).duvod)
     }
 
     @Test

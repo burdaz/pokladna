@@ -82,7 +82,7 @@ class ZachyceniOdpovediFsIT {
         vystup.mkdirs()
         File(vystup, "$nazev.xml").writeBytes(telo)
         val tx = r.headers().firstValue("X-Global-Transaction-Id").orElse(null)
-        val vysledek = EetResponseParser.parse(r.statusCode(), dekodujUtf8(telo), tx)
+        val vysledek = EetResponseParser.parse(r.statusCode(), dekodujUtf8(telo), tx, EetEnvironment.PLAYGROUND)
         val meta = buildString {
             appendLine("pripad: $nazev")
             appendLine("popis: $popis")

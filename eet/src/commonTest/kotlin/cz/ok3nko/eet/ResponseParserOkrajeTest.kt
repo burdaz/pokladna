@@ -43,7 +43,8 @@ class ResponseParserOkrajeTest {
     private fun chyba(kod: String, text: String = "Text", extra: String = "") =
         "<eet:Chyba kod=\"$kod\"$extra>$text</eet:Chyba>"
 
-    private fun parse(body: String?, status: Int = 200, tx: String? = TX) = EetResponseParser.parse(status, body, tx)
+    private fun parse(body: String?, status: Int = 200, tx: String? = TX) =
+        EetResponseParser.parse(status, body, tx, null)
 
     private fun neplatna(r: EetResult, duvod: DuvodNeplatnosti): EetResult.NeplatnaOdpoved {
         val n = assertIs<EetResult.NeplatnaOdpoved>(r, r.toString())

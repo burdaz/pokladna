@@ -2,6 +2,7 @@ package cz.ok3nko.eet
 
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.api.EetResult
+import cz.ok3nko.eet.api.PodpisOdpovedi
 import cz.ok3nko.eet.crypto.EetSigner
 import cz.ok3nko.eet.crypto.P12Loader
 import cz.ok3nko.eet.model.TrzbaData
@@ -70,6 +71,20 @@ class PlaygroundIT {
         return xml.substring(xml.indexOf("</v4:Hlavicka>") + "</v4:Hlavicka>".length, xml.indexOf("</v4:Trzba>"))
     }
 
+    /**
+     * Podmínka merge PR 1b (docs/37 kap. 12): potvrzení playgroundu má ověřený podpis (`Overen`, CN prostředí
+     * známé) a podepsané hodnoty se shodují s `Prijato` (tak je porovná `core`, docs/37 kap. 8.2).
+     */
+    private fun overenoShodne(r: EetResult.Prijato) {
+        println("podpis: ${r.podpis}")
+        val p = assertIs<PodpisOdpovedi.Overen>(r.podpis, "podpis odpovědi PG: ${r.podpis}")
+        assertTrue(p.cnZnamy)
+        assertEquals(r.pok, p.pok)
+        assertEquals(r.uuidZpravy, p.uuidZpravy)
+        assertEquals(r.datPrij, p.datPrij)
+        assertEquals(r.test, p.test)
+    }
+
     @Test
     fun ostryModNaPlaygrounduVratiFiktivniPok() = runBlocking<Unit> {
         val (o, s) = odesilac() ?: return@runBlocking
@@ -80,6 +95,7 @@ class PlaygroundIT {
         val prvni = o.odesli(z1, 10_000)
         println("1. pokus: $z1 → $prvni")
         val r = assertIs<EetResult.Prijato>(prvni.result)
+        overenoShodne(r)
         assertTrue(r.test)
         assertTrue(r.pok.endsWith("-ff", ignoreCase = true), "POK z playgroundu končí -ff: ${r.pok}")
         assertEquals(z1.uuidZpravy, r.uuidZpravy)
@@ -93,6 +109,7 @@ class PlaygroundIT {
         val druhy = o.odesli(z2, 10_000)
         println("2. pokus: $z2 → $druhy")
         val r2 = assertIs<EetResult.Prijato>(druhy.result)
+        overenoShodne(r2)
         assertNotEquals(z1.uuidZpravy, z2.uuidZpravy)
         assertEquals(z2.uuidZpravy, r2.uuidZpravy)
         assertEquals(200, r2.httpStatus)
@@ -118,6 +135,8 @@ class PlaygroundIT {
         delay(12_000) // odstup ≥ 10 s, aby rozdíl `dat_prij` šel poznat
         val z2 = o.pripravOk(s, TrzbaHlavicka.opakovani(epochSecondsNow(), overeni = null), dataElement)
         val r2 = assertIs<EetResult.Prijato>(o.odesli(z2, 10_000).result)
+        overenoShodne(r1)
+        overenoShodne(r2)
 
         println("dat_prij 1. zaslání: ${r1.datPrij}, opakování: ${r2.datPrij}, rozdíl ${r2.datPrij - r1.datPrij} s")
         println(
@@ -165,7 +184,10 @@ class PlaygroundIT {
         assertEquals("HTTP/1.1", telo.verze)
         assertNotNull(telo.transactionId)
 
-        val r = assertIs<EetResult.Prijato>(EetResponseParser.parse(telo.status, telo.text, telo.transactionId))
+        val r = assertIs<EetResult.Prijato>(
+            EetResponseParser.parse(telo.status, telo.text, telo.transactionId, EetEnvironment.PLAYGROUND),
+        )
+        overenoShodne(r)
         assertTrue(r.test)
         assertTrue(r.pok.endsWith("-ff", ignoreCase = true), "POK z playgroundu končí -ff: ${r.pok}")
         assertEquals(zprava.uuidZpravy, r.uuidZpravy)

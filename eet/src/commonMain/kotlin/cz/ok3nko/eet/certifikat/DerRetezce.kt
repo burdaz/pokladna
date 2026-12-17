@@ -98,6 +98,20 @@ internal object DerRetezce {
         c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9' || c in PRINTABLE_ZNAKY
     }
 
+    /** BMPString (UCS-2, big endian): sudá délka, bez surogátů, jinak null. */
+    fun bmp(b: ByteArray, t: Tlv): String? {
+        val sb = StringBuilder(t.delka / 2)
+        var platne = t.delka % 2 == 0
+        var i = t.od
+        while (platne && i < t.konec) {
+            val kod = ((b[i].toInt() and BAJT) shl DerCtecka.BITU_V_BAJTU) or (b[i + 1].toInt() and BAJT)
+            platne = kod !in SUROGAT_OD..SUROGAT_DO
+            sb.append(kod.toChar())
+            i += 2
+        }
+        return if (platne) sb.toString() else null
+    }
+
     /** IA5String: jen 0x00–0x7F, jinak null. */
     fun ia5(b: ByteArray, t: Tlv): String? = ascii(b, t) { true }
 

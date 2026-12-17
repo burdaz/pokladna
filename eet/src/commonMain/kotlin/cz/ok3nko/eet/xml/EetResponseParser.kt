@@ -3,6 +3,7 @@ package cz.ok3nko.eet.xml
 import cz.ok3nko.eet.api.DruhFaultu
 import cz.ok3nko.eet.api.DuvodNedoruceni
 import cz.ok3nko.eet.api.DuvodNeplatnosti
+import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.api.EetResult
 import cz.ok3nko.eet.api.Varovani
 import cz.ok3nko.eet.format.EetFormat
@@ -18,8 +19,8 @@ import cz.ok3nko.eet.format.EetValidation
  * - O výsledku rozhoduje tělo, ne HTTP status (kromě 3xx).
  * - [parse] nikdy nevyhodí výjimku.
  *
- * Ověřování podpisu potvrzení (certifikát GFŘ vydaný I.CA, docs/02, kap. 1.1) zatím chybí:
- * fáze 5, brána B-2 (docs/19) – do té doby se do PRODUKCE neodesílá.
+ * U `Prijato` parser ověří podpis odpovědi ([OvereniOdpovediFs], docs/37) a výsledek dá do
+ * [EetResult.Prijato.podpis]; o reakci rozhoduje `core`. Brána B-2 (docs/19) zůstává, dokud ji autor nepřepne.
  */
 object EetResponseParser {
 
@@ -39,14 +40,18 @@ object EetResponseParser {
     /** Atributy, jejichž zdvojení pod jiným QName (`pok` + `x:pok`) dělá odpověď spornou. */
     private val SLEDOVANE_ATRIBUTY = setOf("uuid_zpravy", "dat_prij", "pok", "test", "kod")
 
-    fun parse(status: Int, body: String?, transactionId: String?): EetResult {
+    /**
+     * @param prostredi prostředí, do kterého zpráva šla – povinné (bez výchozí hodnoty), u `Prijato` podle něj
+     *   ověření podpisu rozliší `Overen` a `JineProstredi`; null jen testy parseru (podpis `NEPROVEDENO`).
+     */
+    fun parse(status: Int, body: String?, transactionId: String?, prostredi: EetEnvironment?): EetResult {
         val tx = try {
             Ocisteni.id(transactionId)
         } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
             // vadné X-Global-Transaction-Id nesmí ovlivnit výsledek; id je jen diagnostika
             null
         }
-        return try {
+        val vysledek = try {
             parseInner(status, body, tx)
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             // [parse] nikdy nevyhodí (viz KDoc): jakákoli chyba parseru = NeplatnaOdpoved, tržba se zopakuje
@@ -58,6 +63,12 @@ object EetResponseParser {
                 httpStatus = status,
                 transactionId = tx,
             )
+        }
+        // ověření mimo try parseru: OvereniOdpovediFs.over nikdy nehází (výjimka → Neoveren(INTERNI))
+        return if (vysledek is EetResult.Prijato && prostredi != null && body != null) {
+            vysledek.copy(podpis = OvereniOdpovediFs.over(body, prostredi))
+        } else {
+            vysledek
         }
     }
 
@@ -87,6 +98,25 @@ object EetResponseParser {
             p[0].localName == "Fault" -> soapFault(p[0], status, tx)
             else -> odpoved(p[0], status, tx)
         }
+    }
+
+    /**
+     * „See what is signed“ (docs/37 kap. 4.2 krok 7, bz D1): kanonické bajty ověřeného `soapenv:Body` (UTF-8,
+     * přísně) výchozím parserem a stejnými pravidly `Odpoved` jako [parse]; null = nejsou platné potvrzení
+     * (neplatné UTF-8, XML, struktura, jiný výsledek než `Prijato`).
+     */
+    internal fun prijatoZKanonickehoBody(kanonicke: ByteArray): EetResult.Prijato? = try {
+        val koren = MiniXml.parse(kanonicke.decodeToString(throwOnInvalidSequence = true))
+        val p = koren.children.filter { it.localName == "Odpoved" || it.localName == "Fault" }
+        if (koren.localName == "Body" && p.size == 1 && p[0].localName == "Odpoved") {
+            odpoved(p[0], 0, null) as? EetResult.Prijato
+        } else {
+            null
+        }
+    } catch (@Suppress("SwallowedException") e: XmlParseException) {
+        null
+    } catch (@Suppress("SwallowedException") e: CharacterCodingException) {
+        null
     }
 
     // ------------------------------------------------------------------ Odpoved

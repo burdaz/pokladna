@@ -62,9 +62,20 @@ internal fun podepisJca(k: PrivateKey, data: ByteArray): ByteArray = try {
     throw EetPodpisException(DruhChybyPodpisu.PODPIS, null, PuvodChyby.z(e))
 }
 
-internal actual fun overRsaSha256(spki: ByteArray, pkcs1: ByteArray, data: ByteArray, podpis: ByteArray): Boolean {
+internal actual fun overRsa(
+    hash: HashRsa,
+    spki: ByteArray,
+    pkcs1: ByteArray,
+    data: ByteArray,
+    podpis: ByteArray,
+): Boolean {
     val verejny = KeyFactory.getInstance("RSA").generatePublic(X509EncodedKeySpec(spki))
-    return Signature.getInstance("SHA256withRSA").run {
+    val algoritmus = when (hash) {
+        HashRsa.SHA256 -> "SHA256withRSA"
+        HashRsa.SHA384 -> "SHA384withRSA"
+        HashRsa.SHA512 -> "SHA512withRSA"
+    }
+    return Signature.getInstance(algoritmus).run {
         initVerify(verejny)
         update(data)
         verify(podpis)

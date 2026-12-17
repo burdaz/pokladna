@@ -137,7 +137,7 @@ class MiniXmlOkrajeTest {
             val r = runCatching { MiniXml.parse(s) }
             val e = r.exceptionOrNull()
             assertTrue(e == null || e is XmlParseException, "$s: $e")
-            assertEquals(200, EetResponseParser.parse(200, s, null).httpStatus) // vrátí výsledek, nevyhodí
+            assertEquals(200, EetResponseParser.parse(200, s, null, null).httpStatus) // vrátí výsledek, nevyhodí
         }
     }
 
@@ -154,7 +154,7 @@ class MiniXmlOkrajeTest {
         val t = zmer {
             val r = runCatching { MiniXml.parse(xml) }
             assertTrue(r.exceptionOrNull().let { it == null || it is XmlParseException }, nazev)
-            assertEquals(200, EetResponseParser.parse(200, xml, null).httpStatus) // vrátí výsledek, nevyhodí
+            assertEquals(200, EetResponseParser.parse(200, xml, null, null).httpStatus) // vrátí výsledek, nevyhodí
         }
         assertTrue(t < 1.seconds, "$nazev: $t") // kvadratický průběh na 64 kB trvá sekundy
     }
