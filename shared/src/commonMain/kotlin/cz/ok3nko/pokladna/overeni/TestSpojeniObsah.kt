@@ -143,7 +143,7 @@ private fun textVysledku(v: VysledekTestu): String = when (v.druh) {
 
 /**
  * Krok „Test spojení“ onboardingu (PRODUKCE i PG): test nic neblokuje – „Dokončit“ vede do Prodeje i po chybě nebo
- * po `Zavreno` (PRODUKCE před fází 5).
+ * po `Zavreno` (PRODUKCE se zavřenou bránou B-2).
  */
 @Composable
 fun TestSpojeniKrokObsah(

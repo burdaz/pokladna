@@ -18,8 +18,9 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
- * docs/37 kap. 8.2, 8.3, 10.3: fronta s ověřením podpisu odpovědi. PRODUKCE s bránou B-2 otevřenou jen v testu
- * (`NastaveniFronty.branaB2OtevrenaTest`, konstanty zůstávají `false`); PG podle Q1 A.
+ * docs/37 kap. 8.2, 8.3, 10.3: fronta s ověřením podpisu odpovědi. PRODUKCE s bránou B-2 otevřenou i testovacím
+ * háčkem (`NastaveniFronty.branaB2OtevrenaTest`; od fáze 5 jsou konstanty `true`, háček platí pro případ zavření);
+ * PG podle Q1 A.
  */
 class FrontaPodpisTest {
     private val sOtevrenouBranou = NastaveniFronty(pasivni = true, branaB2OtevrenaTest = true)

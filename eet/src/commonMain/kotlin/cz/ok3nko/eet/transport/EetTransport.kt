@@ -40,10 +40,19 @@ internal const val POJISTKA_S = 30.0
 internal const val MAX_TRANSACTION_ID = 128
 
 /**
- * Brána ostrého provozu (docs/19 kap. 3.7): dokud fáze 5 neověřuje podpis odpovědi FS,
- * se do produkce nic neodešle. Přepne až PR fáze 5.
+ * Brána ostrého provozu B-2 (docs/19 kap. 3.7, docs/37 kap. 13): do produkce jen s ověřením podpisu odpovědi FS
+ * (`OvereniOdpovediFs`). Otevřená fází 5 spolu s `PolitikaProstredi.OSTRY_PROVOZ_CORE` v `core`; `false` zavře
+ * produkci znovu ve všech třech vrstvách (transport, odesílač, `core`).
  */
-const val OVERENI_PODPISU_ODPOVEDI = false
+const val OVERENI_PODPISU_ODPOVEDI = true
+
+/** Predikát brány B-2 s výslovnou hodnotou konstanty – jen pro [branaB2Otevrena] a testy zavřené brány. */
+internal fun branaB2OtevrenaPro(prostredi: EetEnvironment, overeniPodpisu: Boolean): Boolean =
+    prostredi != EetEnvironment.PRODUKCE || overeniPodpisu
+
+/** Brána B-2 (transport a odesílač): PLAYGROUND vždy, PRODUKCE jen s [OVERENI_PODPISU_ODPOVEDI]. */
+internal fun branaB2Otevrena(prostredi: EetEnvironment): Boolean =
+    branaB2OtevrenaPro(prostredi, OVERENI_PODPISU_ODPOVEDI)
 
 private const val HLAVICKA_TRANSACTION_ID = "X-Global-Transaction-Id"
 private val TYP_SOAP = ContentType.parse("text/xml; charset=utf-8")
@@ -95,22 +104,22 @@ internal sealed interface SurovaOdpoved {
 /**
  * Jeden POST podepsané zprávy do prostředí [prostredi] bez opakování a bez přesměrování.
  *
- * Brána ostrého provozu: [EetEnvironment.PRODUKCE] vyhodí [IllegalStateException] před jakýmkoli spojením,
- * dokud [OVERENI_PODPISU_ODPOVEDI] je false (3b a `core` ji musí odmítnout už dřív).
+ * Brána ostrého provozu ([branaB2Otevrena]): [EetEnvironment.PRODUKCE] by vyhodila [IllegalStateException] před
+ * jakýmkoli spojením, kdyby [OVERENI_PODPISU_ODPOVEDI] byla false (3b a `core` ji musí odmítnout už dřív).
  * Výjimky sítě propouští, `CancellationException` beze změny; mezní dobu hlídá volající (`withTimeoutOrNull`).
  *
  * Vstupy [posliSoapNa] jsou v produkci jen konstanty (URL z [EetEnvironment.endpoint], [MAX_TELO_BAJTU],
  * [EetXml.SOAP_ACTION]). Jejich `require`, `Url` a hlavičky běží až uvnitř výměny (stejně jako líné sestavení
  * klienta enginu, např. `eetOkHttp()`), takže selhání by v 3b skončilo jako `SIT` (F10, docs/20 kap. 0.0d) –
  * proto je hlídá test konstant (`TransportTest`) a testy enginů. Totéž platí pro `check` brány B-2 výše:
- * je to 3. vrstva, dnes nedosažitelná; kdyby se k ní došlo, skončí `SIT` bez spojení (nic neodejde).
+ * je to 3. vrstva, při zavřené bráně nedosažitelná; kdyby se k ní došlo, skončí `SIT` bez spojení (nic neodejde).
  */
 internal suspend fun HttpClient.posliSoap(
     prostredi: EetEnvironment,
     telo: ByteArray,
     maxBajtu: Int = MAX_TELO_BAJTU,
 ): SurovaOdpoved {
-    check(prostredi != EetEnvironment.PRODUKCE || OVERENI_PODPISU_ODPOVEDI) {
+    check(branaB2Otevrena(prostredi)) {
         "Produkce je zablokovaná, dokud se neověřuje podpis odpovědi FS (docs/19 kap. 3.7)"
     }
     return posliSoapNa(Url(prostredi.endpoint), telo, maxBajtu) // https a host plynou z enumu

@@ -17,7 +17,7 @@ internal class TrzbaKOdeslani(
 internal sealed interface OdesilacProOvereni {
     class Ok(val odesilac: cz.ok3nko.eet.odesilani.EetOdesilac) : OdesilacProOvereni
 
-    /** B-2: PRODUKCE před fází 5. */
+    /** B-2: PRODUKCE se zavřenou bránou (od fáze 5 otevřená). */
     data object Zavreno : OdesilacProOvereni
 
     /** Trvalé nepovolení prostředí (IAE z továrny, odesílač jiného prostředí). */

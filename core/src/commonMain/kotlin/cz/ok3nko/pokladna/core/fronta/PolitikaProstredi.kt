@@ -6,13 +6,13 @@ import cz.ok3nko.eet.transport.OVERENI_PODPISU_ODPOVEDI
 import cz.ok3nko.pokladna.core.db.RezimDb
 
 /**
- * Brána B-2, 3. vrstva v `core` (docs/28 kap. 10, [F6]): vyhodnotí se před T4, bez I/O. `core` nikdy nezavolá
- * `vytvor(PRODUKCE)` ani podepisovač, dokud je brána zavřená. Fáze 5 přepíná obě konstanty a dodá skutečný
- * `ZdrojOvereniPodpisu` (tripwire `BranaB2VazbaTest`).
+ * Brána B-2, 3. vrstva v `core` (docs/28 kap. 10, [F6]): vyhodnotí se před T4, bez I/O. Při zavřené bráně `core`
+ * nikdy nezavolá `vytvor(PRODUKCE)` ani podepisovač. Fáze 5 (docs/37 kap. 13) přepnula obě konstanty; produkce
+ * má skutečný `ZdrojOvereniPodpisu` (tripwire `BranaB2Test.otevrenaBranaVyzadujeSkutecnyZdroj`).
  */
 internal object PolitikaProstredi {
-    /** [F6] Vlastní konstanta `core`; fáze 5 přepíná spolu s `eet` (`OVERENI_PODPISU_ODPOVEDI`). */
-    internal const val OSTRY_PROVOZ_CORE = false
+    /** [F6] Vlastní konstanta `core`; přepíná se jen spolu s `eet` (`OVERENI_PODPISU_ODPOVEDI`), fáze 5 = `true`. */
+    internal const val OSTRY_PROVOZ_CORE = true
 
     /**
      * Produkční volání – bez parametrů brány (bz 8; Z18: `vyhodnotPro` volají jen testy), tj. **vždy bez třetího
@@ -43,8 +43,9 @@ internal object PolitikaProstredi {
     }
 
     /**
-     * B-2 pro ověřovací zprávu (`overeni=true`, docs/20 O14 A): platí stejně jako pro ostrou – v PRODUKCI se `eet` do
-     * fáze 5 nevolá vůbec. PLAYGROUND smí v obou režimech (`JEN_OVERENI` je právě pro ověřovací zprávy, R22).
+     * B-2 pro ověřovací zprávu (`overeni=true`, docs/20 O14 A, docs/37 Q2 A): platí stejně jako pro ostrou – při
+     * zavřené bráně se v PRODUKCI `eet` nevolá vůbec; od fáze 5 smí. PLAYGROUND smí v obou režimech (`JEN_OVERENI` je
+     * právě pro ověřovací zprávy, R22).
      */
     fun overeniPovoleno(prostredi: EetEnvironment): Boolean =
         overeniPovolenoPro(prostredi, OVERENI_PODPISU_ODPOVEDI, OSTRY_PROVOZ_CORE)
@@ -52,6 +53,25 @@ internal object PolitikaProstredi {
     /** Jen testy (viz [vyhodnotPro]). */
     internal fun overeniPovolenoPro(prostredi: EetEnvironment, branaEet: Boolean, branaCore: Boolean): Boolean =
         prostredi != EetEnvironment.PRODUKCE || (branaEet && branaCore)
+
+    /**
+     * QR platba v PRODUKCI (rozhodnutí autora 16. 12. 2026, docs/12): zatím vypnutá i po otevření B-2. Zapnout jen
+     * rozhodnutím autora; UI ji v PRODUKCI skrývá samostatně (`qrZapnuto` v `shared`).
+     */
+    internal const val QR_V_PRODUKCI = false
+
+    /**
+     * Nová QR rezervace v [prostredi] zakázána → `rezervujQr` vrátí `ProstrediNepovoleno`, nic se nezapíše. PLAYGROUND
+     * nikdy. Existující rezervace (Zaplaceno, zaevidování propadlé QR, zrušení, odmítnutí) se zákaz netýká – vypnutí
+     * QR nesmí zablokovat zaplacenou platbu.
+     * [bezBrany] jen testy (`HakyOtevreni.prodejBezBranyB2`, obdoba [prodejZakazan]), produkce vždy `false`.
+     */
+    fun qrZakazano(prostredi: EetEnvironment, bezBrany: Boolean): Boolean =
+        !bezBrany && qrZakazanoPro(prostredi, QR_V_PRODUKCI)
+
+    /** Jen testy (viz [qrZakazano]). */
+    internal fun qrZakazanoPro(prostredi: EetEnvironment, qrVProdukci: Boolean): Boolean =
+        prostredi == EetEnvironment.PRODUKCE && !qrVProdukci
 
     /**
      * Alias certifikátu odpovídá prostředí DB a certifikátu (D12, bz 6; review po merge PR 6): přesný tvar

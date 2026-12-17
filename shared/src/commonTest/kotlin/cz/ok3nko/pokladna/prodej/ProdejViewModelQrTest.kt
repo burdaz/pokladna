@@ -169,6 +169,18 @@ class ProdejViewModelQrTest {
         assertEquals(HlaskaQr.RezervaceExistuje, s.vm.uiState.value.qrHlaska)
     }
 
+    /** QR v PRODUKCI vypnuté (`core` vrátí `ProstrediNepovoleno` z `rezervujQr`): vlastní hláška, ne obecná chyba. */
+    @Test
+    fun qrVProdukciNedostupnaUkazeVlastniHlasku() = testVm {
+        val j = FakeJadro()
+        j.prodej.rezervuj = ProdejVysledek.ProstrediNepovoleno
+        val s = sestav(j)
+        s.vm.naplnKosik()
+        s.vm.qr()
+        assertEquals(HlaskaQr.NedostupnaVProdukci, s.vm.uiState.value.qrHlaska)
+        assertTrue(s.qr.isEmpty())
+    }
+
     @Test
     fun nejasnyRezervujQrSNalezenouRezervaciOtevreQrObrazovku() = testVm {
         // rezervace vznikla, QR se nezobrazilo: ověření přes otevrenaRezervace()

@@ -477,6 +477,13 @@ private val Z_EET = ZdrojOvereniPodpisu { o ->
 5. **První podepsaná produkční odpověď je první test produkčního certifikátu** (chyba 0 je nepodepsaná). **Checklist fáze 5/6 (ke D11):** v pilotu jedna skutečná tržba; při `PODPIS_NEOVEREN` stačí k diagnóze `pokus.text` (důvod + vydavatel/otisk); když nestačí, zachytit jednu odpověď diagnostickým postupem `ZachyceniOdpovediFsIT` proti produkci (lokálně, ruční jednorázový test, tělo bez osobních údajů) – v aplikaci se surové tělo neukládá.
 6. Obě konstanty přepnout jedním PR; tripwire hlídá vazbu na skutečný zdroj.
 
+**Výjimka (autor 17. 12. 2026, `39` O1 A):** B-2 se přepíná v `main` (PR `feat/b2-otevreni`) před splněním bodu 4
+(R-8, iPhone, release checklist s kontrolou kotev) a bez zapsaného Android testu ověření na Motorole z bodu 1. Body
+1–3, 5 a 6 splněné (PR 1a #101, 1b #105, 2 #107; Q2 A součástí PR). Důvod: první ostrý test (1 Kč + storno,
+prosinec 2026, `39`). Kompenzace: první build s B-2 jen interní sideload na Motorolu, ne Google Play ani GitHub
+Release; bod 4 zůstává podmínkou veřejného releasu (`12` brána prvního releasu, `21`). Po merge je každý Android
+release z `main` ostrý; iOS PRODUKCE dál vypnutá (`produkcePovolena = false`).
+
 ---
 
 ## 14. Rozhodnutí

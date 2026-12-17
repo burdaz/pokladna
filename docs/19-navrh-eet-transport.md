@@ -308,14 +308,14 @@ Nezachytí `Logging`, `ContentEncoding` (jiné artefakty), interceptory `sendPip
 
 ### 3.7 Brána ostrého provozu v kódu (B-2)
 
-- `OVERENI_PODPISU_ODPOVEDI = false`, dokud fáze 5 neověřuje podpis odpovědi (kap. 4).
+- **Stav 17. 12. 2026: brána otevřená** – `OVERENI_PODPISU_ODPOVEDI = true` (PR otevření B-2 po `37` PR 1a, 1b, 2; `37` kap. 13). Všechny tři vrstvy níže zůstávají a sdílí predikát `branaB2Otevrena`, aby šla brána případně znovu zavřít jen změnou konstant. Původní znění: `false`, dokud fáze 5 neověřuje podpis odpovědi (kap. 4).
 - **Kontroly ve třech vrstvách:**
   1. `posliSoap` vyhodí `IllegalStateException` pro `PRODUKCE`, ještě před spojením (poslední obrana, 3c);
   2. `EetOdesilac` (3b) odmítne `PRODUKCE` už při vytvoření;
   3. `core` (PR 6) odmítne aktivaci produkční DB s blokací `PROSTREDI_NEPOVOLENO`.
 - Testy jsou v 3c i 3b. Konstantu přepne PR fáze 5.
-- **Nepoužije se** „`Prijato` bez podpisu → `NeplatnaOdpoved`“: vedlo by na nekonečné opakování.
-- Dopad: release s produkcí nic neodešle, dokud není fáze 5. Odpovídá to R22 (vývojářský režim jen PG) a `12` (ostrý provoz až po dokončení).
+- **Nepoužije se** „`Prijato` bez podpisu → `NeplatnaOdpoved`“: vedlo by na nekonečné opakování. Místo toho (`37` Q1 A): `Prijato` v PRODUKCI bez ověřeného podpisu → `PODPIS_NEOVEREN`, tržba `CEKA` s backoffem (2× po sobě globální backoff O4 B), bez blokace.
+- Dopad do otevření brány: release s produkcí nic neodešle, dokud není fáze 5. Odpovídá to R22 (vývojářský režim jen PG) a `12` (ostrý provoz až po dokončení).
 
 ---
 

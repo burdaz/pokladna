@@ -156,11 +156,14 @@ sealed interface ProdejVysledek<out T> {
     data object RezervaceNeplatna : ProdejVysledek<Nothing>
 
     /**
-     * Brána B-2 (docs/28 F6, docs/36 kap. 1 bod 9): v PRODUKCI nesmí vzniknout tržba ani rezervace čísla, dokud
-     * `PolitikaProstredi` nepovolí ostrý provoz (`PROSTREDI_NEPOVOLENO`); nic se nezapíše, číslo se nespotřebuje.
-     * PLAYGROUND se netýká. Jediná výjimka je stisk „Zaplaceno“ při trvajícím `RESTART_RADY` (`zaplacenoQr` vrátí
-     * `RestartRady` a zapíše jen záznam stisku, bez čísla a tržby; onboarding U10a); `zaevidujPropadlouQr` pak vrátí
-     * toto, `odmitniPropadlouQr` projde.
+     * V PRODUKCI nesmí vzniknout tržba ani rezervace čísla; nic se nezapíše, číslo se nespotřebuje. PLAYGROUND se
+     * netýká. Dva důvody:
+     * - brána B-2 (docs/28 F6, docs/36 kap. 1 bod 9), dokud `PolitikaProstredi` nepovolí ostrý provoz (od fáze 5
+     *   povolen). Jediná výjimka je stisk „Zaplaceno“ při trvajícím `RESTART_RADY` (`zaplacenoQr` vrátí `RestartRady`
+     *   a zapíše jen záznam stisku; onboarding U10a); `zaevidujPropadlouQr` pak vrátí toto, `odmitniPropadlouQr`
+     *   projde;
+     * - QR platba v PRODUKCI vypnutá (`PolitikaProstredi.QR_V_PRODUKCI`, autor 16. 12. 2026): jen `rezervujQr` vrátí
+     *   toto před transakcí; existující rezervaci jde dál zaplatit, zaevidovat, zrušit i odmítnout.
      */
     data object ProstrediNepovoleno : ProdejVysledek<Nothing>
 

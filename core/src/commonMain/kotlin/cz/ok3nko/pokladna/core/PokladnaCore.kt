@@ -168,7 +168,7 @@ class PokladnaCore internal constructor(
     private val hodiny: Hodiny,
     /** Testy (`HakyOtevreni.fronta`); produkce výchozí. */
     private val nastaveniFronty: NastaveniFronty = NastaveniFronty(),
-    /** Testy (`HakyOtevreni.prodejBezBranyB2`): prodej v PRODUKCI bez brány B-2; produkce vždy `false`. */
+    /** Testy (`HakyOtevreni.prodejBezBranyB2`): prodej v PRODUKCI bez brány B-2 a bez zákazu QR; produkce `false`. */
     private val prodejBezBranyB2: Boolean = false,
 ) {
     /** Poslední výsledek kroku 7 (otevření, registr); mění se jen na `zapis.dispatcher` (docs/24 kap. 8). */
@@ -432,10 +432,14 @@ class PokladnaCore internal constructor(
     }
 
     /**
-     * REQ U10-1: brána B-2 pro prodej (docs/36 kap. 1 bod 9): v PRODUKCI `true`, dokud `PolitikaProstredi` (stejný
-     * predikát jako fronta) vrací blokaci. PLAYGROUND nikdy; `prodejBezBranyB2` jen testy.
+     * REQ U10-1: brána B-2 pro prodej (docs/36 kap. 1 bod 9): v PRODUKCI `true`, pokud `PolitikaProstredi` (stejný
+     * predikát jako fronta) vrací blokaci (od fáze 5 jen režim jiný než `PLNY`). PLAYGROUND nikdy;
+     * `prodejBezBranyB2` jen testy.
      */
     internal fun prodejZakazanBranouB2() = PolitikaProstredi.prodejZakazan(prostredi, rezim, prodejBezBranyB2)
+
+    /** QR platba v PRODUKCI vypnutá (`PolitikaProstredi.QR_V_PRODUKCI`, autor 16. 12. 2026); háček jen testy. */
+    internal fun qrZakazano() = PolitikaProstredi.qrZakazano(prostredi, prodejBezBranyB2)
 
     /**
      * PR 5: volat **uvnitř `zapis {}`** na jediném místě přidělení čísla (docs/24 kap. 14). V PRODUKCI vyhodí
@@ -762,8 +766,9 @@ class PokladnaCore internal constructor(
     val fronta: EetFronta get() = frontaImpl
 
     /**
-     * Test spojení ověřovací zprávou (docs/36 REQ 3): bez čísla, tržby a pokusu; v PRODUKCI do fáze 5 `Zavreno`
-     * bez volání `eet`. Podpis sdílí procesní serializaci s frontou ([NastaveniFronty.podpis]).
+     * Test spojení ověřovací zprávou (docs/36 REQ 3): bez čísla, tržby a pokusu; v PRODUKCI se zavřenou
+     * bránou B-2 `Zavreno` bez volání `eet` (od fáze 5 otevřená). Podpis sdílí procesní serializaci s frontou
+     * ([NastaveniFronty.podpis]).
      */
     val overeni: OvereniSpojeni = overeniSpojeniPro(this, eet, nastaveniFronty, logger)
 

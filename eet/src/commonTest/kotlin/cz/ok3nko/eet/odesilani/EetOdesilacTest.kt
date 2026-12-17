@@ -11,6 +11,7 @@ import cz.ok3nko.eet.odesilani.Pripravky.NOW
 import cz.ok3nko.eet.odesilani.Pripravky.dataEl
 import cz.ok3nko.eet.odesilani.Pripravky.hlavicka
 import cz.ok3nko.eet.odesilani.Pripravky.zprava
+import cz.ok3nko.eet.transport.OVERENI_PODPISU_ODPOVEDI
 import cz.ok3nko.eet.transport.SurovaOdpoved
 import cz.ok3nko.eet.transport.eetZaklad
 import cz.ok3nko.eet.xml.EetXml
@@ -248,8 +249,8 @@ class EetOdesilacTest {
 
     /**
      * F10: IAE/ISE smí z `odesli` jen z kontrol před I/O – výměna se nezavolá a odmítnutá zpráva zůstane
-     * nespotřebovaná (`compareAndSet` až za kontrolami: po návratu hodin projde). Brána B-2 (ISE) je
-     * v `BranaB2OdesliJvmTest` (vyžaduje reflexi, jen JVM).
+     * nespotřebovaná (`compareAndSet` až za kontrolami: po návratu hodin projde). Brána B-2 v `odesli` (otevřená
+     * fází 5) je v `BranaB2OdesliJvmTest`.
      */
     @Test
     fun kontrolyPredIoPropadnouBezVymeny() = runTest {
@@ -427,15 +428,18 @@ class EetOdesilacTest {
         assertTrue(prazdna.message!!.contains("nepovolené prostředí"), prazdna.message)
     }
 
-    // 6.2/15 – kritérium přijetí 3b (docs/20 kap. 7.2)
+    // 6.2/15 – kritérium přijetí 3b (docs/20 kap. 7.2); brána B-2 otevřená fází 5 (docs/37 kap. 13)
     @Test
-    fun branaB2OdmitneProdukci() {
-        val f = assertFailsWith<IllegalArgumentException> {
-            ktorEetOdesilacFactory(setOf(EetEnvironment.PRODUKCE)).vytvor(EetEnvironment.PRODUKCE)
+    fun branaB2OtevrenaPropustiProdukci() {
+        assertTrue(OVERENI_PODPISU_ODPOVEDI, "fáze 5: brána B-2 otevřená")
+        val f = ktorEetOdesilacFactory(setOf(EetEnvironment.PRODUKCE)).vytvor(EetEnvironment.PRODUKCE)
+        assertEquals(EetEnvironment.PRODUKCE, f.prostredi)
+        assertEquals(EetEnvironment.PRODUKCE, KtorEetOdesilac(EetEnvironment.PRODUKCE, nevolat).prostredi)
+        // povolená množina z buildu platí dál: debug (bez PRODUKCE) produkční odesílač nedostane (R22)
+        val e = assertFailsWith<IllegalArgumentException> {
+            ktorEetOdesilacFactory(setOf(pg)).vytvor(EetEnvironment.PRODUKCE)
         }
-        assertTrue(f.message!!.contains("Brána B-2"), f.message)
-        val k = assertFailsWith<IllegalArgumentException> { KtorEetOdesilac(EetEnvironment.PRODUKCE, nevolat) }
-        assertTrue(k.message!!.contains("Brána B-2"), k.message)
+        assertTrue(e.message!!.contains("nepovolené prostředí"), e.message)
     }
 
     @Test

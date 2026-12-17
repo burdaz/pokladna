@@ -255,36 +255,23 @@ class FrontaDoplnekTest {
     // ---------------------------------------------------------------- B-2 přes vnitřní vstupy (kap. 10.3)
 
     /**
-     * PRODUKCE s blokací `PODPIS` po 15 min (N14), časovač, `zaradit(PLAN)`, háček aktivace certifikátu, přímý první
-     * pokus a zásah: nikdy `vytvor`, podepisovač ani `sign`; žádný nový pokus.
+     * Fáze 5 (docs/37 kap. 13): PRODUKCE s blokací `PODPIS` po 15 min (N14) má jen tuto blokaci (brána B-2 otevřená,
+     * bez `PROSTREDI_NEPOVOLENO`), N14 automat platí; po zásahu se odesílá. Zavřenou bránu hlídají `vyhodnotPro` testy.
      */
     @Test
-    fun produkceZavrenaIProN14HakCertifikatuAZasah() = sCore { a ->
+    fun produkceOtevrenaN14AZasah() = sCore { a ->
         val f = FrontaTest(a, PRODUKCE)
         val c = f.otevri(trzeb = 2) { t -> t.lokalniChyba(t.pokus(1), DuvodPokusu.KLIC_CHYBI) }
-        val pokusuPred = c.pocet("SELECT count(*) FROM pokus_odeslani")
         f.hodiny.posun(1_000)
         val b = realne { c.frontaImpl.blokace() }
-        assertEquals(setOf(Blokace.PROSTREDI_NEPOVOLENO, Blokace.PODPIS), b.blokace)
-        assertFalse(b.automat) // N14 jen při jediné blokaci PODPIS
-        realne { c.frontaImpl.prepocitejStav() }
-        c.frontaImpl.zaradit(Spoustec.PLAN)
-        c.frontaImpl.poAktivaciCertifikatu(zmena = true)
-        c.frontaImpl.poAktivaciCertifikatu(zmena = false)
-        c.frontaImpl.odesliPrvni(TrzbaId(2))
+        assertEquals(setOf(Blokace.PODPIS), b.blokace)
+        assertTrue(b.automat) // N14 při jediné blokaci PODPIS
         assertEquals(ZasahVysledek.Ok, realne { c.fronta.uvolnitBlokaci(Blokace.PODPIS) })
-        cekejNa { c.udalostiTypu("PRVNI_POKUS_BLOKOVAN").contains("trzba=2;blokace=PROSTREDI_NEPOVOLENO") }
-        for (s in Spoustec.entries) {
-            assertEquals(VysledekDavky.Blokovano(Blokace.PROSTREDI_NEPOVOLENO), realne { c.fronta.zpracuj(s) }, "$s")
-        }
-        realne { delay(300) }
-        cekejNa { !c.frontaImpl.pruchodBezi }
-        assertEquals(0, f.eet.tovarna.vytvoreni.load())
-        assertEquals(0, f.eet.klice.podepisovacu.load())
-        assertEquals(0, f.eet.klice.podpisu.load())
-        assertEquals(0, f.odesilac.pocet)
-        assertEquals(pokusuPred, c.pocet("SELECT count(*) FROM pokus_odeslani"))
-        assertEquals(listOf("CEKA", "CEKA"), c.stavyTrzeb())
+        realne { c.fronta.zpracuj(Spoustec.RUCNE) }
+        cekejNa { f.odesilac.pocet >= 1 && !c.frontaImpl.pruchodBezi }
+        assertTrue(f.eet.tovarna.vytvoreni.load() >= 1)
+        assertTrue(f.eet.klice.podpisu.load() >= 1)
+        assertTrue(c.udalostiTypu("PRVNI_POKUS_BLOKOVAN").none { it.endsWith(";blokace=PROSTREDI_NEPOVOLENO") })
     }
 
     // ---------------------------------------------------------------- klasifikace v dávce
