@@ -19,6 +19,8 @@ internal class VymenaDb(private val u: UlozisteDb, prostredi: EetEnvironment, pr
     /** Evidence je prázdná, nebo DB neexistuje (docs/43 kap. 2.2): žádná `ciselna_rada` a žádná `trzba`. */
     fun evidenciPrazdna(): Boolean {
         val velikost = u.upravy.velikostRegularniho(s.db) ?: 0L
+        // `.db` chybí nebo má 0 B, ale pomocný soubor má data: evidence není prázdná (nic se nesmí smazat)
+        if (velikost == 0L && maPomocnaData()) return false
         return velikost == 0L || u.otevriJenProCteni(s.db).use {
             val r = it.dotaz("SELECT (SELECT count(*) FROM ciselna_rada) + (SELECT count(*) FROM trzba)")
             r.single().single() == "0"
@@ -26,7 +28,12 @@ internal class VymenaDb(private val u: UlozisteDb, prostredi: EetEnvironment, pr
     }
 
     /** Existuje příznak poškození nebo odkládání (obnova se musí odmítnout, nejdřív se dokončí běžné otevření). */
-    fun jePriznak(): Boolean = u.upravy.existuje(s.priznak)
+    fun jePriznak(): Boolean = u.upravy.existuje(s.priznak) ||
+        ((u.upravy.velikostRegularniho(s.db) ?: 0L) == 0L && maPomocnaData())
+
+    /** `-wal`, `-shm` nebo `-journal` s daty: zbytek DB, který musí vyřešit běžné otevření (odloží ho). */
+    private fun maPomocnaData(): Boolean =
+        s.sPomocnymi(s.db).drop(1).any { (u.upravy.velikostRegularniho(it) ?: 0L) > 0L }
 
     /** Pomocné soubory `.tmp` po přípravě: musí být pryč (nebo prázdné), jinak výměna nesmí začít (kap. 2.6 a). */
     fun overTmpBezPomocnych() {
@@ -47,7 +54,7 @@ internal class VymenaDb(private val u: UlozisteDb, prostredi: EetEnvironment, pr
         navratPriChybe { if (s.sPomocnymi(s.db).any { u.upravy.existuje(it) }) throw existuje() }
         hak("pred-prejmenovani")
         navratPriChybe {
-            u.upravy.presun(s.obnovaTmp, s.db)
+            check(u.upravy.presun(s.obnovaTmp, s.db)) { "Výměna: kopie `.tmp` neexistuje" }
             u.upravy.fsyncAdresare()
         }
         hak("po-prejmenovani")
@@ -82,8 +89,10 @@ internal class VymenaDb(private val u: UlozisteDb, prostredi: EetEnvironment, pr
             val na = cile.first { it.nazev == "${cil.nazev}${z.nazev.removePrefix(s.nazev)}" }
             hak("pred-odsun:${z.nazev}")
             navratPriChybe {
-                u.upravy.presun(z, na)
-                odsunute += z to na
+                // `false` = zdroj neexistuje: u pomocných souborů v pořádku, u samotné `.db` je to chyba
+                val presunuto = u.upravy.presun(z, na)
+                check(presunuto || z.nazev != s.nazev) { "Výměna: DB zmizela před odsunem" }
+                if (presunuto) odsunute += z to na
             }
             hak("po-odsun:${z.nazev}")
         }

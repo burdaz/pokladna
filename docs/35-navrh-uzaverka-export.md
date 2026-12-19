@@ -651,8 +651,8 @@ interface Uzaverky {
 | 18–20 | `celk_trzba_kc`, `hotove_kc`, `prevod_kc` | |
 | 21–23 | `eic_popl`, `id_jednotky`, `id_pokl` | z tržby (šestice párování FS) |
 | 24–27 | `stav_eet`, `pok`, `dat_prij`, `prijeti_po_s` | `prijeti_po_s` = `dat_prij − dat_trzby` |
-| 28–29 | `odchylka_casu_s`, `pocet_pokusu` | odchylka z prvního zaslání; pokusy bez `LOKALNI_CHYBA` |
-| 30–32 | `prvni_pokus_odesl`, `prvni_pokus_vysledek`, `prvni_pokus_blokovan` | doklad včasného prvního pokusu (`ke` Z-3, `04` 6.3): `dat_odesl` a `stav[:kód]` prvního pokusu s `prvni_zaslani = 1`; `blokovan` = 1, když má pokus `pri_blokaci = 1` nebo existuje `PRVNI_POKUS_BLOKOVAN("trzba=<id>;…")` |
+| 28–29 | `odchylka_casu_s`, `pocet_pokusu` | odchylka z prvního zaslání; pokusy bez `LOKALNI_CHYBA` a bez umělého pokusu z obnovy (`43` kap. 2.5) |
+| 30–32 | `prvni_pokus_odesl`, `prvni_pokus_vysledek`, `prvni_pokus_blokovan` | doklad včasného prvního pokusu (`ke` Z-3, `04` 6.3): `dat_odesl` a `stav[:kód]` prvního pokusu s `prvni_zaslani = 1`; `blokovan` = 1, když má pokus `pri_blokaci = 1` nebo existuje `PRVNI_POKUS_BLOKOVAN("trzba=<id>;…")`. Umělý pokus doplněný při obnově ze zálohy (`PRERUSENY_POKUS` s `zdroj=OBNOVA;umely=1`, `43` kap. 2.5): `prvni_pokus_odesl` prázdný, `prvni_pokus_vysledek` = `DOPLNENO_OBNOVOU` |
 | 33–35 | `prijato_uuid`, `prijato_dat_odesl`, `prijato_transaction_id` | pokus `PRIJATO` |
 | 36–37 | `posledni_vysledek`, `varovani_fs` | `ODMITNUTO:6`, `NEDORUCENO:TIMEOUT`; kódy `1\|6` |
 | 38–39 | `puvodni_porad_cis`, `duvod_bez_vazby` | storno |

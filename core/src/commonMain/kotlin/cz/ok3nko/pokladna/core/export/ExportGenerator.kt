@@ -179,8 +179,13 @@ internal class ExportGenerator(
         val s = cislo.souhrn ?: return
         radek[Sloupec.ODCHYLKA_CASU_S] = Csv.cislo(s.prvni_odchylka)
         radek[Sloupec.POCET_POKUSU] = Csv.cislo(s.pocet)
-        radek[Sloupec.PRVNI_POKUS_ODESL] = Csv.cas(s.prvni_odesl)
-        radek[Sloupec.PRVNI_POKUS_VYSLEDEK] = Csv.text(vysledek(s.prvni_stav, s.prvni_duvod?.kod, s.prvni_kod))
+        // umělý pokus z obnovy ze zálohy: čas prázdný, výsledek `DOPLNENO_OBNOVOU` (docs/43 kap. 2.5, docs/35 kap. 7.3)
+        if (s.prvni_umely) {
+            radek[Sloupec.PRVNI_POKUS_VYSLEDEK] = Csv.text(DOPLNENO_OBNOVOU)
+        } else {
+            radek[Sloupec.PRVNI_POKUS_ODESL] = Csv.cas(s.prvni_odesl)
+            radek[Sloupec.PRVNI_POKUS_VYSLEDEK] = Csv.text(vysledek(s.prvni_stav, s.prvni_duvod?.kod, s.prvni_kod))
+        }
         radek[Sloupec.PRIJATO_UUID] = Csv.text(s.prijato_uuid)
         radek[Sloupec.PRIJATO_DAT_ODESL] = Csv.cas(s.prijato_odesl)
         radek[Sloupec.PRIJATO_TRANSACTION_ID] = Csv.text(s.prijato_transaction?.takeIf { TRANSACTION_ID.matches(it) })
@@ -294,6 +299,9 @@ internal class ExportGenerator(
 
         /** `transaction_id` jen tisknutelné ASCII bez mezery (`[\x21-\x7E]`), jinak prázdné (docs/35 kap. 0.1a). */
         val TRANSACTION_ID = Regex("[\\u0021-\\u007E]{1,64}")
+
+        /** `prvni_pokus_vysledek` u pokusu doplněného při obnově ze zálohy (neodeslaného). */
+        const val DOPLNENO_OBNOVOU = "DOPLNENO_OBNOVOU"
 
         /** `dat_trzby="…"` z uložených Dat (`<v4:Data … />`); `null` = atribut chybí nebo je nejednoznačný. */
         @Suppress("ReturnCount") // strážní podmínky

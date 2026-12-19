@@ -25,11 +25,13 @@ internal object AuditProdeje {
     }
 
     /** `NEVEROHODNY_CAS("potvrzeno;duvod=…;ted=…;idT=…;idC=…")` (P2 A, P1 A; kap. 4.5). */
-    fun potvrzeniCasu(db: PokladnaDb, duvod: DuvodNeverohodnehoCasu, ted: Long, idT: Long, idC: Long) {
+    fun potvrzeniCasu(db: PokladnaDb, duvod: DuvodNeverohodnehoCasu, ted: Long, idT: Long, idC: Long, mez: Long? = null) {
+        // `mez=` jen u `ROK_PRED_POTVRZENYM`: rok, do kterého potvrzení platí (po obnově ze zálohy, docs/25 kap. 4.3)
+        val mezDetail = if (duvod == DuvodNeverohodnehoCasu.ROK_PRED_POTVRZENYM && mez != null) ";mez=$mez" else ""
         db.udalostQueries.zapsat(
             ted,
             TypUdalosti.NEVEROHODNY_CAS,
-            "$PREFIX_POTVRZENO" + "duvod=$duvod;ted=$ted;idT=$idT;idC=$idC",
+            "$PREFIX_POTVRZENO" + "duvod=$duvod;ted=$ted;idT=$idT;idC=$idC$mezDetail",
         )
     }
 

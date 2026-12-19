@@ -317,7 +317,13 @@ FROM pokus_odeslani;
 -- pokus_jeden_prvni); poslední ukončený pokus (bez LOKALNI_CHYBA); přijatý pokus; varování posledního pokusu
 -- jako 'poradi:kod' oddělené | v neurčeném pořadí (řadí volající; group_concat bez ORDER BY, SQLite 3.32); audit PRVNI_POKUS_BLOKOVAN 'trzba=<id>;…' nejvýš po :udalostMax. Texty FS se nevybírají (jen kódy).
 souhrnProExport:
-SELECT t.id AS trzba_id, (SELECT count(*) FROM pokus_odeslani WHERE trzba_id = t.id AND stav != 'LOKALNI_CHYBA') AS pocet,
+SELECT t.id AS trzba_id,
+       (SELECT count(*) FROM pokus_odeslani x WHERE x.trzba_id = t.id AND x.stav != 'LOKALNI_CHYBA'
+          AND NOT EXISTS (SELECT 1 FROM udalost u WHERE u.typ = 'PRERUSENY_POKUS'
+                          AND u.detail = 'pokus=' || x.id || ';trzba=' || x.trzba_id || ';zdroj=OBNOVA;umely=1')) AS pocet,
+       -- umělý pokus z obnovy (docs/43 kap. 2.5): nezapočítá se do počtu, v exportu `DOPLNENO_OBNOVOU`
+       EXISTS (SELECT 1 FROM udalost u WHERE u.typ = 'PRERUSENY_POKUS' AND f.id IS NOT NULL
+               AND u.detail = 'pokus=' || f.id || ';trzba=' || t.id || ';zdroj=OBNOVA;umely=1') AS prvni_umely,
        EXISTS (SELECT 1 FROM udalost WHERE typ = 'PRVNI_POKUS_BLOKOVAN' AND id <= :udalostMax
                AND substr(detail, 1, length('trzba=' || t.id || ';')) = 'trzba=' || t.id || ';') AS blokovan_audit,
        coalesce((SELECT group_concat(printf('%05d:%d', v.poradi, v.kod), '|') FROM varovani v WHERE v.pokus_id = l.id), '')
@@ -334,7 +340,10 @@ LEFT JOIN pokus_odeslani p ON p.id = (SELECT max(y.id) FROM pokus_odeslani y
                                       WHERE y.trzba_id = t.id AND y.stav = 'PRIJATO')
 WHERE t.id >= :odId AND t.id <= :doId ORDER BY t.id;
 
--- Historie (docs/38 kap. 2): pokusy tržby podle id; text jen pro zpravaFs (ODMITNUTO, DOCASNA_CHYBA – rozhoduje HistorieDb)
+-- Historie (docs/38 kap. 2): pokusy tržby podle id; text jen pro zpravaFs (ODMITNUTO, DOCASNA_CHYBA – rozhoduje HistorieDb);
+-- `umely` = pokus doplněný při obnově ze zálohy (audit `…;zdroj=OBNOVA;umely=1`, docs/43 kap. 2.5)
 historiePokusy:
-SELECT id, dat_odesl, ukonceno, stav, duvod, kod_chyby, prvni_zaslani, spoustec, transaction_id, text
-FROM pokus_odeslani WHERE trzba_id = :id ORDER BY id;
+SELECT p.id, p.dat_odesl, p.ukonceno, p.stav, p.duvod, p.kod_chyby, p.prvni_zaslani, p.spoustec, p.transaction_id, p.text,
+       EXISTS (SELECT 1 FROM udalost u WHERE u.typ = 'PRERUSENY_POKUS'
+               AND u.detail = 'pokus=' || p.id || ';trzba=' || p.trzba_id || ';zdroj=OBNOVA;umely=1') AS umely
+FROM pokus_odeslani p WHERE p.trzba_id = :id ORDER BY p.id;

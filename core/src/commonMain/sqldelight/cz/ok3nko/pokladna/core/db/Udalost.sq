@@ -235,6 +235,15 @@ WHERE typ IN ('ROZHODNUTI_ZARIZENI', 'KLON_INSTALACE', 'RESTART_RADY', 'ZMENA_PO
 idPosledniObnovy:
 SELECT coalesce(max(id), 0) FROM udalost WHERE typ = 'OBNOVA_ZALOHY';
 
+-- Poslední potvrzení odlehlého roku OBSLUHOU po poslední obnově (docs/25 kap. 4.3): bez automatických kotev `zdroj=FS`;
+-- `mez=<rok>` v detailu je rok, do kterého potvrzení platí
+posledniPotvrzeniRokuObsluhou:
+SELECT id, detail FROM udalost
+WHERE typ = 'NEVEROHODNY_CAS' AND substr(detail, 1, 36) = 'potvrzeno;duvod=ROK_PRED_POTVRZENYM;'
+  AND instr(detail, ';zdroj=FS') = 0
+  AND id > coalesce((SELECT max(o.id) FROM udalost o WHERE o.typ = 'OBNOVA_ZALOHY'), 0)
+ORDER BY id DESC LIMIT 1;
+
 -- Audit importu a aktivace certifikátu (docs/31 kap. 5.5): typ pevně v SQL, volá jen
 -- konfigurace/SpravaCertifikatuImpl.kt (kontrola-sql Z17, samostatný záznam). Tvar detailu hlídá
 -- udalost_certifikat_detail, řez udalost_certifikat_rez; AKTIVACE je oprávnění pro certifikat_aktivace_audit.

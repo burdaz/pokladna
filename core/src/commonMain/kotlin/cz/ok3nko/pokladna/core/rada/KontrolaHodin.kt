@@ -44,6 +44,11 @@ internal class VstupyHodin(
     val poObnove: Boolean = false,
     /** Obsluha po obnově potvrdila odlehlý rok (`potvrzeno;duvod=ROK_PRED_POTVRZENYM`, id po obnově). */
     val rokPotvrzenObsluhou: Boolean = false,
+    /**
+     * Rok, do kterého potvrzení platí (`mez=` v auditu potvrzení); `null` = bez meze (starší tvar). Vyšší odlehlý rok
+     * vyžádá nové potvrzení. Automatické kotvy (`zdroj=FS`) se sem nepočítají.
+     */
+    val rokPotvrzenDo: Int? = null,
 )
 
 /** Verdikt kontroly hodin. */
@@ -193,11 +198,10 @@ internal object KontrolaHodin {
         val odlozene = v.rokOdlozenych?.takeIf { it <= rok + 1 }
         val zTrezoru = stavy.groupBy { it.rok }.filterValues { l -> l.map { it.z }.toSet().size >= 2 }.keys.maxOrNull()
         // po obnově obsluha odlehlý rok potvrdila: odložené DB a trezor už nic nepotvrzují (jen vlastní čísla)
-        val ostatni = if (v.poObnove && v.rokPotvrzenObsluhou) {
-            null
-        } else {
-            maxOrNull(odlozene?.toLong(), zTrezoru?.toLong())?.toInt()
-        }
+        val ostatniVse = maxOrNull(odlozene?.toLong(), zTrezoru?.toLong())?.toInt()
+        // potvrzení platí jen do potvrzeného roku (mez do auditu); vyšší rok vyžádá nové potvrzení
+        val vPotvrzeni = v.rokPotvrzenDo == null || ostatniVse == null || ostatniVse <= v.rokPotvrzenDo
+        val ostatni = if (v.poObnove && v.rokPotvrzenObsluhou && vPotvrzeni) null else ostatniVse
         val r = maxOrNull(v.rokyVlastni?.toLong(), ostatni?.toLong())?.toInt() ?: return null
         return PotvrzenyRok(r, jenVlastni = v.rokyVlastni == r && (ostatni == null || ostatni < r))
     }
