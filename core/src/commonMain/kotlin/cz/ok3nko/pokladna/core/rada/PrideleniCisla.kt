@@ -318,6 +318,11 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
             evidencePrazdna = ciselnaRadaQueries.evidencePrazdna().executeAsOne(),
             odhadFs = cas?.odhad,
             potvrzeniOdchylky = cas?.potvrzeni,
+            poObnove = udalostQueries.idPosledniObnovy().executeAsOne() > 0L,
+            rokPotvrzenObsluhou = udalostQueries.posledniTypuSPrefixem(
+                TypUdalosti.NEVEROHODNY_CAS,
+                AuditProdeje.PREFIX_POTVRZENO + "duvod=${DuvodNeverohodnehoCasu.ROK_PRED_POTVRZENYM};",
+            ).executeAsOneOrNull() != null,
         )
     }
 
@@ -356,7 +361,9 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
 
     /** Rok odložených DB: poslední volba Z v běhu a `rokOdl` z auditu volby (oponent 20). */
     private fun PokladnaDb.rokOdlozenych(rok: Int): Int? {
-        val zAuditu = udalostQueries.auditVolbyOd(0).executeAsList().mapNotNull { a ->
+        // `rokOdl` z auditů před poslední obnovou ze zálohy se nebere (id, ne čas): patří starému telefonu
+        val poObnove = udalostQueries.idPosledniObnovy().executeAsOne()
+        val zAuditu = udalostQueries.auditVolbyOd(0).executeAsList().filter { it.id > poObnove }.mapNotNull { a ->
             a.detail?.split(';')?.firstOrNull { it.startsWith(ROK_ODL) }?.removePrefix(ROK_ODL)?.toIntOrNull()
         }
         // filtr ≤ rok(teď) + 1 na KAŽDOU hodnotu před max (D2): vadný rokOdl nesmí skrýt platný rok

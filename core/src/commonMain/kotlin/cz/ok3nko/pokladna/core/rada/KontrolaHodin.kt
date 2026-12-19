@@ -37,6 +37,13 @@ internal class VstupyHodin(
     val minCasKodu: Long = KontrolaHodin.MIN_CAS_KODU_S,
     val odhadFs: OdhadFs? = null,
     val potvrzeniOdchylky: PotvrzeniOdchylky? = null,
+    /**
+     * DB obnovená ze zálohy (v evidenci je audit `OBNOVA_ZALOHY`; docs/43, Q3 A): rok z odložených DB nebo z trezoru
+     * (slepá ulička po obnově) smí obsluha potvrdit. **Jen** u obnovené pokladny, jinak zákaz trvá.
+     */
+    val poObnove: Boolean = false,
+    /** Obsluha po obnově potvrdila odlehlý rok (`potvrzeno;duvod=ROK_PRED_POTVRZENYM`, id po obnově). */
+    val rokPotvrzenObsluhou: Boolean = false,
 )
 
 /** Verdikt kontroly hodin. */
@@ -168,7 +175,7 @@ internal object KontrolaHodin {
             },
             r?.takeIf { rok < it.rok }?.let {
                 val d = DuvodNeverohodnehoCasu.ROK_PRED_POTVRZENYM
-                Zasah(ne(d, it.rok.toLong(), it.jenVlastni), kotva = it.jenVlastni)
+                Zasah(ne(d, it.rok.toLong(), it.jenVlastni || v.poObnove), kotva = it.jenVlastni)
             },
             Zasah(ne(DuvodNeverohodnehoCasu.OVERIT_DATUM, 0, true), kotva = false).takeIf {
                 v.prostredi == EetEnvironment.PRODUKCE && v.evidencePrazdna && !v.datumOvereno
@@ -185,7 +192,12 @@ internal object KontrolaHodin {
         // rok odložených DB nad rok(teď) + 1 nepotvrzuje nic (oponent S1: vadná odložená DB nesmí blokovat natrvalo)
         val odlozene = v.rokOdlozenych?.takeIf { it <= rok + 1 }
         val zTrezoru = stavy.groupBy { it.rok }.filterValues { l -> l.map { it.z }.toSet().size >= 2 }.keys.maxOrNull()
-        val ostatni = maxOrNull(odlozene?.toLong(), zTrezoru?.toLong())?.toInt()
+        // po obnově obsluha odlehlý rok potvrdila: roky z odložených DB a z trezoru už nic nepotvrzují (jen vlastní čísla)
+        val ostatni = if (v.poObnove && v.rokPotvrzenObsluhou) {
+            null
+        } else {
+            maxOrNull(odlozene?.toLong(), zTrezoru?.toLong())?.toInt()
+        }
         val r = maxOrNull(v.rokyVlastni?.toLong(), ostatni?.toLong())?.toInt() ?: return null
         return PotvrzenyRok(r, jenVlastni = v.rokyVlastni == r && (ostatni == null || ostatni < r))
     }

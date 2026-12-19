@@ -331,27 +331,35 @@ WHERE stav_eet = 'CEKA' AND dalsi_pokus_po IS NOT NULL
   AND (SELECT p.kod_chyby FROM pokus_odeslani p WHERE p.trzba_id = trzba.id ORDER BY p.id DESC LIMIT 1) = 8;
 
 -- Lhůty R7 [F5]: počet, nejstarší, ≥ 24 h (i budoucí nad tedRef + 300 s), ≥ 48 h, budoucí
+-- Po obnově ze zálohy se 24 h upozornění počítá nejpozději od času obnovy (docs/43 kap. 2.4): `max(dat_trzby, čas
+-- posledního OBNOVA_ZALOHY)`; 48 h a budoucí tržby beze změny. Bez obnovy je čas obnovy 0 (beze změny).
 souhrnCeka:
 SELECT count(*) AS pocet, min(dat_trzby) AS nejstarsi,
-  count(CASE WHEN :tedRef - dat_trzby >= 86400 OR dat_trzby > :tedRef + 300 THEN 1 END) AS po24h,
+  count(CASE WHEN :tedRef - max(dat_trzby, coalesce((SELECT max(o.cas) FROM udalost o WHERE o.typ = 'OBNOVA_ZALOHY'), 0))
+                  >= 86400 OR dat_trzby > :tedRef + 300 THEN 1 END) AS po24h,
   count(CASE WHEN :tedRef - dat_trzby >= 172800 THEN 1 END) AS po48h,
   count(CASE WHEN dat_trzby > :tedRef + 300 THEN 1 END) AS budouci
 FROM trzba WHERE stav_eet = 'CEKA';
 
 souhrnOdmitnute:
 SELECT count(*) AS pocet, min(dat_trzby) AS nejstarsi,
-  count(CASE WHEN :tedRef - dat_trzby >= 86400 OR dat_trzby > :tedRef + 300 THEN 1 END) AS po24h,
+  count(CASE WHEN :tedRef - max(dat_trzby, coalesce((SELECT max(o.cas) FROM udalost o WHERE o.typ = 'OBNOVA_ZALOHY'), 0))
+                  >= 86400 OR dat_trzby > :tedRef + 300 THEN 1 END) AS po24h,
   count(CASE WHEN :tedRef - dat_trzby >= 172800 THEN 1 END) AS po48h,
   count(CASE WHEN dat_trzby > :tedRef + 300 THEN 1 END) AS budouci
 FROM trzba WHERE stav_eet = 'ODMITNUTA';
 
 -- Časovač (docs/28 kap. 7.4): nejbližší hranice 24/48 h po tedRef
 nejblizsiHraniceCeka:
-SELECT min(h) AS hranice FROM (SELECT dat_trzby + 86400 AS h FROM trzba WHERE stav_eet = 'CEKA'
+SELECT min(h) AS hranice FROM (SELECT max(dat_trzby, coalesce((SELECT max(o.cas) FROM udalost o
+                                                             WHERE o.typ = 'OBNOVA_ZALOHY'), 0)) + 86400 AS h
+                   FROM trzba WHERE stav_eet = 'CEKA'
                    UNION ALL SELECT dat_trzby + 172800 FROM trzba WHERE stav_eet = 'CEKA') WHERE h > :tedRef;
 
 nejblizsiHraniceOdmitnute:
-SELECT min(h) AS hranice FROM (SELECT dat_trzby + 86400 AS h FROM trzba WHERE stav_eet = 'ODMITNUTA'
+SELECT min(h) AS hranice FROM (SELECT max(dat_trzby, coalesce((SELECT max(o.cas) FROM udalost o
+                                                             WHERE o.typ = 'OBNOVA_ZALOHY'), 0)) + 86400 AS h
+                   FROM trzba WHERE stav_eet = 'ODMITNUTA'
                    UNION ALL SELECT dat_trzby + 172800 FROM trzba WHERE stav_eet = 'ODMITNUTA') WHERE h > :tedRef;
 
 -- D3 [F4]: tržby CEKA s ≥ :minPocet pokusy DOCASNA_CHYBA/8, první z nich nejpozději :ted − :minStariS
