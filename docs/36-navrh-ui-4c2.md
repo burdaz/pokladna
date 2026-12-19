@@ -67,7 +67,7 @@
 
 **Přechodné chování před U10a (K1 kontrolora, R17):** `RestartRady` u `zaplacenoQr` je v PRODUKCI nepřípustné bez dialogu klonu; proto QR v PRODUKCI do U10a skryté (PG volbu Z nemá, `RestartRady` nenastane).
 
-**Podmínky zapnutí QR v PRODUKCI (U10a; v kódu `TODO U10a`, QR se dnes zapíná jen podle `jeLadici`):**
+**Podmínky zapnutí QR v PRODUKCI (U10a) – splněné (#96, #98, #99), QR v PRODUKCI zapnuto 19. 12. 2026 (`QR_V_PRODUKCI = true`, `qrZapnuto` v DI `true`):**
 - **Skrytí „Zrušit“ odvozené z DB**, ne jen z výsledku `RestartRady` v paměti: buď `zaplacenoPredRestartem` (zapsaný stisk Zaplaceno) skryje Zrušit na kartě „Nedokončená QR“ i na QR obrazovce po restartu, nebo stráž v `core.zrusQr` ([REQ 22]). Do té doby by po restartu šlo zrušit rezervaci se zaplacenou platbou.
 - **Potvrzení času u `NeverohodnyCas` s tokenem (U2b):** UI zatím jen hlásí „pozdní evidence, opravte hodiny“; v PRODUKCI musí jít `potvrdCasTelefonu(token)`.
 
@@ -141,7 +141,7 @@ Start  ──► Onboarding(PRODUKCE: ODPOVEDNOST → ZARIZENI → CERTIFIKAT �
   - Varování 4/5 (čas tržby) = varování k hodinám (žlutě), ne úspěch; `Odmitnuto(6)` (struktura EIČ) s odkazem na Údaje a Certifikát.
 - **Stav po U10 (16. 12. 2026, review oponent + kontrolor-eet + bezpecak):**
   - Prostředí se v UI bere z otevřené DB (`RelacePokladny.prostredi`), ne z typu sestavení; v PRODUKCI prodej zakázán i **před prvním přepočtem fronty** (fail-closed, `prepocteno = false` → `PROSTREDI_NEPOVOLENO`). Nepovolená DB (iOS release) = trvalá karta „Ostrý provoz zatím není dostupný“.
-  - **QR v PRODUKCI zůstává vypnuté** i po REQ-U10-2 (stráž `zrusQr` je v `core` od #98; UI ji zobrazuje jako `ZAPLACENO_PRED_RESTARTEM`); zapnutí QR v PRODUKCI je samostatné rozhodnutí po ověření.
+  - **QR v PRODUKCI bylo po REQ-U10-2 vypnuté** (stráž `zrusQr` je v `core` od #98; UI ji zobrazuje jako `ZAPLACENO_PRED_RESTARTEM`); **zapnuto 19. 12. 2026** (`QR_V_PRODUKCI = true`, konstanta zůstává jako vypínač), podmínky z kap. 1.1 jsou splněné.
   - **`core` #98 (hotovo):** REQ-U10-1 (`ProstrediNepovoleno`: B-2 odmítá tržbu i rezervaci, `zaevidujPropadlouQr` vrací totéž, `odmitniPropadlouQr` projde), REQ-U10-2 (`ZaplacenoPredRestartem`), REQ-U10-3 (`zkusZapsatZnacku()`), REQ-U10-4 (`TestovaciTovarny.volbaZ`). UI: `ChybaProdeje.PROSTREDI_NEPOVOLENO` / `ZAPLACENO_PRED_RESTARTEM`, `HlaskaZaplaceno` (Zrušit se skryje, Zaplaceno zůstává), karta Nedokončená QR ukáže text chyby, karta `KartaProdeje.ZNACKA` s „Zkusit zapsat značku“ (`TrezorNedostupny` zůstává `TREZOR`).
   - Krok „Potvrďte dnešní datum“ na konci onboardingu **vypuštěn** (řídicí session 16. 12., Q1 A): hodiny při prvním prodeji hlídá karta času z U2b (opsání data).
   - `Zmeneno(false)` / `ZnackaNezapsana`: onboarding má tlačítko „Zkusit zapsat značku“ (`true` → pokračovat, resp. znovu Založit; `false` → hláška, zápis se zopakuje i při dalším otevření); totéž na kartě Prodeje.
