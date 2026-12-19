@@ -130,7 +130,9 @@ class SouboryExportuAndroid(
         var celkem = 0L
         while (true) {
             kontrolaZruseni()
-            val n = vstup.read(blok)
+            // čte se nejvýš do limit + 1 B: delší soubor se pozná, ale nečte se celý
+            val zbyva = (limit.toLong() + 1 - celkem).coerceAtMost(BLOK.toLong()).toInt()
+            val n = vstup.read(blok, 0, zbyva)
             if (n < 0) break
             celkem += n
             if (celkem > limit) return CteniSouboru.PrilisVelky

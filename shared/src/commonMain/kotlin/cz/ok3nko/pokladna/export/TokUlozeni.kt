@@ -41,11 +41,8 @@ sealed interface StavToku {
     data class Hotovo(val vysledek: VysledekToku, val prikaz: PrikazExportu? = null) : StavToku
 
     /** [cil] = akce, kterou „Zkusit znovu“ zopakuje (uložit, nebo sdílet). */
-    data class Chyba(
-        val chyba: ChybaToku,
-        val prikaz: PrikazExportu? = null,
-        val cil: CilAkce = CilAkce.ULOZIT,
-    ) : StavToku
+    data class Chyba(val chyba: ChybaToku, val prikaz: PrikazExportu? = null, val cil: CilAkce = CilAkce.ULOZIT) :
+        StavToku
 }
 
 private enum class Faze { VYBRAT, ZAPISUJE, OVERUJE, SDILENO_ANO, SDILENO_NE }
@@ -69,6 +66,33 @@ private class DrzakBajtu {
     fun zahod() {
         data = null
     }
+}
+
+/**
+ * Držitel běžících operací zápisu a ověření: jeden na proces (Koin `single`), mimo ViewModely. Operace běží v
+ * aplikačním scope a výsledek zveřejňuje tady podle klíče příkazu; ViewModel vzniklý po zániku obrazovky (bez smrti
+ * procesu) se na ni připojí a převezme výsledek. `Preruseno` je jen tehdy, když v procesu žádná operace není
+ * (skutečná smrt procesu). Dvě souběžné operace téhož příkazu nevzniknou. Volá se jen na hlavním vlákně.
+ */
+class BeziciExporty {
+    private val operace = mutableMapOf<String, MutableStateFlow<StavToku>>()
+
+    /** Běžící nebo skončená (dosud nepřevzatá) operace příkazu [klic]. */
+    fun najdi(klic: String): MutableStateFlow<StavToku>? = operace[klic]
+
+    /** Zaregistruje novou operaci; `null`, když tentýž příkaz už běží (skončená se nahradí). */
+    fun zaregistruj(klic: String): MutableStateFlow<StavToku>? {
+        val stara = operace[klic]
+        if (stara != null && !jeKonec(stara.value)) return null
+        return MutableStateFlow<StavToku>(StavToku.Zapisuje).also { operace[klic] = it }
+    }
+
+    /** Odstraní skončenou operaci (výsledek byl převzat a zavřen). */
+    fun odeber(klic: String) {
+        if (operace[klic]?.value?.let(::jeKonec) == true) operace.remove(klic)
+    }
+
+    private fun jeKonec(s: StavToku) = s is StavToku.Hotovo || s is StavToku.Chyba
 }
 
 /** Výsledek systémového výběru doručený dřív, než se po obnově znovu připravil obsah. */
@@ -104,6 +128,7 @@ class TokUlozeni(
     private val limitOvereni: Duration = 60.seconds,
     private val hlavni: CoroutineDispatcher = Dispatchers.Main.immediate,
     private val io: CoroutineDispatcher = Dispatchers.Default,
+    private val bezici: BeziciExporty = BeziciExporty(),
 ) {
     private val stavFlow = MutableStateFlow<StavToku>(StavToku.Klid)
     val stav: StateFlow<StavToku> = stavFlow.asStateFlow()
@@ -147,8 +172,15 @@ class TokUlozeni(
             }
 
             Faze.ZAPISUJE, Faze.OVERUJE -> {
-                zahodStav()
-                stavFlow.value = StavToku.Chyba(ChybaToku.Preruseno, p)
+                val beh = bezici.najdi(p.zakoduj())
+                if (beh != null) {
+                    // obrazovka zanikla bez smrti procesu: operace běží dál v aplikačním scope, převezmeme ji
+                    prikaz = p
+                    zrcadli(beh)
+                } else {
+                    zahodStav()
+                    stavFlow.value = StavToku.Chyba(ChybaToku.Preruseno, p)
+                }
             }
 
             Faze.SDILENO_ANO -> stavFlow.value = StavToku.Hotovo(VysledekToku.Sdileno(ptatSe = true), p)
@@ -325,27 +357,60 @@ class TokUlozeni(
     /** Výsledek systémového výběru; `null` = obsluha výběr zrušila. Během přípravy (po obnově) se podrží. */
     fun umisteniVybrano(soubor: PlatformFile?) {
         val s = stavFlow.value
-        if (s == StavToku.Pripravuje && cil == CilAkce.ULOZIT && prikaz != null) {
-            prichozi = PrichoziVyber(soubor)
-            return
-        }
-        if (s !is StavToku.VybratUmisteni) return
         val p = prikaz
-        if (soubor == null || p == null || drzak.prazdny) {
-            drzak.zahod()
-            zahodStav()
-            neulozenoFlow.value = soubor == null
-            stavFlow.value = if (soubor == null) StavToku.Klid else StavToku.Chyba(ChybaToku.Preruseno, p)
-            if (soubor == null) obnovKartu()
-            return
+        when {
+            s == StavToku.Pripravuje && cil == CilAkce.ULOZIT && p != null -> prichozi = PrichoziVyber(soubor)
+            s !is StavToku.VybratUmisteni -> Unit
+            soubor == null || p == null || drzak.prazdny -> zrusVyber(soubor == null, p)
+            else -> spustZapis(soubor, p)
         }
-        odlozena = null
-        uloz(Faze.ZAPISUJE)
-        stavFlow.value = StavToku.Zapisuje
-        aplikace.launch(hlavni) { zapisAOver(soubor, p) }
     }
 
-    private suspend fun zapisAOver(soubor: PlatformFile, p: PrikazExportu) {
+    private fun zrusVyber(zruseno: Boolean, p: PrikazExportu?) {
+        drzak.zahod()
+        zahodStav()
+        neulozenoFlow.value = zruseno
+        stavFlow.value = if (zruseno) StavToku.Klid else StavToku.Chyba(ChybaToku.Preruseno, p)
+        if (zruseno) obnovKartu()
+    }
+
+    private fun spustZapis(soubor: PlatformFile, p: PrikazExportu) {
+        odlozena = null
+        val beh = bezici.zaregistruj(p.zakoduj())
+        uloz(Faze.ZAPISUJE)
+        if (beh == null) {
+            // tentýž příkaz už v procesu běží: druhá operace nevznikne, jen se připojíme k té běžící
+            drzak.zahod()
+            bezici.najdi(p.zakoduj())?.let(::zrcadli)
+        } else {
+            zrcadli(beh)
+            aplikace.launch(hlavni) { zapisAOver(soubor, p, beh) }
+        }
+    }
+
+    /**
+     * Přenáší stav operace z držitele do tohoto toku; skončí-li, zahodí uložený stav. Běží ve [vmScope]: po zániku
+     * ViewModelu přestane, operace v [aplikace] pokračuje a výsledek převezme nová instance.
+     */
+    private fun zrcadli(beh: StateFlow<StavToku>) {
+        vmScope.launch(hlavni) {
+            beh.collect { s ->
+                stavFlow.value = s
+                if (s is StavToku.Hotovo || s is StavToku.Chyba) {
+                    drzak.zahod()
+                    zahodStav()
+                    odlozena = null
+                }
+            }
+        }
+    }
+
+    private fun chybaBehu(beh: MutableStateFlow<StavToku>, c: ChybaToku) {
+        logger?.w { "export chyba ${c::class.simpleName}" }
+        beh.value = StavToku.Chyba(c, prikaz, cil)
+    }
+
+    private suspend fun zapisAOver(soubor: PlatformFile, p: PrikazExportu, beh: MutableStateFlow<StavToku>) {
         val delka = drzak.delka
         val zapis = try {
             soubory.zapis(soubor, requireNotNull(drzak.vyjmi()))
@@ -358,19 +423,24 @@ class TokUlozeni(
         when (zapis) {
             is VysledekSouboru.Ok -> {
                 uloz(Faze.OVERUJE)
-                stavFlow.value = StavToku.Overuje
-                over(soubor, p, delka)
+                beh.value = StavToku.Overuje
+                over(soubor, p, delka, beh)
             }
 
-            VysledekSouboru.NeplatnyCil -> chyba(ChybaToku.NeplatnyCil)
+            VysledekSouboru.NeplatnyCil -> chybaBehu(beh, ChybaToku.NeplatnyCil)
 
-            VysledekSouboru.NeplatnyNazev -> chyba(ChybaToku.NeplatnyNazev)
+            VysledekSouboru.NeplatnyNazev -> chybaBehu(beh, ChybaToku.NeplatnyNazev)
 
-            is VysledekSouboru.Chyba -> chyba(naChybuSouboru(zapis.typ, ChybaToku.Zapis))
+            is VysledekSouboru.Chyba -> chybaBehu(beh, naChybuSouboru(zapis.typ, ChybaToku.Zapis))
         }
     }
 
-    private suspend fun over(soubor: PlatformFile, p: PrikazExportu, zapsanoDelka: Int) {
+    private suspend fun over(
+        soubor: PlatformFile,
+        p: PrikazExportu,
+        zapsanoDelka: Int,
+        beh: MutableStateFlow<StavToku>,
+    ) {
         val stavP = stavPripravy
         val limit = operace.limitCteni(p)
         // čtení je samostatná úloha: i blokující čtení nezdrží limit, pozdní výsledek se zahodí
@@ -385,16 +455,16 @@ class TokUlozeni(
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
             logger?.w { "export overeni vyjimka=${e::class.simpleName}" }
-            VysledekKontroly.Chyba(if (jeNedostatekPameti(e)) ChybaToku.PrilisVelkyPriOvereni else ChybaToku.Neocekavana)
+            val pamet = jeNedostatekPameti(e)
+            VysledekKontroly.Chyba(if (pamet) ChybaToku.PrilisVelkyPriOvereni else ChybaToku.Neocekavana)
         }
         when (vysledek) {
             is VysledekKontroly.Ok -> {
-                zahodStav()
                 logger?.i { "export hotovo ${vysledek.vysledek::class.simpleName}" }
-                stavFlow.value = StavToku.Hotovo(vysledek.vysledek, p)
+                beh.value = StavToku.Hotovo(vysledek.vysledek, p)
             }
 
-            is VysledekKontroly.Chyba -> chyba(vysledek.chyba)
+            is VysledekKontroly.Chyba -> chybaBehu(beh, vysledek.chyba)
         }
     }
 
@@ -408,16 +478,17 @@ class TokUlozeni(
         if (jeNedostatekPameti(e)) CteniSouboru.PrilisVelky else CteniSouboru.Chyba(e::class.simpleName ?: "Throwable")
     }
 
-    private suspend fun kontrola(c: CteniSouboru, p: PrikazExportu, zapsanoDelka: Int, stavP: String?): VysledekKontroly =
-        when (c) {
-            is CteniSouboru.Ok -> operace.zkontroluj(p, c.bajty, zapsanoDelka, stavP)
-
-            CteniSouboru.PrilisVelky -> VysledekKontroly.Chyba(ChybaToku.PrilisVelkyPriOvereni)
-
-            CteniSouboru.NeplatnyCil -> VysledekKontroly.Chyba(ChybaToku.NeplatnyCil)
-
-            is CteniSouboru.Chyba -> VysledekKontroly.Chyba(naChybuSouboru(c.typ, ChybaToku.Cteni))
-        }
+    private suspend fun kontrola(
+        c: CteniSouboru,
+        p: PrikazExportu,
+        zapsanoDelka: Int,
+        stavP: String?,
+    ): VysledekKontroly = when (c) {
+        is CteniSouboru.Ok -> operace.zkontroluj(p, c.bajty, zapsanoDelka, stavP)
+        CteniSouboru.PrilisVelky -> VysledekKontroly.Chyba(ChybaToku.PrilisVelkyPriOvereni)
+        CteniSouboru.NeplatnyCil -> VysledekKontroly.Chyba(ChybaToku.NeplatnyCil)
+        is CteniSouboru.Chyba -> VysledekKontroly.Chyba(naChybuSouboru(c.typ, ChybaToku.Cteni))
+    }
 
     private fun naChybuSouboru(typ: String, vychozi: ChybaToku): ChybaToku =
         if (typ == TYP_NEPODPOROVANO) ChybaToku.Nepodporovano else vychozi
@@ -437,6 +508,7 @@ class TokUlozeni(
         val s = stavFlow.value
         if (s is StavToku.Hotovo || s is StavToku.Chyba) {
             if (s is StavToku.Hotovo && s.vysledek is VysledekToku.Sdileno) return
+            prikaz?.let { bezici.odeber(it.zakoduj()) }
             stavFlow.value = StavToku.Klid
         }
     }

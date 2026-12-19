@@ -61,6 +61,7 @@ class ExportViewModel(
     sdilet: suspend (String) -> Unit = ::sdilejExport,
     hlavni: CoroutineDispatcher = Dispatchers.Main.immediate,
     io: CoroutineDispatcher = Dispatchers.Default,
+    bezici: BeziciExporty = BeziciExporty(),
 ) : ViewModel() {
     private val stav = MutableStateFlow(ExportUiState())
     val uiState: StateFlow<ExportUiState> = stav.asStateFlow()
@@ -75,6 +76,7 @@ class ExportViewModel(
         logger,
         hlavni = hlavni,
         io = io,
+        bezici = bezici,
     )
 
     private val jadroFlow: Flow<Jadro?> = zdroj.stav.map { (it as? StavJadra.Otevreno)?.jadro }.distinctUntilChanged()
@@ -119,7 +121,8 @@ class ExportViewModel(
         }
         val playground = j.prostredi == EetEnvironment.PLAYGROUND
         // odložené DB hlásí i jádro při otevření: varování platí i bez jediného roku s čísly dokladů
-        val zUpozorneni = j.upozorneni.value.filterIsInstance<UpozorneniPriOtevreni.OdlozeneDb>().sumOf { it.nazvy.size }
+        val odlozena = j.upozorneni.value.filterIsInstance<UpozorneniPriOtevreni.OdlozeneDb>()
+        val zUpozorneni = odlozena.sumOf { it.nazvy.size }
         stav.value = when (v) {
             is ExportVysledek.Ok -> {
                 val roky = v.hodnota.sortedByDescending { it.rok }

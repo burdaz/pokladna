@@ -133,8 +133,6 @@ sealed interface ChybaToku {
 /** Rok příkazu pro texty (u příkazu bez roku `null`); obecná část toku rok nezná. */
 fun PrikazExportu.rokNeboNull(): Int? = when (this) {
     is PrikazExportu.Rocni -> rok
-
     is PrikazExportu.RocniNeuplny -> rok
-
     PrikazExportu.Uzaverky -> null
 }

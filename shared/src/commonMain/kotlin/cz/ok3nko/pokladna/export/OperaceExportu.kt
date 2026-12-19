@@ -142,7 +142,6 @@ class OperaceExportuCore(
         val cil = PametovyCil()
         return when (val z = j.export.zapisRocni(id, cil)) {
             is ExportVysledek.Ok -> VysledekPripravy.Ok(PripravenySoubor(z.hodnota.nazevSouboru, cil.naPole(), novy))
-
             else -> VysledekPripravy.Chyba(z.naChybu(), novy)
         }
     }
@@ -161,17 +160,16 @@ class OperaceExportuCore(
         nacteno: ByteArray,
         zapsanoDelka: Int,
         stavPripravy: String?,
-    ): VysledekKontroly =
-        when (prikaz) {
-            is PrikazExportu.Rocni -> kontrolaRocni(prikaz, nacteno)
+    ): VysledekKontroly = when (prikaz) {
+        is PrikazExportu.Rocni -> kontrolaRocni(prikaz, nacteno)
 
-            // neúplný export a uzávěrky: bez záznamu a otisku v DB, jen délka přečteného = délka zapsaného
-            else -> if (nacteno.size == zapsanoDelka) {
-                VysledekKontroly.Ok(VysledekToku.Ulozeno)
-            } else {
-                VysledekKontroly.Chyba(ChybaToku.Zbytek)
-            }
+        // neúplný export a uzávěrky: bez záznamu a otisku v DB, jen délka přečteného = délka zapsaného
+        else -> if (nacteno.size == zapsanoDelka) {
+            VysledekKontroly.Ok(VysledekToku.Ulozeno)
+        } else {
+            VysledekKontroly.Chyba(ChybaToku.Zbytek)
         }
+    }
 
     private suspend fun kontrolaRocni(prikaz: PrikazExportu.Rocni, nacteno: ByteArray): VysledekKontroly {
         val id = prikaz.exportId
@@ -183,7 +181,10 @@ class OperaceExportuCore(
 
             else -> bezpecne("overUlozeny", VysledekKontroly.Chyba(ChybaToku.Neocekavana)) {
                 when (val v = j.export.overUlozeny(id, nacteno)) {
-                    is ExportVysledek.Ok -> {
+                    // export zastaralý během ověření není ověřený: „vytvořte nový“
+                    is ExportVysledek.Ok -> if (v.hodnota.zastaraly) {
+                        VysledekKontroly.Chyba(ChybaToku.Zastaraly)
+                    } else {
                         val otisk8 = v.hodnota.otisk.orEmpty().take(OTISK_ZNAKU)
                         VysledekKontroly.Ok(VysledekToku.Overeno(otisk8))
                     }
@@ -212,7 +213,7 @@ class OperaceExportuCore(
 
             else -> bezpecne("potvrd", ChybaToku.Neocekavana as ChybaToku?) {
                 when (val r = j.export.potvrd(id)) {
-                    is ExportVysledek.Ok -> null
+                    is ExportVysledek.Ok -> if (r.hodnota.zastaraly) ChybaToku.Zastaraly else null
                     else -> r.naChybu()
                 }
             }

@@ -59,7 +59,7 @@ fun startPokladnaDi(app: Application, dodatecneModuly: List<Module> = emptyList(
     }
 }
 
-/** Úklid kopií exportu starších 24 h při startu (vedle `logovani.uklidExporty`); mimo hlavní vlákno, chyba jen do logu. */
+/** Úklid kopií exportu starších 24 h při startu (vedle `logovani.uklidExporty`); mimo hlavní vlákno, chyba do logu. */
 private fun uklidExportuNaPozadi(koin: Koin) {
     val aplikace = koin.get<CoroutineScope>(NAZEV_SCOPE_APLIKACE)
     val soubory = koin.get<SouboryExportu>()

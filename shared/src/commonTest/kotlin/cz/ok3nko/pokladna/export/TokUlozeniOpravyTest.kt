@@ -202,7 +202,8 @@ class TokUlozeniOpravyTest {
         t.tok.umisteniVybrano(soubor)
         assertEquals(PrikazExportu.Rocni(2027, 11), assertIs<StavToku.Hotovo>(t.tok.stav.value).prikaz)
 
-        val chyba = sestav(operace = FakeOperaceExportu().apply { pripravaVysledek = VysledekPripravy.Chyba(ChybaToku.Priprava) })
+        val selhani = FakeOperaceExportu().apply { pripravaVysledek = VysledekPripravy.Chyba(ChybaToku.Priprava) }
+        val chyba = sestav(operace = selhani)
         chyba.tok.zahaj(rocni, CilAkce.SDILET)
         chyba.tok.pokracuj()
         val s = assertIs<StavToku.Chyba>(chyba.tok.stav.value)
@@ -212,7 +213,8 @@ class TokUlozeniOpravyTest {
 
     @Test
     fun zkusitZnovuZopakujePuvodniAkci() = testVm {
-        val t = sestav(operace = FakeOperaceExportu().apply { pripravaVysledek = VysledekPripravy.Chyba(ChybaToku.Priprava) })
+        val selhani = FakeOperaceExportu().apply { pripravaVysledek = VysledekPripravy.Chyba(ChybaToku.Priprava) }
+        val t = sestav(operace = selhani)
         t.tok.zahaj(rocni, CilAkce.SDILET)
         t.tok.pokracuj()
         t.tok.zkusitZnovu()

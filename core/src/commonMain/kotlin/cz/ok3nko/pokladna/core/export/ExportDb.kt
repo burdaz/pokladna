@@ -170,12 +170,17 @@ internal class ExportDb(private val core: PokladnaCore) :
         if (cti { zastaraly(e) }) return@osetri ExportVysledek.Zastaraly
         if (e.otisk_sha256 == null) return@osetri ExportVysledek.NekonzistentniExport
         if (e.potvrzeno != null) return@osetri ExportVysledek.Ok(cti { info(e, false) })
+        predZapisem?.invoke()
+        // zastaralost se zkouší znovu ve stejné transakci jako zápis: export, který zastaral po první kontrole,
+        // se nesmí potvrdit
         val po = core.zapis.zapis {
+            val aktualni = checkNotNull(exportQueries.podleId(id).executeAsOneOrNull()) { "Export zmizel" }
+            if (zastaraly(aktualni)) return@zapis null
             exportQueries.potvrdit(core.ted(), id)
             checkNotNull(exportQueries.podleId(id).executeAsOneOrNull()) { "Export zmizel" }
-        }
+        } ?: return@osetri ExportVysledek.Zastaraly
         check(po.potvrzeno != null) { "Potvrzení se nezapsalo" }
-        ExportVysledek.Ok(cti { info(po, zastaraly(po)) })
+        ExportVysledek.Ok(cti { info(po, false) })
     }
 
     override suspend fun overUlozeny(id: Long, bajty: ByteArray): ExportVysledek<ExportInfo> = osetri {
@@ -186,12 +191,16 @@ internal class ExportDb(private val core: PokladnaCore) :
         if (bajty.size > limitBajtu) return@osetri ExportVysledek.PrilisVelky
         if (spocitejOtisk(bajty) != otisk) return@osetri ExportVysledek.NekonzistentniExport
         if (e.overeno != null) return@osetri ExportVysledek.Ok(cti { info(e, false) })
+        predZapisem?.invoke()
+        // zastaralost se zkouší znovu ve stejné transakci jako zápis `overeno` (podklad mazání roku)
         val po = core.zapis.zapis {
+            val aktualni = checkNotNull(exportQueries.podleId(id).executeAsOneOrNull()) { "Export zmizel" }
+            if (zastaraly(aktualni)) return@zapis null
             exportQueries.overit(core.ted(), id)
             checkNotNull(exportQueries.podleId(id).executeAsOneOrNull()) { "Export zmizel" }
-        }
+        } ?: return@osetri ExportVysledek.Zastaraly
         check(po.overeno != null) { "Ověření se nezapsalo" }
-        ExportVysledek.Ok(cti { info(po, zastaraly(po)) })
+        ExportVysledek.Ok(cti { info(po, false) })
     }
 
     // --- neúplný a průběžný export (bez záznamu a otisku) ---
@@ -289,6 +298,9 @@ internal class ExportDb(private val core: PokladnaCore) :
 
     /** Horní mez velikosti souboru; testy ji snižují. */
     internal var limitBajtu: Int = ExportGenerator.LIMIT_BAJTU
+
+    /** Jen pro testy: běží po první kontrole zastaralosti a před zápisovou transakcí `potvrd` / `overUlozeny`. */
+    internal var predZapisem: (suspend () -> Unit)? = null
 
     private class Snimek(val trzbaMax: Long, val udalostMax: Long, val ridMax: Long)
 

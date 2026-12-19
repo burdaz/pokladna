@@ -2,6 +2,7 @@ package cz.ok3nko.pokladna.di
 
 import androidx.lifecycle.SavedStateHandle
 import co.touchlab.kermit.Logger
+import cz.ok3nko.pokladna.export.BeziciExporty
 import cz.ok3nko.pokladna.export.ExportViewModel
 import cz.ok3nko.pokladna.export.OperaceExportu
 import cz.ok3nko.pokladna.export.OperaceExportuCore
@@ -15,6 +16,8 @@ import org.koin.dsl.module
  */
 internal val exportModul = module {
     single<OperaceExportu> { OperaceExportuCore(get(), getOrNull<Logger>()) }
+    // běžící zápisy a ověření (jedna operace téhož příkazu na proces; přežije zánik obrazovky)
+    single { BeziciExporty() }
     viewModel { params ->
         ExportViewModel(
             rokVstup = params.get<Int>().takeIf { it > 0 },
@@ -24,6 +27,7 @@ internal val exportModul = module {
             aplikace = get(named("aplikace")),
             handle = params.get<SavedStateHandle>(),
             logger = getOrNull<Logger>(),
+            bezici = get(),
         )
     }
 }

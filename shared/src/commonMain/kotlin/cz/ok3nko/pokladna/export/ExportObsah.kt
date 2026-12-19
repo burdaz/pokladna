@@ -290,6 +290,7 @@ private fun UlozitASdilet(text: StringResource, rok: Int, povolit: Boolean, akce
 private fun Prubeh(tok: StavToku, neulozeno: Boolean, akce: ExportAkce) {
     when (tok) {
         StavToku.Pripravuje -> Pokrok(stringResource(Res.string.export_progress_preparing))
+
         is StavToku.VybratUmisteni -> {
             Pokrok(stringResource(Res.string.export_progress_writing))
             // obnovený výběr (po smrti procesu) se nespouští sám, jen na tlačítko
@@ -297,9 +298,13 @@ private fun Prubeh(tok: StavToku, neulozeno: Boolean, akce: ExportAkce) {
         }
 
         StavToku.Zapisuje -> Pokrok(stringResource(Res.string.export_progress_writing))
+
         StavToku.Overuje -> Pokrok(stringResource(Res.string.export_progress_verifying))
+
         is StavToku.Hotovo -> HotovoBlok(tok, akce)
+
         is StavToku.Chyba -> ChybaBlok(tok, akce)
+
         StavToku.Klid, is StavToku.PotvrditUdaje -> Unit
     }
     if (neulozeno && tok == StavToku.Klid) {
