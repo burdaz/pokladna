@@ -1,6 +1,6 @@
 # 44 – Návrh: výměna certifikátu, údaje pokladny a oznámení v Nastavení
 
-**Verze 2, 19. 12. 2026 – ke schválení autorem.** Po jednom kole posouzení (`oponent` bez [BLOKUJE], `bezpecak` bez KRITICKÉ a VYSOKÉ), nálezy zapracované. Zadání autora: „úkol výměny platného certifikátu, abych si mohl dát nový kdykoliv potřebuji.“ Doplněno o dva související nedostatky.
+**Verze 2.1 – schváleno autorem 19. 12. 2026** (Q1 A, Q2 A, Q3 B, kap. 6). Po jednom kole posouzení (`oponent` bez [BLOKUJE], `bezpecak` bez KRITICKÉ a VYSOKÉ), nálezy zapracované. Zadání autora: „úkol výměny platného certifikátu, abych si mohl dát nový kdykoliv potřebuji.“ Doplněno o dva související nedostatky.
 
 **Tři samostatná malá PR v pořadí:** výměna certifikátu (kap. 1–5) → A: údaje pokladny (kap. 7) → B: oznámení (kap. 8). Otázky autorovi jsou v kap. 6.
 
@@ -68,7 +68,9 @@ Návrh: má-li certifikát EIČ jiné než **už založená pokladna**, aplikace
 
 **Emulátor (playground):** výměna za jiný `.p12` téhož EIČ, špatné heslo, týž soubor, jiné EIČ, výměna s čekajícími tržbami, test spojení. Motorola se nepoužije.
 
-## 6. Otázky pro autora
+## 6. Otázky pro autora – rozhodnuto
+
+**Rozhodnutí 19. 12. 2026:** Q1 A a Q3 B autor, Q2 A řídicí session. **Podmínka k Q1:** skutečná změna EIČ téhož poplatníka (DIČ ↔ RČ) musí projít v pořadí Údaje pokladny → certifikát, aniž by pokladna zůstala bez použitelného certifikátu: starý je aktivní a podepisuje až do aktivace nového. Pokrývá test v `core`. **K Q3 B:** systémový dialog oprávnění vyvolá `ON_RESUME`, který dnes maže výsledek testu spojení; v PR B ho nesmí smazat.
 
 | # | Otázka | Varianty (doporučená první) |
 |---|---|---|
@@ -110,7 +112,7 @@ Návrh: má-li certifikát EIČ jiné než **už založená pokladna**, aplikace
 1. **Nastavení › Oznámení:** „Zapnutá“ / „Vypnutá – nedozvíte se o tržbách, které čekají na odeslání“. Vypnutá = chybí oprávnění, jsou vypnutá pro aplikaci, nebo je vypnutý kanál `evidence`. Kanál vzniká až s první notifikací; dokud neexistuje, počítá se jako zapnutý. Stav se obnoví při návratu na obrazovku.
 2. **Vysvětlení před žádostí:** „Aplikace vás upozorní, když tržby čekají na odeslání déle než 24 hodin nebo když evidence neběží.“ [Povolit] [Teď ne]. Systémový dialog se otevře až po [Povolit].
 3. **Odmítnutí:** prodej ani evidence se neomezí. Trvalé odmítnutí nejde předem spolehlivě poznat, proto skončí-li žádost bez povolení, přibude [Otevřít nastavení telefonu]. Nic se neukládá.
-4. **Pruh ve Stavu EET**, dokud jsou oznámení vypnutá; vede na totéž vysvětlení [Q3].
+4. **Kde se nabídne [Q3 B]:** konec prvního nastavení (krok testu spojení), Nastavení a pruh ve Stavu EET, dokud jsou oznámení vypnutá. Všude totéž vysvětlení.
 5. **Android 12 a 12L:** oprávnění neexistuje, vypnutá oznámení vedou rovnou do nastavení telefonu. **iOS:** notifikace zatím nejsou, řádek ani pruh se neukážou.
 
 **Testy:** povoleno, nepovoleno, vypnutý a neexistující kanál, Android 12, iOS; „Teď ne“ systémový dialog neotevře; pruh po povolení zmizí. Emulátor API 33+: povolení, opakované odmítnutí, cesta do nastavení.
