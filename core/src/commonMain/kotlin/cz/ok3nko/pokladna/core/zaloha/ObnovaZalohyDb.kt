@@ -125,6 +125,8 @@ internal class ObnovaZalohyDb(
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             stav.overena = null
+            // výjimka z kteréhokoli kroku (ověření kopie, příznaky, zavření instance): `.tmp` se neponechává
+            runCatching { smazTmp() }
             mapuj(e)
         }
     }

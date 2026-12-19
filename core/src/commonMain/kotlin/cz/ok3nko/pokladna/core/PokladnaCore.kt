@@ -243,24 +243,12 @@ class PokladnaCore internal constructor(
 
     /**
      * QR zaplacené před restartem řady starého telefonu, které obnova nechala nezaevidované (docs/43 kap. 2.4):
-     * číslo, částka a čas stisku. Přežijí pád po obnově i další obnovu; odebere je [zaevidovanoPoObnove].
+     * číslo, částka a čas stisku. Přežijí pád po obnově i další obnovu; odebere je `ProdejService.zaevidujQrPoObnove`
+     * nebo `odmitniQrPoObnove` (v téže transakci jako tržba a audit).
      */
     suspend fun zaplaceneQrPoObnove(): List<ZaplacenaQr> = withContext(zapis.dispatcher) {
         brana.operace {
             ZaplacenaQr.parsuj(brana.hlidej { db.konfiguraceQueries.nastaveni(ZaplacenaQr.KLIC).executeAsOneOrNull() })
-        }
-    }
-
-    /** Obsluha platbu [poradCis] zaevidovala (nebo ji odmítla): číslo se odebere ze seznamu. */
-    suspend fun zaevidovanoPoObnove(poradCis: String) {
-        zapis.zapis {
-            val zbyva = ZaplacenaQr.parsuj(konfiguraceQueries.nastaveni(ZaplacenaQr.KLIC).executeAsOneOrNull())
-                .filter { it.poradCis != poradCis }
-            if (zbyva.isEmpty()) {
-                konfiguraceQueries.smazatNastaveni(ZaplacenaQr.KLIC)
-            } else {
-                konfiguraceQueries.ulozitNastaveni(ZaplacenaQr.KLIC, ZaplacenaQr.format(zbyva))
-            }
         }
     }
 

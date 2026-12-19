@@ -156,6 +156,20 @@ internal object AuditProdeje {
         db.udalostQueries.zapsat(ted, TYP_QR_PO_RESTARTU, "odmitnuto;puvodni=${porad(puvodni)}")
     }
 
+    /**
+     * QR zaplacená před restartem řady a propadlá obnovou ze zálohy (docs/43 kap. 2.4) – zaevidována pod novým číslem.
+     * Typ `QR_PO_RESTARTU` trigger dovoluje jen pro `NEDOKONCENO`, proto `OPRAVA_PLATBY` (bez triggeru, mimo export).
+     */
+    fun qrPoObnoveZaevidovana(db: PokladnaDb, puvodni: String, nove: String, ted: Long) {
+        val detail = "obnova;zaevidovano=${porad(nove)};puvodni=${porad(puvodni)}"
+        db.udalostQueries.zapsat(ted, TypUdalosti.OPRAVA_PLATBY, detail)
+    }
+
+    /** QR zaplacená před restartem řady a propadlá obnovou: obsluha platbu odmítla (platba nepřišla). */
+    fun qrPoObnoveOdmitnuta(db: PokladnaDb, puvodni: String, ted: Long) {
+        db.udalostQueries.zapsat(ted, TypUdalosti.OPRAVA_PLATBY, "obnova;odmitnuto;puvodni=${porad(puvodni)}")
+    }
+
     private fun porad(p: String): String = p.also { require(PORAD.matches(it)) { "Neplatné číslo dokladu" } }
 
     /** Typ auditu QR po restartu (Q5 A) – na jednom místě, kdyby se měl přejmenovat (i v `.sq`). */

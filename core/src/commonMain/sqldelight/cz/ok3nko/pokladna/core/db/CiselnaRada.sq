@@ -245,6 +245,12 @@ SELECT c.porad_cis, c.rok, c.zarizeni, c.poradi, c.pridelen, r.castka_qr, r.celk
 FROM cislo_dokladu c JOIN rezervace_qr r ON r.porad_cis = c.porad_cis
 WHERE c.porad_cis = :poradCis AND c.stav = 'REZERVOVANO' AND c.ucel = 'QR';
 
+-- QR propadlá obnovou ze zálohy (docs/43 kap. 2.4): částky a čas přidělení; položky v rezervace_polozka
+propadlaPoObnove:
+SELECT c.pridelen, r.castka_qr, r.celkem
+FROM cislo_dokladu c JOIN rezervace_qr r ON r.porad_cis = c.porad_cis
+WHERE c.porad_cis = :poradCis AND c.ucel = 'QR' AND c.stav = 'PROPADLO' AND c.duvod_propadnuti = 'OBNOVA_ZALOHY';
+
 rezervacniPolozky:
 SELECT poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem, predvolba_id
 FROM rezervace_polozka WHERE porad_cis = :poradCis ORDER BY poradi;

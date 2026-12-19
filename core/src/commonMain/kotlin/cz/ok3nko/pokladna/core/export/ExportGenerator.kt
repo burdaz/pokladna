@@ -180,7 +180,7 @@ internal class ExportGenerator(
         radek[Sloupec.ODCHYLKA_CASU_S] = Csv.cislo(s.prvni_odchylka)
         radek[Sloupec.POCET_POKUSU] = Csv.cislo(s.pocet)
         // umělý pokus z obnovy ze zálohy: čas prázdný, výsledek `DOPLNENO_OBNOVOU` (docs/43 kap. 2.5, docs/35 kap. 7.3)
-        if (s.prvni_umely) {
+        if (s.prvni_umely == true) {
             radek[Sloupec.PRVNI_POKUS_VYSLEDEK] = Csv.text(DOPLNENO_OBNOVOU)
         } else {
             radek[Sloupec.PRVNI_POKUS_ODESL] = Csv.cas(s.prvni_odesl)
@@ -189,7 +189,13 @@ internal class ExportGenerator(
         radek[Sloupec.PRIJATO_UUID] = Csv.text(s.prijato_uuid)
         radek[Sloupec.PRIJATO_DAT_ODESL] = Csv.cas(s.prijato_odesl)
         radek[Sloupec.PRIJATO_TRANSACTION_ID] = Csv.text(s.prijato_transaction?.takeIf { TRANSACTION_ID.matches(it) })
-        radek[Sloupec.POSLEDNI_VYSLEDEK] = Csv.text(vysledek(s.posledni_stav, s.posledni_duvod?.kod, s.posledni_kod))
+        radek[Sloupec.POSLEDNI_VYSLEDEK] = Csv.text(
+            if (s.posledni_umely == true) {
+                DOPLNENO_OBNOVOU
+            } else {
+                vysledek(s.posledni_stav, s.posledni_duvod?.kod, s.posledni_kod)
+            },
+        )
         if (cislo.varovani.isNotEmpty()) radek[Sloupec.VAROVANI_FS] = Csv.text(cislo.varovani.joinToString("|"))
     }
 

@@ -109,14 +109,16 @@ internal class PripravaObnovy(
             ?.let { "${PragueTime.rok(v.ted)}:$it" }
         // jen PRODUKCE: v PLAYGROUNDu se Z nevolí, klíče by zbytečně zablokovaly založení řady
         if (prostredi == EetEnvironment.PRODUKCE) {
-            val sloucene = (stare.split(',') + v.vyloucenaZ.split(',') + listOfNotNull(zPokladny))
+            // ze starého seznamu (cizí soubor) jen položky tvaru `rok 2026–2099 : Z 1–9`
+            val platne = stare.split(',').filter { PLATNA_POLOZKA.matches(it) }
+            val sloucene = (platne + v.vyloucenaZ.split(',') + listOfNotNull(zPokladny))
                 .filter { it.isNotBlank() }.distinct()
             konfiguraceQueries.ulozitNastaveni(KLIC_VYLOUCENO, sloucene.joinToString(","))
             // neúplnost nese rok obnovy a platí jen po dobu, po kterou platí vyloučená Z (rok a rok po něm)
             val rokObnovy = PragueTime.rok(v.ted)
             if (v.trezorNedostupny) {
                 konfiguraceQueries.ulozitNastaveni(KLIC_NEUPLNA, rokObnovy.toString())
-            } else if (stareNeuplna != null) {
+            } else if (stareNeuplna != null && stareNeuplna in ROK_MIN..rokObnovy) {
                 konfiguraceQueries.ulozitNastaveni(KLIC_NEUPLNA, stareNeuplna.toString())
             }
         }
@@ -299,6 +301,9 @@ internal class PripravaObnovy(
 
         /** `nastaveni.klic`: Z vyloučená podle `trezor=` zálohy, `rok:Z,…` (slučuje se při opakované obnově). */
         const val KLIC_VYLOUCENO = "obnova.vylouceno"
+
+        private val PLATNA_POLOZKA = Regex("^20(2[6-9]|[3-9][0-9]):[1-9]$")
+        private const val ROK_MIN = 2026
 
         /** `nastaveni.klic`: trezor při záloze nebyl dostupný, vyloučení je neúplné (volba Z žádá potvrzení). */
         const val KLIC_NEUPLNA = "obnova.neuplna"

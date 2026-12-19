@@ -16,6 +16,7 @@ import cz.ok3nko.pokladna.core.db.UpravySouboruDb
 import cz.ok3nko.pokladna.core.db.cesta
 import cz.ok3nko.pokladna.core.db.dotazLong
 import cz.ok3nko.pokladna.core.db.h
+import cz.ok3nko.pokladna.core.db.ok
 import cz.ok3nko.pokladna.core.db.platforma
 import cz.ok3nko.pokladna.core.db.pol
 import cz.ok3nko.pokladna.core.db.pripravProdukci
@@ -106,6 +107,30 @@ class ObnovaOpravy2Test {
             }
         } finally {
             platforma.smaz(novy)
+        }
+    }
+
+    /** 0B `.db` s `-journal` neblokuje obnovu (rollback žurnál u prázdné DB nenese nic); `-wal` s daty ji zastaví. */
+    @Test
+    fun nulovaDbSJournalemNeblokujeObnovu() = sCore { a ->
+        pripravNaplnenou(a)
+        if (!platforma.uloziste(a).baleni.podporovano) return@sCore
+        val zip = zabalDb(a)
+        for (priponaSDaty in listOf("-journal", "-wal")) {
+            val novy = platforma.novyAdresar()
+            try {
+                platforma.zapis(cesta(novy, s.nazev), ByteArray(0))
+                platforma.zapis(cesta(novy, "${s.nazev}$priponaSDaty"), ByteArray(512) { 1 })
+                val o = obnovaNad(platforma.uloziste(novy), CAS_ZALOHY)
+                val v = o.obnov(o.nahled(zip).token)
+                if (priponaSDaty == "-journal") {
+                    assertIs<ObnovaVysledek.Ok<VysledekObnovy>>(v, "journal: ${kodVysledku(v)}")
+                } else {
+                    assertIs<ObnovaVysledek.NelzeObnovit>(v, "wal s daty obnovu zastaví")
+                }
+            } finally {
+                platforma.smaz(novy)
+            }
         }
     }
 
@@ -223,6 +248,84 @@ class ObnovaOpravy2Test {
         }
     }
 
+    private fun auditSql(porad: String) =
+        "SELECT count(*) FROM udalost WHERE typ = 'OPRAVA_PLATBY' AND detail LIKE '%$porad'"
+
+    /** Telefon po obnově ze zálohy se zaplacenou QR před restartem řady (PRODUKCE); `null` bez balení. */
+    private suspend fun telefonSeZaplacenouQr(a: String): Pair<Otevirac, String>? {
+        val o = Otevirac(a)
+        var porad = ""
+        val inst = pripravProdukci(a) { t ->
+            t.pokladna(1)
+            vlozCertifikat(t)
+            porad = t.rezervace(6_000, 10_000, polozek = 2, rok = STARSI)
+        }
+        o.trezor.znacka = Trezor.Nalezeno(inst)
+        o.trezor.stavy[PROD] = mutableListOf(StavRady(STARSI, 1, 3))
+        val c = o.prod()
+        o.hodiny.posun(600)
+        assertEquals(ProdejVysledek.RestartRady, c.prodej.zaplacenoQr(porad, h(10_000), h(4_000)))
+        val zip = c.vytvorNeboNull()?.bajty
+        c.zavri()
+        if (zip == null) return null
+        val t2 = novyTelefonProdukce(o.hodiny.cas)
+        val ob = obnovaNad(platforma.uloziste(t2.adresar), t2.hodiny.cas, PROD)
+        assertIs<ObnovaVysledek.Ok<VysledekObnovy>>(ob.obnov(ob.nahled(zip).token))
+        return t2 to porad
+    }
+
+    /** Po volbě Z se zaplacená QR zaeviduje právě jednou: nové číslo, `dat_trzby` = čas stisku, částky a položky. */
+    @Test
+    fun zaplacenaQrPoObnoveSeZaevidujeJednou() = sCore { a ->
+        val (t2, porad) = telefonSeZaplacenouQr(a) ?: return@sCore
+        try {
+            val c = t2.prod()
+            val stisk = c.zaplaceneQrPoObnove().single().cas
+            c.zvolPoObnove("po obnově")
+            t2.hodiny.posun(600)
+            // pád před commitem (výjimka při sestavení Dat): transakce se vrátí, číslo ani seznam se nezmění
+            val cisel0 = c.cisla().size
+            val puvodniSestav = c.sestavData
+            c.sestavData = { _, _, _, _ -> throw IllegalStateException("rollback") }
+            runCatching { c.prodej.zaevidujQrPoObnove(porad) }
+            c.sestavData = puvodniSestav
+            assertEquals(cisel0, c.cisla().size)
+            assertEquals(listOf(porad), c.zaplaceneQrPoObnove().map { it.poradCis })
+            val t = c.prodej.zaevidujQrPoObnove(porad).ok()
+            assertEquals(stisk, t.datTrzby, "dat_trzby = čas stisku, ne čas přidělení čísla")
+            assertEquals(10_000L, t.celkem.hodnota)
+            assertEquals(2L, c.driver.dotazLong("SELECT count(*) FROM polozka WHERE trzba_id = ${t.id.hodnota}"))
+            assertEquals(emptyList(), c.zaplaceneQrPoObnove().map { it.poradCis })
+            assertEquals(1L, c.driver.dotazLong(auditSql(porad)))
+            // podruhé: číslo už není v seznamu, nic se nevydá
+            val cisel = c.cisla().size
+            assertEquals(ProdejVysledek.RezervaceNeplatna, c.prodej.zaevidujQrPoObnove(porad))
+            assertEquals(cisel, c.cisla().size)
+            c.zavri()
+        } finally {
+            platforma.smaz(t2.adresar)
+        }
+    }
+
+    /** Odmítnutí platby: audit, položky pryč, ze seznamu odebráno, žádná tržba. */
+    @Test
+    fun zaplacenaQrPoObnoveSeOdmitne() = sCore { a ->
+        val (t2, porad) = telefonSeZaplacenouQr(a) ?: return@sCore
+        try {
+            val c = t2.prod()
+            val trzeb = c.dataTrzeb().size
+            c.prodej.odmitniQrPoObnove(porad).ok()
+            assertEquals(emptyList(), c.zaplaceneQrPoObnove().map { it.poradCis })
+            assertEquals(trzeb, c.dataTrzeb().size)
+            assertEquals(0L, c.driver.dotazLong("SELECT count(*) FROM rezervace_polozka WHERE porad_cis = '$porad'"))
+            assertEquals(1L, c.driver.dotazLong(auditSql(porad)))
+            assertEquals(ProdejVysledek.RezervaceNeplatna, c.prodej.odmitniQrPoObnove(porad))
+            c.zavri()
+        } finally {
+            platforma.smaz(t2.adresar)
+        }
+    }
+
     /** PRODUKCE: QR zaplacená před restartem řady přežije obnovu, restart i další obnovu; zaevidování ji odebere. */
     @Test
     fun zaplacenaQrPrezijeRestartADruhouObnovu() = sCore { a ->
@@ -256,8 +359,11 @@ class ObnovaOpravy2Test {
             c2 = t2.prod()
             assertEquals(listOf(porad), c2.zaplaceneQrPoObnove().map { it.poradCis })
             val zip2 = c2.vytvorNeboNull()?.bajty
-            c2.zaevidovanoPoObnove(porad)
-            assertEquals(emptyList(), c2.zaplaceneQrPoObnove().map { it.poradCis }, "zaevidováno = odebráno")
+            // prodej blokovaný čekající volbou Z: nic se nezmění
+            val pred = c2.cisla().size
+            assertIs<ProdejVysledek.ZarizeniNeovereno>(c2.prodej.zaevidujQrPoObnove(porad))
+            assertEquals(listOf(porad), c2.zaplaceneQrPoObnove().map { it.poradCis })
+            assertEquals(pred, c2.cisla().size)
             c2.zavri()
             if (zip2 != null) {
                 val t3 = novyTelefonProdukce(t2.hodiny.cas)

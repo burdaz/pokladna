@@ -654,7 +654,7 @@ interface Uzaverky {
 | 28–29 | `odchylka_casu_s`, `pocet_pokusu` | odchylka z prvního zaslání; pokusy bez `LOKALNI_CHYBA` a bez umělého pokusu z obnovy (`43` kap. 2.5) |
 | 30–32 | `prvni_pokus_odesl`, `prvni_pokus_vysledek`, `prvni_pokus_blokovan` | doklad včasného prvního pokusu (`ke` Z-3, `04` 6.3): `dat_odesl` a `stav[:kód]` prvního pokusu s `prvni_zaslani = 1`; `blokovan` = 1, když má pokus `pri_blokaci = 1` nebo existuje `PRVNI_POKUS_BLOKOVAN("trzba=<id>;…")`. Umělý pokus doplněný při obnově ze zálohy (`PRERUSENY_POKUS` s `zdroj=OBNOVA;umely=1`, `43` kap. 2.5): `prvni_pokus_odesl` prázdný, `prvni_pokus_vysledek` = `DOPLNENO_OBNOVOU` |
 | 33–35 | `prijato_uuid`, `prijato_dat_odesl`, `prijato_transaction_id` | pokus `PRIJATO` |
-| 36–37 | `posledni_vysledek`, `varovani_fs` | `ODMITNUTO:6`, `NEDORUCENO:TIMEOUT`; kódy `1\|6` |
+| 36–37 | `posledni_vysledek`, `varovani_fs` | `ODMITNUTO:6`, `NEDORUCENO:TIMEOUT`; kódy `1\|6`; je-li posledním ukončeným pokusem jen umělý pokus z obnovy (`43` kap. 2.5), `posledni_vysledek` = `DOPLNENO_OBNOVOU` (shodně s `prvni_pokus_vysledek`) |
 | 38–39 | `puvodni_porad_cis`, `duvod_bez_vazby` | storno |
 | 40 | `polozky` | `název množství × cena = celkem` oddělené ` \| `; v názvu `\` → `\\`, `\|` → `\|` (escapované) |
 | 41–46 | `cas_udalosti`, `z_puvodni`, `konec_stare_rady`, `prvni_nove_rady`, `duvod_udalosti`, `neuplne` | řádky událostí |

@@ -319,11 +319,14 @@ FROM pokus_odeslani;
 souhrnProExport:
 SELECT t.id AS trzba_id,
        (SELECT count(*) FROM pokus_odeslani x WHERE x.trzba_id = t.id AND x.stav != 'LOKALNI_CHYBA'
-          AND NOT EXISTS (SELECT 1 FROM udalost u WHERE u.typ = 'PRERUSENY_POKUS'
-                          AND u.detail = 'pokus=' || x.id || ';trzba=' || x.trzba_id || ';zdroj=OBNOVA;umely=1')) AS pocet,
-       -- umělý pokus z obnovy (docs/43 kap. 2.5): nezapočítá se do počtu, v exportu `DOPLNENO_OBNOVOU`
-       EXISTS (SELECT 1 FROM udalost u WHERE u.typ = 'PRERUSENY_POKUS' AND f.id IS NOT NULL
-               AND u.detail = 'pokus=' || f.id || ';trzba=' || t.id || ';zdroj=OBNOVA;umely=1') AS prvni_umely,
+          AND NOT (x.stav = 'PRERUSENO' AND EXISTS (SELECT 1 FROM udalost u WHERE u.typ = 'PRERUSENY_POKUS'
+                          AND u.detail = 'pokus=' || x.id || ';trzba=' || x.trzba_id || ';zdroj=OBNOVA;umely=1'))) AS pocet,
+       -- umělý pokus z obnovy (docs/43 kap. 2.5, jen stav PRERUSENO): nezapočítá se do počtu, v exportu
+       -- `DOPLNENO_OBNOVOU` (první i poslední výsledek)
+       (f.stav = 'PRERUSENO' AND EXISTS (SELECT 1 FROM udalost u WHERE u.typ = 'PRERUSENY_POKUS'
+               AND u.detail = 'pokus=' || f.id || ';trzba=' || t.id || ';zdroj=OBNOVA;umely=1')) AS prvni_umely,
+       (l.stav = 'PRERUSENO' AND EXISTS (SELECT 1 FROM udalost u WHERE u.typ = 'PRERUSENY_POKUS'
+               AND u.detail = 'pokus=' || l.id || ';trzba=' || t.id || ';zdroj=OBNOVA;umely=1')) AS posledni_umely,
        EXISTS (SELECT 1 FROM udalost WHERE typ = 'PRVNI_POKUS_BLOKOVAN' AND id <= :udalostMax
                AND substr(detail, 1, length('trzba=' || t.id || ';')) = 'trzba=' || t.id || ';') AS blokovan_audit,
        coalesce((SELECT group_concat(printf('%05d:%d', v.poradi, v.kod), '|') FROM varovani v WHERE v.pokus_id = l.id), '')

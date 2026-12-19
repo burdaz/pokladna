@@ -165,9 +165,15 @@ class ObnovaVymenaTest {
                 assertEquals(emptyList(), zbytky(novy), "po úklidu žádná dočasná kopie ($krok)")
                 when (val o = Otevirac(novy, FakeHodiny(cas)).otevri(zalozeni = Zalozeni.NEZAKLADAT)) {
                     is OtevreniVysledek.Ok -> {
-                        // starý (prázdný), nebo obnovený stav: nikdy napůl
-                        val trzeb = o.core.stavyTrzeb().size
-                        assertTrue(trzeb == 0 || trzeb > 0)
+                        // přesně podle kroku: obnovený stav až po přejmenování, jinak starý (prázdný), nikdy napůl
+                        val st = o.core.stavTelefonu()
+                        if (krok == "po-prejmenovani") {
+                            assertTrue(st.data.isNotEmpty(), "obnovené tržby ($krok)")
+                            assertEquals(1L, st.obnov, "audit obnovy ($krok)")
+                        } else {
+                            assertEquals(emptyList(), st.data, "starý stav bez tržeb ($krok)")
+                            assertEquals(0L, st.obnov, "bez auditu obnovy ($krok)")
+                        }
                         o.core.zavri()
                     }
 

@@ -850,7 +850,7 @@ fun PokladnaDb.overRezervaciProtiTrezoru(rok: Int, z: Int): RozdilRady? {
 
 ### 4.3 Potvrzený rok R a osamělý rok (`24` 6.2, 14)
 
-**Výjimka po obnově ze zálohy (autor 19. 12. 2026, `43` kap. 8):** u pokladny obnovené ze zálohy (v evidenci je audit `OBNOVA_ZALOHY`) smí obsluha `ROK_PRED_POTVRZENYM` plynoucí z odložených DB nebo z trezoru potvrdit (v UI opsáním data); po potvrzení se tyto zdroje roku přestanou brát. Jinde zákaz trvá (`VstupyHodin.poObnove`, `rokPotvrzenObsluhou`). Potvrzení času a `rokOdl` z auditů s `id` ≤ poslednímu `OBNOVA_ZALOHY` se po obnově neberou (rozhoduje `id`, nikdy čas).
+**Výjimka po obnově ze zálohy (autor 19. 12. 2026, `43` kap. 8):** u pokladny obnovené ze zálohy (v evidenci je audit `OBNOVA_ZALOHY`) smí obsluha `ROK_PRED_POTVRZENYM` plynoucí z odložených DB nebo z trezoru potvrdit (v UI opsáním data); po potvrzení se tyto zdroje roku přestanou brát. Jinde zákaz trvá (`VstupyHodin.poObnove`, `rokPotvrzenObsluhou`). Potvrzení času a `rokOdl` z auditů s `id` ≤ poslednímu `OBNOVA_ZALOHY` se po obnově neberou (rozhoduje `id`, nikdy čas). **Mez potvrzení:** audit potvrzení nese `mez=<rok>` (potvrzený rok); potvrzení platí jen do něj, vyšší rok vyžádá nové potvrzení; potvrzení bez `mez=` po obnově neplatí; automatické kotvy (`zdroj=FS`) se nepočítají (`PokladnaCore`/`PrideleniCisla.vstupyHodin`, `Udalost.sq posledniPotvrzeniRokuObsluhou`).
 
 ```
 R = max(rokyVlastni ∪ {rokOdlozenych} ∪ { r : položky trezoru s rokem r mají ≥ 2 různá Z })
