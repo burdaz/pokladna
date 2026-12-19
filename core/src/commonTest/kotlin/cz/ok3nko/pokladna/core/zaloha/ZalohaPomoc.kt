@@ -86,7 +86,17 @@ internal fun naplnVsechnyTabulky(t: TestDb): Long {
  * obnovy tuto shodu kontroluje (`TestDb.certifikat` používá smyšlený otisk).
  */
 internal fun vlozCertifikat(t: TestDb) {
-    val der = ByteArray(DER_B) { if (it == 0) SEQUENCE else it.toByte() }
+    // SEQUENCE s dlouhou délkou 0x82 (396 B obsahu) – strukturně platný obal, obsah vymyšlený
+    val obsah = DER_B - 4
+    val der = ByteArray(DER_B) {
+        when (it) {
+            0 -> SEQUENCE
+            1 -> 0x82.toByte()
+            2 -> (obsah shr 8).toByte()
+            3 -> (obsah and BAJT).toByte()
+            else -> it.toByte()
+        }
+    }
     val otisk = Sha256.digest(der).joinToString("") { (it.toInt() and BAJT).toString(HEX).padStart(2, '0') }
     val alias = (if (t.prostredi == EetEnvironment.PRODUKCE) "eet-prod-" else "eet-pg-") + otisk.take(OTISK16)
     t.db.certifikatQueries.vlozit(

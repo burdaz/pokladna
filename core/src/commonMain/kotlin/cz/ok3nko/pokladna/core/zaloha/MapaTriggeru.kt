@@ -33,6 +33,13 @@ internal object MapaTriggeru {
         "udalost NEVEROHODNY_CAS s potvrzeno" to "po obnově se neuznává (Z3b)",
     )
 
+    /**
+     * Vědomě neověřované vlastnosti (bez triggeru a pravidla): součty uzávěrky proti tržbám (tržby se ročně mažou,
+     * docs/43 R2), rozlišení zaplaceno/odmítnuto u tržeb (záloha není podepsaná, R2) a oprava platby (v aplikaci není;
+     * `trzba_platba_oprava` jen hlídá změnu řádku).
+     */
+    val NEOVERUJE_SE: List<String> = listOf("uzaverka_soucty", "zaplaceno_odmitnuto", "oprava_platby")
+
     val RADKY: Map<String, RadekMapy> = mapOf(
         "certifikat_aktivace_audit" to v(AUDIT),
         "certifikat_alias_presny" to p(PravidloValidatoru.CERTIFIKAT_ALIAS, PravidloValidatoru.CERTIFIKAT_DER),
@@ -47,7 +54,7 @@ internal object MapaTriggeru {
         "cislo_nemazat" to v(NEMENNOST),
         "cislo_propadnuti_i" to p(PravidloValidatoru.CISLO_PROPADNUTI),
         "cislo_propadnuti_u" to p(PravidloValidatoru.CISLO_PROPADNUTI),
-        "cislo_z_rady" to p(PravidloValidatoru.RADA_BEZ_MEZER),
+        "cislo_z_rady" to p(PravidloValidatoru.RADA_BEZ_MEZER, PravidloValidatoru.CISLO_ROK),
         "db_info_instalace_audit" to v("audit změny instalace: instalace se při obnově mění vždy"),
         "db_info_instalace_spotreba" to v("záznam spotřeby instalace: instalace se při obnově mění vždy"),
         "db_info_jediny" to p(PravidloValidatoru.DB_INFO),
@@ -57,7 +64,7 @@ internal object MapaTriggeru {
         "export_dat_id_nemenne" to v("exporty: po obnově jsou všechny zastaralé"),
         "export_dat_nemazat" to v("exporty: po obnově jsou všechny zastaralé"),
         "export_dat_nemenny" to v("exporty: po obnově jsou všechny zastaralé"),
-        "export_dat_vznik" to v("exporty: po obnově jsou všechny zastaralé"),
+        "export_dat_vznik" to p(PravidloValidatoru.EXPORT_MAXIMA),
         "pokladna_z_audit" to v("audit změny Z: Z se při obnově mění vždy"),
         "pokladna_z_audit_insert" to v("audit změny Z: Z se při obnově mění vždy"),
         "pokladna_z_insert" to p(PravidloValidatoru.Z_RADY, PravidloValidatoru.POKLADNA_JEDNA),
@@ -76,7 +83,7 @@ internal object MapaTriggeru {
         "polozka_nemenna" to v(NEMENNOST),
         "predvolba_id_nemenne" to v(NEMENNOST),
         "predvolba_nemazat" to v(NEMENNOST),
-        "qr_po_restartu" to p(PravidloValidatoru.QR_PO_RESTARTU),
+        "qr_po_restartu" to p(PravidloValidatoru.QR_RESTART_VAZBA),
         "rada_identita_nemenna" to v(NEMENNOST),
         "rada_jen_plny" to p(PravidloValidatoru.DB_INFO),
         "rada_neklesa" to v(NEMENNOST),
@@ -97,7 +104,11 @@ internal object MapaTriggeru {
         "trzba_odmitnuti" to p(PravidloValidatoru.TRZBA_ODMITNUTA),
         "trzba_platba_oprava" to v(NEMENNOST),
         "trzba_potvrzena_konecna" to v(NEMENNOST),
-        "trzba_potvrzeni" to p(PravidloValidatoru.TRZBA_POTVRZENA, PravidloValidatoru.TRZBA_PRIJATO),
+        "trzba_potvrzeni" to p(
+            PravidloValidatoru.TRZBA_POTVRZENA,
+            PravidloValidatoru.TRZBA_PRIJATO,
+            PravidloValidatoru.POK_SHODA,
+        ),
         "trzba_potvrzeni_podpis" to p(PravidloValidatoru.TRZBA_POTVRZENA),
         "trzba_shoda_cisla" to p(PravidloValidatoru.TRZBA_SHODA),
         "trzba_storno" to p(
@@ -119,7 +130,7 @@ internal object MapaTriggeru {
         "udalost_certifikat_detail" to v(DETAIL_CERT),
         "udalost_certifikat_rez" to p(PravidloValidatoru.UDALOST_CERT_REZ),
         "udalost_overeni_spojeni" to v(DETAIL_SPOJENI),
-        "udalost_typ_i" to p(PravidloValidatoru.UDALOST_TYP),
+        "udalost_typ_i" to p(PravidloValidatoru.UDALOST_TYP, PravidloValidatoru.NEVEROHODNY_CAS_ID),
         "udalost_typ_u" to p(PravidloValidatoru.UDALOST_TYP),
         "uzaverka_navaznost" to p(PravidloValidatoru.UZAVERKA_NAVAZNOST),
         "uzaverka_nemazat" to v(NEMENNOST),

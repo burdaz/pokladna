@@ -290,7 +290,7 @@ class ObnovaProvozTest {
         val n = c.obnovitelna(o.hodiny.cas, "vyřízená QR po restartu") ?: return@sCore
         assertEquals(if (zaevidovat) 1L else 0L, n.pocetTrzeb)
         assertEquals(2, n.pokladna!!.z)
-        assertTrue(1 in n.vyloucenaZ && 2 in n.vyloucenaZ, "${n.vyloucenaZ}")
+        assertTrue(n.vyloucenaZ.map { it.z }.containsAll(listOf(1, 2)), "${n.vyloucenaZ.map { it.z }}")
     }
 
     @Test

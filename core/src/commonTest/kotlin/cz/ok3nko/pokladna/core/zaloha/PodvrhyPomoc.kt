@@ -84,7 +84,7 @@ private fun porusenaPravidla(zip: ByteArray, prostredi: EetEnvironment): Set<Str
         val tmp = SouborDb(prostredi).obnovaTmp
         platforma.zapis("$adresar/${tmp.nazev}", u.baleni.rozbalDb(zip))
         return CteniZdroje(u).otevri(tmp, immutable = true) { z ->
-            ValidatorEvidence.SQL_PRAVIDLA.filter { z.porusena(it, MEZ_CASU) != 0L }.map { it.kod }.toSet()
+            ValidatorEvidence.SQL_PRAVIDLA.filter { z.porusena(it) != 0L }.map { it.kod }.toSet()
         }
     } finally {
         platforma.smaz(adresar)

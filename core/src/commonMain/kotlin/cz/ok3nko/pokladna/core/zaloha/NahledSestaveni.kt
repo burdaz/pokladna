@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.core.zaloha
 
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.eet.format.PragueTime
 
 /** Výpočet dat náhledu z manifestu a údajů zdroje (docs/43 kap. 2.8); bez textů, bez I/O. */
 internal object NahledSestaveni {
@@ -13,7 +14,11 @@ internal object NahledSestaveni {
         varovaniCasu: VarovaniCasuZalohy?,
     ): NahledObnovy {
         // dvojice (rok, Z) z trezoru zálohy i z ciselna_rada zálohy; letošní Z vybere až Z3b (Z bez roku se nevylučuje)
-        val rady = (m.trezor.map { it.rok to it.z } + u.rady).distinct().sortedWith(compareBy({ it.first }, { it.second }))
+        // + Z pokladny zálohy v roce jejího vytvoření (řada může být bez čísel, např. po odmítnuté QR po restartu)
+        val zPokladny = u.pokladna?.takeIf { prostredi == EetEnvironment.PRODUKCE }
+            ?.let { listOf(PragueTime.rok(m.vytvoreno) to it.z) }.orEmpty()
+        val rady = (m.trezor.map { it.rok to it.z } + u.rady + zPokladny).distinct()
+            .sortedWith(compareBy({ it.first }, { it.second }))
         val varovani = buildSet {
             add(VarovaniNahledu.PRODEJE_PO_ZALOZE)
             add(VarovaniNahledu.STARY_TELEFON)

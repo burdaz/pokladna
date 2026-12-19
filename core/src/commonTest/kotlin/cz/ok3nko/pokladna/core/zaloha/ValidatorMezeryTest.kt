@@ -1,19 +1,23 @@
 package cz.ok3nko.pokladna.core.zaloha
 
+import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.crypto.Sha256
 import cz.ok3nko.pokladna.core.db.dataXml
+import cz.ok3nko.pokladna.core.db.platforma
 import cz.ok3nko.pokladna.core.db.sCore
 import kotlinx.coroutines.test.TestResult
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /**
- * Mezery validátoru evidence (docs/43 kap. 2.7): podvržené soubory, které dnes **projdou celou obnovou** (výsledek
- * `Ok`), ač by je triggery nebo služby do evidence nepustily. Každý test je proto `@Ignore` s dopadem po obnově
- * (ověřeným otevřením podvrženého souboru); po doplnění pravidla se `@Ignore` odstraní. Soubory, které validátor
- * odmítá, jsou ve [ValidatorEvidenceTest].
+ * Mezery validátoru evidence (docs/43 kap. 2.7): podvržené soubory, které dříve **prošly celou obnovou** (výsledek
+ * `Ok`), ač by je triggery nebo služby do evidence nepustily. Po doplnění pravidel validátor všechny odmítá, kromě
+ * vědomě přijatých případů (označeny „PŘIJATO“ a ověřeny jako `Ok`). Soubory odmítané přesně určeným pravidlem jsou
+ * ve [ValidatorEvidenceTest] a [ValidatorOpravyTest].
  */
 @Suppress("TooManyFunctions") // jedna mezera = jeden test
 class ValidatorMezeryTest {
@@ -28,7 +32,6 @@ class ValidatorMezeryTest {
      * `ValidatorEvidence.dataTrzeb` čte tržby od `id = 1`, takže Data tržby s `id` ≤ 0 nikdo neporovná. Dopad: fronta
      * odešle do FS Data s jiným časem (nebo jiným obsahem mimo atributy v CHECK), než ukazuje evidence.
      */
-    @Ignore
     @Test
     fun dataTrzbySNekladnymId() = odmitne(
         *noveCislo(),
@@ -39,20 +42,30 @@ class ValidatorMezeryTest {
      * Opačný směr `trzba_cislo` chybí: číslo `POUZITO` bez tržby (smazaná tržba). Dopad: neodeslaná tržba zmizí
      * z fronty, historie, uzávěrky i součtů bez upozornění; v exportu zůstane prázdný řádek použitého čísla.
      */
-    @Ignore
     @Test
     fun cisloPouzitoBezTrzby() = odmitne(*noveCislo())
 
     /** Dopad: náhled otevřenou QR platbu neukáže (JOIN), takže chybí varování, že číslo propadne. */
-    @Ignore
     @Test
-    fun rezervovaneQrBezRezervace() = odmitne("DELETE FROM rezervace_polozka", "DELETE FROM rezervace_qr")
+    fun rezervovaneQrBezRezervace() = sCore { _ ->
+        val zip = zipPodvrhu(
+            fixturaDb(),
+            listOf("DELETE FROM rezervace_polozka", "DELETE FROM rezervace_qr"),
+            EetEnvironment.PLAYGROUND,
+        ) ?: return@sCore
+        val (v, novy) = nactiDoNovehoTelefonu(zip)
+        platforma.smaz(novy)
+        // přijato (obnova se nezastaví), ale náhled otevřené číslo ukáže, jen bez částek
+        val n = assertIs<ObnovaVysledek.Ok<NahledObnovy>>(v).hodnota
+        val qr = assertNotNull(n.qr, "otevřená QR platba chybí v náhledu")
+        assertEquals(null, qr.castkaQr)
+        assertTrue(VarovaniNahledu.QR_PROPADNE in n.varovani)
+    }
 
     /**
      * Rok čísla se neporovnává s časem přidělení. Dopad: prodej stojí na `ROK_PRED_POTVRZENYM` až do potvrzení času
      * a tržba z roku 2027 patří do ročního exportu 2099.
      */
-    @Ignore
     @Test
     fun rokCislaNeodpovidaCasuPrideleni() = odmitne(
         "INSERT INTO ciselna_rada (rok, zarizeni, posledni) VALUES (2099, 0, 1)",
@@ -62,7 +75,6 @@ class ValidatorMezeryTest {
     )
 
     /** Trigger `trzba_storno` odmítá vratku bez vazby k číslu z této DB; pravidlo hlídá jen součet do výše prodeje. */
-    @Ignore
     @Test
     fun vratkaBezVazbyKCisluTetoPokladny() = odmitne(
         *noveCislo(ucel = "STORNO"),
@@ -73,7 +85,6 @@ class ValidatorMezeryTest {
      * Tvar `puvodni_porad_cis` (10 číslic, u `JINE_ZARIZENI` XSD) validátor nekontroluje: projde libovolně dlouhý
      * text, NUL i řídicí znaky. Dopad: cizí text v detailu, na účtence a v exportu (CSV vzorec neutralizuje).
      */
-    @Ignore
     @Test
     fun puvodniCisloVratkySNulAMimoXsd() = odmitne(
         *noveCislo(ucel = "STORNO"),
@@ -86,19 +97,16 @@ class ValidatorMezeryTest {
     )
 
     /** `typeof` položek se nekontroluje. Dopad: cena a množství se po obnově čtou jako 0 (účtenka, historie, CSV). */
-    @Ignore
     @Test
     fun textVCeneAMnozstviPolozky() = odmitne(
         "UPDATE polozka SET cena_jednotkova = 'abc', cena_celkem = 'abc', mnozstvi_tisicin = 'abc' WHERE trzba_id = 2",
     )
 
-    @Ignore
     @Test
     fun textVCeneRezervovanePolozky() =
         odmitne("UPDATE rezervace_polozka SET cena_jednotkova = 'abc', cena_celkem = 'abc'")
 
     /** POK má být u každé tržby jiný. Dopad: neodeslaná tržba vypadá jako přijatá a fronta ji nikdy nepošle. */
-    @Ignore
     @Test
     fun pokJineTrzbyUPokusuITrzby() = odmitne(
         "UPDATE pokus_odeslani SET stav = 'PRIJATO', duvod = NULL, pok = (SELECT pok FROM trzba WHERE id = 1), " +
@@ -108,7 +116,6 @@ class ValidatorMezeryTest {
     )
 
     /** `CEKA` s přijatým pokusem (obě se zapisují v jedné transakci). Dopad: už přijatá tržba se pošle znovu. */
-    @Ignore
     @Test
     fun prijataTrzbaVracenaDoFronty() =
         odmitne("UPDATE trzba SET stav_eet = 'CEKA', pok = NULL, dat_prij = NULL WHERE id = 1")
@@ -119,13 +126,11 @@ class ValidatorMezeryTest {
      * Trigger `udalost_certifikat_rez`. Dopad: odmítnutí kódem 4 (a chyby podpisu) spadnou „před řez“, blokace nikdy
      * nevznikne a fronta posílá dál s odmítaným certifikátem: ověřeno 5 odeslání místo 1 (porušení R17).
      */
-    @Ignore
     @Test
     fun rezCertifikatuNadPoslednimPokusem() =
         odmitne(vlozUdalost("CERTIFIKAT_AKTIVACE", "id=1;predchozi=-;zmena=ZNOVU;pokus=999999999"))
 
     /** Týž dopad, navíc pro všechny blokace; `ZASAH_BLOKACE` nemá trigger, v tabulce kap. 2.7 proto chybí úplně. */
-    @Ignore
     @Test
     fun rezZasahuBlokaceNadPoslednimPokusem() =
         odmitne(vlozUdalost("ZASAH_BLOKACE", "blokace=CERTIFIKAT_ODMITNUT;pokus=999999999"))
@@ -135,12 +140,10 @@ class ValidatorMezeryTest {
      * tržbu 1. Záznamy `zaplaceno` a `odmitnuto` působí jen spolu s `CISLO_PROPADLO(restart=1)` a `RESTART_RADY`;
      * taková úplná sada je k nerozeznání od skutečné (docs/43 R2) a samotný záznam nic nezmění.
      */
-    @Ignore
     @Test
     fun qrPoRestartuVazbaBezPriciny() = odmitne(vlozUdalost("QR_PO_RESTARTU", "porad=2700000001;puvodni=2700000005"))
 
     /** `idT`/`idC` nad evidencí. Dopad: `PRED_POSLEDNIM_ZAZNAMEM` nezasáhne ani s hodinami o 30 dní zpět. */
-    @Ignore
     @Test
     fun potvrzeniCasuSeSnimkemNadEvidenci() = odmitne(
         vlozUdalost("NEVEROHODNY_CAS", "potvrzeno;duvod=PRED_POSLEDNIM_ZAZNAMEM;ted=1;idT=999999999;idC=999999999"),
@@ -149,22 +152,23 @@ class ValidatorMezeryTest {
     // --- uzávěrky, exporty, certifikáty, čítače ---
 
     /** Součty uzávěrky se s tržbami rozsahu neporovnávají (platby a typ tržby jsou neměnné, přepočet by seděl vždy). */
-    @Ignore
     @Test
-    fun souctyUzaverkyNeodpovidajiTrzbam() = odmitne("UPDATE uzaverka SET prodej_hotove = 99999900")
+    fun souctyUzaverkyNeodpovidajiTrzbamProjdou() = sCore { _ ->
+        // PŘIJATO: tržby se ročně mažou a součty bez podpisu nelze ověřit (docs/43 R2); uzávěrka je jen informativní
+        val v = nactiPodvrh(fixturaDb(), listOf("UPDATE uzaverka SET prodej_hotove = 99999900")) ?: return@sCore
+        assertEquals("Ok", v.kod)
+    }
 
     /**
      * Důvod vynechání „po obnově jsou všechny exporty zastaralé“ neplatí: zastaralost se počítá z `OBNOVA_ZALOHY`
      * s `id > udalost_max`. Dopad: podvržený potvrzený export roku zůstane platný.
      */
-    @Ignore
     @Test
     fun exportRokuSMaximyNadEvidenci() = odmitne(
         "UPDATE export_dat SET udalost_max = 999999999, trzba_max = 999999999, potvrzeno = $CAS_ZALOHY",
     )
 
     /** `LIMIT 50` v `ZdrojDb.certifikaty`: DER a otisk 51. a dalšího certifikátu nikdo neporovná. */
-    @Ignore
     @Test
     fun padesatyPrvniCertifikatSVadnymOtiskem() = odmitne(
         *(2..51).map { i ->
@@ -180,7 +184,6 @@ class ValidatorMezeryTest {
      * Čítač AUTOINCREMENT na konci rozsahu (stačí i řádek s takovým `id`). Dopad: u `trzba` skončí každý prodej
      * výsledkem `Chyba`, u `udalost` každý zápis auditu (zrušení QR, volba Z) – obnovený telefon neprodává.
      */
-    @Ignore
     @Test
     fun citacTrzebNaKonciRozsahu() =
         odmitne("UPDATE sqlite_sequence SET seq = 9223372036854775807 WHERE name = 'trzba'")

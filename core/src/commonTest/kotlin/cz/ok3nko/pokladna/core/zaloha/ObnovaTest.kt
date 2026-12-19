@@ -261,7 +261,7 @@ class ObnovaTest {
         try {
             val n = assertIs<ObnovaVysledek.Ok<NahledObnovy>>(v).hodnota
             assertEquals(EetEnvironment.PRODUKCE, n.prostredi)
-            assertEquals(listOf(1), n.vyloucenaZ, "Z původního telefonu se vylučuje")
+            assertEquals(listOf(1), n.vyloucenaZ.map { it.z }, "Z původního telefonu se vylučuje")
         } finally {
             platforma.smaz(novy)
         }

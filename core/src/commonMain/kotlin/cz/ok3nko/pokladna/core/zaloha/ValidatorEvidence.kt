@@ -2,6 +2,8 @@ package cz.ok3nko.pokladna.core.zaloha
 
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.crypto.Sha256
+import cz.ok3nko.eet.format.PragueTime
+import cz.ok3nko.pokladna.core.fronta.PolitikaProstredi
 import cz.ok3nko.pokladna.core.model.DuvodPropadnuti
 import cz.ok3nko.pokladna.core.model.Pokladna
 import cz.ok3nko.pokladna.core.model.TypUdalosti
@@ -58,7 +60,6 @@ internal object ValidatorEvidence {
         PravidloValidatoru.POKUS_PRVNI,
         PravidloValidatoru.POKUS_CERTIFIKAT,
         PravidloValidatoru.CERTIFIKAT_AKTIVNI,
-        PravidloValidatoru.CERTIFIKAT_ALIAS,
         PravidloValidatoru.UZAVERKA_NAVAZNOST,
         PravidloValidatoru.VYDANA_PORADI,
         PravidloValidatoru.VYDANA_POPIS,
@@ -67,7 +68,12 @@ internal object ValidatorEvidence {
         PravidloValidatoru.TRZBA_PRIJATO,
         PravidloValidatoru.STORNO_TVAR,
         PravidloValidatoru.UDALOST_CERT_REZ,
-        PravidloValidatoru.QR_PO_RESTARTU,
+        PravidloValidatoru.QR_RESTART_VAZBA,
+        PravidloValidatoru.SEKVENCE,
+        PravidloValidatoru.NEVEROHODNY_CAS_ID,
+        PravidloValidatoru.POK_SHODA,
+        PravidloValidatoru.TEXTY_ZNAKY,
+        PravidloValidatoru.EXPORT_MAXIMA,
     )
 
     /** Pravidla validátoru čtená počtem (pořadí kontroly). */
@@ -75,17 +81,27 @@ internal object ValidatorEvidence {
 
     /** Celá DB: kód prvního porušeného pravidla, jinak (bez porušení) varování časů. */
     fun over(z: ZdrojDb, k: KontextValidace): VysledekValidace {
-        val porusene = POCTY.firstOrNull { z.porusena(it) != 0L }?.kod ?: vyctyADer(z) ?: dataTrzeb(z, k.prostredi)
+        val porusene = POCTY.firstOrNull { z.porusena(it) != 0L }?.kod
+            ?: vyctyADer(z, k.prostredi)
+            ?: dataTrzeb(z, k.prostredi)
         return VysledekValidace(porusene, if (porusene == null) z.casyPoZaloze(k.mezCasu) else null)
     }
 
     /** Výčty a certifikáty čtené do Kotlinu; nečitelné nebo cizí hodnoty = porušení. */
-    private fun vyctyADer(z: ZdrojDb): String? = when {
+    private fun vyctyADer(z: ZdrojDb, prostredi: EetEnvironment): String? = when {
         !duvodyOk(z) -> PravidloValidatoru.CISLO_PROPADNUTI.kod
         !typyOk(z) -> PravidloValidatoru.UDALOST_TYP.kod
-        !certifikatyOk(z) -> PravidloValidatoru.CERTIFIKAT_DER.kod
-        else -> null
+        !rokyOk(z) -> PravidloValidatoru.CISLO_ROK.kod
+        else -> certifikatyOk(z, prostredi)
     }
+
+    /**
+     * Rok v čísle nesmí být pozdější než rok (Praha) času přidělení: číslo vzniká s `pridelen = ted` a rokem z téhož
+     * `ted`. Starší rok je legitimní (QR rezervovaná před přelomem roku a zaplacená po něm), proto se jen toleruje.
+     */
+    private fun rokyOk(z: ZdrojDb): Boolean = z.rokyCisel()?.all { (rok, od, _) ->
+        rok <= PragueTime.rok(od).toLong()
+    } == true
 
     private fun duvodyOk(z: ZdrojDb): Boolean =
         z.duvodyPropadnuti()?.all { d -> DuvodPropadnuti.entries.any { it.kod == d } } == true
@@ -93,13 +109,38 @@ internal object ValidatorEvidence {
     private fun typyOk(z: ZdrojDb): Boolean =
         z.typyUdalosti()?.all { t -> TypUdalosti.entries.any { it.kod == t } } == true
 
-    private fun certifikatyOk(z: ZdrojDb): Boolean =
-        z.certifikaty()?.all { (otisk, hex) -> derSedi(otisk, hex) } == true
+    /** Kód porušeného pravidla certifikátů (DER, alias), jinak `null`. */
+    private fun certifikatyOk(z: ZdrojDb, prostredi: EetEnvironment): String? {
+        val c = z.certifikaty() ?: return PravidloValidatoru.CERTIFIKAT_DER.kod
+        return when {
+            !c.all { derSedi(it.otisk, it.derHex) } -> PravidloValidatoru.CERTIFIKAT_DER.kod
+            // alias = prefix prostředí + otisk16 (literály jen v AliasKlice; kontrola-klice K6)
+            !c.all { PolitikaProstredi.aliasOdpovida(it.alias, it.otisk, prostredi) } ->
+                PravidloValidatoru.CERTIFIKAT_ALIAS.kod
+            else -> null
+        }
+    }
 
-    /** SHA-256 DER = `otisk_sha256` a DER začíná SEQUENCE (0x30); parsování X.509 patří importu (kap. 5.1 `31`). */
+    /**
+     * SHA-256 DER = `otisk_sha256`; DER je jediná SEQUENCE (0x30) s délkou odpovídající velikosti (krátká tvar, nebo
+     * 0x81/0x82 dlouhý). Úplné parsování X.509 patří importu (kap. 5.1 `31`).
+     */
     private fun derSedi(otisk: String, hex: String): Boolean {
         val der = rozlozHex(hex) ?: return false
-        return der.isNotEmpty() && der[0] == SEQUENCE && soucet(Sha256.digest(der)) == otisk
+        return der.isNotEmpty() && der[0] == SEQUENCE && delkaDerSedi(der) && soucet(Sha256.digest(der)) == otisk
+    }
+
+    @Suppress("ReturnCount") // strážní podmínky tvaru DER
+    private fun delkaDerSedi(der: ByteArray): Boolean {
+        if (der.size < 2) return false
+        val b = der[1].toInt() and BAJT
+        return when {
+            b < DLOUHA_DELKA -> der.size == 2 + b
+            b == DLOUHA_DELKA + 1 -> der.size > 3 && der.size == 3 + (der[2].toInt() and BAJT)
+            b == DLOUHA_DELKA + 2 -> der.size > 4 &&
+                der.size == 4 + ((der[2].toInt() and BAJT) shl 8 or (der[3].toInt() and BAJT))
+            else -> false
+        }
     }
 
     private fun soucet(b: ByteArray) = b.joinToString("") { (it.toInt() and BAJT).toString(HEX).padStart(2, '0') }
@@ -136,6 +177,7 @@ internal object ValidatorEvidence {
 
     private const val SEQUENCE: Byte = 0x30
     private const val BAJT = 0xFF
+    private const val DLOUHA_DELKA = 0x80
     private const val HEX = 16
     private const val MEZNI_DOBA_MS = 2000L
 }

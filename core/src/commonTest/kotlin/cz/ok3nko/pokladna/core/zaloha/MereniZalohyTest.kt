@@ -113,7 +113,7 @@ class MereniZalohyTest {
                 CteniZdroje(platforma.uloziste(rozbaleno)).otevri(tmp, true, 1_800_000) { z ->
                     val casy = ValidatorEvidence.SQL_PRAVIDLA.map { p ->
                         val t = TimeSource.Monotonic.markNow()
-                        z.porusena(p, v.info.vytvoreno + 300)
+                        z.porusena(p)
                         p.kod to t.elapsedNow()
                     }.sortedByDescending { it.second }
                     println("MereniObnovy pravidla $trzeb: " + casy.take(4).joinToString { "${it.first}=${it.second}" })

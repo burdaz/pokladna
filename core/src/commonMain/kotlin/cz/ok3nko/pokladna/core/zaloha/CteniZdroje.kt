@@ -33,7 +33,11 @@ internal enum class PravidloValidatoru(val kod: String) {
     POKUS_PRVNI("pokus_prvni"),
     POKUS_CERTIFIKAT("pokus_certifikat"),
     CERTIFIKAT_AKTIVNI("certifikat_aktivni"),
-    CERTIFIKAT_ALIAS("certifikat_alias"),
+    SEKVENCE("sekvence"),
+    NEVEROHODNY_CAS_ID("neverohodny_cas_id"),
+    POK_SHODA("pok_shoda"),
+    TEXTY_ZNAKY("texty_znaky"),
+    EXPORT_MAXIMA("export_maxima"),
     UZAVERKA_NAVAZNOST("uzaverka_navaznost"),
     VYDANA_PORADI("vydana_poradi"),
     VYDANA_POPIS("vydana_popis"),
@@ -42,13 +46,15 @@ internal enum class PravidloValidatoru(val kod: String) {
     CISLO_PROPADNUTI("cislo_propadnuti"),
     UDALOST_TYP("udalost_typ"),
     CERTIFIKAT_DER("certifikat_der"),
+    CERTIFIKAT_ALIAS("certifikat_alias"),
+    CISLO_ROK("cislo_rok"),
     DATA_XML("data_xml"),
     TRZBA_ID("trzba_id"),
     CISLO_BEZ_TRZBY("cislo_bez_trzby"),
     TRZBA_PRIJATO("trzba_prijato"),
     STORNO_TVAR("storno_tvar"),
     UDALOST_CERT_REZ("udalost_cert_rez"),
-    QR_PO_RESTARTU("qr_po_restartu"),
+    QR_RESTART_VAZBA("qr_restart_vazba"),
 }
 
 /** Řádek `trzba` pro znovusestavení Dat (kap. 2.7); hodnoty prošly pravidly `typeof_*`. */
@@ -93,7 +99,13 @@ internal class PokladnaZdroje(val eic: String, val idJednotky: String, val idPok
     override fun toString(): String = "PokladnaZdroje"
 }
 
-internal class QrZdroje(val poradCis: String, val castkaQr: Long, val celkem: Long) {
+/** Certifikát ze zálohy: [derHex] = `hex(der)`. */
+internal class CertZdroje(val alias: String, val otisk: String, val derHex: String) {
+    override fun toString(): String = "CertZdroje"
+}
+
+/** Otevřená QR platba; částky jsou `null`, když záznam rezervace chybí (číslo `REZERVOVANO` se přesto ukáže). */
+internal class QrZdroje(val poradCis: String, val castkaQr: Long?, val celkem: Long?) {
     override fun toString(): String = "QrZdroje"
 }
 
@@ -243,7 +255,13 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
                     "+ (SELECT count(*) FROM rezervace_qr WHERE typeof(castka_qr) != 'integer' " +
                     "OR typeof(celkem) != 'integer') " +
                     "+ (SELECT count(*) FROM rezervace_polozka WHERE typeof(poradi) != 'integer' " +
-                    "OR typeof(nazev) != 'text' OR typeof(mnozstvi_tisicin) != 'integer')",
+                    "OR typeof(nazev) != 'text' OR typeof(mnozstvi_tisicin) != 'integer' " +
+                    "OR typeof(cena_jednotkova) != 'integer' OR typeof(cena_celkem) != 'integer') " +
+                    "+ (SELECT count(*) FROM polozka WHERE typeof(trzba_id) != 'integer' " +
+                    "OR typeof(poradi) != 'integer' OR typeof(nazev) != 'text' " +
+                    "OR typeof(mnozstvi_tisicin) != 'integer' OR typeof(cena_jednotkova) != 'integer' " +
+                    "OR typeof(cena_celkem) != 'integer' " +
+                    "OR (predvolba_id IS NOT NULL AND typeof(predvolba_id) != 'integer'))",
             )
 
             PravidloValidatoru.DB_INFO -> c.dotaz(
@@ -354,20 +372,23 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
                     "length(CAST(t.puvodni_porad_cis AS BLOB)) = length(t.puvodni_porad_cis) AND " +
                     "((t.duvod_bez_vazby = 'JINE_ZARIZENI' AND length(t.puvodni_porad_cis) BETWEEN 1 AND 25 " +
                     "AND t.puvodni_porad_cis NOT GLOB '*[^0-9a-zA-Z.,:;/#_ -]*' AND t.puvodni_porad_cis != t.porad_cis " +
-                    "AND NOT EXISTS (SELECT 1 FROM trzba x WHERE x.porad_cis = t.puvodni_porad_cis) " +
                     "AND NOT EXISTS (SELECT 1 FROM cislo_dokladu k WHERE k.porad_cis = t.puvodni_porad_cis)) " +
                     "OR (t.duvod_bez_vazby = 'PRODEJ_NEDOSTUPNY' AND length(t.puvodni_porad_cis) = 10 " +
-                    "AND t.puvodni_porad_cis NOT GLOB '*[^0-9]*')))",
+                    "AND t.puvodni_porad_cis NOT GLOB '*[^0-9]*' AND t.puvodni_porad_cis != t.porad_cis)) " +
+                    // číslo z téže DB s existující tržbou nesmí být „bez vazby“ (po ročním mazání tržba chybí)
+                    "AND NOT EXISTS (SELECT 1 FROM trzba x WHERE x.porad_cis = t.puvodni_porad_cis))",
             )
 
             PravidloValidatoru.UDALOST_CERT_REZ -> c.dotaz(
-                "SELECT count(*) FROM udalost u WHERE (u.typ = 'CERTIFIKAT_AKTIVACE' OR (u.typ = 'CERTIFIKAT_IMPORT' " +
+                // řez `pokus=` (aktivace certifikátu, opakovaný import, zásah u blokace i odmítnuté tržby) ≤ max(id) pokusů
+                "SELECT count(*) FROM udalost u WHERE (u.typ IN ('CERTIFIKAT_AKTIVACE', 'ZASAH_BLOKACE', " +
+                    "'ZASAH_ODMITNUTA') OR (u.typ = 'CERTIFIKAT_IMPORT' " +
                     "AND instr(u.detail, ';opakovany=1;') > 0)) AND NOT coalesce(instr(u.detail, ';pokus=') > 0 " +
                     "AND CAST(substr(u.detail, instr(u.detail, ';pokus=') + 7) AS INTEGER) " +
                     "<= (SELECT coalesce(max(id), 0) FROM pokus_odeslani), 0)",
             )
 
-            PravidloValidatoru.QR_PO_RESTARTU -> c.dotaz(
+            PravidloValidatoru.QR_RESTART_VAZBA -> c.dotaz(
                 "SELECT (SELECT count(*) FROM udalost u WHERE u.typ = 'QR_PO_RESTARTU' AND NOT (" +
                     // zaplaceno;porad=<10 číslic>: číslo existuje a je QR
                     "(length(u.detail) = 26 AND u.detail GLOB 'zaplaceno;porad=' || '[0-9][0-9][0-9][0-9][0-9]" +
@@ -447,12 +468,62 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
                 "SELECT CASE WHEN (SELECT count(*) FROM certifikat WHERE aktivni = 1) > 1 THEN 1 ELSE 0 END",
             )
 
-            PravidloValidatoru.CERTIFIKAT_ALIAS -> c.dotaz(
-                "SELECT count(*) FROM certifikat c WHERE NOT (" +
-                    "(c.alias = 'eet-pg-' || substr(c.otisk_sha256, 1, 16) " +
-                    "AND (SELECT prostredi FROM db_info WHERE id = 1) = 'PLAYGROUND') " +
-                    "OR (c.alias = 'eet-prod-' || substr(c.otisk_sha256, 1, 16) " +
-                    "AND (SELECT prostredi FROM db_info WHERE id = 1) = 'PRODUKCE'))",
+            PravidloValidatoru.SEKVENCE -> c.dotaz(
+                // čítač AUTOINCREMENT smí být nejvýš o rezervu (1 000 000) nad největším id: v běžné DB je roven
+                // max(id) (řádky se nemažou, rollback čítač nevrací); jinak by po obnově nešlo prodávat
+                "SELECT (SELECT count(*) FROM sqlite_sequence WHERE name = 'trzba' AND (typeof(seq) != 'integer' " +
+                    "OR seq > (SELECT coalesce(max(id), 0) FROM trzba) + 1000000)) " +
+                    "+ (SELECT count(*) FROM sqlite_sequence WHERE name = 'pokus_odeslani' " +
+                    "AND (typeof(seq) != 'integer' OR seq > (SELECT coalesce(max(id), 0) FROM pokus_odeslani) + 1000000)) " +
+                    "+ (SELECT count(*) FROM sqlite_sequence WHERE name = 'udalost' " +
+                    "AND (typeof(seq) != 'integer' OR seq > (SELECT coalesce(max(id), 0) FROM udalost) + 1000000)) " +
+                    "+ (SELECT count(*) FROM sqlite_sequence WHERE name = 'certifikat' " +
+                    "AND (typeof(seq) != 'integer' OR seq > (SELECT coalesce(max(id), 0) FROM certifikat) + 1000000)) " +
+                    "+ (SELECT count(*) FROM sqlite_sequence WHERE name = 'uzaverka' " +
+                    "AND (typeof(seq) != 'integer' OR seq > (SELECT coalesce(max(id), 0) FROM uzaverka) + 1000000)) " +
+                    "+ (SELECT count(*) FROM sqlite_sequence WHERE name = 'vydana_uctenka' " +
+                    "AND (typeof(seq) != 'integer' " +
+                    "OR seq > (SELECT coalesce(max(id), 0) FROM vydana_uctenka) + 1000000)) " +
+                    "+ (SELECT count(*) FROM sqlite_sequence WHERE name = 'export_dat' " +
+                    "AND (typeof(seq) != 'integer' OR seq > (SELECT coalesce(max(id), 0) FROM export_dat) + 1000000)) " +
+                    "+ (SELECT count(*) FROM sqlite_sequence WHERE name = 'polozka' " +
+                    "AND (typeof(seq) != 'integer' OR seq > (SELECT coalesce(max(id), 0) FROM polozka) + 1000000)) " +
+                    "+ (SELECT count(*) FROM sqlite_sequence WHERE name = 'predvolba' " +
+                    "AND (typeof(seq) != 'integer' OR seq > (SELECT coalesce(max(id), 0) FROM predvolba) + 1000000))",
+            )
+
+            PravidloValidatoru.NEVEROHODNY_CAS_ID -> c.dotaz(
+                "SELECT count(*) FROM udalost u WHERE u.typ = 'NEVEROHODNY_CAS' AND u.detail GLOB 'potvrzeno;*' AND (" +
+                    "instr(u.detail, ';idT=') = 0 OR instr(u.detail, ';idC=') = 0 " +
+                    "OR CAST(substr(u.detail, instr(u.detail, ';idT=') + 5) AS INTEGER) " +
+                    "> (SELECT coalesce(max(id), 0) FROM trzba) " +
+                    "OR CAST(substr(u.detail, instr(u.detail, ';idC=') + 5) AS INTEGER) " +
+                    "> (SELECT coalesce(max(rowid), 0) FROM cislo_dokladu))",
+            )
+
+            PravidloValidatoru.POK_SHODA -> c.dotaz(
+                "SELECT (SELECT count(*) FROM pokus_odeslani p JOIN trzba t ON t.id = p.trzba_id " +
+                    "WHERE p.stav = 'PRIJATO' AND p.pok IS NOT t.pok) " +
+                    "+ (SELECT count(*) FROM (SELECT pok FROM trzba WHERE pok IS NOT NULL GROUP BY pok " +
+                    "HAVING count(*) > 1)) " +
+                    "+ (SELECT count(*) FROM (SELECT pok FROM pokus_odeslani WHERE pok IS NOT NULL GROUP BY pok " +
+                    "HAVING count(DISTINCT trzba_id) > 1))",
+            )
+
+            PravidloValidatoru.TEXTY_ZNAKY -> c.dotaz(
+                "SELECT count(*) FROM (SELECT nazev AS x FROM polozka UNION ALL SELECT nazev FROM rezervace_polozka " +
+                    "UNION ALL SELECT nazev FROM predvolba UNION ALL SELECT jmeno FROM prodejce " +
+                    "UNION ALL SELECT adresa FROM prodejce UNION ALL SELECT provozovna FROM prodejce " +
+                    "UNION ALL SELECT text_paticka FROM prodejce UNION ALL SELECT vychozi_popis FROM prodejce " +
+                    "UNION ALL SELECT qr_zprava FROM prodejce UNION ALL SELECT popis_sortimentu FROM vydana_uctenka " +
+                    "UNION ALL SELECT id_pokl FROM trzba UNION ALL SELECT id_pokl FROM pokladna) " +
+                    "WHERE x IS NOT NULL AND (instr(CAST(x AS BLOB), zeroblob(1)) > 0 " +
+                    "OR x GLOB '*[' || char(1) || '-' || char(31) || char(127) || ']*')",
+            )
+
+            PravidloValidatoru.EXPORT_MAXIMA -> c.dotaz(
+                // jen události (audit se nemaže); `trzba_max` smí být nad evidencí po ročním smazání tržeb
+                "SELECT count(*) FROM export_dat WHERE udalost_max > (SELECT coalesce(max(id), 0) FROM udalost)",
             )
 
             PravidloValidatoru.UZAVERKA_NAVAZNOST -> c.dotaz(
@@ -487,13 +558,22 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
     fun typyUdalosti(): List<String>? = c.dotaz("SELECT DISTINCT substr(typ, 1, 32) FROM udalost LIMIT 100")
         .map { it.singleOrNull() ?: return null }
 
-    /** Certifikáty `(otisk_sha256, hex(DER))`; DER 300 až 8192 B (CHECK), tedy hex nejvýš 16 KiB. */
-    fun certifikaty(): List<Pair<String, String>>? {
+    /** Certifikáty `(alias, otisk_sha256, hex(DER))`; DER 300 až 8192 B (CHECK), tedy hex nejvýš 16 KiB. */
+    fun certifikaty(): List<CertZdroje>? {
         val r = c.dotaz(
-            "SELECT substr(otisk_sha256, 1, 64), substr(hex(der), 1, 16400) FROM certifikat LIMIT 51",
+            "SELECT substr(alias, 1, 40), substr(otisk_sha256, 1, 64), substr(hex(der), 1, 16400) " +
+                "FROM certifikat LIMIT 51",
         )
         if (r.size > MAX_CERTIFIKATU) return null // 51 řádků = víc než povoleno
-        return r.map { (it.getOrNull(0) ?: return null) to (it.getOrNull(1) ?: return null) }
+        return r.map { CertZdroje(it.getOrNull(0) ?: return null, it.getOrNull(1) ?: return null, it.getOrNull(2) ?: return null) }
+    }
+
+    /** Roky čísel dokladů s nejdřívějším a nejpozdějším časem přidělení `(rok, min, max)`; nejvýš 100 roků. */
+    fun rokyCisel(): List<Triple<Long, Long, Long>>? = c.dotaz(
+        "SELECT rok, min(pridelen), max(pridelen) FROM cislo_dokladu GROUP BY rok LIMIT 100",
+    ).map { r ->
+        val i = r.iterator()
+        Triple(i.next()?.toLongOrNull() ?: return null, i.next()?.toLongOrNull() ?: return null, i.next()?.toLongOrNull() ?: return null)
     }
 
     /** Počet všech tržeb (porovnává se s počtem skutečně zkontrolovaných). */
@@ -544,9 +624,9 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
                 "count(CASE WHEN stav_eet = 'ODMITNUTA' THEN 1 END) FROM trzba",
         ).single()
         val qr = c.dotaz(
-            "SELECT c.porad_cis, r.castka_qr, r.celkem FROM cislo_dokladu c JOIN rezervace_qr r " +
+            "SELECT c.porad_cis, r.castka_qr, r.celkem FROM cislo_dokladu c LEFT JOIN rezervace_qr r " +
                 "ON r.porad_cis = c.porad_cis WHERE c.stav = 'REZERVOVANO' LIMIT 2",
-        ).singleOrNull()?.let { QrZdroje(it[0]!!, it[1]!!.toLong(), it[2]!!.toLong()) }
+        ).singleOrNull()?.let { QrZdroje(it[0]!!, it[1]?.toLongOrNull(), it[2]?.toLongOrNull()) }
         val pocty = c.dotaz(
             "SELECT (SELECT count(*) FROM predvolba), (SELECT count(*) FROM nastaveni), " +
                 "(SELECT count(*) FROM certifikat)",

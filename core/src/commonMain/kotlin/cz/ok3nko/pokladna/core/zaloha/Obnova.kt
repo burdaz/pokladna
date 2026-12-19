@@ -123,8 +123,8 @@ class NahledPokladny(val eic: String, val idJednotky: String, val idPokl: String
     override fun toString(): String = "NahledPokladny"
 }
 
-/** Otevřená QR platba ze zálohy: [poradCis] propadne při obnově. */
-class NahledQr(val poradCis: String, val castkaQr: Long, val celkem: Long) {
+/** Otevřená QR platba ze zálohy: [poradCis] propadne při obnově; částky jsou `null`, chybí-li záznam rezervace. */
+class NahledQr(val poradCis: String, val castkaQr: Long?, val celkem: Long?) {
     override fun toString(): String = "NahledQr"
 }
 

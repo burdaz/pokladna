@@ -27,18 +27,18 @@ class ValidatorEvidenceTest {
 
     private val typy = listOf(
         Podvrh("typeof_trzba", "UPDATE trzba SET vytvoreno = $CAS_ZALOHY - 0.5 WHERE id = 2"),
-        Podvrh("typeof_trzba", "UPDATE trzba SET vytvoreno = 'abc' WHERE id = 2", navic = setOf("casy_trzba")),
+        Podvrh("typeof_trzba", "UPDATE trzba SET vytvoreno = 'abc' WHERE id = 2", navic = setOf("casy_rok")),
         Podvrh("typeof_trzba", "UPDATE trzba SET dalsi_pokus_po = 'abc' WHERE id = 2"),
         Podvrh("typeof_trzba", "UPDATE trzba SET id_pokl = CAST(id_pokl AS BLOB) WHERE id = 2"),
         Podvrh("typeof_cislo", "UPDATE cislo_dokladu SET pridelen = $CAS_ZALOHY - 0.5 WHERE poradi = 5"),
-        Podvrh("typeof_cislo", "UPDATE cislo_dokladu SET uzavren = 'x' WHERE poradi = 5", navic = setOf("casy_cislo")),
+        Podvrh("typeof_cislo", "UPDATE cislo_dokladu SET uzavren = 'x' WHERE poradi = 5", navic = setOf("casy_rok")),
         Podvrh("typeof_pokus", "UPDATE pokus_odeslani SET dat_odesl = $CAS_ZALOHY - 0.5 WHERE id = 2"),
         Podvrh("typeof_pokus", "UPDATE pokus_odeslani SET kod_chyby = 'abc' WHERE id = 3"),
         Podvrh("typeof_ostatni", "UPDATE udalost SET cas = $CAS_ZALOHY - 0.5 WHERE id = 1"),
         Podvrh("typeof_ostatni", "UPDATE certifikat SET platny_do = 'abc'"),
         Podvrh("typeof_ostatni", "UPDATE pokladna SET id_pokl = CAST(id_pokl AS BLOB)"),
         Podvrh("typeof_ostatni", "UPDATE uzaverka SET vytvoreno = $CAS_ZALOHY - 0.5"),
-        Podvrh("typeof_ostatni", "UPDATE vydana_uctenka SET cas = 'x' WHERE poradi = 1", navic = setOf("casy_udalost")),
+        Podvrh("typeof_ostatni", "UPDATE vydana_uctenka SET cas = 'x' WHERE poradi = 1"),
         Podvrh("typeof_ostatni", "UPDATE rezervace_qr SET celkem = 'abc'"),
         Podvrh("typeof_ostatni", "UPDATE rezervace_polozka SET mnozstvi_tisicin = 'abc'"),
     )
@@ -59,17 +59,19 @@ class ValidatorEvidenceTest {
     )
 
     private val casy = listOf(
-        Podvrh("casy_trzba", "UPDATE trzba SET vytvoreno = $MEZ_CASU + 1 WHERE id = 2"),
-        Podvrh("casy_trzba", *datTrzby2(MEZ_CASU + 1), navic = setOf("casy_cislo")),
-        Podvrh("casy_pokus", "UPDATE pokus_odeslani SET ukonceno = $MEZ_CASU + 1 WHERE id = 2"),
-        Podvrh("casy_pokus", "UPDATE pokus_odeslani SET dat_odesl = $MEZ_CASU + 1 WHERE id = 2"),
-        Podvrh("casy_udalost", "UPDATE udalost SET cas = $MEZ_CASU + 1 WHERE id = 1"),
-        Podvrh("casy_udalost", "UPDATE vydana_uctenka SET cas = $MEZ_CASU + 1 WHERE poradi = 2"),
-        Podvrh("casy_cislo", "UPDATE cislo_dokladu SET uzavren = $MEZ_CASU + 1 WHERE poradi = 5"),
-        Podvrh("casy_cislo", "UPDATE cislo_dokladu SET pridelen = $MEZ_CASU + 1 WHERE poradi = 5"),
-        Podvrh("casy_ostatni", "UPDATE certifikat SET importovan = $MEZ_CASU + 1"),
-        Podvrh("casy_ostatni", "UPDATE uzaverka SET vytvoreno = $MEZ_CASU + 1"),
-        Podvrh("dat_prij", "UPDATE pokus_odeslani SET dat_prij = ukonceno + 86401 WHERE id = 3"),
+        // časy po záloze jen varují (rozhodnutí autora); odmítne se jen rok mimo 2026–2099
+        Podvrh("casy_rok", "UPDATE trzba SET vytvoreno = $ROK_MIMO WHERE id = 2"),
+        Podvrh("casy_rok", *datTrzby2(ROK_MIMO)),
+        Podvrh("casy_rok", "UPDATE trzba SET vytvoreno = $PRED_ROKEM WHERE id = 2"),
+        Podvrh("casy_rok", "UPDATE pokus_odeslani SET ukonceno = $ROK_MIMO WHERE id = 2"),
+        Podvrh(
+            "casy_rok",
+            "UPDATE pokus_odeslani SET dat_odesl = $ROK_MIMO WHERE id = 2",
+            navic = setOf("pokus_certifikat"),
+        ),
+        Podvrh("casy_rok", "UPDATE udalost SET cas = $ROK_MIMO WHERE id = 1"),
+        Podvrh("casy_rok", "UPDATE cislo_dokladu SET uzavren = $ROK_MIMO WHERE poradi = 5"),
+        Podvrh("casy_rok", "UPDATE cislo_dokladu SET pridelen = $PRED_ROKEM WHERE poradi = 5"),
     )
 
     private val rada = listOf(
@@ -90,7 +92,11 @@ class ValidatorEvidenceTest {
         Podvrh("rezervace_polozky", "UPDATE rezervace_polozka SET mnozstvi_tisicin = 0"),
         Podvrh("rezervace_polozky", "UPDATE rezervace_polozka SET nazev = ''"),
         Podvrh("rezervace_polozky", "UPDATE rezervace_polozka SET nazev = '${"x".repeat(101)}'"),
-        Podvrh("rezervace_polozky", "UPDATE rezervace_polozka SET nazev = 'Káva' || char(0) || 'x'"),
+        Podvrh(
+            "rezervace_polozky",
+            "UPDATE rezervace_polozka SET nazev = 'Káva' || char(0) || 'x'",
+            navic = setOf("texty_znaky"),
+        ),
     )
 
     private val trzbaACislo = listOf(
@@ -117,7 +123,11 @@ class ValidatorEvidenceTest {
         Podvrh("storno_vazba", "UPDATE trzba SET puvodni_porad_cis = '0000000000' WHERE id = 4"),
         Podvrh("storno_vazba", "UPDATE trzba SET duvod_bez_vazby = 'JINE_ZARIZENI' WHERE id = 4"),
         Podvrh("storno_vazba", "UPDATE trzba SET puvodni_trzba_id = NULL WHERE id = 4"),
-        Podvrh("storno_vazba", "UPDATE trzba SET puvodni_trzba_id = NULL, duvod_bez_vazby = 'NECO' WHERE id = 4"),
+        Podvrh(
+            "storno_vazba",
+            "UPDATE trzba SET puvodni_trzba_id = NULL, duvod_bez_vazby = 'NECO' WHERE id = 4",
+            navic = setOf("storno_tvar"),
+        ),
         // storno storna
         Podvrh(
             "storno_vazba",
@@ -134,6 +144,7 @@ class ValidatorEvidenceTest {
             "storno_soucet",
             *noveCislo(ucel = "STORNO"),
             vlozTrzbu(c(7), castka = -5_001, typ = "STORNO", puvodni = "NULL, 'PRODEJ_NEDOSTUPNY', ${c(1)}"),
+            navic = setOf("storno_tvar"), // prodej 1 existuje, takže „bez vazby“ je samo o sobě porušení
         ),
     )
 
@@ -147,8 +158,13 @@ class ValidatorEvidenceTest {
             "trzba_potvrzena",
             "UPDATE trzba SET stav_eet = 'POTVRZENA', pok = (SELECT pok FROM pokus_odeslani WHERE id = 1), " +
                 "dat_prij = $CAS_ZALOHY WHERE id = 2",
+            navic = setOf("pok_shoda"),
         ),
-        Podvrh("trzba_potvrzena", "UPDATE pokus_odeslani SET pok = '$CIZI_POK' WHERE id = 1"),
+        Podvrh(
+            "trzba_potvrzena",
+            "UPDATE pokus_odeslani SET pok = '$CIZI_POK' WHERE id = 1",
+            navic = setOf("pok_shoda"),
+        ),
         Podvrh("trzba_potvrzena", "UPDATE trzba SET dat_prij = dat_prij + 1 WHERE id = 1"),
         Podvrh("trzba_potvrzena", "UPDATE pokus_odeslani SET test = 0 WHERE id = 1"),
         // POK produkčního tvaru v PLAYGROUNDu, shodně u tržby i pokusu
@@ -289,14 +305,14 @@ class ValidatorEvidenceTest {
         "UPDATE pokus_odeslani SET dat_prij = ukonceno + 86400 WHERE id = 3",
     )
 
-    /** Mez se počítá i od času telefonu: hodiny nového telefonu smí být nejvýš 5 min pozadu za zálohou. */
+    /** Hodiny nového telefonu smí být nejvýš 5 min pozadu za zálohou; víc je vlastní výsledek, ne chyba obsahu. */
     @Test
     fun hodinyTelefonuPozaduPetMinutProjdou() = projde(cas = CAS_ZALOHY - 300)
 
     @Test
     fun hodinyTelefonuPozaduViceNezPetMinutOdmitne() = sCore { _ ->
         val v = nactiPodvrh(fixturaDb(), emptyList(), cas = CAS_ZALOHY - 301) ?: return@sCore
-        assertEquals("validator_casy_trzba", v.kod)
+        assertEquals("HodinyTelefonu", v.kod)
     }
 
     @Test
@@ -337,7 +353,7 @@ class ValidatorEvidenceTest {
         val podvrhy = listOf(
             typy, prostrediAZ, casy, rada, rezervace, trzbaACislo, storna, stavyTrzby, pokusy, ostatni, produkce,
         )
-        val kryta = podvrhy.flatten().map { it.pravidlo }.toSet()
+        val kryta = (podvrhy.flatten() + ValidatorOpravyTest.PODVRHY).map { it.pravidlo }.toSet()
         val vyjimky = setOf("db_info", "pokladna_jedna", "certifikat_aktivni")
         val vsechna = PravidloValidatoru.entries.map { it.kod }.toSet() - "trzba_prostredi_z" // validátor ho nespouští
         assertEquals(emptySet(), vsechna - kryta - vyjimky, "pravidla bez podvrženého souboru")
@@ -346,6 +362,10 @@ class ValidatorEvidenceTest {
 
     private companion object {
         /** POK platného tvaru, který v evidenci není. */
+        /** Čas v roce 2100 a v roce 2025 (mimo 2026–2099). */
+        const val ROK_MIMO = 4_200_000_000L
+        const val PRED_ROKEM = 1_700_000_000L
+
         const val CIZI_POK = "aaaaaaaa-0000-4000-8000-000000000000-ff"
 
         const val REZERVACE_7 =
