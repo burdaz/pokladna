@@ -151,8 +151,8 @@ class StavFrontyTest {
      * pokus – ze závěrečného `c.stav()`, nebo z přepočtu kolektoru, který doběhl až po posunu (pak `PLAN` i `RUCNE`
      * v téže iteraci).
      *
-     * Teď pokusy 2–5 dělá `PLAN` a test na každý počká. Determinismus nestojí na počtu zařazených `PLAN` (souběžný
-     * `c.stav()` a kolektor ho mohou zařadit dvakrát), ale na tom, že pokus s kódem 8 zapíše `dalsi_pokus_po > teď` ve
+     * Teď pokusy 2–5 dělá `PLAN` a test na každý počká. Determinismus nestojí na počtu zařazených `PLAN`, ale na tom,
+     * že pokus s kódem 8 zapíše `dalsi_pokus_po > teď` ve
      * stejné transakci, průchody běží po jednom a hodiny se posunou až po dokončení průchodu: pro jednu hodnotu hodin
      * vznikne nejvýš jeden pokus, další `PLAN` je prázdný průchod. Po pátém pokusu se hodiny neposouvají.
      */

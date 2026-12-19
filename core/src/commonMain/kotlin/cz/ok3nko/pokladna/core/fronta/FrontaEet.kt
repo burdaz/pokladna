@@ -153,7 +153,7 @@ internal class FrontaEet(
     private val probud = Channel<Unit>(Channel.CONFLATED)
 
     /** Přepočet `StavFronty`, `stavTrzby`, časovač (kap. 8, 7.4). */
-    private val prepocet =
+    internal val prepocet =
         PrepocetStavu(this, repo, hodiny, prostredi, p.planovac, casFs, zmeny, zdravi, existujiOdlozene, scope, log)
 
     /**
