@@ -23,7 +23,7 @@ class PrikazExportuTest {
     }
 
     @Test
-    fun zapisNenesePouzeDruhRokAId() {
+    fun zapisNeseJenDruhRokAId() {
         // nikdy URI, cesta ani bajty: jen krátký textový tvar
         assertEquals("R:2027:11", PrikazExportu.Rocni(2027, 11).zakoduj())
         assertEquals("R:2027:", PrikazExportu.Rocni(2027, null).zakoduj())

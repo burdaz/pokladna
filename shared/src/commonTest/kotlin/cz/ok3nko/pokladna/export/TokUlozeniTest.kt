@@ -29,7 +29,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 /** Simulace `java.lang.OutOfMemoryError` v common kódu: tok pozná chybu podle `simpleName`. */
-private class OutOfMemoryError : Error()
+internal class OutOfMemoryError : Error()
 
 class TokUlozeniTest {
     private class T(
@@ -297,8 +297,11 @@ class TokUlozeniTest {
             ExportVysledek.NekonzistentniExport to ChybaToku.ObsahSeZmenil,
             ExportVysledek.PrilisVelky to ChybaToku.PrilisVelky,
             ExportVysledek.NekonzistentniRada(2027, 1) to ChybaToku.NekonzistentniRada(2027, 1),
+            ExportVysledek.NekonzistentniData(9) to ChybaToku.NekonzistentniData,
             ExportVysledek.ChybaZapisu to ChybaToku.Priprava,
             ExportVysledek.JenOvereni to ChybaToku.JenOvereni,
+            ExportVysledek.DbNedostupna(ZdraviDb.OK) to ChybaToku.DbNedostupna,
+            ExportVysledek.Chyba("X") to ChybaToku.Neocekavana,
         )
         for ((vstup, chyba) in ocekavane) {
             val t = sestav()
@@ -318,6 +321,7 @@ class TokUlozeniTest {
             ExportVysledek.Zastaraly to ChybaToku.Zastaraly,
             ExportVysledek.Neexistuje to ChybaToku.Neexistuje,
             ExportVysledek.JenOvereni to ChybaToku.JenOvereni,
+            ExportVysledek.DbNedostupna(ZdraviDb.OK) to ChybaToku.DbNedostupna,
             ExportVysledek.Chyba("X") to ChybaToku.Neocekavana,
         )
         for ((vstup, chyba) in ocekavane) {
