@@ -8,7 +8,6 @@ import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.export.ExportVysledek
 import cz.ok3nko.pokladna.core.export.RokEvidence
-import cz.ok3nko.pokladna.core.zaloha.PrehledZalohy
 import cz.ok3nko.pokladna.jadro.Jadro
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
@@ -44,7 +43,7 @@ data class ExportUiState(
     /** Odložené DB (docs/35 kap. 7.3): > 0 počet, −1 nezjištěno, 0 žádné. */
     val odlozeneDb: Int = 0,
     /** Karta „Záloha“ (docs/41 kap. 6.1); `null` = skrytá (iOS, `JEN_OVERENI`). */
-    val zaloha: PrehledZalohy? = null,
+    val zaloha: PrehledZalohyUi = PrehledZalohyUi.Skryto,
 )
 
 /**
@@ -177,10 +176,14 @@ class ExportViewModel(
     private fun relevantniId(rok: Int): Long? =
         stav.value.karty.firstOrNull { it.rok == rok }?.evidence?.let(::relevantniExport)?.id
 
-    fun zkusitZnovuTok() = tok.zkusitZnovu(stav.value.odlozeneDb)
+    /** „Zkusit znovu“: odložené DB podle druhu příkazu (u zálohy z jejího přehledu, jinak z roků). */
+    fun zkusitZnovuTok() {
+        val zalohaChyba = (tok.stav.value as? StavToku.Chyba)?.prikaz == PrikazExportu.Zaloha
+        tok.zkusitZnovu(if (zalohaChyba) stav.value.zaloha.odlozeneDb else stav.value.odlozeneDb)
+    }
 
     /** Karta „Záloha“: uložit zálohu, nebo ji poslat či sdílet (dialog 6.2 je jediné potvrzení obsluhy). */
-    fun zalohuj(cil: CilAkce) = tok.zahaj(PrikazExportu.Zaloha, cil)
+    fun zalohuj(cil: CilAkce) = tok.zahaj(PrikazExportu.Zaloha, cil, stav.value.zaloha.odlozeneDb)
 
     /** Neúplný export probíhajícího nebo blokovaného roku: uložit, nebo poslat (sdílení se nepotvrzuje). */
     fun ulozNeuplny(rok: Int, cil: CilAkce = CilAkce.ULOZIT) =

@@ -56,5 +56,5 @@ fun ExportRoute(
             onPoslatZalohu = { viewModel.zalohuj(CilAkce.SDILET) },
         )
     }
-    ExportObsah(uiState, tok, neulozeno, akce, zvyraznenyRok = viewModel.rokVstup)
+    ExportObsah(uiState, tok, neulozeno, akce, zvyraznenyRok = viewModel.rokVstup, druhToku = viewModel.tok.druhTextu)
 }

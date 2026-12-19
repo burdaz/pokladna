@@ -2,16 +2,15 @@ package cz.ok3nko.pokladna.export
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import cz.ok3nko.pokladna.core.zaloha.PosledniZaloha
 import cz.ok3nko.pokladna.core.zaloha.PotvrzeniZalohy
@@ -25,6 +24,7 @@ import cz.ok3nko.pokladna.resources.backup_last_checked
 import cz.ok3nko.pokladna.resources.backup_last_shared
 import cz.ok3nko.pokladna.resources.backup_missing_deferred
 import cz.ok3nko.pokladna.resources.backup_missing_deferred_unknown
+import cz.ok3nko.pokladna.resources.backup_no_eet_send
 import cz.ok3nko.pokladna.resources.backup_none
 import cz.ok3nko.pokladna.resources.backup_offer_last
 import cz.ok3nko.pokladna.resources.backup_offer_none
@@ -37,6 +37,7 @@ import cz.ok3nko.pokladna.resources.backup_shared_ask
 import cz.ok3nko.pokladna.resources.backup_shared_big
 import cz.ok3nko.pokladna.resources.backup_shared_size
 import cz.ok3nko.pokladna.resources.backup_title
+import cz.ok3nko.pokladna.resources.backup_unknown
 import cz.ok3nko.pokladna.resources.export_no
 import cz.ok3nko.pokladna.resources.export_yes
 import cz.ok3nko.pokladna.ui.components.PlnaAkce
@@ -52,7 +53,7 @@ private fun cas(epochS: Long): String = formatDatum(epochS) + " " + formatCas(ep
 
 /** Karta „Záloha“ nahoře na obrazovce Export dat (docs/41 kap. 6.1). Obnova zatím v aplikaci není. */
 @Composable
-fun KartaZalohy(prehled: PrehledZalohy, bezi: Boolean, onUlozit: () -> Unit, onPoslat: () -> Unit) {
+fun KartaZalohy(zaloha: PrehledZalohyUi, bezi: Boolean, onUlozit: () -> Unit, onPoslat: () -> Unit) {
     val rozmery = PokladnaTheme.rozmery
     OutlinedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(rozmery.okraj), verticalArrangement = Arrangement.spacedBy(rozmery.mezera)) {
@@ -63,14 +64,28 @@ fun KartaZalohy(prehled: PrehledZalohy, bezi: Boolean, onUlozit: () -> Unit, onP
             )
             Text(stringResource(Res.string.backup_intro), style = MaterialTheme.typography.bodyMedium)
             Text(stringResource(Res.string.backup_restore_missing), style = MaterialTheme.typography.bodyMedium)
-            if (prehled.odlozeneDb > 0) {
-                Text(stringResource(Res.string.backup_missing_deferred, prehled.odlozeneDb))
-            }
-            if (prehled.odlozeneDb < 0) Text(stringResource(Res.string.backup_missing_deferred_unknown))
-            Text(textPosledni(prehled), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(Res.string.backup_no_eet_send), style = MaterialTheme.typography.bodyMedium)
+            StavPosledniZalohy(zaloha, MaterialTheme.typography.bodyLarge)
             SekundarniAkce(stringResource(Res.string.backup_action_save), onUlozit, enabled = !bezi)
             SekundarniAkce(stringResource(Res.string.backup_action_send), onPoslat, enabled = !bezi)
         }
+    }
+}
+
+/** Odložené DB a poslední záloha; nezjištěný přehled má vlastní text (tlačítka zůstávají funkční). */
+@Composable
+private fun StavPosledniZalohy(zaloha: PrehledZalohyUi, styl: TextStyle) {
+    when (zaloha) {
+        is PrehledZalohyUi.Zname -> {
+            val prehled = zaloha.prehled
+            if (prehled.odlozeneDb > 0) Text(stringResource(Res.string.backup_missing_deferred, prehled.odlozeneDb))
+            if (prehled.odlozeneDb < 0) Text(stringResource(Res.string.backup_missing_deferred_unknown))
+            Text(textPosledni(prehled), style = styl)
+        }
+
+        PrehledZalohyUi.Nezjisteno -> Text(stringResource(Res.string.backup_unknown), style = styl)
+
+        PrehledZalohyUi.Skryto -> Unit
     }
 }
 
@@ -116,7 +131,7 @@ internal fun KartaSdileniZalohy(velikostBajtu: Long, akce: ExportAkce) {
 /** Nabídka „Zálohovat teď?“ pod pruhem „Uzávěrka uložena“ (docs/41 kap. 6.1); nic neblokuje. */
 @Composable
 fun NabidkaZalohy(
-    prehled: PrehledZalohy,
+    zaloha: PrehledZalohyUi,
     bezi: Boolean,
     onUlozit: () -> Unit,
     onPoslat: () -> Unit,
@@ -131,22 +146,36 @@ fun NabidkaZalohy(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
-            val posledni = prehled.posledni
-            Text(
-                text = if (posledni == null) {
-                    stringResource(Res.string.backup_offer_none)
-                } else {
-                    stringResource(Res.string.backup_offer_last, cas(posledni.vytvoreno), prehled.trzebOdPosledni)
-                },
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(rozmery.mezera)) {
-                val ulozit = stringResource(Res.string.backup_offer_save)
-                val poslat = stringResource(Res.string.backup_offer_send)
-                OutlinedButton(onClick = onUlozit, enabled = !bezi) { Text(ulozit) }
-                OutlinedButton(onClick = onPoslat, enabled = !bezi) { Text(poslat) }
-                TextButton(onClick = onTedNe) { Text(stringResource(Res.string.backup_offer_skip)) }
+            when (zaloha) {
+                is PrehledZalohyUi.Zname -> {
+                    val prehled = zaloha.prehled
+                    if (prehled.odlozeneDb > 0) {
+                        Text(stringResource(Res.string.backup_missing_deferred, prehled.odlozeneDb))
+                    }
+                    if (prehled.odlozeneDb < 0) Text(stringResource(Res.string.backup_missing_deferred_unknown))
+                    val posledni = prehled.posledni
+                    Text(
+                        text = if (posledni == null) {
+                            stringResource(Res.string.backup_offer_none)
+                        } else {
+                            stringResource(
+                                Res.string.backup_offer_last,
+                                cas(posledni.vytvoreno),
+                                prehled.trzebOdPosledni,
+                            )
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+
+                PrehledZalohyUi.Nezjisteno -> Text(stringResource(Res.string.backup_unknown))
+
+                PrehledZalohyUi.Skryto -> Unit
             }
+            // pod sebou: při velkém písmu se tři tlačítka vedle sebe nevejdou
+            SekundarniAkce(stringResource(Res.string.backup_offer_save), onUlozit, enabled = !bezi)
+            SekundarniAkce(stringResource(Res.string.backup_offer_send), onPoslat, enabled = !bezi)
+            TextButton(onClick = onTedNe) { Text(stringResource(Res.string.backup_offer_skip)) }
         }
     }
 }

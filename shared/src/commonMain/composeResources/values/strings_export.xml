@@ -3,7 +3,7 @@
 <resources>
     <string name="menu_export">Export a záloha</string>
 
-    <string name="export_title">Export dat</string>
+    <string name="export_title">Export a záloha</string>
     <string name="export_playground_banner">Testovací prostředí – soubory mají TEST v názvu a neobsahují ostré tržby.</string>
     <string name="export_loading">Načítám roky…</string>
     <string name="export_waiting_db">Čekám na otevření databáze.</string>

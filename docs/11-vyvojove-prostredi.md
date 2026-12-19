@@ -322,9 +322,10 @@ Skripty: `tools/ci/kontrola-prostredi.sh [--samotest]` (zdroje, P1–P7) a `tool
   d=$(mktemp -d) && unzip -q ZALOHA.zip -d "$d" && cat "$d/manifest.txt"
   shasum -a 256 "$d/pokladna.db"                    # = db_sha256 v manifestu
   sqlite3 -readonly "$d/pokladna.db" "PRAGMA integrity_check; SELECT count(*) FROM trzba; SELECT porad_cis FROM trzba ORDER BY id DESC LIMIT 1;"
+  rm -r "$d"                                        # dočasný adresář obsahuje nezašifrovaná data
   ```
 
-  Počet tržeb a poslední číslo účtenky porovnat s Historií v aplikaci; pak `rm -r "$d"`. Ruční checklist zálohy (emulátor, PLAYGROUND): uložení do Stažených a na Disk, sdílení e-mailem a karta „Dorazila záloha…?“, zrušení výběru, „Neuchovávat aktivity“ během výběru i zápisu, nabídka „Zálohovat teď?“ po uzávěrce (Uložit, Poslat, Teď ne), tmavý režim a písmo 130 %. Instrumentační test celého toku nad MediaStore: `./gradlew :shared:connectedAndroidDeviceTest` (třída `ZalohaTokAndroidTest`).
+  Počet tržeb a poslední číslo účtenky porovnat s Historií v aplikaci (výstup z `sqlite3` si poznamenat před smazáním adresáře). Ruční checklist zálohy (emulátor, PLAYGROUND): uložení do Stažených a na Disk, sdílení e-mailem a karta „Dorazila záloha…?“, zrušení výběru, „Neuchovávat aktivity“ během výběru i zápisu, nabídka „Zálohovat teď?“ po uzávěrce (Uložit, Poslat, Teď ne), tmavý režim a písmo 130 %. Instrumentační test celého toku nad MediaStore: `./gradlew :shared:connectedAndroidDeviceTest` (třída `ZalohaTokAndroidTest`).
 - **Ruční checklist EX1** (`40` kap. 8, emulátor, PLAYGROUND; připomenutí jen PRODUKCE se ručně ověřit nedá): uložení do Stažených a na Disk (je-li účet); zrušení výběru; přepsání existujícího souboru kratším; „Neuchovávat aktivity“ během výběru a během ověření (→ „Uložení se nedokončilo“); sdílení do Gmailu a Disku a karta „Uložili jste soubor mimo telefon?“; úklid kopie po 24 h; otevření CSV v Excelu, LibreOffice a Numbers; tmavý režim a písmo 130 %. Instrumentační testy: `./gradlew :shared:connectedAndroidDeviceTest` (AVD API 31, třída `SouboryExportuAndroidTest`). Export na iOS se nenabízí (stub).
 
 ### Release build a kontrola verze

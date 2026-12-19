@@ -46,7 +46,7 @@ internal object OperaceZalohy {
         val info = dekoduj(stavPripravy) ?: return VysledekKontroly.Chyba(ChybaToku.ChybaProgramu)
         return when (val v = j.zaloha.zkontrolujUlozenou(info, nacteno)) {
             is ZalohaVysledek.Ok -> VysledekKontroly.Ok(VysledekToku.Ulozeno)
-            else -> VysledekKontroly.Chyba(v.naChybuZalohy())
+            else -> VysledekKontroly.Chyba(v.naChybuZalohy(priKontrole = true))
         }
     }
 
@@ -60,13 +60,16 @@ internal object OperaceZalohy {
     }
 }
 
-/** Mapování výsledků `Zaloha` na chyby toku (docs/41 kap. 6.3; ostatní jako `40` kap. 4.2 a 4.7). */
-internal fun ZalohaVysledek<*>.naChybuZalohy(): ChybaToku = when (this) {
+/**
+ * Mapování výsledků `Zaloha` na chyby toku (docs/41 kap. 6.3; ostatní jako `40` kap. 4.2 a 4.7). Při kontrole uloženého
+ * souboru ([priKontrole]) je `PrilisVelka` „uložený soubor je pro ověření příliš velký“, ne chyba vytvoření.
+ */
+internal fun ZalohaVysledek<*>.naChybuZalohy(priKontrole: Boolean = false): ChybaToku = when (this) {
     is ZalohaVysledek.Ok -> ChybaToku.ChybaProgramu
     ZalohaVysledek.JenOvereni -> ChybaToku.JenOvereni
     ZalohaVysledek.Nepodporovano -> ChybaToku.Nepodporovano
     is ZalohaVysledek.MaloMista -> ChybaToku.MaloMista((potrebaBajtu + BAJTU_V_MB - 1) / BAJTU_V_MB)
-    ZalohaVysledek.PrilisVelka -> ChybaToku.ZalohaPrilisVelka
+    ZalohaVysledek.PrilisVelka -> if (priKontrole) ChybaToku.PrilisVelkyPriOvereni else ChybaToku.ZalohaPrilisVelka
     ZalohaVysledek.KontrolaSelhala -> ChybaToku.ZalohaKontrola
     ZalohaVysledek.Neshoda -> ChybaToku.ZalohaNeshoda
     is ZalohaVysledek.DbNedostupna -> ChybaToku.DbNedostupna

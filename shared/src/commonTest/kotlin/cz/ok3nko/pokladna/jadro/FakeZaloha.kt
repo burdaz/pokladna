@@ -59,8 +59,12 @@ class FakeZaloha : Zaloha {
         return potvrdVysledek
     }
 
+    /** Je-li nastaveno, `uklid` ji vyhodí. */
+    var vyjimkaUklid: Throwable? = null
+
     override suspend fun uklid() {
         pocetUklid++
+        vyjimkaUklid?.let { throw it }
     }
 
     /** Přehled s poslední zálohou a počtem tržeb od ní. */

@@ -25,20 +25,39 @@ suspend fun uklidZalohyPoOtevreni(zdroj: ZdrojJadra, logger: Logger?) {
 }
 
 /**
- * Přehled pro kartu „Záloha“ a nabídku po uzávěrce (docs/41 kap. 6.1): `null` = nic nezobrazovat (iOS, `JEN_OVERENI`,
- * záloha nepodporovaná nebo chyba čtení; do logu jen typ).
+ * Přehled pro kartu „Záloha“ a nabídku po uzávěrce (docs/41 kap. 6.1): [Skryto] (iOS, `JEN_OVERENI`, záloha
+ * nepodporovaná) × [Nezjisteno] (DB nedostupná, chyba nebo výjimka při čtení: karta zůstane s funkčními tlačítky) ×
+ * [Zname].
  */
-internal suspend fun nactiPrehledZalohy(j: Jadro, logger: Logger?): PrehledZalohy? {
-    val v = if (exportDatDostupny()) cti(j, logger) else null
-    if (v != null && v !is ZalohaVysledek.Ok) logger?.w { "zaloha prehled ${v::class.simpleName}" }
-    return (v as? ZalohaVysledek.Ok)?.hodnota
+sealed interface PrehledZalohyUi {
+    data object Skryto : PrehledZalohyUi
+
+    data object Nezjisteno : PrehledZalohyUi
+
+    class Zname(val prehled: PrehledZalohy) : PrehledZalohyUi
+
+    /** Počet odložených DB pro dialog a texty (`0` když přehled není znám). */
+    val odlozeneDb: Int get() = (this as? Zname)?.prehled?.odlozeneDb ?: 0
 }
 
-private suspend fun cti(j: Jadro, logger: Logger?): ZalohaVysledek<PrehledZalohy>? = try {
+/** Načte přehled; do logu jen typ výsledku nebo `simpleName` výjimky. */
+internal suspend fun nactiPrehledZalohy(j: Jadro, logger: Logger?): PrehledZalohyUi {
+    val v = if (exportDatDostupny()) cti(j, logger) else ZalohaVysledek.Nepodporovano
+    val bezne = v is ZalohaVysledek.Ok || v == ZalohaVysledek.Nepodporovano
+    if (!bezne) logger?.w { "zaloha prehled ${v::class.simpleName}" }
+    return when (v) {
+        is ZalohaVysledek.Ok -> PrehledZalohyUi.Zname(v.hodnota)
+        ZalohaVysledek.JenOvereni, ZalohaVysledek.Nepodporovano -> PrehledZalohyUi.Skryto
+        else -> PrehledZalohyUi.Nezjisteno
+    }
+}
+
+/** Výjimka z jádra je „nezjištěno“ (`Chyba`), ne pád; do logu jen `simpleName`. */
+private suspend fun cti(j: Jadro, logger: Logger?): ZalohaVysledek<PrehledZalohy> = try {
     j.zaloha.posledni()
 } catch (e: CancellationException) {
     throw e
 } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
     logger?.w { "zaloha prehled vyjimka=${e::class.simpleName}" }
-    null
+    ZalohaVysledek.Chyba(e::class.simpleName ?: "Exception")
 }

@@ -148,6 +148,9 @@ class TokUlozeni(
     private var prichozi: PrichoziVyber? = null
     private var odlozena: OdlozenaKarta? = null
 
+    /** Druh textů právě běžícího (nebo posledního) příkazu: UI podle něj volí texty průběhu. */
+    val druhTextu: DruhTextuExportu? get() = prikaz?.druhTextu
+
     /** Jen pro testy: drží tok ještě bajty exportu? (po zápisu nesmí). */
     internal val drziBajty: Boolean get() = !drzak.prazdny
 

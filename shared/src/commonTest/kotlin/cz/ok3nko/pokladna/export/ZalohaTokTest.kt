@@ -136,6 +136,8 @@ class ZalohaTokTest {
     fun kazdaVetevKontrolyAUlozeniNeniHotovo() = testVm {
         val ocekavane: List<Pair<ZalohaVysledek<Unit>, ChybaToku>> = listOf(
             ZalohaVysledek.Neshoda to ChybaToku.ZalohaNeshoda,
+            // při kontrole uloženého souboru: „uložený soubor je pro ověření příliš velký“, ne chyba vytvoření
+            ZalohaVysledek.PrilisVelka to ChybaToku.PrilisVelkyPriOvereni,
             ZalohaVysledek.KontrolaSelhala to ChybaToku.ZalohaKontrola,
             ZalohaVysledek.JenOvereni to ChybaToku.JenOvereni,
             ZalohaVysledek.Chyba("X") to ChybaToku.Neocekavana,
