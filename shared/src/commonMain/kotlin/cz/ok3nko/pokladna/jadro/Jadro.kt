@@ -341,7 +341,8 @@ class ZdrojJadraRelace(
     private val klice: SpravaKlicu,
     scope: CoroutineScope,
     private val sestavQr: SestavovacQr,
-    private val zkusebni: Boolean,
+    /** Rozhoduje o náhradě fronty a zálohy; čte ho i test grafu (v ostrém provozu nikdy `true`). */
+    internal val zkusebni: Boolean,
 ) : ZdrojJadra {
     private var posledni: JadroCore? = null
     private var posledniCore: PokladnaCore? = null
