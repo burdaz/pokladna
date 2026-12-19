@@ -3,7 +3,6 @@ package cz.ok3nko.pokladna.export
 import androidx.lifecycle.SavedStateHandle
 import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
-import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -28,13 +27,13 @@ class TokUlozeniPametTest {
         private var kopie = ByteArray(0)
         var uvolnenePredCtenim: Boolean? = null
 
-        override suspend fun zapis(cil: PlatformFile, bajty: ByteArray): VysledekSouboru {
+        override suspend fun zapis(cil: VybraneUmisteni, bajty: ByteArray): VysledekSouboru {
             zapsane = WeakReference(bajty)
             kopie = bajty.copyOf()
             return VysledekSouboru.Ok()
         }
 
-        override suspend fun precti(zdroj: PlatformFile, limit: Int): CteniSouboru {
+        override suspend fun precti(zdroj: VybraneUmisteni, limit: Int): CteniSouboru {
             uvolnenePredCtenim = uvolneno()
             return CteniSouboru.Ok(kopie)
         }
@@ -68,7 +67,7 @@ class TokUlozeniPametTest {
         tok.zahaj(PrikazExportu.RocniNeuplny(2027), CilAkce.ULOZIT)
         tok.pokracuj()
         withTimeout(10.seconds) { tok.stav.first { it is StavToku.VybratUmisteni } }
-        tok.umisteniVybrano(PlatformFile("x"))
+        tok.umisteniVybrano(TestoveUmisteni)
         withTimeout(10.seconds) { tok.stav.first { it is StavToku.Hotovo } }
     }
 

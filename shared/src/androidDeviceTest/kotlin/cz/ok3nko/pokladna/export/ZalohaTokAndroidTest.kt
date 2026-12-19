@@ -132,7 +132,7 @@ class ZalohaTokAndroidTest {
 
         val uri = noveUri()
         tok.launcherSpusten()
-        tok.umisteniVybrano(PlatformFile(AndroidFile.UriWrapper(uri)))
+        tok.umisteniVybrano(UmisteniFileKit(PlatformFile(AndroidFile.UriWrapper(uri))))
         val hotovo = assertIs<StavToku.Hotovo>(tok.cekejNa { it is StavToku.Hotovo || it is StavToku.Chyba })
         assertEquals(VysledekToku.Ulozeno, hotovo.vysledek)
         assertContentEquals(obsah, ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() })
