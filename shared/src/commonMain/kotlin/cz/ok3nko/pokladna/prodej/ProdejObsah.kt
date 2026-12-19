@@ -145,6 +145,8 @@ class ProdejAkce(
     val onHistorie: () -> Unit = {},
     /** Menu ☰ › Uzávěrka (docs/40 kap. 2). */
     val onUzaverka: () -> Unit = {},
+    /** Menu ☰ › Export dat (docs/40 kap. 2); na iOS se řádek nezobrazí. */
+    val onExport: () -> Unit = {},
 ) {
     companion object {
         val Zadne = ProdejAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
@@ -209,6 +211,7 @@ fun ProdejObsah(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce, modifie
                 onZavrit = zavri,
                 onHistorie = { zavri().also { akce.onHistorie() } },
                 onUzaverka = { zavri().also { akce.onUzaverka() } },
+                onExport = { zavri().also { akce.onExport() } },
                 onNastaveni = { zavri().also { akce.onNastaveni() } },
             ),
         )

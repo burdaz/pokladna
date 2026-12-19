@@ -176,6 +176,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onNastaveniProdejce = { navController.navigate(Prodejce) { launchSingleTop = true } },
                 onHistorie = { navController.navigate(Historie()) { launchSingleTop = true } },
                 onUzaverka = { navController.navigate(Uzaverka) { launchSingleTop = true } },
+                onExport = { navController.navigate(Export()) { launchSingleTop = true } },
                 onDetailPosledni = { id -> navController.navigate(HistorieDetail(id)) { launchSingleTop = true } },
             )
         }
