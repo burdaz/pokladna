@@ -9,6 +9,9 @@ import cz.ok3nko.pokladna.core.db.ulozisteDbZkousky
 import cz.ok3nko.pokladna.core.platform.NepodporovanyTrezor
 import cz.ok3nko.pokladna.core.platform.systemoveHodiny
 import cz.ok3nko.pokladna.core.platform.zarizeniTrezor
+import cz.ok3nko.pokladna.export.SouboryExportu
+import cz.ok3nko.pokladna.export.SouboryExportuAndroid
+import cz.ok3nko.pokladna.export.uklidBezpecne
 import cz.ok3nko.pokladna.log.ADRESAR_LOGU
 import cz.ok3nko.pokladna.log.ADRESAR_LOGU_ZKOUSKY
 import cz.ok3nko.pokladna.log.inicializujLogovani
@@ -24,6 +27,10 @@ import cz.ok3nko.pokladna.prostredi.provedStart
 import cz.ok3nko.pokladna.prostredi.vstupyPojistky
 import cz.ok3nko.pokladna.prostredi.vyzadujHlavniProces
 import cz.ok3nko.pokladna.zkouska.ZkusebniProces
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import org.koin.core.Koin
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import org.koin.mp.KoinPlatform
@@ -51,6 +58,7 @@ fun startPokladnaDi(app: Application, dodatecneModuly: List<Module> = emptyList(
         platformniModul = { stav, logovani ->
             module {
                 single<Context> { app }
+                single<SouboryExportu> { SouboryExportuAndroid.pro(app, logovani?.logger) }
                 if (logovani != null) {
                     single { logovani }
                     single { logovani.logger }
@@ -69,8 +77,21 @@ fun startPokladnaDi(app: Application, dodatecneModuly: List<Module> = emptyList(
             }
         },
     )
-    if (stav is StavStartu.Povoleno) spustPlanovani(KoinPlatform.getKoin())
+    if (stav is StavStartu.Povoleno) {
+        val koin = KoinPlatform.getKoin()
+        spustPlanovani(koin)
+        // adresář kopií sdílí oba procesy, uklízí ho jen hlavní (stejně jako exporty logu, docs/45 kap. 3.1)
+        if (!stav.overene.jeZkusebni) uklidExportuNaPozadi(koin)
+    }
     return stav
+}
+
+/** Úklid kopií exportu starších 24 h při startu (vedle `logovani.uklidExporty`); mimo hlavní vlákno, chyba do logu. */
+private fun uklidExportuNaPozadi(koin: Koin) {
+    val aplikace = koin.get<CoroutineScope>(NAZEV_SCOPE_APLIKACE)
+    val soubory = koin.get<SouboryExportu>()
+    val logger = koin.getOrNull<Logger>()
+    aplikace.launch(Dispatchers.IO) { soubory.uklidBezpecne(logger) }
 }
 
 /**

@@ -13,6 +13,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import cz.ok3nko.pokladna.DiagnostikaScreen
 import cz.ok3nko.pokladna.certifikat.CertifikatRoute
+import cz.ok3nko.pokladna.export.ExportRoute
 import cz.ok3nko.pokladna.historie.ChipHistorie
 import cz.ok3nko.pokladna.historie.DetailRoute
 import cz.ok3nko.pokladna.historie.HistorieRoute
@@ -80,6 +81,12 @@ private fun NavHostController.naOpravuZTestu(krok: KrokOnboardingu) {
     if (!uzOprava) navigate(Onboarding(krok, zpetPoDokonceni = true))
 }
 
+/** Z Údajů pokladny na výměnu certifikátu: otevřely-li se z ní, vrátí se na ni, jinak nahradí formulář údajů. */
+private fun NavHostController.naCertifikatPoUdajich() {
+    popBackStack()
+    if (currentDestination?.hasRoute<Certifikat>() != true) navigate(Certifikat) { launchSingleTop = true }
+}
+
 /**
  * Graf tras + dialog rozhodnutí o zařízení (klon, nová DB, restart řady) hostovaný jednou nad celým grafem: modální
  * nad každou obrazovkou, prodej je do rozhodnutí zakázaný (docs/36 kap. 2.5).
@@ -134,6 +141,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 else -> OnboardingRoute(
                     krok = krok,
                     oprava = trasa.zpetPoDokonceni,
+                    onCertifikat = { navController.naCertifikatPoUdajich() },
                     onZpet = zpet,
                     onDale = {
                         if (trasa.zpetPoDokonceni) {
@@ -176,6 +184,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onNastaveniProdejce = { navController.navigate(Prodejce) { launchSingleTop = true } },
                 onHistorie = { navController.navigate(Historie()) { launchSingleTop = true } },
                 onUzaverka = { navController.navigate(Uzaverka) { launchSingleTop = true } },
+                onExport = { navController.navigate(Export()) { launchSingleTop = true } },
                 onDetailPosledni = { id -> navController.navigate(HistorieDetail(id)) { launchSingleTop = true } },
             )
         }
@@ -322,6 +331,14 @@ private fun PokladnaGraf(navController: NavHostController) {
                 nova = trasa.nova,
                 onZpet = { navController.popBackStack() },
                 onStavEet = { navController.navigate(StavEet) { launchSingleTop = true } },
+            )
+        }
+        composable<Export> { entry ->
+            ExportRoute(
+                rok = entry.toRoute<Export>().rok,
+                onZpet = { navController.popBackStack() },
+                onStavEet = { navController.navigate(StavEet) { launchSingleTop = true } },
+                onProdej = { navController.popBackStack(Prodej, inclusive = false) },
             )
         }
         composable<Predvolby> { SpravaPredvolbyRoute(onZpet = { navController.popBackStack() }) }

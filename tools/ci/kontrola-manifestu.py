@@ -500,7 +500,7 @@ def kontrola_zaloha(k, cesty):
                 k.chyba("M7", "%s: platform-specific-params jen v cross-platform-transfer" % kde)
 
 
-M9_POVOLENE = frozenset({("cache-path", "export-logu/"), ("cache-path", "uctenky/")})
+M9_POVOLENE = frozenset({("cache-path", "export-logu/"), ("cache-path", "uctenky/"), ("cache-path", "export-csv/")})
 RE_M9_CESTA = re.compile(r"[a-z-]+/\Z")
 
 
@@ -522,7 +522,8 @@ def kontrola_fileprovider(k, app):
                 if any(d.deti for d in koren.potomci()):
                     obsah.append(("zanořený element", None))
                 # Povolené jsou jen tyto položky, každá nejvýš jednou (export logu; PDF účtenky, docs/34,
-                # autor 15. 12. 2026). Jiný typ, jiná cesta, duplicita nebo další položka = chyba.
+                # autor 15. 12. 2026; kopie exportu CSV pro sdílení, docs/40 kap. 6.5, autor 17. 12. 2026,
+                # Q 4 A). Jiný typ, jiná cesta, duplicita nebo další položka = chyba.
                 # Cesta musí mít tvar `^[a-z-]+/$` (bez uvozovek, `..`, vnoření) i bez ohledu na seznam povolených.
                 if koren.tag != "paths" or not obsah or len(set(obsah)) != len(obsah) \
                         or any(o not in M9_POVOLENE for o in obsah) \
@@ -1227,6 +1228,19 @@ def samotest(skript):
             "deti"].append(E("root-path", {"name": "r", "path": ""})), "M9")
         apk_pripad("M9 zanořená povolená položka", 1, lambda o: o[o["_cesty"]["filekit_file_paths"]]["deti"][0][
             "deti"].append(E("cache-path", {"name": "u", "path": "uctenky/"})), "M9")
+        # export-csv/ (docs/40 kap. 6.5): povoleno jen jako cache-path, jednou, bez potomků a jiné cesty
+        apk_pripad("M9 cache-path export-csv/ povolena", 0, lambda o: o[o["_cesty"]["filekit_file_paths"]]["deti"].append(
+            E("cache-path", {"name": "c", "path": "export-csv/"})), "M9")
+        apk_pripad("M9 export-csv/ jako files-path", 1, lambda o: o[o["_cesty"]["filekit_file_paths"]]["deti"].append(
+            E("files-path", {"name": "c", "path": "export-csv/"})), "M9")
+        apk_pripad("M9 cache-path export-csv/x", 1, lambda o: o[o["_cesty"]["filekit_file_paths"]]["deti"].append(
+            E("cache-path", {"name": "c", "path": "export-csv/x"})), "M9")
+        apk_pripad("M9 duplicitní export-csv/", 1, lambda o: o[o["_cesty"]["filekit_file_paths"]]["deti"].extend([
+            E("cache-path", {"name": "c", "path": "export-csv/"}), E("cache-path", {"name": "d", "path": "export-csv/"})]), "M9")
+        apk_pripad("M9 export-csv/ s ../", 1, lambda o: o[o["_cesty"]["filekit_file_paths"]]["deti"].extend([
+            E("cache-path", {"name": "c", "path": "export-csv/"}), E("cache-path", {"name": "d", "path": "../"})]), "M9")
+        apk_pripad("M9 zanořená export-csv/", 1, lambda o: o[o["_cesty"]["filekit_file_paths"]]["deti"][0][
+            "deti"].append(E("cache-path", {"name": "c", "path": "export-csv/"})), "M9")
         for popis, cesta in (("s uvozovkou", 'u"x/'), ("../", "../"), ("Export/", "Export/"), ("a/b/", "a/b/"),
                              ("bez lomítka", "uctenky"), ("prázdná", "")):
             apk_pripad("M9 path %s" % popis, 1, lambda o, c=cesta: o[o["_cesty"]["filekit_file_paths"]]["deti"][0][
@@ -1400,7 +1414,7 @@ def samotest(skript):
         ocekavej("AAB: soubor neexistuje", 2, rc, err)
 
         # M9: tvar cesty přímo na regexu (případy APK výše zachytí už seznam M9_POVOLENE, regex je druhá pojistka)
-        for cesta, ocek in (("uctenky/", True), ("export-logu/", True), ("uctenky/\n", False), ("Uctenky/", False),
+        for cesta, ocek in (("uctenky/", True), ("export-logu/", True), ("export-csv/", True), ("uctenky/\n", False), ("Uctenky/", False),
                             ("a/b/", False), ("../", False), ('u"x/', False), ("uctenky", False), ("", False),
                             ("/", False)):
             pocet[0] += 1
