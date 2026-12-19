@@ -45,7 +45,6 @@ import cz.ok3nko.pokladna.core.prodej.TokenPotvrzeni
 import cz.ok3nko.pokladna.core.qr.QrKoder
 import cz.ok3nko.pokladna.core.qr.VysledekQr
 import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
-import cz.ok3nko.pokladna.core.zaloha.ZaplacenaQr
 import cz.ok3nko.pokladna.predvolby.Predvolba
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
@@ -199,26 +198,34 @@ class FakeProdej : ProdejPristup {
 
     // --- QR zaplacené před obnovou (docs/43) ---
 
-    /** „Seznam“ `obnova.zaplacene_qr`; úspěšné `zaevidujQrPoObnove` a `odmitniQrPoObnove` z něj číslo odeberou. */
-    var zaplaceneQr: MutableList<ZaplacenaQr> = mutableListOf()
     var zaevidujPoObnove: ProdejVysledek<HotovaTrzba> = ProdejVysledek.Ok(hotova(7, "2810000001", Halere(10_000)))
     var odmitniPoObnove: ProdejVysledek<Unit> = ProdejVysledek.Ok(Unit)
+    var vyjimkaPriZaevidovaniPoObnove: Throwable? = null
     val poObnoveZaevidovana = mutableListOf<String>()
     val poObnoveOdmitnuta = mutableListOf<String>()
 
-    override suspend fun zaplaceneQrPoObnove(): List<ZaplacenaQr> = zaplaceneQr.toList()
+    /** Zavolá se po úspěšném `zaevidujQrPoObnove` / `odmitniQrPoObnove` (test tak odebere upozornění jako `core`). */
+    var poVyrizeniPoObnove: (String) -> Unit = {}
 
     override suspend fun zaevidujQrPoObnove(poradCis: String): ProdejVysledek<HotovaTrzba> = souhrn {
         poObnoveZaevidovana += poradCis
         val v = zaevidujPoObnove
-        if (v is ProdejVysledek.Ok) zaplaceneQr.removeAll { it.poradCis == poradCis }
+        vyjimkaPriZaevidovaniPoObnove?.let {
+            // transakce proběhla, výsledek se ztratil
+            poVyrizeniPoObnove(poradCis)
+            throw it
+        }
+        if (v is ProdejVysledek.Ok) {
+            posledni = ProdejVysledek.Ok(v.hodnota)
+            poVyrizeniPoObnove(poradCis)
+        }
         v
     }
 
     override suspend fun odmitniQrPoObnove(poradCis: String): ProdejVysledek<Unit> = souhrn {
         poObnoveOdmitnuta += poradCis
         val v = odmitniPoObnove
-        if (v is ProdejVysledek.Ok) zaplaceneQr.removeAll { it.poradCis == poradCis }
+        if (v is ProdejVysledek.Ok) poVyrizeniPoObnove(poradCis)
         v
     }
 

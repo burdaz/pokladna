@@ -30,7 +30,6 @@ import cz.ok3nko.pokladna.core.qr.QrPlatba
 import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
 import cz.ok3nko.pokladna.core.uzaverka.Uzaverky
 import cz.ok3nko.pokladna.core.zaloha.Zaloha
-import cz.ok3nko.pokladna.core.zaloha.ZaplacenaQr
 import cz.ok3nko.pokladna.jadro.historie.HistorieCore
 import cz.ok3nko.pokladna.jadro.historie.HistoriePristup
 import cz.ok3nko.pokladna.pozadi.RelacePokladny
@@ -87,9 +86,6 @@ interface ProdejPristup {
     suspend fun zaevidujPropadlouQr(poradCis: String, celkem: Halere, castHotove: Halere): ProdejVysledek<HotovaTrzba>
 
     suspend fun odmitniPropadlouQr(poradCis: String): ProdejVysledek<Unit>
-
-    /** QR zaplacené před restartem řady starého telefonu a nezaevidované po obnově ze zálohy (docs/43 kap. 2.4). */
-    suspend fun zaplaceneQrPoObnove(): List<ZaplacenaQr>
 
     /** „Platba přišla“: nové číslo, tržba s časem stisku ze starého telefonu (`ProdejService.zaevidujQrPoObnove`). */
     suspend fun zaevidujQrPoObnove(poradCis: String): ProdejVysledek<HotovaTrzba>
@@ -202,8 +198,6 @@ class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu) : Jadro {
             core.prodej.zaevidujPropadlouQr(poradCis, celkem, castHotove).mapuj { it.naHotovou() }
 
         override suspend fun odmitniPropadlouQr(poradCis: String) = core.prodej.odmitniPropadlouQr(poradCis)
-
-        override suspend fun zaplaceneQrPoObnove() = core.zaplaceneQrPoObnove()
 
         override suspend fun zaevidujQrPoObnove(poradCis: String) =
             core.prodej.zaevidujQrPoObnove(poradCis).mapuj { it.naHotovou() }

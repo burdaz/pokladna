@@ -3,19 +3,25 @@ package cz.ok3nko.pokladna.obnova
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
+import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.zaloha.ZaplacenaQr
-import cz.ok3nko.pokladna.jadro.Jadro
 import cz.ok3nko.pokladna.jadro.Odpoved
 import cz.ok3nko.pokladna.jadro.ProdejRelace
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.StavProdeje
 import cz.ok3nko.pokladna.jadro.TypOperace
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
@@ -52,6 +58,8 @@ data class ZaplaceneQrUi(
     val polozky: List<ZaplacenaQr> = emptyList(),
     val prace: String? = null,
     val hlaska: HlaskaQrPoObnove? = null,
+    /** Číslo platby, se kterou obsluha naposledy zahájila akci (jen pro [HlaskaQrPoObnove.NEOVERENO]). */
+    val pokus: String? = null,
 )
 
 /**
@@ -61,37 +69,42 @@ data class ZaplaceneQrUi(
  * znovu“ nemůže prohlásit QR tržbu za jiný prodej. Po úspěchu otevře Potvrzení `ProdejViewModel` (přechod
  * `Probiha → Hotovo`) a po jeho zavření se znovu přečte „Poslední tržba“. Seznam se po každé akci čte znovu z DB.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ZaplaceneQrViewModel(
     private val zdroj: ZdrojJadra,
     private val relace: ProdejRelace,
     private val logger: Logger? = null,
 ) : ViewModel() {
     private val lok = MutableStateFlow(ZaplaceneQrUi())
-    val stav: StateFlow<ZaplaceneQrUi> = lok.asStateFlow()
+
+    /**
+     * „Výsledek nejde ověřit“ platí jen když položka ze seznamu zmizela (transakce mohla proběhnout, platbu znovu
+     * neevidovat). Zůstala-li v seznamu, nic se nezapsalo: obecná chyba. Odvozuje se ze stavu, takže nezáleží na
+     * pořadí, v jakém dorazí výsledek operace a nový seznam upozornění.
+     */
+    val stav: StateFlow<ZaplaceneQrUi> = lok
+        .map { u ->
+            val zustala = u.polozky.any { it.poradCis == u.pokus }
+            if (u.hlaska == HlaskaQrPoObnove.NEOVERENO && zustala) u.copy(hlaska = HlaskaQrPoObnove.CHYBA) else u
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ZaplaceneQrUi())
 
     init {
-        viewModelScope.launch { zdroj.stav.collect { s -> if (s is StavJadra.Otevreno) nacti(s.jadro) } }
+        // jediný zdroj pravdy je trvalé upozornění `core` (`ZaplacenaQrPoObnove`), přepočítané po každé akci
+        viewModelScope.launch {
+            zdroj.stav.flatMapLatest { s -> seznam(s) }.collect { p -> lok.update { it.copy(polozky = p) } }
+        }
         viewModelScope.launch { relace.stav.collect { s -> prijmi(s) } }
     }
 
-    private fun jadro(): Jadro? = (zdroj.stav.value as? StavJadra.Otevreno)?.jadro
-
-    private suspend fun nacti(j: Jadro) {
-        val seznam = try {
-            j.prodej.zaplaceneQrPoObnove()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // nečitelný seznam se nezobrazí; další otevření DB ho přečte znovu
-            logger?.w { "zaplacene qr cteni vyjimka=${e::class.simpleName}" }
-            return
-        }
-        lok.update { it.copy(polozky = seznam) }
-    }
+    private fun seznam(s: StavJadra): Flow<List<ZaplacenaQr>> =
+        (s as? StavJadra.Otevreno)?.jadro?.upozorneni?.map { l ->
+            l.filterIsInstance<UpozorneniPriOtevreni.ZaplacenaQrPoObnove>()
+                .map { ZaplacenaQr(it.poradCis, it.castka, it.cas) }
+        } ?: flowOf(emptyList())
 
     /** Výsledek „Zaevidovat“ z relace: seznam se čte znovu z DB, hláška podle výsledku. */
-    private suspend fun prijmi(s: StavProdeje) {
-        val cislo = lok.value.prace
+    private fun prijmi(s: StavProdeje) {
         val hlaska = when {
             s is StavProdeje.Hotovo && s.typ == TypOperace.QR_PO_OBNOVE_ZAEVIDOVANA -> null
 
@@ -102,11 +115,7 @@ class ZaplaceneQrViewModel(
 
             else -> return
         }
-        jadro()?.let { nacti(it) }
-        // položka je v seznamu dál = transakce neproběhla; zmizela = tržba mohla vzniknout, nezaevidovat podruhé
-        val zustala = lok.value.polozky.any { it.poradCis == cislo }
-        val vysledek = if (hlaska == HlaskaQrPoObnove.NEOVERENO && zustala) HlaskaQrPoObnove.CHYBA else hlaska
-        lok.update { it.copy(prace = null, hlaska = vysledek) }
+        lok.update { it.copy(prace = null, hlaska = hlaska) }
     }
 
     private fun hlaskaSelhani(v: ProdejVysledek<Any?>): HlaskaQrPoObnove = when (v) {
@@ -150,7 +159,6 @@ class ZaplaceneQrViewModel(
                 logger?.w { "zaplacene qr odmitnuti vyjimka=${e::class.simpleName}" }
                 HlaskaQrPoObnove.CHYBA_ULOZENI
             }
-            jadro()?.let { nacti(it) }
             lok.update { it.copy(prace = null, hlaska = hlaska) }
         }
     }
@@ -160,7 +168,7 @@ class ZaplaceneQrViewModel(
         while (true) {
             val s = lok.value
             if (s.prace != null) return false
-            if (lok.compareAndSet(s, s.copy(prace = poradCis, hlaska = null))) return true
+            if (lok.compareAndSet(s, s.copy(prace = poradCis, pokus = poradCis, hlaska = null))) return true
         }
     }
 }

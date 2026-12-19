@@ -7,9 +7,16 @@ import cz.ok3nko.pokladna.core.zaloha.NahledQr
 import cz.ok3nko.pokladna.core.zaloha.ObnovaVysledek
 import cz.ok3nko.pokladna.core.zaloha.VarovaniNahledu
 import cz.ok3nko.pokladna.core.zaloha.VysledekObnovy
+import cz.ok3nko.pokladna.export.SouboryExportu
 import cz.ok3nko.pokladna.export.VybraneUmisteni
+import cz.ok3nko.pokladna.pozadi.ObnovaBeh
 import cz.ok3nko.pokladna.pozadi.ObnovaRelace
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** Nový [VybraneUmisteni] bez FileKitu (`PlatformFile` se v testech nesmí objevit). */
 fun umisteni(): VybraneUmisteni = object : VybraneUmisteni {}
@@ -79,8 +86,12 @@ class FakeObnovaPristup : ObnovaPristup {
         return casVysledek
     }
 
+    /** Pořadí volání `obnov` a `uklid`. */
+    val udalosti = mutableListOf<String>()
+
     override suspend fun obnov(): ObnovaVysledek<VysledekObnovy> {
         pocetObnov++
+        udalosti += "obnov"
         branaObnov?.await()
         obnovVyjimka?.let { throw it }
         return obnovVysledek
@@ -88,6 +99,7 @@ class FakeObnovaPristup : ObnovaPristup {
 
     override suspend fun uklid() {
         pocetUklid++
+        udalosti += "uklid"
     }
 
     override suspend fun uklidPriStartu(dbOtevrena: Boolean) {
@@ -96,11 +108,41 @@ class FakeObnovaPristup : ObnovaPristup {
 }
 
 /** Falešná relace: jen počítá volání a spouští akci (otevření DB ověřuje `RelaceDbObnovaTest`). */
-class FakeObnovaRelace : ObnovaRelace {
+internal class FakeObnovaRelace : ObnovaRelace {
     var pocet = 0
 
-    override suspend fun <T> sObnovou(akce: suspend () -> T): T {
+    /** `false` = DB tohoto sestavení není povolená (akce se nespustí). */
+    var povolena = true
+
+    /** Výsledek znovuotevření po obnově. */
+    var otevreno = true
+
+    /** Události v pořadí (`relace-start`, `relace-konec`), pro kontrolu pořadí proti `FakeObnovaPristup`. */
+    val udalosti = mutableListOf<String>()
+
+    override suspend fun <T> sObnovou(akce: suspend () -> T): ObnovaBeh<T>? {
+        if (!povolena) return null
         pocet++
-        return akce()
+        udalosti += "relace-start"
+        val h = akce()
+        udalosti += "relace-konec"
+        return ObnovaBeh(h, otevreno)
     }
 }
+
+/** [SpravceObnovy] se čtením souboru na testovacím dispatcheru (virtuální čas, `runCurrent` ho dožene). */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal fun novySpravce(
+    scope: TestScope,
+    obnova: ObnovaPristup,
+    soubory: SouboryExportu,
+    relace: ObnovaRelace,
+    limitCteni: Duration = 60.seconds,
+) = SpravceObnovy(
+    obnova,
+    soubory,
+    relace,
+    scope.backgroundScope,
+    io = StandardTestDispatcher(scope.testScheduler),
+    limitCteni = limitCteni,
+)

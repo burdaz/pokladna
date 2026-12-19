@@ -169,7 +169,7 @@ e  po úspěšném otevření smazat pred-obnovou
 - **Varování:**
   - „Prodeje po {datum a čas zálohy} v záloze nejsou. **Pokud je starý telefon nestihl odeslat, aplikace je už neodešle.**“
   - „Na starém telefonu přestaňte prodávat.“
-  - QR: „Číslo {číslo} propadne. Pokud zákazník zaplatil, zaevidujte platbu běžným prodejem.“
+  - QR: „Číslo {číslo} propadne. Pokud zákazník zaplatil a starý telefon platbu nezaevidoval, zaevidujte ji po obnově. Nabídne-li ji karta na obrazovce Prodej, použijte jen kartu.“ (Z3c; dřívější znění „běžným prodejem“ vedlo ke dvojímu zaevidování.)
   - Časy: „{n} záznamů má čas pozdější než záloha (nejpozději {datum a čas}). Starý telefon měl nejspíš špatně nastavené hodiny.“
 - **Čas telefonu (Q1 A):** je-li `casTelefonuDoUvahy`, náhled ukáže čas zálohy i čas tohoto telefonu a povinnou otázku „Je čas tohoto telefonu správný?“. Kladná odpověď = `potvrdCasTelefonu(token)`; bez ní [Obnovit] nejde.
 - Obsluha zaškrtne „Údaje a číslo účtu jsou správné“; teprve pak jde [Obnovit].

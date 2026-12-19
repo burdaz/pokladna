@@ -7,6 +7,7 @@ import cz.ok3nko.pokladna.export.FakeSouboryExportu
 import cz.ok3nko.pokladna.export.LIMIT_64_MIB
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -14,13 +15,17 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+
+/** Společný kód nezná `java.lang.OutOfMemoryError`; správce ho pozná podle názvu typu (jako `TokUlozeni`). */
+private class OutOfMemoryError : Error()
 
 class SpravceObnovyTest {
     private class Prostredi(scope: TestScope) {
         val obnova = FakeObnovaPristup()
         val soubory = FakeSouboryExportu().also { it.cteni = { CteniSouboru.Ok(byteArrayOf(1, 2, 3)) } }
         val relace = FakeObnovaRelace()
-        val spravce = SpravceObnovy(obnova, soubory, relace, scope.backgroundScope)
+        val spravce = novySpravce(scope, obnova, soubory, relace)
     }
 
     private fun TestScope.prostredi() = Prostredi(this)
@@ -136,7 +141,8 @@ class SpravceObnovyTest {
         p.vyber()
         runCurrent()
         assertEquals(DruhChybyObnovy.CHYBA, assertIs<StavObnovy.Chyba>(p.stav()).chyba.druh)
-        assertTrue(p.obnova.pocetUklid >= 1)
+        // jednou před čtením (zbytek po předchozím pokusu) a jednou po výjimce
+        assertEquals(2, p.obnova.pocetUklid)
         assertFalse(p.stav().toString().contains("tajná"))
     }
 
@@ -193,10 +199,11 @@ class SpravceObnovyTest {
         runCurrent()
         assertEquals(0, p.obnova.pocetObnov)
         // „Vybrat zálohu znovu“ = zrušit (kopie pryč) a vybrat
+        val pred = p.obnova.pocetUklid
         assertTrue(p.spravce.zrusit())
         runCurrent()
         assertEquals(StavObnovy.Klid, p.stav())
-        assertTrue(p.obnova.pocetUklid >= 1)
+        assertEquals(pred + 1, p.obnova.pocetUklid)
     }
 
     @Test
@@ -208,7 +215,8 @@ class SpravceObnovyTest {
         p.spravce.odpovezCas(ano = true)
         runCurrent()
         assertIs<StavObnovy.Chyba>(p.stav())
-        assertTrue(p.obnova.pocetUklid >= 1)
+        // jednou při načtení náhledu a jednou po selhání potvrzení času
+        assertEquals(2, p.obnova.pocetUklid)
     }
 
     @Test
@@ -221,8 +229,12 @@ class SpravceObnovyTest {
         assertEquals(2, hotovo.vysledek.umelychPokusu)
         assertEquals(1, p.relace.pocet)
         assertEquals(1, p.obnova.pocetObnov)
-        // kopie se uklidí i po úspěchu
-        assertTrue(p.obnova.pocetUklid >= 1)
+        // kopie se uklidí i po úspěchu, až po výměně: nejdřív obnov, pak uklid
+        assertEquals(2, p.obnova.pocetUklid)
+        assertEquals(listOf("uklid", "obnov", "uklid"), p.obnova.udalosti)
+        assertEquals(listOf("relace-start", "relace-konec"), p.relace.udalosti)
+        assertEquals(2L, hotovo.cekajici)
+        assertTrue(hotovo.produkce)
     }
 
     @Test
@@ -282,7 +294,8 @@ class SpravceObnovyTest {
             assertEquals(druh, assertIs<StavObnovy.Chyba>(p.stav()).chyba.druh)
             // relace dostala výsledek, takže DB po něm znovu otevře
             assertEquals(1, p.relace.pocet)
-            assertTrue(p.obnova.pocetUklid >= 1)
+            assertEquals(listOf("uklid", "obnov", "uklid"), p.obnova.udalosti)
+            assertTrue(assertIs<StavObnovy.Chyba>(p.stav()).chyba.poVymene)
         }
     }
 
@@ -295,7 +308,78 @@ class SpravceObnovyTest {
         runCurrent()
         assertEquals(DruhChybyObnovy.CHYBA_PRI_OBNOVE, assertIs<StavObnovy.Chyba>(p.stav()).chyba.druh)
         assertEquals(1, p.relace.pocet)
-        assertTrue(p.obnova.pocetUklid >= 1)
+        assertEquals(2, p.obnova.pocetUklid)
+        assertEquals(listOf("uklid", "obnov", "uklid"), p.obnova.udalosti)
+    }
+
+    @Test
+    fun evidenceKteraSeNeotevrelaNeniObnoveno() = runTest {
+        val p = prostredi()
+        p.relace.otevreno = false
+        donahledu(p)
+        p.spravce.obnov(udajeSpravne = true)
+        runCurrent()
+        // záloha je v telefonu, ale „Obnoveno“ by lhalo: neprodávat, restart
+        val chyba = assertIs<StavObnovy.Chyba>(p.stav()).chyba
+        assertEquals(DruhChybyObnovy.EVIDENCE_NEOTEVRENA, chyba.druh)
+        assertTrue(chyba.poVymene)
+    }
+
+    @Test
+    fun nepovolenaDbObnovuNespustiAKopieSeUklidi() = runTest {
+        val p = prostredi()
+        p.relace.povolena = false
+        donahledu(p)
+        p.spravce.obnov(udajeSpravne = true)
+        runCurrent()
+        assertEquals(DruhChybyObnovy.NEPODPOROVANO, assertIs<StavObnovy.Chyba>(p.stav()).chyba.druh)
+        assertEquals(0, p.obnova.pocetObnov)
+        assertEquals(2, p.obnova.pocetUklid)
+    }
+
+    @Test
+    fun vPlaygrounduVysledekNevyzadujeVolbuZ() = runTest {
+        val p = prostredi()
+        p.obnova.nactiVysledek = ObnovaVysledek.Ok(nahled(prostredi = cz.ok3nko.eet.api.EetEnvironment.PLAYGROUND))
+        donahledu(p)
+        p.spravce.obnov(udajeSpravne = true)
+        runCurrent()
+        assertFalse(assertIs<StavObnovy.Hotovo>(p.stav()).produkce)
+    }
+
+    @Test
+    fun blokujiciCteniSouboruNezdrzujeZrusit() = runTest {
+        val p = prostredi()
+        p.soubory.cteni = { kotlinx.coroutines.awaitCancellation() }
+        p.vyber()
+        runCurrent()
+        assertIs<StavObnovy.Cte>(p.stav())
+        assertTrue(p.spravce.zrusit())
+        runCurrent()
+        // úklid nečekal na visící čtení
+        assertEquals(StavObnovy.Klid, p.stav())
+    }
+
+    @Test
+    fun visiciCteniVyprsiACasovyLimitJeSrozumitelnaChyba() = runTest {
+        val p = prostredi()
+        p.soubory.cteni = { kotlinx.coroutines.awaitCancellation() }
+        p.vyber()
+        runCurrent()
+        advanceTimeBy(61.seconds)
+        runCurrent()
+        assertEquals(DruhChybyObnovy.CASOVY_LIMIT, assertIs<StavObnovy.Chyba>(p.stav()).chyba.druh)
+        assertEquals(0, p.obnova.pocetNacti)
+    }
+
+    @Test
+    fun nedostatekPametiPriCteniJePrilisVelkySoubor() = runTest {
+        val p = prostredi()
+        p.soubory.cteni = { throw OutOfMemoryError() }
+        // (`precti` hází pomocný typ téhož jména)
+        p.vyber()
+        runCurrent()
+        assertEquals(DruhChybyObnovy.SOUBOR_PRILIS_VELKY, assertIs<StavObnovy.Chyba>(p.stav()).chyba.druh)
     }
 
     @Test
@@ -321,7 +405,8 @@ class SpravceObnovyTest {
         p.obnova.branaNacti!!.complete(Unit)
         runCurrent()
         assertEquals(StavObnovy.Klid, p.stav())
-        assertTrue(p.obnova.pocetUklid >= 1)
+        // jednou před čtením a jednou při zrušení; zrušená úloha po sobě kopii nenechá
+        assertEquals(2, p.obnova.pocetUklid)
     }
 
     @Test
@@ -346,7 +431,7 @@ class SpravceObnovyTest {
         p.spravce.obnov(udajeSpravne = true)
         runCurrent()
         // „smrt procesu“: nová instance nezná nic z předchozí; o stavu rozhodne nové otevření DB (RelaceDb)
-        val po = SpravceObnovy(FakeObnovaPristup(), p.soubory, FakeObnovaRelace(), backgroundScope)
+        val po = novySpravce(this, FakeObnovaPristup(), p.soubory, FakeObnovaRelace())
         assertEquals(StavObnovy.Klid, po.stav.value)
     }
 }

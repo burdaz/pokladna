@@ -63,7 +63,11 @@ interface ObnovaPristup {
     suspend fun uklidPriStartu(dbOtevrena: Boolean)
 }
 
-/** Bez PLNY databáze tohoto sestavení (např. ostrý provoz v iOS release) obnova neexistuje. */
+/**
+ * Náhrada [ObnovaPristup] tam, kde sestavení nemá žádnou PLNY databázi (např. ostrý provoz v iOS release): každá
+ * metoda vrací `Nepodporovano`, nic se nečte ani nemaže. Neplatí pro `RelaceDb.sObnovou`, která v takovém sestavení
+ * obnovu odmítne (`null`), aniž by spustila akci.
+ */
 internal object ObnovaPristupNepodporovana : ObnovaPristup {
     override suspend fun nacti(zip: ByteArray): ObnovaVysledek<NahledUi> = ObnovaVysledek.Nepodporovano
 

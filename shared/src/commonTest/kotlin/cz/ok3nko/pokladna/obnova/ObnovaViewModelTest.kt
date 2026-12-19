@@ -17,7 +17,7 @@ class ObnovaViewModelTest {
     private class Prostredi(scope: TestScope) {
         val obnova = FakeObnovaPristup()
         val soubory = FakeSouboryExportu().also { it.cteni = { CteniSouboru.Ok(byteArrayOf(1)) } }
-        val spravce = SpravceObnovy(obnova, soubory, FakeObnovaRelace(), scope.backgroundScope)
+        val spravce = novySpravce(scope, obnova, soubory, FakeObnovaRelace())
         val vm = ObnovaViewModel(spravce)
     }
 
@@ -116,6 +116,23 @@ class ObnovaViewModelTest {
         runCurrent()
         val nova = ObnovaViewModel(p.spravce)
         assertIs<StavObnovy.Hotovo>(nova.stav.value.stav)
+    }
+
+    @Test
+    fun ibanTelefonuSeCteJenPriNahleduAJenNaObrazovku() = testVm {
+        val obnova = FakeObnovaPristup()
+        val soubory = FakeSouboryExportu().also { it.cteni = { CteniSouboru.Ok(byteArrayOf(1)) } }
+        val spravce = novySpravce(this, obnova, soubory, FakeObnovaRelace())
+        val jadro = cz.ok3nko.pokladna.jadro.FakeJadro()
+        val vm = ObnovaViewModel(spravce, cz.ok3nko.pokladna.jadro.FakeZdroj(jadro))
+        assertEquals(null, vm.stav.value.soucasnyIban)
+        vm.vybrano(umisteni())
+        runCurrent()
+        assertEquals("19-2000145399/0800", vm.stav.value.soucasnyIban)
+        assertFalse(vm.stav.value.toString().contains("2000145399"))
+        vm.zrusit()
+        runCurrent()
+        assertEquals(null, vm.stav.value.soucasnyIban)
     }
 
     @Test

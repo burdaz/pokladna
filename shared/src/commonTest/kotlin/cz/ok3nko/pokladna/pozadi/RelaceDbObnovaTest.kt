@@ -16,6 +16,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -59,7 +60,10 @@ class RelaceDbObnovaTest {
     fun poVysledkuSeDbZnovuOtevreAVratiSeVysledekAkce() = runTest {
         val z = Zaznam()
         val r = relace(backgroundScope, prod, z)
-        assertEquals(42, r.sObnovou { 42 })
+        val beh = r.sObnovou { 42 }
+        assertEquals(42, beh?.hodnota)
+        // otevření vrátilo `Chybi`, ne `Ok`: volající se to musí dozvědět (neříkat „Obnoveno“)
+        assertEquals(false, beh?.otevreno)
         // PRODUKCE se nezakládá (zakládá onboarding), prázdná DB po neúspěchu = onboarding a obnova znovu
         assertEquals(listOf(prod to Zalozeni.NEZAKLADAT), z.volani)
         assertEquals(StavRelace.ZadnaDb(odlozene = false), r.stav.value)
@@ -113,8 +117,8 @@ class RelaceDbObnovaTest {
         obnova.await()
         ostatni.await()
         pozadi.await()
-        // 1× znovuotevření po obnově; čekající volající už najdou DB zavřenou, ale poctivě otevírají sami
-        assertTrue(z.volani.size >= 1)
+        // 1× znovuotevření po obnově a po jednom otevření od každého čekajícího (každé selhalo jako `Chybi`)
+        assertEquals(3, z.volani.size)
         assertTrue(z.volani.all { it == prod to Zalozeni.NEZAKLADAT })
     }
 
@@ -142,10 +146,13 @@ class RelaceDbObnovaTest {
     }
 
     @Test
-    fun nepovolenaDbObnovuJenProvedeBezOtevreni() = runTest {
+    fun nepovolenaDbObnovuOdmitneBezSpusteniAkce() = runTest {
         val z = Zaznam()
         val r = RelaceDb(setOf(prod), false, backgroundScope, null, otevriCore = z::otevri)
-        assertEquals(7, r.sObnovou { 7 })
+        var spusteno = false
+        // nepovolená DB: obnova se odmítne, akce se nespustí ani bez zámku
+        assertNull(r.sObnovou { spusteno = true })
+        assertEquals(false, spusteno)
         assertEquals(0, z.volani.size)
     }
 
