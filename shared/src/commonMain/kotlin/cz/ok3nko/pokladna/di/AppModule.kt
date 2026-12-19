@@ -59,8 +59,8 @@ internal val appModule = module {
 
     viewModelOf(::StartViewModel)
     // SpousteciNastaveni registruje jen platformní modul (Android; iOS bez otevření) → getOrNull
-    // QR jen v PLAYGROUNDU (prostředí otevřené DB, ne typ buildu). V PRODUKCI až po stráži `zrusQr` v core:
-    // `core.zrusQr` nehlídá zapsaný stisk Zaplaceno před restartem řady (docs/36 kap. 1.1; kontrolor 3)
+    // QR je zapnuté v PLAYGROUNDU i v PRODUKCI (od 19. 12. 2026, docs/36 kap. 1.1). Vypnout jde konstantou
+    // `QR_V_PRODUKCI` v core: rezervaci pak odmítne core (`NedostupnaVProdukci`)
     viewModel {
         ProdejViewModel(
             get(),
@@ -69,7 +69,7 @@ internal val appModule = module {
             get(),
             getOrNull(),
             getOrNull(),
-            get<RelacePokladny>().prostredi == EetEnvironment.PLAYGROUND,
+            true,
             { getString(Res.string.sale_default_description) },
         )
     }

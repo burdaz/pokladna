@@ -201,7 +201,8 @@ object NastaveniQr {                                                            
 
 **Rozhodnutí autora:** přepínač, výchozí **zapnuto** (`PlatbaQr.okamzita`, `QrPlatba.sestav(okamzitaPlatba)`, klíč `qr.okamzita`). Hodnotu z `nastaveni` čte a předává volající. Veřejné API pro čtení a zápis nastavení (`PokladnaCore`) a UI přepínače přijdou s Nastavením (kap. 14).
 
-**Povinný ruční test před ostrým provozem (kap. 10):** sken QR ve 2–3 bankovních aplikacích ověří i to, že banky pole `PT:IP` snesou, tedy že QR načtou a nabídnou okamžitou nebo běžnou platbu. Pokud některá větší banka QR s `PT:IP` odmítne, výchozí hodnota se přepne na vypnuto.
+**Ruční test před ostrým provozem (kap. 10):** sken QR ve 2–3 bankovních aplikacích ověří i to, že banky pole `PT:IP` snesou, tedy že QR načtou a nabídnou okamžitou nebo běžnou platbu. Pokud některá větší banka QR s `PT:IP` odmítne, výchozí hodnota se přepne na vypnuto.
+*Výsledek (19. 12. 2026):* ověřeno ručně v **jedné** bance (název autor neuvedl): správný účet, částka, VS, nabídnutá okamžitá platba. Pro vlastní provoz autora to stačilo (rozhodnutí 19. 12. 2026, QR v PRODUKCI zapnuté); další banky (2–3 celkem) jsou doporučeny před veřejným releasem.
 
 ---
 
@@ -487,7 +488,7 @@ Kaskáda při mazání tržby se testuje jen u fake; nad DB ji nelze vyvolat př
 | `PdfUctenkyAndroidTest` | emulátor, instrumentovaný – **samostatný PR** | totéž; `FileProvider` sdílí jen `uctenky/`. Z tohoto PR vypuštěn: `androidDeviceTest` v `shared` potřebuje doplnit `verification-metadata.xml` (2 soubory `kotlin-stdlib-*.module`) a `ci.yml` (bezpecak, review kódu) |
 
 **Ručně (povinné):**
-- sken QR ve 2–3 bankovních aplikacích: částka, VS, zpráva, v PLAYGROUNDU `TEST`; QR s `PT:IP` banka načte a nabídne okamžitou (nebo běžnou) platbu, i s `qr.okamzita = 0` (kap. 4.5);
+- sken QR ve 2–3 bankovních aplikacích (19. 12. 2026 stačila jedna banka pro vlastní provoz autora; další banky doporučeny před veřejným releasem): částka, VS, zpráva, v PLAYGROUNDU `TEST`; QR s `PT:IP` banka načte a nabídne okamžitou (nebo běžnou) platbu, i s `qr.okamzita = 0` (kap. 4.5);
 - PDF otevřít v Gmailu a v iOS Souborech.
 
 ---

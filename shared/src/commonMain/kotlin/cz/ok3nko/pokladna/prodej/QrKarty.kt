@@ -39,7 +39,7 @@ sealed interface HlaskaQr {
     /** Jiná operace běží nebo čeká na ověření. */
     data object Obsazeno : HlaskaQr
 
-    /** `rezervujQr` → `ProstrediNepovoleno`: QR v PRODUKCI vypnuté (`PolitikaProstredi.QR_V_PRODUKCI`). */
+    /** `rezervujQr` → `ProstrediNepovoleno`: vypnutý `PolitikaProstredi.QR_V_PRODUKCI` (od 19. 12. 2026 zapnuto). */
     data object NedostupnaVProdukci : HlaskaQr
 
     data class Chyba(val chyba: ChybaProdeje) : HlaskaQr
