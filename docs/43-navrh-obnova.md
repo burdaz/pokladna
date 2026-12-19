@@ -341,6 +341,12 @@ Stav po Z3b: `obnova.vylouceno` (jen PRODUKCE; `rok:Z` ze zálohy a Z pokladny z
 
 **Známé omezení Z3c (rozhodnuto 19. 12. 2026):** karta „Nastavit pokladnu“ na Prodeji (telefon bez pokladny, ale s DB) vede přímo na onboarding a **přeskočí otázku „Máte zálohu z předchozího telefonu?“**. Obnova je v tom případě dostupná z karty Záloha (Export a záloha), dokud v telefonu nejsou tržby.
 
+**Zbývá z průchodu Z3c (stav 19. 12. 2026, emulátor API 31, PLAYGROUND, `2c699d23`):**
+
+1. **Hotovo:** vadné soubory, náhled, obnova, zabití v náhledu a na výsledku, navazující řada, import `.p12`, odeslání obnovené tržby s POK, uzávěrka a záloha z nabídky po ní.
+2. **Zbývá na emulátoru:** obnova zálohy s certifikátem bez klíče (pruh na Prodeji a ve Stavu EET, řádek v Nastavení), vypnutí aplikace uprostřed výměny dat, export po obnově, zaplacená QR a změna IBAN v náhledu; PRODUKCI (nové Z) kryje jen test.
+3. **Zbývá potom:** postup pro obnovu mezi dvěma telefony v TEST Pokladně (provede autor, podmínka ostrého provozu), věta o obnově do `PRIVACY.md`, sloučení s `main`, závěrečné sady a text PR.
+
 ## 7. Rizika
 
 | # | Riziko | Opatření nebo přijetí |
