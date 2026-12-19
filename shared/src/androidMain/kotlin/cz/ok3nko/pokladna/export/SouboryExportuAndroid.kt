@@ -5,7 +5,6 @@ import android.net.Uri
 import co.touchlab.kermit.Logger
 import cz.ok3nko.pokladna.core.export.NazvyExportu
 import io.github.vinceglb.filekit.AndroidFile
-import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -71,15 +70,16 @@ class SouboryExportuAndroid(
         private val kopieMutex = Mutex()
     }
 
-    private fun uriNebo(soubor: PlatformFile): Uri? {
-        val uri = (soubor.androidFile as? AndroidFile.UriWrapper)?.uri ?: return null
+    private fun uriNebo(umisteni: VybraneUmisteni): Uri? {
+        val soubor = (umisteni as? UmisteniFileKit)?.soubor
+        val uri = (soubor?.androidFile as? AndroidFile.UriWrapper)?.uri ?: return null
         // authority bez uživatele (`0@host`, pracovní profil): rozhoduje host; prázdný se odmítne
         return uri.takeIf { it.scheme == "content" && jeCiziAuthority(it.authority, vlastniAuthority) }
     }
 
     private fun typ(e: Throwable): String = e::class.simpleName ?: "Throwable"
 
-    override suspend fun zapis(cil: PlatformFile, bajty: ByteArray): VysledekSouboru {
+    override suspend fun zapis(cil: VybraneUmisteni, bajty: ByteArray): VysledekSouboru {
         val uri = uriNebo(cil) ?: return VysledekSouboru.NeplatnyCil
         return withContext(Dispatchers.IO) {
             try {
@@ -105,7 +105,7 @@ class SouboryExportuAndroid(
         otevirak.vystup(uri, "w")
     } ?: throw IOException("OutputStreamNull")
 
-    override suspend fun precti(zdroj: PlatformFile, limit: Int): CteniSouboru {
+    override suspend fun precti(zdroj: VybraneUmisteni, limit: Int): CteniSouboru {
         val uri = uriNebo(zdroj) ?: return CteniSouboru.NeplatnyCil
         return withContext(Dispatchers.IO) {
             try {

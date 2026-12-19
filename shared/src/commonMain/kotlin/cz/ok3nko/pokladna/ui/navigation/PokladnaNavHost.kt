@@ -12,6 +12,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import cz.ok3nko.pokladna.DiagnostikaScreen
+import cz.ok3nko.pokladna.certifikat.CertifikatRoute
 import cz.ok3nko.pokladna.export.ExportRoute
 import cz.ok3nko.pokladna.historie.ChipHistorie
 import cz.ok3nko.pokladna.historie.DetailRoute
@@ -127,7 +128,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                     pocetKroku = POCET_KROKU_ONBOARDINGU,
                     onZpet = zpet,
                     onUdajePokladny = { navController.naOpravuZTestu(KrokOnboardingu.UDAJE) },
-                    onCertifikat = { navController.naOpravuZTestu(KrokOnboardingu.CERTIFIKAT) },
+                    onCertifikat = { navController.navigate(Certifikat) { launchSingleTop = true } },
                     onDokoncit = { navController.naProdej() },
                 )
 
@@ -268,13 +269,13 @@ private fun PokladnaGraf(navController: NavHostController) {
                     }
                 },
                 onStavEet = { navController.navigate(StavEet) },
-                onImportovatCertifikat = { navController.navigate(Onboarding(KrokOnboardingu.CERTIFIKAT)) },
+                onImportovatCertifikat = { navController.navigate(Certifikat) { launchSingleTop = true } },
             )
         }
         composable<StavEet> {
             StavEetRoute(
                 onZpet = { navController.popBackStack() },
-                onImportovatCertifikat = { navController.navigate(Onboarding(KrokOnboardingu.CERTIFIKAT)) },
+                onImportovatCertifikat = { navController.navigate(Certifikat) { launchSingleTop = true } },
                 onOdmitnute = {
                     // existující Historie se nahradí novou s filtrem Odmitnuto (Stav EET ↔ Historie nenarůstá)
                     navController.popBackStack<Historie>(inclusive = true)
@@ -288,7 +289,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onPredvolby = { navController.navigate(Predvolby) { launchSingleTop = true } },
                 onProdejce = { navController.navigate(Prodejce) { launchSingleTop = true } },
                 onUdajePokladny = { navController.naOpravuZTestu(KrokOnboardingu.UDAJE) },
-                onCertifikat = { navController.naOpravuZTestu(KrokOnboardingu.CERTIFIKAT) },
+                onCertifikat = { navController.navigate(Certifikat) { launchSingleTop = true } },
                 onOtevritDiagnostiku = {
                     if (sestaveni.jeLadici) navController.navigate(Diagnostika) { launchSingleTop = true }
                 },
@@ -337,6 +338,12 @@ private fun PokladnaGraf(navController: NavHostController) {
         composable<Prodejce> {
             val zpet = { navController.popBackStack() }
             ProdejceRoute(onboarding = false, onZpet = { zpet() }, onHotovo = { zpet() })
+        }
+        composable<Certifikat> {
+            CertifikatRoute(
+                onZpet = { navController.popBackStack() },
+                onUdajePokladny = { navController.naOpravuZTestu(KrokOnboardingu.UDAJE) },
+            )
         }
         // R22: diagnostika posílá na playground natvrdo → v release trasa v grafu neexistuje
         if (sestaveni.jeLadici) {

@@ -13,7 +13,6 @@ import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
 import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.prostredi.ZachytLogu
-import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -56,7 +55,7 @@ class ZalohaTokTest {
         return T(tok, j, soubory, handle, sdilene)
     }
 
-    private val soubor = PlatformFile("x")
+    private val soubor = TestoveUmisteni
 
     private fun T.doVyberu(cil: CilAkce = CilAkce.ULOZIT) {
         tok.zahaj(PrikazExportu.Zaloha, cil)

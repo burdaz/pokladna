@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.export
 
-import io.github.vinceglb.filekit.PlatformFile
+/** Umístění pro testy toku: `PlatformFile` se v nich nesmí načíst (viz [VybraneUmisteni]). */
+object TestoveUmisteni : VybraneUmisteni
 
 /** Fake `SouboryExportu`: řízené výsledky, záznam volání a zápisů. */
 class FakeSouboryExportu : SouboryExportu {
@@ -21,7 +22,7 @@ class FakeSouboryExportu : SouboryExportu {
     var pocetUklid = 0
     var poslednLimit: Int? = null
 
-    override suspend fun zapis(cil: PlatformFile, bajty: ByteArray): VysledekSouboru {
+    override suspend fun zapis(cil: VybraneUmisteni, bajty: ByteArray): VysledekSouboru {
         pocetZapisu++
         branaZapis?.await()
         zapisVyjimka?.let { throw it }
@@ -29,7 +30,7 @@ class FakeSouboryExportu : SouboryExportu {
         return zapisVysledek
     }
 
-    override suspend fun precti(zdroj: PlatformFile, limit: Int): CteniSouboru {
+    override suspend fun precti(zdroj: VybraneUmisteni, limit: Int): CteniSouboru {
         pocetPrecti++
         poslednLimit = limit
         return cteni?.invoke(limit) ?: CteniSouboru.Ok(zapsane.last())

@@ -121,7 +121,7 @@ class TokUlozeniAndroidTest {
         return uri
     }
 
-    private fun pf(uri: Uri) = PlatformFile(AndroidFile.UriWrapper(uri))
+    private fun pf(uri: Uri) = UmisteniFileKit(PlatformFile(AndroidFile.UriWrapper(uri)))
 
     /** Čeká na stav; výjimka, která by v aplikaci znamenala pád, shodí test s vlastním hlášením. */
     private suspend fun TokUlozeni.cekej(podminka: (StavToku) -> Boolean): StavToku {
@@ -136,7 +136,7 @@ class TokUlozeniAndroidTest {
 
     private suspend fun uloz(
         tok: TokUlozeni,
-        cil: PlatformFile,
+        cil: VybraneUmisteni,
         prikaz: PrikazExportu = PrikazExportu.Rocni(2027, 11),
     ): StavToku {
         tok.zahaj(prikaz, CilAkce.ULOZIT)

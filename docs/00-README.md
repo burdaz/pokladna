@@ -52,6 +52,7 @@ Stav podkladů: **16. 12. 2026** (fáze 3 hotová pro Android včetně PR 7; fá
 | `41-navrh-zaloha.md` | **návrh zálohy do souboru a e-mailem** (Z1, schváleno 19. 12. 2026): formát v1, snímek, kontroly, UI |
 | `43-navrh-obnova.md` | **návrh obnovy ze zálohy a doslání neodeslaných tržeb** (Z3 → Z2, schváleno 19. 12. 2026) |
 | `42-audit-pred-zverejnenim.md` | **audit před zveřejněním** (19. 12. 2026): co je nutné a dobré pro vlastní ostrý provoz a pro zveřejnění cizím stánkařům, průvodce Google Play, rozhodnutí autora (kap. 1a), otevřené otázky |
+| `44-navrh-vymena-certifikatu.md` | **výměna certifikátu, údaje pokladny a oznámení v Nastavení** (schváleno 19. 12. 2026): tři samostatná PR |
 | `zdroje/oficialni/eet.gov.cz/` | originály z eet.gov.cz (PDF, XSD, WSDL, vzorové zprávy, CA certifikáty, testovací .p12) |
 | `zdroje/oficialni/txt/` | textové převody PDF (pdftotext), vhodné pro grep |
 | `zdroje/oficialni/rozbalene/` | rozbalené `caeetapi_jwt.yml` (OpenAPI CA EET) a testovací certifikáty pro playground |

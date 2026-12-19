@@ -12,7 +12,6 @@ import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.testVm
-import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -77,7 +76,7 @@ class TokUlozeniOvereniTest {
     }
 
     private val rocni = PrikazExportu.Rocni(2027, null)
-    private val soubor = PlatformFile("x")
+    private val soubor = TestoveUmisteni
 
     private fun T.uloz(prikaz: PrikazExportu = rocni) {
         tok.zahaj(prikaz, CilAkce.ULOZIT)

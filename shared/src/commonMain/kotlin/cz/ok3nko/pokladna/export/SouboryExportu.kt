@@ -42,15 +42,24 @@ sealed interface CteniSouboru {
 }
 
 /**
+ * Umístění, které obsluha vybrala. Tok ho jen předává implementaci [SouboryExportu] a `PlatformFile` nezná: FileKit
+ * 0.15 je přeložený pro Javu 21 a testy toku běží v CI na Javě 17 (na Androidu se třídy převádějí do dexu).
+ */
+interface VybraneUmisteni
+
+/** Produkční [VybraneUmisteni]: výsledek systémového výběru FileKitu. */
+class UmisteniFileKit(val soubor: PlatformFile) : VybraneUmisteni
+
+/**
  * Jediné místo zápisu, čtení a mazání souborů exportu v `shared` (docs/40 kap. 6.3; výjimka Z12/Z12b jen pro
  * Android implementaci). Nic z toho se neloguje kromě typu výjimky.
  */
 interface SouboryExportu {
     /** Android: jen `content://` s cizí authority; zápis `"wt"`, ústup na `"w"` se zalogovaným typem. */
-    suspend fun zapis(cil: PlatformFile, bajty: ByteArray): VysledekSouboru
+    suspend fun zapis(cil: VybraneUmisteni, bajty: ByteArray): VysledekSouboru
 
     /** Po blocích s vlastním počítadlem, nejvýš [limit] + 1 B; víc = [CteniSouboru.PrilisVelky]. */
-    suspend fun precti(zdroj: PlatformFile, limit: Int = LIMIT_64_MIB): CteniSouboru
+    suspend fun precti(zdroj: VybraneUmisteni, limit: Int = LIMIT_64_MIB): CteniSouboru
 
     /** Kopie ve vlastním adresáři; název ověřený `NazvyExportu.jePlatny`; před zápisem [uklid]. */
     suspend fun kopieProSdileni(nazev: String, bajty: ByteArray): VysledekSouboru
