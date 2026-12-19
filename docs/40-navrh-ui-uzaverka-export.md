@@ -113,10 +113,10 @@ Prodej ─pruh připomenutí─► Export(rok)                    [EX1b]
 | Storna | `pocetStoren`, `stornoHotove`, `stornoPrevod` | „2 storna · z pokladny −80 Kč · převodem −50 Kč“ |
 | Vratky bez dokladu | `vratkyBezVazby` | jen ≠ 0: „z toho vratky bez dokladu −30 Kč“ |
 | **Celkem** | součet čtyř částek | „Hotově 4 120 Kč · QR 1 180 Kč · celkem 5 300 Kč“ (hotovost obsahuje zaokrouhlení a spropitné; `formatKc`, haléře jen nenulové) |
-| Propadlá čísla | `pocetPropadlych` | > 0: „3 nedokončené QR platby (čísla propadla, jsou v exportu jako doklad řady)“ |
+| Propadlá čísla | `pocetPropadlych` | > 0: „3 nepoužitá čísla QR plateb (propadla, zůstávají v evidenci jako doklad řady)“; číslo mohlo propadnout i u platby zaevidované pod jiným číslem (UZ1, review) |
 | EET tržeb směny | `eetPotvrzeno`, `eetCeka`, `eetOdmitnuto` | „Potvrzeno FS 21 · čeká 1 · **nezaevidováno 1**“. `ODMITNUTA` = vždy **„nezaevidováno“** (`35` ke D-7). Nezaevidováno > 0 červeně, čeká > 0 žlutě |
 | Nepotvrzené tržby | `nepotvrzene` (≤ 50) | čas, číslo, částka, stav; ťuknutí → detail. **„a další – viz Historie“**, když `eetCeka + eetOdmitnuto > nepotvrzene.size` |
-| Fronta celkem | `navrh.fronta: StavFronty` | pravidla chipu `33` 2.5: „N čeká přes 24 h“, „N přes 48 h (lhůta doslání uplynula, odesílá se dál)“, blokace textem `33` 2.5 + odkaz na Stav EET |
+| Fronta celkem | `navrh.fronta: StavFronty` | stav podle chipu `33` 2.5 (i vypnuté nebo nezjištěné odesílání), „Nezaevidováno N – vyžaduje zásah“, „Bez potvrzení FS přes 24 h: N“, „… přes 48 h: N (lhůta doslání uplynula)“ a „Čekající tržby se odesílají dál“ jen když nějaká čeká (UZ1, review), blokace textem `33` 2.5 + odkaz na Stav EET |
 
 V záložce Dnes chybí fronta a nepotvrzené tržby (`prehled` je nevrací).
 

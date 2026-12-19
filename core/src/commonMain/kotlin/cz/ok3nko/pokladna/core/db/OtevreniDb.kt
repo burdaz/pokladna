@@ -46,8 +46,8 @@ internal class HakyOtevreni(
     var fronta: NastaveniFronty = NastaveniFronty(),
     /**
      * Jen testy: prodej v PRODUKCI se nezastaví branou B-2 (REQ U10-1). Neměnná hodnota; produkční výchozí `false`
-     * (`PokladnaCore.otevri(p)` háky nepoužívá). Od fáze 5 (brána otevřená) vypíná už jen zákaz QR v PRODUKCI
-     * (`PolitikaProstredi.QR_V_PRODUKCI`), aby testy QR v PRODUKCI (restart řady, trezor) běžely dál.
+     * (`PokladnaCore.otevri(p)` háky nepoužívá). Od fáze 5 (brána otevřená) a od zapnutí QR v PRODUKCI
+     * (19. 12. 2026) je háček v PRODUKCI prakticky bez účinku; vypínač QR má vlastní háček [qrVProdukci].
      */
     val prodejBezBranyB2: Boolean = false,
     /**
@@ -55,6 +55,11 @@ internal class HakyOtevreni(
      * s falešnou verzí (`verze = 2`) jejich migrace schéma mění, a otisk pro ně neexistuje.
      */
     val otisky: Map<Long, Map<String, Set<String>>>? = if (verze == PokladnaDb.Schema.version) OTISKY else null,
+    /**
+     * Jen testy: hodnota vypínače QR v PRODUKCI (test zákazu `rezervujQr`); `null` = produkční výchozí, tedy
+     * konstanta `PolitikaProstredi.QR_V_PRODUKCI`.
+     */
+    val qrVProdukci: Boolean? = null,
 )
 
 /**
@@ -260,7 +265,7 @@ internal class OtevreniDb(
                 jednorazova, p.logger, haky.kontrolaNaPozadi,
                 trezor = trezor, uloziste = u, krok7 = k7,
                 eet = p.eet, hodiny = p.hodiny, nastaveniFronty = haky.fronta,
-                prodejBezBranyB2 = haky.prodejBezBranyB2,
+                prodejBezBranyB2 = haky.prodejBezBranyB2, qrVProdukci = haky.qrVProdukci,
             )
             core.obnovOdvozenaUpozorneni() // ještě v režimu otevírání: CORRUPT → výjimka a odložení
             val obsluha = obsluhaVyjimek(log)

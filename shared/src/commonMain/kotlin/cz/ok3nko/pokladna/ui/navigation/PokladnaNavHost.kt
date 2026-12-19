@@ -3,6 +3,7 @@ package cz.ok3nko.pokladna.ui.navigation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
@@ -48,6 +49,9 @@ private fun NavHostController.naProdej() = navigate(Prodej) {
 private fun NavHostController.zpetNaUzaverkuNeboProdej() {
     if (!popBackStack<Uzaverka>(inclusive = false)) popBackStack(Prodej, inclusive = false)
 }
+
+/** Je Uzávěrka v zásobníku? (`getBackStackEntry` při chybějící trase hází `IllegalArgumentException`.) */
+private fun NavHostController.maUzaverku(): Boolean = runCatching { getBackStackEntry<Uzaverka>() }.isSuccess
 
 /**
  * Odkaz na Detail tržby (původní prodej storna, storna prodeje): je-li Detail téže tržby už v zásobníku, vrátí se na
@@ -171,6 +175,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onQr = { poradCis -> navController.navigate(QrPlatba(poradCis)) { launchSingleTop = true } },
                 onNastaveniProdejce = { navController.navigate(Prodejce) { launchSingleTop = true } },
                 onHistorie = { navController.navigate(Historie()) { launchSingleTop = true } },
+                onUzaverka = { navController.navigate(Uzaverka) { launchSingleTop = true } },
                 onDetailPosledni = { id -> navController.navigate(HistorieDetail(id)) { launchSingleTop = true } },
             )
         }
@@ -247,9 +252,11 @@ private fun PokladnaGraf(navController: NavHostController) {
         composable<Potvrzeni> { entry ->
             val zavrit = { navController.zpetNaUzaverkuNeboProdej() }
             val trasa = entry.toRoute<Potvrzeni>()
+            val zUzaverky = remember(entry) { navController.maUzaverku() }
             PotvrzeniRoute(
                 trzbaId = trasa.trzbaId,
                 onZavrit = { zavrit() },
+                zUzaverky = zUzaverky,
                 // odkaz na původní (nezaevidovanou) tržbu: Detail nad Prodejem, Potvrzení se opouští
                 onOtevritPuvodni = trasa.puvodniId?.let { puvodni ->
                     {
