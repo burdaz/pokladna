@@ -195,6 +195,10 @@ private fun NovyCertifikat(
     Text(stringResource(Res.string.cert_leaked_note), style = MaterialTheme.typography.bodyMedium)
 }
 
+/** Nový certifikát končí dřív aspoň o den; certifikáty vydané týž den se liší jen časem a varovat není proč. */
+internal fun konciDriv(novyDo: Long, staryDo: Long): Boolean =
+    novyDo < staryDo && formatDatum(novyDo) != formatDatum(staryDo)
+
 /** „Vyměnit certifikát?“ (bez PINu); [stary] je `null`, když ho nejde přečíst. */
 @Composable
 private fun DialogVymeny(novy: PopisCertifikatu, stary: AktivniCertifikat.Je?, akce: CertifikatAkce) {
@@ -214,7 +218,7 @@ private fun DialogVymeny(novy: PopisCertifikatu, stary: AktivniCertifikat.Je?, a
                         stringResource(Res.string.cert_replace_new_no_eic, platiDo)
                     },
                 )
-                if (stary != null && novy.platnyDo < stary.platnyDo) {
+                if (stary != null && konciDriv(novy.platnyDo, stary.platnyDo)) {
                     StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.cert_replace_shorter))
                 }
                 Text(

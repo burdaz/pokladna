@@ -321,6 +321,15 @@ class VymenaCertifikatuTest {
         }
     }
 
+    /** 1 800 000 000 = 15. 1. 2027 9:00 v Praze. */
+    @Test
+    fun konciDrivPorovnavaDny() {
+        assertFalse(konciDriv(TED - 3_600, TED), "týž den, jiná hodina")
+        assertTrue(konciDriv(TED - 86_400, TED))
+        assertFalse(konciDriv(TED + 86_400, TED))
+        assertFalse(konciDriv(TED, TED))
+    }
+
     @Test
     fun ukladaJenBehemImportu() {
         val popis = PopisCertifikatu(EIC, TED)
