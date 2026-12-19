@@ -46,7 +46,9 @@ import org.koin.dsl.module
 // `RelacePokladny` a aplikační scope `named("aplikace")` dodává `di/ModulyProstredi.kt` (graf Povoleno).
 internal val appModule = module {
     // SpravaKlicu a SestavovacQr dodává graf podle provozu (modulOdesilani / modulZkusebni, docs/45 kap. 3.2)
-    single<ZdrojJadra> { ZdrojJadraRelace(get(), get(), get(named("aplikace")), get()) }
+    single<ZdrojJadra> {
+        ZdrojJadraRelace(get(), get(), get(named("aplikace")), get(), get<SestaveniInfo>().jeZkusebni)
+    }
     single { ProdejRelace(get(), get(named("aplikace"))) }
     // ruční odeslání a zásahy: aplikační scope, společný cooldown pro Potvrzení i Stav EET
     single { RucniOdeslani(get(), get(named("aplikace"))) }

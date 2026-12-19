@@ -101,14 +101,33 @@ private val PokladnaTvary = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
+/** Schéma podle režimu; zkouška (docs/45 kap. 3.4) má vlastní oranžovou paletu, ostrý provoz a vývoj beze změny. */
+internal fun barvy(tmave: Boolean, zkusebni: Boolean) = when {
+    zkusebni && tmave -> ZkusebniTmaveBarvy
+    zkusebni -> ZkusebniSvetleBarvy
+    tmave -> TmaveBarvy
+    else -> SvetleBarvy
+}
+
+internal fun stavy(tmave: Boolean, zkusebni: Boolean) = when {
+    zkusebni && tmave -> ZkusebniTmaveStavy
+    zkusebni -> ZkusebniSvetleStavy
+    tmave -> TmaveStavy
+    else -> SvetleStavy
+}
+
 @Composable
-fun PokladnaTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun PokladnaTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    zkusebni: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     CompositionLocalProvider(
         LocalPokladnaRozmery provides PokladnaRozmery(),
-        LocalPokladnaStavy provides if (darkTheme) TmaveStavy else SvetleStavy,
+        LocalPokladnaStavy provides stavy(darkTheme, zkusebni),
     ) {
         MaterialTheme(
-            colorScheme = if (darkTheme) TmaveBarvy else SvetleBarvy,
+            colorScheme = barvy(darkTheme, zkusebni),
             typography = PokladnaTypografie,
             shapes = PokladnaTvary,
             content = content,

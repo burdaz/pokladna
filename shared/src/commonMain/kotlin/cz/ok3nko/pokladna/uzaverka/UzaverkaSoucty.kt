@@ -44,7 +44,6 @@ import cz.ok3nko.pokladna.resources.closure_returns_no_doc
 import cz.ok3nko.pokladna.resources.closure_sales_count
 import cz.ok3nko.pokladna.resources.closure_sales_line
 import cz.ok3nko.pokladna.resources.closure_state_unrecorded
-import cz.ok3nko.pokladna.resources.closure_state_waiting
 import cz.ok3nko.pokladna.resources.closure_storno_count
 import cz.ok3nko.pokladna.resources.closure_storno_line
 import cz.ok3nko.pokladna.resources.closure_total_line
@@ -52,6 +51,8 @@ import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.components.textChipu
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.LocalZkusebni
+import cz.ok3nko.pokladna.zkouska.MistoZkousky
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -114,6 +115,15 @@ internal fun PropadlaCisla(s: SouhrnTrzeb) {
 /** „Potvrzeno FS 21 · čeká 1 · nezaevidováno 1“: nezaevidováno > 0 červeně, čeká > 0 žlutě (+ tučně, ne jen barvou). */
 @Composable
 internal fun EetRadek(s: SouhrnTrzeb, modifier: Modifier = Modifier) {
+    if (LocalZkusebni.current) {
+        // zkouška (docs/45 kap. 3.3): nic není potvrzené ani čekající, jen „Zkušební, neodesláno: N“
+        Text(
+            text = MistoZkousky.UZAVERKA_EET_RADEK.text(s.nepotvrzeno()),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = modifier,
+        )
+        return
+    }
     val chyba = MaterialTheme.colorScheme.error
     val varovani = PokladnaTheme.stavy.varovani
     val potvrzeno = stringResource(Res.string.closure_eet_confirmed, s.eetPotvrzeno)
@@ -139,7 +149,11 @@ internal fun EetRadek(s: SouhrnTrzeb, modifier: Modifier = Modifier) {
 internal fun RadekNepotvrzene(t: TrzbaKratce, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val nezaevidovano = t.stavNepotvrzene() == StavNepotvrzene.NEZAEVIDOVANO
     val stav = stringResource(
-        if (nezaevidovano) Res.string.closure_state_unrecorded else Res.string.closure_state_waiting,
+        if (nezaevidovano) {
+            Res.string.closure_state_unrecorded
+        } else {
+            MistoZkousky.UZAVERKA_STAV_RADKU.klic(LocalZkusebni.current)
+        },
     )
     Surface(
         onClick = onClick,
@@ -175,6 +189,8 @@ internal fun RadekNepotvrzene(t: TrzbaKratce, onClick: () -> Unit, modifier: Mod
  */
 @Composable
 internal fun FrontaBlok(f: StavFronty, onStavEet: (() -> Unit)?, modifier: Modifier = Modifier) {
+    // zkouška: fronta EET neexistuje (docs/45 kap. 3.3), „Zkušební, neodesláno“ ukazuje EetRadek
+    if (LocalZkusebni.current) return
     val r = radkyFronty(f)
     if (!r.zobrazit) return
     val chyba = MaterialTheme.colorScheme.error

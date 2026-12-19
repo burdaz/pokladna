@@ -4,6 +4,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
+private val POZADI_PRUHU_ZKOUSKY = Color(0xFF1A0F00)
+
 /**
  * Stavové barvy mimo Material 3 (úspěch, varování, pruh playgroundu). Chyba = `error`/`errorContainer`.
  * Dvojice „text na pozadí“ ≥ 7:1 (`KontrastTest`). Stav se nikdy neukazuje jen barvou (ikona + text).
@@ -20,6 +22,9 @@ data class PokladnaStavy(
     val naVarovaniKontejner: Color,
     val playground: Color,
     val naPlayground: Color,
+    /** Velký pruh zkušebního režimu (docs/45 kap. 3.4): tmavý pruh s bílým textem, vždy jiný než oranžové téma. */
+    val zkouska: Color = POZADI_PRUHU_ZKOUSKY,
+    val naZkouska: Color = Color.White,
 )
 
 internal val SvetleStavy = PokladnaStavy(
@@ -47,5 +52,13 @@ internal val TmaveStavy = PokladnaStavy(
     playground = Color(0xFFFFB300),
     naPlayground = Color(0xFF000000),
 )
+
+/** Světlá zkouška: stavový text na oranžovém pozadí tmavší (kontrast ≥ 4,5:1), kontejnery beze změny. */
+internal val ZkusebniSvetleStavy = SvetleStavy.copy(
+    ok = Color(0xFF0B3D1A),
+    varovani = Color(0xFF4A2C00),
+)
+
+internal val ZkusebniTmaveStavy = TmaveStavy
 
 internal val LocalPokladnaStavy = staticCompositionLocalOf { SvetleStavy }

@@ -1,0 +1,140 @@
+package cz.ok3nko.pokladna.zkouska
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.chip_idle
+import cz.ok3nko.pokladna.resources.closure_confirm_note
+import cz.ok3nko.pokladna.resources.closure_detail_current
+import cz.ok3nko.pokladna.resources.closure_detail_title
+import cz.ok3nko.pokladna.resources.closure_eet_title
+import cz.ok3nko.pokladna.resources.closure_eet_title_today
+import cz.ok3nko.pokladna.resources.closure_eet_waiting
+import cz.ok3nko.pokladna.resources.closure_footer
+import cz.ok3nko.pokladna.resources.closure_list_eet_waiting
+import cz.ok3nko.pokladna.resources.closure_list_title
+import cz.ok3nko.pokladna.resources.closure_loading
+import cz.ok3nko.pokladna.resources.closure_state_waiting
+import cz.ok3nko.pokladna.resources.closure_title
+import cz.ok3nko.pokladna.resources.confirm_eet_queued
+import cz.ok3nko.pokladna.resources.confirm_sold
+import cz.ok3nko.pokladna.resources.detail_eet_waiting
+import cz.ok3nko.pokladna.resources.eet_counts
+import cz.ok3nko.pokladna.resources.export_block_unconfirmed
+import cz.ok3nko.pokladna.resources.export_playground_banner
+import cz.ok3nko.pokladna.resources.history_eet_pending
+import cz.ok3nko.pokladna.resources.history_title
+import cz.ok3nko.pokladna.resources.qr_account
+import cz.ok3nko.pokladna.resources.qr_paid_confirm_text
+import cz.ok3nko.pokladna.resources.qr_res_already_done
+import cz.ok3nko.pokladna.resources.qr_res_late
+import cz.ok3nko.pokladna.resources.qr_test_banner
+import cz.ok3nko.pokladna.resources.sale_cash
+import cz.ok3nko.pokladna.resources.sale_qr
+import cz.ok3nko.pokladna.resources.sale_saved_text
+import cz.ok3nko.pokladna.resources.time_qr_note
+import cz.ok3nko.pokladna.resources.zk_chip
+import cz.ok3nko.pokladna.resources.zk_closure_confirm_note
+import cz.ok3nko.pokladna.resources.zk_closure_detail_current
+import cz.ok3nko.pokladna.resources.zk_closure_detail_title
+import cz.ok3nko.pokladna.resources.zk_closure_eet_row
+import cz.ok3nko.pokladna.resources.zk_closure_eet_title
+import cz.ok3nko.pokladna.resources.zk_closure_eet_title_today
+import cz.ok3nko.pokladna.resources.zk_closure_footer
+import cz.ok3nko.pokladna.resources.zk_closure_list_eet
+import cz.ok3nko.pokladna.resources.zk_closure_list_title
+import cz.ok3nko.pokladna.resources.zk_closure_loading
+import cz.ok3nko.pokladna.resources.zk_closure_state
+import cz.ok3nko.pokladna.resources.zk_closure_title
+import cz.ok3nko.pokladna.resources.zk_confirm_eet
+import cz.ok3nko.pokladna.resources.zk_confirm_sold
+import cz.ok3nko.pokladna.resources.zk_eet_explain
+import cz.ok3nko.pokladna.resources.zk_export_banner
+import cz.ok3nko.pokladna.resources.zk_export_unconfirmed
+import cz.ok3nko.pokladna.resources.zk_history_eet
+import cz.ok3nko.pokladna.resources.zk_history_title
+import cz.ok3nko.pokladna.resources.zk_qr_account
+import cz.ok3nko.pokladna.resources.zk_qr_already_done
+import cz.ok3nko.pokladna.resources.zk_qr_banner
+import cz.ok3nko.pokladna.resources.zk_qr_paid_confirm_text
+import cz.ok3nko.pokladna.resources.zk_qr_res_late
+import cz.ok3nko.pokladna.resources.zk_sale_cash
+import cz.ok3nko.pokladna.resources.zk_sale_qr
+import cz.ok3nko.pokladna.resources.zk_sale_saved_text
+import cz.ok3nko.pokladna.resources.zk_time_qr_note
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+
+/**
+ * Běží aplikace ve zkušebním režimu (docs/45)? Nastavuje se jednou v kořeni `PokladnaApp` ze `SestaveniInfo`;
+ * ostrý provoz a vývoj mají `false`, takže se jejich texty ani vzhled nemění. Vždy jen volba textu nebo skrytí
+ * prvku, žádná doménová logika.
+ */
+val LocalZkusebni = staticCompositionLocalOf { false }
+
+/**
+ * Místa z docs/45 kap. 3.3 a 3.4, kde se ve zkoušce ukazuje jiný text než v ostrém provozu a ve vývoji. Dvojice
+ * stejných zástupných znaků (`%1$s`, `%1$d`) – Composable volá jen [text]. Test hlídá, že každé místo má vlastní
+ * zkušební klíč `zk_*` a původní klíč zůstává beze změny.
+ */
+internal enum class MistoZkousky(val puvodni: StringResource, val zkusebni: StringResource) {
+    /** Chip fronty v liště a ve Stavu EET (kap. 3.3: „Zkouška – neodesílá se“). */
+    CHIP_FRONTY(Res.string.chip_idle, Res.string.zk_chip),
+
+    /** Hlavní akce Prodeje (kap. 3.4). */
+    PRODEJ_HOTOVE(Res.string.sale_cash, Res.string.zk_sale_cash),
+    PRODEJ_QR(Res.string.sale_qr, Res.string.zk_sale_qr),
+
+    /** Karta „Tržba uložena“ po obnoveném prodeji (kap. 3.3: obnovený prodej). */
+    PRODEJ_ULOZENO(Res.string.sale_saved_text, Res.string.zk_sale_saved_text),
+
+    /** Potvrzení: nadpis „Prodáno“ a řádek EET (kap. 3.3, 3.4). */
+    POTVRZENI_NADPIS(Res.string.confirm_sold, Res.string.zk_confirm_sold),
+    POTVRZENI_EET(Res.string.confirm_eet_queued, Res.string.zk_confirm_eet),
+
+    /** Detail: karta EET, stejná věta jako Potvrzení. */
+    DETAIL_EET(Res.string.detail_eet_waiting, Res.string.zk_confirm_eet),
+
+    /** Historie: nadpis a chip stavu EET v řádku. */
+    HISTORIE_NADPIS(Res.string.history_title, Res.string.zk_history_title),
+    HISTORIE_CHIP_EET(Res.string.history_eet_pending, Res.string.zk_history_eet),
+
+    /** QR: potvrzení „Zaplaceno“, opakované „Zaplaceno“, pozdní evidence, pruh nad kódem, řádek účtu. */
+    QR_ZAPLACENO(Res.string.qr_paid_confirm_text, Res.string.zk_qr_paid_confirm_text),
+    QR_UZ_VYRIZENO(Res.string.qr_res_already_done, Res.string.zk_qr_already_done),
+    QR_POZDE(Res.string.qr_res_late, Res.string.zk_qr_res_late),
+    QR_PRUH(Res.string.qr_test_banner, Res.string.zk_qr_banner),
+    QR_UCET(Res.string.qr_account, Res.string.zk_qr_account),
+
+    /** Karta času po „Zaplaceno“ (strings_cas.xml). */
+    CAS_QR_POZNAMKA(Res.string.time_qr_note, Res.string.zk_time_qr_note),
+
+    /** Uzávěrka: nadpis, načítání, EET, poznámka v dialogu, patička, seznam. */
+    UZAVERKA_NADPIS(Res.string.closure_title, Res.string.zk_closure_title),
+    UZAVERKA_DETAIL_NADPIS(Res.string.closure_detail_title, Res.string.zk_closure_detail_title),
+    UZAVERKA_SEZNAM_NADPIS(Res.string.closure_list_title, Res.string.zk_closure_list_title),
+    UZAVERKA_NACITAM(Res.string.closure_loading, Res.string.zk_closure_loading),
+    UZAVERKA_EET_NADPIS(Res.string.closure_eet_title, Res.string.zk_closure_eet_title),
+    UZAVERKA_EET_DNES(Res.string.closure_eet_title_today, Res.string.zk_closure_eet_title_today),
+    UZAVERKA_EET_RADEK(Res.string.closure_eet_waiting, Res.string.zk_closure_eet_row),
+    UZAVERKA_STAV_RADKU(Res.string.closure_state_waiting, Res.string.zk_closure_state),
+    UZAVERKA_POTVRZENI(Res.string.closure_confirm_note, Res.string.zk_closure_confirm_note),
+    UZAVERKA_AKTUALNI(Res.string.closure_detail_current, Res.string.zk_closure_detail_current),
+    UZAVERKA_PATICKA(Res.string.closure_footer, Res.string.zk_closure_footer),
+    UZAVERKA_SEZNAM_EET(Res.string.closure_list_eet_waiting, Res.string.zk_closure_list_eet),
+
+    /** Export: pruh nahoře a věta o nepotvrzených tržbách roku. */
+    EXPORT_PRUH(Res.string.export_playground_banner, Res.string.zk_export_banner),
+    EXPORT_NEPOTVRZENE(Res.string.export_block_unconfirmed, Res.string.zk_export_unconfirmed),
+
+    /** Stav EET: vysvětlující odstavec místo počtů fronty. */
+    STAV_EET_ODSTAVEC(Res.string.eet_counts, Res.string.zk_eet_explain),
+    ;
+
+    /** Klíč textu pro daný režim. */
+    fun klic(zkusebni: Boolean): StringResource = if (zkusebni) this.zkusebni else puvodni
+
+    /** Text místa podle aktuálního režimu ([LocalZkusebni]). */
+    @Composable
+    fun text(vararg args: Any): String = stringResource(klic(LocalZkusebni.current), *args)
+}

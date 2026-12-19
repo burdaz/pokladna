@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zkušební režim (docs/45 kap. 3.3, 3.4, 3.6): texty, které se ve zkoušce ukazují místo původních. Klíče zk_*. -->
+<resources>
+    <!-- pruh nad celou aplikací -->
+    <string name="zk_banner">ZKUŠEBNÍ REŽIM – tržby se neevidují</string>
+
+    <!-- Prodej -->
+    <string name="zk_chip">Zkouška – neodesílá se</string>
+    <string name="zk_sale_cash">ZKOUŠKA – HOTOVĚ  %1$s</string>
+    <string name="zk_sale_qr">ZKOUŠKA – QR</string>
+    <string name="zk_sale_saved_text">Zkušební prodej je uložený. Finanční správě se neodesílá. Otevřete jeho potvrzení.</string>
+
+    <!-- Potvrzení a Detail -->
+    <string name="zk_confirm_sold">Zkušební prodej</string>
+    <string name="zk_confirm_eet">ZKUŠEBNÍ PRODEJ – nic se neodeslalo finanční správě</string>
+
+    <!-- Historie -->
+    <string name="zk_history_title">Zkušební historie</string>
+    <string name="zk_history_eet">Zkouška</string>
+
+    <!-- QR -->
+    <string name="zk_qr_banner">ZKUŠEBNÍ REŽIM – QR NELZE ZAPLATIT</string>
+    <string name="zk_qr_overlay">UKÁZKA – NELZE ZAPLATIT</string>
+    <string name="zk_qr_account">účet: %1$s</string>
+    <string name="zk_qr_paid_confirm_text">Zkušební platba. Nic se neplatí a nic se neodešle.</string>
+    <string name="zk_qr_already_done">Tento zkušební prodej už je uložený. Vraťte se do prodeje.</string>
+    <string name="zk_qr_res_late">Zkušební prodej se uloží až po vyřešení času. QR platba zůstává otevřená, po opravě času stiskněte Zaplaceno znovu.</string>
+
+    <!-- dialog a karta času -->
+    <string name="zk_time_qr_note">Zkušební prodej se uloží až po vyřešení času. QR platba zůstává otevřená; po potvrzení se Zaplaceno zopakuje, po opravě času stiskněte Zaplaceno znovu.</string>
+
+    <!-- Uzávěrka -->
+    <string name="zk_closure_title">Zkušební uzávěrka</string>
+    <string name="zk_closure_detail_title">Zkušební uzávěrka %1$s</string>
+    <string name="zk_closure_list_title">Zkušební uzávěrky</string>
+    <string name="zk_closure_loading">Připravuji zkušební uzávěrku…</string>
+    <string name="zk_closure_eet_title">Odesílání tržeb směny</string>
+    <string name="zk_closure_eet_title_today">Odesílání tržeb dne</string>
+    <string name="zk_closure_eet_row">Zkušební, neodesláno: %1$d</string>
+    <string name="zk_closure_state">zkušební, neodesláno</string>
+    <string name="zk_closure_confirm_note">Zkušební uzávěrka: nic se neodesílá. Storno funguje dál; pozdější storno se započítá do další uzávěrky.</string>
+    <string name="zk_closure_detail_current">Zkušební tržby se neodesílají, jejich stav se proto nesleduje.</string>
+    <string name="zk_closure_footer">Zkušební uzávěrka je jen ukázka neměnného záznamu součtů. Neblokuje storno. Nic z ní se neodesílá finanční správě.</string>
+    <string name="zk_closure_list_eet">Zkušební tržby se neodesílaly</string>
+
+    <!-- Export -->
+    <string name="zk_export_banner">Zkušební režim – soubory mají TEST v názvu a obsahují jen zkušební prodeje.</string>
+    <string name="zk_export_unconfirmed">Zkušební, neodesláno: %1$d tržeb roku.</string>
+
+    <!-- Stav EET -->
+    <string name="zk_eet_explain">Ve zkušebním režimu se tržby neodesílají finanční správě a nejsou zaevidované. Odesílání tu neexistuje, proto tu není žádný stav ani kód z finanční správy.</string>
+    <string name="zk_eet_explain_live">V ostrém provozu má každá tržba jeden z těchto stavů: potvrzeno (finanční správa ji přijala), čeká (je uložená a odesílá se) nebo odmítnuto (finanční správa ji nepřijala a je nutný zásah).</string>
+</resources>

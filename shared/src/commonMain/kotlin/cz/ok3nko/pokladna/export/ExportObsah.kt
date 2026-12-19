@@ -55,7 +55,6 @@ import cz.ok3nko.pokladna.resources.export_action_save_verify
 import cz.ok3nko.pokladna.resources.export_action_share
 import cz.ok3nko.pokladna.resources.export_block_qr
 import cz.ok3nko.pokladna.resources.export_block_reservation
-import cz.ok3nko.pokladna.resources.export_block_unconfirmed
 import cz.ok3nko.pokladna.resources.export_close
 import cz.ok3nko.pokladna.resources.export_deferred_db
 import cz.ok3nko.pokladna.resources.export_deferred_unknown
@@ -78,7 +77,6 @@ import cz.ok3nko.pokladna.resources.export_load_error
 import cz.ok3nko.pokladna.resources.export_loading
 import cz.ok3nko.pokladna.resources.export_no
 import cz.ok3nko.pokladna.resources.export_not_saved
-import cz.ok3nko.pokladna.resources.export_playground_banner
 import cz.ok3nko.pokladna.resources.export_progress_preparing
 import cz.ok3nko.pokladna.resources.export_progress_verifying
 import cz.ok3nko.pokladna.resources.export_progress_writing
@@ -102,6 +100,8 @@ import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.formaty.formatDatum
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.LocalZkusebni
+import cz.ok3nko.pokladna.zkouska.MistoZkousky
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -172,7 +172,7 @@ fun ExportObsah(
             // záměrně bez `key`: karta zálohy se načte až po rocích a seznam s klíči by si podržel jejich pozici,
             // takže by zůstala schovaná nad horním okrajem
             if (uiState.playground) {
-                item { StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.export_playground_banner)) }
+                item { StavovyPruh(UrovenStavu.INFO, MistoZkousky.EXPORT_PRUH.text()) }
             }
             if (uiState.odlozeneDb != 0) item { OdlozeneDb(uiState.odlozeneDb) }
             if (uiState.zaloha != PrehledZalohyUi.Skryto) {
@@ -270,14 +270,17 @@ private fun Prekazky(karta: KartaRoku, akce: ExportAkce) {
         when (p) {
             PrekazkaUplnosti.NEPOTVRZENE_TRZBY -> {
                 Text(
-                    stringResource(Res.string.export_block_unconfirmed, nepotvrzene),
+                    MistoZkousky.EXPORT_NEPOTVRZENE.text(nepotvrzene),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                TextButton(
-                    onClick = akce.onStavEet,
-                    modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.dotykMin),
-                ) {
-                    Text(stringResource(Res.string.export_go_eet))
+                // zkouška: Stav EET nic neřeší, odkaz se neukazuje
+                if (!LocalZkusebni.current) {
+                    TextButton(
+                        onClick = akce.onStavEet,
+                        modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.dotykMin),
+                    ) {
+                        Text(stringResource(Res.string.export_go_eet))
+                    }
                 }
             }
 

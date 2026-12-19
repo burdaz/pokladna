@@ -45,7 +45,6 @@ import cz.ok3nko.pokladna.resources.closure_cash_title
 import cz.ok3nko.pokladna.resources.closure_close_empty
 import cz.ok3nko.pokladna.resources.closure_close_shift
 import cz.ok3nko.pokladna.resources.closure_closing
-import cz.ok3nko.pokladna.resources.closure_confirm_note
 import cz.ok3nko.pokladna.resources.closure_confirm_text
 import cz.ok3nko.pokladna.resources.closure_confirm_text_first
 import cz.ok3nko.pokladna.resources.closure_confirm_text_unknown
@@ -54,11 +53,8 @@ import cz.ok3nko.pokladna.resources.closure_confirm_title_empty
 import cz.ok3nko.pokladna.resources.closure_confirm_unconfirmed
 import cz.ok3nko.pokladna.resources.closure_confirm_yes
 import cz.ok3nko.pokladna.resources.closure_confirm_yes_empty
-import cz.ok3nko.pokladna.resources.closure_eet_title
-import cz.ok3nko.pokladna.resources.closure_eet_title_today
 import cz.ok3nko.pokladna.resources.closure_empty
 import cz.ok3nko.pokladna.resources.closure_load_error
-import cz.ok3nko.pokladna.resources.closure_loading
 import cz.ok3nko.pokladna.resources.closure_loading_sums
 import cz.ok3nko.pokladna.resources.closure_loading_today
 import cz.ok3nko.pokladna.resources.closure_msg_not_saved
@@ -72,7 +68,6 @@ import cz.ok3nko.pokladna.resources.closure_since_last
 import cz.ok3nko.pokladna.resources.closure_since_start
 import cz.ok3nko.pokladna.resources.closure_tab_shift
 import cz.ok3nko.pokladna.resources.closure_tab_today
-import cz.ok3nko.pokladna.resources.closure_title
 import cz.ok3nko.pokladna.resources.closure_today_empty
 import cz.ok3nko.pokladna.resources.closure_today_note
 import cz.ok3nko.pokladna.resources.closure_unconfirmed_more
@@ -86,6 +81,8 @@ import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.LocalZkusebni
+import cz.ok3nko.pokladna.zkouska.MistoZkousky
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -118,7 +115,7 @@ fun UzaverkaObsah(uiState: UzaverkaUiState, akce: UzaverkaAkce, modifier: Modifi
         verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
         ObrazovkaHlavicka(
-            titulek = stringResource(Res.string.closure_title),
+            titulek = MistoZkousky.UZAVERKA_NADPIS.text(),
             onZpet = if (uiState.faze == FazeUzaverky.UZAVIRA) null else akce.onZpet,
         )
         Zalozky(uiState.zalozka, akce.onZalozka, povoleno = uiState.faze != FazeUzaverky.UZAVIRA)
@@ -170,7 +167,11 @@ private fun Smena(uiState: UzaverkaUiState, akce: UzaverkaAkce) {
             if (uiState.faze == FazeUzaverky.NACITA) {
                 Text(
                     text = stringResource(
-                        if (uiState.limitNula) Res.string.closure_loading_sums else Res.string.closure_loading,
+                        if (uiState.limitNula) {
+                            Res.string.closure_loading_sums
+                        } else {
+                            MistoZkousky.UZAVERKA_NACITAM.klic(LocalZkusebni.current)
+                        },
                     ),
                     style = MaterialTheme.typography.bodyLarge,
                 )
@@ -196,7 +197,7 @@ private fun TeloNavrhu(uiState: UzaverkaUiState, navrh: NavrhUzaverky, akce: Uza
     } else {
         SouhrnBlok(s)
     }
-    Text(stringResource(Res.string.closure_eet_title), style = MaterialTheme.typography.titleSmall)
+    Text(MistoZkousky.UZAVERKA_EET_NADPIS.text(), style = MaterialTheme.typography.titleSmall)
     EetRadek(s)
     Nepotvrzene(navrh, akce.onTrzba)
     FrontaBlok(navrh.fronta, akce.onStavEet)
@@ -227,7 +228,7 @@ private fun HlavickaObdobi(predchozi: PredchoziUzaverka, casOd: Long?, casDo: Lo
 
 @Composable
 private fun Nepotvrzene(navrh: NavrhUzaverky, onTrzba: (Long) -> Unit) {
-    if (navrh.nepotvrzene.isEmpty()) return
+    if (navrh.nepotvrzene.isEmpty() || LocalZkusebni.current) return
     Text(stringResource(Res.string.closure_unconfirmed_title), style = MaterialTheme.typography.titleSmall)
     navrh.nepotvrzene.forEach { t -> RadekNepotvrzene(t, onClick = { onTrzba(t.id.hodnota) }) }
     if (navrh.maDalsiNepotvrzene()) {
@@ -376,7 +377,7 @@ private fun Dnes(uiState: UzaverkaUiState, akce: UzaverkaAkce) {
                     } else {
                         SouhrnBlok(dnes)
                         Text(
-                            text = stringResource(Res.string.closure_eet_title_today),
+                            text = MistoZkousky.UZAVERKA_EET_DNES.text(),
                             style = MaterialTheme.typography.titleSmall,
                         )
                         EetRadek(dnes)
@@ -451,8 +452,8 @@ private fun TextDialogu(s: SouhrnTrzeb, predchozi: PredchoziUzaverka) {
             },
             style = MaterialTheme.typography.bodyLarge,
         )
-        Text(stringResource(Res.string.closure_confirm_note), style = MaterialTheme.typography.bodyMedium)
-        if (nepotvrzene > 0) {
+        Text(MistoZkousky.UZAVERKA_POTVRZENI.text(), style = MaterialTheme.typography.bodyMedium)
+        if (nepotvrzene > 0 && !LocalZkusebni.current) {
             Text(
                 text = pluralStringResource(
                     Res.plurals.closure_confirm_unconfirmed,

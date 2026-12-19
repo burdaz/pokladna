@@ -64,7 +64,6 @@ import cz.ok3nko.pokladna.resources.error_restart_series
 import cz.ok3nko.pokladna.resources.error_time
 import cz.ok3nko.pokladna.resources.history_open
 import cz.ok3nko.pokladna.resources.qr_unclear_text
-import cz.ok3nko.pokladna.resources.sale_cash
 import cz.ok3nko.pokladna.resources.sale_confirm_cash
 import cz.ok3nko.pokladna.resources.sale_exact
 import cz.ok3nko.pokladna.resources.sale_failed_title
@@ -74,12 +73,10 @@ import cz.ok3nko.pokladna.resources.sale_loading_title
 import cz.ok3nko.pokladna.resources.sale_presets_add
 import cz.ok3nko.pokladna.resources.sale_presets_more
 import cz.ok3nko.pokladna.resources.sale_presets_title
-import cz.ok3nko.pokladna.resources.sale_qr
 import cz.ok3nko.pokladna.resources.sale_received
 import cz.ok3nko.pokladna.resources.sale_received_too_low
 import cz.ok3nko.pokladna.resources.sale_return
 import cz.ok3nko.pokladna.resources.sale_saved_open
-import cz.ok3nko.pokladna.resources.sale_saved_text
 import cz.ok3nko.pokladna.resources.sale_saved_title
 import cz.ok3nko.pokladna.resources.sale_saving
 import cz.ok3nko.pokladna.resources.sale_to_pay
@@ -106,6 +103,8 @@ import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.formaty.formatCas
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.LocalZkusebni
+import cz.ok3nko.pokladna.zkouska.MistoZkousky
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -305,7 +304,7 @@ private fun StavovaKarta(uiState: ProdejUiState, akce: ProdejAkce) {
         // nepřevzatý Hotovo (Potvrzení se neotevřelo, např. po obnovení obrazovky): jinak by Prodej zůstal zamrzlý
         is StavProdeje.Hotovo -> KartaBlokace(
             titulek = stringResource(titulekUlozeneho(s.typ)),
-            text = stringResource(textUlozeneho(s.typ)),
+            text = stringResource(textUlozeneho(s.typ, LocalZkusebni.current)),
             uroven = UrovenStavu.OK,
         ) {
             PrimaryActionButton(
@@ -338,10 +337,10 @@ private fun titulekUlozeneho(typ: TypOperace) = when (typ) {
     else -> Res.string.sale_saved_title
 }
 
-private fun textUlozeneho(typ: TypOperace) = when (typ) {
+private fun textUlozeneho(typ: TypOperace, zkusebni: Boolean) = when (typ) {
     TypOperace.STORNO -> Res.string.storno_saved_text
     TypOperace.VRATKA -> Res.string.vratka_saved_text
-    else -> Res.string.sale_saved_text
+    else -> MistoZkousky.PRODEJ_ULOZENO.klic(zkusebni)
 }
 
 private fun textNejasneho(typ: TypOperace) = when (typ) {
@@ -548,30 +547,47 @@ private fun Cislovnik(povoleno: Boolean, akce: ProdejAkce) {
 @Composable
 private fun HlavniAkce(uiState: ProdejUiState, akce: ProdejAkce) {
     val rozmery = PokladnaTheme.rozmery
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(bottom = rozmery.mezera),
-        horizontalArrangement = Arrangement.spacedBy(rozmery.mezera),
-    ) {
-        // QR v playgroundu i v PRODUKCI (od 19. 12. 2026); skrytí řídí `qrZapnuto`
+    // QR v playgroundu i v PRODUKCI (od 19. 12. 2026); skrytí řídí `qrZapnuto`
+    val qr: @Composable (Modifier) -> Unit = { m ->
         if (uiState.qrZapnuto) {
             OutlinedButton(
                 onClick = akce.qr.onQr,
                 enabled = uiState.lzeQr,
-                modifier = Modifier.weight(1f).heightIn(min = rozmery.hlavniAkceVyska),
+                modifier = m.heightIn(min = rozmery.hlavniAkceVyska),
             ) {
-                Text(text = stringResource(Res.string.sale_qr), style = MaterialTheme.typography.labelLarge)
+                Text(text = MistoZkousky.PRODEJ_QR.text(), style = MaterialTheme.typography.labelLarge)
             }
         }
+    }
+    val hotove: @Composable (Modifier) -> Unit = { m ->
         PrimaryActionButton(
             text = if (uiState.probiha) {
                 stringResource(Res.string.sale_saving)
             } else {
-                stringResource(Res.string.sale_cash, formatKc(uiState.celkem))
+                MistoZkousky.PRODEJ_HOTOVE.text(formatKc(uiState.celkem))
             },
             onClick = akce.onHotove,
             enabled = uiState.lzeHotove,
-            modifier = Modifier.weight(2f),
+            modifier = m,
         )
+    }
+    if (LocalZkusebni.current) {
+        // zkouška: dlouhé popisky pod sebou na celou šířku (vejdou se i při písmu 200 % a na úzkém displeji)
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(bottom = rozmery.mezera),
+            verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
+        ) {
+            qr(Modifier.fillMaxWidth())
+            hotove(Modifier)
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = rozmery.mezera),
+            horizontalArrangement = Arrangement.spacedBy(rozmery.mezera),
+        ) {
+            qr(Modifier.weight(1f))
+            hotove(Modifier.weight(2f))
+        }
     }
 }
 

@@ -1,12 +1,15 @@
 package cz.ok3nko.pokladna.ui.navigation
 
+import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -106,6 +109,14 @@ private fun NavHostController.naCertifikatPoUdajich() {
     if (currentDestination?.hasRoute<Certifikat>() != true) navigate(Certifikat) { launchSingleTop = true }
 }
 
+/** Trasa do grafu jen tam, kde smí být ([trasaDostupna]); ve zkoušce se Onboarding a Certifikat nepřidají. */
+private inline fun <reified T : Any> NavGraphBuilder.trasa(
+    zkusebni: Boolean,
+    noinline obsah: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
+) {
+    if (trasaDostupna(T::class, zkusebni)) composable<T>(content = obsah)
+}
+
 /**
  * Graf tras + dialog rozhodnutí o zařízení (klon, nová DB, restart řady) hostovaný jednou nad celým grafem: modální
  * nad každou obrazovkou, prodej je do rozhodnutí zakázaný (docs/36 kap. 2.5).
@@ -126,11 +137,16 @@ fun PokladnaNavHost(navController: NavHostController = rememberNavController()) 
 @Suppress("LongMethod", "CyclomaticComplexMethod") // jeden graf tras na jednom místě
 private fun PokladnaGraf(navController: NavHostController) {
     val sestaveni = koinInject<SestaveniInfo>()
+    // zkouška (docs/45 kap. 3.3): trasy Onboarding a Certifikat v grafu nejsou a jejich volání se vypínají
+    val zkusebni = sestaveni.jeZkusebni
+    val naCertifikat: () -> Unit = { if (!zkusebni) navController.navigate(Certifikat) { launchSingleTop = true } }
     NavHost(navController = navController, startDestination = Start) {
         composable<Start> {
             StartRoute(
                 onOnboarding = {
                     // obnova ze zálohy je jen Android; před založením pokladny se povinně zeptáme (docs/43 kap. 2.2)
+                    // zkouška: ani onboarding, ani obnova (ukázková pokladna už existuje)
+                    if (zkusebni) return@StartRoute
                     if (exportDatDostupny()) {
                         navController.navigate(ObnovaOtazka) { popUpTo<Start> { inclusive = true } }
                     } else {
@@ -142,7 +158,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onProdej = { navController.naProdej() },
             )
         }
-        composable<ObnovaOtazka> {
+        trasa<ObnovaOtazka>(zkusebni) {
             // po smrti procesu mohla pokladna vzniknout: otázka „Máte zálohu?“ se nikdy neukáže po obnově
             HlidacVstupuObnovy(VstupObnovy.OTAZKA, onStart = { navController.naStart() })
             val startVm = koinViewModel<StartViewModel>()
@@ -164,7 +180,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 },
             )
         }
-        composable<Obnova> { entry ->
+        trasa<Obnova>(zkusebni) { entry ->
             val zKarty = entry.toRoute<Obnova>().zKarty
             HlidacVstupuObnovy(
                 if (zKarty) VstupObnovy.OBNOVA_Z_KARTY else VstupObnovy.OBNOVA_Z_ONBOARDINGU,
@@ -179,7 +195,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onPokracovat = { navController.naStart() },
             )
         }
-        composable<Onboarding> { entry ->
+        trasa<Onboarding>(zkusebni) { entry ->
             val trasa = entry.toRoute<Onboarding>()
             val krok = trasa.krok
             // 1. krok bez předchozí obrazovky: Zpět se nezobrazí (jinak prázdný zásobník)
@@ -247,7 +263,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 },
                 onStavEet = { navController.navigate(StavEet) },
                 onNastaveni = { navController.navigate(Nastaveni) },
-                onOnboarding = { navController.navigate(Onboarding(KrokOnboardingu.ODPOVEDNOST)) },
+                onOnboarding = { if (!zkusebni) navController.navigate(Onboarding(KrokOnboardingu.ODPOVEDNOST)) },
                 onPredvolby = { navController.navigate(Predvolby) { launchSingleTop = true } },
                 onQr = { poradCis -> navController.navigate(QrPlatba(poradCis)) { launchSingleTop = true } },
                 onNastaveniProdejce = { navController.navigate(Prodejce) { launchSingleTop = true } },
@@ -355,14 +371,14 @@ private fun PokladnaGraf(navController: NavHostController) {
                     }
                 },
                 onStavEet = { navController.navigate(StavEet) },
-                onImportovatCertifikat = { navController.navigate(Certifikat) { launchSingleTop = true } },
+                onImportovatCertifikat = naCertifikat,
                 onUctenka = { id -> navController.navigate(Uctenka(id)) { launchSingleTop = true } },
             )
         }
         composable<StavEet> {
             StavEetRoute(
                 onZpet = { navController.popBackStack() },
-                onImportovatCertifikat = { navController.navigate(Certifikat) { launchSingleTop = true } },
+                onImportovatCertifikat = naCertifikat,
                 onOdmitnute = {
                     // existující Historie se nahradí novou s filtrem Odmitnuto (Stav EET ↔ Historie nenarůstá)
                     navController.popBackStack<Historie>(inclusive = true)
@@ -375,8 +391,8 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onZpet = { navController.popBackStack() },
                 onPredvolby = { navController.navigate(Predvolby) { launchSingleTop = true } },
                 onProdejce = { navController.navigate(Prodejce) { launchSingleTop = true } },
-                onUdajePokladny = { navController.naOpravuZTestu(KrokOnboardingu.UDAJE) },
-                onCertifikat = { navController.navigate(Certifikat) { launchSingleTop = true } },
+                onUdajePokladny = { if (!zkusebni) navController.naOpravuZTestu(KrokOnboardingu.UDAJE) },
+                onCertifikat = naCertifikat,
                 onOAplikaci = { navController.navigate(OAplikaci) { launchSingleTop = true } },
                 onOtevritDiagnostiku = {
                     if (sestaveni.jeLadici) navController.navigate(Diagnostika) { launchSingleTop = true }
@@ -437,7 +453,7 @@ private fun PokladnaGraf(navController: NavHostController) {
             val zpet = { navController.popBackStack() }
             ProdejceRoute(onboarding = false, onZpet = { zpet() }, onHotovo = { zpet() })
         }
-        composable<Certifikat> {
+        trasa<Certifikat>(zkusebni) {
             CertifikatRoute(
                 onZpet = { navController.popBackStack() },
                 onUdajePokladny = { navController.naOpravuZTestu(KrokOnboardingu.UDAJE) },

@@ -45,7 +45,6 @@ import cz.ok3nko.pokladna.resources.confirm_new_sale_timer
 import cz.ok3nko.pokladna.resources.confirm_open_original
 import cz.ok3nko.pokladna.resources.confirm_receipt_no
 import cz.ok3nko.pokladna.resources.confirm_rejected_no_retry
-import cz.ok3nko.pokladna.resources.confirm_sold
 import cz.ok3nko.pokladna.resources.confirm_storno_title
 import cz.ok3nko.pokladna.resources.confirm_vratka_reason_other_device
 import cz.ok3nko.pokladna.resources.confirm_vratka_reason_unavailable
@@ -76,6 +75,8 @@ import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.formaty.formatCas
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.LocalZkusebni
+import cz.ok3nko.pokladna.zkouska.MistoZkousky
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -117,7 +118,7 @@ fun PotvrzeniObsah(uiState: PotvrzeniUiState, akce: PotvrzeniAkce, modifier: Mod
             verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
         ) {
             Text(
-                text = "✔ " + stringResource(nadpis(uiState)),
+                text = "✔ " + stringResource(nadpis(uiState, LocalZkusebni.current)),
                 style = MaterialTheme.typography.headlineMedium,
             )
             uiState.duvodVratky?.let {
@@ -175,10 +176,10 @@ private fun textZavreni(zbyvaS: Int?, zUzaverky: Boolean): String = if (zbyvaS =
     )
 }
 
-private fun nadpis(s: PotvrzeniUiState) = when {
+private fun nadpis(s: PotvrzeniUiState, zkusebni: Boolean) = when {
     s.duvodVratky != null -> Res.string.confirm_vratka_title
     s.storno -> Res.string.confirm_storno_title
-    else -> Res.string.confirm_sold
+    else -> MistoZkousky.POTVRZENI_NADPIS.klic(zkusebni)
 }
 
 @Composable
@@ -212,6 +213,8 @@ private fun RadekEetKarta(uiState: PotvrzeniUiState, akce: PotvrzeniAkce) {
 @Suppress("CyclomaticComplexMethod") // vyčerpávající mapování řádků EET na texty
 private fun textRadku(r: RadekEet): String = when (r) {
     RadekEet.Nacitam -> stringResource(Res.string.confirm_eet_loading)
+
+    RadekEet.ZkusebniProdej -> stringResource(MistoZkousky.POTVRZENI_EET.klic(true))
 
     is RadekEet.ZablokovanoFrontou -> textBlokaceSPoznamkou(r.blokace, r.podpisAutomatPo)
 

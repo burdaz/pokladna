@@ -6,6 +6,7 @@ import cz.ok3nko.eet.odesilani.ktorEetOdesilacFactory
 import cz.ok3nko.pokladna.certifikat.SpravaKlicuPlatforma
 import cz.ok3nko.pokladna.certifikat.ZkusebniSpravaKlicu
 import cz.ok3nko.pokladna.core.OtevreniParametry
+import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.PokladnaCore
 import cz.ok3nko.pokladna.core.UlozisteDb
 import cz.ok3nko.pokladna.core.platform.Hodiny
@@ -27,9 +28,14 @@ import cz.ok3nko.pokladna.pozadi.StavPopredi
 import cz.ok3nko.pokladna.prostredi.OvereneProstredi
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.prostredi.StavStartu
+import cz.ok3nko.pokladna.zkouska.ZdrojeUkazkovychDatCore
+import cz.ok3nko.pokladna.zkouska.zalozUkazkovaData
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withContext
 import org.koin.core.Koin
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
@@ -99,7 +105,7 @@ internal fun modulProstredi(overene: OvereneProstredi): Module = module {
         ) { db, zalozeni ->
             // verze aplikace se čte až tady (uvnitř otevření), ne při startu procesu
             val eet = get<FabrikaEet>().vytvor(get<PlanovacOdesilani>(), platforma.verzeAplikace())
-            PokladnaCore.otevri(
+            val vysledek = PokladnaCore.otevri(
                 OtevreniParametry(
                     prostredi = db.prostredi,
                     rezim = db.rezim,
@@ -111,10 +117,33 @@ internal fun modulProstredi(overene: OvereneProstredi): Module = module {
                     logger = getOrNull<Logger>(),
                 ),
             )
+            // zkouška: ukázková data uvnitř otevření, ještě před vrácením `Ok` (docs/45 kap. 3.5)
+            if (overene.jeZkusebni && vysledek is OtevreniVysledek.Ok) dokonciUkazkovaData(vysledek) else vysledek
         }
     }
     single<RelacePokladny> { get<RelaceDb>() }
 }
+
+/**
+ * Ukázková data zkoušky nad právě otevřeným jádrem. Selhání (výsledek i výjimka) jádro zavře a vrátí chybu otevření:
+ * Start pak ukáže stávající kartu „Evidence neběží“, nikdy poloviční zkoušku; další otevření dokončí zbytek.
+ */
+private suspend fun dokonciUkazkovaData(ok: OtevreniVysledek.Ok): OtevreniVysledek {
+    val core = ok.core
+    val hotovo = try {
+        zalozUkazkovaData(ZdrojeUkazkovychDatCore(core.konfigurace, core.nastaveni, core.predvolby))
+    } catch (e: CancellationException) {
+        withContext(NonCancellable) { core.zavri() }
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
+        false
+    }
+    if (hotovo) return ok
+    withContext(NonCancellable) { core.zavri() }
+    return OtevreniVysledek.NeocekavanaChyba(CHYBA_UKAZKOVYCH_DAT)
+}
+
+private const val CHYBA_UKAZKOVYCH_DAT = "UkazkovaData"
 
 /** Skutečný SPAYD (vývoj, ostrý provoz). Instance jsou pojmenované, aby test grafu ověřil výběr (`assertSame`). */
 internal val SESTAVOVAC_QR_SKUTECNY = SestavovacQr(QrPlatba::sestav)

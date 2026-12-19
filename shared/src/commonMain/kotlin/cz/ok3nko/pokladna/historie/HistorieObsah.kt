@@ -72,7 +72,6 @@ import cz.ok3nko.pokladna.resources.history_retry_all_title
 import cz.ok3nko.pokladna.resources.history_row_storno
 import cz.ok3nko.pokladna.resources.history_row_time
 import cz.ok3nko.pokladna.resources.history_row_vratka
-import cz.ok3nko.pokladna.resources.history_title
 import cz.ok3nko.pokladna.resources.history_waiting_db
 import cz.ok3nko.pokladna.resources.queue_blocked_note
 import cz.ok3nko.pokladna.resources.vratka_open
@@ -87,6 +86,8 @@ import cz.ok3nko.pokladna.ui.formaty.formatCas
 import cz.ok3nko.pokladna.ui.formaty.formatDatum
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.LocalZkusebni
+import cz.ok3nko.pokladna.zkouska.MistoZkousky
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -118,7 +119,7 @@ fun HistorieObsah(uiState: HistorieUiState, akce: HistorieAkce, modifier: Modifi
         modifier = modifier.fillMaxSize().safeDrawingPadding().padding(rozmery.okraj),
         verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
-        ObrazovkaHlavicka(stringResource(Res.string.history_title), akce.onZpet)
+        ObrazovkaHlavicka(MistoZkousky.HISTORIE_NADPIS.text(), akce.onZpet)
         Chipy(uiState.chip, akce.onChip)
         // blokace, kterou může způsobit „Zařadit znovu“ (kód 2, 3, 7 → SYSTEMOVA, kód 6 → EIC): uvolnění přímo tady
         val blokace = when {
@@ -188,7 +189,10 @@ private fun Chipy(vybrany: ChipHistorie, onChip: (ChipHistorie) -> Unit) {
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2),
     ) {
-        ChipHistorie.entries.forEach { c ->
+        // zkouška: filtry podle stavu EET (Čeká, Odmítnuto, Přijato) nemají smysl a jsou skryté (docs/45 kap. 3.3)
+        val zkusebni = LocalZkusebni.current
+        val viditelne = ChipHistorie.entries.filter { !zkusebni || it == ChipHistorie.VSE || it == ChipHistorie.STORNA }
+        viditelne.forEach { c ->
             FilterChip(
                 selected = c == vybrany,
                 onClick = { onChip(c) },
@@ -331,6 +335,10 @@ internal fun ChipStavuEet(
     modifier: Modifier = Modifier,
     vBudoucnosti: Boolean = false,
 ) {
+    if (LocalZkusebni.current) {
+        ChipZkousky(modifier)
+        return
+    }
     val s = PokladnaTheme.stavy
     val m = MaterialTheme.colorScheme
     val druh = druhChipu(stav, lhuta, vBudoucnosti)
@@ -387,4 +395,21 @@ private fun DialogVse(pocet: Int, akce: HistorieAkce) {
             ) { Text(stringResource(Res.string.common_cancel)) }
         },
     )
+}
+
+/** Chip řádku Historie ve zkoušce (docs/45 kap. 3.3): jen „Zkouška“, žádný stav EET, nic zeleného ani červeného. */
+@Composable
+private fun ChipZkousky(modifier: Modifier = Modifier) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        shape = MaterialTheme.shapes.extraLarge,
+        modifier = modifier,
+    ) {
+        Text(
+            text = MistoZkousky.HISTORIE_CHIP_EET.text(),
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+    }
 }

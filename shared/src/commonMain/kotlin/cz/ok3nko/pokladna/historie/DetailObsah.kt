@@ -130,6 +130,8 @@ import cz.ok3nko.pokladna.ui.formaty.formatCas
 import cz.ok3nko.pokladna.ui.formaty.formatDatum
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.LocalZkusebni
+import cz.ok3nko.pokladna.zkouska.MistoZkousky
 import org.jetbrains.compose.resources.stringResource
 
 class DetailAkce(
@@ -257,7 +259,8 @@ private fun Telo(d: DetailTrzby, uiState: DetailUiState, akce: DetailAkce, sdile
     Vazby(d, akce.onDetail)
     HorizontalDivider()
     EetKarta(uiState, d.radek.vBudoucnosti, sdiletLog)
-    Pokusy(d.pokusy)
+    // zkouška se neodesílá: sekce pokusů by jen tvrdila, že žádný nebyl (docs/45 kap. 3.3)
+    if (!LocalZkusebni.current) Pokusy(d.pokusy)
 }
 
 private fun nadpisZaporne(bezVazby: Boolean) =
@@ -370,6 +373,11 @@ private fun Odkaz(text: String, onClick: () -> Unit) {
 private fun EetKarta(uiState: DetailUiState, vBudoucnosti: Boolean, sdiletLog: @Composable () -> Unit) {
     val s = uiState.eet
     val titulek = stringResource(Res.string.detail_eet_title)
+    if (LocalZkusebni.current) {
+        // stejná věta jako na Potvrzení, žádný stav fronty ani kód FS
+        KartaBlokace(titulek, MistoZkousky.DETAIL_EET.text(), uroven = UrovenStavu.INFO)
+        return
+    }
     when (s) {
         null -> KartaBlokace(titulek, stringResource(Res.string.detail_eet_loading), uroven = UrovenStavu.INFO)
 

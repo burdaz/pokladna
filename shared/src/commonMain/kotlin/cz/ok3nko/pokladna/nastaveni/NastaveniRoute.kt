@@ -6,9 +6,13 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cz.ok3nko.pokladna.overeni.AkceTestu
+import cz.ok3nko.pokladna.overeni.StavTestu
 import cz.ok3nko.pokladna.overeni.TestSpojeniViewModel
 import cz.ok3nko.pokladna.overeni.akceTestuSOpravou
 import cz.ok3nko.pokladna.oznameni.rememberOznameni
+import cz.ok3nko.pokladna.zkouska.LocalZkusebni
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.koin.compose.viewmodel.koinViewModel
 
 /** Napojení obrazovky Nastavení na ViewModel; navigace přichází lambdou z NavHostu. */
@@ -22,13 +26,16 @@ fun NastaveniRoute(
     onCertifikat: () -> Unit,
     onOAplikaci: () -> Unit,
     viewModel: NastaveniViewModel = koinViewModel(),
-    test: TestSpojeniViewModel = koinViewModel(),
+    // zkouška: test spojení v ní není, jeho ViewModel se ani nevytváří (docs/45 kap. 3.3)
+    test: TestSpojeniViewModel? = if (LocalZkusebni.current) null else koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val stavTestu by test.stav.collectAsStateWithLifecycle()
+    val bezTestu = remember { MutableStateFlow<StavTestu>(StavTestu.Nespusteno) }
+    val stavTestu by (test?.stav ?: bezTestu)
+        .collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.nactiPrehled() }
     val akceTestu = remember(test, onUdajePokladny, onCertifikat) {
-        akceTestuSOpravou(test, onUdajePokladny, onCertifikat)
+        test?.let { akceTestuSOpravou(it, onUdajePokladny, onCertifikat) } ?: AkceTestu.Zadne
     }
     val oznameni = rememberOznameni()
     val akceLimitu = remember(viewModel) {
