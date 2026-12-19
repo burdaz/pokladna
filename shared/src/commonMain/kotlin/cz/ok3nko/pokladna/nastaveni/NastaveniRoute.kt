@@ -25,7 +25,10 @@ fun NastaveniRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val stavTestu by test.stav.collectAsStateWithLifecycle()
     // po návratu z opravy starý výsledek testu neplatí; test se sám nespustí
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { test.vynuluj() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        test.vynuluj()
+        viewModel.nactiPrehled()
+    }
     val akceTestu = remember(test, onUdajePokladny, onCertifikat) {
         AkceTestu(test::otestuj, onUdajePokladny, onCertifikat)
     }
@@ -44,6 +47,7 @@ fun NastaveniRoute(
         onOtevritDiagnostiku = onOtevritDiagnostiku,
         onProdejce = onProdejce,
         onCertifikat = onCertifikat,
+        onUdajePokladny = onUdajePokladny,
         testSpojeni = stavTestu,
         akceTestu = akceTestu,
         akceLimitu = akceLimitu,

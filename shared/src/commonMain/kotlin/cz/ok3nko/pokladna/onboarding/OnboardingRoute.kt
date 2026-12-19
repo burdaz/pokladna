@@ -23,6 +23,7 @@ fun OnboardingRoute(
     onDale: () -> Unit,
     onEvidenceNebezi: () -> Unit,
     oprava: Boolean = false,
+    onCertifikat: () -> Unit = {},
     viewModel: OnboardingViewModel = koinViewModel(),
     certVm: CertifikatViewModel = koinViewModel(),
 ) {
@@ -32,7 +33,26 @@ fun OnboardingRoute(
     val jineEic = cert.chyba == ChybaCertifikatu.JINE_EIC
     LaunchedEffect(cert.aktivovano, jineEic) { if (cert.aktivovano || jineEic) soubor.zahod() }
     LaunchedEffect(krok) { if (krok == KrokOnboardingu.UDAJE) viewModel.nactiUdaje() }
-    LaunchedEffect(stav.hotovo) { if (stav.hotovo) onDale() }
+    // mimo onboarding se po změně EIČ nejdřív nabídne výměna certifikátu (docs/44 kap. 7)
+    val nabidka = oprava && stav.hotovo && stav.nabidnoutCertifikat
+    LaunchedEffect(stav.hotovo, nabidka) {
+        if (stav.hotovo && !nabidka) {
+            viewModel.hotovoSpotrebovano()
+            onDale()
+        }
+    }
+    if (nabidka) {
+        DialogNabidkyCertifikatu(
+            onNahrat = {
+                viewModel.hotovoSpotrebovano()
+                onCertifikat()
+            },
+            onPozdeji = {
+                viewModel.hotovoSpotrebovano()
+                onDale()
+            },
+        )
+    }
     // jednorázové události odpovědnosti: DB otevřena → další krok; otevření selhalo → karta „Evidence neběží“
     LaunchedEffect(stav.odpovednostHotova) {
         if (stav.odpovednostHotova) {
@@ -71,6 +91,8 @@ fun OnboardingRoute(
             onZrusitDialogUdaju = viewModel::zrusDialog,
             onPokracovat = viewModel::pokracuj,
             onZkusZnacku = viewModel::zkusZapsatZnacku,
+            onPotvrditZmeny = viewModel::potvrdZmeny,
+            onNacistUdaje = viewModel::nactiUdaje,
             onOdpovedDrive = viewModel::odpovedDrive,
             onDrivePouzitaZ = viewModel::zmenDrivePouzitaZ,
             onPosledniCislo = viewModel::zmenPosledniCislo,
