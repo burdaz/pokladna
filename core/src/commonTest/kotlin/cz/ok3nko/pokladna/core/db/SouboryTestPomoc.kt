@@ -99,8 +99,8 @@ internal class PoruchoveUpravyVse(private val d: UpravySouboruDb, var k: Int = 0
     override fun fsyncSouboru(n: NazevSouboru) = krok("fsyncSouboru ${n.nazev}") { d.fsyncSouboru(n) }
     override fun fsyncAdresare() = krok("fsyncAdresare") { d.fsyncAdresare() }
     override fun volneMisto() = krok("volneMisto") { d.volneMisto() }
-    override fun ochranSnimek(n: NazevSouboru.Smazatelny.SnimekTmp) = krok("ochranSnimek") { d.ochranSnimek(n) }
-    override fun cestaProSqlite(n: NazevSouboru.Smazatelny.SnimekTmp) = krok("cestaProSqlite") { d.cestaProSqlite(n) }
+    override fun ochranSnimek(n: NazevSouboru.Smazatelny.CilVacuum) = krok("ochranSnimek") { d.ochranSnimek(n) }
+    override fun cestaProSqlite(n: NazevSouboru.Smazatelny.CilVacuum) = krok("cestaProSqlite") { d.cestaProSqlite(n) }
     override fun velikostRegularniho(n: NazevSouboru) = krok("velikostRegularniho") { d.velikostRegularniho(n) }
 }
 
