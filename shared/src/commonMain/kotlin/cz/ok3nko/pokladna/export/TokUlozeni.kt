@@ -82,6 +82,9 @@ class BeziciExporty {
     /** Běžící nebo skončená (dosud nepřevzatá) operace příkazu [klic]. */
     fun najdi(klic: String): MutableStateFlow<StavToku>? = operace[klic]
 
+    /** Běží (ještě neskončila) operace příkazu [klic]? */
+    fun bezi(klic: String): Boolean = operace[klic]?.value?.let { !jeKonec(it) } ?: false
+
     /** Zaregistruje novou operaci; `null`, když tentýž příkaz už běží (skončená se nahradí). */
     fun zaregistruj(klic: String): MutableStateFlow<StavToku>? {
         val stara = operace[klic]
@@ -267,6 +270,11 @@ class TokUlozeni(
     private suspend fun pripraveno(s: PripravenySoubor) {
         prikaz = s.prikaz
         stavPripravy = s.stav
+        if (cil == CilAkce.ULOZIT && bezici.bezi(s.prikaz.zakoduj())) {
+            // ještě před systémovým výběrem: ten by založil prázdný soubor, do kterého se nic nezapíše
+            chyba(ChybaToku.JizBezi)
+            return
+        }
         drzak.uloz(s.bajty)
         if (cil == CilAkce.ULOZIT) {
             uloz(Faze.VYBRAT)
@@ -516,7 +524,9 @@ class TokUlozeni(
         val s = stavFlow.value
         if (s is StavToku.Hotovo || s is StavToku.Chyba) {
             if (s is StavToku.Hotovo && s.vysledek is VysledekToku.Sdileno) return
-            prikaz?.let { bezici.odeber(it.zakoduj()) }
+            // JizBezi patří operaci, kterou tento tok nespustil: její výsledek si má převzít ten, kdo ji spustil
+            val cizi = s is StavToku.Chyba && s.chyba == ChybaToku.JizBezi
+            if (!cizi) prikaz?.let { bezici.odeber(it.zakoduj()) }
             stavFlow.value = StavToku.Klid
         }
     }
