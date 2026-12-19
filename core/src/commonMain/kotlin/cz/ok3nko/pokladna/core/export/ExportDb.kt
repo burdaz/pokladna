@@ -406,7 +406,7 @@ internal class ExportDb(private val core: PokladnaCore) :
         private const val MIN_ROK = 2026
         private const val MAX_ROK = 2099
         private const val CHUNK = 64 * 1024
-        private const val KLIC_PRIPOMINKY = "pripominka_exportu."
+        internal const val KLIC_PRIPOMINKY = "pripominka_exportu."
         private const val ODLOZENI_PRIPOMINKY_S = 14 * 86_400L
 
         /** 1. 1. [rok] 00:00 v Praze (leden = SEČ, UTC+1), epoch s. */

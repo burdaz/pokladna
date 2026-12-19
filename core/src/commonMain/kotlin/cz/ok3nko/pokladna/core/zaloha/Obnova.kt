@@ -80,7 +80,14 @@ enum class DuvodNelzeObnovit {
 }
 
 /** Co obnova udělala ([ObnovaZalohy.obnov]); pro Z3c (výsledek, počty v textu po obnově). */
-class VysledekObnovy(val idZalohy: String, val prerusenychPokusu: Int, val umelychPokusu: Int, val propadlychQr: Int) {
+class VysledekObnovy(
+    val idZalohy: String,
+    val prerusenychPokusu: Int,
+    val umelychPokusu: Int,
+    val propadlychQr: Int,
+    /** Počet neznámých klíčů `nastaveni` zahozených z cizí zálohy. */
+    val zahozenychKlicu: Int = 0,
+) {
     override fun toString(): String = "VysledekObnovy"
 }
 
@@ -111,6 +118,9 @@ sealed interface ObnovaVysledek<out T> {
 
     /** Kontrola obsahu selhala; [kontrola] = kód (`schema`, `integrity`, `fk`, `validator_<pravidlo>` …). */
     class KontrolaSelhala(val kontrola: String) : ObnovaVysledek<Nothing>
+
+    /** Záloha je z telefonu bez nakonfigurované pokladny: není v ní evidence, obnova nemá smysl (uživatel začne znovu). */
+    data object BezPokladny : ObnovaVysledek<Nothing>
 
     /** Obnova teď nejde spustit ([duvod]); nic se nezměnilo, kopie zůstává pro další pokus po odstranění důvodu. */
     class NelzeObnovit(val duvod: DuvodNelzeObnovit) : ObnovaVysledek<Nothing>

@@ -163,7 +163,13 @@ internal class ObnovaZalohyDb(
         // 6 výměna souboru
         vymena.vymen(ted)
         return ObnovaVysledek.Ok(
-            VysledekObnovy(o.manifest.id, priprava.prerusenychPokusu, priprava.umelychPokusu, priprava.propadlychQr),
+            VysledekObnovy(
+                o.manifest.id,
+                priprava.prerusenychPokusu,
+                priprava.umelychPokusu,
+                priprava.propadlychQr,
+                priprava.zahozenychKlicu,
+            ),
         )
     }
 
@@ -329,7 +335,10 @@ internal class ObnovaZalohyDb(
         val v = ValidatorEvidence.over(z, KontextValidace(prostredi, manifest.vytvoreno))
         v.odmitnuti?.let { konec(ObnovaVysledek.KontrolaSelhala("validator_$it")) }
         val telefon = CasTelefonu(casTelefonu, casDoUvahy)
-        return NahledSestaveni.sestav(manifest, z.udaje(), telefon, prostredi, token, v.casy).also { n ->
+        val udaje = z.udaje()
+        // záloha bez nakonfigurované pokladny nenese evidenci: obnova se odmítne, žádný nový onboarding
+        if (udaje.pokladna == null) konec(ObnovaVysledek.BezPokladny)
+        return NahledSestaveni.sestav(manifest, udaje, telefon, prostredi, token, v.casy).also { n ->
             token.overena.vyloucenaZ = n.vyloucenaZ.joinToString(",") { "${it.rok}:${it.z}" }
         }
     }

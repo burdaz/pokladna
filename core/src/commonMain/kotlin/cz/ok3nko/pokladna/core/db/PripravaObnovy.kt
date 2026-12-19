@@ -26,7 +26,12 @@ internal class VstupPripravy(
 }
 
 /** Co příprava udělala (počty pro audit a Z3c). */
-internal class VysledekPripravy(val prerusenychPokusu: Int, val umelychPokusu: Int, val propadlychQr: Int)
+internal class VysledekPripravy(
+    val prerusenychPokusu: Int,
+    val umelychPokusu: Int,
+    val propadlychQr: Int,
+    val zahozenychKlicu: Int,
+)
 
 /**
  * Krok 5 obnovy (docs/43 kap. 2.4, 2.5): úprava ověřené kopie `….obnova.tmp` **jednou zápisovou transakcí**; po ní se
@@ -63,6 +68,7 @@ internal class PripravaObnovy(
     private fun PokladnaDb.uprav(d: SqlDriver, v: VstupPripravy): VysledekPripravy {
         // 1 vyčistit nastavení: stav obnovy a poslední záloha patří starému telefonu
         d.execute(null, "DELETE FROM nastaveni WHERE klic LIKE 'obnova.%' OR klic = 'zaloha.posledni'", 0)
+        val zahozenych = zahodNezname(d)
         // statistiky plánovače z cizího souboru se nepřebírají (přepočítají se podle skutečných dat)
         for (t in listOf("sqlite_stat1", "sqlite_stat4")) {
             if ((d.dotazLong("SELECT count(*) FROM sqlite_master WHERE name = '$t'") ?: 0L) > 0L) {
@@ -90,7 +96,24 @@ internal class PripravaObnovy(
         )
         // 8 nová instalace: telefon po obnově není pokračováním původního
         d.execute(null, "UPDATE db_info SET instalace = ? WHERE id = 1", 1) { bindString(0, v.instalaceUuid) }
-        return VysledekPripravy(prerusenych, umelych, propadlych)
+        return VysledekPripravy(prerusenych, umelych, propadlych, zahozenych)
+    }
+
+    /** Klíče `nastaveni`, které `core` nezná ([ZnameKliceNastaveni]), se zahodí; vrací jejich počet (kap. 2.4, řádek 1). */
+    private fun zahodNezname(d: SqlDriver): Int {
+        val radky = d.executeQuery(
+            null,
+            "SELECT klic, hodnota FROM nastaveni",
+            { c ->
+                val r = mutableListOf<Pair<String, String>>()
+                while (c.next().value) r += (c.getString(0) ?: "") to (c.getString(1) ?: "")
+                QueryResult.Value(r)
+            },
+            0,
+        ).value
+        val cizi = radky.filter { !ZnameKliceNastaveni.znamy(it.first, it.second) }
+        for ((klic, _) in cizi) d.execute(null, "DELETE FROM nastaveni WHERE klic = ?", 1) { bindString(0, klic) }
+        return cizi.size
     }
 
     /** 3 pokus `PROBIHA` → `PRERUSENO` s auditem (`zdroj=OBNOVA`). */

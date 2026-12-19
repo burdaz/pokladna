@@ -1,0 +1,28 @@
+package cz.ok3nko.pokladna.core.zaloha
+
+import cz.ok3nko.pokladna.core.db.ZnameKliceNastaveni
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/**
+ * Každý klíč tabulky `nastaveni` deklarovaný v produkčním kódu `core` (`const val KLIC_… = "…"`, `KONTROLA_PO_MIGRACI`)
+ * je v [ZnameKliceNastaveni] (nebo je to klíč stavu obnovy, který obnova maže). Nový klíč bez zápisu do seznamu test
+ * shodí, takže ho obnova nezahodí jako neznámý.
+ */
+class ZnameKliceNastaveniJvmTest {
+    private val deklarace = Regex("""const val (KLIC_[A-Z_]+|KONTROLA_PO_MIGRACI)\s*=\s*"([^"]+)"""")
+
+    /** Klíče, které nejsou v `nastaveni`: audit `rucne=`/`posledni=` (volba Z) a stav obnovy mazaný přípravou. */
+    private val mimoSeznam = setOf("rucne", "posledni", "obnova.ceka_volba", "obnova.vylouceno", "zaloha.posledni")
+
+    @Test
+    fun kazdyKlicVKoduJeVSeznamu() {
+        val koren = File("src/commonMain/kotlin")
+        val chybi = koren.walkTopDown().filter { it.isFile && it.extension == "kt" }.flatMap { f ->
+            deklarace.findAll(f.readText()).map { it.groupValues[2] }
+        }.filter { it !in mimoSeznam && !ZnameKliceNastaveni.znamy(it, "1;x") && ZnameKliceNastaveni.PREDPONY.none { p -> it.startsWith(p) } }
+            .toList()
+        assertEquals(emptyList(), chybi, "klíče `nastaveni` mimo ZnameKliceNastaveni")
+    }
+}
