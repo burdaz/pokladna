@@ -113,14 +113,14 @@ private fun ExportPrubehPreview() = Obal {
 @Preview(widthDp = 360, heightDp = 800)
 @Composable
 private fun ExportOverenoPreview() = Obal {
-    val hotovo = StavToku.Hotovo(VysledekToku.Overeno(2027, "3fa81c0e"))
+    val hotovo = StavToku.Hotovo(VysledekToku.Overeno("3fa81c0e"), PrikazExportu.Rocni(2027, 1))
     ExportObsah(stav(), hotovo, neulozeno = false, akce = ExportAkce.Zadne)
 }
 
 @Preview(widthDp = 360, heightDp = 800)
 @Composable
 private fun ExportKartaSdileniPreview() = Obal(tmave = true) {
-    val hotovo = StavToku.Hotovo(VysledekToku.Sdileno(ptatSe = true))
+    val hotovo = StavToku.Hotovo(VysledekToku.Sdileno(ptatSe = true), PrikazExportu.Rocni(2027, 1))
     ExportObsah(stav(), hotovo, neulozeno = false, akce = ExportAkce.Zadne)
 }
 

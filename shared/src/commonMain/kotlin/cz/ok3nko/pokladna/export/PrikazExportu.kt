@@ -59,8 +59,8 @@ enum class CilAkce { ULOZIT, SDILET }
 
 /** Jak tok skončil úspěšně. */
 sealed interface VysledekToku {
-    /** Soubor je zpětně přečtený a shodný s exportem; [otisk8] = prvních 8 znaků SHA-256. */
-    data class Overeno(val rok: Int, val otisk8: String) : VysledekToku
+    /** Soubor je zpětně přečtený a shodný s exportem; [otisk8] = prvních 8 znaků SHA-256 (rok nese příkaz). */
+    data class Overeno(val otisk8: String) : VysledekToku
 
     /** Uloženo a délka souhlasí (neúplný export, uzávěrky). */
     data object Ulozeno : VysledekToku
@@ -128,4 +128,13 @@ sealed interface ChybaToku {
     data object NeplatnyNazev : ChybaToku
 
     data object SdileniSelhalo : ChybaToku
+}
+
+/** Rok příkazu pro texty (u příkazu bez roku `null`); obecná část toku rok nezná. */
+fun PrikazExportu.rokNeboNull(): Int? = when (this) {
+    is PrikazExportu.Rocni -> rok
+
+    is PrikazExportu.RocniNeuplny -> rok
+
+    PrikazExportu.Uzaverky -> null
 }

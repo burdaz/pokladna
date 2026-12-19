@@ -68,6 +68,8 @@ internal class ExportDb(private val core: PokladnaCore) :
     // --- přehled ---
 
     override suspend fun roky(): ExportVysledek<List<RokEvidence>> = osetri {
+        // jako ostatní operace: DB jen pro ověření nic neexportuje (UI ukáže hlášku režimu, docs/40 kap. 4.6)
+        if (core.rezim == RezimDb.JEN_OVERENI) return@osetri ExportVysledek.JenOvereni
         val ted = core.ted()
         val aktualniRok = PragueTime.rok(ted)
         val odlozene = odlozene()

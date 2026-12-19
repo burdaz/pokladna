@@ -5,12 +5,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.export.ExportVysledek
 import cz.ok3nko.pokladna.core.export.RokEvidence
 import cz.ok3nko.pokladna.jadro.Jadro
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,33 +59,39 @@ class ExportViewModel(
     handle: SavedStateHandle,
     private val logger: Logger? = null,
     sdilet: suspend (String) -> Unit = ::sdilejExport,
+    hlavni: CoroutineDispatcher = Dispatchers.Main.immediate,
+    io: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val stav = MutableStateFlow(ExportUiState())
     val uiState: StateFlow<ExportUiState> = stav.asStateFlow()
 
-    val tok: TokUlozeni = TokUlozeni(operace, soubory, viewModelScope, aplikace, handle, sdilet, logger)
+    val tok: TokUlozeni = TokUlozeni(
+        operace,
+        soubory,
+        viewModelScope,
+        aplikace,
+        handle,
+        sdilet,
+        logger,
+        hlavni = hlavni,
+        io = io,
+    )
 
     private val jadroFlow: Flow<Jadro?> = zdroj.stav.map { (it as? StavJadra.Otevreno)?.jadro }.distinctUntilChanged()
 
     init {
         viewModelScope.launch { jadroFlow.collectLatest { j -> if (j == null) bezDb() else nacti(j) } }
-        // po dokončení nebo chybě toku se karty načtou znovu (`overeno` se zapsalo i bez ViewModelu)
+        // po dokončení nebo chybě toku se karty načtou znovu (`overeno` se zapsalo i bez ViewModelu); stejně po
+        // potvrzení sdílení („Ano“ vypne připomenutí a změní stav karty roku)
         viewModelScope.launch {
+            var predchozi: StavToku = tok.stav.value
             tok.stav.drop(1).distinctUntilChanged().collect { s ->
-                if (s is StavToku.Hotovo || s is StavToku.Chyba) obnov()
+                val potvrzeno = s == StavToku.Klid && predchozi == StavToku.Pripravuje
+                if (s is StavToku.Hotovo || s is StavToku.Chyba || potvrzeno) obnov()
+                predchozi = s
             }
         }
-        viewModelScope.launch { soubory.uklidBezpecne() }
-    }
-
-    private suspend fun SouboryExportu.uklidBezpecne() {
-        try {
-            uklid()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            logger?.w { "export uklid vyjimka=${e::class.simpleName}" }
-        }
+        viewModelScope.launch { soubory.uklidBezpecne(logger) }
     }
 
     private fun bezDb() {
@@ -109,6 +118,8 @@ class ExportViewModel(
             ExportVysledek.Chyba(e::class.simpleName ?: "Exception")
         }
         val playground = j.prostredi == EetEnvironment.PLAYGROUND
+        // odložené DB hlásí i jádro při otevření: varování platí i bez jediného roku s čísly dokladů
+        val zUpozorneni = j.upozorneni.value.filterIsInstance<UpozorneniPriOtevreni.OdlozeneDb>().sumOf { it.nazvy.size }
         stav.value = when (v) {
             is ExportVysledek.Ok -> {
                 val roky = v.hodnota.sortedByDescending { it.rok }
@@ -116,7 +127,7 @@ class ExportViewModel(
                     nacita = false,
                     karty = roky.map { KartaRoku(it, stavRoku(it)) },
                     playground = playground,
-                    odlozeneDb = odlozene(roky),
+                    odlozeneDb = odlozene(roky, zUpozorneni),
                 )
             }
 
@@ -125,15 +136,20 @@ class ExportViewModel(
 
             else -> {
                 logger?.w { "export roky ${v::class.simpleName}" }
-                ExportUiState(nacita = false, chyba = ChybaNacteniExportu.CHYBA, playground = playground)
+                ExportUiState(
+                    nacita = false,
+                    chyba = ChybaNacteniExportu.CHYBA,
+                    playground = playground,
+                    odlozeneDb = zUpozorneni,
+                )
             }
         }
     }
 
-    /** −1 (nezjištěno) má přednost před počtem; jinak největší počet. */
-    private fun odlozene(roky: List<RokEvidence>): Int {
+    /** −1 (nezjištěno) má přednost před počtem; jinak největší z počtů v rocích a z upozornění jádra. */
+    private fun odlozene(roky: List<RokEvidence>, zUpozorneni: Int): Int {
         val hodnoty = roky.map { it.odlozeneDb }
-        return if (hodnoty.any { it < 0 }) -1 else hodnoty.maxOrNull() ?: 0
+        return if (hodnoty.any { it < 0 }) -1 else maxOf(hodnoty.maxOrNull() ?: 0, zUpozorneni)
     }
 
     // --- akce karet ---

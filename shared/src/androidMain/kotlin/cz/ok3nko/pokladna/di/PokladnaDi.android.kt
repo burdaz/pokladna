@@ -9,6 +9,7 @@ import cz.ok3nko.pokladna.core.platform.systemoveHodiny
 import cz.ok3nko.pokladna.core.platform.zarizeniTrezor
 import cz.ok3nko.pokladna.export.SouboryExportu
 import cz.ok3nko.pokladna.export.SouboryExportuAndroid
+import cz.ok3nko.pokladna.export.uklidBezpecne
 import cz.ok3nko.pokladna.log.inicializujLogovani
 import cz.ok3nko.pokladna.pozadi.NotifikaceEvidence
 import cz.ok3nko.pokladna.pozadi.PlanovacWorkManager
@@ -16,6 +17,10 @@ import cz.ok3nko.pokladna.pozadi.StavPoprediAndroid
 import cz.ok3nko.pokladna.prostredi.StavStartu
 import cz.ok3nko.pokladna.prostredi.provedStart
 import cz.ok3nko.pokladna.prostredi.vstupyPojistky
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import org.koin.core.Koin
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import org.koin.mp.KoinPlatform
@@ -47,7 +52,19 @@ fun startPokladnaDi(app: Application, dodatecneModuly: List<Module> = emptyList(
             }
         },
     )
-    if (stav is StavStartu.Povoleno) spustPlanovani(KoinPlatform.getKoin())
+    if (stav is StavStartu.Povoleno) {
+        val koin = KoinPlatform.getKoin()
+        spustPlanovani(koin)
+        uklidExportuNaPozadi(koin)
+    }
+}
+
+/** Úklid kopií exportu starších 24 h při startu (vedle `logovani.uklidExporty`); mimo hlavní vlákno, chyba jen do logu. */
+private fun uklidExportuNaPozadi(koin: Koin) {
+    val aplikace = koin.get<CoroutineScope>(NAZEV_SCOPE_APLIKACE)
+    val soubory = koin.get<SouboryExportu>()
+    val logger = koin.getOrNull<Logger>()
+    aplikace.launch(Dispatchers.IO) { soubory.uklidBezpecne(logger) }
 }
 
 /** Platformní vstupy; lambdy se volají až při otevření DB (bez I/O při startu). */

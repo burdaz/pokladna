@@ -9,8 +9,11 @@ import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.seconds
 
 /** Připravený soubor: [prikaz] může nést doplněné id exportu, [stav] je krátký textový stav (docs/41 E6). */
 class PripravenySoubor(val nazev: String, val bajty: ByteArray, val prikaz: PrikazExportu, val stav: String? = null) {
@@ -22,7 +25,8 @@ sealed interface VysledekPripravy {
         override fun toString() = "VysledekPripravy.Ok"
     }
 
-    data class Chyba(val chyba: ChybaToku) : VysledekPripravy
+    /** [prikaz] nese případně doplněné id už založeného exportu, aby opakování nezaložilo další. */
+    data class Chyba(val chyba: ChybaToku, val prikaz: PrikazExportu? = null) : VysledekPripravy
 }
 
 sealed interface VysledekKontroly {
@@ -46,14 +50,22 @@ interface OperaceExportu {
      */
     suspend fun priprav(prikaz: PrikazExportu, predchoziStav: String?): VysledekPripravy
 
-    /** Po zpětném čtení: [nacteno] a [zapsanoDelka] (délka zapsaná do cíle). */
-    suspend fun zkontroluj(prikaz: PrikazExportu, nacteno: ByteArray, zapsanoDelka: Int): VysledekKontroly
+    /**
+     * Po zpětném čtení: [nacteno] a [zapsanoDelka] (délka zapsaná do cíle); [stavPripravy] je stav POSLEDNÍ přípravy
+     * (E4, E6, E7).
+     */
+    suspend fun zkontroluj(
+        prikaz: PrikazExportu,
+        nacteno: ByteArray,
+        zapsanoDelka: Int,
+        stavPripravy: String?,
+    ): VysledekKontroly
 
     /** Má se po sdílení zeptat „Uložili jste soubor mimo telefon?“ (E5). */
     fun sdileniPotvrzuje(prikaz: PrikazExportu): Boolean
 
-    /** Odpověď „Ano“ na kartě po sdílení; `null` = hotovo. */
-    suspend fun potvrdSdileni(prikaz: PrikazExportu): ChybaToku?
+    /** Odpověď „Ano“ na kartě po sdílení ([stavPripravy] poslední přípravy); `null` = hotovo. */
+    suspend fun potvrdSdileni(prikaz: PrikazExportu, stavPripravy: String?): ChybaToku?
 }
 
 /** Paměťový cíl zápisu `core` (volá se postupně po částech, na jednom vlákně). */
@@ -85,8 +97,15 @@ class OperaceExportuCore(
     private fun jadro(): Jadro? = (zdroj.stav.value as? StavJadra.Otevreno)?.jadro
 
     override suspend fun priprav(prikaz: PrikazExportu, predchoziStav: String?): VysledekPripravy {
-        val j = jadro() ?: return VysledekPripravy.Chyba(ChybaToku.DbNedostupna)
-        return bezpecne("priprav", VysledekPripravy.Chyba(ChybaToku.Neocekavana) as VysledekPripravy) {
+        // po obnově procesu se jádro otevírá později než ViewModel: počkat, ne rovnou DbNedostupna
+        val j = jadro() ?: withTimeoutOrNull(CEKANI_NA_DB) {
+            (zdroj.stav.first { it is StavJadra.Otevreno } as StavJadra.Otevreno).jadro
+        } ?: return VysledekPripravy.Chyba(ChybaToku.DbNedostupna)
+        return bezpecne(
+            "priprav",
+            VysledekPripravy.Chyba(ChybaToku.Neocekavana) as VysledekPripravy,
+            VysledekPripravy.Chyba(ChybaToku.PrilisVelky),
+        ) {
             withContext(generovani) {
                 when (prikaz) {
                     is PrikazExportu.Rocni -> pripravRocni(j, prikaz)
@@ -118,14 +137,13 @@ class OperaceExportuCore(
             is ExportVysledek.Ok -> z.hodnota.id
             else -> return VysledekPripravy.Chyba(z.naChybu())
         }
+        // id založeného exportu nese i chyba: opakování nezaloží další export
+        val novy = PrikazExportu.Rocni(prikaz.rok, id)
         val cil = PametovyCil()
         return when (val z = j.export.zapisRocni(id, cil)) {
-            is ExportVysledek.Ok -> {
-                val novy = PrikazExportu.Rocni(prikaz.rok, id)
-                VysledekPripravy.Ok(PripravenySoubor(z.hodnota.nazevSouboru, cil.naPole(), novy))
-            }
+            is ExportVysledek.Ok -> VysledekPripravy.Ok(PripravenySoubor(z.hodnota.nazevSouboru, cil.naPole(), novy))
 
-            else -> VysledekPripravy.Chyba(z.naChybu())
+            else -> VysledekPripravy.Chyba(z.naChybu(), novy)
         }
     }
 
@@ -138,7 +156,12 @@ class OperaceExportuCore(
         else -> VysledekPripravy.Chyba(naChybu())
     }
 
-    override suspend fun zkontroluj(prikaz: PrikazExportu, nacteno: ByteArray, zapsanoDelka: Int): VysledekKontroly =
+    override suspend fun zkontroluj(
+        prikaz: PrikazExportu,
+        nacteno: ByteArray,
+        zapsanoDelka: Int,
+        stavPripravy: String?,
+    ): VysledekKontroly =
         when (prikaz) {
             is PrikazExportu.Rocni -> kontrolaRocni(prikaz, nacteno)
 
@@ -162,7 +185,7 @@ class OperaceExportuCore(
                 when (val v = j.export.overUlozeny(id, nacteno)) {
                     is ExportVysledek.Ok -> {
                         val otisk8 = v.hodnota.otisk.orEmpty().take(OTISK_ZNAKU)
-                        VysledekKontroly.Ok(VysledekToku.Overeno(prikaz.rok, otisk8))
+                        VysledekKontroly.Ok(VysledekToku.Overeno(otisk8))
                     }
 
                     is ExportVysledek.NekonzistentniExport -> VysledekKontroly.Chyba(ChybaToku.UlozenyNeodpovida)
@@ -177,7 +200,7 @@ class OperaceExportuCore(
 
     override fun sdileniPotvrzuje(prikaz: PrikazExportu): Boolean = prikaz is PrikazExportu.Rocni
 
-    override suspend fun potvrdSdileni(prikaz: PrikazExportu): ChybaToku? {
+    override suspend fun potvrdSdileni(prikaz: PrikazExportu, stavPripravy: String?): ChybaToku? {
         val j = jadro()
         val id = (prikaz as? PrikazExportu.Rocni)?.exportId
         return when {
@@ -197,18 +220,21 @@ class OperaceExportuCore(
     }
 
     /** Výjimka z `core` (chyba programu) nesmí shodit aplikaci; do logu jen `simpleName`, výsledek je [pad]. */
-    private suspend fun <T> bezpecne(operace: String, pad: T, blok: suspend () -> T): T = try {
+    private suspend fun <T> bezpecne(operace: String, pad: T, padPamet: T = pad, blok: suspend () -> T): T = try {
         blok()
     } catch (e: CancellationException) {
         throw e
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        val typ = e::class.simpleName ?: "Exception"
+    } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+        // nedostatek paměti při přípravě (až 64 MiB) je „příliš velký“, ne pád; jiná chyba programu (`Error`) se nechá
+        if (e is Error && !jeNedostatekPameti(e)) throw e
+        val typ = e::class.simpleName ?: "Throwable"
         logger?.w { "export $operace vyjimka=$typ" }
-        pad
+        if (jeNedostatekPameti(e)) padPamet else pad
     }
 
     private companion object {
         const val OTISK_ZNAKU = 8
+        val CEKANI_NA_DB = 30.seconds
     }
 }
 

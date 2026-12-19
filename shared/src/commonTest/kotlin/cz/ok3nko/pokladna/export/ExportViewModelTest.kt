@@ -48,6 +48,7 @@ class ExportViewModelTest {
             handle = SavedStateHandle(),
             logger = logger,
             sdilet = {},
+            io = Dispatchers.Unconfined,
         )
         return S(vm, j, soubory)
     }

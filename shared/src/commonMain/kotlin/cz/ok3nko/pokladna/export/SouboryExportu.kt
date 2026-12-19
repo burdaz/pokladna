@@ -1,6 +1,8 @@
 package cz.ok3nko.pokladna.export
 
+import co.touchlab.kermit.Logger
 import io.github.vinceglb.filekit.PlatformFile
+import kotlin.coroutines.cancellation.CancellationException
 
 /** Nejvyšší velikost souboru, který se čte zpět k ověření (64 MiB, docs/35 kap. 7.7). */
 const val LIMIT_64_MIB: Int = 64 * 1024 * 1024
@@ -55,6 +57,17 @@ interface SouboryExportu {
 
     /** Smaže jen soubory (`isFile`) s platným názvem exportu (i `.tmp`) starší 24 h; bez rekurze. */
     suspend fun uklid()
+}
+
+/** Úklid, který nikdy nehodí výjimku (start aplikace, otevření Exportu); chyba jde jen do logu jako `simpleName`. */
+suspend fun SouboryExportu.uklidBezpecne(logger: Logger?) {
+    try {
+        uklid()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        logger?.w { "export uklid vyjimka=${e::class.simpleName}" }
+    }
 }
 
 /** Přípona názvu souboru bez tečky (pro systémový výběr umístění; nikde natvrdo `csv`, docs/41 E2). */

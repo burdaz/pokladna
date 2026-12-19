@@ -66,6 +66,7 @@ fun ExportRoute(
             onZavritNeulozeno = viewModel.tok::zavriNeulozeno,
             onStavEet = onStavEet,
             onProdej = onProdej,
+            onVybratZnovu = viewModel.tok::znovuVybrat,
         )
     }
     ExportObsah(uiState, tok, neulozeno, akce, zvyraznenyRok = viewModel.rokVstup)

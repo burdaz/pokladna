@@ -7,6 +7,7 @@ import cz.ok3nko.pokladna.core.export.NazvyExportu
 import io.github.vinceglb.filekit.AndroidFile
 import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -72,9 +73,8 @@ class SouboryExportuAndroid(
 
     private fun uriNebo(soubor: PlatformFile): Uri? {
         val uri = (soubor.androidFile as? AndroidFile.UriWrapper)?.uri ?: return null
-        val authority = uri.authority
-        val cizi = authority != null && authority != vlastniAuthority && !authority.startsWith("$vlastniAuthority.")
-        return uri.takeIf { it.scheme == "content" && cizi }
+        // authority bez uživatele (`0@host`, pracovní profil): rozhoduje host; prázdný se odmítne
+        return uri.takeIf { it.scheme == "content" && jeCiziAuthority(it.authority, vlastniAuthority) }
     }
 
     private fun typ(e: Throwable): String = e::class.simpleName ?: "Throwable"
@@ -110,7 +110,8 @@ class SouboryExportuAndroid(
         return withContext(Dispatchers.IO) {
             try {
                 val vstup = otevirak.vstup(uri) ?: throw IOException("InputStreamNull")
-                vstup.use { cti(it, limit) }
+                // zrušení se kontroluje po každém bloku: opuštěné (po limitu) čtení se ukončí samo
+                vstup.use { cti(it, limit) { ensureActive() } }
             } catch (e: CancellationException) {
                 throw e
             } catch (@Suppress("SwallowedException") e: OutOfMemoryError) {
@@ -123,11 +124,12 @@ class SouboryExportuAndroid(
         }
     }
 
-    private fun cti(vstup: InputStream, limit: Int): CteniSouboru {
+    private fun cti(vstup: InputStream, limit: Int, kontrolaZruseni: () -> Unit): CteniSouboru {
         val vystup = ByteArrayOutputStream()
         val blok = ByteArray(BLOK)
         var celkem = 0L
         while (true) {
+            kontrolaZruseni()
             val n = vstup.read(blok)
             if (n < 0) break
             celkem += n
@@ -141,10 +143,10 @@ class SouboryExportuAndroid(
         if (!NazvyExportu.jePlatny(nazev)) return VysledekSouboru.NeplatnyNazev
         return withContext(Dispatchers.IO) {
             kopieMutex.withLock {
+                val tmp = File(adresar, "$nazev$PRIPONA_TMP")
                 try {
                     uklidSync()
                     adresar.mkdirs()
-                    val tmp = File(adresar, "$nazev$PRIPONA_TMP")
                     val cil = File(adresar, nazev)
                     tmp.outputStream().use { it.write(bajty) }
                     Files.move(
@@ -159,6 +161,9 @@ class SouboryExportuAndroid(
                 } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
                     logger?.w { "export kopie vyjimka=${typ(e)}" }
                     VysledekSouboru.Chyba(typ(e))
+                } finally {
+                    // po úspěšném přesunu `.tmp` neexistuje; po chybě nebo zrušení nezůstane rozepsaný soubor
+                    tmp.delete()
                 }
             }
         }

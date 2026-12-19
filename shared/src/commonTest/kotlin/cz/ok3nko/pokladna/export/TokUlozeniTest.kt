@@ -57,6 +57,7 @@ class TokUlozeniTest {
             handle = handle,
             sdilet = sdilet ?: { sdilene += it },
             logger = logger,
+            io = Dispatchers.Unconfined,
         )
         return T(tok, j, soubory, handle, sdilene)
     }
@@ -77,6 +78,8 @@ class TokUlozeniTest {
     }
 
     private fun T.chyba(): ChybaToku = assertIs<StavToku.Chyba>(tok.stav.value).chyba
+
+    private fun T.vysledek(): VysledekToku = assertIs<StavToku.Hotovo>(tok.stav.value).vysledek
 
     // --- dialog je jediná autorizace ---
 
@@ -110,7 +113,8 @@ class TokUlozeniTest {
         assertTrue(assertIs<StavToku.VybratUmisteni>(t.tok.stav.value).spusteno)
         t.tok.umisteniVybrano(soubor)
         val hotovo = assertIs<StavToku.Hotovo>(t.tok.stav.value)
-        assertEquals(VysledekToku.Overeno(2027, "3fa81c0e"), hotovo.vysledek)
+        assertEquals(VysledekToku.Overeno("3fa81c0e"), hotovo.vysledek)
+        assertEquals(PrikazExportu.Rocni(2027, 11), hotovo.prikaz)
         assertEquals(listOf("zalozRocni:2027", "zapisRocni:11", "overUlozeny:11"), t.j.export.volani)
         assertTrue(t.j.export.obsah.contentEquals(t.j.export.overene.single()))
         assertEquals(LIMIT_64_MIB, t.soubory.poslednLimit)
@@ -228,7 +232,7 @@ class TokUlozeniTest {
         t.doVyberu(PrikazExportu.RocniNeuplny(2027))
         t.tok.launcherSpusten()
         t.tok.umisteniVybrano(soubor)
-        assertEquals(StavToku.Hotovo(VysledekToku.Ulozeno), t.tok.stav.value)
+        assertEquals(VysledekToku.Ulozeno, t.vysledek())
         assertEquals(listOf("zapisRocniNeuplny:2027"), t.j.export.volani)
     }
 
@@ -253,7 +257,7 @@ class TokUlozeniTest {
         )
         t.tok.launcherSpusten()
         t.tok.umisteniVybrano(soubor)
-        assertEquals(StavToku.Hotovo(VysledekToku.Ulozeno), t.tok.stav.value)
+        assertEquals(VysledekToku.Ulozeno, t.vysledek())
         assertEquals(listOf("zapisUzaverky"), t.j.export.volani)
     }
 
@@ -365,7 +369,7 @@ class TokUlozeniTest {
         assertEquals(listOf("zapisRocni:11"), druhy.j.export.volani)
         druhy.tok.launcherSpusten()
         druhy.tok.umisteniVybrano(soubor)
-        assertEquals(VysledekToku.Overeno(2027, "3fa81c0e"), assertIs<StavToku.Hotovo>(druhy.tok.stav.value).vysledek)
+        assertEquals(VysledekToku.Overeno("3fa81c0e"), assertIs<StavToku.Hotovo>(druhy.tok.stav.value).vysledek)
     }
 
     @Test
@@ -410,7 +414,7 @@ class TokUlozeniTest {
         // do potvrzení dialogu se nic nevolá
         assertTrue(t.j.export.volani.isEmpty())
         t.tok.pokracuj()
-        assertEquals(StavToku.Hotovo(VysledekToku.Sdileno(ptatSe = true)), t.tok.stav.value)
+        assertEquals(VysledekToku.Sdileno(ptatSe = true), t.vysledek())
         assertEquals(1, t.soubory.kopie.size)
         assertEquals(listOf("/cache/export-csv/" + t.soubory.kopie.single().first), t.sdilene)
         assertFalse(t.j.export.volani.any { it.startsWith("potvrd") || it.startsWith("overUlozeny") })
@@ -418,7 +422,7 @@ class TokUlozeniTest {
 
         // přežije smrt procesu
         val po = sestav(handle = handle)
-        assertEquals(StavToku.Hotovo(VysledekToku.Sdileno(ptatSe = true)), po.tok.stav.value)
+        assertEquals(VysledekToku.Sdileno(ptatSe = true), po.vysledek())
         po.tok.potvrdSdileni(ano = true)
         assertEquals(StavToku.Klid, po.tok.stav.value)
         assertEquals(listOf("potvrd:11"), po.j.export.volani)
@@ -441,7 +445,7 @@ class TokUlozeniTest {
             val t = sestav()
             t.tok.zahaj(p, CilAkce.SDILET)
             t.tok.pokracuj()
-            assertEquals(StavToku.Hotovo(VysledekToku.Sdileno(ptatSe = false)), t.tok.stav.value)
+            assertEquals(VysledekToku.Sdileno(ptatSe = false), t.vysledek())
             assertFalse(t.j.export.volani.any { it.startsWith("potvrd") || it.startsWith("overUlozeny") })
             assertEquals(null, t.handle.get<String>("export.faze"))
         }
