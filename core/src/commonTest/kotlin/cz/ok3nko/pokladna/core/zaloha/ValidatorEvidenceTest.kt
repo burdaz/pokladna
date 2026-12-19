@@ -361,11 +361,11 @@ class ValidatorEvidenceTest {
     }
 
     private companion object {
-        /** POK platného tvaru, který v evidenci není. */
-        /** Čas v roce 2100 a v roce 2025 (mimo 2026–2099). */
+        /** Čas v roce 2100 a v roce 2023 (mimo 2026–2099). */
         const val ROK_MIMO = 4_200_000_000L
         const val PRED_ROKEM = 1_700_000_000L
 
+        /** POK platného tvaru, který v evidenci není. */
         const val CIZI_POK = "aaaaaaaa-0000-4000-8000-000000000000-ff"
 
         const val REZERVACE_7 =

@@ -33,6 +33,7 @@ internal class VysledekValidace(val odmitnuti: String?, val casy: VarovaniCasuZa
  *
  * Neprokáže, že důsledně a konzistentně upravená záloha je pravdivá: není podepsaná (docs/43 R2).
  */
+@Suppress("TooManyFunctions") // malé kontroly jednoho pravidla
 internal object ValidatorEvidence {
     /** Pořadí: nejdřív `typeof` a identita, potom vazby; levné počty před čtením Data. */
     private val POCTY: List<PravidloValidatoru> = listOf(
@@ -99,7 +100,7 @@ internal object ValidatorEvidence {
      * Rok v čísle nesmí být pozdější než rok (Praha) času přidělení: číslo vzniká s `pridelen = ted` a rokem z téhož
      * `ted`. Starší rok je legitimní (QR rezervovaná před přelomem roku a zaplacená po něm), proto se jen toleruje.
      */
-    private fun rokyOk(z: ZdrojDb): Boolean = z.rokyCisel()?.all { (rok, od, _) ->
+    private fun rokyOk(z: ZdrojDb): Boolean = z.rokyCisel()?.all { (rok, od) ->
         rok <= PragueTime.rok(od).toLong()
     } == true
 
@@ -114,9 +115,11 @@ internal object ValidatorEvidence {
         val c = z.certifikaty() ?: return PravidloValidatoru.CERTIFIKAT_DER.kod
         return when {
             !c.all { derSedi(it.otisk, it.derHex) } -> PravidloValidatoru.CERTIFIKAT_DER.kod
+
             // alias = prefix prostředí + otisk16 (literály jen v AliasKlice; kontrola-klice K6)
             !c.all { PolitikaProstredi.aliasOdpovida(it.alias, it.otisk, prostredi) } ->
                 PravidloValidatoru.CERTIFIKAT_ALIAS.kod
+
             else -> null
         }
     }
@@ -130,17 +133,17 @@ internal object ValidatorEvidence {
         return der.isNotEmpty() && der[0] == SEQUENCE && delkaDerSedi(der) && soucet(Sha256.digest(der)) == otisk
     }
 
-    @Suppress("ReturnCount") // strážní podmínky tvaru DER
+    /** Délka v DER: krátký tvar (1 B), `0x81 nn` nebo `0x82 nn nn`; celková velikost musí odpovídat. */
     private fun delkaDerSedi(der: ByteArray): Boolean {
-        if (der.size < 2) return false
-        val b = der[1].toInt() and BAJT
-        return when {
-            b < DLOUHA_DELKA -> der.size == 2 + b
-            b == DLOUHA_DELKA + 1 -> der.size > 3 && der.size == 3 + (der[2].toInt() and BAJT)
-            b == DLOUHA_DELKA + 2 -> der.size > 4 &&
-                der.size == 4 + ((der[2].toInt() and BAJT) shl 8 or (der[3].toInt() and BAJT))
-            else -> false
+        val b = der.getOrNull(1)?.toInt()?.and(BAJT) ?: return false
+        val pocetBajtuDelky = if (b < DLOUHA_DELKA) 0 else b - DLOUHA_DELKA
+        val hlavicka = 2 + pocetBajtuDelky
+        val delka = if (pocetBajtuDelky == 0) {
+            b
+        } else {
+            (2 until hlavicka).fold(0) { acc, i -> (acc shl BITU_V_BAJTU) or (der.getOrElse(i) { 0 }.toInt() and BAJT) }
         }
+        return pocetBajtuDelky <= MAX_BAJTU_DELKY && der.size == hlavicka + delka
     }
 
     private fun soucet(b: ByteArray) = b.joinToString("") { (it.toInt() and BAJT).toString(HEX).padStart(2, '0') }
@@ -178,6 +181,8 @@ internal object ValidatorEvidence {
     private const val SEQUENCE: Byte = 0x30
     private const val BAJT = 0xFF
     private const val DLOUHA_DELKA = 0x80
+    private const val BITU_V_BAJTU = 8
+    private const val MAX_BAJTU_DELKY = 2
     private const val HEX = 16
     private const val MEZNI_DOBA_MS = 2000L
 }

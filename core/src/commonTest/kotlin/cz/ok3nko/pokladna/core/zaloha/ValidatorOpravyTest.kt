@@ -62,7 +62,8 @@ class ValidatorOpravyTest {
             ),
             Podvrh(
                 "pok_shoda",
-                "UPDATE pokus_odeslani SET stav = 'PRIJATO', duvod = NULL, pok = (SELECT pok FROM trzba WHERE id = 1), " +
+                "UPDATE pokus_odeslani SET stav = 'PRIJATO', duvod = NULL, " +
+                    "pok = (SELECT pok FROM trzba WHERE id = 1), " +
                     "dat_prij = $CAS_ZALOHY, test = 1, podpis_overen = 1 WHERE id = 2",
                 "UPDATE trzba SET stav_eet = 'POTVRZENA', pok = (SELECT pok FROM trzba WHERE id = 1), " +
                     "dat_prij = $CAS_ZALOHY WHERE id = 2",
@@ -111,7 +112,7 @@ class ValidatorOpravyTest {
             ),
             Podvrh("udalost_cert_rez", vlozUdalost("ZASAH_BLOKACE", "blokace=CERTIFIKAT_ODMITNUT;pokus=999999999")),
             Podvrh("udalost_cert_rez", vlozUdalost("ZASAH_ODMITNUTA", "trzba=1;pokus=999999999")),
-            Podvrh("qr_restart_vazba",vlozUdalost("QR_PO_RESTARTU", "porad=2700000001;puvodni=9999999999")),
+            Podvrh("qr_restart_vazba", vlozUdalost("QR_PO_RESTARTU", "porad=2700000001;puvodni=9999999999")),
             Podvrh(
                 "typeof_ostatni",
                 "UPDATE polozka SET cena_jednotkova = 'abc' WHERE trzba_id = 2",

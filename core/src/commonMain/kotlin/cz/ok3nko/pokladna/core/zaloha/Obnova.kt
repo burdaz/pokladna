@@ -23,8 +23,8 @@ interface ObnovaZalohy {
 
     /**
      * Před použitím ověřené kopie (Z3b): znovu spočítá SHA-256 a velikost `….obnova.tmp` a porovná je s manifestem;
-     * [token] musí být z posledního úspěšného [nacti] (jiný nebo zastaralý = [ObnovaVysledek.NeplatnyFormat]`("token")`).
-     * Při neshodě se kopie zahodí. Volá se těsně před přípravou a výměnou, ne dřív.
+     * [token] musí být z posledního úspěšného [nacti] (jiný nebo zastaralý = [ObnovaVysledek.NeplatnyFormat]
+     * `("token")`). Při neshodě se kopie zahodí. Volá se těsně před přípravou a výměnou, ne dřív.
      */
     suspend fun overitKopii(token: TokenObnovy): ObnovaVysledek<Unit>
 
@@ -136,8 +136,8 @@ class NahledQr(val poradCis: String, val castkaQr: Long?, val celkem: Long?) {
  * @param idZalohy `id` z manifestu (rozpozná opakovanou obnovu)
  * @param vytvoreno čas zálohy, epoch s; [stariS] = stáří vůči času telefonu (nezáporné)
  * @param vyloucenaZ dvojice `(rok, Z)` z trezoru zálohy (`trezor=`) i z `ciselna_rada` zálohy (Z > 0). Z3b z nich
- *   při volbě nového Z vyloučí ty z **letošního** roku; [trezorNedostupny] = trezor při záloze nebyl dostupný, vyloučení
- *   je neúplné
+ *   při volbě nového Z vyloučí ty z **letošního** roku (u PRODUKCE i Z pokladny zálohy); [trezorNedostupny] = trezor
+ *   při záloze nebyl dostupný, vyloučení je neúplné
  * @param token ověřená kopie pro [ObnovaZalohy.overitKopii]
  * @param varovani varování náhledu; vždy [VarovaniNahledu.PRODEJE_PO_ZALOZE] a [VarovaniNahledu.STARY_TELEFON]
  */

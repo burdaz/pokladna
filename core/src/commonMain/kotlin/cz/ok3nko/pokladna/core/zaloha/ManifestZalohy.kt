@@ -103,7 +103,7 @@ internal class ManifestZalohy(
 
         private val HLAVICKA = Regex("^POKLADNA-ZALOHA ([0-9]{1,9})(\n|$)")
 
-        /** Číslo verze formátu z hlavičky `POKLADNA-ZALOHA <n>` (jen prvních 40 bajtů, bez další kontroly); jinak `null`. */
+        /** Číslo verze formátu z hlavičky `POKLADNA-ZALOHA <n>` (jen prvních 40 bajtů); jinak `null`. */
         fun verzeFormatu(bajty: ByteArray): Int? =
             HLAVICKA.find(bajty.take(HLAVICKA_BAJTU).toByteArray().decodeToString())?.groupValues?.get(1)?.toIntOrNull()
 

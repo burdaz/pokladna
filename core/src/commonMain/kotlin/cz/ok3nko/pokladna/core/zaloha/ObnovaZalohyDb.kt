@@ -34,13 +34,14 @@ private class Konec(val vysledek: ObnovaVysledek<Nothing>) : RuntimeException("O
  * [ValidatorEvidence] (další spojení a rozpočet) → náhled. Rozpočet každého čtení odvozuje [CteniZdroje.rozpocet] od
  * velikosti DB. Log: jen název kontroly a `simpleName`.
  */
+@Suppress("TooManyFunctions") // kroky obnovy jako malé metody
 internal class ObnovaZalohyDb(
     private val u: UlozisteDb,
     private val prostredi: EetEnvironment,
     private val hodiny: Hodiny,
     private val verzeAplikace: Int,
     private val log: Logger?,
-    /** Testy: pevný rozpočet jednoho zpevněného čtení v ms; produkce `null` = [CteniZdroje.rozpocet] podle velikosti DB. */
+    /** Testy: pevný rozpočet jednoho čtení v ms; produkce `null` = [CteniZdroje.rozpocet] podle velikosti DB. */
     private val rozpocetMs: Long? = null,
 ) : ObnovaZalohy {
     private val stav = ZamekUloziste.pro(u, prostredi)
@@ -97,12 +98,20 @@ internal class ObnovaZalohyDb(
     /** Znovu spočítá SHA-256 a velikost kopie proti manifestu; neshoda nebo cizí token = kopie se zahodí. */
     private fun overKopii(token: TokenObnovy): ObnovaVysledek<Unit> {
         val o = stav.overena
-        if (o == null || o !== token.overena) return ObnovaVysledek.NeplatnyFormat("token")
-        val otisk = u.baleni.otiskSouboru(o.tmp)
-        if (otisk.sha256 == o.manifest.dbSha256 && otisk.bajtu == o.manifest.dbBajtu) return ObnovaVysledek.Ok(Unit)
-        stav.overena = null
-        smazTmp()
-        return ObnovaVysledek.NeplatnyFormat("sha")
+        val shoda = o != null && o === token.overena && u.baleni.otiskSouboru(o.tmp).let {
+            it.sha256 == o.manifest.dbSha256 && it.bajtu == o.manifest.dbBajtu
+        }
+        return when {
+            shoda -> ObnovaVysledek.Ok(Unit)
+
+            o == null || o !== token.overena -> ObnovaVysledek.NeplatnyFormat("token")
+
+            else -> {
+                stav.overena = null
+                smazTmp()
+                ObnovaVysledek.NeplatnyFormat("sha")
+            }
+        }
     }
 
     private fun smazTmp() {
@@ -120,7 +129,7 @@ internal class ObnovaZalohyDb(
         smazTmp()
         stav.overena = null
         val baleni = u.baleni
-        // 0) verze formátu z manifestu dřív než přísná kontrola: budoucí formát (i s jinou strukturou ZIPu) = novější verze
+        // 0) verze formátu z manifestu dřív než přísná kontrola: budoucí formát (i s jinou strukturou ZIPu)
         val verzeFormatu = baleni.prvniManifest(zip)?.let(ManifestZalohy::verzeFormatu)
         if (verzeFormatu != null && verzeFormatu > LimityZalohy.VERZE_FORMATU) konec(ObnovaVysledek.NovejsiVerze)
         // 1) celý ZIP: přesné položky, limity z reálných bajtů, CRC; SHA-256 DB pro porovnání s manifestem

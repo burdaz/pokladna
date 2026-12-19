@@ -117,12 +117,8 @@ internal class QrZdroje(val poradCis: String, val castkaQr: Long?, val celkem: L
  */
 internal class CteniZdroje(private val u: UlozisteDb) {
     /** Otevře zpevněné spojení nad [n], předá [blok] a spojení zavře. */
-    fun <T> otevri(
-        n: NazevSouboru,
-        immutable: Boolean,
-        rozpocetMs: Long = ROZPOCET_MS,
-        blok: (ZdrojDb) -> T,
-    ): T = u.otevriNeduveryhodnou(n, immutable, rozpocetMs).use { blok(ZdrojDb(it)) }
+    fun <T> otevri(n: NazevSouboru, immutable: Boolean, rozpocetMs: Long = ROZPOCET_MS, blok: (ZdrojDb) -> T): T =
+        u.otevriNeduveryhodnou(n, immutable, rozpocetMs).use { blok(ZdrojDb(it)) }
 
     /**
      * `SnimekZalohy.over` (integrita, cizí klíče, prostředí, režim) nad **zpevněným** spojením s vlastním rozpočtem
@@ -175,8 +171,8 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
     }
 
     /**
-     * Časy po [mez] (mez = čas zálohy + 5 min): počet záznamů s pozdějším časem vzniku, odeslání nebo auditu a s `dat_prij`
-     * víc než 24 h po pokusu, a nejpozdější z těchto časů. Jen **varování** (docs/43 kap. 2.7), nic se neodmítá.
+     * Časy po [mez] (mez = čas zálohy + 5 min): počet záznamů s pozdějším časem vzniku, odeslání nebo auditu a s
+     * `dat_prij` víc než 24 h po pokusu, a nejpozdější z těchto časů. Jen **varování** (docs/43 kap. 2.7).
      */
     fun casyPoZaloze(mez: Long): VarovaniCasuZalohy? {
         val r = c.dotaz(
@@ -192,10 +188,10 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
                 "AND dat_prij > coalesce(ukonceno, dat_odesl) + 86400)",
             mez,
             mez,
-        ).singleOrNull() ?: return null
-        val pocet = r[0]?.toLongOrNull() ?: return null
-        val nejpozdeji = r[1]?.toLongOrNull()
-        return if (pocet > 0 && nejpozdeji != null) VarovaniCasuZalohy(pocet, nejpozdeji) else null
+        ).singleOrNull()
+        val pocet = r?.get(0)?.toLongOrNull()
+        val nejpozdeji = r?.get(1)?.toLongOrNull()
+        return if (pocet != null && pocet > 0 && nejpozdeji != null) VarovaniCasuZalohy(pocet, nejpozdeji) else null
     }
 
     /** Počet porušení pravidla [p] (`0` = v pořádku; nečitelný výsledek = nejvyšší hodnota). */
@@ -371,7 +367,8 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
                     "AND t.duvod_bez_vazby IS NOT NULL AND t.puvodni_porad_cis IS NOT NULL AND NOT (" +
                     "length(CAST(t.puvodni_porad_cis AS BLOB)) = length(t.puvodni_porad_cis) AND " +
                     "((t.duvod_bez_vazby = 'JINE_ZARIZENI' AND length(t.puvodni_porad_cis) BETWEEN 1 AND 25 " +
-                    "AND t.puvodni_porad_cis NOT GLOB '*[^0-9a-zA-Z.,:;/#_ -]*' AND t.puvodni_porad_cis != t.porad_cis " +
+                    "AND t.puvodni_porad_cis NOT GLOB '*[^0-9a-zA-Z.,:;/#_ -]*' " +
+                    "AND t.puvodni_porad_cis != t.porad_cis " +
                     "AND NOT EXISTS (SELECT 1 FROM cislo_dokladu k WHERE k.porad_cis = t.puvodni_porad_cis)) " +
                     "OR (t.duvod_bez_vazby = 'PRODEJ_NEDOSTUPNY' AND length(t.puvodni_porad_cis) = 10 " +
                     "AND t.puvodni_porad_cis NOT GLOB '*[^0-9]*' AND t.puvodni_porad_cis != t.porad_cis)) " +
@@ -380,7 +377,7 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
             )
 
             PravidloValidatoru.UDALOST_CERT_REZ -> c.dotaz(
-                // řez `pokus=` (aktivace certifikátu, opakovaný import, zásah u blokace i odmítnuté tržby) ≤ max(id) pokusů
+                // řez `pokus=` (aktivace, opakovaný import, zásah u blokace i odmítnuté tržby) ≤ max(id) pokusů
                 "SELECT count(*) FROM udalost u WHERE (u.typ IN ('CERTIFIKAT_AKTIVACE', 'ZASAH_BLOKACE', " +
                     "'ZASAH_ODMITNUTA') OR (u.typ = 'CERTIFIKAT_IMPORT' " +
                     "AND instr(u.detail, ';opakovany=1;') > 0)) AND NOT coalesce(instr(u.detail, ';pokus=') > 0 " +
@@ -396,9 +393,11 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
                     "WHERE c.porad_cis = substr(u.detail, 17) AND c.ucel = 'QR')) " +
                     // porad=<10>;puvodni=<10>: porad je POUZITO s tržbou, puvodni je propadlé QR (NEDOKONCENO)
                     "OR (length(u.detail) = 35 AND u.detail GLOB 'porad=' || '[0-9][0-9][0-9][0-9][0-9]" +
-                    "[0-9][0-9][0-9][0-9][0-9]' || ';puvodni=' || '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]' " +
+                    "[0-9][0-9][0-9][0-9][0-9]' || ';puvodni=' || " +
+                    "'[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]' " +
                     "AND EXISTS (SELECT 1 FROM cislo_dokladu c WHERE c.porad_cis = substr(u.detail, 7, 10) " +
-                    "AND c.stav = 'POUZITO') AND EXISTS (SELECT 1 FROM trzba t WHERE t.porad_cis = substr(u.detail, 7, 10)) " +
+                    "AND c.stav = 'POUZITO') " +
+                    "AND EXISTS (SELECT 1 FROM trzba t WHERE t.porad_cis = substr(u.detail, 7, 10)) " +
                     "AND EXISTS (SELECT 1 FROM cislo_dokladu c WHERE c.porad_cis = substr(u.detail, -10) " +
                     "AND c.ucel = 'QR' AND c.stav = 'PROPADLO' AND c.duvod_propadnuti = 'NEDOKONCENO')) " +
                     // odmitnuto;puvodni=<10>
@@ -473,23 +472,24 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
                 // max(id) (řádky se nemažou, rollback čítač nevrací); jinak by po obnově nešlo prodávat
                 "SELECT (SELECT count(*) FROM sqlite_sequence WHERE name = 'trzba' AND (typeof(seq) != 'integer' " +
                     "OR seq > (SELECT coalesce(max(id), 0) FROM trzba) + 1000000)) " +
-                    "+ (SELECT count(*) FROM sqlite_sequence WHERE name = 'pokus_odeslani' " +
-                    "AND (typeof(seq) != 'integer' OR seq > (SELECT coalesce(max(id), 0) FROM pokus_odeslani) + 1000000)) " +
-                    "+ (SELECT count(*) FROM sqlite_sequence WHERE name = 'udalost' " +
-                    "AND (typeof(seq) != 'integer' OR seq > (SELECT coalesce(max(id), 0) FROM udalost) + 1000000)) " +
-                    "+ (SELECT count(*) FROM sqlite_sequence WHERE name = 'certifikat' " +
-                    "AND (typeof(seq) != 'integer' OR seq > (SELECT coalesce(max(id), 0) FROM certifikat) + 1000000)) " +
-                    "+ (SELECT count(*) FROM sqlite_sequence WHERE name = 'uzaverka' " +
-                    "AND (typeof(seq) != 'integer' OR seq > (SELECT coalesce(max(id), 0) FROM uzaverka) + 1000000)) " +
-                    "+ (SELECT count(*) FROM sqlite_sequence WHERE name = 'vydana_uctenka' " +
-                    "AND (typeof(seq) != 'integer' " +
-                    "OR seq > (SELECT coalesce(max(id), 0) FROM vydana_uctenka) + 1000000)) " +
-                    "+ (SELECT count(*) FROM sqlite_sequence WHERE name = 'export_dat' " +
-                    "AND (typeof(seq) != 'integer' OR seq > (SELECT coalesce(max(id), 0) FROM export_dat) + 1000000)) " +
-                    "+ (SELECT count(*) FROM sqlite_sequence WHERE name = 'polozka' " +
-                    "AND (typeof(seq) != 'integer' OR seq > (SELECT coalesce(max(id), 0) FROM polozka) + 1000000)) " +
-                    "+ (SELECT count(*) FROM sqlite_sequence WHERE name = 'predvolba' " +
-                    "AND (typeof(seq) != 'integer' OR seq > (SELECT coalesce(max(id), 0) FROM predvolba) + 1000000))",
+                    "+ (SELECT count(*) FROM sqlite_sequence WHERE name = 'pokus_odeslani' AND " +
+                    "(typeof(seq) != 'integer' OR seq > " +
+                    "(SELECT coalesce(max(id), 0) FROM pokus_odeslani) + 1000000)) " +
+                    "+ (SELECT count(*) FROM sqlite_sequence WHERE name = 'udalost' AND " +
+                    "(typeof(seq) != 'integer' OR seq > (SELECT coalesce(max(id), 0) FROM udalost) + 1000000)) " +
+                    "+ (SELECT count(*) FROM sqlite_sequence WHERE name = 'certifikat' AND " +
+                    "(typeof(seq) != 'integer' OR seq > (SELECT coalesce(max(id), 0) FROM certifikat) + 1000000)) " +
+                    "+ (SELECT count(*) FROM sqlite_sequence WHERE name = 'uzaverka' AND " +
+                    "(typeof(seq) != 'integer' OR seq > (SELECT coalesce(max(id), 0) FROM uzaverka) + 1000000)) " +
+                    "+ (SELECT count(*) FROM sqlite_sequence WHERE name = 'vydana_uctenka' AND " +
+                    "(typeof(seq) != 'integer' OR seq > " +
+                    "(SELECT coalesce(max(id), 0) FROM vydana_uctenka) + 1000000)) " +
+                    "+ (SELECT count(*) FROM sqlite_sequence WHERE name = 'export_dat' AND " +
+                    "(typeof(seq) != 'integer' OR seq > (SELECT coalesce(max(id), 0) FROM export_dat) + 1000000)) " +
+                    "+ (SELECT count(*) FROM sqlite_sequence WHERE name = 'polozka' AND " +
+                    "(typeof(seq) != 'integer' OR seq > (SELECT coalesce(max(id), 0) FROM polozka) + 1000000)) " +
+                    "+ (SELECT count(*) FROM sqlite_sequence WHERE name = 'predvolba' AND " +
+                    "(typeof(seq) != 'integer' OR seq > (SELECT coalesce(max(id), 0) FROM predvolba) + 1000000))",
             )
 
             PravidloValidatoru.NEVEROHODNY_CAS_ID -> c.dotaz(
@@ -564,16 +564,23 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
             "SELECT substr(alias, 1, 40), substr(otisk_sha256, 1, 64), substr(hex(der), 1, 16400) " +
                 "FROM certifikat LIMIT 51",
         )
-        if (r.size > MAX_CERTIFIKATU) return null // 51 řádků = víc než povoleno
-        return r.map { CertZdroje(it.getOrNull(0) ?: return null, it.getOrNull(1) ?: return null, it.getOrNull(2) ?: return null) }
+        // 51 řádků = víc než povoleno; chybějící hodnota (NULL) řádek zahodí, takže počet nesedí
+        val certy = r.mapNotNull { v ->
+            val sloupce = v.filterNotNull()
+            if (sloupce.size == POCET_SLOUPCU_CERT) CertZdroje(sloupce[0], sloupce[1], sloupce[2]) else null
+        }
+        return certy.takeIf { r.size <= MAX_CERTIFIKATU && it.size == r.size }
     }
 
-    /** Roky čísel dokladů s nejdřívějším a nejpozdějším časem přidělení `(rok, min, max)`; nejvýš 100 roků. */
-    fun rokyCisel(): List<Triple<Long, Long, Long>>? = c.dotaz(
-        "SELECT rok, min(pridelen), max(pridelen) FROM cislo_dokladu GROUP BY rok LIMIT 100",
-    ).map { r ->
-        val i = r.iterator()
-        Triple(i.next()?.toLongOrNull() ?: return null, i.next()?.toLongOrNull() ?: return null, i.next()?.toLongOrNull() ?: return null)
+    /** Roky čísel dokladů s nejdřívějším časem přidělení `(rok, min)`; nejvýš 100 roků, `null` = nečitelné. */
+    fun rokyCisel(): List<Pair<Long, Long>>? {
+        val r = c.dotaz("SELECT rok, min(pridelen) FROM cislo_dokladu GROUP BY rok LIMIT 100")
+        val roky = r.mapNotNull { v ->
+            val rok = v.getOrNull(0)?.toLongOrNull()
+            val od = v.getOrNull(1)?.toLongOrNull()
+            if (rok != null && od != null) rok to od else null
+        }
+        return roky.takeIf { it.size == r.size }
     }
 
     /** Počet všech tržeb (porovnává se s počtem skutečně zkontrolovaných). */
@@ -656,6 +663,7 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
 
         /** Nejvýš tolik certifikátů (jinak zdroj odmítnut). */
         const val MAX_CERTIFIKATU = 50
+        private const val POCET_SLOUPCU_CERT = 3
 
         /** Sloupce řádku schématu: `type, name, tbl_name, sql` a příznak příliš dlouhého `sql`. */
         private const val SLOUPCU_SCHEMATU = 5

@@ -26,6 +26,7 @@ import kotlin.uuid.Uuid
  * naráz a `uklid()` nikdy nesmaže rozdělaný snímek. Nic v DB neměníme, jen `nastaveni.zaloha.posledni`.
  * Log: jen název selhané kontroly a `simpleName` výjimky, nikdy cesta, název cíle, otisk ani manifest.
  */
+@Suppress("TooManyFunctions") // kroky vytvoření zálohy jako malé metody
 internal class ZalohaDb(
     private val core: PokladnaCore,
     /** Testy: obal balení (porucha, pozastavení); produkce `UlozisteDb.baleni`. */
