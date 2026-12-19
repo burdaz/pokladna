@@ -99,10 +99,10 @@
     <string name="notice_damage_repeated">Databáze opakovaně hlásí problém. Pošlete log podpoře.</string>
     <string name="notice_damage_unconfirmed">Databáze hlásila problém, ale nic nebylo ztraceno.</string>
     <plurals name="queue_future">
-        <item quantity="one">%1$d tržba má čas v budoucnosti (hodiny byly napřed), odešle se.</item>
-        <item quantity="few">%1$d tržby mají čas v budoucnosti (hodiny byly napřed), odešlou se.</item>
-        <item quantity="many">%1$d tržeb má čas v budoucnosti (hodiny byly napřed), odešlou se.</item>
-        <item quantity="other">%1$d tržeb má čas v budoucnosti (hodiny byly napřed), odešlou se.</item>
+        <item quantity="one">%1$d tržba má čas v budoucnosti (hodiny byly napřed).</item>
+        <item quantity="few">%1$d tržby mají čas v budoucnosti (hodiny byly napřed).</item>
+        <item quantity="many">%1$d tržeb má čas v budoucnosti (hodiny byly napřed).</item>
+        <item quantity="other">%1$d tržeb má čas v budoucnosti (hodiny byly napřed).</item>
     </plurals>
     <plurals name="notice_interrupted_attempts">
         <item quantity="one">Odesílání bylo přerušeno u %1$d tržby, odešle se znovu.</item>
@@ -181,7 +181,7 @@
 
     <!-- Stav EET -->
     <string name="eet_status_title">Stav EET</string>
-    <string name="eet_counts">Čeká %1$d · Odmítnuto %2$d · Přes 24 h %3$d · V budoucnu %4$d</string>
+    <string name="eet_counts">Čeká %1$d · Odmítnuto %2$d · Čeká přes 24 h %3$d · V budoucnu %4$d</string>
     <string name="eet_last_accepted">Poslední přijetí: %1$s</string>
     <string name="eet_last_accepted_none">Zatím nic přijato.</string>
     <string name="eet_time_unverified">Čas zatím neověřen.</string>

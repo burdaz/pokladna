@@ -4,6 +4,7 @@ import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.cas.PasmoCasu
 import cz.ok3nko.pokladna.core.cas.StavCasu
+import cz.ok3nko.pokladna.core.fronta.AktivitaFronty
 import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.core.fronta.StavFronty
 
@@ -33,6 +34,8 @@ sealed interface PruhProdeje {
         val podpisAutomatPo: Long? = null,
         /** Tržby s časem v budoucnosti (hodiny byly napřed); v [po24h] už nejsou (viz [cekajiciPres24h]). */
         val vBudoucnosti: Int = 0,
+        /** Blokace (i nezobrazená v pruhu) nebo vypnutá fronta: text 48 h nesmí tvrdit „odesílá se dál“. */
+        val odesilaniStoji: Boolean = blokace != null,
     ) : PruhProdeje {
         val maDuvod: Boolean get() = blokace != null || odmitnute + po24h + po48h + opakovana8 + vBudoucnosti > 0
     }
@@ -108,6 +111,7 @@ private fun pruhy(v: VstupPripravenosti): List<PruhProdeje> = buildList {
         f.opakovana8,
         f.podpisAutomatPo,
         f.vBudoucnosti,
+        odesilaniStoji = f.blokace.isNotEmpty() || f.aktivni is AktivitaFronty.Neaktivni,
     )
     if (pruh.maDuvod) add(pruh)
     pruhCasu(v.cas)?.let { add(it) }

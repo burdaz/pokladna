@@ -143,8 +143,7 @@ private fun PruhFronty(p: PruhProdeje.Fronta) {
         StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.queue_rejected, p.odmitnute))
     }
     if (p.po48h > 0) {
-        // při blokaci se neodesílá: bez dovětku „odesílá se dál“
-        val text = if (p.blokace == null) Res.string.queue_over_48h else Res.string.queue_over_48h_blocked
+        val text = if (p.odesilaniStoji) Res.string.queue_over_48h_blocked else Res.string.queue_over_48h
         StavovyPruh(UrovenStavu.CHYBA, stringResource(text, p.po48h))
     }
     if (p.po24h > 0) {

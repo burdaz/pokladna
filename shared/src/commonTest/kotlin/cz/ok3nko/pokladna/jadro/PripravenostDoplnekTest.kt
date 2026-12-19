@@ -2,10 +2,13 @@ package cz.ok3nko.pokladna.jadro
 
 import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.cas.StavCasu
+import cz.ok3nko.pokladna.core.fronta.AktivitaFronty
 import cz.ok3nko.pokladna.core.fronta.Blokace
+import cz.ok3nko.pokladna.core.fronta.DuvodNeaktivity
 import cz.ok3nko.pokladna.core.fronta.StavFronty
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PripravenostDoplnekTest {
@@ -41,6 +44,17 @@ class PripravenostDoplnekTest {
         ).pruhy.single() as PruhProdeje.Fronta
         assertEquals(3, smes.po24h)
         assertEquals(2, smes.po48h)
+    }
+
+    /** „Odesílá se dál“ neplatí při vypnuté frontě ani při blokaci, kterou pruh sám neukazuje. */
+    @Test
+    fun stojiciOdesilaniPoznaPruh48h() {
+        val ceka = StavFronty.POCATECNI.copy(cekajici = 1, po24h = 1, po48h = 1)
+        fun stoji(f: StavFronty) = p(f).pruhy.filterIsInstance<PruhProdeje.Fronta>().single().odesilaniStoji
+        assertFalse(stoji(ceka))
+        assertTrue(stoji(ceka.copy(aktivni = AktivitaFronty.Neaktivni(DuvodNeaktivity.CHYBA))))
+        assertTrue(stoji(ceka.copy(blokace = setOf(Blokace.PROSTREDI_NEPOVOLENO))))
+        assertTrue(stoji(ceka.copy(blokace = setOf(Blokace.SYSTEMOVA))))
     }
 
     @Test
