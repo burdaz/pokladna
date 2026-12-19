@@ -4,16 +4,17 @@
     <string name="data_row_title">Údaje pokladny</string>
     <string name="data_row_hint">EIČ, evidenční jednotka a ID pokladny</string>
     <string name="data_row_values">EIČ %1$s\nEvidenční jednotka %2$d\nID pokladny %3$s</string>
-    <string name="cert_row_valid">Platí do %1$s</string>
+    <string name="cert_row_valid">Platnost do %1$s</string>
     <string name="data_unit_hint">Číslo opište z DIS+. Záměnu za jiné platné číslo aplikace ani test spojení nepozná.</string>
     <string name="data_load_failed">Uložené údaje se nepodařilo načíst. Nic se nezměnilo.</string>
     <string name="data_change_title">Změnit údaje pokladny?</string>
     <string name="data_change_line">%1$s: %2$s → %3$s</string>
-    <string name="data_change_effect">Nové údaje platí pro další tržby. Čekající tržby se odešlou s původními údaji, odeslané se nezmění.</string>
+    <string name="data_change_effect">Nové údaje platí pro další tržby. Čekající tržby se odešlou s původními údaji. Odeslané ani odmítnuté se nezmění.</string>
+    <string name="data_change_same_payer">Měnit EIČ lze jen u téhož poplatníka (DIČ ↔ rodné číslo). Jiný poplatník znamená novou evidenci.</string>
     <string name="data_change_unique">Stejné ID pokladny nesmí mít v téže evidenční jednotce jiný telefon.</string>
     <string name="data_change_confirm">Změnit</string>
     <string name="data_cert_offer_title">Nahrát nový certifikát?</string>
-    <string name="data_cert_offer_text">EIČ je změněné, certifikát má zatím původní. Dokud nový nemáte, tržby se podepisují dosavadním a test spojení hlásí rozdíl EIČ.</string>
+    <string name="data_cert_offer_text">Certifikát má jiné EIČ než pokladna. Dokud nový nemáte, tržby se podepisují dosavadním a test spojení hlásí rozdíl EIČ. Je-li EIČ překlep, opravte ho v Údajích pokladny.</string>
     <string name="data_cert_offer_yes">Nahrát certifikát</string>
     <string name="data_cert_offer_later">Později</string>
 </resources>

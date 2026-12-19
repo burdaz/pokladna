@@ -255,6 +255,8 @@ class OnboardingViewModel(
     fun zmenIdPokl(v: String) = zmen { it.copy(idPokl = v.trim()) }
 
     private fun zmen(f: (FormularUdaju) -> FormularUdaju) {
+        // během načítání by se vstup přepsal, během ukládání by se lišil od ukládaných údajů
+        if (_stav.value.prace) return
         // potvrzená varování patřila k předchozím hodnotám: po změně pole se potvrzují znovu
         potvrzena = emptySet()
         _stav.update { it.copy(formular = f(it.formular), chybnaPole = emptySet(), vysledek = null) }
@@ -290,9 +292,20 @@ class OnboardingViewModel(
         uloz()
     }
 
-    /** Událost „hotovo“ byla zpracována (návrat zpět na krok ji nespustí znovu). */
+    /**
+     * Událost „hotovo“ byla zpracována (návrat zpět na krok ji nespustí znovu). Při návratu se údaje načtou znovu
+     * z DB, mezitím je mohla změnit jiná obrazovka; volba čísla zařízení už založené pokladny se neukazuje.
+     */
     fun hotovoSpotrebovano() {
-        _stav.update { it.copy(hotovo = false, nabidnoutCertifikat = false) }
+        predvyplneno = false
+        _stav.update {
+            it.copy(
+                hotovo = false,
+                nabidnoutCertifikat = false,
+                faze = FazeUdaju.FORMULAR,
+                zarizeni = ZarizeniUiState(),
+            )
+        }
     }
 
     private fun zmeny(a: UdajePokladny, b: UdajePokladny): List<ZmenaUdaje> = buildList {

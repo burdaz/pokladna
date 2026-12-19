@@ -142,11 +142,31 @@ class UpravaUdajuTest {
         val vm = OnboardingViewModel(zdroj, Random(1))
         vm.nactiUdaje()
         assertTrue(vm.stav.value.prace)
+        vm.zmenEic("CZ87654321")
+        assertEquals("", vm.stav.value.formular.eic, "vstup během načítání by se přepsal")
         vm.uloz()
+        assertTrue(vm.stav.value.chybnaPole.isEmpty(), "během načítání se uložení ani nezkusí")
         zdroj.stavFlow.value = StavJadra.Otevreno(j)
         assertTrue(vm.stav.value.uprava)
         assertFalse(vm.stav.value.prace)
-        assertTrue(j.konfigurace.zalozeno.isEmpty())
+        assertEquals(EIC, vm.stav.value.formular.eic)
+        assertTrue(j.konfigurace.zalozeno.isEmpty() && j.konfigurace.upraveno.isEmpty())
+    }
+
+    /** Zpět na krok údajů poté, co je změnila jiná obrazovka: starý formulář nesmí vrátit starou jednotku. */
+    @Test
+    fun poNavratuZpetSeUdajeNactouZnovu() = testVm {
+        val (vm, j) = sestav()
+        vm.uloz()
+        vm.hotovoSpotrebovano()
+        j.cteniPokladny = CtenaPokladna.Existuje(UdajePokladny(EIC, 291, "MOBIL-ABCD", 2_000))
+        vm.nactiUdaje()
+        assertEquals("291", vm.stav.value.formular.idJednotky)
+        vm.zmenIdPokl("STANEK1")
+        vm.uloz()
+        assertEquals(listOf(Triple(PoleUdaju.ID_POKL, "MOBIL-ABCD", "STANEK1")), vm.zmeny())
+        vm.potvrdZmeny()
+        assertEquals(291, j.konfigurace.upraveno.single().first.idJednotky)
     }
 
     private companion object {

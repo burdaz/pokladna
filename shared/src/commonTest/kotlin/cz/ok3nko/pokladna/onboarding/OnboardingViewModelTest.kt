@@ -106,13 +106,12 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun nactiUdajeBezJadraNeoznaciPredvyplneno() = testVm {
+    fun prvniNastaveniSePredvyplniPoOtevreniJadra() = testVm {
         val z = FakeZdroj()
         val v = OnboardingViewModel(z, Random(1))
         v.nactiUdaje()
-        // jádro se otevře později: druhé volání už předvyplní
         z.stavFlow.value = cz.ok3nko.pokladna.jadro.StavJadra.Otevreno(FakeJadro().bezPokladny())
-        v.nactiUdaje()
+        assertFalse(v.stav.value.uprava)
         assertTrue(v.stav.value.formular.idPokl.startsWith("MOBIL-"))
         assertFalse(v.stav.value.prace)
     }

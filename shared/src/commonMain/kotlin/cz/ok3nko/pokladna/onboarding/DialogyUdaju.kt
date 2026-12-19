@@ -19,6 +19,7 @@ import cz.ok3nko.pokladna.resources.data_cert_offer_yes
 import cz.ok3nko.pokladna.resources.data_change_confirm
 import cz.ok3nko.pokladna.resources.data_change_effect
 import cz.ok3nko.pokladna.resources.data_change_line
+import cz.ok3nko.pokladna.resources.data_change_same_payer
 import cz.ok3nko.pokladna.resources.data_change_title
 import cz.ok3nko.pokladna.resources.data_change_unique
 import cz.ok3nko.pokladna.resources.onb_field_eic
@@ -44,6 +45,7 @@ internal fun DialogZmenUdaju(zmeny: List<ZmenaUdaje>, onPotvrdit: () -> Unit, on
                         style = MaterialTheme.typography.titleMedium,
                     )
                 }
+                if (zmeny.any { it.pole == PoleUdaju.EIC }) Text(stringResource(Res.string.data_change_same_payer))
                 Text(stringResource(Res.string.data_change_effect))
                 if (zmeny.any { it.pole != PoleUdaju.EIC }) Text(stringResource(Res.string.data_change_unique))
             }
