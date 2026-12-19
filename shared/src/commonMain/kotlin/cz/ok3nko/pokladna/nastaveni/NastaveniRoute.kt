@@ -6,8 +6,9 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import cz.ok3nko.pokladna.overeni.AkceTestu
 import cz.ok3nko.pokladna.overeni.TestSpojeniViewModel
+import cz.ok3nko.pokladna.overeni.akceTestuSOpravou
+import cz.ok3nko.pokladna.oznameni.rememberOznameni
 import org.koin.compose.viewmodel.koinViewModel
 
 /** Napojení obrazovky Nastavení na ViewModel; navigace přichází lambdou z NavHostu. */
@@ -26,12 +27,13 @@ fun NastaveniRoute(
     val stavTestu by test.stav.collectAsStateWithLifecycle()
     // po návratu z opravy starý výsledek testu neplatí; test se sám nespustí
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        test.vynuluj()
+        test.poNavratu()
         viewModel.nactiPrehled()
     }
     val akceTestu = remember(test, onUdajePokladny, onCertifikat) {
-        AkceTestu(test::otestuj, onUdajePokladny, onCertifikat)
+        akceTestuSOpravou(test, onUdajePokladny, onCertifikat)
     }
+    val oznameni = rememberOznameni()
     val akceLimitu = remember(viewModel) {
         AkceLimitu(
             viewModel::zacniEditaciLimitu,
@@ -46,10 +48,11 @@ fun NastaveniRoute(
         onPredvolby = onPredvolby,
         onOtevritDiagnostiku = onOtevritDiagnostiku,
         onProdejce = onProdejce,
-        onCertifikat = onCertifikat,
-        onUdajePokladny = onUdajePokladny,
+        onCertifikat = akceTestu.onCertifikat,
+        onUdajePokladny = akceTestu.onUdajePokladny,
         testSpojeni = stavTestu,
         akceTestu = akceTestu,
         akceLimitu = akceLimitu,
+        oznameni = { RadekOznameni(oznameni) },
     )
 }

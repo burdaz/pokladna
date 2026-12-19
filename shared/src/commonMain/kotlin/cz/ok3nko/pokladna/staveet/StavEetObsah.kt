@@ -74,7 +74,12 @@ class StavEetAkce(
 
 /** Minimální Stav EET (docs/33 kap. 5.4): věta, počty, hodiny, blokace s akcemi, Odeslat nyní. */
 @Composable
-fun StavEetObsah(uiState: StavEetUiState, akce: StavEetAkce, modifier: Modifier = Modifier) {
+fun StavEetObsah(
+    uiState: StavEetUiState,
+    akce: StavEetAkce,
+    modifier: Modifier = Modifier,
+    oznameni: @Composable () -> Unit = {},
+) {
     val rozmery = PokladnaTheme.rozmery
     Column(
         modifier = modifier.fillMaxSize().safeDrawingPadding().padding(rozmery.okraj),
@@ -123,6 +128,7 @@ fun StavEetObsah(uiState: StavEetUiState, akce: StavEetAkce, modifier: Modifier 
             uiState.akce.vysledek?.let {
                 Text(text = stringResource(textVysledku(it)), style = MaterialTheme.typography.bodyMedium)
             }
+            oznameni()
         }
         if (uiState.odeslatNyni) {
             PrimaryActionButton(stringResource(Res.string.common_send_now), akce.onOdeslatNyni)

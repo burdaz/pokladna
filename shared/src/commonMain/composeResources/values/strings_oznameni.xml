@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Povolení oznámení (docs/44 kap. 8). -->
+<resources>
+    <string name="notif_row_title">Oznámení</string>
+    <string name="notif_on">Zapnutá. Upozorní na tržby, které čekají na odeslání, a na to, že evidence neběží.</string>
+    <string name="notif_off">Vypnutá. Nedozvíte se o tržbách, které čekají na odeslání.</string>
+    <string name="notif_off_bar">Oznámení jsou vypnutá. Nedozvíte se o tržbách, které čekají na odeslání.</string>
+    <string name="notif_allow">Povolit</string>
+    <string name="notif_not_now">Teď ne</string>
+    <string name="notif_open_settings">Otevřít nastavení telefonu</string>
+    <string name="notif_settings_failed">Nastavení se nepodařilo otevřít. Oznámení zapnete v nastavení telefonu u této aplikace.</string>
+    <string name="notif_ask_title">Povolit oznámení?</string>
+    <string name="notif_ask_text">Aplikace vás upozorní, když tržby čekají na odeslání déle než 24 hodin nebo když evidence neběží. Prodávat jde i bez oznámení.</string>
+</resources>

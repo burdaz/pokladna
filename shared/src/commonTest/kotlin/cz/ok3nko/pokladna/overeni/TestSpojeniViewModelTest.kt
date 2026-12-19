@@ -168,6 +168,28 @@ class TestSpojeniViewModelTest {
         brana.complete(Unit)
     }
 
+    /** Systémový dialog oprávnění vyvolá `ON_RESUME`: výsledek maže jen návrat z opravy (docs/44 kap. 6). */
+    @Test
+    fun navratBezOpravyVysledekNesmaze() = testVm {
+        val j = FakeJadro()
+        val vm = TestSpojeniViewModel(FakeZdroj(j))
+        vm.otestuj()
+        vm.poNavratu()
+        assertIs<StavTestu.Hotovo>(vm.stav.value)
+        vm.odchodNaOpravu()
+        assertEquals(StavTestu.Nespusteno, vm.stav.value)
+        vm.poNavratu()
+        // test běžící při odchodu doběhne mezitím: jeho výsledek patří původním údajům
+        val brana = CompletableDeferred<Unit>()
+        j.overeni.brana = brana
+        vm.otestuj()
+        vm.odchodNaOpravu()
+        brana.complete(Unit)
+        assertIs<StavTestu.Hotovo>(vm.stav.value)
+        vm.poNavratu()
+        assertEquals(StavTestu.Nespusteno, vm.stav.value)
+    }
+
     @Test
     fun pocetKrokuOnboardinguJeJedenProVsechnyKroky() {
         // Prodejce (4.) i Test spojení (5.) berou počet z jedné konstanty; Test je poslední krok

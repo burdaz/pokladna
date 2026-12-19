@@ -106,6 +106,23 @@ class TestSpojeniViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
         _stav.update { if (it is StavTestu.Hotovo) StavTestu.Nespusteno else it }
     }
 
+    private var oprava = false
+
+    /** Odchod na údaje pokladny nebo certifikát: výsledek testu po návratu už neplatí. */
+    fun odchodNaOpravu() {
+        oprava = true
+        vynuluj()
+    }
+
+    /**
+     * Návrat na obrazovku (`ON_RESUME`). Zahodí jen výsledek z doby před opravou (i test, který doběhl mezitím);
+     * systémový dialog oprávnění nebo přepnutí aplikace platný výsledek nesmaže (docs/44 kap. 6).
+     */
+    fun poNavratu() {
+        if (oprava) vynuluj()
+        oprava = false
+    }
+
     fun otestuj() {
         if (_stav.value == StavTestu.Bezi) return
         val j = (zdroj.stav.value as? StavJadra.Otevreno)?.jadro

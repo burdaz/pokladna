@@ -104,11 +104,10 @@ internal class NotifikaceEvidence(
         }
         if (duvod != null) zobraz(p, duvod)
     }
-
-    private companion object {
-        const val KANAL_EVIDENCE = "evidence"
-    }
 }
+
+/** Kanál notifikací evidence; vzniká až s první notifikací. */
+internal const val KANAL_EVIDENCE = "evidence"
 
 private const val ID_ZAKLAD = 9100
 
