@@ -11,6 +11,7 @@ import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.jadro.Jadro
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
+import cz.ok3nko.pokladna.jadro.odesilaniStoji
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.storno.Stornovatelnost
 import cz.ok3nko.pokladna.storno.stornovatelnost
@@ -52,6 +53,8 @@ data class DetailUiState(
     val eet: StavEetTrzby? = null,
     /** Hlavní blokace fronty (vysvětlení u čekající tržby). */
     val blokace: Blokace? = null,
+    /** Blokace nebo vypnutá fronta: text 48 h nesmí tvrdit „odesílá se dál“. */
+    val odesilaniStoji: Boolean = false,
     /** `X-Global-Transaction-Id` ze `StavEetTrzby.Odmitnuta` (B-3, pro podporu); `null` mimo odmítnutou tržbu. */
     val transactionId: String? = null,
     val dialogZnovu: Boolean = false,
@@ -87,7 +90,7 @@ class DetailViewModel(private val trzbaId: Long, private val zdroj: ZdrojJadra, 
 
     private val jadroFlow: Flow<Jadro?> = zdroj.stav.map { (it as? StavJadra.Otevreno)?.jadro }.distinctUntilChanged()
 
-    private class Zivy(val eet: StavEetTrzby?, val blokace: Blokace?)
+    private class Zivy(val eet: StavEetTrzby?, val blokace: Blokace?, val stoji: Boolean = false)
 
     private val zivy: Flow<Zivy> = jadroFlow.flatMapLatest { j ->
         if (j == null) {
@@ -96,7 +99,7 @@ class DetailViewModel(private val trzbaId: Long, private val zdroj: ZdrojJadra, 
             // Flow skončí při zavření DB: není to „Neexistuje“ (null = načítám)
             val t = j.fronta.stavTrzby(id).map<StavEetTrzby, StavEetTrzby?> { it }
                 .onCompletion { cause -> if (cause == null) emit(null) }
-            combine(t, j.fronta.stav) { s, f -> Zivy(s, f.hlavniBlokace) }
+            combine(t, j.fronta.stav) { s, f -> Zivy(s, f.hlavniBlokace, f.odesilaniStoji()) }
         }
     }
 
@@ -112,6 +115,7 @@ class DetailViewModel(private val trzbaId: Long, private val zdroj: ZdrojJadra, 
             chyba = s.chyba,
             eet = eet,
             blokace = z.blokace,
+            odesilaniStoji = z.stoji,
             transactionId = (eet as? StavEetTrzby.Odmitnuta)?.transactionId,
             dialogZnovu = a.znovu,
             dialogStorno = a.storno,

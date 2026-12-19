@@ -26,12 +26,15 @@ sealed interface PruhProdeje {
     data class Fronta(
         val blokace: Blokace?,
         val odmitnute: Int,
+        /** Jen čekající (bez [odmitnute]): text pruhu tvrdí, že se odesílají dál. */
         val po24h: Int,
         val po48h: Int,
         val opakovana8: Int,
         val podpisAutomatPo: Long? = null,
         /** Tržby s časem v budoucnosti (hodiny byly napřed); v [po24h] už nejsou (viz [cekajiciPres24h]). */
         val vBudoucnosti: Int = 0,
+        /** Blokace (i nezobrazená v pruhu) nebo vypnutá fronta: text 48 h nesmí tvrdit „odesílá se dál“. */
+        val odesilaniStoji: Boolean = blokace != null,
     ) : PruhProdeje {
         val maDuvod: Boolean get() = blokace != null || odmitnute + po24h + po48h + opakovana8 + vBudoucnosti > 0
     }
@@ -103,10 +106,11 @@ private fun pruhy(v: VstupPripravenosti): List<PruhProdeje> = buildList {
         blokace,
         f.odmitnute,
         f.cekajiciPres24h(),
-        f.po48h,
+        f.cekajiciPres48h(),
         f.opakovana8,
         f.podpisAutomatPo,
         f.vBudoucnosti,
+        odesilaniStoji = f.odesilaniStoji(),
     )
     if (pruh.maDuvod) add(pruh)
     pruhCasu(v.cas)?.let { add(it) }

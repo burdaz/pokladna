@@ -81,6 +81,7 @@
     <string name="queue_rejected">FS odmítla tržby: %1$d. Nutný zásah.</string>
     <string name="queue_over_24h">Tržby čekají přes 24 hodin: %1$d.</string>
     <string name="queue_over_48h">Neodesláno přes 48 h – odesílá se dál. Tržby: %1$d.</string>
+    <string name="queue_over_48h_blocked">Neodesláno přes 48 h, odesílání stojí. Tržby: %1$d.</string>
     <string name="queue_repeated_8">Opakovaná odpověď FS „zkuste později“ u tržeb: %1$d.</string>
     <string name="time_warning">Hodiny telefonu se liší od času FS o ~%1$d min.</string>
     <string name="time_last_measurement">Při posledním odeslání se hodiny lišily o ~%1$d min. Zkontrolujte čas telefonu a zapněte automatické datum a čas.</string>
@@ -98,10 +99,10 @@
     <string name="notice_damage_repeated">Databáze opakovaně hlásí problém. Pošlete log podpoře.</string>
     <string name="notice_damage_unconfirmed">Databáze hlásila problém, ale nic nebylo ztraceno.</string>
     <plurals name="queue_future">
-        <item quantity="one">%1$d tržba má čas v budoucnosti (hodiny byly napřed), odešle se.</item>
-        <item quantity="few">%1$d tržby mají čas v budoucnosti (hodiny byly napřed), odešlou se.</item>
-        <item quantity="many">%1$d tržeb má čas v budoucnosti (hodiny byly napřed), odešlou se.</item>
-        <item quantity="other">%1$d tržeb má čas v budoucnosti (hodiny byly napřed), odešlou se.</item>
+        <item quantity="one">%1$d tržba má čas v budoucnosti (hodiny byly napřed).</item>
+        <item quantity="few">%1$d tržby mají čas v budoucnosti (hodiny byly napřed).</item>
+        <item quantity="many">%1$d tržeb má čas v budoucnosti (hodiny byly napřed).</item>
+        <item quantity="other">%1$d tržeb má čas v budoucnosti (hodiny byly napřed).</item>
     </plurals>
     <plurals name="notice_interrupted_attempts">
         <item quantity="one">Odesílání bylo přerušeno u %1$d tržby, odešle se znovu.</item>
@@ -144,6 +145,7 @@
     <string name="confirm_eet_title">EET</string>
     <string name="confirm_eet_loading">Zjišťuji stav odeslání…</string>
     <string name="confirm_eet_over_48h">Neodesláno přes 48 hodin – odesílá se dál.</string>
+    <string name="confirm_eet_over_48h_stopped">Neodesláno přes 48 hodin, odesílání stojí.</string>
     <string name="confirm_eet_over_24h">Neodesláno přes 24 hodin.</string>
     <string name="confirm_eet_sending">Odesílá se…</string>
     <string name="confirm_eet_queued">Čeká ve frontě – prodej je uložen.</string>
@@ -182,7 +184,7 @@
 
     <!-- Stav EET -->
     <string name="eet_status_title">Stav EET</string>
-    <string name="eet_counts">Čeká %1$d · Odmítnuto %2$d · Přes 24 h %3$d · V budoucnu %4$d</string>
+    <string name="eet_counts">Čeká %1$d · Odmítnuto %2$d · Čeká přes 24 h %3$d · V budoucnu %4$d</string>
     <string name="eet_last_accepted">Poslední přijetí: %1$s</string>
     <string name="eet_last_accepted_none">Zatím nic přijato.</string>
     <string name="eet_time_unverified">Čas zatím neověřen.</string>

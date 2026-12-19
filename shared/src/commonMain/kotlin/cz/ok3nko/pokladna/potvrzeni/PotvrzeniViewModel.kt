@@ -17,6 +17,7 @@ import cz.ok3nko.pokladna.jadro.ProdejRelace
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.StavProdeje
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
+import cz.ok3nko.pokladna.jadro.odesilaniStoji
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.staveet.RucniOdeslani
 import cz.ok3nko.pokladna.staveet.StavAkci
@@ -52,6 +53,11 @@ sealed interface RadekEet {
     }
 
     data object Neodeslano48h : RadekEet {
+        override val uroven = UrovenRadku.CERVENA
+    }
+
+    /** Přes 48 h a fronta je vypnutá (blokace má vlastní řádek): bez „odesílá se dál“. */
+    data object Neodeslano48hStoji : RadekEet {
         override val uroven = UrovenRadku.CERVENA
     }
 
@@ -112,7 +118,8 @@ fun radekEet(s: StavEetTrzby, fronta: StavFronty, test: Boolean): RadekEet = whe
             fronta.podpisAutomatPo,
         )
 
-        s.lhuta == Lhuta.KRITICKE_48H -> RadekEet.Neodeslano48h
+        s.lhuta == Lhuta.KRITICKE_48H ->
+            if (fronta.odesilaniStoji()) RadekEet.Neodeslano48hStoji else RadekEet.Neodeslano48h
 
         s.lhuta == Lhuta.VAROVANI_24H -> RadekEet.Neodeslano24h
 
