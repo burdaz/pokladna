@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Záloha (docs/41 kap. 4.3, 6). Klíče: backup_*. -->
+<resources>
+    <string name="backup_title">Záloha</string>
+    <string name="backup_intro">Tržby, předvolby a nastavení v jednom souboru.</string>
+    <string name="backup_restore_missing">Obnova zatím není v aplikaci.</string>
+    <string name="backup_missing_deferred">V záloze chybí tržby z odložených poškozených databází (počet: %1$d).</string>
+    <string name="backup_missing_deferred_unknown">Nepodařilo se zjistit, zda v záloze nechybí tržby z odložených poškozených databází.</string>
+    <string name="backup_last_checked">Poslední záloha: %1$s, soubor zkontrolován. Od té doby nových tržeb a storen: %2$d.</string>
+    <string name="backup_last_shared">Poslední záloha: %1$s, doručení jste potvrdili vy, soubor nezkontrolován. Od té doby nových tržeb a storen: %2$d.</string>
+    <string name="backup_no_eet_send">Záloha tržby neodesílá Finanční správě. Neodeslané tržby odešle jen tento telefon.</string>
+    <string name="backup_unknown">Údaj o poslední záloze se nepodařilo načíst.</string>
+    <string name="backup_progress_preparing">Připravuji zálohu…</string>
+    <string name="backup_progress_writing">Ukládám zálohu…</string>
+    <string name="backup_progress_verifying">Kontroluji uloženou zálohu…</string>
+    <string name="backup_err_prepare">Zálohu se nepodařilo připravit.</string>
+    <string name="backup_err_program">Zálohu se nepodařilo vytvořit (chyba programu). Pošlete log podpoře.</string>
+    <string name="backup_err_unsupported">Zálohu tento telefon zatím nepodporuje.</string>
+    <string name="backup_err_jen_overeni">V ověřovacím režimu se záloha nevytváří.</string>
+    <string name="backup_none">Zatím žádná záloha. Při ztrátě telefonu přijdete o tržby i nastavení.</string>
+    <string name="backup_action_save">Uložit zálohu</string>
+    <string name="backup_action_send">Poslat nebo sdílet</string>
+
+    <!-- Upozornění před uložením i sdílením (kap. 6.2) -->
+    <string name="backup_dialog_title">Záloha není šifrovaná</string>
+    <string name="backup_dialog_personal">Obsahuje EIČ (u fyzické osoby často rodné číslo), jméno, adresu, číslo účtu a tržby s položkami. Kdo soubor získá, přečte ho. Ukládejte a posílejte ho jen tam, kam nemají přístup cizí lidé.</string>
+    <string name="backup_dialog_key">Klíč certifikátu v záloze není. Na novém telefonu budete potřebovat soubor .p12 s heslem, nebo nový certifikát.</string>
+    <string name="backup_dialog_downloads">Soubor ve složce Stažené zůstává v telefonu – při ztrátě telefonu přijdete i o zálohu.</string>
+
+    <!-- Výsledky (kap. 4.3) -->
+    <string name="backup_done_saved">Soubor zkontrolován: úložiště vrátilo shodný obsah. Jestli se nahrál do cloudu, aplikace nepozná.</string>
+    <string name="backup_done_shared">Záloha předána ke sdílení. Aplikace neví, jestli dorazila.</string>
+    <string name="backup_shared_ask">Dorazila záloha tam, kam jste ji poslali?</string>
+    <string name="backup_shared_size">Velikost zálohy: %1$d MB.</string>
+    <string name="backup_shared_big">E-mailová služba tak velký soubor nemusí přijmout (limit bývá kolem 15 MB). Uložte ho raději na Disk.</string>
+
+    <!-- Chyby (kap. 6.3) -->
+    <string name="backup_err_space">V telefonu je málo volného místa. Uvolněte alespoň %1$d MB a zkuste to znovu.</string>
+    <string name="backup_err_too_big">Záloha je příliš velká, nejde vytvořit. Pošlete log podpoře.</string>
+    <string name="backup_err_check">Záloha neprošla kontrolou a nevytvořila se. Pošlete log podpoře.</string>
+    <string name="backup_err_mismatch">Úložiště vrátilo jiný obsah. Uložte zálohu znovu, nejlépe jinam.</string>
+
+    <!-- Nabídka po uzávěrce (kap. 6.1) -->
+    <string name="backup_offer_title">Zálohovat teď?</string>
+    <string name="backup_offer_last">Poslední záloha: %1$s, od té doby nových tržeb a storen: %2$d.</string>
+    <string name="backup_offer_done">Zálohováno.</string>
+    <string name="backup_offer_none">Zatím žádná záloha.</string>
+    <string name="backup_offer_save">Uložit</string>
+    <string name="backup_offer_send">Poslat</string>
+    <string name="backup_offer_skip">Teď ne</string>
+</resources>

@@ -283,7 +283,7 @@ zahaj(prikaz, cil) → PotvrditUdaje ─Zrušit→ Klid
 
 ### 4.4 Neúplný export a export uzávěrek
 
-- **Neúplný roční** (`zapisRocniNeuplny(rok)`) z karty `PROBIHA`/`BLOKOVANO`. V upozornění navíc „Neúplný export není doklad celého roku a nevypne připomenutí.“ Soubor `…_neuplny_v1.csv`. Ukládá se s kontrolou délky (kap. 4.2).
+- **Neúplný roční** (`zapisRocniNeuplny(rok)`) z karty `PROBIHA`/`BLOKOVANO`: **[Uložit neúplný export]** a **[Poslat neúplný export]** (doplněno 19. 12. 2026: u probíhajícího roku by jinak nešlo e-mailem poslat nic). V upozornění navíc „Neúplný export není doklad celého roku.“ (o připomenutí až s EX1b). Soubor `…_neuplny_v1.csv`. Ukládá se s kontrolou délky (kap. 4.2).
 - **Export uzávěrek (EX1b)** z obrazovky Export dat: všechny uzávěrky, `zapisUzaverky(null, null)`; rozsahy odloženy ([Q 7]). Upozornění (bz N7): „**Soubor obsahuje součty tržeb – ukládejte ho jen tam, kam nemají přístup cizí lidé.**“ (+ věta o Stažených).
 - **Export období** (`zapisObdobi`) ve v1 není ([Q 7]).
 
@@ -293,7 +293,7 @@ zahaj(prikaz, cil) → PotvrditUdaje ─Zrušit→ Klid
 
 > **Export obsahuje osobní údaje.** EIČ (u fyzické osoby často rodné číslo), položky, částky a časy prodejů a identifikátory zpráv EET. Ukládejte a posílejte ho jen tam, kam nemají přístup cizí lidé.
 > **Soubor ve složce Stažené (Downloads) zůstává v telefonu** – při ztrátě telefonu přijdete i o export. Uložte ho mimo telefon: Disk, e-mail, počítač.
-> [odložené DB > 0] Na telefonu je {n} odložených databází; jejich tržby v exportu nejsou (soubor to neuvádí).
+> [odložené DB > 0] Na telefonu je {n} odložených databází; jejich tržby v exportu nejsou. U úplného ročního exportu navíc „a soubor to neuvádí“ (neúplný export a uzávěrky tu větu nemají); na obrazovce Export dat stejné varování bez ní, i když není žádný rok s čísly dokladů (`UpozorneniPriOtevreni.OdlozeneDb`).
 > [odložené DB = −1] Nepodařilo se zjistit, zda na telefonu nejsou odložené databáze s dalšími tržbami.
 > [Zrušit]                                [Pokračovat]
 

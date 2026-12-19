@@ -4,6 +4,8 @@ import cz.ok3nko.pokladna.cas.modulNastaveniCasu
 import cz.ok3nko.pokladna.core.db.ulozisteDb
 import cz.ok3nko.pokladna.core.platform.systemoveHodiny
 import cz.ok3nko.pokladna.core.platform.zarizeniTrezor
+import cz.ok3nko.pokladna.export.SouboryExportu
+import cz.ok3nko.pokladna.export.SouboryExportuIos
 import cz.ok3nko.pokladna.log.inicializujLogovani
 import cz.ok3nko.pokladna.pozadi.PlanovacPozadiLog
 import cz.ok3nko.pokladna.pozadi.Popredi
@@ -36,6 +38,7 @@ fun startPokladnaDi() {
         initLogu = { ladici, typ -> inicializujLogovani(ladiciBuild = ladici, typBinarky = typ) },
         platformniModul = { stav, logovani ->
             module {
+                single<SouboryExportu> { SouboryExportuIos() }
                 if (logovani != null) {
                     single { logovani }
                     single { logovani.logger }
