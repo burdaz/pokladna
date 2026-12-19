@@ -145,6 +145,7 @@
     <string name="confirm_eet_title">EET</string>
     <string name="confirm_eet_loading">Zjišťuji stav odeslání…</string>
     <string name="confirm_eet_over_48h">Neodesláno přes 48 hodin – odesílá se dál.</string>
+    <string name="confirm_eet_over_48h_stopped">Neodesláno přes 48 hodin, odesílání stojí.</string>
     <string name="confirm_eet_over_24h">Neodesláno přes 24 hodin.</string>
     <string name="confirm_eet_sending">Odesílá se…</string>
     <string name="confirm_eet_queued">Čeká ve frontě – prodej je uložen.</string>

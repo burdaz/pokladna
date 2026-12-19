@@ -71,5 +71,8 @@ fun chipFronty(f: StavFronty, zdravi: ZdraviDb = ZdraviDb.OK): ChipFronty = when
  */
 fun StavFronty.cekajiciPres24h(): Int = (po24h - vBudoucnosti - odmitnutePo24h).coerceAtLeast(0)
 
+/** Blokace nebo vypnutá fronta: text lhůty nesmí tvrdit „odesílá se dál“. */
+fun StavFronty.odesilaniStoji(): Boolean = blokace.isNotEmpty() || aktivni is AktivitaFronty.Neaktivni
+
 /** Tržby čekající přes 48 h, které se dál odesílají; bez odmítnutých ([StavFronty.po48h] je zahrnuje, R7). */
 fun StavFronty.cekajiciPres48h(): Int = (po48h - odmitnutePo48h).coerceAtLeast(0)

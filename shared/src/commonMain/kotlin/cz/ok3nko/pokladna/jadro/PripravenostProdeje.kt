@@ -4,7 +4,6 @@ import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.cas.PasmoCasu
 import cz.ok3nko.pokladna.core.cas.StavCasu
-import cz.ok3nko.pokladna.core.fronta.AktivitaFronty
 import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.core.fronta.StavFronty
 
@@ -111,7 +110,7 @@ private fun pruhy(v: VstupPripravenosti): List<PruhProdeje> = buildList {
         f.opakovana8,
         f.podpisAutomatPo,
         f.vBudoucnosti,
-        odesilaniStoji = f.blokace.isNotEmpty() || f.aktivni is AktivitaFronty.Neaktivni,
+        odesilaniStoji = f.odesilaniStoji(),
     )
     if (pruh.maDuvod) add(pruh)
     pruhCasu(v.cas)?.let { add(it) }
