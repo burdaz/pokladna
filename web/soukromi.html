@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zásady ochrany osobních údajů: Stánková pokladna</title>
+  <meta name="description" content="Aplikace Stánková pokladna neshromažďuje žádná data pro autora ani třetí strany. Co ukládá, kam a s kým komunikuje.">
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0C1520" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="ikona.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styl.css">
+</head>
+<body>
+<!-- ZDROJ PRAVDY JE PRIVACY.md v kořeni repozitáře. Tady je jeho doslovný přepis: měnit nejdřív PRIVACY.md, pak tuto stránku. -->
+<a class="preskocit" href="#hlavni">Přeskočit na obsah</a>
+
+<header class="hlavicka">
+  <div class="sirka">
+    <a class="znacka" href="index.html"><img src="ikona.svg" alt="" width="36" height="36">Stánková pokladna</a>
+    <nav aria-label="Hlavní">
+      <a href="index.html">Úvod</a>
+      <a href="navod.html">Návod</a>
+      <a href="soukromi.html" aria-current="page">Soukromí</a>
+    </nav>
+  </div>
+</header>
+
+<div class="sirka stranka">
+
+  <nav class="obsah" aria-labelledby="obsah-nadpis">
+    <h2 id="obsah-nadpis">Na této stránce</h2>
+    <ol>
+      <li><a href="#uklada">Co aplikace ukládá a kam</a></li>
+      <li><a href="#komunikuje">S kým aplikace komunikuje</a></li>
+      <li><a href="#nedela">Co aplikace nedělá</a></li>
+      <li><a href="#kontakt">Kontakt</a></li>
+      <li><a href="#english" lang="en" hreflang="en">Privacy policy (English)</a></li>
+    </ol>
+  </nav>
+
+  <main id="hlavni" class="text">
+    <!-- PRIVACY.md: začátek -->
+    <h1>Zásady ochrany osobních údajů – Stánková pokladna</h1>
+    <p><em>Platné od verze 0.1, poslední změna 12. 12. 2026.</em></p>
+    <p>Aplikace <strong>neshromažďuje žádná data pro autora ani třetí strany</strong> a nemá žádný server.</p>
+
+    <section id="uklada">
+      <h2>Co aplikace ukládá a kam</h2>
+      <p>Vše je <strong>jen ve vašem zařízení</strong>:</p>
+      <ul>
+        <li>tržby, položky, stav evidence EET, potvrzovací kódy (POK), uzávěrky a záznam událostí (audit: např. odmítnuté odeslání, zásahy, obnova zálohy);</li>
+        <li>údaje prodávajícího pro účtenku a nastavení: jméno, adresa, IČO, <strong>EIČ</strong> (u fyzické osoby obvykle obsahuje <strong>rodné číslo</strong>), IBAN pro QR platby;</li>
+        <li>pokladní certifikát: privátní klíč v systémovém úložišti klíčů (Android Keystore / iOS Keychain), nevyexportovatelný; v databázi jen veřejný certifikát.</li>
+      </ul>
+      <p>Databáze je <strong>vyloučená ze systémových a cloudových záloh</strong> (Android: automatická záloha i přenos na nové zařízení; iPhone: zálohy do iCloudu a počítače).</p>
+      <p><strong>Zálohu a export</strong> vytváříte vy a ukládáte je jen tam, kam sami zvolíte (systémový výběr umístění nebo sdílení). Záloha obsahuje stejné údaje jako databáze (včetně EIČ, IBAN, adresy a tržeb), <strong>není šifrovaná</strong> a neobsahuje klíč certifikátu. Šifrování heslem přibude v pozdější verzi.</p>
+    </section>
+
+    <section id="komunikuje">
+      <h2>S kým aplikace komunikuje</h2>
+      <ul>
+        <li><strong>Finanční správa ČR</strong>: odesílání údajů o tržbách podle zákona č. 180/2026 Sb. o evidenci tržeb (EIČ, číslo evidenční jednotky, pokladny, pořadové číslo, datum a čas, částka) a obnova certifikátu u CA EET.</li>
+        <li><strong>Vaše tiskárna</strong> přes Bluetooth: tisk účtenky.</li>
+        <li><strong>E-mailová aplikace nebo sdílení</strong> ve vašem zařízení, pokud zákazníkovi posíláte účtenku. E-mailovou adresu zákazníka aplikace <strong>neukládá</strong>.</li>
+      </ul>
+    </section>
+
+    <section id="nedela">
+      <h2>Co aplikace nedělá</h2>
+      <ul>
+        <li>žádná analytika, telemetrie, reklama ani hlášení pádů na server;</li>
+        <li>žádné sdílení dat s třetími stranami (kromě Finanční správy podle zákona).</li>
+      </ul>
+      <p>Lokální log aplikace (diagnostika chyb) zůstává v zařízení, mimo zálohy. Obsahuje čísla účtenek, částky a časy, ale ne hesla, klíče, e-maily, XML zprávy ani EIČ (ty se před zápisem skrývají); rotuje v nejvýše 5 souborech po 512 kB (≤ 2,5 MB). Z telefonu odejde jen tehdy, když ho sami ručně sdílíte (export logu, ve kterém se citlivé údaje skrývají znovu). Žádná telemetrie.</p>
+    </section>
+
+    <section id="kontakt">
+      <h2>Kontakt</h2>
+      <p>Dotazy k ochraně údajů: issue v repozitáři <a href="https://github.com/burdaz/pokladna">github.com/burdaz/pokladna</a>.</p>
+    </section>
+
+    <section id="english" lang="en">
+      <h2>Privacy policy (English)</h2>
+      <p>The app <strong>does not collect any data</strong> for the author or third parties and has no server. Sales records, settings and the cash-register certificate (private key in Android Keystore / iOS Keychain) stay <strong>on your device</strong>. The app communicates only with the <strong>Czech Financial Administration</strong> (legally required sales registration, certificate renewal), with your <strong>Bluetooth printer</strong>, and with your device's <strong>e-mail/share</strong> function when you send a receipt; customer e-mail addresses are not stored. No analytics, telemetry, ads or crash reporting. The database and backups contain your tax ID (EIČ, which for individuals usually contains the birth number), IBAN, address, sales and an audit log. A local diagnostic log (receipt numbers, amounts and times, but no passwords, keys, e-mails, XML messages or tax ID; rotating, at most 2.5 MB, excluded from backups) stays on the device and leaves it only when you share it manually (the export is redacted again). The database is excluded from system and cloud backups (Android Auto Backup and device transfer; iCloud and computer backups of the iPhone). Backups and exports are created by you and go only where you save or share them; backups are unencrypted and do not contain the certificate key.</p>
+    </section>
+    <!-- PRIVACY.md: konec -->
+  </main>
+</div>
+
+<footer class="paticka">
+  <div class="sirka">
+    <p>Stánková pokladna je soukromý projekt s otevřeným kódem, bez záruky. Není to produkt Finanční správy ČR.</p>
+    <p>Tento web nepoužívá cookies ani měření návštěvnosti. <a href="https://github.com/burdaz/pokladna">Zdrojový kód</a></p>
+  </div>
+</footer>
+</body>
+</html>
