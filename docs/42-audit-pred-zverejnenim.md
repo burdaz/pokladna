@@ -16,7 +16,7 @@ Audit počítá jako s hotovým: QR v PRODUKCI (`feat/qr-v-produkci`), uzávěrk
 ## 1a. Rozhodnutí autora (19. 12. 2026)
 
 1. **Vlastní provoz začne až s celou obnovou ze zálohy**, včetně doslání neodeslaných tržeb ze zálohy i z odložené databáze (poškozená DB, kterou aplikace uložila stranou). Platí i za cenu termínu 1. 1. 2027. Po každé uzávěrce aplikace nabídne zálohu. → A6
-2. **Zkušební režim a Google Play (otázky 1 a 2): rozhodne se později.** Na zkušebním režimu se zatím nepracuje.
+2. **Zkušební režim (otázka 1): realizuje se** v samostatné session „Testovací režim“ (autor své dřívější odložení téhož dne změnil). **Google Play (otázka 2): rozhodne se později.**
 3. **Odmítnutá tržba (`26` D1, otázka 3): stejné číslo dokladu, opravená data.** Udělá se po obnově, do té doby platí ruční postup z kap. 3.
 4. **Účtenka v aplikaci (B2) přijde po obnově.** Vlastní provoz začne s papírovým blokem. Tisk se do produkce nedělá.
 5. **Podpora jen přes GitHub.** E-mail pro Google Play dodá autor. Texty musí varovat, ať nikdo nevkládá do veřejného issue EIČ, log ani doklady (B3, kap. 7).
@@ -76,7 +76,7 @@ Otevřené zůstávají otázky 4 (jen pro B), 5 a 6.
 
 | # | Co | Proč | Kdo | Vel. | Stav a doklad |
 |---|---|---|---|---|---|
-| B1 | **Zkušební režim v release**: vyzkoušet prodej bez certifikátu, vlastní databáze, trvalý pruh TEST, nic se neodesílá | Vydaná verze bez produkčního certifikátu nepustí dál než k importu. Google vyžaduje funkční přístup pro recenzenta odkudkoli a zakazuje dávat mu údaje skutečného uživatele ([15748846](https://support.google.com/googleplay/android-developer/answer/15748846)). Bez něj by 12 testerů muselo mít vlastní certifikát a každý test by byl skutečná evidence | rozhodnutí autor, vývoj | M–L, upřesní návrh | `strings_u10.xml:17–18`. **Naráží na `13` bod 3 a R22** (v release se v playgroundu neprodává, `OvereneProstredi.kt:42–60`) → otázka 1, **autor rozhodne později, zatím se na tom nepracuje**. Schéma se měnit nemusí, pokud použije databázi PLAYGROUND v plném režimu bez odesílání |
+| B1 | **Zkušební režim v release**: vyzkoušet prodej bez certifikátu, vlastní databáze, trvalý pruh TEST, nic se neodesílá | Vydaná verze bez produkčního certifikátu nepustí dál než k importu. Google vyžaduje funkční přístup pro recenzenta odkudkoli a zakazuje dávat mu údaje skutečného uživatele ([15748846](https://support.google.com/googleplay/android-developer/answer/15748846)). Bez něj by 12 testerů muselo mít vlastní certifikát a každý test by byl skutečná evidence | rozhodnutí autor, vývoj | M–L, upřesní návrh | `strings_u10.xml:17–18`. **Naráží na `13` bod 3 a R22** (v release se v playgroundu neprodává, `OvereneProstredi.kt:42–60`) → otázka 1, **rozhodnuto, probíhá** (kap. 1a bod 2); `13` a R22 je třeba upravit zároveň s ním. Schéma se měnit nemusí, pokud použije databázi PLAYGROUND v plném režimu bez odesílání |
 | B2 | **Účtenka v aplikaci** (U5): zobrazit a sdílet PDF | Na žádost ji prodejce musí vydat. Dvě nefunkční tlačítka „brzy“ působí nedodělaně na uživatele i recenzenta; zároveň odstranit texty „(další verze)“ (`strings.xml:58, 73`) | vývoj | M | **po obnově ze zálohy** (kap. 1a bod 4), bez tisku; model a PDF hotové (#73), v UI jen `PotvrzeniObsah.kt:152`, `DetailObsah.kt:542` |
 | B3 | **Obrazovka O aplikaci**: verze, odkaz na podporu na GitHubu **s varováním „do veřejného issue nevkládejte EIČ, log ani doklady“**, zásady ochrany soukromí, licence knihoven, „není produkt FS“ | Aplikace na mnoha místech radí „pošlete log podpoře“, ale **nikde neříká komu**. S podporou jen na GitHubu by ho lidé vložili veřejně, proto je třeba tyto texty i šablonu issue (`chyba.md:24`, dnes si o log říká) přepsat. Odkaz na zásady musí být i uvnitř aplikace ([10144311](https://support.google.com/googleplay/android-developer/answer/10144311)). Licence použitých knihoven vyžadují přiložit jejich text | vývoj | S–M | Nastavení má jen předvolby, prodejce, limit a test (`NastaveniObsah.kt`); rozhodnuto už v `13` bod 21 |
 | B4 | **Požádat o oznámení** při prvním spuštění a vysvětlit proč | Cizí uživatel si je sám nezapne a o neodeslaných tržbách se nedozví | vývoj | S | **probíhá** (kap. 1a bod 6); viz A2 |
@@ -202,12 +202,12 @@ Z `21` kap. 8 dál platí hlavně: ruční kontrola APK a AAB skripty (bod 7) a 
 1. **Teď:** QR, uzávěrka, export, záloha a **obnova (A6)**; souběžně výměna certifikátu a žádost o oznámení (kap. 1a bod 6).
 2. **Pak A5 → A1 → A2 a vlastní provoz** s kontrolou DIS+ (B7).
 3. **Vývoj po obnově:** oprava odmítnuté tržby (B-D2) a účtenka (B2), potom B3 a B6, drobnosti B-D5 a B-D6.
-4. **Rozhodnutí o zkušebním režimu a Google Play** (otázky 1 a 2). Podle něj účet, testeři, B1, uzavřený test 14 dní a během něj B10.
+4. **Rozhodnutí o Google Play** (otázka 2); zkušební režim (B1) už vzniká souběžně. Podle rozhodnutí účet, testeři, uzavřený test 14 dní a během něj B10.
 5. **Žádost o produkci**, postupné vydání, APK na GitHubu ve stejné verzi. Potom zmenšení kódu a tablet, iPhone nakonec.
 
 ## 10. Otázky pro autora
 
-Stav 19. 12. 2026: **1 a 2 odložené, 3 rozhodnutá (a), 4 otevřená jen pro B, 5 a 6 otevřené** (kap. 1a).
+Stav 19. 12. 2026: **1 rozhodnutá (zkušební režim vzniká), 2 odložená, 3 rozhodnutá (a), 4 otevřená jen pro B, 5 a 6 otevřené** (kap. 1a).
 
 1. **Jak pustit do aplikace recenzenta Googlu a testery bez certifikátu FS?** Doporučeno: (a) zkušební režim v release s vlastní databází a pruhem TEST, nic neodesílá; mění R22 a `13` bod 3. (b) Jen testeři s vlastním certifikátem; hrozí zamítnutí a skutečné evidence. (c) Bez Google Play, jen APK na GitHubu.
 2. **Kudy zveřejnit?** Doporučeno: (a) hlavně Google Play, APK na GitHubu až se stejnou produkční verzí. (b) Nejdřív GitHub pro pár známých stánkařů, Play potom; bez automatických aktualizací.
