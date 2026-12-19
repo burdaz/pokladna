@@ -2,7 +2,6 @@ package cz.ok3nko.pokladna.export
 
 import androidx.lifecycle.SavedStateHandle
 import co.touchlab.kermit.Logger
-import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -101,7 +100,7 @@ class BeziciExporty {
 }
 
 /** Výsledek systémového výběru doručený dřív, než se po obnově znovu připravil obsah. */
-private class PrichoziVyber(val soubor: PlatformFile?)
+private class PrichoziVyber(val soubor: VybraneUmisteni?)
 
 /** Karta po sdílení odložená, dokud obsluha dělá jinou akci; po jejím zrušení se obnoví. */
 private class OdlozenaKarta(val karta: StavToku.Hotovo, val stavPripravy: String?)
@@ -372,7 +371,7 @@ class TokUlozeni(
     }
 
     /** Výsledek systémového výběru; `null` = obsluha výběr zrušila. Během přípravy (po obnově) se podrží. */
-    fun umisteniVybrano(soubor: PlatformFile?) {
+    fun umisteniVybrano(soubor: VybraneUmisteni?) {
         val s = stavFlow.value
         val p = prikaz
         when {
@@ -391,7 +390,7 @@ class TokUlozeni(
         if (zruseno) obnovKartu()
     }
 
-    private fun spustZapis(soubor: PlatformFile, p: PrikazExportu) {
+    private fun spustZapis(soubor: VybraneUmisteni, p: PrikazExportu) {
         odlozena = null
         val beh = bezici.zaregistruj(p.zakoduj())
         if (beh == null) {
@@ -428,7 +427,7 @@ class TokUlozeni(
         beh.value = StavToku.Chyba(c, prikaz, cil)
     }
 
-    private suspend fun zapisAOver(soubor: PlatformFile, p: PrikazExportu, beh: MutableStateFlow<StavToku>) {
+    private suspend fun zapisAOver(soubor: VybraneUmisteni, p: PrikazExportu, beh: MutableStateFlow<StavToku>) {
         val delka = drzak.delka
         val zapis = try {
             soubory.zapis(soubor, requireNotNull(drzak.vyjmi()))
@@ -454,7 +453,7 @@ class TokUlozeni(
     }
 
     private suspend fun over(
-        soubor: PlatformFile,
+        soubor: VybraneUmisteni,
         p: PrikazExportu,
         zapsanoDelka: Int,
         beh: MutableStateFlow<StavToku>,
@@ -487,7 +486,7 @@ class TokUlozeni(
     }
 
     /** Čtení s výjimkou zachycenou uvnitř úlohy (nepropaguje se do nadřazeného scope). */
-    private suspend fun cti(soubor: PlatformFile, limit: Int): CteniSouboru = try {
+    private suspend fun cti(soubor: VybraneUmisteni, limit: Int): CteniSouboru = try {
         soubory.precti(soubor, limit)
     } catch (e: CancellationException) {
         throw e

@@ -82,6 +82,7 @@ class OnboardingViewModelTest {
         // další uložení (po úpravě údajů) = upravPokladnu, ne zalozPokladnu
         v.zmenIdPokl("MOBIL-ZZZZ")
         v.uloz()
+        v.potvrdZmeny()
         assertEquals(1, j.konfigurace.zalozeno.size)
         assertEquals(1, j.konfigurace.upraveno.size)
         assertEquals("MOBIL-ZZZZ", j.konfigurace.upraveno.single().first.idPokl)
@@ -95,7 +96,9 @@ class OnboardingViewModelTest {
         assertTrue(v.stav.value.uprava)
         assertEquals("CZ12345678", v.stav.value.formular.eic)
         assertEquals("1", v.stav.value.formular.idJednotky)
+        v.zmenIdJednotky("2")
         v.uloz()
+        v.potvrdZmeny()
         assertEquals(1, j.konfigurace.upraveno.size)
         assertEquals(0, j.konfigurace.zalozeno.size)
         // úprava převezme mezní dobu existující pokladny (FakeJadro: 2 000 ms), ne výchozí
@@ -103,13 +106,12 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun nactiUdajeBezJadraNeoznaciPredvyplneno() = testVm {
+    fun prvniNastaveniSePredvyplniPoOtevreniJadra() = testVm {
         val z = FakeZdroj()
         val v = OnboardingViewModel(z, Random(1))
         v.nactiUdaje()
-        // jádro se otevře později: druhé volání už předvyplní
         z.stavFlow.value = cz.ok3nko.pokladna.jadro.StavJadra.Otevreno(FakeJadro().bezPokladny())
-        v.nactiUdaje()
+        assertFalse(v.stav.value.uprava)
         assertTrue(v.stav.value.formular.idPokl.startsWith("MOBIL-"))
         assertFalse(v.stav.value.prace)
     }

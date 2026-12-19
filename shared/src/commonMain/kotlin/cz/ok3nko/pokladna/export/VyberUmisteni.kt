@@ -16,7 +16,7 @@ internal fun VyberUmisteni(tok: TokUlozeni, stav: StavToku) {
     val launcher = rememberFileSaverLauncher(
         dialogSettings = FileKitDialogSettings.createDefault(),
         onError = { tok.umisteniVybrano(null) },
-        onResult = { soubor: PlatformFile? -> tok.umisteniVybrano(soubor) },
+        onResult = { soubor: PlatformFile? -> tok.umisteniVybrano(soubor?.let(::UmisteniFileKit)) },
     )
     LaunchedEffect(stav) {
         if (stav is StavToku.VybratUmisteni && !stav.spusteno) {

@@ -12,7 +12,6 @@ import cz.ok3nko.pokladna.core.zaloha.ZalohaVysledek
 import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
 import cz.ok3nko.pokladna.jadro.testVm
-import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -78,7 +77,7 @@ class ZalohaViewModelTest {
     private fun TokUlozeni.projdiUlozenim() {
         pokracuj()
         launcherSpusten()
-        umisteniVybrano(PlatformFile("x"))
+        umisteniVybrano(TestoveUmisteni)
     }
 
     // --- karta na obrazovce Export dat ---
@@ -186,7 +185,7 @@ class ZalohaViewModelTest {
         val vyber = assertIs<StavToku.VybratUmisteni>(vm.tok.stav.value)
         assertEquals("csv", priponaNazvu(vyber.nazev))
         vm.tok.launcherSpusten()
-        vm.tok.umisteniVybrano(PlatformFile("x"))
+        vm.tok.umisteniVybrano(TestoveUmisteni)
         assertEquals(VysledekToku.Overeno("3fa81c0e"), assertIs<StavToku.Hotovo>(vm.tok.stav.value).vysledek)
         // CSV nikdy nevolá zálohu (kromě čtení přehledu pro kartu)
         assertTrue(j.zaloha.volani.all { it == "posledni" })

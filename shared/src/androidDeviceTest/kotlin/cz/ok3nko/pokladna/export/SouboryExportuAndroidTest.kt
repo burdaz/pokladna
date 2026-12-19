@@ -70,7 +70,7 @@ class SouboryExportuAndroidTest {
         ted: () -> Long = { System.currentTimeMillis() / 1000 },
     ) = SouboryExportuAndroid(otevirak, adresar, ctx.packageName, logger, ted)
 
-    private fun pf(uri: Uri) = PlatformFile(AndroidFile.UriWrapper(uri))
+    private fun pf(uri: Uri) = UmisteniFileKit(PlatformFile(AndroidFile.UriWrapper(uri)))
 
     /**
      * Testovací „provider“ nad souborem [tmpSoubor]; [wt] = podporuje `"wt"` (jinak výjimka režimu jako u některých
@@ -202,7 +202,7 @@ class SouboryExportuAndroidTest {
         }
         val existujici = File(ctx.cacheDir, tmpSoubor.name).apply { writeText("x") }
         assertEquals(CteniSouboru.NeplatnyCil, soubory(bezIo).precti(pf(Uri.fromFile(existujici))))
-        assertEquals(CteniSouboru.NeplatnyCil, soubory(bezIo).precti(PlatformFile(existujici)))
+        assertEquals(CteniSouboru.NeplatnyCil, soubory(bezIo).precti(UmisteniFileKit(PlatformFile(existujici))))
         assertEquals(VysledekSouboru.NeplatnyCil, soubory(bezIo).zapis(pf(Uri.fromFile(existujici)), byteArrayOf(1)))
         for (uri in listOf("content://${ctx.packageName}.filekit/x", "content:/x", "http://example.com/x", "x")) {
             assertEquals(VysledekSouboru.NeplatnyCil, soubory(bezIo).zapis(pf(Uri.parse(uri)), byteArrayOf(1)), uri)
@@ -211,7 +211,7 @@ class SouboryExportuAndroidTest {
         val s = soubory()
         val soubor = File(ctx.cacheDir, "nesmi-vzniknout-" + System.nanoTime() + ".csv")
         assertEquals(VysledekSouboru.NeplatnyCil, s.zapis(pf(Uri.fromFile(soubor)), byteArrayOf(1)))
-        assertEquals(VysledekSouboru.NeplatnyCil, s.zapis(PlatformFile(soubor), byteArrayOf(1)))
+        assertEquals(VysledekSouboru.NeplatnyCil, s.zapis(UmisteniFileKit(PlatformFile(soubor)), byteArrayOf(1)))
         assertFalse(soubor.exists())
         for (authority in listOf(ctx.packageName, ctx.packageName + ".filekit", ctx.packageName + ".x")) {
             val uri = Uri.parse("content://$authority/export-csv/x.csv")
