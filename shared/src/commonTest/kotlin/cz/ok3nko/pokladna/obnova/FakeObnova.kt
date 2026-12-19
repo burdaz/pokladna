@@ -56,6 +56,9 @@ class FakeObnovaPristup : ObnovaPristup {
     var branaObnov: CompletableDeferred<Unit>? = null
 
     val predaneZipy = mutableListOf<ByteArray>()
+
+    /** Kopie předaných bajtů v okamžiku předání (originál se po `nacti` vynuluje). */
+    val kopieZipu = mutableListOf<ByteArray>()
     var pocetNacti = 0
     var pocetCas = 0
     var pocetObnov = 0
@@ -65,6 +68,7 @@ class FakeObnovaPristup : ObnovaPristup {
     override suspend fun nacti(zip: ByteArray): ObnovaVysledek<NahledUi> {
         pocetNacti++
         predaneZipy += zip
+        kopieZipu += zip.copyOf()
         nactiVyjimka?.let { throw it }
         branaNacti?.await()
         return nactiVysledek
