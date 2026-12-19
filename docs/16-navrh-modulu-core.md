@@ -1652,7 +1652,7 @@ Samostatná DB pro každé prostředí + `trzba.prostredi` + triggery.
 
 Vývojářský režim (`JEN_OVERENI`) je od 19. 12. 2026 zrušený, hodnota ve schématu zůstává nevyužitá.
 
-**Brána B-2 (`19` kap. 3.7):** konstanta `OVERENI_PODPISU_ODPOVEDI` je do fáze 5 `false`. `posliSoap(PRODUKCE)` pak hází `IllegalStateException` a aktivace produkční DB končí blokací `PROSTREDI_NEPOVOLENO`. Brána platí i pro ověřovací mód (O14 v `20`): v release nejde do fáze 5 ani test spojení v onboardingu, první produkční odpověď (a test spojení) lze ověřit až po přepnutí brány.
+**Brána B-2 (`19` kap. 3.7):** od fáze 5 **otevřená** (`17` kap. 2). Do té doby byla konstanta `OVERENI_PODPISU_ODPOVEDI` `false`; při zavření platí: `posliSoap(PRODUKCE)` hází `IllegalStateException` a aktivace produkční DB končí blokací `PROSTREDI_NEPOVOLENO`. Brána platí i pro ověřovací mód (O14 v `20`): v release nejde do fáze 5 ani test spojení v onboardingu, první produkční odpověď (a test spojení) lze ověřit až po přepnutí brány.
 
 Vrstvy ochrany:
 

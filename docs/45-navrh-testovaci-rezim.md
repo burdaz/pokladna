@@ -48,8 +48,8 @@ Nová `ZkusebniActivity` (neexportovaná, `android:process=":zkouska"`). `Poklad
 | hlavní | debug | `VYVOJ` | PG/`PLNY` | PG | ano |
 | hlavní | release | `OSTRY` | PRODUKCE/`PLNY` | PRODUKCE | ano |
 | `:zkouska` | release | `ZKUSEBNI` | PG/`PLNY` | **žádný** | **žádná** |
-| `:zkouska` | debug | blokace (PG by otevřely dva procesy) | – | – | – |
-| jiný, neznámý | – | nic se nespustí (jako dnes) | – | – | – |
+| `:zkouska` | debug | blokace P7 (PG by otevřely dva procesy) | – | – | – |
+| jiný, neznámý | – | nic se nespustí (jako dnes), kód P8 | – | – | – |
 
 - `Provoz` vzniká dál jen ve `vyhodnot`; `VstupyPojistky` přibude druh procesu. `MainActivity` při `ZKUSEBNI` a `ZkusebniActivity` při čemkoli jiném se hned ukončí.
 - Dnešní pravidlo jednoho procesu chrání ostrou DB, trezor a frontu, které mají zámky v paměti (`32` kap. 7.7). Zkušební proces je **neotevírá**, pravidlo pro ně platí dál. Kontrola za běhu dnes chybí (jen `PokladnaApplication.kt:20`), T1 ji musí přidat: trezor a `workManagerConfiguration` mimo hlavní proces odmítnou, PRODUKCI otevře jen `OSTRY`.
@@ -218,7 +218,9 @@ Vstup do režimu se otevře až v posledním PR; vydání mezi nimi nic nezměn�
 - **Souběh (rozhodnutí 19. 12. 2026):** programuje se zároveň s obnovou a výměnou certifikátu. T1 je bez UI, střety jen v `core`, DI a CI. Prvního nastavení se dotkne až T3.
 - Hotovo musí být před uzavřeným testem v Google Play (`42` kap. 9); vlastní provoz autora na režimu nezávisí.
 - Zkoušku jde spustit jen v release APK na emulátoru; vzhled přes preview.
-- **Dokumenty (T3):** `13` bod 3, `16` kap. 7 a R22, `17` kap. 6, `22` kap. 5, `27`, `32` kap. 6.2 (M2) a 7.7, `06` F-12, `11`, `20` kap. 3.5, `25` kap. 9, `12`, `00`, `PRIVACY.md` (místní log a uložené soubory konec zkoušky nesmaže), věta o R22 v `CLAUDE.md`.
+- **Pro T2 (review T1):** `UzaverkaSoucty.kt:185` má natvrdo `test = false`, ve zkoušce by ukázal ostrý text fronty.
+- **Pro T3 (review T1):** `onDestroy` může přijít se zpožděním, hlavní proces proto musí před novým spuštěním **počkat na konec** starého zkušebního procesu; jeho hledání podle názvu patří do adaptéru pojistky (P1). Hláška při nepovedeném úklidu nesmí radit smazat data aplikace, přišlo by se o ostrou evidenci.
+- **Dokumenty:** `13` bod 3, `16` kap. 7, `17` kap. 6 a poznámky v `12`, `27` a `32` jsou hotové v T1. Zbývá v T3: `22` kap. 5, celý přepis `27`, `32` kap. 6.2 (M2) a 7.7, `06` F-12, `11`, `20` kap. 3.5, `25` kap. 9, `00`, `PRIVACY.md` (místní log a uložené soubory konec zkoušky nesmaže), věta o R22 v `CLAUDE.md`.
 
 ## 6. Rizika
 

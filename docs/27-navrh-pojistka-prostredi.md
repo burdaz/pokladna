@@ -2,6 +2,8 @@
 
 **Verze 2, 14. 12. 2026 – SCHVÁLENO autorem 14. 12. 2026; implementováno (větev `feat/pojistka-prostredi`)** (v1 architekt; v2 po review `oponent`, `bezpecak`, `kontrolor-eet`, 2. a poslední kolo; P1–P5 = varianta A, kap. 6). Zadání: rozhodnutí autora 13. 12. 2026 z PR #23, `12` fáze 2 „Oddělení prostředí“.
 
+**Změna 19. 12. 2026 (R22, `45`):** vývojářský režim je zrušený (`povoleneDb()` je bez parametru). V release smí oddělený proces `:zkouska` otevřít PG/`PLNY` bez odesílání. Nové kódy blokace: **P7** = zkušební proces v ladicím sestavení, **P8** = jiný proces. Kde se text níže liší, platí `45`; přepis v T3.
+
 **Vazby:** `13` bod 3, `16` kap. 7 (R1, R22, vrstvy ochrany), `22` (`NesouladProstredi`, `NesouladRezimu`), `20` kap. 3.5 (Koin `EetOdesilacFactory`, B-2), `21` kap. 6 (bundle ID, `check-bundle-id.sh`), `11` (logování), `17` kap. 6.
 
 **Značení:** **[R]** rozhodnuto jinde · **[D]** drobnost, zvolena doporučená varianta · **[P n]** rozhodne autor (kap. 6) · **[rev]** nález review (`op` oponent, `bz` bezpecak, `ke` kontrolor-eet).
