@@ -62,6 +62,19 @@ class ZalohaViewModelTest {
 
     private fun PrehledZalohyUi.zname() = assertIs<PrehledZalohyUi.Zname>(this).prehled
 
+    /** Karta zálohy se načítá jen tam, kde je implementace souborů (Android); na iOS je vždy skrytá. */
+    private fun testVmAndroid(blok: suspend kotlinx.coroutines.test.TestScope.() -> Unit) = testVm {
+        if (exportDatDostupny()) blok()
+    }
+
+    @Test
+    fun naIosJeKartaVzdySkryta() = testVm {
+        if (!exportDatDostupny()) {
+            assertEquals(PrehledZalohyUi.Skryto, export(FakeJadro()).uiState.value.zaloha)
+            assertEquals(PrehledZalohyUi.Skryto, nabidka(FakeJadro(), nova = true).uiState.value.zaloha)
+        }
+    }
+
     private fun TokUlozeni.projdiUlozenim() {
         pokracuj()
         launcherSpusten()
@@ -71,7 +84,7 @@ class ZalohaViewModelTest {
     // --- karta na obrazovce Export dat ---
 
     @Test
-    fun kartaBezZalohyAPosledniZaloha() = testVm {
+    fun kartaBezZalohyAPosledniZaloha() = testVmAndroid {
         val bez = export(FakeJadro()).uiState.value.zaloha.zname()
         assertEquals(null, bez.posledni)
 
@@ -94,7 +107,7 @@ class ZalohaViewModelTest {
     }
 
     @Test
-    fun nezjistenyPrehledNeniNepodporovano() = testVm {
+    fun nezjistenyPrehledNeniNepodporovano() = testVmAndroid {
         val vysledky: List<ZalohaVysledek<*>> = listOf(
             ZalohaVysledek.DbNedostupna(ZdraviDb.OK),
             ZalohaVysledek.Chyba("X"),
@@ -119,7 +132,7 @@ class ZalohaViewModelTest {
     }
 
     @Test
-    fun tlacitkaOteviraDialogPrikazuZaloha() = testVm {
+    fun tlacitkaOteviraDialogPrikazuZaloha() = testVmAndroid {
         val j = FakeJadro()
         val vm = export(j)
         vm.zalohuj(CilAkce.ULOZIT)
@@ -134,7 +147,7 @@ class ZalohaViewModelTest {
     }
 
     @Test
-    fun odlozeneDbSePredavajiDoDialoguIPriZkusitZnovu() = testVm {
+    fun odlozeneDbSePredavajiDoDialoguIPriZkusitZnovu() = testVmAndroid {
         for (odlozene in listOf(2, -1)) {
             val j = FakeJadro()
             j.zaloha.nastavPosledni(vytvoreno = 1_800_000_000, trzeb = 1, odlozene = odlozene)
@@ -153,7 +166,7 @@ class ZalohaViewModelTest {
     }
 
     @Test
-    fun poZalozeSePrehledNactouZnovu() = testVm {
+    fun poZalozeSePrehledNactouZnovu() = testVmAndroid {
         val j = FakeJadro()
         val vm = export(j)
         vm.zalohuj(CilAkce.ULOZIT)
@@ -219,7 +232,7 @@ class ZalohaViewModelTest {
     }
 
     @Test
-    fun nabidkaUNoveUzaverkyMaPrehledATedNeJiZavre() = testVm {
+    fun nabidkaUNoveUzaverkyMaPrehledATedNeJiZavre() = testVmAndroid {
         val j = FakeJadro()
         j.zaloha.nastavPosledni(1_800_000_000, 214)
         val handle = SavedStateHandle()
@@ -239,7 +252,7 @@ class ZalohaViewModelTest {
     }
 
     @Test
-    fun nabidkaPredavaOdlozeneDbDoDialoguAPriZkusitZnovu() = testVm {
+    fun nabidkaPredavaOdlozeneDbDoDialoguAPriZkusitZnovu() = testVmAndroid {
         for (odlozene in listOf(3, -1)) {
             val j = FakeJadro()
             j.zaloha.nastavPosledni(1_800_000_000, 5, odlozene = odlozene)
@@ -275,7 +288,7 @@ class ZalohaViewModelTest {
     }
 
     @Test
-    fun ulozeniZNabidkyDoKonceObnoviPrehledAZalohovano() = testVm {
+    fun ulozeniZNabidkyDoKonceObnoviPrehledAZalohovano() = testVmAndroid {
         val j = FakeJadro()
         j.zaloha.nastavPosledni(1_800_000_000, 214)
         val vm = nabidka(j, nova = true)
