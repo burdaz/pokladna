@@ -219,7 +219,8 @@ Vstup do režimu se otevře až v posledním PR; vydání mezi nimi nic nezměn�
 - Hotovo musí být před uzavřeným testem v Google Play (`42` kap. 9); vlastní provoz autora na režimu nezávisí.
 - Zkoušku jde spustit jen v release APK na emulátoru; vzhled přes preview.
 - **T1 ověřeno 19. 12. 2026** na emulátoru (Android 17, vydané sestavení s dočasným spouštěčem): prodej hotově i QR, historie, test spojení odmítnutý, konec po zabití a zavření z přehledu, nová zkouška čistá. Počítadla sítě aplikace od instalace **nula** (kontrolně u Chromu provoz vidí). `network capture` emulátoru provoz přes Wi-Fi nezachytí, jako důkaz ho nepoužívat.
-- **Pro T2 (review T1):** `UzaverkaSoucty.kt:185` má natvrdo `test = false`, ve zkoušce by ukázal ostrý text fronty.
+- **Aktualizace z v0.1.0 ověřena tamtéž** (obě verze podepsané ladicím klíčem): ladicí sestavení – tržba uložená bez sítě ve v0.1.0 po aktualizaci zůstala a odeslala ji práce na pozadí; vydané sestavení – ostrá DB založená ve v0.1.0 se otevřela bez upozornění i s běžící zkouškou vedle.
+- **Pro T2:** `UzaverkaSoucty.kt:185` má natvrdo `test = false`, ve zkoušce by ukázal ostrý text fronty. Ve zkoušce skrýt i kartu a nabídku zálohy (#128) a řádek a žádost o oznámení (#127); zkušební proces má jen vlastní DB, k ostré se nedostane ani přes ně.
 - **Pro T3 (review T1):** `onDestroy` může přijít se zpožděním, hlavní proces proto musí před novým spuštěním **počkat na konec** starého zkušebního procesu; jeho hledání podle názvu patří do adaptéru pojistky (P1). Hláška při nepovedeném úklidu nesmí radit smazat data aplikace, přišlo by se o ostrou evidenci.
 - **Dokumenty:** `13` bod 3, `16` kap. 7, `17` kap. 6 a poznámky v `12`, `27` a `32` jsou hotové v T1. Zbývá v T3: `22` kap. 5, celý přepis `27`, `32` kap. 6.2 (M2) a 7.7, `06` F-12, `11`, `20` kap. 3.5, `25` kap. 9, `00`, `PRIVACY.md` (místní log a uložené soubory konec zkoušky nesmaže).
 
