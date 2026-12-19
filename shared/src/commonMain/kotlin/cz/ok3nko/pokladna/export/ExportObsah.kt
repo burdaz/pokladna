@@ -421,17 +421,21 @@ private fun HotovoBlok(tok: StavToku.Hotovo, akce: ExportAkce) {
             onAkce = akce.onZavritVysledek,
         )
 
-        is VysledekToku.Sdileno -> if (v.ptatSe && tok.prikaz?.druhTextu == DruhTextuExportu.ZALOHA) {
-            KartaSdileniZalohy(v.velikostBajtu, akce)
-        } else if (v.ptatSe) {
-            KartaSdileni(rok, akce)
-        } else {
-            StavovyPruh(
-                UrovenStavu.INFO,
-                stringResource(Res.string.export_done_shared),
-                akce = stringResource(Res.string.export_close),
-                onAkce = akce.onSdileniNe,
-            )
+        is VysledekToku.Sdileno -> Column(verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera)) {
+            // kontrola obnovitelnosti nad snímkem (docs/41 kap. 3.1): varování i u sdílené zálohy
+            if (v.varovani) StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.backup_done_unrestorable))
+            if (v.ptatSe && tok.prikaz?.druhTextu == DruhTextuExportu.ZALOHA) {
+                KartaSdileniZalohy(v.velikostBajtu, akce)
+            } else if (v.ptatSe) {
+                KartaSdileni(rok, akce)
+            } else {
+                StavovyPruh(
+                    UrovenStavu.INFO,
+                    stringResource(Res.string.export_done_shared),
+                    akce = stringResource(Res.string.export_close),
+                    onAkce = akce.onSdileniNe,
+                )
+            }
         }
     }
 }
