@@ -53,13 +53,14 @@ internal class CteciSpojeniAndroidNeduveryhodne(
 ) : CteciSpojeni {
     private val termin = System.nanoTime() + rozpocetMs * 1_000_000
     private val db: SQLiteDatabase = if (zapis) {
-        // `journal_mode=DELETE` výslovně: výchozí WAL by přepsal hlavičku (bajty 18, 19) a změnil SHA-256
+        // žurnál mimo WAL výslovně (`TRUNCATE` = výchozí režim frameworku bez WAL): výchozí WAL by přepsal hlavičku
+        // (bajty 18, 19) a změnil SHA-256; režim bez WAL hlavičku nemění
         SQLiteDatabase.openDatabase(
             File(cesta),
             SQLiteDatabase.OpenParams.Builder()
                 .setOpenFlags(SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.NO_LOCALIZED_COLLATORS)
                 .setErrorHandler(DatabaseErrorHandler { })
-                .setJournalMode("DELETE")
+                .setJournalMode("TRUNCATE")
                 .build(),
         )
     } else {

@@ -34,7 +34,7 @@ abstract class UlozisteDb internal constructor() {
      * Totéž **pro zápis** (`SQLITE_OPEN_READWRITE`, bez zakládání souboru), jen pro `integrity_check` privátní
      * dočasné kopie obnovy: SQLite u databáze jen pro čtení omezení CHECK nenačte, takže je `integrity_check` na
      * takovém spojení nehlásí. Volající nic nezapisuje a po kontrole ověří SHA-256 souboru. Android otevírá s
-     * `journal_mode=DELETE` (`OpenParams`), aby výchozí WAL nepřepsal hlavičku souboru bez WAL; JVM a iOS žurnál
+     * `journal_mode=TRUNCATE` (`OpenParams`), aby výchozí WAL nepřepsal hlavičku souboru bez WAL; JVM a iOS žurnál
      * nemění. Prázdný `DatabaseErrorHandler` (Android) nic nemaže. Typ parametru zužuje použití na dočasnou kopii
      * obnovy. Volá jen `zaloha/CteniZdroje`.
      */
