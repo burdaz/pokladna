@@ -26,7 +26,7 @@ internal class UpozorneniWorker(
     private val logger: Logger?,
 ) : CoroutineWorker(ctx, params) {
 
-    @Suppress("ReturnCount") // brzký návrat `failure` před otevřením DB
+    @Suppress("ReturnCount", "CyclomaticComplexMethod") // jeden sled: vstup, otevření, přepočet, notifikace, výsledek
     override suspend fun doWork(): Result {
         try {
             logovaniProcesu()
@@ -41,8 +41,12 @@ internal class UpozorneniWorker(
                 val stav = withTimeoutOrNull(CEKANI_PREPOCTU_MS) { fronta.stav.first { it != StavFronty.POCATECNI } }
                     ?: return Result.retry()
                 val odlozene = v.upozorneni.any { it is UpozorneniPriOtevreni.OdlozeneDb }
-                if (stav.po24h > 0 || stav.po48h > 0) notifikace.zobraz(p, DuvodNotifikace.TRZBY_CEKAJI)
+                val pozde = stav.po24h > 0 || stav.po48h > 0
+                val zobrazeno = !pozde || notifikace.zobraz(p, DuvodNotifikace.TRZBY_CEKAJI)
                 if (odlozene) notifikace.poOtevreni(p, v)
+                // vypnuté notifikace: nesmí skončit SUCCEEDED, jinak by se po pozdějším povolení stejná hranice už
+                // nenaplánovala; FAILED ji při dalším startu procesu naplánuje znovu
+                if (!zobrazeno) return Result.failure()
             } else {
                 notifikace.poOtevreni(p, v)
                 if (v is OtevreniVysledek.ChybaIo || v == OtevreniVysledek.NedostupnaDoOdemceni) return Result.retry()

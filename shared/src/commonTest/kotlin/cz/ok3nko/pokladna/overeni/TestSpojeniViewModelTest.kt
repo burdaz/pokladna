@@ -151,21 +151,40 @@ class TestSpojeniViewModelTest {
         assertEquals(2, j.overeni.pocet)
     }
 
+    /** Oprava údajů nebo certifikátu zneplatní hotový výsledek i test, který při odchodu ještě běžel. */
     @Test
-    fun vynulujPoNavratuZahodiStaryVysledekABehNepreruší() = testVm {
+    fun odchodNaOpravuZneplatniVysledekIBeziciTest() = testVm {
         val j = FakeJadro()
         val vm = TestSpojeniViewModel(FakeZdroj(j))
         vm.otestuj()
         assertIs<StavTestu.Hotovo>(vm.stav.value)
-        vm.vynuluj()
+        vm.odchodNaOpravu()
         assertEquals(StavTestu.Nespusteno, vm.stav.value)
         assertEquals(1, j.overeni.pocet) // sám nic neposílá
         val brana = CompletableDeferred<Unit>()
         j.overeni.brana = brana
         vm.otestuj()
-        vm.vynuluj() // běžící test se nepřerušuje
-        assertEquals(StavTestu.Bezi, vm.stav.value)
+        vm.odchodNaOpravu()
+        assertEquals(StavTestu.Bezi, vm.stav.value) // běžící test se nepřerušuje
         brana.complete(Unit)
+        assertEquals(StavTestu.Nespusteno, vm.stav.value)
+        vm.otestuj()
+        assertIs<StavTestu.Hotovo>(vm.stav.value) // nový test po opravě platí
+    }
+
+    /** Odkazy z karty testu i řádky v Nastavení: zneplatní výsledek a přejdou. */
+    @Test
+    fun akceSOpravouZneplatniAPrejdou() = testVm {
+        val vm = TestSpojeniViewModel(FakeZdroj(FakeJadro()))
+        val kroky = mutableListOf<String>()
+        val akce = akceTestuSOpravou(vm, { kroky += "udaje" }, { kroky += "certifikat" })
+        for (odchod in listOf(akce.onUdajePokladny, akce.onCertifikat)) {
+            akce.onTestovat()
+            assertIs<StavTestu.Hotovo>(vm.stav.value)
+            odchod()
+            assertEquals(StavTestu.Nespusteno, vm.stav.value)
+        }
+        assertEquals(listOf("udaje", "certifikat"), kroky)
     }
 
     @Test

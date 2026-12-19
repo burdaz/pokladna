@@ -154,6 +154,7 @@ fun TestSpojeniKrokObsah(
     onZpet: (() -> Unit)?,
     onDokoncit: () -> Unit,
     modifier: Modifier = Modifier,
+    oznameni: @Composable () -> Unit = {},
 ) {
     val rozmery = PokladnaTheme.rozmery
     Column(
@@ -167,6 +168,7 @@ fun TestSpojeniKrokObsah(
         ) {
             TestSpojeniKarta(stav, akce)
             if (produkce) StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.test_prod_note))
+            oznameni()
         }
         PrimaryActionButton(stringResource(Res.string.test_finish), onDokoncit)
     }

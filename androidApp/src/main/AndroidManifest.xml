@@ -6,7 +6,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- Upozornění na neodeslané tržby a „evidence neběží“ (docs/32 kap. 7.8); žádost o oprávnění řeší fáze 4 -->
+    <!-- Upozornění na neodeslané tržby a „evidence neběží“ (docs/32 kap. 7.8); žádost za běhu: docs/44 kap. 8 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- BLE tiskárna (minSdk 31 = Android 12+: bez oprávnění k poloze) -->

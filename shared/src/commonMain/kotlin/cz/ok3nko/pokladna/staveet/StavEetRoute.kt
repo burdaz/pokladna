@@ -8,6 +8,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.ok3nko.pokladna.cas.AkceCasu
 import cz.ok3nko.pokladna.cas.platformniKontext
+import cz.ok3nko.pokladna.oznameni.OznameniPruh
+import cz.ok3nko.pokladna.oznameni.rememberOznameni
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -37,5 +39,6 @@ fun StavEetRoute(
             onOdmitnute,
         )
     }
-    StavEetObsah(uiState, akce)
+    val oznameni = rememberOznameni()
+    StavEetObsah(uiState, akce, oznameni = { OznameniPruh(oznameni) })
 }
