@@ -12,6 +12,7 @@ import cz.ok3nko.pokladna.resources.notif_not_now
 import cz.ok3nko.pokladna.resources.notif_off_bar
 import cz.ok3nko.pokladna.resources.notif_open_settings
 import cz.ok3nko.pokladna.resources.notif_settings_failed
+import cz.ok3nko.pokladna.resources.notif_settings_short
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
@@ -24,7 +25,10 @@ internal fun OznameniPruh(o: OznameniStav) {
     StavovyPruh(
         uroven = UrovenStavu.VAROVANI,
         text = stringResource(Res.string.notif_off_bar),
-        akce = stringResource(Res.string.notif_allow),
+        // vypnutá v telefonu: žádost by nepomohla, ťuknutí otevře nastavení
+        akce = stringResource(
+            if (o.stav == StavOznameni.CHYBI_OPRAVNENI) Res.string.notif_allow else Res.string.notif_settings_short,
+        ),
         onAkce = o::zmenit,
     )
     OznameniDoplnek(o)

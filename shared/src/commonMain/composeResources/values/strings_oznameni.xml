@@ -7,6 +7,7 @@
     <string name="notif_off_bar">Oznámení jsou vypnutá. Nedozvíte se o tržbách, které čekají na odeslání.</string>
     <string name="notif_allow">Povolit</string>
     <string name="notif_not_now">Teď ne</string>
+    <string name="notif_settings_short">Nastavení</string>
     <string name="notif_open_settings">Otevřít nastavení telefonu</string>
     <string name="notif_settings_failed">Nastavení se nepodařilo otevřít. Oznámení zapnete v nastavení telefonu u této aplikace.</string>
     <string name="notif_ask_title">Povolit oznámení?</string>

@@ -3,8 +3,6 @@ package cz.ok3nko.pokladna.overeni
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.oznameni.OznameniPruh
@@ -28,8 +26,6 @@ fun TestSpojeniKrokRoute(
     viewModel: TestSpojeniViewModel = koinViewModel(),
 ) {
     val stav by viewModel.stav.collectAsStateWithLifecycle()
-    // po návratu z opravy (údaje, certifikát) starý výsledek neplatí; test se sám nespustí
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.poNavratu() }
     val produkce = koinInject<RelacePokladny>().prostredi == EetEnvironment.PRODUKCE
     val akce = remember(viewModel, onUdajePokladny, onCertifikat) {
         akceTestuSOpravou(viewModel, onUdajePokladny, onCertifikat)

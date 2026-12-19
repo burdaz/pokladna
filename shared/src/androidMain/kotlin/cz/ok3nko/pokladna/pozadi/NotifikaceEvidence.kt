@@ -36,16 +36,18 @@ internal class NotifikaceEvidence(
     private val logger: Logger?,
     private val texty: suspend (DuvodNotifikace) -> TextNotifikace = ::textyZResources,
 ) {
+    /** @return notifikace je zobrazená (i z dřívějška); `false` = vypnuté nebo chyba, obsluha se nic nedozvěděla. */
     @Suppress("ReturnCount") // brzké návraty: notifikace vypnuté, už aktivní
-    suspend fun zobraz(p: EetEnvironment, duvod: DuvodNotifikace) {
+    suspend fun zobraz(p: EetEnvironment, duvod: DuvodNotifikace): Boolean {
         try {
-            val nm = context.getSystemService(NotificationManager::class.java) ?: return
-            if (!nm.areNotificationsEnabled()) {
+            val nm = context.getSystemService(NotificationManager::class.java) ?: return false
+            val kanal = nm.getNotificationChannel(KANAL_EVIDENCE)?.importance
+            if (!nm.areNotificationsEnabled() || kanal == NotificationManager.IMPORTANCE_NONE) {
                 logger?.i(tag = TAG_POZADI) { "notifikace vypnuté: ${duvod.name}" }
-                return
+                return false
             }
             val id = idNotifikace(p, duvod)
-            if (nm.activeNotifications.any { it.id == id }) return
+            if (nm.activeNotifications.any { it.id == id }) return true
             val t = texty(duvod)
             nm.createNotificationChannel(
                 NotificationChannel(KANAL_EVIDENCE, t.kanal, NotificationManager.IMPORTANCE_DEFAULT),
@@ -64,10 +66,12 @@ internal class NotifikaceEvidence(
                 .setContentIntent(akce)
                 .build()
             nm.notify(id, n)
+            return true
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             logger?.w(tag = TAG_POZADI) { "notifikace: ${e::class.simpleName}" }
+            return false
         }
     }
 

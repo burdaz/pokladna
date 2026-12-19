@@ -98,29 +98,17 @@ class TestSpojeniViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
     private val _stav = MutableStateFlow<StavTestu>(StavTestu.Nespusteno)
     val stav: StateFlow<StavTestu> = _stav.asStateFlow()
 
+    /** Pořadí opravy; test spuštěný před ní svůj výsledek zahodí. */
+    private var opravy = 0
+
     /**
-     * Návrat na obrazovku (např. po opravě údajů nebo certifikátu): starý výsledek přestal platit → „neotestováno“.
-     * Test se sám nespouští (posílá zprávu do FS) a běžící test se nepřerušuje.
+     * Odchod na údaje pokladny nebo certifikát: výsledek přestal platit → „neotestováno“. Test se sám nespouští
+     * (posílá zprávu do FS), běžící se nepřerušuje, jen jeho výsledek už nebude platit. Záměrně ne při `ON_RESUME`:
+     * systémový dialog oprávnění nebo přepnutí aplikace platný výsledek nesmí smazat (docs/44 kap. 6).
      */
-    fun vynuluj() {
-        _stav.update { if (it is StavTestu.Hotovo) StavTestu.Nespusteno else it }
-    }
-
-    private var oprava = false
-
-    /** Odchod na údaje pokladny nebo certifikát: výsledek testu po návratu už neplatí. */
     fun odchodNaOpravu() {
-        oprava = true
-        vynuluj()
-    }
-
-    /**
-     * Návrat na obrazovku (`ON_RESUME`). Zahodí jen výsledek z doby před opravou (i test, který doběhl mezitím);
-     * systémový dialog oprávnění nebo přepnutí aplikace platný výsledek nesmaže (docs/44 kap. 6).
-     */
-    fun poNavratu() {
-        if (oprava) vynuluj()
-        oprava = false
+        opravy++
+        _stav.update { if (it is StavTestu.Hotovo) StavTestu.Nespusteno else it }
     }
 
     fun otestuj() {
@@ -131,6 +119,7 @@ class TestSpojeniViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
             return
         }
         _stav.value = StavTestu.Bezi
+        val pred = opravy
         viewModelScope.launch {
             val v = try {
                 mapuj(j.overeni.overSpojeni())
@@ -139,7 +128,7 @@ class TestSpojeniViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
             } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
                 VysledekTestu(DruhTestu.CHYBA)
             }
-            _stav.value = StavTestu.Hotovo(v)
+            _stav.value = if (opravy == pred) StavTestu.Hotovo(v) else StavTestu.Nespusteno
         }
     }
 
