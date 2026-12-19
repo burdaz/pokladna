@@ -14,8 +14,11 @@ import cz.ok3nko.eet.crypto.ChybaP12
 import cz.ok3nko.eet.crypto.NactenyP12
 import cz.ok3nko.eet.crypto.P12Import
 import cz.ok3nko.eet.crypto.VysledekNacteni
+import cz.ok3nko.eet.epochSecondsNow
 import cz.ok3nko.pokladna.core.konfigurace.DuvodOdmitnutiImportu
 import cz.ok3nko.pokladna.core.konfigurace.ImportVysledek
+import cz.ok3nko.pokladna.core.konfigurace.ZmenaCertifikatu
+import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
@@ -28,16 +31,21 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Údaje načteného certifikátu k zobrazení (jen UI, nikdy log). */
-data class PopisCertifikatu(val eic: String?, val platnyDo: Long)
+data class PopisCertifikatu(val eic: String?, val platnyDo: Long) {
+    /** `toString` bez EIČ. */
+    override fun toString(): String = "PopisCertifikatu(platnyDo=$platnyDo)"
+}
 
 /** Posouzení načteného `.p12`: [produkcni] = shoda s PRODUKCÍ (v debug se hned zavře). */
 class PosudekP12(val produkcni: Boolean, val popis: PopisCertifikatu?)
@@ -68,6 +76,27 @@ enum class ChybaCertifikatu {
 
     /** `.p12` se po 5 min zahodil z paměti (docs/31 kap. 5.1). */
     VYPRSELO,
+
+    /** EIČ certifikátu se liší od EIČ už založené pokladny: nejdřív změnit údaje pokladny (docs/44 kap. 4). */
+    JINE_EIC,
+}
+
+/** Platnost aktivního certifikátu podle hodin telefonu (jen zobrazení). */
+enum class PlatnostCertifikatu { PLATI, BRZY_VYPRSI, VYPRSEL }
+
+/** Aktivní certifikát v DB; zvlášť od [CertifikatUiState], kroky importu ho nepřepisují. */
+sealed interface AktivniCertifikat {
+    data object Nacita : AktivniCertifikat
+
+    data object Zadny : AktivniCertifikat
+
+    data object Nedostupny : AktivniCertifikat
+
+    data class Je(val eic: String?, val platnyOd: Long, val platnyDo: Long, val platnost: PlatnostCertifikatu) :
+        AktivniCertifikat {
+        /** `toString` bez EIČ. */
+        override fun toString(): String = "Je(platnyDo=$platnyDo, $platnost)"
+    }
 }
 
 /** Dialog potvrzení varování certifikátu (`VyzadujePotvrzeni`). */
@@ -79,10 +108,16 @@ data class CertifikatUiState(
     val nacteny: PopisCertifikatu? = null,
     val dialog: DialogVarovaniCertifikatu? = null,
     val chyba: ChybaCertifikatu? = null,
-    /** Aktivace proběhla; [aktivovanoInfo] = informační poznámky (`BRZY_KONCI` apod.). */
+    /** Aktivace proběhla; [aktivovanoInfo] = informační poznámky (`BRZY_KONCI` apod.), [zmena] = co se změnilo. */
     val aktivovano: Boolean = false,
     val aktivovanoInfo: Set<VarovaniCertifikatu> = emptySet(),
-)
+    val zmena: ZmenaCertifikatu? = null,
+    /** Dialog „Vyměnit certifikát?“; ve stavu, aby ho zavřelo i zahození `.p12` po 5 min. */
+    val vymena: Boolean = false,
+) {
+    /** Běží uložení a aktivace (ne načítání `.p12`): nejde zrušit, obrazovku nejde opustit tlačítkem Zpět. */
+    val uklada: Boolean get() = prace && nacteny != null
+}
 
 /**
  * ViewModel importu certifikátu (docs/33 kap. 3.2, `31` kap. 5–6). `NactenyP12` drží jen do aktivace, dalšího
@@ -98,6 +133,7 @@ class CertifikatViewModel internal constructor(
     private val io: CoroutineDispatcher,
     private val zavri: (NactenyP12) -> Unit = { it.close() },
     private val platnostP12Ms: Long = PLATNOST_P12_MS,
+    private val ted: () -> Long = ::epochSecondsNow,
 ) : ViewModel() {
 
     constructor(zdroj: ZdrojJadra, sestaveni: SestaveniInfo) :
@@ -105,6 +141,10 @@ class CertifikatViewModel internal constructor(
 
     private val _stav = MutableStateFlow(CertifikatUiState())
     val stav: StateFlow<CertifikatUiState> = _stav.asStateFlow()
+
+    private val _aktivni = MutableStateFlow<AktivniCertifikat>(AktivniCertifikat.Nacita)
+    val aktivni: StateFlow<AktivniCertifikat> = _aktivni.asStateFlow()
+    private var cteniAktivniho: Job? = null
 
     private var cekajici: NactenyP12? = null
     private var potvrzena: Set<VarovaniCertifikatu> = emptySet()
@@ -165,23 +205,83 @@ class CertifikatViewModel internal constructor(
     fun aktivuj() {
         val p12 = cekajici ?: return
         val j = (zdroj.stav.value as? StavJadra.Otevreno)?.jadro ?: return _stav.update {
-            it.copy(chyba = ChybaCertifikatu.DB_NEDOSTUPNA)
+            it.copy(chyba = ChybaCertifikatu.DB_NEDOSTUPNA, dialog = null, vymena = false)
         }
         if (_stav.value.prace) return
         // během importu se `.p12` nesmí zavřít časovačem (znovu se spustí po výsledku, který `.p12` ponechá)
         casovac?.cancel()
         casovac = null
-        _stav.update { it.copy(prace = true, chyba = null, dialog = null) }
+        _stav.update { it.copy(prace = true, chyba = null, dialog = null, vymena = false) }
         prace = viewModelScope.launch {
             val v = try {
-                j.certifikaty.importuj(p12, potvrzena)
+                // potvrzená výměna se po odchodu z obrazovky (gesto zpět na iOS) dokončí, ne přeruší v půlce
+                withContext(NonCancellable) { j.certifikaty.importuj(p12, potvrzena) }
+                    // bez změny dispečeru `withContext` zrušení sám nevyhodí; časovač už by `.p12` nezavřel
+                    .also { currentCoroutineContext().ensureActive() }
             } catch (e: CancellationException) {
+                // obrazovka mezitím skončila: `.p12` zavírá až dokončený import (viz [onCleared])
+                zavriCekajici()
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
                 ImportVysledek.Chyba(e::class.simpleName ?: "Vyjimka")
             }
             zpracuj(v)
+            // po každém výsledku skutečný stav z DB (i po nejistém commitu, docs/44 kap. 3)
+            nactiAktivni()
         }
+    }
+
+    /**
+     * „Vyměnit certifikát“: s aktivním certifikátem (i když ho nejde přečíst) jen otevře dialog [CertifikatUiState.vymena],
+     * bez aktivního rovnou uloží. Nečitelný certifikát se ohlásí hned, dialog by neměl co ukázat.
+     */
+    fun vymen() {
+        val s = _stav.value
+        val popis = s.nacteny
+        when {
+            s.prace || cekajici == null || popis == null -> Unit
+            popis.platnyDo == 0L -> konecSChybou(ChybaCertifikatu.VADNY_CERTIFIKAT)
+            _aktivni.value == AktivniCertifikat.Zadny -> aktivuj()
+            else -> _stav.update { it.copy(vymena = true, chyba = null) }
+        }
+    }
+
+    /** Obsluha potvrdila dialog výměny. */
+    fun potvrdVymenu() {
+        if (_stav.value.vymena) aktivuj()
+    }
+
+    /** Obsluha odchází opravit údaje pokladny: hláška o jiném EIČ po návratu už neplatí. */
+    fun zapomenJineEic() {
+        _stav.update { if (it.chyba == ChybaCertifikatu.JINE_EIC) it.copy(chyba = null) else it }
+    }
+
+    /** Načte aktivní certifikát z DB; volá se při každém zobrazení obrazovky a po každém výsledku importu. */
+    fun nactiAktivni() {
+        cteniAktivniho?.cancel()
+        cteniAktivniho = viewModelScope.launch {
+            // obnova procesu otevře obrazovku dřív než DB: počkat, ne hlásit chybu čtení
+            val s = zdroj.stav.first { it != StavJadra.Neotevreno && it != StavJadra.Otevira }
+            _aktivni.value = when (val v = (s as? StavJadra.Otevreno)?.jadro?.certifikaty?.aktivni()) {
+                is ProdejVysledek.Ok -> v.hodnota?.let {
+                    AktivniCertifikat.Je(it.eic, it.platnyOd, it.platnyDo, platnost(it.platnyDo, ted()))
+                } ?: AktivniCertifikat.Zadny
+
+                else -> AktivniCertifikat.Nedostupny
+            }
+        }
+    }
+
+    /**
+     * Jiné EIČ než u založené pokladny se nepotvrzuje (docs/44 kap. 4, Q1 A); `core` varování bez pokladny nevydá,
+     * první nastavení se tedy nezastaví. K potvrzení zůstává certifikát bez EIČ v CN a certifikát se stejným EIČ,
+     * jaké má aktivní: po změně EIČ jím poplatník smí podepisovat, dokud nemá nový (docs/02 kap. 2.3), a ztracený
+     * klíč musí jít obnovit.
+     */
+    private fun zakazatJineEic(varovani: Set<VarovaniCertifikatu>): Boolean {
+        val eic = _stav.value.nacteny?.eic ?: return false
+        return VarovaniCertifikatu.EIC_JINY_NEZ_POKLADNA in varovani &&
+            eic != (_aktivni.value as? AktivniCertifikat.Je)?.eic
     }
 
     /** Obsluha potvrdila varování z dialogu; import se opakuje s jejich sjednocením. */
@@ -192,7 +292,7 @@ class CertifikatViewModel internal constructor(
     }
 
     fun zrusDialog() {
-        _stav.update { it.copy(dialog = null) }
+        _stav.update { it.copy(dialog = null, vymena = false) }
     }
 
     /** Zahodí načtený `.p12` (Přeskočit, zpět); během načítání nebo importu se ignoruje (zavře ho dokončení práce). */
@@ -203,7 +303,8 @@ class CertifikatViewModel internal constructor(
     }
 
     override fun onCleared() {
-        zavriCekajici()
+        // běžící import `.p12` ještě potřebuje; zavře ho sám po dokončení
+        if (!_stav.value.uklada) zavriCekajici()
         super.onCleared()
     }
 
@@ -250,10 +351,12 @@ class CertifikatViewModel internal constructor(
         when (v) {
             is ImportVysledek.Aktivovan -> {
                 zavriCekajici()
-                _stav.value = CertifikatUiState(aktivovano = true, aktivovanoInfo = v.info)
+                _stav.value = CertifikatUiState(aktivovano = true, aktivovanoInfo = v.info, zmena = v.zmena)
             }
 
-            is ImportVysledek.VyzadujePotvrzeni -> {
+            is ImportVysledek.VyzadujePotvrzeni -> if (zakazatJineEic(v.varovani)) {
+                konecSChybou(ChybaCertifikatu.JINE_EIC)
+            } else {
                 spustCasovac()
                 _stav.update {
                     it.copy(prace = false, dialog = DialogVarovaniCertifikatu(v.varovani, v.neodeslanychJinyEic))
@@ -307,6 +410,15 @@ class CertifikatViewModel internal constructor(
     internal companion object {
         /** `NactenyP12` se zahodí nejpozději za 5 min (docs/31 kap. 5.1). */
         const val PLATNOST_P12_MS = 5 * 60 * 1_000L
+
+        /** „Brzy vyprší“: 21 dní před koncem platnosti, stejně jako `BRZY_KONCI` v `core` (docs/31 kap. 12 [D]). */
+        const val BRZY_VYPRSI_S = 21L * 86_400
+
+        fun platnost(platnyDo: Long, ted: Long): PlatnostCertifikatu = when {
+            platnyDo <= ted -> PlatnostCertifikatu.VYPRSEL
+            platnyDo < ted + BRZY_VYPRSI_S -> PlatnostCertifikatu.BRZY_VYPRSI
+            else -> PlatnostCertifikatu.PLATI
+        }
 
         fun chybaP12(d: ChybaP12): ChybaCertifikatu = when (d) {
             ChybaP12.PRILIS_VELKY -> ChybaCertifikatu.P12_PRILIS_VELKY

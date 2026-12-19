@@ -445,13 +445,25 @@ class FakeCertifikaty : SpravaCertifikatu {
     var vysledky = ArrayDeque<ImportVysledek>()
     val importy = mutableListOf<Set<VarovaniCertifikatu>>()
 
+    /** Import počká na dokončení brány (stav „ukládá se“); `null` = hned. */
+    var brana: CompletableDeferred<Unit>? = null
+
+    /** Importy, které doběhly (zrušené čekání na bráně se nepočítá). */
+    var dokoncenych = 0
+
     override suspend fun importuj(p12: NactenyP12, potvrzena: Set<VarovaniCertifikatu>): ImportVysledek {
         importy += potvrzena
+        brana?.await()
+        dokoncenych++
         return vysledky.removeFirstOrNull()
             ?: ImportVysledek.Aktivovan(1, cz.ok3nko.pokladna.core.konfigurace.ZmenaCertifikatu.NOVY, emptySet())
     }
 
-    override suspend fun aktivni(): ProdejVysledek<InfoCertifikatu?> = ProdejVysledek.Ok(aktivniInfo)
+    /** Čtení aktivního certifikátu selže (`DbNedostupna`). */
+    var aktivniNedostupny = false
+
+    override suspend fun aktivni(): ProdejVysledek<InfoCertifikatu?> =
+        if (aktivniNedostupny) ProdejVysledek.DbNedostupna(ZdraviDb.OK) else ProdejVysledek.Ok(aktivniInfo)
 }
 
 /**
