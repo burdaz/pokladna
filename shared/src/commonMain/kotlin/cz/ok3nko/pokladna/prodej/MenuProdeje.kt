@@ -5,10 +5,12 @@ package cz.ok3nko.pokladna.prodej
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -80,8 +82,10 @@ fun MenuTlacitko(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val popis = stringResource(Res.string.menu_open)
     TextButton(
         onClick = onClick,
+        contentPadding = PaddingValues(0.dp),
         modifier = modifier
             .heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska)
+            .widthIn(min = PokladnaTheme.rozmery.tlacitkoVyska)
             .semantics { contentDescription = popis },
     ) {
         Text(text = "☰", style = MaterialTheme.typography.headlineSmall)

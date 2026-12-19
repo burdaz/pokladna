@@ -170,6 +170,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onQr = { poradCis -> navController.navigate(QrPlatba(poradCis)) { launchSingleTop = true } },
                 onNastaveniProdejce = { navController.navigate(Prodejce) { launchSingleTop = true } },
                 onHistorie = { navController.navigate(Historie()) { launchSingleTop = true } },
+                onUzaverka = { navController.navigate(Uzaverka) { launchSingleTop = true } },
                 onDetailPosledni = { id -> navController.navigate(HistorieDetail(id)) { launchSingleTop = true } },
             )
         }
