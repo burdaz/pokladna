@@ -4,10 +4,13 @@ import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import co.touchlab.kermit.Logger
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.eet.format.PragueTime
 import cz.ok3nko.pokladna.core.UlozisteDb
 import cz.ok3nko.pokladna.core.model.DuvodPropadnuti
+import cz.ok3nko.pokladna.core.model.KOD_TYPU_QR_RESTART
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.prodej.AuditProdeje
+import cz.ok3nko.pokladna.core.zaloha.ZaplacenaQr
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -21,6 +24,8 @@ internal class VstupPripravy(
     val ted: Long,
     val vyloucenaZ: String,
     val instalaceUuid: String,
+    /** Trezor při záloze nebyl dostupný: volba Z po obnově je neúplná (`obnova.neuplna`). */
+    val trezorNedostupny: Boolean = false,
 ) {
     override fun toString(): String = "VstupPripravy"
 }
@@ -31,6 +36,7 @@ internal class VysledekPripravy(
     val umelychPokusu: Int,
     val propadlychQr: Int,
     val zahozenychKlicu: Int,
+    val zaplaceneQr: List<ZaplacenaQr> = emptyList(),
 )
 
 /**
@@ -52,6 +58,8 @@ internal class PripravaObnovy(
             povolitZalozeni = false,
             ted = { v.ted },
         )
+        // zbytky pomocných souborů z dřívějších otevření `.tmp` (ověření kopie) se před zápisem smažou
+        for (n in s.obnovaTmpVse.drop(1)) if (u.upravy.existuje(n)) u.upravy.smaz(n)
         val d = u.tovarna.otevriObnovu(s, sprava)
         try {
             val db = pokladnaDb(d)
@@ -64,8 +72,14 @@ internal class PripravaObnovy(
         }
     }
 
+    /** Po zavření kopie: `fsync` souboru `.tmp`, aby se výměna nikdy nezapsala před daty. */
+    fun zapisNaDisk() = u.upravy.fsyncSouboru(SouborDb(prostredi).obnovaTmp)
+
     /** Jediná transakce kroků 1, 3–8 tabulky kap. 2.4 (krok 2, přenos `doslani.*`, patří do Z2). */
     private fun PokladnaDb.uprav(d: SqlDriver, v: VstupPripravy): VysledekPripravy {
+        // seznam vyloučených Z a neúplnost z dřívější obnovy (záloha už obnoveného telefonu) se sloučí, ne smaže
+        val stare = d.dotazRetezec("SELECT hodnota FROM nastaveni WHERE klic = '$KLIC_VYLOUCENO'").orEmpty()
+        val stareNeuplna = d.dotazRetezec("SELECT hodnota FROM nastaveni WHERE klic = '$KLIC_NEUPLNA'") == "1"
         // 1 vyčistit nastavení: stav obnovy a poslední záloha patří starému telefonu
         d.execute(null, "DELETE FROM nastaveni WHERE klic LIKE 'obnova.%' OR klic = 'zaloha.posledni'", 0)
         val zahozenych = zahodNezname(d)
@@ -82,11 +96,18 @@ internal class PripravaObnovy(
             0,
         )
         val prerusenych = prerusBezici(v)
-        val propadlych = propadniRezervace(d, v)
+        val zaplacene = mutableListOf<ZaplacenaQr>()
+        val propadlych = propadniRezervace(d, v, zaplacene)
         val umelych = doplnUmelePokusy(d, v)
         // 6 příznak čekající volby Z a Z vyloučená podle `trezor=` manifestu
         konfiguraceQueries.ulozitNastaveni(KLIC_CEKA_VOLBA, v.idZalohy)
-        konfiguraceQueries.ulozitNastaveni(KLIC_VYLOUCENO, v.vyloucenaZ)
+        // Z pokladny zálohy patří do roku obnovy (letos ji starý telefon používal); nedostupný trezor = neúplná volba
+        val zPokladny = d.dotazLong("SELECT cislo_zarizeni FROM pokladna WHERE id = 1")?.takeIf { it > 0 }
+            ?.let { "${PragueTime.rok(v.ted)}:$it" }
+        val sloucene = (stare.split(',') + v.vyloucenaZ.split(',') + listOfNotNull(zPokladny))
+            .filter { it.isNotBlank() }.distinct()
+        konfiguraceQueries.ulozitNastaveni(KLIC_VYLOUCENO, sloucene.joinToString(","))
+        if (v.trezorNedostupny || stareNeuplna) konfiguraceQueries.ulozitNastaveni(KLIC_NEUPLNA, "1")
         // 7 audit obnovy je POSLEDNÍ záznam před změnou instalace (oprávnění pro trigger db_info_instalace_audit)
         val trzeb = d.dotazLong("SELECT count(*) FROM trzba") ?: 0L
         udalostQueries.zapsat(
@@ -96,8 +117,15 @@ internal class PripravaObnovy(
         )
         // 8 nová instalace: telefon po obnově není pokračováním původního
         d.execute(null, "UPDATE db_info SET instalace = ? WHERE id = 1", 1) { bindString(0, v.instalaceUuid) }
-        return VysledekPripravy(prerusenych, umelych, propadlych, zahozenych)
+        return VysledekPripravy(prerusenych, umelych, propadlych, zahozenych, zaplacene)
     }
+
+    private fun SqlDriver.dotazRetezec(sql: String): String? = executeQuery(
+        null,
+        sql,
+        { c -> QueryResult.Value(if (c.next().value) c.getString(0) else null) },
+        0,
+    ).value
 
     /** Klíče `nastaveni`, které `core` nezná ([ZnameKliceNastaveni]), se zahodí; vrací jejich počet (kap. 2.4, řádek 1). */
     private fun zahodNezname(d: SqlDriver): Int {
@@ -126,11 +154,26 @@ internal class PripravaObnovy(
         return bezici.size
     }
 
-    /** 4 QR rezervace `REZERVOVANO` → `PROPADLO` (`OBNOVA_ZALOHY`) s auditem; položky rezervace se smažou. */
-    private fun PokladnaDb.propadniRezervace(d: SqlDriver, v: VstupPripravy): Int {
+    /**
+     * 4 QR rezervace `REZERVOVANO` → `PROPADLO` (`OBNOVA_ZALOHY`) s auditem; položky rezervace se smažou, **kromě**
+     * rezervace s už zapsaným stiskem „Zaplaceno“ před restartem řady: její položky zůstanou a číslo, částka a čas se
+     * vrátí v [zaplacene] („zaplaceno, zaevidujte“).
+     */
+    private fun PokladnaDb.propadniRezervace(d: SqlDriver, v: VstupPripravy, zaplacene: MutableList<ZaplacenaQr>): Int {
         val otevrene = ciselnaRadaQueries.otevrenaRezervace().executeAsList()
         for (o in otevrene) {
             val p = o.porad_cis
+            // typ se porovnává parametrem z `Vycty.kt` (token typu patří jen do `AuditProdeje`/`Vycty`, kontrola Z17)
+            val zaplaceno = d.executeQuery(
+                null,
+                "SELECT count(*) FROM udalost WHERE typ = ? AND detail = ?",
+                { c -> QueryResult.Value(c.next().value && c.getLong(0) == 1L) },
+                2,
+            ) {
+                bindString(0, KOD_TYPU_QR_RESTART)
+                bindString(1, "zaplaceno;porad=$p")
+            }.value
+            if (zaplaceno) zaplacene += ZaplacenaQr(p, o.castka_qr, o.celkem, o.pridelen)
             d.execute(
                 null,
                 "UPDATE cislo_dokladu SET stav = 'PROPADLO', uzavren = max(?, pridelen), duvod_propadnuti = ? " +
@@ -141,7 +184,7 @@ internal class PripravaObnovy(
                 bindString(1, DuvodPropadnuti.OBNOVA_ZALOHY.kod)
                 bindString(2, p)
             }
-            ciselnaRadaQueries.smazatRezervacniPolozky(p)
+            if (!zaplaceno) ciselnaRadaQueries.smazatRezervacniPolozky(p)
             AuditProdeje.cisloPropadlo(this, p, DuvodPropadnuti.OBNOVA_ZALOHY, v.ted)
         }
         return otevrene.size
@@ -184,15 +227,32 @@ internal class PripravaObnovy(
                 bindLong(0, v.casZalohy)
                 bindLong(1, id)
             }
-            udalostQueries.zapsat(v.ted, TypUdalosti.PRERUSENY_POKUS, "pokus=$id;trzba=$t;zdroj=OBNOVA")
+            // `umely=1`: pokus nevznikl odesláním (export ho nezapočítá do `pocet_pokusu`, historie ho označí)
+            udalostQueries.zapsat(v.ted, TypUdalosti.PRERUSENY_POKUS, "pokus=$id;trzba=$t;zdroj=OBNOVA;umely=1")
         }
         return trzby.size
     }
 
-    /** Po zápisu: kontrolní bod a návrat žurnálu, aby po zavření nezůstal `-wal` ani `-shm` (kap. 2.6 a). */
+    /**
+     * Po zápisu: kontrolní bod (řádek výsledku se **čte**, `busy` musí být 0) a návrat žurnálu, aby po zavření
+     * nezůstal `-wal` ani `-shm` (kap. 2.6 a). Chyba se nespolkne: obnova selže a kopie se zahodí; výsledný režim
+     * musí být `delete`. `VymenaDb.overTmpBezPomocnych` to před výměnou ověří i na disku.
+     */
     private fun vratZurnalDoZakladu(d: SqlDriver) {
-        runCatching { d.executeQuery(null, "PRAGMA wal_checkpoint(TRUNCATE)", { QueryResult.Value(Unit) }, 0) }
-        runCatching { d.executeQuery(null, "PRAGMA journal_mode = DELETE", { QueryResult.Value(Unit) }, 0) }
+        val busy = d.executeQuery(
+            null,
+            "PRAGMA wal_checkpoint(TRUNCATE)",
+            { c -> QueryResult.Value(if (c.next().value) c.getLong(0) else null) },
+            0,
+        ).value
+        check(busy == null || busy == 0L) { "Příprava obnovy: kontrolní bod nedoběhl" }
+        val rezim = d.executeQuery(
+            null,
+            "PRAGMA journal_mode = DELETE",
+            { c -> QueryResult.Value(if (c.next().value) c.getString(0) else null) },
+            0,
+        ).value?.lowercase()
+        check(rezim == "delete") { "Příprava obnovy: žurnál $rezim" }
     }
 
     private fun SqlDriver.dotazLong(sql: String, vararg p: Long): Long? = executeQuery(
@@ -221,7 +281,10 @@ internal class PripravaObnovy(
         /** `nastaveni.klic`: obnova čeká na volbu Z; hodnota = `id` zálohy (docs/43 kap. 2.4). */
         const val KLIC_CEKA_VOLBA = "obnova.ceka_volba"
 
-        /** `nastaveni.klic`: Z vyloučená podle `trezor=` zálohy, `rok:Z,…`. */
+        /** `nastaveni.klic`: Z vyloučená podle `trezor=` zálohy, `rok:Z,…` (slučuje se při opakované obnově). */
         const val KLIC_VYLOUCENO = "obnova.vylouceno"
+
+        /** `nastaveni.klic`: trezor při záloze nebyl dostupný, vyloučení je neúplné (volba Z žádá potvrzení). */
+        const val KLIC_NEUPLNA = "obnova.neuplna"
     }
 }

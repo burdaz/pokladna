@@ -40,8 +40,12 @@ interface ObnovaZalohy {
      * (SHA-256, velikost, potvrzený čas), zkontroluje příznaky a prázdnou evidenci, **zavře otevřenou instanci
      * `PokladnaCore`**, připraví `.tmp` jednou transakcí (kap. 2.4, 2.5) a vymění soubor (kap. 2.6). Po
      * [ObnovaVysledek.Ok] volající otevře DB běžným `PokladnaCore.otevri`: najde `obnova.ceka_volba`, prodej stojí do
-     * volby nového Z (`PokladnaCore.nactiVolbuZ`/`zvolZ`). Selhání v kterémkoli kroku nechá telefon ve starém, nebo v
-     * obnoveném stavu. [token] je po výsledku jednorázový.
+     * volby nového Z (`PokladnaCore.nactiVolbuZ`/`zvolZ`). Selhání nebo pád v kterémkoli kroku nechá evidenci buď ve
+     * starém (prázdném) stavu, nebo v obnoveném; mezi odsunem a přejmenováním může chvíli chybět DB (pak aplikace
+     * nabídne onboarding a obnovu znovu). **Po každém výsledku od kroku 4 (i po [ObnovaVysledek.NelzeObnovit] s
+     * `instanceZavrena`, chybě i zrušení) je instance `PokladnaCore` zavřená:** volající musí znovu zavolat
+     * `PokladnaCore.otevri`. [token] je po výsledku jednorázový. Úklid `.tmp` a `pred-obnovou` jen z
+     * [uklidPriStartu]: jednou za proces při startu, nikdy z `Activity`.
      */
     suspend fun obnov(token: TokenObnovy): ObnovaVysledek<VysledekObnovy>
 
@@ -79,6 +83,11 @@ enum class DuvodNelzeObnovit {
     PRIZNAK_POSKOZENI,
 }
 
+/** QR zaplacená před restartem řady starého telefonu: „zaplaceno, zaevidujte“ (číslo propadlo, položky zůstaly). */
+class ZaplacenaQr(val poradCis: String, val castkaQr: Long?, val celkem: Long?, val pridelen: Long) {
+    override fun toString(): String = "ZaplacenaQr"
+}
+
 /** Co obnova udělala ([ObnovaZalohy.obnov]); pro Z3c (výsledek, počty v textu po obnově). */
 class VysledekObnovy(
     val idZalohy: String,
@@ -87,7 +96,12 @@ class VysledekObnovy(
     val propadlychQr: Int,
     /** Počet neznámých klíčů `nastaveni` zahozených z cizí zálohy. */
     val zahozenychKlicu: Int = 0,
+    /** QR s už zapsaným stiskem „Zaplaceno“ (nevyřízené platby): obsluha je zaeviduje běžným prodejem. */
+    val zaplaceneQr: List<ZaplacenaQr> = emptyList(),
 ) {
+    /** Po úspěšné obnově je instance `PokladnaCore` vždy zavřená (volající ji znovu otevře). */
+    val instanceZavrena: Boolean get() = true
+
     override fun toString(): String = "VysledekObnovy"
 }
 
@@ -122,8 +136,11 @@ sealed interface ObnovaVysledek<out T> {
     /** Záloha je z telefonu bez nakonfigurované pokladny: není v ní evidence, obnova nemá smysl (uživatel začne znovu). */
     data object BezPokladny : ObnovaVysledek<Nothing>
 
-    /** Obnova teď nejde spustit ([duvod]); nic se nezměnilo, kopie zůstává pro další pokus po odstranění důvodu. */
-    class NelzeObnovit(val duvod: DuvodNelzeObnovit) : ObnovaVysledek<Nothing>
+    /**
+     * Obnova teď nejde spustit ([duvod]); evidence se nezměnila. [instanceZavrena] = `PokladnaCore` už byl zavřený
+     * (výsledek vznikl až po kroku 4): volající ho musí znovu otevřít. Kopie zůstává pro další pokus.
+     */
+    class NelzeObnovit(val duvod: DuvodNelzeObnovit, val instanceZavrena: Boolean = false) : ObnovaVysledek<Nothing>
 
     /** Čtení cizího souboru vyčerpalo časový rozpočet. */
     data object CasovyLimit : ObnovaVysledek<Nothing>

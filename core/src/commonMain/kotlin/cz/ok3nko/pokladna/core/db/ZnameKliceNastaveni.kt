@@ -22,10 +22,10 @@ internal object ZnameKliceNastaveni {
     /** Klíče s příponou (rok exportu). */
     val PREDPONY: List<String> = listOf(ExportDb.KLIC_PRIPOMINKY)
 
-    private val DOSLANI = Regex("^doslani\\.[ds]\\.[0-9a-f]{8,64}$")
-    private const val MAX_DOSLANI_B = 20_000
-
-    /** Klíč a hodnota z cizí zálohy projdou, jen když je klíč znám (`doslani.*` s platným tvarem). */
-    fun znamy(klic: String, hodnota: String): Boolean = klic in PRESNE || PREDPONY.any { klic.startsWith(it) } ||
-        (DOSLANI.matches(klic) && hodnota.startsWith("1;") && hodnota.length <= MAX_DOSLANI_B)
+    /**
+     * Klíč z cizí zálohy projde, jen když je znám. `doslani.*` se ze zálohy zahodí **úplně**, dokud ho Z2 neumí
+     * ověřit (hodnota se nedá bezpečně ověřit proti ničemu v cizí DB); [hodnota] je zatím nevyužitá.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    fun znamy(klic: String, hodnota: String): Boolean = klic in PRESNE || PREDPONY.any { klic.startsWith(it) }
 }

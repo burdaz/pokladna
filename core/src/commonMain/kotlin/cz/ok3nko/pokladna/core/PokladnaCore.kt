@@ -79,6 +79,7 @@ import cz.ok3nko.pokladna.core.uctenka.UctenkyService
 import cz.ok3nko.pokladna.core.uzaverka.Uzaverky
 import cz.ok3nko.pokladna.core.uzaverka.UzaverkyDb
 import cz.ok3nko.pokladna.core.vydani.EvidenceUctenekDb
+import cz.ok3nko.pokladna.core.zaloha.VymenaDb
 import cz.ok3nko.pokladna.core.zaloha.Zaloha
 import cz.ok3nko.pokladna.core.zaloha.ZalohaDb
 import cz.ok3nko.pokladna.core.zarizeni.CteniZ
@@ -231,6 +232,10 @@ class PokladnaCore internal constructor(
         if (rok != null && z != null && z in 1..9) NalezZ(z, rok, ZdrojZ.TREZOR) else null
     }
 
+    private fun obnovaNeuplna(): Boolean = brana.hlidej {
+        db.konfiguraceQueries.nastaveni(PripravaObnovy.KLIC_NEUPLNA).executeAsOneOrNull()
+    } == "1"
+
     private fun volbaPodZamkem(r: RozhodnutiZarizeni?, rucne: RucniVylouceni): VolbaZVysledek {
         // po zavri()/poškození: rozhodnutí už neplatí (op 4); PG Z nevolí (docs/24 kap. 9)
         val plati = prostredi == EetEnvironment.PRODUKCE && r === _rozhodnutiZarizeni.value &&
@@ -253,10 +258,13 @@ class PokladnaCore internal constructor(
         val hodinySeZmenily = r != null && r.rok != rokTed
         val nalezy = mutableListOf<NalezZ>()
         // obnova ze zálohy: Z z trezoru starého telefonu (`trezor=` manifestu) jako nálezy z trezoru (docs/43 kap. 2.4)
-        if (r?.duvod == DuvodRozhodnuti.OBNOVA) nalezy += obnovaVylouceno()
+        // platí při každé další volbě Z (druhá změna po obnově, RESTART_RADY, třetí telefon), ne jen při důvodu OBNOVA
+        nalezy += obnovaVylouceno()
         val konceOdl = mutableMapOf<Pair<Int, Int>, Long>()
         val rokyOdl = mutableListOf<Int>()
         val neuplnost = mutableListOf<Neuplnost>()
+        // trezor starého telefonu byl při záloze nedostupný: vyloučení je neúplné, prodejce potvrdí výslovně
+        if (obnovaNeuplna()) neuplnost += Neuplnost.TrezorNedostupny(0)
         val zdroj = ZdrojDetekceDb(db, brana)
         val vlastni = PrepocetVolby.nalezyVlastniDb(zdroj, rok)
         val stavy = trezor.stavyRady(prostredi)
@@ -1008,7 +1016,15 @@ class PokladnaCore internal constructor(
                         c.zavriPodZamkem() // POSKOZENA/ZAVRENA → znovu od kroku 1 (op V1, bz N-f)
                         z.instance = null
                     }
-                    OtevreniDb(p, z, haky).proved().also { if (it is OtevreniVysledek.Ok) z.instance = it.core }
+                    OtevreniDb(p, z, haky).proved().also {
+                        if (it is OtevreniVysledek.Ok) {
+                            z.instance = it.core
+                            // odsunuté prázdné DB po obnově se mažou při dalším úspěšném otevření, ne z UI
+                            runCatching { VymenaDb(p.uloziste, p.prostredi).uklidPredObnovou() }.onFailure { e ->
+                                p.logger?.w { "Úklid pred-obnovou selhal: ${e::class.simpleName}" }
+                            }
+                        }
+                    }
                 }
             }
         }

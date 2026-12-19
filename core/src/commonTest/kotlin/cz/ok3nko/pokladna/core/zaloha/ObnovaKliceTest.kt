@@ -27,9 +27,8 @@ class ObnovaKliceTest {
         assertTrue(ZnameKliceNastaveni.znamy("vratka.limit_bez_dokladu", "100000"))
         assertTrue(ZnameKliceNastaveni.znamy("kontrola_po_migraci", "0"))
         assertTrue(ZnameKliceNastaveni.znamy("pripominka_exportu.2027", "1"))
-        assertTrue(ZnameKliceNastaveni.znamy("doslani.d.0123456789abcdef", "1;PRODUKCE;x"))
-        assertFalse(ZnameKliceNastaveni.znamy("doslani.d.0123456789abcdef", "2;x"), "neznámá verze tvaru")
-        assertFalse(ZnameKliceNastaveni.znamy("doslani.x.0123456789abcdef", "1;x"))
+        // `doslani.*` ze zálohy se zahodí úplně, dokud ho Z2 neumí ověřit (i platný tvar)
+        assertFalse(ZnameKliceNastaveni.znamy("doslani.d.0123456789abcdef", "1;PRODUKCE;x"))
         assertFalse(ZnameKliceNastaveni.znamy("doslani.d.zz", "1;x"))
         assertFalse(ZnameKliceNastaveni.znamy("cizi.klic", "1"))
     }
@@ -51,12 +50,11 @@ class ObnovaKliceTest {
             val ob = ObnovaZalohyDb(platforma.uloziste(novy), EetEnvironment.PLAYGROUND, hodiny, 0, null)
             val n = assertIs<ObnovaVysledek.Ok<NahledObnovy>>(ob.nacti(zip)).hodnota
             val v = assertIs<ObnovaVysledek.Ok<VysledekObnovy>>(ob.obnov(n.token)).hodnota
-            assertEquals(2, v.zahozenychKlicu, "cizí klíč a doslání vadného tvaru")
+            assertEquals(3, v.zahozenychKlicu, "cizí klíč a všechna doslání")
             val c = assertIs<OtevreniVysledek.Ok>(Otevirac(novy, hodiny).otevri()).core
             try {
                 fun pocet(w: String) = c.driver.dotazLong("SELECT count(*) FROM nastaveni WHERE $w")
-                assertEquals(0L, pocet("klic = 'cizi.klic' OR klic = 'doslani.d.zz'"))
-                assertEquals(1L, pocet("klic = 'doslani.s.0123456789abcdef'"))
+                assertEquals(0L, pocet("klic = 'cizi.klic' OR klic LIKE 'doslani.%'"))
                 assertEquals(0L, pocet("klic = 'obnova.ceka_volba' AND hodnota = 'stary'"))
             } finally {
                 c.zavri()

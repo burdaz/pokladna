@@ -44,11 +44,35 @@ internal class VymenaDb(private val u: UlozisteDb, prostredi: EetEnvironment, pr
         }
         hak("pred-kontrola")
         // c: cílová DB ani pomocné soubory už nesmí existovat
-        if (s.sPomocnymi(s.db).any { u.upravy.existuje(it) }) throw existuje()
+        navratPriChybe { if (s.sPomocnymi(s.db).any { u.upravy.existuje(it) }) throw existuje() }
         hak("pred-prejmenovani")
-        u.upravy.presun(s.obnovaTmp, s.db)
-        u.upravy.fsyncAdresare()
+        navratPriChybe {
+            u.upravy.presun(s.obnovaTmp, s.db)
+            u.upravy.fsyncAdresare()
+        }
         hak("po-prejmenovani")
+    }
+
+    /** Odsunuté soubory (zdroj, cíl) v pořadí odsunu; při běžné chybě před přejmenováním se vrátí zpět. */
+    private val odsunute = mutableListOf<Pair<NazevSouboru, NazevSouboru>>()
+
+    /**
+     * Běžná chyba souborové operace (ne pád procesu): vrátí odsunuté soubory na původní místo, aby telefon zůstal ve
+     * starém stavu. [hak] sem nepatří: jeho výjimka simuluje pád, po kterém se nic nevrací (řeší start aplikace).
+     */
+    private fun navratPriChybe(blok: () -> Unit) {
+        try {
+            blok()
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            vratOdsunute()
+            throw e
+        }
+    }
+
+    private fun vratOdsunute() {
+        for ((z, na) in odsunute.asReversed()) runCatching { u.upravy.presun(na, z) }
+        runCatching { u.upravy.fsyncAdresare() }
+        odsunute.clear()
     }
 
     private fun odsun(cil: NazevSouboru.Smazatelny.PredObnovou) {
@@ -57,10 +81,13 @@ internal class VymenaDb(private val u: UlozisteDb, prostredi: EetEnvironment, pr
         for (z in zdroje) {
             val na = cile.first { it.nazev == "${cil.nazev}${z.nazev.removePrefix(s.nazev)}" }
             hak("pred-odsun:${z.nazev}")
-            u.upravy.presun(z, na)
+            navratPriChybe {
+                u.upravy.presun(z, na)
+                odsunute += z to na
+            }
             hak("po-odsun:${z.nazev}")
         }
-        u.upravy.fsyncAdresare()
+        navratPriChybe { u.upravy.fsyncAdresare() }
         hak("po-odsunu")
     }
 
@@ -74,11 +101,18 @@ internal class VymenaDb(private val u: UlozisteDb, prostredi: EetEnvironment, pr
 
     private fun existuje() = ChybaSouboruException(ChybaSouboruException.EEXIST, ChybaSouboruException.POSIX, false)
 
-    /** Úklid `.tmp` a (po úspěšném otevření DB) odsunutých DB `pred-obnovou`; DB samotnou nikdy nemaže. */
+    /**
+     * Úklid `.tmp` (**jednou za proces při startu, nikdy z `Activity`**: smazal by kopii právě ověřovanou jiným
+     * krokem) a (po úspěšném otevření DB) odsunutých DB `pred-obnovou`; DB samotnou nikdy nemaže.
+     */
     fun uklid(dbOtevrena: Boolean) {
         for (n in s.obnovaTmpVse) u.upravy.smaz(n)
-        if (dbOtevrena && u.upravy.existuje(s.db)) {
-            for (n in s.predObnovouZVypisu(u.upravy.vypis())) u.upravy.smaz(n)
-        }
+        if (dbOtevrena) uklidPredObnovou()
+    }
+
+    /** Smaže odsunuté DB `pred-obnovou`, ale jen když běžná DB existuje (volá se po úspěšném otevření DB). */
+    fun uklidPredObnovou() {
+        if (!u.upravy.existuje(s.db)) return
+        for (n in s.predObnovouZVypisu(u.upravy.vypis())) u.upravy.smaz(n)
     }
 }

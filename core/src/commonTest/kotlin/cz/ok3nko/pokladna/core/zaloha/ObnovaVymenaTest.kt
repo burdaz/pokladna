@@ -94,13 +94,12 @@ class ObnovaVymenaTest {
             assertEquals(n.idZalohy, v.idZalohy)
             // žádné zbytky `.tmp`, `-wal`, `-shm` po přípravě a výměně
             assertEquals(emptyList(), zbytky(novy))
+            // před otevřením je odsunutá prázdná DB ještě na disku, po úspěšném otevření (`PokladnaCore.otevri`) zmizí
+            assertTrue(platforma.vypis(novy).any { ".pred-obnovou-" in it })
             val c = otevriOk(novy, cas)
             // rozpracované pokusy byly přerušeny a čekající tržba má umělý pokus (kap. 2.5)
             assertTrue(c.stavyTrzeb().isNotEmpty())
             c.zavri()
-            // odsunutá prázdná DB zmizí až po úspěšném otevření
-            assertTrue(platforma.vypis(novy).any { ".pred-obnovou-" in it })
-            obnova(novy, cas).uklidPriStartu(dbOtevrena = true)
             assertFalse(platforma.vypis(novy).any { ".pred-obnovou-" in it })
         } finally {
             platforma.smaz(novy)

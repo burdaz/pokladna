@@ -146,22 +146,38 @@ internal class ObnovaZalohyDb(
             it.zavriPodZamkem()
             z.instance = null
         }
-        if (!vymena.evidenciPrazdna()) return ObnovaVysledek.NelzeObnovit(DuvodNelzeObnovit.EVIDENCE_NENI_PRAZDNA)
+        // zavření instance mohlo zapsat příznak poškození (jinak by poškozená evidence skončila v `pred-obnovou`)
+        val zavrena = z.instance == null
+        if (vymena.jePriznak()) return ObnovaVysledek.NelzeObnovit(DuvodNelzeObnovit.PRIZNAK_POSKOZENI, zavrena)
+        if (!vymena.evidenciPrazdna()) {
+            return ObnovaVysledek.NelzeObnovit(DuvodNelzeObnovit.EVIDENCE_NENI_PRAZDNA, zavrena)
+        }
         // 5 příprava `.tmp` jednou transakcí; od teď kopie už neodpovídá manifestu, token je spotřebovaný
         val ted = hodiny.ted()
         stav.overena = null
         hakVymeny("pred-priprava")
-        val vstup = VstupPripravy(o.manifest.id, o.manifest.vytvoreno, ted, o.vyloucenaZ, Uuid.random().toString())
+        val vstup = VstupPripravy(
+            o.manifest.id,
+            o.manifest.vytvoreno,
+            ted,
+            o.vyloucenaZ,
+            Uuid.random().toString(),
+            o.manifest.trezorStav == TrezorStavZalohy.NEDOSTUPNY,
+        )
+        // chyba kdekoli do výměny: `.tmp` se smaže, evidence zůstává ve starém stavu (výměna sama vrací odsunuté soubory)
         val priprava = try {
-            PripravaObnovy(u, prostredi, log).proved(vstup)
+            val pripr = PripravaObnovy(u, prostredi, log)
+            val p = pripr.proved(vstup)
+            pripr.zapisNaDisk()
+            vymena.overTmpBezPomocnych()
+            hakVymeny("po-priprava")
+            // 6 výměna souboru
+            vymena.vymen(ted)
+            p
         } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
             smazTmp()
             throw e
         }
-        vymena.overTmpBezPomocnych()
-        hakVymeny("po-priprava")
-        // 6 výměna souboru
-        vymena.vymen(ted)
         return ObnovaVysledek.Ok(
             VysledekObnovy(
                 o.manifest.id,
@@ -169,6 +185,7 @@ internal class ObnovaZalohyDb(
                 priprava.umelychPokusu,
                 priprava.propadlychQr,
                 priprava.zahozenychKlicu,
+                priprava.zaplaceneQr,
             ),
         )
     }
