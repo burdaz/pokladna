@@ -33,7 +33,7 @@ enum class KrokCertifikatu {
  * (`rozhodnutiZarizeni == null`). Rozhoduje čtecí dotaz `core` na klíč aktivního certifikátu v tomto telefonu
  * (`Jadro.stavKlice`, jen `existujeAlias`, bez podpisu a zápisu), ne blokace fronty: záznam certifikátu bez klíče je po
  * obnově na novém telefonu běžný stav i bez čekajících tržeb. Klíč je → krok se tiše ukončí; chybí nebo není
- * certifikát → [KrokCertifikatu.VYZVA]; chyba úložiště → [KrokCertifikatu.VYZVA_NEZJISTENO]. Nic se neotvírá automaticky.
+ * certifikát → [KrokCertifikatu.VYZVA]; chyba úložiště → [KrokCertifikatu.VYZVA_NEZJISTENO]. Nic se neotvírá samo.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CertifikatPoObnoveViewModel(zdroj: ZdrojJadra, private val spravce: SpravceObnovy) : ViewModel() {

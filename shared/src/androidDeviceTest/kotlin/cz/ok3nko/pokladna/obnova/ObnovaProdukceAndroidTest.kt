@@ -96,20 +96,18 @@ class ObnovaProdukceAndroidTest {
         override val produkcni: Boolean = true
         override val podporujeStavRady: Boolean = true
 
-        override fun znackaInstalace(prostredi: EetEnvironment): Trezor<String> =
-            znacky[prostredi]?.let { Trezor.Nalezeno(it) } ?: Trezor.Chybi
+        override fun znackaInstalace(prostredi: EetEnvironment): Trezor<String> = znacky[prostredi]
+            ?.let { Trezor.Nalezeno(it) } ?: Trezor.Chybi
 
         override fun ulozZnackuInstalace(prostredi: EetEnvironment, uuid: String): Boolean {
             znacky[prostredi] = uuid
             return true
         }
 
-        override fun stavyRady(prostredi: EetEnvironment): Trezor<List<StavRady>> =
-            if (stavyNedostupne) {
-                Trezor.Nedostupny(KOD_NEDOSTUPNY)
-            } else {
-                Trezor.Nalezeno(stavy.map { (k, p) -> StavRady(k.first, k.second, p) })
-            }
+        override fun stavyRady(prostredi: EetEnvironment): Trezor<List<StavRady>> {
+            if (stavyNedostupne) return Trezor.Nedostupny(KOD_NEDOSTUPNY)
+            return Trezor.Nalezeno(stavy.map { (k, p) -> StavRady(k.first, k.second, p) })
+        }
 
         override fun ulozStavRady(prostredi: EetEnvironment, stav: StavRady): Boolean {
             val k = stav.rok to stav.z

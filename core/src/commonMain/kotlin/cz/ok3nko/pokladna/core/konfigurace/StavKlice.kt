@@ -8,7 +8,7 @@ enum class StavKlice {
     /** Klíč pod aliasem aktivního certifikátu v trezoru tohoto telefonu je (a patří této instalaci). */
     POUZITELNY,
 
-    /** Záznam aktivního certifikátu v DB je, klíč v trezoru tohoto telefonu ne (běžný stav po obnově na novém telefonu). */
+    /** Záznam aktivního certifikátu v DB je, klíč v trezoru tohoto telefonu ne (běžné po obnově na novém telefonu). */
     CHYBI,
 
     /** V DB není žádný aktivní certifikát. */
