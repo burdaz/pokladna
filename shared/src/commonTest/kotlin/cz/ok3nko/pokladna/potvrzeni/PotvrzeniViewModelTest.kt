@@ -1,6 +1,8 @@
 package cz.ok3nko.pokladna.potvrzeni
 
+import cz.ok3nko.pokladna.core.fronta.AktivitaFronty
 import cz.ok3nko.pokladna.core.fronta.Blokace
+import cz.ok3nko.pokladna.core.fronta.DuvodNeaktivity
 import cz.ok3nko.pokladna.core.fronta.Lhuta
 import cz.ok3nko.pokladna.core.fronta.StavEetTrzby
 import cz.ok3nko.pokladna.core.fronta.StavFronty
@@ -50,6 +52,15 @@ class PotvrzeniViewModelTest {
         assertEquals(
             RadekEet.Neodeslano48h,
             radekEet(ceka(lhuta = Lhuta.KRITICKE_48H, odesilaSe = true), fronta0, true),
+        )
+        // vypnutá fronta bez blokace: text nesmí tvrdit „odesílá se dál“
+        assertEquals(
+            RadekEet.Neodeslano48hStoji,
+            radekEet(
+                ceka(lhuta = Lhuta.KRITICKE_48H),
+                fronta0.copy(aktivni = AktivitaFronty.Neaktivni(DuvodNeaktivity.CHYBA)),
+                true,
+            ),
         )
         assertEquals(
             RadekEet.Neodeslano24h,

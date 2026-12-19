@@ -142,6 +142,8 @@ Stejná pravidla platí ve Stavu EET. `aktivni = Bezi` = jemná animace.
 
 **Pruh na Prodeji** při `blokace ≠ ∅`, `odmitnute > 0` (D1), `po24h > 0`, `opakovana8 > 0`.
 
+**Lhůty v textech (19. 12. 2026):** `po24h` a `po48h` z `core` zahrnují i `ODMITNUTA` (R7). Texty „čeká přes 24 h“ a „přes 48 h – odesílá se dál“ ale počítají jen čekající, bez odmítnutých (`odmitnutePo24h`, `odmitnutePo48h`) a bez tržeb s časem v budoucnosti; odmítnuté mají vlastní pruh. Při blokaci nebo vypnuté frontě text 48 h netvrdí, že se odesílá dál.
+
 **Texty u prodeje podle blokace** (`28` kap. 5.2):
 - `PROSTREDI_NEPOVOLENO`, `CERT_NEPOUZITELNY`, `PODPIS` (první pokus se vynechá): „Tržba se uloží, ale NEBUDE evidována (neodešle se). Opravte co nejdřív.“
 - ostatní (`CERTIFIKAT_ODMITNUT`, `ODPOVED_PROSTREDI`, `SYSTEMOVA`, `EIC`): „Tržba se pokusí odeslat, ostatní čekající stojí.“ U `EIC` navíc „nová tržba bude nejspíš také odmítnuta“.
