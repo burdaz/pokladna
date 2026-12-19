@@ -175,7 +175,7 @@ class PoruchyOtevreniTest {
                 // Porucha čtení záznamu neshody (po migraci) otevření nezastaví: audit se přeskočí (docs/32 kap. 5.3)
                 val operace = porucha.operace[k - 1]
                 val cteniZaznamu = "ctiSmazatelny" in operace && "neshoda-schematu" in operace
-                // úklid `pred-obnovou` po úspěšném otevření (`existuje` DB, pak výpis) chybu polyká a otevření nezastaví
+                // úklid `pred-obnovou` po úspěšném otevření (`existuje`, `vypis`) chybu polyká, otevření nezastaví
                 val uklidPoOtevreni = (operace == "existuje ${pg.nazev}" || operace.startsWith("vypis")) &&
                     porucha.operace.drop(k).all { it.startsWith("vypis") }
                 assertTrue(
