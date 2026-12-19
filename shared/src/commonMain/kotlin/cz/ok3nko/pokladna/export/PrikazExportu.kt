@@ -121,6 +121,9 @@ sealed interface ChybaToku {
     /** Obnova po smrti procesu ve fázi zápisu nebo ověření; nic se neopakuje. */
     data object Preruseno : ChybaToku
 
+    /** Tentýž příkaz se právě ukládá do jiného cíle; do nově vybraného souboru se nic nezapsalo. */
+    data object JizBezi : ChybaToku
+
     data object Nepodporovano : ChybaToku
 
     data object NeplatnyCil : ChybaToku
