@@ -19,7 +19,7 @@ Audit počítá jako s hotovým: QR v PRODUKCI (`feat/qr-v-produkci`), uzávěrk
 2. **Zkušební režim (otázka 1): realizuje se** v samostatné session „Testovací režim“ (autor své dřívější odložení téhož dne změnil). **Google Play (otázka 2): rozhodne se později.**
 3. **Odmítnutá tržba (`26` D1, otázka 3): stejné číslo dokladu, opravená data.** Udělá se po obnově, do té doby platí ruční postup z kap. 3.
 4. **Účtenka v aplikaci (B2) přijde po obnově.** Vlastní provoz začne s papírovým blokem. Tisk se do produkce nedělá.
-5. **Podpora jen přes GitHub.** E-mail pro Google Play dodá autor. Texty musí varovat, ať nikdo nevkládá do veřejného issue EIČ, log ani doklady (B3, kap. 7).
+5. **Podpora jen přes GitHub.** E-mail pro Google Play autor založil (19. 12. 2026). Texty musí varovat, ať nikdo nevkládá do veřejného issue EIČ, log ani doklady (B3, kap. 7).
 6. **Probíhá** (session „Výměna certifikátu“): výměna certifikátu kdykoli, oprava evidenční jednotky a ID pokladny v Nastavení, žádost o oznámení.
 
 Otevřené zůstávají otázky 4 (jen pro B), 5 a 6.
@@ -37,7 +37,7 @@ Otevřené zůstávají otázky 4 (jen pro B), 5 a 6.
 | Certifikát vypršel | Prodej běží dál, tržby čekají a po importu nového certifikátu se odešlou. Předem aplikace neupozorní a v Nastavení není výměna (kap. 4, B-D3) | výměna probíhá (kap. 1a bod 6); u autora až v prosinci 2027 |
 | FS tržbu odmítne (kódy 2, 3, 6, 7) | Výrazné upozornění a „Zařadit znovu“ se stejnými daty. Oprava dat **neexistuje** (`26` D1) | A4, B5 |
 | Plné úložiště | Uložené tržby zůstanou, nový prodej skončí chybou, že tržba nevznikla. U QR mohl zákazník už zaplatit: uvolnit místo a stisknout „Zaplaceno“ znovu. Hláška neříká, že došlo místo | stačí návod (B6) |
-| FS vymění certifikát, kterým podepisuje odpovědi | **Nejpozději 6/2027** a může přijít nový vydavatel (`37` kap. 6.6). Aplikace zná jen jednoho (`KotvyFs.kt:39`). Tržby by u FS evidované byly, aplikace by je ale vedla jako čekající až do aktualizace, u všech uživatelů i u autora | hlídat od ledna (kap. 3 DOBRÉ, B10) |
+| FS vymění certifikát, kterým podepisuje odpovědi (dnešní končí 8. 6. 2027) | **Od stejné vydávající CA: nic se nestane**, aplikace věří CA a údajům GFŘ, ne konkrétnímu certifikátu (`KontrolaCertifikatuFs.kt`). **Od jiné vydávající CA:** aplikace zná jen `I.CA Public CA/RSA 06/2022` (`KotvyFs.kt:39`), takže tržby u FS evidované budou, ale povede je jako čekající až do aktualizace (`37` kap. 6.6) | riziko nízké: dnešní CA platí do 17. 6. 2032 a I.CA k 19. 12. 2026 [žádnou novější toho druhu](https://www.ica.cz/korenove-certifikaty) neuvádí; hlídat jen změnu CA (kap. 3 DOBRÉ, B10) |
 
 ## 3. A) Vlastní provoz
 
@@ -63,7 +63,7 @@ Otevřené zůstávají otázky 4 (jen pro B), 5 a 6.
 | Po 1. 1. zkontrolovat v DIS+ (portál FS) obě testovací tržby, po prvním prodejním dnu porovnat DIS+ s exportem | Jediné nezávislé ověření, že evidence sedí; dřív to portál neumožní (`39` kap. 8) | autor | S |
 | Každý večer: fronta prázdná, uzávěrka; export nebo záloha mimo telefon | Omezí ztrátu při krádeži na jeden den | autor | S |
 | Zkusit QR ještě v jedné až dvou bankách | Zatím ověřeno v jedné (`34` na větvi `feat/qr-v-produkci`) | autor | S |
-| Jednou měsíčně zkontrolovat, zda FS neoznámila nový podpisový certifikát | Výměna nejpozději 6/2027, bez aktualizace tržby zůstanou „čekat“ (kap. 2) | autor | S |
+| Na jaře 2027 zkontrolovat, zda FS nepřechází na jinou vydávající CA | Dnešní certifikát FS končí 8. 6. 2027. Obnova od stejné CA nevadí, při jiné CA je potřeba aktualizace (kap. 2) | autor | S |
 | Poznamenat si konec platnosti certifikátu (366 dní od vydání) | Aplikace upozorní jen při importu (`SpravaCertifikatuImpl.kt:215`) | autor | S |
 
 ### POČKÁ
@@ -85,7 +85,7 @@ Otevřené zůstávají otázky 4 (jen pro B), 5 a 6.
 | B7 | **Několik týdnů vlastního provozu** s kontrolou proti DIS+ | Až do 1. 1. 2027 nejde evidenci v DIS+ porovnat. Cizí lidé nemají být první, kdo najde rozdíl | autor | S | `12`:140, `12`:147 |
 | B8 | **Účet Google Play, prohlášení o obchodníkovi, uzavřený test, formuláře, grafika** | Bez toho aplikace v obchodě nebude; nepravdivé prohlášení může vést k pozastavení účtu | autor, podklady vývoj | M | kap. 6 |
 | B9 | **Název**: ověřit ochranné známky v databázích ÚPV a TMview a shodu v obchodech | Po zveřejnění se název mění těžko | autor | S | `12`:91; zatím jen hledání vyhledávačem |
-| B10 | **Dvě kontroly před vydáním**: platný vydavatel podpisového certifikátu FS a jednorázový test podvrženého certifikátu v síti (R-8) | Výměna u FS do 6/2027 zastaví potvrzování všem najednou. Test R-8 je platná podmínka veřejného vydání (`37` kap. 13 bod 4) | vývoj, test autor | S | postup R-8 `09` kap. 8a, tabulka výsledků prázdná; kontrola certifikátu FS **chybí v checklistu `21`**, ač ji `37` kap. 6.6 předpokládá |
+| B10 | **Dvě kontroly před vydáním**: zda aplikace zná vydávající CA certifikátu FS a jednorázový test podvrženého certifikátu v síti (R-8) | Přechod FS na **jinou CA** by zastavil potvrzování všem najednou; obnova od stejné CA nevadí. Test R-8 je platná podmínka veřejného vydání (`37` kap. 13 bod 4) | vývoj, test autor | S | postup R-8 `09` kap. 8a, tabulka výsledků prázdná; kontrola certifikátu FS **chybí v checklistu `21`**, ač ji `37` kap. 6.6 předpokládá |
 
 ### DOBRÉ
 
@@ -138,7 +138,7 @@ Ověřeno v oficiální nápovědě 19. 12. 2026, výjimky jsou v kap. 11. Čís
 
 Autor o Google Play rozhodne později (kap. 1a bod 2). Známky (bod 5) mají smysl i bez něj.
 
-1. **E-mail vývojáře** oddělený od soukromého, dodá autor; v obchodě je veřejný ([10840893](https://support.google.com/googleplay/android-developer/answer/10840893)).
+1. **E-mail vývojáře** oddělený od soukromého: **založený**; v obchodě je veřejný ([10840893](https://support.google.com/googleplay/android-developer/answer/10840893)).
 2. **Účet Play Console**: jednorázově 25 USD ([6112435](https://support.google.com/googleplay/android-developer/answer/6112435)), ověření totožnosti dokladem. Doporučený typ **osobní**. Firemní je povinný pro finanční produkty (banky, půjčky, krypto), pokladna v příkladech není ([13634885](https://support.google.com/googleplay/android-developer/answer/13634885)). Firemní vyžaduje číslo D-U-N-S (až 28 dní).
 3. **Prohlášení, zda jste obchodník (trader)** podle evropského nařízení DSA: nové účty hned při založení. Obchodníkovi s osobním účtem se zveřejní **adresa a telefon** ([17594752](https://support.google.com/googleplay/android-developer/answer/17594752)). Viz kap. 7 bod 3.
 4. **Sehnat aspoň 15 testerů** s Androidem 12+ a účtem Google. Požadavek je 12 přihlášených nepřetržitě 14 dní; kdo odejde, nepočítá se ([14151465](https://support.google.com/googleplay/android-developer/answer/14151465)).
