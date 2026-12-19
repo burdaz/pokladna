@@ -128,10 +128,8 @@ internal class PrepocetStavu(
         // [zastav] mohl proběhnout během výpočtu: jeho stav (zavřeno) platí a časovač se už neplánuje. Podmínka je
         // uvnitř `update`: proběhne-li [zastav] mezi ní a zápisem, zápis se opakuje a podmínku vyhodnotí znovu
         _stav.update { if (otevreno) s.stav else it }
-        if (otevreno) {
-            casovac(s)
-            upozorneni(s)
-        }
+        if (otevreno) casovac(s)
+        upozorneni(s) // i po zavření: plán upozornění 24 h (R7) žije v systému, ne v instanci
     }
 
     /** Výsledek přepočtu včetně podkladů časovače. */
