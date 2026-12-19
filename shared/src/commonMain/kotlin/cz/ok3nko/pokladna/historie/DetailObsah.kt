@@ -45,6 +45,7 @@ import cz.ok3nko.pokladna.resources.common_understood
 import cz.ok3nko.pokladna.resources.confirm_eet_not_found
 import cz.ok3nko.pokladna.resources.confirm_eet_over_24h
 import cz.ok3nko.pokladna.resources.confirm_eet_over_48h
+import cz.ok3nko.pokladna.resources.confirm_eet_over_48h_stopped
 import cz.ok3nko.pokladna.resources.confirm_eet_rejected_deadline
 import cz.ok3nko.pokladna.resources.confirm_lhuta_24h
 import cz.ok3nko.pokladna.resources.confirm_lhuta_48h
@@ -386,7 +387,7 @@ private fun EetKarta(uiState: DetailUiState, vBudoucnosti: Boolean, sdiletLog: @
             s.varovani.forEach { StavovyPruh(UrovenStavu.INFO, textVarovaniFs(it.kod, it.text)) }
         }
 
-        is StavEetTrzby.Ceka -> CekaKarta(titulek, s, uiState.blokace, vBudoucnosti)
+        is StavEetTrzby.Ceka -> CekaKarta(titulek, s, uiState.blokace, uiState.odesilaniStoji, vBudoucnosti)
 
         is StavEetTrzby.Odmitnuta -> OdmitnutaKarta(titulek, s, uiState.transactionId, vBudoucnosti, sdiletLog)
     }
@@ -398,14 +399,22 @@ private fun textVarovaniFs(kod: Int, text: String): String = textVarovaniFsRes(k
 
 /** Čekající tržba: blokace fronty přebíjí lhůty, pak odesílání, jinak čekání (stejná priorita jako Potvrzení). */
 @Composable
-private fun CekaKarta(titulek: String, s: StavEetTrzby.Ceka, blokace: Blokace?, vBudoucnosti: Boolean) {
+private fun CekaKarta(
+    titulek: String,
+    s: StavEetTrzby.Ceka,
+    blokace: Blokace?,
+    stoji: Boolean,
+    vBudoucnosti: Boolean,
+) {
     val (uroven, text) = when {
         blokace != null -> UrovenStavu.CHYBA to textBlokaceSPoznamkou(blokace)
 
         // čas tržby v budoucnosti (core pro ni vrací lhůtu 24 h): důvod jsou hodiny, ne zpoždění odeslání
         vBudoucnosti -> UrovenStavu.VAROVANI to stringResource(Res.string.detail_time_future)
 
-        s.lhuta == Lhuta.KRITICKE_48H -> UrovenStavu.CHYBA to stringResource(Res.string.confirm_eet_over_48h)
+        s.lhuta == Lhuta.KRITICKE_48H -> UrovenStavu.CHYBA to stringResource(
+            if (stoji) Res.string.confirm_eet_over_48h_stopped else Res.string.confirm_eet_over_48h,
+        )
 
         s.lhuta == Lhuta.VAROVANI_24H -> UrovenStavu.VAROVANI to stringResource(Res.string.confirm_eet_over_24h)
 

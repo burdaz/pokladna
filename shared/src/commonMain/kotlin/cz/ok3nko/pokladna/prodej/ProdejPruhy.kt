@@ -49,6 +49,7 @@ import cz.ok3nko.pokladna.resources.notice_trezor
 import cz.ok3nko.pokladna.resources.queue_future
 import cz.ok3nko.pokladna.resources.queue_over_24h
 import cz.ok3nko.pokladna.resources.queue_over_48h
+import cz.ok3nko.pokladna.resources.queue_over_48h_blocked
 import cz.ok3nko.pokladna.resources.queue_rejected
 import cz.ok3nko.pokladna.resources.queue_repeated_8
 import cz.ok3nko.pokladna.resources.time_confirmed
@@ -142,7 +143,8 @@ private fun PruhFronty(p: PruhProdeje.Fronta) {
         StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.queue_rejected, p.odmitnute))
     }
     if (p.po48h > 0) {
-        StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.queue_over_48h, p.po48h))
+        val text = if (p.odesilaniStoji) Res.string.queue_over_48h_blocked else Res.string.queue_over_48h
+        StavovyPruh(UrovenStavu.CHYBA, stringResource(text, p.po48h))
     }
     if (p.po24h > 0) {
         StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.queue_over_24h, p.po24h))

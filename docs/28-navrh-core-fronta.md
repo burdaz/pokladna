@@ -214,6 +214,7 @@ data class StavFronty(
     val aktivni: AktivitaFronty,                    // BEZI | NECINNA | NEAKTIVNI(JEN_OVERENI | ZAVRENO | POSKOZENA)
     val cekajici: Int, val odmitnute: Int,
     val po24h: Int, val po48h: Int,                 // CEKA + ODMITNUTA (R7)
+    val odmitnutePo24h: Int, val odmitnutePo48h: Int, // z toho ODMITNUTA (samy se neodesílají; texty UI je odečítají)
     val vBudoucnosti: Int,                          // dat_trzby > tedRef + 300 s [F5]
     val opakovana8: Int,                            // D3 [F4]
     val nejstarsiBezPok: Long?,

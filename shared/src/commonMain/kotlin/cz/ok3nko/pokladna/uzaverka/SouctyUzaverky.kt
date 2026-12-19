@@ -10,7 +10,6 @@ import cz.ok3nko.pokladna.core.uzaverka.NavrhUzaverky
 import cz.ok3nko.pokladna.core.uzaverka.SouhrnTrzeb
 import cz.ok3nko.pokladna.core.uzaverka.TrzbaKratce
 import cz.ok3nko.pokladna.jadro.ChipFronty
-import cz.ok3nko.pokladna.jadro.cekajiciPres24h
 import cz.ok3nko.pokladna.jadro.chipFronty
 import cz.ok3nko.pokladna.ui.formaty.formatCas
 import cz.ok3nko.pokladna.ui.formaty.formatDatum
@@ -59,7 +58,7 @@ internal fun casNepotvrzene(datTrzby: Long, ted: Long): String =
 
 /**
  * Blok fronty ve Směně (docs/40 kap. 3.2), odvozený z [chipFronty]: neaktivní nebo nepřepočtená fronta není tichá.
- * Tržba je jen v jednom řádku lhůty: [pres24] jsou čekající přes 24 h bez těch přes 48 h ([pres48]).
+ * Tržba je jen v jednom řádku lhůty: [pres24] jsou nepotvrzené přes 24 h bez těch přes 48 h ([pres48]).
  */
 internal class RadkyFronty(
     val chip: ChipFronty,
@@ -84,7 +83,8 @@ internal fun radkyFronty(f: StavFronty): RadkyFronty = RadkyFronty(
     chip = chipFronty(f),
     cekajici = f.cekajici,
     nezaevidovano = f.odmitnute,
-    pres24 = (f.cekajiciPres24h() - f.po48h).coerceAtLeast(0),
+    // „Bez potvrzení FS“ zahrnuje i odmítnuté (R7), proto `po24h`, ne jen čekající; bez tržeb s časem v budoucnosti
+    pres24 = (f.po24h - f.vBudoucnosti - f.po48h).coerceAtLeast(0),
     pres48 = f.po48h,
     blokace = f.hlavniBlokace,
 )
