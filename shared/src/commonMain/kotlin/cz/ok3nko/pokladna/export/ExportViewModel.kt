@@ -42,6 +42,8 @@ data class ExportUiState(
     val playground: Boolean = false,
     /** Odložené DB (docs/35 kap. 7.3): > 0 počet, −1 nezjištěno, 0 žádné. */
     val odlozeneDb: Int = 0,
+    /** Karta „Záloha“ (docs/41 kap. 6.1); `null` = skrytá (iOS, `JEN_OVERENI`). */
+    val zaloha: PrehledZalohyUi = PrehledZalohyUi.Skryto,
 )
 
 /**
@@ -123,6 +125,7 @@ class ExportViewModel(
         // odložené DB hlásí i jádro při otevření: varování platí i bez jediného roku s čísly dokladů
         val odlozena = j.upozorneni.value.filterIsInstance<UpozorneniPriOtevreni.OdlozeneDb>()
         val zUpozorneni = odlozena.sumOf { it.nazvy.size }
+        val zaloha = nactiPrehledZalohy(j, logger)
         stav.value = when (v) {
             is ExportVysledek.Ok -> {
                 val roky = v.hodnota.sortedByDescending { it.rok }
@@ -131,6 +134,7 @@ class ExportViewModel(
                     karty = roky.map { KartaRoku(it, stavRoku(it)) },
                     playground = playground,
                     odlozeneDb = odlozene(roky, zUpozorneni),
+                    zaloha = zaloha,
                 )
             }
 
@@ -144,6 +148,7 @@ class ExportViewModel(
                     chyba = ChybaNacteniExportu.CHYBA,
                     playground = playground,
                     odlozeneDb = zUpozorneni,
+                    zaloha = zaloha,
                 )
             }
         }
@@ -171,7 +176,14 @@ class ExportViewModel(
     private fun relevantniId(rok: Int): Long? =
         stav.value.karty.firstOrNull { it.rok == rok }?.evidence?.let(::relevantniExport)?.id
 
-    fun zkusitZnovuTok() = tok.zkusitZnovu(stav.value.odlozeneDb)
+    /** „Zkusit znovu“: odložené DB podle druhu příkazu (u zálohy z jejího přehledu, jinak z roků). */
+    fun zkusitZnovuTok() {
+        val zalohaChyba = (tok.stav.value as? StavToku.Chyba)?.prikaz == PrikazExportu.Zaloha
+        tok.zkusitZnovu(if (zalohaChyba) stav.value.zaloha.odlozeneDb else stav.value.odlozeneDb)
+    }
+
+    /** Karta „Záloha“: uložit zálohu, nebo ji poslat či sdílet (dialog 6.2 je jediné potvrzení obsluhy). */
+    fun zalohuj(cil: CilAkce) = tok.zahaj(PrikazExportu.Zaloha, cil, stav.value.zaloha.odlozeneDb)
 
     /** Neúplný export probíhajícího nebo blokovaného roku: uložit, nebo poslat (sdílení se nepotvrzuje). */
     fun ulozNeuplny(rok: Int, cil: CilAkce = CilAkce.ULOZIT) =

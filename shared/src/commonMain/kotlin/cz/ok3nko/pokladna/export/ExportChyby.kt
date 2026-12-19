@@ -9,6 +9,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.backup_err_check
+import cz.ok3nko.pokladna.resources.backup_err_jen_overeni
+import cz.ok3nko.pokladna.resources.backup_err_mismatch
+import cz.ok3nko.pokladna.resources.backup_err_prepare
+import cz.ok3nko.pokladna.resources.backup_err_program
+import cz.ok3nko.pokladna.resources.backup_err_space
+import cz.ok3nko.pokladna.resources.backup_err_too_big
+import cz.ok3nko.pokladna.resources.backup_err_unsupported
 import cz.ok3nko.pokladna.resources.common_try_again
 import cz.ok3nko.pokladna.resources.export_action_incomplete
 import cz.ok3nko.pokladna.resources.export_action_new
@@ -45,10 +53,27 @@ import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import org.jetbrains.compose.resources.stringResource
 
-/** Text chyby toku (docs/40 kap. 4.2, 4.7); bez hodnot z DB a bez textů výjimek. */
+/**
+ * Text chyby toku podle druhu textu příkazu (docs/40 kap. 4.2, 4.7, docs/41 kap. 6.3): u zálohy se neříká „export“.
+ * Bez hodnot z DB a bez textů výjimek.
+ */
+@Composable
+internal fun textChyby(c: ChybaToku, druh: DruhTextuExportu?): String =
+    (if (druh == DruhTextuExportu.ZALOHA) textChybyZalohy(c) else null) ?: textChybyExportu(c)
+
+/** Odlišné texty zálohy; ostatní chyby jsou společné (`null`). */
+@Composable
+private fun textChybyZalohy(c: ChybaToku): String? = when (c) {
+    ChybaToku.Priprava -> stringResource(Res.string.backup_err_prepare)
+    ChybaToku.ChybaProgramu -> stringResource(Res.string.backup_err_program)
+    ChybaToku.JenOvereni -> stringResource(Res.string.backup_err_jen_overeni)
+    ChybaToku.Nepodporovano -> stringResource(Res.string.backup_err_unsupported)
+    else -> null
+}
+
 @Suppress("CyclomaticComplexMethod") // vyčerpávající `when` nad `ChybaToku`: jedna větev = jeden text
 @Composable
-internal fun textChyby(c: ChybaToku): String = when (c) {
+private fun textChybyExportu(c: ChybaToku): String = when (c) {
     ChybaToku.Neexistuje -> stringResource(Res.string.export_err_not_found)
     is ChybaToku.NeniUplny -> stringResource(Res.string.export_err_not_complete)
     ChybaToku.Zastaraly -> stringResource(Res.string.export_err_outdated)
@@ -74,12 +99,17 @@ internal fun textChyby(c: ChybaToku): String = when (c) {
     ChybaToku.NeplatnyCil -> stringResource(Res.string.export_err_target)
     ChybaToku.NeplatnyNazev -> stringResource(Res.string.export_err_name)
     ChybaToku.SdileniSelhalo -> stringResource(Res.string.export_err_share)
+    is ChybaToku.MaloMista -> stringResource(Res.string.backup_err_space, c.mb)
+    ChybaToku.ZalohaPrilisVelka -> stringResource(Res.string.backup_err_too_big)
+    ChybaToku.ZalohaKontrola -> stringResource(Res.string.backup_err_check)
+    ChybaToku.ZalohaNeshoda -> stringResource(Res.string.backup_err_mismatch)
 }
 
 /** Chyby, u kterých dává smysl poslat log podpoře. */
 internal fun nabizetLog(c: ChybaToku): Boolean = when (c) {
     ChybaToku.ChybaProgramu, ChybaToku.PrilisVelky, ChybaToku.ObsahSeZmenil, ChybaToku.Neocekavana,
     ChybaToku.NekonzistentniData, is ChybaToku.NekonzistentniRada,
+    ChybaToku.ZalohaPrilisVelka, ChybaToku.ZalohaKontrola,
     -> true
 
     else -> false
@@ -97,7 +127,11 @@ internal fun ChybaBlok(tok: StavToku.Chyba, akce: ExportAkce, modifier: Modifier
     }
     OutlinedCard(modifier = modifier) {
         Column(modifier = Modifier.padding(rozmery.okraj), verticalArrangement = Arrangement.spacedBy(rozmery.mezera)) {
-            Text(textChyby(c), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
+            Text(
+                text = textChyby(c, tok.prikaz?.druhTextu),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.error,
+            )
             AkceChyby(c, rok, akce)
             if (nabizetLog(c)) SdiletLogTlacitko()
             SekundarniAkce(stringResource(Res.string.export_close), akce.onZavritVysledek)
@@ -120,7 +154,8 @@ private fun AkceChyby(c: ChybaToku, rok: Int?, akce: ExportAkce) {
 
         ChybaToku.DbNedostupna, ChybaToku.Neocekavana, ChybaToku.Zapis, ChybaToku.Cteni, ChybaToku.Zbytek,
         ChybaToku.Vyprselo, ChybaToku.Preruseno, ChybaToku.UlozenyNeodpovida, ChybaToku.NeplatnyCil,
-        ChybaToku.SdileniSelhalo, ChybaToku.JizBezi,
+        ChybaToku.SdileniSelhalo, ChybaToku.JizBezi, ChybaToku.ZalohaNeshoda, is ChybaToku.MaloMista,
+        ChybaToku.Priprava, ChybaToku.PrilisVelkyPriOvereni,
         -> SekundarniAkce(stringResource(Res.string.common_try_again), akce.onZkusitZnovuTok)
 
         else -> Unit
