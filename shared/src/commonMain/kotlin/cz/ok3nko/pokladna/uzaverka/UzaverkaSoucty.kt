@@ -18,11 +18,12 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import cz.ok3nko.eet.epochSecondsNow
 import cz.ok3nko.pokladna.core.fronta.StavFronty
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.uzaverka.SouhrnTrzeb
 import cz.ok3nko.pokladna.core.uzaverka.TrzbaKratce
-import cz.ok3nko.pokladna.jadro.cekajiciPres24h
+import cz.ok3nko.pokladna.jadro.ChipFronty
 import cz.ok3nko.pokladna.prodej.textBlokace
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.closure_diff_ok
@@ -33,9 +34,11 @@ import cz.ok3nko.pokladna.resources.closure_eet_unrecorded
 import cz.ok3nko.pokladna.resources.closure_eet_waiting
 import cz.ok3nko.pokladna.resources.closure_expired
 import cz.ok3nko.pokladna.resources.closure_open_eet_status
-import cz.ok3nko.pokladna.resources.closure_queue_24h
-import cz.ok3nko.pokladna.resources.closure_queue_48h
+import cz.ok3nko.pokladna.resources.closure_queue_continues
+import cz.ok3nko.pokladna.resources.closure_queue_over24
+import cz.ok3nko.pokladna.resources.closure_queue_over48
 import cz.ok3nko.pokladna.resources.closure_queue_title
+import cz.ok3nko.pokladna.resources.closure_queue_unrecorded
 import cz.ok3nko.pokladna.resources.closure_queue_waiting
 import cz.ok3nko.pokladna.resources.closure_returns_no_doc
 import cz.ok3nko.pokladna.resources.closure_sales_count
@@ -46,7 +49,7 @@ import cz.ok3nko.pokladna.resources.closure_storno_count
 import cz.ok3nko.pokladna.resources.closure_storno_line
 import cz.ok3nko.pokladna.resources.closure_total_line
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
-import cz.ok3nko.pokladna.ui.formaty.formatCas
+import cz.ok3nko.pokladna.ui.components.textChipu
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import org.jetbrains.compose.resources.pluralStringResource
@@ -151,7 +154,7 @@ internal fun RadekNepotvrzene(t: TrzbaKratce, onClick: () -> Unit, modifier: Mod
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${formatCas(t.datTrzby)} ${t.poradCis}",
+                    text = "${casNepotvrzene(t.datTrzby, epochSecondsNow())} ${t.poradCis}",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
@@ -167,38 +170,49 @@ internal fun RadekNepotvrzene(t: TrzbaKratce, onClick: () -> Unit, modifier: Mod
 }
 
 /**
- * Fronta celkem (docs/40 kap. 3.2): „N čeká přes 24 h“, „N přes 48 h …“, blokace textem + odkaz na Stav EET.
- * Nic se neukáže, když nic nečeká a není blokace.
+ * Fronta celkem (docs/40 kap. 3.2), stav z [radkyFronty] (chip fronty): neaktivní nebo nepřepočtená fronta se
+ * ukáže, nezaevidované tržby červeně, lhůty neutrálně, blokace textem + odkaz na Stav EET.
  */
 @Composable
 internal fun FrontaBlok(f: StavFronty, onStavEet: (() -> Unit)?, modifier: Modifier = Modifier) {
-    val pres24 = f.cekajiciPres24h()
-    val blokace = f.hlavniBlokace
-    if (f.cekajici + pres24 + f.po48h == 0 && blokace == null) return
+    val r = radkyFronty(f)
+    if (!r.zobrazit) return
+    val chyba = MaterialTheme.colorScheme.error
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(Res.string.closure_queue_title), style = MaterialTheme.typography.titleSmall)
-        if (f.cekajici > 0) {
+        if (r.stavOdesilani) {
             Text(
-                text = stringResource(Res.string.closure_queue_waiting, f.cekajici),
+                text = textChipu(r.chip, test = false),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Bold,
+                color = if (r.chip == ChipFronty.Zjistuji) Color.Unspecified else chyba,
+            )
+        }
+        if (r.nezaevidovano > 0) {
+            Text(
+                text = stringResource(Res.string.closure_queue_unrecorded, r.nezaevidovano),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Bold,
+                color = chyba,
+            )
+        }
+        if (r.cekajici > 0) {
+            Text(
+                text = stringResource(Res.string.closure_queue_waiting, r.cekajici),
                 style = MaterialTheme.typography.bodyLarge,
             )
         }
-        if (pres24 > 0) {
-            Text(stringResource(Res.string.closure_queue_24h, pres24), style = MaterialTheme.typography.bodyLarge)
+        if (r.pres24 > 0) {
+            Text(stringResource(Res.string.closure_queue_over24, r.pres24), style = MaterialTheme.typography.bodyLarge)
         }
-        if (f.po48h > 0) {
-            Text(
-                text = stringResource(Res.string.closure_queue_48h, f.po48h),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.error,
-            )
+        if (r.pres48 > 0) {
+            Text(stringResource(Res.string.closure_queue_over48, r.pres48), style = MaterialTheme.typography.bodyLarge)
         }
-        if (blokace != null) {
-            Text(
-                text = textBlokace(blokace),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.error,
-            )
+        if (r.odesilaSeDal) {
+            Text(stringResource(Res.string.closure_queue_continues), style = MaterialTheme.typography.bodyMedium)
+        }
+        if (r.blokace != null) {
+            Text(text = textBlokace(r.blokace), style = MaterialTheme.typography.bodyLarge, color = chyba)
         }
         if (onStavEet != null) SekundarniAkce(stringResource(Res.string.closure_open_eet_status), onStavEet)
     }

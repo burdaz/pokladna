@@ -19,10 +19,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -71,6 +73,8 @@ data class UzaverkaUiState(
     val rozdil: Halere? = null,
     val dialog: Boolean = false,
     val hlaska: HlaskaUzaverky? = null,
+    /** Načítání bez doslání (`navrh(0.seconds)`): text „Načítám součty…“ místo „Připravuji uzávěrku…“. */
+    val limitNula: Boolean = false,
 )
 
 sealed interface UdalostUzaverky {
@@ -102,8 +106,26 @@ class UzaverkaViewModel(
     /** Počátek se předvyplní z návrhu jen do první úpravy uživatelem. */
     private var pocatekUpraven = false
 
+    /** Už jednou proběhl návrh: opakované načtení nečeká na doslání (`navrh(0.seconds)`). */
+    private var navrhJizByl = false
+
+    private val jadroFlow: Flow<Jadro?> = zdroj.stav.map { (it as? StavJadra.Otevreno)?.jadro }.distinctUntilChanged()
+
     init {
-        nactiNavrh(limit = null)
+        viewModelScope.launch {
+            jadroFlow.collectLatest { j ->
+                if (j == null) {
+                    // CEKA_NA_DB platí jen do otevření DB; už načtený návrh zůstává
+                    stav.update {
+                        val bezNavrhu = it.copy(faze = FazeUzaverky.NAVRH, chyba = ChybaNacteni.CEKA_NA_DB)
+                        if (it.navrh == null) bezNavrhu else it
+                    }
+                } else {
+                    if (stav.value.zalozka == ZalozkaUzaverky.DNES) nactiDnesAsync()
+                    nactiNavrhAsync(if (navrhJizByl) 0.seconds else null)
+                }
+            }
+        }
     }
 
     private fun jadro(): Jadro? = (zdroj.stav.value as? StavJadra.Otevreno)?.jadro
@@ -112,22 +134,47 @@ class UzaverkaViewModel(
 
     private fun nactiNavrh(limit: Duration?) {
         navrhJob?.cancel()
-        stav.update { it.copy(faze = FazeUzaverky.NACITA, chyba = null) }
         navrhJob = viewModelScope.launch { nactiNavrhAsync(limit) }
     }
 
-    /** Načte návrh (a čas poslední uzávěrky); po načtení je fáze vždy `NAVRH`, případně s [UzaverkaUiState.chyba]. */
+    /**
+     * Návrat na obrazovku (např. z QR platby nebo ze Stavu EET): obnoví návrh bez doslání, zadané hotovosti zůstanou;
+     * v záložce Dnes znovu načte přehled. Při běžícím ukládání nic.
+     */
+    fun priNavratu() {
+        val s = stav.value
+        if (s.zalozka == ZalozkaUzaverky.DNES) {
+            nactiDnes()
+        } else if (s.faze == FazeUzaverky.NAVRH) {
+            nactiNavrh(0.seconds)
+        }
+    }
+
+    /**
+     * Načte návrh (a čas poslední uzávěrky); po načtení je fáze vždy `NAVRH`. Selhání = `navrh = null` a
+     * [UzaverkaUiState.chyba] (zadané hotovosti zůstávají).
+     */
     private suspend fun nactiNavrhAsync(limit: Duration?) {
         val j = jadro()
         if (j == null) {
-            stav.update { it.copy(faze = FazeUzaverky.NAVRH, chyba = ChybaNacteni.CEKA_NA_DB) }
+            stav.update { it.copy(faze = FazeUzaverky.NAVRH, navrh = null, chyba = ChybaNacteni.CEKA_NA_DB) }
             return
         }
-        when (val v = j.uzaverky.navrh(limit)) {
+        stav.update { it.copy(faze = FazeUzaverky.NACITA, chyba = null, limitNula = limit == 0.seconds) }
+        when (val v = bezpecne(logger, "navrh") { j.uzaverky.navrh(limit) }) {
             is UzaverkaVysledek.Ok -> {
+                navrhJizByl = true
                 val predchozi = nactiPredchozi(j)
                 stav.update { s ->
-                    val s2 = s.copy(faze = FazeUzaverky.NAVRH, navrh = v.hodnota, chyba = null, predchozi = predchozi)
+                    // rezervace se mezitím mohla vyřešit: stará hláška po úspěšném obnovení zmizí
+                    val hlaska = if (s.hlaska is HlaskaUzaverky.OtevrenaRezervace) null else s.hlaska
+                    val s2 = s.copy(
+                        faze = FazeUzaverky.NAVRH,
+                        navrh = v.hodnota,
+                        chyba = null,
+                        predchozi = predchozi,
+                        hlaska = hlaska,
+                    )
                     val predvyplneno = v.hodnota.navrhPocatku?.takeIf { it.hodnota % HALERU_NA_KC == 0L }
                     val s3 = if (!pocatekUpraven && predvyplneno != null) {
                         s2.copy(pocatek = (predvyplneno.hodnota / HALERU_NA_KC).toString())
@@ -138,29 +185,34 @@ class UzaverkaViewModel(
                 }
             }
 
-            else -> stav.update { it.copy(faze = FazeUzaverky.NAVRH, chyba = naChybuNacteni(v)) }
+            else -> stav.update {
+                prepocti(it.copy(faze = FazeUzaverky.NAVRH, navrh = null, chyba = naChybuNacteni(v)))
+            }
         }
     }
 
-    private suspend fun nactiPredchozi(j: Jadro): PredchoziUzaverka = when (val p = j.uzaverky.seznam(null, 1)) {
-        is UzaverkaVysledek.Ok ->
-            p.hodnota.firstOrNull()?.let { PredchoziUzaverka.Cas(it.vytvoreno) } ?: PredchoziUzaverka.Zadna
+    private suspend fun nactiPredchozi(j: Jadro): PredchoziUzaverka =
+        when (val p = bezpecne(logger, "seznam") { j.uzaverky.seznam(null, 1) }) {
+            is UzaverkaVysledek.Ok ->
+                p.hodnota.firstOrNull()?.let { PredchoziUzaverka.Cas(it.vytvoreno) } ?: PredchoziUzaverka.Zadna
 
-        else -> PredchoziUzaverka.Nenacteno
-    }
+            else -> PredchoziUzaverka.Nenacteno
+        }
 
     private fun nactiDnes() {
         dnesJob?.cancel()
+        dnesJob = viewModelScope.launch { nactiDnesAsync() }
+    }
+
+    private suspend fun nactiDnesAsync() {
         stav.update { it.copy(dnesNacita = true, chybaDnes = false) }
-        dnesJob = viewModelScope.launch {
-            val j = jadro()
-            val v = j?.uzaverky?.prehledDne(ted())
-            stav.update {
-                if (v is UzaverkaVysledek.Ok) {
-                    it.copy(dnes = v.hodnota, dnesNacita = false)
-                } else {
-                    it.copy(dnes = null, dnesNacita = false, chybaDnes = true)
-                }
+        val j = jadro()
+        val v = if (j == null) null else bezpecne(logger, "prehledDne") { j.uzaverky.prehledDne(ted()) }
+        stav.update {
+            if (v is UzaverkaVysledek.Ok) {
+                it.copy(dnes = v.hodnota, dnesNacita = false)
+            } else {
+                it.copy(dnes = null, dnesNacita = false, chybaDnes = true)
             }
         }
     }
@@ -173,7 +225,11 @@ class UzaverkaViewModel(
 
     /** „Zkusit znovu“ po chybě načtení v aktivní záložce. */
     fun zkusitZnovu() {
-        if (stav.value.zalozka == ZalozkaUzaverky.DNES) nactiDnes() else nactiNavrh(limit = null)
+        if (stav.value.zalozka == ZalozkaUzaverky.DNES) {
+            nactiDnes()
+        } else {
+            nactiNavrh(if (navrhJizByl) 0.seconds else null)
+        }
     }
 
     // --- hotovost ---
@@ -246,15 +302,7 @@ class UzaverkaViewModel(
         }
         // aplikační scope: odchod z obrazovky operaci nezruší (zápis je jedna transakce, rollback při chybě)
         aplikace.launch {
-            val v = try {
-                j.uzaverky.uzavri(n, pocatek, konec)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                logger?.w { "uzavreni vyjimka=${e::class.simpleName}" }
-                UzaverkaVysledek.Chyba(e::class.simpleName ?: "Exception")
-            }
-            zpracuj(v)
+            zpracuj(bezpecne(logger, "uzavri") { j.uzaverky.uzavri(n, pocatek, konec) })
         }
     }
 

@@ -12,6 +12,6 @@ import org.koin.dsl.module
 internal val uzaverkaModul = module {
     // `uzavri` běží v aplikačním scope (odchod z obrazovky ho nezruší)
     viewModel { UzaverkaViewModel(get(), get(named("aplikace")), getOrNull<Logger>()) }
-    viewModel { UzaverkySeznamViewModel(get()) }
-    viewModel { params -> DetailUzaverkyViewModel(params.get(), get()) }
+    viewModel { UzaverkySeznamViewModel(get(), getOrNull<Logger>()) }
+    viewModel { params -> DetailUzaverkyViewModel(params.get(), get(), getOrNull<Logger>()) }
 }

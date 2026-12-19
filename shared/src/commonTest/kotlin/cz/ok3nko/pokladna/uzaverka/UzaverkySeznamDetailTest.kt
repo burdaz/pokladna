@@ -98,12 +98,12 @@ class UzaverkySeznamDetailTest {
     // --- detail ---
 
     @Test
-    fun detailPodleIdAPoSmrtiProcesuStejnyVysledek() = testVm {
+    fun novaInstanceNacteStejneIdZTrasy() = testVm {
         val j = jadro(3)
         val vm = DetailUzaverkyViewModel(2, FakeZdroj(j))
         assertEquals(2L, vm.uiState.value.uzaverka?.id)
         assertFalse(vm.uiState.value.nacita)
-        // po smrti procesu se VM vytvoří znovu jen z id v trase
+        // nová instance (např. po obnovení obrazovky) dostane jen id z trasy a načte ho znovu z `core`
         val obnoveny = DetailUzaverkyViewModel(2, FakeZdroj(j))
         assertEquals(2L, obnoveny.uiState.value.uzaverka?.id)
         assertEquals(listOf(2L, 2L), j.uzaverky.podleIdVolani)

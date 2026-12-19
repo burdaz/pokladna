@@ -3,7 +3,12 @@ package cz.ok3nko.pokladna.uzaverka
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -20,6 +25,11 @@ fun UzaverkaRoute(
     viewModel: UzaverkaViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // návrat na obrazovku (z QR platby, Stavu EET, Detailu tržby): obnovit součty; první zobrazení ne
+    var prvniZobrazeni by rememberSaveable { mutableStateOf(true) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (prvniZobrazeni) prvniZobrazeni = false else viewModel.priNavratu()
+    }
     LaunchedEffect(viewModel) {
         viewModel.udalosti.collect {
             when (it) {

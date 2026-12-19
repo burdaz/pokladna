@@ -41,6 +41,14 @@ private fun NavHostController.naProdej() = navigate(Prodej) {
 }
 
 /**
+ * Návrat po dokončení operace (QR Zaplaceno/Zrušit, Potvrzení → Zavřít): na Uzávěrku, je-li v zásobníku (přišlo se
+ * z ní, zadaná hotovost zůstala), jinak na Prodej.
+ */
+private fun NavHostController.zpetNaUzaverkuNeboProdej() {
+    if (!popBackStack<Uzaverka>(inclusive = false)) popBackStack(Prodej, inclusive = false)
+}
+
+/**
  * Odkaz na Detail tržby (původní prodej storna, storna prodeje): je-li Detail téže tržby už v zásobníku, vrátí se na
  * něj (Prodej → Detail A → Detail B → Detail A nevytváří nekonečný zásobník), jinak se otevře nový.
  */
@@ -231,12 +239,12 @@ private fun PokladnaGraf(navController: NavHostController) {
                         launchSingleTop = true
                     }
                 },
-                onZpetDoProdeje = { navController.popBackStack(Prodej, inclusive = false) },
+                onZpetDoProdeje = { navController.zpetNaUzaverkuNeboProdej() },
                 onNastaveniProdejce = { navController.navigate(Prodejce) { launchSingleTop = true } },
             )
         }
         composable<Potvrzeni> { entry ->
-            val zavrit = { navController.popBackStack(Prodej, inclusive = false) }
+            val zavrit = { navController.zpetNaUzaverkuNeboProdej() }
             val trasa = entry.toRoute<Potvrzeni>()
             PotvrzeniRoute(
                 trzbaId = trasa.trzbaId,

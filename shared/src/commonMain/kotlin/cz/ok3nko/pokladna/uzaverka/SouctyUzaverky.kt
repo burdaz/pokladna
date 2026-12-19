@@ -1,12 +1,21 @@
+@file:Suppress("TooManyFunctions") // drobné čisté funkce součtů a textů uzávěrky
+
 package cz.ok3nko.pokladna.uzaverka
 
+import cz.ok3nko.pokladna.core.fronta.Blokace
+import cz.ok3nko.pokladna.core.fronta.StavFronty
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.StavEet
 import cz.ok3nko.pokladna.core.uzaverka.NavrhUzaverky
 import cz.ok3nko.pokladna.core.uzaverka.SouhrnTrzeb
 import cz.ok3nko.pokladna.core.uzaverka.TrzbaKratce
+import cz.ok3nko.pokladna.jadro.ChipFronty
+import cz.ok3nko.pokladna.jadro.cekajiciPres24h
+import cz.ok3nko.pokladna.jadro.chipFronty
+import cz.ok3nko.pokladna.ui.formaty.formatCas
+import cz.ok3nko.pokladna.ui.formaty.formatDatum
 
-// Součty pro zobrazení (docs/40 kap. 3.2). Počítá se jen z hodnot `core`; ocekavanaHotovost zůstává v `core`.
+// Součty a texty pro zobrazení (docs/40 kap. 3.2). Počítá se jen z hodnot `core`; ocekavanaHotovost zůstává v `core`.
 
 /** Hotově po stornech (storno je záporné); hotovost zahrnuje zaokrouhlení a spropitné. */
 fun SouhrnTrzeb.celkemHotove(): Halere = Halere(prodejHotove.hodnota + stornoHotove.hodnota)
@@ -31,6 +40,56 @@ fun TrzbaKratce.stavNepotvrzene(): StavNepotvrzene =
 
 /** `core` vrací nejvýš 50 nepotvrzených; je-li jich podle součtů víc, zbytek je v Historii („a další“). */
 fun NavrhUzaverky.maDalsiNepotvrzene(): Boolean = souhrn.nepotvrzeno() > nepotvrzene.size
+
+/** „15. 12. 18:05“ (bez roku) z epoch sekund. */
+internal fun formatDatumCas(epochSekundy: Long): String {
+    val datum = formatDatum(epochSekundy).substringBeforeLast(' ')
+    return datum + " " + formatCas(epochSekundy)
+}
+
+/** Okraje rozsahu tržeb: jen čas, a s datem, když se začátek a konec liší pražským dnem. */
+internal fun okrajeRozsahu(od: Long, doCasu: Long): Pair<String, String> =
+    if (formatDatum(od) == formatDatum(doCasu)) {
+        formatCas(od) to formatCas(doCasu)
+    } else {
+        formatDatumCas(od) to formatDatumCas(doCasu)
+    }
+
+/** Čas nepotvrzené tržby: s datem, když není z dneška (pražského dne [ted]). */
+internal fun casNepotvrzene(datTrzby: Long, ted: Long): String =
+    if (formatDatum(datTrzby) == formatDatum(ted)) formatCas(datTrzby) else formatDatumCas(datTrzby)
+
+/**
+ * Blok fronty ve Směně (docs/40 kap. 3.2), odvozený z [chipFronty]: neaktivní nebo nepřepočtená fronta není tichá.
+ * Tržba je jen v jednom řádku lhůty: [pres24] jsou čekající přes 24 h bez těch přes 48 h ([pres48]).
+ */
+internal class RadkyFronty(
+    val chip: ChipFronty,
+    val cekajici: Int,
+    val nezaevidovano: Int,
+    val pres24: Int,
+    val pres48: Int,
+    val blokace: Blokace?,
+) {
+    val stavOdesilani: Boolean get() = chip == ChipFronty.OdesilaniVypnuto || chip == ChipFronty.ZasahNutny ||
+        chip == ChipFronty.Zjistuji
+
+    /** „Čekající se odesílají dál“ jen bez blokace a s aktivní frontou. */
+    val odesilaSeDal: Boolean get() = blokace == null && chip != ChipFronty.OdesilaniVypnuto &&
+        chip != ChipFronty.Zjistuji && (pres24 > 0 || pres48 > 0)
+
+    val zobrazit: Boolean get() = stavOdesilani || cekajici > 0 || nezaevidovano > 0 || pres24 > 0 ||
+        pres48 > 0 || blokace != null
+}
+
+internal fun radkyFronty(f: StavFronty): RadkyFronty = RadkyFronty(
+    chip = chipFronty(f),
+    cekajici = f.cekajici,
+    nezaevidovano = f.odmitnute,
+    pres24 = (f.cekajiciPres24h() - f.po48h).coerceAtLeast(0),
+    pres48 = f.po48h,
+    blokace = f.hlavniBlokace,
+)
 
 /** Proč zadaná hotovost neprošla. */
 enum class ChybaHotovosti { NEPLATNA, MIMO_ROZSAH }

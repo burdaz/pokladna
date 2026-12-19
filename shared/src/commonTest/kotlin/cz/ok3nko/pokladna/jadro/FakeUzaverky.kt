@@ -42,15 +42,20 @@ class FakeUzaverky : Uzaverky {
         navrhy = mutableListOf(v)
     }
 
+    /** Je-li nastaveno, `navrh`, `prehledDne`, `seznam` a `podleId` tuto výjimku vyhodí (chyba programu v `core`). */
+    var vyjimka: Throwable? = null
+
     override suspend fun prehled(od: Long, doExkl: Long): UzaverkaVysledek<SouhrnTrzeb> = dnes
 
     override suspend fun prehledDne(ted: Long): UzaverkaVysledek<SouhrnTrzeb> {
         pocetPrehleduDne++
+        vyjimka?.let { throw it }
         return dnes
     }
 
     override suspend fun navrh(limitDoslani: Duration?): UzaverkaVysledek<NavrhUzaverky> {
         navrhVolani += limitDoslani
+        vyjimka?.let { throw it }
         branaNavrhu?.await()
         return if (navrhy.size > 1) navrhy.removeAt(0) else navrhy.first()
     }
@@ -67,6 +72,7 @@ class FakeUzaverky : Uzaverky {
 
     override suspend fun seznam(predId: Long?, limit: Int): UzaverkaVysledek<List<Uzaverka>> {
         seznamVolani += predId to limit
+        vyjimka?.let { throw it }
         seznamVynucen?.let { return it }
         val stranka = ulozene.sortedByDescending { it.id }.filter { predId == null || it.id < predId }.take(limit)
         return UzaverkaVysledek.Ok(stranka)
@@ -74,6 +80,7 @@ class FakeUzaverky : Uzaverky {
 
     override suspend fun podleId(id: Long): UzaverkaVysledek<Uzaverka?> {
         podleIdVolani += id
+        vyjimka?.let { throw it }
         return podleIdVynucen ?: UzaverkaVysledek.Ok(ulozene.firstOrNull { it.id == id })
     }
 }

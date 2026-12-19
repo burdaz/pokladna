@@ -26,6 +26,7 @@ import cz.ok3nko.pokladna.resources.closure_detail_cash_title
 import cz.ok3nko.pokladna.resources.closure_detail_current
 import cz.ok3nko.pokladna.resources.closure_detail_loading
 import cz.ok3nko.pokladna.resources.closure_detail_not_found
+import cz.ok3nko.pokladna.resources.closure_detail_over
 import cz.ok3nko.pokladna.resources.closure_detail_queue
 import cz.ok3nko.pokladna.resources.closure_detail_saved
 import cz.ok3nko.pokladna.resources.closure_detail_state_title
@@ -117,8 +118,9 @@ private fun TeloDetailu(u: Uzaverka, nova: Boolean, akce: DetailUzaverkyAkce) {
         val od = s.casOd
         val doCasu = s.casDo
         if (od != null && doCasu != null) {
+            val (zacatek, konec) = okrajeRozsahu(od, doCasu)
             Text(
-                text = stringResource(Res.string.closure_range, formatCas(od), formatCas(doCasu)),
+                text = stringResource(Res.string.closure_range, zacatek, konec),
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
@@ -164,10 +166,12 @@ private fun FrontaDetailu(u: Uzaverka) {
         text = stringResource(
             Res.string.closure_detail_queue,
             u.frontaCeka,
-            u.frontaPo24h,
-            u.frontaPo48h,
             u.frontaOdmitnuto,
         ),
+        style = MaterialTheme.typography.bodyLarge,
+    )
+    Text(
+        text = stringResource(Res.string.closure_detail_over, u.frontaPo24h, u.frontaPo48h),
         style = MaterialTheme.typography.bodyLarge,
     )
     if (u.blokace.isEmpty()) {

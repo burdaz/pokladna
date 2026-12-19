@@ -2,13 +2,19 @@ package cz.ok3nko.pokladna.uzaverka
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import co.touchlab.kermit.Logger
 import cz.ok3nko.pokladna.core.uzaverka.Uzaverka
 import cz.ok3nko.pokladna.core.uzaverka.UzaverkaVysledek
+import cz.ok3nko.pokladna.jadro.Jadro
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 data class DetailUzaverkyUiState(
@@ -18,33 +24,46 @@ data class DetailUzaverkyUiState(
 )
 
 /**
- * Detail uzávěrky podle [id] z trasy (`podleId`, docs/40 REQ-UE 1): po smrti procesu se jen načte znovu, žádný stav
- * mimo id. `Ok(null)` = nenalezena.
+ * Detail uzávěrky podle [id] z trasy (`podleId`, docs/40 REQ-UE 1): nová instance (např. po obnovení obrazovky) jen
+ * načte stejné id znovu. `Ok(null)` = nenalezena. DB otevřená později se načte sama.
  */
-class DetailUzaverkyViewModel(private val id: Long, private val zdroj: ZdrojJadra) : ViewModel() {
+class DetailUzaverkyViewModel(
+    private val id: Long,
+    private val zdroj: ZdrojJadra,
+    private val logger: Logger? = null,
+) : ViewModel() {
     private val stav = MutableStateFlow(DetailUzaverkyUiState())
     val uiState: StateFlow<DetailUzaverkyUiState> = stav.asStateFlow()
 
+    private val jadroFlow: Flow<Jadro?> = zdroj.stav.map { (it as? StavJadra.Otevreno)?.jadro }.distinctUntilChanged()
+
     init {
-        nacti()
+        viewModelScope.launch {
+            jadroFlow.collectLatest { j ->
+                if (j == null) {
+                    val drive = stav.value.uzaverka
+                    stav.value = DetailUzaverkyUiState(uzaverka = drive, nacita = false, chyba = chybaBezDb())
+                } else {
+                    nacti(j)
+                }
+            }
+        }
     }
 
-    fun zkusitZnovu() = nacti()
+    private fun chybaBezDb(): ChybaUzaverek? = if (stav.value.uzaverka == null) ChybaUzaverek.CEKA_NA_DB else null
 
-    private fun nacti() {
+    fun zkusitZnovu() {
+        val j = (zdroj.stav.value as? StavJadra.Otevreno)?.jadro ?: return
+        viewModelScope.launch { nacti(j) }
+    }
+
+    private suspend fun nacti(j: Jadro) {
         stav.value = DetailUzaverkyUiState()
-        val j = (zdroj.stav.value as? StavJadra.Otevreno)?.jadro
-        if (j == null) {
-            stav.value = DetailUzaverkyUiState(nacita = false, chyba = ChybaUzaverek.CEKA_NA_DB)
-            return
-        }
-        viewModelScope.launch {
-            stav.value = when (val v = j.uzaverky.podleId(id)) {
-                is UzaverkaVysledek.Ok -> v.hodnota?.let { DetailUzaverkyUiState(it, nacita = false) }
-                    ?: DetailUzaverkyUiState(nacita = false, chyba = ChybaUzaverek.NENALEZENO)
+        stav.value = when (val v = bezpecne(logger, "podleId") { j.uzaverky.podleId(id) }) {
+            is UzaverkaVysledek.Ok -> v.hodnota?.let { DetailUzaverkyUiState(it, nacita = false) }
+                ?: DetailUzaverkyUiState(nacita = false, chyba = ChybaUzaverek.NENALEZENO)
 
-                else -> DetailUzaverkyUiState(nacita = false, chyba = naChybu(v))
-            }
+            else -> DetailUzaverkyUiState(nacita = false, chyba = naChybu(v))
         }
     }
 }

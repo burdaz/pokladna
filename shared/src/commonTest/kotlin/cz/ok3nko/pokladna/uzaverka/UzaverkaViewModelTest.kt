@@ -137,11 +137,20 @@ class UzaverkaViewModelTest {
 
     @Test
     fun neaktualniNactePoZnovuBezDoslaniAHotovostiZustanou() = testVm {
-        val s = sestav { uzaverky.uzavriVysledek = UzaverkaVysledek.Neaktualni }
+        val druhy = navrh(prodejHotove = 500_000)
+        val s = sestav {
+            uzaverky.uzavriVysledek = UzaverkaVysledek.Neaktualni
+            uzaverky.navrhy = mutableListOf(UzaverkaVysledek.Ok(navrh()), UzaverkaVysledek.Ok(druhy))
+        }
         s.vm.zmenPocatek("2000")
         s.vm.zmenKonec("6000")
+        // proti prvnímu návrhu: 6 000 − (2 000 + 4 200)
+        assertEquals(Halere(-20_000), s.vm.uiState.value.rozdil)
         s.uzavri()
         val st = s.vm.uiState.value
+        // nový návrh je ten druhý a rozdíl je přepočtený proti němu: 6 000 − (2 000 + 5 000)
+        assertEquals(Halere(500_000), st.navrh?.souhrn?.prodejHotove)
+        assertEquals(Halere(-100_000), st.rozdil)
         assertEquals(HlaskaUzaverky.Neaktualni, st.hlaska)
         assertEquals(listOf(null, 0.seconds), s.j.uzaverky.navrhVolani)
         assertEquals("2000", st.pocatek)

@@ -34,6 +34,7 @@ import cz.ok3nko.pokladna.resources.closure_list_empty
 import cz.ok3nko.pokladna.resources.closure_list_error
 import cz.ok3nko.pokladna.resources.closure_list_loading
 import cz.ok3nko.pokladna.resources.closure_list_more
+import cz.ok3nko.pokladna.resources.closure_list_more_error
 import cz.ok3nko.pokladna.resources.closure_list_row
 import cz.ok3nko.pokladna.resources.closure_list_row_empty
 import cz.ok3nko.pokladna.resources.closure_list_title
@@ -106,16 +107,26 @@ private fun Radky(uiState: UzaverkySeznamUiState, akce: UzaverkySeznamAkce) {
             item(key = "dalsi") {
                 // konec seznamu se dostal na obrazovku: načíst další stránku (tlačítko je záloha)
                 LaunchedEffect(uiState.radky.size) { akce.onDalsi() }
-                TextButton(
-                    onClick = akce.onDalsi,
-                    enabled = !uiState.nacitaDalsi,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
-                ) {
-                    Text(
-                        stringResource(
-                            if (uiState.nacitaDalsi) Res.string.closure_list_loading else Res.string.closure_list_more,
-                        ),
-                    )
+                Column {
+                    val nacita = uiState.nacitaDalsi
+                    TextButton(
+                        onClick = akce.onDalsi,
+                        enabled = !nacita,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
+                    ) {
+                        Text(
+                            stringResource(
+                                if (nacita) Res.string.closure_list_loading else Res.string.closure_list_more,
+                            ),
+                        )
+                    }
+                    if (uiState.chybaDalsi) {
+                        Text(
+                            text = stringResource(Res.string.closure_list_more_error),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
             }
         }
@@ -159,7 +170,11 @@ private fun RadekUzaverky(u: Uzaverka, onClick: () -> Unit) {
                     text = eet,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = if (eet == "✓") PokladnaTheme.stavy.ok else MaterialTheme.colorScheme.error,
+                    color = when (eet) {
+                        "✓" -> PokladnaTheme.stavy.ok
+                        "!" -> PokladnaTheme.stavy.varovani
+                        else -> MaterialTheme.colorScheme.error
+                    },
                     modifier = Modifier.semantics { contentDescription = popisEet },
                 )
             }

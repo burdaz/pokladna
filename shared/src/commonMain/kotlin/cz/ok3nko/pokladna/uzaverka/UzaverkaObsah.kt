@@ -45,6 +45,7 @@ import cz.ok3nko.pokladna.resources.closure_closing
 import cz.ok3nko.pokladna.resources.closure_confirm_note
 import cz.ok3nko.pokladna.resources.closure_confirm_text
 import cz.ok3nko.pokladna.resources.closure_confirm_text_first
+import cz.ok3nko.pokladna.resources.closure_confirm_text_unknown
 import cz.ok3nko.pokladna.resources.closure_confirm_title
 import cz.ok3nko.pokladna.resources.closure_confirm_title_empty
 import cz.ok3nko.pokladna.resources.closure_confirm_unconfirmed
@@ -55,6 +56,7 @@ import cz.ok3nko.pokladna.resources.closure_eet_title_today
 import cz.ok3nko.pokladna.resources.closure_empty
 import cz.ok3nko.pokladna.resources.closure_load_error
 import cz.ok3nko.pokladna.resources.closure_loading
+import cz.ok3nko.pokladna.resources.closure_loading_sums
 import cz.ok3nko.pokladna.resources.closure_loading_today
 import cz.ok3nko.pokladna.resources.closure_msg_not_saved
 import cz.ok3nko.pokladna.resources.closure_msg_open_qr
@@ -68,6 +70,7 @@ import cz.ok3nko.pokladna.resources.closure_since_start
 import cz.ok3nko.pokladna.resources.closure_tab_shift
 import cz.ok3nko.pokladna.resources.closure_tab_today
 import cz.ok3nko.pokladna.resources.closure_title
+import cz.ok3nko.pokladna.resources.closure_today_empty
 import cz.ok3nko.pokladna.resources.closure_today_note
 import cz.ok3nko.pokladna.resources.closure_unconfirmed_more
 import cz.ok3nko.pokladna.resources.closure_unconfirmed_title
@@ -79,8 +82,6 @@ import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
-import cz.ok3nko.pokladna.ui.formaty.formatCas
-import cz.ok3nko.pokladna.ui.formaty.formatDatum
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -163,7 +164,12 @@ private fun Smena(uiState: UzaverkaUiState, akce: UzaverkaAkce) {
         ) {
             uiState.hlaska?.let { Hlaska(it, akce) }
             if (uiState.faze == FazeUzaverky.NACITA) {
-                Text(stringResource(Res.string.closure_loading), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = stringResource(
+                        if (uiState.limitNula) Res.string.closure_loading_sums else Res.string.closure_loading,
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
             }
             if (navrh != null) {
                 TeloNavrhu(uiState, navrh, akce)
@@ -171,7 +177,8 @@ private fun Smena(uiState: UzaverkaUiState, akce: UzaverkaAkce) {
                 ChybaNacteniBlok(uiState.chyba, akce.onZkusitZnovu)
             }
         }
-        if (navrh != null) AkceDole(uiState, navrh, akce)
+        // „Uzávěrky“ je dostupné i při chybě načtení návrhu; Uzavřít jen s návrhem
+        AkceDole(uiState, navrh, akce)
     }
 }
 
@@ -206,16 +213,13 @@ private fun HlavickaObdobi(predchozi: PredchoziUzaverka, casOd: Long?, casDo: Lo
         )
     }
     if (casOd != null && casDo != null) {
+        val (od, doCasu) = okrajeRozsahu(casOd, casDo)
         Text(
-            text = stringResource(Res.string.closure_range, formatCas(casOd), formatCas(casDo)),
+            text = stringResource(Res.string.closure_range, od, doCasu),
             style = MaterialTheme.typography.bodyMedium,
         )
     }
 }
-
-/** „15. 12. 18:05“ (bez roku) z epoch sekund. */
-internal fun formatDatumCas(epochSekundy: Long): String =
-    formatDatum(epochSekundy).substringBeforeLast(' ') + " " + formatCas(epochSekundy)
 
 @Composable
 private fun Nepotvrzene(navrh: NavrhUzaverky, onTrzba: (Long) -> Unit) {
@@ -231,17 +235,20 @@ private fun Nepotvrzene(navrh: NavrhUzaverky, onTrzba: (Long) -> Unit) {
 private fun SekceHotovosti(uiState: UzaverkaUiState, akce: UzaverkaAkce) {
     var rozbaleno by rememberSaveable { mutableStateOf(uiState.pocatek.isNotEmpty() || uiState.konec.isNotEmpty()) }
     val povoleno = uiState.faze == FazeUzaverky.NAVRH
+    // chyba pole musí být vidět: sekce se při ní nedá skrýt
+    val maChybu = uiState.chybaPocatek != null || uiState.chybaKonec != null
+    val otevrena = rozbaleno || maChybu
     TextButton(
-        onClick = { rozbaleno = !rozbaleno },
+        onClick = { if (!maChybu) rozbaleno = !rozbaleno },
         modifier = Modifier.fillMaxWidth().heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
     ) {
         Text(
-            text = (if (rozbaleno) "▾ " else "▸ ") + stringResource(Res.string.closure_cash_title),
+            text = (if (otevrena) "▾ " else "▸ ") + stringResource(Res.string.closure_cash_title),
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.fillMaxWidth(),
         )
     }
-    if (!rozbaleno) return
+    if (!otevrena) return
     PoleHotovosti(uiState.pocatek, uiState.chybaPocatek, Res.string.closure_cash_start, povoleno, akce.onPocatek)
     PoleHotovosti(uiState.konec, uiState.chybaKonec, Res.string.closure_cash_end, povoleno, akce.onKonec)
     uiState.rozdil?.let { RozdilHotovosti(it) }
@@ -314,23 +321,25 @@ private fun ChybaNacteniBlok(chyba: ChybaNacteni?, onZkusitZnovu: () -> Unit) {
 }
 
 @Composable
-private fun AkceDole(uiState: UzaverkaUiState, navrh: NavrhUzaverky, akce: UzaverkaAkce) {
+private fun AkceDole(uiState: UzaverkaUiState, navrh: NavrhUzaverky?, akce: UzaverkaAkce) {
     val uzavira = uiState.faze == FazeUzaverky.UZAVIRA
-    val prazdna = navrh.souhrn.jePrazdny()
+    val prazdna = navrh?.souhrn?.jePrazdny() == true
     Column(verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera)) {
-        PrimaryActionButton(
-            text = stringResource(
-                when {
-                    uzavira -> Res.string.closure_closing
-                    prazdna -> Res.string.closure_close_empty
-                    else -> Res.string.closure_close_shift
-                },
-            ),
-            onClick = akce.onUzavrit,
-            enabled = uiState.faze == FazeUzaverky.NAVRH &&
-                uiState.chybaPocatek == null &&
-                uiState.chybaKonec == null,
-        )
+        if (navrh != null) {
+            PrimaryActionButton(
+                text = stringResource(
+                    when {
+                        uzavira -> Res.string.closure_closing
+                        prazdna -> Res.string.closure_close_empty
+                        else -> Res.string.closure_close_shift
+                    },
+                ),
+                onClick = akce.onUzavrit,
+                enabled = uiState.faze == FazeUzaverky.NAVRH &&
+                    uiState.chybaPocatek == null &&
+                    uiState.chybaKonec == null,
+            )
+        }
         SekundarniAkce(stringResource(Res.string.closure_open_list), akce.onSeznam, enabled = !uzavira)
     }
 }
@@ -353,16 +362,16 @@ private fun Dnes(uiState: UzaverkaUiState, akce: UzaverkaAkce) {
 
                 dnes != null -> {
                     if (dnes.jePrazdny()) {
-                        Text(stringResource(Res.string.closure_empty), style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(Res.string.closure_today_empty), style = MaterialTheme.typography.bodyLarge)
                         PropadlaCisla(dnes)
                     } else {
                         SouhrnBlok(dnes)
+                        Text(
+                            text = stringResource(Res.string.closure_eet_title_today),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        EetRadek(dnes)
                     }
-                    Text(
-                        text = stringResource(Res.string.closure_eet_title_today),
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    EetRadek(dnes)
                 }
 
                 uiState.chybaDnes -> ChybaNacteniBlok(ChybaNacteni.CHYBA, akce.onZkusitZnovu)
@@ -423,10 +432,13 @@ private fun TextDialogu(s: SouhrnTrzeb, predchozi: PredchoziUzaverka) {
         verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
     ) {
         Text(
-            text = if (predchozi is PredchoziUzaverka.Cas) {
-                stringResource(Res.string.closure_confirm_text, formatDatumCas(predchozi.vytvoreno))
-            } else {
-                stringResource(Res.string.closure_confirm_text_first)
+            text = when (predchozi) {
+                is PredchoziUzaverka.Cas ->
+                    stringResource(Res.string.closure_confirm_text, formatDatumCas(predchozi.vytvoreno))
+
+                PredchoziUzaverka.Zadna -> stringResource(Res.string.closure_confirm_text_first)
+
+                PredchoziUzaverka.Nenacteno -> stringResource(Res.string.closure_confirm_text_unknown)
             },
             style = MaterialTheme.typography.bodyLarge,
         )
