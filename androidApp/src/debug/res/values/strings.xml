@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Jen debug (playground): odlišení od ostré aplikace na stejném telefonu (autor 19. 12. 2026). -->
+<resources>
+    <string name="app_name">TEST Stánková pokladna</string>
+    <string name="app_launcher_name">TEST Pokladna</string>
+</resources>
