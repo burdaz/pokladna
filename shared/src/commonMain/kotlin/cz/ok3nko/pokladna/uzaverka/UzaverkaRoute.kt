@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cz.ok3nko.pokladna.export.NabidkaZalohyBlok
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -89,5 +90,6 @@ fun DetailUzaverkyRoute(
     val akce = remember(viewModel) {
         DetailUzaverkyAkce(onZpet = onZpet, onStavEet = onStavEet, onZkusitZnovu = viewModel::zkusitZnovu)
     }
-    DetailUzaverkyObsah(uiState, nova, akce)
+    // nabídka zálohy jen u právě uložené uzávěrky (DetailUzaverkyObsah ji vykreslí jen při `nova`)
+    DetailUzaverkyObsah(uiState, nova, akce, nabidka = { NabidkaZalohyBlok() })
 }

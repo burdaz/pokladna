@@ -383,6 +383,10 @@ SELECT dalsi_pokus_po FROM trzba WHERE id = :id AND stav_eet = 'CEKA';
 maxId:
 SELECT coalesce(max(id), 0) FROM trzba;
 
+-- Záloha (docs/41 kap. 4.3): počet tržeb vzniklých po záloze (id větší než největší id v záloze), čtení bez zápisu
+pocetPoId:
+SELECT count(*) FROM trzba WHERE id > :id;
+
 -- Export: tržby roku čísla dokladu (kap. 7.6); nepotvrzené = vše mimo POTVRZENA (překážka úplnosti, zastaralost)
 stavRoku:
 SELECT count(*) AS pocet, count(CASE WHEN t.stav_eet IS NOT 'POTVRZENA' THEN 1 END) AS nepotvrzene

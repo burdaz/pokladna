@@ -41,6 +41,8 @@ object NazvyExportu {
         Regex("^pokladna_(PROD|TEST)_[0-9]{4}_neuplny_v[0-9]{1,3}\\.csv$"),
         Regex("^pokladna_(PROD|TEST)_[0-9]{8}_[0-9]{8}_v[0-9]{1,3}\\.csv$"),
         Regex("^pokladna_(PROD|TEST)_uzaverky_(zacatek|[0-9]{8})_(dosud|[0-9]{8})_v[0-9]{1,3}\\.csv$"),
+        // záloha (docs/41 kap. 2.3): `pokladna_<PROD|TEST>_zaloha_<RRRRMMDD>_<HHMM>_v1.zip`
+        Regex("^pokladna_(PROD|TEST)_zaloha_[0-9]{8}_[0-9]{4}_v[0-9]{1,3}\\.zip$"),
     )
 
     /** `true`, odpovídá-li [nazev] některému vzoru názvu exportu (bez přípony `.tmp`). */

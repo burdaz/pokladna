@@ -61,10 +61,10 @@ internal interface UpravySouboruDb {
      * existující cíl): iOS nastaví třídu ochrany `CompleteUntilFirstUserAuthentication` (bz S6),
      * jinde nic.
      */
-    fun ochranSnimek(n: NazevSouboru.Smazatelny.SnimekTmp)
+    fun ochranSnimek(n: NazevSouboru.Smazatelny.CilVacuum)
 
     /** Absolutní cesta jen pro `VACUUM INTO ?` (nikdy do logu ani výsledku). */
-    fun cestaProSqlite(n: NazevSouboru.Smazatelny.SnimekTmp): String
+    fun cestaProSqlite(n: NazevSouboru.Smazatelny.CilVacuum): String
 
     /**
      * Velikost souboru bez následování odkazu (lstat; docs/24 kap. 5.3): `null` = neexistuje,

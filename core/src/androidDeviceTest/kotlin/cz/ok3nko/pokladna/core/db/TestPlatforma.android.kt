@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.core.db
 
+import android.database.sqlite.SQLiteDatabase
 import android.system.Os
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
@@ -40,4 +41,20 @@ internal actual fun testovaciPlatforma(): TestPlatforma = object : TestPlatforma
     }
     override fun symlink(cesta: String, cil: String) = Os.symlink(cil, cesta)
     override fun chmod(cesta: String, prava: Int) = Os.chmod(cesta, prava)
+
+    // framework SQLiteDatabase: cizí klíče jsou bez `setForeignKeyConstraintsEnabled` vypnuté
+    override fun porusCiziKlic(cestaDb: String): Boolean {
+        val d = SQLiteDatabase.openDatabase(cestaDb, null, SQLiteDatabase.OPEN_READWRITE)
+        try {
+            d.execSQL(
+                "INSERT INTO polozka (trzba_id, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem) " +
+                    "VALUES (9999, 1, 'Sirotek', 1000, 1, 1)",
+            )
+            // jako VACUUM INTO: výstup není ve WAL (jen pro čtení otevřitelný bez -wal a -shm)
+            d.rawQuery("PRAGMA journal_mode = DELETE", null).use { it.moveToFirst() }
+        } finally {
+            d.close()
+        }
+        return true
+    }
 }

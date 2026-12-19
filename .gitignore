@@ -39,6 +39,8 @@ pepk*.zip
 # --- Exporty z aplikace (CSV s osobními údaji a tržbami; docs/40 kap. 6.5) ---
 # Hlídá i tools/git-hooks/zakazane-cesty.sh. Golden vzorky testů mají jiný název (neodpovídají vzoru).
 pokladna_*.csv
+# Zálohy z aplikace (nešifrovaný ZIP s celou DB; docs/41 kap. 7)
+pokladna_*_zaloha_*.zip
 
 # --- Gradle / Android ---
 .gradle/

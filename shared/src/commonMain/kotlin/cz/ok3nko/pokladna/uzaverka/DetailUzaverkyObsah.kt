@@ -62,6 +62,7 @@ fun DetailUzaverkyObsah(
     nova: Boolean,
     akce: DetailUzaverkyAkce,
     modifier: Modifier = Modifier,
+    nabidka: @Composable () -> Unit = {},
 ) {
     val rozmery = PokladnaTheme.rozmery
     val u = uiState.uzaverka
@@ -81,7 +82,7 @@ fun DetailUzaverkyObsah(
             uiState.nacita ->
                 Text(stringResource(Res.string.closure_detail_loading), style = MaterialTheme.typography.bodyLarge)
 
-            u != null -> TeloDetailu(u, nova, akce)
+            u != null -> TeloDetailu(u, nova, akce, nabidka)
 
             else -> ChybaDetailu(uiState.chyba, akce.onZkusitZnovu)
         }
@@ -108,13 +109,15 @@ private fun ChybaDetailu(chyba: ChybaUzaverek?, onZkusitZnovu: () -> Unit) {
 }
 
 @Composable
-private fun TeloDetailu(u: Uzaverka, nova: Boolean, akce: DetailUzaverkyAkce) {
+private fun TeloDetailu(u: Uzaverka, nova: Boolean, akce: DetailUzaverkyAkce, nabidka: @Composable () -> Unit) {
     val s = u.souhrn
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
     ) {
         if (nova) StavovyPruh(UrovenStavu.OK, stringResource(Res.string.closure_detail_saved))
+        // nabídka „Zálohovat teď?“ (docs/41 kap. 6.1): jen u právě uložené uzávěrky, nic neblokuje
+        if (nova) nabidka()
         val od = s.casOd
         val doCasu = s.casDo
         if (od != null && doCasu != null) {

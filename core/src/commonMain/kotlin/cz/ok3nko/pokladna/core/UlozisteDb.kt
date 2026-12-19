@@ -5,6 +5,7 @@ import cz.ok3nko.pokladna.core.db.DriverFactory
 import cz.ok3nko.pokladna.core.db.NazevSouboru
 import cz.ok3nko.pokladna.core.db.SouboryDb
 import cz.ok3nko.pokladna.core.db.UpravySouboruDb
+import cz.ok3nko.pokladna.core.zaloha.BaleniZalohy
 
 /**
  * Úložiště DB (docs/22 kap. 2.1, bz N-l): neprůhledný typ. Adresář si odvodí platforma v `core`,
@@ -33,6 +34,9 @@ abstract class UlozisteDb internal constructor() {
     ): CteciSpojeni
     internal abstract val jeIos: Boolean
 
+    /** Balení zálohy (docs/41 kap. 6.4): JVM a Android `java.util.zip`, iOS zatím [BaleniZalohy.Nepodporovano]. */
+    internal abstract val baleni: BaleniZalohy
+
     override fun toString(): String = "UlozisteDb"
 }
 
@@ -42,6 +46,7 @@ internal class UlozisteDbImpl(
     override val upravy: UpravySouboruDb,
     private val cteni: (NazevSouboru) -> CteciSpojeni,
     override val jeIos: Boolean,
+    override val baleni: BaleniZalohy = BaleniZalohy.Nepodporovano,
     private val neduveryhodne: (NazevSouboru.Odlozeny, Boolean, Long) -> CteciSpojeni,
 ) : UlozisteDb() {
     override fun otevriJenProCteni(n: NazevSouboru): CteciSpojeni = cteni(n)

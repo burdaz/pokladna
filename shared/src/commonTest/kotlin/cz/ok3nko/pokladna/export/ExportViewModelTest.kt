@@ -196,6 +196,7 @@ class ExportViewModelTest {
         val hotovo = assertIs<StavToku.Hotovo>(s.vm.tok.stav.value)
         assertEquals(VysledekToku.Sdileno(ptatSe = false), hotovo.vysledek)
         assertEquals(0, s.soubory.pocetZapisu)
+        assertEquals(listOf("zapisRocniNeuplny:2027"), s.j.export.volani.filter { "roky" !in it })
         s.vm.tok.potvrdSdileni(ano = false)
         assertEquals(StavToku.Klid, s.vm.tok.stav.value)
     }

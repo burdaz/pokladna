@@ -61,6 +61,17 @@ internal class Snimkovac(
     }
 }
 
+/**
+ * Snímek běžící DB pro zálohu (docs/41 kap. 3.1 krok 3): `VACUUM INTO` do [cil] **mimo transakci** (VACUUM
+ * v transakci SQLite odmítne) – volá jen [SnimekZalohy] na `zapis.dispatcher` uvnitř operace brány.
+ * `VACUUM INTO` zůstává jen v tomto souboru (kontrola Z21). Cíl nesmí existovat.
+ */
+internal fun vacuumDoZalohy(d: SqlDriver, u: UlozisteDb, cil: NazevSouboru.Smazatelny.SnimekZalohy) {
+    check(d.currentTransaction() == null) { "Snímek zálohy nesmí vzniknout v transakci" }
+    d.execute(null, "VACUUM INTO ?", 1) { bindString(0, u.upravy.cestaProSqlite(cil)) }
+    u.upravy.ochranSnimek(cil)
+}
+
 /** `quick_check` (krok 4, docs/22 kap. 3.4): jediný řádek `ok`. */
 internal object KontrolaIntegrity {
     /**

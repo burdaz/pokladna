@@ -37,6 +37,13 @@ internal interface TestPlatforma {
 
     /** Práva souboru nebo adresáře (např. `0` = nepřístupný, `0x1C0` = 0700). */
     fun chmod(cesta: String, prava: Int)
+
+    /**
+     * Vloží do DB v souboru [cestaDb] (zavřené, schéma v1) položku odkazující na neexistující tržbu: cizí klíče
+     * jsou na tomto spojení mimo aplikaci vypnuté (docs/41 kap. 3.2, test `foreign_key_check`). `false` = platforma
+     * to neumí (iOS), test se přeskočí.
+     */
+    fun porusCiziKlic(cestaDb: String): Boolean = false
 }
 
 internal expect fun testovaciPlatforma(): TestPlatforma
