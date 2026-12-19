@@ -94,8 +94,8 @@ internal object OtiskSchematu {
     )
 
     /**
-     * Jako [overRadky] nad **všemi** řádky `sqlite_master` (`type, name, tbl_name, sql`) cizího souboru: řádky vynechaných
-     * tabulek se vyřadí z otisku, ale jejich DDL musí přesně odpovídat [DDL_VYNECHANYCH] (jinak jsou ve `zmenene`).
+     * Jako [overRadky] nad **všemi** řádky `sqlite_master` (`type, name, tbl_name, sql`) cizího souboru; vynechané
+     * tabulky se vyřadí z otisku, ale jejich DDL musí přesně odpovídat [DDL_VYNECHANYCH] (jinak jsou ve `zmenene`).
      */
     fun overCizi(radky: List<List<String?>>, verze: Long, otisky: Map<Long, Map<String, Set<String>>>): Neshoda? {
         val spatne = mutableListOf<String>()

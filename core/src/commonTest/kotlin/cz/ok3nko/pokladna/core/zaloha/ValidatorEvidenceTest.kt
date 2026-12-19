@@ -27,7 +27,7 @@ class ValidatorEvidenceTest {
         Podvrh("typeof_trzba", "UPDATE trzba SET vytvoreno = 1800000000.5 WHERE id = 2"),
         Podvrh(
             "typeof_cislo",
-            "UPDATE cislo_dokladu SET pridelen = 1800000000.5 WHERE porad_cis = (SELECT porad_cis FROM trzba WHERE id = 2)",
+            "UPDATE cislo_dokladu SET pridelen = 1800000000.5 WHERE porad_cis = $PORAD_TRZBY_2",
         ),
         Podvrh("typeof_pokus", "UPDATE pokus_odeslani SET dat_odesl = 1800000000.5 WHERE id = 2"),
         Podvrh("typeof_ostatni", "UPDATE udalost SET cas = 1800000000.5 WHERE id = 1"),
@@ -53,7 +53,7 @@ class ValidatorEvidenceTest {
         ),
         Podvrh(
             "trzba_shoda",
-            "UPDATE cislo_dokladu SET pridelen = pridelen + 5 WHERE porad_cis = (SELECT porad_cis FROM trzba WHERE id = 2)",
+            "UPDATE cislo_dokladu SET pridelen = pridelen + 5 WHERE porad_cis = $PORAD_TRZBY_2",
         ),
         Podvrh("storno_vazba", "UPDATE trzba SET puvodni_porad_cis = '0000000000' WHERE id = 4"),
         Podvrh(
@@ -61,7 +61,10 @@ class ValidatorEvidenceTest {
             "UPDATE trzba SET celk_trzba = -20000, castka_hotove = -20000, " +
                 "data_xml = replace(data_xml, '-50.00', '-200.00') WHERE id = 4",
         ),
-        Podvrh("trzba_potvrzena", "UPDATE pokus_odeslani SET pok = replace(pok, substr(pok, 1, 8), 'AAAAAAAA') WHERE id = 1"),
+        Podvrh(
+            "trzba_potvrzena",
+            "UPDATE pokus_odeslani SET pok = replace(pok, substr(pok, 1, 8), 'AAAAAAAA') WHERE id = 1",
+        ),
         Podvrh("trzba_odmitnuta", "UPDATE pokus_odeslani SET kod_chyby = 4 WHERE id = 3"),
         Podvrh("pokus_vysledek", "UPDATE pokus_odeslani SET duvod = 'TIMEOUT' WHERE id = 1"),
         Podvrh("pokus_spoustec", "UPDATE pokus_odeslani SET spoustec = 'NECO' WHERE id = 2"),
@@ -90,6 +93,10 @@ class ValidatorEvidenceTest {
     private fun upravBezTriggeru(t: TestDb, sql: String) {
         val triggery = t.d.radky("SELECT name FROM sqlite_master WHERE type = 'trigger'", 1)
         t.bezTriggeru(*triggery.toTypedArray()) { t.sql(sql) }
+    }
+
+    private companion object {
+        const val PORAD_TRZBY_2 = "(SELECT porad_cis FROM trzba WHERE id = 2)"
     }
 
     @Test

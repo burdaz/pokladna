@@ -11,7 +11,7 @@ import kotlin.test.assertIs
 /**
  * Zlatá záloha formátu v1 (docs/43 kap. 6.2): skutečný výstup `Zaloha.vytvor()` z fixtury všech tabulek (smyšlená
  * data) uložený v repu jako Base64 ([ZlataZalohaV1]). Zaručuje, že zálohy vydané dnešní verzí půjdou obnovit i za rok.
- * Při změně validátoru, který ji odmítne, se **nemění záloha**, ale validátor (nebo se vědomě zavede nová verze formátu).
+ * Odmítne-li ji změněný validátor, **nemění se záloha**, ale validátor (nebo se vědomě zavede nová verze formátu).
  */
 @OptIn(ExperimentalEncodingApi::class)
 class ZlataZalohaTest {

@@ -28,11 +28,7 @@ abstract class UlozisteDb internal constructor() {
      * [cz.ok3nko.pokladna.core.db.CasovyLimitCteniException]. Volá jen `CteniZarizeni` (odložené DB) a
      * `zaloha/CteniZdroje` (kopie DB ze zálohy [NazevSouboru.Smazatelny.ObnovaTmp]; kontrola SQL Z14d).
      */
-    internal abstract fun otevriNeduveryhodnou(
-        n: NazevSouboru,
-        immutable: Boolean,
-        rozpocetMs: Long,
-    ): CteciSpojeni
+    internal abstract fun otevriNeduveryhodnou(n: NazevSouboru, immutable: Boolean, rozpocetMs: Long): CteciSpojeni
     internal abstract val jeIos: Boolean
 
     /** Balení zálohy (docs/41 kap. 6.4): JVM a Android `java.util.zip`, iOS zatím [BaleniZalohy.Nepodporovano]. */

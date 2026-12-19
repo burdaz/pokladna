@@ -28,7 +28,7 @@ class ZlataZalohaGeneratorTest {
         val zdroj = buildString {
             appendLine("package cz.ok3nko.pokladna.core.zaloha")
             appendLine()
-            appendLine("// GENEROVÁNO, NEUPRAVOVAT (ZlataZalohaGeneratorTest, docs/43 kap. 6.2). Smyšlená data, žádné reálné údaje.")
+            appendLine("// GENEROVÁNO, NEUPRAVOVAT (ZlataZalohaGeneratorTest, docs/43 kap. 6.2). Jen smyšlená data.")
             appendLine("// Zlatá záloha formátu v1: skutečný výstup Zaloha.vytvor() nad fixturou všech tabulek.")
             appendLine("internal object ZlataZalohaV1 {")
             appendLine("    /** Počet bajtů ZIPu (kontrola, že se Base64 nepoškodilo). */")

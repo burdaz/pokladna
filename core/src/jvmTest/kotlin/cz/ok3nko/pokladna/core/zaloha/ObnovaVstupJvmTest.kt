@@ -46,7 +46,7 @@ class ObnovaVstupJvmTest {
 
     private class Parametry(val bajtu: Long, val sha: String)
 
-    private suspend fun vysledek(zip: ByteArray): Pair<ObnovaVysledek<NahledObnovy>, String> = nactiDoNovehoTelefonu(zip)
+    private suspend fun vysledek(zip: ByteArray) = nactiDoNovehoTelefonu(zip)
 
     private fun zbytky(adresar: String) = platforma.vypis(adresar).filter { ".obnova" in it }
 
@@ -126,7 +126,8 @@ class ObnovaVstupJvmTest {
         } finally {
             platforma.smaz(novy)
         }
-        val (v2, novy2) = vysledek(zip("manifest.txt" to "POKLADNA-ZALOHA 1\n".encodeToByteArray(), "pokladna.db" to db))
+        val bezKlicu = "POKLADNA-ZALOHA 1\n".encodeToByteArray()
+        val (v2, novy2) = vysledek(zip("manifest.txt" to bezKlicu, "pokladna.db" to db))
         try {
             assertIs<ObnovaVysledek.NeplatnyFormat>(v2)
         } finally {

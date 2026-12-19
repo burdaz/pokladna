@@ -77,15 +77,22 @@ internal object ValidatorEvidence {
         return vyctyADer(z) ?: dataTrzeb(z, k.prostredi)
     }
 
-    private fun vyctyADer(z: ZdrojDb): String? {
-        val duvody = z.duvodyPropadnuti() ?: return PravidloValidatoru.CISLO_PROPADNUTI.kod
-        if (duvody.any { d -> DuvodPropadnuti.entries.none { it.kod == d } }) return PravidloValidatoru.CISLO_PROPADNUTI.kod
-        val typy = z.typyUdalosti() ?: return PravidloValidatoru.UDALOST_TYP.kod
-        if (typy.any { t -> TypUdalosti.entries.none { it.kod == t } }) return PravidloValidatoru.UDALOST_TYP.kod
-        val certy = z.certifikaty() ?: return PravidloValidatoru.CERTIFIKAT_DER.kod
-        if (certy.any { (otisk, hex) -> !derSedi(otisk, hex) }) return PravidloValidatoru.CERTIFIKAT_DER.kod
-        return null
+    /** Výčty a certifikáty čtené do Kotlinu; nečitelné nebo cizí hodnoty = porušení. */
+    private fun vyctyADer(z: ZdrojDb): String? = when {
+        !duvodyOk(z) -> PravidloValidatoru.CISLO_PROPADNUTI.kod
+        !typyOk(z) -> PravidloValidatoru.UDALOST_TYP.kod
+        !certifikatyOk(z) -> PravidloValidatoru.CERTIFIKAT_DER.kod
+        else -> null
     }
+
+    private fun duvodyOk(z: ZdrojDb): Boolean =
+        z.duvodyPropadnuti()?.all { d -> DuvodPropadnuti.entries.any { it.kod == d } } == true
+
+    private fun typyOk(z: ZdrojDb): Boolean =
+        z.typyUdalosti()?.all { t -> TypUdalosti.entries.any { it.kod == t } } == true
+
+    private fun certifikatyOk(z: ZdrojDb): Boolean =
+        z.certifikaty()?.all { (otisk, hex) -> derSedi(otisk, hex) } == true
 
     /** SHA-256 DER = `otisk_sha256` a DER začíná SEQUENCE (0x30); parsování X.509 patří importu (kap. 5.1 `31`). */
     private fun derSedi(otisk: String, hex: String): Boolean {
@@ -95,16 +102,12 @@ internal object ValidatorEvidence {
 
     private fun soucet(b: ByteArray) = b.joinToString("") { (it.toInt() and BAJT).toString(HEX).padStart(2, '0') }
 
-    private fun rozlozHex(s: String): ByteArray? {
-        if (s.length % 2 != 0) return null
-        val v = ByteArray(s.length / 2)
-        for (i in v.indices) {
-            val h = s[2 * i].digitToIntOrNull(HEX) ?: return null
-            val l = s[2 * i + 1].digitToIntOrNull(HEX) ?: return null
-            v[i] = (h * HEX + l).toByte()
+    private fun rozlozHex(s: String): ByteArray? =
+        if (s.length % 2 != 0 || s.any { it.digitToIntOrNull(HEX) == null }) {
+            null
+        } else {
+            ByteArray(s.length / 2) { s.substring(2 * it, 2 * it + 2).toInt(HEX).toByte() }
         }
-        return v
-    }
 
     /** Data každé tržby se znovu sestaví ze sloupců a musí být bajtově stejná (kap. 2.7). */
     private fun dataTrzeb(z: ZdrojDb, prostredi: EetEnvironment): String? {
@@ -113,14 +116,16 @@ internal object ValidatorEvidence {
         var od = 1L
         while (od <= max) {
             val doo = od + ZdrojDb.STRANKA - 1
-            for (r in z.trzby(od, doo)) {
-                val jednotka = r.idJednotky.toIntOrNull() ?: return PravidloValidatoru.DATA_XML.kod
-                val sestaveno = DataTrzby.sestav(Pokladna(r.eic, jednotka, r.idPokl, zCislo, MEZNI_DOBA_MS), r.poradCis, r.datTrzby, r.celkTrzba)
-                if (sestaveno != r.dataXml) return PravidloValidatoru.DATA_XML.kod
-            }
+            if (z.trzby(od, doo).any { !dataSedi(it, zCislo) }) return PravidloValidatoru.DATA_XML.kod
             od = doo + 1
         }
         return null
+    }
+
+    private fun dataSedi(r: RadekTrzby, zCislo: Int): Boolean {
+        val jednotka = r.idJednotky.toIntOrNull() ?: return false
+        val pokladna = Pokladna(r.eic, jednotka, r.idPokl, zCislo, MEZNI_DOBA_MS)
+        return DataTrzby.sestav(pokladna, r.poradCis, r.datTrzby, r.celkTrzba) == r.dataXml
     }
 
     private const val SEQUENCE: Byte = 0x30

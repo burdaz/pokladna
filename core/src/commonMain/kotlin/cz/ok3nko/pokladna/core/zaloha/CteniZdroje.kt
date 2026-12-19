@@ -133,8 +133,8 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
             "SELECT substr(type, 1, 16), substr(name, 1, 128), substr(tbl_name, 1, 128), substr(sql, 1, 16384), " +
                 "coalesce(length(sql) > 16384, 0) FROM sqlite_master ORDER BY type, name LIMIT 500",
         )
-        if (r.size >= MAX_OBJEKTU || r.any { it.size != 5 || it[4] != "0" }) return null
-        return r.map { it.take(4) }
+        if (r.size >= MAX_OBJEKTU || r.any { it.size != SLOUPCU_SCHEMATU || it[PRIZNAK_DLOUHE] != "0" }) return null
+        return r.map { it.take(PRIZNAK_DLOUHE) }
     }
 
     /** `(prostredi, rezim)` z `db_info`; `null` = ne právě jeden řádek. */
@@ -323,7 +323,8 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
             PravidloValidatoru.TRZBA_POTVRZENA -> c.dotaz(
                 "SELECT count(*) FROM trzba t WHERE t.stav_eet = 'POTVRZENA' AND NOT EXISTS (" +
                     "SELECT 1 FROM pokus_odeslani p, db_info i WHERE i.id = 1 AND p.trzba_id = t.id " +
-                    "AND p.stav = 'PRIJATO' AND p.pok = t.pok AND p.dat_prij IS t.dat_prij " +
+                    // unární + vypíná index podle dat_prij (stejné časy by dělaly dotaz kvadratický)
+                    "AND p.stav = 'PRIJATO' AND p.pok = t.pok AND +p.dat_prij IS t.dat_prij " +
                     "AND ((i.prostredi = 'PLAYGROUND' AND p.test IS 1 AND lower(substr(p.pok, -3)) = '-ff') " +
                     "OR (i.prostredi = 'PRODUKCE' AND p.test IS 0 AND lower(substr(p.pok, -3)) != '-ff' " +
                     "AND p.podpis_overen IS 1)))",
@@ -430,8 +431,17 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
         od,
         doo,
     ).map { r ->
+        val i = r.iterator() // sloupce v pořadí dotazu
         RadekTrzby(
-            r[0]!!.toLong(), r[1]!!, r[2]!!, r[3]!!, r[4]!!, r[5]!!, r[6]!!.toLong(), r[7]!!.toLong(), r[8]!!,
+            id = i.next()!!.toLong(),
+            prostredi = i.next()!!,
+            poradCis = i.next()!!,
+            eic = i.next()!!,
+            idJednotky = i.next()!!,
+            idPokl = i.next()!!,
+            datTrzby = i.next()!!.toLong(),
+            celkTrzba = i.next()!!.toLong(),
+            dataXml = i.next()!!,
         )
     }
 
@@ -479,5 +489,9 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
 
         /** Velikost stránky čtení tržeb (rozsah id). */
         const val STRANKA = 2_000L
+
+        /** Sloupce řádku schématu: `type, name, tbl_name, sql` a příznak příliš dlouhého `sql`. */
+        private const val SLOUPCU_SCHEMATU = 5
+        private const val PRIZNAK_DLOUHE = 4
     }
 }

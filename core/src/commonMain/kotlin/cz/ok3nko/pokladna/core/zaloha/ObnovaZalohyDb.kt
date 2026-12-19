@@ -98,7 +98,9 @@ internal class ObnovaZalohyDb(
         // 1) celý ZIP: přesné položky, limity z reálných bajtů, CRC; SHA-256 DB pro porovnání s manifestem
         val prohlidka = baleni.zkontroluj(zip)
         val manifest = ManifestZalohy.parse(prohlidka.manifest)
-        if (manifest.prostredi != prostredi.kodDb || manifest.rezim != RezimDb.PLNY.kod) konec(ObnovaVysledek.JineProstredi)
+        if (manifest.prostredi != prostredi.kodDb || manifest.rezim != RezimDb.PLNY.kod) {
+            konec(ObnovaVysledek.JineProstredi)
+        }
         if (manifest.dbBajtu != prohlidka.db.bajtu || manifest.dbSha256 != prohlidka.db.sha256) {
             konec(ObnovaVysledek.NeplatnyFormat("sha"))
         }
@@ -113,7 +115,9 @@ internal class ObnovaZalohyDb(
             konec(ObnovaVysledek.NeplatnyFormat("sha"))
         }
         // 4) zpevněné čtení: verze, otisk schématu, pak integrita a validátor
-        val nahled = CteniZdroje(u).otevri(soubor.obnovaTmp, immutable = true, rozpocetMs = rozpocetMs) { z -> over(z, manifest) }
+        val nahled = CteniZdroje(u).otevri(soubor.obnovaTmp, immutable = true, rozpocetMs = rozpocetMs) { z ->
+            over(z, manifest)
+        }
         overena = OverenaZaloha(manifest, soubor.obnovaTmp)
         return ObnovaVysledek.Ok(nahled)
     }
@@ -130,9 +134,8 @@ internal class ObnovaZalohyDb(
         try {
             SnimekZalohy.over(u, soubor.obnovaTmp, prostredi, RezimDb.PLNY, null)
         } catch (e: KontrolaZalohyException) {
-            konec(
-                if (e.kontrola == "prostredi") ObnovaVysledek.JineProstredi else ObnovaVysledek.KontrolaSelhala(e.kontrola),
-            )
+            val jine = e.kontrola == "prostredi"
+            konec(if (jine) ObnovaVysledek.JineProstredi else ObnovaVysledek.KontrolaSelhala(e.kontrola))
         }
         val kontext = KontextValidace(prostredi, manifest.vytvoreno, hodiny.ted())
         ValidatorEvidence.over(z, kontext)?.let { konec(ObnovaVysledek.KontrolaSelhala("validator_$it")) }
@@ -145,11 +148,19 @@ internal class ObnovaZalohyDb(
 
     private fun mapuj(e: Exception): ObnovaVysledek<Nothing> = when (e) {
         is ZalohaPrilisVelkaException -> ObnovaVysledek.PrilisVelka
-        is ZalohaZipException -> ObnovaVysledek.NeplatnyFormat("zip").also { log?.w { "Obnova: kontrola zip selhala (${e.duvod})" } }
-        is ManifestNeplatnyException -> ObnovaVysledek.NeplatnyFormat("manifest").also {
-            log?.w { "Obnova: kontrola manifest selhala (${e.duvod})" }
+
+        is ZalohaZipException -> {
+            log?.w { "Obnova: kontrola zip selhala (${e.duvod})" }
+            ObnovaVysledek.NeplatnyFormat("zip")
         }
+
+        is ManifestNeplatnyException -> {
+            log?.w { "Obnova: kontrola manifest selhala (${e.duvod})" }
+            ObnovaVysledek.NeplatnyFormat("manifest")
+        }
+
         is CasovyLimitCteniException -> ObnovaVysledek.CasovyLimit
+
         else -> {
             log?.w { "Obnova selhala: ${e::class.simpleName}" }
             ObnovaVysledek.Chyba(e::class.simpleName ?: "?")

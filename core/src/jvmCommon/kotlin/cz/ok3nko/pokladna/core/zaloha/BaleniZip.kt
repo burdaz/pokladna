@@ -18,6 +18,7 @@ import java.util.zip.ZipOutputStream
  * [MessageDigest] (ne `Sha256` z `eet`, ten kopíruje vstup). Do paměti jde jen hotový ZIP (nejvýš
  * [LimityZalohy.MAX_ZIP]); DB se čte po [BLOK] bajtech.
  */
+@Suppress("TooManyFunctions") // balení, kontrola, rozbalení a jejich pomocné čtení nad java.util.zip
 internal class BaleniZip(private val adresar: File) : BaleniZalohy {
     override val podporovano: Boolean = true
 

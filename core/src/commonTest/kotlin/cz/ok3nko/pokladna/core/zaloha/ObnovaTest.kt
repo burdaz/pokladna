@@ -186,7 +186,11 @@ class ObnovaTest {
         val zip = zaloha(adresar) ?: return@sCore
         val novy = platforma.novyAdresar()
         try {
-            val u = platforma.uloziste(novy) { puvodni -> object : UpravySouboruDb by puvodni { override fun volneMisto() = 0L } }
+            val u = platforma.uloziste(novy) { puvodni ->
+                object : UpravySouboruDb by puvodni {
+                    override fun volneMisto() = 0L
+                }
+            }
             val o = ObnovaZalohy.vytvor(u, pg, FakeHodiny(CAS_ZALOHY))
             val v = assertIs<ObnovaVysledek.MaloMista>(o.nacti(zip))
             assertTrue(v.chybiBajtu >= 10L * 1024 * 1024)
@@ -224,8 +228,13 @@ class ObnovaTest {
                 }
             }
             val u: UlozisteDb = UlozisteDbImpl(
-                zakladni.klic, zakladni.tovarna, zakladni.upravy, zakladni::otevriJenProCteni, zakladni.jeIos, obal,
-                zakladni::otevriNeduveryhodnou,
+                klic = zakladni.klic,
+                tovarna = zakladni.tovarna,
+                upravy = zakladni.upravy,
+                cteni = zakladni::otevriJenProCteni,
+                jeIos = zakladni.jeIos,
+                baleni = obal,
+                neduveryhodne = zakladni::otevriNeduveryhodnou,
             )
             val o = ObnovaZalohy.vytvor(u, pg, FakeHodiny(CAS_ZALOHY))
             val nacteni = async(Dispatchers.Default) { o.nacti(zip) }
