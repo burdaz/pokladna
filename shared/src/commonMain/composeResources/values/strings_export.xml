@@ -81,6 +81,7 @@
     <string name="export_err_leftover">Soubor v cíli obsahuje zbytek starého obsahu – uložte do nového souboru.</string>
     <string name="export_err_timeout">Ověření trvalo příliš dlouho. Soubor se možná uložil – uložte jinam.</string>
     <string name="export_err_interrupted">Uložení se nedokončilo, soubor v cíli může být neúplný – smažte ho a uložte znovu.</string>
+    <string name="export_err_running">Předchozí ukládání ještě běží. Do nově vybraného souboru se nic neuložilo – smažte ho a po dokončení to zkuste znovu.</string>
     <string name="export_err_unsupported">Export souborů tento telefon zatím nepodporuje.</string>
     <string name="export_err_target">Zvolené umístění nelze použít. Vyberte jiné.</string>
     <string name="export_err_name">Název souboru není platný.</string>

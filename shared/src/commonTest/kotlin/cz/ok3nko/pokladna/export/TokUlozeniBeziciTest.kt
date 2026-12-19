@@ -112,8 +112,9 @@ class TokUlozeniBeziciTest {
         assertNotNull(bezici.zaregistruj("R:2027:11"))
     }
 
+    /** Druhý cíl téhož příkazu zůstal prázdný: výsledek prvního zápisu o něm nesmí nic tvrdit. */
     @Test
-    fun druhyVyberTehozPrikazuSePripojiAnizalozidruhyZapis() = testVm {
+    fun druhyVyberTehozPrikazuNeprevezmeVysledekPrvniho() = testVm {
         val bezici = BeziciExporty()
         val brana = CompletableDeferred<Unit>()
         val soubory = FakeSouboryExportu().apply { branaZapis = brana }
@@ -122,9 +123,10 @@ class TokUlozeniBeziciTest {
         val druha = tok(SavedStateHandle(), bezici, soubory)
         druha.dojdiDoZapisu()
         assertEquals(1, soubory.pocetZapisu)
-        assertEquals(StavToku.Zapisuje, druha.stav.value)
+        assertEquals(ChybaToku.JizBezi, assertIs<StavToku.Chyba>(druha.stav.value).chyba)
         brana.complete(Unit)
-        assertIs<StavToku.Hotovo>(druha.stav.value)
+        assertIs<StavToku.Hotovo>(prvni.stav.value)
+        assertEquals(ChybaToku.JizBezi, assertIs<StavToku.Chyba>(druha.stav.value).chyba)
         assertEquals(1, soubory.pocetZapisu)
     }
 

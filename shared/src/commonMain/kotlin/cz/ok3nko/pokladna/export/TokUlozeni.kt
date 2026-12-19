@@ -381,15 +381,15 @@ class TokUlozeni(
     private fun spustZapis(soubor: PlatformFile, p: PrikazExportu) {
         odlozena = null
         val beh = bezici.zaregistruj(p.zakoduj())
-        uloz(Faze.ZAPISUJE)
         if (beh == null) {
-            // tentýž příkaz už v procesu běží: druhá operace nevznikne, jen se připojíme k té běžící
-            drzak.zahod()
-            bezici.najdi(p.zakoduj())?.let(::zrcadli)
-        } else {
-            zrcadli(beh, aplikace)
-            aplikace.launch(hlavni) { zapisAOver(soubor, p, beh) }
+            // tentýž příkaz už v procesu běží (do jiného cíle): převzít jeho výsledek by tvrdilo „zkontrolováno“
+            // o nově vybraném souboru, do kterého se nic nezapsalo
+            chyba(ChybaToku.JizBezi)
+            return
         }
+        uloz(Faze.ZAPISUJE)
+        zrcadli(beh, aplikace)
+        aplikace.launch(hlavni) { zapisAOver(soubor, p, beh) }
     }
 
     /**

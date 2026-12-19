@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -413,11 +415,17 @@ internal fun DialogUpozorneni(s: StavToku.PotvrditUdaje, akce: ExportAkce) {
         onDismissRequest = akce.onZrusitDialog,
         title = { Text(stringResource(nadpisDialogu(druh))) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera)) {
+            // rolování: při velkém písmu by se konec upozornění tiše ořízl
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
+            ) {
                 when (druh) {
                     DruhTextuExportu.ZALOHA -> {
                         Text(stringResource(Res.string.backup_dialog_personal))
                         Text(stringResource(Res.string.backup_dialog_key))
+                        Text(stringResource(Res.string.backup_restore_missing))
+                        Text(stringResource(Res.string.backup_no_eet_send))
                         Text(stringResource(Res.string.backup_dialog_downloads))
                     }
 
@@ -429,14 +437,21 @@ internal fun DialogUpozorneni(s: StavToku.PotvrditUdaje, akce: ExportAkce) {
                 if (druh != DruhTextuExportu.ZALOHA) Text(stringResource(Res.string.export_dialog_downloads))
                 // věta „soubor to neuvádí“ platí jen pro úplný roční export (ostatní soubory odložené DB neuvádějí)
                 if (s.odlozeneDb > 0) {
-                    val text = if (druh == DruhTextuExportu.ROCNI) {
-                        Res.string.export_dialog_deferred_db
-                    } else {
-                        Res.string.export_deferred_db
+                    val text = when (druh) {
+                        DruhTextuExportu.ZALOHA -> Res.string.backup_missing_deferred
+                        DruhTextuExportu.ROCNI -> Res.string.export_dialog_deferred_db
+                        else -> Res.string.export_deferred_db
                     }
                     Text(stringResource(text, s.odlozeneDb))
                 }
-                if (s.odlozeneDb < 0) Text(stringResource(Res.string.export_deferred_unknown))
+                if (s.odlozeneDb < 0) {
+                    val text = if (druh == DruhTextuExportu.ZALOHA) {
+                        Res.string.backup_missing_deferred_unknown
+                    } else {
+                        Res.string.export_deferred_unknown
+                    }
+                    Text(stringResource(text))
+                }
             }
         },
         confirmButton = {

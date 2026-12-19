@@ -30,6 +30,7 @@ import cz.ok3nko.pokladna.resources.export_err_outdated
 import cz.ok3nko.pokladna.resources.export_err_prepare
 import cz.ok3nko.pokladna.resources.export_err_program
 import cz.ok3nko.pokladna.resources.export_err_read
+import cz.ok3nko.pokladna.resources.export_err_running
 import cz.ok3nko.pokladna.resources.export_err_series
 import cz.ok3nko.pokladna.resources.export_err_share
 import cz.ok3nko.pokladna.resources.export_err_target
@@ -72,6 +73,7 @@ internal fun textChyby(c: ChybaToku): String = when (c) {
     ChybaToku.Zbytek -> stringResource(Res.string.export_err_leftover)
     ChybaToku.Vyprselo -> stringResource(Res.string.export_err_timeout)
     ChybaToku.Preruseno -> stringResource(Res.string.export_err_interrupted)
+    ChybaToku.JizBezi -> stringResource(Res.string.export_err_running)
     ChybaToku.Nepodporovano -> stringResource(Res.string.export_err_unsupported)
     ChybaToku.NeplatnyCil -> stringResource(Res.string.export_err_target)
     ChybaToku.NeplatnyNazev -> stringResource(Res.string.export_err_name)
@@ -127,7 +129,8 @@ private fun AkceChyby(c: ChybaToku, rok: Int?, akce: ExportAkce) {
 
         ChybaToku.DbNedostupna, ChybaToku.Neocekavana, ChybaToku.Zapis, ChybaToku.Cteni, ChybaToku.Zbytek,
         ChybaToku.Vyprselo, ChybaToku.Preruseno, ChybaToku.UlozenyNeodpovida, ChybaToku.NeplatnyCil,
-        ChybaToku.SdileniSelhalo, ChybaToku.ZalohaNeshoda, is ChybaToku.MaloMista,
+        ChybaToku.SdileniSelhalo, ChybaToku.JizBezi, ChybaToku.ZalohaNeshoda, is ChybaToku.MaloMista,
+        ChybaToku.Priprava, ChybaToku.PrilisVelkyPriOvereni,
         -> SekundarniAkce(stringResource(Res.string.common_try_again), akce.onZkusitZnovuTok)
 
         else -> Unit
