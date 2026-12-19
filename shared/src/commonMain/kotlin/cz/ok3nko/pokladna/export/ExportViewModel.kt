@@ -46,7 +46,7 @@ data class ExportUiState(
  * o doméně; stav karty je čistá funkce [stavRoku]. Argument [rokVstup] je jen nápověda, který rok zvýraznit
  * (odkaz z připomenutí). Do logu jen typy výsledků.
  */
-@Suppress("LongParameterList")
+@Suppress("LongParameterList", "TooManyFunctions") // akce jedné obrazovky
 class ExportViewModel(
     val rokVstup: Int?,
     private val zdroj: ZdrojJadra,

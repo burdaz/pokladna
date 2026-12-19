@@ -18,7 +18,8 @@ class PrikazExportuTest {
 
     @Test
     fun porusenyZapisSeZahodi() {
-        listOf(null, "", "X", "R", "R:abc:1", "R:2027:x", "N:", "N:x").forEach { assertNull(PrikazExportu.dekoduj(it), it) }
+        val porusene = listOf(null, "", "X", "R", "R:abc:1", "R:2027:x", "N:", "N:x")
+        porusene.forEach { assertNull(PrikazExportu.dekoduj(it), it) }
     }
 
     @Test

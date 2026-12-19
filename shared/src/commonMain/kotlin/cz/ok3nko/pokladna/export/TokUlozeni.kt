@@ -104,6 +104,7 @@ class TokUlozeni(
             }
 
             Faze.SDILENO_ANO -> stavFlow.value = StavToku.Hotovo(VysledekToku.Sdileno(ptatSe = true))
+
             Faze.SDILENO_NE -> stavFlow.value = StavToku.Hotovo(VysledekToku.Sdileno(ptatSe = false))
         }
     }
@@ -187,7 +188,9 @@ class TokUlozeni(
             }
 
             VysledekSouboru.NeplatnyNazev -> chyba(ChybaToku.NeplatnyNazev)
+
             VysledekSouboru.NeplatnyCil -> chyba(ChybaToku.NeplatnyCil)
+
             is VysledekSouboru.Chyba -> chyba(naChybuSouboru(k.typ, ChybaToku.Priprava))
         }
     }
@@ -210,18 +213,18 @@ class TokUlozeni(
 
     /** „Ano“ na kartě po sdílení: `potvrd`. „Ne“ i úspěch kartu zavřou. */
     fun potvrdSdileni(ano: Boolean) {
-        val s = stavFlow.value as? StavToku.Hotovo ?: return
-        if (s.vysledek !is VysledekToku.Sdileno) return
+        val s = stavFlow.value as? StavToku.Hotovo
         val p = prikaz
+        if (s?.vysledek !is VysledekToku.Sdileno) return
         zahodStav()
-        if (!ano || p == null) {
+        if (ano && p != null) {
+            stavFlow.value = StavToku.Pripravuje
+            aplikace.launch {
+                val ch = operace.potvrdSdileni(p)
+                if (ch == null) stavFlow.value = StavToku.Klid else chyba(ch)
+            }
+        } else {
             stavFlow.value = StavToku.Klid
-            return
-        }
-        stavFlow.value = StavToku.Pripravuje
-        aplikace.launch {
-            val ch = operace.potvrdSdileni(p)
-            if (ch == null) stavFlow.value = StavToku.Klid else chyba(ch)
         }
     }
 
@@ -268,7 +271,9 @@ class TokUlozeni(
             }
 
             VysledekSouboru.NeplatnyCil -> chyba(ChybaToku.NeplatnyCil)
+
             VysledekSouboru.NeplatnyNazev -> chyba(ChybaToku.NeplatnyNazev)
+
             is VysledekSouboru.Chyba -> chyba(naChybuSouboru(zapis.typ, ChybaToku.Zapis))
         }
     }
@@ -284,7 +289,8 @@ class TokUlozeni(
             // OutOfMemoryError se v common kódu nedá pojmenovat; ostatní chyby jdou do logu jen typem
             val typ = e::class.simpleName
             logger?.w { "export overeni vyjimka=$typ" }
-            VysledekKontroly.Chyba(if (typ == "OutOfMemoryError") ChybaToku.PrilisVelkyPriOvereni else ChybaToku.Neocekavana)
+            val pamet = typ == "OutOfMemoryError"
+            VysledekKontroly.Chyba(if (pamet) ChybaToku.PrilisVelkyPriOvereni else ChybaToku.Neocekavana)
         }
         when (vysledek) {
             is VysledekKontroly.Ok -> {

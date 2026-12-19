@@ -12,13 +12,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
-/** Připravený soubor: [prikaz] může být doplněný (id založeného exportu), [stav] je krátký textový stav (docs/41 E6). */
-class PripravenySoubor(
-    val nazev: String,
-    val bajty: ByteArray,
-    val prikaz: PrikazExportu,
-    val stav: String? = null,
-) {
+/** Připravený soubor: [prikaz] může nést doplněné id exportu, [stav] je krátký textový stav (docs/41 E6). */
+class PripravenySoubor(val nazev: String, val bajty: ByteArray, val prikaz: PrikazExportu, val stav: String? = null) {
     override fun toString() = "PripravenySoubor"
 }
 
@@ -95,6 +90,7 @@ class OperaceExportuCore(
             withContext(generovani) {
                 when (prikaz) {
                     is PrikazExportu.Rocni -> pripravRocni(j, prikaz)
+
                     is PrikazExportu.RocniNeuplny -> {
                         val cil = PametovyCil()
                         j.export.zapisRocniNeuplny(prikaz.rok, cil).naPripravu(
@@ -142,26 +138,39 @@ class OperaceExportuCore(
         else -> VysledekPripravy.Chyba(naChybu())
     }
 
-    override suspend fun zkontroluj(prikaz: PrikazExportu, nacteno: ByteArray, zapsanoDelka: Int): VysledekKontroly {
-        if (prikaz !is PrikazExportu.Rocni) {
-            return if (nacteno.size == zapsanoDelka) {
+    override suspend fun zkontroluj(prikaz: PrikazExportu, nacteno: ByteArray, zapsanoDelka: Int): VysledekKontroly =
+        when (prikaz) {
+            is PrikazExportu.Rocni -> kontrolaRocni(prikaz, nacteno)
+
+            // neúplný export a uzávěrky: bez záznamu a otisku v DB, jen délka přečteného = délka zapsaného
+            else -> if (nacteno.size == zapsanoDelka) {
                 VysledekKontroly.Ok(VysledekToku.Ulozeno)
             } else {
                 VysledekKontroly.Chyba(ChybaToku.Zbytek)
             }
         }
-        val id = prikaz.exportId ?: return VysledekKontroly.Chyba(ChybaToku.ChybaProgramu)
-        val j = jadro() ?: return VysledekKontroly.Chyba(ChybaToku.DbNedostupna)
-        return bezpecne("overUlozeny", VysledekKontroly.Chyba(ChybaToku.Neocekavana)) {
-            when (val v = j.export.overUlozeny(id, nacteno)) {
-                is ExportVysledek.Ok -> {
-                    val otisk8 = v.hodnota.otisk.orEmpty().take(OTISK_ZNAKU)
-                    VysledekKontroly.Ok(VysledekToku.Overeno(prikaz.rok, otisk8))
-                }
 
-                is ExportVysledek.NekonzistentniExport -> VysledekKontroly.Chyba(ChybaToku.UlozenyNeodpovida)
-                is ExportVysledek.PrilisVelky -> VysledekKontroly.Chyba(ChybaToku.PrilisVelkyPriOvereni)
-                else -> VysledekKontroly.Chyba(v.naChybu())
+    private suspend fun kontrolaRocni(prikaz: PrikazExportu.Rocni, nacteno: ByteArray): VysledekKontroly {
+        val id = prikaz.exportId
+        val j = jadro()
+        return when {
+            id == null -> VysledekKontroly.Chyba(ChybaToku.ChybaProgramu)
+
+            j == null -> VysledekKontroly.Chyba(ChybaToku.DbNedostupna)
+
+            else -> bezpecne("overUlozeny", VysledekKontroly.Chyba(ChybaToku.Neocekavana)) {
+                when (val v = j.export.overUlozeny(id, nacteno)) {
+                    is ExportVysledek.Ok -> {
+                        val otisk8 = v.hodnota.otisk.orEmpty().take(OTISK_ZNAKU)
+                        VysledekKontroly.Ok(VysledekToku.Overeno(prikaz.rok, otisk8))
+                    }
+
+                    is ExportVysledek.NekonzistentniExport -> VysledekKontroly.Chyba(ChybaToku.UlozenyNeodpovida)
+
+                    is ExportVysledek.PrilisVelky -> VysledekKontroly.Chyba(ChybaToku.PrilisVelkyPriOvereni)
+
+                    else -> VysledekKontroly.Chyba(v.naChybu())
+                }
             }
         }
     }
@@ -169,13 +178,20 @@ class OperaceExportuCore(
     override fun sdileniPotvrzuje(prikaz: PrikazExportu): Boolean = prikaz is PrikazExportu.Rocni
 
     override suspend fun potvrdSdileni(prikaz: PrikazExportu): ChybaToku? {
-        if (prikaz !is PrikazExportu.Rocni) return null
-        val id = prikaz.exportId ?: return ChybaToku.ChybaProgramu
-        val j = jadro() ?: return ChybaToku.DbNedostupna
-        return bezpecne("potvrd", ChybaToku.Neocekavana as ChybaToku?) {
-            when (val r = j.export.potvrd(id)) {
-                is ExportVysledek.Ok -> null
-                else -> r.naChybu()
+        val j = jadro()
+        val id = (prikaz as? PrikazExportu.Rocni)?.exportId
+        return when {
+            prikaz !is PrikazExportu.Rocni -> null
+
+            id == null -> ChybaToku.ChybaProgramu
+
+            j == null -> ChybaToku.DbNedostupna
+
+            else -> bezpecne("potvrd", ChybaToku.Neocekavana as ChybaToku?) {
+                when (val r = j.export.potvrd(id)) {
+                    is ExportVysledek.Ok -> null
+                    else -> r.naChybu()
+                }
             }
         }
     }
@@ -197,6 +213,7 @@ class OperaceExportuCore(
 }
 
 /** Mapování negativních větví `ExportVysledek` (docs/40 kap. 4.7). */
+@Suppress("CyclomaticComplexMethod") // vyčerpávající `when` nad `ExportVysledek`: jedna větev = jedna chyba
 internal fun ExportVysledek<*>.naChybu(): ChybaToku = when (this) {
     is ExportVysledek.Ok -> ChybaToku.ChybaProgramu
     ExportVysledek.Neexistuje -> ChybaToku.Neexistuje

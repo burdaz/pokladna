@@ -5,11 +5,11 @@ package cz.ok3nko.pokladna.export
 import androidx.lifecycle.SavedStateHandle
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.StaticConfig
+import cz.ok3nko.pokladna.core.ZdraviDb
+import cz.ok3nko.pokladna.core.export.ExportInfo
 import cz.ok3nko.pokladna.core.export.ExportVysledek
 import cz.ok3nko.pokladna.core.export.PrekazkaUplnosti
 import cz.ok3nko.pokladna.core.testovani.JenProTesty
-import cz.ok3nko.pokladna.core.testovani.TestovaciTovarny
-import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
 import cz.ok3nko.pokladna.jadro.testVm
@@ -214,7 +214,8 @@ class TokUlozeniTest {
         val a = sestav(soubory = FakeSouboryExportu().apply { zapisVysledek = VysledekSouboru.NeplatnyCil })
         a.ulozDo()
         assertEquals(ChybaToku.NeplatnyCil, a.chyba())
-        val b = sestav(soubory = FakeSouboryExportu().apply { zapisVysledek = VysledekSouboru.Chyba(TYP_NEPODPOROVANO) })
+        val ios = FakeSouboryExportu().apply { zapisVysledek = VysledekSouboru.Chyba(TYP_NEPODPOROVANO) }
+        val b = sestav(soubory = ios)
         b.ulozDo()
         assertEquals(ChybaToku.Nepodporovano, b.chyba())
     }
@@ -232,8 +233,9 @@ class TokUlozeniTest {
     }
 
     @Test
-    fun neuplnyExportSNesedicíDelkou() = testVm {
-        val t = sestav(soubory = FakeSouboryExportu().apply { cteni = { CteniSouboru.Ok(zapsane.last() + byteArrayOf(1)) } })
+    fun neuplnyExportSNesedicimDelkou() = testVm {
+        val delsi = FakeSouboryExportu().apply { cteni = { CteniSouboru.Ok(zapsane.last() + byteArrayOf(1)) } }
+        val t = sestav(soubory = delsi)
         t.doVyberu(PrikazExportu.RocniNeuplny(2027))
         t.tok.launcherSpusten()
         t.tok.umisteniVybrano(soubor)
@@ -278,7 +280,7 @@ class TokUlozeniTest {
         for ((vstup, chyba) in ocekavane) {
             val t = sestav()
             @Suppress("UNCHECKED_CAST")
-            t.j.export.zalozVysledek = vstup as ExportVysledek<cz.ok3nko.pokladna.core.export.ExportInfo>
+            t.j.export.zalozVysledek = vstup as ExportVysledek<ExportInfo>
             t.doVyberu()
             assertEquals(chyba, t.chyba(), vstup.toString())
             // chyba přípravy nikdy nespustí launcher ani zápis
@@ -301,7 +303,7 @@ class TokUlozeniTest {
         for ((vstup, chyba) in ocekavane) {
             val t = sestav()
             @Suppress("UNCHECKED_CAST")
-            t.j.export.zapisVysledek = vstup as ExportVysledek<cz.ok3nko.pokladna.core.export.ExportInfo>
+            t.j.export.zapisVysledek = vstup as ExportVysledek<ExportInfo>
             t.doVyberu(PrikazExportu.Rocni(2027, 5))
             assertEquals(chyba, t.chyba(), vstup.toString())
             assertEquals(0, t.soubory.pocetZapisu)
@@ -321,7 +323,7 @@ class TokUlozeniTest {
         for ((vstup, chyba) in ocekavane) {
             val t = sestav()
             @Suppress("UNCHECKED_CAST")
-            t.j.export.overVysledek = vstup as ExportVysledek<cz.ok3nko.pokladna.core.export.ExportInfo>
+            t.j.export.overVysledek = vstup as ExportVysledek<ExportInfo>
             t.ulozDo()
             assertEquals(chyba, t.chyba(), vstup.toString())
         }
@@ -473,7 +475,8 @@ class TokUlozeniTest {
         val s = sestav(log = log, sdilet = { throw IllegalStateException(tajne) })
         s.tok.zahaj(rocni, CilAkce.SDILET)
         s.tok.pokracuj()
-        val o = sestav(log = log, soubory = FakeSouboryExportu().apply { cteni = { throw IllegalStateException(tajne) } })
+        val cteniSVyjimkou = FakeSouboryExportu().apply { cteni = { throw IllegalStateException(tajne) } }
+        val o = sestav(log = log, soubory = cteniSVyjimkou)
         o.ulozDo()
         val vsechno = log.joinToString("\n")
         assertTrue(vsechno.contains("IllegalStateException"), vsechno)

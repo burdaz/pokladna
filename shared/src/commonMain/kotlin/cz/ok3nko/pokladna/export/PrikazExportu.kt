@@ -45,9 +45,11 @@ sealed interface PrikazExportu {
         }
 
         private fun rocni(c: List<String>): PrikazExportu? {
-            val rok = c.getOrNull(1)?.toIntOrNull() ?: return null
-            val id = c.getOrNull(2)?.takeIf { it.isNotEmpty() }?.let { it.toLongOrNull() ?: return null }
-            return Rocni(rok, id)
+            val rok = c.getOrNull(1)?.toIntOrNull()
+            val idText = c.getOrNull(2).orEmpty()
+            val id = idText.toLongOrNull()
+            // prázdné id = ještě nezaložený export; nečíselné id je porušený zápis
+            return if (rok == null || (idText.isNotEmpty() && id == null)) null else Rocni(rok, id)
         }
     }
 }

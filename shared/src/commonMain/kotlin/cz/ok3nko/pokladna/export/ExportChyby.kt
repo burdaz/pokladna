@@ -13,9 +13,9 @@ import cz.ok3nko.pokladna.resources.common_try_again
 import cz.ok3nko.pokladna.resources.export_action_incomplete
 import cz.ok3nko.pokladna.resources.export_action_new
 import cz.ok3nko.pokladna.resources.export_close
+import cz.ok3nko.pokladna.resources.export_err_content_changed
 import cz.ok3nko.pokladna.resources.export_err_data
 import cz.ok3nko.pokladna.resources.export_err_db
-import cz.ok3nko.pokladna.resources.export_err_content_changed
 import cz.ok3nko.pokladna.resources.export_err_interrupted
 import cz.ok3nko.pokladna.resources.export_err_leftover
 import cz.ok3nko.pokladna.resources.export_err_mismatch
@@ -45,6 +45,7 @@ import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import org.jetbrains.compose.resources.stringResource
 
 /** Text chyby toku (docs/40 kap. 4.2, 4.7); bez hodnot z DB a bez textů výjimek. */
+@Suppress("CyclomaticComplexMethod") // vyčerpávající `when` nad `ChybaToku`: jedna větev = jeden text
 @Composable
 internal fun textChyby(c: ChybaToku): String = when (c) {
     ChybaToku.Neexistuje -> stringResource(Res.string.export_err_not_found)
@@ -105,13 +106,16 @@ internal fun ChybaBlok(tok: StavToku.Chyba, akce: ExportAkce, modifier: Modifier
 @Composable
 private fun AkceChyby(c: ChybaToku, rok: Int?, akce: ExportAkce) {
     when (c) {
-        ChybaToku.Zastaraly, ChybaToku.ObsahSeZmenil ->
-            if (rok != null) PlnaAkce(stringResource(Res.string.export_action_new), { akce.onNovy(rok) })
+        ChybaToku.Zastaraly, ChybaToku.ObsahSeZmenil -> if (rok != null) {
+            PlnaAkce(stringResource(Res.string.export_action_new), { akce.onNovy(rok) })
+        }
 
-        is ChybaToku.NeniUplny ->
-            if (rok != null) SekundarniAkce(stringResource(Res.string.export_action_incomplete), { akce.onNeuplny(rok) })
+        is ChybaToku.NeniUplny -> if (rok != null) {
+            SekundarniAkce(stringResource(Res.string.export_action_incomplete), { akce.onNeuplny(rok) })
+        }
 
         ChybaToku.NeverohodnyCas -> SekundarniAkce(stringResource(Res.string.export_go_sale), akce.onProdej)
+
         ChybaToku.DbNedostupna, ChybaToku.Neocekavana, ChybaToku.Zapis, ChybaToku.Cteni, ChybaToku.Zbytek,
         ChybaToku.Vyprselo, ChybaToku.Preruseno, ChybaToku.UlozenyNeodpovida, ChybaToku.NeplatnyCil,
         ChybaToku.SdileniSelhalo,

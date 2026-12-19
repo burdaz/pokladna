@@ -44,12 +44,16 @@ fun stavRoku(r: RokEvidence): StavRoku {
     val relevantni = relevantniExport(r)
     return when {
         PrekazkaUplnosti.ROK_NEUKONCEN in prekazky -> StavRoku.Probiha
+
         prekazky.isNotEmpty() -> StavRoku.Blokovano(prekazky)
+
         relevantni == null -> if (r.exporty.isEmpty()) StavRoku.BezExportu else StavRoku.Zastaraly
+
         relevantni.overeno != null ->
             StavRoku.Overeno(relevantni.id, relevantni.overeno ?: 0L, relevantni.otisk.orEmpty().take(OTISK_ZNAKU))
 
         relevantni.potvrzeno != null -> StavRoku.Potvrzeno(relevantni.id, relevantni.potvrzeno ?: 0L)
+
         else -> StavRoku.Zapsano(relevantni.id)
     }
 }

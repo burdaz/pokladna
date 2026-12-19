@@ -13,10 +13,25 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import kotlin.coroutines.cancellation.CancellationException
+
+/** Otevírání proudů nad `content://` (jediný zdroj I/O mimo vlastní cache; v testech nahraditelné). */
+interface OtevirakObsahu {
+    fun vystup(uri: Uri, rezim: String): OutputStream?
+
+    fun vstup(uri: Uri): InputStream?
+}
+
+/** Skutečný `ContentResolver`. */
+class ResolverOtevirak(private val kontext: Context) : OtevirakObsahu {
+    override fun vystup(uri: Uri, rezim: String): OutputStream? = kontext.contentResolver.openOutputStream(uri, rezim)
+
+    override fun vstup(uri: Uri): InputStream? = kontext.contentResolver.openInputStream(uri)
+}
 
 /**
  * Soubory exportu na Androidu (docs/40 kap. 6.3; jediný soubor s výjimkou Z12/Z12b).
@@ -30,7 +45,7 @@ import kotlin.coroutines.cancellation.CancellationException
  * - Do logu jen `simpleName` výjimky, nikdy zpráva (může obsahovat URI s účtem).
  */
 class SouboryExportuAndroid(
-    private val kontext: Context,
+    private val otevirak: OtevirakObsahu,
     private val adresar: File,
     private val vlastniAuthority: String,
     private val logger: Logger? = null,
@@ -45,7 +60,7 @@ class SouboryExportuAndroid(
 
         /** Adresář `export-csv` v cache aplikace; authority = `packageName` (= `applicationId`). */
         fun pro(kontext: Context, logger: Logger? = null): SouboryExportuAndroid = SouboryExportuAndroid(
-            kontext.applicationContext,
+            ResolverOtevirak(kontext.applicationContext),
             File(kontext.applicationContext.cacheDir, ADRESAR),
             kontext.applicationContext.packageName,
             logger,
@@ -80,24 +95,21 @@ class SouboryExportuAndroid(
     }
 
     /** `"wt"`; při odmítnutí režimu ústup na `"w"` (nikdy tichý, zbytek odhalí ověření). */
-    private fun otevriVystup(uri: Uri): OutputStream {
-        val resolver = kontext.contentResolver
-        return try {
-            resolver.openOutputStream(uri, "wt")
-        } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: RuntimeException) {
-            logger?.w { "export ZapisBezZkraceni vyjimka=${typ(e)}" }
-            resolver.openOutputStream(uri, "w")
-        } catch (@Suppress("SwallowedException") e: IOException) {
-            logger?.w { "export ZapisBezZkraceni vyjimka=${typ(e)}" }
-            resolver.openOutputStream(uri, "w")
-        } ?: throw IOException("OutputStreamNull")
-    }
+    private fun otevriVystup(uri: Uri): OutputStream = try {
+        otevirak.vystup(uri, "wt")
+    } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: RuntimeException) {
+        logger?.w { "export ZapisBezZkraceni vyjimka=${typ(e)}" }
+        otevirak.vystup(uri, "w")
+    } catch (@Suppress("SwallowedException") e: IOException) {
+        logger?.w { "export ZapisBezZkraceni vyjimka=${typ(e)}" }
+        otevirak.vystup(uri, "w")
+    } ?: throw IOException("OutputStreamNull")
 
     override suspend fun precti(zdroj: PlatformFile, limit: Int): CteniSouboru {
         val uri = uriNebo(zdroj) ?: return CteniSouboru.NeplatnyCil
         return withContext(Dispatchers.IO) {
             try {
-                val vstup = kontext.contentResolver.openInputStream(uri) ?: throw IOException("InputStreamNull")
+                val vstup = otevirak.vstup(uri) ?: throw IOException("InputStreamNull")
                 vstup.use { cti(it, limit) }
             } catch (e: CancellationException) {
                 throw e
@@ -111,7 +123,7 @@ class SouboryExportuAndroid(
         }
     }
 
-    private fun cti(vstup: java.io.InputStream, limit: Int): CteniSouboru {
+    private fun cti(vstup: InputStream, limit: Int): CteniSouboru {
         val vystup = ByteArrayOutputStream()
         val blok = ByteArray(BLOK)
         var celkem = 0L
@@ -161,8 +173,8 @@ class SouboryExportuAndroid(
         val soubory = adresar.listFiles() ?: return
         val hranice = (ted() - MAX_STARI_S) * MS_NA_S
         for (f in soubory) {
-            val nase = f.isFile && (NazvyExportu.jePlatny(f.name) || NazvyExportu.jePlatny(f.name.removeSuffix(PRIPONA_TMP)))
-            if (nase && f.lastModified() < hranice) {
+            val platny = NazvyExportu.jePlatny(f.name) || NazvyExportu.jePlatny(f.name.removeSuffix(PRIPONA_TMP))
+            if (f.isFile && platny && f.lastModified() < hranice) {
                 try {
                     f.delete()
                 } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: RuntimeException) {

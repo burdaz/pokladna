@@ -1,4 +1,4 @@
-@file:Suppress("MatchingDeclarationName") // obrazovka = akce + composable
+@file:Suppress("MatchingDeclarationName", "TooManyFunctions") // obrazovka = akce + composable + její bloky
 
 package cz.ok3nko.pokladna.export
 
@@ -82,6 +82,7 @@ import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.formaty.formatDatum
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 class ExportAkce(
@@ -144,6 +145,7 @@ private fun Karty(uiState: ExportUiState, bezi: Boolean, akce: ExportAkce, zvyra
     val chyba = uiState.chyba
     when {
         uiState.nacita -> Text(stringResource(Res.string.export_loading), style = MaterialTheme.typography.bodyLarge)
+
         chyba == ChybaNacteniExportu.CEKA_NA_DB ->
             Text(stringResource(Res.string.export_waiting_db), style = MaterialTheme.typography.bodyLarge)
 
@@ -217,20 +219,25 @@ private fun Prekazky(karta: KartaRoku, akce: ExportAkce) {
                     stringResource(Res.string.export_block_unconfirmed, nepotvrzene),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                TextButton(onClick = akce.onStavEet, modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.dotykMin)) {
+                TextButton(
+                    onClick = akce.onStavEet,
+                    modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.dotykMin),
+                ) {
                     Text(stringResource(Res.string.export_go_eet))
                 }
             }
 
             PrekazkaUplnosti.OTEVRENA_REZERVACE -> OdkazNaProdej(Res.string.export_block_reservation, akce)
+
             PrekazkaUplnosti.NEVYRIZENA_QR -> OdkazNaProdej(Res.string.export_block_qr, akce)
+
             PrekazkaUplnosti.ROK_NEUKONCEN -> Unit
         }
     }
 }
 
 @Composable
-private fun OdkazNaProdej(text: org.jetbrains.compose.resources.StringResource, akce: ExportAkce) {
+private fun OdkazNaProdej(text: StringResource, akce: ExportAkce) {
     Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)
     TextButton(onClick = akce.onProdej, modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.dotykMin)) {
         Text(stringResource(Res.string.export_go_sale))
@@ -242,27 +249,26 @@ private fun AkceKarty(karta: KartaRoku, bezi: Boolean, akce: ExportAkce) {
     val rok = karta.rok
     val povolit = !bezi
     when (karta.stav) {
-        StavRoku.Probiha, is StavRoku.Blokovano ->
-            SekundarniAkce(stringResource(Res.string.export_action_incomplete), { akce.onNeuplny(rok) }, enabled = povolit)
+        StavRoku.Probiha, is StavRoku.Blokovano -> SekundarniAkce(
+            stringResource(Res.string.export_action_incomplete),
+            { akce.onNeuplny(rok) },
+            enabled = povolit,
+        )
 
         StavRoku.BezExportu -> UlozitASdilet(Res.string.export_action_save_full, rok, povolit, akce, hlavni = true)
+
         is StavRoku.Zapsano, is StavRoku.Potvrzeno ->
             UlozitASdilet(Res.string.export_action_save_verify, rok, povolit, akce, hlavni = true)
 
         is StavRoku.Overeno -> UlozitASdilet(Res.string.export_action_save_copy, rok, povolit, akce, hlavni = false)
+
         StavRoku.Zastaraly ->
             PlnaAkce(stringResource(Res.string.export_action_new), { akce.onNovy(rok) }, enabled = povolit)
     }
 }
 
 @Composable
-private fun UlozitASdilet(
-    text: org.jetbrains.compose.resources.StringResource,
-    rok: Int,
-    povolit: Boolean,
-    akce: ExportAkce,
-    hlavni: Boolean,
-) {
+private fun UlozitASdilet(text: StringResource, rok: Int, povolit: Boolean, akce: ExportAkce, hlavni: Boolean) {
     val ulozit = { akce.onUlozit(rok) }
     if (hlavni) {
         PlnaAkce(stringResource(text), ulozit, enabled = povolit)

@@ -44,7 +44,7 @@ sealed interface CteniSouboru {
  * Android implementaci). Nic z toho se neloguje kromě typu výjimky.
  */
 interface SouboryExportu {
-    /** Android: jen `content://` s cizí authority; `openOutputStream(uri, "wt")`, ústup na `"w"` se zalogovaným typem. */
+    /** Android: jen `content://` s cizí authority; zápis `"wt"`, ústup na `"w"` se zalogovaným typem. */
     suspend fun zapis(cil: PlatformFile, bajty: ByteArray): VysledekSouboru
 
     /** Po blocích s vlastním počítadlem, nejvýš [limit] + 1 B; víc = [CteniSouboru.PrilisVelky]. */
