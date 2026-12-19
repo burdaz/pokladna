@@ -9,6 +9,10 @@ import cz.ok3nko.pokladna.core.db.NazevSouboru
 import cz.ok3nko.pokladna.core.db.OTISKY
 import cz.ok3nko.pokladna.core.db.OtiskSchematu
 import cz.ok3nko.pokladna.core.db.PokladnaDb
+import cz.ok3nko.pokladna.core.db.PripravaObnovy
+import cz.ok3nko.pokladna.core.db.RegistrDb
+import cz.ok3nko.pokladna.core.db.VstupPripravy
+import cz.ok3nko.pokladna.core.db.Zaznam
 import cz.ok3nko.pokladna.core.db.RezimDb
 import cz.ok3nko.pokladna.core.db.SouborDb
 import cz.ok3nko.pokladna.core.db.kodDb
@@ -19,6 +23,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 /** Ověřená dočasná kopie DB ze zálohy, připravená pro Z3b (docs/43 kap. 2.4). */
 internal class OverenaZaloha(
@@ -29,6 +35,10 @@ internal class OverenaZaloha(
 ) {
     @kotlin.concurrent.Volatile
     var casPotvrzen: Boolean = !casDoUvahy
+
+    /** `rok:Z,…` z náhledu pro `obnova.vylouceno` (naplní se při sestavení náhledu). */
+    @kotlin.concurrent.Volatile
+    var vyloucenaZ: String = ""
 }
 
 /** Interní výsledek čtení cizího souboru, který není náhledem. */
@@ -42,6 +52,7 @@ private class Konec(val vysledek: ObnovaVysledek<Nothing>) : RuntimeException("O
  * [ValidatorEvidence] (další spojení a rozpočet) → náhled. Rozpočet každého čtení odvozuje [CteniZdroje.rozpocet] od
  * velikosti DB. Log: jen název kontroly a `simpleName`.
  */
+@OptIn(ExperimentalUuidApi::class)
 @Suppress("TooManyFunctions") // kroky obnovy jako malé metody
 internal class ObnovaZalohyDb(
     private val u: UlozisteDb,
@@ -51,6 +62,8 @@ internal class ObnovaZalohyDb(
     private val log: Logger?,
     /** Testy: pevný rozpočet jednoho čtení v ms; produkce `null` = [CteniZdroje.rozpocet] podle velikosti DB. */
     private val rozpocetMs: Long? = null,
+    /** Testy: volá se před a po každém kroku přípravy a výměny (`pred-…`, `po-…`); výjimka = simulovaný pád. */
+    private val hakVymeny: (String) -> Unit = {},
 ) : ObnovaZalohy {
     private val stav = ZamekUloziste.pro(u, prostredi)
     private val zamek = stav.zamek
@@ -101,6 +114,65 @@ internal class ObnovaZalohyDb(
         } else {
             o.casPotvrzen = true
             ObnovaVysledek.Ok(Unit)
+        }
+    }
+
+    override suspend fun obnov(token: TokenObnovy): ObnovaVysledek<VysledekObnovy> = zamek.withLock {
+        try {
+            val z = RegistrDb.zaznam(u.klic + "/" + soubor.nazev)
+            z.zamkni { withContext(NonCancellable + Dispatchers.IO) { obnovPodZamky(token, z) } }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            stav.overena = null
+            mapuj(e)
+        }
+    }
+
+    /**
+     * Kroky 4–6 pod zámkem úložiště i záznamu registru: [overKopii] (vnitřní, bez dalšího zamykání) a výměna souboru
+     * jsou jedno držení zámku, takže mezi ověřením a výměnou nemůže jiná instance kopii nahradit.
+     */
+    @Suppress("UNCHECKED_CAST", "ReturnCount")
+    private suspend fun obnovPodZamky(token: TokenObnovy, z: Zaznam): ObnovaVysledek<VysledekObnovy> {
+        val overeni = overKopii(token)
+        if (overeni !is ObnovaVysledek.Ok) return overeni as ObnovaVysledek<VysledekObnovy>
+        val o = checkNotNull(stav.overena)
+        val vymena = VymenaDb(u, prostredi, hakVymeny)
+        if (vymena.jePriznak()) return ObnovaVysledek.NelzeObnovit(DuvodNelzeObnovit.PRIZNAK_POSKOZENI)
+        if (!vymena.evidenciPrazdna()) return ObnovaVysledek.NelzeObnovit(DuvodNelzeObnovit.EVIDENCE_NENI_PRAZDNA)
+        // 4 zavřít instanci a nad zavřeným souborem znovu ověřit prázdnou evidenci
+        z.instance?.let {
+            it.zavriPodZamkem()
+            z.instance = null
+        }
+        if (!vymena.evidenciPrazdna()) return ObnovaVysledek.NelzeObnovit(DuvodNelzeObnovit.EVIDENCE_NENI_PRAZDNA)
+        // 5 příprava `.tmp` jednou transakcí; od teď kopie už neodpovídá manifestu, token je spotřebovaný
+        val ted = hodiny.ted()
+        stav.overena = null
+        hakVymeny("pred-priprava")
+        val vstup = VstupPripravy(o.manifest.id, o.manifest.vytvoreno, ted, o.vyloucenaZ, Uuid.random().toString())
+        val priprava = try {
+            PripravaObnovy(u, prostredi, log).proved(vstup)
+        } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+            smazTmp()
+            throw e
+        }
+        vymena.overTmpBezPomocnych()
+        hakVymeny("po-priprava")
+        // 6 výměna souboru
+        vymena.vymen(ted)
+        return ObnovaVysledek.Ok(
+            VysledekObnovy(o.manifest.id, priprava.prerusenychPokusu, priprava.umelychPokusu, priprava.propadlychQr),
+        )
+    }
+
+    override suspend fun uklidPriStartu(dbOtevrena: Boolean) {
+        zamek.withLock {
+            withContext(NonCancellable + Dispatchers.IO) {
+                stav.overena = null
+                VymenaDb(u, prostredi, hakVymeny).uklid(dbOtevrena)
+            }
         }
     }
 
@@ -257,7 +329,9 @@ internal class ObnovaZalohyDb(
         val v = ValidatorEvidence.over(z, KontextValidace(prostredi, manifest.vytvoreno))
         v.odmitnuti?.let { konec(ObnovaVysledek.KontrolaSelhala("validator_$it")) }
         val telefon = CasTelefonu(casTelefonu, casDoUvahy)
-        return NahledSestaveni.sestav(manifest, z.udaje(), telefon, prostredi, token, v.casy)
+        return NahledSestaveni.sestav(manifest, z.udaje(), telefon, prostredi, token, v.casy).also { n ->
+            token.overena.vyloucenaZ = n.vyloucenaZ.joinToString(",") { "${it.rok}:${it.z}" }
+        }
     }
 
     private fun novejsiAplikace(m: ManifestZalohy) = verzeAplikace > 0 && m.aplikace > verzeAplikace

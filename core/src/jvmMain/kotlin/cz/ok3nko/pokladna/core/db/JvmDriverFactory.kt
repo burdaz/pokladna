@@ -19,7 +19,13 @@ internal class JvmDriverFactory(
     override val soubory: SouboryDb = SouboryDbFile(adresar)
 
     override fun otevri(soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit): SqlDriver =
-        vytvorDriver("jdbc:sqlite:" + File(adresar, soubor.nazev).absolutePath, Properties().apply { putAll(pragmy) })
+        otevriNazev(soubor.nazev, sprava)
+
+    override fun otevriObnovu(soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit): SqlDriver =
+        otevriNazev(soubor.obnovaTmp.nazev, sprava)
+
+    private fun otevriNazev(nazev: String, sprava: SpravaSchematu): SqlDriver =
+        vytvorDriver("jdbc:sqlite:" + File(adresar, nazev).absolutePath, Properties().apply { putAll(pragmy) })
             .zavritPriChybe { d ->
                 SpravaVerze.proved(d, sprava)
                 d

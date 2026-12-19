@@ -100,6 +100,10 @@ ulozitNastaveni:
 INSERT INTO nastaveni (klic, hodnota) VALUES (:klic, :hodnota)
 ON CONFLICT (klic) DO UPDATE SET hodnota = excluded.hodnota;
 
+-- Smazání klíče nastavení (příznak `obnova.ceka_volba` po volbě Z, docs/43 kap. 2.4)
+smazatNastaveni:
+DELETE FROM nastaveni WHERE klic = :klic;
+
 -- Značka kontroly po migraci (R5, docs/22 kap. 3.4); zápis upsertem ulozitNastaveni
 nastaveni:
 SELECT hodnota FROM nastaveni WHERE klic = :klic;

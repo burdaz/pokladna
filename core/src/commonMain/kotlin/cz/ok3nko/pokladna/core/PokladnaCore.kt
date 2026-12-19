@@ -18,6 +18,7 @@ import cz.ok3nko.pokladna.core.db.Odkladani
 import cz.ok3nko.pokladna.core.db.OtevrenaRezervace
 import cz.ok3nko.pokladna.core.db.OtevreniDb
 import cz.ok3nko.pokladna.core.db.PokladnaDb
+import cz.ok3nko.pokladna.core.db.PripravaObnovy
 import cz.ok3nko.pokladna.core.db.RegistrDb
 import cz.ok3nko.pokladna.core.db.RezimDb
 import cz.ok3nko.pokladna.core.db.SnimekZalohy
@@ -221,6 +222,15 @@ class PokladnaCore internal constructor(
     suspend fun zvolZ(volba: VolbaZVysledek.Volba, z: Int, idPokl: String, odpovedi: OdpovediVolby): ZmenaZVysledek =
         volbaZ.zvolZ(volba, z, idPokl, odpovedi)
 
+    /** `obnova.vylouceno` (`rok:Z,…`) → nálezy; neplatné položky se ignorují (hodnotu zapisuje jen obnova z ověřeného náhledu). */
+    private fun obnovaVylouceno(): List<NalezZ> = brana.hlidej {
+        db.konfiguraceQueries.nastaveni(PripravaObnovy.KLIC_VYLOUCENO).executeAsOneOrNull().orEmpty()
+    }.split(',').mapNotNull { p ->
+        val rok = p.substringBefore(':', "").toIntOrNull()
+        val z = p.substringAfter(':', "").toIntOrNull()
+        if (rok != null && z != null && z in 1..9) NalezZ(z, rok, ZdrojZ.TREZOR) else null
+    }
+
     private fun volbaPodZamkem(r: RozhodnutiZarizeni?, rucne: RucniVylouceni): VolbaZVysledek {
         // po zavri()/poškození: rozhodnutí už neplatí (op 4); PG Z nevolí (docs/24 kap. 9)
         val plati = prostredi == EetEnvironment.PRODUKCE && r === _rozhodnutiZarizeni.value &&
@@ -242,6 +252,8 @@ class PokladnaCore internal constructor(
         }
         val hodinySeZmenily = r != null && r.rok != rokTed
         val nalezy = mutableListOf<NalezZ>()
+        // obnova ze zálohy: Z z trezoru starého telefonu (`trezor=` manifestu) jako nálezy z trezoru (docs/43 kap. 2.4)
+        if (r?.duvod == DuvodRozhodnuti.OBNOVA) nalezy += obnovaVylouceno()
         val konceOdl = mutableMapOf<Pair<Int, Int>, Long>()
         val rokyOdl = mutableListOf<Int>()
         val neuplnost = mutableListOf<Neuplnost>()

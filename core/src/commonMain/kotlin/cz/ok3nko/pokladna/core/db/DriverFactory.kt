@@ -18,6 +18,13 @@ internal interface DriverFactory {
     fun otevri(soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit = {}): SqlDriver
 
     /**
+     * Totéž nad dočasnou kopií obnovy `soubor.obnovaTmp` (docs/43 kap. 2.4, krok 5): stejné pragmy a správa verze,
+     * `onCorruption` jen hlásí. Soubor musí existovat (nezakládá se). iOS zatím obnovu nepodporuje.
+     */
+    fun otevriObnovu(soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit = {}): SqlDriver =
+        throw UnsupportedOperationException()
+
+    /**
      * D2 = B1 (docs/22 kap. 10): obnoví pragmy zapisujícího spojení po zjištěné neshodě. Android
      * `execPerConnectionSQL` (každé volání přidá příkaz pro všechna budoucí spojení – volat nejvýš 1×
      * za život driveru), iOS a JVM `PRAGMA …` mimo transakci.

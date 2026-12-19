@@ -48,7 +48,13 @@ import java.io.File
 internal class AndroidDriverFactory(private val context: Context, private val adresar: File) : DriverFactory {
     override val soubory: SouboryDb = SouboryDbFile(adresar)
 
-    override fun otevri(soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit): SqlDriver {
+    override fun otevri(soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit): SqlDriver =
+        otevriNazev(soubor.nazev, sprava, priPoskozeni)
+
+    override fun otevriObnovu(soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit): SqlDriver =
+        otevriNazev(soubor.obnovaTmp.nazev, sprava, priPoskozeni)
+
+    private fun otevriNazev(nazev: String, sprava: SpravaSchematu, priPoskozeni: () -> Unit): SqlDriver {
         val cb = object : SupportSQLiteOpenHelper.Callback(sprava.verze.toInt()) {
             override fun onConfigure(db: SupportSQLiteDatabase) {
                 db.setForeignKeyConstraintsEnabled(true)
@@ -83,7 +89,7 @@ internal class AndroidDriverFactory(private val context: Context, private val ad
             }
         }
         val cfg = SupportSQLiteOpenHelper.Configuration.builder(context)
-            .name(File(adresar, soubor.nazev).absolutePath)
+            .name(File(adresar, nazev).absolutePath)
             .callback(cb)
             .allowDataLossOnRecovery(false) // výslovně (O4)
             .build()

@@ -36,6 +36,22 @@ interface ObnovaZalohy {
     suspend fun potvrdCasTelefonu(token: TokenObnovy): ObnovaVysledek<Unit>
 
     /**
+     * Kroky 4–6 (docs/43 kap. 2.3): pod jedním držením zámku úložiště a zámku záznamu registru znovu ověří kopii
+     * (SHA-256, velikost, potvrzený čas), zkontroluje příznaky a prázdnou evidenci, **zavře otevřenou instanci
+     * `PokladnaCore`**, připraví `.tmp` jednou transakcí (kap. 2.4, 2.5) a vymění soubor (kap. 2.6). Po
+     * [ObnovaVysledek.Ok] volající otevře DB běžným `PokladnaCore.otevri`: najde `obnova.ceka_volba`, prodej stojí do
+     * volby nového Z (`PokladnaCore.nactiVolbuZ`/`zvolZ`). Selhání v kterémkoli kroku nechá telefon ve starém, nebo v
+     * obnoveném stavu. [token] je po výsledku jednorázový.
+     */
+    suspend fun obnov(token: TokenObnovy): ObnovaVysledek<VysledekObnovy>
+
+    /**
+     * Úklid při startu aplikace (před i po otevření DB): smaže dočasnou kopii; [dbOtevrena] = běžné otevření DB právě
+     * uspělo, teprve pak se smažou odsunuté prázdné DB `pred-obnovou` (kap. 2.6 e).
+     */
+    suspend fun uklidPriStartu(dbOtevrena: Boolean)
+
+    /**
      * Smaže dočasnou kopii a její pomocné soubory (jen pod zámkem; nikdy nemaže DB ani odložené soubory). **Volá
      * ho `shared`:** při startu aplikace (zbytek po pádu), při [Zrušit] na náhledu, při opuštění obrazovky obnovy bez
      * dokončení a po dokončení nebo selhání obnovy. Kopie obsahuje nešifrovaná data, nesmí zůstat ležet.
@@ -52,6 +68,25 @@ interface ObnovaZalohy {
             logger: Logger? = null,
         ): ObnovaZalohy = ObnovaZalohyDb(uloziste, prostredi, hodiny, verzeAplikace, logger)
     }
+}
+
+/** Proč obnova nejde spustit (docs/43 kap. 2.2). */
+enum class DuvodNelzeObnovit {
+    /** V telefonu už jsou tržby nebo číselná řada: obnova by je nahradila (Z2 doslání). */
+    EVIDENCE_NENI_PRAZDNA,
+
+    /** Existuje příznak poškození nebo odkládání: nejdřív se musí dokončit běžné otevření. */
+    PRIZNAK_POSKOZENI,
+}
+
+/** Co obnova udělala ([ObnovaZalohy.obnov]); pro Z3c (výsledek, počty v textu po obnově). */
+class VysledekObnovy(
+    val idZalohy: String,
+    val prerusenychPokusu: Int,
+    val umelychPokusu: Int,
+    val propadlychQr: Int,
+) {
+    override fun toString(): String = "VysledekObnovy"
 }
 
 /** Výsledek obnovy; texty UI podle docs/43 kap. 2.8 a 4 doplní Z3c. */
@@ -81,6 +116,9 @@ sealed interface ObnovaVysledek<out T> {
 
     /** Kontrola obsahu selhala; [kontrola] = kód (`schema`, `integrity`, `fk`, `validator_<pravidlo>` …). */
     class KontrolaSelhala(val kontrola: String) : ObnovaVysledek<Nothing>
+
+    /** Obnova teď nejde spustit ([duvod]); nic se nezměnilo, kopie zůstává pro další pokus po odstranění důvodu. */
+    class NelzeObnovit(val duvod: DuvodNelzeObnovit) : ObnovaVysledek<Nothing>
 
     /** Čtení cizího souboru vyčerpalo časový rozpočet. */
     data object CasovyLimit : ObnovaVysledek<Nothing>

@@ -18,6 +18,7 @@ import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.ZmenaZVysledek
 import cz.ok3nko.pokladna.core.db.DbZavrenaException
 import cz.ok3nko.pokladna.core.db.PokladnaDb
+import cz.ok3nko.pokladna.core.db.PripravaObnovy
 import cz.ok3nko.pokladna.core.db.RezimDb
 import cz.ok3nko.pokladna.core.model.DuvodPropadnuti
 import cz.ok3nko.pokladna.core.model.Pokladna
@@ -146,6 +147,8 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
         if (r?.duvod == DuvodRozhodnuti.NOVA_DB) snimekKoncu(t, cteni, ted)
         auditNovehoZ(t, cteni, n, stare, !vol.uplne || cteni.casFsNecitelny, novaInst, ted)
         check(konfiguraceQueries.zmenitZarizeni(n.z.toLong(), n.idPokl, ted).value == 1L) { "Pokladna se nezměnila" }
+        // obnova ze zálohy (docs/43 kap. 2.4): příznak čekající volby mizí ve stejné transakci jako změna Z
+        if (r?.duvod == DuvodRozhodnuti.OBNOVA) konfiguraceQueries.smazatNastaveni(PripravaObnovy.KLIC_CEKA_VOLBA)
         // až po Z: trigger db_info_instalace_audit váže audit vyřešení na čas změny Z (bz N-2.1)
         novaInst?.let { check(dbInfoQueries.novaInstalace(it).value == 1L) { "Instalace se nezměnila" } }
         return VysledekTx.Zapsano(novaInst, propadla)
@@ -579,7 +582,7 @@ internal object AuditVolby {
     /** Typ auditu vyřešení podle důvodu (bez rozhodnutí = `ZMENA_POKLADNY`). */
     fun typ(r: RozhodnutiZarizeni?): TypUdalosti = when (r?.duvod) {
         null -> TypUdalosti.ZMENA_POKLADNY
-        DuvodRozhodnuti.NOVA_DB -> TypUdalosti.ROZHODNUTI_ZARIZENI
+        DuvodRozhodnuti.NOVA_DB, DuvodRozhodnuti.OBNOVA -> TypUdalosti.ROZHODNUTI_ZARIZENI
         DuvodRozhodnuti.JINA_INSTALACE, DuvodRozhodnuti.ZNACKA_CHYBI -> TypUdalosti.KLON_INSTALACE
         DuvodRozhodnuti.RESTART_RADY -> TypUdalosti.RESTART_RADY
     }

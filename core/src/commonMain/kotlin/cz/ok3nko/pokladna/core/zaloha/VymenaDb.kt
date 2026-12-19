@@ -1,0 +1,89 @@
+package cz.ok3nko.pokladna.core.zaloha
+
+import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.pokladna.core.UlozisteDb
+import cz.ok3nko.pokladna.core.db.ChybaSouboruException
+import cz.ok3nko.pokladna.core.db.NazevSouboru
+import cz.ok3nko.pokladna.core.db.SouborDb
+
+/**
+ * Souborové kroky obnovy (docs/43 kap. 2.6): kontrola prázdné evidence, odsun prázdné DB a výměna `.tmp` za DB.
+ * **Selhání v kterémkoli kroku nechá telefon buď ve starém stavu, nebo v obnoveném** (tabulka pádů v kap. 2.6);
+ * nic se nemaže dřív než po úspěšném otevření ([uklidPoOtevreni]) a jen DB, u které se ověřilo, že je bez tržeb.
+ * [hak] se volá před a po každém kroku (`pred-…`, `po-…`) a slouží testům k simulaci pádu (výjimka = pád).
+ * Volající drží `ZamekUloziste.zamek` i zámek záznamu registru.
+ */
+internal class VymenaDb(
+    private val u: UlozisteDb,
+    prostredi: EetEnvironment,
+    private val hak: (String) -> Unit = {},
+) {
+    private val s = SouborDb(prostredi)
+
+    /** Evidence je prázdná, nebo DB neexistuje (docs/43 kap. 2.2): žádná `ciselna_rada` a žádná `trzba`. */
+    fun evidenciPrazdna(): Boolean {
+        val velikost = u.upravy.velikostRegularniho(s.db) ?: return true
+        if (velikost == 0L) return true
+        return u.otevriJenProCteni(s.db).use {
+            val r = it.dotaz("SELECT (SELECT count(*) FROM ciselna_rada) + (SELECT count(*) FROM trzba)")
+            r.single().single() == "0"
+        }
+    }
+
+    /** Existuje příznak poškození nebo odkládání (obnova se musí odmítnout, nejdřív se dokončí běžné otevření). */
+    fun jePriznak(): Boolean = u.upravy.existuje(s.priznak)
+
+    /** Pomocné soubory `.tmp` po přípravě: musí být pryč (nebo prázdné), jinak výměna nesmí začít (kap. 2.6 a). */
+    fun overTmpBezPomocnych() {
+        for (n in s.obnovaTmpVse.drop(1)) {
+            if (!u.upravy.existuje(n)) continue
+            if ((u.upravy.velikostRegularniho(n) ?: 0L) == 0L) u.upravy.smaz(n) else throw existuje()
+        }
+    }
+
+    /** Kroky b až d: odsun prázdné DB (pomocné soubory, `.db` nakonec), kontrola cíle, přejmenování `.tmp` na DB. */
+    fun vymen(cas: Long) {
+        val cil = s.predObnovou(cas, volnyN(cas))
+        if (u.upravy.existuje(s.db) || s.sPomocnymi(s.db).any { u.upravy.existuje(it) }) {
+            odsun(cil)
+        }
+        hak("pred-kontrola")
+        // c: cílová DB ani pomocné soubory už nesmí existovat
+        if (s.sPomocnymi(s.db).any { u.upravy.existuje(it) }) throw existuje()
+        hak("pred-prejmenovani")
+        u.upravy.presun(s.obnovaTmp, s.db)
+        u.upravy.fsyncAdresare()
+        hak("po-prejmenovani")
+    }
+
+    private fun odsun(cil: NazevSouboru.Smazatelny.PredObnovou) {
+        val zdroje = s.sPomocnymi(s.db).drop(1) + s.db // pomocné nejdřív, `.db` poslední
+        val cile = s.predObnovouVse(cil)
+        for (z in zdroje) {
+            val na = cile.first { it.nazev == "${cil.nazev}${z.nazev.removePrefix(s.nazev)}" }
+            hak("pred-odsun:${z.nazev}")
+            u.upravy.presun(z, na)
+            hak("po-odsun:${z.nazev}")
+        }
+        u.upravy.fsyncAdresare()
+        hak("po-odsunu")
+    }
+
+    /** Nejmenší `n`, při kterém neexistuje odsunutá DB ani její pomocné soubory. */
+    private fun volnyN(cas: Long): Int {
+        for (n in 1..SouborDb.MAX_N) {
+            if (s.predObnovouVse(s.predObnovou(cas, n)).none { u.upravy.existuje(it) }) return n
+        }
+        throw existuje()
+    }
+
+    private fun existuje() = ChybaSouboruException(ChybaSouboruException.EEXIST, ChybaSouboruException.POSIX, false)
+
+    /** Úklid `.tmp` a (po úspěšném otevření DB) odsunutých DB `pred-obnovou`; DB samotnou nikdy nemaže. */
+    fun uklid(dbOtevrena: Boolean) {
+        for (n in s.obnovaTmpVse) u.upravy.smaz(n)
+        if (dbOtevrena && u.upravy.existuje(s.db)) {
+            for (n in s.predObnovouZVypisu(u.upravy.vypis())) u.upravy.smaz(n)
+        }
+    }
+}
