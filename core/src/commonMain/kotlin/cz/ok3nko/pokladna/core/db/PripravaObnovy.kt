@@ -64,6 +64,14 @@ internal class PripravaObnovy(
     private fun PokladnaDb.uprav(d: SqlDriver, v: VstupPripravy): VysledekPripravy {
         // 1 vyčistit nastavení: stav obnovy a poslední záloha patří starému telefonu
         d.execute(null, "DELETE FROM nastaveni WHERE klic LIKE 'obnova.%' OR klic = 'zaloha.posledni'", 0)
+        // statistiky plánovače z cizího souboru se nepřebírají (přepočítají se podle skutečných dat)
+        for (t in listOf("sqlite_stat1", "sqlite_stat4")) {
+            if ((d.dotazLong("SELECT count(*) FROM sqlite_master WHERE name = '$t'") ?: 0L) > 0L) {
+                d.execute(null, "DELETE FROM $t", 0)
+            }
+        }
+        // odklad dalšího pokusu patřil času starého telefonu: čekající tržby jdou na řadu hned po obnově
+        d.execute(null, "UPDATE trzba SET dalsi_pokus_po = NULL WHERE stav_eet = 'CEKA' AND dalsi_pokus_po IS NOT NULL", 0)
         val prerusenych = prerusBezici(v)
         val propadlych = propadniRezervace(d, v)
         val umelych = doplnUmelePokusy(d, v)
