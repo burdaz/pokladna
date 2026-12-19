@@ -99,7 +99,7 @@
       </ol>
 
       <h3>4. Prodejce a účet pro QR</h3>
-      <p>Vyplňte jméno a adresu. Číslo účtu zadejte, jen pokud chcete brát platby přes QR, jinak zvolte <span class="ui">Přeskočit účet</span>. Dokončíte tlačítkem <span class="ui">Uložit a pokračovat</span>. Údaje jdou kdykoli změnit v Nastavení (⚙), v řádku <span class="ui">Údaje prodejce a účet pro QR</span>.</p>
+      <p>Vyplňte jméno a adresu. Číslo účtu zadejte, jen pokud chcete brát platby přes QR, jinak zvolte <span class="ui">Přeskočit účet</span>. Dokončíte tlačítkem <span class="ui">Uložit a pokračovat</span>. Údaje jdou kdykoli změnit: na obrazovce prodeje otevřete vpravo nahoře menu ☰, ťukněte na <span class="ui">Nastavení</span> a na řádek <span class="ui">Údaje prodejce a účet pro QR</span>.</p>
 
       <h3>5. Test spojení</h3>
       <p>Ťukněte na <span class="ui">Otestovat spojení</span>. Aplikace pošle Finanční správě zkušební zprávu, která se nikam nezaeviduje. Když je všechno v pořádku, uvidíte <span class="ui">Spojení navázáno.</span> Pokud hláška mluví o EIČ nebo evidenční jednotce, opravte je hned.</p>
@@ -129,7 +129,6 @@
       <p>Na odpověď Finanční správy nemusíte čekat, můžete hned obsloužit dalšího zákazníka.</p>
     </section>
 
-    <!-- K OVĚŘENÍ PŘI VYDÁNÍ: QR v ostrém provozu zapíná větev feat/qr-v-produkci (rozhodnutí 19. 12. 2026), v main zatím není. -->
     <section id="qr">
       <h2>Prodej přes QR</h2>
       <p>Zákazník zaplatí převodem ze své bankovní aplikace na váš účet. <strong>Než začnete QR platby používat, vyzkoušejte kód vlastní bankovní aplikací:</strong> načtěte ho, zkontrolujte číslo účtu a částku, platbu neodesílejte a v pokladně QR platbu zrušte.</p>
@@ -198,7 +197,7 @@
       <h2>Storno a vrácení peněz</h2>
       <p>Stornem opravíte omyl nebo vrátíte peníze zákazníkovi. Původní prodej se nemaže. Vznikne nový doklad se zápornou částkou, který se také odešle do EET. <strong>Storno nejde vzít zpět.</strong></p>
       <ol>
-        <li>Na obrazovce prodeje ťukněte na <span class="ui">Historie ›</span> a vyberte prodej.</li>
+        <li>Na obrazovce prodeje otevřete menu ☰, ťukněte na <span class="ui">Historie</span> a vyberte prodej.</li>
         <li>V detailu ťukněte na <span class="ui">Storno</span>.</li>
         <li>Zkontrolujte částku v poli <span class="ui">Vrátit (Kč)</span>. Pokud vracíte jen část, přepište ji.</li>
         <li>Vyberte, jak peníze vracíte: <span class="ui">Z pokladny (hotově)</span>, nebo <span class="ui">Převodem</span>. U převodu nejdřív pošlete peníze ze svého bankovnictví.</li>
@@ -209,22 +208,30 @@
       <p>Když vracíte peníze za prodej z jiného telefonu, použijte v Historii tlačítko <span class="ui">Vratka bez dokladu</span>. Zadejte částku a důvod, a pokud ho zákazník má, i číslo původního dokladu.</p>
     </section>
 
-    <!-- K OVĚŘENÍ PŘI VYDÁNÍ: celá část. Uzávěrka a export podle návrhu docs/40, v main zatím nejsou; záloha se teprve navrhuje
-         (jisté je jen to, co říká PRIVACY.md: nešifrovaná, bez klíče certifikátu). Po dokončení:
-         1) odebrat štítky Připravujeme a přepsat budoucí čas, 2) ověřit názvy podle strings,
-         3) ověřit cestu: podle docs/40 kap. 2 nahradí ⚙ na Prodeji nabídka ☰ (Historie, Uzávěrka, Export dat, Nastavení);
-            pokud ano, opravit i zmínky o ⚙ a tlačítku „Historie ›“ jinde v návodu. -->
+    <!-- K OVĚŘENÍ PŘI VYDÁNÍ 0.2.0: export a záloha podle větví feat/ui-ex1a a feat/zaloha; názvy porovnat se strings_export.xml a strings_zaloha.xml.
+         Až bude obnova (docs/43), přepsat odstavce o obnově tady a v části „Nový nebo ztracený telefon“. -->
     <section id="uzaverka">
       <h2>Uzávěrka, export, záloha</h2>
-      <p><span class="stitek">Připravujeme</span> Tyto funkce v aplikaci zatím nejsou. Takhle mají fungovat.</p>
+      <p>Všechno najdete na obrazovce prodeje v menu ☰.</p>
       <h3>Uzávěrka směny</h3>
-      <p>Na konci dne ukáže, kolik jste prodali hotově a kolik přes QR, kolik bylo storen a jestli jsou všechny tržby potvrzené. Když zadáte hotovost v pokladně, spočítá rozdíl. Uložená uzávěrka se nedá změnit ani smazat. Storno půjde udělat i po ní a započítá se do té další.</p>
+      <p>Ukáže, kolik jste od minulé uzávěrky prodali hotově a kolik přes QR, kolik bylo storen a jestli jsou všechny tržby potvrzené.</p>
+      <ol>
+        <li>V menu ☰ ťukněte na <span class="ui">Uzávěrka</span>.</li>
+        <li>Chcete-li, zadejte počáteční a konečnou hotovost v pokladně. Aplikace spočítá, jestli sedí.</li>
+        <li>Ťukněte na <span class="ui">Uzavřít směnu</span> a potvrďte <span class="ui">Uzavřít</span>.</li>
+      </ol>
+      <p>Uložená uzávěrka se nedá změnit ani smazat. Storno jde udělat i po ní a započítá se do té další. Pokud čeká QR platba, nejdřív ji dokončete, nebo zrušte.</p>
       <h3>Export tržeb</h3>
-      <p>Po skončení roku si uložíte všechny tržby do souboru CSV, který otevřete v Excelu nebo předáte účetní. Během roku půjde uložit neúplný přehled. Soubor bude obsahovat vaše EIČ a jednotlivé prodeje. Ukládejte ho mimo telefon a jen tam, kam nemají přístup cizí lidé.</p>
+      <p>V menu ☰ ťukněte na <span class="ui">Export a záloha</span> a u roku vyberte, jestli soubor CSV uložíte, nebo pošlete. Otevřete ho v Excelu nebo ho předáte účetní. Úplný export jde vytvořit až po skončení roku, když jsou všechny tržby potvrzené. Během roku uložíte neúplný přehled.</p>
       <h3>Záloha</h3>
-      <p>Záloha uloží celou evidenci do souboru, ze kterého půjde obnovit. Nebude chráněná heslem, proto ji uložte na bezpečné místo. Certifikát v ní nebude, po obnově ho nahrajete znovu ze souboru <code>.p12</code>.</p>
+      <p>Na stejné obrazovce ťukněte na <span class="ui">Uložit zálohu</span>, nebo <span class="ui">Poslat nebo sdílet</span>. Záloha je jeden soubor se všemi tržbami, předvolbami a nastavením. Aplikace ji nabídne i po každé uzávěrce.</p>
+      <ul>
+        <li><span class="stitek">Připravuje se</span> <strong>Obnovit data ze zálohy aplikace zatím neumí.</strong> Zálohy si přesto ukládejte, evidence v nich zůstane, i kdybyste o telefon přišli.</li>
+        <li>Záloha tržby neodesílá. Co čeká na odeslání, odešle jen tento telefon.</li>
+        <li>Klíč certifikátu v ní není. Soubor <code>.p12</code> a heslo si uložte zvlášť.</li>
+      </ul>
       <div class="pozor">
-        <p><strong>Dokud záloha není, evidence existuje jen ve vašem telefonu.</strong> Do zálohy telefonu na Disk Google se záměrně neukládá. Denní součty si zapisujte i jinam.</p>
+        <p><strong>Export ani záloha nejsou chráněné heslem.</strong> Je v nich vaše EIČ a jednotlivé prodeje, v záloze i jméno, adresa a číslo účtu. Ukládejte je mimo telefon (Disk, počítač) a jen tam, kam nemají přístup cizí lidé. Soubor ve Stažených by se ztratil i s telefonem. Do zálohy telefonu na Disk Google se evidence sama neukládá.</p>
       </div>
     </section>
 
@@ -256,7 +263,7 @@
         <li>Na novém telefonu aplikaci nainstalujte a projděte <a href="#nastaveni">první nastavení</a>. Nahrajte stejný soubor <code>.p12</code>, nebo si v DIS+ vytvořte nový certifikát.</li>
         <li>Zadejte <strong>jiné ID pokladny</strong>, než měl starý telefon.</li>
         <li>Na otázku <span class="ui">Používali jste aplikaci dříve?</span> zvolte <span class="ui">Ano, dříve jsem ji používal(a)</span> a vyplňte dřívější číslo zařízení a číslo posledního dokladu.</li>
-        <li>Starý telefon si i s aplikací nechte. Je v něm vaše dosavadní evidence, která se zatím nedá přenést.</li>
+        <li>Starý telefon si i s aplikací nechte. Je v něm vaše dosavadní evidence, která se zatím nedá přenést ani ze zálohy.</li>
       </ol>
 
       <h3>Telefon se ztratil nebo ho někdo ukradl</h3>

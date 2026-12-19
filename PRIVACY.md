@@ -2,7 +2,7 @@
 
 *Platné od verze 0.2, poslední změna 19. 12. 2026.*
 
-Aplikace **neposílá žádná data autorovi ani třetím stranám** a nemá žádný server. S údaji, které do ní zadáte, pracuje jen ve vašem telefonu. Ven odesílá jen tržby, protože to ukládá zákon, a zprávy testu spojení, obojí Finanční správě. Autorem aplikace je OK3NKO (ok3nko.cz).
+Aplikace **neposílá žádná data autorovi ani třetím stranám** a nemá žádný server. S údaji, které do ní zadáte, pracuje jen ve vašem telefonu. Sama odesílá ven jen tržby, protože to ukládá zákon, a zprávy testu spojení, obojí Finanční správě. Export, zálohu a záznam pro hledání chyb uložíte nebo pošlete z telefonu jen vy. Autorem aplikace je OK3NKO (ok3nko.cz).
 
 ## Co aplikace ukládá a kam
 
@@ -14,7 +14,7 @@ Vše je **jen ve vašem telefonu**:
 
 Údaje o zákaznících aplikace nevyžaduje. Nepište je proto ani do názvů položek a poznámek.
 
-Databáze je **vyloučená ze zálohy telefonu**, na Disk Google ani do nového telefonu se nepřenese. Aplikace sama prodeje nemaže, zůstávají v telefonu, dokud ji neodinstalujete nebo nesmažete její data. Tím se smaže všechno, i tržby, které se ještě neodeslaly. Co už dostala Finanční správa, aplikace smazat neumí.
+Databáze je **vyloučená ze zálohy telefonu**, sama se na Disk Google ani do nového telefonu nepřenese. Aplikace sama prodeje nemaže, zůstávají v telefonu, dokud ji neodinstalujete nebo nesmažete její data. Tím se smaže všechno, i tržby, které se ještě neodeslaly. Co už dostala Finanční správa, aplikace smazat neumí.
 
 ## Komu aplikace údaje posílá
 
@@ -24,11 +24,20 @@ Test spojení v Nastavení pošle Finanční správě zkušební zprávu se stej
 
 **QR platba:** aplikace zobrazí kód s číslem účtu, částkou, číslem dokladu a zprávou pro příjemce. Přečte ho telefon zákazníka a platbu provede jeho banka. Aplikace s bankou nekomunikuje.
 
+## Export a záloha
+
+Soubory s exportem a zálohou vznikají, **jen když o ně požádáte**, a z telefonu se dostanou jen tak, že je sami uložíte na zvolené místo nebo pošlete přes sdílení. **Nejsou šifrované**, přečte je každý, kdo je získá.
+
+- **Export tržeb (CSV)** obsahuje EIČ, prodeje s položkami, částkami a časy, stav odeslání a identifikátory zpráv EET včetně POK. Export uzávěrek obsahuje jen součty.
+- **Záloha (ZIP)** je úplná kopie databáze: všechno z exportu a navíc jméno, adresa, IČO, číslo účtu, nastavení, záznam událostí a veřejná část certifikátu. Soukromý klíč certifikátu ani heslo k souboru `.p12` v ní nejsou.
+
+Při sdílení vznikne v úložišti aplikace kopie. Je-li starší než 24 hodin, smaže se při dalším spuštění aplikace nebo dalším exportu. Soubory, které jste uložili nebo poslali, aplikace smazat neumí; kam je uložíte a kdo se k nim dostane, záleží na vás a na zvolené službě.
+
 ## Co aplikace nedělá
 
 - neměří, jak ji používáte, a neobsahuje reklamu;
 - neposílá autorovi hlášení o pádech;
-- nesdílí data s nikým kromě Finanční správy.
+- sama nesdílí data s nikým kromě Finanční správy.
 
 Oznámení, například že tržba čeká na odeslání, vytváří telefon sám. Neobsahují částky, čísla dokladů ani EIČ.
 
@@ -42,7 +51,9 @@ Z telefonu odejde, **jen když ho sami sdílíte**. Sdílený soubor navíc obsa
 
 ## Kontakt
 
-Dotazy a chyby přijímá autor jen přes [hlášení na GitHubu](https://github.com/burdaz/pokladna/issues). **Hlášení je veřejné.** Nevkládejte do něj EIČ, číslo účtu, doklady, log ani snímky, na kterých jsou vidět. Co do hlášení napíšete, zpracovává autor jen proto, aby vám odpověděl, a GitHub podle vlastních zásad. Vložíte-li tam osobní údaje omylem, smažte je a v hlášení autora upozorněte, ať odstraní i starší znění. Co si už někdo přečetl nebo dostal e-mailem, vzít zpět nejde.
+**Chyby a dotazy k aplikaci** přijímá autor jen přes [hlášení na GitHubu](https://github.com/burdaz/pokladna/issues). **Hlášení je veřejné.** Nevkládejte do něj EIČ, číslo účtu, doklady, log ani snímky, na kterých jsou vidět. Co do hlášení napíšete, zpracovává autor jen proto, aby vám odpověděl, a GitHub podle vlastních zásad.
+
+**Osobní údaje:** s dotazem k nim pište neveřejně na DOPLNIT-E-MAIL. Podpora k aplikaci na této adrese není. Vložíte-li osobní údaje omylem do hlášení na GitHubu, smažte je a napište na tuto adresu, autor odstraní i starší znění. Co si už někdo přečetl nebo dostal e-mailem, vzít zpět nejde.
 
 ---
 
@@ -52,8 +63,10 @@ The app **sends no data to the author or third parties** and has no server. It i
 
 Sales, closures, an event log, seller details (name, address, company ID, bank account for QR payments) and settings are stored **only on your phone**. The private key of your certificate is kept in Android Keystore and cannot be exported; the `.p12` file and its password are not stored. The database is excluded from Android backup and device transfer. The app never deletes sales by itself; uninstalling it or clearing its data deletes everything, including sales not yet sent. Data already received by the Administration cannot be deleted by the app.
 
+Exports and backups are created only when you ask for them and leave the phone only when you save or share them. They are **not encrypted**. A CSV export contains your tax ID, sales with items, amounts and times, and message identifiers including confirmation codes; a closures export contains totals only. A backup (ZIP) is a full copy of the database, including your name, address, company ID, bank account, settings, event log and the public part of the certificate, but not its private key or the `.p12` password. The copy made for sharing is deleted at the next start or export once it is older than 24 hours. The app cannot delete files you saved or sent.
+
 No analytics, ads or crash reporting to the author. If you install the app from Google Play, Google processes installation data under its own policy and may show the author aggregate statistics and crash details from users who agreed to share them in Android.
 
 A local diagnostic log (times, receipt numbers, results and error types; at most 2.5 MB; passwords, keys, e-mails, account numbers, tax IDs and messages are not logged, and recognised patterns are masked as a precaution, which cannot be fully guaranteed) leaves the phone only when you share it yourself. The shared file also contains the app and Android version, phone model and time zone.
 
-Contact: [GitHub issues](https://github.com/burdaz/pokladna/issues). **Issues are public**: do not post your tax ID, account number, receipts, the log or screenshots showing them.
+Contact: [GitHub issues](https://github.com/burdaz/pokladna/issues). **Issues are public**: do not post your tax ID, account number, receipts, the log or screenshots showing them. For personal data matters only, write privately to DOPLNIT-E-MAIL.
