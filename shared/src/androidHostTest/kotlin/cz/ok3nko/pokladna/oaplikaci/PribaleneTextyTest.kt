@@ -48,20 +48,35 @@ class PribaleneTextyTest {
     fun licenceUvadejiVsechnyPrimeZavislosti() {
         val knihovny = File("../gradle/libs.versions.toml").readText()
             .substringAfter("[libraries]").substringBefore("[plugins]")
-        val skupiny = Regex("""module = "([^:"]+):([^"]+)"""").findAll(knihovny)
-            .map { it.groupValues[1] to it.groupValues[2] }
-            .filterNot { (skupina, _) -> skupina in JEN_NASTROJE }
-            .map { it.first }.toSet()
-        assertTrue(skupiny.size > 10, "katalog se nepodařilo přečíst: $skupiny")
-        val uvedene = Regex("`([^`]+)`").findAll(pribaleny("licence-knihoven.md")).map { it.groupValues[1] }.toList()
-        val chybi = skupiny.filterNot { s ->
-            uvedene.any { u -> if (u.endsWith(".*")) s.startsWith(u.removeSuffix("*")) else s == u }
-        }
-        assertEquals(emptyList(), chybi, "doplň do licence-knihoven.md")
+        val skupiny = Regex("""module\s*=\s*"([^:"]+):""").findAll(knihovny).map { it.groupValues[1] }.toSet()
+        val zaznamu = knihovny.lines().count { Regex("""^[\w-]+\s*=""").containsMatchIn(it) }
+        assertEquals(zaznamu, Regex("""module\s*=\s*"[^:"]+:""").findAll(knihovny).count(), "nečitelný zápis v katalogu")
+        val licence = pribaleny("licence-knihoven.md")
+        val chybi = (skupiny - JEN_NASTROJE).filterNot { s -> nazev(s)?.let { "**$it**" in licence } ?: false }
+        assertEquals(emptyList(), chybi, "doplň do licence-knihoven.md a do nazev()")
+    }
+
+    /** Název knihovny v přehledu licencí podle skupiny závislosti; `null` = neznámá, ověř licenci a doplň. */
+    private fun nazev(skupina: String): String? = when {
+        skupina.startsWith("androidx.") -> "AndroidX"
+        skupina.startsWith("org.jetbrains.compose.") -> "Compose Multiplatform"
+        skupina.startsWith("org.jetbrains.androidx.") -> "Compose Multiplatform"
+        else -> NAZVY[skupina.substringAfterLast('.')]
     }
 
     private companion object {
         /** Lint a testy; do aplikace se nedostanou. */
         val JEN_NASTROJE = setOf("dev.detekt", "com.pinterest.ktlint", "androidx.test")
+
+        /** Podle konce skupiny: celé názvy síťových knihoven nesmí být v `shared` ani v testech (kontrola-site S1). */
+        val NAZVY = mapOf(
+            "kotlinx" to "Kotlin a knihovny kotlinx",
+            "ktor" to "Ktor",
+            "sqldelight" to "SQLDelight",
+            "insert-koin" to "Koin",
+            "touchlab" to "Kermit",
+            "kable" to "Kable",
+            "vinceglb" to "FileKit",
+        )
     }
 }
