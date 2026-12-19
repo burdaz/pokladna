@@ -159,6 +159,18 @@ class ZipPodvrhyTest {
         odmitne(zip(listOf(v.manifest, Polozka("pokladna.db", v.db.data, crc = 1))), "format_zip", "vadné CRC")
     }
 
+    /** Hlavička DB ve WAL (bajty 18, 19 = 2): otevření pro zápis by ji přepsalo, takže se odmítne před čtením. */
+    @Test
+    fun dbVeWalSeOdmitne() = sCore { a ->
+        if (!podporovano(a)) return@sCore
+        val db = fixturaDb().also {
+            it[18] = 2
+            it[19] = 2
+        }
+        val v = vstup(db)
+        odmitne(zip(listOf(v.manifest, v.db)), "wal", "hlavička WAL")
+    }
+
     /** Useknutí kdekoli v datech položek; bez centrálního adresáře jsou data celá a ověřená otiskem. */
     @Test
     fun useknutySoubor() = sCore { a ->

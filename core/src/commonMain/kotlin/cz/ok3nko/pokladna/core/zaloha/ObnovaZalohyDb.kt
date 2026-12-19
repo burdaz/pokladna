@@ -170,10 +170,7 @@ internal class ObnovaZalohyDb(
         val volne = u.upravy.volneMisto()
         if (volne < potreba) konec(ObnovaVysledek.MaloMista(potreba - volne))
         // 3) proudové rozbalení; soubor se používá až po konci ZIPu a porovnání otisku
-        val zapsano = u.upravy.zapisProudove(soubor.obnovaTmp) { sink -> baleni.rozbal(zip, sink) }
-        if (zapsano.db.sha256 != manifest.dbSha256 || zapsano.db.bajtu != manifest.dbBajtu) {
-            konec(ObnovaVysledek.NeplatnyFormat("sha"))
-        }
+        rozbalDoTmp(zip, manifest)
         // 4) zpevněné čtení, každý krok na vlastním spojení a s vlastním rozpočtem
         val rozpocet = rozpocetMs ?: CteniZdroje.rozpocet(manifest.dbBajtu)
         val cteni = CteniZdroje(u)
@@ -216,6 +213,27 @@ internal class ObnovaZalohyDb(
         val otisk = u.baleni.otiskSouboru(soubor.obnovaTmp)
         if (otisk.sha256 != manifest.dbSha256 || otisk.bajtu != manifest.dbBajtu) {
             konec(ObnovaVysledek.KontrolaSelhala("sha"))
+        }
+    }
+
+    /** Proudové rozbalení DB do `.tmp`, SHA-256 a velikost podle manifestu a hlavička mimo WAL (bajty 18, 19 = 1). */
+    private fun rozbalDoTmp(zip: ByteArray, manifest: ManifestZalohy) {
+        val hlavicka = ByteArray(HLAVICKA_B)
+        var zachyceno = 0
+        val zapsano = u.upravy.zapisProudove(soubor.obnovaTmp) { sink ->
+            u.baleni.rozbal(zip) { bajty, od, delka ->
+                val kolik = minOf(delka, HLAVICKA_B - zachyceno).coerceAtLeast(0)
+                if (kolik > 0) bajty.copyInto(hlavicka, zachyceno, od, od + kolik)
+                zachyceno += kolik
+                sink.zapis(bajty, od, delka)
+            }
+        }
+        if (zapsano.db.sha256 != manifest.dbSha256 || zapsano.db.bajtu != manifest.dbBajtu) {
+            konec(ObnovaVysledek.NeplatnyFormat("sha"))
+        }
+        // soubor ve WAL (bajty 18 a 19 hlavičky = 2) by otevření pro zápis přepsalo; záloha z VACUUM INTO je 1, 1
+        if (zachyceno < HLAVICKA_B || hlavicka[VERZE_ZAPISU] != 1.toByte() || hlavicka[VERZE_CTENI] != 1.toByte()) {
+            konec(ObnovaVysledek.KontrolaSelhala("wal"))
         }
     }
 
@@ -269,5 +287,8 @@ internal class ObnovaZalohyDb(
 
     private companion object {
         const val REZERVA = 10L * 1024 * 1024
+        const val HLAVICKA_B = 20
+        const val VERZE_ZAPISU = 18
+        const val VERZE_CTENI = 19
     }
 }

@@ -169,5 +169,8 @@ enum class DuvodBezVazby(override val kod: String) : KodDb {
     PRODEJ_NEDOSTUPNY("PRODEJ_NEDOSTUPNY"),
 }
 
-/** Kód typu auditu QR po restartu řady pro čtení ze zálohy (jediné místo mimo audit; kontrola SQL Z17). */
+/**
+ * Kód typu auditu QR po restartu řady pro čtení ze zálohy: název typu má mimo audit jediné místo tady (kontrola SQL
+ * Z17 zakazuje literál jinde; zda ho někdo napíše jinak, ale CI nehlídá).
+ */
 internal val KOD_TYPU_QR_RESTART: String = TypUdalosti.QR_PO_RESTARTU.kod

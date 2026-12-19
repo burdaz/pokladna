@@ -34,6 +34,7 @@ class ObnovaVstupJvmTest {
     /** Platná DB (fixtura) a její platný manifest; vrací `(db, manifest bajty)`. */
     private fun dbAManifest(adresar: String, uprav: (Parametry) -> Parametry = { it }): Pair<ByteArray, ByteArray> {
         pripravNaplnenou(adresar)
+        platforma.naNeWal(File(adresar, SouborDb(EetEnvironment.PLAYGROUND).nazev).path)
         val db = File(adresar, SouborDb(EetEnvironment.PLAYGROUND).nazev).readBytes()
         val o = platforma.uloziste(adresar).baleni.otiskSouboru(SouborDb(EetEnvironment.PLAYGROUND).db)
         val p = uprav(Parametry(o.bajtu, o.sha256))

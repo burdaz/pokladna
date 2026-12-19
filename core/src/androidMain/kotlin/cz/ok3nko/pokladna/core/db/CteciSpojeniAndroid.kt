@@ -52,13 +52,24 @@ internal class CteciSpojeniAndroidNeduveryhodne(
     zapis: Boolean = false,
 ) : CteciSpojeni {
     private val termin = System.nanoTime() + rozpocetMs * 1_000_000
-    private val db: SQLiteDatabase = SQLiteDatabase.openDatabase(
-        cesta,
-        null,
-        (if (zapis) SQLiteDatabase.OPEN_READWRITE else SQLiteDatabase.OPEN_READONLY) or
-            SQLiteDatabase.NO_LOCALIZED_COLLATORS,
-        DatabaseErrorHandler { },
-    )
+    private val db: SQLiteDatabase = if (zapis) {
+        // `journal_mode=DELETE` výslovně: výchozí WAL by přepsal hlavičku (bajty 18, 19) a změnil SHA-256
+        SQLiteDatabase.openDatabase(
+            File(cesta),
+            SQLiteDatabase.OpenParams.Builder()
+                .setOpenFlags(SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.NO_LOCALIZED_COLLATORS)
+                .setErrorHandler(DatabaseErrorHandler { })
+                .setJournalMode("DELETE")
+                .build(),
+        )
+    } else {
+        SQLiteDatabase.openDatabase(
+            cesta,
+            null,
+            SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
+            DatabaseErrorHandler { },
+        )
+    }
 
     init {
         try {

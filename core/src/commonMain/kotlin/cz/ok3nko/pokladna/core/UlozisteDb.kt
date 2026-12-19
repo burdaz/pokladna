@@ -33,10 +33,12 @@ abstract class UlozisteDb internal constructor() {
     /**
      * Totéž **pro zápis** (`SQLITE_OPEN_READWRITE`, bez zakládání souboru), jen pro `integrity_check` privátní
      * dočasné kopie obnovy: SQLite u databáze jen pro čtení omezení CHECK nenačte, takže je `integrity_check` na
-     * takovém spojení nehlásí. Volající nic nezapisuje, nemění `journal_mode` a po kontrole ověří SHA-256 souboru.
-     * Prázdný `DatabaseErrorHandler` (Android) nic nemaže. Volá jen `zaloha/CteniZdroje`.
+     * takovém spojení nehlásí. Volající nic nezapisuje a po kontrole ověří SHA-256 souboru. Android otevírá s
+     * `journal_mode=DELETE` (`OpenParams`), aby výchozí WAL nepřepsal hlavičku souboru bez WAL; JVM a iOS žurnál
+     * nemění. Prázdný `DatabaseErrorHandler` (Android) nic nemaže. Typ parametru zužuje použití na dočasnou kopii
+     * obnovy. Volá jen `zaloha/CteniZdroje`.
      */
-    internal open fun otevriNeduveryhodnouZapis(n: NazevSouboru, rozpocetMs: Long): CteciSpojeni =
+    internal open fun otevriNeduveryhodnouZapis(n: NazevSouboru.Smazatelny.ObnovaTmp, rozpocetMs: Long): CteciSpojeni =
         throw UnsupportedOperationException()
 
     internal abstract val jeIos: Boolean
@@ -54,10 +56,10 @@ internal class UlozisteDbImpl(
     private val cteni: (NazevSouboru) -> CteciSpojeni,
     override val jeIos: Boolean,
     override val baleni: BaleniZalohy = BaleniZalohy.Nepodporovano,
-    private val neduveryhodneZapis: ((NazevSouboru, Long) -> CteciSpojeni)? = null,
+    private val neduveryhodneZapis: ((NazevSouboru.Smazatelny.ObnovaTmp, Long) -> CteciSpojeni)? = null,
     private val neduveryhodne: (NazevSouboru, Boolean, Long) -> CteciSpojeni,
 ) : UlozisteDb() {
-    override fun otevriNeduveryhodnouZapis(n: NazevSouboru, rozpocetMs: Long): CteciSpojeni =
+    override fun otevriNeduveryhodnouZapis(n: NazevSouboru.Smazatelny.ObnovaTmp, rozpocetMs: Long): CteciSpojeni =
         (neduveryhodneZapis ?: throw UnsupportedOperationException())(n, rozpocetMs)
 
     override fun otevriJenProCteni(n: NazevSouboru): CteciSpojeni = cteni(n)

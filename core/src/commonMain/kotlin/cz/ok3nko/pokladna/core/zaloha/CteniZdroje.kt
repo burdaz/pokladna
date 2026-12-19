@@ -135,7 +135,7 @@ internal class CteniZdroje(private val u: UlozisteDb) {
         prostredi,
         cz.ok3nko.pokladna.core.db.RezimDb.PLNY,
         null,
-    ) { jmeno -> u.otevriNeduveryhodnouZapis(jmeno, rozpocetMs) }
+    ) { _ -> u.otevriNeduveryhodnouZapis(n, rozpocetMs) }
 
     companion object {
         /** Nejmenší časový rozpočet čtení jednoho zdroje (docs/43 kap. 2.7 [D]). */
