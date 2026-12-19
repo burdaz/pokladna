@@ -58,9 +58,9 @@ class ObnovaCasTest {
         assertEquals(4L, pred.k5)
         assertTrue(pred.po24h > 0, "před obnovou jsou tržby starší než 24 h")
         assertTrue(pred.odklad > 0)
+        if (!platforma.uloziste(a).baleni.podporovano) return@sCore
         val cas = tedNovy[0] - 3 * 86_400L
         val zip = zabalDb(a, vytvoreno = cas)
-        if (!platforma.uloziste(a).baleni.podporovano) return@sCore
         val novy = platforma.novyAdresar()
         try {
             // nový telefon má hodiny o 3 dny napřed za zálohou (čas obnovy = tedNovy)
