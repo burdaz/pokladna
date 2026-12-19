@@ -9,14 +9,8 @@
     <!-- Upozornění na neodeslané tržby a „evidence neběží“ (docs/32 kap. 7.8); žádost za běhu: docs/44 kap. 8 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- BLE tiskárna (minSdk 31 = Android 12+: bez oprávnění k poloze) -->
-    <uses-permission
-        android:name="android.permission.BLUETOOTH_SCAN"
-        android:usesPermissionFlags="neverForLocation"
-        tools:targetApi="s" />
-    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-
-    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+    <!-- Bluetooth záměrně chybí: tisk je odložený (docs/42 B-D6). S tiskem vrátit BLUETOOTH_SCAN (neverForLocation),
+         BLUETOOTH_CONNECT a žádost za běhu, a povolit je v tools/ci/kontrola-manifestu.py (M8). -->
 
     <!-- allowBackup=false: zálohu (vč. fronty tržeb) řeší aplikace sama exportem souboru.
          dataExtractionRules (vše vyloučit i v device-transfer a cross-platform-transfer) je druhá vrstva,

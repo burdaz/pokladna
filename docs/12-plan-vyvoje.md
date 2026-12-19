@@ -110,6 +110,7 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [ ] QR platba (SPAYD, VS = číslo dokladu), Zaplaceno / Zrušit; zrušení kombinované platby po převzetí hotovosti: upozornit a nabídnout prodej hotově na hotovostní část nebo vrácení hotovosti (`25` kap. 5.3 T2b)
 - [ ] Potvrzovací obrazovka se živým stavem EET, indikátor fronty
 - [ ] Historie, detail, storno (PIN); ruční i hromadné zařazení odmítnutých tržeb zpět do fronty (`znovuZaraditVse`, R29, `16` kap. 5.3); upozornění „FS tržbu opakovaně nezpracoval“ u opakované chyby 8 s nabídkou postupu podle `26` D1 (D3)
+- [ ] S tiskem vrátit oprávnění Bluetooth (odebrané 19. 12. 2026, `42` B-D6): manifest, žádost za běhu, M8 v `tools/ci/kontrola-manifestu.py`, zkouška tisku v Diagnostice
 - [ ] Účtenka na žádost: model, renderer rastr (tisk BLE) + PDF (sdílení/e-mail) + zobrazení na displeji, výchozí popis sortimentu, kopie
 - [x] Uzávěrka (UZ1, 19. 12. 2026)
 - [ ] Schéma v1 doplnit o `predvolba`, `vydana_uctenka`, `uzaverka` (v1 zatím nezmrazená, R12; `16` kap. 4.4) – **návrh `35` v1.2 schválen 15. 12. 2026 (Q1–Q7 A)**: PR A schéma (#76, + `export_dat`) **hotovo**, PR B předvolby a `EvidenceUctenek` nad DB **hotovo (#81, 15.–16. 12. 2026)**, PR C uzávěrka (směnová), export CSV (jeden soubor) a roční připomenutí **hotovo (#89, 16. 12. 2026; UI zbývá)**, PR D roční mazání (odloženo se zálohou a obnovou; audit se nikdy nemaže). PR A musí do `main` před PR 7b
