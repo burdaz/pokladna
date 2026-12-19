@@ -261,6 +261,7 @@ internal class OtevreniDb(
                 trezor = trezor, uloziste = u, krok7 = k7,
                 eet = p.eet, hodiny = p.hodiny, nastaveniFronty = haky.fronta,
                 prodejBezBranyB2 = haky.prodejBezBranyB2,
+                verzeAplikace = p.verzeAplikace,
             )
             core.obnovOdvozenaUpozorneni() // ještě v režimu otevírání: CORRUPT → výjimka a odložení
             val obsluha = obsluhaVyjimek(log)

@@ -33,6 +33,19 @@ internal actual fun testovaciPlatforma(): TestPlatforma = object : TestPlatforma
     override fun chmod(cesta: String, prava: Int) {
         Files.setPosixFilePermissions(File(cesta).toPath(), PosixFilePermissions.fromString(rwx(prava)))
     }
+
+    // xerial: cizí klíče jsou na novém spojení bez vlastností vypnuté
+    override fun porusCiziKlic(cestaDb: String): Boolean {
+        java.sql.DriverManager.getConnection("jdbc:sqlite:$cestaDb").use { c ->
+            c.createStatement().use {
+                it.execute(
+                    "INSERT INTO polozka (trzba_id, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem) " +
+                        "VALUES (9999, 1, 'Sirotek', 1000, 1, 1)",
+                )
+            }
+        }
+        return true
+    }
 }
 
 /** Oktalová práva (např. 0x1C0 = 0700) jako `rwx------`. */

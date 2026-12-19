@@ -417,6 +417,7 @@ API je dostupné až po posledním kroku (K3). Kroky:
    - **synchronní `quick_check` po migraci** jde přes pomocník v transakci (běží před zpřístupněním API, prodej neblokuje);
    - **kontrola na pozadí** běží na čtecím spojení (ve WAL zápisy neblokuje);
    - **`integrity_check` po příznaku** ([Q1 A]) běží na čerstvém spojení jen pro čtení před otevřením, mimo pravidlo.
+   - **`foreign_key_check` nad zálohovým snímkem** (`41` kap. 3.2) běží na čerstvém čtecím spojení bez transakce; důvod pravidla (zastaralé schéma po DDL na jiném spojení) tu nenastává, protože snímek už nikdo nemění.
 
    Čtení ostatních pragmat nad schématem mimo pomocník je chyba (hlídá test `PragmySchematuTest`).
 5. **Verze.** `user_version` > kód vede na `NovejsiSchema`. Nižší verze: snímek `VACUUM INTO ….db.pred-migraci-v<N>` (podrobnosti kap. 8, `22` kap. 7), pak `Schema.migrate` v transakci a `udalost(MIGRACE)`; chyba SQL v migraci → `MigraceSelhala` (rollback, snímek zůstává). Identita DB (`db_info`: prostředí, režim) se ověřuje **před** migrací (háček `overIdentitu`), bez zápisu a bez snímku.

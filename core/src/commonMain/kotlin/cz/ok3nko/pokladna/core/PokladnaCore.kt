@@ -20,6 +20,7 @@ import cz.ok3nko.pokladna.core.db.OtevreniDb
 import cz.ok3nko.pokladna.core.db.PokladnaDb
 import cz.ok3nko.pokladna.core.db.RegistrDb
 import cz.ok3nko.pokladna.core.db.RezimDb
+import cz.ok3nko.pokladna.core.db.SnimekZalohy
 import cz.ok3nko.pokladna.core.db.SouborDb
 import cz.ok3nko.pokladna.core.db.TABULKY_FRONTY
 import cz.ok3nko.pokladna.core.db.ZapisDb
@@ -77,6 +78,8 @@ import cz.ok3nko.pokladna.core.uctenka.UctenkyService
 import cz.ok3nko.pokladna.core.uzaverka.Uzaverky
 import cz.ok3nko.pokladna.core.uzaverka.UzaverkyDb
 import cz.ok3nko.pokladna.core.vydani.EvidenceUctenekDb
+import cz.ok3nko.pokladna.core.zaloha.Zaloha
+import cz.ok3nko.pokladna.core.zaloha.ZalohaDb
 import cz.ok3nko.pokladna.core.zarizeni.CteniZ
 import cz.ok3nko.pokladna.core.zarizeni.CteniZarizeni
 import cz.ok3nko.pokladna.core.zarizeni.KrokZarizeni
@@ -129,6 +132,8 @@ class OtevreniParametry(
     val kontrola: KontrolaDb = KontrolaDb.PODLE_PRAVIDEL,
     val chranenaDataDostupna: () -> Boolean? = { null },
     val logger: Logger? = null,
+    /** `versionCode` aplikace (manifest zálohy, docs/41 kap. 2.2); `0` = neznámý. */
+    val verzeAplikace: Int = 0,
 ) {
     init {
         require(rezim == RezimDb.PLNY || prostredi == EetEnvironment.PLAYGROUND) {
@@ -170,6 +175,8 @@ class PokladnaCore internal constructor(
     private val nastaveniFronty: NastaveniFronty = NastaveniFronty(),
     /** Testy (`HakyOtevreni.prodejBezBranyB2`): prodej v PRODUKCI bez brány B-2 a bez zákazu QR; produkce `false`. */
     private val prodejBezBranyB2: Boolean = false,
+    /** `versionCode` aplikace pro manifest zálohy (docs/41 kap. 2.2); `0` = neznámý. */
+    internal val verzeAplikace: Int = 0,
 ) {
     /** Poslední výsledek kroku 7 (otevření, registr); mění se jen na `zapis.dispatcher` (docs/24 kap. 8). */
     @Volatile
@@ -656,6 +663,12 @@ class PokladnaCore internal constructor(
 
     /** Export CSV (docs/35 kap. 7): roční úplný se záznamem a otiskem, neúplný a průběžný bez nich. */
     val export: Export = ExportDb(this)
+
+    /** Snímek DB pro zálohu (docs/41 kap. 3.1; `VACUUM INTO` a kontroly jen v `db/`, Z15d, Z21). */
+    internal val snimekZalohy = SnimekZalohy(driver, zapis, brana, uloziste, SouborDb(prostredi), prostredi, rezim)
+
+    /** Záloha dat do ZIPu (docs/41): vytvoření, kontrola uloženého souboru, údaj o poslední záloze. Bez obnovy. */
+    val zaloha: Zaloha = ZalohaDb(this)
 
     /** Evidence vydaných účtenek (docs/35 kap. 5); jediný zdroj pro [uctenky]. */
     internal val evidenceUctenek: EvidenceUctenek = EvidenceUctenekDb(zapis, db, brana, rezim, log)

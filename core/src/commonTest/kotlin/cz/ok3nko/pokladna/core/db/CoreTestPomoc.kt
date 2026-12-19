@@ -65,7 +65,14 @@ internal class Otevirac(
     fun uloziste(): UlozisteDb {
         val u = platforma.uloziste(adresar, upravy)
         val zpevnene = neduveryhodne(u::otevriNeduveryhodnou)
-        return UlozisteDbImpl(u.klic, tovarna(u.tovarna), u.upravy, cteni(u::otevriJenProCteni), u.jeIos) { n, i, r ->
+        return UlozisteDbImpl(
+            u.klic,
+            tovarna(u.tovarna),
+            u.upravy,
+            cteni(u::otevriJenProCteni),
+            u.jeIos,
+            u.baleni,
+        ) { n, i, r ->
             neduveryhodnych++
             zpevnene(n, i, r)
         }
