@@ -31,6 +31,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -215,6 +216,8 @@ class CertifikatViewModel internal constructor(
             val v = try {
                 // potvrzená výměna se po odchodu z obrazovky (gesto zpět na iOS) dokončí, ne přeruší v půlce
                 withContext(NonCancellable) { j.certifikaty.importuj(p12, potvrzena) }
+                    // bez změny dispečeru `withContext` zrušení sám nevyhodí; časovač už by `.p12` nezavřel
+                    .also { currentCoroutineContext().ensureActive() }
             } catch (e: CancellationException) {
                 // obrazovka mezitím skončila: `.p12` zavírá až dokončený import (viz [onCleared])
                 zavriCekajici()

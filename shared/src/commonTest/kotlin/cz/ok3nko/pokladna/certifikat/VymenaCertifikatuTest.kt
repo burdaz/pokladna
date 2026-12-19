@@ -183,23 +183,34 @@ class VymenaCertifikatuTest {
         assertEquals(TED + 2 * ROK, assertIs<AktivniCertifikat.Je>(s.vm.aktivni.value).platnyDo)
     }
 
-    /** Odchod během ukládání: import se dokončí a `.p12` se zavře až po něm, právě jednou. */
+    /**
+     * Odchod během ukládání: import se dokončí a `.p12` se zavře až po něm, právě jednou – i u výsledků, po kterých
+     * by ho na otevřené obrazovce držel časovač (dialog, dočasná chyba).
+     */
     @Test
     fun odchodBehemUkladaniImportDokonci() = testVm {
-        val s = sestav()
-        val brana = CompletableDeferred<Unit>()
-        s.jadro.certifikaty.brana = brana
-        s.nacti()
-        s.vm.vymen()
-        s.vm.potvrdVymenu()
-        val sklad = ViewModelStore().apply { put("vm", s.vm) }
-        sklad.clear()
-        assertEquals(0, s.zavrenych, "import .p12 ještě potřebuje")
-        assertEquals(0, s.jadro.certifikaty.dokoncenych)
-        brana.complete(Unit)
-        assertEquals(1, s.jadro.certifikaty.dokoncenych)
-        assertEquals(1, s.zavrenych)
-        assertFalse(s.vm.drziP12)
+        for (
+        vysledek in listOf(
+            ImportVysledek.Aktivovan(1, ZmenaCertifikatu.NOVY, emptySet()),
+            ImportVysledek.VyzadujePotvrzeni(setOf(VarovaniCertifikatu.OID_NEZNAME)),
+            ImportVysledek.KlicNedostupny(5),
+        )
+        ) {
+            val s = sestav()
+            val brana = CompletableDeferred<Unit>()
+            s.jadro.certifikaty.brana = brana
+            s.jadro.certifikaty.vysledky += vysledek
+            s.nacti()
+            s.vm.vymen()
+            s.vm.potvrdVymenu()
+            ViewModelStore().apply { put("vm", s.vm) }.clear()
+            assertEquals(0, s.zavrenych, "import .p12 ještě potřebuje: $vysledek")
+            assertEquals(0, s.jadro.certifikaty.dokoncenych)
+            brana.complete(Unit)
+            assertEquals(1, s.jadro.certifikaty.dokoncenych, "$vysledek")
+            assertEquals(1, s.zavrenych, "$vysledek")
+            assertFalse(s.vm.drziP12)
+        }
     }
 
     /** Obnova procesu: obrazovka se otevře dřív než DB. */

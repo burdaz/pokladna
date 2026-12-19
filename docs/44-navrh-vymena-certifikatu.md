@@ -78,7 +78,7 @@ Návrh: má-li certifikát EIČ jiné než **už založená pokladna**, aplikace
 
 ## 6. Otázky pro autora – rozhodnuto
 
-**Rozhodnutí 19. 12. 2026:** Q1 A a Q3 B autor, Q2 A řídicí session. **Podmínka k Q1:** skutečná změna EIČ téhož poplatníka (DIČ ↔ RČ) musí projít v pořadí Údaje pokladny → certifikát, aniž by pokladna zůstala bez použitelného certifikátu: starý je aktivní a podepisuje až do aktivace nového. Pokrývá test v `core`. **K Q3 B:** systémový dialog oprávnění vyvolá `ON_RESUME`, který dnes maže výsledek testu spojení; v PR B ho nesmí smazat.
+**Rozhodnutí 19. 12. 2026:** Q1 A a Q3 B autor, Q2 A řídicí session. **Podmínka k Q1:** skutečná změna EIČ téhož poplatníka (DIČ ↔ RČ) musí projít v pořadí Údaje pokladny → certifikát, aniž by pokladna zůstala bez použitelného certifikátu: starý je aktivní a podepisuje až do aktivace nového. Pokrývá test v `core`. **Upřesnění Q1 z review (k vědomí autora):** certifikát se stejným EIČ, jaké má aktivní, jde potvrdit jako dosud, i když se liší od EIČ pokladny (kap. 4). **K Q3 B:** systémový dialog oprávnění vyvolá `ON_RESUME`, který dnes maže výsledek testu spojení; v PR B ho nesmí smazat.
 
 | # | Otázka | Varianty (doporučená první) |
 |---|---|---|
