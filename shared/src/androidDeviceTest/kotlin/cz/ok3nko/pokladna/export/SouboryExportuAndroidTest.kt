@@ -13,12 +13,16 @@ import co.touchlab.kermit.StaticConfig
 import io.github.vinceglb.filekit.AndroidFile
 import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.coroutines.runBlocking
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.io.RandomAccessFile
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
+import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -57,7 +61,9 @@ class SouboryExportuAndroidTest {
     fun uklid() {
         adresar.deleteRecursively()
         tmpSoubor.delete()
-        vytvoreneUri.forEach { runCatching { ctx.contentResolver.delete(it, null, null) } }
+        // úklid Stažených se ověřuje: nesmazaný soubor by v zařízení zůstal bez povšimnutí
+        val smazano = vytvoreneUri.sumOf { ctx.contentResolver.delete(it, null, null) }
+        assertEquals(vytvoreneUri.size, smazano, "soubor ve Stažených zůstal")
     }
 
     private fun soubory(
@@ -94,7 +100,7 @@ class SouboryExportuAndroidTest {
     private val uriTest: Uri = Uri.parse("content://$AUTHORITY_TEST/soubor")
 
     @Test
-    fun wtZkratiNaTestovacimProvideru() = runBlocking {
+    fun wtZkratiNaTestovacimProvideru() = runBlocking<Unit> {
         val s = soubory(otevirakSouboru(wt = true))
         val dlouhy = ByteArray(1_000) { 7 }
         val kratky = ByteArray(10) { 1 }
@@ -105,7 +111,7 @@ class SouboryExportuAndroidTest {
     }
 
     @Test
-    fun wtZkratiProtiMediaStoreDownloads() = runBlocking {
+    fun wtZkratiProtiMediaStoreDownloads() = runBlocking<Unit> {
         val hodnoty = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, "pokladna_TEST_2027_e1_v1_${System.nanoTime()}.csv")
             put(MediaStore.Downloads.MIME_TYPE, "text/csv")
@@ -121,7 +127,7 @@ class SouboryExportuAndroidTest {
     }
 
     @Test
-    fun providerBezWtUstoupiNaWAZbytekOdhaliCteni() = runBlocking {
+    fun providerBezWtUstoupiNaWAZbytekOdhaliCteni() = runBlocking<Unit> {
         val s = soubory(otevirakSouboru(wt = false))
         val dlouhy = ByteArray(1_000) { 7 }
         val kratky = ByteArray(10) { 1 }
@@ -136,8 +142,73 @@ class SouboryExportuAndroidTest {
         assertTrue(log.none { it.contains(AUTHORITY_TEST) || it.contains("content://") }, log.toString())
     }
 
+    /** Odmítnutí `"wt"` hlásí provideři různými výjimkami; ústup na `"w"` a záznam typu platí pro každou. */
     @Test
-    fun fileAVlastniAuthorityJeNeplatnyCilBezIo() = runBlocking {
+    fun ustupNaWPoKazdeVyjimceRezimu() = runBlocking<Unit> {
+        val vyjimky = listOf(
+            IllegalArgumentException("content://tajne"),
+            UnsupportedOperationException("content://tajne"),
+            SecurityException("content://tajne"),
+            FileNotFoundException("content://tajne"),
+        )
+        for (v in vyjimky) {
+            val typ = v::class.simpleName
+            log.clear()
+            val rezimy = mutableListOf<String>()
+            val otevirak = object : OtevirakObsahu {
+                override fun vystup(uri: Uri, rezim: String): OutputStream? {
+                    rezimy += rezim
+                    if (rezim == "wt") throw v
+                    return RafVystup(tmpSoubor, zkratit = false)
+                }
+
+                override fun vstup(uri: Uri): InputStream? = tmpSoubor.inputStream()
+            }
+            assertIs<VysledekSouboru.Ok>(soubory(otevirak).zapis(pf(uriTest), byteArrayOf(1)), typ)
+            assertEquals(listOf("wt", "w"), rezimy, typ)
+            assertEquals(listOf("export ZapisBezZkraceni vyjimka=$typ"), log)
+        }
+    }
+
+    /** Selhání otevření, zápisu i zavření proudu je chyba, nikdy `Ok`; do logu jen typ. */
+    @Test
+    fun selhaniProuduJeChybaSTypem() = runBlocking<Unit> {
+        fun otevirak(vystup: () -> OutputStream?, vstup: () -> InputStream?) = object : OtevirakObsahu {
+            override fun vystup(uri: Uri, rezim: String) = vystup()
+
+            override fun vstup(uri: Uri) = vstup()
+        }
+
+        val priZavreni = object : ByteArrayOutputStream() {
+            override fun close() = throw IOException("content://tajne")
+        }
+        val priCteni = object : InputStream() {
+            override fun read(): Int = throw IOException("content://tajne")
+        }
+        val chyba = VysledekSouboru.Chyba("IOException")
+        assertEquals(chyba, soubory(otevirak({ null }, { null })).zapis(pf(uriTest), byteArrayOf(1)))
+        assertEquals(chyba, soubory(otevirak({ priZavreni }, { null })).zapis(pf(uriTest), byteArrayOf(1)))
+        val cteniChyba = CteniSouboru.Chyba("IOException")
+        assertEquals(cteniChyba, soubory(otevirak({ null }, { null })).precti(pf(uriTest)))
+        assertEquals(cteniChyba, soubory(otevirak({ null }, { priCteni })).precti(pf(uriTest)))
+        assertTrue(log.isNotEmpty() && log.none { it.contains("tajne") }, log.toString())
+    }
+
+    @Test
+    fun fileAVlastniAuthorityJeNeplatnyCilBezIo() = runBlocking<Unit> {
+        val bezIo = object : OtevirakObsahu {
+            override fun vystup(uri: Uri, rezim: String): OutputStream? = error("I/O nad odmítnutým cílem")
+
+            override fun vstup(uri: Uri): InputStream? = error("I/O nad odmítnutým zdrojem")
+        }
+        val existujici = File(ctx.cacheDir, tmpSoubor.name).apply { writeText("x") }
+        assertEquals(CteniSouboru.NeplatnyCil, soubory(bezIo).precti(pf(Uri.fromFile(existujici))))
+        assertEquals(CteniSouboru.NeplatnyCil, soubory(bezIo).precti(PlatformFile(existujici)))
+        assertEquals(VysledekSouboru.NeplatnyCil, soubory(bezIo).zapis(pf(Uri.fromFile(existujici)), byteArrayOf(1)))
+        for (uri in listOf("content://${ctx.packageName}.filekit/x", "content:/x", "http://example.com/x", "x")) {
+            assertEquals(VysledekSouboru.NeplatnyCil, soubory(bezIo).zapis(pf(Uri.parse(uri)), byteArrayOf(1)), uri)
+            assertEquals(CteniSouboru.NeplatnyCil, soubory(bezIo).precti(pf(Uri.parse(uri))), uri)
+        }
         val s = soubory()
         val soubor = File(ctx.cacheDir, "nesmi-vzniknout-" + System.nanoTime() + ".csv")
         assertEquals(VysledekSouboru.NeplatnyCil, s.zapis(pf(Uri.fromFile(soubor)), byteArrayOf(1)))
@@ -153,8 +224,30 @@ class SouboryExportuAndroidTest {
         assertIs<VysledekSouboru.Chyba>(s.zapis(pf(cizi), byteArrayOf(1)))
     }
 
+    /**
+     * Známá chyba produkčního kódu (po opravě odstranit @Ignore): `ContentResolver` předponu uživatele (`0@`)
+     * z authority odstraní, takže adresa vede na vlastní provider, ale kontrola ji bere jako cizí.
+     */
+    @Ignore
     @Test
-    fun readLimitAPlusJedenBajt() = runBlocking {
+    fun vlastniAuthoritySPredponouUzivateleJeNeplatnyCil() = runBlocking<Unit> {
+        // důkaz, že systém předponu odstraní: zápis přes `0@media` dorazí do téhož souboru
+        val hodnoty = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, "pokladna_TEST_predpona_${System.nanoTime()}.csv")
+            put(MediaStore.Downloads.MIME_TYPE, "text/csv")
+        }
+        val media = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, hodnoty)!!
+        vytvoreneUri += media
+        val sPredponou = media.buildUpon().encodedAuthority("0@${media.authority}").build()
+        assertIs<VysledekSouboru.Ok>(soubory().zapis(pf(sPredponou), byteArrayOf(5)))
+        assertEquals(1, assertIs<CteniSouboru.Ok>(soubory().precti(pf(media))).bajty.size)
+
+        val uri = Uri.parse("content://0@${ctx.packageName}.filekit/export-csv/x.csv")
+        assertEquals(VysledekSouboru.NeplatnyCil, soubory(otevirakSouboru(wt = true)).zapis(pf(uri), byteArrayOf(1)))
+    }
+
+    @Test
+    fun readLimitAPlusJedenBajt() = runBlocking<Unit> {
         val s = soubory(otevirakSouboru(wt = true))
         tmpSoubor.writeBytes(ByteArray(100) { 3 })
         assertEquals(CteniSouboru.PrilisVelky, s.precti(pf(uriTest), limit = 99))
@@ -162,8 +255,83 @@ class SouboryExportuAndroidTest {
         assertEquals(100, assertIs<CteniSouboru.Ok>(s.precti(pf(uriTest), limit = 1_000)).bajty.size)
     }
 
+    /**
+     * Nekonečný zdroj s lživým `available()`: čtení se zastaví podle vlastního počítadla nejvýš blok (64 KiB) za
+     * limitem a proud zavře.
+     */
     @Test
-    fun kopieJenVAdresariAOdmitneNeplatnyNazev() = runBlocking {
+    fun cteniNekonecnehoZdrojeSeZastaviPodlePocitadla() = runBlocking<Unit> {
+        val limit = 200_000
+        var vydano = 0L
+        var zavreno = false
+        val proud = object : InputStream() {
+            override fun read(): Int = 1.also { vydano++ }
+
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                val n = minOf(len, 1_000) // provider vrací kratší části, než si čtenář řekne
+                vydano += n
+                return n
+            }
+
+            override fun available(): Int = 0
+
+            override fun close() {
+                zavreno = true
+            }
+        }
+        val otevirak = object : OtevirakObsahu {
+            override fun vystup(uri: Uri, rezim: String): OutputStream? = null
+
+            override fun vstup(uri: Uri): InputStream? = proud
+        }
+        assertEquals(CteniSouboru.PrilisVelky, soubory(otevirak).precti(pf(uriTest), limit))
+        assertTrue(vydano in (limit + 1L)..(limit + 64L * 1024), "přečteno $vydano B")
+        assertTrue(zavreno)
+    }
+
+    @Test
+    fun kopiePrepiseStarouAPredZapisemUklidi() = runBlocking<Unit> {
+        val s = soubory()
+        adresar.mkdirs()
+        val staraKopie = File(adresar, "pokladna_TEST_2027_e1_v1.csv").apply {
+            writeText("x")
+            setLastModified(System.currentTimeMillis() - 25 * 3600 * 1000L)
+        }
+        val nazev = "pokladna_TEST_2027_e2_v1.csv"
+        s.kopieProSdileni(nazev, "dlouhy puvodni obsah".encodeToByteArray())
+        s.kopieProSdileni(nazev, "a".encodeToByteArray())
+        assertEquals("a", File(adresar, nazev).readText())
+        assertFalse(staraKopie.exists())
+        assertEquals(listOf(nazev), adresar.list()!!.toList())
+        val diakritika = "pokladna_TEST_2027_é1_v1.csv"
+        val zle = listOf("$nazev\n", "$nazev.tmp", "/$nazev", "./$nazev", diakritika, "$nazev\u0000")
+        for (n in zle) assertEquals(VysledekSouboru.NeplatnyNazev, s.kopieProSdileni(n, byteArrayOf(1)), n)
+        assertEquals(listOf(nazev), adresar.list()!!.toList())
+    }
+
+    @Test
+    fun uklidBezAdresareANaHranici24h() = runBlocking<Unit> {
+        val ted = 2_000_000_000L
+        val s = soubory(ted = { ted })
+        s.uklid() // adresář ještě neexistuje
+        assertFalse(adresar.exists())
+        adresar.mkdirs()
+        fun soubor(nazev: String, stariS: Long) = File(adresar, nazev).apply {
+            writeText("x")
+            setLastModified((ted - stariS) * 1000)
+        }
+
+        val presne = soubor("pokladna_TEST_2027_e1_v1.csv", 24 * 3600L)
+        val starsi = soubor("pokladna_TEST_2027_e2_v1.csv", 24 * 3600L + 1)
+        val ciziTmp = soubor("zaloha.db.tmp", 48 * 3600L)
+        s.uklid()
+        assertTrue(presne.exists())
+        assertFalse(starsi.exists())
+        assertTrue(ciziTmp.exists())
+    }
+
+    @Test
+    fun kopieJenVAdresariAOdmitneNeplatnyNazev() = runBlocking<Unit> {
         val s = soubory()
         val nazev = "pokladna_TEST_2027_e11_v1.csv"
         val r = assertIs<VysledekSouboru.Ok>(s.kopieProSdileni(nazev, "a;b\n".encodeToByteArray()))
@@ -179,7 +347,7 @@ class SouboryExportuAndroidTest {
     }
 
     @Test
-    fun uklidJenSouboryPlatnehoNazvuStarsiNez24hBezRekurze() = runBlocking {
+    fun uklidJenSouboryPlatnehoNazvuStarsiNez24hBezRekurze() = runBlocking<Unit> {
         val ted = 2_000_000_000L
         adresar.mkdirs()
         val stare = (ted - 25 * 3600) * 1000

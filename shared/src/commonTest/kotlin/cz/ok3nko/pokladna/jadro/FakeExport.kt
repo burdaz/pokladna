@@ -28,6 +28,18 @@ class FakeExport : Export {
     var vyjimka: Throwable? = null
     var branaRoky: CompletableDeferred<Unit>? = null
 
+    /** Je-li nastaveno, `zapisRocni` čeká (běží „Pripravuje“ jako při skutečném generování). */
+    var branaZapisRocni: CompletableDeferred<Unit>? = null
+
+    /** Výjimka z `potvrd` a `overUlozeny`. */
+    var vyjimkaPotvrzeni: Throwable? = null
+
+    /** Je-li nastaveno, `potvrd` a `overUlozeny` po zaznamenání volání čekají. */
+    var branaPotvrzeni: CompletableDeferred<Unit>? = null
+
+    /** `overUlozeny` porovná bajty s [obsah] jako `core` s otiskem; neshoda = `NekonzistentniExport`. */
+    var overujObsah: Boolean = false
+
     val volani = mutableListOf<String>()
     val overene = mutableListOf<ByteArray>()
 
@@ -46,6 +58,7 @@ class FakeExport : Export {
 
     override suspend fun zapisRocni(id: Long, cil: CilExportu): ExportVysledek<ExportInfo> {
         volani += "zapisRocni:$id"
+        branaZapisRocni?.await()
         val v = zapisVysledek ?: ExportVysledek.Ok(TestovaciTovarny.exportInfo(id = id))
         if (v is ExportVysledek.Ok) cil.zapis(obsah, 0, obsah.size)
         return v
@@ -53,12 +66,17 @@ class FakeExport : Export {
 
     override suspend fun potvrd(id: Long): ExportVysledek<ExportInfo> {
         volani += "potvrd:$id"
+        vyjimkaPotvrzeni?.let { throw it }
+        branaPotvrzeni?.await()
         return potvrdVysledek ?: ExportVysledek.Ok(TestovaciTovarny.exportInfo(id = id, potvrzeno = 1_800_000_100))
     }
 
     override suspend fun overUlozeny(id: Long, bajty: ByteArray): ExportVysledek<ExportInfo> {
         volani += "overUlozeny:$id"
         overene += bajty
+        vyjimkaPotvrzeni?.let { throw it }
+        branaPotvrzeni?.await()
+        if (overujObsah && !bajty.contentEquals(obsah)) return ExportVysledek.NekonzistentniExport
         return overVysledek ?: ExportVysledek.Ok(
             TestovaciTovarny.exportInfo(id = id, overeno = 1_800_000_200, otisk = "3fa81c0e" + "0".repeat(56)),
         )

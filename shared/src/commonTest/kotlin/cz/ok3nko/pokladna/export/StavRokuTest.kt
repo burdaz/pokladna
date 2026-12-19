@@ -96,4 +96,44 @@ class StavRokuTest {
         assertIs<StavRoku.Zapsano>(stavRoku(r))
         assertNull(relevantniExport(TestovaciTovarny.rokEvidence(exporty = listOf(zastaraly))))
     }
+
+    /** Ověřený, ale zastaralý export nesmí zastínit živý: rok není ověřený, ani když je živý jen potvrzený. */
+    @Test
+    fun zastaralyOverenyNedelaRokOverenym() {
+        val zastaraly = e(9, vytvoreno = 900, overeno = 950, zastaraly = true, otisk = "3fa81c0e12345678")
+        assertEquals(StavRoku.Potvrzeno(2, 120), stav(zastaraly, e(2, vytvoreno = 100, potvrzeno = 120)))
+        assertEquals(StavRoku.Zapsano(3), stav(e(3, vytvoreno = 100), zastaraly))
+    }
+
+    /** Překážka má přednost i před ověřeným exportem (rok s otevřenou QR platbou nebo nepotvrzenou tržbou). */
+    @Test
+    fun kazdaPrekazkaMaPrednostPredOverenym() {
+        val overeny = e(5, overeno = 99, otisk = "3fa81c0e12345678")
+        for (p in PrekazkaUplnosti.entries) {
+            val ocekavany = if (p == PrekazkaUplnosti.ROK_NEUKONCEN) StavRoku.Probiha else StavRoku.Blokovano(setOf(p))
+            assertEquals(ocekavany, stav(overeny, prekazky = setOf(p)), p.name)
+        }
+    }
+
+    /** Uvnitř stejné úrovně rozhoduje čas vzniku, při shodě vyšší id; pořadí v seznamu nehraje roli. */
+    @Test
+    fun relevantniPriShodeUrovneJeNejnovejsi() {
+        val starsi = e(8, vytvoreno = 100, overeno = 500, otisk = "aaaaaaaa1")
+        val novejsi = e(3, vytvoreno = 200, overeno = 300, otisk = "bbbbbbbb2")
+        assertEquals(StavRoku.Overeno(3, 300, "bbbbbbbb"), stav(starsi, novejsi))
+        assertEquals(StavRoku.Overeno(3, 300, "bbbbbbbb"), stav(novejsi, starsi))
+        assertEquals(StavRoku.Zapsano(7), stav(e(7, vytvoreno = 100), e(6, vytvoreno = 100)))
+        val nizsiId = e(6, vytvoreno = 100, potvrzeno = 9)
+        assertEquals(StavRoku.Potvrzeno(7, 1), stav(nizsiId, e(7, vytvoreno = 100, potvrzeno = 1)))
+    }
+
+    /** Potvrzené sdílení není ověření: jen `overeno` dá [StavRoku.Overeno]. */
+    @Test
+    fun overenoIPotvrzenoJeOverenoSamotnePotvrzeniNe() {
+        assertEquals(
+            StavRoku.Overeno(5, 99, "3fa81c0e"),
+            stav(e(5, potvrzeno = 50, overeno = 99, otisk = "3fa81c0e12345678")),
+        )
+        assertEquals(StavRoku.Potvrzeno(5, 50), stav(e(5, potvrzeno = 50, otisk = "3fa81c0e12345678")))
+    }
 }
