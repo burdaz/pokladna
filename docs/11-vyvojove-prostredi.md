@@ -82,27 +82,11 @@ python3 -m venv .venv
 .venv/bin/pip install -r tools/eet-verify/requirements.txt
 ```
 
-### Mezipaměť Gradle na disku (jednorázově na Macu)
+### Mezipaměť Gradle na disku
 
-`~/.gradle/caches/build-cache-1` roste i o několik GB denně a Gradle z ní ve výchozím stavu maže až položky 7 dní nepoužité. Kratší lhůtu nastaví soubor `~/.gradle/init.d/uklid-cache.init.gradle.kts` (platí pro **všechny** Gradle projekty na Macu; návrat k výchozímu stavu = soubor smazat):
+`~/.gradle/caches/build-cache-1` roste i o několik GB denně a Gradle z ní ve výchozím stavu maže až položky 7 dní nepoužité. `tools/claude/gradle.sh` proto načítá `tools/claude/uklid-cache.init.gradle.kts` (`--init-script`), který lhůtu pro build cache i logy démonů zkracuje na 2 dny. Složka `~/.gradle` je společná, úklid při takovém buildu tedy platí i pro cache ostatních projektů. Ruční `./gradlew`, CI ani release build soubor nenačítají.
 
-```kotlin
-beforeSettings {
-    caches {
-        buildCache.setRemoveUnusedEntriesAfterDays(2)
-        daemonLogs.setRemoveUnusedEntriesAfterDays(2)
-    }
-}
-```
-
-**Před release buildem soubor dočasně odložit mimo `~/.gradle` a potom vrátit.** `tools/release/build-release.sh` odmítne běžet s jakýmkoli init skriptem Gradlu, protože ten běží v každém buildu a mohl by přečíst hesla ke keystore z prostředí. Pojistka se kvůli tomuto souboru neoslabuje (`21` kap. 8).
-
-```bash
-# před build-release.sh
-mkdir -p ~/.gradle-init-odlozeno && mv ~/.gradle/init.d/uklid-cache.init.gradle.kts ~/.gradle-init-odlozeno/
-# po něm (i když build selhal)
-mkdir -p ~/.gradle/init.d && mv ~/.gradle-init-odlozeno/uklid-cache.init.gradle.kts ~/.gradle/init.d/
-```
+Do `~/.gradle/init.d` (ani `~/.gradle/init.gradle(.kts)`) nic nepatří: `tools/release/build-release.sh` to odmítne, protože init skript by mohl přečíst hesla ke keystore z prostředí.
 
 ### Gradle
 

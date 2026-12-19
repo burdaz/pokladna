@@ -19,7 +19,11 @@ mkdir -p build/gradle-logs
 log=$(mktemp build/gradle-logs/g-XXXXXX)
 znacka=$(mktemp build/gradle-logs/start-XXXXXX)
 
-./gradlew "$@" --console=plain >"$log" 2>&1
+# Kratší životnost build cache (docs/11); chybí-li soubor, build běží s výchozím nastavením
+init="$PWD/tools/claude/uklid-cache.init.gradle.kts"
+[ -f "$init" ] || init=""
+
+./gradlew ${init:+--init-script "$init"} "$@" --console=plain >"$log" 2>&1
 rc=$?
 echo "exit=$rc  log=$log"
 
