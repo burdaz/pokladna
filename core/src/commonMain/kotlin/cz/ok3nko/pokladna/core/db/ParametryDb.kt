@@ -2,7 +2,11 @@ package cz.ok3nko.pokladna.core.db
 
 import cz.ok3nko.eet.api.EetEnvironment
 
-/** Režim DB (docs/16 kap. 7, R22): `JEN_OVERENI` jen v playgroundu, bez prodeje. [kod] = hodnota v `db_info`. */
+/**
+ * Režim DB (docs/16 kap. 7, R22): `JEN_OVERENI` jen v playgroundu, bez prodeje. [kod] = hodnota v `db_info`.
+ * Skrytý vývojářský režim ve vydané aplikaci je zrušený (docs/45 kap. 2): `shared` `JEN_OVERENI` nepovoluje,
+ * hodnota zůstává ve schématu a v `core` (ověřovací zprávy).
+ */
 enum class RezimDb(val kod: String) {
     PLNY("PLNY"),
     JEN_OVERENI("JEN_OVERENI"),
@@ -215,7 +219,7 @@ internal sealed class NazevSouboru(val nazev: String) {
                 val TVAR = Regex(
                     """^pokladna-playground\.(?:db(?:-wal|-shm|-journal)?""" +
                         """|db\.poskozena-\d{1,12}(?:-\d{1,4})?(?:-wal|-shm|-journal)?""" +
-                        """|db\.pred-migraci-v\d{1,19}(?:-\d{1,4})?(?:\.tmp)?""" +
+                        """|db\.pred-migraci-v\d{1,19}(?:-\d{1,4})?(?:\.tmp(?:-journal)?)?""" +
                         """|poskozena(?:\.tmp)?|neshoda-schematu(?:\.tmp)?)$""",
                 )
 

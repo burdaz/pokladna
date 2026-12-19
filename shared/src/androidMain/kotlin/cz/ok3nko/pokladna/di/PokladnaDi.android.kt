@@ -79,40 +79,48 @@ fun startPokladnaDi(app: Application, dodatecneModuly: List<Module> = emptyList(
  */
 internal fun platformaPozadi(app: Application, provoz: Provoz, logger: Logger? = null): PlatformaPozadi {
     val hodiny = systemoveHodiny()
-    return when (provoz) {
-        Provoz.VYVOJ, Provoz.OSTRY -> PlatformaPozadi(
-            ulozisteDb = { ulozisteDb(app) },
-            trezor = {
-                // trezor smí otevřít jen hlavní proces (docs/45 kap. 3.1)
-                vyzadujHlavniProces(app)
-                zarizeniTrezor(app)
-            },
-            hodiny = hodiny,
-            stavPopredi = StavPoprediAndroid(app),
-            pozadi = PlanovacWorkManager(
+    val volba = volbaPlatformy(provoz)
+    return PlatformaPozadi(
+        ulozisteDb = {
+            when (volba.adresarDb) {
+                AdresarDb.POKLADNA -> ulozisteDb(app)
+
+                AdresarDb.ZKOUSKA -> {
+                    ZkusebniProces.stavDb.oznacOtevreni()
+                    ulozisteDbZkousky(app)
+                }
+            }
+        },
+        trezor = {
+            when (volba.trezor) {
+                VolbaTrezoru.ZARIZENI_V_HLAVNIM_PROCESU -> {
+                    // trezor smí otevřít jen hlavní proces (docs/45 kap. 3.1)
+                    vyzadujHlavniProces(app)
+                    zarizeniTrezor(app)
+                }
+
+                VolbaTrezoru.NEPODPOROVANY -> NepodporovanyTrezor
+            }
+        },
+        hodiny = hodiny,
+        stavPopredi = when (volba.popredi) {
+            VolbaPopredi.PROCESS_LIFECYCLE -> StavPoprediAndroid(app)
+            VolbaPopredi.ACTIVITY -> StavPoprediZkousky
+        },
+        pozadi = when (volba.planovac) {
+            VolbaPlanovace.WORK_MANAGER -> PlanovacWorkManager(
                 context = app,
                 mono = { hodiny.monotonicMs() },
                 tedS = { hodiny.ted() },
                 logger = logger,
                 notifikace = NotifikaceEvidence(app, logger),
-            ),
-            verzeAplikace = { verzeAplikace(app) },
-            produkcePovolena = provoz == Provoz.OSTRY,
-        )
+            )
 
-        Provoz.ZKUSEBNI -> PlatformaPozadi(
-            ulozisteDb = {
-                ZkusebniProces.stavDb.oznacOtevreni()
-                ulozisteDbZkousky(app)
-            },
-            trezor = { NepodporovanyTrezor },
-            hodiny = hodiny,
-            stavPopredi = StavPoprediZkousky,
-            pozadi = PlanovacPozadiLog(logger),
-            verzeAplikace = { verzeAplikace(app) },
-            produkcePovolena = false,
-        )
-    }
+            VolbaPlanovace.LOG -> PlanovacPozadiLog(logger)
+        },
+        verzeAplikace = { verzeAplikace(app) },
+        produkcePovolena = volba.produkcePovolena,
+    )
 }
 
 /** `versionCode` z PackageInfo (minSdk 31 → `longVersionCode`). Hází jen při chybě systému; volá se v `try` relace. */

@@ -17,13 +17,13 @@ internal enum class DruhProcesu { HLAVNI, ZKOUSKA, JINY }
 
 /**
  * Surové vstupy pojistky z platformního adaptéru; `null` = nezjištěno.
- * [chybaCteni] = jen `simpleName` výjimky při čtení (bez zprávy). [druhProcesu] = druh procesu (výchozí hlavní).
+ * [chybaCteni] = jen `simpleName` výjimky při čtení (bez zprávy). [druhProcesu] je povinný, bez výchozí hodnoty.
  */
 internal class VstupyPojistky(
     val ladiciBinarka: Boolean?,
     val idAplikace: String?,
     val chybaCteni: String? = null,
-    val druhProcesu: DruhProcesu = DruhProcesu.HLAVNI,
+    val druhProcesu: DruhProcesu,
 )
 
 /** Důvod blokace; [kod] se ukazuje na chybové obrazovce (`PROSTŘEDÍ-P5`) a zapisuje do logu. */

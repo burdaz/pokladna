@@ -162,7 +162,7 @@ internal fun platformniModulPovoleno(stav: StavStartu, platforma: PlatformaPozad
 
 /**
  * Platformní vstupy společné pro Android i iOS. Služby se z [platforma] vytvoří až při prvním `get()` (lambda
- * `trezor`); [UlozisteKlicu] nad [KlicoveUloziste] také líně, bez I/O.
+ * `trezor`). [UlozisteKlicu] tu už není: patří jen do [modulOdesilani] (zkušební graf ho nemá).
  */
 internal fun modulPlatformyPozadi(platforma: PlatformaPozadi): Module = module {
     single { platforma }

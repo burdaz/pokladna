@@ -33,6 +33,9 @@ enum class DuvodUkonceni {
     ULOZENY_STAV,
     CHYBI_CAS_SPUSTENI,
     SPUSTENI_NENI_CERSTVE,
+
+    /** Nové spuštění do už běžícího zkušebního procesu (jen obnovení z uloženého stavu se přijme). */
+    PROCES_UZ_BEZI,
     PRILIS_DLOUHO_NA_POZADI,
 }
 
@@ -54,7 +57,15 @@ sealed interface RozhodnutiSpusteni {
 @Suppress("ReturnCount") // pravidlo po větvích, každá končí rozhodnutím
 fun rozhodniSpusteni(v: VstupSpusteni): RozhodnutiSpusteni {
     if (!v.znackaExistuje) return RozhodnutiSpusteni.Ukoncit(DuvodUkonceni.CHYBI_ZNACKA)
-    if (!v.cerstvyProces) return RozhodnutiSpusteni.Prijmout(uklidit = false)
+    if (!v.cerstvyProces) {
+        // žijící proces: přijmout jen obnovení Activity (systém ji znovu vytvořil); nové spuštění (nová i pokračovat)
+        // do už běžícího zkušebního procesu nepatří
+        return if (v.ulozenyStav) {
+            RozhodnutiSpusteni.Prijmout(uklidit = false)
+        } else {
+            RozhodnutiSpusteni.Ukoncit(DuvodUkonceni.PROCES_UZ_BEZI)
+        }
+    }
     if (v.ulozenyStav) return RozhodnutiSpusteni.Ukoncit(DuvodUkonceni.ULOZENY_STAV)
     val spusteni = v.spusteniMs ?: return RozhodnutiSpusteni.Ukoncit(DuvodUkonceni.CHYBI_CAS_SPUSTENI)
     val stari = v.tedMs - spusteni
