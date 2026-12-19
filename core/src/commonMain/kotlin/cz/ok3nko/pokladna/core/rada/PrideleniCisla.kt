@@ -10,7 +10,6 @@ import cz.ok3nko.pokladna.core.cas.PotvrzeniOdchylky
 import cz.ok3nko.pokladna.core.cas.VypocetCasu
 import cz.ok3nko.pokladna.core.db.PokladnaDb
 import cz.ok3nko.pokladna.core.db.PripravaObnovy
-import cz.ok3nko.pokladna.core.prodej.DuvodBlokaceProdeje
 import cz.ok3nko.pokladna.core.model.Pokladna
 import cz.ok3nko.pokladna.core.model.StavCisla
 import cz.ok3nko.pokladna.core.model.TypUdalosti
@@ -134,7 +133,7 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
      * [sestavData] = Data tržby (před zápisem čísla – `null` z ní = `NeplatnaData`, číslo se nespotřebuje).
      * Pořadí: zařízení → pokladna → hodiny → kontrola → `n` → (b) trezor → Data → řada, číslo.
      */
-    @Suppress("ReturnCount") // strážní podmínky v pořadí kap. 3.5, každá s vlastním výsledkem
+    @Suppress("ReturnCount", "CyclomaticComplexMethod") // strážní podmínky v pořadí kap. 3.5, každá s výsledkem
     fun PokladnaDb.prideleni(
         ucel: UcelCisla,
         kontrola: ((KontextProdeje) -> ProdejVysledek<Nothing>?)? = null,
@@ -157,9 +156,12 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
             }
         }
         // řada (rok, Z) ještě neexistuje a Z je vyloučená obnovou ze zálohy (hodiny mohly být nevěrohodné při volbě Z):
-        // řadu nezakládat, číslo by se vydalo podruhé; vyžádá se nová volba Z (stejná transakce jako založení řady)
+        // řadu nezakládat, číslo by se vydalo podruhé. Stejný výsledek jako (b) výše: `RESTART_RADY` vede k nové
+        // volbě Z (stejná transakce jako založení řady)
         if (n == 1L && jeVylouceneObnovou(k.rok, z)) {
-            return Prideleni.Odmitnuto(ProdejVysledek.ZarizeniNeovereno(DuvodBlokaceProdeje.ROZHODNUTI_ZARIZENI))
+            val r = RozdilRady(k.rok, z, null, 1L)
+            AuditProdeje.restartZjisten(this, r, k.ted)
+            return Prideleni.Restart(r)
         }
         val porad = formatPoradCis(k.rok, z, n)
         val data = sestavData?.let { it(k, porad) ?: return Prideleni.Odmitnuto(ProdejVysledek.NeplatnaData) }

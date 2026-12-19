@@ -164,7 +164,7 @@ internal class ObnovaZalohyDb(
             Uuid.random().toString(),
             o.manifest.trezorStav == TrezorStavZalohy.NEDOSTUPNY,
         )
-        // chyba kdekoli do výměny: `.tmp` se smaže, evidence zůstává ve starém stavu (výměna sama vrací odsunuté soubory)
+        // chyba do výměny: `.tmp` se smaže, evidence zůstává ve starém stavu (výměna vrací odsunuté soubory)
         val priprava = try {
             val pripr = PripravaObnovy(u, prostredi, log)
             val p = pripr.proved(vstup)

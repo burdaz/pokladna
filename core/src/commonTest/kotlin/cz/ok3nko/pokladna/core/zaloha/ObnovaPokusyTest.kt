@@ -35,6 +35,18 @@ class ObnovaPokusyTest {
                 val umelych = c.driver.dotazLong(
                     "SELECT count(*) FROM pokus_odeslani WHERE stav = 'PRERUSENO' AND dat_odesl = $vytvoreno",
                 )!!
+                // každý umělý pokus je v auditu označený `umely=1` (export a historie ho podle toho poznají)
+                val audit = c.driver.dotazLong(
+                    "SELECT count(*) FROM udalost WHERE detail LIKE '%;zdroj=OBNOVA;umely=1'",
+                )!!
+                assertEquals(umelych, audit)
+                // export nezapočítá umělý pokus a vykáže ho jako `DOPLNENO_OBNOVOU`
+                val bezExportu = c.driver.dotazLong(
+                    "SELECT count(*) FROM pokus_odeslani p WHERE p.stav = 'PRERUSENO' AND p.prvni_zaslani = 1 " +
+                        "AND p.dat_odesl = $vytvoreno AND NOT EXISTS (SELECT 1 FROM udalost u WHERE u.detail = " +
+                        "'pokus=' || p.id || ';trzba=' || p.trzba_id || ';zdroj=OBNOVA;umely=1')",
+                )!!
+                assertEquals(0L, bezExportu)
                 return v to umelych
             } finally {
                 c.zavri()

@@ -42,7 +42,6 @@ import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.uzaverka.NavrhUzaverky
 import cz.ok3nko.pokladna.core.uzaverka.Uzaverka
 import cz.ok3nko.pokladna.core.uzaverka.UzaverkaVysledek
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -215,7 +214,6 @@ class ObnovaPokracovaniTest {
     fun rocniExportPoObnove() = rocniExport { tab -> assertEquals(3, tab.trzby().size, "tržby v exportu") }
 
     /** Umělý pokus doplněný obnovou se v exportu nepočítá a je označený (docs/43 kap. 2.5). */
-    @Ignore // CHYBÍ: export umělý pokus započítá (pocet_pokusu = 2) a vykáže ho jako první odeslání v čase zálohy
     @Test
     fun umelyPokusVRocnimExportu() = rocniExport { tab ->
         for (t in tab.trzby()) {
@@ -406,7 +404,8 @@ class ObnovaPokracovaniTest {
         }
         over("bez obnovy", t.cas)
         t.db.udalostQueries.zapsat(t.cas + 3_600, TypUdalosti.OBNOVA_ZALOHY, "id=x")
-        over("po obnově", t.cas + 3_600)
+        // lhůty se po obnově nemění: základ je pořád `dat_trzby` (posun od času obnovy zrušen)
+        over("po obnově", t.cas)
     }
 
     /** PLAYGROUND: po obnově se Z nevolí a řada pokračuje za posledním číslem ze zálohy. */

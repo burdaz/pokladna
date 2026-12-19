@@ -13,6 +13,7 @@ import cz.ok3nko.pokladna.core.db.SouborDb
  * [hak] se volá před a po každém kroku (`pred-…`, `po-…`) a slouží testům k simulaci pádu (výjimka = pád).
  * Volající drží `ZamekUloziste.zamek` i zámek záznamu registru.
  */
+@Suppress("TooManyFunctions") // kroky výměny kap. 2.6 a pomocné kontroly jedné třídy
 internal class VymenaDb(private val u: UlozisteDb, prostredi: EetEnvironment, private val hak: (String) -> Unit = {}) {
     private val s = SouborDb(prostredi)
 

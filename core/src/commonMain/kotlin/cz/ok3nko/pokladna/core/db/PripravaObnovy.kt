@@ -127,7 +127,7 @@ internal class PripravaObnovy(
         0,
     ).value
 
-    /** Klíče `nastaveni`, které `core` nezná ([ZnameKliceNastaveni]), se zahodí; vrací jejich počet (kap. 2.4, řádek 1). */
+    /** Klíče `nastaveni`, které `core` nezná ([ZnameKliceNastaveni]), se zahodí; vrací jejich počet (kap. 2.4). */
     private fun zahodNezname(d: SqlDriver): Int {
         val radky = d.executeQuery(
             null,

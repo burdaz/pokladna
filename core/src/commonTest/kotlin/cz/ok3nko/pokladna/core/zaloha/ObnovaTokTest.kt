@@ -29,7 +29,7 @@ import kotlin.test.assertNotNull
 /**
  * Celý tok po obnově až k POK přes fake FS (docs/43 kap. 6.2): `CEKA` ze zálohy odejde s `prvni_zaslani = 0` a týmiž
  * Daty, nová tržba dostane nové číslo (žádné se neopakuje); i pro obnovu na témže telefonu, kde klíč zůstal v úložišti.
- * Odesílání do PRODUKCE je do brány B-2 vypnuté, proto tok běží v PLAYGROUNDu; volba nového Z v PRODUKCI má vlastní test
+ * Odesílání do PRODUKCE je do brány B-2 vypnuté, proto tok běží v PLAYGROUNDu; volba nového Z v PRODUKCI má test
  * ([ObnovaVolbaZTest]). Na iOS (balení stub) se přeskočí.
  */
 class ObnovaTokTest {
@@ -73,7 +73,8 @@ class ObnovaTokTest {
                 c2.odesli()
                 assertEquals(listOf("POTVRZENA"), c2.stavyTrzeb())
                 assertEquals(0L, c2.driver.dotazLong("SELECT prvni_zaslani FROM pokus_odeslani WHERE stav = 'PRIJATO'"))
-                assertEquals(dataZalohy, c2.driver.dotazString("SELECT data_xml FROM trzba WHERE id = 1"), "stejná Data")
+                val dataPo = c2.driver.dotazString("SELECT data_xml FROM trzba WHERE id = 1")
+                assertEquals(dataZalohy, dataPo, "stejná Data")
                 // nová tržba po obnově: nové číslo, žádné se neopakuje
                 c2.prodej.prodejHotove(listOf(pol()), h(4_500)).ok()
                 val ruznych = c2.driver.dotazLong("SELECT count(DISTINCT porad_cis) FROM trzba")

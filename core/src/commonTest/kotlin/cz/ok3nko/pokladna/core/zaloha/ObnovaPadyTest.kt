@@ -28,7 +28,6 @@ import cz.ok3nko.pokladna.core.model.StavCisla
 import cz.ok3nko.pokladna.core.model.UcelCisla
 import cz.ok3nko.pokladna.core.platform.FakeHodiny
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -352,7 +351,6 @@ class ObnovaPadyTest {
     }
 
     /** Připravená kopie zmizí těsně před přejmenováním: obnova nesmí hlásit úspěch bez DB. */
-    @Ignore // CHYBA: VymenaDb.vymen ignoruje výsledek presun(.tmp) = false (zdroj neexistuje) a obnov vrátí Ok
     @Test
     fun zmizelaKopieNeniUspech() = sCore { a ->
         val z = zdroj(a) ?: return@sCore
@@ -361,8 +359,13 @@ class ObnovaPadyTest {
             val u = platforma.uloziste(novy)
             val o = obnovaNad(u, cas) { if (it == "pred-prejmenovani") u.upravy.smaz(s.obnovaTmp) }
             val v = o.obnov(o.nahled(z.zip).token)
-            assertNull(restart(novy, cas), "DB nemá existovat")
             assertFalse(v is ObnovaVysledek.Ok<*>, "obnova hlásí úspěch, ale pokladna v telefonu není")
+            // odsunutá prázdná DB se vrátí zpět (stav před obnovou), obnovená evidence v telefonu není
+            val st = restart(novy, cas)
+            if (st != null) {
+                assertEquals(0L, st.obnov, "bez auditu obnovy")
+                assertEquals(emptyList(), st.data, "bez tržeb")
+            }
             dokonci(novy, z, "zmizelá kopie")
         } finally {
             platforma.smaz(novy)
@@ -530,7 +533,6 @@ class ObnovaPadyTest {
      * `.db` chybí (nebo má 0 B), ale `-wal` nese tržby: běžné otevření ho odloží (`OSIRELY_ZURNAL`), obnova spuštěná
      * dřív než otevření ho ale bere jako prázdný telefon a úklid ho smaže.
      */
-    @Ignore // CHYBA: VymenaDb.evidenciPrazdna nekontroluje -wal s daty u chybějící nebo prázdné .db
     @Test
     fun osirelyWalSDatySeNeztrati() = sCore { a ->
         val z = zdroj(a) ?: return@sCore

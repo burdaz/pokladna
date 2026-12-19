@@ -133,7 +133,7 @@ sealed interface ObnovaVysledek<out T> {
     /** Kontrola obsahu selhala; [kontrola] = kód (`schema`, `integrity`, `fk`, `validator_<pravidlo>` …). */
     class KontrolaSelhala(val kontrola: String) : ObnovaVysledek<Nothing>
 
-    /** Záloha je z telefonu bez nakonfigurované pokladny: není v ní evidence, obnova nemá smysl (uživatel začne znovu). */
+    /** Záloha je z telefonu bez nakonfigurované pokladny: není v ní evidence, obnova nemá smysl. */
     data object BezPokladny : ObnovaVysledek<Nothing>
 
     /**

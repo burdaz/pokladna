@@ -21,8 +21,8 @@ import cz.ok3nko.pokladna.core.db.zDb
 import cz.ok3nko.pokladna.core.platform.FakeTrezor
 import cz.ok3nko.pokladna.core.platform.StavRady
 import cz.ok3nko.pokladna.core.platform.Trezor
+import cz.ok3nko.pokladna.core.prodej.NovaTrzba
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -228,7 +228,6 @@ class ObnovaCislaTest {
     }
 
     /** Pozdější změna Z v nastavení (bez rozhodnutí) nesmí nabídnout Z, jehož čísla už starý telefon vydal. */
-    @Ignore // CHYBA: obnova.vylouceno se čte jen při rozhodnutí OBNOVA; další volba Z vydá 2720000001 podruhé
     @Test
     fun pozdejsiZmenaZNenabidneZZeZalohy() = sCore { a ->
         val stary = staryPoZtrateDb(a) ?: return@sCore
@@ -253,7 +252,6 @@ class ObnovaCislaTest {
     }
 
     /** Druhá obnova (záloha z obnoveného telefonu na třetí telefon): vyloučená Z se nesmí zapomenout. */
-    @Ignore // CHYBA: příprava smaže obnova.vylouceno z předchozí obnovy a do nového ho nepřevezme
     @Test
     fun druhaObnovaNezapomeneVyloucenaZ() = sCore { a ->
         val stary = staryPoZtrateDb(a) ?: return@sCore
@@ -282,7 +280,6 @@ class ObnovaCislaTest {
     }
 
     /** Trezor starého telefonu při záloze nešel přečíst: jeho Z neznáme, volba po obnově musí být neúplná. */
-    @Ignore // CHYBA: trezor=nedostupny z manifestu se do volby nepromítne, volba se hlásí jako úplná
     @Test
     fun nedostupnyTrezorPriZalozeDavaNeuplnouVolbu() = sCore { a ->
         val stary = staryTelefon(a, trezorPriZaloze = { it.stavyVysledek = Trezor.Nedostupny(7) }) ?: return@sCore
@@ -312,12 +309,33 @@ class ObnovaCislaTest {
         val o = novyTelefonProdukce(stary.hodiny.cas + posunLet * 366 * 86_400L)
         try {
             var c = o.obnovAOtevri(stary.zip)
-            c.zvolPoObnove("hodiny +$posunLet") { it.first() }
+            val z = c.zvolPoObnove("hodiny +$posunLet") { it.first() }
             val napred = c.prodejPoPotvrzeni("hodiny +$posunLet")
             c.zavri()
             o.hodiny.cas = stary.hodiny.cas + 600
             c = o.prod()
-            val opravene = List(2) { c.prodejPoPotvrzeni("opravené hodiny") }
+            // Z zvolené při hodinách napřed může být v opraveném roce vydané starým telefonem: řada se nezaloží
+            // (RestartRady) a prodejce zvolí Z znovu; jinak prodej běží rovnou
+            var prvni = c.prodej.prodejHotove(listOf(pol()), h(4_500))
+            var pokusu = 0
+            while (prvni is ProdejVysledek.NeverohodnyCas && pokusu++ < 3) {
+                c.prodej.potvrdCasTelefonu(assertNotNull(prvni.potvrzeni, "čas nejde potvrdit"))
+                prvni = c.prodej.prodejHotove(listOf(pol()), h(4_500))
+            }
+            val uz = mutableListOf<String>()
+            if (prvni is ProdejVysledek.RestartRady) {
+                // RESTART_RADY: rozhodnutí o zařízení (nebo ruční volba, není-li)
+                val v = c.volba(c.rozhodnutiZarizeni.value)
+                val nove = v.volnaZ.first()
+                var zm = c.zvolZ(v, nove, "MOBIL-NEW$nove", OdpovediVolby(null, false))
+                if (zm is ZmenaZVysledek.VyzadujePotvrzeni) {
+                    zm = c.zvolZ(v, nove, "MOBIL-NEW$nove", OdpovediVolby(null, true))
+                }
+                assertIs<ZmenaZVysledek.Zmeneno>(zm, "druhá volba: $zm")
+            } else {
+                uz += assertIs<ProdejVysledek.Ok<NovaTrzba>>(prvni, "opravené hodiny: $prvni").hodnota.poradCis
+            }
+            val opravene = uz + List(2) { c.prodejPoPotvrzeni("opravené hodiny") }
             assertTrue(opravene.all { it.startsWith("27") }, "$opravene")
             assertEquals(emptyList(), (opravene + napred).filter { it in vydana }, "číslo vydané podruhé")
             c.zavri()
@@ -329,7 +347,6 @@ class ObnovaCislaTest {
     @Test
     fun hodinyNapredORokPriVolbe() = opravaHodinPoVolbe(1)
 
-    @Ignore // CHYBA: Z z manifestu starší než rok(teď) − 1 se ignoruje; po opravě hodin se vydá 2720000001 podruhé
     @Test
     fun hodinyNapredODvaRokyPriVolbe() = opravaHodinPoVolbe(2)
 
