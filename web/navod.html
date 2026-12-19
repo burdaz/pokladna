@@ -53,13 +53,13 @@
 
     <section id="pripravte-si">
       <h2>Co si připravit</h2>
-      <p>Všechno vyřídíte v <strong>DIS+</strong>, tedy v daňové schránce na portálu <a href="https://mojedane.gov.cz/">MOJE daně</a>, v části Evidence tržeb. Nejlíp doma na počítači.</p>
+      <p>Tři věci vyřídíte v <strong>DIS+</strong>, tedy v daňové schránce na portálu <a href="https://mojedane.gov.cz/">MOJE daně</a>. Nejlíp doma na počítači a v tomto pořadí:</p>
       <ol>
-        <li><strong>Evidenční jednotka.</strong> Tak se v EET 2.0 říká místu nebo druhu prodeje, třeba vašemu stánku. Oznámíte ji v DIS+ a dostanete její číslo. Zapište si ho.</li>
-        <li><strong>Pokladní certifikát.</strong> Je to soubor s příponou <code>.p12</code>, kterým se pokladna Finanční správě prokazuje. V DIS+ ho vytvoříte ve Správě pokladních certifikátů EET. Portál vám ukáže i <strong>heslo</strong>, zapište si ho. Soubor si stáhněte hned, portál ho nabízí jen omezenou dobu.</li>
-        <li><strong>EIČ.</strong> Vaše evidenční identifikační číslo, začíná písmeny CZ. Aplikace ho přečte z certifikátu.</li>
-        <li><strong>Číslo účtu</strong>, pokud chcete přijímat platby přes QR kód. Musí to být český účet.</li>
+        <li><strong>Aktivace EET.</strong> Teprve po ní se v DIS+ objeví část Evidence tržeb.</li>
+        <li><strong>Evidenční jednotka.</strong> Tak se v EET 2.0 říká místu nebo druhu prodeje, třeba vašemu stánku. Oznamte <strong>všechna</strong> místa, kde přijímáte platby, například stánek i e-shop s výdejnou. Každé dostane číslo, zapište si ho. Když se něco změní, oznamte to před dalším prodejem, nejpozději do 15 dnů.</li>
+        <li><strong>Pokladní certifikát.</strong> Je to soubor s příponou <code>.p12</code>, kterým se pokladna Finanční správě prokazuje. Vytvoříte ho ve Správě pokladních certifikátů EET. Vyplňte při tom e-mail, portál vás na něj upozorní před koncem platnosti a později ho doplnit nejde. Stáhněte si soubor, zapište si <strong>heslo</strong> a teprve potom potvrďte převzetí. Pak už je portál znovu nevydá.</li>
       </ol>
+      <p>Z certifikátu si aplikace přečte vaše <strong>EIČ</strong>, evidenční číslo začínající písmeny CZ. Pokud chcete přijímat platby přes QR kód, připravte si ještě <strong>číslo českého účtu</strong>.</p>
       <div class="pozor">
         <p><strong>Certifikát a heslo nikomu nedávejte.</strong> Soubor <code>.p12</code> si uložte na bezpečné místo mimo telefon, třeba na flash disk doma, a heslo odděleně. Budete je potřebovat při výměně telefonu.</p>
       </div>
@@ -92,11 +92,13 @@
       <h3>3. Údaje pokladny</h3>
       <ol>
         <li><span class="ui">EIČ</span> je převzaté z certifikátu.</li>
-        <li>Do pole <span class="ui">Evidenční jednotka</span> napište číslo z DIS+.</li>
+        <!-- K OVĚŘENÍ: Nastavení dnes údaje pokladny (EIČ, evidenční jednotka, ID pokladny) měnit neumí, odkaz nabízí jen neúspěšný test spojení. -->
+        <li>Do pole <span class="ui">Evidenční jednotka</span> napište číslo z DIS+ a <strong>dvakrát ho zkontrolujte</strong>. Musí patřit místu, kde prodáváte. Test spojení pozná jen číslo ve špatném tvaru, záměnu za jiné ne, a později ho v aplikaci zatím změnit nejde.</li>
         <li><span class="ui">ID pokladny</span> je označení tohoto telefonu. Můžete nechat navržené. Máte-li víc telefonů, každý musí mít jiné.</li>
         <li>Ťukněte na <span class="ui">DÁLE: ZAŘÍZENÍ</span>.</li>
         <li>Na otázku <span class="ui">Používali jste aplikaci dříve?</span> odpovězte podle pravdy. Poprvé je to <span class="ui">Ne, na tomto telefonu poprvé</span>. Pokud ano, pokračujte podle části <a href="#telefon">Nový nebo ztracený telefon</a>.</li>
         <li>Ťukněte na <span class="ui">POKRAČOVAT NA VOLBU Z</span>. Z je číslo zařízení, které je součástí čísla každého dokladu. Nechte navržené a ťukněte na <span class="ui">ZALOŽIT POKLADNU</span>.</li>
+        <li>Číslo Z a ID pokladny si zapište i mimo telefon. Budete je potřebovat, kdyby se telefon ztratil.</li>
       </ol>
 
       <h3>4. Prodejce a účet pro QR</h3>
@@ -119,8 +121,13 @@
         <li>Objeví se <span class="ui">Prodáno</span>, číslo dokladu a stav EET. Další prodej začnete tlačítkem <span class="ui">NOVÝ PRODEJ</span>.</li>
       </ol>
       <div class="pozor">
-        <p><strong>Tlačítko HOTOVĚ prodej rovnou uloží.</strong> Na nic dalšího se neptá a tržbu odešle. Ťukněte na něj, až když máte peníze v ruce. Omyl napravíte <a href="#storno">stornem</a>.</p>
+        <p><strong>Tlačítko HOTOVĚ prodej rovnou uloží.</strong> Na nic dalšího se neptá a tržbu odešle. Ťukněte na něj, až když máte peníze v ruce.</p>
       </div>
+      <h3>Spletli jste částku</h3>
+      <p>Udělejte <a href="#storno">storno</a> celého prodeje a hned ho zadejte znovu se správnou částkou.</p>
+      <h3>Zákazník vám nechá drobné</h3>
+      <p>Peníze, které si necháte, patří do tržby. Stojí-li zboží 93 Kč a zákazník řekne „to je dobrý“ a dá stovku, zadejte 100 Kč.</p>
+      <h3>Další zákazník</h3>
       <p>Na odpověď Finanční správy nemusíte čekat, můžete hned obsloužit dalšího zákazníka.</p>
     </section>
 
@@ -135,6 +142,8 @@
         <li>Hned ťukněte na <span class="ui">Zaplaceno</span> a potvrďte <span class="ui">Ano, zaplatil</span>. Teprve teď vznikne tržba a odešle se do EET.</li>
       </ol>
       <p>Aplikace do vaší banky nevidí. Jestli peníze opravdu přišly, si ověřte v bankovnictví, třeba podle variabilního symbolu. Je stejný jako číslo dokladu.</p>
+      <h3>Peníze nepřišly, i když jste potvrdili Zaplaceno</h3>
+      <p>Pokud platba neproběhla, udělejte bez odkladu <a href="#storno">storno</a> a vyberte způsob <span class="ui">Převodem</span>. Nikomu při tom nic neposílejte.</p>
       <h3>Zákazník nakonec nezaplatí</h3>
       <p>Ťukněte na <span class="ui">Zrušit</span> a potvrďte <span class="ui">Zrušit platbu</span>. Žádná tržba nevznikne. Číslo dokladu se přeskočí a znovu se nepoužije, to je v pořádku.</p>
       <p>Pokud už zákazník platbu odeslal, nerušte ji a ťukněte na <span class="ui">Zaplaceno</span>.</p>
@@ -156,6 +165,7 @@
           <h3>Čeká ve frontě</h3>
           <p>Prodej je uložený v telefonu, jen zatím nepřišlo potvrzení. Nejčastěji vypadl internet. Aplikace to zkouší znovu sama.</p>
           <p><strong>Prodej nezadávejte podruhé.</strong> Připojte telefon k internetu. Když to trvá, otevřete Stav EET a ťukněte na Odeslat nyní.</p>
+          <p>Když je nahoře „Zásah nutný“ nebo je ve Stavu EET karta „Blokace“, internetem to není. Řiďte se textem karty a do vyřešení neprodávejte.</p>
         </div>
         <div class="stav chyba">
           <h3>Tržba NENÍ zaevidovaná</h3>
@@ -170,12 +180,20 @@
       <h2>Prodej bez signálu</h2>
       <p>Prodávejte normálně dál. Aplikace se každou tržbu pokusí odeslat hned. Když to nejde, uloží ji a pošle ji znovu, jakmile se telefon připojí.</p>
       <ul>
-        <li>Zákon dává na doslání po výpadku <strong>nejvýš 48 hodin</strong> od prodeje. Připojte telefon co nejdřív, nejpozději týž den večer.</li>
+        <li>Zákon chce tržbu doslat <strong>hned, jak to jde, nejpozději do 48 hodin</strong> od prodeje. Připojte telefon, jakmile máte signál nebo Wi-Fi.</li>
         <li>Nechte telefon zapnutý a aplikaci otevřenou, dokud u stavu nezmizí <span class="ui">Čeká</span>.</li>
         <li>Po 24 hodinách aplikace upozorní, že tržby čekají dlouho. Když uplyne i 48 hodin, odesílá se dál, protože povinnost tržbu poslat trvá.</li>
         <li>Nevypínejte aplikaci násilně přes nastavení telefonu (Vynutit zastavení). Neodeslané tržby by čekaly, dokud ji zase neotevřete.</li>
       </ul>
       <p>QR kód ukážete i bez signálu. Internet ale potřebuje zákazník, aby mohl zaplatit.</p>
+      <div class="pozor vazne" id="neprodavejte">
+        <p><strong>Kdy neprodávat.</strong> Lhůta 48 hodin platí, jen když aplikace tržbu zkusila odeslat a nedostala potvrzení. Neprodávejte, dokud to nevyřešíte, když:</p>
+        <ul>
+          <li>aplikace neběží, telefon je vybitý nebo aplikace prodej zastavila,</li>
+          <li>nemáte platný certifikát,</li>
+          <li>Finanční správa tržby odmítá.</li>
+        </ul>
+      </div>
     </section>
 
     <section id="storno">
@@ -217,9 +235,9 @@
       <p>Certifikát platí zhruba rok. Dva až tři týdny před koncem si v DIS+ vytvořte nový a soubor i heslo si uložte.</p>
       <!-- K OVĚŘENÍ: aplikace dnes nemá v Nastavení položku pro výměnu platného certifikátu. Import nabízí jen karta blokace
            (Stav EET, potvrzení prodeje) a test spojení při chybě certifikátu. Až přibude, popsat výměnu předem. -->
-      <p>Aplikace zatím nový certifikát přijme, až když starý skončí, nebo když ho Finanční správa odmítne. Potom:</p>
+      <p>Aplikace zatím nový certifikát přijme, až když starý skončí, nebo když ho Finanční správa odmítne. V den, kdy certifikát končí, proto mějte nový soubor i heslo u sebe. Platnost může skončit i během prodeje. Potom:</p>
       <ol>
-        <li>Před prvním prodejem otevřete <span class="ui">Stav EET</span>. Bude v něm hláška, že certifikát vypršel.</li>
+        <li>Přestaňte prodávat a otevřete <span class="ui">Stav EET</span>. Bude v něm hláška, že certifikát vypršel nebo za chvíli vyprší.</li>
         <li>Ťukněte na <span class="ui">Importovat certifikát</span>, vyberte nový soubor, zadejte heslo a potvrďte <span class="ui">ULOŽIT A AKTIVOVAT</span>.</li>
         <li>V Nastavení ťukněte na <span class="ui">Otestovat spojení</span>.</li>
       </ol>
@@ -243,9 +261,10 @@
 
       <h3>Telefon se ztratil nebo ho někdo ukradl</h3>
       <ol>
-        <li>V DIS+ <strong>zneplatněte certifikát</strong>, který v něm byl. Zneplatnění nejde vrátit.</li>
-        <li>Vytvořte si nový certifikát a nastavte aplikaci na jiném telefonu jako při přechodu na nový.</li>
-        <li>V DIS+ zkontrolujte, které tržby Finanční správa má. Pokud v telefonu zůstaly neodeslané, obraťte se bez odkladu na finanční úřad nebo daňového poradce.</li>
+        <li>V DIS+ hned <strong>zneplatněte certifikát</strong>, který v něm byl. Zneplatnění nejde vrátit. Pokud stejný certifikát používáte i v jiném telefonu, přestane fungovat i tam a musíte do něj nahrát nový.</li>
+        <li>Ztrátu bez odkladu <strong>oznamte finančnímu úřadu</strong>.</li>
+        <li>Vytvořte si nový certifikát a nastavte aplikaci na jiném telefonu jako při přechodu na nový. Číslo posledního dokladu zkuste najít v bance, u QR plateb je to variabilní symbol.</li>
+        <li>V DIS+ si vyžádejte detailní výpis tržeb a zkontrolujte, co Finanční správa má. Pokud v telefonu zůstaly neodeslané tržby, obraťte se bez odkladu na finanční úřad nebo daňového poradce.</li>
       </ol>
     </section>
 
@@ -255,8 +274,8 @@
       <h3 id="odmitnuta">Finanční správa tržbu odmítla</h3>
       <ol>
         <li>Nestornujte ji. V Historii otevřete její detail a opište si kód chyby a číslo transakce.</li>
-        <li>V Nastavení ťukněte na <span class="ui">Otestovat spojení</span>. Pokud hláška ukáže na EIČ, evidenční jednotku nebo certifikát, opravte je, aby prošly další prodeje.</li>
-        <li>V detailu zkuste <span class="ui">Zařadit znovu</span>. Pošlou se stejné údaje, takže to často nepomůže.</li>
+        <li>V Nastavení ťukněte na <span class="ui">Otestovat spojení</span>. Pokud hláška ukáže na EIČ, evidenční jednotku nebo certifikát, opravte je. Dokud test neprojde nebo se odmítají i další tržby, neprodávejte.</li>
+        <li>V detailu zkuste <strong>jednou</strong> <span class="ui">Zařadit znovu</span>. Pošlou se stejné údaje, takže to často nepomůže. Opakované odmítnutí navíc zastaví odesílání i ostatních čekajících tržeb. Znovu ho spustíte ve Stavu EET tlačítkem <span class="ui">Zkusit znovu</span>.</li>
         <li>Když tržba zůstane odmítnutá, aplikace ji zatím opravit neumí. Bez odkladu se obraťte na Finanční správu a chybu <a href="https://github.com/burdaz/pokladna/issues">nahlaste i nám</a>, bez EIČ a čísel dokladů.</li>
       </ol>
 
@@ -286,7 +305,7 @@
       </details>
       <details>
         <summary>„Evidence neběží“ nebo „Databáze není dostupná“</summary>
-        <p>Odemkněte telefon a aplikaci zavřete a znovu otevřete. <strong>Neodinstalovávejte ji a nemažte její data</strong>, mohou v ní být neodeslané tržby. Když to nepomůže, napište nám.</p>
+        <p>Odemkněte telefon a aplikaci zavřete a znovu otevřete. <strong>Neodinstalovávejte ji a nemažte její data</strong>, mohou v ní být neodeslané tržby. Dokud se to nespraví, neprodávejte. Když to nepomůže, napište nám.</p>
       </details>
       <details>
         <summary>Zákazník chce účtenku</summary>

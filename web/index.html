@@ -100,7 +100,7 @@
         <p>Každá verze je podepsaná stejným certifikátem. Jeho otisk (SHA-256) je:</p>
         <!-- Otisk musí souhlasit s tools/release/cert-sha256.txt v repozitáři. -->
         <p><code class="otisk">62:75:A4:5E:DD:BF:E8:70:A3:F7:72:37:A1:ED:30:EF:3A:76:90:BD:CC:4E:02:88:A6:3C:55:36:89:07:29:7A</code></p>
-        <p>Otisk certifikátu ukáže na počítači nástroj z vývojářské sady Androidu: <code>apksigner verify --print-certs soubor.apk</code>.</p>
+        <p>Otisk certifikátu ukáže na počítači nástroj z vývojářské sady Androidu: <code>apksigner verify --print-certs soubor.apk</code>. Vypíše ho malými písmeny a bez dvojteček.</p>
         <p>Kontrolní součet samotného souboru zjistíte ve Windows příkazem <code>certutil -hashfile soubor.apk SHA256</code>, na Macu <code>shasum -a 256 soubor.apk</code>. Musí být stejný jako součet uvedený u odkazu na stažení.</p>
       </details>
     </div>
@@ -133,6 +133,7 @@
           <li>Zjistit v bance, jestli platba přes QR kód dorazila. To kontrolujete vy.</li>
           <li>Vést sklad, účetnictví ani víc obsluh s vlastním přihlášením.</li>
           <li>Spojit víc telefonů do jedné pokladny. Každý telefon je samostatná pokladna.</li>
+          <li>Přepínat jeden telefon mezi víc evidenčními jednotkami, třeba mezi dvěma stánky.</li>
           <li>Běžet na iPhonu.</li>
         </ul>
       </div>
