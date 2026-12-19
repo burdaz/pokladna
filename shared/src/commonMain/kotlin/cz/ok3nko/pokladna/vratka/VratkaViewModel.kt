@@ -114,7 +114,7 @@ class VratkaViewModel(
     private val logger: Logger? = null,
     hodiny: () -> Long = ::epochSecondsNow,
 ) : ViewModel() {
-    private val test = sestaveni.jeLadici
+    private val test = sestaveni.jeTest
     private val nastaveniCasu = OvladaniNastaveniCasu(spoustec)
     private val cas = PotvrzeniCasu(relace, hodiny)
 

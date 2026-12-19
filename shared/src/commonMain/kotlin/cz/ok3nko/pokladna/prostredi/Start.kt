@@ -3,7 +3,9 @@ package cz.ok3nko.pokladna.prostredi
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
 import cz.ok3nko.pokladna.core.log.Logovani
+import cz.ok3nko.pokladna.di.modulOdesilani
 import cz.ok3nko.pokladna.di.modulProstredi
+import cz.ok3nko.pokladna.di.modulZkusebni
 import cz.ok3nko.pokladna.di.pokladnaModuly
 import cz.ok3nko.pokladna.di.spustitPokladnaDi
 import cz.ok3nko.pokladna.ui.prostredi.ChybaProstrediViewModel
@@ -67,15 +69,17 @@ private fun logovaniPriBlokaci(
 
 /**
  * Moduly grafu podle stavu. `when` bez jiné větve: Zablokovano NIKDY nesloží plný graf.
- * Povoleno: appModule + ověřené prostředí + SestaveniInfo + stav (PR 5–7 přidají DB/EET jen sem).
+ * Povoleno: appModule + ověřené prostředí + SestaveniInfo + stav a graf podle [Provoz] (docs/45 kap. 3.2):
+ * vývoj a ostrý provoz [modulOdesilani], zkouška [modulZkusebni] (bez odesílače, klíčů a WorkManageru).
  * Zablokovano: stav + ViewModel chybové obrazovky.
  */
 internal fun modulyGrafu(stav: StavStartu): List<Module> = when (stav) {
-    is StavStartu.Povoleno -> pokladnaModuly + modulProstredi(stav.overene) + module {
-        single { stav.overene }
-        single { SestaveniInfo(stav.overene) }
-        single<StavStartu> { stav }
-    }
+    is StavStartu.Povoleno -> pokladnaModuly + modulProstredi(stav.overene) + modulyProvozu(stav.overene.provoz) +
+        module {
+            single { stav.overene }
+            single { SestaveniInfo(stav.overene) }
+            single<StavStartu> { stav }
+        }
 
     is StavStartu.Zablokovano -> listOf(
         module {
@@ -83,6 +87,12 @@ internal fun modulyGrafu(stav: StavStartu): List<Module> = when (stav) {
             viewModel { ChybaProstrediViewModel(stav.duvod, getOrNull<Logovani>()) }
         },
     )
+}
+
+/** Vyčerpávající `when` podle [Provoz]: nový provoz bez grafu se nepřeloží (docs/45 kap. 3.2). */
+private fun modulyProvozu(provoz: Provoz): List<Module> = when (provoz) {
+    Provoz.VYVOJ, Provoz.OSTRY -> listOf(modulOdesilani)
+    Provoz.ZKUSEBNI -> listOf(modulZkusebni)
 }
 
 /**
