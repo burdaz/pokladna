@@ -55,10 +55,11 @@ class DokonciSoubehTest {
         var mezitim: (() -> Unit)? = null
 
         override fun dispatch(context: CoroutineContext, block: Runnable) {
-            Dispatchers.Default.dispatch(context, block)
-            val m = mezitim ?: return
+            // odebrat před odesláním: pokračování první úlohy jde sem také, z jiného vlákna
+            val m = mezitim
             mezitim = null
-            m()
+            Dispatchers.Default.dispatch(context, block)
+            m?.invoke()
         }
     }
 
