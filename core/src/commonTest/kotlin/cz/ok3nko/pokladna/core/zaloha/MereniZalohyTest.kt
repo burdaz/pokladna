@@ -26,12 +26,23 @@ import kotlin.time.TimeSource
  */
 class MereniZalohyTest {
     @Test
-    fun mereni() = sCoreDlouhy { adresar ->
+    fun mereni() = sCoreDlouhy { _ ->
         if (!platforma.mereni) {
             println("MereniZalohy PŘESKOČENO (opt-in)")
             return@sCoreDlouhy
         }
-        val trzeb = 10_000
+        for (trzeb in listOf(10_000, 50_000)) {
+            val adresar = platforma.novyAdresar()
+            try {
+                zmer(adresar, trzeb)
+            } finally {
+                RegistrDb.vycistiProTesty()
+                platforma.smaz(adresar)
+            }
+        }
+    }
+
+    private suspend fun TestScope.zmer(adresar: String, trzeb: Int) {
         val priprava = TimeSource.Monotonic.markNow()
         pripravDb(adresar) { t ->
             t.pokladna()
@@ -48,7 +59,7 @@ class MereniZalohyTest {
         val c = Otevirac(adresar).ok()
         if (!c.uloziste.baleni.podporovano) {
             println("MereniZalohy ${platforma.nazev}: balení zatím nepodporováno")
-            return@sCoreDlouhy
+            return
         }
 
         // zápisy v průběhu zálohy: nejdelší doba jednoho zápisu na zapis.dispatcher
@@ -75,7 +86,7 @@ class MereniZalohyTest {
         val tKontrola = zk.elapsedNow()
 
         println(
-            "MereniZalohy ${platforma.nazev}: příprava $tPriprava,$trzeb tržeb, DB ${m.dbBajtu / 1024} KiB, " +
+            "MereniZalohy ${platforma.nazev}: příprava $tPriprava, $trzeb tržeb, DB ${m.dbBajtu / 1024} KiB, " +
                 "ZIP ${v.bajty.size / 1024} KiB, vytvoření $tZaloha, kontrola uloženého $tKontrola, " +
                 "$zapisu zápisů během zálohy, nejdelší zápis $nejdelsiZapis",
         )
