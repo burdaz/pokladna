@@ -3,6 +3,7 @@ package cz.ok3nko.pokladna.ui.navigation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
@@ -28,6 +29,9 @@ import cz.ok3nko.pokladna.qr.QrPlatbaRoute
 import cz.ok3nko.pokladna.start.StartRoute
 import cz.ok3nko.pokladna.staveet.StavEetRoute
 import cz.ok3nko.pokladna.storno.StornoRoute
+import cz.ok3nko.pokladna.uzaverka.DetailUzaverkyRoute
+import cz.ok3nko.pokladna.uzaverka.UzaverkaRoute
+import cz.ok3nko.pokladna.uzaverka.UzaverkySeznamRoute
 import cz.ok3nko.pokladna.vratka.VratkaRoute
 import cz.ok3nko.pokladna.zarizeni.RozhodnutiZarizeniHost
 import org.koin.compose.koinInject
@@ -36,6 +40,17 @@ private fun NavHostController.naProdej() = navigate(Prodej) {
     popUpTo(0) { inclusive = true }
     launchSingleTop = true
 }
+
+/**
+ * Návrat po dokončení operace (QR Zaplaceno/Zrušit, Potvrzení → Zavřít): na Uzávěrku, je-li v zásobníku (přišlo se
+ * z ní, zadaná hotovost zůstala), jinak na Prodej.
+ */
+private fun NavHostController.zpetNaUzaverkuNeboProdej() {
+    if (!popBackStack<Uzaverka>(inclusive = false)) popBackStack(Prodej, inclusive = false)
+}
+
+/** Je Uzávěrka v zásobníku? (`getBackStackEntry` při chybějící trase hází `IllegalArgumentException`.) */
+private fun NavHostController.maUzaverku(): Boolean = runCatching { getBackStackEntry<Uzaverka>() }.isSuccess
 
 /**
  * Odkaz na Detail tržby (původní prodej storna, storna prodeje): je-li Detail téže tržby už v zásobníku, vrátí se na
@@ -159,6 +174,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onQr = { poradCis -> navController.navigate(QrPlatba(poradCis)) { launchSingleTop = true } },
                 onNastaveniProdejce = { navController.navigate(Prodejce) { launchSingleTop = true } },
                 onHistorie = { navController.navigate(Historie()) { launchSingleTop = true } },
+                onUzaverka = { navController.navigate(Uzaverka) { launchSingleTop = true } },
                 onDetailPosledni = { id -> navController.navigate(HistorieDetail(id)) { launchSingleTop = true } },
             )
         }
@@ -228,16 +244,18 @@ private fun PokladnaGraf(navController: NavHostController) {
                         launchSingleTop = true
                     }
                 },
-                onZpetDoProdeje = { navController.popBackStack(Prodej, inclusive = false) },
+                onZpetDoProdeje = { navController.zpetNaUzaverkuNeboProdej() },
                 onNastaveniProdejce = { navController.navigate(Prodejce) { launchSingleTop = true } },
             )
         }
         composable<Potvrzeni> { entry ->
-            val zavrit = { navController.popBackStack(Prodej, inclusive = false) }
+            val zavrit = { navController.zpetNaUzaverkuNeboProdej() }
             val trasa = entry.toRoute<Potvrzeni>()
+            val zUzaverky = remember(entry) { navController.maUzaverku() }
             PotvrzeniRoute(
                 trzbaId = trasa.trzbaId,
                 onZavrit = { zavrit() },
+                zUzaverky = zUzaverky,
                 // odkaz na původní (nezaevidovanou) tržbu: Detail nad Prodejem, Potvrzení se opouští
                 onOtevritPuvodni = trasa.puvodniId?.let { puvodni ->
                     {
@@ -272,6 +290,37 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onOtevritDiagnostiku = {
                     if (sestaveni.jeLadici) navController.navigate(Diagnostika) { launchSingleTop = true }
                 },
+            )
+        }
+        composable<Uzaverka> {
+            UzaverkaRoute(
+                onZpet = { navController.popBackStack() },
+                // uložená uzávěrka nahradí obrazovku Uzávěrky: Zpět z Detailu vede na Prodej
+                onUlozena = { id ->
+                    navController.navigate(DetailUzaverky(id, nova = true)) {
+                        popUpTo<Uzaverka> { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onSeznam = { navController.navigate(Uzaverky) { launchSingleTop = true } },
+                onStavEet = { navController.navigate(StavEet) { launchSingleTop = true } },
+                onTrzba = { id -> navController.navigate(HistorieDetail(id)) { launchSingleTop = true } },
+                onQrPlatba = { poradCis -> navController.navigate(QrPlatba(poradCis)) { launchSingleTop = true } },
+            )
+        }
+        composable<Uzaverky> {
+            UzaverkySeznamRoute(
+                onZpet = { navController.popBackStack() },
+                onDetail = { id -> navController.navigate(DetailUzaverky(id)) { launchSingleTop = true } },
+            )
+        }
+        composable<DetailUzaverky> { entry ->
+            val trasa = entry.toRoute<DetailUzaverky>()
+            DetailUzaverkyRoute(
+                id = trasa.id,
+                nova = trasa.nova,
+                onZpet = { navController.popBackStack() },
+                onStavEet = { navController.navigate(StavEet) { launchSingleTop = true } },
             )
         }
         composable<Predvolby> { SpravaPredvolbyRoute(onZpet = { navController.popBackStack() }) }

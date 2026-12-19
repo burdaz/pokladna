@@ -22,6 +22,8 @@ import cz.ok3nko.pokladna.core.prodej.VarovaniProdeje
 import cz.ok3nko.pokladna.prodej.textBlokaceSPoznamkou
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_send_now
+import cz.ok3nko.pokladna.resources.confirm_back_closure
+import cz.ok3nko.pokladna.resources.confirm_back_closure_timer
 import cz.ok3nko.pokladna.resources.confirm_eet_accepted_test
 import cz.ok3nko.pokladna.resources.confirm_eet_confirmed
 import cz.ok3nko.pokladna.resources.confirm_eet_loading
@@ -85,6 +87,8 @@ class PotvrzeniAkce(
     val onImportovatCertifikat: () -> Unit = {},
     /** Storno odmítnuté tržby: odkaz do Detailu původní tržby (varování `PuvodniOdmitnuta`); `null` = bez odkazu. */
     val onOtevritPuvodni: (() -> Unit)? = null,
+    /** Přišlo se z Uzávěrky (QR platba, storno): hlavní tlačítko se tam vrací, ne na nový prodej. */
+    val zUzaverky: Boolean = false,
 ) {
     companion object {
         val Zadne = PotvrzeniAkce({}, {}, {}, {})
@@ -154,11 +158,21 @@ fun PotvrzeniObsah(uiState: PotvrzeniUiState, akce: PotvrzeniAkce, modifier: Mod
             }
         }
         PrimaryActionButton(
-            text = uiState.zbyvaS?.let { stringResource(Res.string.confirm_new_sale_timer, it) }
-                ?: stringResource(Res.string.confirm_new_sale),
+            text = textZavreni(uiState.zbyvaS, akce.zUzaverky),
             onClick = akce.onNovyProdej,
         )
     }
+}
+
+/** „NOVÝ PRODEJ“, nebo „ZPĚT NA UZÁVĚRKU“, když se přišlo z ní; s odpočtem automatického zavření [zbyvaS]. */
+@Composable
+private fun textZavreni(zbyvaS: Int?, zUzaverky: Boolean): String = if (zbyvaS == null) {
+    stringResource(if (zUzaverky) Res.string.confirm_back_closure else Res.string.confirm_new_sale)
+} else {
+    stringResource(
+        if (zUzaverky) Res.string.confirm_back_closure_timer else Res.string.confirm_new_sale_timer,
+        zbyvaS,
+    )
 }
 
 private fun nadpis(s: PotvrzeniUiState) = when {

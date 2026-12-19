@@ -28,7 +28,11 @@ class SouhrnTrzeb internal constructor(
     val eetOdmitnuto: Int,
     val casOd: Long?,
     val casDo: Long?,
-)
+) {
+    /** Očekávaná hotovost v pokladně: [pocatek] + prodej hotově + storno hotově (storno je záporné). */
+    fun ocekavanaHotovost(pocatek: Halere): Halere =
+        Halere(pocatek.hodnota + prodejHotove.hodnota + stornoHotove.hodnota)
+}
 
 /** Nepotvrzená tržba rozsahu uzávěrky (stav `ODMITNUTA` = „nezaevidováno“). */
 class TrzbaKratce internal constructor(
@@ -69,14 +73,14 @@ class Uzaverka internal constructor(
     val hotovostKonec: Halere?,
 ) {
     /**
-     * Skutečný konec minus očekávaný (`počátek + prodej hotově + storno hotově`); `null`, když chybí počátek
-     * nebo konec. Počítá se, neukládá se.
+     * Skutečný konec minus očekávaný ([SouhrnTrzeb.ocekavanaHotovost]); `null`, když chybí počátek nebo konec.
+     * Počítá se, neukládá se.
      */
     val rozdilHotovosti: Halere?
         get() {
             val p = hotovostPocatek ?: return null
             val k = hotovostKonec ?: return null
-            return Halere(k.hodnota - (p.hodnota + souhrn.prodejHotove.hodnota + souhrn.stornoHotove.hodnota))
+            return Halere(k.hodnota - souhrn.ocekavanaHotovost(p).hodnota)
         }
 
     override fun toString() = "Uzaverka(id=$id)"
@@ -129,4 +133,7 @@ interface Uzaverky {
 
     /** Uzávěrky od nejnovější; [predId] = pokračování před touto uzávěrkou. */
     suspend fun seznam(predId: Long? = null, limit: Int = 50): UzaverkaVysledek<List<Uzaverka>>
+
+    /** Uzávěrka podle [id]; `Ok(null)` = neexistuje (docs/40 REQ-UE 1). */
+    suspend fun podleId(id: Long): UzaverkaVysledek<Uzaverka?>
 }

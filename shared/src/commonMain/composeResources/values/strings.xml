@@ -164,6 +164,8 @@
     <string name="confirm_receipt_soon">Účtenka (brzy)</string>
     <string name="confirm_new_sale">NOVÝ PRODEJ</string>
     <string name="confirm_new_sale_timer">NOVÝ PRODEJ (za %1$d s)</string>
+    <string name="confirm_back_closure">ZPĚT NA UZÁVĚRKU</string>
+    <string name="confirm_back_closure_timer">ZPĚT NA UZÁVĚRKU (za %1$d s)</string>
     <string name="warn_far_year">Rok v úložišti je vzdálený (%1$d).</string>
     <string name="warn_before_min_date">Datum tržby je před 1. 1. 2027 (začátek evidence).</string>
     <string name="warn_before_min_date_playground">Datum tržby je před 1. 7. 2026 (playground).</string>

@@ -15,6 +15,7 @@ fun PotvrzeniRoute(
     onStavEet: () -> Unit,
     onImportovatCertifikat: () -> Unit,
     onOtevritPuvodni: (() -> Unit)? = null,
+    zUzaverky: Boolean = false,
     viewModel: PotvrzeniViewModel = koinViewModel { parametersOf(trzbaId) },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -39,6 +40,7 @@ fun PotvrzeniRoute(
                     otevri()
                 }
             },
+            zUzaverky = zUzaverky,
         )
     }
     PotvrzeniObsah(uiState = uiState, akce = akce)
