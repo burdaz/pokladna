@@ -283,7 +283,7 @@ zahaj(prikaz, cil) → PotvrditUdaje ─Zrušit→ Klid
 
 ### 4.4 Neúplný export a export uzávěrek
 
-- **Neúplný roční** (`zapisRocniNeuplny(rok)`) z karty `PROBIHA`/`BLOKOVANO`. V upozornění navíc „Neúplný export není doklad celého roku a nevypne připomenutí.“ Soubor `…_neuplny_v1.csv`. Ukládá se s kontrolou délky (kap. 4.2).
+- **Neúplný roční** (`zapisRocniNeuplny(rok)`) z karty `PROBIHA`/`BLOKOVANO`: **[Uložit neúplný export]** a **[Poslat neúplný export]** (doplněno 19. 12. 2026: u probíhajícího roku by jinak nešlo e-mailem poslat nic). V upozornění navíc „Neúplný export není doklad celého roku.“ (o připomenutí až s EX1b). Soubor `…_neuplny_v1.csv`. Ukládá se s kontrolou délky (kap. 4.2).
 - **Export uzávěrek (EX1b)** z obrazovky Export dat: všechny uzávěrky, `zapisUzaverky(null, null)`; rozsahy odloženy ([Q 7]). Upozornění (bz N7): „**Soubor obsahuje součty tržeb – ukládejte ho jen tam, kam nemají přístup cizí lidé.**“ (+ věta o Stažených).
 - **Export období** (`zapisObdobi`) ve v1 není ([Q 7]).
 

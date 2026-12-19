@@ -173,5 +173,7 @@ class ExportViewModel(
 
     fun zkusitZnovuTok() = tok.zkusitZnovu(stav.value.odlozeneDb)
 
-    fun ulozNeuplny(rok: Int) = tok.zahaj(PrikazExportu.RocniNeuplny(rok), CilAkce.ULOZIT, stav.value.odlozeneDb)
+    /** Neúplný export probíhajícího nebo blokovaného roku: uložit, nebo poslat (sdílení se nepotvrzuje). */
+    fun ulozNeuplny(rok: Int, cil: CilAkce = CilAkce.ULOZIT) =
+        tok.zahaj(PrikazExportu.RocniNeuplny(rok), cil, stav.value.odlozeneDb)
 }

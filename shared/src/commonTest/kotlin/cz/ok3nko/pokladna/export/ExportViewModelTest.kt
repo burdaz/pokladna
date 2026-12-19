@@ -187,6 +187,20 @@ class ExportViewModelTest {
         assertEquals(PrikazExportu.RocniNeuplny(2027), assertIs<StavToku.PotvrditUdaje>(s.vm.tok.stav.value).prikaz)
     }
 
+    /** Probíhající rok jde jen neúplně, ale i ten musí jít poslat (e-mail); nic se nepotvrzuje ani nezakládá. */
+    @Test
+    fun neuplnyExportJdePoslatBezPotvrzovani() = testVm {
+        val s = sestav()
+        s.vm.ulozNeuplny(2027, CilAkce.SDILET)
+        assertEquals(CilAkce.SDILET, assertIs<StavToku.PotvrditUdaje>(s.vm.tok.stav.value).cil)
+        s.vm.tok.pokracuj()
+        val hotovo = assertIs<StavToku.Hotovo>(s.vm.tok.stav.value)
+        assertEquals(VysledekToku.Sdileno(ptatSe = false), hotovo.vysledek)
+        assertEquals(0, s.soubory.pocetZapisu)
+        s.vm.tok.potvrdSdileni(ano = false)
+        assertEquals(StavToku.Klid, s.vm.tok.stav.value)
+    }
+
     @Test
     fun jenOvereniLauncherSeNespusti() = testVm {
         val s = sestav { export.rokyVysledek = ExportVysledek.JenOvereni }

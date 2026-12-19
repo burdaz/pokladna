@@ -32,6 +32,7 @@ import cz.ok3nko.pokladna.resources.common_continue
 import cz.ok3nko.pokladna.resources.common_try_again
 import cz.ok3nko.pokladna.resources.export_action_choose
 import cz.ok3nko.pokladna.resources.export_action_incomplete
+import cz.ok3nko.pokladna.resources.export_action_incomplete_share
 import cz.ok3nko.pokladna.resources.export_action_new
 import cz.ok3nko.pokladna.resources.export_action_save_copy
 import cz.ok3nko.pokladna.resources.export_action_save_full
@@ -106,6 +107,7 @@ class ExportAkce(
     val onStavEet: () -> Unit,
     val onProdej: () -> Unit,
     val onVybratZnovu: () -> Unit = {},
+    val onSdiletNeuplny: (rok: Int) -> Unit = {},
 ) {
     companion object {
         val Zadne = ExportAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
@@ -255,11 +257,18 @@ private fun AkceKarty(karta: KartaRoku, bezi: Boolean, akce: ExportAkce) {
     val rok = karta.rok
     val povolit = !bezi
     when (karta.stav) {
-        StavRoku.Probiha, is StavRoku.Blokovano -> SekundarniAkce(
-            stringResource(Res.string.export_action_incomplete),
-            { akce.onNeuplny(rok) },
-            enabled = povolit,
-        )
+        StavRoku.Probiha, is StavRoku.Blokovano -> {
+            SekundarniAkce(
+                stringResource(Res.string.export_action_incomplete),
+                { akce.onNeuplny(rok) },
+                enabled = povolit,
+            )
+            SekundarniAkce(
+                stringResource(Res.string.export_action_incomplete_share),
+                { akce.onSdiletNeuplny(rok) },
+                enabled = povolit,
+            )
+        }
 
         StavRoku.BezExportu -> UlozitASdilet(Res.string.export_action_save_full, rok, povolit, akce, hlavni = true)
 

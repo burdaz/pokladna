@@ -32,8 +32,9 @@
     <string name="export_action_save_full">Uložit úplný export</string>
     <string name="export_action_save_verify">Uložit a ověřit</string>
     <string name="export_action_save_copy">Uložit další kopii</string>
-    <string name="export_action_share">Sdílet</string>
-    <string name="export_action_incomplete">Neúplný export</string>
+    <string name="export_action_share">Poslat nebo sdílet</string>
+    <string name="export_action_incomplete">Uložit neúplný export</string>
+    <string name="export_action_incomplete_share">Poslat neúplný export</string>
     <string name="export_action_new">Vytvořit nový export</string>
 
     <!-- Dialog s upozorněním -->
@@ -41,7 +42,7 @@
     <string name="export_dialog_title_incomplete">Neúplný export obsahuje osobní údaje</string>
     <string name="export_dialog_title_closures">Export uzávěrek</string>
     <string name="export_dialog_personal">EIČ (u fyzické osoby často rodné číslo), položky, částky a časy prodejů a identifikátory zpráv EET. Ukládejte a posílejte ho jen tam, kam nemají přístup cizí lidé.</string>
-    <string name="export_dialog_incomplete">Neúplný export není doklad celého roku a nevypne připomenutí.</string>
+    <string name="export_dialog_incomplete">Neúplný export není doklad celého roku.</string>
     <string name="export_dialog_closures">Soubor obsahuje součty tržeb – ukládejte ho jen tam, kam nemají přístup cizí lidé.</string>
     <string name="export_dialog_downloads">Soubor ve složce Stažené (Downloads) zůstává v telefonu – při ztrátě telefonu přijdete i o export. Uložte ho mimo telefon: Disk, e-mail, počítač.</string>
 
