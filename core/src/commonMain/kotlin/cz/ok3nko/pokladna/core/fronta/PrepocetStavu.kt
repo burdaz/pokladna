@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -61,6 +63,7 @@ internal class PrepocetStavu(
     @Volatile
     private var otevreno = true
     private var sber: Job? = null
+    private val prepocty = Mutex()
 
     @Volatile
     private var casovac: Job? = null
@@ -82,6 +85,10 @@ internal class PrepocetStavu(
     @Volatile
     private var hraniceUpozorneni: Long? = null
 
+    /** Jen testy: mezi spočítáním a zápisem stavu (řízený souběh se [zastav] a s dalším přepočtem). */
+    @Volatile
+    internal var hakPredZapisem: (() -> Unit)? = null
+
     fun podnet() {
         podnety.tryEmit(Unit)
     }
@@ -99,8 +106,11 @@ internal class PrepocetStavu(
         _stav.update { it.copy(aktivni = AktivitaFronty.Neaktivni(f.neaktivni() ?: DuvodNeaktivity.ZAVRENO)) }
     }
 
-    /** Jeden přepočet (i testy). */
-    internal suspend fun prepocitej() {
+    /**
+     * Jeden přepočet (i testy), vždy nejvýš jeden naráz: za běhu ho volá jen sběr v [spust], testy ho ale volají
+     * souběžně s ním a starší výsledek by přepsal novější.
+     */
+    internal suspend fun prepocitej() = prepocty.withLock {
         val s = try {
             spocitej()
         } catch (e: CancellationException) {
@@ -108,15 +118,20 @@ internal class PrepocetStavu(
         } catch (@Suppress("SwallowedException") e: DbZavrenaException) {
             otevreno = false
             _stav.update { it.copy(aktivni = AktivitaFronty.Neaktivni(f.neaktivni() ?: DuvodNeaktivity.ZAVRENO)) }
-            return
+            return@withLock
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             // přepočet je jen pohled: chyba (I/O, CORRUPT hlásí brána) frontu nezastaví; jen typ
             log?.w { "Přepočet stavu fronty: ${e::class.simpleName}" }
-            return
+            return@withLock
         }
-        _stav.value = s.stav
-        casovac(s)
-        upozorneni(s)
+        hakPredZapisem?.invoke()
+        // [zastav] mohl proběhnout během výpočtu: jeho stav (zavřeno) platí a časovač se už neplánuje. Podmínka je
+        // uvnitř `update`: proběhne-li [zastav] mezi ní a zápisem, zápis se opakuje a podmínku vyhodnotí znovu
+        _stav.update { if (otevreno) s.stav else it }
+        if (otevreno) {
+            casovac(s)
+            upozorneni(s)
+        }
     }
 
     /** Výsledek přepočtu včetně podkladů časovače. */
