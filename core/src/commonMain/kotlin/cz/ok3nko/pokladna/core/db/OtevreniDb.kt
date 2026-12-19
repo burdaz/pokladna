@@ -46,8 +46,8 @@ internal class HakyOtevreni(
     var fronta: NastaveniFronty = NastaveniFronty(),
     /**
      * Jen testy: prodej v PRODUKCI se nezastaví branou B-2 (REQ U10-1). Neměnná hodnota; produkční výchozí `false`
-     * (`PokladnaCore.otevri(p)` háky nepoužívá). Od fáze 5 (brána otevřená) vypíná už jen zákaz QR v PRODUKCI
-     * (`PolitikaProstredi.QR_V_PRODUKCI`), aby testy QR v PRODUKCI (restart řady, trezor) běžely dál.
+     * (`PokladnaCore.otevri(p)` háky nepoužívá). Od fáze 5 (brána otevřená) vypíná už jen vypínač QR v PRODUKCI
+     * (`PolitikaProstredi.QR_V_PRODUKCI`; od 19. 12. 2026 zapnuto, háček tak nemá v produkci účinek).
      */
     val prodejBezBranyB2: Boolean = false,
     /**

@@ -34,11 +34,11 @@ class QrPlatbaViewModelTest {
         val udalosti: MutableList<UdalostQr>,
     )
 
-    private fun TestScope.sestav(j: FakeJadro = FakeJadro(), otevrena: Boolean = true): S {
+    private fun TestScope.sestav(j: FakeJadro = FakeJadro(), otevrena: Boolean = true, ladici: Boolean = true): S {
         if (otevrena) j.prodej.rezervace = qrRezervace()
         val zdroj = FakeZdroj(j)
         val relace = ProdejRelace(zdroj, backgroundScope)
-        val vm = QrPlatbaViewModel("2710000002", zdroj, relace, SestaveniInfo(overeneProTest(true)))
+        val vm = QrPlatbaViewModel("2710000002", zdroj, relace, SestaveniInfo(overeneProTest(ladici)))
         val udalosti = mutableListOf<UdalostQr>()
         backgroundScope.launch { vm.udalosti.collect { udalosti += it } }
         return S(vm, relace, j, udalosti)
@@ -54,6 +54,16 @@ class QrPlatbaViewModelTest {
         assertEquals("19-2000145399/0800", qr.ucet)
         assertTrue(st.lzeJednat)
         assertTrue(st.test)
+    }
+
+    /** V PRODUKCI se na QR obrazovce neukazuje pruh „TESTOVACÍ PROSTŘEDÍ – NEPLAŤTE“ (v playgroundu ano). */
+    @Test
+    fun vProdukciBezPruhuTestovacihoProstredi() = testVm {
+        val s = sestav(ladici = false)
+        val st = s.vm.uiState.value
+        assertNotNull(st.qr)
+        assertTrue(st.lzeJednat)
+        assertFalse(st.test)
     }
 
     @Test

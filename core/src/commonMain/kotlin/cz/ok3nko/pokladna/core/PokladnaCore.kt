@@ -438,7 +438,7 @@ class PokladnaCore internal constructor(
      */
     internal fun prodejZakazanBranouB2() = PolitikaProstredi.prodejZakazan(prostredi, rezim, prodejBezBranyB2)
 
-    /** QR platba v PRODUKCI vypnutá (`PolitikaProstredi.QR_V_PRODUKCI`, autor 16. 12. 2026); háček jen testy. */
+    /** Nová QR rezervace zakázána jen při vypnutém `PolitikaProstredi.QR_V_PRODUKCI` (zapnuto od 19. 12. 2026). */
     internal fun qrZakazano() = PolitikaProstredi.qrZakazano(prostredi, prodejBezBranyB2)
 
     /**
