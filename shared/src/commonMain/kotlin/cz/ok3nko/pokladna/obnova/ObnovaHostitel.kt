@@ -9,6 +9,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.restore_cert_body
+import cz.ok3nko.pokladna.resources.restore_cert_body_unknown
 import cz.ok3nko.pokladna.resources.restore_cert_import
 import cz.ok3nko.pokladna.resources.restore_cert_later
 import cz.ok3nko.pokladna.resources.restore_cert_title
@@ -31,12 +32,17 @@ fun ObnovaHostitel(
     val stav by spravce.stav.collectAsStateWithLifecycle()
     val krok by viewModel.krok.collectAsStateWithLifecycle()
     if (stav !is StavObnovy.Hotovo) RozhodnutiZarizeniHost()
-    if (krok == KrokCertifikatu.VYZVA) {
+    if (krok != KrokCertifikatu.ZADNY) {
+        val telo = if (krok == KrokCertifikatu.VYZVA_NEZJISTENO) {
+            Res.string.restore_cert_body_unknown
+        } else {
+            Res.string.restore_cert_body
+        }
         AlertDialog(
             onDismissRequest = {},
             properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
             title = { Text(stringResource(Res.string.restore_cert_title)) },
-            text = { Text(stringResource(Res.string.restore_cert_body)) },
+            text = { Text(stringResource(telo)) },
             confirmButton = {
                 TextButton(
                     onClick = {

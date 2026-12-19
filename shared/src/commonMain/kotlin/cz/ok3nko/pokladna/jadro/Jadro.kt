@@ -12,6 +12,7 @@ import cz.ok3nko.pokladna.core.cas.StavCasu
 import cz.ok3nko.pokladna.core.export.Export
 import cz.ok3nko.pokladna.core.fronta.EetFronta
 import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatu
+import cz.ok3nko.pokladna.core.konfigurace.StavKlice
 import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.NovaPolozka
@@ -172,6 +173,9 @@ interface Jadro {
     /** Přečte uloženou pokladnu (`konfigurace.pokladna()`). */
     suspend fun pokladna(): CtenaPokladna
 
+    /** Je klíč aktivního certifikátu v tomto telefonu (jen čtení trezoru; chyba = `NEZJISTENO`). */
+    suspend fun stavKlice(): StavKlice
+
     fun prepocitejCas()
 
     fun potvrd(u: UpozorneniPriOtevreni)
@@ -265,6 +269,8 @@ class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu) : Jadro {
 
         else -> CtenaPokladna.Nedostupna
     }
+
+    override suspend fun stavKlice(): StavKlice = core.stavKliceCertifikatu()
 
     override fun prepocitejCas() = core.prepocitejCas()
 

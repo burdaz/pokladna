@@ -26,6 +26,7 @@ import cz.ok3nko.pokladna.core.fronta.ZasahVysledek
 import cz.ok3nko.pokladna.core.konfigurace.ImportVysledek
 import cz.ok3nko.pokladna.core.konfigurace.InfoCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatu
+import cz.ok3nko.pokladna.core.konfigurace.StavKlice
 import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.NovaPolozka
@@ -720,6 +721,11 @@ class FakeJadro(
     override val upozorneni: StateFlow<List<UpozorneniPriOtevreni>> = upozorneniFlow.asStateFlow()
 
     override suspend fun pokladna(): CtenaPokladna = cteniPokladny
+
+    /** Stav klíče aktivního certifikátu v „telefonu“ (výchozí: klíč je). */
+    var stavKliceHodnota: StavKlice = StavKlice.POUZITELNY
+
+    override suspend fun stavKlice(): StavKlice = stavKliceHodnota
 
     override fun prepocitejCas() {
         pocetPrepoctuCasu++
