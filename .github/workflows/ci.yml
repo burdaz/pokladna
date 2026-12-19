@@ -86,6 +86,9 @@ jobs:
           # jobu (ověřeno ve zdrojích, ne během); bez job.status by uložil i po pádu (incident 14. 12. 2026).
           # Proto u Gradle kroků žádné continue-on-error ani `|| true`. docs/14, „Gradle cache“
           cache-read-only: ${{ github.ref != 'refs/heads/main' || job.status != 'success' }}
+      - name: Příprava Gradlu – pluginy a konfigurace (opakuje se jen stažení, docs/14 „Příprava Gradlu“)
+        timeout-minutes: 10
+        run: tools/ci/gradle-priprava.sh --samotest && tools/ci/gradle-priprava.sh
       - name: Kontrola SQL – samotest vzorů (docs/16 kap. 4.2)
         run: tools/ci/kontrola-sql.sh --samotest
       - name: Kontrola SQL – žádné REPLACE/IGNORE ani nebezpečná pragmata v produkčních zdrojích
@@ -190,6 +193,9 @@ jobs:
           # jobu (ověřeno ve zdrojích, ne během); bez job.status by uložil i po pádu (incident 14. 12. 2026).
           # Proto u Gradle kroků žádné continue-on-error ani `|| true`. docs/14, „Gradle cache“
           cache-read-only: ${{ github.ref != 'refs/heads/main' || job.status != 'success' }}
+      - name: Příprava Gradlu – pluginy a konfigurace (opakuje se jen stažení, docs/14 „Příprava Gradlu“)
+        timeout-minutes: 10
+        run: tools/ci/gradle-priprava.sh --samotest && tools/ci/gradle-priprava.sh
       - name: EET jádro – testy na iOS simulátoru
         run: ./gradlew :eet:iosSimulatorArm64Test --stacktrace
       - name: Core – testy na iOS simulátoru
@@ -248,6 +254,9 @@ jobs:
           # jobu (ověřeno ve zdrojích, ne během); bez job.status by uložil i po pádu (incident 14. 12. 2026).
           # Proto u Gradle kroků žádné continue-on-error ani `|| true`. docs/14, „Gradle cache“
           cache-read-only: ${{ github.ref != 'refs/heads/main' || job.status != 'success' }}
+      - name: Příprava Gradlu – pluginy a konfigurace (opakuje se jen stažení, docs/14 „Příprava Gradlu“)
+        timeout-minutes: 10
+        run: tools/ci/gradle-priprava.sh --samotest && tools/ci/gradle-priprava.sh
       - name: ktlint
         run: ./gradlew ktlintCheck -Plint.strict=true --stacktrace  # explicitně: nezávisí na výchozí hodnotě (bezpecak)
       - name: detekt
