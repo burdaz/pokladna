@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -31,6 +33,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import cz.ok3nko.eet.epochSecondsNow
 import cz.ok3nko.pokladna.core.uzaverka.NavrhUzaverky
 import cz.ok3nko.pokladna.core.uzaverka.SouhrnTrzeb
 import cz.ok3nko.pokladna.resources.Res
@@ -158,11 +161,12 @@ private fun Smena(uiState: UzaverkaUiState, akce: UzaverkaAkce) {
     val rozmery = PokladnaTheme.rozmery
     val navrh = uiState.navrh
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(rozmery.mezera)) {
+        // mimo rolovanou část: po „Uzavřít“ dole by hláška nahoře nebyla vidět
+        uiState.hlaska?.let { Hlaska(it, akce) }
         Column(
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
         ) {
-            uiState.hlaska?.let { Hlaska(it, akce) }
             if (uiState.faze == FazeUzaverky.NACITA) {
                 Text(
                     text = stringResource(
@@ -213,7 +217,7 @@ private fun HlavickaObdobi(predchozi: PredchoziUzaverka, casOd: Long?, casDo: Lo
         )
     }
     if (casOd != null && casDo != null) {
-        val (od, doCasu) = okrajeRozsahu(casOd, casDo)
+        val (od, doCasu) = okrajeRozsahu(casOd, casDo, den = epochSecondsNow())
         Text(
             text = stringResource(Res.string.closure_range, od, doCasu),
             style = MaterialTheme.typography.bodyMedium,
@@ -251,7 +255,12 @@ private fun SekceHotovosti(uiState: UzaverkaUiState, akce: UzaverkaAkce) {
     if (!otevrena) return
     PoleHotovosti(uiState.pocatek, uiState.chybaPocatek, Res.string.closure_cash_start, povoleno, akce.onPocatek)
     PoleHotovosti(uiState.konec, uiState.chybaKonec, Res.string.closure_cash_end, povoleno, akce.onKonec)
-    uiState.rozdil?.let { RozdilHotovosti(it) }
+    uiState.rozdil?.let { rozdil ->
+        // při psaní konečného stavu by rozdíl zůstal schovaný pod klávesnicí
+        val pozice = remember { BringIntoViewRequester() }
+        LaunchedEffect(rozdil) { pozice.bringIntoView() }
+        RozdilHotovosti(rozdil, Modifier.bringIntoViewRequester(pozice))
+    }
 }
 
 @Composable

@@ -218,6 +218,14 @@ class UzaverkaObnoveniTest {
     }
 
     @Test
+    fun jenOdmitnutaTrzbaNetvrdiZeSeOdesilaDal() {
+        val r = radkyFronty(TestovaciTovarny.stavFronty { it.copy(odmitnute = 1, po24h = 1, po48h = 1) })
+        assertTrue(r.zobrazit)
+        assertEquals(1, r.pres48)
+        assertFalse(r.odesilaSeDal)
+    }
+
+    @Test
     fun neaktivniFrontaNeniTicha() {
         val f = TestovaciTovarny.stavFronty { it.copy(aktivni = AktivitaFronty.Neaktivni(DuvodNeaktivity.ZAVRENO)) }
         val r = radkyFronty(f)
@@ -251,10 +259,13 @@ class UzaverkaObnoveniTest {
     @Test
     fun rozsahAPotvrzenaSDatemJenKdyzJeJinyDen() {
         val t = 1_797_341_520L
-        val (od, doCasu) = okrajeRozsahu(t, t + 60)
+        val (od, doCasu) = okrajeRozsahu(t, t + 60, den = t)
         assertFalse('.' in od || '.' in doCasu)
-        val (od2, do2) = okrajeRozsahu(t, t + 2 * 86_400)
+        val (od2, do2) = okrajeRozsahu(t, t + 2 * 86_400, den = t)
         assertTrue('.' in od2 && '.' in do2)
+        // celá směna z dřívějšího dne (uzavírá se až dnes): bez data by vypadala jako dnešní
+        val (od3, do3) = okrajeRozsahu(t, t + 60, den = t + 2 * 86_400)
+        assertTrue('.' in od3 && '.' in do3)
         assertFalse('.' in casNepotvrzene(t, t + 60))
         assertTrue('.' in casNepotvrzene(t, t + 2 * 86_400))
     }

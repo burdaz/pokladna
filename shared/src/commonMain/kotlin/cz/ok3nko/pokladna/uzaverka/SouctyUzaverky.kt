@@ -47,10 +47,10 @@ internal fun formatDatumCas(epochSekundy: Long): String {
     return datum + " " + formatCas(epochSekundy)
 }
 
-/** Okraje rozsahu tržeb: jen čas, a s datem, když se začátek a konec liší pražským dnem. */
-internal fun okrajeRozsahu(od: Long, doCasu: Long): Pair<String, String> {
-    val stejnyDen = formatDatum(od) == formatDatum(doCasu)
-    return if (stejnyDen) formatCas(od) to formatCas(doCasu) else formatDatumCas(od) to formatDatumCas(doCasu)
+/** Okraje rozsahu tržeb: jen čas, když jsou oba ze dne [den] (dnešek, v detailu den uzávěrky), jinak s datem. */
+internal fun okrajeRozsahu(od: Long, doCasu: Long, den: Long): Pair<String, String> {
+    val vDen = formatDatum(od) == formatDatum(den) && formatDatum(doCasu) == formatDatum(den)
+    return if (vDen) formatCas(od) to formatCas(doCasu) else formatDatumCas(od) to formatDatumCas(doCasu)
 }
 
 /** Čas nepotvrzené tržby: s datem, když není z dneška (pražského dne [ted]). */
@@ -72,8 +72,8 @@ internal class RadkyFronty(
     val stavOdesilani: Boolean get() = chip == ChipFronty.OdesilaniVypnuto || chip == ChipFronty.ZasahNutny ||
         chip == ChipFronty.Zjistuji
 
-    /** „Čekající se odesílají dál“ jen bez blokace a s aktivní frontou. */
-    val odesilaSeDal: Boolean get() = blokace == null && chip != ChipFronty.OdesilaniVypnuto &&
+    /** „Čekající se odesílají dál“ jen když nějaká čeká, bez blokace a s aktivní frontou (odmítnuté se neodesílají). */
+    val odesilaSeDal: Boolean get() = cekajici > 0 && blokace == null && chip != ChipFronty.OdesilaniVypnuto &&
         chip != ChipFronty.Zjistuji && (pres24 > 0 || pres48 > 0)
 
     val zobrazit: Boolean get() = stavOdesilani || cekajici > 0 || nezaevidovano > 0 || pres24 > 0 ||

@@ -118,7 +118,7 @@ private fun TeloDetailu(u: Uzaverka, nova: Boolean, akce: DetailUzaverkyAkce) {
         val od = s.casOd
         val doCasu = s.casDo
         if (od != null && doCasu != null) {
-            val (zacatek, konec) = okrajeRozsahu(od, doCasu)
+            val (zacatek, konec) = okrajeRozsahu(od, doCasu, den = u.vytvoreno)
             Text(
                 text = stringResource(Res.string.closure_range, zacatek, konec),
                 style = MaterialTheme.typography.bodyMedium,
