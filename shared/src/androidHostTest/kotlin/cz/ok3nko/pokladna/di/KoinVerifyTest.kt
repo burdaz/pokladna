@@ -9,6 +9,7 @@ import cz.ok3nko.pokladna.core.platform.ZarizeniTrezor
 import cz.ok3nko.pokladna.historie.ChipHistorie
 import cz.ok3nko.pokladna.pozadi.PlanovacPozadi
 import cz.ok3nko.pokladna.pozadi.StavPopredi
+import cz.ok3nko.pokladna.prostredi.DruhProcesu
 import cz.ok3nko.pokladna.prostredi.DuvodBlokace
 import cz.ok3nko.pokladna.prostredi.ID_LADICI
 import cz.ok3nko.pokladna.prostredi.ID_PRODUKCE
@@ -52,7 +53,13 @@ class KoinVerifyTest {
 
     @Test
     fun grafPovolenoJeUplny() {
-        for (vstupy in listOf(VstupyPojistky(true, ID_LADICI), VstupyPojistky(false, ID_PRODUKCE))) {
+        val vstupyGrafu = listOf(
+            VstupyPojistky(true, ID_LADICI),
+            VstupyPojistky(false, ID_PRODUKCE),
+            // zkušební graf (docs/45 kap. 3.2)
+            VstupyPojistky(false, ID_PRODUKCE, druhProcesu = DruhProcesu.ZKOUSKA),
+        )
+        for (vstupy in vstupyGrafu) {
             module { includes(modulyGrafu(OvereneProstredi.vyhodnot(vstupy))) }.verify(extraTypes = platformniTypy)
         }
     }

@@ -1,11 +1,8 @@
 package cz.ok3nko.pokladna.di
 
 import cz.ok3nko.eet.api.EetEnvironment
-import cz.ok3nko.eet.crypto.KlicoveUloziste
 import cz.ok3nko.pokladna.certifikat.CertifikatViewModel
-import cz.ok3nko.pokladna.certifikat.SpravaKlicuPlatforma
 import cz.ok3nko.pokladna.core.log.Logovani
-import cz.ok3nko.pokladna.core.platform.SpravaKlicu
 import cz.ok3nko.pokladna.historie.DetailViewModel
 import cz.ok3nko.pokladna.historie.HistorieViewModel
 import cz.ok3nko.pokladna.jadro.ProdejRelace
@@ -45,8 +42,8 @@ import org.koin.dsl.module
 // Tajemství (hesla, klíče) nikdy do grafu přes parametersOf ani single.
 // `RelacePokladny` a aplikační scope `named("aplikace")` dodává `di/ModulyProstredi.kt` (graf Povoleno).
 internal val appModule = module {
-    single<SpravaKlicu> { SpravaKlicuPlatforma(KlicoveUloziste(), get<SestaveniInfo>()) }
-    single<ZdrojJadra> { ZdrojJadraRelace(get(), get(), get(named("aplikace"))) }
+    // SpravaKlicu a SestavovacQr dodává graf podle provozu (modulOdesilani / modulZkusebni, docs/45 kap. 3.2)
+    single<ZdrojJadra> { ZdrojJadraRelace(get(), get(), get(named("aplikace")), get()) }
     single { ProdejRelace(get(), get(named("aplikace"))) }
     // ruční odeslání a zásahy: aplikační scope, společný cooldown pro Potvrzení i Stav EET
     single { RucniOdeslani(get(), get(named("aplikace"))) }

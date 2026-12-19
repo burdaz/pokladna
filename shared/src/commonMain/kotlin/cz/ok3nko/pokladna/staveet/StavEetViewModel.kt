@@ -85,7 +85,7 @@ class StavEetViewModel(
     relace: ProdejRelace,
     hodiny: () -> Long = ::epochSecondsNow,
 ) : ViewModel() {
-    private val test = sestaveni.jeLadici
+    private val test = sestaveni.jeTest
     private val nastaveniCasu = OvladaniNastaveniCasu(spoustec)
     private val cas = PotvrzeniCasu(relace, hodiny)
 

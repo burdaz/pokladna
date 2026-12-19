@@ -29,7 +29,7 @@ fun ProdejRoute(
     viewModel: ProdejViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val test = koinInject<SestaveniInfo>().jeLadici
+    val test = koinInject<SestaveniInfo>().jeTest
     // při návratu do popředí se přepočítají hodiny (docs/33 kap. 2.2)
     LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.priNavratuDoPopredi() }
     // jednorázová událost (přechod Probiha → Hotovo), ne stav: Potvrzení se po návratu znovu neotevře

@@ -8,6 +8,16 @@ import java.io.File
 /** Úložiště DB aplikace: `noBackupFilesDir/pokladna` (mimo zálohu; `dataExtractionRules` PR 7). */
 fun ulozisteDb(context: Context): UlozisteDb = ulozisteDbVAdresari(context, File(context.noBackupFilesDir, "pokladna"))
 
+/**
+ * Úložiště DB zkušebního procesu (docs/45 kap. 3.1): `noBackupFilesDir/zkouska`, nikdy ne adresář ostré evidence
+ * (`pokladna`); zkušební proces v ní nic nečte, nezakládá ani nemaže.
+ */
+fun ulozisteDbZkousky(context: Context): UlozisteDb =
+    ulozisteDbVAdresari(context, File(context.noBackupFilesDir, NAZEV_ADRESARE_ZKOUSKY))
+
+/** Název adresáře zkušební DB v `noBackupFilesDir` (společné s úklidem zkoušky v `shared`). */
+const val NAZEV_ADRESARE_ZKOUSKY: String = "zkouska"
+
 /** Testy na zařízení: libovolný adresář aplikace. */
 internal fun ulozisteDbVAdresari(
     context: Context,
