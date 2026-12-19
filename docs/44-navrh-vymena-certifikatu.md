@@ -1,6 +1,8 @@
-# 44 – Návrh: výměna pokladního certifikátu z Nastavení
+# 44 – Návrh: výměna certifikátu, údaje pokladny a oznámení v Nastavení
 
-**Verze 1, 19. 12. 2026 – ke schválení.** Zadání autora: „úkol výměny platného certifikátu, abych si mohl dát nový kdykoliv potřebuji.“
+**Verze 1, 19. 12. 2026 – ke schválení.** Zadání autora: „úkol výměny platného certifikátu, abych si mohl dát nový kdykoliv potřebuji.“ Doplněno o dva související nedostatky.
+
+**Tři samostatná malá PR v pořadí:** výměna certifikátu (kap. 1–5) → A: údaje pokladny (kap. 7) → B: oznámení (kap. 8). Otázky autorovi jsou v kap. 6.
 
 **Vazby:** `31` (import, kap. 4–5, rozhodnutí C8, C11, C12) · `16` kap. 5.10 · `28` (fronta) · `33` kap. 3.2 · `36` (test spojení). **[D]** = drobnost zvolená doporučenou variantou, **[Q n]** = otázka autorovi (kap. 6).
 
@@ -70,3 +72,44 @@ Návrh: obrazovka výměny varování nenabídne k potvrzení, `.p12` zavře a u
 |---|---|---|
 | **Q1** | Certifikát s jiným EIČ, než má pokladna, při výměně? | **A: zakázat**, nejdřív změnit EIČ v Údajích pokladny. · B: jako dnes, varování s potvrzením – rychlejší změna EIČ, ale záměnu souboru lze odkliknout. |
 | **Q2** | Kam povedou odkazy „Importovat certifikát“ ze Stavu EET, Potvrzení a testu v Nastavení? | **A: na novou obrazovku** – po výměně zpět tam, odkud obsluha přišla. · B: ponechat dnešní krok onboardingu – menší změna, ale po importu obsluha pokračuje do Údajů pokladny. |
+| **Q3** (PR B) | Kdy žádat o povolení oznámení? | **A: až po ťuknutí na [Povolit]** v posledním kroku onboardingu, v Nastavení nebo na pruhu ve Stavu EET – obsluha ví proč a systém dovolí jen omezený počet žádostí. · B: samo při prvním otevření Prodeje – dialog uvidí každý, ale uprostřed prodeje a bez souvislosti. |
+
+## 7. PR A: Nastavení › Údaje pokladny
+
+**Co už je:** `core` umí `upravPokladnu` (kontrola formátu, varování s potvrzením, audit `ZMENA_POKLADNY("pole=…")` jen s názvy polí, vše v jedné transakci). Formulář údajů má režim úpravy, ale vede k němu jen odkaz z neúspěšného testu spojení. `core` ani DDL se nemění.
+
+**Doplní se:**
+
+1. **Řádky v Nastavení s hodnotami:** „Údaje pokladny – evidenční jednotka 282, pokladna STANEK1“ a „Certifikát – platí do …“. Čte je `NastaveniViewModel` (jeden argument navíc, `AppModule.kt` podle potřeby), po návratu na obrazovku znovu.
+2. **Formulář** (dnešní, režim úpravy): nahoře uložené hodnoty, pod nimi pole. U jednotky věta „Číslo opište z DIS+. Záměnu za jiné platné číslo aplikace ani test spojení nepozná.“ Uložené hodnoty a táž věta budou i na kartě Test spojení v Nastavení.
+3. **Potvrzení dialogem** (bez PINu) při každé změně: „Evidenční jednotka: 282 → 291“, jen změněná pole, a dopad: „Nové údaje platí pro další tržby. Čekající tržby se odešlou s původními údaji, odeslané se nezmění.“ Varování z `core` následují ve stávajícím dialogu. Beze změny hodnot se nic neukládá.
+4. **Chyba čtení:** nejde-li uložené údaje načíst, formulář se dnes tváří jako první nastavení. V režimu úpravy místo toho ukáže chybu a uložit nepůjde.
+
+**Dopady:**
+
+| Oblast | Dopad |
+|---|---|
+| Čekající a odmítnuté tržby | uložená `Data` se nemění, odejdou s původní jednotkou a ID pokladny |
+| Jednoznačnost u FS (`eic\|id_jednotky\|id_pokl\|porad_cis\|dat_trzby\|celk_trzba`) | `porad_cis` pokračuje v téže řadě a neopakuje se, změna údajů proto nevytvoří duplicitu; opakované odeslání staré tržby má stejnou šestici |
+| ID pokladny | v jedné jednotce musí být pro každé zařízení jiné; o ostatních zařízeních aplikace neví, proto jen nápověda u pole |
+| Otevřená QR platba | `Data` vznikají až stiskem „Zaplaceno“, nesou tedy údaje platné v tu chvíli |
+| Storno starší tržby | nese aktuální jednotku a ID; metodika rozdíl připouští (`03`, storno) |
+| Tržby odeslané se špatnou jednotkou | aplikace je zpětně neopraví; hromadná oprava je mimo rozsah |
+
+**Testy:** načtení hodnot a chyba čtení; dialog jen při změně a jen se změněnými poli; Zrušit nic neuloží; varování `core` dál vyžadují potvrzení. V `core`, pokud chybí: po změně jednotky odejde čekající tržba s původními `Data` a nová s novými.
+
+## 8. PR B: oznámení (Android 13+)
+
+**Co už je:** kanál `evidence` a notifikace „tržby čekají déle než 24 h“, „evidence neběží“ a „starší databáze“ (`32` kap. 7.8), oprávnění v manifestu i v allowlistu CI. Žádost o oprávnění byla odložena do fáze 4 (`32` Q7 A), takže se na Androidu 13+ upozornění jen zalogují.
+
+**Doplní se bez nové závislosti a bez změny manifestu:**
+
+1. **Nastavení › Oznámení:** „Zapnutá“ / „Vypnutá – nedozvíte se o tržbách, které čekají na odeslání“. Vypnutá = chybí oprávnění, jsou vypnutá pro celou aplikaci, nebo je vypnutý kanál `evidence`. Stav se obnoví při návratu na obrazovku.
+2. **Vysvětlení před žádostí:** „Aplikace vás upozorní, když tržby čekají na odeslání déle než 24 hodin nebo když evidence neběží. Nic jiného neposílá.“ [Povolit] [Teď ne]. Systémový dialog se otevře až po [Povolit].
+3. **Odmítnutí:** prodej ani evidence se neomezí. Když systém dialog už neukáže, vede tlačítko do nastavení oznámení aplikace v telefonu.
+4. **Kde se nabídne [Q3]:** poslední krok onboardingu, Nastavení a pruh ve Stavu EET, dokud jsou oznámení vypnutá. Pruh je potřeba kvůli stávajícím instalacím, které onboardingem už neprojdou.
+5. **Android 12 a 12L:** oprávnění neexistuje; vypnutá oznámení vedou rovnou do nastavení telefonu. **iOS:** notifikace zatím nejsou, řádek ani pruh se neukážou.
+
+Stav a žádost jsou za rozhraním v `shared` (Android skutečné, iOS „nepodporováno“). Notifikace zůstávají bez částek, čísel účtenek a EIČ.
+
+**Testy:** mapování stavů (povoleno, nerozhodnuto, odmítnuto, vypnutý kanál, Android 12, iOS); „Teď ne“ systémový dialog neotevře; pruh po povolení zmizí. Emulátor API 33+: povolení, odmítnutí, opakované odmítnutí, cesta do nastavení.
