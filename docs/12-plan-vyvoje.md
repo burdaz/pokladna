@@ -97,7 +97,8 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [ ] **U3 historie** a **U4 storno** (UI 4c-2, běží; navazuje C2 historie `38` a core; storno bez PINu s potvrzením dialogem)
 - [ ] **U5 účtenka na žádost** v UI (model a PDF hotové v #73, evidence `EvidenceUctenek` #81): zobrazení, sdílení PDF, výchozí popis sortimentu, kopie
 - [x] **UI uzávěrka, UZ1** (19. 12. 2026, `40` kap. 3; core hotové v #89): menu ☰ na Prodeji, uzavření směny s hotovostí, přehled dne, seznam a detail uzávěrek
-- [ ] **UI export CSV, EX1a** (`40` kap. 4): uložení, zpětné ověření, sdílení i e-mailem
+- [x] **UI export CSV, EX1a** (19. 12. 2026, `40` kap. 4): uložení, zpětné ověření, sdílení i e-mailem
+- [x] **Záloha, vytvoření (Z1, 19. 12. 2026, `41` v3)**: ZIP s úplnou kopií DB a manifestem, karta „Záloha“ na obrazovce Export a záloha, nabídka „Zálohovat teď?“ po uzávěrce, uložení se zpětnou kontrolou, sdílení s kartou „Dorazila?“, úklid při startu. **Obnova zbývá (Z2 doslání, Z3 celá obnova, `43`); ostrý provoz až po Z3**
 - [ ] Připomenutí ročního exportu a export uzávěrek, EX1b (`40` kap. 5)
 - [ ] **PR D záloha a obnova** (`35`): záloha nešifrovaná, verzovaný formát, obnova jako nedůvěryhodný vstup; navazuje roční mazání (odloženo s PR D)
 - [ ] **Nastavení › O aplikaci** (`42` B3, schváleno 19. 12. 2026): verze, nahlášení chyby, zásady soukromí (kopie `PRIVACY.md`, shodu hlídá `PribaleneTextyTest`) a licence knihoven; hotové v kódu, čeká na PR

@@ -13,6 +13,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import cz.ok3nko.pokladna.DiagnostikaScreen
 import cz.ok3nko.pokladna.certifikat.CertifikatRoute
+import cz.ok3nko.pokladna.export.ExportRoute
 import cz.ok3nko.pokladna.historie.ChipHistorie
 import cz.ok3nko.pokladna.historie.DetailRoute
 import cz.ok3nko.pokladna.historie.HistorieRoute
@@ -185,6 +186,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onNastaveniProdejce = { navController.navigate(Prodejce) { launchSingleTop = true } },
                 onHistorie = { navController.navigate(Historie()) { launchSingleTop = true } },
                 onUzaverka = { navController.navigate(Uzaverka) { launchSingleTop = true } },
+                onExport = { navController.navigate(Export()) { launchSingleTop = true } },
                 onDetailPosledni = { id -> navController.navigate(HistorieDetail(id)) { launchSingleTop = true } },
             )
         }
@@ -341,6 +343,14 @@ private fun PokladnaGraf(navController: NavHostController) {
                 nova = trasa.nova,
                 onZpet = { navController.popBackStack() },
                 onStavEet = { navController.navigate(StavEet) { launchSingleTop = true } },
+            )
+        }
+        composable<Export> { entry ->
+            ExportRoute(
+                rok = entry.toRoute<Export>().rok,
+                onZpet = { navController.popBackStack() },
+                onStavEet = { navController.navigate(StavEet) { launchSingleTop = true } },
+                onProdej = { navController.popBackStack(Prodej, inclusive = false) },
             )
         }
         composable<Predvolby> { SpravaPredvolbyRoute(onZpet = { navController.popBackStack() }) }

@@ -49,6 +49,8 @@ Stav podkladů: **16. 12. 2026** (fáze 3 hotová pro Android včetně PR 7; fá
 | `38-navrh-core-historie.md` | **návrh historie, hromadného zařazení a `transactionId` v `core`** (C2; v `main` #104, UI #106) |
 | `39-prvni-ostry-test.md` | **první ostrý test v PRODUKCI** (schváleno 17. 12. 2026, **proběhl 19. 12. 2026**, výsledek kap. 8): release build, postup na Motorole, řešení chyb, protokol |
 | `40-navrh-ui-uzaverka-export.md` | **návrh UI uzávěrky a exportu** (schváleno 17. 12. 2026): UZ1 → EX1a → EX1b |
+| `41-navrh-zaloha.md` | **návrh zálohy do souboru a e-mailem** (Z1, schváleno 19. 12. 2026): formát v1, snímek, kontroly, UI |
+| `43-navrh-obnova.md` | **návrh obnovy ze zálohy a doslání neodeslaných tržeb** (Z3 → Z2, schváleno 19. 12. 2026) |
 | `42-audit-pred-zverejnenim.md` | **audit před zveřejněním** (19. 12. 2026): co je nutné a dobré pro vlastní ostrý provoz a pro zveřejnění cizím stánkařům, průvodce Google Play, rozhodnutí autora (kap. 1a), otevřené otázky |
 | `44-navrh-vymena-certifikatu.md` | **výměna certifikátu, údaje pokladny a oznámení v Nastavení** (schváleno 19. 12. 2026): tři samostatná PR |
 | `zdroje/oficialni/eet.gov.cz/` | originály z eet.gov.cz (PDF, XSD, WSDL, vzorové zprávy, CA certifikáty, testovací .p12) |

@@ -71,8 +71,24 @@ internal object OtiskSchematu {
      * patří do jeho povolené množiny; objekt navíc = neshoda. Chybí-li pro [verze] záznam, je to neshoda
      * (fail-closed): všechny objekty jsou „navíc“.
      */
-    fun over(d: SqlDriver, verze: Long, otisky: Map<Long, Map<String, Set<String>>>): Neshoda? {
-        val skutecne = spocti(d)
+    fun over(d: SqlDriver, verze: Long, otisky: Map<Long, Map<String, Set<String>>>): Neshoda? =
+        porovnej(spocti(d), verze, otisky)
+
+    /**
+     * Řádky [DOTAZ] (`type, name, tbl_name, sql`) z jiného zdroje než driver (zálohový snímek čtený přes
+     * `CteciSpojeni`, docs/41 kap. 3.1) → totéž porovnání jako [over].
+     */
+    fun overRadky(radky: List<List<String?>>, verze: Long, otisky: Map<Long, Map<String, Set<String>>>): Neshoda? =
+        porovnej(sestav(radky.map { r -> "${r[0]}:${r[1]}:${r[2]}" to (r[SQL] ?: "") }), verze, otisky)
+
+    /** Dotaz na `sqlite_master` pro [overRadky] (stejný jako [spocti]). */
+    internal val DOTAZ_OBJEKTU: String get() = DOTAZ
+
+    private fun porovnej(
+        skutecne: Map<String, String>,
+        verze: Long,
+        otisky: Map<Long, Map<String, Set<String>>>,
+    ): Neshoda? {
         val povolene = otisky[verze] ?: return Neshoda(emptyList(), skutecne.keys.sorted(), emptyList())
         val chybi = (povolene.keys - skutecne.keys).sorted()
         val navic = (skutecne.keys - povolene.keys).sorted()
@@ -105,6 +121,9 @@ internal object OtiskSchematu {
     }
 
     private const val MAX_NAZEV = 64
+
+    /** Index sloupce `sql` v řádku [DOTAZ]. */
+    private const val SQL = 3
     private const val HEX = "0123456789abcdef"
     private const val BAJT = 0xFF
     private const val NIBBLE = 4
