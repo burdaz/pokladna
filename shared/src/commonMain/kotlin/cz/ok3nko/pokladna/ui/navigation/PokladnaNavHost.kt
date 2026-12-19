@@ -19,6 +19,7 @@ import cz.ok3nko.pokladna.historie.ChipHistorie
 import cz.ok3nko.pokladna.historie.DetailRoute
 import cz.ok3nko.pokladna.historie.HistorieRoute
 import cz.ok3nko.pokladna.nastaveni.NastaveniRoute
+import cz.ok3nko.pokladna.obnova.ObnovaHostitel
 import cz.ok3nko.pokladna.obnova.ObnovaOtazkaObsah
 import cz.ok3nko.pokladna.obnova.ObnovaRoute
 import cz.ok3nko.pokladna.onboarding.KrokOnboardingu
@@ -38,7 +39,6 @@ import cz.ok3nko.pokladna.uzaverka.DetailUzaverkyRoute
 import cz.ok3nko.pokladna.uzaverka.UzaverkaRoute
 import cz.ok3nko.pokladna.uzaverka.UzaverkySeznamRoute
 import cz.ok3nko.pokladna.vratka.VratkaRoute
-import cz.ok3nko.pokladna.zarizeni.RozhodnutiZarizeniHost
 import org.koin.compose.koinInject
 
 private fun NavHostController.naProdej() = navigate(Prodej) {
@@ -98,7 +98,7 @@ private fun NavHostController.naCertifikatPoUdajich() {
 fun PokladnaNavHost(navController: NavHostController = rememberNavController()) {
     Box(Modifier.fillMaxSize()) {
         PokladnaGraf(navController)
-        RozhodnutiZarizeniHost()
+        ObnovaHostitel(onCertifikat = { navController.navigate(Certifikat) { launchSingleTop = true } })
     }
 }
 
@@ -135,7 +135,6 @@ private fun PokladnaGraf(navController: NavHostController) {
         composable<Obnova> {
             ObnovaRoute(
                 onZpet = { navController.popBackStack() },
-                onCertifikat = { navController.navigate(Certifikat) { launchSingleTop = true } },
                 onPokracovat = { navController.naProdej() },
             )
         }

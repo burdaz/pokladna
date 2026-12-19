@@ -45,7 +45,7 @@
     <string name="restore_preview_qr">Otevřená QR platba č. %1$s</string>
     <string name="restore_preview_qr_amount">Otevřená QR platba č. %1$s (%2$s)</string>
     <string name="restore_preview_replace">Nahradí se v tomto telefonu</string>
-    <string name="restore_preview_replace_body">Údaje prodejce a pokladny, předvolby (%1$d), nastavení (%2$d) a záznamy certifikátu (%3$d) v tomto telefonu se nahradí údaji ze zálohy. Rozpracované odeslání tržeb se přenese.</string>
+    <string name="restore_preview_replace_body">Údaje prodejce a pokladny, předvolby (%1$d), nastavení (%2$d) a záznamy certifikátu (%3$d) v tomto telefonu se nahradí údaji ze zálohy. Přepíše se i to, co už jste v tomto telefonu nastavili. Rozpracované odeslání tržeb se přenese.</string>
     <string name="restore_warning_title">Pozor</string>
     <string name="restore_warning_sales_after">Prodeje po %1$s v záloze nejsou. Pokud je starý telefon nestihl odeslat, aplikace je už neodešle.</string>
     <string name="restore_warning_old_phone">Na starém telefonu přestaňte prodávat.</string>
@@ -71,9 +71,12 @@
     <string name="restore_done_body">Záloha je v telefonu. Rozpracovaných pokusů o odeslání přerušeno: %1$d, doplněno jako neodeslaných: %2$d, propadlých QR plateb: %3$d.</string>
     <string name="restore_done_paid_qr">Zaplacených QR plateb k vyřízení: %1$d. Najdete je na obrazovce prodeje.</string>
     <string name="restore_done_dropped">Neznámých nastavení z cizí zálohy zahozeno: %1$d.</string>
-    <string name="restore_done_next">Dále: zvolte číslo zařízení a importujte soubor .p12 s heslem. Bez certifikátu se tržby neodešlou.</string>
-    <string name="restore_done_certificate">Importovat certifikát</string>
-    <string name="restore_done_continue">Pokračovat</string>
+    <string name="restore_done_next">Dále zvolíte číslo zařízení, které letos nepoužíval žádný jiný telefon. Dokud ho nezvolíte, prodej stojí.</string>
+    <string name="restore_done_choose">Zvolit číslo zařízení</string>
+    <string name="restore_cert_title">Importujte certifikát</string>
+    <string name="restore_cert_body">Klíč certifikátu v záloze není a v tomto telefonu není použitelný. Aby se tržby mohly odeslat, importujte soubor .p12 s heslem.</string>
+    <string name="restore_cert_import">Importovat certifikát</string>
+    <string name="restore_cert_later">Později</string>
 
     <!-- Chyby -->
     <string name="restore_err_read">Soubor se nepodařilo přečíst. Vyberte ho znovu, nebo ho zkopírujte do telefonu.</string>

@@ -15,20 +15,20 @@ import org.koin.compose.viewmodel.koinViewModel
  * [onPokracovat].
  */
 @Composable
-fun ObnovaRoute(
-    onZpet: () -> Unit,
-    onCertifikat: () -> Unit,
-    onPokracovat: () -> Unit,
-    viewModel: ObnovaViewModel = koinViewModel(),
-) {
+fun ObnovaRoute(onZpet: () -> Unit, onPokracovat: () -> Unit, viewModel: ObnovaViewModel = koinViewModel()) {
     val ui by viewModel.stav.collectAsStateWithLifecycle()
     // bez filtru přípon: Android je převádí na MIME typy a záloha (.zip) by mohla být z některých zdrojů nevybratelná
     val vyber = rememberFilePickerLauncher(type = FileKitType.File(), onError = {}) { soubor ->
         viewModel.vybrano(soubor?.let(::UmisteniFileKit))
     }
+    // potvrzení výsledku (tlačítko i Zpět) uvolní dialog volby čísla zařízení, který byl do té doby potlačený
+    val pokracovat: () -> Unit = {
+        viewModel.potvrdVysledek()
+        onPokracovat()
+    }
     val zpet: () -> Unit = {
         if (ui.stav is StavObnovy.Hotovo) {
-            onPokracovat()
+            pokracovat()
         } else if (viewModel.zrusit()) {
             onZpet()
         }
@@ -42,8 +42,7 @@ fun ObnovaRoute(
         onCas = viewModel::odpovezCas,
         onObnovit = viewModel::obnov,
         onZrusit = { viewModel.zrusit() },
-        onCertifikat = onCertifikat,
-        onPokracovat = onPokracovat,
+        onPokracovat = pokracovat,
     )
     ObnovaObsah(ui, akce)
 }

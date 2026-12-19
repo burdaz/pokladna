@@ -58,6 +58,7 @@ sealed interface StavObnovy {
  * (`compareAndSet`): druhé ťuknutí nic nespustí. Výměnu (`obnov`) provede [relace] pod zámkem relace a po **každém**
  * výsledku DB znovu otevře. Do logu jen typy výsledků; soubor, jeho obsah ani názvy se nelogují.
  */
+@Suppress("TooManyFunctions") // akce obrazovky obnovy a jejich úlohy na jednom místě
 class SpravceObnovy internal constructor(
     private val obnova: ObnovaPristup,
     private val soubory: SouboryExportu,
@@ -67,6 +68,27 @@ class SpravceObnovy internal constructor(
 ) {
     private val stavFlow = MutableStateFlow<StavObnovy>(StavObnovy.Klid)
     val stav: StateFlow<StavObnovy> = stavFlow.asStateFlow()
+
+    private val certifikatKrokFlow = MutableStateFlow(false)
+
+    /** Po potvrzení výsledku čeká druhý krok „Importujte certifikát“ (sám se ukáže až po volbě čísla zařízení). */
+    val certifikatKrok: StateFlow<Boolean> = certifikatKrokFlow.asStateFlow()
+
+    /**
+     * Obsluha potvrdila výsledek ([Zvolit číslo zařízení]): od teď se může ukázat dialog volby Z a po něm krok s
+     * certifikátem. Výsledek se zahodí (stav `Klid`).
+     */
+    fun potvrdVysledek() {
+        if (stavFlow.value is StavObnovy.Hotovo) {
+            certifikatKrokFlow.value = true
+            zrusit()
+        }
+    }
+
+    /** Krok s certifikátem skončil ([Importovat certifikát], [Později]) nebo není třeba. */
+    fun zavritCertifikatKrok() {
+        certifikatKrokFlow.value = false
+    }
 
     /** Úloha čtení souboru nebo úklidu (jen ta jde zrušit); výměna se neruší. */
     @Volatile

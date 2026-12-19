@@ -49,6 +49,9 @@ class ObnovaViewModel(private val spravce: SpravceObnovy) : ViewModel() {
 
     fun obnov() = spravce.obnov(udajeSpravne.value)
 
+    /** [Zvolit číslo zařízení]: výsledek je potvrzen, dialog volby Z se smí ukázat a po něm krok s certifikátem. */
+    fun potvrdVysledek() = spravce.potvrdVysledek()
+
     /** Zrušit, Vybrat znovu, Zpět; `false` = nejde (běží výměna). */
     fun zrusit(): Boolean {
         udajeSpravne.value = false

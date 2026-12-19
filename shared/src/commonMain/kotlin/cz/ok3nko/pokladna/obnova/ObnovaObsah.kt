@@ -36,8 +36,7 @@ import cz.ok3nko.pokladna.resources.restore_checking
 import cz.ok3nko.pokladna.resources.restore_confirm_data
 import cz.ok3nko.pokladna.resources.restore_device_hint
 import cz.ok3nko.pokladna.resources.restore_done_body
-import cz.ok3nko.pokladna.resources.restore_done_certificate
-import cz.ok3nko.pokladna.resources.restore_done_continue
+import cz.ok3nko.pokladna.resources.restore_done_choose
 import cz.ok3nko.pokladna.resources.restore_done_dropped
 import cz.ok3nko.pokladna.resources.restore_done_next
 import cz.ok3nko.pokladna.resources.restore_done_paid_qr
@@ -80,11 +79,10 @@ class ObnovaAkce(
     val onCas: (Boolean) -> Unit,
     val onObnovit: () -> Unit,
     val onZrusit: () -> Unit,
-    val onCertifikat: () -> Unit,
     val onPokracovat: () -> Unit,
 ) {
     companion object {
-        val Zadne = ObnovaAkce({}, {}, {}, {}, {}, {}, {}, {})
+        val Zadne = ObnovaAkce({}, {}, {}, {}, {}, {}, {})
     }
 }
 
@@ -274,8 +272,7 @@ private fun Hotovo(v: VysledekObnovy, akce: ObnovaAkce) {
         Text(text, style = MaterialTheme.typography.bodyMedium)
     }
     Text(stringResource(Res.string.restore_done_next), style = MaterialTheme.typography.bodyLarge)
-    PlnaAkce(stringResource(Res.string.restore_done_certificate), akce.onCertifikat)
-    SekundarniAkce(stringResource(Res.string.restore_done_continue), akce.onPokracovat)
+    PlnaAkce(stringResource(Res.string.restore_done_choose), akce.onPokracovat)
 }
 
 /** Prostředí zálohy pro řádek náhledu. */
