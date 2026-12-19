@@ -65,6 +65,21 @@ internal class BaleniZip(private val adresar: File) : BaleniZalohy {
 
     override fun rozbal(zip: ByteArray, db: ProudovyZapis): ObsahZip = bezOom { projdi(zip, db) }
 
+    override fun prvniManifest(zip: ByteArray): ByteArray? = bezOom {
+        try {
+            ZipInputStream(ByteArrayInputStream(zip)).use { z ->
+                val e = z.nextEntry
+                if (e == null || e.name != LimityZalohy.NAZEV_MANIFESTU || e.isDirectory) {
+                    null
+                } else {
+                    ctiNejvys(z, LimityZalohy.MAX_MANIFEST + 1)
+                }
+            }
+        } catch (@Suppress("SwallowedException") e: IOException) {
+            null // poškozená první položka: přísná kontrola ji odmítne s vlastním důvodem
+        }
+    }
+
     private fun projdi(zip: ByteArray, cil: ProudovyZapis?): ObsahZip {
         if (zip.size > LimityZalohy.MAX_ZIP) prilisVelka()
         try {

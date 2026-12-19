@@ -1,14 +1,11 @@
 package cz.ok3nko.pokladna.core.zaloha
 
-/** Řádek [MapaTriggeru]: trigger je pokryt pravidly validátoru, vědomě vynechán, nebo tabulka návrhu nestačí. */
+/** Řádek [MapaTriggeru]: trigger je pokryt pravidly validátoru, nebo vědomě vynechán s důvodem (třetí možnost není). */
 internal sealed interface RadekMapy {
     class Pravidla(val pravidla: List<PravidloValidatoru>) : RadekMapy
 
     /** Hlídá změnu řádku, ne stav; v převzaté DB platí dál (docs/43 kap. 2.7). */
     class Vynechano(val duvod: String) : RadekMapy
-
-    /** Tabulka v návrhu pro trigger nestačí nebo je nejasná; **nepokryto**, uvedeno ve zprávě k PR (kontrolor-eet). */
-    class Nejasne(val duvod: String) : RadekMapy
 }
 
 /**
@@ -21,11 +18,20 @@ internal object MapaTriggeru {
 
     private fun v(duvod: String): RadekMapy = RadekMapy.Vynechano(duvod)
 
-    private fun n(duvod: String): RadekMapy = RadekMapy.Nejasne(duvod)
-
     private const val NEMENNOST = "nemennost a mazání: hlídá změnu řádku, v převzaté DB platí dál"
     private const val AUDIT = "audit přechodu: stav po přechodu pokrývají pravidla stavů, audit se neověřuje"
-    private const val DETAIL = "tvar detailu události: tabulka návrhu neurčuje, které záznamy něco povolují"
+    private const val DETAIL_CERT =
+        "tvar detailu audit certifikátu: nic nepovoluje (podpis, aktivní certifikát a platnost řeší jiná pravidla)"
+    private const val DETAIL_SPOJENI =
+        "tvar detailu ověření spojení: nic nepovoluje (informativní záznam)"
+
+    /**
+     * Pravidla mimo triggery, která se po obnově řeší jinde. `NEVEROHODNY_CAS` s `potvrzeno` (potvrzení času
+     * obsluhou) se po obnově **neuznává**: potvrzení patřilo hodinám starého telefonu (Z3b).
+     */
+    val PO_OBNOVE: Map<String, String> = mapOf(
+        "udalost NEVEROHODNY_CAS s potvrzeno" to "po obnově se neuznává (Z3b)",
+    )
 
     val RADKY: Map<String, RadekMapy> = mapOf(
         "certifikat_aktivace_audit" to v(AUDIT),
@@ -70,7 +76,7 @@ internal object MapaTriggeru {
         "polozka_nemenna" to v(NEMENNOST),
         "predvolba_id_nemenne" to v(NEMENNOST),
         "predvolba_nemazat" to v(NEMENNOST),
-        "qr_po_restartu" to n(DETAIL),
+        "qr_po_restartu" to p(PravidloValidatoru.QR_PO_RESTARTU),
         "rada_identita_nemenna" to v(NEMENNOST),
         "rada_jen_plny" to p(PravidloValidatoru.DB_INFO),
         "rada_neklesa" to v(NEMENNOST),
@@ -91,22 +97,28 @@ internal object MapaTriggeru {
         "trzba_odmitnuti" to p(PravidloValidatoru.TRZBA_ODMITNUTA),
         "trzba_platba_oprava" to v(NEMENNOST),
         "trzba_potvrzena_konecna" to v(NEMENNOST),
-        "trzba_potvrzeni" to p(PravidloValidatoru.TRZBA_POTVRZENA),
+        "trzba_potvrzeni" to p(PravidloValidatoru.TRZBA_POTVRZENA, PravidloValidatoru.TRZBA_PRIJATO),
         "trzba_potvrzeni_podpis" to p(PravidloValidatoru.TRZBA_POTVRZENA),
         "trzba_shoda_cisla" to p(PravidloValidatoru.TRZBA_SHODA),
-        "trzba_storno" to p(PravidloValidatoru.STORNO_VAZBA, PravidloValidatoru.STORNO_SOUCET),
+        "trzba_storno" to p(
+            PravidloValidatoru.STORNO_VAZBA,
+            PravidloValidatoru.STORNO_SOUCET,
+            PravidloValidatoru.STORNO_TVAR,
+        ),
         "trzba_vazba_nemenna" to v(NEMENNOST),
         "trzba_vznik" to p(
             PravidloValidatoru.TRZBA_CISLO,
             PravidloValidatoru.PROSTREDI_TRZBA,
             PravidloValidatoru.DB_INFO,
+            PravidloValidatoru.CISLO_BEZ_TRZBY,
+            PravidloValidatoru.TRZBA_ID,
         ),
         "trzba_znovu_audit" to v("přechod ODMITNUTA na CEKA: výsledný stav pokrývají pravidla stavů tržby"),
         "udalost_append_only_d" to v(NEMENNOST),
         "udalost_append_only_u" to v(NEMENNOST),
-        "udalost_certifikat_detail" to n(DETAIL),
-        "udalost_certifikat_rez" to n(DETAIL),
-        "udalost_overeni_spojeni" to n(DETAIL),
+        "udalost_certifikat_detail" to v(DETAIL_CERT),
+        "udalost_certifikat_rez" to p(PravidloValidatoru.UDALOST_CERT_REZ),
+        "udalost_overeni_spojeni" to v(DETAIL_SPOJENI),
         "udalost_typ_i" to p(PravidloValidatoru.UDALOST_TYP),
         "udalost_typ_u" to p(PravidloValidatoru.UDALOST_TYP),
         "uzaverka_navaznost" to p(PravidloValidatoru.UZAVERKA_NAVAZNOST),

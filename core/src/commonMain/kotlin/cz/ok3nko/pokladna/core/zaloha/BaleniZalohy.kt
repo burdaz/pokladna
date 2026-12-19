@@ -52,6 +52,13 @@ internal interface BaleniZalohy {
      */
     fun rozbal(zip: ByteArray, db: ProudovyZapis): ObsahZip
 
+    /**
+     * Prvních nejvýš [LimityZalohy.MAX_MANIFEST] bajtů první položky `manifest.txt` **bez dalších kontrol** (třetí
+     * položka, DB, CRC dalších položek se nečtou); `null` = první položka není `manifest.txt`. Slouží ke zjištění verze
+     * formátu dřív, než přísná kontrola odmítne záloha z budoucí verze jako „neplatný formát“ (docs/43 kap. 2.7).
+     */
+    fun prvniManifest(zip: ByteArray): ByteArray?
+
     /** Platforma bez balení (iOS zatím): [podporovano] = `false`, ostatní volání jsou chyba programu. */
     object Nepodporovano : BaleniZalohy {
         override val podporovano: Boolean = false
@@ -67,6 +74,8 @@ internal interface BaleniZalohy {
         override fun rozbalDb(zip: ByteArray): ByteArray = nepodporovano()
 
         override fun rozbal(zip: ByteArray, db: ProudovyZapis): ObsahZip = nepodporovano()
+
+        override fun prvniManifest(zip: ByteArray): ByteArray? = nepodporovano()
 
         private fun nepodporovano(): Nothing = throw UnsupportedOperationException("Balení zálohy není podporováno")
     }

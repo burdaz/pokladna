@@ -4,8 +4,15 @@ import cz.ok3nko.eet.api.EetEnvironment
 
 /** Výpočet dat náhledu z manifestu a údajů zdroje (docs/43 kap. 2.8); bez textů, bez I/O. */
 internal object NahledSestaveni {
-    fun sestav(m: ManifestZalohy, u: UdajeZdroje, ted: Long, prostredi: EetEnvironment): NahledObnovy {
-        val z = (m.trezor.map { it.z } + listOfNotNull(u.pokladna?.z?.takeIf { it > 0 })).distinct().sorted()
+    fun sestav(
+        m: ManifestZalohy,
+        u: UdajeZdroje,
+        ted: Long,
+        prostredi: EetEnvironment,
+        token: TokenObnovy,
+    ): NahledObnovy {
+        // dvojice (rok, Z) z trezoru zálohy i z ciselna_rada zálohy; letošní Z vybere až Z3b (Z bez roku se nevylučuje)
+        val rady = (m.trezor.map { it.rok to it.z } + u.rady).distinct().sortedWith(compareBy({ it.first }, { it.second }))
         val varovani = buildSet {
             add(VarovaniNahledu.PRODEJE_PO_ZALOZE)
             add(VarovaniNahledu.STARY_TELEFON)
@@ -29,9 +36,10 @@ internal object NahledSestaveni {
             pocetPredvoleb = u.pocetPredvoleb,
             pocetNastaveni = u.pocetNastaveni,
             pocetCertifikatu = u.pocetCertifikatu,
-            vyloucenaZ = z,
+            vyloucenaZ = rady.map { (rok, z) -> PouzitaZ(rok, z) },
             trezorNedostupny = m.trezorStav == TrezorStavZalohy.NEDOSTUPNY,
             varovani = varovani,
+            token = token,
         )
     }
 }

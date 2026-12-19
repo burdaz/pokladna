@@ -64,6 +64,12 @@ internal object ValidatorEvidence {
         PravidloValidatoru.UZAVERKA_NAVAZNOST,
         PravidloValidatoru.VYDANA_PORADI,
         PravidloValidatoru.VYDANA_POPIS,
+        PravidloValidatoru.TRZBA_ID,
+        PravidloValidatoru.CISLO_BEZ_TRZBY,
+        PravidloValidatoru.TRZBA_PRIJATO,
+        PravidloValidatoru.STORNO_TVAR,
+        PravidloValidatoru.UDALOST_CERT_REZ,
+        PravidloValidatoru.QR_PO_RESTARTU,
     )
 
     /** Pravidla validátoru čtená počtem (pořadí kontroly). */
@@ -114,12 +120,16 @@ internal object ValidatorEvidence {
         val max = z.maxIdTrzby()
         val zCislo = if (prostredi == EetEnvironment.PRODUKCE) 1 else 0
         var od = 1L
+        var zkontrolovano = 0L
         while (od <= max) {
             val doo = od + ZdrojDb.STRANKA - 1
-            if (z.trzby(od, doo).any { !dataSedi(it, zCislo) }) return PravidloValidatoru.DATA_XML.kod
+            val radky = z.trzby(od, doo)
+            if (radky.any { !dataSedi(it, zCislo) }) return PravidloValidatoru.DATA_XML.kod
+            zkontrolovano += radky.size
             od = doo + 1
         }
-        return null
+        // každá tržba (i s id mimo rozsah 1..max) musí být zkontrolovaná; id < 1 odmítá pravidlo `trzba_id`
+        return if (zkontrolovano == z.pocetTrzeb()) null else PravidloValidatoru.TRZBA_ID.kod
     }
 
     private fun dataSedi(r: RadekTrzby, zCislo: Int): Boolean {

@@ -48,7 +48,12 @@ internal enum class PravidloValidatoru(val kod: String) {
     UDALOST_TYP("udalost_typ"),
     CERTIFIKAT_DER("certifikat_der"),
     DATA_XML("data_xml"),
-    TRZBA_PROSTREDI_Z("trzba_prostredi_z"),
+    TRZBA_ID("trzba_id"),
+    CISLO_BEZ_TRZBY("cislo_bez_trzby"),
+    TRZBA_PRIJATO("trzba_prijato"),
+    STORNO_TVAR("storno_tvar"),
+    UDALOST_CERT_REZ("udalost_cert_rez"),
+    QR_PO_RESTARTU("qr_po_restartu"),
     ;
 
     /** Pravidla s časovou mezí: dotaz dostane [ZdrojDb.porusena] mez dvakrát (`?` = `CAST(? AS INTEGER)`). */
@@ -84,6 +89,8 @@ internal class UdajeZdroje(
     val pocetPredvoleb: Long,
     val pocetNastaveni: Long,
     val pocetCertifikatu: Long,
+    /** Řady `(rok, Z)` s Z > 0 z `ciselna_rada` zálohy. */
+    val rady: List<Pair<Int, Int>>,
 ) {
     override fun toString(): String = "UdajeZdroje(trzeb=$pocetTrzeb)"
 }
@@ -115,9 +122,31 @@ internal class CteniZdroje(private val u: UlozisteDb) {
         blok: (ZdrojDb) -> T,
     ): T = u.otevriNeduveryhodnou(n, immutable, rozpocetMs).use { blok(ZdrojDb(it)) }
 
+    /**
+     * `SnimekZalohy.over` (integrita, cizí klíče, prostředí, režim) nad **zpevněným** spojením s vlastním rozpočtem
+     * [rozpocetMs]; nespotřebuje rozpočet validátoru (docs/43 kap. 2.7).
+     */
+    fun overSnimek(
+        n: NazevSouboru.Smazatelny.ObnovaTmp,
+        prostredi: cz.ok3nko.eet.api.EetEnvironment,
+        rozpocetMs: Long,
+    ) = cz.ok3nko.pokladna.core.db.SnimekZalohy.over(
+        u,
+        n,
+        prostredi,
+        cz.ok3nko.pokladna.core.db.RezimDb.PLNY,
+        null,
+    ) { jmeno -> u.otevriNeduveryhodnou(jmeno, true, rozpocetMs) }
+
     companion object {
-        /** Časový rozpočet čtení jednoho zdroje (docs/43 kap. 2.7 [D]). */
+        /** Nejmenší časový rozpočet čtení jednoho zdroje (docs/43 kap. 2.7 [D]). */
         const val ROZPOCET_MS = 60_000L
+
+        /** Jedno místo pro rozpočet: minimum [ROZPOCET_MS] + 0,5 s na každý MiB DB (512 MiB ≈ 5 min). */
+        fun rozpocet(dbBajtu: Long): Long = ROZPOCET_MS + dbBajtu / MIB * POL_SEKUNDY_MS
+
+        private const val MIB = 1024L * 1024
+        private const val POL_SEKUNDY_MS = 500L
     }
 }
 
@@ -317,7 +346,63 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
                 "SELECT count(*) FROM trzba p WHERE p.typ = 'PRODEJ' AND p.celk_trzba " +
                     "+ (SELECT coalesce(sum(s.celk_trzba), 0) FROM trzba s WHERE s.puvodni_trzba_id = p.id) " +
                     "+ (SELECT coalesce(sum(s.celk_trzba), 0) FROM trzba s WHERE s.puvodni_trzba_id IS NULL " +
-                    "AND s.typ = 'STORNO' AND s.puvodni_porad_cis = p.porad_cis) < 0",
+                    // storno bez vazby vzniklo až po prodeji (id je větší), jinak by se nemohlo na prodej odvolávat
+                    "AND s.typ = 'STORNO' AND s.puvodni_porad_cis = p.porad_cis AND s.id > p.id) < 0",
+            )
+
+            PravidloValidatoru.TRZBA_ID -> c.dotaz("SELECT count(*) FROM trzba WHERE id < 1")
+
+            PravidloValidatoru.CISLO_BEZ_TRZBY -> c.dotaz(
+                "SELECT count(*) FROM cislo_dokladu c WHERE c.stav = 'POUZITO' " +
+                    "AND NOT EXISTS (SELECT 1 FROM trzba t WHERE t.porad_cis = c.porad_cis)",
+            )
+
+            PravidloValidatoru.TRZBA_PRIJATO -> c.dotaz(
+                "SELECT count(*) FROM trzba t WHERE t.stav_eet != 'POTVRZENA' AND EXISTS (SELECT 1 " +
+                    "FROM pokus_odeslani p WHERE p.trzba_id = t.id AND p.stav = 'PRIJATO')",
+            )
+
+            PravidloValidatoru.STORNO_TVAR -> c.dotaz(
+                "SELECT count(*) FROM trzba t WHERE t.typ = 'STORNO' AND t.puvodni_trzba_id IS NULL " +
+                    "AND t.duvod_bez_vazby IS NOT NULL AND t.puvodni_porad_cis IS NOT NULL AND NOT (" +
+                    "length(CAST(t.puvodni_porad_cis AS BLOB)) = length(t.puvodni_porad_cis) AND " +
+                    "((t.duvod_bez_vazby = 'JINE_ZARIZENI' AND length(t.puvodni_porad_cis) BETWEEN 1 AND 25 " +
+                    "AND t.puvodni_porad_cis NOT GLOB '*[^0-9a-zA-Z.,:;/#_ -]*' AND t.puvodni_porad_cis != t.porad_cis " +
+                    "AND NOT EXISTS (SELECT 1 FROM trzba x WHERE x.porad_cis = t.puvodni_porad_cis) " +
+                    "AND NOT EXISTS (SELECT 1 FROM cislo_dokladu k WHERE k.porad_cis = t.puvodni_porad_cis)) " +
+                    "OR (t.duvod_bez_vazby = 'PRODEJ_NEDOSTUPNY' AND length(t.puvodni_porad_cis) = 10 " +
+                    "AND t.puvodni_porad_cis NOT GLOB '*[^0-9]*')))",
+            )
+
+            PravidloValidatoru.UDALOST_CERT_REZ -> c.dotaz(
+                "SELECT count(*) FROM udalost u WHERE (u.typ = 'CERTIFIKAT_AKTIVACE' OR (u.typ = 'CERTIFIKAT_IMPORT' " +
+                    "AND instr(u.detail, ';opakovany=1;') > 0)) AND NOT coalesce(instr(u.detail, ';pokus=') > 0 " +
+                    "AND CAST(substr(u.detail, instr(u.detail, ';pokus=') + 7) AS INTEGER) " +
+                    "<= (SELECT coalesce(max(id), 0) FROM pokus_odeslani), 0)",
+            )
+
+            PravidloValidatoru.QR_PO_RESTARTU -> c.dotaz(
+                "SELECT (SELECT count(*) FROM udalost u WHERE u.typ = 'QR_PO_RESTARTU' AND NOT (" +
+                    // zaplaceno;porad=<10 číslic>: číslo existuje a je QR
+                    "(length(u.detail) = 26 AND u.detail GLOB 'zaplaceno;porad=' || '[0-9][0-9][0-9][0-9][0-9]" +
+                    "[0-9][0-9][0-9][0-9][0-9]' AND EXISTS (SELECT 1 FROM cislo_dokladu c " +
+                    "WHERE c.porad_cis = substr(u.detail, 17) AND c.ucel = 'QR')) " +
+                    // porad=<10>;puvodni=<10>: porad je POUZITO s tržbou, puvodni je propadlé QR (NEDOKONCENO)
+                    "OR (length(u.detail) = 35 AND u.detail GLOB 'porad=' || '[0-9][0-9][0-9][0-9][0-9]" +
+                    "[0-9][0-9][0-9][0-9][0-9]' || ';puvodni=' || '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]' " +
+                    "AND EXISTS (SELECT 1 FROM cislo_dokladu c WHERE c.porad_cis = substr(u.detail, 7, 10) " +
+                    "AND c.stav = 'POUZITO') AND EXISTS (SELECT 1 FROM trzba t WHERE t.porad_cis = substr(u.detail, 7, 10)) " +
+                    "AND EXISTS (SELECT 1 FROM cislo_dokladu c WHERE c.porad_cis = substr(u.detail, -10) " +
+                    "AND c.ucel = 'QR' AND c.stav = 'PROPADLO' AND c.duvod_propadnuti = 'NEDOKONCENO')) " +
+                    // odmitnuto;puvodni=<10>
+                    "OR (length(u.detail) = 28 AND u.detail GLOB 'odmitnuto;puvodni=' || '[0-9][0-9][0-9][0-9][0-9]" +
+                    "[0-9][0-9][0-9][0-9][0-9]' AND EXISTS (SELECT 1 FROM cislo_dokladu c " +
+                    "WHERE c.porad_cis = substr(u.detail, -10) AND c.ucel = 'QR' AND c.stav = 'PROPADLO' " +
+                    "AND c.duvod_propadnuti = 'NEDOKONCENO')))) " +
+                    // nejvýš jeden závěr na číslo (puvodni): shoda s tvarem 2 a 3
+                    "+ (SELECT count(*) FROM (SELECT substr(detail, -10) AS k FROM udalost " +
+                    "WHERE typ = 'QR_PO_RESTARTU' AND (detail GLOB 'porad=*' OR detail GLOB 'odmitnuto;*') " +
+                    "GROUP BY k HAVING count(*) > 1))",
             )
 
             PravidloValidatoru.TRZBA_POTVRZENA -> c.dotaz(
@@ -417,9 +502,21 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
         .map { it.singleOrNull() ?: return null }
 
     /** Certifikáty `(otisk_sha256, hex(DER))`; DER 300 až 8192 B (CHECK), tedy hex nejvýš 16 KiB. */
-    fun certifikaty(): List<Pair<String, String>>? = c.dotaz(
-        "SELECT substr(otisk_sha256, 1, 64), substr(hex(der), 1, 16400) FROM certifikat LIMIT 50",
-    ).map { r -> (r.getOrNull(0) ?: return null) to (r.getOrNull(1) ?: return null) }
+    fun certifikaty(): List<Pair<String, String>>? {
+        val r = c.dotaz(
+            "SELECT substr(otisk_sha256, 1, 64), substr(hex(der), 1, 16400) FROM certifikat LIMIT 51",
+        )
+        if (r.size > MAX_CERTIFIKATU) return null // 51 řádků = víc než povoleno
+        return r.map { (it.getOrNull(0) ?: return null) to (it.getOrNull(1) ?: return null) }
+    }
+
+    /** Počet všech tržeb (porovnává se s počtem skutečně zkontrolovaných). */
+    fun pocetTrzeb(): Long = c.dotaz("SELECT count(*) FROM trzba").single().single()!!.toLong()
+
+    /** Řady `(rok, Z)` s Z > 0 z `ciselna_rada` zálohy (nejvýš 100). */
+    fun rady(): List<Pair<Int, Int>>? = c.dotaz(
+        "SELECT rok, zarizeni FROM ciselna_rada WHERE zarizeni > 0 ORDER BY rok, zarizeni LIMIT 100",
+    ).map { (it.getOrNull(0)?.toIntOrNull() ?: return null) to (it.getOrNull(1)?.toIntOrNull() ?: return null) }
 
     /** Největší `trzba.id` (0 bez tržeb). */
     fun maxIdTrzby(): Long = c.dotaz("SELECT coalesce(max(id), 0) FROM trzba").single().single()!!.toLong()
@@ -480,6 +577,7 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
             pocetPredvoleb = pocty[0]!!.toLong(),
             pocetNastaveni = pocty[1]!!.toLong(),
             pocetCertifikatu = pocty[2]!!.toLong(),
+            rady = checkNotNull(rady()) { "řady ciselna_rada" },
         )
     }
 
@@ -489,6 +587,9 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
 
         /** Velikost stránky čtení tržeb (rozsah id). */
         const val STRANKA = 2_000L
+
+        /** Nejvýš tolik certifikátů (jinak zdroj odmítnut). */
+        const val MAX_CERTIFIKATU = 50
 
         /** Sloupce řádku schématu: `type, name, tbl_name, sql` a příznak příliš dlouhého `sql`. */
         private const val SLOUPCU_SCHEMATU = 5

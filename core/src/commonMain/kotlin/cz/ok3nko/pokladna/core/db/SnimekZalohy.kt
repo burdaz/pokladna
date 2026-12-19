@@ -94,7 +94,9 @@ internal class SnimekZalohy(
             prostredi: EetEnvironment,
             rezim: RezimDb,
             otiskA: String?,
-        ): NalezSnimku = u.otevriJenProCteni(nazev).use { s ->
+            /** Otevření souboru: výchozí čtení jen pro čtení; obnova předá zpevněné spojení s vlastním rozpočtem. */
+            otevri: (NazevSouboru) -> CteciSpojeni = u::otevriJenProCteni,
+        ): NalezSnimku = otevri(nazev).use { s ->
             val c = CteciDb(s)
             if (!c.integrityCheck()) throw KontrolaZalohyException("integrity")
             if (s.dotaz("PRAGMA foreign_key_check").isNotEmpty()) throw KontrolaZalohyException("fk")

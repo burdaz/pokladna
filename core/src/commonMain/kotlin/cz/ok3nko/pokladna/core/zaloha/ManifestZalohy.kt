@@ -101,6 +101,14 @@ internal class ManifestZalohy(
             "odlozene_db", "trezor_stav",
         )
 
+        private val HLAVICKA = Regex("^POKLADNA-ZALOHA ([0-9]{1,9})(\n|$)")
+
+        /** Číslo verze formátu z hlavičky `POKLADNA-ZALOHA <n>` (jen prvních 40 bajtů, bez další kontroly); jinak `null`. */
+        fun verzeFormatu(bajty: ByteArray): Int? =
+            HLAVICKA.find(bajty.take(HLAVICKA_BAJTU).toByteArray().decodeToString())?.groupValues?.get(1)?.toIntOrNull()
+
+        private const val HLAVICKA_BAJTU = 40
+
         /** Přečte a ověří manifest; chyba = [ManifestNeplatnyException] (důvod je název klíče, ne hodnota). */
         fun parse(bajty: ByteArray): ManifestZalohy {
             val (hodnoty, stavy) = rozloz(radky(bajty))

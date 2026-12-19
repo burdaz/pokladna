@@ -10,14 +10,12 @@ import cz.ok3nko.pokladna.core.db.OTISKY
 import cz.ok3nko.pokladna.core.db.OtiskSchematu
 import cz.ok3nko.pokladna.core.db.PokladnaDb
 import cz.ok3nko.pokladna.core.db.RezimDb
-import cz.ok3nko.pokladna.core.db.SnimekZalohy
 import cz.ok3nko.pokladna.core.db.SouborDb
 import cz.ok3nko.pokladna.core.db.kodDb
 import cz.ok3nko.pokladna.core.platform.Hodiny
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
@@ -29,9 +27,12 @@ internal class OverenaZaloha(val manifest: ManifestZalohy, val tmp: NazevSouboru
 private class Konec(val vysledek: ObnovaVysledek<Nothing>) : RuntimeException("Obnova skončila")
 
 /**
- * [ObnovaZalohy] nad úložištěm (docs/43 kap. 2.3–2.8). Kroky: manifest a limity ze skutečných bajtů → volné místo →
- * proudové rozbalení do `….db.obnova.tmp` → SHA-256 a velikost → zpevněné čtení ([CteniZdroje]): verze, otisk celého
- * schématu → [SnimekZalohy.over] → [ValidatorEvidence] → náhled. Log: jen název kontroly a `simpleName`.
+ * [ObnovaZalohy] nad úložištěm (docs/43 kap. 2.3–2.8). Zámek i ověřená kopie jsou **jednou na úložiště a prostředí**
+ * ([ZamekUloziste]), ne na instanci. Kroky: verze formátu z manifestu → manifest a limity ze skutečných bajtů → volné
+ * místo → proudové rozbalení do `….db.obnova.tmp` → SHA-256 a velikost → zpevněné čtení ([CteniZdroje]): verze, otisk
+ * celého schématu → [cz.ok3nko.pokladna.core.db.SnimekZalohy.over] (vlastní spojení a rozpočet) →
+ * [ValidatorEvidence] (další spojení a rozpočet) → náhled. Rozpočet každého čtení odvozuje [CteniZdroje.rozpocet] od
+ * velikosti DB. Log: jen název kontroly a `simpleName`.
  */
 internal class ObnovaZalohyDb(
     private val u: UlozisteDb,
@@ -39,16 +40,15 @@ internal class ObnovaZalohyDb(
     private val hodiny: Hodiny,
     private val verzeAplikace: Int,
     private val log: Logger?,
-    /** Časový rozpočet zpevněného čtení cizího souboru; testy ho zkracují. */
-    private val rozpocetMs: Long = CteniZdroje.ROZPOCET_MS,
+    /** Testy: pevný rozpočet jednoho zpevněného čtení v ms; produkce `null` = [CteniZdroje.rozpocet] podle velikosti DB. */
+    private val rozpocetMs: Long? = null,
 ) : ObnovaZalohy {
-    private val zamek = Mutex()
+    private val stav = ZamekUloziste.pro(u, prostredi)
+    private val zamek = stav.zamek
     private val soubor = SouborDb(prostredi)
 
-    /** Poslední úspěšně ověřená kopie (pro Z3b); mění se jen pod [zamek]. */
-    @kotlin.concurrent.Volatile
-    internal var overena: OverenaZaloha? = null
-        private set
+    /** Poslední ověřená kopie (pro Z3b) pro toto úložiště a prostředí; mění se jen pod zámkem. */
+    internal val overena: OverenaZaloha? get() = stav.overena
 
     override suspend fun nacti(zip: ByteArray): ObnovaVysledek<NahledObnovy> {
         if (!u.baleni.podporovano) return ObnovaVysledek.Nepodporovano
@@ -62,22 +62,47 @@ internal class ObnovaZalohyDb(
                 k.vysledek
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
                 mapuj(e)
+            } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+                // nedostatek paměti = příliš velký soubor (společný kód nezná java.lang.OutOfMemoryError → podle názvu)
+                if (e::class.simpleName != "OutOfMemoryError") throw e
+                ObnovaVysledek.PrilisVelka
             } finally {
                 if (!ok) {
                     withContext(NonCancellable) { smazTmp() }
-                    overena = null
+                    stav.overena = null
                 }
             }
+        }
+    }
+
+    override suspend fun overitKopii(token: TokenObnovy): ObnovaVysledek<Unit> = zamek.withLock {
+        try {
+            withContext(Dispatchers.IO) { overKopii(token) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            mapuj(e)
         }
     }
 
     override suspend fun uklid() {
         zamek.withLock {
             withContext(NonCancellable + Dispatchers.IO) {
-                overena = null
+                stav.overena = null
                 smazTmp()
             }
         }
+    }
+
+    /** Znovu spočítá SHA-256 a velikost kopie proti manifestu; neshoda nebo cizí token = kopie se zahodí. */
+    private fun overKopii(token: TokenObnovy): ObnovaVysledek<Unit> {
+        val o = stav.overena
+        if (o == null || o !== token.overena) return ObnovaVysledek.NeplatnyFormat("token")
+        val otisk = u.baleni.otiskSouboru(o.tmp)
+        if (otisk.sha256 == o.manifest.dbSha256 && otisk.bajtu == o.manifest.dbBajtu) return ObnovaVysledek.Ok(Unit)
+        stav.overena = null
+        smazTmp()
+        return ObnovaVysledek.NeplatnyFormat("sha")
     }
 
     private fun smazTmp() {
@@ -93,8 +118,11 @@ internal class ObnovaZalohyDb(
     @Suppress("ThrowsCount") // každá kontrola vstupu má svůj výsledek
     private fun nactiPodZamkem(zip: ByteArray): ObnovaVysledek<NahledObnovy> {
         smazTmp()
-        overena = null
+        stav.overena = null
         val baleni = u.baleni
+        // 0) verze formátu z manifestu dřív než přísná kontrola: budoucí formát (i s jinou strukturou ZIPu) = novější verze
+        val verzeFormatu = baleni.prvniManifest(zip)?.let(ManifestZalohy::verzeFormatu)
+        if (verzeFormatu != null && verzeFormatu > LimityZalohy.VERZE_FORMATU) konec(ObnovaVysledek.NovejsiVerze)
         // 1) celý ZIP: přesné položky, limity z reálných bajtů, CRC; SHA-256 DB pro porovnání s manifestem
         val prohlidka = baleni.zkontroluj(zip)
         val manifest = ManifestZalohy.parse(prohlidka.manifest)
@@ -114,32 +142,43 @@ internal class ObnovaZalohyDb(
         if (zapsano.db.sha256 != manifest.dbSha256 || zapsano.db.bajtu != manifest.dbBajtu) {
             konec(ObnovaVysledek.NeplatnyFormat("sha"))
         }
-        // 4) zpevněné čtení: verze, otisk schématu, pak integrita a validátor
-        val nahled = CteniZdroje(u).otevri(soubor.obnovaTmp, immutable = true, rozpocetMs = rozpocetMs) { z ->
-            over(z, manifest)
+        // 4) zpevněné čtení, každý krok na vlastním spojení a s vlastním rozpočtem
+        val rozpocet = rozpocetMs ?: CteniZdroje.rozpocet(manifest.dbBajtu)
+        val cteni = CteniZdroje(u)
+        cteni.otevri(soubor.obnovaTmp, immutable = true, rozpocetMs = rozpocet) { z -> overSchema(z, manifest) }
+        overIntegritu(cteni, rozpocet)
+        val overena = OverenaZaloha(manifest, soubor.obnovaTmp)
+        val nahled = cteni.otevri(soubor.obnovaTmp, immutable = true, rozpocetMs = rozpocet) { z ->
+            validuj(z, manifest, TokenObnovy(overena))
         }
-        overena = OverenaZaloha(manifest, soubor.obnovaTmp)
+        stav.overena = overena
         return ObnovaVysledek.Ok(nahled)
     }
 
-    @Suppress("ThrowsCount")
-    private fun over(z: ZdrojDb, manifest: ManifestZalohy): NahledObnovy {
+    /** Verze a otisk celého schématu před čímkoli dalším; starší schéma se jen rozpozná (migrace patří do Z3b). */
+    private fun overSchema(z: ZdrojDb, manifest: ManifestZalohy) {
         val verze = z.verze() ?: konec(ObnovaVysledek.KontrolaSelhala("verze"))
         if (verze != manifest.schema) konec(ObnovaVysledek.KontrolaSelhala("verze"))
         if (verze > PokladnaDb.Schema.version) konec(ObnovaVysledek.NovejsiVerze)
         val schema = z.schema() ?: konec(ObnovaVysledek.KontrolaSelhala("schema"))
-        // otisk celého schématu před čímkoli dalším; neznámá verze nemá otisk = neshoda
+        // neznámá verze nemá otisk = neshoda
         if (OtiskSchematu.overCizi(schema, verze, OTISKY) != null) konec(ObnovaVysledek.KontrolaSelhala("schema"))
         if (verze < PokladnaDb.Schema.version) konec(ObnovaVysledek.StarsiSchema(verze))
+    }
+
+    private fun overIntegritu(cteni: CteniZdroje, rozpocet: Long) {
         try {
-            SnimekZalohy.over(u, soubor.obnovaTmp, prostredi, RezimDb.PLNY, null)
+            cteni.overSnimek(soubor.obnovaTmp, prostredi, rozpocet)
         } catch (e: KontrolaZalohyException) {
             val jine = e.kontrola == "prostredi"
             konec(if (jine) ObnovaVysledek.JineProstredi else ObnovaVysledek.KontrolaSelhala(e.kontrola))
         }
+    }
+
+    private fun validuj(z: ZdrojDb, manifest: ManifestZalohy, token: TokenObnovy): NahledObnovy {
         val kontext = KontextValidace(prostredi, manifest.vytvoreno, hodiny.ted())
         ValidatorEvidence.over(z, kontext)?.let { konec(ObnovaVysledek.KontrolaSelhala("validator_$it")) }
-        return NahledSestaveni.sestav(manifest, z.udaje(), hodiny.ted(), prostredi)
+        return NahledSestaveni.sestav(manifest, z.udaje(), hodiny.ted(), prostredi, token)
     }
 
     private fun novejsiAplikace(m: ManifestZalohy) = verzeAplikace > 0 && m.aplikace > verzeAplikace

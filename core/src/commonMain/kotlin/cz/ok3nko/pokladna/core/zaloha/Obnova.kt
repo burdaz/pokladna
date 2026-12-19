@@ -21,7 +21,18 @@ interface ObnovaZalohy {
      */
     suspend fun nacti(zip: ByteArray): ObnovaVysledek<NahledObnovy>
 
-    /** Smaže dočasnou kopii a její pomocné soubory (jen pod zámkem; nikdy nemaže DB ani odložené soubory). */
+    /**
+     * Před použitím ověřené kopie (Z3b): znovu spočítá SHA-256 a velikost `….obnova.tmp` a porovná je s manifestem;
+     * [token] musí být z posledního úspěšného [nacti] (jiný nebo zastaralý = [ObnovaVysledek.NeplatnyFormat]`("token")`).
+     * Při neshodě se kopie zahodí. Volá se těsně před přípravou a výměnou, ne dřív.
+     */
+    suspend fun overitKopii(token: TokenObnovy): ObnovaVysledek<Unit>
+
+    /**
+     * Smaže dočasnou kopii a její pomocné soubory (jen pod zámkem; nikdy nemaže DB ani odložené soubory). **Volá
+     * ho `shared`:** při startu aplikace (zbytek po pádu), při [Zrušit] na náhledu, při opuštění obrazovky obnovy bez
+     * dokončení a po dokončení nebo selhání obnovy. Kopie obsahuje nešifrovaná data, nesmí zůstat ležet.
+     */
     suspend fun uklid()
 
     companion object {
@@ -83,6 +94,19 @@ enum class VarovaniNahledu {
     QR_PROPADNE,
 }
 
+/**
+ * Token ověřené kopie DB ze zálohy (vydává [ObnovaZalohy.nacti] v [NahledObnovy.token]); předává se zpět do
+ * [ObnovaZalohy.overitKopii]. Neprůhledný, `toString` nic nevypíše.
+ */
+class TokenObnovy internal constructor(internal val overena: OverenaZaloha) {
+    override fun toString(): String = "TokenObnovy"
+}
+
+/** Dvojice `(rok, Z)`: číslo zařízení Z, které zálohovaný telefon v daném roce použil (nesmí se použít znovu). */
+class PouzitaZ(val rok: Int, val z: Int) {
+    override fun toString(): String = "PouzitaZ($rok, $z)"
+}
+
 /** Údaje prodejce ze zálohy. **Celé IBAN a údaje jsou jen zde**; [toString] je nevypíše. */
 class NahledProdejce(val jmeno: String, val ico: String?, val adresa: String, val iban: String?) {
     override fun toString(): String = "NahledProdejce"
@@ -105,8 +129,10 @@ class NahledQr(val poradCis: String, val castkaQr: Long, val celkem: Long) {
  *
  * @param idZalohy `id` z manifestu (rozpozná opakovanou obnovu)
  * @param vytvoreno čas zálohy, epoch s; [stariS] = stáří vůči času telefonu (nezáporné)
- * @param vyloucenaZ čísla zařízení Z, která zálohovaný telefon letos použil (`trezor=` z manifestu a Z pokladny v DB):
- *   Z3b je vyloučí z volby nového Z; [trezorNedostupny] = trezor při záloze nebyl dostupný, vyloučení je neúplné
+ * @param vyloucenaZ dvojice `(rok, Z)` z trezoru zálohy (`trezor=`) i z `ciselna_rada` zálohy (Z > 0). Z3b z nich
+ *   při volbě nového Z vyloučí ty z **letošního** roku; [trezorNedostupny] = trezor při záloze nebyl dostupný, vyloučení
+ *   je neúplné
+ * @param token ověřená kopie pro [ObnovaZalohy.overitKopii]
  * @param varovani varování náhledu; vždy [VarovaniNahledu.PRODEJE_PO_ZALOZE] a [VarovaniNahledu.STARY_TELEFON]
  */
 class NahledObnovy(
@@ -127,9 +153,10 @@ class NahledObnovy(
     val pocetPredvoleb: Long,
     val pocetNastaveni: Long,
     val pocetCertifikatu: Long,
-    val vyloucenaZ: List<Int>,
+    val vyloucenaZ: List<PouzitaZ>,
     val trezorNedostupny: Boolean,
     val varovani: Set<VarovaniNahledu>,
+    val token: TokenObnovy,
 ) {
     override fun toString(): String = "NahledObnovy(trzeb=$pocetTrzeb)"
 }

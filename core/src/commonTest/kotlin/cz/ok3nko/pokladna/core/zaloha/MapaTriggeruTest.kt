@@ -42,18 +42,17 @@ class MapaTriggeruTest {
                 }
 
                 is RadekMapy.Vynechano -> assertTrue(radek.duvod.isNotBlank(), "$trigger: chybí důvod")
-
-                is RadekMapy.Nejasne -> assertTrue(radek.duvod.isNotBlank(), "$trigger: chybí důvod")
             }
         }
     }
 
+    /** Typ „nejasné“ neexistuje: mapa vynutí rozhodnutí (pravidlo, nebo vynechání s důvodem). */
     @Test
-    fun nejasneTriggeryJsouVyjmenovane() {
-        val nejasne = MapaTriggeru.RADKY.filterValues { it is RadekMapy.Nejasne }.keys
-        assertEquals(
-            setOf("qr_po_restartu", "udalost_certifikat_detail", "udalost_certifikat_rez", "udalost_overeni_spojeni"),
-            nejasne,
-        )
+    fun udalostiSTvaremDetailuMajiRozhodnuti() {
+        assertTrue(MapaTriggeru.RADKY.getValue("qr_po_restartu") is RadekMapy.Pravidla)
+        assertTrue(MapaTriggeru.RADKY.getValue("udalost_certifikat_rez") is RadekMapy.Pravidla)
+        assertTrue(MapaTriggeru.RADKY.getValue("udalost_certifikat_detail") is RadekMapy.Vynechano)
+        assertTrue(MapaTriggeru.RADKY.getValue("udalost_overeni_spojeni") is RadekMapy.Vynechano)
+        assertTrue(MapaTriggeru.PO_OBNOVE.keys.any { "NEVEROHODNY_CAS" in it }, "potvrzení času se po obnově neuznává")
     }
 }
