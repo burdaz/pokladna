@@ -101,8 +101,9 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [x] **Záloha, vytvoření (Z1, 19. 12. 2026, `41` v3)**: ZIP s úplnou kopií DB a manifestem, karta „Záloha“ na obrazovce Export a záloha, nabídka „Zálohovat teď?“ po uzávěrce, uložení se zpětnou kontrolou, sdílení s kartou „Dorazila?“, úklid při startu. **Obnova zbývá (Z2 doslání, Z3 celá obnova, `43`); ostrý provoz až po Z3**
 - [ ] Připomenutí ročního exportu a export uzávěrek, EX1b (`40` kap. 5)
 - [ ] **PR D záloha a obnova** (`35`): záloha nešifrovaná, verzovaný formát, obnova jako nedůvěryhodný vstup; navazuje roční mazání (odloženo s PR D)
-- [ ] **Nastavení › O aplikaci** (`42` B3, schváleno 19. 12. 2026): verze, nahlášení chyby, zásady soukromí (kopie `PRIVACY.md`, shodu hlídá `PribaleneTextyTest`) a licence knihoven; hotové v kódu, čeká na PR
-- [ ] **Nastavení: výměna certifikátu → údaje pokladny → oznámení** (`44`, schváleno 19. 12. 2026, tři PR): výměna certifikátu hotová v kódu, čeká na PR; pak oprava jednotky a ID pokladny, pak žádost o `POST_NOTIFICATIONS`
+- [x] **Nastavení › O aplikaci** (19. 12. 2026, `42` B3): verze, nahlášení chyby, zásady soukromí (kopie `PRIVACY.md`, shodu hlídá `PribaleneTextyTest`) a licence knihoven
+- [x] **Nastavení: výměna certifikátu (#123), údaje pokladny (#125), oznámení (#127)** (19. 12. 2026, `44`)
+- [x] **Drobnosti před zveřejněním** (19. 12. 2026, `42` B-D5, B-D6): zápis pádu do lokálního logu (Android), odebrání oprávnění Bluetooth
 - [ ] **REQ 22 kombinovaná platba** (hotově + QR; zrušení po převzetí hotovosti podle `25` kap. 5.3 T2b)
 - [ ] **C2 historie** (`38`) a **C3-REQ23 vratka bez vazby**: varování nad nastavitelnou částkou (výchozí 1 000 Kč) – běží
 
