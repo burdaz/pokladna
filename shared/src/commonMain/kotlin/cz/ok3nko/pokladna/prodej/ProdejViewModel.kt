@@ -92,7 +92,7 @@ data class ProdejUiState(
     val predvolbyVse: Boolean = false,
     /** Tlačítko „Nastavit čas“ a/nebo návod (docs/36 kap. 2.1). */
     val nastaveniCasu: NastaveniCasuUi = NastaveniCasuUi.Zadne,
-    /** Tlačítko QR se ukazuje jen v playgroundu (v PRODUKCI až po stráži `zrusQr` v core, docs/36 kap. 1.1). */
+    /** Tlačítko QR je vidět (v playgroundu i v PRODUKCI; v DI `true`, vypínač je `QR_V_PRODUKCI` v core). */
     val qrZapnuto: Boolean = false,
     /** „Zkusit zapsat značku“ právě běží (karta `ZNACKA`). */
     val znackaBezi: Boolean = false,
@@ -155,7 +155,7 @@ class ProdejViewModel(
     private val nastaveni: NastaveniProdeje,
     private val logger: Logger? = null,
     spoustec: SpousteciNastaveni? = null,
-    /** QR jen v PLAYGROUNDU (podle prostředí otevřené DB); v PRODUKCI až po stráži `zrusQr` v core. */
+    /** Zobrazení tlačítka QR; DI předává `true` (i v PRODUKCI). Při vypnutém `QR_V_PRODUKCI` rezervaci odmítne core. */
     private val qrZapnuto: Boolean = false,
     /** Popis položky zadané jen částkou, když ho prodejce nemá (text z Compose resources, docs/06 kap. 5.3). */
     private val vychoziPopisZdroj: suspend () -> String = { "" },
@@ -580,7 +580,7 @@ class ProdejViewModel(
 
             is ProdejVysledek.RezervaceExistuje -> hlaska(HlaskaQr.RezervaceExistuje)
 
-            // jediný zdroj u rezervace je zákaz QR v PRODUKCI (zavřená brána B-2 by vracela totéž)
+            // jediný zdroj u rezervace je vypnutý `QR_V_PRODUKCI` (zavřená brána B-2 by vracela totéž)
             ProdejVysledek.ProstrediNepovoleno -> hlaska(HlaskaQr.NedostupnaVProdukci)
 
             else -> hlaska(HlaskaQr.Chyba(v.naChybu()))

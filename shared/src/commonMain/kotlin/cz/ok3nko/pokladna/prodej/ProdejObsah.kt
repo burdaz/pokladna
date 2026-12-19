@@ -534,7 +534,7 @@ private fun HlavniAkce(uiState: ProdejUiState, akce: ProdejAkce) {
         modifier = Modifier.fillMaxWidth().padding(bottom = rozmery.mezera),
         horizontalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
-        // QR jen v playgroundu (TODO U10a: v PRODUKCI skryté, dokud nebude dialog klonu pro RESTART_RADY)
+        // QR v playgroundu i v PRODUKCI (od 19. 12. 2026); skrytí řídí `qrZapnuto`
         if (uiState.qrZapnuto) {
             OutlinedButton(
                 onClick = akce.qr.onQr,

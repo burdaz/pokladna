@@ -162,8 +162,8 @@ sealed interface ProdejVysledek<out T> {
      *   povolen). Jediná výjimka je stisk „Zaplaceno“ při trvajícím `RESTART_RADY` (`zaplacenoQr` vrátí `RestartRady`
      *   a zapíše jen záznam stisku; onboarding U10a); `zaevidujPropadlouQr` pak vrátí toto, `odmitniPropadlouQr`
      *   projde;
-     * - QR platba v PRODUKCI vypnutá (`PolitikaProstredi.QR_V_PRODUKCI`, autor 16. 12. 2026): jen `rezervujQr` vrátí
-     *   toto před transakcí; existující rezervaci jde dál zaplatit, zaevidovat, zrušit i odmítnout.
+     * - vypínač QR v PRODUKCI (`PolitikaProstredi.QR_V_PRODUKCI`, od 19. 12. 2026 zapnuto): při vypnutí jen
+     *   `rezervujQr` vrátí toto před transakcí; existující rezervaci jde dál zaplatit, zaevidovat, zrušit i odmítnout.
      */
     data object ProstrediNepovoleno : ProdejVysledek<Nothing>
 

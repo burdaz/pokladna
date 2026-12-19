@@ -486,7 +486,7 @@ ocekavej 1 "Z18 branaB2OtevrenaPro v odesílači" "$(vzorekCesta eet/src/commonM
 ocekavej 1 "Z18 overeniPovolenoPro mimo testy" "$(vzorekCesta $K/overeni/A.kt 'PolitikaProstredi.overeniPovolenoPro(p, true, true)')"
 ocekavej 1 "Z18 qrZakazanoPro mimo testy" "$(vzorekCesta $K/prodej/A.kt 'PolitikaProstredi.qrZakazanoPro(p, true)')"
 ocekavej 1 "Z18 QR_V_PRODUKCI mimo PolitikaProstredi" "$(vzorekCesta $K/prodej/A.kt 'if (PolitikaProstredi.QR_V_PRODUKCI) x()')"
-ocekavej 0 "Z18 QR_V_PRODUKCI v PolitikaProstredi" "$(vzorekCesta $K/fronta/PolitikaProstredi.kt 'internal const val QR_V_PRODUKCI = false')"
+ocekavej 0 "Z18 QR_V_PRODUKCI v PolitikaProstredi" "$(vzorekCesta $K/fronta/PolitikaProstredi.kt 'internal const val QR_V_PRODUKCI = true')"
 ocekavej 0 "Z18 vytvor ve FrontaEet"     "$(vzorekCesta $K/fronta/FrontaEet.kt 'p.odesilace.vytvor(prostredi)')"
 ocekavej 1 "Z18 vytvor v PokladnaCore"   "$(vzorekCesta $K/PokladnaCore.kt 'eet.odesilace.vytvor(prostredi)')"
 ocekavej 0 "Z18 klasifikace se zdrojem"  "$(vzorekCesta $K/fronta/FrontaEet.kt 'val v = Klasifikace.vyhodnot(o, z.uuidZpravy, core.prostredi, podpisOveren)')"

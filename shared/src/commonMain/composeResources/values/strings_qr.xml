@@ -51,7 +51,7 @@
     <string name="qr_err_account_invalid">Uložený účet nelze použít. Opravte ho v nastavení prodejce, nebo QR platbu zrušte.</string>
     <string name="qr_err_build">QR kód se nepodařilo sestavit. QR platbu zrušte a zkuste to znovu.</string>
     <string name="qr_err_read">Údaje QR platby se nepodařilo načíst. Zkuste to znovu.</string>
-    <string name="qr_err_not_open">QR už neplatí. Neplaťte podle něj a vraťte se do prodeje.</string>
+    <string name="qr_err_not_open">QR už neplatí. Neplaťte podle něj a vraťte se do prodeje. Pokud jste už stiskli Zaplaceno, zkontrolujte nejdřív Poslední tržbu.</string>
     <string name="sale_saved_title">Tržba uložena</string>
     <string name="sale_saved_text">Tržba je uložená a odešle se do EET. Otevřete její potvrzení.</string>
     <string name="sale_saved_open">Zobrazit potvrzení</string>
