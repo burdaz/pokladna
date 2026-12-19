@@ -136,6 +136,24 @@ class ObnovaViewModelTest {
     }
 
     @Test
+    fun ibanVTelefonuKterySeNepodariloNacistJeVarovani() = testVm {
+        val obnova = FakeObnovaPristup()
+        val soubory = FakeSouboryExportu().also { it.cteni = { CteniSouboru.Ok(byteArrayOf(1)) } }
+        val spravce = novySpravce(this, obnova, soubory, FakeObnovaRelace())
+        val jadro = cz.ok3nko.pokladna.jadro.FakeJadro()
+        jadro.nastaveni.cteni = cz.ok3nko.pokladna.core.prodej.ProdejVysledek.Chyba("x")
+        val vm = ObnovaViewModel(spravce, cz.ok3nko.pokladna.jadro.FakeZdroj(jadro))
+        vm.vybrano(umisteni())
+        runCurrent()
+        assertTrue(vm.stav.value.ibanNenacten)
+        assertEquals(null, vm.stav.value.soucasnyIban)
+        // bez otevřeného jádra (telefon bez DB) se nic nehlásí
+        val bezJadra = ObnovaViewModel(spravce, cz.ok3nko.pokladna.jadro.FakeZdroj())
+        runCurrent()
+        assertFalse(bezJadra.stav.value.ibanNenacten)
+    }
+
+    @Test
     fun uiNevypisujeUdajeZalohy() = testVm {
         val p = Prostredi(this)
         p.vm.vybrano(umisteni())

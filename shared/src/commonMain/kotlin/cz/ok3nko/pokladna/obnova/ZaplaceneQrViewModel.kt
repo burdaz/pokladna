@@ -10,8 +10,7 @@ import cz.ok3nko.pokladna.core.zaloha.ZaplacenaQr
 import cz.ok3nko.pokladna.jadro.Odpoved
 import cz.ok3nko.pokladna.jadro.ProdejRelace
 import cz.ok3nko.pokladna.jadro.StavJadra
-import cz.ok3nko.pokladna.jadro.StavProdeje
-import cz.ok3nko.pokladna.jadro.TypOperace
+import cz.ok3nko.pokladna.jadro.VysledekZaevidovani
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -94,7 +93,6 @@ class ZaplaceneQrViewModel(
         viewModelScope.launch {
             zdroj.stav.flatMapLatest { s -> seznam(s) }.collect { p -> lok.update { it.copy(polozky = p) } }
         }
-        viewModelScope.launch { relace.stav.collect { s -> prijmi(s) } }
     }
 
     private fun seznam(s: StavJadra): Flow<List<ZaplacenaQr>> =
@@ -102,21 +100,6 @@ class ZaplaceneQrViewModel(
             l.filterIsInstance<UpozorneniPriOtevreni.ZaplacenaQrPoObnove>()
                 .map { ZaplacenaQr(it.poradCis, it.castka, it.cas) }
         } ?: flowOf(emptyList())
-
-    /** Výsledek „Zaevidovat“ z relace: seznam se čte znovu z DB, hláška podle výsledku. */
-    private fun prijmi(s: StavProdeje) {
-        val hlaska = when {
-            s is StavProdeje.Hotovo && s.typ == TypOperace.QR_PO_OBNOVE_ZAEVIDOVANA -> null
-
-            s is StavProdeje.Selhal && s.typ == TypOperace.QR_PO_OBNOVE_ZAEVIDOVANA -> hlaskaSelhani(s.vysledek)
-
-            // výjimka nebo ztracený výsledek: tržba mohla vzniknout; Prodej nabídne „Ověřit znovu“
-            s is StavProdeje.Nejasny && s.typ == TypOperace.QR_PO_OBNOVE_ZAEVIDOVANA -> HlaskaQrPoObnove.NEOVERENO
-
-            else -> return
-        }
-        lok.update { it.copy(prace = null, hlaska = hlaska) }
-    }
 
     private fun hlaskaSelhani(v: ProdejVysledek<Any?>): HlaskaQrPoObnove = when (v) {
         ProdejVysledek.RezervaceNeplatna -> HlaskaQrPoObnove.VYRIZENO
@@ -134,8 +117,28 @@ class ZaplaceneQrViewModel(
     /** „Zaevidovat“: platba přišla; tržba vznikne s časem stisku z původního telefonu. */
     fun zaevidovat(q: ZaplacenaQr) {
         if (!rezervuj(q.poradCis)) return
-        if (!relace.zaevidujQrPoObnove(q.poradCis, Halere(q.castka), q.cas)) {
-            lok.update { it.copy(prace = null, hlaska = HlaskaQrPoObnove.OBSAZENO) }
+        viewModelScope.launch {
+            // výsledek se bere z odpovědi relace, ne ze stavu: `NeverohodnyCas` převezme karta času a stav hned uvolní
+            val hlaska = try {
+                when (val o = relace.zaevidujQrPoObnove(q.poradCis, Halere(q.castka), q.cas)) {
+                    is Odpoved.Obsazeno -> HlaskaQrPoObnove.OBSAZENO
+
+                    is Odpoved.Hotova -> when (val v = o.hodnota) {
+                        is VysledekZaevidovani.Hotovo -> null
+
+                        is VysledekZaevidovani.Selhalo -> hlaskaSelhani(v.vysledek)
+
+                        // výjimka nebo ztracený výsledek: tržba mohla vzniknout; Prodej nabídne „Ověřit znovu“
+                        VysledekZaevidovani.Nejasne -> HlaskaQrPoObnove.NEOVERENO
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                logger?.w { "zaplacene qr zaevidovani vyjimka=${e::class.simpleName}" }
+                HlaskaQrPoObnove.NEOVERENO
+            }
+            lok.update { it.copy(prace = null, hlaska = hlaska) }
         }
     }
 

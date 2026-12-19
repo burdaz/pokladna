@@ -45,6 +45,15 @@ class ObnovaVstupTest {
     }
 
     @Test
+    fun dialogVolbyZSePotlacujeJenNaTraseObnovySVysledkem() {
+        assertTrue(jeDialogPotlacen(naTraseObnovy = true, obnova = hotovo))
+        // po zániku Activity je zásobník jinde (Start, Prodej): dialog se ukáže, i když správce výsledek ještě drží
+        assertFalse(jeDialogPotlacen(naTraseObnovy = false, obnova = hotovo))
+        assertFalse(jeDialogPotlacen(naTraseObnovy = true, obnova = StavObnovy.Klid))
+        assertFalse(jeDialogPotlacen(naTraseObnovy = true, obnova = StavObnovy.Obnovuje))
+    }
+
+    @Test
     fun zKartyZalohySeNevraciNikdy() {
         listOf(StartStav.Prodej, StartStav.Onboarding, StartStav.Nacitam).forEach { start ->
             assertFalse(mamSeVratitNaStart(VstupObnovy.OBNOVA_Z_KARTY, start, StavObnovy.Klid))

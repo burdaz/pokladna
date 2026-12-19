@@ -1,9 +1,13 @@
+@file:OptIn(JenProTesty::class)
+
 package cz.ok3nko.pokladna.obnova
 
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.prodej.DuvodBlokaceProdeje
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.core.testovani.JenProTesty
+import cz.ok3nko.pokladna.core.testovani.TestovaciTovarny
 import cz.ok3nko.pokladna.core.zaloha.ZaplacenaQr
 import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
@@ -13,13 +17,20 @@ import cz.ok3nko.pokladna.jadro.StavProdeje
 import cz.ok3nko.pokladna.jadro.TypOperace
 import cz.ok3nko.pokladna.jadro.polozka
 import cz.ok3nko.pokladna.jadro.testVm
+import cz.ok3nko.pokladna.predvolby.NactenePredvolby
+import cz.ok3nko.pokladna.predvolby.PredvolbyZdroj
+import cz.ok3nko.pokladna.prodej.NastaveniProdeje
+import cz.ok3nko.pokladna.prodej.ProdejViewModel
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 /**
@@ -93,6 +104,56 @@ class ZaplaceneQrViewModelTest {
         runCurrent()
         assertEquals(emptyList(), p.jadro.prodej.poObnoveZaevidovana)
         assertEquals(1, p.vm.stav.value.polozky.size)
+    }
+
+    /** `ProdejViewModel` nad toutéž relací: `NeverohodnyCas` převezme do karty času a stav hned uvolní (`novy`). */
+    private fun TestScope.prodejNadRelaci(p: Prostredi) = ProdejViewModel(
+        p.zdroj,
+        p.relace,
+        object : PredvolbyZdroj {
+            override val predvolby: StateFlow<NactenePredvolby> =
+                MutableStateFlow(NactenePredvolby(emptyList(), true))
+        },
+        object : NastaveniProdeje {},
+        qrZapnuto = true,
+        vychoziPopisZdroj = { "Zboží" },
+        hodiny = { 1_800_000_000L },
+    )
+
+    @Test
+    fun neverohodnyCasKartaSeOdblokujePoPotvrzeniCasuAZaevidovaniProjde() = testVm {
+        val p = Prostredi(this, listOf(qr()))
+        val prodej = prodejNadRelaci(p)
+        p.jadro.prodej.blokaceCasu = TestovaciTovarny.neverohodnyCas()
+        p.vm.zaevidovat(qr())
+        runCurrent()
+        // výsledek přišel odpovědí, i když ho Prodej hned uvolnil: karta ukáže „potvrďte čas“ a není zablokovaná
+        assertEquals(HlaskaQrPoObnove.CAS, p.vm.stav.value.hlaska)
+        assertNull(p.vm.stav.value.prace)
+        assertEquals(StavProdeje.Volny, p.relace.stav.value)
+        assertNotNull(prodej.uiState.value.cas.karta)
+        assertEquals(emptyList(), p.jadro.prodej.poObnoveZaevidovana)
+
+        // po potvrzení času (hodiny „opravené“) Zaevidovat projde
+        p.jadro.prodej.blokaceCasu = null
+        p.vm.zaevidovat(qr())
+        runCurrent()
+        assertEquals(listOf("2810000007"), p.jadro.prodej.poObnoveZaevidovana)
+        assertNull(p.vm.stav.value.hlaska)
+        assertEquals(0, p.vm.stav.value.polozky.size)
+    }
+
+    @Test
+    fun neevidovatPoNeverohodnemCaseJeNezavisleOdKarteCasu() = testVm {
+        val p = Prostredi(this, listOf(qr()))
+        prodejNadRelaci(p)
+        p.jadro.prodej.blokaceCasu = TestovaciTovarny.neverohodnyCas()
+        // „Neevidovat“ čas nekontroluje (nevytváří tržbu): projde i s nevěrohodnými hodinami
+        p.vm.odmitnout("2810000007")
+        runCurrent()
+        assertEquals(listOf("2810000007"), p.jadro.prodej.poObnoveOdmitnuta)
+        assertEquals(0, p.vm.stav.value.polozky.size)
+        assertNull(p.vm.stav.value.prace)
     }
 
     @Test

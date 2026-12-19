@@ -169,7 +169,7 @@ e  po úspěšném otevření smazat pred-obnovou
 - **Varování:**
   - „Prodeje po {datum a čas zálohy} v záloze nejsou. **Pokud je starý telefon nestihl odeslat, aplikace je už neodešle.**“
   - „Na starém telefonu přestaňte prodávat.“
-  - QR: „Číslo {číslo} propadne. Pokud zákazník zaplatil a starý telefon platbu nezaevidoval, zaevidujte ji po obnově. Nabídne-li ji karta na obrazovce Prodej, použijte jen kartu.“ (Z3c; dřívější znění „běžným prodejem“ vedlo ke dvojímu zaevidování.)
+  - QR: „Číslo {číslo} propadne. Pokud zákazník zaplatil a starý telefon platbu nezaevidoval, zaevidujte ji po obnově novým QR prodejem na stejnou částku. Nabídne-li ji karta na obrazovce Prodej, použijte jen kartu.“ (Z3c; dřívější znění „běžným prodejem“ vedlo ke dvojímu zaevidování.)
   - Časy: „{n} záznamů má čas pozdější než záloha (nejpozději {datum a čas}). Starý telefon měl nejspíš špatně nastavené hodiny.“
 - **Čas telefonu (Q1 A):** je-li `casTelefonuDoUvahy`, náhled ukáže čas zálohy i čas tohoto telefonu a povinnou otázku „Je čas tohoto telefonu správný?“. Kladná odpověď = `potvrdCasTelefonu(token)`; bez ní [Obnovit] nejde.
 - Obsluha zaškrtne „Údaje a číslo účtu jsou správné“; teprve pak jde [Obnovit].
@@ -338,6 +338,8 @@ Odhad je hrubý, v jednotkách `40` (EX1a = 3 d). Kalendář určí hlavně revi
 **Podmínka Z3c:** `RelaceDb` musí po **každém** výsledku obnovy (i po zrušení a chybě, `ObnovaVysledek.NelzeObnovit.instanceZavrena`) zahodit jádro (`PokladnaCore`) a otevřít ho znovu, protože obnova od kroku 4 instanci zavírá. Zaplacené QR po obnově (`obnova.zaplacene_qr`) se vyřizují `ProdejService.zaevidujQrPoObnove` / `odmitniQrPoObnove` (jedna transakce: nové číslo, `dat_trzby` = čas stisku, částky a položky, audit `OPRAVA_PLATBY` s prefixem `obnova;`, rozhodnuto autorem 19. 12. 2026, kap. 8; `QR_PO_RESTARTU` trigger dovoluje jen `NEDOKONCENO`, prefix není oprávnění ke změně platby).
 
 Stav po Z3b: `obnova.vylouceno` (jen PRODUKCE; `rok:Z` ze zálohy a Z pokladny zálohy v roce obnovy, slučuje se) a `obnova.neuplna` (rok obnovy; platí v roce obnovy a v roce po něm) řídí volbu Z i založení řady (`RESTART_RADY`); `obnova.zaplacene_qr` nese zaplacené QR před restartem řady (`číslo|částka|čas`), `PokladnaCore.zaplaceneQrPoObnove` (čtení), upozornění `UpozorneniPriOtevreni.ZaplacenaQrPoObnove` a překážka ročního exportu `NEVYRIZENA_QR`; vyřízení `ProdejService.zaevidujQrPoObnove` / `odmitniQrPoObnove`. Potvrzení odlehlého roku po obnově nese `mez=<rok>` a platí jen do něj.
+
+**Známé omezení Z3c (rozhodnuto 19. 12. 2026):** karta „Nastavit pokladnu“ na Prodeji (telefon bez pokladny, ale s DB) vede přímo na onboarding a **přeskočí otázku „Máte zálohu z předchozího telefonu?“**. Obnova je v tom případě dostupná z karty Záloha (Export a záloha), dokud v telefonu nejsou tržby.
 
 ## 7. Rizika
 

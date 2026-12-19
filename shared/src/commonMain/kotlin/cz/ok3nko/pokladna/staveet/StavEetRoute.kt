@@ -8,6 +8,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.ok3nko.pokladna.cas.AkceCasu
 import cz.ok3nko.pokladna.cas.platformniKontext
+import cz.ok3nko.pokladna.certifikat.PruhKlicCertifikatu
 import cz.ok3nko.pokladna.oznameni.OznameniPruh
 import cz.ok3nko.pokladna.oznameni.rememberOznameni
 import org.koin.compose.viewmodel.koinViewModel
@@ -40,5 +41,13 @@ fun StavEetRoute(
         )
     }
     val oznameni = rememberOznameni()
-    StavEetObsah(uiState, akce, oznameni = { OznameniPruh(oznameni) })
+    StavEetObsah(
+        uiState,
+        akce,
+        oznameni = {
+            // trvalý pruh o chybějícím klíči certifikátu s akcí Importovat (po importu zmizí bez restartu)
+            PruhKlicCertifikatu(onImportovatCertifikat)
+            OznameniPruh(oznameni)
+        },
+    )
 }

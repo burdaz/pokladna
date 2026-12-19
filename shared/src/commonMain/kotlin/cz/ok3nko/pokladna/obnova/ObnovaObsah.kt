@@ -62,6 +62,7 @@ import cz.ok3nko.pokladna.resources.restore_time_yes
 import cz.ok3nko.pokladna.resources.restore_title
 import cz.ok3nko.pokladna.resources.restore_warning_iban_from
 import cz.ok3nko.pokladna.resources.restore_warning_iban_to
+import cz.ok3nko.pokladna.resources.restore_warning_iban_unread
 import cz.ok3nko.pokladna.resources.restore_warning_old_phone
 import cz.ok3nko.pokladna.resources.restore_warning_qr
 import cz.ok3nko.pokladna.resources.restore_warning_sales_after
@@ -163,7 +164,7 @@ private fun NahledObsah(s: StavObnovy.Nahled, ui: ObnovaUi, akce: ObnovaAkce) {
         ) { NahledZalohy(n) }
     }
     Zmeny(n)
-    Varovani(n, ui.soucasnyIban)
+    Varovani(n, ui.soucasnyIban, ui.ibanNenacten)
     if (n.casTelefonuDoUvahy) OtazkaCasu(n, s.cas, akce)
     // v playgroundu se číslo zařízení nevolí
     if (jeProdukce(n.prostredi)) {
@@ -222,7 +223,7 @@ private fun RadekZaskrtnuti(text: String, zaskrtnuto: Boolean, onZmena: (Boolean
 }
 
 @Composable
-private fun Varovani(n: NahledUi, soucasnyIban: String?) {
+private fun Varovani(n: NahledUi, soucasnyIban: String?, ibanNenacten: Boolean) {
     val rozmery = PokladnaTheme.rozmery
     Column(verticalArrangement = Arrangement.spacedBy(rozmery.mezera)) {
         Text(
@@ -251,6 +252,7 @@ private fun Varovani(n: NahledUi, soucasnyIban: String?) {
         }
         if (n.trezorNedostupny) StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.restore_warning_vault))
         ZmenaUctu(soucasnyIban, n.prodejce?.iban)
+        if (ibanNenacten) StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.restore_warning_iban_unread))
     }
 }
 

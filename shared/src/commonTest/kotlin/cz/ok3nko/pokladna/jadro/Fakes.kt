@@ -209,6 +209,8 @@ class FakeProdej : ProdejPristup {
     var poVyrizeniPoObnove: (String) -> Unit = {}
 
     override suspend fun zaevidujQrPoObnove(poradCis: String): ProdejVysledek<HotovaTrzba> = souhrn {
+        // nevěrohodný čas: tržba nevznikne a jádro nic nezapíše (jako `zaplacenoQr`)
+        blokaceCasu?.let { return@souhrn it }
         poObnoveZaevidovana += poradCis
         val v = zaevidujPoObnove
         vyjimkaPriZaevidovaniPoObnove?.let {

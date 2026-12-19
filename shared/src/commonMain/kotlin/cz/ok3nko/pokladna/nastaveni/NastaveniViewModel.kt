@@ -2,6 +2,7 @@ package cz.ok3nko.pokladna.nastaveni
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cz.ok3nko.pokladna.core.konfigurace.StavKlice
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.nastaveni.NastaveniVratky
 import cz.ok3nko.pokladna.core.prodej.ChybaVstupu
@@ -48,6 +49,7 @@ class NastaveniViewModel(
             prehled.value = PrehledNastaveni(
                 udaje = (jadro.pokladna() as? CtenaPokladna.Existuje)?.udaje,
                 certifikatDo = (jadro.certifikaty.aktivni() as? ProdejVysledek.Ok)?.hodnota?.platnyDo,
+                klicChybi = jadro.stavKlice() == StavKlice.CHYBI,
             )
         }
     }

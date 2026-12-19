@@ -9,6 +9,7 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import cz.ok3nko.pokladna.DiagnostikaScreen
@@ -106,7 +107,11 @@ private fun NavHostController.naCertifikatPoUdajich() {
 fun PokladnaNavHost(navController: NavHostController = rememberNavController()) {
     Box(Modifier.fillMaxSize()) {
         PokladnaGraf(navController)
-        ObnovaHostitel(onCertifikat = { navController.navigate(Certifikat) { launchSingleTop = true } })
+        val naObnove = navController.currentBackStackEntryAsState().value?.destination?.hasRoute<Obnova>() == true
+        ObnovaHostitel(
+            onCertifikat = { navController.navigate(Certifikat) { launchSingleTop = true } },
+            naTraseObnovy = naObnove,
+        )
     }
 }
 
@@ -229,6 +234,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onUzaverka = { navController.navigate(Uzaverka) { launchSingleTop = true } },
                 onExport = { navController.navigate(Export()) { launchSingleTop = true } },
                 onDetailPosledni = { id -> navController.navigate(HistorieDetail(id)) { launchSingleTop = true } },
+                onImportovatCertifikat = { navController.navigate(Certifikat) { launchSingleTop = true } },
             )
         }
         composable<Historie> { entry ->

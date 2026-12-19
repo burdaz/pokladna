@@ -19,7 +19,13 @@ import kotlin.coroutines.cancellation.CancellationException
  * Stav obrazovky obnovy: stav z [SpravceObnovy], zaškrtnutí „Údaje a číslo účtu jsou správné“ a [soucasnyIban] = IBAN
  * uložený v tomto telefonu (jen pro varování o změně účtu; jen na obrazovku, `toString` ho nevypíše).
  */
-class ObnovaUi(val stav: StavObnovy, val udajeSpravne: Boolean = false, val soucasnyIban: String? = null) {
+class ObnovaUi(
+    val stav: StavObnovy,
+    val udajeSpravne: Boolean = false,
+    val soucasnyIban: String? = null,
+    /** Otevřené jádro je, ale IBAN v telefonu se nepodařilo načíst: varování „zkontrolujte ho“. */
+    val ibanNenacten: Boolean = false,
+) {
     /** Čte se nebo běží výměna: nelze nic spustit ani odejít. */
     val bezi: Boolean get() = stav is StavObnovy.Cte || stav is StavObnovy.Obnovuje
 
@@ -40,26 +46,33 @@ class ObnovaUi(val stav: StavObnovy, val udajeSpravne: Boolean = false, val souc
  */
 class ObnovaViewModel(private val spravce: SpravceObnovy, private val zdroj: ZdrojJadra? = null) : ViewModel() {
     private val udajeSpravne = MutableStateFlow(false)
-    private val soucasnyIban = MutableStateFlow<String?>(null)
+    private val soucasnyIban = MutableStateFlow(IbanTelefonu())
 
-    val stav: StateFlow<ObnovaUi> = combine(spravce.stav, udajeSpravne, soucasnyIban) { s, u, i -> ObnovaUi(s, u, i) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, ObnovaUi(spravce.stav.value))
+    /** IBAN v telefonu: [iban] (může chybět), [nenacten] = jádro je, ale čtení selhalo. */
+    private data class IbanTelefonu(val iban: String? = null, val nenacten: Boolean = false)
+
+    val stav: StateFlow<ObnovaUi> =
+        combine(spravce.stav, udajeSpravne, soucasnyIban) { s, u, i -> ObnovaUi(s, u, i.iban, i.nenacten) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, ObnovaUi(spravce.stav.value))
 
     init {
         // IBAN uložený v telefonu se čte jen při náhledu (otevřené jádro), jinak se zahazuje
         viewModelScope.launch {
-            spravce.stav.collect { s -> soucasnyIban.value = if (s is StavObnovy.Nahled) cteIban() else null }
+            spravce.stav.collect { s -> soucasnyIban.value = if (s is StavObnovy.Nahled) cteIban() else IbanTelefonu() }
         }
     }
 
-    private suspend fun cteIban(): String? {
-        val j = (zdroj?.stav?.value as? StavJadra.Otevreno)?.jadro ?: return null
+    private suspend fun cteIban(): IbanTelefonu {
+        val j = (zdroj?.stav?.value as? StavJadra.Otevreno)?.jadro ?: return IbanTelefonu()
         return try {
-            (j.nastaveni.prodejce() as? ProdejVysledek.Ok)?.hodnota?.iban
+            when (val v = j.nastaveni.prodejce()) {
+                is ProdejVysledek.Ok -> IbanTelefonu(iban = v.hodnota?.iban)
+                else -> IbanTelefonu(nenacten = true)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
-            null
+            IbanTelefonu(nenacten = true)
         }
     }
 

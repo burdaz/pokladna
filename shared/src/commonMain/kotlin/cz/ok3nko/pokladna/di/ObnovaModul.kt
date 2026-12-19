@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.di
 
 import co.touchlab.kermit.Logger
+import cz.ok3nko.pokladna.certifikat.KlicCertifikatuViewModel
 import cz.ok3nko.pokladna.core.platform.Hodiny
 import cz.ok3nko.pokladna.core.zaloha.ObnovaZalohy
 import cz.ok3nko.pokladna.obnova.CertifikatPoObnoveViewModel
@@ -46,5 +47,6 @@ internal val obnovaModul = module {
     }
     viewModel { ObnovaViewModel(get(), get()) }
     viewModel { CertifikatPoObnoveViewModel(get(), get()) }
+    viewModel { KlicCertifikatuViewModel(get()) }
     viewModel { ZaplaceneQrViewModel(get(), get(), getOrNull<Logger>()) }
 }

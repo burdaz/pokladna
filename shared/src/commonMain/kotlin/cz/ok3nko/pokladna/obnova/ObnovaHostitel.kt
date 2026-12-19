@@ -18,6 +18,9 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
+/** Dialog volby Z je potlačený jen na trase obnovy a jen se zobrazeným výsledkem (`Hotovo`). */
+fun jeDialogPotlacen(naTraseObnovy: Boolean, obnova: StavObnovy): Boolean = naTraseObnovy && obnova is StavObnovy.Hotovo
+
 /**
  * Překryv nad grafem tras (docs/43 kap. 2.3 kroky 8–9): dialog rozhodnutí o zařízení se ukáže, až když obsluha potvrdí
  * výsledek obnovy ([StavObnovy.Hotovo] ho do té doby potlačuje; po smrti procesu nebo opuštění se ukáže běžně), a po
@@ -26,12 +29,15 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun ObnovaHostitel(
     onCertifikat: () -> Unit,
+    naTraseObnovy: Boolean,
     spravce: SpravceObnovy = koinInject(),
     viewModel: CertifikatPoObnoveViewModel = koinViewModel(),
 ) {
     val stav by spravce.stav.collectAsStateWithLifecycle()
     val krok by viewModel.krok.collectAsStateWithLifecycle()
-    if (stav !is StavObnovy.Hotovo) RozhodnutiZarizeniHost()
+    // dialog se potlačuje jen dokud je výsledek obnovy skutečně na obrazovce (trasa Obnova); po zániku Activity
+    // (zásobník tras je jinde) by potlačení nechalo prodej stát bez dialogu
+    if (!jeDialogPotlacen(naTraseObnovy, stav)) RozhodnutiZarizeniHost()
     if (krok != KrokCertifikatu.ZADNY) {
         val telo = if (krok == KrokCertifikatu.VYZVA_NEZJISTENO) {
             Res.string.restore_cert_body_unknown

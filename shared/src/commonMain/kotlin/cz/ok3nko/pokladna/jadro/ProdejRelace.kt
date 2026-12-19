@@ -9,6 +9,7 @@ import cz.ok3nko.pokladna.core.model.ZpusobVraceni
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.prodej.TokenPotvrzeni
 import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -77,6 +78,17 @@ sealed interface Odpoved<out T> {
 
     /** Jiná operace běží nebo čeká na ověření; nic se nezahodilo (docs/36 kap. 2.7). */
     data class Obsazeno(val stav: StavProdeje) : Odpoved<Nothing>
+}
+
+/** Výsledek operace s tržbou vrácený přímo volajícímu (bez čtení stavu relace). */
+sealed interface VysledekZaevidovani {
+    class Hotovo(val trzba: HotovaTrzba) : VysledekZaevidovani
+
+    /** Tržba nevznikla; [vysledek] z jádra (např. `NeverohodnyCas`, `ZarizeniNeovereno`, `RezervaceNeplatna`). */
+    class Selhalo(val vysledek: ProdejVysledek<Any?>) : VysledekZaevidovani
+
+    /** Nejde ověřit, zda tržba vznikla (stav `Nejasny`). */
+    data object Nejasne : VysledekZaevidovani
 }
 
 /** Výsledek rezervace QR. */
@@ -174,14 +186,21 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
     /**
      * „Zaevidovat“ QR zaplacené před obnovou (docs/43): jako ostatní operace s tržbou jde přes [Mutex] a stav. Tržba
      * vznikne s `dat_trzby` = [cas] stisku a částkou [celkem]; po nejasném výsledku se dohledá jen tržba **s touto
-     * částkou a tímto časem** (hotovostní prodej téže částky ji nezastoupí). `false` = jiná operace běží nebo čeká na
-     * ověření (včetně nejasného prodeje), nic se nezahodilo a jádro se nevolalo.
+     * částkou a tímto časem** (hotovostní prodej téže částky ji nezastoupí). `Obsazeno` = jiná operace běží nebo čeká
+     * na ověření (včetně nejasného prodeje), nic se nezahodilo a jádro se nevolalo. **Výsledek se vrací volajícímu**
+     * ([VysledekZaevidovani]), ne jen přes [stav]: `Selhal` s `NeverohodnyCas` si převezme karta času a hned ho
+     * uvolní (`novy`), volající by ho ze stavu nepřečetl.
      */
-    fun zaevidujQrPoObnove(poradCis: String, celkem: Halere, cas: Long): Boolean = spustTrzbu(
-        TypOperace.QR_PO_OBNOVE_ZAEVIDOVANA,
-        celkem,
-        { it.typ == TypTrzby.PRODEJ && it.celkem == celkem && it.datTrzby == cas },
-    ) { p -> p.zaevidujQrPoObnove(poradCis) }
+    suspend fun zaevidujQrPoObnove(poradCis: String, celkem: Halere, cas: Long): Odpoved<VysledekZaevidovani> {
+        val vysledek = CompletableDeferred<VysledekZaevidovani>()
+        val spusteno = spustTrzbu(
+            TypOperace.QR_PO_OBNOVE_ZAEVIDOVANA,
+            celkem,
+            { it.typ == TypTrzby.PRODEJ && it.celkem == celkem && it.datTrzby == cas },
+            vysledek,
+        ) { p -> p.zaevidujQrPoObnove(poradCis) }
+        return if (spusteno) Odpoved.Hotova(vysledek.await()) else Odpoved.Obsazeno(_stav.value)
+    }
 
     /** „Neevidovat“: platba z [zaevidujQrPoObnove] se odebere ze seznamu; jiná běžící operace dostane `Obsazeno`. */
     suspend fun odmitniQrPoObnove(poradCis: String): Odpoved<ProdejVysledek<Unit>> =
@@ -421,6 +440,7 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
         typ: TypOperace,
         celkem: Halere,
         shoda: (HotovaTrzba) -> Boolean,
+        vysledek: CompletableDeferred<VysledekZaevidovani>? = null,
         volani: suspend (ProdejPristup) -> ProdejVysledek<HotovaTrzba>,
     ): Boolean {
         if (!zahaj(typ)) return false
@@ -437,9 +457,16 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
                 nejistyNeboSelhal(typ, shoda)
             }
             pouzij(konec)
+            vysledek?.complete(konec.naVysledek())
             if (typ.meniRezervaci) zmenaRezervace()
         }
         return true
+    }
+
+    private fun Konec.naVysledek(): VysledekZaevidovani = when (this) {
+        is Konec.Hotovo -> VysledekZaevidovani.Hotovo(trzba)
+        is Konec.Selhal -> VysledekZaevidovani.Selhalo(vysledek)
+        is Konec.Nejasny -> VysledekZaevidovani.Nejasne
     }
 
     /**
