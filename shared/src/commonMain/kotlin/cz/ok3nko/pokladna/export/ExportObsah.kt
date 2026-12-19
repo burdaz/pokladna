@@ -35,6 +35,7 @@ import cz.ok3nko.pokladna.resources.backup_dialog_key
 import cz.ok3nko.pokladna.resources.backup_dialog_personal
 import cz.ok3nko.pokladna.resources.backup_dialog_title
 import cz.ok3nko.pokladna.resources.backup_done_saved
+import cz.ok3nko.pokladna.resources.backup_done_unrestorable
 import cz.ok3nko.pokladna.resources.backup_missing_deferred
 import cz.ok3nko.pokladna.resources.backup_missing_deferred_unknown
 import cz.ok3nko.pokladna.resources.backup_no_eet_send
@@ -409,6 +410,13 @@ private fun HotovoBlok(tok: StavToku.Hotovo, akce: ExportAkce) {
             } else {
                 stringResource(Res.string.export_done_saved)
             },
+            akce = stringResource(Res.string.export_close),
+            onAkce = akce.onZavritVysledek,
+        )
+
+        VysledekToku.UlozenoSVarovanim -> StavovyPruh(
+            UrovenStavu.VAROVANI,
+            stringResource(Res.string.backup_done_unrestorable),
             akce = stringResource(Res.string.export_close),
             onAkce = akce.onZavritVysledek,
         )

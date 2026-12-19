@@ -29,6 +29,7 @@
 
     <!-- Výsledky (kap. 4.3) -->
     <string name="backup_done_saved">Soubor zkontrolován: úložiště vrátilo shodný obsah. Jestli se nahrál do cloudu, aplikace nepozná.</string>
+    <string name="backup_done_unrestorable">Záloha se vytvořila, ale při obnově by mohla být odmítnuta. Pošlete log podpoře.</string>
     <string name="backup_done_shared">Záloha předána ke sdílení. Aplikace neví, jestli dorazila.</string>
     <string name="backup_shared_ask">Dorazila záloha tam, kam jste ji poslali?</string>
     <string name="backup_shared_size">Velikost zálohy: %1$d MB.</string>
