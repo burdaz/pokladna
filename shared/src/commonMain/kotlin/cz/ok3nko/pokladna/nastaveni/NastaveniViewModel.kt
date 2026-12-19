@@ -6,28 +6,51 @@ import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.nastaveni.NastaveniVratky
 import cz.ok3nko.pokladna.core.prodej.ChybaVstupu
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.jadro.CtenaPokladna
+import cz.ok3nko.pokladna.jadro.StavJadra
+import cz.ok3nko.pokladna.jadro.ZdrojJadra
 import cz.ok3nko.pokladna.prodej.NastaveniProdeje
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-class NastaveniViewModel(sestaveni: SestaveniInfo, private val nastaveni: NastaveniProdeje) : ViewModel() {
+class NastaveniViewModel(
+    sestaveni: SestaveniInfo,
+    private val nastaveni: NastaveniProdeje,
+    private val zdroj: ZdrojJadra,
+) : ViewModel() {
     private val diagnostika = sestaveni.jeLadici
     private val editace = MutableStateFlow<EditaceLimitu?>(null)
+    private val prehled = MutableStateFlow(PrehledNastaveni())
+    private var cteniPrehledu: Job? = null
 
     val uiState: StateFlow<NastaveniUiState> =
-        combine(nastaveni.limitVratkyBezDokladu, editace) { limit, e ->
-            NastaveniUiState(diagnostikaDostupna = diagnostika, limitVratky = limit, editaceLimitu = e)
+        combine(nastaveni.limitVratkyBezDokladu, editace, prehled) { limit, e, p ->
+            NastaveniUiState(diagnostikaDostupna = diagnostika, limitVratky = limit, editaceLimitu = e, prehled = p)
         }.stateIn(
             viewModelScope,
             SharingStarted.Eagerly,
             NastaveniUiState(diagnostika, nastaveni.limitVratkyBezDokladu.value),
         )
+
+    /** Načte uložené údaje pokladny a platnost certifikátu; volá se při každém zobrazení obrazovky. */
+    fun nactiPrehled() {
+        cteniPrehledu?.cancel()
+        cteniPrehledu = viewModelScope.launch {
+            val jadro = (zdroj.stav.first { it is StavJadra.Otevreno } as StavJadra.Otevreno).jadro
+            prehled.value = PrehledNastaveni(
+                udaje = (jadro.pokladna() as? CtenaPokladna.Existuje)?.udaje,
+                certifikatDo = (jadro.certifikaty.aktivni() as? ProdejVysledek.Ok)?.hodnota?.platnyDo,
+            )
+        }
+    }
 
     /** Otevře úpravu limitu s aktuální hodnotou v celých Kč. */
     fun zacniEditaciLimitu() {
