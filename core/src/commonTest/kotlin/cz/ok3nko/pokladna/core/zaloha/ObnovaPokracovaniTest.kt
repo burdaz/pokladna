@@ -139,8 +139,8 @@ class ObnovaPokracovaniTest {
     // --- špatné hodiny starého telefonu a další záloha ---
 
     /**
-     * Starý telefon měl hodiny napřed o dny, rok i tři roky a po opravě prodával dál. Nový se správným časem (nebo o den
-     * pozadu) začne prodávat a jeho záloha se zase obnoví na třetím telefonu.
+     * Starý telefon měl hodiny napřed o dny, rok i tři roky a po opravě prodával dál. Nový se správným časem (nebo
+     * o den pozadu) začne prodávat a jeho záloha se zase obnoví na třetím telefonu.
      */
     @Test
     fun staryTelefonSHodinamiNapredADalsiObnova() = sCore { a ->
@@ -263,7 +263,7 @@ class ObnovaPokracovaniTest {
         }
     }
 
-    /** Starší potvrzený export ze zálohy je po obnově zastaralý, nový jde založit (docs/43 kap. 2.7, `export_dat_*`). */
+    /** Export založený před zálohou je po obnově zastaralý, nový jde založit (docs/43 kap. 2.7, `export_dat_*`). */
     @Test
     fun exportZeZalohyJePoObnoveZastaraly() = sCore { a ->
         val f = FrontaTest(a)
@@ -394,10 +394,11 @@ class ObnovaPokracovaniTest {
                 val po24 = if (ref - zaklad24 >= den || t.cas > ref + 300) 1L else 0L
                 val po48 = if (posun >= 2 * den) 1L else 0L
                 val budouci = if (t.cas > ref + 300) 1L else 0L
+                val ocekavano = listOf(1L, po24, po48, budouci)
                 val c = q.souhrnCeka(ref).executeAsOne()
-                assertEquals(listOf(1L, po24, po48, budouci), listOf(c.pocet, c.po24h, c.po48h, c.budouci), "$popis $posun")
+                assertEquals(ocekavano, listOf(c.pocet, c.po24h, c.po48h, c.budouci), "$popis čeká $posun")
                 val o = q.souhrnOdmitnute(ref).executeAsOne()
-                assertEquals(listOf(1L, po24, po48, budouci), listOf(o.pocet, o.po24h, o.po48h, o.budouci), "$popis $posun")
+                assertEquals(ocekavano, listOf(o.pocet, o.po24h, o.po48h, o.budouci), "$popis odmítnuté $posun")
                 val dalsi = listOf(zaklad24 + den, t.cas + 2 * den).filter { it > ref }.minOrNull()
                 assertEquals(dalsi, q.nejblizsiHraniceCeka(ref).executeAsOne().hranice, "$popis čeká $posun")
                 assertEquals(dalsi, q.nejblizsiHraniceOdmitnute(ref).executeAsOne().hranice, "$popis odmítnuté $posun")

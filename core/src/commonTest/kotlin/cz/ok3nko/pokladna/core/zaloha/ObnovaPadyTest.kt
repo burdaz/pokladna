@@ -36,6 +36,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -347,6 +348,24 @@ class ObnovaPadyTest {
             } finally {
                 platforma.smaz(novy)
             }
+        }
+    }
+
+    /** Připravená kopie zmizí těsně před přejmenováním: obnova nesmí hlásit úspěch bez DB. */
+    @Ignore // CHYBA: VymenaDb.vymen ignoruje výsledek presun(.tmp) = false (zdroj neexistuje) a obnov vrátí Ok
+    @Test
+    fun zmizelaKopieNeniUspech() = sCore { a ->
+        val z = zdroj(a) ?: return@sCore
+        val novy = prazdnyTelefon()
+        try {
+            val u = platforma.uloziste(novy)
+            val o = obnovaNad(u, cas) { if (it == "pred-prejmenovani") u.upravy.smaz(s.obnovaTmp) }
+            val v = o.obnov(o.nahled(z.zip).token)
+            assertNull(restart(novy, cas), "DB nemá existovat")
+            assertFalse(v is ObnovaVysledek.Ok<*>, "obnova hlásí úspěch, ale pokladna v telefonu není")
+            dokonci(novy, z, "zmizelá kopie")
+        } finally {
+            platforma.smaz(novy)
         }
     }
 

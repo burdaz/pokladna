@@ -39,11 +39,12 @@ internal fun PokladnaCore.dataTrzeb(): List<String> =
     driver.radky("SELECT porad_cis, data_xml FROM trzba ORDER BY id", 2)
 
 /** Všechna čísla dokladu, která kdy tato evidence přidělila. */
-internal fun PokladnaCore.cisla(): List<String> =
-    driver.radky("SELECT porad_cis FROM cislo_dokladu ORDER BY rowid", 1)
+internal fun PokladnaCore.cisla(): List<String> = driver.radky("SELECT porad_cis FROM cislo_dokladu ORDER BY rowid", 1)
 
-internal fun PokladnaCore.stavTelefonu() =
-    StavTelefonu(dataTrzeb(), driver.dotazLong("SELECT count(*) FROM udalost WHERE typ = 'OBNOVA_ZALOHY'")!!, instalaceDb())
+internal fun PokladnaCore.stavTelefonu(): StavTelefonu {
+    val obnov = driver.dotazLong("SELECT count(*) FROM udalost WHERE typ = 'OBNOVA_ZALOHY'")!!
+    return StavTelefonu(dataTrzeb(), obnov, instalaceDb())
+}
 
 /**
  * Restart aplikace: otevře existující DB (nezakládá) a zase ji zavře; `null` = DB není (onboarding). Jiný výsledek
