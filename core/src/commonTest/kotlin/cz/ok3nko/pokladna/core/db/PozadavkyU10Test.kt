@@ -78,14 +78,44 @@ class PozadavkyU10Test {
     @Test
     fun qrZapnutoVProdukciVypinacFunguje() {
         assertTrue(PolitikaProstredi.QR_V_PRODUKCI, "QR v PRODUKCI zapnuté (autor 19. 12. 2026)")
-        assertFalse(PolitikaProstredi.qrZakazano(EetEnvironment.PRODUKCE, bezBrany = false))
-        assertFalse(PolitikaProstredi.qrZakazano(EetEnvironment.PLAYGROUND, bezBrany = false))
-        assertFalse(PolitikaProstredi.qrZakazano(EetEnvironment.PRODUKCE, bezBrany = true))
+        assertFalse(PolitikaProstredi.qrZakazano(EetEnvironment.PRODUKCE))
+        assertFalse(PolitikaProstredi.qrZakazano(EetEnvironment.PLAYGROUND))
+        assertTrue(PolitikaProstredi.qrZakazano(EetEnvironment.PRODUKCE, qrVProdukci = false))
+        assertFalse(PolitikaProstredi.qrZakazano(EetEnvironment.PLAYGROUND, qrVProdukci = false))
         // vypnutý přepínač: zákaz jen v PRODUKCI
         assertTrue(PolitikaProstredi.qrZakazanoPro(EetEnvironment.PRODUKCE, qrVProdukci = false))
         assertFalse(PolitikaProstredi.qrZakazanoPro(EetEnvironment.PRODUKCE, qrVProdukci = true))
         assertFalse(PolitikaProstredi.qrZakazanoPro(EetEnvironment.PLAYGROUND, qrVProdukci = false))
         assertFalse(PolitikaProstredi.qrZakazanoPro(EetEnvironment.PLAYGROUND, qrVProdukci = true))
+    }
+
+    /**
+     * Vypínač QR v PRODUKCI (háček `qrVProdukci = false`): nová rezervace skončí `ProstrediNepovoleno`, nic se
+     * nezapíše, číslo se nespotřebuje; existující rezervaci jde dál zaplatit i zrušit; hotově projde.
+     */
+    @Test
+    fun vypnutyVypinacQrOdmitneNovouRezervaciExistujiciJdeZaplatit() = sCore { adresar ->
+        val o = Otevirac(adresar)
+        o.branaProdejeOtevrena = false
+        var porad = ""
+        val c = o.prodejni(EetEnvironment.PRODUKCE, haky = HakyOtevreni(qrVProdukci = false)) { t ->
+            t.certifikat(ALIAS_PROD, aktivni = true)
+            porad = t.rezervace(10_000, 10_000, polozek = 2, rok = STARSI)
+        }
+        val pred = c.udalosti()
+        val cislaPred = c.driver.dotazLong("SELECT count(*) FROM cislo_dokladu")
+        val trzebPred = c.driver.dotazLong("SELECT count(*) FROM trzba")
+        val polozekPred = c.polozekRezervace()
+        assertEquals(ProdejVysledek.ProstrediNepovoleno, c.prodej.rezervujQr(listOf(pol()), h(4_500)))
+        assertEquals(pred, c.udalosti(), "bez auditu")
+        assertEquals(cislaPred, c.driver.dotazLong("SELECT count(*) FROM cislo_dokladu"), "číslo se nespotřebuje")
+        assertEquals(trzebPred, c.driver.dotazLong("SELECT count(*) FROM trzba"))
+        assertEquals(polozekPred, c.polozekRezervace(), "položky rezervace beze změny")
+        assertEquals("REZERVOVANO", c.driver.dotazString("SELECT stav FROM cislo_dokladu WHERE porad_cis = '$porad'"))
+        // existující rezervace: Zaplaceno projde (zákaz jen pro novou rezervaci)
+        assertEquals(porad, c.prodej.zaplacenoQr(porad, h(10_000), h(0)).ok().poradCis)
+        assertEquals(trzebPred?.plus(1), c.driver.dotazLong("SELECT count(*) FROM trzba"))
+        c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok()
     }
 
     /** Pojistka: produkční výchozí háky nemají bránu otevřenou. */

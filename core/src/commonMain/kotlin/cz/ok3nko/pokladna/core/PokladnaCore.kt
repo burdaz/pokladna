@@ -168,8 +168,10 @@ class PokladnaCore internal constructor(
     private val hodiny: Hodiny,
     /** Testy (`HakyOtevreni.fronta`); produkce výchozí. */
     private val nastaveniFronty: NastaveniFronty = NastaveniFronty(),
-    /** Testy (`HakyOtevreni.prodejBezBranyB2`): prodej v PRODUKCI bez brány B-2 a bez zákazu QR; produkce `false`. */
+    /** Testy (`HakyOtevreni.prodejBezBranyB2`): prodej v PRODUKCI bez brány B-2; produkce `false`. */
     private val prodejBezBranyB2: Boolean = false,
+    /** Testy (`HakyOtevreni.qrVProdukci`): hodnota vypínače QR v PRODUKCI; produkce `null` = konstanta. */
+    private val qrVProdukci: Boolean? = null,
 ) {
     /** Poslední výsledek kroku 7 (otevření, registr); mění se jen na `zapis.dispatcher` (docs/24 kap. 8). */
     @Volatile
@@ -439,7 +441,7 @@ class PokladnaCore internal constructor(
     internal fun prodejZakazanBranouB2() = PolitikaProstredi.prodejZakazan(prostredi, rezim, prodejBezBranyB2)
 
     /** Nová QR rezervace zakázána jen při vypnutém `PolitikaProstredi.QR_V_PRODUKCI` (zapnuto od 19. 12. 2026). */
-    internal fun qrZakazano() = PolitikaProstredi.qrZakazano(prostredi, prodejBezBranyB2)
+    internal fun qrZakazano() = PolitikaProstredi.qrZakazano(prostredi, qrVProdukci)
 
     /**
      * PR 5: volat **uvnitř `zapis {}`** na jediném místě přidělení čísla (docs/24 kap. 14). V PRODUKCI vyhodí

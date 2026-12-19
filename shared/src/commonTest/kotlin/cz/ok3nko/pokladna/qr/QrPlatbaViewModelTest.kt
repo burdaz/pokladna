@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.qr
 
+import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.prodej.DuvodNeverohodnehoCasu
@@ -8,6 +9,7 @@ import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
 import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
 import cz.ok3nko.pokladna.jadro.ProdejRelace
+import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.StavProdeje
 import cz.ok3nko.pokladna.jadro.TypOperace
 import cz.ok3nko.pokladna.jadro.hotova
@@ -307,12 +309,34 @@ class QrPlatbaViewModelTest {
     }
 
     @Test
-    fun zavreneJadroNabidneVychod() = testVm {
-        val zdroj = FakeZdroj()
+    fun trvalaChybaOtevreniJeChybaCteniNeVecneNacitani() = testVm {
+        val zdroj = FakeZdroj(StavJadra.Chyba(OtevreniVysledek.ChybaIo(1)))
         val relace = ProdejRelace(zdroj, backgroundScope)
         val vm = QrPlatbaViewModel("2710000002", zdroj, relace, SestaveniInfo(overeneProTest(true)))
         assertEquals(ChybaQr.CTENI, vm.uiState.value.chyba)
+        assertFalse(vm.uiState.value.nacitam)
         assertTrue(vm.uiState.value.lzeOdejit)
+    }
+
+    /** Po zabití procesu vznikne VM před otevřením DB: načítání, po otevření se QR načte samo. */
+    @Test
+    fun jadroSeOtevreAzPoVznikuVmNacitaPoOtevreni() = testVm {
+        val zdroj = FakeZdroj()
+        val relace = ProdejRelace(zdroj, backgroundScope)
+        val vm = QrPlatbaViewModel("2710000002", zdroj, relace, SestaveniInfo(overeneProTest(true)))
+        assertTrue(vm.uiState.value.nacitam)
+        assertNull(vm.uiState.value.chyba)
+        assertTrue(vm.uiState.value.lzeOdejit)
+        zdroj.stavFlow.value = StavJadra.Otevira
+        assertTrue(vm.uiState.value.nacitam)
+        assertNull(vm.uiState.value.chyba)
+        val j = FakeJadro()
+        j.prodej.rezervace = qrRezervace()
+        zdroj.stavFlow.value = StavJadra.Otevreno(j)
+        assertFalse(vm.uiState.value.nacitam)
+        assertNull(vm.uiState.value.chyba)
+        assertNotNull(vm.uiState.value.qr)
+        assertTrue(vm.uiState.value.lzeJednat)
     }
 
     @Test
