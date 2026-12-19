@@ -106,13 +106,13 @@ Podmínka autora: musí to být **opravdu dobře vidět na displeji**.
 
 | Kde | Odlišení |
 |---|---|
-| **všechny obrazovky** | **jiné barvy celé aplikace** (vlastní paleta tématu: výrazné oranžové pozadí, ve světlém i tmavém režimu) a velký pruh **„ZKUŠEBNÍ REŽIM – tržby se neevidují“** s tlačítkem [Ukončit]; nejde zavřít. Obojí je v kořeni `PokladnaApp`, nová obrazovka to nemůže vynechat |
+| **všechny obrazovky** | **jiné barvy celé aplikace** (vlastní paleta tématu: stejné výrazné oranžové pozadí ve světlém i tmavém režimu) a velký pruh **„ZKUŠEBNÍ REŽIM – tržby se neevidují“** s tlačítkem [Ukončit]; nejde zavřít. Obojí je v kořeni `PokladnaApp`, nová obrazovka to nemůže vynechat |
 | přehled aplikací | název okna „ZKOUŠKA – Pokladna“ |
 | vstup | „Zkušební prodeje se neposílají finanční správě a nejsou zaevidované. Ze zkušebního režimu je nejde odeslat ani později. Nepoužívejte je pro skutečný prodej: za nezaslání tržby hrozí pokuta až 500 000 Kč (§ 24 zákona č. 180/2026 Sb.).“ a zaškrtnutí „Rozumím. V tomto režimu nebudu přijímat skutečné platby.“ |
 | prodej | tlačítka „ZKOUŠKA – HOTOVĚ“ a „ZKOUŠKA – QR“, nadpis po prodeji „Zkušební prodej“ |
 | **před uložením** prvního prodeje po spuštění zkoušky a každého dalšího dne | dialog „Tohle není ostrý provoz. Skutečnou tržbu takto nezaevidujete.“ → [Pokračovat ve zkoušce] / [Ukončit zkoušku]; pamatuje si ho jen paměť procesu |
 | historie, uzávěrka | nadpisy „Zkušební historie“, „Zkušební uzávěrka“ |
-| export, PDF | `TEST` v názvu souboru i v obsahu (už je) |
+| export, PDF | `TEST` v názvu souboru. V obsahu CSV zkoušku prozradí jen `prostredi=PLAYGROUND` ve sloupci `info`; stav `CEKA` a ukázkové EIČ vysvětlí dialog před uložením. Formát souboru se nemění |
 
 **Opačný směr:** ostrá tržba se do zkušebních dat nedostane, protože každý proces smí otevřít jedinou DB (`RelaceDb.kt`; `db_info`, trigger `trzba_vznik`). Zkušební se nedostane k FS, protože odesílač neexistuje a prostředí tržby by nesouhlasilo (`FrontaEet.kt:659`). Čísla se nekříží: zkouška má Z = 0, ostrý provoz 1–9.
 
