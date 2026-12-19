@@ -28,6 +28,9 @@ import cz.ok3nko.pokladna.qr.QrPlatbaRoute
 import cz.ok3nko.pokladna.start.StartRoute
 import cz.ok3nko.pokladna.staveet.StavEetRoute
 import cz.ok3nko.pokladna.storno.StornoRoute
+import cz.ok3nko.pokladna.uzaverka.DetailUzaverkyRoute
+import cz.ok3nko.pokladna.uzaverka.UzaverkaRoute
+import cz.ok3nko.pokladna.uzaverka.UzaverkySeznamRoute
 import cz.ok3nko.pokladna.vratka.VratkaRoute
 import cz.ok3nko.pokladna.zarizeni.RozhodnutiZarizeniHost
 import org.koin.compose.koinInject
@@ -272,6 +275,37 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onOtevritDiagnostiku = {
                     if (sestaveni.jeLadici) navController.navigate(Diagnostika) { launchSingleTop = true }
                 },
+            )
+        }
+        composable<Uzaverka> {
+            UzaverkaRoute(
+                onZpet = { navController.popBackStack() },
+                // uložená uzávěrka nahradí obrazovku Uzávěrky: Zpět z Detailu vede na Prodej
+                onUlozena = { id ->
+                    navController.navigate(DetailUzaverky(id, nova = true)) {
+                        popUpTo<Uzaverka> { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onSeznam = { navController.navigate(Uzaverky) { launchSingleTop = true } },
+                onStavEet = { navController.navigate(StavEet) { launchSingleTop = true } },
+                onTrzba = { id -> navController.navigate(HistorieDetail(id)) { launchSingleTop = true } },
+                onQrPlatba = { poradCis -> navController.navigate(QrPlatba(poradCis)) { launchSingleTop = true } },
+            )
+        }
+        composable<Uzaverky> {
+            UzaverkySeznamRoute(
+                onZpet = { navController.popBackStack() },
+                onDetail = { id -> navController.navigate(DetailUzaverky(id)) { launchSingleTop = true } },
+            )
+        }
+        composable<DetailUzaverky> { entry ->
+            val trasa = entry.toRoute<DetailUzaverky>()
+            DetailUzaverkyRoute(
+                id = trasa.id,
+                nova = trasa.nova,
+                onZpet = { navController.popBackStack() },
+                onStavEet = { navController.navigate(StavEet) { launchSingleTop = true } },
             )
         }
         composable<Predvolby> { SpravaPredvolbyRoute(onZpet = { navController.popBackStack() }) }
