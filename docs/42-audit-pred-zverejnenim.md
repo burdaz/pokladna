@@ -19,7 +19,7 @@ Audit počítá jako s hotovým: QR v PRODUKCI (`feat/qr-v-produkci`), uzávěrk
 2. **Zkušební režim (otázka 1): realizuje se** v samostatné session „Testovací režim“ (autor své dřívější odložení téhož dne změnil). **Google Play (otázka 2): ANO, od začátku produkce.** Cílem je aplikace pro lidi, ne jen pro autora. Účet Play Console existuje, zbývá dokončit jeho nastavení. Příprava B proto běží souběžně s A, ne až po ní (kap. 9).
 3. **Odmítnutá tržba (`26` D1, otázka 3): stejné číslo dokladu, opravená data.** Udělá se po obnově, do té doby platí ruční postup z kap. 3.
 4. **Účtenka v aplikaci (B2) přijde po obnově.** Vlastní provoz začne s papírovým blokem. Tisk se do produkce nedělá.
-5. **Podpora jen přes GitHub.** E-mail pro Google Play autor založil (19. 12. 2026). Texty musí varovat, ať nikdo nevkládá do veřejného issue EIČ, log ani doklady (B3, kap. 7).
+5. **Podpora jen přes GitHub.** E-mail pro Google Play autor založil (19. 12. 2026): `pokladna@ok3nko.cz`. V zásadách soukromí a v aplikaci je uvedený jen pro osobní údaje, podpora na něm není. Texty musí varovat, ať nikdo nevkládá do veřejného issue EIČ, log ani doklady (B3, kap. 7).
 6. **Probíhá** (session „Výměna certifikátu“): výměna certifikátu kdykoli, oprava evidenční jednotky a ID pokladny v Nastavení, žádost o oznámení.
 
 Otevřené zůstávají otázky 4 (jen pro B), 5 a 6.
@@ -138,7 +138,7 @@ Ověřeno v oficiální nápovědě 19. 12. 2026, výjimky jsou v kap. 11. Čís
 
 Rozhodnuto (kap. 1a bod 2), body 1–5 jsou teď na autorovi.
 
-1. **E-mail vývojáře** oddělený od soukromého: **založený**; v obchodě je veřejný ([10840893](https://support.google.com/googleplay/android-developer/answer/10840893)).
+1. **E-mail vývojáře** oddělený od soukromého: **založený**, `pokladna@ok3nko.cz` (jméno vývojáře a údaje pro obchod `21` kap. 4); v obchodě je veřejný ([10840893](https://support.google.com/googleplay/android-developer/answer/10840893)).
 2. **Účet Play Console** – **existuje, dokončit nastavení** a zjistit, zda je osobní a založený po 13. 11. 2023 (jen pak platí povinný test v bodě 4): jednorázově 25 USD ([6112435](https://support.google.com/googleplay/android-developer/answer/6112435)), ověření totožnosti dokladem. Doporučený typ **osobní**. Firemní je povinný pro finanční produkty (banky, půjčky, krypto), pokladna v příkladech není ([13634885](https://support.google.com/googleplay/android-developer/answer/13634885)). Firemní vyžaduje číslo D-U-N-S (až 28 dní).
 3. **Prohlášení, zda jste obchodník (trader)** podle evropského nařízení DSA: nové účty hned při založení. Obchodníkovi s osobním účtem se zveřejní **adresa a telefon** ([17594752](https://support.google.com/googleplay/android-developer/answer/17594752)). Viz kap. 7 bod 3.
 4. **Sehnat aspoň 15 testerů** s Androidem 12+ a účtem Google. Požadavek je 12 přihlášených nepřetržitě 14 dní; kdo odejde, nepočítá se ([14151465](https://support.google.com/googleplay/android-developer/answer/14151465)).

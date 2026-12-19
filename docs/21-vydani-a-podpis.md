@@ -121,6 +121,7 @@ Podpis: AGP v2 + v3 (minSdk 31, v1 vypnuto); schémata nenastavovat, jen ověři
 - Play App Signing; při registraci aplikace **„Use existing app signing key“ → „Export and upload a key from Java keystore“** (`13` #1).
 - Nástroj PEPK stáhnout **jen z Play Console** (nikdy z jiného zdroje); hesla zadávat interaktivně. Výstup vždy explicitně `--output="$HOME/.pokladna-signing/pepk-app-signing.zip"` (výchozí `output.zip` v aktuálním adresáři `.gitignore` nehlídá) a **po nahrání smazat**.
 - Rozhodnutí U1: **upload klíč = app signing key** (jeden keystore). Později lze upload klíč v Play resetovat a oddělit (viz kap. 7, U2).
+- **Údaje v obchodě:** jméno vývojáře **OK3NKO**, stejné jako v zásadách soukromí (`PRIVACY.md`, `web/soukromi.html`); e-mail vývojáře **`pokladna@ok3nko.cz`**. Adresa je veřejná a v zásadách slouží jen pro osobní údaje, chyby a dotazy přijímá GitHub. Při změně jména nebo adresy opravit obchod, zásady i aplikaci.
 - Účet Google Play Console: passkey/2FA. Google drží kopii app signing key.
 - Nahrává se AAB z `build-release.sh`.
 
