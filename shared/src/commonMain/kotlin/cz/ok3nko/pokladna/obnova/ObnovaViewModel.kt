@@ -55,7 +55,10 @@ class ObnovaViewModel(private val spravce: SpravceObnovy) : ViewModel() {
         return spravce.zrusit()
     }
 
-    override fun onCleared() {
+    override fun onCleared() = uvolni()
+
+    /** Obrazovka zanikla: nedokončená obnova se zruší a kopie smaže (za běhu výměny to nejde a výměna běží dál). */
+    internal fun uvolni() {
         spravce.zrusit()
     }
 }
