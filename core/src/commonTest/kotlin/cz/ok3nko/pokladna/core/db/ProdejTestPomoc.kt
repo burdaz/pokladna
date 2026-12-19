@@ -26,6 +26,7 @@ internal suspend fun Otevirac.prodejni(
     prostredi: EetEnvironment = EetEnvironment.PLAYGROUND,
     z: Int = if (prostredi == EetEnvironment.PRODUKCE) 1 else 0,
     casFs: Boolean = true,
+    haky: HakyOtevreni = HakyOtevreni(),
     priprava: (TestDb) -> Unit = {},
 ): PokladnaCore {
     if (prostredi == EetEnvironment.PRODUKCE) {
@@ -35,13 +36,13 @@ internal suspend fun Otevirac.prodejni(
         }
         trezor.znacka = Trezor.Nalezeno(inst)
         if (casFs) trezor.casyFs[prostredi] = hodiny.cas - 60
-        return prod()
+        return prod(haky = haky)
     }
     pripravDb(adresar, prostredi) { t ->
         t.pokladna(z)
         priprava(t)
     }
-    return ok(prostredi)
+    return ok(prostredi, haky = haky)
 }
 
 /** Přidělení přímo přes [PokladnaCore.prideleniCisla] (bez služby) na zápisovém dispečeru. */

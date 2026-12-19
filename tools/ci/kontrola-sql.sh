@@ -248,6 +248,13 @@ ocekavej 1 "Z12 PdfUctenkyAndroid.kt v jiném source setu" "$(vzorekCesta shared
 ocekavej 1 "Z12 jiný soubor v uctenka/" "$(vzorekCesta shared/src/androidMain/kotlin/cz/ok3nko/pokladna/uctenka/A.kt 'f.delete()')"
 ocekavej 1 "Z12 PdfUctenkyAndroid.kt v jiném adresáři" "$(vzorekCesta shared/src/androidMain/kotlin/cz/ok3nko/pokladna/db/PdfUctenkyAndroid.kt 'f.delete()')"
 ocekavej 1 "Z12 PdfUctenkyIos.kt v podadresáři" "$(vzorekCesta shared/src/iosMain/kotlin/cz/ok3nko/pokladna/uctenka/x/PdfUctenkyIos.kt 'fm.removeItemAtPath(c, e)')"
+# docs/40 kap. 6.5 (autor 17. 12. 2026): export CSV – výjimka jen pro přesnou cestu SouboryExportuAndroid.kt
+SEA=shared/src/androidMain/kotlin/cz/ok3nko/pokladna/export/SouboryExportuAndroid.kt
+ocekavej 0 "Z12 v SouboryExportuAndroid.kt (přesná cesta)" "$(vzorekCesta "$SEA" 'Files.move(a, b, ATOMIC_MOVE, REPLACE_EXISTING); f.delete()')"
+ocekavej 1 "Z12 jiný soubor v export/" "$(vzorekCesta shared/src/androidMain/kotlin/cz/ok3nko/pokladna/export/A.kt 'f.delete()')"
+ocekavej 1 "Z12 SouboryExportuAndroid.kt v jiném source setu" "$(vzorekCesta shared/src/commonMain/kotlin/cz/ok3nko/pokladna/export/SouboryExportuAndroid.kt 'f.delete()')"
+ocekavej 1 "Z12 SouboryExportuAndroid.kt v podadresáři" "$(vzorekCesta shared/src/androidMain/kotlin/cz/ok3nko/pokladna/export/x/SouboryExportuAndroid.kt 'f.delete()')"
+ocekavej 1 "Z12 SouboryExportuIos.kt bez výjimky" "$(vzorekCesta shared/src/iosMain/kotlin/cz/ok3nko/pokladna/export/SouboryExportuIos.kt 'fm.removeItemAtPath(c, e)')"
 # bz (ověření oprav 2b): výjimka kotvená ^ od kořene repa, ne podle konce cesty
 ocekavej 1 "Z12 přesná cesta pod jiným adresářem" "$(vzorekCesta "x/$UF" 'Files.deleteIfExists(p)')"
 ocekavej 1 "Z12b core/log pod jiným adresářem" "$(vzorekCesta "shared/$LOG" 'SystemFileSystem.sink(p)')"
@@ -517,7 +524,7 @@ ocekavej 1 "Z18 branaB2OtevrenaPro v odesílači" "$(vzorekCesta eet/src/commonM
 ocekavej 1 "Z18 overeniPovolenoPro mimo testy" "$(vzorekCesta $K/overeni/A.kt 'PolitikaProstredi.overeniPovolenoPro(p, true, true)')"
 ocekavej 1 "Z18 qrZakazanoPro mimo testy" "$(vzorekCesta $K/prodej/A.kt 'PolitikaProstredi.qrZakazanoPro(p, true)')"
 ocekavej 1 "Z18 QR_V_PRODUKCI mimo PolitikaProstredi" "$(vzorekCesta $K/prodej/A.kt 'if (PolitikaProstredi.QR_V_PRODUKCI) x()')"
-ocekavej 0 "Z18 QR_V_PRODUKCI v PolitikaProstredi" "$(vzorekCesta $K/fronta/PolitikaProstredi.kt 'internal const val QR_V_PRODUKCI = false')"
+ocekavej 0 "Z18 QR_V_PRODUKCI v PolitikaProstredi" "$(vzorekCesta $K/fronta/PolitikaProstredi.kt 'internal const val QR_V_PRODUKCI = true')"
 ocekavej 0 "Z18 vytvor ve FrontaEet"     "$(vzorekCesta $K/fronta/FrontaEet.kt 'p.odesilace.vytvor(prostredi)')"
 ocekavej 1 "Z18 vytvor v PokladnaCore"   "$(vzorekCesta $K/PokladnaCore.kt 'eet.odesilace.vytvor(prostredi)')"
 ocekavej 0 "Z18 klasifikace se zdrojem"  "$(vzorekCesta $K/fronta/FrontaEet.kt 'val v = Klasifikace.vyhodnot(o, z.uuidZpravy, core.prostredi, podpisOveren)')"
@@ -714,6 +721,8 @@ ocekavej 0 "Z12b v UpravySouboruFile.kt" "$(vzorekCesta "$UF" 'Files.newOutputSt
 ocekavej 0 "Z12b v UpravySouboruIos.kt"  "$(vzorekCesta "$UI" 'data.writeToFile(c, options = 0u, error = e); fm.moveItemAtPath(a, toPath = b, error = e)')"
 ocekavej 0 "Z12b v PdfUctenkyAndroid.kt" "$(vzorekCesta "$PUA" 'FileOutputStream(f).use { }; Files.move(a, b)')"
 ocekavej 0 "Z12b v PdfUctenkyIos.kt"     "$(vzorekCesta "$PUI" 'data.writeToFile(c, options = 0u, error = e)')"
+ocekavej 0 "Z12b v SouboryExportuAndroid.kt" "$(vzorekCesta "$SEA" 'FileOutputStream(f).use { }; Files.move(a, b)')"
+ocekavej 1 "Z12b jiný soubor v export/"  "$(vzorekCesta shared/src/androidMain/kotlin/cz/ok3nko/pokladna/export/A.kt 'FileOutputStream(f).use { }')"
 ocekavej 1 "Z12b jiný soubor v uctenka/" "$(vzorekCesta shared/src/iosMain/kotlin/cz/ok3nko/pokladna/uctenka/A.kt 'data.writeToFile(c, options = 0u, error = e)')"
 ocekavej 0 "Z12b v core/log"             "$(vzorekCesta "$LOG" 'SystemFileSystem.sink(p); fs.atomicMove(a, b)')"
 ocekavej 1 "Z12b UpravySouboruFile.kt jinde" "$(vzorek UpravySouboruFile.kt 'Files.write(p, b)')"

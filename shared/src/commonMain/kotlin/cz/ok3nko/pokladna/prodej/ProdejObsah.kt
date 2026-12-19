@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -27,6 +25,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -141,6 +143,10 @@ class ProdejAkce(
     /** „Poslední tržba ›“ vede na Detail (Historie, U3); [onPosledni] zůstává pro nepřevzatý Hotovo. */
     val onDetailPosledni: (Long) -> Unit = {},
     val onHistorie: () -> Unit = {},
+    /** Menu ☰ › Uzávěrka (docs/40 kap. 2). */
+    val onUzaverka: () -> Unit = {},
+    /** Menu ☰ › Export dat (docs/40 kap. 2); na iOS se řádek nezobrazí. */
+    val onExport: () -> Unit = {},
 ) {
     companion object {
         val Zadne = ProdejAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
@@ -151,6 +157,7 @@ class ProdejAkce(
 @Composable
 fun ProdejObsah(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce, modifier: Modifier = Modifier) {
     val rozmery = PokladnaTheme.rozmery
+    var menu by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -158,7 +165,7 @@ fun ProdejObsah(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce, modifie
             .padding(horizontal = rozmery.okraj),
         verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
-        Lista(uiState, test, akce)
+        Lista(uiState, test, akce, onMenu = { menu = true })
         val povoleno = uiState.pripravenost?.prodejPovolen == true
         // karta času blokuje Hotově a QR: číselník a předvolby ustoupí, aby karta s tlačítky dostala místo i při
         // velkém písmu (částka a zakázané Hotově/QR zůstávají vidět)
@@ -195,6 +202,20 @@ fun ProdejObsah(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce, modifie
             HlavniAkce(uiState, akce)
         }
     }
+    if (menu) {
+        val zavri = { menu = false }
+        MenuProdeje(
+            // Prodej běží jen nad DB v režimu PLNY (JEN_OVERENI není v kořenovém grafu, `OvereneProstredi`)
+            jenOvereni = false,
+            akce = MenuProdejeAkce(
+                onZavrit = zavri,
+                onHistorie = { zavri().also { akce.onHistorie() } },
+                onUzaverka = { zavri().also { akce.onUzaverka() } },
+                onExport = { zavri().also { akce.onExport() } },
+                onNastaveni = { zavri().also { akce.onNastaveni() } },
+            ),
+        )
+    }
     if (uiState.sheetOtevren) HotoveSheet(uiState, akce)
     if (uiState.predvolbyVse) PredvolbySheet(uiState, akce)
     uiState.cas.dialog?.let { DialogPotvrzeniCasu(it, akce.cas) }
@@ -202,19 +223,8 @@ fun ProdejObsah(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce, modifie
 }
 
 @Composable
-private fun Lista(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce) {
+private fun Lista(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce, onMenu: () -> Unit) {
     val mezera = PokladnaTheme.rozmery.mezera / 2
-    val nastaveni: @Composable () -> Unit = {
-        TextButton(
-            onClick = akce.onNastaveni,
-            contentPadding = PaddingValues(0.dp),
-            modifier = Modifier.heightIn(
-                min = PokladnaTheme.rozmery.dotykMin,
-            ).widthIn(min = PokladnaTheme.rozmery.dotykMin),
-        ) {
-            Text(text = "⚙", style = MaterialTheme.typography.headlineSmall)
-        }
-    }
     if (LocalDensity.current.fontScale <= FONT_JEDNORADKOVA_LISTA) {
         // 100 %: plný název vždy celý (softWrap = false), chip dostane zbytek a případně se zkrátí
         Row(
@@ -231,7 +241,7 @@ private fun Lista(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce) {
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                 FrontaChip(uiState.chip, test, akce.onStavEet)
             }
-            nastaveni()
+            MenuTlacitko(onMenu)
         }
     } else {
         // velké písmo: název s ellipsis nahoře, chip pod ním
@@ -244,7 +254,7 @@ private fun Lista(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce) {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                nastaveni()
+                MenuTlacitko(onMenu)
             }
             FrontaChip(uiState.chip, test, akce.onStavEet)
         }
@@ -534,7 +544,7 @@ private fun HlavniAkce(uiState: ProdejUiState, akce: ProdejAkce) {
         modifier = Modifier.fillMaxWidth().padding(bottom = rozmery.mezera),
         horizontalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
-        // QR jen v playgroundu (TODO U10a: v PRODUKCI skryté, dokud nebude dialog klonu pro RESTART_RADY)
+        // QR v playgroundu i v PRODUKCI (od 19. 12. 2026); skrytí řídí `qrZapnuto`
         if (uiState.qrZapnuto) {
             OutlinedButton(
                 onClick = akce.qr.onQr,

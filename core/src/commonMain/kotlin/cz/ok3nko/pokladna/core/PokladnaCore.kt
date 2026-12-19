@@ -145,6 +145,7 @@ class OtevreniParametry(
  * (registr se zámkem pro každý soubor, kap. 5). Veřejné API je minimální; služby (prodej, fronta,
  * historie, konfigurace) přidají PR 5–6, rozhodnutí o zařízení (klon, restart řady) PR 2c – aditivně.
  */
+@Suppress("LargeClass") // fasáda nad službami; po sloučení main a zálohy (docs/41) přes 1000 řádků
 class PokladnaCore internal constructor(
     private val zaznam: Zaznam,
     val prostredi: EetEnvironment,
@@ -171,8 +172,10 @@ class PokladnaCore internal constructor(
     private val hodiny: Hodiny,
     /** Testy (`HakyOtevreni.fronta`); produkce výchozí. */
     private val nastaveniFronty: NastaveniFronty = NastaveniFronty(),
-    /** Testy (`HakyOtevreni.prodejBezBranyB2`): prodej v PRODUKCI bez brány B-2 a bez zákazu QR; produkce `false`. */
+    /** Testy (`HakyOtevreni.prodejBezBranyB2`): prodej v PRODUKCI bez brány B-2; produkce `false`. */
     private val prodejBezBranyB2: Boolean = false,
+    /** Testy (`HakyOtevreni.qrVProdukci`): hodnota vypínače QR v PRODUKCI; produkce `null` = konstanta. */
+    private val qrVProdukci: Boolean? = null,
 ) {
     /** `versionCode` aplikace z povinných parametrů EET (manifest zálohy, docs/41 kap. 2.2); nejde zapomenout. */
     internal val verzeAplikace: Int get() = eet.verzeAplikace
@@ -444,8 +447,8 @@ class PokladnaCore internal constructor(
      */
     internal fun prodejZakazanBranouB2() = PolitikaProstredi.prodejZakazan(prostredi, rezim, prodejBezBranyB2)
 
-    /** QR platba v PRODUKCI vypnutá (`PolitikaProstredi.QR_V_PRODUKCI`, autor 16. 12. 2026); háček jen testy. */
-    internal fun qrZakazano() = PolitikaProstredi.qrZakazano(prostredi, prodejBezBranyB2)
+    /** Nová QR rezervace zakázána jen při vypnutém `PolitikaProstredi.QR_V_PRODUKCI` (zapnuto od 19. 12. 2026). */
+    internal fun qrZakazano() = PolitikaProstredi.qrZakazano(prostredi, qrVProdukci)
 
     /**
      * PR 5: volat **uvnitř `zapis {}`** na jediném místě přidělení čísla (docs/24 kap. 14). V PRODUKCI vyhodí

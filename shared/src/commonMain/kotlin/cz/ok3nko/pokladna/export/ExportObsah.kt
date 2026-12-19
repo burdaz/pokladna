@@ -1,0 +1,521 @@
+@file:Suppress("MatchingDeclarationName", "TooManyFunctions") // obrazovka = akce + composable + její bloky
+
+package cz.ok3nko.pokladna.export
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.font.FontWeight
+import cz.ok3nko.pokladna.core.export.PrekazkaUplnosti
+import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.backup_dialog_downloads
+import cz.ok3nko.pokladna.resources.backup_dialog_key
+import cz.ok3nko.pokladna.resources.backup_dialog_personal
+import cz.ok3nko.pokladna.resources.backup_dialog_title
+import cz.ok3nko.pokladna.resources.backup_done_saved
+import cz.ok3nko.pokladna.resources.backup_missing_deferred
+import cz.ok3nko.pokladna.resources.backup_missing_deferred_unknown
+import cz.ok3nko.pokladna.resources.backup_no_eet_send
+import cz.ok3nko.pokladna.resources.backup_progress_preparing
+import cz.ok3nko.pokladna.resources.backup_progress_verifying
+import cz.ok3nko.pokladna.resources.backup_progress_writing
+import cz.ok3nko.pokladna.resources.backup_restore_missing
+import cz.ok3nko.pokladna.resources.common_cancel
+import cz.ok3nko.pokladna.resources.common_continue
+import cz.ok3nko.pokladna.resources.common_try_again
+import cz.ok3nko.pokladna.resources.export_action_choose
+import cz.ok3nko.pokladna.resources.export_action_incomplete
+import cz.ok3nko.pokladna.resources.export_action_incomplete_share
+import cz.ok3nko.pokladna.resources.export_action_new
+import cz.ok3nko.pokladna.resources.export_action_save_copy
+import cz.ok3nko.pokladna.resources.export_action_save_full
+import cz.ok3nko.pokladna.resources.export_action_save_verify
+import cz.ok3nko.pokladna.resources.export_action_share
+import cz.ok3nko.pokladna.resources.export_block_qr
+import cz.ok3nko.pokladna.resources.export_block_reservation
+import cz.ok3nko.pokladna.resources.export_block_unconfirmed
+import cz.ok3nko.pokladna.resources.export_close
+import cz.ok3nko.pokladna.resources.export_deferred_db
+import cz.ok3nko.pokladna.resources.export_deferred_unknown
+import cz.ok3nko.pokladna.resources.export_dialog_closures
+import cz.ok3nko.pokladna.resources.export_dialog_deferred_db
+import cz.ok3nko.pokladna.resources.export_dialog_downloads
+import cz.ok3nko.pokladna.resources.export_dialog_incomplete
+import cz.ok3nko.pokladna.resources.export_dialog_personal
+import cz.ok3nko.pokladna.resources.export_dialog_title
+import cz.ok3nko.pokladna.resources.export_dialog_title_closures
+import cz.ok3nko.pokladna.resources.export_dialog_title_incomplete
+import cz.ok3nko.pokladna.resources.export_done_saved
+import cz.ok3nko.pokladna.resources.export_done_shared
+import cz.ok3nko.pokladna.resources.export_done_verified
+import cz.ok3nko.pokladna.resources.export_empty
+import cz.ok3nko.pokladna.resources.export_go_eet
+import cz.ok3nko.pokladna.resources.export_go_sale
+import cz.ok3nko.pokladna.resources.export_jen_overeni
+import cz.ok3nko.pokladna.resources.export_load_error
+import cz.ok3nko.pokladna.resources.export_loading
+import cz.ok3nko.pokladna.resources.export_no
+import cz.ok3nko.pokladna.resources.export_not_saved
+import cz.ok3nko.pokladna.resources.export_playground_banner
+import cz.ok3nko.pokladna.resources.export_progress_preparing
+import cz.ok3nko.pokladna.resources.export_progress_verifying
+import cz.ok3nko.pokladna.resources.export_progress_writing
+import cz.ok3nko.pokladna.resources.export_shared_ask
+import cz.ok3nko.pokladna.resources.export_shared_ask_year
+import cz.ok3nko.pokladna.resources.export_state_confirmed
+import cz.ok3nko.pokladna.resources.export_state_none
+import cz.ok3nko.pokladna.resources.export_state_outdated
+import cz.ok3nko.pokladna.resources.export_state_running
+import cz.ok3nko.pokladna.resources.export_state_verified
+import cz.ok3nko.pokladna.resources.export_state_written
+import cz.ok3nko.pokladna.resources.export_title
+import cz.ok3nko.pokladna.resources.export_waiting_db
+import cz.ok3nko.pokladna.resources.export_year_header
+import cz.ok3nko.pokladna.resources.export_year_note
+import cz.ok3nko.pokladna.resources.export_yes
+import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
+import cz.ok3nko.pokladna.ui.components.PlnaAkce
+import cz.ok3nko.pokladna.ui.components.SekundarniAkce
+import cz.ok3nko.pokladna.ui.components.StavovyPruh
+import cz.ok3nko.pokladna.ui.components.UrovenStavu
+import cz.ok3nko.pokladna.ui.formaty.formatDatum
+import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+
+class ExportAkce(
+    val onZpet: () -> Unit,
+    val onUlozit: (rok: Int) -> Unit,
+    val onSdilet: (rok: Int) -> Unit,
+    val onNovy: (rok: Int) -> Unit,
+    val onNeuplny: (rok: Int) -> Unit,
+    val onPokracovat: () -> Unit,
+    val onZrusitDialog: () -> Unit,
+    val onZavritVysledek: () -> Unit,
+    val onZkusitZnovu: () -> Unit,
+    val onZkusitZnovuTok: () -> Unit,
+    val onSdileniAno: () -> Unit,
+    val onSdileniNe: () -> Unit,
+    val onZavritNeulozeno: () -> Unit,
+    val onStavEet: () -> Unit,
+    val onProdej: () -> Unit,
+    val onVybratZnovu: () -> Unit = {},
+    val onSdiletNeuplny: (rok: Int) -> Unit = {},
+    val onUlozitZalohu: () -> Unit = {},
+    val onPoslatZalohu: () -> Unit = {},
+) {
+    companion object {
+        val Zadne = ExportAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+    }
+}
+
+/** Obrazovka Export dat (docs/40 kap. 4.1, 7.3): karty roků, průběh toku, výsledek a dialog s upozorněním. */
+@Composable
+fun ExportObsah(
+    uiState: ExportUiState,
+    tok: StavToku,
+    neulozeno: Boolean,
+    akce: ExportAkce,
+    modifier: Modifier = Modifier,
+    zvyraznenyRok: Int? = null,
+    druhToku: DruhTextuExportu? = null,
+) {
+    val rozmery = PokladnaTheme.rozmery
+    val bezi = tok is StavToku.Pripravuje || tok is StavToku.Zapisuje || tok is StavToku.Overuje
+    val seznam = rememberLazyListState()
+    // pevná je jen hlavička; vše ostatní je v jednom seznamu, aby se při velkém písmu nic neoříznulo.
+    // Položky před průběhem: pruh prostředí, odložené DB, karta zálohy (pořadí musí sedět s `LazyColumn` níže)
+    val predPrubehem = (if (uiState.playground) 1 else 0) +
+        (if (uiState.odlozeneDb != 0) 1 else 0) +
+        (if (uiState.zaloha != PrehledZalohyUi.Skryto) 1 else 0)
+    // po spuštění akce a po výsledku odrolovat na průběh, ať je vidět
+    LaunchedEffect(tok::class) {
+        if (tok !is StavToku.Klid && tok !is StavToku.PotvrditUdaje) seznam.animateScrollToItem(predPrubehem)
+    }
+    LaunchedEffect(zvyraznenyRok, uiState.karty.size) {
+        val i = uiState.karty.indexOfFirst { it.rok == zvyraznenyRok }
+        if (i >= 0) seznam.scrollToItem(predPrubehem + 1 + i)
+    }
+    Column(
+        modifier = modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = rozmery.okraj),
+        verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
+    ) {
+        ObrazovkaHlavicka(stringResource(Res.string.export_title), akce.onZpet)
+        LazyColumn(
+            state = seznam,
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
+        ) {
+            // záměrně bez `key`: karta zálohy se načte až po rocích a seznam s klíči by si podržel jejich pozici,
+            // takže by zůstala schovaná nad horním okrajem
+            if (uiState.playground) {
+                item { StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.export_playground_banner)) }
+            }
+            if (uiState.odlozeneDb != 0) item { OdlozeneDb(uiState.odlozeneDb) }
+            if (uiState.zaloha != PrehledZalohyUi.Skryto) {
+                item { KartaZalohy(uiState.zaloha, bezi, akce.onUlozitZalohu, akce.onPoslatZalohu) }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(rozmery.mezera)) {
+                    Prubeh(tok, neulozeno, akce, druhToku)
+                }
+            }
+            kartyRoku(uiState, bezi, akce)
+        }
+    }
+    if (tok is StavToku.PotvrditUdaje) DialogUpozorneni(tok, akce)
+}
+
+@Composable
+private fun OdlozeneDb(n: Int) {
+    if (n > 0) StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.export_deferred_db, n))
+    if (n < 0) StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.export_deferred_unknown))
+}
+
+/** Roky (nebo hláška o jejich načítání) jako položky seznamu; vždy právě jedna skupina položek. */
+private fun LazyListScope.kartyRoku(uiState: ExportUiState, bezi: Boolean, akce: ExportAkce) {
+    val chyba = uiState.chyba
+    when {
+        uiState.nacita -> item(key = "stav") {
+            Text(stringResource(Res.string.export_loading), style = MaterialTheme.typography.bodyLarge)
+        }
+
+        chyba == ChybaNacteniExportu.CEKA_NA_DB -> item(key = "stav") {
+            Text(stringResource(Res.string.export_waiting_db), style = MaterialTheme.typography.bodyLarge)
+        }
+
+        chyba == ChybaNacteniExportu.JEN_OVERENI -> item(key = "stav") {
+            Text(stringResource(Res.string.export_jen_overeni), style = MaterialTheme.typography.bodyLarge)
+        }
+
+        chyba != null -> item(key = "stav") {
+            Column(verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera)) {
+                Text(stringResource(Res.string.export_load_error), style = MaterialTheme.typography.bodyLarge)
+                SekundarniAkce(stringResource(Res.string.common_try_again), akce.onZkusitZnovu)
+            }
+        }
+
+        uiState.karty.isEmpty() -> item(key = "stav") {
+            Text(stringResource(Res.string.export_empty), style = MaterialTheme.typography.bodyLarge)
+        }
+
+        else -> items(uiState.karty, key = { it.rok }) { KartaRokuObsah(it, bezi, akce) }
+    }
+}
+
+@Composable
+private fun KartaRokuObsah(karta: KartaRoku, bezi: Boolean, akce: ExportAkce) {
+    val rozmery = PokladnaTheme.rozmery
+    val e = karta.evidence
+    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(rozmery.okraj), verticalArrangement = Arrangement.spacedBy(rozmery.mezera)) {
+            Text(
+                text = stringResource(Res.string.export_year_header, e.rok, e.pocetCisel, e.pocetTrzeb),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(stringResource(Res.string.export_year_note), style = MaterialTheme.typography.bodySmall)
+            val text = textStavu(karta)
+            if (text.isNotEmpty()) Text(text, style = MaterialTheme.typography.bodyLarge)
+            Prekazky(karta, akce)
+            AkceKarty(karta, bezi, akce)
+        }
+    }
+}
+
+@Composable
+private fun textStavu(karta: KartaRoku): String = when (val s = karta.stav) {
+    StavRoku.Probiha -> stringResource(Res.string.export_state_running, karta.rok + 1)
+    is StavRoku.Blokovano -> ""
+    StavRoku.BezExportu -> stringResource(Res.string.export_state_none)
+    is StavRoku.Zapsano -> stringResource(Res.string.export_state_written)
+    is StavRoku.Potvrzeno -> stringResource(Res.string.export_state_confirmed, formatDatum(s.cas))
+    is StavRoku.Overeno -> stringResource(Res.string.export_state_verified, formatDatum(s.cas), s.otisk8)
+    StavRoku.Zastaraly -> stringResource(Res.string.export_state_outdated)
+}
+
+/** Texty překážek (`PrekazkaUplnosti`) s odkazem na řešení. */
+@Composable
+private fun Prekazky(karta: KartaRoku, akce: ExportAkce) {
+    val prekazky = (karta.stav as? StavRoku.Blokovano)?.prekazky ?: return
+    val nepotvrzene = karta.evidence.nepotvrzene
+    prekazky.forEach { p ->
+        when (p) {
+            PrekazkaUplnosti.NEPOTVRZENE_TRZBY -> {
+                Text(
+                    stringResource(Res.string.export_block_unconfirmed, nepotvrzene),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                TextButton(
+                    onClick = akce.onStavEet,
+                    modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.dotykMin),
+                ) {
+                    Text(stringResource(Res.string.export_go_eet))
+                }
+            }
+
+            PrekazkaUplnosti.OTEVRENA_REZERVACE -> OdkazNaProdej(Res.string.export_block_reservation, akce)
+
+            PrekazkaUplnosti.NEVYRIZENA_QR -> OdkazNaProdej(Res.string.export_block_qr, akce)
+
+            PrekazkaUplnosti.ROK_NEUKONCEN -> Unit
+        }
+    }
+}
+
+@Composable
+private fun OdkazNaProdej(text: StringResource, akce: ExportAkce) {
+    Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)
+    TextButton(onClick = akce.onProdej, modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.dotykMin)) {
+        Text(stringResource(Res.string.export_go_sale))
+    }
+}
+
+@Composable
+private fun AkceKarty(karta: KartaRoku, bezi: Boolean, akce: ExportAkce) {
+    val rok = karta.rok
+    val povolit = !bezi
+    when (karta.stav) {
+        StavRoku.Probiha, is StavRoku.Blokovano -> {
+            SekundarniAkce(
+                stringResource(Res.string.export_action_incomplete),
+                { akce.onNeuplny(rok) },
+                enabled = povolit,
+            )
+            SekundarniAkce(
+                stringResource(Res.string.export_action_incomplete_share),
+                { akce.onSdiletNeuplny(rok) },
+                enabled = povolit,
+            )
+        }
+
+        StavRoku.BezExportu -> UlozitASdilet(Res.string.export_action_save_full, rok, povolit, akce, hlavni = true)
+
+        is StavRoku.Zapsano, is StavRoku.Potvrzeno ->
+            UlozitASdilet(Res.string.export_action_save_verify, rok, povolit, akce, hlavni = true)
+
+        is StavRoku.Overeno -> UlozitASdilet(Res.string.export_action_save_copy, rok, povolit, akce, hlavni = false)
+
+        StavRoku.Zastaraly ->
+            PlnaAkce(stringResource(Res.string.export_action_new), { akce.onNovy(rok) }, enabled = povolit)
+    }
+}
+
+@Composable
+private fun UlozitASdilet(text: StringResource, rok: Int, povolit: Boolean, akce: ExportAkce, hlavni: Boolean) {
+    val ulozit = { akce.onUlozit(rok) }
+    if (hlavni) {
+        PlnaAkce(stringResource(text), ulozit, enabled = povolit)
+    } else {
+        SekundarniAkce(stringResource(text), ulozit, enabled = povolit)
+    }
+    SekundarniAkce(stringResource(Res.string.export_action_share), { akce.onSdilet(rok) }, enabled = povolit)
+}
+
+// --- průběh a výsledek ---
+
+@Composable
+internal fun Prubeh(tok: StavToku, neulozeno: Boolean, akce: ExportAkce, druh: DruhTextuExportu? = null) {
+    textPrubehu(tok, druh == DruhTextuExportu.ZALOHA)?.let { Pokrok(it) }
+    when (tok) {
+        is StavToku.VybratUmisteni ->
+            // obnovený výběr (po smrti procesu) se nespouští sám, jen na tlačítko
+            if (tok.spusteno) SekundarniAkce(stringResource(Res.string.export_action_choose), akce.onVybratZnovu)
+
+        is StavToku.Hotovo -> HotovoBlok(tok, akce)
+
+        is StavToku.Chyba -> ChybaBlok(tok, akce)
+
+        else -> Unit
+    }
+    if (neulozeno && tok == StavToku.Klid) {
+        StavovyPruh(
+            UrovenStavu.INFO,
+            stringResource(Res.string.export_not_saved),
+            akce = stringResource(Res.string.export_close),
+            onAkce = akce.onZavritNeulozeno,
+        )
+    }
+}
+
+/** Text probíhající fáze podle druhu textu („Připravuji zálohu…“, ne „export“); `null` = nic neběží. */
+@Composable
+private fun textPrubehu(tok: StavToku, zaloha: Boolean): String? {
+    val res = when (tok) {
+        StavToku.Pripravuje ->
+            if (zaloha) Res.string.backup_progress_preparing else Res.string.export_progress_preparing
+
+        is StavToku.VybratUmisteni, StavToku.Zapisuje ->
+            if (zaloha) Res.string.backup_progress_writing else Res.string.export_progress_writing
+
+        StavToku.Overuje ->
+            if (zaloha) Res.string.backup_progress_verifying else Res.string.export_progress_verifying
+
+        else -> null
+    }
+    return res?.let { stringResource(it) }
+}
+
+@Composable
+private fun Pokrok(text: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera)) {
+        CircularProgressIndicator()
+        Text(text, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun HotovoBlok(tok: StavToku.Hotovo, akce: ExportAkce) {
+    val rok = tok.prikaz?.rokNeboNull()
+    when (val v = tok.vysledek) {
+        is VysledekToku.Overeno -> StavovyPruh(
+            UrovenStavu.OK,
+            // text podle druhu příkazu; rok nese příkaz, ne výsledek
+            if (rok != null && tok.prikaz?.druhTextu == DruhTextuExportu.ROCNI) {
+                stringResource(Res.string.export_done_verified, rok)
+            } else {
+                stringResource(Res.string.export_done_saved)
+            },
+            akce = stringResource(Res.string.export_close),
+            onAkce = akce.onZavritVysledek,
+        )
+
+        VysledekToku.Ulozeno -> StavovyPruh(
+            UrovenStavu.OK,
+            if (tok.prikaz?.druhTextu == DruhTextuExportu.ZALOHA) {
+                stringResource(Res.string.backup_done_saved)
+            } else {
+                stringResource(Res.string.export_done_saved)
+            },
+            akce = stringResource(Res.string.export_close),
+            onAkce = akce.onZavritVysledek,
+        )
+
+        is VysledekToku.Sdileno -> if (v.ptatSe && tok.prikaz?.druhTextu == DruhTextuExportu.ZALOHA) {
+            KartaSdileniZalohy(v.velikostBajtu, akce)
+        } else if (v.ptatSe) {
+            KartaSdileni(rok, akce)
+        } else {
+            StavovyPruh(
+                UrovenStavu.INFO,
+                stringResource(Res.string.export_done_shared),
+                akce = stringResource(Res.string.export_close),
+                onAkce = akce.onSdileniNe,
+            )
+        }
+    }
+}
+
+/** Trvalá karta po sdílení ročního exportu (docs/40 kap. 4.3): „Ano“ vypne připomenutí. */
+@Composable
+private fun KartaSdileni(rok: Int?, akce: ExportAkce) {
+    val rozmery = PokladnaTheme.rozmery
+    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(rozmery.okraj), verticalArrangement = Arrangement.spacedBy(rozmery.mezera)) {
+            val otazka = if (rok != null) {
+                stringResource(Res.string.export_shared_ask_year, rok)
+            } else {
+                stringResource(Res.string.export_shared_ask)
+            }
+            Text(otazka, style = MaterialTheme.typography.bodyLarge)
+            SekundarniAkce(stringResource(Res.string.export_no), akce.onSdileniNe)
+            PlnaAkce(stringResource(Res.string.export_yes), akce.onSdileniAno)
+        }
+    }
+}
+
+// --- dialog ---
+
+/** Upozornění před každým uložením i sdílením (docs/40 kap. 4.5): výchozí fokus „Zrušit“. */
+@Composable
+internal fun DialogUpozorneni(s: StavToku.PotvrditUdaje, akce: ExportAkce) {
+    val fokusZrusit = remember { FocusRequester() }
+    val druh = s.prikaz.druhTextu
+    AlertDialog(
+        onDismissRequest = akce.onZrusitDialog,
+        title = { Text(stringResource(nadpisDialogu(druh))) },
+        text = {
+            // rolování: při velkém písmu by se konec upozornění tiše ořízl
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
+            ) {
+                when (druh) {
+                    DruhTextuExportu.ZALOHA -> {
+                        Text(stringResource(Res.string.backup_dialog_personal))
+                        Text(stringResource(Res.string.backup_dialog_key))
+                        Text(stringResource(Res.string.backup_restore_missing))
+                        Text(stringResource(Res.string.backup_no_eet_send))
+                        Text(stringResource(Res.string.backup_dialog_downloads))
+                    }
+
+                    DruhTextuExportu.UZAVERKY -> Text(stringResource(Res.string.export_dialog_closures))
+
+                    else -> Text(stringResource(Res.string.export_dialog_personal))
+                }
+                if (druh == DruhTextuExportu.NEUPLNY) Text(stringResource(Res.string.export_dialog_incomplete))
+                if (druh != DruhTextuExportu.ZALOHA) Text(stringResource(Res.string.export_dialog_downloads))
+                // věta „soubor to neuvádí“ platí jen pro úplný roční export (ostatní soubory odložené DB neuvádějí)
+                if (s.odlozeneDb > 0) {
+                    val text = when (druh) {
+                        DruhTextuExportu.ZALOHA -> Res.string.backup_missing_deferred
+                        DruhTextuExportu.ROCNI -> Res.string.export_dialog_deferred_db
+                        else -> Res.string.export_deferred_db
+                    }
+                    Text(stringResource(text, s.odlozeneDb))
+                }
+                if (s.odlozeneDb < 0) {
+                    val text = if (druh == DruhTextuExportu.ZALOHA) {
+                        Res.string.backup_missing_deferred_unknown
+                    } else {
+                        Res.string.export_deferred_unknown
+                    }
+                    Text(stringResource(text))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = akce.onPokracovat,
+                modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
+            ) { Text(stringResource(Res.string.common_continue)) }
+        },
+        dismissButton = {
+            // fokus se žádá až uvnitř okna dialogu, kde je `FocusRequester` už připojený
+            LaunchedEffect(Unit) { fokusZrusit.requestFocus() }
+            TextButton(
+                onClick = akce.onZrusitDialog,
+                modifier = Modifier.focusRequester(fokusZrusit).heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
+            ) { Text(stringResource(Res.string.common_cancel)) }
+        },
+    )
+}
+
+private fun nadpisDialogu(druh: DruhTextuExportu) = when (druh) {
+    DruhTextuExportu.ROCNI -> Res.string.export_dialog_title
+    DruhTextuExportu.NEUPLNY -> Res.string.export_dialog_title_incomplete
+    DruhTextuExportu.UZAVERKY -> Res.string.export_dialog_title_closures
+    DruhTextuExportu.ZALOHA -> Res.string.backup_dialog_title
+}

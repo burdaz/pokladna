@@ -113,10 +113,10 @@ Prodej ─pruh připomenutí─► Export(rok)                    [EX1b]
 | Storna | `pocetStoren`, `stornoHotove`, `stornoPrevod` | „2 storna · z pokladny −80 Kč · převodem −50 Kč“ |
 | Vratky bez dokladu | `vratkyBezVazby` | jen ≠ 0: „z toho vratky bez dokladu −30 Kč“ |
 | **Celkem** | součet čtyř částek | „Hotově 4 120 Kč · QR 1 180 Kč · celkem 5 300 Kč“ (hotovost obsahuje zaokrouhlení a spropitné; `formatKc`, haléře jen nenulové) |
-| Propadlá čísla | `pocetPropadlych` | > 0: „3 nedokončené QR platby (čísla propadla, jsou v exportu jako doklad řady)“ |
+| Propadlá čísla | `pocetPropadlych` | > 0: „3 nepoužitá čísla QR plateb (propadla, zůstávají v evidenci jako doklad řady)“; číslo mohlo propadnout i u platby zaevidované pod jiným číslem (UZ1, review) |
 | EET tržeb směny | `eetPotvrzeno`, `eetCeka`, `eetOdmitnuto` | „Potvrzeno FS 21 · čeká 1 · **nezaevidováno 1**“. `ODMITNUTA` = vždy **„nezaevidováno“** (`35` ke D-7). Nezaevidováno > 0 červeně, čeká > 0 žlutě |
 | Nepotvrzené tržby | `nepotvrzene` (≤ 50) | čas, číslo, částka, stav; ťuknutí → detail. **„a další – viz Historie“**, když `eetCeka + eetOdmitnuto > nepotvrzene.size` |
-| Fronta celkem | `navrh.fronta: StavFronty` | pravidla chipu `33` 2.5: „N čeká přes 24 h“, „N přes 48 h (lhůta doslání uplynula, odesílá se dál)“, blokace textem `33` 2.5 + odkaz na Stav EET |
+| Fronta celkem | `navrh.fronta: StavFronty` | stav podle chipu `33` 2.5 (i vypnuté nebo nezjištěné odesílání), „Nezaevidováno N – vyžaduje zásah“, „Bez potvrzení FS přes 24 h: N“, „… přes 48 h: N (lhůta doslání uplynula)“ a „Čekající tržby se odesílají dál“ jen když nějaká čeká (UZ1, review), blokace textem `33` 2.5 + odkaz na Stav EET |
 
 V záložce Dnes chybí fronta a nepotvrzené tržby (`prehled` je nevrací).
 
@@ -283,7 +283,7 @@ zahaj(prikaz, cil) → PotvrditUdaje ─Zrušit→ Klid
 
 ### 4.4 Neúplný export a export uzávěrek
 
-- **Neúplný roční** (`zapisRocniNeuplny(rok)`) z karty `PROBIHA`/`BLOKOVANO`. V upozornění navíc „Neúplný export není doklad celého roku a nevypne připomenutí.“ Soubor `…_neuplny_v1.csv`. Ukládá se s kontrolou délky (kap. 4.2).
+- **Neúplný roční** (`zapisRocniNeuplny(rok)`) z karty `PROBIHA`/`BLOKOVANO`: **[Uložit neúplný export]** a **[Poslat neúplný export]** (doplněno 19. 12. 2026: u probíhajícího roku by jinak nešlo e-mailem poslat nic). V upozornění navíc „Neúplný export není doklad celého roku.“ (o připomenutí až s EX1b). Soubor `…_neuplny_v1.csv`. Ukládá se s kontrolou délky (kap. 4.2).
 - **Export uzávěrek (EX1b)** z obrazovky Export dat: všechny uzávěrky, `zapisUzaverky(null, null)`; rozsahy odloženy ([Q 7]). Upozornění (bz N7): „**Soubor obsahuje součty tržeb – ukládejte ho jen tam, kam nemají přístup cizí lidé.**“ (+ věta o Stažených).
 - **Export období** (`zapisObdobi`) ve v1 není ([Q 7]).
 
@@ -293,7 +293,7 @@ zahaj(prikaz, cil) → PotvrditUdaje ─Zrušit→ Klid
 
 > **Export obsahuje osobní údaje.** EIČ (u fyzické osoby často rodné číslo), položky, částky a časy prodejů a identifikátory zpráv EET. Ukládejte a posílejte ho jen tam, kam nemají přístup cizí lidé.
 > **Soubor ve složce Stažené (Downloads) zůstává v telefonu** – při ztrátě telefonu přijdete i o export. Uložte ho mimo telefon: Disk, e-mail, počítač.
-> [odložené DB > 0] Na telefonu je {n} odložených databází; jejich tržby v exportu nejsou (soubor to neuvádí).
+> [odložené DB > 0] Na telefonu je {n} odložených databází; jejich tržby v exportu nejsou. U úplného ročního exportu navíc „a soubor to neuvádí“ (neúplný export a uzávěrky tu větu nemají); na obrazovce Export dat stejné varování bez ní, i když není žádný rok s čísly dokladů (`UpozorneniPriOtevreni.OdlozeneDb`).
 > [odložené DB = −1] Nepodařilo se zjistit, zda na telefonu nejsou odložené databáze s dalšími tržbami.
 > [Zrušit]                                [Pokračovat]
 

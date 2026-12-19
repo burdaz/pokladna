@@ -149,7 +149,13 @@ internal class ZalohaDb(
 
     private suspend fun zapisPosledni(info: InfoZalohy, potvrzeni: PotvrzeniZalohy): ZalohaVysledek<Unit> {
         val hodnota = "$VERZE_ZAZNAMU;${info.vytvoreno};${info.otisk};${info.trzbaMax};${potvrzeni.kod}"
-        core.zapis.zapis { konfiguraceQueries.ulozitNastaveni(KLIC_POSLEDNI, hodnota) }
+        core.zapis.zapis {
+            // starší záloha (např. pozdě potvrzené sdílení) nesmí přepsat novější: porovnání ve stejné transakci
+            val soucasna = konfiguraceQueries.nastaveni(KLIC_POSLEDNI).executeAsOneOrNull()?.let(::parsujPosledni)
+            if (soucasna == null || soucasna.vytvoreno <= info.vytvoreno) {
+                konfiguraceQueries.ulozitNastaveni(KLIC_POSLEDNI, hodnota)
+            }
+        }
         return ZalohaVysledek.Ok(Unit)
     }
 

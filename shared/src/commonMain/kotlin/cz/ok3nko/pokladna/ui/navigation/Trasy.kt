@@ -61,6 +61,25 @@ data class Historie(val chip: ChipHistorie = ChipHistorie.VSE)
 @Serializable
 data class HistorieDetail(val trzbaId: Long)
 
+/** Uzávěrka směny a přehled dne (docs/40 kap. 3). */
+@Serializable
+data object Uzaverka
+
+/** Seznam uzávěrek (docs/40 kap. 3.5). */
+@Serializable
+data object Uzaverky
+
+/**
+ * Detail uzávěrky podle id; [nova] = právě uložená (pruh „Uzávěrka uložena“, Zpět vede na Prodej). V argumentech
+ * jen id a příznak, nikdy částky ani URI.
+ */
+@Serializable
+data class DetailUzaverky(val id: Long, val nova: Boolean = false)
+
+/** Export dat (docs/40 kap. 4); [rok] = rok ke zvýraznění (odkaz z připomenutí). V argumentech jen rok, nikdy URI. */
+@Serializable
+data class Export(val rok: Int? = null)
+
 /** Jen v ladicím buildu – v release se trasa do grafu vůbec nepřidá (R22). */
 @Serializable
 data object Diagnostika
