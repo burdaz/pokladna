@@ -2,6 +2,8 @@
 
 **Stav: návrh v3.2 – implementace 7a (kap. 17.6) a 7b (kap. 5.6) hotová; návrh v3 schválen autorem 15. 12. 2026** (Q1–Q8 rozhodnuty, kap. 14; [ODCHYLKA] P7-8 schválena autorem). Po 2 kolech review a cíleném ověření kap. 8a a 5.4 (kap. 17.5). Zadání: `12` fáze 3 „Práce na pozadí (PR 7)“, „Ochrana dat v aplikaci“, „Ověřit tvrzení `PRIVACY.md`“; rozhodnutí autora 15. 12. 2026: **teď jen Android, iOS až ve fázi „iOS release“**. Výjimka z brány S1–S5 platí (autor 14. 12. 2026). Základ: `main` `c3296e2` (PR 8 #68 a #69 mergnuté).
 
+**Změna 19. 12. 2026 (`45`):** CI M2 (kap. 6.2) povoluje jediný druhý proces, `ZkusebniActivity` v `:zkouska`. Pravidlo jednoho procesu (kap. 7.7) platí dál pro ostrou DB, trezor, frontu a WorkManager; `jeHlavniProces` nahradil `vyzadujHlavniProces`.
+
 **Historie:**
 
 | Verze | Datum | Změna |
@@ -505,7 +507,7 @@ Vstup: debug i release APK z `output-metadata.json` (`aapt2 dump xmltree --file 
 | M5 | (od 7d2) `InitializationProvider` bez `androidx.work.WorkManagerInitializer`; `SystemForegroundService` a `DiagnosticsReceiver` chybí |
 | M6 | NSC: `cleartextTrafficPermitted="false"`, kotvy jen `system`, žádné `debug-overrides`, `src="user"`, `domain-config` s jinou kotvou |
 | M7 | `data_extraction_rules`: **tři sekce**, v každé 9 domén `exclude path="."`, žádné `include`; `platform-specific-params` přítomné, `teamId` = konstanta skriptu `ZZZZZZZZZZ` **[ODCHYLKA 7c]** (AAPT2 převede číselný řetězec na int; skutečné Team ID se do Androidu nedává) [BZ-5, BZ-18] |
-| M8 | **allowlist** `uses-permission`: `INTERNET`, `ACCESS_NETWORK_STATE`, `BLUETOOTH_SCAN` (`neverForLocation`), `BLUETOOTH_CONNECT`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `POST_NOTIFICATIONS`, `<appId>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` (deklarace s `protectionLevel="signature"`); **denylist** `FOREGROUND_SERVICE*`, `*LOCATION*`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`, `QUERY_ALL_PACKAGES`, `SYSTEM_ALERT_WINDOW` [BZ-1]; v 7c už s hodnotami, které přinese 7d2 |
+| M8 | **allowlist** `uses-permission`: `INTERNET`, `ACCESS_NETWORK_STATE`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `POST_NOTIFICATIONS`, `<appId>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` (deklarace s `protectionLevel="signature"`); **denylist** `FOREGROUND_SERVICE*`, `*LOCATION*`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`, `QUERY_ALL_PACKAGES`, `SYSTEM_ALERT_WINDOW` [BZ-1]; v 7c už s hodnotami, které přinese 7d2. `BLUETOOTH_*` odebrané 19. 12. 2026 (`42` B-D6), vrátí se s tiskem (`BLUETOOTH_SCAN` jen s `neverForLocation`) |
 | M9 | `FILE_PROVIDER_PATHS` provideru FileKitu → `@xml/filekit_file_paths` jen s `cache-path export-logu/` [BZ-13] |
 | M10 | (zdrojová část skriptu, `*Main` všech modulů) žádné `setForeground(`, `setForegroundAsync(` ani přepsání `getForegroundInfo` [BZ-21] |
 

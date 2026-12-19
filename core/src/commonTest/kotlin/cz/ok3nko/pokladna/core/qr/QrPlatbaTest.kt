@@ -116,4 +116,29 @@ class QrPlatbaTest {
             assertFalse(s.contains("2000145399"), s)
         }
     }
+
+    /** docs/45 kap. 3.6: ukázka nenese SPAYD, účet, částku ani VS – ani s platným IBAN a jakýmkoli prostředím. */
+    @Test
+    fun ukazkaNenesePlatebniUdaje() {
+        for (prostredi in EetEnvironment.entries) {
+            val v = ok(QrPlatba.ukazka(ucet, rezervace(4_500, "2700000001"), "Dík za nákup", prostredi))
+            assertEquals("ZKUSEBNI REZIM - NELZE ZAPLATIT", v.spayd)
+            assertEquals(QrPlatba.TEXT_UKAZKY, v.spayd)
+            assertFalse(v.spayd.contains("SPD"))
+            assertFalse(v.spayd.contains("CZ65"))
+            assertFalse(v.spayd.contains("2000145399"))
+            assertFalse(v.spayd.contains("2700000001"))
+            assertFalse(v.spayd.contains("45"))
+            assertEquals("ukázka", v.ucet)
+            assertFalse(v.toString().contains("CZ65"))
+        }
+    }
+
+    @Test
+    fun ukazkaFungujeBezUctuAStejnaProVsechnyVstupy() {
+        val a = ok(QrPlatba.ukazka(null, rezervace(1), null, EetEnvironment.PLAYGROUND))
+        val b = ok(QrPlatba.ukazka(ucet, rezervace(99_900), "x", EetEnvironment.PRODUKCE, okamzitaPlatba = false))
+        assertEquals(a.spayd, b.spayd)
+        assertEquals(a.matice.velikost, b.matice.velikost)
+    }
 }

@@ -180,7 +180,7 @@ class StornoViewModel(
     hodiny: () -> Long = ::epochSecondsNow,
 ) : ViewModel() {
     private val id = TrzbaId(trzbaId)
-    private val test = sestaveni.jeLadici
+    private val test = sestaveni.jeTest
     private val nastaveniCasu = OvladaniNastaveniCasu(spoustec)
     private val cas = PotvrzeniCasu(relace, hodiny)
 

@@ -24,7 +24,7 @@ fun PokladnaApp() {
         Surface(modifier = Modifier.fillMaxSize()) {
             when (koinInject<StavStartu>()) {
                 is StavStartu.Povoleno -> Column(modifier = Modifier.fillMaxSize()) {
-                    if (koinInject<SestaveniInfo>().jeLadici) PlaygroundPruh()
+                    if (koinInject<SestaveniInfo>().jeTest) PlaygroundPruh()
                     PokladnaNavHost()
                 }
 

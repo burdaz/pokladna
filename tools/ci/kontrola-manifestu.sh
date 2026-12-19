@@ -17,10 +17,9 @@
 #   M7  data_extraction_rules: tři sekce (cloud-backup, device-transfer, cross-platform-transfer platform=ios),
 #       v každé 9 domén exclude path=".", žádné include, platform-specific-params (bundleId, teamId = konstanta
 #       TEAM_ID v kontrola-manifestu.py, contentVersion=0)
-#   M8  allowlist uses-permission (INTERNET, ACCESS_NETWORK_STATE, BLUETOOTH_SCAN s neverForLocation,
-#       BLUETOOTH_CONNECT, WAKE_LOCK, RECEIVE_BOOT_COMPLETED, POST_NOTIFICATIONS, <appId>.DYNAMIC_RECEIVER_NOT_
-#       EXPORTED_PERMISSION se signature) + denylist (FOREGROUND_SERVICE*, *LOCATION*, REQUEST_IGNORE_BATTERY_
-#       OPTIMIZATIONS, SCHEDULE_EXACT_ALARM, USE_EXACT_ALARM, QUERY_ALL_PACKAGES, SYSTEM_ALERT_WINDOW)
+#   M8  allowlist uses-permission (INTERNET, ACCESS_NETWORK_STATE, WAKE_LOCK, RECEIVE_BOOT_COMPLETED,
+#       POST_NOTIFICATIONS, <appId>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION se signature; Bluetooth až s tiskem)
+#       + denylist (FOREGROUND_SERVICE*, *LOCATION*, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, SCHEDULE_EXACT_ALARM, USE_EXACT_ALARM, QUERY_ALL_PACKAGES, SYSTEM_ALERT_WINDOW)
 #   M9  provider FileKitu: FILE_PROVIDER_PATHS -> xml/filekit_file_paths jen s cache-path export-logu/ a uctenky/ (každá nejvýš jednou)
 #   M10 (zdroje) žádné setForeground(, setForegroundAsync( ani getForegroundInfo v `<modul>/src/**/*.kt|*.java`
 #       kromě testových sad (`src/*Test`, `src/test`, `src/testDebug`; vč. jvmCommon, který jde přes srcDir do

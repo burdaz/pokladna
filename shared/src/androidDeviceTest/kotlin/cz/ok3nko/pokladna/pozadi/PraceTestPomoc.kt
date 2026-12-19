@@ -10,6 +10,7 @@ import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.Zalozeni
 import cz.ok3nko.pokladna.core.db.RezimDb
+import cz.ok3nko.pokladna.prostredi.DruhProcesu
 import cz.ok3nko.pokladna.prostredi.ID_LADICI
 import cz.ok3nko.pokladna.prostredi.OvereneProstredi
 import cz.ok3nko.pokladna.prostredi.PovolenaDb
@@ -35,8 +36,9 @@ internal fun testWorkManager(): WorkManager {
     return WorkManager.getInstance(testCtx())
 }
 
-internal fun povoleno(): StavStartu =
-    OvereneProstredi.vyhodnot(VstupyPojistky(ladiciBinarka = true, idAplikace = ID_LADICI))
+internal fun povoleno(): StavStartu = OvereneProstredi.vyhodnot(
+    VstupyPojistky(ladiciBinarka = true, idAplikace = ID_LADICI, druhProcesu = DruhProcesu.HLAVNI),
+)
 
 internal fun koinSe(vararg moduly: org.koin.core.module.Module): Koin = koinApplication { modules(*moduly) }.koin
 

@@ -1,14 +1,18 @@
 # Stánková pokladna
 
-Jednoduchá open-source pokladna pro prodejce ve stánku, **Android i iPhone**, s evidencí tržeb **EET 2.0** (ČR, od 1. 1. 2027).
+Jednoduchá open-source pokladna pro prodejce ve stánku s evidencí tržeb **EET 2.0** (ČR, od 1. 1. 2027). Pro **Android 12 a novější**, jen pro neplátce DPH. Návod a informace pro uživatele: [pokladna.ok3nko.cz](https://pokladna.ok3nko.cz).
 
-- prodej na pár ťuknutí, bez online přihlašování;
-- hotovost a okamžitá platba QR kódem (SPAYD);
-- evidence do EET 2.0 s offline frontou a automatickým dosláním;
-- účtenka na žádost: tisk na Bluetooth (BLE) termotiskárnu, PDF e-mailem;
-- historie, uzávěrka, export a záloha.
+**Umí:**
 
-> **Stav:** ověřovací prototypy (0.1.0-spike). EET jádro a diagnostická obrazovka (import certifikátu, podpis, playground, BLE tisk). Není určeno k ostrému provozu.
+- prodej na pár ťuknutí, číselník a vlastní tlačítka pro zboží, bez účtu a přihlašování;
+- platbu hotově a převodem přes QR kód (SPAYD); jestli platba dorazila, kontroluje prodejce;
+- odeslání každé tržby do EET 2.0; bez signálu tržba počká v telefonu a odešle se, až se připojení vrátí;
+- storno, vratku bez dokladu, historii a uzávěrku směny;
+- export tržeb do CSV a nešifrovanou zálohu dat do souboru.
+
+**Zatím neumí:** účtenku pro zákazníka, obnovu dat ze zálohy, tisk. Verze pro iPhone zatím není, sdílený kód se pro ni ale průběžně překládá a testuje.
+
+> **Stav:** připravuje se první veřejné vydání, aplikace zatím není ke stažení. Vydání na Google Play se připravuje. Verzi 0.1.0 autor 19. 12. 2026 vyzkoušel v ostrém prostředí Finanční správy ([docs/39](docs/39-prvni-ostry-test.md)).
 
 ## Technologie
 
@@ -17,11 +21,13 @@ Kotlin Multiplatform + Compose Multiplatform (viz [docs/08-volba-technologie.md]
 | Modul | Obsah |
 |---|---|
 | `eet/` | KMP knihovna EET 2.0: model, kanonická serializace (exc-c14n šablonou), SHA-256, Ktor klient, parser odpovědí, import `.p12` a podpis (AndroidKeyStore / iOS Security / JVM) |
-| `shared/` | sdílená aplikace: Compose UI, tisk ESC/POS přes BLE (Kable) |
+| `core/` | jádro pokladny bez UI: databáze (SQLDelight), prodej, číselná řada, fronta EET, historie, uzávěrka |
+| `shared/` | sdílená aplikace: Compose UI, ViewModely, práce na pozadí |
 | `androidApp/` | Android aplikace |
 | `iosApp/` | Xcode projekt |
 | `docs/` | podklady: rozhraní EET, certifikáty, metodika, zákon, průzkum, zadání, rozhodnutí |
 | `tools/eet-verify/` | nezávislé ověření c14n/podpisu/SHA-256/času v Pythonu |
+| `web/` | stránky [pokladna.ok3nko.cz](https://pokladna.ok3nko.cz): úvod, návod, soukromí |
 
 Začněte dokumentem [docs/00-README.md](docs/00-README.md).
 
@@ -29,21 +35,14 @@ Začněte dokumentem [docs/00-README.md](docs/00-README.md).
 
 Požadavky: JDK 17+, Android SDK, pro iOS Mac s Xcode.
 
-Gradle wrapper zatím není v repozitáři. Vygenerujte ho jednou Gradlem 9.6.1:
-
 ```bash
-mkdir /tmp/w && cd /tmp/w && gradle wrapper --gradle-version 9.6.1
-cp -R gradlew gradlew.bat gradle <repo>/
+./gradlew :eet:jvmTest :core:jvmTest :shared:testAndroidHostTest   # testy na JVM
+./gradlew :eet:iosSimulatorArm64Test                               # testy EET na iOS simulátoru
+./gradlew :androidApp:installDebug                                 # Android do připojeného telefonu
+open iosApp/iosApp.xcodeproj                                       # iOS (nastavte Team v Signing)
 ```
 
-```bash
-./gradlew :eet:jvmTest                 # testy EET jádra (golden testy proti vzorům FS)
-./gradlew :eet:iosSimulatorArm64Test   # totéž na iOS simulátoru
-./gradlew :androidApp:installDebug     # Android do připojeného telefonu
-open iosApp/iosApp.xcodeproj           # iOS (nastavte Team v Signing)
-```
-
-Postup ověření na zařízeních: [docs/09-overovaci-prototypy.md](docs/09-overovaci-prototypy.md).
+Ladicí sestavení (`debug`) pracuje jen s testovacím prostředím Finanční správy (playground) a má žlutý pruh TEST. Všechny příkazy a vývojové prostředí: [docs/11-vyvojove-prostredi.md](docs/11-vyvojove-prostredi.md).
 
 ## Podklady FS a testovací certifikáty
 
@@ -52,6 +51,8 @@ Oficiální dokumenty Finanční správy, testovací certifikáty `.p12` a text 
 ## Upozornění
 
 Software je poskytován **bez jakékoli záruky** (viz [LICENSE](LICENSE)). **Za správnost a úplnost evidence tržeb odpovídá poplatník**, ne autor aplikace. Aplikace není produktem Finanční správy ČR. Doporučujeme pravidelně kontrolovat evidované tržby ve výpisu v DIS+ (MOJE daně).
+
+**Chyby a dotazy** přijímá autor jen přes [hlášení na GitHubu](https://github.com/burdaz/pokladna/issues). Jsou veřejná: nevkládejte do nich EIČ, číslo účtu, doklady ani log aplikace.
 
 Ochrana osobních údajů: [PRIVACY.md](PRIVACY.md) · Hlášení zranitelností: [SECURITY.md](SECURITY.md) · Přispívání: [CONTRIBUTING.md](CONTRIBUTING.md)
 

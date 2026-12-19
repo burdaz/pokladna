@@ -3,14 +3,19 @@ package cz.ok3nko.pokladna.di
 import co.touchlab.kermit.Logger
 import cz.ok3nko.eet.crypto.KlicoveUloziste
 import cz.ok3nko.eet.odesilani.ktorEetOdesilacFactory
+import cz.ok3nko.pokladna.certifikat.SpravaKlicuPlatforma
+import cz.ok3nko.pokladna.certifikat.ZkusebniSpravaKlicu
 import cz.ok3nko.pokladna.core.OtevreniParametry
 import cz.ok3nko.pokladna.core.PokladnaCore
 import cz.ok3nko.pokladna.core.UlozisteDb
 import cz.ok3nko.pokladna.core.platform.Hodiny
 import cz.ok3nko.pokladna.core.platform.ParametryEet
 import cz.ok3nko.pokladna.core.platform.PlanovacOdesilani
+import cz.ok3nko.pokladna.core.platform.SpravaKlicu
 import cz.ok3nko.pokladna.core.platform.UlozisteKlicu
 import cz.ok3nko.pokladna.core.platform.ZarizeniTrezor
+import cz.ok3nko.pokladna.core.qr.QrPlatba
+import cz.ok3nko.pokladna.jadro.SestavovacQr
 import cz.ok3nko.pokladna.pozadi.PlanovacOdesilaniImpl
 import cz.ok3nko.pokladna.pozadi.PlanovacPopredi
 import cz.ok3nko.pokladna.pozadi.PlanovacPozadi
@@ -18,6 +23,7 @@ import cz.ok3nko.pokladna.pozadi.RelaceDb
 import cz.ok3nko.pokladna.pozadi.RelacePokladny
 import cz.ok3nko.pokladna.pozadi.StavPopredi
 import cz.ok3nko.pokladna.prostredi.OvereneProstredi
+import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.prostredi.StavStartu
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -67,7 +73,7 @@ internal fun modulProstredi(overene: OvereneProstredi): Module = module {
             cekajici = { get<RelaceDb>().ceka(it) },
             prvniPopredi = { get<RelaceDb>().znovuOtevrit() },
             poNavratu = { get<RelaceDb>().poNavratu(it) },
-            prostredi = overene.povoleneDb(vyvojarskyRezim = false).map { it.prostredi }.toSet(),
+            prostredi = overene.povoleneDb().map { it.prostredi }.toSet(),
             pozadi = get(),
             logger = getOrNull<Logger>(),
         )
@@ -75,7 +81,7 @@ internal fun modulProstredi(overene: OvereneProstredi): Module = module {
     single<PlanovacOdesilani> { PlanovacOdesilaniImpl(get(), get(), getOrNull<Logger>()) }
     single {
         val platforma = get<PlatformaPozadi>()
-        val povolene = overene.povoleneDb(vyvojarskyRezim = false)
+        val povolene = overene.povoleneDb()
         RelaceDb(
             povolene = povolene,
             produkcePovolena = platforma.produkcePovolena,
@@ -83,8 +89,8 @@ internal fun modulProstredi(overene: OvereneProstredi): Module = module {
             logger = getOrNull<Logger>(),
             priNoveTrzbe = { p -> get<PlanovacPozadi>().naplanuj(p, POJISTKA_NOVE_TRZBY) },
         ) { db, zalozeni ->
-            val odesilace = ktorEetOdesilacFactory(povolene.map { it.prostredi }.toSet())
-            val eet = ParametryEet(odesilace, get<UlozisteKlicu>(), get<PlanovacOdesilani>(), platforma.verzeAplikace())
+            // verze aplikace se čte až tady (uvnitř otevření), ne při startu procesu
+            val eet = get<FabrikaEet>().vytvor(get<PlanovacOdesilani>(), platforma.verzeAplikace())
             PokladnaCore.otevri(
                 OtevreniParametry(
                     prostredi = db.prostredi,
@@ -102,8 +108,48 @@ internal fun modulProstredi(overene: OvereneProstredi): Module = module {
     single<RelacePokladny> { get<RelaceDb>() }
 }
 
+/** Skutečný SPAYD (vývoj, ostrý provoz). Instance jsou pojmenované, aby test grafu ověřil výběr (`assertSame`). */
+internal val SESTAVOVAC_QR_SKUTECNY = SestavovacQr(QrPlatba::sestav)
+
+/** Ukázka bez platebních údajů (zkouška, docs/45 kap. 3.6). */
+internal val SESTAVOVAC_QR_UKAZKA = SestavovacQr(QrPlatba::ukazka)
+
+/** Sestaví [ParametryEet] při každém otevření DB (volá ho jen `RelaceDb`); podle provozu s odesílačem, nebo bez něj. */
+internal fun interface FabrikaEet {
+    fun vytvor(planovac: PlanovacOdesilani, verzeAplikace: Int): ParametryEet
+}
+
 /**
- * Platformní modul pro start procesu (Android i iOS): [PlatformaPozadi], služby z ní, [UlozisteKlicu] a [dodatecne]
+ * Graf vývoje a ostrého provozu (docs/45 kap. 3.2): odesílač EET, úložiště a správa klíčů, skutečné QR.
+ * Jen tady vzniká [KlicoveUloziste] a odesílač; zkušební graf je nemá ([modulZkusebni]).
+ */
+internal val modulOdesilani: Module = module {
+    single<SpravaKlicu> { SpravaKlicuPlatforma(KlicoveUloziste(), get<SestaveniInfo>()) }
+    single<UlozisteKlicu> {
+        val uloziste = KlicoveUloziste()
+        UlozisteKlicu { prostredi, alias, certifikatDer -> uloziste.podepisovac(prostredi, alias, certifikatDer) }
+    }
+    single<FabrikaEet> {
+        val prostredi = get<OvereneProstredi>().povoleneDb().map { it.prostredi }.toSet()
+        FabrikaEet { planovac, verze ->
+            ParametryEet(ktorEetOdesilacFactory(prostredi), get<UlozisteKlicu>(), planovac, verze)
+        }
+    }
+    single { SESTAVOVAC_QR_SKUTECNY }
+}
+
+/**
+ * Graf zkušebního procesu (docs/45 kap. 3.2): **žádný odesílač, klíč ani podepisovač**, správa klíčů odmítá import,
+ * QR je jen ukázka. Nesmí obsahovat `UlozisteKlicu`, `KlicoveUloziste` ani `ktorEetOdesilacFactory` (hlídá test).
+ */
+internal val modulZkusebni: Module = module {
+    single<SpravaKlicu> { ZkusebniSpravaKlicu }
+    single<FabrikaEet> { FabrikaEet { planovac, verze -> ParametryEet.bezOdesilani(planovac, verze) } }
+    single { SESTAVOVAC_QR_UKAZKA }
+}
+
+/**
+ * Platformní modul pro start procesu (Android i iOS): [PlatformaPozadi], služby z ní a [dodatecne]
  * moduly (vývojové náhrady) **jen při `Povoleno`**; při `Zablokovano` je modul prázdný (hradlo je testované).
  */
 internal fun platformniModulPovoleno(stav: StavStartu, platforma: PlatformaPozadi, dodatecne: List<Module>): Module =
@@ -116,7 +162,7 @@ internal fun platformniModulPovoleno(stav: StavStartu, platforma: PlatformaPozad
 
 /**
  * Platformní vstupy společné pro Android i iOS. Služby se z [platforma] vytvoří až při prvním `get()` (lambda
- * `trezor`); [UlozisteKlicu] nad [KlicoveUloziste] také líně, bez I/O.
+ * `trezor`). [UlozisteKlicu] tu už není: patří jen do [modulOdesilani] (zkušební graf ho nemá).
  */
 internal fun modulPlatformyPozadi(platforma: PlatformaPozadi): Module = module {
     single { platforma }
@@ -124,14 +170,10 @@ internal fun modulPlatformyPozadi(platforma: PlatformaPozadi): Module = module {
     single<Hodiny> { platforma.hodiny }
     single<StavPopredi> { platforma.stavPopredi }
     single<PlanovacPozadi> { platforma.pozadi }
-    single<UlozisteKlicu> {
-        val uloziste = KlicoveUloziste()
-        UlozisteKlicu { prostredi, alias, certifikatDer -> uloziste.podepisovac(prostredi, alias, certifikatDer) }
-    }
 }
 
 /** Spustí plánování v popředí po startu grafu (jen při `Povoleno`; volá platformní start). */
 internal fun spustPlanovani(koin: Koin) {
-    koin.get<PlanovacPozadi>().poStartu(koin.get<OvereneProstredi>().povoleneDb(vyvojarskyRezim = false))
+    koin.get<PlanovacPozadi>().poStartu(koin.get<OvereneProstredi>().povoleneDb())
     koin.get<PlanovacPopredi>().start()
 }
