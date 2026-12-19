@@ -9,6 +9,11 @@
 #   shared/src/androidMain/kotlin/cz/ok3nko/pokladna/uctenka/PdfUctenkyAndroid.kt a
 #   shared/src/iosMain/kotlin/cz/ok3nko/pokladna/uctenka/PdfUctenkyIos.kt      (PDF účtenky v cache/uctenky a úklid
 #                                                                             po 24 h, docs/34, autor 15. 12. 2026)
+#   shared/src/androidMain/kotlin/cz/ok3nko/pokladna/export/SouboryExportuAndroid.kt
+#                                          (export CSV: zápis do systémového výběru, kopie pro sdílení v
+#                                          cache/export-csv a úklid po 24 h, docs/40 kap. 6.5, autor 17. 12. 2026;
+#                                          jen Android, rozšíření o zálohu = nové review; openOutputStream/"wt"
+#                                          Z12b nehlídá)
 #   core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/log/*.kt               (rotace a export logu ve vlastním
 #                                                                             adresáři logs/export-logu, nikdy adresář DB)
 # PR 7a (docs/32 kap. 3.3) – jen konkrétní tokeny na konkrétních cestách, ne celý soubor:
@@ -137,7 +142,8 @@ sub vyjimka_souboru {
         || $r =~ m{^core/src/iosMain/\Q$BALICEK\E/db/UpravySouboruIos\.kt$}
         || $r =~ m{^core/src/commonMain/\Q$BALICEK\E/log/[^/]+\.kt$}
         || $r eq 'shared/src/androidMain/kotlin/cz/ok3nko/pokladna/uctenka/PdfUctenkyAndroid.kt'
-        || $r eq 'shared/src/iosMain/kotlin/cz/ok3nko/pokladna/uctenka/PdfUctenkyIos.kt';
+        || $r eq 'shared/src/iosMain/kotlin/cz/ok3nko/pokladna/uctenka/PdfUctenkyIos.kt'
+        || $r eq 'shared/src/androidMain/kotlin/cz/ok3nko/pokladna/export/SouboryExportuAndroid.kt';
 }
 
 my $CTENI_ZARIZENI = "core/src/commonMain/\Q$BALICEK\E/zarizeni/CteniZarizeni\\.kt";

@@ -1,0 +1,128 @@
+package cz.ok3nko.pokladna.export
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.common_try_again
+import cz.ok3nko.pokladna.resources.export_action_incomplete
+import cz.ok3nko.pokladna.resources.export_action_new
+import cz.ok3nko.pokladna.resources.export_close
+import cz.ok3nko.pokladna.resources.export_err_content_changed
+import cz.ok3nko.pokladna.resources.export_err_data
+import cz.ok3nko.pokladna.resources.export_err_db
+import cz.ok3nko.pokladna.resources.export_err_interrupted
+import cz.ok3nko.pokladna.resources.export_err_leftover
+import cz.ok3nko.pokladna.resources.export_err_mismatch
+import cz.ok3nko.pokladna.resources.export_err_name
+import cz.ok3nko.pokladna.resources.export_err_not_complete
+import cz.ok3nko.pokladna.resources.export_err_not_found
+import cz.ok3nko.pokladna.resources.export_err_outdated
+import cz.ok3nko.pokladna.resources.export_err_prepare
+import cz.ok3nko.pokladna.resources.export_err_program
+import cz.ok3nko.pokladna.resources.export_err_read
+import cz.ok3nko.pokladna.resources.export_err_running
+import cz.ok3nko.pokladna.resources.export_err_series
+import cz.ok3nko.pokladna.resources.export_err_share
+import cz.ok3nko.pokladna.resources.export_err_target
+import cz.ok3nko.pokladna.resources.export_err_timeout
+import cz.ok3nko.pokladna.resources.export_err_too_big
+import cz.ok3nko.pokladna.resources.export_err_too_big_verify
+import cz.ok3nko.pokladna.resources.export_err_unexpected
+import cz.ok3nko.pokladna.resources.export_err_unsupported
+import cz.ok3nko.pokladna.resources.export_err_untrusted_time
+import cz.ok3nko.pokladna.resources.export_err_write
+import cz.ok3nko.pokladna.resources.export_go_sale
+import cz.ok3nko.pokladna.resources.export_jen_overeni
+import cz.ok3nko.pokladna.ui.components.PlnaAkce
+import cz.ok3nko.pokladna.ui.components.SdiletLogTlacitko
+import cz.ok3nko.pokladna.ui.components.SekundarniAkce
+import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import org.jetbrains.compose.resources.stringResource
+
+/** Text chyby toku (docs/40 kap. 4.2, 4.7); bez hodnot z DB a bez textů výjimek. */
+@Suppress("CyclomaticComplexMethod") // vyčerpávající `when` nad `ChybaToku`: jedna větev = jeden text
+@Composable
+internal fun textChyby(c: ChybaToku): String = when (c) {
+    ChybaToku.Neexistuje -> stringResource(Res.string.export_err_not_found)
+    is ChybaToku.NeniUplny -> stringResource(Res.string.export_err_not_complete)
+    ChybaToku.Zastaraly -> stringResource(Res.string.export_err_outdated)
+    ChybaToku.ChybaProgramu -> stringResource(Res.string.export_err_program)
+    ChybaToku.PrilisVelky -> stringResource(Res.string.export_err_too_big)
+    ChybaToku.PrilisVelkyPriOvereni -> stringResource(Res.string.export_err_too_big_verify)
+    ChybaToku.ObsahSeZmenil -> stringResource(Res.string.export_err_content_changed)
+    ChybaToku.UlozenyNeodpovida -> stringResource(Res.string.export_err_mismatch)
+    is ChybaToku.NekonzistentniRada -> stringResource(Res.string.export_err_series, c.rok, c.z)
+    ChybaToku.NekonzistentniData -> stringResource(Res.string.export_err_data)
+    ChybaToku.Priprava -> stringResource(Res.string.export_err_prepare)
+    ChybaToku.JenOvereni -> stringResource(Res.string.export_jen_overeni)
+    ChybaToku.NeverohodnyCas -> stringResource(Res.string.export_err_untrusted_time)
+    ChybaToku.DbNedostupna -> stringResource(Res.string.export_err_db)
+    ChybaToku.Neocekavana -> stringResource(Res.string.export_err_unexpected)
+    ChybaToku.Zapis -> stringResource(Res.string.export_err_write)
+    ChybaToku.Cteni -> stringResource(Res.string.export_err_read)
+    ChybaToku.Zbytek -> stringResource(Res.string.export_err_leftover)
+    ChybaToku.Vyprselo -> stringResource(Res.string.export_err_timeout)
+    ChybaToku.Preruseno -> stringResource(Res.string.export_err_interrupted)
+    ChybaToku.JizBezi -> stringResource(Res.string.export_err_running)
+    ChybaToku.Nepodporovano -> stringResource(Res.string.export_err_unsupported)
+    ChybaToku.NeplatnyCil -> stringResource(Res.string.export_err_target)
+    ChybaToku.NeplatnyNazev -> stringResource(Res.string.export_err_name)
+    ChybaToku.SdileniSelhalo -> stringResource(Res.string.export_err_share)
+}
+
+/** Chyby, u kterých dává smysl poslat log podpoře. */
+internal fun nabizetLog(c: ChybaToku): Boolean = when (c) {
+    ChybaToku.ChybaProgramu, ChybaToku.PrilisVelky, ChybaToku.ObsahSeZmenil, ChybaToku.Neocekavana,
+    ChybaToku.NekonzistentniData, is ChybaToku.NekonzistentniRada,
+    -> true
+
+    else -> false
+}
+
+/** Karta chyby s akcemi podle druhu chyby (docs/40 kap. 4.7). */
+@Composable
+internal fun ChybaBlok(tok: StavToku.Chyba, akce: ExportAkce, modifier: Modifier = Modifier) {
+    val rozmery = PokladnaTheme.rozmery
+    val c = tok.chyba
+    val rok = when (val p = tok.prikaz) {
+        is PrikazExportu.Rocni -> p.rok
+        is PrikazExportu.RocniNeuplny -> p.rok
+        else -> null
+    }
+    OutlinedCard(modifier = modifier) {
+        Column(modifier = Modifier.padding(rozmery.okraj), verticalArrangement = Arrangement.spacedBy(rozmery.mezera)) {
+            Text(textChyby(c), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
+            AkceChyby(c, rok, akce)
+            if (nabizetLog(c)) SdiletLogTlacitko()
+            SekundarniAkce(stringResource(Res.string.export_close), akce.onZavritVysledek)
+        }
+    }
+}
+
+@Composable
+private fun AkceChyby(c: ChybaToku, rok: Int?, akce: ExportAkce) {
+    when (c) {
+        ChybaToku.Zastaraly, ChybaToku.ObsahSeZmenil -> if (rok != null) {
+            PlnaAkce(stringResource(Res.string.export_action_new), { akce.onNovy(rok) })
+        }
+
+        is ChybaToku.NeniUplny -> if (rok != null) {
+            SekundarniAkce(stringResource(Res.string.export_action_incomplete), { akce.onNeuplny(rok) })
+        }
+
+        ChybaToku.NeverohodnyCas -> SekundarniAkce(stringResource(Res.string.export_go_sale), akce.onProdej)
+
+        ChybaToku.DbNedostupna, ChybaToku.Neocekavana, ChybaToku.Zapis, ChybaToku.Cteni, ChybaToku.Zbytek,
+        ChybaToku.Vyprselo, ChybaToku.Preruseno, ChybaToku.UlozenyNeodpovida, ChybaToku.NeplatnyCil,
+        ChybaToku.SdileniSelhalo, ChybaToku.JizBezi,
+        -> SekundarniAkce(stringResource(Res.string.common_try_again), akce.onZkusitZnovuTok)
+
+        else -> Unit
+    }
+}

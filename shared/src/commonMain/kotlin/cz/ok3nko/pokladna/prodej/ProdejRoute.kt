@@ -14,6 +14,7 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 /** Napojení Prodeje na ViewModel; navigace přichází lambdami z NavHostu. */
+@Suppress("LongMethod") // jen předání lambd navigace a akcí ViewModelu do `ProdejAkce`
 @Composable
 fun ProdejRoute(
     onPotvrzeni: (Long) -> Unit,
@@ -25,6 +26,7 @@ fun ProdejRoute(
     onNastaveniProdejce: () -> Unit,
     onHistorie: () -> Unit,
     onUzaverka: () -> Unit,
+    onExport: () -> Unit,
     onDetailPosledni: (Long) -> Unit,
     viewModel: ProdejViewModel = koinViewModel(),
 ) {
@@ -58,6 +60,7 @@ fun ProdejRoute(
             onDetailPosledni = onDetailPosledni,
             onHistorie = onHistorie,
             onUzaverka = onUzaverka,
+            onExport = onExport,
             onOnboarding = onOnboarding,
             onNastavitCas = { viewModel.nastavitCas(kontext) },
             onZkusZnacku = viewModel::zkusZapsatZnacku,

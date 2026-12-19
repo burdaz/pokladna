@@ -1,0 +1,141 @@
+package cz.ok3nko.pokladna.export
+
+import cz.ok3nko.pokladna.core.export.PrekazkaUplnosti
+
+/** Podle čeho UI vybere texty upozornění, výsledku a karty po sdílení (docs/41 E5); nový druh přidá vlastní hodnotu. */
+enum class DruhTextuExportu { ROCNI, NEUPLNY, UZAVERKY }
+
+/**
+ * Zmrazený příkaz exportu (docs/36 kap. 3.1): do `SavedStateHandle` jde jen [zakoduj]ný druh a parametry (rok, id),
+ * nikdy bajty, URI ani cesty. [druhTextu] vybírá texty (docs/41 E5, E6).
+ */
+sealed interface PrikazExportu {
+    val druhTextu: DruhTextuExportu
+
+    /** Úplný roční export; [exportId] `null` = ještě nezaložený (nebo vynucený nový). */
+    data class Rocni(val rok: Int, val exportId: Long?) : PrikazExportu {
+        override val druhTextu get() = DruhTextuExportu.ROCNI
+    }
+
+    data class RocniNeuplny(val rok: Int) : PrikazExportu {
+        override val druhTextu get() = DruhTextuExportu.NEUPLNY
+    }
+
+    /** Všechny uzávěrky (`od = do = null`, EX1b). */
+    data object Uzaverky : PrikazExportu {
+        override val druhTextu get() = DruhTextuExportu.UZAVERKY
+    }
+
+    fun zakoduj(): String = when (this) {
+        is Rocni -> "R:$rok:${exportId ?: ""}"
+        is RocniNeuplny -> "N:$rok"
+        Uzaverky -> "U"
+    }
+
+    companion object {
+        /** `null` = neznámý nebo porušený zápis (stav se zahodí). */
+        fun dekoduj(s: String?): PrikazExportu? {
+            val c = s?.split(':') ?: return null
+            return when (c.firstOrNull()) {
+                "R" -> rocni(c)
+                "N" -> c.getOrNull(1)?.toIntOrNull()?.let { RocniNeuplny(it) }
+                "U" -> Uzaverky
+                else -> null
+            }
+        }
+
+        private fun rocni(c: List<String>): PrikazExportu? {
+            val rok = c.getOrNull(1)?.toIntOrNull()
+            val idText = c.getOrNull(2).orEmpty()
+            val id = idText.toLongOrNull()
+            // prázdné id = ještě nezaložený export; nečíselné id je porušený zápis
+            return if (rok == null || (idText.isNotEmpty() && id == null)) null else Rocni(rok, id)
+        }
+    }
+}
+
+/** Kam má výsledek jít. */
+enum class CilAkce { ULOZIT, SDILET }
+
+/** Jak tok skončil úspěšně. */
+sealed interface VysledekToku {
+    /** Soubor je zpětně přečtený a shodný s exportem; [otisk8] = prvních 8 znaků SHA-256 (rok nese příkaz). */
+    data class Overeno(val otisk8: String) : VysledekToku
+
+    /** Uloženo a délka souhlasí (neúplný export, uzávěrky). */
+    data object Ulozeno : VysledekToku
+
+    /** Kopie předaná systémovému sdílení; [ptatSe] = zobrazit kartu „Uložili jste soubor mimo telefon?“. */
+    data class Sdileno(val ptatSe: Boolean) : VysledekToku
+}
+
+/** Všechny chyby toku s vlastním textem (docs/40 kap. 4.2, 4.7); bez textů výjimek a hodnot z DB. */
+sealed interface ChybaToku {
+    data object Neexistuje : ChybaToku
+
+    data class NeniUplny(val prekazky: Set<PrekazkaUplnosti>) : ChybaToku
+
+    /** `zapisRocni`, `potvrd`, `overUlozeny` → [Vytvořit nový export]. */
+    data object Zastaraly : ChybaToku
+
+    data object ChybaProgramu : ChybaToku
+
+    /** Generování přesáhlo 64 MiB. */
+    data object PrilisVelky : ChybaToku
+
+    /** Zpětné čtení přesáhlo limit nebo paměť. */
+    data object PrilisVelkyPriOvereni : ChybaToku
+
+    /** `zapisRocni`: obsah roku se od prvního exportu změnil → [Vytvořit nový export]. */
+    data object ObsahSeZmenil : ChybaToku
+
+    /** `overUlozeny`: uložený soubor se liší od exportu. */
+    data object UlozenyNeodpovida : ChybaToku
+
+    data class NekonzistentniRada(val rok: Int, val z: Int) : ChybaToku
+
+    /** Id tržby jen do logu. */
+    data object NekonzistentniData : ChybaToku
+
+    data object Priprava : ChybaToku
+
+    data object JenOvereni : ChybaToku
+
+    data object NeverohodnyCas : ChybaToku
+
+    data object DbNedostupna : ChybaToku
+
+    data object Neocekavana : ChybaToku
+
+    /** Zápis do cíle selhal; soubor v cíli může být neúplný. */
+    data object Zapis : ChybaToku
+
+    /** Zápis prošel, zpětné čtení selhalo (ověření neproběhlo). */
+    data object Cteni : ChybaToku
+
+    /** Zbytek starého obsahu v cíli (délka nesedí). */
+    data object Zbytek : ChybaToku
+
+    data object Vyprselo : ChybaToku
+
+    /** Obnova po smrti procesu ve fázi zápisu nebo ověření; nic se neopakuje. */
+    data object Preruseno : ChybaToku
+
+    /** Tentýž příkaz se právě ukládá do jiného cíle; do nově vybraného souboru se nic nezapsalo. */
+    data object JizBezi : ChybaToku
+
+    data object Nepodporovano : ChybaToku
+
+    data object NeplatnyCil : ChybaToku
+
+    data object NeplatnyNazev : ChybaToku
+
+    data object SdileniSelhalo : ChybaToku
+}
+
+/** Rok příkazu pro texty (u příkazu bez roku `null`); obecná část toku rok nezná. */
+fun PrikazExportu.rokNeboNull(): Int? = when (this) {
+    is PrikazExportu.Rocni -> rok
+    is PrikazExportu.RocniNeuplny -> rok
+    PrikazExportu.Uzaverky -> null
+}

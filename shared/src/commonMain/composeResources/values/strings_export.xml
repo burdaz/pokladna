@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Export dat (docs/40 kap. 4, 7.3, EX1a). Klíče: export_*. -->
+<resources>
+    <string name="menu_export">Export dat</string>
+
+    <string name="export_title">Export dat</string>
+    <string name="export_playground_banner">Testovací prostředí – soubory mají TEST v názvu a neobsahují ostré tržby.</string>
+    <string name="export_loading">Načítám roky…</string>
+    <string name="export_waiting_db">Čekám na otevření databáze.</string>
+    <string name="export_load_error">Roky se nepodařilo načíst.</string>
+    <string name="export_jen_overeni">V ověřovacím režimu se nic neexportuje.</string>
+    <string name="export_empty">Zatím není žádný rok s čísly dokladů.</string>
+    <string name="export_deferred_db">Na telefonu jsou odložené databáze (počet: %1$d). Jejich tržby v exportu nejsou.</string>
+    <string name="export_dialog_deferred_db">Na telefonu jsou odložené databáze (počet: %1$d). Jejich tržby v exportu nejsou a soubor to neuvádí.</string>
+    <string name="export_deferred_unknown">Nepodařilo se zjistit, zda na telefonu nejsou odložené databáze s dalšími tržbami.</string>
+
+    <!-- Karty roků -->
+    <string name="export_year_header">%1$d · čísel dokladů: %2$d · tržeb: %3$d</string>
+    <string name="export_year_note">Rok podle čísla dokladu. Čísla bez tržby (např. zrušené QR platby) jsou v exportu také.</string>
+    <string name="export_state_running">Rok probíhá. Úplný export bude možný nejdříve od 1. 1. %1$d, až budou všechny tržby potvrzené a QR platby vyřízené.</string>
+    <string name="export_state_none">Úplný export zatím nevznikl.</string>
+    <string name="export_state_written">Export připraven, uložení zatím neověřeno.</string>
+    <string name="export_state_confirmed">Sdíleno %1$s, neověřeno.</string>
+    <string name="export_state_verified">Uloženo a ověřeno %1$s · otisk %2$s</string>
+    <string name="export_state_outdated">Export je zastaralý (po obnově zálohy, smazání roku nebo novém čísle dokladu roku). Vytvořte nový.</string>
+    <string name="export_block_unconfirmed">%1$d tržeb roku nemá potvrzení FS (čekají nebo nejsou zaevidované).</string>
+    <string name="export_block_reservation">Rok má otevřenou QR platbu. Pokud zákazník zaplatil, stiskněte Zaplaceno; zrušte ji, jen když nezaplatil.</string>
+    <string name="export_block_qr">QR platba zaplacená před restartem řady čeká na rozhodnutí na Prodeji.</string>
+    <string name="export_go_eet">Stav EET</string>
+    <string name="export_go_sale">Prodej</string>
+
+    <string name="export_action_save_full">Uložit úplný export</string>
+    <string name="export_action_save_verify">Uložit a ověřit</string>
+    <string name="export_action_save_copy">Uložit další kopii</string>
+    <string name="export_action_share">Poslat nebo sdílet</string>
+    <string name="export_action_incomplete">Uložit neúplný export</string>
+    <string name="export_action_incomplete_share">Poslat neúplný export</string>
+    <string name="export_action_new">Vytvořit nový export</string>
+
+    <!-- Dialog s upozorněním -->
+    <string name="export_dialog_title">Export obsahuje osobní údaje</string>
+    <string name="export_dialog_title_incomplete">Neúplný export obsahuje osobní údaje</string>
+    <string name="export_dialog_title_closures">Export uzávěrek</string>
+    <string name="export_dialog_personal">EIČ (u fyzické osoby často rodné číslo), položky, částky a časy prodejů a identifikátory zpráv EET. Ukládejte a posílejte ho jen tam, kam nemají přístup cizí lidé.</string>
+    <string name="export_dialog_incomplete">Neúplný export není doklad celého roku.</string>
+    <string name="export_dialog_closures">Soubor obsahuje součty tržeb – ukládejte ho jen tam, kam nemají přístup cizí lidé.</string>
+    <string name="export_dialog_downloads">Soubor ve složce Stažené (Downloads) zůstává v telefonu – při ztrátě telefonu přijdete i o export. Uložte ho mimo telefon: Disk, e-mail, počítač.</string>
+
+    <!-- Průběh a výsledek -->
+    <string name="export_progress_preparing">Připravuji export…</string>
+    <string name="export_progress_writing">Ukládám…</string>
+    <string name="export_progress_verifying">Ověřuji uložený soubor…</string>
+    <string name="export_not_saved">Neuloženo.</string>
+    <string name="export_done_verified">Export roku %1$d je uložený a ověřený (soubor je čitelný a shodný). Pokud jste ho uložili do Stažených, zkopírujte ho ještě mimo telefon.</string>
+    <string name="export_done_saved">Soubor je uložený, jeho délka souhlasí.</string>
+    <string name="export_done_shared">Soubor se předal ke sdílení.</string>
+    <string name="export_shared_ask">Uložili jste soubor mimo telefon (Disk, e-mail, počítač)?</string>
+    <string name="export_shared_ask_year">Uložili jste export roku %1$d mimo telefon (Disk, e-mail, počítač)?</string>
+    <string name="export_action_choose">Vybrat umístění</string>
+    <string name="export_yes">Ano</string>
+    <string name="export_no">Ne</string>
+    <string name="export_close">Zavřít</string>
+
+    <!-- Chyby -->
+    <string name="export_err_not_found">Export nebyl nalezen.</string>
+    <string name="export_err_not_complete">Úplný export roku teď nejde vytvořit. Můžete uložit neúplný export.</string>
+    <string name="export_err_outdated">Export zastaral. Vytvořte nový.</string>
+    <string name="export_err_program">Export se nepodařilo vytvořit (chyba programu). Pošlete log podpoře.</string>
+    <string name="export_err_too_big">Export je větší než 64 MiB, nejde vytvořit. Pošlete log podpoře.</string>
+    <string name="export_err_too_big_verify">Uložený soubor je pro ověření příliš velký.</string>
+    <string name="export_err_content_changed">Obsah roku se od prvního exportu změnil.</string>
+    <string name="export_err_mismatch">Uložený soubor se liší od exportu (zápis nebyl úplný nebo ho úložiště změnilo). Uložte znovu, nejlépe jinam.</string>
+    <string name="export_err_series">V řadě dokladů roku %1$d (zařízení %2$d) chybí číslo. Export se nevytvořil. Pošlete log podpoře.</string>
+    <string name="export_err_data">Data jedné tržby nesouhlasí. Export se nevytvořil. Pošlete log podpoře.</string>
+    <string name="export_err_prepare">Export se nepodařilo připravit.</string>
+    <string name="export_err_untrusted_time">Datum a čas telefonu nejsou ověřené – úplný export teď nejde založit. Opravte datum a čas v telefonu, případně je potvrďte na Prodeji.</string>
+    <string name="export_err_db">Databáze je teď nedostupná.</string>
+    <string name="export_err_unexpected">Neočekávaná chyba.</string>
+    <string name="export_err_write">Zápis selhal; soubor v cíli může být neúplný – smažte ho a uložte znovu.</string>
+    <string name="export_err_read">Soubor se možná uložil, ale nejde zpětně přečíst – ověření neproběhlo. Uložte jinam.</string>
+    <string name="export_err_leftover">Soubor v cíli obsahuje zbytek starého obsahu – uložte do nového souboru.</string>
+    <string name="export_err_timeout">Ověření trvalo příliš dlouho. Soubor se možná uložil – uložte jinam.</string>
+    <string name="export_err_interrupted">Uložení se nedokončilo, soubor v cíli může být neúplný – smažte ho a uložte znovu.</string>
+    <string name="export_err_running">Předchozí ukládání ještě běží. Do nově vybraného souboru se nic neuložilo – smažte ho a po dokončení to zkuste znovu.</string>
+    <string name="export_err_unsupported">Export souborů tento telefon zatím nepodporuje.</string>
+    <string name="export_err_target">Zvolené umístění nelze použít. Vyberte jiné.</string>
+    <string name="export_err_name">Název souboru není platný.</string>
+    <string name="export_err_share">Sdílení se nepodařilo otevřít.</string>
+</resources>
