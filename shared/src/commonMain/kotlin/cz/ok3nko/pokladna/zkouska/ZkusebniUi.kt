@@ -5,6 +5,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.chip_idle
 import cz.ok3nko.pokladna.resources.closure_confirm_note
+import cz.ok3nko.pokladna.resources.closure_confirm_text_first
 import cz.ok3nko.pokladna.resources.closure_detail_current
 import cz.ok3nko.pokladna.resources.closure_detail_title
 import cz.ok3nko.pokladna.resources.closure_eet_title
@@ -14,6 +15,7 @@ import cz.ok3nko.pokladna.resources.closure_footer
 import cz.ok3nko.pokladna.resources.closure_list_eet_waiting
 import cz.ok3nko.pokladna.resources.closure_list_title
 import cz.ok3nko.pokladna.resources.closure_loading
+import cz.ok3nko.pokladna.resources.closure_since_start
 import cz.ok3nko.pokladna.resources.closure_state_waiting
 import cz.ok3nko.pokladna.resources.closure_title
 import cz.ok3nko.pokladna.resources.confirm_eet_queued
@@ -21,6 +23,7 @@ import cz.ok3nko.pokladna.resources.confirm_sold
 import cz.ok3nko.pokladna.resources.detail_eet_waiting
 import cz.ok3nko.pokladna.resources.eet_counts
 import cz.ok3nko.pokladna.resources.export_block_unconfirmed
+import cz.ok3nko.pokladna.resources.export_dialog_personal
 import cz.ok3nko.pokladna.resources.export_playground_banner
 import cz.ok3nko.pokladna.resources.history_eet_pending
 import cz.ok3nko.pokladna.resources.history_title
@@ -35,6 +38,7 @@ import cz.ok3nko.pokladna.resources.sale_saved_text
 import cz.ok3nko.pokladna.resources.time_qr_note
 import cz.ok3nko.pokladna.resources.zk_chip
 import cz.ok3nko.pokladna.resources.zk_closure_confirm_note
+import cz.ok3nko.pokladna.resources.zk_closure_confirm_text_first
 import cz.ok3nko.pokladna.resources.zk_closure_detail_current
 import cz.ok3nko.pokladna.resources.zk_closure_detail_title
 import cz.ok3nko.pokladna.resources.zk_closure_eet_row
@@ -44,12 +48,14 @@ import cz.ok3nko.pokladna.resources.zk_closure_footer
 import cz.ok3nko.pokladna.resources.zk_closure_list_eet
 import cz.ok3nko.pokladna.resources.zk_closure_list_title
 import cz.ok3nko.pokladna.resources.zk_closure_loading
+import cz.ok3nko.pokladna.resources.zk_closure_since_start
 import cz.ok3nko.pokladna.resources.zk_closure_state
 import cz.ok3nko.pokladna.resources.zk_closure_title
 import cz.ok3nko.pokladna.resources.zk_confirm_eet
 import cz.ok3nko.pokladna.resources.zk_confirm_sold
 import cz.ok3nko.pokladna.resources.zk_eet_explain
 import cz.ok3nko.pokladna.resources.zk_export_banner
+import cz.ok3nko.pokladna.resources.zk_export_personal
 import cz.ok3nko.pokladna.resources.zk_export_unconfirmed
 import cz.ok3nko.pokladna.resources.zk_history_eet
 import cz.ok3nko.pokladna.resources.zk_history_title
@@ -114,6 +120,8 @@ internal enum class MistoZkousky(val puvodni: StringResource, val zkusebni: Stri
     UZAVERKA_DETAIL_NADPIS(Res.string.closure_detail_title, Res.string.zk_closure_detail_title),
     UZAVERKA_SEZNAM_NADPIS(Res.string.closure_list_title, Res.string.zk_closure_list_title),
     UZAVERKA_NACITAM(Res.string.closure_loading, Res.string.zk_closure_loading),
+    UZAVERKA_OD_ZACATKU(Res.string.closure_since_start, Res.string.zk_closure_since_start),
+    UZAVERKA_POTVRZENI_PRVNI(Res.string.closure_confirm_text_first, Res.string.zk_closure_confirm_text_first),
     UZAVERKA_EET_NADPIS(Res.string.closure_eet_title, Res.string.zk_closure_eet_title),
     UZAVERKA_EET_DNES(Res.string.closure_eet_title_today, Res.string.zk_closure_eet_title_today),
     UZAVERKA_EET_RADEK(Res.string.closure_eet_waiting, Res.string.zk_closure_eet_row),
@@ -125,6 +133,7 @@ internal enum class MistoZkousky(val puvodni: StringResource, val zkusebni: Stri
 
     /** Export: pruh nahoře a věta o nepotvrzených tržbách roku. */
     EXPORT_PRUH(Res.string.export_playground_banner, Res.string.zk_export_banner),
+    EXPORT_OSOBNI(Res.string.export_dialog_personal, Res.string.zk_export_personal),
     EXPORT_NEPOTVRZENE(Res.string.export_block_unconfirmed, Res.string.zk_export_unconfirmed),
 
     /** Stav EET: vysvětlující odstavec místo počtů fronty. */

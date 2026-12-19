@@ -1,12 +1,12 @@
 package cz.ok3nko.pokladna.ui.theme
 
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
-// Paleta zkušebního režimu (docs/45 kap. 3.4): výrazné oranžové pozadí celé aplikace ve světlém i tmavém režimu, aby
-// zkoušku nikdo nepřehlédl ani venku na slunci. Kontrast textu proti pozadí ≥ 4,5:1 i u tlačítek (primary), chyb a
-// textu stavů (KontrastTest); ovládací prvky (outline) ≥ 3:1. Výjimka: vypnuté prvky Material 3 (38 % obsahu) mají
+// Paleta zkušebního režimu (docs/45 kap. 3.4): výrazné oranžové pozadí celé aplikace, jediná paleta pro světlý i
+// tmavý režim systému (tmavý režim se neliší), aby zkoušku nikdo nepřehlédl ani venku na slunci. Kontrast textu
+// proti pozadí ≥ 4,5:1 i u tlačítek (primary), chyb a textu stavů (KontrastZkusebniTest); ovládací prvky (outline)
+// ≥ 3:1. Výjimka: vypnuté prvky Material 3 (38 % obsahu) mají
 // kontrast ~2,5:1 v každém tématu, tady se nemění (komponenty zůstávají standardní).
 
 internal val ZkusebniSvetleBarvy = lightColorScheme(
@@ -46,43 +46,4 @@ internal val ZkusebniSvetleBarvy = lightColorScheme(
     surfaceContainer = Color(0xFFFFD28A),
     surfaceContainerHigh = Color(0xFFFFC266),
     surfaceContainerHighest = Color(0xFFFFB74D),
-)
-
-internal val ZkusebniTmaveBarvy = darkColorScheme(
-    primary = Color(0xFFFFB74D),
-    onPrimary = Color(0xFF3A1B00),
-    primaryContainer = Color(0xFF7A3E00),
-    onPrimaryContainer = Color(0xFFFFE9CC),
-    secondary = Color(0xFFFFCC80),
-    onSecondary = Color(0xFF3A1B00),
-    secondaryContainer = Color(0xFF8A4A00),
-    onSecondaryContainer = Color(0xFFFFE9CC),
-    tertiary = Color(0xFFFFCC80),
-    onTertiary = Color(0xFF3A1B00),
-    tertiaryContainer = Color(0xFF8A4A00),
-    onTertiaryContainer = Color(0xFFFFE9CC),
-    error = Color(0xFFFFB3B0),
-    onError = Color(0xFF4A0009),
-    errorContainer = Color(0xFF8C1423),
-    onErrorContainer = Color(0xFFFFDAD7),
-    background = Color(0xFF6B3300),
-    onBackground = Color(0xFFFFF1DE),
-    surface = Color(0xFF6B3300),
-    onSurface = Color(0xFFFFF1DE),
-    surfaceVariant = Color(0xFF8A4A00),
-    onSurfaceVariant = Color(0xFFFFE9CC),
-    outline = Color(0xFFFFB74D),
-    outlineVariant = Color(0xFFA8651A),
-    inverseSurface = Color(0xFFFFF1DE),
-    inverseOnSurface = Color(0xFF3A1B00),
-    inversePrimary = Color(0xFF6B2F00),
-    scrim = Color(0xFF000000),
-    surfaceTint = Color(0xFFFFB74D),
-    surfaceDim = Color(0xFF5A2A00),
-    surfaceBright = Color(0xFF7A3E00),
-    surfaceContainerLowest = Color(0xFF4F2500),
-    surfaceContainerLow = Color(0xFF5C2D00),
-    surfaceContainer = Color(0xFF773B00),
-    surfaceContainerHigh = Color(0xFF824300),
-    surfaceContainerHighest = Color(0xFF8F4D00),
 )

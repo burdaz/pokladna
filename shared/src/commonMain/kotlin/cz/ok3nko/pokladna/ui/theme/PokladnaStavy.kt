@@ -59,6 +59,4 @@ internal val ZkusebniSvetleStavy = SvetleStavy.copy(
     varovani = Color(0xFF4A2C00),
 )
 
-internal val ZkusebniTmaveStavy = TmaveStavy
-
 internal val LocalPokladnaStavy = staticCompositionLocalOf { SvetleStavy }

@@ -46,7 +46,6 @@ import cz.ok3nko.pokladna.resources.closure_close_empty
 import cz.ok3nko.pokladna.resources.closure_close_shift
 import cz.ok3nko.pokladna.resources.closure_closing
 import cz.ok3nko.pokladna.resources.closure_confirm_text
-import cz.ok3nko.pokladna.resources.closure_confirm_text_first
 import cz.ok3nko.pokladna.resources.closure_confirm_text_unknown
 import cz.ok3nko.pokladna.resources.closure_confirm_title
 import cz.ok3nko.pokladna.resources.closure_confirm_title_empty
@@ -65,7 +64,6 @@ import cz.ok3nko.pokladna.resources.closure_open_list
 import cz.ok3nko.pokladna.resources.closure_open_qr
 import cz.ok3nko.pokladna.resources.closure_range
 import cz.ok3nko.pokladna.resources.closure_since_last
-import cz.ok3nko.pokladna.resources.closure_since_start
 import cz.ok3nko.pokladna.resources.closure_tab_shift
 import cz.ok3nko.pokladna.resources.closure_tab_today
 import cz.ok3nko.pokladna.resources.closure_today_empty
@@ -210,7 +208,7 @@ private fun HlavickaObdobi(predchozi: PredchoziUzaverka, casOd: Long?, casDo: Lo
         PredchoziUzaverka.Nenacteno -> Unit
 
         PredchoziUzaverka.Zadna ->
-            Text(stringResource(Res.string.closure_since_start), style = MaterialTheme.typography.titleMedium)
+            Text(MistoZkousky.UZAVERKA_OD_ZACATKU.text(), style = MaterialTheme.typography.titleMedium)
 
         is PredchoziUzaverka.Cas -> Text(
             text = stringResource(Res.string.closure_since_last, formatDatumCas(predchozi.vytvoreno)),
@@ -446,7 +444,7 @@ private fun TextDialogu(s: SouhrnTrzeb, predchozi: PredchoziUzaverka) {
                 is PredchoziUzaverka.Cas ->
                     stringResource(Res.string.closure_confirm_text, formatDatumCas(predchozi.vytvoreno))
 
-                PredchoziUzaverka.Zadna -> stringResource(Res.string.closure_confirm_text_first)
+                PredchoziUzaverka.Zadna -> MistoZkousky.UZAVERKA_POTVRZENI_PRVNI.text()
 
                 PredchoziUzaverka.Nenacteno -> stringResource(Res.string.closure_confirm_text_unknown)
             },

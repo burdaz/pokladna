@@ -6,7 +6,7 @@
 
     <!-- Prodej -->
     <string name="zk_chip">Zkouška – neodesílá se</string>
-    <string name="zk_sale_cash">ZKOUŠKA – HOTOVĚ  %1$s</string>
+    <string name="zk_sale_cash">%1$s\nZKOUŠKA – HOTOVĚ</string>
     <string name="zk_sale_qr">ZKOUŠKA – QR</string>
     <string name="zk_sale_saved_text">Zkušební prodej je uložený. Finanční správě se neodesílá. Otevřete jeho potvrzení.</string>
 
@@ -34,8 +34,10 @@
     <string name="zk_closure_detail_title">Zkušební uzávěrka %1$s</string>
     <string name="zk_closure_list_title">Zkušební uzávěrky</string>
     <string name="zk_closure_loading">Připravuji zkušební uzávěrku…</string>
-    <string name="zk_closure_eet_title">Odesílání tržeb směny</string>
-    <string name="zk_closure_eet_title_today">Odesílání tržeb dne</string>
+    <string name="zk_closure_eet_title">Finanční správa</string>
+    <string name="zk_closure_eet_title_today">Finanční správa</string>
+    <string name="zk_closure_since_start">Od začátku zkoušky</string>
+    <string name="zk_closure_confirm_text_first">Uloží se neměnný záznam součtů od začátku zkoušky do teď. Uzávěrku nejde změnit ani smazat.</string>
     <string name="zk_closure_eet_row">Zkušební, neodesláno: %1$d</string>
     <string name="zk_closure_state">zkušební, neodesláno</string>
     <string name="zk_closure_confirm_note">Zkušební uzávěrka: nic se neodesílá. Storno funguje dál; pozdější storno se započítá do další uzávěrky.</string>
@@ -45,6 +47,7 @@
 
     <!-- Export -->
     <string name="zk_export_banner">Zkušební režim – soubory mají TEST v názvu a obsahují jen zkušební prodeje.</string>
+    <string name="zk_export_personal">Položky, částky a časy zkušebních prodejů. Ukládejte a posílejte ho jen tam, kam nemají přístup cizí lidé.</string>
     <string name="zk_export_unconfirmed">Zkušební, neodesláno: %1$d tržeb roku.</string>
 
     <!-- Stav EET -->

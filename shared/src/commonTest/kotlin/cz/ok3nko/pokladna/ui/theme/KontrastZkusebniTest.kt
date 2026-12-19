@@ -70,20 +70,19 @@ class KontrastZkusebniTest {
     fun svetlaZkouskaSplnujeKontrast() = over("zkouška světlá", ZkusebniSvetleBarvy, ZkusebniSvetleStavy)
 
     @Test
-    fun tmavaZkouskaSplnujeKontrast() = over("zkouška tmavá", ZkusebniTmaveBarvy, ZkusebniTmaveStavy)
-
-    @Test
     fun pozadiJeOranzove() {
-        // výrazná oranžová: červená složka plná, zelená střední, modrá nízká (světle i tmavě)
-        listOf(ZkusebniSvetleBarvy.background, ZkusebniTmaveBarvy.background).forEach {
+        // výrazná oranžová: červená složka plná, zelená střední, modrá nízká (0xFFA726)
+        listOf(ZkusebniSvetleBarvy.background).forEach {
             assertTrue(it.red > it.green && it.green > it.blue, "pozadí není oranžové: $it")
         }
     }
 
     @Test
     fun vyberSchematuPodleRezimu() {
+        // jediná paleta pro světlý i tmavý režim systému
         assertSame(ZkusebniSvetleBarvy, barvy(tmave = false, zkusebni = true))
-        assertSame(ZkusebniTmaveBarvy, barvy(tmave = true, zkusebni = true))
+        assertSame(ZkusebniSvetleBarvy, barvy(tmave = true, zkusebni = true))
+        assertSame(ZkusebniSvetleStavy, stavy(tmave = true, zkusebni = true))
         // ostrý provoz a vývoj beze změny
         assertSame(SvetleBarvy, barvy(tmave = false, zkusebni = false))
         assertSame(TmaveBarvy, barvy(tmave = true, zkusebni = false))

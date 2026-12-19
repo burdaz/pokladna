@@ -64,6 +64,7 @@ import cz.ok3nko.pokladna.resources.error_restart_series
 import cz.ok3nko.pokladna.resources.error_time
 import cz.ok3nko.pokladna.resources.history_open
 import cz.ok3nko.pokladna.resources.qr_unclear_text
+import cz.ok3nko.pokladna.resources.sale_cash
 import cz.ok3nko.pokladna.resources.sale_confirm_cash
 import cz.ok3nko.pokladna.resources.sale_exact
 import cz.ok3nko.pokladna.resources.sale_failed_title
@@ -560,16 +561,20 @@ private fun HlavniAkce(uiState: ProdejUiState, akce: ProdejAkce) {
         }
     }
     val hotove: @Composable (Modifier) -> Unit = { m ->
-        PrimaryActionButton(
-            text = if (uiState.probiha) {
-                stringResource(Res.string.sale_saving)
-            } else {
-                MistoZkousky.PRODEJ_HOTOVE.text(formatKc(uiState.celkem))
-            },
-            onClick = akce.onHotove,
-            enabled = uiState.lzeHotove,
-            modifier = m,
-        )
+        if (LocalZkusebni.current) {
+            HotoveZkouska(uiState, akce, m)
+        } else {
+            PrimaryActionButton(
+                text = if (uiState.probiha) {
+                    stringResource(Res.string.sale_saving)
+                } else {
+                    stringResource(Res.string.sale_cash, formatKc(uiState.celkem))
+                },
+                onClick = akce.onHotove,
+                enabled = uiState.lzeHotove,
+                modifier = m,
+            )
+        }
     }
     if (LocalZkusebni.current) {
         // zkouška: dlouhé popisky pod sebou na celou šířku (vejdou se i při písmu 200 % a na úzkém displeji)
@@ -588,6 +593,30 @@ private fun HlavniAkce(uiState: ProdejUiState, akce: ProdejAkce) {
             qr(Modifier.weight(1f))
             hotove(Modifier.weight(2f))
         }
+    }
+}
+
+/**
+ * Hlavní akce ve zkoušce: částka je na prvním řádku a text se smí zalomit, takže se částka nikdy neztratí (ani
+ * 12 345 Kč při písmu 200 % na úzkém displeji).
+ */
+@Composable
+private fun HotoveZkouska(uiState: ProdejUiState, akce: ProdejAkce, modifier: Modifier) {
+    Button(
+        onClick = akce.onHotove,
+        enabled = uiState.lzeHotove,
+        shape = MaterialTheme.shapes.medium,
+        modifier = modifier.fillMaxWidth().heightIn(min = PokladnaTheme.rozmery.hlavniAkceVyska),
+    ) {
+        Text(
+            text = if (uiState.probiha) {
+                stringResource(Res.string.sale_saving)
+            } else {
+                MistoZkousky.PRODEJ_HOTOVE.text(formatKc(uiState.celkem))
+            },
+            style = MaterialTheme.typography.labelLarge,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

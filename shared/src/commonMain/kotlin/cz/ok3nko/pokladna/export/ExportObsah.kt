@@ -62,7 +62,6 @@ import cz.ok3nko.pokladna.resources.export_dialog_closures
 import cz.ok3nko.pokladna.resources.export_dialog_deferred_db
 import cz.ok3nko.pokladna.resources.export_dialog_downloads
 import cz.ok3nko.pokladna.resources.export_dialog_incomplete
-import cz.ok3nko.pokladna.resources.export_dialog_personal
 import cz.ok3nko.pokladna.resources.export_dialog_title
 import cz.ok3nko.pokladna.resources.export_dialog_title_closures
 import cz.ok3nko.pokladna.resources.export_dialog_title_incomplete
@@ -491,7 +490,7 @@ internal fun DialogUpozorneni(s: StavToku.PotvrditUdaje, akce: ExportAkce) {
 
                     DruhTextuExportu.UZAVERKY -> Text(stringResource(Res.string.export_dialog_closures))
 
-                    else -> Text(stringResource(Res.string.export_dialog_personal))
+                    else -> Text(MistoZkousky.EXPORT_OSOBNI.text())
                 }
                 if (druh == DruhTextuExportu.NEUPLNY) Text(stringResource(Res.string.export_dialog_incomplete))
                 if (druh != DruhTextuExportu.ZALOHA) Text(stringResource(Res.string.export_dialog_downloads))

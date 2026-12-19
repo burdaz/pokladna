@@ -103,14 +103,12 @@ private val PokladnaTvary = Shapes(
 
 /** Schéma podle režimu; zkouška (docs/45 kap. 3.4) má vlastní oranžovou paletu, ostrý provoz a vývoj beze změny. */
 internal fun barvy(tmave: Boolean, zkusebni: Boolean) = when {
-    zkusebni && tmave -> ZkusebniTmaveBarvy
     zkusebni -> ZkusebniSvetleBarvy
     tmave -> TmaveBarvy
     else -> SvetleBarvy
 }
 
 internal fun stavy(tmave: Boolean, zkusebni: Boolean) = when {
-    zkusebni && tmave -> ZkusebniTmaveStavy
     zkusebni -> ZkusebniSvetleStavy
     tmave -> TmaveStavy
     else -> SvetleStavy

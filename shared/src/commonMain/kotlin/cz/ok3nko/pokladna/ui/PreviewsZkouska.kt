@@ -55,14 +55,15 @@ import cz.ok3nko.pokladna.uzaverka.UzaverkaObsah
 import cz.ok3nko.pokladna.uzaverka.UzaverkaUiState
 import cz.ok3nko.pokladna.zkouska.LocalZkusebni
 
-// Hlavní obrazovky ve zkušebním vzhledu (docs/45 kap. 3.4): oranžové téma + velký pruh, světlý a tmavý režim a písmo
+// Hlavní obrazovky ve zkušebním vzhledu (docs/45 kap. 3.4): oranžové téma + velký pruh, jediná paleta pro světlý i
+// tmavý režim systému a písmo
 // 200 %. Stejné nastavení jako v `PokladnaApp`: `PokladnaTheme(zkusebni = true)`, `LocalZkusebni`, `ZkusebniPruh`.
 
 private const val T0 = 1_797_341_520L // 15. 12. 2026
 
 @Composable
-private fun ZkusebniObal(tmave: Boolean = false, pismo: Float = 1f, obsah: @Composable () -> Unit) {
-    PokladnaTheme(darkTheme = tmave, zkusebni = true) {
+private fun ZkusebniObal(pismo: Float = 1f, obsah: @Composable () -> Unit) {
+    PokladnaTheme(zkusebni = true) {
         CompositionLocalProvider(
             LocalDensity provides Density(2.75f, pismo),
             LocalZkusebni provides true,
@@ -96,13 +97,6 @@ private fun prodejZkouska() = ProdejUiState(
 @Composable
 private fun ZkouskaProdejPreview() = ZkusebniObal { ProdejObsah(prodejZkouska(), true, ProdejAkce.Zadne) }
 
-@Preview(widthDp = 360, heightDp = 800)
-@Composable
-private fun ZkouskaProdejTmavyPreview() = ZkusebniObal(tmave = true) {
-    ProdejObsah(prodejZkouska(), true, ProdejAkce.Zadne)
-}
-
-/** Písmo 200 %: popisky „ZKOUŠKA – HOTOVĚ“ a „ZKOUŠKA – QR“ se musí vejít (zalomí se, tlačítka rostou). */
 @Preview(widthDp = 320, heightDp = 800)
 @Composable
 private fun ZkouskaProdejPismo200Preview() = ZkusebniObal(pismo = 2f) {
@@ -119,12 +113,6 @@ private fun potvrzeniZkouska() =
 @Preview(widthDp = 360, heightDp = 800)
 @Composable
 private fun ZkouskaPotvrzeniPreview() = ZkusebniObal { PotvrzeniObsah(potvrzeniZkouska(), PotvrzeniAkce.Zadne) }
-
-@Preview(widthDp = 360, heightDp = 800)
-@Composable
-private fun ZkouskaPotvrzeniTmavePreview() = ZkusebniObal(tmave = true) {
-    PotvrzeniObsah(potvrzeniZkouska(), PotvrzeniAkce.Zadne)
-}
 
 @Preview(widthDp = 320, heightDp = 800)
 @Composable
@@ -160,12 +148,6 @@ private fun historieZkouska() = HistorieUiState(
 @Composable
 private fun ZkouskaHistoriePreview() = ZkusebniObal { HistorieObsah(historieZkouska(), HistorieAkce.Zadne) }
 
-@Preview(widthDp = 360, heightDp = 800)
-@Composable
-private fun ZkouskaHistorieTmavaPreview() = ZkusebniObal(tmave = true) {
-    HistorieObsah(historieZkouska(), HistorieAkce.Zadne)
-}
-
 @Preview(widthDp = 320, heightDp = 800)
 @Composable
 private fun ZkouskaHistoriePismo200Preview() = ZkusebniObal(pismo = 2f) {
@@ -189,10 +171,6 @@ private fun qrZkouska() = QrUiState(nacitam = false, rezervace = REZERVACE, qr =
 @Preview(widthDp = 360, heightDp = 800)
 @Composable
 private fun ZkouskaQrPreview() = ZkusebniObal { QrObsah(qrZkouska(), QrAkce.Zadne) }
-
-@Preview(widthDp = 360, heightDp = 800)
-@Composable
-private fun ZkouskaQrTmavyPreview() = ZkusebniObal(tmave = true) { QrObsah(qrZkouska(), QrAkce.Zadne) }
 
 @Preview(widthDp = 320, heightDp = 800)
 @Composable
@@ -234,21 +212,7 @@ private fun ZkouskaUzaverkaPreview() = ZkusebniObal { UzaverkaObsah(uzaverkaZkou
 
 @Preview(widthDp = 360, heightDp = 800)
 @Composable
-private fun ZkouskaUzaverkaTmavaPreview() = ZkusebniObal(tmave = true) {
-    UzaverkaObsah(uzaverkaZkouska(), UzaverkaAkce.Zadne)
-}
-
-// --- Stav EET a Nastavení ---
-
-@Preview(widthDp = 360, heightDp = 800)
-@Composable
 private fun ZkouskaStavEetPreview() = ZkusebniObal {
-    StavEetObsah(StavEetUiState(chip = ChipFronty.NicNeceka, test = true), StavEetAkce.Zadne)
-}
-
-@Preview(widthDp = 360, heightDp = 800)
-@Composable
-private fun ZkouskaStavEetTmavyPreview() = ZkusebniObal(tmave = true) {
     StavEetObsah(StavEetUiState(chip = ChipFronty.NicNeceka, test = true), StavEetAkce.Zadne)
 }
 
