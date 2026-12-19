@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Export dat (docs/40 kap. 4, 7.3, EX1a). Klíče: export_*. -->
 <resources>
-    <string name="menu_export">Export dat</string>
+    <string name="menu_export">Export a záloha</string>
 
     <string name="export_title">Export dat</string>
     <string name="export_playground_banner">Testovací prostředí – soubory mají TEST v názvu a neobsahují ostré tržby.</string>

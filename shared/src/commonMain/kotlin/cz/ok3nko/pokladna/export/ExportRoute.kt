@@ -1,7 +1,6 @@
 package cz.ok3nko.pokladna.export
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -10,9 +9,6 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
-import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -31,19 +27,7 @@ fun ExportRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val tok by viewModel.tok.stav.collectAsStateWithLifecycle()
     val neulozeno by viewModel.tok.neulozeno.collectAsStateWithLifecycle()
-    // chyba otevření systémového výběru = jako zrušení (nic se nezapsalo)
-    val launcher = rememberFileSaverLauncher(
-        dialogSettings = FileKitDialogSettings.createDefault(),
-        onError = { viewModel.tok.umisteniVybrano(null) },
-        onResult = { soubor: PlatformFile? -> viewModel.tok.umisteniVybrano(soubor) },
-    )
-    LaunchedEffect(tok) {
-        val s = tok
-        if (s is StavToku.VybratUmisteni && !s.spusteno) {
-            viewModel.tok.launcherSpusten()
-            launcher.launch(suggestedName = nazevBezPripony(s.nazev), extension = priponaNazvu(s.nazev))
-        }
-    }
+    VyberUmisteni(viewModel.tok, tok)
     // návrat na obrazovku (např. ze Stavu EET): znovu načíst roky; první zobrazení načte ViewModel sám
     var prvni by rememberSaveable { mutableStateOf(true) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -68,6 +52,8 @@ fun ExportRoute(
             onStavEet = onStavEet,
             onProdej = onProdej,
             onVybratZnovu = viewModel.tok::znovuVybrat,
+            onUlozitZalohu = { viewModel.zalohuj(CilAkce.ULOZIT) },
+            onPoslatZalohu = { viewModel.zalohuj(CilAkce.SDILET) },
         )
     }
     ExportObsah(uiState, tok, neulozeno, akce, zvyraznenyRok = viewModel.rokVstup)

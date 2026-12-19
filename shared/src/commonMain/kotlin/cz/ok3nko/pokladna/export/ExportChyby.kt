@@ -9,6 +9,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.backup_err_check
+import cz.ok3nko.pokladna.resources.backup_err_mismatch
+import cz.ok3nko.pokladna.resources.backup_err_space
+import cz.ok3nko.pokladna.resources.backup_err_too_big
 import cz.ok3nko.pokladna.resources.common_try_again
 import cz.ok3nko.pokladna.resources.export_action_incomplete
 import cz.ok3nko.pokladna.resources.export_action_new
@@ -72,12 +76,16 @@ internal fun textChyby(c: ChybaToku): String = when (c) {
     ChybaToku.NeplatnyCil -> stringResource(Res.string.export_err_target)
     ChybaToku.NeplatnyNazev -> stringResource(Res.string.export_err_name)
     ChybaToku.SdileniSelhalo -> stringResource(Res.string.export_err_share)
+    is ChybaToku.MaloMista -> stringResource(Res.string.backup_err_space, c.mb)
+    ChybaToku.ZalohaPrilisVelka -> stringResource(Res.string.backup_err_too_big)
+    ChybaToku.ZalohaKontrola -> stringResource(Res.string.backup_err_check)
+    ChybaToku.ZalohaNeshoda -> stringResource(Res.string.backup_err_mismatch)
 }
 
 /** Chyby, u kterých dává smysl poslat log podpoře. */
 internal fun nabizetLog(c: ChybaToku): Boolean = when (c) {
     ChybaToku.ChybaProgramu, ChybaToku.PrilisVelky, ChybaToku.ObsahSeZmenil, ChybaToku.Neocekavana,
-    ChybaToku.NekonzistentniData, is ChybaToku.NekonzistentniRada,
+    ChybaToku.NekonzistentniData, is ChybaToku.NekonzistentniRada, ChybaToku.ZalohaPrilisVelka, ChybaToku.ZalohaKontrola,
     -> true
 
     else -> false
@@ -118,7 +126,7 @@ private fun AkceChyby(c: ChybaToku, rok: Int?, akce: ExportAkce) {
 
         ChybaToku.DbNedostupna, ChybaToku.Neocekavana, ChybaToku.Zapis, ChybaToku.Cteni, ChybaToku.Zbytek,
         ChybaToku.Vyprselo, ChybaToku.Preruseno, ChybaToku.UlozenyNeodpovida, ChybaToku.NeplatnyCil,
-        ChybaToku.SdileniSelhalo,
+        ChybaToku.SdileniSelhalo, ChybaToku.ZalohaNeshoda, is ChybaToku.MaloMista,
         -> SekundarniAkce(stringResource(Res.string.common_try_again), akce.onZkusitZnovuTok)
 
         else -> Unit

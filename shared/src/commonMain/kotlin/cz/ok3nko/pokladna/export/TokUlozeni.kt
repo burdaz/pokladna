@@ -287,7 +287,7 @@ class TokUlozeni(
         when (val k = soubory.kopieProSdileni(s.nazev, data)) {
             is VysledekSouboru.Ok -> {
                 val cesta = k.cesta
-                if (cesta == null) chyba(ChybaToku.Priprava) else spustSdileni(cesta, s.prikaz)
+                if (cesta == null) chyba(ChybaToku.Priprava) else spustSdileni(cesta, s.prikaz, data.size.toLong())
             }
 
             VysledekSouboru.NeplatnyNazev -> chyba(ChybaToku.NeplatnyNazev)
@@ -298,7 +298,7 @@ class TokUlozeni(
         }
     }
 
-    private suspend fun spustSdileni(cesta: String, p: PrikazExportu) {
+    private suspend fun spustSdileni(cesta: String, p: PrikazExportu, velikost: Long) {
         try {
             sdilet(cesta)
         } catch (e: CancellationException) {
@@ -312,7 +312,9 @@ class TokUlozeni(
         if (ptatSe) uloz(Faze.SDILENO_ANO) else zahodStav()
         odlozena = null
         logger?.i { "export sdileno" }
-        stavFlow.value = StavToku.Hotovo(VysledekToku.Sdileno(ptatSe), p)
+        // velikost jen u zálohy: UI nad 15 MiB varuje, že e-mailová služba soubor nemusí přijmout (docs/41 kap. 2.3)
+        val zobrazVelikost = if (p.druhTextu == DruhTextuExportu.ZALOHA) velikost else 0L
+        stavFlow.value = StavToku.Hotovo(VysledekToku.Sdileno(ptatSe, zobrazVelikost), p)
     }
 
     /**

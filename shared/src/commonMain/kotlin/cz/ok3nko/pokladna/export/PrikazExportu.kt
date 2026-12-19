@@ -3,7 +3,7 @@ package cz.ok3nko.pokladna.export
 import cz.ok3nko.pokladna.core.export.PrekazkaUplnosti
 
 /** Podle čeho UI vybere texty upozornění, výsledku a karty po sdílení (docs/41 E5); nový druh přidá vlastní hodnotu. */
-enum class DruhTextuExportu { ROCNI, NEUPLNY, UZAVERKY }
+enum class DruhTextuExportu { ROCNI, NEUPLNY, UZAVERKY, ZALOHA }
 
 /**
  * Zmrazený příkaz exportu (docs/36 kap. 3.1): do `SavedStateHandle` jde jen [zakoduj]ný druh a parametry (rok, id),
@@ -26,10 +26,16 @@ sealed interface PrikazExportu {
         override val druhTextu get() = DruhTextuExportu.UZAVERKY
     }
 
+    /** Záloha dat pokladny (docs/41); nese jen druh, stav přípravy (čas, otisk, max id) je v `export.stav`. */
+    data object Zaloha : PrikazExportu {
+        override val druhTextu get() = DruhTextuExportu.ZALOHA
+    }
+
     fun zakoduj(): String = when (this) {
         is Rocni -> "R:$rok:${exportId ?: ""}"
         is RocniNeuplny -> "N:$rok"
         Uzaverky -> "U"
+        Zaloha -> "Z"
     }
 
     companion object {
@@ -40,6 +46,7 @@ sealed interface PrikazExportu {
                 "R" -> rocni(c)
                 "N" -> c.getOrNull(1)?.toIntOrNull()?.let { RocniNeuplny(it) }
                 "U" -> Uzaverky
+                "Z" -> Zaloha
                 else -> null
             }
         }
@@ -66,7 +73,7 @@ sealed interface VysledekToku {
     data object Ulozeno : VysledekToku
 
     /** Kopie předaná systémovému sdílení; [ptatSe] = zobrazit kartu „Uložili jste soubor mimo telefon?“. */
-    data class Sdileno(val ptatSe: Boolean) : VysledekToku
+    data class Sdileno(val ptatSe: Boolean, val velikostBajtu: Long = 0) : VysledekToku
 }
 
 /** Všechny chyby toku s vlastním textem (docs/40 kap. 4.2, 4.7); bez textů výjimek a hodnot z DB. */
@@ -128,11 +135,23 @@ sealed interface ChybaToku {
     data object NeplatnyNazev : ChybaToku
 
     data object SdileniSelhalo : ChybaToku
+
+    /** Záloha: volné místo nestačí, [mb] = kolik uvolnit alespoň (zaokrouhleno nahoru). */
+    data class MaloMista(val mb: Long) : ChybaToku
+
+    /** Záloha překročila limit formátu (manifest, DB, ZIP 64 MiB). */
+    data object ZalohaPrilisVelka : ChybaToku
+
+    /** Kontrola snímku nebo ZIPu selhala; důvod jen v logu. */
+    data object ZalohaKontrola : ChybaToku
+
+    /** Úložiště vrátilo jiný obsah, než se zapsalo (záloha). */
+    data object ZalohaNeshoda : ChybaToku
 }
 
 /** Rok příkazu pro texty (u příkazu bez roku `null`); obecná část toku rok nezná. */
 fun PrikazExportu.rokNeboNull(): Int? = when (this) {
     is PrikazExportu.Rocni -> rok
     is PrikazExportu.RocniNeuplny -> rok
-    PrikazExportu.Uzaverky -> null
+    PrikazExportu.Uzaverky, PrikazExportu.Zaloha -> null
 }

@@ -27,6 +27,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import cz.ok3nko.pokladna.core.export.PrekazkaUplnosti
 import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.backup_dialog_downloads
+import cz.ok3nko.pokladna.resources.backup_dialog_key
+import cz.ok3nko.pokladna.resources.backup_dialog_personal
+import cz.ok3nko.pokladna.resources.backup_dialog_title
+import cz.ok3nko.pokladna.resources.backup_done_saved
 import cz.ok3nko.pokladna.resources.common_cancel
 import cz.ok3nko.pokladna.resources.common_continue
 import cz.ok3nko.pokladna.resources.common_try_again
@@ -108,6 +113,8 @@ class ExportAkce(
     val onProdej: () -> Unit,
     val onVybratZnovu: () -> Unit = {},
     val onSdiletNeuplny: (rok: Int) -> Unit = {},
+    val onUlozitZalohu: () -> Unit = {},
+    val onPoslatZalohu: () -> Unit = {},
 ) {
     companion object {
         val Zadne = ExportAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
@@ -135,6 +142,7 @@ fun ExportObsah(
             StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.export_playground_banner))
         }
         OdlozeneDb(uiState.odlozeneDb)
+        uiState.zaloha?.let { KartaZalohy(it, bezi, akce.onUlozitZalohu, akce.onPoslatZalohu) }
         Prubeh(tok, neulozeno, akce)
         Karty(uiState, bezi, akce, zvyraznenyRok)
     }
@@ -296,7 +304,7 @@ private fun UlozitASdilet(text: StringResource, rok: Int, povolit: Boolean, akce
 // --- průběh a výsledek ---
 
 @Composable
-private fun Prubeh(tok: StavToku, neulozeno: Boolean, akce: ExportAkce) {
+internal fun Prubeh(tok: StavToku, neulozeno: Boolean, akce: ExportAkce) {
     when (tok) {
         StavToku.Pripravuje -> Pokrok(stringResource(Res.string.export_progress_preparing))
 
@@ -352,12 +360,18 @@ private fun HotovoBlok(tok: StavToku.Hotovo, akce: ExportAkce) {
 
         VysledekToku.Ulozeno -> StavovyPruh(
             UrovenStavu.OK,
-            stringResource(Res.string.export_done_saved),
+            if (tok.prikaz?.druhTextu == DruhTextuExportu.ZALOHA) {
+                stringResource(Res.string.backup_done_saved)
+            } else {
+                stringResource(Res.string.export_done_saved)
+            },
             akce = stringResource(Res.string.export_close),
             onAkce = akce.onZavritVysledek,
         )
 
-        is VysledekToku.Sdileno -> if (v.ptatSe) {
+        is VysledekToku.Sdileno -> if (v.ptatSe && tok.prikaz?.druhTextu == DruhTextuExportu.ZALOHA) {
+            KartaSdileniZalohy(v.velikostBajtu, akce)
+        } else if (v.ptatSe) {
             KartaSdileni(rok, akce)
         } else {
             StavovyPruh(
@@ -392,7 +406,7 @@ private fun KartaSdileni(rok: Int?, akce: ExportAkce) {
 
 /** Upozornění před každým uložením i sdílením (docs/40 kap. 4.5): výchozí fokus „Zrušit“. */
 @Composable
-private fun DialogUpozorneni(s: StavToku.PotvrditUdaje, akce: ExportAkce) {
+internal fun DialogUpozorneni(s: StavToku.PotvrditUdaje, akce: ExportAkce) {
     val fokusZrusit = remember { FocusRequester() }
     val druh = s.prikaz.druhTextu
     AlertDialog(
@@ -400,13 +414,19 @@ private fun DialogUpozorneni(s: StavToku.PotvrditUdaje, akce: ExportAkce) {
         title = { Text(stringResource(nadpisDialogu(druh))) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera)) {
-                if (druh == DruhTextuExportu.UZAVERKY) {
-                    Text(stringResource(Res.string.export_dialog_closures))
-                } else {
-                    Text(stringResource(Res.string.export_dialog_personal))
+                when (druh) {
+                    DruhTextuExportu.ZALOHA -> {
+                        Text(stringResource(Res.string.backup_dialog_personal))
+                        Text(stringResource(Res.string.backup_dialog_key))
+                        Text(stringResource(Res.string.backup_dialog_downloads))
+                    }
+
+                    DruhTextuExportu.UZAVERKY -> Text(stringResource(Res.string.export_dialog_closures))
+
+                    else -> Text(stringResource(Res.string.export_dialog_personal))
                 }
                 if (druh == DruhTextuExportu.NEUPLNY) Text(stringResource(Res.string.export_dialog_incomplete))
-                Text(stringResource(Res.string.export_dialog_downloads))
+                if (druh != DruhTextuExportu.ZALOHA) Text(stringResource(Res.string.export_dialog_downloads))
                 // věta „soubor to neuvádí“ platí jen pro úplný roční export (ostatní soubory odložené DB neuvádějí)
                 if (s.odlozeneDb > 0) {
                     val text = if (druh == DruhTextuExportu.ROCNI) {
@@ -440,4 +460,5 @@ private fun nadpisDialogu(druh: DruhTextuExportu) = when (druh) {
     DruhTextuExportu.ROCNI -> Res.string.export_dialog_title
     DruhTextuExportu.NEUPLNY -> Res.string.export_dialog_title_incomplete
     DruhTextuExportu.UZAVERKY -> Res.string.export_dialog_title_closures
+    DruhTextuExportu.ZALOHA -> Res.string.backup_dialog_title
 }
