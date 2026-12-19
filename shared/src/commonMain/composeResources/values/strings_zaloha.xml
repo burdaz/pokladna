@@ -14,7 +14,7 @@
     <string name="backup_progress_writing">Ukládám zálohu…</string>
     <string name="backup_progress_verifying">Kontroluji uloženou zálohu…</string>
     <string name="backup_err_prepare">Zálohu se nepodařilo připravit.</string>
-    <string name="backup_err_program">Zálohu se nepodařilo vytvořit (chyba programu). Pošlete log podpoře.</string>
+    <string name="backup_err_program">Zálohu se nepodařilo vytvořit (chyba programu). Nahlaste chybu.</string>
     <string name="backup_err_unsupported">Zálohu tento telefon zatím nepodporuje.</string>
     <string name="backup_err_jen_overeni">V ověřovacím režimu se záloha nevytváří.</string>
     <string name="backup_none">Zatím žádná záloha. Při ztrátě telefonu přijdete o tržby i nastavení.</string>
@@ -37,8 +37,8 @@
 
     <!-- Chyby (kap. 6.3) -->
     <string name="backup_err_space">V telefonu je málo volného místa. Uvolněte alespoň %1$d MB a zkuste to znovu.</string>
-    <string name="backup_err_too_big">Záloha je příliš velká, nejde vytvořit. Pošlete log podpoře.</string>
-    <string name="backup_err_check">Záloha neprošla kontrolou a nevytvořila se. Pošlete log podpoře.</string>
+    <string name="backup_err_too_big">Záloha je příliš velká, nejde vytvořit. Nahlaste chybu.</string>
+    <string name="backup_err_check">Záloha neprošla kontrolou a nevytvořila se. Nahlaste chybu.</string>
     <string name="backup_err_mismatch">Úložiště vrátilo jiný obsah. Uložte zálohu znovu, nejlépe jinam.</string>
 
     <!-- Nabídka po uzávěrce (kap. 6.1) -->

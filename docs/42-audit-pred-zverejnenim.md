@@ -95,8 +95,8 @@ Otevřené zůstávají otázky 4 (jen pro B), 5 a 6.
 | B-D2 | **Oprava odmítnuté tržby přímo v aplikaci** podle `26` D1 | Rozhodnuto: stejné číslo, opravená data, hned po obnově. Nahradí ruční postup. Schéma v1 je vydané, takže půjde o první skutečnou migraci: ověřit ji nad kopií reálných dat | L |
 | B-D3 | Upozornění na **blížící se konec certifikátu** a výměna v Nastavení | Dnes jde nový certifikát nahrát až po vypršení, kdy už tržby čekají. Výměna kdykoli **probíhá** (kap. 1a bod 6), upozornění předem nejpozději do podzimu 2027 | S–M |
 | B-D4 | Návod k úsporám baterie podle výrobce, upozornění po vynuceném ukončení | Agresivní správa baterie zastaví dosílání; slíbeno v `32` Q8 | S |
-| B-D5 | **Zápis pádu do lokálního logu** | Dnes se pád nikam nezapíše (v kódu není žádný záchyt). Google ukáže pády jen u instalací z Play a jen od uživatelů, kteří sdílejí diagnostiku ([9859174](https://support.google.com/googleplay/android-developer/answer/9859174)). U APK z GitHubu se autor nedozví nic | S |
-| B-D6 | Odebrat z vydané verze **oprávnění Bluetooth** | Tisk je odložený, oprávnění nemá využití a vyvolává otázky | S |
+| B-D5 | **Zápis pádu do lokálního logu** – **hotovo v kódu 19. 12. 2026 pro Android** (`shared/…/log/ZachytPadu.kt`: čas, verze, druhy výjimek a místa v kódu, nikdy text výjimky; nezachytí nativní pád ani zamrznutí) | Dřív se pád nikam nezapsal (v kódu nebyl žádný záchyt). Google ukáže pády jen u instalací z Play a jen od uživatelů, kteří sdílejí diagnostiku ([9859174](https://support.google.com/googleplay/android-developer/answer/9859174)). U APK z GitHubu se autor nedozví nic | S |
+| B-D6 | Odebrat z vydané verze **oprávnění Bluetooth** | Tisk je odložený, oprávnění nemá využití a vyvolává otázky. **Hotovo v kódu 19. 12. 2026** (i z ladicí verze; kontrola M8 ho odmítne) | S |
 | B-D7 | **Nouzový postup** při změně u FS: odebírat novinky FS pro vývojáře, umět rychle vydat opravu | Schválení aktualizace u Googlu může trvat dny, proto je potřeba vědět o změně předem | S |
 | B-D8 | Jednou se poradit s **právníkem** (kap. 7) | Odpovědnost, status obchodníka, GDPR u podpory | S |
 | B-D9 | Vyzkoušet **tablet**, největší písmo a čitelnost na slunci | Na displeji od 600 dp Android u cílového API 37 zámek na výšku ignoruje ([Android 17](https://developer.android.com/blog/posts/prepare-your-app-for-the-resizability-and-orientation-changes-in-android-17)), rozložení na šířku nikdo neviděl | S |
@@ -114,7 +114,7 @@ PIN (hotový na větvi), tisk, kombinovaná platba QR + hotovost, automatická o
 | Verze SDK | Cílové API 37; Play dnes vyžaduje 36 ([11926878](https://support.google.com/googleplay/android-developer/answer/11926878)). Nejstarší Android 12 (API 31) |
 | Nativní knihovny 16 KB | Jediná `.so` (`libandroidx.graphics.path`) je v 64bitové ARM verzi zarovnaná na 16 KB, ověřeno v APK 0.1.0 |
 | Velikost | APK 38 MB, AAB pro obchod 13,6 MB |
-| Oprávnění | Internet, stav sítě, oznámení, Bluetooth (viz B-D6) a běžná oprávnění plánovače úloh (WorkManager). Žádná poloha, úložiště ani kontakty |
+| Oprávnění | Internet, stav sítě, oznámení a běžná oprávnění plánovače úloh (WorkManager). Žádná poloha, úložiště ani kontakty |
 | Zabití procesu | Ověřeno na Motorole: `am kill`, zavření z přehledu, vynucené ukončení (`32`) |
 | Databáze | Migrace ověřuje CI, snímek před migrací (`Snimkovac.kt:36`), otisk schématu v1 uložený jako vydaný (#116) |
 | Přístupnost | Téma počítá s velkými tlačítky a kontrastem; čtečka obrazovky neprověřena. Play po nahrání nabízí automatický průchod s nálezy (pre-launch report; z paměti, neověřeno), stačí je projít |

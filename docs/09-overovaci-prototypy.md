@@ -69,7 +69,7 @@ Testovací `.p12` (`docs/zdroje/oficialni/rozbalene/CAEET_Playground_2026_v1/`) 
    - zobrazí subjekt, EIČ a úložiště klíče (S1/S2).
 2. **Golden test podpisu:** podepíše vzorovou zprávu FS a porovná DigestValue a SignatureValue (S3). Funguje jen s testovacími certifikáty CZ00000019, CZ683555118 a CZ8551015704.
 3. **Playground FS:** ostrý mód a ověřovací mód, tržba 1,00 Kč (S4).
-4. **Tiskárna (BLE):**
+4. **Tiskárna (BLE)** – sekce je odebraná 19. 12. 2026 spolu s oprávněním Bluetooth (`42` B-D6), vrátí se s tiskem (`12`):
    - **Hledat tiskárny (8 s)**, pak klepnout na zařízení;
    - vytiskne testovací účtenku (S5);
    - log ukáže služby a charakteristiky tiskárny, zvolenou charakteristiku a velikost bloku (výchozí 20 B, viz `10-vyber-tiskarny.md`). **Log prosím pošlete** a výsledek zapište do tabulky v `10-vyber-tiskarny.md`;

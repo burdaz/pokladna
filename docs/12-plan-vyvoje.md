@@ -101,7 +101,9 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [x] **Záloha, vytvoření (Z1, 19. 12. 2026, `41` v3)**: ZIP s úplnou kopií DB a manifestem, karta „Záloha“ na obrazovce Export a záloha, nabídka „Zálohovat teď?“ po uzávěrce, uložení se zpětnou kontrolou, sdílení s kartou „Dorazila?“, úklid při startu. **Obnova zbývá (Z2 doslání, Z3 celá obnova, `43`); ostrý provoz až po Z3**
 - [ ] Připomenutí ročního exportu a export uzávěrek, EX1b (`40` kap. 5)
 - [ ] **PR D záloha a obnova** (`35`): záloha nešifrovaná, verzovaný formát, obnova jako nedůvěryhodný vstup; navazuje roční mazání (odloženo s PR D)
-- [ ] **Nastavení: výměna certifikátu → údaje pokladny → oznámení** (`44`, schváleno 19. 12. 2026, tři PR): výměna certifikátu hotová v kódu, čeká na PR; pak oprava jednotky a ID pokladny, pak žádost o `POST_NOTIFICATIONS`
+- [x] **Nastavení › O aplikaci** (19. 12. 2026, `42` B3): verze, nahlášení chyby, zásady soukromí (kopie `PRIVACY.md`, shodu hlídá `PribaleneTextyTest`) a licence knihoven
+- [x] **Nastavení: výměna certifikátu (#123), údaje pokladny (#125), oznámení (#127)** (19. 12. 2026, `44`)
+- [x] **Drobnosti před zveřejněním** (19. 12. 2026, `42` B-D5, B-D6): zápis pádu do lokálního logu (Android), odebrání oprávnění Bluetooth
 - [ ] **REQ 22 kombinovaná platba** (hotově + QR; zrušení po převzetí hotovosti podle `25` kap. 5.3 T2b)
 - [ ] **C2 historie** (`38`) a **C3-REQ23 vratka bez vazby**: varování nad nastavitelnou částkou (výchozí 1 000 Kč) – běží
 
@@ -110,6 +112,7 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [ ] QR platba (SPAYD, VS = číslo dokladu), Zaplaceno / Zrušit; zrušení kombinované platby po převzetí hotovosti: upozornit a nabídnout prodej hotově na hotovostní část nebo vrácení hotovosti (`25` kap. 5.3 T2b)
 - [ ] Potvrzovací obrazovka se živým stavem EET, indikátor fronty
 - [ ] Historie, detail, storno (PIN); ruční i hromadné zařazení odmítnutých tržeb zpět do fronty (`znovuZaraditVse`, R29, `16` kap. 5.3); upozornění „FS tržbu opakovaně nezpracoval“ u opakované chyby 8 s nabídkou postupu podle `26` D1 (D3)
+- [ ] S tiskem vrátit oprávnění Bluetooth (odebrané 19. 12. 2026, `42` B-D6): manifest (`BLUETOOTH_SCAN` s `neverForLocation`, `BLUETOOTH_CONNECT`, `uses-feature bluetooth_le required=false`), žádost za běhu, M8 v `tools/ci/kontrola-manifestu.py` **včetně kontroly `neverForLocation` a samotestu**, zkouška tisku v Diagnostice (`09`, `10`); vše obnovit z commitu „odebrání oprávnění Bluetooth“. Doplnit tiskárnu do `PRIVACY.md` (cs i en, web, `zasady.md`) a do `42` (řádek Oprávnění)
 - [ ] Účtenka na žádost: model, renderer rastr (tisk BLE) + PDF (sdílení/e-mail) + zobrazení na displeji, výchozí popis sortimentu, kopie
 - [x] Uzávěrka (UZ1, 19. 12. 2026)
 - [ ] Schéma v1 doplnit o `predvolba`, `vydana_uctenka`, `uzaverka` (v1 zatím nezmrazená, R12; `16` kap. 4.4) – **návrh `35` v1.2 schválen 15. 12. 2026 (Q1–Q7 A)**: PR A schéma (#76, + `export_dat`) **hotovo**, PR B předvolby a `EvidenceUctenek` nad DB **hotovo (#81, 15.–16. 12. 2026)**, PR C uzávěrka (směnová), export CSV (jeden soubor) a roční připomenutí **hotovo (#89, 16. 12. 2026; UI zbývá)**, PR D roční mazání (odloženo se zálohou a obnovou; audit se nikdy nemaže). PR A musí do `main` před PR 7b
@@ -136,6 +139,8 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [ ] iOS část PR 7: BGTaskScheduler (při spuštění, v popředí, oportunisticky), skutečný `ZarizeniTrezor` v Keychainu, iOS ochrana souborů (`CompleteUntilFirstUserAuthentication`), S8 (zamčený telefon)
 - [ ] Certifikát na iPhonu (`31`): Keychain `AfterFirstUnlockThisDeviceOnly` po restartu a před prvním odemčením, C7 (export klíče – znovu posoudit), ruční průchod diagnostikou
 - [ ] Pojistka prostředí na iPhonu (`27`, ruční checklist `11`), P5 (iOS Release z Xcode) – znovu posoudit
+- [ ] Zápis pádu do lokálního logu na iPhonu (`42` B-D5; Android hotový v `ZachytPadu.kt`, na iOS `setUnhandledExceptionHook`)
+- [ ] O aplikaci na iPhonu: do `licence-knihoven.md` doplnit knihovny, které jsou jen v iOS binárce (Skia, ICU, HarfBuzz, libpng a další ze `skiko`), s plnými texty licencí; odkaz, který telefon nemá čím otevřít, iOS neohlásí
 - [ ] Apple Developer Program, obě App ID, podpis, TestFlight, App Store (`21`)
 
 ## Fáze 6 – Pilot a provoz

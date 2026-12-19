@@ -24,7 +24,7 @@ Stav 11. 12. 2026. Cíl: levná 58mm termotiskárna, která tiskne z **Androidu 
 
 1. Inzerát uvádí **iOS** nebo **Bluetooth 4.0 / BLE / dual mode** a **ESC/POS**.
 2. Po vybalení ověřit v aplikaci **nRF Connect** (Android i iOS) nebo **LightBlue** (iOS), že tiskárna inzeruje GATT službu a zapisovatelnou charakteristiku. Zapsat UUID sem do tabulky níže.
-3. Spustit diagnostiku aplikace (`docs/09`, sekce 4) a poslat log.
+3. Spustit diagnostiku aplikace (`docs/09`, sekce 4; odebraná 19. 12. 2026, vrátí se s tiskem) a poslat log.
 
 ## Známé GATT služby a charakteristiky tiskáren
 

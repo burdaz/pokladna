@@ -34,8 +34,6 @@ SEKCE = ("cloud-backup", "device-transfer", "cross-platform-transfer")
 POVOLENA_OPRAVNENI = frozenset([
     "android.permission.INTERNET",
     "android.permission.ACCESS_NETWORK_STATE",
-    "android.permission.BLUETOOTH_SCAN",
-    "android.permission.BLUETOOTH_CONNECT",
     "android.permission.WAKE_LOCK",
     "android.permission.RECEIVE_BOOT_COMPLETED",
     "android.permission.POST_NOTIFICATIONS",
@@ -405,12 +403,7 @@ def kontrola_manifest(k, manifest):
             jmeno = p.get("android:name") or ""
             if ZAKAZANA_OPRAVNENI_RE.match(jmeno):
                 k.chyba("M8", "zakázané oprávnění %s" % jmeno)
-            elif jmeno == dynamicke:
-                pass
-            elif jmeno in POVOLENA_OPRAVNENI:
-                if jmeno == "android.permission.BLUETOOTH_SCAN" and _cislo(p.get("android:usesPermissionFlags")) != 0x10000:
-                    k.chyba("M8", "BLUETOOTH_SCAN bez usesPermissionFlags=neverForLocation (0x00010000)")
-            else:
+            elif jmeno != dynamicke and jmeno not in POVOLENA_OPRAVNENI:
                 k.chyba("M8", "oprávnění mimo allowlist: %s" % jmeno)
     for p in manifest.deti_tagu("permission"):
         jmeno = p.get("android:name")
@@ -853,9 +846,6 @@ def dobry_manifest(balicek, ladici):
         E("uses-sdk", {"android:minSdkVersion": Raw("31"), "android:targetSdkVersion": Raw("37")}),
         E("uses-permission", {"android:name": "android.permission.INTERNET"}),
         E("uses-permission", {"android:name": "android.permission.ACCESS_NETWORK_STATE"}),
-        E("uses-permission", {"android:name": "android.permission.BLUETOOTH_SCAN",
-                              "android:usesPermissionFlags": Raw("0x00010000")}),
-        E("uses-permission", {"android:name": "android.permission.BLUETOOTH_CONNECT"}),
         E("permission", {"android:name": perm, "android:protectionLevel": Raw("0x00000002")}),
         E("uses-permission", {"android:name": perm}),
         E("application", app_atr, [
@@ -1200,8 +1190,8 @@ def samotest(skript):
         apk_pripad("M8 QUERY_ALL_PACKAGES", 1, lambda o: pridej_perm(o, "android.permission.QUERY_ALL_PACKAGES"), "M8")
         apk_pripad("M8 sdk-23 varianta", 1, lambda o: man(o)["deti"].append(E("uses-permission-sdk-23", {
             "android:name": "android.permission.SYSTEM_ALERT_WINDOW"})), "M8")
-        apk_pripad("M8 BLUETOOTH_SCAN bez neverForLocation", 1, lambda o: najdi(
-            man(o), "uses-permission", "android.permission.BLUETOOTH_SCAN")["atr"].pop("android:usesPermissionFlags"), "M8")
+        apk_pripad("M8 BLUETOOTH_SCAN (tisk odložen)", 1, lambda o: pridej_perm(o, "android.permission.BLUETOOTH_SCAN"), "M8")
+        apk_pripad("M8 BLUETOOTH_CONNECT (tisk odložen)", 1, lambda o: pridej_perm(o, "android.permission.BLUETOOTH_CONNECT"), "M8")
         apk_pripad("M8 cizí balíčková dynamic permission", 1, lambda o: pridej_perm(o, "cz.cizi.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"), "M8")
         apk_pripad("M8 dynamic permission normal", 1, lambda o: najdi(man(o), "permission")["atr"].update(
             {"android:protectionLevel": Raw("0x00000000")}), "M8")
