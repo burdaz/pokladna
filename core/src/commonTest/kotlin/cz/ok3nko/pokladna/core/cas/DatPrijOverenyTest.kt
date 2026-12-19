@@ -7,6 +7,7 @@ import cz.ok3nko.pokladna.core.db.h
 import cz.ok3nko.pokladna.core.db.ok
 import cz.ok3nko.pokladna.core.db.pol
 import cz.ok3nko.pokladna.core.db.prodejni
+import cz.ok3nko.pokladna.core.db.realne
 import cz.ok3nko.pokladna.core.db.sCore
 import cz.ok3nko.pokladna.core.db.sDb
 import cz.ok3nko.pokladna.core.model.StavPokusu
@@ -84,7 +85,7 @@ class DatPrijOverenyTest {
         withContext(Dispatchers.Default) {
             (1..40).map { i -> async { c.stavRady.poPrijeti(zaklad + (i * 7L % 200), true) } }.awaitAll()
         }
-        c.stavRady.dokonci()
+        realne { c.stavRady.dokonci() } // limit 2 s musí běžet v reálném čase, ve virtuálním by vypršel hned
         val maximum = zaklad + (1..40).maxOf { it * 7L % 200 }
         assertEquals(maximum, c.stavRady.casFs)
         assertEquals(maximum, o.trezor.casyFs[PRODUKCE])

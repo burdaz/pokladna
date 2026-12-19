@@ -124,9 +124,12 @@ internal class AndroidDriverFactory(private val context: Context, private val ad
             check(c.moveToFirst() && c.getLong(0) == 0L) { "Příprava obnovy: kontrolní bod nedoběhl" }
         }
         db.disableWriteAheadLogging()
-        val rezim = db.query("PRAGMA journal_mode").use { c -> if (c.moveToFirst()) c.getString(0).lowercase() else "" }
-        // framework po `disableWriteAheadLogging` vrací výchozí režim bez WAL (podle API delete nebo truncate)
-        check(rezim.isNotEmpty() && rezim != "wal") { "Příprava obnovy: žurnál $rezim" }
+        // výchozí režim frameworku se liší podle API a výrobce (truncate, persist): `persist` by nechal neprázdný
+        // `-journal` a výměna by se pokaždé zastavila, proto výslovně `delete` (zbylo jediné spojení, nic ho nedrží)
+        val rezim = db.query("PRAGMA journal_mode=DELETE").use { c ->
+            if (c.moveToFirst()) c.getString(0).lowercase() else ""
+        }
+        check(rezim == "delete") { "Příprava obnovy: žurnál $rezim" }
     }
 
     // onConfigure: na všech spojeních (execPerConnectionSQL), onOpen: ještě na primárním (S7, API 31 a 35)
