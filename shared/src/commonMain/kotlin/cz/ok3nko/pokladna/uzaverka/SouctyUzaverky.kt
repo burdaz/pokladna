@@ -48,12 +48,10 @@ internal fun formatDatumCas(epochSekundy: Long): String {
 }
 
 /** Okraje rozsahu tržeb: jen čas, a s datem, když se začátek a konec liší pražským dnem. */
-internal fun okrajeRozsahu(od: Long, doCasu: Long): Pair<String, String> =
-    if (formatDatum(od) == formatDatum(doCasu)) {
-        formatCas(od) to formatCas(doCasu)
-    } else {
-        formatDatumCas(od) to formatDatumCas(doCasu)
-    }
+internal fun okrajeRozsahu(od: Long, doCasu: Long): Pair<String, String> {
+    val stejnyDen = formatDatum(od) == formatDatum(doCasu)
+    return if (stejnyDen) formatCas(od) to formatCas(doCasu) else formatDatumCas(od) to formatDatumCas(doCasu)
+}
 
 /** Čas nepotvrzené tržby: s datem, když není z dneška (pražského dne [ted]). */
 internal fun casNepotvrzene(datTrzby: Long, ted: Long): String =
