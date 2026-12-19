@@ -55,19 +55,20 @@ internal object PolitikaProstredi {
         prostredi != EetEnvironment.PRODUKCE || (branaEet && branaCore)
 
     /**
-     * QR platba v PRODUKCI (rozhodnutí autora 16. 12. 2026, docs/12): zatím vypnutá i po otevření B-2. Zapnout jen
-     * rozhodnutím autora; UI ji v PRODUKCI skrývá samostatně (`qrZapnuto` v `shared`).
+     * QR platba v PRODUKCI: zapnutá rozhodnutím autora 19. 12. 2026 (po ručním skenu v bankovní aplikaci, docs/36
+     * kap. 1.1, docs/12). Konstanta zůstává jako vypínač: při `false` nová rezervace v PRODUKCI skončí
+     * `ProstrediNepovoleno` (UI pak ukáže `NedostupnaVProdukci`).
      */
-    internal const val QR_V_PRODUKCI = false
+    internal const val QR_V_PRODUKCI = true
 
     /**
-     * Nová QR rezervace v [prostredi] zakázána → `rezervujQr` vrátí `ProstrediNepovoleno`, nic se nezapíše. PLAYGROUND
-     * nikdy. Existující rezervace (Zaplaceno, zaevidování propadlé QR, zrušení, odmítnutí) se zákaz netýká – vypnutí
-     * QR nesmí zablokovat zaplacenou platbu.
-     * [bezBrany] jen testy (`HakyOtevreni.prodejBezBranyB2`, obdoba [prodejZakazan]), produkce vždy `false`.
+     * Nová QR rezervace v [prostredi] zakázána (jen při vypnutém [QR_V_PRODUKCI]) → `rezervujQr` vrátí
+     * `ProstrediNepovoleno`, nic se nezapíše. PLAYGROUND nikdy. Existující rezervace (Zaplaceno, zaevidování propadlé
+     * QR, zrušení, odmítnutí) se zákaz netýká – vypnutí QR nesmí zablokovat zaplacenou platbu.
+     * [qrVProdukci] jen testy (`HakyOtevreni.qrVProdukci`), produkce vždy `null` = hodnota [QR_V_PRODUKCI].
      */
-    fun qrZakazano(prostredi: EetEnvironment, bezBrany: Boolean): Boolean =
-        !bezBrany && qrZakazanoPro(prostredi, QR_V_PRODUKCI)
+    fun qrZakazano(prostredi: EetEnvironment, qrVProdukci: Boolean? = null): Boolean =
+        qrZakazanoPro(prostredi, qrVProdukci ?: QR_V_PRODUKCI)
 
     /** Jen testy (viz [qrZakazano]). */
     internal fun qrZakazanoPro(prostredi: EetEnvironment, qrVProdukci: Boolean): Boolean =
