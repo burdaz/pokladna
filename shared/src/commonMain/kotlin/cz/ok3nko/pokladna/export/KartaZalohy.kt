@@ -141,8 +141,10 @@ fun NabidkaZalohy(
                 style = MaterialTheme.typography.bodyMedium,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(rozmery.mezera)) {
-                OutlinedButton(onClick = onUlozit, enabled = !bezi) { Text(stringResource(Res.string.backup_offer_save)) }
-                OutlinedButton(onClick = onPoslat, enabled = !bezi) { Text(stringResource(Res.string.backup_offer_send)) }
+                val ulozit = stringResource(Res.string.backup_offer_save)
+                val poslat = stringResource(Res.string.backup_offer_send)
+                OutlinedButton(onClick = onUlozit, enabled = !bezi) { Text(ulozit) }
+                OutlinedButton(onClick = onPoslat, enabled = !bezi) { Text(poslat) }
                 TextButton(onClick = onTedNe) { Text(stringResource(Res.string.backup_offer_skip)) }
             }
         }

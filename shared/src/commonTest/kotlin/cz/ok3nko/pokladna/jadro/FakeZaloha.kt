@@ -64,7 +64,12 @@ class FakeZaloha : Zaloha {
     }
 
     /** Přehled s poslední zálohou a počtem tržeb od ní. */
-    fun nastavPosledni(vytvoreno: Long, trzeb: Long, odlozene: Int = 0, p: PotvrzeniZalohy = PotvrzeniZalohy.ZKONTROLOVANO) {
+    fun nastavPosledni(
+        vytvoreno: Long,
+        trzeb: Long,
+        odlozene: Int = 0,
+        p: PotvrzeniZalohy = PotvrzeniZalohy.ZKONTROLOVANO,
+    ) {
         prehled = ZalohaVysledek.Ok(PrehledZalohy(PosledniZaloha(vytvoreno, "otisk", 1, p), trzeb, odlozene))
     }
 }

@@ -29,21 +29,16 @@ suspend fun uklidZalohyPoOtevreni(zdroj: ZdrojJadra, logger: Logger?) {
  * záloha nepodporovaná nebo chyba čtení; do logu jen typ).
  */
 internal suspend fun nactiPrehledZalohy(j: Jadro, logger: Logger?): PrehledZalohy? {
-    if (!exportDatDostupny()) return null
-    val v = try {
-        j.zaloha.posledni()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        logger?.w { "zaloha prehled vyjimka=${e::class.simpleName}" }
-        return null
-    }
-    return when (v) {
-        is ZalohaVysledek.Ok -> v.hodnota
+    val v = if (exportDatDostupny()) cti(j, logger) else null
+    if (v != null && v !is ZalohaVysledek.Ok) logger?.w { "zaloha prehled ${v::class.simpleName}" }
+    return (v as? ZalohaVysledek.Ok)?.hodnota
+}
 
-        else -> {
-            logger?.w { "zaloha prehled ${v::class.simpleName}" }
-            null
-        }
-    }
+private suspend fun cti(j: Jadro, logger: Logger?): ZalohaVysledek<PrehledZalohy>? = try {
+    j.zaloha.posledni()
+} catch (e: CancellationException) {
+    throw e
+} catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+    logger?.w { "zaloha prehled vyjimka=${e::class.simpleName}" }
+    null
 }

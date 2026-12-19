@@ -223,11 +223,12 @@ class OperaceExportuCore(
         val j = jadro()
         val id = (prikaz as? PrikazExportu.Rocni)?.exportId
         return when {
-            prikaz == PrikazExportu.Zaloha -> j?.let { dalsi ->
+            prikaz == PrikazExportu.Zaloha && j == null -> ChybaToku.DbNedostupna
+
+            prikaz == PrikazExportu.Zaloha && j != null ->
                 bezpecne("zalohaPotvrd", ChybaToku.Neocekavana as ChybaToku?) {
-                    OperaceZalohy.potvrdSdileni(dalsi, stavPripravy)
+                    OperaceZalohy.potvrdSdileni(j, stavPripravy)
                 }
-            } ?: ChybaToku.DbNedostupna
 
             prikaz !is PrikazExportu.Rocni -> null
 

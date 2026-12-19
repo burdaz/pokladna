@@ -25,13 +25,13 @@ import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-/** [prehled] `null` = nabídku nezobrazovat (iOS, `JEN_OVERENI`, chyba čtení); [zavrena] = „Teď ne“ na této obrazovce. */
+/** [prehled] `null` = nabídku nezobrazovat (iOS, `JEN_OVERENI`, chyba čtení); [zavrena] = „Teď ne“ zde. */
 data class NabidkaZalohyUiState(val prehled: PrehledZalohy? = null, val zavrena: Boolean = false)
 
 /**
  * ViewModel nabídky „Zálohovat teď?“ na Detailu právě uložené uzávěrky (docs/41 kap. 6.1). Má vlastní instanci
- * [TokUlozeni] se stejným příkazem, upozorněním a výsledky jako karta na obrazovce Export dat. Nic neblokuje: uzávěrka je
- * už uložená a chyba zálohy ji nijak nemění. U dřívějších uzávěrek ([nova] = `false`) se nic nenačítá.
+ * [TokUlozeni] se stejným příkazem, upozorněním a výsledky jako karta na obrazovce Export dat. Nic neblokuje:
+ * uzávěrka je už uložená a chyba zálohy ji nijak nemění. U dřívějších uzávěrek ([nova] = `false`) se nic nenačítá.
  */
 @Suppress("LongParameterList")
 class NabidkaZalohyViewModel(

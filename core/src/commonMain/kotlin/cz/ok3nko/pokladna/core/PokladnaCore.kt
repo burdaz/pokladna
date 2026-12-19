@@ -145,6 +145,7 @@ class OtevreniParametry(
  * (registr se zámkem pro každý soubor, kap. 5). Veřejné API je minimální; služby (prodej, fronta,
  * historie, konfigurace) přidají PR 5–6, rozhodnutí o zařízení (klon, restart řady) PR 2c – aditivně.
  */
+@Suppress("LargeClass") // fasáda nad službami; po sloučení main a zálohy (docs/41) přes 1000 řádků
 class PokladnaCore internal constructor(
     private val zaznam: Zaznam,
     val prostredi: EetEnvironment,

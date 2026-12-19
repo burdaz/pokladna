@@ -19,19 +19,24 @@ internal object OperaceZalohy {
 
     fun dekoduj(stav: String?): InfoZalohy? {
         val c = stav?.split(';', limit = POCET_CASTI)?.takeIf { it.size == POCET_CASTI } ?: return null
+        val otisk = c[1]
+        val nazev = c[3]
         val cas = c[0].toLongOrNull()
         val maxId = c[2].toLongOrNull()
-        return if (cas == null || maxId == null || c[1].isEmpty() || c[3].isEmpty()) {
+        return if (cas == null || maxId == null) {
+            null
+        } else if (otisk.isEmpty() || nazev.isEmpty()) {
             null
         } else {
-            InfoZalohy(nazevSouboru = c[3], vytvoreno = cas, otisk = c[1], trzbaMax = maxId)
+            InfoZalohy(nazevSouboru = nazev, vytvoreno = cas, otisk = otisk, trzbaMax = maxId)
         }
     }
 
     suspend fun priprav(j: Jadro): VysledekPripravy = when (val v = j.zaloha.vytvor()) {
         is ZalohaVysledek.Ok -> {
             val info = v.hodnota.info
-            VysledekPripravy.Ok(PripravenySoubor(info.nazevSouboru, v.hodnota.bajty, PrikazExportu.Zaloha, zakoduj(info)))
+            val soubor = PripravenySoubor(info.nazevSouboru, v.hodnota.bajty, PrikazExportu.Zaloha, zakoduj(info))
+            VysledekPripravy.Ok(soubor)
         }
 
         else -> VysledekPripravy.Chyba(v.naChybuZalohy())

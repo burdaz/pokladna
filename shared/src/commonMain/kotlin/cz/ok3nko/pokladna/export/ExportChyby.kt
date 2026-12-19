@@ -85,7 +85,8 @@ internal fun textChyby(c: ChybaToku): String = when (c) {
 /** Chyby, u kterých dává smysl poslat log podpoře. */
 internal fun nabizetLog(c: ChybaToku): Boolean = when (c) {
     ChybaToku.ChybaProgramu, ChybaToku.PrilisVelky, ChybaToku.ObsahSeZmenil, ChybaToku.Neocekavana,
-    ChybaToku.NekonzistentniData, is ChybaToku.NekonzistentniRada, ChybaToku.ZalohaPrilisVelka, ChybaToku.ZalohaKontrola,
+    ChybaToku.NekonzistentniData, is ChybaToku.NekonzistentniRada,
+    ChybaToku.ZalohaPrilisVelka, ChybaToku.ZalohaKontrola,
     -> true
 
     else -> false
