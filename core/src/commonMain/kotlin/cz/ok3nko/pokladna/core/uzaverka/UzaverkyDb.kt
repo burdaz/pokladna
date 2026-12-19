@@ -43,9 +43,10 @@ internal class UzaverkyDb(private val core: PokladnaCore) : Uzaverky {
 
     override suspend fun navrh(limitDoslani: Duration?): UzaverkaVysledek<NavrhUzaverky> {
         if (core.rezim == RezimDb.JEN_OVERENI) return UzaverkaVysledek.JenOvereni
-        // doslání je nepovinné: výsledek dávky návrh neovlivní, nehází (kromě zrušení volajícího)
-        core.fronta.zpracuj(Spoustec.UZAVERKA, limitDoslani ?: vychoziLimit())
         return osetri {
+            // doslání je nepovinné: výsledek dávky návrh neovlivní, nehází (kromě zrušení volajícího);
+            // výchozí limit se čte z DB, proto je uvnitř `osetri`
+            core.fronta.zpracuj(Spoustec.UZAVERKA, limitDoslani ?: vychoziLimit())
             val n = cti {
                 val po = uzaverkaQueries.posledni().executeAsOneOrNull()
                 val rozsah = rozsah(po)
@@ -118,6 +119,10 @@ internal class UzaverkyDb(private val core: PokladnaCore) : Uzaverky {
         return osetri {
             UzaverkaVysledek.Ok(cti { uzaverkaQueries.seznam(predId, limit.toLong()).executeAsList().map(::model) })
         }
+    }
+
+    override suspend fun podleId(id: Long): UzaverkaVysledek<Uzaverka?> = osetri {
+        UzaverkaVysledek.Ok(cti { uzaverkaQueries.podleId(id).executeAsOneOrNull()?.let(::model) })
     }
 
     // --- pomocné ---
