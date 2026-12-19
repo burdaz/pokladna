@@ -110,7 +110,7 @@ class VysledekObnovy(
     val propadlychQr: Int,
     /** Počet neznámých klíčů `nastaveni` zahozených z cizí zálohy. */
     val zahozenychKlicu: Int = 0,
-    /** QR s už zapsaným stiskem „Zaplaceno“ (nevyřízené platby): obsluha je zaeviduje běžným prodejem. */
+    /** QR s už zapsaným stiskem „Zaplaceno“; vyřídí je `ProdejService.zaevidujQrPoObnove`, nebo `odmitniQrPoObnove`. */
     val zaplaceneQr: List<ZaplacenaQr> = emptyList(),
 ) {
     /** Po úspěšné obnově je instance `PokladnaCore` vždy zavřená (volající ji znovu otevře). */
