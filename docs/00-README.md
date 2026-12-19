@@ -46,6 +46,9 @@ Stav podkladů: **16. 12. 2026** (fáze 3 hotová pro Android včetně PR 7; fá
 | `35-navrh-uzaverka-export.md` | **návrh uzávěrky, exportu a schématu předvoleb a účtenek** (v1.2, schváleno 15. 12. 2026, Q1–Q7 A): PR A schéma #76, PR B předvolby a `EvidenceUctenek` #81, PR C uzávěrka, export CSV a roční připomenutí #89; PR D roční mazání se zálohou a obnovou zbývá |
 | `36-navrh-ui-4c2.md` | **návrh UI 4c-2** (v3, schváleno 16. 12. 2026): produkční onboarding, nastavení, QR, historie, storno, účtenka, potvrzení času; rozdělení na PR U1–U10, požadavky REQ 15+ na `core`; PIN odložen (U2a) |
 | `37-navrh-overeni-podpisu-fs.md` | **návrh ověření podpisu odpovědi FS** (v2, schváleno 16. 12. 2026, Q1–Q3 A): podpis Body, řetězec I.CA, atributy certifikátu FS, shoda prostředí; PR 1a (#101) → 1b → 2; brána B-2 ostrého provozu |
+| `38-navrh-core-historie.md` | **návrh historie, hromadného zařazení a `transactionId` v `core`** (C2; v `main` #104, UI #106) |
+| `39-prvni-ostry-test.md` | **první ostrý test v PRODUKCI** (schváleno 17. 12. 2026, **proběhl 19. 12. 2026**, výsledek kap. 8): release build, postup na Motorole, řešení chyb, protokol |
+| `40-navrh-ui-uzaverka-export.md` | **návrh UI uzávěrky a exportu** (schváleno 17. 12. 2026): UZ1 → EX1a → EX1b |
 | `zdroje/oficialni/eet.gov.cz/` | originály z eet.gov.cz (PDF, XSD, WSDL, vzorové zprávy, CA certifikáty, testovací .p12) |
 | `zdroje/oficialni/txt/` | textové převody PDF (pdftotext), vhodné pro grep |
 | `zdroje/oficialni/rozbalene/` | rozbalené `caeetapi_jwt.yml` (OpenAPI CA EET) a testovací certifikáty pro playground |

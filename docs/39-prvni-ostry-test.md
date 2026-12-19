@@ -1,4 +1,6 @@
-# 39 – Návrh: první ostrý test v produkci (Motorola)
+# 39 – První ostrý test v produkci (Motorola)
+
+**Test proběhl 19. 12. 2026 a prošel – výsledek v kap. 8.** Kap. 1–7 zůstávají jako postup; stav v nich je k 17. 12. 2026.
 
 **Verze 2 – 17. 12. 2026, SCHVÁLENO autorem 17. 12. 2026 (O1–O11 rozhodnuty, kap. 7).** v2: stav po #105–#110 a PR otevření
 B-2 (`feat/b2-otevreni`), kap. 1.1, 1.3, 3, 7. **Verze 1 – 16. 12. 2026.** Postup prvního skutečného zaevidování tržby do produkčního
@@ -97,9 +99,8 @@ Zapisovat čas každého kroku (protokol, kap. 6).
 
 ## 3. Podepsaný release build s B-2 = `true` pro Motorolu (autor)
 
-Podklad: `21` kap. 1, 3 a 8. **Skript `tools/release/build-release.sh` agent nečte ani nespouští** (`21` kap. 3,
-pravidla `.claude/settings.json`); kroky níže vycházejí z popisu skriptu v `21` kap. 3 „Co skript dělá“. Co skript
-skutečně kontroluje, ověří autor (otázka O10).
+Podklad: `21` kap. 1, 3 a 8. **Skript `tools/release/build-release.sh` agent nespouští, číst ho smí** (`21` kap. 3,
+pravidla `.claude/settings.json`; autor 19. 12. 2026). Kroky níže souhlasí s obsahem skriptu (O10, kap. 8).
 
 ### 3.1 Výchozí stav (17. 12. 2026)
 
@@ -137,7 +138,7 @@ skutečně kontroluje, ověří autor (otázka O10).
    - sestaví `bundleRelease` + `assembleRelease` bez daemonu a cache, prohledá výstupy na heslo, ověří podpis
      a otisk APK i AAB a zkopíruje `build/release/pokladna-0.1.0.apk` a `.aab` se SHA-256.
 7. Zapsat otisk a SHA-256 z výstupu do protokolu (kap. 6).
-8. **Pojistka prostředí nad podepsaným APK:** `tools/release/check-apk-prostredi.sh build/release/pokladna-0.1.0.apk`
+8. **Pojistka prostředí nad podepsaným APK:** `tools/release/check-apk-prostredi.sh --release build/release/pokladna-0.1.0.apk`
    (ID `cz.ok3nko.pokladna`, bez `application-debuggable`; `21` kap. 8 bod 7). AAB kontrola (`kontrola-manifestu.sh
    --aab`) jen pro obchod – pro sideload není potřeba.
 9. **Instalace na Motorolu:** `adb devices` (při více zařízeních `ANDROID_SERIAL`), `adb install
@@ -286,3 +287,36 @@ Původní znění otázek s doporučeními:
 
 **Přijatá zbytková rizika:** O2 (prosincová tržba, výše); **Q-B2-1 A (autor 17. 12. 2026):** zpětné datování
 `dat_prij` v podepsané odpovědi FS je zbytkové riziko (`37`).
+
+---
+
+## 8. Výsledek testu (19. 12. 2026)
+
+Anonymizovaně; EIČ, číslo evidenční jednotky ani POK se do repa nezapisují. Průběh v aplikaci hlásil autor z telefonu.
+
+| Pole | Hodnota |
+|---|---|
+| Build | `v0.1.0`, commit `f3bd256f`, sideload; nové založení pokladny (produkční instalace na telefonu nebyla) |
+| SHA-256 APK | `71f721c777b567a2e9c4b97290068070c9c64d8c6038b940d71be0fdc9944f30` (soubor na Macu i v telefonu shodný) |
+| Telefon | Motorola moto g06 power, automatický čas |
+| Import certifikátu | bez varování, tedy i bez neznámého OID (O6: prefix `…10.1.102.` sedí, přesné x.y nezapsané) |
+| Test spojení | „Spojení navázáno“, bez varování |
+| Prodej 1 Kč Hotově | „Potvrzeno FS“, POK, 1 pokus |
+| Storno 1 Kč | „Potvrzeno FS“, vlastní POK, na první zaslání; v Historii oba doklady |
+| Ověření podpisu odpovědi FS | nepřímo: potvrzená tržba v PRODUKCI ⇒ `podpis_overen = 1` (O8) |
+
+**Nezapsané nebo otevřené:**
+- Varování 5 u prodeje a storna: autor žádné nehlásil, výslovně ověřené to není. Test spojení ho nevrátil.
+- `transactionId`, čas odezvy a Z nejsou zapsané.
+- **Krok 15 (DIS+):** zobrazení evidence je podle portálu dostupné až od 1. 1. 2027; zkontrolovat potom (`12`).
+- Uzávěrka a export (kap. 5): UI zatím není (`40`).
+
+**O10 – obsah `build-release.sh` (přečteno 19. 12. 2026):** kontroluje čistý strom, tag `v$MARKETING_VERSION` na `HEAD`
+a monotónnost verze, **ne větev**; `check-apk-prostredi.sh` nevolá (spustit ručně); otisk v `cert-sha256.txt` bere
+s dvojtečkami i bez; cestu ke keystore a alias chce z prostředí nebo z `local.properties`.
+
+**Odchylky od postupu:**
+- Chyběl `tools/release/cert-sha256.txt` (doplněno #113) – kap. 3 ho jako přípravu neuváděla.
+- `MIN_CAS_KODU_S` se neposouval (kap. 3.3 bod 2), zůstal 1. 12. 2026.
+- První build selhal na podpisu: v Keychain bylo jiné heslo než ke klíči; pomohlo položku smazat a založit znovu.
+- Při buildu běžela řídicí session Claude Code (jen čtecí diagnostika), kap. 3.3 bod 5 tedy nebyl dodržen.

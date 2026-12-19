@@ -484,6 +484,10 @@ prosinec 2026, `39`). Kompenzace: první build s B-2 jen interní sideload na Mo
 Release; bod 4 zůstává podmínkou veřejného releasu (`12` brána prvního releasu, `21`). Po merge je každý Android
 release z `main` ostrý; iOS PRODUKCE dál vypnutá (`produkcePovolena = false`).
 
+**Bod 5 splněn 19. 12. 2026** (`39` kap. 8): prodej i storno v PRODUKCI ve stavu potvrzeno, tedy s ověřeným podpisem
+odpovědi FS (trigger `trzba_potvrzeni_podpis`); `PODPIS_NEOVEREN` nenastal. Tím je ověření podpisu poprvé prověřené
+i na Motorole; Android test z bodu 1 zapsaný není.
+
 ---
 
 ## 14. Rozhodnutí

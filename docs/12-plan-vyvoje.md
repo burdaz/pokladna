@@ -136,11 +136,13 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 
 ## Fáze 6 – Pilot a provoz
 
-- [ ] DIS+: oznámit evidenční jednotku, vygenerovat produkční certifikát (platí 366 dní – až teď); ověřit `09` S6 (OID a řetězec produkčního `.p12`, O8)
+- [x] (19. 12. 2026, `39` kap. 8) **První ostrý test v PRODUKCI** na Motorole, release `v0.1.0` (sideload): test spojení, prodej 1 Kč Hotově a storno potvrzené FS s ověřeným podpisem
+- [ ] Po 1. 1. 2027: zkontrolovat obě testovací tržby v DIS+ (`39` krok 15; zobrazení evidence je tam do té doby vypnuté)
+- [x] (19. 12. 2026) DIS+: evidenční jednotka oznámená, produkční certifikát vydaný (platí 366 dní) a importovaný bez varování; `09` S6 nepřímo (přesné OID x.y nezapsané, O8)
 - [ ] Náprava odmítnuté tržby 2/3/6/7 (R17): rozhodnutí autora o variantě (a)/(b) podle `26` D1 (doporučeno (a)) – před zmrazením schématu v1 (R12, O11), nejpozději před ostrým provozem
-- [ ] **Brána ostrého provozu: ověření podpisu odpovědi FS** – viz fáze 5 (B-4); do té doby se do PRODUKCE neodesílá (B-2 ve 3 vrstvách: 3c, 3b, `core` PR 6). Android `network_security_config` bez `user` CA a bez `debug-overrides` v release. Pinning: rozhodnuto nepinovat (3c O1 A, 12. 12. 2026)
+- [ ] **Brána ostrého provozu: ověření podpisu odpovědi FS** – B-2 otevřená v `main` (#111, výjimka `37` kap. 13), podpis produkční odpovědi ověřený 19. 12. 2026; pro veřejný release zbývá `37` kap. 13 bod 4. Android `network_security_config` bez `user` CA a bez `debug-overrides` v release. Pinning: rozhodnuto nepinovat (3c O1 A, 12. 12. 2026)
 - [ ] Před ostrým provozem zopakovat kontrolu ALPN a `Alt-Svc` produkce (`09` S9, `26` D10); volitelně `RESTRICTED_TLS` po ověření sad s FS (testssl); ruční S10 na zařízeních (`19` kap. 10)
-- [ ] Produkce v **ověřovacím módu** z telefonu (nic se neeviduje)
+- [x] (19. 12. 2026, `39` kap. 8) Produkce v **ověřovacím módu** z telefonu (nic se neeviduje)
 - [ ] Před pilotem znovu posoudit přijaté riziko iOS Release spuštěného z Xcode (ladění nad produkčním kontejnerem a Keychainem, `27` P5)
 - [ ] Zkušební den na stánku, kontrola výpisu tržeb v DIS+ proti exportu z aplikace
 - [ ] Ostrý provoz
