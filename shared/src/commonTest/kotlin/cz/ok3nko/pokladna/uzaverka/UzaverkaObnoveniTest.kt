@@ -225,6 +225,17 @@ class UzaverkaObnoveniTest {
         assertFalse(r.odesilaSeDal)
     }
 
+    /** Uzávěrka mluví o nepotvrzených, ne o čekajících: odmítnutá ve lhůtě 24–48 h se ze součtu nesmí ztratit. */
+    @Test
+    fun odmitnutaMezi24A48hZustavaVNepotvrzenych() {
+        val f = TestovaciTovarny.stavFronty {
+            it.copy(cekajici = 1, odmitnute = 1, po24h = 3, odmitnutePo24h = 1, vBudoucnosti = 1)
+        }
+        val r = radkyFronty(f)
+        assertEquals(2, r.pres24)
+        assertEquals(0, r.pres48)
+    }
+
     @Test
     fun neaktivniFrontaNeniTicha() {
         val f = TestovaciTovarny.stavFronty { it.copy(aktivni = AktivitaFronty.Neaktivni(DuvodNeaktivity.ZAVRENO)) }
