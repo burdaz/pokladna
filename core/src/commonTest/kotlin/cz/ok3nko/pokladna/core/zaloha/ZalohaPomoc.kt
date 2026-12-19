@@ -1,12 +1,14 @@
 package cz.ok3nko.pokladna.core.zaloha
 
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.eet.crypto.Sha256
 import cz.ok3nko.pokladna.core.PokladnaCore
 import cz.ok3nko.pokladna.core.UlozisteDb
 import cz.ok3nko.pokladna.core.db.NazevSouboru
 import cz.ok3nko.pokladna.core.db.STARSI
 import cz.ok3nko.pokladna.core.db.SouborDb
 import cz.ok3nko.pokladna.core.db.TestDb
+import cz.ok3nko.pokladna.core.db.lit
 import cz.ok3nko.pokladna.core.db.platforma
 import cz.ok3nko.pokladna.core.db.pripravDb
 import cz.ok3nko.pokladna.core.model.StavCisla
@@ -48,8 +50,9 @@ internal fun zbytkySnimku(adresar: String, prostredi: EetEnvironment): List<Stri
  */
 internal fun naplnVsechnyTabulky(t: TestDb): Long {
     t.pokladna()
-    t.vloz("prodejce", t.prodejceRadek())
-    t.certifikat()
+    // smyšlený IBAN (jen ukázkový tvar), žádné skutečné údaje
+    t.vloz("prodejce", t.prodejceRadek() + ("iban" to lit("CZ6508000000192000145399")))
+    vlozCertifikat(t)
     val predvolba = t.predvolba()
     // první tržba = jediná uzávěrka (součty odpovídají jedné tržbě 10 000)
     val potvrzena = t.trzba()
@@ -76,6 +79,84 @@ internal fun naplnVsechnyTabulky(t: TestDb): Long {
     t.sql("UPDATE export_dat SET otisk_sha256 = '${"0a".repeat(32)}'")
     t.db.konfiguraceQueries.ulozitNastaveni("qr.okamzita", "1")
     return ceka
+}
+
+/**
+ * Aktivní certifikát s **pravdivým** otiskem (SHA-256 DER, alias podle otisku), jak ho zakládá import; validátor
+ * obnovy tuto shodu kontroluje (`TestDb.certifikat` používá smyšlený otisk).
+ */
+internal fun vlozCertifikat(t: TestDb) {
+    // SEQUENCE s dlouhou délkou 0x82 (396 B obsahu) – strukturně platný obal, obsah vymyšlený
+    val obsah = DER_B - 4
+    val der = ByteArray(DER_B) {
+        when (it) {
+            0 -> SEQUENCE
+            1 -> 0x82.toByte()
+            2 -> (obsah shr 8).toByte()
+            3 -> (obsah and BAJT).toByte()
+            else -> it.toByte()
+        }
+    }
+    val otisk = Sha256.digest(der).joinToString("") { (it.toInt() and BAJT).toString(HEX).padStart(2, '0') }
+    val alias = (if (t.prostredi == EetEnvironment.PRODUKCE) "eet-prod-" else "eet-pg-") + otisk.take(OTISK16)
+    t.db.certifikatQueries.vlozit(
+        alias, der, otisk, "CN=Test", null, "CN=Vydavatel", null, null, null, 1_700_000_000, 1_900_000_000, t.cas, 0,
+    )
+    t.aktivujCertifikat(t.maxId("certifikat"))
+}
+
+private const val DER_B = 400
+private const val SEQUENCE: Byte = 0x30
+private const val BAJT = 0xFF
+private const val HEX = 16
+private const val OTISK16 = 16
+
+/** Čas zálohy a „telefonu“ v testech obnovy (shodný s časem fixtury `TestDb.cas` a `FakeHodiny`). */
+internal const val CAS_ZALOHY = 1_800_000_000L
+
+/**
+ * ZIP z DB v [adresar] (zavřená, soubor `pokladna-<p>.db`) s **ručně sestaveným** manifestem: zkušební vstup pro
+ * podvržené soubory (kontroly obnovy; legitimní vstup je vždy [vytvorNeboNull]). [uprav] smí manifest změnit.
+ */
+internal fun zabalDb(
+    adresar: String,
+    prostredi: EetEnvironment = EetEnvironment.PLAYGROUND,
+    aplikace: Int = 0,
+    schema: Long = 1,
+    vytvoreno: Long = CAS_ZALOHY,
+): ByteArray {
+    val u = platforma.uloziste(adresar)
+    val db = SouborDb(prostredi).db
+    // záloha z `VACUUM INTO` není ve WAL; obnova otevírá kopii pro zápis a WAL soubor by přepsala (změna SHA-256)
+    platforma.naNeWal("$adresar/${SouborDb(prostredi).nazev}")
+    val otisk = u.baleni.otiskSouboru(db)
+    val manifest = ManifestZalohy(
+        id = "123e4567-e89b-42d3-a456-426614174000",
+        vytvoreno = vytvoreno,
+        prostredi = if (prostredi == EetEnvironment.PRODUKCE) "PRODUKCE" else "PLAYGROUND",
+        rezim = "PLNY",
+        aplikace = aplikace,
+        schema = schema,
+        dbBajtu = otisk.bajtu,
+        dbSha256 = otisk.sha256,
+        odlozeneDb = 0,
+        trezorStav = TrezorStavZalohy.CHYBI,
+        trezor = emptyList(),
+    ).zapis()
+    return u.baleni.zabal(manifest, db, vytvoreno)
+}
+
+/** Obnova nad **novým prázdným** adresářem (telefon bez DB); vrací výsledek a adresář (volající ho smaže). */
+internal suspend fun nactiDoNovehoTelefonu(
+    zip: ByteArray,
+    prostredi: EetEnvironment = EetEnvironment.PLAYGROUND,
+    verzeAplikace: Int = 0,
+    cas: Long = CAS_ZALOHY,
+): Pair<ObnovaVysledek<NahledObnovy>, String> {
+    val adresar = platforma.novyAdresar()
+    val hodiny = cz.ok3nko.pokladna.core.platform.FakeHodiny(cas)
+    val o = ObnovaZalohy.vytvor(platforma.uloziste(adresar), prostredi, hodiny, verzeAplikace)
+    return o.nacti(zip) to adresar
 }
 
 /** Počet tabulek schématu v1 s aspoň jedním řádkem; test pokrytí (nová tabulka bez řádků musí shodit test). */

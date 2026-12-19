@@ -81,6 +81,38 @@ internal object OtiskSchematu {
     fun overRadky(radky: List<List<String?>>, verze: Long, otisky: Map<Long, Map<String, Set<String>>>): Neshoda? =
         porovnej(sestav(radky.map { r -> "${r[0]}:${r[1]}:${r[2]}" to (r[SQL] ?: "") }), verze, otisky)
 
+    /**
+     * Přesné DDL tabulek, které otisk vynechává ([VYNECHANE_TABULKY]; whitespace normalizovaný). U **cizího** souboru
+     * (záloha při obnově, docs/43 kap. 2.7) smí vynechaná tabulka mít jen toto znění, jinak je objekt „zmenený“.
+     */
+    internal val DDL_VYNECHANYCH: Map<String, String> = mapOf(
+        "android_metadata" to "CREATE TABLE android_metadata (locale TEXT)",
+        "sqlite_stat1" to "CREATE TABLE sqlite_stat1(tbl,idx,stat)",
+        "sqlite_stat2" to "CREATE TABLE sqlite_stat2(tbl,idx,sampleno,sample)",
+        "sqlite_stat3" to "CREATE TABLE sqlite_stat3(tbl,idx,neq,nlt,ndlt,sample)",
+        "sqlite_stat4" to "CREATE TABLE sqlite_stat4(tbl,idx,neq,nlt,ndlt,sample)",
+    )
+
+    /**
+     * Jako [overRadky] nad **všemi** řádky `sqlite_master` (`type, name, tbl_name, sql`) cizího souboru; vynechané
+     * tabulky se vyřadí z otisku, ale jejich DDL musí přesně odpovídat [DDL_VYNECHANYCH] (jinak jsou ve `zmenene`).
+     */
+    fun overCizi(radky: List<List<String?>>, verze: Long, otisky: Map<Long, Map<String, Set<String>>>): Neshoda? {
+        val spatne = mutableListOf<String>()
+        val zbyle = radky.filter { r ->
+            val vynechana = r[0] == "table" && r[1] in VYNECHANE_TABULKY
+            if (vynechana && normalizujDdl(r[SQL].orEmpty()) != DDL_VYNECHANYCH[r[1]]) {
+                spatne += "table:${r[1]}:${r[2]}"
+            }
+            !vynechana
+        }
+        val n = overRadky(zbyle, verze, otisky)
+        if (spatne.isEmpty()) return n
+        return Neshoda(n?.chybi.orEmpty(), n?.navic.orEmpty(), n?.zmenene.orEmpty() + spatne)
+    }
+
+    private fun normalizujDdl(sql: String): String = sql.trim().replace(Regex("""\s+"""), " ")
+
     /** Dotaz na `sqlite_master` pro [overRadky] (stejný jako [spocti]). */
     internal val DOTAZ_OBJEKTU: String get() = DOTAZ
 

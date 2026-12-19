@@ -45,14 +45,32 @@ internal class CteciSpojeniAndroid(cesta: String) : CteciSpojeni {
  * zrušený časovačem po [rozpocetMs] od otevření → [CasovyLimitCteniException]. Bez `-wal` založí `T-wal`
  * a `T-shm` (0 B), přijato (docs/24 kap. 5.3).
  */
-internal class CteciSpojeniAndroidNeduveryhodne(cesta: String, rozpocetMs: Long) : CteciSpojeni {
+internal class CteciSpojeniAndroidNeduveryhodne(
+    cesta: String,
+    rozpocetMs: Long,
+    /** `true` = `OPEN_READWRITE` (jen `integrity_check` kopie obnovy, `UlozisteDb.otevriNeduveryhodnouZapis`). */
+    zapis: Boolean = false,
+) : CteciSpojeni {
     private val termin = System.nanoTime() + rozpocetMs * 1_000_000
-    private val db: SQLiteDatabase = SQLiteDatabase.openDatabase(
-        cesta,
-        null,
-        SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
-        DatabaseErrorHandler { },
-    )
+    private val db: SQLiteDatabase = if (zapis) {
+        // žurnál mimo WAL výslovně (`TRUNCATE` = výchozí režim frameworku bez WAL): výchozí WAL by přepsal hlavičku
+        // (bajty 18, 19) a změnil SHA-256; režim bez WAL hlavičku nemění
+        SQLiteDatabase.openDatabase(
+            File(cesta),
+            SQLiteDatabase.OpenParams.Builder()
+                .setOpenFlags(SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.NO_LOCALIZED_COLLATORS)
+                .setErrorHandler(DatabaseErrorHandler { })
+                .setJournalMode("TRUNCATE")
+                .build(),
+        )
+    } else {
+        SQLiteDatabase.openDatabase(
+            cesta,
+            null,
+            SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
+            DatabaseErrorHandler { },
+        )
+    }
 
     init {
         try {
@@ -65,8 +83,23 @@ internal class CteciSpojeniAndroidNeduveryhodne(cesta: String, rozpocetMs: Long)
         }
     }
 
-    private fun cti(sql: String, signal: CancellationSignal?): List<List<String?>> =
-        db.rawQuery(sql, null, signal).use { c ->
+    override fun dotaz(sql: String, od: Long, doo: Long): List<List<String?>> {
+        val zbyva = (termin - System.nanoTime()) / 1_000_000
+        if (zbyva <= 0) throw CasovyLimitCteniException()
+        val signal = CancellationSignal()
+        val ukol = CASOVAC.schedule({ signal.cancel() }, zbyva, TimeUnit.MILLISECONDS)
+        return try {
+            cti(sql, signal, arrayOf(od.toString(), doo.toString()))
+        } catch (@Suppress("SwallowedException") e: OperationCanceledException) {
+            // zrušení časovačem = vypršel rozpočet čtení
+            throw CasovyLimitCteniException()
+        } finally {
+            ukol.cancel(false)
+        }
+    }
+
+    private fun cti(sql: String, signal: CancellationSignal?, args: Array<String>? = null): List<List<String?>> =
+        db.rawQuery(sql, args, signal).use { c ->
             buildList {
                 while (c.moveToNext()) add((0 until c.columnCount).map { if (c.isNull(it)) null else c.getString(it) })
             }

@@ -19,6 +19,10 @@ internal class ZamekUloziste {
     /** Jedna záloha nebo obnova naráz; úklid dočasných souborů smí jen pod ním. */
     val zamek = Mutex()
 
+    /** Poslední ověřená dočasná kopie DB ze zálohy pro Z3b (jedna na úložiště a prostředí); mění se jen pod [zamek]. */
+    @kotlin.concurrent.Volatile
+    var overena: OverenaZaloha? = null
+
     companion object {
         private val registr = AtomicReference<Map<String, ZamekUloziste>>(emptyMap())
 

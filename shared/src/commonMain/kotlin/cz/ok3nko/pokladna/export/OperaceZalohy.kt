@@ -5,7 +5,9 @@ import cz.ok3nko.pokladna.core.zaloha.ZalohaVysledek
 import cz.ok3nko.pokladna.jadro.Jadro
 
 private const val BAJTU_V_MB = 1_000_000L
-private const val POCET_CASTI = 4
+private const val POCET_CASTI = 5
+private const val INDEX_VAROVANI = 3
+private const val INDEX_NAZVU = 4
 
 /**
  * Příkaz `Zaloha` pro `OperaceExportuCore` (docs/41 kap. 6): příprava = `Zaloha.vytvor()`, kontrola =
@@ -14,13 +16,20 @@ private const val POCET_CASTI = 4
  * dostane stav POSLEDNÍ přípravy (E7), takže se porovnává s otiskem právě zapisovaných bajtů.
  */
 internal object OperaceZalohy {
-    /** `čas;otisk;max id;název` (název je poslední, protože neobsahuje `;`). */
-    fun zakoduj(i: InfoZalohy): String = "${i.vytvoreno};${i.otisk};${i.trzbaMax};${i.nazevSouboru}"
+    /**
+     * `čas;otisk;max id;varování;název` (název je poslední, protože neobsahuje `;`); `varování` = `1`, když kontrola
+     * obnovitelnosti nad snímkem našla důvod odmítnutí při obnově (docs/41 kap. 3.1).
+     */
+    fun zakoduj(i: InfoZalohy, varovani: Boolean = false): String =
+        "${i.vytvoreno};${i.otisk};${i.trzbaMax};${if (varovani) "1" else "0"};${i.nazevSouboru}"
+
+    /** Příznak varování obnovitelnosti ze stavu přípravy; chybný stav = bez varování. */
+    fun varovani(stav: String?): Boolean = stav?.split(';', limit = POCET_CASTI)?.getOrNull(INDEX_VAROVANI) == "1"
 
     fun dekoduj(stav: String?): InfoZalohy? {
         val c = stav?.split(';', limit = POCET_CASTI)?.takeIf { it.size == POCET_CASTI } ?: return null
         val otisk = c[1]
-        val nazev = c[3]
+        val nazev = c[INDEX_NAZVU]
         val cas = c[0].toLongOrNull()
         val maxId = c[2].toLongOrNull()
         return if (cas == null || maxId == null) {
@@ -35,7 +44,13 @@ internal object OperaceZalohy {
     suspend fun priprav(j: Jadro): VysledekPripravy = when (val v = j.zaloha.vytvor()) {
         is ZalohaVysledek.Ok -> {
             val info = v.hodnota.info
-            val soubor = PripravenySoubor(info.nazevSouboru, v.hodnota.bajty, PrikazExportu.Zaloha, zakoduj(info))
+            val varovani = v.hodnota.varovani?.odmitnuti != null
+            val soubor = PripravenySoubor(
+                info.nazevSouboru,
+                v.hodnota.bajty,
+                PrikazExportu.Zaloha,
+                zakoduj(info, varovani),
+            )
             VysledekPripravy.Ok(soubor)
         }
 
@@ -45,7 +60,11 @@ internal object OperaceZalohy {
     suspend fun zkontroluj(j: Jadro, nacteno: ByteArray, stavPripravy: String?): VysledekKontroly {
         val info = dekoduj(stavPripravy) ?: return VysledekKontroly.Chyba(ChybaToku.ChybaProgramu)
         return when (val v = j.zaloha.zkontrolujUlozenou(info, nacteno)) {
-            is ZalohaVysledek.Ok -> VysledekKontroly.Ok(VysledekToku.Ulozeno)
+            is ZalohaVysledek.Ok -> {
+                val ulozeno = if (varovani(stavPripravy)) VysledekToku.UlozenoSVarovanim else VysledekToku.Ulozeno
+                VysledekKontroly.Ok(ulozeno)
+            }
+
             else -> VysledekKontroly.Chyba(v.naChybuZalohy(priKontrole = true))
         }
     }

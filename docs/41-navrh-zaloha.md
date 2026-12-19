@@ -79,7 +79,7 @@ ASCII, `\n`, parser v `core/commonMain`:
 ```
 POKLADNA-ZALOHA 1                verze formátu
 id=<uuid>                        rozpozná opakovanou obnovu
-vytvoreno=1798730530             epoch s
+vytvoreno=1798730530             epoch s; okamžik snímku (těsně před VACUUM INTO)
 prostredi=PRODUKCE
 rezim=PLNY
 aplikace=200                     versionCode
@@ -126,6 +126,8 @@ pod zámkem zálohy (jedna naráz), v aplikačním scope:
 ```
 
 Zápisy do DB běží jen na `zapis.dispatcher`, mezi otiskem a snímkem se tedy DB nezmění a neshoda v kroku 4 znamená neúplný snímek.
+
+**Kontrola obnovitelnosti (rozhodl autor 19. 12. 2026, doplní Z3a):** nad snímkem proběhne i validátor obnovy (`43` kap. 2.7). Nález zálohu **nezastaví**, jen se ukáže jako varování „Záloha se vytvořila, ale při obnově by mohla být odmítnuta. Pošlete log podpoře.“ První vydání Z1 na to nečeká.
 
 ### 3.2 Souběh a chyby
 

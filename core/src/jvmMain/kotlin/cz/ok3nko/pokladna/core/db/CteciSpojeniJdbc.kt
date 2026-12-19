@@ -44,12 +44,18 @@ internal fun fsyncAdresareJvm(adresar: File) {
  * `trusted_schema = 0`. Rozpočet: po [rozpocetMs] od otevření dotaz přeruší `Statement.cancel()`
  * (xerial → `sqlite3_interrupt`), další dotaz rovnou [CasovyLimitCteniException].
  */
-internal class CteciSpojeniJdbcNeduveryhodne(cesta: String, immutable: Boolean, rozpocetMs: Long) : CteciSpojeni {
+internal class CteciSpojeniJdbcNeduveryhodne(
+    cesta: String,
+    immutable: Boolean,
+    rozpocetMs: Long,
+    /** `true` = `READWRITE` (jen `integrity_check` kopie obnovy, `UlozisteDb.otevriNeduveryhodnouZapis`). */
+    zapis: Boolean = false,
+) : CteciSpojeni {
     private val termin = System.nanoTime() + rozpocetMs * 1_000_000
     private val c: Connection = DriverManager.getConnection(
         "jdbc:sqlite:" + if (immutable) uriImmutable(cesta) else cesta,
         Properties().apply {
-            put("open_mode", (OPEN_READONLY or OPEN_URI or OPEN_NOFOLLOW).toString())
+            put("open_mode", ((if (zapis) OPEN_READWRITE else OPEN_READONLY) or OPEN_URI or OPEN_NOFOLLOW).toString())
             // bz 2: limity délky hodnoty a SQL (xerial je nastaví sqlite3_limit při otevření)
             put("limit_length", MAX_DELKA_HODNOTY.toString())
             put("limit_sql_length", MAX_DELKA_SQL.toString())
@@ -74,24 +80,44 @@ internal class CteciSpojeniJdbcNeduveryhodne(cesta: String, immutable: Boolean, 
         buildList { while (rs.next()) add((1..n).map { rs.getString(it) }) }
     }
 
-    override fun dotaz(sql: String): List<List<String?>> {
+    override fun dotaz(sql: String): List<List<String?>> = spust { st -> cti(st, sql) }
+
+    override fun dotaz(sql: String, od: Long, doo: Long): List<List<String?>> {
         val zbyva = (termin - System.nanoTime()) / 1_000_000
         if (zbyva <= 0) throw CasovyLimitCteniException()
-        return c.createStatement().use { st ->
-            val preruseno = AtomicBoolean(false)
-            val ukol = CASOVAC.schedule({
-                preruseno.set(true)
-                runCatching { st.cancel() }
-            }, zbyva, TimeUnit.MILLISECONDS)
-            try {
-                cti(st, sql)
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // zrušení časovačem = vypršel rozpočet čtení, jinak dál
-                if (preruseno.get()) throw CasovyLimitCteniException()
-                throw e
-            } finally {
-                ukol.cancel(false)
+        return c.prepareStatement(sql).use { st ->
+            st.setLong(1, od)
+            st.setLong(2, doo)
+            hlidej(st, zbyva) {
+                st.executeQuery().use { rs ->
+                    val n = rs.metaData.columnCount
+                    buildList { while (rs.next()) add((1..n).map { rs.getString(it) }) }
+                }
             }
+        }
+    }
+
+    private fun <T> spust(blok: (java.sql.Statement) -> T): T {
+        val zbyva = (termin - System.nanoTime()) / 1_000_000
+        if (zbyva <= 0) throw CasovyLimitCteniException()
+        return c.createStatement().use { st -> hlidej(st, zbyva) { blok(st) } }
+    }
+
+    /** Vykoná [blok] s přerušením příkazu po [zbyva] ms (rozpočet čtení). */
+    private fun <T> hlidej(st: java.sql.Statement, zbyva: Long, blok: () -> T): T {
+        val preruseno = AtomicBoolean(false)
+        val ukol = CASOVAC.schedule({
+            preruseno.set(true)
+            runCatching { st.cancel() }
+        }, zbyva, TimeUnit.MILLISECONDS)
+        try {
+            return blok()
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // zrušení časovačem = vypršel rozpočet čtení, jinak dál
+            if (preruseno.get()) throw CasovyLimitCteniException()
+            throw e
+        } finally {
+            ukol.cancel(false)
         }
     }
 
@@ -99,6 +125,7 @@ internal class CteciSpojeniJdbcNeduveryhodne(cesta: String, immutable: Boolean, 
 
     private companion object {
         const val OPEN_READONLY = 0x00000001
+        const val OPEN_READWRITE = 0x00000002
         const val OPEN_URI = 0x00000040
         const val OPEN_NOFOLLOW = 0x01000000
 

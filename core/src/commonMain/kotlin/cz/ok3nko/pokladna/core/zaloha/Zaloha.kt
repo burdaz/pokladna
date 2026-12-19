@@ -33,8 +33,28 @@ interface Zaloha {
  */
 class InfoZalohy(val nazevSouboru: String, val vytvoreno: Long, val otisk: String, val trzbaMax: Long)
 
-/** Vytvořená záloha: popis a bajty ZIPu (do logu nikdy). */
-class VytvorenaZaloha(val info: InfoZalohy, val bajty: ByteArray) {
+/**
+ * Záznamy s časem pozdějším než záloha (+ 5 min) a `dat_prij` víc než 24 h po pokusu: starý telefon měl nejspíš špatně
+ * nastavené hodiny. **Jen varování** (docs/43 kap. 2.7); [pocet] záznamů, [nejpozdeji] = nejpozdější čas (epoch s).
+ */
+class VarovaniCasuZalohy(val pocet: Long, val nejpozdeji: Long) {
+    override fun toString(): String = "VarovaniCasuZalohy($pocet)"
+}
+
+/**
+ * Varování při vytvoření zálohy (kontrola obnovitelnosti, docs/43 kap. 2.7): validátor obnovy nad snímkem. Nikdy
+ * nezastaví zálohu. [odmitnuti] = kód pravidla, kterým by obnova zálohu odmítla („Záloha se vytvořila, ale při
+ * obnově by mohla být odmítnuta“); [casy] = varování časů.
+ */
+class VarovaniZalohy(val odmitnuti: String?, val casy: VarovaniCasuZalohy?) {
+    override fun toString(): String = "VarovaniZalohy(${odmitnuti ?: "-"})"
+}
+
+/**
+ * Vytvořená záloha: popis a bajty ZIPu (do logu nikdy). [varovani] `null` = bez varování nebo kontrola obnovitelnosti
+ * neproběhla (chyba nebo vypršený rozpočet, jen log).
+ */
+class VytvorenaZaloha(val info: InfoZalohy, val bajty: ByteArray, val varovani: VarovaniZalohy? = null) {
     override fun toString(): String = "VytvorenaZaloha(${bajty.size} B)"
 }
 

@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.core.zaloha
 
 import cz.ok3nko.pokladna.core.db.NazevSouboru
+import cz.ok3nko.pokladna.core.db.ProudovyZapis
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -17,7 +18,7 @@ import java.util.zip.ZipOutputStream
  * [MessageDigest] (ne `Sha256` z `eet`, ten kopíruje vstup). Do paměti jde jen hotový ZIP (nejvýš
  * [LimityZalohy.MAX_ZIP]); DB se čte po [BLOK] bajtech.
  */
-@Suppress("TooManyFunctions") // balení, kontrola a jejich pomocné čtení nad java.util.zip
+@Suppress("TooManyFunctions") // balení, kontrola, rozbalení a jejich pomocné čtení nad java.util.zip
 internal class BaleniZip(private val adresar: File) : BaleniZalohy {
     override val podporovano: Boolean = true
 
@@ -60,9 +61,26 @@ internal class BaleniZip(private val adresar: File) : BaleniZalohy {
         return ven.toByteArray()
     }
 
-    override fun zkontroluj(zip: ByteArray): ObsahZip = bezOom { zkontrolujZip(zip) }
+    override fun zkontroluj(zip: ByteArray): ObsahZip = bezOom { projdi(zip, null) }
 
-    private fun zkontrolujZip(zip: ByteArray): ObsahZip {
+    override fun rozbal(zip: ByteArray, db: ProudovyZapis): ObsahZip = bezOom { projdi(zip, db) }
+
+    override fun prvniManifest(zip: ByteArray): ByteArray? = bezOom {
+        try {
+            ZipInputStream(ByteArrayInputStream(zip)).use { z ->
+                val e = z.nextEntry
+                if (e == null || e.name != LimityZalohy.NAZEV_MANIFESTU || e.isDirectory) {
+                    null
+                } else {
+                    ctiNejvys(z, LimityZalohy.MAX_MANIFEST + 1)
+                }
+            }
+        } catch (@Suppress("SwallowedException") e: IOException) {
+            null // poškozená první položka: přísná kontrola ji odmítne s vlastním důvodem
+        }
+    }
+
+    private fun projdi(zip: ByteArray, cil: ProudovyZapis?): ObsahZip {
         if (zip.size > LimityZalohy.MAX_ZIP) prilisVelka()
         try {
             ZipInputStream(ByteArrayInputStream(zip)).use { z ->
@@ -70,7 +88,7 @@ internal class BaleniZip(private val adresar: File) : BaleniZalohy {
                 val manifest = ctiNejvys(z, LimityZalohy.MAX_MANIFEST + 1) // o bajt víc, aby se překročení poznalo
                 if (manifest.size > LimityZalohy.MAX_MANIFEST) prilisVelka()
                 dalsi(z, LimityZalohy.NAZEV_DB)
-                val db = otisk(z, LimityZalohy.MAX_DB)
+                val db = otisk(z, LimityZalohy.MAX_DB, cil)
                 if (z.nextEntry != null) zipChyba("polozky")
                 return ObsahZip(manifest, db)
             }
@@ -113,7 +131,7 @@ internal class BaleniZip(private val adresar: File) : BaleniZalohy {
     }
 
     /** Proudový SHA-256 s mezí [limit] bajtů (přes ni [ZalohaPrilisVelkaException]). */
-    private fun otisk(vstup: InputStream, limit: Long): OtiskSouboru {
+    private fun otisk(vstup: InputStream, limit: Long, cil: ProudovyZapis? = null): OtiskSouboru {
         val md = MessageDigest.getInstance("SHA-256")
         val buf = ByteArray(BLOK)
         var celkem = 0L
@@ -123,6 +141,7 @@ internal class BaleniZip(private val adresar: File) : BaleniZalohy {
             celkem += n
             if (celkem > limit) throw ZalohaPrilisVelkaException()
             md.update(buf, 0, n)
+            cil?.zapis(buf, 0, n)
         }
         return OtiskSouboru(celkem, md.digest().joinToString("") { "%02x".format(it) })
     }

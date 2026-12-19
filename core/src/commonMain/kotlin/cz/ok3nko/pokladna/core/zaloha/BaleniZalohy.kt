@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.core.zaloha
 
 import cz.ok3nko.pokladna.core.db.NazevSouboru
+import cz.ok3nko.pokladna.core.db.ProudovyZapis
 
 /** Překročen limit formátu (kap. 2.3): manifest, DB nebo ZIP. */
 internal class ZalohaPrilisVelkaException : IllegalStateException("Záloha překročila limit formátu")
@@ -43,6 +44,21 @@ internal interface BaleniZalohy {
     /** Obsah položky `pokladna.db` v paměti (jen testy a malé DB; po [zkontroluj]). */
     fun rozbalDb(zip: ByteArray): ByteArray
 
+    /**
+     * Proudové rozbalení při obnově (docs/43 kap. 2.3, 2.7): právě dvě položky s přesnými názvy a manifestem první,
+     * limity ([LimityZalohy]) se počítají ze **skutečně přečtených bajtů** (ne z hlavičky ZIPu), CRC se ověří na konci
+     * položky. Položka `pokladna.db` jde po blocích do [db]; název položky se nikdy nepoužije jako cesta.
+     * Vrací manifest a otisk (SHA-256, velikost) skutečně zapsaných bajtů; soubor je použitelný až po návratu.
+     */
+    fun rozbal(zip: ByteArray, db: ProudovyZapis): ObsahZip
+
+    /**
+     * Prvních nejvýš [LimityZalohy.MAX_MANIFEST] bajtů první položky `manifest.txt` **bez dalších kontrol** (třetí
+     * položka, DB, CRC dalších položek se nečtou); `null` = první položka není `manifest.txt`. Slouží ke zjištění verze
+     * formátu dřív, než přísná kontrola odmítne záloha z budoucí verze jako „neplatný formát“ (docs/43 kap. 2.7).
+     */
+    fun prvniManifest(zip: ByteArray): ByteArray?
+
     /** Platforma bez balení (iOS zatím): [podporovano] = `false`, ostatní volání jsou chyba programu. */
     object Nepodporovano : BaleniZalohy {
         override val podporovano: Boolean = false
@@ -56,6 +72,10 @@ internal interface BaleniZalohy {
         override fun zkontroluj(zip: ByteArray): ObsahZip = nepodporovano()
 
         override fun rozbalDb(zip: ByteArray): ByteArray = nepodporovano()
+
+        override fun rozbal(zip: ByteArray, db: ProudovyZapis): ObsahZip = nepodporovano()
+
+        override fun prvniManifest(zip: ByteArray): ByteArray? = nepodporovano()
 
         private fun nepodporovano(): Nothing = throw UnsupportedOperationException("Balení zálohy není podporováno")
     }
