@@ -3,6 +3,7 @@ package cz.ok3nko.pokladna.core.zaloha
 import cz.ok3nko.pokladna.core.UlozisteDb
 import cz.ok3nko.pokladna.core.db.CteciSpojeni
 import cz.ok3nko.pokladna.core.db.NazevSouboru
+import cz.ok3nko.pokladna.core.model.KOD_TYPU_QR_RESTART
 
 /**
  * Pravidla [ValidatorEvidence] čtená SQL dotazem v [ZdrojDb.porusena]: výsledek je počet porušení, `0` = v pořádku.
@@ -134,7 +135,7 @@ internal class CteniZdroje(private val u: UlozisteDb) {
         prostredi,
         cz.ok3nko.pokladna.core.db.RezimDb.PLNY,
         null,
-    ) { jmeno -> u.otevriNeduveryhodnou(jmeno, true, rozpocetMs) }
+    ) { jmeno -> u.otevriNeduveryhodnouZapis(jmeno, rozpocetMs) }
 
     companion object {
         /** Nejmenší časový rozpočet čtení jednoho zdroje (docs/43 kap. 2.7 [D]). */
@@ -293,11 +294,9 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
             PravidloValidatoru.CASY_ROK -> c.dotaz(
                 "SELECT (SELECT count(*) FROM trzba WHERE dat_trzby NOT BETWEEN 1767225600 AND 4102444799 " +
                     "OR vytvoreno NOT BETWEEN 1767225600 AND 4102444799) " +
-                    "+ (SELECT count(*) FROM pokus_odeslani WHERE dat_odesl NOT BETWEEN 1767225600 AND 4102444799 " +
-                    "OR coalesce(ukonceno, dat_odesl) NOT BETWEEN 1767225600 AND 4102444799) " +
-                    "+ (SELECT count(*) FROM udalost WHERE cas NOT BETWEEN 1767225600 AND 4102444799) " +
-                    "+ (SELECT count(*) FROM cislo_dokladu WHERE pridelen NOT BETWEEN 1767225600 AND 4102444799 " +
-                    "OR coalesce(uzavren, pridelen) NOT BETWEEN 1767225600 AND 4102444799)",
+                    "+ (SELECT count(*) FROM pokus_odeslani WHERE dat_odesl NOT BETWEEN 1767225600 AND 4102444799) " +
+                    // `udalost.cas`, `pokus.ukonceno` a `cislo_dokladu.uzavren` jen varují (rozhodnutí 19. 12. 2026)
+                    "+ (SELECT count(*) FROM cislo_dokladu WHERE pridelen NOT BETWEEN 1767225600 AND 4102444799)",
             )
 
             PravidloValidatoru.RADA_BEZ_MEZER -> c.dotaz(
@@ -352,6 +351,8 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
 
             PravidloValidatoru.TRZBA_ID -> c.dotaz("SELECT count(*) FROM trzba WHERE id < 1")
 
+            // Roční mazání tržeb (docs/35 PR D) dnes neexistuje; až vznikne, musí toto pravidlo (číslo bez tržby)
+            // i `neverohodny_cas_id` (idT nad max(id)) upravit spolu se zlatou zálohou (docs/43 kap. 7, R13).
             PravidloValidatoru.CISLO_BEZ_TRZBY -> c.dotaz(
                 "SELECT count(*) FROM cislo_dokladu c WHERE c.stav = 'POUZITO' " +
                     "AND NOT EXISTS (SELECT 1 FROM trzba t WHERE t.porad_cis = c.porad_cis)",
@@ -369,11 +370,14 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
                     "((t.duvod_bez_vazby = 'JINE_ZARIZENI' AND length(t.puvodni_porad_cis) BETWEEN 1 AND 25 " +
                     "AND t.puvodni_porad_cis NOT GLOB '*[^0-9a-zA-Z.,:;/#_ -]*' " +
                     "AND t.puvodni_porad_cis != t.porad_cis " +
-                    "AND NOT EXISTS (SELECT 1 FROM cislo_dokladu k WHERE k.porad_cis = t.puvodni_porad_cis)) " +
+                    // jen dřívější číslo (rowid čísla vratky je vyšší): číslo, které tento telefon po pozdější volbě Z
+                    // vydá sám, je pro starší vratku z jiného zařízení platné
+                    "AND NOT EXISTS (SELECT 1 FROM cislo_dokladu k WHERE k.porad_cis = t.puvodni_porad_cis " +
+                    "AND k.rowid < (SELECT s.rowid FROM cislo_dokladu s WHERE s.porad_cis = t.porad_cis))) " +
                     "OR (t.duvod_bez_vazby = 'PRODEJ_NEDOSTUPNY' AND length(t.puvodni_porad_cis) = 10 " +
                     "AND t.puvodni_porad_cis NOT GLOB '*[^0-9]*' AND t.puvodni_porad_cis != t.porad_cis)) " +
                     // číslo z téže DB s existující tržbou nesmí být „bez vazby“ (po ročním mazání tržba chybí)
-                    "AND NOT EXISTS (SELECT 1 FROM trzba x WHERE x.porad_cis = t.puvodni_porad_cis))",
+                    "AND NOT EXISTS (SELECT 1 FROM trzba x WHERE x.porad_cis = t.puvodni_porad_cis AND x.id < t.id))",
             )
 
             PravidloValidatoru.UDALOST_CERT_REZ -> c.dotaz(
@@ -385,31 +389,8 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
                     "<= (SELECT coalesce(max(id), 0) FROM pokus_odeslani), 0)",
             )
 
-            PravidloValidatoru.QR_RESTART_VAZBA -> c.dotaz(
-                "SELECT (SELECT count(*) FROM udalost u WHERE u.typ = 'QR_PO_RESTARTU' AND NOT (" +
-                    // zaplaceno;porad=<10 číslic>: číslo existuje a je QR
-                    "(length(u.detail) = 26 AND u.detail GLOB 'zaplaceno;porad=' || '[0-9][0-9][0-9][0-9][0-9]" +
-                    "[0-9][0-9][0-9][0-9][0-9]' AND EXISTS (SELECT 1 FROM cislo_dokladu c " +
-                    "WHERE c.porad_cis = substr(u.detail, 17) AND c.ucel = 'QR')) " +
-                    // porad=<10>;puvodni=<10>: porad je POUZITO s tržbou, puvodni je propadlé QR (NEDOKONCENO)
-                    "OR (length(u.detail) = 35 AND u.detail GLOB 'porad=' || '[0-9][0-9][0-9][0-9][0-9]" +
-                    "[0-9][0-9][0-9][0-9][0-9]' || ';puvodni=' || " +
-                    "'[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]' " +
-                    "AND EXISTS (SELECT 1 FROM cislo_dokladu c WHERE c.porad_cis = substr(u.detail, 7, 10) " +
-                    "AND c.stav = 'POUZITO') " +
-                    "AND EXISTS (SELECT 1 FROM trzba t WHERE t.porad_cis = substr(u.detail, 7, 10)) " +
-                    "AND EXISTS (SELECT 1 FROM cislo_dokladu c WHERE c.porad_cis = substr(u.detail, -10) " +
-                    "AND c.ucel = 'QR' AND c.stav = 'PROPADLO' AND c.duvod_propadnuti = 'NEDOKONCENO')) " +
-                    // odmitnuto;puvodni=<10>
-                    "OR (length(u.detail) = 28 AND u.detail GLOB 'odmitnuto;puvodni=' || '[0-9][0-9][0-9][0-9][0-9]" +
-                    "[0-9][0-9][0-9][0-9][0-9]' AND EXISTS (SELECT 1 FROM cislo_dokladu c " +
-                    "WHERE c.porad_cis = substr(u.detail, -10) AND c.ucel = 'QR' AND c.stav = 'PROPADLO' " +
-                    "AND c.duvod_propadnuti = 'NEDOKONCENO')))) " +
-                    // nejvýš jeden závěr na číslo (puvodni): shoda s tvarem 2 a 3
-                    "+ (SELECT count(*) FROM (SELECT substr(detail, -10) AS k FROM udalost " +
-                    "WHERE typ = 'QR_PO_RESTARTU' AND (detail GLOB 'porad=*' OR detail GLOB 'odmitnuto;*') " +
-                    "GROUP BY k HAVING count(*) > 1))",
-            )
+            // typ se porovnává v Kotlinu (jediné místo typu: Vycty.kt, kontrola SQL Z17), viz [qrRestartPorusena]
+            PravidloValidatoru.QR_RESTART_VAZBA -> return qrRestartPorusena()
 
             PravidloValidatoru.TRZBA_POTVRZENA -> c.dotaz(
                 "SELECT count(*) FROM trzba t WHERE t.stav_eet = 'POTVRZENA' AND NOT EXISTS (" +
@@ -548,6 +529,57 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
         return r.singleOrNull()?.singleOrNull()?.toLongOrNull() ?: Long.MAX_VALUE
     }
 
+    /**
+     * Audit QR po restartu řady: každý záznam tohoto typu má jeden ze tří tvarů s vazbou na čísla a nejvýš jeden závěr
+     * (`porad=…;puvodni=…` nebo `odmitnuto;…`) na původní číslo. Dotaz je bez typu (strana po `id`); typ porovnává
+     * Kotlin s [KOD_TYPU_QR_RESTART]. Vrací počet porušení.
+     */
+    private fun qrRestartPorusena(): Long {
+        var vadne = 0L
+        val zavery = HashMap<String, Int>()
+        var po = 0L
+        val nula = 0L // druhý parametr dotazu je jen formální (kontrola SQL Z14a: parametry jen identifikátory)
+        do {
+            val strana = c.dotaz(
+                "SELECT u.id, u.typ, substr(u.detail, 1, 40), coalesce(" +
+                    // zaplaceno;porad=<10 číslic>: číslo existuje a je QR
+                    "(length(u.detail) = 26 AND u.detail GLOB 'zaplaceno;porad=' || '[0-9][0-9][0-9][0-9][0-9]" +
+                    "[0-9][0-9][0-9][0-9][0-9]' AND EXISTS (SELECT 1 FROM cislo_dokladu c " +
+                    "WHERE c.porad_cis = substr(u.detail, 17) AND c.ucel = 'QR')) " +
+                    // porad=<10>;puvodni=<10>: porad je POUZITO s tržbou, puvodni je propadlé QR (NEDOKONCENO)
+                    "OR (length(u.detail) = 35 AND u.detail GLOB 'porad=' || '[0-9][0-9][0-9][0-9][0-9]" +
+                    "[0-9][0-9][0-9][0-9][0-9]' || ';puvodni=' || " +
+                    "'[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]' " +
+                    "AND EXISTS (SELECT 1 FROM cislo_dokladu c WHERE c.porad_cis = substr(u.detail, 7, 10) " +
+                    "AND c.stav = 'POUZITO') " +
+                    "AND EXISTS (SELECT 1 FROM trzba t WHERE t.porad_cis = substr(u.detail, 7, 10)) " +
+                    "AND EXISTS (SELECT 1 FROM cislo_dokladu c WHERE c.porad_cis = substr(u.detail, -10) " +
+                    "AND c.ucel = 'QR' AND c.stav = 'PROPADLO' AND c.duvod_propadnuti = 'NEDOKONCENO')) " +
+                    // odmitnuto;puvodni=<10>
+                    "OR (length(u.detail) = 28 AND u.detail GLOB 'odmitnuto;puvodni=' || '[0-9][0-9][0-9][0-9][0-9]" +
+                    "[0-9][0-9][0-9][0-9][0-9]' AND EXISTS (SELECT 1 FROM cislo_dokladu c " +
+                    "WHERE c.porad_cis = substr(u.detail, -10) AND c.ucel = 'QR' AND c.stav = 'PROPADLO' " +
+                    "AND c.duvod_propadnuti = 'NEDOKONCENO')), 0) " +
+                    "FROM udalost u WHERE u.id > CAST(? AS INTEGER) AND CAST(? AS INTEGER) = 0 " +
+                    "ORDER BY u.id LIMIT 2000",
+                po,
+                nula,
+            )
+            for (r in strana) {
+                val (id, typ, kratky) = r
+                po = id?.toLongOrNull() ?: return Long.MAX_VALUE
+                if (typ != KOD_TYPU_QR_RESTART) continue
+                if (r.last() != "1") vadne++
+                val detail = kratky.orEmpty()
+                if (detail.startsWith("porad=") || detail.startsWith("odmitnuto;")) {
+                    val k = detail.takeLast(DELKA_CISLA)
+                    zavery[k] = (zavery[k] ?: 0) + 1
+                }
+            }
+        } while (strana.isNotEmpty())
+        return vadne + zavery.values.count { it > 1 }
+    }
+
     /** Různé důvody propadnutí čísel (nejvýš 20); `null` = nečitelné. */
     fun duvodyPropadnuti(): List<String>? = c.dotaz(
         "SELECT DISTINCT substr(duvod_propadnuti, 1, 32) FROM cislo_dokladu WHERE duvod_propadnuti IS NOT NULL " +
@@ -664,6 +696,7 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
         /** Nejvýš tolik certifikátů (jinak zdroj odmítnut). */
         const val MAX_CERTIFIKATU = 50
         private const val POCET_SLOUPCU_CERT = 3
+        private const val DELKA_CISLA = 10
 
         /** Sloupce řádku schématu: `type, name, tbl_name, sql` a příznak příliš dlouhého `sql`. */
         private const val SLOUPCU_SCHEMATU = 5

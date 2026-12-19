@@ -141,7 +141,9 @@ e  po úspěšném otevření smazat pred-obnovou
 - Prostředí každé tržby a číslice Z v `porad_cis` (0 = playground, 1–9 = produkce).
 - Čísla se berou jen s `typeof = 'integer'`.
 - **Časy neodmítají, jen varují (rozhodl autor 19. 12. 2026).** Aplikace dovoluje prodej i s chybnými hodinami, taková evidence je platná a musí jít obnovit. Odmítne se jen rok mimo **2026–2099**. Čas vzniku, odeslání nebo auditu po `vytvoreno` (+ 5 min) a `dat_prij` víc než 24 h po pokusu → **varování v náhledu** s počtem a nejpozdějším časem.
-- **Hodiny nového telefonu:** je-li čas telefonu víc než 5 min před `vytvoreno`, vlastní výsledek „Zkontrolujte datum a čas telefonu“, ne vadná záloha. Čas telefonu do kontrol obsahu nevstupuje.
+- **`integrity_check` běží na spojení pro zápis privátní kopie `.tmp`.** SQLite u databáze otevřené jen pro čtení omezení CHECK vůbec nenačte, takže `integrity_check` porušený CHECK (např. IBAN o 27 znacích) na takovém spojení nehlásí (ověřeno, SQLite 3.53.4). Po shodě otisku schématu je schéma i triggery naše a triggery se při `PRAGMA` nespouštějí; spojení je zpevněné (`trusted_schema=OFF`, `cell_size_check`, `mmap_size=0`, Android prázdný `DatabaseErrorHandler`, který nic nemaže), nic nezapisuje ani nemění `journal_mode`, má vlastní rozpočet. Po kontrole se smažou `-journal`, `-wal`, `-shm` a znovu se ověří SHA-256 a velikost podle manifestu. U vytváření zálohy to netřeba, běžící DB CHECK vynucuje.
+- **Hodiny nového telefonu (Q1 A):** čas telefonu před `vytvoreno` (o víc než 5 min) obnovu **neodmítne**. `nacti()` vrátí `Ok`, náhled nese oba časy (`vytvoreno`, `casTelefonu`) a příznak `casTelefonuDoUvahy`; UI zobrazí povinnou otázku „Je čas tohoto telefonu správný?“. Odpověď je stav tokenu (`potvrdCasTelefonu`), ne text: bez ní `overitKopii` vrátí `NeplatnyFormat("cas")` a Z3b nepokračuje. Čas telefonu do kontrol obsahu nevstupuje.
+- **Rok mimo 2026–2099 (Q2 A)** odmítá jen podle `trzba.dat_trzby`, `trzba.vytvoreno`, `cislo_dokladu.pridelen` a `pokus.dat_odesl`. `udalost.cas`, `pokus.ukonceno` a `cislo_dokladu.uzavren` jen varují (audit z roku 1970 zálohu neznemožní).
 - **Stejný validátor běží i při vytváření zálohy** (nad snímkem, jen varování, zálohu nezastaví): neobnovitelná záloha se pozná, dokud má uživatel starý telefon (`41` kap. 3.1).
 - Stavy a vazby podle tabulky. Nese ji i kód; **`MapaTriggeruTest` selže u triggeru bez řádku** (dnes 87 triggerů).
 
@@ -169,6 +171,7 @@ e  po úspěšném otevření smazat pred-obnovou
   - „Na starém telefonu přestaňte prodávat.“
   - QR: „Číslo {číslo} propadne. Pokud zákazník zaplatil, zaevidujte platbu běžným prodejem.“
   - Časy: „{n} záznamů má čas pozdější než záloha (nejpozději {datum a čas}). Starý telefon měl nejspíš špatně nastavené hodiny.“
+- **Čas telefonu (Q1 A):** je-li `casTelefonuDoUvahy`, náhled ukáže čas zálohy i čas tohoto telefonu a povinnou otázku „Je čas tohoto telefonu správný?“. Kladná odpověď = `potvrdCasTelefonu(token)`; bez ní [Obnovit] nejde.
 - Obsluha zaškrtne „Údaje a číslo účtu jsou správné“; teprve pak jde [Obnovit].
 - **Volba Z:** „Zvolte číslo, které **letos nepoužíval** žádný jiný telefon.“ Tutéž zálohu obnovenou na dvou telefonech aplikace nepozná.
 
@@ -346,6 +349,7 @@ Odhad je hrubý, v jednotkách `40` (EX1a = 3 d). Kalendář určí hlavně revi
 | R9 | Poškozená DB nejde přečíst vůbec | stav `NEUPLNY`, poslední záloha, uložení souboru k ruční analýze |
 | R10 | FS by zprávu s `false` bez předchozí odmítl | `PlaygroundIT` před Z2b; zdroje to nenaznačují |
 | R11 | Podstrčený soubor se smyšlenými tržbami pod vlastním EIČ: obsluha je může potvrdit i po náhledu a odeslání do FS je nevratné | přijato po opatření: povinný náhled s počtem, součty, obdobím a varováním při jiné jednotce nebo pokladně |
+| R13 | Pravidla `cislo_bez_trzby` a `neverohodny_cas_id` (max id) by po ročním mazání tržeb (`35`, PR D, dnes neexistuje) odmítla legitimní zálohy | PR D je musí upravit spolu se zlatou zálohou (`ZlataZalohaV1`) |
 | R12 | Zahlcení velkým nebo složitým souborem (do 64 MiB a 60 s) | přijato: jen nepohodlí, data se nemění |
 
 ## 8. Rozhodnutí autora (19. 12. 2026)
@@ -358,6 +362,9 @@ Odhad je hrubý, v jednotkách `40` (EX1a = 3 d). Kalendář určí hlavně revi
 | **[Q 4]** Kam s doslanými tržbami a POK | **A: existující tabulka `nastaveni`, bez migrace** | B nová tabulka |
 | **Ostrý provoz** | **po Z3**; Z2 (včetně O14) hned potom | čekat i na Z2 |
 | **Časy v záloze** (kap. 2.7, po review kódu Z3a) | **A: neodmítat, varovat v náhledu**; stejné kontroly jako varování i při vytváření zálohy | B větší tolerance; C odmítat |
+| **Čas nového telefonu před zálohou** (kap. 2.7, Q1) | **A: povinná otázka v náhledu, ne odmítnutí** (rozhodla řídicí session 19. 12. 2026 podle rozhodnutí autora „neodmítat“) | B odmítnout; C jen varování |
+| **Rok mimo 2026–2099** (kap. 2.7, Q2) | **A: odmítá jen `dat_trzby`, `trzba.vytvoreno`, `pridelen`, `dat_odesl`; ostatní časy varují** (řídicí session 19. 12. 2026) | B všechny časy |
+| **ROK_PRED_POTVRZENYM po obnově** (Z3b, Q3) | **A: obsluha smí potvrdit opsáním data, jen na pokladně obnovené ze zálohy** (autor) | B nepotvrditelný |
 | **`tools/ci`** | schválena výjimka Z14d a zpřísnění Z14a a Z14b podle kap. 5 | – |
 
 **Riziko do vydání Z2:** tržby vzniklé po poslední záloze, které zůstaly neodeslané v poškozené DB, aplikace do té doby nedošle, jen na ně trvale upozorňuje.

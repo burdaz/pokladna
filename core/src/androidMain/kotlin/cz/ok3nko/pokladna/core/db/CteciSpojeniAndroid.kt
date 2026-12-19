@@ -45,12 +45,18 @@ internal class CteciSpojeniAndroid(cesta: String) : CteciSpojeni {
  * zrušený časovačem po [rozpocetMs] od otevření → [CasovyLimitCteniException]. Bez `-wal` založí `T-wal`
  * a `T-shm` (0 B), přijato (docs/24 kap. 5.3).
  */
-internal class CteciSpojeniAndroidNeduveryhodne(cesta: String, rozpocetMs: Long) : CteciSpojeni {
+internal class CteciSpojeniAndroidNeduveryhodne(
+    cesta: String,
+    rozpocetMs: Long,
+    /** `true` = `OPEN_READWRITE` (jen `integrity_check` kopie obnovy, `UlozisteDb.otevriNeduveryhodnouZapis`). */
+    zapis: Boolean = false,
+) : CteciSpojeni {
     private val termin = System.nanoTime() + rozpocetMs * 1_000_000
     private val db: SQLiteDatabase = SQLiteDatabase.openDatabase(
         cesta,
         null,
-        SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
+        (if (zapis) SQLiteDatabase.OPEN_READWRITE else SQLiteDatabase.OPEN_READONLY) or
+            SQLiteDatabase.NO_LOCALIZED_COLLATORS,
         DatabaseErrorHandler { },
     )
 

@@ -29,6 +29,13 @@ interface ObnovaZalohy {
     suspend fun overitKopii(token: TokenObnovy): ObnovaVysledek<Unit>
 
     /**
+     * Obsluha odpověděla kladně na „Je čas tohoto telefonu správný?“ ([NahledObnovy.casTelefonuDoUvahy]). Platí jen pro
+     * [token] z posledního [nacti]; jiný = [ObnovaVysledek.NeplatnyFormat]`("token")`. Bez ní [overitKopii] u takového
+     * náhledu vrátí [ObnovaVysledek.NeplatnyFormat]`("cas")` a Z3b nesmí pokračovat (stav je v tokenu, ne v textu).
+     */
+    suspend fun potvrdCasTelefonu(token: TokenObnovy): ObnovaVysledek<Unit>
+
+    /**
      * Smaže dočasnou kopii a její pomocné soubory (jen pod zámkem; nikdy nemaže DB ani odložené soubory). **Volá
      * ho `shared`:** při startu aplikace (zbytek po pádu), při [Zrušit] na náhledu, při opuštění obrazovky obnovy bez
      * dokončení a po dokončení nebo selhání obnovy. Kopie obsahuje nešifrovaná data, nesmí zůstat ležet.
@@ -75,12 +82,6 @@ sealed interface ObnovaVysledek<out T> {
     /** Kontrola obsahu selhala; [kontrola] = kód (`schema`, `integrity`, `fk`, `validator_<pravidlo>` …). */
     class KontrolaSelhala(val kontrola: String) : ObnovaVysledek<Nothing>
 
-    /**
-     * Čas tohoto telefonu je víc než 5 min před časem vytvoření zálohy: „Zkontrolujte datum a čas telefonu“. Není to
-     * vadná záloha; čas telefonu do kontrol obsahu nevstupuje (docs/43 kap. 2.7).
-     */
-    data object HodinyTelefonu : ObnovaVysledek<Nothing>
-
     /** Čtení cizího souboru vyčerpalo časový rozpočet. */
     data object CasovyLimit : ObnovaVysledek<Nothing>
 
@@ -105,6 +106,9 @@ enum class VarovaniNahledu {
  * [ObnovaZalohy.overitKopii]. Neprůhledný, `toString` nic nevypíše.
  */
 class TokenObnovy internal constructor(internal val overena: OverenaZaloha) {
+    /** Obsluha potvrdila, že čas tohoto telefonu je správný (nebo to nebylo třeba). */
+    val casPotvrzen: Boolean get() = overena.casPotvrzen
+
     override fun toString(): String = "TokenObnovy"
 }
 
@@ -165,6 +169,13 @@ class NahledObnovy(
     val token: TokenObnovy,
     /** Záznamy s časem pozdější než záloha (jen varování; starý telefon měl nejspíš špatné hodiny). */
     val varovaniCasu: VarovaniCasuZalohy? = null,
+    /** Čas tohoto telefonu při načtení, epoch s (spolu s [vytvoreno] podklad otázky o správném času). */
+    val casTelefonu: Long = 0,
+    /**
+     * Čas telefonu je víc než 5 min před [vytvoreno]: UI musí zobrazit oba časy a povinnou otázku „Je čas tohoto
+     * telefonu správný?“; bez [ObnovaZalohy.potvrdCasTelefonu] [ObnovaZalohy.overitKopii] neprojde (19. 12. 2026).
+     */
+    val casTelefonuDoUvahy: Boolean = false,
 ) {
     override fun toString(): String = "NahledObnovy(trzeb=$pocetTrzeb)"
 }

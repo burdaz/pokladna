@@ -401,7 +401,7 @@ my @ZAKAZY = (
     { id => 'Z18', jen_kt => 1, re => qr/\.\s*message\b|\bthrowable\s*=/,
       povoleno => sub { relativni($_[0]) !~ m{^$CORE/(?:fronta|cas)/} } },
     # Z14d: zpevněné spojení otevírá jen CteniZarizeni a CteniZdroje (deklarace a implementace v UlozisteDb.kt)
-    { id => 'Z14d', re => qr/\botevriNeduveryhodnou\b/,
+    { id => 'Z14d', re => qr/\botevriNeduveryhodnou(?:Zapis)?\b/,
       povoleno => sub { relativni($_[0]) =~ m{^(?:$CTENI_ZARIZENI|$CTENI_ZDROJE|core/src/commonMain/\Q$BALICEK\E/UlozisteDb\.kt)$} } },
     # Z14d: platformní zpevněné spojení vzniká jen v továrnách úložiště (Uloziste*.kt); deklarace třídy povolena
     { id => 'Z14d', re => qr/(?<!class )\bCteciSpojeni\w*Neduveryhodne\b/,

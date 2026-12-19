@@ -42,6 +42,24 @@ class ValidatorOpravyTest {
         vlozUdalost("NEVEROHODNY_CAS", "potvrzeno;duvod=PRED_POSLEDNIM_ZAZNAMEM;ted=1;idT=1;idC=1"),
     )
 
+    /** Audit z roku 1970 (špatné hodiny) zálohu neznemožní: `udalost.cas`, `pokus.ukonceno`, `uzavren` jen varují. */
+    @Test
+    fun auditZRoku1970ZalohuNeznemozni() = projde(
+        "UPDATE udalost SET cas = 0 WHERE id = 1",
+        "INSERT INTO udalost (cas, typ, detail) VALUES (0, 'NEVEROHODNY_CAS', 'duvod=PRED_POSLEDNIM_ZAZNAMEM;ted=0')",
+        "UPDATE pokus_odeslani SET ukonceno = 0 WHERE id = 2",
+        "UPDATE cislo_dokladu SET uzavren = 0 WHERE poradi = 5",
+    )
+
+    /** Vratka JINE_ZARIZENI k číslu, které tento telefon vydá sám až později (po volbě Z), je platná. */
+    @Test
+    fun vratkaKPozdejiVydanemuCisluProjde() = projde(
+        *noveCislo(7, ucel = "STORNO"),
+        vlozTrzbu(c(7), castka = -100, typ = "STORNO", puvodni = "NULL, 'JINE_ZARIZENI', ${c(8)}"),
+        *noveCislo(8),
+        vlozTrzbu(c(8)),
+    )
+
     private fun projde(vararg sql: String): TestResult = sCore { _ ->
         val v = nactiPodvrh(fixturaDb(), sql.toList()) ?: return@sCore
         assertEquals("Ok", v.kod, "${v.porusena}")

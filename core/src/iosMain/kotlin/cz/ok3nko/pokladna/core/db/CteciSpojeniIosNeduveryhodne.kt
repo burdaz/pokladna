@@ -10,6 +10,7 @@ import co.touchlab.sqliter.sqlite3.SQLITE_LIMIT_SQL_LENGTH
 import co.touchlab.sqliter.sqlite3.SQLITE_OK
 import co.touchlab.sqliter.sqlite3.SQLITE_OPEN_NOFOLLOW
 import co.touchlab.sqliter.sqlite3.SQLITE_OPEN_READONLY
+import co.touchlab.sqliter.sqlite3.SQLITE_OPEN_READWRITE
 import co.touchlab.sqliter.sqlite3.SQLITE_OPEN_URI
 import co.touchlab.sqliter.sqlite3.sqlite3_close_v2
 import co.touchlab.sqliter.sqlite3.sqlite3_db_config
@@ -39,7 +40,13 @@ import kotlin.time.TimeSource
  * `TRUSTED_SCHEMA = 0` a pragmy [PRAGMY_NEDUVERYHODNE] se zpětným čtením před prvním dotazem na schéma.
  * Rozpočet: `sqlite3_progress_handler` s termínem [rozpocetMs] od otevření → [CasovyLimitCteniException].
  */
-internal class CteciSpojeniIosNeduveryhodne(cesta: String, immutable: Boolean, rozpocetMs: Long) : CteciSpojeni {
+internal class CteciSpojeniIosNeduveryhodne(
+    cesta: String,
+    immutable: Boolean,
+    rozpocetMs: Long,
+    /** `true` = `READWRITE` (jen `integrity_check` privátní kopie obnovy, `UlozisteDb.otevriNeduveryhodnouZapis`). */
+    zapis: Boolean = false,
+) : CteciSpojeni {
     private class Termin(rozpocetMs: Long) {
         private val konec = TimeSource.Monotonic.markNow() + rozpocetMs.milliseconds
         var preruseno = false
@@ -52,7 +59,8 @@ internal class CteciSpojeniIosNeduveryhodne(cesta: String, immutable: Boolean, r
     private val spojeni: CteciSpojeniIos
 
     init {
-        val flags = SQLITE_OPEN_READONLY or SQLITE_OPEN_NOFOLLOW or (if (immutable) SQLITE_OPEN_URI else 0)
+        val rezim = if (zapis) SQLITE_OPEN_READWRITE else SQLITE_OPEN_READONLY
+        val flags = rezim or SQLITE_OPEN_NOFOLLOW or (if (immutable) SQLITE_OPEN_URI else 0)
         db = memScoped {
             val pp = alloc<CPointerVar<sqlite3>>()
             val rc = sqlite3_open_v2(if (immutable) uriImmutable(cesta) else cesta, pp.ptr, flags, null)

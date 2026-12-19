@@ -3,12 +3,15 @@ package cz.ok3nko.pokladna.core.zaloha
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.format.PragueTime
 
+/** Čas tohoto telefonu při načtení a příznak „před zálohou“ (povinná otázka obsluze). */
+internal class CasTelefonu(val cas: Long, val doUvahy: Boolean)
+
 /** Výpočet dat náhledu z manifestu a údajů zdroje (docs/43 kap. 2.8); bez textů, bez I/O. */
 internal object NahledSestaveni {
     fun sestav(
         m: ManifestZalohy,
         u: UdajeZdroje,
-        ted: Long,
+        telefon: CasTelefonu,
         prostredi: EetEnvironment,
         token: TokenObnovy,
         varovaniCasu: VarovaniCasuZalohy?,
@@ -28,7 +31,7 @@ internal object NahledSestaveni {
             idZalohy = m.id,
             prostredi = prostredi,
             vytvoreno = m.vytvoreno,
-            stariS = maxOf(0L, ted - m.vytvoreno),
+            stariS = maxOf(0L, telefon.cas - m.vytvoreno),
             schema = m.schema,
             verzeAplikace = m.aplikace,
             prodejce = u.prodejce?.let { NahledProdejce(it.jmeno, it.ico, it.adresa, it.iban) },
@@ -47,6 +50,8 @@ internal object NahledSestaveni {
             varovani = varovani,
             token = token,
             varovaniCasu = varovaniCasu,
+            casTelefonu = telefon.cas,
+            casTelefonuDoUvahy = telefon.doUvahy,
         )
     }
 }

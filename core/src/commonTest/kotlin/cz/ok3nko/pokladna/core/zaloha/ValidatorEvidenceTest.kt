@@ -31,7 +31,7 @@ class ValidatorEvidenceTest {
         Podvrh("typeof_trzba", "UPDATE trzba SET dalsi_pokus_po = 'abc' WHERE id = 2"),
         Podvrh("typeof_trzba", "UPDATE trzba SET id_pokl = CAST(id_pokl AS BLOB) WHERE id = 2"),
         Podvrh("typeof_cislo", "UPDATE cislo_dokladu SET pridelen = $CAS_ZALOHY - 0.5 WHERE poradi = 5"),
-        Podvrh("typeof_cislo", "UPDATE cislo_dokladu SET uzavren = 'x' WHERE poradi = 5", navic = setOf("casy_rok")),
+        Podvrh("typeof_cislo", "UPDATE cislo_dokladu SET uzavren = 'x' WHERE poradi = 5"),
         Podvrh("typeof_pokus", "UPDATE pokus_odeslani SET dat_odesl = $CAS_ZALOHY - 0.5 WHERE id = 2"),
         Podvrh("typeof_pokus", "UPDATE pokus_odeslani SET kod_chyby = 'abc' WHERE id = 3"),
         Podvrh("typeof_ostatni", "UPDATE udalost SET cas = $CAS_ZALOHY - 0.5 WHERE id = 1"),
@@ -63,14 +63,11 @@ class ValidatorEvidenceTest {
         Podvrh("casy_rok", "UPDATE trzba SET vytvoreno = $ROK_MIMO WHERE id = 2"),
         Podvrh("casy_rok", *datTrzby2(ROK_MIMO)),
         Podvrh("casy_rok", "UPDATE trzba SET vytvoreno = $PRED_ROKEM WHERE id = 2"),
-        Podvrh("casy_rok", "UPDATE pokus_odeslani SET ukonceno = $ROK_MIMO WHERE id = 2"),
         Podvrh(
             "casy_rok",
             "UPDATE pokus_odeslani SET dat_odesl = $ROK_MIMO WHERE id = 2",
             navic = setOf("pokus_certifikat"),
         ),
-        Podvrh("casy_rok", "UPDATE udalost SET cas = $ROK_MIMO WHERE id = 1"),
-        Podvrh("casy_rok", "UPDATE cislo_dokladu SET uzavren = $ROK_MIMO WHERE poradi = 5"),
         Podvrh("casy_rok", "UPDATE cislo_dokladu SET pridelen = $PRED_ROKEM WHERE poradi = 5"),
     )
 
@@ -305,15 +302,12 @@ class ValidatorEvidenceTest {
         "UPDATE pokus_odeslani SET dat_prij = ukonceno + 86400 WHERE id = 3",
     )
 
-    /** Hodiny nového telefonu smí být nejvýš 5 min pozadu za zálohou; víc je vlastní výsledek, ne chyba obsahu. */
+    /** Čas telefonu před zálohou obnovu neodmítne (povinná otázka obsluze řeší [ObnovaOpravyTest]). */
     @Test
     fun hodinyTelefonuPozaduPetMinutProjdou() = projde(cas = CAS_ZALOHY - 300)
 
     @Test
-    fun hodinyTelefonuPozaduViceNezPetMinutOdmitne() = sCore { _ ->
-        val v = nactiPodvrh(fixturaDb(), emptyList(), cas = CAS_ZALOHY - 301) ?: return@sCore
-        assertEquals("HodinyTelefonu", v.kod)
-    }
+    fun hodinyTelefonuPozaduViceNezPetMinutObnovuNeodmitnou() = projde(cas = CAS_ZALOHY - 301)
 
     @Test
     fun typyHodnot() = over(typy)

@@ -29,6 +29,16 @@ abstract class UlozisteDb internal constructor() {
      * `zaloha/CteniZdroje` (kopie DB ze zálohy [NazevSouboru.Smazatelny.ObnovaTmp]; kontrola SQL Z14d).
      */
     internal abstract fun otevriNeduveryhodnou(n: NazevSouboru, immutable: Boolean, rozpocetMs: Long): CteciSpojeni
+
+    /**
+     * Totéž **pro zápis** (`SQLITE_OPEN_READWRITE`, bez zakládání souboru), jen pro `integrity_check` privátní
+     * dočasné kopie obnovy: SQLite u databáze jen pro čtení omezení CHECK nenačte, takže je `integrity_check` na
+     * takovém spojení nehlásí. Volající nic nezapisuje, nemění `journal_mode` a po kontrole ověří SHA-256 souboru.
+     * Prázdný `DatabaseErrorHandler` (Android) nic nemaže. Volá jen `zaloha/CteniZdroje`.
+     */
+    internal open fun otevriNeduveryhodnouZapis(n: NazevSouboru, rozpocetMs: Long): CteciSpojeni =
+        throw UnsupportedOperationException()
+
     internal abstract val jeIos: Boolean
 
     /** Balení zálohy (docs/41 kap. 6.4): JVM a Android `java.util.zip`, iOS zatím [BaleniZalohy.Nepodporovano]. */
@@ -44,8 +54,12 @@ internal class UlozisteDbImpl(
     private val cteni: (NazevSouboru) -> CteciSpojeni,
     override val jeIos: Boolean,
     override val baleni: BaleniZalohy = BaleniZalohy.Nepodporovano,
+    private val neduveryhodneZapis: ((NazevSouboru, Long) -> CteciSpojeni)? = null,
     private val neduveryhodne: (NazevSouboru, Boolean, Long) -> CteciSpojeni,
 ) : UlozisteDb() {
+    override fun otevriNeduveryhodnouZapis(n: NazevSouboru, rozpocetMs: Long): CteciSpojeni =
+        (neduveryhodneZapis ?: throw UnsupportedOperationException())(n, rozpocetMs)
+
     override fun otevriJenProCteni(n: NazevSouboru): CteciSpojeni = cteni(n)
 
     override fun otevriNeduveryhodnou(n: NazevSouboru, immutable: Boolean, rozpocetMs: Long): CteciSpojeni =

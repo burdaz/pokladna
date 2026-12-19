@@ -44,12 +44,18 @@ internal fun fsyncAdresareJvm(adresar: File) {
  * `trusted_schema = 0`. Rozpočet: po [rozpocetMs] od otevření dotaz přeruší `Statement.cancel()`
  * (xerial → `sqlite3_interrupt`), další dotaz rovnou [CasovyLimitCteniException].
  */
-internal class CteciSpojeniJdbcNeduveryhodne(cesta: String, immutable: Boolean, rozpocetMs: Long) : CteciSpojeni {
+internal class CteciSpojeniJdbcNeduveryhodne(
+    cesta: String,
+    immutable: Boolean,
+    rozpocetMs: Long,
+    /** `true` = `READWRITE` (jen `integrity_check` kopie obnovy, `UlozisteDb.otevriNeduveryhodnouZapis`). */
+    zapis: Boolean = false,
+) : CteciSpojeni {
     private val termin = System.nanoTime() + rozpocetMs * 1_000_000
     private val c: Connection = DriverManager.getConnection(
         "jdbc:sqlite:" + if (immutable) uriImmutable(cesta) else cesta,
         Properties().apply {
-            put("open_mode", (OPEN_READONLY or OPEN_URI or OPEN_NOFOLLOW).toString())
+            put("open_mode", ((if (zapis) OPEN_READWRITE else OPEN_READONLY) or OPEN_URI or OPEN_NOFOLLOW).toString())
             // bz 2: limity délky hodnoty a SQL (xerial je nastaví sqlite3_limit při otevření)
             put("limit_length", MAX_DELKA_HODNOTY.toString())
             put("limit_sql_length", MAX_DELKA_SQL.toString())
@@ -119,6 +125,7 @@ internal class CteciSpojeniJdbcNeduveryhodne(cesta: String, immutable: Boolean, 
 
     private companion object {
         const val OPEN_READONLY = 0x00000001
+        const val OPEN_READWRITE = 0x00000002
         const val OPEN_URI = 0x00000040
         const val OPEN_NOFOLLOW = 0x01000000
 

@@ -21,7 +21,15 @@ import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Ověřená dočasná kopie DB ze zálohy, připravená pro Z3b (docs/43 kap. 2.4). */
-internal class OverenaZaloha(val manifest: ManifestZalohy, val tmp: NazevSouboru.Smazatelny.ObnovaTmp)
+internal class OverenaZaloha(
+    val manifest: ManifestZalohy,
+    val tmp: NazevSouboru.Smazatelny.ObnovaTmp,
+    /** Čas telefonu byl při načtení víc než 5 min před zálohou: potřeba kladná odpověď obsluhy. */
+    val casDoUvahy: Boolean = false,
+) {
+    @kotlin.concurrent.Volatile
+    var casPotvrzen: Boolean = !casDoUvahy
+}
 
 /** Interní výsledek čtení cizího souboru, který není náhledem. */
 private class Konec(val vysledek: ObnovaVysledek<Nothing>) : RuntimeException("Obnova skončila")
@@ -86,6 +94,16 @@ internal class ObnovaZalohyDb(
         }
     }
 
+    override suspend fun potvrdCasTelefonu(token: TokenObnovy): ObnovaVysledek<Unit> = zamek.withLock {
+        val o = stav.overena
+        if (o == null || o !== token.overena) {
+            ObnovaVysledek.NeplatnyFormat("token")
+        } else {
+            o.casPotvrzen = true
+            ObnovaVysledek.Ok(Unit)
+        }
+    }
+
     override suspend fun uklid() {
         zamek.withLock {
             withContext(NonCancellable + Dispatchers.IO) {
@@ -102,6 +120,8 @@ internal class ObnovaZalohyDb(
             it.sha256 == o.manifest.dbSha256 && it.bajtu == o.manifest.dbBajtu
         }
         return when {
+            shoda && o != null && !o.casPotvrzen -> ObnovaVysledek.NeplatnyFormat("cas")
+
             shoda -> ObnovaVysledek.Ok(Unit)
 
             o == null || o !== token.overena -> ObnovaVysledek.NeplatnyFormat("token")
@@ -142,8 +162,9 @@ internal class ObnovaZalohyDb(
             konec(ObnovaVysledek.NeplatnyFormat("sha"))
         }
         if (manifest.schema > PokladnaDb.Schema.version || novejsiAplikace(manifest)) konec(ObnovaVysledek.NovejsiVerze)
-        // špatné hodiny tohoto telefonu nejsou vada zálohy (čas telefonu do kontrol obsahu nevstupuje)
-        if (hodiny.ted() < manifest.vytvoreno - KontextValidace.TOLERANCE_S) konec(ObnovaVysledek.HodinyTelefonu)
+        // čas telefonu do kontrol obsahu nevstupuje; před zálohou = povinná otázka obsluze (stav v tokenu)
+        val casTelefonu = hodiny.ted()
+        val casDoUvahy = casTelefonu < manifest.vytvoreno - KontextValidace.TOLERANCE_S
         // 2) volné místo
         val potreba = 2 * manifest.dbBajtu + REZERVA
         val volne = u.upravy.volneMisto()
@@ -157,10 +178,10 @@ internal class ObnovaZalohyDb(
         val rozpocet = rozpocetMs ?: CteniZdroje.rozpocet(manifest.dbBajtu)
         val cteni = CteniZdroje(u)
         cteni.otevri(soubor.obnovaTmp, immutable = true, rozpocetMs = rozpocet) { z -> overSchema(z, manifest) }
-        overIntegritu(cteni, rozpocet)
-        val overena = OverenaZaloha(manifest, soubor.obnovaTmp)
+        overIntegritu(cteni, rozpocet, manifest)
+        val overena = OverenaZaloha(manifest, soubor.obnovaTmp, casDoUvahy)
         val nahled = cteni.otevri(soubor.obnovaTmp, immutable = true, rozpocetMs = rozpocet) { z ->
-            validuj(z, manifest, TokenObnovy(overena))
+            validuj(z, manifest, TokenObnovy(overena), casTelefonu, casDoUvahy)
         }
         stav.overena = overena
         return ObnovaVysledek.Ok(nahled)
@@ -177,19 +198,48 @@ internal class ObnovaZalohyDb(
         if (verze < PokladnaDb.Schema.version) konec(ObnovaVysledek.StarsiSchema(verze))
     }
 
-    private fun overIntegritu(cteni: CteniZdroje, rozpocet: Long) {
+    /**
+     * `integrity_check` a další kontroly snímku na spojení **pro zápis** privátní kopie (po shodě otisku schématu, tedy
+     * schéma i triggery jsou naše): na spojení jen pro čtení SQLite omezení CHECK nenačte a `integrity_check` je
+     * nehlásí. Nic se nezapisuje; po kontrole se smažou pomocné soubory (`-journal`, `-wal`, `-shm`) a ověří, že
+     * SHA-256 a velikost kopie jsou pořád podle manifestu.
+     */
+    private fun overIntegritu(cteni: CteniZdroje, rozpocet: Long, manifest: ManifestZalohy) {
         try {
             cteni.overSnimek(soubor.obnovaTmp, prostredi, rozpocet)
         } catch (e: KontrolaZalohyException) {
             val jine = e.kontrola == "prostredi"
             konec(if (jine) ObnovaVysledek.JineProstredi else ObnovaVysledek.KontrolaSelhala(e.kontrola))
+        } finally {
+            smazPomocne()
+        }
+        val otisk = u.baleni.otiskSouboru(soubor.obnovaTmp)
+        if (otisk.sha256 != manifest.dbSha256 || otisk.bajtu != manifest.dbBajtu) {
+            konec(ObnovaVysledek.KontrolaSelhala("sha"))
         }
     }
 
-    private fun validuj(z: ZdrojDb, manifest: ManifestZalohy, token: TokenObnovy): NahledObnovy {
+    private fun smazPomocne() {
+        for (n in soubor.obnovaTmpVse.drop(1)) {
+            try {
+                u.upravy.smaz(n)
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                log?.w { "Obnova: smazání pomocného souboru selhalo: ${e::class.simpleName}" }
+            }
+        }
+    }
+
+    private fun validuj(
+        z: ZdrojDb,
+        manifest: ManifestZalohy,
+        token: TokenObnovy,
+        casTelefonu: Long,
+        casDoUvahy: Boolean,
+    ): NahledObnovy {
         val v = ValidatorEvidence.over(z, KontextValidace(prostredi, manifest.vytvoreno))
         v.odmitnuti?.let { konec(ObnovaVysledek.KontrolaSelhala("validator_$it")) }
-        return NahledSestaveni.sestav(manifest, z.udaje(), hodiny.ted(), prostredi, token, v.casy)
+        val telefon = CasTelefonu(casTelefonu, casDoUvahy)
+        return NahledSestaveni.sestav(manifest, z.udaje(), telefon, prostredi, token, v.casy)
     }
 
     private fun novejsiAplikace(m: ManifestZalohy) = verzeAplikace > 0 && m.aplikace > verzeAplikace

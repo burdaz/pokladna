@@ -310,6 +310,8 @@ ocekavej 0 "Z14d otevriNeduveryhodnou v CteniZdroje" "$(vzorekCesta "$CD" 'u.ote
 ocekavej 1 "Z14d otevriNeduveryhodnou v ObnovaZalohyDb" "$(vzorekCesta "$OB" 'u.otevriNeduveryhodnou(n, true, 1)')"
 ocekavej 1 "Z14d otevriNeduveryhodnou v jiné zaloha/" "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/zaloha/CteniZdroje2.kt 'u.otevriNeduveryhodnou(n, true, 1)')"
 ocekavej 1 "Z14d otevriNeduveryhodnou v CteniZdroje.kt z jvmMain" "$(vzorekCesta core/src/jvmMain/kotlin/cz/ok3nko/pokladna/core/zaloha/CteniZdroje.kt 'u.otevriNeduveryhodnou(n, true, 1)')"
+ocekavej 0 "Z14d otevriNeduveryhodnouZapis v CteniZdroje" "$(vzorekCesta "$CD" 'u.otevriNeduveryhodnouZapis(n, 1)')"
+ocekavej 1 "Z14d otevriNeduveryhodnouZapis ve shared" "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'u.otevriNeduveryhodnouZapis(n, 1)')"
 ocekavej 1 "Z14d otevriNeduveryhodnou ve shared" "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'u.otevriNeduveryhodnou(n, true, 1)')"
 ocekavej 0 "Z14a CteniZdroje literál"     "$(vzorekCesta "$CD" 'c.dotaz("SELECT rok FROM ciselna_rada LIMIT 2")')"
 ocekavej 0 "Z14a CteniZdroje literál a parametry od, do" "$(vzorekCesta "$CD" 'c.dotaz("SELECT id FROM trzba WHERE id BETWEEN ? AND ?", od, doo)')"

@@ -168,3 +168,6 @@ enum class DuvodBezVazby(override val kod: String) : KodDb {
     /** Prodej v této DB není (smazaný rok – N11, nebo jiná DB). */
     PRODEJ_NEDOSTUPNY("PRODEJ_NEDOSTUPNY"),
 }
+
+/** Kód typu auditu QR po restartu řady pro čtení ze zálohy (jediné místo mimo audit; kontrola SQL Z17). */
+internal val KOD_TYPU_QR_RESTART: String = TypUdalosti.QR_PO_RESTARTU.kod

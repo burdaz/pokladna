@@ -235,6 +235,7 @@ class ObnovaTest {
                 jeIos = zakladni.jeIos,
                 baleni = obal,
                 neduveryhodne = zakladni::otevriNeduveryhodnou,
+                neduveryhodneZapis = zakladni::otevriNeduveryhodnouZapis,
             )
             val o = ObnovaZalohy.vytvor(u, pg, FakeHodiny(CAS_ZALOHY))
             val nacteni = async(Dispatchers.Default) { o.nacti(zip) }

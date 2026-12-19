@@ -38,6 +38,11 @@ internal class HotovySnimek(
  * **Výjimka z pravidla docs/16 kap. 3.5 krok 4:** `foreign_key_check` (a `integrity_check`) tu běží na čtecím spojení
  * bez transakce ([PragmySchematu]); důvod pravidla (zastaralé schéma po DDL na jiném spojení) tu nenastává,
  * spojení je čerstvé a snímek už nikdo nemění.
+ *
+ * **CHECK:** SQLite u databáze otevřené jen pro čtení omezení CHECK nenačte, takže na takovém spojení `integrity_check`
+ * porušený CHECK nehlásí. U vytváření zálohy to nevadí (běžící DB CHECK vynucuje při každém zápisu). Při obnově
+ * ([over] volá `ObnovaZalohyDb` přes `CteniZdroje.overSnimek`) proto kontrola běží na spojení pro zápis privátní
+ * dočasné kopie (`UlozisteDb.otevriNeduveryhodnouZapis`), po shodě otisku schématu, bez zápisu; docs/43 kap. 2.7.
  */
 internal class SnimekZalohy(
     private val driver: SqlDriver,

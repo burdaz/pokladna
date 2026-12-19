@@ -14,21 +14,19 @@ import kotlin.test.assertTrue
 /** Opravy po review obnovy ze zálohy (docs/43): porušený CHECK, ověření kopie před použitím, token. */
 class ObnovaOpravyTest {
     /**
-     * ZJIŠTĚNÍ: řádek porušující CHECK (IBAN o 27 znacích, zapsaný při `ignore_check_constraints`) hlásí
-     * `integrity_check` jen na spojení pro zápis (ověřeno: SQLite 3.53.4 JVM). Na spojení jen pro čtení
-     * (`mode=ro`, `immutable=1`; tak čte obnova i vytvoření zálohy) ho **nehlásí**. Obnova proto CHECK jinak než
-     * pravidly validátoru neověří; test drží tuto vlastnost (výsledek je `Ok`, nebo `integrity`, nic jiného), aby se
-     * případná změna chování (jiná verze SQLite, zápisové ověření kopie) projevila.
+     * Řádek porušující CHECK (IBAN o 27 znacích, zapsaný při `ignore_check_constraints`) hlásí `integrity_check` jen
+     * na spojení pro zápis (SQLite u databáze jen pro čtení CHECK nenačte). Obnova proto kontroluje privátní
+     * dočasnou kopii spojením pro zápis a výsledek musí být `integrity`.
      */
     @Test
-    fun poruseniCheckNaSpojeniProCteniIntegrityNehlasi() = sCore { adresar ->
+    fun poruseniCheckSeOdmitneJakoIntegrity() = sCore { adresar ->
         pripravNaplnenou(adresar)
         if (!platforma.uloziste(adresar).baleni.podporovano) return@sCore
         if (!platforma.porusCheck("$adresar/${SouborDb(EetEnvironment.PLAYGROUND).nazev}")) return@sCore
         val (v, novy) = nactiDoNovehoTelefonu(zabalDb(adresar))
         try {
-            val kod = kodVysledku(v)
-            assertTrue(kod == "Ok" || kod == "integrity", "neočekávaný výsledek: $kod")
+            assertEquals("integrity", assertIs<ObnovaVysledek.KontrolaSelhala>(v).kontrola)
+            assertTrue(platforma.vypis(novy).none { it.endsWith(".obnova.tmp") }, "kopie se zahodí")
         } finally {
             platforma.smaz(novy)
         }
@@ -56,6 +54,70 @@ class ObnovaOpravyTest {
         } finally {
             platforma.smaz(novy)
         }
+    }
+
+    /** Ověřená kopie je sdílená jednou na úložiště: token z jedné instance platí v druhé, její úklid ho zruší. */
+    @Test
+    fun overenaKopieJeSdilenaMeziInstancemiNaStejnemUlozisti() = sCore { adresar ->
+        pripravNaplnenou(adresar)
+        if (!platforma.uloziste(adresar).baleni.podporovano) return@sCore
+        val zip = zabalDb(adresar)
+        val novy = platforma.novyAdresar()
+        try {
+            val a = ObnovaZalohy.vytvor(platforma.uloziste(novy), EetEnvironment.PLAYGROUND, FakeHodiny(CAS_ZALOHY))
+            val b = ObnovaZalohy.vytvor(platforma.uloziste(novy), EetEnvironment.PLAYGROUND, FakeHodiny(CAS_ZALOHY))
+            val n = assertIs<ObnovaVysledek.Ok<NahledObnovy>>(a.nacti(zip)).hodnota
+            assertIs<ObnovaVysledek.Ok<Unit>>(b.overitKopii(n.token))
+            b.uklid()
+            assertNotEquals("Ok", kodVysledku(a.overitKopii(n.token)))
+        } finally {
+            platforma.smaz(novy)
+        }
+    }
+
+    /**
+     * Čas telefonu před zálohou (o den, rok, tři roky) obnovu neodmítne: `nacti` vrátí `Ok` s oběma časy a příznakem
+     * povinné otázky; bez `potvrdCasTelefonu` `overitKopii` neprojde. Do 5 minut otázka nevzniká.
+     */
+    @Test
+    fun casTelefonuPredZalohouJePovinnaOtazka() = sCore { adresar ->
+        pripravNaplnenou(adresar)
+        if (!platforma.uloziste(adresar).baleni.podporovano) return@sCore
+        val zip = zabalDb(adresar)
+        val dny = listOf(1L, 365L, 3 * 365L)
+        for (d in dny) {
+            val novy = platforma.novyAdresar()
+            try {
+                val hodiny = FakeHodiny(CAS_ZALOHY - d * 86_400)
+                val o = ObnovaZalohy.vytvor(platforma.uloziste(novy), EetEnvironment.PLAYGROUND, hodiny)
+                val n = assertIs<ObnovaVysledek.Ok<NahledObnovy>>(o.nacti(zip)).hodnota
+                assertTrue(n.casTelefonuDoUvahy, "záloha +$d dní")
+                assertEquals(CAS_ZALOHY - d * 86_400, n.casTelefonu)
+                assertEquals("format_cas", kodVysledku(o.overitKopii(n.token)))
+                assertIs<ObnovaVysledek.Ok<Unit>>(o.potvrdCasTelefonu(n.token))
+                assertIs<ObnovaVysledek.Ok<Unit>>(o.overitKopii(n.token))
+            } finally {
+                platforma.smaz(novy)
+            }
+        }
+        val novy = platforma.novyAdresar()
+        try {
+            val hodiny = FakeHodiny(CAS_ZALOHY - 300)
+            val o = ObnovaZalohy.vytvor(platforma.uloziste(novy), EetEnvironment.PLAYGROUND, hodiny)
+            val n = assertIs<ObnovaVysledek.Ok<NahledObnovy>>(o.nacti(zip)).hodnota
+            assertTrue(!n.casTelefonuDoUvahy)
+            assertIs<ObnovaVysledek.Ok<Unit>>(o.overitKopii(n.token))
+        } finally {
+            platforma.smaz(novy)
+        }
+    }
+
+    /** Časový rozpočet čtení: minimum 60 s + 0,5 s na každý MiB DB (512 MiB ≈ 5 min). */
+    @Test
+    fun casovyRozpocetRosteSVelikostiDb() {
+        assertEquals(60_000L, CteniZdroje.rozpocet(0))
+        assertEquals(60_000L, CteniZdroje.rozpocet(1_000))
+        assertEquals(60_000L + 512 * 500, CteniZdroje.rozpocet(512L * 1024 * 1024))
     }
 
     /** Po úklidu kopie neexistuje a starý token už neplatí. */
