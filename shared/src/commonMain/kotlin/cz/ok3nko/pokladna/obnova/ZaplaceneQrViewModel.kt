@@ -2,6 +2,7 @@ package cz.ok3nko.pokladna.obnova
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import co.touchlab.kermit.Logger
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.zaloha.ZaplacenaQr
 import cz.ok3nko.pokladna.jadro.Jadro
@@ -38,7 +39,11 @@ data class ZaplaceneQrUi(
  * (`obnova.zaplacene_qr`), přežije restart i pád, a zmizí až po „Zaevidovat“ nebo „Platba nepřišla“. Akce běží v
  * aplikačním scope ([aplikace]): otočení ani odchod z obrazovky je nepřeruší; po každé akci se seznam čte znovu z DB.
  */
-class ZaplaceneQrViewModel(private val zdroj: ZdrojJadra, private val aplikace: CoroutineScope) : ViewModel() {
+class ZaplaceneQrViewModel(
+    private val zdroj: ZdrojJadra,
+    private val aplikace: CoroutineScope,
+    private val logger: Logger? = null,
+) : ViewModel() {
     private val lok = MutableStateFlow(ZaplaceneQrUi())
     val stav: StateFlow<ZaplaceneQrUi> = lok.asStateFlow()
 
@@ -55,6 +60,7 @@ class ZaplaceneQrViewModel(private val zdroj: ZdrojJadra, private val aplikace: 
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             // nečitelný seznam se nezobrazí; další otevření DB ho přečte znovu
+            logger?.w { "zaplacene qr cteni vyjimka=${e::class.simpleName}" }
             return
         }
         lok.update { it.copy(polozky = seznam) }
@@ -96,6 +102,7 @@ class ZaplaceneQrViewModel(private val zdroj: ZdrojJadra, private val aplikace: 
             } catch (e: CancellationException) {
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                logger?.w { "zaplacene qr akce vyjimka=${e::class.simpleName}" }
                 HlaskaQrPoObnove.CHYBA
             }
             // pravdu o seznamu říká DB, ne výsledek volání (i po výjimce mohla transakce proběhnout)

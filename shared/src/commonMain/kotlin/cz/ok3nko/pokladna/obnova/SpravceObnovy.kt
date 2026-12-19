@@ -129,15 +129,14 @@ class SpravceObnovy internal constructor(
      * a vybrat zálohu znovu (kopie se smaže přes [zrusit]).
      */
     fun odpovezCas(ano: Boolean) {
-        val s = stavFlow.value as? StavObnovy.Nahled ?: return
-        if (s.cas != OdpovedCasu.NEZODPOVEZENO) return
-        if (!ano) {
+        val s = stavFlow.value as? StavObnovy.Nahled
+        if (s == null || s.cas != OdpovedCasu.NEZODPOVEZENO) return
+        if (ano) {
+            val cte = StavObnovy.Cte()
+            if (stavFlow.compareAndSet(s, cte)) cteni = scope.launch { potvrdCas(s, cte) }
+        } else {
             stavFlow.compareAndSet(s, StavObnovy.Nahled(s.nahled, OdpovedCasu.NE))
-            return
         }
-        val cte = StavObnovy.Cte()
-        if (!stavFlow.compareAndSet(s, cte)) return
-        cteni = scope.launch { potvrdCas(s, cte) }
     }
 
     private suspend fun potvrdCas(puvodni: StavObnovy.Nahled, cte: StavObnovy.Cte) {

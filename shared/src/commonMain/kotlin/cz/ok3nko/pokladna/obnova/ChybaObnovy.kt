@@ -65,6 +65,7 @@ private const val BAJTU_V_MB = 1_000_000L
  * Převod výsledku `core` na chybu UI; [priObnove] = výsledek kroků 4–6 (neočekávaná chyba a vypršený čas pak mají
  * vlastní text o stavu evidence). `Ok` se sem nedostane.
  */
+@Suppress("CyclomaticComplexMethod") // jedna větev na každý výsledek `ObnovaVysledek`
 internal fun ObnovaVysledek<*>.naChybu(priObnove: Boolean): ChybaObnovy = when (this) {
     is ObnovaVysledek.Ok -> ChybaObnovy(DruhChybyObnovy.CHYBA)
 

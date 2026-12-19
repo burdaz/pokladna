@@ -141,6 +141,7 @@ internal fun Zmeny(n: NahledUi) {
 }
 
 /** Text chyby podle druhu (docs/43 kap. 2.8 a 4); bez cest, názvů souborů a výjimek. */
+@Suppress("CyclomaticComplexMethod") // jedna větev na každý druh chyby
 internal fun textChyby(druh: DruhChybyObnovy): StringResource = when (druh) {
     DruhChybyObnovy.SOUBOR_NEPRECTEN -> Res.string.restore_err_read
     DruhChybyObnovy.SOUBOR_PRILIS_VELKY -> Res.string.restore_err_file_big

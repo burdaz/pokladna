@@ -19,10 +19,10 @@ import cz.ok3nko.pokladna.historie.ChipHistorie
 import cz.ok3nko.pokladna.historie.DetailRoute
 import cz.ok3nko.pokladna.historie.HistorieRoute
 import cz.ok3nko.pokladna.nastaveni.NastaveniRoute
-import cz.ok3nko.pokladna.onboarding.KrokOnboardingu
-import cz.ok3nko.pokladna.onboarding.OnboardingRoute
 import cz.ok3nko.pokladna.obnova.ObnovaOtazkaObsah
 import cz.ok3nko.pokladna.obnova.ObnovaRoute
+import cz.ok3nko.pokladna.onboarding.KrokOnboardingu
+import cz.ok3nko.pokladna.onboarding.OnboardingRoute
 import cz.ok3nko.pokladna.onboarding.POCET_KROKU_ONBOARDINGU
 import cz.ok3nko.pokladna.overeni.TestSpojeniKrokRoute
 import cz.ok3nko.pokladna.potvrzeni.PotvrzeniRoute

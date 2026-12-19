@@ -30,6 +30,7 @@ import kotlinx.coroutines.withContext
  *
  * [otevriCore] staví `OtevreniParametry` (jen `di/ModulyProstredi.kt`, P3). Logy: jen `simpleName` a kódy.
  */
+@Suppress("TooManyFunctions") // otevření, zámek obnovy a plánování jedné relace
 internal class RelaceDb(
     private val povolene: Set<PovolenaDb>,
     private val produkcePovolena: Boolean,
@@ -43,7 +44,8 @@ internal class RelaceDb(
     /** Úklid dočasných souborů obnovy při startu procesu (docs/43 kap. 2.6): jednou před prvním otevřením a po něm. */
     private val startovniUklid: StartovniUklid = StartovniUklid.ZADNY,
     private val otevriCore: suspend (PovolenaDb, Zalozeni) -> OtevreniVysledek,
-) : RelacePokladny, ObnovaRelace {
+) : RelacePokladny,
+    ObnovaRelace {
 
     private val aktualni = MutableStateFlow<StavRelace>(StavRelace.Neotevreno)
     private val jadra = MutableStateFlow<Map<EetEnvironment, PokladnaCore>>(emptyMap())

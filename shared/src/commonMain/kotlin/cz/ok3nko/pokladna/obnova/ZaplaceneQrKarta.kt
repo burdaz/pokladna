@@ -96,7 +96,8 @@ private fun Karta(q: ZaplacenaQr, zaneprazdneno: Boolean, onZaevidovat: (String)
                 stringResource(Res.string.restore_qr_body, q.poradCis, formatKc(q.castka), datumACas(q.cas)),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            PlnaAkce(stringResource(Res.string.restore_qr_confirm), { onZaevidovat(q.poradCis) }, enabled = !zaneprazdneno)
+            val potvrdit = stringResource(Res.string.restore_qr_confirm)
+            PlnaAkce(potvrdit, { onZaevidovat(q.poradCis) }, enabled = !zaneprazdneno)
             SekundarniAkce(stringResource(Res.string.restore_qr_declined), onOdmitnout, enabled = !zaneprazdneno)
         }
     }

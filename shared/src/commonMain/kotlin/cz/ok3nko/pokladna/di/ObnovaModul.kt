@@ -44,5 +44,5 @@ internal val obnovaModul = module {
         )
     }
     viewModel { ObnovaViewModel(get()) }
-    viewModel { ZaplaceneQrViewModel(get(), get(NAZEV_SCOPE_APLIKACE)) }
+    viewModel { ZaplaceneQrViewModel(get(), get(NAZEV_SCOPE_APLIKACE), getOrNull<Logger>()) }
 }

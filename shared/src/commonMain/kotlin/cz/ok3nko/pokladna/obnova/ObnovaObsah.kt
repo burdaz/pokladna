@@ -1,3 +1,5 @@
+@file:Suppress("MatchingDeclarationName") // obrazovka = třída akcí + composable
+
 package cz.ok3nko.pokladna.obnova
 
 import androidx.compose.foundation.clickable
@@ -67,6 +69,7 @@ import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.formaty.formatCas
 import cz.ok3nko.pokladna.ui.formaty.formatDatum
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** Akce obrazovky obnovy. */
@@ -95,7 +98,8 @@ fun ObnovaObsah(ui: ObnovaUi, akce: ObnovaAkce, modifier: Modifier = Modifier) {
     val rozmery = PokladnaTheme.rozmery
     Column(modifier = modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = rozmery.okraj)) {
         // za běhu výměny se z obrazovky odejít nedá
-        ObrazovkaHlavicka(stringResource(Res.string.restore_title), if (ui.stav is StavObnovy.Obnovuje) null else akce.onZpet)
+        val zpet = if (ui.stav is StavObnovy.Obnovuje) null else akce.onZpet
+        ObrazovkaHlavicka(stringResource(Res.string.restore_title), zpet)
         Column(
             modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
@@ -131,7 +135,7 @@ private fun Vyber(akce: ObnovaAkce, znovu: Boolean = false) {
 }
 
 @Composable
-private fun Prubeh(text: org.jetbrains.compose.resources.StringResource, onZrusit: (() -> Unit)?) {
+private fun Prubeh(text: StringResource, onZrusit: (() -> Unit)?) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -262,10 +266,12 @@ private fun Hotovo(v: VysledekObnovy, akce: ObnovaAkce) {
         style = MaterialTheme.typography.bodyLarge,
     )
     if (v.zaplaceneQr.isNotEmpty()) {
-        Text(stringResource(Res.string.restore_done_paid_qr, v.zaplaceneQr.size), style = MaterialTheme.typography.bodyLarge)
+        val text = stringResource(Res.string.restore_done_paid_qr, v.zaplaceneQr.size)
+        Text(text, style = MaterialTheme.typography.bodyLarge)
     }
     if (v.zahozenychKlicu > 0) {
-        Text(stringResource(Res.string.restore_done_dropped, v.zahozenychKlicu), style = MaterialTheme.typography.bodyMedium)
+        val text = stringResource(Res.string.restore_done_dropped, v.zahozenychKlicu)
+        Text(text, style = MaterialTheme.typography.bodyMedium)
     }
     Text(stringResource(Res.string.restore_done_next), style = MaterialTheme.typography.bodyLarge)
     PlnaAkce(stringResource(Res.string.restore_done_certificate), akce.onCertifikat)
