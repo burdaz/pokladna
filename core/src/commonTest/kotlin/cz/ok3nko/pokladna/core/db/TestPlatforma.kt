@@ -44,6 +44,12 @@ internal interface TestPlatforma {
      * to neumí (iOS), test se přeskočí.
      */
     fun porusCiziKlic(cestaDb: String): Boolean = false
+
+    /**
+     * Zapíše do DB v souboru [cestaDb] IBAN prodejce o 25 znacích při vypnuté kontrole CHECK (`ignore_check_constraints`
+     * platí jen na tomto spojení): `integrity_check` takový řádek hlásí. `false` = platforma to neumí (iOS).
+     */
+    fun porusCheck(cestaDb: String): Boolean = false
 }
 
 internal expect fun testovaciPlatforma(): TestPlatforma

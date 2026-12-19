@@ -48,6 +48,18 @@ internal actual fun testovaciPlatforma(): TestPlatforma = object : TestPlatforma
         }
         return true
     }
+
+    override fun porusCheck(cestaDb: String): Boolean {
+        java.sql.DriverManager.getConnection("jdbc:sqlite:$cestaDb").use { c ->
+            c.createStatement().use {
+                it.execute("PRAGMA ignore_check_constraints = ON")
+                it.execute("UPDATE prodejce SET iban = 'CZ' || '1234567890123456789012345'")
+                it.execute("PRAGMA ignore_check_constraints = OFF")
+                it.execute("PRAGMA journal_mode = DELETE")
+            }
+        }
+        return true
+    }
 }
 
 /** Oktalová práva (např. 0x1C0 = 0700) jako `rwx------`. */

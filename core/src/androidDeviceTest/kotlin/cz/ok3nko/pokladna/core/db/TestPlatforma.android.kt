@@ -57,4 +57,16 @@ internal actual fun testovaciPlatforma(): TestPlatforma = object : TestPlatforma
         }
         return true
     }
+
+    override fun porusCheck(cestaDb: String): Boolean {
+        val d = SQLiteDatabase.openDatabase(cestaDb, null, SQLiteDatabase.OPEN_READWRITE)
+        try {
+            d.rawQuery("PRAGMA ignore_check_constraints = ON", null).use { it.moveToFirst() }
+            d.execSQL("UPDATE prodejce SET iban = 'CZ' || '1234567890123456789012345'")
+            d.rawQuery("PRAGMA journal_mode = DELETE", null).use { it.moveToFirst() }
+        } finally {
+            d.close()
+        }
+        return true
+    }
 }

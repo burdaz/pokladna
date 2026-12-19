@@ -63,7 +63,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -355,24 +354,27 @@ class ObnovaProvozTest {
     }
 
     /**
-     * CHYBA (falešné odmítnutí, `validator_casy_trzba`): telefon měl při prodeji hodiny napřed, po opravě obsluha čas
-     * potvrdila a prodává dál. Tržba z budoucnosti je v evidenci natrvalo, takže se neobnoví **žádná** záloha, dokud
-     * skutečný čas tržbu nedožene (hodiny o rok napřed = rok bez obnovy). Totéž `casy_cislo`, `casy_pokus`,
-     * `casy_udalost`, `casy_ostatni`. Evidence přitom nese audit `NEVEROHODNY_CAS(potvrzeno;…)`.
+     * Telefon měl při prodeji hodiny napřed, po opravě obsluha čas potvrdila a prodává dál. Tržba z budoucnosti je
+     * v evidenci natrvalo; časy po záloze obnovu nezastaví, jen varují (rozhodnutí autora): záloha se vytvoří i obnoví,
+     * vytvoření ani náhled neodmítne a varování ukáže počet záznamů z budoucnosti.
      */
-    @Ignore
     @Test
     fun trzbaVBudoucnostiPoPotvrzeniCasu() = sCore { a ->
         val o = Otevirac(a)
         val c = o.posHodinyZpet()
-        c.obnovitelna(o.hodiny.cas, "tržba o den v budoucnosti")
+        val z = c.vytvorNeboNull() ?: return@sCore
+        val pri = assertNotNull(z.varovani?.casy, "vytvoření zálohy má varovat před časy z budoucnosti")
+        assertTrue(pri.pocet > 0)
+        val (v, novy) = nactiDoNovehoTelefonu(z.bajty, c.prostredi, cas = o.hodiny.cas)
+        platforma.smaz(novy)
+        val n = assertIs<ObnovaVysledek.Ok<NahledObnovy>>(v, "časy z budoucnosti obnovu nezastaví").hodnota
+        assertNotNull(n.varovaniCasu, "náhled má varovat před časy z budoucnosti")
     }
 
     /**
-     * CHYBA (falešné odmítnutí, `validator_dat_prij`): hodiny telefonu byly při odeslání pozadu o víc než 24 h. FS
-     * tržbu přijala a `dat_prij` je správný čas; pokus je neměnný, takže se **nikdy** neobnoví žádná pozdější záloha.
+     * Hodiny telefonu byly při odeslání pozadu o víc než 24 h: FS tržbu přijala a `dat_prij` je správný čas, tedy
+     * po zálože. Obnova projde s varováním (dříve falešné odmítnutí `dat_prij`).
      */
-    @Ignore
     @Test
     fun hodinyPozaduOViceNezDenPriPrijeti() = sCore { a ->
         val f = FrontaTest(a)
@@ -381,6 +383,7 @@ class ObnovaProvozTest {
         c.odesli()
         assertEquals(listOf("POTVRZENA"), c.stavyTrzeb())
         f.hodiny.posun(2 * 86_400)
-        c.obnovitelna(f.hodiny.cas, "dat_prij o dva dny po odeslání")
+        val n = c.obnovitelna(f.hodiny.cas, "dat_prij o dva dny po odeslání") ?: return@sCore
+        assertNotNull(n.varovaniCasu, "dat_prij po záloze se ukáže jako varování")
     }
 }
