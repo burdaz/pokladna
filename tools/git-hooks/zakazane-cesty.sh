@@ -37,6 +37,11 @@ zakazana_cesta() {
       echo "Databáze SQLite (může obsahovat tržby a údaje prodejce)"
       rc=1
       ;;
+    # export CSV z aplikace (docs/40 kap. 6.5): EIČ, položky, částky a časy prodejů
+    pokladna_*.csv|*/pokladna_*.csv)
+      echo "Export CSV z aplikace (osobní údaje a tržby)"
+      rc=1
+      ;;
   esac
   shopt -u nocasematch
   return $rc

@@ -76,6 +76,10 @@ data object Uzaverky
 @Serializable
 data class DetailUzaverky(val id: Long, val nova: Boolean = false)
 
+/** Export dat (docs/40 kap. 4); [rok] = rok ke zvýraznění (odkaz z připomenutí). V argumentech jen rok, nikdy URI. */
+@Serializable
+data class Export(val rok: Int? = null)
+
 /** Jen v ladicím buildu – v release se trasa do grafu vůbec nepřidá (R22). */
 @Serializable
 data object Diagnostika

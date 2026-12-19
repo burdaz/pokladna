@@ -1,0 +1,64 @@
+package cz.ok3nko.pokladna.export
+
+import io.github.vinceglb.filekit.PlatformFile
+
+/** Nejvyšší velikost souboru, který se čte zpět k ověření (64 MiB, docs/35 kap. 7.7). */
+const val LIMIT_64_MIB: Int = 64 * 1024 * 1024
+
+/** Typ chyby implementací bez podpory souborů (iOS stub). */
+const val TYP_NEPODPOROVANO: String = "Nepodporovano"
+
+/** Výsledek zápisu a kopie pro sdílení. Texty výjimek, URI ani cesty se do výsledků nedostanou (jen typ). */
+sealed interface VysledekSouboru {
+    /** [cesta] je vyplněná jen u kopie pro sdílení. */
+    class Ok(val cesta: String? = null) : VysledekSouboru {
+        override fun toString() = "VysledekSouboru.Ok"
+    }
+
+    /** Cíl nebo zdroj není povolený `content://` s cizí authority (bez I/O). */
+    data object NeplatnyCil : VysledekSouboru
+
+    /** Název neodpovídá žádnému vzoru `NazvyExportu`. */
+    data object NeplatnyNazev : VysledekSouboru
+
+    /** [typ] je jen `simpleName` výjimky (`Nepodporovano` na iOS). */
+    data class Chyba(val typ: String) : VysledekSouboru
+}
+
+/** Výsledek zpětného čtení. */
+sealed interface CteniSouboru {
+    class Ok(val bajty: ByteArray) : CteniSouboru {
+        override fun toString() = "CteniSouboru.Ok"
+    }
+
+    /** Soubor je delší než limit (čtení se zastavilo na limit + 1 B). */
+    data object PrilisVelky : CteniSouboru
+
+    data object NeplatnyCil : CteniSouboru
+
+    data class Chyba(val typ: String) : CteniSouboru
+}
+
+/**
+ * Jediné místo zápisu, čtení a mazání souborů exportu v `shared` (docs/40 kap. 6.3; výjimka Z12/Z12b jen pro
+ * Android implementaci). Nic z toho se neloguje kromě typu výjimky.
+ */
+interface SouboryExportu {
+    /** Android: jen `content://` s cizí authority; `openOutputStream(uri, "wt")`, ústup na `"w"` se zalogovaným typem. */
+    suspend fun zapis(cil: PlatformFile, bajty: ByteArray): VysledekSouboru
+
+    /** Po blocích s vlastním počítadlem, nejvýš [limit] + 1 B; víc = [CteniSouboru.PrilisVelky]. */
+    suspend fun precti(zdroj: PlatformFile, limit: Int = LIMIT_64_MIB): CteniSouboru
+
+    /** Kopie ve vlastním adresáři; název ověřený `NazvyExportu.jePlatny`; před zápisem [uklid]. */
+    suspend fun kopieProSdileni(nazev: String, bajty: ByteArray): VysledekSouboru
+
+    /** Smaže jen soubory (`isFile`) s platným názvem exportu (i `.tmp`) starší 24 h; bez rekurze. */
+    suspend fun uklid()
+}
+
+/** Přípona názvu souboru bez tečky (pro systémový výběr umístění; nikde natvrdo `csv`, docs/41 E2). */
+fun priponaNazvu(nazev: String): String = nazev.substringAfterLast('.', "")
+
+/** Název bez přípony (návrh názvu pro systémový výběr). */
+fun nazevBezPripony(nazev: String): String = nazev.substringBeforeLast('.')

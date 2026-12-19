@@ -1,0 +1,215 @@
+package cz.ok3nko.pokladna.export
+
+import co.touchlab.kermit.Logger
+import cz.ok3nko.pokladna.core.export.CilExportu
+import cz.ok3nko.pokladna.core.export.ExportVysledek
+import cz.ok3nko.pokladna.core.export.NazvyExportu
+import cz.ok3nko.pokladna.jadro.Jadro
+import cz.ok3nko.pokladna.jadro.StavJadra
+import cz.ok3nko.pokladna.jadro.ZdrojJadra
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
+
+/** Připravený soubor: [prikaz] může být doplněný (id založeného exportu), [stav] je krátký textový stav (docs/41 E6). */
+class PripravenySoubor(
+    val nazev: String,
+    val bajty: ByteArray,
+    val prikaz: PrikazExportu,
+    val stav: String? = null,
+) {
+    override fun toString() = "PripravenySoubor"
+}
+
+sealed interface VysledekPripravy {
+    class Ok(val soubor: PripravenySoubor) : VysledekPripravy {
+        override fun toString() = "VysledekPripravy.Ok"
+    }
+
+    data class Chyba(val chyba: ChybaToku) : VysledekPripravy
+}
+
+sealed interface VysledekKontroly {
+    data class Ok(val vysledek: VysledekToku) : VysledekKontroly
+
+    data class Chyba(val chyba: ChybaToku) : VysledekKontroly
+}
+
+/**
+ * Co se děje s konkrétním příkazem (docs/41 E3–E5): `TokUlozeni` nezná `Export` ani `core`, jen tuto operaci.
+ * Implementace pro další druhy (záloha) přidá vlastní větve; limit čtení, kontrolu a potvrzení sdílení určuje
+ * příkaz, ne obecný tok.
+ */
+interface OperaceExportu {
+    /** Nejvyšší velikost zpětně čteného souboru příkazu (E3). */
+    fun limitCteni(prikaz: PrikazExportu): Int = LIMIT_64_MIB
+
+    /**
+     * Vygeneruje obsah do paměti. [predchoziStav] je [PripravenySoubor.stav] poslední přípravy (po smrti procesu
+     * smí příprava dát jiný obsah, E7). Nezakládá nic, co už příkaz nese (id exportu).
+     */
+    suspend fun priprav(prikaz: PrikazExportu, predchoziStav: String?): VysledekPripravy
+
+    /** Po zpětném čtení: [nacteno] a [zapsanoDelka] (délka zapsaná do cíle). */
+    suspend fun zkontroluj(prikaz: PrikazExportu, nacteno: ByteArray, zapsanoDelka: Int): VysledekKontroly
+
+    /** Má se po sdílení zeptat „Uložili jste soubor mimo telefon?“ (E5). */
+    fun sdileniPotvrzuje(prikaz: PrikazExportu): Boolean
+
+    /** Odpověď „Ano“ na kartě po sdílení; `null` = hotovo. */
+    suspend fun potvrdSdileni(prikaz: PrikazExportu): ChybaToku?
+}
+
+/** Paměťový cíl zápisu `core` (volá se postupně po částech, na jednom vlákně). */
+internal class PametovyCil : CilExportu {
+    private var data = ByteArray(POCATECNI)
+    private var delka = 0
+
+    override fun zapis(bajty: ByteArray, od: Int, delka: Int) {
+        if (this.delka + delka > data.size) {
+            data = data.copyOf(maxOf(data.size * 2, this.delka + delka))
+        }
+        bajty.copyInto(data, this.delka, od, od + delka)
+        this.delka += delka
+    }
+
+    fun naPole(): ByteArray = data.copyOf(delka)
+
+    private companion object {
+        const val POCATECNI = 64 * 1024
+    }
+}
+
+/** [OperaceExportu] nad `Jadro.export` (docs/40 kap. 4.2, 4.7). */
+class OperaceExportuCore(
+    private val zdroj: ZdrojJadra,
+    private val logger: Logger? = null,
+    private val generovani: CoroutineDispatcher = Dispatchers.Default,
+) : OperaceExportu {
+    private fun jadro(): Jadro? = (zdroj.stav.value as? StavJadra.Otevreno)?.jadro
+
+    override suspend fun priprav(prikaz: PrikazExportu, predchoziStav: String?): VysledekPripravy {
+        val j = jadro() ?: return VysledekPripravy.Chyba(ChybaToku.DbNedostupna)
+        return bezpecne("priprav", VysledekPripravy.Chyba(ChybaToku.Neocekavana) as VysledekPripravy) {
+            withContext(generovani) {
+                when (prikaz) {
+                    is PrikazExportu.Rocni -> pripravRocni(j, prikaz)
+                    is PrikazExportu.RocniNeuplny -> {
+                        val cil = PametovyCil()
+                        j.export.zapisRocniNeuplny(prikaz.rok, cil).naPripravu(
+                            NazvyExportu.rocniNeuplny(j.prostredi, prikaz.rok),
+                            cil,
+                            prikaz,
+                        )
+                    }
+
+                    PrikazExportu.Uzaverky -> {
+                        val cil = PametovyCil()
+                        j.export.zapisUzaverky(null, null, cil).naPripravu(
+                            NazvyExportu.uzaverky(j.prostredi, null, null),
+                            cil,
+                            prikaz,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun pripravRocni(j: Jadro, prikaz: PrikazExportu.Rocni): VysledekPripravy {
+        val id = prikaz.exportId ?: when (val z = j.export.zalozRocni(prikaz.rok)) {
+            is ExportVysledek.Ok -> z.hodnota.id
+            else -> return VysledekPripravy.Chyba(z.naChybu())
+        }
+        val cil = PametovyCil()
+        return when (val z = j.export.zapisRocni(id, cil)) {
+            is ExportVysledek.Ok -> {
+                val novy = PrikazExportu.Rocni(prikaz.rok, id)
+                VysledekPripravy.Ok(PripravenySoubor(z.hodnota.nazevSouboru, cil.naPole(), novy))
+            }
+
+            else -> VysledekPripravy.Chyba(z.naChybu())
+        }
+    }
+
+    private fun ExportVysledek<Unit>.naPripravu(
+        nazev: String,
+        cil: PametovyCil,
+        prikaz: PrikazExportu,
+    ): VysledekPripravy = when (this) {
+        is ExportVysledek.Ok -> VysledekPripravy.Ok(PripravenySoubor(nazev, cil.naPole(), prikaz))
+        else -> VysledekPripravy.Chyba(naChybu())
+    }
+
+    override suspend fun zkontroluj(prikaz: PrikazExportu, nacteno: ByteArray, zapsanoDelka: Int): VysledekKontroly {
+        if (prikaz !is PrikazExportu.Rocni) {
+            return if (nacteno.size == zapsanoDelka) {
+                VysledekKontroly.Ok(VysledekToku.Ulozeno)
+            } else {
+                VysledekKontroly.Chyba(ChybaToku.Zbytek)
+            }
+        }
+        val id = prikaz.exportId ?: return VysledekKontroly.Chyba(ChybaToku.ChybaProgramu)
+        val j = jadro() ?: return VysledekKontroly.Chyba(ChybaToku.DbNedostupna)
+        return bezpecne("overUlozeny", VysledekKontroly.Chyba(ChybaToku.Neocekavana)) {
+            when (val v = j.export.overUlozeny(id, nacteno)) {
+                is ExportVysledek.Ok -> {
+                    val otisk8 = v.hodnota.otisk.orEmpty().take(OTISK_ZNAKU)
+                    VysledekKontroly.Ok(VysledekToku.Overeno(prikaz.rok, otisk8))
+                }
+
+                is ExportVysledek.NekonzistentniExport -> VysledekKontroly.Chyba(ChybaToku.UlozenyNeodpovida)
+                is ExportVysledek.PrilisVelky -> VysledekKontroly.Chyba(ChybaToku.PrilisVelkyPriOvereni)
+                else -> VysledekKontroly.Chyba(v.naChybu())
+            }
+        }
+    }
+
+    override fun sdileniPotvrzuje(prikaz: PrikazExportu): Boolean = prikaz is PrikazExportu.Rocni
+
+    override suspend fun potvrdSdileni(prikaz: PrikazExportu): ChybaToku? {
+        if (prikaz !is PrikazExportu.Rocni) return null
+        val id = prikaz.exportId ?: return ChybaToku.ChybaProgramu
+        val j = jadro() ?: return ChybaToku.DbNedostupna
+        return bezpecne("potvrd", ChybaToku.Neocekavana as ChybaToku?) {
+            when (val r = j.export.potvrd(id)) {
+                is ExportVysledek.Ok -> null
+                else -> r.naChybu()
+            }
+        }
+    }
+
+    /** Výjimka z `core` (chyba programu) nesmí shodit aplikaci; do logu jen `simpleName`, výsledek je [pad]. */
+    private suspend fun <T> bezpecne(operace: String, pad: T, blok: suspend () -> T): T = try {
+        blok()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        val typ = e::class.simpleName ?: "Exception"
+        logger?.w { "export $operace vyjimka=$typ" }
+        pad
+    }
+
+    private companion object {
+        const val OTISK_ZNAKU = 8
+    }
+}
+
+/** Mapování negativních větví `ExportVysledek` (docs/40 kap. 4.7). */
+internal fun ExportVysledek<*>.naChybu(): ChybaToku = when (this) {
+    is ExportVysledek.Ok -> ChybaToku.ChybaProgramu
+    ExportVysledek.Neexistuje -> ChybaToku.Neexistuje
+    is ExportVysledek.NeniUplny -> ChybaToku.NeniUplny(prekazky)
+    ExportVysledek.Zastaraly -> ChybaToku.Zastaraly
+    ExportVysledek.NeplatneObdobi -> ChybaToku.ChybaProgramu
+    ExportVysledek.PrilisVelky -> ChybaToku.PrilisVelky
+    ExportVysledek.NekonzistentniExport -> ChybaToku.ObsahSeZmenil
+    is ExportVysledek.NekonzistentniRada -> ChybaToku.NekonzistentniRada(rok, z)
+    is ExportVysledek.NekonzistentniData -> ChybaToku.NekonzistentniData
+    ExportVysledek.ChybaZapisu -> ChybaToku.Priprava
+    ExportVysledek.JenOvereni -> ChybaToku.JenOvereni
+    ExportVysledek.NeverohodnyCas -> ChybaToku.NeverohodnyCas
+    is ExportVysledek.DbNedostupna -> ChybaToku.DbNedostupna
+    is ExportVysledek.Chyba -> ChybaToku.Neocekavana
+}

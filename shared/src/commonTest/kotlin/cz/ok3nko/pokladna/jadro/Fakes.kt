@@ -657,6 +657,7 @@ class FakeJadro(
     override val overeni: FakeOvereni = FakeOvereni(),
     override val historie: FakeHistorie = FakeHistorie(fronta),
     override val uzaverky: FakeUzaverky = FakeUzaverky(),
+    override val export: FakeExport = FakeExport(),
 ) : Jadro {
     override var prostredi: EetEnvironment = EetEnvironment.PLAYGROUND
     val casFlow = MutableStateFlow(StavCasu.NEOVERENO)

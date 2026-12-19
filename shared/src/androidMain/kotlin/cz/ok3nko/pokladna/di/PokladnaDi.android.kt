@@ -7,6 +7,8 @@ import cz.ok3nko.pokladna.cas.modulNastaveniCasu
 import cz.ok3nko.pokladna.core.db.ulozisteDb
 import cz.ok3nko.pokladna.core.platform.systemoveHodiny
 import cz.ok3nko.pokladna.core.platform.zarizeniTrezor
+import cz.ok3nko.pokladna.export.SouboryExportu
+import cz.ok3nko.pokladna.export.SouboryExportuAndroid
 import cz.ok3nko.pokladna.log.inicializujLogovani
 import cz.ok3nko.pokladna.pozadi.NotifikaceEvidence
 import cz.ok3nko.pokladna.pozadi.PlanovacWorkManager
@@ -32,6 +34,7 @@ fun startPokladnaDi(app: Application, dodatecneModuly: List<Module> = emptyList(
         platformniModul = { stav, logovani ->
             module {
                 single<Context> { app }
+                single<SouboryExportu> { SouboryExportuAndroid.pro(app, logovani?.logger) }
                 if (logovani != null) {
                     single { logovani }
                     single { logovani.logger }
