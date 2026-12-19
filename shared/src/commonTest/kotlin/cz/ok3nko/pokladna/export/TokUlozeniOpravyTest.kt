@@ -8,7 +8,6 @@ import cz.ok3nko.pokladna.core.testovani.JenProTesty
 import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
 import cz.ok3nko.pokladna.jadro.testVm
-import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -55,7 +54,7 @@ class TokUlozeniOpravyTest {
     }
 
     private val rocni = PrikazExportu.Rocni(2027, null)
-    private val soubor = PlatformFile("x")
+    private val soubor = TestoveUmisteni
 
     private fun T.doVyberu(prikaz: PrikazExportu = rocni) {
         tok.zahaj(prikaz, CilAkce.ULOZIT)

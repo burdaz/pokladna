@@ -35,7 +35,7 @@ fun ExportRoute(
     val launcher = rememberFileSaverLauncher(
         dialogSettings = FileKitDialogSettings.createDefault(),
         onError = { viewModel.tok.umisteniVybrano(null) },
-        onResult = { soubor: PlatformFile? -> viewModel.tok.umisteniVybrano(soubor) },
+        onResult = { soubor: PlatformFile? -> viewModel.tok.umisteniVybrano(soubor?.let(::UmisteniFileKit)) },
     )
     LaunchedEffect(tok) {
         val s = tok

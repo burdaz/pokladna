@@ -16,7 +16,6 @@ import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
 import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.prostredi.ZachytLogu
-import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlin.test.Test
@@ -168,7 +167,7 @@ class ExportViewModelTest {
         s.vm.uloz(2027, CilAkce.ULOZIT)
         s.vm.tok.pokracuj()
         s.vm.tok.launcherSpusten()
-        s.vm.tok.umisteniVybrano(PlatformFile("x"))
+        s.vm.tok.umisteniVybrano(TestoveUmisteni)
         assertIs<StavToku.Hotovo>(s.vm.tok.stav.value)
         // roky: první načtení + po dokončení toku
         assertEquals(2, s.j.export.volani.count { it == "roky" })
@@ -181,7 +180,7 @@ class ExportViewModelTest {
         s.vm.ulozNeuplny(2027)
         s.vm.tok.pokracuj()
         s.vm.tok.launcherSpusten()
-        s.vm.tok.umisteniVybrano(PlatformFile("x"))
+        s.vm.tok.umisteniVybrano(TestoveUmisteni)
         assertIs<StavToku.Chyba>(s.vm.tok.stav.value)
         s.vm.zkusitZnovuTok()
         assertEquals(PrikazExportu.RocniNeuplny(2027), assertIs<StavToku.PotvrditUdaje>(s.vm.tok.stav.value).prikaz)
