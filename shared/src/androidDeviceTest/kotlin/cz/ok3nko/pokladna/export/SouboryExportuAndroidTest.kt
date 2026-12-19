@@ -100,7 +100,7 @@ class SouboryExportuAndroidTest {
     private val uriTest: Uri = Uri.parse("content://$AUTHORITY_TEST/soubor")
 
     @Test
-    fun wtZkratiNaTestovacimProvideru() = runBlocking {
+    fun wtZkratiNaTestovacimProvideru() = runBlocking<Unit> {
         val s = soubory(otevirakSouboru(wt = true))
         val dlouhy = ByteArray(1_000) { 7 }
         val kratky = ByteArray(10) { 1 }
@@ -111,7 +111,7 @@ class SouboryExportuAndroidTest {
     }
 
     @Test
-    fun wtZkratiProtiMediaStoreDownloads() = runBlocking {
+    fun wtZkratiProtiMediaStoreDownloads() = runBlocking<Unit> {
         val hodnoty = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, "pokladna_TEST_2027_e1_v1_${System.nanoTime()}.csv")
             put(MediaStore.Downloads.MIME_TYPE, "text/csv")
@@ -127,7 +127,7 @@ class SouboryExportuAndroidTest {
     }
 
     @Test
-    fun providerBezWtUstoupiNaWAZbytekOdhaliCteni() = runBlocking {
+    fun providerBezWtUstoupiNaWAZbytekOdhaliCteni() = runBlocking<Unit> {
         val s = soubory(otevirakSouboru(wt = false))
         val dlouhy = ByteArray(1_000) { 7 }
         val kratky = ByteArray(10) { 1 }
@@ -144,7 +144,7 @@ class SouboryExportuAndroidTest {
 
     /** Odmítnutí `"wt"` hlásí provideři různými výjimkami; ústup na `"w"` a záznam typu platí pro každou. */
     @Test
-    fun ustupNaWPoKazdeVyjimceRezimu() = runBlocking {
+    fun ustupNaWPoKazdeVyjimceRezimu() = runBlocking<Unit> {
         val vyjimky = listOf(
             IllegalArgumentException("content://tajne"),
             UnsupportedOperationException("content://tajne"),
@@ -172,7 +172,7 @@ class SouboryExportuAndroidTest {
 
     /** Selhání otevření, zápisu i zavření proudu je chyba, nikdy `Ok`; do logu jen typ. */
     @Test
-    fun selhaniProuduJeChybaSTypem() = runBlocking {
+    fun selhaniProuduJeChybaSTypem() = runBlocking<Unit> {
         fun otevirak(vystup: () -> OutputStream?, vstup: () -> InputStream?) = object : OtevirakObsahu {
             override fun vystup(uri: Uri, rezim: String) = vystup()
 
@@ -195,7 +195,7 @@ class SouboryExportuAndroidTest {
     }
 
     @Test
-    fun fileAVlastniAuthorityJeNeplatnyCilBezIo() = runBlocking {
+    fun fileAVlastniAuthorityJeNeplatnyCilBezIo() = runBlocking<Unit> {
         val bezIo = object : OtevirakObsahu {
             override fun vystup(uri: Uri, rezim: String): OutputStream? = error("I/O nad odmítnutým cílem")
 
@@ -230,13 +230,24 @@ class SouboryExportuAndroidTest {
      */
     @Ignore
     @Test
-    fun vlastniAuthoritySPredponouUzivateleJeNeplatnyCil() = runBlocking {
+    fun vlastniAuthoritySPredponouUzivateleJeNeplatnyCil() = runBlocking<Unit> {
+        // důkaz, že systém předponu odstraní: zápis přes `0@media` dorazí do téhož souboru
+        val hodnoty = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, "pokladna_TEST_predpona_${System.nanoTime()}.csv")
+            put(MediaStore.Downloads.MIME_TYPE, "text/csv")
+        }
+        val media = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, hodnoty)!!
+        vytvoreneUri += media
+        val sPredponou = media.buildUpon().encodedAuthority("0@${media.authority}").build()
+        assertIs<VysledekSouboru.Ok>(soubory().zapis(pf(sPredponou), byteArrayOf(5)))
+        assertEquals(1, assertIs<CteniSouboru.Ok>(soubory().precti(pf(media))).bajty.size)
+
         val uri = Uri.parse("content://0@${ctx.packageName}.filekit/export-csv/x.csv")
         assertEquals(VysledekSouboru.NeplatnyCil, soubory(otevirakSouboru(wt = true)).zapis(pf(uri), byteArrayOf(1)))
     }
 
     @Test
-    fun readLimitAPlusJedenBajt() = runBlocking {
+    fun readLimitAPlusJedenBajt() = runBlocking<Unit> {
         val s = soubory(otevirakSouboru(wt = true))
         tmpSoubor.writeBytes(ByteArray(100) { 3 })
         assertEquals(CteniSouboru.PrilisVelky, s.precti(pf(uriTest), limit = 99))
@@ -249,7 +260,7 @@ class SouboryExportuAndroidTest {
      * limitem a proud zavře.
      */
     @Test
-    fun cteniNekonecnehoZdrojeSeZastaviPodlePocitadla() = runBlocking {
+    fun cteniNekonecnehoZdrojeSeZastaviPodlePocitadla() = runBlocking<Unit> {
         val limit = 200_000
         var vydano = 0L
         var zavreno = false
@@ -279,7 +290,7 @@ class SouboryExportuAndroidTest {
     }
 
     @Test
-    fun kopiePrepiseStarouAPredZapisemUklidi() = runBlocking {
+    fun kopiePrepiseStarouAPredZapisemUklidi() = runBlocking<Unit> {
         val s = soubory()
         adresar.mkdirs()
         val staraKopie = File(adresar, "pokladna_TEST_2027_e1_v1.csv").apply {
@@ -299,7 +310,7 @@ class SouboryExportuAndroidTest {
     }
 
     @Test
-    fun uklidBezAdresareANaHranici24h() = runBlocking {
+    fun uklidBezAdresareANaHranici24h() = runBlocking<Unit> {
         val ted = 2_000_000_000L
         val s = soubory(ted = { ted })
         s.uklid() // adresář ještě neexistuje
@@ -320,7 +331,7 @@ class SouboryExportuAndroidTest {
     }
 
     @Test
-    fun kopieJenVAdresariAOdmitneNeplatnyNazev() = runBlocking {
+    fun kopieJenVAdresariAOdmitneNeplatnyNazev() = runBlocking<Unit> {
         val s = soubory()
         val nazev = "pokladna_TEST_2027_e11_v1.csv"
         val r = assertIs<VysledekSouboru.Ok>(s.kopieProSdileni(nazev, "a;b\n".encodeToByteArray()))
@@ -336,7 +347,7 @@ class SouboryExportuAndroidTest {
     }
 
     @Test
-    fun uklidJenSouboryPlatnehoNazvuStarsiNez24hBezRekurze() = runBlocking {
+    fun uklidJenSouboryPlatnehoNazvuStarsiNez24hBezRekurze() = runBlocking<Unit> {
         val ted = 2_000_000_000L
         adresar.mkdirs()
         val stare = (ted - 25 * 3600) * 1000
