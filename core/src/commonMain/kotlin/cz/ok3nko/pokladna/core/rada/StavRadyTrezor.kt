@@ -17,6 +17,7 @@ import cz.ok3nko.pokladna.core.platform.Trezor
 import cz.ok3nko.pokladna.core.zarizeni.KrokZarizeni
 import cz.ok3nko.pokladna.core.zarizeni.OperaceTrezoru
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -111,7 +112,18 @@ internal class StavRadyTrezor(
         if (abs(datPrijS - ted()) > MEZ_CASU_FS_S + REZERVA_CASU_FS_S) return
         if (PragueTime.rok(datPrijS) !in KontrolaHodin.ROK_MIN..KontrolaHodin.ROK_MAX) return
         casFsMax(datPrijS)
-        posledniZapisCasu = scope.launch { zapisy.withLock { zapisCasu() } }
+        spustZapis({ posledniZapisCasu = it }) { zapisCasu() }
+    }
+
+    /**
+     * Spustí zápis do trezoru (jeden naráz). Úloha se předá do [zverejni] **dřív, než se spustí**: poslední zveřejněná
+     * proto čte až po všech dřívějších změnách hodnoty v paměti a [dokonci] stačí počkat na ni. Při přiřazení až po
+     * spuštění mohla souběžná pomalejší změna přepsat odkaz na úlohu s vyšší hodnotou a zavření by na ni nepočkalo.
+     */
+    private fun spustZapis(zverejni: (Job) -> Unit, zapis: suspend () -> Unit) {
+        val uloha = scope.launch(start = CoroutineStart.LAZY) { zapisy.withLock { zapis() } }
+        zverejni(uloha)
+        uloha.start()
     }
 
     private suspend fun zapisCasu() {
@@ -285,7 +297,7 @@ internal class StavRadyTrezor(
             cteni.unlock()
         }
         // varianta A (autor): maxima z paměti TOHOTO běhu (nikdy z DB) jsou už v `cekajici`; zapsat do nového souboru
-        if (vysledek == OpravaTrezoru.Ok) posledniZapis = scope.launch { zapisy.withLock { zapisCekajici() } }
+        if (vysledek == OpravaTrezoru.Ok) spustZapis({ posledniZapis = it }) { zapisCekajici() }
         return vysledek
     }
 
@@ -437,7 +449,7 @@ internal class StavRadyTrezor(
         val k = s.rok to s.z
         vBehu = vBehu + (k to maxOf(s.posledni, vBehu[k] ?: 0))
         cekajici.update { m -> m + (k to maxOf(s.posledni, m[k] ?: 0)) }
-        posledniZapis = scope.launch { zapisy.withLock { zapisCekajici() } }
+        spustZapis({ posledniZapis = it }) { zapisCekajici() }
     }
 
     private suspend fun zapisCekajici() {
