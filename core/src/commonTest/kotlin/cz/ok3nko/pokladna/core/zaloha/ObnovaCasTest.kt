@@ -4,17 +4,21 @@ import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.db.Otevirac
 import cz.ok3nko.pokladna.core.db.dotazLong
+import cz.ok3nko.pokladna.core.db.h
 import cz.ok3nko.pokladna.core.db.platforma
 import cz.ok3nko.pokladna.core.db.pripravDb
 import cz.ok3nko.pokladna.core.db.sCore
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.platform.FakeHodiny
+import cz.ok3nko.pokladna.core.uzaverka.NavrhUzaverky
+import cz.ok3nko.pokladna.core.uzaverka.UzaverkaVysledek
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Co po obnově ze zálohy patří starému telefonu (docs/43 kap. 2.4): potvrzení času a počítadla poruch rozhoduje `id`
@@ -74,7 +78,13 @@ class ObnovaCasTest {
                 val q = c.db.udalostQueries
                 assertNull(q.posledniTypuSPrefixem(TypUdalosti.NEVEROHODNY_CAS, "potvrzeno;").executeAsOneOrNull())
                 assertEquals(0L, q.pocetTypuSDetailemOd(TypUdalosti.TREZOR_NEDOSTUPNY, trezorDetail, 0).executeAsOne())
-                assertEquals(0L, c.db.trzbaQueries.souhrnCeka(tedNovy[0]).executeAsOne().po24h)
+                // lhůty R7 se po obnově počítají jen od `dat_trzby` (jako před obnovou), `po48h` ≤ `po24h`
+                val souhrn = c.db.trzbaQueries.souhrnCeka(tedNovy[0]).executeAsOne()
+                assertEquals(pred.po24h, souhrn.po24h)
+                assertTrue(souhrn.po48h <= souhrn.po24h)
+                // uzávěrka po obnově s tržbami staršími 48 h projde (CHECK `po48h ≤ po24h`)
+                val navrh = assertIs<UzaverkaVysledek.Ok<NavrhUzaverky>>(c.uzaverky.navrh(0.seconds)).hodnota
+                assertIs<UzaverkaVysledek.Ok<*>>(c.uzaverky.uzavri(navrh, h(100_000), h(50_000)))
                 assertEquals(0L, c.driver.dotazLong("SELECT count(*) FROM trzba WHERE dalsi_pokus_po IS NOT NULL"))
                 assertEquals(0L, c.driver.dotazLong("SELECT count(*) FROM sqlite_stat1"))
                 assertNotNull(q.idPosledniObnovy().executeAsOne().takeIf { it > 0 }, "audit obnovy je v evidenci")
