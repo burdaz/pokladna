@@ -146,6 +146,7 @@ class PoruchyOtevreniTest {
      * evidencí, nebo (porucha až po commitu migrace) ve verzi 2 s platným snímkem. Další otevření bez
      * poruchy → verze 2, **právě jeden** snímek `v1` se stejnou evidencí a jedna `udalost(MIGRACE)`.
      */
+    @Suppress("CyclomaticComplexMethod") // výčet tolerovaných operací při jednorázové poruše
     @Test
     fun snimekPoruchaNaKazdeOperaci() = sCore { adresar ->
         val v2 =
@@ -174,7 +175,13 @@ class PoruchyOtevreniTest {
                 // Porucha čtení záznamu neshody (po migraci) otevření nezastaví: audit se přeskočí (docs/32 kap. 5.3)
                 val operace = porucha.operace[k - 1]
                 val cteniZaznamu = "ctiSmazatelny" in operace && "neshoda-schematu" in operace
-                assertTrue(platforma.nazev.startsWith("Android") || cteniZaznamu, "k=$k ($operace): $r1")
+                // úklid `pred-obnovou` po úspěšném otevření (`existuje` DB, pak výpis) chybu polyká a otevření nezastaví
+                val uklidPoOtevreni = (operace == "existuje ${pg.nazev}" || operace.startsWith("vypis")) &&
+                    porucha.operace.drop(k).all { it.startsWith("vypis") }
+                assertTrue(
+                    platforma.nazev.startsWith("Android") || cteniZaznamu || uklidPoOtevreni,
+                    "k=$k ($operace): $r1",
+                )
                 assertEquals(
                     listOf(UpozorneniPriOtevreni.Migrace(1, 2, pg.snimek(1, 1).nazev)),
                     r1.upozorneni.filterIsInstance<UpozorneniPriOtevreni.Migrace>(),
