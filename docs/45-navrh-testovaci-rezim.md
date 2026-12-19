@@ -178,7 +178,7 @@ Testovací QR obsahuje platný IBAN a `TEST` jen ve zprávě (`Spayd.kt:83–92`
 
 ### 3.7 Záloha a obnova
 
-Zkušební data se **nezálohují** a obnova je jen v ostrém procesu. (T3: ve zkušebním grafu zapojit `ObnovaPristupNepodporovana`; `obnovaModul` dnes obnovu nabízí každému grafu s povoleným prostředím.) PG zálohu produkce odmítá už podle `43` kap. 3.1. Zkouška se souborů `pokladna-produkce.*` nedotýká, rozdělaná obnova ji proto nijak neovlivní a naopak.
+Zkušební data se **nezálohují** a obnova je jen v ostrém procesu. PG zálohu produkce odmítá už podle `43` kap. 3.1. Zkouška se souborů `pokladna-produkce.*` nedotýká, rozdělaná obnova ji proto nijak neovlivní a naopak.
 
 ### 3.8 iOS (výhled)
 
@@ -220,7 +220,7 @@ Vstup do režimu se otevře až v posledním PR; vydání mezi nimi nic nezměn�
 - Zkoušku jde spustit jen v release APK na emulátoru; vzhled přes preview.
 - **T1 ověřeno 19. 12. 2026** na emulátoru (Android 17, vydané sestavení s dočasným spouštěčem): prodej hotově i QR, historie, test spojení odmítnutý, konec po zabití a zavření z přehledu, nová zkouška čistá. Počítadla sítě aplikace od instalace **nula** (kontrolně u Chromu provoz vidí). `network capture` emulátoru provoz přes Wi-Fi nezachytí, jako důkaz ho nepoužívat.
 - **Aktualizace z v0.1.0 ověřena tamtéž** (obě verze podepsané ladicím klíčem): ladicí sestavení – tržba uložená bez sítě ve v0.1.0 po aktualizaci zůstala a odeslala ji práce na pozadí; vydané sestavení – ostrá DB založená ve v0.1.0 se otevřela bez upozornění i s běžící zkouškou vedle.
-- **Pro T2:** `UzaverkaSoucty.kt:185` má natvrdo `test = false`, ve zkoušce by ukázal ostrý text fronty. Ve zkoušce skrýt i kartu a nabídku zálohy (#128) a řádek a žádost o oznámení (#127); zkušební proces má jen vlastní DB, k ostré se nedostane ani přes ně. **Povinně:** účtenka (náhled i PDF) ve zkušebním režimu musí nést „ZKUŠEBNÍ VÝTISK“ a „Tržba nebyla zaevidována“ místo „EET: čeká na potvrzení“ (dnes `SestaveniUctenky` zná jen PLAYGROUND a text „EET: čeká na potvrzení“).
+- **Pro T2:** `UzaverkaSoucty.kt:185` má natvrdo `test = false`, ve zkoušce by ukázal ostrý text fronty. Ve zkoušce skrýt i kartu a nabídku zálohy (#128) a řádek a žádost o oznámení (#127); zkušební proces má jen vlastní DB, k ostré se nedostane ani přes ně.
 - **Pro T3 (review T1):** `onDestroy` může přijít se zpožděním, hlavní proces proto musí před novým spuštěním **počkat na konec** starého zkušebního procesu; jeho hledání podle názvu patří do adaptéru pojistky (P1). Hláška při nepovedeném úklidu nesmí radit smazat data aplikace, přišlo by se o ostrou evidenci.
 - **Dokumenty:** `13` bod 3, `16` kap. 7, `17` kap. 6 a poznámky v `12`, `27` a `32` jsou hotové v T1. Zbývá v T3: `22` kap. 5, celý přepis `27`, `32` kap. 6.2 (M2) a 7.7, `06` F-12, `11`, `20` kap. 3.5, `25` kap. 9, `00`, `PRIVACY.md` (místní log a uložené soubory konec zkoušky nesmaže).
 
