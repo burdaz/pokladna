@@ -43,6 +43,7 @@ fun NastaveniRoute(
         onPredvolby = onPredvolby,
         onOtevritDiagnostiku = onOtevritDiagnostiku,
         onProdejce = onProdejce,
+        onCertifikat = onCertifikat,
         testSpojeni = stavTestu,
         akceTestu = akceTestu,
         akceLimitu = akceLimitu,
