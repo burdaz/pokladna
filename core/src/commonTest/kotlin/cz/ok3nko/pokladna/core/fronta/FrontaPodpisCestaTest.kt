@@ -21,6 +21,7 @@ import cz.ok3nko.pokladna.core.fronta.OdpovedPgVektor.POK
 import cz.ok3nko.pokladna.core.fronta.OdpovedPgVektor.UUID
 import cz.ok3nko.pokladna.core.model.Spoustec
 import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.core.rada.KontrolaHodin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -39,8 +40,11 @@ class FrontaPodpisCestaTest {
         /** Jiné platné UUID (první pokus, odpověď jiné zprávy). */
         const val JINE_UUID = "3f1a2b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b"
 
-        /** Prodej 5 s před přijetím na FS. */
-        const val DAT_TRZBY = DAT_PRIJ - 5
+        /**
+         * Prodej 5 s před přijetím na FS, nejdřív ale na hranici verze: ta se při vydání posouvá za pevný čas vektoru
+         * a dřívější prodej by odmítla. Tržba s pozdějším časem se odesílá stejně.
+         */
+        val DAT_TRZBY = maxOf(DAT_PRIJ - 5, KontrolaHodin.MIN_CAS_KODU_S)
     }
 
     /** Skutečná odpověď s pozměněným bajtem v Body (poslední hex číslice POK) – podpis Body nesedí. */
