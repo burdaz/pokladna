@@ -84,7 +84,6 @@ import cz.ok3nko.pokladna.resources.export_shared_ask_year
 import cz.ok3nko.pokladna.resources.export_state_confirmed
 import cz.ok3nko.pokladna.resources.export_state_none
 import cz.ok3nko.pokladna.resources.export_state_outdated
-import cz.ok3nko.pokladna.resources.export_state_running
 import cz.ok3nko.pokladna.resources.export_state_verified
 import cz.ok3nko.pokladna.resources.export_state_written
 import cz.ok3nko.pokladna.resources.export_title
@@ -251,8 +250,8 @@ private fun KartaRokuObsah(karta: KartaRoku, bezi: Boolean, akce: ExportAkce) {
 
 @Composable
 private fun textStavu(karta: KartaRoku): String = when (val s = karta.stav) {
-    StavRoku.Probiha -> stringResource(Res.string.export_state_running, karta.rok + 1)
-    is StavRoku.Blokovano -> ""
+    StavRoku.Probiha -> MistoZkousky.EXPORT_STAV_ROKU.text(karta.rok + 1)
+    is StavRoku.Blokovano -> if (LocalZkusebni.current) MistoZkousky.EXPORT_STAV_ROKU.text(karta.rok + 1) else ""
     StavRoku.BezExportu -> stringResource(Res.string.export_state_none)
     is StavRoku.Zapsano -> stringResource(Res.string.export_state_written)
     is StavRoku.Potvrzeno -> stringResource(Res.string.export_state_confirmed, formatDatum(s.cas))

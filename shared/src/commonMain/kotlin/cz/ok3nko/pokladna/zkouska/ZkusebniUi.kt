@@ -25,6 +25,7 @@ import cz.ok3nko.pokladna.resources.eet_counts
 import cz.ok3nko.pokladna.resources.export_block_unconfirmed
 import cz.ok3nko.pokladna.resources.export_dialog_personal
 import cz.ok3nko.pokladna.resources.export_playground_banner
+import cz.ok3nko.pokladna.resources.export_state_running
 import cz.ok3nko.pokladna.resources.history_eet_pending
 import cz.ok3nko.pokladna.resources.history_title
 import cz.ok3nko.pokladna.resources.qr_account
@@ -55,6 +56,7 @@ import cz.ok3nko.pokladna.resources.zk_confirm_eet
 import cz.ok3nko.pokladna.resources.zk_confirm_sold
 import cz.ok3nko.pokladna.resources.zk_eet_explain
 import cz.ok3nko.pokladna.resources.zk_export_banner
+import cz.ok3nko.pokladna.resources.zk_export_incomplete_only
 import cz.ok3nko.pokladna.resources.zk_export_personal
 import cz.ok3nko.pokladna.resources.zk_export_unconfirmed
 import cz.ok3nko.pokladna.resources.zk_history_eet
@@ -134,6 +136,7 @@ internal enum class MistoZkousky(val puvodni: StringResource, val zkusebni: Stri
     /** Export: pruh nahoře a věta o nepotvrzených tržbách roku. */
     EXPORT_PRUH(Res.string.export_playground_banner, Res.string.zk_export_banner),
     EXPORT_OSOBNI(Res.string.export_dialog_personal, Res.string.zk_export_personal),
+    EXPORT_STAV_ROKU(Res.string.export_state_running, Res.string.zk_export_incomplete_only),
     EXPORT_NEPOTVRZENE(Res.string.export_block_unconfirmed, Res.string.zk_export_unconfirmed),
 
     /** Stav EET: vysvětlující odstavec místo počtů fronty. */

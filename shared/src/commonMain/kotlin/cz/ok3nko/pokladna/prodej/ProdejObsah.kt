@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,9 +17,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -35,6 +40,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import cz.ok3nko.pokladna.cas.AkceCasu
 import cz.ok3nko.pokladna.cas.DialogPotvrzeniCasu
 import cz.ok3nko.pokladna.cas.KartaCasu
@@ -554,9 +560,14 @@ private fun HlavniAkce(uiState: ProdejUiState, akce: ProdejAkce) {
             OutlinedButton(
                 onClick = akce.qr.onQr,
                 enabled = uiState.lzeQr,
+                contentPadding = if (LocalZkusebni.current) PADDING_ZKOUSKA else ButtonDefaults.ContentPadding,
                 modifier = m.heightIn(min = rozmery.hlavniAkceVyska),
             ) {
-                Text(text = MistoZkousky.PRODEJ_QR.text(), style = MaterialTheme.typography.labelLarge)
+                if (LocalZkusebni.current) {
+                    JedenRadekZkousky(MistoZkousky.PRODEJ_QR.text())
+                } else {
+                    Text(text = MistoZkousky.PRODEJ_QR.text(), style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
     }
@@ -597,8 +608,8 @@ private fun HlavniAkce(uiState: ProdejUiState, akce: ProdejAkce) {
 }
 
 /**
- * Hlavní akce ve zkoušce: částka je na prvním řádku a text se smí zalomit, takže se částka nikdy neztratí (ani
- * 12 345 Kč při písmu 200 % na úzkém displeji).
+ * Hlavní akce ve zkoušce: jeden řádek „ZKOUŠKA – HOTOVĚ  částka“, který se automaticky zmenší, aby se vešel celý (i
+ * 123 456 Kč při písmu 200 % na šířce 360 dp). Výška tlačítka se nemění.
  */
 @Composable
 private fun HotoveZkouska(uiState: ProdejUiState, akce: ProdejAkce, modifier: Modifier) {
@@ -606,19 +617,35 @@ private fun HotoveZkouska(uiState: ProdejUiState, akce: ProdejAkce, modifier: Mo
         onClick = akce.onHotove,
         enabled = uiState.lzeHotove,
         shape = MaterialTheme.shapes.medium,
+        contentPadding = PADDING_ZKOUSKA,
         modifier = modifier.fillMaxWidth().heightIn(min = PokladnaTheme.rozmery.hlavniAkceVyska),
     ) {
-        Text(
-            text = if (uiState.probiha) {
+        JedenRadekZkousky(
+            if (uiState.probiha) {
                 stringResource(Res.string.sale_saving)
             } else {
                 MistoZkousky.PRODEJ_HOTOVE.text(formatKc(uiState.celkem))
             },
-            style = MaterialTheme.typography.labelLarge,
-            textAlign = TextAlign.Center,
         )
     }
 }
+
+private val PADDING_ZKOUSKA = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+
+/** Popisek tlačítka na jeden řádek: velikost písma klesá z `labelLarge` až na 8 sp, text se nikdy nezalomí. */
+@Composable
+private fun JedenRadekZkousky(text: String) {
+    val styl = MaterialTheme.typography.labelLarge
+    BasicText(
+        text = text,
+        style = styl.copy(color = LocalContentColor.current, textAlign = TextAlign.Center),
+        maxLines = 1,
+        softWrap = false,
+        autoSize = TextAutoSize.StepBased(minFontSize = MIN_PISMO_ZKOUSKA, maxFontSize = styl.fontSize),
+    )
+}
+
+private val MIN_PISMO_ZKOUSKA = 8.sp
 
 private const val PREDVOLBY_RAD = 2
 private val PRIJATO_PREDVOLBY = listOf(100L, 200L, 500L, 1_000L)

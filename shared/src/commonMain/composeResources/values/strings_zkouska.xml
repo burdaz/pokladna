@@ -6,7 +6,7 @@
 
     <!-- Prodej -->
     <string name="zk_chip">Zkouška – neodesílá se</string>
-    <string name="zk_sale_cash">%1$s\nZKOUŠKA – HOTOVĚ</string>
+    <string name="zk_sale_cash">ZKOUŠKA – HOTOVĚ  %1$s</string>
     <string name="zk_sale_qr">ZKOUŠKA – QR</string>
     <string name="zk_sale_saved_text">Zkušební prodej je uložený. Finanční správě se neodesílá. Otevřete jeho potvrzení.</string>
 
@@ -48,6 +48,7 @@
     <!-- Export -->
     <string name="zk_export_banner">Zkušební režim – soubory mají TEST v názvu a obsahují jen zkušební prodeje.</string>
     <string name="zk_export_personal">Položky, částky a časy zkušebních prodejů. Ukládejte a posílejte ho jen tam, kam nemají přístup cizí lidé.</string>
+    <string name="zk_export_incomplete_only">Ve zkušebním režimu jde uložit jen neúplný export.</string>
     <string name="zk_export_unconfirmed">Zkušební, neodesláno: %1$d tržeb roku.</string>
 
     <!-- Stav EET -->
