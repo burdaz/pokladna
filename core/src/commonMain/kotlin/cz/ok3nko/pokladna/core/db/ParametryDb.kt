@@ -98,7 +98,7 @@ internal class SouborDb(val prostredi: EetEnvironment) {
             NazevSouboru.Smazatelny.ObnovaTmp.zeSouboruDb("$nazev.obnova.tmp$it")
         }
 
-    /** `pokladna-<p>.db.pred-obnovou-<čas>[-n]` (n ≥ 2 při kolizi); [vcetnePomocnych] = i `-journal`, `-wal`, `-shm`. */
+    /** `pokladna-<p>.db.pred-obnovou-<čas>[-n]` (n ≥ 2 při kolizi). */
     fun predObnovou(cas: Long, n: Int): NazevSouboru.Smazatelny.PredObnovou {
         require(cas in 0..MAX_CAS && n in 1..MAX_N) { "Neplatný název odsunuté DB" }
         return NazevSouboru.Smazatelny.PredObnovou.zeSouboruDb("$nazev.pred-obnovou-$cas${pripona(n)}")
@@ -256,7 +256,10 @@ internal sealed class NazevSouboru(val nazev: String) {
             val OBNOVA_TMP =
                 Regex("""^pokladna-(?:playground|produkce)\.db\.obnova\.tmp(?:-journal|-wal|-shm)?$""")
             val PRED_OBNOVOU =
-                Regex("""^pokladna-(?:playground|produkce)\.db\.pred-obnovou-\d{1,12}(?:-\d{1,4})?(?:-journal|-wal|-shm)?$""")
+                Regex(
+                    """^pokladna-(?:playground|produkce)\.db\.pred-obnovou-""" +
+                        """\d{1,12}(?:-\d{1,4})?(?:-journal|-wal|-shm)?$""",
+                )
             val SNIMEK_ZALOHY =
                 Regex("""^pokladna-(?:playground|produkce)\.db\.zaloha\.tmp(?:-journal|-wal|-shm)?$""")
             val SNIMEK_TMP =

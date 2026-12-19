@@ -80,12 +80,7 @@ enum class DuvodNelzeObnovit {
 }
 
 /** Co obnova udělala ([ObnovaZalohy.obnov]); pro Z3c (výsledek, počty v textu po obnově). */
-class VysledekObnovy(
-    val idZalohy: String,
-    val prerusenychPokusu: Int,
-    val umelychPokusu: Int,
-    val propadlychQr: Int,
-) {
+class VysledekObnovy(val idZalohy: String, val prerusenychPokusu: Int, val umelychPokusu: Int, val propadlychQr: Int) {
     override fun toString(): String = "VysledekObnovy"
 }
 

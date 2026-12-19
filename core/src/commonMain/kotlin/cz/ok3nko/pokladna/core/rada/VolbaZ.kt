@@ -125,7 +125,7 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
     /** Parametry nového Z (obsluha). */
     private class NoveZ(val z: Int, val idPokl: String, val odp: OdpovediVolby)
 
-    @Suppress("ReturnCount") // kroky transakce v pořadí kap. 6.3, každý s vlastním výsledkem
+    @Suppress("ReturnCount", "CyclomaticComplexMethod") // kroky transakce v pořadí kap. 6.3, každý s výsledkem
     private fun PokladnaDb.noveZ(t: TokenVolby, cteni: CteniVolby, n: NoveZ, ted: Long): VysledekTx {
         val r = t.r
         if (r != null && !platiStale(r, cteni)) return odmitni(ZmenaZVysledek.Neaktualni)

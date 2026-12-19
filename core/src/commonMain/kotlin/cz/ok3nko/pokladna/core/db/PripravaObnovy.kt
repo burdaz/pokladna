@@ -6,7 +6,6 @@ import co.touchlab.kermit.Logger
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.UlozisteDb
 import cz.ok3nko.pokladna.core.model.DuvodPropadnuti
-import cz.ok3nko.pokladna.core.model.Spoustec
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.prodej.AuditProdeje
 import kotlin.uuid.ExperimentalUuidApi
@@ -14,14 +13,14 @@ import kotlin.uuid.Uuid
 
 /**
  * Vstup přípravy `.tmp` (docs/43 kap. 2.4): [idZalohy] a [casZalohy] z manifestu, [ted] čas obnovy, [vyloucenaZ]
- * hodnota pro `obnova.vylouceno` (`rok:Z` oddělené čárkou), [novaInstalace] UUID nové `db_info.instalace`.
+ * hodnota pro `obnova.vylouceno` (`rok:Z` oddělené čárkou), [instalaceUuid] UUID nové `db_info.instalace`.
  */
 internal class VstupPripravy(
     val idZalohy: String,
     val casZalohy: Long,
     val ted: Long,
     val vyloucenaZ: String,
-    val novaInstalace: String,
+    val instalaceUuid: String,
 ) {
     override fun toString(): String = "VstupPripravy"
 }
@@ -44,7 +43,7 @@ internal class PripravaObnovy(
     fun proved(v: VstupPripravy): VysledekPripravy {
         val s = SouborDb(prostredi)
         val sprava = ZalozeniDb(
-            ParametryDb(prostredi, RezimDb.PLNY, v.novaInstalace, v.ted),
+            ParametryDb(prostredi, RezimDb.PLNY, v.instalaceUuid, v.ted),
             povolitZalozeni = false,
             ted = { v.ted },
         )
@@ -71,7 +70,11 @@ internal class PripravaObnovy(
             }
         }
         // odklad dalšího pokusu patřil času starého telefonu: čekající tržby jdou na řadu hned po obnově
-        d.execute(null, "UPDATE trzba SET dalsi_pokus_po = NULL WHERE stav_eet = 'CEKA' AND dalsi_pokus_po IS NOT NULL", 0)
+        d.execute(
+            null,
+            "UPDATE trzba SET dalsi_pokus_po = NULL WHERE stav_eet = 'CEKA' AND dalsi_pokus_po IS NOT NULL",
+            0,
+        )
         val prerusenych = prerusBezici(v)
         val propadlych = propadniRezervace(d, v)
         val umelych = doplnUmelePokusy(d, v)
@@ -86,7 +89,7 @@ internal class PripravaObnovy(
             "id=${v.idZalohy};zaloha=${v.casZalohy};trzeb=$trzeb;pokusu=$prerusenych+$umelych;qr=$propadlych",
         )
         // 8 nová instalace: telefon po obnově není pokračováním původního
-        d.execute(null, "UPDATE db_info SET instalace = ? WHERE id = 1", 1) { bindString(0, v.novaInstalace) }
+        d.execute(null, "UPDATE db_info SET instalace = ? WHERE id = 1", 1) { bindString(0, v.instalaceUuid) }
         return VysledekPripravy(prerusenych, umelych, propadlych)
     }
 
@@ -109,7 +112,7 @@ internal class PripravaObnovy(
                 null,
                 "UPDATE cislo_dokladu SET stav = 'PROPADLO', uzavren = max(?, pridelen), duvod_propadnuti = ? " +
                     "WHERE porad_cis = ? AND stav = 'REZERVOVANO'",
-                3,
+                PARAMETRU_PROPADNUTI,
             ) {
                 bindLong(0, v.ted)
                 bindString(1, DuvodPropadnuti.OBNOVA_ZALOHY.kod)
@@ -137,9 +140,27 @@ internal class PripravaObnovy(
                 "(SELECT 1 FROM pokus_odeslani p WHERE p.trzba_id = t.id AND p.stav != 'LOKALNI_CHYBA') ORDER BY t.id",
         )
         for (t in trzby) {
-            pokusQueries.zahajit(t, Uuid.random().toString(), 1L, v.casZalohy, Spoustec.START, 0L, cert)
+            // `prvni_zaslani = 1`: trigger pokus_vznik vyžaduje 1 u tržby bez pokusu; skutečné odeslání už dostane 0
+            d.execute(
+                null,
+                "INSERT INTO pokus_odeslani (trzba_id, uuid_zpravy, prvni_zaslani, dat_odesl, spoustec, pri_blokaci, " +
+                    "certifikat_id, stav) VALUES (?, ?, 1, ?, 'START', 0, ?, 'PROBIHA')",
+                PARAMETRU_POKUSU,
+            ) {
+                bindLong(0, t)
+                bindString(1, Uuid.random().toString())
+                bindLong(2, v.casZalohy)
+                bindLong(PARAMETR_CERTIFIKATU, cert)
+            }
             val id = d.dotazLong("SELECT max(id) FROM pokus_odeslani WHERE trzba_id = ?", t) ?: error("pokus")
-            check(pokusQueries.prerusit(v.casZalohy, id).value == 1L) { "Příprava obnovy: umělý pokus" }
+            d.execute(
+                null,
+                "UPDATE pokus_odeslani SET stav = 'PRERUSENO', ukonceno = ? WHERE id = ? AND stav = 'PROBIHA'",
+                2,
+            ) {
+                bindLong(0, v.casZalohy)
+                bindLong(1, id)
+            }
             udalostQueries.zapsat(v.ted, TypUdalosti.PRERUSENY_POKUS, "pokus=$id;trzba=$t;zdroj=OBNOVA")
         }
         return trzby.size
@@ -170,6 +191,10 @@ internal class PripravaObnovy(
     ).value
 
     companion object {
+        private const val PARAMETRU_PROPADNUTI = 3
+        private const val PARAMETRU_POKUSU = 4
+        private const val PARAMETR_CERTIFIKATU = 3
+
         /** `nastaveni.klic`: obnova čeká na volbu Z; hodnota = `id` zálohy (docs/43 kap. 2.4). */
         const val KLIC_CEKA_VOLBA = "obnova.ceka_volba"
 

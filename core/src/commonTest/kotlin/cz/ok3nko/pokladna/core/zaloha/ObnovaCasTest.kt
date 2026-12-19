@@ -40,13 +40,17 @@ class ObnovaCasTest {
                     "'potvrzeno;duvod=PRED_POSLEDNIM_ZAZNAMEM;ted=${t.cas};idT=1;idC=1')",
             )
             repeat(4) { i ->
-                t.sql("INSERT INTO udalost (cas, typ, detail) VALUES (${t.cas + i}, 'TREZOR_NEDOSTUPNY', '$trezorDetail')")
+                t.sql(
+                    "INSERT INTO udalost (cas, typ, detail) VALUES (${t.cas + i}, 'TREZOR_NEDOSTUPNY', " +
+                        "'$trezorDetail')",
+                )
             }
             t.sql("UPDATE trzba SET dalsi_pokus_po = ${t.cas + 100} WHERE stav_eet = 'CEKA'")
             t.sql("ANALYZE")
             pred.potvrzeni = t.db.udalostQueries.posledniTypuSPrefixem(TypUdalosti.NEVEROHODNY_CAS, "potvrzeno;")
                 .executeAsOneOrNull() != null
-            pred.k5 = t.db.udalostQueries.pocetTypuSDetailemOd(TypUdalosti.TREZOR_NEDOSTUPNY, trezorDetail, 0).executeAsOne()
+            val q = t.db.udalostQueries
+            pred.k5 = q.pocetTypuSDetailemOd(TypUdalosti.TREZOR_NEDOSTUPNY, trezorDetail, 0).executeAsOne()
             pred.po24h = t.db.trzbaQueries.souhrnCeka(tedNovy[0]).executeAsOne().po24h
             pred.odklad = t.d.dotazLong("SELECT count(*) FROM trzba WHERE dalsi_pokus_po IS NOT NULL")!!
         }

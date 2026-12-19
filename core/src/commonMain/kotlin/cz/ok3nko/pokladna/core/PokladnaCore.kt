@@ -222,7 +222,7 @@ class PokladnaCore internal constructor(
     suspend fun zvolZ(volba: VolbaZVysledek.Volba, z: Int, idPokl: String, odpovedi: OdpovediVolby): ZmenaZVysledek =
         volbaZ.zvolZ(volba, z, idPokl, odpovedi)
 
-    /** `obnova.vylouceno` (`rok:Z,…`) → nálezy; neplatné položky se ignorují (hodnotu zapisuje jen obnova z ověřeného náhledu). */
+    /** `obnova.vylouceno` (`rok:Z,…`) → nálezy; neplatné položky se ignorují (zapisuje ji jen obnova z náhledu). */
     private fun obnovaVylouceno(): List<NalezZ> = brana.hlidej {
         db.konfiguraceQueries.nastaveni(PripravaObnovy.KLIC_VYLOUCENO).executeAsOneOrNull().orEmpty()
     }.split(',').mapNotNull { p ->
@@ -238,7 +238,7 @@ class PokladnaCore internal constructor(
         return if (plati) brana.operace { volbaVOperaci(r, rucne) } else VolbaZVysledek.Neaktualni
     }
 
-    @Suppress("CyclomaticComplexMethod") // čtení všech zdrojů volby v pořadí docs/24 kap. 5.1 (dříve v baseline)
+    @Suppress("CyclomaticComplexMethod", "LongMethod") // čtení všech zdrojů volby v pořadí docs/24 kap. 5.1
     private fun volbaVOperaci(r: RozhodnutiZarizeni?, rucne: RucniVylouceni): VolbaZVysledek {
         val generace = generaceVolby // před čtením: souběžně vyřešená volba token zneplatní
         val priznak = runCatching { odkladani.nactiPriznak() }.getOrNull() // jakýkoli stav (op N-V2)

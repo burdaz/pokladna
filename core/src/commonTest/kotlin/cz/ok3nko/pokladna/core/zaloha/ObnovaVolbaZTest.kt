@@ -126,7 +126,9 @@ class ObnovaVolbaZTest {
                 val z = volba.volnaZ.first()
                 var zm = c.zvolZ(volba, z, "MOBIL-NEW1", OdpovediVolby(null, false))
                 // volba bez trezoru je neúplná: žádá výslovné potvrzení (jako dnes), pak projde
-                if (zm is ZmenaZVysledek.VyzadujePotvrzeni) zm = c.zvolZ(volba, z, "MOBIL-NEW1", OdpovediVolby(null, true))
+                if (zm is ZmenaZVysledek.VyzadujePotvrzeni) {
+                    zm = c.zvolZ(volba, z, "MOBIL-NEW1", OdpovediVolby(null, true))
+                }
                 assertTrue(zm is ZmenaZVysledek.Zmeneno, "$popis: $zm")
                 var p = c.prodej.prodejHotove(listOf(pol()), h(4_500))
                 if (p is ProdejVysledek.NeverohodnyCas) {
@@ -141,7 +143,7 @@ class ObnovaVolbaZTest {
         }
     }
 
-    /** Hodiny o rok pozadu za zálohou (před verzí aplikace) prodej nepustí a nejdou potvrdit: obecné pravidlo, ne obnova. */
+    /** Hodiny o rok pozadu za zálohou (před verzí aplikace) prodej nepustí a nejdou potvrdit: obecné pravidlo. */
     @Test
     fun hodinyPredVerziAplikacePoObnoveNejdouPotvrdit() = sCore { a ->
         val (zip, hodinyZalohy) = zalohaProdukce(a) ?: return@sCore

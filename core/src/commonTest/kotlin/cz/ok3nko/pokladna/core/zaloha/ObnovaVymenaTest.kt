@@ -2,9 +2,9 @@ package cz.ok3nko.pokladna.core.zaloha
 
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.OtevreniVysledek
+import cz.ok3nko.pokladna.core.Zalozeni
 import cz.ok3nko.pokladna.core.db.Otevirac
 import cz.ok3nko.pokladna.core.db.SouborDb
-import cz.ok3nko.pokladna.core.Zalozeni
 import cz.ok3nko.pokladna.core.db.platforma
 import cz.ok3nko.pokladna.core.db.realneNeboNull
 import cz.ok3nko.pokladna.core.db.sCore

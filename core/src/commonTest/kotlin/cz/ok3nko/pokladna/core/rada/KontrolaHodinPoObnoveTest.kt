@@ -66,7 +66,8 @@ class KontrolaHodinPoObnoveTest {
     @Test
     fun poPotvrzeniObsluhouSlepaUlickaMizi() {
         val stavy = listOf(StavRady(2028, 1, 3), StavRady(2028, 2, 1))
-        assertIs<VerdiktHodin.Ok>(KontrolaHodin.vyhodnot(ted, vstupy(rokOdl = 2028, stavy = stavy, poObnove = true, potvrzeno = true)))
+        val potvrzene = vstupy(rokOdl = 2028, stavy = stavy, poObnove = true, potvrzeno = true)
+        assertIs<VerdiktHodin.Ok>(KontrolaHodin.vyhodnot(ted, potvrzene))
         // potvrzení bez obnovy nic neznamená
         assertEquals(
             DuvodNeverohodnehoCasu.ROK_PRED_POTVRZENYM,

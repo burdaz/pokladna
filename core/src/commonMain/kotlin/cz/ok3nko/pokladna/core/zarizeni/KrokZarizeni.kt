@@ -135,17 +135,24 @@ internal class KrokZarizeni(
 ) {
     private val chyby = mutableListOf<Pair<OperaceTrezoru, Int>>()
 
-    fun proved(znacka: Trezor<String>, zalozeno: Boolean): VysledekKroku7 {
+    /**
+     * PLAYGROUND (Z = 0, po obnově se nevolí: příznak `obnova.ceka_volba` se smaže při otevření) a obnova ze zálohy v
+     * PRODUKCI (vyhodnocuje se jako první, před značkou i trezorem: vždy nové Z, docs/43 kap. 2.4) mají vlastní
+     * výsledek; jinak `null` a běží běžná detekce.
+     */
+    private fun predDetekci(znacka: Trezor<String>): VysledekKroku7? {
         if (prostredi == EetEnvironment.PLAYGROUND) {
-            // PLAYGROUND (Z = 0) se po obnově nevolí: příznak se smaže při otevření (docs/43 kap. 2.4)
             if (zdroj.obnovaCeka()) {
                 zapis.zapisovaTransakce { konfiguraceQueries.smazatNastaveni(PripravaObnovy.KLIC_CEKA_VOLBA) }
             }
             return playground(znacka)
         }
         chyby.clear()
-        // obnova ze zálohy se vyhodnocuje jako první, před značkou i trezorem: vždy nové Z (docs/43 kap. 2.4)
-        if (zdroj.obnovaCeka()) return obnova(ted())
+        return if (zdroj.obnovaCeka()) obnova(ted()) else null
+    }
+
+    fun proved(znacka: Trezor<String>, zalozeno: Boolean): VysledekKroku7 {
+        predDetekci(znacka)?.let { return it }
         val inst = zdroj.instalace()
         val ted = ted()
         val rok = rokZ(ted)

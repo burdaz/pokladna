@@ -192,7 +192,7 @@ internal object KontrolaHodin {
         // rok odložených DB nad rok(teď) + 1 nepotvrzuje nic (oponent S1: vadná odložená DB nesmí blokovat natrvalo)
         val odlozene = v.rokOdlozenych?.takeIf { it <= rok + 1 }
         val zTrezoru = stavy.groupBy { it.rok }.filterValues { l -> l.map { it.z }.toSet().size >= 2 }.keys.maxOrNull()
-        // po obnově obsluha odlehlý rok potvrdila: roky z odložených DB a z trezoru už nic nepotvrzují (jen vlastní čísla)
+        // po obnově obsluha odlehlý rok potvrdila: odložené DB a trezor už nic nepotvrzují (jen vlastní čísla)
         val ostatni = if (v.poObnove && v.rokPotvrzenObsluhou) {
             null
         } else {
