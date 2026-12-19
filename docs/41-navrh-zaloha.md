@@ -1,6 +1,8 @@
-# 41 – Návrh: záloha dat pokladny (Z1) a požadavky na obnovu (Z2)
+# 41 – Návrh: záloha dat pokladny (Z1)
 
-**Verze 2, 19. 12. 2026 – po review `oponent` + `bezpecak`, čeká na schválení autorem.** Jen návrh, žádný kód. Zadání autora: uložit data a nastavení z aplikace do souboru nebo poslat e-mailem; podmínka ostrého provozu od 1. 1. 2027.
+**Verze 3, 19. 12. 2026 – schváleno autorem 19. 12. 2026** (předala řídicí session; rozhodnutí v kap. 9). Zadání autora: uložit data a nastavení z aplikace do souboru nebo poslat e-mailem. Doslání (Z2) a obnova (Z3) jsou v `43`.
+
+**Názvy částí od v3:** Z1 = vytvoření zálohy, **Z2 = doslání neodeslaných tržeb** (ze zálohy i z odložené DB), **Z3 = celá obnova**. Kap. 2–4 a 6.4 se kvůli rozpracovanému kódu Z1 neměnily; „Z2“ v nich znamená obnovu, tedy dnešní Z3.
 
 **Vazby:** `06` kap. 5.7, 10 · `13` č. 24 · `16` kap. 3.5, 6.6, 13 (O14) · `22` Q8 · `35` kap. 11 · `40` kap. 4, 6.3, 6.5.
 
@@ -8,16 +10,18 @@
 
 - nešifrovaná, verzovaný formát s manifestem, bez klíče certifikátu, snímek `VACUUM INTO`, jen systémový výběr nebo sdílení, upozornění na osobní údaje, žádná nová závislost;
 - DDL v1 je vydané a **Z1 ho nemění**;
-- **pořadí UZ1 → EX1a → Z1** (autor 19. 12. 2026): verze 0.2.0 vyjde s UZ1 a EX1a, záloha až v další verzi.
+- **pořadí UZ1 → EX1a → Z1 → Z3 → Z2** (autor 19. 12. 2026, `43` kap. 8): verze 0.2.0 vyjde s UZ1 a EX1a, záloha až v další verzi;
+- **ostrý provoz až s celou obnovou (Z3)**, i za cenu termínu 1. 1. 2027; doslání Z2 včetně O14 hned potom;
+- **nabídka zálohy po každé uzávěrce** už v Z1 (kap. 6.1).
 
-**Značení:** **[D]** drobnost zvolená doporučenou variantou · **[Q n]** otázka autorovi (kap. 9).
+**Značení:** **[D]** drobnost zvolená doporučenou variantou · **[Q n]** rozhodnutá otázka (kap. 9).
 
 ## Zapracované nálezy (v2)
 
 | Nález | Řešení | Kap. |
 |---|---|---|
-| [BLOKUJE] Obnova nahrazuje DB, `CEKA` ze zálohy by na novém telefonu neměly jak odejít | nový požadavek Z2-1 (doslání ze souboru bez nahrazení DB), Q1 a R1 přepsány, O14 mezi blokujícími body | 5.1, 8.4, 9 |
-| Umělý pokus: nepřesná podmínka a pořadí | „žádný pokus kromě `LOKALNI_CHYBA`“, až po certifikátu a přehrání historie, s auditem | 5.2 |
+| [BLOKUJE] Obnova nahrazuje DB, `CEKA` ze zálohy by na novém telefonu neměly jak odejít | samostatná část Z2 (doslání ze souboru bez nahrazení DB), R1 přepsáno, O14 mezi blokujícími body | 5, 8.4, 9, `43` |
+| Umělý pokus: nepřesná podmínka a pořadí | „žádný pokus kromě `LOKALNI_CHYBA`“, s auditem; podrobně a s přijatým rizikem v `43` kap. 2.5 | `43` |
 | Rozsah Z1 a allowlisty | Z1 navazuje na hotové EX1a; požadavky na obecnost EX1a; souhlas `40` [Q 4] se rozšiřuje na ZIP | 7, 8.1, 8.2 |
 | Manifest: nedostupný trezor | `trezor_stav`, zálohu nezastaví, Z2 podle něj Z jen vylučuje | 2.2 |
 | Zbytečná složitost | pryč počty tabulek, `ZalohaTabulkyTest`, součet manifestu, `fronta=`, Python skript, řádek v Nastavení | 2.2, 4.2, 6.1 |
@@ -30,11 +34,11 @@
 
 ## 0. Shrnutí
 
-1. **Z1 (vytvoření zálohy) před provozem, Z2 (obnova a doslání) samostatně potom.** Do vydání Z2 jsou data zachráněná, ale aplikace je neumí načíst ani z nich nic odeslat ([Q 1]).
+1. **Před ostrým provozem musí být hotové Z1 a Z3** ([Q 1]), Z2 přijde hned potom. Do vydání Z3 jsou data v záloze zachráněná, ale aplikace z nich neumí nic odeslat ani je načíst.
 2. **Formát:** ZIP, `manifest.txt` + `pokladna.db` (úplný snímek DB), balí `java.util.zip` v `core/src/jvmCommon`.
 3. **Mimo DB neleží žádné uživatelské nastavení** (kap. 1). Vědomě chybí klíč certifikátu, značka instalace a odložené poškozené DB.
 4. **`VACUUM INTO` už projekt používá** před migrací (`Snimkovac.kt:40`), ale nikdy nad běžící DB s více spojeními. To musí prokázat test a měření.
-5. **`shared` jen malé rozšíření EX1a**, pokud EX1a splní požadavky kap. 8.1. UI je karta na obrazovce Export dat.
+5. **`shared` jen malé rozšíření EX1a**, pokud EX1a splní požadavky kap. 8.1. UI je karta na obrazovce Export dat a nabídka po uzávěrce.
 
 ## 1. Co je kde uložené (ověřeno v kódu)
 
@@ -166,28 +170,14 @@ Počet tržeb a poslední číslo účtenky porovnat s Historií v aplikaci. **D
 
 **Poslední záloha** se zapíše do existující tabulky `nastaveni`, klíč `zaloha.posledni` = `1;<čas snímku>;<otisk>;<max id tržby>;<zkontrolovano|sdileno>`. Neplatná hodnota = žádná. Z2 klíč nepřenáší.
 
-## 5. Požadavky na Z2 (samostatný návrh a PR)
+## 5. Navazující části Z2 a Z3 (návrh `43`)
 
-### 5.1 Části
-
-| # | Požadavek |
+| Část | Co řeší |
 |---|---|
-| **Z2-1** | **Doslání `CEKA` ze souboru zálohy bez nahrazení aktuální DB.** Obnova podle `16` 6.6.2 DB **nahrazuje**. Kdo mezitím prodává na novém telefonu, ji použít nemůže a tržby ze zálohy by nikdy neodešly. Soubor se otevře jen pro čtení, `Data` beze změny, `prvni_zaslani=false`, nové `uuid_zpravy` a `dat_odesl`. **Stejný mechanismus jako O14** (doslání z odložené DB, `16` kap. 13), navrhnout a naprogramovat jednou pro oba zdroje. Vyřešit: kam zapsat POK a výsledek, certifikát téhož poplatníka, opakování a evidenci „vyřešeno“ |
-| **Z2-2** | **Úplná obnova** podle `16` 6.6.2 a `35` kap. 11 (nahrazení DB, nové Z, nový import certifikátu) |
-| **Z2-3** | **Nedůvěryhodný vstup:** limity kap. 2.3 před rozbalením, pak **před každou migrací** zpevněné spojení (`24` kap. 5.3) a otisk schématu = `OTISKY[user_version]` |
-| **Z2-4** | `rowid` tabulky `cislo_dokladu` SQLite po `VACUUM` nezaručuje. Z1 shodu testuje, Z2 se na ni nespoléhá (po obnově nové potvrzení času) |
+| **Z2 doslání** | neodeslané tržby (`CEKA`) ze souboru zálohy **i z odložené poškozené DB** (O14) jedním mechanismem, aktuální DB se nenahrazuje. Pro telefon, na kterém se už prodává |
+| **Z3 celá obnova** | záloha se stane evidencí na telefonu **bez tržeb**: historie, nastavení, předvolby i fronta; nové Z a nový import certifikátu |
 
-### 5.2 Tržby čekající na odeslání
-
-Záloha frontu nezastavuje a obsahuje i `CEKA` a případný běžící pokus. Samotné vytvoření nic neriskuje, riziko vzniká až v Z2:
-
-| Situace | Předpoklad pro Z2 |
-|---|---|
-| Tržba odeslaná až po vytvoření zálohy je v ní `CEKA` | odešle se znovu se stejnými `Data`; FS ji spáruje podle klíče (`17`) a nezapočítá dvakrát |
-| `CEKA`, která **nemá žádný pokus kromě `LOKALNI_CHYBA`** | trigger `pokus_vznik` by vynutil `prvni_zaslani = 1`, i když tržba už mohla být odeslaná. Při úplné obnově proto založit umělý pokus ukončený jako `PRERUSENO`, **až po přehrání historie a aktivaci použitelného certifikátu**, rozlišitelně označený a s auditem. **Do té doby neodesílat.** Způsob označení (výčty `spoustec` a `duvod` hlídají triggery) a správnost posoudí `kontrolor-eet` až v Z2 |
-| Pokus `PROBIHA` | přenést jako `PRERUSENO` |
-| Prodeje po vytvoření zálohy v ní chybí | jejich čísla se nesmí přidělit znovu → nové Z, „původní telefon“ jen při shodě s trezorem |
-| Starý telefon dál prodává | nová `instalace`, volba Z, varování |
+Záloha frontu nezastavuje a obsahuje i `CEKA` a případný běžící pokus. Samotné vytvoření nic neriskuje. Opakované odeslání, `prvni_zaslani`, běžící pokusy a nové číslo zařízení řeší `43`. **Formát v1 (kap. 2) pro obě části stačí.**
 
 ## 6. UI
 
@@ -208,6 +198,19 @@ Záloha frontu nezastavuje a obsahuje i `CEKA` a případný běžící pokus. S
 bez zálohy: „Zatím žádná záloha. Při ztrátě telefonu přijdete o tržby i nastavení.“
 ```
 
+Text „Obnova zatím není v aplikaci“ zůstává, dokud nevyjde **Z3** (i po vydání Z2).
+
+**Nabídka po uzávěrce:** na Detailu právě uložené uzávěrky (`DetailUzaverky(nova = true)`, `uzaverka/DetailUzaverkyObsah.kt`) karta pod pruhem „Uzávěrka uložena“:
+
+```
+│ Zálohovat teď?  Poslední záloha: 12. 12., od té doby 214 tržeb. │
+│ [ Uložit ]   [ Poslat ]   [ Teď ne ]                            │
+```
+
+- Stejný příkaz `Zaloha`, upozornění i výsledky jako na kartě Export dat; ViewModel detailu má vlastní instanci `TokUlozeni`.
+- **Nic neblokuje:** uzávěrka je už uložená, chyba zálohy ji nemění. „Teď ne“ kartu zavře jen na této obrazovce.
+- V dřívějších uzávěrkách (`nova = false`), v `JEN_OVERENI` a na iOS se nezobrazí.
+
 ### 6.2 Upozornění (před každým uložením i sdílením, fokus „Zrušit“)
 
 > **Záloha není šifrovaná.** Obsahuje EIČ (u fyzické osoby často rodné číslo), jméno, adresu, číslo účtu a tržby s položkami. Kdo soubor získá, přečte ho. Ukládejte a posílejte ho jen tam, kam nemají přístup cizí lidé.
@@ -220,7 +223,7 @@ bez zálohy: „Zatím žádná záloha. Při ztrátě telefonu přijdete o trž
 - Smrt procesu při výběru umístění → vytvoří se nová záloha; při zápisu nebo kontrole → `PRERUSENO` (`40` kap. 4.2).
 - Do `SavedStateHandle` jen čas, otisk a max id, nikdy URI ani bajty.
 - Funguje i při zastavené frontě, neplatném certifikátu nebo nevěrohodném čase.
-- **PLAYGROUND:** pruh prostředí a `TEST` v názvu. Aktivní připomenutí v Z1 není ([Q 2]).
+- **PLAYGROUND:** pruh prostředí a `TEST` v názvu. Kromě nabídky po uzávěrce ([Q 2]) aplikace na zálohu neupozorňuje.
 
 | `ZalohaVysledek` | Text |
 |---|---|
@@ -252,7 +255,7 @@ class InfoZalohy(val nazevSouboru: String, val vytvoreno: Long, val otisk: Strin
 | **Obsah** | EIČ (může obsahovat rodné číslo), jméno, IČO, adresa, IBAN, položky, tržby, záznamy účtenek, audit, veřejný certifikát, UUID zpráv, `transaction_id`. Privátní klíč, heslo k `.p12` ani tokeny ne |
 | **Odcizení** | únik údajů, ale nejde s ním odesílat do EET |
 | **Log** | jen název selhané kontroly (`integrity`, `fk`, `otisk`, `obsah`, `zip`) a `simpleName` výjimky. Nikdy URI, cesta, název cíle, otisk ani manifest |
-| **Allowlisty proti `40` [Q 4]** | Pravidla Z12/Z12b, M9 ani jejich samotesty se nemění: stejný soubor `SouboryExportuAndroid.kt`, stejná cesta `export-csv/`. **Mění se, co povolenou cestou prochází.** Souhlas platil pro CSV; teď tudy půjde i ZIP s celou DB (navíc IBAN, jméno, adresa, audit). **Schválením tohoto návrhu autor souhlas rozšiřuje.** Upraví se jen popis: komentář ve `filekit_file_paths.xml`, hlavička `kontrola-sql.pl`, `docs/11` |
+| **Allowlisty proti `40` [Q 4]** | Pravidla Z12/Z12b, M9 ani jejich samotesty se nemění: stejný soubor `SouboryExportuAndroid.kt`, stejná cesta `export-csv/`. **Mění se, co povolenou cestou prochází.** Souhlas platil pro CSV; teď tudy půjde i ZIP s celou DB (navíc IBAN, jméno, adresa, audit). **Schválením tohoto návrhu 19. 12. 2026 autor souhlas rozšířil.** Upraví se jen popis: komentář ve `filekit_file_paths.xml`, hlavička `kontrola-sql.pl`, `docs/11` |
 | **Z21, Z14b** | beze změny: `VACUUM INTO` zůstane v `db/Snimkovac.kt`, `foreign_key_check` jde do nového `db/SnimekZalohy.kt` |
 | **Git** | `.gitignore` a `tools/git-hooks/zakazane-cesty.sh` dnes tyto soubory nezachytí. `pokladna_*.csv` doplní **EX1a**, `pokladna_*_zaloha_*.zip` **Z1**; ověřit oběma hooky |
 
@@ -277,46 +280,41 @@ Doplnit do zadání EX1a **před začátkem implementace**; schválený `40` jin
 ### 8.2 Rozsah Z1
 
 1. **Commit `core`:** snímek, kontroly, manifest, balení, `Zaloha`, iOS stub, testy kap. 4.1. Na EX1a nezávisí, jde dělat souběžně ve vlastním worktree (společný jen `PokladnaCore.kt`).
-2. **Commit `shared` (po sloučení EX1a):** příkaz `Zaloha`, vzor názvu, karta, texty, úklid při startu, `PRIVACY.md`, `docs/11`, `.gitignore`, hook.
+2. **Commit `shared` (po sloučení EX1a):** příkaz `Zaloha`, vzor názvu, karta, nabídka po uzávěrce, texty, úklid při startu, `PRIVACY.md`, `docs/11`, `.gitignore`, hook.
 
 ### 8.3 Testy (navíc ke kap. 4.1)
 
 - **JVM / common:** manifest (neznámá verze a klíč, všechny `trezor_stav`); limity a přesné dvě položky; souběh s prodejem a frontou; neshoda `otiskObsahu`; selhání v každém kroku → snímek smazaný; zavření DB během zálohy; `uklid()` nesmaže rozdělaný snímek; log bez citlivých hodnot.
 - **Android (emulátor, API 31 a aktuální):** snímek nad běžící instancí; žádné `-wal`/`-shm`; porušený cizí klíč; doba a paměť; uložení a čtení přes testovací provider; sdílení (MIME, oprávnění); úklid `.zip` a `.tmp`.
-- **VM:** všechny větve výsledku, smrt procesu, karta po sdílení, odložené DB.
+- **VM:** všechny větve výsledku, smrt procesu, karta po sdílení, odložené DB; nabídka jen u nové uzávěrky, „Teď ne“, chyba zálohy nemění uzávěrku.
 - **Přejímka (autor):** aktualizace bez odinstalace, záloha na Disk nebo e-mailem, kontrola na počítači podle kap. 4.2.
 
 ### 8.4 Rizika
 
 | # | Riziko | Opatření |
 |---|---|---|
-| R1 | **Ztráta telefonu před Z2:** data jsou jen v souboru. Neodeslané tržby z něj **nejdou odeslat vůbec, dokud nevyjde Z2-1**; lhůta 48 h uplyne. Nepomohla by ani úplná obnova, pokud se už prodává na novém telefonu. Tržby po poslední záloze jsou ztracené vždy | [Q 1]; Z2-1 jako první část Z2; text na kartě. Týká se jen tržeb, které v okamžiku ztráty nebyly odeslané |
-| R2 | Z1 čeká na EX1a, zdržení ohrozí 1. 1. | commit `core` předem; E1–E7 hned |
-| R3 | Uživatel nezálohuje nebo nechá zálohu v telefonu | údaj o poslední záloze, texty, [Q 2] |
+| R1 | **Ztráta telefonu před Z2 a Z3:** data jsou jen v souboru a aplikace z nich nic neodešle ani nenačte | ostrý provoz začne až po Z3 ([Q 1]); riziko tak zbývá jen pro zkušební tržby |
+| R2 | Tržby vzniklé po poslední záloze jsou při ztrátě telefonu ztracené vždy | nabídka po každé uzávěrce ([Q 2]), počet tržeb od poslední zálohy |
+| R3 | Uživatel nechá zálohu v telefonu | texty kap. 6.2 a 4.3 |
 | R4 | `VACUUM INTO` zdrží prodej | měření, „Připravuji zálohu…“ |
 | R5 | Formát v1 je po vydání závazný | verze, limity, golden vzorek manifestu |
 
 ### 8.5 Agenti
 
-`koder` sonnet · `designer` (karta, texty) · **`tester` opus** · `oponent` · **`bezpecak` povinně** · `kontrolor-eet` u Z1 jen texty, kap. 5 až v Z2 · `dokumentarista`.
+`koder` sonnet · `designer` (karta, texty) · **`tester` opus** · `oponent` · **`bezpecak` povinně** · `kontrolor-eet` u Z1 jen texty · `dokumentarista`.
 
-## 9. Otázky pro autora (doporučená varianta první)
+## 9. Rozhodnutí autora (19. 12. 2026)
 
-**[Q 1] Stačí pro ostrý provoz od 1. 1. 2027 vytvoření zálohy, když ji aplikace zatím neumí použít?**
-- **A (doporučeno): ano.** Z1 před provozem, hned potom Z2 a v něm nejdřív doslání neodeslaných tržeb ze zálohy (Z2-1). Když mezitím přijdete o telefon, prodáváte dál na novém s novým číslem zařízení. Historii máte jen v souboru a tržby neodeslané v okamžiku ztráty nejdou z aplikace zaevidovat, dokud Z2-1 nevyjde.
-- B: ne, před provozem i Z2-1 (doslání ze zálohy i z odložené DB, tedy i O14). Toto okno zmizí, úplná obnova může počkat. Přibude návrh, práce a review kritické části EET; 1. 1. je ohrožené.
-- C: ne, čekat na celé Z2. Nejbezpečnější, termín 1. 1. je nejvíc ohrožený.
-
-**[Q 2] Připomínat zálohu?**
-- **A (doporučeno): zatím jen údaj o poslední záloze a počtu tržeb od ní.** Aktivní připomenutí po uzávěrce později s EX1b. Do té doby na zálohu musíte myslet sám.
-- B: nabídnout zálohu po každé uzávěrce už v Z1. Spolehlivější, ale zvětší Z1 a zasáhne do hotové uzávěrky.
-- C: nepřipomínat vůbec, ani později.
+| Otázka | Rozhodnutí | Nezvolené varianty |
+|---|---|---|
+| **[Q 1]** Co musí být hotové před ostrým provozem | **C: celá obnova (Z3)**, i za cenu termínu 1. 1. 2027 | A jen vytvoření zálohy (doporučené); B záloha a doslání |
+| **[Q 2]** Připomínat zálohu | **B: nabídka po každé uzávěrce už v Z1** | A jen údaj o poslední záloze (doporučené); C nepřipomínat |
+| **O14** a doslání ze zálohy | **společným mechanismem (Z2), hned po Z3**; ostrý provoz na ně nečeká | před ostrým provozem |
 
 ### Co blokuje ostrý provoz
 
-1. Rozhodnutí [Q 1] a schválení návrhu, včetně rozšíření souhlasu `40` [Q 4] na ZIP (kap. 7).
-2. UZ1 a EX1a (verze 0.2.0), pak Z1 v další vydané verzi.
-3. Jedna skutečná záloha zkontrolovaná na počítači (kap. 4.2).
-4. **O14, doslání tržeb z odložené poškozené DB.** `16` kap. 13 a `22` Q8 A ho vedou jako **podmínku ostrého provozu** a hotové není (aplikace jen trvale varuje). **Autor ho buď potvrdí jako podmínku, nebo výslovně odloží**; při [Q 1] A se doporučuje odložit a udělat spolu se Z2-1.
+1. UZ1 a EX1a (verze 0.2.0).
+2. Z1 ve vydané verzi a jedna skutečná záloha zkontrolovaná na počítači (kap. 4.2).
+3. Z3: celá obnova, vyzkoušená na jiném zařízení ze skutečné zálohy (`43`).
 
-Neblokuje: úplná obnova (při [Q 1] A nebo B), připomenutí, iOS, šifrování.
+Neblokuje: Z2 (doslání ze zálohy i z odložené DB, O14; přijde hned po Z3), iOS, šifrování, EX1b.
