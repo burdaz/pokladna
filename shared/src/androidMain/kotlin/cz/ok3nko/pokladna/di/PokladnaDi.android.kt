@@ -9,6 +9,8 @@ import cz.ok3nko.pokladna.core.db.ulozisteDbZkousky
 import cz.ok3nko.pokladna.core.platform.NepodporovanyTrezor
 import cz.ok3nko.pokladna.core.platform.systemoveHodiny
 import cz.ok3nko.pokladna.core.platform.zarizeniTrezor
+import cz.ok3nko.pokladna.log.ADRESAR_LOGU
+import cz.ok3nko.pokladna.log.ADRESAR_LOGU_ZKOUSKY
 import cz.ok3nko.pokladna.log.inicializujLogovani
 import cz.ok3nko.pokladna.pozadi.NotifikaceEvidence
 import cz.ok3nko.pokladna.pozadi.PlanovacPozadiLog
@@ -42,7 +44,10 @@ fun startPokladnaDi(app: Application, dodatecneModuly: List<Module> = emptyList(
     if (vstupy.druhProcesu == DruhProcesu.ZKOUSKA) ZkusebniProces.inicializujKnihovny(app)
     val stav = provedStart(
         vstupy = vstupy,
-        initLogu = { ladici, typ -> inicializujLogovani(app, ladiciBuild = ladici, typBinarky = typ) },
+        initLogu = { ladici, typ ->
+            val adresar = if (vstupy.druhProcesu == DruhProcesu.ZKOUSKA) ADRESAR_LOGU_ZKOUSKY else ADRESAR_LOGU
+            inicializujLogovani(app, ladiciBuild = ladici, typBinarky = typ, adresarLogu = adresar)
+        },
         platformniModul = { stav, logovani ->
             module {
                 single<Context> { app }

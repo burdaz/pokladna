@@ -21,7 +21,7 @@ class ZnackaZkousky(
 ) {
 
     /** `true` = značka je na disku; nejde-li ji zapsat (I/O chyba), `false` a zkouška se **neotevře**. */
-    @Suppress("TooGenericExceptionCaught") // jakákoli chyba I/O = nezapsáno (fail-closed), aplikace nespadne
+    @Suppress("TooGenericExceptionCaught", "SwallowedException") // chyba I/O = nezapsáno (fail-closed)
     fun zapis(): Boolean = try {
         soubor.parent?.let { fs.createDirectories(it) }
         fs.sink(soubor).buffered().use { it.writeString(OBSAH) }
@@ -31,7 +31,7 @@ class ZnackaZkousky(
     }
 
     /** `true` = značka po volání neexistuje (idempotentní); `false` = nejde smazat (zůstane, ukáže se znovu). */
-    @Suppress("TooGenericExceptionCaught")
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
     fun smaz(): Boolean = try {
         fs.delete(soubor, mustExist = false)
         !fs.exists(soubor)
@@ -40,7 +40,7 @@ class ZnackaZkousky(
     }
 
     /** Existuje-li značka; **chyba čtení = existuje** (obrazovka se ukáže). */
-    @Suppress("TooGenericExceptionCaught")
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
     fun existuje(): Boolean = try {
         cteni(soubor)
     } catch (e: Exception) {

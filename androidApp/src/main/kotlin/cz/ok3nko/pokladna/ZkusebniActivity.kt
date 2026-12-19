@@ -22,7 +22,11 @@ class ZkusebniActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        val cas = if (intent.hasExtra(ZkusebniProces.EXTRA_CAS)) intent.getLongExtra(ZkusebniProces.EXTRA_CAS, 0) else null
+        val cas = if (intent.hasExtra(ZkusebniProces.EXTRA_CAS)) {
+            intent.getLongExtra(ZkusebniProces.EXTRA_CAS, 0)
+        } else {
+            null
+        }
         val nova = if (intent.hasExtra(ZkusebniProces.EXTRA_NOVA)) {
             intent.getBooleanExtra(ZkusebniProces.EXTRA_NOVA, false)
         } else {

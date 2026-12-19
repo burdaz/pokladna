@@ -120,7 +120,7 @@ internal fun interface FabrikaEet {
 }
 
 /**
- * Graf vývoje a ostrého provozu (docs/45 kap. 3.2): odesílač EET, úložiště klíčů, správa klíčů certifikátu, skutečné QR.
+ * Graf vývoje a ostrého provozu (docs/45 kap. 3.2): odesílač EET, úložiště a správa klíčů, skutečné QR.
  * Jen tady vzniká [KlicoveUloziste] a odesílač; zkušební graf je nemá ([modulZkusebni]).
  */
 internal val modulOdesilani: Module = module {

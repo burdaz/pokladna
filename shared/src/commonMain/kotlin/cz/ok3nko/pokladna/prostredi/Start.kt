@@ -74,12 +74,12 @@ private fun logovaniPriBlokaci(
  * Zablokovano: stav + ViewModel chybové obrazovky.
  */
 internal fun modulyGrafu(stav: StavStartu): List<Module> = when (stav) {
-    is StavStartu.Povoleno -> pokladnaModuly + modulProstredi(stav.overene) +
-        modulyProvozu(stav.overene.provoz) + module {
-        single { stav.overene }
-        single { SestaveniInfo(stav.overene) }
-        single<StavStartu> { stav }
-    }
+    is StavStartu.Povoleno -> pokladnaModuly + modulProstredi(stav.overene) + modulyProvozu(stav.overene.provoz) +
+        module {
+            single { stav.overene }
+            single { SestaveniInfo(stav.overene) }
+            single<StavStartu> { stav }
+        }
 
     is StavStartu.Zablokovano -> listOf(
         module {

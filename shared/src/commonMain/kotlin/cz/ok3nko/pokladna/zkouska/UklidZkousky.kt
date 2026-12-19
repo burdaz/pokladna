@@ -29,8 +29,8 @@ class StavDbZkousky {
  */
 class UklidZkousky(private val fs: FileSystem = SystemFileSystem) {
 
-    /** `true` = adresář zkoušky byl smazán (nebo neexistoval); `false` = podmínky nesplněny, nebo chyba (nic dalšího). */
-    @Suppress("TooGenericExceptionCaught", "LongParameterList")
+    /** `true` = adresář zkoušky smazán (nebo neexistoval); `false` = podmínky nesplněny, nebo chyba. */
+    @Suppress("TooGenericExceptionCaught", "SwallowedException", "LongParameterList")
     fun uklid(
         provoz: Provoz,
         nova: Boolean?,
@@ -39,9 +39,9 @@ class UklidZkousky(private val fs: FileSystem = SystemFileSystem) {
         ostryAdresar: Path,
         znacka: Path,
     ): Boolean {
-        if (provoz != Provoz.ZKUSEBNI || nova != true || dbOtevrena) return false
-        if (!jeBezpecny(adresarZkousky, ostryAdresar, znacka)) return false
-        return try {
+        val smiMazat = provoz == Provoz.ZKUSEBNI && nova == true && !dbOtevrena &&
+            jeBezpecny(adresarZkousky, ostryAdresar, znacka)
+        return smiMazat && try {
             smazObsah(adresarZkousky)
             fs.delete(adresarZkousky, mustExist = false)
             true

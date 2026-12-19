@@ -93,24 +93,24 @@ class OvereneProstredi private constructor(val prostredi: EetEnvironment, val pr
                 false -> TYP_RELEASE
                 null -> TYP_NEZNAMY
             }
-            // tabulka docs/45 kap. 3.1: (typ, ID, druh procesu) → provoz; vše ostatní je blokace
-            val provoz = when {
-                v.chybaCteni != null -> null
-                v.ladiciBinarka == true && v.idAplikace == ID_LADICI && v.druhProcesu == DruhProcesu.HLAVNI ->
-                    Provoz.VYVOJ
-
-                v.ladiciBinarka == false && v.idAplikace == ID_PRODUKCE && v.druhProcesu == DruhProcesu.HLAVNI ->
-                    Provoz.OSTRY
-
-                v.ladiciBinarka == false && v.idAplikace == ID_PRODUKCE && v.druhProcesu == DruhProcesu.ZKOUSKA ->
-                    Provoz.ZKUSEBNI
-
-                else -> null
-            }
+            val provoz = provozPro(v)
             return if (provoz != null) {
                 StavStartu.Povoleno(OvereneProstredi(prostrediProvozu(provoz), provoz), typ)
             } else {
                 StavStartu.Zablokovano(duvodBlokace(v), typ)
+            }
+        }
+
+        /** Tabulka docs/45 kap. 3.1: (typ, ID, druh procesu) → provoz; vše ostatní je blokace (`null`). */
+        private fun provozPro(v: VstupyPojistky): Provoz? {
+            val ladici = v.ladiciBinarka == true && v.idAplikace == ID_LADICI
+            val vydani = v.ladiciBinarka == false && v.idAplikace == ID_PRODUKCE
+            return when {
+                v.chybaCteni != null -> null
+                ladici && v.druhProcesu == DruhProcesu.HLAVNI -> Provoz.VYVOJ
+                vydani && v.druhProcesu == DruhProcesu.HLAVNI -> Provoz.OSTRY
+                vydani && v.druhProcesu == DruhProcesu.ZKOUSKA -> Provoz.ZKUSEBNI
+                else -> null
             }
         }
 

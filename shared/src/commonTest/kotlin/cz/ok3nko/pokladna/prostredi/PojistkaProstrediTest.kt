@@ -53,6 +53,7 @@ class PojistkaProstrediTest {
      * Očekávaný výsledek podle tabulek docs/27 kap. 3 a docs/45 kap. 3.1 (pořadí: chyba → typ → ID null → cizí ID →
      * nesoulad typu a ID → druh procesu). Povolený provoz nese hodnotu [Provoz].
      */
+    @Suppress("CyclomaticComplexMethod") // tabulka rozhodnutí 1:1
     private fun ocekavany(ladici: Boolean?, id: String?, chyba: String?, druh: DruhProcesu): Any = when {
         chyba != null -> DuvodBlokace.CHYBA_CTENI
         ladici == null -> DuvodBlokace.TYP_NEZJISTEN
@@ -68,6 +69,7 @@ class PojistkaProstrediTest {
     }
 
     @Test
+    @Suppress("NestedBlockDepth") // kartézský součin (typ × ID × chyba × druh procesu)
     fun kartezskySoucinOdpovidaTabulce() {
         var pocet = 0
         val povoleno = mutableListOf<Provoz>()
