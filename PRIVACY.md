@@ -53,7 +53,7 @@ Z telefonu odejde, **jen když ho sami sdílíte**. Sdílený soubor navíc obsa
 
 **Chyby a dotazy k aplikaci** přijímá autor jen přes [hlášení na GitHubu](https://github.com/burdaz/pokladna/issues). **Hlášení je veřejné.** Nevkládejte do něj EIČ, číslo účtu, doklady, log ani snímky, na kterých jsou vidět. Co do hlášení napíšete, zpracovává autor jen proto, aby vám odpověděl, a GitHub podle vlastních zásad.
 
-**Osobní údaje:** s dotazem k nim pište neveřejně na DOPLNIT-E-MAIL. Podpora k aplikaci na této adrese není. Vložíte-li osobní údaje omylem do hlášení na GitHubu, smažte je a napište na tuto adresu, autor odstraní i starší znění. Co si už někdo přečetl nebo dostal e-mailem, vzít zpět nejde.
+**Osobní údaje:** s dotazem k nim pište neveřejně na [pokladna@ok3nko.cz](mailto:pokladna@ok3nko.cz). Zprávu autor použije jen k vyřízení dotazu. Podpora k aplikaci na této adrese není. Vložíte-li osobní údaje omylem do hlášení na GitHubu, smažte je a napište na tuto adresu, autor odstraní i starší znění. Co si už někdo přečetl nebo dostal e-mailem, vzít zpět nejde.
 
 ---
 
@@ -69,4 +69,4 @@ No analytics, ads or crash reporting to the author. If you install the app from 
 
 A local diagnostic log (times, receipt numbers, results and error types; at most 2.5 MB; passwords, keys, e-mails, account numbers, tax IDs and messages are not logged, and recognised patterns are masked as a precaution, which cannot be fully guaranteed) leaves the phone only when you share it yourself. The shared file also contains the app and Android version, phone model and time zone.
 
-Contact: [GitHub issues](https://github.com/burdaz/pokladna/issues). **Issues are public**: do not post your tax ID, account number, receipts, the log or screenshots showing them. For personal data matters only, write privately to DOPLNIT-E-MAIL.
+Contact: [GitHub issues](https://github.com/burdaz/pokladna/issues). **Issues are public**: do not post your tax ID, account number, receipts, the log or screenshots showing them. For personal data matters only, write privately to [pokladna@ok3nko.cz](mailto:pokladna@ok3nko.cz); your message is used only to handle your request.

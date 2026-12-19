@@ -109,4 +109,4 @@ Jen z emulátoru a testovací verze, s vymyšlenými údaji, bez EIČ a POK. Zme
 
 ## Co na web nepatří
 
-EIČ, číslo evidenční jednotky, POK, číslo účtu ani e-mail autora, nic z `docs/zdroje/`, logo ani vzhled Finanční správy, cizí skripty, písma a měření návštěvnosti.
+EIČ, číslo evidenční jednotky, POK, číslo účtu ani e-mail autora (výjimka: `pokladna@ok3nko.cz` v zásadách soukromí, jen pro osobní údaje), nic z `docs/zdroje/`, logo ani vzhled Finanční správy, cizí skripty, písma a měření návštěvnosti.
