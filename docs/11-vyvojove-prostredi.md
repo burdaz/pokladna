@@ -82,6 +82,19 @@ python3 -m venv .venv
 .venv/bin/pip install -r tools/eet-verify/requirements.txt
 ```
 
+### Mezipaměť Gradle na disku (jednorázově na Macu)
+
+`~/.gradle/caches/build-cache-1` roste i o několik GB denně a Gradle z ní ve výchozím stavu maže až položky 7 dní nepoužité. Kratší lhůtu nastaví soubor `~/.gradle/init.d/uklid-cache.init.gradle.kts` (platí pro **všechny** Gradle projekty na Macu; návrat k výchozímu stavu = soubor smazat):
+
+```kotlin
+beforeSettings {
+    caches {
+        buildCache.setRemoveUnusedEntriesAfterDays(2)
+        daemonLogs.setRemoveUnusedEntriesAfterDays(2)
+    }
+}
+```
+
 ### Gradle
 
 ```bash
@@ -187,7 +200,8 @@ Skript (`tools/claude/gradle.sh`):
 - vrací a vypíše exit kód Gradlu (roura přes `tail` by ho zamaskovala);
 - vypíše příčinu chyby (`* What went wrong` s kontextem), chyby kompilace a selhané testy;
 - vypíše stav testovacích úloh – **`FROM-CACHE` nebo `UP-TO-DATE` znamená, že testy tímto během neběžely**; pro nový běh `--rerun`;
-- sečte výsledky z JUnit XML vzniklých tímto během (testy, přeskočeno, selhalo, chyby), vypíše testy, které se samy přeskočily výpisem „PŘESKOČENO“ (projdou, ale nic neověří), a řádky „OVĚŘENO …“.
+- sečte výsledky z JUnit XML vzniklých tímto během (testy, přeskočeno, selhalo, chyby), vypíše testy, které se samy přeskočily výpisem „PŘESKOČENO“ (projdou, ale nic neověří), a řádky „OVĚŘENO …“;
+- při volném místě pod 20 GB na začátku vypíše varování (build nezastaví); úklid worktrees: `15`, Pravidla a úskalí.
 
 Plný log a HTML reporty (`*/build/reports/tests/`) otevírat jen při ladění konkrétní chyby. Bez skriptu (ručně) stačí `./gradlew <úloha>`.
 

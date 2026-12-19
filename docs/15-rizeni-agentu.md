@@ -102,7 +102,11 @@ Autor pracuje s **jednou řídicí session** a vstupuje jen ve **čtyřech bodec
 
 - **`.worktreeinclude`** kopíruje do nových worktree `docs/zdroje/` a `local.properties`, aby v nich fungovaly testy s testovacím `.p12`. Vše zůstává na tomto Macu.
 - **`.venv` se nekopíruje.** Ve worktree ho vytvořit znovu (`python3 -m venv .venv && .venv/bin/pip install -r tools/eet-verify/requirements.txt`).
-- **Úklid worktree:** před koncem session vždy commitnout. Worktree vytvořené přes `claude -p --worktree` se nemažou samy (`git worktree list`, `git worktree remove <cesta>`).
+- **Úklid worktree:** před koncem session vždy commitnout. Worktree se po sloučení PR ani po skončení agenta nemažou samy a každý drží vlastní build (průměrně 0,4 GB; 19. 12. 2026 jich bylo 80 a 29 GB). Uklízí řídicí session skriptem `tools/claude/uklid-worktrees.sh`, který bez `--ano` jen vypisuje:
+  - **po převzetí commitů agenta** (nejdřív hodinu po jeho posledním buildu, dřív ho skript vynechá) smazat jeho build: `tools/claude/uklid-worktrees.sh buildy --ano agent-<id>`;
+  - **po každém sloučení PR** `git fetch --prune` a `tools/claude/uklid-worktrees.sh buildy --ano` (smaže buildy worktrees se smazanou vzdálenou větví nebo 3 dny beze změny);
+  - **celé worktrees** (`worktrees --ano`) jen po odsouhlasení výpisu autorem. Větve a commity zůstanou;
+  - skript vynechá zamčené worktrees, ty s běžícím procesem nebo buildem mladším než hodina a celý worktree neodebere s neuloženou prací. Nikdy místo něj nepoužívat `git clean` ani `git worktree remove --force`.
 - **Náklady:** každý agent a každá session čerpá vlastní tokeny. Paralelně jen tam, kde to zkrátí práci; fáze 1–2 jsou převážně sekvenční.
 - **Experimentální agent teams** (`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`) zatím nepoužívat.
 - Sessions na pozadí běží na Macu a skončí s jeho vypnutím.
