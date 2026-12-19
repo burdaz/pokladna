@@ -32,6 +32,20 @@ object NazvyExportu {
         "pokladna_${znacka(prostredi)}_uzaverky_${od?.let(::den) ?: "zacatek"}_" +
             "${doExkl?.let { den(it - 1) } ?: "dosud"}_v${Sloupec.VERZE}.csv"
 
+    /**
+     * Seznam vzorů platných názvů souborů exportů (jen ASCII, bez `/` a `..`); používá ho `shared` při kopii pro
+     * sdílení i při úklidu (docs/41 E1). Další druhy souborů (záloha) přidají vlastní vzor.
+     */
+    private val vzory: List<Regex> = listOf(
+        Regex("^pokladna_(PROD|TEST)_[0-9]{4}_e[0-9]{1,18}_v[0-9]{1,3}\\.csv$"),
+        Regex("^pokladna_(PROD|TEST)_[0-9]{4}_neuplny_v[0-9]{1,3}\\.csv$"),
+        Regex("^pokladna_(PROD|TEST)_[0-9]{8}_[0-9]{8}_v[0-9]{1,3}\\.csv$"),
+        Regex("^pokladna_(PROD|TEST)_uzaverky_(zacatek|[0-9]{8})_(dosud|[0-9]{8})_v[0-9]{1,3}\\.csv$"),
+    )
+
+    /** `true`, odpovídá-li [nazev] některému vzoru názvu exportu (bez přípony `.tmp`). */
+    fun jePlatny(nazev: String): Boolean = vzory.any { it.matches(nazev) }
+
     private fun znacka(p: EetEnvironment) = if (p == EetEnvironment.PRODUKCE) "PROD" else "TEST"
 
     private fun den(epochS: Long) = PragueTime.format(epochS).take(DEN_ZNAKU).replace("-", "")
@@ -54,6 +68,8 @@ internal class ExportDb(private val core: PokladnaCore) :
     // --- přehled ---
 
     override suspend fun roky(): ExportVysledek<List<RokEvidence>> = osetri {
+        // jako ostatní operace: DB jen pro ověření nic neexportuje (UI ukáže hlášku režimu, docs/40 kap. 4.6)
+        if (core.rezim == RezimDb.JEN_OVERENI) return@osetri ExportVysledek.JenOvereni
         val ted = core.ted()
         val aktualniRok = PragueTime.rok(ted)
         val odlozene = odlozene()
@@ -154,12 +170,17 @@ internal class ExportDb(private val core: PokladnaCore) :
         if (cti { zastaraly(e) }) return@osetri ExportVysledek.Zastaraly
         if (e.otisk_sha256 == null) return@osetri ExportVysledek.NekonzistentniExport
         if (e.potvrzeno != null) return@osetri ExportVysledek.Ok(cti { info(e, false) })
+        predZapisem?.invoke()
+        // zastaralost se zkouší znovu ve stejné transakci jako zápis: export, který zastaral po první kontrole,
+        // se nesmí potvrdit
         val po = core.zapis.zapis {
+            val aktualni = checkNotNull(exportQueries.podleId(id).executeAsOneOrNull()) { "Export zmizel" }
+            if (zastaraly(aktualni)) return@zapis null
             exportQueries.potvrdit(core.ted(), id)
             checkNotNull(exportQueries.podleId(id).executeAsOneOrNull()) { "Export zmizel" }
-        }
+        } ?: return@osetri ExportVysledek.Zastaraly
         check(po.potvrzeno != null) { "Potvrzení se nezapsalo" }
-        ExportVysledek.Ok(cti { info(po, zastaraly(po)) })
+        ExportVysledek.Ok(cti { info(po, false) })
     }
 
     override suspend fun overUlozeny(id: Long, bajty: ByteArray): ExportVysledek<ExportInfo> = osetri {
@@ -170,12 +191,16 @@ internal class ExportDb(private val core: PokladnaCore) :
         if (bajty.size > limitBajtu) return@osetri ExportVysledek.PrilisVelky
         if (spocitejOtisk(bajty) != otisk) return@osetri ExportVysledek.NekonzistentniExport
         if (e.overeno != null) return@osetri ExportVysledek.Ok(cti { info(e, false) })
+        predZapisem?.invoke()
+        // zastaralost se zkouší znovu ve stejné transakci jako zápis `overeno` (podklad mazání roku)
         val po = core.zapis.zapis {
+            val aktualni = checkNotNull(exportQueries.podleId(id).executeAsOneOrNull()) { "Export zmizel" }
+            if (zastaraly(aktualni)) return@zapis null
             exportQueries.overit(core.ted(), id)
             checkNotNull(exportQueries.podleId(id).executeAsOneOrNull()) { "Export zmizel" }
-        }
+        } ?: return@osetri ExportVysledek.Zastaraly
         check(po.overeno != null) { "Ověření se nezapsalo" }
-        ExportVysledek.Ok(cti { info(po, zastaraly(po)) })
+        ExportVysledek.Ok(cti { info(po, false) })
     }
 
     // --- neúplný a průběžný export (bez záznamu a otisku) ---
@@ -273,6 +298,9 @@ internal class ExportDb(private val core: PokladnaCore) :
 
     /** Horní mez velikosti souboru; testy ji snižují. */
     internal var limitBajtu: Int = ExportGenerator.LIMIT_BAJTU
+
+    /** Jen pro testy: běží po první kontrole zastaralosti a před zápisovou transakcí `potvrd` / `overUlozeny`. */
+    internal var predZapisem: (suspend () -> Unit)? = null
 
     private class Snimek(val trzbaMax: Long, val udalostMax: Long, val ridMax: Long)
 

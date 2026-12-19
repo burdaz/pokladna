@@ -23,8 +23,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import cz.ok3nko.pokladna.export.exportDatDostupny
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.menu_closure
+import cz.ok3nko.pokladna.resources.menu_export
 import cz.ok3nko.pokladna.resources.menu_history
 import cz.ok3nko.pokladna.resources.menu_open
 import cz.ok3nko.pokladna.resources.menu_settings
@@ -36,6 +38,7 @@ class MenuProdejeAkce(
     val onHistorie: () -> Unit,
     val onUzaverka: () -> Unit,
     val onNastaveni: () -> Unit,
+    val onExport: () -> Unit = {},
 ) {
     companion object {
         val Zadne = MenuProdejeAkce({}, {}, {}, {})
@@ -43,16 +46,22 @@ class MenuProdejeAkce(
 }
 
 /**
- * Menu Prodeje (☰, docs/40 kap. 2): bottom sheet s velkými řádky Historie, Uzávěrka, Nastavení. V režimu
- * `JEN_OVERENI` ([jenOvereni]) se Uzávěrka nenabízí. „Export dat“ přidá EX1a. Komponenta nemá stav; otevření a
- * zavření řídí volající (Prodej).
+ * Menu Prodeje (☰, docs/40 kap. 2): bottom sheet s velkými řádky Historie, Uzávěrka, Export dat, Nastavení. V režimu
+ * `JEN_OVERENI` ([jenOvereni]) se Uzávěrka ani Export dat nenabízí; Export dat také ne tam, kde chybí implementace
+ * souborů ([exportDostupny], iOS). Komponenta nemá stav; otevření a zavření řídí volající (Prodej).
  */
 @Composable
-fun MenuProdeje(jenOvereni: Boolean, akce: MenuProdejeAkce, modifier: Modifier = Modifier) {
+fun MenuProdeje(
+    jenOvereni: Boolean,
+    akce: MenuProdejeAkce,
+    modifier: Modifier = Modifier,
+    exportDostupny: Boolean = exportDatDostupny(),
+) {
     ModalBottomSheet(onDismissRequest = akce.onZavrit, modifier = modifier) {
         Column(modifier = Modifier.navigationBarsPadding().padding(bottom = PokladnaTheme.rozmery.okraj)) {
             RadekMenu(stringResource(Res.string.menu_history), akce.onHistorie)
             if (!jenOvereni) RadekMenu(stringResource(Res.string.menu_closure), akce.onUzaverka)
+            if (!jenOvereni && exportDostupny) RadekMenu(stringResource(Res.string.menu_export), akce.onExport)
             RadekMenu(stringResource(Res.string.menu_settings), akce.onNastaveni)
         }
     }
