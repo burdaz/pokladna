@@ -10,8 +10,8 @@
 
 - nešifrovaná, verzovaný formát s manifestem, bez klíče certifikátu, snímek `VACUUM INTO`, jen systémový výběr nebo sdílení, upozornění na osobní údaje, žádná nová závislost;
 - DDL v1 je vydané a **Z1 ho nemění**;
-- **pořadí UZ1 → EX1a → Z1 → Z2 → Z3** (autor 19. 12. 2026): verze 0.2.0 vyjde s UZ1 a EX1a, záloha až v další verzi. `43` [Q 2] navrhuje prohodit Z2 a Z3, rozhodne autor;
-- **ostrý provoz až s celou obnovou (Z3)**, i za cenu termínu 1. 1. 2027; před ním i doslání Z2 včetně O14;
+- **pořadí UZ1 → EX1a → Z1 → Z3 → Z2** (autor 19. 12. 2026, `43` kap. 8): verze 0.2.0 vyjde s UZ1 a EX1a, záloha až v další verzi;
+- **ostrý provoz až s celou obnovou (Z3)**, i za cenu termínu 1. 1. 2027; doslání Z2 včetně O14 hned potom;
 - **nabídka zálohy po každé uzávěrce** už v Z1 (kap. 6.1).
 
 **Značení:** **[D]** drobnost zvolená doporučenou variantou · **[Q n]** rozhodnutá otázka (kap. 9).
@@ -34,7 +34,7 @@
 
 ## 0. Shrnutí
 
-1. **Před ostrým provozem musí být hotové Z1, Z2 i Z3** ([Q 1]). Do vydání Z2 a Z3 jsou data v záloze zachráněná, ale aplikace z nich neumí nic odeslat ani je načíst.
+1. **Před ostrým provozem musí být hotové Z1 a Z3** ([Q 1]), Z2 přijde hned potom. Do vydání Z3 jsou data v záloze zachráněná, ale aplikace z nich neumí nic odeslat ani je načíst.
 2. **Formát:** ZIP, `manifest.txt` + `pokladna.db` (úplný snímek DB), balí `java.util.zip` v `core/src/jvmCommon`.
 3. **Mimo DB neleží žádné uživatelské nastavení** (kap. 1). Vědomě chybí klíč certifikátu, značka instalace a odložené poškozené DB.
 4. **`VACUUM INTO` už projekt používá** před migrací (`Snimkovac.kt:40`), ale nikdy nad běžící DB s více spojeními. To musí prokázat test a měření.
@@ -309,13 +309,12 @@ Doplnit do zadání EX1a **před začátkem implementace**; schválený `40` jin
 |---|---|---|
 | **[Q 1]** Co musí být hotové před ostrým provozem | **C: celá obnova (Z3)**, i za cenu termínu 1. 1. 2027 | A jen vytvoření zálohy (doporučené); B záloha a doslání |
 | **[Q 2]** Připomínat zálohu | **B: nabídka po každé uzávěrce už v Z1** | A jen údaj o poslední záloze (doporučené); C nepřipomínat |
-| **O14** a doslání ze zálohy | **před ostrým provozem, společným mechanismem** (Z2) | odložit |
+| **O14** a doslání ze zálohy | **společným mechanismem (Z2), hned po Z3**; ostrý provoz na ně nečeká | před ostrým provozem |
 
 ### Co blokuje ostrý provoz
 
 1. UZ1 a EX1a (verze 0.2.0).
 2. Z1 ve vydané verzi a jedna skutečná záloha zkontrolovaná na počítači (kap. 4.2).
-3. Z2: doslání ze zálohy i z odložené DB (O14).
-4. Z3: celá obnova, vyzkoušená na jiném zařízení ze skutečné zálohy (`43`).
+3. Z3: celá obnova, vyzkoušená na jiném zařízení ze skutečné zálohy (`43`).
 
-Neblokuje: iOS, šifrování, EX1b.
+Neblokuje: Z2 (doslání ze zálohy i z odložené DB, O14; přijde hned po Z3), iOS, šifrování, EX1b.

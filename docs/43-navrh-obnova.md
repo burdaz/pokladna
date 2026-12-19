@@ -1,12 +1,12 @@
 # 43 – Návrh: celá obnova ze zálohy (Z3) a doslání neodeslaných tržeb (Z2)
 
-**Verze 2, 19. 12. 2026 – po review `oponent`, `bezpecak`, `kontrolor-eet`, čeká na schválení autorem.** Jen návrh, žádný kód.
+**Verze 2, 19. 12. 2026 – po review `oponent`, `bezpecak`, `kontrolor-eet`, schváleno autorem 19. 12. 2026** (předala řídicí session; rozhodnutí v kap. 8).
 
 **Vazby:** `41` (formát zálohy v1) · `16` kap. 6.6.1, 6.6.2, 13 (O14) · `22` kap. 6.3, Q8 · `24` kap. 5.3, 7 · `25` kap. 6 · `28` kap. 4–6 · `35` kap. 7.3, 11 · `17`, `26` D1, D4, D7 · kód: `fronta/FrontaEet.kt`, `fronta/RepozitarFronty.kt`, `zarizeni/KrokZarizeni.kt`, `rada/VolbaZ.kt`, `db/SnimekZalohy.kt` (Z1), `databases/1.sql`.
 
-**Rozhodl autor 19. 12. 2026:** ostrý provoz až s celou obnovou; doslání ze zálohy i z odložené DB (O14) také před ním a společným mechanismem. **Pořadí Z2 → Z3 navrhujeme obrátit** ([Q 2]). Názvy částí zůstávají.
+**Rozhodl autor 19. 12. 2026:** pořadí **Z3 → Z2**; **ostrý provoz začne po Z3** (celá obnova), doslání Z2 včetně O14 přijde hned potom (mění dřívější podmínku v `16` kap. 13 a `22` Q8).
 
-**Značení:** **[D]** drobnost zvolená doporučenou variantou · **[Q n]** otázka autorovi (kap. 8) · **[ke]** posoudil nebo posoudí `kontrolor-eet`.
+**Značení:** **[D]** drobnost zvolená doporučenou variantou · **[Q n]** rozhodnutá otázka (kap. 8) · **[ke]** posoudil nebo posoudí `kontrolor-eet`.
 
 ## Zapracované nálezy (v2)
 
@@ -32,7 +32,7 @@
 1. **Migrace schématu není potřeba. Formát zálohy v1 stačí.** `41` kap. 2–4 a 6.4 se nemění.
 2. **Z3 obnova** je pro telefon bez tržeb. Ověřený soubor se převezme celý ([Q 1]); neodeslané tržby z něj pak pošle **vlastní fronta**. Sama tak vyřeší hlavní scénář, ztrátu telefonu.
 3. **Z2 doslání** je pro telefon, na kterém už tržby jsou, a pro odloženou poškozenou DB. Neodeslané tržby se převezmou do `nastaveni` a fronta je pošle, když nemá nic vlastního k odeslání.
-4. **Doporučené pořadí Z3 → Z2.** Po zničení DB se nejdřív obnoví poslední záloha, potom se z odložené DB došlou tržby vzniklé po ní.
+4. **Pořadí Z3 → Z2.** Po zničení DB se nejdřív obnoví poslední záloha, potom se z odložené DB došlou tržby vzniklé po ní.
 
 ## 1. Migrace schématu: NE
 
@@ -344,22 +344,15 @@ Odhad je hrubý, v jednotkách `40` (EX1a = 3 d). Kalendář určí hlavně revi
 | R11 | Podstrčený soubor se smyšlenými tržbami pod vlastním EIČ: obsluha je může potvrdit i po náhledu a odeslání do FS je nevratné | přijato po opatření: povinný náhled s počtem, součty, obdobím a varováním při jiné jednotce nebo pokladně |
 | R12 | Zahlcení velkým nebo složitým souborem (do 64 MiB a 60 s) | přijato: jen nepohodlí, data se nemění |
 
-## 8. Otázky pro autora (doporučená varianta první)
+## 8. Rozhodnutí autora (19. 12. 2026)
 
-**[Q 1] Jak obnovit data ze zálohy?**
-- **A (doporučeno): převzít celý ověřený soubor.** Věrná kopie včetně auditu, mnohem méně nového kódu. Mění závazný postup v `16` kap. 6.6.2.
-- B: přehrát data po řádcích podle `16`. Pravidla evidence zkontrolují každý řádek, ale je to řádově víc práce s vlastním rizikem chyby přenosu.
+| Otázka | Rozhodnutí | Nezvolená varianta |
+|---|---|---|
+| **[Q 1]** Jak obnovit data | **A: převzít celý ověřený soubor** (mění postup `16` kap. 6.6.2) | B přehrát po řádcích |
+| **[Q 2]** Pořadí | **A: obnova (Z3), pak doslání (Z2)** | B doslání, pak obnova |
+| **[Q 3]** Kam obnovit | **A: jen na telefon bez tržeb**, povinná otázka při nastavení | B i na telefon s tržbami |
+| **[Q 4]** Kam s doslanými tržbami a POK | **A: existující tabulka `nastaveni`, bez migrace** | B nová tabulka |
+| **Ostrý provoz** | **po Z3**; Z2 (včetně O14) hned potom | čekat i na Z2 |
+| **`tools/ci`** | schválena výjimka Z14d a zpřísnění Z14a a Z14b podle kap. 5 | – |
 
-**[Q 2] Co dělat dřív, obnovu, nebo doslání?**
-- **A (doporučeno): obnovu (Z3), pak doslání (Z2).** Obnova sama vyřeší ztrátu telefonu včetně neodeslaných tržeb. Mění vaše dřívější pořadí. Ostrý provoz dál čeká na obojí.
-- B: doslání, pak obnovu. Dřív se vyřeší poškozená databáze, ztráta telefonu až ve druhé polovině prací.
-
-**[Q 3] Kam půjde obnovu spustit?**
-- **A (doporučeno): jen na telefon bez tržeb.** Po ztrátě telefonu musíte obnovit dřív, než začnete prodávat. Jinak ze zálohy jen došlete neodeslané tržby a stará historie zůstane v souboru.
-- B: i na telefon s tržbami, jeho evidence se po potvrzení odloží. Historie se vrátí, ale nové tržby z aplikace zmizí a neodeslané se musí doslat. Víc stavů a pozdější termín.
-
-**[Q 4] Kam ukládat doslané tržby a jejich POK?**
-- **A (doporučeno): do existující tabulky `nastaveni`, bez migrace.** Bez zásahu do vydaného schématu; záznamy chrání jen kód.
-- B: nová tabulka s ochranou v databázi. Znamená první migraci ostré databáze a delší Z2.
-
-**Schválením návrhu autor zároveň schvaluje** výjimku Z14d a úpravy Z14a a Z14b podle kap. 5.
+**Riziko do vydání Z2:** tržby vzniklé po poslední záloze, které zůstaly neodeslané v poškozené DB, aplikace do té doby nedošle, jen na ně trvale upozorňuje.
