@@ -168,18 +168,16 @@ fun ExportObsah(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
         ) {
+            // záměrně bez `key`: karta zálohy se načte až po rocích a seznam s klíči by si podržel jejich pozici,
+            // takže by zůstala schovaná nad horním okrajem
             if (uiState.playground) {
-                item(key = "pruh") {
-                    StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.export_playground_banner))
-                }
+                item { StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.export_playground_banner)) }
             }
-            if (uiState.odlozeneDb != 0) item(key = "odlozene") { OdlozeneDb(uiState.odlozeneDb) }
+            if (uiState.odlozeneDb != 0) item { OdlozeneDb(uiState.odlozeneDb) }
             if (uiState.zaloha != PrehledZalohyUi.Skryto) {
-                item(key = "zaloha") {
-                    KartaZalohy(uiState.zaloha, bezi, akce.onUlozitZalohu, akce.onPoslatZalohu)
-                }
+                item { KartaZalohy(uiState.zaloha, bezi, akce.onUlozitZalohu, akce.onPoslatZalohu) }
             }
-            item(key = "prubeh") {
+            item {
                 Column(verticalArrangement = Arrangement.spacedBy(rozmery.mezera)) {
                     Prubeh(tok, neulozeno, akce, druhToku)
                 }
