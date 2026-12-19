@@ -22,6 +22,7 @@ class KontrolaHodinPoObnoveTest {
         stavy: List<StavRady> = emptyList(),
         poObnove: Boolean = false,
         potvrzeno: Boolean = false,
+        mez: Int? = if (potvrzeno) 2099 else null,
     ) = VstupyHodin(
         EetEnvironment.PRODUKCE,
         null,
@@ -34,6 +35,7 @@ class KontrolaHodinPoObnoveTest {
         evidencePrazdna = false,
         poObnove = poObnove,
         rokPotvrzenObsluhou = potvrzeno,
+        rokPotvrzenDo = mez,
     )
 
     private fun ne(v: VstupyHodin) = assertIs<VerdiktHodin.Neverohodne>(KontrolaHodin.vyhodnot(ted, v))
@@ -61,6 +63,17 @@ class KontrolaHodinPoObnoveTest {
         assertEquals(DuvodNeverohodnehoCasu.ROK_PRED_POTVRZENYM, v.duvod)
         assertTrue(v.potvrditLze)
         assertEquals(false, ne(vstupy(stavy = stavy, poObnove = false)).potvrditLze)
+    }
+
+    /** Potvrzení platí jen do potvrzeného roku; bez meze (starý tvar) po obnově neplatí. */
+    @Test
+    fun potvrzeniMaMezAVyssiRokVyzadaNove() {
+        val stavy = listOf(StavRady(2028, 1, 3), StavRady(2028, 2, 1))
+        fun s(rokOdl: Int, mez: Int?) =
+            vstupy(rokOdl = rokOdl, stavy = stavy, poObnove = true, potvrzeno = true, mez = mez)
+        assertIs<VerdiktHodin.Ok>(KontrolaHodin.vyhodnot(ted, s(2028, 2028)))
+        assertEquals(DuvodNeverohodnehoCasu.ROK_PRED_POTVRZENYM, ne(s(2028, 2027)).duvod, "vyšší rok než mez")
+        assertEquals(DuvodNeverohodnehoCasu.ROK_PRED_POTVRZENYM, ne(s(2028, null)).duvod, "bez meze neplatí")
     }
 
     @Test

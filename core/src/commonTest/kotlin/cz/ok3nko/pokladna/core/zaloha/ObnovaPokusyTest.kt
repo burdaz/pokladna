@@ -5,6 +5,10 @@ import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.db.Otevirac
 import cz.ok3nko.pokladna.core.db.dotazLong
 import cz.ok3nko.pokladna.core.db.platforma
+import cz.ok3nko.pokladna.core.db.radky
+import cz.ok3nko.pokladna.core.historie.DetailTrzby
+import cz.ok3nko.pokladna.core.historie.HistorieVysledek
+import cz.ok3nko.pokladna.core.model.TrzbaId
 import cz.ok3nko.pokladna.core.db.sCore
 import cz.ok3nko.pokladna.core.platform.FakeHodiny
 import kotlin.test.Test
@@ -47,6 +51,15 @@ class ObnovaPokusyTest {
                         "'pokus=' || p.id || ';trzba=' || p.trzba_id || ';zdroj=OBNOVA;umely=1')",
                 )!!
                 assertEquals(0L, bezExportu)
+                // historie označí umělý pokus (`PokusDetailu.umely`)
+                val tid = c.driver.radky(
+                    "SELECT DISTINCT trzba_id FROM pokus_odeslani WHERE stav = 'PRERUSENO' AND dat_odesl = $vytvoreno",
+                    1,
+                )
+                for (id in tid) {
+                    val d = assertIs<HistorieVysledek.Ok<DetailTrzby>>(c.historie.detail(TrzbaId(id.toLong()))).hodnota
+                    assertTrue(d.pokusy.any { it.umely }, "historie: umělý pokus")
+                }
                 return v to umelych
             } finally {
                 c.zavri()

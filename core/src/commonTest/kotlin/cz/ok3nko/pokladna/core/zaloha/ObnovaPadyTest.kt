@@ -357,15 +357,15 @@ class ObnovaPadyTest {
         val novy = prazdnyTelefon()
         try {
             val u = platforma.uloziste(novy)
+            val pred = restart(novy, cas)
             val o = obnovaNad(u, cas) { if (it == "pred-prejmenovani") u.upravy.smaz(s.obnovaTmp) }
             val v = o.obnov(o.nahled(z.zip).token)
             assertFalse(v is ObnovaVysledek.Ok<*>, "obnova hlásí úspěch, ale pokladna v telefonu není")
             // odsunutá prázdná DB se vrátí zpět (stav před obnovou), obnovená evidence v telefonu není
             val st = restart(novy, cas)
-            if (st != null) {
-                assertEquals(0L, st.obnov, "bez auditu obnovy")
-                assertEquals(emptyList(), st.data, "bez tržeb")
-            }
+            assertEquals(pred?.data, st?.data, "tržby jako před obnovou")
+            assertEquals(pred?.obnov, st?.obnov, "audit obnovy jako před obnovou")
+            assertEquals(pred?.instalace, st?.instalace, "instalace jako před obnovou")
             dokonci(novy, z, "zmizelá kopie")
         } finally {
             platforma.smaz(novy)

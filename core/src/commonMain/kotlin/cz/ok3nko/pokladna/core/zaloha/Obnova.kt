@@ -84,8 +84,22 @@ enum class DuvodNelzeObnovit {
 }
 
 /** QR zaplacená před restartem řady starého telefonu: „zaplaceno, zaevidujte“ (číslo propadlo, položky zůstaly). */
-class ZaplacenaQr(val poradCis: String, val castkaQr: Long?, val celkem: Long?, val pridelen: Long) {
+class ZaplacenaQr(val poradCis: String, val castka: Long, val cas: Long) {
     override fun toString(): String = "ZaplacenaQr"
+
+    internal companion object {
+        /** `nastaveni.klic`: dosud nezaevidované platby, `číslo|částka|čas` oddělené čárkou. */
+        const val KLIC = "obnova.zaplacene_qr"
+
+        private val TVAR = Regex("^[0-9]{10}\\|[0-9]{1,15}\\|[0-9]{1,12}$")
+
+        fun parsuj(h: String?): List<ZaplacenaQr> = h.orEmpty().split(',').filter { TVAR.matches(it) }.map {
+            val p = it.split('|')
+            ZaplacenaQr(p[0], p[1].toLong(), p[2].toLong())
+        }
+
+        fun format(l: List<ZaplacenaQr>): String = l.joinToString(",") { "${it.poradCis}|${it.castka}|${it.cas}" }
+    }
 }
 
 /** Co obnova udělala ([ObnovaZalohy.obnov]); pro Z3c (výsledek, počty v textu po obnově). */

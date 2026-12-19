@@ -54,10 +54,10 @@ internal class VymenaDb(private val u: UlozisteDb, prostredi: EetEnvironment, pr
         // c: cílová DB ani pomocné soubory už nesmí existovat
         navratPriChybe { if (s.sPomocnymi(s.db).any { u.upravy.existuje(it) }) throw existuje() }
         hak("pred-prejmenovani")
-        navratPriChybe {
-            check(u.upravy.presun(s.obnovaTmp, s.db)) { "Výměna: kopie `.tmp` neexistuje" }
-            u.upravy.fsyncAdresare()
-        }
+        navratPriChybe { check(u.upravy.presun(s.obnovaTmp, s.db)) { "Výměna: kopie `.tmp` neexistuje" } }
+        // po úspěšném přejmenování se už nikdy nic nevrací (staré `-wal` vedle obnovené DB by ji poškodilo)
+        odsunute.clear()
+        u.upravy.fsyncAdresare()
         hak("po-prejmenovani")
     }
 
@@ -78,7 +78,11 @@ internal class VymenaDb(private val u: UlozisteDb, prostredi: EetEnvironment, pr
     }
 
     private fun vratOdsunute() {
-        for ((z, na) in odsunute.asReversed()) runCatching { u.upravy.presun(na, z) }
+        // začíná `.db` (odsunutá poslední) a při prvním neúspěchu končí: zbytek zůstane v `pred-obnovou`, aby se
+        // pomocné soubory nikdy neocitly vedle cizí DB
+        for ((z, na) in odsunute.asReversed()) {
+            if (runCatching { u.upravy.presun(na, z) }.getOrDefault(false).not()) break
+        }
         runCatching { u.upravy.fsyncAdresare() }
         odsunute.clear()
     }

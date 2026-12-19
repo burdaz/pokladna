@@ -158,7 +158,7 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
         // řada (rok, Z) ještě neexistuje a Z je vyloučená obnovou ze zálohy (hodiny mohly být nevěrohodné při volbě Z):
         // řadu nezakládat, číslo by se vydalo podruhé. Stejný výsledek jako (b) výše: `RESTART_RADY` vede k nové
         // volbě Z (stejná transakce jako založení řady)
-        if (n == 1L && jeVylouceneObnovou(k.rok, z)) {
+        if (n == 1L && core.prostredi == EetEnvironment.PRODUKCE && jeVylouceneObnovou(k.rok, z)) {
             val r = RozdilRady(k.rok, z, null, 1L)
             AuditProdeje.restartZjisten(this, r, k.ted)
             return Prideleni.Restart(r)

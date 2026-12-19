@@ -80,6 +80,7 @@ import cz.ok3nko.pokladna.core.uzaverka.Uzaverky
 import cz.ok3nko.pokladna.core.uzaverka.UzaverkyDb
 import cz.ok3nko.pokladna.core.vydani.EvidenceUctenekDb
 import cz.ok3nko.pokladna.core.zaloha.VymenaDb
+import cz.ok3nko.pokladna.core.zaloha.ZaplacenaQr
 import cz.ok3nko.pokladna.core.zaloha.Zaloha
 import cz.ok3nko.pokladna.core.zaloha.ZalohaDb
 import cz.ok3nko.pokladna.core.zarizeni.CteniZ
@@ -232,9 +233,36 @@ class PokladnaCore internal constructor(
         if (rok != null && z != null && z in 1..9) NalezZ(z, rok, ZdrojZ.TREZOR) else null
     }
 
-    private fun obnovaNeuplna(): Boolean = brana.hlidej {
-        db.konfiguraceQueries.nastaveni(PripravaObnovy.KLIC_NEUPLNA).executeAsOneOrNull()
-    } == "1"
+    /** Neúplnost platí v roce obnovy a v roce po něm (stejně jako vyloučená Z z posledních dvou let). */
+    private fun obnovaNeuplna(rokTed: Int?): Boolean {
+        val rokObnovy = brana.hlidej {
+            db.konfiguraceQueries.nastaveni(PripravaObnovy.KLIC_NEUPLNA).executeAsOneOrNull()
+        }?.toIntOrNull() ?: return false
+        return rokTed == null || rokTed <= rokObnovy + 1
+    }
+
+    /**
+     * QR zaplacené před restartem řady starého telefonu, které obnova nechala nezaevidované (docs/43 kap. 2.4):
+     * číslo, částka a čas stisku. Přežijí pád po obnově i další obnovu; odebere je [zaevidovanoPoObnove].
+     */
+    suspend fun zaplaceneQrPoObnove(): List<ZaplacenaQr> = withContext(zapis.dispatcher) {
+        brana.operace {
+            ZaplacenaQr.parsuj(brana.hlidej { db.konfiguraceQueries.nastaveni(ZaplacenaQr.KLIC).executeAsOneOrNull() })
+        }
+    }
+
+    /** Obsluha platbu [poradCis] zaevidovala (nebo ji odmítla): číslo se odebere ze seznamu. */
+    suspend fun zaevidovanoPoObnove(poradCis: String) {
+        zapis.zapis {
+            val zbyva = ZaplacenaQr.parsuj(konfiguraceQueries.nastaveni(ZaplacenaQr.KLIC).executeAsOneOrNull())
+                .filter { it.poradCis != poradCis }
+            if (zbyva.isEmpty()) {
+                konfiguraceQueries.smazatNastaveni(ZaplacenaQr.KLIC)
+            } else {
+                konfiguraceQueries.ulozitNastaveni(ZaplacenaQr.KLIC, ZaplacenaQr.format(zbyva))
+            }
+        }
+    }
 
     private fun volbaPodZamkem(r: RozhodnutiZarizeni?, rucne: RucniVylouceni): VolbaZVysledek {
         // po zavri()/poškození: rozhodnutí už neplatí (op 4); PG Z nevolí (docs/24 kap. 9)
@@ -264,7 +292,7 @@ class PokladnaCore internal constructor(
         val rokyOdl = mutableListOf<Int>()
         val neuplnost = mutableListOf<Neuplnost>()
         // trezor starého telefonu byl při záloze nedostupný: vyloučení je neúplné, prodejce potvrdí výslovně
-        if (obnovaNeuplna()) neuplnost += Neuplnost.TrezorNedostupny(0)
+        if (obnovaNeuplna(rokTed)) neuplnost += Neuplnost.TrezorNedostupny(0)
         val zdroj = ZdrojDetekceDb(db, brana)
         val vlastni = PrepocetVolby.nalezyVlastniDb(zdroj, rok)
         val stavy = trezor.stavyRady(prostredi)

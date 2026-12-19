@@ -79,7 +79,10 @@ internal class PripravaObnovy(
     private fun PokladnaDb.uprav(d: SqlDriver, v: VstupPripravy): VysledekPripravy {
         // seznam vyloučených Z a neúplnost z dřívější obnovy (záloha už obnoveného telefonu) se sloučí, ne smaže
         val stare = d.dotazRetezec("SELECT hodnota FROM nastaveni WHERE klic = '$KLIC_VYLOUCENO'").orEmpty()
-        val stareNeuplna = d.dotazRetezec("SELECT hodnota FROM nastaveni WHERE klic = '$KLIC_NEUPLNA'") == "1"
+        val stareNeuplna = d.dotazRetezec("SELECT hodnota FROM nastaveni WHERE klic = '$KLIC_NEUPLNA'")?.toIntOrNull()
+        val stareZaplacene = ZaplacenaQr.parsuj(
+            d.dotazRetezec("SELECT hodnota FROM nastaveni WHERE klic = '${ZaplacenaQr.KLIC}'"),
+        )
         // 1 vyčistit nastavení: stav obnovy a poslední záloha patří starému telefonu
         d.execute(null, "DELETE FROM nastaveni WHERE klic LIKE 'obnova.%' OR klic = 'zaloha.posledni'", 0)
         val zahozenych = zahodNezname(d)
@@ -104,10 +107,22 @@ internal class PripravaObnovy(
         // Z pokladny zálohy patří do roku obnovy (letos ji starý telefon používal); nedostupný trezor = neúplná volba
         val zPokladny = d.dotazLong("SELECT cislo_zarizeni FROM pokladna WHERE id = 1")?.takeIf { it > 0 }
             ?.let { "${PragueTime.rok(v.ted)}:$it" }
-        val sloucene = (stare.split(',') + v.vyloucenaZ.split(',') + listOfNotNull(zPokladny))
-            .filter { it.isNotBlank() }.distinct()
-        konfiguraceQueries.ulozitNastaveni(KLIC_VYLOUCENO, sloucene.joinToString(","))
-        if (v.trezorNedostupny || stareNeuplna) konfiguraceQueries.ulozitNastaveni(KLIC_NEUPLNA, "1")
+        // jen PRODUKCE: v PLAYGROUNDu se Z nevolí, klíče by zbytečně zablokovaly založení řady
+        if (prostredi == EetEnvironment.PRODUKCE) {
+            val sloucene = (stare.split(',') + v.vyloucenaZ.split(',') + listOfNotNull(zPokladny))
+                .filter { it.isNotBlank() }.distinct()
+            konfiguraceQueries.ulozitNastaveni(KLIC_VYLOUCENO, sloucene.joinToString(","))
+            // neúplnost nese rok obnovy a platí jen po dobu, po kterou platí vyloučená Z (rok a rok po něm)
+            val rokObnovy = PragueTime.rok(v.ted)
+            if (v.trezorNedostupny) {
+                konfiguraceQueries.ulozitNastaveni(KLIC_NEUPLNA, rokObnovy.toString())
+            } else if (stareNeuplna != null) {
+                konfiguraceQueries.ulozitNastaveni(KLIC_NEUPLNA, stareNeuplna.toString())
+            }
+        }
+        // zaplacené QR před restartem řady: přežijí pád po obnově i další obnovu (slučují se, odebírá je zaevidování)
+        val zapl = (stareZaplacene + zaplacene).distinctBy { it.poradCis }
+        if (zapl.isNotEmpty()) konfiguraceQueries.ulozitNastaveni(ZaplacenaQr.KLIC, ZaplacenaQr.format(zapl))
         // 7 audit obnovy je POSLEDNÍ záznam před změnou instalace (oprávnění pro trigger db_info_instalace_audit)
         val trzeb = d.dotazLong("SELECT count(*) FROM trzba") ?: 0L
         udalostQueries.zapsat(
@@ -164,16 +179,17 @@ internal class PripravaObnovy(
         for (o in otevrene) {
             val p = o.porad_cis
             // typ se porovnává parametrem z `Vycty.kt` (token typu patří jen do `AuditProdeje`/`Vycty`, kontrola Z17)
-            val zaplaceno = d.executeQuery(
+            val casStisku = d.executeQuery(
                 null,
-                "SELECT count(*) FROM udalost WHERE typ = ? AND detail = ?",
-                { c -> QueryResult.Value(c.next().value && c.getLong(0) == 1L) },
+                "SELECT min(cas) FROM udalost WHERE typ = ? AND detail = ?",
+                { c -> QueryResult.Value(if (c.next().value) c.getLong(0) else null) },
                 2,
             ) {
                 bindString(0, KOD_TYPU_QR_RESTART)
                 bindString(1, "zaplaceno;porad=$p")
             }.value
-            if (zaplaceno) zaplacene += ZaplacenaQr(p, o.castka_qr, o.celkem, o.pridelen)
+            val zaplaceno = casStisku != null
+            if (casStisku != null) zaplacene += ZaplacenaQr(p, o.celkem ?: o.castka_qr ?: 0L, casStisku)
             d.execute(
                 null,
                 "UPDATE cislo_dokladu SET stav = 'PROPADLO', uzavren = max(?, pridelen), duvod_propadnuti = ? " +

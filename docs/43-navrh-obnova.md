@@ -333,6 +333,9 @@ Odhad je hrubý, v jednotkách `40` (EX1a = 3 d). Kalendář určí hlavně revi
 | Historie všech pokusů doslání | stačí poslední a počet |
 | Rozpoznání zálohy obnovené jinde, prohlížení bez obnovy | bez serveru nejde; varování, `41` kap. 4.2 |
 | iOS, šifrování, zálohy nad 64 MiB | mimo rozsah Z1 |
+| Obnova ze zálohy starší verze schématu (`StarsiSchema`) a příprava migrace v kroku 5 | v1 je jediná verze, žádná v2 k ověření; vrátí se s první verzí schématu 2 (zásah do `SpravaSchematu` a validátoru) |
+
+Stav po Z3b: `obnova.vylouceno` (jen PRODUKCE; `rok:Z` ze zálohy a Z pokladny zálohy v roce obnovy, slučuje se) a `obnova.neuplna` (rok obnovy; platí v roce obnovy a v roce po něm) řídí volbu Z i založení řady (`RESTART_RADY`); `obnova.zaplacene_qr` nese zaplacené QR před restartem řady (`číslo|částka|čas`), `PokladnaCore.zaplaceneQrPoObnove` a `zaevidovanoPoObnove`. Potvrzení odlehlého roku po obnově nese `mez=<rok>` a platí jen do něj.
 
 ## 7. Rizika
 
