@@ -10,11 +10,20 @@
 set -u
 cd "$(dirname "$0")/../.." || exit 2
 
+volno=$(df -Pk . | awk 'NR==2 {print int($4/1048576)}')
+if [ "${volno:-99}" -lt 20 ]; then
+  echo "VAROVÁNÍ: na disku zbývá jen $volno GB – uklidit worktrees: tools/claude/uklid-worktrees.sh (docs/15)"
+fi
+
 mkdir -p build/gradle-logs
 log=$(mktemp build/gradle-logs/g-XXXXXX)
 znacka=$(mktemp build/gradle-logs/start-XXXXXX)
 
-./gradlew "$@" --console=plain >"$log" 2>&1
+# Kratší životnost build cache (docs/11); chybí-li soubor, build běží s výchozím nastavením
+init="$PWD/tools/claude/uklid-cache.init.gradle.kts"
+[ -f "$init" ] || init=""
+
+./gradlew ${init:+--init-script "$init"} "$@" --console=plain >"$log" 2>&1
 rc=$?
 echo "exit=$rc  log=$log"
 
