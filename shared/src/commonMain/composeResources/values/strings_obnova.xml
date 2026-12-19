@@ -78,7 +78,7 @@
     <string name="restore_done_next">Dále zvolíte číslo zařízení, které letos nepoužíval žádný jiný telefon. Dokud ho nezvolíte, prodej stojí.</string>
     <string name="restore_done_choose">Zvolit číslo zařízení</string>
     <string name="restore_done_continue">Pokračovat</string>
-    <string name="restore_done_next_playground">V zkušebním prostředí se číslo zařízení nevolí; prodávat můžete hned.</string>
+    <string name="restore_done_next_playground">Ve zkušebním prostředí se číslo zařízení nevolí; prodávat můžete hned.</string>
     <string name="restore_cert_title">Importujte certifikát</string>
     <string name="restore_cert_body">Klíč certifikátu v záloze není a v tomto telefonu není použitelný. Aby se tržby mohly odeslat, importujte soubor .p12 s heslem.</string>
     <string name="restore_cert_body_unknown">Nepodařilo se ověřit, zda je klíč certifikátu v tomto telefonu. Pokud tržby neodcházejí, importujte soubor .p12 s heslem.</string>
