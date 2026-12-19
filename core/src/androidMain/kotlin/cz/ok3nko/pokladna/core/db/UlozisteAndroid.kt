@@ -25,7 +25,7 @@ fun ulozisteZnackyZkousky(context: Context): UlozisteDb =
 /** Název adresáře značky zkoušky v `noBackupFilesDir`. */
 const val NAZEV_ADRESARE_ZNACKY: String = "zkouska-znacka"
 
-/** Název adresáře zkušební DB v `noBackupFilesDir` (společné s úklidem zkoušky v `shared`). */
+/** Název adresáře zkušební DB v `noBackupFilesDir`; úklid v `core` ho dostává přes [ulozisteDbZkousky]. */
 const val NAZEV_ADRESARE_ZKOUSKY: String = "zkouska"
 
 /** Testy na zařízení: libovolný adresář aplikace. */

@@ -53,7 +53,8 @@ class ZkusebniActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        if (isFinishing) Process.killProcess(Process.myPid())
+        // ukončit se smí jen skutečně zkušební proces (druh procesu z adaptéru pojistky), nikdy hlavní
+        if (isFinishing && ZkusebniProces.smiUkoncitProces(application)) Process.killProcess(Process.myPid())
     }
 
     /** Otevře ostrou část ve stejné úloze (existující [MainActivity] se jen vynese dopředu) a ukončí zkoušku. */

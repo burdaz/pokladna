@@ -6,6 +6,7 @@ import android.app.Application
 import android.app.KeyguardManager
 import android.content.Context
 import android.os.SystemClock
+import co.touchlab.kermit.Logger
 import cz.ok3nko.pokladna.core.db.VysledekUklidu
 import cz.ok3nko.pokladna.core.db.ZnackaZkousky
 import cz.ok3nko.pokladna.core.db.uklidZkusebniDb
@@ -14,6 +15,7 @@ import cz.ok3nko.pokladna.core.db.ulozisteZnackyZkousky
 import cz.ok3nko.pokladna.pozadi.StavPoprediZkousky
 import cz.ok3nko.pokladna.prostredi.Provoz
 import cz.ok3nko.pokladna.prostredi.StavStartu
+import cz.ok3nko.pokladna.prostredi.jeProcesZkousky
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.manualFileKitCoreInitialization
 import org.jetbrains.compose.resources.ExperimentalResourceApi
@@ -52,16 +54,22 @@ object ZkusebniProces {
     /** Značka „zkouška proběhla“ ve vlastním adresáři `noBackupFilesDir/zkouska-znacka` (operace jsou v `core`). */
     fun znacka(kontext: Context): ZnackaZkousky = ZnackaZkousky(ulozisteZnackyZkousky(kontext))
 
+    /** Smí se tento proces po konci zkoušky ukončit? Jen opravdu zkušební (druh procesu z adaptéru pojistky). */
+    fun smiUkoncitProces(app: Application): Boolean = jeProcesZkousky(app)
+
     /** Je tento proces zkušební (graf Povoleno s provozem [Provoz.ZKUSEBNI])? Fail-closed: bez grafu `false`. */
-    fun jeZkusebniProces(): Boolean =
-        (KoinPlatform.getKoinOrNull()?.getOrNull<StavStartu>() as? StavStartu.Povoleno)?.overene?.jeZkusebni == true
+    fun jeZkusebniProces(): Boolean = provozGrafu() == Provoz.ZKUSEBNI
+
+    private fun provozGrafu(): Provoz? =
+        (KoinPlatform.getKoinOrNull()?.getOrNull<StavStartu>() as? StavStartu.Povoleno)?.overene?.provoz
 
     /**
      * Pravidlo spuštění ([rozhodniSpusteni]) + úklid při „nová“ a případném přijetí. `true` = přijmout (zkoušku
      * otevřít), `false` = `finish()` a otevřít ostrou část. Volat v `onCreate` **před** čímkoli, co otevírá DB.
      */
     fun prijmiSpusteni(app: Application, ulozenyStav: Boolean, spusteniMs: Long?, nova: Boolean?): Boolean {
-        if (!jeZkusebniProces()) return false
+        val provoz = provozGrafu()
+        if (provoz != Provoz.ZKUSEBNI) return false
         val rozhodnuti = rozhodniSpusteni(
             VstupSpusteni(
                 cerstvyProces = !prijato.load(),
@@ -73,19 +81,37 @@ object ZkusebniProces {
             ),
         )
         return when (rozhodnuti) {
-            is RozhodnutiSpusteni.Ukoncit -> false
+            is RozhodnutiSpusteni.Ukoncit -> {
+                // log jen název důvodu (žádné cesty, názvy souborů ani údaje)
+                Logger.w(tag = TAG) { "zkouška odmítnuta: ${rozhodnuti.duvod.name}" }
+                false
+            }
 
             is RozhodnutiSpusteni.Prijmout -> {
                 // neuklizená nová zkouška nezačne (cizí obsah, chyba souboru, DB už otevřená)
-                val uklizeno = !rozhodnuti.uklidit || uklid(app) == VysledekUklidu.Uklizeno
+                val uklizeno = !rozhodnuti.uklidit || uklid(app, provoz, nova)
                 if (uklizeno) prijato.store(true)
                 uklizeno
             }
         }
     }
 
-    private fun uklid(app: Application): VysledekUklidu? = UklidZkousky { ulozisteDbZkousky(app).uklidZkusebniDb() }
-        .uklid(Provoz.ZKUSEBNI, nova = true, dbOtevrena = stavDb.jeOtevrena())
+    /** `true` = zkušební adresář je čistý. Skutečný provoz z grafu a skutečné „nová“ z hlavního procesu. */
+    private fun uklid(app: Application, provoz: Provoz, nova: Boolean?): Boolean {
+        if (!smiUklidit(provoz, nova, stavDb.jeOtevrena())) {
+            Logger.w(tag = TAG) { "zkouška odmítnuta: úklid nepovolen" }
+            return false
+        }
+        val vysledek = ulozisteDbZkousky(app).uklidZkusebniDb()
+        if (vysledek != VysledekUklidu.Uklizeno) {
+            // jen název výsledku a počet cizích položek, nikdy názvy souborů
+            val pocet = (vysledek as? VysledekUklidu.CiziObsah)?.pocet
+            Logger.w(tag = TAG) { "zkouška odmítnuta: úklid ${vysledek::class.simpleName} pocet=$pocet" }
+        }
+        return vysledek == VysledekUklidu.Uklizeno
+    }
+
+    private const val TAG = "Zkouska"
 
     /**
      * `onStart`: ověří značku a dobu na pozadí ([rozhodniNavrat]) a nastaví stav popředí. `false` = zkouška končí.

@@ -41,6 +41,7 @@ class ZkusebniSouboryJvmTest {
             "pokladna-playground.db.poskozena-1767222000",
             "pokladna-playground.db.pred-migraci-v1",
             "pokladna-playground.db.pred-migraci-v1-2.tmp",
+            "pokladna-playground.db.pred-migraci-v1-2.tmp-journal", // VACUUM INTO
             "pokladna-playground.neshoda-schematu",
         )) {
             soubor(zkouska, n)

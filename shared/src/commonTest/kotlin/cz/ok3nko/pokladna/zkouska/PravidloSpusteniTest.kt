@@ -66,13 +66,28 @@ class PravidloSpusteniTest {
         }
     }
 
-    /** Už přijatý proces (nové vytvoření Activity v jeho běhu) jen ověří značku a nikdy nemaže. */
+    /** Žijící proces přijme jen obnovení Activity z uloženého stavu a nikdy nemaže. */
     @Test
-    fun uzPrijatyProcesNikdyNemaze() {
-        assertEquals(
-            RozhodnutiSpusteni.Prijmout(uklidit = false),
-            rozhodniSpusteni(vstup(cerstvy = false, ulozeny = true, spusteni = null, nova = true)),
-        )
+    fun zijiciProcesPrijmeJenObnoveniZUlozenehoStavu() {
+        for (nova in listOf(true, false, null)) {
+            assertEquals(
+                RozhodnutiSpusteni.Prijmout(uklidit = false),
+                rozhodniSpusteni(vstup(cerstvy = false, ulozeny = true, spusteni = null, nova = nova)),
+                "nova=$nova",
+            )
+        }
+    }
+
+    /** Nové spuštění (nová i pokračovat) do žijícího procesu: konec, nic se nemaže. */
+    @Test
+    fun zijiciProcesBezUlozenehoStavuKonci() {
+        for (nova in listOf(true, false, null)) {
+            assertEquals(
+                ukonceno(DuvodUkonceni.PROCES_UZ_BEZI),
+                rozhodniSpusteni(vstup(cerstvy = false, ulozeny = false, nova = nova)),
+                "nova=$nova",
+            )
+        }
     }
 
     @Test

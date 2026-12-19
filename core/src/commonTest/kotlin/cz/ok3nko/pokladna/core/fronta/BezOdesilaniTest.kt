@@ -37,10 +37,10 @@ class BezOdesilaniTest {
         val v = realne { c.fronta.zpracuj(Spoustec.RUCNE) }
         assertIs<VysledekDavky.Blokovano>(v)
         assertEquals(VysledekDavky.Blokovano(Blokace.PROSTREDI_NEPOVOLENO), v)
+        // tržba čeká a nevznikl žádný pokus (nic se nepřipravilo, nepodepsalo ani neodeslalo); fake odesílač a klíče
+        // fixture se v tomto jádru vůbec nepoužívají, proto je netvrdíme
         assertEquals(emptyList(), c.pokusy())
-        assertEquals(0, f.odesilac.pocet)
-        assertEquals(0, f.eet.klice.podepisovacu.load())
-        assertEquals(0, f.eet.tovarna.vytvoreni.load())
         assertEquals(listOf("CEKA"), c.stavyTrzeb())
+        assertEquals(0L, c.pocet("SELECT count(*) FROM pokus_odeslani"))
     }
 }

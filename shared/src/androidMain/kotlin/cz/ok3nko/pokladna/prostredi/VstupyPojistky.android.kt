@@ -28,8 +28,14 @@ internal fun vstupyPojistky(kontext: Context): VstupyPojistky {
  * Jiný nebo nezjištěný proces = [IllegalStateException] (fail-closed).
  */
 internal fun vyzadujHlavniProces(kontext: Context) {
-    check(vstupyPojistky(kontext).druhProcesu == DruhProcesu.HLAVNI) { "Jen hlavní proces aplikace" }
+    check(smiTrezorAWorkManager(vstupyPojistky(kontext).druhProcesu)) { "Jen hlavní proces aplikace" }
 }
+
+/** Trezor a WorkManager smí vzniknout jen v hlavním procesu (zkouška i jiný proces ne). */
+internal fun smiTrezorAWorkManager(druh: DruhProcesu): Boolean = druh == DruhProcesu.HLAVNI
+
+/** Je tento proces zkušební (podle adaptéru pojistky)? Nezjištěný proces = `false`. */
+internal fun jeProcesZkousky(kontext: Context): Boolean = vstupyPojistky(kontext).druhProcesu == DruhProcesu.ZKOUSKA
 
 /** Typ binárky za běhu; jediné místo čtení `FLAG_DEBUGGABLE` (hlídá tools/ci/kontrola-prostredi.sh). */
 internal fun jeLadiciSestaveni(kontext: Context): Boolean =
