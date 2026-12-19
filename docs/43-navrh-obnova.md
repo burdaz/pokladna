@@ -335,7 +335,7 @@ Odhad je hrubý, v jednotkách `40` (EX1a = 3 d). Kalendář určí hlavně revi
 | iOS, šifrování, zálohy nad 64 MiB | mimo rozsah Z1 |
 | Obnova ze zálohy starší verze schématu (`StarsiSchema`) a příprava migrace v kroku 5 | v1 je jediná verze, žádná v2 k ověření; vrátí se s první verzí schématu 2 (zásah do `SpravaSchematu` a validátoru) |
 
-**Podmínka Z3c:** `RelaceDb` musí po **každém** výsledku obnovy (i po zrušení a chybě, `ObnovaVysledek.NelzeObnovit.instanceZavrena`) zahodit jádro (`PokladnaCore`) a otevřít ho znovu, protože obnova od kroku 4 instanci zavírá. Zaplacené QR po obnově (`obnova.zaplacene_qr`) se vyřizují `ProdejService.zaevidujQrPoObnove` / `odmitniQrPoObnove` (jedna transakce: nové číslo, `dat_trzby` = čas stisku, částky a položky, audit `OPRAVA_PLATBY`; `QR_PO_RESTARTU` trigger dovoluje jen `NEDOKONCENO`).
+**Podmínka Z3c:** `RelaceDb` musí po **každém** výsledku obnovy (i po zrušení a chybě, `ObnovaVysledek.NelzeObnovit.instanceZavrena`) zahodit jádro (`PokladnaCore`) a otevřít ho znovu, protože obnova od kroku 4 instanci zavírá. Zaplacené QR po obnově (`obnova.zaplacene_qr`) se vyřizují `ProdejService.zaevidujQrPoObnove` / `odmitniQrPoObnove` (jedna transakce: nové číslo, `dat_trzby` = čas stisku, částky a položky, audit `OPRAVA_PLATBY` s prefixem `obnova;`, rozhodnuto autorem 19. 12. 2026, kap. 8; `QR_PO_RESTARTU` trigger dovoluje jen `NEDOKONCENO`, prefix není oprávnění ke změně platby).
 
 Stav po Z3b: `obnova.vylouceno` (jen PRODUKCE; `rok:Z` ze zálohy a Z pokladny zálohy v roce obnovy, slučuje se) a `obnova.neuplna` (rok obnovy; platí v roce obnovy a v roce po něm) řídí volbu Z i založení řady (`RESTART_RADY`); `obnova.zaplacene_qr` nese zaplacené QR před restartem řady (`číslo|částka|čas`), `PokladnaCore.zaplaceneQrPoObnove` (čtení), upozornění `UpozorneniPriOtevreni.ZaplacenaQrPoObnove` a překážka ročního exportu `NEVYRIZENA_QR`; vyřízení `ProdejService.zaevidujQrPoObnove` / `odmitniQrPoObnove`. Potvrzení odlehlého roku po obnově nese `mez=<rok>` a platí jen do něj.
 
@@ -370,6 +370,7 @@ Stav po Z3b: `obnova.vylouceno` (jen PRODUKCE; `rok:Z` ze zálohy a Z pokladny z
 | **Čas nového telefonu před zálohou** (kap. 2.7, Q1) | **A: povinná otázka v náhledu, ne odmítnutí** (rozhodla řídicí session 19. 12. 2026 podle rozhodnutí autora „neodmítat“) | B odmítnout; C jen varování |
 | **Rok mimo 2026–2099** (kap. 2.7, Q2) | **A: odmítá jen `dat_trzby`, `trzba.vytvoreno`, `pridelen`, `dat_odesl`; ostatní časy varují** (řídicí session 19. 12. 2026) | B všechny časy |
 | **ROK_PRED_POTVRZENYM po obnově** (Z3b, Q3) | **A: obsluha smí potvrdit opsáním data, jen na pokladně obnovené ze zálohy** (autor) | B nepotvrditelný |
+| **Vazba QR zaplacené před restartem řady po obnově** (Z3b) | **A: `OPRAVA_PLATBY` s prefixem `obnova;`** (autor 19. 12. 2026): trigger `QR_PO_RESTARTU` pustí jen `NEDOKONCENO`, schéma se nemění; prefix není oprávnění ke změně platby (`25` Q5) | B změna DDL triggeru |
 | **`tools/ci`** | schválena výjimka Z14d a zpřísnění Z14a a Z14b podle kap. 5 | – |
 
 **Riziko do vydání Z2:** tržby vzniklé po poslední záloze, které zůstaly neodeslané v poškozené DB, aplikace do té doby nedošle, jen na ně trvale upozorňuje.

@@ -578,7 +578,7 @@ Karty v1 nejsou (`06` 4.3). Spropitné a zaokrouhlení se neukládají zvlášť
 |---|---|---|---|
 | storno tržby z uzavřené směny | povoleno | povoleno | povoleno |
 | stav EET, doslání, znovuzařazení | nikdy nezamčeno | nezamčeno | nezamčeno |
-| oprava způsobu platby (pozn.: audit `OPRAVA_PLATBY` s prefixem `obnova;` z obnovy ze zálohy, `43` kap. 2.4, **není** oprávnění ke změně platby, jen vazba starého a nového čísla QR; odchylka od Q5 `25`, ke potvrzení autorem) | v PR A zakázaná (`trzba_platba_oprava` bez podmínky, vyměnitelný); služba opravy později výměnou triggeru za variantu s auditem `OPRAVA_PLATBY` a zámkem uzávěrkou a ročním exportem | hned s auditem a zámkem | kdykoli s auditem, UI „změněno po uzávěrce“ |
+| oprava způsobu platby (pozn.: audit `OPRAVA_PLATBY` s prefixem `obnova;` z obnovy ze zálohy, `43` kap. 2.4, **není** oprávnění ke změně platby, jen vazba starého a nového čísla QR; výjimka z Q5, rozhodnuto autorem 19. 12. 2026, viz `25` Q5) | v PR A zakázaná (`trzba_platba_oprava` bez podmínky, vyměnitelný); služba opravy později výměnou triggeru za variantu s auditem `OPRAVA_PLATBY` a zámkem uzávěrkou a ročním exportem | hned s auditem a zámkem | kdykoli s auditem, UI „změněno po uzávěrce“ |
 
 **Požadavky na budoucí službu opravy** (`ke` D-1):
 
