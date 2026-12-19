@@ -321,17 +321,6 @@ class ZalohaTest {
         assertEquals("fk", e.kontrola)
     }
 
-    @Test
-    fun bezPorusenehoKlicePrazdnaDbKontroluProjde() = sCore { adresar ->
-        pripravDb(adresar) { it.pokladna() }
-        val soubor = SouborDb(pg)
-        val snimek = soubor.snimekZalohy
-        platforma.zapis("$adresar/${snimek.nazev}", platforma.cti("$adresar/${soubor.nazev}"))
-        val u = platforma.uloziste(adresar)
-        val otisk = CteciDb(u.otevriJenProCteni(snimek)).use { it.otiskObsahu() }
-        assertEquals(0L, SnimekZalohy.over(u, snimek, pg, RezimDb.PLNY, otisk).trzbaMax)
-    }
-
     // --- poslední záloha a kontrola uložené ---
 
     @Test

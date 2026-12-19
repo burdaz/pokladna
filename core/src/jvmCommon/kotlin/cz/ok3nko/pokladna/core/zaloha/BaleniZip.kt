@@ -36,7 +36,14 @@ internal class BaleniZip(private val adresar: File) : BaleniZalohy {
             z.write(manifest)
             z.closeEntry()
             z.putNextEntry(polozka(LimityZalohy.NAZEV_DB, cas))
-            soubor.inputStream().use { it.copyTo(z, BLOK) }
+            soubor.inputStream().use { vstup ->
+                val buf = ByteArray(BLOK)
+                while (true) {
+                    val n = vstup.read(buf)
+                    if (n < 0) break
+                    z.write(buf, 0, n)
+                }
+            }
             z.closeEntry()
         }
         return ven.toByteArray()

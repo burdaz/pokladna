@@ -42,6 +42,8 @@ internal actual fun testovaciPlatforma(): TestPlatforma = object : TestPlatforma
                     "INSERT INTO polozka (trzba_id, poradi, nazev, mnozstvi_tisicin, cena_jednotkova, cena_celkem) " +
                         "VALUES (9999, 1, 'Sirotek', 1000, 1, 1)",
                 )
+                // jako VACUUM INTO: výstup není ve WAL (jen pro čtení otevřitelný bez -wal a -shm)
+                it.execute("PRAGMA journal_mode = DELETE")
             }
         }
         return true
