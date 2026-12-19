@@ -10,7 +10,7 @@
 
 - nešifrovaná, verzovaný formát s manifestem, bez klíče certifikátu, snímek `VACUUM INTO`, jen systémový výběr nebo sdílení, upozornění na osobní údaje, žádná nová závislost;
 - DDL v1 je vydané a **Z1 ho nemění**;
-- **pořadí UZ1 → EX1a → Z1 → Z3 → Z2** (autor 19. 12. 2026, `43` kap. 8): verze 0.2.0 vyjde s UZ1 a EX1a, záloha až v další verzi;
+- **pořadí UZ1 → EX1a → Z1 → Z3 → Z2** (autor 19. 12. 2026, `43` kap. 8): verze 0.2.0 vyjde s UZ1, EX1a **i se zálohou** (upřesněno 19. 12. 2026);
 - **ostrý provoz až s celou obnovou (Z3)**, i za cenu termínu 1. 1. 2027; doslání Z2 včetně O14 hned potom;
 - **nabídka zálohy po každé uzávěrce** už v Z1 (kap. 6.1).
 
@@ -162,6 +162,8 @@ sqlite3 -readonly "$d/pokladna.db" "PRAGMA integrity_check; SELECT count(*) FROM
 ```
 
 Počet tržeb a poslední číslo účtenky porovnat s Historií v aplikaci. **Dočasný adresář pak smazat** (`rm -r "$d"`), obsahuje nezašifrovaná data.
+
+**Výsledek (autor, 19. 12. 2026):** testovací záloha z emulátoru (Android 12, PLAYGROUND, `aplikace=100`, `schema=1`) otevřená na počítači: `db_sha256` souhlasí, `integrity_check` ok, 39 tržeb, poslední číslo 2600000039, vše podle očekávání. Stejná kontrola ostré zálohy z telefonu zbývá po vydání 0.2.0.
 
 ### 4.3 Zpětná kontrola v aplikaci
 
@@ -315,8 +317,8 @@ Doplnit do zadání EX1a **před začátkem implementace**; schválený `40` jin
 
 ### Co blokuje ostrý provoz
 
-1. UZ1 a EX1a (verze 0.2.0).
-2. Z1 ve vydané verzi a jedna skutečná záloha zkontrolovaná na počítači (kap. 4.2).
+1. UZ1, EX1a a Z1 (verze 0.2.0).
+2. Jedna ostrá záloha z telefonu zkontrolovaná na počítači (kap. 4.2; testovací prošla 19. 12. 2026).
 3. Z3: celá obnova, vyzkoušená na jiném zařízení ze skutečné zálohy (`43`).
 
 Neblokuje: Z2 (doslání ze zálohy i z odložené DB, O14; přijde hned po Z3), iOS, šifrování, EX1b.
