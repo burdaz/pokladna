@@ -2,7 +2,11 @@ package cz.ok3nko.pokladna.core.db
 
 import cz.ok3nko.eet.api.EetEnvironment
 
-/** Režim DB (docs/16 kap. 7, R22): `JEN_OVERENI` jen v playgroundu, bez prodeje. [kod] = hodnota v `db_info`. */
+/**
+ * Režim DB (docs/16 kap. 7, R22): `JEN_OVERENI` jen v playgroundu, bez prodeje. [kod] = hodnota v `db_info`.
+ * Skrytý vývojářský režim ve vydané aplikaci je zrušený (docs/45 kap. 2): `shared` `JEN_OVERENI` nepovoluje,
+ * hodnota zůstává ve schématu a v `core` (ověřovací zprávy).
+ */
 enum class RezimDb(val kod: String) {
     PLNY("PLNY"),
     JEN_OVERENI("JEN_OVERENI"),
@@ -123,6 +127,23 @@ internal class SouborDb(val prostredi: EetEnvironment) {
 }
 
 /**
+ * Názvy souborů zkušebního režimu (docs/45): tovární funkce `zeSouboruDb` smí volat jen tento soubor (Z13).
+ * Výpis adresáře zkoušky je nedůvěryhodný: cokoli mimo vzor je „cizí“ a úklid to nesmaže.
+ */
+internal object ZkusebniNazvy {
+    val znacka: NazevSouboru.Smazatelny.ZkusebniZnacka
+        get() = NazevSouboru.Smazatelny.ZkusebniZnacka.zeSouboruDb(NazevSouboru.Smazatelny.ZkusebniZnacka.NAZEV)
+
+    /** Soubor zkušební DB podle názvu z výpisu; `null` = název mimo vzor (cizí soubor). */
+    fun zkusebniDb(nazev: String): NazevSouboru.Smazatelny.ZkusebniDbSoubor? =
+        if (NazevSouboru.Smazatelny.ZkusebniDbSoubor.TVAR.matches(nazev)) {
+            NazevSouboru.Smazatelny.ZkusebniDbSoubor.zeSouboruDb(nazev)
+        } else {
+            null
+        }
+}
+
+/**
  * Typovaný název souboru v adresáři DB (docs/22 kap. 6.1); vzniká jen ze [SouborDb]. Mazat lze jen
  * [Smazatelny] (příznak, jeho `.tmp` a `.tmp` snímku) – typově, žádný jiný soubor (bz pož. 2).
  * Konstruktory jsou soukromé, tovární funkce `zeSouboruDb` volá **jen [SouborDb]** (bz 3); u
@@ -206,6 +227,34 @@ internal sealed class NazevSouboru(val nazev: String) {
         class NeshodaSchematuTmp private constructor(nazev: String) : Smazatelny(nazev, NESHODA_TMP) {
             internal companion object {
                 fun zeSouboruDb(nazev: String) = NeshodaSchematuTmp(nazev)
+            }
+        }
+
+        /**
+         * Soubor zkušební DB (docs/45 kap. 3.5): **jen playground**, nikdy produkce. Smí ho smazat jen úklid zkoušky
+         * ([uklidZkusebniDb]); stávající regexy výše se tím nerozšiřují.
+         */
+        class ZkusebniDbSoubor private constructor(nazev: String) : Smazatelny(nazev, TVAR) {
+            internal companion object {
+                val TVAR = Regex(
+                    """^pokladna-playground\.(?:db(?:-wal|-shm|-journal)?""" +
+                        """|db\.poskozena-\d{1,12}(?:-\d{1,4})?(?:-wal|-shm|-journal)?""" +
+                        """|db\.pred-migraci-v\d{1,19}(?:-\d{1,4})?(?:\.tmp(?:-journal)?)?""" +
+                        """|db\.zaloha\.tmp(?:-wal|-shm|-journal)?""" +
+                        """|poskozena(?:\.tmp)?|neshoda-schematu(?:\.tmp)?)$""",
+                )
+
+                fun zeSouboruDb(nazev: String) = ZkusebniDbSoubor(nazev)
+            }
+        }
+
+        /** Značka „zkouška proběhla“ (docs/45 kap. 3.5): jediný přesný název, leží ve vlastním adresáři. */
+        class ZkusebniZnacka private constructor(nazev: String) : Smazatelny(nazev, TVAR) {
+            internal companion object {
+                const val NAZEV = "pokladna-playground.zkouska-probehla"
+                val TVAR = Regex("""^pokladna-playground\.zkouska-probehla$""")
+
+                fun zeSouboruDb(nazev: String) = ZkusebniZnacka(nazev)
             }
         }
 

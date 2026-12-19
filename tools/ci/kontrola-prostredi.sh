@@ -4,14 +4,19 @@
 # tools/release/check-apk-prostredi.sh a runtime pojistka v shared (prostredi/OvereneProstredi.kt).
 #   P1  `vyhodnot(`, `VstupyPojistky(`, `provedStart(` (i odkaz `::`) jen v OvereneProstredi.kt, Start.kt,
 #       adaptérech VstupyPojistky.{android,ios}.kt a di/PokladnaDi.{android,ios}.kt; výjimka kdekoli jen přesně
-#       `KontrolaProstrediCertifikatu.vyhodnot(` (N-4 certifikátu z eet, PR 4b)
+#       `KontrolaProstrediCertifikatu.vyhodnot(` (N-4 certifikátu z eet, PR 4b);
+#       druh procesu (docs/45 kap. 3.1): `getProcessName`, `druhProcesu(`, `PRIPONA_PROCESU_ZKOUSKY` jen v adaptéru
+#       VstupyPojistky.android.kt
 #   P2  `SestaveniInfo(` (i `::SestaveniInfo`) jen v prostredi/Start.kt (modulyGrafu) a v souboru třídy
 #   P3  `setOf/listOf/arrayOf(EetEnvironment.` (i mutableSetOf/hashSetOf/mutableListOf …), `buildSet`/`buildList`
 #       s `EetEnvironment.` na témže řádku, `EetEnvironment.entries/values`,
 #       `ktorEetOdesilacFactory(`, `OtevreniParametry(` jen v di/ModulyProstredi.kt (PR 5–6);
 #       výjimka DiagnostikaScreen.kt, a to jen přesně `ktorEetOdesilacFactory(setOf(EetEnvironment.PLAYGROUND))`
 #       a bez `PRODUKCE`; `PovolenaDb(` jen v prostredi/OvereneProstredi.kt; `startKoin(`/`startKoin {`
-#       a `spustitPokladnaDi(` (i `::`) jen v di/PokladnaDi.kt a prostredi/Start.kt
+#       a `spustitPokladnaDi(` (i `::`) jen v di/PokladnaDi.kt a prostredi/Start.kt;
+#       `KlicoveUloziste(`, `SpravaKlicuPlatforma(`, `PlanovacWorkManager(` (i `::`; docs/45 kap. 4) jen v di/ModulyProstredi.kt
+#       (modulOdesilani), DiagnostikaScreen.kt, certifikat/{SpravaKlicuPlatforma,DiagnostikaCertifikatuViewModel}.kt,
+#       di/PokladnaDi.android.kt a pozadi/PlanovacWorkManager.kt (definice)
 #   P4  aliasy a hvězdičky: import EetEnvironment `as` / `.*` / `.<člen>`, import ktorEetOdesilacFactory `as`,
 #       alias OvereneProstredi/SestaveniInfo/PovolenaDb (import `as`, typealias) – všude; Swift bez `EetEnvironment`
 #   P5  `isDebugBinary`, `FLAG_DEBUGGABLE`, `jeLadiciSestaveni`, `BuildConfig.DEBUG` jen v adaptérech
@@ -57,6 +62,9 @@ GA=androidApp/build.gradle.kts
 BI=tools/release/check-bundle-id.sh
 VR=androidApp/src/release/kotlin/cz/ok3nko/pokladna/vyvoj/VyvojovaPlatforma.kt
 PA=androidApp/src/main/kotlin/cz/ok3nko/pokladna/PokladnaApplication.kt
+SK=$SH/certifikat/SpravaKlicuPlatforma.kt
+DC=$SH/certifikat/DiagnostikaCertifikatuViewModel.kt
+PW=shared/src/androidMain/kotlin/cz/ok3nko/pokladna/pozadi/PlanovacWorkManager.kt
 
 ZDROJE=( ':(glob)shared/src/**/*.kt' ':(glob)androidApp/src/**/*.kt' ':(glob)iosApp/**/*.swift'
   ':(exclude,glob)*/src/*Test/**' ':(exclude,glob)*/src/test/**' )
@@ -71,6 +79,8 @@ S='[[:space:]]*'
 K='([^A-Za-z0-9_]|$)'
 P1_VZOR="(vyhodnot|VstupyPojistky|provedStart)$S\\(|::$S(vyhodnot|VstupyPojistky|provedStart)$K"
 P1_N4='KontrolaProstrediCertifikatu.vyhodnot('
+P1_DRUH_VZOR="[pP]rocessName|druhProcesu$S\\(|PRIPONA_PROCESU_ZKOUSKY"
+P3_KLICE_VZOR="(^|[^A-Za-z0-9_])(KlicoveUloziste|SpravaKlicuPlatforma|PlanovacWorkManager)$S\\(|::$S(KlicoveUloziste|SpravaKlicuPlatforma|PlanovacWorkManager)$K"
 P2_VZOR="SestaveniInfo$S\\(|::${S}SestaveniInfo$K"
 P3_VZOR="([sS]etOf|[lL]istOf|[aA]rrayOf)$S(<${S}EetEnvironment$S>)?$S\\($S([A-Za-z0-9_.]*\\.)?EetEnvironment\\.|build(Set|List)$S[<({].*EetEnvironment\\.|EetEnvironment\\.(entries|values)|ktorEetOdesilacFactory$S\\(|::${S}ktorEetOdesilacFactory$K|OtevreniParametry$S\\(|::${S}OtevreniParametry$K"
 P3_DIAG='ktorEetOdesilacFactory(setOf(EetEnvironment.PLAYGROUND))'
@@ -156,7 +166,10 @@ if [ "${1:-}" != "--samotest" ]; then
       fi
     done <<< "$radky"
   fi
+  mimo P1 "druh procesu odvozený mimo adaptér pojistky (VstupyPojistky.android.kt)" "$P1_DRUH_VZOR" "$VA"
   mimo P2 "SestaveniInfo mimo modulyGrafu (Start.kt) a soubor třídy" "$P2_VZOR" "$ST" "$SI"
+  mimo P3 "KlicoveUloziste/SpravaKlicuPlatforma/PlanovacWorkManager mimo vyjmenované soubory (modulOdesilani)" \
+    "$P3_KLICE_VZOR" "$MP" "$DG" "$SK" "$DC" "$DA" "$PW"
   mimo P3 "množina prostředí, odesílač nebo parametry DB mimo di/ModulyProstredi.kt" "$P3_VZOR" "$MP" "$DG"
   mimo P3 "PovolenaDb mimo prostredi/OvereneProstredi.kt" "$P3_DB_VZOR" "$OP"
   mimo P3 "start Koinu (startKoin/spustitPokladnaDi) mimo di/PokladnaDi.kt a prostredi/Start.kt" \
@@ -361,6 +374,16 @@ pripad 0 "P1 název bez závorky v komentáři"     "$N" '// jen `provedStart` v
 pripad 0 "P1 N-4 certifikátu povolena"          "$SH/certifikat/D.kt" 'val v = KontrolaProstrediCertifikatu.vyhodnot(leaf, r, EetEnvironment.PRODUKCE)'
 pripad 1 "P1 N-4 a vyhodnot na jednom řádku"    "$SH/certifikat/D.kt" 'val v = KontrolaProstrediCertifikatu.vyhodnot(l, r, p); val s = vyhodnot(x)'
 pripad 1 "P1 vyhodnot na jiném objektu"         "$SH/certifikat/D.kt" 'val v = KontrolaProstredi.vyhodnot(l, r, p)'
+# P1 druh procesu (docs/45 kap. 3.1): odvození jen v adaptéru
+pripad 0 "P1 druh procesu v adaptéru povolen"   "$VA" 'val d = druhProcesu(Application.getProcessName(), p)'
+pripad 1 "P1 getProcessName mimo adaptér"       androidApp/src/main/kotlin/A.kt 'val p = getProcessName()'
+pripad 1 "P1 getProcessName v adaptéru DI"      "$DA" 'val p = Application.getProcessName()'
+pripad 1 "P1 druhProcesu( mimo adaptér"         "$DA" 'val d = druhProcesu(n, b)'
+pripad 1 "P1 druhProcesu s mezerou"             "$N" 'val d = druhProcesu (n, b)'
+pripad 1 "P1 přípona procesu mimo adaptér"      "$N" 'val z = balicek + PRIPONA_PROCESU_ZKOUSKY'
+pripad 1 "P1 processName mimo adaptér"          shared/src/androidMain/kotlin/A.kt 'val n = info.processName'
+pripad 0 "P1 čtení vlastnosti druhProcesu"      "$DA" 'if (vstupy.druhProcesu == DruhProcesu.JINY) return null'
+pripad 0 "P1 druh procesu v testu povolen"      shared/src/androidHostTest/kotlin/A.kt 'val d = druhProcesu(n, b)'
 # P2
 pripad 1 "P2 SestaveniInfo( mimo Start.kt"      "$N" 'val i = SestaveniInfo(overene)'
 pripad 1 "P2 ::SestaveniInfo"                   "$N" 'single(::SestaveniInfo)'
@@ -377,7 +400,27 @@ pripad 1 "P3 EetEnvironment.values()"           "$N" 'val m = EetEnvironment.val
 pripad 1 "P3 ktorEetOdesilacFactory mimo DI"    "$N" 'val f = ktorEetOdesilacFactory(m)'
 pripad 1 "P3 ::ktorEetOdesilacFactory"          "$N" 'val f = ::ktorEetOdesilacFactory'
 pripad 1 "P3 OtevreniParametry mimo DI"         "$N" 'val p = OtevreniParametry(EetEnvironment.PRODUKCE, RezimDb.PLNY)'
-pripad 0 "P3 v ModulyProstredi.kt povoleno"     "$MP" 'val f = ktorEetOdesilacFactory(overene.povoleneDb(false).map { it.prostredi }.toSet())'
+pripad 0 "P3 v ModulyProstredi.kt povoleno"     "$MP" 'val f = ktorEetOdesilacFactory(overene.povoleneDb().map { it.prostredi }.toSet())'
+# P3 klíče, správa klíčů a WorkManager (docs/45 kap. 4): jen ve vyjmenovaných souborech
+pripad 1 "P3 KlicoveUloziste( mimo"             "$N" 'val u = KlicoveUloziste()'
+pripad 1 "P3 KlicoveUloziste( v AppModule"      "$SH/di/AppModule.kt" 'single<SpravaKlicu> { SpravaKlicuPlatforma(KlicoveUloziste(), i) }'
+pripad 1 "P3 SpravaKlicuPlatforma( mimo"        "$N" 'val s = SpravaKlicuPlatforma(u, i)'
+pripad 1 "P3 SpravaKlicuPlatforma s mezerou"    "$N" 'val s = SpravaKlicuPlatforma (u, i)'
+pripad 1 "P3 PlanovacWorkManager( mimo"         "$N" 'val p = PlanovacWorkManager(app)'
+pripad 1 "P3 PlanovacWorkManager( v PokladnaDi" "$PD" 'val p = PlanovacWorkManager(app)'
+pripad 1 "P3 ::KlicoveUloziste"                 "$N" 'val f = ::KlicoveUloziste'
+pripad 1 "P3 ::PlanovacWorkManager"             shared/src/androidMain/kotlin/A.kt 'val f = ::PlanovacWorkManager'
+pripad 1 "P3 KlicoveUloziste( v androidApp"     androidApp/src/main/kotlin/A.kt 'val u = KlicoveUloziste()'
+pripad 1 "P3 KlicoveUloziste( v komentáři"      "$N" '// KlicoveUloziste() se tu nevytváří'
+pripad 0 "P3 KlicoveUloziste( v modulOdesilani" "$MP" 'single { KlicoveUloziste() }'
+pripad 0 "P3 KlicoveUloziste( v diagnostice"    "$DG" 'val v = DiagnostikaCertifikatuViewModel(KlicoveUloziste(), s)'
+pripad 0 "P3 SpravaKlicuPlatforma( ve VM diagnostiky" "$DC" 'val s = SpravaKlicuPlatforma(obal, jeLadici)'
+pripad 0 "P3 SpravaKlicuPlatforma( v definici"  "$SK" 'override fun toString() = "SpravaKlicuPlatforma(x)"'
+pripad 0 "P3 PlanovacWorkManager( v adaptéru DI" "$DA" 'val p = PlanovacWorkManager(app)'
+pripad 0 "P3 PlanovacWorkManager( v definici"   "$PW" 'internal class PlanovacWorkManager(val c: Context)'
+pripad 0 "P3 typ bez závorky povolen"          "$N" 'class X(u: KlicoveUloziste, w: PlanovacWorkManager)'
+pripad 0 "P3 KlicoveUlozisteObal( povolen"      "$N" 'val o = KlicoveUlozisteObal(u)'
+pripad 0 "P3 klíče v testu povoleno"            shared/src/commonTest/kotlin/B.kt 'val u = KlicoveUloziste(); val s = SpravaKlicuPlatforma(u, i)'
 pripad 0 "P3 porovnání literálu povoleno"       "$N" 'if (p == EetEnvironment.PLAYGROUND) pruh()'
 pripad 1 "P3 diagnostika s PRODUKCE"            "$DG" 'val p = ktorEetOdesilacFactory(setOf(EetEnvironment.PRODUKCE))'
 pripad 1 "P3 diagnostika s proměnnou"           "$DG" 'val p = ktorEetOdesilacFactory(mnozina)'

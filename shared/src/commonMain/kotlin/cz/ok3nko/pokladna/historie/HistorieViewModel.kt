@@ -108,7 +108,7 @@ data class HistorieUiState(
 @Suppress("TooManyFunctions") // akce seznamu, načítání a zásahů jedné obrazovky
 class HistorieViewModel(private val zdroj: ZdrojJadra, pocatecni: ChipHistorie, sestaveni: SestaveniInfo) :
     ViewModel() {
-    private val test = sestaveni.jeLadici
+    private val test = sestaveni.jeTest
 
     private data class Seznam(
         val chip: ChipHistorie,

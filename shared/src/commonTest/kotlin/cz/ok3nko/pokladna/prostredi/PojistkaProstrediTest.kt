@@ -49,60 +49,118 @@ class PojistkaProstrediTest {
 
     private val vsechnaId: List<String?> = listOf(ID_PRODUKCE, ID_LADICI, null) + neplatnaId
 
-    /** Očekávaný výsledek podle tabulky kap. 3 (pořadí: chyba → typ → ID null → cizí ID → nesoulad). */
-    private fun ocekavany(ladici: Boolean?, id: String?, chyba: String?): Any = when {
+    /**
+     * Očekávaný výsledek podle tabulek docs/27 kap. 3 a docs/45 kap. 3.1 (pořadí: chyba → typ → ID null → cizí ID →
+     * nesoulad typu a ID → druh procesu). Povolený provoz nese hodnotu [Provoz].
+     */
+    @Suppress("CyclomaticComplexMethod") // tabulka rozhodnutí 1:1
+    private fun ocekavany(ladici: Boolean?, id: String?, chyba: String?, druh: DruhProcesu): Any = when {
         chyba != null -> DuvodBlokace.CHYBA_CTENI
         ladici == null -> DuvodBlokace.TYP_NEZJISTEN
         id == null -> DuvodBlokace.ID_NEZJISTENO
         id != ID_PRODUKCE && id != ID_LADICI -> DuvodBlokace.CIZI_ID
-        ladici && id == ID_LADICI -> EetEnvironment.PLAYGROUND
-        !ladici && id == ID_PRODUKCE -> EetEnvironment.PRODUKCE
-        ladici -> DuvodBlokace.LADICI_BINARKA_PRODUKCNI_ID
-        else -> DuvodBlokace.VYDANI_BINARKA_LADICI_ID
+        ladici && id == ID_PRODUKCE -> DuvodBlokace.LADICI_BINARKA_PRODUKCNI_ID
+        !ladici && id == ID_LADICI -> DuvodBlokace.VYDANI_BINARKA_LADICI_ID
+        druh == DruhProcesu.JINY -> DuvodBlokace.JINY_PROCES
+        ladici && druh == DruhProcesu.ZKOUSKA -> DuvodBlokace.ZKOUSKA_V_LADICI_BINARCE
+        ladici -> Provoz.VYVOJ
+        druh == DruhProcesu.HLAVNI -> Provoz.OSTRY
+        else -> Provoz.ZKUSEBNI
     }
 
     @Test
+    @Suppress("NestedBlockDepth") // kartézský součin (typ × ID × chyba × druh procesu)
     fun kartezskySoucinOdpovidaTabulce() {
         var pocet = 0
-        var povoleno = 0
+        val povoleno = mutableListOf<Provoz>()
         for (ladici in listOf(true, false, null)) {
             for (id in vsechnaId) {
                 for (chyba in listOf(null, "X", "")) {
-                    pocet++
-                    val stav = OvereneProstredi.vyhodnot(VstupyPojistky(ladici, id, chyba))
-                    val popis = "ladici=$ladici id=$id chyba=$chyba"
-                    val typ = when (ladici) {
-                        true -> "debug"
-                        false -> "release"
-                        null -> "?"
-                    }
-                    assertEquals(typ, stav.typBinarky, popis)
-                    when (val o = ocekavany(ladici, id, chyba)) {
-                        is EetEnvironment -> {
-                            povoleno++
-                            assertEquals(o, assertIs<StavStartu.Povoleno>(stav, popis).overene.prostredi, popis)
+                    for (druh in DruhProcesu.entries) {
+                        pocet++
+                        val stav = OvereneProstredi.vyhodnot(VstupyPojistky(ladici, id, chyba, druh))
+                        val popis = "ladici=$ladici id=$id chyba=$chyba druh=$druh"
+                        val typ = when (ladici) {
+                            true -> "debug"
+                            false -> "release"
+                            null -> "?"
                         }
+                        assertEquals(typ, stav.typBinarky, popis)
+                        when (val o = ocekavany(ladici, id, chyba, druh)) {
+                            is Provoz -> {
+                                povoleno += o
+                                val p = assertIs<StavStartu.Povoleno>(stav, popis).overene
+                                assertEquals(o, p.provoz, popis)
+                                // PRODUKCE jen v ostrém provozu; zkouška i vývoj mají playground
+                                assertEquals(
+                                    if (o == Provoz.OSTRY) EetEnvironment.PRODUKCE else EetEnvironment.PLAYGROUND,
+                                    p.prostredi,
+                                    popis,
+                                )
+                            }
 
-                        else -> assertEquals(o, assertIs<StavStartu.Zablokovano>(stav, popis).duvod, popis)
+                            else -> assertEquals(o, assertIs<StavStartu.Zablokovano>(stav, popis).duvod, popis)
+                        }
                     }
                 }
             }
         }
-        // invariant: Povoleno ⇔ ř. 1 nebo 2 (jen bez chyby čtení)
-        assertEquals(2, povoleno)
-        assertEquals(3 * vsechnaId.size * 3, pocet)
+        // invariant: Povoleno ⇔ právě tři řádky tabulky 3.1 (jen bez chyby čtení)
+        assertEquals(listOf(Provoz.VYVOJ, Provoz.OSTRY, Provoz.ZKUSEBNI), povoleno)
+        assertEquals(3 * vsechnaId.size * 3 * 3, pocet)
     }
 
     @Test
-    fun radky1a2Povoleno() {
+    fun radkyTabulkyPovoleno() {
         val pg = assertIs<StavStartu.Povoleno>(OvereneProstredi.vyhodnot(VstupyPojistky(true, ID_LADICI)))
         assertEquals(EetEnvironment.PLAYGROUND, pg.overene.prostredi)
+        assertEquals(Provoz.VYVOJ, pg.overene.provoz)
         assertTrue(pg.overene.jeLadici)
+        assertTrue(pg.overene.jeTest)
+        assertFalse(pg.overene.jeZkusebni)
         assertTrue(SestaveniInfo(pg.overene).jeLadici)
         val prod = assertIs<StavStartu.Povoleno>(OvereneProstredi.vyhodnot(VstupyPojistky(false, ID_PRODUKCE)))
         assertEquals(EetEnvironment.PRODUKCE, prod.overene.prostredi)
+        assertEquals(Provoz.OSTRY, prod.overene.provoz)
         assertFalse(prod.overene.jeLadici)
+        assertFalse(prod.overene.jeTest)
+        assertFalse(prod.overene.jeZkusebni)
         assertFalse(SestaveniInfo(prod.overene).jeLadici)
+        assertFalse(SestaveniInfo(prod.overene).jeTest)
+    }
+
+    /** docs/45 kap. 3.1: zkouška (release, `:zkouska`) = playground bez ladicího chování; nikdy v hlavním procesu. */
+    @Test
+    fun zkouskaJePlaygroundBezLadiciHoChovani() {
+        val z = assertIs<StavStartu.Povoleno>(
+            OvereneProstredi.vyhodnot(VstupyPojistky(false, ID_PRODUKCE, druhProcesu = DruhProcesu.ZKOUSKA)),
+        ).overene
+        assertEquals(Provoz.ZKUSEBNI, z.provoz)
+        assertEquals(EetEnvironment.PLAYGROUND, z.prostredi)
+        assertFalse(z.jeLadici, "zkouška nezapíná ladicí logy ani diagnostiku")
+        assertTrue(z.jeZkusebni)
+        assertTrue(z.jeTest)
+        val info = SestaveniInfo(z)
+        assertFalse(info.jeLadici)
+        assertTrue(info.jeZkusebni)
+        assertTrue(info.jeTest)
+        // hlavní proces nikdy ZKUSEBNI
+        for (ladici in listOf(true, false)) {
+            val id = if (ladici) ID_LADICI else ID_PRODUKCE
+            val p = assertIs<StavStartu.Povoleno>(OvereneProstredi.vyhodnot(VstupyPojistky(ladici, id)))
+            assertTrue(p.overene.provoz != Provoz.ZKUSEBNI)
+        }
+    }
+
+    @Test
+    fun zkouskaVLadiciBinarceAJinyProcesJsouBlokace() {
+        val ladiciZkouska = VstupyPojistky(true, ID_LADICI, druhProcesu = DruhProcesu.ZKOUSKA)
+        assertEquals(DuvodBlokace.ZKOUSKA_V_LADICI_BINARCE, blokace(ladiciZkouska))
+        assertEquals("P7", DuvodBlokace.ZKOUSKA_V_LADICI_BINARCE.kod)
+        for ((ladici, id) in listOf(true to ID_LADICI, false to ID_PRODUKCE)) {
+            assertEquals(DuvodBlokace.JINY_PROCES, blokace(VstupyPojistky(ladici, id, druhProcesu = DruhProcesu.JINY)))
+        }
+        assertEquals("P8", DuvodBlokace.JINY_PROCES.kod)
     }
 
     @Test
@@ -122,34 +180,32 @@ class PojistkaProstrediTest {
     @Test
     fun kodyDuvoduJsouJedinecneAStabilni() {
         assertEquals(
-            listOf("P1", "P2", "P3", "P4", "P5", "P6"),
+            listOf("P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"),
             DuvodBlokace.entries.map { it.kod },
         )
     }
 
     @Test
     fun povoleneDbVLadicimSestaveni() {
-        val overene = overeneProTest(ladici = true)
         val jenPg = setOf(PovolenaDb(EetEnvironment.PLAYGROUND, RezimDb.PLNY))
-        assertEquals(jenPg, overene.povoleneDb(vyvojarskyRezim = false))
-        // vývojářský režim se v debug ignoruje: nikdy PRODUKCE ani JEN_OVERENI
-        assertEquals(jenPg, overene.povoleneDb(vyvojarskyRezim = true))
+        assertEquals(jenPg, overeneProTest(ladici = true).povoleneDb())
     }
 
     @Test
-    fun povoleneDbVRelease() {
-        val overene = overeneProTest(ladici = false)
-        assertEquals(setOf(PovolenaDb(EetEnvironment.PRODUKCE, RezimDb.PLNY)), overene.povoleneDb(false))
-        val sRezimem = overene.povoleneDb(vyvojarskyRezim = true)
-        assertEquals(
-            setOf(
-                PovolenaDb(EetEnvironment.PRODUKCE, RezimDb.PLNY),
-                PovolenaDb(EetEnvironment.PLAYGROUND, RezimDb.JEN_OVERENI),
-            ),
-            sRezimem,
-        )
-        // R22: playground v release nikdy PLNY
-        assertFalse(PovolenaDb(EetEnvironment.PLAYGROUND, RezimDb.PLNY) in sRezimem)
+    fun povoleneDbVOstremProvozuJenProdukce() {
+        // vývojářský režim je zrušený: žádné PG/JEN_OVERENI v release
+        val jenProdukce = setOf(PovolenaDb(EetEnvironment.PRODUKCE, RezimDb.PLNY))
+        assertEquals(jenProdukce, overeneProTest(ladici = false).povoleneDb())
+    }
+
+    @Test
+    fun povoleneDbVeZkouskeJenPlaygroundPlny() {
+        val z = assertIs<StavStartu.Povoleno>(
+            OvereneProstredi.vyhodnot(VstupyPojistky(false, ID_PRODUKCE, druhProcesu = DruhProcesu.ZKOUSKA)),
+        ).overene
+        assertEquals(setOf(PovolenaDb(EetEnvironment.PLAYGROUND, RezimDb.PLNY)), z.povoleneDb())
+        // R22: žádná PRODUKCE ve zkoušce
+        assertFalse(z.povoleneDb().any { it.prostredi == EetEnvironment.PRODUKCE })
     }
 
     @Test
@@ -219,5 +275,8 @@ class PojistkaProstrediTest {
     }
 
     private fun blokace(ladici: Boolean?, id: String?, chyba: String? = null): DuvodBlokace =
-        assertIs<StavStartu.Zablokovano>(OvereneProstredi.vyhodnot(VstupyPojistky(ladici, id, chyba))).duvod
+        blokace(VstupyPojistky(ladici, id, chyba))
+
+    private fun blokace(v: VstupyPojistky): DuvodBlokace =
+        assertIs<StavStartu.Zablokovano>(OvereneProstredi.vyhodnot(v)).duvod
 }

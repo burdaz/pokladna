@@ -14,6 +14,10 @@ import java.util.TimeZone
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
+/** Adresář logů hlavního procesu a zkušebního procesu (docs/45 kap. 3.1) v `noBackupFilesDir`. */
+internal const val ADRESAR_LOGU = "logs"
+internal const val ADRESAR_LOGU_ZKOUSKY = "logs-zkouska"
+
 private val instance = InstanceLogovani()
 private val platformaRef = AtomicReference<PlatformaExportu?>(null)
 
@@ -29,10 +33,15 @@ private val platformaRef = AtomicReference<PlatformaExportu?>(null)
  *
  * @throws IllegalStateException při opakovaném volání s jinými parametry
  */
-internal fun inicializujLogovani(kontext: Context, ladiciBuild: Boolean, typBinarky: String): Logovani {
+internal fun inicializujLogovani(
+    kontext: Context,
+    ladiciBuild: Boolean,
+    typBinarky: String,
+    adresarLogu: String = ADRESAR_LOGU,
+): Logovani {
     val app = kontext.applicationContext
     val nastaveni = NastaveniLogu(
-        adresar = File(app.noBackupFilesDir, "logs").absolutePath,
+        adresar = File(app.noBackupFilesDir, adresarLogu).absolutePath,
         ladiciBuild = ladiciBuild,
     )
     return instance.ziskej(nastaveni) { n ->
@@ -43,7 +52,8 @@ internal fun inicializujLogovani(kontext: Context, ladiciBuild: Boolean, typBina
             adresar = File(app.cacheDir, "export-logu").absolutePath,
             hlavicka = { hlavicka(app, typBinarky) },
         )
-        logovani.uklidExporty(platforma.adresar)
+        // zkouška (adresář logs-zkouska) exporty neuklízí: sdílený cacheDir/export-logu patří hlavnímu procesu
+        if (adresarLogu == ADRESAR_LOGU) logovani.uklidExporty(platforma.adresar)
         platformaRef.store(platforma)
         logovani
     }

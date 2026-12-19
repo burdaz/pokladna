@@ -45,7 +45,8 @@ internal object PolitikaProstredi {
     /**
      * B-2 pro ověřovací zprávu (`overeni=true`, docs/20 O14 A, docs/37 Q2 A): platí stejně jako pro ostrou – při
      * zavřené bráně se v PRODUKCI `eet` nevolá vůbec; od fáze 5 smí. PLAYGROUND smí v obou režimech (`JEN_OVERENI` je
-     * právě pro ověřovací zprávy, R22).
+     * právě pro ověřovací zprávy, R22). Vývojářský režim ve vydané aplikaci je zrušený (docs/45): `shared` už
+     * `JEN_OVERENI` nepovoluje, tady zůstává kvůli schématu a testům `core`.
      */
     fun overeniPovoleno(prostredi: EetEnvironment): Boolean =
         overeniPovolenoPro(prostredi, OVERENI_PODPISU_ODPOVEDI, OSTRY_PROVOZ_CORE)

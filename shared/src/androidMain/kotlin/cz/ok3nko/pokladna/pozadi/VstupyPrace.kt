@@ -16,9 +16,6 @@ internal const val PREFIX_UPOZORNENI = "eet-upozorneni-"
 /** Tag práce upozornění nese čas hranice (s od epochy); stejný čas = stejná hranice (kap. 7.8). */
 internal fun tagCasu(casS: Long): String = "cas:$casS"
 
-/** Jen hlavní proces smí startovat graf, DB a práci na pozadí (docs/32 kap. 7.7). `null` = nejisté = ne. */
-fun jeHlavniProces(nazevProcesu: String?, balicek: String): Boolean = nazevProcesu == balicek
-
 /** Spouštěč ze vstupu workeru explicitním `when` (ne `valueOf`); neznámý = `null` → `failure`. */
 internal fun spoustecZVstupu(hodnota: String?): Spoustec? = when (hodnota) {
     "PLAN" -> Spoustec.PLAN

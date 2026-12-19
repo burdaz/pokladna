@@ -3,11 +3,11 @@ package cz.ok3nko.pokladna.core.platform
 import cz.ok3nko.eet.api.EetEnvironment
 
 /**
- * Náhrada trezoru na iOS do fáze „iOS release“ (docs/32 kap. 3.7): PRODUKCE prodej `TREZOR_BEZ_PODPORY`
- * ([podporujeStavRady] = `false`), PRODUKCE se neotevře ([produkcni] = `false`). Paměťový trezor se nepoužije –
- * umožnil by produkci bez perzistence.
+ * Náhrada trezoru na iOS do fáze „iOS release“ (docs/32 kap. 3.7) a ve zkušebním procesu Androidu (docs/45 kap. 3.2):
+ * PRODUKCE prodej `TREZOR_BEZ_PODPORY` ([podporujeStavRady] = `false`), PRODUKCE se neotevře ([produkcni] = `false`).
+ * Paměťový trezor se nepoužije – umožnil by produkci bez perzistence.
  */
-internal object NepodporovanyTrezor : ZarizeniTrezor {
+object NepodporovanyTrezor : ZarizeniTrezor {
     override val podporujeStavRady = false
     override val produkcni = false
 
@@ -28,6 +28,3 @@ internal object NepodporovanyTrezor : ZarizeniTrezor {
     override fun existujeAlias(alias: String, instalace: String): Trezor<Boolean> =
         Trezor.Nedostupny(KOD_TREZOR_NEPODPOROVAN)
 }
-
-/** Trezor iOS pro `shared` (do „iOS release“ náhrada [NepodporovanyTrezor]; PRODUKCE se s ním neotevře). */
-fun zarizeniTrezor(): ZarizeniTrezor = NepodporovanyTrezor

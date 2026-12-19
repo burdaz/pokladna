@@ -5,6 +5,8 @@ import android.content.Context
 import co.touchlab.kermit.Logger
 import cz.ok3nko.pokladna.cas.modulNastaveniCasu
 import cz.ok3nko.pokladna.core.db.ulozisteDb
+import cz.ok3nko.pokladna.core.db.ulozisteDbZkousky
+import cz.ok3nko.pokladna.core.platform.NepodporovanyTrezor
 import cz.ok3nko.pokladna.core.platform.systemoveHodiny
 import cz.ok3nko.pokladna.core.platform.zarizeniTrezor
 import cz.ok3nko.pokladna.export.SouboryExportu
@@ -12,13 +14,21 @@ import cz.ok3nko.pokladna.export.SouboryExportuAndroid
 import cz.ok3nko.pokladna.export.uklidBezpecne
 import cz.ok3nko.pokladna.export.uklidZalohyPoOtevreni
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
+import cz.ok3nko.pokladna.log.ADRESAR_LOGU
+import cz.ok3nko.pokladna.log.ADRESAR_LOGU_ZKOUSKY
 import cz.ok3nko.pokladna.log.inicializujLogovani
 import cz.ok3nko.pokladna.pozadi.NotifikaceEvidence
+import cz.ok3nko.pokladna.pozadi.PlanovacPozadiLog
 import cz.ok3nko.pokladna.pozadi.PlanovacWorkManager
 import cz.ok3nko.pokladna.pozadi.StavPoprediAndroid
+import cz.ok3nko.pokladna.pozadi.StavPoprediZkousky
+import cz.ok3nko.pokladna.prostredi.DruhProcesu
+import cz.ok3nko.pokladna.prostredi.Provoz
 import cz.ok3nko.pokladna.prostredi.StavStartu
 import cz.ok3nko.pokladna.prostredi.provedStart
 import cz.ok3nko.pokladna.prostredi.vstupyPojistky
+import cz.ok3nko.pokladna.prostredi.vyzadujHlavniProces
+import cz.ok3nko.pokladna.zkouska.ZkusebniProces
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -33,11 +43,20 @@ import org.koin.mp.KoinPlatform
  *
  * [dodatecneModuly] (debug-only náhrady z `androidApp`, docs/32 kap. 8a.2) se přidají **jen při `Povoleno`**,
  * nikdy do grafu `Zablokovano`. Při `Povoleno` se po startu grafu spustí plánování v popředí.
+ *
+ * Vrací stav startu, nebo `null` v procesu, který není ani hlavní, ani zkušební (nic se nespustí; docs/45 kap. 3.1).
+ * Ve zkušebním procesu se ručně inicializují knihovny, které se samy inicializují jen v hlavním.
  */
-fun startPokladnaDi(app: Application, dodatecneModuly: List<Module> = emptyList()) {
+fun startPokladnaDi(app: Application, dodatecneModuly: List<Module> = emptyList()): StavStartu? {
+    val vstupy = vstupyPojistky(app)
+    if (vstupy.druhProcesu == DruhProcesu.JINY) return null
+    if (vstupy.druhProcesu == DruhProcesu.ZKOUSKA) ZkusebniProces.inicializujKnihovny(app)
     val stav = provedStart(
-        vstupy = vstupyPojistky(app),
-        initLogu = { ladici, typ -> inicializujLogovani(app, ladiciBuild = ladici, typBinarky = typ) },
+        vstupy = vstupy,
+        initLogu = { ladici, typ ->
+            val adresar = if (vstupy.druhProcesu == DruhProcesu.ZKOUSKA) ADRESAR_LOGU_ZKOUSKY else ADRESAR_LOGU
+            inicializujLogovani(app, ladiciBuild = ladici, typBinarky = typ, adresarLogu = adresar)
+        },
         platformniModul = { stav, logovani ->
             module {
                 single<Context> { app }
@@ -49,7 +68,13 @@ fun startPokladnaDi(app: Application, dodatecneModuly: List<Module> = emptyList(
                 // platforma (observer popředí) vzniká jen při Povoleno
                 if (stav is StavStartu.Povoleno) {
                     val moduly = listOf(modulNastaveniCasu()) + dodatecneModuly
-                    includes(platformniModulPovoleno(stav, platformaPozadi(app, logovani?.logger), moduly))
+                    includes(
+                        platformniModulPovoleno(
+                            stav,
+                            platformaPozadi(app, stav.overene.provoz, logovani?.logger),
+                            moduly,
+                        ),
+                    )
                 }
             }
         },
@@ -57,8 +82,10 @@ fun startPokladnaDi(app: Application, dodatecneModuly: List<Module> = emptyList(
     if (stav is StavStartu.Povoleno) {
         val koin = KoinPlatform.getKoin()
         spustPlanovani(koin)
-        uklidExportuNaPozadi(koin)
+        // adresář kopií sdílí oba procesy, uklízí ho jen hlavní (stejně jako exporty logu, docs/45 kap. 3.1)
+        if (!stav.overene.jeZkusebni) uklidExportuNaPozadi(koin)
     }
+    return stav
 }
 
 /** Úklid kopií exportu starších 24 h při startu (vedle `logovani.uklidExporty`); mimo hlavní vlákno, chyba do logu. */
@@ -72,23 +99,53 @@ private fun uklidExportuNaPozadi(koin: Koin) {
     aplikace.launch(Dispatchers.IO) { uklidZalohyPoOtevreni(zdroj, logger) }
 }
 
-/** Platformní vstupy; lambdy se volají až při otevření DB (bez I/O při startu). */
-internal fun platformaPozadi(app: Application, logger: Logger? = null): PlatformaPozadi {
+/**
+ * Platformní vstupy podle [provoz] (docs/45 kap. 3.2); lambdy se volají až při otevření DB (bez I/O při startu).
+ * Zkouška: vlastní adresář DB, `NepodporovanyTrezor`, plánovač bez práce, stav popředí z Activity.
+ */
+internal fun platformaPozadi(app: Application, provoz: Provoz, logger: Logger? = null): PlatformaPozadi {
     val hodiny = systemoveHodiny()
+    val volba = volbaPlatformy(provoz)
     return PlatformaPozadi(
-        ulozisteDb = { ulozisteDb(app) },
-        trezor = { zarizeniTrezor(app) },
+        ulozisteDb = {
+            when (volba.adresarDb) {
+                AdresarDb.POKLADNA -> ulozisteDb(app)
+
+                AdresarDb.ZKOUSKA -> {
+                    ZkusebniProces.stavDb.oznacOtevreni()
+                    ulozisteDbZkousky(app)
+                }
+            }
+        },
+        trezor = {
+            when (volba.trezor) {
+                VolbaTrezoru.ZARIZENI_V_HLAVNIM_PROCESU -> {
+                    // trezor smí otevřít jen hlavní proces (docs/45 kap. 3.1)
+                    vyzadujHlavniProces(app)
+                    zarizeniTrezor(app)
+                }
+
+                VolbaTrezoru.NEPODPOROVANY -> NepodporovanyTrezor
+            }
+        },
         hodiny = hodiny,
-        stavPopredi = StavPoprediAndroid(app),
-        pozadi = PlanovacWorkManager(
-            context = app,
-            mono = { hodiny.monotonicMs() },
-            tedS = { hodiny.ted() },
-            logger = logger,
-            notifikace = NotifikaceEvidence(app, logger),
-        ),
+        stavPopredi = when (volba.popredi) {
+            VolbaPopredi.PROCESS_LIFECYCLE -> StavPoprediAndroid(app)
+            VolbaPopredi.ACTIVITY -> StavPoprediZkousky
+        },
+        pozadi = when (volba.planovac) {
+            VolbaPlanovace.WORK_MANAGER -> PlanovacWorkManager(
+                context = app,
+                mono = { hodiny.monotonicMs() },
+                tedS = { hodiny.ted() },
+                logger = logger,
+                notifikace = NotifikaceEvidence(app, logger),
+            )
+
+            VolbaPlanovace.LOG -> PlanovacPozadiLog(logger)
+        },
         verzeAplikace = { verzeAplikace(app) },
-        produkcePovolena = true,
+        produkcePovolena = volba.produkcePovolena,
     )
 }
 

@@ -70,7 +70,7 @@ data class DetailUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 class DetailViewModel(private val trzbaId: Long, private val zdroj: ZdrojJadra, sestaveni: SestaveniInfo) :
     ViewModel() {
-    private val test = sestaveni.jeLadici
+    private val test = sestaveni.jeTest
     private val id = TrzbaId(trzbaId)
 
     private class Snimek(

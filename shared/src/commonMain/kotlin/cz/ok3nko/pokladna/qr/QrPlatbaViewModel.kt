@@ -142,7 +142,7 @@ class QrPlatbaViewModel(
         val zrusitSkryto: Boolean = false,
     )
 
-    private val test = sestaveni.jeLadici
+    private val test = sestaveni.jeTest
     private val lokalni = MutableStateFlow(Lokalni())
 
     /** Stisk „Zaplaceno“ z této obrazovky běží/běžel: jen tehdy se po `Hotovo` otevře Potvrzení. */
