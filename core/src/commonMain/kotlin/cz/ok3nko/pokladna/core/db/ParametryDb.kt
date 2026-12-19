@@ -88,6 +88,16 @@ internal class SouborDb(val prostredi: EetEnvironment) {
     val snimekZalohy: NazevSouboru.Smazatelny.SnimekZalohy
         get() = NazevSouboru.Smazatelny.SnimekZalohy.zeSouboruDb("$nazev.zaloha.tmp")
 
+    /** Dočasná kopie DB ze zálohy při obnově (docs/43 kap. 2.3): pevný název `pokladna-<p>.db.obnova.tmp`. */
+    val obnovaTmp: NazevSouboru.Smazatelny.ObnovaTmp
+        get() = NazevSouboru.Smazatelny.ObnovaTmp.zeSouboruDb("$nazev.obnova.tmp")
+
+    /** Dočasná kopie obnovy a její `-journal`, `-wal`, `-shm` (úklid, docs/43 kap. 2.7). */
+    val obnovaTmpVse: List<NazevSouboru.Smazatelny.ObnovaTmp>
+        get() = listOf(obnovaTmp) + POMOCNE.map {
+            NazevSouboru.Smazatelny.ObnovaTmp.zeSouboruDb("$nazev.obnova.tmp$it")
+        }
+
     /** Snímek zálohy a jeho `-journal`, `-wal`, `-shm` (úklid zbytku po pádu, docs/41 kap. 3.3). */
     val snimekZalohyVse: List<NazevSouboru.Smazatelny.SnimekZalohy>
         get() = listOf(snimekZalohy) + POMOCNE.map {
@@ -190,6 +200,13 @@ internal sealed class NazevSouboru(val nazev: String) {
             }
         }
 
+        /** Dočasná kopie DB ze zálohy při obnově (docs/43) nebo její `-journal`, `-wal`, `-shm`. */
+        class ObnovaTmp private constructor(nazev: String) : Smazatelny(nazev, OBNOVA_TMP) {
+            internal companion object {
+                fun zeSouboruDb(nazev: String) = ObnovaTmp(nazev)
+            }
+        }
+
         /** Dočasný snímek zálohy (docs/41 kap. 3.3) nebo jeho `-journal`, `-wal`, `-shm`. */
         class SnimekZalohy private constructor(nazev: String) : CilVacuum(nazev, SNIMEK_ZALOHY) {
             internal companion object {
@@ -214,6 +231,8 @@ internal sealed class NazevSouboru(val nazev: String) {
             val NESHODA_TMP = Regex("""^pokladna-(?:playground|produkce)\.neshoda-schematu\.tmp$""")
             val PRIZNAK = Regex("""^pokladna-(?:playground|produkce)\.poskozena$""")
             val PRIZNAK_TMP = Regex("""^pokladna-(?:playground|produkce)\.poskozena\.tmp$""")
+            val OBNOVA_TMP =
+                Regex("""^pokladna-(?:playground|produkce)\.db\.obnova\.tmp(?:-journal|-wal|-shm)?$""")
             val SNIMEK_ZALOHY =
                 Regex("""^pokladna-(?:playground|produkce)\.db\.zaloha\.tmp(?:-journal|-wal|-shm)?$""")
             val SNIMEK_TMP =

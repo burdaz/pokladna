@@ -65,8 +65,23 @@ internal class CteciSpojeniAndroidNeduveryhodne(cesta: String, rozpocetMs: Long)
         }
     }
 
-    private fun cti(sql: String, signal: CancellationSignal?): List<List<String?>> =
-        db.rawQuery(sql, null, signal).use { c ->
+    override fun dotaz(sql: String, od: Long, doo: Long): List<List<String?>> {
+        val zbyva = (termin - System.nanoTime()) / 1_000_000
+        if (zbyva <= 0) throw CasovyLimitCteniException()
+        val signal = CancellationSignal()
+        val ukol = CASOVAC.schedule({ signal.cancel() }, zbyva, TimeUnit.MILLISECONDS)
+        return try {
+            cti(sql, signal, arrayOf(od.toString(), doo.toString()))
+        } catch (@Suppress("SwallowedException") e: OperationCanceledException) {
+            // zrušení časovačem = vypršel rozpočet čtení
+            throw CasovyLimitCteniException()
+        } finally {
+            ukol.cancel(false)
+        }
+    }
+
+    private fun cti(sql: String, signal: CancellationSignal?, args: Array<String>? = null): List<List<String?>> =
+        db.rawQuery(sql, args, signal).use { c ->
             buildList {
                 while (c.moveToNext()) add((0 until c.columnCount).map { if (c.isNull(it)) null else c.getString(it) })
             }

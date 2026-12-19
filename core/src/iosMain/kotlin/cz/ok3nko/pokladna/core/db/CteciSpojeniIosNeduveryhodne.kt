@@ -110,6 +110,17 @@ internal class CteciSpojeniIosNeduveryhodne(cesta: String, immutable: Boolean, r
         }
     }
 
+    override fun dotaz(sql: String, od: Long, doo: Long): List<List<String?>> {
+        if (termin.vyprsel()) throw CasovyLimitCteniException()
+        return try {
+            spojeni.dotaz(sql, od, doo)
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // přerušení progress handlerem = vypršel rozpočet, jinak dál
+            if (termin.preruseno) throw CasovyLimitCteniException()
+            throw e
+        }
+    }
+
     override fun close() {
         sqlite3_progress_handler(db, 0, null, null)
         spojeni.close()

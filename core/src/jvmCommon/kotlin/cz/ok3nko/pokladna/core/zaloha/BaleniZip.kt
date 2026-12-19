@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.core.zaloha
 
 import cz.ok3nko.pokladna.core.db.NazevSouboru
+import cz.ok3nko.pokladna.core.db.ProudovyZapis
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -49,7 +50,11 @@ internal class BaleniZip(private val adresar: File) : BaleniZalohy {
         return ven.toByteArray()
     }
 
-    override fun zkontroluj(zip: ByteArray): ObsahZip {
+    override fun zkontroluj(zip: ByteArray): ObsahZip = projdi(zip, null)
+
+    override fun rozbal(zip: ByteArray, db: ProudovyZapis): ObsahZip = projdi(zip, db)
+
+    private fun projdi(zip: ByteArray, cil: ProudovyZapis?): ObsahZip {
         if (zip.size > LimityZalohy.MAX_ZIP) prilisVelka()
         try {
             ZipInputStream(ByteArrayInputStream(zip)).use { z ->
@@ -57,7 +62,7 @@ internal class BaleniZip(private val adresar: File) : BaleniZalohy {
                 val manifest = ctiNejvys(z, LimityZalohy.MAX_MANIFEST + 1) // o bajt víc, aby se překročení poznalo
                 if (manifest.size > LimityZalohy.MAX_MANIFEST) prilisVelka()
                 dalsi(z, LimityZalohy.NAZEV_DB)
-                val db = otisk(z, LimityZalohy.MAX_DB)
+                val db = otisk(z, LimityZalohy.MAX_DB, cil)
                 if (z.nextEntry != null) zipChyba("polozky")
                 return ObsahZip(manifest, db)
             }
@@ -100,7 +105,7 @@ internal class BaleniZip(private val adresar: File) : BaleniZalohy {
     }
 
     /** Proudový SHA-256 s mezí [limit] bajtů (přes ni [ZalohaPrilisVelkaException]). */
-    private fun otisk(vstup: InputStream, limit: Long): OtiskSouboru {
+    private fun otisk(vstup: InputStream, limit: Long, cil: ProudovyZapis? = null): OtiskSouboru {
         val md = MessageDigest.getInstance("SHA-256")
         val buf = ByteArray(BLOK)
         var celkem = 0L
@@ -110,6 +115,7 @@ internal class BaleniZip(private val adresar: File) : BaleniZalohy {
             celkem += n
             if (celkem > limit) throw ZalohaPrilisVelkaException()
             md.update(buf, 0, n)
+            cil?.zapis(buf, 0, n)
         }
         return OtiskSouboru(celkem, md.digest().joinToString("") { "%02x".format(it) })
     }

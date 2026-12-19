@@ -74,24 +74,44 @@ internal class CteciSpojeniJdbcNeduveryhodne(cesta: String, immutable: Boolean, 
         buildList { while (rs.next()) add((1..n).map { rs.getString(it) }) }
     }
 
-    override fun dotaz(sql: String): List<List<String?>> {
+    override fun dotaz(sql: String): List<List<String?>> = spust { st -> cti(st, sql) }
+
+    override fun dotaz(sql: String, od: Long, doo: Long): List<List<String?>> {
         val zbyva = (termin - System.nanoTime()) / 1_000_000
         if (zbyva <= 0) throw CasovyLimitCteniException()
-        return c.createStatement().use { st ->
-            val preruseno = AtomicBoolean(false)
-            val ukol = CASOVAC.schedule({
-                preruseno.set(true)
-                runCatching { st.cancel() }
-            }, zbyva, TimeUnit.MILLISECONDS)
-            try {
-                cti(st, sql)
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // zrušení časovačem = vypršel rozpočet čtení, jinak dál
-                if (preruseno.get()) throw CasovyLimitCteniException()
-                throw e
-            } finally {
-                ukol.cancel(false)
+        return c.prepareStatement(sql).use { st ->
+            st.setLong(1, od)
+            st.setLong(2, doo)
+            hlidej(st, zbyva) {
+                st.executeQuery().use { rs ->
+                    val n = rs.metaData.columnCount
+                    buildList { while (rs.next()) add((1..n).map { rs.getString(it) }) }
+                }
             }
+        }
+    }
+
+    private fun <T> spust(blok: (java.sql.Statement) -> T): T {
+        val zbyva = (termin - System.nanoTime()) / 1_000_000
+        if (zbyva <= 0) throw CasovyLimitCteniException()
+        return c.createStatement().use { st -> hlidej(st, zbyva) { blok(st) } }
+    }
+
+    /** Vykoná [blok] s přerušením příkazu po [zbyva] ms (rozpočet čtení). */
+    private fun <T> hlidej(st: java.sql.Statement, zbyva: Long, blok: () -> T): T {
+        val preruseno = AtomicBoolean(false)
+        val ukol = CASOVAC.schedule({
+            preruseno.set(true)
+            runCatching { st.cancel() }
+        }, zbyva, TimeUnit.MILLISECONDS)
+        try {
+            return blok()
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // zrušení časovačem = vypršel rozpočet čtení, jinak dál
+            if (preruseno.get()) throw CasovyLimitCteniException()
+            throw e
+        } finally {
+            ukol.cancel(false)
         }
     }
 

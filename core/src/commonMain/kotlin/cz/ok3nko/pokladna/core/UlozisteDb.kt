@@ -25,10 +25,11 @@ abstract class UlozisteDb internal constructor() {
      * následování odkazu (iOS, JVM), `trusted_schema=OFF` (ověřeno zpětným čtením), `cell_size_check=ON`,
      * `mmap_size=0`, iOS navíc `DEFENSIVE`; [immutable] = URI `immutable=1` (iOS, JVM; jen bez rámců WAL
      * a bez žurnálu – rozhodne volající). Dotazy po [rozpocetMs] od otevření skončí
-     * [cz.ok3nko.pokladna.core.db.CasovyLimitCteniException]. Volá jen `CteniZarizeni` (kontrola SQL).
+     * [cz.ok3nko.pokladna.core.db.CasovyLimitCteniException]. Volá jen `CteniZarizeni` (odložené DB) a
+     * `zaloha/CteniZdroje` (kopie DB ze zálohy [NazevSouboru.Smazatelny.ObnovaTmp]; kontrola SQL Z14d).
      */
     internal abstract fun otevriNeduveryhodnou(
-        n: NazevSouboru.Odlozeny,
+        n: NazevSouboru,
         immutable: Boolean,
         rozpocetMs: Long,
     ): CteciSpojeni
@@ -47,10 +48,10 @@ internal class UlozisteDbImpl(
     private val cteni: (NazevSouboru) -> CteciSpojeni,
     override val jeIos: Boolean,
     override val baleni: BaleniZalohy = BaleniZalohy.Nepodporovano,
-    private val neduveryhodne: (NazevSouboru.Odlozeny, Boolean, Long) -> CteciSpojeni,
+    private val neduveryhodne: (NazevSouboru, Boolean, Long) -> CteciSpojeni,
 ) : UlozisteDb() {
     override fun otevriJenProCteni(n: NazevSouboru): CteciSpojeni = cteni(n)
 
-    override fun otevriNeduveryhodnou(n: NazevSouboru.Odlozeny, immutable: Boolean, rozpocetMs: Long): CteciSpojeni =
+    override fun otevriNeduveryhodnou(n: NazevSouboru, immutable: Boolean, rozpocetMs: Long): CteciSpojeni =
         neduveryhodne(n, immutable, rozpocetMs)
 }

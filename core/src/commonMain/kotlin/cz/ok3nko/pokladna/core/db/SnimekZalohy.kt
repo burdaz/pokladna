@@ -15,7 +15,7 @@ internal class KontrolaZalohyException(val kontrola: String) :
     IllegalStateException("Kontrola snímku zálohy selhala")
 
 /** Zkontrolovaný snímek: [trzbaMax] = největší `trzba.id`, [schema] = `user_version`. */
-internal class HotovySnimek(val nazev: NazevSouboru.Smazatelny.SnimekZalohy, val trzbaMax: Long, val schema: Long)
+internal class HotovySnimek(val nazev: NazevSouboru, val trzbaMax: Long, val schema: Long)
 
 /**
  * Snímek DB pro zálohu (docs/41 kap. 3.1 kroky 2–4). **Volající drží zámek zálohy** a po použití (i při chybě)
@@ -69,14 +69,15 @@ internal class SnimekZalohy(
 
         /**
          * Krok 4 nad souborem [nazev]: `integrity_check`, `foreign_key_check`, `user_version`, prostředí a režim,
-         * otisk schématu = `OTISKY[verze]` a otisk obsahu = [otiskA] (otisk běžící DB těsně před snímkem).
+         * otisk schématu = `OTISKY[verze]` a otisk obsahu = [otiskA] (otisk běžící DB těsně před snímkem; `null` =
+         * bez porovnání, kopie DB ze zálohy při obnově, docs/43 kap. 2.7).
          */
         fun over(
             u: UlozisteDb,
-            nazev: NazevSouboru.Smazatelny.SnimekZalohy,
+            nazev: NazevSouboru,
             prostredi: EetEnvironment,
             rezim: RezimDb,
-            otiskA: String,
+            otiskA: String?,
         ): HotovySnimek = u.otevriJenProCteni(nazev).use { s ->
             val c = CteciDb(s)
             if (!c.integrityCheck()) throw KontrolaZalohyException("integrity")
@@ -90,7 +91,7 @@ internal class SnimekZalohy(
             if (OtiskSchematu.overRadky(s.dotaz(OtiskSchematu.DOTAZ_OBJEKTU), verze, OTISKY) != null) {
                 throw KontrolaZalohyException("schema")
             }
-            if (c.otiskObsahu() != otiskA) throw KontrolaZalohyException("obsah")
+            if (otiskA != null && c.otiskObsahu() != otiskA) throw KontrolaZalohyException("obsah")
             val trzbaMax = s.dotaz("SELECT coalesce(max(id), 0) FROM trzba").single().single()!!.toLong()
             HotovySnimek(nazev, trzbaMax, verze)
         }

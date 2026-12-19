@@ -1,5 +1,10 @@
 package cz.ok3nko.pokladna.core.db
 
+/** Cíl proudového zápisu souboru ([UpravySouboruDb.zapisProudove]). */
+internal fun interface ProudovyZapis {
+    fun zapis(bajty: ByteArray, od: Int, delka: Int)
+}
+
 /** Stav adresáře DB (krok 1b). Symbolický odkaz = [Necitelny] (bz N-c). */
 internal sealed interface StavAdresare {
     data object Citelny : StavAdresare
@@ -42,6 +47,13 @@ internal interface UpravySouboruDb {
 
     /** Atomicky přejmenuje `.tmp` na příznak **s přepsáním** – jen pro přechod `ZJISTENO → ODKLADANI` (kap. 6.3). */
     fun nahradPriznak(tmp: NazevSouboru.Smazatelny.PriznakTmp, cil: NazevSouboru.Smazatelny.Priznak)
+
+    /**
+     * Založí [n] s `CREATE_NEW` (existuje-li → výjimka) a předá [blok] proudový zápis; po návratu fsync. Pro
+     * rozbalení DB ze zálohy při obnově (docs/43 kap. 2.3) bez celého obsahu v paměti. Při výjimce soubor zůstane
+     * (maže ho volající přes [smaz]). iOS zatím nepodporuje (`UnsupportedOperationException`).
+     */
+    fun <T> zapisProudove(n: NazevSouboru.Smazatelny.ObnovaTmp, blok: (ProudovyZapis) -> T): T
 
     /** Smaže jen typově smazatelný soubor; neexistující = nic. */
     fun smaz(n: NazevSouboru.Smazatelny)
@@ -86,6 +98,13 @@ internal interface UpravySouboruDb {
 internal interface CteciSpojeni : AutoCloseable {
     /** Řádky dotazu jako řetězce (NULL = `null`). */
     fun dotaz(sql: String): List<List<String?>>
+
+    /**
+     * Dotaz se dvěma celočíselnými parametry `?` (rozsah id `od`–`doo` nebo časová mez, docs/43 kap. 5): hodnoty se
+     * nikdy neskládají do SQL. Jen zpevněná spojení ([UlozisteDb.otevriNeduveryhodnou]); jinde není podporováno.
+     */
+    fun dotaz(sql: String, od: Long, doo: Long): List<List<String?>> =
+        throw UnsupportedOperationException("Parametrizovaný dotaz není podporován")
 }
 
 /** Ze `db_info` jen to, co potřebuje ověření snímku (docs/22 kap. 7). `toString` bez instalace. */

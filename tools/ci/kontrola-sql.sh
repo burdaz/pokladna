@@ -303,6 +303,34 @@ ocekavej 1 "Z14d platformní konstruktor mimo Uloziste" "$(vzorekCesta core/src/
 ocekavej 1 "Z14d reference ::CteciSpojeni…Neduveryhodne" "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'val f = ::CteciSpojeniIosNeduveryhodne')"
 ocekavej 0 "Z14d konstruktor v UlozisteJvm.kt" "$(vzorekCesta core/src/jvmMain/kotlin/cz/ok3nko/pokladna/core/db/UlozisteJvm.kt 'CteciSpojeniJdbcNeduveryhodne(c, i, r)')"
 ocekavej 0 "Z14d deklarace třídy"        "$(vzorekCesta core/src/jvmMain/kotlin/cz/ok3nko/pokladna/core/db/CteciSpojeniJdbc.kt 'internal class CteciSpojeniJdbcNeduveryhodne(cesta: String) : CteciSpojeni')"
+# docs/43 kap. 5: CteniZdroje.kt (čtení kopie DB ze zálohy) – výjimka Z14d, Z14a a Z14b jako u CteniZarizeni.kt
+CD=core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/zaloha/CteniZdroje.kt
+OB=core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/zaloha/ObnovaZalohyDb.kt
+ocekavej 0 "Z14d otevriNeduveryhodnou v CteniZdroje" "$(vzorekCesta "$CD" 'u.otevriNeduveryhodnou(n, true, 1)')"
+ocekavej 1 "Z14d otevriNeduveryhodnou v ObnovaZalohyDb" "$(vzorekCesta "$OB" 'u.otevriNeduveryhodnou(n, true, 1)')"
+ocekavej 1 "Z14d otevriNeduveryhodnou v jiné zaloha/" "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/zaloha/CteniZdroje2.kt 'u.otevriNeduveryhodnou(n, true, 1)')"
+ocekavej 1 "Z14d otevriNeduveryhodnou ve shared" "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'u.otevriNeduveryhodnou(n, true, 1)')"
+ocekavej 0 "Z14a CteniZdroje literál"     "$(vzorekCesta "$CD" 'c.dotaz("SELECT rok FROM ciselna_rada LIMIT 2")')"
+ocekavej 0 "Z14a CteniZdroje literál a parametry od, do" "$(vzorekCesta "$CD" 'c.dotaz("SELECT id FROM trzba WHERE id BETWEEN ? AND ?", od, doo)')"
+ocekavej 0 "Z14a CteniZdroje parametry na řádcích" "$(vzorekCesta "$CD" 'c.dotaz(
+    "SELECT id FROM trzba WHERE id BETWEEN ? AND ?",
+    od,
+    doo,
+)')"
+ocekavej 1 "Z14a CteniZdroje proměnná"    "$(vzorekCesta "$CD" 'c.dotaz(sql)')"
+ocekavej 1 "Z14a CteniZdroje proměnná a parametry" "$(vzorekCesta "$CD" 'c.dotaz(sql, od, doo)')"
+ocekavej 1 "Z14a CteniZdroje výraz v parametru" "$(vzorekCesta "$CD" 'c.dotaz("SELECT id FROM trzba WHERE id BETWEEN ? AND ?", od + 1, doo)')"
+ocekavej 1 "Z14a CteniZdroje tři parametry" "$(vzorekCesta "$CD" 'c.dotaz("SELECT id FROM trzba WHERE id = ?", a, b, c)')"
+ocekavej 1 "Z14a CteniZdroje šablona"      "$(vzorekCesta "$CD" 'c.dotaz("SELECT a FROM t WHERE b = $x", od, doo)')"
+ocekavej 1 "Z14a CteniZdroje literál + proměnná" "$(vzorekCesta "$CD" 'c.dotaz("SELECT a FROM t " + x, od, doo)')"
+ocekavej 1 "Z14a CteniZdroje reference ::dotaz" "$(vzorekCesta "$CD" 'val f = c::dotaz')"
+ocekavej 1 "Z14a CteniZarizeni nesmí mít parametry" "$(vzorekCesta "$CZ" 'c.dotaz("SELECT id FROM trzba WHERE id BETWEEN ? AND ?", od, doo)')"
+ocekavej 1 "Z14b CteniZdroje INSERT"       "$(vzorekCesta "$CD" 'c.dotaz("INSERT INTO udalost VALUES (1)")')"
+ocekavej 1 "Z14b CteniZdroje ATTACH rozdělený" "$(vzorekCesta "$CD" 'c.dotaz("ATT" + "ACH DATABASE x AS y")')"
+ocekavej 1 "Z14b CteniZdroje PRAGMA table_info" "$(vzorekCesta "$CD" 'c.dotaz("PRAGMA table_info(trzba)")')"
+ocekavej 1 "Z14b CteniZdroje PRAGMA foreign_keys" "$(vzorekCesta "$CD" 'c.dotaz("PRAGMA foreign_keys=OFF")')"
+ocekavej 0 "Z14b CteniZdroje povolené PRAGMA" "$(vzorekCesta "$CD" 'c.dotaz("PRAGMA user_version")')"
+ocekavej 0 "Z14a jiný soubor zaloha/ bez kontroly literálu" "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/zaloha/ZalohaDb.kt 's.dotaz(sql)')"
 ocekavej 0 "Z14c deklarace"              "$(vzorekCesta core/src/commonMain/kotlin/cz/ok3nko/pokladna/core/platform/Platforma.kt 'fun ulozStavRady(prostredi: EetEnvironment, stav: StavRady): Boolean')"
 # docs/25 kap. 2.6: Z14c nově pro všechny produkční .kt – implementace (fun …) kdekoli, volání jen obal a StavRadyTrezor
 ocekavej 0 "Z14c implementace v shared"  "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'override fun ulozStavRady(p: E, s: S): Boolean = true')"

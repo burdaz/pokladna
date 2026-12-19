@@ -8,6 +8,7 @@ import co.touchlab.sqliter.sqlite3.SQLITE_NULL
 import co.touchlab.sqliter.sqlite3.SQLITE_OK
 import co.touchlab.sqliter.sqlite3.SQLITE_OPEN_READONLY
 import co.touchlab.sqliter.sqlite3.SQLITE_ROW
+import co.touchlab.sqliter.sqlite3.sqlite3_bind_int64
 import co.touchlab.sqliter.sqlite3.sqlite3_close_v2
 import co.touchlab.sqliter.sqlite3.sqlite3_column_count
 import co.touchlab.sqliter.sqlite3.sqlite3_column_text
@@ -103,6 +104,9 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
     /** `open(O_NOFOLLOW)` + `fstat` jen regulární soubor (bz 4: bez TOCTOU po lstat). */
     override fun ctiSmazatelny(n: NazevSouboru.Smazatelny.Cteny): ByteArray? =
         ctiRegularni(cesta(n), UpravySouboruDb.MAX_CTENI)
+
+    override fun <T> zapisProudove(n: NazevSouboru.Smazatelny.ObnovaTmp, blok: (ProudovyZapis) -> T): T =
+        throw UnsupportedOperationException("Obnova ze zálohy zatím není na iOS podporována")
 
     override fun zapisNovy(n: NazevSouboru.Smazatelny, obsah: ByteArray) {
         val data = if (obsah.isEmpty()) {
@@ -239,13 +243,21 @@ internal class CteciSpojeniIos(
         }
     }
 
-    override fun dotaz(sql: String): List<List<String?>> = memScoped {
+    override fun dotaz(sql: String): List<List<String?>> = dotazS(sql, null)
+
+    override fun dotaz(sql: String, od: Long, doo: Long): List<List<String?>> = dotazS(sql, od to doo)
+
+    private fun dotazS(sql: String, parametry: Pair<Long, Long>?): List<List<String?>> = memScoped {
         val st = alloc<CPointerVar<sqlite3_stmt>>()
         if (sqlite3_prepare_v2(db, sql.cstr.ptr, -1, st.ptr, null) != SQLITE_OK) {
             throw chyba()
         }
         val s = st.value
         try {
+            if (parametry != null) {
+                sqlite3_bind_int64(s, 1, parametry.first)
+                sqlite3_bind_int64(s, 2, parametry.second)
+            }
             val radky = mutableListOf<List<String?>>()
             while (true) {
                 val rc = sqlite3_step(s)
