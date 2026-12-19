@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Přepisuje zdroj stejného jména z FileKitu (filekit-dialogs: files-path "." a cache-path ".").
-  FileKitFileProvider smí sdílet JEN exporty logu (cacheDir/export-logu) a PDF účtenek (cacheDir/uctenky, docs/34
-  kap. 8), ne celé filesDir/cacheDir.
+  FileKitFileProvider smí sdílet JEN exporty logu (cacheDir/export-logu), PDF účtenek (cacheDir/uctenky, docs/34
+  kap. 8) a kopie exportu CSV (cacheDir/export-csv, docs/40 kap. 6.5), ne celé filesDir/cacheDir.
   Manifest se nemění: provider deklaruje FileKit, sem ukazuje jeho meta-data FILE_PROVIDER_PATHS.
   Pozor: výchozí cíl fotky z kamery FileKitu (cacheDir/<uuid>.jpg) tím sdílet nejde – při použití
   kamery přidat vlastní cestu.
@@ -11,4 +11,7 @@
     <cache-path name="export" path="export-logu/" />
     <!-- PDF účtenek (PdfUctenkyAndroid); úklid po 24 h -->
     <cache-path name="uctenky" path="uctenky/" />
+    <!-- zapisuje jen SouboryExportuAndroid: kopie pro sdílení, úklid po 24 h; od zálohy (docs/41 kap. 7) tudy projde i
+         ZIP zálohy s celou DB (nešifrovaný, s EIČ, IBAN, adresou a tržbami); cesta ani pravidla M9 se nemění -->
+    <cache-path name="export-csv" path="export-csv/" />
 </paths>

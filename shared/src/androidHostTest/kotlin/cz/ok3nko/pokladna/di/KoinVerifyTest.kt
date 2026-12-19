@@ -1,11 +1,13 @@
 package cz.ok3nko.pokladna.di
 
 import android.content.Context
+import androidx.lifecycle.SavedStateHandle
 import co.touchlab.kermit.Logger
 import cz.ok3nko.pokladna.core.log.Logovani
 import cz.ok3nko.pokladna.core.platform.Hodiny
 import cz.ok3nko.pokladna.core.platform.UlozisteKlicu
 import cz.ok3nko.pokladna.core.platform.ZarizeniTrezor
+import cz.ok3nko.pokladna.export.SouboryExportu
 import cz.ok3nko.pokladna.historie.ChipHistorie
 import cz.ok3nko.pokladna.pozadi.PlanovacPozadi
 import cz.ok3nko.pokladna.pozadi.StavPopredi
@@ -48,6 +50,9 @@ class KoinVerifyTest {
         StavPopredi::class,
         PlanovacPozadi::class,
         UlozisteKlicu::class,
+        SouboryExportu::class,
+        // dodá Koin z CreationExtras při `koinViewModel` (ExportViewModel)
+        SavedStateHandle::class,
     )
 
     @Test

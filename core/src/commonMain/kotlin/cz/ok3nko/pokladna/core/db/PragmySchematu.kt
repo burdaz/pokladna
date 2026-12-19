@@ -17,6 +17,10 @@ import app.cash.sqldelight.db.SqlDriver
  * (transakce by po celou kontrolu blokovala prodej) a čerstvé spojení jen pro čtení po příznaku
  * ([CteciDb.integrityCheck]) transakci nezačíná (Android < 35 by ji na RO spojení začal `BEGIN EXCLUSIVE`
  * → READONLY). Synchronní `quick_check` po migraci (R5, `VZDY_SYNCHRONNE`) běží přes [quickCheckOk] v transakci.
+ *
+ * **Výjimka pro zálohu (docs/41 kap. 3.2):** `foreign_key_check` nad zálohovým snímkem ([SnimekZalohy]) běží
+ * na čerstvém čtecím spojení bez transakce; zastaralé schéma tu nevzniká (spojení je nové a snímek už nikdo
+ * nemění). Ověřuje to test se souborem s porušeným cizím klíčem.
  */
 internal object PragmySchematu {
     /**
