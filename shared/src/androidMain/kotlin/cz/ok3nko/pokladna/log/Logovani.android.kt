@@ -45,8 +45,14 @@ internal fun inicializujLogovani(kontext: Context, ladiciBuild: Boolean, typBina
         )
         logovani.uklidExporty(platforma.adresar)
         platformaRef.store(platforma)
+        zapniZachytPadu(File(n.adresar), logovani.logger, verze(app))
         logovani
     }
+}
+
+private fun verze(app: Context): String {
+    val balicek = app.packageManager.getPackageInfo(app.packageName, 0)
+    return "${balicek.versionName} (${balicek.longVersionCode})"
 }
 
 internal actual fun logovaniProcesu(): Logovani? = instance.aktualni
@@ -54,13 +60,10 @@ internal actual fun logovaniProcesu(): Logovani? = instance.aktualni
 internal actual fun platformaExportu(): PlatformaExportu =
     checkNotNull(platformaRef.load()) { "Nejdřív zavolej inicializujLogovani(kontext)" }
 
-private fun hlavicka(app: Context, typBinarky: String): HlavickaExportu {
-    val balicek = app.packageManager.getPackageInfo(app.packageName, 0)
-    return HlavickaExportu(
-        verzeAplikace = "${balicek.versionName} (${balicek.longVersionCode})",
-        os = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
-        model = "${Build.MANUFACTURER} ${Build.MODEL}",
-        typBuildu = typBinarky,
-        pasmo = TimeZone.getDefault().id,
-    )
-}
+private fun hlavicka(app: Context, typBinarky: String) = HlavickaExportu(
+    verzeAplikace = verze(app),
+    os = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+    model = "${Build.MANUFACTURER} ${Build.MODEL}",
+    typBuildu = typBinarky,
+    pasmo = TimeZone.getDefault().id,
+)
