@@ -1,0 +1,112 @@
+# Web Stánkové pokladny (pokladna.ok3nko.cz)
+
+Statický web: čisté HTML a CSS, bez JavaScriptu, sestavování a cizích zdrojů. Otevře se i lokálně poklepáním na `index.html`.
+
+| Soubor | Obsah |
+|---|---|
+| `index.html` | o aplikaci a **stažení** (jediné místo s odkazy ke stažení) |
+| `navod.html` | uživatelský návod |
+| `soukromi.html` | přepis `PRIVACY.md` (zdroj pravdy je `PRIVACY.md`); adresa zásad pro Google Play |
+| `styl.css`, `ikona.svg` | vzhled, ikona podle ikony aplikace |
+| `obrazky/` | snímky aplikace, zatím neexistuje (připravené místo je zakomentované v `index.html`) |
+| `stahnout/` | APK, jen na serveru; `*.apk` je v `.gitignore` |
+
+## Nahrání
+
+Z kořene repozitáře (`server` a cestu nahradit):
+
+```bash
+rsync -av --exclude README.md --exclude .DS_Store web/ server:/var/www/pokladna/
+```
+
+Bez `--delete`, jinak by rsync smazal `stahnout/` na serveru.
+
+## nginx
+
+Hlavičky do samostatného souboru, protože `add_header` v bloku `location` zruší všechny zděděné.
+
+`/etc/nginx/snippets/pokladna-hlavicky.conf`:
+
+```nginx
+add_header Content-Security-Policy "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" always;
+add_header Strict-Transport-Security "max-age=31536000" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "no-referrer" always;
+add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+```
+
+Vhost:
+
+```nginx
+server {
+    listen 80;
+    listen [::]:80;
+    server_name pokladna.ok3nko.cz;
+    location /.well-known/acme-challenge/ { root /var/www/acme; }
+    location / { return 301 https://$host$request_uri; }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;                       # nginx starší než 1.25.1: místo toho „listen 443 ssl http2;“
+    server_name pokladna.ok3nko.cz;
+
+    ssl_certificate     /etc/letsencrypt/live/pokladna.ok3nko.cz/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/pokladna.ok3nko.cz/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    root /var/www/pokladna;
+    index index.html;
+    charset utf-8;
+    server_tokens off;
+    include snippets/pokladna-hlavicky.conf;
+
+    location / {
+        try_files $uri $uri/ =404;
+        expires 1h;
+    }
+
+    location ~ \.apk$ {
+        types { }
+        default_type application/vnd.android.package-archive;
+        add_header Content-Disposition "attachment" always;
+        include snippets/pokladna-hlavicky.conf;
+        try_files $uri =404;
+    }
+
+    location ~ /\.      { return 404; }
+    location = /README.md { return 404; }
+}
+```
+
+Certifikát pro HTTPS například `certbot certonly --webroot -w /var/www/acme -d pokladna.ok3nko.cz`. Poprvé zapnout jen blok pro port 80, vydat certifikát a pak přidat blok pro 443. Po změně `nginx -t` a `systemctl reload nginx`.
+
+Kontrola po nasazení:
+
+```bash
+curl -sI https://pokladna.ok3nko.cz/ | grep -i 'content-security\|strict-transport'
+curl -sI https://pokladna.ok3nko.cz/stahnout/pokladna-X.Y.Z.apk | grep -i 'content-type\|disposition\|content-security'
+```
+
+CSP povoluje jen vlastní CSS a obrázky. Vložený `style="…"`, `<script>` nebo obrázek odjinud proto nebude fungovat, a to je záměr.
+
+## Vydání nové verze
+
+Všechno je v `index.html` v části označené **STAŽENÍ**. Postup sestavení je v `docs/21`.
+
+1. **APK:** z `build/release/` zkopírovat `pokladna-X.Y.Z.apk` na server do `stahnout/`. SHA-256 souboru na serveru porovnat s výstupem sestavení (`sha256sum`).
+2. **`index.html`, STAŽENÍ 2 z 2:** poprvé nahradit „Připravujeme“ zakomentovaným blokem, potom už jen měnit číslo verze (v textu i v odkazu), datum a SHA-256.
+3. **`index.html`, STAŽENÍ 1 z 2 (Google Play):** odkomentovat, až bude aplikace v obchodě veřejná. Teprve potom případně přidat oficiální odznak podle pravidel Googlu. Obrázek uložit sem, ne odkazovat na cizí server.
+4. **Otisk podpisového certifikátu** se mezi verzemi nemění. Musí souhlasit s `tools/release/cert-sha256.txt`.
+5. **Návod a seznam funkcí:** projít místa `K OVĚŘENÍ` (`grep -n "K OVĚŘENÍ" web/*.html`) a texty aplikace v `class="ui"` porovnat s resources.
+6. **`PRIVACY.md`** se změnil? Promítnout do `soukromi.html` včetně data poslední změny.
+7. Nahrát web a stažený soubor zkusit nainstalovat v telefonu.
+
+## Snímky aplikace
+
+Jen z emulátoru a testovací verze, s vymyšlenými údaji. Uložit do `obrazky/`, v `index.html` odkomentovat část **SNÍMKY APLIKACE** a doplnit skutečné rozměry. Popisek o pruhu TEST ponechat.
+
+## Co na web nepatří
+
+EIČ, číslo evidenční jednotky, POK, číslo účtu ani e-mail autora, nic z `docs/zdroje/`, logo ani vzhled Finanční správy, cizí skripty, písma a měření návštěvnosti.

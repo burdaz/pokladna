@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stánková pokladna: pokladna do telefonu s evidencí tržeb EET 2.0</title>
+  <meta name="description" content="Jednoduchá pokladna pro stánkaře do telefonu s Androidem. Hotovost i QR platba, odesílání tržeb do EET 2.0, prodej i bez signálu. Zdarma a s otevřeným kódem.">
+  <meta name="theme-color" content="#FFE9B0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0A2A4F" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="ikona.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styl.css">
+</head>
+<body>
+<a class="preskocit" href="#hlavni">Přeskočit na obsah</a>
+
+<header class="hlavicka">
+  <div class="sirka">
+    <a class="znacka" href="index.html"><img src="ikona.svg" alt="" width="36" height="36">Stánková pokladna</a>
+    <nav aria-label="Hlavní">
+      <a href="index.html" aria-current="page">Úvod</a>
+      <a href="navod.html">Návod</a>
+      <a href="soukromi.html">Soukromí</a>
+    </nav>
+  </div>
+</header>
+
+<main id="hlavni">
+
+  <div class="uvod">
+    <div class="sirka">
+      <div>
+        <h1>Pokladna do stánku, která se vejde do kapsy</h1>
+        <p class="perex">Aplikace pro telefon s Androidem. Naťukáte částku, vezmete hotovost nebo ukážete QR kód a tržba se odešle do evidence tržeb EET 2.0.</p>
+        <p class="tlacitka">
+          <a class="tlacitko" href="#stazeni">Jak ji získat</a>
+          <a class="tlacitko druhe" href="navod.html">Přečíst návod</a>
+        </p>
+      </div>
+      <section class="uctenka" aria-labelledby="prodej-nadpis">
+        <h2 id="prodej-nadpis">Jeden prodej</h2>
+        <ol>
+          <li><strong>Zadáte částku</strong> Na číselníku, nebo tlačítkem zboží, které si předem nastavíte.</li>
+          <li><strong>Přijmete platbu</strong> Hotově, nebo převodem přes QR kód.</li>
+          <li><strong>Tržba se odešle</strong> Aplikace ukáže, jestli ji Finanční správa potvrdila.</li>
+        </ol>
+      </section>
+    </div>
+  </div>
+
+  <!-- ==================================================================
+       STAŽENÍ: JEDINÉ MÍSTO, KTERÉ SE UPRAVUJE PŘI VYDÁNÍ NOVÉ VERZE.
+       Postup krok za krokem je v README.md (Vydání nové verze).
+       Dokud aplikace není venku, zůstává „Připravujeme“ a žádný odkaz.
+       ================================================================== -->
+  <section class="oddil" id="stazeni" aria-labelledby="stazeni-nadpis">
+    <div class="sirka">
+      <h2 id="stazeni-nadpis">Stažení</h2>
+      <p>Aplikace je zdarma a bez reklam. Potřebujete telefon s <strong>Androidem 12 nebo novějším</strong>. Verze pro iPhone zatím není.</p>
+
+      <div class="dvojice">
+
+        <!-- STAŽENÍ 1 z 2: Google Play -->
+        <div class="karta">
+          <h3>Google Play</h3>
+          <p><span class="stitek">Připravujeme</span></p>
+          <p>Aplikace v obchodě Google Play zatím není. Až bude, najdete tady odkaz.</p>
+          <!-- PO VYDÁNÍ nahradit oba odstavce výše tímto (adresu ověřit kliknutím):
+          <p>Nejjednodušší cesta. Aktualizace se instalují samy.</p>
+          <p><a class="tlacitko" href="https://play.google.com/store/apps/details?id=cz.ok3nko.pokladna">Otevřít v Google Play</a></p>
+          -->
+        </div>
+
+        <!-- STAŽENÍ 2 z 2: soubor APK -->
+        <div class="karta">
+          <h3>Soubor APK</h3>
+          <p><span class="stitek">Připravujeme</span></p>
+          <p>Soubor pro instalaci mimo obchod zatím není ke stažení. Až bude, najdete tady odkaz, číslo verze a kontrolní součet.</p>
+          <!-- PO VYDÁNÍ nahradit oba odstavce výše tímto; místo X.Y.Z číslo verze, datum a kontrolní součet z výstupu sestavení:
+          <p>Verze X.Y.Z ze dne D. M. RRRR. Nové verze si stahujete sami.</p>
+          <p><a class="tlacitko" href="stahnout/pokladna-X.Y.Z.apk">Stáhnout APK</a></p>
+          <p>Kontrolní součet souboru (SHA-256): <code class="otisk">DOPLNIT</code></p>
+          -->
+        </div>
+
+      </div>
+      <!-- KONEC ČÁSTI, KTERÁ SE UPRAVUJE PŘI VYDÁNÍ -->
+
+      <h3>Jak nainstalovat soubor APK</h3>
+      <p>Tohle potřebujete jen při instalaci mimo Google Play.</p>
+      <ol>
+        <li>Stáhněte soubor do telefonu jen z této stránky a otevřete ho.</li>
+        <li>Telefon upozorní, že instalace z tohoto zdroje není povolená. Ťukněte na <strong>Nastavení</strong> a u svého prohlížeče zapněte <strong>Povolit z tohoto zdroje</strong>. Názvy se mohou podle výrobce telefonu trochu lišit.</li>
+        <li>Vraťte se zpět a potvrďte instalaci.</li>
+        <li>Povolení pro prohlížeč potom zase vypněte.</li>
+      </ol>
+      <p>Novou verzi nainstalujte přes starou. <strong>Aplikaci kvůli aktualizaci nikdy neodinstalovávejte</strong>, smazali byste tím celou evidenci v telefonu.</p>
+
+      <details>
+        <summary>Jak ověřit, že je soubor pravý</summary>
+        <p>Každá verze je podepsaná stejným certifikátem. Jeho otisk (SHA-256) je:</p>
+        <!-- Otisk musí souhlasit s tools/release/cert-sha256.txt v repozitáři. -->
+        <p><code class="otisk">62:75:A4:5E:DD:BF:E8:70:A3:F7:72:37:A1:ED:30:EF:3A:76:90:BD:CC:4E:02:88:A6:3C:55:36:89:07:29:7A</code></p>
+        <p>Otisk certifikátu ukáže na počítači nástroj z vývojářské sady Androidu: <code>apksigner verify --print-certs soubor.apk</code>.</p>
+        <p>Kontrolní součet samotného souboru zjistíte ve Windows příkazem <code>certutil -hashfile soubor.apk SHA256</code>, na Macu <code>shasum -a 256 soubor.apk</code>. Musí být stejný jako součet uvedený u odkazu na stažení.</p>
+      </details>
+    </div>
+  </section>
+
+  <section class="oddil podbarveny">
+    <div class="sirka dvojice">
+      <div>
+        <h2>Co umí</h2>
+        <ul>
+          <li>Prodej na pár ťuknutí: číselník a vlastní tlačítka pro zboží, které prodáváte nejčastěji.</li>
+          <li>Platbu hotově.</li>
+          <!-- K OVĚŘENÍ PŘI VYDÁNÍ: QR v ostrém provozu zapíná větev feat/qr-v-produkci (rozhodnutí 19. 12. 2026), v main zatím není. -->
+          <li>Platbu převodem přes QR kód s vyplněnou částkou a číslem dokladu.</li>
+          <li>Odeslání každé tržby do EET 2.0 a zobrazení, jestli ji Finanční správa potvrdila.</li>
+          <li>Prodej bez signálu: tržba počká v telefonu a odešle se, až se připojení vrátí.</li>
+          <li>Storno, a to i části prodeje, a vrácení peněz bez dokladu.</li>
+          <li>Historii prodejů se stavem každé tržby.</li>
+        </ul>
+        <!-- K OVĚŘENÍ PŘI VYDÁNÍ: uzávěrka, export a záloha zatím nejsou v main (docs/40, session „Uzávěrka, export, záloha“).
+             Co bude hotové, přesunout do seznamu výše. -->
+        <p><span class="stitek">Připravujeme</span> uzávěrku směny, export tržeb do tabulky, zálohu a účtenku pro zákazníka.</p>
+      </div>
+      <div>
+        <h2>Co neumí</h2>
+        <ul>
+          <li>Počítat DPH. Je určená <strong>jen pro neplátce DPH</strong>.</li>
+          <li>Přijímat platební karty.</li>
+          <li>Vystavit ani vytisknout účtenku. Když si ji zákazník vyžádá, musíte mu doklad dát jinak, třeba z účtenkového bloku.</li>
+          <li>Zjistit v bance, jestli platba přes QR kód dorazila. To kontrolujete vy.</li>
+          <li>Vést sklad, účetnictví ani víc obsluh s vlastním přihlášením.</li>
+          <li>Spojit víc telefonů do jedné pokladny. Každý telefon je samostatná pokladna.</li>
+          <li>Běžet na iPhonu.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- SNÍMKY APLIKACE: místo připravené, obrázky zatím nejsou. Až vzniknou (emulátor, testovací verze), uložit je
+       do obrazky/ a odkomentovat. Doplnit skutečné width a height souborů, jinak stránka při načítání poskočí.
+  <section class="oddil">
+    <div class="sirka">
+      <h2>Jak vypadá</h2>
+      <p>Snímky jsou z testovací verze, proto je na nich pruh TEST. V ostré verzi není.</p>
+      <div class="snimky">
+        <figure>
+          <img src="obrazky/prodej.png" width="1080" height="2400" loading="lazy" alt="Obrazovka prodeje s číselníkem, tlačítky zboží a tlačítky QR a HOTOVĚ">
+          <figcaption>Prodej: částka, tlačítka zboží a platba.</figcaption>
+        </figure>
+        <figure>
+          <img src="obrazky/potvrzeni.png" width="1080" height="2400" loading="lazy" alt="Obrazovka Prodáno se stavem odeslání do EET">
+          <figcaption>Po prodeji hned vidíte stav odeslání do EET.</figcaption>
+        </figure>
+        <figure>
+          <img src="obrazky/historie.png" width="1080" height="2400" loading="lazy" alt="Historie se seznamem prodejů a stavem každé tržby">
+          <figcaption>Historie se stavem každé tržby.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+  -->
+
+  <section class="oddil">
+    <div class="sirka dvojice">
+      <div>
+        <h2>Co budete potřebovat</h2>
+        <ul>
+          <li>Telefon s Androidem 12 nebo novějším a připojením k internetu.</li>
+          <li>Přístup do DIS+ na portálu MOJE daně.</li>
+          <li>Číslo evidenční jednotky a pokladní certifikát, obojí z DIS+.</li>
+          <li>Číslo českého bankovního účtu, pokud chcete přijímat platby přes QR kód.</li>
+        </ul>
+        <p>Kde to vzít a co s tím, popisuje <a href="navod.html#pripravte-si">návod</a>.</p>
+      </div>
+      <div>
+        <h2>Vaše data zůstávají u vás</h2>
+        <p>Aplikace nemá žádný server a nic neposílá autorovi. Evidence je jen ve vašem telefonu, ven jdou jen údaje o tržbách pro Finanční správu. Podrobnosti jsou v <a href="soukromi.html">zásadách ochrany osobních údajů</a>.</p>
+        <p>Má to i druhou stránku: <strong>když telefon ztratíte nebo aplikaci odinstalujete, evidence v něm zmizí</strong>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="oddil podbarveny">
+    <div class="sirka dvojice">
+      <div>
+        <h2>Za evidenci odpovídáte vy</h2>
+        <p>Aplikace je poskytovaná zdarma a <strong>bez jakékoli záruky</strong>. Za správnou a úplnou evidenci tržeb odpovídá poplatník, ne autor aplikace. Zaevidované tržby si pravidelně kontrolujte v DIS+ na portálu MOJE daně.</p>
+        <p><strong>Aplikace není produktem Finanční správy ČR</strong> a nemá s ní žádnou vazbu. Oficiální informace o evidenci tržeb najdete na <a href="https://eet.gov.cz/">eet.gov.cz</a>.</p>
+      </div>
+      <div>
+        <h2>Otevřený kód a pomoc</h2>
+        <p>Zdrojový kód je veřejný na <a href="https://github.com/burdaz/pokladna">GitHubu</a> pod licencí Apache 2.0. Kdokoli si může ověřit, co aplikace dělá.</p>
+        <p>Našli jste chybu nebo nevíte, jak dál? Napište do <a href="https://github.com/burdaz/pokladna/issues">hlášení na GitHubu</a>. Hlášení jsou veřejná, nepište do nich EIČ, čísla dokladů ani heslo k certifikátu.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="paticka">
+  <div class="sirka">
+    <p>Stánková pokladna je soukromý projekt s otevřeným kódem. Není to produkt Finanční správy ČR.</p>
+    <p>Tento web nepoužívá cookies ani měření návštěvnosti. <a href="soukromi.html">Ochrana osobních údajů</a> · <a href="https://github.com/burdaz/pokladna">Zdrojový kód</a></p>
+  </div>
+</footer>
+</body>
+</html>
