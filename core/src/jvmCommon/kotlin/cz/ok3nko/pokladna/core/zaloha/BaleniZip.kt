@@ -27,7 +27,17 @@ internal class BaleniZip(private val adresar: File) : BaleniZalohy {
 
     override fun otisk(bajty: ByteArray): String = otisk(ByteArrayInputStream(bajty), Long.MAX_VALUE).sha256
 
-    override fun zabal(manifest: ByteArray, db: NazevSouboru, cas: Long): ByteArray {
+    /** Nedostatek paměti při balení nebo čtení ZIPu = soubor je pro tento telefon příliš velký (ne pád aplikace). */
+    private inline fun <T> bezOom(blok: () -> T): T = try {
+        blok()
+    } catch (@Suppress("SwallowedException") e: OutOfMemoryError) {
+        throw ZalohaPrilisVelkaException()
+    }
+
+    override fun zabal(manifest: ByteArray, db: NazevSouboru, cas: Long): ByteArray =
+        bezOom { zabalZip(manifest, db, cas) }
+
+    private fun zabalZip(manifest: ByteArray, db: NazevSouboru, cas: Long): ByteArray {
         if (manifest.size > LimityZalohy.MAX_MANIFEST) throw ZalohaPrilisVelkaException()
         val soubor = File(adresar, db.nazev)
         if (soubor.length() > LimityZalohy.MAX_DB) throw ZalohaPrilisVelkaException()
@@ -51,9 +61,9 @@ internal class BaleniZip(private val adresar: File) : BaleniZalohy {
         return ven.toByteArray()
     }
 
-    override fun zkontroluj(zip: ByteArray): ObsahZip = projdi(zip, null)
+    override fun zkontroluj(zip: ByteArray): ObsahZip = bezOom { projdi(zip, null) }
 
-    override fun rozbal(zip: ByteArray, db: ProudovyZapis): ObsahZip = projdi(zip, db)
+    override fun rozbal(zip: ByteArray, db: ProudovyZapis): ObsahZip = bezOom { projdi(zip, db) }
 
     private fun projdi(zip: ByteArray, cil: ProudovyZapis?): ObsahZip {
         if (zip.size > LimityZalohy.MAX_ZIP) prilisVelka()

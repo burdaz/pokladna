@@ -132,8 +132,6 @@ class OtevreniParametry(
     val kontrola: KontrolaDb = KontrolaDb.PODLE_PRAVIDEL,
     val chranenaDataDostupna: () -> Boolean? = { null },
     val logger: Logger? = null,
-    /** `versionCode` aplikace (manifest zálohy, docs/41 kap. 2.2); `0` = neznámý. */
-    val verzeAplikace: Int = 0,
 ) {
     init {
         require(rezim == RezimDb.PLNY || prostredi == EetEnvironment.PLAYGROUND) {
@@ -175,9 +173,10 @@ class PokladnaCore internal constructor(
     private val nastaveniFronty: NastaveniFronty = NastaveniFronty(),
     /** Testy (`HakyOtevreni.prodejBezBranyB2`): prodej v PRODUKCI bez brány B-2 a bez zákazu QR; produkce `false`. */
     private val prodejBezBranyB2: Boolean = false,
-    /** `versionCode` aplikace pro manifest zálohy (docs/41 kap. 2.2); `0` = neznámý. */
-    internal val verzeAplikace: Int = 0,
 ) {
+    /** `versionCode` aplikace z povinných parametrů EET (manifest zálohy, docs/41 kap. 2.2); nejde zapomenout. */
+    internal val verzeAplikace: Int get() = eet.verzeAplikace
+
     /** Poslední výsledek kroku 7 (otevření, registr); mění se jen na `zapis.dispatcher` (docs/24 kap. 8). */
     @Volatile
     internal var krok7: VysledekKroku7 = krok7
@@ -665,7 +664,7 @@ class PokladnaCore internal constructor(
     val export: Export = ExportDb(this)
 
     /** Snímek DB pro zálohu (docs/41 kap. 3.1; `VACUUM INTO` a kontroly jen v `db/`, Z15d, Z21). */
-    internal val snimekZalohy = SnimekZalohy(driver, zapis, brana, uloziste, SouborDb(prostredi), prostredi, rezim)
+    internal val snimekZalohy = SnimekZalohy(driver, zapis, brana, uloziste, SouborDb(prostredi), prostredi, rezim, ted)
 
     /** Záloha dat do ZIPu (docs/41): vytvoření, kontrola uloženého souboru, údaj o poslední záloze. Bez obnovy. */
     val zaloha: Zaloha = ZalohaDb(this)

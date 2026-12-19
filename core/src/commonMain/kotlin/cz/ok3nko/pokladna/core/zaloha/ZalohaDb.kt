@@ -30,7 +30,8 @@ internal class ZalohaDb(
     /** Testy: obal balení (porucha, pozastavení); produkce `UlozisteDb.baleni`. */
     private val baleniZdroj: () -> BaleniZalohy = { core.uloziste.baleni },
 ) : Zaloha {
-    private val zamek = Mutex()
+    /** Jeden zámek na úložiště a prostředí, sdílený všemi instancemi (společné dočasné soubory). */
+    private val zamek: Mutex = ZamekUloziste.pro(core.uloziste, core.prostredi).zamek
 
     private val baleni get() = baleniZdroj()
 
@@ -60,7 +61,7 @@ internal class ZalohaDb(
     private suspend fun vytvorPodZamkem(): ZalohaVysledek<VytvorenaZaloha> {
         try {
             val snimek = core.snimekZalohy.vytvor() // kroky 2–4
-            val vytvoreno = core.ted()
+            val vytvoreno = snimek.vytvoreno
             val db = withContext(Dispatchers.IO) { baleni.otiskSouboru(snimek.nazev) } // krok 5
             if (db.bajtu > LimityZalohy.MAX_DB) return ZalohaVysledek.PrilisVelka
             val odlozene = withContext(Dispatchers.IO) { core.pocetOdlozenychDb() }
@@ -137,10 +138,10 @@ internal class ZalohaDb(
     private fun stavTrezoru(): Pair<TrezorStavZalohy, List<StavRady>> {
         if (core.prostredi != EetEnvironment.PRODUKCE) return TrezorStavZalohy.CHYBI to emptyList()
         return when (val t = core.trezor.stavyRady(core.prostredi)) {
+            // víc než 27 stavů: zapíše se nejnovějších 27 (nejvyšší rok, pak Z), seřazených vzestupně
             is Trezor.Nalezeno -> when {
                 t.hodnota.isEmpty() -> TrezorStavZalohy.CHYBI to emptyList()
-                t.hodnota.size > LimityZalohy.MAX_STAVU_TREZORU -> TrezorStavZalohy.NEDOSTUPNY to emptyList()
-                else -> TrezorStavZalohy.OK to t.hodnota.sortedWith(compareBy({ it.rok }, { it.z }))
+                else -> TrezorStavZalohy.OK to nejnovejsi(t.hodnota)
             }
 
             Trezor.Chybi -> TrezorStavZalohy.CHYBI to emptyList()
@@ -148,6 +149,9 @@ internal class ZalohaDb(
             is Trezor.Nedostupny -> TrezorStavZalohy.NEDOSTUPNY to emptyList()
         }
     }
+
+    private fun nejnovejsi(stavy: List<StavRady>): List<StavRady> =
+        stavy.sortedWith(compareBy({ it.rok }, { it.z })).takeLast(LimityZalohy.MAX_STAVU_TREZORU)
 
     private fun platna(info: InfoZalohy) = HEX64.matches(info.otisk) && info.vytvoreno >= 0 && info.trzbaMax >= 0
 
@@ -178,6 +182,12 @@ internal class ZalohaDb(
         } else {
             ZalohaVysledek.Chyba(e::class.simpleName ?: "?")
         }
+    } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+        // OutOfMemoryError při balení velkého souboru: záloha je prostě příliš velká, aplikace nespadne
+        // (společný kód nezná java.lang.OutOfMemoryError → podle názvu, jako v EX1a); jiné Error se předají dál
+        if (e::class.simpleName != "OutOfMemoryError") throw e
+        core.log?.w { "Záloha: nedostatek paměti" }
+        ZalohaVysledek.PrilisVelka
     }
 
     private val PotvrzeniZalohy.kod: String
