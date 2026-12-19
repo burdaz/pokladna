@@ -36,7 +36,10 @@ internal class VymenaDb(private val u: UlozisteDb, prostredi: EetEnvironment, pr
      * Osiřelý je jen `-wal` s daty (shodně s `PredkontrolaDb`): zbytek DB, který musí vyřešit běžné otevření (odloží
      * ho). Rollback `-journal` u 0B DB nenese nic, co by šlo ztratit.
      */
-    private fun maPomocnaData(): Boolean = (u.upravy.velikostRegularniho(s.sPomocnymi(s.db)[1]) ?: 0L) > 0L
+    private fun maPomocnaData(): Boolean {
+        val wal = s.sPomocnymi(s.db).single { it.nazev.endsWith("-wal") }
+        return (u.upravy.velikostRegularniho(wal) ?: 0L) > 0L
+    }
 
     /** Pomocné soubory `.tmp` po přípravě: musí být pryč (nebo prázdné), jinak výměna nesmí začít (kap. 2.6 a). */
     fun overTmpBezPomocnych() {
