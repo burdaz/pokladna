@@ -17,6 +17,7 @@ import cz.ok3nko.pokladna.pozadi.RelacePokladny
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
@@ -92,6 +93,11 @@ enum class VysledekUdaju {
 /** Dialog potvrzení varování údajů (`VyzadujePotvrzeniUdaju`). */
 data class DialogVarovaniUdaju(val varovani: Set<VarovaniUdaju>, val neodeslanych: Int)
 
+/** Jedna změna uložených údajů k potvrzení („Evidenční jednotka: 282 → 291“); `toString` bez EIČ. */
+class ZmenaUdaje(val pole: PoleUdaju, val stare: String, val nove: String) {
+    override fun toString(): String = "ZmenaUdaje($pole)"
+}
+
 data class OnboardingUiState(
     val odpovednostPotvrzena: Boolean = false,
     val formular: FormularUdaju = FormularUdaju(),
@@ -102,6 +108,12 @@ data class OnboardingUiState(
     /** Je aktivní certifikát? `false` = krok přeskočen → varování, že se tržby neodešlou. */
     val certifikatAktivni: Boolean? = null,
     val dialog: DialogVarovaniUdaju? = null,
+    /** Dialog „Změnit údaje pokladny?“ se změněnými poli (docs/44 kap. 7); `null` = není otevřený. */
+    val zmeny: List<ZmenaUdaje>? = null,
+    /** Uložené údaje nejdou načíst: formulář se neukáže (vypadal by jako první nastavení), jen „Zkusit znovu“. */
+    val nacteniSelhalo: Boolean = false,
+    /** Uložené EIČ se změnilo a aktivní certifikát má jiné: nabídnout jeho výměnu. */
+    val nabidnoutCertifikat: Boolean = false,
     val vysledek: VysledekUdaju? = null,
     /** Údaje uložené a zápis značky hotový → pokračovat na Prodej. */
     val hotovo: Boolean = false,
@@ -115,7 +127,10 @@ data class OnboardingUiState(
     val evidenceNebezi: Boolean = false,
     /** PRODUKCE: dříve existovala odložená (poškozená) DB, která mohla obsahovat neodeslané tržby. */
     val predchoziOdlozena: Boolean = false,
-)
+) {
+    /** Formulář údajů je načtený a nic neběží. */
+    val lzeUlozit: Boolean get() = !prace && !nacteniSelhalo
+}
 
 /**
  * ViewModel onboardingu PG (docs/33 kap. 5.3). Resume se odvozuje ze stavu `core` (existuje pokladna? aktivní
@@ -139,6 +154,14 @@ class OnboardingViewModel(
 
     private var potvrzena: Set<VarovaniUdaju> = emptySet()
     private var predvyplneno = false
+
+    /** Údaje uložené v DB (porovnání pro dialog změn); `null` = pokladna ještě není založená. */
+    private var ulozene: UdajePokladny? = null
+
+    /** Údaje, jejichž změnu obsluha potvrdila; jiná hodnota ve formuláři se potvrzuje znovu. */
+    private var potvrzeneUdaje: UdajePokladny? = null
+
+    private var eicCertifikatu: String? = null
 
     /** Mezní doba odezvy: výchozí 3 s (`FrontaEet.MEZNI_DOBA_VYCHOZI_MS`), u existující pokladny její hodnota. */
     private var mezniDobaMs = MEZNI_DOBA_MS
@@ -192,15 +215,24 @@ class OnboardingViewModel(
      */
     fun nactiUdaje() {
         if (predvyplneno) return
-        // bez otevřeného jádra se nic neoznačí jako předvyplněné (další volání to zkusí znovu)
-        val j = jadro() ?: return
         predvyplneno = true
         // během načítání `uprava` se nesmí ukládat (jinak by se zvolil špatný režim zalozPokladnu/upravPokladnu)
-        _stav.update { it.copy(prace = true) }
+        _stav.update { it.copy(prace = true, nacteniSelhalo = false) }
         viewModelScope.launch {
-            val existujici = (j.pokladna() as? CtenaPokladna.Existuje)?.udaje
+            // obnova procesu otevře formulář dřív než DB: počkat
+            val s0 = zdroj.stav.first { it != StavJadra.Neotevreno && it != StavJadra.Otevira }
+            val j = (s0 as? StavJadra.Otevreno)?.jadro
+            val ctena = j?.pokladna() ?: CtenaPokladna.Nedostupna
+            if (j == null || ctena == CtenaPokladna.Nedostupna) {
+                predvyplneno = false
+                _stav.update { it.copy(prace = false, nacteniSelhalo = true) }
+                return@launch
+            }
+            val existujici = (ctena as? CtenaPokladna.Existuje)?.udaje
             val cert = (j.certifikaty.aktivni() as? ProdejVysledek.Ok)?.hodnota
             existujici?.let { mezniDobaMs = it.mezniDobaMs }
+            ulozene = existujici
+            eicCertifikatu = cert?.eic
             _stav.update { s ->
                 s.copy(
                     prace = false,
@@ -240,7 +272,35 @@ class OnboardingViewModel(
             _stav.update { it.copy(faze = FazeUdaju.ZARIZENI, vysledek = null) }
             return
         }
+        val puvodni = ulozene
+        if (s.uprava && puvodni != null && udaje != potvrzeneUdaje) {
+            // beze změny se nic neukládá, změna se nejdřív potvrdí (docs/44 kap. 7)
+            val zmeny = zmeny(puvodni, udaje)
+            _stav.update { if (zmeny.isEmpty()) it.copy(hotovo = true) else it.copy(zmeny = zmeny) }
+            return
+        }
         provedUlozeni(udaje, potvrzena)
+    }
+
+    /** Obsluha potvrdila změny z dialogu; varování z `core` pak mají vlastní dialog. */
+    fun potvrdZmeny() {
+        if (_stav.value.zmeny == null) return
+        potvrzeneUdaje = sestav(_stav.value.formular)
+        _stav.update { it.copy(zmeny = null) }
+        uloz()
+    }
+
+    /** Událost „hotovo“ byla zpracována (návrat zpět na krok ji nespustí znovu). */
+    fun hotovoSpotrebovano() {
+        _stav.update { it.copy(hotovo = false, nabidnoutCertifikat = false) }
+    }
+
+    private fun zmeny(a: UdajePokladny, b: UdajePokladny): List<ZmenaUdaje> = buildList {
+        if (a.eicPopl != b.eicPopl) add(ZmenaUdaje(PoleUdaju.EIC, a.eicPopl, b.eicPopl))
+        if (a.idJednotky != b.idJednotky) {
+            add(ZmenaUdaje(PoleUdaju.ID_JEDNOTKY, a.idJednotky.toString(), b.idJednotky.toString()))
+        }
+        if (a.idPokl != b.idPokl) add(ZmenaUdaje(PoleUdaju.ID_POKL, a.idPokl, b.idPokl))
     }
 
     /** Zpět z části Zařízení na formulář údajů. */
@@ -366,6 +426,7 @@ class OnboardingViewModel(
             } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
                 ZmenaZVysledek.Chyba(e::class.simpleName ?: "Vyjimka")
             }
+            zapisUlozene(v, udaje)
             zpracuj(v)
             // hláška z `zpracuj` zůstává; mění se jen část Zařízení
             when (v) {
@@ -391,7 +452,8 @@ class OnboardingViewModel(
     }
 
     fun zrusDialog() {
-        _stav.update { it.copy(dialog = null) }
+        potvrzeneUdaje = null
+        _stav.update { it.copy(dialog = null, zmeny = null) }
     }
 
     /**
@@ -457,8 +519,19 @@ class OnboardingViewModel(
             } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
                 ZmenaZVysledek.Chyba(e::class.simpleName ?: "Vyjimka")
             }
+            zapisUlozene(v, udaje)
             zpracuj(v)
         }
+    }
+
+    /** Po uložení: nový základ pro porovnání změn a nabídka výměny certifikátu po změně EIČ. */
+    private fun zapisUlozene(v: ZmenaZVysledek, udaje: UdajePokladny) {
+        if (v !is ZmenaZVysledek.Zmeneno) return
+        val zmenaEic = ulozene?.let { it.eicPopl != udaje.eicPopl } == true
+        val jinyCertifikat = eicCertifikatu?.let { it != udaje.eicPopl } == true
+        ulozene = udaje
+        potvrzeneUdaje = null
+        _stav.update { it.copy(nabidnoutCertifikat = zmenaEic && jinyCertifikat) }
     }
 
     @Suppress("CyclomaticComplexMethod") // vyčerpávající mapování `ZmenaZVysledek` (každou větev core ošetřit)

@@ -65,6 +65,12 @@ private fun NavHostController.naOpravuZTestu(krok: KrokOnboardingu) {
     if (!uzOprava) navigate(Onboarding(krok, zpetPoDokonceni = true))
 }
 
+/** Z Údajů pokladny na výměnu certifikátu: otevřely-li se z ní, vrátí se na ni, jinak nahradí formulář údajů. */
+private fun NavHostController.naCertifikatPoUdajich() {
+    popBackStack()
+    if (currentDestination?.hasRoute<Certifikat>() != true) navigate(Certifikat) { launchSingleTop = true }
+}
+
 /**
  * Graf tras + dialog rozhodnutí o zařízení (klon, nová DB, restart řady) hostovaný jednou nad celým grafem: modální
  * nad každou obrazovkou, prodej je do rozhodnutí zakázaný (docs/36 kap. 2.5).
@@ -119,6 +125,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 else -> OnboardingRoute(
                     krok = krok,
                     oprava = trasa.zpetPoDokonceni,
+                    onCertifikat = { navController.naCertifikatPoUdajich() },
                     onZpet = zpet,
                     onDale = {
                         if (trasa.zpetPoDokonceni) {

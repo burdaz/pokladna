@@ -37,6 +37,9 @@ import cz.ok3nko.pokladna.resources.cert_activated
 import cz.ok3nko.pokladna.resources.common_cancel
 import cz.ok3nko.pokladna.resources.common_confirm
 import cz.ok3nko.pokladna.resources.common_continue
+import cz.ok3nko.pokladna.resources.common_try_again
+import cz.ok3nko.pokladna.resources.data_load_failed
+import cz.ok3nko.pokladna.resources.data_unit_hint
 import cz.ok3nko.pokladna.resources.dev_incomplete_confirm
 import cz.ok3nko.pokladna.resources.error_generic
 import cz.ok3nko.pokladna.resources.error_time
@@ -127,6 +130,9 @@ class OnboardingAkce(
     val onZrusitDialogUdaju: () -> Unit,
     val onPokracovat: () -> Unit,
     val onZkusZnacku: () -> Unit = {},
+    // úprava uložených údajů (docs/44 kap. 7)
+    val onPotvrditZmeny: () -> Unit = {},
+    val onNacistUdaje: () -> Unit = {},
     // PRODUKCE: Zařízení a volba Z (U10a)
     val onOdpovedDrive: (Boolean) -> Unit = {},
     val onDrivePouzitaZ: (String) -> Unit = {},
@@ -192,6 +198,7 @@ fun OnboardingObsah(
         DialogVarovaniCertifikatuObsah(it, akce.onPotvrditVarovaniCertifikatu, akce.onZrusitDialogCertifikatu)
     }
     stav.dialog?.let { DialogUdaju(it.varovani, it.neodeslanych, akce) }
+    stav.zmeny?.let { DialogZmenUdaju(it, akce.onPotvrditZmeny, akce.onZrusitDialogUdaju) }
 }
 
 /** Počet kroků onboardingu: odpovědnost, certifikát, údaje (v PRODUKCI i zařízení), prodejce, test spojení. */
@@ -255,13 +262,13 @@ private fun HlavniAkceUdaju(stav: OnboardingUiState, akce: OnboardingAkce, oprav
         !zakladani -> PrimaryActionButton(
             text = stringResource(if (oprava) Res.string.onb_save else Res.string.onb_save_start),
             onClick = akce.onUlozit,
-            enabled = !stav.prace,
+            enabled = stav.lzeUlozit,
         )
 
         stav.faze == FazeUdaju.FORMULAR -> PrimaryActionButton(
             text = stringResource(Res.string.onb_prod_data_next),
             onClick = akce.onUlozit,
-            enabled = !stav.prace && stav.certifikatAktivni == true,
+            enabled = stav.lzeUlozit && stav.certifikatAktivni == true,
         )
 
         stav.zarizeni.volba == null -> PrimaryActionButton(
@@ -327,6 +334,11 @@ private fun CertifikatKrok(
 @Composable
 private fun UdajeKrok(stav: OnboardingUiState, akce: OnboardingAkce) {
     Text(stringResource(Res.string.onb_data_title), style = MaterialTheme.typography.headlineSmall)
+    if (stav.nacteniSelhalo) {
+        StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.data_load_failed))
+        SekundarniAkce(stringResource(Res.string.common_try_again), akce.onNacistUdaje)
+        return
+    }
     if (stav.certifikatAktivni == false) {
         val text = if (stav.produkce) Res.string.onb_prod_cert_required else Res.string.onb_cert_skip_warning
         StavovyPruh(if (stav.produkce) UrovenStavu.CHYBA else UrovenStavu.VAROVANI, stringResource(text))
@@ -340,6 +352,7 @@ private fun UdajeKrok(stav: OnboardingUiState, akce: OnboardingAkce) {
         PoleUdaju.ID_JEDNOTKY in stav.chybnaPole,
         KeyboardType.Number,
     )
+    Text(stringResource(Res.string.data_unit_hint), style = MaterialTheme.typography.bodyMedium)
     PoleText(stav.formular.idPokl, akce.onIdPokl, Res.string.onb_field_register, PoleUdaju.ID_POKL in stav.chybnaPole)
     if (stav.produkce) {
         Text(stringResource(Res.string.onb_prod_id_register_hint), style = MaterialTheme.typography.bodyMedium)
