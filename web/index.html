@@ -50,7 +50,7 @@
   <!-- ==================================================================
        STAŽENÍ: JEDINÉ MÍSTO, KTERÉ SE UPRAVUJE PŘI VYDÁNÍ NOVÉ VERZE.
        Postup krok za krokem je v README.md (Vydání nové verze).
-       Dokud aplikace není venku, zůstává „Připravujeme“ a žádný odkaz.
+       Dokud aplikace není venku, zůstávají štítky a žádný odkaz.
        ================================================================== -->
   <section class="oddil" id="stazeni" aria-labelledby="stazeni-nadpis">
     <div class="sirka">
@@ -62,9 +62,9 @@
         <!-- STAŽENÍ 1 z 2: Google Play -->
         <div class="karta">
           <h3>Google Play</h3>
-          <p><span class="stitek">Připravujeme</span></p>
-          <p>Aplikace v obchodě Google Play zatím není. Až bude, najdete tady odkaz.</p>
-          <!-- PO VYDÁNÍ nahradit oba odstavce výše tímto (adresu ověřit kliknutím):
+          <p><span class="stitek">Zatím není k dispozici</span></p>
+          <p>Aplikaci v obchodě Google Play nenajdete. Pokud ji tam pod tímto názvem uvidíte, není od nás.</p>
+          <!-- O vydání na Google Play zatím není rozhodnuto. PO VYDÁNÍ nahradit oba odstavce výše tímto (adresu ověřit kliknutím):
           <p>Nejjednodušší cesta. Aktualizace se instalují samy.</p>
           <p><a class="tlacitko" href="https://play.google.com/store/apps/details?id=cz.ok3nko.pokladna">Otevřít v Google Play</a></p>
           -->
@@ -129,7 +129,7 @@
         <ul>
           <li>Počítat DPH. Je určená <strong>jen pro neplátce DPH</strong>.</li>
           <li>Přijímat platební karty.</li>
-          <li>Vystavit ani vytisknout účtenku. Když si ji zákazník vyžádá, musíte mu doklad dát jinak, třeba z účtenkového bloku.</li>
+          <li>Vystavit účtenku pro zákazníka. Když si ji zákazník vyžádá, musíte mu doklad dát jinak, třeba z účtenkového bloku.</li>
           <li>Zjistit v bance, jestli platba přes QR kód dorazila. To kontrolujete vy.</li>
           <li>Vést sklad, účetnictví ani víc obsluh s vlastním přihlášením.</li>
           <li>Spojit víc telefonů do jedné pokladny. Každý telefon je samostatná pokladna.</li>
@@ -140,29 +140,27 @@
     </div>
   </section>
 
-  <!-- SNÍMKY APLIKACE: místo připravené, obrázky zatím nejsou. Až vzniknou (emulátor, testovací verze), uložit je
-       do obrazky/ a odkomentovat. Doplnit skutečné width a height souborů, jinak stránka při načítání poskočí.
+  <!-- SNÍMKY APLIKACE: emulátor, testovací verze, vymyšlené zboží. Při výměně zachovat rozměr nebo opravit width a height. -->
   <section class="oddil">
     <div class="sirka">
       <h2>Jak vypadá</h2>
-      <p>Snímky jsou z testovací verze, proto je na nich pruh TEST. V ostré verzi není.</p>
+      <p>Snímky jsou z testovací verze s vymyšleným zbožím. Žlutý pruh TEST v ostré verzi není a místo „Přijato (test)“ se po prodeji ukáže „Potvrzeno FS“.</p>
       <div class="snimky">
         <figure>
-          <img src="obrazky/prodej.png" width="1080" height="2400" loading="lazy" alt="Obrazovka prodeje s číselníkem, tlačítky zboží a tlačítky QR a HOTOVĚ">
-          <figcaption>Prodej: částka, tlačítka zboží a platba.</figcaption>
+          <img src="obrazky/prodej.png" width="576" height="1280" loading="lazy" alt="Obrazovka prodeje: v košíku dvakrát med a medovina, celkem 460 Kč, pod tím tlačítka zboží, číselník a tlačítka QR a HOTOVĚ">
+          <figcaption>Prodej: košík, tlačítka zboží, číselník a platba.</figcaption>
         </figure>
         <figure>
-          <img src="obrazky/potvrzeni.png" width="1080" height="2400" loading="lazy" alt="Obrazovka Prodáno se stavem odeslání do EET">
-          <figcaption>Po prodeji hned vidíte stav odeslání do EET.</figcaption>
+          <img src="obrazky/potvrzeni.png" width="576" height="1280" loading="lazy" alt="Obrazovka Prodáno: částka 540 Kč, číslo dokladu a zelený rámeček EET s textem Přijato (test)">
+          <figcaption>Po prodeji hned vidíte, jestli je tržba přijatá.</figcaption>
         </figure>
         <figure>
-          <img src="obrazky/historie.png" width="1080" height="2400" loading="lazy" alt="Historie se seznamem prodejů a stavem každé tržby">
+          <img src="obrazky/historie.png" width="576" height="1280" loading="lazy" alt="Historie: čtyři prodeje s datem, číslem dokladu, částkou a zeleným štítkem Přijato (test)">
           <figcaption>Historie se stavem každé tržby.</figcaption>
         </figure>
       </div>
     </div>
   </section>
-  -->
 
   <section class="oddil">
     <div class="sirka dvojice">
@@ -194,7 +192,11 @@
       <div>
         <h2>Otevřený kód a pomoc</h2>
         <p>Zdrojový kód je veřejný na <a href="https://github.com/burdaz/pokladna">GitHubu</a> pod licencí Apache 2.0. Kdokoli si může ověřit, co aplikace dělá.</p>
-        <p>Našli jste chybu nebo nevíte, jak dál? Napište do <a href="https://github.com/burdaz/pokladna/issues">hlášení na GitHubu</a>. Hlášení jsou veřejná, nepište do nich EIČ, čísla dokladů ani heslo k certifikátu.</p>
+        <p>Našli jste chybu nebo nevíte, jak dál? Napište do <a href="https://github.com/burdaz/pokladna/issues">hlášení na GitHubu</a>.</p>
+        <div class="pozor vazne">
+          <p><strong>Hlášení si může přečíst kdokoli.</strong> Nevkládejte do něj EIČ, číslo účtu, doklady, heslo k certifikátu ani log aplikace.</p>
+          <p>Bezpečnostní chybu nahlaste neveřejně podle <a href="https://github.com/burdaz/pokladna/blob/main/SECURITY.md">těchto pokynů</a>.</p>
+        </div>
       </div>
     </div>
   </section>

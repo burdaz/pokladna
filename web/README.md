@@ -8,7 +8,7 @@ Statický web: čisté HTML a CSS, bez JavaScriptu, sestavování a cizích zdro
 | `navod.html` | uživatelský návod |
 | `soukromi.html` | přepis `PRIVACY.md` (zdroj pravdy je `PRIVACY.md`); adresa zásad pro Google Play |
 | `styl.css`, `ikona.svg` | vzhled, ikona podle ikony aplikace |
-| `obrazky/` | snímky aplikace, zatím neexistuje (připravené místo je zakomentované v `index.html`) |
+| `obrazky/` | snímky aplikace (testovací verze z emulátoru) |
 | `stahnout/` | APK, jen na serveru; `*.apk` je v `.gitignore` |
 
 ## Nahrání
@@ -97,7 +97,7 @@ Všechno je v `index.html` v části označené **STAŽENÍ**. Postup sestavení
 
 1. **APK:** z `build/release/` zkopírovat `pokladna-X.Y.Z.apk` na server do `stahnout/`. SHA-256 souboru na serveru porovnat s výstupem sestavení (`sha256sum`).
 2. **`index.html`, STAŽENÍ 2 z 2:** poprvé nahradit „Připravujeme“ zakomentovaným blokem, potom už jen měnit číslo verze (v textu i v odkazu), datum a SHA-256.
-3. **`index.html`, STAŽENÍ 1 z 2 (Google Play):** odkomentovat, až bude aplikace v obchodě veřejná. Teprve potom případně přidat oficiální odznak podle pravidel Googlu. Obrázek uložit sem, ne odkazovat na cizí server.
+3. **`index.html`, STAŽENÍ 1 z 2 (Google Play):** o vydání v obchodě zatím není rozhodnuto. Odkomentovat, až v něm bude aplikace veřejná. Teprve potom případně přidat oficiální odznak podle pravidel Googlu. Obrázek uložit sem, ne odkazovat na cizí server.
 4. **Otisk podpisového certifikátu** se mezi verzemi nemění. Musí souhlasit s `tools/release/cert-sha256.txt`.
 5. **Návod a seznam funkcí:** projít místa `K OVĚŘENÍ` (`grep -n "K OVĚŘENÍ" web/*.html`) a texty aplikace v `class="ui"` porovnat s resources.
 6. **`PRIVACY.md`** se změnil? Promítnout do `soukromi.html` včetně data poslední změny.
@@ -105,7 +105,7 @@ Všechno je v `index.html` v části označené **STAŽENÍ**. Postup sestavení
 
 ## Snímky aplikace
 
-Jen z emulátoru a testovací verze, s vymyšlenými údaji. Uložit do `obrazky/`, v `index.html` odkomentovat část **SNÍMKY APLIKACE** a doplnit skutečné rozměry. Popisek o pruhu TEST ponechat.
+Jen z emulátoru a testovací verze, s vymyšlenými údaji, bez EIČ a POK. Zmenšit na 576 × 1280 bodů a `pngquant`, uložit do `obrazky/` pod stejnými názvy a upravit `alt` v `index.html` v části **SNÍMKY APLIKACE**. Text o pruhu TEST ponechat.
 
 ## Co na web nepatří
 
