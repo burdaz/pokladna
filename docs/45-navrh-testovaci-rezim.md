@@ -1,51 +1,61 @@
 # 45 – Návrh: zkušební režim ve vydané aplikaci
 
-**Verze 2, 19. 12. 2026 – po review (oponent, bezpecak, kontrolor-eet), čeká na schválení autorem.** Jen návrh, žádný kód.
+**Verze 3, 19. 12. 2026.** Verzi 2 autor schválil s jednou změnou (kap. 7): zkoušku jde zapnout i na telefonu s ostrou pokladnou, ale jen dočasně. Verze 3 proto mění způsob spuštění (kap. 3.1, 3.5). Jen návrh, žádný kód; realizace až po obnově ze zálohy a výměně certifikátu.
 
-**Zadání autora (19. 12. 2026):** vydaná (release) aplikace má jít vyzkoušet bez produkčního certifikátu FS: recenzent Google Play, 12 povinných testerů, stánkaři na osahání. Autor tím souhlasí se změnou R22 a `13` bodu 3.
+**Zadání autora:** vydaná (release) aplikace má jít vyzkoušet bez produkčního certifikátu FS: recenzent Google Play, 12 povinných testerů, stánkaři na osahání. Autor tím souhlasí se změnou R22 a `13` bodu 3.
 
-**Vazby:** `42` B1 · `27` (pojistka) · `16` kap. 7 · `17` kap. 6 · `36` kap. 2.5 · `34` · `40` · `41`, `43` (záloha, obnova) · `44` (výměna certifikátu).
-**Značení:** **[Q n]** otázka autorovi (kap. 7) · **[neověřeno]** ověřit při realizaci. Cesty ke kódu jsou zkrácené na název souboru.
+**Vazby:** `42` B1 · `27` (pojistka) · `16` kap. 7 · `17` kap. 6 · `32` kap. 7.7 (jeden proces) · `36` kap. 2.5 · `34` · `40` · `41`, `43` (záloha, obnova) · `44` (výměna certifikátu).
+**Značení:** **[neověřeno]** ověřit při realizaci. Cesty ke kódu jsou zkrácené na název souboru.
 
 ## 0. Shrnutí
 
-1. První obrazovka na telefonu bez ostré evidence se zeptá, zda má uživatel certifikát. Kdo ho nemá, zvolí **„Jen vyzkoušet“**: aplikace se restartuje do zkušebního režimu s vlastní databází a ukázkovými údaji a jde hned prodávat.
-2. Ve zkušebním režimu **není odesílač, klíč ani práce na pozadí**. Aplikace se při startu poskládá bez nich; není to podmínka, na kterou by šlo zapomenout.
-3. Nic se nepředstírá: místo kódu FS stojí „Zkušební prodej, nic se neodeslalo“. QR kód neobsahuje účet, zaplatit nejde.
-4. Režim nejde zapnout, jakmile v telefonu existuje jakákoli stopa ostré evidence. Odchod nabídne uložit seznam prodejů a zkušební data smaže.
-5. **Schéma databáze se nemění a nepřibude závislost.** Tři PR, začnou až po obnově ze zálohy.
+1. Zkouška se zapíná vždy ručně: na první obrazovce („Jen vyzkoušet“), nebo v Nastavení ostré pokladny. Má vlastní databázi s ukázkovými údaji.
+2. Běží jako **oddělená část aplikace (samostatný proces)**. Ostrá evidence běží dál vedle ní a **čekající tržby odesílá na pozadí bez přerušení**.
+3. Ve zkušební části není odesílač, klíč ani práce na pozadí. Nic se neodešle, kód FS se nepředstírá a QR nejde zaplatit.
+4. Aplikace **po každém zapnutí začíná v ostrém provozu**: zkušební část se sama nespustí. Po zkoušce překryje ostrou pokladnu obrazovka „Zkouška skončila, teď jste v OSTRÉM provozu“, a dokud ji obsluha nepotvrdí, nejde prodávat.
+5. Schéma databáze se nemění a nepřibude závislost. Je nutná jedna přesná výjimka v kontrole manifestu ([Q 5]).
 
 ## 1. Varianty
 
-| | Varianta | Pro | Proti |
-|---|---|---|---|
-| **A** | **Režim ve stejné aplikaci, DB PLAYGROUND v režimu `PLNY`, bez odesílání (doporučeno)** | recenzent zkouší přesně to, co se vydává; účtenka, PDF a export už PLAYGROUND označují jako TEST | nutné pohlídat záměnu se skutečným prodejem a přechod |
-| B | Samostatná aplikace „TEST“ v obchodě | nejsilnější oddělení | neřeší přístup recenzenta k **hlavní** aplikaci; druhý záznam v obchodě, třetí ID v pojistce, dvojí vydávání |
-| C | Playground FS s testovacím certifikátem | skutečné odpovědi FS | playground je podle FS **jen pro vývojáře, ne pro koncové uživatele**; mimo ČR nemusí odpovědět; `.p12` by byl v aplikaci |
+**Kde zkoušku mít** (schváleno A): **A** režim ve stejné aplikaci · B samostatná aplikace „TEST“ (neřeší přístup recenzenta k hlavní aplikaci, dvojí vydávání) · C playground FS s testovacím certifikátem (je podle FS jen pro vývojáře, `.p12` by byl v aplikaci).
+
+**Jak ji spustit vedle ostré pokladny** (nové ve v3):
+
+| | **P: oddělený proces (doporučeno)** | R: restart s jednorázovou značkou |
+|---|---|---|
+| Ostré tržby během zkoušky | odesílají se dál, lhůta 48 h beze změny | práce na pozadí by se spustila ve zkušebním procesu a nic neodeslala; zkoušku by šlo pustit jen bez čekajících tržeb |
+| Po vypnutí, pádu, aktualizaci | vždy ostrý provoz, protože ikona spouští jen ostrou část | záleží na tom, že se značka včas smaže |
+| Přepnutí | otevření jiné obrazovky | ukončení a nové spuštění aplikace oběma směry |
+| Cena | výjimka z pravidla M2; knihovny, které se samy inicializují jen v hlavním procesu | bez výjimky, ale víc stavů a okrajových případů |
 
 ## 2. Změna R22 a `13` bodu 3
 
 | | Znění |
 |---|---|
 | **Původní** | `debug` = playground, `release` = produkce. Release umí playground jen v dočasném skrytém vývojářském režimu: DB `JEN_OVERENI`, ověřovací zprávy, žádný prodej. |
-| **Nové** | `debug` = playground. `release` = **buď** produkce, **nebo** zkušební režim, nikdy obojí v jednom běhu. Zkušební režim má DB PLAYGROUND v režimu `PLNY`, smí prodávat a **nikdy nic neodesílá ani nepodepisuje, ani na playground**. Jde zapnout jen bez stopy ostré evidence. Vývojářský režim v release se ruší ([Q 1]). |
+| **Nové** | `debug` = playground. `release` = produkce; vedle ní smí v **odděleném procesu** běžet zkušební režim. **Jeden proces = jedno prostředí = jedna databáze.** Zkouška má DB PLAYGROUND v režimu `PLNY`, smí prodávat a **nikdy nic neodesílá ani nepodepisuje, ani na playground**. Zapíná se jen ručně a po vypnutí aplikace se sama neobnoví. Vývojářský režim v release se ruší. |
 
-Beze změny: tržba se neodešle do jiného prostředí, než ve kterém vznikla; každé prostředí má vlastní DB; `debug` nesmí do PRODUKCE; brána B-2.
+Věta z v2 „release = buď produkce, nebo zkouška v jednom běhu“ tedy **platí pro proces, ne pro aplikaci**. Beze změny: tržba se neodešle do jiného prostředí, než ve kterém vznikla; `debug` nesmí do PRODUKCE; brána B-2.
 
 ## 3. Návrh
 
-### 3.1 Provoz jako vlastnost procesu
+### 3.1 Dva procesy
 
-`OvereneProstredi` dostane `provoz: Provoz { VYVOJ, OSTRY, ZKUSEBNI }`; vzniká dál jen ve `vyhodnot`. `VstupyPojistky` přibude `zkusebniZnacka: Boolean = false`.
+Nová `ZkusebniActivity` (neexportovaná, `android:process=":zkouska"`). `PokladnaApplication` se už dnes rozhoduje podle názvu procesu a mimo hlavní nic nespouští (`PokladnaApplication.kt:20`).
 
-| Binárka a ID | Značka | `Provoz` | Jediná povolená DB | Odesílač |
-|---|---|---|---|---|
-| debug, `.debug` | ignoruje se | `VYVOJ` | PG/`PLNY` | PG |
-| release, produkční | ne | `OSTRY` | PRODUKCE/`PLNY` | PRODUKCE |
-| release, produkční | **ano** | `ZKUSEBNI` | PG/`PLNY` | **žádný** |
-| ostatní | – | blokace P1–P6 beze změny | – | – |
+| Proces | Binárka | `Provoz` | Jediná povolená DB | Odesílač | Práce na pozadí |
+|---|---|---|---|---|---|
+| hlavní | debug | `VYVOJ` | PG/`PLNY` | PG | ano |
+| hlavní | release | `OSTRY` | PRODUKCE/`PLNY` | PRODUKCE | ano |
+| `:zkouska` | release | `ZKUSEBNI` | PG/`PLNY` | **žádný** | **žádná** |
+| `:zkouska` | debug | blokace (PG by otevřely dva procesy) | – | – | – |
+| jiný, neznámý | – | nic se nespustí (jako dnes) | – | – | – |
 
-**Opravit jako první:** `jeLadici` dnes znamená „prostředí je PLAYGROUND“ (`OvereneProstredi.kt:40`). Zkušební režim by tak v release zapnul ladicí logy (`Start.kt:37`) a diagnostiku, která posílá na playground (`PokladnaNavHost.kt:283`). Nově `jeLadici = provoz == VYVOJ`, k tomu `jeZkusebni` a `jeTest` (= ne `OSTRY`). Diagnostika, kontrola `.p12` a úroveň logu zůstanou u `jeLadici`; pruh a testovací texty přejdou na `jeTest`/`jeZkusebni`.
+- `Provoz` vzniká dál jen ve `vyhodnot`; `VstupyPojistky` přibude druh procesu. `MainActivity` při `ZKUSEBNI` a `ZkusebniActivity` při čemkoli jiném se hned ukončí.
+- Dnešní pravidlo jednoho procesu chrání ostrou DB, trezor a frontu, které mají zámky v paměti (`32` kap. 7.7). Zkušební proces je **neotevírá**, pravidlo pro ně platí dál. `RelaceDb` a trezor to ověří za běhu.
+- Zkušební proces má vlastní adresář logů (`logs-zkouska`); dva procesy nesmí psát do téhož.
+
+**Opravit jako první:** `jeLadici` dnes znamená „prostředí je PLAYGROUND“ (`OvereneProstredi.kt:40`). Zkouška by tak v release zapnula ladicí logy (`Start.kt:37`) a diagnostiku, která posílá na playground (`PokladnaNavHost.kt:283`). Nově `jeLadici = provoz == VYVOJ`, k tomu `jeZkusebni` a `jeTest` (= ne `OSTRY`).
 
 ### 3.2 Graf bez odesílání
 
@@ -56,18 +66,19 @@ Beze změny: tržba se neodešle do jiného prostředí, než ve kterém vznikla
 | `ParametryEet` | `ktorEetOdesilacFactory(…)`, `UlozisteKlicu` | `ParametryEet.bezOdesilani(planovac, verze)` z `core`: vytvoření odesílače i podepisovače vyhodí `IllegalArgumentException` |
 | `SpravaKlicu` | `SpravaKlicuPlatforma` | náhrada, každý import odmítne |
 | trezor | AndroidKeyStore a soubor | `NepodporovanyTrezor` (přesun z `iosMain`); PG ho ignoruje (`KrokZarizeni.kt:239`), PRODUKCI nepustí |
-| pozadí, síť, oznámení | WorkManager, `SitAndroid` | `PlanovacPozadiLog`; `spustPraciNaPozadi` skončí hned |
+| pozadí, síť, oznámení | WorkManager, `SitAndroid` | `PlanovacPozadiLog`; `spustPraciNaPozadi` se nevolá |
+| stav popředí | `StavPoprediAndroid` | z `ZkusebniActivity` (`ProcessLifecycleOwner` běží jen v hlavním procesu) |
 | obsah QR | `QrPlatba::sestav` | `QrPlatba::ukazka` (kap. 3.6) |
 
-- `SpravaKlicu` (`AppModule.kt:48`) a `UlozisteKlicu` (`ModulyProstredi.kt:127`) se přesunou ze společných modulů do `modulOdesilani`. Plánovač, trezor a `produkcePovolena` (jen `OSTRY`) vybírá podle `Provoz` platformní část (`PokladnaDi.android.kt:55–66`); dnes je dodává každému povolenému startu.
-- **Druhá, nezávislá vrstva:** v DB není certifikát, takže fronta první pokus vůbec neprovede (`FrontaEet.kt:990`).
-- Práce naplánovaná z ostrého procesu skončí bez účinku (`PokladnaWorkerFactory.kt:50`); po návratu ji `poStartu` založí znovu. Test.
+- `SpravaKlicu` a `UlozisteKlicu` se přesunou ze společných modulů do `modulOdesilani`. Plánovač, trezor a `produkcePovolena` (jen `OSTRY`) vybírá podle `Provoz` platformní část (`PokladnaDi.android.kt:55–66`).
+- **Druhá, nezávislá vrstva:** v DB zkoušky není certifikát, takže fronta první pokus vůbec neprovede (`FrontaEet.kt:990`).
+- **[neověřeno] První krok realizace:** Compose resources (`AndroidContextProvider`) a FileKit (`FileKitInitializer`) se samy inicializují jen v hlavním procesu. Na emulátoru ověřit ruční inicializaci ve zkušebním. Nepůjde-li, návrh se vrátí autorovi s variantou R.
 
 ### 3.3 Co se zapisuje a co uživatel vidí
 
 **Simulovaný výsledek se do DB nezapisuje.** `POTVRZENA` vyžaduje pokus `PRIJATO` a POK (`Trzba.sq:187`), pokus vyžaduje certifikát. Tržba zůstane `CEKA` bez pokusu. Prodej, storno i uzávěrka nad ní v PG fungují už dnes.
 
-Uživatel ale nesmí nikde číst, že tržba **čeká** nebo se **odešle**: pro toho, kdo si režim splete, by to bylo falešné ujištění. Stav čte UI na víc místech, proto výčet:
+Uživatel nesmí nikde číst, že zkušební tržba **čeká** nebo se **odešle**: pro toho, kdo si režim splete, by to bylo falešné ujištění. Stav čte UI na víc místech, proto výčet:
 
 | Místo | Dnes | Ve zkušebním režimu |
 |---|---|---|
@@ -75,103 +86,112 @@ Uživatel ale nesmí nikde číst, že tržba **čeká** nebo se **odešle**: pr
 | potvrzení (`radekEet`) | stav tržby | „ZKUŠEBNÍ PRODEJ – nic se neodeslalo finanční správě“, bez zelené barvy |
 | Historie (`HistorieObsah.kt:300`) | „Čeká“, po 48 h červeně; filtry „Čeká“, „Přijato“ | chip „Zkouška“; filtry podle stavu EET skryté |
 | pruh odložené DB (`ProdejPruhy.kt:187`, jde z `core.upozorneni`) | „může obsahovat neodeslané tržby“ | skrytý |
-| opakované „Zaplaceno“ (`strings_qr.xml:62`), dialog času (`strings_cas.xml:22`) | „platba už je zaevidovaná“, „tržba se zaeviduje až…“ | „Tento zkušební prodej už je uložený.“ / „Zkušební prodej se uloží až po vyřešení času.“ |
 | Detail (karta EET) | stav z DB | stejná věta jako potvrzení |
-| QR „Zaplaceno“, obnovený prodej (`strings_qr.xml:56, 69`) | „odešle se do EET“ | „Zkušební platba. Nic se neplatí a nic se neodešle.“ / „Zkušební prodej je uložený. Finanční správě se neodesílá.“ |
+| QR „Zaplaceno“, obnovený prodej (`strings_qr.xml`) | „odešle se do EET“ | „Zkušební platba. Nic se neplatí a nic se neodešle.“ / „Zkušební prodej je uložený. Finanční správě se neodesílá.“ |
+| opakované „Zaplaceno“ (`strings_qr.xml`), dialog času (`strings_cas.xml`) | „platba už je zaevidovaná“, „tržba se zaeviduje až…“ | „Tento zkušební prodej už je uložený.“ / „Zkušební prodej se uloží až po vyřešení času.“ |
 | uzávěrka, export | „čeká N“ | „Zkušební, neodesláno: N“ |
 | Stav EET | fronta | odstavec, co v ostrém provozu znamená potvrzeno, čeká a odmítnuto; bez ukázkových kódů a falešných stavů |
 
 **Test:** každé místo z tabulky ukáže ve zkoušce vlastní text (vyjmenované klíče, ne plošný zákaz slov).
 
-**Účtenka a PDF** (až bude v aplikaci, `42` B2). Rozhoduje prostředí DB, model zůstává, mění se texty: nahoře i dole „ZKUŠEBNÍ VÝTISK – NENÍ ÚČTENKA ANI DOKLAD O PLATBĚ“, místo „EET: čeká na potvrzení“ (`SestaveniUctenky.kt:108`) „Tržba nebyla zaevidována“, „Zkouška č.“ místo „Doklad č.“, titul „Zkušební výtisk“, prodejce „UKÁZKA – zkušební stánek“ bez IČO, EIČ se nezobrazí.
+**Účtenka a PDF** (až bude v aplikaci, `42` B2): nahoře i dole „ZKUŠEBNÍ VÝTISK – NENÍ ÚČTENKA ANI DOKLAD O PLATBĚ“, místo „EET: čeká na potvrzení“ (`SestaveniUctenky.kt:108`) „Tržba nebyla zaevidována“, „Zkouška č.“ místo „Doklad č.“, titul „Zkušební výtisk“, prodejce „UKÁZKA – zkušební stánek“ bez IČO, EIČ se nezobrazí.
 
-**Trasy:** celá trasa `Onboarding` (údaje pokladny i certifikát), test spojení, záloha a diagnostika ve zkušebním grafu nejsou; jejich volání z Nastavení, Potvrzení a Stavu EET (`PokladnaNavHost.kt:251, 257, 270`) se musí vypnout také, jinak aplikace spadne.
+**Trasy:** trasa `Onboarding` (údaje pokladny i certifikát), test spojení, záloha a diagnostika ve zkušebním grafu nejsou; jejich volání z Nastavení, Potvrzení a Stavu EET (`PokladnaNavHost.kt`) se musí vypnout také, jinak aplikace spadne.
 
 ### 3.4 Aby si prodejce zkoušku nespletl (hlavní riziko)
 
+Podmínka autora: musí to být **opravdu dobře vidět na displeji**.
+
 | Kde | Odlišení |
 |---|---|
-| všechny obrazovky | výrazný pruh **„ZKUŠEBNÍ REŽIM – tržby se neevidují“**, nejde zavřít; je v kořeni `PokladnaApp`, nová obrazovka ho nemůže vynechat |
+| **všechny obrazovky** | **jiné barvy celé aplikace** (vlastní paleta tématu: výrazné oranžové pozadí, ve světlém i tmavém režimu) a velký pruh **„ZKUŠEBNÍ REŽIM – tržby se neevidují“** s tlačítkem [Ukončit]; nejde zavřít. Obojí je v kořeni `PokladnaApp`, nová obrazovka to nemůže vynechat |
+| přehled aplikací | název okna „ZKOUŠKA – Pokladna“ |
 | vstup | „Zkušební prodeje se neposílají finanční správě a nejsou zaevidované. Ze zkušebního režimu je nejde odeslat ani později. Nepoužívejte je pro skutečný prodej: za nezaslání tržby hrozí pokuta až 500 000 Kč (§ 24 zákona č. 180/2026 Sb.).“ a zaškrtnutí „Rozumím. V tomto režimu nebudu přijímat skutečné platby.“ |
 | prodej | tlačítka „ZKOUŠKA – HOTOVĚ“ a „ZKOUŠKA – QR“, nadpis po prodeji „Zkušební prodej“ |
-| **před uložením** prvního prodeje po spuštění a každého dalšího dne | dialog „Tohle není ostrý provoz. Skutečnou tržbu takto nezaevidujete.“ → [Pokračovat ve zkoušce] / [Přejít na ostrý provoz] ([Q 4]); pamatuje si ho jen paměť procesu |
+| **před uložením** prvního prodeje po spuštění zkoušky a každého dalšího dne | dialog „Tohle není ostrý provoz. Skutečnou tržbu takto nezaevidujete.“ → [Pokračovat ve zkoušce] / [Ukončit zkoušku]; pamatuje si ho jen paměť procesu |
 | historie, uzávěrka | nadpisy „Zkušební historie“, „Zkušební uzávěrka“ |
 | export, PDF | `TEST` v názvu souboru i v obsahu (už je) |
 
-**Opačný směr:** ostrá tržba se do zkušebních dat nedostane, protože každý proces smí otevřít jedinou DB (`RelaceDb.kt:146`; `db_info`, trigger `trzba_vznik`). Zkušební se nedostane k FS, protože odesílač neexistuje a prostředí tržby by nesouhlasilo (`FrontaEet.kt:659`). Čísla se nekříží: zkouška má Z = 0, ostrý provoz 1–9.
+**Opačný směr:** ostrá tržba se do zkušebních dat nedostane, protože každý proces smí otevřít jedinou DB (`RelaceDb.kt`; `db_info`, trigger `trzba_vznik`). Zkušební se nedostane k FS, protože odesílač neexistuje a prostředí tržby by nesouhlasilo (`FrontaEet.kt:659`). Čísla se nekříží: zkouška má Z = 0, ostrý provoz 1–9.
 
-### 3.5 Vstup, odchod a kde je volba uložená
+### 3.5 Vstup, konec a návrat do ostrého provozu
 
-**Rozhoduje výpis adresáře DB**, ne nastavení aplikace. Jedna čistá funkce v `core`:
+**Vstup** je vždy ruční, se zaškrtnutím z 3.4:
 
-```
-existuje jakýkoli soubor „pokladna-produkce.*“   → OSTRY     (DB, odložená, příznak, snímek, rozdělaná obnova)
-jinak existuje „pokladna-playground.zkusebni“    → ZKUSEBNI
-jinak, i při chybě čtení                         → OSTRY     (nejistota nikdy nevede do zkoušky)
-```
+- **rozcestník** na první obrazovce, ještě před odpovědností a založením ostré DB: „Máte certifikát finanční správy (soubor .p12)?“ → [Ano, začít naostro] · [Mám zálohu] (přidá obnova) · [Jen vyzkoušet (bez certifikátu)] s textem „Tržby se neevidují. Pro skutečný prodej nepoužívejte.“;
+- **krok Certifikát** v prvním nastavení: odkaz „Nemám certifikát, jen vyzkoušet“. Přeinstalování, se kterým počítala v2, odpadá;
+- **Nastavení** ostré pokladny → „Zkušební režim“.
 
-- Aktualizace přes v0.1.0 má `pokladna-produkce.db`, takže zůstane ostrá. Totéž poškozená DB, odložená DB i přerušená obnova.
-- **Chyba čtení značky nesmí jít do `VstupyPojistky.chybaCteni`**: to je blokace P1 a zastavila by ostrý prodej. Jen se zaloguje. Neexistující adresář = „bez stopy“.
+**Co se stane s ostrou evidencí při přepnutí:**
 
-**Rozcestník** na první obrazovce, ještě před odpovědností a založením ostré DB ([Q 3]): „Máte certifikát finanční správy (soubor .p12)?“ → [Ano, začít naostro] · [Mám zálohu] (přidá obnova) · [Jen vyzkoušet (bez certifikátu)] s textem „Tržby se neevidují. Pro skutečný prodej nepoužívejte.“
-
-**Vstup** (pod zámkem `RelaceDb`), všechny podmínky musí platit:
-
-1. otevření PRODUKCE právě vrátilo `Chybi`, bez odložených, a nový úspěšný výpis nemá ostrou stopu;
-2. trezor **výslovně** hlásí, že značka instalace PRODUKCE a záznam času FS chybí (`Chybi`); nedostupný trezor = nejde zapnout;
-3. smazat zbytky PG, zapsat značku a `fsync` souboru i adresáře, zablokovat otevírání DB v tomto procesu, restartovat.
-
-**Ukázková data** vzniknou uvnitř otevření DB (`otevriCore`, `ModulyProstredi.kt:85`) ještě před vrácením `Ok`, jinak by `StartViewModel.kt:56` odskočil do prvního nastavení: pokladna `UKAZKA` (EIČ `CZ00000019` jen jako technická hodnota, nikde se neukazuje), prodejce, ukázkový účet a tři předvolby. Pokladna se zapisuje poslední, předvolby jen do prázdné tabulky, takže přerušení se dokončí příště.
-
-**Odchod** (Nastavení nebo dialog): ukáže počet, součet a období zkušebních prodejů a řekne: „Přijali jste během zkoušky skutečné peníze? Tyto tržby nejsou zaevidované. Uložte si jejich seznam a co nejdřív je zadejte v ostrém provozu jako nové prodeje. Budou zaevidované pozdě a s časem zadání, seznam si proto uschovejte. Zkušební data se smažou.“ → [Uložit seznam] / [Smazat a přejít] / [Zpět]. Seznam je dnešní neúplný roční export (`40`), za každý rok se zkušebními prodeji; po jeho uložení se dialog ukáže znovu. Po [Smazat a přejít] zavřít jádro → **smazat značku (jediný rozhodující krok)** → restart → první nastavení.
-
-| Kdy skončí proces | Co nastane |
+| Situace | Chování |
 |---|---|
-| před zápisem značky | nic se nezměnilo |
-| po zápisu značky | příští start je zkušební |
-| před smazáním značky při odchodu | zkouška trvá |
-| po smazání značky | příští start je ostrý a zbylé soubory zkoušky smaže |
+| čekající ostré tržby | zkoušku pustit. Hlavní proces se chová jako aplikace na pozadí: odesílá přes WorkManager, upozornění po 24 h chodí dál. Vstupní obrazovka ukáže „Čeká N ostrých tržeb, odesílají se dál na pozadí“ |
+| právě probíhá odesílání | doběhne v hlavním procesu a výsledek se uloží; přepnutí ho nepřeruší |
+| **otevřená nebo nedořešená QR platba** | zkoušku **nepustit**: „Nejdřív dokončete nebo zrušte QR platbu“ → [Otevřít QR]. Zákazník může právě platit. Nejde-li stav přečíst, také nepustit |
+| ostrá evidence neběží (poškozená DB, nedostupný trezor) | zkouška se nenabízí, aby nenahrazovala nefunkční pokladnu |
 
-- **Úklid** jen v `OSTRY`, pod stejným zámkem jako vstup a po **novém úspěšném výpisu bez značky** (nebo s ostrou stopou). Maže soubory typem, jehož regex připouští jen `pokladna-playground.`; stávající regexy se nerozšiřují. Zkušební PDF a CSV v `cacheDir` nechá jejich vlastnímu úklidu: nesou TEST a jen ukázkové údaje.
-- **Restart:** `makeRestartActivityTask` a ukončení procesu [neověřeno]. Nepovede-li se, zůstane obrazovka „Zavřete a znovu otevřete aplikaci“ bez návratu k prodeji.
-- **Uložené obrazovky:** `MainActivity` uloží `Provoz` do `Bundle`; při neshodě předá `null` už do `super.onCreate`. Chybějící údaj = `OSTRY`.
-- **U založené ostré pokladny režim zapnout nejde** ([Q 2]). Právě tam by záměna znamenala nezaevidovanou tržbu.
-- V ostrém prvním nastavení se u otázky „Používali jste aplikaci dříve?“ doplní „Zkušební režim se nepočítá.“
+**Značka „zkouška proběhla“** (`pokladna-playground.zkouska`): zapíše ji hlavní proces **před** otevřením zkoušky, smaže ji jen potvrzení návratu. Nejde-li zapsat, zkouška se neotevře. Neurčuje provoz, jen připomíná, že je nutné ukázat přechodovou obrazovku.
+
+**Konec zkoušky.** Řádný ([Ukončit] v pruhu, Zpět na první obrazovce, dialog): ukáže počet, součet a období zkušebních prodejů s nabídkou [Uložit seznam] / [Ukončit zkoušku] / [Zpět], uzavře jádro a ukončí zkušební proces. Seznam je dnešní neúplný roční export (`40`) za každý rok se zkušebními prodeji.
+
+| Nečekaný konec | Co nastane |
+|---|---|
+| zabití procesu na pozadí, pád | Android vrátí ostrou `MainActivity`, nebo znovu vytvoří `ZkusebniActivity` v novém procesu. Ta pozná, že ji nespustil uživatel (uložený stav v čerstvém procesu), a hned otevře ostrou část [neověřeno] |
+| restart telefonu, aktualizace, zavření z přehledu | ikona spouští `MainActivity` v hlavním procesu, tedy ostrý provoz |
+| klepnutí na oznámení o ostrých tržbách | ukončí zkoušku a otevře ostrou část (`FLAG_ACTIVITY_CLEAR_TOP`) [neověřeno] |
+
+**Návrat do ostrého provozu.** Opačné riziko: obsluha si myslí, že dál zkouší, a její další prodej je skutečný. Dokud značka existuje, **celou ostrou aplikaci překryje přechodová obrazovka** v kořeni `PokladnaApp`; vyhodnotí se při startu i při každém návratu do popředí, do zjištění stavu se ukazuje „Načítám“:
+
+> **ZKOUŠKA SKONČILA. TEĎ JSTE V OSTRÉM PROVOZU.**
+> Každý další prodej je skutečný a odešle se finanční správě.
+> Přijali jste během zkoušky skutečné peníze? Tyto tržby nejsou zaevidované. Vraťte se do zkoušky, uložte si jejich seznam a co nejdřív je zadejte v ostrém provozu jako nové prodeje. Budou zaevidované pozdě a s časem zadání, seznam si proto uschovejte.
+> [Rozumím, prodávám naostro] · [Zpět do zkoušky]
+
+- Zavřít ji jde jen volbou, tlačítko Zpět ani klepnutí mimo nic neudělá. Tlačítka neleží na místě tlačítek prodeje a reagují až po sekundě, aby je netrefilo rozběhnuté ťukání.
+- Chyba čtení značky = obrazovka se ukáže. Nejde-li značka smazat, potvrzení platí do konce procesu a obrazovka se příště ukáže znovu; ostrý prodej to nezablokuje.
+- Bez ostré evidence se místo ní ukáže rozcestník s volbou [Pokračovat ve zkoušce]; volba [Ano, začít naostro] nejdřív ukáže dotaz na skutečné peníze.
+
+**Zkušební data:** zůstanou do potvrzení návratu, kvůli seznamu prodejů. Pak platí za ukončená a **další zkouška začne čistá**; nechávat je do příště by míchalo zaučení různých lidí. Soubory smaže zkušební proces před otevřením nové zkoušky, typem, jehož regex připouští jen `pokladna-playground.`. **Ostrý proces nemaže nic kromě značky.** [Zpět do zkoušky] pokračuje se stejnými daty.
+
+**Ukázková data** vzniknou uvnitř otevření DB (`otevriCore`, `ModulyProstredi.kt`) ještě před vrácením `Ok`, jinak by `StartViewModel.kt:56` odskočil do prvního nastavení: pokladna `UKAZKA` (EIČ `CZ00000019` jen jako technická hodnota, nikde se neukazuje), prodejce, ukázkový účet a tři předvolby. Pokladna se zapisuje poslední, předvolby jen do prázdné tabulky, takže přerušení se dokončí příště.
+
+V ostrém prvním nastavení se u otázky „Používali jste aplikaci dříve?“ doplní „Zkušební režim se nepočítá.“
 
 ### 3.6 QR
 
-Dnešní testovací QR obsahuje platný IBAN a `TEST` jen ve zprávě (`Spayd.kt:83–92`), takže **ho jde zaplatit**. Zkušební režim proto platební kód vůbec nesestaví:
+Testovací QR obsahuje platný IBAN a `TEST` jen ve zprávě (`Spayd.kt:83–92`), takže **ho jde zaplatit**. Zkušební režim proto platební kód vůbec nesestaví:
 
 - obsah je pevný text `ZKUSEBNI REZIM - NELZE ZAPLATIT`, bez `SPD*`, účtu, částky a VS; přes kód nápis „UKÁZKA – NELZE ZAPLATIT“, místo čísla účtu „účet: ukázka“;
-- mění se jediné místo (`Jadro.kt:213`); sestavovač QR bude **povinný parametr bez výchozí hodnoty**, aby zapomenuté přepojení neprošlo překladem;
+- mění se jediné místo (`Jadro.kt`, `sestavQr`); sestavovač QR bude **povinný parametr bez výchozí hodnoty**, aby zapomenuté přepojení neprošlo překladem;
 - „Zaplaceno“, zrušení i nedokončená platba fungují jako v ostrém provozu. `debug` si skutečný SPAYD nechá.
-
-QR ve zkoušce se má vydat až s QR v produkci (PR #117), jinak by ukazovala funkci, kterou ostrá verze nemá.
 
 ### 3.7 Záloha a obnova
 
-Zkušební data se **nezálohují** (nabídka ani karta se neukáže) a obnova je jen v ostrém procesu. PG zálohu produkce odmítá už podle `43` kap. 3.1. Dočasné soubory obnovy začínají `pokladna-produkce.`, takže přerušená obnova zkoušku zablokuje bez dalšího kódu (test, aby to změna názvů neporušila).
+Zkušební data se **nezálohují** a obnova je jen v ostrém procesu. PG zálohu produkce odmítá už podle `43` kap. 3.1. Zkouška se souborů `pokladna-produkce.*` nedotýká, rozdělaná obnova ji proto nijak neovlivní a naopak.
 
 ### 3.8 iOS (výhled)
 
-Společný kód je použitelný. Chybí čtení značky v iOS adaptéru a přechod: iOS neumí aplikaci restartovat, uživatel ji zavře ručně. Řeší fáze „iOS release“, do té doby se volba na iOS neukazuje.
+Společný kód (provoz, graf, UI, přechodová obrazovka) je použitelný, ale iOS nemá druhý proces; způsob spuštění se navrhne ve fázi „iOS release“. Do té doby se volba na iOS neukazuje.
 
 ## 4. Pojistky a CI
 
-**Nic se neuvolňuje:** P1–P8, brána B-2, manifest, `check-apk-prostredi.sh` i `check-apk-vyvoj.sh` zůstávají. `kontrola-prostredi.sh` se jen rozšíří, obojí i v `--samotest`:
+Brána B-2, P2, P4–P8, `check-apk-prostredi.sh` a `check-apk-vyvoj.sh` beze změny. Mění se, vše i v `--samotest`:
 
-- **P1:** čtení značky (`ctiZkusebniZnacku(`) jen v adaptérech `VstupyPojistky.{android,ios}.kt`;
-- **P3:** `KlicoveUloziste(`, `SpravaKlicuPlatforma(` a `PlanovacWorkManager(` jen ve vyjmenovaných souborech (dnešní definice, `modulOdesilani`, `PokladnaDi.android.kt`, diagnostika), aby je nikdo nevrátil do společného modulu.
+- **M2** (`kontrola-manifestu.py:337`): dnes žádné `android:process`. Nově povolená **jediná přesná trojice** `ZkusebniActivity` + `:zkouska` + `exported=false`; cokoli jiného, i jiná komponenta v témže procesu, zůstává porušením ([Q 5]).
+- **P1:** druh procesu se z názvu odvozuje na jediném místě (adaptér pojistky); vznik `Provoz` dál jen ve `vyhodnot`.
+- **P3:** `KlicoveUloziste(`, `SpravaKlicuPlatforma(` a `PlanovacWorkManager(` jen ve vyjmenovaných souborech (dnešní definice, `modulOdesilani`, `PokladnaDi.android.kt`, diagnostika).
 
 | Co drží | Test |
 |---|---|
-| tabulka z 3.1; release + značka → `jeLadici == false`; chyba čtení značky → `OSTRY`, ne blokace | `PojistkaProstrediTest` |
+| tabulka z 3.1; `ZKUSEBNI` → `jeLadici == false`; hlavní proces nikdy `ZKUSEBNI` | `PojistkaProstrediTest` |
 | zkušební graf nemá klíče, továrnu ani WorkManager; ostrý je má | `KoinModulyTest`, `KoinVerifyTest` |
 | prodej s uměle vloženým certifikátem: žádné volání, žádný řádek `pokus_odeslani` | `core` |
-| výpis adresáře → provoz; úklid se nedotkne PRODUKCE ani živé zkoušky | `core` (skutečný adresář) |
+| úklid se nedotkne souborů PRODUKCE | `core` (skutečný adresář) |
 | zkušební graf + platný IBAN → nové i obnovené QR bez `SPD`, IBAN a VS | `shared` |
-| vstup odmítnut: odložená DB, rozdělaná obnova, značka v trezoru, nedostupný trezor | `shared` |
-| emulátor, release APK: celý průchod se záznamem sítě (žádný dotaz na FS), zabití procesu v každém kroku, aktualizace přes v0.1.0 | ruční protokol; **Motorola s ostrou evidencí se nepoužije** |
+| vstup: otevřená QR a chyba čtení odmítnou, čekající tržby ne; nezapsaná značka = zkouška se neotevře | `shared` |
+| existující nebo nečitelná značka → přechodová obrazovka na každé trase, prodej nejde spustit | `shared` |
+| emulátor, release APK: průchod se záznamem sítě; **ostrá tržba čekající při vstupu se během zkoušky odešle** (proti náhradnímu serveru nebo s ověřením naplánované práce, ne do PRODUKCE); zabití procesu na pozadí, pád, restart, aktualizace přes v0.1.0, oznámení | ruční protokol; **Motorola s ostrou evidencí se nepoužije** |
 
 ## 5. Rozdělení na PR
 
@@ -179,32 +199,36 @@ Vstup do režimu se otevře až v posledním PR; vydání mezi nimi nic nezměn�
 
 | PR | Rozsah | Závisí na | Agenti |
 |---|---|---|---|
-| **T1** základ (M) | `core`: značka, rozpoznání provozu, úklid, `bezOdesilani`, `QrPlatba.ukazka`; `shared`: `Provoz`, oprava `jeLadici`, dva grafy; CI P1 a P3. Bez UI | obnova `core` (`43` Z3a, Z3b), výměna certifikátu a PR A (`44`) | koder sonnet, **tester opus**, oponent, **bezpecak**, kontrolor-eet |
-| **T2** vzhled a texty (M) | pruh, popisky, všechna místa z 3.3 včetně uzávěrky a exportu, QR, vypnuté trasy | T1, obnova UI (Z3c), UZ1, EX1a, `44` PR B, QR #117 | designer, tester, oponent, **kontrolor-eet** |
-| **T3** vstup a odchod (M) | rozcestník, dialogy, restart, ukázková data, průchod na emulátoru, návod, dokumenty | T2 | designer, **tester opus**, oponent, **bezpecak**, kontrolor-eet, dokumentarista |
+| **T1** základ (M) | nejdřív ověření druhého procesu na emulátoru; `core`: úklid, `bezOdesilani`, `QrPlatba.ukazka`; `shared`: `Provoz`, oprava `jeLadici`, dva grafy; `ZkusebniActivity`; CI M2, P1, P3 | obnova `core` (`43` Z3a, Z3b), výměna certifikátu a PR A (`44`), [Q 5] | koder sonnet, **tester opus**, oponent, **bezpecak**, kontrolor-eet |
+| **T2** vzhled a texty (M) | paleta, pruh, popisky, všechna místa z 3.3 včetně uzávěrky a exportu, QR, vypnuté trasy | T1, obnova UI (Z3c), UZ1, EX1a, `44` PR B | designer, tester, oponent, **kontrolor-eet** |
+| **T3** vstup, konec, návrat (M) | rozcestník, Nastavení, přechodová obrazovka, dialogy, ukázková data, průchod na emulátoru, návod, dokumenty | T2 | designer, **tester opus**, oponent, **bezpecak**, kontrolor-eet, dokumentarista |
 
-- **Kdy začít:** návrh lze schválit hned, kódovat až **po celé obnově (Z3c) a výměně certifikátu**. Mění stejné soubory (`Nastaveni*`, `PokladnaNavHost.kt`, `AppModule.kt`, první nastavení, názvy souborů DB) a obnova má přednost. Souběžně s nimi nespouštět nic.
+- **Kdy začít:** až po celé obnově (Z3c) a výměně certifikátu; mění stejné soubory a obnova má přednost. Souběžně s nimi nic nespouštět.
 - Hotovo musí být před uzavřeným testem v Google Play (`42` kap. 9); vlastní provoz autora na režimu nezávisí.
-- `debug` značku ignoruje, zkoušku jde spustit jen v release APK na emulátoru; vzhled přes preview.
-- **Dokumenty (T3):** `13` bod 3, `16` kap. 7 a R22, `17` kap. 6, `27`, `06` F-12, `11`, `20` kap. 3.5, `25` kap. 9, `12`, `00`, `PRIVACY.md` (místní log a uložené soubory odchod nesmaže), věta o R22 v `CLAUDE.md`.
+- Zkoušku jde spustit jen v release APK na emulátoru; vzhled přes preview.
+- **Dokumenty (T3):** `13` bod 3, `16` kap. 7 a R22, `17` kap. 6, `22` kap. 5, `27`, `32` kap. 6.2 (M2) a 7.7, `06` F-12, `11`, `20` kap. 3.5, `25` kap. 9, `12`, `00`, `PRIVACY.md` (místní log a uložené soubory konec zkoušky nesmaže), věta o R22 v `CLAUDE.md`.
 
 ## 6. Rizika
 
 | Riziko | Opatření |
 |---|---|
-| Prodejce prodává naostro ve zkoušce (§ 24) | kap. 3.4; nepozornost jde jen omezit. Seznam prodejů při odchodu umožní tržby zaevidovat dodatečně; pozdní evidenci ani riziko podle § 24 neodstraní. `dat_trzby` = čas zadání (náš výklad, obdoba `25` kap. 0.9) |
-| Nová mazací cesta v adresáři s evidencí | úzký typ, jen PG, jen v ostrém procesu, test nad skutečnými soubory, bezpecak |
-| Změna pojistky zablokuje ostrý provoz | chyba značky není blokace, T1 samostatně, průchod release na emulátoru |
+| Prodejce prodává naostro ve zkoušce (§ 24); u ostré pokladny pravděpodobnější než u v2 | kap. 3.4, dočasnost; seznam prodejů umožní tržby zaevidovat dodatečně, pozdní evidenci ani riziko podle § 24 neodstraní. `dat_trzby` = čas zadání (náš výklad, obdoba `25` kap. 0.9) |
+| Obsluha po návratu eviduje zkušební prodej naostro | přechodová obrazovka před každým prodejem; omyl se opraví stornem |
+| Zkouška zůstane v paměti telefonu dlouho otevřená | barvy a pruh na každé obrazovce, dialog před prvním prodejem každého dne |
+| Knihovny ve druhém procesu nepoběží | ověřit jako první krok T1; záloha varianta R |
 | Recenzent návod nepochopí, aplikace je česky | příloha s přesnými popisky |
 
-**Vynecháno:** přenos předvoleb do ostrého provozu, simulace výpadku, ukázkové stavy EET, barevný rám, anglické texty v aplikaci.
+**Vynecháno:** přenos předvoleb do ostrého provozu, simulace výpadku, ukázkové stavy EET, anglické texty v aplikaci.
 
-## 7. Otázky pro autora (doporučená první)
+## 7. Rozhodnutí autora
 
-1. **[Q 1] Zrušit nikdy nenaprogramovaný vývojářský režim v release?** **A: ano** – používal by tentýž soubor databáze a ověřovací zprávy na playground umí testovací aplikace. · B: ponechat – dva režimy by se musely vylučovat.
-2. **[Q 2] Má jít zkouška zapnout i na telefonu s ostrou pokladnou?** **A: ne.** · B: ano, s návratem zpět – zaučení brigádníka na stejném telefonu, ale přímo hrozí nezaevidované tržby.
-3. **[Q 3] Kde zkoušku nabídnout?** **A: rozcestník na první obrazovce** – nic se nemění na zakládání ostré evidence, které prošlo ostrým testem; kdo zvolí „naostro“ bez certifikátu, zkoušku už nezapne, dokud aplikaci nepřeinstaluje. · B: navíc i v kroku Certifikát – ostrá databáze by se musela zakládat později, větší zásah do prvního nastavení.
-4. **[Q 4] Jak důrazně připomínat, že jde o zkoušku?** **A: pruh, popisky tlačítek a dialog před prvním prodejem po spuštění a každý den.** · B: navíc po 14 dnech prodej zastavit – jistější, ale obtěžuje testery. · C: jen pruh a popisky.
+| | Otázka | Rozhodnutí 19. 12. 2026 |
+|---|---|---|
+| Q 1 | Zrušit nikdy nenaprogramovaný vývojářský režim v release? | **A: ano** |
+| Q 2 | Zkouška i na telefonu s ostrou pokladnou? | **Ano, jen dočasně:** „s podmínkou, že to je opravdu dobře vidět na displeji a při dalším zapnutí aplikace bude nutné znovu ručně zapnout. Prostě pokud existuje produkční databáze, tak testovací režim je jen dočasný do vypnutí aplikace. Samozřejmě lze ručně přepnout zpátky.“ |
+| Q 3 | Kde zkoušku nabídnout? | **A: rozcestník na první obrazovce**; v3 přidává krok Certifikát a Nastavení |
+| Q 4 | Jak důrazně připomínat? | **A: pruh, popisky a dialog před prvním prodejem po spuštění a každý den**; v3 přidává vlastní barvy |
+| **Q 5** | **Povolit v kontrole manifestu jeden druhý proces (M2)?** | **otevřené.** **A: ano, jen pro zkušební obrazovku (doporučeno)** – ostré tržby se během zkoušky dál odesílají a po vypnutí je vždy ostrý provoz. · B: ne – přepínání restartem (varianta R), zkoušku nejde zapnout, dokud nějaká ostrá tržba čeká |
 
 ## Příloha: návod pro recenzenta (App access)
 
@@ -212,14 +236,14 @@ Vstup do režimu se otevře až v posledním PR; vydání mezi nimi nic nezměn�
 > The app is a cash register for Czech market vendors. Live use needs a cash-register certificate that only Czech taxpayers can obtain through the Czech tax portal, so please use the built-in demo mode. In demo mode the app does not contact any server. Data stays on the device unless you export or share it. Demo sales are not real and are not reported to the tax authority.
 >
 > 1. Open the app. On the first screen tap **"Jen vyzkoušet (bez certifikátu)"** (Just try it, no certificate).
-> 2. Tick the checkbox and confirm. The app restarts. If it does not reopen by itself, open it again.
+> 2. Tick the checkbox and confirm. Demo mode opens in orange colours.
 > 3. The banner **"ZKUŠEBNÍ REŽIM"** (Demo mode) stays visible on every screen.
 > 4. **Cash sale:** tap a preset item or enter an amount, then **"ZKOUŠKA – HOTOVĚ"**. A reminder appears before the first sale; tap **"Pokračovat ve zkoušce"** (Continue demo).
 > 5. **QR sale:** enter an amount, tap **"ZKOUŠKA – QR"**, then **"Zaplaceno"** (Paid). The QR code is a sample and cannot be paid.
 > 6. **History and cancellation:** open **"Historie"**, select a sale, tap **"Storno"** (cancels the sale by recording a negative amount).
 > 7. **Daily closing and CSV export:** open the menu, then **"Uzávěrka"** and **"Export"**.
 > 8. **Tax reporting states:** tap the status chip **"Zkouška – neodesílá se"** for an explanation.
-> 9. **Leave demo mode:** **"Nastavení"** (Settings) → **"Přejít na ostrý provoz"**. Demo data is deleted and first-run setup opens. Going further requires a real certificate.
+> 9. **Leave demo mode:** tap **"Ukončit"** in the banner. After closing the app, demo mode does not start by itself; tap **"Pokračovat ve zkoušce"** on the first screen to continue. Live use requires a real certificate.
 >
 > The app is not affiliated with the Czech Financial Administration.
 

@@ -29,7 +29,7 @@ smazat (`16` D1) a patří do účetnictví/daňové evidence. Storno ji nesmaž
 | K4 | UI: U3 historie a detail, U4 storno z Detailu | `36` kap. 2.3, 4.2 | **hotovo**: C2 #104, U3/U4 #106, vratka bez vazby #109 (`core`) a #110 (UI) |
 | K5 | Brána prvního releasu (`12`): R-8 proxy + user CA na telefonu (`09` kap. 8a), restart s čekající tržbou, PRODUKCE onboarding (klon, K1) s produkčním certifikátem, diagnostika jen v `debug` | `12` brána prvního releasu | otevřené (oponent: `37` kap. 13 bod 4 je podmínkou přepnutí – O1) |
 | K6 | `MIN_CAS_KODU_S` ≤ den testu (jinak `PRED_VERZI_APLIKACE` zablokuje prodej) | `21` kap. 8 bod 11 | dnes 1. 12. 2026 – **prosincovému testu nebrání**; release PR ho posune na půlnoc dne PR (kap. 3.3 bod 2) |
-| K7 | QR v PRODUKCI vypnuté (autor 16. 12. 2026) – test jen **Hotově** | `12` stav 16. 12. | **v kódu**: K2 přidává `PolitikaProstredi.QR_V_PRODUKCI = false` (`rezervujQr` → `ProstrediNepovoleno`, nic se nezapíše); UI QR v PRODUKCI skrývá (`qrZapnuto` jen PG) |
+| K7 | QR v PRODUKCI vypnuté (autor 16. 12. 2026) – test jen **Hotově** (od 19. 12. 2026 zapnuto, první ostrý test proběhl jen Hotově) | `12` stav 16. 12. | **v kódu**: K2 přidává `PolitikaProstredi.QR_V_PRODUKCI = false` (`rezervujQr` → `ProstrediNepovoleno`, nic se nezapíše); UI QR v PRODUKCI skrývá (`qrZapnuto` jen PG) |
 | K8 | Test jen z **release** buildu: debug build do PRODUKCE nesmí ani s otevřenou B-2 (R22, `OvereneProstredi.povoleneDb` v debug jen PG) | `13` R22 | platí (test `branaB2OtevrenaPropustiProdukci`) |
 
 **Varianta „test před fází 5“ není možná:** bez přepnutí B-2 prodej v PRODUKCI vrací `ProstrediNepovoleno`
@@ -40,7 +40,7 @@ zapnutým – viz otázka O1.
 prodej Hotově, storno a vratka v PRODUKCI (`prodejZakazan` = `false` pro `PLNY`); fronta `vytvor(PRODUKCE)`, podpis
 a odeslání, ruční odeslání a `znovuZaradit`; ověřovací zprávy do PRODUKCE. Tržba v PRODUKCI se potvrdí jen
 s `Overen` od `Z_EET` (shoda 4 hodnot s `Prijato`), jinak `PODPIS_NEOVEREN` a čeká (Q1 A); trigger
-`trzba_potvrzeni_podpis` zůstává. Zůstává zavřené: QR v PRODUKCI (K7), `JEN_OVERENI` v PRODUKCI, debug → PRODUKCE
+`trzba_potvrzeni_podpis` zůstává. Zůstává zavřené: QR v PRODUKCI (K7; od 19. 12. 2026 zapnuto, první ostrý test proběhl jen Hotově), `JEN_OVERENI` v PRODUKCI, debug → PRODUKCE
 (K8), iOS PRODUKCE (`produkcePovolena = false` v `PokladnaDi.ios.kt`). **Důsledek (oponent):** po merge do `main` je
 každý Android release z `main` ostrý – brána B-2 už nejistí proti předčasnému releasu, jistí jen postup vydání
 (`21`) a rozhodnutí autora (O1, O3, O11).
@@ -63,7 +63,7 @@ Podepsaný release build s B-2 = `true` jen pro Motorolu: postup v kap. 3. Distr
 **PR otevření B-2 (K2), větev `feat/b2-otevreni`, 17. 12. 2026:** obě konstanty `true`; sdílený predikát
 `branaB2Otevrena` ve všech třech vrstvách (transport, odesílač, `core`), aby šla brána případně zavřít jen změnou
 konstant; hlídací testy a `kontrola-sql` Z18 hlídají nový stav (jediná `const` deklarace, `*Pro` funkce jen
-v `PolitikaProstredi`/`EetTransport`); pojistka `QR_V_PRODUKCI = false`; texty onboardingu a testu spojení PRODUKCE
+v `PolitikaProstredi`/`EetTransport`); pojistka `QR_V_PRODUKCI = false` (od 19. 12. 2026 zapnuto, první ostrý test proběhl jen Hotově); texty onboardingu a testu spojení PRODUKCE
 bez „prodej zůstane zakázán“; `17` a `19` kap. 3.7 aktualizované. Review: `kontrolor-eet` bez nálezu BLOKUJE/KRITICKÉ;
 `bezpecak` 0/0 (4 doporučení k CI pravidlům a testu OkHttp); `oponent` 0 BLOKUJE, 2 KRITICKÉ – texty UI (opraveno)
 a podmínky `37` kap. 13 bod 4 (O1). Zapsaná doporučení pro pozdější PR: integrační test zavřené brány (háček

@@ -59,7 +59,7 @@ enum class HlaskaZaplaceno {
     /** Jiná operace běží nebo čeká na ověření. */
     OBSAZENO,
 
-    /** `ProstrediNepovoleno` (zavřená brána B-2; zákaz QR v PRODUKCI se existující rezervace netýká): bez tržby. */
+    /** `ProstrediNepovoleno` (zavřená brána B-2; vypnutý `QR_V_PRODUKCI` se netýká existující rezervace). */
     PROSTREDI_NEPOVOLENO,
 
     /** `zrusQr` odmítnuto: platba byla potvrzena před restartem řady; Zrušit je skryté, nabídne se Zaplaceno. */
@@ -172,7 +172,11 @@ class QrPlatbaViewModel(
     private var prvniStart = true
 
     init {
-        nacti()
+        // Po zabití procesu se VM může vytvořit dřív, než je DB otevřená: do otevření se ukazuje načítání a po
+        // přechodu načte jednou; skutečná chyba otevření (`Chyba`, `ZadnaDb`) skončí `ChybaQr.CTENI`
+        viewModelScope.launch {
+            zdroj.stav.collect { if (!ceka(it)) nacti() }
+        }
         // změna hodin na otevřené obrazovce obnoví kartu; zmizí-li, zmizí i hláška o pozdní evidenci
         cas.sledujZmenyHodin(viewModelScope, zdroj)
         viewModelScope.launch {
@@ -201,6 +205,9 @@ class QrPlatbaViewModel(
     }
 
     private fun jadro(): Jadro? = (zdroj.stav.value as? StavJadra.Otevreno)?.jadro
+
+    /** DB se teprve otevírá (nebo se otevření ještě nezačalo): není to chyba, jen se čeká. */
+    private fun ceka(s: StavJadra) = s is StavJadra.Neotevreno || s is StavJadra.Otevira
 
     /**
      * Návrat do popředí (`ON_START`): znovu načte rezervaci a QR, takže oprava účtu v Prodejci obnoví QR a zrušená
@@ -258,6 +265,11 @@ class QrPlatbaViewModel(
     fun nacti() {
         lokalni.update { it.copy(nacitam = true, chyba = null, qr = null) }
         viewModelScope.launch {
+            if (ceka(zdroj.stav.value)) {
+                // sleduje init: po otevření DB se načte samo
+                lokalni.update { it.copy(nacitam = true) }
+                return@launch
+            }
             val j = jadro()
             val prodejce = j?.nastaveni?.prodejce()
             if (j == null || prodejce !is ProdejVysledek.Ok) {
