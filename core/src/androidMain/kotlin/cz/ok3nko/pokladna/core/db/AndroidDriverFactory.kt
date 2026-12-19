@@ -125,7 +125,8 @@ internal class AndroidDriverFactory(private val context: Context, private val ad
         }
         db.disableWriteAheadLogging()
         val rezim = db.query("PRAGMA journal_mode").use { c -> if (c.moveToFirst()) c.getString(0).lowercase() else "" }
-        check(rezim in BEZ_WAL) { "Příprava obnovy: žurnál $rezim" }
+        // framework po `disableWriteAheadLogging` vrací výchozí režim bez WAL (podle API delete nebo truncate)
+        check(rezim.isNotEmpty() && rezim != "wal") { "Příprava obnovy: žurnál $rezim" }
     }
 
     // onConfigure: na všech spojeních (execPerConnectionSQL), onOpen: ještě na primárním (S7, API 31 a 35)
@@ -135,9 +136,6 @@ internal class AndroidDriverFactory(private val context: Context, private val ad
         }
     }
 }
-
-/** Režimy žurnálu bez WAL; framework po `disableWriteAheadLogging` může vrátit `truncate` místo `delete`. */
-private val BEZ_WAL = setOf("delete", "truncate", "persist")
 
 /** Driver nad helperem; helper je potřeba pro [AndroidDriverFactory.obnovPragmy]. */
 internal class AndroidDriverSHelperem(val helper: SupportSQLiteOpenHelper) : SqlDriver by AndroidSqliteDriver(helper)
