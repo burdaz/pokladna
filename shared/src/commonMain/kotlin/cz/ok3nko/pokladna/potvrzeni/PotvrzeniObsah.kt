@@ -158,15 +158,21 @@ fun PotvrzeniObsah(uiState: PotvrzeniUiState, akce: PotvrzeniAkce, modifier: Mod
             }
         }
         PrimaryActionButton(
-            text = uiState.zbyvaS?.let {
-                stringResource(
-                    if (akce.zUzaverky) Res.string.confirm_back_closure_timer else Res.string.confirm_new_sale_timer,
-                    it,
-                )
-            } ?: stringResource(if (akce.zUzaverky) Res.string.confirm_back_closure else Res.string.confirm_new_sale),
+            text = textZavreni(uiState.zbyvaS, akce.zUzaverky),
             onClick = akce.onNovyProdej,
         )
     }
+}
+
+/** „NOVÝ PRODEJ“, nebo „ZPĚT NA UZÁVĚRKU“, když se přišlo z ní; s odpočtem automatického zavření [zbyvaS]. */
+@Composable
+private fun textZavreni(zbyvaS: Int?, zUzaverky: Boolean): String = if (zbyvaS == null) {
+    stringResource(if (zUzaverky) Res.string.confirm_back_closure else Res.string.confirm_new_sale)
+} else {
+    stringResource(
+        if (zUzaverky) Res.string.confirm_back_closure_timer else Res.string.confirm_new_sale_timer,
+        zbyvaS,
+    )
 }
 
 private fun nadpis(s: PotvrzeniUiState) = when {
