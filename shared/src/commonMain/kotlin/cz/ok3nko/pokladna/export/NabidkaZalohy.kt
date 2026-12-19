@@ -95,7 +95,8 @@ class NabidkaZalohyViewModel(
             viewModelScope.launch {
                 var predchozi: StavToku = tok.stav.value
                 tok.stav.drop(1).distinctUntilChanged().collect { s ->
-                    val ulozeno = s is StavToku.Hotovo && s.vysledek == VysledekToku.Ulozeno
+                    val ulozeno = s is StavToku.Hotovo &&
+                        (s.vysledek == VysledekToku.Ulozeno || s.vysledek == VysledekToku.UlozenoSVarovanim)
                     val potvrzeno = s == StavToku.Klid && predchozi == StavToku.Pripravuje
                     if (ulozeno || potvrzeno) oznacZalohovano()
                     if (s is StavToku.Hotovo || s is StavToku.Chyba || s == StavToku.Klid) obnov()

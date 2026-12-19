@@ -324,7 +324,9 @@ class TokUlozeni(
         logger?.i { "export sdileno" }
         // velikost jen u zálohy: UI nad 15 MiB varuje, že e-mailová služba soubor nemusí přijmout (docs/41 kap. 2.3)
         val zobrazVelikost = if (p.druhTextu == DruhTextuExportu.ZALOHA) velikost else 0L
-        stavFlow.value = StavToku.Hotovo(VysledekToku.Sdileno(ptatSe, zobrazVelikost), p)
+        // kontrola obnovitelnosti zálohy (docs/41 kap. 3.1) se ukáže i u sdílené zálohy
+        val varovani = p.druhTextu == DruhTextuExportu.ZALOHA && OperaceZalohy.varovani(stavPripravy)
+        stavFlow.value = StavToku.Hotovo(VysledekToku.Sdileno(ptatSe, zobrazVelikost, varovani), p)
     }
 
     /**

@@ -25,13 +25,22 @@ abstract class UlozisteDb internal constructor() {
      * následování odkazu (iOS, JVM), `trusted_schema=OFF` (ověřeno zpětným čtením), `cell_size_check=ON`,
      * `mmap_size=0`, iOS navíc `DEFENSIVE`; [immutable] = URI `immutable=1` (iOS, JVM; jen bez rámců WAL
      * a bez žurnálu – rozhodne volající). Dotazy po [rozpocetMs] od otevření skončí
-     * [cz.ok3nko.pokladna.core.db.CasovyLimitCteniException]. Volá jen `CteniZarizeni` (kontrola SQL).
+     * [cz.ok3nko.pokladna.core.db.CasovyLimitCteniException]. Volá jen `CteniZarizeni` (odložené DB) a
+     * `zaloha/CteniZdroje` (kopie DB ze zálohy [NazevSouboru.Smazatelny.ObnovaTmp]; kontrola SQL Z14d).
      */
-    internal abstract fun otevriNeduveryhodnou(
-        n: NazevSouboru.Odlozeny,
-        immutable: Boolean,
-        rozpocetMs: Long,
-    ): CteciSpojeni
+    internal abstract fun otevriNeduveryhodnou(n: NazevSouboru, immutable: Boolean, rozpocetMs: Long): CteciSpojeni
+
+    /**
+     * Totéž **pro zápis** (`SQLITE_OPEN_READWRITE`, bez zakládání souboru), jen pro `integrity_check` privátní
+     * dočasné kopie obnovy: SQLite u databáze jen pro čtení omezení CHECK nenačte, takže je `integrity_check` na
+     * takovém spojení nehlásí. Volající nic nezapisuje a po kontrole ověří SHA-256 souboru. Android otevírá s
+     * `journal_mode=TRUNCATE` (`OpenParams`), aby výchozí WAL nepřepsal hlavičku souboru bez WAL; JVM a iOS žurnál
+     * nemění. Prázdný `DatabaseErrorHandler` (Android) nic nemaže. Typ parametru zužuje použití na dočasnou kopii
+     * obnovy. Volá jen `zaloha/CteniZdroje`.
+     */
+    internal open fun otevriNeduveryhodnouZapis(n: NazevSouboru.Smazatelny.ObnovaTmp, rozpocetMs: Long): CteciSpojeni =
+        throw UnsupportedOperationException()
+
     internal abstract val jeIos: Boolean
 
     /** Balení zálohy (docs/41 kap. 6.4): JVM a Android `java.util.zip`, iOS zatím [BaleniZalohy.Nepodporovano]. */
@@ -47,10 +56,14 @@ internal class UlozisteDbImpl(
     private val cteni: (NazevSouboru) -> CteciSpojeni,
     override val jeIos: Boolean,
     override val baleni: BaleniZalohy = BaleniZalohy.Nepodporovano,
-    private val neduveryhodne: (NazevSouboru.Odlozeny, Boolean, Long) -> CteciSpojeni,
+    private val neduveryhodneZapis: ((NazevSouboru.Smazatelny.ObnovaTmp, Long) -> CteciSpojeni)? = null,
+    private val neduveryhodne: (NazevSouboru, Boolean, Long) -> CteciSpojeni,
 ) : UlozisteDb() {
+    override fun otevriNeduveryhodnouZapis(n: NazevSouboru.Smazatelny.ObnovaTmp, rozpocetMs: Long): CteciSpojeni =
+        (neduveryhodneZapis ?: throw UnsupportedOperationException())(n, rozpocetMs)
+
     override fun otevriJenProCteni(n: NazevSouboru): CteciSpojeni = cteni(n)
 
-    override fun otevriNeduveryhodnou(n: NazevSouboru.Odlozeny, immutable: Boolean, rozpocetMs: Long): CteciSpojeni =
+    override fun otevriNeduveryhodnou(n: NazevSouboru, immutable: Boolean, rozpocetMs: Long): CteciSpojeni =
         neduveryhodne(n, immutable, rozpocetMs)
 }

@@ -72,8 +72,11 @@ sealed interface VysledekToku {
     /** Uloženo a délka souhlasí (neúplný export, uzávěrky). */
     data object Ulozeno : VysledekToku
 
+    /** Záloha uložena, ale kontrola obnovitelnosti nalezla důvod odmítnutí při obnově (docs/41 kap. 3.1). */
+    data object UlozenoSVarovanim : VysledekToku
+
     /** Kopie předaná systémovému sdílení; [ptatSe] = zobrazit kartu „Uložili jste soubor mimo telefon?“. */
-    data class Sdileno(val ptatSe: Boolean, val velikostBajtu: Long = 0) : VysledekToku
+    data class Sdileno(val ptatSe: Boolean, val velikostBajtu: Long = 0, val varovani: Boolean = false) : VysledekToku
 }
 
 /** Všechny chyby toku s vlastním textem (docs/40 kap. 4.2, 4.7); bez textů výjimek a hodnot z DB. */

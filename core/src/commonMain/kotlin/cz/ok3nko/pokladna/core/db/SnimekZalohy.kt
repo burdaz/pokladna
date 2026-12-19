@@ -38,6 +38,11 @@ internal class HotovySnimek(
  * **Výjimka z pravidla docs/16 kap. 3.5 krok 4:** `foreign_key_check` (a `integrity_check`) tu běží na čtecím spojení
  * bez transakce ([PragmySchematu]); důvod pravidla (zastaralé schéma po DDL na jiném spojení) tu nenastává,
  * spojení je čerstvé a snímek už nikdo nemění.
+ *
+ * **CHECK:** SQLite u databáze otevřené jen pro čtení omezení CHECK nenačte, takže na takovém spojení `integrity_check`
+ * porušený CHECK nehlásí. U vytváření zálohy to nevadí (běžící DB CHECK vynucuje při každém zápisu). Při obnově
+ * ([over] volá `ObnovaZalohyDb` přes `CteniZdroje.overSnimek`) proto kontrola běží na spojení pro zápis privátní
+ * dočasné kopie (`UlozisteDb.otevriNeduveryhodnouZapis`), po shodě otisku schématu, bez zápisu; docs/43 kap. 2.7.
  */
 internal class SnimekZalohy(
     private val driver: SqlDriver,
@@ -85,15 +90,18 @@ internal class SnimekZalohy(
 
         /**
          * Krok 4 nad souborem [nazev]: `integrity_check`, `foreign_key_check`, `user_version`, prostředí a režim,
-         * otisk schématu = `OTISKY[verze]` a otisk obsahu = [otiskA] (otisk běžící DB těsně před snímkem).
+         * otisk schématu = `OTISKY[verze]` a otisk obsahu = [otiskA] (otisk běžící DB těsně před snímkem; `null` =
+         * bez porovnání, kopie DB ze zálohy při obnově, docs/43 kap. 2.7).
          */
         fun over(
             u: UlozisteDb,
-            nazev: NazevSouboru.Smazatelny.SnimekZalohy,
+            nazev: NazevSouboru,
             prostredi: EetEnvironment,
             rezim: RezimDb,
-            otiskA: String,
-        ): NalezSnimku = u.otevriJenProCteni(nazev).use { s ->
+            otiskA: String?,
+            /** Otevření souboru: výchozí čtení jen pro čtení; obnova předá zpevněné spojení s vlastním rozpočtem. */
+            otevri: (NazevSouboru) -> CteciSpojeni = u::otevriJenProCteni,
+        ): NalezSnimku = otevri(nazev).use { s ->
             val c = CteciDb(s)
             if (!c.integrityCheck()) throw KontrolaZalohyException("integrity")
             if (s.dotaz("PRAGMA foreign_key_check").isNotEmpty()) throw KontrolaZalohyException("fk")
@@ -106,7 +114,7 @@ internal class SnimekZalohy(
             if (OtiskSchematu.overRadky(s.dotaz(OtiskSchematu.DOTAZ_OBJEKTU), verze, OTISKY) != null) {
                 throw KontrolaZalohyException("schema")
             }
-            if (c.otiskObsahu() != otiskA) throw KontrolaZalohyException("obsah")
+            if (otiskA != null && c.otiskObsahu() != otiskA) throw KontrolaZalohyException("obsah")
             val trzbaMax = s.dotaz("SELECT coalesce(max(id), 0) FROM trzba").single().single()!!.toLong()
             NalezSnimku(trzbaMax, verze)
         }

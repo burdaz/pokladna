@@ -28,7 +28,8 @@
 # Z13: tovární funkce NazevSouboru.*.zeSouboruDb( jen v core/.../db/ParametryDb.kt (SouborDb, bz 3).
 # Z14a–d: čtení nedůvěryhodné DB (docs/24 kap. 5.3, 11): v CteniZarizeni.kt jen dotaz("literál"); v literálech
 #      souborů zpevněného čtení žádný zápis ani PRAGMA mimo allowlist; ulozStavRady( se v core nevolá;
-#      otevriNeduveryhodnou jen z CteniZarizeni.kt (deklarace v UlozisteDb.kt).
+#      otevriNeduveryhodnou jen z CteniZarizeni.kt a zaloha/CteniZdroje.kt (docs/43 kap. 5; deklarace v UlozisteDb.kt);
+#      Z14a a Z14b platí i pro CteniZdroje.kt, kde je navíc povoleno dotaz("literál", od, do) s identifikátory.
 # Z14c, Z15–Z16 (docs/25 kap. 2.6), všechny produkční .kt: zápis stavu řady a času FS jen obal trezoru
 #      a rada/StavRadyTrezor.kt; přidělení čísla jen rada/PrideleniCisla.kt [MERGE]; zápisy evidence
 #      a konfigurace jen v prodej/ a rada/VolbaZ.kt; přístup k DB mimo core/src nikde; surové SQL (literály
@@ -148,6 +149,8 @@ sub vyjimka_souboru {
 }
 
 my $CTENI_ZARIZENI = "core/src/commonMain/\Q$BALICEK\E/zarizeni/CteniZarizeni\\.kt";
+# docs/43 kap. 5: druhý soubor čtení nedůvěryhodné DB (kopie DB ze zálohy při obnově); autor schválil 19. 12. 2026
+my $CTENI_ZDROJE = "core/src/commonMain/\Q$BALICEK\E/zaloha/CteniZdroje\\.kt";
 # docs/25 kap. 2.6: kořen balíčku core v commonMain a soubory balíčku db/ (všechny zdrojové sady)
 my $CORE = "core/src/commonMain/\Q$BALICEK\E";
 my $DB_KT = "core/src/\\w+/\Q$BALICEK\E/db/[^/]+\\.kt";
@@ -207,9 +210,9 @@ my @ZAKAZY = (
     # Z13: typované názvy souborů DB vznikají jen v SouborDb (bz 3, ověření oprav 2b); přesná cesta
     { id => 'Z13', re => qr/\bzeSouboruDb\s*\(|::\s*zeSouboruDb\b/,
       povoleno => sub { relativni($_[0]) =~ m{^core/src/commonMain/\Q$BALICEK\E/db/ParametryDb\.kt$} } },
-    # Z14a (část): v CteniZarizeni.kt žádná reference ::dotaz (obejití kontroly literálu níže)
+    # Z14a (část): v CteniZarizeni.kt a CteniZdroje.kt žádná reference ::dotaz (obejití kontroly literálu níže)
     { id => 'Z14a', re => qr/::\s*dotaz\b/,
-      povoleno => sub { relativni($_[0]) !~ m{^$CTENI_ZARIZENI$} } },
+      povoleno => sub { relativni($_[0]) !~ m{^(?:$CTENI_ZARIZENI|$CTENI_ZDROJE)$} } },
     # Z14c (docs/25 kap. 2.6): stav řady a čas FS v trezoru zapisuje jen obal trezoru a rada/StavRadyTrezor.kt,
     #       nikdy detekce (krok 7, zarizeni/); všechny produkční .kt, deklarace (fun …) kdekoli (implementace PR 7)
     { id => 'Z14c', jen_kt => 1, re => qr/(?<!fun )\b(?:ulozStavRady|ulozCasFs)\b/,
@@ -404,9 +407,9 @@ my @ZAKAZY = (
     #      bz 11: ve fronta/ a cas/ žádné zprávy výjimek ani throwable do logu
     { id => 'Z18', jen_kt => 1, re => qr/\.\s*message\b|\bthrowable\s*=/,
       povoleno => sub { relativni($_[0]) !~ m{^$CORE/(?:fronta|cas)/} } },
-    # Z14d: zpevněné spojení otevírá jen CteniZarizeni (deklarace a implementace v UlozisteDb.kt)
-    { id => 'Z14d', re => qr/\botevriNeduveryhodnou\b/,
-      povoleno => sub { relativni($_[0]) =~ m{^(?:$CTENI_ZARIZENI|core/src/commonMain/\Q$BALICEK\E/UlozisteDb\.kt)$} } },
+    # Z14d: zpevněné spojení otevírá jen CteniZarizeni a CteniZdroje (deklarace a implementace v UlozisteDb.kt)
+    { id => 'Z14d', re => qr/\botevriNeduveryhodnou(?:Zapis)?\b/,
+      povoleno => sub { relativni($_[0]) =~ m{^(?:$CTENI_ZARIZENI|$CTENI_ZDROJE|core/src/commonMain/\Q$BALICEK\E/UlozisteDb\.kt)$} } },
     # Z14d: platformní zpevněné spojení vzniká jen v továrnách úložiště (Uloziste*.kt); deklarace třídy povolena
     { id => 'Z14d', re => qr/(?<!class )\bCteciSpojeni\w*Neduveryhodne\b/,
       povoleno => sub { relativni($_[0]) =~ m{^core/src/\w+/\Q$BALICEK\E/db/Uloziste\w*\.kt$} } },
@@ -416,6 +419,9 @@ my @ZAKAZY = (
 # hned za ním „,“ nebo „)“ (bz 1, op 6)
 my $Z14A_LITERAL = qr/"(?:[^"\\\$\n]|\\.)*"/;
 my $Z14A_OK = qr/\G\s*$Z14A_LITERAL(?:\s*\+\s*$Z14A_LITERAL)*\s*,?\s*\)/;
+# CteniZdroje.kt (docs/43 kap. 5): navíc dotaz("literál", od, do) – právě dva parametry jako jednoduché identifikátory
+# (rozsah id nebo mez času), nikdy výraz ani skládání SQL
+my $Z14A_OK_ZDROJ = qr/\G\s*$Z14A_LITERAL(?:\s*\+\s*$Z14A_LITERAL)*\s*(?:,\s*[A-Za-z_]\w*\s*,\s*[A-Za-z_]\w*)?\s*,?\s*\)/;
 
 # Z14b: v řetězcových literálech souborů čtení nedůvěryhodné DB žádný zápis ani nepovolené PRAGMA
 # (allowlist: user_version, integrity_check, trusted_schema=OFF, cell_size_check=ON, mmap_size=0 a jejich čtení)
@@ -424,7 +430,7 @@ my $Z14B_ZAPIS = qr/\b(?:VACUUM|ATTACH|INSERT|UPDATE|DELETE|REPLACE|CREATE|DROP|
 my $Z14B_PRAGMA = qr/\bPRAGMA\s+(?!(?:user_version|integrity_check(?:\(\d+\))?|trusted_schema(?:=OFF)?|cell_size_check(?:=ON)?|mmap_size(?:=0)?)"*\z)/i;
 sub z14b_soubor {
     my $r = relativni($_[0]);
-    return $r =~ m{^(?:$CTENI_ZARIZENI|core/src/commonMain/\Q$BALICEK\E/db/UpravySouboruDb\.kt|core/src/iosMain/\Q$BALICEK\E/db/CteciSpojeniIos\w*\.kt|core/src/jvmMain/\Q$BALICEK\E/db/CteciSpojeniJdbc\.kt|core/src/androidMain/\Q$BALICEK\E/db/CteciSpojeniAndroid\.kt)$};
+    return $r =~ m{^(?:$CTENI_ZARIZENI|$CTENI_ZDROJE|core/src/commonMain/\Q$BALICEK\E/db/UpravySouboruDb\.kt|core/src/iosMain/\Q$BALICEK\E/db/CteciSpojeniIos\w*\.kt|core/src/jvmMain/\Q$BALICEK\E/db/CteciSpojeniJdbc\.kt|core/src/androidMain/\Q$BALICEK\E/db/CteciSpojeniAndroid\.kt)$};
 }
 
 # Z15c: zápis do tabulek evidence a konfigurace (docs/35 kap. 3.8: i predvolba, vydana_uctenka, uzaverka, export_dat);
@@ -525,10 +531,11 @@ for my $f (@soubory) {
             $chyb++;
         }
     }
-    if ($f =~ /\.kt$/ && relativni($f) =~ m{^$CTENI_ZARIZENI$}) {
+    if ($f =~ /\.kt$/ && relativni($f) =~ m{^(?:$CTENI_ZARIZENI|$CTENI_ZDROJE)$}) {
+        my $ok_re = relativni($f) =~ m{^$CTENI_ZDROJE$} ? $Z14A_OK_ZDROJ : $Z14A_OK;
         while ($t =~ /\bdotaz\s*\(/g) {
             my $konec = pos($t);
-            my $ok = $t =~ /$Z14A_OK/gc;
+            my $ok = $t =~ /$ok_re/gc;
             pos($t) = $konec;
             next if $ok;
             my $radek = 1 + (() = substr($t, 0, $konec) =~ /\n/g);

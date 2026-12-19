@@ -65,6 +65,23 @@ internal class UpravySouboruFile(private val adresar: File, private val fsyncAdr
         }
     }
 
+    override fun <T> zapisProudove(n: NazevSouboru.Smazatelny.ObnovaTmp, blok: (ProudovyZapis) -> T): T =
+        souborovaOperace {
+            FileChannel.open(
+                cesta(n),
+                StandardOpenOption.CREATE_NEW,
+                StandardOpenOption.WRITE,
+                LinkOption.NOFOLLOW_LINKS,
+            ).use { k ->
+                val v = blok { b, od, delka ->
+                    val buf = ByteBuffer.wrap(b, od, delka)
+                    while (buf.hasRemaining()) k.write(buf)
+                }
+                k.force(true)
+                v
+            }
+        }
+
     // rename(2): atomická náhrada cíle; jen přechod ZJISTENO → ODKLADANI (Odkladani.zapisAtomicky)
     override fun nahradPriznak(tmp: NazevSouboru.Smazatelny.PriznakTmp, cil: NazevSouboru.Smazatelny.Priznak) =
         souborovaOperace {

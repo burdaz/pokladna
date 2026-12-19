@@ -94,6 +94,8 @@ internal class PoruchoveUpravyVse(private val d: UpravySouboruDb, var k: Int = 0
         krok("zapisNovy ${n.nazev}") { d.zapisNovy(n, obsah) }
     override fun nahradPriznak(tmp: NazevSouboru.Smazatelny.PriznakTmp, cil: NazevSouboru.Smazatelny.Priznak) =
         krok("nahradPriznak") { d.nahradPriznak(tmp, cil) }
+    override fun <T> zapisProudove(n: NazevSouboru.Smazatelny.ObnovaTmp, blok: (ProudovyZapis) -> T): T =
+        krok("zapisProudove ${n.nazev}") { d.zapisProudove(n, blok) }
     override fun smaz(n: NazevSouboru.Smazatelny) = krok("smaz ${n.nazev}") { d.smaz(n) }
     override fun presun(z: NazevSouboru, na: NazevSouboru) = krok("presun ${z.nazev}") { d.presun(z, na) }
     override fun fsyncSouboru(n: NazevSouboru) = krok("fsyncSouboru ${n.nazev}") { d.fsyncSouboru(n) }

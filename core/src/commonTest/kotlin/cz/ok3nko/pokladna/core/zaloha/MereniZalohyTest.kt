@@ -2,6 +2,7 @@ package cz.ok3nko.pokladna.core.zaloha
 
 import cz.ok3nko.pokladna.core.db.Otevirac
 import cz.ok3nko.pokladna.core.db.RegistrDb
+import cz.ok3nko.pokladna.core.db.SouborDb
 import cz.ok3nko.pokladna.core.db.platforma
 import cz.ok3nko.pokladna.core.db.pripravDb
 import cz.ok3nko.pokladna.core.db.vTransakci
@@ -46,7 +47,7 @@ class MereniZalohyTest {
         val priprava = TimeSource.Monotonic.markNow()
         pripravDb(adresar) { t ->
             t.pokladna()
-            t.certifikat()
+            vlozCertifikat(t)
             vTransakci(t.d) {
                 repeat(trzeb) {
                     val id = t.trzba(porad = t.cislo())
@@ -91,6 +92,40 @@ class MereniZalohyTest {
                 "$zapisu zápisů během zálohy, nejdelší zápis $nejdelsiZapis",
         )
         assertTrue(v.bajty.isNotEmpty() && m.dbBajtu > v.bajty.size)
+
+        // obnova, část Vstup (docs/43): rozbalení, otisk schématu, integrita a validátor
+        val novy = platforma.novyAdresar()
+        try {
+            val hodiny = cz.ok3nko.pokladna.core.platform.FakeHodiny(v.info.vytvoreno)
+            val o = ObnovaZalohy.vytvor(platforma.uloziste(novy), cz.ok3nko.eet.api.EetEnvironment.PLAYGROUND, hodiny)
+            val ov = TimeSource.Monotonic.markNow()
+            val vysledek = withContext(Dispatchers.Default) { o.nacti(v.bajty) }
+            val tObnova = ov.elapsedNow()
+            println(
+                "MereniObnovy ${platforma.nazev}: $trzeb tržeb, vstup a validace $tObnova, " +
+                    "výsledek ${vysledek::class.simpleName}",
+            )
+            // doba jednotlivých pravidel validátoru (nejpomalejší nahoře), nad kopií bez časového omezení
+            val rozbaleno = platforma.novyAdresar()
+            try {
+                val tmp = SouborDb(cz.ok3nko.eet.api.EetEnvironment.PLAYGROUND).obnovaTmp
+                platforma.zapis("$rozbaleno/${tmp.nazev}", c.uloziste.baleni.rozbalDb(v.bajty))
+                CteniZdroje(platforma.uloziste(rozbaleno)).otevri(tmp, true, 1_800_000) { z ->
+                    val casy = ValidatorEvidence.SQL_PRAVIDLA.map { p ->
+                        val t = TimeSource.Monotonic.markNow()
+                        z.porusena(p)
+                        p.kod to t.elapsedNow()
+                    }.sortedByDescending { it.second }
+                    println("MereniObnovy pravidla $trzeb: " + casy.take(4).joinToString { "${it.first}=${it.second}" })
+                }
+            } finally {
+                platforma.smaz(rozbaleno)
+            }
+            assertTrue(vysledek is ObnovaVysledek.Ok<*>, "vstup obnovy skončil jako ${vysledek::class.simpleName}")
+        } finally {
+            RegistrDb.vycistiProTesty()
+            platforma.smaz(novy)
+        }
     }
 
     /** Jako `sCore`, ale s dlouhým limitem (příprava 10 000 tržeb trvá víc než výchozích 60 s). */

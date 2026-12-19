@@ -35,6 +35,9 @@ internal fun ulozisteDbVAdresari(adresar: String, upravy: UpravySouboruDb = Upra
         neduveryhodne = { n, immutable, rozpocet ->
             CteciSpojeniIosNeduveryhodne("${kanonicky(adresar)}/${n.nazev}", immutable, rozpocet)
         },
+        neduveryhodneZapis = { n, rozpocet ->
+            CteciSpojeniIosNeduveryhodne("${kanonicky(adresar)}/${n.nazev}", false, rozpocet, zapis = true)
+        },
     )
 
 /** `realpath(3)` adresáře (odkazy v cestě k adresáři DB, ne v názvu souboru); chyba = [ChybaSouboruException]. */

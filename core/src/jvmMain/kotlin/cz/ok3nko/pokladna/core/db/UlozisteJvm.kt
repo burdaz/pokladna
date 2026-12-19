@@ -21,4 +21,7 @@ internal fun ulozisteDbVAdresari(
     neduveryhodne = { n, immutable, rozpocet ->
         CteciSpojeniJdbcNeduveryhodne(File(adresar.canonicalFile, n.nazev).path, immutable, rozpocet)
     },
+    neduveryhodneZapis = { n, rozpocet ->
+        CteciSpojeniJdbcNeduveryhodne(File(adresar.canonicalFile, n.nazev).path, false, rozpocet, zapis = true)
+    },
 )
