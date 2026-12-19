@@ -2,9 +2,11 @@ package cz.ok3nko.pokladna.di
 
 import cz.ok3nko.pokladna.jadro.FakeZdroj
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
+import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.nastaveni.NastaveniViewModel
 import cz.ok3nko.pokladna.prodej.NastaveniProdeje
 import cz.ok3nko.pokladna.prodej.NastaveniProdejeJadro
+import cz.ok3nko.pokladna.prodej.ProdejViewModel
 import cz.ok3nko.pokladna.prostredi.ID_LADICI
 import cz.ok3nko.pokladna.prostredi.ID_PRODUKCE
 import cz.ok3nko.pokladna.prostredi.OvereneProstredi
@@ -60,6 +62,26 @@ class KoinModulyTest {
             val vm = app.koin.get<NastaveniViewModel>()
             assertFalse(vm.uiState.value.diagnostikaDostupna)
             assertIs<NastaveniProdejeJadro>(app.koin.get<NastaveniProdeje>())
+        } finally {
+            app.close()
+        }
+    }
+
+    @Test
+    fun grafVProdukciMaZapnuteQr() = testVm {
+        val app = graf(VstupyPojistky(ladiciBinarka = false, idAplikace = ID_PRODUKCE))
+        try {
+            assertTrue(app.koin.get<ProdejViewModel>().uiState.value.qrZapnuto)
+        } finally {
+            app.close()
+        }
+    }
+
+    @Test
+    fun grafVPlaygrounduMaZapnuteQr() = testVm {
+        val app = graf(VstupyPojistky(ladiciBinarka = true, idAplikace = ID_LADICI))
+        try {
+            assertTrue(app.koin.get<ProdejViewModel>().uiState.value.qrZapnuto)
         } finally {
             app.close()
         }
