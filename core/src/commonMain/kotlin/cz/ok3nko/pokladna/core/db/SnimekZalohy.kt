@@ -14,8 +14,20 @@ internal class MaloMistaZalohyException(val chybiBajtu: Long) : IllegalStateExce
 internal class KontrolaZalohyException(val kontrola: String) :
     IllegalStateException("Kontrola snímku zálohy selhala")
 
-/** Zkontrolovaný snímek: [trzbaMax] = největší `trzba.id`, [schema] = `user_version`. */
-internal class HotovySnimek(val nazev: NazevSouboru.Smazatelny.SnimekZalohy, val trzbaMax: Long, val schema: Long)
+/** Výsledek kontroly souboru ([SnimekZalohy.over]): největší `trzba.id` a `user_version`. */
+internal class NalezSnimku(val trzbaMax: Long, val schema: Long)
+
+/**
+ * Zkontrolovaný snímek: [trzbaMax] = největší `trzba.id`, [schema] = `user_version`, [vytvoreno] = čas **snímku**
+ * (epoch s, vzatý na `zapis.dispatcher` těsně před `VACUUM INTO`; tržba vzniklá během kontrol má `dat_trzby` ≥ tomuto
+ * času a v záloze není).
+ */
+internal class HotovySnimek(
+    val nazev: NazevSouboru.Smazatelny.SnimekZalohy,
+    val trzbaMax: Long,
+    val schema: Long,
+    val vytvoreno: Long,
+)
 
 /**
  * Snímek DB pro zálohu (docs/41 kap. 3.1 kroky 2–4). **Volající drží zámek zálohy** a po použití (i při chybě)
@@ -35,6 +47,8 @@ internal class SnimekZalohy(
     private val soubor: SouborDb,
     private val prostredi: EetEnvironment,
     private val rezim: RezimDb,
+    /** Čas pro [HotovySnimek.vytvoreno] (hodiny aplikace). */
+    private val ted: () -> Long,
 ) {
     val nazev: NazevSouboru.Smazatelny.SnimekZalohy get() = soubor.snimekZalohy
 
@@ -52,16 +66,18 @@ internal class SnimekZalohy(
             val volne = u.upravy.volneMisto()
             if (volne < potreba) throw MaloMistaZalohyException(potreba - volne)
         }
-        val otiskA = withContext(zapis.dispatcher) {
+        val (otiskA, vytvoreno) = withContext(zapis.dispatcher) {
             brana.operace {
                 brana.hlidej {
                     val otisk = otiskObsahu { sql -> driver.radek(sql) }
+                    val cas = ted() // čas snímku: nic po něm v záloze není
                     vacuumDoZalohy(driver, u, nazev)
-                    otisk
+                    otisk to cas
                 }
             }
         }
-        return withContext(Dispatchers.IO) { over(u, nazev, prostredi, rezim, otiskA) }
+        val hotovy = withContext(Dispatchers.IO) { over(u, nazev, prostredi, rezim, otiskA) }
+        return HotovySnimek(nazev, hotovy.trzbaMax, hotovy.schema, vytvoreno)
     }
 
     internal companion object {
@@ -77,7 +93,7 @@ internal class SnimekZalohy(
             prostredi: EetEnvironment,
             rezim: RezimDb,
             otiskA: String,
-        ): HotovySnimek = u.otevriJenProCteni(nazev).use { s ->
+        ): NalezSnimku = u.otevriJenProCteni(nazev).use { s ->
             val c = CteciDb(s)
             if (!c.integrityCheck()) throw KontrolaZalohyException("integrity")
             if (s.dotaz("PRAGMA foreign_key_check").isNotEmpty()) throw KontrolaZalohyException("fk")
@@ -92,7 +108,7 @@ internal class SnimekZalohy(
             }
             if (c.otiskObsahu() != otiskA) throw KontrolaZalohyException("obsah")
             val trzbaMax = s.dotaz("SELECT coalesce(max(id), 0) FROM trzba").single().single()!!.toLong()
-            HotovySnimek(nazev, trzbaMax, verze)
+            NalezSnimku(trzbaMax, verze)
         }
     }
 }
