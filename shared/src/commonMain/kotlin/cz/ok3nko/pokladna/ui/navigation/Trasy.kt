@@ -41,6 +41,10 @@ data object StavEet
 @Serializable
 data object Nastaveni
 
+/** Nastavení › Certifikát a „Importovat certifikát“ mimo onboarding (docs/44 kap. 2). */
+@Serializable
+data object Certifikat
+
 /** Nastavení › Předvolby (docs/36 kap. 2.2). */
 @Serializable
 data object Predvolby
