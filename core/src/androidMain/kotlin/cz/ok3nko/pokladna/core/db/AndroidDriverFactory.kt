@@ -111,6 +111,23 @@ internal class AndroidDriverFactory(private val context: Context, private val ad
         }
     }
 
+    /**
+     * Dočasná kopie obnovy běží ve WAL s poolem spojení, takže `PRAGMA journal_mode` přes dotaz skončí
+     * `SQLiteDatabaseLockedException` (ověřeno na API 31). Kontrolní bod se čte na primárním spojení a žurnál přepne
+     * framework (`disableWriteAheadLogging` zavře ostatní spojení a vrátí výchozí režim); výsledný režim se ověří.
+     * Pragmy z [obnovPragmy] (`synchronous`, `recursive_triggers`, `foreign_keys`) zůstávají v platnosti: jsou uložené
+     * pro všechna spojení (`execPerConnectionSQL`, `onConfigure`) a po přenastavení spojení se znovu provedou.
+     */
+    override fun vratZurnalDoZakladu(driver: SqlDriver) {
+        val db = (driver as AndroidDriverSHelperem).helper.writableDatabase
+        db.query("PRAGMA wal_checkpoint(TRUNCATE)").use { c ->
+            check(c.moveToFirst() && c.getLong(0) == 0L) { "Příprava obnovy: kontrolní bod nedoběhl" }
+        }
+        db.disableWriteAheadLogging()
+        val rezim = db.query("PRAGMA journal_mode").use { c -> if (c.moveToFirst()) c.getString(0).lowercase() else "" }
+        check(rezim in BEZ_WAL) { "Příprava obnovy: žurnál $rezim" }
+    }
+
     // onConfigure: na všech spojeních (execPerConnectionSQL), onOpen: ještě na primárním (S7, API 31 a 35)
     private fun nastavPragmy(db: SupportSQLiteDatabase, vsechnaSpojeni: Boolean) {
         for (sql in listOf("PRAGMA synchronous=FULL", "PRAGMA recursive_triggers=ON")) {
@@ -118,6 +135,9 @@ internal class AndroidDriverFactory(private val context: Context, private val ad
         }
     }
 }
+
+/** Režimy žurnálu bez WAL; framework po `disableWriteAheadLogging` může vrátit `truncate` místo `delete`. */
+private val BEZ_WAL = setOf("delete", "truncate", "persist")
 
 /** Driver nad helperem; helper je potřeba pro [AndroidDriverFactory.obnovPragmy]. */
 internal class AndroidDriverSHelperem(val helper: SupportSQLiteOpenHelper) : SqlDriver by AndroidSqliteDriver(helper)

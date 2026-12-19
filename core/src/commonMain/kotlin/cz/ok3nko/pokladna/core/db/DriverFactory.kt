@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.core.db
 
+import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 
 /** Platformní továrna driveru (D1 A); adresář DB je povinný parametr platformní třídy (B3). */
@@ -30,6 +31,30 @@ internal interface DriverFactory {
      * za život driveru), iOS a JVM `PRAGMA …` mimo transakci.
      */
     fun obnovPragmy(driver: SqlDriver)
+
+    /**
+     * Po zápisu do dočasné kopie obnovy ([otevriObnovu]): všechna data musí být v hlavním souboru a žurnál zpět v
+     * režimu bez WAL, aby po zavření nezůstal `-wal` ani `-shm` (docs/43 kap. 2.6 a). Kontrolní bod se **čte**
+     * (`busy` musí být 0), výsledný režim se ověřuje; chyba se nespolkne (obnova selže a kopie se zahodí). Výchozí
+     * implementace (JVM, iOS) přes `PRAGMA`; Android přepíná žurnál přes framework (pooled WAL spojení `PRAGMA
+     * journal_mode` odmítnou jako `locked`).
+     */
+    fun vratZurnalDoZakladu(driver: SqlDriver) {
+        val busy = driver.executeQuery(
+            null,
+            "PRAGMA wal_checkpoint(TRUNCATE)",
+            { c -> QueryResult.Value(if (c.next().value) c.getLong(0) else null) },
+            0,
+        ).value
+        check(busy == null || busy == 0L) { "Příprava obnovy: kontrolní bod nedoběhl" }
+        val rezim = driver.executeQuery(
+            null,
+            "PRAGMA journal_mode = DELETE",
+            { c -> QueryResult.Value(if (c.next().value) c.getString(0) else null) },
+            0,
+        ).value?.lowercase()
+        check(rezim == "delete") { "Příprava obnovy: žurnál $rezim" }
+    }
 }
 
 /**
