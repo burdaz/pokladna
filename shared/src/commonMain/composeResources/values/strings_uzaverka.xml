@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Uzávěrka a menu Prodeje (docs/40 kap. 2, 3, 7). Klíče: closure_*, menu_*. -->
+<resources>
+    <!-- Menu Prodeje -->
+    <string name="menu_title">Menu</string>
+    <string name="menu_history">Historie</string>
+    <string name="menu_closure">Uzávěrka</string>
+    <string name="menu_settings">Nastavení</string>
+    <string name="menu_open">Menu</string>
+
+    <!-- Uzávěrka -->
+    <string name="closure_title">Uzávěrka</string>
+    <string name="closure_tab_shift">Směna</string>
+    <string name="closure_tab_today">Dnes</string>
+    <string name="closure_today_note">Jen přehled, nic se neukládá.</string>
+    <string name="closure_loading">Připravuji uzávěrku, zkouším odeslat čekající tržby…</string>
+    <string name="closure_loading_sums">Načítám součty…</string>
+    <string name="closure_today_empty">Dnes zatím žádný prodej.</string>
+    <string name="closure_loading_today">Načítám přehled dne…</string>
+    <string name="closure_since_last">Od poslední uzávěrky %1$s</string>
+    <string name="closure_since_start">Od začátku evidence</string>
+    <string name="closure_range">Tržby %1$s–%2$s</string>
+
+    <plurals name="closure_sales_count">
+        <item quantity="one">%1$d prodej</item>
+        <item quantity="few">%1$d prodeje</item>
+        <item quantity="many">%1$d prodeje</item>
+        <item quantity="other">%1$d prodejů</item>
+    </plurals>
+    <string name="closure_sales_line">%1$s · hotově %2$s · QR %3$s</string>
+    <plurals name="closure_storno_count">
+        <item quantity="one">%1$d storno</item>
+        <item quantity="few">%1$d storna</item>
+        <item quantity="many">%1$d storna</item>
+        <item quantity="other">%1$d storen</item>
+    </plurals>
+    <string name="closure_storno_line">%1$s · z pokladny %2$s · převodem %3$s</string>
+    <string name="closure_returns_no_doc">z toho vratky bez dokladu %1$s</string>
+    <string name="closure_total_line">Hotově %1$s · QR %2$s · celkem %3$s</string>
+    <plurals name="closure_expired">
+        <item quantity="one">%1$d nepoužité číslo QR platby (propadlo, zůstává v evidenci jako doklad řady)</item>
+        <item quantity="few">%1$d nepoužitá čísla QR platby (propadla, zůstávají v evidenci jako doklady řady)</item>
+        <item quantity="many">%1$d nepoužitého čísla QR platby (propadlo, zůstává v evidenci jako doklad řady)</item>
+        <item quantity="other">%1$d nepoužitých čísel QR plateb (propadla, zůstávají v evidenci jako doklady řady)</item>
+    </plurals>
+    <string name="closure_empty">Od poslední uzávěrky nebyl žádný prodej.</string>
+
+    <!-- EET tržeb -->
+    <string name="closure_eet_title">EET tržeb směny</string>
+    <string name="closure_eet_title_today">EET tržeb dne</string>
+    <string name="closure_eet_confirmed">Potvrzeno FS %1$d</string>
+    <string name="closure_eet_waiting">čeká %1$d</string>
+    <string name="closure_eet_unrecorded">nezaevidováno %1$d</string>
+    <string name="closure_unconfirmed_title">Nepotvrzené tržby</string>
+    <string name="closure_unconfirmed_more">a další – viz Historie</string>
+    <string name="closure_state_waiting">čeká</string>
+    <string name="closure_state_unrecorded">nezaevidováno</string>
+
+    <!-- Fronta -->
+    <string name="closure_queue_title">Fronta EET</string>
+    <string name="closure_queue_waiting">Ve frontě čeká %1$d</string>
+    <string name="closure_queue_unrecorded">Nezaevidováno %1$d – vyžaduje zásah</string>
+    <string name="closure_queue_over24">Bez potvrzení FS přes 24 h: %1$d</string>
+    <string name="closure_queue_over48">Bez potvrzení FS přes 48 h: %1$d (lhůta doslání uplynula)</string>
+    <string name="closure_queue_continues">Čekající tržby se odesílají dál.</string>
+    <string name="closure_open_eet_status">Stav EET</string>
+
+    <!-- Hotovost v pokladně -->
+    <string name="closure_cash_title">Hotovost v pokladně (nepovinné)</string>
+    <string name="closure_cash_start">Počáteční stav (Kč)</string>
+    <string name="closure_cash_end">Konečný stav (Kč)</string>
+    <string name="closure_cash_invalid">Zadejte celé Kč, například 2000.</string>
+    <string name="closure_cash_range">Nejvýše 99 999 999 Kč.</string>
+    <string name="closure_diff_ok">Sedí</string>
+    <string name="closure_diff_short">Chybí %1$s</string>
+    <string name="closure_diff_over">Přebývá %1$s</string>
+
+    <!-- Akce a dialog -->
+    <string name="closure_close_shift">Uzavřít směnu</string>
+    <string name="closure_close_empty">Uzavřít prázdnou směnu</string>
+    <string name="closure_closing">Ukládám uzávěrku…</string>
+    <string name="closure_open_list">Uzávěrky</string>
+    <string name="closure_confirm_title">Uzavřít směnu?</string>
+    <string name="closure_confirm_title_empty">Uložit uzávěrku bez tržeb?</string>
+    <string name="closure_confirm_text">Uloží se neměnný záznam součtů od %1$s do teď. Uzávěrku nejde změnit ani smazat.</string>
+    <string name="closure_confirm_text_unknown">Uloží se neměnný záznam součtů od poslední uzávěrky do teď. Uzávěrku nejde změnit ani smazat.</string>
+    <string name="closure_confirm_text_first">Uloží se neměnný záznam součtů od začátku evidence do teď. Uzávěrku nejde změnit ani smazat.</string>
+    <string name="closure_confirm_note">Storno a odesílání do EET fungují dál; pozdější storno se započítá do další uzávěrky.</string>
+    <plurals name="closure_confirm_unconfirmed">
+        <item quantity="one">%1$d tržba není potvrzená FS (z toho nezaevidováno %2$d) – uzávěrka ji zaznamená tak, jak je teď.</item>
+        <item quantity="few">%1$d tržby nejsou potvrzené FS (z toho nezaevidováno %2$d) – uzávěrka je zaznamená tak, jak jsou teď.</item>
+        <item quantity="many">%1$d tržby nejsou potvrzené FS (z toho nezaevidováno %2$d) – uzávěrka je zaznamená tak, jak jsou teď.</item>
+        <item quantity="other">%1$d tržeb není potvrzeno FS (z toho nezaevidováno %2$d) – uzávěrka je zaznamená tak, jak jsou teď.</item>
+    </plurals>
+    <string name="closure_confirm_yes">Uzavřít</string>
+    <string name="closure_confirm_yes_empty">Uložit</string>
+
+    <!-- Hlášky -->
+    <string name="closure_msg_open_qr">Nejdřív dokončete nebo zrušte QR platbu č. %1$s.</string>
+    <string name="closure_open_qr">Otevřít QR platbu</string>
+    <string name="closure_msg_stale">Mezitím přibyla tržba nebo uzávěrka – součty jsou načtené znovu.</string>
+    <string name="closure_msg_verify_only">V ověřovacím režimu se uzávěrka neukládá.</string>
+    <string name="closure_msg_not_saved">Uzávěrka se neuložila.</string>
+    <string name="closure_load_error">Návrh uzávěrky se nepodařilo načíst.</string>
+    <string name="closure_waiting_db">Čeká se na databázi. Zkuste to za chvíli.</string>
+
+    <!-- Seznam -->
+    <string name="closure_list_title">Uzávěrky</string>
+    <string name="closure_list_empty">Zatím žádná uzávěrka.</string>
+    <string name="closure_list_error">Uzávěrky se nepodařilo načíst.</string>
+    <string name="closure_list_loading">Načítám uzávěrky…</string>
+    <string name="closure_list_more">Načíst další</string>
+    <string name="closure_list_row">%1$s · %2$s · %3$s</string>
+    <string name="closure_list_row_empty">%1$s · bez prodeje · %2$s</string>
+    <string name="closure_list_more_error">Další uzávěrky se nepodařilo načíst.</string>
+    <string name="closure_list_eet_ok">Při uzávěrce byly všechny tržby potvrzené FS</string>
+    <string name="closure_list_eet_waiting">Při uzávěrce některé tržby čekaly na FS</string>
+    <string name="closure_list_eet_unrecorded">Při uzávěrce některé tržby nebyly zaevidované</string>
+
+    <!-- Detail -->
+    <string name="closure_detail_title">Uzávěrka %1$s</string>
+    <string name="closure_detail_saved">Uzávěrka uložena</string>
+    <string name="closure_detail_not_found">Uzávěrka nenalezena.</string>
+    <string name="closure_detail_loading">Načítám uzávěrku…</string>
+    <string name="closure_detail_cash_title">Hotovost v pokladně</string>
+    <string name="closure_detail_cash_none">Hotovost v pokladně nebyla zadána.</string>
+    <string name="closure_detail_cash_start">začátek %1$s</string>
+    <string name="closure_detail_cash_expected">očekáváno %1$s</string>
+    <string name="closure_detail_cash_end">konec %1$s</string>
+    <string name="closure_detail_state_title">Stav k okamžiku uzávěrky</string>
+    <string name="closure_detail_queue">Fronta: čeká %1$d · nezaevidováno %2$d</string>
+    <string name="closure_detail_over">Bez potvrzení FS přes 24 h: %1$d, z toho přes 48 h: %2$d</string>
+    <string name="closure_detail_block_none">Blokace: žádná</string>
+    <string name="closure_detail_block">Blokace: %1$s</string>
+    <string name="closure_detail_current">Aktuální stav najdete ve Stavu EET.</string>
+    <string name="closure_footer">Uzávěrka je neměnný záznam součtů. Neblokuje storno ani odesílání do EET. Storno tržby z uzavřené směny vznikne jako nová tržba a započítá se do další uzávěrky. Způsob platby tržby nejde změnit vůbec (ani před uzávěrkou).</string>
+</resources>

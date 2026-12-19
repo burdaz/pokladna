@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72">
+  <!-- Motiv ikony aplikace (androidApp/src/main/res/drawable/ic_launcher_*.xml): účtenka na světlém pozadí. -->
+  <rect width="72" height="72" rx="16" fill="#FFE9B0"/>
+  <path fill="#0A2A4F" d="M21 6H51V62L48.500 66L46 62L43.500 66L41 62L38.500 66L36 62L33.500 66L31 62L28.500 66L26 62L23.500 66L21 62Z"/>
+  <path fill="#FFE9B0" d="M26 14h20v3H26zM26 22h20v3H26zM26 30h20v3H26zM26 42h12v5H26z"/>
+</svg>

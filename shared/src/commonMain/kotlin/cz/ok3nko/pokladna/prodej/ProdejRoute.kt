@@ -24,6 +24,7 @@ fun ProdejRoute(
     onQr: (String) -> Unit,
     onNastaveniProdejce: () -> Unit,
     onHistorie: () -> Unit,
+    onUzaverka: () -> Unit,
     onDetailPosledni: (Long) -> Unit,
     viewModel: ProdejViewModel = koinViewModel(),
 ) {
@@ -56,6 +57,7 @@ fun ProdejRoute(
             onPosledni = onPotvrzeni,
             onDetailPosledni = onDetailPosledni,
             onHistorie = onHistorie,
+            onUzaverka = onUzaverka,
             onOnboarding = onOnboarding,
             onNastavitCas = { viewModel.nastavitCas(kontext) },
             onZkusZnacku = viewModel::zkusZapsatZnacku,
