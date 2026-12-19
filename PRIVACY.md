@@ -28,10 +28,10 @@ Test spojení v Nastavení pošle Finanční správě zkušební zprávu se stej
 
 Soubory s exportem a zálohou vznikají, **jen když o ně požádáte**, a z telefonu se dostanou jen tak, že je sami uložíte na zvolené místo nebo pošlete přes sdílení. **Nejsou šifrované**, přečte je každý, kdo je získá.
 
-- **Export tržeb (CSV)** obsahuje EIČ, prodeje s položkami, částkami a časy, stav odeslání a identifikátory zpráv EET včetně POK. Export uzávěrek obsahuje jen součty.
+- **Export tržeb (CSV)** obsahuje EIČ, evidenční jednotku a označení pokladny, prodeje a storna s položkami, částkami, časy a čísly dokladů, i zrušené QR platby, stav odeslání a identifikátory zpráv EET včetně POK.
 - **Záloha (ZIP)** je úplná kopie databáze: všechno z exportu a navíc jméno, adresa, IČO, číslo účtu, nastavení, záznam událostí a veřejná část certifikátu. Soukromý klíč certifikátu ani heslo k souboru `.p12` v ní nejsou.
 
-Při sdílení vznikne v úložišti aplikace kopie. Je-li starší než 24 hodin, smaže se při dalším spuštění aplikace nebo dalším exportu. Soubory, které jste uložili nebo poslali, aplikace smazat neumí; kam je uložíte a kdo se k nim dostane, záleží na vás a na zvolené službě.
+Při sdílení vznikne v úložišti aplikace kopie. Je-li starší než 24 hodin, aplikace ji smaže při příštím spuštění, při otevření obrazovky Export a záloha nebo při dalším sdílení. Soubory, které jste uložili nebo poslali, aplikace smazat neumí; kam je uložíte a kdo se k nim dostane, záleží na vás a na zvolené službě.
 
 ## Co aplikace nedělá
 
@@ -63,7 +63,7 @@ The app **sends no data to the author or third parties** and has no server. It i
 
 Sales, closures, an event log, seller details (name, address, company ID, bank account for QR payments) and settings are stored **only on your phone**. The private key of your certificate is kept in Android Keystore and cannot be exported; the `.p12` file and its password are not stored. The database is excluded from Android backup and device transfer. The app never deletes sales by itself; uninstalling it or clearing its data deletes everything, including sales not yet sent. Data already received by the Administration cannot be deleted by the app.
 
-Exports and backups are created only when you ask for them and leave the phone only when you save or share them. They are **not encrypted**. A CSV export contains your tax ID, sales with items, amounts and times, and message identifiers including confirmation codes; a closures export contains totals only. A backup (ZIP) is a full copy of the database, including your name, address, company ID, bank account, settings, event log and the public part of the certificate, but not its private key or the `.p12` password. The copy made for sharing is deleted at the next start or export once it is older than 24 hours. The app cannot delete files you saved or sent.
+Exports and backups are created only when you ask for them and leave the phone only when you save or share them. They are **not encrypted**. A CSV export contains your tax ID, business unit number and cash register ID, sales and refunds with items, amounts, times and receipt numbers, cancelled QR payments, sending status and message identifiers including confirmation codes. A backup (ZIP) is a full copy of the database, including your name, address, company ID, bank account, settings, event log and the public part of the certificate, but not its private key or the `.p12` password. A copy made for sharing that is older than 24 hours is deleted when the app next starts, when you open the export and backup screen, or when you share again. The app cannot delete files you saved or sent.
 
 No analytics, ads or crash reporting to the author. If you install the app from Google Play, Google processes installation data under its own policy and may show the author aggregate statistics and crash details from users who agreed to share them in Android.
 
