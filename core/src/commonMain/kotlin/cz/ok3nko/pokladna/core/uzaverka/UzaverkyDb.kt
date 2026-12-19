@@ -120,6 +120,10 @@ internal class UzaverkyDb(private val core: PokladnaCore) : Uzaverky {
         }
     }
 
+    override suspend fun podleId(id: Long): UzaverkaVysledek<Uzaverka?> = osetri {
+        UzaverkaVysledek.Ok(cti { uzaverkaQueries.podleId(id).executeAsOneOrNull()?.let(::model) })
+    }
+
     // --- pomocné ---
 
     /** Timeout opakování fronty (z mezní doby pokladny) + rezerva fronty + rezerva uzávěrky: fronta pokus začne. */
