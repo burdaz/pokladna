@@ -15,7 +15,7 @@
 3. **Jeden automat operací s tržbou** (kap. 2.7): `StavProdeje` nese typ operace a původ; prodej, QR i storno sdílejí `Mutex`, ale žádná operace se tiše nezahodí a obrazovka reaguje jen na svou operaci.
 4. **PIN je jen vrstva UI**, ne hranice bezpečnosti (`core` ho nevynucuje). PIN lze zapnout jen se zámkem zařízení; data se nikdy nemažou (kap. 3, [Q 2]).
 5. **Nastavení v tabulce `nastaveni` a `prodejce` (DB) přes typované API `core`** ([REQ 15], [REQ 16]); žádný obecný zápis, allowlist klíčů; úložiště mimo DB (B) zamítnuto bezpečákem. PIN se do DB neukládá.
-6. **QR se zapne až s U8**, který vyžaduje U2 (PIN/dialog), U7 (prodejce, audit `ZMENA_PRODEJCE`), #75 a **[REQ 22]** (atomické „zrušit QR + prodat hotově“). Do U10a je QR jen v PLAYGROUNDU (v PRODUKCI skryté).
+6. **QR se zapne až s U8**, který vyžaduje U2 (PIN/dialog), U7 (prodejce, audit `ZMENA_PRODEJCE`), #75 a **[REQ 22]** (atomické „zrušit QR + prodat hotově“). Do U10a byl QR jen v PLAYGROUNDU; od 19. 12. 2026 je zapnutý i v PRODUKCI. **Atomické `zrusQrProdejHotove` (REQ 22) v kódu není** a zůstává podmínkou kombinované platby (QR + hotovost); QR na celou částku ho nepotřebuje.
 7. **Odmítnuté tržby:** primárně „Zařadit znovu“ (REQ 7, podmínka ostrého provozu); storno jen sekundárně s varováním. Hromadné zařazení může spustit blokaci `SYSTEMOVA` – dialog to říká (kap. 4.3).
 8. **Haléře a doplněk (U9)** po REQ 2 a REQ 6; u storna a prodeje částkou bez položek jen celé Kč (kap. 4.2).
 9. **Produkční onboarding poslední** (U10a, U10b): 7d1, REQ 3, REQ 11; v PRODUKCI před fází 5 zůstává prodej zakázán (B-2, `PROSTREDI_NEPOVOLENO`).
@@ -289,7 +289,7 @@ QR černé na bílém, tichá zóna 4 moduly, maximální velikost; pod ním z t
 | `ZarizeniNeovereno`, `JenOvereni`, `NeplatnaData` | jako u prodeje; rezervace zůstává |
 | `DbNedostupna`, `Chyba` | `otevrenaRezervace()` + `posledniTrzba()` (kap. 5.5) |
 
-**Zrušit – kombinovaná platba (`castHotove>0`)** a obdobně `castkaQr<celkem` u karet po restartu: dialog **„Hotovost X Kč už mohla být převzata“** → **[Prodat hotově za X]** = `zrusQrProdejHotove(poradCis)` ([REQ 22]: atomicky, kontrola před prodejem, pak v jedné transakci propadnutí čísla i tržba hotově; selhání = nic se nezměnilo, rezervace zůstává) | **[Vrátit hotovost]** (`zrusQr`, obsluha potvrdí „Vráceno“) | Zpět. **Alternativa kontrolora** (nedoporučeno, jen pokud se REQ 22 nezavede): pořadí `prodejHotove` → `zrusQr`, protože chybějící evidence je horší než dvojí; selže-li `zrusQr`, karta zakáže „Dokončit“ a ukáže „Zrušte QR ručně“. **QR se zapne až s REQ 22.**
+**Zrušit – kombinovaná platba (`castHotove>0`)** a obdobně `castkaQr<celkem` u karet po restartu: dialog **„Hotovost X Kč už mohla být převzata“** → **[Prodat hotově za X]** = `zrusQrProdejHotove(poradCis)` ([REQ 22]: atomicky, kontrola před prodejem, pak v jedné transakci propadnutí čísla i tržba hotově; selhání = nic se nezměnilo, rezervace zůstává) | **[Vrátit hotovost]** (`zrusQr`, obsluha potvrdí „Vráceno“) | Zpět. **Alternativa kontrolora** (nedoporučeno, jen pokud se REQ 22 nezavede): pořadí `prodejHotove` → `zrusQr`, protože chybějící evidence je horší než dvojí; selže-li `zrusQr`, karta zakáže „Dokončit“ a ukáže „Zrušte QR ručně“. **Stav 19. 12. 2026:** `zrusQrProdejHotove` (REQ 22) v kódu není; je podmínkou **kombinované** platby (`castHotove>0`), QR na celou částku ho nepotřebuje a je zapnuté.
 
 ### 5.4 Restart a karty (odvozené z `otevrenaRezervace()`)
 
