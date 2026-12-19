@@ -35,7 +35,8 @@ import cz.ok3nko.pokladna.core.prodej.DuvodNeverohodnehoCasu.ROK_PRED_POTVRZENYM
 
 /**
  * Označení API **jen pro testy** (docs/36 REQ 13): použití vyžaduje `@OptIn(JenProTesty::class)` (chyba překladu bez
- * něj), takže ho produkční kód nepoužije omylem.
+ * něj), takže ho produkční kód nepoužije omylem. Jediná výjimka mimo testy jsou Compose previews v `shared`
+ * (`ui/Previews*.kt`, privátní funkce nedosažitelné z aplikace).
  */
 @RequiresOptIn(
     message = "Jen pro testy: objekty z továren nejsou skutečné výsledky core.",

@@ -246,6 +246,15 @@ class UzaverkaTest {
         assertEquals(UzaverkaVysledek.NeplatnyVstup(listOf("limit")), c.uzaverky.seznam(limit = 0))
     }
 
+    /** Výchozí limit doslání se čte z DB: zavřená DB je výsledek, ne výjimka do UI. */
+    @Test
+    fun navrhNadZavrenouDbJeDbNedostupna() = sCore { adresar ->
+        val c = jadro(adresar)
+        c.zavri()
+        assertIs<UzaverkaVysledek.DbNedostupna>(c.uzaverky.navrh())
+        assertIs<UzaverkaVysledek.DbNedostupna>(c.uzaverky.navrh(0.seconds))
+    }
+
     @Test
     fun podleIdVratiUlozenouNeboNull() = sCore { adresar ->
         val c = jadro(adresar) { trzba(celkem = 12_000, hotove = 5_000, qr = 7_000) }
