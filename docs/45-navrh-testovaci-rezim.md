@@ -73,7 +73,8 @@ Nová `ZkusebniActivity` (neexportovaná, `android:process=":zkouska"`). `Poklad
 
 - `SpravaKlicu` a `UlozisteKlicu` se přesunou ze společných modulů do `modulOdesilani`. Plánovač, trezor a `produkcePovolena` (jen `OSTRY`) vybírá podle `Provoz` platformní část (`PokladnaDi.android.kt:55–66`).
 - **Druhá, nezávislá vrstva:** v DB zkoušky není certifikát, takže fronta první pokus vůbec neprovede (`FrontaEet.kt:990`).
-- **[neověřeno] První krok realizace:** Compose resources a FileKit se samy inicializují jen v hlavním procesu. Obě knihovny mají veřejnou ruční inicializaci (`setResourceReaderAndroidContext`, `FileKitCore.init`); na emulátoru ověřit ji a chování úloh z 3.5 (Domů → ikona, zavření z přehledu, oznámení). Nepůjde-li to, návrh se vrátí autorovi s variantou R.
+- **Inicializace knihoven (ověřeno 19. 12. 2026, emulátor, Android 17):** Compose resources a FileKit se samy inicializují jen v hlavním procesu. Zkušební proces musí při startu volat `setResourceReaderAndroidContext(app)` a `FileKit.manualFileKitCoreInitialization(app)`; pak fungují texty, uložení i sdílení souboru. Bez toho proces spadne.
+- **Úlohy Androidu (tamtéž, dočasná aplikace):** zabití na pozadí i v popředí, zabití obou procesů, zavření z přehledu, restart telefonu a spuštění s `CLEAR_TOP` končí vždy v ostré části; Domů → ikona zkoušku zachová. Spuštění bez `LAUNCHER` (Obchod) vytvoří druhou `MainActivity` nad živou zkouškou a Zpět ji odkryje, proto je kontrola značky v `onStart` a ukončení procesu z 3.5 nutné.
 
 ### 3.3 Co se zapisuje a co uživatel vidí
 
