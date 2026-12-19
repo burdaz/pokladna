@@ -20,17 +20,19 @@ import cz.ok3nko.pokladna.resources.evidence_locked
 import cz.ok3nko.pokladna.resources.evidence_migration
 import cz.ok3nko.pokladna.resources.evidence_newer
 import cz.ok3nko.pokladna.resources.evidence_production_closed
-import cz.ok3nko.pokladna.resources.evidence_title
 import cz.ok3nko.pokladna.resources.sale_loading_text
 import cz.ok3nko.pokladna.resources.start_loading
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.LocalZkusebni
+import cz.ok3nko.pokladna.zkouska.MistoZkousky
 import org.jetbrains.compose.resources.stringResource
 
 /** Obsah Startu pro stavy, které nevedou dál (skeleton, karty chyb evidence). */
 @Composable
 fun StartObsah(stav: StartStav, modifier: Modifier = Modifier) {
+    val zkusebni = LocalZkusebni.current
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -47,13 +49,21 @@ fun StartObsah(stav: StartStav, modifier: Modifier = Modifier) {
             )
 
             StartStav.BlokaceDb -> KartaBlokace(
-                titulek = stringResource(Res.string.card_db_title),
-                text = stringResource(Res.string.card_db_text),
+                titulek = if (zkusebni) MistoZkousky.START_NADPIS.text() else stringResource(Res.string.card_db_title),
+                text = if (zkusebni) MistoZkousky.START_CHYBA.text() else stringResource(Res.string.card_db_text),
             ) { HlaseniALog() }
 
             is StartStav.Evidence -> KartaBlokace(
-                titulek = stringResource(Res.string.evidence_title),
-                text = stringResource(textEvidence(stav.druh)) + (stav.kod?.let { " ($it)" } ?: ""),
+                titulek = if (zkusebni) {
+                    MistoZkousky.START_NADPIS.text()
+                } else {
+                    stringResource(Res.string.evidence_title)
+                },
+                text = if (zkusebni) {
+                    MistoZkousky.START_CHYBA.text()
+                } else {
+                    stringResource(textEvidence(stav.druh)) + (stav.kod?.let { " ($it)" } ?: "")
+                },
             ) { HlaseniALog() }
         }
     }

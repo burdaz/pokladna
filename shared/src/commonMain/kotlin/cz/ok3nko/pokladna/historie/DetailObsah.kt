@@ -130,8 +130,10 @@ import cz.ok3nko.pokladna.ui.formaty.formatCas
 import cz.ok3nko.pokladna.ui.formaty.formatDatum
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.KartaEetDetailu
 import cz.ok3nko.pokladna.zkouska.LocalZkusebni
 import cz.ok3nko.pokladna.zkouska.MistoZkousky
+import cz.ok3nko.pokladna.zkouska.kartaEetDetailu
 import org.jetbrains.compose.resources.stringResource
 
 class DetailAkce(
@@ -373,7 +375,7 @@ private fun Odkaz(text: String, onClick: () -> Unit) {
 private fun EetKarta(uiState: DetailUiState, vBudoucnosti: Boolean, sdiletLog: @Composable () -> Unit) {
     val s = uiState.eet
     val titulek = stringResource(Res.string.detail_eet_title)
-    if (LocalZkusebni.current) {
+    if (kartaEetDetailu(LocalZkusebni.current) == KartaEetDetailu.ZKUSEBNI) {
         // stejná věta jako na Potvrzení, žádný stav fronty ani kód FS
         KartaBlokace(titulek, MistoZkousky.DETAIL_EET.text(), uroven = UrovenStavu.INFO)
         return

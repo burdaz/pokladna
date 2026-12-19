@@ -100,6 +100,8 @@ import cz.ok3nko.pokladna.ui.formaty.formatDatum
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import cz.ok3nko.pokladna.zkouska.LocalZkusebni
 import cz.ok3nko.pokladna.zkouska.MistoZkousky
+import cz.ok3nko.pokladna.zkouska.jenNeuplnyExport
+import cz.ok3nko.pokladna.zkouska.vetaNeodeslanoRoku
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -242,16 +244,24 @@ private fun KartaRokuObsah(karta: KartaRoku, bezi: Boolean, akce: ExportAkce) {
             Text(stringResource(Res.string.export_year_note), style = MaterialTheme.typography.bodySmall)
             val text = textStavu(karta)
             if (text.isNotEmpty()) Text(text, style = MaterialTheme.typography.bodyLarge)
+            if (vetaNeodeslanoRoku(karta.stav, LocalZkusebni.current)) {
+                Text(MistoZkousky.EXPORT_NEPOTVRZENE.text(e.nepotvrzene), style = MaterialTheme.typography.bodyLarge)
+            }
             Prekazky(karta, akce)
             AkceKarty(karta, bezi, akce)
         }
     }
 }
 
+/** Blokovaný rok nemá vlastní větu; ve zkoušce místo ní „jde uložit jen neúplný export“. */
+@Composable
+private fun textBlokovanehoRoku(rok: Int, stav: StavRoku): String =
+    if (jenNeuplnyExport(stav, LocalZkusebni.current)) MistoZkousky.EXPORT_STAV_ROKU.text(rok + 1) else ""
+
 @Composable
 private fun textStavu(karta: KartaRoku): String = when (val s = karta.stav) {
     StavRoku.Probiha -> MistoZkousky.EXPORT_STAV_ROKU.text(karta.rok + 1)
-    is StavRoku.Blokovano -> if (LocalZkusebni.current) MistoZkousky.EXPORT_STAV_ROKU.text(karta.rok + 1) else ""
+    is StavRoku.Blokovano -> textBlokovanehoRoku(karta.rok, s)
     StavRoku.BezExportu -> stringResource(Res.string.export_state_none)
     is StavRoku.Zapsano -> stringResource(Res.string.export_state_written)
     is StavRoku.Potvrzeno -> stringResource(Res.string.export_state_confirmed, formatDatum(s.cas))

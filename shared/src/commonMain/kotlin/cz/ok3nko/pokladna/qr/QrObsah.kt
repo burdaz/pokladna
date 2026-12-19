@@ -45,9 +45,7 @@ import cz.ok3nko.pokladna.resources.error_paid_before_restart
 import cz.ok3nko.pokladna.resources.qr_back_to_sale
 import cz.ok3nko.pokladna.resources.qr_cancel
 import cz.ok3nko.pokladna.resources.qr_cancel_confirm
-import cz.ok3nko.pokladna.resources.qr_cancel_confirm_text
 import cz.ok3nko.pokladna.resources.qr_cancel_confirm_title
-import cz.ok3nko.pokladna.resources.qr_code_description
 import cz.ok3nko.pokladna.resources.qr_err_account_invalid
 import cz.ok3nko.pokladna.resources.qr_err_account_missing
 import cz.ok3nko.pokladna.resources.qr_err_build
@@ -207,7 +205,7 @@ private fun ChybaKarta(chyba: ChybaQr, akce: QrAkce) {
  */
 @Composable
 private fun QrObraz(matice: QrMatice, ukazka: Boolean) {
-    val popis = stringResource(Res.string.qr_code_description)
+    val popis = MistoZkousky.QR_POPIS_KODU.text()
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -335,7 +333,7 @@ private fun Dialogy(dialog: DialogQr, stav: QrUiState, akce: QrAkce) {
         DialogQr.ZRUSIT -> AlertDialog(
             onDismissRequest = akce.onZavriDialog,
             title = { Text(stringResource(Res.string.qr_cancel_confirm_title)) },
-            text = { Text(stringResource(Res.string.qr_cancel_confirm_text)) },
+            text = { Text(MistoZkousky.QR_ZRUSIT.text()) },
             confirmButton = {
                 TextButton(onClick = akce.onZrus) { Text(stringResource(Res.string.qr_cancel_confirm)) }
             },

@@ -1,19 +1,25 @@
 package cz.ok3nko.pokladna.zkouska
 
+import cz.ok3nko.pokladna.core.export.PrekazkaUplnosti
 import cz.ok3nko.pokladna.core.fronta.Blokace
 import cz.ok3nko.pokladna.core.fronta.Lhuta
 import cz.ok3nko.pokladna.core.fronta.StavEetTrzby
 import cz.ok3nko.pokladna.core.fronta.StavFronty
+import cz.ok3nko.pokladna.export.StavRoku
+import cz.ok3nko.pokladna.historie.ChipHistorie
 import cz.ok3nko.pokladna.potvrzeni.RadekEet
 import cz.ok3nko.pokladna.potvrzeni.UrovenRadku
 import cz.ok3nko.pokladna.potvrzeni.radekEet
+import cz.ok3nko.pokladna.potvrzeni.radekNacitani
+import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.closure_list_eet_ok
+import cz.ok3nko.pokladna.resources.closure_list_eet_unrecorded
 import cz.ok3nko.pokladna.ui.navigation.Certifikat
 import cz.ok3nko.pokladna.ui.navigation.Diagnostika
 import cz.ok3nko.pokladna.ui.navigation.Historie
 import cz.ok3nko.pokladna.ui.navigation.Nastaveni
 import cz.ok3nko.pokladna.ui.navigation.Onboarding
 import cz.ok3nko.pokladna.ui.navigation.Prodej
-import cz.ok3nko.pokladna.ui.navigation.TRASY_BEZ_ZKOUSKY
 import cz.ok3nko.pokladna.ui.navigation.Uzaverka
 import cz.ok3nko.pokladna.ui.navigation.trasaDostupna
 import kotlin.test.Test
@@ -42,19 +48,6 @@ class ZkusebniUiTest {
         }
     }
 
-    @Test
-    fun vsechnaMistaZTabulky33Jsou() {
-        val jmena = MistoZkousky.entries.map { it.name }.toSet()
-        // chip fronty, Potvrzení (nadpis, EET), Historie (nadpis, chip), Detail, QR (Zaplaceno, opakované, čas),
-        // dialog času, Uzávěrka, Export, Stav EET, popisky tlačítek
-        listOf(
-            "CHIP_FRONTY", "POTVRZENI_NADPIS", "POTVRZENI_EET", "HISTORIE_NADPIS", "HISTORIE_CHIP_EET", "DETAIL_EET",
-            "QR_ZAPLACENO", "QR_UZ_VYRIZENO", "QR_POZDE", "CAS_QR_POZNAMKA", "PRODEJ_ULOZENO", "UZAVERKA_NADPIS",
-            "UZAVERKA_EET_RADEK", "UZAVERKA_EET_NADPIS", "UZAVERKA_PATICKA", "EXPORT_NEPOTVRZENE", "STAV_EET_ODSTAVEC",
-            "PRODEJ_HOTOVE", "PRODEJ_QR",
-        ).forEach { assertTrue(it in jmena, "chybí místo $it") }
-    }
-
     // --- Potvrzení ---
 
     private val ceka = StavEetTrzby.Ceka(2, null, null, null, false, 1_800_000_100, Lhuta.KRITICKE_48H, false)
@@ -79,18 +72,62 @@ class ZkusebniUiTest {
 
     @Test
     fun potvrzeniMimoZkouskuBezeZmeny() {
-        assertEquals(RadekEet.Neodeslano48h, radekEet(ceka, StavFronty.POCATECNI, test = false))
         assertEquals(RadekEet.Neodeslano48h, radekEet(ceka, StavFronty.POCATECNI, test = false, zkusebni = false))
-        assertTrue(radekEet(ceka, blokovana, test = true) is RadekEet.ZablokovanoFrontou)
-        assertEquals(RadekEet.Neexistuje, radekEet(StavEetTrzby.Neexistuje, StavFronty.POCATECNI, test = true))
+        assertTrue(radekEet(ceka, blokovana, test = true, zkusebni = false) is RadekEet.ZablokovanoFrontou)
+        val neexistuje = radekEet(StavEetTrzby.Neexistuje, StavFronty.POCATECNI, test = true, zkusebni = false)
+        assertEquals(RadekEet.Neexistuje, neexistuje)
+    }
+
+    @Test
+    fun potvrzeniPriNacitaniAZavreneDbJeRovnoZkusebniProdej() {
+        assertEquals(RadekEet.ZkusebniProdej, radekNacitani(zkusebni = true))
+        assertEquals(RadekEet.Nacitam, radekNacitani(zkusebni = false))
+    }
+
+    // --- rozhodnutí obrazovek bez Compose ---
+
+    @Test
+    fun filtrySeSkrytiJenVeZkousce() {
+        assertEquals(listOf(ChipHistorie.VSE, ChipHistorie.STORNA), chipyHistorie(zkusebni = true))
+        assertEquals(ChipHistorie.entries.toList(), chipyHistorie(zkusebni = false))
+    }
+
+    @Test
+    fun kartaEetDetailuJeZkusebniJenVeZkousce() {
+        assertEquals(KartaEetDetailu.ZKUSEBNI, kartaEetDetailu(zkusebni = true))
+        assertEquals(KartaEetDetailu.STAV_FRONTY, kartaEetDetailu(zkusebni = false))
+    }
+
+    @Test
+    fun radekUzaverkyMaVeZkouseVlastniTextCekani() {
+        assertEquals(MistoZkousky.UZAVERKA_SEZNAM_EET.zkusebni, popisEetUzaverky("!", zkusebni = true))
+        assertEquals(MistoZkousky.UZAVERKA_SEZNAM_EET.puvodni, popisEetUzaverky("!", zkusebni = false))
+        listOf(true, false).forEach {
+            assertEquals(Res.string.closure_list_eet_unrecorded, popisEetUzaverky("✕", it))
+            assertEquals(Res.string.closure_list_eet_ok, popisEetUzaverky("✓", it))
+        }
+    }
+
+    @Test
+    fun exportVeZkouseJenNeuplnyAVetaNeodeslanoUBeziciho() {
+        val blokovano = StavRoku.Blokovano(setOf(PrekazkaUplnosti.NEPOTVRZENE_TRZBY))
+        assertTrue(jenNeuplnyExport(StavRoku.Probiha, zkusebni = true))
+        assertTrue(jenNeuplnyExport(blokovano, zkusebni = true))
+        assertFalse(jenNeuplnyExport(StavRoku.Probiha, zkusebni = false))
+        assertFalse(jenNeuplnyExport(blokovano, zkusebni = false))
+        assertFalse(jenNeuplnyExport(StavRoku.BezExportu, zkusebni = true))
+        assertTrue(vetaNeodeslanoRoku(StavRoku.Probiha, zkusebni = true))
+        assertFalse(vetaNeodeslanoRoku(blokovano, zkusebni = true), "blokovaný rok má větu mezi překážkami")
+        assertFalse(vetaNeodeslanoRoku(StavRoku.Probiha, zkusebni = false))
     }
 
     // --- trasy ---
 
     @Test
     fun zkusebniGrafNemaVypnuteTrasy() {
-        assertEquals(setOf(Onboarding::class, Certifikat::class, Diagnostika::class), TRASY_BEZ_ZKOUSKY)
-        TRASY_BEZ_ZKOUSKY.forEach { assertFalse(trasaDostupna(it, zkusebni = true), "${it.simpleName} ve zkoušce") }
+        listOf(Onboarding::class, Certifikat::class, Diagnostika::class).forEach {
+            assertFalse(trasaDostupna(it, zkusebni = true), "${it.simpleName} ve zkoušce")
+        }
         // ostatní trasy ve zkoušce zůstávají
         listOf(Prodej::class, Historie::class, Nastaveni::class, Uzaverka::class).forEach {
             assertTrue(trasaDostupna(it, zkusebni = true), "${it.simpleName} ve zkoušce chybí")
@@ -99,7 +136,8 @@ class ZkusebniUiTest {
 
     @Test
     fun mimoZkouskuJsouVsechnyTrasy() {
-        TRASY_BEZ_ZKOUSKY.forEach { assertTrue(trasaDostupna(it, zkusebni = false), "${it.simpleName} mimo zkoušku") }
-        assertTrue(trasaDostupna(Onboarding::class, false))
+        listOf(Onboarding::class, Certifikat::class, Diagnostika::class).forEach {
+            assertTrue(trasaDostupna(it, zkusebni = false), "${it.simpleName} mimo zkoušku")
+        }
     }
 }

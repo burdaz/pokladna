@@ -16,12 +16,15 @@ import cz.ok3nko.pokladna.resources.closure_list_eet_waiting
 import cz.ok3nko.pokladna.resources.closure_list_title
 import cz.ok3nko.pokladna.resources.closure_loading
 import cz.ok3nko.pokladna.resources.closure_since_start
-import cz.ok3nko.pokladna.resources.closure_state_waiting
 import cz.ok3nko.pokladna.resources.closure_title
 import cz.ok3nko.pokladna.resources.confirm_eet_queued
 import cz.ok3nko.pokladna.resources.confirm_sold
+import cz.ok3nko.pokladna.resources.confirm_storno_title
+import cz.ok3nko.pokladna.resources.confirm_vratka_title
 import cz.ok3nko.pokladna.resources.detail_eet_waiting
 import cz.ok3nko.pokladna.resources.eet_counts
+import cz.ok3nko.pokladna.resources.evidence_generic
+import cz.ok3nko.pokladna.resources.evidence_title
 import cz.ok3nko.pokladna.resources.export_block_unconfirmed
 import cz.ok3nko.pokladna.resources.export_dialog_personal
 import cz.ok3nko.pokladna.resources.export_playground_banner
@@ -29,6 +32,11 @@ import cz.ok3nko.pokladna.resources.export_state_running
 import cz.ok3nko.pokladna.resources.history_eet_pending
 import cz.ok3nko.pokladna.resources.history_title
 import cz.ok3nko.pokladna.resources.qr_account
+import cz.ok3nko.pokladna.resources.qr_cancel_confirm_text
+import cz.ok3nko.pokladna.resources.qr_card_cancel_confirm_text
+import cz.ok3nko.pokladna.resources.qr_card_text
+import cz.ok3nko.pokladna.resources.qr_code_description
+import cz.ok3nko.pokladna.resources.qr_lost_warning_title
 import cz.ok3nko.pokladna.resources.qr_paid_confirm_text
 import cz.ok3nko.pokladna.resources.qr_res_already_done
 import cz.ok3nko.pokladna.resources.qr_res_late
@@ -50,10 +58,11 @@ import cz.ok3nko.pokladna.resources.zk_closure_list_eet
 import cz.ok3nko.pokladna.resources.zk_closure_list_title
 import cz.ok3nko.pokladna.resources.zk_closure_loading
 import cz.ok3nko.pokladna.resources.zk_closure_since_start
-import cz.ok3nko.pokladna.resources.zk_closure_state
 import cz.ok3nko.pokladna.resources.zk_closure_title
 import cz.ok3nko.pokladna.resources.zk_confirm_eet
 import cz.ok3nko.pokladna.resources.zk_confirm_sold
+import cz.ok3nko.pokladna.resources.zk_confirm_storno
+import cz.ok3nko.pokladna.resources.zk_confirm_vratka
 import cz.ok3nko.pokladna.resources.zk_eet_explain
 import cz.ok3nko.pokladna.resources.zk_export_banner
 import cz.ok3nko.pokladna.resources.zk_export_incomplete_only
@@ -64,11 +73,17 @@ import cz.ok3nko.pokladna.resources.zk_history_title
 import cz.ok3nko.pokladna.resources.zk_qr_account
 import cz.ok3nko.pokladna.resources.zk_qr_already_done
 import cz.ok3nko.pokladna.resources.zk_qr_banner
+import cz.ok3nko.pokladna.resources.zk_qr_cancel_confirm_text
+import cz.ok3nko.pokladna.resources.zk_qr_card_text
+import cz.ok3nko.pokladna.resources.zk_qr_code_description
 import cz.ok3nko.pokladna.resources.zk_qr_paid_confirm_text
 import cz.ok3nko.pokladna.resources.zk_qr_res_late
+import cz.ok3nko.pokladna.resources.zk_qr_save_title
 import cz.ok3nko.pokladna.resources.zk_sale_cash
 import cz.ok3nko.pokladna.resources.zk_sale_qr
 import cz.ok3nko.pokladna.resources.zk_sale_saved_text
+import cz.ok3nko.pokladna.resources.zk_start_chyba
+import cz.ok3nko.pokladna.resources.zk_start_nadpis
 import cz.ok3nko.pokladna.resources.zk_time_qr_note
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -113,6 +128,17 @@ internal enum class MistoZkousky(val puvodni: StringResource, val zkusebni: Stri
     QR_POZDE(Res.string.qr_res_late, Res.string.zk_qr_res_late),
     QR_PRUH(Res.string.qr_test_banner, Res.string.zk_qr_banner),
     QR_UCET(Res.string.qr_account, Res.string.zk_qr_account),
+    QR_KARTA(Res.string.qr_card_text, Res.string.zk_qr_card_text),
+    QR_ZRUSIT(Res.string.qr_cancel_confirm_text, Res.string.zk_qr_cancel_confirm_text),
+    QR_KARTA_ZRUSIT(Res.string.qr_card_cancel_confirm_text, Res.string.zk_qr_cancel_confirm_text),
+    QR_ULOZIT(Res.string.qr_lost_warning_title, Res.string.zk_qr_save_title),
+    QR_POPIS_KODU(Res.string.qr_code_description, Res.string.zk_qr_code_description),
+
+    /** Karty chyb Startu: jeden text (docs/45 kap. 3.3, ostrých tržeb se zkouška netýká). */
+    START_NADPIS(Res.string.evidence_title, Res.string.zk_start_nadpis),
+    START_CHYBA(Res.string.evidence_generic, Res.string.zk_start_chyba),
+    POTVRZENI_STORNO(Res.string.confirm_storno_title, Res.string.zk_confirm_storno),
+    POTVRZENI_VRATKA(Res.string.confirm_vratka_title, Res.string.zk_confirm_vratka),
 
     /** Karta času po „Zaplaceno“ (strings_cas.xml). */
     CAS_QR_POZNAMKA(Res.string.time_qr_note, Res.string.zk_time_qr_note),
@@ -127,7 +153,6 @@ internal enum class MistoZkousky(val puvodni: StringResource, val zkusebni: Stri
     UZAVERKA_EET_NADPIS(Res.string.closure_eet_title, Res.string.zk_closure_eet_title),
     UZAVERKA_EET_DNES(Res.string.closure_eet_title_today, Res.string.zk_closure_eet_title_today),
     UZAVERKA_EET_RADEK(Res.string.closure_eet_waiting, Res.string.zk_closure_eet_row),
-    UZAVERKA_STAV_RADKU(Res.string.closure_state_waiting, Res.string.zk_closure_state),
     UZAVERKA_POTVRZENI(Res.string.closure_confirm_note, Res.string.zk_closure_confirm_note),
     UZAVERKA_AKTUALNI(Res.string.closure_detail_current, Res.string.zk_closure_detail_current),
     UZAVERKA_PATICKA(Res.string.closure_footer, Res.string.zk_closure_footer),

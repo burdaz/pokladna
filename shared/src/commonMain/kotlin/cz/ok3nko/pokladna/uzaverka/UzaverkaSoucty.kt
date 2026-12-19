@@ -44,6 +44,7 @@ import cz.ok3nko.pokladna.resources.closure_returns_no_doc
 import cz.ok3nko.pokladna.resources.closure_sales_count
 import cz.ok3nko.pokladna.resources.closure_sales_line
 import cz.ok3nko.pokladna.resources.closure_state_unrecorded
+import cz.ok3nko.pokladna.resources.closure_state_waiting
 import cz.ok3nko.pokladna.resources.closure_storno_count
 import cz.ok3nko.pokladna.resources.closure_storno_line
 import cz.ok3nko.pokladna.resources.closure_total_line
@@ -149,11 +150,7 @@ internal fun EetRadek(s: SouhrnTrzeb, modifier: Modifier = Modifier) {
 internal fun RadekNepotvrzene(t: TrzbaKratce, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val nezaevidovano = t.stavNepotvrzene() == StavNepotvrzene.NEZAEVIDOVANO
     val stav = stringResource(
-        if (nezaevidovano) {
-            Res.string.closure_state_unrecorded
-        } else {
-            MistoZkousky.UZAVERKA_STAV_RADKU.klic(LocalZkusebni.current)
-        },
+        if (nezaevidovano) Res.string.closure_state_unrecorded else Res.string.closure_state_waiting,
     )
     Surface(
         onClick = onClick,

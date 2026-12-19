@@ -39,7 +39,6 @@
     <string name="zk_closure_since_start">Od začátku zkoušky</string>
     <string name="zk_closure_confirm_text_first">Uloží se neměnný záznam součtů od začátku zkoušky do teď. Uzávěrku nejde změnit ani smazat.</string>
     <string name="zk_closure_eet_row">Zkušební, neodesláno: %1$d</string>
-    <string name="zk_closure_state">zkušební, neodesláno</string>
     <string name="zk_closure_confirm_note">Zkušební uzávěrka: nic se neodesílá. Storno funguje dál; pozdější storno se započítá do další uzávěrky.</string>
     <string name="zk_closure_detail_current">Zkušební tržby se neodesílají, jejich stav se proto nesleduje.</string>
     <string name="zk_closure_footer">Zkušební uzávěrka je jen ukázka neměnného záznamu součtů. Neblokuje storno. Nic z ní se neodesílá finanční správě.</string>
@@ -47,11 +46,25 @@
 
     <!-- Export -->
     <string name="zk_export_banner">Zkušební režim – soubory mají TEST v názvu a obsahují jen zkušební prodeje.</string>
-    <string name="zk_export_personal">Položky, částky a časy zkušebních prodejů. Ukládejte a posílejte ho jen tam, kam nemají přístup cizí lidé.</string>
+    <string name="zk_export_personal">Položky, částky a časy zkušebních prodejů. Prodeje v souboru NEJSOU zaevidované. Stav CEKA znamená jen neodesláno, EIČ CZ00000019 a pokladna UKAZKA jsou ukázkové. Ukládejte a posílejte ho jen tam, kam nemají přístup cizí lidé.</string>
     <string name="zk_export_incomplete_only">Ve zkušebním režimu jde uložit jen neúplný export.</string>
     <string name="zk_export_unconfirmed">Zkušební, neodesláno: %1$d tržeb roku.</string>
 
     <!-- Stav EET -->
     <string name="zk_eet_explain">Ve zkušebním režimu se tržby neodesílají finanční správě a nejsou zaevidované. Odesílání tu neexistuje, proto tu není žádný stav ani kód z finanční správy.</string>
-    <string name="zk_eet_explain_live">V ostrém provozu má každá tržba jeden z těchto stavů: potvrzeno (finanční správa ji přijala), čeká (je uložená a odesílá se) nebo odmítnuto (finanční správa ji nepřijala a je nutný zásah).</string>
+    <string name="zk_eet_explain_live">V ostrém provozu má každá tržba jeden z těchto stavů. Potvrzeno: finanční správa ji přijala a vrátila potvrzovací kód. Čeká: je uložená v telefonu, ale potvrzená ještě není; po výpadku se musí odeslat co nejdřív, nejpozději do 48 hodin, a je-li odesílání zablokované, je nutný zásah. Odmítnuto: NENÍ zaevidovaná a je nutný okamžitý zásah.</string>
+
+    <!-- Start -->
+    <string name="zk_start_nadpis">Zkouška neběží</string>
+    <string name="zk_start_chyba">Zkoušku se nepodařilo spustit. Ostrých tržeb se to netýká.</string>
+
+    <!-- QR, doplňky -->
+    <string name="zk_qr_card_text">Zkušební doklad č. %1$s na %2$s, číslo přiděleno v %3$s. Zvolte Dokončit a Zaplaceno, nebo zkušební platbu zrušte.</string>
+    <string name="zk_qr_cancel_confirm_text">Zkušební platbu zrušíte, číslo propadne a košík zůstane.</string>
+    <string name="zk_qr_save_title">Uložit zkušební prodej?</string>
+    <string name="zk_qr_code_description">Ukázkový QR kód, nejde zaplatit</string>
+
+    <!-- Potvrzení -->
+    <string name="zk_confirm_storno">Zkušební storno</string>
+    <string name="zk_confirm_vratka">Zkušební vratka</string>
 </resources>

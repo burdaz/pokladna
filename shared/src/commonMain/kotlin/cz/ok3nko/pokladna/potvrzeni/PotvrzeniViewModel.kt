@@ -110,7 +110,7 @@ enum class UrovenRadku { NEUTRALNI, ZELENA, ZLUTA, CERVENA }
  * Priorita (první shoda shora): blokace fronty > `KRITICKE_48H` > `VAROVANI_24H` > `odesilaSe` > `pokusu = 0` >
  * ostatní. Blokace fronty přebíjí jen čekající tržbu; potvrzená a odmítnutá mají vlastní řádek.
  */
-fun radekEet(s: StavEetTrzby, fronta: StavFronty, test: Boolean, zkusebni: Boolean = false): RadekEet = when {
+fun radekEet(s: StavEetTrzby, fronta: StavFronty, test: Boolean, zkusebni: Boolean): RadekEet = when {
     zkusebni -> RadekEet.ZkusebniProdej
     else -> radekEetOstry(s, fronta, test)
 }
@@ -140,6 +140,9 @@ private fun radekEetOstry(s: StavEetTrzby, fronta: StavFronty, test: Boolean): R
         else -> RadekEet.Ceka(s.dalsiPokusPo)
     }
 }
+
+/** Řádek EET, dokud se stav nenačetl (nebo je DB zavřená): ve zkoušce rovnou zkušební prodej, ne „Zjišťuji stav“. */
+internal fun radekNacitani(zkusebni: Boolean): RadekEet = if (zkusebni) RadekEet.ZkusebniProdej else RadekEet.Nacitam
 
 data class PotvrzeniUiState(
     /** `null` = detail tržby se nepodařilo načíst (po restartu jen číslo z navigace). */
@@ -210,7 +213,7 @@ class PotvrzeniViewModel(
                     .onCompletion { cause -> if (cause == null) emit(null) }
                 combine(trzba, f.stav) { t, sf ->
                     if (t == null) {
-                        EetStav(RadekEet.Nacitam, StavFronty.POCATECNI, null, emptyList())
+                        EetStav(radekNacitani(zkusebni), StavFronty.POCATECNI, null, emptyList())
                     } else {
                         EetStav(
                             radek = radekEet(t, sf, test, zkusebni),
@@ -222,7 +225,7 @@ class PotvrzeniViewModel(
                 }
             }
 
-            else -> flowOf(EetStav(RadekEet.Nacitam, StavFronty.POCATECNI, null, emptyList()))
+            else -> flowOf(EetStav(radekNacitani(zkusebni), StavFronty.POCATECNI, null, emptyList()))
         }
     }
 

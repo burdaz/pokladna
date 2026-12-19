@@ -88,6 +88,7 @@ import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import cz.ok3nko.pokladna.zkouska.LocalZkusebni
 import cz.ok3nko.pokladna.zkouska.MistoZkousky
+import cz.ok3nko.pokladna.zkouska.chipyHistorie
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -190,9 +191,7 @@ private fun Chipy(vybrany: ChipHistorie, onChip: (ChipHistorie) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2),
     ) {
         // zkouška: filtry podle stavu EET (Čeká, Odmítnuto, Přijato) nemají smysl a jsou skryté (docs/45 kap. 3.3)
-        val zkusebni = LocalZkusebni.current
-        val viditelne = ChipHistorie.entries.filter { !zkusebni || it == ChipHistorie.VSE || it == ChipHistorie.STORNA }
-        viditelne.forEach { c ->
+        chipyHistorie(LocalZkusebni.current).forEach { c ->
             FilterChip(
                 selected = c == vybrany,
                 onClick = { onChip(c) },

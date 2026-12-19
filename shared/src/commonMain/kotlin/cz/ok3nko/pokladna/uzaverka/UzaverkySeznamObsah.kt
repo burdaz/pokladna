@@ -27,8 +27,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cz.ok3nko.pokladna.core.uzaverka.Uzaverka
 import cz.ok3nko.pokladna.resources.Res
-import cz.ok3nko.pokladna.resources.closure_list_eet_ok
-import cz.ok3nko.pokladna.resources.closure_list_eet_unrecorded
 import cz.ok3nko.pokladna.resources.closure_list_empty
 import cz.ok3nko.pokladna.resources.closure_list_error
 import cz.ok3nko.pokladna.resources.closure_list_loading
@@ -47,6 +45,7 @@ import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import cz.ok3nko.pokladna.zkouska.LocalZkusebni
 import cz.ok3nko.pokladna.zkouska.MistoZkousky
+import cz.ok3nko.pokladna.zkouska.popisEetUzaverky
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -150,13 +149,7 @@ private fun RadekUzaverky(u: Uzaverka, onClick: () -> Unit) {
     }
     val eet = ikonaEet(u)
     val popisEet = eet?.let {
-        stringResource(
-            when (it) {
-                "✕" -> Res.string.closure_list_eet_unrecorded
-                "!" -> MistoZkousky.UZAVERKA_SEZNAM_EET.klic(LocalZkusebni.current)
-                else -> Res.string.closure_list_eet_ok
-            },
-        )
+        stringResource(popisEetUzaverky(it, LocalZkusebni.current))
     }
     Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
         Row(

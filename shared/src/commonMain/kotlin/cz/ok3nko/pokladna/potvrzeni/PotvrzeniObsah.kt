@@ -45,10 +45,8 @@ import cz.ok3nko.pokladna.resources.confirm_new_sale_timer
 import cz.ok3nko.pokladna.resources.confirm_open_original
 import cz.ok3nko.pokladna.resources.confirm_receipt_no
 import cz.ok3nko.pokladna.resources.confirm_rejected_no_retry
-import cz.ok3nko.pokladna.resources.confirm_storno_title
 import cz.ok3nko.pokladna.resources.confirm_vratka_reason_other_device
 import cz.ok3nko.pokladna.resources.confirm_vratka_reason_unavailable
-import cz.ok3nko.pokladna.resources.confirm_vratka_title
 import cz.ok3nko.pokladna.resources.confirm_warnings_unavailable
 import cz.ok3nko.pokladna.resources.eet_status_title
 import cz.ok3nko.pokladna.resources.receipt_action_open
@@ -177,8 +175,8 @@ private fun textZavreni(zbyvaS: Int?, zUzaverky: Boolean): String = if (zbyvaS =
 }
 
 private fun nadpis(s: PotvrzeniUiState, zkusebni: Boolean) = when {
-    s.duvodVratky != null -> Res.string.confirm_vratka_title
-    s.storno -> Res.string.confirm_storno_title
+    s.duvodVratky != null -> MistoZkousky.POTVRZENI_VRATKA.klic(zkusebni)
+    s.storno -> MistoZkousky.POTVRZENI_STORNO.klic(zkusebni)
     else -> MistoZkousky.POTVRZENI_NADPIS.klic(zkusebni)
 }
 

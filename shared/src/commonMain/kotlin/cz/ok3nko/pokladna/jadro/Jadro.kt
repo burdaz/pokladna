@@ -209,7 +209,7 @@ class JadroCore(
     private val sestavQr: SestavovacQr,
     zkusebni: Boolean,
 ) : Jadro {
-    private val frontaUi: EetFronta = if (zkusebni) ZkusebniFronta() else core.fronta
+    private val frontaUi: EetFronta = frontaProUi(zkusebni, core.fronta)
 
     @Suppress("TooManyFunctions") // tenký adaptér 1:1 nad `ProdejService`
     override val prodej: ProdejPristup = object : ProdejPristup {
@@ -288,7 +288,7 @@ class JadroCore(
     override val historie: HistoriePristup = HistorieCore(core.historie, frontaUi)
     override val uzaverky: Uzaverky get() = core.uzaverky
     override val export: Export get() = core.export
-    override val zaloha: Zaloha get() = core.zaloha
+    override val zaloha: Zaloha = zalohaProUi(zkusebni, core.zaloha)
     override val uctenky: UctenkyService get() = core.uctenky
 
     override suspend fun pokladna(): CtenaPokladna = when (val p = core.konfigurace.pokladna()) {
