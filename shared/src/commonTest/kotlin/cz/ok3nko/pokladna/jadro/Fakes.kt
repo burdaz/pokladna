@@ -451,7 +451,11 @@ class FakeCertifikaty : SpravaCertifikatu {
             ?: ImportVysledek.Aktivovan(1, cz.ok3nko.pokladna.core.konfigurace.ZmenaCertifikatu.NOVY, emptySet())
     }
 
-    override suspend fun aktivni(): ProdejVysledek<InfoCertifikatu?> = ProdejVysledek.Ok(aktivniInfo)
+    /** Čtení aktivního certifikátu selže (`DbNedostupna`). */
+    var aktivniNedostupny = false
+
+    override suspend fun aktivni(): ProdejVysledek<InfoCertifikatu?> =
+        if (aktivniNedostupny) ProdejVysledek.DbNedostupna(ZdraviDb.OK) else ProdejVysledek.Ok(aktivniInfo)
 }
 
 /**

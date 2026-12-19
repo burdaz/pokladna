@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Výměna certifikátu z Nastavení (docs/44 kap. 2–4). -->
+<resources>
+    <string name="cert_row_title">Certifikát</string>
+    <string name="cert_row_hint">Platnost a výměna certifikátu</string>
+    <string name="cert_current_title">Aktivní certifikát</string>
+    <string name="cert_current_eic">EIČ: %1$s</string>
+    <string name="cert_current_valid">Platí od %1$s do %2$s</string>
+    <string name="cert_current_none">Certifikát není nahraný. Tržby se do FS neodešlou.</string>
+    <string name="cert_current_unavailable">Aktivní certifikát se nepodařilo načíst.</string>
+    <string name="cert_current_soon">Certifikát brzy vyprší. Vytvořte si nový na portálu MOJE daně a nahrajte ho sem.</string>
+    <string name="cert_current_expired">Certifikát vypršel. Tržby se do FS neodešlou, dokud nenahrajete platný.</string>
+    <string name="cert_new_title">Nový certifikát</string>
+    <string name="cert_new_text">Vyberte soubor .p12 a zadejte heslo. Dosavadní certifikát platí, dokud výměnu nepotvrdíte.</string>
+    <string name="cert_leaked_note">Dostal-li se soubor k někomu cizímu, zneplatněte starý certifikát na portálu MOJE daně. Výměna v aplikaci ho nezneplatní.</string>
+    <string name="cert_replace">VYMĚNIT CERTIFIKÁT</string>
+    <string name="cert_save">ULOŽIT CERTIFIKÁT</string>
+    <string name="cert_saving">Ukládám certifikát…</string>
+    <string name="cert_replace_title">Vyměnit certifikát?</string>
+    <string name="cert_replace_new">Nový: EIČ %1$s, platí do %2$s.</string>
+    <string name="cert_replace_new_no_eic">Nový: bez EIČ, platí do %1$s.</string>
+    <string name="cert_replace_old">Dosavadní (platí do %1$s) se přestane používat.</string>
+    <string name="cert_replace_old_unknown">Dosavadní se přestane používat.</string>
+    <string name="cert_replace_shorter">Pozor: nový certifikát končí dřív než dosavadní. Není to starší soubor?</string>
+    <string name="cert_replace_queue">Čekající tržby se odešlou s novým certifikátem.</string>
+    <string name="cert_replace_keep_file">Původní soubor .p12 si ponechte, dokud test spojení s novým neprojde.</string>
+    <string name="cert_replace_confirm">Vyměnit</string>
+    <string name="cert_unchanged">Tento certifikát už je aktivní, nic se nezměnilo.</string>
+    <string name="cert_key_restored">Klíč certifikátu byl obnoven.</string>
+    <string name="cert_err_other_eic">EIČ v certifikátu se liší od EIČ pokladny. Změnilo-li se vám EIČ, upravte nejdřív Údaje pokladny.</string>
+    <string name="cert_fix_data">Údaje pokladny</string>
+    <string name="cert_done">HOTOVO</string>
+</resources>
