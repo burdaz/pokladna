@@ -1,9 +1,12 @@
 package cz.ok3nko.pokladna.nastaveni
 
+import cz.ok3nko.pokladna.core.UdajePokladny
 import cz.ok3nko.pokladna.core.ZdraviDb
+import cz.ok3nko.pokladna.core.konfigurace.InfoCertifikatu
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.prodej.ChybaVstupu
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.jadro.CtenaPokladna
 import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
 import cz.ok3nko.pokladna.jadro.ProdejRelace
@@ -26,8 +29,32 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class NastaveniViewModelTest {
-    private fun vm(ladici: Boolean = true, nastaveni: NastaveniProdeje = NastaveniProdejeDocasne()) =
-        NastaveniViewModel(SestaveniInfo(overeneProTest(ladici = ladici)), nastaveni)
+    private fun vm(
+        ladici: Boolean = true,
+        nastaveni: NastaveniProdeje = NastaveniProdejeDocasne(),
+        zdroj: FakeZdroj = FakeZdroj(),
+    ) = NastaveniViewModel(SestaveniInfo(overeneProTest(ladici = ladici)), nastaveni, zdroj)
+
+    /** Řádky Údaje pokladny a Certifikát: po otevření DB, po návratu znovu, chyba čtení = jen popis. */
+    @Test
+    fun prehledSeNactePriKazdemZobrazeni() = testVm {
+        val jadro = FakeJadro()
+        val zdroj = FakeZdroj()
+        val v = vm(zdroj = zdroj)
+        v.nactiPrehled()
+        assertEquals(PrehledNastaveni(), v.uiState.value.prehled)
+        zdroj.stavFlow.value = StavJadra.Otevreno(jadro)
+        assertEquals(1, v.uiState.value.prehled.udaje?.idJednotky)
+        assertNull(v.uiState.value.prehled.certifikatDo)
+        jadro.cteniPokladny = CtenaPokladna.Existuje(UdajePokladny("CZ12345678", 291, "STANEK1", 2_000))
+        jadro.certifikaty.aktivniInfo = InfoCertifikatu(1, "CZ12345678", 0, 99, "abcd", "CA")
+        v.nactiPrehled()
+        assertEquals(291, v.uiState.value.prehled.udaje?.idJednotky)
+        assertEquals(99L, v.uiState.value.prehled.certifikatDo)
+        jadro.cteniPokladny = CtenaPokladna.Nedostupna
+        v.nactiPrehled()
+        assertNull(v.uiState.value.prehled.udaje)
+    }
 
     private class Sestava(val jadro: FakeJadro, val nastaveni: NastaveniProdejeJadro, val vm: NastaveniViewModel)
 

@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.nastaveni
 
+import cz.ok3nko.pokladna.core.UdajePokladny
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.prodej.NastaveniProdeje
 
@@ -10,7 +11,14 @@ data class NastaveniUiState(
     val limitVratky: Halere = NastaveniProdeje.VYCHOZI_LIMIT_VRATKY,
     /** Rozepsaná úprava limitu; `null` = řádek se jen zobrazuje. */
     val editaceLimitu: EditaceLimitu? = null,
+    val prehled: PrehledNastaveni = PrehledNastaveni(),
 )
+
+/**
+ * Uložené hodnoty do řádků Údaje pokladny a Certifikát (docs/44 kap. 7); `null` = nenačteno, chyba nebo není: řádek
+ * ukáže jen popis. [certifikatDo] = konec platnosti aktivního certifikátu.
+ */
+data class PrehledNastaveni(val udaje: UdajePokladny? = null, val certifikatDo: Long? = null)
 
 /** Úprava limitu vratky: [text] jsou celé Kč, [chyba] se ukáže pod polem. */
 data class EditaceLimitu(val text: String, val chyba: ChybaLimitu? = null, val uklada: Boolean = false)

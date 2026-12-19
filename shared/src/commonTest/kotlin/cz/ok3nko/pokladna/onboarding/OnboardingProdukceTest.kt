@@ -239,6 +239,26 @@ class OnboardingProdukceTest {
         assertTrue(s.j.konfigurace.zalozeno.isEmpty())
     }
 
+    /** Zpět po založení: jen formulář uložených údajů, volba čísla zařízení už založené pokladny se neukáže. */
+    @Test
+    fun zpetPoZalozeniNeukazeVolbuZ() = testVm {
+        val s = sestav()
+        s.kZarizeni()
+        s.vm.odpovedDrive(false)
+        s.vm.nactiVolbu()
+        s.vm.zaloz()
+        s.vm.hotovoSpotrebovano()
+        val udaje = s.j.zarizeni.zalozeno.single().udaje
+        s.j.cteniPokladny = CtenaPokladna.Existuje(udaje)
+        s.vm.nactiUdaje()
+        val stav = s.vm.stav.value
+        assertEquals(FazeUdaju.FORMULAR, stav.faze)
+        assertEquals(ZarizeniUiState(), stav.zarizeni)
+        assertTrue(stav.uprava)
+        assertEquals(udaje.idPokl, stav.formular.idPokl)
+        assertEquals(1, s.j.zarizeni.zalozeno.size)
+    }
+
     @Test
     fun zmenaOdpovediZahodiVolbu() = testVm {
         val s = sestav()

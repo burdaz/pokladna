@@ -26,7 +26,11 @@ import cz.ok3nko.pokladna.overeni.TestSpojeniKarta
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.cert_row_hint
 import cz.ok3nko.pokladna.resources.cert_row_title
+import cz.ok3nko.pokladna.resources.cert_row_valid
 import cz.ok3nko.pokladna.resources.common_cancel
+import cz.ok3nko.pokladna.resources.data_row_hint
+import cz.ok3nko.pokladna.resources.data_row_title
+import cz.ok3nko.pokladna.resources.data_row_values
 import cz.ok3nko.pokladna.resources.nav_diagnostics
 import cz.ok3nko.pokladna.resources.presets_row_hint
 import cz.ok3nko.pokladna.resources.presets_row_title
@@ -43,6 +47,7 @@ import cz.ok3nko.pokladna.resources.settings_return_limit_title
 import cz.ok3nko.pokladna.resources.settings_title
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
+import cz.ok3nko.pokladna.ui.formaty.formatDatum
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import org.jetbrains.compose.resources.stringResource
@@ -57,6 +62,7 @@ fun NastaveniObsah(
     modifier: Modifier = Modifier,
     onProdejce: () -> Unit = {},
     onCertifikat: () -> Unit = {},
+    onUdajePokladny: () -> Unit = {},
     testSpojeni: StavTestu = StavTestu.Nespusteno,
     akceTestu: AkceTestu = AkceTestu.Zadne,
     akceLimitu: AkceLimitu = AkceLimitu.Zadne,
@@ -85,8 +91,17 @@ fun NastaveniObsah(
                 onClick = onProdejce,
             )
             RadekNastaveni(
+                titulek = stringResource(Res.string.data_row_title),
+                popis = uiState.prehled.udaje?.let {
+                    stringResource(Res.string.data_row_values, it.eicPopl, it.idJednotky, it.idPokl)
+                } ?: stringResource(Res.string.data_row_hint),
+                onClick = onUdajePokladny,
+            )
+            RadekNastaveni(
                 titulek = stringResource(Res.string.cert_row_title),
-                popis = stringResource(Res.string.cert_row_hint),
+                popis = uiState.prehled.certifikatDo?.let {
+                    stringResource(Res.string.cert_row_valid, formatDatum(it))
+                } ?: stringResource(Res.string.cert_row_hint),
                 onClick = onCertifikat,
             )
             LimitVratky(uiState, akceLimitu)
