@@ -30,6 +30,7 @@ import cz.ok3nko.pokladna.resources.confirm_eet_loading
 import cz.ok3nko.pokladna.resources.confirm_eet_not_found
 import cz.ok3nko.pokladna.resources.confirm_eet_over_24h
 import cz.ok3nko.pokladna.resources.confirm_eet_over_48h
+import cz.ok3nko.pokladna.resources.confirm_eet_over_48h_stopped
 import cz.ok3nko.pokladna.resources.confirm_eet_queued
 import cz.ok3nko.pokladna.resources.confirm_eet_queued_next
 import cz.ok3nko.pokladna.resources.confirm_eet_rejected
@@ -216,6 +217,8 @@ private fun textRadku(r: RadekEet): String = when (r) {
     is RadekEet.ZablokovanoFrontou -> textBlokaceSPoznamkou(r.blokace, r.podpisAutomatPo)
 
     RadekEet.Neodeslano48h -> stringResource(Res.string.confirm_eet_over_48h)
+
+    RadekEet.Neodeslano48hStoji -> stringResource(Res.string.confirm_eet_over_48h_stopped)
 
     RadekEet.Neodeslano24h -> stringResource(Res.string.confirm_eet_over_24h)
 
