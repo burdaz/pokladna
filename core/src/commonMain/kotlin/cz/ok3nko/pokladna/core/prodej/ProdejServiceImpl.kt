@@ -209,7 +209,7 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
 
     override suspend fun zaevidujQrPoObnove(poradCis: String): ProdejVysledek<NovaTrzba> {
         if (!AuditProdeje.platnePorad(poradCis)) return ProdejVysledek.RezervaceNeplatna
-        return transakce {
+        return transakce(poCommitu = { core.prepocitejPropadleQr() }) {
             var puvodni: PropadlaPoRestartu? = null
             val kontrola = { _: KontextProdeje ->
                 val (odmitnuti, r) = kontrolaPoObnove(poradCis)
@@ -233,7 +233,7 @@ internal class ProdejServiceImpl(private val core: PokladnaCore) : ProdejService
 
     override suspend fun odmitniQrPoObnove(poradCis: String): ProdejVysledek<Unit> {
         if (!AuditProdeje.platnePorad(poradCis)) return ProdejVysledek.RezervaceNeplatna
-        return transakce {
+        return transakce(poCommitu = { core.prepocitejPropadleQr() }) {
             val (odmitnuti, r) = kontrolaPoObnove(poradCis)
             if (odmitnuti != null || r == null) {
                 Interni.Odmitnuto(odmitnuti ?: ProdejVysledek.RezervaceNeplatna)

@@ -288,9 +288,14 @@ class ObnovaPadyTest {
     /** Zapisující příkaz číslo [k] nad kopií obnovy selže jako na plném disku. */
     private class PlnaTovarna(private val f: DriverFactory, private val k: Int) : DriverFactory by f {
         var prikazu = 0
+        private var puvodni: SqlDriver? = null
+
+        /** Platformní přepnutí žurnálu (Android přetypuje na vlastní driver) běží nad původním driverem. */
+        override fun vratZurnalDoZakladu(driver: SqlDriver) = f.vratZurnalDoZakladu(puvodni ?: driver)
 
         override fun otevriObnovu(soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit): SqlDriver {
             val d = f.otevriObnovu(soubor, sprava, priPoskozeni)
+            puvodni = d
             return object : SqlDriver by d {
                 override fun execute(
                     identifier: Int?,

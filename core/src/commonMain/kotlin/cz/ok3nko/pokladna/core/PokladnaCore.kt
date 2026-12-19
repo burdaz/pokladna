@@ -882,7 +882,7 @@ class PokladnaCore internal constructor(
         val odlozene = odkladani.odlozene()
         val qr = brana.hlidej { db.ciselnaRadaQueries.otevrenaRezervace().executeAsList() }
         val opakovane = brana.hlidej { pocetNepotvrzenychVOkne(db, ted()) } >= OPAKOVANI_POCET
-        val propadle = propadleQrPoRestartu()
+        val propadle = propadleQrPoRestartu() + zaplaceneQrPoObnoveUpozorneni()
         val trvala = buildList {
             if (odlozene.isNotEmpty()) add(UpozorneniPriOtevreni.OdlozeneDb(odlozene))
             addAll(upozorneniZarizeni())
@@ -906,10 +906,19 @@ class PokladnaCore internal constructor(
         brana.hlidej { db.ciselnaRadaQueries.propadleQrCekajici().executeAsList() }
             .map { UpozorneniPriOtevreni.PropadlaQrPoRestartu(it.porad_cis, it.pridelen, it.castka_qr, it.celkem) }
 
-    /** Přepočet `PropadlaQrPoRestartu` po zaevidování nebo odmítnutí (na `zapis.dispatcher`, Q4 A). */
+    /** Nevyřízené QR zaplacené před restartem řady a propadlé obnovou (`obnova.zaplacene_qr`, docs/43 kap. 2.4). */
+    private fun zaplaceneQrPoObnoveUpozorneni(): List<UpozorneniPriOtevreni.ZaplacenaQrPoObnove> =
+        ZaplacenaQr.parsuj(brana.hlidej { db.konfiguraceQueries.nastaveni(ZaplacenaQr.KLIC).executeAsOneOrNull() })
+            .map { UpozorneniPriOtevreni.ZaplacenaQrPoObnove(it.poradCis, it.castka, it.cas) }
+
+    /** Přepočet `PropadlaQrPoRestartu` a `ZaplacenaQrPoObnove` po zaevidování nebo odmítnutí (`zapis.dispatcher`). */
     internal fun prepocitejPropadleQr() {
-        val nove = propadleQrPoRestartu()
-        _upozorneni.update { l -> l.filterNot { it is UpozorneniPriOtevreni.PropadlaQrPoRestartu } + nove }
+        val nove = propadleQrPoRestartu() + zaplaceneQrPoObnoveUpozorneni()
+        _upozorneni.update { l ->
+            l.filterNot {
+                it is UpozorneniPriOtevreni.PropadlaQrPoRestartu || it is UpozorneniPriOtevreni.ZaplacenaQrPoObnove
+            } + nove
+        }
     }
 
     /** Přepočet `NedokoncenaQr` po dokončení nebo zrušení rezervace (na `zapis.dispatcher`, kap. 5.3). */

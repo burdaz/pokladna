@@ -65,7 +65,7 @@ internal class PripravaObnovy(
             val db = pokladnaDb(d)
             val zapis = ZapisDb(d, db, u.tovarna::obnovPragmy, BranaDb(Odkladani(u.upravy, s) { v.ted }))
             val vysledek = zapis.zapisovaTransakce { uprav(d, v) }
-            vratZurnalDoZakladu(d)
+            u.tovarna.vratZurnalDoZakladu(d)
             return vysledek
         } finally {
             runCatching { d.close() }.onFailure { log?.w { "Zavření kopie obnovy selhalo: ${it::class.simpleName}" } }
@@ -249,28 +249,6 @@ internal class PripravaObnovy(
             udalostQueries.zapsat(v.ted, TypUdalosti.PRERUSENY_POKUS, "pokus=$id;trzba=$t;zdroj=OBNOVA;umely=1")
         }
         return trzby.size
-    }
-
-    /**
-     * Po zápisu: kontrolní bod (řádek výsledku se **čte**, `busy` musí být 0) a návrat žurnálu, aby po zavření
-     * nezůstal `-wal` ani `-shm` (kap. 2.6 a). Chyba se nespolkne: obnova selže a kopie se zahodí; výsledný režim
-     * musí být `delete`. `VymenaDb.overTmpBezPomocnych` to před výměnou ověří i na disku.
-     */
-    private fun vratZurnalDoZakladu(d: SqlDriver) {
-        val busy = d.executeQuery(
-            null,
-            "PRAGMA wal_checkpoint(TRUNCATE)",
-            { c -> QueryResult.Value(if (c.next().value) c.getLong(0) else null) },
-            0,
-        ).value
-        check(busy == null || busy == 0L) { "Příprava obnovy: kontrolní bod nedoběhl" }
-        val rezim = d.executeQuery(
-            null,
-            "PRAGMA journal_mode = DELETE",
-            { c -> QueryResult.Value(if (c.next().value) c.getString(0) else null) },
-            0,
-        ).value?.lowercase()
-        check(rezim == "delete") { "Příprava obnovy: žurnál $rezim" }
     }
 
     private fun SqlDriver.dotazLong(sql: String, vararg p: Long): Long? = executeQuery(

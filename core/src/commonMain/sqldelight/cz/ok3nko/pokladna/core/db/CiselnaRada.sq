@@ -259,8 +259,13 @@ propadlaVObdobi:
 SELECT c.porad_cis, c.duvod_propadnuti, c.pridelen, c.uzavren, r.castka_qr, r.celkem,
   EXISTS (SELECT 1 FROM udalost p WHERE p.typ = 'CISLO_PROPADLO'
           AND p.detail = 'porad=' || c.porad_cis || ';duvod=NEDOKONCENO;restart=1') AS po_restartu,
-  (SELECT substr(u.detail, 7, 10) FROM udalost u WHERE u.typ = 'QR_PO_RESTARTU' AND substr(u.detail, 1, 6) = 'porad='
-   AND substr(u.detail, -10) = c.porad_cis LIMIT 1) AS zaevidovano_jako
+  coalesce(
+    (SELECT substr(u.detail, 7, 10) FROM udalost u WHERE u.typ = 'QR_PO_RESTARTU' AND substr(u.detail, 1, 6) = 'porad='
+     AND substr(u.detail, -10) = c.porad_cis LIMIT 1),
+    (SELECT substr(u.detail, 20, 10) FROM udalost u WHERE u.typ = 'OPRAVA_PLATBY'
+     AND length(u.detail) = 48 AND substr(u.detail, 1, 19) = 'obnova;zaevidovano='
+     AND substr(u.detail, 30, 9) = ';puvodni=' AND substr(u.detail, -10) = c.porad_cis LIMIT 1)
+  ) AS zaevidovano_jako
 FROM cislo_dokladu c LEFT JOIN rezervace_qr r ON r.porad_cis = c.porad_cis
 WHERE c.stav = 'PROPADLO' AND c.uzavren >= :od AND c.uzavren < :doExkl
 ORDER BY c.rok, c.zarizeni, c.poradi;
@@ -319,11 +324,24 @@ SELECT c.rowid AS rid, c.porad_cis, c.rok, c.zarizeni, c.poradi, c.ucel, c.stav,
   c.duvod_propadnuti, r.castka_qr AS rez_qr, r.celkem AS rez_celkem,
   EXISTS (SELECT 1 FROM udalost p WHERE p.typ = 'CISLO_PROPADLO' AND p.id <= :udalostMax
           AND p.detail = 'porad=' || c.porad_cis || ';duvod=NEDOKONCENO;restart=1') AS po_restartu,
-  (SELECT substr(u.detail, 7, 10) FROM udalost u WHERE u.typ = 'QR_PO_RESTARTU' AND u.id <= :udalostMax
-   AND substr(u.detail, 1, 6) = 'porad=' AND substr(u.detail, -10) = c.porad_cis ORDER BY u.id LIMIT 1) AS zaevidovano_jako,
-  (SELECT substr(u.detail, -10) FROM udalost u WHERE u.typ = 'QR_PO_RESTARTU' AND u.id <= :udalostMax
-   AND substr(u.detail, 1, 16) = 'porad=' || c.porad_cis AND substr(u.detail, 17, 9) = ';puvodni=' ORDER BY u.id LIMIT 1)
-   AS qr_puvodni_porad,
+  -- vazba starého čísla na nové: QR_PO_RESTARTU 'porad=<nové>;puvodni=<staré>' (restart řady) nebo OPRAVA_PLATBY
+  -- 'obnova;zaevidovano=<nové>;puvodni=<staré>' (QR zaplacená před restartem a propadlá obnovou, docs/43 kap. 2.4);
+  -- celý tvar (délka 48, pevné pozice), ne podřetězec
+  coalesce(
+    (SELECT substr(u.detail, 7, 10) FROM udalost u WHERE u.typ = 'QR_PO_RESTARTU' AND u.id <= :udalostMax
+     AND substr(u.detail, 1, 6) = 'porad=' AND substr(u.detail, -10) = c.porad_cis ORDER BY u.id LIMIT 1),
+    (SELECT substr(u.detail, 20, 10) FROM udalost u WHERE u.typ = 'OPRAVA_PLATBY' AND u.id <= :udalostMax
+     AND length(u.detail) = 48 AND substr(u.detail, 1, 19) = 'obnova;zaevidovano='
+     AND substr(u.detail, 30, 9) = ';puvodni=' AND substr(u.detail, -10) = c.porad_cis ORDER BY u.id LIMIT 1)
+  ) AS zaevidovano_jako,
+  coalesce(
+    (SELECT substr(u.detail, -10) FROM udalost u WHERE u.typ = 'QR_PO_RESTARTU' AND u.id <= :udalostMax
+     AND substr(u.detail, 1, 16) = 'porad=' || c.porad_cis AND substr(u.detail, 17, 9) = ';puvodni=' ORDER BY u.id
+     LIMIT 1),
+    (SELECT substr(u.detail, -10) FROM udalost u WHERE u.typ = 'OPRAVA_PLATBY' AND u.id <= :udalostMax
+     AND length(u.detail) = 48 AND substr(u.detail, 1, 19) = 'obnova;zaevidovano='
+     AND substr(u.detail, 30, 9) = ';puvodni=' AND substr(u.detail, 20, 10) = c.porad_cis ORDER BY u.id LIMIT 1)
+  ) AS qr_puvodni_porad,
   t.id AS trzba_id, t.typ AS trzba_typ, t.dat_trzby, t.celk_trzba, t.castka_hotove, t.castka_qr, t.eic_popl,
   t.id_jednotky, t.id_pokl, t.stav_eet, t.pok, t.dat_prij, t.data_xml, t.puvodni_porad_cis, t.duvod_bez_vazby
 FROM cislo_dokladu c
