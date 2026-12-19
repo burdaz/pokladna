@@ -1,6 +1,6 @@
 # 45 – Návrh: zkušební režim ve vydané aplikaci
 
-**Verze 3, 19. 12. 2026.** Verzi 2 autor schválil s jednou změnou (kap. 7): zkoušku jde zapnout i na telefonu s ostrou pokladnou, ale jen dočasně. Verze 3 proto mění způsob spuštění (kap. 3.1, 3.5). Jen návrh, žádný kód; realizace až po obnově ze zálohy a výměně certifikátu.
+**Verze 3, schváleno autorem 19. 12. 2026** včetně odděleného procesu a přesné výjimky z M2 (kap. 7). Realizuje se **souběžně s obnovou ze zálohy**, protože aplikace jde do Google Play od začátku produkce (`42` kap. 1a). Proti verzi 2 jde zkoušku zapnout i na telefonu s ostrou pokladnou, ale jen dočasně.
 
 **Zadání autora:** vydaná (release) aplikace má jít vyzkoušet bez produkčního certifikátu FS: recenzent Google Play, 12 povinných testerů, stánkaři na osahání. Autor tím souhlasí se změnou R22 a `13` bodu 3.
 
@@ -210,11 +210,11 @@ Vstup do režimu se otevře až v posledním PR; vydání mezi nimi nic nezměn�
 
 | PR | Rozsah | Závisí na | Agenti |
 |---|---|---|---|
-| **T1** základ (M) | nejdřív ověření druhého procesu na emulátoru; `core`: úklid, `bezOdesilani`, `QrPlatba.ukazka`; `shared`: `Provoz`, oprava `jeLadici`, dva grafy; `ZkusebniActivity`; CI M2, P1, P3 | obnova `core` (`43` Z3a, Z3b), výměna certifikátu a PR A (`44`), [Q 5] | koder sonnet, **tester opus**, oponent, **bezpecak**, kontrolor-eet |
-| **T2** vzhled a texty (M) | paleta, pruh, popisky, všechna místa z 3.3 včetně uzávěrky a exportu, QR, vypnuté trasy | T1, obnova UI (Z3c), UZ1, EX1a, `44` PR B | designer, tester, oponent, **kontrolor-eet** |
-| **T3** vstup, konec, návrat (M) | rozcestník, Nastavení, přechodová obrazovka, dialogy, ukázková data, průchod na emulátoru, návod, dokumenty | T2 | designer, **tester opus**, oponent, **bezpecak**, kontrolor-eet, dokumentarista |
+| **T1** základ (M) | nejdřív ověření druhého procesu na emulátoru; `core`: úklid, `bezOdesilani`, `QrPlatba.ukazka`; `shared`: `Provoz`, oprava `jeLadici`, dva grafy; `ZkusebniActivity`; CI M2, P1, P3 | nic; UZ1 (#121), QR (#117) a výměna certifikátu (#123) jsou v `main` | koder sonnet, **tester opus**, oponent, **bezpecak**, kontrolor-eet |
+| **T2** vzhled a texty (M) | paleta, pruh, popisky, všechna místa z 3.3 včetně uzávěrky a exportu, QR, vypnuté trasy | T1, EX1a | designer, tester, oponent, **kontrolor-eet** |
+| **T3** vstup, konec, návrat (M) | rozcestník, Nastavení, přechodová obrazovka, dialogy, ukázková data, průchod na emulátoru, návod, dokumenty | T2, obnova UI (`43` Z3c), oznámení (`44` PR B) | designer, **tester opus**, oponent, **bezpecak**, kontrolor-eet, dokumentarista |
 
-- **Kdy začít:** až po celé obnově (Z3c) a výměně certifikátu; mění stejné soubory a obnova má přednost. Souběžně s nimi nic nespouštět.
+- **Souběh (rozhodnutí 19. 12. 2026):** programuje se zároveň s obnovou a výměnou certifikátu. T1 je bez UI, střety jen v `core`, DI a CI. Prvního nastavení se dotkne až T3.
 - Hotovo musí být před uzavřeným testem v Google Play (`42` kap. 9); vlastní provoz autora na režimu nezávisí.
 - Zkoušku jde spustit jen v release APK na emulátoru; vzhled přes preview.
 - **Dokumenty (T3):** `13` bod 3, `16` kap. 7 a R22, `17` kap. 6, `22` kap. 5, `27`, `32` kap. 6.2 (M2) a 7.7, `06` F-12, `11`, `20` kap. 3.5, `25` kap. 9, `12`, `00`, `PRIVACY.md` (místní log a uložené soubory konec zkoušky nesmaže), věta o R22 v `CLAUDE.md`.
@@ -239,7 +239,7 @@ Vstup do režimu se otevře až v posledním PR; vydání mezi nimi nic nezměn�
 | Q 2 | Zkouška i na telefonu s ostrou pokladnou? | **Ano, jen dočasně:** „s podmínkou, že to je opravdu dobře vidět na displeji a při dalším zapnutí aplikace bude nutné znovu ručně zapnout. Prostě pokud existuje produkční databáze, tak testovací režim je jen dočasný do vypnutí aplikace. Samozřejmě lze ručně přepnout zpátky.“ |
 | Q 3 | Kde zkoušku nabídnout? | **A: rozcestník na první obrazovce**; v3 přidává krok Certifikát a Nastavení |
 | Q 4 | Jak důrazně připomínat? | **A: pruh, popisky a dialog před prvním prodejem po spuštění a každý den**; v3 přidává vlastní barvy |
-| **Q 5** | **Povolit v kontrole manifestu jeden druhý proces (M2)?** | **otevřené.** **A: ano, jen pro zkušební obrazovku (doporučeno)** – ostré tržby se během zkoušky dál odesílají a po vypnutí je vždy ostrý provoz. · B: ne – přepínání restartem (varianta R), zkoušku nejde zapnout, dokud nějaká ostrá tržba čeká |
+| **Q 5** | **Povolit v kontrole manifestu jeden druhý proces (M2)?** | **A: ano, jen pro zkušební obrazovku** – ostré tržby se během zkoušky dál odesílají a po vypnutí je vždy ostrý provoz |
 
 ## Příloha: návod pro recenzenta (App access)
 

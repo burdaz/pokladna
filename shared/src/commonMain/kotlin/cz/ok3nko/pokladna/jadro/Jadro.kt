@@ -27,6 +27,7 @@ import cz.ok3nko.pokladna.core.prodej.TokenPotvrzeni
 import cz.ok3nko.pokladna.core.prodej.VarovaniProdeje
 import cz.ok3nko.pokladna.core.qr.QrPlatba
 import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
+import cz.ok3nko.pokladna.core.uzaverka.Uzaverky
 import cz.ok3nko.pokladna.jadro.historie.HistorieCore
 import cz.ok3nko.pokladna.jadro.historie.HistoriePristup
 import cz.ok3nko.pokladna.pozadi.RelacePokladny
@@ -151,6 +152,9 @@ interface Jadro {
     /** Historie tržeb a zařazení odmítnutých zpět (U3, docs/36 kap. 2.3). */
     val historie: HistoriePristup
 
+    /** Uzávěrka a přehledy (docs/40, docs/35 kap. 6); rozhraní `core` se používá přímo. */
+    val uzaverky: Uzaverky
+
     /** Přečte uloženou pokladnu (`konfigurace.pokladna()`). */
     suspend fun pokladna(): CtenaPokladna
 
@@ -231,6 +235,7 @@ class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu) : Jadro {
     override val overeni: OvereniSpojeni get() = core.overeni
     override val nastaveni: NastaveniPokladny get() = core.nastaveni
     override val historie: HistoriePristup = HistorieCore(core.historie, core.fronta)
+    override val uzaverky: Uzaverky get() = core.uzaverky
 
     override suspend fun pokladna(): CtenaPokladna = when (val p = core.konfigurace.pokladna()) {
         is ProdejVysledek.Ok -> p.hodnota?.let {

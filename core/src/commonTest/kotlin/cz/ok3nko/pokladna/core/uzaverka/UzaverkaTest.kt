@@ -18,7 +18,10 @@ import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.StavCisla
 import cz.ok3nko.pokladna.core.model.StavEet
 import cz.ok3nko.pokladna.core.model.UcelCisla
+import cz.ok3nko.pokladna.core.testovani.JenProTesty
+import cz.ok3nko.pokladna.core.testovani.TestovaciTovarny
 import kotlinx.coroutines.test.TestScope
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -241,6 +244,67 @@ class UzaverkaTest {
         )
         assertEquals(UzaverkaVysledek.NeplatnyVstup(listOf("obdobi")), c.uzaverky.prehled(10, 10))
         assertEquals(UzaverkaVysledek.NeplatnyVstup(listOf("limit")), c.uzaverky.seznam(limit = 0))
+    }
+
+    /** Výchozí limit doslání se čte z DB: zavřená DB je výsledek, ne výjimka do UI. */
+    @Test
+    fun navrhNadZavrenouDbJeDbNedostupna() = sCore { adresar ->
+        val c = jadro(adresar)
+        c.zavri()
+        assertIs<UzaverkaVysledek.DbNedostupna>(c.uzaverky.navrh())
+        assertIs<UzaverkaVysledek.DbNedostupna>(c.uzaverky.navrh(0.seconds))
+    }
+
+    @Test
+    fun podleIdVratiUlozenouNeboNull() = sCore { adresar ->
+        val c = jadro(adresar) { trzba(celkem = 12_000, hotove = 5_000, qr = 7_000) }
+        val u = c.uzavri(c.navrh(), pocatek = 1_000, konec = 6_000)
+        val ctena = assertIs<UzaverkaVysledek.Ok<Uzaverka?>>(c.uzaverky.podleId(u.id)).hodnota
+        assertEquals(u.id, ctena?.id)
+        assertEquals(Halere(7_000), ctena?.souhrn?.prodejQr)
+        assertEquals(Halere(0), ctena?.rozdilHotovosti) // QR část do hotovosti nepatří
+        assertEquals(UzaverkaVysledek.Ok(null), c.uzaverky.podleId(u.id + 1))
+    }
+
+    @OptIn(JenProTesty::class)
+    @Test
+    fun podleIdVJenOvereniJeJenCteni() = sCore { adresar ->
+        val c = jadro(adresar, rezim = RezimDb.JEN_OVERENI)
+        assertEquals(UzaverkaVysledek.Ok(null), c.uzaverky.podleId(1))
+        assertEquals(UzaverkaVysledek.JenOvereni, c.uzaverky.uzavri(TestovaciTovarny.navrhUzaverky(), null, null))
+    }
+
+    @OptIn(JenProTesty::class)
+    @Test
+    fun navrhZTovarnySkutecneCoreOdmitne() = sCore { adresar ->
+        val c = jadro(adresar)
+        assertEquals(UzaverkaVysledek.Neaktualni, c.uzaverky.uzavri(TestovaciTovarny.navrhUzaverky(), null, null))
+        assertEquals(0L, c.driver.dotazLong("SELECT count(*) FROM uzaverka"))
+    }
+
+    @OptIn(JenProTesty::class)
+    @Test
+    fun ocekavanaHotovostOdpovidaRozdilu() {
+        val r = Random(40)
+        repeat(200) {
+            val prodej = r.nextLong(0, 10_000_000)
+            val storno = -r.nextLong(0, 1_000_000)
+            val pocatek = r.nextLong(0, 1_000_000)
+            val konec = r.nextLong(0, 10_000_000)
+            val s = TestovaciTovarny.souhrnTrzeb(
+                prodejHotove = Halere(prodej),
+                prodejQr = Halere(r.nextLong(0, 1_000_000)),
+                stornoHotove = Halere(storno),
+                stornoPrevod = Halere(-r.nextLong(0, 1_000_000)),
+            )
+            assertEquals(Halere(pocatek + prodej + storno), s.ocekavanaHotovost(Halere(pocatek)))
+            val u = TestovaciTovarny.uzaverka(
+                souhrn = s,
+                hotovostPocatek = Halere(pocatek),
+                hotovostKonec = Halere(konec),
+            )
+            assertEquals(Halere(konec - (pocatek + prodej + storno)), u.rozdilHotovosti)
+        }
     }
 
     @Test

@@ -264,7 +264,7 @@ interface NastaveniProdeje { val vychoziPopis: String }
 ┌──────────────────────────────────────┐
 │ TEST – PLAYGROUND  (jen debug)       │
 ├──────────────────────────────────────┤
-│ Stánková pokladna      ● Vše přijato │  chip → Stav EET; ⚙ Nastavení
+│ Stánková pokladna      ● Vše přijato │  chip → Stav EET; ☰ menu (`40` kap. 2)
 │ ⚠ Pruh jen při potřebě (kap. 2.2–2.7)│
 │ Poslední tržba 2710000123 · 14:32 ›  │  po restartu / dohledání
 │ Med květový 500 g   2 × 180   360 Kč │

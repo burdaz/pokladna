@@ -1648,7 +1648,9 @@ Samostatná DB pro každé prostředí + `trzba.prostredi` + triggery.
 |---|---|---|
 | `debug` | playground, `PLNY` | jen PG; produkční zálohu nelze obnovit |
 | `release` | produkce, `PLNY` | jen produkce |
-| `release` + vývojářský režim (dočasný) | navíc playground `JEN_OVERENI`: konfigurace, certifikát, ověřovací zprávy, žádný prodej | ověřovací zprávy na PG |
+| `release`, proces `:zkouska` (zkušební režim, `45`) | playground, `PLNY`, vlastní adresář; smí prodávat | **nic**, odesílač ani klíč v procesu nejsou |
+
+Vývojářský režim (`JEN_OVERENI`) je od 19. 12. 2026 zrušený, hodnota ve schématu zůstává nevyužitá.
 
 **Brána B-2 (`19` kap. 3.7):** konstanta `OVERENI_PODPISU_ODPOVEDI` je do fáze 5 `false`. `posliSoap(PRODUKCE)` pak hází `IllegalStateException` a aktivace produkční DB končí blokací `PROSTREDI_NEPOVOLENO`. Brána platí i pro ověřovací mód (O14 v `20`): v release nejde do fáze 5 ani test spojení v onboardingu, první produkční odpověď (a test spojení) lze ověřit až po přepnutí brány.
 
@@ -1809,7 +1811,7 @@ Hodiny, odesílač, trezor, poskytovatel certifikátu a „platforma“ (dostupn
 | R19 | iOS Keychain | `AfterFirstUnlockThisDeviceOnly`, `KlicDocasneNedostupny`, ochrana souborů. V3 mění způsob zjištění dostupnosti (sonda místo `isProtectedDataAvailable`, N-1) | – | **SCHVÁLENO autorem 12. 12. 2026** (oprava v3 k informaci) |
 | R20 | SOAP Fault | Server → dočasná, Client → odmítnuto | – | **SCHVÁLENO autorem 12. 12. 2026** |
 | R21 | Start fáze 2 | hned (PR 1, 2, 2b) s výjimkou z brány | – | **SCHVÁLENO autorem 12. 12. 2026** |
-| R22 | Vývojářský režim v release | dočasný, `JEN_OVERENI`, endpoint z `EetEnvironment` | – | **SCHVÁLENO autorem 12. 12. 2026** |
+| R22 | Zkušební režim v release (dříve vývojářský režim) | oddělený proces, DB PG/`PLNY`, nic neodesílá ani nepodepisuje, jen ruční zapnutí (`45`) | dočasný vývojářský režim `JEN_OVERENI` (schváleno 12. 12. 2026, zrušeno) | **ZMĚNĚNO autorem 19. 12. 2026** |
 | R23 | Záloha | v1 nešifrovaná s upozorněním, systémový výběr nebo sdílení, heslo ve v1.x | – | **SCHVÁLENO autorem 12. 12. 2026** |
 | R24 | `prvni_zaslani` po lokální chybě | `true` | – | **SCHVÁLENO autorem 12. 12. 2026** |
 | R25 | Produkční záloha do `debug` | zakázat | – | **SCHVÁLENO autorem 12. 12. 2026** |

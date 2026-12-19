@@ -96,8 +96,11 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [x] (16. 12. 2026, #84, #96, #98, #99) UI 4c-2 – hotové části návrhu `36` (v3, schváleno 16. 12. 2026): U1 Nastavit čas a předvolby max. 2 řady (#84), U2b potvrzení času bez PINu – obsluha opíše dnešní datum, karta času, R7 (#96), REQ-U10 brána B-2 v prodeji, stráž `zrusQr`, `zkusZapsatZnacku`, továrna `volbaZ` (#98), U10 produkční onboarding – volba Z, dialog klonu, test ověřovacím módem (#99). Základ pro ně: C0 `overCas`, zaokrouhlení, `prepocteno` (#90), C4 test spojení `overSpojeni` (#95), úprava předvoleb (#87), zámek na výšku (#86). **Zbývá ověřit:** PRODUKCE onboarding (klon, K1) na reálném zařízení s produkčním certifikátem
 - [ ] **U3 historie** a **U4 storno** (UI 4c-2, běží; navazuje C2 historie `38` a core; storno bez PINu s potvrzením dialogem)
 - [ ] **U5 účtenka na žádost** v UI (model a PDF hotové v #73, evidence `EvidenceUctenek` #81): zobrazení, sdílení PDF, výchozí popis sortimentu, kopie
-- [ ] **UI uzávěrka a export** (core hotové v #89: uzávěrka, export CSV, roční připomenutí): obrazovky, sdílení souboru, připomenutí
+- [x] **UI uzávěrka, UZ1** (19. 12. 2026, `40` kap. 3; core hotové v #89): menu ☰ na Prodeji, uzavření směny s hotovostí, přehled dne, seznam a detail uzávěrek
+- [ ] **UI export CSV, EX1a** (`40` kap. 4): uložení, zpětné ověření, sdílení i e-mailem
+- [ ] Připomenutí ročního exportu a export uzávěrek, EX1b (`40` kap. 5)
 - [ ] **PR D záloha a obnova** (`35`): záloha nešifrovaná, verzovaný formát, obnova jako nedůvěryhodný vstup; navazuje roční mazání (odloženo s PR D)
+- [ ] **Nastavení: výměna certifikátu → údaje pokladny → oznámení** (`44`, schváleno 19. 12. 2026, tři PR): výměna certifikátu hotová v kódu, čeká na PR; pak oprava jednotky a ID pokladny, pak žádost o `POST_NOTIFICATIONS`
 - [ ] **REQ 22 kombinovaná platba** (hotově + QR; zrušení po převzetí hotovosti podle `25` kap. 5.3 T2b)
 - [ ] **C2 historie** (`38`) a **C3-REQ23 vratka bez vazby**: varování nad nastavitelnou částkou (výchozí 1 000 Kč) – běží
 
@@ -107,7 +110,7 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [ ] Potvrzovací obrazovka se živým stavem EET, indikátor fronty
 - [ ] Historie, detail, storno (PIN); ruční i hromadné zařazení odmítnutých tržeb zpět do fronty (`znovuZaraditVse`, R29, `16` kap. 5.3); upozornění „FS tržbu opakovaně nezpracoval“ u opakované chyby 8 s nabídkou postupu podle `26` D1 (D3)
 - [ ] Účtenka na žádost: model, renderer rastr (tisk BLE) + PDF (sdílení/e-mail) + zobrazení na displeji, výchozí popis sortimentu, kopie
-- [ ] Uzávěrka
+- [x] Uzávěrka (UZ1, 19. 12. 2026)
 - [ ] Schéma v1 doplnit o `predvolba`, `vydana_uctenka`, `uzaverka` (v1 zatím nezmrazená, R12; `16` kap. 4.4) – **návrh `35` v1.2 schválen 15. 12. 2026 (Q1–Q7 A)**: PR A schéma (#76, + `export_dat`) **hotovo**, PR B předvolby a `EvidenceUctenek` nad DB **hotovo (#81, 15.–16. 12. 2026)**, PR C uzávěrka (směnová), export CSV (jeden soubor) a roční připomenutí **hotovo (#89, 16. 12. 2026; UI zbývá)**, PR D roční mazání (odloženo se zálohou a obnovou; audit se nikdy nemaže). PR A musí do `main` před PR 7b
 - [ ] Roční připomenutí exportu, ruční mazání jen potvrzených tržeb z let před aktuálním, po exportu a potvrzení v UI. Snímek `idC = max(rowid)` u potvrzení času (`25` kap. 4.5) předpokládá stabilní `rowid` `cislo_dokladu`: roční mazání, obnova ze zálohy ani `VACUUM`/`VACUUM INTO` ho nesmí rozbít (po takové operaci zapsat nové potvrzení se snímkem, nebo přejít na stabilní pořadový sloupec); `db_info_instalace_audit` u `OBNOVA_ZALOHY` svázat s časem obnovy
 - [ ] Export CSV (UTF-8 BOM, `;`, neutralizace vzorců `=`, `+`, `-`, `@`; včetně propadlých čísel a přechodů Z jako doklad logické řady, `26` D6), záloha a obnova (nešifrovaná s rozšířeným upozorněním, verzovaný formát, bez klíče; obnova jako nedůvěryhodný vstup podle `16` kap. 6.6.2)

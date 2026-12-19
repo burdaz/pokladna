@@ -64,9 +64,9 @@ Stav 14. 12. 2026. **Rejstřík, ne zdroj pravdy.** Výklad nejasností a rozhod
 - Na playgroundu POK končí `-ff`, odpověď `test="true"`, POK není platný; v produkci `test` chybí → `01` kap. 5.1, 5.3, `02` kap. 1.1
 - Testovací `.p12` pro playground (sdílené EIČ, platnost do 14. 5. 2027) → `02` kap. 4.3
 - `debug` = playground, `release` = produkce; tržba se nikdy neodešle do jiného prostředí, než ve kterém vznikla; každé prostředí má vlastní DB (R1) → `13` bod 3, `16` kap. 7
-- Release + dočasný vývojářský režim = playground jen ověřovací zprávy (`JEN_OVERENI`), žádný prodej (R22) → `13` bod 3, `16` kap. 7
+- Zkušební režim v release (R22, realizuje se) = oddělený proces, vlastní DB PG/`PLNY`, prodej bez certifikátu, **nic se neodesílá ani nepodepisuje** → `45`, `13` bod 3, `16` kap. 7
 - Prostředí certifikátu podle vydavatele (otisk rootu/SubCA z řetězce `.p12`), OID jen doplňkově; produkční OID neověřené (O8) → `02` kap. 2.1–2.2, `16` kap. 5.10
-- Pojistka prostředí (vrstva 0, `27`): typ binárky × ID aplikace; blokace = žádná evidence ani doslání, lhůta 48 h běží; release + vývojářský režim jen PG/`JEN_OVERENI` (`PovolenaDb`, R22) → `27`, `16` kap. 7
+- Pojistka prostředí (vrstva 0, `27`): typ binárky × ID aplikace; blokace = žádná evidence ani doslání, lhůta 48 h běží; každý proces smí jedinou DB (`PovolenaDb`, R22) → `27`, `45`, `16` kap. 7
 - Číslo zařízení Z v `porad_cis`: 0 = playground, 1–9 = produkce (R8) → `06` kap. 6, `16` kap. 6.1
 
 ## 7. Storno
