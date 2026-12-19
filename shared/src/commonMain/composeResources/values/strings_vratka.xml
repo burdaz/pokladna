@@ -47,12 +47,12 @@
     <string name="vratka_err_device">Zařízení čeká na rozhodnutí, vratku nelze dokončit.</string>
     <string name="vratka_err_keystore">Úložiště klíčů je nedostupné, vratku nelze dokončit.</string>
     <string name="vratka_err_restart">Řada dokladů se musí restartovat, vratku nelze dokončit.</string>
-    <string name="vratka_err_exhausted">Řada dokladů je vyčerpaná, vratku nelze dokončit. Pošlete log podpoře.</string>
+    <string name="vratka_err_exhausted">Řada dokladů je vyčerpaná, vratku nelze dokončit. Nahlaste chybu (Nastavení › O aplikaci).</string>
     <string name="vratka_err_not_configured">Pokladna není nastavená.</string>
     <string name="vratka_err_verify_only">Tato databáze slouží jen k ověření spojení, tržby se neevidují.</string>
     <string name="vratka_err_db">Databáze není dostupná. Vratka se neuložila.</string>
     <string name="vratka_err_generic">Něco se nepovedlo, vratka nevznikla. Zkuste to znovu.</string>
-    <string name="vratka_err_program">Vratka nevznikla, chyba programu. Pošlete log podpoře.</string>
+    <string name="vratka_err_program">Vratka nevznikla, chyba programu. Nahlaste ji (Nastavení › O aplikaci).</string>
     <!-- uloženo jinde a nejasný výsledek -->
     <string name="vratka_saved_title">Vratka uložena</string>
     <string name="vratka_saved_text">Vratka už vznikla. Otevřete její potvrzení.</string>

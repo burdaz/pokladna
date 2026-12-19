@@ -40,19 +40,19 @@
     <string name="storno_err_over">Částka je vyšší než zbývá vrátit. Obnovte Detail a zadejte menší částku.</string>
     <string name="storno_err_amount">Částka je mimo povolený rozsah.</string>
     <string name="storno_err_supplement">Zaokrouhlení u tohoto storna nejde použít. Zadejte celé Kč, nebo vraťte převodem.</string>
-    <string name="storno_err_sum">Součet položek nesouhlasí s částkou storna. Pošlete log podpoře.</string>
-    <string name="storno_err_invalid_input">Údaje storna nejsou platné. Pošlete log podpoře.</string>
+    <string name="storno_err_sum">Součet položek nesouhlasí s částkou storna. Nahlaste chybu (Nastavení › O aplikaci).</string>
+    <string name="storno_err_invalid_input">Údaje storna nejsou platné. Nahlaste chybu (Nastavení › O aplikaci).</string>
     <string name="storno_err_data">Zkontrolujte údaje pokladny.</string>
     <string name="storno_err_device">Zařízení čeká na rozhodnutí, storno nelze dokončit.</string>
     <string name="storno_err_keystore">Úložiště klíčů je nedostupné, storno nelze dokončit.</string>
     <string name="storno_err_time">Zkontrolujte datum a čas telefonu (nastavte automatický čas).</string>
     <string name="storno_err_restart">Řada dokladů se musí restartovat, storno nelze dokončit.</string>
-    <string name="storno_err_exhausted">Řada dokladů je vyčerpaná, storno nelze dokončit. Pošlete log podpoře.</string>
+    <string name="storno_err_exhausted">Řada dokladů je vyčerpaná, storno nelze dokončit. Nahlaste chybu (Nastavení › O aplikaci).</string>
     <string name="storno_err_not_configured">Pokladna není nastavená.</string>
     <string name="storno_err_verify_only">Tato databáze slouží jen k ověření spojení, tržby se neevidují.</string>
     <string name="storno_err_db">Databáze není dostupná. Storno se neuložilo.</string>
     <string name="storno_err_generic">Něco se nepovedlo, storno nevzniklo. Zkuste to znovu.</string>
-    <string name="storno_err_program">Storno nevzniklo, chyba programu. Pošlete log podpoře.</string>
+    <string name="storno_err_program">Storno nevzniklo, chyba programu. Nahlaste ji (Nastavení › O aplikaci).</string>
     <string name="storno_time_note">Storno nebylo provedeno. Po vyřešení času ho zadejte znovu.</string>
 
     <!-- storno spuštěné jinde (po návratu na obrazovku) -->

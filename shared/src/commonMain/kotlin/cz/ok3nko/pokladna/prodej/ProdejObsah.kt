@@ -45,6 +45,7 @@ import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.jadro.KartaProdeje
 import cz.ok3nko.pokladna.jadro.StavProdeje
 import cz.ok3nko.pokladna.jadro.TypOperace
+import cz.ok3nko.pokladna.oaplikaci.NahlasitChybuTlacitko
 import cz.ok3nko.pokladna.predvolby.Predvolba
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.card_onboarding_action
@@ -351,7 +352,10 @@ private fun KartaPripravenosti(
     val (titulek, text) = textyKarty(karta)
     KartaBlokace(titulek = stringResource(titulek), text = stringResource(text)) {
         when (karta) {
-            KartaProdeje.DB_NEDOSTUPNA, KartaProdeje.PROSTREDI_NEPOVOLENO -> SdiletLogTlacitko()
+            KartaProdeje.DB_NEDOSTUPNA, KartaProdeje.PROSTREDI_NEPOVOLENO -> {
+                NahlasitChybuTlacitko()
+                SdiletLogTlacitko()
+            }
 
             KartaProdeje.ONBOARDING -> PrimaryActionButton(
                 text = stringResource(Res.string.card_onboarding_action),

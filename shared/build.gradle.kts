@@ -98,3 +98,16 @@ compose.resources {
 dependencies {
     androidRuntimeClasspath(libs.compose.uiTooling)
 }
+
+// PribaleneTextyTest porovnává přibalené texty s originály v kořeni; bez těchto vstupů by po jejich změně platil
+// starý výsledek z cache
+tasks.withType<Test>().configureEach {
+    inputs.files(
+        layout.projectDirectory.files(
+            "../PRIVACY.md",
+            "../LICENSE",
+            "../gradle/libs.versions.toml",
+            "src/commonMain/composeResources/files",
+        ),
+    ).withPropertyName("pribaleneTexty").withPathSensitivity(PathSensitivity.RELATIVE)
+}
