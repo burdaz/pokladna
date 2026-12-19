@@ -161,7 +161,7 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
         (a[NSFileSystemFreeSize] as NSNumber).longLongValue
     }
 
-    override fun ochranSnimek(n: NazevSouboru.Smazatelny.SnimekTmp) = sChybou { e ->
+    override fun ochranSnimek(n: NazevSouboru.Smazatelny.CilVacuum) = sChybou { e ->
         fm.setAttributes(
             mapOf<Any?, Any?>(NSFileProtectionKey to NSFileProtectionCompleteUntilFirstUserAuthentication),
             ofItemAtPath = cesta(n),
@@ -169,7 +169,7 @@ internal class UpravySouboruIos(private val adresar: String) : UpravySouboruDb {
         )
     }
 
-    override fun cestaProSqlite(n: NazevSouboru.Smazatelny.SnimekTmp): String = cesta(n)
+    override fun cestaProSqlite(n: NazevSouboru.Smazatelny.CilVacuum): String = cesta(n)
 
     // attributesOfItemAtPath koncový odkaz nenásleduje (lstat)
     override fun velikostRegularniho(n: NazevSouboru): Long? = memScoped {
