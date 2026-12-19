@@ -23,10 +23,10 @@ fun CertifikatRoute(
     val cert by viewModel.stav.collectAsStateWithLifecycle()
     val aktivni by viewModel.aktivni.collectAsStateWithLifecycle()
     val stavTestu by test.stav.collectAsStateWithLifecycle()
-    val (soubor, vybratSoubor) = rememberVyberP12()
-    // návrat z Údajů pokladny: skutečný certifikát z DB, starý výsledek testu ani chyba EIČ neplatí
+    val (soubor, vybratSoubor) = rememberVyberP12(onVybrano = viewModel::zahod)
+    // návrat (i z Údajů pokladny): skutečný certifikát z DB, starý výsledek testu neplatí
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        viewModel.poNavratu()
+        viewModel.nactiAktivni()
         test.vynuluj()
     }
     val jineEic = cert.chyba == ChybaCertifikatu.JINE_EIC
@@ -41,7 +41,10 @@ fun CertifikatRoute(
             onPotvrditVymenu = viewModel::potvrdVymenu,
             onPotvrditVarovani = viewModel::potvrdVarovani,
             onZrusitDialog = viewModel::zrusDialog,
-            onUdajePokladny = onUdajePokladny,
+            onUdajePokladny = {
+                viewModel.zapomenJineEic()
+                onUdajePokladny()
+            },
         )
     }
     // „Certifikát“ z výsledku testu: zpět na formulář, výsledek testu patřil předchozímu certifikátu

@@ -161,15 +161,8 @@ fun OnboardingObsah(
         verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
         val titulek = if (oprava) {
-            stringResource(
-                if (krok ==
-                    KrokOnboardingu.CERTIFIKAT
-                ) {
-                    Res.string.onb_cert_title
-                } else {
-                    Res.string.onb_data_title
-                },
-            )
+            // certifikát má mimo onboarding vlastní obrazovku (docs/44), takže oprava = údaje pokladny
+            stringResource(Res.string.onb_data_title)
         } else {
             stringResource(Res.string.onb_step, krok.ordinal + 1, POCET_KROKU_ONBOARDINGU)
         }

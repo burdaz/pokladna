@@ -34,13 +34,17 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Údaje načteného certifikátu k zobrazení (jen UI, nikdy log). */
-data class PopisCertifikatu(val eic: String?, val platnyDo: Long)
+data class PopisCertifikatu(val eic: String?, val platnyDo: Long) {
+    /** `toString` bez EIČ. */
+    override fun toString(): String = "PopisCertifikatu(platnyDo=$platnyDo)"
+}
 
 /** Posouzení načteného `.p12`: [produkcni] = shoda s PRODUKCÍ (v debug se hned zavře). */
 class PosudekP12(val produkcni: Boolean, val popis: PopisCertifikatu?)
@@ -209,8 +213,11 @@ class CertifikatViewModel internal constructor(
         _stav.update { it.copy(prace = true, chyba = null, dialog = null, vymena = false) }
         prace = viewModelScope.launch {
             val v = try {
-                j.certifikaty.importuj(p12, potvrzena)
+                // potvrzená výměna se po odchodu z obrazovky (gesto zpět na iOS) dokončí, ne přeruší v půlce
+                withContext(NonCancellable) { j.certifikaty.importuj(p12, potvrzena) }
             } catch (e: CancellationException) {
+                // obrazovka mezitím skončila: `.p12` zavírá až dokončený import (viz [onCleared])
+                zavriCekajici()
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
                 ImportVysledek.Chyba(e::class.simpleName ?: "Vyjimka")
@@ -241,21 +248,18 @@ class CertifikatViewModel internal constructor(
         if (_stav.value.vymena) aktivuj()
     }
 
-    /** Návrat na obrazovku: znovu načte aktivní certifikát; po opravě údajů pokladny už neplatí chyba EIČ. */
-    fun poNavratu() {
+    /** Obsluha odchází opravit údaje pokladny: hláška o jiném EIČ po návratu už neplatí. */
+    fun zapomenJineEic() {
         _stav.update { if (it.chyba == ChybaCertifikatu.JINE_EIC) it.copy(chyba = null) else it }
-        nactiAktivni()
     }
 
-    private fun nactiAktivni() {
+    /** Načte aktivní certifikát z DB; volá se při každém zobrazení obrazovky a po každém výsledku importu. */
+    fun nactiAktivni() {
         cteniAktivniho?.cancel()
-        val j = (zdroj.stav.value as? StavJadra.Otevreno)?.jadro
-        if (j == null) {
-            _aktivni.value = AktivniCertifikat.Nedostupny
-            return
-        }
         cteniAktivniho = viewModelScope.launch {
-            _aktivni.value = when (val v = j.certifikaty.aktivni()) {
+            // obnova procesu otevře obrazovku dřív než DB: počkat, ne hlásit chybu čtení
+            val s = zdroj.stav.first { it != StavJadra.Neotevreno && it != StavJadra.Otevira }
+            _aktivni.value = when (val v = (s as? StavJadra.Otevreno)?.jadro?.certifikaty?.aktivni()) {
                 is ProdejVysledek.Ok -> v.hodnota?.let {
                     AktivniCertifikat.Je(it.eic, it.platnyOd, it.platnyDo, platnost(it.platnyDo, ted()))
                 } ?: AktivniCertifikat.Zadny
@@ -263,6 +267,18 @@ class CertifikatViewModel internal constructor(
                 else -> AktivniCertifikat.Nedostupny
             }
         }
+    }
+
+    /**
+     * Jiné EIČ než u založené pokladny se nepotvrzuje (docs/44 kap. 4, Q1 A); `core` varování bez pokladny nevydá,
+     * první nastavení se tedy nezastaví. K potvrzení zůstává certifikát bez EIČ v CN a certifikát se stejným EIČ,
+     * jaké má aktivní: po změně EIČ jím poplatník smí podepisovat, dokud nemá nový (docs/02 kap. 2.3), a ztracený
+     * klíč musí jít obnovit.
+     */
+    private fun zakazatJineEic(varovani: Set<VarovaniCertifikatu>): Boolean {
+        val eic = _stav.value.nacteny?.eic ?: return false
+        return VarovaniCertifikatu.EIC_JINY_NEZ_POKLADNA in varovani &&
+            eic != (_aktivni.value as? AktivniCertifikat.Je)?.eic
     }
 
     /** Obsluha potvrdila varování z dialogu; import se opakuje s jejich sjednocením. */
@@ -284,7 +300,8 @@ class CertifikatViewModel internal constructor(
     }
 
     override fun onCleared() {
-        zavriCekajici()
+        // běžící import `.p12` ještě potřebuje; zavře ho sám po dokončení
+        if (!_stav.value.uklada) zavriCekajici()
         super.onCleared()
     }
 
@@ -334,11 +351,7 @@ class CertifikatViewModel internal constructor(
                 _stav.value = CertifikatUiState(aktivovano = true, aktivovanoInfo = v.info, zmena = v.zmena)
             }
 
-            // Jiné EIČ než u založené pokladny se nepotvrzuje (docs/44 kap. 4, Q1 A); `core` varování bez pokladny
-            // nevydá, první nastavení se tedy nezastaví. Certifikát bez EIČ v CN zůstává u potvrzení.
-            is ImportVysledek.VyzadujePotvrzeni -> if (
-                VarovaniCertifikatu.EIC_JINY_NEZ_POKLADNA in v.varovani && _stav.value.nacteny?.eic != null
-            ) {
+            is ImportVysledek.VyzadujePotvrzeni -> if (zakazatJineEic(v.varovani)) {
                 konecSChybou(ChybaCertifikatu.JINE_EIC)
             } else {
                 spustCasovac()

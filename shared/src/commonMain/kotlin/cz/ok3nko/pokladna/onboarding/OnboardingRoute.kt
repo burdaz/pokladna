@@ -28,7 +28,7 @@ fun OnboardingRoute(
 ) {
     val stav by viewModel.stav.collectAsStateWithLifecycle()
     val cert by certVm.stav.collectAsStateWithLifecycle()
-    val (soubor, vybratSoubor) = rememberVyberP12()
+    val (soubor, vybratSoubor) = rememberVyberP12(onVybrano = certVm::zahod)
     val jineEic = cert.chyba == ChybaCertifikatu.JINE_EIC
     LaunchedEffect(cert.aktivovano, jineEic) { if (cert.aktivovano || jineEic) soubor.zahod() }
     LaunchedEffect(krok) { if (krok == KrokOnboardingu.UDAJE) viewModel.nactiUdaje() }

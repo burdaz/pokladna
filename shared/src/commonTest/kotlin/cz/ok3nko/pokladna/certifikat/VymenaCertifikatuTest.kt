@@ -2,6 +2,7 @@
 
 package cz.ok3nko.pokladna.certifikat
 
+import androidx.lifecycle.ViewModelStore
 import cz.ok3nko.eet.certifikat.VarovaniCertifikatu
 import cz.ok3nko.eet.crypto.NactenyP12
 import cz.ok3nko.eet.crypto.TestovaciApiEet
@@ -11,7 +12,9 @@ import cz.ok3nko.pokladna.core.konfigurace.InfoCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.ZmenaCertifikatu
 import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
+import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.testVm
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -53,7 +56,7 @@ class VymenaCertifikatuTest {
             zavri = { s.zavrenych++ },
             ted = { TED },
         )
-        s.vm.poNavratu()
+        s.vm.nactiAktivni()
         return s
     }
 
@@ -69,14 +72,15 @@ class VymenaCertifikatuTest {
         val mez = TED + CertifikatViewModel.BRZY_VYPRSI_S
         assertEquals(PlatnostCertifikatu.BRZY_VYPRSI, CertifikatViewModel.platnost(mez - 1, TED))
         assertEquals(PlatnostCertifikatu.PLATI, CertifikatViewModel.platnost(mez, TED))
-        assertFalse(EIC in s.vm.aktivni.value.toString(), "toString bez EIČ")
+        s.nacti()
+        assertFalse(EIC in "${s.vm.aktivni.value} ${s.stav}", "toString bez EIČ")
     }
 
     @Test
     fun nedostupnaDbImportuNebrani() = testVm {
         val s = sestav()
         s.jadro.certifikaty.aktivniNedostupny = true
-        s.vm.poNavratu()
+        s.vm.nactiAktivni()
         assertEquals(AktivniCertifikat.Nedostupny, s.vm.aktivni.value)
         s.nacti()
         s.vm.vymen()
@@ -135,10 +139,109 @@ class VymenaCertifikatuTest {
         assertFalse(s.vm.drziP12)
     }
 
+    /** Po změně EIČ pokladny jde dosavadní certifikát nahrát znovu (ztracený klíč), dokud poplatník nemá nový. */
+    @Test
+    fun eicShodneSAktivnimJdePotvrdit() = testVm {
+        val s = sestav(popis = PopisCertifikatu(EIC, TED + ROK))
+        val jine = setOf(VarovaniCertifikatu.EIC_JINY_NEZ_POKLADNA)
+        s.jadro.certifikaty.vysledky += ImportVysledek.VyzadujePotvrzeni(jine)
+        s.jadro.certifikaty.vysledky += ImportVysledek.Aktivovan(1, ZmenaCertifikatu.KLIC_OBNOVEN, emptySet())
+        s.nacti()
+        s.vm.vymen()
+        s.vm.potvrdVymenu()
+        assertEquals(jine, s.stav.dialog?.varovani)
+        s.vm.potvrdVarovani()
+        assertEquals(ZmenaCertifikatu.KLIC_OBNOVEN, s.stav.zmena)
+    }
+
+    /** Během ukládání nic dalšího nezačne a nic se nezahodí; po dokončení je vidět nový certifikát. */
+    @Test
+    fun behemUkladaniNejdeNicSpustit() = testVm {
+        val s = sestav()
+        val brana = CompletableDeferred<Unit>()
+        s.jadro.certifikaty.brana = brana
+        s.nacti()
+        s.vm.vymen()
+        s.vm.potvrdVymenu()
+        assertTrue(s.stav.uklada)
+        s.vm.vymen()
+        s.vm.potvrdVymenu()
+        s.vm.aktivuj()
+        s.vm.zahod()
+        val heslo = "y".toCharArray()
+        s.vm.nacti(byteArrayOf(8), heslo)
+        assertEquals('\u0000', heslo.single())
+        s.vm.nactiAktivni() // návrat na obrazovku stav ukládání nemění
+        testScheduler.advanceTimeBy(CertifikatViewModel.PLATNOST_P12_MS + 1)
+        assertTrue(s.stav.uklada)
+        assertEquals(1, s.importu)
+        assertEquals(0, s.zavrenych)
+        s.jadro.certifikaty.aktivniInfo = info(TED + 2 * ROK, id = 2)
+        brana.complete(Unit)
+        assertTrue(s.stav.aktivovano)
+        assertEquals(1, s.zavrenych)
+        assertEquals(TED + 2 * ROK, assertIs<AktivniCertifikat.Je>(s.vm.aktivni.value).platnyDo)
+    }
+
+    /** Odchod během ukládání: import se dokončí a `.p12` se zavře až po něm, právě jednou. */
+    @Test
+    fun odchodBehemUkladaniImportDokonci() = testVm {
+        val s = sestav()
+        val brana = CompletableDeferred<Unit>()
+        s.jadro.certifikaty.brana = brana
+        s.nacti()
+        s.vm.vymen()
+        s.vm.potvrdVymenu()
+        val sklad = ViewModelStore().apply { put("vm", s.vm) }
+        sklad.clear()
+        assertEquals(0, s.zavrenych, "import .p12 ještě potřebuje")
+        assertEquals(0, s.jadro.certifikaty.dokoncenych)
+        brana.complete(Unit)
+        assertEquals(1, s.jadro.certifikaty.dokoncenych)
+        assertEquals(1, s.zavrenych)
+        assertFalse(s.vm.drziP12)
+    }
+
+    /** Obnova procesu: obrazovka se otevře dřív než DB. */
+    @Test
+    fun cekaNaOtevreniDb() = testVm {
+        val jadro = FakeJadro()
+        jadro.certifikaty.aktivniInfo = info()
+        val zdroj = FakeZdroj(StavJadra.Neotevreno)
+        val vm = CertifikatViewModel(
+            zdroj = zdroj,
+            jeLadici = false,
+            nactiP12 = { _, _ -> error("nenačítá se") },
+            posud = { _, _ -> error("neposuzuje se") },
+            io = UnconfinedTestDispatcher(testScheduler),
+            ted = { TED },
+        )
+        vm.nactiAktivni()
+        zdroj.stavFlow.value = StavJadra.Otevira
+        assertEquals(AktivniCertifikat.Nacita, vm.aktivni.value)
+        zdroj.stavFlow.value = StavJadra.Otevreno(jadro)
+        assertIs<AktivniCertifikat.Je>(vm.aktivni.value)
+        zdroj.stavFlow.value = StavJadra.ZadnaDb()
+        vm.nactiAktivni()
+        assertEquals(AktivniCertifikat.Nedostupny, vm.aktivni.value)
+    }
+
+    /** Nový výběr souboru zahodí dříve načtený `.p12` (volá `rememberVyberP12`), jinak by se uložil jiný soubor. */
+    @Test
+    fun novyVyberSouboruZahodiNacteny() = testVm {
+        val s = sestav()
+        s.nacti()
+        s.vm.zahod()
+        s.vm.vymen()
+        assertFalse(s.stav.vymena)
+        assertNull(s.stav.nacteny)
+        assertEquals(1, s.zavrenych)
+    }
+
     /** Q1 A: jiné EIČ se nepotvrzuje; po opravě údajů pokladny projde tentýž postup bez restartu. */
     @Test
     fun jineEicZakazanoPoOpraveUdajuProjde() = testVm {
-        val s = sestav()
+        val s = sestav(popis = PopisCertifikatu("CZ87654321", TED + 2 * ROK))
         val jine = setOf(VarovaniCertifikatu.EIC_JINY_NEZ_POKLADNA, VarovaniCertifikatu.EIC_FRONTA_JINY)
         s.jadro.certifikaty.vysledky += ImportVysledek.VyzadujePotvrzeni(jine, 2)
         s.nacti()
@@ -152,7 +255,9 @@ class VymenaCertifikatuTest {
         assertEquals(1, s.importu, "bez nového načtení se už nic neimportuje")
         assertIs<AktivniCertifikat.Je>(s.vm.aktivni.value) // starý zůstává
 
-        s.vm.poNavratu()
+        s.vm.nactiAktivni() // zhasnutí displeje nebo přepnutí aplikace hlášku nesmaže
+        assertEquals(ChybaCertifikatu.JINE_EIC, s.stav.chyba)
+        s.vm.zapomenJineEic()
         assertNull(s.stav.chyba)
         // čekající tržby se starým EIČ dál jdou potvrdit
         val fronta = setOf(VarovaniCertifikatu.EIC_FRONTA_JINY)

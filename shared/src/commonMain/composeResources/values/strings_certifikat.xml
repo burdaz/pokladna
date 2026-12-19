@@ -11,8 +11,9 @@
     <string name="cert_current_soon">Certifikát brzy vyprší. Vytvořte si nový na portálu MOJE daně a nahrajte ho sem.</string>
     <string name="cert_current_expired">Certifikát vypršel. Tržby se do FS neodešlou, dokud nenahrajete platný.</string>
     <string name="cert_new_title">Nový certifikát</string>
-    <string name="cert_new_text">Vyberte soubor .p12 a zadejte heslo. Dosavadní certifikát platí, dokud výměnu nepotvrdíte.</string>
-    <string name="cert_leaked_note">Dostal-li se soubor k někomu cizímu, zneplatněte starý certifikát na portálu MOJE daně. Výměna v aplikaci ho nezneplatní.</string>
+    <string name="cert_new_text">Vyberte soubor .p12 a zadejte heslo.</string>
+    <string name="cert_new_text_replace">Vyberte soubor .p12 a zadejte heslo. Dosavadní certifikát se používá, dokud výměnu nepotvrdíte.</string>
+    <string name="cert_leaked_note">Dostal-li se soubor k někomu cizímu, nahrajte nový certifikát a starý pak hned zneplatněte na portálu MOJE daně. Přestane platit ve všech telefonech, které ho používají. Výměna v aplikaci ho nezneplatní.</string>
     <string name="cert_replace">VYMĚNIT CERTIFIKÁT</string>
     <string name="cert_save">ULOŽIT CERTIFIKÁT</string>
     <string name="cert_saving">Ukládám certifikát…</string>

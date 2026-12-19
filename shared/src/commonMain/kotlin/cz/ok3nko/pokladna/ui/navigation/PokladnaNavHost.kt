@@ -112,7 +112,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                     pocetKroku = POCET_KROKU_ONBOARDINGU,
                     onZpet = zpet,
                     onUdajePokladny = { navController.naOpravuZTestu(KrokOnboardingu.UDAJE) },
-                    onCertifikat = { navController.naOpravuZTestu(KrokOnboardingu.CERTIFIKAT) },
+                    onCertifikat = { navController.navigate(Certifikat) { launchSingleTop = true } },
                     onDokoncit = { navController.naProdej() },
                 )
 

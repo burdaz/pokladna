@@ -47,21 +47,29 @@ Nastavení › **Certifikát** („Platnost a výměna“) → nová trasa `Cert
 
 **Audit:** beze změny, `CERTIFIKAT_IMPORT` a `CERTIFIKAT_AKTIVACE` v téže transakci (bez EIČ, aliasu a subjektu). Zrušené a odmítnuté importy se do DB nezapisují.
 
-**Nový certifikát FS odmítne (kód 4):** tržby čekají, prodej běží dál. Náprava je import správného nebo dosavadního `.p12`; proto věta o ponechání souboru v dialogu.
+**Nový certifikát FS odmítne (kód 4):** tržby čekají, prodej běží dál. Náprava je import správného nebo (při stejném EIČ) dosavadního `.p12`; proto věta o ponechání souboru v dialogu.
+
+**Jiný vybraný soubor:** nový výběr zahodí dříve načtený `.p12`, vyměnit jde tedy jen soubor, jehož název je na obrazovce.
+
+**Známá mez:** test spojení spuštěný v Nastavení těsně před výměnou se nepřeruší a může doběhnout s výsledkem starého certifikátu. Vzácné, neřeší se.
 
 ## 4. Jiné EIČ [Q1]
 
 Dnes jen varování. Při výměně v zavedené pokladně jde téměř vždy o záměnu souboru a tržby by podepisoval cizí certifikát (FS varování 1).
 
-Návrh: má-li certifikát EIČ jiné než **už založená pokladna**, aplikace potvrzení nenabídne, `.p12` zavře a ukáže „EIČ v certifikátu se liší od EIČ pokladny. Změnilo-li se vám EIČ, upravte nejdřív Údaje pokladny.“ s odkazem. Pravidlo je v `CertifikatViewModel`, platí tedy pro všechny cesty importu; první onboarding neovlivní, protože pokladna ještě neexistuje. Při skutečné změně EIČ se upraví údaje a pak certifikát; podpis starým certifikátem v mezidobí FS připouští (`02` kap. 2.3). Certifikát bez EIČ v CN zůstává u dnešního varování s potvrzením.
+Návrh: má-li certifikát EIČ jiné než **už založená pokladna**, aplikace potvrzení nenabídne, `.p12` zavře a ukáže „EIČ v certifikátu se liší od EIČ pokladny. Změnilo-li se vám EIČ, upravte nejdřív Údaje pokladny.“ s odkazem. Pravidlo je v `CertifikatViewModel`, platí tedy pro všechny cesty importu; první onboarding neovlivní, protože pokladna ještě neexistuje. Při skutečné změně EIČ se upraví údaje a pak certifikát; podpis starým certifikátem v mezidobí FS připouští (`02` kap. 2.3).
+
+**U dnešního varování s potvrzením zůstává** certifikát bez EIČ v CN a certifikát se stejným EIČ, jaké má aktivní (`kontrolor-eet`): ztratí-li telefon po změně EIČ klíč dřív, než poplatník dostane nový certifikát, musí jít dosavadní nahrát znovu.
+
+**Známá mez:** první nahrání certifikátu se starým EIČ až po založení pokladny s novým EIČ zákaz nepustí; pomůže dočasně vrátit staré EIČ v Údajích pokladny.
 
 ## 5. Kód a testy
 
 - `certifikat/`: nové `CertifikatRoute.kt`, `CertifikatObsah.kt`, `FormularP12.kt` (formulář, výběr souboru, dialog varování a texty chyb z onboardingu, použijí je obě místa).
 - **Paměť:** bajty souboru a heslo jen v `remember`, nikdy `rememberSaveable`; nulování při odchodu, po aktivaci i po zákazu jiného EIČ. Chyba čtení souboru (např. z cloudu bez signálu) se zachytí a ukáže, nic z výjimky se neloguje.
-- **`CertifikatViewModel`:** aktivní certifikát v samostatném `StateFlow`; dialog výměny ve stavu ViewModelu, aby ho vypršení 5 min zavřelo; nečitelný certifikát se hlásí rovnou bez dialogu; chyba jiného EIČ se po návratu z Údajů pokladny vynuluje.
+- **`CertifikatViewModel`:** aktivní certifikát v samostatném `StateFlow`; dialog výměny ve stavu ViewModelu, aby ho vypršení 5 min zavřelo; nečitelný certifikát se hlásí rovnou bez dialogu; chyba jiného EIČ se vynuluje odchodem do Údajů pokladny; import běží v `NonCancellable` a po odchodu z obrazovky se dokončí; čtení aktivního certifikátu počká na otevření DB.
 - **Test spojení:** aktivace zahodí starý výsledek, během testu nejde měnit certifikát.
-- **[Q2]** Odkazy „Importovat certifikát“ povedou na novou obrazovku. Dnes ze Stavu EET a Potvrzení po importu pokračuje onboarding krokem Údaje.
+- **[Q2]** Odkazy „Importovat certifikát“ vedou na novou obrazovku, i z testu spojení v posledním kroku onboardingu (jinak by u jiného EIČ chyběl odkaz na Údaje pokladny). Dnes ze Stavu EET a Potvrzení po importu pokračuje onboarding krokem Údaje.
 - Úpravy `Nastaveni*`, `Trasy.kt` a `PokladnaNavHost.kt` až nakonec po sloučení `origin/main` (souběh se session „Uzávěrka, export, záloha“).
 
 **Testy (`shared`):** aktivní je / není / chyba; Zrušit nic nevolá; vypršení při otevřeném dialogu; jiné EIČ → žádný druhý `importuj`, `.p12` zavřený; certifikát bez EIČ a `EIC_FRONTA_JINY` dál jdou potvrdit; všechny hodnoty `ZmenaCertifikatu`; znovunačtení po chybě i úspěchu; onboarding beze změny. **V `core`:** pokus zabraný před výměnou a ukončený kódem 4 až po ní.
@@ -86,19 +94,20 @@ Návrh: má-li certifikát EIČ jiné než **už založená pokladna**, aplikace
 
 1. **Řádky v Nastavení s uloženými hodnotami:** „Údaje pokladny – evidenční jednotka 282, pokladna STANEK1“ a „Certifikát – platí do …“, po návratu na obrazovku načtené znovu.
 2. **Formulář** (dnešní, předvyplněný: EIČ, evidenční jednotka, ID pokladny). U jednotky věta „Číslo opište z DIS+. Záměnu za jiné platné číslo aplikace ani test spojení nepozná.“
-3. **Potvrzení dialogem** (bez PINu) při každé změně, jen změněná pole: „Evidenční jednotka: 282 → 291. Nové údaje platí pro další tržby. Čekající tržby se odešlou s původními údaji, odeslané se nezmění.“ Při změně ID pokladny navíc „Stejné ID nesmí mít jiný telefon.“ Varování z `core` následují ve stávajícím dialogu. Beze změny hodnot se nic neukládá.
+3. **Potvrzení dialogem** (bez PINu) při každé změně, jen změněná pole: „Evidenční jednotka: 282 → 291. Nové údaje platí pro další tržby. Čekající tržby se odešlou s původními údaji, odeslané se nezmění.“ Při změně ID pokladny nebo jednotky navíc „Stejné ID nesmí mít v téže evidenční jednotce jiný telefon.“ Varování z `core` následují ve stávajícím dialogu. Beze změny hodnot se nic neukládá.
 4. **Chyba čtení:** nejdou-li údaje načíst, formulář se dnes tváří jako první nastavení. Nově ukáže chybu a „Zkusit znovu“, uložit nepůjde.
-5. **Po změně EIČ** nabídne výměnu certifikátu, pokud má certifikát jiné EIČ.
+5. **Po změně EIČ** nabídne výměnu certifikátu, pokud má certifikát jiné EIČ: „Dokud nový nemáte, podepisuje se dosavadním.“ Test spojení v mezidobí hlásí varování FS 1 jako chybu nastavení, text to vysvětlí.
 
 **Dopady:**
 
 | Oblast | Dopad |
 |---|---|
-| Čekající a odmítnuté tržby | uložená `Data` se nemění, odejdou s původní jednotkou a ID pokladny |
+| Čekající tržby | uložená `Data` se nemění, odejdou s původní jednotkou a ID pokladny |
+| Odmítnuté tržby | `Data` se také nemění; samy neodejdou, jen po ručním zařazení (`17` kap. 5) |
 | Jednoznačnost u FS (`eic\|id_jednotky\|id_pokl\|porad_cis\|dat_trzby\|celk_trzba`) | na jednom telefonu `porad_cis` pokračuje v téže řadě a neopakuje se, změna údajů duplicitu nevytvoří; opakované odeslání má stejnou šestici. Dva telefony se stejným číslem zařízení i ID by se shodovat mohly, proto upozornění v dialogu |
 | Otevřená QR platba | `Data` vznikají až stiskem „Zaplaceno“, nesou údaje platné v tu chvíli |
 | Storno starší tržby | nese aktuální jednotku a ID; metodika rozdíl připouští (`03`, storno) |
-| Fronta zablokovaná kvůli EIČ | změna EIČ blokaci zruší, čekající tržby odejdou s další tržbou, ručně nebo po návratu do aplikace |
+| Fronta zablokovaná kvůli EIČ (kód 6) | změna EIČ blokaci zruší a nové tržby odejdou; čekající mají dál stejná `Data`, FS je odmítne znovu a potřebují nápravu podle `26` D1 |
 | Tržby odeslané se špatnou jednotkou | aplikace je zpětně neopraví; hromadná oprava je mimo rozsah |
 
 **Testy:** chyba čtení a opakování; dialog jen při změně a jen se změněnými poli; Zrušit nic neuloží; varování `core` dál vyžadují potvrzení. V `core`, pokud chybí: po změně jednotky odejde čekající tržba s původními `Data` a nová s novými.

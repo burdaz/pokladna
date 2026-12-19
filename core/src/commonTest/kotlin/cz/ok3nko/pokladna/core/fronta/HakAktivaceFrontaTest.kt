@@ -37,7 +37,9 @@ import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
@@ -357,8 +359,12 @@ class HakAktivaceFrontaTest {
             listOf("${certA.id}", "${certB.id}", "${certB.id}"),
             c.certifikatyPokusu(),
         )
-        val data = f.odesilac.pripravene.load().map { it.second }
-        assertEquals(2, data.toSet().size) // dvě tržby, opakování beze změny `Data`
+        val (prvni, ostatni) = f.odesilac.pripravene.load().let { it.first() to it.drop(1) }
+        val opakovani = ostatni.single { it.second == prvni.second } // táž `Data`
+        assertTrue(prvni.first.prvniZaslani)
+        assertFalse(opakovani.first.prvniZaslani)
+        assertNotEquals(prvni.first.uuidZpravy, opakovani.first.uuidZpravy)
+        assertTrue(ostatni.single { it.second != prvni.second }.first.prvniZaslani) // druhá tržba poprvé
         assertTrue(aliasA in k.klice) // klíč starého certifikátu zůstává (C8 A)
     }
 
@@ -402,6 +408,11 @@ class HakAktivaceFrontaTest {
         assertEquals(novy.id, s.aktivni().ok()!!.id)
         cekejNa { c.stavyTrzeb() == listOf("POTVRZENA", "POTVRZENA") }
         assertEquals("${novy.id}", c.certifikatyPokusu().last())
+        // stará tržba odešla s původním EIČ, nová s novým
+        val data = f.odesilac.pripravene.load().map { it.second }.toSet()
+        assertEquals(2, data.size)
+        assertEquals(1, data.count { "eic_popl=\"$EIC\"" in it })
+        assertEquals(1, data.count { "eic_popl=\"${SyntetickeCertifikaty.EIC}\"" in it })
     }
 
     private fun PokladnaCore.certifikatyPokusu(): List<String> =

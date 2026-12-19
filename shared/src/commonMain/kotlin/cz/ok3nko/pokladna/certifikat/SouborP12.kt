@@ -79,15 +79,21 @@ internal fun CertifikatViewModel.nacti(soubor: SouborP12, heslo: CharArray) {
     if (bajty != null) nacti(bajty, heslo) else heslo.fill('\u0000')
 }
 
-/** Držák souboru a spuštění výběru; při opuštění obrazovky se soubor zahodí. */
+/**
+ * Držák souboru a spuštění výběru; při opuštění obrazovky se soubor zahodí. [onVybrano] po skutečném výběru (ne po
+ * zrušení): volající zahodí dříve načtený `.p12`, jinak by se uložil jiný soubor, než jaký je na obrazovce.
+ */
 @Composable
-internal fun rememberVyberP12(): Pair<SouborP12, () -> Unit> {
+internal fun rememberVyberP12(onVybrano: () -> Unit): Pair<SouborP12, () -> Unit> {
     val soubor = remember { SouborP12() }
     val scope = rememberCoroutineScope()
     DisposableEffect(soubor) { onDispose { soubor.zahod() } }
     // Bez filtru přípon: Android převádí přípony na MIME typy a .p12/.pfx by mohly být nevybratelné.
     val picker = rememberFilePickerLauncher(type = FileKitType.File(), onError = {}) { file ->
-        if (file != null) scope.launch { soubor.nacti({ file.name }, { file.size() }, { file.readBytes() }) }
+        if (file != null) {
+            onVybrano()
+            scope.launch { soubor.nacti({ file.name }, { file.size() }, { file.readBytes() }) }
+        }
     }
     return soubor to { picker.launch() }
 }

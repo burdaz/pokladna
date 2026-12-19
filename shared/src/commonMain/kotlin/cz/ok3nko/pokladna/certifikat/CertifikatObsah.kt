@@ -33,6 +33,7 @@ import cz.ok3nko.pokladna.resources.cert_fix_data
 import cz.ok3nko.pokladna.resources.cert_key_restored
 import cz.ok3nko.pokladna.resources.cert_leaked_note
 import cz.ok3nko.pokladna.resources.cert_new_text
+import cz.ok3nko.pokladna.resources.cert_new_text_replace
 import cz.ok3nko.pokladna.resources.cert_new_title
 import cz.ok3nko.pokladna.resources.cert_replace
 import cz.ok3nko.pokladna.resources.cert_replace_confirm
@@ -76,7 +77,7 @@ class CertifikatAkce(
 
 /**
  * Nastavení › Certifikát (docs/44 kap. 2): aktivní certifikát, import nového s potvrzením a po výměně test spojení.
- * Během ukládání zmizí „←“: výměna se dokončí i po odchodu, obsluha by ale neviděla výsledek.
+ * Během ukládání zmizí „←“: potvrzená výměna se dokončí i po odchodu, obsluha by ale neviděla výsledek.
  */
 @Composable
 fun CertifikatObsah(
@@ -104,7 +105,8 @@ fun CertifikatObsah(
             if (cert.aktivovano) {
                 TestSpojeniKarta(test, akceTestu)
             } else {
-                NovyCertifikat(cert, nazevSouboru, chybaSouboru, akce)
+                val stary = aktivni is AktivniCertifikat.Je && aktivni.platnost != PlatnostCertifikatu.VYPRSEL
+                NovyCertifikat(cert, stary, nazevSouboru, chybaSouboru, akce)
             }
         }
         if (cert.aktivovano) {
@@ -175,12 +177,16 @@ private fun AktivniCertifikatUdaje(aktivni: AktivniCertifikat) {
 @Composable
 private fun NovyCertifikat(
     cert: CertifikatUiState,
+    dosavadniPlati: Boolean,
     nazevSouboru: String?,
     chybaSouboru: ChybaSouboru?,
     akce: CertifikatAkce,
 ) {
     Text(stringResource(Res.string.cert_new_title), style = MaterialTheme.typography.headlineSmall)
-    Text(stringResource(Res.string.cert_new_text), style = MaterialTheme.typography.bodyLarge)
+    Text(
+        stringResource(if (dosavadniPlati) Res.string.cert_new_text_replace else Res.string.cert_new_text),
+        style = MaterialTheme.typography.bodyLarge,
+    )
     FormularP12(cert, nazevSouboru, chybaSouboru, akce.onVybrat, akce.onNacti)
     if (cert.uklada) StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.cert_saving))
     if (cert.chyba == ChybaCertifikatu.JINE_EIC) {
