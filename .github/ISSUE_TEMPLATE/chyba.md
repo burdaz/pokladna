@@ -4,8 +4,8 @@ about: Něco nefunguje, jak má
 labels: bug
 ---
 
-> ⚠ Bezpečnostní problém? Nehlaste ho tady – viz [SECURITY.md](../../SECURITY.md).
-> Nikdy nevkládejte certifikát, heslo, EIČ ani skutečné údaje zákazníků.
+> ⚠ **Toto hlášení je veřejné.** Nevkládejte do něj EIČ, číslo účtu, čísla a obsah dokladů, certifikát, heslo, údaje zákazníků ani log aplikace. Nic z toho nesmí být vidět ani na snímku obrazovky.
+> Bezpečnostní problém nehlaste tady, ale neveřejně podle [SECURITY.md](https://github.com/burdaz/pokladna/blob/main/SECURITY.md).
 
 **Co se stalo**
 
@@ -15,10 +15,9 @@ labels: bug
 1.
 2.
 
-**Prostředí**
-- Platforma a verze OS (Android 12+ / iOS 16+):
-- Verze aplikace:
-- Prostředí EET (playground / produkce):
-- Tiskárna (model), pokud jde o tisk:
+**Text hlášky nebo kód chyby** (bez čísel dokladů)
 
-**Log** (Nastavení → Export logu; zkontrolujte, že neobsahuje citlivé údaje)
+**Prostředí**
+- Telefon a verze Androidu:
+- Verze aplikace:
+- Ostrá, nebo testovací verze (testovací má žlutý pruh TEST):
