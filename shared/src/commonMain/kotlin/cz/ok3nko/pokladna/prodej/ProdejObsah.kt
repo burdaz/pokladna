@@ -45,7 +45,7 @@ import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.jadro.KartaProdeje
 import cz.ok3nko.pokladna.jadro.StavProdeje
 import cz.ok3nko.pokladna.jadro.TypOperace
-import cz.ok3nko.pokladna.oaplikaci.NahlasitChybuTlacitko
+import cz.ok3nko.pokladna.oaplikaci.HlaseniALog
 import cz.ok3nko.pokladna.predvolby.Predvolba
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.card_onboarding_action
@@ -101,7 +101,6 @@ import cz.ok3nko.pokladna.ui.components.CastkaText
 import cz.ok3nko.pokladna.ui.components.FrontaChip
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
-import cz.ok3nko.pokladna.ui.components.SdiletLogTlacitko
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.formaty.formatCas
@@ -309,7 +308,7 @@ private fun StavovaKarta(uiState: ProdejUiState, akce: ProdejAkce) {
             text = textChyby(uiState.chyba ?: ChybaProdeje.CHYBA),
         ) {
             SekundarniAkce(text = stringResource(Res.string.common_understood), onClick = akce.onZahodChybu)
-            if (s.vysledek is ProdejVysledek.DbNedostupna) SdiletLogTlacitko()
+            if (s.vysledek is ProdejVysledek.DbNedostupna) HlaseniALog()
         }
 
         else -> Unit
@@ -352,10 +351,7 @@ private fun KartaPripravenosti(
     val (titulek, text) = textyKarty(karta)
     KartaBlokace(titulek = stringResource(titulek), text = stringResource(text)) {
         when (karta) {
-            KartaProdeje.DB_NEDOSTUPNA, KartaProdeje.PROSTREDI_NEPOVOLENO -> {
-                NahlasitChybuTlacitko()
-                SdiletLogTlacitko()
-            }
+            KartaProdeje.DB_NEDOSTUPNA, KartaProdeje.PROSTREDI_NEPOVOLENO -> HlaseniALog()
 
             KartaProdeje.ONBOARDING -> PrimaryActionButton(
                 text = stringResource(Res.string.card_onboarding_action),

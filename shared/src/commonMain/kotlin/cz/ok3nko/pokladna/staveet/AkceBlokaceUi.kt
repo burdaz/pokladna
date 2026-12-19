@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import cz.ok3nko.pokladna.core.fronta.Blokace
+import cz.ok3nko.pokladna.oaplikaci.HlaseniALog
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.cert_import_action
 import cz.ok3nko.pokladna.resources.common_cancel
@@ -18,7 +19,6 @@ import cz.ok3nko.pokladna.resources.common_try_again
 import cz.ok3nko.pokladna.resources.eet_update_app
 import cz.ok3nko.pokladna.resources.zasah_text
 import cz.ok3nko.pokladna.resources.zasah_title
-import cz.ok3nko.pokladna.ui.components.SdiletLogTlacitko
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import org.jetbrains.compose.resources.stringResource
 
@@ -45,7 +45,7 @@ fun AkceBlokaceSada(
             AkceBlokace.AKTUALIZOVAT_APLIKACI ->
                 Text(stringResource(Res.string.eet_update_app), style = MaterialTheme.typography.bodyMedium)
 
-            AkceBlokace.SDILET_LOG -> SdiletLogTlacitko()
+            AkceBlokace.SDILET_LOG -> HlaseniALog()
         }
     }
     if (dialog) {

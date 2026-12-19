@@ -27,10 +27,21 @@ class PribaleneTextyTest {
         assertTrue("$URL_KODU/issues" in zasady)
     }
 
-    /** Po formátování nesmí v textu zůstat značky Markdownu ani se ztratit část textu. */
+    /**
+     * Přibalené texty smí použít jen Markdown, který aplikace umí: žádné nerozpoznané značky ani seznam, tabulka
+     * nebo citace slité do odstavce (chybí prázdný řádek před seznamem, číslovaný seznam).
+     */
     @Test
-    fun pribaleneTextyNemajiNerozpoznaneZnacky() {
+    fun pribaleneTextyPouzivajiJenPodporovanyMarkdown() {
+        val slity = Regex("""(?m)^\s*(- |\* |\d+\. |\||>|#)""")
         for (nazev in listOf("zasady.md", "licence-knihoven.md")) {
+            val casti = pribaleny(nazev).trim().split(Regex("""\n\s*\n"""))
+            casti.forEach { cast ->
+                val radky = cast.lines()
+                val nadpis = radky.size == 1 && cast.startsWith("#")
+                val seznam = radky.all { it.startsWith("- ") }
+                if (!nadpis && !seznam) assertFalse(slity.containsMatchIn(cast), "$nazev: $cast")
+            }
             blokyMarkdownu(pribaleny(nazev)).forEach { blok ->
                 val text = when (blok) {
                     is Blok.Nadpis -> blok.text
@@ -48,11 +59,11 @@ class PribaleneTextyTest {
     fun licenceUvadejiVsechnyPrimeZavislosti() {
         val knihovny = File("../gradle/libs.versions.toml").readText()
             .substringAfter("[libraries]").substringBefore("[plugins]")
-        val skupiny = Regex("""module\s*=\s*"([^:"]+):""").findAll(knihovny).map { it.groupValues[1] }.toSet()
+        val skupiny = Regex("""module\s*=\s*"([^:"]+):""").findAll(knihovny).map { it.groupValues[1] }.toList()
         val zaznamu = knihovny.lines().count { Regex("""^[\w-]+\s*=""").containsMatchIn(it) }
-        assertEquals(zaznamu, Regex("""module\s*=\s*"[^:"]+:""").findAll(knihovny).count(), "nečitelný zápis v katalogu")
+        assertEquals(zaznamu, skupiny.size, "nečitelný zápis v katalogu")
         val licence = pribaleny("licence-knihoven.md")
-        val chybi = (skupiny - JEN_NASTROJE).filterNot { s -> nazev(s)?.let { "**$it**" in licence } ?: false }
+        val chybi = (skupiny.toSet() - JEN_NASTROJE).filterNot { s -> nazev(s)?.let { "**$it**" in licence } ?: false }
         assertEquals(emptyList(), chybi, "doplň do licence-knihoven.md a do nazev()")
     }
 

@@ -9,7 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import cz.ok3nko.pokladna.oaplikaci.NahlasitChybuTlacitko
+import cz.ok3nko.pokladna.oaplikaci.HlaseniALog
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.card_db_text
 import cz.ok3nko.pokladna.resources.card_db_title
@@ -24,7 +24,6 @@ import cz.ok3nko.pokladna.resources.evidence_title
 import cz.ok3nko.pokladna.resources.sale_loading_text
 import cz.ok3nko.pokladna.resources.start_loading
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
-import cz.ok3nko.pokladna.ui.components.SdiletLogTlacitko
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import org.jetbrains.compose.resources.stringResource
@@ -58,13 +57,6 @@ fun StartObsah(stav: StartStav, modifier: Modifier = Modifier) {
             ) { HlaseniALog() }
         }
     }
-}
-
-/** Bez evidence se do Nastavení nejde dostat, hlášení chyby je proto přímo tady. */
-@Composable
-private fun HlaseniALog() {
-    NahlasitChybuTlacitko()
-    SdiletLogTlacitko()
 }
 
 private fun textEvidence(d: DruhChybyEvidence) = when (d) {

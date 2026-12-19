@@ -100,6 +100,7 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [ ] **UI export CSV, EX1a** (`40` kap. 4): uložení, zpětné ověření, sdílení i e-mailem
 - [ ] Připomenutí ročního exportu a export uzávěrek, EX1b (`40` kap. 5)
 - [ ] **PR D záloha a obnova** (`35`): záloha nešifrovaná, verzovaný formát, obnova jako nedůvěryhodný vstup; navazuje roční mazání (odloženo s PR D)
+- [ ] **Nastavení › O aplikaci** (`42` B3, schváleno 19. 12. 2026): verze, nahlášení chyby, zásady soukromí (kopie `PRIVACY.md`, shodu hlídá `PribaleneTextyTest`) a licence knihoven; hotové v kódu, čeká na PR
 - [ ] **Nastavení: výměna certifikátu → údaje pokladny → oznámení** (`44`, schváleno 19. 12. 2026, tři PR): výměna certifikátu hotová v kódu, čeká na PR; pak oprava jednotky a ID pokladny, pak žádost o `POST_NOTIFICATIONS`
 - [ ] **REQ 22 kombinovaná platba** (hotově + QR; zrušení po převzetí hotovosti podle `25` kap. 5.3 T2b)
 - [ ] **C2 historie** (`38`) a **C3-REQ23 vratka bez vazby**: varování nad nastavitelnou částkou (výchozí 1 000 Kč) – běží
@@ -135,6 +136,7 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [ ] iOS část PR 7: BGTaskScheduler (při spuštění, v popředí, oportunisticky), skutečný `ZarizeniTrezor` v Keychainu, iOS ochrana souborů (`CompleteUntilFirstUserAuthentication`), S8 (zamčený telefon)
 - [ ] Certifikát na iPhonu (`31`): Keychain `AfterFirstUnlockThisDeviceOnly` po restartu a před prvním odemčením, C7 (export klíče – znovu posoudit), ruční průchod diagnostikou
 - [ ] Pojistka prostředí na iPhonu (`27`, ruční checklist `11`), P5 (iOS Release z Xcode) – znovu posoudit
+- [ ] O aplikaci na iPhonu: do `licence-knihoven.md` doplnit knihovny, které jsou jen v iOS binárce (Skia, ICU, HarfBuzz, libpng a další ze `skiko`), s plnými texty licencí; odkaz, který telefon nemá čím otevřít, iOS neohlásí
 - [ ] Apple Developer Program, obě App ID, podpis, TestFlight, App Store (`21`)
 
 ## Fáze 6 – Pilot a provoz

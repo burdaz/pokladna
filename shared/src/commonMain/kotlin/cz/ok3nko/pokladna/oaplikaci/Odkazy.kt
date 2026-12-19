@@ -18,6 +18,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.about_open_failed
 import cz.ok3nko.pokladna.resources.common_cancel
@@ -25,6 +28,7 @@ import cz.ok3nko.pokladna.resources.report_dialog_open
 import cz.ok3nko.pokladna.resources.report_dialog_text
 import cz.ok3nko.pokladna.resources.report_dialog_title
 import cz.ok3nko.pokladna.resources.report_title
+import cz.ok3nko.pokladna.ui.components.SdiletLogTlacitko
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import org.jetbrains.compose.resources.stringResource
@@ -64,6 +68,7 @@ internal fun ChybaOdkazu(odkazy: Odkazy) {
         text = stringResource(Res.string.about_open_failed, adresa),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
 }
 
@@ -82,6 +87,13 @@ internal fun DialogHlaseni(onOtevrit: () -> Unit, onZrusit: () -> Unit) {
         confirmButton = { TextButton(onClick = onOtevrit) { Text(stringResource(Res.string.report_dialog_open)) } },
         dismissButton = { TextButton(onClick = onZrusit) { Text(stringResource(Res.string.common_cancel)) } },
     )
+}
+
+/** Chyba, kterou uživatel sám nevyřeší: nejdřív hlášení, pod ním log s upozorněním, komu ho poslat. */
+@Composable
+internal fun HlaseniALog() {
+    NahlasitChybuTlacitko()
+    SdiletLogTlacitko()
 }
 
 /** „Nahlásit chybu“ přímo na obrazovce, ze které se do Nastavení nejde dostat (evidence neběží, první nastavení). */

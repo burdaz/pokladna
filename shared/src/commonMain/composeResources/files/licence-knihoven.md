@@ -13,7 +13,7 @@ Plné znění licence je na konci této stránky.
 - **OkHttp** a **Okio**, Square, Inc.
 - **SQLDelight**, Square, Inc.
 - **Koin**, Kotzilla a autoři Koin
-- **Kermit**, Touchlab
+- **Kermit** a **Stately**, Touchlab
 - **Kable** a **Tuulbox**, JUUL Labs, Inc.
 - **JSpecify**, The JSpecify Authors
 - **Guava ListenableFuture**, The Guava Authors
