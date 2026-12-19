@@ -11,6 +11,7 @@ import cz.ok3nko.pokladna.core.model.Spoustec
 import cz.ok3nko.pokladna.prostredi.PovolenaDb
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +51,9 @@ internal class RelaceDb(
     private val aktualni = MutableStateFlow<StavRelace>(StavRelace.Neotevreno)
     private val jadra = MutableStateFlow<Map<EetEnvironment, PokladnaCore>>(emptyMap())
     private val zamek = Mutex()
+
+    /** Hlídač nových tržeb jádra (jeden na prostředí); měněno jen pod [zamek]. */
+    private val hlidaci = mutableMapOf<EetEnvironment, Pair<PokladnaCore, Job>>()
 
     /** Úklid před prvním otevřením i po něm proběhl (jednou za proces; měněno jen pod [zamek]). */
     private var uklidPredProvedeny = false
@@ -131,28 +135,37 @@ internal class RelaceDb(
             if (db == null || db == jedinaPlna()) aktualni.value = StavRelace.Chyba(v)
             return v
         }
-        return zamek.withLock { otevriPodZamkem(db, zalozeni, spustitStart, db == jedinaPlna(), null) }
+        return zamek.withLock { otevriPodZamkem(db, zalozeni, spustitStart, db == jedinaPlna()) }
     }
 
     /**
      * Obnova ze zálohy (docs/43 kap. 6.3, podmínka Z3c): celou dobu drží zámek relace, takže fronta ani pozadí DB
      * neotevřou. [akce] (`ObnovaZalohy.obnov`) od kroku 4 `PokladnaCore` zavírá; po **každém** výsledku, výjimce i
-     * zrušení se jádro zahodí a DB se znovu otevře (nová instance, nebo ta registrovaná, je-li zdravá).
+     * zrušení se jádro zahodí a DB se znovu otevře (nová instance, nebo ta registrovaná, je-li zdravá). Vrací
+     * výsledek [akce] a zda se otevření povedlo; `null` = DB tohoto sestavení není povolená, [akce] se **nespustila**.
      */
-    override suspend fun <T> sObnovou(akce: suspend () -> T): T {
-        val db = jedinaPlna()?.takeIf { smiSeOtevrit(it) } ?: return akce()
+    override suspend fun <T> sObnovou(akce: suspend () -> T): ObnovaBeh<T>? {
+        val db = jedinaPlna()?.takeIf { smiSeOtevrit(it) } ?: return null
         return zamek.withLock {
-            val stare = otevrena(db.prostredi)
             jadra.update { it - db.prostredi }
             aktualni.value = StavRelace.Otevira
+            var zkuseno = false
             try {
-                akce()
+                val hodnota = akce()
+                zkuseno = true
+                // výsledek se vrací až po znovuotevření; selže-li, volající to musí vědět (neprodávat)
+                ObnovaBeh(hodnota, znovuOtevri(db))
             } finally {
-                withContext(NonCancellable) {
-                    otevriPodZamkem(db, vychoziZalozeni(db), spustitStart = true, hlavni = true, stare = stare)
-                }
+                // výjimka nebo zrušení akce: DB se přesto otevře
+                if (!zkuseno) znovuOtevri(db)
             }
         }
+    }
+
+    /** Znovuotevření po obnově; nezrušitelné (jinak by zůstala DB zavřená a UI bez stavu). */
+    private suspend fun znovuOtevri(db: PovolenaDb): Boolean = withContext(NonCancellable) {
+        val v = otevriPodZamkem(db, vychoziZalozeni(db), spustitStart = true, hlavni = true)
+        v is OtevreniVysledek.Ok
     }
 
     /** Úklid souborů obnovy v procesu jen jednou; chyba jde jen do logu jako `simpleName`. */
@@ -167,8 +180,8 @@ internal class RelaceDb(
     }
 
     /**
-     * Tělo otevření pod [zamek]. [stare] = jádro před obnovou: je-li otevření vrátí znovu (zdravá instance z registru),
-     * hlídač nových tržeb se nezakládá podruhé.
+     * Tělo otevření pod [zamek]. Hlídač nových tržeb je jeden na prostředí: po výměně jádra se hlídač starého jádra
+     * zruší, vrátí-li se tatáž instance z registru, nezakládá se podruhé.
      */
     @Suppress("CyclomaticComplexMethod") // otevření, PG odložení, úklid obnovy, spuštění START na jednom místě
     private suspend fun otevriPodZamkem(
@@ -176,7 +189,6 @@ internal class RelaceDb(
         zalozeni: Zalozeni,
         spustitStart: Boolean,
         hlavni: Boolean,
-        stare: PokladnaCore?,
     ): OtevreniVysledek {
         otevrena(db.prostredi)?.let { return okZ(it) }
         if (hlavni) aktualni.value = StavRelace.Otevira
@@ -194,8 +206,10 @@ internal class RelaceDb(
         if (novaVyvojovaDb) logger?.w(tag = TAG_POZADI) { "PG DB odložena, nová: ${popis(vysledek)}" }
         if (vysledek is OtevreniVysledek.Ok) {
             jadra.update { it + (db.prostredi to vysledek.core) }
-            if (vysledek.core !== stare) {
-                scope.launch { hlidejNoveTrzby(vysledek.core, logger) { priNoveTrzbe(db.prostredi) } }
+            if (hlidaci[db.prostredi]?.first !== vysledek.core) {
+                hlidaci[db.prostredi]?.second?.cancel()
+                hlidaci[db.prostredi] = vysledek.core to
+                    scope.launch { hlidejNoveTrzby(vysledek.core, logger) { priNoveTrzbe(db.prostredi) } }
             }
             if (!uklidPoProvedeny) {
                 uklidPoProvedeny = true
@@ -226,9 +240,13 @@ internal class RelaceDb(
     }
 }
 
+/** Výsledek [ObnovaRelace.sObnovou]: [hodnota] akce a [otevreno] = DB se po ní znovu otevřela (`Ok`). */
+internal class ObnovaBeh<out T>(val hodnota: T, val otevreno: Boolean)
+
 /** Relace pro obnovu ze zálohy (docs/43 kap. 6.3): provede [akce] pod zámkem a po ní DB znovu otevře. */
 internal interface ObnovaRelace {
-    suspend fun <T> sObnovou(akce: suspend () -> T): T
+    /** `null` = DB tohoto sestavení není povolená, [akce] se nespustila. */
+    suspend fun <T> sObnovou(akce: suspend () -> T): ObnovaBeh<T>?
 }
 
 /**

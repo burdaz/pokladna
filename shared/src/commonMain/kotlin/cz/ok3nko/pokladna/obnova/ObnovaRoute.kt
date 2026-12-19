@@ -12,10 +12,15 @@ import org.koin.compose.viewmodel.koinViewModel
 /**
  * Napojení obrazovky obnovy: systémový výběr souboru (FileKit) předá do ViewModelu jen [UmisteniFileKit], nikdy
  * `PlatformFile`; URI ani název se nikde neloguje ani neukládá. Zpět za běhu výměny nic neudělá; po výsledku vede na
- * [onPokracovat].
+ * [onPokracovat] a po chybě ve výměně na [onStart] (Start znovu vyhodnotí stav evidence).
  */
 @Composable
-fun ObnovaRoute(onZpet: () -> Unit, onPokracovat: () -> Unit, viewModel: ObnovaViewModel = koinViewModel()) {
+fun ObnovaRoute(
+    onZpet: () -> Unit,
+    onStart: () -> Unit,
+    onPokracovat: () -> Unit,
+    viewModel: ObnovaViewModel = koinViewModel(),
+) {
     val ui by viewModel.stav.collectAsStateWithLifecycle()
     // bez filtru přípon: Android je převádí na MIME typy a záloha (.zip) by mohla být z některých zdrojů nevybratelná
     val vyber = rememberFilePickerLauncher(type = FileKitType.File(), onError = {}) { soubor ->
@@ -27,10 +32,12 @@ fun ObnovaRoute(onZpet: () -> Unit, onPokracovat: () -> Unit, viewModel: ObnovaV
         onPokracovat()
     }
     val zpet: () -> Unit = {
-        if (ui.stav is StavObnovy.Hotovo) {
+        val stav = ui.stav
+        if (stav is StavObnovy.Hotovo) {
             pokracovat()
         } else if (viewModel.zrusit()) {
-            onZpet()
+            // po chybě ve výměně se stav evidence mohl změnit: Start ho vyhodnotí znovu (ne návrat na otázku)
+            if (stav is StavObnovy.Chyba && stav.chyba.poVymene) onStart() else onZpet()
         }
     }
     ZachytitZpet { zpet() }

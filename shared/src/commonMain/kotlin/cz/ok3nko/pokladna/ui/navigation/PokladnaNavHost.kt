@@ -19,9 +19,11 @@ import cz.ok3nko.pokladna.historie.ChipHistorie
 import cz.ok3nko.pokladna.historie.DetailRoute
 import cz.ok3nko.pokladna.historie.HistorieRoute
 import cz.ok3nko.pokladna.nastaveni.NastaveniRoute
+import cz.ok3nko.pokladna.obnova.HlidacVstupuObnovy
 import cz.ok3nko.pokladna.obnova.ObnovaHostitel
 import cz.ok3nko.pokladna.obnova.ObnovaOtazkaObsah
 import cz.ok3nko.pokladna.obnova.ObnovaRoute
+import cz.ok3nko.pokladna.obnova.VstupObnovy
 import cz.ok3nko.pokladna.onboarding.KrokOnboardingu
 import cz.ok3nko.pokladna.onboarding.OnboardingRoute
 import cz.ok3nko.pokladna.onboarding.POCET_KROKU_ONBOARDINGU
@@ -42,6 +44,12 @@ import cz.ok3nko.pokladna.vratka.VratkaRoute
 import org.koin.compose.koinInject
 
 private fun NavHostController.naProdej() = navigate(Prodej) {
+    popUpTo(0) { inclusive = true }
+    launchSingleTop = true
+}
+
+/** Start s vyčištěným zásobníkem: znovu vyhodnotí stav evidence (onboarding, prodej, chybová karta). */
+private fun NavHostController.naStart() = navigate(Start) {
     popUpTo(0) { inclusive = true }
     launchSingleTop = true
 }
@@ -123,8 +131,10 @@ private fun PokladnaGraf(navController: NavHostController) {
             )
         }
         composable<ObnovaOtazka> {
+            // po smrti procesu mohla pokladna vzniknout: otázka „Máte zálohu?“ se nikdy neukáže po obnově
+            HlidacVstupuObnovy(VstupObnovy.OTAZKA, onStart = { navController.naStart() })
             ObnovaOtazkaObsah(
-                onObnovit = { navController.navigate(Obnova) { launchSingleTop = true } },
+                onObnovit = { navController.navigate(Obnova()) { launchSingleTop = true } },
                 onZacitZnovu = {
                     navController.navigate(Onboarding(KrokOnboardingu.ODPOVEDNOST)) {
                         popUpTo<ObnovaOtazka> { inclusive = true }
@@ -132,10 +142,19 @@ private fun PokladnaGraf(navController: NavHostController) {
                 },
             )
         }
-        composable<Obnova> {
+        composable<Obnova> { entry ->
+            val zKarty = entry.toRoute<Obnova>().zKarty
+            HlidacVstupuObnovy(
+                if (zKarty) VstupObnovy.OBNOVA_Z_KARTY else VstupObnovy.OBNOVA_Z_ONBOARDINGU,
+                onStart = { navController.naStart() },
+            )
             ObnovaRoute(
-                onZpet = { navController.popBackStack() },
-                onPokracovat = { navController.naProdej() },
+                // dvojí Zpět (ťuknutí + gesto) nesmí vyprázdnit zásobník
+                onZpet = {
+                    if (navController.currentDestination?.hasRoute<Obnova>() == true) navController.popBackStack()
+                },
+                onStart = { navController.naStart() },
+                onPokracovat = { navController.naStart() },
             )
         }
         composable<Onboarding> { entry ->
@@ -363,7 +382,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onZpet = { navController.popBackStack() },
                 onStavEet = { navController.navigate(StavEet) { launchSingleTop = true } },
                 onProdej = { navController.popBackStack(Prodej, inclusive = false) },
-                onObnovit = { navController.navigate(Obnova) { launchSingleTop = true } },
+                onObnovit = { navController.navigate(Obnova(zKarty = true)) { launchSingleTop = true } },
             )
         }
         composable<Predvolby> { SpravaPredvolbyRoute(onZpet = { navController.popBackStack() }) }

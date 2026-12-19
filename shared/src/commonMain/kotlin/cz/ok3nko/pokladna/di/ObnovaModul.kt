@@ -44,7 +44,7 @@ internal val obnovaModul = module {
             logger = getOrNull<Logger>(),
         )
     }
-    viewModel { ObnovaViewModel(get()) }
+    viewModel { ObnovaViewModel(get(), get()) }
     viewModel { CertifikatPoObnoveViewModel(get(), get()) }
-    viewModel { ZaplaceneQrViewModel(get(), get(NAZEV_SCOPE_APLIKACE), getOrNull<Logger>()) }
+    viewModel { ZaplaceneQrViewModel(get(), get(), getOrNull<Logger>()) }
 }

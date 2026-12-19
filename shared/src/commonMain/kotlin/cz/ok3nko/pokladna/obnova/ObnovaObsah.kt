@@ -21,7 +21,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.zaloha.VarovaniNahledu
 import cz.ok3nko.pokladna.core.zaloha.VysledekObnovy
@@ -37,8 +40,10 @@ import cz.ok3nko.pokladna.resources.restore_confirm_data
 import cz.ok3nko.pokladna.resources.restore_device_hint
 import cz.ok3nko.pokladna.resources.restore_done_body
 import cz.ok3nko.pokladna.resources.restore_done_choose
+import cz.ok3nko.pokladna.resources.restore_done_continue
 import cz.ok3nko.pokladna.resources.restore_done_dropped
 import cz.ok3nko.pokladna.resources.restore_done_next
+import cz.ok3nko.pokladna.resources.restore_done_next_playground
 import cz.ok3nko.pokladna.resources.restore_done_paid_qr
 import cz.ok3nko.pokladna.resources.restore_done_title
 import cz.ok3nko.pokladna.resources.restore_intro
@@ -46,6 +51,7 @@ import cz.ok3nko.pokladna.resources.restore_key_missing
 import cz.ok3nko.pokladna.resources.restore_pick
 import cz.ok3nko.pokladna.resources.restore_pick_again
 import cz.ok3nko.pokladna.resources.restore_running
+import cz.ok3nko.pokladna.resources.restore_sending_note
 import cz.ok3nko.pokladna.resources.restore_time_body
 import cz.ok3nko.pokladna.resources.restore_time_confirmed
 import cz.ok3nko.pokladna.resources.restore_time_no
@@ -54,6 +60,8 @@ import cz.ok3nko.pokladna.resources.restore_time_title
 import cz.ok3nko.pokladna.resources.restore_time_wrong
 import cz.ok3nko.pokladna.resources.restore_time_yes
 import cz.ok3nko.pokladna.resources.restore_title
+import cz.ok3nko.pokladna.resources.restore_warning_iban_from
+import cz.ok3nko.pokladna.resources.restore_warning_iban_to
 import cz.ok3nko.pokladna.resources.restore_warning_old_phone
 import cz.ok3nko.pokladna.resources.restore_warning_qr
 import cz.ok3nko.pokladna.resources.restore_warning_sales_after
@@ -111,7 +119,7 @@ fun ObnovaObsah(ui: ObnovaUi, akce: ObnovaAkce, modifier: Modifier = Modifier) {
 
                 StavObnovy.Obnovuje -> Prubeh(Res.string.restore_running, null)
 
-                is StavObnovy.Hotovo -> Hotovo(s.vysledek, akce)
+                is StavObnovy.Hotovo -> Hotovo(s, akce)
 
                 is StavObnovy.Chyba -> {
                     StavovyPruh(UrovenStavu.CHYBA, stringResource(textChyby(s.chyba.druh), *argumentyChyby(s.chyba)))
@@ -155,9 +163,12 @@ private fun NahledObsah(s: StavObnovy.Nahled, ui: ObnovaUi, akce: ObnovaAkce) {
         ) { NahledZalohy(n) }
     }
     Zmeny(n)
-    Varovani(n)
+    Varovani(n, ui.soucasnyIban)
     if (n.casTelefonuDoUvahy) OtazkaCasu(n, s.cas, akce)
-    Text(stringResource(Res.string.restore_device_hint), style = MaterialTheme.typography.bodyMedium)
+    // v playgroundu se číslo zařízení nevolí
+    if (jeProdukce(n.prostredi)) {
+        Text(stringResource(Res.string.restore_device_hint), style = MaterialTheme.typography.bodyMedium)
+    }
     RadekZaskrtnuti(stringResource(Res.string.restore_confirm_data), ui.udajeSpravne, akce.onUdajeSpravne)
     PlnaAkce(stringResource(Res.string.restore_action), akce.onObnovit, enabled = ui.lzeObnovit)
     SekundarniAkce(stringResource(Res.string.restore_cancel), akce.onZrusit)
@@ -211,7 +222,7 @@ private fun RadekZaskrtnuti(text: String, zaskrtnuto: Boolean, onZmena: (Boolean
 }
 
 @Composable
-private fun Varovani(n: NahledUi) {
+private fun Varovani(n: NahledUi, soucasnyIban: String?) {
     val rozmery = PokladnaTheme.rozmery
     Column(verticalArrangement = Arrangement.spacedBy(rozmery.mezera)) {
         Text(
@@ -239,6 +250,26 @@ private fun Varovani(n: NahledUi) {
             )
         }
         if (n.trezorNedostupny) StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.restore_warning_vault))
+        ZmenaUctu(soucasnyIban, n.prodejce?.iban)
+    }
+}
+
+/** Varování „Číslo účtu se změní z … na …“: jen jsou-li oba IBAN neprázdné a různé; IBAN po 4 znacích, tučně. */
+@Composable
+private fun ZmenaUctu(soucasny: String?, ze: String?) {
+    if (soucasny == null || ze == null || soucasny.isBlank() || ze.isBlank() || stejnyUcet(soucasny, ze)) return
+    val od = stringResource(Res.string.restore_warning_iban_from)
+    val na = stringResource(Res.string.restore_warning_iban_to)
+    val tucne = SpanStyle(fontWeight = FontWeight.Bold)
+    val text = buildAnnotatedString {
+        append(od)
+        withStyle(tucne) { append(ibanPoCtyrech(soucasny)) }
+        append(na)
+        withStyle(tucne) { append(ibanPoCtyrech(ze)) }
+        append(".")
+    }
+    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+        Text(text, modifier = Modifier.padding(PokladnaTheme.rozmery.mezera), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -257,12 +288,14 @@ private const val MINUT_V_HODINE = 60L
 private const val MINUT_VE_DNI = 24 * 60L
 
 @Composable
-private fun Hotovo(v: VysledekObnovy, akce: ObnovaAkce) {
+private fun Hotovo(s: StavObnovy.Hotovo, akce: ObnovaAkce) {
+    val v = s.vysledek
     StavovyPruh(UrovenStavu.OK, stringResource(Res.string.restore_done_title))
     Text(
-        stringResource(Res.string.restore_done_body, v.prerusenychPokusu, v.umelychPokusu, v.propadlychQr),
+        stringResource(Res.string.restore_done_body, s.cekajici, v.prerusenychPokusu, v.propadlychQr),
         style = MaterialTheme.typography.bodyLarge,
     )
+    Text(stringResource(Res.string.restore_sending_note), style = MaterialTheme.typography.bodyMedium)
     if (v.zaplaceneQr.isNotEmpty()) {
         val text = stringResource(Res.string.restore_done_paid_qr, v.zaplaceneQr.size)
         Text(text, style = MaterialTheme.typography.bodyLarge)
@@ -271,8 +304,14 @@ private fun Hotovo(v: VysledekObnovy, akce: ObnovaAkce) {
         val text = stringResource(Res.string.restore_done_dropped, v.zahozenychKlicu)
         Text(text, style = MaterialTheme.typography.bodyMedium)
     }
-    Text(stringResource(Res.string.restore_done_next), style = MaterialTheme.typography.bodyLarge)
-    PlnaAkce(stringResource(Res.string.restore_done_choose), akce.onPokracovat)
+    if (s.produkce) {
+        Text(stringResource(Res.string.restore_done_next), style = MaterialTheme.typography.bodyLarge)
+        PlnaAkce(stringResource(Res.string.restore_done_choose), akce.onPokracovat)
+    } else {
+        // playground: číslo zařízení se nevolí, tlačítko vede rovnou dál
+        Text(stringResource(Res.string.restore_done_next_playground), style = MaterialTheme.typography.bodyLarge)
+        PlnaAkce(stringResource(Res.string.restore_done_continue), akce.onPokracovat)
+    }
 }
 
 /** Prostředí zálohy pro řádek náhledu. */

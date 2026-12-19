@@ -50,12 +50,19 @@ enum class DruhChybyObnovy {
     /** Neočekávaná chyba při načtení a ověření zálohy. */
     CHYBA,
 
-    /** Neočekávaná chyba při obnově: evidence je buď původní (prázdná), nebo už obnovená. */
+    /** Neočekávaná chyba při obnově: evidence nemusí být beze změny, může být i už obnovená. */
     CHYBA_PRI_OBNOVE,
+
+    /** Záloha je v telefonu, ale evidence se po výměně neotevřela: neprodávat, aplikaci zavřít a otevřít. */
+    EVIDENCE_NEOTEVRENA,
 }
 
-/** Selhání obnovy pro UI; [chybiMb] jen u [DruhChybyObnovy.MALO_MISTA]. Žádná cesta, název souboru ani výjimka. */
-class ChybaObnovy(val druh: DruhChybyObnovy, val chybiMb: Long = 0) {
+/**
+ * Selhání obnovy pro UI; [chybiMb] jen u [DruhChybyObnovy.MALO_MISTA]. [poVymene] = výsledek vznikl až v krocích
+ * 4–6 (DB mohla být zavřena a znovu otevřena, stav evidence se mohl změnit): Zpět pak vede na Start, ne na předchozí
+ * obrazovku. Žádná cesta, název souboru ani výjimka.
+ */
+class ChybaObnovy(val druh: DruhChybyObnovy, val chybiMb: Long = 0, val poVymene: Boolean = false) {
     override fun toString(): String = "ChybaObnovy($druh)"
 }
 

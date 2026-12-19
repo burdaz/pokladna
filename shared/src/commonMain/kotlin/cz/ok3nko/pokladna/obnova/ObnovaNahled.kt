@@ -9,7 +9,10 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.restore_err_check
 import cz.ok3nko.pokladna.resources.restore_err_during
@@ -21,6 +24,7 @@ import cz.ok3nko.pokladna.resources.restore_err_generic
 import cz.ok3nko.pokladna.resources.restore_err_newer
 import cz.ok3nko.pokladna.resources.restore_err_no_cash_register
 import cz.ok3nko.pokladna.resources.restore_err_not_empty
+import cz.ok3nko.pokladna.resources.restore_err_not_opened
 import cz.ok3nko.pokladna.resources.restore_err_older
 import cz.ok3nko.pokladna.resources.restore_err_read
 import cz.ok3nko.pokladna.resources.restore_err_space
@@ -46,6 +50,7 @@ import cz.ok3nko.pokladna.resources.restore_preview_sales
 import cz.ok3nko.pokladna.resources.restore_preview_seller
 import cz.ok3nko.pokladna.resources.restore_preview_unit
 import cz.ok3nko.pokladna.resources.restore_preview_waiting
+import cz.ok3nko.pokladna.resources.restore_sending_note
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import org.jetbrains.compose.resources.StringResource
@@ -75,11 +80,20 @@ internal fun NahledZalohy(n: NahledUi) {
         Text(stringResource(Res.string.restore_preview_seller, p.jmeno), style = styl)
         p.ico?.let { Text(stringResource(Res.string.restore_preview_ico, it), style = styl) }
         Text(stringResource(Res.string.restore_preview_address, p.adresa), style = styl)
-        Text(
-            text = p.iban?.let { stringResource(Res.string.restore_preview_iban, it) }
-                ?: stringResource(Res.string.restore_preview_no_iban),
-            style = styl,
-        )
+        val iban = p.iban
+        if (iban == null) {
+            Text(stringResource(Res.string.restore_preview_no_iban), style = styl)
+        } else {
+            val popisek = stringResource(Res.string.restore_preview_iban)
+            // celý IBAN po čtyřech znacích a tučně: obsluha ho opisuje a kontroluje
+            Text(
+                text = buildAnnotatedString {
+                    append(popisek)
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(ibanPoCtyrech(iban)) }
+                },
+                style = styl,
+            )
+        }
     }
     val pokladna = n.pokladna
     if (pokladna == null) {
@@ -114,6 +128,17 @@ private fun Pocty(n: NahledUi) {
     }
 }
 
+/** IBAN bez mezer a velkými písmeny, aby šlo porovnat dva zápisy téhož účtu. */
+internal fun normalizujIban(iban: String): String = iban.filterNot { it.isWhitespace() }.uppercase()
+
+/** Jde o týž účet (shoda po normalizaci)? */
+internal fun stejnyUcet(a: String, b: String): Boolean = normalizujIban(a) == normalizujIban(b)
+
+private const val SKUPINA_IBAN = 4
+
+/** `CZ6508000000192000145399` → `CZ65 0800 0000 1920 0014 5399` (po čtyřech znacích). */
+internal fun ibanPoCtyrech(iban: String): String = normalizujIban(iban).chunked(SKUPINA_IBAN).joinToString(" ")
+
 /** Co se v tomto telefonu nahradí (kap. 2.8). */
 @Composable
 internal fun Zmeny(n: NahledUi) {
@@ -136,6 +161,7 @@ internal fun Zmeny(n: NahledUi) {
                 ),
                 style = MaterialTheme.typography.bodyMedium,
             )
+            Text(stringResource(Res.string.restore_sending_note), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -159,6 +185,7 @@ internal fun textChyby(druh: DruhChybyObnovy): StringResource = when (druh) {
     DruhChybyObnovy.NEPODPOROVANO -> Res.string.restore_err_unsupported
     DruhChybyObnovy.CHYBA -> Res.string.restore_err_generic
     DruhChybyObnovy.CHYBA_PRI_OBNOVE -> Res.string.restore_err_during
+    DruhChybyObnovy.EVIDENCE_NEOTEVRENA -> Res.string.restore_err_not_opened
 }
 
 /** Argumenty textu chyby: jen počet MB u [DruhChybyObnovy.MALO_MISTA]. */

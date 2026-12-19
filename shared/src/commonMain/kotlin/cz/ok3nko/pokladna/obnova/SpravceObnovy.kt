@@ -1,23 +1,38 @@
 package cz.ok3nko.pokladna.obnova
 
 import co.touchlab.kermit.Logger
+import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.zaloha.ObnovaVysledek
 import cz.ok3nko.pokladna.core.zaloha.VysledekObnovy
 import cz.ok3nko.pokladna.export.CteniSouboru
 import cz.ok3nko.pokladna.export.SouboryExportu
 import cz.ok3nko.pokladna.export.VybraneUmisteni
+import cz.ok3nko.pokladna.pozadi.ObnovaBeh
 import cz.ok3nko.pokladna.pozadi.ObnovaRelace
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+/** Časový limit čtení vybraného souboru (jako ověření v `TokUlozeni`). */
+private val LIMIT_CTENI = 60.seconds
+
+/** Typ chyby čtení při vypršení časového limitu (interní, jen mezi [SpravceObnovy.precti] a mapováním). */
+private const val TYP_VYPRSELO = "Vyprselo"
 
 /** Odpověď obsluhy na „Je čas tohoto telefonu správný?“ (docs/43 kap. 2.8). */
 enum class OdpovedCasu { NEZODPOVEZENO, ANO, NE }
@@ -43,7 +58,8 @@ sealed interface StavObnovy {
     /** Běží výměna databáze; nejde odejít ani začít znovu. */
     data object Obnovuje : StavObnovy
 
-    class Hotovo(val vysledek: VysledekObnovy) : StavObnovy {
+    /** [produkce] = záloha (a DB) je z ostrého provozu: čeká volba čísla zařízení; v playgroundu se Z nevolí. */
+    class Hotovo(val vysledek: VysledekObnovy, val produkce: Boolean = true, val cekajici: Long = 0) : StavObnovy {
         override fun toString() = "StavObnovy.Hotovo"
     }
 
@@ -65,6 +81,8 @@ class SpravceObnovy internal constructor(
     private val relace: ObnovaRelace,
     private val scope: CoroutineScope,
     private val logger: Logger? = null,
+    private val io: CoroutineDispatcher = Dispatchers.Default,
+    private val limitCteni: Duration = LIMIT_CTENI,
 ) {
     private val stavFlow = MutableStateFlow<StavObnovy>(StavObnovy.Klid)
     val stav: StateFlow<StavObnovy> = stavFlow.asStateFlow()
@@ -122,14 +140,44 @@ class SpravceObnovy internal constructor(
     private suspend fun nactiVysledek(umisteni: VybraneUmisteni): StavObnovy {
         // předchozí kopie (po chybě) se nikdy nenechá ležet
         uklidBezpecne()
-        return when (val c = soubory.precti(umisteni)) {
+        return when (val c = precti(umisteni)) {
             is CteniSouboru.Ok -> nactiZip(c.bajty)
 
             CteniSouboru.PrilisVelky -> StavObnovy.Chyba(ChybaObnovy(DruhChybyObnovy.SOUBOR_PRILIS_VELKY))
 
-            CteniSouboru.NeplatnyCil, is CteniSouboru.Chyba ->
-                StavObnovy.Chyba(ChybaObnovy(DruhChybyObnovy.SOUBOR_NEPRECTEN))
+            CteniSouboru.NeplatnyCil -> StavObnovy.Chyba(ChybaObnovy(DruhChybyObnovy.SOUBOR_NEPRECTEN))
+
+            is CteniSouboru.Chyba -> StavObnovy.Chyba(
+                ChybaObnovy(if (c.typ == TYP_VYPRSELO) DruhChybyObnovy.CASOVY_LIMIT else DruhChybyObnovy.SOUBOR_NEPRECTEN),
+            )
         }
+    }
+
+    /**
+     * Čtení jako v `TokUlozeni`: samostatná úloha na [io] s limitem 64 MiB (`precti` čte nejvýš limit + 1 B) a
+     * časovým limitem; blokující čtení nezdrží [zrusit] ani stav, pozdní výsledek se zahodí a zrušená úloha se uvolní.
+     */
+    private suspend fun precti(umisteni: VybraneUmisteni): CteniSouboru {
+        val cteni = scope.async(io) { ctiBezpecne(umisteni) }
+        return try {
+            withTimeout(limitCteni) { cteni.await() }
+        } catch (@Suppress("SwallowedException") e: TimeoutCancellationException) {
+            cteni.cancel()
+            CteniSouboru.Chyba(TYP_VYPRSELO)
+        } catch (e: CancellationException) {
+            cteni.cancel()
+            throw e
+        }
+    }
+
+    /** Výjimka (i nedostatek paměti) se zachytí uvnitř úlohy; do logu jen typ. */
+    private suspend fun ctiBezpecne(umisteni: VybraneUmisteni): CteniSouboru = try {
+        soubory.precti(umisteni)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+        logger?.w { "obnova cteni vyjimka=${e::class.simpleName}" }
+        if (e::class.simpleName == "OutOfMemoryError") CteniSouboru.PrilisVelky else CteniSouboru.Chyba("Vyjimka")
     }
 
     private suspend fun nactiZip(bajty: ByteArray): StavObnovy {
@@ -188,13 +236,13 @@ class SpravceObnovy internal constructor(
         val s = stavFlow.value as? StavObnovy.Nahled ?: return
         val casOk = !s.nahled.casTelefonuDoUvahy || s.cas == OdpovedCasu.ANO
         if (!udajeSpravne || !casOk || !stavFlow.compareAndSet(s, StavObnovy.Obnovuje)) return
-        scope.launch { proved() }
+        scope.launch { proved(s.nahled) }
     }
 
-    private suspend fun proved() {
-        var vysledek: StavObnovy = StavObnovy.Chyba(ChybaObnovy(DruhChybyObnovy.CHYBA_PRI_OBNOVE))
+    private suspend fun proved(nahled: NahledUi) {
+        var vysledek: StavObnovy = StavObnovy.Chyba(ChybaObnovy(DruhChybyObnovy.CHYBA_PRI_OBNOVE, poVymene = true))
         try {
-            vysledek = mapuj(relace.sObnovou { obnova.obnov() })
+            vysledek = mapuj(relace.sObnovou { obnova.obnov() }, nahled)
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
@@ -208,9 +256,23 @@ class SpravceObnovy internal constructor(
         }
     }
 
-    private fun mapuj(v: ObnovaVysledek<VysledekObnovy>): StavObnovy {
-        logger?.i { "obnova vysledek: ${v::class.simpleName}" }
-        return if (v is ObnovaVysledek.Ok) StavObnovy.Hotovo(v.hodnota) else StavObnovy.Chyba(v.naChybu(true))
+    /** `null` = DB tohoto sestavení není povolená, výměna se nespustila. */
+    private fun mapuj(beh: ObnovaBeh<ObnovaVysledek<VysledekObnovy>>?, nahled: NahledUi): StavObnovy {
+        if (beh == null) return StavObnovy.Chyba(ChybaObnovy(DruhChybyObnovy.NEPODPOROVANO))
+        val v = beh.hodnota
+        logger?.i { "obnova vysledek: ${v::class.simpleName} otevreno=${beh.otevreno}" }
+        return when {
+            // záloha je v telefonu, ale evidence se neotevřela: „Obnoveno“ by lhalo
+            v is ObnovaVysledek.Ok && !beh.otevreno ->
+                StavObnovy.Chyba(ChybaObnovy(DruhChybyObnovy.EVIDENCE_NEOTEVRENA, poVymene = true))
+
+            v is ObnovaVysledek.Ok ->
+                StavObnovy.Hotovo(v.hodnota, nahled.prostredi == EetEnvironment.PRODUKCE, nahled.ceka)
+
+            else -> v.naChybu(priObnove = true).let {
+                StavObnovy.Chyba(ChybaObnovy(it.druh, it.chybiMb, poVymene = true))
+            }
+        }
     }
 
     /**

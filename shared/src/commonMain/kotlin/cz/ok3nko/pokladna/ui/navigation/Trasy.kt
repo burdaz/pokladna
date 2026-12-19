@@ -88,9 +88,12 @@ data class Export(val rok: Int? = null)
 @Serializable
 data object ObnovaOtazka
 
-/** Obnova ze zálohy (docs/43 kap. 2.3); v argumentech nic, náhled drží `SpravceObnovy` v paměti procesu. */
+/**
+ * Obnova ze zálohy (docs/43 kap. 2.3); náhled drží `SpravceObnovy` v paměti procesu, v argumentech je jen příznak
+ * [zKarty] (otevřeno z karty Záloha, tedy na telefonu s pokladnou; jinak z onboardingu).
+ */
 @Serializable
-data object Obnova
+data class Obnova(val zKarty: Boolean = false)
 
 /** Jen v ladicím buildu – v release se trasa do grafu vůbec nepřidá (R22). */
 @Serializable

@@ -28,7 +28,12 @@ import cz.ok3nko.pokladna.resources.restore_qr_declined_title
 import cz.ok3nko.pokladna.resources.restore_qr_declined_yes
 import cz.ok3nko.pokladna.resources.restore_qr_err
 import cz.ok3nko.pokladna.resources.restore_qr_err_blocked
+import cz.ok3nko.pokladna.resources.restore_qr_err_busy
+import cz.ok3nko.pokladna.resources.restore_qr_err_done
+import cz.ok3nko.pokladna.resources.restore_qr_err_open_qr
+import cz.ok3nko.pokladna.resources.restore_qr_err_save
 import cz.ok3nko.pokladna.resources.restore_qr_err_time
+import cz.ok3nko.pokladna.resources.restore_qr_err_unverified
 import cz.ok3nko.pokladna.resources.restore_qr_title
 import cz.ok3nko.pokladna.ui.components.PlnaAkce
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
@@ -50,7 +55,7 @@ fun ZaplaceneQrKarty(viewModel: ZaplaceneQrViewModel = koinViewModel()) {
 @Composable
 fun ZaplaceneQrObsah(
     ui: ZaplaceneQrUi,
-    onZaevidovat: (String) -> Unit,
+    onZaevidovat: (ZaplacenaQr) -> Unit,
     onOdmitnout: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -83,7 +88,7 @@ fun ZaplaceneQrObsah(
 }
 
 @Composable
-private fun Karta(q: ZaplacenaQr, zaneprazdneno: Boolean, onZaevidovat: (String) -> Unit, onOdmitnout: () -> Unit) {
+private fun Karta(q: ZaplacenaQr, zaneprazdneno: Boolean, onZaevidovat: (ZaplacenaQr) -> Unit, onOdmitnout: () -> Unit) {
     val rozmery = PokladnaTheme.rozmery
     OutlinedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(rozmery.okraj), verticalArrangement = Arrangement.spacedBy(rozmery.mezera)) {
@@ -97,7 +102,7 @@ private fun Karta(q: ZaplacenaQr, zaneprazdneno: Boolean, onZaevidovat: (String)
                 style = MaterialTheme.typography.bodyMedium,
             )
             val potvrdit = stringResource(Res.string.restore_qr_confirm)
-            PlnaAkce(potvrdit, { onZaevidovat(q.poradCis) }, enabled = !zaneprazdneno)
+            PlnaAkce(potvrdit, { onZaevidovat(q) }, enabled = !zaneprazdneno)
             SekundarniAkce(stringResource(Res.string.restore_qr_declined), onOdmitnout, enabled = !zaneprazdneno)
         }
     }
@@ -107,4 +112,9 @@ private fun textHlasky(h: HlaskaQrPoObnove) = when (h) {
     HlaskaQrPoObnove.ZASTAVEN -> Res.string.restore_qr_err_blocked
     HlaskaQrPoObnove.CAS -> Res.string.restore_qr_err_time
     HlaskaQrPoObnove.CHYBA -> Res.string.restore_qr_err
+    HlaskaQrPoObnove.OBSAZENO -> Res.string.restore_qr_err_busy
+    HlaskaQrPoObnove.VYRIZENO -> Res.string.restore_qr_err_done
+    HlaskaQrPoObnove.OTEVRENA_QR -> Res.string.restore_qr_err_open_qr
+    HlaskaQrPoObnove.NEOVERENO -> Res.string.restore_qr_err_unverified
+    HlaskaQrPoObnove.CHYBA_ULOZENI -> Res.string.restore_qr_err_save
 }

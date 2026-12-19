@@ -30,6 +30,12 @@ enum class TypOperace {
     PROPADLA_ZAEVIDOVANA,
     PROPADLA_ODMITNUTA,
 
+    /** QR zaplacená před obnovou ze zálohy, „Zaevidovat“ (docs/43 kap. 2.4): vytváří tržbu s časem stisku. */
+    QR_PO_OBNOVE_ZAEVIDOVANA,
+
+    /** QR zaplacená před obnovou ze zálohy, „Neevidovat“: tržba nevzniká. */
+    QR_PO_OBNOVE_ODMITNUTA,
+
     /** Potvrzení hodin telefonu (`potvrdCasTelefonu`); tržbu nevytváří. */
     POTVRZENI_CASU,
 
@@ -163,6 +169,24 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
     fun zaevidujPropadlouQr(poradCis: String, celkem: Halere, castHotove: Halere): Boolean =
         spustTrzbu(TypOperace.PROPADLA_ZAEVIDOVANA, celkem, { it.celkem == celkem }) { p ->
             p.zaevidujPropadlouQr(poradCis, celkem, castHotove)
+        }
+
+    /**
+     * „Zaevidovat“ QR zaplacené před obnovou (docs/43): jako ostatní operace s tržbou jde přes [Mutex] a stav. Tržba
+     * vznikne s `dat_trzby` = [cas] stisku a částkou [celkem]; po nejasném výsledku se dohledá jen tržba **s touto
+     * částkou a tímto časem** (hotovostní prodej téže částky ji nezastoupí). `false` = jiná operace běží nebo čeká na
+     * ověření (včetně nejasného prodeje), nic se nezahodilo a jádro se nevolalo.
+     */
+    fun zaevidujQrPoObnove(poradCis: String, celkem: Halere, cas: Long): Boolean = spustTrzbu(
+        TypOperace.QR_PO_OBNOVE_ZAEVIDOVANA,
+        celkem,
+        { it.typ == TypTrzby.PRODEJ && it.celkem == celkem && it.datTrzby == cas },
+    ) { p -> p.zaevidujQrPoObnove(poradCis) }
+
+    /** „Neevidovat“: platba z [zaevidujQrPoObnove] se odebere ze seznamu; jiná běžící operace dostane `Obsazeno`. */
+    suspend fun odmitniQrPoObnove(poradCis: String): Odpoved<ProdejVysledek<Unit>> =
+        behRezervace(TypOperace.QR_PO_OBNOVE_ODMITNUTA, ProdejVysledek.Chyba("Nejasne")) { p ->
+            p.odmitniQrPoObnove(poradCis)
         }
 
     /**
@@ -513,7 +537,8 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
 
 private val TypOperace.vytvariTrzbu: Boolean
     get() = this == TypOperace.PRODEJ_HOTOVE || this == TypOperace.QR_ZAPLACENO ||
-        this == TypOperace.PROPADLA_ZAEVIDOVANA || this == TypOperace.STORNO || this == TypOperace.VRATKA
+        this == TypOperace.PROPADLA_ZAEVIDOVANA || this == TypOperace.QR_PO_OBNOVE_ZAEVIDOVANA ||
+        this == TypOperace.STORNO || this == TypOperace.VRATKA
 
 /** Operace, po které se znovu čte otevřená rezervace (ne prodej hotově, storno ani vratka). */
 private val TypOperace.meniRezervaci: Boolean

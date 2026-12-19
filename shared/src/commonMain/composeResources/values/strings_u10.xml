@@ -37,6 +37,7 @@
     <string name="dev_incomplete_confirm">Ověřil(a) jsem, že vybrané Z nepoužívá jiná kopie</string>
     <string name="onb_prod_previous_set_aside">Předchozí evidence byla odložena (poškozená) a může obsahovat neodeslané tržby. Pokračováním založíte novou.</string>
     <string name="dev_unsent_note">Měl-li původní telefon nebo předchozí instalace neodeslané tržby, dosílejte je tam nebo ověřte v DIS+; tento telefon je neodešle.</string>
+    <string name="dev_unsent_note_restored">Neodeslané tržby ze zálohy odešle tento telefon, jakmile má platný certifikát. Prodeje po záloze v něm nejsou, musí je odeslat starý telefon. Na starém telefonu už neprodávejte.</string>
     <string name="dev_dialog_original_unused_note">ID pokladny zůstává stejné jako na originále. Originál i tento telefon nikdy nepoužívejte současně.</string>
     <string name="onb_dev_z_exhausted">Všechna čísla zařízení jsou vyčerpána. Prodej na tomto telefonu nelze zahájit, kontaktujte podporu.</string>
     <string name="onb_dev_change_answer">Změnit odpověď</string>

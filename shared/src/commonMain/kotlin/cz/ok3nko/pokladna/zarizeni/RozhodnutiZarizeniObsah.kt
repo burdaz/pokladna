@@ -77,6 +77,7 @@ import cz.ok3nko.pokladna.resources.dev_qr_unknown
 import cz.ok3nko.pokladna.resources.dev_qr_yes
 import cz.ok3nko.pokladna.resources.dev_read_failed
 import cz.ok3nko.pokladna.resources.dev_unsent_note
+import cz.ok3nko.pokladna.resources.dev_unsent_note_restored
 import cz.ok3nko.pokladna.resources.onb_dev_z_incomplete
 import cz.ok3nko.pokladna.resources.onb_dev_z_none
 import cz.ok3nko.pokladna.resources.onb_dev_z_proposal
@@ -242,7 +243,10 @@ private fun VolbaDialog(stav: DialogZarizeniUi, akce: AkceZarizeni, vlastnosti: 
                 Text(stringResource(textDuvodu(r.duvod)), style = MaterialTheme.typography.bodyMedium)
                 if (r.duvod != DuvodRozhodnuti.RESTART_RADY) {
                     // docs/22 kap. 15: neodeslané tržby původního telefonu / předchozí instalace
-                    Text(stringResource(Res.string.dev_unsent_note), style = MaterialTheme.typography.bodyMedium)
+                    // po obnově ze zálohy platí jiná pravidla než u klonu (docs/43): neodeslané odešle tento telefon
+                    val poznamka =
+                        if (r.duvod == DuvodRozhodnuti.OBNOVA) Res.string.dev_unsent_note_restored else Res.string.dev_unsent_note
+                    Text(stringResource(poznamka), style = MaterialTheme.typography.bodyMedium)
                 }
                 if (stav.puvodniTelefonPovolen) {
                     // výchozí vždy „Jiný telefon“; „Tentýž telefon“ jen při `puvodniTelefonPovolen`

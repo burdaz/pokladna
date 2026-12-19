@@ -2,16 +2,24 @@ package cz.ok3nko.pokladna.obnova
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.export.VybraneUmisteni
+import cz.ok3nko.pokladna.jadro.StavJadra
+import cz.ok3nko.pokladna.jadro.ZdrojJadra
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
-/** Stav obrazovky obnovy: stav z [SpravceObnovy] a zaškrtnutí „Údaje a číslo účtu jsou správné“. */
-class ObnovaUi(val stav: StavObnovy, val udajeSpravne: Boolean = false) {
+/**
+ * Stav obrazovky obnovy: stav z [SpravceObnovy], zaškrtnutí „Údaje a číslo účtu jsou správné“ a [soucasnyIban] = IBAN
+ * uložený v tomto telefonu (jen pro varování o změně účtu; jen na obrazovku, `toString` ho nevypíše).
+ */
+class ObnovaUi(val stav: StavObnovy, val udajeSpravne: Boolean = false, val soucasnyIban: String? = null) {
     /** Čte se nebo běží výměna: nelze nic spustit ani odejít. */
     val bezi: Boolean get() = stav is StavObnovy.Cte || stav is StavObnovy.Obnovuje
 
@@ -30,11 +38,30 @@ class ObnovaUi(val stav: StavObnovy, val udajeSpravne: Boolean = false) {
  * otočení i zánik obrazovky. Náhled (IBAN, EIČ) se nikam neukládá: žádný `SavedStateHandle`, žádný log. Po zániku
  * ViewModelu (obrazovka opuštěna) se nedokončená obnova zruší a dočasná kopie smaže; za běhu výměny to nejde.
  */
-class ObnovaViewModel(private val spravce: SpravceObnovy) : ViewModel() {
+class ObnovaViewModel(private val spravce: SpravceObnovy, private val zdroj: ZdrojJadra? = null) : ViewModel() {
     private val udajeSpravne = MutableStateFlow(false)
+    private val soucasnyIban = MutableStateFlow<String?>(null)
 
-    val stav: StateFlow<ObnovaUi> = combine(spravce.stav, udajeSpravne) { s, u -> ObnovaUi(s, u) }
+    val stav: StateFlow<ObnovaUi> = combine(spravce.stav, udajeSpravne, soucasnyIban) { s, u, i -> ObnovaUi(s, u, i) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, ObnovaUi(spravce.stav.value))
+
+    init {
+        // IBAN uložený v telefonu se čte jen při náhledu (otevřené jádro), jinak se zahazuje
+        viewModelScope.launch {
+            spravce.stav.collect { s -> soucasnyIban.value = if (s is StavObnovy.Nahled) cteIban() else null }
+        }
+    }
+
+    private suspend fun cteIban(): String? {
+        val j = (zdroj?.stav?.value as? StavJadra.Otevreno)?.jadro ?: return null
+        return try {
+            (j.nastaveni.prodejce() as? ProdejVysledek.Ok)?.hodnota?.iban
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
+            null
+        }
+    }
 
     /** Výsledek systémového výběru souboru (`null` = zrušeno). */
     fun vybrano(umisteni: VybraneUmisteni?) {
