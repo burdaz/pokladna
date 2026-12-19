@@ -244,8 +244,8 @@ private fun VolbaDialog(stav: DialogZarizeniUi, akce: AkceZarizeni, vlastnosti: 
                 if (r.duvod != DuvodRozhodnuti.RESTART_RADY) {
                     // docs/22 kap. 15: neodeslané tržby původního telefonu / předchozí instalace
                     // po obnově ze zálohy platí jiná pravidla než u klonu (docs/43): neodeslané odešle tento telefon
-                    val poznamka =
-                        if (r.duvod == DuvodRozhodnuti.OBNOVA) Res.string.dev_unsent_note_restored else Res.string.dev_unsent_note
+                    val obnova = r.duvod == DuvodRozhodnuti.OBNOVA
+                    val poznamka = if (obnova) Res.string.dev_unsent_note_restored else Res.string.dev_unsent_note
                     Text(stringResource(poznamka), style = MaterialTheme.typography.bodyMedium)
                 }
                 if (stav.puvodniTelefonPovolen) {

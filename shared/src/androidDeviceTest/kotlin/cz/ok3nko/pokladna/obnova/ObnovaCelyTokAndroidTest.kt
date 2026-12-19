@@ -14,8 +14,8 @@ import cz.ok3nko.pokladna.core.RucniVylouceni
 import cz.ok3nko.pokladna.core.UdajePokladny
 import cz.ok3nko.pokladna.core.UlozisteDb
 import cz.ok3nko.pokladna.core.VarovaniUdaju
-import cz.ok3nko.pokladna.core.ZmenaZVysledek
 import cz.ok3nko.pokladna.core.Zalozeni
+import cz.ok3nko.pokladna.core.ZmenaZVysledek
 import cz.ok3nko.pokladna.core.db.RezimDb
 import cz.ok3nko.pokladna.core.platform.Hodiny
 import cz.ok3nko.pokladna.core.platform.ParametryEet

@@ -15,6 +15,15 @@ class IbanTest {
     }
 
     @Test
+    fun varovaniOZmeneUctuJenProDvaRoznePrazdneIban() {
+        assertTrue(jeZmenaUctu("CZ6508000000192000145399", "CZ0708000000001019002014"))
+        assertFalse(jeZmenaUctu("CZ6508000000192000145399", "cz65 0800 0000 1920 0014 5399"))
+        // prázdný IBAN v telefonu nebo v záloze změnu účtu nehlásí
+        assertFalse(jeZmenaUctu("", "CZ6508000000192000145399"))
+        assertFalse(jeZmenaUctu("CZ6508000000192000145399", " "))
+    }
+
+    @Test
     fun stejnyUcetSePoznaPoNormalizaci() {
         assertTrue(stejnyUcet("CZ6508000000192000145399", "cz65 0800 0000 1920 0014 5399"))
         assertFalse(stejnyUcet("CZ6508000000192000145399", "CZ6508000000192000145398"))

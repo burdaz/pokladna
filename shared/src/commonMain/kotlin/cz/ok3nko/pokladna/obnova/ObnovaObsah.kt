@@ -1,4 +1,4 @@
-@file:Suppress("MatchingDeclarationName") // obrazovka = třída akcí + composable
+@file:Suppress("MatchingDeclarationName", "TooManyFunctions") // obrazovka = třída akcí + composable a jejich bloky
 
 package cz.ok3nko.pokladna.obnova
 
@@ -257,7 +257,7 @@ private fun Varovani(n: NahledUi, soucasnyIban: String?) {
 /** Varování „Číslo účtu se změní z … na …“: jen jsou-li oba IBAN neprázdné a různé; IBAN po 4 znacích, tučně. */
 @Composable
 private fun ZmenaUctu(soucasny: String?, ze: String?) {
-    if (soucasny == null || ze == null || soucasny.isBlank() || ze.isBlank() || stejnyUcet(soucasny, ze)) return
+    if (soucasny == null || ze == null || !jeZmenaUctu(soucasny, ze)) return
     val od = stringResource(Res.string.restore_warning_iban_from)
     val na = stringResource(Res.string.restore_warning_iban_to)
     val tucne = SpanStyle(fontWeight = FontWeight.Bold)
@@ -269,7 +269,11 @@ private fun ZmenaUctu(soucasny: String?, ze: String?) {
         append(".")
     }
     OutlinedCard(modifier = Modifier.fillMaxWidth()) {
-        Text(text, modifier = Modifier.padding(PokladnaTheme.rozmery.mezera), style = MaterialTheme.typography.bodyMedium)
+        Text(
+            text,
+            modifier = Modifier.padding(PokladnaTheme.rozmery.mezera),
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 

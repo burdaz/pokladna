@@ -34,7 +34,9 @@ class ZaplaceneQrViewModelTest {
         val vm: ZaplaceneQrViewModel
 
         init {
-            jadro.upozorneniFlow.value = qr.map { UpozorneniPriOtevreni.ZaplacenaQrPoObnove(it.poradCis, it.castka, it.cas) }
+            jadro.upozorneniFlow.value = qr.map {
+                UpozorneniPriOtevreni.ZaplacenaQrPoObnove(it.poradCis, it.castka, it.cas)
+            }
             // `core` po vyřízení upozornění přepočítá: fake ho odebere stejně
             jadro.prodej.poVyrizeniPoObnove = { cislo ->
                 jadro.upozorneniFlow.update { l ->

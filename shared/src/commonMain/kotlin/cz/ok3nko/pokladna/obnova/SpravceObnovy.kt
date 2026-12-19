@@ -147,9 +147,12 @@ class SpravceObnovy internal constructor(
 
             CteniSouboru.NeplatnyCil -> StavObnovy.Chyba(ChybaObnovy(DruhChybyObnovy.SOUBOR_NEPRECTEN))
 
-            is CteniSouboru.Chyba -> StavObnovy.Chyba(
-                ChybaObnovy(if (c.typ == TYP_VYPRSELO) DruhChybyObnovy.CASOVY_LIMIT else DruhChybyObnovy.SOUBOR_NEPRECTEN),
-            )
+            is CteniSouboru.Chyba -> {
+                val vyprselo = c.typ == TYP_VYPRSELO
+                StavObnovy.Chyba(
+                    ChybaObnovy(if (vyprselo) DruhChybyObnovy.CASOVY_LIMIT else DruhChybyObnovy.SOUBOR_NEPRECTEN),
+                )
+            }
         }
     }
 

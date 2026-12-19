@@ -88,7 +88,12 @@ fun ZaplaceneQrObsah(
 }
 
 @Composable
-private fun Karta(q: ZaplacenaQr, zaneprazdneno: Boolean, onZaevidovat: (ZaplacenaQr) -> Unit, onOdmitnout: () -> Unit) {
+private fun Karta(
+    q: ZaplacenaQr,
+    zaneprazdneno: Boolean,
+    onZaevidovat: (ZaplacenaQr) -> Unit,
+    onOdmitnout: () -> Unit,
+) {
     val rozmery = PokladnaTheme.rozmery
     OutlinedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(rozmery.okraj), verticalArrangement = Arrangement.spacedBy(rozmery.mezera)) {

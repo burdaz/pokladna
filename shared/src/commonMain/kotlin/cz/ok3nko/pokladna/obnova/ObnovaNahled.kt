@@ -134,6 +134,10 @@ internal fun normalizujIban(iban: String): String = iban.filterNot { it.isWhites
 /** Jde o týž účet (shoda po normalizaci)? */
 internal fun stejnyUcet(a: String, b: String): Boolean = normalizujIban(a) == normalizujIban(b)
 
+/** Jsou oba IBAN neprázdné a různé? Jen pak se ukáže varování „Číslo účtu se změní“. */
+internal fun jeZmenaUctu(soucasny: String, ze: String): Boolean =
+    soucasny.isNotBlank() && ze.isNotBlank() && !stejnyUcet(soucasny, ze)
+
 private const val SKUPINA_IBAN = 4
 
 /** `CZ6508000000192000145399` → `CZ65 0800 0000 1920 0014 5399` (po čtyřech znacích). */

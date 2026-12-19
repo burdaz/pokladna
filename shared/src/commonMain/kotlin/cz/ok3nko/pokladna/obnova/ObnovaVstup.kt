@@ -1,3 +1,5 @@
+@file:Suppress("MatchingDeclarationName") // typ vstupu + čistá funkce rozhodnutí + hlídač trasy
+
 package cz.ok3nko.pokladna.obnova
 
 import androidx.compose.runtime.Composable
@@ -25,7 +27,7 @@ enum class VstupObnovy {
  * Má se trasa obnovy opustit a jít na Start s vyčištěným zásobníkem? Otázka i obnova z onboardingu patří jen telefonu
  * bez pokladny: po smrti procesu (Android obnoví zásobník tras) mohla výměna mezitím doběhnout nebo pokladna vzniknout,
  * a otázka „Máte zálohu?“ by pak nabízela zničení hotové evidence. Obnova se tím nepřerušuje: za běhu výměny,
- * u náhledu, výsledku, chyby i čtení souboru ([StavObnovy] jiný než `Klid`) se zůstává; z karty Záloha se nevrací nikdy.
+ * u náhledu, výsledku, chyby i čtení souboru (stav jiný než `Klid`) se zůstává; z karty Záloha se nevrací nikdy.
  */
 fun mamSeVratitNaStart(vstup: VstupObnovy, start: StartStav, obnova: StavObnovy): Boolean {
     val pokladnaJe = start == StartStav.Prodej
