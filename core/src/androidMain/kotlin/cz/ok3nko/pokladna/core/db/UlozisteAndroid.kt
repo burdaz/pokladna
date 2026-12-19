@@ -15,6 +15,16 @@ fun ulozisteDb(context: Context): UlozisteDb = ulozisteDbVAdresari(context, File
 fun ulozisteDbZkousky(context: Context): UlozisteDb =
     ulozisteDbVAdresari(context, File(context.noBackupFilesDir, NAZEV_ADRESARE_ZKOUSKY))
 
+/**
+ * Úložiště značky „zkouška proběhla“ (docs/45 kap. 3.5): vlastní adresář `noBackupFilesDir/zkouska-znacka`,
+ * mimo adresář zkoušky i ostré evidence.
+ */
+fun ulozisteZnackyZkousky(context: Context): UlozisteDb =
+    ulozisteDbVAdresari(context, File(context.noBackupFilesDir, NAZEV_ADRESARE_ZNACKY))
+
+/** Název adresáře značky zkoušky v `noBackupFilesDir`. */
+const val NAZEV_ADRESARE_ZNACKY: String = "zkouska-znacka"
+
 /** Název adresáře zkušební DB v `noBackupFilesDir` (společné s úklidem zkoušky v `shared`). */
 const val NAZEV_ADRESARE_ZKOUSKY: String = "zkouska"
 

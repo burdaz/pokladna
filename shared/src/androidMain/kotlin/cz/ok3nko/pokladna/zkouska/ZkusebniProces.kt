@@ -6,17 +6,19 @@ import android.app.Application
 import android.app.KeyguardManager
 import android.content.Context
 import android.os.SystemClock
-import cz.ok3nko.pokladna.core.db.NAZEV_ADRESARE_ZKOUSKY
+import cz.ok3nko.pokladna.core.db.VysledekUklidu
+import cz.ok3nko.pokladna.core.db.ZnackaZkousky
+import cz.ok3nko.pokladna.core.db.uklidZkusebniDb
+import cz.ok3nko.pokladna.core.db.ulozisteDbZkousky
+import cz.ok3nko.pokladna.core.db.ulozisteZnackyZkousky
 import cz.ok3nko.pokladna.pozadi.StavPoprediZkousky
 import cz.ok3nko.pokladna.prostredi.Provoz
 import cz.ok3nko.pokladna.prostredi.StavStartu
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.manualFileKitCoreInitialization
-import kotlinx.io.files.Path
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.setResourceReaderAndroidContext
 import org.koin.mp.KoinPlatform
-import java.io.File
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
@@ -31,9 +33,6 @@ object ZkusebniProces {
 
     /** Extra intentu: `true` = nová zkouška (smazat zkušební data), `false` = pokračovat; chybí = nemazat. */
     const val EXTRA_NOVA: String = "cz.ok3nko.pokladna.zkouska.NOVA"
-
-    private const val NAZEV_ZNACKY = "zkouska-znacka"
-    private const val NAZEV_ADRESARE_OSTRE_EVIDENCE = "pokladna"
 
     internal val stavDb = StavDbZkousky()
     private val prijato = AtomicBoolean(false)
@@ -50,8 +49,8 @@ object ZkusebniProces {
         FileKit.manualFileKitCoreInitialization(app)
     }
 
-    /** Značka „zkouška proběhla“ v `noBackupFilesDir` (mimo adresář zkoušky i ostré evidence). */
-    fun znacka(kontext: Context): ZnackaZkousky = ZnackaZkousky(cestaZnacky(kontext))
+    /** Značka „zkouška proběhla“ ve vlastním adresáři `noBackupFilesDir/zkouska-znacka` (operace jsou v `core`). */
+    fun znacka(kontext: Context): ZnackaZkousky = ZnackaZkousky(ulozisteZnackyZkousky(kontext))
 
     /** Je tento proces zkušební (graf Povoleno s provozem [Provoz.ZKUSEBNI])? Fail-closed: bez grafu `false`. */
     fun jeZkusebniProces(): Boolean =
@@ -77,21 +76,17 @@ object ZkusebniProces {
             is RozhodnutiSpusteni.Ukoncit -> false
 
             is RozhodnutiSpusteni.Prijmout -> {
-                if (rozhodnuti.uklidit) {
-                    UklidZkousky().uklid(
-                        provoz = Provoz.ZKUSEBNI,
-                        nova = nova,
-                        dbOtevrena = stavDb.jeOtevrena(),
-                        adresarZkousky = Path(File(app.noBackupFilesDir, NAZEV_ADRESARE_ZKOUSKY).absolutePath),
-                        ostryAdresar = Path(File(app.noBackupFilesDir, NAZEV_ADRESARE_OSTRE_EVIDENCE).absolutePath),
-                        znacka = cestaZnacky(app),
-                    )
-                }
-                prijato.store(true)
-                true
+                // neuklizená nová zkouška nezačne (cizí obsah, chyba souboru, DB už otevřená)
+                val uklizeno = !rozhodnuti.uklidit || uklid(app) == VysledekUklidu.Uklizeno
+                if (uklizeno) prijato.store(true)
+                uklizeno
             }
         }
     }
+
+    private fun uklid(app: Application): VysledekUklidu? =
+        UklidZkousky { ulozisteDbZkousky(app).uklidZkusebniDb() }
+            .uklid(Provoz.ZKUSEBNI, nova = true, dbOtevrena = stavDb.jeOtevrena())
 
     /**
      * `onStart`: ověří značku a dobu na pozadí ([rozhodniNavrat]) a nastaví stav popředí. `false` = zkouška končí.
@@ -112,6 +107,4 @@ object ZkusebniProces {
         if (naPozadiOd == null) naPozadiOd = SystemClock.elapsedRealtime()
         StavPoprediZkousky.nastav(viditelne = false, odemceno = false)
     }
-
-    private fun cestaZnacky(kontext: Context): Path = Path(File(kontext.noBackupFilesDir, NAZEV_ZNACKY).absolutePath)
 }
