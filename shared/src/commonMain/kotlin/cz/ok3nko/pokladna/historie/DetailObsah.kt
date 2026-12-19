@@ -56,6 +56,7 @@ import cz.ok3nko.pokladna.resources.detail_action_storno
 import cz.ok3nko.pokladna.resources.detail_action_storno_secondary
 import cz.ok3nko.pokladna.resources.detail_attempt_aborted
 import cz.ok3nko.pokladna.resources.detail_attempt_accepted
+import cz.ok3nko.pokladna.resources.detail_attempt_artificial
 import cz.ok3nko.pokladna.resources.detail_attempt_code
 import cz.ok3nko.pokladna.resources.detail_attempt_first
 import cz.ok3nko.pokladna.resources.detail_attempt_in_progress
@@ -483,14 +484,19 @@ private fun Pokusy(pokusy: List<PokusDetailu>) {
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
             )
-            val dalsi = listOfNotNull(
-                p.kod?.let { stringResource(Res.string.detail_attempt_code, it) },
-                p.transactionId?.let { stringResource(Res.string.detail_attempt_tx, it) },
-                stringResource(
-                    if (p.prvniZaslani) Res.string.detail_attempt_first else Res.string.detail_attempt_repeat,
-                ),
-            ).joinToString(" · ")
-            Text(dalsi, style = MaterialTheme.typography.bodyMedium)
+            if (p.umely) {
+                // pokus doplněný obnovou nic neodeslal (docs/43 kap. 2.5): bez kódu a bez „první zaslání“
+                Text(stringResource(Res.string.detail_attempt_artificial), style = MaterialTheme.typography.bodyMedium)
+            } else {
+                val dalsi = listOfNotNull(
+                    p.kod?.let { stringResource(Res.string.detail_attempt_code, it) },
+                    p.transactionId?.let { stringResource(Res.string.detail_attempt_tx, it) },
+                    stringResource(
+                        if (p.prvniZaslani) Res.string.detail_attempt_first else Res.string.detail_attempt_repeat,
+                    ),
+                ).joinToString(" · ")
+                Text(dalsi, style = MaterialTheme.typography.bodyMedium)
+            }
             p.zpravaFs?.let { ocistiTextFs(it) }?.takeIf { it.isNotEmpty() }?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium)
             }

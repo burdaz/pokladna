@@ -9,6 +9,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.ok3nko.pokladna.cas.AkceCasu
 import cz.ok3nko.pokladna.cas.platformniKontext
+import cz.ok3nko.pokladna.obnova.ZaplaceneQrKarty
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -91,5 +92,5 @@ fun ProdejRoute(
             ),
         )
     }
-    ProdejObsah(uiState = uiState, test = test, akce = akce)
+    ProdejObsah(uiState = uiState, test = test, akce = akce, zaplaceneQr = { ZaplaceneQrKarty() })
 }

@@ -14,12 +14,15 @@ import androidx.navigation.toRoute
 import cz.ok3nko.pokladna.DiagnostikaScreen
 import cz.ok3nko.pokladna.certifikat.CertifikatRoute
 import cz.ok3nko.pokladna.export.ExportRoute
+import cz.ok3nko.pokladna.export.exportDatDostupny
 import cz.ok3nko.pokladna.historie.ChipHistorie
 import cz.ok3nko.pokladna.historie.DetailRoute
 import cz.ok3nko.pokladna.historie.HistorieRoute
 import cz.ok3nko.pokladna.nastaveni.NastaveniRoute
 import cz.ok3nko.pokladna.onboarding.KrokOnboardingu
 import cz.ok3nko.pokladna.onboarding.OnboardingRoute
+import cz.ok3nko.pokladna.obnova.ObnovaOtazkaObsah
+import cz.ok3nko.pokladna.obnova.ObnovaRoute
 import cz.ok3nko.pokladna.onboarding.POCET_KROKU_ONBOARDINGU
 import cz.ok3nko.pokladna.overeni.TestSpojeniKrokRoute
 import cz.ok3nko.pokladna.potvrzeni.PotvrzeniRoute
@@ -107,11 +110,33 @@ private fun PokladnaGraf(navController: NavHostController) {
         composable<Start> {
             StartRoute(
                 onOnboarding = {
-                    navController.navigate(Onboarding(KrokOnboardingu.ODPOVEDNOST)) {
-                        popUpTo<Start> { inclusive = true }
+                    // obnova ze zálohy je jen Android; před založením pokladny se povinně zeptáme (docs/43 kap. 2.2)
+                    if (exportDatDostupny()) {
+                        navController.navigate(ObnovaOtazka) { popUpTo<Start> { inclusive = true } }
+                    } else {
+                        navController.navigate(Onboarding(KrokOnboardingu.ODPOVEDNOST)) {
+                            popUpTo<Start> { inclusive = true }
+                        }
                     }
                 },
                 onProdej = { navController.naProdej() },
+            )
+        }
+        composable<ObnovaOtazka> {
+            ObnovaOtazkaObsah(
+                onObnovit = { navController.navigate(Obnova) { launchSingleTop = true } },
+                onZacitZnovu = {
+                    navController.navigate(Onboarding(KrokOnboardingu.ODPOVEDNOST)) {
+                        popUpTo<ObnovaOtazka> { inclusive = true }
+                    }
+                },
+            )
+        }
+        composable<Obnova> {
+            ObnovaRoute(
+                onZpet = { navController.popBackStack() },
+                onCertifikat = { navController.navigate(Certifikat) { launchSingleTop = true } },
+                onPokracovat = { navController.naProdej() },
             )
         }
         composable<Onboarding> { entry ->
@@ -339,6 +364,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onZpet = { navController.popBackStack() },
                 onStavEet = { navController.navigate(StavEet) { launchSingleTop = true } },
                 onProdej = { navController.popBackStack(Prodej, inclusive = false) },
+                onObnovit = { navController.navigate(Obnova) { launchSingleTop = true } },
             )
         }
         composable<Predvolby> { SpravaPredvolbyRoute(onZpet = { navController.popBackStack() }) }

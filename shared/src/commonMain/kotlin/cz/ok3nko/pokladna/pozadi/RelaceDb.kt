@@ -11,6 +11,7 @@ import cz.ok3nko.pokladna.core.model.Spoustec
 import cz.ok3nko.pokladna.prostredi.PovolenaDb
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * [RelacePokladny] nad skutečnou DB (docs/32 kap. 8.1). Stav začíná `Neotevreno`; DB se otevírá až na výslovný
@@ -38,12 +40,18 @@ internal class RelaceDb(
      * pokusu, takže tržba v letu by po okamžitém zavření aplikace neměla plán ve WorkManageru (review 7d2).
      */
     private val priNoveTrzbe: (EetEnvironment) -> Unit = {},
+    /** Úklid dočasných souborů obnovy při startu procesu (docs/43 kap. 2.6): jednou před prvním otevřením a po něm. */
+    private val startovniUklid: StartovniUklid = StartovniUklid.ZADNY,
     private val otevriCore: suspend (PovolenaDb, Zalozeni) -> OtevreniVysledek,
-) : RelacePokladny {
+) : RelacePokladny, ObnovaRelace {
 
     private val aktualni = MutableStateFlow<StavRelace>(StavRelace.Neotevreno)
     private val jadra = MutableStateFlow<Map<EetEnvironment, PokladnaCore>>(emptyMap())
     private val zamek = Mutex()
+
+    /** Úklid před prvním otevřením i po něm proběhl (jednou za proces; měněno jen pod [zamek]). */
+    private var uklidPredProvedeny = false
+    private var uklidPoProvedeny = false
 
     override val stav: StateFlow<StavRelace> = aktualni.asStateFlow()
 
@@ -66,9 +74,12 @@ internal class RelaceDb(
     override suspend fun znovuOtevrit(): OtevreniVysledek {
         // bez PLNY DB: stejně jako `otevriInterni` trvalá karta, ne věčné „Načítám…“
         val db = jedinaPlna() ?: return otevriInterni(null, Zalozeni.NEZAKLADAT, true)
-        val zalozeni = if (db.prostredi == EetEnvironment.PLAYGROUND) Zalozeni.ZALOZIT else Zalozeni.NEZAKLADAT
-        return otevriInterni(db, zalozeni, true)
+        return otevriInterni(db, vychoziZalozeni(db), true)
     }
+
+    /** PLAYGROUND `ZALOZIT`, PRODUKCE `NEZAKLADAT` (zakládá onboarding); i po obnově, kdy DB mohla chybět. */
+    private fun vychoziZalozeni(db: PovolenaDb): Zalozeni =
+        if (db.prostredi == EetEnvironment.PLAYGROUND) Zalozeni.ZALOZIT else Zalozeni.NEZAKLADAT
 
     fun otevrena(p: EetEnvironment): PokladnaCore? = jadra.value[p]
 
@@ -111,7 +122,6 @@ internal class RelaceDb(
         }
     }
 
-    @Suppress("CyclomaticComplexMethod") // nepovolená DB, otevření, PG odložení, spuštění START na jednom místě
     private suspend fun otevriInterni(db: PovolenaDb?, zalozeni: Zalozeni, spustitStart: Boolean): OtevreniVysledek {
         if (db == null || !smiSeOtevrit(db)) {
             val v = OtevreniVysledek.NeocekavanaChyba(NEPOVOLENA_DB)
@@ -119,28 +129,82 @@ internal class RelaceDb(
             if (db == null || db == jedinaPlna()) aktualni.value = StavRelace.Chyba(v)
             return v
         }
-        val hlavni = db == jedinaPlna()
+        return zamek.withLock { otevriPodZamkem(db, zalozeni, spustitStart, db == jedinaPlna(), null) }
+    }
+
+    /**
+     * Obnova ze zálohy (docs/43 kap. 6.3, podmínka Z3c): celou dobu drží zámek relace, takže fronta ani pozadí DB
+     * neotevřou. [akce] (`ObnovaZalohy.obnov`) od kroku 4 `PokladnaCore` zavírá; po **každém** výsledku, výjimce i
+     * zrušení se jádro zahodí a DB se znovu otevře (nová instance, nebo ta registrovaná, je-li zdravá).
+     */
+    override suspend fun <T> sObnovou(akce: suspend () -> T): T {
+        val db = jedinaPlna()?.takeIf { smiSeOtevrit(it) } ?: return akce()
         return zamek.withLock {
-            otevrena(db.prostredi)?.let { return@withLock okZ(it) }
-            if (hlavni) aktualni.value = StavRelace.Otevira
-            val prvni = zavolejOtevreni(db, zalozeni, hlavni)
-            logger?.i(tag = TAG_POZADI) { "otevreni: ${popis(prvni)}" }
-            // PLAYGROUND: DB odložená jako poškozená (u vývojové verze typicky neshoda otisku schématu, 7b) → hned
-            // založit novou; v PG nejsou ostrá data (REQ 11). PRODUKCE a pozadí (NEZAKLADAT) beze změny.
-            val novaVyvojovaDb = db.prostredi == EetEnvironment.PLAYGROUND && zalozeni == Zalozeni.ZALOZIT &&
-                prvni is OtevreniVysledek.Poskozena && prvni.odlozeniDokonceno
-            val vysledek = if (novaVyvojovaDb) zavolejOtevreni(db, zalozeni, hlavni) else prvni
-            if (novaVyvojovaDb) logger?.w(tag = TAG_POZADI) { "PG DB odložena, nová: ${popis(vysledek)}" }
-            if (vysledek is OtevreniVysledek.Ok) {
-                jadra.update { it + (db.prostredi to vysledek.core) }
+            val stare = otevrena(db.prostredi)
+            jadra.update { it - db.prostredi }
+            aktualni.value = StavRelace.Otevira
+            try {
+                akce()
+            } finally {
+                withContext(NonCancellable) {
+                    otevriPodZamkem(db, vychoziZalozeni(db), spustitStart = true, hlavni = true, stare = stare)
+                }
+            }
+        }
+    }
+
+    /** Úklid souborů obnovy v procesu jen jednou; chyba jde jen do logu jako `simpleName`. */
+    private suspend fun uklidObnovy(akce: suspend () -> Unit) {
+        try {
+            akce()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            logger?.w(tag = TAG_POZADI) { "uklid obnovy: ${e::class.simpleName}" }
+        }
+    }
+
+    /**
+     * Tělo otevření pod [zamek]. [stare] = jádro před obnovou: je-li otevření vrátí znovu (zdravá instance z registru),
+     * hlídač nových tržeb se nezakládá podruhé.
+     */
+    @Suppress("CyclomaticComplexMethod") // otevření, PG odložení, úklid obnovy, spuštění START na jednom místě
+    private suspend fun otevriPodZamkem(
+        db: PovolenaDb,
+        zalozeni: Zalozeni,
+        spustitStart: Boolean,
+        hlavni: Boolean,
+        stare: PokladnaCore?,
+    ): OtevreniVysledek {
+        otevrena(db.prostredi)?.let { return okZ(it) }
+        if (hlavni) aktualni.value = StavRelace.Otevira
+        if (!uklidPredProvedeny) {
+            uklidPredProvedeny = true
+            uklidObnovy { startovniUklid.predOtevrenim() }
+        }
+        val prvni = zavolejOtevreni(db, zalozeni, hlavni)
+        logger?.i(tag = TAG_POZADI) { "otevreni: ${popis(prvni)}" }
+        // PLAYGROUND: DB odložená jako poškozená (u vývojové verze typicky neshoda otisku schématu, 7b) → hned
+        // založit novou; v PG nejsou ostrá data (REQ 11). PRODUKCE a pozadí (NEZAKLADAT) beze změny.
+        val novaVyvojovaDb = db.prostredi == EetEnvironment.PLAYGROUND && zalozeni == Zalozeni.ZALOZIT &&
+            prvni is OtevreniVysledek.Poskozena && prvni.odlozeniDokonceno
+        val vysledek = if (novaVyvojovaDb) zavolejOtevreni(db, zalozeni, hlavni) else prvni
+        if (novaVyvojovaDb) logger?.w(tag = TAG_POZADI) { "PG DB odložena, nová: ${popis(vysledek)}" }
+        if (vysledek is OtevreniVysledek.Ok) {
+            jadra.update { it + (db.prostredi to vysledek.core) }
+            if (vysledek.core !== stare) {
                 scope.launch { hlidejNoveTrzby(vysledek.core, logger) { priNoveTrzbe(db.prostredi) } }
             }
-            if (hlavni) aktualni.value = stavZ(vysledek, novaVyvojovaDb, db.prostredi)
-            if (vysledek is OtevreniVysledek.Ok && spustitStart) {
-                scope.launch { zpracuj(db.prostredi, Spoustec.START) }
+            if (!uklidPoProvedeny) {
+                uklidPoProvedeny = true
+                uklidObnovy { startovniUklid.poOtevreni() }
             }
-            vysledek
         }
+        if (hlavni) aktualni.value = stavZ(vysledek, novaVyvojovaDb, db.prostredi)
+        if (vysledek is OtevreniVysledek.Ok && spustitStart) {
+            scope.launch { zpracuj(db.prostredi, Spoustec.START) }
+        }
+        return vysledek
     }
 
     private fun smiSeOtevrit(db: PovolenaDb): Boolean =
@@ -157,6 +221,29 @@ internal class RelaceDb(
 
     private companion object {
         const val NEPOVOLENA_DB = "NepovolenaDb"
+    }
+}
+
+/** Relace pro obnovu ze zálohy (docs/43 kap. 6.3): provede [akce] pod zámkem a po ní DB znovu otevře. */
+internal interface ObnovaRelace {
+    suspend fun <T> sObnovou(akce: suspend () -> T): T
+}
+
+/**
+ * Úklid při startu procesu (`ObnovaZalohy.uklidPriStartu`, docs/43 kap. 2.6): [RelaceDb] ho volá právě jednou před
+ * prvním otevřením DB a jednou po prvním úspěšném otevření, vždy pod zámkem relace; nikdy z `Activity`.
+ */
+internal interface StartovniUklid {
+    suspend fun predOtevrenim()
+
+    suspend fun poOtevreni()
+
+    companion object {
+        val ZADNY: StartovniUklid = object : StartovniUklid {
+            override suspend fun predOtevrenim() = Unit
+
+            override suspend fun poOtevreni() = Unit
+        }
     }
 }
 

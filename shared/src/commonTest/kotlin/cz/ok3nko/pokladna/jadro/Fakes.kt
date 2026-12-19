@@ -45,6 +45,7 @@ import cz.ok3nko.pokladna.core.prodej.TokenPotvrzeni
 import cz.ok3nko.pokladna.core.qr.QrKoder
 import cz.ok3nko.pokladna.core.qr.VysledekQr
 import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
+import cz.ok3nko.pokladna.core.zaloha.ZaplacenaQr
 import cz.ok3nko.pokladna.predvolby.Predvolba
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
@@ -194,6 +195,31 @@ class FakeProdej : ProdejPristup {
     override suspend fun odmitniPropadlouQr(poradCis: String): ProdejVysledek<Unit> = souhrn {
         propadlaOdmitnuta += poradCis
         odmitniPropadlou
+    }
+
+    // --- QR zaplacené před obnovou (docs/43) ---
+
+    /** „Seznam“ `obnova.zaplacene_qr`; úspěšné `zaevidujQrPoObnove` a `odmitniQrPoObnove` z něj číslo odeberou. */
+    var zaplaceneQr: MutableList<ZaplacenaQr> = mutableListOf()
+    var zaevidujPoObnove: ProdejVysledek<HotovaTrzba> = ProdejVysledek.Ok(hotova(7, "2810000001", Halere(10_000)))
+    var odmitniPoObnove: ProdejVysledek<Unit> = ProdejVysledek.Ok(Unit)
+    val poObnoveZaevidovana = mutableListOf<String>()
+    val poObnoveOdmitnuta = mutableListOf<String>()
+
+    override suspend fun zaplaceneQrPoObnove(): List<ZaplacenaQr> = zaplaceneQr.toList()
+
+    override suspend fun zaevidujQrPoObnove(poradCis: String): ProdejVysledek<HotovaTrzba> = souhrn {
+        poObnoveZaevidovana += poradCis
+        val v = zaevidujPoObnove
+        if (v is ProdejVysledek.Ok) zaplaceneQr.removeAll { it.poradCis == poradCis }
+        v
+    }
+
+    override suspend fun odmitniQrPoObnove(poradCis: String): ProdejVysledek<Unit> = souhrn {
+        poObnoveOdmitnuta += poradCis
+        val v = odmitniPoObnove
+        if (v is ProdejVysledek.Ok) zaplaceneQr.removeAll { it.poradCis == poradCis }
+        v
     }
 
     // --- storno (U4) ---

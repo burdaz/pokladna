@@ -3,7 +3,6 @@
 <resources>
     <string name="backup_title">Záloha</string>
     <string name="backup_intro">Tržby, předvolby a nastavení v jednom souboru.</string>
-    <string name="backup_restore_missing">Obnova zatím není v aplikaci.</string>
     <string name="backup_missing_deferred">V záloze chybí tržby z odložených poškozených databází (počet: %1$d).</string>
     <string name="backup_missing_deferred_unknown">Nepodařilo se zjistit, zda v záloze nechybí tržby z odložených poškozených databází.</string>
     <string name="backup_last_checked">Poslední záloha: %1$s, soubor zkontrolován. Od té doby nových tržeb a storen: %2$d.</string>
