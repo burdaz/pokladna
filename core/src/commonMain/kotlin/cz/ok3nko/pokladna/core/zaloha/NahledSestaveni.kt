@@ -10,6 +10,7 @@ internal object NahledSestaveni {
         ted: Long,
         prostredi: EetEnvironment,
         token: TokenObnovy,
+        varovaniCasu: VarovaniCasuZalohy?,
     ): NahledObnovy {
         // dvojice (rok, Z) z trezoru zálohy i z ciselna_rada zálohy; letošní Z vybere až Z3b (Z bez roku se nevylučuje)
         val rady = (m.trezor.map { it.rok to it.z } + u.rady).distinct().sortedWith(compareBy({ it.first }, { it.second }))
@@ -40,6 +41,7 @@ internal object NahledSestaveni {
             trezorNedostupny = m.trezorStav == TrezorStavZalohy.NEDOSTUPNY,
             varovani = varovani,
             token = token,
+            varovaniCasu = varovaniCasu,
         )
     }
 }

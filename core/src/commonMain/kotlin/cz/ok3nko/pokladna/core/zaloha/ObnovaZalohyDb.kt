@@ -133,6 +133,8 @@ internal class ObnovaZalohyDb(
             konec(ObnovaVysledek.NeplatnyFormat("sha"))
         }
         if (manifest.schema > PokladnaDb.Schema.version || novejsiAplikace(manifest)) konec(ObnovaVysledek.NovejsiVerze)
+        // špatné hodiny tohoto telefonu nejsou vada zálohy (čas telefonu do kontrol obsahu nevstupuje)
+        if (hodiny.ted() < manifest.vytvoreno - KontextValidace.TOLERANCE_S) konec(ObnovaVysledek.HodinyTelefonu)
         // 2) volné místo
         val potreba = 2 * manifest.dbBajtu + REZERVA
         val volne = u.upravy.volneMisto()
@@ -176,9 +178,9 @@ internal class ObnovaZalohyDb(
     }
 
     private fun validuj(z: ZdrojDb, manifest: ManifestZalohy, token: TokenObnovy): NahledObnovy {
-        val kontext = KontextValidace(prostredi, manifest.vytvoreno, hodiny.ted())
-        ValidatorEvidence.over(z, kontext)?.let { konec(ObnovaVysledek.KontrolaSelhala("validator_$it")) }
-        return NahledSestaveni.sestav(manifest, z.udaje(), hodiny.ted(), prostredi, token)
+        val v = ValidatorEvidence.over(z, KontextValidace(prostredi, manifest.vytvoreno))
+        v.odmitnuti?.let { konec(ObnovaVysledek.KontrolaSelhala("validator_$it")) }
+        return NahledSestaveni.sestav(manifest, z.udaje(), hodiny.ted(), prostredi, token, v.casy)
     }
 
     private fun novejsiAplikace(m: ManifestZalohy) = verzeAplikace > 0 && m.aplikace > verzeAplikace

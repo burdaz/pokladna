@@ -18,12 +18,7 @@ internal enum class PravidloValidatoru(val kod: String) {
     PROSTREDI_TRZBA("prostredi_trzba"),
     Z_TRZBA("z_trzba"),
     Z_RADY("z_rady"),
-    CASY_TRZBA("casy_trzba"),
-    CASY_POKUS("casy_pokus"),
-    CASY_UDALOST("casy_udalost"),
-    CASY_CISLO("casy_cislo"),
-    CASY_OSTATNI("casy_ostatni"),
-    DAT_PRIJ("dat_prij"),
+    CASY_ROK("casy_rok"),
     RADA_BEZ_MEZER("rada_bez_mezer"),
     REZERVACE_QR("rezervace_qr"),
     REZERVACE_POLOZKY("rezervace_polozky"),
@@ -54,11 +49,6 @@ internal enum class PravidloValidatoru(val kod: String) {
     STORNO_TVAR("storno_tvar"),
     UDALOST_CERT_REZ("udalost_cert_rez"),
     QR_PO_RESTARTU("qr_po_restartu"),
-    ;
-
-    /** Pravidla s časovou mezí: dotaz dostane [ZdrojDb.porusena] mez dvakrát (`?` = `CAST(? AS INTEGER)`). */
-    val sMezi: Boolean
-        get() = this in setOf(CASY_TRZBA, CASY_POKUS, CASY_UDALOST, CASY_CISLO, CASY_OSTATNI)
 }
 
 /** Řádek `trzba` pro znovusestavení Dat (kap. 2.7); hodnoty prošly pravidly `typeof_*`. */
@@ -116,7 +106,7 @@ internal class QrZdroje(val poradCis: String, val castkaQr: Long, val celkem: Lo
 internal class CteniZdroje(private val u: UlozisteDb) {
     /** Otevře zpevněné spojení nad [n], předá [blok] a spojení zavře. */
     fun <T> otevri(
-        n: NazevSouboru.Smazatelny.ObnovaTmp,
+        n: NazevSouboru,
         immutable: Boolean,
         rozpocetMs: Long = ROZPOCET_MS,
         blok: (ZdrojDb) -> T,
@@ -172,9 +162,33 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
         return r.singleOrNull()?.let { it[0] to it[1] }
     }
 
-    /** Počet porušení pravidla [p]; [mez] = časová mez pro [PravidloValidatoru.sMezi]. */
+    /**
+     * Časy po [mez] (mez = čas zálohy + 5 min): počet záznamů s pozdějším časem vzniku, odeslání nebo auditu a s `dat_prij`
+     * víc než 24 h po pokusu, a nejpozdější z těchto časů. Jen **varování** (docs/43 kap. 2.7), nic se neodmítá.
+     */
+    fun casyPoZaloze(mez: Long): VarovaniCasuZalohy? {
+        val r = c.dotaz(
+            "WITH lim(m, d) AS (SELECT CAST(? AS INTEGER), CAST(? AS INTEGER)) " +
+                "SELECT count(*), max(t) FROM (" +
+                "SELECT max(dat_trzby, vytvoreno) AS t FROM trzba, lim WHERE max(dat_trzby, vytvoreno) > lim.m " +
+                "UNION ALL SELECT max(dat_odesl, coalesce(ukonceno, 0)) FROM pokus_odeslani, lim " +
+                "WHERE max(dat_odesl, coalesce(ukonceno, 0)) > lim.m " +
+                "UNION ALL SELECT cas FROM udalost, lim WHERE cas > lim.m " +
+                "UNION ALL SELECT max(pridelen, coalesce(uzavren, 0)) FROM cislo_dokladu, lim " +
+                "WHERE max(pridelen, coalesce(uzavren, 0)) > lim.m " +
+                "UNION ALL SELECT dat_prij FROM pokus_odeslani WHERE dat_prij IS NOT NULL " +
+                "AND dat_prij > coalesce(ukonceno, dat_odesl) + 86400)",
+            mez,
+            mez,
+        ).singleOrNull() ?: return null
+        val pocet = r[0]?.toLongOrNull() ?: return null
+        val nejpozdeji = r[1]?.toLongOrNull()
+        return if (pocet > 0 && nejpozdeji != null) VarovaniCasuZalohy(pocet, nejpozdeji) else null
+    }
+
+    /** Počet porušení pravidla [p] (`0` = v pořádku; nečitelný výsledek = nejvyšší hodnota). */
     @Suppress("CyclomaticComplexMethod", "LongMethod") // jeden dotaz na pravidlo
-    fun porusena(p: PravidloValidatoru, mez: Long = 0): Long {
+    fun porusena(p: PravidloValidatoru): Long {
         val r = when (p) {
             PravidloValidatoru.TYPEOF_TRZBA -> c.dotaz(
                 "SELECT count(*) FROM trzba WHERE typeof(id) != 'integer' OR typeof(prostredi) != 'text' " +
@@ -261,43 +275,15 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
                     "IS NOT ((SELECT prostredi FROM db_info WHERE id = 1) = 'PLAYGROUND'))",
             )
 
-            PravidloValidatoru.CASY_TRZBA -> c.dotaz(
-                "SELECT count(*) FROM trzba WHERE dat_trzby > CAST(? AS INTEGER) OR vytvoreno > CAST(? AS INTEGER)",
-                mez,
-                mez,
-            )
-
-            PravidloValidatoru.CASY_POKUS -> c.dotaz(
-                "SELECT count(*) FROM pokus_odeslani WHERE dat_odesl > CAST(? AS INTEGER) " +
-                    "OR coalesce(ukonceno, 0) > CAST(? AS INTEGER)",
-                mez,
-                mez,
-            )
-
-            PravidloValidatoru.CASY_UDALOST -> c.dotaz(
-                "SELECT (SELECT count(*) FROM udalost WHERE cas > CAST(? AS INTEGER)) " +
-                    "+ (SELECT count(*) FROM vydana_uctenka WHERE cas > CAST(? AS INTEGER))",
-                mez,
-                mez,
-            )
-
-            PravidloValidatoru.CASY_CISLO -> c.dotaz(
-                "SELECT count(*) FROM cislo_dokladu WHERE pridelen > CAST(? AS INTEGER) " +
-                    "OR coalesce(uzavren, 0) > CAST(? AS INTEGER)",
-                mez,
-                mez,
-            )
-
-            PravidloValidatoru.CASY_OSTATNI -> c.dotaz(
-                "SELECT (SELECT count(*) FROM certifikat WHERE importovan > CAST(? AS INTEGER)) " +
-                    "+ (SELECT count(*) FROM uzaverka WHERE vytvoreno > CAST(? AS INTEGER))",
-                mez,
-                mez,
-            )
-
-            PravidloValidatoru.DAT_PRIJ -> c.dotaz(
-                "SELECT count(*) FROM pokus_odeslani WHERE dat_prij IS NOT NULL " +
-                    "AND dat_prij > coalesce(ukonceno, dat_odesl) + 86400",
+            // jediné odmítnutí podle času: rok mimo 2026–2099 (2026-01-01 až 2099-12-31 UTC); ostatní časy jen varují
+            PravidloValidatoru.CASY_ROK -> c.dotaz(
+                "SELECT (SELECT count(*) FROM trzba WHERE dat_trzby NOT BETWEEN 1767225600 AND 4102444799 " +
+                    "OR vytvoreno NOT BETWEEN 1767225600 AND 4102444799) " +
+                    "+ (SELECT count(*) FROM pokus_odeslani WHERE dat_odesl NOT BETWEEN 1767225600 AND 4102444799 " +
+                    "OR coalesce(ukonceno, dat_odesl) NOT BETWEEN 1767225600 AND 4102444799) " +
+                    "+ (SELECT count(*) FROM udalost WHERE cas NOT BETWEEN 1767225600 AND 4102444799) " +
+                    "+ (SELECT count(*) FROM cislo_dokladu WHERE pridelen NOT BETWEEN 1767225600 AND 4102444799 " +
+                    "OR coalesce(uzavren, pridelen) NOT BETWEEN 1767225600 AND 4102444799)",
             )
 
             PravidloValidatoru.RADA_BEZ_MEZER -> c.dotaz(

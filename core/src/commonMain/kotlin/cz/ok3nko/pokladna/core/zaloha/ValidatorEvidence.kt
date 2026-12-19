@@ -8,17 +8,20 @@ import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.prodej.DataTrzby
 
 /**
- * Kontext validace (docs/43 kap. 2.7): [prostredi] očekávané prostředí, [vytvorenoZalohy] čas z manifestu, [ted] čas
- * telefonu (`null` u odložené DB = jen čas telefonu, viz [mezCasu]).
+ * Kontext validace (docs/43 kap. 2.7): [prostredi] očekávané prostředí, [vytvorenoZalohy] čas z manifestu. **Čas nového
+ * telefonu do kontrol obsahu nevstupuje** (špatné hodiny obnovu nezastaví); [mezCasu] jen určuje, od kdy časy varují.
  */
-internal class KontextValidace(val prostredi: EetEnvironment, val vytvorenoZalohy: Long?, val ted: Long) {
-    /** Nejpozdější čas v evidenci: 5 minut po záloze i po čase telefonu (kap. 2.7). */
-    val mezCasu: Long get() = minOf(vytvorenoZalohy ?: Long.MAX_VALUE, ted) + TOLERANCE_S
+internal class KontextValidace(val prostredi: EetEnvironment, val vytvorenoZalohy: Long) {
+    /** Čas záznamu pozdější než záloha + 5 min = varování (kap. 2.7). */
+    val mezCasu: Long get() = vytvorenoZalohy + TOLERANCE_S
 
     companion object {
         const val TOLERANCE_S = 300L
     }
 }
+
+/** Výsledek [ValidatorEvidence.over]: [odmitnuti] = kód prvního porušeného pravidla; [casy] = varování časů. */
+internal class VysledekValidace(val odmitnuti: String?, val casy: VarovaniCasuZalohy?)
 
 /**
  * Společný validátor evidence (docs/43 kap. 2.7), používá ho obnova na celou DB a doslání na převáděné tržby.
@@ -40,12 +43,7 @@ internal object ValidatorEvidence {
         PravidloValidatoru.PROSTREDI_TRZBA,
         PravidloValidatoru.Z_TRZBA,
         PravidloValidatoru.Z_RADY,
-        PravidloValidatoru.CASY_TRZBA,
-        PravidloValidatoru.CASY_POKUS,
-        PravidloValidatoru.CASY_UDALOST,
-        PravidloValidatoru.CASY_CISLO,
-        PravidloValidatoru.CASY_OSTATNI,
-        PravidloValidatoru.DAT_PRIJ,
+        PravidloValidatoru.CASY_ROK,
         PravidloValidatoru.RADA_BEZ_MEZER,
         PravidloValidatoru.REZERVACE_QR,
         PravidloValidatoru.REZERVACE_POLOZKY,
@@ -75,12 +73,10 @@ internal object ValidatorEvidence {
     /** Pravidla validátoru čtená počtem (pořadí kontroly). */
     val SQL_PRAVIDLA: List<PravidloValidatoru> get() = POCTY
 
-    /** Celá DB; `null` = bez nálezu, jinak kód pravidla. */
-    fun over(z: ZdrojDb, k: KontextValidace): String? {
-        for (p in POCTY) {
-            if (z.porusena(p, k.mezCasu) != 0L) return p.kod
-        }
-        return vyctyADer(z) ?: dataTrzeb(z, k.prostredi)
+    /** Celá DB: kód prvního porušeného pravidla, jinak (bez porušení) varování časů. */
+    fun over(z: ZdrojDb, k: KontextValidace): VysledekValidace {
+        val porusene = POCTY.firstOrNull { z.porusena(it) != 0L }?.kod ?: vyctyADer(z) ?: dataTrzeb(z, k.prostredi)
+        return VysledekValidace(porusene, if (porusene == null) z.casyPoZaloze(k.mezCasu) else null)
     }
 
     /** Výčty a certifikáty čtené do Kotlinu; nečitelné nebo cizí hodnoty = porušení. */

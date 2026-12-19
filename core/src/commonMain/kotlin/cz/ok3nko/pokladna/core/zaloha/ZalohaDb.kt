@@ -7,6 +7,7 @@ import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.db.DbZavrenaException
 import cz.ok3nko.pokladna.core.db.KontrolaZalohyException
 import cz.ok3nko.pokladna.core.db.MaloMistaZalohyException
+import cz.ok3nko.pokladna.core.db.NazevSouboru
 import cz.ok3nko.pokladna.core.db.RezimDb
 import cz.ok3nko.pokladna.core.db.kodDb
 import cz.ok3nko.pokladna.core.platform.StavRady
@@ -86,7 +87,8 @@ internal class ZalohaDb(
             }
             val otisk = withContext(Dispatchers.IO) { baleni.otisk(zip) }
             val info = InfoZalohy(nazevSouboru(core.prostredi, vytvoreno), vytvoreno, otisk, snimek.trzbaMax)
-            return ZalohaVysledek.Ok(VytvorenaZaloha(info, zip))
+            val varovani = withContext(Dispatchers.IO) { kontrolaObnovitelnosti(snimek.nazev, vytvoreno, db.bajtu) }
+            return ZalohaVysledek.Ok(VytvorenaZaloha(info, zip, varovani))
         } finally {
             // krok 7: snímek se maže vždy, i při zrušení; chyba mazání zálohu už nemění (zbytek smaže uklid())
             withContext(NonCancellable) {
@@ -97,6 +99,22 @@ internal class ZalohaDb(
                 }
             }
         }
+    }
+
+    /**
+     * Validátor obnovy nad snímkem (docs/43 kap. 2.7): nález zálohu **nezastaví**, vrátí se jako varování. Při chybě
+     * nebo vypršení rozpočtu se vrátí `null` (bez varování) a do logu jde jen `simpleName` (neznámá obnovitelnost).
+     */
+    private fun kontrolaObnovitelnosti(n: NazevSouboru, vytvoreno: Long, dbBajtu: Long): VarovaniZalohy? = try {
+        CteniZdroje(core.uloziste).otevri(n, true, CteniZdroje.rozpocet(dbBajtu)) { z ->
+            val v = ValidatorEvidence.over(z, KontextValidace(core.prostredi, vytvoreno))
+            if (v.odmitnuti == null && v.casy == null) null else VarovaniZalohy(v.odmitnuti, v.casy)
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        core.log?.w { "Záloha: kontrola obnovitelnosti neproběhla: ${e::class.simpleName}" }
+        null
     }
 
     override suspend fun zkontrolujUlozenou(info: InfoZalohy, bajty: ByteArray): ZalohaVysledek<Unit> = osetri {

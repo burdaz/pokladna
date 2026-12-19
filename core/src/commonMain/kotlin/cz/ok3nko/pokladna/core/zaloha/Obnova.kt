@@ -75,6 +75,12 @@ sealed interface ObnovaVysledek<out T> {
     /** Kontrola obsahu selhala; [kontrola] = kód (`schema`, `integrity`, `fk`, `validator_<pravidlo>` …). */
     class KontrolaSelhala(val kontrola: String) : ObnovaVysledek<Nothing>
 
+    /**
+     * Čas tohoto telefonu je víc než 5 min před časem vytvoření zálohy: „Zkontrolujte datum a čas telefonu“. Není to
+     * vadná záloha; čas telefonu do kontrol obsahu nevstupuje (docs/43 kap. 2.7).
+     */
+    data object HodinyTelefonu : ObnovaVysledek<Nothing>
+
     /** Čtení cizího souboru vyčerpalo časový rozpočet. */
     data object CasovyLimit : ObnovaVysledek<Nothing>
 
@@ -157,6 +163,8 @@ class NahledObnovy(
     val trezorNedostupny: Boolean,
     val varovani: Set<VarovaniNahledu>,
     val token: TokenObnovy,
+    /** Záznamy s časem pozdější než záloha (jen varování; starý telefon měl nejspíš špatné hodiny). */
+    val varovaniCasu: VarovaniCasuZalohy? = null,
 ) {
     override fun toString(): String = "NahledObnovy(trzeb=$pocetTrzeb)"
 }
