@@ -151,6 +151,8 @@ internal class PrepocetStavu(
                 odmitnute = o.pocet.toInt(),
                 po24h = (c.po24h + o.po24h).toInt(),
                 po48h = (c.po48h + o.po48h).toInt(),
+                odmitnutePo24h = (o.po24h - o.budouci).toInt(),
+                odmitnutePo48h = o.po48h.toInt(),
                 budouci = (c.budouci + o.budouci).toInt(),
                 nejstarsi = listOfNotNull(c.nejstarsi, o.nejstarsi).minOrNull(),
                 opakovana8 = opakovana8(this, ted),
@@ -178,6 +180,8 @@ internal class PrepocetStavu(
             posledniPrijeti = r.posledniPrijeti,
             backoffDoMs = f.backoff.zbyva()?.inWholeMilliseconds,
             opakovanaChybaSite = r.sit,
+            odmitnutePo24h = r.odmitnutePo24h,
+            odmitnutePo48h = r.odmitnutePo48h,
         )
         return Prepocet(
             stav,
@@ -213,6 +217,8 @@ internal class PrepocetStavu(
         val odmitnute: Int,
         val po24h: Int,
         val po48h: Int,
+        val odmitnutePo24h: Int,
+        val odmitnutePo48h: Int,
         val budouci: Int,
         val nejstarsi: Long?,
         val opakovana8: Int,

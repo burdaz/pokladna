@@ -19,6 +19,30 @@ class PripravenostDoplnekTest {
         assertEquals(2, (r.pruhy.single() as PruhProdeje.Fronta).po48h)
     }
 
+    /** Odmítnutá tržba se sama neodesílá: pruhy „čekají přes 24 h“ a „odesílá se dál“ ji nesmí počítat. */
+    @Test
+    fun odmitnutaNeniVPruzichLhut() {
+        val jen = StavFronty.POCATECNI.copy(odmitnute = 1, po24h = 1, po48h = 1, odmitnutePo24h = 1, odmitnutePo48h = 1)
+        val pruh = p(jen).pruhy.single() as PruhProdeje.Fronta
+        assertEquals(1, pruh.odmitnute)
+        assertEquals(0, pruh.po24h)
+        assertEquals(0, pruh.po48h)
+        assertTrue(pruh.maDuvod)
+
+        val smes = p(
+            StavFronty.POCATECNI.copy(
+                cekajici = 3,
+                odmitnute = 2,
+                po24h = 5,
+                po48h = 3,
+                odmitnutePo24h = 2,
+                odmitnutePo48h = 1,
+            ),
+        ).pruhy.single() as PruhProdeje.Fronta
+        assertEquals(3, smes.po24h)
+        assertEquals(2, smes.po48h)
+    }
+
     @Test
     fun trzbaVBudoucnostiJeSamostatnyPruhNe24h() {
         // F5: po24h z core obsahuje i tržby v budoucnosti; pruh 24 h je bez nich, budoucnost zvlášť

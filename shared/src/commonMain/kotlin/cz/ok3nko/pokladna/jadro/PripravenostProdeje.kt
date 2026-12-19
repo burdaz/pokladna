@@ -26,6 +26,7 @@ sealed interface PruhProdeje {
     data class Fronta(
         val blokace: Blokace?,
         val odmitnute: Int,
+        /** Jen čekající (bez [odmitnute]): text pruhu tvrdí, že se odesílají dál. */
         val po24h: Int,
         val po48h: Int,
         val opakovana8: Int,
@@ -103,7 +104,7 @@ private fun pruhy(v: VstupPripravenosti): List<PruhProdeje> = buildList {
         blokace,
         f.odmitnute,
         f.cekajiciPres24h(),
-        f.po48h,
+        f.cekajiciPres48h(),
         f.opakovana8,
         f.podpisAutomatPo,
         f.vBudoucnosti,

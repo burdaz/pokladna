@@ -108,6 +108,13 @@ data class StavFronty(
      * se zobrazí ony, ne „Zjišťuji stav…“ (přepočet, který selhal, `prepocteno` nezvedne).
      */
     val prepocteno: Boolean = true,
+    /**
+     * Kolik z [po24h] je `ODMITNUTA` (bez tržeb s časem v budoucnosti). Odmítnutá se sama neodesílá: text „čeká“ nebo
+     * „odesílá se dál“ ji nesmí počítat.
+     */
+    val odmitnutePo24h: Int = 0,
+    /** Kolik z [po48h] je `ODMITNUTA`. */
+    val odmitnutePo48h: Int = 0,
 ) {
     /** Hlavní blokace (nejnižší priorita), nebo `null`. */
     val hlavniBlokace: Blokace? get() = blokace.minByOrNull { it.priorita }

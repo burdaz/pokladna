@@ -103,6 +103,31 @@ class StavFrontyTest {
         assertEquals(2, s.po24h)
     }
 
+    /** Odmítnutá se počítá do lhůt (R7), ale UI ji musí umět odečíst: sama se neodesílá. */
+    @Test
+    fun odmitnuteVeLhutachJsouZvlast() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 2)
+        f.hodiny.cas = 1_800_000_000L + 90_000
+        f.odesilac.skript(odmitnuto(3))
+        realne { c.fronta.zpracuj(Spoustec.RUCNE) }
+        val den = c.stav()
+        assertEquals(2, den.po24h)
+        assertEquals(1, den.odmitnutePo24h)
+        assertEquals(0, den.odmitnutePo48h)
+        f.hodiny.cas = 1_800_000_000L + 172_800
+        val dva = c.stav()
+        assertEquals(2, dva.po48h)
+        assertEquals(1, dva.odmitnutePo24h)
+        assertEquals(1, dva.odmitnutePo48h)
+        // čas v budoucnosti: jen ve vBudoucnosti, ne podruhé v odmitnutePo24h
+        f.hodiny.cas = 1_800_000_000L - 301
+        val b = c.stav()
+        assertEquals(2, b.vBudoucnosti)
+        assertEquals(0, b.odmitnutePo24h)
+        assertEquals(0, b.odmitnutePo48h)
+    }
+
     @Test
     fun stavZmenyAZavreni() = sCore { a ->
         val f = FrontaTest(a)
