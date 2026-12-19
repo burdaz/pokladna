@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Jen debug: stejný motiv účtenky jako v main, bílý papír na červeném pozadí. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+  <path
+      android:fillColor="#FFFFFF"
+      android:pathData="M39,24L69,24L69,80L66.5,84L64,80L61.5,84L59,80L56.5,84L54,80L51.5,84L49,80L46.5,84L44,80L41.5,84L39,80Z" />
+  <path
+      android:fillColor="#B71C1C"
+      android:pathData="M44,32h20v3h-20z M44,40h20v3h-20z M44,48h20v3h-20z M44,60h12v5h-12z" />
+</vector>
