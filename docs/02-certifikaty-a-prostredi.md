@@ -112,7 +112,7 @@ Všechny CA certifikáty mají `basicConstraints CA:TRUE (critical)`, `keyUsage 
 - `subject`: **CN = EIČ poplatníka** (resp. DIČ/RČ/VČP). Je to jediný povinný identifikátor. Dále `description` = volitelná poznámka poplatníka (max. 64 znaků, UTF-8, neověřuje se) a `C=CZ`.
 - `keyUsage` (kritické): `digitalSignature, nonRepudiation`.
 - `certificatePolicies`: produkce `1.2.203.19122063.10.1.102.x.y`, kde x.y je verze politiky. Playground `1.2.203.19122063.10.2.102.0.1` s userNotice „Toto je cert pouze pro testování EET2“.
-  **[naše]** OID skutečného produkčního pokladního certifikátu **není ověřené** (hodnoty x.y, možné změny). Ověřit na prvním produkčním certifikátu v S-testech a ve fázi 6 (DIS+), dotaz na FS (`16` kap. 13 O8, kap. 15 dotaz 8). Do té doby aplikace u produkčního vydavatele s neznámým OID jen varuje a chce výslovné potvrzení. Seminář uvádí pro playground `…10.4.102.*` (P s.45, `03` kap. 4.2); oba tvary se v PG akceptují.
+  **[naše]** Prefix `1.2.203.19122063.10.1.102.` je u skutečného produkčního certifikátu **nepřímo potvrzený** (19. 12. 2026, `39` kap. 8): import v PRODUKCI proběhl bez varování `OID_NEZNAME`. Přesné hodnoty x.y zapsané nejsou (`16` kap. 13 O8). U produkčního vydavatele s neznámým OID aplikace u produkčního vydavatele s neznámým OID jen varuje a chce výslovné potvrzení. Seminář uvádí pro playground `…10.4.102.*` (P s.45, `03` kap. 4.2); oba tvary se v PG akceptují.
 - Rozšíření dále obsahují `subjectKeyIdentifier` a `authorityKeyIdentifier`. **Distribuční body CRL v certifikátu nejsou.** (CP s. 3)
 - Certifikáty téhož poplatníka se liší jen sériovým číslem a poznámkou. Více certifikátů může mít stejný subject. (CP s. 4)
 
