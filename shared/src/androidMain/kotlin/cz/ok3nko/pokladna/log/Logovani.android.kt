@@ -55,8 +55,15 @@ internal fun inicializujLogovani(
         // zkouška (adresář logs-zkouska) exporty neuklízí: sdílený cacheDir/export-logu patří hlavnímu procesu
         if (adresarLogu == ADRESAR_LOGU) logovani.uklidExporty(platforma.adresar)
         platformaRef.store(platforma)
+        // verze je jen popis: její chyba nesmí zabránit startu
+        zapniZachytPadu(n.adresar, logovani.logger, runCatching { verze(app) }.getOrDefault("?"))
         logovani
     }
+}
+
+private fun verze(app: Context): String {
+    val balicek = app.packageManager.getPackageInfo(app.packageName, 0)
+    return "${balicek.versionName} (${balicek.longVersionCode})"
 }
 
 internal actual fun logovaniProcesu(): Logovani? = instance.aktualni
@@ -64,13 +71,10 @@ internal actual fun logovaniProcesu(): Logovani? = instance.aktualni
 internal actual fun platformaExportu(): PlatformaExportu =
     checkNotNull(platformaRef.load()) { "Nejdřív zavolej inicializujLogovani(kontext)" }
 
-private fun hlavicka(app: Context, typBinarky: String): HlavickaExportu {
-    val balicek = app.packageManager.getPackageInfo(app.packageName, 0)
-    return HlavickaExportu(
-        verzeAplikace = "${balicek.versionName} (${balicek.longVersionCode})",
-        os = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
-        model = "${Build.MANUFACTURER} ${Build.MODEL}",
-        typBuildu = typBinarky,
-        pasmo = TimeZone.getDefault().id,
-    )
-}
+private fun hlavicka(app: Context, typBinarky: String) = HlavickaExportu(
+    verzeAplikace = verze(app),
+    os = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+    model = "${Build.MANUFACTURER} ${Build.MODEL}",
+    typBuildu = typBinarky,
+    pasmo = TimeZone.getDefault().id,
+)

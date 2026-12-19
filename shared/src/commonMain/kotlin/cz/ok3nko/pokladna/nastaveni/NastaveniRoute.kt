@@ -20,6 +20,7 @@ fun NastaveniRoute(
     onOtevritDiagnostiku: () -> Unit,
     onUdajePokladny: () -> Unit,
     onCertifikat: () -> Unit,
+    onOAplikaci: () -> Unit,
     viewModel: NastaveniViewModel = koinViewModel(),
     test: TestSpojeniViewModel = koinViewModel(),
 ) {
@@ -46,6 +47,7 @@ fun NastaveniRoute(
         onProdejce = onProdejce,
         onCertifikat = akceTestu.onCertifikat,
         onUdajePokladny = akceTestu.onUdajePokladny,
+        onOAplikaci = onOAplikaci,
         testSpojeni = stavTestu,
         akceTestu = akceTestu,
         akceLimitu = akceLimitu,

@@ -85,7 +85,7 @@
     <string name="detail_eet_rejected">Tržba NENÍ zaevidovaná. Storno ji nenapraví.</string>
     <string name="detail_eet_rejected_code">Kód FS: %1$d</string>
     <string name="detail_eet_rejected_no_code">FS odpověď bez kódu</string>
-    <string name="detail_transaction_id">Číslo transakce FS (pro podporu): %1$s</string>
+    <string name="detail_transaction_id">Číslo transakce FS: %1$s</string>
     <string name="detail_fs_warning">Varování FS (kód %1$d): %2$s</string>
     <string name="detail_attempts_title">Pokusy o odeslání</string>
     <string name="detail_attempts_none">Zatím žádný pokus.</string>

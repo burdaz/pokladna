@@ -188,7 +188,7 @@ private fun RadekEetKarta(uiState: PotvrzeniUiState, akce: PotvrzeniAkce) {
     val text = textRadku(r)
     KartaBlokace(titulek = stringResource(Res.string.confirm_eet_title), text = text, uroven = r.uroven.naStav()) {
         if (r is RadekEet.Odmitnuta && r.znovuNeprojde) {
-            // zásah „Zařadit znovu“ v 4c-1 neexistuje: jen log podpoře (K3)
+            // zásah „Zařadit znovu“ v 4c-1 neexistuje: jen nahlásit chybu a log (K3)
             Text(stringResource(Res.string.confirm_rejected_no_retry), style = MaterialTheme.typography.bodyMedium)
             SdiletLogTlacitko()
         }

@@ -32,6 +32,7 @@ import cz.ok3nko.pokladna.certifikat.DialogVarovaniCertifikatuObsah
 import cz.ok3nko.pokladna.certifikat.FormularP12
 import cz.ok3nko.pokladna.certifikat.textVarovaniCertifikatu
 import cz.ok3nko.pokladna.core.VarovaniUdaju
+import cz.ok3nko.pokladna.oaplikaci.NahlasitChybuTlacitko
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.cert_activated
 import cz.ok3nko.pokladna.resources.common_cancel
@@ -420,6 +421,7 @@ private fun VolbaZObsah(z: ZarizeniUiState, akce: OnboardingAkce, prace: Boolean
     Text(stringResource(Res.string.onb_dev_z_title), style = MaterialTheme.typography.titleLarge)
     if (volba.volnaZ.isEmpty()) {
         StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.onb_dev_z_exhausted))
+        NahlasitChybuTlacitko()
     } else {
         // `navrhZ()` je náhodný: návrh se losuje jednou při načtení volby (ViewModel), tady se jen ukazuje výběr
         if (z.vybraneZ != null) {

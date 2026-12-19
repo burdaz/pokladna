@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nastavení › O aplikaci, nahlášení chyby, zásady soukromí a licence. Klíče: about_*, report_*, doc_*. -->
+<resources>
+    <string name="about_title">O aplikaci</string>
+    <string name="about_row_hint">Verze, nahlášení chyby, soukromí a licence</string>
+    <string name="about_version">Verze %1$s</string>
+    <string name="about_not_fs">Není produkt Finanční správy. Vytvořil ji OK3NKO (ok3nko.cz).</string>
+    <string name="about_warranty">Aplikace je zdarma a bez záruky. Za správnou evidenci tržeb odpovídáte vy.</string>
+    <string name="about_source_title">Zdrojový kód</string>
+    <string name="about_source_hint">Je veřejný, licence Apache 2.0. Otevře GitHub v prohlížeči.</string>
+    <string name="about_personal_title">Dotaz k osobním údajům</string>
+    <string name="about_personal_hint">%1$s\nJen pro osobní údaje, podpora k aplikaci na této adrese není.</string>
+    <string name="about_open_failed">Nepodařilo se otevřít: %1$s</string>
+
+    <string name="report_title">Nahlásit chybu</string>
+    <string name="report_hint">Chyby a dotazy přijímáme na GitHubu</string>
+    <string name="report_dialog_title">Hlášení je veřejné</string>
+    <string name="report_dialog_text">Otevře se GitHub, je potřeba mít tam účet. Hlášení uvidí každý. Nevkládejte do něj EIČ, číslo účtu, doklady, log ani snímky, na kterých jsou vidět.</string>
+    <string name="report_dialog_open">Otevřít GitHub</string>
+    <string name="report_log_note">Log obsahuje čísla dokladů a časy. Pošlete ho jen člověku, kterému věříte. Do veřejného hlášení nepatří.</string>
+
+    <string name="doc_privacy_title">Zásady soukromí</string>
+    <string name="doc_privacy_hint">Co aplikace ukládá a komu co posílá</string>
+    <string name="doc_privacy_web">Otevřít na webu</string>
+    <string name="doc_licenses_title">Licence knihoven</string>
+    <string name="doc_licenses_hint">Cizí kód v aplikaci a jeho licence</string>
+    <string name="doc_load_failed">Text se nepodařilo načíst.</string>
+</resources>

@@ -29,6 +29,7 @@ import cz.ok3nko.pokladna.cas.AkceCasu
 import cz.ok3nko.pokladna.cas.DialogPotvrzeniCasu
 import cz.ok3nko.pokladna.cas.textHlasky
 import cz.ok3nko.pokladna.core.DuvodRozhodnuti
+import cz.ok3nko.pokladna.oaplikaci.NahlasitChybuTlacitko
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_back
 import cz.ok3nko.pokladna.resources.common_cancel
@@ -309,7 +310,10 @@ private fun JinyTelefon(stav: DialogZarizeniUi, akce: AkceZarizeni) {
     when {
         volba == null -> Text(stringResource(Res.string.start_loading))
 
-        volba.volnaZ.isEmpty() -> StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.dev_dialog_z_exhausted))
+        volba.volnaZ.isEmpty() -> {
+            StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.dev_dialog_z_exhausted))
+            NahlasitChybuTlacitko()
+        }
 
         else -> {
             if (stav.vybraneZ != null) {

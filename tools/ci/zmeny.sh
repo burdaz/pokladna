@@ -9,6 +9,7 @@
 #     (`--no-renames`: přejmenování `eet/X.kt` → `docs/x.md` by jinak ukázalo jen novou cestu)
 #   - každá cesta na ALLOWLISTU (vše ostatní = false):
 #       1. `*.md` v kořeni (přípona přesně `.md`), název jen tisknutelné ASCII, kromě `CLAUDE.md` (řídí agenty)
+#          a `PRIVACY.md` (aplikace nese jeho kopii, shodu hlídá `PribaleneTextyTest`), bez ohledu na velikost
 #       2. `.github/*.md` a `.github/ISSUE_TEMPLATE/*.md` (prefix přesně malými), jen tisknutelné ASCII
 #       3. `docs/…` (prefix přesně malými): adresářová část jen tisknutelné ASCII (název souboru libovolný),
 #          první komponenta pod docs/ nezačíná `zdroje` (bez ohledu na velikost; čte ji build a PlaygroundIT),
@@ -42,6 +43,7 @@ povolena() {
     *)  # 1. kořen
       case $p in
         [cC][lL][aA][uU][dD][eE].[mM][dD]) return 1 ;;
+        [pP][rR][iI][vV][aA][cC][yY].[mM][dD]) return 1 ;;  # čte ho PribaleneTextyTest (kopie v aplikaci)
         *[![:print:]]*) return 1 ;;
         *.md) return 0 ;;
       esac
@@ -229,6 +231,11 @@ soubory false "docs/a b.md + eet/ž x.kt" "docs/a b.md" "eet/ž x.kt"
 # agenti a .github
 soubory false "CLAUDE.md" CLAUDE.md
 soubory false "claude.md" claude.md
+# texty přibalené v aplikaci (PribaleneTextyTest)
+soubory false "PRIVACY.md" PRIVACY.md
+soubory false "privacy.md" privacy.md
+soubory false "PRIVACY.md + docs/a.md" PRIVACY.md docs/a.md
+soubory false "LICENSE" LICENSE
 soubory false ".claude/agents/x.md" .claude/agents/x.md
 soubory false ".claude/commands/x.md" .claude/commands/x.md
 soubory false "jen ci.yml" .github/workflows/ci.yml

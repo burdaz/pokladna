@@ -1,6 +1,7 @@
 package cz.ok3nko.pokladna.ui.navigation
 
 import cz.ok3nko.pokladna.historie.ChipHistorie
+import cz.ok3nko.pokladna.oaplikaci.DruhDokumentu
 import cz.ok3nko.pokladna.onboarding.KrokOnboardingu
 import kotlinx.serialization.Serializable
 
@@ -44,6 +45,14 @@ data object Nastaveni
 /** Nastavení › Certifikát a „Importovat certifikát“ mimo onboarding (docs/44 kap. 2). */
 @Serializable
 data object Certifikat
+
+/** Nastavení › O aplikaci. */
+@Serializable
+data object OAplikaci
+
+/** Přibalený text z O aplikaci: zásady soukromí nebo licence. */
+@Serializable
+data class Dokument(val druh: DruhDokumentu)
 
 /** Nastavení › Předvolby (docs/36 kap. 2.2). */
 @Serializable

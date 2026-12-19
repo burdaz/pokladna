@@ -1,0 +1,93 @@
+package cz.ok3nko.pokladna.oaplikaci
+
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/** Texty přibalené v aplikaci proti originálům v repu (testy běží v adresáři `shared/`). */
+class PribaleneTextyTest {
+    private fun pribaleny(nazev: String) = File("src/commonMain/composeResources/files/$nazev").readText()
+
+    @Test
+    fun zasadyJsouKopiePrivacyMd() {
+        assertEquals(File("../PRIVACY.md").readText(), pribaleny("zasady.md"), "Změna PRIVACY.md patří i do zasady.md")
+    }
+
+    @Test
+    fun licenceApacheJeKopieLicense() {
+        assertEquals(File("../LICENSE").readText(), pribaleny("apache-2.0.txt"))
+    }
+
+    @Test
+    fun zasadyObsahujiStejnyKontaktJakoAplikace() {
+        val zasady = pribaleny("zasady.md")
+        assertTrue(EMAIL_OSOBNI_UDAJE in zasady)
+        assertTrue("$URL_KODU/issues" in zasady)
+    }
+
+    /**
+     * Přibalené texty smí použít jen Markdown, který aplikace umí: žádné nerozpoznané značky ani seznam, tabulka
+     * nebo citace slité do odstavce (chybí prázdný řádek před seznamem, číslovaný seznam).
+     */
+    @Test
+    fun pribaleneTextyPouzivajiJenPodporovanyMarkdown() {
+        val slity = Regex("""(?m)^\s*(- |\* |\d+\. |\||>|#)""")
+        for (nazev in listOf("zasady.md", "licence-knihoven.md")) {
+            val casti = pribaleny(nazev).trim().split(Regex("""\n\s*\n"""))
+            casti.forEach { cast ->
+                val radky = cast.lines()
+                val nadpis = radky.size == 1 && cast.startsWith("#")
+                val seznam = radky.all { it.startsWith("- ") }
+                if (!nadpis && !seznam) assertFalse(slity.containsMatchIn(cast), "$nazev: $cast")
+            }
+            blokyMarkdownu(pribaleny(nazev)).forEach { blok ->
+                val text = when (blok) {
+                    is Blok.Nadpis -> blok.text
+                    is Blok.Odstavec -> formatovanyText(blok.text, androidx.compose.ui.text.SpanStyle()).text
+                    is Blok.Bod -> formatovanyText(blok.text, androidx.compose.ui.text.SpanStyle()).text
+                    Blok.Predel -> ""
+                }
+                assertFalse("**" in text || "](" in text || "`" in text || text.startsWith("#"), "$nazev: $text")
+            }
+        }
+    }
+
+    /** Nová přímá závislost (gradle/libs.versions.toml) musí přibýt i do přehledu licencí. */
+    @Test
+    fun licenceUvadejiVsechnyPrimeZavislosti() {
+        val knihovny = File("../gradle/libs.versions.toml").readText()
+            .substringAfter("[libraries]").substringBefore("[plugins]")
+        val skupiny = Regex("""module\s*=\s*"([^:"]+):""").findAll(knihovny).map { it.groupValues[1] }.toList()
+        val zaznamu = knihovny.lines().count { Regex("""^[\w-]+\s*=""").containsMatchIn(it) }
+        assertEquals(zaznamu, skupiny.size, "nečitelný zápis v katalogu")
+        val licence = pribaleny("licence-knihoven.md")
+        val chybi = (skupiny.toSet() - JEN_NASTROJE).filterNot { s -> nazev(s)?.let { "**$it**" in licence } ?: false }
+        assertEquals(emptyList(), chybi, "doplň do licence-knihoven.md a do nazev()")
+    }
+
+    /** Název knihovny v přehledu licencí podle skupiny závislosti; `null` = neznámá, ověř licenci a doplň. */
+    private fun nazev(skupina: String): String? = when {
+        skupina.startsWith("androidx.") -> "AndroidX"
+        skupina.startsWith("org.jetbrains.compose.") -> "Compose Multiplatform"
+        skupina.startsWith("org.jetbrains.androidx.") -> "Compose Multiplatform"
+        else -> NAZVY[skupina.substringAfterLast('.')]
+    }
+
+    private companion object {
+        /** Lint a testy; do aplikace se nedostanou. */
+        val JEN_NASTROJE = setOf("dev.detekt", "com.pinterest.ktlint", "androidx.test")
+
+        /** Podle konce skupiny: celé názvy síťových knihoven nesmí být v `shared` ani v testech (kontrola-site S1). */
+        val NAZVY = mapOf(
+            "kotlinx" to "Kotlin a knihovny kotlinx",
+            "ktor" to "Ktor",
+            "sqldelight" to "SQLDelight",
+            "insert-koin" to "Koin",
+            "touchlab" to "Kermit",
+            "kable" to "Kable",
+            "vinceglb" to "FileKit",
+        )
+    }
+}

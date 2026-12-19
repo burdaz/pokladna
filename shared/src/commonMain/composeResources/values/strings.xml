@@ -17,7 +17,7 @@
     <string name="env_block_title">Aplikace je zablokovaná – evidence tržeb stojí</string>
     <string name="env_block_text">Tato instalace je chybně sestavená: typ sestavení neodpovídá označení aplikace. Aby se tržby nedostaly do nesprávného prostředí EET, aplikace teď nic neodesílá a nové tržby v ní evidovat nelze.</string>
     <string name="env_block_keep_data">Aplikaci neodinstalovávejte a nemažte její data. Neodeslané tržby jsou v ní uložené a odešlou se po aktualizaci.</string>
-    <string name="env_block_update">Aktualizujte aplikaci z obchodu (Google Play, App Store), nebo kontaktujte podporu a pošlete jí log.</string>
+    <string name="env_block_update">Aktualizujte aplikaci z obchodu (Google Play, App Store). Když to nepomůže, nahlaste chybu tlačítkem níže.</string>
     <string name="env_block_deadline">Neodeslané tržby se teď neodesílají a zákonná lhůta pro jejich doslání běží. Řešte to hned.</string>
     <string name="env_block_code">Kód: PROSTŘEDÍ-%1$s</string>
     <string name="env_block_share_log">Sdílet log</string>
@@ -30,8 +30,8 @@
     <string name="evidence_damaged">Databáze se poškodila a byla odložena. Neodeslané tržby mohou být v odložené kopii.</string>
     <string name="evidence_io">Úložiště je nedostupné.</string>
     <string name="evidence_newer">Data jsou novější než tato verze aplikace. Aplikaci neodinstalovávejte, aktualizujte ji.</string>
-    <string name="evidence_migration">Aktualizace dat selhala. Aplikaci neodinstalovávejte, pošlete log podpoře.</string>
-    <string name="evidence_generic">Evidenci se nepodařilo spustit. Aplikaci neodinstalovávejte, pošlete log podpoře.</string>
+    <string name="evidence_migration">Aktualizace dat selhala. Aplikaci neodinstalovávejte a nahlaste chybu.</string>
+    <string name="evidence_generic">Evidenci se nepodařilo spustit. Aplikaci neodinstalovávejte a nahlaste chybu.</string>
 
     <!-- Prodej -->
     <string name="sale_loading_title">Načítám evidenci…</string>
@@ -53,7 +53,7 @@
 
     <!-- Karty připravenosti -->
     <string name="card_db_title">Databáze není dostupná</string>
-    <string name="card_db_text">Prodej je zastaven. Neodinstalovávejte aplikaci, pošlete log podpoře.</string>
+    <string name="card_db_text">Prodej je zastaven. Neodinstalovávejte aplikaci a nahlaste chybu.</string>
     <string name="card_device_title">Zařízení čeká na rozhodnutí</string>
     <string name="card_device_text">Prodej je zastaven, dokud se nerozhodne o tomto zařízení (další verze).</string>
     <string name="card_keystore_title">Úložiště klíčů nedostupné</string>
@@ -72,10 +72,10 @@
     <string name="error_time">Zkontrolujte datum a čas telefonu (nastavte automatický čas).</string>
     <string name="error_restart_series">Řada dokladů se musí restartovat (další verze).</string>
     <string name="error_not_configured">Pokladna není nastavená.</string>
-    <string name="error_cannot_complete">Prodej nelze dokončit. Pošlete log podpoře.</string>
+    <string name="error_cannot_complete">Prodej nelze dokončit. Nahlaste chybu (Nastavení › O aplikaci).</string>
     <string name="error_db">Databáze není dostupná.</string>
     <string name="error_generic">Něco se nepovedlo, tržba nevznikla. Zkuste to znovu.</string>
-    <string name="error_program">Tržba nevznikla, chyba programu. Pošlete log podpoře.</string>
+    <string name="error_program">Tržba nevznikla, chyba programu. Nahlaste ji (Nastavení › O aplikaci).</string>
 
     <!-- Pruhy: fronta, čas, upozornění -->
     <string name="queue_rejected">FS odmítla tržby: %1$d. Nutný zásah.</string>
@@ -96,7 +96,7 @@
     <string name="sale_presets_title">Předvolby</string>
     <string name="time_hint_date">Zkontrolujte datum telefonu.</string>
     <string name="notice_deferred_db">Odložená databáze může obsahovat neodeslané tržby.</string>
-    <string name="notice_damage_repeated">Databáze opakovaně hlásí problém. Pošlete log podpoře.</string>
+    <string name="notice_damage_repeated">Databáze opakovaně hlásí problém. Nahlaste chybu (Nastavení › O aplikaci).</string>
     <string name="notice_damage_unconfirmed">Databáze hlásila problém, ale nic nebylo ztraceno.</string>
     <plurals name="queue_future">
         <item quantity="one">%1$d tržba má čas v budoucnosti (hodiny byly napřed).</item>
@@ -158,10 +158,10 @@
     <string name="confirm_lhuta_ok">Od vzniku tržby neuplynulo 24 hodin.</string>
     <string name="confirm_lhuta_24h">Od vzniku tržby uplynulo přes 24 hodin.</string>
     <string name="confirm_lhuta_48h">Od vzniku tržby uplynulo přes 48 hodin.</string>
-    <string name="confirm_rejected_no_retry">Zařadit znovu se stejnými daty neprojde. Pošlete log podpoře.</string>
+    <string name="confirm_rejected_no_retry">Zařadit znovu se stejnými daty neprojde. Nahlaste chybu (Nastavení › O aplikaci).</string>
     <string name="zasah_title">Zkusit znovu?</string>
     <string name="zasah_text">Zásah se týká všech čekajících tržeb, ne jen této: blokace se uvolní a odesílání se zkusí znovu.</string>
-    <string name="confirm_eet_not_found">Tržbu se nepodařilo najít. Pošlete log podpoře.</string>
+    <string name="confirm_eet_not_found">Tržbu se nepodařilo najít. Nahlaste chybu (Nastavení › O aplikaci).</string>
     <string name="confirm_warnings_unavailable">Varování k této tržbě nejsou k dispozici.</string>
     <string name="confirm_receipt_soon">Účtenka (brzy)</string>
     <string name="confirm_new_sale">NOVÝ PRODEJ</string>

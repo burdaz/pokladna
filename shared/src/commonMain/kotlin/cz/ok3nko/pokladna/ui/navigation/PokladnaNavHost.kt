@@ -18,6 +18,8 @@ import cz.ok3nko.pokladna.historie.ChipHistorie
 import cz.ok3nko.pokladna.historie.DetailRoute
 import cz.ok3nko.pokladna.historie.HistorieRoute
 import cz.ok3nko.pokladna.nastaveni.NastaveniRoute
+import cz.ok3nko.pokladna.oaplikaci.DokumentRoute
+import cz.ok3nko.pokladna.oaplikaci.OAplikaciRoute
 import cz.ok3nko.pokladna.onboarding.KrokOnboardingu
 import cz.ok3nko.pokladna.onboarding.OnboardingRoute
 import cz.ok3nko.pokladna.onboarding.POCET_KROKU_ONBOARDINGU
@@ -297,10 +299,20 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onProdejce = { navController.navigate(Prodejce) { launchSingleTop = true } },
                 onUdajePokladny = { navController.naOpravuZTestu(KrokOnboardingu.UDAJE) },
                 onCertifikat = { navController.navigate(Certifikat) { launchSingleTop = true } },
+                onOAplikaci = { navController.navigate(OAplikaci) { launchSingleTop = true } },
                 onOtevritDiagnostiku = {
                     if (sestaveni.jeLadici) navController.navigate(Diagnostika) { launchSingleTop = true }
                 },
             )
+        }
+        composable<OAplikaci> {
+            OAplikaciRoute(
+                onZpet = { navController.popBackStack() },
+                onDokument = { druh -> navController.navigate(Dokument(druh)) { launchSingleTop = true } },
+            )
+        }
+        composable<Dokument> { entry ->
+            DokumentRoute(druh = entry.toRoute<Dokument>().druh, onZpet = { navController.popBackStack() })
         }
         composable<Uzaverka> {
             UzaverkaRoute(

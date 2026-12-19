@@ -8,6 +8,7 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import cz.ok3nko.pokladna.oaplikaci.HlaseniALog
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.backup_err_check
 import cz.ok3nko.pokladna.resources.backup_err_jen_overeni
@@ -48,7 +49,6 @@ import cz.ok3nko.pokladna.resources.export_err_write
 import cz.ok3nko.pokladna.resources.export_go_sale
 import cz.ok3nko.pokladna.resources.export_jen_overeni
 import cz.ok3nko.pokladna.ui.components.PlnaAkce
-import cz.ok3nko.pokladna.ui.components.SdiletLogTlacitko
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import org.jetbrains.compose.resources.stringResource
@@ -105,7 +105,7 @@ private fun textChybyExportu(c: ChybaToku): String = when (c) {
     ChybaToku.ZalohaNeshoda -> stringResource(Res.string.backup_err_mismatch)
 }
 
-/** Chyby, u kterých dává smysl poslat log podpoře. */
+/** Chyby, které uživatel sám nevyřeší: nabídne se nahlášení chyby a log. */
 internal fun nabizetLog(c: ChybaToku): Boolean = when (c) {
     ChybaToku.ChybaProgramu, ChybaToku.PrilisVelky, ChybaToku.ObsahSeZmenil, ChybaToku.Neocekavana,
     ChybaToku.NekonzistentniData, is ChybaToku.NekonzistentniRada,
@@ -133,7 +133,7 @@ internal fun ChybaBlok(tok: StavToku.Chyba, akce: ExportAkce, modifier: Modifier
                 color = MaterialTheme.colorScheme.error,
             )
             AkceChyby(c, rok, akce)
-            if (nabizetLog(c)) SdiletLogTlacitko()
+            if (nabizetLog(c)) HlaseniALog()
             SekundarniAkce(stringResource(Res.string.export_close), akce.onZavritVysledek)
         }
     }

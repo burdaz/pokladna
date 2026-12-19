@@ -48,6 +48,7 @@ import cz.ok3nko.pokladna.resources.common_back
 import cz.ok3nko.pokladna.resources.env_block_share_failed
 import cz.ok3nko.pokladna.resources.env_block_share_log
 import cz.ok3nko.pokladna.resources.playground_banner
+import cz.ok3nko.pokladna.resources.report_log_note
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import org.jetbrains.compose.resources.stringResource
@@ -257,6 +258,7 @@ fun SdiletLogTlacitko(modifier: Modifier = Modifier, viewModel: SdileniLoguViewM
         ) {
             Text(text = stringResource(Res.string.env_block_share_log), style = MaterialTheme.typography.labelLarge)
         }
+        Text(text = stringResource(Res.string.report_log_note), style = MaterialTheme.typography.bodyMedium)
         if (stav.chyba) {
             Text(
                 text = stringResource(Res.string.env_block_share_failed),

@@ -1,6 +1,5 @@
 package cz.ok3nko.pokladna
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,7 +14,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -46,9 +44,6 @@ import cz.ok3nko.eet.odesilani.Priprava
 import cz.ok3nko.eet.odesilani.ktorEetOdesilacFactory
 import cz.ok3nko.eet.xml.EetXml
 import cz.ok3nko.pokladna.certifikat.DiagnostikaCertifikatuViewModel
-import cz.ok3nko.pokladna.printing.BlePrinter
-import cz.ok3nko.pokladna.printing.EscPos
-import cz.ok3nko.pokladna.printing.FoundDevice
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
@@ -63,10 +58,9 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.TimeSource
 
 /**
- * SPIKE – diagnostická obrazovka pro ověření dvou rizik na skutečném zařízení:
- *  1. import legacy .p12 od CA EET a podpis RSA-SHA256 (Android KeyStore / iOS Security),
- *  2. tisk ESC/POS na 58mm tiskárnu přes BLE (Android i iPhone).
- * Plus odeslání testovací tržby na playground FS.
+ * SPIKE – diagnostická obrazovka pro ověření na skutečném zařízení: import legacy .p12 od CA EET, podpis RSA-SHA256
+ * (Android KeyStore / iOS Security) a odeslání testovací tržby na playground FS. Zkouška BLE tisku je odebraná
+ * spolu s oprávněním Bluetooth (docs/42 B-D6); kód tisku zůstává v `printing`.
  *
  * R22 / docs/20 kap. 7.3 (O12 A): v release jen ověřovací mód (`overeni=true`), ostrý mód na playground jen
  * v debug. Heslo k .p12 se nikdy nevypisuje do logu.
@@ -90,7 +84,6 @@ internal fun DiagnostikaScreen() {
     var p12Name by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    val devices = remember { mutableStateListOf<FoundDevice>() }
     val podpis = certStav.podpis
     val zaneprazdneno = busy || certStav.prace
 
@@ -214,40 +207,6 @@ internal fun DiagnostikaScreen() {
                 }) {
                     Text("Ověřovací mód")
                 }
-            }
-        }
-
-        Section("4. Tiskárna (Bluetooth LE)") {
-            Button(enabled = !busy, onClick = {
-                run("Hledání BLE") {
-                    devices.clear()
-                    val result = BlePrinter.scan(8_000) { list ->
-                        devices.clear()
-                        devices.addAll(list)
-                    }
-                    say("Nalezeno ${result.size} BLE zařízení")
-                }
-            }) { Text("Hledat tiskárny (8 s)") }
-            devices.forEach { d ->
-                Text(
-                    "${d.name}  (${d.rssi} dBm)\n${d.id}",
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = !busy) {
-                            run("Tisk na ${d.name}") {
-                                BlePrinter.print(d, EscPos.testReceipt(384, platformName())) { say(it) }
-                            }
-                        }
-                        .padding(vertical = 6.dp),
-                )
-                HorizontalDivider()
-            }
-            if (devices.isNotEmpty()) {
-                Text(
-                    "Klepnutím na zařízení vytisknete testovací účtenku.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
             }
         }
 
