@@ -6,10 +6,10 @@ import cz.ok3nko.pokladna.core.db.Otevirac
 import cz.ok3nko.pokladna.core.db.dotazLong
 import cz.ok3nko.pokladna.core.db.platforma
 import cz.ok3nko.pokladna.core.db.radky
+import cz.ok3nko.pokladna.core.db.sCore
 import cz.ok3nko.pokladna.core.historie.DetailTrzby
 import cz.ok3nko.pokladna.core.historie.HistorieVysledek
 import cz.ok3nko.pokladna.core.model.TrzbaId
-import cz.ok3nko.pokladna.core.db.sCore
 import cz.ok3nko.pokladna.core.platform.FakeHodiny
 import kotlin.test.Test
 import kotlin.test.assertEquals
