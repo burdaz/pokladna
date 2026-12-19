@@ -16,7 +16,7 @@ Audit počítá jako s hotovým: QR v PRODUKCI (`feat/qr-v-produkci`), uzávěrk
 ## 1a. Rozhodnutí autora (19. 12. 2026)
 
 1. **Vlastní provoz začne až s celou obnovou ze zálohy**, včetně doslání neodeslaných tržeb ze zálohy i z odložené databáze (poškozená DB, kterou aplikace uložila stranou). Platí i za cenu termínu 1. 1. 2027. Po každé uzávěrce aplikace nabídne zálohu. → A6
-2. **Zkušební režim (otázka 1): realizuje se** v samostatné session „Testovací režim“ (autor své dřívější odložení téhož dne změnil). **Google Play (otázka 2): rozhodne se později.**
+2. **Zkušební režim (otázka 1): realizuje se** v samostatné session „Testovací režim“ (autor své dřívější odložení téhož dne změnil). **Google Play (otázka 2): ANO, od začátku produkce.** Cílem je aplikace pro lidi, ne jen pro autora. Účet Play Console existuje, zbývá dokončit jeho nastavení. Příprava B proto běží souběžně s A, ne až po ní (kap. 9).
 3. **Odmítnutá tržba (`26` D1, otázka 3): stejné číslo dokladu, opravená data.** Udělá se po obnově, do té doby platí ruční postup z kap. 3.
 4. **Účtenka v aplikaci (B2) přijde po obnově.** Vlastní provoz začne s papírovým blokem. Tisk se do produkce nedělá.
 5. **Podpora jen přes GitHub.** E-mail pro Google Play autor založil (19. 12. 2026). Texty musí varovat, ať nikdo nevkládá do veřejného issue EIČ, log ani doklady (B3, kap. 7).
@@ -68,7 +68,7 @@ Otevřené zůstávají otázky 4 (jen pro B), 5 a 6.
 
 ### POČKÁ
 
-Účtenka v aplikaci (po obnově, do té doby papírový blok), PIN, tisk, kombinovaná platba, zmenšení kódu, vše z Google Play.
+Účtenka v aplikaci (po obnově, do té doby papírový blok), PIN, tisk, kombinovaná platba, zmenšení kódu. Google Play vlastní provoz nepodmiňuje, připravuje se ale souběžně (kap. 9).
 
 ## 4. B) Zveřejnění pro cizí stánkaře
 
@@ -81,7 +81,7 @@ Otevřené zůstávají otázky 4 (jen pro B), 5 a 6.
 | B3 | **Obrazovka O aplikaci**: verze, odkaz na podporu na GitHubu **s varováním „do veřejného issue nevkládejte EIČ, log ani doklady“**, zásady ochrany soukromí, licence knihoven, „není produkt FS“ | Aplikace na mnoha místech radí „pošlete log podpoře“, ale **nikde neříká komu**. S podporou jen na GitHubu by ho lidé vložili veřejně, proto je třeba tyto texty i šablonu issue (`chyba.md:24`, dnes si o log říká) přepsat. Odkaz na zásady musí být i uvnitř aplikace ([10144311](https://support.google.com/googleplay/android-developer/answer/10144311)). Licence použitých knihoven vyžadují přiložit jejich text | vývoj | S–M | Nastavení má jen předvolby, prodejce, limit a test (`NastaveniObsah.kt`); rozhodnuto už v `13` bod 21 |
 | B4 | **Požádat o oznámení** při prvním spuštění a vysvětlit proč | Cizí uživatel si je sám nezapne a o neodeslaných tržbách se nedozví | vývoj | S | **probíhá** (kap. 1a bod 6); viz A2 |
 | B5 | **Postup u odmítnuté tržby** popsaný v návodu | U cizího uživatele autor není po ruce a pokuta hrozí jemu (§ 24, `04` kap. 4.1). Oprava přímo v aplikaci je B-D2: odmítnutí je málo pravděpodobné, protože data kontroluje aplikace předem a EIČ se bere z certifikátu | autor | S | `26` D1 |
-| B6 | **Texty pro veřejnost**: README, PRIVACY, návod (certifikát z DIS+, první nastavení, konec dne, plné úložiště, ztráta telefonu včetně oznámení správci daně, odmítnutá tržba) | README tvrdí „ověřovací prototypy“ a „není určeno k provozu“; PRIVACY slibuje tisk a obnovu certifikátu u CA EET, které ve vydané verzi nejsou. Zásady musí odpovídat skutečnosti | vývoj, autor schválí | M | `README.md:8, 11, 32`; `PRIVACY.md:21–22, 34`; `chyba.md:24` odkazuje na neexistující „Nastavení → Export logu“ |
+| B6 | **Texty pro veřejnost**: README, PRIVACY, návod (certifikát z DIS+, první nastavení, konec dne, plné úložiště, ztráta telefonu včetně oznámení správci daně, odmítnutá tržba) | README tvrdí „ověřovací prototypy“ a „není určeno k provozu“; PRIVACY slibuje tisk a obnovu certifikátu u CA EET, které ve vydané verzi nejsou. Zásady musí odpovídat skutečnosti, Google je čte | vývoj, autor schválí | S–M | návod a stránka zásad **hotové na webu** (#119); zbývá `README.md:8, 11, 32`, `PRIVACY.md:21–22, 34` a její přepis `web/soukromi.html`, `chyba.md:24` (odkazuje na neexistující „Nastavení → Export logu“) |
 | B7 | **Několik týdnů vlastního provozu** s kontrolou proti DIS+ | Až do 1. 1. 2027 nejde evidenci v DIS+ porovnat. Cizí lidé nemají být první, kdo najde rozdíl | autor | S | `12`:140, `12`:147 |
 | B8 | **Účet Google Play, prohlášení o obchodníkovi, uzavřený test, formuláře, grafika** | Bez toho aplikace v obchodě nebude; nepravdivé prohlášení může vést k pozastavení účtu | autor, podklady vývoj | M | kap. 6 |
 | B9 | **Název**: ověřit ochranné známky v databázích ÚPV a TMview a shodu v obchodech | Po zveřejnění se název mění těžko | autor | S | `12`:91; zatím jen hledání vyhledávačem |
@@ -134,17 +134,19 @@ Ověřeno v oficiální nápovědě 19. 12. 2026, výjimky jsou v kap. 11. Čís
 | **Postupné vydání** | Aktualizaci dostane nejdřív část lidí a jde zastavit. Vydanou verzi nejde vrátit, jen opravit vyšší |
 | **Android vitals** | Přehled pádů v Play Console bez telemetrie v aplikaci |
 
-### Začít hned po rozhodnutí o Google Play (trvá dny až týdny a nečeká na vývoj)
+### Začít hned (trvá dny až týdny a nečeká na vývoj)
 
-Autor o Google Play rozhodne později (kap. 1a bod 2). Známky (bod 5) mají smysl i bez něj.
+Rozhodnuto (kap. 1a bod 2), body 1–5 jsou teď na autorovi.
 
 1. **E-mail vývojáře** oddělený od soukromého: **založený**; v obchodě je veřejný ([10840893](https://support.google.com/googleplay/android-developer/answer/10840893)).
-2. **Účet Play Console**: jednorázově 25 USD ([6112435](https://support.google.com/googleplay/android-developer/answer/6112435)), ověření totožnosti dokladem. Doporučený typ **osobní**. Firemní je povinný pro finanční produkty (banky, půjčky, krypto), pokladna v příkladech není ([13634885](https://support.google.com/googleplay/android-developer/answer/13634885)). Firemní vyžaduje číslo D-U-N-S (až 28 dní).
+2. **Účet Play Console** – **existuje, dokončit nastavení** a zjistit, zda je osobní a založený po 13. 11. 2023 (jen pak platí povinný test v bodě 4): jednorázově 25 USD ([6112435](https://support.google.com/googleplay/android-developer/answer/6112435)), ověření totožnosti dokladem. Doporučený typ **osobní**. Firemní je povinný pro finanční produkty (banky, půjčky, krypto), pokladna v příkladech není ([13634885](https://support.google.com/googleplay/android-developer/answer/13634885)). Firemní vyžaduje číslo D-U-N-S (až 28 dní).
 3. **Prohlášení, zda jste obchodník (trader)** podle evropského nařízení DSA: nové účty hned při založení. Obchodníkovi s osobním účtem se zveřejní **adresa a telefon** ([17594752](https://support.google.com/googleplay/android-developer/answer/17594752)). Viz kap. 7 bod 3.
 4. **Sehnat aspoň 15 testerů** s Androidem 12+ a účtem Google. Požadavek je 12 přihlášených nepřetržitě 14 dní; kdo odejde, nepočítá se ([14151465](https://support.google.com/googleplay/android-developer/answer/14151465)).
 5. **Název a ochranné známky** (B9).
 
-### Až budou hotové B1–B4 a B6
+### Až budou hotové B1, B3, B4 a B6
+
+Na obnovu (A6) ani účtenku (B2) uzavřený test čekat nemusí: testeři pracují jen ve zkušebním režimu a obojí jim přijde aktualizací. Musí být hotové před žádostí o produkci.
 
 6. Založit aplikaci: název (návrh „Stánková pokladna“), čeština, zdarma. Z placené na bezplatnou změnit jde, opačně ne *(z paměti, neověřeno)*.
 7. **Podpis: zvolit nahrání vlastního klíče (PEPK)**, postup `21` kap. 4. Změnit ho jde jen před otevřeným testem nebo produkcí ([9842756](https://support.google.com/googleplay/android-developer/answer/9842756)). Když necháte Google vytvořit nový klíč, APK z GitHubu a verze z Play se vzájemně neaktualizují a přechod znamená **odinstalaci a ztrátu dat**.
@@ -199,15 +201,21 @@ Z `21` kap. 8 dál platí hlavně: ruční kontrola APK a AAB skripty (bod 7) a 
 
 ## 9. Doporučené pořadí
 
-1. **Teď:** QR, uzávěrka, export, záloha a **obnova (A6)**; souběžně výměna certifikátu a žádost o oznámení (kap. 1a bod 6).
-2. **Pak A5 → A1 → A2 a vlastní provoz** s kontrolou DIS+ (B7).
-3. **Vývoj po obnově:** oprava odmítnuté tržby (B-D2) a účtenka (B2), potom B3 a B6, drobnosti B-D5 a B-D6.
-4. **Rozhodnutí o Google Play** (otázka 2); zkušební režim (B1) už vzniká souběžně. Podle rozhodnutí účet, testeři, uzavřený test 14 dní a během něj B10.
-5. **Žádost o produkci**, postupné vydání, APK na GitHubu ve stejné verzi. Potom zmenšení kódu a tablet, iPhone nakonec.
+Čekání u Googlu (asi 4 týdny) běží souběžně s vývojem, proto má uzavřený test začít co nejdřív.
+
+| Krok | Vývoj | Autor |
+|---|---|---|
+| **1. Teď** | uzávěrka, export, záloha a **obnova (A6)**; zkušební režim (B1), výměna certifikátu a oznámení (B4); hned po nich **O aplikaci (B3) a texty (B6)**, s nimi drobnosti B-D5 a B-D6 | dokončit účet Play, prohlášení o obchodníkovi, testeři, známky (B9) |
+| **2. Uzavřený test** (po B1, B3, B4, B6) | podklady pro obchod a formuláře; dál A6, potom účtenka (B2) a oprava odmítnuté tržby (B-D2) | nahrát verzi s **vlastním klíčem**, pozvat testery, 14 dní sbírat ohlasy |
+| **3. Vlastní provoz** (po A6) | opravy z testu | A5 → A1 → A2, kontrola proti DIS+ (B7) |
+| **4. Žádost o produkci** (po 14 dnech testu, A6, B2, B5, B10) | – | vyplnit žádost, čekat obvykle do 7 dnů |
+| **5. Veřejné vydání** (když několik týdnů provozu sedí s DIS+, B7) | APK na GitHubu ve stejné verzi | postupně 20 → 50 → 100 % |
+
+Potom zmenšení kódu a tablet, iPhone nakonec. Testery výslovně požádat, ať zůstanou ve zkušebním režimu: verze z obchodu umí i ostrý provoz a tržba zadaná s vlastním certifikátem je skutečná.
 
 ## 10. Otázky pro autora
 
-Stav 19. 12. 2026: **1 rozhodnutá (zkušební režim vzniká), 2 odložená, 3 rozhodnutá (a), 4 otevřená jen pro B, 5 a 6 otevřené** (kap. 1a).
+Stav 19. 12. 2026: **1 rozhodnutá (zkušební režim vzniká), 2 rozhodnutá (a), 3 rozhodnutá (a), 4 otevřená jen pro B, 5 a 6 otevřené** (kap. 1a).
 
 1. **Jak pustit do aplikace recenzenta Googlu a testery bez certifikátu FS?** Doporučeno: (a) zkušební režim v release s vlastní databází a pruhem TEST, nic neodesílá; mění R22 a `13` bod 3. (b) Jen testeři s vlastním certifikátem; hrozí zamítnutí a skutečné evidence. (c) Bez Google Play, jen APK na GitHubu.
 2. **Kudy zveřejnit?** Doporučeno: (a) hlavně Google Play, APK na GitHubu až se stejnou produkční verzí. (b) Nejdřív GitHub pro pár známých stánkařů, Play potom; bez automatických aktualizací.
