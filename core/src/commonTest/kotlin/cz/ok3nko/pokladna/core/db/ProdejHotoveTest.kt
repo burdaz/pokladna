@@ -149,7 +149,7 @@ class ProdejHotoveTest {
     @Test
     fun predMinimalnimDatem() = sCore { adresar ->
         val o = Otevirac(adresar)
-        o.hodiny.cas = EetFormat.parseDateTime("2026-12-15T10:00:00+01:00")!!
+        o.hodiny.cas = EetFormat.parseDateTime("2026-12-31T10:00:00+01:00")!!
         val c = o.prodejni(EetEnvironment.PRODUKCE)
         val t = c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok()
         assertEquals(listOf(VarovaniProdeje.PredMinimalnimDatem), t.varovani)
