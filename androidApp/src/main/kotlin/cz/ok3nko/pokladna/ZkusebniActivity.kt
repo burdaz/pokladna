@@ -1,0 +1,69 @@
+package cz.ok3nko.pokladna
+
+import android.content.Intent
+import android.os.Bundle
+import android.os.Process
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import cz.ok3nko.pokladna.zkouska.ZkusebniProces
+
+/**
+ * Zkušební část aplikace (docs/45 kap. 3): neexportovaná, v procesu `:zkouska`, ve stejné úloze nad [MainActivity]
+ * (bez `taskAffinity`, `launchMode` a `NEW_TASK`). Zkoušku nikdo sám nespouští; vstup z UI vznikne až v T3.
+ *
+ * Spuštění přijme jen podle pravidla `rozhodniSpusteni` (čerstvý proces: bez uloženého stavu a spuštění staré nejvýš
+ * 30 s, existující značka), jinak se otevře ostrá část a tento proces skončí. Po zabití procesu, pádu a restartu
+ * telefonu tak vždy následuje ostrý provoz. Proces nesmí přežít konec zkoušky: při `isFinishing` se ukončí.
+ */
+class ZkusebniActivity : ComponentActivity() {
+    private var ukoncuje = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        val cas = if (intent.hasExtra(ZkusebniProces.EXTRA_CAS)) {
+            intent.getLongExtra(ZkusebniProces.EXTRA_CAS, 0)
+        } else {
+            null
+        }
+        val nova = if (intent.hasExtra(ZkusebniProces.EXTRA_NOVA)) {
+            intent.getBooleanExtra(ZkusebniProces.EXTRA_NOVA, false)
+        } else {
+            null
+        }
+        // jako MainActivity: Navigation Compose bere intent jako deep link; vlastní extras jsou už přečtené
+        setIntent(Intent(Intent.ACTION_MAIN))
+        if (!ZkusebniProces.prijmiSpusteni(application, savedInstanceState != null, cas, nova)) {
+            otevriOstrouCast()
+            return
+        }
+        setContent { App() }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (!ukoncuje && !ZkusebniProces.priStartu(application)) otevriOstrouCast()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!ukoncuje) ZkusebniProces.priZastaveni()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        // ukončit se smí jen skutečně zkušební proces (druh procesu z adaptéru pojistky), nikdy hlavní
+        if (isFinishing && ZkusebniProces.smiUkoncitProces(application)) Process.killProcess(Process.myPid())
+    }
+
+    /** Otevře ostrou část ve stejné úloze (existující [MainActivity] se jen vynese dopředu) a ukončí zkoušku. */
+    private fun otevriOstrouCast() {
+        ukoncuje = true
+        startActivity(
+            Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        )
+        finish()
+    }
+}

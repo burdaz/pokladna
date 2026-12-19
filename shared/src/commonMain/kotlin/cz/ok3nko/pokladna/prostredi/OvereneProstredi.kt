@@ -12,11 +12,19 @@ internal const val ID_PRODUKCE = "cz.ok3nko.pokladna"
 /** ID ladicí instalace (Android `applicationIdSuffix`, iOS `BUNDLE_ID_SUFFIX[config=Debug]`). */
 internal const val ID_LADICI = "cz.ok3nko.pokladna.debug"
 
+/** Druh procesu (docs/45 kap. 3.1); odvozuje ho jen platformní adaptér pojistky z názvu procesu (iOS: vždy hlavní). */
+internal enum class DruhProcesu { HLAVNI, ZKOUSKA, JINY }
+
 /**
  * Surové vstupy pojistky z platformního adaptéru; `null` = nezjištěno.
- * [chybaCteni] = jen `simpleName` výjimky při čtení (bez zprávy).
+ * [chybaCteni] = jen `simpleName` výjimky při čtení (bez zprávy). [druhProcesu] je povinný, bez výchozí hodnoty.
  */
-internal class VstupyPojistky(val ladiciBinarka: Boolean?, val idAplikace: String?, val chybaCteni: String? = null)
+internal class VstupyPojistky(
+    val ladiciBinarka: Boolean?,
+    val idAplikace: String?,
+    val chybaCteni: String? = null,
+    val druhProcesu: DruhProcesu,
+)
 
 /** Důvod blokace; [kod] se ukazuje na chybové obrazovce (`PROSTŘEDÍ-P5`) a zapisuje do logu. */
 enum class DuvodBlokace(val kod: String) {
@@ -26,6 +34,24 @@ enum class DuvodBlokace(val kod: String) {
     CIZI_ID("P4"),
     LADICI_BINARKA_PRODUKCNI_ID("P5"),
     VYDANI_BINARKA_LADICI_ID("P6"),
+
+    /** Zkušební proces v ladicí binárce: playground by otevřely dva procesy (docs/45 kap. 3.1). */
+    ZKOUSKA_V_LADICI_BINARCE("P7"),
+
+    /** Jiný než hlavní a zkušební proces: nic se nespustí (jako dnes). */
+    JINY_PROCES("P8"),
+}
+
+/** Provoz procesu (docs/45 kap. 3.1); vzniká jen ve [OvereneProstredi.vyhodnot]. */
+enum class Provoz {
+    /** Hlavní proces ladicí binárky: playground, vývoj. */
+    VYVOJ,
+
+    /** Hlavní proces vydané binárky: PRODUKCE. */
+    OSTRY,
+
+    /** Zkušební proces vydané binárky: DB playground, nikdy neodesílá ani nepodepisuje. */
+    ZKUSEBNI,
 }
 
 /** Povolená dvojice prostředí + režim DB (R22). */
@@ -35,29 +61,26 @@ data class PovolenaDb(val prostredi: EetEnvironment, val rezim: RezimDb)
  * Jediný zdroj prostředí pro DB a odesílač. Vzniká jen ve [vyhodnot]; záměrně ne `data class`
  * (`copy` by obešla konstruktor). Privátní konstruktor je pojistka proti omylu, ne bezpečnostní hranice.
  */
-class OvereneProstredi private constructor(val prostredi: EetEnvironment) {
+class OvereneProstredi private constructor(val prostredi: EetEnvironment, val provoz: Provoz) {
 
-    val jeLadici: Boolean get() = prostredi == EetEnvironment.PLAYGROUND
+    /** Ladicí chování (logy, diagnostika, kontrola `.p12`): jen vývoj, ne zkouška ve vydané aplikaci. */
+    val jeLadici: Boolean get() = provoz == Provoz.VYVOJ
+
+    val jeZkusebni: Boolean get() = provoz == Provoz.ZKUSEBNI
+
+    /** Testovací chování UI (pruh, popisky): cokoli kromě ostrého provozu. */
+    val jeTest: Boolean get() = provoz != Provoz.OSTRY
 
     /**
-     * Povolené DB procesu (R22). Debug: {PG/PLNY} (vývojářský režim se ignoruje). Release: {PRODUKCE/PLNY},
-     * s [vyvojarskyRezim] navíc {PG/JEN_OVERENI} – nikdy PG/PLNY v release, nikdy PRODUKCE v debug.
-     * PG/JEN_OVERENI v release žije jen ve scope vývojářského režimu (fáze 4), nikdy v kořenovém grafu.
+     * Povolené DB procesu (R22, docs/45 kap. 3.1). Vývoj a zkouška: {PG/PLNY}; ostrý provoz: {PRODUKCE/PLNY}.
+     * Nikdy PRODUKCE ve vývoji ani ve zkoušce, nikdy PG/PLNY v ostrém provozu.
      */
-    fun povoleneDb(vyvojarskyRezim: Boolean): Set<PovolenaDb> = when (prostredi) {
-        EetEnvironment.PLAYGROUND -> setOf(PovolenaDb(EetEnvironment.PLAYGROUND, RezimDb.PLNY))
-
-        EetEnvironment.PRODUKCE -> if (vyvojarskyRezim) {
-            setOf(
-                PovolenaDb(EetEnvironment.PRODUKCE, RezimDb.PLNY),
-                PovolenaDb(EetEnvironment.PLAYGROUND, RezimDb.JEN_OVERENI),
-            )
-        } else {
-            setOf(PovolenaDb(EetEnvironment.PRODUKCE, RezimDb.PLNY))
-        }
+    fun povoleneDb(): Set<PovolenaDb> = when (provoz) {
+        Provoz.VYVOJ, Provoz.ZKUSEBNI -> setOf(PovolenaDb(EetEnvironment.PLAYGROUND, RezimDb.PLNY))
+        Provoz.OSTRY -> setOf(PovolenaDb(EetEnvironment.PRODUKCE, RezimDb.PLNY))
     }
 
-    override fun toString(): String = "OvereneProstredi($prostredi)"
+    override fun toString(): String = "OvereneProstredi($prostredi, $provoz)"
 
     internal companion object {
         /**
@@ -70,27 +93,46 @@ class OvereneProstredi private constructor(val prostredi: EetEnvironment) {
                 false -> TYP_RELEASE
                 null -> TYP_NEZNAMY
             }
-            val prostredi = when {
-                v.chybaCteni != null -> null
-                v.ladiciBinarka == true && v.idAplikace == ID_LADICI -> EetEnvironment.PLAYGROUND
-                v.ladiciBinarka == false && v.idAplikace == ID_PRODUKCE -> EetEnvironment.PRODUKCE
-                else -> null
-            }
-            return if (prostredi != null) {
-                StavStartu.Povoleno(OvereneProstredi(prostredi), typ)
+            val provoz = provozPro(v)
+            return if (provoz != null) {
+                StavStartu.Povoleno(OvereneProstredi(prostrediProvozu(provoz), provoz), typ)
             } else {
                 StavStartu.Zablokovano(duvodBlokace(v), typ)
             }
         }
 
-        /** Pořadí: chyba čtení → typ null → ID null → ID mimo {produkční, ladicí} → nesoulad. */
+        /** Tabulka docs/45 kap. 3.1: (typ, ID, druh procesu) → provoz; vše ostatní je blokace (`null`). */
+        private fun provozPro(v: VstupyPojistky): Provoz? {
+            val ladici = v.ladiciBinarka == true && v.idAplikace == ID_LADICI
+            val vydani = v.ladiciBinarka == false && v.idAplikace == ID_PRODUKCE
+            return when {
+                v.chybaCteni != null -> null
+                ladici && v.druhProcesu == DruhProcesu.HLAVNI -> Provoz.VYVOJ
+                vydani && v.druhProcesu == DruhProcesu.HLAVNI -> Provoz.OSTRY
+                vydani && v.druhProcesu == DruhProcesu.ZKOUSKA -> Provoz.ZKUSEBNI
+                else -> null
+            }
+        }
+
+        /** Prostředí DB a odesílače: ostrý provoz PRODUKCE, vývoj i zkouška PLAYGROUND (zkouška neodesílá). */
+        private fun prostrediProvozu(provoz: Provoz): EetEnvironment = when (provoz) {
+            Provoz.OSTRY -> EetEnvironment.PRODUKCE
+            Provoz.VYVOJ, Provoz.ZKUSEBNI -> EetEnvironment.PLAYGROUND
+        }
+
+        /**
+         * Pořadí: chyba čtení → typ null → ID null → ID mimo {produkční, ladicí} → nesoulad typu a ID → druh procesu
+         * (zkouška v ladicí binárce, jiný proces).
+         */
         private fun duvodBlokace(v: VstupyPojistky): DuvodBlokace = when {
             v.chybaCteni != null -> DuvodBlokace.CHYBA_CTENI
             v.ladiciBinarka == null -> DuvodBlokace.TYP_NEZJISTEN
             v.idAplikace == null -> DuvodBlokace.ID_NEZJISTENO
             v.idAplikace != ID_PRODUKCE && v.idAplikace != ID_LADICI -> DuvodBlokace.CIZI_ID
-            v.idAplikace == ID_PRODUKCE -> DuvodBlokace.LADICI_BINARKA_PRODUKCNI_ID
-            else -> DuvodBlokace.VYDANI_BINARKA_LADICI_ID
+            v.idAplikace == ID_PRODUKCE && v.ladiciBinarka == true -> DuvodBlokace.LADICI_BINARKA_PRODUKCNI_ID
+            v.idAplikace == ID_LADICI && v.ladiciBinarka == false -> DuvodBlokace.VYDANI_BINARKA_LADICI_ID
+            v.druhProcesu == DruhProcesu.ZKOUSKA -> DuvodBlokace.ZKOUSKA_V_LADICI_BINARCE
+            else -> DuvodBlokace.JINY_PROCES
         }
     }
 }

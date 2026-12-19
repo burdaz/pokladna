@@ -54,4 +54,20 @@ class ParametryEet(
     val klice: UlozisteKlicu,
     val planovac: PlanovacOdesilani,
     val verzeAplikace: Int,
-)
+) {
+    companion object {
+        /**
+         * Zkušební režim (docs/45 kap. 3.2): odesílání neexistuje. Továrna i podepisovač vyhodí
+         * [IllegalArgumentException] – jako továrna při nepovoleném prostředí; fronta je pak nikdy nezavolá,
+         * protože v DB zkoušky není certifikát (a při jakémkoli volání nic neodejde).
+         */
+        fun bezOdesilani(planovac: PlanovacOdesilani, verzeAplikace: Int): ParametryEet = ParametryEet(
+            odesilace = EetOdesilacFactory { throw IllegalArgumentException(ZPRAVA_BEZ_ODESILANI) },
+            klice = UlozisteKlicu { _, _, _ -> throw IllegalArgumentException(ZPRAVA_BEZ_ODESILANI) },
+            planovac = planovac,
+            verzeAplikace = verzeAplikace,
+        )
+
+        private const val ZPRAVA_BEZ_ODESILANI = "Zkušební režim neodesílá"
+    }
+}

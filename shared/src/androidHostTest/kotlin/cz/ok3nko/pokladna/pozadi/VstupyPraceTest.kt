@@ -4,18 +4,10 @@ import cz.ok3nko.pokladna.core.model.Spoustec
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class VstupyPraceTest {
-    @Test
-    fun hlavniProcesJenPriShodeSBalickem() {
-        assertTrue(jeHlavniProces("cz.ok3nko.pokladna", "cz.ok3nko.pokladna"))
-        assertFalse(jeHlavniProces("cz.ok3nko.pokladna:remote", "cz.ok3nko.pokladna"))
-        assertFalse(jeHlavniProces(null, "cz.ok3nko.pokladna"))
-        assertFalse(jeHlavniProces("", "cz.ok3nko.pokladna"))
-    }
+    // druh procesu (hlavní, zkouška, jiný) testuje DruhProcesuTest: odvozuje se jen v adaptéru pojistky (docs/45)
 
     @Test
     fun spoustecZVstupuJenTriPovoleneHodnoty() {

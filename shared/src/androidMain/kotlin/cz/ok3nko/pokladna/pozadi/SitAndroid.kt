@@ -105,12 +105,14 @@ fun spustPraciNaPozadi(app: Application) {
     try {
         val koin = KoinPlatform.getKoinOrNull() ?: return
         if (koin.getOrNull<StavStartu>() !is StavStartu.Povoleno) return
+        // zkušební proces nemá práci na pozadí ani síťový callback (docs/45 kap. 3.2)
+        if (koin.get<OvereneProstredi>().jeZkusebni) return
         if (!sitSpustena.compareAndSet(false, true)) return
         val relace = koin.get<RelaceDb>()
         val popredi = koin.get<PlanovacPopredi>()
         val pozadi = koin.get<PlanovacPozadi>()
         val hodiny = koin.get<Hodiny>()
-        val prostredi = koin.get<OvereneProstredi>().povoleneDb(vyvojarskyRezim = false)
+        val prostredi = koin.get<OvereneProstredi>().povoleneDb()
             .filter { it.rezim == RezimDb.PLNY }.map { it.prostredi }.toSet()
         val spojeni = app.getSystemService(ConnectivityManager::class.java) ?: return
         SitAndroid(

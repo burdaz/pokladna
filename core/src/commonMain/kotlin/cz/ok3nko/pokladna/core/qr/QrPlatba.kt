@@ -72,6 +72,36 @@ object QrPlatba {
         }
     }
 
+    /** Pevný obsah ukázkového QR zkušebního režimu (docs/45 kap. 3.6): žádný SPAYD, účet, částka ani VS. */
+    const val TEXT_UKAZKY: String = "ZKUSEBNI REZIM - NELZE ZAPLATIT"
+
+    /** Text místo čísla účtu pod ukázkovým QR. */
+    const val UCET_UKAZKY: String = "ukázka"
+
+    /**
+     * Zkušební režim (docs/45 kap. 3.6): kód **nikdy nenese platební údaje**, nejde zaplatit. Podpis shodný
+     * s [sestav] (jen [rezervace] se použije pro text pod kódem: částka a číslo se ukazují v UI, ne v kódu);
+     * [ibanText], [zprava], [prostredi] a [okamzitaPlatba] se ignorují.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    fun ukazka(
+        ibanText: String?,
+        rezervace: RezervaceQr,
+        zprava: String?,
+        prostredi: EetEnvironment,
+        okamzitaPlatba: Boolean = true,
+    ): VysledekQrPlatby = when (val q = QrKoder.koduj(TEXT_UKAZKY)) {
+        is VysledekQr.Ok -> VysledekQrPlatby.Ok(
+            TEXT_UKAZKY,
+            q.matice,
+            rezervace.castkaQr,
+            rezervace.poradCis,
+            UCET_UKAZKY,
+        )
+
+        VysledekQr.PrilisDlouhe, VysledekQr.NepodporovanyZnak -> VysledekQrPlatby.Kodovani
+    }
+
     private fun ucet(ibanText: String?): Pair<Iban?, VysledekQrPlatby?> {
         if (ibanText.isNullOrBlank()) return null to VysledekQrPlatby.UcetNenastaven
         return when (val u = Iban.parsuj(ibanText)) {
