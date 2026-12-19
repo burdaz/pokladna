@@ -2,7 +2,7 @@
 
 *Platné od verze 0.2, poslední změna 19. 12. 2026.*
 
-Aplikace **neposílá žádná data autorovi ani třetím stranám** a nemá žádný server. S údaji, které do ní zadáte, pracuje jen ve vašem telefonu. Ven odesílá jen tržby, a to Finanční správě, protože to ukládá zákon.
+Aplikace **neposílá žádná data autorovi ani třetím stranám** a nemá žádný server. S údaji, které do ní zadáte, pracuje jen ve vašem telefonu. Ven odesílá jen tržby, protože to ukládá zákon, a zprávy testu spojení, obojí Finanční správě. Autorem aplikace je OK3NKO (ok3nko.cz).
 
 ## Co aplikace ukládá a kam
 
@@ -10,15 +10,15 @@ Vše je **jen ve vašem telefonu**:
 
 - prodeje a jejich položky, storna, uzávěrky, stav odeslání do EET, potvrzovací kódy (POK) a záznam důležitých událostí, například odmítnuté odeslání nebo změna údajů;
 - údaje prodávajícího a nastavení: jméno, adresa, IČO, číslo účtu pro QR platby, evidenční jednotka a **EIČ**, které u fyzické osoby obvykle obsahuje **rodné číslo**;
-- pokladní certifikát. Jeho soukromý klíč je v systémovém úložišti klíčů (Android Keystore), odkud ho nejde vyexportovat. Soubor `.p12` ani heslo k němu aplikace neukládá.
+- pokladní certifikát. Jeho soukromý klíč je v systémovém úložišti klíčů (Android Keystore), odkud ho nejde vyexportovat. Soubor `.p12` ani heslo k němu aplikace neukládá; soubor, který jste do telefonu zkopírovali, v něm ale zůstane, dokud ho nesmažete.
 
 Údaje o zákaznících aplikace nevyžaduje. Nepište je proto ani do názvů položek a poznámek.
 
-Databáze je **vyloučená ze zálohy telefonu**, na Disk Google ani do nového telefonu se nepřenese. Když aplikaci odinstalujete nebo smažete její data, smaže se všechno, i tržby, které se ještě neodeslaly.
+Databáze je **vyloučená ze zálohy telefonu**, na Disk Google ani do nového telefonu se nepřenese. Aplikace sama prodeje nemaže, zůstávají v telefonu, dokud ji neodinstalujete nebo nesmažete její data. Tím se smaže všechno, i tržby, které se ještě neodeslaly. Co už dostala Finanční správa, aplikace smazat neumí.
 
 ## Komu aplikace údaje posílá
 
-Jen **Finanční správě ČR**, podle zákona č. 180/2026 Sb. o evidenci tržeb. U každé tržby odešle EIČ, číslo evidenční jednotky, označení pokladny, pořadové číslo, datum a čas a částku. Zprávu podepíše vaším certifikátem, jehož veřejná část je v ní obsažená. Položky prodeje, číslo účtu ani jméno se neposílají. Spojení je šifrované.
+Jen **Finanční správě ČR**, podle zákona č. 180/2026 Sb. o evidenci tržeb. U každé tržby odešle EIČ, číslo evidenční jednotky, označení pokladny, pořadové číslo, datum a čas a částku, k tomu technické číslo zprávy, čas odeslání a údaj, zda jde o první pokus. Zprávu podepíše vaším certifikátem. Jeho veřejná část je ve zprávě obsažená a nese EIČ a označení, které jste certifikátu dali v DIS+. Položky prodeje, číslo účtu ani jméno z nastavení se neposílají. Spojení je šifrované. Jako u každého spojení vidí Finanční správa i vaši IP adresu.
 
 Test spojení v Nastavení pošle Finanční správě zkušební zprávu se stejnými druhy údajů, která se jako tržba nezaeviduje.
 
@@ -36,24 +36,24 @@ Nainstalujete-li aplikaci z obchodu Google Play, zpracovává Google údaje o in
 
 ## Záznam pro hledání chyb (log)
 
-Aplikace si v telefonu vede technický záznam. Obsahuje časy, čísla dokladů, výsledky odeslání a druhy chyb. Hesla, klíče, e-maily, čísla účtů, EIČ a obsah zpráv pro Finanční správu se do něj nemají dostat a před zápisem se skrývají. Záznam zabere nejvýš 2,5 MB, nejstarší část se průběžně maže a do zálohy telefonu nepatří.
+Aplikace si v telefonu vede technický záznam. Obsahuje časy, čísla dokladů, výsledky odeslání a druhy chyb. Hesla, klíče, e-maily, čísla účtů, EIČ a obsah zpráv pro Finanční správu se do něj nezapisují. Pro jistotu aplikace před zápisem skrývá údaje, které pozná podle tvaru; úplně to zaručit nejde. Záznam zabere nejvýš 2,5 MB, nejstarší část se průběžně maže a do zálohy telefonu nepatří.
 
-Z telefonu odejde, **jen když ho sami sdílíte**. Sdílený soubor navíc obsahuje verzi aplikace a Androidu, model telefonu a časové pásmo. Do veřejného hlášení na GitHubu ho nevkládejte.
+Z telefonu odejde, **jen když ho sami sdílíte**. Sdílený soubor navíc obsahuje verzi aplikace a Androidu, model telefonu a časové pásmo. Jeho kopie zůstane v telefonu, dokud ji nenahradí novější. Do veřejného hlášení na GitHubu ho nevkládejte.
 
 ## Kontakt
 
-Dotazy a chyby přijímá autor jen přes [hlášení na GitHubu](https://github.com/burdaz/pokladna/issues). **Hlášení je veřejné.** Nevkládejte do něj EIČ, číslo účtu, doklady, log ani snímky, na kterých jsou vidět. Co do hlášení napíšete, zpracovává autor jen proto, aby vám odpověděl, a GitHub podle vlastních zásad. Vložíte-li tam osobní údaje omylem, smažte je a v hlášení autora upozorněte, ať odstraní i jejich historii.
+Dotazy a chyby přijímá autor jen přes [hlášení na GitHubu](https://github.com/burdaz/pokladna/issues). **Hlášení je veřejné.** Nevkládejte do něj EIČ, číslo účtu, doklady, log ani snímky, na kterých jsou vidět. Co do hlášení napíšete, zpracovává autor jen proto, aby vám odpověděl, a GitHub podle vlastních zásad. Vložíte-li tam osobní údaje omylem, smažte je a v hlášení autora upozorněte, ať odstraní i starší znění. Co si už někdo přečetl nebo dostal e-mailem, vzít zpět nejde.
 
 ---
 
 # Privacy policy (English)
 
-The app **sends no data to the author or third parties** and has no server. It communicates only with the **Czech Financial Administration**, as required by Act No. 180/2026 Coll.: for each sale it sends your tax ID (EIČ, which for individuals usually contains the birth number), business unit number, cash register ID, receipt number, date and time, and amount, signed with your certificate. Items, bank account and name are not sent. The connection is encrypted.
+The app **sends no data to the author or third parties** and has no server. It is developed by OK3NKO (ok3nko.cz). It communicates only with the **Czech Financial Administration**, as required by Act No. 180/2026 Coll.: for each sale it sends your tax ID (EIČ, which for individuals usually contains the birth number), business unit number, cash register ID, receipt number, date and time, and amount, plus a technical message number, the time of sending and whether it is the first attempt, signed with your certificate (which carries your tax ID and the label you gave it). Connection tests send a similar message that is not registered as a sale. Items, bank account and name are not sent. The connection is encrypted; the Administration sees your IP address, as with any connection.
 
-Sales, closures, an event log, seller details (name, address, company ID, bank account for QR payments) and settings are stored **only on your phone**. The private key of your certificate is kept in Android Keystore and cannot be exported; the `.p12` file and its password are not stored. The database is excluded from Android backup and device transfer. Uninstalling the app or clearing its data deletes everything, including sales not yet sent.
+Sales, closures, an event log, seller details (name, address, company ID, bank account for QR payments) and settings are stored **only on your phone**. The private key of your certificate is kept in Android Keystore and cannot be exported; the `.p12` file and its password are not stored. The database is excluded from Android backup and device transfer. The app never deletes sales by itself; uninstalling it or clearing its data deletes everything, including sales not yet sent. Data already received by the Administration cannot be deleted by the app.
 
 No analytics, ads or crash reporting to the author. If you install the app from Google Play, Google processes installation data under its own policy and may show the author aggregate statistics and crash details from users who agreed to share them in Android.
 
-A local diagnostic log (times, receipt numbers, results and error types; at most 2.5 MB; passwords, keys, e-mails, account numbers, tax IDs and messages are redacted) leaves the phone only when you share it yourself. The shared file also contains the app and Android version, phone model and time zone.
+A local diagnostic log (times, receipt numbers, results and error types; at most 2.5 MB; passwords, keys, e-mails, account numbers, tax IDs and messages are not logged, and recognised patterns are masked as a precaution, which cannot be fully guaranteed) leaves the phone only when you share it yourself. The shared file also contains the app and Android version, phone model and time zone.
 
 Contact: [GitHub issues](https://github.com/burdaz/pokladna/issues). **Issues are public**: do not post your tax ID, account number, receipts, the log or screenshots showing them.
