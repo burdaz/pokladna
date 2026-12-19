@@ -2,8 +2,8 @@
 <!-- Notifikace práce na pozadí (docs/32 kap. 7.8). Bez částek, čísel účtenek a EIČ. -->
 <resources>
     <string name="notif_channel_name">Upozornění na evidenci tržeb</string>
-    <string name="notif_late_title">Tržby čekají na odeslání</string>
-    <string name="notif_late_text">Některé tržby čekají na odeslání do EET déle než 24 hodin. Otevřete aplikaci.</string>
+    <string name="notif_late_title">Nezaevidované tržby</string>
+    <string name="notif_late_text">Některé tržby nejsou zaevidované v EET déle než 24 hodin. Otevřete aplikaci.</string>
     <string name="notif_stopped_title">Evidence neběží</string>
     <string name="notif_stopped_text">Evidence tržeb neběží – otevřete aplikaci.</string>
     <string name="notif_old_db_title">Starší databáze</string>
