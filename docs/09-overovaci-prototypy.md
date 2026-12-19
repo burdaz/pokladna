@@ -300,3 +300,7 @@ Návrh `32` kap. 3, 4, 11.1. Podmínka merge 7a: `ZarizeniTrezorKontrakt` (skute
 | 2 | 16. 12. 2026 8:04:26 | **PROŠLO**: Δwall = 33 686 562 ms (9 h 21 min), Δelapsed = 33 686 562 ms, Δuptime = 1 891 708 ms, spánek ≈ 31 794 854 ms (8 h 50 min), **Δelapsed − Δwall = 0 ms** (kritérium ≤ 1 s) |
 
 Závěr: na Motorole `elapsedRealtime` počítá hluboký spánek přesně. Podklad pro zapnutí `SPANEK_OVEREN_ANDROID` po pilotu (`32` kap. 4.1, `12`); emulátor spánek nesimuluje.
+
+## 10. První ostrý test v PRODUKCI (Motorola, 19. 12. 2026)
+
+Podepsaný release `v0.1.0` (sideload) proti produkci FS: test spojení, prodej 1 Kč Hotově a jeho storno – **prošlo**, obě tržby potvrzené na první zaslání. Postup, výsledky a otevřené body: `39` kap. 8. S6: import produkčního `.p12` bez varování (OID nepřímo, `02` kap. 2.2); otisky SubCA a rootu samostatně nezapsané.
