@@ -4,13 +4,22 @@ package cz.ok3nko.pokladna.core.fronta
 
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.certifikat.AliasKlice
+import cz.ok3nko.eet.certifikat.VarovaniCertifikatu
 import cz.ok3nko.eet.crypto.DruhChybyPodpisu
 import cz.ok3nko.eet.crypto.EetPodpisException
 import cz.ok3nko.eet.crypto.NactenyP12
 import cz.ok3nko.pokladna.core.PokladnaCore
+import cz.ok3nko.pokladna.core.UdajePokladny
+import cz.ok3nko.pokladna.core.VarovaniUdaju
+import cz.ok3nko.pokladna.core.ZmenaZVysledek
+import cz.ok3nko.pokladna.core.db.EIC
 import cz.ok3nko.pokladna.core.db.cekejNa
 import cz.ok3nko.pokladna.core.db.dotazLong
 import cz.ok3nko.pokladna.core.db.exec
+import cz.ok3nko.pokladna.core.db.h
+import cz.ok3nko.pokladna.core.db.ok
+import cz.ok3nko.pokladna.core.db.pol
+import cz.ok3nko.pokladna.core.db.radky
 import cz.ok3nko.pokladna.core.db.realne
 import cz.ok3nko.pokladna.core.db.sCore
 import cz.ok3nko.pokladna.core.konfigurace.FakeSpravaKlicu
@@ -28,7 +37,9 @@ import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
@@ -316,4 +327,94 @@ class HakAktivaceFrontaTest {
         cekejNa { c.stavyTrzeb() == listOf("POTVRZENA") }
         assertEquals(1, f.odesilac.pocet)
     }
+
+    /**
+     * docs/44 kap. 3: pokus zabraný před výměnou doběhne se starým certifikátem a skončí kódem 4 až **po** aktivaci
+     * nového. Nový certifikát to neblokuje a táž `Data` odejdou s novým.
+     */
+    @Test
+    fun kod4StarehoPokusuPoVymeneNeblokujeNovy() = sCore { a ->
+        val f = FrontaTest(a)
+        val c = f.otevri(trzeb = 2, cert = false)
+        val k = FakeSpravaKlicu()
+        val pust = CompletableDeferred<Unit>()
+        f.odesilac.odpoved = { z, _ ->
+            if (f.odesilac.pocet == 1) {
+                pust.await()
+                f.odesilac.vysledek(odmitnuto(4)(z), z)
+            } else {
+                f.odesilac.prijato(z)
+            }
+        }
+        val certA = c.importuj(k, PG_A)
+        cekejNa { f.odesilac.pocet == 1 }
+        val certB = c.importuj(k, PG_B)
+        assertEquals(ZmenaCertifikatu.NOVY, certB.zmena)
+        assertEquals(1, f.odesilac.pocet) // starý pokus pořád běží
+        pust.complete(Unit)
+        cekejNa { c.stavyTrzeb() == listOf("POTVRZENA", "POTVRZENA") }
+        c.klid()
+        assertEquals(emptySet(), c.blokace())
+        assertEquals(
+            listOf("${certA.id}", "${certB.id}", "${certB.id}"),
+            c.certifikatyPokusu(),
+        )
+        val (prvni, ostatni) = f.odesilac.pripravene.load().let { it.first() to it.drop(1) }
+        val opakovani = ostatni.single { it.second == prvni.second } // táž `Data`
+        assertTrue(prvni.first.prvniZaslani)
+        assertFalse(opakovani.first.prvniZaslani)
+        assertNotEquals(prvni.first.uuidZpravy, opakovani.first.uuidZpravy)
+        assertTrue(ostatni.single { it.second != prvni.second }.first.prvniZaslani) // druhá tržba poprvé
+        assertTrue(aliasA in k.klice) // klíč starého certifikátu zůstává (C8 A)
+    }
+
+    /**
+     * docs/44 kap. 6, podmínka k Q1: změna EIČ téhož poplatníka v pořadí Údaje pokladny → certifikát. Mezi kroky
+     * zůstává starý certifikát aktivní a podepisuje; nový pak projde bez `EIC_JINY_NEZ_POKLADNA` (to UI zakazuje).
+     */
+    @Test
+    fun zmenaEicNejdrivUdajePakCertifikat() = sCore { a ->
+        val f = FrontaTest(a)
+        f.odesilac.skript(nedoruceno)
+        val c = f.otevri(trzeb = 1, cert = false) { t ->
+            t.vlozCertifikat(t.certifikatRadek(aktivni = true) + ("eic" to "'$EIC'"))
+        }
+        val k = FakeSpravaKlicu()
+        val s = c.spravaCertifikatu(k)
+        val stary = s.aktivni().ok()!!.id
+        // opačné pořadí: varování, které UI nedovolí potvrdit; nic se nezměnilo
+        val predem = assertIs<ImportVysledek.VyzadujePotvrzeni>(s.importuj(PG_A))
+        assertTrue(VarovaniCertifikatu.EIC_JINY_NEZ_POKLADNA in predem.varovani)
+        assertEquals(stary, s.aktivni().ok()!!.id)
+
+        // 1. údaje pokladny
+        val nove = UdajePokladny(SyntetickeCertifikaty.EIC, 11, "pokl-1", 2000)
+        val v = assertIs<ZmenaZVysledek.VyzadujePotvrzeniUdaju>(c.konfigurace.upravPokladnu(nove, emptySet()))
+        assertTrue(VarovaniUdaju.EIC_JINY_NEZ_CERTIFIKAT in v.varovani)
+        assertEquals(ZmenaZVysledek.Zmeneno(true), c.konfigurace.upravPokladnu(nove, v.varovani))
+
+        // mezi kroky: prodej běží a starý certifikát podepisuje
+        assertEquals(stary, s.aktivni().ok()!!.id)
+        realne { c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok() }
+        cekejNa { f.odesilac.pocet >= 1 }
+        c.klid()
+        assertEquals(setOf("$stary"), c.certifikatyPokusu().toSet())
+
+        // 2. certifikát: zbývá jen potvrdit frontu se starým EIČ
+        f.odesilac.skript(prijatoPg())
+        val fronta = setOf(VarovaniCertifikatu.EIC_FRONTA_JINY)
+        assertEquals(ImportVysledek.VyzadujePotvrzeni(fronta, 1), s.importuj(PG_A))
+        val novy = assertIs<ImportVysledek.Aktivovan>(s.importuj(PG_A, fronta))
+        assertEquals(novy.id, s.aktivni().ok()!!.id)
+        cekejNa { c.stavyTrzeb() == listOf("POTVRZENA", "POTVRZENA") }
+        assertEquals("${novy.id}", c.certifikatyPokusu().last())
+        // stará tržba odešla s původním EIČ, nová s novým
+        val data = f.odesilac.pripravene.load().map { it.second }.toSet()
+        assertEquals(2, data.size)
+        assertEquals(1, data.count { "eic_popl=\"$EIC\"" in it })
+        assertEquals(1, data.count { "eic_popl=\"${SyntetickeCertifikaty.EIC}\"" in it })
+    }
+
+    private fun PokladnaCore.certifikatyPokusu(): List<String> =
+        driver.radky("SELECT certifikat_id FROM pokus_odeslani ORDER BY id", 1)
 }
