@@ -12,6 +12,8 @@ import cz.ok3nko.pokladna.core.platform.zarizeniTrezor
 import cz.ok3nko.pokladna.export.SouboryExportu
 import cz.ok3nko.pokladna.export.SouboryExportuAndroid
 import cz.ok3nko.pokladna.export.uklidBezpecne
+import cz.ok3nko.pokladna.export.uklidZalohyPoOtevreni
+import cz.ok3nko.pokladna.jadro.ZdrojJadra
 import cz.ok3nko.pokladna.log.ADRESAR_LOGU
 import cz.ok3nko.pokladna.log.ADRESAR_LOGU_ZKOUSKY
 import cz.ok3nko.pokladna.log.inicializujLogovani
@@ -92,6 +94,9 @@ private fun uklidExportuNaPozadi(koin: Koin) {
     val soubory = koin.get<SouboryExportu>()
     val logger = koin.getOrNull<Logger>()
     aplikace.launch(Dispatchers.IO) { soubory.uklidBezpecne(logger) }
+    // zbytek dočasného snímku zálohy po pádu: až po otevření DB, pod zámkem zálohy v jádru
+    val zdroj = koin.get<ZdrojJadra>()
+    aplikace.launch(Dispatchers.IO) { uklidZalohyPoOtevreni(zdroj, logger) }
 }
 
 /**

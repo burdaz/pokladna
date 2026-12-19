@@ -81,6 +81,9 @@ class BeziciExporty {
     /** Běžící nebo skončená (dosud nepřevzatá) operace příkazu [klic]. */
     fun najdi(klic: String): MutableStateFlow<StavToku>? = operace[klic]
 
+    /** Běží (ještě neskončila) operace příkazu [klic]? */
+    fun bezi(klic: String): Boolean = operace[klic]?.value?.let { !jeKonec(it) } ?: false
+
     /** Zaregistruje novou operaci; `null`, když tentýž příkaz už běží (skončená se nahradí). */
     fun zaregistruj(klic: String): MutableStateFlow<StavToku>? {
         val stara = operace[klic]
@@ -146,6 +149,9 @@ class TokUlozeni(
     private var obnovenoSpusteno = false
     private var prichozi: PrichoziVyber? = null
     private var odlozena: OdlozenaKarta? = null
+
+    /** Druh textů právě běžícího (nebo posledního) příkazu: UI podle něj volí texty průběhu. */
+    val druhTextu: DruhTextuExportu? get() = prikaz?.druhTextu
 
     /** Jen pro testy: drží tok ještě bajty exportu? (po zápisu nesmí). */
     internal val drziBajty: Boolean get() = !drzak.prazdny
@@ -263,6 +269,11 @@ class TokUlozeni(
     private suspend fun pripraveno(s: PripravenySoubor) {
         prikaz = s.prikaz
         stavPripravy = s.stav
+        if (cil == CilAkce.ULOZIT && bezici.bezi(s.prikaz.zakoduj())) {
+            // ještě před systémovým výběrem: ten by založil prázdný soubor, do kterého se nic nezapíše
+            chyba(ChybaToku.JizBezi)
+            return
+        }
         drzak.uloz(s.bajty)
         if (cil == CilAkce.ULOZIT) {
             uloz(Faze.VYBRAT)
@@ -286,7 +297,7 @@ class TokUlozeni(
         when (val k = soubory.kopieProSdileni(s.nazev, data)) {
             is VysledekSouboru.Ok -> {
                 val cesta = k.cesta
-                if (cesta == null) chyba(ChybaToku.Priprava) else spustSdileni(cesta, s.prikaz)
+                if (cesta == null) chyba(ChybaToku.Priprava) else spustSdileni(cesta, s.prikaz, data.size.toLong())
             }
 
             VysledekSouboru.NeplatnyNazev -> chyba(ChybaToku.NeplatnyNazev)
@@ -297,7 +308,7 @@ class TokUlozeni(
         }
     }
 
-    private suspend fun spustSdileni(cesta: String, p: PrikazExportu) {
+    private suspend fun spustSdileni(cesta: String, p: PrikazExportu, velikost: Long) {
         try {
             sdilet(cesta)
         } catch (e: CancellationException) {
@@ -311,7 +322,9 @@ class TokUlozeni(
         if (ptatSe) uloz(Faze.SDILENO_ANO) else zahodStav()
         odlozena = null
         logger?.i { "export sdileno" }
-        stavFlow.value = StavToku.Hotovo(VysledekToku.Sdileno(ptatSe), p)
+        // velikost jen u zálohy: UI nad 15 MiB varuje, že e-mailová služba soubor nemusí přijmout (docs/41 kap. 2.3)
+        val zobrazVelikost = if (p.druhTextu == DruhTextuExportu.ZALOHA) velikost else 0L
+        stavFlow.value = StavToku.Hotovo(VysledekToku.Sdileno(ptatSe, zobrazVelikost), p)
     }
 
     /**
@@ -510,7 +523,9 @@ class TokUlozeni(
         val s = stavFlow.value
         if (s is StavToku.Hotovo || s is StavToku.Chyba) {
             if (s is StavToku.Hotovo && s.vysledek is VysledekToku.Sdileno) return
-            prikaz?.let { bezici.odeber(it.zakoduj()) }
+            // JizBezi patří operaci, kterou tento tok nespustil: její výsledek si má převzít ten, kdo ji spustil
+            val cizi = s is StavToku.Chyba && s.chyba == ChybaToku.JizBezi
+            if (!cizi) prikaz?.let { bezici.odeber(it.zakoduj()) }
             stavFlow.value = StavToku.Klid
         }
     }

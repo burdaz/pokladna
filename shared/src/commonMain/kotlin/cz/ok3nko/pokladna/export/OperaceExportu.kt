@@ -127,6 +127,8 @@ class OperaceExportuCore(
                             prikaz,
                         )
                     }
+
+                    PrikazExportu.Zaloha -> OperaceZalohy.priprav(j)
                 }
             }
         }
@@ -163,12 +165,23 @@ class OperaceExportuCore(
     ): VysledekKontroly = when (prikaz) {
         is PrikazExportu.Rocni -> kontrolaRocni(prikaz, nacteno)
 
+        PrikazExportu.Zaloha -> kontrolaZalohy(nacteno, stavPripravy)
+
         // neúplný export a uzávěrky: bez záznamu a otisku v DB, jen délka přečteného = délka zapsaného
         else -> if (nacteno.size == zapsanoDelka) {
             VysledekKontroly.Ok(VysledekToku.Ulozeno)
         } else {
             VysledekKontroly.Chyba(ChybaToku.Zbytek)
         }
+    }
+
+    private suspend fun kontrolaZalohy(nacteno: ByteArray, stavPripravy: String?): VysledekKontroly {
+        val j = jadro() ?: return VysledekKontroly.Chyba(ChybaToku.DbNedostupna)
+        return bezpecne(
+            "zalohaKontrola",
+            VysledekKontroly.Chyba(ChybaToku.Neocekavana),
+            VysledekKontroly.Chyba(ChybaToku.PrilisVelkyPriOvereni),
+        ) { OperaceZalohy.zkontroluj(j, nacteno, stavPripravy) }
     }
 
     private suspend fun kontrolaRocni(prikaz: PrikazExportu.Rocni, nacteno: ByteArray): VysledekKontroly {
@@ -203,12 +216,20 @@ class OperaceExportuCore(
         }
     }
 
-    override fun sdileniPotvrzuje(prikaz: PrikazExportu): Boolean = prikaz is PrikazExportu.Rocni
+    override fun sdileniPotvrzuje(prikaz: PrikazExportu): Boolean =
+        prikaz is PrikazExportu.Rocni || prikaz == PrikazExportu.Zaloha
 
     override suspend fun potvrdSdileni(prikaz: PrikazExportu, stavPripravy: String?): ChybaToku? {
         val j = jadro()
         val id = (prikaz as? PrikazExportu.Rocni)?.exportId
         return when {
+            prikaz == PrikazExportu.Zaloha && j == null -> ChybaToku.DbNedostupna
+
+            prikaz == PrikazExportu.Zaloha && j != null ->
+                bezpecne("zalohaPotvrd", ChybaToku.Neocekavana as ChybaToku?) {
+                    OperaceZalohy.potvrdSdileni(j, stavPripravy)
+                }
+
             prikaz !is PrikazExportu.Rocni -> null
 
             id == null -> ChybaToku.ChybaProgramu

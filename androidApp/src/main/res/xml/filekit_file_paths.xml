@@ -11,6 +11,7 @@
     <cache-path name="export" path="export-logu/" />
     <!-- PDF účtenek (PdfUctenkyAndroid); úklid po 24 h -->
     <cache-path name="uctenky" path="uctenky/" />
-    <!-- zapisuje jen SouboryExportuAndroid (kopie pro sdílení, úklid po 24 h) -->
+    <!-- zapisuje jen SouboryExportuAndroid: kopie pro sdílení, úklid po 24 h; od zálohy (docs/41 kap. 7) tudy projde i
+         ZIP zálohy s celou DB (nešifrovaný, s EIČ, IBAN, adresou a tržbami); cesta ani pravidla M9 se nemění -->
     <cache-path name="export-csv" path="export-csv/" />
 </paths>

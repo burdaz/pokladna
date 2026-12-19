@@ -42,6 +42,8 @@ class ZkusebniSouboryJvmTest {
             "pokladna-playground.db.pred-migraci-v1",
             "pokladna-playground.db.pred-migraci-v1-2.tmp",
             "pokladna-playground.db.pred-migraci-v1-2.tmp-journal", // VACUUM INTO
+            "pokladna-playground.db.zaloha.tmp", // zbytek zálohy po pádu (docs/41 kap. 3.3)
+            "pokladna-playground.db.zaloha.tmp-journal",
             "pokladna-playground.neshoda-schematu",
         )) {
             soubor(zkouska, n)

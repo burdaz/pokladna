@@ -3,6 +3,7 @@ package cz.ok3nko.pokladna.core.db
 import android.content.Context
 import cz.ok3nko.pokladna.core.UlozisteDb
 import cz.ok3nko.pokladna.core.UlozisteDbImpl
+import cz.ok3nko.pokladna.core.zaloha.BaleniZip
 import java.io.File
 
 /** Úložiště DB aplikace: `noBackupFilesDir/pokladna` (mimo zálohu; `dataExtractionRules` PR 7). */
@@ -39,6 +40,7 @@ internal fun ulozisteDbVAdresari(
     upravy = upravy,
     cteni = { n -> CteciSpojeniAndroid(File(adresar, n.nazev).absolutePath) },
     jeIos = false,
+    baleni = BaleniZip(adresar),
     neduveryhodne = { n, _, rozpocet ->
         CteciSpojeniAndroidNeduveryhodne(File(adresar, n.nazev).absolutePath, rozpocet)
     },

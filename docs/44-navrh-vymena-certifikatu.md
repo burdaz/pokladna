@@ -51,8 +51,6 @@ Nastavení › **Certifikát** („Platnost a výměna“) → nová trasa `Cert
 
 **Jiný vybraný soubor:** nový výběr zahodí dříve načtený `.p12`, vyměnit jde tedy jen soubor, jehož název je na obrazovce.
 
-**Známá mez:** test spojení spuštěný v Nastavení těsně před výměnou se nepřeruší a může doběhnout s výsledkem starého certifikátu. Vzácné, neřeší se.
-
 ## 4. Jiné EIČ [Q1]
 
 Dnes jen varování. Při výměně v zavedené pokladně jde téměř vždy o záměnu souboru a tržby by podepisoval cizí certifikát (FS varování 1).
@@ -78,7 +76,7 @@ Návrh: má-li certifikát EIČ jiné než **už založená pokladna**, aplikace
 
 ## 6. Otázky pro autora – rozhodnuto
 
-**Rozhodnutí 19. 12. 2026:** Q1 A a Q3 B autor, Q2 A řídicí session. **Podmínka k Q1:** skutečná změna EIČ téhož poplatníka (DIČ ↔ RČ) musí projít v pořadí Údaje pokladny → certifikát, aniž by pokladna zůstala bez použitelného certifikátu: starý je aktivní a podepisuje až do aktivace nového. Pokrývá test v `core`. **Upřesnění Q1 z review (k vědomí autora):** certifikát se stejným EIČ, jaké má aktivní, jde potvrdit jako dosud, i když se liší od EIČ pokladny (kap. 4). **K Q3 B:** systémový dialog oprávnění vyvolá `ON_RESUME`, který dnes maže výsledek testu spojení; v PR B ho nesmí smazat.
+**Rozhodnutí 19. 12. 2026:** Q1 A a Q3 B autor, Q2 A řídicí session. **Podmínka k Q1:** skutečná změna EIČ téhož poplatníka (DIČ ↔ RČ) musí projít v pořadí Údaje pokladny → certifikát, aniž by pokladna zůstala bez použitelného certifikátu: starý je aktivní a podepisuje až do aktivace nového. Pokrývá test v `core`. **Upřesnění Q1 z review (k vědomí autora):** certifikát se stejným EIČ, jaké má aktivní, jde potvrdit jako dosud, i když se liší od EIČ pokladny (kap. 4). **K Q3 B:** systémový dialog oprávnění vyvolá `ON_RESUME`, který dnes maže výsledek testu spojení; v PR B ho nesmí smazat. Výsledek proto zneplatní jen odchod na opravu údajů nebo certifikátu, a to i u testu, který při odchodu ještě běží.
 
 | # | Otázka | Varianty (doporučená první) |
 |---|---|---|
@@ -120,7 +118,7 @@ Návrh: má-li certifikát EIČ jiné než **už založená pokladna**, aplikace
 
 1. **Nastavení › Oznámení:** „Zapnutá“ / „Vypnutá – nedozvíte se o tržbách, které čekají na odeslání“. Vypnutá = chybí oprávnění, jsou vypnutá pro aplikaci, nebo je vypnutý kanál `evidence`. Kanál vzniká až s první notifikací; dokud neexistuje, počítá se jako zapnutý. Stav se obnoví při návratu na obrazovku.
 2. **Vysvětlení před žádostí:** „Aplikace vás upozorní, když tržby čekají na odeslání déle než 24 hodin nebo když evidence neběží.“ [Povolit] [Teď ne]. Systémový dialog se otevře až po [Povolit].
-3. **Odmítnutí:** prodej ani evidence se neomezí. Trvalé odmítnutí nejde předem spolehlivě poznat, proto skončí-li žádost bez povolení, přibude [Otevřít nastavení telefonu]. Nic se neukládá.
+3. **Odmítnutí:** prodej ani evidence se neomezí. Trvalé odmítnutí nejde předem spolehlivě poznat, proto skončí-li žádost bez povolení, přibude [Otevřít nastavení telefonu]. Nic se neukládá. Upozornění, které se kvůli vypnutým oznámením nezobrazilo, se při dalším startu aplikace naplánuje znovu (dřív se bralo jako vyřízené).
 4. **Kde se nabídne [Q3 B]:** konec prvního nastavení (krok testu spojení), Nastavení a pruh ve Stavu EET, dokud jsou oznámení vypnutá. Všude totéž vysvětlení.
 5. **Android 12 a 12L:** oprávnění neexistuje, vypnutá oznámení vedou rovnou do nastavení telefonu. **iOS:** notifikace zatím nejsou, řádek ani pruh se neukážou.
 

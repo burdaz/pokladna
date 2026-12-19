@@ -88,6 +88,16 @@ internal class SouborDb(val prostredi: EetEnvironment) {
     fun snimekTmp(z: Long, n: Int): NazevSouboru.Smazatelny.SnimekTmp =
         NazevSouboru.Smazatelny.SnimekTmp.zeSouboruDb(snimek(z, n).nazev + ".tmp")
 
+    /** Dočasný snímek zálohy (docs/41 kap. 3.3): pevný název `pokladna-<p>.db.zaloha.tmp`. */
+    val snimekZalohy: NazevSouboru.Smazatelny.SnimekZalohy
+        get() = NazevSouboru.Smazatelny.SnimekZalohy.zeSouboruDb("$nazev.zaloha.tmp")
+
+    /** Snímek zálohy a jeho `-journal`, `-wal`, `-shm` (úklid zbytku po pádu, docs/41 kap. 3.3). */
+    val snimekZalohyVse: List<NazevSouboru.Smazatelny.SnimekZalohy>
+        get() = listOf(snimekZalohy) + POMOCNE.map {
+            NazevSouboru.Smazatelny.SnimekZalohy.zeSouboruDb("$nazev.zaloha.tmp$it")
+        }
+
     /** Hlavní soubor DB nebo odložený soubor a jeho `-wal`, `-shm`, `-journal` (pořadí přesunu, kap. 6.3). */
     fun sPomocnymi(hlavni: NazevSouboru): List<NazevSouboru> =
         listOf(hlavni) + POMOCNE.map { NazevSouboru.Pomocny.zeSouboruDb(hlavni.nazev + it) }
@@ -192,9 +202,19 @@ internal sealed class NazevSouboru(val nazev: String) {
             }
         }
 
-        class SnimekTmp private constructor(nazev: String) : Smazatelny(nazev, SNIMEK_TMP) {
+        /** Soubor, který zakládá `VACUUM INTO` (cesta pro SQLite, ochrana iOS): [SnimekTmp], [SnimekZalohy]. */
+        sealed class CilVacuum(nazev: String, tvar: Regex) : Smazatelny(nazev, tvar)
+
+        class SnimekTmp private constructor(nazev: String) : CilVacuum(nazev, SNIMEK_TMP) {
             internal companion object {
                 fun zeSouboruDb(nazev: String) = SnimekTmp(nazev)
+            }
+        }
+
+        /** Dočasný snímek zálohy (docs/41 kap. 3.3) nebo jeho `-journal`, `-wal`, `-shm`. */
+        class SnimekZalohy private constructor(nazev: String) : CilVacuum(nazev, SNIMEK_ZALOHY) {
+            internal companion object {
+                fun zeSouboruDb(nazev: String) = SnimekZalohy(nazev)
             }
         }
 
@@ -220,6 +240,7 @@ internal sealed class NazevSouboru(val nazev: String) {
                     """^pokladna-playground\.(?:db(?:-wal|-shm|-journal)?""" +
                         """|db\.poskozena-\d{1,12}(?:-\d{1,4})?(?:-wal|-shm|-journal)?""" +
                         """|db\.pred-migraci-v\d{1,19}(?:-\d{1,4})?(?:\.tmp(?:-journal)?)?""" +
+                        """|db\.zaloha\.tmp(?:-wal|-shm|-journal)?""" +
                         """|poskozena(?:\.tmp)?|neshoda-schematu(?:\.tmp)?)$""",
                 )
 
@@ -242,6 +263,8 @@ internal sealed class NazevSouboru(val nazev: String) {
             val NESHODA_TMP = Regex("""^pokladna-(?:playground|produkce)\.neshoda-schematu\.tmp$""")
             val PRIZNAK = Regex("""^pokladna-(?:playground|produkce)\.poskozena$""")
             val PRIZNAK_TMP = Regex("""^pokladna-(?:playground|produkce)\.poskozena\.tmp$""")
+            val SNIMEK_ZALOHY =
+                Regex("""^pokladna-(?:playground|produkce)\.db\.zaloha\.tmp(?:-journal|-wal|-shm)?$""")
             val SNIMEK_TMP =
                 Regex("""^pokladna-(?:playground|produkce)\.db\.pred-migraci-v\d{1,19}(?:-\d{1,4})?\.tmp$""")
         }

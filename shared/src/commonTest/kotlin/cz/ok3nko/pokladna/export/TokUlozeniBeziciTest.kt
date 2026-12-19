@@ -15,6 +15,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -119,14 +120,63 @@ class TokUlozeniBeziciTest {
         val soubory = FakeSouboryExportu().apply { branaZapis = brana }
         val prvni = tok(SavedStateHandle(), bezici, soubory)
         prvni.dojdiDoZapisu()
-        val druha = tok(SavedStateHandle(), bezici, soubory)
-        druha.dojdiDoZapisu()
-        assertEquals(1, soubory.pocetZapisu)
+        val handle = SavedStateHandle()
+        val druha = tok(handle, bezici, soubory)
+        druha.zahaj(rocni, CilAkce.ULOZIT)
+        druha.pokracuj()
+        // skončí ještě před systémovým výběrem: prázdný soubor vůbec nevznikne
         assertEquals(ChybaToku.JizBezi, assertIs<StavToku.Chyba>(druha.stav.value).chyba)
+        assertFalse(druha.drziBajty)
+        assertNull(handle.get<String>("export.faze"))
+        assertNull(handle.get<String>("export.prikaz"))
         brana.complete(Unit)
         assertIs<StavToku.Hotovo>(prvni.stav.value)
         assertEquals(ChybaToku.JizBezi, assertIs<StavToku.Chyba>(druha.stav.value).chyba)
         assertEquals(1, soubory.pocetZapisu)
+        // po skončení první operace druhý pokus normálně projde
+        druha.zkusitZnovu()
+        druha.pokracuj()
+        druha.launcherSpusten()
+        druha.umisteniVybrano(soubor)
+        assertIs<StavToku.Hotovo>(druha.stav.value)
+        assertEquals(2, soubory.pocetZapisu)
+    }
+
+    /** Operace začala až během výběru umístění: pojistka přímo před zápisem. */
+    @Test
+    fun operaceZahajenaBehemVyberuTakeNepovoliDruhyZapis() = testVm {
+        val bezici = BeziciExporty()
+        val brana = CompletableDeferred<Unit>()
+        val soubory = FakeSouboryExportu().apply { branaZapis = brana }
+        val druha = tok(SavedStateHandle(), bezici, soubory)
+        druha.zahaj(rocni, CilAkce.ULOZIT)
+        druha.pokracuj()
+        druha.launcherSpusten()
+        tok(SavedStateHandle(), bezici, soubory).dojdiDoZapisu()
+        druha.umisteniVybrano(soubor)
+        assertEquals(ChybaToku.JizBezi, assertIs<StavToku.Chyba>(druha.stav.value).chyba)
+        assertFalse(druha.drziBajty)
+        assertEquals(1, soubory.pocetZapisu)
+        brana.complete(Unit)
+    }
+
+    /** „Zavřít“ u JizBezi nesmí zahodit výsledek operace, kterou spustila jiná (mezitím zaniklá) obrazovka. */
+    @Test
+    fun zavreniJizBeziNechaVysledekPrvniOperace() = testVm {
+        val bezici = BeziciExporty()
+        val brana = CompletableDeferred<Unit>()
+        val soubory = FakeSouboryExportu().apply { branaZapis = brana }
+        val handle = SavedStateHandle()
+        tok(handle, bezici, soubory).dojdiDoZapisu()
+        val kopieStavu = SavedStateHandle(handle.keys().associateWith { handle.get<Any?>(it) })
+        val druha = tok(SavedStateHandle(), bezici, soubory)
+        druha.zahaj(rocni, CilAkce.ULOZIT)
+        druha.pokracuj()
+        brana.complete(Unit)
+        druha.zavri()
+        assertEquals(StavToku.Klid, druha.stav.value)
+        // obnovená první obrazovka výsledek pořád najde, nehlásí Preruseno
+        assertIs<StavToku.Hotovo>(tok(kopieStavu, bezici, soubory).stav.value)
     }
 
     // --- 20. export zastaralý během ověření ---

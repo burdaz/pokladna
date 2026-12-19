@@ -66,6 +66,7 @@ fun NastaveniObsah(
     testSpojeni: StavTestu = StavTestu.Nespusteno,
     akceTestu: AkceTestu = AkceTestu.Zadne,
     akceLimitu: AkceLimitu = AkceLimitu.Zadne,
+    oznameni: @Composable () -> Unit = {},
 ) {
     val rozmery = PokladnaTheme.rozmery
     Column(
@@ -104,6 +105,7 @@ fun NastaveniObsah(
                 } ?: stringResource(Res.string.cert_row_hint),
                 onClick = onCertifikat,
             )
+            oznameni()
             LimitVratky(uiState, akceLimitu)
             // test spojení ověřovacím módem (U10b): PG i PRODUKCE (tam do fáze 5 „zavřeno“)
             TestSpojeniKarta(testSpojeni, akceTestu)
@@ -191,7 +193,7 @@ private fun textChyby(c: ChybaLimitu) = when (c) {
 
 /** Řádek nastavení: titulek, popis a šipka; celý řádek je cíl (≥ 64 dp). */
 @Composable
-private fun RadekNastaveni(titulek: String, popis: String, onClick: () -> Unit) {
+internal fun RadekNastaveni(titulek: String, popis: String, onClick: () -> Unit) {
     val rozmery = PokladnaTheme.rozmery
     Surface(
         onClick = onClick,
