@@ -319,7 +319,7 @@ FROM pokus_odeslani;
 souhrnProExport:
 SELECT t.id AS trzba_id,
        (SELECT count(*) FROM pokus_odeslani x WHERE x.trzba_id = t.id AND x.stav != 'LOKALNI_CHYBA'
-          AND NOT (x.stav = 'PRERUSENO' AND EXISTS (SELECT 1 FROM udalost u WHERE u.typ = 'PRERUSENY_POKUS'
+          AND (x.stav != 'PRERUSENO' OR NOT EXISTS (SELECT 1 FROM udalost u WHERE u.typ = 'PRERUSENY_POKUS'
                           AND u.detail = 'pokus=' || x.id || ';trzba=' || x.trzba_id || ';zdroj=OBNOVA;umely=1'))) AS pocet,
        -- umělý pokus z obnovy (docs/43 kap. 2.5, jen stav PRERUSENO): nezapočítá se do počtu, v exportu
        -- `DOPLNENO_OBNOVOU` (první i poslední výsledek)
