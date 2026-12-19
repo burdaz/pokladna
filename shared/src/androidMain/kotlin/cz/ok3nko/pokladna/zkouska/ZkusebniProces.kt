@@ -84,9 +84,8 @@ object ZkusebniProces {
         }
     }
 
-    private fun uklid(app: Application): VysledekUklidu? =
-        UklidZkousky { ulozisteDbZkousky(app).uklidZkusebniDb() }
-            .uklid(Provoz.ZKUSEBNI, nova = true, dbOtevrena = stavDb.jeOtevrena())
+    private fun uklid(app: Application): VysledekUklidu? = UklidZkousky { ulozisteDbZkousky(app).uklidZkusebniDb() }
+        .uklid(Provoz.ZKUSEBNI, nova = true, dbOtevrena = stavDb.jeOtevrena())
 
     /**
      * `onStart`: ověří značku a dobu na pozadí ([rozhodniNavrat]) a nastaví stav popředí. `false` = zkouška končí.

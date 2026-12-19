@@ -26,11 +26,10 @@ class ZkusebniSouboryJvmTest {
         koren.deleteRecursively()
     }
 
-    private fun soubor(adresar: File, nazev: String, obsah: String = "x"): File =
-        File(adresar, nazev).also {
-            it.parentFile.mkdirs()
-            it.writeText(obsah)
-        }
+    private fun soubor(adresar: File, nazev: String, obsah: String = "x"): File = File(adresar, nazev).also {
+        it.parentFile.mkdirs()
+        it.writeText(obsah)
+    }
 
     private fun zkusebniData() {
         for (n in listOf(
