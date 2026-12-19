@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.lang.ref.WeakReference
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -63,6 +62,8 @@ class TokUlozeniPametTest {
             aplikace = scope,
             handle = SavedStateHandle(),
             sdilet = {},
+            // bez `Dispatchers.setMain` v tomto testu: stavy se mění na vláknech scope
+            hlavni = Dispatchers.Default,
         )
         tok.zahaj(PrikazExportu.RocniNeuplny(2027), CilAkce.ULOZIT)
         tok.pokracuj()
@@ -84,7 +85,6 @@ class TokUlozeniPametTest {
     }
 
     /** Známá chyba produkčního kódu (po opravě odstranit @Ignore): pole drží lambda `aplikace.launch { … }`. */
-    @Ignore
     @Test
     fun bajtySePredZpetnymCtenimUvolni() = runBlocking {
         val scope = CoroutineScope(Dispatchers.Default + Job())

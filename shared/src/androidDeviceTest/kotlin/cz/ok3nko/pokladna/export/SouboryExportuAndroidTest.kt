@@ -22,7 +22,6 @@ import java.io.OutputStream
 import java.io.RandomAccessFile
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -228,7 +227,6 @@ class SouboryExportuAndroidTest {
      * Známá chyba produkčního kódu (po opravě odstranit @Ignore): `ContentResolver` předponu uživatele (`0@`)
      * z authority odstraní, takže adresa vede na vlastní provider, ale kontrola ji bere jako cizí.
      */
-    @Ignore
     @Test
     fun vlastniAuthoritySPredponouUzivateleJeNeplatnyCil() = runBlocking<Unit> {
         // důkaz, že systém předponu odstraní: zápis přes `0@media` dorazí do téhož souboru

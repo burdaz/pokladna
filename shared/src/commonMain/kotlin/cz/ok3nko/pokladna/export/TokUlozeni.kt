@@ -11,6 +11,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
@@ -383,25 +385,26 @@ class TokUlozeni(
             drzak.zahod()
             bezici.najdi(p.zakoduj())?.let(::zrcadli)
         } else {
-            zrcadli(beh)
+            zrcadli(beh, aplikace)
             aplikace.launch(hlavni) { zapisAOver(soubor, p, beh) }
         }
     }
 
     /**
-     * Přenáší stav operace z držitele do tohoto toku; skončí-li, zahodí uložený stav. Běží ve [vmScope]: po zániku
-     * ViewModelu přestane, operace v [aplikace] pokračuje a výsledek převezme nová instance.
+     * Přenáší stav operace z držitele do tohoto toku až do jejího konce; skončí-li, zahodí uložený stav. Tok, který
+     * operaci spustil, ji sleduje v [aplikace] (dokončí se i po zániku ViewModelu); tok, který se na ni jen připojil,
+     * ve [vmScope].
      */
-    private fun zrcadli(beh: StateFlow<StavToku>) {
-        vmScope.launch(hlavni) {
-            beh.collect { s ->
+    private fun zrcadli(beh: StateFlow<StavToku>, scope: CoroutineScope = vmScope) {
+        scope.launch(hlavni) {
+            beh.onEach { s ->
                 stavFlow.value = s
                 if (s is StavToku.Hotovo || s is StavToku.Chyba) {
                     drzak.zahod()
                     zahodStav()
                     odlozena = null
                 }
-            }
+            }.first { it is StavToku.Hotovo || it is StavToku.Chyba }
         }
     }
 

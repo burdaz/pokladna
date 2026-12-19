@@ -25,7 +25,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.withContext
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -55,6 +54,7 @@ class TokUlozeniOvereniTest {
         handle: SavedStateHandle = SavedStateHandle(),
         soubory: FakeSouboryExportu = FakeSouboryExportu(),
         sdilet: (suspend (String) -> Unit)? = null,
+        bezici: BeziciExporty = BeziciExporty(),
         priprav: FakeJadro.() -> Unit = {},
     ): T {
         val j = FakeJadro()
@@ -70,6 +70,8 @@ class TokUlozeniOvereniTest {
             aplikace = backgroundScope,
             handle = handle,
             sdilet = sdilet ?: { sdilene += it },
+            io = Dispatchers.Unconfined,
+            bezici = bezici,
         )
         return T(tok, j, zdroj, soubory, handle, obrazovka, sdilene)
     }
@@ -240,7 +242,14 @@ class TokUlozeniOvereniTest {
         t.uloz()
         assertEquals(StavToku.Overuje, t.tok.stav.value)
         val ulozene = t.handle.keys().associateWith { t.handle.get<Any?>(it) }
-        assertEquals(mapOf("export.prikaz" to "R:2027:11", "export.faze" to "OVERUJE", "export.stav" to null), ulozene)
+        // jen příkaz, fáze, stav přípravy a příznak spuštěného výběru; žádné URI, cesty ani bajty
+        val ocekavane = mapOf(
+            "export.prikaz" to "R:2027:11",
+            "export.faze" to "OVERUJE",
+            "export.stav" to null,
+            "export.spusteno" to "1",
+        )
+        assertEquals(ocekavane, ulozene)
     }
 
     @Test
@@ -252,7 +261,7 @@ class TokUlozeniOvereniTest {
         val druhy = sestav(handle = prvni.handle) { export.obsah = "a;b\n1;2\n3;4\n".encodeToByteArray() }
         druhy.tok.launcherSpusten()
         druhy.tok.umisteniVybrano(soubor)
-        assertEquals(StavToku.Hotovo(VysledekToku.Ulozeno), druhy.tok.stav.value)
+        assertEquals(VysledekToku.Ulozeno, assertIs<StavToku.Hotovo>(druhy.tok.stav.value).vysledek)
         assertEquals(listOf("zapisRocniNeuplny:2027"), druhy.j.export.volani)
         assertEquals(12, druhy.soubory.zapsane.single().size)
     }
@@ -282,7 +291,9 @@ class TokUlozeniOvereniTest {
         zapis.complete(Unit)
         assertEquals(1, t.soubory.pocetZapisu)
         assertEquals(1, t.volani("overUlozeny"))
-        assertEquals(2027, assertIs<VysledekToku.Overeno>(assertIs<StavToku.Hotovo>(t.tok.stav.value).vysledek).rok)
+        val hotovo = assertIs<StavToku.Hotovo>(t.tok.stav.value)
+        assertIs<VysledekToku.Overeno>(hotovo.vysledek)
+        assertEquals(2027, hotovo.prikaz?.rokNeboNull())
     }
 
     // --- potvrzení sdílení ---
@@ -301,12 +312,18 @@ class TokUlozeniOvereniTest {
             val t = sestav { export.potvrdVysledek = vstup }
             t.sdilej()
             t.tok.potvrdSdileni(ano = true)
-            assertEquals(chyba, t.chyba(), vstup.toString())
+            // neúspěšné potvrzení kartu neruší: obsluha může odpovědět znovu (není to Klid)
+            assertEquals(VysledekToku.Sdileno(ptatSe = true), assertIs<StavToku.Hotovo>(t.tok.stav.value).vysledek)
+            // druh chyby určuje operace; karta o něm nerozhoduje
+            val operace = OperaceExportuCore(t.zdroj, null, Dispatchers.Unconfined)
+            assertEquals(chyba, operace.potvrdSdileni(PrikazExportu.Rocni(2027, 11), null), vstup.toString())
         }
         val v = sestav { export.vyjimkaPotvrzeni = IllegalStateException("x") }
         v.sdilej()
         v.tok.potvrdSdileni(ano = true)
-        assertEquals(ChybaToku.Neocekavana, v.chyba())
+        assertEquals(VysledekToku.Sdileno(ptatSe = true), assertIs<StavToku.Hotovo>(v.tok.stav.value).vysledek)
+        val operaceV = OperaceExportuCore(v.zdroj, null, Dispatchers.Unconfined)
+        assertEquals(ChybaToku.Neocekavana, operaceV.potvrdSdileni(PrikazExportu.Rocni(2027, 11), null))
     }
 
     @Test
@@ -354,7 +371,7 @@ class TokUlozeniOvereniTest {
         val t = sestav()
         t.sdilej()
         t.tok.zavri()
-        assertEquals(StavToku.Hotovo(VysledekToku.Sdileno(ptatSe = true)), t.tok.stav.value)
+        assertEquals(VysledekToku.Sdileno(ptatSe = true), assertIs<StavToku.Hotovo>(t.tok.stav.value).vysledek)
         assertEquals(0, t.volani("potvrd"))
     }
 
@@ -388,7 +405,6 @@ class TokUlozeniOvereniTest {
     // --- známé chyby produkčního kódu (testy ukazují správné chování; po opravě odstranit @Ignore) ---
 
     /** Systém vrátí výsledek výběru hned po obnově obrazovky, kdy se obsah teprve generuje. */
-    @Ignore
     @Test
     fun vysledekVyberuBehemObnovenePripravySeNeztrati() = testVm {
         val prvni = sestav()
@@ -406,7 +422,6 @@ class TokUlozeniOvereniTest {
     }
 
     /** `core` vrátí `Ok` s `zastaraly = true`, když export zastaral během ověření. */
-    @Ignore
     @Test
     fun exportZastaralyBehemOvereniNeniOvereny() = testVm {
         val t = sestav {
@@ -419,24 +434,25 @@ class TokUlozeniOvereniTest {
     }
 
     /** Zápis běží dál v aplikačním scope, ale nová instance obrazovky radí soubor smazat; pak se zapíše `overeno`. */
-    @Ignore
     @Test
     fun obnovaObrazovkyZaBehuZapisuNeradiSmazatOverovanySoubor() = testVm {
         val brana = CompletableDeferred<Unit>()
-        val prvni = sestav(soubory = FakeSouboryExportu().apply { branaZapis = brana })
+        // držitel běžících operací je jeden na proces: sdílí ho stará i nová instance obrazovky
+        val bezici = BeziciExporty()
+        val prvni = sestav(soubory = FakeSouboryExportu().apply { branaZapis = brana }, bezici = bezici)
         prvni.uloz()
         prvni.obrazovka.cancel()
-        val druhy = sestav(handle = prvni.handle)
+        val druhy = sestav(handle = prvni.handle, bezici = bezici)
         brana.complete(Unit)
         assertEquals(1, prvni.volani("overUlozeny"))
         assertNotEquals<StavToku>(
             StavToku.Chyba(ChybaToku.Preruseno, PrikazExportu.Rocni(2027, 11)),
             druhy.tok.stav.value,
         )
+        assertIs<StavToku.Hotovo>(druhy.tok.stav.value)
     }
 
     /** Blokující čtení (`InputStream.read` vzdáleného úložiště) se zrušením nepřeruší, limit 60 s se neuplatní. */
-    @Ignore
     @Test
     fun casovyLimitPlatiIProNeprerusitelneCteni() = testVm {
         val soubory = FakeSouboryExportu().apply {
@@ -452,7 +468,6 @@ class TokUlozeniOvereniTest {
     }
 
     /** Nedostatek paměti při generování má být chyba toku, ne pád aplikace. */
-    @Ignore
     @Test
     fun nedostatekPametiPriPripraveNeshodiAplikaci() = testVm {
         val t = sestav { export.vyjimka = OutOfMemoryError() }

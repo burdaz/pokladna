@@ -179,7 +179,11 @@ class OperaceExportuCore(
 
             j == null -> VysledekKontroly.Chyba(ChybaToku.DbNedostupna)
 
-            else -> bezpecne("overUlozeny", VysledekKontroly.Chyba(ChybaToku.Neocekavana)) {
+            else -> bezpecne(
+                "overUlozeny",
+                VysledekKontroly.Chyba(ChybaToku.Neocekavana),
+                VysledekKontroly.Chyba(ChybaToku.PrilisVelkyPriOvereni),
+            ) {
                 when (val v = j.export.overUlozeny(id, nacteno)) {
                     // export zastaralý během ověření není ověřený: „vytvořte nový“
                     is ExportVysledek.Ok -> if (v.hodnota.zastaraly) {

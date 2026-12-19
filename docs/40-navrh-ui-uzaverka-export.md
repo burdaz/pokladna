@@ -293,7 +293,7 @@ zahaj(prikaz, cil) → PotvrditUdaje ─Zrušit→ Klid
 
 > **Export obsahuje osobní údaje.** EIČ (u fyzické osoby často rodné číslo), položky, částky a časy prodejů a identifikátory zpráv EET. Ukládejte a posílejte ho jen tam, kam nemají přístup cizí lidé.
 > **Soubor ve složce Stažené (Downloads) zůstává v telefonu** – při ztrátě telefonu přijdete i o export. Uložte ho mimo telefon: Disk, e-mail, počítač.
-> [odložené DB > 0] Na telefonu je {n} odložených databází; jejich tržby v exportu nejsou (soubor to neuvádí).
+> [odložené DB > 0] Na telefonu je {n} odložených databází; jejich tržby v exportu nejsou. U úplného ročního exportu navíc „a soubor to neuvádí“ (neúplný export a uzávěrky tu větu nemají); na obrazovce Export dat stejné varování bez ní, i když není žádný rok s čísly dokladů (`UpozorneniPriOtevreni.OdlozeneDb`).
 > [odložené DB = −1] Nepodařilo se zjistit, zda na telefonu nejsou odložené databáze s dalšími tržbami.
 > [Zrušit]                                [Pokračovat]
 

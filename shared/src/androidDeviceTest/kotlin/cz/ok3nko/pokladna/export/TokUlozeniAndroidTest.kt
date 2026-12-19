@@ -38,7 +38,6 @@ import java.io.RandomAccessFile
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 import kotlin.test.AfterTest
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -297,7 +296,6 @@ class TokUlozeniAndroidTest {
      * Celý tok s největším povoleným exportem. Známá chyba produkčního kódu (po opravě odstranit @Ignore): na haldě
      * 192 MiB skončí `PrilisVelkyPriOvereni`, protože při čtení jsou v paměti i zapsané bajty (`TokUlozeniPametTest`).
      */
-    @Ignore
     @Test
     fun pametCelyTok64MiB() = runBlocking<Unit> { zmerCelyTok(LIMIT_64_MIB) }
 
