@@ -45,7 +45,8 @@ internal fun inicializujLogovani(kontext: Context, ladiciBuild: Boolean, typBina
         )
         logovani.uklidExporty(platforma.adresar)
         platformaRef.store(platforma)
-        zapniZachytPadu(File(n.adresar), logovani.logger, verze(app))
+        // verze je jen popis: její chyba nesmí zabránit startu
+        zapniZachytPadu(n.adresar, logovani.logger, runCatching { verze(app) }.getOrDefault("?"))
         logovani
     }
 }

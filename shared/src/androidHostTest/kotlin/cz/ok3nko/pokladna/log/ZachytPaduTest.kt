@@ -4,6 +4,7 @@ import co.touchlab.kermit.LogWriter
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
 import co.touchlab.kermit.StaticConfig
+import cz.ok3nko.pokladna.core.log.ZaznamPadu
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
@@ -15,7 +16,8 @@ import kotlin.test.assertTrue
 
 class ZachytPaduTest {
     private val adresar = createTempDirectory("pad").toFile()
-    private val soubor = File(adresar, SOUBOR_PADU)
+    private val soubor = File(adresar, ZaznamPadu.NAZEV)
+    private val zaznam = ZaznamPadu(adresar.path)
     private val zapsano = mutableListOf<String>()
     private val logger = Logger(
         StaticConfig(
@@ -40,7 +42,7 @@ class ZachytPaduTest {
     @Test
     fun padSeZapiseBezTextuVyjimkyAPredaPuvodniObsluze() {
         val predano = mutableListOf<Throwable>()
-        ZachytPadu(soubor, { _, e -> predano += e }, "0.2.0 (200)") { 1_797_066_930_123L }
+        ZachytPadu(zaznam, { _, e -> predano += e }, "0.2.0 (200)") { 1_797_066_930_123L }
             .uncaughtException(Thread.currentThread(), citliva)
 
         assertEquals(listOf<Throwable>(citliva), predano)
@@ -54,19 +56,19 @@ class ZachytPaduTest {
 
     @Test
     fun dalsiStartPrepisePadDoLoguPraveJednou() {
-        soubor.writeText(popisPadu(citliva, 0, "0.2.0 (200)"))
-        prevezmiPad(soubor, logger)
+        zaznam.zapis(popisPadu(citliva, 0, "0.2.0 (200)"))
+        prevezmiPad(zaznam, logger)
         assertEquals(3, zapsano.size)
         assertTrue(zapsano.all { it.startsWith("Error $TAG_PAD předchozí běh skončil pádem: ") })
         assertFalse(soubor.exists())
-        prevezmiPad(soubor, logger)
+        prevezmiPad(zaznam, logger)
         assertEquals(3, zapsano.size)
     }
 
     @Test
     fun selhaniZapisuNezabraniPuvodniObsluze() {
         var predano = 0
-        ZachytPadu(File(adresar, "neexistuje/pad.txt"), { _, _ -> predano++ }, "1")
+        ZachytPadu(ZaznamPadu("${adresar.path}/neexistuje"), { _, _ -> predano++ }, "1")
             .uncaughtException(Thread.currentThread(), citliva)
         assertEquals(1, predano)
     }
@@ -81,11 +83,22 @@ class ZachytPaduTest {
     }
 
     @Test
-    fun poskozenyZaznamSeOmeziASmaze() {
-        soubor.writeText((1..50).joinToString("\n") { "x".repeat(10_000) })
-        prevezmiPad(soubor, logger)
+    fun poskozenyZaznamSeVLoguOmezi() {
+        zaznam.zapis((1..50).joinToString("\n") { "x".repeat(10_000) })
+        prevezmiPad(zaznam, logger)
         assertEquals(4, zapsano.size)
         assertTrue(zapsano.all { it.length < 5_000 })
         assertFalse(soubor.exists())
+    }
+
+    @Test
+    fun soubeznyPadNeprepisePrvniZaznam() {
+        var predano = 0
+        val zachyt = ZachytPadu(zaznam, { _, _ -> predano++ }, "1")
+        zachyt.uncaughtException(Thread.currentThread(), IllegalStateException("první"))
+        zachyt.uncaughtException(Thread.currentThread(), ArithmeticException("druhý"))
+        assertEquals(2, predano)
+        assertContains(soubor.readText(), "IllegalStateException")
+        assertFalse("ArithmeticException" in soubor.readText())
     }
 }

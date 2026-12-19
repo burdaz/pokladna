@@ -45,7 +45,7 @@ Nainstalujete-li aplikaci z obchodu Google Play, zpracovává Google údaje o in
 
 ## Záznam pro hledání chyb (log)
 
-Aplikace si v telefonu vede technický záznam. Obsahuje časy, čísla dokladů, výsledky odeslání a druhy chyb. Hesla, klíče, e-maily, čísla účtů, EIČ a obsah zpráv pro Finanční správu se do něj nezapisují. Pro jistotu aplikace před zápisem skrývá údaje, které pozná podle tvaru; úplně to zaručit nejde. Záznam zabere nejvýš 2,5 MB, nejstarší část se průběžně maže a do zálohy telefonu nepatří.
+Aplikace si v telefonu vede technický záznam. Obsahuje časy, čísla dokladů, výsledky odeslání, druhy chyb a po pádu aplikace její verzi a místo v programu, kde k němu došlo. Hesla, klíče, e-maily, čísla účtů, EIČ a obsah zpráv pro Finanční správu se do něj nezapisují. Pro jistotu aplikace před zápisem skrývá údaje, které pozná podle tvaru; úplně to zaručit nejde. Záznam zabere nejvýš 2,5 MB, nejstarší část se průběžně maže a do zálohy telefonu nepatří.
 
 Z telefonu odejde, **jen když ho sami sdílíte**. Sdílený soubor navíc obsahuje verzi aplikace a Androidu, model telefonu a časové pásmo. Jeho kopie zůstane v telefonu, dokud ji nenahradí novější. Do veřejného hlášení na GitHubu ho nevkládejte.
 
@@ -67,6 +67,6 @@ Exports and backups are created only when you ask for them and leave the phone o
 
 No analytics, ads or crash reporting to the author. If you install the app from Google Play, Google processes installation data under its own policy and may show the author aggregate statistics and crash details from users who agreed to share them in Android.
 
-A local diagnostic log (times, receipt numbers, results and error types; at most 2.5 MB; passwords, keys, e-mails, account numbers, tax IDs and messages are not logged, and recognised patterns are masked as a precaution, which cannot be fully guaranteed) leaves the phone only when you share it yourself. The shared file also contains the app and Android version, phone model and time zone.
+A local diagnostic log (times, receipt numbers, results, error types and, after a crash, the app version and code location; at most 2.5 MB; passwords, keys, e-mails, account numbers, tax IDs and messages are not logged, and recognised patterns are masked as a precaution, which cannot be fully guaranteed) leaves the phone only when you share it yourself. The shared file also contains the app and Android version, phone model and time zone.
 
 Contact: [GitHub issues](https://github.com/burdaz/pokladna/issues). **Issues are public**: do not post your tax ID, account number, receipts, the log or screenshots showing them. For personal data matters only, write privately to [pokladna@ok3nko.cz](mailto:pokladna@ok3nko.cz); your message is used only to handle your request.

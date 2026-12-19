@@ -2,15 +2,12 @@ package cz.ok3nko.pokladna.log
 
 import co.touchlab.kermit.Logger
 import cz.ok3nko.eet.crypto.PuvodChyby
-import java.io.File
-import java.io.IOException
+import cz.ok3nko.pokladna.core.log.ZaznamPadu
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Instant
 
 /** Tag logu záznamu o pádu (lokální konstanta `shared`). */
 internal const val TAG_PAD = "Pad"
-
-/** Záznam posledního pádu vedle souborů logu; export ho nečte, do logu ho přepíše až další start. */
-internal const val SOUBOR_PADU = "pad.txt"
 
 private const val MAX_RAMCU = 20
 private const val MAX_DELKA_RAMCE = 160
@@ -20,21 +17,24 @@ private const val MAX_DELKA_RADKU = 4 * 1024
 /**
  * Zápis pádu do lokálního logu (docs/42 B-D5), nic se nikam neposílá.
  *
- * Log zapisuje asynchronně, jeho fronta se při pádu ztratí. Pád se proto hned a synchronně zapíše do [soubor]
+ * Log zapisuje asynchronně, jeho fronta se při pádu ztratí. Pád se proto hned a synchronně zapíše do [ZaznamPadu]
  * a do logu ho přepíše [prevezmiPad] při dalším startu. Zapisuje se jen čas, verze, druhy výjimek a místa v kódu,
  * **nikdy text výjimky** (mohl by nést data). Pád vždy dokončí [puvodni] obsluha (systémový dialog, ukončení procesu).
  *
  * Nezachytí pád před inicializací logu, pád nativního kódu ani zamrznutí (ANR).
  */
 internal class ZachytPadu(
-    private val soubor: File,
+    private val zaznam: ZaznamPadu,
     private val puvodni: Thread.UncaughtExceptionHandler?,
     private val verze: String,
     private val tedMs: () -> Long = System::currentTimeMillis,
 ) : Thread.UncaughtExceptionHandler {
+    private val zapsano = AtomicBoolean(false)
+
     override fun uncaughtException(vlakno: Thread, vyjimka: Throwable) {
         try {
-            soubor.writeText(popisPadu(vyjimka, tedMs(), verze))
+            // pád ve více vláknech naráz: platí první, další by rozepsaný záznam přepsal
+            if (zapsano.compareAndSet(false, true)) zaznam.zapis(popisPadu(vyjimka, tedMs(), verze))
         } catch (
             // záměrně Throwable (i nedostatek paměti): chyba zápisu nesmí zakrýt původní pád
             @Suppress("TooGenericExceptionCaught", "SwallowedException") _: Throwable,
@@ -60,27 +60,28 @@ private fun ramec(r: StackTraceElement): String = "${r.className}.${r.methodName
     .filter { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in "_$<>.:-" }
     .take(MAX_DELKA_RAMCE)
 
-/** Přepíše záznam pádu z minulého běhu do logu a smaže ho. Chyba souboru start neshodí. */
-internal fun prevezmiPad(soubor: File, logger: Logger) {
+/**
+ * Přepíše záznam pádu z minulého běhu do logu. Chyba ani poškozený soubor start neshodí. Log je best-effort:
+ * skončí-li proces dřív, než se jeho fronta zapíše, záznam se ztratí.
+ */
+internal fun prevezmiPad(zaznam: ZaznamPadu, logger: Logger) {
     try {
-        if (!soubor.isFile) return
-        soubor.useLines { radky ->
-            radky.take(MAX_RADKU).forEach { radek ->
-                logger.e(tag = TAG_PAD) { "předchozí běh skončil pádem: ${radek.take(MAX_DELKA_RADKU)}" }
-            }
+        zaznam.prevezmi()?.lineSequence()?.take(MAX_RADKU)?.forEach { radek ->
+            logger.e(tag = TAG_PAD) { "předchozí běh skončil pádem: ${radek.take(MAX_DELKA_RADKU)}" }
         }
-    } catch (e: IOException) {
-        logger.w(tag = TAG_PAD) { "záznam pádu nejde přečíst: ${PuvodChyby.z(e)}" }
-    } finally {
-        soubor.delete()
+    } catch (
+        // záměrně obecně (i SecurityException): evidence tržeb musí naběhnout i bez záznamu pádu
+        @Suppress("TooGenericExceptionCaught") e: Exception,
+    ) {
+        logger.w(tag = TAG_PAD) { "záznam pádu nejde převzít: ${PuvodChyby.z(e)}" }
     }
 }
 
 /** Převezme minulý pád a zapne záchyt; volá se jednou na proces z `inicializujLogovani`. */
-internal fun zapniZachytPadu(adresarLogu: File, logger: Logger, verze: String) {
-    val soubor = File(adresarLogu, SOUBOR_PADU)
-    prevezmiPad(soubor, logger)
+internal fun zapniZachytPadu(adresarLogu: String, logger: Logger, verze: String) {
+    val zaznam = ZaznamPadu(adresarLogu)
+    prevezmiPad(zaznam, logger)
     Thread.setDefaultUncaughtExceptionHandler(
-        ZachytPadu(soubor, Thread.getDefaultUncaughtExceptionHandler(), verze),
+        ZachytPadu(zaznam, Thread.getDefaultUncaughtExceptionHandler(), verze),
     )
 }
