@@ -25,6 +25,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 /**
  * Dva grafy podle provozu (docs/45 kap. 3.2, 4): zkušební nemá klíče, továrnu na odesílač ani úložiště klíčů,
@@ -58,7 +59,7 @@ class GrafyProvozuTest {
         }
         assertEquals(7, eet.verzeAplikace)
         assertSame(SESTAVOVAC_QR_UKAZKA, koin.get<SestavovacQr>())
-        assertIs<PlanovacPozadiLog>(koin.get<PlanovacPozadi>())
+        assertTrue(koin.get<PlanovacPozadi>() is PlanovacPozadiLog, "zkouška nemá práci na pozadí")
     }
 
     @Test

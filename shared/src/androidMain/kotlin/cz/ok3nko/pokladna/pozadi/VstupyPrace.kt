@@ -1,8 +1,6 @@
 package cz.ok3nko.pokladna.pozadi
 
 import cz.ok3nko.pokladna.core.model.Spoustec
-import cz.ok3nko.pokladna.prostredi.DruhProcesu
-import cz.ok3nko.pokladna.prostredi.druhProcesu
 
 // Čisté funkce a konstanty práce na pozadí (docs/32 kap. 7.4); bez závislosti na WorkManageru, testované na hostiteli.
 
@@ -17,13 +15,6 @@ internal const val PREFIX_UPOZORNENI = "eet-upozorneni-"
 
 /** Tag práce upozornění nese čas hranice (s od epochy); stejný čas = stejná hranice (kap. 7.8). */
 internal fun tagCasu(casS: Long): String = "cas:$casS"
-
-/**
- * Jen hlavní proces smí startovat graf, DB a práci na pozadí (docs/32 kap. 7.7). `null` = nejisté = ne.
- * Druh procesu se odvozuje jen v adaptéru pojistky ([druhProcesu]); zkušební proces (`:zkouska`) hlavní není.
- */
-fun jeHlavniProces(nazevProcesu: String?, balicek: String): Boolean =
-    druhProcesu(nazevProcesu, balicek) == DruhProcesu.HLAVNI
 
 /** Spouštěč ze vstupu workeru explicitním `when` (ne `valueOf`); neznámý = `null` → `failure`. */
 internal fun spoustecZVstupu(hodnota: String?): Spoustec? = when (hodnota) {

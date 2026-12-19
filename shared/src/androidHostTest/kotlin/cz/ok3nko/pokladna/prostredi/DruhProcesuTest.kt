@@ -1,10 +1,7 @@
 package cz.ok3nko.pokladna.prostredi
 
-import cz.ok3nko.pokladna.pozadi.jeHlavniProces
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 /** docs/45 kap. 3.1: druh procesu z názvu procesu (jediné místo odvození v adaptéru pojistky). */
 class DruhProcesuTest {
@@ -45,12 +42,5 @@ class DruhProcesuTest {
     fun ladiciBalicekMaVlastniZkusebniProces() {
         assertEquals(DruhProcesu.ZKOUSKA, druhProcesu("$balicek.debug:zkouska", "$balicek.debug"))
         assertEquals(DruhProcesu.JINY, druhProcesu("$balicek:zkouska", "$balicek.debug"))
-    }
-
-    @Test
-    fun jeHlavniProcesJeJenHlavni() {
-        assertTrue(jeHlavniProces(balicek, balicek))
-        assertFalse(jeHlavniProces("$balicek:zkouska", balicek))
-        assertFalse(jeHlavniProces(null, balicek))
     }
 }
