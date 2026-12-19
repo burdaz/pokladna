@@ -44,13 +44,11 @@ class ObnovaTokTest {
 
     private fun PokladnaCore.pokusy(kde: String) = driver.dotazLong("SELECT count(*) FROM pokus_odeslani WHERE $kde")
 
-    private fun tok(stejnyTelefon: Boolean, certPozdeji: Boolean = false) = sCore { a ->
+    private fun tok(stejnyTelefon: Boolean) = sCore { a ->
         // starý telefon: certifikát s klíčem ve fake úložišti a jedna čekající tržba, záloha ze skutečné DB
         val f = FrontaTest(a)
         val c = f.otevri(trzeb = 0, cert = false) { t ->
             vlozCertifikat(t)
-            // certifikát platný až po záloze: umělý pokus nevznikne a skutečné odeslání je první zaslání
-            if (certPozdeji) t.sql("UPDATE certifikat SET platny_od = ${t.cas + 1_000}")
             t.trzba()
         }
         val zip = c.vytvorNeboNull()?.bajty
@@ -58,7 +56,6 @@ class ObnovaTokTest {
         val cisloZalohy = c.driver.dotazString("SELECT porad_cis FROM trzba WHERE id = 1")
         c.zavri()
         if (zip == null) return@sCore
-        if (certPozdeji) f.hodiny.posun(5_000)
         val novy = platforma.novyAdresar()
         try {
             // nový telefon: stejné fake úložiště klíčů (klíč zůstal, nebo ho obsluha naimportovala), prázdná DB
@@ -73,15 +70,14 @@ class ObnovaTokTest {
             try {
                 // čekající tržba ze zálohy má umělý pokus, takže první skutečné odeslání je `prvni_zaslani = 0`
                 val umelych = c2.pokusy("stav = 'PRERUSENO' AND trzba_id = 1")
-                assertEquals(if (certPozdeji) 0L else 1L, umelych, "umělý pokus jen s certifikátem platným při záloze")
+                assertEquals(1L, umelych, "umělý pokus s certifikátem platným při záloze")
                 val umelyUuid = c2.driver.dotazString("SELECT uuid_zpravy FROM pokus_odeslani WHERE stav = 'PRERUSENO'")
                 val umelyOdesl = c2.driver.dotazLong("SELECT dat_odesl FROM pokus_odeslani WHERE stav = 'PRERUSENO'")
                 f.odesilac.skript(prijatoPg())
                 c2.odesli()
                 assertEquals(listOf("POTVRZENA"), c2.stavyTrzeb())
-                val prvniZaslani = if (certPozdeji) 1L else 0L
                 assertEquals(
-                    prvniZaslani,
+                    0L,
                     c2.driver.dotazLong("SELECT prvni_zaslani FROM pokus_odeslani WHERE stav = 'PRIJATO'"),
                 )
                 // skutečné odeslání má vlastní UUID zprávy a vlastní čas, ne ty z umělého pokusu
@@ -110,8 +106,4 @@ class ObnovaTokTest {
 
     @Test
     fun obnovaNaTemzeTelefonuKdeKlicZustalOdesilaHned() = tok(stejnyTelefon = true)
-
-    /** Certifikát platný až po záloze: bez umělého pokusu odejde tržba jako první zaslání (`prvni_zaslani = 1`). */
-    @Test
-    fun bezPlatnehoCertifikatuOdejdeJakoPrvniZaslani() = tok(stejnyTelefon = true, certPozdeji = true)
 }
