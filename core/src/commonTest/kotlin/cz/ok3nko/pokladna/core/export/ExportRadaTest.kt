@@ -20,6 +20,7 @@ import cz.ok3nko.pokladna.core.model.UcelCisla
 import kotlinx.coroutines.test.TestScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -362,6 +363,33 @@ class ExportRadaTest {
         assertEquals(1, k.size)
         assertEquals("rady=", k[0]["info"])
         assertEquals("1", k[0]["neuplne"])
+    }
+
+    @Test
+    fun jePlatnyPrijmeVsechnyGenerovaneNazvyAOdmitneOstatni() {
+        val prod = EetEnvironment.PRODUKCE
+        val pg = EetEnvironment.PLAYGROUND
+        val z = ExportDb.zacatekRoku(2027)
+        val generovane = listOf(
+            NazvyExportu.rocni(prod, 2027, 7),
+            NazvyExportu.rocni(pg, 2027, 123_456),
+            NazvyExportu.rocniNeuplny(prod, 2027),
+            NazvyExportu.obdobi(pg, z, z + 31 * 86_400),
+            NazvyExportu.uzaverky(prod, null, null),
+            NazvyExportu.uzaverky(pg, z, z + 31 * 86_400),
+        )
+        generovane.forEach { assertTrue(NazvyExportu.jePlatny(it), it) }
+        listOf(
+            "",
+            "../pokladna_PROD_2027_e7_v1.csv",
+            "a/pokladna_PROD_2027_e7_v1.csv",
+            "pokladna_PROD_2027_e7_v1.csv.tmp",
+            "pokladna_PROD_2027_e7_v1.csv\n",
+            "pokladna_PROD_2027_e_v1.csv",
+            "pokladna_XXX_2027_e7_v1.csv",
+            "pokladna_PROD_2027_neuplny_v1.pdf",
+            "uctenka-2710000001.pdf",
+        ).forEach { assertFalse(NazvyExportu.jePlatny(it), it) }
     }
 
     @Test

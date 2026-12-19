@@ -32,6 +32,20 @@ object NazvyExportu {
         "pokladna_${znacka(prostredi)}_uzaverky_${od?.let(::den) ?: "zacatek"}_" +
             "${doExkl?.let { den(it - 1) } ?: "dosud"}_v${Sloupec.VERZE}.csv"
 
+    /**
+     * Seznam vzorů platných názvů souborů exportů (jen ASCII, bez `/` a `..`); používá ho `shared` při kopii pro
+     * sdílení i při úklidu (docs/41 E1). Další druhy souborů (záloha) přidají vlastní vzor.
+     */
+    private val vzory: List<Regex> = listOf(
+        Regex("^pokladna_(PROD|TEST)_[0-9]{4}_e[0-9]{1,18}_v[0-9]{1,3}\\.csv$"),
+        Regex("^pokladna_(PROD|TEST)_[0-9]{4}_neuplny_v[0-9]{1,3}\\.csv$"),
+        Regex("^pokladna_(PROD|TEST)_[0-9]{8}_[0-9]{8}_v[0-9]{1,3}\\.csv$"),
+        Regex("^pokladna_(PROD|TEST)_uzaverky_(zacatek|[0-9]{8})_(dosud|[0-9]{8})_v[0-9]{1,3}\\.csv$"),
+    )
+
+    /** `true`, odpovídá-li [nazev] některému vzoru názvu exportu (bez přípony `.tmp`). */
+    fun jePlatny(nazev: String): Boolean = vzory.any { it.matches(nazev) }
+
     private fun znacka(p: EetEnvironment) = if (p == EetEnvironment.PRODUKCE) "PROD" else "TEST"
 
     private fun den(epochS: Long) = PragueTime.format(epochS).take(DEN_ZNAKU).replace("-", "")
