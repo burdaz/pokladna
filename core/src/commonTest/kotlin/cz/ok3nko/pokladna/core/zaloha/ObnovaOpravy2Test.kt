@@ -4,6 +4,7 @@ import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.OdpovediVolby
 import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.UlozisteDb
+import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.ZmenaZVysledek
 import cz.ok3nko.pokladna.core.db.CteciSpojeni
 import cz.ok3nko.pokladna.core.db.DriverFactory
@@ -25,15 +26,21 @@ import cz.ok3nko.pokladna.core.db.prodejni
 import cz.ok3nko.pokladna.core.db.radky
 import cz.ok3nko.pokladna.core.db.sCore
 import cz.ok3nko.pokladna.core.db.volba
+import cz.ok3nko.pokladna.core.export.ExportVysledek
+import cz.ok3nko.pokladna.core.export.PrekazkaUplnosti
+import cz.ok3nko.pokladna.core.model.ZpusobVraceni
 import cz.ok3nko.pokladna.core.platform.FakeHodiny
 import cz.ok3nko.pokladna.core.platform.StavRady
 import cz.ok3nko.pokladna.core.platform.Trezor
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.core.uzaverka.NavrhUzaverky
+import cz.ok3nko.pokladna.core.uzaverka.UzaverkaVysledek
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Opravy po revizi Z3b: chyba `fsync` po přejmenování nevrací staré pomocné soubory k obnovené DB, PLAYGROUND nikdy
@@ -302,6 +309,75 @@ class ObnovaOpravy2Test {
             assertEquals(ProdejVysledek.RezervaceNeplatna, c.prodej.zaevidujQrPoObnove(porad))
             assertEquals(cisel, c.cisla().size)
             c.zavri()
+        } finally {
+            platforma.smaz(t2.adresar)
+        }
+    }
+
+    /**
+     * Vazba starého čísla (VS zákazníka) na nové z auditu `OPRAVA_PLATBY` se čte v exportu, ve VS účtenky a ve vratce;
+     * nevyřízená položka je upozornění a překážka úplného exportu; po zaevidování jde tržba stornovat, uzavřít,
+     * zálohovat a obnovit, a zatím se neodesílala (první odeslání bude `prvni_zaslani = 1`).
+     */
+    @Test
+    fun vazbaStareNaNoveCisloUpozorneniAExport() = sCore { a ->
+        val (t2, porad) = telefonSeZaplacenouQr(a) ?: return@sCore
+        try {
+            val c = t2.prod()
+            val rokPorad = 2000 + porad.substring(0, 2).toInt()
+            assertEquals(
+                listOf(porad),
+                c.upozorneni.value.filterIsInstance<UpozorneniPriOtevreni.ZaplacenaQrPoObnove>().map { it.poradCis },
+            )
+            val pred = assertIs<ExportVysledek.NeniUplny>(c.export.zalozRocni(rokPorad))
+            assertTrue(PrekazkaUplnosti.NEVYRIZENA_QR in pred.prekazky, "nevyřízená QR brání úplnému exportu")
+            c.zvolPoObnove("po obnově")
+            t2.hodiny.posun(600)
+            val t = c.prodej.zaevidujQrPoObnove(porad).ok()
+            val nove = t.poradCis
+            assertEquals(emptyList(), c.upozorneni.value.filterIsInstance<UpozorneniPriOtevreni.ZaplacenaQrPoObnove>())
+            val po = c.export.zalozRocni(rokPorad)
+            assertTrue((po as? ExportVysledek.NeniUplny)?.prekazky?.contains(PrekazkaUplnosti.NEVYRIZENA_QR) != true)
+            // VS platby na účtence, vratka podle VS (odkaz na prodej), přehled propadlých a export číslic
+            assertEquals(porad, c.db.udalostQueries.vsPlatbyQrPoRestartu(nove).executeAsOneOrNull()?.substr)
+            assertEquals(t.id.hodnota, c.db.trzbaQueries.prodejKCislu(porad).executeAsOneOrNull())
+            val propadla = c.db.ciselnaRadaQueries.propadlaVObdobi(0, Long.MAX_VALUE).executeAsList()
+            assertEquals(nove, propadla.single { it.porad_cis == porad }.zaevidovano_jako)
+            val export = c.db.ciselnaRadaQueries.cislaRokuProExport(
+                udalostMax = Long.MAX_VALUE,
+                trzbaMax = Long.MAX_VALUE,
+                po = 0,
+                ridMax = Long.MAX_VALUE,
+                rokOd = 0,
+                rokDo = 9_999,
+                od = 0,
+                doExkl = Long.MAX_VALUE,
+                limit = 1_000,
+            ).executeAsList()
+            assertEquals(nove, export.single { it.porad_cis == porad }.zaevidovano_jako)
+            assertEquals(porad, export.single { it.porad_cis == nove }.qr_puvodni_porad)
+            // odeslání se nekonalo (PRODUKCE za branou B-2): první odeslání bude `prvni_zaslani = 1`
+            assertEquals(0L, c.driver.dotazLong("SELECT count(*) FROM pokus_odeslani WHERE trzba_id = ${t.id.hodnota}"))
+            // storno, uzávěrka
+            c.prodej.storno(t.id, h(100), ZpusobVraceni.HOTOVE).ok()
+            val navrh = assertIs<UzaverkaVysledek.Ok<NavrhUzaverky>>(c.uzaverky.navrh(0.seconds)).hodnota
+            assertIs<UzaverkaVysledek.Ok<*>>(c.uzaverky.uzavri(navrh, h(100_000), h(50_000)))
+            // další záloha a její obnova: tržba je v ní, seznam zaplacených je prázdný
+            val zip = c.vytvorNeboNull()?.bajty
+            c.zavri()
+            if (zip != null) {
+                val t3 = novyTelefonProdukce(t2.hodiny.cas)
+                try {
+                    val ob = obnovaNad(platforma.uloziste(t3.adresar), t3.hodiny.cas, PROD)
+                    assertIs<ObnovaVysledek.Ok<VysledekObnovy>>(ob.obnov(ob.nahled(zip).token))
+                    val c3 = t3.prod()
+                    assertTrue(nove in c3.cisla())
+                    assertEquals(emptyList(), c3.zaplaceneQrPoObnove().map { it.poradCis })
+                    c3.zavri()
+                } finally {
+                    platforma.smaz(t3.adresar)
+                }
+            }
         } finally {
             platforma.smaz(t2.adresar)
         }

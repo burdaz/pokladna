@@ -215,7 +215,11 @@ private fun PruhUpozorneni(u: UpozorneniPriOtevreni, onZavri: (UpozorneniPriOtev
             StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.notice_time_after_confirm))
 
         // karty „Nedokončená QR“ a „Propadlá QR“ s akcemi vykresluje `QrKarty` (docs/36 kap. 5.4)
-        is UpozorneniPriOtevreni.NedokoncenaQr, is UpozorneniPriOtevreni.PropadlaQrPoRestartu -> Unit
+        // `ZaplacenaQrPoObnove`: kartu doplní Z3c (feat/ui-obnova), zde jen kompilační větev
+        is UpozorneniPriOtevreni.NedokoncenaQr,
+        is UpozorneniPriOtevreni.PropadlaQrPoRestartu,
+        is UpozorneniPriOtevreni.ZaplacenaQrPoObnove,
+        -> Unit
 
         is UpozorneniPriOtevreni.TrezorNedostupny ->
             StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.notice_trezor))

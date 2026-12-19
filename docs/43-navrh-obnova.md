@@ -337,7 +337,7 @@ Odhad je hrubý, v jednotkách `40` (EX1a = 3 d). Kalendář určí hlavně revi
 
 **Podmínka Z3c:** `RelaceDb` musí po **každém** výsledku obnovy (i po zrušení a chybě, `ObnovaVysledek.NelzeObnovit.instanceZavrena`) zahodit jádro (`PokladnaCore`) a otevřít ho znovu, protože obnova od kroku 4 instanci zavírá. Zaplacené QR po obnově (`obnova.zaplacene_qr`) se vyřizují `ProdejService.zaevidujQrPoObnove` / `odmitniQrPoObnove` (jedna transakce: nové číslo, `dat_trzby` = čas stisku, částky a položky, audit `OPRAVA_PLATBY`; `QR_PO_RESTARTU` trigger dovoluje jen `NEDOKONCENO`).
 
-Stav po Z3b: `obnova.vylouceno` (jen PRODUKCE; `rok:Z` ze zálohy a Z pokladny zálohy v roce obnovy, slučuje se) a `obnova.neuplna` (rok obnovy; platí v roce obnovy a v roce po něm) řídí volbu Z i založení řady (`RESTART_RADY`); `obnova.zaplacene_qr` nese zaplacené QR před restartem řady (`číslo|částka|čas`), `PokladnaCore.zaplaceneQrPoObnove` a `zaevidovanoPoObnove`. Potvrzení odlehlého roku po obnově nese `mez=<rok>` a platí jen do něj.
+Stav po Z3b: `obnova.vylouceno` (jen PRODUKCE; `rok:Z` ze zálohy a Z pokladny zálohy v roce obnovy, slučuje se) a `obnova.neuplna` (rok obnovy; platí v roce obnovy a v roce po něm) řídí volbu Z i založení řady (`RESTART_RADY`); `obnova.zaplacene_qr` nese zaplacené QR před restartem řady (`číslo|částka|čas`), `PokladnaCore.zaplaceneQrPoObnove` (čtení), upozornění `UpozorneniPriOtevreni.ZaplacenaQrPoObnove` a překážka ročního exportu `NEVYRIZENA_QR`; vyřízení `ProdejService.zaevidujQrPoObnove` / `odmitniQrPoObnove`. Potvrzení odlehlého roku po obnově nese `mez=<rok>` a platí jen do něj.
 
 ## 7. Rizika
 

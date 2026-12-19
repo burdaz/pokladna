@@ -177,8 +177,15 @@ INSERT INTO udalost (cas, typ, detail) VALUES (?, ?, ?);
 -- docs/34 U22, docs/35 kap. 5: VS, kterým zákazník platil QR po restartu řady = propadlé číslo z vazby
 -- 'porad=<nové>;puvodni=<propadlé>' (udalost se nemaže, Q6 A); žádný řádek = tržba není po restartu
 vsPlatbyQrPoRestartu:
-SELECT substr(detail, -10) FROM udalost
-WHERE typ = 'QR_PO_RESTARTU' AND substr(detail, 1, 6) = 'porad=' AND substr(detail, 7, 10) = :poradCis LIMIT 1;
+SELECT p AS substr FROM (
+  SELECT substr(detail, -10) AS p FROM udalost
+  WHERE typ = 'QR_PO_RESTARTU' AND substr(detail, 1, 6) = 'porad=' AND substr(detail, 7, 10) = :poradCis
+  UNION ALL
+  -- QR zaplacená před restartem a propadlá obnovou: OPRAVA_PLATBY 'obnova;zaevidovano=<nové>;puvodni=<staré>'
+  SELECT substr(detail, -10) FROM udalost
+  WHERE typ = 'OPRAVA_PLATBY' AND length(detail) = 48 AND substr(detail, 1, 19) = 'obnova;zaevidovano='
+    AND substr(detail, 30, 9) = ';puvodni=' AND substr(detail, 20, 10) = :poradCis
+) LIMIT 1;
 
 posledniTypu:
 SELECT id, cas, detail FROM udalost WHERE typ = :typ ORDER BY id DESC LIMIT 1;
