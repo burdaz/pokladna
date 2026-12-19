@@ -9,8 +9,7 @@
     <!-- Upozornění na neodeslané tržby a „evidence neběží“ (docs/32 kap. 7.8); žádost za běhu: docs/44 kap. 8 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Bluetooth záměrně chybí: tisk je odložený (docs/42 B-D6). S tiskem vrátit BLUETOOTH_SCAN (neverForLocation),
-         BLUETOOTH_CONNECT a žádost za běhu, a povolit je v tools/ci/kontrola-manifestu.py (M8). -->
+    <!-- Bluetooth záměrně chybí: tisk je odložený (docs/42 B-D6). Co všechno vrátit s tiskem: docs/12, fáze účtenky. -->
 
     <!-- allowBackup=false: zálohu (vč. fronty tržeb) řeší aplikace sama exportem souboru.
          dataExtractionRules (vše vyloučit i v device-transfer a cross-platform-transfer) je druhá vrstva,
