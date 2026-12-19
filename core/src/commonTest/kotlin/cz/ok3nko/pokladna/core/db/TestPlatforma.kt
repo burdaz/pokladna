@@ -50,6 +50,9 @@ internal interface TestPlatforma {
      * (`ignore_check_constraints` platí jen na tomto spojení). `false` = platforma to neumí (iOS).
      */
     fun porusCheck(cestaDb: String): Boolean = false
+
+    /** Převede DB v souboru [cestaDb] (zavřenou) z WAL na `journal_mode=DELETE` jako výstup `VACUUM INTO`. */
+    fun naNeWal(cestaDb: String) {}
 }
 
 internal expect fun testovaciPlatforma(): TestPlatforma

@@ -58,6 +58,15 @@ internal actual fun testovaciPlatforma(): TestPlatforma = object : TestPlatforma
         return true
     }
 
+    override fun naNeWal(cestaDb: String) {
+        val d = SQLiteDatabase.openDatabase(cestaDb, null, SQLiteDatabase.OPEN_READWRITE)
+        try {
+            d.rawQuery("PRAGMA journal_mode = DELETE", null).use { it.moveToFirst() }
+        } finally {
+            d.close()
+        }
+    }
+
     override fun porusCheck(cestaDb: String): Boolean {
         val d = SQLiteDatabase.openDatabase(cestaDb, null, SQLiteDatabase.OPEN_READWRITE)
         try {

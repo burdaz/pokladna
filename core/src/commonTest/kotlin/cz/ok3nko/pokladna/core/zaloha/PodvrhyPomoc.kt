@@ -35,6 +35,8 @@ internal fun fixturaDb(
     val adresar = platforma.novyAdresar()
     try {
         pripravDb(adresar, prostredi, blok = priprava)
+        // jako výstup `VACUUM INTO`: ne ve WAL (obnova otevírá kopii pro zápis a WAL hlavičku by přepsala)
+        platforma.naNeWal("$adresar/${SouborDb(prostredi).nazev}")
         return platforma.cti("$adresar/${SouborDb(prostredi).nazev}")
     } finally {
         platforma.smaz(adresar)

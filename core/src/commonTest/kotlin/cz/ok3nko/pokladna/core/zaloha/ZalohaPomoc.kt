@@ -127,6 +127,8 @@ internal fun zabalDb(
 ): ByteArray {
     val u = platforma.uloziste(adresar)
     val db = SouborDb(prostredi).db
+    // záloha z `VACUUM INTO` není ve WAL; obnova otevírá kopii pro zápis a WAL soubor by přepsala (změna SHA-256)
+    platforma.naNeWal("$adresar/${SouborDb(prostredi).nazev}")
     val otisk = u.baleni.otiskSouboru(db)
     val manifest = ManifestZalohy(
         id = "123e4567-e89b-42d3-a456-426614174000",

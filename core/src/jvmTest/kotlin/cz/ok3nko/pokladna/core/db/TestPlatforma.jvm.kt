@@ -49,6 +49,12 @@ internal actual fun testovaciPlatforma(): TestPlatforma = object : TestPlatforma
         return true
     }
 
+    override fun naNeWal(cestaDb: String) {
+        java.sql.DriverManager.getConnection("jdbc:sqlite:$cestaDb").use { c ->
+            c.createStatement().use { it.execute("PRAGMA journal_mode = DELETE") }
+        }
+    }
+
     override fun porusCheck(cestaDb: String): Boolean {
         java.sql.DriverManager.getConnection("jdbc:sqlite:$cestaDb").use { c ->
             c.createStatement().use {
