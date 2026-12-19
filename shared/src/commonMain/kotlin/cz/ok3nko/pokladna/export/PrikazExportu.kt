@@ -76,7 +76,7 @@ sealed interface VysledekToku {
     data object UlozenoSVarovanim : VysledekToku
 
     /** Kopie předaná systémovému sdílení; [ptatSe] = zobrazit kartu „Uložili jste soubor mimo telefon?“. */
-    data class Sdileno(val ptatSe: Boolean, val velikostBajtu: Long = 0) : VysledekToku
+    data class Sdileno(val ptatSe: Boolean, val velikostBajtu: Long = 0, val varovani: Boolean = false) : VysledekToku
 }
 
 /** Všechny chyby toku s vlastním textem (docs/40 kap. 4.2, 4.7); bez textů výjimek a hodnot z DB. */
