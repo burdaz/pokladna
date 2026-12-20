@@ -145,7 +145,8 @@ class OnboardingViewModelTest {
         v.vypln()
         v.uloz()
         assertNotNull(v.stav.value.dialog)
-        j.konfigurace.zalozVysledek = ZmenaZVysledek.VyzadujePotvrzeniUdaju(setOf(VarovaniUdaju.EIC_KONTROLNI_SOUCET))
+        j.konfigurace.zalozVysledek =
+            ZmenaZVysledek.VyzadujePotvrzeniUdaju(setOf(VarovaniUdaju.ID_JEDNOTKY_NEPRIDELENA))
         v.potvrdVarovani()
         j.konfigurace.zalozVysledek = ZmenaZVysledek.Zmeneno(true)
         v.potvrdVarovani()
@@ -153,7 +154,7 @@ class OnboardingViewModelTest {
             listOf(
                 emptySet(),
                 setOf(VarovaniUdaju.EIC_JINY_NEZ_CERTIFIKAT),
-                setOf(VarovaniUdaju.EIC_JINY_NEZ_CERTIFIKAT, VarovaniUdaju.EIC_KONTROLNI_SOUCET),
+                setOf(VarovaniUdaju.EIC_JINY_NEZ_CERTIFIKAT, VarovaniUdaju.ID_JEDNOTKY_NEPRIDELENA),
             ),
             j.konfigurace.zalozeno.map { it.second },
         )

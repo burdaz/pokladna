@@ -65,6 +65,7 @@ import cz.ok3nko.pokladna.resources.onb_dev_z_incomplete
 import cz.ok3nko.pokladna.resources.onb_dev_z_none
 import cz.ok3nko.pokladna.resources.onb_dev_z_proposal
 import cz.ok3nko.pokladna.resources.onb_dev_z_title
+import cz.ok3nko.pokladna.resources.onb_eic_checksum_error
 import cz.ok3nko.pokladna.resources.onb_field_eic
 import cz.ok3nko.pokladna.resources.onb_field_invalid
 import cz.ok3nko.pokladna.resources.onb_field_register
@@ -97,7 +98,6 @@ import cz.ok3nko.pokladna.resources.onb_skip
 import cz.ok3nko.pokladna.resources.onb_step
 import cz.ok3nko.pokladna.resources.onb_understand
 import cz.ok3nko.pokladna.resources.onb_warn_eic_cert
-import cz.ok3nko.pokladna.resources.onb_warn_eic_checksum
 import cz.ok3nko.pokladna.resources.onb_warn_eic_unsent
 import cz.ok3nko.pokladna.resources.onb_warn_unit_unassigned
 import cz.ok3nko.pokladna.resources.onb_warn_unsent
@@ -344,7 +344,15 @@ private fun UdajeKrok(stav: OnboardingUiState, akce: OnboardingAkce) {
         val text = if (stav.produkce) Res.string.onb_prod_cert_required else Res.string.onb_cert_skip_warning
         StavovyPruh(if (stav.produkce) UrovenStavu.CHYBA else UrovenStavu.VAROVANI, stringResource(text))
     }
-    PoleText(stav.formular.eic, akce.onEic, Res.string.onb_field_eic, PoleUdaju.EIC in stav.chybnaPole)
+    // správný tvar EIČ v chybném poli = chybný kontrolní součet (core jinak vrací tvarovou chybu, docs/46 kap. 0)
+    val eicSoucet = TVAR_EIC.matches(stav.formular.eic)
+    PoleText(
+        stav.formular.eic,
+        akce.onEic,
+        Res.string.onb_field_eic,
+        PoleUdaju.EIC in stav.chybnaPole,
+        chybaText = if (eicSoucet) Res.string.onb_eic_checksum_error else Res.string.onb_field_invalid,
+    )
     if (stav.produkce) Text(stringResource(Res.string.onb_prod_eic_hint), style = MaterialTheme.typography.bodyMedium)
     PoleText(
         stav.formular.idJednotky,
@@ -456,6 +464,7 @@ private fun VolbaZObsah(z: ZarizeniUiState, akce: OnboardingAkce, prace: Boolean
 }
 
 private const val CHIPU_V_RADE = 5
+private val TVAR_EIC = Regex("^CZ\\d{8,10}$")
 
 @Composable
 private fun VolbaRadek(text: String, vybrano: Boolean, enabled: Boolean, onClick: () -> Unit) {
@@ -492,13 +501,14 @@ private fun PoleText(
     popisek: StringResource,
     chyba: Boolean,
     klavesnice: KeyboardType = KeyboardType.Text,
+    chybaText: StringResource = Res.string.onb_field_invalid,
 ) {
     OutlinedTextField(
         value = hodnota,
         onValueChange = onZmena,
         label = { Text(stringResource(popisek)) },
         isError = chyba,
-        supportingText = if (chyba) ({ Text(stringResource(Res.string.onb_field_invalid)) }) else null,
+        supportingText = if (chyba) ({ Text(stringResource(chybaText)) }) else null,
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = klavesnice),
         modifier = Modifier.fillMaxWidth(),
@@ -526,7 +536,6 @@ private fun DialogUdaju(varovani: Set<VarovaniUdaju>, neodeslanych: Int, akce: O
 }
 
 private fun textVarovaniUdaju(v: VarovaniUdaju) = when (v) {
-    VarovaniUdaju.EIC_KONTROLNI_SOUCET -> Res.string.onb_warn_eic_checksum
     VarovaniUdaju.ID_JEDNOTKY_NEPRIDELENA -> Res.string.onb_warn_unit_unassigned
     VarovaniUdaju.EIC_NEODESLANE_TRZBY -> Res.string.onb_warn_eic_unsent
     VarovaniUdaju.EIC_JINY_NEZ_CERTIFIKAT -> Res.string.onb_warn_eic_cert

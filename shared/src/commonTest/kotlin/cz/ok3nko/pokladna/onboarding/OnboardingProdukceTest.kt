@@ -411,14 +411,14 @@ class OnboardingProdukceTest {
     fun zmenaPoleVynulujePotvrzenaVarovani() = testVm {
         val j = FakeJadro().apply { cteniPokladny = CtenaPokladna.Zadna }
         j.konfigurace.zalozVysledek =
-            ZmenaZVysledek.VyzadujePotvrzeniUdaju(setOf(VarovaniUdaju.EIC_KONTROLNI_SOUCET))
+            ZmenaZVysledek.VyzadujePotvrzeniUdaju(setOf(VarovaniUdaju.ID_JEDNOTKY_NEPRIDELENA))
         val vm = OnboardingViewModel(FakeZdroj(j), Random(1))
         vm.zmenEic("cz12345678")
         vm.zmenIdJednotky("12")
         vm.zmenIdPokl("MOBIL-ABCD")
         vm.uloz()
         vm.potvrdVarovani() // varování potvrzena pro tento EIČ (core ho vrací znovu)
-        assertEquals(setOf(VarovaniUdaju.EIC_KONTROLNI_SOUCET), j.konfigurace.zalozeno.last().second)
+        assertEquals(setOf(VarovaniUdaju.ID_JEDNOTKY_NEPRIDELENA), j.konfigurace.zalozeno.last().second)
         vm.zmenEic("CZ87654321") // jiná hodnota = nová potvrzení
         j.konfigurace.zalozVysledek = ZmenaZVysledek.Zmeneno(true)
         vm.uloz()
