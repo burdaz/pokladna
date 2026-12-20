@@ -234,8 +234,16 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
             listOfNotNull(POLE_Z.takeIf { if (prod) z !in Z_MIN..Z_MAX else z != 0 })
         if (chyby.isNotEmpty()) return@vysledek ZmenaZVysledek.NeplatneUdaje(chyby)
         // docs/31 kap. 5.6: aktivní certifikát s jiným EIČ → varování s potvrzením
-        val jinyNezCert = withContext(core.zapis.dispatcher) {
-            core.brana.operace { core.brana.hlidej { core.db.jinyNezCertifikat(udaje.eicPopl) } }
+        val (jinyNezCert, shodnyCert) = withContext(core.zapis.dispatcher) {
+            core.brana.operace {
+                core.brana.hlidej {
+                    core.db.jinyNezCertifikat(udaje.eicPopl) to core.db.shodnyCertifikat(udaje.eicPopl)
+                }
+            }
+        }
+        // docs/46 kap. 0: EIČ s chybným kontrolním součtem nejde uložit (kromě shodného s certifikátem)
+        if (ValidacePokladny.eicSoucetChyba(udaje.eicPopl) { shodnyCert }) {
+            return@vysledek ZmenaZVysledek.NeplatneUdaje(listOf(ValidacePokladny.POLE_EIC))
         }
         val varovani = ValidacePokladny.varovani(udaje) +
             listOfNotNull(VarovaniUdaju.EIC_JINY_NEZ_CERTIFIKAT.takeIf { jinyNezCert }) - potvrzenaVarovani
@@ -335,8 +343,11 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
             if (u.mezniDobaMs != s.mezniDobaMs) add("mezni_doba_ms")
         }
         if (pole.isEmpty()) return ZmenaZVysledek.Zmeneno(true)
+        if (eic && ValidacePokladny.eicSoucetChyba(u.eicPopl) { shodnyCertifikat(u.eicPopl) }) {
+            return ZmenaZVysledek.NeplatneUdaje(listOf(ValidacePokladny.POLE_EIC))
+        }
         val neodeslanych = if (eic) trzbaQueries.neodeslaneEic(u.eicPopl).executeAsOne() else 0L
-        val varovani = ValidacePokladny.varovani(u, eic, idJednotky) +
+        val varovani = ValidacePokladny.varovani(u, idJednotky) +
             listOfNotNull(
                 VarovaniUdaju.EIC_NEODESLANE_TRZBY.takeIf { neodeslanych > 0 },
                 VarovaniUdaju.EIC_JINY_NEZ_CERTIFIKAT.takeIf { eic && jinyNezCertifikat(u.eicPopl) },
@@ -535,6 +546,10 @@ internal class VolbaZ(private val core: PokladnaCore) : KonfiguracePokladny {
     /** Aktivní certifikát má EIČ a liší se od [eic] (docs/31 kap. 5.6); certifikát bez EIČ nebo žádný = ne. */
     private fun PokladnaDb.jinyNezCertifikat(eic: String): Boolean =
         certifikatQueries.aktivni().executeAsOneOrNull()?.eic?.let { it != eic } ?: false
+
+    /** Aktivní certifikát má EIČ shodný s [eic] (docs/46 kap. 0). */
+    private fun PokladnaDb.shodnyCertifikat(eic: String): Boolean =
+        certifikatQueries.aktivni().executeAsOneOrNull()?.eic == eic
 
     private fun PokladnaDb.pokladna(): Pokladna? = konfiguraceQueries.pokladna().executeAsOneOrNull()?.let {
         Pokladna(it.eic_popl, it.id_jednotky.toInt(), it.id_pokl, it.cislo_zarizeni.toInt(), it.mezni_doba_ms)

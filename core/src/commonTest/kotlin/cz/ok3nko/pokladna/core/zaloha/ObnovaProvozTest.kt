@@ -248,13 +248,13 @@ class ObnovaProvozTest {
         assertEquals(
             ZmenaZVysledek.Zmeneno(true),
             c.konfigurace.upravPokladnu(
-                UdajePokladny("CZ9900000001", 11, "MOBIL/ab_1 #2", 3_000),
+                UdajePokladny("CZ25596641", 11, "MOBIL/ab_1 #2", 3_000),
                 VarovaniUdaju.entries.toSet(),
             ),
         )
         c.prodej.prodejHotove(listOf(pol()), h(4_500)).ok()
         val n = c.obnovitelna(o.hodiny.cas, "změna EIČ") ?: return@sCore
-        assertEquals("CZ9900000001", n.pokladna!!.eic)
+        assertEquals("CZ25596641", n.pokladna!!.eic)
     }
 
     /**

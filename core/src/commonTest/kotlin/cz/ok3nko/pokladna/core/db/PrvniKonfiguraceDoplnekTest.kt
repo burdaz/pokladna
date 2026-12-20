@@ -154,18 +154,17 @@ class PrvniKonfiguraceDoplnekTest {
 
     /**
      * Kontrolor 3: EIČ `CZ683555118` (9 číslic, RČ před 1954), `CZ8551015704` (RČ dělitelné 11), `CZ00000019`
-     * (IČO) a výjimka RČ 1954–1985 (`CZ5401010110`) projdou bez varování; chybný součet → varování, po potvrzení
-     * zapsáno. Ověřeno end-to-end přes `zalozPokladnu` i `upravPokladnu`.
+     * (IČO) a výjimka RČ 1954–1985 (`CZ5401010110`) projdou; chybný součet je chyba pole `eicPopl` (docs/46 kap. 0),
+     * potvrzení varování ji neobejde. Ověřeno end-to-end přes `zalozPokladnu` i `upravPokladnu`.
      */
     @Test
     fun eicKontrolniSoucet() = sCore { adresar ->
         val pg = Otevirac(adresar).ok()
+        val nepl = ZmenaZVysledek.NeplatneUdaje(listOf("eicPopl"))
         for (eic in listOf("CZ25596642", "CZ8551015705", "CZ5401010111", "CZ00000018", "CZ1234567890")) {
-            assertEquals(
-                ZmenaZVysledek.VyzadujePotvrzeniUdaju(setOf(VarovaniUdaju.EIC_KONTROLNI_SOUCET)),
-                pg.konfigurace.zalozPokladnu(null, UDAJE.copy(eicPopl = eic), 0, ONB_NE, emptySet()),
-                eic,
-            )
+            val u = UDAJE.copy(eicPopl = eic)
+            assertEquals(nepl, pg.konfigurace.zalozPokladnu(null, u, 0, ONB_NE, emptySet()), eic)
+            assertEquals(nepl, pg.konfigurace.zalozPokladnu(null, u, 0, ONB_NE, VarovaniUdaju.entries.toSet()), eic)
         }
         assertNull(pg.zDb())
         assertEquals(
@@ -177,16 +176,12 @@ class PrvniKonfiguraceDoplnekTest {
             assertEquals(ZmenaZVysledek.Zmeneno(true), pg.konfigurace.upravPokladnu(u, emptySet()))
             assertEquals(eic, pg.konfigurace.pokladna().ok()!!.eicPopl)
         }
-        val spatne = UDAJE.copy(eicPopl = "CZ5401010111")
-        assertEquals(
-            ZmenaZVysledek.VyzadujePotvrzeniUdaju(setOf(VarovaniUdaju.EIC_KONTROLNI_SOUCET)),
-            pg.konfigurace.upravPokladnu(spatne, emptySet()),
-        )
-        assertEquals(
-            ZmenaZVysledek.Zmeneno(true),
-            pg.konfigurace.upravPokladnu(spatne, setOf(VarovaniUdaju.EIC_KONTROLNI_SOUCET)),
-        )
-        assertEquals("CZ5401010111", pg.konfigurace.pokladna().ok()!!.eicPopl)
+        for (eic in listOf("CZ5401010111", "CZ00000018")) {
+            val spatne = UDAJE.copy(eicPopl = eic)
+            assertEquals(nepl, pg.konfigurace.upravPokladnu(spatne, emptySet()), eic)
+            assertEquals(nepl, pg.konfigurace.upravPokladnu(spatne, VarovaniUdaju.entries.toSet()), eic)
+        }
+        assertEquals("CZ683555118", pg.konfigurace.pokladna().ok()!!.eicPopl)
         assertTrue(pg.udalosti().none { it.contains("CZ") }, "audit bez EIČ: ${pg.udalosti()}")
     }
 
@@ -206,16 +201,15 @@ class PrvniKonfiguraceDoplnekTest {
         c.zapis.zapis {
             c.driver.odmitniTrzbu(odmitnuta)
         }
-        val nove = UdajePokladny("CZ00000018", 15, ID_POKL, 2000)
+        val nove = UdajePokladny("CZ25596641", 15, ID_POKL, 2000)
         val vse = setOf(
-            VarovaniUdaju.EIC_KONTROLNI_SOUCET,
             VarovaniUdaju.ID_JEDNOTKY_NEPRIDELENA,
             VarovaniUdaju.EIC_NEODESLANE_TRZBY,
         )
         assertEquals(ZmenaZVysledek.VyzadujePotvrzeniUdaju(vse, 2), c.konfigurace.upravPokladnu(nove, emptySet()))
         assertEquals(
             ZmenaZVysledek.VyzadujePotvrzeniUdaju(
-                setOf(VarovaniUdaju.EIC_KONTROLNI_SOUCET, VarovaniUdaju.ID_JEDNOTKY_NEPRIDELENA),
+                setOf(VarovaniUdaju.ID_JEDNOTKY_NEPRIDELENA),
                 0,
             ),
             c.konfigurace.upravPokladnu(nove, setOf(VarovaniUdaju.EIC_NEODESLANE_TRZBY)),
@@ -233,15 +227,21 @@ class PrvniKonfiguraceDoplnekTest {
     }
 
     /**
-     * Odchylka 0.9: varování jen pro změněná pole – potvrzené chybné EIČ a `id_jednotky` úpravu jiného pole
-     * nebrzdí.
+     * Odchylka 0.9: varování jen pro změněná pole – potvrzená `id_jednotky` a už uložený EIČ s chybným součtem
+     * (starší pokladna, docs/46 kap. 0) úpravu jiného pole nebrzdí; změna jiného EIČ s chybným součtem ano.
      */
     @Test
     fun varovaniJenZmenenychPoli() = sCore { adresar ->
         val pg = Otevirac(adresar).ok()
         val spatne = UdajePokladny("CZ00000018", 15, "MOBIL-AB23", 2000)
-        val obe = setOf(VarovaniUdaju.EIC_KONTROLNI_SOUCET, VarovaniUdaju.ID_JEDNOTKY_NEPRIDELENA)
-        assertEquals(ZmenaZVysledek.Zmeneno(true), pg.konfigurace.zalozPokladnu(null, spatne, 0, ONB_NE, obe))
+        val obe = setOf(VarovaniUdaju.ID_JEDNOTKY_NEPRIDELENA)
+        assertEquals(
+            ZmenaZVysledek.Zmeneno(true),
+            pg.konfigurace.zalozPokladnu(null, spatne.copy(eicPopl = "CZ00000019"), 0, ONB_NE, obe),
+        )
+        // starší pokladna s uloženým EIČ s chybným součtem (jen test, jiná cesta k tomu dnes není)
+        pg.zapis.zapis { pg.driver.exec("UPDATE pokladna SET eic_popl = 'CZ00000018'") }
+        assertEquals("CZ00000018", pg.konfigurace.pokladna().ok()!!.eicPopl)
         assertEquals(
             ZmenaZVysledek.Zmeneno(true),
             pg.konfigurace.upravPokladnu(spatne.copy(idPokl = "MOBIL-CD67", mezniDobaMs = 4_000), emptySet()),

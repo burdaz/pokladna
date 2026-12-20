@@ -208,29 +208,37 @@ class PrvniKonfiguraceTest {
         assertEquals("ZMENA_POKLADNY|prvni;z=->6;drivePouzivano=1;neuplna=1", c.udalosti().last())
     }
 
-    /** Kontrolní součet EIČ a cifra `id_jednotky` jen varování s potvrzením (kontrolor 3); formát tvrdě. */
+    /** Cifra `id_jednotky` jen varování s potvrzením; formát a chybný součet EIČ tvrdě (docs/46 kap. 0). */
     @Test
     fun varovaniUdaju() = sCore { adresar ->
         val c = Otevirac(adresar).prod()
         val v = c.volba(null)
-        val spatne = UdajePokladny("CZ00000018", 5, "MOBIL-AB23", 2000)
-        assertEquals(
-            ZmenaZVysledek.VyzadujePotvrzeniUdaju(
-                setOf(VarovaniUdaju.EIC_KONTROLNI_SOUCET, VarovaniUdaju.ID_JEDNOTKY_NEPRIDELENA),
-            ),
-            c.konfigurace.zalozPokladnu(v, spatne, 2, ONB_NE, emptySet()),
-        )
+        val spatne = UdajePokladny("CZ00000019", 5, "MOBIL-AB23", 2000)
         assertEquals(
             ZmenaZVysledek.VyzadujePotvrzeniUdaju(setOf(VarovaniUdaju.ID_JEDNOTKY_NEPRIDELENA)),
-            c.konfigurace.zalozPokladnu(v, spatne, 2, ONB_NE, setOf(VarovaniUdaju.EIC_KONTROLNI_SOUCET)),
+            c.konfigurace.zalozPokladnu(v, spatne, 2, ONB_NE, emptySet()),
         )
         assertEquals(
             ZmenaZVysledek.NeplatneUdaje(listOf("eicPopl", "idJednotky", "idPokl", "mezniDobaMs", "z")),
             c.konfigurace.zalozPokladnu(v, UdajePokladny("CZ12", 0, "MOBIL-ř", 1_000), 0, ONB_NE, emptySet()),
         )
         assertNull(c.zDb())
-        val vse = setOf(VarovaniUdaju.EIC_KONTROLNI_SOUCET, VarovaniUdaju.ID_JEDNOTKY_NEPRIDELENA)
+        val vse = setOf(VarovaniUdaju.ID_JEDNOTKY_NEPRIDELENA)
         assertEquals(ZmenaZVysledek.Zmeneno(true), c.konfigurace.zalozPokladnu(v, spatne, 2, ONB_NE, vse))
+    }
+
+    /** Chybný součet EIČ (8 i 10 číslic) odmítnut v PRODUKCI, ani potvrzení všech varování ho neobejde. */
+    @Test
+    fun chybnySoucetEicProdukce() = sCore { adresar ->
+        val c = Otevirac(adresar).prod()
+        val v = c.volba(null)
+        for (eic in listOf("CZ00000018", "CZ1234567890")) {
+            val u = UDAJE.copy(eicPopl = eic)
+            val nepl = ZmenaZVysledek.NeplatneUdaje(listOf("eicPopl"))
+            assertEquals(nepl, c.konfigurace.zalozPokladnu(v, u, 2, ONB_NE, emptySet()), eic)
+            assertEquals(nepl, c.konfigurace.zalozPokladnu(v, u, 2, ONB_NE, VarovaniUdaju.entries.toSet()), eic)
+        }
+        assertNull(c.zDb())
     }
 
     /** PRODUKCE bez volby → `Nepovoleno` (bezpecak N4); PLAYGROUND s volbou → `Nepovoleno`. */

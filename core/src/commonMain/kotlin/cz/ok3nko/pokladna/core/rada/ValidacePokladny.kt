@@ -6,8 +6,8 @@ import cz.ok3nko.pokladna.core.VarovaniUdaju
 
 /**
  * Validace údajů pokladny (docs/25 kap. 6.5) – čistá. Tvrdé chyby vracejí jen názvy polí (nikdy hodnoty EIČ);
- * kontrolní součet EIČ a poslední cifra `id_jednotky` jsou jen varování (kontrolor 3: výjimka RČ 1954–1985,
- * VČP neznáme, FS kontroluje jen strukturu).
+ * chybný kontrolní součet nově zadaného EIČ je chyba pole ([eicSoucetChyba], docs/46 kap. 0), poslední cifra
+ * `id_jednotky` jen varování.
  */
 internal object ValidacePokladny {
     /** Názvy tvrdě neplatných polí (formát XSD a CHECK tabulky `pokladna`); prázdný seznam = v pořádku. */
@@ -22,11 +22,18 @@ internal object ValidacePokladny {
     fun idPoklOk(idPokl: String): Boolean = EetValidation.STRING20.matches(idPokl)
 
     /**
-     * Varování k údajům ([eic], [idJednotky] = zda se pole kontroluje – u úpravy jen změněná pole). Volat až po
+     * Nově zadaný nebo změněný EIČ s chybným kontrolním součtem (docs/46 kap. 0): FS by tržby odmítla (kód 6), proto
+     * jde o chybu pole, ne o varování. Výjimka: EIČ shodný s EIČ aktivního certifikátu ([shodnyCertifikat]).
+     * Volat jen při zadání nebo změně EIČ a až po [neplatnaPole] (formát EIČ je ověřený).
+     */
+    fun eicSoucetChyba(eic: String, shodnyCertifikat: () -> Boolean): Boolean =
+        !eicKontrolniSoucet(eic) && !shodnyCertifikat()
+
+    /**
+     * Varování k údajům ([idJednotky] = zda se pole kontroluje – u úpravy jen změněné pole). Volat až po
      * [neplatnaPole] (formát EIČ je ověřený).
      */
-    fun varovani(u: UdajePokladny, eic: Boolean = true, idJednotky: Boolean = true): Set<VarovaniUdaju> = buildSet {
-        if (eic && !eicKontrolniSoucet(u.eicPopl)) add(VarovaniUdaju.EIC_KONTROLNI_SOUCET)
+    fun varovani(u: UdajePokladny, idJednotky: Boolean = true): Set<VarovaniUdaju> = buildSet {
         if (idJednotky && !EetValidation.idJednotkyLooksAssigned(u.idJednotky)) {
             add(VarovaniUdaju.ID_JEDNOTKY_NEPRIDELENA)
         }

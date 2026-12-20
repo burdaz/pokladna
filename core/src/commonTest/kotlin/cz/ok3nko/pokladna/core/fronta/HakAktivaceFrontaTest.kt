@@ -389,9 +389,13 @@ class HakAktivaceFrontaTest {
 
         // 1. údaje pokladny
         val nove = UdajePokladny(SyntetickeCertifikaty.EIC, 11, "pokl-1", 2000)
-        val v = assertIs<ZmenaZVysledek.VyzadujePotvrzeniUdaju>(c.konfigurace.upravPokladnu(nove, emptySet()))
-        assertTrue(VarovaniUdaju.EIC_JINY_NEZ_CERTIFIKAT in v.varovani)
-        assertEquals(ZmenaZVysledek.Zmeneno(true), c.konfigurace.upravPokladnu(nove, v.varovani))
+        // syntetický EIČ certifikátu má chybný kontrolní součet, core ho před certifikátem nepřijme (docs/46 kap. 0)
+        assertEquals(
+            ZmenaZVysledek.NeplatneUdaje(listOf("eicPopl")),
+            c.konfigurace.upravPokladnu(nove, VarovaniUdaju.entries.toSet()),
+        )
+        // stav, který by jinak vznikl (EIČ změněný před certifikátem), se nahradí přímým zápisem
+        c.zapis.zapis { c.driver.exec("UPDATE pokladna SET eic_popl = '${SyntetickeCertifikaty.EIC}'") }
 
         // mezi kroky: prodej běží a starý certifikát podepisuje
         assertEquals(stary, s.aktivni().ok()!!.id)
