@@ -36,11 +36,18 @@ class ValidacePokladnyTest {
         assertEquals(listOf("idPokl"), ValidacePokladny.neplatnaPole(ok.copy(idPokl = "Pokladna č. 1")))
         assertEquals(emptyList(), ValidacePokladny.neplatnaPole(ok.copy(mezniDobaMs = 20_000)))
         val spatne = UdajePokladny("CZ00000018", 15, "MOBIL-AB23", 2_000)
-        assertEquals(
-            setOf(VarovaniUdaju.EIC_KONTROLNI_SOUCET, VarovaniUdaju.ID_JEDNOTKY_NEPRIDELENA),
-            ValidacePokladny.varovani(spatne),
-        )
-        assertEquals(emptySet(), ValidacePokladny.varovani(spatne, eic = false, idJednotky = false))
+        assertEquals(setOf(VarovaniUdaju.ID_JEDNOTKY_NEPRIDELENA), ValidacePokladny.varovani(spatne))
+        assertEquals(emptySet(), ValidacePokladny.varovani(spatne, idJednotky = false))
+    }
+
+    /** Chybný součet je chyba, ledaže je EIČ shodný s certifikátem; 9 číslic a správný součet projdou. */
+    @Test
+    fun eicSoucetChyba() {
+        assertTrue(ValidacePokladny.eicSoucetChyba("CZ00000018") { false })
+        assertTrue(ValidacePokladny.eicSoucetChyba("CZ1234567890") { false })
+        assertFalse(ValidacePokladny.eicSoucetChyba("CZ00000018") { true })
+        assertFalse(ValidacePokladny.eicSoucetChyba("CZ00000019") { false })
+        assertFalse(ValidacePokladny.eicSoucetChyba("CZ683555118") { false })
     }
 
     /** P4 A: `MOBIL-` + 4 znaky bez 0/O, 1/I; projde STRING20; náhodné (ne ze Z), deterministické se semínkem. */

@@ -57,9 +57,6 @@ class OdpovediVolby(val puvodniProdava: Boolean?, val potvrzeniNeuplne: Boolean)
 
 /** Varování k údajům pokladny, která obsluha potvrdí (docs/25 kap. 6.5). */
 enum class VarovaniUdaju {
-    /** EIČ neprojde kontrolním součtem (IČO mod 11, RČ dělitelné 11); FS kontroluje jen strukturu (kontrolor 3). */
-    EIC_KONTROLNI_SOUCET,
-
     /** Poslední cifra `id_jednotky` mimo 1–4 (provozovna nejspíš nepřidělená FS). */
     ID_JEDNOTKY_NEPRIDELENA,
 

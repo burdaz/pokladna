@@ -50,6 +50,22 @@ class KonfiguraceEicTest {
         )
     }
 
+    /**
+     * docs/46 kap. 0: EIČ s chybným součtem (`SyntetickeCertifikaty.EIC` ho má) projde jen shodný s aktivním
+     * certifikátem, bez certifikátu nebo s jiným certifikátem je chyba pole.
+     */
+    @Test
+    fun chybnySoucetJenSCertifikatem() = sCore { adresar ->
+        val c = Otevirac(adresar).ok()
+        val nepl = ZmenaZVysledek.NeplatneUdaje(listOf("eicPopl"))
+        assertEquals(nepl, c.konfigurace.zalozPokladnu(null, stejny, 0, onb, VarovaniUdaju.entries.toSet()))
+        assertIs<ImportVysledek.Aktivovan>(c.spravaCertifikatu(FakeSpravaKlicu()).importuj(PG_A))
+        val spatnyJiny = jiny.copy(eicPopl = "CZ00000018")
+        assertEquals(nepl, c.konfigurace.zalozPokladnu(null, spatnyJiny, 0, onb, VarovaniUdaju.entries.toSet()))
+        assertEquals(ZmenaZVysledek.Zmeneno(true), c.konfigurace.zalozPokladnu(null, stejny, 0, onb, ostatni))
+        assertEquals(nepl, c.konfigurace.upravPokladnu(spatnyJiny, VarovaniUdaju.entries.toSet()))
+    }
+
     /** `upravPokladnu`: jen při změně EIČ na jiný než certifikát. */
     @Test
     fun upravaEic() = sCore { adresar ->

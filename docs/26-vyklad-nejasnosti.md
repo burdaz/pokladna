@@ -52,6 +52,8 @@ Všechny jsou ke stažení na https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-st
 
 ### D1 – Náprava tržby odmítnuté kritickou chybou (2, 3, 6, 7) – **rozhodne autor**
 
+> **Rozhodnutí (autor 20. 12. 2026):** oprava se nestaví, chybné EIČ se předchází (EIČ s chybným kontrolním součtem nejde uložit, kromě shodného s certifikátem). Co FS skutečně odmítá: `46` kap. 0. Varianta (a) níže platí, kdyby se oprava někdy stavěla.
+
 - **Kontext a zdroj:**
   - Když neprojde kritická kontrola, „datová zpráva o evidované tržbě nebude přijata a POK nebude vydán“ [ROZH 2.2.3]. Seznam kódů je v ROZH 3.5.4.
   - Lhůta 48 h (§ 20 ZoET) se váže na překročení mezní doby odezvy (§ 19 odst. 1: od pokusu o odeslání do přijetí potvrzovacího kódu), ne na odmítnutí.

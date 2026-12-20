@@ -54,7 +54,7 @@ Otevřené zůstávají otázky 4 (jen pro B), 5 a 6.
 
 **Pořadí:** A6 → A5 (včetně zkoušky obnovy) → A1 → A2; A3 a A4 kdykoli předtím. Kdyby autor prodával dřív, než bude A6 hotová, musí tržby od 1. 1. 2027 evidovat jinak, například v MOJE eet (aplikace FS).
 
-**Prozatímní postup u odmítnuté tržby** (návrh, potvrdit s daňovým poradcem): kódy 2, 3 a 7 znamenají v praxi chybu aplikace, tedy aktualizovat a „Zařadit znovu“. Když to nepomůže, a u kódu 6 po opravě EIČ, zaevidovat stejnou částku jako nový prodej a k původnímu číslu dokladu si poznamenat důvod.
+**Prozatímní postup u odmítnuté tržby** (návrh, potvrdit s daňovým poradcem): kódy 2, 3 a 7 znamenají v praxi chybu aplikace, tedy aktualizovat a „Zařadit znovu“. Když to nepomůže, a u kódu 6 po opravě EIČ, zaevidovat stejnou částku jako nový prodej a k původnímu číslu dokladu si poznamenat důvod. Postup zůstává platný, dokud oprava není (`46`, odloženo); EIČ s chybným součtem se už uložit nedá, kód 6 tedy hrozí jen u starší pokladny.
 
 ### DOBRÉ
 

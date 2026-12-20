@@ -223,7 +223,7 @@
     <string name="onb_go_to_sale">POKRAČOVAT NA PRODEJ</string>
     <string name="onb_result_title">Údaje se nepodařilo uložit</string>
     <string name="onb_confirm_title">Potvrďte údaje</string>
-    <string name="onb_warn_eic_checksum">EIČ má neplatný kontrolní součet.</string>
+    <string name="onb_eic_checksum_error">EIČ má chybnou kontrolní číslici, finanční správa by tržby odmítla. Opište ho znovu podle certifikátu nebo DIS+.</string>
     <string name="onb_warn_unit_unassigned">Evidenční jednotka nemusí být přidělená.</string>
     <string name="onb_warn_eic_unsent">Neodeslané tržby patří jinému EIČ.</string>
     <string name="onb_warn_eic_cert">EIČ se liší od EIČ v certifikátu.</string>

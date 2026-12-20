@@ -390,7 +390,7 @@ státě se smlouvou o výměně informací [P s.6].
 | K2 | XML/UTF-8 | 2 |
 | K3 | XSD | 3 |
 | K4 | podpis SOAP, cert, CRL | 4 |
-| K9 | struktura EIČ poplatníka | 6 |
+| K9 | struktura EIČ poplatníka (kontrola integrity EIČ včetně kontrolní číslice; ověřeno na playgroundu 20. 12. 2026, `46` kap. 0.1) | 6 |
 | K10 | velikost > 12 KB | 7 |
 | K13 | ADIS vrátil HTTP 400 | 8 |
 

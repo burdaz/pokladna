@@ -151,7 +151,7 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [ ] **Vydání 0.2.0** (`21` kap. 8): release PR 19. 12. 2026 (verze, `MIN_CAS_KODU_S` = 19. 12. 2026 0:00); zbývá tag, podepsaný build a zveřejnění (autor)
 - [ ] Po 1. 1. 2027: zkontrolovat obě testovací tržby v DIS+ (`39` krok 15; zobrazení evidence je tam do té doby vypnuté)
 - [x] (19. 12. 2026) DIS+: evidenční jednotka oznámená, produkční certifikát vydaný (platí 366 dní) a importovaný bez varování; `09` S6 nepřímo (přesné OID x.y nezapsané, O8)
-- [ ] Náprava odmítnuté tržby 2/3/6/7 (R17): rozhodnutí autora o variantě (a)/(b) podle `26` D1 (doporučeno (a)) – před zmrazením schématu v1 (R12, O11), nejpozději před ostrým provozem
+- [x] Náprava odmítnuté tržby 2/3/6/7 (R17): vyřešeno předcházením – EIČ s chybným kontrolním součtem nejde uložit (kromě shodného s certifikátem); oprava odložena, `46` kap. 0 (autor 20. 12. 2026)
 - [ ] **Brána ostrého provozu: ověření podpisu odpovědi FS** – B-2 otevřená v `main` (#111, výjimka `37` kap. 13), podpis produkční odpovědi ověřený 19. 12. 2026; pro veřejný release zbývá `37` kap. 13 bod 4. Android `network_security_config` bez `user` CA a bez `debug-overrides` v release. Pinning: rozhodnuto nepinovat (3c O1 A, 12. 12. 2026)
 - [ ] Před ostrým provozem zopakovat kontrolu ALPN a `Alt-Svc` produkce (`09` S9, `26` D10); volitelně `RESTRICTED_TLS` po ověření sad s FS (testssl); ruční S10 na zařízeních (`19` kap. 10)
 - [x] (19. 12. 2026, `39` kap. 8) Produkce v **ověřovacím módu** z telefonu (nic se neeviduje)

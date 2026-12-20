@@ -172,7 +172,7 @@ pravidla `.claude/settings.json`; autor 19. 12. 2026). Kroky níže souhlasí s 
 
 ### 4.2 Tržba „NENÍ zaevidovaná“ (odmítnutá, kód 2, 3, 6, 7)
 
-- Detail ukáže kód FS a `transactionId` (pro podporu FS). Kód 6 = formát `id_jednotky` → blokace `EIC`; 2× po sobě
+- Detail ukáže kód FS a `transactionId` (pro podporu FS). Chyba 6 = EIČ (kontrola integrity včetně kontrolní číslice; varování 6 = jednotka, `46` kap. 0.1) → blokace `EIC`; 2× po sobě
   stejný kód 2, 3, 7 → blokace `SYSTEMOVA` (R29).
 - Postup: opravit příčinu (údaje pokladny), pak **Zařadit znovu** v detailu (`znovuZaradit`, audit) – odešlou se
   **stejná Data**. Kódy 3 a 6 se stejnými Daty neprojdou (D1): náprava s opravenými Daty je [Q 7] / R17
