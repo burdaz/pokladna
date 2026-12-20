@@ -485,7 +485,7 @@ data class RucniVylouceni(val drivePouzitaZ: Set<Int> = emptySet(), val posledni
 /** Onboarding PRODUKCE: odpověď je povinná, bez výchozí hodnoty ([K3 A], [K6], 24 14). */
 class OdpovediOnboardingu(val drivePouzivano: Boolean, val rucne: RucniVylouceni)
 class OdpovediVolby(val puvodniProdava: Boolean?, val potvrzeniNeuplne: Boolean)
-enum class VarovaniUdaju { EIC_KONTROLNI_SOUCET, ID_JEDNOTKY_NEPRIDELENA, EIC_NEODESLANE_TRZBY }
+enum class VarovaniUdaju { ID_JEDNOTKY_NEPRIDELENA, EIC_NEODESLANE_TRZBY }
 sealed interface ZmenaZVysledek {
     data class Zmeneno(val znackaZapsana: Boolean) : ZmenaZVysledek
     data object Neaktualni : ZmenaZVysledek; data object ZNeniVolne : ZmenaZVysledek

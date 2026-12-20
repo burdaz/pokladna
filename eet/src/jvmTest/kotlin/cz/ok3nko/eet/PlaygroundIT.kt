@@ -195,9 +195,9 @@ class PlaygroundIT {
     }
 
     /**
-     * Krok 0 návrhu docs/46: co FS odpoví na EIČ, které Nastavení pustí (`CZ` + 8–10 číslic), ale nepatří k certifikátu,
-     * nemá správný kontrolní součet nebo neexistuje, a na cizí jednotku a pokladnu. Odpovědi se jen vypíšou; výsledek je
-     * zapsaný v docs/46. Poslední dva případy mají tvar, který aplikace nepustí (kontrola, že FS vůbec odmítá).
+     * docs/46 kap. 0: co FS odpoví na EIČ tvaru `CZ` + 8–10 číslic, které nepatří k certifikátu nebo nemá správný
+     * kontrolní součet, a na cizí jednotku a pokladnu. Odpovědi se jen vypíšou. Poslední dva případy aplikace
+     * neodešle (neplatný tvar odmítne už příprava zprávy).
      */
     @Test
     fun odpovediNaEicKterePustiNastaveni() = runBlocking<Unit> {
