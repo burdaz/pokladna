@@ -129,7 +129,7 @@ Věcný popis položek, storna, zálohy a pověření jsou v `03-polozky-zpravy-
 | 2 | neplatné kódování XML | bug, nerepetovat |
 | 3 | nevyhovuje XSD | bug / data, nerepetovat |
 | 4 | neplatný podpis | certifikát / klíč / c14n, zásah uživatele |
-| 6 | chybná struktura EIČ | konfigurace |
+| 6 | chybná struktura EIČ (kontrola integrity EIČ včetně kontrolní číslice; ověřeno na playgroundu 20. 12. 2026, `46` kap. 0.1) | konfigurace |
 | 7 | zpráva > 12 kB | bug |
 | **8** | „nezpracováno kvůli technické chybě nebo chybě dat“ | podle metodiky opakovat později (viz 03) |
 
