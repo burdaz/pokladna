@@ -50,6 +50,7 @@ import cz.ok3nko.pokladna.uzaverka.DetailUzaverkyRoute
 import cz.ok3nko.pokladna.uzaverka.UzaverkaRoute
 import cz.ok3nko.pokladna.uzaverka.UzaverkySeznamRoute
 import cz.ok3nko.pokladna.vratka.VratkaRoute
+import cz.ok3nko.pokladna.zarizeni.RozhodnutiZarizeniHost
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -109,7 +110,12 @@ private fun NavHostController.naCertifikatPoUdajich() {
     if (currentDestination?.hasRoute<Certifikat>() != true) navigate(Certifikat) { launchSingleTop = true }
 }
 
-/** Trasa do grafu jen tam, kde smí být ([trasaDostupna]); ve zkoušce se Onboarding a Certifikat nepřidají. */
+/** Navigace na trasu z [TRASY_BEZ_ZKOUSKY]: ve zkoušce nic neudělá (trasa v grafu není, aplikace by spadla). */
+private fun <T : Any> NavHostController.naTrasu(trasa: T, zkusebni: Boolean) {
+    if (trasaDostupna(trasa::class, zkusebni)) navigate(trasa) { launchSingleTop = true }
+}
+
+/** Trasa do grafu jen tam, kde smí být ([trasaDostupna]); trasy z [TRASY_BEZ_ZKOUSKY] se ve zkoušce nepřidají. */
 private inline fun <reified T : Any> NavGraphBuilder.trasa(
     zkusebni: Boolean,
     noinline obsah: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
@@ -126,10 +132,15 @@ fun PokladnaNavHost(navController: NavHostController = rememberNavController()) 
     Box(Modifier.fillMaxSize()) {
         PokladnaGraf(navController)
         val naObnove = navController.currentBackStackEntryAsState().value?.destination?.hasRoute<Obnova>() == true
-        ObnovaHostitel(
-            onCertifikat = { navController.navigate(Certifikat) { launchSingleTop = true } },
-            naTraseObnovy = naObnove,
-        )
+        if (koinInject<SestaveniInfo>().jeZkusebni) {
+            // zkouška: obnova v ní není (docs/45 kap. 3.7), tedy ani výzva k importu certifikátu po obnově
+            RozhodnutiZarizeniHost()
+        } else {
+            ObnovaHostitel(
+                onCertifikat = { navController.navigate(Certifikat) { launchSingleTop = true } },
+                naTraseObnovy = naObnove,
+            )
+        }
     }
 }
 
@@ -137,9 +148,10 @@ fun PokladnaNavHost(navController: NavHostController = rememberNavController()) 
 @Suppress("LongMethod", "CyclomaticComplexMethod") // jeden graf tras na jednom místě
 private fun PokladnaGraf(navController: NavHostController) {
     val sestaveni = koinInject<SestaveniInfo>()
-    // zkouška (docs/45 kap. 3.3): trasy Onboarding a Certifikat v grafu nejsou a jejich volání se vypínají
+    // zkouška (docs/45 kap. 3.3): trasy z TRASY_BEZ_ZKOUSKY v grafu nejsou a jejich volání nic neudělá
     val zkusebni = sestaveni.jeZkusebni
-    val naCertifikat: () -> Unit = { if (!zkusebni) navController.navigate(Certifikat) { launchSingleTop = true } }
+    val naCertifikat: () -> Unit = { navController.naTrasu(Certifikat, zkusebni) }
+    val naProdejce: () -> Unit = { navController.naTrasu(Prodejce, zkusebni) }
     NavHost(navController = navController, startDestination = Start) {
         composable<Start> {
             StartRoute(
@@ -266,12 +278,12 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onOnboarding = { if (!zkusebni) navController.navigate(Onboarding(KrokOnboardingu.ODPOVEDNOST)) },
                 onPredvolby = { navController.navigate(Predvolby) { launchSingleTop = true } },
                 onQr = { poradCis -> navController.navigate(QrPlatba(poradCis)) { launchSingleTop = true } },
-                onNastaveniProdejce = { navController.navigate(Prodejce) { launchSingleTop = true } },
+                onNastaveniProdejce = naProdejce,
                 onHistorie = { navController.navigate(Historie()) { launchSingleTop = true } },
                 onUzaverka = { navController.navigate(Uzaverka) { launchSingleTop = true } },
                 onExport = { navController.navigate(Export()) { launchSingleTop = true } },
                 onDetailPosledni = { id -> navController.navigate(HistorieDetail(id)) { launchSingleTop = true } },
-                onImportovatCertifikat = { navController.navigate(Certifikat) { launchSingleTop = true } },
+                onImportovatCertifikat = naCertifikat,
             )
         }
         composable<Historie> { entry ->
@@ -302,7 +314,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 trzbaId = entry.toRoute<Uctenka>().trzbaId,
                 // druhé ťuknutí během přechodu nesmí odebrat i předchozí obrazovku
                 onZpet = { if (navController.currentBackStackEntry?.id == entry.id) navController.popBackStack() },
-                onProdejce = { navController.navigate(Prodejce) { launchSingleTop = true } },
+                onProdejce = naProdejce,
             )
         }
         composable<Vratka> {
@@ -350,7 +362,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                     }
                 },
                 onZpetDoProdeje = { navController.zpetNaUzaverkuNeboProdej() },
-                onNastaveniProdejce = { navController.navigate(Prodejce) { launchSingleTop = true } },
+                onNastaveniProdejce = naProdejce,
             )
         }
         composable<Potvrzeni> { entry ->
@@ -390,7 +402,7 @@ private fun PokladnaGraf(navController: NavHostController) {
             NastaveniRoute(
                 onZpet = { navController.popBackStack() },
                 onPredvolby = { navController.navigate(Predvolby) { launchSingleTop = true } },
-                onProdejce = { navController.navigate(Prodejce) { launchSingleTop = true } },
+                onProdejce = naProdejce,
                 onUdajePokladny = { if (!zkusebni) navController.naOpravuZTestu(KrokOnboardingu.UDAJE) },
                 onCertifikat = naCertifikat,
                 onOAplikaci = { navController.navigate(OAplikaci) { launchSingleTop = true } },
@@ -445,11 +457,11 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onZpet = { navController.popBackStack() },
                 onStavEet = { navController.navigate(StavEet) { launchSingleTop = true } },
                 onProdej = { navController.popBackStack(Prodej, inclusive = false) },
-                onObnovit = { navController.navigate(Obnova(zKarty = true)) { launchSingleTop = true } },
+                onObnovit = { navController.naTrasu(Obnova(zKarty = true), zkusebni) },
             )
         }
         composable<Predvolby> { SpravaPredvolbyRoute(onZpet = { navController.popBackStack() }) }
-        composable<Prodejce> {
+        trasa<Prodejce>(zkusebni) {
             val zpet = { navController.popBackStack() }
             ProdejceRoute(onboarding = false, onZpet = { zpet() }, onHotovo = { zpet() })
         }

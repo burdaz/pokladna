@@ -116,7 +116,6 @@ import cz.ok3nko.pokladna.resources.detail_transaction_id
 import cz.ok3nko.pokladna.resources.detail_vratka_label
 import cz.ok3nko.pokladna.resources.history_waiting_db
 import cz.ok3nko.pokladna.resources.queue_blocked_note
-import cz.ok3nko.pokladna.resources.receipt_action_open
 import cz.ok3nko.pokladna.resources.storno_rejected_title
 import cz.ok3nko.pokladna.ui.components.CastkaText
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
@@ -560,9 +559,9 @@ private fun Akce(d: DetailTrzby, uiState: DetailUiState, akce: DetailAkce, povol
                     enabled = povoleno,
                 )
             }
-            SekundarniAkce(stringResource(Res.string.receipt_action_open), akce.onUctenka)
+            SekundarniAkce(MistoZkousky.UCTENKA_OTEVRIT.text(), akce.onUctenka)
         } else {
-            SekundarniAkce(stringResource(Res.string.receipt_action_open), akce.onUctenka)
+            SekundarniAkce(MistoZkousky.UCTENKA_OTEVRIT.text(), akce.onUctenka)
             if (storno) {
                 SekundarniAkce(stringResource(Res.string.detail_action_storno), akce.onStorno, enabled = povoleno)
             }

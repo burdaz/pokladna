@@ -54,11 +54,7 @@ fun StartObsah(stav: StartStav, modifier: Modifier = Modifier) {
             ) { HlaseniALog() }
 
             is StartStav.Evidence -> KartaBlokace(
-                titulek = if (zkusebni) {
-                    MistoZkousky.START_NADPIS.text()
-                } else {
-                    stringResource(Res.string.evidence_title)
-                },
+                titulek = MistoZkousky.START_NADPIS.text(),
                 text = if (zkusebni) {
                     MistoZkousky.START_CHYBA.text()
                 } else {

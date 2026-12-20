@@ -29,8 +29,10 @@ import cz.ok3nko.pokladna.resources.export_block_unconfirmed
 import cz.ok3nko.pokladna.resources.export_dialog_personal
 import cz.ok3nko.pokladna.resources.export_playground_banner
 import cz.ok3nko.pokladna.resources.export_state_running
+import cz.ok3nko.pokladna.resources.export_title
 import cz.ok3nko.pokladna.resources.history_eet_pending
 import cz.ok3nko.pokladna.resources.history_title
+import cz.ok3nko.pokladna.resources.menu_export
 import cz.ok3nko.pokladna.resources.qr_account
 import cz.ok3nko.pokladna.resources.qr_cancel_confirm_text
 import cz.ok3nko.pokladna.resources.qr_card_cancel_confirm_text
@@ -41,6 +43,14 @@ import cz.ok3nko.pokladna.resources.qr_paid_confirm_text
 import cz.ok3nko.pokladna.resources.qr_res_already_done
 import cz.ok3nko.pokladna.resources.qr_res_late
 import cz.ok3nko.pokladna.resources.qr_test_banner
+import cz.ok3nko.pokladna.resources.receipt_action_open
+import cz.ok3nko.pokladna.resources.receipt_eet_pending
+import cz.ok3nko.pokladna.resources.receipt_number
+import cz.ok3nko.pokladna.resources.receipt_pdf_title_test
+import cz.ok3nko.pokladna.resources.receipt_refund_to_document
+import cz.ok3nko.pokladna.resources.receipt_screen_title
+import cz.ok3nko.pokladna.resources.receipt_storno_of
+import cz.ok3nko.pokladna.resources.receipt_test_environment
 import cz.ok3nko.pokladna.resources.sale_cash
 import cz.ok3nko.pokladna.resources.sale_qr
 import cz.ok3nko.pokladna.resources.sale_saved_text
@@ -67,6 +77,7 @@ import cz.ok3nko.pokladna.resources.zk_eet_explain
 import cz.ok3nko.pokladna.resources.zk_export_banner
 import cz.ok3nko.pokladna.resources.zk_export_incomplete_only
 import cz.ok3nko.pokladna.resources.zk_export_personal
+import cz.ok3nko.pokladna.resources.zk_export_title
 import cz.ok3nko.pokladna.resources.zk_export_unconfirmed
 import cz.ok3nko.pokladna.resources.zk_history_eet
 import cz.ok3nko.pokladna.resources.zk_history_title
@@ -79,6 +90,12 @@ import cz.ok3nko.pokladna.resources.zk_qr_code_description
 import cz.ok3nko.pokladna.resources.zk_qr_paid_confirm_text
 import cz.ok3nko.pokladna.resources.zk_qr_res_late
 import cz.ok3nko.pokladna.resources.zk_qr_save_title
+import cz.ok3nko.pokladna.resources.zk_receipt_banner
+import cz.ok3nko.pokladna.resources.zk_receipt_eet
+import cz.ok3nko.pokladna.resources.zk_receipt_number
+import cz.ok3nko.pokladna.resources.zk_receipt_refund_to
+import cz.ok3nko.pokladna.resources.zk_receipt_storno_of
+import cz.ok3nko.pokladna.resources.zk_receipt_title
 import cz.ok3nko.pokladna.resources.zk_sale_cash
 import cz.ok3nko.pokladna.resources.zk_sale_qr
 import cz.ok3nko.pokladna.resources.zk_sale_saved_text
@@ -158,7 +175,19 @@ internal enum class MistoZkousky(val puvodni: StringResource, val zkusebni: Stri
     UZAVERKA_PATICKA(Res.string.closure_footer, Res.string.zk_closure_footer),
     UZAVERKA_SEZNAM_EET(Res.string.closure_list_eet_waiting, Res.string.zk_closure_list_eet),
 
-    /** Export: pruh nahoře a věta o nepotvrzených tržbách roku. */
+    /** Účtenka na žádost a její PDF (kap. 3.3): ve zkoušce výtisk, který není účtenka ani doklad o platbě. */
+    UCTENKA_OTEVRIT(Res.string.receipt_action_open, Res.string.zk_receipt_title),
+    UCTENKA_NADPIS(Res.string.receipt_screen_title, Res.string.zk_receipt_title),
+    UCTENKA_UPOZORNENI(Res.string.receipt_test_environment, Res.string.zk_receipt_banner),
+    UCTENKA_CISLO(Res.string.receipt_number, Res.string.zk_receipt_number),
+    UCTENKA_EET(Res.string.receipt_eet_pending, Res.string.zk_receipt_eet),
+    UCTENKA_STORNO(Res.string.receipt_storno_of, Res.string.zk_receipt_storno_of),
+    UCTENKA_VRACENI(Res.string.receipt_refund_to_document, Res.string.zk_receipt_refund_to),
+    UCTENKA_PDF_NAZEV(Res.string.receipt_pdf_title_test, Res.string.zk_receipt_title),
+
+    /** Export: položka menu a nadpis bez zálohy (ve zkoušce není), pruh nahoře a věta o nepotvrzených tržbách roku. */
+    EXPORT_MENU(Res.string.menu_export, Res.string.zk_export_title),
+    EXPORT_NADPIS(Res.string.export_title, Res.string.zk_export_title),
     EXPORT_PRUH(Res.string.export_playground_banner, Res.string.zk_export_banner),
     EXPORT_OSOBNI(Res.string.export_dialog_personal, Res.string.zk_export_personal),
     EXPORT_STAV_ROKU(Res.string.export_state_running, Res.string.zk_export_incomplete_only),

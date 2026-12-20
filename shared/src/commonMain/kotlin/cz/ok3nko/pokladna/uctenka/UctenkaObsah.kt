@@ -36,7 +36,6 @@ import cz.ok3nko.pokladna.resources.receipt_screen_not_found
 import cz.ok3nko.pokladna.resources.receipt_screen_seller_missing
 import cz.ok3nko.pokladna.resources.receipt_screen_seller_open
 import cz.ok3nko.pokladna.resources.receipt_screen_send_pdf
-import cz.ok3nko.pokladna.resources.receipt_screen_title
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PlnaAkce
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
@@ -44,6 +43,7 @@ import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.MistoZkousky
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -68,7 +68,7 @@ fun UctenkaObsah(uiState: UctenkaUiState, akce: UctenkaAkce, modifier: Modifier 
         modifier = modifier.fillMaxSize().safeDrawingPadding().padding(rozmery.okraj),
         verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
-        ObrazovkaHlavicka(stringResource(Res.string.receipt_screen_title), akce.onZpet)
+        ObrazovkaHlavicka(MistoZkousky.UCTENKA_NADPIS.text(), akce.onZpet)
         when (uiState.faze) {
             FazeUctenky.NACITANI -> Text(stringResource(Res.string.receipt_screen_loading))
 

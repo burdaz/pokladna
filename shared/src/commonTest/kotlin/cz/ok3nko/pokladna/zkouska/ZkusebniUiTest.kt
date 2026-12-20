@@ -18,8 +18,12 @@ import cz.ok3nko.pokladna.ui.navigation.Certifikat
 import cz.ok3nko.pokladna.ui.navigation.Diagnostika
 import cz.ok3nko.pokladna.ui.navigation.Historie
 import cz.ok3nko.pokladna.ui.navigation.Nastaveni
+import cz.ok3nko.pokladna.ui.navigation.Obnova
+import cz.ok3nko.pokladna.ui.navigation.ObnovaOtazka
 import cz.ok3nko.pokladna.ui.navigation.Onboarding
 import cz.ok3nko.pokladna.ui.navigation.Prodej
+import cz.ok3nko.pokladna.ui.navigation.Prodejce
+import cz.ok3nko.pokladna.ui.navigation.Uctenka
 import cz.ok3nko.pokladna.ui.navigation.Uzaverka
 import cz.ok3nko.pokladna.ui.navigation.trasaDostupna
 import kotlin.test.Test
@@ -125,19 +129,30 @@ class ZkusebniUiTest {
 
     @Test
     fun zkusebniGrafNemaVypnuteTrasy() {
-        listOf(Onboarding::class, Certifikat::class, Diagnostika::class).forEach {
+        VYPNUTE.forEach {
             assertFalse(trasaDostupna(it, zkusebni = true), "${it.simpleName} ve zkoušce")
         }
         // ostatní trasy ve zkoušce zůstávají
-        listOf(Prodej::class, Historie::class, Nastaveni::class, Uzaverka::class).forEach {
+        listOf(Prodej::class, Historie::class, Nastaveni::class, Uzaverka::class, Uctenka::class).forEach {
             assertTrue(trasaDostupna(it, zkusebni = true), "${it.simpleName} ve zkoušce chybí")
         }
     }
 
     @Test
     fun mimoZkouskuJsouVsechnyTrasy() {
-        listOf(Onboarding::class, Certifikat::class, Diagnostika::class).forEach {
+        VYPNUTE.forEach {
             assertTrue(trasaDostupna(it, zkusebni = false), "${it.simpleName} mimo zkoušku")
         }
+    }
+
+    private companion object {
+        val VYPNUTE = listOf(
+            Onboarding::class,
+            Certifikat::class,
+            Prodejce::class,
+            Diagnostika::class,
+            ObnovaOtazka::class,
+            Obnova::class,
+        )
     }
 }

@@ -86,7 +86,6 @@ import cz.ok3nko.pokladna.resources.export_state_none
 import cz.ok3nko.pokladna.resources.export_state_outdated
 import cz.ok3nko.pokladna.resources.export_state_verified
 import cz.ok3nko.pokladna.resources.export_state_written
-import cz.ok3nko.pokladna.resources.export_title
 import cz.ok3nko.pokladna.resources.export_waiting_db
 import cz.ok3nko.pokladna.resources.export_year_header
 import cz.ok3nko.pokladna.resources.export_year_note
@@ -163,7 +162,7 @@ fun ExportObsah(
         modifier = modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = rozmery.okraj),
         verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
-        ObrazovkaHlavicka(stringResource(Res.string.export_title), akce.onZpet)
+        ObrazovkaHlavicka(MistoZkousky.EXPORT_NADPIS.text(), akce.onZpet)
         LazyColumn(
             state = seznam,
             modifier = Modifier.fillMaxSize(),

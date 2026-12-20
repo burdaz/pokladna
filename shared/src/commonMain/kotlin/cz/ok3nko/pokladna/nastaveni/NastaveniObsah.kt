@@ -92,13 +92,14 @@ fun NastaveniObsah(
                 popis = stringResource(Res.string.presets_row_hint),
                 onClick = onPredvolby,
             )
-            RadekNastaveni(
-                titulek = stringResource(Res.string.seller_row_title),
-                popis = stringResource(Res.string.seller_row_hint),
-                onClick = onProdejce,
-            )
-            // zkouška (docs/45 kap. 3.3): údaje pokladny, certifikát a test spojení v ní nejsou (ukázková pokladna)
+            // zkouška (docs/45 kap. 3.3): údaje prodejce a pokladny, certifikát a test spojení v ní nejsou (ukázková
+            // pokladna; prodejce na zkušebním výtisku je vždy „UKÁZKA“)
             if (!zkusebni) {
+                RadekNastaveni(
+                    titulek = stringResource(Res.string.seller_row_title),
+                    popis = stringResource(Res.string.seller_row_hint),
+                    onClick = onProdejce,
+                )
                 RadekNastaveni(
                     titulek = stringResource(Res.string.data_row_title),
                     popis = uiState.prehled.udaje?.let {

@@ -12,6 +12,7 @@ import cz.ok3nko.pokladna.obnova.ObnovaViewModel
 import cz.ok3nko.pokladna.obnova.SpravceObnovy
 import cz.ok3nko.pokladna.obnova.ZaplaceneQrViewModel
 import cz.ok3nko.pokladna.pozadi.RelaceDb
+import cz.ok3nko.pokladna.prostredi.OvereneProstredi
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
@@ -23,7 +24,8 @@ internal val obnovaModul = module {
     single<ObnovaPristup> {
         val prostredi = get<RelaceDb>().prostredi
         val platforma = get<PlatformaPozadi>()
-        if (prostredi == null) {
+        // zkouška (docs/45 kap. 3.7): obnova v ní není a její úklid při startu nesmí sahat na žádné soubory
+        if (prostredi == null || get<OvereneProstredi>().jeZkusebni) {
             ObnovaPristupNepodporovana
         } else {
             val obnova = ObnovaZalohy.vytvor(

@@ -26,11 +26,11 @@ import androidx.compose.ui.unit.dp
 import cz.ok3nko.pokladna.export.exportDatDostupny
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.menu_closure
-import cz.ok3nko.pokladna.resources.menu_export
 import cz.ok3nko.pokladna.resources.menu_history
 import cz.ok3nko.pokladna.resources.menu_open
 import cz.ok3nko.pokladna.resources.menu_settings
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.MistoZkousky
 import org.jetbrains.compose.resources.stringResource
 
 class MenuProdejeAkce(
@@ -61,7 +61,7 @@ fun MenuProdeje(
         Column(modifier = Modifier.navigationBarsPadding().padding(bottom = PokladnaTheme.rozmery.okraj)) {
             RadekMenu(stringResource(Res.string.menu_history), akce.onHistorie)
             if (!jenOvereni) RadekMenu(stringResource(Res.string.menu_closure), akce.onUzaverka)
-            if (!jenOvereni && exportDostupny) RadekMenu(stringResource(Res.string.menu_export), akce.onExport)
+            if (!jenOvereni && exportDostupny) RadekMenu(MistoZkousky.EXPORT_MENU.text(), akce.onExport)
             RadekMenu(stringResource(Res.string.menu_settings), akce.onNastaveni)
         }
     }

@@ -37,7 +37,8 @@ fun NastaveniRoute(
     val akceTestu = remember(test, onUdajePokladny, onCertifikat) {
         test?.let { akceTestuSOpravou(it, onUdajePokladny, onCertifikat) } ?: AkceTestu.Zadne
     }
-    val oznameni = rememberOznameni()
+    // zkouška: oznámení v ní nejsou (docs/45 kap. 3.3), stav se nečte, o oprávnění se nežádá ani se neotvírá nastavení
+    val oznameni = if (LocalZkusebni.current) null else rememberOznameni()
     val akceLimitu = remember(viewModel) {
         AkceLimitu(
             viewModel::zacniEditaciLimitu,
@@ -58,6 +59,6 @@ fun NastaveniRoute(
         testSpojeni = stavTestu,
         akceTestu = akceTestu,
         akceLimitu = akceLimitu,
-        oznameni = { RadekOznameni(oznameni) },
+        oznameni = { if (oznameni != null) RadekOznameni(oznameni) },
     )
 }

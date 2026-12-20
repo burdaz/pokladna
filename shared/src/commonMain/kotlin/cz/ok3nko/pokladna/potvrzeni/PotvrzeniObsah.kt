@@ -49,7 +49,6 @@ import cz.ok3nko.pokladna.resources.confirm_vratka_reason_other_device
 import cz.ok3nko.pokladna.resources.confirm_vratka_reason_unavailable
 import cz.ok3nko.pokladna.resources.confirm_warnings_unavailable
 import cz.ok3nko.pokladna.resources.eet_status_title
-import cz.ok3nko.pokladna.resources.receipt_action_open
 import cz.ok3nko.pokladna.resources.warn_before_min_date
 import cz.ok3nko.pokladna.resources.warn_before_min_date_playground
 import cz.ok3nko.pokladna.resources.warn_far_year
@@ -154,7 +153,7 @@ fun PotvrzeniObsah(uiState: PotvrzeniUiState, akce: PotvrzeniAkce, modifier: Mod
                 StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.confirm_warnings_unavailable))
             }
             uiState.varovaniFs.forEach { StavovyPruh(UrovenStavu.INFO, textVarovaniFs(it.kod, it.text)) }
-            SekundarniAkce(stringResource(Res.string.receipt_action_open), akce.onUctenka)
+            SekundarniAkce(MistoZkousky.UCTENKA_OTEVRIT.text(), akce.onUctenka)
         }
         PrimaryActionButton(
             text = textZavreni(uiState.zbyvaS, akce.zUzaverky),

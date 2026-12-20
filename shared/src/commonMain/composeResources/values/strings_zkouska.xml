@@ -44,7 +44,16 @@
     <string name="zk_closure_footer">Zkušební uzávěrka je jen ukázka neměnného záznamu součtů. Neblokuje storno. Nic z ní se neodesílá finanční správě.</string>
     <string name="zk_closure_list_eet">Zkušební tržby se neodesílaly</string>
 
+    <!-- Účtenka: výtisk a jeho PDF (číslo za popisek doplňuje core) -->
+    <string name="zk_receipt_title">Zkušební výtisk</string>
+    <string name="zk_receipt_banner">ZKUŠEBNÍ VÝTISK – NENÍ ÚČTENKA ANI DOKLAD O PLATBĚ</string>
+    <string name="zk_receipt_number">Zkouška č.</string>
+    <string name="zk_receipt_eet">Tržba nebyla zaevidována</string>
+    <string name="zk_receipt_storno_of">STORNO zkoušky č.</string>
+    <string name="zk_receipt_refund_to">Vrácení ke zkoušce č.</string>
+
     <!-- Export -->
+    <string name="zk_export_title">Export dat</string>
     <string name="zk_export_banner">Zkušební režim – soubory mají TEST v názvu a obsahují jen zkušební prodeje.</string>
     <string name="zk_export_personal">Položky, částky a časy zkušebních prodejů. Prodeje v souboru NEJSOU zaevidované. Stav CEKA znamená jen neodesláno, EIČ CZ00000019 a pokladna UKAZKA jsou ukázkové. Ukládejte a posílejte ho jen tam, kam nemají přístup cizí lidé.</string>
     <string name="zk_export_incomplete_only">Ve zkušebním režimu jde uložit jen neúplný export.</string>
