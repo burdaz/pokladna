@@ -13,7 +13,7 @@
     <string name="zk_cross_try">Jen vyzkoušet (bez certifikátu)</string>
     <string name="zk_cross_try_note">Tržby se neevidují. Pro skutečný prodej nepoužívejte.</string>
     <string name="zk_cert_try">Nemám certifikát, jen vyzkoušet</string>
-    <string name="zk_settings_hint">Vyzkoušejte si pokladnu nanečisto. Nic se neodesílá.</string>
+    <string name="zk_settings_hint">Vyzkoušejte si pokladnu nanečisto. Zkušební prodeje se nikam neodesílají.</string>
 
     <!-- vstup do zkoušky -->
     <string name="zk_entry_title">Zkušební režim</string>
@@ -26,7 +26,8 @@
         <item quantity="many">Čeká %1$d ostré tržby, odesílá se dál na pozadí.</item>
         <item quantity="other">Čeká %1$d ostrých tržeb, odesílají se dál na pozadí.</item>
     </plurals>
-    <string name="zk_entry_stuck">Ostré tržby se teď neodesílají (%1$d). Nejdřív to vyřešte, lhůta běží.</string>
+    <string name="zk_entry_stuck">Ostré tržby se teď neodesílají nebo čekají příliš dlouho (%1$d). Nejdřív to vyřešte, lhůta běží.</string>
+    <string name="zk_entry_deferred_db">Odložená databáze ostré evidence může obsahovat neodeslané tržby. Nejdřív to vyřešte.</string>
     <string name="zk_entry_open_eet">Stav EET</string>
     <string name="zk_entry_notif_off">Oznámení jsou vypnutá. Během zkoušky se nedozvíte, že ostrá tržba zůstala neodeslaná.</string>
     <string name="zk_entry_agree">Rozumím. V tomto režimu nebudu přijímat skutečné platby.</string>
@@ -44,8 +45,8 @@
 
     <!-- návrat do ostrého provozu -->
     <string name="zk_back_title">ZKOUŠKA SKONČILA. TEĎ JSTE V OSTRÉM PROVOZU.</string>
-    <string name="zk_back_text">Každý další prodej je skutečný a odešle se finanční správě. Omylem zadaný prodej hned stornujte v Historii.</string>
-    <string name="zk_back_money">Přijali jste během zkoušky skutečné peníze? Tyto tržby nejsou zaevidované. Vraťte se do zkoušky, uložte si jejich seznam a co nejdřív je zadejte v ostrém provozu jako nové prodeje. Budou zaevidované pozdě a s časem zadání, seznam si proto uschovejte. Po potvrzení se už ke zkušebním prodejům nevrátíte.</string>
+    <string name="zk_back_text">Každý další prodej je skutečný a odešle se finanční správě. Prodej zadaný omylem, bez skutečné platby, hned stornujte v Historii.</string>
+    <string name="zk_back_money">Přijali jste během zkoušky skutečné peníze? Tyto tržby nejsou zaevidované. Vraťte se do zkoušky, uložte si jejich seznam a co nejdřív je zadejte v ostrém provozu jako nové prodeje. Takto zadané budou zaevidované pozdě a s časem zadání; pokutu to nevylučuje. Seznam si uschovejte jako doklad skutečného času. Po potvrzení se už ke zkušebním prodejům nevrátíte.</string>
     <string name="zk_back_live">Rozumím, prodávám naostro</string>
     <string name="zk_back_resume">Zpět do zkoušky</string>
     <string name="zk_back_new_title">ZKOUŠKA SKONČILA</string>

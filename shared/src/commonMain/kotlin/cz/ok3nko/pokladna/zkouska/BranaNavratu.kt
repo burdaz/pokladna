@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -26,6 +27,9 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.ok3nko.pokladna.cas.platformniKontext
+import cz.ok3nko.pokladna.jadro.CtenaPokladna
+import cz.ok3nko.pokladna.jadro.StavJadra
+import cz.ok3nko.pokladna.jadro.ZdrojJadra
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.start_loading
 import cz.ok3nko.pokladna.resources.zk_back_live
@@ -38,18 +42,16 @@ import cz.ok3nko.pokladna.resources.zk_back_not_started
 import cz.ok3nko.pokladna.resources.zk_back_resume
 import cz.ok3nko.pokladna.resources.zk_back_text
 import cz.ok3nko.pokladna.resources.zk_back_title
-import cz.ok3nko.pokladna.start.StartStav
-import cz.ok3nko.pokladna.start.StartViewModel
 import cz.ok3nko.pokladna.ui.components.PlnaAkce
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
-import org.koin.compose.viewmodel.koinViewModel
 
 /** Co ukáže kořen ostré části po návratu ze zkoušky. */
 enum class Brana {
@@ -66,19 +68,32 @@ enum class Brana {
 
 /**
  * Rozhodnutí brány (docs/45 kap. 3.5). Ostrou navigaci pustí jen výslovné „značka není“; chyba evidence přechodovou
- * obrazovku neskryje.
+ * obrazovku neskryje. [zalozena] = ostrá pokladna existuje, čerstvě zjištěno při každém návratu
+ * ([ostraPokladnaZalozena]); `null` = ještě se zjišťuje.
  */
-fun brana(znacka: StavZnacky, start: StartStav): Brana = when (znacka) {
+fun brana(znacka: StavZnacky, zalozena: Boolean?): Brana = when (znacka) {
     StavZnacky.NENI -> Brana.OTEVRENA
 
     StavZnacky.NEZJISTENO -> Brana.NACITAM
 
-    StavZnacky.JE -> when (start) {
-        StartStav.Nacitam -> Brana.NACITAM
-        StartStav.Onboarding -> Brana.NENASTAVENO
-        StartStav.Prodej, StartStav.BlokaceDb, is StartStav.Evidence -> Brana.PRECHOD
+    StavZnacky.JE -> when (zalozena) {
+        null -> Brana.NACITAM
+        false -> Brana.NENASTAVENO
+        true -> Brana.PRECHOD
     }
 }
+
+/**
+ * Existuje ostrá pokladna? Čte se pokaždé znovu (stav Startu se po založení pokladny nepřepočítá). Počká, až se
+ * evidence otevře; jen výslovné „není“ vrátí `false`, chyba evidence i nečitelná pokladna jsou `true` (přechodová
+ * obrazovka „teď jste v ostrém provozu“, ne „pokladna není nastavená“).
+ */
+internal suspend fun ostraPokladnaZalozena(zdroj: ZdrojJadra): Boolean =
+    when (val s = zdroj.stav.first { it != StavJadra.Neotevreno && it != StavJadra.Otevira }) {
+        is StavJadra.ZadnaDb -> false
+        is StavJadra.Otevreno -> s.jadro.pokladna() != CtenaPokladna.Zadna
+        else -> true
+    }
 
 /**
  * Kořen ostré části: dokud značka zkoušky existuje, [ostraCast] se **vůbec nesloží** (překryv by nezakryl dialogy,
@@ -86,7 +101,11 @@ fun brana(znacka: StavZnacky, start: StartStav): Brana = when (znacka) {
  * cyklu: značku ověřuje `onStart` Activity synchronně a první snímek už ji musí vidět.
  */
 @Composable
-fun BranaNavratu(prepinac: PrepinacZkousky = koinInject(), ostraCast: @Composable () -> Unit) {
+fun BranaNavratu(
+    prepinac: PrepinacZkousky = koinInject(),
+    zdroj: ZdrojJadra = koinInject(),
+    ostraCast: @Composable () -> Unit,
+) {
     if (!prepinac.dostupny) {
         ostraCast()
         return
@@ -99,7 +118,7 @@ fun BranaNavratu(prepinac: PrepinacZkousky = koinInject(), ostraCast: @Composabl
     }
     // až po odebrání ostré navigace z kompozice: její ViewModely nesmí přežít do další
     LaunchedEffect(Unit) { drzak.zahod() }
-    val start by koinViewModel<StartViewModel>().stav.collectAsState()
+    val zalozena by produceState<Boolean?>(null, zdroj) { value = ostraPokladnaZalozena(zdroj) }
     val nezacala by prepinac.nezacala.collectAsState()
     val scope = rememberCoroutineScope()
     val kontext = platformniKontext()
@@ -109,7 +128,7 @@ fun BranaNavratu(prepinac: PrepinacZkousky = koinInject(), ostraCast: @Composabl
             onZpetDoZkousky = { scope.launch { prepinac.otevri(nova = false, kontext = kontext) } },
         )
     }
-    when (val b = brana(znacka, start)) {
+    when (val b = brana(znacka, zalozena)) {
         Brana.OTEVRENA, Brana.NACITAM -> Text(
             stringResource(Res.string.start_loading),
             modifier = Modifier.safeDrawingPadding().padding(PokladnaTheme.rozmery.okraj),
@@ -122,6 +141,9 @@ fun BranaNavratu(prepinac: PrepinacZkousky = koinInject(), ostraCast: @Composabl
 /**
  * ViewModely ostré navigace ve vlastním úložišti, které přežije novou Activity, ale při zkoušce se zahodí. Jinak by
  * starý `ProdejViewModel` po návratu dál odebíral stav společné `ProdejRelace` a bral novému jeho výsledky.
+ *
+ * Úložiště nemá výchozí továrnu ani `SavedStateRegistry` Activity: ViewModel se `SavedStateHandle` patří jen do
+ * položky navigace (ta je má), ne přímo do ostré části mimo trasy. Platí jen v ostrém provozu na Androidu.
  */
 internal class DrzakOstreCasti : ViewModel() {
     var vlastnik: ViewModelStoreOwner by mutableStateOf(VlastnikVm())

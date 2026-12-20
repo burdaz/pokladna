@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.zkouska
 
+import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.ZdraviDb
@@ -9,6 +10,8 @@ import cz.ok3nko.pokladna.core.fronta.DuvodNeaktivity
 import cz.ok3nko.pokladna.core.fronta.StavFronty
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.core.testovani.JenProTesty
+import cz.ok3nko.pokladna.core.testovani.TestovaciTovarny
 import cz.ok3nko.pokladna.jadro.CtenaPokladna
 import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
@@ -33,7 +36,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** docs/45 kap. 3.5: kdy zkouška smí začít a co je o ostré evidenci nutné říct předem. */
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, JenProTesty::class)
 class VstupZkouskyTest {
     private class FakePrepinac : PrepinacZkousky {
         override val dostupny = true
@@ -235,7 +238,7 @@ class VstupZkouskyTest {
     @Test
     fun cekajiciTrzbyNebrani() = testVm {
         for (aktivita in listOf(AktivitaFronty.Necinna, AktivitaFronty.Bezi)) {
-            val s = sestava { fronta { copy(aktivni = aktivita, cekajici = 3, po24h = 1) } }
+            val s = sestava { fronta { copy(aktivni = aktivita, cekajici = 3) } }
             assertEquals(PosudekVstupu.Povoleno(zalozena = true, ceka = 3, neodesila = 0), s.posudek)
             s.zkusSpustit()
             assertEquals(1, s.prepinac.otevreni.size)
@@ -248,12 +251,47 @@ class VstupZkouskyTest {
         assertEquals(PosudekVstupu.Povoleno(zalozena = true, ceka = 3, neodesila = 2), s.posudek)
     }
 
+    /** Na co upozorňuje pruh ostrého Prodeje, na to musí upozornit i vstup (ne „odesílají se dál“). */
+    @Test
+    fun dlouhoCekajiciVaruji() = testVm {
+        val pripady = listOf<StavFronty.() -> StavFronty>(
+            { copy(cekajici = 3, po24h = 2) },
+            { copy(cekajici = 3, opakovana8 = 2) },
+            { copy(cekajici = 3, vBudoucnosti = 2, po24h = 2) },
+        )
+        pripady.forEachIndexed { i, zmen ->
+            val s = sestava { fronta { zmen() } }
+            assertEquals(PosudekVstupu.Povoleno(zalozena = true, ceka = 3, neodesila = 2), s.posudek, "$i")
+        }
+    }
+
+    @Test
+    fun odlozenaDbVarujeJenVProdukci() = testVm {
+        val odlozena = listOf(UpozorneniPriOtevreni.OdlozeneDb(listOf("x")))
+        val s = sestava {
+            prostredi = EetEnvironment.PRODUKCE
+            upozorneniFlow.value = odlozena
+        }
+        val p = assertIs<PosudekVstupu.Povoleno>(s.posudek)
+        assertTrue(p.odlozeneDb && p.varovat)
+    }
+
+    /** Co v ostré části zastaví prodej, to zakáže i zkoušku (zkouška nesmí nahradit nefunkční pokladnu). */
+    @Test
+    fun zastavenyProdejNepusti() = testVm {
+        val priprava = listOf<FakeJadro.() -> Unit>(
+            { rozhodnutiFlow.value = TestovaciTovarny.rozhodnutiZarizeni() },
+            { upozorneniFlow.value = listOf(UpozorneniPriOtevreni.TrezorNedostupny(1, blokuje = true)) },
+            { upozorneniFlow.value = listOf(UpozorneniPriOtevreni.ZnackaNezapsana(blokuje = true)) },
+            { fronta { copy(blokace = setOf(Blokace.PROSTREDI_NEPOVOLENO)) } },
+        ) + DuvodNeaktivity.entries.map { d -> { fronta { copy(aktivni = AktivitaFronty.Neaktivni(d)) } } }
+        priprava.forEach { sestava(priprav = it).overNepusti(ZakazVstupu.EvidenceNebezi) }
+    }
+
     @Test
     fun zastaveneOdesilaniVarujeNaVsechnyNeodeslane() = testVm {
-        val zastavene = Blokace.entries.map<_, StavFronty.() -> StavFronty> { b -> { copy(blokace = setOf(b)) } } +
-            DuvodNeaktivity.entries.map<_, StavFronty.() -> StavFronty> { d ->
-                { copy(aktivni = AktivitaFronty.Neaktivni(d)) }
-            }
+        val zastavene = (Blokace.entries - Blokace.PROSTREDI_NEPOVOLENO)
+            .map<_, StavFronty.() -> StavFronty> { b -> { copy(blokace = setOf(b)) } }
         zastavene.forEachIndexed { i, zastav ->
             val s = sestava { fronta { copy(cekajici = 3, odmitnute = 2).zastav() } }
             assertEquals(PosudekVstupu.Povoleno(zalozena = true, ceka = 0, neodesila = 5), s.posudek, "$i")

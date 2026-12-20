@@ -2,17 +2,24 @@ package cz.ok3nko.pokladna.zkouska
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.ZdraviDb
+import cz.ok3nko.pokladna.core.cas.StavCasu
 import cz.ok3nko.pokladna.core.fronta.AktivitaFronty
 import cz.ok3nko.pokladna.core.fronta.StavFronty
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.jadro.CtenaPokladna
 import cz.ok3nko.pokladna.jadro.Jadro
+import cz.ok3nko.pokladna.jadro.KartaProdeje
 import cz.ok3nko.pokladna.jadro.ProdejRelace
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.StavProdeje
+import cz.ok3nko.pokladna.jadro.VstupPripravenosti
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
+import cz.ok3nko.pokladna.jadro.cekajiciPres24h
+import cz.ok3nko.pokladna.jadro.odesilaniStoji
+import cz.ok3nko.pokladna.jadro.pripravenostProdeje
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,9 +58,18 @@ sealed interface PosudekVstupu {
 
     /**
      * [zalozena] = ostrá pokladna už existuje; [ceka] = ostré tržby, které se dál odesílají na pozadí; [neodesila] =
-     * ostré tržby, které se teď neodesílají (blokace fronty, odmítnuté).
+     * ostré tržby, které se neodesílají nebo čekají příliš dlouho (viz `posudFrontu`).
      */
-    data class Povoleno(val zalozena: Boolean, val ceka: Int = 0, val neodesila: Int = 0) : PosudekVstupu
+    data class Povoleno(
+        val zalozena: Boolean,
+        val ceka: Int = 0,
+        val neodesila: Int = 0,
+        /** PRODUKCE s odloženou DB: může obsahovat neodeslané tržby, které se zatím neodesílají. */
+        val odlozeneDb: Boolean = false,
+    ) : PosudekVstupu {
+        /** Ostrá evidence má problém, o kterém musí obsluha vědět před zkouškou ([Stav EET] / [Přesto vyzkoušet]). */
+        val varovat: Boolean get() = neodesila > 0 || odlozeneDb
+    }
 }
 
 /** Podklady posudku nad otevřenou ostrou DB. */
@@ -65,47 +81,75 @@ internal class PodkladyVstupu(
     val otevrenaQr: String?,
     val upozorneni: List<UpozorneniPriOtevreni>,
     val fronta: StavFronty,
+    val cas: StavCasu = StavCasu.NEOVERENO,
+    val rozhodnutiZarizeniCeka: Boolean = false,
+    /** Ostrá DB je PRODUKCE (odložené DB jsou pak kritické). */
+    val produkce: Boolean = false,
 )
 
-/** Posudek nad otevřenou DB; pořadí: evidence → rozdělaný prodej → QR → fronta. */
+/**
+ * Posudek nad otevřenou DB; pořadí: evidence → rozdělaný prodej → QR → fronta. „Evidence neběží“ znamená totéž co
+ * karta, která v ostré části zastaví prodej (`pripravenostProdeje`), a navíc zavřenou nebo chybnou frontu.
+ */
 internal fun posudVstup(p: PodkladyVstupu): PosudekVstupu {
-    val qr = p.otevrenaQr
+    zakazVstupu(p)?.let { return PosudekVstupu.Zakazano(it) }
     return when {
-        p.zdravi != ZdraviDb.OK || p.pokladna == CtenaPokladna.Nedostupna ->
-            PosudekVstupu.Zakazano(ZakazVstupu.EvidenceNebezi)
-
-        p.prodej is StavProdeje.Probiha || p.prodej is StavProdeje.Nejasny ->
-            PosudekVstupu.Zakazano(ZakazVstupu.ProdejNejasny)
-
-        qr == null -> PosudekVstupu.Zakazano(ZakazVstupu.QrNezjistena)
-
-        qr.isNotEmpty() -> PosudekVstupu.Zakazano(ZakazVstupu.OtevrenaQr(qr))
-
-        p.upozorneni.any(::jeNedoresenaQr) -> PosudekVstupu.Zakazano(ZakazVstupu.NedoresenaQr)
-
         p.pokladna == CtenaPokladna.Zadna -> PosudekVstupu.Povoleno(zalozena = false)
 
-        else -> posudFrontu(p.fronta)
+        // stav fronty není spočítaný: „nic nečeká“ by mohla být nepravda
+        !p.fronta.prepocteno -> PosudekVstupu.Zjistuji
+
+        kartaProdeje(p) != null -> PosudekVstupu.Zakazano(ZakazVstupu.EvidenceNebezi)
+
+        else -> posudFrontu(p.fronta, odlozeneDb = p.produkce && p.upozorneni.any(::jeOdlozenaDb))
     }
 }
 
-private fun posudFrontu(f: StavFronty): PosudekVstupu {
-    val zavrena = f.aktivni is AktivitaFronty.Neaktivni
+private fun zakazVstupu(p: PodkladyVstupu): ZakazVstupu? {
+    val qr = p.otevrenaQr
     return when {
-        // stav fronty není spočítaný: „nic nečeká“ by mohla být nepravda; zavřená fronta se už nespočítá
-        !f.prepocteno && zavrena -> PosudekVstupu.Zakazano(ZakazVstupu.EvidenceNebezi)
-
-        !f.prepocteno -> PosudekVstupu.Zjistuji
-
-        zavrena || f.blokace.isNotEmpty() ->
-            PosudekVstupu.Povoleno(zalozena = true, neodesila = f.odmitnute + f.cekajici)
-
-        else -> PosudekVstupu.Povoleno(zalozena = true, ceka = f.cekajici, neodesila = f.odmitnute)
+        p.zdravi != ZdraviDb.OK || p.pokladna == CtenaPokladna.Nedostupna -> ZakazVstupu.EvidenceNebezi
+        p.fronta.aktivni is AktivitaFronty.Neaktivni && p.pokladna != CtenaPokladna.Zadna -> ZakazVstupu.EvidenceNebezi
+        p.prodej is StavProdeje.Probiha || p.prodej is StavProdeje.Nejasny -> ZakazVstupu.ProdejNejasny
+        qr == null -> ZakazVstupu.QrNezjistena
+        qr.isNotEmpty() -> ZakazVstupu.OtevrenaQr(qr)
+        p.upozorneni.any(::jeNedoresenaQr) -> ZakazVstupu.NedoresenaQr
+        else -> null
     }
 }
+
+private fun jeOdlozenaDb(u: UpozorneniPriOtevreni) = u is UpozorneniPriOtevreni.OdlozeneDb
 
 private fun jeNedoresenaQr(u: UpozorneniPriOtevreni) =
     u is UpozorneniPriOtevreni.PropadlaQrPoRestartu || u is UpozorneniPriOtevreni.ZaplacenaQrPoObnove
+
+private fun kartaProdeje(p: PodkladyVstupu): KartaProdeje? = pripravenostProdeje(
+    VstupPripravenosti(
+        zdravi = p.zdravi,
+        rozhodnutiZarizeniCeka = p.rozhodnutiZarizeniCeka,
+        upozorneni = p.upozorneni,
+        cas = p.cas,
+        fronta = p.fronta,
+        pokladnaExistuje = true,
+        produkce = p.produkce,
+    ),
+).karta
+
+/**
+ * Čekající tržby, které se dál odesílají, zkoušku nebrzdí. Varuje se před každou, na kterou upozorňuje i ostrý Prodej:
+ * blokace nebo zavřená fronta (pak všechny čekající), odmítnuté, čekající přes 24 h, opakovaný kód 8 a čas
+ * v budoucnosti.
+ */
+private fun posudFrontu(f: StavFronty, odlozeneDb: Boolean): PosudekVstupu {
+    val stoji = f.odesilaniStoji()
+    val problem = f.odmitnute + if (stoji) f.cekajici else maxOf(f.cekajiciPres24h(), f.opakovana8, f.vBudoucnosti)
+    return PosudekVstupu.Povoleno(
+        zalozena = true,
+        ceka = if (stoji) 0 else f.cekajici,
+        neodesila = problem,
+        odlozeneDb = odlozeneDb,
+    )
+}
 
 data class VstupZkouskyUi(
     val posudek: PosudekVstupu = PosudekVstupu.Zjistuji,
@@ -140,7 +184,17 @@ class VstupZkouskyViewModel(
         if (j == null) {
             flowOf(Unit)
         } else {
-            combine(j.fronta.stav, j.zdravi, j.upozorneni, prodej.stav, prodej.zmenaRezervace) { a -> a.toList() }
+            combine(
+                listOf(
+                    j.fronta.stav,
+                    j.zdravi,
+                    j.upozorneni,
+                    j.cas,
+                    j.rozhodnutiZarizeni,
+                    prodej.stav,
+                    prodej.zmenaRezervace,
+                ),
+            ) { a -> a.toList() }
         }
     }
 
@@ -164,6 +218,9 @@ class VstupZkouskyViewModel(
                 otevrenaQr = (qr as? ProdejVysledek.Ok)?.let { it.hodnota?.poradCis.orEmpty() },
                 upozorneni = j.upozorneni.value,
                 fronta = j.fronta.stav.value,
+                cas = j.cas.value,
+                rozhodnutiZarizeniCeka = j.rozhodnutiZarizeni.value != null,
+                produkce = j.prostredi == EetEnvironment.PRODUKCE,
             ),
         )
     }

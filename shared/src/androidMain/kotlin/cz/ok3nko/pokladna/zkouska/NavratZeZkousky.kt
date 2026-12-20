@@ -21,7 +21,13 @@ object NavratZeZkousky {
 
     /** Výsledek ze `ZkusebniActivity`; jen text na přechodové obrazovce, cizí intent tím nic nezmění. */
     fun prijmiVysledek(intent: Intent?) {
-        if (intent?.getBooleanExtra(ZkusebniProces.EXTRA_NEZACALA, false) == true) prepinac()?.zkouskaNezacala()
+        // MainActivity je exportovaná: cizí Bundle s neznámou třídou nesmí start shodit (Android 12 rozbalí celý)
+        val nezacala = try {
+            intent?.getBooleanExtra(ZkusebniProces.EXTRA_NEZACALA, false) == true
+        } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: RuntimeException) {
+            false
+        }
+        if (nezacala) prepinac()?.zkouskaNezacala()
     }
 
     private fun prepinac(): PrepinacZkouskyOstry? =

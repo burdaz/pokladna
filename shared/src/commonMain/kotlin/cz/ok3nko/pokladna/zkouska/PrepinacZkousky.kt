@@ -1,9 +1,11 @@
 package cz.ok3nko.pokladna.zkouska
 
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 
 // Vstup do zkoušky a návrat do ostrého provozu v hlavním procesu (docs/45 kap. 3.5).
 
@@ -102,8 +104,9 @@ internal class PrepinacZkouskyOstry(private val operace: OperaceZkousky) : Prepi
     override suspend fun otevri(nova: Boolean, kontext: Any?): VysledekOtevreni {
         // druhé ťuknutí během otevírání
         if (!zamek.tryLock()) return VysledekOtevreni.NESPUSTENO
+        // zápis značky a spuštění patří k sobě: zrušení volajícího (ViewModel zaniká se zkouškou) je nerozdělí
         return try {
-            otevriPodZamkem(nova, kontext).also {
+            withContext(NonCancellable) { otevriPodZamkem(nova, kontext) }.also {
                 // pokračování se nepovedlo: přechodová obrazovka to řekne (vstup má vlastní hlášky)
                 if (it != VysledekOtevreni.OTEVRENA && stav.value == StavZnacky.JE) bezZacatku.value = true
             }
@@ -133,13 +136,19 @@ internal class PrepinacZkouskyOstry(private val operace: OperaceZkousky) : Prepi
     override suspend fun potvrdNavrat() {
         if (!zamek.tryLock()) return
         try {
+            withContext(NonCancellable) { potvrdPodZamkem() }
+        } finally {
+            zamek.unlock()
+        }
+    }
+
+    private suspend fun potvrdPodZamkem() {
+        run {
             // nejde-li proces ukončit, skončí sám: bez značky se zkouška po návratu do popředí neudrží
             operace.ukonciProces()
             potvrzenoBezSmazani = !operace.smazZnacku()
             bezZacatku.value = false
             stav.value = StavZnacky.NENI
-        } finally {
-            zamek.unlock()
         }
     }
 }

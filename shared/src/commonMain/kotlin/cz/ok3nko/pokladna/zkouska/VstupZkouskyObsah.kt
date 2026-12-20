@@ -40,6 +40,7 @@ import cz.ok3nko.pokladna.resources.zk_entry_blocked_evidence
 import cz.ok3nko.pokladna.resources.zk_entry_blocked_qr
 import cz.ok3nko.pokladna.resources.zk_entry_blocked_qr_unknown
 import cz.ok3nko.pokladna.resources.zk_entry_blocked_sale
+import cz.ok3nko.pokladna.resources.zk_entry_deferred_db
 import cz.ok3nko.pokladna.resources.zk_entry_err_marker
 import cz.ok3nko.pokladna.resources.zk_entry_err_process
 import cz.ok3nko.pokladna.resources.zk_entry_err_start
@@ -201,14 +202,13 @@ private fun Spusteni(
     if (p.ceka > 0) {
         StavovyPruh(UrovenStavu.INFO, pluralStringResource(Res.plurals.zk_entry_waiting, p.ceka, p.ceka))
     }
-    if (p.neodesila > 0) {
-        StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.zk_entry_stuck, p.neodesila))
-        PlnaAkce(stringResource(Res.string.zk_entry_open_eet), akce.onStavEet)
-    }
-    if (p.ceka > 0 || p.neodesila > 0) oznameni()
+    if (p.neodesila > 0) StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.zk_entry_stuck, p.neodesila))
+    if (p.odlozeneDb) StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.zk_entry_deferred_db))
+    if (p.varovat) PlnaAkce(stringResource(Res.string.zk_entry_open_eet), akce.onStavEet)
+    if (p.ceka > 0 || p.varovat) oznameni()
     Souhlas(ui.souhlas, akce.onSouhlas)
     ui.chyba?.let { StavovyPruh(UrovenStavu.CHYBA, stringResource(textChyby(it))) }
-    if (p.neodesila > 0) {
+    if (p.varovat) {
         SekundarniAkce(stringResource(Res.string.zk_entry_start_anyway), akce.onSpustit, enabled = ui.lzeSpustit)
     } else {
         PlnaAkce(stringResource(Res.string.zk_entry_start), akce.onSpustit, enabled = ui.lzeSpustit)

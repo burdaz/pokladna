@@ -53,7 +53,7 @@ Nová `ZkusebniActivity` (neexportovaná, `android:process=":zkouska"`). `Poklad
 
 - `Provoz` vzniká dál jen ve `vyhodnot`; `VstupyPojistky` přibude druh procesu. `MainActivity` při `ZKUSEBNI` a `ZkusebniActivity` při čemkoli jiném se hned ukončí.
 - Dnešní pravidlo jednoho procesu chrání ostrou DB, trezor a frontu, které mají zámky v paměti (`32` kap. 7.7). Zkušební proces je **neotevírá**, pravidlo pro ně platí dál. Kontrola za běhu dnes chybí (jen `PokladnaApplication.kt:20`), T1 ji musí přidat: trezor a `workManagerConfiguration` mimo hlavní proces odmítnou, PRODUKCI otevře jen `OSTRY`.
-- **Vlastní adresáře zkoušky:** DB v `noBackupFilesDir/zkouska` (ne v `pokladna` vedle ostré evidence), logy v `logs-zkouska`, úklid exportů logu se nespouští. Zkušební proces tak v adresáři ostré evidence nic nečte, nezakládá ani nemaže.
+- **Vlastní adresáře zkoušky:** DB v `noBackupFilesDir/zkouska` (ne v `pokladna` vedle ostré evidence), logy v `logs-zkouska`, úklid exportů logu se při startu nespouští (kopie starší 24 h ve společném `cacheDir` maže až otevření Exportu nebo sdílení logu v kterémkoli procesu, stejně jako v ostrém). Zkušební proces tak v adresáři ostré evidence nic nečte, nezakládá ani nemaže.
 - `ZkusebniActivity` běží **ve stejné úloze** nad `MainActivity`, bez vlastní `taskAffinity`, `launchMode` a `NEW_TASK`. Na tom stojí návrat po pádu, restartu telefonu i z oznámení.
 
 **Opravit jako první:** `jeLadici` dnes znamená „prostředí je PLAYGROUND“ (`OvereneProstredi.kt:40`). Zkouška by tak v release zapnula ladicí logy (`Start.kt:37`) a diagnostiku, která posílá na playground (`PokladnaNavHost.kt:283`). Nově `jeLadici = provoz == VYVOJ`, k tomu `jeZkusebni` a `jeTest` (= ne `OSTRY`).
@@ -170,10 +170,11 @@ V ostrém prvním nastavení se u otázky „Používali jste aplikaci dříve?�
 
 **Odchylky implementace T3 (20. 12. 2026):**
 
-- **[Uložit seznam]** otevře obrazovku Export (neúplný roční export, `40`), ne přímé uložení; po uložení se obsluha vrátí k dotazu.
+- **[Uložit seznam]** otevře obrazovku Export (neúplný roční export, `40`), ne přímé uložení; k dotazu se obsluha vrátí sama přes [Ukončit] v pruhu.
 - **Ostrá pokladna není založená:** místo přechodové obrazovky „ZKOUŠKA SKONČILA“ se ukáže obrazovka s volbami [Pokračovat ve zkoušce] / [Ukončit zkoušku a nastavit ostrou pokladnu]; dotaz na skutečné peníze je v jejím textu.
 - **ViewModely ostré části** se po zkoušce zahodí (`DrzakOstreCasti`), aby ostrá část po návratu nezačala se stavem z doby před zkouškou.
-- **Oznámení evidence** otevírají ostrou část s `FLAG_ACTIVITY_CLEAR_TOP or FLAG_ACTIVITY_SINGLE_TOP` (`NotifikaceEvidence.kt`); ověřeno na emulátoru 20. 12. 2026.
+- **Oznámení evidence** otevírají ostrou část s `FLAG_ACTIVITY_CLEAR_TOP or FLAG_ACTIVITY_SINGLE_TOP` (`NotifikaceEvidence.kt`); ověřeno na emulátoru 20. 12. 2026. Vědomá změna i mimo zkoušku: klepnutí zavře Activity nad ostrou částí ve stejné úloze (výběr `.p12`, sdílení), jejich výsledek se zruší, data ne.
+- **Vstup** posuzuje ostrou evidenci stejně jako karty a pruhy ostrého Prodeje (`pripravenostProdeje`): co zastaví prodej, zakáže zkoušku; zavřená nebo chybná fronta také; varuje se i před tržbami čekajícími přes 24 h, opakovaným kódem 8 a odloženou DB v PRODUKCI.
 
 ### 3.6 QR
 
@@ -243,7 +244,7 @@ Vstup do režimu se otevře až v posledním PR; vydání mezi nimi nic nezměn�
 
 | Riziko | Opatření |
 |---|---|
-| Prodejce prodává naostro ve zkoušce (§ 24); u ostré pokladny pravděpodobnější než u v2 | kap. 3.4, dočasnost; seznam prodejů umožní tržby zaevidovat dodatečně, pozdní evidenci ani riziko podle § 24 neodstraní. `dat_trzby` = čas zadání (náš výklad, obdoba `25` kap. 0.9) |
+| Prodejce prodává naostro ve zkoušce (§ 24); u ostré pokladny pravděpodobnější než u v2 | kap. 3.4, dočasnost; seznam prodejů umožní tržby zaevidovat dodatečně, pozdní evidenci ani riziko podle § 24 neodstraní. `dat_trzby` = čas zadání, protože skutečný čas aplikace zadat neumí; jde o pozdní evidenci s nepřesným údajem e), seznam slouží jako doklad skutečného času (náš výklad; obdoba `26` D5 „platba dorazí po zrušení QR“, ne `25` kap. 0.9, kde se čas stisku zná) |
 | Obsluha po návratu eviduje zkušební prodej naostro | přechodová obrazovka, bez které se ostrá navigace nesloží; omyl se opraví stornem bez zbytečného odkladu po zjištění (`03` kap. 2.3), odmítnutá tržba se nejdřív zařadí znovu |
 | Zkouška zůstane v paměti telefonu otevřená | konec po 30 minutách na pozadí, barvy a pruh, dialog před prvním prodejem každého dne |
 | Knihovny ve druhém procesu nepoběží | ověřit jako první krok T1; záloha varianta R |

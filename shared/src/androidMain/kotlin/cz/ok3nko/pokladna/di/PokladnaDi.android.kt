@@ -30,8 +30,10 @@ import cz.ok3nko.pokladna.prostredi.vstupyPojistky
 import cz.ok3nko.pokladna.prostredi.vyzadujHlavniProces
 import cz.ok3nko.pokladna.uctenka.PdfUctenky
 import cz.ok3nko.pokladna.uctenka.PdfUctenkyAndroid
+import cz.ok3nko.pokladna.zkouska.OperaceZkousky
 import cz.ok3nko.pokladna.zkouska.OperaceZkouskyAndroid
 import cz.ok3nko.pokladna.zkouska.PrepinacNedostupny
+import cz.ok3nko.pokladna.zkouska.PrepinacZkousky
 import cz.ok3nko.pokladna.zkouska.PrepinacZkouskyOstry
 import cz.ok3nko.pokladna.zkouska.ZkusebniProces
 import kotlinx.coroutines.CoroutineScope
@@ -156,11 +158,14 @@ internal fun platformaPozadi(app: Application, provoz: Provoz, logger: Logger? =
         },
         verzeAplikace = { verzeAplikace(app) },
         produkcePovolena = volba.produkcePovolena,
-        prepinacZkousky = when (provoz) {
-            Provoz.OSTRY -> PrepinacZkouskyOstry(OperaceZkouskyAndroid(app, logger))
-            Provoz.VYVOJ, Provoz.ZKUSEBNI -> PrepinacNedostupny
-        },
+        prepinacZkousky = prepinacProProvoz(provoz) { OperaceZkouskyAndroid(app, logger) },
     )
+}
+
+/** Zkoušku nabízí jen ostrý provoz (vývoj ani zkušební proces ne, docs/45 kap. 3.5). */
+internal fun prepinacProProvoz(provoz: Provoz, operace: () -> OperaceZkousky): PrepinacZkousky = when (provoz) {
+    Provoz.OSTRY -> PrepinacZkouskyOstry(operace())
+    Provoz.VYVOJ, Provoz.ZKUSEBNI -> PrepinacNedostupny
 }
 
 /** `versionCode` z PackageInfo (minSdk 31 → `longVersionCode`). Hází jen při chybě systému; volá se v `try` relace. */

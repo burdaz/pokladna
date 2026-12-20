@@ -1,8 +1,11 @@
 package cz.ok3nko.pokladna.zkouska
 
+import cz.ok3nko.pokladna.di.prepinacProProvoz
+import cz.ok3nko.pokladna.prostredi.Provoz
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
@@ -57,19 +60,16 @@ class PouzitiZkusebnichTextuTest {
         assertEquals(listOf("BranaNavratu { PokladnaNavHost() }"), vyskyty)
     }
 
-    /** Ostrou platformu na hostiteli složit nejde (WorkManager, `ProcessLifecycleOwner`), proto zdroj. */
+    /** Přepínač podle provozu; ostrou platformu na hostiteli složit nejde, napojení se proto čte ze zdroje. */
     @Test
     fun prepinacZkouskyDostaneJenOstryProvoz() {
+        val prepinace = Provoz.entries.associateWith { prepinacProProvoz(it) { FakeOperaceZkousky() } }
+        assertTrue(prepinace.getValue(Provoz.OSTRY) is PrepinacZkouskyOstry)
+        assertSame(PrepinacNedostupny, prepinace.getValue(Provoz.VYVOJ))
+        assertSame(PrepinacNedostupny, prepinace.getValue(Provoz.ZKUSEBNI))
+        // platforma bere přepínač právě odtud
         val di = File("src/androidMain/kotlin/cz/ok3nko/pokladna/di/PokladnaDi.android.kt").readText()
-        val volba = di.substringAfter("prepinacZkousky = when (provoz) {").substringBefore("}").lines()
-            .map { it.trim() }.filter { it.isNotEmpty() }
-        assertEquals(
-            listOf(
-                "Provoz.OSTRY -> PrepinacZkouskyOstry(OperaceZkouskyAndroid(app, logger))",
-                "Provoz.VYVOJ, Provoz.ZKUSEBNI -> PrepinacNedostupny",
-            ),
-            volba,
-        )
+        assertTrue("prepinacZkousky = prepinacProProvoz(provoz) {" in di)
     }
 
     private companion object {
