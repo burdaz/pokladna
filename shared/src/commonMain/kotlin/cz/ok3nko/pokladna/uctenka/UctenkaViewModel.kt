@@ -90,6 +90,7 @@ data class UctenkaUiState(
  * @param texty popisky účtenky z Compose resources (v testu pevné)
  * @param sdilej předání PDF do systémového sdílení
  */
+@Suppress("TooManyFunctions") // načtení, popis a PDF jsou tři kroky jednoho toku, každý s vlastními pomocnými funkcemi
 class UctenkaViewModel(
     private val trzbaId: Long,
     private val zdroj: ZdrojJadra,
@@ -179,27 +180,27 @@ class UctenkaViewModel(
             nastavFazi(FazeUctenky.CEKA_NA_DB)
             return
         }
+        if (nactiPodklad(j)) vydejNebo(j)
+    }
+
+    /** Načte číslo dokladu a prostředí z DB; při neúspěchu nastaví fázi a vrátí `false`. */
+    private suspend fun nactiPodklad(j: Jadro): Boolean {
         when (val d = j.historie.detail(id)) {
             is HistorieVysledek.Ok -> {
                 podklad = Podklad(d.hodnota.radek.poradCis, d.hodnota.prostredi)
                 stav.update { it.copy(test = d.hodnota.prostredi == EetEnvironment.PLAYGROUND) }
             }
 
-            HistorieVysledek.NeniTrzba -> {
-                nastavFazi(FazeUctenky.NENALEZENA)
-                return
-            }
+            HistorieVysledek.NeniTrzba -> nastavFazi(FazeUctenky.NENALEZENA)
 
-            HistorieVysledek.Zavreno -> {
-                nastavFazi(FazeUctenky.CEKA_NA_DB)
-                return
-            }
+            HistorieVysledek.Zavreno -> nastavFazi(FazeUctenky.CEKA_NA_DB)
 
-            is HistorieVysledek.DbNedostupna, is HistorieVysledek.Chyba -> {
-                nastavFazi(FazeUctenky.CHYBA)
-                return
-            }
+            is HistorieVysledek.DbNedostupna, is HistorieVysledek.Chyba -> nastavFazi(FazeUctenky.CHYBA)
         }
+        return podklad != null && stav.value.faze == FazeUctenky.NACITANI
+    }
+
+    private suspend fun vydejNebo(j: Jadro) {
         when (val n = j.uctenky.pripravit(id, texty())) {
             is VysledekUctenky.Ok -> {
                 val nahled = n.hodnota

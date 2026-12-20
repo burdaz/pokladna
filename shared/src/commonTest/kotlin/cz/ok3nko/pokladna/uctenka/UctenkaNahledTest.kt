@@ -27,7 +27,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-/** Náhled musí mít stejný obsah a pořadí jako PDF; EIČ se na účtenku nikdy netiskne (rozhodnutí autora 20. 12. 2026). */
+/** Náhled má stejný obsah a pořadí jako PDF; EIČ se na účtenku nikdy netiskne (rozhodnutí autora 20. 12. 2026). */
 class UctenkaNahledTest {
     private val eic = "CZ1234567890"
 
@@ -67,9 +67,9 @@ class UctenkaNahledTest {
             kanal: KanalUctenky,
             cas: Long,
             popis: String?,
-        ) = VysledekUctenky.Ok(v)
+        ): VysledekUctenky<Vydani> = VysledekUctenky.Ok(v)
 
-        override suspend fun nacti(trzba: TrzbaId) = VysledekUctenky.Ok(v)
+        override suspend fun nacti(trzba: TrzbaId): VysledekUctenky<Vydani> = VysledekUctenky.Ok(v)
     }
 
     private fun texty(radky: List<RadekVystupu>): List<String> = radky.flatMap {
