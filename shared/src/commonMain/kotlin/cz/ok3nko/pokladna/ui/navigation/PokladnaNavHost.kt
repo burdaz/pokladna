@@ -142,10 +142,9 @@ private fun PokladnaGraf(navController: NavHostController) {
             HlidacVstupuObnovy(VstupObnovy.OTAZKA, onStart = { navController.naStart() })
             ObnovaOtazkaObsah(
                 onObnovit = { navController.navigate(Obnova()) { launchSingleTop = true } },
+                // otázka zůstává v zásobníku: po omylem zvoleném „Začít znovu“ se na ni jde vrátit tlačítkem Zpět
                 onZacitZnovu = {
-                    navController.navigate(Onboarding(KrokOnboardingu.ODPOVEDNOST)) {
-                        popUpTo<ObnovaOtazka> { inclusive = true }
-                    }
+                    navController.navigate(Onboarding(KrokOnboardingu.ODPOVEDNOST)) { launchSingleTop = true }
                 },
             )
         }
