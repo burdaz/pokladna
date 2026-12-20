@@ -28,6 +28,7 @@ import cz.ok3nko.pokladna.core.prodej.RezervaceQr
 import cz.ok3nko.pokladna.core.prodej.TokenPotvrzeni
 import cz.ok3nko.pokladna.core.prodej.VarovaniProdeje
 import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
+import cz.ok3nko.pokladna.core.uctenka.UctenkyService
 import cz.ok3nko.pokladna.core.uzaverka.Uzaverky
 import cz.ok3nko.pokladna.core.zaloha.Zaloha
 import cz.ok3nko.pokladna.jadro.historie.HistorieCore
@@ -169,6 +170,9 @@ interface Jadro {
     /** Záloha dat pokladny (docs/41 kap. 6.4); rozhraní `core` se používá přímo. */
     val zaloha: Zaloha
 
+    /** Účtenka na žádost (docs/34 kap. 9.1); rozhraní `core` se používá přímo. */
+    val uctenky: UctenkyService
+
     /** Přečte uloženou pokladnu (`konfigurace.pokladna()`). */
     suspend fun pokladna(): CtenaPokladna
 
@@ -275,6 +279,7 @@ class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu, private val 
     override val uzaverky: Uzaverky get() = core.uzaverky
     override val export: Export get() = core.export
     override val zaloha: Zaloha get() = core.zaloha
+    override val uctenky: UctenkyService get() = core.uctenky
 
     override suspend fun pokladna(): CtenaPokladna = when (val p = core.konfigurace.pokladna()) {
         is ProdejVysledek.Ok -> p.hodnota?.let {

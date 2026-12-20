@@ -74,6 +74,13 @@ data class Historie(val chip: ChipHistorie = ChipHistorie.VSE)
 @Serializable
 data class HistorieDetail(val trzbaId: Long)
 
+/**
+ * Účtenka na žádost (U5, docs/34 kap. 9) z Potvrzení nebo z Detailu tržby; argument je jen id tržby, žádné údaje
+ * ani částky.
+ */
+@Serializable
+data class Uctenka(val trzbaId: Long)
+
 /** Uzávěrka směny a přehled dne (docs/40 kap. 3). */
 @Serializable
 data object Uzaverka

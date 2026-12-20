@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -45,7 +44,6 @@ import cz.ok3nko.pokladna.resources.confirm_new_sale
 import cz.ok3nko.pokladna.resources.confirm_new_sale_timer
 import cz.ok3nko.pokladna.resources.confirm_open_original
 import cz.ok3nko.pokladna.resources.confirm_receipt_no
-import cz.ok3nko.pokladna.resources.confirm_receipt_soon
 import cz.ok3nko.pokladna.resources.confirm_rejected_no_retry
 import cz.ok3nko.pokladna.resources.confirm_sold
 import cz.ok3nko.pokladna.resources.confirm_storno_title
@@ -54,6 +52,7 @@ import cz.ok3nko.pokladna.resources.confirm_vratka_reason_unavailable
 import cz.ok3nko.pokladna.resources.confirm_vratka_title
 import cz.ok3nko.pokladna.resources.confirm_warnings_unavailable
 import cz.ok3nko.pokladna.resources.eet_status_title
+import cz.ok3nko.pokladna.resources.receipt_action_open
 import cz.ok3nko.pokladna.resources.warn_before_min_date
 import cz.ok3nko.pokladna.resources.warn_before_min_date_playground
 import cz.ok3nko.pokladna.resources.warn_far_year
@@ -88,6 +87,8 @@ class PotvrzeniAkce(
     val onImportovatCertifikat: () -> Unit = {},
     /** Storno odmítnuté tržby: odkaz do Detailu původní tržby (varování `PuvodniOdmitnuta`); `null` = bez odkazu. */
     val onOtevritPuvodni: (() -> Unit)? = null,
+    /** „Účtenka“: otevře obrazovku účtenky na žádost; odpočet „Nový prodej“ se zastaví. */
+    val onUctenka: () -> Unit = {},
     /** Přišlo se z Uzávěrky (QR platba, storno): hlavní tlačítko se tam vrací, ne na nový prodej. */
     val zUzaverky: Boolean = false,
 ) {
@@ -154,9 +155,7 @@ fun PotvrzeniObsah(uiState: PotvrzeniUiState, akce: PotvrzeniAkce, modifier: Mod
                 StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.confirm_warnings_unavailable))
             }
             uiState.varovaniFs.forEach { StavovyPruh(UrovenStavu.INFO, textVarovaniFs(it.kod, it.text)) }
-            OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(Res.string.confirm_receipt_soon))
-            }
+            SekundarniAkce(stringResource(Res.string.receipt_action_open), akce.onUctenka)
         }
         PrimaryActionButton(
             text = textZavreni(uiState.zbyvaS, akce.zUzaverky),

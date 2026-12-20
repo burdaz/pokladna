@@ -17,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,7 +50,6 @@ import cz.ok3nko.pokladna.resources.confirm_eet_rejected_deadline
 import cz.ok3nko.pokladna.resources.confirm_lhuta_24h
 import cz.ok3nko.pokladna.resources.confirm_lhuta_48h
 import cz.ok3nko.pokladna.resources.confirm_lhuta_ok
-import cz.ok3nko.pokladna.resources.confirm_receipt_soon
 import cz.ok3nko.pokladna.resources.detail_action_retry
 import cz.ok3nko.pokladna.resources.detail_action_storno
 import cz.ok3nko.pokladna.resources.detail_action_storno_secondary
@@ -118,6 +116,7 @@ import cz.ok3nko.pokladna.resources.detail_transaction_id
 import cz.ok3nko.pokladna.resources.detail_vratka_label
 import cz.ok3nko.pokladna.resources.history_waiting_db
 import cz.ok3nko.pokladna.resources.queue_blocked_note
+import cz.ok3nko.pokladna.resources.receipt_action_open
 import cz.ok3nko.pokladna.resources.storno_rejected_title
 import cz.ok3nko.pokladna.ui.components.CastkaText
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
@@ -148,6 +147,8 @@ class DetailAkce(
     val onZaraditMisto: () -> Unit = {},
     /** Odkaz na jinou tržbu (původní prodej storna, storna prodeje). */
     val onDetail: (Long) -> Unit = {},
+    /** „Účtenka“: obrazovka účtenky na žádost. */
+    val onUctenka: () -> Unit = {},
 ) {
     companion object {
         val Zadne = DetailAkce({}, {}, {}, {}, {}, {}, {}, {})
@@ -549,12 +550,9 @@ private fun Akce(d: DetailTrzby, uiState: DetailUiState, akce: DetailAkce, povol
                     enabled = povoleno,
                 )
             }
+            SekundarniAkce(stringResource(Res.string.receipt_action_open), akce.onUctenka)
         } else {
-            OutlinedButton(
-                onClick = {},
-                enabled = false,
-                modifier = Modifier.fillMaxWidth().heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
-            ) { Text(stringResource(Res.string.confirm_receipt_soon)) }
+            SekundarniAkce(stringResource(Res.string.receipt_action_open), akce.onUctenka)
             if (storno) {
                 SekundarniAkce(stringResource(Res.string.detail_action_storno), akce.onStorno, enabled = povoleno)
             }

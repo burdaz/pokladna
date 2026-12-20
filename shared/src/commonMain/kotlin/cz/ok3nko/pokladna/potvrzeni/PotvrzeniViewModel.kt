@@ -171,6 +171,9 @@ class PotvrzeniViewModel(
     private val zbyva = MutableStateFlow<Int?>(null)
     private val zavrit = MutableStateFlow(false)
 
+    /** Obsluha otevřela účtenku: automatické zavření se už nespustí (potvrzená tržba ani košík se neztratí). */
+    private val odpocetZastaven = MutableStateFlow(false)
+
     private class Detail(
         val trzba: HotovaTrzba,
         val celkem: Halere?,
@@ -249,7 +252,8 @@ class PotvrzeniViewModel(
         }
         viewModelScope.launch {
             // auto-zavření: odpočet se restartuje při každé změně způsobilosti
-            combine(eet, detail) { e, d -> zpusobile(e, d) }.distinctUntilChanged().collectLatest { ok ->
+            val sezpusobilo = combine(eet, detail, odpocetZastaven) { e, d, stop -> !stop && zpusobile(e, d) }
+            sezpusobilo.distinctUntilChanged().collectLatest { ok ->
                 if (ok) {
                     for (s in AUTO_ZAVRENI_S downTo 1) {
                         zbyva.value = s
@@ -290,6 +294,11 @@ class PotvrzeniViewModel(
         // po restartu: karta „Poslední tržba“ → dohledané čtení; varování prodeje nejsou k dispozici
         val t = relace.nactiPosledni()?.takeIf { it.id.hodnota == trzbaId } ?: return null
         return Detail(t.copy(varovani = emptyList()), t.celkem, true)
+    }
+
+    /** Před otevřením účtenky: zastaví odpočet „Nový prodej“; tržba i stav prodeje zůstávají, nic nevzniká znovu. */
+    fun zastavOdpocet() {
+        odpocetZastaven.value = true
     }
 
     fun odeslatNyni() = rucne.odesliNyni()

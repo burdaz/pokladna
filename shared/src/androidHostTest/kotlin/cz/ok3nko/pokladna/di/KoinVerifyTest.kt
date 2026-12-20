@@ -19,6 +19,7 @@ import cz.ok3nko.pokladna.prostredi.OvereneProstredi
 import cz.ok3nko.pokladna.prostredi.StavStartu
 import cz.ok3nko.pokladna.prostredi.VstupyPojistky
 import cz.ok3nko.pokladna.prostredi.modulyGrafu
+import cz.ok3nko.pokladna.uctenka.PdfUctenky
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.module
 import org.koin.test.verify.verify
@@ -52,6 +53,7 @@ class KoinVerifyTest {
         PlanovacPozadi::class,
         UlozisteKlicu::class,
         SouboryExportu::class,
+        PdfUctenky::class,
         // dodá Koin z CreationExtras při `koinViewModel` (ExportViewModel)
         SavedStateHandle::class,
     )
