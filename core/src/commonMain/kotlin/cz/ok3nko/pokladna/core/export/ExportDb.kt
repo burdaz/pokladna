@@ -9,6 +9,7 @@ import cz.ok3nko.pokladna.core.db.DbZavrenaException
 import cz.ok3nko.pokladna.core.db.Export_dat
 import cz.ok3nko.pokladna.core.db.PokladnaDb
 import cz.ok3nko.pokladna.core.db.RezimDb
+import cz.ok3nko.pokladna.core.zaloha.ZaplacenaQr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
@@ -368,6 +369,11 @@ internal class ExportDb(private val core: PokladnaCore) :
         if (ciselnaRadaQueries.qrCekajiciVRoce(rok.toLong()).executeAsList().isNotEmpty()) {
             add(PrekazkaUplnosti.NEVYRIZENA_QR)
         }
+        // QR zaplacená před restartem řady a propadlá obnovou (`obnova.zaplacene_qr`): rok je v čísle `RR…`
+        val zaplacene = ZaplacenaQr.parsuj(konfiguraceQueries.nastaveni(ZaplacenaQr.KLIC).executeAsOneOrNull())
+        if (zaplacene.any { ROK_ZAKLAD + it.poradCis.substring(0, 2).toInt() == rok }) {
+            add(PrekazkaUplnosti.NEVYRIZENA_QR)
+        }
     }
 
     private fun info(e: Export_dat, zastaraly: Boolean) = ExportInfo(
@@ -406,7 +412,10 @@ internal class ExportDb(private val core: PokladnaCore) :
         private const val MIN_ROK = 2026
         private const val MAX_ROK = 2099
         private const val CHUNK = 64 * 1024
-        private const val KLIC_PRIPOMINKY = "pripominka_exportu."
+        internal const val KLIC_PRIPOMINKY = "pripominka_exportu."
+
+        /** Rok z prvních dvou číslic čísla dokladu `RR…` (2026–2099). */
+        private const val ROK_ZAKLAD = 2000
         private const val ODLOZENI_PRIPOMINKY_S = 14 * 86_400L
 
         /** 1. 1. [rok] 00:00 v Praze (leden = SEČ, UTC+1), epoch s. */

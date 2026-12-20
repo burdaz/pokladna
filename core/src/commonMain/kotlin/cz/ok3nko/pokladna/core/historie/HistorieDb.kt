@@ -98,6 +98,7 @@ internal class HistorieDb(private val core: PokladnaCore) : Historie {
                 varovani = pokusQueries.varovaniPokusu(p.id).executeAsList().map {
                     VarovaniFs(it.kod.toInt(), it.text)
                 },
+                umely = p.umely,
             )
         }
         val zbytek = if (prodej) Halere(r.celkem.hodnota + trzbaQueries.sumaStoren(id).executeAsOne()) else null

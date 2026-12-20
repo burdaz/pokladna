@@ -8,6 +8,7 @@ import cz.ok3nko.pokladna.core.RozhodnutiZarizeni
 import cz.ok3nko.pokladna.core.db.BranaDb
 import cz.ok3nko.pokladna.core.db.Odkladani
 import cz.ok3nko.pokladna.core.db.PokladnaDb
+import cz.ok3nko.pokladna.core.db.PripravaObnovy
 import cz.ok3nko.pokladna.core.db.ZapisDb
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.platform.BezpecnyTrezor
@@ -88,6 +89,9 @@ internal interface ZdrojDetekce {
     fun radyOd(rok: Int): List<Triple<Int, Int, Long>>
     fun nevyresenyKlon(): Boolean
     fun potlaceno(situace: String): Boolean
+
+    /** Čeká volba Z po obnově ze zálohy (`nastaveni` `obnova.ceka_volba`, docs/43 kap. 2.4). */
+    fun obnovaCeka(): Boolean = false
 }
 
 /** [ZdrojDetekce] nad [PokladnaDb]; čtení přes [BranaDb.hlidej] (CORRUPT → poškození). */
@@ -104,7 +108,13 @@ internal class ZdrojDetekceDb(private val db: PokladnaDb, private val brana: Bra
     override fun nevyresenyKlon(): Boolean = brana.hlidej { db.udalostQueries.nevyresenyKlon().executeAsOne() }
     override fun potlaceno(situace: String): Boolean =
         brana.hlidej { db.udalostQueries.rozhodnutiSituace(Situace.prefix(situace)).executeAsOne() > 0 }
+
+    override fun obnovaCeka(): Boolean =
+        brana.hlidej { db.konfiguraceQueries.nastaveni(PripravaObnovy.KLIC_CEKA_VOLBA).executeAsOneOrNull() != null }
 }
+
+/** `situace` rozhodnutí [DuvodRozhodnuti.OBNOVA]: konstantní, rozhodnutí nezávisí na žádném vstupu detekce. */
+internal const val SITUACE_OBNOVA = "0000000000000000"
 
 /**
  * Krok 7 otevření (docs/24 kap. 3): detekce klonu instalace a restartu řady. Zjistí jen důvod a `situace`;
@@ -125,9 +135,24 @@ internal class KrokZarizeni(
 ) {
     private val chyby = mutableListOf<Pair<OperaceTrezoru, Int>>()
 
-    fun proved(znacka: Trezor<String>, zalozeno: Boolean): VysledekKroku7 {
-        if (prostredi == EetEnvironment.PLAYGROUND) return playground(znacka)
+    /**
+     * PLAYGROUND (Z = 0, po obnově se nevolí: příznak `obnova.ceka_volba` se smaže při otevření) a obnova ze zálohy v
+     * PRODUKCI (vyhodnocuje se jako první, před značkou i trezorem: vždy nové Z, docs/43 kap. 2.4) mají vlastní
+     * výsledek; jinak `null` a běží běžná detekce.
+     */
+    private fun predDetekci(znacka: Trezor<String>): VysledekKroku7? {
+        if (prostredi == EetEnvironment.PLAYGROUND) {
+            if (zdroj.obnovaCeka()) {
+                zapis.zapisovaTransakce { konfiguraceQueries.smazatNastaveni(PripravaObnovy.KLIC_CEKA_VOLBA) }
+            }
+            return playground(znacka)
+        }
         chyby.clear()
+        return if (zdroj.obnovaCeka()) obnova(ted()) else null
+    }
+
+    fun proved(znacka: Trezor<String>, zalozeno: Boolean): VysledekKroku7 {
+        predDetekci(znacka)?.let { return it }
         val inst = zdroj.instalace()
         val ted = ted()
         val rok = rokZ(ted)
@@ -210,6 +235,7 @@ internal class KrokZarizeni(
      * @return důvod a `situace`, nebo `null` = rozhodnutí by nevzniklo (→ `Neaktualni`)
      */
     fun znovu(znacka: Trezor<String>, aktivniPred: String?, alias: Trezor<Boolean>?): Pair<DuvodRozhodnuti, String>? {
+        if (prostredi == EetEnvironment.PRODUKCE && zdroj.obnovaCeka()) return DuvodRozhodnuti.OBNOVA to SITUACE_OBNOVA
         val inst = zdroj.instalace()
         val ev = zdroj.evidencePrazdna()
         val z = zdroj.cisloZarizeni()
@@ -233,6 +259,20 @@ internal class KrokZarizeni(
         val inst = zdroj.instalace()
         if (prostredi == EetEnvironment.PLAYGROUND) return trezor.ulozZnackuInstalace(prostredi, inst).ok
         return zapisZnacku(inst, audit, ted())
+    }
+
+    /** Rozhodnutí [DuvodRozhodnuti.OBNOVA]: nezáleží na značce, aliasu ani trezoru; značka se zapíše až po volbě Z. */
+    private fun obnova(ted: Long): VysledekKroku7 {
+        val rozhodnuti = RozhodnutiZarizeni(
+            DuvodRozhodnuti.OBNOVA,
+            rokZ(ted),
+            zdroj.cisloZarizeni(),
+            emptyList(),
+            trezorNedostupny = false,
+            puvodniTelefonPovolen = false,
+            situace = SITUACE_OBNOVA,
+        )
+        return VysledekKroku7(rozhodnuti, null, StavZnacky.NEZJISTENO, uplny = true)
     }
 
     /** PG a `JEN_OVERENI` (docs/24 kap. 9): bez rozhodnutí a bez zápisu do DB, jen doplnit značku. */

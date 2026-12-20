@@ -9,6 +9,7 @@ import cz.ok3nko.pokladna.core.cas.OdhadFs
 import cz.ok3nko.pokladna.core.cas.PotvrzeniOdchylky
 import cz.ok3nko.pokladna.core.cas.VypocetCasu
 import cz.ok3nko.pokladna.core.db.PokladnaDb
+import cz.ok3nko.pokladna.core.db.PripravaObnovy
 import cz.ok3nko.pokladna.core.model.Pokladna
 import cz.ok3nko.pokladna.core.model.StavCisla
 import cz.ok3nko.pokladna.core.model.TypUdalosti
@@ -132,7 +133,7 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
      * [sestavData] = Data tržby (před zápisem čísla – `null` z ní = `NeplatnaData`, číslo se nespotřebuje).
      * Pořadí: zařízení → pokladna → hodiny → kontrola → `n` → (b) trezor → Data → řada, číslo.
      */
-    @Suppress("ReturnCount") // strážní podmínky v pořadí kap. 3.5, každá s vlastním výsledkem
+    @Suppress("ReturnCount", "CyclomaticComplexMethod") // strážní podmínky v pořadí kap. 3.5, každá s výsledkem
     fun PokladnaDb.prideleni(
         ucel: UcelCisla,
         kontrola: ((KontextProdeje) -> ProdejVysledek<Nothing>?)? = null,
@@ -154,6 +155,14 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
                 return Prideleni.Restart(r)
             }
         }
+        // řada (rok, Z) ještě neexistuje a Z je vyloučená obnovou ze zálohy (hodiny mohly být nevěrohodné při volbě Z):
+        // řadu nezakládat, číslo by se vydalo podruhé. Stejný výsledek jako (b) výše: `RESTART_RADY` vede k nové
+        // volbě Z (stejná transakce jako založení řady)
+        if (n == 1L && core.prostredi == EetEnvironment.PRODUKCE && jeVylouceneObnovou(k.rok, z)) {
+            val r = RozdilRady(k.rok, z, null, 1L)
+            AuditProdeje.restartZjisten(this, r, k.ted)
+            return Prideleni.Restart(r)
+        }
         val porad = formatPoradCis(k.rok, z, n)
         val data = sestavData?.let { it(k, porad) ?: return Prideleni.Odmitnuto(ProdejVysledek.NeplatnaData) }
         ciselnaRadaQueries.zalozitRadu(k.rok.toLong(), z.toLong())
@@ -172,6 +181,11 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
         val stav = if (core.prostredi == EetEnvironment.PRODUKCE) StavRady(k.rok, z, n) else null
         return Prideleni.Ok(porad, k, data, stav)
     }
+
+    /** Dvojice (rok, Z) je v `obnova.vylouceno` (starý telefon v ní mohl vydat čísla); jen čtení. */
+    private fun PokladnaDb.jeVylouceneObnovou(rok: Int, z: Int): Boolean =
+        konfiguraceQueries.nastaveni(PripravaObnovy.KLIC_VYLOUCENO).executeAsOneOrNull().orEmpty()
+            .split(',').any { it == "$rok:$z" }
 
     /**
      * Nejvyšší pořadí řady (rok, Z), které tato pokladna už mohla vydat: max(poslední v DB, maximum z trezoru – jen
@@ -242,7 +256,7 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
             val id = udalostQueries.posledniTypu(TypUdalosti.NEVEROHODNY_CAS).executeAsOne().id
             potvrzeno2a(PotvrzeniOdchylky(id, ted, o, spotrebovano = false)) // paměť až po commitu (volající)
         } else {
-            AuditProdeje.potvrzeniCasu(this, v.duvod, ted, s.idT, s.idC)
+            AuditProdeje.potvrzeniCasu(this, v.duvod, ted, s.idT, s.idC, v.mez)
         }
         return null
     }
@@ -306,6 +320,7 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
         }
         val stavy = if (!prod) emptyList() else cerstvy?.stavy ?: stavRady.stavy
         val rok = PragueTime.rok(ted)
+        val rokPotvrzen = udalostQueries.posledniPotvrzeniRokuObsluhou().executeAsOneOrNull()
         return VstupyHodin(
             prostredi = core.prostredi,
             posledniCasDb = casDb,
@@ -318,6 +333,9 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
             evidencePrazdna = ciselnaRadaQueries.evidencePrazdna().executeAsOne(),
             odhadFs = cas?.odhad,
             potvrzeniOdchylky = cas?.potvrzeni,
+            poObnove = udalostQueries.idPosledniObnovy().executeAsOne() > 0L,
+            rokPotvrzenObsluhou = rokPotvrzen != null,
+            rokPotvrzenDo = rokPotvrzen?.let { MEZ.find(it.detail.orEmpty())?.groupValues?.get(1)?.toIntOrNull() },
         )
     }
 
@@ -356,7 +374,9 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
 
     /** Rok odložených DB: poslední volba Z v běhu a `rokOdl` z auditu volby (oponent 20). */
     private fun PokladnaDb.rokOdlozenych(rok: Int): Int? {
-        val zAuditu = udalostQueries.auditVolbyOd(0).executeAsList().mapNotNull { a ->
+        // `rokOdl` z auditů před poslední obnovou ze zálohy se nebere (id, ne čas): patří starému telefonu
+        val poObnove = udalostQueries.idPosledniObnovy().executeAsOne()
+        val zAuditu = udalostQueries.auditVolbyOd(0).executeAsList().filter { it.id > poObnove }.mapNotNull { a ->
             a.detail?.split(';')?.firstOrNull { it.startsWith(ROK_ODL) }?.removePrefix(ROK_ODL)?.toIntOrNull()
         }
         // filtr ≤ rok(teď) + 1 na KAŽDOU hodnotu před max (D2): vadný rokOdl nesmí skrýt platný rok
@@ -381,6 +401,9 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
 
     companion object {
         const val MAX_PORADI = 9_999_999L
+
+        /** `mez=<rok>` v detailu potvrzení odlehlého roku. */
+        private val MEZ = Regex(";mez=([0-9]{4})")
 
         /** P2 A: platnost tokenu potvrzení. */
         const val OKNO_TOKENU_S = 600L

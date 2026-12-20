@@ -578,7 +578,7 @@ Karty v1 nejsou (`06` 4.3). Spropitné a zaokrouhlení se neukládají zvlášť
 |---|---|---|---|
 | storno tržby z uzavřené směny | povoleno | povoleno | povoleno |
 | stav EET, doslání, znovuzařazení | nikdy nezamčeno | nezamčeno | nezamčeno |
-| oprava způsobu platby | v PR A zakázaná (`trzba_platba_oprava` bez podmínky, vyměnitelný); služba opravy později výměnou triggeru za variantu s auditem `OPRAVA_PLATBY` a zámkem uzávěrkou a ročním exportem | hned s auditem a zámkem | kdykoli s auditem, UI „změněno po uzávěrce“ |
+| oprava způsobu platby (pozn.: audit `OPRAVA_PLATBY` s prefixem `obnova;` z obnovy ze zálohy, `43` kap. 2.4, **není** oprávnění ke změně platby, jen vazba starého a nového čísla QR; výjimka z Q5, rozhodnuto autorem 19. 12. 2026, viz `25` Q5) | v PR A zakázaná (`trzba_platba_oprava` bez podmínky, vyměnitelný); služba opravy později výměnou triggeru za variantu s auditem `OPRAVA_PLATBY` a zámkem uzávěrkou a ročním exportem | hned s auditem a zámkem | kdykoli s auditem, UI „změněno po uzávěrce“ |
 
 **Požadavky na budoucí službu opravy** (`ke` D-1):
 
@@ -651,10 +651,10 @@ interface Uzaverky {
 | 18–20 | `celk_trzba_kc`, `hotove_kc`, `prevod_kc` | |
 | 21–23 | `eic_popl`, `id_jednotky`, `id_pokl` | z tržby (šestice párování FS) |
 | 24–27 | `stav_eet`, `pok`, `dat_prij`, `prijeti_po_s` | `prijeti_po_s` = `dat_prij − dat_trzby` |
-| 28–29 | `odchylka_casu_s`, `pocet_pokusu` | odchylka z prvního zaslání; pokusy bez `LOKALNI_CHYBA` |
-| 30–32 | `prvni_pokus_odesl`, `prvni_pokus_vysledek`, `prvni_pokus_blokovan` | doklad včasného prvního pokusu (`ke` Z-3, `04` 6.3): `dat_odesl` a `stav[:kód]` prvního pokusu s `prvni_zaslani = 1`; `blokovan` = 1, když má pokus `pri_blokaci = 1` nebo existuje `PRVNI_POKUS_BLOKOVAN("trzba=<id>;…")` |
+| 28–29 | `odchylka_casu_s`, `pocet_pokusu` | odchylka z prvního zaslání; pokusy bez `LOKALNI_CHYBA` a bez umělého pokusu z obnovy (`43` kap. 2.5) |
+| 30–32 | `prvni_pokus_odesl`, `prvni_pokus_vysledek`, `prvni_pokus_blokovan` | doklad včasného prvního pokusu (`ke` Z-3, `04` 6.3): `dat_odesl` a `stav[:kód]` prvního pokusu s `prvni_zaslani = 1`; `blokovan` = 1, když má pokus `pri_blokaci = 1` nebo existuje `PRVNI_POKUS_BLOKOVAN("trzba=<id>;…")`. Umělý pokus doplněný při obnově ze zálohy (`PRERUSENY_POKUS` s `zdroj=OBNOVA;umely=1`, `43` kap. 2.5): `prvni_pokus_odesl` prázdný, `prvni_pokus_vysledek` = `DOPLNENO_OBNOVOU` |
 | 33–35 | `prijato_uuid`, `prijato_dat_odesl`, `prijato_transaction_id` | pokus `PRIJATO` |
-| 36–37 | `posledni_vysledek`, `varovani_fs` | `ODMITNUTO:6`, `NEDORUCENO:TIMEOUT`; kódy `1\|6` |
+| 36–37 | `posledni_vysledek`, `varovani_fs` | `ODMITNUTO:6`, `NEDORUCENO:TIMEOUT`; kódy `1\|6`; je-li posledním ukončeným pokusem jen umělý pokus z obnovy (`43` kap. 2.5), `posledni_vysledek` = `DOPLNENO_OBNOVOU` (shodně s `prvni_pokus_vysledek`) |
 | 38–39 | `puvodni_porad_cis`, `duvod_bez_vazby` | storno |
 | 40 | `polozky` | `název množství × cena = celkem` oddělené ` \| `; v názvu `\` → `\\`, `\|` → `\|` (escapované) |
 | 41–46 | `cas_udalosti`, `z_puvodni`, `konec_stare_rady`, `prvni_nove_rady`, `duvod_udalosti`, `neuplne` | řádky událostí |

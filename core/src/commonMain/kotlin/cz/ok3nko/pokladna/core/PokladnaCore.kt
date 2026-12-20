@@ -18,6 +18,7 @@ import cz.ok3nko.pokladna.core.db.Odkladani
 import cz.ok3nko.pokladna.core.db.OtevrenaRezervace
 import cz.ok3nko.pokladna.core.db.OtevreniDb
 import cz.ok3nko.pokladna.core.db.PokladnaDb
+import cz.ok3nko.pokladna.core.db.PripravaObnovy
 import cz.ok3nko.pokladna.core.db.RegistrDb
 import cz.ok3nko.pokladna.core.db.RezimDb
 import cz.ok3nko.pokladna.core.db.SnimekZalohy
@@ -78,8 +79,10 @@ import cz.ok3nko.pokladna.core.uctenka.UctenkyService
 import cz.ok3nko.pokladna.core.uzaverka.Uzaverky
 import cz.ok3nko.pokladna.core.uzaverka.UzaverkyDb
 import cz.ok3nko.pokladna.core.vydani.EvidenceUctenekDb
+import cz.ok3nko.pokladna.core.zaloha.VymenaDb
 import cz.ok3nko.pokladna.core.zaloha.Zaloha
 import cz.ok3nko.pokladna.core.zaloha.ZalohaDb
+import cz.ok3nko.pokladna.core.zaloha.ZaplacenaQr
 import cz.ok3nko.pokladna.core.zarizeni.CteniZ
 import cz.ok3nko.pokladna.core.zarizeni.CteniZarizeni
 import cz.ok3nko.pokladna.core.zarizeni.KrokZarizeni
@@ -221,6 +224,34 @@ class PokladnaCore internal constructor(
     suspend fun zvolZ(volba: VolbaZVysledek.Volba, z: Int, idPokl: String, odpovedi: OdpovediVolby): ZmenaZVysledek =
         volbaZ.zvolZ(volba, z, idPokl, odpovedi)
 
+    /** `obnova.vylouceno` (`rok:Z,…`) → nálezy; neplatné položky se ignorují (zapisuje ji jen obnova z náhledu). */
+    private fun obnovaVylouceno(): List<NalezZ> = brana.hlidej {
+        db.konfiguraceQueries.nastaveni(PripravaObnovy.KLIC_VYLOUCENO).executeAsOneOrNull().orEmpty()
+    }.split(',').mapNotNull { p ->
+        val rok = p.substringBefore(':', "").toIntOrNull()
+        val z = p.substringAfter(':', "").toIntOrNull()
+        if (rok != null && z != null && z in 1..9) NalezZ(z, rok, ZdrojZ.TREZOR) else null
+    }
+
+    /** Neúplnost platí v roce obnovy a v roce po něm (stejně jako vyloučená Z z posledních dvou let). */
+    private fun obnovaNeuplna(rokTed: Int?): Boolean {
+        val rokObnovy = brana.hlidej {
+            db.konfiguraceQueries.nastaveni(PripravaObnovy.KLIC_NEUPLNA).executeAsOneOrNull()
+        }?.toIntOrNull() ?: return false
+        return rokTed == null || rokTed <= rokObnovy + 1
+    }
+
+    /**
+     * QR zaplacené před restartem řady starého telefonu, které obnova nechala nezaevidované (docs/43 kap. 2.4):
+     * číslo, částka a čas stisku. Přežijí pád po obnově i další obnovu; odebere je `ProdejService.zaevidujQrPoObnove`
+     * nebo `odmitniQrPoObnove` (v téže transakci jako tržba a audit).
+     */
+    suspend fun zaplaceneQrPoObnove(): List<ZaplacenaQr> = withContext(zapis.dispatcher) {
+        brana.operace {
+            ZaplacenaQr.parsuj(brana.hlidej { db.konfiguraceQueries.nastaveni(ZaplacenaQr.KLIC).executeAsOneOrNull() })
+        }
+    }
+
     private fun volbaPodZamkem(r: RozhodnutiZarizeni?, rucne: RucniVylouceni): VolbaZVysledek {
         // po zavri()/poškození: rozhodnutí už neplatí (op 4); PG Z nevolí (docs/24 kap. 9)
         val plati = prostredi == EetEnvironment.PRODUKCE && r === _rozhodnutiZarizeni.value &&
@@ -228,7 +259,7 @@ class PokladnaCore internal constructor(
         return if (plati) brana.operace { volbaVOperaci(r, rucne) } else VolbaZVysledek.Neaktualni
     }
 
-    @Suppress("CyclomaticComplexMethod") // čtení všech zdrojů volby v pořadí docs/24 kap. 5.1 (dříve v baseline)
+    @Suppress("CyclomaticComplexMethod", "LongMethod") // čtení všech zdrojů volby v pořadí docs/24 kap. 5.1
     private fun volbaVOperaci(r: RozhodnutiZarizeni?, rucne: RucniVylouceni): VolbaZVysledek {
         val generace = generaceVolby // před čtením: souběžně vyřešená volba token zneplatní
         val priznak = runCatching { odkladani.nactiPriznak() }.getOrNull() // jakýkoli stav (op N-V2)
@@ -242,9 +273,14 @@ class PokladnaCore internal constructor(
         }
         val hodinySeZmenily = r != null && r.rok != rokTed
         val nalezy = mutableListOf<NalezZ>()
+        // obnova ze zálohy: Z z trezoru starého telefonu (`trezor=` manifestu) jako nálezy z trezoru (docs/43 kap. 2.4)
+        // platí při každé další volbě Z (druhá změna po obnově, RESTART_RADY, třetí telefon), ne jen při důvodu OBNOVA
+        nalezy += obnovaVylouceno()
         val konceOdl = mutableMapOf<Pair<Int, Int>, Long>()
         val rokyOdl = mutableListOf<Int>()
         val neuplnost = mutableListOf<Neuplnost>()
+        // trezor starého telefonu byl při záloze nedostupný: vyloučení je neúplné, prodejce potvrdí výslovně
+        if (obnovaNeuplna(rokTed)) neuplnost += Neuplnost.TrezorNedostupny(0)
         val zdroj = ZdrojDetekceDb(db, brana)
         val vlastni = PrepocetVolby.nalezyVlastniDb(zdroj, rok)
         val stavy = trezor.stavyRady(prostredi)
@@ -846,7 +882,7 @@ class PokladnaCore internal constructor(
         val odlozene = odkladani.odlozene()
         val qr = brana.hlidej { db.ciselnaRadaQueries.otevrenaRezervace().executeAsList() }
         val opakovane = brana.hlidej { pocetNepotvrzenychVOkne(db, ted()) } >= OPAKOVANI_POCET
-        val propadle = propadleQrPoRestartu()
+        val propadle = propadleQrPoRestartu() + zaplaceneQrPoObnoveUpozorneni()
         val trvala = buildList {
             if (odlozene.isNotEmpty()) add(UpozorneniPriOtevreni.OdlozeneDb(odlozene))
             addAll(upozorneniZarizeni())
@@ -870,10 +906,19 @@ class PokladnaCore internal constructor(
         brana.hlidej { db.ciselnaRadaQueries.propadleQrCekajici().executeAsList() }
             .map { UpozorneniPriOtevreni.PropadlaQrPoRestartu(it.porad_cis, it.pridelen, it.castka_qr, it.celkem) }
 
-    /** Přepočet `PropadlaQrPoRestartu` po zaevidování nebo odmítnutí (na `zapis.dispatcher`, Q4 A). */
+    /** Nevyřízené QR zaplacené před restartem řady a propadlé obnovou (`obnova.zaplacene_qr`, docs/43 kap. 2.4). */
+    private fun zaplaceneQrPoObnoveUpozorneni(): List<UpozorneniPriOtevreni.ZaplacenaQrPoObnove> =
+        ZaplacenaQr.parsuj(brana.hlidej { db.konfiguraceQueries.nastaveni(ZaplacenaQr.KLIC).executeAsOneOrNull() })
+            .map { UpozorneniPriOtevreni.ZaplacenaQrPoObnove(it.poradCis, it.castka, it.cas) }
+
+    /** Přepočet `PropadlaQrPoRestartu` a `ZaplacenaQrPoObnove` po zaevidování nebo odmítnutí (`zapis.dispatcher`). */
     internal fun prepocitejPropadleQr() {
-        val nove = propadleQrPoRestartu()
-        _upozorneni.update { l -> l.filterNot { it is UpozorneniPriOtevreni.PropadlaQrPoRestartu } + nove }
+        val nove = propadleQrPoRestartu() + zaplaceneQrPoObnoveUpozorneni()
+        _upozorneni.update { l ->
+            l.filterNot {
+                it is UpozorneniPriOtevreni.PropadlaQrPoRestartu || it is UpozorneniPriOtevreni.ZaplacenaQrPoObnove
+            } + nove
+        }
     }
 
     /** Přepočet `NedokoncenaQr` po dokončení nebo zrušení rezervace (na `zapis.dispatcher`, kap. 5.3). */
@@ -996,7 +1041,15 @@ class PokladnaCore internal constructor(
                         c.zavriPodZamkem() // POSKOZENA/ZAVRENA → znovu od kroku 1 (op V1, bz N-f)
                         z.instance = null
                     }
-                    OtevreniDb(p, z, haky).proved().also { if (it is OtevreniVysledek.Ok) z.instance = it.core }
+                    OtevreniDb(p, z, haky).proved().also {
+                        if (it is OtevreniVysledek.Ok) {
+                            z.instance = it.core
+                            // odsunuté prázdné DB po obnově se mažou při dalším úspěšném otevření, ne z UI
+                            runCatching { VymenaDb(p.uloziste, p.prostredi).uklidPredObnovou() }.onFailure { e ->
+                                p.logger?.w { "Úklid pred-obnovou selhal: ${e::class.simpleName}" }
+                            }
+                        }
+                    }
                 }
             }
         }

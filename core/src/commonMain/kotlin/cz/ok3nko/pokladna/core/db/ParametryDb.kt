@@ -102,6 +102,21 @@ internal class SouborDb(val prostredi: EetEnvironment) {
             NazevSouboru.Smazatelny.ObnovaTmp.zeSouboruDb("$nazev.obnova.tmp$it")
         }
 
+    /** `pokladna-<p>.db.pred-obnovou-<čas>[-n]` (n ≥ 2 při kolizi). */
+    fun predObnovou(cas: Long, n: Int): NazevSouboru.Smazatelny.PredObnovou {
+        require(cas in 0..MAX_CAS && n in 1..MAX_N) { "Neplatný název odsunuté DB" }
+        return NazevSouboru.Smazatelny.PredObnovou.zeSouboruDb("$nazev.pred-obnovou-$cas${pripona(n)}")
+    }
+
+    /** Odsunutá DB [t] a její pomocné soubory (`-journal`, `-wal`, `-shm`) v pořadí odsunu: pomocné, DB nakonec. */
+    fun predObnovouVse(t: NazevSouboru.Smazatelny.PredObnovou): List<NazevSouboru.Smazatelny.PredObnovou> =
+        POMOCNE.map { NazevSouboru.Smazatelny.PredObnovou.zeSouboruDb(t.nazev + it) } + t
+
+    /** Všechny odsunuté DB tohoto prostředí z výpisu adresáře (včetně pomocných souborů). */
+    fun predObnovouZVypisu(nazvy: Collection<String>): List<NazevSouboru.Smazatelny.PredObnovou> = nazvy
+        .filter { it.startsWith("$nazev.pred-obnovou-") }
+        .mapNotNull { runCatching { NazevSouboru.Smazatelny.PredObnovou.zeSouboruDb(it) }.getOrNull() }
+
     /** Snímek zálohy a jeho `-journal`, `-wal`, `-shm` (úklid zbytku po pádu, docs/41 kap. 3.3). */
     val snimekZalohyVse: List<NazevSouboru.Smazatelny.SnimekZalohy>
         get() = listOf(snimekZalohy) + POMOCNE.map {
@@ -235,6 +250,13 @@ internal sealed class NazevSouboru(val nazev: String) {
             }
         }
 
+        /** Odsunutá prázdná DB před obnovou (docs/43 kap. 2.6) nebo její `-journal`, `-wal`, `-shm`. */
+        class PredObnovou private constructor(nazev: String) : Smazatelny(nazev, PRED_OBNOVOU) {
+            internal companion object {
+                fun zeSouboruDb(nazev: String) = PredObnovou(nazev)
+            }
+        }
+
         class NeshodaSchematu private constructor(nazev: String) : Cteny(nazev, NESHODA) {
             internal companion object {
                 fun zeSouboruDb(nazev: String) = NeshodaSchematu(nazev)
@@ -282,6 +304,11 @@ internal sealed class NazevSouboru(val nazev: String) {
             val PRIZNAK_TMP = Regex("""^pokladna-(?:playground|produkce)\.poskozena\.tmp$""")
             val OBNOVA_TMP =
                 Regex("""^pokladna-(?:playground|produkce)\.db\.obnova\.tmp(?:-journal|-wal|-shm)?$""")
+            val PRED_OBNOVOU =
+                Regex(
+                    """^pokladna-(?:playground|produkce)\.db\.pred-obnovou-""" +
+                        """\d{1,12}(?:-\d{1,4})?(?:-journal|-wal|-shm)?$""",
+                )
             val SNIMEK_ZALOHY =
                 Regex("""^pokladna-(?:playground|produkce)\.db\.zaloha\.tmp(?:-journal|-wal|-shm)?$""")
             val SNIMEK_TMP =

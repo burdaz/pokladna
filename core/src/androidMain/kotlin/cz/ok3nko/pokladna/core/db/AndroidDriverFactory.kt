@@ -48,7 +48,13 @@ import java.io.File
 internal class AndroidDriverFactory(private val context: Context, private val adresar: File) : DriverFactory {
     override val soubory: SouboryDb = SouboryDbFile(adresar)
 
-    override fun otevri(soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit): SqlDriver {
+    override fun otevri(soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit): SqlDriver =
+        otevriNazev(soubor.nazev, sprava, priPoskozeni)
+
+    override fun otevriObnovu(soubor: SouborDb, sprava: SpravaSchematu, priPoskozeni: () -> Unit): SqlDriver =
+        otevriNazev(soubor.obnovaTmp.nazev, sprava, priPoskozeni)
+
+    private fun otevriNazev(nazev: String, sprava: SpravaSchematu, priPoskozeni: () -> Unit): SqlDriver {
         val cb = object : SupportSQLiteOpenHelper.Callback(sprava.verze.toInt()) {
             override fun onConfigure(db: SupportSQLiteDatabase) {
                 db.setForeignKeyConstraintsEnabled(true)
@@ -83,7 +89,7 @@ internal class AndroidDriverFactory(private val context: Context, private val ad
             }
         }
         val cfg = SupportSQLiteOpenHelper.Configuration.builder(context)
-            .name(File(adresar, soubor.nazev).absolutePath)
+            .name(File(adresar, nazev).absolutePath)
             .callback(cb)
             .allowDataLossOnRecovery(false) // výslovně (O4)
             .build()
@@ -103,6 +109,27 @@ internal class AndroidDriverFactory(private val context: Context, private val ad
         for (sql in listOf("PRAGMA foreign_keys=ON", "PRAGMA synchronous=FULL", "PRAGMA recursive_triggers=ON")) {
             db.execPerConnectionSQL(sql, null)
         }
+    }
+
+    /**
+     * Dočasná kopie obnovy běží ve WAL s poolem spojení, takže `PRAGMA journal_mode` přes dotaz skončí
+     * `SQLiteDatabaseLockedException` (ověřeno na API 31). Kontrolní bod se čte na primárním spojení a žurnál přepne
+     * framework (`disableWriteAheadLogging` zavře ostatní spojení a vrátí výchozí režim); výsledný režim se ověří.
+     * Pragmy z [obnovPragmy] (`synchronous`, `recursive_triggers`, `foreign_keys`) zůstávají v platnosti: jsou uložené
+     * pro všechna spojení (`execPerConnectionSQL`, `onConfigure`) a po přenastavení spojení se znovu provedou.
+     */
+    override fun vratZurnalDoZakladu(driver: SqlDriver) {
+        val db = (driver as AndroidDriverSHelperem).helper.writableDatabase
+        db.query("PRAGMA wal_checkpoint(TRUNCATE)").use { c ->
+            check(c.moveToFirst() && c.getLong(0) == 0L) { "Příprava obnovy: kontrolní bod nedoběhl" }
+        }
+        db.disableWriteAheadLogging()
+        // výchozí režim frameworku se liší podle API a výrobce (truncate, persist): `persist` by nechal neprázdný
+        // `-journal` a výměna by se pokaždé zastavila, proto výslovně `delete` (zbylo jediné spojení, nic ho nedrží)
+        val rezim = db.query("PRAGMA journal_mode=DELETE").use { c ->
+            if (c.moveToFirst()) c.getString(0).lowercase() else ""
+        }
+        check(rezim == "delete") { "Příprava obnovy: žurnál $rezim" }
     }
 
     // onConfigure: na všech spojeních (execPerConnectionSQL), onOpen: ještě na primárním (S7, API 31 a 35)

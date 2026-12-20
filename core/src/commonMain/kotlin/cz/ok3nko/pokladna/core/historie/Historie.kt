@@ -144,6 +144,8 @@ data class PokusDetailu(
     val transactionId: String?,
     val zpravaFs: String?,
     val varovani: List<VarovaniFs>,
+    /** Pokus doplněný při obnově ze zálohy, neodesílaný (docs/43 kap. 2.5): UI „Doplněno při obnově, neodesláno.“ */
+    val umely: Boolean = false,
 )
 
 /**
