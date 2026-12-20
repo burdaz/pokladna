@@ -341,11 +341,18 @@ Stav po Z3b: `obnova.vylouceno` (jen PRODUKCE; `rok:Z` ze zálohy a Z pokladny z
 
 **Známé omezení Z3c (rozhodnuto 19. 12. 2026):** karta „Nastavit pokladnu“ na Prodeji (telefon bez pokladny, ale s DB) vede přímo na onboarding a **přeskočí otázku „Máte zálohu z předchozího telefonu?“**. Obnova je v tom případě dostupná z karty Záloha (Export a záloha), dokud v telefonu nejsou tržby.
 
-**Zbývá z průchodu Z3c (stav 19. 12. 2026, emulátor API 31, PLAYGROUND, `2c699d23`):**
+**Průchod Z3c na emulátoru (20. 12. 2026, API 31, PLAYGROUND, po sloučení s 0.2.0): hotovo.** Vadné soubory, náhled, obnova, zabití aplikace v náhledu, hned po [Obnovit] i na výsledku, rozdělaná QR v záloze (číslo propadlo, v exportu `OBNOVA_ZALOHY`), obnova bez klíče certifikátu (pruh na Prodeji a ve Stavu EET, řádek v Nastavení), prodej bez klíče a jeho odeslání po importu `.p12`, navazující řada, export po obnově (`verify_export.py` OK), uzávěrka a záloha.
 
-1. **Hotovo:** vadné soubory, náhled, obnova, zabití v náhledu a na výsledku, navazující řada, import `.p12`, odeslání obnovené tržby s POK, uzávěrka a záloha z nabídky po ní.
-2. **Zbývá na emulátoru:** obnova zálohy s certifikátem bez klíče (pruh na Prodeji a ve Stavu EET, řádek v Nastavení), vypnutí aplikace uprostřed výměny dat, export po obnově, zaplacená QR a změna IBAN v náhledu; PRODUKCI (nové Z) kryje jen test.
-3. **Zbývá potom:** postup pro obnovu mezi dvěma telefony v TEST Pokladně (provede autor, podmínka ostrého provozu), věta o obnově do `PRIVACY.md`, sloučení s `main`, závěrečné sady a text PR.
+**Jen testy, ručně ne:** PRODUKCE (nové číslo zařízení), karta zaplacené QR po obnově, změna IBAN v náhledu, pád přesně mezi kroky výměny (`ObnovaPadyTest`, i na zařízení).
+
+**Zkouška na dvou telefonech (provede autor v TEST Pokladně, podmínka ostrého provozu):**
+
+1. Starý telefon (A): aspoň jeden prodej Hotově, jedno storno a jedna rozdělaná QR platba. Pak letadlový režim a ještě jeden prodej, aby v záloze byla neodeslaná tržba.
+2. A: Export a záloha → Uložit nebo poslat zálohu mimo telefon (A zůstává offline). Poznamenat poslední číslo dokladu.
+3. Nový telefon (B): stejná verze TEST Pokladny, první spuštění → [Obnovit ze zálohy]. Zkontrolovat údaje v náhledu a počet čekajících tržeb.
+4. B: po obnově pruh o chybějícím klíči; importovat testovací `.p12`. Čekající tržba se má odeslat sama a být v Historii přijatá.
+5. B: nový prodej má číslo hned za posledním číslem ze zálohy a je přijatý; uzávěrka a nová záloha projdou.
+6. A po zkoušce nepřipojovat a data TEST Pokladny smazat: tutéž tržbu by odeslal podruhé.
 
 ## 7. Rizika
 

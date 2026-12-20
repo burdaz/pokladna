@@ -178,7 +178,7 @@ Testovací QR obsahuje platný IBAN a `TEST` jen ve zprávě (`Spayd.kt:83–92`
 
 ### 3.7 Záloha a obnova
 
-Zkušební data se **nezálohují** a obnova je jen v ostrém procesu. PG zálohu produkce odmítá už podle `43` kap. 3.1. Zkouška se souborů `pokladna-produkce.*` nedotýká, rozdělaná obnova ji proto nijak neovlivní a naopak.
+Zkušební data se **nezálohují** a obnova je jen v ostrém procesu. (T3: ve zkušebním grafu zapojit `ObnovaPristupNepodporovana`; `obnovaModul` dnes obnovu nabízí každému grafu s povoleným prostředím.) PG zálohu produkce odmítá už podle `43` kap. 3.1. Zkouška se souborů `pokladna-produkce.*` nedotýká, rozdělaná obnova ji proto nijak neovlivní a naopak.
 
 ### 3.8 iOS (výhled)
 
