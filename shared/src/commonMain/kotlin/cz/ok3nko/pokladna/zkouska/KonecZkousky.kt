@@ -126,16 +126,19 @@ class KonecZkouskyViewModel(
     fun ukoncit() {
         if (ukoncuje) return
         ukoncuje = true
-        viewModelScope.launch {
+        // zavření jádra nejde zrušit (`NonCancellable`), proto běží zvlášť a limit platí jen pro čekání na něj
+        val zavreni = viewModelScope.launch {
             try {
-                withTimeoutOrNull(LIMIT_ZAVRENI_MS) { zavriEvidenci() }
+                zavriEvidenci()
             } catch (e: CancellationException) {
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
                 // proces se za okamžik ukončí; SQLite si při dalším otevření poradí sám
-            } finally {
-                konec.ukonci()
             }
+        }
+        viewModelScope.launch {
+            withTimeoutOrNull(LIMIT_ZAVRENI_MS) { zavreni.join() }
+            konec.ukonci()
         }
     }
 

@@ -57,6 +57,21 @@ class PouzitiZkusebnichTextuTest {
         assertEquals(listOf("BranaNavratu { PokladnaNavHost() }"), vyskyty)
     }
 
+    /** Ostrou platformu na hostiteli složit nejde (WorkManager, `ProcessLifecycleOwner`), proto zdroj. */
+    @Test
+    fun prepinacZkouskyDostaneJenOstryProvoz() {
+        val di = File("src/androidMain/kotlin/cz/ok3nko/pokladna/di/PokladnaDi.android.kt").readText()
+        val volba = di.substringAfter("prepinacZkousky = when (provoz) {").substringBefore("}").lines()
+            .map { it.trim() }.filter { it.isNotEmpty() }
+        assertEquals(
+            listOf(
+                "Provoz.OSTRY -> PrepinacZkouskyOstry(OperaceZkouskyAndroid(app, logger))",
+                "Provoz.VYVOJ, Provoz.ZKUSEBNI -> PrepinacNedostupny",
+            ),
+            volba,
+        )
+    }
+
     private companion object {
         val OSTRE_VETVE = listOf(
             "Komponenty.kt chip_idle",
@@ -72,6 +87,10 @@ class PouzitiZkusebnichTextuTest {
         val PODMINKY = listOf(
             "prodej/ProdejRoute.kt" to
                 "if (!zkusebni) { PruhKlicCertifikatu(onImportovatCertifikat) ZaplaceneQrKarty() }",
+            // každá cesta k prodeji jde přes připomínku „Tohle není ostrý provoz“ (docs/45 kap. 3.4)
+            "prodej/ProdejRoute.kt" to "onHotove = { brana.pust(viewModel::hotove) }",
+            "prodej/ProdejRoute.kt" to "onQr = { brana.pust(viewModel::qr) }",
+            "prodej/ProdejRoute.kt" to "onDokoncit = { cislo -> brana.pust { viewModel.dokonciQr(cislo) } }",
             "prodej/ProdejPruhy.kt" to "if (!LocalZkusebni.current) StavovyPruh(",
             "staveet/StavEetRoute.kt" to "if (zkusebni) null else rememberOznameni()",
             "staveet/StavEetRoute.kt" to "if (!zkusebni) PruhKlicCertifikatu(",

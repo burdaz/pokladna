@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -19,6 +20,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.ok3nko.pokladna.cas.platformniKontext
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.start_loading
@@ -81,11 +87,18 @@ fun brana(znacka: StavZnacky, start: StartStav): Brana = when (znacka) {
  */
 @Composable
 fun BranaNavratu(prepinac: PrepinacZkousky = koinInject(), ostraCast: @Composable () -> Unit) {
-    val znacka by prepinac.znacka.collectAsState()
-    if (znacka == StavZnacky.NENI) {
+    if (!prepinac.dostupny) {
         ostraCast()
         return
     }
+    val znacka by prepinac.znacka.collectAsState()
+    val drzak = viewModel { DrzakOstreCasti() }
+    if (znacka == StavZnacky.NENI) {
+        CompositionLocalProvider(LocalViewModelStoreOwner provides drzak.vlastnik, content = ostraCast)
+        return
+    }
+    // až po odebrání ostré navigace z kompozice: její ViewModely nesmí přežít do další
+    LaunchedEffect(Unit) { drzak.zahod() }
     val start by koinViewModel<StartViewModel>().stav.collectAsState()
     val nezacala by prepinac.nezacala.collectAsState()
     val scope = rememberCoroutineScope()
@@ -103,6 +116,26 @@ fun BranaNavratu(prepinac: PrepinacZkousky = koinInject(), ostraCast: @Composabl
         )
 
         Brana.PRECHOD, Brana.NENASTAVENO -> NavratObsah(b == Brana.PRECHOD, nezacala, akce)
+    }
+}
+
+/**
+ * ViewModely ostré navigace ve vlastním úložišti, které přežije novou Activity, ale při zkoušce se zahodí. Jinak by
+ * starý `ProdejViewModel` po návratu dál odebíral stav společné `ProdejRelace` a bral novému jeho výsledky.
+ */
+internal class DrzakOstreCasti : ViewModel() {
+    var vlastnik: ViewModelStoreOwner by mutableStateOf(VlastnikVm())
+        private set
+
+    fun zahod() {
+        vlastnik.viewModelStore.clear()
+        vlastnik = VlastnikVm()
+    }
+
+    override fun onCleared() = vlastnik.viewModelStore.clear()
+
+    private class VlastnikVm : ViewModelStoreOwner {
+        override val viewModelStore = ViewModelStore()
     }
 }
 
