@@ -36,14 +36,30 @@ class TrasyZkouskyTest {
     fun zadnaDostupnaTrasaNevedeNaVypnutou() {
         val primy = Regex("""navigate\((${vypnute.joinToString("|")})\b|naOpravuZTestu\(|naCertifikatPoUdajich\(""")
         val nalezy = dostupneBloky().flatMap { (trasa, blok) ->
-            // Start vypíná celé volání hned na začátku; ostatní mají podmínku na stejném řádku
+            // Start vypíná celou lambdu `onOnboarding` hned na začátku; ostatní mají podmínku na stejném řádku
             if (trasa == "Start") assertTrue(PODMINKA_STARTU in blok, "Start bez podmínky zkoušky")
-            val telo = if (trasa == "Start") blok.substringBefore(PODMINKA_STARTU) else blok
-            telo.lines()
+            val telo = if (trasa == "Start") {
+                blok.substringBefore(PODMINKA_STARTU) + "onProdej" + blok.substringAfter("onProdej")
+            } else {
+                blok
+            }
+            telo.replace(Regex("""navigate\(\s+"""), "navigate(").lines()
                 .filter { primy.containsMatchIn(it) && "if (!zkusebni)" !in it && "if (sestaveni.jeLadici)" !in it }
                 .map { "$trasa: ${it.trim()}" }
         }
         assertEquals(emptyList(), nalezy, "použij naTrasu(…, zkusebni)")
+    }
+
+    /** Výzva k importu certifikátu po obnově (`ObnovaHostitel`) je mimo graf tras a vede na Certifikat. */
+    @Test
+    fun hostitelObnovyJeJenMimoZkousku() {
+        val vetev = zdroj.substringAfter("fun PokladnaNavHost(").substringBefore("private fun PokladnaGraf(")
+        val zkouska = vetev.substringAfter("if (koinInject<SestaveniInfo>().jeZkusebni) {", "")
+            .substringBefore("} else {")
+        assertTrue("RozhodnutiZarizeniHost()" in zkouska, vetev)
+        assertTrue("ObnovaHostitel(" !in zkouska && "navigate(" !in zkouska, zkouska)
+        assertEquals(1, Regex("ObnovaHostitel\\(").findAll(vetev).count())
+        assertTrue("ObnovaHostitel(" in vetev.substringAfter("} else {"), vetev)
     }
 
     private companion object {

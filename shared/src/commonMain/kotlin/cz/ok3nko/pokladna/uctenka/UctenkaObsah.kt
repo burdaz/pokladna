@@ -19,18 +19,10 @@ import androidx.compose.ui.Modifier
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_try_again
 import cz.ok3nko.pokladna.resources.history_waiting_db
-import cz.ok3nko.pokladna.resources.receipt_screen_description_help
 import cz.ok3nko.pokladna.resources.receipt_screen_description_invalid
 import cz.ok3nko.pokladna.resources.receipt_screen_description_label
-import cz.ok3nko.pokladna.resources.receipt_screen_description_show
-import cz.ok3nko.pokladna.resources.receipt_screen_emergency
-import cz.ok3nko.pokladna.resources.receipt_screen_error_issue
-import cz.ok3nko.pokladna.resources.receipt_screen_error_limit
-import cz.ok3nko.pokladna.resources.receipt_screen_error_load
 import cz.ok3nko.pokladna.resources.receipt_screen_error_pdf
 import cz.ok3nko.pokladna.resources.receipt_screen_error_share
-import cz.ok3nko.pokladna.resources.receipt_screen_error_too_long
-import cz.ok3nko.pokladna.resources.receipt_screen_loading
 import cz.ok3nko.pokladna.resources.receipt_screen_next_copy
 import cz.ok3nko.pokladna.resources.receipt_screen_not_found
 import cz.ok3nko.pokladna.resources.receipt_screen_seller_missing
@@ -43,6 +35,7 @@ import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.LocalZkusebni
 import cz.ok3nko.pokladna.zkouska.MistoZkousky
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -70,15 +63,15 @@ fun UctenkaObsah(uiState: UctenkaUiState, akce: UctenkaAkce, modifier: Modifier 
     ) {
         ObrazovkaHlavicka(MistoZkousky.UCTENKA_NADPIS.text(), akce.onZpet)
         when (uiState.faze) {
-            FazeUctenky.NACITANI -> Text(stringResource(Res.string.receipt_screen_loading))
+            FazeUctenky.NACITANI -> Text(MistoZkousky.UCTENKA_NACITAM.text())
 
             FazeUctenky.CEKA_NA_DB -> ChybaSOpakovanim(Res.string.history_waiting_db, akce)
 
-            FazeUctenky.CHYBA -> ChybaSOpakovanim(Res.string.receipt_screen_error_load, akce)
+            FazeUctenky.CHYBA -> ChybaSOpakovanim(MistoZkousky.UCTENKA_CHYBA_NACTENI.klic(LocalZkusebni.current), akce)
 
             FazeUctenky.NENALEZENA -> Text(stringResource(Res.string.receipt_screen_not_found))
 
-            FazeUctenky.LIMIT -> Text(stringResource(Res.string.receipt_screen_error_limit))
+            FazeUctenky.LIMIT -> Text(MistoZkousky.UCTENKA_CHYBA_LIMIT.text())
 
             FazeUctenky.PRODEJCE_CHYBI -> {
                 StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.receipt_screen_seller_missing))
@@ -104,7 +97,7 @@ private fun Popis(uiState: UctenkaUiState, akce: UctenkaAkce) {
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
     ) {
-        Text(stringResource(Res.string.receipt_screen_description_help), style = MaterialTheme.typography.bodyLarge)
+        Text(MistoZkousky.UCTENKA_POPIS.text(), style = MaterialTheme.typography.bodyLarge)
         OutlinedTextField(
             value = uiState.popis,
             onValueChange = akce.onPopis,
@@ -120,7 +113,7 @@ private fun Popis(uiState: UctenkaUiState, akce: UctenkaAkce) {
             modifier = Modifier.fillMaxWidth(),
         )
         PrimaryActionButton(
-            text = stringResource(Res.string.receipt_screen_description_show),
+            text = MistoZkousky.UCTENKA_ZOBRAZIT.text(),
             onClick = akce.onZobraz,
             enabled = !uiState.bezi,
         )
@@ -135,11 +128,11 @@ private fun ColumnScope.Hotovo(uiState: UctenkaUiState, akce: UctenkaAkce) {
         verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
         if (uiState.nouzove) {
-            StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.receipt_screen_emergency))
+            StavovyPruh(UrovenStavu.VAROVANI, MistoZkousky.UCTENKA_NOUZOVE.text())
         }
         uiState.uctenka?.let { UctenkaNahled(it) }
     }
-    uiState.chybaVystupu?.let { StavovyPruh(UrovenStavu.CHYBA, stringResource(textChyby(it))) }
+    uiState.chybaVystupu?.let { StavovyPruh(UrovenStavu.CHYBA, stringResource(textChyby(it, LocalZkusebni.current))) }
     if (uiState.dalsiPdfJeKopie) {
         Text(stringResource(Res.string.receipt_screen_next_copy), style = MaterialTheme.typography.bodyMedium)
     }
@@ -150,10 +143,10 @@ private fun ColumnScope.Hotovo(uiState: UctenkaUiState, akce: UctenkaAkce) {
     )
 }
 
-private fun textChyby(c: ChybaVystupu) = when (c) {
-    ChybaVystupu.ZAPIS -> Res.string.receipt_screen_error_issue
-    ChybaVystupu.LIMIT -> Res.string.receipt_screen_error_limit
-    ChybaVystupu.PRILIS_DLOUHA -> Res.string.receipt_screen_error_too_long
+private fun textChyby(c: ChybaVystupu, zkusebni: Boolean) = when (c) {
+    ChybaVystupu.ZAPIS -> MistoZkousky.UCTENKA_CHYBA_VYDANI.klic(zkusebni)
+    ChybaVystupu.LIMIT -> MistoZkousky.UCTENKA_CHYBA_LIMIT.klic(zkusebni)
+    ChybaVystupu.PRILIS_DLOUHA -> MistoZkousky.UCTENKA_CHYBA_DLOUHA.klic(zkusebni)
     ChybaVystupu.PDF -> Res.string.receipt_screen_error_pdf
     ChybaVystupu.SDILENI -> Res.string.receipt_screen_error_share
 }

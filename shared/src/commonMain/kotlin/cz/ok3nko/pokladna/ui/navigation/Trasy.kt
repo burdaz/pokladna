@@ -3,8 +3,8 @@ package cz.ok3nko.pokladna.ui.navigation
 import cz.ok3nko.pokladna.historie.ChipHistorie
 import cz.ok3nko.pokladna.oaplikaci.DruhDokumentu
 import cz.ok3nko.pokladna.onboarding.KrokOnboardingu
-import kotlin.reflect.KClass
 import kotlinx.serialization.Serializable
+import kotlin.reflect.KClass
 
 // Typové trasy Navigation Compose. Do argumentů tras nikdy tajemství (hesla, klíče, .p12) – ukládají se do stavu.
 

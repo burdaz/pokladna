@@ -46,14 +46,27 @@ import cz.ok3nko.pokladna.resources.qr_test_banner
 import cz.ok3nko.pokladna.resources.receipt_action_open
 import cz.ok3nko.pokladna.resources.receipt_eet_pending
 import cz.ok3nko.pokladna.resources.receipt_number
+import cz.ok3nko.pokladna.resources.receipt_paid_cash
+import cz.ok3nko.pokladna.resources.receipt_paid_transfer
 import cz.ok3nko.pokladna.resources.receipt_pdf_title_test
 import cz.ok3nko.pokladna.resources.receipt_refund_to_document
+import cz.ok3nko.pokladna.resources.receipt_refunded_cash
+import cz.ok3nko.pokladna.resources.receipt_refunded_transfer
+import cz.ok3nko.pokladna.resources.receipt_screen_description_help
+import cz.ok3nko.pokladna.resources.receipt_screen_description_show
+import cz.ok3nko.pokladna.resources.receipt_screen_emergency
+import cz.ok3nko.pokladna.resources.receipt_screen_error_issue
+import cz.ok3nko.pokladna.resources.receipt_screen_error_limit
+import cz.ok3nko.pokladna.resources.receipt_screen_error_load
+import cz.ok3nko.pokladna.resources.receipt_screen_error_too_long
+import cz.ok3nko.pokladna.resources.receipt_screen_loading
 import cz.ok3nko.pokladna.resources.receipt_screen_title
 import cz.ok3nko.pokladna.resources.receipt_storno_of
 import cz.ok3nko.pokladna.resources.receipt_test_environment
 import cz.ok3nko.pokladna.resources.sale_cash
 import cz.ok3nko.pokladna.resources.sale_qr
 import cz.ok3nko.pokladna.resources.sale_saved_text
+import cz.ok3nko.pokladna.resources.sale_saved_title
 import cz.ok3nko.pokladna.resources.time_qr_note
 import cz.ok3nko.pokladna.resources.zk_chip
 import cz.ok3nko.pokladna.resources.zk_closure_confirm_note
@@ -93,12 +106,25 @@ import cz.ok3nko.pokladna.resources.zk_qr_save_title
 import cz.ok3nko.pokladna.resources.zk_receipt_banner
 import cz.ok3nko.pokladna.resources.zk_receipt_eet
 import cz.ok3nko.pokladna.resources.zk_receipt_number
+import cz.ok3nko.pokladna.resources.zk_receipt_paid_cash
+import cz.ok3nko.pokladna.resources.zk_receipt_paid_transfer
 import cz.ok3nko.pokladna.resources.zk_receipt_refund_to
+import cz.ok3nko.pokladna.resources.zk_receipt_refunded_cash
+import cz.ok3nko.pokladna.resources.zk_receipt_refunded_transfer
+import cz.ok3nko.pokladna.resources.zk_receipt_screen_description_help
+import cz.ok3nko.pokladna.resources.zk_receipt_screen_description_show
+import cz.ok3nko.pokladna.resources.zk_receipt_screen_emergency
+import cz.ok3nko.pokladna.resources.zk_receipt_screen_error_issue
+import cz.ok3nko.pokladna.resources.zk_receipt_screen_error_limit
+import cz.ok3nko.pokladna.resources.zk_receipt_screen_error_load
+import cz.ok3nko.pokladna.resources.zk_receipt_screen_error_too_long
+import cz.ok3nko.pokladna.resources.zk_receipt_screen_loading
 import cz.ok3nko.pokladna.resources.zk_receipt_storno_of
 import cz.ok3nko.pokladna.resources.zk_receipt_title
 import cz.ok3nko.pokladna.resources.zk_sale_cash
 import cz.ok3nko.pokladna.resources.zk_sale_qr
 import cz.ok3nko.pokladna.resources.zk_sale_saved_text
+import cz.ok3nko.pokladna.resources.zk_sale_saved_title
 import cz.ok3nko.pokladna.resources.zk_start_chyba
 import cz.ok3nko.pokladna.resources.zk_start_nadpis
 import cz.ok3nko.pokladna.resources.zk_time_qr_note
@@ -126,6 +152,7 @@ internal enum class MistoZkousky(val puvodni: StringResource, val zkusebni: Stri
     PRODEJ_QR(Res.string.sale_qr, Res.string.zk_sale_qr),
 
     /** Karta „Tržba uložena“ po obnoveném prodeji (kap. 3.3: obnovený prodej). */
+    PRODEJ_ULOZENO_NADPIS(Res.string.sale_saved_title, Res.string.zk_sale_saved_title),
     PRODEJ_ULOZENO(Res.string.sale_saved_text, Res.string.zk_sale_saved_text),
 
     /** Potvrzení: nadpis „Prodáno“ a řádek EET (kap. 3.3, 3.4). */
@@ -184,6 +211,18 @@ internal enum class MistoZkousky(val puvodni: StringResource, val zkusebni: Stri
     UCTENKA_STORNO(Res.string.receipt_storno_of, Res.string.zk_receipt_storno_of),
     UCTENKA_VRACENI(Res.string.receipt_refund_to_document, Res.string.zk_receipt_refund_to),
     UCTENKA_PDF_NAZEV(Res.string.receipt_pdf_title_test, Res.string.zk_receipt_title),
+    UCTENKA_ZAPLACENO_HOTOVE(Res.string.receipt_paid_cash, Res.string.zk_receipt_paid_cash),
+    UCTENKA_ZAPLACENO_QR(Res.string.receipt_paid_transfer, Res.string.zk_receipt_paid_transfer),
+    UCTENKA_VRACENO_HOTOVE(Res.string.receipt_refunded_cash, Res.string.zk_receipt_refunded_cash),
+    UCTENKA_VRACENO_QR(Res.string.receipt_refunded_transfer, Res.string.zk_receipt_refunded_transfer),
+    UCTENKA_NACITAM(Res.string.receipt_screen_loading, Res.string.zk_receipt_screen_loading),
+    UCTENKA_POPIS(Res.string.receipt_screen_description_help, Res.string.zk_receipt_screen_description_help),
+    UCTENKA_ZOBRAZIT(Res.string.receipt_screen_description_show, Res.string.zk_receipt_screen_description_show),
+    UCTENKA_NOUZOVE(Res.string.receipt_screen_emergency, Res.string.zk_receipt_screen_emergency),
+    UCTENKA_CHYBA_NACTENI(Res.string.receipt_screen_error_load, Res.string.zk_receipt_screen_error_load),
+    UCTENKA_CHYBA_LIMIT(Res.string.receipt_screen_error_limit, Res.string.zk_receipt_screen_error_limit),
+    UCTENKA_CHYBA_VYDANI(Res.string.receipt_screen_error_issue, Res.string.zk_receipt_screen_error_issue),
+    UCTENKA_CHYBA_DLOUHA(Res.string.receipt_screen_error_too_long, Res.string.zk_receipt_screen_error_too_long),
 
     /** Export: položka menu a nadpis bez zálohy (ve zkoušce není), pruh nahoře a věta o nepotvrzených tržbách roku. */
     EXPORT_MENU(Res.string.menu_export, Res.string.zk_export_title),

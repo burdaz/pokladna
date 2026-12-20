@@ -8,13 +8,9 @@ import cz.ok3nko.pokladna.resources.receipt_currency
 import cz.ok3nko.pokladna.resources.receipt_eet_pok
 import cz.ok3nko.pokladna.resources.receipt_goods
 import cz.ok3nko.pokladna.resources.receipt_non_vat_payer
-import cz.ok3nko.pokladna.resources.receipt_paid_cash
-import cz.ok3nko.pokladna.resources.receipt_paid_transfer
 import cz.ok3nko.pokladna.resources.receipt_pdf_title
 import cz.ok3nko.pokladna.resources.receipt_qr_payment_vs
 import cz.ok3nko.pokladna.resources.receipt_refund
-import cz.ok3nko.pokladna.resources.receipt_refunded_cash
-import cz.ok3nko.pokladna.resources.receipt_refunded_transfer
 import cz.ok3nko.pokladna.resources.receipt_register
 import cz.ok3nko.pokladna.resources.receipt_storno_refund
 import cz.ok3nko.pokladna.resources.receipt_taxpayer_id
@@ -26,6 +22,11 @@ import org.jetbrains.compose.resources.getString
 
 /** Čtení jednoho řetězce z Compose resources. */
 typealias CtecRetezcu = suspend (StringResource) -> String
+
+/** Texty účtenky podle provozu; dodává ho graf, aby test ověřil, že zkouška má zkušební znění. */
+internal class ZdrojTextuUctenky(val zkusebni: Boolean) {
+    suspend fun nacti(): TextyUctenky = nactiTextyUctenky(zkusebni)
+}
 
 /**
  * Popisky účtenky z Compose resources (`strings_uctenka.xml`) pro `core` (docs/34 U8). [nacti] čte jeden řetězec
@@ -43,10 +44,10 @@ suspend fun nactiTextyUctenky(zkusebni: Boolean, nacti: CtecRetezcu = { getStrin
     stornoVraceni = nacti(Res.string.receipt_storno_refund),
     doklad = nacti(MistoZkousky.UCTENKA_CISLO.klic(zkusebni)),
     celkem = nacti(Res.string.receipt_total),
-    zaplacenoHotove = nacti(Res.string.receipt_paid_cash),
-    zaplacenoQr = nacti(Res.string.receipt_paid_transfer),
-    vracenoHotove = nacti(Res.string.receipt_refunded_cash),
-    vracenoQr = nacti(Res.string.receipt_refunded_transfer),
+    zaplacenoHotove = nacti(MistoZkousky.UCTENKA_ZAPLACENO_HOTOVE.klic(zkusebni)),
+    zaplacenoQr = nacti(MistoZkousky.UCTENKA_ZAPLACENO_QR.klic(zkusebni)),
+    vracenoHotove = nacti(MistoZkousky.UCTENKA_VRACENO_HOTOVE.klic(zkusebni)),
+    vracenoQr = nacti(MistoZkousky.UCTENKA_VRACENO_QR.klic(zkusebni)),
     platbaQrVs = nacti(Res.string.receipt_qr_payment_vs),
     eetPok = nacti(Res.string.receipt_eet_pok),
     eetCeka = nacti(MistoZkousky.UCTENKA_EET.klic(zkusebni)),

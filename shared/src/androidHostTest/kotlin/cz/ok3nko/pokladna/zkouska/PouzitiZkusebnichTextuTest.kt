@@ -1,0 +1,89 @@
+package cz.ok3nko.pokladna.zkouska
+
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * Obrazovky zkušební texty a podmínky opravdu používají (docs/45 kap. 3.3). `ZkusebniUiTest` ověřuje jen výčet
+ * [MistoZkousky]; při slučování větví se ale ztrácela právě jeho použití. Kontroluje se zdroj, Compose se na hostiteli
+ * nevykresluje.
+ */
+class PouzitiZkusebnichTextuTest {
+    private val koren = File("src/commonMain/kotlin/cz/ok3nko/pokladna")
+
+    private fun zdroj(cesta: String) = File(koren, cesta).readText()
+
+    /** Původní text místa smí obrazovka číst přímo jen v ostré větvi; nové použití sem doplň až po kontrole zkoušky. */
+    @Test
+    fun puvodniTextySeMimoVycetCtouJenVOstreVetvi() {
+        val puvodni = MistoZkousky.entries.map { it.puvodni.key }.toSet()
+        val nalezy = koren.walkTopDown()
+            .filter { it.extension == "kt" && it.name != "ZkusebniUi.kt" }
+            .flatMap { f ->
+                Regex("""Res\.string\.(\w+)""").findAll(f.readText())
+                    .map { it.groupValues[1] }.filter { it in puvodni }.map { "${f.name} $it" }
+            }
+            .toSortedSet()
+        assertEquals(OSTRE_VETVE.toSortedSet().joinToString("\n"), nalezy.joinToString("\n"))
+    }
+
+    @Test
+    fun kazdeMistoSePouziva() {
+        val vse = koren.walkTopDown().filter { it.extension == "kt" && it.name != "ZkusebniUi.kt" }
+            .joinToString("\n") { it.readText() }
+        val nepouzita = MistoZkousky.entries.filterNot { Regex("""MistoZkousky\.${it.name}\b""").containsMatchIn(vse) }
+        assertEquals(emptyList(), nepouzita)
+    }
+
+    /** Skrytí a přepnutí bez vlastního textu: každé musí v kódu zůstat. */
+    @Test
+    fun podminkyZkouskyZustavaji() {
+        val chybi = PODMINKY.filterNot { (soubor, podminka) ->
+            podminka in zdroj(soubor).replace(Regex("""\s+"""), " ")
+        }
+        assertEquals(emptyList(), chybi)
+    }
+
+    @Test
+    fun korenAplikaceNastavujeZkouskuZeSestaveni() {
+        val app = zdroj("ui/PokladnaApp.kt")
+        assertTrue("?.jeZkusebni == true" in app)
+        assertTrue("LocalZkusebni provides zkusebni" in app && "PokladnaTheme(zkusebni = zkusebni)" in app)
+        assertTrue("ZkusebniPruh()" in app)
+    }
+
+    private companion object {
+        val OSTRE_VETVE = listOf(
+            "Komponenty.kt chip_idle",
+            "UzaverkaSoucty.kt closure_eet_waiting",
+            "PotvrzeniObsah.kt confirm_eet_queued",
+            "DetailObsah.kt detail_eet_waiting",
+            "StavEetObsah.kt eet_counts",
+            "StartObsah.kt evidence_generic",
+            "HistorieObsah.kt history_eet_pending",
+            "ProdejObsah.kt sale_cash",
+        )
+
+        val PODMINKY = listOf(
+            "prodej/ProdejRoute.kt" to
+                "if (!zkusebni) { PruhKlicCertifikatu(onImportovatCertifikat) ZaplaceneQrKarty() }",
+            "prodej/ProdejPruhy.kt" to "if (!LocalZkusebni.current) StavovyPruh(",
+            "staveet/StavEetRoute.kt" to "if (zkusebni) null else rememberOznameni()",
+            "staveet/StavEetRoute.kt" to "if (!zkusebni) PruhKlicCertifikatu(",
+            "staveet/StavEetObsah.kt" to "if (LocalZkusebni.current) return@Column VysvetleniZkousky()",
+            "nastaveni/NastaveniRoute.kt" to "if (LocalZkusebni.current) null else rememberOznameni()",
+            "nastaveni/NastaveniObsah.kt" to "if (!zkusebni) RadkyPokladny(",
+            "nastaveni/NastaveniObsah.kt" to "if (!zkusebni) TestSpojeniKarta(",
+            "uzaverka/UzaverkaRoute.kt" to "if (!zkusebni) NabidkaZalohyBlok()",
+            "uzaverka/UzaverkaSoucty.kt" to "if (LocalZkusebni.current) { // zkouška",
+            "uzaverka/UzaverkaSoucty.kt" to "if (LocalZkusebni.current) return val r = radkyFronty(f)",
+            "uzaverka/DetailUzaverkyObsah.kt" to "if (!LocalZkusebni.current) FrontaDetailu(u)",
+            "historie/DetailObsah.kt" to "if (!LocalZkusebni.current) Pokusy(",
+            "historie/HistorieObsah.kt" to "if (LocalZkusebni.current) { ChipZkousky(modifier) return }",
+            // ukázková data dostanou skutečný provoz procesu (bez nich by zkouška nezačala)
+            "di/ModulyProstredi.kt" to "dokonciUkazkovaData( provoz = overene.provoz,",
+        )
+    }
+}

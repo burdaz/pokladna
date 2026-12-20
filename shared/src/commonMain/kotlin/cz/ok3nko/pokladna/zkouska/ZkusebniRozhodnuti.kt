@@ -3,8 +3,11 @@ package cz.ok3nko.pokladna.zkouska
 import cz.ok3nko.pokladna.export.StavRoku
 import cz.ok3nko.pokladna.historie.ChipHistorie
 import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.closure_expired
 import cz.ok3nko.pokladna.resources.closure_list_eet_ok
 import cz.ok3nko.pokladna.resources.closure_list_eet_unrecorded
+import cz.ok3nko.pokladna.resources.zk_closure_expired
+import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
 
 // Rozhodnutí obrazovek ve zkoušce bez Compose (docs/45 kap. 3.3): čisté funkce, které Composable jen volá a test
@@ -26,6 +29,10 @@ internal fun popisEetUzaverky(ikona: String, zkusebni: Boolean): StringResource 
     "!" -> MistoZkousky.UZAVERKA_SEZNAM_EET.klic(zkusebni)
     else -> Res.string.closure_list_eet_ok
 }
+
+/** Propadlá čísla QR v uzávěrce: ve zkoušce bez zmínky o evidenci. */
+internal fun klicPropadlych(zkusebni: Boolean): PluralStringResource =
+    if (zkusebni) Res.plurals.zk_closure_expired else Res.plurals.closure_expired
 
 /** Ve zkoušce jde uložit jen neúplný export: platí pro běžící i blokovaný rok. */
 internal fun jenNeuplnyExport(stav: StavRoku, zkusebni: Boolean): Boolean =

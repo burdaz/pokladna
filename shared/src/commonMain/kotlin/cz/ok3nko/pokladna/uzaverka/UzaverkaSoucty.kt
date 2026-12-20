@@ -32,7 +32,6 @@ import cz.ok3nko.pokladna.resources.closure_diff_short
 import cz.ok3nko.pokladna.resources.closure_eet_confirmed
 import cz.ok3nko.pokladna.resources.closure_eet_unrecorded
 import cz.ok3nko.pokladna.resources.closure_eet_waiting
-import cz.ok3nko.pokladna.resources.closure_expired
 import cz.ok3nko.pokladna.resources.closure_open_eet_status
 import cz.ok3nko.pokladna.resources.closure_queue_continues
 import cz.ok3nko.pokladna.resources.closure_queue_over24
@@ -54,6 +53,7 @@ import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import cz.ok3nko.pokladna.zkouska.LocalZkusebni
 import cz.ok3nko.pokladna.zkouska.MistoZkousky
+import cz.ok3nko.pokladna.zkouska.klicPropadlych
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -107,7 +107,7 @@ internal fun SouhrnBlok(s: SouhrnTrzeb, modifier: Modifier = Modifier) {
 internal fun PropadlaCisla(s: SouhrnTrzeb) {
     if (s.pocetPropadlych > 0) {
         Text(
-            text = pluralStringResource(Res.plurals.closure_expired, s.pocetPropadlych, s.pocetPropadlych),
+            text = pluralStringResource(klicPropadlych(LocalZkusebni.current), s.pocetPropadlych, s.pocetPropadlych),
             style = MaterialTheme.typography.bodyMedium,
         )
     }

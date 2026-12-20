@@ -69,7 +69,17 @@ class ZkusebniVytiskTest {
         assertTrue(radky.any { it.startsWith("Zkouška č. 2600000002") })
         assertTrue(radky.any { "UKÁZKA – zkušební stánek" in it })
         val vse = radky.joinToString("\n")
-        listOf("čeká na potvrzení", "Doklad č.", "EIČ", UKAZKA_EIC, "IČO", "POK ", "TESTOVACÍ PROSTŘEDÍ").forEach {
+        val zakazane = listOf(
+            "čeká na potvrzení",
+            "Doklad č.",
+            "EIČ",
+            UKAZKA_EIC,
+            "IČO",
+            "POK ",
+            "TESTOVACÍ PROSTŘEDÍ",
+            "Zaplaceno",
+        )
+        zakazane.forEach {
             assertFalse(it in vse, "$it ve zkušebním výtisku:\n$vse")
         }
     }
@@ -79,7 +89,7 @@ class ZkusebniVytiskTest {
         val vse = vytisk(zkusebni = true, storno = true)
         assertTrue("STORNO zkoušky č. 2600000001" in vse, vse)
         assertTrue("Vrácení ke zkoušce č. 2600000001" in vse, vse)
-        assertFalse("dokladu" in vse, vse)
+        assertFalse("dokladu" in vse || "Vráceno" in vse, vse)
     }
 
     /** Vývoj (playground v ladicím sestavení) má původní texty. */

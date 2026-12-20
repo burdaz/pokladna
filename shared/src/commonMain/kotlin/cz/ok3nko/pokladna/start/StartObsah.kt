@@ -41,6 +41,11 @@ fun StartObsah(stav: StartStav, modifier: Modifier = Modifier) {
             .padding(PokladnaTheme.rozmery.okraj),
         verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera),
     ) {
+        if (stav == StartStav.Onboarding && zkusebni) {
+            // zkouška: pokladnu založí ukázková data při otevření; první nastavení v ní není, nečekat donekonečna
+            KartaBlokace(MistoZkousky.START_NADPIS.text(), MistoZkousky.START_CHYBA.text()) { HlaseniALog() }
+            return@Column
+        }
         when (stav) {
             StartStav.Nacitam, StartStav.Onboarding, StartStav.Prodej -> KartaBlokace(
                 titulek = stringResource(Res.string.start_loading),

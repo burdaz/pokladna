@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -84,7 +83,6 @@ import cz.ok3nko.pokladna.resources.sale_received
 import cz.ok3nko.pokladna.resources.sale_received_too_low
 import cz.ok3nko.pokladna.resources.sale_return
 import cz.ok3nko.pokladna.resources.sale_saved_open
-import cz.ok3nko.pokladna.resources.sale_saved_title
 import cz.ok3nko.pokladna.resources.sale_saving
 import cz.ok3nko.pokladna.resources.sale_to_pay
 import cz.ok3nko.pokladna.resources.sale_unclear_text
@@ -310,9 +308,10 @@ private fun StavovaKarta(uiState: ProdejUiState, akce: ProdejAkce) {
 
         // nepřevzatý Hotovo (Potvrzení se neotevřelo, např. po obnovení obrazovky): jinak by Prodej zůstal zamrzlý
         is StavProdeje.Hotovo -> KartaBlokace(
-            titulek = stringResource(titulekUlozeneho(s.typ)),
+            titulek = stringResource(titulekUlozeneho(s.typ, LocalZkusebni.current)),
             text = stringResource(textUlozeneho(s.typ, LocalZkusebni.current)),
-            uroven = UrovenStavu.OK,
+            // zkouška: bez zelené, nic se nezaevidovalo (docs/45 kap. 3.3)
+            uroven = if (LocalZkusebni.current) UrovenStavu.INFO else UrovenStavu.OK,
         ) {
             PrimaryActionButton(
                 text = stringResource(Res.string.sale_saved_open),
@@ -338,10 +337,10 @@ private fun titulekNejasneho(typ: TypOperace) = when (typ) {
     else -> Res.string.sale_unclear_title
 }
 
-private fun titulekUlozeneho(typ: TypOperace) = when (typ) {
+private fun titulekUlozeneho(typ: TypOperace, zkusebni: Boolean) = when (typ) {
     TypOperace.STORNO -> Res.string.storno_saved_title
     TypOperace.VRATKA -> Res.string.vratka_saved_title
-    else -> Res.string.sale_saved_title
+    else -> MistoZkousky.PRODEJ_ULOZENO_NADPIS.klic(zkusebni)
 }
 
 private fun textUlozeneho(typ: TypOperace, zkusebni: Boolean) = when (typ) {

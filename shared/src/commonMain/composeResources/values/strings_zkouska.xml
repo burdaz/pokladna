@@ -8,6 +8,7 @@
     <string name="zk_chip">Zkouška – neodesílá se</string>
     <string name="zk_sale_cash">ZKOUŠKA – HOTOVĚ  %1$s</string>
     <string name="zk_sale_qr">ZKOUŠKA – QR</string>
+    <string name="zk_sale_saved_title">Zkušební prodej uložen</string>
     <string name="zk_sale_saved_text">Zkušební prodej je uložený. Finanční správě se neodesílá. Otevřete jeho potvrzení.</string>
 
     <!-- Potvrzení a Detail -->
@@ -44,6 +45,13 @@
     <string name="zk_closure_footer">Zkušební uzávěrka je jen ukázka neměnného záznamu součtů. Neblokuje storno. Nic z ní se neodesílá finanční správě.</string>
     <string name="zk_closure_list_eet">Zkušební tržby se neodesílaly</string>
 
+    <plurals name="zk_closure_expired">
+        <item quantity="one">%1$d nepoužité číslo zkušební QR platby</item>
+        <item quantity="few">%1$d nepoužitá čísla zkušebních QR plateb</item>
+        <item quantity="many">%1$d nepoužitého čísla zkušební QR platby</item>
+        <item quantity="other">%1$d nepoužitých čísel zkušebních QR plateb</item>
+    </plurals>
+
     <!-- Účtenka: výtisk a jeho PDF (číslo za popisek doplňuje core) -->
     <string name="zk_receipt_title">Zkušební výtisk</string>
     <string name="zk_receipt_banner">ZKUŠEBNÍ VÝTISK – NENÍ ÚČTENKA ANI DOKLAD O PLATBĚ</string>
@@ -51,24 +59,36 @@
     <string name="zk_receipt_eet">Tržba nebyla zaevidována</string>
     <string name="zk_receipt_storno_of">STORNO zkoušky č.</string>
     <string name="zk_receipt_refund_to">Vrácení ke zkoušce č.</string>
+    <string name="zk_receipt_paid_cash">Ukázka platby: hotově</string>
+    <string name="zk_receipt_paid_transfer">Ukázka platby: převodem (QR)</string>
+    <string name="zk_receipt_refunded_cash">Ukázka vrácení: hotově</string>
+    <string name="zk_receipt_refunded_transfer">Ukázka vrácení: převodem (QR)</string>
+    <string name="zk_receipt_screen_loading">Načítám zkušební výtisk…</string>
+    <string name="zk_receipt_screen_description_help">Prodej nemá položky. Napište, co se prodalo; popis se uloží na zkušební výtisk.</string>
+    <string name="zk_receipt_screen_description_show">Zobrazit zkušební výtisk</string>
+    <string name="zk_receipt_screen_emergency">Vydání se nepodařilo zaznamenat. Výtisk nese označení KOPIE.</string>
+    <string name="zk_receipt_screen_error_load">Zkušební výtisk se nepodařilo načíst.</string>
+    <string name="zk_receipt_screen_error_limit">Pro tento prodej už nelze vydat další zkušební výtisk.</string>
+    <string name="zk_receipt_screen_error_issue">Zkušební výtisk se nepodařilo vydat. Zkuste to znovu.</string>
+    <string name="zk_receipt_screen_error_too_long">Zkušební výtisk je příliš dlouhý, PDF nelze vytvořit.</string>
 
     <!-- Export -->
     <string name="zk_export_title">Export dat</string>
     <string name="zk_export_banner">Zkušební režim – soubory mají TEST v názvu a obsahují jen zkušební prodeje.</string>
-    <string name="zk_export_personal">Položky, částky a časy zkušebních prodejů. Prodeje v souboru NEJSOU zaevidované. Stav CEKA znamená jen neodesláno, EIČ CZ00000019 a pokladna UKAZKA jsou ukázkové. Ukládejte a posílejte ho jen tam, kam nemají přístup cizí lidé.</string>
+    <string name="zk_export_personal">Položky, částky a časy zkušebních prodejů. Prodeje v souboru NEJSOU zaevidované. Stav CEKA neznamená, že prodej čeká na odeslání: neodešle se ani později. EIČ CZ00000019 a pokladna UKAZKA jsou ukázkové. Ukládejte a posílejte ho jen tam, kam nemají přístup cizí lidé.</string>
     <string name="zk_export_incomplete_only">Ve zkušebním režimu jde uložit jen neúplný export.</string>
     <string name="zk_export_unconfirmed">Zkušební, neodesláno: %1$d tržeb roku.</string>
 
     <!-- Stav EET -->
-    <string name="zk_eet_explain">Ve zkušebním režimu se tržby neodesílají finanční správě a nejsou zaevidované. Odesílání tu neexistuje, proto tu není žádný stav ani kód z finanční správy.</string>
-    <string name="zk_eet_explain_live">V ostrém provozu má každá tržba jeden z těchto stavů. Potvrzeno: finanční správa ji přijala a vrátila potvrzovací kód. Čeká: je uložená v telefonu, ale potvrzená ještě není; po výpadku se musí odeslat co nejdřív, nejpozději do 48 hodin, a je-li odesílání zablokované, je nutný zásah. Odmítnuto: NENÍ zaevidovaná a je nutný okamžitý zásah.</string>
+    <string name="zk_eet_explain">Ve zkušebním režimu se tržby neodesílají finanční správě a nejsou zaevidované. Nejde je odeslat ani později. Odesílání tu neexistuje, proto tu není žádný stav ani kód z finanční správy.</string>
+    <string name="zk_eet_explain_live">V ostrém provozu má každá tržba jeden z těchto stavů. Potvrzeno: finanční správa ji přijala a vrátila potvrzovací kód. Čeká: je uložená v telefonu, ale finanční správa ji ještě nepotvrdila. Aplikace ji odesílá sama; po výpadku musí odejít co nejdřív, nejpozději do 48 hodin od prodeje, a odeslat se musí i po této lhůtě. Je-li odesílání zablokované, je nutný zásah. Odmítnuto: NENÍ zaevidovaná a je nutný okamžitý zásah.</string>
 
     <!-- Start -->
     <string name="zk_start_nadpis">Zkouška neběží</string>
     <string name="zk_start_chyba">Zkoušku se nepodařilo spustit. Ostrých tržeb se to netýká.</string>
 
     <!-- QR, doplňky -->
-    <string name="zk_qr_card_text">Zkušební doklad č. %1$s na %2$s, číslo přiděleno v %3$s. Zvolte Dokončit a Zaplaceno, nebo zkušební platbu zrušte.</string>
+    <string name="zk_qr_card_text">Zkušební QR platba č. %1$s na %2$s, číslo přiděleno v %3$s. Zvolte Dokončit a Zaplaceno, nebo zkušební platbu zrušte.</string>
     <string name="zk_qr_cancel_confirm_text">Zkušební platbu zrušíte, číslo propadne a košík zůstane.</string>
     <string name="zk_qr_save_title">Uložit zkušební prodej?</string>
     <string name="zk_qr_code_description">Ukázkový QR kód, nejde zaplatit</string>

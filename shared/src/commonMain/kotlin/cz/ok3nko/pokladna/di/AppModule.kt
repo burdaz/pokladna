@@ -32,7 +32,7 @@ import cz.ok3nko.pokladna.staveet.RucniOdeslani
 import cz.ok3nko.pokladna.staveet.StavEetViewModel
 import cz.ok3nko.pokladna.storno.StornoViewModel
 import cz.ok3nko.pokladna.uctenka.UctenkaViewModel
-import cz.ok3nko.pokladna.uctenka.nactiTextyUctenky
+import cz.ok3nko.pokladna.uctenka.ZdrojTextuUctenky
 import cz.ok3nko.pokladna.uctenka.sdilejUctenku
 import cz.ok3nko.pokladna.vratka.VratkaViewModel
 import cz.ok3nko.pokladna.zarizeni.RozhodnutiZarizeniViewModel
@@ -49,6 +49,7 @@ internal val appModule = module {
     single<ZdrojJadra> {
         ZdrojJadraRelace(get(), get(), get(named("aplikace")), get(), get<SestaveniInfo>().jeZkusebni)
     }
+    single { ZdrojTextuUctenky(get<SestaveniInfo>().jeZkusebni) }
     single { ProdejRelace(get(), get(named("aplikace"))) }
     // ruční odeslání a zásahy: aplikační scope, společný cooldown pro Potvrzení i Stav EET
     single { RucniOdeslani(get(), get(named("aplikace"))) }
@@ -82,15 +83,8 @@ internal val appModule = module {
     viewModel { params -> DetailViewModel(params.get(), get(), get()) }
     // PdfUctenky dodává platformní modul (Android PdfDocument, iOS UIGraphicsPDFRenderer)
     viewModel { params ->
-        val zkusebni = get<SestaveniInfo>().jeZkusebni
-        UctenkaViewModel(
-            params.get(),
-            get(),
-            get(),
-            { nactiTextyUctenky(zkusebni) },
-            { sdilejUctenku(it) },
-            getOrNull(),
-        )
+        val texty = get<ZdrojTextuUctenky>()
+        UctenkaViewModel(params.get(), get(), get(), { texty.nacti() }, { sdilejUctenku(it) }, getOrNull())
     }
     viewModel { VratkaViewModel(get(), get(), get(), get(), getOrNull(), getOrNull()) }
     viewModel { params -> StornoViewModel(params.get(), get(), get(), get(), getOrNull(), getOrNull()) }
