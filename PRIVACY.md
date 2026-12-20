@@ -35,6 +35,8 @@ Zálohu můžete v novém telefonu obnovit. Aplikace si soubor zkopíruje a zkon
 
 Při sdílení vznikne v úložišti aplikace kopie. Je-li starší než 24 hodin, aplikace ji smaže při příštím spuštění, při otevření obrazovky Export a záloha nebo při dalším sdílení. Soubory, které jste uložili nebo poslali, aplikace smazat neumí; kam je uložíte a kdo se k nim dostane, záleží na vás a na zvolené službě.
 
+Účtenka v PDF vznikne, jen když ji chcete poslat nebo uložit. Kopii v úložišti aplikace starší než 24 hodin aplikace smaže při příštím spuštění nebo při vytvoření další účtenky.
+
 ## Co aplikace nedělá
 
 - neměří, jak ji používáte, a neobsahuje reklamu;
