@@ -32,7 +32,6 @@ import cz.ok3nko.pokladna.resources.closure_diff_short
 import cz.ok3nko.pokladna.resources.closure_eet_confirmed
 import cz.ok3nko.pokladna.resources.closure_eet_unrecorded
 import cz.ok3nko.pokladna.resources.closure_eet_waiting
-import cz.ok3nko.pokladna.resources.closure_expired
 import cz.ok3nko.pokladna.resources.closure_open_eet_status
 import cz.ok3nko.pokladna.resources.closure_queue_continues
 import cz.ok3nko.pokladna.resources.closure_queue_over24
@@ -52,6 +51,9 @@ import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.components.textChipu
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.LocalZkusebni
+import cz.ok3nko.pokladna.zkouska.MistoZkousky
+import cz.ok3nko.pokladna.zkouska.klicPropadlych
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -105,7 +107,7 @@ internal fun SouhrnBlok(s: SouhrnTrzeb, modifier: Modifier = Modifier) {
 internal fun PropadlaCisla(s: SouhrnTrzeb) {
     if (s.pocetPropadlych > 0) {
         Text(
-            text = pluralStringResource(Res.plurals.closure_expired, s.pocetPropadlych, s.pocetPropadlych),
+            text = pluralStringResource(klicPropadlych(LocalZkusebni.current), s.pocetPropadlych, s.pocetPropadlych),
             style = MaterialTheme.typography.bodyMedium,
         )
     }
@@ -114,6 +116,15 @@ internal fun PropadlaCisla(s: SouhrnTrzeb) {
 /** „Potvrzeno FS 21 · čeká 1 · nezaevidováno 1“: nezaevidováno > 0 červeně, čeká > 0 žlutě (+ tučně, ne jen barvou). */
 @Composable
 internal fun EetRadek(s: SouhrnTrzeb, modifier: Modifier = Modifier) {
+    if (LocalZkusebni.current) {
+        // zkouška (docs/45 kap. 3.3): nic není potvrzené ani čekající, jen „Zkušební, neodesláno: N“
+        Text(
+            text = MistoZkousky.UZAVERKA_EET_RADEK.text(s.nepotvrzeno()),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = modifier,
+        )
+        return
+    }
     val chyba = MaterialTheme.colorScheme.error
     val varovani = PokladnaTheme.stavy.varovani
     val potvrzeno = stringResource(Res.string.closure_eet_confirmed, s.eetPotvrzeno)
@@ -175,6 +186,8 @@ internal fun RadekNepotvrzene(t: TrzbaKratce, onClick: () -> Unit, modifier: Mod
  */
 @Composable
 internal fun FrontaBlok(f: StavFronty, onStavEet: (() -> Unit)?, modifier: Modifier = Modifier) {
+    // zkouška: fronta EET neexistuje (docs/45 kap. 3.3), „Zkušební, neodesláno“ ukazuje EetRadek
+    if (LocalZkusebni.current) return
     val r = radkyFronty(f)
     if (!r.zobrazit) return
     val chyba = MaterialTheme.colorScheme.error

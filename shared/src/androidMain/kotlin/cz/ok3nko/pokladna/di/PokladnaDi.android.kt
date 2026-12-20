@@ -85,7 +85,8 @@ fun startPokladnaDi(app: Application, dodatecneModuly: List<Module> = emptyList(
     if (stav is StavStartu.Povoleno) {
         val koin = KoinPlatform.getKoin()
         spustPlanovani(koin)
-        // adresář kopií sdílí oba procesy, uklízí ho jen hlavní (stejně jako exporty logu, docs/45 kap. 3.1)
+        // adresář kopií sdílí oba procesy, při startu ho uklízí jen hlavní (docs/45 kap. 3.1); úklid starších 24 h
+        // při otevření Exportu a sdílení logu běží i ve zkoušce, evidence se netýká
         if (!stav.overene.jeZkusebni) uklidExportuNaPozadi(koin)
     }
     return stav

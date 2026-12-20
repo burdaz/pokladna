@@ -14,6 +14,8 @@ import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
 import cz.ok3nko.pokladna.core.testovani.JenProTesty
 import cz.ok3nko.pokladna.core.testovani.TestovaciTovarny
 import cz.ok3nko.pokladna.jadro.SestavovacQr
+import cz.ok3nko.pokladna.jadro.ZdrojJadra
+import cz.ok3nko.pokladna.jadro.ZdrojJadraRelace
 import cz.ok3nko.pokladna.prostredi.DruhProcesu
 import cz.ok3nko.pokladna.prostredi.ID_LADICI
 import cz.ok3nko.pokladna.prostredi.ID_PRODUKCE
@@ -21,6 +23,7 @@ import cz.ok3nko.pokladna.prostredi.OvereneProstredi
 import cz.ok3nko.pokladna.prostredi.StavStartu
 import cz.ok3nko.pokladna.prostredi.VstupyPojistky
 import cz.ok3nko.pokladna.prostredi.modulyGrafu
+import cz.ok3nko.pokladna.uctenka.ZdrojTextuUctenky
 import org.koin.core.Koin
 import org.koin.dsl.koinApplication
 import kotlin.test.Test
@@ -105,6 +108,17 @@ class GrafyProvozuTest {
                 assertIs<SpravaKlicuPlatforma>(koin.get<SpravaKlicu>())
                 assertNotNull(koin.get<FabrikaEet>())
                 assertSame(SESTAVOVAC_QR_SKUTECNY, koin.get<SestavovacQr>())
+            }
+        }
+    }
+
+    /** Přehozený příznak by v ostré pokladně skryl čekající tržby i zálohu a změnil účtenku na výtisk. */
+    @Test
+    fun nahraduFrontyAZalohyDostaneJenZkouska() {
+        for ((vstupy, ocekavano) in listOf(vyvoj to false, ostry to false, zkouska to true)) {
+            sGrafem(vstupy) { koin ->
+                assertEquals(ocekavano, assertIs<ZdrojJadraRelace>(koin.get<ZdrojJadra>()).zkusebni)
+                assertEquals(ocekavano, koin.get<ZdrojTextuUctenky>().zkusebni)
             }
         }
     }

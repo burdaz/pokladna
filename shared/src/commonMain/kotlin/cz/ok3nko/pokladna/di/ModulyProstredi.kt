@@ -6,6 +6,7 @@ import cz.ok3nko.eet.odesilani.ktorEetOdesilacFactory
 import cz.ok3nko.pokladna.certifikat.SpravaKlicuPlatforma
 import cz.ok3nko.pokladna.certifikat.ZkusebniSpravaKlicu
 import cz.ok3nko.pokladna.core.OtevreniParametry
+import cz.ok3nko.pokladna.core.OtevreniVysledek
 import cz.ok3nko.pokladna.core.PokladnaCore
 import cz.ok3nko.pokladna.core.UlozisteDb
 import cz.ok3nko.pokladna.core.platform.Hodiny
@@ -27,6 +28,8 @@ import cz.ok3nko.pokladna.pozadi.StavPopredi
 import cz.ok3nko.pokladna.prostredi.OvereneProstredi
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.prostredi.StavStartu
+import cz.ok3nko.pokladna.zkouska.ZdrojeUkazkovychDatCore
+import cz.ok3nko.pokladna.zkouska.dokonciUkazkovaData
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -99,7 +102,7 @@ internal fun modulProstredi(overene: OvereneProstredi): Module = module {
         ) { db, zalozeni ->
             // verze aplikace se čte až tady (uvnitř otevření), ne při startu procesu
             val eet = get<FabrikaEet>().vytvor(get<PlanovacOdesilani>(), platforma.verzeAplikace())
-            PokladnaCore.otevri(
+            val vysledek = PokladnaCore.otevri(
                 OtevreniParametry(
                     prostredi = db.prostredi,
                     rezim = db.rezim,
@@ -111,10 +114,26 @@ internal fun modulProstredi(overene: OvereneProstredi): Module = module {
                     logger = getOrNull<Logger>(),
                 ),
             )
+            // zkouška: ukázková data uvnitř otevření, ještě před vrácením `Ok` (docs/45 kap. 3.5)
+            val core = (vysledek as? OtevreniVysledek.Ok)?.core
+            val pokracovat = dokonciUkazkovaData(
+                provoz = overene.provoz,
+                prostredi = db.prostredi,
+                otevreno = core != null,
+                zdroje = {
+                    requireNotNull(core).let { ZdrojeUkazkovychDatCore(it.konfigurace, it.nastaveni, it.predvolby) }
+                },
+                zavri = { core?.zavri() },
+                logger = getOrNull<Logger>(),
+            )
+            if (pokracovat) vysledek else OtevreniVysledek.NeocekavanaChyba(CHYBA_UKAZKOVYCH_DAT)
         }
     }
     single<RelacePokladny> { get<RelaceDb>() }
 }
+
+/** Chyba otevření, když se ukázková data zkoušky nepodařila: Start ukáže stávající kartu „Evidence neběží“. */
+private const val CHYBA_UKAZKOVYCH_DAT = "UkazkovaData"
 
 /** Skutečný SPAYD (vývoj, ostrý provoz). Instance jsou pojmenované, aby test grafu ověřil výběr (`assertSame`). */
 internal val SESTAVOVAC_QR_SKUTECNY = SestavovacQr(QrPlatba::sestav)

@@ -116,7 +116,6 @@ import cz.ok3nko.pokladna.resources.detail_transaction_id
 import cz.ok3nko.pokladna.resources.detail_vratka_label
 import cz.ok3nko.pokladna.resources.history_waiting_db
 import cz.ok3nko.pokladna.resources.queue_blocked_note
-import cz.ok3nko.pokladna.resources.receipt_action_open
 import cz.ok3nko.pokladna.resources.storno_rejected_title
 import cz.ok3nko.pokladna.ui.components.CastkaText
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
@@ -130,6 +129,10 @@ import cz.ok3nko.pokladna.ui.formaty.formatCas
 import cz.ok3nko.pokladna.ui.formaty.formatDatum
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.KartaEetDetailu
+import cz.ok3nko.pokladna.zkouska.LocalZkusebni
+import cz.ok3nko.pokladna.zkouska.MistoZkousky
+import cz.ok3nko.pokladna.zkouska.kartaEetDetailu
 import org.jetbrains.compose.resources.stringResource
 
 class DetailAkce(
@@ -257,7 +260,8 @@ private fun Telo(d: DetailTrzby, uiState: DetailUiState, akce: DetailAkce, sdile
     Vazby(d, akce.onDetail)
     HorizontalDivider()
     EetKarta(uiState, d.radek.vBudoucnosti, sdiletLog)
-    Pokusy(d.pokusy)
+    // zkouška se neodesílá: sekce pokusů by jen tvrdila, že žádný nebyl (docs/45 kap. 3.3)
+    if (!LocalZkusebni.current) Pokusy(d.pokusy)
 }
 
 private fun nadpisZaporne(bezVazby: Boolean) =
@@ -370,6 +374,11 @@ private fun Odkaz(text: String, onClick: () -> Unit) {
 private fun EetKarta(uiState: DetailUiState, vBudoucnosti: Boolean, sdiletLog: @Composable () -> Unit) {
     val s = uiState.eet
     val titulek = stringResource(Res.string.detail_eet_title)
+    if (kartaEetDetailu(LocalZkusebni.current) == KartaEetDetailu.ZKUSEBNI) {
+        // stejná věta jako na Potvrzení, žádný stav fronty ani kód FS
+        KartaBlokace(titulek, MistoZkousky.DETAIL_EET.text(), uroven = UrovenStavu.INFO)
+        return
+    }
     when (s) {
         null -> KartaBlokace(titulek, stringResource(Res.string.detail_eet_loading), uroven = UrovenStavu.INFO)
 
@@ -550,9 +559,9 @@ private fun Akce(d: DetailTrzby, uiState: DetailUiState, akce: DetailAkce, povol
                     enabled = povoleno,
                 )
             }
-            SekundarniAkce(stringResource(Res.string.receipt_action_open), akce.onUctenka)
+            SekundarniAkce(MistoZkousky.UCTENKA_OTEVRIT.text(), akce.onUctenka)
         } else {
-            SekundarniAkce(stringResource(Res.string.receipt_action_open), akce.onUctenka)
+            SekundarniAkce(MistoZkousky.UCTENKA_OTEVRIT.text(), akce.onUctenka)
             if (storno) {
                 SekundarniAkce(stringResource(Res.string.detail_action_storno), akce.onStorno, enabled = povoleno)
             }

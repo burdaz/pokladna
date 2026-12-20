@@ -79,6 +79,13 @@ Schéma v1 není zmrazené (R12, `16` kap. 8, otevřené O9 a O11, rozhodnuté a
 - Zatím neexistuje: test upgradu DB (kap. 5, po zmrazení v1), UI smoke testy (kap. 6, fáze 4), `MereniProdejeTest`, testy git hooků, iOS release testovací binárka v CI.
 - `androidApp` a `iosApp` nemají testy; `P12Loader` (Android/iOS) je pokryt jen na zařízení a simulátoru, certifikát v `eet` (PR 4) čeká na S1–S5.
 
+### 7.1 Nestabilní testy (zatím neopravovat, při dalším selhání doplnit)
+
+| Test | Kdy | Projev | Další běhy |
+|---|---|---|---|
+| `HlidaniCasuRecenzeTest.spotrebaZPrepocitejSeVT5ZapiseDoDb` (`core`, JVM) | 19. 12. 2026, 1× | `SQLITE_BUSY` při zápisu `udalost` v pomocné transakci `prijmiT5` | třída samostatně i celá sada `core` prošly |
+| `OpravaTrezoruTest.opravaLimitZamku` (`core`, iOS simulátor) | 19. 12. 2026, 1× | selhání, příčina nezkoumána | třída samostatně i celá sada `core` prošly |
+
 ## 8. Dopady na ostatní dokumenty a PR (provede řídicí session, schémový PR)
 
 - `12` fáze 2: odškrtnout „Testovací strategie“ s odkazem na `30`.

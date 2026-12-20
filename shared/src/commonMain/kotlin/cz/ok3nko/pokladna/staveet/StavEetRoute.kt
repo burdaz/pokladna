@@ -11,6 +11,7 @@ import cz.ok3nko.pokladna.cas.platformniKontext
 import cz.ok3nko.pokladna.certifikat.PruhKlicCertifikatu
 import cz.ok3nko.pokladna.oznameni.OznameniPruh
 import cz.ok3nko.pokladna.oznameni.rememberOznameni
+import cz.ok3nko.pokladna.zkouska.LocalZkusebni
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -40,14 +41,16 @@ fun StavEetRoute(
             onOdmitnute,
         )
     }
-    val oznameni = rememberOznameni()
+    // zkouška: oznámení ani certifikát v ní nejsou (docs/45 kap. 3.3), o oprávnění se nežádá
+    val zkusebni = LocalZkusebni.current
+    val oznameni = if (zkusebni) null else rememberOznameni()
     StavEetObsah(
         uiState,
         akce,
         oznameni = {
             // trvalý pruh o chybějícím klíči certifikátu s akcí Importovat (po importu zmizí bez restartu)
-            PruhKlicCertifikatu(onImportovatCertifikat)
-            OznameniPruh(oznameni)
+            if (!zkusebni) PruhKlicCertifikatu(onImportovatCertifikat)
+            if (oznameni != null) OznameniPruh(oznameni)
         },
     )
 }

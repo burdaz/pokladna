@@ -19,12 +19,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import cz.ok3nko.pokladna.cas.AkceCasu
 import cz.ok3nko.pokladna.cas.DialogPotvrzeniCasu
 import cz.ok3nko.pokladna.cas.KartaCasu
@@ -38,13 +42,10 @@ import cz.ok3nko.pokladna.resources.error_environment_closed
 import cz.ok3nko.pokladna.resources.error_generic
 import cz.ok3nko.pokladna.resources.error_not_configured
 import cz.ok3nko.pokladna.resources.error_paid_before_restart
-import cz.ok3nko.pokladna.resources.qr_account
 import cz.ok3nko.pokladna.resources.qr_back_to_sale
 import cz.ok3nko.pokladna.resources.qr_cancel
 import cz.ok3nko.pokladna.resources.qr_cancel_confirm
-import cz.ok3nko.pokladna.resources.qr_cancel_confirm_text
 import cz.ok3nko.pokladna.resources.qr_cancel_confirm_title
-import cz.ok3nko.pokladna.resources.qr_code_description
 import cz.ok3nko.pokladna.resources.qr_err_account_invalid
 import cz.ok3nko.pokladna.resources.qr_err_account_missing
 import cz.ok3nko.pokladna.resources.qr_err_build
@@ -57,27 +58,23 @@ import cz.ok3nko.pokladna.resources.qr_loading
 import cz.ok3nko.pokladna.resources.qr_open_seller
 import cz.ok3nko.pokladna.resources.qr_paid
 import cz.ok3nko.pokladna.resources.qr_paid_confirm
-import cz.ok3nko.pokladna.resources.qr_paid_confirm_text
 import cz.ok3nko.pokladna.resources.qr_paid_confirm_title
 import cz.ok3nko.pokladna.resources.qr_paid_not_yet
-import cz.ok3nko.pokladna.resources.qr_res_already_done
 import cz.ok3nko.pokladna.resources.qr_res_busy
 import cz.ok3nko.pokladna.resources.qr_res_device_unverified
-import cz.ok3nko.pokladna.resources.qr_res_late
 import cz.ok3nko.pokladna.resources.qr_res_mismatch
 import cz.ok3nko.pokladna.resources.qr_res_not_open
 import cz.ok3nko.pokladna.resources.qr_res_restart
 import cz.ok3nko.pokladna.resources.qr_res_title
 import cz.ok3nko.pokladna.resources.qr_res_verify_only
 import cz.ok3nko.pokladna.resources.qr_stay
-import cz.ok3nko.pokladna.resources.qr_test_banner
 import cz.ok3nko.pokladna.resources.qr_title
 import cz.ok3nko.pokladna.resources.qr_unclear_text
 import cz.ok3nko.pokladna.resources.qr_unclear_title
 import cz.ok3nko.pokladna.resources.qr_verify_again
 import cz.ok3nko.pokladna.resources.qr_vs
 import cz.ok3nko.pokladna.resources.sale_saving
-import cz.ok3nko.pokladna.resources.time_qr_note
+import cz.ok3nko.pokladna.resources.zk_qr_overlay
 import cz.ok3nko.pokladna.ui.components.CastkaText
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
@@ -87,6 +84,8 @@ import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.LocalZkusebni
+import cz.ok3nko.pokladna.zkouska.MistoZkousky
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -127,7 +126,7 @@ fun QrObsah(stav: QrUiState, akce: QrAkce, modifier: Modifier = Modifier) {
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
         ) {
-            if (stav.test) StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.qr_test_banner))
+            if (stav.test) StavovyPruh(UrovenStavu.VAROVANI, MistoZkousky.QR_PRUH.text())
             Telo(stav, akce)
             stav.hlaska?.let { Hlaska(it, stav, akce) }
             if (stav.nejasny) {
@@ -154,7 +153,7 @@ private fun Telo(stav: QrUiState, akce: QrAkce) {
         stav.chyba != null -> ChybaKarta(stav.chyba, akce)
 
         qr != null -> {
-            QrObraz(qr.matice)
+            QrObraz(qr.matice, ukazka = LocalZkusebni.current)
             CastkaText(qr.castka, modifier = Modifier.fillMaxWidth(), velka = true)
             Text(
                 text = stringResource(Res.string.qr_vs, qr.vs),
@@ -162,7 +161,7 @@ private fun Telo(stav: QrUiState, akce: QrAkce) {
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                text = stringResource(Res.string.qr_account, qr.ucet),
+                text = MistoZkousky.QR_UCET.text(qr.ucet),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -205,8 +204,8 @@ private fun ChybaKarta(chyba: ChybaQr, akce: QrAkce) {
  * nemění: čtečky bank potřebují tmavé moduly na světlém pozadí.
  */
 @Composable
-private fun QrObraz(matice: QrMatice) {
-    val popis = stringResource(Res.string.qr_code_description)
+private fun QrObraz(matice: QrMatice, ukazka: Boolean) {
+    val popis = MistoZkousky.QR_POPIS_KODU.text()
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -230,9 +229,24 @@ private fun QrObraz(matice: QrMatice) {
                 }
             }
         }
+        if (ukazka) NapisUkazka(Modifier.align(Alignment.Center))
     }
 }
 
+/** Nápis přes ukázkový kód ve zkoušce (docs/45 kap. 3.6): kód je jen pevný text a zaplatit ho nejde. */
+@Composable
+private fun NapisUkazka(modifier: Modifier = Modifier) {
+    Text(
+        text = stringResource(Res.string.zk_qr_overlay),
+        modifier = modifier.fillMaxWidth().background(POZADI_NAPISU).padding(horizontal = 8.dp, vertical = 12.dp),
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold,
+        color = Color.White,
+        textAlign = TextAlign.Center,
+    )
+}
+
+private val POZADI_NAPISU = Color(0xE61A0F00)
 private const val TICHA_ZONA = 4
 private const val PRESAH_PX = 0.5f
 
@@ -245,21 +259,24 @@ private fun Hlaska(h: HlaskaZaplaceno, stav: QrUiState, akce: QrAkce) {
             nastaveni = stav.nastaveniCasu,
             akce = akce.cas,
             zakazProdeje = false,
-            uvod = stringResource(Res.string.time_qr_note),
+            uvod = MistoZkousky.CAS_QR_POZNAMKA.text(),
             onZpet = akce.onZavriHlasku,
         )
         return
     }
-    KartaBlokace(titulek = stringResource(Res.string.qr_res_title), text = stringResource(textHlasky(h))) {
+    KartaBlokace(
+        titulek = stringResource(Res.string.qr_res_title),
+        text = stringResource(textHlasky(h, LocalZkusebni.current)),
+    ) {
         SekundarniAkce(stringResource(Res.string.common_back), akce.onZavriHlasku)
     }
 }
 
 @Suppress("CyclomaticComplexMethod") // vyčerpávající mapování enumu na texty
-private fun textHlasky(h: HlaskaZaplaceno): StringResource = when (h) {
-    HlaskaZaplaceno.NEVEROHODNY_CAS -> Res.string.qr_res_late
+private fun textHlasky(h: HlaskaZaplaceno, zkusebni: Boolean): StringResource = when (h) {
+    HlaskaZaplaceno.NEVEROHODNY_CAS -> MistoZkousky.QR_POZDE.klic(zkusebni)
     HlaskaZaplaceno.RESTART_RADY -> Res.string.qr_res_restart
-    HlaskaZaplaceno.UZ_VYRIZENO -> Res.string.qr_res_already_done
+    HlaskaZaplaceno.UZ_VYRIZENO -> MistoZkousky.QR_UZ_VYRIZENO.klic(zkusebni)
     HlaskaZaplaceno.NESOULAD_CASTKY -> Res.string.qr_res_mismatch
     HlaskaZaplaceno.REZERVACE_NEPLATNA -> Res.string.qr_res_not_open
     HlaskaZaplaceno.ZARIZENI_NEOVERENO -> Res.string.qr_res_device_unverified
@@ -304,7 +321,7 @@ private fun Dialogy(dialog: DialogQr, stav: QrUiState, akce: QrAkce) {
         DialogQr.ZAPLACENO -> AlertDialog(
             onDismissRequest = akce.onZavriDialog,
             title = { Text(stringResource(Res.string.qr_paid_confirm_title, castka)) },
-            text = { Text(stringResource(Res.string.qr_paid_confirm_text)) },
+            text = { Text(MistoZkousky.QR_ZAPLACENO.text()) },
             confirmButton = {
                 TextButton(onClick = akce.onPotvrdZaplaceno) { Text(stringResource(Res.string.qr_paid_confirm)) }
             },
@@ -316,7 +333,7 @@ private fun Dialogy(dialog: DialogQr, stav: QrUiState, akce: QrAkce) {
         DialogQr.ZRUSIT -> AlertDialog(
             onDismissRequest = akce.onZavriDialog,
             title = { Text(stringResource(Res.string.qr_cancel_confirm_title)) },
-            text = { Text(stringResource(Res.string.qr_cancel_confirm_text)) },
+            text = { Text(MistoZkousky.QR_ZRUSIT.text()) },
             confirmButton = {
                 TextButton(onClick = akce.onZrus) { Text(stringResource(Res.string.qr_cancel_confirm)) }
             },

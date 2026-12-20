@@ -55,7 +55,6 @@ import cz.ok3nko.pokladna.resources.export_action_save_verify
 import cz.ok3nko.pokladna.resources.export_action_share
 import cz.ok3nko.pokladna.resources.export_block_qr
 import cz.ok3nko.pokladna.resources.export_block_reservation
-import cz.ok3nko.pokladna.resources.export_block_unconfirmed
 import cz.ok3nko.pokladna.resources.export_close
 import cz.ok3nko.pokladna.resources.export_deferred_db
 import cz.ok3nko.pokladna.resources.export_deferred_unknown
@@ -63,7 +62,6 @@ import cz.ok3nko.pokladna.resources.export_dialog_closures
 import cz.ok3nko.pokladna.resources.export_dialog_deferred_db
 import cz.ok3nko.pokladna.resources.export_dialog_downloads
 import cz.ok3nko.pokladna.resources.export_dialog_incomplete
-import cz.ok3nko.pokladna.resources.export_dialog_personal
 import cz.ok3nko.pokladna.resources.export_dialog_title
 import cz.ok3nko.pokladna.resources.export_dialog_title_closures
 import cz.ok3nko.pokladna.resources.export_dialog_title_incomplete
@@ -78,7 +76,6 @@ import cz.ok3nko.pokladna.resources.export_load_error
 import cz.ok3nko.pokladna.resources.export_loading
 import cz.ok3nko.pokladna.resources.export_no
 import cz.ok3nko.pokladna.resources.export_not_saved
-import cz.ok3nko.pokladna.resources.export_playground_banner
 import cz.ok3nko.pokladna.resources.export_progress_preparing
 import cz.ok3nko.pokladna.resources.export_progress_verifying
 import cz.ok3nko.pokladna.resources.export_progress_writing
@@ -87,10 +84,8 @@ import cz.ok3nko.pokladna.resources.export_shared_ask_year
 import cz.ok3nko.pokladna.resources.export_state_confirmed
 import cz.ok3nko.pokladna.resources.export_state_none
 import cz.ok3nko.pokladna.resources.export_state_outdated
-import cz.ok3nko.pokladna.resources.export_state_running
 import cz.ok3nko.pokladna.resources.export_state_verified
 import cz.ok3nko.pokladna.resources.export_state_written
-import cz.ok3nko.pokladna.resources.export_title
 import cz.ok3nko.pokladna.resources.export_waiting_db
 import cz.ok3nko.pokladna.resources.export_year_header
 import cz.ok3nko.pokladna.resources.export_year_note
@@ -102,6 +97,10 @@ import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.formaty.formatDatum
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.LocalZkusebni
+import cz.ok3nko.pokladna.zkouska.MistoZkousky
+import cz.ok3nko.pokladna.zkouska.jenNeuplnyExport
+import cz.ok3nko.pokladna.zkouska.vetaNeodeslanoRoku
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -163,7 +162,7 @@ fun ExportObsah(
         modifier = modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = rozmery.okraj),
         verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
-        ObrazovkaHlavicka(stringResource(Res.string.export_title), akce.onZpet)
+        ObrazovkaHlavicka(MistoZkousky.EXPORT_NADPIS.text(), akce.onZpet)
         LazyColumn(
             state = seznam,
             modifier = Modifier.fillMaxSize(),
@@ -172,7 +171,7 @@ fun ExportObsah(
             // záměrně bez `key`: karta zálohy se načte až po rocích a seznam s klíči by si podržel jejich pozici,
             // takže by zůstala schovaná nad horním okrajem
             if (uiState.playground) {
-                item { StavovyPruh(UrovenStavu.INFO, stringResource(Res.string.export_playground_banner)) }
+                item { StavovyPruh(UrovenStavu.INFO, MistoZkousky.EXPORT_PRUH.text()) }
             }
             if (uiState.odlozeneDb != 0) item { OdlozeneDb(uiState.odlozeneDb) }
             if (uiState.zaloha != PrehledZalohyUi.Skryto) {
@@ -244,16 +243,24 @@ private fun KartaRokuObsah(karta: KartaRoku, bezi: Boolean, akce: ExportAkce) {
             Text(stringResource(Res.string.export_year_note), style = MaterialTheme.typography.bodySmall)
             val text = textStavu(karta)
             if (text.isNotEmpty()) Text(text, style = MaterialTheme.typography.bodyLarge)
+            if (vetaNeodeslanoRoku(karta.stav, LocalZkusebni.current)) {
+                Text(MistoZkousky.EXPORT_NEPOTVRZENE.text(e.nepotvrzene), style = MaterialTheme.typography.bodyLarge)
+            }
             Prekazky(karta, akce)
             AkceKarty(karta, bezi, akce)
         }
     }
 }
 
+/** Blokovaný rok nemá vlastní větu; ve zkoušce místo ní „jde uložit jen neúplný export“. */
+@Composable
+private fun textBlokovanehoRoku(rok: Int, stav: StavRoku): String =
+    if (jenNeuplnyExport(stav, LocalZkusebni.current)) MistoZkousky.EXPORT_STAV_ROKU.text(rok + 1) else ""
+
 @Composable
 private fun textStavu(karta: KartaRoku): String = when (val s = karta.stav) {
-    StavRoku.Probiha -> stringResource(Res.string.export_state_running, karta.rok + 1)
-    is StavRoku.Blokovano -> ""
+    StavRoku.Probiha -> MistoZkousky.EXPORT_STAV_ROKU.text(karta.rok + 1)
+    is StavRoku.Blokovano -> textBlokovanehoRoku(karta.rok, s)
     StavRoku.BezExportu -> stringResource(Res.string.export_state_none)
     is StavRoku.Zapsano -> stringResource(Res.string.export_state_written)
     is StavRoku.Potvrzeno -> stringResource(Res.string.export_state_confirmed, formatDatum(s.cas))
@@ -270,14 +277,17 @@ private fun Prekazky(karta: KartaRoku, akce: ExportAkce) {
         when (p) {
             PrekazkaUplnosti.NEPOTVRZENE_TRZBY -> {
                 Text(
-                    stringResource(Res.string.export_block_unconfirmed, nepotvrzene),
+                    MistoZkousky.EXPORT_NEPOTVRZENE.text(nepotvrzene),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                TextButton(
-                    onClick = akce.onStavEet,
-                    modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.dotykMin),
-                ) {
-                    Text(stringResource(Res.string.export_go_eet))
+                // zkouška: Stav EET nic neřeší, odkaz se neukazuje
+                if (!LocalZkusebni.current) {
+                    TextButton(
+                        onClick = akce.onStavEet,
+                        modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.dotykMin),
+                    ) {
+                        Text(stringResource(Res.string.export_go_eet))
+                    }
                 }
             }
 
@@ -488,7 +498,7 @@ internal fun DialogUpozorneni(s: StavToku.PotvrditUdaje, akce: ExportAkce) {
 
                     DruhTextuExportu.UZAVERKY -> Text(stringResource(Res.string.export_dialog_closures))
 
-                    else -> Text(stringResource(Res.string.export_dialog_personal))
+                    else -> Text(MistoZkousky.EXPORT_OSOBNI.text())
                 }
                 if (druh == DruhTextuExportu.NEUPLNY) Text(stringResource(Res.string.export_dialog_incomplete))
                 if (druh != DruhTextuExportu.ZALOHA) Text(stringResource(Res.string.export_dialog_downloads))

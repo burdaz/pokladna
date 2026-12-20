@@ -23,20 +23,16 @@ import cz.ok3nko.pokladna.resources.closure_detail_cash_expected
 import cz.ok3nko.pokladna.resources.closure_detail_cash_none
 import cz.ok3nko.pokladna.resources.closure_detail_cash_start
 import cz.ok3nko.pokladna.resources.closure_detail_cash_title
-import cz.ok3nko.pokladna.resources.closure_detail_current
 import cz.ok3nko.pokladna.resources.closure_detail_loading
 import cz.ok3nko.pokladna.resources.closure_detail_not_found
 import cz.ok3nko.pokladna.resources.closure_detail_over
 import cz.ok3nko.pokladna.resources.closure_detail_queue
 import cz.ok3nko.pokladna.resources.closure_detail_saved
 import cz.ok3nko.pokladna.resources.closure_detail_state_title
-import cz.ok3nko.pokladna.resources.closure_detail_title
 import cz.ok3nko.pokladna.resources.closure_empty
-import cz.ok3nko.pokladna.resources.closure_footer
 import cz.ok3nko.pokladna.resources.closure_list_error
 import cz.ok3nko.pokladna.resources.closure_open_eet_status
 import cz.ok3nko.pokladna.resources.closure_range
-import cz.ok3nko.pokladna.resources.closure_title
 import cz.ok3nko.pokladna.resources.closure_waiting_db
 import cz.ok3nko.pokladna.resources.common_try_again
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
@@ -47,6 +43,8 @@ import cz.ok3nko.pokladna.ui.formaty.formatCas
 import cz.ok3nko.pokladna.ui.formaty.formatDatum
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.LocalZkusebni
+import cz.ok3nko.pokladna.zkouska.MistoZkousky
 import org.jetbrains.compose.resources.stringResource
 
 class DetailUzaverkyAkce(val onZpet: () -> Unit, val onStavEet: () -> Unit, val onZkusitZnovu: () -> Unit) {
@@ -72,9 +70,9 @@ fun DetailUzaverkyObsah(
     ) {
         ObrazovkaHlavicka(
             titulek = if (u != null) {
-                stringResource(Res.string.closure_detail_title, formatDatum(u.vytvoreno) + " " + formatCas(u.vytvoreno))
+                MistoZkousky.UZAVERKA_DETAIL_NADPIS.text(formatDatum(u.vytvoreno) + " " + formatCas(u.vytvoreno))
             } else {
-                stringResource(Res.string.closure_title)
+                MistoZkousky.UZAVERKA_NADPIS.text()
             },
             onZpet = akce.onZpet,
         )
@@ -136,10 +134,12 @@ private fun TeloDetailu(u: Uzaverka, nova: Boolean, akce: DetailUzaverkyAkce, na
         HotovostDetailu(u)
         Text(stringResource(Res.string.closure_detail_state_title), style = MaterialTheme.typography.titleSmall)
         EetRadek(s)
-        FrontaDetailu(u)
-        Text(stringResource(Res.string.closure_detail_current), style = MaterialTheme.typography.bodyMedium)
-        SekundarniAkce(stringResource(Res.string.closure_open_eet_status), akce.onStavEet)
-        Text(stringResource(Res.string.closure_footer), style = MaterialTheme.typography.bodyMedium)
+        if (!LocalZkusebni.current) FrontaDetailu(u)
+        Text(MistoZkousky.UZAVERKA_AKTUALNI.text(), style = MaterialTheme.typography.bodyMedium)
+        if (!LocalZkusebni.current) {
+            SekundarniAkce(stringResource(Res.string.closure_open_eet_status), akce.onStavEet)
+        }
+        Text(MistoZkousky.UZAVERKA_PATICKA.text(), style = MaterialTheme.typography.bodyMedium)
     }
 }
 

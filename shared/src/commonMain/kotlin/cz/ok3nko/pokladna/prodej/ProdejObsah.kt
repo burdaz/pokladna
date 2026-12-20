@@ -8,17 +8,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -35,6 +39,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import cz.ok3nko.pokladna.cas.AkceCasu
 import cz.ok3nko.pokladna.cas.DialogPotvrzeniCasu
 import cz.ok3nko.pokladna.cas.KartaCasu
@@ -74,13 +79,10 @@ import cz.ok3nko.pokladna.resources.sale_loading_title
 import cz.ok3nko.pokladna.resources.sale_presets_add
 import cz.ok3nko.pokladna.resources.sale_presets_more
 import cz.ok3nko.pokladna.resources.sale_presets_title
-import cz.ok3nko.pokladna.resources.sale_qr
 import cz.ok3nko.pokladna.resources.sale_received
 import cz.ok3nko.pokladna.resources.sale_received_too_low
 import cz.ok3nko.pokladna.resources.sale_return
 import cz.ok3nko.pokladna.resources.sale_saved_open
-import cz.ok3nko.pokladna.resources.sale_saved_text
-import cz.ok3nko.pokladna.resources.sale_saved_title
 import cz.ok3nko.pokladna.resources.sale_saving
 import cz.ok3nko.pokladna.resources.sale_to_pay
 import cz.ok3nko.pokladna.resources.sale_unclear_text
@@ -106,6 +108,8 @@ import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.formaty.formatCas
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.LocalZkusebni
+import cz.ok3nko.pokladna.zkouska.MistoZkousky
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -304,9 +308,10 @@ private fun StavovaKarta(uiState: ProdejUiState, akce: ProdejAkce) {
 
         // nepřevzatý Hotovo (Potvrzení se neotevřelo, např. po obnovení obrazovky): jinak by Prodej zůstal zamrzlý
         is StavProdeje.Hotovo -> KartaBlokace(
-            titulek = stringResource(titulekUlozeneho(s.typ)),
-            text = stringResource(textUlozeneho(s.typ)),
-            uroven = UrovenStavu.OK,
+            titulek = stringResource(titulekUlozeneho(s.typ, LocalZkusebni.current)),
+            text = stringResource(textUlozeneho(s.typ, LocalZkusebni.current)),
+            // zkouška: bez zelené, nic se nezaevidovalo (docs/45 kap. 3.3)
+            uroven = if (LocalZkusebni.current) UrovenStavu.INFO else UrovenStavu.OK,
         ) {
             PrimaryActionButton(
                 text = stringResource(Res.string.sale_saved_open),
@@ -332,16 +337,16 @@ private fun titulekNejasneho(typ: TypOperace) = when (typ) {
     else -> Res.string.sale_unclear_title
 }
 
-private fun titulekUlozeneho(typ: TypOperace) = when (typ) {
+private fun titulekUlozeneho(typ: TypOperace, zkusebni: Boolean) = when (typ) {
     TypOperace.STORNO -> Res.string.storno_saved_title
     TypOperace.VRATKA -> Res.string.vratka_saved_title
-    else -> Res.string.sale_saved_title
+    else -> MistoZkousky.PRODEJ_ULOZENO_NADPIS.klic(zkusebni)
 }
 
-private fun textUlozeneho(typ: TypOperace) = when (typ) {
+private fun textUlozeneho(typ: TypOperace, zkusebni: Boolean) = when (typ) {
     TypOperace.STORNO -> Res.string.storno_saved_text
     TypOperace.VRATKA -> Res.string.vratka_saved_text
-    else -> Res.string.sale_saved_text
+    else -> MistoZkousky.PRODEJ_ULOZENO.klic(zkusebni)
 }
 
 private fun textNejasneho(typ: TypOperace) = when (typ) {
@@ -548,32 +553,98 @@ private fun Cislovnik(povoleno: Boolean, akce: ProdejAkce) {
 @Composable
 private fun HlavniAkce(uiState: ProdejUiState, akce: ProdejAkce) {
     val rozmery = PokladnaTheme.rozmery
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(bottom = rozmery.mezera),
-        horizontalArrangement = Arrangement.spacedBy(rozmery.mezera),
-    ) {
-        // QR v playgroundu i v PRODUKCI (od 19. 12. 2026); skrytí řídí `qrZapnuto`
+    // QR v playgroundu i v PRODUKCI (od 19. 12. 2026); skrytí řídí `qrZapnuto`
+    val qr: @Composable (Modifier) -> Unit = { m ->
         if (uiState.qrZapnuto) {
             OutlinedButton(
                 onClick = akce.qr.onQr,
                 enabled = uiState.lzeQr,
-                modifier = Modifier.weight(1f).heightIn(min = rozmery.hlavniAkceVyska),
+                contentPadding = if (LocalZkusebni.current) PADDING_ZKOUSKA else ButtonDefaults.ContentPadding,
+                modifier = m.heightIn(min = rozmery.hlavniAkceVyska),
             ) {
-                Text(text = stringResource(Res.string.sale_qr), style = MaterialTheme.typography.labelLarge)
+                if (LocalZkusebni.current) {
+                    JedenRadekZkousky(MistoZkousky.PRODEJ_QR.text())
+                } else {
+                    Text(text = MistoZkousky.PRODEJ_QR.text(), style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
-        PrimaryActionButton(
-            text = if (uiState.probiha) {
+    }
+    val hotove: @Composable (Modifier) -> Unit = { m ->
+        if (LocalZkusebni.current) {
+            HotoveZkouska(uiState, akce, m)
+        } else {
+            PrimaryActionButton(
+                text = if (uiState.probiha) {
+                    stringResource(Res.string.sale_saving)
+                } else {
+                    stringResource(Res.string.sale_cash, formatKc(uiState.celkem))
+                },
+                onClick = akce.onHotove,
+                enabled = uiState.lzeHotove,
+                modifier = m,
+            )
+        }
+    }
+    if (LocalZkusebni.current) {
+        // zkouška: dlouhé popisky pod sebou na celou šířku (vejdou se i při písmu 200 % a na úzkém displeji)
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(bottom = rozmery.mezera),
+            verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
+        ) {
+            qr(Modifier.fillMaxWidth())
+            hotove(Modifier)
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = rozmery.mezera),
+            horizontalArrangement = Arrangement.spacedBy(rozmery.mezera),
+        ) {
+            qr(Modifier.weight(1f))
+            hotove(Modifier.weight(2f))
+        }
+    }
+}
+
+/**
+ * Hlavní akce ve zkoušce: jeden řádek „ZKOUŠKA – HOTOVĚ  částka“, který se automaticky zmenší, aby se vešel celý (i
+ * 123 456 Kč při písmu 200 % na šířce 360 dp). Výška tlačítka se nemění.
+ */
+@Composable
+private fun HotoveZkouska(uiState: ProdejUiState, akce: ProdejAkce, modifier: Modifier) {
+    Button(
+        onClick = akce.onHotove,
+        enabled = uiState.lzeHotove,
+        shape = MaterialTheme.shapes.medium,
+        contentPadding = PADDING_ZKOUSKA,
+        modifier = modifier.fillMaxWidth().heightIn(min = PokladnaTheme.rozmery.hlavniAkceVyska),
+    ) {
+        JedenRadekZkousky(
+            if (uiState.probiha) {
                 stringResource(Res.string.sale_saving)
             } else {
-                stringResource(Res.string.sale_cash, formatKc(uiState.celkem))
+                MistoZkousky.PRODEJ_HOTOVE.text(formatKc(uiState.celkem))
             },
-            onClick = akce.onHotove,
-            enabled = uiState.lzeHotove,
-            modifier = Modifier.weight(2f),
         )
     }
 }
+
+private val PADDING_ZKOUSKA = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+
+/** Popisek tlačítka na jeden řádek: velikost písma klesá z `labelLarge` až na 8 sp, text se nikdy nezalomí. */
+@Composable
+private fun JedenRadekZkousky(text: String) {
+    val styl = MaterialTheme.typography.labelLarge
+    BasicText(
+        text = text,
+        style = styl.copy(color = LocalContentColor.current, textAlign = TextAlign.Center),
+        maxLines = 1,
+        softWrap = false,
+        autoSize = TextAutoSize.StepBased(minFontSize = MIN_PISMO_ZKOUSKA, maxFontSize = styl.fontSize),
+    )
+}
+
+private val MIN_PISMO_ZKOUSKA = 8.sp
 
 private const val PREDVOLBY_RAD = 2
 private val PRIJATO_PREDVOLBY = listOf(100L, 200L, 500L, 1_000L)
