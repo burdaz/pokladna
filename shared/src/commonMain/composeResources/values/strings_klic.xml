@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Trvalý pruh o klíči certifikátu v tomto telefonu (Prodej, Stav EET). Klíče: key_strip_*. -->
+<resources>
+    <string name="key_strip_missing">Klíč certifikátu v tomto telefonu chybí. Tržby se uloží, ale NEBUDOU evidovány. Importujte soubor .p12.</string>
+    <string name="key_strip_no_certificate">Certifikát není nahraný. Tržby se uloží, ale NEBUDOU evidovány. Importujte soubor .p12.</string>
+    <string name="key_strip_unknown">Nepodařilo se ověřit, zda je klíč certifikátu v tomto telefonu.</string>
+    <string name="key_strip_action">Importovat</string>
+</resources>

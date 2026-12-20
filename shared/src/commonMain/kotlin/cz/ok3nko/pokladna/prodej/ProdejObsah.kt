@@ -155,7 +155,14 @@ class ProdejAkce(
 
 /** Bezstavový obsah obrazovky Prodej (preview, testy); pořadí shora: lišta, karty/pruhy, košík, číselník, akce. */
 @Composable
-fun ProdejObsah(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce, modifier: Modifier = Modifier) {
+fun ProdejObsah(
+    uiState: ProdejUiState,
+    test: Boolean,
+    akce: ProdejAkce,
+    modifier: Modifier = Modifier,
+    /** Karty QR plateb zaplacených před obnovou ze zálohy (docs/43); ve výchozím stavu prázdné. */
+    zaplaceneQr: @Composable () -> Unit = {},
+) {
     val rozmery = PokladnaTheme.rozmery
     var menu by rememberSaveable { mutableStateOf(false) }
     Column(
@@ -188,6 +195,7 @@ fun ProdejObsah(uiState: ProdejUiState, test: Boolean, akce: ProdejAkce, modifie
                     onNastavitCas = akce.onNastavitCas,
                 )
             }
+            zaplaceneQr()
             QrKarty(uiState, akce.qr)
             PosledniTrzba(uiState, akce)
             if (povoleno) Kosik(uiState, akce)

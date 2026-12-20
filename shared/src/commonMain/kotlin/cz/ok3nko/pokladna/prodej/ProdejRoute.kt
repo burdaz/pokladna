@@ -9,6 +9,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.ok3nko.pokladna.cas.AkceCasu
 import cz.ok3nko.pokladna.cas.platformniKontext
+import cz.ok3nko.pokladna.certifikat.PruhKlicCertifikatu
+import cz.ok3nko.pokladna.obnova.ZaplaceneQrKarty
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -28,6 +30,7 @@ fun ProdejRoute(
     onUzaverka: () -> Unit,
     onExport: () -> Unit,
     onDetailPosledni: (Long) -> Unit,
+    onImportovatCertifikat: () -> Unit,
     viewModel: ProdejViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -91,5 +94,14 @@ fun ProdejRoute(
             ),
         )
     }
-    ProdejObsah(uiState = uiState, test = test, akce = akce)
+    ProdejObsah(
+        uiState = uiState,
+        test = test,
+        akce = akce,
+        zaplaceneQr = {
+            // trvalý pruh o chybějícím klíči certifikátu (prodej neblokuje) a karty QR zaplacených před obnovou
+            PruhKlicCertifikatu(onImportovatCertifikat)
+            ZaplaceneQrKarty()
+        },
+    )
 }

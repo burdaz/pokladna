@@ -26,6 +26,7 @@ import cz.ok3nko.pokladna.core.fronta.ZasahVysledek
 import cz.ok3nko.pokladna.core.konfigurace.ImportVysledek
 import cz.ok3nko.pokladna.core.konfigurace.InfoCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatu
+import cz.ok3nko.pokladna.core.konfigurace.StavKlice
 import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.NovaPolozka
@@ -194,6 +195,41 @@ class FakeProdej : ProdejPristup {
     override suspend fun odmitniPropadlouQr(poradCis: String): ProdejVysledek<Unit> = souhrn {
         propadlaOdmitnuta += poradCis
         odmitniPropadlou
+    }
+
+    // --- QR zaplacené před obnovou (docs/43) ---
+
+    var zaevidujPoObnove: ProdejVysledek<HotovaTrzba> = ProdejVysledek.Ok(hotova(7, "2810000001", Halere(10_000)))
+    var odmitniPoObnove: ProdejVysledek<Unit> = ProdejVysledek.Ok(Unit)
+    var vyjimkaPriZaevidovaniPoObnove: Throwable? = null
+    val poObnoveZaevidovana = mutableListOf<String>()
+    val poObnoveOdmitnuta = mutableListOf<String>()
+
+    /** Zavolá se po úspěšném `zaevidujQrPoObnove` / `odmitniQrPoObnove` (test tak odebere upozornění jako `core`). */
+    var poVyrizeniPoObnove: (String) -> Unit = {}
+
+    override suspend fun zaevidujQrPoObnove(poradCis: String): ProdejVysledek<HotovaTrzba> = souhrn {
+        // nevěrohodný čas: tržba nevznikne a jádro nic nezapíše (jako `zaplacenoQr`)
+        blokaceCasu?.let { return@souhrn it }
+        poObnoveZaevidovana += poradCis
+        val v = zaevidujPoObnove
+        vyjimkaPriZaevidovaniPoObnove?.let {
+            // transakce proběhla, výsledek se ztratil
+            poVyrizeniPoObnove(poradCis)
+            throw it
+        }
+        if (v is ProdejVysledek.Ok) {
+            posledni = ProdejVysledek.Ok(v.hodnota)
+            poVyrizeniPoObnove(poradCis)
+        }
+        v
+    }
+
+    override suspend fun odmitniQrPoObnove(poradCis: String): ProdejVysledek<Unit> = souhrn {
+        poObnoveOdmitnuta += poradCis
+        val v = odmitniPoObnove
+        if (v is ProdejVysledek.Ok) poVyrizeniPoObnove(poradCis)
+        v
     }
 
     // --- storno (U4) ---
@@ -687,6 +723,11 @@ class FakeJadro(
     override val upozorneni: StateFlow<List<UpozorneniPriOtevreni>> = upozorneniFlow.asStateFlow()
 
     override suspend fun pokladna(): CtenaPokladna = cteniPokladny
+
+    /** Stav klíče aktivního certifikátu v „telefonu“ (výchozí: klíč je). */
+    var stavKliceHodnota: StavKlice = StavKlice.POUZITELNY
+
+    override suspend fun stavKlice(): StavKlice = stavKliceHodnota
 
     override fun prepocitejCas() {
         pocetPrepoctuCasu++

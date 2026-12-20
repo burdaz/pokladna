@@ -17,6 +17,7 @@ import cz.ok3nko.eet.crypto.VysledekNacteni
 import cz.ok3nko.eet.epochSecondsNow
 import cz.ok3nko.pokladna.core.konfigurace.DuvodOdmitnutiImportu
 import cz.ok3nko.pokladna.core.konfigurace.ImportVysledek
+import cz.ok3nko.pokladna.core.konfigurace.StavKlice
 import cz.ok3nko.pokladna.core.konfigurace.ZmenaCertifikatu
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.jadro.StavJadra
@@ -92,8 +93,14 @@ sealed interface AktivniCertifikat {
 
     data object Nedostupny : AktivniCertifikat
 
-    data class Je(val eic: String?, val platnyOd: Long, val platnyDo: Long, val platnost: PlatnostCertifikatu) :
-        AktivniCertifikat {
+    /** [klic]: je klíč certifikátu v tomto telefonu (po obnově ze zálohy na novém telefonu chybí). */
+    data class Je(
+        val eic: String?,
+        val platnyOd: Long,
+        val platnyDo: Long,
+        val platnost: PlatnostCertifikatu,
+        val klic: StavKlice = StavKlice.POUZITELNY,
+    ) : AktivniCertifikat {
         /** `toString` bez EIČ. */
         override fun toString(): String = "Je(platnyDo=$platnyDo, $platnost)"
     }
@@ -262,9 +269,11 @@ class CertifikatViewModel internal constructor(
         cteniAktivniho = viewModelScope.launch {
             // obnova procesu otevře obrazovku dřív než DB: počkat, ne hlásit chybu čtení
             val s = zdroj.stav.first { it != StavJadra.Neotevreno && it != StavJadra.Otevira }
-            _aktivni.value = when (val v = (s as? StavJadra.Otevreno)?.jadro?.certifikaty?.aktivni()) {
+            val jadro = (s as? StavJadra.Otevreno)?.jadro
+            _aktivni.value = when (val v = jadro?.certifikaty?.aktivni()) {
                 is ProdejVysledek.Ok -> v.hodnota?.let {
-                    AktivniCertifikat.Je(it.eic, it.platnyOd, it.platnyDo, platnost(it.platnyDo, ted()))
+                    val platnost = platnost(it.platnyDo, ted())
+                    AktivniCertifikat.Je(it.eic, it.platnyOd, it.platnyDo, platnost, jadro.stavKlice())
                 } ?: AktivniCertifikat.Zadny
 
                 else -> AktivniCertifikat.Nedostupny

@@ -22,6 +22,7 @@ fun ExportRoute(
     onZpet: () -> Unit,
     onStavEet: () -> Unit,
     onProdej: () -> Unit,
+    onObnovit: () -> Unit,
     viewModel: ExportViewModel = koinViewModel { parametersOf(rok ?: 0) },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -54,6 +55,7 @@ fun ExportRoute(
             onVybratZnovu = viewModel.tok::znovuVybrat,
             onUlozitZalohu = { viewModel.zalohuj(CilAkce.ULOZIT) },
             onPoslatZalohu = { viewModel.zalohuj(CilAkce.SDILET) },
+            onObnovit = onObnovit,
         )
     }
     ExportObsah(uiState, tok, neulozeno, akce, zvyraznenyRok = viewModel.rokVstup, druhToku = viewModel.tok.druhTextu)

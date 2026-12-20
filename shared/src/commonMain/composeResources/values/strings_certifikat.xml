@@ -3,11 +3,14 @@
 <resources>
     <string name="cert_row_title">Certifikát</string>
     <string name="cert_row_hint">Platnost a výměna certifikátu</string>
+    <string name="cert_row_key_missing">Klíč v telefonu chybí, importujte .p12</string>
     <string name="cert_current_title">Aktivní certifikát</string>
     <string name="cert_current_eic">EIČ: %1$s</string>
     <string name="cert_current_valid">Platí od %1$s do %2$s</string>
     <string name="cert_current_none">Certifikát není nahraný. Tržby se do FS neodešlou.</string>
     <string name="cert_current_unavailable">Aktivní certifikát se nepodařilo načíst.</string>
+    <string name="cert_current_key_missing">Klíč tohoto certifikátu v telefonu chybí (běžné po obnově ze zálohy). Tržby se do FS neodešlou, dokud nenahrajete soubor .p12.</string>
+    <string name="cert_current_key_unknown">Nepodařilo se ověřit, zda je klíč certifikátu v tomto telefonu.</string>
     <string name="cert_current_soon">Certifikát brzy vyprší. Vytvořte si nový na portálu MOJE daně a nahrajte ho sem.</string>
     <string name="cert_current_expired">Certifikát vypršel. Tržby se do FS neodešlou, dokud nenahrajete platný.</string>
     <string name="cert_new_title">Nový certifikát</string>

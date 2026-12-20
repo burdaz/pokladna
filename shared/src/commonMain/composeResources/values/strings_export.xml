@@ -25,7 +25,7 @@
     <string name="export_state_outdated">Export je zastaralý (po obnově zálohy, smazání roku nebo novém čísle dokladu roku). Vytvořte nový.</string>
     <string name="export_block_unconfirmed">%1$d tržeb roku nemá potvrzení FS (čekají nebo nejsou zaevidované).</string>
     <string name="export_block_reservation">Rok má otevřenou QR platbu. Pokud zákazník zaplatil, stiskněte Zaplaceno; zrušte ji, jen když nezaplatil.</string>
-    <string name="export_block_qr">QR platba zaplacená před restartem řady čeká na rozhodnutí na Prodeji.</string>
+    <string name="export_block_qr">QR platba zaplacená před restartem řady nebo před obnovou čeká na rozhodnutí na Prodeji.</string>
     <string name="export_go_eet">Stav EET</string>
     <string name="export_go_sale">Prodej</string>
 

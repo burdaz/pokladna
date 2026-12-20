@@ -27,6 +27,7 @@ import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.about_row_hint
 import cz.ok3nko.pokladna.resources.about_title
 import cz.ok3nko.pokladna.resources.cert_row_hint
+import cz.ok3nko.pokladna.resources.cert_row_key_missing
 import cz.ok3nko.pokladna.resources.cert_row_title
 import cz.ok3nko.pokladna.resources.cert_row_valid
 import cz.ok3nko.pokladna.resources.common_cancel
@@ -103,9 +104,14 @@ fun NastaveniObsah(
             )
             RadekNastaveni(
                 titulek = stringResource(Res.string.cert_row_title),
-                popis = uiState.prehled.certifikatDo?.let {
-                    stringResource(Res.string.cert_row_valid, formatDatum(it))
-                } ?: stringResource(Res.string.cert_row_hint),
+                popis = if (uiState.prehled.klicChybi) {
+                    // záznam certifikátu bez klíče (po obnově): platnost by tvrdila, že je vše v pořádku
+                    stringResource(Res.string.cert_row_key_missing)
+                } else {
+                    uiState.prehled.certifikatDo?.let {
+                        stringResource(Res.string.cert_row_valid, formatDatum(it))
+                    } ?: stringResource(Res.string.cert_row_hint)
+                },
                 onClick = onCertifikat,
             )
             oznameni()

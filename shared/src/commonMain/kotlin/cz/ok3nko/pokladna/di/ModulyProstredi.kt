@@ -16,11 +16,13 @@ import cz.ok3nko.pokladna.core.platform.UlozisteKlicu
 import cz.ok3nko.pokladna.core.platform.ZarizeniTrezor
 import cz.ok3nko.pokladna.core.qr.QrPlatba
 import cz.ok3nko.pokladna.jadro.SestavovacQr
+import cz.ok3nko.pokladna.obnova.ObnovaPristup
 import cz.ok3nko.pokladna.pozadi.PlanovacOdesilaniImpl
 import cz.ok3nko.pokladna.pozadi.PlanovacPopredi
 import cz.ok3nko.pokladna.pozadi.PlanovacPozadi
 import cz.ok3nko.pokladna.pozadi.RelaceDb
 import cz.ok3nko.pokladna.pozadi.RelacePokladny
+import cz.ok3nko.pokladna.pozadi.StartovniUklid
 import cz.ok3nko.pokladna.pozadi.StavPopredi
 import cz.ok3nko.pokladna.prostredi.OvereneProstredi
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
@@ -88,6 +90,12 @@ internal fun modulProstredi(overene: OvereneProstredi): Module = module {
             scope = get(NAZEV_SCOPE_APLIKACE),
             logger = getOrNull<Logger>(),
             priNoveTrzbe = { p -> get<PlanovacPozadi>().naplanuj(p, POJISTKA_NOVE_TRZBY) },
+            // `ObnovaPristup` se bere líně: až při prvním otevření DB (obnova docs/43 kap. 2.6)
+            startovniUklid = object : StartovniUklid {
+                override suspend fun predOtevrenim() = get<ObnovaPristup>().uklidPriStartu(dbOtevrena = false)
+
+                override suspend fun poOtevreni() = get<ObnovaPristup>().uklidPriStartu(dbOtevrena = true)
+            },
         ) { db, zalozeni ->
             // verze aplikace se čte až tady (uvnitř otevření), ne při startu procesu
             val eet = get<FabrikaEet>().vytvor(get<PlanovacOdesilani>(), platforma.verzeAplikace())

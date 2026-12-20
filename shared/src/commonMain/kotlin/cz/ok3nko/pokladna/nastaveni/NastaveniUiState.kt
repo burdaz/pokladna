@@ -18,7 +18,12 @@ data class NastaveniUiState(
  * Uložené hodnoty do řádků Údaje pokladny a Certifikát (docs/44 kap. 7); `null` = nenačteno, chyba nebo není: řádek
  * ukáže jen popis. [certifikatDo] = konec platnosti aktivního certifikátu.
  */
-data class PrehledNastaveni(val udaje: UdajePokladny? = null, val certifikatDo: Long? = null)
+data class PrehledNastaveni(
+    val udaje: UdajePokladny? = null,
+    val certifikatDo: Long? = null,
+    /** Záznam certifikátu je, klíč v tomto telefonu ne (po obnově): řádek neukazuje platnost, ale chybu. */
+    val klicChybi: Boolean = false,
+)
 
 /** Úprava limitu vratky: [text] jsou celé Kč, [chyba] se ukáže pod polem. */
 data class EditaceLimitu(val text: String, val chyba: ChybaLimitu? = null, val uklada: Boolean = false)
