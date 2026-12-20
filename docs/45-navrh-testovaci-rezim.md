@@ -146,10 +146,10 @@ Podmínka autora: musí to být **opravdu dobře vidět na displeji**.
 
 | Nečekaný konec | Co nastane |
 |---|---|
-| zabití procesu na pozadí, pád | Android vrátí ostrou `MainActivity`, nebo znovu vytvoří `ZkusebniActivity` v čerstvém procesu; ta podle pravidla výše hned otevře ostrou část [neověřeno] |
+| zabití procesu na pozadí, pád | Android vrátí ostrou `MainActivity`, nebo znovu vytvoří `ZkusebniActivity` v čerstvém procesu; ta podle pravidla výše hned otevře ostrou část (ověřeno 20. 12. 2026) |
 | restart telefonu, aktualizace, zavření z přehledu | nové spuštění otevře `MainActivity` v hlavním procesu, tedy ostrý provoz |
 | Domů a zpět přes ikonu | aplikace nebyla vypnutá: do 30 minut zkouška pokračuje, déle skončí |
-| klepnutí na oznámení o ostrých tržbách | ukončí zkoušku a otevře ostrou část (`FLAG_ACTIVITY_CLEAR_TOP`, dnes v `NotifikaceEvidence.kt` chybí) [neověřeno] |
+| klepnutí na oznámení o ostrých tržbách | ukončí zkoušku a otevře ostrou část (`FLAG_ACTIVITY_CLEAR_TOP` a `SINGLE_TOP` v `NotifikaceEvidence.kt`, ověřeno 20. 12. 2026) |
 
 **Návrat do ostrého provozu.** Opačné riziko: obsluha si myslí, že dál zkouší, a její další prodej je skutečný. Dokud značka existuje, kořen `PokladnaApp` **ostrou navigaci vůbec nesloží a místo ní ukáže přechodovou obrazovku** (překryv by nezakryl dialogy, ty mají vlastní okno). Vyhodnotí se při startu a synchronně v `onStart` Activity, ne přes `StavPopredi`, který má prodlevu 700 ms; do zjištění stavu se ukazuje „Načítám“:
 
@@ -173,7 +173,7 @@ V ostrém prvním nastavení se u otázky „Používali jste aplikaci dříve?�
 - **[Uložit seznam]** otevře obrazovku Export (neúplný roční export, `40`), ne přímé uložení; po uložení se obsluha vrátí k dotazu.
 - **Ostrá pokladna není založená:** místo přechodové obrazovky „ZKOUŠKA SKONČILA“ se ukáže obrazovka s volbami [Pokračovat ve zkoušce] / [Ukončit zkoušku a nastavit ostrou pokladnu]; dotaz na skutečné peníze je v jejím textu.
 - **ViewModely ostré části** se po zkoušce zahodí (`DrzakOstreCasti`), aby ostrá část po návratu nezačala se stavem z doby před zkouškou.
-- **Oznámení evidence** otevírají ostrou část s `FLAG_ACTIVITY_CLEAR_TOP or FLAG_ACTIVITY_SINGLE_TOP` (`NotifikaceEvidence.kt`); tím je vyřešeno i [neověřeno] v tabulce nečekaných konců, ověření na emulátoru zbývá.
+- **Oznámení evidence** otevírají ostrou část s `FLAG_ACTIVITY_CLEAR_TOP or FLAG_ACTIVITY_SINGLE_TOP` (`NotifikaceEvidence.kt`); ověřeno na emulátoru 20. 12. 2026.
 
 ### 3.6 QR
 
@@ -231,7 +231,12 @@ Vstup do režimu se otevře až v posledním PR; vydání mezi nimi nic nezměn�
 - **T2 hotové 20. 12. 2026** (větev `feat/zkouska-t2`, nad `main` po #139): vzhled a texty, navíc zkušební výtisk místo účtenky, obnova a údaje prodejce nedostupné. Průchod na emulátoru včetně písma 200 % proběhl 19. 12. 2026 ještě bez účtenky, ta a obnova se projdou v T3 (dřív se do zkoušky nejde dostat). Název „ZKOUŠKA – Pokladna“ v přehledu aplikací je nastavený, ale spouštěč ho viditelně ukazovat nemusí; zkoušku pozná oranžový náhled.
 - **Pro T3 (review T2):** ~~na vstupu doplnit „Ve zkoušce nezadávejte skutečné údaje.“ (předvolby a popisy zboží zůstanou v telefonu do další nové zkoušky), uvést v `PRIVACY.md`~~ **hotovo** (věta je na vstupu, `PRIVACY.md` doplněno). PDF výtisku se ukládá do společné cache `uctenky/` jako `uctenka-test-…`, maže ho úklid po 24 h; projít na emulátoru výtisk, PDF a sdílení.
 - **Pro T3 (review T1) – hotovo** (`OperaceZkouskyAndroid.ukonciProces`, `PrepinacZkouskyOstry`; texty `zk_entry_err_*`, `zk_back_not_started`): `onDestroy` může přijít se zpožděním, hlavní proces proto musí před novým spuštěním **počkat na konec** starého zkušebního procesu; jeho hledání podle názvu patří do adaptéru pojistky (P1). Hláška při nepovedeném úklidu nesmí radit smazat data aplikace, přišlo by se o ostrou evidenci.
-- **T3 hotové 20. 12. 2026** (větev `feat/zkouska-vstup`, bez merge): rozcestník, krok Certifikát, Nastavení, vstupní obrazovka s kontrolou ostré evidence, konec zkoušky, přechodová obrazovka a ukázková data, kritické testy (opus). **Průchod na emulátoru (vstup, konec, návrat, výtisk, PDF, sdílení, obnova): zatím neprovedeno.** Odchylky od návrhu v kap. 3.5.
+- **T3 hotové 20. 12. 2026** (větev `feat/zkouska-vstup`, bez merge): rozcestník, krok Certifikát, Nastavení, vstupní obrazovka s kontrolou ostré evidence, konec zkoušky, přechodová obrazovka a ukázková data, kritické testy (opus). **Průchod na emulátoru 20. 12. 2026** (Android 17, vydané sestavení podepsané ladicím klíčem, bez ostrého certifikátu):
+  - rozcestník → vstup (bez zaškrtnutí nejde spustit) → zkouška ve vlastním procesu, připomínka před prvním prodejem, prodej hotově, zkušební výtisk a jeho PDF (`uctenka-test-…`) a sdílení, QR s nápisem „UKÁZKA – NELZE ZAPLATIT“ a „Zaplaceno“;
+  - konec přes pruh i tlačítkem Zpět (dialog s počtem, součtem a obdobím; „Uložit seznam“ → Export) → zkušební proces skončí, ostrá část ukáže „ZKOUŠKA SKONČILA“ a Zpět ji neopustí; pokračování se stejnými daty, nová zkouška z kroku Certifikát s čistými daty;
+  - Domů → ikona: zkouška pokračuje; zabití obou procesů, zabití na pozadí, aktualizace aplikace i intent oznámení (`CLEAR_TOP|SINGLE_TOP`) → vždy ostrá část s přechodovou obrazovkou, zkouška se sama neobnoví; spuštění bez kategorie LAUNCHER (druhá `MainActivity` nad zkouškou) → přechodová obrazovka;
+  - počítadla sítě aplikace (`netstats`, oba procesy mají jedno UID) nulová.
+  - **Neověřeno:** přechodová obrazovka nad **založenou** ostrou pokladnou, varování vstupu při čekajících a neodesílaných ostrých tržbách a řádek v Nastavení. Vyžadují ostrý certifikát, na emulátoru ho není jak získat a Motorola se nepoužije; pokrývají je testy (`BranaNavratuTest`, `VstupZkouskyTest`). Restart telefonu a zavření z přehledu ověřilo T1, chování je stejné jako po zabití procesů. Odchylky od návrhu v kap. 3.5.
 - **Dokumenty:** `13` bod 3, `16` kap. 7, `17` kap. 6 a poznámky v `12`, `27` a `32` jsou hotové v T1. V T3 hotové: `22` kap. 5, přepis `27` (jen místa o vývojářském režimu), `32` kap. 6.2 (M2) a 7.7, `06` F-12, `11`, `20` kap. 3.5, `25` kap. 9, `00`, `PRIVACY.md`.
 
 ## 6. Rizika
