@@ -349,6 +349,12 @@ tools/release/build-release.sh               # jen autor: build/release/pokladna
 ./gradlew :androidApp:assembleRelease        # nepodepsaný release (bez hesel; cesta a alias nevadí; tak i v CI)
 ```
 
+### Zkušební režim (`45`)
+
+Zkoušku nabízí jen release sestavení (v ladicím sestavení se nespustí, pojistka P7). Na emulátoru se proto release APK podepíše ladicím klíčem `~/.android/debug.keystore` (alias `androiddebugkey`, veřejné výchozí heslo), ne klíčem autora: `:androidApp:assembleRelease` s vlastnostmi Gradle `android.injected.signing.*` (soubor, alias a obě hesla). Hesla se do dokumentů ani skriptů nezapisují (hlídá `pre-commit`).
+
+Vstup: rozcestník na první obrazovce nebo Nastavení → Zkušební režim; průchod a výsledky `45` kap. 5. Na zařízení s ostrou evidencí (Motorola) zkoušku nespouštět při čekajících ostrých tržbách.
+
 ## Ostatní
 
 - Git: `brew install git` nebo Command Line Tools.

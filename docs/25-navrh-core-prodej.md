@@ -1215,7 +1215,7 @@ Zdroj `;konec=` v auditu nového Z podle situace (Q8 A, `26` D6):
 
 ## 9. Prostředí (R1, R8, R22)
 
-| | PG `PLNY` (debug) | PG `JEN_OVERENI` | PRODUKCE |
+| | PG `PLNY` (debug; zkušební proces release, `45`) | PG `JEN_OVERENI` (zrušeno, `45`) | PRODUKCE |
 |---|---|---|---|
 | Z | 0 | 0, jen konfigurace | 1–9 jen přes volbu |
 | `ProdejService` | plně | vše `JenOvereni` (pojistky v triggerech) | plně |

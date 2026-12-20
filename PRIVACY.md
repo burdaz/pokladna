@@ -37,6 +37,10 @@ Při sdílení vznikne v úložišti aplikace kopie. Je-li starší než 24 hodi
 
 Účtenka v PDF vznikne, jen když ji chcete poslat nebo uložit. Kopii v úložišti aplikace starší než 24 hodin aplikace smaže při příštím spuštění nebo při vytvoření další účtenky.
 
+## Zkušební režim
+
+Volba „Jen vyzkoušet“ otevře aplikaci ve zkušebním režimu, který **nic neodesílá**, ani Finanční správě, a nepodepisuje. Zkušební prodeje, předvolby a popisy zboží zůstanou v telefonu do začátku další zkoušky, která je smaže. Místní záznam pro hledání chyb a soubory, které jste uložili nebo poslali (export, PDF výtisku), konec zkoušky nesmaže. Ve zkoušce nezadávejte skutečné údaje.
+
 ## Co aplikace nedělá
 
 - neměří, jak ji používáte, a neobsahuje reklamu;
@@ -68,6 +72,8 @@ The app **sends no data to the author or third parties** and has no server. It i
 Sales, closures, an event log, seller details (name, address, company ID, bank account for QR payments) and settings are stored **only on your phone**. The private key of your certificate is kept in Android Keystore and cannot be exported; the `.p12` file and its password are not stored. The database is excluded from Android backup and device transfer. The app never deletes sales by itself; uninstalling it or clearing its data deletes everything, including sales not yet sent. Data already received by the Administration cannot be deleted by the app.
 
 Exports and backups are created only when you ask for them and leave the phone only when you save or share them. They are **not encrypted**. A CSV export contains your tax ID, business unit number and cash register ID, sales and refunds with items, amounts, times and receipt numbers, cancelled QR payments, sending status and message identifiers including confirmation codes. A backup (ZIP) is a full copy of the database, including your name, address, company ID, bank account, settings, event log and the public part of the certificate, but not its private key or the `.p12` password. A copy made for sharing that is older than 24 hours is deleted when the app next starts, when you open the export and backup screen, or when you share again. The app cannot delete files you saved or sent.
+
+Trial mode ("Just try it") sends nothing, not even to the Financial Administration. Trial sales, presets and item names stay on the phone until the next trial starts and deletes them; the local log and files you saved or shared (export, PDF printout) are not deleted when a trial ends. Do not enter real data in a trial.
 
 No analytics, ads or crash reporting to the author. If you install the app from Google Play, Google processes installation data under its own policy and may show the author aggregate statistics and crash details from users who agreed to share them in Android.
 

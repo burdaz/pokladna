@@ -2,7 +2,7 @@
 
 **Verze 2, 14. 12. 2026 – SCHVÁLENO autorem 14. 12. 2026; implementováno (větev `feat/pojistka-prostredi`)** (v1 architekt; v2 po review `oponent`, `bezpecak`, `kontrolor-eet`, 2. a poslední kolo; P1–P5 = varianta A, kap. 6). Zadání: rozhodnutí autora 13. 12. 2026 z PR #23, `12` fáze 2 „Oddělení prostředí“.
 
-**Změna 19. 12. 2026 (R22, `45`):** vývojářský režim je zrušený (`povoleneDb()` je bez parametru). V release smí oddělený proces `:zkouska` otevřít PG/`PLNY` bez odesílání. Nové kódy blokace: **P7** = zkušební proces v ladicím sestavení, **P8** = jiný proces. Kde se text níže liší, platí `45`; přepis v T3.
+**Změna 19. 12. 2026 (R22, `45`):** vývojářský režim je zrušený (`povoleneDb()` je bez parametru). V release smí oddělený proces `:zkouska` otevřít PG/`PLNY` bez odesílání. Nové kódy blokace: **P7** = zkušební proces v ladicím sestavení, **P8** = jiný proces. Přepis hotový v T3 (20. 12. 2026): vývojářský režim a jeho scope jsou ve zbytku textu nahrazené zkušebním provozem (`Provoz.ZKUSEBNI`); kde se text liší, platí `45` a kód.
 
 **Vazby:** `13` bod 3, `16` kap. 7 (R1, R22, vrstvy ochrany), `22` (`NesouladProstredi`, `NesouladRezimu`), `20` kap. 3.5 (Koin `EetOdesilacFactory`, B-2), `21` kap. 6 (bundle ID, `check-bundle-id.sh`), `11` (logování), `17` kap. 6.
 
@@ -14,7 +14,7 @@ Jen návrh: signatury a pseudokód, žádný produkční kód. **`core` ani `eet
 
 | Oblast | v2 | Nález |
 |---|---|---|
-| R22 | `povolena(): Set<EetEnvironment>` nahrazeno dvojicemi `PovolenaDb(prostredi, rezim)`; PG v release jen `JEN_OVERENI` ve scope vývojářského režimu | op 1, ke 3 |
+| R22 | `povolena(): Set<EetEnvironment>` nahrazeno dvojicemi `PovolenaDb(prostredi, rezim)`; PG v release jen ve zkušebním procesu (`Provoz.ZKUSEBNI`, PG/`PLNY` bez odesílání; původní vývojářský režim `JEN_OVERENI` zrušen, `45`) | op 1, ke 3 |
 | Chybová obrazovka | neodinstalovávat, aktualizovat, lhůta běží; žádné obejití; falešná blokace v produkci jako riziko s mitigací | bz K1, ke 1+2 |
 | iOS typ binárky | KGP bere typ nejdřív z `CONFIGURATION`, `KOTLIN_FRAMEWORK_BUILD_TYPE` (KFBT) jen jako záloha; skutečné cesty `kotlin.envOverride.CONFIGURATION` a `-g`; oprava komentáře `check-bundle-id.sh` | op 2 |
 | Kontrola artefaktu | `aapt2 dump badging` debug/release APK v CI; iOS release test binárka (pokud levně) | bz D1 |
@@ -74,10 +74,10 @@ data class PovolenaDb(val prostredi: EetEnvironment, val rezim: RezimDb)
 class OvereneProstredi private constructor(val prostredi: EetEnvironment) {
     val jeLadici: Boolean get() = prostredi == EetEnvironment.PLAYGROUND
     /**
-     * debug: {PG/PLNY} (vývojářský režim se ignoruje);
-     * release: {PRODUKCE/PLNY}, s [vyvojarskyRezim] navíc {PG/JEN_OVERENI} – nikdy PG/PLNY, nikdy PRODUKCE v debug.
+     * VYVOJ (debug) a ZKUSEBNI (druhý proces release): {PG/PLNY};
+     * OSTRY (hlavní proces release): {PRODUKCE/PLNY} – nikdy PRODUKCE v debug (`45`).
      */
-    fun povoleneDb(vyvojarskyRezim: Boolean): Set<PovolenaDb>
+    fun povoleneDb(): Set<PovolenaDb>
     internal companion object {
         fun vyhodnot(v: VstupyPojistky): StavStartu       // čistá, nikdy nehází, jediné místo vzniku instance
     }
@@ -95,7 +95,7 @@ class SestaveniInfo(overene: OvereneProstredi) { val jeLadici: Boolean = overene
 **Z `povoleneDb` se staví vše ostatní:**
 
 - `OtevreniParametry(prostredi, rezim, …)` pro každou dvojici;
-- množina pro `ktorEetOdesilacFactory(povoleneDb.map { it.prostredi }.toSet())`. **Požadavek fáze 4:** továrna a DB pro PG/`JEN_OVERENI` v release žijí jen v Koin scope vývojářského režimu. Scope zaniká s režimem a nikdy nejsou v kořenovém grafu.
+- množina pro `ktorEetOdesilacFactory(povoleneDb.map { it.prostredi }.toSet())`. Zkušební proces má vlastní graf bez odesílače (`45` kap. 3.2); PG v release nikdy není v grafu hlavního procesu.
 
 **Vynucení jediného zdroje** [P3]:
 
@@ -245,7 +245,7 @@ Invariant: `Povoleno` ⇔ ř. 1 nebo 2.
 - `PojistkaProstrediTest`:
   - kartézský součin `ladici ∈ {true, false, null}` × ID (2 platná + ≥ 12 neplatných) × `chybaCteni ∈ {null, "X"}`;
   - invariant, přesný důvod podle pořadí, `vyhodnot` nehází;
-  - `povoleneDb` podle tabulky, zejména **release + vývojářský režim → PG jen `JEN_OVERENI`** a debug nikdy PRODUKCE ani `JEN_OVERENI`.
+  - `povoleneDb` podle tabulky, zejména **release: OSTRY → PRODUKCE, ZKUSEBNI → PG/`PLNY`** a debug nikdy PRODUKCE.
 - `ProvedStartTest` (fake `initLogu`, `platformniModul`, `spustKoin`):
   - pořadí: vyhodnocení → log → Koin;
   - `ladiciBuild` je `true` jen u ř. 1;
@@ -349,7 +349,7 @@ Bez otázky [D]:
 - `jeLadiciSestaveni`, `inicializujLogovani` a `DiagnostikaScreen` jako `internal`;
 - stav z Koinu bez holderu;
 - tag `Prostredi` lokálně;
-- `PovolenaDb` a scope vývojářského režimu (fáze 4).
+- `PovolenaDb` a graf zkušebního provozu (hotovo, `45`).
 
 | # | Otázka | Varianty (doporučená první) |
 |---|---|---|
@@ -387,5 +387,5 @@ Zdůvodnění doporučených:
 | `docs/17` kap. 6 | „Blokace pojistkou prostředí = žádné doslání, lhůta 48 h běží (`27`)“ |
 | `docs/11` | checklist kap. 4.5 (release ručně jen bez produkčního onboardingu a dokud platí B-2), nové skripty v příkazech, řádek logu, `bundleIdentifier` testovací binárky |
 | `docs/21` kap. 6 a checklist vydání | kontrola artefaktu na podepsaném buildu, postupné vydávání, ruční test pojistky, P5 |
-| `docs/20` kap. 3.5 | `povolena` z `povoleneDb`; PG v release jen ve scope vývojářského režimu |
+| `docs/20` kap. 3.5 | `povolena` z `povoleneDb`; PG v release jen ve zkušebním procesu (`45`) |
 | `CLAUDE.md` | případně jedna věta k prostředí, rozhodne řídicí session |

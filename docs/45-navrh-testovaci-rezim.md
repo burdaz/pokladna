@@ -168,6 +168,13 @@ Podmínka autora: musí to být **opravdu dobře vidět na displeji**.
 
 V ostrém prvním nastavení se u otázky „Používali jste aplikaci dříve?“ doplní „Zkušební režim se nepočítá.“
 
+**Odchylky implementace T3 (20. 12. 2026):**
+
+- **[Uložit seznam]** otevře obrazovku Export (neúplný roční export, `40`), ne přímé uložení; po uložení se obsluha vrátí k dotazu.
+- **Ostrá pokladna není založená:** místo přechodové obrazovky „ZKOUŠKA SKONČILA“ se ukáže obrazovka s volbami [Pokračovat ve zkoušce] / [Ukončit zkoušku a nastavit ostrou pokladnu]; dotaz na skutečné peníze je v jejím textu.
+- **ViewModely ostré části** se po zkoušce zahodí (`DrzakOstreCasti`), aby ostrá část po návratu nezačala se stavem z doby před zkouškou.
+- **Oznámení evidence** otevírají ostrou část s `FLAG_ACTIVITY_CLEAR_TOP or FLAG_ACTIVITY_SINGLE_TOP` (`NotifikaceEvidence.kt`); tím je vyřešeno i [neověřeno] v tabulce nečekaných konců, ověření na emulátoru zbývá.
+
 ### 3.6 QR
 
 Testovací QR obsahuje platný IBAN a `TEST` jen ve zprávě (`Spayd.kt:83–92`), takže **ho jde zaplatit**. Zkušební režim proto platební kód vůbec nesestaví:
@@ -213,7 +220,7 @@ Vstup do režimu se otevře až v posledním PR; vydání mezi nimi nic nezměn�
 |---|---|---|---|
 | **T1** základ (M) | nejdřív ověření druhého procesu na emulátoru; `core`: úklid, `bezOdesilani`, `QrPlatba.ukazka`; `shared`: `Provoz`, oprava `jeLadici`, dva grafy; `ZkusebniActivity`; CI M2, P1, P3 | nic; UZ1 (#121), QR (#117) a výměna certifikátu (#123) jsou v `main` | koder sonnet, **tester opus**, oponent, **bezpecak**, kontrolor-eet |
 | **T2** vzhled a texty (M) | paleta, pruh, popisky, všechna místa z 3.3 včetně uzávěrky a exportu, QR, vypnuté trasy | T1, EX1a | designer, tester, oponent, **kontrolor-eet** |
-| **T3** vstup, konec, návrat (M) | rozcestník, Nastavení, přechodová obrazovka, dialogy, ukázková data, průchod na emulátoru, návod, dokumenty | T2, obnova UI (`43` Z3c), oznámení (`44` PR B) | designer, **tester opus**, oponent, **bezpecak**, kontrolor-eet, dokumentarista |
+| **T3** vstup, konec, návrat (M, hotovo 20. 12. 2026) | rozcestník, Nastavení, přechodová obrazovka, dialogy, ukázková data, průchod na emulátoru, návod, dokumenty | T2, obnova UI (`43` Z3c), oznámení (`44` PR B) | designer, **tester opus**, oponent, **bezpecak**, kontrolor-eet, dokumentarista |
 
 - **Souběh (rozhodnutí 19. 12. 2026):** programuje se zároveň s obnovou a výměnou certifikátu. T1 je bez UI, střety jen v `core`, DI a CI. Prvního nastavení se dotkne až T3.
 - Hotovo musí být před uzavřeným testem v Google Play (`42` kap. 9); vlastní provoz autora na režimu nezávisí.
@@ -222,9 +229,10 @@ Vstup do režimu se otevře až v posledním PR; vydání mezi nimi nic nezměn�
 - **Aktualizace z v0.1.0 ověřena tamtéž** (obě verze podepsané ladicím klíčem): ladicí sestavení – tržba uložená bez sítě ve v0.1.0 po aktualizaci zůstala a odeslala ji práce na pozadí; vydané sestavení – ostrá DB založená ve v0.1.0 se otevřela bez upozornění i s běžící zkouškou vedle.
 - **Pro T2:** `UzaverkaSoucty.kt:185` má natvrdo `test = false`, ve zkoušce by ukázal ostrý text fronty. Ve zkoušce skrýt i kartu a nabídku zálohy (#128) a řádek a žádost o oznámení (#127); zkušební proces má jen vlastní DB, k ostré se nedostane ani přes ně.
 - **T2 hotové 20. 12. 2026** (větev `feat/zkouska-t2`, nad `main` po #139): vzhled a texty, navíc zkušební výtisk místo účtenky, obnova a údaje prodejce nedostupné. Průchod na emulátoru včetně písma 200 % proběhl 19. 12. 2026 ještě bez účtenky, ta a obnova se projdou v T3 (dřív se do zkoušky nejde dostat). Název „ZKOUŠKA – Pokladna“ v přehledu aplikací je nastavený, ale spouštěč ho viditelně ukazovat nemusí; zkoušku pozná oranžový náhled.
-- **Pro T3 (review T2):** na vstupu doplnit „Ve zkoušce nezadávejte skutečné údaje.“ (předvolby a popisy zboží zůstanou v telefonu do další nové zkoušky), uvést v `PRIVACY.md`. PDF výtisku se ukládá do společné cache `uctenky/` jako `uctenka-test-…`, maže ho úklid po 24 h; projít na emulátoru výtisk, PDF a sdílení.
-- **Pro T3 (review T1):** `onDestroy` může přijít se zpožděním, hlavní proces proto musí před novým spuštěním **počkat na konec** starého zkušebního procesu; jeho hledání podle názvu patří do adaptéru pojistky (P1). Hláška při nepovedeném úklidu nesmí radit smazat data aplikace, přišlo by se o ostrou evidenci.
-- **Dokumenty:** `13` bod 3, `16` kap. 7, `17` kap. 6 a poznámky v `12`, `27` a `32` jsou hotové v T1. Zbývá v T3: `22` kap. 5, celý přepis `27`, `32` kap. 6.2 (M2) a 7.7, `06` F-12, `11`, `20` kap. 3.5, `25` kap. 9, `00`, `PRIVACY.md` (místní log a uložené soubory konec zkoušky nesmaže).
+- **Pro T3 (review T2):** ~~na vstupu doplnit „Ve zkoušce nezadávejte skutečné údaje.“ (předvolby a popisy zboží zůstanou v telefonu do další nové zkoušky), uvést v `PRIVACY.md`~~ **hotovo** (věta je na vstupu, `PRIVACY.md` doplněno). PDF výtisku se ukládá do společné cache `uctenky/` jako `uctenka-test-…`, maže ho úklid po 24 h; projít na emulátoru výtisk, PDF a sdílení.
+- **Pro T3 (review T1) – hotovo** (`OperaceZkouskyAndroid.ukonciProces`, `PrepinacZkouskyOstry`; texty `zk_entry_err_*`, `zk_back_not_started`): `onDestroy` může přijít se zpožděním, hlavní proces proto musí před novým spuštěním **počkat na konec** starého zkušebního procesu; jeho hledání podle názvu patří do adaptéru pojistky (P1). Hláška při nepovedeném úklidu nesmí radit smazat data aplikace, přišlo by se o ostrou evidenci.
+- **T3 hotové 20. 12. 2026** (větev `feat/zkouska-vstup`, bez merge): rozcestník, krok Certifikát, Nastavení, vstupní obrazovka s kontrolou ostré evidence, konec zkoušky, přechodová obrazovka a ukázková data, kritické testy (opus). **Průchod na emulátoru (vstup, konec, návrat, výtisk, PDF, sdílení, obnova): zatím neprovedeno.** Odchylky od návrhu v kap. 3.5.
+- **Dokumenty:** `13` bod 3, `16` kap. 7, `17` kap. 6 a poznámky v `12`, `27` a `32` jsou hotové v T1. V T3 hotové: `22` kap. 5, přepis `27` (jen místa o vývojářském režimu), `32` kap. 6.2 (M2) a 7.7, `06` F-12, `11`, `20` kap. 3.5, `25` kap. 9, `00`, `PRIVACY.md`.
 
 ## 6. Rizika
 
