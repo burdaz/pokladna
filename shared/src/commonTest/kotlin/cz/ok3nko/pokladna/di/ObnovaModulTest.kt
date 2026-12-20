@@ -32,7 +32,7 @@ class ObnovaModulTest {
         VstupyPojistky(ladiciBinarka = false, idAplikace = ID_PRODUKCE, druhProcesu = DruhProcesu.ZKOUSKA),
     )
 
-    /** docs/45 kap. 3.7: ve zkoušce obnova není a startovní úklid se úložiště nedotkne (náhradní by skončilo chybou). */
+    /** docs/45 kap. 3.7: ve zkoušce obnova není a startovní úklid se úložiště nedotkne (náhradní hází). */
     @Test
     fun zkouskaObnovuNemaAUklidNesahaNaSoubory() = runTest {
         val app = koinApplication {

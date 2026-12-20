@@ -92,34 +92,7 @@ fun NastaveniObsah(
                 popis = stringResource(Res.string.presets_row_hint),
                 onClick = onPredvolby,
             )
-            // zkouška (docs/45 kap. 3.3): údaje prodejce a pokladny, certifikát a test spojení v ní nejsou (ukázková
-            // pokladna; prodejce na zkušebním výtisku je vždy „UKÁZKA“)
-            if (!zkusebni) {
-                RadekNastaveni(
-                    titulek = stringResource(Res.string.seller_row_title),
-                    popis = stringResource(Res.string.seller_row_hint),
-                    onClick = onProdejce,
-                )
-                RadekNastaveni(
-                    titulek = stringResource(Res.string.data_row_title),
-                    popis = uiState.prehled.udaje?.let {
-                        stringResource(Res.string.data_row_values, it.eicPopl, it.idJednotky, it.idPokl)
-                    } ?: stringResource(Res.string.data_row_hint),
-                    onClick = onUdajePokladny,
-                )
-                RadekNastaveni(
-                    titulek = stringResource(Res.string.cert_row_title),
-                    popis = if (uiState.prehled.klicChybi) {
-                        // záznam certifikátu bez klíče (po obnově): platnost by tvrdila, že je vše v pořádku
-                        stringResource(Res.string.cert_row_key_missing)
-                    } else {
-                        uiState.prehled.certifikatDo?.let {
-                            stringResource(Res.string.cert_row_valid, formatDatum(it))
-                        } ?: stringResource(Res.string.cert_row_hint)
-                    },
-                    onClick = onCertifikat,
-                )
-            }
+            if (!zkusebni) RadkyPokladny(uiState, onProdejce, onUdajePokladny, onCertifikat)
             oznameni()
             LimitVratky(uiState, akceLimitu)
             // test spojení ověřovacím módem (U10b): PG i PRODUKCE (tam do fáze 5 „zavřeno“)
@@ -138,6 +111,43 @@ fun NastaveniObsah(
             )
         }
     }
+}
+
+/**
+ * Údaje prodejce, pokladny a certifikát. Ve zkoušce (docs/45 kap. 3.3) nejsou: pokladna je ukázková a prodejce na
+ * zkušebním výtisku je vždy „UKÁZKA“.
+ */
+@Composable
+private fun RadkyPokladny(
+    uiState: NastaveniUiState,
+    onProdejce: () -> Unit,
+    onUdajePokladny: () -> Unit,
+    onCertifikat: () -> Unit,
+) {
+    RadekNastaveni(
+        titulek = stringResource(Res.string.seller_row_title),
+        popis = stringResource(Res.string.seller_row_hint),
+        onClick = onProdejce,
+    )
+    RadekNastaveni(
+        titulek = stringResource(Res.string.data_row_title),
+        popis = uiState.prehled.udaje?.let {
+            stringResource(Res.string.data_row_values, it.eicPopl, it.idJednotky, it.idPokl)
+        } ?: stringResource(Res.string.data_row_hint),
+        onClick = onUdajePokladny,
+    )
+    RadekNastaveni(
+        titulek = stringResource(Res.string.cert_row_title),
+        popis = if (uiState.prehled.klicChybi) {
+            // záznam certifikátu bez klíče (po obnově): platnost by tvrdila, že je vše v pořádku
+            stringResource(Res.string.cert_row_key_missing)
+        } else {
+            uiState.prehled.certifikatDo?.let {
+                stringResource(Res.string.cert_row_valid, formatDatum(it))
+            } ?: stringResource(Res.string.cert_row_hint)
+        },
+        onClick = onCertifikat,
+    )
 }
 
 /** Akce řádku limitu vratky; text v poli i ukládání řeší ViewModel. */

@@ -89,10 +89,7 @@ fun StavEetObsah(
         verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
         ObrazovkaHlavicka(stringResource(Res.string.eet_status_title), akce.onZpet)
-        if (LocalZkusebni.current) {
-            VysvetleniZkousky()
-            return@Column
-        }
+        if (LocalZkusebni.current) return@Column VysvetleniZkousky()
         Column(
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
