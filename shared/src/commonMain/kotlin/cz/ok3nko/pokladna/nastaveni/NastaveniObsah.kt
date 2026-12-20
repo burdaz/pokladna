@@ -24,6 +24,8 @@ import cz.ok3nko.pokladna.overeni.AkceTestu
 import cz.ok3nko.pokladna.overeni.StavTestu
 import cz.ok3nko.pokladna.overeni.TestSpojeniKarta
 import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.about_row_hint
+import cz.ok3nko.pokladna.resources.about_title
 import cz.ok3nko.pokladna.resources.cert_row_hint
 import cz.ok3nko.pokladna.resources.cert_row_key_missing
 import cz.ok3nko.pokladna.resources.cert_row_title
@@ -64,6 +66,7 @@ fun NastaveniObsah(
     onProdejce: () -> Unit = {},
     onCertifikat: () -> Unit = {},
     onUdajePokladny: () -> Unit = {},
+    onOAplikaci: () -> Unit = {},
     testSpojeni: StavTestu = StavTestu.Nespusteno,
     akceTestu: AkceTestu = AkceTestu.Zadne,
     akceLimitu: AkceLimitu = AkceLimitu.Zadne,
@@ -115,6 +118,11 @@ fun NastaveniObsah(
             LimitVratky(uiState, akceLimitu)
             // test spojení ověřovacím módem (U10b): PG i PRODUKCE (tam do fáze 5 „zavřeno“)
             TestSpojeniKarta(testSpojeni, akceTestu)
+            RadekNastaveni(
+                titulek = stringResource(Res.string.about_title),
+                popis = stringResource(Res.string.about_row_hint),
+                onClick = onOAplikaci,
+            )
         }
         // hlavní akce dole v zóně palce
         if (uiState.diagnostikaDostupna) {

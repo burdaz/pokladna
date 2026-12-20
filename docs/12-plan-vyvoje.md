@@ -47,7 +47,7 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [x] (13. 12. 2026) Změny `eet` E1–E6 (výjimka R26 B): PR 3a #12 (E1–E4 parser odpovědi, návrh `18`), 3c #18 (E6 transport: bez opakování POST, HTTP/1.1, limit těla 64 KiB, brána B-2, návrh `19`), 3b #21 (E5 `EetOdesilac` `priprav`/`odesli`, typované chyby podpisu, stáří zprávy podle monotónních i reálných hodin, limit 12 000 B, návrh `20` v2.3) (`16` kap. 10). Na zařízení zbývá `09` S10 (iPhone: skutečné TLS, proxy/user CA)
 - [x] (12. 12. 2026, #15) `shared`: MVVM (lifecycle-viewmodel), Koin, Navigation Compose, Compose resources (cs), vlastní téma Material 3 (kontrast AAA), diagnostika v `DiagnostikaScreen.kt`
 - [x] (13. 12. 2026, #19) Kermit + rotační lokální log + export logu (redakce citlivých hodnot, `docs/11` Logování, `PRIVACY.md`); na zařízení ověřit export a umístění logů
-- [ ] Oddělení prostředí: `debug` = playground, `release` = produkce, skrytý dočasný vývojářský režim (playground jen pro ověřovací zprávy, R22), pruh „TEST“ v UI; v datech samostatná DB pro každé prostředí (`16` kap. 7)
+- [ ] Oddělení prostředí: `debug` = playground, `release` = produkce, zkušební režim v odděleném procesu bez odesílání (R22, `45`: T1 základ → T2 vzhled → T3 vstup), pruh „TEST“ v UI; v datech samostatná DB pro každé prostředí (`16` kap. 7)
   - [x] (13. 12. 2026, #23) iOS Debug bundle ID `cz.ok3nko.pokladna.debug` + kontrola v CI – PR `fix/ios-debug-bundle-id`
   - [ ] V týmu registrovat obě App ID (`cz.ok3nko.pokladna` a `cz.ok3nko.pokladna.debug`)
   - [x] (14. 12. 2026, #44, návrh `27` v2, P1–P5 A) Runtime pojistka (fail-closed): typ Kotlin binárky (`Platform.isDebugBinary` / `FLAG_DEBUGGABLE`) musí souhlasit s bundle ID / packageName, jinak neotevřít DB ani neodesílat EET (rozhodnutí autora 13. 12. 2026, z PR #23). Jediný zdroj prostředí `OvereneProstredi` / `PovolenaDb`, CI `tools/ci/kontrola-prostredi.sh` a kontrola APK. Zbývá: ruční checklist na zařízeních (`docs/11` „Pojistka prostředí“)
@@ -101,7 +101,9 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [x] **Záloha, vytvoření (Z1, 19. 12. 2026, `41` v3)**: ZIP s úplnou kopií DB a manifestem, karta „Záloha“ na obrazovce Export a záloha, nabídka „Zálohovat teď?“ po uzávěrce, uložení se zpětnou kontrolou, sdílení s kartou „Dorazila?“, úklid při startu. **Obnova zbývá (Z2 doslání, Z3 celá obnova, `43`); ostrý provoz až po Z3**
 - [ ] Připomenutí ročního exportu a export uzávěrek, EX1b (`40` kap. 5)
 - [ ] **PR D záloha a obnova** (`35`): záloha nešifrovaná, verzovaný formát, obnova jako nedůvěryhodný vstup; navazuje roční mazání (odloženo s PR D)
-- [ ] **Nastavení: výměna certifikátu → údaje pokladny → oznámení** (`44`, schváleno 19. 12. 2026, tři PR): výměna certifikátu hotová v kódu, čeká na PR; pak oprava jednotky a ID pokladny, pak žádost o `POST_NOTIFICATIONS`
+- [x] **Nastavení › O aplikaci** (19. 12. 2026, `42` B3): verze, nahlášení chyby, zásady soukromí (kopie `PRIVACY.md`, shodu hlídá `PribaleneTextyTest`) a licence knihoven
+- [x] **Nastavení: výměna certifikátu (#123), údaje pokladny (#125), oznámení (#127)** (19. 12. 2026, `44`)
+- [x] **Drobnosti před zveřejněním** (19. 12. 2026, `42` B-D5, B-D6): zápis pádu do lokálního logu (Android), odebrání oprávnění Bluetooth
 - [ ] **REQ 22 kombinovaná platba** (hotově + QR; zrušení po převzetí hotovosti podle `25` kap. 5.3 T2b)
 - [ ] **C2 historie** (`38`) a **C3-REQ23 vratka bez vazby**: varování nad nastavitelnou částkou (výchozí 1 000 Kč) – běží
 
@@ -110,12 +112,13 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [ ] QR platba (SPAYD, VS = číslo dokladu), Zaplaceno / Zrušit; zrušení kombinované platby po převzetí hotovosti: upozornit a nabídnout prodej hotově na hotovostní část nebo vrácení hotovosti (`25` kap. 5.3 T2b)
 - [ ] Potvrzovací obrazovka se živým stavem EET, indikátor fronty
 - [ ] Historie, detail, storno (PIN); ruční i hromadné zařazení odmítnutých tržeb zpět do fronty (`znovuZaraditVse`, R29, `16` kap. 5.3); upozornění „FS tržbu opakovaně nezpracoval“ u opakované chyby 8 s nabídkou postupu podle `26` D1 (D3)
+- [ ] S tiskem vrátit oprávnění Bluetooth (odebrané 19. 12. 2026, `42` B-D6): manifest (`BLUETOOTH_SCAN` s `neverForLocation`, `BLUETOOTH_CONNECT`, `uses-feature bluetooth_le required=false`), žádost za běhu, M8 v `tools/ci/kontrola-manifestu.py` **včetně kontroly `neverForLocation` a samotestu**, zkouška tisku v Diagnostice (`09`, `10`); vše obnovit z commitu „odebrání oprávnění Bluetooth“. Doplnit tiskárnu do `PRIVACY.md` (cs i en, web, `zasady.md`) a do `42` (řádek Oprávnění)
 - [ ] Účtenka na žádost: model, renderer rastr (tisk BLE) + PDF (sdílení/e-mail) + zobrazení na displeji, výchozí popis sortimentu, kopie
 - [x] Uzávěrka (UZ1, 19. 12. 2026)
 - [ ] Schéma v1 doplnit o `predvolba`, `vydana_uctenka`, `uzaverka` (v1 zatím nezmrazená, R12; `16` kap. 4.4) – **návrh `35` v1.2 schválen 15. 12. 2026 (Q1–Q7 A)**: PR A schéma (#76, + `export_dat`) **hotovo**, PR B předvolby a `EvidenceUctenek` nad DB **hotovo (#81, 15.–16. 12. 2026)**, PR C uzávěrka (směnová), export CSV (jeden soubor) a roční připomenutí **hotovo (#89, 16. 12. 2026; UI zbývá)**, PR D roční mazání (odloženo se zálohou a obnovou; audit se nikdy nemaže). PR A musí do `main` před PR 7b
 - [ ] Roční připomenutí exportu, ruční mazání jen potvrzených tržeb z let před aktuálním, po exportu a potvrzení v UI. Snímek `idC = max(rowid)` u potvrzení času (`25` kap. 4.5) předpokládá stabilní `rowid` `cislo_dokladu`: roční mazání, obnova ze zálohy ani `VACUUM`/`VACUUM INTO` ho nesmí rozbít (po takové operaci zapsat nové potvrzení se snímkem, nebo přejít na stabilní pořadový sloupec); `db_info_instalace_audit` u `OBNOVA_ZALOHY` svázat s časem obnovy
 - [ ] Export CSV (UTF-8 BOM, `;`, neutralizace vzorců `=`, `+`, `-`, `@`; včetně propadlých čísel a přechodů Z jako doklad logické řady, `26` D6), záloha a obnova (nešifrovaná s rozšířeným upozorněním, verzovaný formát, bez klíče; obnova jako nedůvěryhodný vstup podle `16` kap. 6.6.2)
-- [ ] Nastavení: mezní doba odezvy, tiskárna, texty účtenky, PIN, skrytý vývojářský režim (R22; prostředí určuje build); mezní doba 2–20 s (`19`, `20`), UX zásahu podle B-3 (`19`)
+- [ ] Nastavení: mezní doba odezvy, tiskárna, texty účtenky, PIN (vývojářský režim zrušen 19. 12. 2026, R22); mezní doba 2–20 s (`19`, `20`), UX zásahu podle B-3 (`19`)
 - [ ] Brána prvního releasu – doplněno 16. 12. 2026: sken QR v bankách na Motorole (ověřeno 19. 12. 2026 v jedné bance: účet, částka, VS, okamžitá platba; další banky doporučeny před veřejným releasem), restart s čekající tržbou, R-8, ochranné známky názvu, PRODUKCE onboarding (klon, K1) na reálném zařízení s produkčním certifikátem; QR v PRODUKCI zapnuté od 19. 12. 2026; ruční průchody na emulátoru, Motorola jen pro HW a release
 - [ ] Brána prvního releasu (`20` kap. 8): **ruční test R-8 proxy + user CA na telefonu (`09` kap. 8a, autor 15. 12. 2026)**; diagnostika jen v `debug` (v release jen `overeni=true`), heslo `.p12` nikdy do logu; žádný release s PR 5 bez PR 6; ~~[MERGE] háček aktivace certifikátu zapojený~~ splněno (#66, `PokladnaCore.init` → `poAktivaciCertifikatu`, `HakAktivaceFrontaTest` se skutečnou frontou, `31` kap. 5.7/14); **PR 4 a PR 7 vznikly s výjimkou z brány S1–S5 → potvrzení na iOS na fyzickém iPhonu je podmínkou releasu** (autor 14. 12. 2026); obě konstanty B-2 (`OVERENI_PODPISU_ODPOVEDI`, `OSTRY_PROVOZ_CORE`) `false` v každém releasu před fází 5 (`28` F6, `21`)
 
@@ -136,11 +139,14 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [ ] iOS část PR 7: BGTaskScheduler (při spuštění, v popředí, oportunisticky), skutečný `ZarizeniTrezor` v Keychainu, iOS ochrana souborů (`CompleteUntilFirstUserAuthentication`), S8 (zamčený telefon)
 - [ ] Certifikát na iPhonu (`31`): Keychain `AfterFirstUnlockThisDeviceOnly` po restartu a před prvním odemčením, C7 (export klíče – znovu posoudit), ruční průchod diagnostikou
 - [ ] Pojistka prostředí na iPhonu (`27`, ruční checklist `11`), P5 (iOS Release z Xcode) – znovu posoudit
+- [ ] Zápis pádu do lokálního logu na iPhonu (`42` B-D5; Android hotový v `ZachytPadu.kt`, na iOS `setUnhandledExceptionHook`)
+- [ ] O aplikaci na iPhonu: do `licence-knihoven.md` doplnit knihovny, které jsou jen v iOS binárce (Skia, ICU, HarfBuzz, libpng a další ze `skiko`), s plnými texty licencí; odkaz, který telefon nemá čím otevřít, iOS neohlásí
 - [ ] Apple Developer Program, obě App ID, podpis, TestFlight, App Store (`21`)
 
 ## Fáze 6 – Pilot a provoz
 
 - [x] (19. 12. 2026, `39` kap. 8) **První ostrý test v PRODUKCI** na Motorole, release `v0.1.0` (sideload): test spojení, prodej 1 Kč Hotově a storno potvrzené FS s ověřeným podpisem
+- [ ] **Vydání 0.2.0** (`21` kap. 8): release PR 19. 12. 2026 (verze, `MIN_CAS_KODU_S` = 19. 12. 2026 0:00); zbývá tag, podepsaný build a zveřejnění (autor)
 - [ ] Po 1. 1. 2027: zkontrolovat obě testovací tržby v DIS+ (`39` krok 15; zobrazení evidence je tam do té doby vypnuté)
 - [x] (19. 12. 2026) DIS+: evidenční jednotka oznámená, produkční certifikát vydaný (platí 366 dní) a importovaný bez varování; `09` S6 nepřímo (přesné OID x.y nezapsané, O8)
 - [ ] Náprava odmítnuté tržby 2/3/6/7 (R17): rozhodnutí autora o variantě (a)/(b) podle `26` D1 (doporučeno (a)) – před zmrazením schématu v1 (R12, O11), nejpozději před ostrým provozem

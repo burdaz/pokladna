@@ -26,7 +26,7 @@ Open-source pokladna pro stánkaře (**Android + iPhone**) s EET 2.0 (ČR, ostr�
 - Moduly `eet` · `core` (bez Compose, testy na JVM) · `shared` (Compose UI, ViewModely, tisk). MVVM (ViewModel + `StateFlow`, jen Compose, jedna Activity); DI ručně v `eet`/`core`, Koin jen v `shared`; Navigation Compose.
 - Texty jen v Compose resources (čeština); vlastní téma Material 3 (velká tlačítka, kontrast).
 - Logy Kermit lokálně, **žádná telemetrie**, nelogovat hesla, klíče, e-maily.
-- **`debug` = playground, `release` = produkce** (playground v release jen v dočasném skrytém vývojářském režimu: jen ověřovací zprávy, bez prodeje – R22); tržba se nikdy neodešle do jiného prostředí, než ve kterém vznikla.
+- **`debug` = playground, `release` = produkce**; vedle ní smí v release běžet zkušební režim v odděleném procesu, který nic neodesílá ani nepodepisuje (R22, `docs/45`); tržba se nikdy neodešle do jiného prostředí, než ve kterém vznikla.
 - ID `cz.ok3nko.pokladna` je konečné; vlastní podpisový keystore, nikdy do gitu.
 - ktlint + detekt v CI; SemVer 0.x, `versionCode = MAJOR*10000+MINOR*100+PATCH`.
 - Veřejné repo, chráněný `main` (PR + zelené CI), Renovate, Issues + milník pro každou fázi; SECURITY.md, CONTRIBUTING.md, PRIVACY.md v repu; upozornění na odpovědnost v README i v aplikaci.

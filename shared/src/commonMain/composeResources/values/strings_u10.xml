@@ -39,7 +39,7 @@
     <string name="dev_unsent_note">Měl-li původní telefon nebo předchozí instalace neodeslané tržby, dosílejte je tam nebo ověřte v DIS+; tento telefon je neodešle.</string>
     <string name="dev_unsent_note_restored">Neodeslané tržby ze zálohy odešle tento telefon, jakmile má platný certifikát. Prodeje po záloze v něm nejsou, musí je odeslat starý telefon. Na starém telefonu už neprodávejte. ID pokladny zůstává stejné.</string>
     <string name="dev_dialog_original_unused_note">ID pokladny zůstává stejné jako na originále. Originál i tento telefon nikdy nepoužívejte současně.</string>
-    <string name="onb_dev_z_exhausted">Všechna čísla zařízení jsou vyčerpána. Prodej na tomto telefonu nelze zahájit, kontaktujte podporu.</string>
+    <string name="onb_dev_z_exhausted">Všechna čísla zařízení jsou vyčerpána. Prodej na tomto telefonu nelze zahájit, nahlaste chybu.</string>
     <string name="onb_dev_change_answer">Změnit odpověď</string>
     <string name="onb_dev_create">ZALOŽIT POKLADNU</string>
 
@@ -67,7 +67,7 @@
     <string name="dev_dialog_continue">Pokračovat</string>
     <string name="dev_dialog_stale">Situace se mezitím změnila. Načtěte volbu znovu.</string>
     <string name="dev_dialog_z_taken">Zvolené Z už není volné. Načtěte volbu znovu.</string>
-    <string name="dev_dialog_z_exhausted">Všechna čísla zařízení jsou vyčerpána. Kontaktujte podporu.</string>
+    <string name="dev_dialog_z_exhausted">Všechna čísla zařízení jsou vyčerpána. Nahlaste chybu.</string>
     <string name="dev_dialog_new_id_required">Pro tento telefon je třeba nové ID pokladny.</string>
     <string name="dev_dialog_needs_confirm">Neúplnou volbu je třeba výslovně potvrdit.</string>
     <string name="dev_dialog_not_allowed">Tuto změnu nelze provést.</string>

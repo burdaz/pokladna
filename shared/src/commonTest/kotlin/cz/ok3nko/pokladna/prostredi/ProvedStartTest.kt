@@ -220,6 +220,9 @@ class ProvedStartTest {
             DuvodBlokace.CIZI_ID to VstupyPojistky(true, "cz.ok3nko.pokladna.shared.test"),
             DuvodBlokace.LADICI_BINARKA_PRODUKCNI_ID to VstupyPojistky(true, ID_PRODUKCE),
             DuvodBlokace.VYDANI_BINARKA_LADICI_ID to VstupyPojistky(false, ID_LADICI),
+            DuvodBlokace.ZKOUSKA_V_LADICI_BINARCE to
+                VstupyPojistky(true, ID_LADICI, druhProcesu = DruhProcesu.ZKOUSKA),
+            DuvodBlokace.JINY_PROCES to VstupyPojistky(false, ID_PRODUKCE, druhProcesu = DruhProcesu.JINY),
         )
         assertEquals(DuvodBlokace.entries.toSet(), vstupy.keys)
         for ((duvod, v) in vstupy) {

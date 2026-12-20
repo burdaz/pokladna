@@ -15,7 +15,13 @@ internal fun vstupyPojistky(): VstupyPojistky {
     val typ = runCatching { jeLadiciSestaveni() }
     val id = runCatching { NSBundle.mainBundle.bundleIdentifier }
     val chyba = (typ.exceptionOrNull() ?: id.exceptionOrNull())?.let { it::class.simpleName ?: "?" }
-    return VstupyPojistky(ladiciBinarka = typ.getOrNull(), idAplikace = id.getOrNull(), chybaCteni = chyba)
+    // iOS nemá druhý proces (docs/45 kap. 3.8): vždy hlavní
+    return VstupyPojistky(
+        ladiciBinarka = typ.getOrNull(),
+        idAplikace = id.getOrNull(),
+        chybaCteni = chyba,
+        druhProcesu = DruhProcesu.HLAVNI,
+    )
 }
 
 /** Typ binárky za běhu; jediné místo čtení `isDebugBinary` (hlídá tools/ci/kontrola-prostredi.sh). */

@@ -97,7 +97,7 @@ Všechno je v `index.html` v části označené **STAŽENÍ**. Postup sestavení
 
 1. **APK:** z `build/release/` zkopírovat `pokladna-X.Y.Z.apk` na server do `stahnout/`. SHA-256 souboru na serveru porovnat s výstupem sestavení (`sha256sum`).
 2. **`index.html`, STAŽENÍ 2 z 2:** poprvé nahradit „Připravujeme“ zakomentovaným blokem, potom už jen měnit číslo verze (v textu i v odkazu), datum a SHA-256.
-3. **`index.html`, STAŽENÍ 1 z 2 (Google Play):** o vydání v obchodě zatím není rozhodnuto. Odkomentovat, až v něm bude aplikace veřejná. Teprve potom případně přidat oficiální odznak podle pravidel Googlu. Obrázek uložit sem, ne odkazovat na cizí server.
+3. **`index.html`, STAŽENÍ 1 z 2 (Google Play):** vydání v obchodě se připravuje (`docs/42`), na webu je zatím jen „Připravuje se“ bez odkazu. Odkomentovat, až v něm bude aplikace veřejná. Teprve potom případně přidat oficiální odznak podle pravidel Googlu. Obrázek uložit sem, ne odkazovat na cizí server.
 4. **Otisk podpisového certifikátu** se mezi verzemi nemění. Musí souhlasit s `tools/release/cert-sha256.txt`.
 5. **Návod a seznam funkcí:** projít místa `K OVĚŘENÍ` (`grep -n "K OVĚŘENÍ" web/*.html`) a texty aplikace v `class="ui"` porovnat s resources.
 6. **`PRIVACY.md`** se změnil? Promítnout do `soukromi.html` včetně data poslední změny.
@@ -109,4 +109,4 @@ Jen z emulátoru a testovací verze, s vymyšlenými údaji, bez EIČ a POK. Zme
 
 ## Co na web nepatří
 
-EIČ, číslo evidenční jednotky, POK, číslo účtu ani e-mail autora, nic z `docs/zdroje/`, logo ani vzhled Finanční správy, cizí skripty, písma a měření návštěvnosti.
+EIČ, číslo evidenční jednotky, POK, číslo účtu ani e-mail autora (výjimka: `pokladna@ok3nko.cz` v zásadách soukromí, jen pro osobní údaje), nic z `docs/zdroje/`, logo ani vzhled Finanční správy, cizí skripty, písma a měření návštěvnosti.

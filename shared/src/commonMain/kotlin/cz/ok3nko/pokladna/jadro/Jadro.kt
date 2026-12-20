@@ -27,7 +27,6 @@ import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.prodej.RezervaceQr
 import cz.ok3nko.pokladna.core.prodej.TokenPotvrzeni
 import cz.ok3nko.pokladna.core.prodej.VarovaniProdeje
-import cz.ok3nko.pokladna.core.qr.QrPlatba
 import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
 import cz.ok3nko.pokladna.core.uzaverka.Uzaverky
 import cz.ok3nko.pokladna.core.zaloha.Zaloha
@@ -181,8 +180,23 @@ interface Jadro {
     fun potvrd(u: UpozorneniPriOtevreni)
 }
 
+/**
+ * Sestavovač obsahu QR; **povinný parametr bez výchozí hodnoty** u [JadroCore] i [ZdrojJadraRelace], aby zapomenuté
+ * přepojení neprošlo překladem. Vybírá ho graf podle provozu: skutečný SPAYD (`QrPlatba::sestav`), nebo
+ * ukázka bez platebních údajů ve zkoušce (`QrPlatba::ukazka`, docs/45 kap. 3.6).
+ */
+fun interface SestavovacQr {
+    fun sestav(
+        ibanText: String?,
+        rezervace: RezervaceQr,
+        zprava: String?,
+        prostredi: EetEnvironment,
+        okamzita: Boolean,
+    ): VysledekQrPlatby
+}
+
 /** [Jadro] nad skutečným `PokladnaCore`. */
-class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu) : Jadro {
+class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu, private val sestavQr: SestavovacQr) : Jadro {
     @Suppress("TooManyFunctions") // tenký adaptér 1:1 nad `ProdejService`
     override val prodej: ProdejPristup = object : ProdejPristup {
         override suspend fun prodejHotove(polozky: List<NovaPolozka>, celkem: Halere) =
@@ -237,7 +251,7 @@ class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu) : Jadro {
                     if (r == null || r.poradCis != rezervace.poradCis) {
                         ProdejVysledek.RezervaceNeplatna
                     } else {
-                        ProdejVysledek.Ok(QrPlatba.sestav(iban, r, zprava, core.prostredi, okamzita))
+                        ProdejVysledek.Ok(sestavQr.sestav(iban, r, zprava, core.prostredi, okamzita))
                     }
                 }
 
@@ -307,7 +321,12 @@ interface ZdrojJadra {
 }
 
 /** [ZdrojJadra] nad [RelacePokladny] (docs/33 kap. 3.1); [Jadro] se pro stejné `PokladnaCore` znovupoužije. */
-class ZdrojJadraRelace(relace: RelacePokladny, private val klice: SpravaKlicu, scope: CoroutineScope) : ZdrojJadra {
+class ZdrojJadraRelace(
+    relace: RelacePokladny,
+    private val klice: SpravaKlicu,
+    scope: CoroutineScope,
+    private val sestavQr: SestavovacQr,
+) : ZdrojJadra {
     private var posledni: JadroCore? = null
     private var posledniCore: PokladnaCore? = null
 
@@ -324,7 +343,7 @@ class ZdrojJadraRelace(relace: RelacePokladny, private val klice: SpravaKlicu, s
         is StavRelace.Chyba -> StavJadra.Chyba(s.vysledek)
 
         is StavRelace.Otevreno -> StavJadra.Otevreno(
-            posledni.takeIf { posledniCore === s.core } ?: JadroCore(s.core, klice).also {
+            posledni.takeIf { posledniCore === s.core } ?: JadroCore(s.core, klice, sestavQr).also {
                 posledni = it
                 posledniCore = s.core
             },

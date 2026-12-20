@@ -10,15 +10,20 @@ import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import co.touchlab.kermit.Logger
 import cz.ok3nko.pokladna.prostredi.StavStartu
+import cz.ok3nko.pokladna.prostredi.vyzadujHlavniProces
 import kotlinx.coroutines.CancellationException
 import org.koin.core.Koin
 import org.koin.mp.KoinPlatform
 
 /** Konfigurace WorkManageru (inicializace na požádání z `PokladnaApplication`, docs/32 kap. 7.4). */
-fun pokladnaWorkConfiguration(@Suppress("UNUSED_PARAMETER") app: Application): Configuration = Configuration.Builder()
-    .setWorkerFactory(PokladnaWorkerFactory { KoinPlatform.getKoinOrNull() })
-    .setMinimumLoggingLevel(Log.ERROR)
-    .build()
+fun pokladnaWorkConfiguration(app: Application): Configuration {
+    // WorkManager smí vzniknout jen v hlavním procesu (docs/45 kap. 3.1); jinde IllegalStateException
+    vyzadujHlavniProces(app)
+    return Configuration.Builder()
+        .setWorkerFactory(PokladnaWorkerFactory { KoinPlatform.getKoinOrNull() })
+        .setMinimumLoggingLevel(Log.ERROR)
+        .build()
+}
 
 /** Worker bez účinku: `failure`, nic neotevírá (stav ≠ Povoleno, neznámá třída, výjimka). */
 internal class NoOpWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) {

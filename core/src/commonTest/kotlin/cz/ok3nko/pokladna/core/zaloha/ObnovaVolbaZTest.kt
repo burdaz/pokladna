@@ -19,6 +19,7 @@ import cz.ok3nko.pokladna.core.db.volba
 import cz.ok3nko.pokladna.core.platform.FakeHodiny
 import cz.ok3nko.pokladna.core.platform.Trezor
 import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.core.rada.KontrolaHodin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -110,7 +111,8 @@ class ObnovaVolbaZTest {
             "+1 rok" to 365 * dny,
             "+3 roky" to 3 * 365 * dny,
             "-1 den" to -dny,
-            "-30 dní" to -30 * dny,
+            // nejstarší přijatelné hodiny: počítá se z konstanty, aby test nerozbilo příští vydání
+            "den po hranici verze" to (KontrolaHodin.MIN_CAS_KODU_S + dny - cas),
             "přelom roku" to (EetFormat.parseDateTime("2028-01-01T00:30:00+01:00")!! - cas),
         )
         for ((popis, posun) in posuny) {

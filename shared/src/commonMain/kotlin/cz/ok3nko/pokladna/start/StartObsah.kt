@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import cz.ok3nko.pokladna.oaplikaci.HlaseniALog
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.card_db_text
 import cz.ok3nko.pokladna.resources.card_db_title
@@ -23,7 +24,6 @@ import cz.ok3nko.pokladna.resources.evidence_title
 import cz.ok3nko.pokladna.resources.sale_loading_text
 import cz.ok3nko.pokladna.resources.start_loading
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
-import cz.ok3nko.pokladna.ui.components.SdiletLogTlacitko
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import org.jetbrains.compose.resources.stringResource
@@ -49,12 +49,12 @@ fun StartObsah(stav: StartStav, modifier: Modifier = Modifier) {
             StartStav.BlokaceDb -> KartaBlokace(
                 titulek = stringResource(Res.string.card_db_title),
                 text = stringResource(Res.string.card_db_text),
-            ) { SdiletLogTlacitko() }
+            ) { HlaseniALog() }
 
             is StartStav.Evidence -> KartaBlokace(
                 titulek = stringResource(Res.string.evidence_title),
                 text = stringResource(textEvidence(stav.druh)) + (stav.kod?.let { " ($it)" } ?: ""),
-            ) { SdiletLogTlacitko() }
+            ) { HlaseniALog() }
         }
     }
 }

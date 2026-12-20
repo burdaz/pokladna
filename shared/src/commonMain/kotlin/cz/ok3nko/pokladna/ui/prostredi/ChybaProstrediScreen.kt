@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cz.ok3nko.pokladna.oaplikaci.NahlasitChybuTlacitko
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.env_block_code
 import cz.ok3nko.pokladna.resources.env_block_deadline
@@ -23,7 +24,8 @@ import cz.ok3nko.pokladna.resources.env_block_share_log
 import cz.ok3nko.pokladna.resources.env_block_text
 import cz.ok3nko.pokladna.resources.env_block_title
 import cz.ok3nko.pokladna.resources.env_block_update
-import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
+import cz.ok3nko.pokladna.resources.report_log_note
+import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -67,12 +69,14 @@ internal fun ChybaProstrediObsah(
             text = stringResource(Res.string.env_block_code, uiState.kod),
             style = MaterialTheme.typography.titleMedium,
         )
+        NahlasitChybuTlacitko()
         if (uiState.sdileniDostupne) {
-            PrimaryActionButton(
+            SekundarniAkce(
                 text = stringResource(Res.string.env_block_share_log),
                 onClick = onSdiletLog,
                 enabled = !uiState.sdileniBezi,
             )
+            Text(text = stringResource(Res.string.report_log_note), style = MaterialTheme.typography.bodyMedium)
         }
         if (uiState.chybaSdileni) {
             Text(

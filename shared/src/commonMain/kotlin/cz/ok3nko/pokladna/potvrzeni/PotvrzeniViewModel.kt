@@ -166,7 +166,7 @@ class PotvrzeniViewModel(
     private val rucne: RucniOdeslani,
 ) : ViewModel() {
 
-    private val test = sestaveni.jeLadici
+    private val test = sestaveni.jeTest
     private val detail = MutableStateFlow<Detail?>(null)
     private val zbyva = MutableStateFlow<Int?>(null)
     private val zavrit = MutableStateFlow(false)

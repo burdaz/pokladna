@@ -55,7 +55,7 @@ data class DetailUiState(
     val blokace: Blokace? = null,
     /** Blokace nebo vypnutá fronta: text 48 h nesmí tvrdit „odesílá se dál“. */
     val odesilaniStoji: Boolean = false,
-    /** `X-Global-Transaction-Id` ze `StavEetTrzby.Odmitnuta` (B-3, pro podporu); `null` mimo odmítnutou tržbu. */
+    /** `X-Global-Transaction-Id` ze `StavEetTrzby.Odmitnuta` (B-3, pro dotaz u FS); `null` mimo odmítnutou tržbu. */
     val transactionId: String? = null,
     val dialogZnovu: Boolean = false,
     val dialogStorno: Boolean = false,
@@ -70,7 +70,7 @@ data class DetailUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 class DetailViewModel(private val trzbaId: Long, private val zdroj: ZdrojJadra, sestaveni: SestaveniInfo) :
     ViewModel() {
-    private val test = sestaveni.jeLadici
+    private val test = sestaveni.jeTest
     private val id = TrzbaId(trzbaId)
 
     private class Snimek(

@@ -121,6 +121,7 @@ Podpis: AGP v2 + v3 (minSdk 31, v1 vypnuto); schémata nenastavovat, jen ověři
 - Play App Signing; při registraci aplikace **„Use existing app signing key“ → „Export and upload a key from Java keystore“** (`13` #1).
 - Nástroj PEPK stáhnout **jen z Play Console** (nikdy z jiného zdroje); hesla zadávat interaktivně. Výstup vždy explicitně `--output="$HOME/.pokladna-signing/pepk-app-signing.zip"` (výchozí `output.zip` v aktuálním adresáři `.gitignore` nehlídá) a **po nahrání smazat**.
 - Rozhodnutí U1: **upload klíč = app signing key** (jeden keystore). Později lze upload klíč v Play resetovat a oddělit (viz kap. 7, U2).
+- **Údaje v obchodě:** jméno vývojáře **OK3NKO**, stejné jako v zásadách soukromí (`PRIVACY.md`, `web/soukromi.html`); e-mail vývojáře **`pokladna@ok3nko.cz`**. Adresa je veřejná a v zásadách slouží jen pro osobní údaje, chyby a dotazy přijímá GitHub. Při změně jména nebo adresy opravit obchod, zásady i aplikaci.
 - Účet Google Play Console: passkey/2FA. Google drží kopii app signing key.
 - Nahrává se AAB z `build-release.sh`.
 
@@ -163,7 +164,7 @@ Pravidla pro C (bezpečnostní nálezy; dodržet při zavedení):
 ## 8 Checklist vydání
 
 1. `main` zelený; změnit `version.properties` (PR), sloučit; `check-version.sh` OK.
-2. Aktualizovat `docs/12` (odškrtnout, datum, commit); v lokálním `main` čistý strom.
+2. Aktualizovat `docs/12` (odškrtnout, datum, commit); v lokálním `main` čistý strom. Změnily-li se závislosti, porovnat `shared/src/commonMain/composeResources/files/licence-knihoven.md` s `./gradlew :androidApp:dependencies --configuration releaseRuntimeClasspath` (test hlídá jen přímé závislosti a jejich skupiny).
 3. Vytvořit tag `vX.Y.Z` (lokálně); push tagu dělá autor.
 4. **Během release buildu neběží žádná session Claude Code** (ani agenti v pozadí). Do `~/.gradle/init.d` nic nepatří, `build-release.sh` to odmítne (`11`, Mezipaměť Gradle na disku).
 5. V terminálu autora: `POKLADNA_KEYSTORE_FILE="$HOME/.pokladna-signing/pokladna-release.p12" POKLADNA_KEY_ALIAS=pokladna tools/release/build-release.sh` (nebo cesta a alias v `local.properties`); potvrdit dialogy Keychain (bez „Always Allow“). Po `BUILD SUCCESSFUL` skript bez výpisu prohledává build a cache na heslo (při cache 8,6 GB minuty) – nepřerušovat. Chyba „keystore password was incorrect“ = v Keychain je jiné heslo: položku `pokladna-keystore` smazat a založit znovu (kap. 3).

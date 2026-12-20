@@ -65,13 +65,13 @@
     <string name="export_err_not_found">Export nebyl nalezen.</string>
     <string name="export_err_not_complete">Úplný export roku teď nejde vytvořit. Můžete uložit neúplný export.</string>
     <string name="export_err_outdated">Export zastaral. Vytvořte nový.</string>
-    <string name="export_err_program">Export se nepodařilo vytvořit (chyba programu). Pošlete log podpoře.</string>
-    <string name="export_err_too_big">Export je větší než 64 MiB, nejde vytvořit. Pošlete log podpoře.</string>
+    <string name="export_err_program">Export se nepodařilo vytvořit (chyba programu). Nahlaste chybu.</string>
+    <string name="export_err_too_big">Export je větší než 64 MiB, nejde vytvořit. Nahlaste chybu.</string>
     <string name="export_err_too_big_verify">Uložený soubor je pro ověření příliš velký.</string>
     <string name="export_err_content_changed">Obsah roku se od prvního exportu změnil.</string>
     <string name="export_err_mismatch">Uložený soubor se liší od exportu (zápis nebyl úplný nebo ho úložiště změnilo). Uložte znovu, nejlépe jinam.</string>
-    <string name="export_err_series">V řadě dokladů roku %1$d (zařízení %2$d) chybí číslo. Export se nevytvořil. Pošlete log podpoře.</string>
-    <string name="export_err_data">Data jedné tržby nesouhlasí. Export se nevytvořil. Pošlete log podpoře.</string>
+    <string name="export_err_series">V řadě dokladů roku %1$d (zařízení %2$d) chybí číslo. Export se nevytvořil. Nahlaste chybu.</string>
+    <string name="export_err_data">Data jedné tržby nesouhlasí. Export se nevytvořil. Nahlaste chybu.</string>
     <string name="export_err_prepare">Export se nepodařilo připravit.</string>
     <string name="export_err_untrusted_time">Datum a čas telefonu nejsou ověřené – úplný export teď nejde založit. Opravte datum a čas v telefonu, případně je potvrďte na Prodeji.</string>
     <string name="export_err_db">Databáze je teď nedostupná.</string>

@@ -35,6 +35,7 @@ import cz.ok3nko.pokladna.core.historie.ZpusobPlatby
 import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import cz.ok3nko.pokladna.core.model.StavPokusu
 import cz.ok3nko.pokladna.core.model.TypTrzby
+import cz.ok3nko.pokladna.oaplikaci.HlaseniALog
 import cz.ok3nko.pokladna.potvrzeni.ocistiTextFs
 import cz.ok3nko.pokladna.potvrzeni.textVarovaniFsRes
 import cz.ok3nko.pokladna.prodej.textBlokaceSPoznamkou
@@ -123,7 +124,6 @@ import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PlnaAkce
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
-import cz.ok3nko.pokladna.ui.components.SdiletLogTlacitko
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
@@ -173,7 +173,7 @@ fun DetailObsah(
     akce: DetailAkce,
     modifier: Modifier = Modifier,
     /** Slot „Sdílet log“ u odmitnuté tržby (s vlastním ViewModelem; v preview prázdný). */
-    sdiletLog: @Composable () -> Unit = { SdiletLogTlacitko() },
+    sdiletLog: @Composable () -> Unit = { HlaseniALog() },
 ) {
     val rozmery = PokladnaTheme.rozmery
     Column(
