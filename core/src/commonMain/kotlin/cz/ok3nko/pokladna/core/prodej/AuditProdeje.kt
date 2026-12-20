@@ -25,11 +25,20 @@ internal object AuditProdeje {
     }
 
     /** `NEVEROHODNY_CAS("potvrzeno;duvod=…;ted=…;idT=…;idC=…")` (P2 A, P1 A; kap. 4.5). */
-    fun potvrzeniCasu(db: PokladnaDb, duvod: DuvodNeverohodnehoCasu, ted: Long, idT: Long, idC: Long) {
+    fun potvrzeniCasu(
+        db: PokladnaDb,
+        duvod: DuvodNeverohodnehoCasu,
+        ted: Long,
+        idT: Long,
+        idC: Long,
+        mez: Long? = null,
+    ) {
+        // `mez=` jen u `ROK_PRED_POTVRZENYM`: rok, do kterého potvrzení platí (po obnově ze zálohy, docs/25 kap. 4.3)
+        val mezDetail = if (duvod == DuvodNeverohodnehoCasu.ROK_PRED_POTVRZENYM && mez != null) ";mez=$mez" else ""
         db.udalostQueries.zapsat(
             ted,
             TypUdalosti.NEVEROHODNY_CAS,
-            "$PREFIX_POTVRZENO" + "duvod=$duvod;ted=$ted;idT=$idT;idC=$idC",
+            "$PREFIX_POTVRZENO" + "duvod=$duvod;ted=$ted;idT=$idT;idC=$idC$mezDetail",
         )
     }
 
@@ -145,6 +154,20 @@ internal object AuditProdeje {
     /** Q4 A: `QR_PO_RESTARTU("odmitnuto;puvodni=…")` – obsluha platbu odmítla (jednou, trigger). */
     fun qrPoRestartuOdmitnuta(db: PokladnaDb, puvodni: String, ted: Long) {
         db.udalostQueries.zapsat(ted, TYP_QR_PO_RESTARTU, "odmitnuto;puvodni=${porad(puvodni)}")
+    }
+
+    /**
+     * QR zaplacená před restartem řady a propadlá obnovou ze zálohy (docs/43 kap. 2.4) – zaevidována pod novým číslem.
+     * Typ `QR_PO_RESTARTU` trigger dovoluje jen pro `NEDOKONCENO`, proto `OPRAVA_PLATBY` (bez triggeru, mimo export).
+     */
+    fun qrPoObnoveZaevidovana(db: PokladnaDb, puvodni: String, nove: String, ted: Long) {
+        val detail = "obnova;zaevidovano=${porad(nove)};puvodni=${porad(puvodni)}"
+        db.udalostQueries.zapsat(ted, TypUdalosti.OPRAVA_PLATBY, detail)
+    }
+
+    /** QR zaplacená před restartem řady a propadlá obnovou: obsluha platbu odmítla (platba nepřišla). */
+    fun qrPoObnoveOdmitnuta(db: PokladnaDb, puvodni: String, ted: Long) {
+        db.udalostQueries.zapsat(ted, TypUdalosti.OPRAVA_PLATBY, "obnova;odmitnuto;puvodni=${porad(puvodni)}")
     }
 
     private fun porad(p: String): String = p.also { require(PORAD.matches(it)) { "Neplatné číslo dokladu" } }

@@ -54,6 +54,7 @@ import cz.ok3nko.pokladna.resources.dev_dialog_other_phone
 import cz.ok3nko.pokladna.resources.dev_dialog_other_phone_hint
 import cz.ok3nko.pokladna.resources.dev_dialog_question
 import cz.ok3nko.pokladna.resources.dev_dialog_restart
+import cz.ok3nko.pokladna.resources.dev_dialog_restored
 import cz.ok3nko.pokladna.resources.dev_dialog_same_phone
 import cz.ok3nko.pokladna.resources.dev_dialog_same_phone_confirm_text
 import cz.ok3nko.pokladna.resources.dev_dialog_same_phone_confirm_title
@@ -397,6 +398,7 @@ private fun textDuvodu(d: DuvodRozhodnuti): StringResource = when (d) {
     DuvodRozhodnuti.JINA_INSTALACE -> Res.string.dev_dialog_other_install
     DuvodRozhodnuti.ZNACKA_CHYBI -> Res.string.dev_dialog_tag_missing
     DuvodRozhodnuti.RESTART_RADY -> Res.string.dev_dialog_restart
+    DuvodRozhodnuti.OBNOVA -> Res.string.dev_dialog_restored
 }
 
 private fun textHlasky(h: HlaskaZarizeni): StringResource = when (h) {

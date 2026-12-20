@@ -232,6 +232,11 @@ def over_obsah(radky):
         for sloupec in ("celk_trzba_kc", "hotove_kc", "prevod_kc"):
             if r["typ_trzby"] and not r[sloupec]:
                 chyby.append(f"řádek {n}: chybí {sloupec}")
+        # umělý pokus z obnovy ze zálohy (docs/43 kap. 2.5): bez času a bez započtení do `pocet_pokusu`
+        if r["prvni_pokus_vysledek"] == "DOPLNENO_OBNOVOU" and r["prvni_pokus_odesl"]:
+            chyby.append(f"řádek {n}: DOPLNENO_OBNOVOU musí mít prázdné prvni_pokus_odesl")
+        if r["posledni_vysledek"] == "DOPLNENO_OBNOVOU" and r["prvni_pokus_vysledek"] != "DOPLNENO_OBNOVOU":
+            chyby.append(f"řádek {n}: posledni_vysledek DOPLNENO_OBNOVOU jen s umělým prvním pokusem")
     return chyby
 
 

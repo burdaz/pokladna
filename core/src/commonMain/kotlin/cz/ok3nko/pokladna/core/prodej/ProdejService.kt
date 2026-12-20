@@ -57,6 +57,18 @@ interface ProdejService {
     suspend fun odmitniPropadlouQr(poradCis: String): ProdejVysledek<Unit>
 
     /**
+     * QR zaplacená před restartem řady starého telefonu a propadlá obnovou ze zálohy (docs/43 kap. 2.4,
+     * `PokladnaCore.zaplaceneQrPoObnove`): v jedné transakci nové QR číslo (nové Z), tržba s `dat_trzby` = čas stisku
+     * „Zaplaceno“ na starém telefonu, částky a položky z původní rezervace, odebrání ze seznamu a audit
+     * (`OPRAVA_PLATBY`). Jen jednou: číslo, které už v seznamu není, vrací [ProdejVysledek.RezervaceNeplatna].
+     * Prodej blokovaný čekající volbou Z vrací stejný výsledek jako prodej a nic nezmění.
+     */
+    suspend fun zaevidujQrPoObnove(poradCis: String): ProdejVysledek<NovaTrzba>
+
+    /** Obsluha platbu z [zaevidujQrPoObnove] odmítla (platba nepřišla): audit, položky pryč, odebráno ze seznamu. */
+    suspend fun odmitniQrPoObnove(poradCis: String): ProdejVysledek<Unit>
+
+    /**
      * T2b: zrušení rezervace (číslo propadne: `ZRUSENO` v tomto běhu, jinak `NEDOKONCENO`). Je-li u rezervace zapsaný
      * stisk „Zaplaceno“ před restartem řady (docs/25 kap. 0.9), nezruší ji a vrátí
      * [ProdejVysledek.ZaplacenoPredRestartem] (platba mohla přijít; vyřídí se `zaevidujPropadlouQr` /

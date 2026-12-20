@@ -50,6 +50,7 @@
     <string name="dev_dialog_new_db">Na tomto telefonu je nová evidence. Prodej je zastaven, dokud nezvolíte číslo zařízení.</string>
     <string name="dev_dialog_other_install">Evidence vypadá jako zkopírovaná z jiného telefonu. Prodej je zastaven, dokud nezvolíte číslo zařízení.</string>
     <string name="dev_dialog_tag_missing">Značka tohoto telefonu v evidenci chybí. Prodej je zastaven, dokud se nerozhodne.</string>
+    <string name="dev_dialog_restored">Pokladna byla obnovena ze zálohy. Prodej je zastaven, dokud nezvolíte nové číslo zařízení, které letos nepoužíval žádný jiný telefon.</string>
     <string name="dev_dialog_restart">Řada čísel účtenek se vrátila zpět. Prodej je zastaven, dokud nezvolíte nové číslo zařízení.</string>
     <string name="dev_dialog_question">Jak se používá tento telefon?</string>
     <string name="dev_dialog_other_phone">Jiný telefon (výchozí)</string>

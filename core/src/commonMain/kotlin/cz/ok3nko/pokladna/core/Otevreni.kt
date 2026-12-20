@@ -122,6 +122,14 @@ sealed interface UpozorneniPriOtevreni {
         UpozorneniPriOtevreni
 
     /**
+     * TRVALÉ (docs/43 kap. 2.4): QR zaplacená před restartem řady starého telefonu a propadlá obnovou ze zálohy čeká na
+     * rozhodnutí – zaevidovat (`ProdejService.zaevidujQrPoObnove`) nebo odmítnout (`odmitniQrPoObnove`). [castka] =
+     * celá částka tržby (haléře), [cas] = čas stisku „Zaplaceno“. Odvozuje se z `obnova.zaplacene_qr`, takže přežije
+     * restart aplikace; nevyřízená položka brání úplnému ročnímu exportu (`PrekazkaUplnosti.NEVYRIZENA_QR`).
+     */
+    data class ZaplacenaQrPoObnove(val poradCis: String, val castka: Long, val cas: Long) : UpozorneniPriOtevreni
+
+    /**
      * TRVALÉ (docs/28 kap. 13.4 [D]): první přijetí FS po potvrzení času obsluhou ukázalo odchylku hodin > 600 s
      * (`ODCHYLKA_CASU(zdroj=POTVRZENI)`); zmizí po přijetí se shodným časem. Odvozuje se z DB.
      */
@@ -130,5 +138,5 @@ sealed interface UpozorneniPriOtevreni {
     val trvale: Boolean
         get() = this is NedokoncenaQr || this is OdlozeneDb || (this is PoskozeniNepotvrzeno && opakovane) ||
             this is TrezorNedostupny || this is ZnackaNezapsana || this is PropadlaQrPoRestartu ||
-            this is OdchylkaPoPotvrzeniCasu
+            this is ZaplacenaQrPoObnove || this is OdchylkaPoPotvrzeniCasu
 }

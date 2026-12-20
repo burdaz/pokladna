@@ -85,7 +85,7 @@ internal fun naplnVsechnyTabulky(t: TestDb): Long {
  * Aktivní certifikát s **pravdivým** otiskem (SHA-256 DER, alias podle otisku), jak ho zakládá import; validátor
  * obnovy tuto shodu kontroluje (`TestDb.certifikat` používá smyšlený otisk).
  */
-internal fun vlozCertifikat(t: TestDb) {
+internal fun vlozCertifikat(t: TestDb, platnyOd: Long = 1_700_000_000) {
     // SEQUENCE s dlouhou délkou 0x82 (396 B obsahu) – strukturně platný obal, obsah vymyšlený
     val obsah = DER_B - 4
     val der = ByteArray(DER_B) {
@@ -100,7 +100,7 @@ internal fun vlozCertifikat(t: TestDb) {
     val otisk = Sha256.digest(der).joinToString("") { (it.toInt() and BAJT).toString(HEX).padStart(2, '0') }
     val alias = (if (t.prostredi == EetEnvironment.PRODUKCE) "eet-prod-" else "eet-pg-") + otisk.take(OTISK16)
     t.db.certifikatQueries.vlozit(
-        alias, der, otisk, "CN=Test", null, "CN=Vydavatel", null, null, null, 1_700_000_000, 1_900_000_000, t.cas, 0,
+        alias, der, otisk, "CN=Test", null, "CN=Vydavatel", null, null, null, platnyOd, 1_900_000_000, t.cas, 0,
     )
     t.aktivujCertifikat(t.maxId("certifikat"))
 }

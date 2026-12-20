@@ -7,7 +7,18 @@ import kotlin.random.Random
 // toString() bez značky, instalace, aliasu, podkladu, `situace` a cest (bz N1; VypisyZarizeniTest).
 
 /** Důvod rozhodnutí o zařízení (docs/24 kap. 4; `NOVA_DB` se vyhodnocuje jako první). */
-enum class DuvodRozhodnuti { NOVA_DB, JINA_INSTALACE, ZNACKA_CHYBI, RESTART_RADY }
+enum class DuvodRozhodnuti {
+    NOVA_DB,
+    JINA_INSTALACE,
+    ZNACKA_CHYBI,
+    RESTART_RADY,
+
+    /**
+     * DB právě obnovená ze zálohy (docs/43 kap. 2.4): vždy nové Z, nikdy „původní telefon“; nezáleží na značce ani
+     * trezoru. Vyhodnocuje se jako první, příznak `obnova.ceka_volba` se smaže ve stejné transakci jako volba Z.
+     */
+    OBNOVA,
+}
 
 /** Rozdíl řady (rok, Z) mezi DB ([vDb], `null` = řada v DB chybí) a trezorem ([vTrezoru]). */
 data class RozdilRady(val rok: Int, val z: Int, val vDb: Long?, val vTrezoru: Long)

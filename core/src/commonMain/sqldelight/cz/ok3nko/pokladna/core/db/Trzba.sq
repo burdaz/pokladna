@@ -279,6 +279,12 @@ UNION ALL
 SELECT t.id FROM udalost u JOIN trzba t ON t.porad_cis = substr(u.detail, 7, 10)
 WHERE u.typ = 'QR_PO_RESTARTU' AND substr(u.detail, 1, 6) = 'porad=' AND substr(u.detail, -10) = :poradCis
   AND t.typ = 'PRODEJ'
+UNION ALL
+-- QR zaplacená před restartem a propadlá obnovou: OPRAVA_PLATBY 'obnova;zaevidovano=<nové>;puvodni=<staré>' (celý tvar)
+SELECT t.id FROM udalost u JOIN trzba t ON t.porad_cis = substr(u.detail, 20, 10)
+WHERE u.typ = 'OPRAVA_PLATBY' AND length(u.detail) = 48 AND substr(u.detail, 1, 19) = 'obnova;zaevidovano='
+  AND substr(u.detail, 30, 9) = ';puvodni=' AND substr(u.detail, -10) = :poradCis
+  AND t.typ = 'PRODEJ'
 LIMIT 1;
 
 -- review 5b (kontrolor M4): neodeslané tržby s jiným EIČ než nové (i po dvou změnách EIČ za sebou)

@@ -173,7 +173,7 @@ internal class EvidenceUctenekDb(
     private fun Throwable.retezecPricin(): String =
         generateSequence(this) { it.cause }.take(MAX_PRICIN).joinToString(" | ") { it.toString() }
 
-    private companion object {
+    internal companion object {
         const val MAX_PORADI = 9_999L
         const val MAX_PRICIN = 16
         const val KLIC_EIC = "uctenka.eic"

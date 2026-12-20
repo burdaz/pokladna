@@ -49,7 +49,9 @@ class HodinyPrechodRokuTest {
         c.prodej.potvrdCasTelefonu(token).ok()
         val potvrzeni = c.udalosti().single { it.contains("potvrzeno;") }
         assertTrue(
-            potvrzeni.matches(Regex("^NEVEROHODNY_CAS\\|potvrzeno;duvod=ROK_PRED_POTVRZENYM;ted=\\d+;idT=2;idC=2$")),
+            potvrzeni.matches(
+                Regex("^NEVEROHODNY_CAS\\|potvrzeno;duvod=ROK_PRED_POTVRZENYM;ted=\\d+;idT=2;idC=2;mez=\\d{4}$"),
+            ),
             potvrzeni,
         )
         // po potvrzení: další číslo řady 2027 (souvisle), čas Dat v SEČ
