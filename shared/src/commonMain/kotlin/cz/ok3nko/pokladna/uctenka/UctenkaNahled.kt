@@ -3,7 +3,6 @@ package cz.ok3nko.pokladna.uctenka
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
@@ -14,9 +13,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import cz.ok3nko.pokladna.core.uctenka.MeridloTextu
 import cz.ok3nko.pokladna.core.uctenka.RadekVystupu
@@ -64,6 +65,36 @@ private fun styl(s: StylRadku): TextStyle = when (s) {
     StylRadku.NORMAL -> MaterialTheme.typography.bodyLarge
 }
 
+/**
+ * Levá a pravá část na jednom řádku; nevejdou-li se vedle sebe (úzký displej, velké písmo), jde pravá pod levou a je
+ * zarovnaná vpravo. Žádná část se nedělí, dokud se vejde na řádek celá (číslo dokladu se nerozlomí uprostřed).
+ */
+@Composable
+private fun DvojiceRadek(vlevo: @Composable () -> Unit, vpravo: @Composable () -> Unit) {
+    Layout(content = {
+        vlevo()
+        vpravo()
+    }, modifier = Modifier.fillMaxWidth()) { mereni, omezeni ->
+        val sirka = omezeni.maxWidth
+        val mezera = MEZERA_DVOJICE.roundToPx()
+        val l = mereni[0].measure(Constraints(maxWidth = sirka))
+        val p = mereni[1].measure(Constraints(maxWidth = sirka))
+        if (l.width + mezera + p.width <= sirka) {
+            layout(sirka, maxOf(l.height, p.height)) {
+                l.place(0, 0)
+                p.place(sirka - p.width, 0)
+            }
+        } else {
+            layout(sirka, l.height + p.height) {
+                l.place(0, 0)
+                p.place(sirka - p.width, l.height)
+            }
+        }
+    }
+}
+
+private val MEZERA_DVOJICE = 8.dp
+
 @Composable
 private fun RadekNahledu(r: RadekVystupu) {
     when (r) {
@@ -79,13 +110,10 @@ private fun RadekNahledu(r: RadekVystupu) {
             modifier = Modifier.fillMaxWidth(),
         )
 
-        is RadekVystupu.Dvojice -> Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(text = r.vlevo, style = styl(r.styl), color = INKOUST, modifier = Modifier.weight(1f))
-            Text(text = r.vpravo, style = styl(r.styl), color = INKOUST, textAlign = TextAlign.End)
-        }
+        is RadekVystupu.Dvojice -> DvojiceRadek(
+            vlevo = { Text(text = r.vlevo, style = styl(r.styl), color = INKOUST) },
+            vpravo = { Text(text = r.vpravo, style = styl(r.styl), color = INKOUST, textAlign = TextAlign.End) },
+        )
 
         is RadekVystupu.Cara -> Column(
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),

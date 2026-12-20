@@ -838,6 +838,11 @@ class FakePdfUctenky : PdfUctenky {
     var vysledek: VysledekPdf = VysledekPdf.Ok("/cache/uctenky/uctenka-test-2710000001.pdf")
     var vyjimka: Throwable? = null
     val volani = mutableListOf<Volani>()
+    var pocetUklidu = 0
+
+    override fun uklid() {
+        pocetUklidu++
+    }
 
     override suspend fun vytvor(
         u: Uctenka,

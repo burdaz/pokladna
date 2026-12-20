@@ -145,7 +145,7 @@ class PdfUctenkyAndroid(private val adresar: File, private val ted: () -> Long =
     }
 
     /** Smaže účtenky a rozepsané soubory starší 24 h (vzor exportu logu). Best-effort. */
-    internal fun uklid() {
+    override fun uklid() {
         val soubory = adresar.listFiles() ?: return
         val hranice = (ted() - NazvyPdf.MAX_STARI_S) * MS_NA_S
         for (f in soubory) {

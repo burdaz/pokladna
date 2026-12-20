@@ -7,6 +7,8 @@ import cz.ok3nko.pokladna.core.ZdraviDb
 import cz.ok3nko.pokladna.core.historie.HistorieVysledek
 import cz.ok3nko.pokladna.core.uctenka.KanalUctenky
 import cz.ok3nko.pokladna.core.uctenka.NahledVydani
+import cz.ok3nko.pokladna.core.uctenka.Radek
+import cz.ok3nko.pokladna.core.uctenka.Uctenka
 import cz.ok3nko.pokladna.core.uctenka.VydanaUctenka
 import cz.ok3nko.pokladna.core.uctenka.VysledekUctenky
 import cz.ok3nko.pokladna.jadro.FakeJadro
@@ -21,6 +23,7 @@ import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.prostredi.ZachytLogu
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -77,9 +80,64 @@ class UctenkaViewModelTest {
         assertNotNull(s.stav.uctenka)
         assertEquals(1, s.jadro.uctenky.pocet(KanalUctenky.DISPLEJ))
         assertEquals(0, s.jadro.uctenky.pocet(KanalUctenky.PDF))
-        // doklad z PLAYGROUNDU (prostředí z DB): výrazné upozornění
-        assertTrue(s.stav.test)
         assertFalse(s.stav.nouzove)
+    }
+
+    /** Čas po sdílení, po kterém je „Poslat nebo uložit PDF“ zase aktivní (1,5 s + rezerva). */
+    private fun TestScope.poProdleve() = testScheduler.advanceTimeBy(1_600)
+
+    @Test
+    fun tlacitkoJePoSdileniJesteChvilVypnute() = testVm {
+        val s = sestav()
+        s.vm.poslatPdf()
+        assertEquals(1, s.sdilene.size)
+        assertTrue(s.stav.bezi, "těsně po sdílení je tlačítko vypnuté")
+        testScheduler.advanceTimeBy(1_000)
+        s.vm.poslatPdf() // ťuknutí těsně po návratu ze sdílení nezapíše KOPII
+        assertEquals(1, s.jadro.uctenky.pocet(KanalUctenky.PDF))
+        poProdleve()
+        assertFalse(s.stav.bezi)
+        s.vm.poslatPdf()
+        assertEquals(2, s.jadro.uctenky.pocet(KanalUctenky.PDF))
+    }
+
+    @Test
+    fun chybaPdfNeniZdrzenaProdlevou() = testVm {
+        val s = sestav(pdf = FakePdfUctenky().also { it.vysledek = VysledekPdf.Chyba("IOException") })
+        s.vm.poslatPdf()
+        assertFalse(s.stav.bezi, "po chybě se hned zkusit znovu")
+    }
+
+    @Test
+    fun poVydaniPdfDisplejUkazujePresnoCoOdeslo() = testVm {
+        val odeslana = Uctenka(listOf(Radek.Text("EET POK dorazil mezi displejem a PDF")))
+        val s = sestav(
+            pripravJadro = {
+                it.uctenky.vydani = { k, _ ->
+                    val u = if (k == KanalUctenky.PDF) odeslana else testUctenka()
+                    VysledekUctenky.Ok(VydanaUctenka(u, 1, zaznamenano = true))
+                }
+            },
+        )
+        assertFalse(s.stav.uctenka === odeslana)
+        s.vm.poslatPdf()
+        assertTrue(s.stav.uctenka === odeslana)
+    }
+
+    @Test
+    fun displejNouzovePdfNormalneNouzovePrestane() = testVm {
+        val s = sestav(
+            pripravJadro = {
+                it.uctenky.vydani = { k, _ ->
+                    VysledekUctenky.Ok(VydanaUctenka(testUctenka(), 1, zaznamenano = k != KanalUctenky.DISPLEJ))
+                }
+            },
+        )
+        assertTrue(s.stav.nouzove)
+        s.vm.poslatPdf()
+        assertFalse(s.stav.nouzove)
+        assertTrue(s.stav.dalsiPdfJeKopie)
+        assertFalse(s.pdf.volani.single().jeKopie)
     }
 
     @Test
@@ -100,7 +158,9 @@ class UctenkaViewModelTest {
         assertFalse(s.stav.dalsiPdfJeKopie)
         s.vm.poslatPdf()
         assertTrue(s.stav.dalsiPdfJeKopie, "po prvním PDF se napíše, že další bude KOPIE")
+        poProdleve()
         s.vm.poslatPdf()
+        poProdleve()
         assertEquals(2, s.pdf.volani.size)
         assertFalse(s.pdf.volani[0].jeKopie)
         assertTrue(s.pdf.volani[1].jeKopie)
@@ -133,6 +193,7 @@ class UctenkaViewModelTest {
         assertEquals(1, s.jadro.uctenky.pocet(KanalUctenky.PDF))
         assertEquals(1, s.pdf.volani.size)
         assertEquals(1, s.sdilene.size)
+        poProdleve()
         assertFalse(s.stav.bezi)
     }
 
@@ -282,15 +343,19 @@ class UctenkaViewModelTest {
     }
 
     @Test
-    fun zavrenaDbCekaAPoZkusitZnovuSeNacte() = testVm {
+    fun zavrenaDbCekaAPoOtevreniSeNacteSama() = testVm {
         val j = FakeJadro()
         j.historie.detaily[1] = detail(radek(1))
         val zdroj = FakeZdroj(StavJadra.Otevira)
         val vm = UctenkaViewModel(1, zdroj, FakePdfUctenky(), { testTextyUctenky() }, {})
         assertEquals(FazeUctenky.CEKA_NA_DB, vm.uiState.value.faze)
         zdroj.stavFlow.value = StavJadra.Otevreno(j)
-        vm.nacti()
         assertEquals(FazeUctenky.HOTOVO, vm.uiState.value.faze)
+        assertEquals(1, j.uctenky.pocet(KanalUctenky.DISPLEJ))
+        // další změna stavu už nic nevydává
+        zdroj.stavFlow.value = StavJadra.Otevira
+        zdroj.stavFlow.value = StavJadra.Otevreno(j)
+        assertEquals(1, j.uctenky.pocet(KanalUctenky.DISPLEJ))
     }
 
     @Test

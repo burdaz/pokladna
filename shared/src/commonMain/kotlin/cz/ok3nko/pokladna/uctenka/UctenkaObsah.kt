@@ -33,12 +33,10 @@ import cz.ok3nko.pokladna.resources.receipt_screen_error_too_long
 import cz.ok3nko.pokladna.resources.receipt_screen_loading
 import cz.ok3nko.pokladna.resources.receipt_screen_next_copy
 import cz.ok3nko.pokladna.resources.receipt_screen_not_found
-import cz.ok3nko.pokladna.resources.receipt_screen_pdf_note
 import cz.ok3nko.pokladna.resources.receipt_screen_seller_missing
 import cz.ok3nko.pokladna.resources.receipt_screen_seller_open
 import cz.ok3nko.pokladna.resources.receipt_screen_send_pdf
 import cz.ok3nko.pokladna.resources.receipt_screen_title
-import cz.ok3nko.pokladna.resources.receipt_test_environment
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PlnaAkce
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
@@ -136,10 +134,6 @@ private fun ColumnScope.Hotovo(uiState: UctenkaUiState, akce: UctenkaAkce) {
         modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
-        // doklad z PLAYGROUNDU je neplatný: upozornění je vidět i mimo účtenku (na účtence nahoře i dole)
-        if (uiState.test) {
-            StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.receipt_test_environment))
-        }
         if (uiState.nouzove) {
             StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.receipt_screen_emergency))
         }
@@ -154,7 +148,6 @@ private fun ColumnScope.Hotovo(uiState: UctenkaUiState, akce: UctenkaAkce) {
         onClick = akce.onPoslatPdf,
         enabled = !uiState.bezi,
     )
-    Text(stringResource(Res.string.receipt_screen_pdf_note), style = MaterialTheme.typography.bodyMedium)
 }
 
 private fun textChyby(c: ChybaVystupu) = when (c) {

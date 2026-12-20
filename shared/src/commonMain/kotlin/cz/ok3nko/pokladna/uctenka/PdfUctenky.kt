@@ -41,6 +41,9 @@ interface PdfUctenky {
         poradi: Int?,
         texty: TextyUctenky,
     ): VysledekPdf
+
+    /** Smaže účtenky a rozepsané soubory starší 24 h; volá se i při startu (docs/34 kap. 8). Best-effort. */
+    fun uklid()
 }
 
 /** Název souboru PDF a kontrola jeho tvaru (docs/34 kap. 8; cesta se nikdy neskládá z textu mimo tento tvar). */

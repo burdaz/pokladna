@@ -15,6 +15,7 @@ import cz.ok3nko.pokladna.jadro.Jadro
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -64,7 +65,6 @@ enum class ChybaVystupu {
  *
  * @property dalsiPdfJeKopie už někdy vzniklo PDF (nebo bylo vydání zapsáno), další bude označené „KOPIE“
  * @property nouzove vydání se nepodařilo zaznamenat (U17); účtenka nese „KOPIE“
- * @property test doklad je z PLAYGROUNDU (prostředí z DB, ne z typu buildu)
  */
 data class UctenkaUiState(
     val faze: FazeUctenky = FazeUctenky.NACITANI,
@@ -75,7 +75,6 @@ data class UctenkaUiState(
     val nouzove: Boolean = false,
     val dalsiPdfJeKopie: Boolean = false,
     val chybaVystupu: ChybaVystupu? = null,
-    val test: Boolean = false,
 ) {
     override fun toString() = "UctenkaUiState(faze=$faze, bezi=$bezi)"
 }
@@ -115,8 +114,17 @@ class UctenkaViewModel(
     /** DISPLEJ už byl zapsán (nebo nouzově vydán): opakované načtení ho nezapisuje znovu. */
     private var displejVydan = false
 
+    /** Sdílení právě proběhlo: tlačítko zůstane ještě chvíli vypnuté. */
+    private var sdileno = false
+
     init {
         nacti()
+        // po zabití procesu (např. během sdílení) se DB otevře až za chvíli: obrazovka se načte sama
+        viewModelScope.launch {
+            zdroj.stav.collect {
+                if (it is StavJadra.Otevreno && stav.value.faze == FazeUctenky.CEKA_NA_DB) nacti()
+            }
+        }
     }
 
     private fun jadro(): Jadro? = (zdroj.stav.value as? StavJadra.Otevreno)?.jadro
@@ -124,7 +132,7 @@ class UctenkaViewModel(
     /** Načte tržbu a vydá účtenku na displej; také „Zkusit znovu“ po chybě. */
     fun nacti() {
         nacitani?.cancel()
-        stav.update { UctenkaUiState(test = it.test, dalsiPdfJeKopie = it.dalsiPdfJeKopie) }
+        stav.update { UctenkaUiState(dalsiPdfJeKopie = it.dalsiPdfJeKopie) }
         nacitani = viewModelScope.launch { zachyt { nactiPrubeh() } }
     }
 
@@ -168,6 +176,11 @@ class UctenkaViewModel(
         viewModelScope.launch {
             try {
                 zachyt({ chyba(ChybaVystupu.PDF) }) { pdfPrubeh() }
+                if (sdileno) {
+                    sdileno = false
+                    // systémová nabídka se po návratu `sdilej` ještě nevykreslila: další ťuknutí by zapsalo KOPII
+                    delay(PRODLEVA_PO_SDILENI_MS)
+                }
             } finally {
                 stav.update { it.copy(bezi = false) }
             }
@@ -186,15 +199,9 @@ class UctenkaViewModel(
     /** Načte číslo dokladu a prostředí z DB; při neúspěchu nastaví fázi a vrátí `false`. */
     private suspend fun nactiPodklad(j: Jadro): Boolean {
         when (val d = j.historie.detail(id)) {
-            is HistorieVysledek.Ok -> {
-                podklad = Podklad(d.hodnota.radek.poradCis, d.hodnota.prostredi)
-                stav.update { it.copy(test = d.hodnota.prostredi == EetEnvironment.PLAYGROUND) }
-            }
-
+            is HistorieVysledek.Ok -> podklad = Podklad(d.hodnota.radek.poradCis, d.hodnota.prostredi)
             HistorieVysledek.NeniTrzba -> nastavFazi(FazeUctenky.NENALEZENA)
-
             HistorieVysledek.Zavreno -> nastavFazi(FazeUctenky.CEKA_NA_DB)
-
             is HistorieVysledek.DbNedostupna, is HistorieVysledek.Chyba -> nastavFazi(FazeUctenky.CHYBA)
         }
         return podklad != null && stav.value.faze == FazeUctenky.NACITANI
@@ -251,10 +258,12 @@ class UctenkaViewModel(
                 val vydana = v.hodnota
                 val jeKopie = !vydana.zaznamenano || stav.value.dalsiPdfJeKopie
                 // U23: zápis vydání je hotový před výstupem a zůstává; další PDF je kopie, i když se tohle nepovede
+                // displej ukazuje přesně to, co odešlo (stav EET i nouzové vydání se mohly od DISPLEJE změnit)
                 stav.update {
                     it.copy(
+                        uctenka = vydana.uctenka,
                         dalsiPdfJeKopie = it.dalsiPdfJeKopie || vydana.zaznamenano,
-                        nouzove = it.nouzove || !vydana.zaznamenano,
+                        nouzove = !vydana.zaznamenano,
                     )
                 }
                 predejPdf(vydana, p, jeKopie, t)
@@ -271,7 +280,10 @@ class UctenkaViewModel(
 
     private suspend fun predejPdf(vydana: VydanaUctenka, p: Podklad, jeKopie: Boolean, t: TextyUctenky) {
         when (val r = pdf.vytvor(vydana.uctenka, p.poradCis, p.prostredi, jeKopie, vydana.poradi, t)) {
-            is VysledekPdf.Ok -> zachyt({ chyba(ChybaVystupu.SDILENI) }) { sdilej(r.cesta) }
+            is VysledekPdf.Ok -> zachyt({ chyba(ChybaVystupu.SDILENI) }) {
+                sdilej(r.cesta)
+                sdileno = true
+            }
 
             VysledekPdf.PrilisDlouha -> chyba(ChybaVystupu.PRILIS_DLOUHA)
 
@@ -321,5 +333,8 @@ class UctenkaViewModel(
     private companion object {
         /** Stejný limit jako název položky (`core`, docs/34 kap. 9.1); přesné pravidlo hlídá core. */
         const val MAX_POPIS = 100
+
+        /** Po úspěšném sdílení zůstane „Poslat nebo uložit PDF“ vypnuté (náhodné ťuknutí těsně po návratu). */
+        const val PRODLEVA_PO_SDILENI_MS = 1_500L
     }
 }

@@ -168,7 +168,7 @@ class PdfUctenkyIos(
     }
 
     /** Smaže účtenky a rozepsané soubory starší 24 h (vzor exportu logu). Best-effort. */
-    internal fun uklid() {
+    override fun uklid() {
         val fm = NSFileManager.defaultManager
         val nazvy = fm.contentsOfDirectoryAtPath(adresar, error = null) ?: return
         val hranice = ted() - NazvyPdf.MAX_STARI_S

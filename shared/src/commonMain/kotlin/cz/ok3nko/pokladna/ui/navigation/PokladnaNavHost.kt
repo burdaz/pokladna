@@ -284,7 +284,8 @@ private fun PokladnaGraf(navController: NavHostController) {
         composable<Uctenka> { entry ->
             UctenkaRoute(
                 trzbaId = entry.toRoute<Uctenka>().trzbaId,
-                onZpet = { navController.popBackStack() },
+                // druhé ťuknutí během přechodu nesmí odebrat i předchozí obrazovku
+                onZpet = { if (navController.currentBackStackEntry?.id == entry.id) navController.popBackStack() },
                 onProdejce = { navController.navigate(Prodejce) { launchSingleTop = true } },
             )
         }

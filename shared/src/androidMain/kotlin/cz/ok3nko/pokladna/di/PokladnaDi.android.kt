@@ -97,6 +97,9 @@ private fun uklidExportuNaPozadi(koin: Koin) {
     val soubory = koin.get<SouboryExportu>()
     val logger = koin.getOrNull<Logger>()
     aplikace.launch(Dispatchers.IO) { soubory.uklidBezpecne(logger) }
+    // PDF účtenek starší 24 h (docs/34 kap. 8); `uklid` je best-effort
+    val uctenky = koin.get<PdfUctenky>()
+    aplikace.launch(Dispatchers.IO) { uctenky.uklid() }
     // zbytek dočasného snímku zálohy po pádu: až po otevření DB, pod zámkem zálohy v jádru
     val zdroj = koin.get<ZdrojJadra>()
     aplikace.launch(Dispatchers.IO) { uklidZalohyPoOtevreni(zdroj, logger) }

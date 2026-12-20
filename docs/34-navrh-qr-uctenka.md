@@ -477,8 +477,10 @@ Trasa `Uctenka(trzbaId)`, `UctenkaViewModel`, `UctenkaRoute`, `UctenkaObsah`, `U
 - **Dole** hlavní tlačítko „Poslat nebo uložit PDF“: `vydej(PDF)` → `PdfUctenky.vytvor` → `sdilejUctenku`. Dvojí ťuknutí = jedno vydání. U dalšího PDF po prvním je napsáno předem, že bude označené „KOPIE“. Selže-li PDF nebo sdílení po zápisu vydání, ukáže se chyba; zápis se nevrací (U23).
 - **Stavy:** načítání; chybějící prodejce (text a tlačítko do Nastavení › Údaje prodejce, po návratu se načte znovu); tržba bez položek (pole popisu s návrhem `navrhPopisu`, `NeplatnyPopis` vrací k úpravě); nouzové vydání (varování „Vydání se nepodařilo zaznamenat“); `PrilisDlouha`; chyba DB s „Zkusit znovu“.
 - **EIČ nikdy:** Q2 změněna autorem 20. 12. 2026 na variantu (B). Volba `uctenka.eic` se v UI nepřidává a nic ji nenastavuje (výchozí vypnuto); kód v `core` zůstává. Test: účtenka sestavená přes `UctenkyService` z výchozího `Vydani` EIČ neobsahuje.
-- **PLAYGROUND:** „NEPLATNÝ DOKLAD – TESTOVACÍ PROSTŘEDÍ“ je na účtence nahoře i dole (model) a navíc v pruhu nad náhledem; prostředí se bere z DB (`DetailTrzby.prostredi`), ne z typu buildu.
+- **PLAYGROUND:** „NEPLATNÝ DOKLAD – TESTOVACÍ PROSTŘEDÍ“ je na účtence nahoře i dole (model), další pruh nad náhledem není; prostředí účtenky se bere z DB, ne z typu buildu. Zkušební režim: povinný bod v `45`.
 - **Náhled** prochází stejné rozvržení (`Rozvrzeni`) jako PDF, jen bez zalamování; obsah a pořadí tak nejsou jiné než v PDF (test).
+- **Ochrana proti omylu:** po úspěšném sdílení zůstane tlačítko PDF 1,5 s vypnuté (ťuknutí těsně po návratu by zapsalo KOPII). Po vydání PDF displej ukáže přesně to, co odešlo. Čeká-li DB (např. po zabití procesu), obrazovka se načte sama po jejím otevření.
+- **Úklid:** `PdfUctenky.uklid()` se volá i při startu hlavního procesu (Android i iOS), ne ve zkušebním procesu.
 - **Soukromí:** do uloženého stavu ani logu jde jen `trzba.id` a typ chyby.
 
 ---
