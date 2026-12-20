@@ -12,6 +12,7 @@ import cz.ok3nko.pokladna.core.cas.StavCasu
 import cz.ok3nko.pokladna.core.export.Export
 import cz.ok3nko.pokladna.core.fronta.EetFronta
 import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatu
+import cz.ok3nko.pokladna.core.konfigurace.StavKlice
 import cz.ok3nko.pokladna.core.model.DuvodBezVazby
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.model.NovaPolozka
@@ -85,6 +86,12 @@ interface ProdejPristup {
     suspend fun zaevidujPropadlouQr(poradCis: String, celkem: Halere, castHotove: Halere): ProdejVysledek<HotovaTrzba>
 
     suspend fun odmitniPropadlouQr(poradCis: String): ProdejVysledek<Unit>
+
+    /** „Platba přišla“: nové číslo, tržba s časem stisku ze starého telefonu (`ProdejService.zaevidujQrPoObnove`). */
+    suspend fun zaevidujQrPoObnove(poradCis: String): ProdejVysledek<HotovaTrzba>
+
+    /** „Platba nepřišla“: odebere platbu ze seznamu (`ProdejService.odmitniQrPoObnove`). */
+    suspend fun odmitniQrPoObnove(poradCis: String): ProdejVysledek<Unit>
 
     suspend fun otevrenaRezervace(): ProdejVysledek<QrRezervace?>
 
@@ -165,6 +172,9 @@ interface Jadro {
     /** Přečte uloženou pokladnu (`konfigurace.pokladna()`). */
     suspend fun pokladna(): CtenaPokladna
 
+    /** Je klíč aktivního certifikátu v tomto telefonu (jen čtení trezoru; chyba = `NEZJISTENO`). */
+    suspend fun stavKlice(): StavKlice
+
     fun prepocitejCas()
 
     fun potvrd(u: UpozorneniPriOtevreni)
@@ -206,6 +216,11 @@ class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu, private val 
             core.prodej.zaevidujPropadlouQr(poradCis, celkem, castHotove).mapuj { it.naHotovou() }
 
         override suspend fun odmitniPropadlouQr(poradCis: String) = core.prodej.odmitniPropadlouQr(poradCis)
+
+        override suspend fun zaevidujQrPoObnove(poradCis: String) =
+            core.prodej.zaevidujQrPoObnove(poradCis).mapuj { it.naHotovou() }
+
+        override suspend fun odmitniQrPoObnove(poradCis: String) = core.prodej.odmitniQrPoObnove(poradCis)
 
         override suspend fun otevrenaRezervace() = core.prodej.otevrenaRezervace().mapuj { it?.naKopii() }
 
@@ -268,6 +283,8 @@ class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu, private val 
 
         else -> CtenaPokladna.Nedostupna
     }
+
+    override suspend fun stavKlice(): StavKlice = core.stavKliceCertifikatu()
 
     override fun prepocitejCas() = core.prepocitejCas()
 

@@ -93,6 +93,17 @@ data class DetailUzaverky(val id: Long, val nova: Boolean = false)
 @Serializable
 data class Export(val rok: Int? = null)
 
+/** Povinná otázka „Máte zálohu z předchozího telefonu?“ před onboardingem (docs/43 kap. 2.2); jen Android. */
+@Serializable
+data object ObnovaOtazka
+
+/**
+ * Obnova ze zálohy (docs/43 kap. 2.3); náhled drží `SpravceObnovy` v paměti procesu, v argumentech je jen příznak
+ * [zKarty] (otevřeno z karty Záloha, tedy na telefonu s pokladnou; jinak z onboardingu).
+ */
+@Serializable
+data class Obnova(val zKarty: Boolean = false)
+
 /** Jen v ladicím buildu – v release se trasa do grafu vůbec nepřidá (R22). */
 @Serializable
 data object Diagnostika

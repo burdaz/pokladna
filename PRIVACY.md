@@ -1,6 +1,6 @@
 # Zásady ochrany osobních údajů – Stánková pokladna
 
-*Platné od verze 0.2, poslední změna 19. 12. 2026.*
+*Platné od verze 0.2, poslední změna 20. 12. 2026.*
 
 Aplikace **neposílá žádná data autorovi ani třetím stranám** a nemá žádný server. S údaji, které do ní zadáte, pracuje jen ve vašem telefonu. Sama odesílá ven jen tržby, protože to ukládá zákon, a zprávy testu spojení, obojí Finanční správě. Export, zálohu a záznam pro hledání chyb uložíte nebo pošlete z telefonu jen vy. Autorem aplikace je OK3NKO (ok3nko.cz).
 
@@ -30,6 +30,8 @@ Soubory s exportem a zálohou vznikají, **jen když o ně požádáte**, a z te
 
 - **Export tržeb (CSV)** obsahuje EIČ, evidenční jednotku a označení pokladny, prodeje a storna s položkami, částkami, časy a čísly dokladů, i zrušené QR platby, stav odeslání a identifikátory zpráv EET včetně POK.
 - **Záloha (ZIP)** je úplná kopie databáze: všechno z exportu a navíc jméno, adresa, IČO, číslo účtu, nastavení, záznam událostí a veřejná část certifikátu. Soukromý klíč certifikátu ani heslo k souboru `.p12` v ní nejsou.
+
+Zálohu můžete v novém telefonu obnovit. Aplikace si soubor zkopíruje a zkontroluje jen v telefonu a dočasnou kopii po obnovení, zrušení nebo při příštím spuštění smaže.
 
 Při sdílení vznikne v úložišti aplikace kopie. Je-li starší než 24 hodin, aplikace ji smaže při příštím spuštění, při otevření obrazovky Export a záloha nebo při dalším sdílení. Soubory, které jste uložili nebo poslali, aplikace smazat neumí; kam je uložíte a kdo se k nim dostane, záleží na vás a na zvolené službě.
 

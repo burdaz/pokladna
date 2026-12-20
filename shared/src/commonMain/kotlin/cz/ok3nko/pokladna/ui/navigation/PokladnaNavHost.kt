@@ -4,22 +4,30 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import cz.ok3nko.pokladna.DiagnostikaScreen
 import cz.ok3nko.pokladna.certifikat.CertifikatRoute
 import cz.ok3nko.pokladna.export.ExportRoute
+import cz.ok3nko.pokladna.export.exportDatDostupny
 import cz.ok3nko.pokladna.historie.ChipHistorie
 import cz.ok3nko.pokladna.historie.DetailRoute
 import cz.ok3nko.pokladna.historie.HistorieRoute
 import cz.ok3nko.pokladna.nastaveni.NastaveniRoute
 import cz.ok3nko.pokladna.oaplikaci.DokumentRoute
 import cz.ok3nko.pokladna.oaplikaci.OAplikaciRoute
+import cz.ok3nko.pokladna.obnova.HlidacVstupuObnovy
+import cz.ok3nko.pokladna.obnova.ObnovaHostitel
+import cz.ok3nko.pokladna.obnova.ObnovaOtazkaObsah
+import cz.ok3nko.pokladna.obnova.ObnovaRoute
+import cz.ok3nko.pokladna.obnova.VstupObnovy
 import cz.ok3nko.pokladna.onboarding.KrokOnboardingu
 import cz.ok3nko.pokladna.onboarding.OnboardingRoute
 import cz.ok3nko.pokladna.onboarding.POCET_KROKU_ONBOARDINGU
@@ -31,16 +39,24 @@ import cz.ok3nko.pokladna.prodejce.ProdejceRoute
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.qr.QrPlatbaRoute
 import cz.ok3nko.pokladna.start.StartRoute
+import cz.ok3nko.pokladna.start.StartViewModel
 import cz.ok3nko.pokladna.staveet.StavEetRoute
 import cz.ok3nko.pokladna.storno.StornoRoute
 import cz.ok3nko.pokladna.uzaverka.DetailUzaverkyRoute
 import cz.ok3nko.pokladna.uzaverka.UzaverkaRoute
 import cz.ok3nko.pokladna.uzaverka.UzaverkySeznamRoute
 import cz.ok3nko.pokladna.vratka.VratkaRoute
-import cz.ok3nko.pokladna.zarizeni.RozhodnutiZarizeniHost
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 private fun NavHostController.naProdej() = navigate(Prodej) {
+    popUpTo(0) { inclusive = true }
+    launchSingleTop = true
+}
+
+/** Start s vyčištěným zásobníkem: znovu vyhodnotí stav evidence (onboarding, prodej, chybová karta). */
+private fun NavHostController.naStart() = navigate(Start) {
     popUpTo(0) { inclusive = true }
     launchSingleTop = true
 }
@@ -97,7 +113,11 @@ private fun NavHostController.naCertifikatPoUdajich() {
 fun PokladnaNavHost(navController: NavHostController = rememberNavController()) {
     Box(Modifier.fillMaxSize()) {
         PokladnaGraf(navController)
-        RozhodnutiZarizeniHost()
+        val naObnove = navController.currentBackStackEntryAsState().value?.destination?.hasRoute<Obnova>() == true
+        ObnovaHostitel(
+            onCertifikat = { navController.navigate(Certifikat) { launchSingleTop = true } },
+            naTraseObnovy = naObnove,
+        )
     }
 }
 
@@ -109,19 +129,65 @@ private fun PokladnaGraf(navController: NavHostController) {
         composable<Start> {
             StartRoute(
                 onOnboarding = {
-                    navController.navigate(Onboarding(KrokOnboardingu.ODPOVEDNOST)) {
-                        popUpTo<Start> { inclusive = true }
+                    // obnova ze zálohy je jen Android; před založením pokladny se povinně zeptáme (docs/43 kap. 2.2)
+                    if (exportDatDostupny()) {
+                        navController.navigate(ObnovaOtazka) { popUpTo<Start> { inclusive = true } }
+                    } else {
+                        navController.navigate(Onboarding(KrokOnboardingu.ODPOVEDNOST)) {
+                            popUpTo<Start> { inclusive = true }
+                        }
                     }
                 },
                 onProdej = { navController.naProdej() },
+            )
+        }
+        composable<ObnovaOtazka> {
+            // po smrti procesu mohla pokladna vzniknout: otázka „Máte zálohu?“ se nikdy neukáže po obnově
+            HlidacVstupuObnovy(VstupObnovy.OTAZKA, onStart = { navController.naStart() })
+            val startVm = koinViewModel<StartViewModel>()
+            val scope = rememberCoroutineScope()
+            ObnovaOtazkaObsah(
+                // po návratu z nastavení už pokladna (bez tržeb) existovat může: obnova je dál možná jako z karty
+                // Záloha, jinak by hlídač trasy obsluhu bez vysvětlení poslal na Prodej
+                onObnovit = {
+                    scope.launch {
+                        val zalozena = startVm.pokladnaExistuje()
+                        if (navController.currentDestination?.hasRoute<ObnovaOtazka>() == true) {
+                            navController.navigate(Obnova(zKarty = zalozena)) { launchSingleTop = true }
+                        }
+                    }
+                },
+                // otázka zůstává v zásobníku: po omylem zvoleném „Začít znovu“ se na ni jde vrátit tlačítkem Zpět
+                onZacitZnovu = {
+                    navController.navigate(Onboarding(KrokOnboardingu.ODPOVEDNOST)) { launchSingleTop = true }
+                },
+            )
+        }
+        composable<Obnova> { entry ->
+            val zKarty = entry.toRoute<Obnova>().zKarty
+            HlidacVstupuObnovy(
+                if (zKarty) VstupObnovy.OBNOVA_Z_KARTY else VstupObnovy.OBNOVA_Z_ONBOARDINGU,
+                onStart = { navController.naStart() },
+            )
+            ObnovaRoute(
+                // dvojí Zpět (ťuknutí + gesto) nesmí vyprázdnit zásobník
+                onZpet = {
+                    if (navController.currentDestination?.hasRoute<Obnova>() == true) navController.popBackStack()
+                },
+                onStart = { navController.naStart() },
+                onPokracovat = { navController.naStart() },
             )
         }
         composable<Onboarding> { entry ->
             val trasa = entry.toRoute<Onboarding>()
             val krok = trasa.krok
             // 1. krok bez předchozí obrazovky: Zpět se nezobrazí (jinak prázdný zásobník)
-            val zpet: (() -> Unit)? =
-                if (navController.previousBackStackEntry == null) null else ({ navController.popBackStack() })
+            val zpet: (() -> Unit)? = if (navController.previousBackStackEntry == null) {
+                null
+            } else {
+                // druhé ťuknutí během přechodu nesmí odebrat i předchozí obrazovku (prázdný zásobník)
+                { if (navController.currentBackStackEntry?.id == entry.id) navController.popBackStack() }
+            }
             when (krok) {
                 // krok „Prodejce a účet pro QR“: uložit i „Vyplnit později“ vedou na test spojení (docs/36 kap. 1)
                 KrokOnboardingu.PRODEJCE -> ProdejceRoute(
@@ -188,6 +254,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onUzaverka = { navController.navigate(Uzaverka) { launchSingleTop = true } },
                 onExport = { navController.navigate(Export()) { launchSingleTop = true } },
                 onDetailPosledni = { id -> navController.navigate(HistorieDetail(id)) { launchSingleTop = true } },
+                onImportovatCertifikat = { navController.navigate(Certifikat) { launchSingleTop = true } },
             )
         }
         composable<Historie> { entry ->
@@ -351,6 +418,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onZpet = { navController.popBackStack() },
                 onStavEet = { navController.navigate(StavEet) { launchSingleTop = true } },
                 onProdej = { navController.popBackStack(Prodej, inclusive = false) },
+                onObnovit = { navController.navigate(Obnova(zKarty = true)) { launchSingleTop = true } },
             )
         }
         composable<Predvolby> { SpravaPredvolbyRoute(onZpet = { navController.popBackStack() }) }

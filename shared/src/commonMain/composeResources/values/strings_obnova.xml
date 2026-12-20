@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Obnova ze zálohy (docs/43 kap. 2.2, 2.8, 6.3 Z3c). Klíče: restore_*. -->
+<resources>
+    <!-- Vstup A: onboarding před založením pokladny -->
+    <string name="restore_ask_title">Záloha z předchozího telefonu</string>
+    <string name="restore_ask_body">Máte zálohu z předchozího telefonu? Obnovit ji jde jen teď. Po prvním prodeji už to nepůjde.</string>
+    <string name="restore_ask_yes">Obnovit ze zálohy</string>
+    <string name="restore_ask_no">Začít znovu</string>
+
+    <!-- Vstup B: karta Záloha -->
+    <string name="restore_card_has_sales">Na tomto telefonu už jsou tržby, obnova by je nahradila. Doslání neodeslaných tržeb ze zálohy zatím v aplikaci není.</string>
+    <string name="restore_card_hint">Obnova ze zálohy jde jen do prvního prodeje. Nahradí údaje a nastavení v tomto telefonu.</string>
+    <string name="restore_card_action">Obnovit ze zálohy</string>
+
+    <!-- Obrazovka -->
+    <string name="restore_title">Obnovit ze zálohy</string>
+    <string name="restore_intro">Vyberte soubor zálohy (.zip) z předchozího telefonu. Aplikace ho zkontroluje a ukáže, co se obnoví. Dokud to nepotvrdíte, nic se nezmění.</string>
+    <string name="restore_key_missing">Klíč certifikátu v záloze není. Po obnově budete potřebovat soubor .p12 s heslem, nebo nový certifikát.</string>
+    <string name="restore_pick">Vybrat soubor zálohy</string>
+    <string name="restore_pick_again">Vybrat jiný soubor</string>
+    <string name="restore_back">Zpět</string>
+    <string name="restore_cancel">Zrušit</string>
+    <string name="restore_checking">Kontroluji zálohu…</string>
+    <string name="restore_running">Obnovuji data. Neodcházejte z aplikace a nevypínejte telefon.</string>
+
+    <!-- Náhled (kap. 2.8) -->
+    <string name="restore_preview_from">Ze zálohy</string>
+    <string name="restore_preview_created">Záloha z %1$s (stáří: %2$s)</string>
+    <string name="restore_age_days">%1$d dní</string>
+    <string name="restore_age_hours">%1$d h</string>
+    <string name="restore_age_minutes">%1$d min</string>
+    <string name="restore_preview_env_playground">Prostředí: zkušební (playground)</string>
+    <string name="restore_preview_env_production">Prostředí: ostrý provoz</string>
+    <string name="restore_preview_seller">Prodejce: %1$s</string>
+    <string name="restore_preview_ico">IČO: %1$s</string>
+    <string name="restore_preview_address">Adresa: %1$s</string>
+    <string name="restore_preview_iban">Číslo účtu (IBAN): </string>
+    <string name="restore_preview_no_iban">Číslo účtu (IBAN): nezadáno</string>
+    <string name="restore_preview_eic">EIČ: %1$s</string>
+    <string name="restore_preview_unit">Provozovna: %1$s, pokladna: %2$s</string>
+    <string name="restore_preview_no_cash_register">Záloha neobsahuje údaje pokladny.</string>
+    <string name="restore_preview_sales">Tržeb v záloze: %1$d</string>
+    <string name="restore_preview_last_sale">Poslední: %1$s z %2$s</string>
+    <string name="restore_preview_waiting">Čeká na odeslání FS: %1$d, odmítnuto: %2$d</string>
+    <string name="restore_preview_qr">Otevřená QR platba č. %1$s</string>
+    <string name="restore_preview_qr_amount">Otevřená QR platba č. %1$s (%2$s)</string>
+    <string name="restore_preview_replace">Nahradí se v tomto telefonu</string>
+    <string name="restore_preview_replace_body">Údaje prodejce a pokladny, předvolby, nastavení a záznamy certifikátu v tomto telefonu se nahradí údaji ze zálohy (v záloze: předvoleb %1$d, nastavení %2$d, certifikátů %3$d). Přepíše se i to, co už jste v tomto telefonu nastavili.</string>
+    <string name="restore_warning_title">Pozor</string>
+    <string name="restore_warning_sales_after">Prodeje po %1$s v záloze nejsou. Pokud je starý telefon nestihl odeslat, aplikace je už neodešle.</string>
+    <string name="restore_warning_old_phone">Na starém telefonu přestaňte prodávat. Funguje-li, nechte ho připojený, dokud neodešle všechny tržby; aplikaci na něm do té doby nemažte.</string>
+    <string name="restore_warning_qr">Číslo %1$s propadne. Pokud zákazník zaplatil a starý telefon platbu nezaevidoval, zaevidujte ji po obnově novým QR prodejem na stejnou částku. Nabídne-li ji karta na obrazovce Prodej, použijte jen kartu.</string>
+    <string name="restore_warning_iban_from">Číslo účtu se změní z </string>
+    <string name="restore_warning_iban_to"> na </string>
+    <string name="restore_warning_iban_removed">Záloha nemá číslo účtu. Účet nastavený v tomto telefonu se obnovou odstraní, pro QR platby ho pak zadejte znovu v Nastavení.</string>
+    <string name="restore_warning_iban_unread">Číslo účtu v telefonu se nepodařilo načíst, zkontrolujte ho.</string>
+    <string name="restore_sending_note">Čekající tržby ze zálohy se odešlou samy po importu certifikátu; je-li klíč v tomto telefonu, hned po obnově. Lhůta 48 hodin běží od prodeje, ne od obnovy; odeslat se musí i po ní. Odmítnuté řešte v Historii.</string>
+    <string name="restore_warning_times">%1$d záznamů má čas pozdější než záloha (nejpozději %2$s). Starý telefon měl nejspíš špatně nastavené hodiny.</string>
+    <string name="restore_warning_vault">Při zálohování nebyl dostupný trezor zařízení: seznam čísel zařízení použitých letos může být neúplný. Při volbě čísla budete požádáni o potvrzení.</string>
+    <string name="restore_device_hint">Po obnově zvolíte číslo zařízení. Zvolte číslo, které letos nepoužíval žádný jiný telefon. Tutéž zálohu obnovenou na dvou telefonech aplikace nepozná.</string>
+
+    <!-- Čas telefonu -->
+    <string name="restore_time_title">Je čas tohoto telefonu správný?</string>
+    <string name="restore_time_body">Čas zálohy: %1$s. Čas tohoto telefonu: %2$s.</string>
+    <string name="restore_time_yes">Ano, čas je správný</string>
+    <string name="restore_time_no">Ne</string>
+    <string name="restore_time_confirmed">Čas telefonu potvrzen.</string>
+    <string name="restore_time_wrong">Nastavte správný čas v nastavení telefonu a vyberte zálohu znovu.</string>
+    <string name="restore_time_reload">Vybrat zálohu znovu</string>
+
+    <string name="restore_confirm_data">Údaje a číslo účtu jsou správné</string>
+    <string name="restore_action">Obnovit</string>
+
+    <!-- Výsledek -->
+    <string name="restore_done_title">Obnoveno</string>
+    <string name="restore_done_body">Záloha je v telefonu. Čekajících tržeb k odeslání: %1$d, přerušených pokusů o odeslání: %2$d, propadlých QR plateb: %3$d.</string>
+    <string name="restore_done_paid_qr">Zaplacených QR plateb k vyřízení: %1$d. Najdete je na obrazovce prodeje.</string>
+    <string name="restore_done_dropped">Neznámých nastavení z cizí zálohy zahozeno: %1$d.</string>
+    <string name="restore_done_next">Dále zvolíte číslo zařízení, které letos nepoužíval žádný jiný telefon. Dokud ho nezvolíte, prodej stojí.</string>
+    <string name="restore_done_choose">Zvolit číslo zařízení</string>
+    <string name="restore_done_continue">Pokračovat</string>
+    <string name="restore_done_next_playground">Ve zkušebním prostředí se číslo zařízení nevolí; prodávat můžete hned.</string>
+    <string name="restore_cert_title">Importujte certifikát</string>
+    <string name="restore_cert_body">Klíč certifikátu v záloze není a v tomto telefonu není použitelný. Aby se tržby mohly odeslat, importujte soubor .p12 s heslem.</string>
+    <string name="restore_cert_body_unknown">Nepodařilo se ověřit, zda je klíč certifikátu v tomto telefonu. Pokud tržby neodcházejí, importujte soubor .p12 s heslem.</string>
+    <string name="restore_cert_import">Importovat certifikát</string>
+    <string name="restore_cert_later">Později</string>
+
+    <!-- Chyby -->
+    <string name="restore_err_read">Soubor se nepodařilo přečíst. Vyberte ho znovu, nebo ho zkopírujte do telefonu.</string>
+    <string name="restore_err_file_big">Soubor je větší než 64 MB, záloha to není.</string>
+    <string name="restore_err_space">V telefonu je málo volného místa. Uvolněte alespoň %1$d MB a zkuste to znovu.</string>
+    <string name="restore_err_too_big">Záloha překračuje povolené limity, obnovit ji nejde.</string>
+    <string name="restore_err_format">Tohle není záloha této aplikace, nebo je soubor poškozený.</string>
+    <string name="restore_err_newer">Záloha je z novější verze aplikace. Nejdřív ji aktualizujte.</string>
+    <string name="restore_err_older">Záloha je ze starší verze aplikace, kterou už tato verze neumí obnovit.</string>
+    <string name="restore_err_environment">Záloha je z jiného prostředí (zkušebního × ostrého provozu) a sem se obnovit nedá.</string>
+    <string name="restore_err_check">Záloha neprošla kontrolou obsahu a obnovit ji nejde. Pošlete log podpoře.</string>
+    <string name="restore_err_no_cash_register">Záloha je z telefonu, ve kterém pokladna nebyla nastavena. Není v ní co obnovit.</string>
+    <string name="restore_err_not_empty">Na tomto telefonu už jsou tržby nebo přidělená čísla účtenek, obnova by je nahradila. Obnovit jde jen na telefonu bez nich.</string>
+    <string name="restore_err_flag">Evidence v tomto telefonu čeká na dokončení kontroly. Zavřete a znovu otevřete aplikaci a zkuste to znovu.</string>
+    <string name="restore_err_timeout">Čtení souboru trvalo příliš dlouho. Zkuste to znovu, nejlépe se souborem uloženým přímo v telefonu.</string>
+    <string name="restore_err_unsupported">Obnovu tento telefon zatím nepodporuje.</string>
+    <string name="restore_err_generic">Zálohu se nepodařilo zkontrolovat (chyba programu). Pošlete log podpoře.</string>
+    <string name="restore_err_during">Obnova se nedokončila (chyba programu). Evidence může být prázdná, nebo už obnovená. Zavřete a znovu otevřete aplikaci a v Historii zkontrolujte, zda jsou v ní tržby ze zálohy; do té doby neprodávejte. Pošlete log podpoře.</string>
+    <string name="restore_err_not_opened">Záloha je v telefonu, ale evidence se neotevřela. Neprodávejte, zavřete a znovu otevřete aplikaci.</string>
+
+    <!-- Zaplacené QR po obnově (docs/43 kap. 2.4, 6.3) -->
+    <string name="restore_qr_title">QR platba zaplacená před obnovou</string>
+    <string name="restore_qr_body">Platba č. %1$s, %2$s, označena jako zaplacená %3$s. Zkontrolujte v bance, že přišla, a na starém telefonu, že není zaevidovaná. Tržba se zapíše s časem %3$s.</string>
+    <string name="restore_qr_confirm">Zaevidovat</string>
+    <string name="restore_qr_declined">Neevidovat</string>
+    <string name="restore_qr_declined_title">Neevidovat platbu?</string>
+    <string name="restore_qr_declined_body">Platba nepřišla, nebo už je zaevidovaná na starém telefonu? Nejdřív zkontrolujte banku. Platba č. %1$s se odebere ze seznamu a tržba z ní nevznikne. Nejde to vrátit.</string>
+    <string name="restore_qr_declined_yes">Ano, neevidovat</string>
+    <string name="restore_qr_declined_no">Zpět</string>
+    <string name="restore_qr_err">Platbu se nepodařilo zaevidovat. Zkuste to znovu.</string>
+    <string name="restore_qr_err_blocked">Prodej je zastaven, dokud nezvolíte číslo zařízení.</string>
+    <string name="restore_qr_err_time">Čas telefonu není věrohodný. Potvrďte ho v kartě času a zkuste to znovu.</string>
+    <string name="restore_qr_err_busy">Nejdřív dokončete předchozí operaci s tržbou.</string>
+    <string name="restore_qr_err_done">Platba už byla vyřízena (zaevidována, nebo odebrána). Znovu ji neprodávejte, ověřte ji v Historii.</string>
+    <string name="restore_qr_err_open_qr">Nejdřív dokončete nebo zrušte otevřenou QR platbu.</string>
+    <string name="restore_qr_err_unverified">Výsledek se nepodařilo ověřit. Platbu znovu neprodávejte, nejdřív ji najděte v Historii.</string>
+    <string name="restore_qr_err_save">Změnu se nepodařilo uložit.</string>
+</resources>

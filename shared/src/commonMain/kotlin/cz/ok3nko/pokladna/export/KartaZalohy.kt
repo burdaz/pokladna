@@ -32,7 +32,6 @@ import cz.ok3nko.pokladna.resources.backup_offer_save
 import cz.ok3nko.pokladna.resources.backup_offer_send
 import cz.ok3nko.pokladna.resources.backup_offer_skip
 import cz.ok3nko.pokladna.resources.backup_offer_title
-import cz.ok3nko.pokladna.resources.backup_restore_missing
 import cz.ok3nko.pokladna.resources.backup_shared_ask
 import cz.ok3nko.pokladna.resources.backup_shared_big
 import cz.ok3nko.pokladna.resources.backup_shared_size
@@ -40,6 +39,9 @@ import cz.ok3nko.pokladna.resources.backup_title
 import cz.ok3nko.pokladna.resources.backup_unknown
 import cz.ok3nko.pokladna.resources.export_no
 import cz.ok3nko.pokladna.resources.export_yes
+import cz.ok3nko.pokladna.resources.restore_card_action
+import cz.ok3nko.pokladna.resources.restore_card_has_sales
+import cz.ok3nko.pokladna.resources.restore_card_hint
 import cz.ok3nko.pokladna.ui.components.PlnaAkce
 import cz.ok3nko.pokladna.ui.components.SekundarniAkce
 import cz.ok3nko.pokladna.ui.formaty.formatCas
@@ -51,9 +53,20 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 private fun cas(epochS: Long): String = formatDatum(epochS) + " " + formatCas(epochS)
 
-/** Karta „Záloha“ nahoře na obrazovce Export dat (docs/41 kap. 6.1). Obnova zatím v aplikaci není. */
+/**
+ * Karta „Záloha“ nahoře na obrazovce Export dat (docs/41 kap. 6.1). Obnova (docs/43 kap. 2.2) jde jen na telefonu
+ * bez tržeb: je-li [maTrzby], karta má jen text, že obnova by tržby nahradila (doslání zatím v aplikaci není);
+ * jinak tlačítko [onObnovit].
+ */
 @Composable
-fun KartaZalohy(zaloha: PrehledZalohyUi, bezi: Boolean, onUlozit: () -> Unit, onPoslat: () -> Unit) {
+fun KartaZalohy(
+    zaloha: PrehledZalohyUi,
+    bezi: Boolean,
+    onUlozit: () -> Unit,
+    onPoslat: () -> Unit,
+    maTrzby: Boolean = false,
+    onObnovit: () -> Unit = {},
+) {
     val rozmery = PokladnaTheme.rozmery
     OutlinedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(rozmery.okraj), verticalArrangement = Arrangement.spacedBy(rozmery.mezera)) {
@@ -63,11 +76,16 @@ fun KartaZalohy(zaloha: PrehledZalohyUi, bezi: Boolean, onUlozit: () -> Unit, on
                 fontWeight = FontWeight.Bold,
             )
             Text(stringResource(Res.string.backup_intro), style = MaterialTheme.typography.bodyMedium)
-            Text(stringResource(Res.string.backup_restore_missing), style = MaterialTheme.typography.bodyMedium)
             Text(stringResource(Res.string.backup_no_eet_send), style = MaterialTheme.typography.bodyMedium)
             StavPosledniZalohy(zaloha, MaterialTheme.typography.bodyLarge)
             SekundarniAkce(stringResource(Res.string.backup_action_save), onUlozit, enabled = !bezi)
             SekundarniAkce(stringResource(Res.string.backup_action_send), onPoslat, enabled = !bezi)
+            if (maTrzby) {
+                Text(stringResource(Res.string.restore_card_has_sales), style = MaterialTheme.typography.bodyMedium)
+            } else {
+                Text(stringResource(Res.string.restore_card_hint), style = MaterialTheme.typography.bodyMedium)
+                SekundarniAkce(stringResource(Res.string.restore_card_action), onObnovit, enabled = !bezi)
+            }
         }
     }
 }

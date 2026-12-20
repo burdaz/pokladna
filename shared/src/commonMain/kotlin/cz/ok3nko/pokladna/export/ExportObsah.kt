@@ -42,7 +42,6 @@ import cz.ok3nko.pokladna.resources.backup_no_eet_send
 import cz.ok3nko.pokladna.resources.backup_progress_preparing
 import cz.ok3nko.pokladna.resources.backup_progress_verifying
 import cz.ok3nko.pokladna.resources.backup_progress_writing
-import cz.ok3nko.pokladna.resources.backup_restore_missing
 import cz.ok3nko.pokladna.resources.common_cancel
 import cz.ok3nko.pokladna.resources.common_continue
 import cz.ok3nko.pokladna.resources.common_try_again
@@ -126,6 +125,7 @@ class ExportAkce(
     val onSdiletNeuplny: (rok: Int) -> Unit = {},
     val onUlozitZalohu: () -> Unit = {},
     val onPoslatZalohu: () -> Unit = {},
+    val onObnovit: () -> Unit = {},
 ) {
     companion object {
         val Zadne = ExportAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
@@ -176,7 +176,11 @@ fun ExportObsah(
             }
             if (uiState.odlozeneDb != 0) item { OdlozeneDb(uiState.odlozeneDb) }
             if (uiState.zaloha != PrehledZalohyUi.Skryto) {
-                item { KartaZalohy(uiState.zaloha, bezi, akce.onUlozitZalohu, akce.onPoslatZalohu) }
+                item {
+                    // jakákoli tržba v telefonu = obnova by ji nahradila; autoritou je `core` (obnov vrátí důvod)
+                    val maTrzby = uiState.karty.isNotEmpty()
+                    KartaZalohy(uiState.zaloha, bezi, akce.onUlozitZalohu, akce.onPoslatZalohu, maTrzby, akce.onObnovit)
+                }
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(rozmery.mezera)) {
@@ -478,7 +482,6 @@ internal fun DialogUpozorneni(s: StavToku.PotvrditUdaje, akce: ExportAkce) {
                     DruhTextuExportu.ZALOHA -> {
                         Text(stringResource(Res.string.backup_dialog_personal))
                         Text(stringResource(Res.string.backup_dialog_key))
-                        Text(stringResource(Res.string.backup_restore_missing))
                         Text(stringResource(Res.string.backup_no_eet_send))
                         Text(stringResource(Res.string.backup_dialog_downloads))
                     }

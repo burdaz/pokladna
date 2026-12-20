@@ -44,6 +44,7 @@ import cz.ok3nko.pokladna.core.historie.HistorieDb
 import cz.ok3nko.pokladna.core.konfigurace.PoAktivaciCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatu
 import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatuImpl
+import cz.ok3nko.pokladna.core.konfigurace.StavKlice
 import cz.ok3nko.pokladna.core.konfigurace.ZmenaCertifikatu
 import cz.ok3nko.pokladna.core.log.Tagy
 import cz.ok3nko.pokladna.core.model.Pokladna
@@ -745,6 +746,33 @@ class PokladnaCore internal constructor(
      * Lehký obal – všechny instance téže DB sdílí [zamekCertifikatu].
      */
     fun spravaCertifikatu(klice: SpravaKlicu): SpravaCertifikatu = SpravaCertifikatuImpl(this, klice)
+
+    /**
+     * Je klíč aktivního certifikátu v tomto telefonu? Jen čtení: alias aktivního certifikátu z DB a
+     * `ZarizeniTrezor.existujeAlias` (bez načtení klíče); nic se nepodepisuje ani nezapisuje. Po obnově ze zálohy na
+     * novém telefonu je záznam certifikátu v DB, klíč ne ([StavKlice.CHYBI]). Chyba DB, trezoru i výjimka =
+     * [StavKlice.NEZJISTENO], nikdy výjimka.
+     */
+    suspend fun stavKliceCertifikatu(): StavKlice = try {
+        val (aktivni, inst) = withContext(zapis.dispatcher) {
+            brana.overOk()
+            ZdrojDetekceDb(db, brana).let { it.aktivniAlias() to it.instalace() }
+        }
+        if (aktivni == null) {
+            StavKlice.BEZ_CERTIFIKATU
+        } else if (trezor.podporujeStavRady == false) {
+            StavKlice.NEPODPOROVANO
+        } else {
+            when (val t = withContext(Dispatchers.IO) { trezor.existujeAlias(aktivni, inst) }) {
+                is Trezor.Nalezeno -> if (t.hodnota) StavKlice.POUZITELNY else StavKlice.CHYBI
+                else -> StavKlice.NEZJISTENO
+            }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
+        StavKlice.NEZJISTENO
+    }
 
     /** Počet nevyřešených odložených DB (metadata exportu, docs/35 kap. 7.3); `-1` = nezjištěno. Blokující (výpis). */
     internal fun pocetOdlozenychDb(): Int = odkladani.pocetOdlozenych()

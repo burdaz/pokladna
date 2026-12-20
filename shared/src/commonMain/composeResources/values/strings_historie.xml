@@ -94,6 +94,7 @@
     <string name="detail_attempt_tx">ID %1$s</string>
     <string name="detail_attempt_first">první zaslání</string>
     <string name="detail_attempt_repeat">opakování</string>
+    <string name="detail_attempt_artificial">Doplněno při obnově, neodesláno.</string>
     <string name="detail_attempt_in_progress">probíhá</string>
     <string name="detail_attempt_accepted">přijato</string>
     <string name="detail_attempt_temp_error">dočasná chyba</string>

@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import cz.ok3nko.pokladna.core.konfigurace.StavKlice
 import cz.ok3nko.pokladna.core.konfigurace.ZmenaCertifikatu
 import cz.ok3nko.pokladna.overeni.AkceTestu
 import cz.ok3nko.pokladna.overeni.StavTestu
@@ -23,6 +24,8 @@ import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.cert_activated
 import cz.ok3nko.pokladna.resources.cert_current_eic
 import cz.ok3nko.pokladna.resources.cert_current_expired
+import cz.ok3nko.pokladna.resources.cert_current_key_missing
+import cz.ok3nko.pokladna.resources.cert_current_key_unknown
 import cz.ok3nko.pokladna.resources.cert_current_none
 import cz.ok3nko.pokladna.resources.cert_current_soon
 import cz.ok3nko.pokladna.resources.cert_current_title
@@ -161,6 +164,16 @@ private fun AktivniCertifikatUdaje(aktivni: AktivniCertifikat) {
                 ),
                 style = MaterialTheme.typography.bodyLarge,
             )
+            // záznam certifikátu bez klíče (po obnově na novém telefonu) není „v pořádku“: odesílání nepůjde
+            when (aktivni.klic) {
+                StavKlice.CHYBI ->
+                    StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.cert_current_key_missing))
+
+                StavKlice.NEZJISTENO ->
+                    StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.cert_current_key_unknown))
+
+                StavKlice.POUZITELNY, StavKlice.BEZ_CERTIFIKATU, StavKlice.NEPODPOROVANO -> Unit
+            }
             when (aktivni.platnost) {
                 PlatnostCertifikatu.PLATI -> Unit
 

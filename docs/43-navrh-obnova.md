@@ -169,7 +169,7 @@ e  po úspěšném otevření smazat pred-obnovou
 - **Varování:**
   - „Prodeje po {datum a čas zálohy} v záloze nejsou. **Pokud je starý telefon nestihl odeslat, aplikace je už neodešle.**“
   - „Na starém telefonu přestaňte prodávat.“
-  - QR: „Číslo {číslo} propadne. Pokud zákazník zaplatil, zaevidujte platbu běžným prodejem.“
+  - QR: „Číslo {číslo} propadne. Pokud zákazník zaplatil a starý telefon platbu nezaevidoval, zaevidujte ji po obnově novým QR prodejem na stejnou částku. Nabídne-li ji karta na obrazovce Prodej, použijte jen kartu.“ (Z3c; dřívější znění „běžným prodejem“ vedlo ke dvojímu zaevidování.)
   - Časy: „{n} záznamů má čas pozdější než záloha (nejpozději {datum a čas}). Starý telefon měl nejspíš špatně nastavené hodiny.“
 - **Čas telefonu (Q1 A):** je-li `casTelefonuDoUvahy`, náhled ukáže čas zálohy i čas tohoto telefonu a povinnou otázku „Je čas tohoto telefonu správný?“. Kladná odpověď = `potvrdCasTelefonu(token)`; bez ní [Obnovit] nejde.
 - Obsluha zaškrtne „Údaje a číslo účtu jsou správné“; teprve pak jde [Obnovit].
@@ -338,6 +338,21 @@ Odhad je hrubý, v jednotkách `40` (EX1a = 3 d). Kalendář určí hlavně revi
 **Podmínka Z3c:** `RelaceDb` musí po **každém** výsledku obnovy (i po zrušení a chybě, `ObnovaVysledek.NelzeObnovit.instanceZavrena`) zahodit jádro (`PokladnaCore`) a otevřít ho znovu, protože obnova od kroku 4 instanci zavírá. Zaplacené QR po obnově (`obnova.zaplacene_qr`) se vyřizují `ProdejService.zaevidujQrPoObnove` / `odmitniQrPoObnove` (jedna transakce: nové číslo, `dat_trzby` = čas stisku, částky a položky, audit `OPRAVA_PLATBY` s prefixem `obnova;`, rozhodnuto autorem 19. 12. 2026, kap. 8; `QR_PO_RESTARTU` trigger dovoluje jen `NEDOKONCENO`, prefix není oprávnění ke změně platby).
 
 Stav po Z3b: `obnova.vylouceno` (jen PRODUKCE; `rok:Z` ze zálohy a Z pokladny zálohy v roce obnovy, slučuje se) a `obnova.neuplna` (rok obnovy; platí v roce obnovy a v roce po něm) řídí volbu Z i založení řady (`RESTART_RADY`); `obnova.zaplacene_qr` nese zaplacené QR před restartem řady (`číslo|částka|čas`), `PokladnaCore.zaplaceneQrPoObnove` (čtení), upozornění `UpozorneniPriOtevreni.ZaplacenaQrPoObnove` a překážka ročního exportu `NEVYRIZENA_QR`; vyřízení `ProdejService.zaevidujQrPoObnove` / `odmitniQrPoObnove`. Potvrzení odlehlého roku po obnově nese `mez=<rok>` a platí jen do něj.
+
+**Známé omezení Z3c (rozhodnuto 19. 12. 2026):** karta „Nastavit pokladnu“ na Prodeji (telefon bez pokladny, ale s DB) vede přímo na onboarding a **přeskočí otázku „Máte zálohu z předchozího telefonu?“**. Obnova je v tom případě dostupná z karty Záloha (Export a záloha), dokud v telefonu nejsou tržby.
+
+**Průchod Z3c na emulátoru (20. 12. 2026, API 31, PLAYGROUND, po sloučení s 0.2.0): hotovo.** Vadné soubory, náhled, obnova, zabití aplikace v náhledu, hned po [Obnovit] i na výsledku, rozdělaná QR v záloze (číslo propadlo, v exportu `OBNOVA_ZALOHY`), obnova bez klíče certifikátu (pruh na Prodeji a ve Stavu EET, řádek v Nastavení), prodej bez klíče a jeho odeslání po importu `.p12`, navazující řada, export po obnově (`verify_export.py` OK), uzávěrka a záloha.
+
+**Jen testy, ručně ne:** PRODUKCE (nové číslo zařízení), karta zaplacené QR po obnově, změna IBAN v náhledu, pád přesně mezi kroky výměny (`ObnovaPadyTest`, i na zařízení).
+
+**Zkouška na dvou telefonech (provede autor v TEST Pokladně, podmínka ostrého provozu):**
+
+1. Starý telefon (A): aspoň jeden prodej Hotově, jedno storno a jedna rozdělaná QR platba. Pak letadlový režim a ještě jeden prodej, aby v záloze byla neodeslaná tržba.
+2. A: Export a záloha → Uložit nebo poslat zálohu mimo telefon (A zůstává offline). Poznamenat poslední číslo dokladu.
+3. Nový telefon (B): stejná verze TEST Pokladny, první spuštění → [Obnovit ze zálohy]. Zkontrolovat údaje v náhledu a počet čekajících tržeb.
+4. B: po obnově pruh o chybějícím klíči; importovat testovací `.p12`. Čekající tržba se má odeslat sama a být v Historii přijatá.
+5. B: nový prodej má číslo hned za posledním číslem ze zálohy a je přijatý; uzávěrka a nová záloha projdou.
+6. A po zkoušce nepřipojovat a data TEST Pokladny smazat: tutéž tržbu by odeslal podruhé.
 
 ## 7. Rizika
 

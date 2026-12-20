@@ -48,6 +48,18 @@ class StartViewModelTest {
         assertEquals(StartStav.Prodej, vm(FakeZdroj(FakeJadro())).stav.value)
     }
 
+    /** Pokladnu založí nastavení beze změny DB: [StartViewModel.stav] zůstane, čerstvé čtení ji vidí. */
+    @Test
+    fun pokladnaZalozenaNastavenimSeNajdeCerstvymCtenim() = testVm {
+        val j = FakeJadro().also { it.cteniPokladny = CtenaPokladna.Zadna }
+        val v = vm(FakeZdroj(j))
+        assertEquals(false, v.pokladnaExistuje())
+        j.cteniPokladny = FakeJadro().cteniPokladny
+        assertEquals(StartStav.Onboarding, v.stav.value)
+        assertEquals(true, v.pokladnaExistuje())
+        assertEquals(false, vm(FakeZdroj(StavJadra.ZadnaDb())).pokladnaExistuje())
+    }
+
     @Test
     fun chybaCteniNeniOnboarding() = testVm {
         val j = FakeJadro().also { it.cteniPokladny = CtenaPokladna.Nedostupna }
