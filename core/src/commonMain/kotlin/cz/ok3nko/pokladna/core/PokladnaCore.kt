@@ -760,6 +760,8 @@ class PokladnaCore internal constructor(
         }
         if (aktivni == null) {
             StavKlice.BEZ_CERTIFIKATU
+        } else if (trezor.podporujeStavRady == false) {
+            StavKlice.NEPODPOROVANO
         } else {
             when (val t = withContext(Dispatchers.IO) { trezor.existujeAlias(aktivni, inst) }) {
                 is Trezor.Nalezeno -> if (t.hodnota) StavKlice.POUZITELNY else StavKlice.CHYBI

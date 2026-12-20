@@ -10,6 +10,8 @@ import cz.ok3nko.pokladna.core.zaloha.ZaplacenaQr
 import cz.ok3nko.pokladna.jadro.Odpoved
 import cz.ok3nko.pokladna.jadro.ProdejRelace
 import cz.ok3nko.pokladna.jadro.StavJadra
+import cz.ok3nko.pokladna.jadro.StavProdeje
+import cz.ok3nko.pokladna.jadro.TypOperace
 import cz.ok3nko.pokladna.jadro.VysledekZaevidovani
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -93,7 +95,18 @@ class ZaplaceneQrViewModel(
         viewModelScope.launch {
             zdroj.stav.flatMapLatest { s -> seznam(s) }.collect { p -> lok.update { it.copy(polozky = p) } }
         }
+        // vyřešená hláška nesmí svítit dál: „Ověřit znovu“ tržbu našlo, nebo obsluha potvrdila čas
+        viewModelScope.launch {
+            relace.stav.collect { s ->
+                if (s is StavProdeje.Hotovo && s.typ == TypOperace.QR_PO_OBNOVE_ZAEVIDOVANA) {
+                    zrusHlasku(HlaskaQrPoObnove.NEOVERENO)
+                }
+            }
+        }
+        viewModelScope.launch { relace.potvrzeniCasu.collect { zrusHlasku(HlaskaQrPoObnove.CAS) } }
     }
+
+    private fun zrusHlasku(h: HlaskaQrPoObnove) = lok.update { if (it.hlaska == h) it.copy(hlaska = null) else it }
 
     private fun seznam(s: StavJadra): Flow<List<ZaplacenaQr>> =
         (s as? StavJadra.Otevreno)?.jadro?.upozorneni?.map { l ->

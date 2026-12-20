@@ -52,6 +52,7 @@
     <string name="restore_warning_qr">Číslo %1$s propadne. Pokud zákazník zaplatil a starý telefon platbu nezaevidoval, zaevidujte ji po obnově novým QR prodejem na stejnou částku. Nabídne-li ji karta na obrazovce Prodej, použijte jen kartu.</string>
     <string name="restore_warning_iban_from">Číslo účtu se změní z </string>
     <string name="restore_warning_iban_to"> na </string>
+    <string name="restore_warning_iban_removed">Záloha nemá číslo účtu. Účet nastavený v tomto telefonu se obnovou odstraní, pro QR platby ho pak zadejte znovu v Nastavení.</string>
     <string name="restore_warning_iban_unread">Číslo účtu v telefonu se nepodařilo načíst, zkontrolujte ho.</string>
     <string name="restore_sending_note">Čekající tržby ze zálohy se odešlou samy po importu certifikátu; je-li klíč v tomto telefonu, hned po obnově. Lhůta 48 hodin běží od prodeje, ne od obnovy; odeslat se musí i po ní. Odmítnuté řešte v Historii.</string>
     <string name="restore_warning_times">%1$d záznamů má čas pozdější než záloha (nejpozději %2$s). Starý telefon měl nejspíš špatně nastavené hodiny.</string>

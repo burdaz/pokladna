@@ -43,7 +43,7 @@ sealed interface StartStav {
 
 /** ViewModel Startu: z `StavJadra` rozhodne, kam dál; `core` je autorita, UI jen směruje. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class StartViewModel(zdroj: ZdrojJadra) : ViewModel() {
+class StartViewModel(private val zdroj: ZdrojJadra) : ViewModel() {
     val stav: StateFlow<StartStav> = zdroj.stav.mapLatest { s ->
         when (s) {
             StavJadra.Neotevreno -> StartStav.Nacitam
@@ -62,6 +62,13 @@ class StartViewModel(zdroj: ZdrojJadra) : ViewModel() {
             is StavJadra.Chyba -> chyba(s.vysledek)
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, StartStav.Nacitam)
+
+    /**
+     * Čerstvé čtení, jestli pokladna už existuje: [stav] se přepočítá jen při změně DB, ne když pokladnu založí
+     * nastavení na obrazovkách nad tou, která si ViewModel drží.
+     */
+    suspend fun pokladnaExistuje(): Boolean =
+        (zdroj.stav.value as? StavJadra.Otevreno)?.jadro?.pokladna() is CtenaPokladna.Existuje
 
     private fun chyba(v: OtevreniVysledek): StartStav = when (v) {
         // `Ok` v `Chyba` nevzniká; pro úplnost obecná chyba

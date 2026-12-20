@@ -28,4 +28,12 @@ class IbanTest {
         assertTrue(stejnyUcet("CZ6508000000192000145399", "cz65 0800 0000 1920 0014 5399"))
         assertFalse(stejnyUcet("CZ6508000000192000145399", "CZ6508000000192000145398"))
     }
+
+    @Test
+    fun ztrataUctuJenKdyzTelefonUcetMaAZalohaNe() {
+        assertTrue(jeZtrataUctu("CZ6508000000192000145399", null))
+        assertTrue(jeZtrataUctu("CZ6508000000192000145399", " "))
+        assertFalse(jeZtrataUctu(null, null))
+        assertFalse(jeZtrataUctu("CZ6508000000192000145399", "CZ6508000000192000145399"))
+    }
 }

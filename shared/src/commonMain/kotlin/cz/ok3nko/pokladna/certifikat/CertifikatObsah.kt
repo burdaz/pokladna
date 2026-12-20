@@ -172,7 +172,7 @@ private fun AktivniCertifikatUdaje(aktivni: AktivniCertifikat) {
                 StavKlice.NEZJISTENO ->
                     StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.cert_current_key_unknown))
 
-                StavKlice.POUZITELNY, StavKlice.BEZ_CERTIFIKATU -> Unit
+                StavKlice.POUZITELNY, StavKlice.BEZ_CERTIFIKATU, StavKlice.NEPODPOROVANO -> Unit
             }
             when (aktivni.platnost) {
                 PlatnostCertifikatu.PLATI -> Unit

@@ -54,7 +54,7 @@ class CertifikatPoObnoveViewModel(zdroj: ZdrojJadra, private val spravce: Spravc
     private suspend fun rozhodni(j: Jadro): KrokCertifikatu = when (j.stavKlice()) {
         StavKlice.CHYBI, StavKlice.BEZ_CERTIFIKATU -> KrokCertifikatu.VYZVA
 
-        StavKlice.NEZJISTENO -> KrokCertifikatu.VYZVA_NEZJISTENO
+        StavKlice.NEZJISTENO, StavKlice.NEPODPOROVANO -> KrokCertifikatu.VYZVA_NEZJISTENO
 
         StavKlice.POUZITELNY -> {
             spravce.zavritCertifikatKrok()

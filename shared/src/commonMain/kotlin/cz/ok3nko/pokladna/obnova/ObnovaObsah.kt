@@ -61,6 +61,7 @@ import cz.ok3nko.pokladna.resources.restore_time_wrong
 import cz.ok3nko.pokladna.resources.restore_time_yes
 import cz.ok3nko.pokladna.resources.restore_title
 import cz.ok3nko.pokladna.resources.restore_warning_iban_from
+import cz.ok3nko.pokladna.resources.restore_warning_iban_removed
 import cz.ok3nko.pokladna.resources.restore_warning_iban_to
 import cz.ok3nko.pokladna.resources.restore_warning_iban_unread
 import cz.ok3nko.pokladna.resources.restore_warning_old_phone
@@ -252,6 +253,9 @@ private fun Varovani(n: NahledUi, soucasnyIban: String?, ibanNenacten: Boolean) 
         }
         if (n.trezorNedostupny) StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.restore_warning_vault))
         ZmenaUctu(soucasnyIban, n.prodejce?.iban)
+        if (jeZtrataUctu(soucasnyIban, n.prodejce?.iban)) {
+            StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.restore_warning_iban_removed))
+        }
         if (ibanNenacten) StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.restore_warning_iban_unread))
     }
 }

@@ -16,4 +16,7 @@ enum class StavKlice {
 
     /** Trezor ani DB se nepodařilo přečíst: stav klíče není znám (nic se z toho nesmí vyvozovat). */
     NEZJISTENO,
+
+    /** Platforma trezor nemá (iOS do fáze „iOS release“, zkušební proces): stav se nezjišťuje a nic se nehlásí. */
+    NEPODPOROVANO,
 }

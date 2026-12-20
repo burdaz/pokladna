@@ -45,12 +45,14 @@ class ObnovaVstupTest {
     }
 
     @Test
-    fun dialogVolbyZSePotlacujeJenNaTraseObnovySVysledkem() {
+    fun dialogVolbyZSePotlacujeJenNaTraseObnovyZaBehuASVysledkem() {
         assertTrue(jeDialogPotlacen(naTraseObnovy = true, obnova = hotovo))
         // po zániku Activity je zásobník jinde (Start, Prodej): dialog se ukáže, i když správce výsledek ještě drží
         assertFalse(jeDialogPotlacen(naTraseObnovy = false, obnova = hotovo))
         assertFalse(jeDialogPotlacen(naTraseObnovy = true, obnova = StavObnovy.Klid))
-        assertFalse(jeDialogPotlacen(naTraseObnovy = true, obnova = StavObnovy.Obnovuje))
+        // DB se otevře dřív, než správce ohlásí výsledek: dialog nesmí probliknout
+        assertTrue(jeDialogPotlacen(naTraseObnovy = true, obnova = StavObnovy.Obnovuje))
+        assertFalse(jeDialogPotlacen(naTraseObnovy = true, obnova = chyba))
     }
 
     @Test

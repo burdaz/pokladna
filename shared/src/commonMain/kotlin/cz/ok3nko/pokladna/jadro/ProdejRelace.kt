@@ -154,6 +154,11 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
     /** Zvýší se po každé operaci, která mohla změnit otevřenou rezervaci (obrazovky si ji znovu přečtou). */
     val zmenaRezervace: StateFlow<Int> = _zmenaRezervace.asStateFlow()
 
+    private val _potvrzeniCasu = MutableStateFlow(0)
+
+    /** Zvýší se po každém úspěšném [potvrdCas]: přechod `Probiha → Volny` může `StateFlow` sloučit a ztratit. */
+    val potvrzeniCasu: StateFlow<Int> = _potvrzeniCasu.asStateFlow()
+
     /** Poslední tržba před pokusem (jen při [StavProdeje.Nejasny]); obal rozlišuje „žádná tržba“ od „neznámo“. */
     private var zaklad: Zaklad = Zaklad(null)
 
@@ -325,6 +330,7 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
                 ProdejVysledek.Chyba(e::class.simpleName ?: "Vyjimka")
             }
             _stav.value = if (pred is StavProdeje.Selhal) pred else StavProdeje.Volny
+            if (vysledek is ProdejVysledek.Ok) _potvrzeniCasu.update { it + 1 }
             vysledek
         }
         return Odpoved.Hotova(beh.await())

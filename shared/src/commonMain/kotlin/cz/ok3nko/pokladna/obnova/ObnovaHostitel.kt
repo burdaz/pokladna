@@ -18,8 +18,12 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
-/** Dialog volby Z je potlačený jen na trase obnovy a jen se zobrazeným výsledkem (`Hotovo`). */
-fun jeDialogPotlacen(naTraseObnovy: Boolean, obnova: StavObnovy): Boolean = naTraseObnovy && obnova is StavObnovy.Hotovo
+/**
+ * Dialog volby Z je potlačený jen na trase obnovy: za běhu výměny (DB se otevře dřív, než správce ohlásí výsledek)
+ * a se zobrazeným výsledkem (`Hotovo`).
+ */
+fun jeDialogPotlacen(naTraseObnovy: Boolean, obnova: StavObnovy): Boolean =
+    naTraseObnovy && (obnova is StavObnovy.Obnovuje || obnova is StavObnovy.Hotovo)
 
 /**
  * Překryv nad grafem tras (docs/43 kap. 2.3 kroky 8–9): dialog rozhodnutí o zařízení se ukáže, až když obsluha potvrdí

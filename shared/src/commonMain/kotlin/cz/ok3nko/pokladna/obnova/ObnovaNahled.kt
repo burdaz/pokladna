@@ -138,6 +138,9 @@ internal fun stejnyUcet(a: String, b: String): Boolean = normalizujIban(a) == no
 internal fun jeZmenaUctu(soucasny: String, ze: String): Boolean =
     soucasny.isNotBlank() && ze.isNotBlank() && !stejnyUcet(soucasny, ze)
 
+/** Telefon účet má, záloha ne: obnovou se odstraní. */
+internal fun jeZtrataUctu(soucasny: String?, ze: String?): Boolean = !soucasny.isNullOrBlank() && ze.isNullOrBlank()
+
 private const val SKUPINA_IBAN = 4
 
 /** `CZ6508000000192000145399` → `CZ65 0800 0000 1920 0014 5399` (po čtyřech znacích). */

@@ -55,7 +55,7 @@ enum class PruhKlice {
  * Existující pruh „Bez certifikátu“ z fronty (`CERT_NEPOUZITELNY`) se u [StavKlice.BEZ_CERTIFIKATU] nezdvojuje.
  */
 fun pruhKlice(klic: StavKlice, blokace: Set<Blokace>): PruhKlice = when (klic) {
-    StavKlice.POUZITELNY -> PruhKlice.SKRYTO
+    StavKlice.POUZITELNY, StavKlice.NEPODPOROVANO -> PruhKlice.SKRYTO
 
     StavKlice.CHYBI -> PruhKlice.KLIC_CHYBI
 

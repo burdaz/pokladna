@@ -15,6 +15,7 @@ import cz.ok3nko.pokladna.jadro.ProdejRelace
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.StavProdeje
 import cz.ok3nko.pokladna.jadro.TypOperace
+import cz.ok3nko.pokladna.jadro.hotova
 import cz.ok3nko.pokladna.jadro.polozka
 import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.predvolby.NactenePredvolby
@@ -237,6 +238,33 @@ class ZaplaceneQrViewModelTest {
         assertEquals(HlaskaQrPoObnove.NEOVERENO, p.vm.stav.value.hlaska)
         assertEquals(0, p.vm.stav.value.polozky.size)
         assertEquals(StavProdeje.Nejasny(TypOperace.QR_PO_OBNOVE_ZAEVIDOVANA), p.relace.stav.value)
+    }
+
+    @Test
+    fun hlaskaNeoverenoZmiziKdyzSeTrzbaDohleda() = testVm {
+        val p = Prostredi(this, listOf(qr()))
+        p.jadro.prodej.vyjimkaPriZaevidovaniPoObnove = IllegalStateException("x")
+        p.vm.zaevidovat(qr())
+        runCurrent()
+        assertEquals(HlaskaQrPoObnove.NEOVERENO, p.vm.stav.value.hlaska)
+        p.jadro.prodej.posledni = ProdejVysledek.Ok(hotova(7, "2810000007", Halere(12_300)))
+        p.relace.overZnovu()
+        runCurrent()
+        assertIs<StavProdeje.Hotovo>(p.relace.stav.value)
+        assertNull(p.vm.stav.value.hlaska)
+    }
+
+    @Test
+    fun hlaskaOCasuZmiziSPotvrzenimCasu() = testVm {
+        val p = Prostredi(this, listOf(qr()))
+        val verdikt = TestovaciTovarny.neverohodnyCas()
+        p.jadro.prodej.blokaceCasu = verdikt
+        p.vm.zaevidovat(qr())
+        runCurrent()
+        assertEquals(HlaskaQrPoObnove.CAS, p.vm.stav.value.hlaska)
+        p.relace.potvrdCas(assertNotNull(verdikt.potvrzeni))
+        runCurrent()
+        assertNull(p.vm.stav.value.hlaska)
     }
 
     @Test

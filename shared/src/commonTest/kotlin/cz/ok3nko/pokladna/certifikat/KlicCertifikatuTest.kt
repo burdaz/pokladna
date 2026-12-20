@@ -27,6 +27,8 @@ class KlicCertifikatuTest {
         assertEquals(PruhKlice.SKRYTO, pruhKlice(StavKlice.BEZ_CERTIFIKATU, setOf(Blokace.CERT_NEPOUZITELNY)))
         // nezjištěno je jen varování
         assertEquals(PruhKlice.NEZJISTENO, pruhKlice(StavKlice.NEZJISTENO, emptySet()))
+        // iOS a zkušební proces trezor nemají: žádné trvalé varování
+        assertEquals(PruhKlice.SKRYTO, pruhKlice(StavKlice.NEPODPOROVANO, emptySet()))
     }
 
     @Test
