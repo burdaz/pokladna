@@ -15,6 +15,7 @@ fun PotvrzeniRoute(
     onStavEet: () -> Unit,
     onImportovatCertifikat: () -> Unit,
     onOtevritPuvodni: (() -> Unit)? = null,
+    onUctenka: (Long) -> Unit = {},
     zUzaverky: Boolean = false,
     viewModel: PotvrzeniViewModel = koinViewModel { parametersOf(trzbaId) },
 ) {
@@ -39,6 +40,11 @@ fun PotvrzeniRoute(
                     viewModel.novyProdej()
                     otevri()
                 }
+            },
+            onUctenka = {
+                // jen zastavit odpočet: `novyProdej` se nevolá, Zpět z účtenky vrací na toto Potvrzení
+                viewModel.zastavOdpocet()
+                onUctenka(trzbaId)
             },
             zUzaverky = zUzaverky,
         )

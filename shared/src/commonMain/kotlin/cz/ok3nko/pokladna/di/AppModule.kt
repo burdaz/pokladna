@@ -31,6 +31,9 @@ import cz.ok3nko.pokladna.start.StartViewModel
 import cz.ok3nko.pokladna.staveet.RucniOdeslani
 import cz.ok3nko.pokladna.staveet.StavEetViewModel
 import cz.ok3nko.pokladna.storno.StornoViewModel
+import cz.ok3nko.pokladna.uctenka.UctenkaViewModel
+import cz.ok3nko.pokladna.uctenka.nactiTextyUctenky
+import cz.ok3nko.pokladna.uctenka.sdilejUctenku
 import cz.ok3nko.pokladna.vratka.VratkaViewModel
 import cz.ok3nko.pokladna.zarizeni.RozhodnutiZarizeniViewModel
 import org.jetbrains.compose.resources.getString
@@ -75,6 +78,10 @@ internal val appModule = module {
     viewModel { params -> PotvrzeniViewModel(params.get(), get(), get(), get(), get()) }
     viewModel { params -> HistorieViewModel(get(), params.get(), get()) }
     viewModel { params -> DetailViewModel(params.get(), get(), get()) }
+    // PdfUctenky dodává platformní modul (Android PdfDocument, iOS UIGraphicsPDFRenderer)
+    viewModel { params ->
+        UctenkaViewModel(params.get(), get(), get(), { nactiTextyUctenky() }, { sdilejUctenku(it) }, getOrNull())
+    }
     viewModel { VratkaViewModel(get(), get(), get(), get(), getOrNull(), getOrNull()) }
     viewModel { params -> StornoViewModel(params.get(), get(), get(), get(), getOrNull(), getOrNull()) }
     viewModel { StavEetViewModel(get(), get(), get(), getOrNull(), get()) }

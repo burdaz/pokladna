@@ -345,7 +345,9 @@ Stav po Z3b: `obnova.vylouceno` (jen PRODUKCE; `rok:Z` ze zálohy a Z pokladny z
 
 **Jen testy, ručně ne:** PRODUKCE (nové číslo zařízení), karta zaplacené QR po obnově, změna IBAN v náhledu, pád přesně mezi kroky výměny (`ObnovaPadyTest`, i na zařízení).
 
-**Zkouška na dvou telefonech (provede autor v TEST Pokladně, podmínka ostrého provozu):**
+**Zkouška mezi dvěma emulátory (20. 12. 2026): prošla.** Android 12 → Android 17 (API 37), PLAYGROUND, čekající prodej i storno, rozdělaná QR, export ověřený. Autor rozhodl, že nahrazuje zkoušku na dvou telefonech, protože druhý telefon nemá. Ručně neověřená zůstává PRODUKCE (volba nového Z) a skutečný telefon.
+
+**Zkouška na dvou telefonech (postup; kdyby se druhý telefon objevil, v TEST Pokladně):**
 
 1. Starý telefon (A): aspoň jeden prodej Hotově, jedno storno a jedna rozdělaná QR platba. Pak letadlový režim a ještě jeden prodej, aby v záloze byla neodeslaná tržba.
 2. A: Export a záloha → Uložit nebo poslat zálohu mimo telefon (A zůstává offline). Poznamenat poslední číslo dokladu.

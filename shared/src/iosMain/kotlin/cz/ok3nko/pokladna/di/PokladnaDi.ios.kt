@@ -13,8 +13,13 @@ import cz.ok3nko.pokladna.pozadi.StavPopredi
 import cz.ok3nko.pokladna.prostredi.StavStartu
 import cz.ok3nko.pokladna.prostredi.provedStart
 import cz.ok3nko.pokladna.prostredi.vstupyPojistky
+import cz.ok3nko.pokladna.uctenka.PdfUctenky
+import cz.ok3nko.pokladna.uctenka.PdfUctenkyIos
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import org.koin.dsl.module
 import org.koin.mp.KoinPlatform
 
@@ -39,6 +44,7 @@ fun startPokladnaDi() {
         platformniModul = { stav, logovani ->
             module {
                 single<SouboryExportu> { SouboryExportuIos() }
+                single<PdfUctenky> { PdfUctenkyIos() }
                 if (logovani != null) {
                     single { logovani }
                     single { logovani.logger }
@@ -49,7 +55,13 @@ fun startPokladnaDi() {
             }
         },
     )
-    if (stav is StavStartu.Povoleno) spustPlanovani(KoinPlatform.getKoin())
+    if (stav is StavStartu.Povoleno) {
+        val koin = KoinPlatform.getKoin()
+        spustPlanovani(koin)
+        // PDF účtenek starší 24 h (docs/34 kap. 8); mimo hlavní vlákno, `uklid` je best-effort
+        val uctenky = koin.get<PdfUctenky>()
+        koin.get<CoroutineScope>(NAZEV_SCOPE_APLIKACE).launch(Dispatchers.Default) { uctenky.uklid() }
+    }
 }
 
 internal fun platformaPozadi(): PlatformaPozadi = PlatformaPozadi(

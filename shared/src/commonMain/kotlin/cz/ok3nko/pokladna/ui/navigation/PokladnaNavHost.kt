@@ -42,6 +42,7 @@ import cz.ok3nko.pokladna.start.StartRoute
 import cz.ok3nko.pokladna.start.StartViewModel
 import cz.ok3nko.pokladna.staveet.StavEetRoute
 import cz.ok3nko.pokladna.storno.StornoRoute
+import cz.ok3nko.pokladna.uctenka.UctenkaRoute
 import cz.ok3nko.pokladna.uzaverka.DetailUzaverkyRoute
 import cz.ok3nko.pokladna.uzaverka.UzaverkaRoute
 import cz.ok3nko.pokladna.uzaverka.UzaverkySeznamRoute
@@ -277,6 +278,15 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onZpet = { navController.popBackStack() },
                 onStorno = { id -> navController.navigate(Storno(id)) { launchSingleTop = true } },
                 onDetail = { id -> navController.naDetail(id) },
+                onUctenka = { id -> navController.navigate(Uctenka(id)) { launchSingleTop = true } },
+            )
+        }
+        composable<Uctenka> { entry ->
+            UctenkaRoute(
+                trzbaId = entry.toRoute<Uctenka>().trzbaId,
+                // druhé ťuknutí během přechodu nesmí odebrat i předchozí obrazovku
+                onZpet = { if (navController.currentBackStackEntry?.id == entry.id) navController.popBackStack() },
+                onProdejce = { navController.navigate(Prodejce) { launchSingleTop = true } },
             )
         }
         composable<Vratka> {
@@ -346,6 +356,7 @@ private fun PokladnaGraf(navController: NavHostController) {
                 },
                 onStavEet = { navController.navigate(StavEet) },
                 onImportovatCertifikat = { navController.navigate(Certifikat) { launchSingleTop = true } },
+                onUctenka = { id -> navController.navigate(Uctenka(id)) { launchSingleTop = true } },
             )
         }
         composable<StavEet> {
