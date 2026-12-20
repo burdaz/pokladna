@@ -51,7 +51,10 @@ class PouzitiZkusebnichTextuTest {
         val app = zdroj("ui/PokladnaApp.kt")
         assertTrue("?.jeZkusebni == true" in app)
         assertTrue("LocalZkusebni provides zkusebni" in app && "PokladnaTheme(zkusebni = zkusebni)" in app)
-        assertTrue("ZkusebniPruh()" in app)
+        assertTrue("ZkusebniPruh(onUkoncit = konec::pozadej)" in app)
+        // ostrá navigace jen za bránou návratu ze zkoušky (docs/45 kap. 3.5)
+        val vyskyty = app.lines().map { it.trim() }.filter { "PokladnaNavHost()" in it }
+        assertEquals(listOf("BranaNavratu { PokladnaNavHost() }"), vyskyty)
     }
 
     private companion object {

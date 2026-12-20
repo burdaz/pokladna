@@ -8,6 +8,7 @@ import cz.ok3nko.pokladna.core.platform.ZarizeniTrezor
 import cz.ok3nko.pokladna.pozadi.PlanovacPozadiLog
 import cz.ok3nko.pokladna.pozadi.Popredi
 import cz.ok3nko.pokladna.pozadi.StavPopredi
+import cz.ok3nko.pokladna.zkouska.PrepinacNedostupny
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -44,4 +45,5 @@ internal fun falesnaPlatforma(
     pozadi = PlanovacPozadiLog(null),
     verzeAplikace = { error("bez I/O") },
     produkcePovolena = produkcePovolena,
+    prepinacZkousky = PrepinacNedostupny,
 )

@@ -1,5 +1,6 @@
 package cz.ok3nko.pokladna.prostredi
 
+import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
 import android.content.pm.ApplicationInfo
@@ -36,6 +37,17 @@ internal fun smiTrezorAWorkManager(druh: DruhProcesu): Boolean = druh == DruhPro
 
 /** Je tento proces zkušební (podle adaptéru pojistky)? Nezjištěný proces = `false`. */
 internal fun jeProcesZkousky(kontext: Context): Boolean = vstupyPojistky(kontext).druhProcesu == DruhProcesu.ZKOUSKA
+
+/**
+ * Pidy běžících zkušebních procesů této aplikace (systém vrací jen vlastní procesy). Nezjištěno = prázdný seznam:
+ * zkušební část se bez existující značky stejně neudrží.
+ */
+internal fun pidyZkousky(kontext: Context): List<Int> = runCatching {
+    val balicek = kontext.applicationContext.packageName
+    kontext.getSystemService(ActivityManager::class.java)?.runningAppProcesses.orEmpty()
+        .filter { druhProcesu(it.processName, balicek) == DruhProcesu.ZKOUSKA }
+        .map { it.pid }
+}.getOrDefault(emptyList())
 
 /** Typ binárky za běhu; jediné místo čtení `FLAG_DEBUGGABLE` (hlídá tools/ci/kontrola-prostredi.sh). */
 internal fun jeLadiciSestaveni(kontext: Context): Boolean =

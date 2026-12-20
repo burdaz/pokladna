@@ -22,7 +22,7 @@
 
     <!-- Onboarding PRODUKCE: zařízení a volba Z -->
     <string name="onb_dev_title">Zařízení</string>
-    <string name="onb_dev_question">Používali jste aplikaci dříve?</string>
+    <string name="onb_dev_question">Používali jste aplikaci dříve? Zkušební režim se nepočítá.</string>
     <string name="onb_dev_no">Ne, na tomto telefonu poprvé</string>
     <string name="onb_dev_yes">Ano, dříve jsem ji používal(a)</string>
     <string name="onb_dev_used_z">Dříve použitá čísla zařízení (1–9)</string>

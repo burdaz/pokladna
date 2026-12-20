@@ -30,6 +30,9 @@ import cz.ok3nko.pokladna.prostredi.vstupyPojistky
 import cz.ok3nko.pokladna.prostredi.vyzadujHlavniProces
 import cz.ok3nko.pokladna.uctenka.PdfUctenky
 import cz.ok3nko.pokladna.uctenka.PdfUctenkyAndroid
+import cz.ok3nko.pokladna.zkouska.OperaceZkouskyAndroid
+import cz.ok3nko.pokladna.zkouska.PrepinacNedostupny
+import cz.ok3nko.pokladna.zkouska.PrepinacZkouskyOstry
 import cz.ok3nko.pokladna.zkouska.ZkusebniProces
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -153,6 +156,10 @@ internal fun platformaPozadi(app: Application, provoz: Provoz, logger: Logger? =
         },
         verzeAplikace = { verzeAplikace(app) },
         produkcePovolena = volba.produkcePovolena,
+        prepinacZkousky = when (provoz) {
+            Provoz.OSTRY -> PrepinacZkouskyOstry(OperaceZkouskyAndroid(app, logger))
+            Provoz.VYVOJ, Provoz.ZKUSEBNI -> PrepinacNedostupny
+        },
     )
 }
 

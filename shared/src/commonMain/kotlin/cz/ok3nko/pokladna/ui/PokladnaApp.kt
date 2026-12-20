@@ -13,6 +13,8 @@ import cz.ok3nko.pokladna.ui.components.ZkusebniPruh
 import cz.ok3nko.pokladna.ui.navigation.PokladnaNavHost
 import cz.ok3nko.pokladna.ui.prostredi.ChybaProstrediRoute
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.BranaNavratu
+import cz.ok3nko.pokladna.zkouska.KonecZkousky
 import cz.ok3nko.pokladna.zkouska.LocalZkusebni
 import org.koin.compose.getKoin
 import org.koin.compose.koinInject
@@ -34,11 +36,13 @@ fun PokladnaApp() {
                     is StavStartu.Povoleno -> Column(modifier = Modifier.fillMaxSize()) {
                         val sestaveni = koinInject<SestaveniInfo>()
                         if (sestaveni.jeZkusebni) {
-                            ZkusebniPruh()
+                            val konec = koinInject<KonecZkousky>()
+                            ZkusebniPruh(onUkoncit = konec::pozadej)
                         } else if (sestaveni.jeTest) {
                             PlaygroundPruh()
                         }
-                        PokladnaNavHost()
+                        // po zkoušce: místo ostré navigace přechodová obrazovka (docs/45 kap. 3.5)
+                        BranaNavratu { PokladnaNavHost() }
                     }
 
                     is StavStartu.Zablokovano -> ChybaProstrediRoute()

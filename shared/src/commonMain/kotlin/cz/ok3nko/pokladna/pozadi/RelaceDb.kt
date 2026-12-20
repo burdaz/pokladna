@@ -89,6 +89,11 @@ internal class RelaceDb(
 
     fun otevrena(p: EetEnvironment): PokladnaCore? = jadra.value[p]
 
+    /** Konec zkušebního procesu (docs/45 kap. 3.5): zavře otevřené jádro, proces hned potom skončí. */
+    internal suspend fun zavriKvuliKonci() {
+        jadra.value.values.forEach { it.zavri() }
+    }
+
     /** Čekají tržby nebo běží dávka (rozhoduje o plánu při odchodu do pozadí). */
     fun ceka(p: EetEnvironment): Boolean {
         val s = otevrena(p)?.fronta?.stav?.value ?: return false
