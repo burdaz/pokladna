@@ -199,8 +199,18 @@ fun interface SestavovacQr {
     ): VysledekQrPlatby
 }
 
-/** [Jadro] nad skutečným `PokladnaCore`. */
-class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu, private val sestavQr: SestavovacQr) : Jadro {
+/**
+ * [Jadro] nad skutečným `PokladnaCore`. [zkusebni] (povinný, bez výchozí hodnoty) = zkušební proces: UI čte frontu
+ * z [ZkusebniFronta] (nic nečeká ani neblokuje), skutečná fronta `core` se k UI nedostane (docs/45 kap. 3.3).
+ */
+class JadroCore(
+    private val core: PokladnaCore,
+    klice: SpravaKlicu,
+    private val sestavQr: SestavovacQr,
+    zkusebni: Boolean,
+) : Jadro {
+    private val frontaUi: EetFronta = frontaProUi(zkusebni, core.fronta)
+
     @Suppress("TooManyFunctions") // tenký adaptér 1:1 nad `ProdejService`
     override val prodej: ProdejPristup = object : ProdejPristup {
         override suspend fun prodejHotove(polozky: List<NovaPolozka>, celkem: Halere) =
@@ -265,7 +275,7 @@ class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu, private val 
     }
     override val predvolby: PredvolbyPristup = PredvolbyPristupCore(core.predvolby)
     override val konfigurace: KonfiguracePokladny get() = core.konfigurace
-    override val fronta: EetFronta get() = core.fronta
+    override val fronta: EetFronta get() = frontaUi
     override val cas: StateFlow<StavCasu> get() = core.cas
     override val zdravi: StateFlow<ZdraviDb> get() = core.zdravi
     override val rozhodnutiZarizeni: StateFlow<RozhodnutiZarizeni?> get() = core.rozhodnutiZarizeni
@@ -275,10 +285,10 @@ class JadroCore(private val core: PokladnaCore, klice: SpravaKlicu, private val 
     override val zarizeni: ZarizeniPristup = ZarizeniCore(core)
     override val overeni: OvereniSpojeni get() = core.overeni
     override val nastaveni: NastaveniPokladny get() = core.nastaveni
-    override val historie: HistoriePristup = HistorieCore(core.historie, core.fronta)
+    override val historie: HistoriePristup = HistorieCore(core.historie, frontaUi)
     override val uzaverky: Uzaverky get() = core.uzaverky
     override val export: Export get() = core.export
-    override val zaloha: Zaloha get() = core.zaloha
+    override val zaloha: Zaloha = zalohaProUi(zkusebni, core.zaloha)
     override val uctenky: UctenkyService get() = core.uctenky
 
     override suspend fun pokladna(): CtenaPokladna = when (val p = core.konfigurace.pokladna()) {
@@ -331,6 +341,8 @@ class ZdrojJadraRelace(
     private val klice: SpravaKlicu,
     scope: CoroutineScope,
     private val sestavQr: SestavovacQr,
+    /** Rozhoduje o náhradě fronty a zálohy; čte ho i test grafu (v ostrém provozu nikdy `true`). */
+    internal val zkusebni: Boolean,
 ) : ZdrojJadra {
     private var posledni: JadroCore? = null
     private var posledniCore: PokladnaCore? = null
@@ -348,7 +360,7 @@ class ZdrojJadraRelace(
         is StavRelace.Chyba -> StavJadra.Chyba(s.vysledek)
 
         is StavRelace.Otevreno -> StavJadra.Otevreno(
-            posledni.takeIf { posledniCore === s.core } ?: JadroCore(s.core, klice, sestavQr).also {
+            posledni.takeIf { posledniCore === s.core } ?: JadroCore(s.core, klice, sestavQr, zkusebni).also {
                 posledni = it
                 posledniCore = s.core
             },

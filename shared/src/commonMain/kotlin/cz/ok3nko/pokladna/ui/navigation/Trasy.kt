@@ -4,6 +4,7 @@ import cz.ok3nko.pokladna.historie.ChipHistorie
 import cz.ok3nko.pokladna.oaplikaci.DruhDokumentu
 import cz.ok3nko.pokladna.onboarding.KrokOnboardingu
 import kotlinx.serialization.Serializable
+import kotlin.reflect.KClass
 
 // Typové trasy Navigation Compose. Do argumentů tras nikdy tajemství (hesla, klíče, .p12) – ukládají se do stavu.
 
@@ -114,3 +115,22 @@ data class Obnova(val zKarty: Boolean = false)
 /** Jen v ladicím buildu – v release se trasa do grafu vůbec nepřidá (R22). */
 @Serializable
 data object Diagnostika
+
+/**
+ * Trasy, které zkušební graf nemá (docs/45 kap. 3.3, 3.7): Onboarding (údaje pokladny, certifikát, test spojení),
+ * správa certifikátu, obnova ze zálohy a údaje prodejce (na zkušebním výtisku je vždy prodejce „UKÁZKA“, skutečné
+ * údaje se do zkoušky nezadávají); diagnostika má navíc vlastní podmínku `jeLadici`. V grafu je podmiňuje
+ * [trasaDostupna], navigaci na ně `naTrasu` v `PokladnaNavHost`.
+ */
+internal val TRASY_BEZ_ZKOUSKY: Set<KClass<*>> =
+    setOf(
+        Onboarding::class,
+        Certifikat::class,
+        Prodejce::class,
+        Diagnostika::class,
+        ObnovaOtazka::class,
+        Obnova::class,
+    )
+
+/** Smí být [trasa] v grafu daného provozu? Mimo zkoušku vždy (její vlastní podmínky řeší `PokladnaNavHost`). */
+internal fun trasaDostupna(trasa: KClass<*>, zkusebni: Boolean): Boolean = !(zkusebni && trasa in TRASY_BEZ_ZKOUSKY)

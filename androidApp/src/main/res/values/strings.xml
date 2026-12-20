@@ -3,4 +3,6 @@
     <string name="app_name">Stánková pokladna</string>
     <!-- Krátký popisek pod ikonou v launcheru (rozhodnutí autora 15. 12. 2026); plný název zůstává app_name. -->
     <string name="app_launcher_name">Pokladna</string>
+    <!-- Název okna zkušební části v přehledu aplikací (docs/45 kap. 3.4), jen `setTaskDescription` ve `ZkusebniActivity`. -->
+    <string name="zkouska_nazev_okna">ZKOUŠKA – Pokladna</string>
 </resources>

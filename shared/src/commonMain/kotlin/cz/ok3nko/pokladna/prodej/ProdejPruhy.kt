@@ -66,6 +66,7 @@ import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.formaty.formatCas
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.LocalZkusebni
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -186,7 +187,8 @@ private fun PruhUpozorneni(u: UpozorneniPriOtevreni, onZavri: (UpozorneniPriOtev
     val onAkce = if (jednorazove) ({ onZavri(u) }) else null
     when (u) {
         is UpozorneniPriOtevreni.OdlozeneDb ->
-            StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.notice_deferred_db))
+            // zkouška: odložená DB nemůže obsahovat neodeslané tržby, pruh by tvrdil nepravdu (docs/45 kap. 3.3)
+            if (!LocalZkusebni.current) StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.notice_deferred_db))
 
         is UpozorneniPriOtevreni.PoskozeniNepotvrzeno -> StavovyPruh(
             if (u.opakovane) UrovenStavu.CHYBA else UrovenStavu.VAROVANI,

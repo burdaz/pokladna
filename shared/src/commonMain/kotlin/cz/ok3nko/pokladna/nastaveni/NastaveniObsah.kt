@@ -53,6 +53,7 @@ import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
 import cz.ok3nko.pokladna.ui.formaty.formatDatum
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.LocalZkusebni
 import org.jetbrains.compose.resources.stringResource
 
 /** Bezstavový obsah obrazovky Nastavení (preview, testy): Předvolby a v debugu Diagnostika. */
@@ -73,6 +74,7 @@ fun NastaveniObsah(
     oznameni: @Composable () -> Unit = {},
 ) {
     val rozmery = PokladnaTheme.rozmery
+    val zkusebni = LocalZkusebni.current
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -90,34 +92,11 @@ fun NastaveniObsah(
                 popis = stringResource(Res.string.presets_row_hint),
                 onClick = onPredvolby,
             )
-            RadekNastaveni(
-                titulek = stringResource(Res.string.seller_row_title),
-                popis = stringResource(Res.string.seller_row_hint),
-                onClick = onProdejce,
-            )
-            RadekNastaveni(
-                titulek = stringResource(Res.string.data_row_title),
-                popis = uiState.prehled.udaje?.let {
-                    stringResource(Res.string.data_row_values, it.eicPopl, it.idJednotky, it.idPokl)
-                } ?: stringResource(Res.string.data_row_hint),
-                onClick = onUdajePokladny,
-            )
-            RadekNastaveni(
-                titulek = stringResource(Res.string.cert_row_title),
-                popis = if (uiState.prehled.klicChybi) {
-                    // záznam certifikátu bez klíče (po obnově): platnost by tvrdila, že je vše v pořádku
-                    stringResource(Res.string.cert_row_key_missing)
-                } else {
-                    uiState.prehled.certifikatDo?.let {
-                        stringResource(Res.string.cert_row_valid, formatDatum(it))
-                    } ?: stringResource(Res.string.cert_row_hint)
-                },
-                onClick = onCertifikat,
-            )
+            if (!zkusebni) RadkyPokladny(uiState, onProdejce, onUdajePokladny, onCertifikat)
             oznameni()
             LimitVratky(uiState, akceLimitu)
             // test spojení ověřovacím módem (U10b): PG i PRODUKCE (tam do fáze 5 „zavřeno“)
-            TestSpojeniKarta(testSpojeni, akceTestu)
+            if (!zkusebni) TestSpojeniKarta(testSpojeni, akceTestu)
             RadekNastaveni(
                 titulek = stringResource(Res.string.about_title),
                 popis = stringResource(Res.string.about_row_hint),
@@ -132,6 +111,43 @@ fun NastaveniObsah(
             )
         }
     }
+}
+
+/**
+ * Údaje prodejce, pokladny a certifikát. Ve zkoušce (docs/45 kap. 3.3) nejsou: pokladna je ukázková a prodejce na
+ * zkušebním výtisku je vždy „UKÁZKA“.
+ */
+@Composable
+private fun RadkyPokladny(
+    uiState: NastaveniUiState,
+    onProdejce: () -> Unit,
+    onUdajePokladny: () -> Unit,
+    onCertifikat: () -> Unit,
+) {
+    RadekNastaveni(
+        titulek = stringResource(Res.string.seller_row_title),
+        popis = stringResource(Res.string.seller_row_hint),
+        onClick = onProdejce,
+    )
+    RadekNastaveni(
+        titulek = stringResource(Res.string.data_row_title),
+        popis = uiState.prehled.udaje?.let {
+            stringResource(Res.string.data_row_values, it.eicPopl, it.idJednotky, it.idPokl)
+        } ?: stringResource(Res.string.data_row_hint),
+        onClick = onUdajePokladny,
+    )
+    RadekNastaveni(
+        titulek = stringResource(Res.string.cert_row_title),
+        popis = if (uiState.prehled.klicChybi) {
+            // záznam certifikátu bez klíče (po obnově): platnost by tvrdila, že je vše v pořádku
+            stringResource(Res.string.cert_row_key_missing)
+        } else {
+            uiState.prehled.certifikatDo?.let {
+                stringResource(Res.string.cert_row_valid, formatDatum(it))
+            } ?: stringResource(Res.string.cert_row_hint)
+        },
+        onClick = onCertifikat,
+    )
 }
 
 /** Akce řádku limitu vratky; text v poli i ukládání řeší ViewModel. */

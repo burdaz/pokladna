@@ -94,6 +94,11 @@ sealed interface RadekEet {
         }
     }
 
+    /** Zkouška (docs/45 kap. 3.3): nic se neodeslalo, bez zelené a bez stavů fronty. */
+    data object ZkusebniProdej : RadekEet {
+        override val uroven = UrovenRadku.NEUTRALNI
+    }
+
     data object Neexistuje : RadekEet {
         override val uroven = UrovenRadku.CERVENA
     }
@@ -105,7 +110,12 @@ enum class UrovenRadku { NEUTRALNI, ZELENA, ZLUTA, CERVENA }
  * Priorita (první shoda shora): blokace fronty > `KRITICKE_48H` > `VAROVANI_24H` > `odesilaSe` > `pokusu = 0` >
  * ostatní. Blokace fronty přebíjí jen čekající tržbu; potvrzená a odmítnutá mají vlastní řádek.
  */
-fun radekEet(s: StavEetTrzby, fronta: StavFronty, test: Boolean): RadekEet = when (s) {
+fun radekEet(s: StavEetTrzby, fronta: StavFronty, test: Boolean, zkusebni: Boolean): RadekEet = when {
+    zkusebni -> RadekEet.ZkusebniProdej
+    else -> radekEetOstry(s, fronta, test)
+}
+
+private fun radekEetOstry(s: StavEetTrzby, fronta: StavFronty, test: Boolean): RadekEet = when (s) {
     StavEetTrzby.Neexistuje -> RadekEet.Neexistuje
 
     is StavEetTrzby.Potvrzena -> RadekEet.Potvrzena(s.pok, test)
@@ -130,6 +140,9 @@ fun radekEet(s: StavEetTrzby, fronta: StavFronty, test: Boolean): RadekEet = whe
         else -> RadekEet.Ceka(s.dalsiPokusPo)
     }
 }
+
+/** Řádek EET, dokud se stav nenačetl (nebo je DB zavřená): ve zkoušce rovnou zkušební prodej, ne „Zjišťuji stav“. */
+internal fun radekNacitani(zkusebni: Boolean): RadekEet = if (zkusebni) RadekEet.ZkusebniProdej else RadekEet.Nacitam
 
 data class PotvrzeniUiState(
     /** `null` = detail tržby se nepodařilo načíst (po restartu jen číslo z navigace). */
@@ -167,6 +180,7 @@ class PotvrzeniViewModel(
 ) : ViewModel() {
 
     private val test = sestaveni.jeTest
+    private val zkusebni = sestaveni.jeZkusebni
     private val detail = MutableStateFlow<Detail?>(null)
     private val zbyva = MutableStateFlow<Int?>(null)
     private val zavrit = MutableStateFlow(false)
@@ -199,10 +213,10 @@ class PotvrzeniViewModel(
                     .onCompletion { cause -> if (cause == null) emit(null) }
                 combine(trzba, f.stav) { t, sf ->
                     if (t == null) {
-                        EetStav(RadekEet.Nacitam, StavFronty.POCATECNI, null, emptyList())
+                        EetStav(radekNacitani(zkusebni), StavFronty.POCATECNI, null, emptyList())
                     } else {
                         EetStav(
-                            radek = radekEet(t, sf, test),
+                            radek = radekEet(t, sf, test, zkusebni),
                             fronta = sf,
                             ceka = t as? StavEetTrzby.Ceka,
                             fs = (t as? StavEetTrzby.Potvrzena)?.varovani.orEmpty(),
@@ -211,7 +225,7 @@ class PotvrzeniViewModel(
                 }
             }
 
-            else -> flowOf(EetStav(RadekEet.Nacitam, StavFronty.POCATECNI, null, emptyList()))
+            else -> flowOf(EetStav(radekNacitani(zkusebni), StavFronty.POCATECNI, null, emptyList()))
         }
     }
 

@@ -11,6 +11,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.ok3nko.pokladna.export.NabidkaZalohyBlok
+import cz.ok3nko.pokladna.zkouska.LocalZkusebni
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -91,5 +92,7 @@ fun DetailUzaverkyRoute(
         DetailUzaverkyAkce(onZpet = onZpet, onStavEet = onStavEet, onZkusitZnovu = viewModel::zkusitZnovu)
     }
     // nabídka zálohy jen u právě uložené uzávěrky (DetailUzaverkyObsah ji vykreslí jen při `nova`)
-    DetailUzaverkyObsah(uiState, nova, akce, nabidka = { NabidkaZalohyBlok() })
+    // zkouška: záloha v ní není (docs/45 kap. 3.7), nabídka se ani nevytváří
+    val zkusebni = LocalZkusebni.current
+    DetailUzaverkyObsah(uiState, nova, akce, nabidka = { if (!zkusebni) NabidkaZalohyBlok() })
 }

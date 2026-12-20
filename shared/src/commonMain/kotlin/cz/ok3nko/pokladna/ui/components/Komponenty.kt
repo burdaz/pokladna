@@ -1,4 +1,4 @@
-@file:Suppress("MatchingDeclarationName") // soubor = sada komponent, výčet úrovně je jen pomocný
+@file:Suppress("MatchingDeclarationName", "TooManyFunctions") // soubor = sada komponent, výčet úrovně je jen pomocný
 
 package cz.ok3nko.pokladna.ui.components
 
@@ -49,8 +49,11 @@ import cz.ok3nko.pokladna.resources.env_block_share_failed
 import cz.ok3nko.pokladna.resources.env_block_share_log
 import cz.ok3nko.pokladna.resources.playground_banner
 import cz.ok3nko.pokladna.resources.report_log_note
+import cz.ok3nko.pokladna.resources.zk_banner
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.LocalZkusebni
+import cz.ok3nko.pokladna.zkouska.MistoZkousky
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -88,6 +91,31 @@ fun PlaygroundPruh(modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
             color = s.naPlayground,
+        )
+    }
+}
+
+/**
+ * Velký pruh „ZKUŠEBNÍ REŽIM – tržby se neevidují“ nad celou aplikací místo pruhu playgroundu (docs/45 kap. 3.4):
+ * tmavý pruh s bílým textem 20 sp tučně, může se zalomit (písmo 200 %), nejde zavřít. Tlačítko [Ukončit] přidá T3.
+ */
+@Composable
+fun ZkusebniPruh(modifier: Modifier = Modifier) {
+    val s = PokladnaTheme.stavy
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(s.zkouska)
+            .statusBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = stringResource(Res.string.zk_banner),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = s.naZkouska,
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -207,15 +235,23 @@ fun FrontaChip(chip: ChipFronty, test: Boolean, onClick: () -> Unit, modifier: M
             Text(
                 text = popis,
                 style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
+                maxLines = if (LocalZkusebni.current) 2 else 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
         }
     }
 }
 
+/** Text chipu fronty; ve zkoušce vždy „Zkouška – neodesílá se“ (docs/45 kap. 3.3), žádný stav fronty. */
 @Composable
-fun textChipu(chip: ChipFronty, test: Boolean): String = when (chip) {
+fun textChipu(chip: ChipFronty, test: Boolean): String = if (LocalZkusebni.current) {
+    MistoZkousky.CHIP_FRONTY.text()
+} else {
+    textChipuOstry(chip, test)
+}
+
+@Composable
+private fun textChipuOstry(chip: ChipFronty, test: Boolean): String = when (chip) {
     ChipFronty.NicNeceka -> stringResource(Res.string.chip_idle)
 
     ChipFronty.Neznamy -> stringResource(Res.string.chip_unknown)

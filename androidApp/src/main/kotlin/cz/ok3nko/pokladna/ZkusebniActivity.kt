@@ -1,9 +1,12 @@
 package cz.ok3nko.pokladna
 
+import android.app.ActivityManager
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.os.Process
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import cz.ok3nko.pokladna.zkouska.ZkusebniProces
@@ -20,8 +23,14 @@ class ZkusebniActivity : ComponentActivity() {
     private var ukoncuje = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // tmavý pruh zkoušky pod stavovým řádkem: světlé ikony; oranžová pod navigační lištou: tmavé ikony
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
         super.onCreate(savedInstanceState)
+        // název okna v přehledu aplikací (docs/45 kap. 3.4)
+        setTaskDescription(ActivityManager.TaskDescription(getString(R.string.zkouska_nazev_okna)))
         val cas = if (intent.hasExtra(ZkusebniProces.EXTRA_CAS)) {
             intent.getLongExtra(ZkusebniProces.EXTRA_CAS, 0)
         } else {

@@ -12,6 +12,7 @@ import cz.ok3nko.pokladna.cas.platformniKontext
 import cz.ok3nko.pokladna.certifikat.PruhKlicCertifikatu
 import cz.ok3nko.pokladna.obnova.ZaplaceneQrKarty
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
+import cz.ok3nko.pokladna.zkouska.LocalZkusebni
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -42,6 +43,7 @@ fun ProdejRoute(
     // jednorázová událost: QR obrazovka po rezervaci nebo „Dokončit“
     LaunchedEffect(viewModel) { viewModel.otevreniQr.collect { onQr(it) } }
     val kontext = platformniKontext()
+    val zkusebni = LocalZkusebni.current
     val akce = remember(viewModel, kontext) {
         ProdejAkce(
             onCislice = viewModel::cislice,
@@ -100,8 +102,11 @@ fun ProdejRoute(
         akce = akce,
         zaplaceneQr = {
             // trvalý pruh o chybějícím klíči certifikátu (prodej neblokuje) a karty QR zaplacených před obnovou
-            PruhKlicCertifikatu(onImportovatCertifikat)
-            ZaplaceneQrKarty()
+            // zkouška: certifikát ani obnova v ní nejsou, pruh by jinak hlásil chybějící certifikát (docs/45 kap. 3.7)
+            if (!zkusebni) {
+                PruhKlicCertifikatu(onImportovatCertifikat)
+                ZaplaceneQrKarty()
+            }
         },
     )
 }

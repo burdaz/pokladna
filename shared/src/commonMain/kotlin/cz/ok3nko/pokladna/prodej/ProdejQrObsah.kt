@@ -15,9 +15,7 @@ import cz.ok3nko.pokladna.resources.qr_amount_unknown
 import cz.ok3nko.pokladna.resources.qr_cancel_confirm
 import cz.ok3nko.pokladna.resources.qr_cancel_confirm_title
 import cz.ok3nko.pokladna.resources.qr_card_cancel
-import cz.ok3nko.pokladna.resources.qr_card_cancel_confirm_text
 import cz.ok3nko.pokladna.resources.qr_card_finish
-import cz.ok3nko.pokladna.resources.qr_card_text
 import cz.ok3nko.pokladna.resources.qr_card_title
 import cz.ok3nko.pokladna.resources.qr_lost_arrived
 import cz.ok3nko.pokladna.resources.qr_lost_decline_confirm
@@ -29,7 +27,6 @@ import cz.ok3nko.pokladna.resources.qr_lost_title
 import cz.ok3nko.pokladna.resources.qr_lost_warning_confirm
 import cz.ok3nko.pokladna.resources.qr_lost_warning_other_copy
 import cz.ok3nko.pokladna.resources.qr_lost_warning_time
-import cz.ok3nko.pokladna.resources.qr_lost_warning_title
 import cz.ok3nko.pokladna.resources.qr_msg_amount
 import cz.ok3nko.pokladna.resources.qr_msg_build
 import cz.ok3nko.pokladna.resources.qr_msg_build_open
@@ -48,6 +45,7 @@ import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.formaty.formatCas
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.MistoZkousky
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -78,8 +76,7 @@ internal fun QrKarty(uiState: ProdejUiState, akce: ProdejQrAkce) {
     uiState.nedokoncenaQr?.let { k ->
         KartaBlokace(
             titulek = stringResource(Res.string.qr_card_title),
-            text = stringResource(
-                Res.string.qr_card_text,
+            text = MistoZkousky.QR_KARTA.text(
                 k.poradCis,
                 k.celkem?.let { formatKc(it) } ?: stringResource(Res.string.qr_amount_unknown),
                 formatCas(k.pridelen),
@@ -149,7 +146,7 @@ internal fun QrDialogy(uiState: ProdejUiState, akce: ProdejQrAkce) {
         AlertDialog(
             onDismissRequest = akce.onZavritZruseni,
             title = { Text(stringResource(Res.string.qr_cancel_confirm_title)) },
-            text = { Text(stringResource(Res.string.qr_card_cancel_confirm_text)) },
+            text = { Text(MistoZkousky.QR_KARTA_ZRUSIT.text()) },
             confirmButton = {
                 TextButton(onClick = akce.onPotvrditZruseni) { Text(stringResource(Res.string.qr_cancel_confirm)) }
             },
@@ -178,7 +175,7 @@ internal fun QrDialogy(uiState: ProdejUiState, akce: ProdejQrAkce) {
         // povinné varování (KDoc ProdejService.zaevidujPropadlouQr): čas přidělení + jiná kopie / jiné zařízení
         AlertDialog(
             onDismissRequest = akce.onZavritPropadlou,
-            title = { Text(stringResource(Res.string.qr_lost_warning_title)) },
+            title = { Text(MistoZkousky.QR_ULOZIT.text()) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2)) {
                     Text(stringResource(Res.string.qr_lost_warning_time, k.poradCis, formatCas(k.pridelen)))

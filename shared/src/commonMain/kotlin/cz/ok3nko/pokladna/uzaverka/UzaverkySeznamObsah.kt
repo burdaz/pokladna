@@ -27,9 +27,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cz.ok3nko.pokladna.core.uzaverka.Uzaverka
 import cz.ok3nko.pokladna.resources.Res
-import cz.ok3nko.pokladna.resources.closure_list_eet_ok
-import cz.ok3nko.pokladna.resources.closure_list_eet_unrecorded
-import cz.ok3nko.pokladna.resources.closure_list_eet_waiting
 import cz.ok3nko.pokladna.resources.closure_list_empty
 import cz.ok3nko.pokladna.resources.closure_list_error
 import cz.ok3nko.pokladna.resources.closure_list_loading
@@ -37,7 +34,6 @@ import cz.ok3nko.pokladna.resources.closure_list_more
 import cz.ok3nko.pokladna.resources.closure_list_more_error
 import cz.ok3nko.pokladna.resources.closure_list_row
 import cz.ok3nko.pokladna.resources.closure_list_row_empty
-import cz.ok3nko.pokladna.resources.closure_list_title
 import cz.ok3nko.pokladna.resources.closure_sales_count
 import cz.ok3nko.pokladna.resources.closure_waiting_db
 import cz.ok3nko.pokladna.resources.common_try_again
@@ -47,6 +43,9 @@ import cz.ok3nko.pokladna.ui.formaty.formatCas
 import cz.ok3nko.pokladna.ui.formaty.formatDatum
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.LocalZkusebni
+import cz.ok3nko.pokladna.zkouska.MistoZkousky
+import cz.ok3nko.pokladna.zkouska.popisEetUzaverky
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -69,7 +68,7 @@ fun UzaverkySeznamObsah(uiState: UzaverkySeznamUiState, akce: UzaverkySeznamAkce
         modifier = modifier.fillMaxSize().safeDrawingPadding().padding(rozmery.okraj),
         verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
-        ObrazovkaHlavicka(stringResource(Res.string.closure_list_title), akce.onZpet)
+        ObrazovkaHlavicka(MistoZkousky.UZAVERKA_SEZNAM_NADPIS.text(), akce.onZpet)
         val chyba = uiState.chyba
         when {
             uiState.nacita ->
@@ -150,13 +149,7 @@ private fun RadekUzaverky(u: Uzaverka, onClick: () -> Unit) {
     }
     val eet = ikonaEet(u)
     val popisEet = eet?.let {
-        stringResource(
-            when (it) {
-                "✕" -> Res.string.closure_list_eet_unrecorded
-                "!" -> Res.string.closure_list_eet_waiting
-                else -> Res.string.closure_list_eet_ok
-            },
-        )
+        stringResource(popisEetUzaverky(it, LocalZkusebni.current))
     }
     Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
         Row(

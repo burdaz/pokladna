@@ -44,6 +44,7 @@ import cz.ok3nko.pokladna.resources.eet_open_rejected
 import cz.ok3nko.pokladna.resources.eet_status_title
 import cz.ok3nko.pokladna.resources.eet_time_deviation
 import cz.ok3nko.pokladna.resources.eet_time_unverified
+import cz.ok3nko.pokladna.resources.zk_eet_explain_live
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
@@ -54,6 +55,8 @@ import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.components.textChipu
 import cz.ok3nko.pokladna.ui.formaty.formatCas
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.LocalZkusebni
+import cz.ok3nko.pokladna.zkouska.MistoZkousky
 import org.jetbrains.compose.resources.stringResource
 
 class StavEetAkce(
@@ -86,6 +89,7 @@ fun StavEetObsah(
         verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
     ) {
         ObrazovkaHlavicka(stringResource(Res.string.eet_status_title), akce.onZpet)
+        if (LocalZkusebni.current) return@Column VysvetleniZkousky()
         Column(
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
@@ -175,4 +179,21 @@ private fun textVysledku(v: VysledekAkce) = when (v) {
     VysledekAkce.ZASAH_OK -> Res.string.eet_action_released
     VysledekAkce.NELZE_UVOLNIT -> Res.string.eet_action_cannot_release
     VysledekAkce.NENI_CO -> Res.string.eet_action_nothing
+}
+
+/**
+ * Stav EET ve zkoušce (docs/45 kap. 3.3): jen vysvětlení, co by znamenaly stavy v ostrém provozu. Žádné počty fronty,
+ * ukázkové kódy ani falešné stavy (nic se neodesílá, takže není co sledovat).
+ */
+@Composable
+private fun VysvetleniZkousky() {
+    val rozmery = PokladnaTheme.rozmery
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
+    ) {
+        StavovyPruh(UrovenStavu.INFO, MistoZkousky.CHIP_FRONTY.text())
+        Text(MistoZkousky.STAV_EET_ODSTAVEC.text(), style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(Res.string.zk_eet_explain_live), style = MaterialTheme.typography.bodyLarge)
+    }
 }

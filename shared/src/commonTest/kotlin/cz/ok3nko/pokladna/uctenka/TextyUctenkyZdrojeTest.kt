@@ -14,7 +14,7 @@ class TextyUctenkyZdrojeTest {
     @Test
     fun kazdePoleMaSvujKlicReceipt() = runTest {
         val pozadane = mutableListOf<String>()
-        val t = nactiTextyUctenky {
+        val t = nactiTextyUctenky(zkusebni = false) {
             pozadane += it.key
             "t:" + it.key
         }
@@ -25,5 +25,27 @@ class TextyUctenkyZdrojeTest {
         assertEquals("t:receipt_eet_pending", t.eetCeka)
         assertEquals("t:receipt_pdf_title_test", t.pdfNazevTest)
         assertEquals("t:receipt_refund_to_document", t.vraceniKDokladu)
+    }
+
+    /** docs/45 kap. 3.3: zkušební znění mají právě tyto popisky, ostatní zůstávají stejné. */
+    @Test
+    fun zkouskaMaVlastniPopisky() = runTest {
+        val ostry = nactiTextyUctenky(zkusebni = false) { it.key }
+        val zkouska = nactiTextyUctenky(zkusebni = true) { it.key }
+        assertEquals(
+            ostry.copy(
+                testovaciProstredi = "zk_receipt_banner",
+                doklad = "zk_receipt_number",
+                eetCeka = "zk_receipt_eet",
+                stornoDokladu = "zk_receipt_storno_of",
+                vraceniKDokladu = "zk_receipt_refund_to",
+                zaplacenoHotove = "zk_receipt_paid_cash",
+                zaplacenoQr = "zk_receipt_paid_transfer",
+                vracenoHotove = "zk_receipt_refunded_cash",
+                vracenoQr = "zk_receipt_refunded_transfer",
+                pdfNazevTest = "zk_receipt_title",
+            ),
+            zkouska,
+        )
     }
 }

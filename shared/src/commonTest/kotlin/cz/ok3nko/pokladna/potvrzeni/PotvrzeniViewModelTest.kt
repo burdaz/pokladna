@@ -266,3 +266,7 @@ class PotvrzeniViewModelTest {
         assertEquals(StavProdeje.Volny, s.relace.stav.value)
     }
 }
+
+/** Testy mimo zkoušku: `radekEet` nemá výchozí hodnotu `zkusebni`, tady je vždy `false`. */
+private fun radekEet(s: StavEetTrzby, fronta: StavFronty, test: Boolean): RadekEet =
+    radekEet(s, fronta, test, zkusebni = false)
