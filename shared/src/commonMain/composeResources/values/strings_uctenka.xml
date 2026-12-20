@@ -26,4 +26,26 @@
     <string name="receipt_currency">Kč</string>
     <string name="receipt_pdf_title">Účtenka</string>
     <string name="receipt_pdf_title_test">Účtenka TEST</string>
+
+    <!-- Obrazovka Účtenka (docs/34 U5); nemapují se na TextyUctenky -->
+    <string name="receipt_action_open">Účtenka</string>
+    <string name="receipt_screen_title">Účtenka</string>
+    <string name="receipt_screen_loading">Načítám účtenku…</string>
+    <string name="receipt_screen_send_pdf">Poslat nebo uložit PDF</string>
+    <string name="receipt_screen_pdf_note">PDF obsahuje údaje prodejce: jméno, adresu a IČO.</string>
+    <string name="receipt_screen_next_copy">PDF už jednou vzniklo. Další bude označené KOPIE.</string>
+    <string name="receipt_screen_seller_missing">Chybí údaje prodejce (jméno a adresa). Bez nich účtenku nelze vystavit.</string>
+    <string name="receipt_screen_seller_open">Doplnit údaje prodejce</string>
+    <string name="receipt_screen_description_help">Tržba nemá položky. Napište, co se prodalo; popis se uloží na účtenku.</string>
+    <string name="receipt_screen_description_label">Popis zboží</string>
+    <string name="receipt_screen_description_invalid">Popis nesmí být prázdný ani delší než 100 znaků a nesmí obsahovat řídicí znaky.</string>
+    <string name="receipt_screen_description_show">Zobrazit účtenku</string>
+    <string name="receipt_screen_emergency">Vydání se nepodařilo zaznamenat. Účtenka nese označení KOPIE.</string>
+    <string name="receipt_screen_not_found">Tržba nebyla nalezena.</string>
+    <string name="receipt_screen_error_load">Účtenku se nepodařilo načíst.</string>
+    <string name="receipt_screen_error_limit">Pro tuto tržbu už nelze vydat další účtenku.</string>
+    <string name="receipt_screen_error_issue">Účtenku se nepodařilo vydat. Zkuste to znovu.</string>
+    <string name="receipt_screen_error_too_long">Účtenka je příliš dlouhá, PDF nelze vytvořit.</string>
+    <string name="receipt_screen_error_pdf">PDF se nepodařilo vytvořit. Zkuste to znovu.</string>
+    <string name="receipt_screen_error_share">PDF je hotové, ale sdílení se nepodařilo otevřít. Zkuste to znovu.</string>
 </resources>

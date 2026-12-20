@@ -28,6 +28,8 @@ import cz.ok3nko.pokladna.prostredi.StavStartu
 import cz.ok3nko.pokladna.prostredi.provedStart
 import cz.ok3nko.pokladna.prostredi.vstupyPojistky
 import cz.ok3nko.pokladna.prostredi.vyzadujHlavniProces
+import cz.ok3nko.pokladna.uctenka.PdfUctenky
+import cz.ok3nko.pokladna.uctenka.PdfUctenkyAndroid
 import cz.ok3nko.pokladna.zkouska.ZkusebniProces
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +63,7 @@ fun startPokladnaDi(app: Application, dodatecneModuly: List<Module> = emptyList(
             module {
                 single<Context> { app }
                 single<SouboryExportu> { SouboryExportuAndroid.pro(app, logovani?.logger) }
+                single<PdfUctenky> { PdfUctenkyAndroid.pro(app) }
                 if (logovani != null) {
                     single { logovani }
                     single { logovani.logger }

@@ -163,7 +163,6 @@
     <string name="zasah_text">Zásah se týká všech čekajících tržeb, ne jen této: blokace se uvolní a odesílání se zkusí znovu.</string>
     <string name="confirm_eet_not_found">Tržbu se nepodařilo najít. Nahlaste chybu (Nastavení › O aplikaci).</string>
     <string name="confirm_warnings_unavailable">Varování k této tržbě nejsou k dispozici.</string>
-    <string name="confirm_receipt_soon">Účtenka (brzy)</string>
     <string name="confirm_new_sale">NOVÝ PRODEJ</string>
     <string name="confirm_new_sale_timer">NOVÝ PRODEJ (za %1$d s)</string>
     <string name="confirm_back_closure">ZPĚT NA UZÁVĚRKU</string>

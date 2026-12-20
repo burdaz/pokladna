@@ -45,6 +45,7 @@ fun DetailRoute(
     onZpet: () -> Unit,
     onStorno: (Long) -> Unit,
     onDetail: (Long) -> Unit,
+    onUctenka: (Long) -> Unit,
     viewModel: DetailViewModel = koinViewModel { parametersOf(trzbaId) },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -68,6 +69,7 @@ fun DetailRoute(
             onPokracovatStorno = viewModel::pokracovatStorno,
             onZaraditMisto = viewModel::zaraditMisto,
             onDetail = onDetail,
+            onUctenka = { onUctenka(trzbaId) },
         )
     }
     DetailObsah(uiState, akce)

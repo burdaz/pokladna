@@ -468,6 +468,19 @@ Kaskáda při mazání tržby se testuje jen u fake; nad DB ji nelze vyvolat př
 
 **Okamžik zápisu ([35] P4) [U23]:** záznam vzniká **před** výstupem a zůstává tak. Pád mezi výstupem a zápisem by jinak vydal dva originály a u sdílení PDF systém zrušení nehlásí. Cena: nepovedený výstup spotřebuje originál a další vydání nese „KOPIE“, což je pro zákazníka neškodné. UI před PDF a tiskem ukáže „Další vydání bude označeno KOPIE“ jen u kopie. Pro budoucí tisk (BLE) se zvolí zápis až po potvrzeném odeslání dat tiskárně (rozhodne PR tisku).
 
+### 9.3 Obrazovka (U5), 20. 12. 2026
+
+Trasa `Uctenka(trzbaId)`, `UctenkaViewModel`, `UctenkaRoute`, `UctenkaObsah`, `UctenkaNahled` (balíček `shared.uctenka`).
+
+- **Vstupy:** tlačítko „Účtenka“ na Potvrzení (po prodeji i stornu) a v Detailu tržby. Z Potvrzení se zastaví odpočet „Nový prodej“; Zpět vede na Potvrzení, tržba ani košík se neztratí a nic nevznikne podruhé.
+- **Otevření** vydá účtenku kanálem DISPLEJ jednou za život ViewModelu (rotace ani návrat ze sdílení ho neopakují). Po zabití procesu se DISPLEJ zapíše znovu, což je neškodné (nezakládá kopii).
+- **Dole** hlavní tlačítko „Poslat nebo uložit PDF“: `vydej(PDF)` → `PdfUctenky.vytvor` → `sdilejUctenku`. Dvojí ťuknutí = jedno vydání. U dalšího PDF po prvním je napsáno předem, že bude označené „KOPIE“. Selže-li PDF nebo sdílení po zápisu vydání, ukáže se chyba; zápis se nevrací (U23).
+- **Stavy:** načítání; chybějící prodejce (text a tlačítko do Nastavení › Údaje prodejce, po návratu se načte znovu); tržba bez položek (pole popisu s návrhem `navrhPopisu`, `NeplatnyPopis` vrací k úpravě); nouzové vydání (varování „Vydání se nepodařilo zaznamenat“); `PrilisDlouha`; chyba DB s „Zkusit znovu“.
+- **EIČ nikdy:** Q2 změněna autorem 20. 12. 2026 na variantu (B). Volba `uctenka.eic` se v UI nepřidává a nic ji nenastavuje (výchozí vypnuto); kód v `core` zůstává. Test: účtenka sestavená přes `UctenkyService` z výchozího `Vydani` EIČ neobsahuje.
+- **PLAYGROUND:** „NEPLATNÝ DOKLAD – TESTOVACÍ PROSTŘEDÍ“ je na účtence nahoře i dole (model) a navíc v pruhu nad náhledem; prostředí se bere z DB (`DetailTrzby.prostredi`), ne z typu buildu.
+- **Náhled** prochází stejné rozvržení (`Rozvrzeni`) jako PDF, jen bez zalamování; obsah a pořadí tak nejsou jiné než v PDF (test).
+- **Soukromí:** do uloženého stavu ani logu jde jen `trzba.id` a typ chyby.
+
 ---
 
 ## 10. Testy

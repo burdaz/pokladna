@@ -13,6 +13,8 @@ import cz.ok3nko.pokladna.pozadi.StavPopredi
 import cz.ok3nko.pokladna.prostredi.StavStartu
 import cz.ok3nko.pokladna.prostredi.provedStart
 import cz.ok3nko.pokladna.prostredi.vstupyPojistky
+import cz.ok3nko.pokladna.uctenka.PdfUctenky
+import cz.ok3nko.pokladna.uctenka.PdfUctenkyIos
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.koin.dsl.module
@@ -39,6 +41,7 @@ fun startPokladnaDi() {
         platformniModul = { stav, logovani ->
             module {
                 single<SouboryExportu> { SouboryExportuIos() }
+                single<PdfUctenky> { PdfUctenkyIos() }
                 if (logovani != null) {
                     single { logovani }
                     single { logovani.logger }

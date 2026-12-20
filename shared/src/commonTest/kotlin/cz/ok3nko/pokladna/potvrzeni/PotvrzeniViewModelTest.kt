@@ -168,6 +168,33 @@ class PotvrzeniViewModelTest {
     }
 
     @Test
+    fun otevreniUctenkyZastaviOdpocetATrzbaSeNeztrati() = testVm {
+        val s = sestav()
+        s.jadro.fronta.trzba(1).value = StavEetTrzby.Potvrzena("ab12ff", 1, emptyList())
+        testScheduler.advanceTimeBy(3_100)
+        assertEquals(7, s.vm.uiState.value.zbyvaS)
+        s.vm.zastavOdpocet()
+        assertNull(s.vm.uiState.value.zbyvaS)
+        testScheduler.advanceTimeBy(30_000)
+        assertNull(s.vm.uiState.value.zbyvaS)
+        assertFalse(s.vm.uiState.value.zavrit)
+        // tržba i stav prodeje zůstávají (nový prodej se nespustil, nic nevzniklo podruhé)
+        assertIs<StavProdeje.Hotovo>(s.relace.stav.value)
+        assertEquals(1, s.jadro.prodej.pocetProdeju)
+        assertEquals("2710000001", s.vm.uiState.value.trzba?.poradCis)
+    }
+
+    @Test
+    fun odpocetSeUzNespustiKdyzSeUctenkaOtevreDrivNezJeTrzbaZpusobila() = testVm {
+        val s = sestav()
+        s.vm.zastavOdpocet()
+        s.jadro.fronta.trzba(1).value = StavEetTrzby.Potvrzena("ab12ff", 1, emptyList())
+        assertNull(s.vm.uiState.value.zbyvaS)
+        testScheduler.advanceTimeBy(15_000)
+        assertFalse(s.vm.uiState.value.zavrit)
+    }
+
+    @Test
     fun autoZavreniNeniPriOdmitnutiCervenemVarovaniNeboDohledane() = testVm {
         val a = sestav(1)
         a.jadro.fronta.trzba(1).value = StavEetTrzby.Odmitnuta(6, null, Lhuta.OK)

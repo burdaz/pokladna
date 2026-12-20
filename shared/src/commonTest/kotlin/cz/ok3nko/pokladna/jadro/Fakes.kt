@@ -46,7 +46,18 @@ import cz.ok3nko.pokladna.core.prodej.TokenPotvrzeni
 import cz.ok3nko.pokladna.core.qr.QrKoder
 import cz.ok3nko.pokladna.core.qr.VysledekQr
 import cz.ok3nko.pokladna.core.qr.VysledekQrPlatby
+import cz.ok3nko.pokladna.core.uctenka.KanalUctenky
+import cz.ok3nko.pokladna.core.uctenka.NahledVydani
+import cz.ok3nko.pokladna.core.uctenka.Radek
+import cz.ok3nko.pokladna.core.uctenka.TextyUctenky
+import cz.ok3nko.pokladna.core.uctenka.Uctenka
+import cz.ok3nko.pokladna.core.uctenka.UctenkyService
+import cz.ok3nko.pokladna.core.uctenka.VydanaUctenka
+import cz.ok3nko.pokladna.core.uctenka.VysledekUctenky
+import cz.ok3nko.pokladna.core.uctenka.Zarovnani
 import cz.ok3nko.pokladna.predvolby.Predvolba
+import cz.ok3nko.pokladna.uctenka.PdfUctenky
+import cz.ok3nko.pokladna.uctenka.VysledekPdf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -707,6 +718,7 @@ class FakeJadro(
     override val uzaverky: FakeUzaverky = FakeUzaverky(),
     override val export: FakeExport = FakeExport(),
     override val zaloha: FakeZaloha = FakeZaloha(),
+    override val uctenky: FakeUctenky = FakeUctenky(),
 ) : Jadro {
     override var prostredi: EetEnvironment = EetEnvironment.PLAYGROUND
     val casFlow = MutableStateFlow(StavCasu.NEOVERENO)
@@ -743,4 +755,100 @@ class FakeZdroj(pocatek: StavJadra = StavJadra.Neotevreno) : ZdrojJadra {
     override val stav: StateFlow<StavJadra> = stavFlow.asStateFlow()
 
     constructor(jadro: Jadro) : this(StavJadra.Otevreno(jadro))
+}
+
+/** Ukázková účtenka pro testy (obsah nezáleží, `toString` je bez údajů). */
+fun testUctenka(): Uctenka = Uctenka(
+    listOf(
+        Radek.Nadpis("Stánek"),
+        Radek.Text("Neplátce DPH", Zarovnani.STRED),
+        Radek.Oddelovac,
+        Radek.Hodnota("Doklad č. 2710000001", "20. 12. 2026 10:00"),
+        Radek.Polozka("Párek v rohlíku", "2 × 45,00", "90,00"),
+        Radek.Hodnota("CELKEM", "90,00 Kč", tucne = true),
+        Radek.Kod("EET POK", "ab12-cd34"),
+    ),
+)
+
+/** Popisky účtenky pro testy: každé pole nese svůj název, aby šlo poznat, co kam míří. */
+fun testTextyUctenky() = TextyUctenky(
+    testovaciProstredi = "NEPLATNÝ DOKLAD – TESTOVACÍ PROSTŘEDÍ",
+    kopie = "KOPIE",
+    ico = "IČO",
+    neplatceDph = "Neplátce DPH",
+    stornoDokladu = "STORNO dokladu č.",
+    stornoVraceni = "STORNO – vrácení",
+    doklad = "Doklad č.",
+    celkem = "CELKEM",
+    zaplacenoHotove = "Zaplaceno hotově",
+    zaplacenoQr = "Zaplaceno převodem (QR)",
+    vracenoHotove = "Vráceno hotově",
+    vracenoQr = "Vráceno převodem (QR)",
+    platbaQrVs = "Platba QR, VS",
+    eetPok = "EET POK",
+    eetCeka = "EET: čeká na potvrzení",
+    ej = "EJ",
+    pokladna = "pokladna",
+    eic = "EIČ",
+    vraceniKDokladu = "Vrácení k dokladu č.",
+    vraceni = "Vrácení",
+    zbozi = "Zboží",
+    mena = "Kč",
+    pdfNazev = "Účtenka",
+    pdfNazevTest = "Účtenka TEST",
+)
+
+/** Fake `UctenkyService`: řízené výsledky a záznam volání (kanál, popis). */
+class FakeUctenky : UctenkyService {
+    var nahled: VysledekUctenky<NahledVydani> = VysledekUctenky.Ok(NahledVydani(false, false, null))
+    var vydani: (KanalUctenky, String?) -> VysledekUctenky<VydanaUctenka> = { _, _ ->
+        VysledekUctenky.Ok(VydanaUctenka(testUctenka(), 1, zaznamenano = true))
+    }
+    var vyjimkaPripravit: Throwable? = null
+    var pocetPripravit = 0
+
+    /** Je-li nastaveno, `vydej` kanálem PDF čeká na dokončení (souběh dvojího ťuknutí). */
+    var branaPdf: CompletableDeferred<Unit>? = null
+    val vydaniVolani = mutableListOf<Pair<KanalUctenky, String?>>()
+
+    fun pocet(kanal: KanalUctenky) = vydaniVolani.count { it.first == kanal }
+
+    override suspend fun pripravit(trzba: TrzbaId, texty: TextyUctenky): VysledekUctenky<NahledVydani> {
+        pocetPripravit++
+        vyjimkaPripravit?.let { throw it }
+        return nahled
+    }
+
+    override suspend fun vydej(
+        trzba: TrzbaId,
+        kanal: KanalUctenky,
+        popisSortimentu: String?,
+        texty: TextyUctenky,
+    ): VysledekUctenky<VydanaUctenka> {
+        vydaniVolani += kanal to popisSortimentu
+        if (kanal == KanalUctenky.PDF) branaPdf?.await()
+        return vydani(kanal, popisSortimentu)
+    }
+}
+
+/** Fake `PdfUctenky`: záznam argumentů a řízený výsledek. */
+class FakePdfUctenky : PdfUctenky {
+    class Volani(val poradCis: String, val prostredi: EetEnvironment, val jeKopie: Boolean, val poradi: Int?)
+
+    var vysledek: VysledekPdf = VysledekPdf.Ok("/cache/uctenky/uctenka-test-2710000001.pdf")
+    var vyjimka: Throwable? = null
+    val volani = mutableListOf<Volani>()
+
+    override suspend fun vytvor(
+        u: Uctenka,
+        poradCis: String,
+        prostredi: EetEnvironment,
+        jeKopie: Boolean,
+        poradi: Int?,
+        texty: TextyUctenky,
+    ): VysledekPdf {
+        volani += Volani(poradCis, prostredi, jeKopie, poradi)
+        vyjimka?.let { throw it }
+        return vysledek
+    }
 }
