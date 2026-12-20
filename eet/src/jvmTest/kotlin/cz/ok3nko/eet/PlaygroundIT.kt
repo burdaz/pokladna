@@ -193,4 +193,53 @@ class PlaygroundIT {
         assertEquals(zprava.uuidZpravy, r.uuidZpravy)
         assertTrue(abs(r.datPrij - now) < 300, "dat_prij ${r.datPrij} vs. $now")
     }
+
+    /**
+     * Krok 0 návrhu docs/46: co FS odpoví na EIČ, které Nastavení pustí (`CZ` + 8–10 číslic), ale nepatří k certifikátu,
+     * nemá správný kontrolní součet nebo neexistuje, a na cizí jednotku a pokladnu. Odpovědi se jen vypíšou; výsledek je
+     * zapsaný v docs/46. Poslední dva případy mají tvar, který aplikace nepustí (kontrola, že FS vůbec odmítá).
+     */
+    @Test
+    fun odpovediNaEicKterePustiNastaveni() = runBlocking<Unit> {
+        val (o, s) = odesilac() ?: return@runBlocking
+        val now = epochSecondsNow()
+        val zaklad = data(now)
+        val pripady = listOf(
+            "EIČ certifikátu" to zaklad,
+            "EIČ jiného testovacího certifikátu" to zaklad.copy(eicPopl = "CZ683555118"),
+            "8 číslic, špatný součet" to zaklad.copy(eicPopl = "CZ12345678"),
+            "8 číslic, správný součet, cizí" to zaklad.copy(eicPopl = "CZ25596641"),
+            "8 číslic, samé devítky" to zaklad.copy(eicPopl = "CZ99999999"),
+            "9 číslic, nesmysl" to zaklad.copy(eicPopl = "CZ999999999"),
+            "10 číslic, nedělitelné 11" to zaklad.copy(eicPopl = "CZ1234567890"),
+            "10 číslic, samé nuly" to zaklad.copy(eicPopl = "CZ0000000000"),
+            "jiná jednotka" to zaklad.copy(idJednotky = 999_999),
+            "jiná pokladna" to zaklad.copy(idPokl = "JINA-9999"),
+        )
+        for ((i, p) in pripady.withIndex()) {
+            val d = p.second.copy(poradCis = "K0-$now-$i")
+            vypisOdpoved(o, s, p.first, EetXml.dataElement(EetXml.dataAttributes(d)))
+        }
+        val radne = EetXml.dataElement(EetXml.dataAttributes(zaklad.copy(poradCis = "K0-$now-x")))
+        for (vadne in listOf("CZ123", "XX00000019")) {
+            vypisOdpoved(o, s, "nepustí Nastavení: $vadne", radne.replace("CZ00000019", vadne))
+        }
+    }
+
+    private suspend fun vypisOdpoved(o: KtorEetOdesilac, s: EetSigner, popis: String, data: String) {
+        val p = o.priprav(s, TrzbaHlavicka.prvni(epochSecondsNow(), overeni = null), data)
+        val r = (p as? Priprava.Ok)?.let { o.odesli(it.zprava, 10_000).result }
+        val text = when (r) {
+            null -> "příprava odmítla: ${p::class.simpleName}"
+            is EetResult.Prijato -> "PŘIJATO, varování ${r.varovani}"
+            else -> r.toString()
+        }
+        println("KROK0 | $popis | $text")
+        delay(ROZESTUP_MS)
+    }
+
+    private companion object {
+        /** Slušný odstup mezi zprávami na playground. */
+        const val ROZESTUP_MS = 500L
+    }
 }
