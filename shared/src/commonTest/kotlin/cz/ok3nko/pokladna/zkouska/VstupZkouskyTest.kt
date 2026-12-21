@@ -276,6 +276,26 @@ class VstupZkouskyTest {
         assertTrue(p.odlozeneDb && p.varovat)
     }
 
+    @Test
+    fun odlozenaDbBezPokladnyVarujeJenVProdukci() = testVm {
+        // PRODUKČNÍ DB odložená, nová ještě není založená
+        val bezDb = sestava(StavJadra.ZadnaDb(odlozene = true)).posudek
+        assertEquals(PosudekVstupu.Povoleno(zalozena = false, odlozeneDb = true), bezDb)
+        assertTrue(assertIs<PosudekVstupu.Povoleno>(bezDb).varovat)
+
+        // DB otevřená v onboardingu, pokladna ještě není
+        val odlozena = listOf(UpozorneniPriOtevreni.OdlozeneDb(listOf("x")))
+        for ((env, varuje) in listOf(EetEnvironment.PRODUKCE to true, EetEnvironment.PLAYGROUND to false)) {
+            val s = sestava {
+                prostredi = env
+                cteniPokladny = CtenaPokladna.Zadna
+                fronta { StavFronty.POCATECNI }
+                upozorneniFlow.value = odlozena
+            }
+            assertEquals(PosudekVstupu.Povoleno(zalozena = false, odlozeneDb = varuje), s.posudek, "$env")
+        }
+    }
+
     /** Co v ostré části zastaví prodej, to zakáže i zkoušku (zkouška nesmí nahradit nefunkční pokladnu). */
     @Test
     fun zastavenyProdejNepusti() = testVm {

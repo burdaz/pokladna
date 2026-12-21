@@ -60,6 +60,28 @@ class PouzitiZkusebnichTextuTest {
         assertEquals(listOf("BranaNavratu { PokladnaNavHost() }"), vyskyty)
     }
 
+    /**
+     * Brána zjišťuje existenci ostré pokladny čerstvě při každém návratu (docs/45 kap. 3.5): `produceState` až za
+     * větví bez značky (ostrý provoz ho nepočítá) a bez `StartViewModel`, jehož stav se po založení pokladny
+     * nepřepočítá. Bez komentářů a bílých znaků, aby test nebyl křehký na formátování.
+     */
+    @Test
+    fun branaZjistujeZalozeniPokladnyCerstve() {
+        val kod = zdroj("zkouska/BranaNavratu.kt")
+            .replace(Regex("""/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL), "")
+            .replace(Regex("""//[^\n]*"""), "")
+            .replace(Regex("""\s+"""), "")
+        assertTrue("StartViewModel" !in kod && "koinViewModel" !in kod)
+        val vetevBezZnacky = kod.indexOf("if(znacka==StavZnacky.NENI){")
+        val konecVetve = kod.indexOf("return}", vetevBezZnacky)
+        val produce = kod.indexOf("produceState<Boolean?>(")
+        assertTrue(vetevBezZnacky >= 0 && konecVetve > vetevBezZnacky, "větev bez značky")
+        assertTrue(produce > konecVetve, "produceState až za návratem z větve bez značky")
+        val volani = kod.indexOf("ostraPokladnaZalozena(zdroj)")
+        assertTrue(volani > produce && kod.indexOf("}", produce) > volani, "volání uvnitř produceState")
+        assertEquals(1, Regex("""ostraPokladnaZalozena\(zdroj\)""").findAll(kod).count())
+    }
+
     /** Přepínač podle provozu; ostrou platformu na hostiteli složit nejde, napojení se proto čte ze zdroje. */
     @Test
     fun prepinacZkouskyDostaneJenOstryProvoz() {

@@ -94,7 +94,9 @@ internal class PodkladyVstupu(
 internal fun posudVstup(p: PodkladyVstupu): PosudekVstupu {
     zakazVstupu(p)?.let { return PosudekVstupu.Zakazano(it) }
     return when {
-        p.pokladna == CtenaPokladna.Zadna -> PosudekVstupu.Povoleno(zalozena = false)
+        // pokladna ještě není, ale odložená PRODUKČNÍ DB může obsahovat neodeslané tržby
+        p.pokladna == CtenaPokladna.Zadna ->
+            PosudekVstupu.Povoleno(zalozena = false, odlozeneDb = p.produkce && p.upozorneni.any(::jeOdlozenaDb))
 
         // stav fronty není spočítaný: „nic nečeká“ by mohla být nepravda
         !p.fronta.prepocteno -> PosudekVstupu.Zjistuji
@@ -198,9 +200,10 @@ class VstupZkouskyViewModel(
         }
     }
 
+    /** `ZadnaDb` vzniká jen v PRODUKCI (playground si DB zakládá sám), odložené soubory tedy varují vždy. */
     private suspend fun posud(): PosudekVstupu = when (val s = zdroj.stav.value) {
         StavJadra.Neotevreno, StavJadra.Otevira -> PosudekVstupu.Zjistuji
-        is StavJadra.ZadnaDb -> PosudekVstupu.Povoleno(zalozena = false)
+        is StavJadra.ZadnaDb -> PosudekVstupu.Povoleno(zalozena = false, odlozeneDb = s.odlozene)
         is StavJadra.Chyba -> PosudekVstupu.Zakazano(ZakazVstupu.EvidenceNebezi)
         is StavJadra.Otevreno -> posudOtevrenou(s.jadro)
     }
