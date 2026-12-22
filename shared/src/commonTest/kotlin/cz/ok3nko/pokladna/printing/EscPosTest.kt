@@ -20,7 +20,7 @@ class EscPosTest {
         assertContentEquals(bajty(0x1B, 0x40), EscPos.init().bajty)
         assertContentEquals(bajty(0x1B, 0x64, 4), EscPos.konec().bajty)
         assertContentEquals(bajty(0x1B, 0x4A, 255, 0x1B, 0x4A, 45), spoj(EscPos.posuv(300)))
-        assertEquals(24 * 384 / 8, EscPos.vypln(384).bajty.size)
+        assertEquals(24 * 832 / 8 + 1, EscPos.vypln().bajty.size)
     }
 
     @Test

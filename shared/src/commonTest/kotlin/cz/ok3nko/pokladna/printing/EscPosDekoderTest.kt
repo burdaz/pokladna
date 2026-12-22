@@ -61,7 +61,11 @@ class EscPosDekoderTest {
         assertEquals(emptyList(), d.chyby, popis)
         assertTrue(!d.utrzeno && d.textVBufferu.isEmpty() && d.texty.isEmpty(), popis)
         val bila = ".".repeat(sirka)
-        val cekano = ocekavane(sirka, vyska, prazdne) + List(vyskaTisku(prikaz, vyska) - vyska) { bila }
+        // prázdný konec se posouvá přes `ESC J` přesně, na celý pruh se dorovnává jen tištěný
+        val celych = vyskaTisku(prikaz, vyska)
+        val pruh = vyskaTisku(prikaz, 1)
+        val konecPrazdny = preskakovat && (celych - pruh until vyska).all(prazdne)
+        val cekano = ocekavane(sirka, vyska, prazdne) + List(if (konecPrazdny) 0 else celych - vyska) { bila }
         assertEquals(cekano, d.radky.obraz(), popis)
         assertEquals(preskakovat, "ESC J" in d.prikazy, popis)
     }
@@ -130,7 +134,7 @@ class EscPosDekoderTest {
         val pruh = davky.indexOfFirst { it.bajty.size > 100 }
         val doPozice = davky.take(pruh + 1).sumOf { it.bajty.size }
         val pozice = (0..doPozice + 20) + (prvni.size - 5..prvni.size)
-        val dalsi = spoj(sequenceOf(EscPos.vypln(sirka)) + uloha(prikaz, sirka))
+        val dalsi = spoj(sequenceOf(EscPos.vypln()) + uloha(prikaz, sirka))
         val cista = DekoderEscPos(sirka).dekoduj(spoj(uloha(prikaz, sirka)))
         return pozice.distinct().mapNotNull { k ->
             val d = DekoderEscPos(sirka).dekoduj(prvni.copyOf(k) + dalsi)
@@ -143,9 +147,8 @@ class EscPosDekoderTest {
     @Test
     fun utrzenyTiskSeZotaviNulovouVyplni() {
         for (prikaz in PrikazRastru.entries) {
-            for (sirka in listOf(256, 384)) {
-                val zname = if (prikaz == PrikazRastru.GS_V_0) setOf(ZNAMA_CHYBA_POZICE) else emptySet()
-                assertEquals(emptyMap(), spatnePozice(prikaz, sirka) - zname, "$prikaz $sirka")
+            for (sirka in listOf(256, 384, 832)) {
+                assertEquals(emptyMap(), spatnePozice(prikaz, sirka), "$prikaz $sirka")
             }
         }
     }
@@ -234,13 +237,5 @@ class EscPosDekoderTest {
                 assertEquals(emptyList(), d.chyby, "$rezim $prikaz")
             }
         }
-    }
-
-    private companion object {
-        /**
-         * Známá chyba: utržení po 7. bajtu hlavičky prvního `GS v 0` (pozice 9 vč. `ESC @`, chybí `yH`) spotřebuje
-         * o bajt víc, než má `EscPos.vypln`, a pohltí `ESC`. Po opravě výjimku odstranit.
-         */
-        const val ZNAMA_CHYBA_POZICE = 9
     }
 }

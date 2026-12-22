@@ -458,6 +458,53 @@ class TiskovaSluzbaKritickeTest {
         assertEquals(2, s.vydavatel.volani)
     }
 
+    /** Pozorovatel dostane koncový stav uvnitř jeho zápisu: další úloha musí jít spustit a nesmí se přepsat. */
+    @Test
+    fun dalsiUlohaPrimoZPozorovateleKoncovehoStavu() = runTest {
+        val s = S(this)
+        var druha: Boolean? = null
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            s.sluzba.stav.collect {
+                if (it is StavTisku.Hotovo && druha == null) druha = s.sluzba.tiskni(testZadani(2))
+            }
+        }
+        tisk(s, testZadani(1))
+        assertEquals(true, druha)
+        assertEquals(TrzbaId(2), assertIs<ZadaniTisku.Uctenka>(assertIs<StavTisku.Hotovo>(s.stav).zadani).trzbaId)
+        assertEquals(2, s.vydavatel.volani)
+    }
+
+    /** Přerušeno na 576 bodech, profil přepnut na 384: výplň musí stačit i na původní širší pruh. */
+    @Test
+    fun zmenaSirkyPoPreruseniDaCistyVytisk() = runTest {
+        val s = S(this, testProfil().copy(sirkaBodu = 576))
+        s.spojeni.priZapisu = { i, _ -> if (i == 2) throw ZapisOdmitnut() }
+        assertEquals(ChybaTisku.PRERUSENO, assertIs<StavTisku.Chyba>(tisk(s)).druh)
+        s.spojeni.priZapisu = { _, _ -> }
+        s.uloziste.profil = s.uloziste.profil?.copy(sirkaBodu = 384)
+        assertIs<StavTisku.Hotovo>(tisk(s))
+        val d = DekoderEscPos(576).dekoduj(s.spojeni.data)
+        assertEquals(emptyList(), d.chyby)
+        assertEquals(2, d.resety.size)
+    }
+
+    @Test
+    fun prubehNikdyNepresahneCelek() = runTest {
+        for (prikaz in PrikazRastru.entries) {
+            for (preskakovat in listOf(false, true)) {
+                val s = S(this, testProfil().copy(prikazRastru = prikaz, preskakovatPrazdne = preskakovat))
+                val stavy = mutableListOf<StavTisku.Odesilani>()
+                val sber = launch(UnconfinedTestDispatcher(testScheduler)) {
+                    s.sluzba.stav.collect { if (it is StavTisku.Odesilani) stavy += it }
+                }
+                tisk(s)
+                sber.cancel()
+                assertTrue(stavy.all { it.radek <= it.radku }, "$prikaz ${stavy.map { it.radek to it.radku }}")
+                assertEquals(stavy.last().radku, stavy.last().radek, "$prikaz")
+            }
+        }
+    }
+
     @Test
     fun selhaniNeboUvazleZavreniNemeniVysledek() = runTest {
         for (vyjimka in listOf(Exception("a"), IllegalStateException("b"), NotImplementedError("c"))) {

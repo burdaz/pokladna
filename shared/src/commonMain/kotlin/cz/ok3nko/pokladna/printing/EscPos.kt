@@ -40,8 +40,12 @@ object EscPos {
     /** `ESC @` – reset tiskárny. */
     fun init(): DavkaTisku = cely(prikaz(ESC, '@'.code))
 
-    /** Nulová výplň po přerušeném rastru: `24 × sirkaBodu / 8` bajtů (NUL mimo rastr tiskárna ignoruje). */
-    fun vypln(sirkaBodu: Int): DavkaTisku = DavkaTisku(ByteArray(PRUH_GS * sirkaBodu / BITU), hlavicka = 0, radku = 0)
+    /**
+     * Nulová výplň po přerušeném rastru (NUL mimo rastr tiskárna ignoruje). Vždy pro nejširší pruh, protože šířka
+     * v profilu se od přerušení mohla změnit; bajt navíc je pro `yH`, když se spojení utrhlo těsně před ním.
+     */
+    fun vypln(): DavkaTisku =
+        DavkaTisku(ByteArray(PRUH_GS * ProfilTiskarny.SIRKA_MAX / BITU + 1), hlavicka = 0, radku = 0)
 
     /** `ESC d 4` – posun papíru na konci. */
     fun konec(): DavkaTisku = cely(prikaz(ESC, 'd'.code, RADKY_NA_KONCI))
@@ -131,7 +135,7 @@ object EscPos {
             val h = minOf(vyskaPruhu, plan.vyska - y)
             val bity = pruh(plan, sirkaBodu, y, h)
             if (preskakovat && bity.all { it == 0.toByte() }) {
-                prazdnych += vyskaPruhu
+                prazdnych += h
             } else {
                 yieldAll(posuv(prazdnych))
                 prazdnych = 0
@@ -159,6 +163,6 @@ object EscPos {
             }
         }
         data[data.lastIndex] = LF.toByte()
-        return DavkaTisku(data, HLAVICKA_HVEZDICKA, vyskaPruhu)
+        return DavkaTisku(data, HLAVICKA_HVEZDICKA, h)
     }
 }

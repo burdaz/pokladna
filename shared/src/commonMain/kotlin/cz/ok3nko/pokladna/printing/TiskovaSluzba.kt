@@ -56,8 +56,8 @@ class TiskovaSluzba(
     private class Uloha(val zadani: ZadaniTisku) {
         val zrusit = MutableStateFlow(false)
 
-        /** Koncový stav je zveřejněný: úloha už do stavu nezapíše a smí začít další. */
-        val publikovano = MutableStateFlow(false)
+        /** Úloha skončila a zbývá jí jen zapsat koncový stav; další smí začít, až ve [stav] opravdu je. */
+        val dokonceno = MutableStateFlow(false)
         var zapsano = false
         var faze = "kontrola"
     }
@@ -70,7 +70,8 @@ class TiskovaSluzba(
     fun tiskni(z: ZadaniTisku): Boolean {
         val predchozi = aktivni.value
         val uloha = Uloha(z)
-        val volno = predchozi == null || predchozi.publikovano.value
+        // obě podmínky: `tiskni` smí volat i pozorovatel koncového stavu a starý konec nesmí přepsat stav nové úlohy
+        val volno = predchozi == null || (predchozi.dokonceno.value && !mStav.value.bezi())
         if (!volno || !aktivni.compareAndSet(predchozi, uloha)) return false
         mStav.value = StavTisku.Pripojovani(z)
         scope.launch(pojistka) { proved(uloha) }
@@ -106,11 +107,14 @@ class TiskovaSluzba(
             konec = chyba(u, ChybaTisku.JINA)
         } finally {
             zaznamenej(u, konec)
+            u.dokonceno.value = true
             mStav.value = konec
-            u.publikovano.value = true
             aktivni.compareAndSet(u, null)
         }
     }
+
+    private fun StavTisku.bezi() =
+        this is StavTisku.Pripojovani || this is StavTisku.Odesilani || this is StavTisku.Dotisk
 
     private fun zaznamenej(u: Uloha, konec: StavTisku) {
         if (konec is StavTisku.Chyba) {
@@ -241,7 +245,7 @@ class TiskovaSluzba(
     private suspend fun priprav(u: Uloha, p: ProfilTiskarny, odesilac: Odesilac): StavTisku? {
         u.faze = "priprava"
         val davky = sequence {
-            if (p.mozneRozpracovano) yield(EscPos.vypln(p.sirkaBodu))
+            if (p.mozneRozpracovano) yield(EscPos.vypln())
             yield(EscPos.init())
         }
         return chybySpojeni(

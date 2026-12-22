@@ -135,7 +135,7 @@ class TiskovaSluzbaTest {
         s.transport.spojeni.priZapisu = { _, _ -> }
         s.transport.spojeni.bloky.clear()
         assertIs<StavTisku.Hotovo>(tisk(s))
-        val vypln = 24 * 384 / 8
+        val vypln = EscPos.vypln().bajty.size
         val data = s.transport.spojeni.data
         assertTrue(data.take(vypln).all { it == 0.toByte() })
         assertContentEquals(EscPos.init().bajty, data.copyOfRange(vypln, vypln + 2))
