@@ -75,7 +75,7 @@ class OtevreniDbTest {
                     assertEquals(p.instalace, info.instalace)
                     assertEquals(36, info.instalace.length)
                     assertEquals(VYTVORENO, info.vytvoreno)
-                    assertEquals(1L, d.userVersion())
+                    assertEquals(VERZE_KODU, d.userVersion())
                 }
                 assertEquals(setOf(c.soubor), platforma.vypis(adresar).filter { it.endsWith(".db") }.toSet())
             }
@@ -174,7 +174,7 @@ class OtevreniDbTest {
             assertEquals(0L, verzePredZalozenim)
             assertEquals(1, zaznamova.zalozVolano)
             assertEquals(p.instalace, d.dbInfo().instalace)
-            assertEquals(1L, d.userVersion())
+            assertEquals(VERZE_KODU, d.userVersion())
         }
     }
 
@@ -187,16 +187,16 @@ class OtevreniDbTest {
         val f = platforma.tovarna(adresar)
         val p = parametry()
         otevriDb(f, p).close()
-        val snimek = cesta(adresar, "${p.soubor.nazev}.pred-migraci-v1")
+        val snimek = cesta(adresar, "${p.soubor.nazev}.pred-migraci-v$VERZE_KODU")
         val v2 = object : SpravaSchematu {
             var predMigraci = 0
             var migruj = 0
-            override val verze = 2L
+            override val verze = FALESNA_VERZE
             override val prostredi: EetEnvironment? = null
             override fun predMigraci(driver: SqlDriver, z: Long, na: Long) {
                 predMigraci++
-                assertEquals(1L, z)
-                assertEquals(2L, na)
+                assertEquals(VERZE_KODU, z)
+                assertEquals(FALESNA_VERZE, na)
                 if (platforma.existuje(snimek)) return
                 driver.execute(null, "VACUUM INTO ?", 1) { bindString(0, snimek) }
             }
@@ -207,19 +207,19 @@ class OtevreniDbTest {
             override fun novejsi(z: Long, na: Long): Nothing = error("nečekaná novější verze")
         }
         otevriDb(f, p.soubor, v2).pouzij { d ->
-            assertEquals(2L, d.userVersion())
+            assertEquals(FALESNA_VERZE, d.userVersion())
             assertEquals(p.instalace, d.dbInfo().instalace)
         }
         assertTrue(v2.predMigraci >= 1)
         assertTrue(v2.migruj >= 1)
         assertTrue(platforma.existuje(snimek), "snímek před migrací chybí")
         val bajty = platforma.cti(snimek)
-        assertEquals(1L, userVersionZHlavicky(bajty))
+        assertEquals(VERZE_KODU, userVersionZHlavicky(bajty))
 
         vAdresari { kopie ->
             platforma.zapis(cesta(kopie, p.soubor.nazev), bajty)
             otevriDb(platforma.tovarna(kopie), p).pouzij { d ->
-                assertEquals(1L, d.userVersion())
+                assertEquals(VERZE_KODU, d.userVersion())
                 assertEquals(p.instalace, d.dbInfo().instalace)
             }
         }

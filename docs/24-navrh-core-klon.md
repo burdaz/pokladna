@@ -109,7 +109,7 @@ Sémantika K1–K6 a `22` se nemění; jde o upřesnění a nutné technické ú
 - `otevriNeduveryhodnou(n, immutable, rozpocetMs)`: o `immutable=1` rozhoduje společný kód (`CteniZarizeni`), platforma ho jen použije (Android ho ignoruje).
 - `SQLITE_OPEN_NOFOLLOW` odmítá symbolický odkaz v **kterékoli** části cesty (macOS `/var` → `/private/var`; na iPhonu je kontejner pod `/var` také). Adresář se proto kanonizuje (JVM `canonicalFile`, iOS `realpath`); koncový odkaz zachytí `lstat` i NOFOLLOW. Android NOFOLLOW nemá (jen `lstat` pod zámkem).
 - `velikostRegularniho` vrací `null` (neexistuje) nebo `NENI_REGULARNI = -1` (odkaz, adresář, jiný typ). Kontroluje se `T`, `T-wal`, `T-shm` i `T-journal`.
-- Allowlist DDL = řádky `sqlite_master` čtených tabulek z **vlastní (aktuální) DB** téže verze kódu (normalizované bílé znaky). Odložená DB s jinou `user_version` (i nižší ≥ 1) → `NEZNAME_SCHEMA` (do zmrazení v1 existuje jen verze 1; starší allowlisty přidá první migrace). Vadí jen neznámý objekt; chybějící (např. smazaný trigger) ne – čtení nic nespouští.
+- Allowlist DDL = otisky syrového `sql` z `OTISKY[user_version]` (`48` kap. 4.1; dřív normalizované DDL vlastní DB). Čte se odložená DB každé verze, která má otisk; jiná `user_version` → `NEZNAME_SCHEMA`. Vadí jen neznámý objekt; chybějící (např. smazaný trigger) ne – čtení nic nespouští.
 - `db_info` bez řádku → `JINE_PROSTREDI`.
 - Limity paměti (`bz` 2): iOS `sqlite3_limit` a JVM xerial `limit_length`/`limit_sql_length` hned po otevření (`SQLITE_LIMIT_LENGTH` 1 MiB, `SQLITE_LIMIT_SQL_LENGTH` 64 KiB); dotazy čtou jen ohraničené hodnoty (`substr`, `CASE WHEN typeof(…)`), `sql` schématu delší než 8192 znaků → `NEZNAME_SCHEMA`. Android limity nevystavuje (K18r). iOS zpětně čte `DEFENSIVE = 1` a `TRUSTED_SCHEMA = 0` (`sqlite3_db_config(db, op, -1, &v)`, `bz` 3).
 - Rok volby Z (`op` 1): `nactiVolbuZ` bere rok podle hodin **teď**; liší-li se od roku detekce (`r.rok`), základ je menší z obou (řady od min − 1, tvrdě od min) a volba je neúplná (`HodinyNeverohodne`). Po `zavri()` nebo poškození vrací `Neaktualni`.
@@ -592,12 +592,11 @@ U všech položek s „ověřit“ v implementaci platí: dostupnost v cinteropu
 **Dotazy** (jen literály, každý s `LIMIT`, hodnoty přes `toIntOrNull`/`toLongOrNull`; `bz` N4, N5):
 
 ```kotlin
-//  0. PRAGMA user_version                 → > verze kódu nebo < 1 → NEZNAME_SCHEMA
+//  0. PRAGMA user_version                 → bez otisku v OTISKY → NEZNAME_SCHEMA
 //  1. SELECT type, name, tbl_name, sql FROM sqlite_master
 //       WHERE tbl_name IN ('db_info','pokladna','ciselna_rada','cislo_dokladu','trzba') LIMIT 64
 //       → pro jméno tabulky type = 'table'; KAŽDÝ řádek (table, index, trigger s tbl_name čtených tabulek; bz N-b)
-//         s normalizovaným sql ∈ allowlist známých DDL dané verze (ze zlatého seznamu .sq; po zmrazení i rozšíření
-//         ADD COLUMN); neznámý index/trigger, view, virtuální tabulka, generovaný sloupec → NEZNAME_SCHEMA
+//         s otiskem syrového sql ∈ OTISKY[user_version] (48 kap. 4.1); neznámý index/trigger, view, virtuální tabulka, generovaný sloupec → NEZNAME_SCHEMA
 //  2. SELECT prostredi FROM db_info WHERE id = 1 LIMIT 2       → ≠ kodDb prostředí → JINE_PROSTREDI
 //  3. SELECT cislo_zarizeni FROM pokladna LIMIT 2               → 2 řádky nebo Z ∉ 1..9 → neverohodne
 //  4. SELECT DISTINCT rok, zarizeni FROM ciselna_rada LIMIT 200

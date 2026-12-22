@@ -1,15 +1,23 @@
 package cz.ok3nko.pokladna.core.zaloha
 
 import cz.ok3nko.eet.api.EetEnvironment
+import cz.ok3nko.pokladna.core.OtevreniVysledek
+import cz.ok3nko.pokladna.core.UlozisteDbImpl
+import cz.ok3nko.pokladna.core.db.CteciSpojeni
+import cz.ok3nko.pokladna.core.db.Otevirac
 import cz.ok3nko.pokladna.core.db.SouborDb
 import cz.ok3nko.pokladna.core.db.platforma
 import cz.ok3nko.pokladna.core.db.sCore
 import cz.ok3nko.pokladna.core.platform.FakeHodiny
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+
+/** Hlavička SQLite: `application_id` je na bajtech 68–71. */
+private const val POSLEDNI_BAJT_APPLICATION_ID = 71
 
 /** Opravy po review obnovy ze zálohy (docs/43): porušený CHECK, ověření kopie před použitím, token. */
 class ObnovaOpravyTest {
@@ -51,6 +59,76 @@ class ObnovaOpravyTest {
             val v = o.overitKopii(n.token)
             assertNotEquals("Ok", kodVysledku(v), "změněná kopie nesmí projít")
             assertTrue(platforma.vypis(novy).none { it.endsWith(".obnova.tmp") }, "po neshodě se kopie zahodí")
+        } finally {
+            platforma.smaz(novy)
+        }
+    }
+
+    /**
+     * Změní `application_id` v hlavičce kopie: DB zůstane platná a projde vším ostatním, pozná to jen SHA-256.
+     */
+    private fun zmenHlavicku(cesta: String) {
+        val bajty = platforma.cti(cesta)
+        bajty[POSLEDNI_BAJT_APPLICATION_ID] = (bajty[POSLEDNI_BAJT_APPLICATION_ID] + 1).toByte()
+        platforma.zapis(cesta, bajty)
+    }
+
+    /** `obnov` SHA kopie ověřuje sám (bez předchozího `overitKopii`): změna po náhledu, provozní DB zůstane. */
+    @Test
+    fun obnovSamaOdhaliZmenuKopiePoNahledu() = sCore { adresar ->
+        pripravNaplnenou(adresar)
+        if (!platforma.uloziste(adresar).baleni.podporovano) return@sCore
+        val zip = zabalDb(adresar)
+        val s = SouborDb(EetEnvironment.PLAYGROUND)
+        val novy = platforma.novyAdresar()
+        try {
+            assertIs<OtevreniVysledek.Ok>(Otevirac(novy, FakeHodiny(CAS_ZALOHY)).otevri()).core.zavri()
+            val pred = platforma.cti("$novy/${s.nazev}")
+            val o = obnovaNad(platforma.uloziste(novy), CAS_ZALOHY)
+            val n = o.nahled(zip)
+            zmenHlavicku("$novy/${s.obnovaTmp.nazev}")
+            assertEquals("format_sha", kodVysledku(o.obnov(n.token)))
+            assertContentEquals(pred, platforma.cti("$novy/${s.nazev}"))
+            assertTrue(platforma.vypis(novy).none { ".obnova.tmp" in it }, "po neshodě se kopie zahodí")
+            assertEquals("format_token", kodVysledku(o.obnov(n.token)), "token už neplatí")
+        } finally {
+            platforma.smaz(novy)
+        }
+    }
+
+    /** Kontrola integrity otevírá kopii pro zápis: změní-li se při ní soubor, náhled skončí `sha`. */
+    @Test
+    fun zmenaKopieBehemKontrolyIntegritySeOdhali() = sCore { adresar ->
+        pripravNaplnenou(adresar)
+        if (!platforma.uloziste(adresar).baleni.podporovano) return@sCore
+        val zip = zabalDb(adresar)
+        val novy = platforma.novyAdresar()
+        try {
+            val u = platforma.uloziste(novy)
+            var zmen = false
+            val sledovane = UlozisteDbImpl(
+                u.klic,
+                u.tovarna,
+                u.upravy,
+                u::otevriJenProCteni,
+                u.jeIos,
+                u.baleni,
+                neduveryhodneZapis = { n, r ->
+                    val c = u.otevriNeduveryhodnouZapis(n, r)
+                    object : CteciSpojeni by c {
+                        override fun close() {
+                            c.close()
+                            if (zmen) zmenHlavicku("$novy/${n.nazev}")
+                        }
+                    }
+                },
+                neduveryhodne = u::otevriNeduveryhodnou,
+            )
+            val o = obnovaNad(sledovane, CAS_ZALOHY)
+            assertEquals("Ok", kodVysledku(o.nacti(zip)), "bez změny projde")
+            zmen = true
+            assertEquals("sha", kodVysledku(o.nacti(zip)))
+            assertTrue(platforma.vypis(novy).none { ".obnova.tmp" in it }, "po neshodě se kopie zahodí")
         } finally {
             platforma.smaz(novy)
         }

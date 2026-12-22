@@ -11,6 +11,31 @@ internal val platforma: TestPlatforma by lazy { testovaciPlatforma() }
 
 internal const val VYTVORENO = 1_765_000_000L
 
+/** Verze schématu v kódu: v té zakládají DB pomůcky testů. */
+internal val VERZE_KODU: Long = PokladnaDb.Schema.version
+
+/** Falešná verze o jednu vyšší, na kterou testy migrují; přežije každou skutečnou novou verzi schématu. */
+internal val FALESNA_VERZE: Long = VERZE_KODU + 1
+
+/** Otevření s falešnou migrací, která jen přidá tabulku `test_v2`; otisk se nekontroluje. */
+internal fun hakyFalesneMigrace() = HakyOtevreni(
+    verze = FALESNA_VERZE,
+    migrace = { d, _, _ -> d.exec("CREATE TABLE test_v2 (a INTEGER)") },
+)
+
+/** Řádky `sqlite_master` čtených tabulek tak, jak je dostane [cz.ok3nko.pokladna.core.zarizeni.CteniZarizeni]. */
+internal fun SqlDriver.schemaCtenychTabulek(): List<List<String?>> = executeQuery(
+    null,
+    "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE tbl_name IN " +
+        "('db_info', 'pokladna', 'ciselna_rada', 'cislo_dokladu', 'trzba')",
+    { c ->
+        val v = mutableListOf<List<String?>>()
+        while (c.next().value) v += (0..3).map { c.getString(it) } + "0"
+        QueryResult.Value(v)
+    },
+    0,
+).value
+
 internal fun parametry(prostredi: EetEnvironment = EetEnvironment.PLAYGROUND, rezim: RezimDb = RezimDb.PLNY) =
     ParametryDb(prostredi, rezim, Uuid.random().toString(), VYTVORENO)
 
