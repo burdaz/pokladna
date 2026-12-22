@@ -753,6 +753,8 @@ interface Export {
 
 ## 8. Roční mazání (PR D, podle [Q1])
 
+> **Nahrazeno návrhem `48`** (schváleno 22. 12. 2026, `core` implementováno). Rozdíly proti této kapitole: `48` kap. 13.
+
 Podklad pro PR D, opravený podle 2. kola. **V PR A se nic z této kapitoly neimplementuje** [Q1 A]; při [Q1 B] jde do PR A.
 
 ### 8.1 Podmínky

@@ -328,6 +328,8 @@ zahaj(prikaz, cil) → PotvrditUdaje ─Zrušit→ Klid
 
 ### 4.8 Co UI připraví pro PR D (mazání se neimplementuje)
 
+> UI mazání, texty a překážky určuje `48` kap. 11; bez PIN, zato s čerstvou kopií exportu v toku mazání.
+
 - `OVERENO` je jediný stav, ze kterého PR D nabídne mazání (`35` 8.1 bod 5). `POTVRZENO` nestačí.
 - Karta roku má místo pro „Smazat rok z telefonu…“ (v EX1 se nezobrazí). Dialog PR D:
   - opsaný rok a varování `35` 8.6;

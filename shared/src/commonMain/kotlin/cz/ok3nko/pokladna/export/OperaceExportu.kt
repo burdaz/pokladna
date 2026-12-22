@@ -273,7 +273,7 @@ internal fun ExportVysledek<*>.naChybu(): ChybaToku = when (this) {
     ExportVysledek.Zastaraly -> ChybaToku.Zastaraly
     ExportVysledek.NeplatneObdobi -> ChybaToku.ChybaProgramu
     ExportVysledek.PrilisVelky -> ChybaToku.PrilisVelky
-    ExportVysledek.NekonzistentniExport -> ChybaToku.ObsahSeZmenil
+    ExportVysledek.NekonzistentniExport, ExportVysledek.JinaVerzeFormatu -> ChybaToku.ObsahSeZmenil
     is ExportVysledek.NekonzistentniRada -> ChybaToku.NekonzistentniRada(rok, z)
     is ExportVysledek.NekonzistentniData -> ChybaToku.NekonzistentniData
     ExportVysledek.ChybaZapisu -> ChybaToku.Priprava

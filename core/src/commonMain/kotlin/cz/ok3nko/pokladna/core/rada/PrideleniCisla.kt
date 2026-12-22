@@ -336,6 +336,7 @@ internal class PrideleniCisla(private val core: PokladnaCore, private val stavRa
             poObnove = udalostQueries.idPosledniObnovy().executeAsOne() > 0L,
             rokPotvrzenObsluhou = rokPotvrzen != null,
             rokPotvrzenDo = rokPotvrzen?.let { MEZ.find(it.detail.orEmpty())?.groupValues?.get(1)?.toIntOrNull() },
+            smazanyRok = udalostQueries.smazanyRok().executeAsOne().rok?.toInt(),
         )
     }
 

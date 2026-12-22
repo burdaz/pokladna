@@ -88,7 +88,8 @@ internal class ZalohaDb(
             }
             val otisk = withContext(Dispatchers.IO) { baleni.otisk(zip) }
             val info = InfoZalohy(nazevSouboru(core.prostredi, vytvoreno), vytvoreno, otisk, snimek.trzbaMax)
-            val varovani = withContext(Dispatchers.IO) { kontrolaObnovitelnosti(snimek.nazev, vytvoreno, db.bajtu) }
+            val kontext = KontextValidace(core.prostredi, vytvoreno, snimek.schema)
+            val varovani = withContext(Dispatchers.IO) { kontrolaObnovitelnosti(snimek.nazev, kontext, db.bajtu) }
             return ZalohaVysledek.Ok(VytvorenaZaloha(info, zip, varovani))
         } finally {
             // krok 7: snímek se maže vždy, i při zrušení; chyba mazání zálohu už nemění (zbytek smaže uklid())
@@ -106,9 +107,9 @@ internal class ZalohaDb(
      * Validátor obnovy nad snímkem (docs/43 kap. 2.7): nález zálohu **nezastaví**, vrátí se jako varování. Při chybě
      * nebo vypršení rozpočtu se vrátí `null` (bez varování) a do logu jde jen `simpleName` (neznámá obnovitelnost).
      */
-    private fun kontrolaObnovitelnosti(n: NazevSouboru, vytvoreno: Long, dbBajtu: Long): VarovaniZalohy? = try {
+    private fun kontrolaObnovitelnosti(n: NazevSouboru, k: KontextValidace, dbBajtu: Long): VarovaniZalohy? = try {
         CteniZdroje(core.uloziste).otevri(n, true, CteniZdroje.rozpocet(dbBajtu)) { z ->
-            val v = ValidatorEvidence.over(z, KontextValidace(core.prostredi, vytvoreno))
+            val v = ValidatorEvidence.over(z, k)
             if (v.odmitnuti == null && v.casy == null) null else VarovaniZalohy(v.odmitnuti, v.casy)
         }
     } catch (e: CancellationException) {

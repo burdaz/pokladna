@@ -223,6 +223,14 @@ WHERE stav = 'PRIJATO' AND odchylka_casu_s IS NOT NULL AND abs(odchylka_casu_s) 
   AND (podpis_overen IS 1 OR (SELECT prostredi FROM db_info WHERE id = 1) IS 'PLAYGROUND')
 ORDER BY dat_prij DESC LIMIT 1;
 
+-- Roční mazání (docs/48 kap. 2 bod 8): nejvyšší čas přijetí FS (PRODUKCE: ověřený podpis) bez ohledu na odchylku hodin;
+-- jen omezuje běžící rok podle hodin zařízení směrem dolů
+maxDatPrijMazani:
+SELECT dat_prij FROM pokus_odeslani
+WHERE stav = 'PRIJATO'
+  AND (podpis_overen IS 1 OR (SELECT prostredi FROM db_info WHERE id = 1) IS 'PLAYGROUND')
+ORDER BY dat_prij DESC LIMIT 1;
+
 -- docs/25 kap. 4.1: datum ověřené odpovědí FS (pravidlo 6 OVERIT_DATUM); index pokus_prijato
 existujePrijato:
 SELECT EXISTS (SELECT 1 FROM pokus_odeslani WHERE stav = 'PRIJATO');

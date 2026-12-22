@@ -3,6 +3,7 @@ package cz.ok3nko.pokladna.core.zaloha
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.crypto.Sha256
 import cz.ok3nko.pokladna.core.db.SouborDb
+import cz.ok3nko.pokladna.core.db.VERZE_KODU
 import cz.ok3nko.pokladna.core.db.platforma
 import cz.ok3nko.pokladna.core.db.sCore
 import kotlin.test.Test
@@ -77,7 +78,7 @@ class ZipPodvrhyTest {
     /** Platný manifest a DB (fixtura); [db] = co manifest popisuje. */
     private fun vstup(db: ByteArray = fixturaDb()): Vstup {
         val m = ManifestZalohy(
-            "123e4567-e89b-42d3-a456-426614174000", CAS_ZALOHY, "PLAYGROUND", "PLNY", 0, 1, db.size.toLong(),
+            "123e4567-e89b-42d3-a456-426614174000", CAS_ZALOHY, "PLAYGROUND", "PLNY", 0, VERZE_KODU, db.size.toLong(),
             Sha256.digest(db).toHexString(), 0, TrezorStavZalohy.CHYBI, emptyList(),
         ).zapis()
         return Vstup(Polozka("manifest.txt", m), Polozka("pokladna.db", db))

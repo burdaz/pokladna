@@ -59,6 +59,37 @@ class KontrolaHodinTest {
         ok(KontrolaHodin.MIN_CAS_KODU_S, vstupy(prostredi = pg))
     }
 
+    /**
+     * Smazaný rok (docs/48 kap. 6) nejde potvrdit ani u obnovené pokladny s už potvrzeným odlehlým rokem a má přednost
+     * před potvrditelným pravidlem 3; další rok projde.
+     */
+    @Test
+    fun smazanyRokNejdePotvrdit() {
+        fun v(smazany: Int?) = VstupyHodin(
+            prod,
+            ted + rok,
+            null,
+            null,
+            null,
+            null,
+            emptyList(),
+            datumOvereno = true,
+            evidencePrazdna = false,
+            poObnove = true,
+            rokPotvrzenObsluhou = true,
+            rokPotvrzenDo = 2099,
+            smazanyRok = smazany,
+        )
+        for (smazany in listOf(2027, 2028)) {
+            val n = ne(ted, v(smazany))
+            assertEquals(DuvodNeverohodnehoCasu.ROK_PRED_POTVRZENYM, n.duvod)
+            assertEquals(smazany + 1L, n.mez)
+            assertEquals(false, n.potvrditLze)
+        }
+        assertEquals(DuvodNeverohodnehoCasu.PRED_POSLEDNIM_ZAZNAMEM, ne(ted, v(2026)).duvod)
+        ok(ted + rok, v(2027))
+    }
+
     @Test
     fun pravidlo3PredPoslednimZaznamemSToleranci() {
         ok(ted, vstupy(posledniCasDb = ted + 300))

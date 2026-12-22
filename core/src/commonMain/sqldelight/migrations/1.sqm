@@ -1,0 +1,101 @@
+-- v1 → v2: roční mazání tržeb (docs/48 kap. 3). Jen triggery: 4 stráže se vymění, 2 vzniknou; tabulky, indexy a data
+-- se nemění. Text každého CREATE musí být znakově shodný s .sq (jinak dva otisky téhož objektu, docs/32 kap. 5).
+-- Popis podmínek je v .sq. Komentáře jen nad příkazy (S2).
+
+CREATE TRIGGER udalost_rocni_mazani BEFORE INSERT ON udalost
+WHEN new.typ IS 'ROCNI_MAZANI' AND NOT coalesce(length(CAST(new.detail AS BLOB)) = length(new.detail) AND (
+  EXISTS (SELECT 1 FROM (SELECT CAST(substr(new.detail, 5, 4) AS INTEGER) AS y,
+                                CAST(strftime('%Y', new.cas + 3600, 'unixepoch') AS INTEGER) AS ted) x
+    WHERE new.detail = 'rok=' || x.y || ';trzba_max=' || (SELECT max(id) FROM trzba)
+      AND (SELECT rezim FROM db_info WHERE id = 1) = 'PLNY'
+      AND x.y < x.ted AND x.y = (SELECT min(rok) FROM ciselna_rada)
+      AND (SELECT rok FROM cislo_dokladu WHERE rowid = (SELECT max(rowid) FROM cislo_dokladu)) > x.y
+      AND (SELECT c.rok FROM trzba t JOIN cislo_dokladu c ON c.porad_cis = t.porad_cis
+           WHERE t.id = (SELECT max(id) FROM trzba)) > x.y
+      AND (SELECT c.rok FROM pokus_odeslani p JOIN trzba t ON t.id = p.trzba_id
+             JOIN cislo_dokladu c ON c.porad_cis = t.porad_cis
+           WHERE p.id = (SELECT max(id) FROM pokus_odeslani)) > x.y
+      AND EXISTS (SELECT 1 FROM pokus_odeslani p JOIN trzba t ON t.id = p.trzba_id
+                    JOIN cislo_dokladu c ON c.porad_cis = t.porad_cis
+                  WHERE p.stav = 'PRIJATO' AND c.rok > x.y
+                    AND p.dat_prij >= CAST(strftime('%s', (x.y + 1) || '-01-01') AS INTEGER) - 3600
+                    AND (p.podpis_overen IS 1 OR (SELECT prostredi FROM db_info WHERE id = 1) = 'PLAYGROUND'))
+      AND NOT EXISTS (SELECT 1 FROM cislo_dokladu WHERE stav = 'REZERVOVANO')
+      AND NOT EXISTS (SELECT 1 FROM cislo_dokladu c JOIN trzba t ON t.porad_cis = c.porad_cis
+                      WHERE c.rok = x.y AND (t.stav_eet IS NOT 'POTVRZENA'
+                        OR t.dat_trzby >= CAST(strftime('%s', x.ted || '-01-01') AS INTEGER) - 3600))
+      AND NOT EXISTS (SELECT 1 FROM cislo_dokladu c
+            JOIN udalost pr ON pr.typ = 'CISLO_PROPADLO' AND pr.detail = 'porad=' || c.porad_cis || ';duvod=NEDOKONCENO;restart=1'
+            JOIN udalost v ON v.id = pr.id + 1 AND v.typ = 'RESTART_RADY' AND substr(v.detail, 1, 8) = 'situace='
+            WHERE c.rok = x.y AND c.ucel = 'QR' AND c.stav = 'PROPADLO' AND c.duvod_propadnuti = 'NEDOKONCENO'
+              AND EXISTS (SELECT 1 FROM udalost z WHERE z.typ = 'QR_PO_RESTARTU' AND z.detail = 'zaplaceno;porad=' || c.porad_cis)
+              AND NOT EXISTS (SELECT 1 FROM udalost u WHERE u.typ = 'QR_PO_RESTARTU'
+                              AND (u.detail = 'odmitnuto;puvodni=' || c.porad_cis
+                                   OR (substr(u.detail, 1, 6) = 'porad=' AND substr(u.detail, -10) = c.porad_cis))))
+      AND NOT EXISTS (SELECT 1 FROM cislo_dokladu c JOIN trzba s ON s.porad_cis = c.porad_cis
+                        JOIN trzba p ON p.id = s.puvodni_trzba_id JOIN cislo_dokladu cp ON cp.porad_cis = p.porad_cis
+                      WHERE c.rok = x.y AND cp.rok > x.y)
+      AND EXISTS (SELECT 1 FROM export_dat e WHERE e.rok = x.y AND e.overeno IS NOT NULL
+            AND e.pocet_cisel = (SELECT count(*) FROM cislo_dokladu WHERE rok = x.y)
+            AND e.pocet_trzeb = (SELECT count(*) FROM cislo_dokladu c JOIN trzba t ON t.porad_cis = c.porad_cis
+                                 WHERE c.rok = x.y AND t.id <= e.trzba_max)
+            AND NOT EXISTS (SELECT 1 FROM udalost u WHERE u.id > e.udalost_max AND (u.typ = 'OBNOVA_ZALOHY'
+                            OR (u.typ = 'ROCNI_MAZANI' AND substr(u.detail, 1, 6) = 'hotovo')))))
+  OR EXISTS (SELECT 1 FROM (SELECT e.rok, e.pocet_cisel, e.trzba_max, e.udalost_max,
+                 'hotovo;rok=' || e.rok || ';trzeb=' || e.pocet_trzeb || ';cisel=' || e.pocet_cisel || ';rady=' AS p
+               FROM export_dat e WHERE e.overeno IS NOT NULL) e
+             JOIN udalost o ON o.id = (SELECT max(id) FROM udalost)
+    WHERE o.typ = 'ROCNI_MAZANI' AND substr(o.detail, 1, 19) = 'rok=' || e.rok || ';trzba_max='
+      AND e.trzba_max <= CAST(substr(o.detail, 20) AS INTEGER)
+      AND NOT EXISTS (SELECT 1 FROM udalost u WHERE u.id > e.udalost_max AND (u.typ = 'OBNOVA_ZALOHY'
+                      OR (u.typ = 'ROCNI_MAZANI' AND substr(u.detail, 1, 6) = 'hotovo')))
+      AND NOT EXISTS (SELECT 1 FROM cislo_dokladu WHERE rok = e.rok)
+      AND e.pocet_cisel = (SELECT sum(posledni) FROM ciselna_rada WHERE rok = e.rok)
+      AND substr(new.detail, 1, length(e.p)) = e.p
+      AND NOT EXISTS (SELECT 1 FROM ciselna_rada r WHERE r.rok = e.rok
+            AND instr(',' || substr(new.detail, length(e.p) + 1) || ',', ',' || r.zarizeni || ':' || r.posledni || ',') = 0)
+      AND length(substr(new.detail, length(e.p) + 1)) + 1
+          = (SELECT sum(length(r.zarizeni || ':' || r.posledni) + 1) FROM ciselna_rada r WHERE r.rok = e.rok))), 0)
+BEGIN SELECT RAISE(ABORT, 'rocni mazani: neplatny audit'); END;
+
+CREATE TRIGGER rada_smazany_rok BEFORE INSERT ON ciselna_rada
+WHEN EXISTS (SELECT 1 FROM udalost WHERE typ = 'ROCNI_MAZANI' AND substr(detail, 1, 11) = 'hotovo;rok='
+             AND CAST(substr(detail, 12, 4) AS INTEGER) >= new.rok)
+BEGIN SELECT RAISE(ABORT, 'rok byl smazan'); END;
+
+DROP TRIGGER trzba_nemazat;
+
+CREATE TRIGGER trzba_nemazat BEFORE DELETE ON trzba
+WHEN NOT coalesce(old.stav_eet = 'POTVRZENA' AND EXISTS (
+  SELECT 1 FROM cislo_dokladu c JOIN udalost u ON u.id = (SELECT max(id) FROM udalost)
+  WHERE c.porad_cis = old.porad_cis AND u.typ = 'ROCNI_MAZANI'
+    AND substr(u.detail, 1, 19) = 'rok=' || c.rok || ';trzba_max=' AND old.id <= CAST(substr(u.detail, 20) AS INTEGER)
+    AND EXISTS (SELECT 1 FROM export_dat e WHERE e.rok = c.rok AND e.overeno IS NOT NULL)), 0)
+BEGIN SELECT RAISE(ABORT, 'trzbu nelze smazat'); END;
+
+DROP TRIGGER rezervace_qr_nemazat;
+
+CREATE TRIGGER rezervace_qr_nemazat BEFORE DELETE ON rezervace_qr
+WHEN NOT coalesce(EXISTS (
+  SELECT 1 FROM cislo_dokladu c JOIN udalost u ON u.id = (SELECT max(id) FROM udalost)
+  WHERE c.porad_cis = old.porad_cis AND c.stav IS NOT 'REZERVOVANO' AND u.typ = 'ROCNI_MAZANI'
+    AND substr(u.detail, 1, 19) = 'rok=' || c.rok || ';trzba_max='), 0)
+BEGIN SELECT RAISE(ABORT, 'rezervaci nelze smazat'); END;
+
+DROP TRIGGER cislo_nemazat;
+
+CREATE TRIGGER cislo_nemazat BEFORE DELETE ON cislo_dokladu
+WHEN NOT coalesce(old.stav IS NOT 'REZERVOVANO'
+  AND old.porad_cis IS NOT (SELECT porad_cis FROM cislo_dokladu WHERE rowid = (SELECT max(rowid) FROM cislo_dokladu))
+  AND EXISTS (SELECT 1 FROM udalost u WHERE u.id = (SELECT max(id) FROM udalost) AND u.typ = 'ROCNI_MAZANI'
+              AND substr(u.detail, 1, 19) = 'rok=' || old.rok || ';trzba_max='), 0)
+BEGIN SELECT RAISE(ABORT, 'cislo nelze smazat'); END;
+
+DROP TRIGGER rada_nemazat;
+
+CREATE TRIGGER rada_nemazat BEFORE DELETE ON ciselna_rada
+WHEN NOT coalesce(
+  EXISTS (SELECT 1 FROM udalost u WHERE u.id = (SELECT max(id) FROM udalost) AND u.typ = 'ROCNI_MAZANI'
+          AND substr(u.detail, 1, 16) = 'hotovo;rok=' || old.rok || ';')
+  AND EXISTS (SELECT 1 FROM export_dat e WHERE e.rok = old.rok AND e.overeno IS NOT NULL), 0)
+BEGIN SELECT RAISE(ABORT, 'radu nelze smazat'); END;
