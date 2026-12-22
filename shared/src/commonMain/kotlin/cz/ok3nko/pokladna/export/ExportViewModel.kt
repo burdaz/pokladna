@@ -154,6 +154,7 @@ class ExportViewModel(
                     playground = playground,
                     odlozeneDb = zUpozorneni,
                     zaloha = zaloha,
+                    bezUzaverek = bezUzaverek,
                 )
             }
         }

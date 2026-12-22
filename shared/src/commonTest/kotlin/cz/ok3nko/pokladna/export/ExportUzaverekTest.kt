@@ -22,6 +22,7 @@ import kotlin.test.assertTrue
 class ExportUzaverekTest {
     private val j = FakeJadro().apply { uzaverky.ulozene += TestovaciTovarny.uzaverka(id = 1) }
     private val soubory = FakeSouboryExportu()
+    private val bezici = BeziciExporty()
 
     private fun vm(handle: SavedStateHandle = SavedStateHandle()): ExportViewModel {
         val zdroj = FakeZdroj(j)
@@ -34,7 +35,32 @@ class ExportUzaverekTest {
             handle = handle,
             sdilet = {},
             io = Dispatchers.Unconfined,
+            bezici = bezici,
         )
+    }
+
+    @Test
+    fun chybaCteniRokuUzaverkamNebrani() = testVm {
+        j.export.rokyVysledek = ExportVysledek.Chyba("X")
+        assertFalse(vm().uiState.value.bezUzaverek)
+        j.uzaverky.ulozene.clear()
+        assertTrue(vm().uiState.value.bezUzaverek)
+    }
+
+    /** Připomenutí na Prodeji se o dokončeném zápisu i potvrzeném sdílení dozví z `BeziciExporty`. */
+    @Test
+    fun dokonceniZapisuAPotvrzeniSdileniSeOznami() = testVm {
+        val vm = vm()
+        vm.exportujUzaverky(CilAkce.ULOZIT)
+        vm.tok.pokracuj()
+        vm.tok.launcherSpusten()
+        vm.tok.umisteniVybrano(TestoveUmisteni)
+        assertEquals(1, bezici.zmeny.value)
+        vm.tok.zavri()
+        vm.uloz(2027, CilAkce.SDILET)
+        vm.tok.pokracuj()
+        vm.tok.potvrdSdileni(ano = true)
+        assertEquals(2, bezici.zmeny.value)
     }
 
     @Test

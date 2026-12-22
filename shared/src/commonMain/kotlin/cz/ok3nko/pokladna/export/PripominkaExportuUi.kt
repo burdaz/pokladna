@@ -3,6 +3,8 @@ package cz.ok3nko.pokladna.export
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -14,6 +16,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -26,6 +31,7 @@ import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.export_go_eet
 import cz.ok3nko.pokladna.resources.reminder_export_action
 import cz.ok3nko.pokladna.resources.reminder_export_snooze
+import cz.ok3nko.pokladna.resources.reminder_export_snooze_failed
 import cz.ok3nko.pokladna.resources.reminder_export_text
 import cz.ok3nko.pokladna.resources.reminder_export_unconfirmed
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
@@ -37,8 +43,9 @@ import org.koin.compose.viewmodel.koinViewModel
 internal fun pripominkaNabizena(zkusebni: Boolean, exportDostupny: Boolean): Boolean = !zkusebni && exportDostupny
 
 /**
- * Smí se informační pruh ukázat? Ne během načítání, vedle karty (připravenost, čas, výsledek prodeje) ani vedle
- * kritického pruhu: blokace a chyby fronty, čas, odložené a poškozené databáze, chybějící klíč (docs/40 kap. 5).
+ * Smí se informační pruh ukázat? Ne během načítání, s neprázdným košíkem, vedle karty (připravenost, čas, výsledek
+ * prodeje) ani vedle kritického pruhu: blokace fronty, tržby přes 48 h nebo opakovaný kód 8, čas, odložené a
+ * poškozené databáze, chybějící klíč (docs/40 kap. 5). Odmítnuté tržby ho neskrývají: ten stav v praxi trvá.
  */
 internal fun pripominkaNerusi(ui: ProdejUiState, klic: PruhKlice): Boolean {
     val p = ui.pripravenost ?: return false
@@ -47,11 +54,12 @@ internal fun pripominkaNerusi(ui: ProdejUiState, klic: PruhKlice): Boolean {
         it is StavProdeje.Selhal || it is StavProdeje.Nejasny || it is StavProdeje.Hotovo
     }
     val klicChybi = klic == PruhKlice.KLIC_CHYBI || klic == PruhKlice.BEZ_CERTIFIKATU
-    return !karta && !vysledek && !klicChybi && p.pruhy.none(::jeKriticky)
+    val kosik = ui.kosik.isNotEmpty() || ui.celkem.hodnota > 0
+    return !kosik && !karta && !vysledek && !klicChybi && p.pruhy.none(::jeKriticky)
 }
 
 private fun jeKriticky(pruh: PruhProdeje): Boolean = when (pruh) {
-    is PruhProdeje.Fronta -> pruh.blokace != null || pruh.odmitnute > 0 || pruh.po48h > 0
+    is PruhProdeje.Fronta -> pruh.blokace != null || pruh.po48h > 0 || pruh.opakovana8 > 0
 
     is PruhProdeje.CasVarovani,
     is PruhProdeje.CasPosledniMereni,
@@ -65,7 +73,14 @@ private fun jeKriticky(pruh: PruhProdeje): Boolean = when (pruh) {
         UpozorneniPriOtevreni.OdchylkaPoPotvrzeniCasu,
         -> true
 
-        else -> false
+        is UpozorneniPriOtevreni.PrerusenePokusy,
+        is UpozorneniPriOtevreni.Migrace,
+        is UpozorneniPriOtevreni.NedokoncenaQr,
+        is UpozorneniPriOtevreni.PropadlaQrPoRestartu,
+        is UpozorneniPriOtevreni.ZaplacenaQrPoObnove,
+        is UpozorneniPriOtevreni.TrezorNedostupny,
+        is UpozorneniPriOtevreni.ZnackaNezapsana,
+        -> false
     }
 }
 
@@ -80,7 +95,7 @@ fun PripominkaExportuPruh(
     onStavEet: () -> Unit,
     viewModel: PripominkaExportuViewModel = koinViewModel(),
 ) {
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.obnov() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.priNavratu() }
     val pripominka by viewModel.pripominka.collectAsStateWithLifecycle()
     val p = pripominka
     if (zobrazit && p != null) {
@@ -89,8 +104,9 @@ fun PripominkaExportuPruh(
 }
 
 /**
- * Bezstavový pruh (neutrální, informační): text přes celou šířku a akce pod ním, aby se při velkém písmu nic
- * neořízlo. Nepotvrzené tržby = úplný export zatím nejde, hlavní akce vede na Stav EET.
+ * Bezstavový pruh (neutrální, informační). Co nejnižší: nad částkou je na 360 × 800 dp jen asi 100 dp, proto jsou
+ * při běžném písmu akce vedle textu; při větším písmu pod ním, aby se text nezúžil na pár znaků. Nepotvrzené tržby
+ * = úplný export zatím nejde, hlavní akce vede na Stav EET.
  */
 @Composable
 fun PripominkaExportuObsah(
@@ -113,29 +129,48 @@ fun PripominkaExportuObsah(
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         shape = MaterialTheme.shapes.small,
     ) {
-        Column(
-            modifier = Modifier.padding(rozmery.mezera),
-            verticalArrangement = Arrangement.spacedBy(rozmery.mezera / 2),
-        ) {
-            Text(text = "ℹ $text", style = MaterialTheme.typography.bodyLarge)
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(rozmery.mezera, Alignment.End),
-            ) {
-                Akce(stringResource(Res.string.reminder_export_snooze), onOdlozit)
+        Column(modifier = Modifier.padding(horizontal = OKRAJ_VODOROVNE, vertical = OKRAJ_SVISLE)) {
+            val akce: @Composable () -> Unit = {
+                val povoleno = !pripominka.odklada
+                Akce(stringResource(Res.string.reminder_export_snooze), povoleno, onOdlozit)
                 if (nepotvrzene > 0) {
-                    Akce(stringResource(Res.string.export_go_eet), onStavEet)
+                    Akce(stringResource(Res.string.export_go_eet), povoleno, onStavEet)
                 } else {
-                    Akce(stringResource(Res.string.reminder_export_action), onExport)
+                    Akce(stringResource(Res.string.reminder_export_action), povoleno, onExport)
                 }
+            }
+            if (LocalDensity.current.fontScale <= FONT_VEDLE_SEBE) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("ℹ $text", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    akce()
+                }
+            } else {
+                Text("ℹ $text", style = MaterialTheme.typography.bodySmall)
+                FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { akce() }
+            }
+            if (pripominka.chybaOdlozeni) {
+                Text(
+                    text = "⚠ " + stringResource(Res.string.reminder_export_snooze_failed),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun Akce(text: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska)) {
-        Text(text = text, style = MaterialTheme.typography.labelLarge)
+private fun Akce(text: String, povoleno: Boolean, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        enabled = povoleno,
+        modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.dotykMin),
+        contentPadding = PaddingValues(horizontal = OKRAJ_VODOROVNE),
+    ) {
+        Text(text = text, style = MaterialTheme.typography.labelSmall)
     }
 }
+
+private val OKRAJ_VODOROVNE = 8.dp
+private val OKRAJ_SVISLE = 4.dp
+private const val FONT_VEDLE_SEBE = 1.15f

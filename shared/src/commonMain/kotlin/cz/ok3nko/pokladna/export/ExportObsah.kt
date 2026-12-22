@@ -61,7 +61,6 @@ import cz.ok3nko.pokladna.resources.export_close
 import cz.ok3nko.pokladna.resources.export_closures_empty
 import cz.ok3nko.pokladna.resources.export_deferred_db
 import cz.ok3nko.pokladna.resources.export_deferred_unknown
-import cz.ok3nko.pokladna.resources.export_dialog_closures
 import cz.ok3nko.pokladna.resources.export_dialog_deferred_db
 import cz.ok3nko.pokladna.resources.export_dialog_downloads
 import cz.ok3nko.pokladna.resources.export_dialog_incomplete
@@ -193,10 +192,15 @@ fun ExportObsah(
             kartyRoku(uiState, bezi, akce)
         }
     }
-    if (tok is StavToku.PotvrditUdaje) DialogUpozorneni(tok, akce)
+    if (tok is StavToku.PotvrditUdaje) {
+        // připomenutí ročního exportu existuje jen v ostré pokladně (ne v playgroundu ani ve zkoušce)
+        DialogUpozorneni(tok, akce, pripominkaPlati = !uiState.playground && !LocalZkusebni.current)
+    }
 }
 
-private fun uzaverkyVidet(uiState: ExportUiState) = !uiState.nacita && uiState.chyba == null
+/** Chyba čtení roků uzávěrkám nebrání; bez databáze a v ověřovacím režimu se nic neexportuje. */
+internal fun uzaverkyVidet(uiState: ExportUiState) = !uiState.nacita &&
+    uiState.chyba != ChybaNacteniExportu.CEKA_NA_DB && uiState.chyba != ChybaNacteniExportu.JEN_OVERENI
 
 /** Položky před průběhem: pruh prostředí, odložené DB, uzávěrky, karta zálohy (pořadí jako v `LazyColumn`). */
 private fun polozekPredPrubehem(uiState: ExportUiState): Int = listOf(
@@ -507,7 +511,7 @@ private fun KartaSdileni(rok: Int?, akce: ExportAkce) {
 
 /** Upozornění před každým uložením i sdílením (docs/40 kap. 4.5): výchozí fokus „Zrušit“. */
 @Composable
-internal fun DialogUpozorneni(s: StavToku.PotvrditUdaje, akce: ExportAkce) {
+internal fun DialogUpozorneni(s: StavToku.PotvrditUdaje, akce: ExportAkce, pripominkaPlati: Boolean = false) {
     val fokusZrusit = remember { FocusRequester() }
     val druh = s.prikaz.druhTextu
     AlertDialog(
@@ -527,15 +531,11 @@ internal fun DialogUpozorneni(s: StavToku.PotvrditUdaje, akce: ExportAkce) {
                         Text(stringResource(Res.string.backup_dialog_downloads))
                     }
 
-                    DruhTextuExportu.UZAVERKY -> Text(stringResource(Res.string.export_dialog_closures))
+                    DruhTextuExportu.UZAVERKY -> Text(MistoZkousky.EXPORT_UZAVERKY.text())
 
                     else -> Text(MistoZkousky.EXPORT_OSOBNI.text())
                 }
-                if (druh == DruhTextuExportu.NEUPLNY) {
-                    Text(stringResource(Res.string.export_dialog_incomplete))
-                    // zkouška připomenutí nemá
-                    if (!LocalZkusebni.current) Text(stringResource(Res.string.export_dialog_incomplete_reminder))
-                }
+                if (druh == DruhTextuExportu.NEUPLNY) UpozorneniNeuplneho(pripominkaPlati)
                 if (druh != DruhTextuExportu.ZALOHA) Text(stringResource(Res.string.export_dialog_downloads))
                 // věta „soubor to neuvádí“ platí jen pro úplný roční export (ostatní soubory odložené DB neuvádějí)
                 if (s.odlozeneDb > 0) {
@@ -571,6 +571,12 @@ internal fun DialogUpozorneni(s: StavToku.PotvrditUdaje, akce: ExportAkce) {
             ) { Text(stringResource(Res.string.common_cancel)) }
         },
     )
+}
+
+@Composable
+private fun UpozorneniNeuplneho(pripominkaPlati: Boolean) {
+    Text(stringResource(Res.string.export_dialog_incomplete))
+    if (pripominkaPlati) Text(stringResource(Res.string.export_dialog_incomplete_reminder))
 }
 
 private fun nadpisDialogu(druh: DruhTextuExportu) = when (druh) {

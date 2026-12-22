@@ -20,7 +20,7 @@ internal val exportModul = module {
     single<OperaceExportu> { OperaceExportuCore(get(), getOrNull<Logger>()) }
     // běžící zápisy a ověření (jedna operace téhož příkazu na proces; přežije zánik obrazovky)
     single { BeziciExporty() }
-    viewModel { PripominkaExportuViewModel(get(), getOrNull<Logger>()) }
+    viewModel { PripominkaExportuViewModel(get(), get(), getOrNull<Logger>()) }
     viewModel { params ->
         NabidkaZalohyViewModel(
             nova = params.get<Boolean>(),

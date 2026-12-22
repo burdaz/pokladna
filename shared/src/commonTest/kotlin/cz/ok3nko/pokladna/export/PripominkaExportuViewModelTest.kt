@@ -4,22 +4,33 @@ package cz.ok3nko.pokladna.export
 
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.StaticConfig
+import cz.ok3nko.pokladna.cas.KartaCasuUi
+import cz.ok3nko.pokladna.cas.PotvrzeniCasuUi
 import cz.ok3nko.pokladna.certifikat.PruhKlice
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.export.ExportVysledek
 import cz.ok3nko.pokladna.core.export.RocniExport
+import cz.ok3nko.pokladna.core.fronta.Blokace
+import cz.ok3nko.pokladna.core.model.Halere
+import cz.ok3nko.pokladna.core.model.TrzbaId
+import cz.ok3nko.pokladna.core.prodej.DuvodNeverohodnehoCasu
+import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
 import cz.ok3nko.pokladna.core.testovani.JenProTesty
 import cz.ok3nko.pokladna.core.testovani.TestovaciTovarny
 import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
+import cz.ok3nko.pokladna.jadro.HotovaTrzba
 import cz.ok3nko.pokladna.jadro.KartaProdeje
 import cz.ok3nko.pokladna.jadro.NapovedaCasu
 import cz.ok3nko.pokladna.jadro.Pripravenost
 import cz.ok3nko.pokladna.jadro.PruhProdeje
 import cz.ok3nko.pokladna.jadro.StavJadra
+import cz.ok3nko.pokladna.jadro.StavProdeje
 import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.prodej.ProdejUiState
+import cz.ok3nko.pokladna.prodej.RadekKosiku
 import cz.ok3nko.pokladna.prostredi.ZachytLogu
+import kotlinx.coroutines.CompletableDeferred
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -27,13 +38,23 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PripominkaExportuViewModelTest {
+    private val bezici = BeziciExporty()
+
     private fun roky(vararg r: RocniExport) = ExportVysledek.Ok(r.toList())
 
     private fun rok(rok: Int, nepotvrzene: Int = 0) = TestovaciTovarny.rocniExport(rok, nepotvrzene)
 
     private fun jadro(vararg r: RocniExport) = FakeJadro().apply { export.pripominkyVysledek = roky(*r) }
 
-    private fun vm(j: FakeJadro) = PripominkaExportuViewModel(FakeZdroj(j))
+    private fun vm(j: FakeJadro) = PripominkaExportuViewModel(FakeZdroj(j), bezici)
+
+    private fun FakeJadro.nacteni() = export.volani.count { it == "pripominky" }
+
+    private fun FakeJadro.odlozeni() = export.volani.filter { it.startsWith("odloz") }
+
+    private fun FakeJadro.cekajicich(n: Int) {
+        fronta.stavFlow.value = fronta.stavFlow.value.copy(cekajici = n)
+    }
 
     @Test
     fun ukazeNejstarsiRokINepotvrzene() = testVm {
@@ -52,30 +73,128 @@ class PripominkaExportuViewModelTest {
         val j = jadro(rok(2027))
         val vm = vm(j)
         assertEquals(PripominkaExportu(2027, 0), vm.pripominka.value)
-        // návrat z Exportu: `core` už rok nehlásí
+        // zápis doběhl po návratu na Prodej: stačí oznámení z `BeziciExporty`
         j.export.pripominkyVysledek = roky()
-        vm.obnov()
+        bezici.oznamZmenu()
         assertNull(vm.pripominka.value)
     }
 
     @Test
-    fun odlozeniZapiseAUkazeDalsiRok() = testVm {
+    fun zmenaFrontyNacteZnovuJenKdyzSeMeniPocty() = testVm {
+        val j = jadro(rok(2027, nepotvrzene = 3))
+        val vm = vm(j)
+        val pred = j.nacteni()
+        j.fronta.stavFlow.value = j.fronta.stavFlow.value.copy(backoffDoMs = 5_000)
+        assertEquals(pred, j.nacteni())
+        j.export.pripominkyVysledek = roky(rok(2027))
+        j.cekajicich(1)
+        assertEquals(PripominkaExportu(2027, 0), vm.pripominka.value)
+    }
+
+    @Test
+    fun poOdlozeniSeDalsiRokUkazeAzPoNavratu() = testVm {
         val j = jadro(rok(2027), rok(2028))
         val vm = vm(j)
         vm.odloz(2027)
-        assertEquals(PripominkaExportu(2028, 0), vm.pripominka.value)
-        vm.odloz(2028)
         assertNull(vm.pripominka.value)
-        assertEquals(listOf("odloz:2027", "odloz:2028"), j.export.volani.filter { it.startsWith("odloz") })
+        j.cekajicich(2)
+        bezici.oznamZmenu()
+        assertNull(vm.pripominka.value)
+        vm.priNavratu()
+        assertEquals(PripominkaExportu(2028, 0), vm.pripominka.value)
+        assertEquals(listOf("odloz:2027"), j.odlozeni())
     }
 
     @Test
-    fun neuspesneOdlozeniPruhNecha() = testVm {
+    fun behemZapisuJsouAkceVypnuteADruhyTukSeZahodi() = testVm {
+        val j = jadro(rok(2027), rok(2028))
+        val brana = CompletableDeferred<Unit>()
+        j.export.branaOdloz = brana
+        val vm = vm(j)
+        vm.odloz(2027)
+        assertEquals(PripominkaExportu(2027, 0, odklada = true), vm.pripominka.value)
+        // souběžné načtení během zápisu ho nezruší a akce nepovolí
+        vm.priNavratu()
+        assertEquals(PripominkaExportu(2027, 0, odklada = true), vm.pripominka.value)
+        vm.odloz(2027)
+        brana.complete(Unit)
+        assertNull(vm.pripominka.value)
+        assertEquals(listOf("odloz:2027"), j.odlozeni())
+    }
+
+    @Test
+    fun pomaleStarsiCteniNeprepiseNovejsi() = testVm {
+        val j = jadro(rok(2027))
+        val brana = CompletableDeferred<Unit>()
+        j.export.branaPripominky = brana
+        val vm = vm(j)
+        j.export.branaPripominky = null
+        j.export.pripominkyVysledek = roky(rok(2028))
+        vm.priNavratu()
+        assertEquals(PripominkaExportu(2028, 0), vm.pripominka.value)
+        brana.complete(Unit)
+        assertEquals(PripominkaExportu(2028, 0), vm.pripominka.value)
+    }
+
+    @Test
+    fun pomaleCteniZPredOdlozeniRokNevrati() = testVm {
+        val j = jadro(rok(2027))
+        val vm = vm(j)
+        val brana = CompletableDeferred<Unit>()
+        j.export.branaPripominky = brana
+        vm.priNavratu()
+        vm.odloz(2027)
+        brana.complete(Unit)
+        assertNull(vm.pripominka.value)
+    }
+
+    @Test
+    fun neuspesneOdlozeniRekneProc() = testVm {
         val j = jadro(rok(2027))
         j.export.odlozVysledek = ExportVysledek.Chyba("X")
         val vm = vm(j)
         vm.odloz(2027)
+        assertEquals(PripominkaExportu(2027, 0, chybaOdlozeni = true), vm.pripominka.value)
+        j.cekajicich(1)
+        assertEquals(PripominkaExportu(2027, 0, chybaOdlozeni = true), vm.pripominka.value)
+        vm.priNavratu()
         assertEquals(PripominkaExportu(2027, 0), vm.pripominka.value)
+    }
+
+    @Test
+    fun odlozeniNaZavrenemJadru() = testVm {
+        val j = jadro(rok(2027))
+        val zdroj = FakeZdroj(j)
+        val vm = PripominkaExportuViewModel(zdroj, bezici)
+        j.export.odlozVysledek = ExportVysledek.Chyba("DbNedostupna")
+        vm.odloz(2027)
+        assertEquals(PripominkaExportu(2027, 0, chybaOdlozeni = true), vm.pripominka.value)
+        zdroj.stavFlow.value = StavJadra.Neotevreno
+        assertNull(vm.pripominka.value)
+        vm.odloz(2027)
+        assertEquals(listOf("odloz:2027"), j.odlozeni())
+    }
+
+    /** Obnova ze zálohy vymění jádro: starý stav se zahodí a výsledek zápisu do staré databáze se nepoužije. */
+    @Test
+    fun vymenaJadra() = testVm {
+        val j1 = jadro(rok(2027))
+        val j2 = jadro(rok(2029))
+        val zdroj = FakeZdroj(j1)
+        val vm = PripominkaExportuViewModel(zdroj, bezici)
+        val brana = CompletableDeferred<Unit>()
+        j1.export.branaOdloz = brana
+        vm.odloz(2027)
+        zdroj.stavFlow.value = StavJadra.Neotevreno
+        assertNull(vm.pripominka.value)
+        zdroj.stavFlow.value = StavJadra.Otevreno(j2)
+        assertEquals(PripominkaExportu(2029, 0, odklada = true), vm.pripominka.value)
+        brana.complete(Unit)
+        assertEquals(PripominkaExportu(2029, 0), vm.pripominka.value)
+        // fronta starého jádra už nic nespouští
+        val pred = j1.nacteni()
+        j1.cekajicich(4)
+        assertEquals(pred, j1.nacteni())
     }
 
     @Test
@@ -83,9 +202,9 @@ class PripominkaExportuViewModelTest {
         val log = mutableListOf<String>()
         val j = jadro(rok(2027))
         val logger = Logger(StaticConfig(logWriterList = listOf(ZachytLogu(log))), "Test")
-        val vm = PripominkaExportuViewModel(FakeZdroj(j), logger)
+        val vm = PripominkaExportuViewModel(FakeZdroj(j), bezici, logger)
         j.export.vyjimka = IllegalStateException("content://secret 12345")
-        vm.obnov()
+        vm.priNavratu()
         assertNull(vm.pripominka.value)
         val vsechno = log.joinToString("\n")
         assertTrue("IllegalStateException" in vsechno, vsechno)
@@ -94,7 +213,7 @@ class PripominkaExportuViewModelTest {
 
         j.export.vyjimka = null
         j.export.pripominkyVysledek = ExportVysledek.JenOvereni
-        vm.obnov()
+        vm.priNavratu()
         assertNull(vm.pripominka.value)
     }
 
@@ -102,8 +221,8 @@ class PripominkaExportuViewModelTest {
     @Test
     fun poObnoveProcesuSeNacteAzSeOtevreDb() = testVm {
         val zdroj = FakeZdroj()
-        val vm = PripominkaExportuViewModel(zdroj)
-        vm.obnov()
+        val vm = PripominkaExportuViewModel(zdroj, bezici)
+        vm.priNavratu()
         vm.odloz(2027)
         assertNull(vm.pripominka.value)
         zdroj.stavFlow.value = StavJadra.Otevreno(jadro(rok(2027)))
@@ -120,24 +239,66 @@ class PripominkaExportuViewModelTest {
     private fun ui(vararg pruhy: PruhProdeje, karta: KartaProdeje? = null) =
         ProdejUiState(pripravenost = Pripravenost(karta, pruhy.toList()))
 
-    private fun fronta(odmitnute: Int = 0, po24h: Int = 0, po48h: Int = 0) =
-        PruhProdeje.Fronta(blokace = null, odmitnute = odmitnute, po24h = po24h, po48h = po48h, opakovana8 = 0)
+    private fun fronta(
+        blokace: Blokace? = null,
+        odmitnute: Int = 0,
+        po24h: Int = 0,
+        po48h: Int = 0,
+        opakovana8: Int = 0,
+    ) = PruhProdeje.Fronta(blokace, odmitnute, po24h, po48h, opakovana8)
+
+    private fun upozorneni(u: UpozorneniPriOtevreni) = ui(PruhProdeje.Upozorneni(u))
+
+    @Test
+    fun neskryvajiPripominku() {
+        val ok = PruhKlice.SKRYTO
+        assertTrue(pripominkaNerusi(ui(), ok))
+        // odmítnuté tržby trvají: pruh by zmizel navždy
+        assertTrue(pripominkaNerusi(ui(fronta(odmitnute = 2)), ok))
+        assertTrue(pripominkaNerusi(ui(fronta(po24h = 2)), ok))
+        assertTrue(pripominkaNerusi(upozorneni(UpozorneniPriOtevreni.PrerusenePokusy(1)), ok))
+        assertTrue(pripominkaNerusi(ui(), PruhKlice.NEZJISTENO))
+    }
 
     @Test
     fun kritickaKartaNeboPruhMaPrednost() {
         val ok = PruhKlice.SKRYTO
-        assertTrue(pripominkaNerusi(ui(), ok))
-        assertTrue(pripominkaNerusi(ui(fronta(po24h = 2)), ok))
-        assertTrue(pripominkaNerusi(ui(), PruhKlice.NEZJISTENO))
-
         assertFalse(pripominkaNerusi(ProdejUiState(), ok), "během načítání nic")
         assertFalse(pripominkaNerusi(ui(karta = KartaProdeje.ZARIZENI_CEKA), ok))
-        assertFalse(pripominkaNerusi(ui(fronta(odmitnute = 1)), ok))
+        assertFalse(pripominkaNerusi(ui(fronta(blokace = Blokace.EIC)), ok))
         assertFalse(pripominkaNerusi(ui(fronta(po48h = 1)), ok))
+        assertFalse(pripominkaNerusi(ui(fronta(opakovana8 = 1)), ok))
         assertFalse(pripominkaNerusi(ui(PruhProdeje.CasKriticke(600, NapovedaCasu.Zadna)), ok))
-        val odlozena = UpozorneniPriOtevreni.OdlozeneDb(listOf("x.db"))
-        assertFalse(pripominkaNerusi(ui(PruhProdeje.Upozorneni(odlozena)), ok))
+        assertFalse(pripominkaNerusi(ui(PruhProdeje.CasVarovani(600, NapovedaCasu.Zadna)), ok))
+        assertFalse(pripominkaNerusi(upozorneni(UpozorneniPriOtevreni.OdlozeneDb(listOf("x.db"))), ok))
+        assertFalse(pripominkaNerusi(upozorneni(UpozorneniPriOtevreni.PoskozeniNepotvrzeno(false)), ok))
         assertFalse(pripominkaNerusi(ui(), PruhKlice.KLIC_CHYBI))
         assertFalse(pripominkaNerusi(ui(), PruhKlice.BEZ_CERTIFIKATU))
+
+        val karta = KartaCasuUi(DuvodNeverohodnehoCasu.entries.first(), lzePotvrdit = true)
+        assertFalse(pripominkaNerusi(ui().copy(cas = PotvrzeniCasuUi(karta = karta)), ok))
+
+        val stavy = listOf(
+            StavProdeje.Selhal(ProdejVysledek.JenOvereni),
+            StavProdeje.Nejasny(),
+            StavProdeje.Hotovo(HotovaTrzba(TrzbaId(1), "2710000001", 1_800_000_000), dohledana = false),
+        )
+        stavy.forEach { assertFalse(pripominkaNerusi(ui().copy(stavProdeje = it), ok), it.toString()) }
+    }
+
+    @Test
+    fun sNeprazdnymKosikemSeNeukaze() {
+        val radek = RadekKosiku("Med", 1, Halere(100))
+        assertFalse(pripominkaNerusi(ui().copy(kosik = listOf(radek)), PruhKlice.SKRYTO))
+        assertFalse(pripominkaNerusi(ui().copy(celkem = Halere(100)), PruhKlice.SKRYTO))
+    }
+
+    @Test
+    fun uzaverkySkryjeJenNedostupnaDatabazeAOverovaciRezim() {
+        assertTrue(uzaverkyVidet(ExportUiState(nacita = false)))
+        assertTrue(uzaverkyVidet(ExportUiState(nacita = false, chyba = ChybaNacteniExportu.CHYBA)))
+        assertFalse(uzaverkyVidet(ExportUiState(nacita = false, chyba = ChybaNacteniExportu.CEKA_NA_DB)))
+        assertFalse(uzaverkyVidet(ExportUiState(nacita = false, chyba = ChybaNacteniExportu.JEN_OVERENI)))
+        assertFalse(uzaverkyVidet(ExportUiState()))
     }
 }

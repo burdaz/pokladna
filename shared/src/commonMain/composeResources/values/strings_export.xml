@@ -52,6 +52,7 @@
     </plurals>
     <string name="reminder_export_action">Exportovat</string>
     <string name="reminder_export_snooze">Za 14 dní</string>
+    <string name="reminder_export_snooze_failed">Odložení se neuložilo, zkuste to znovu.</string>
 
     <!-- Dialog s upozorněním -->
     <string name="export_dialog_title">Export obsahuje osobní údaje</string>

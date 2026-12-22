@@ -26,6 +26,7 @@ import cz.ok3nko.pokladna.resources.eet_counts
 import cz.ok3nko.pokladna.resources.evidence_generic
 import cz.ok3nko.pokladna.resources.evidence_title
 import cz.ok3nko.pokladna.resources.export_block_unconfirmed
+import cz.ok3nko.pokladna.resources.export_dialog_closures
 import cz.ok3nko.pokladna.resources.export_dialog_personal
 import cz.ok3nko.pokladna.resources.export_playground_banner
 import cz.ok3nko.pokladna.resources.export_state_running
@@ -88,6 +89,7 @@ import cz.ok3nko.pokladna.resources.zk_confirm_storno
 import cz.ok3nko.pokladna.resources.zk_confirm_vratka
 import cz.ok3nko.pokladna.resources.zk_eet_explain
 import cz.ok3nko.pokladna.resources.zk_export_banner
+import cz.ok3nko.pokladna.resources.zk_export_closures
 import cz.ok3nko.pokladna.resources.zk_export_incomplete_only
 import cz.ok3nko.pokladna.resources.zk_export_personal
 import cz.ok3nko.pokladna.resources.zk_export_title
@@ -229,6 +231,7 @@ internal enum class MistoZkousky(val puvodni: StringResource, val zkusebni: Stri
     EXPORT_NADPIS(Res.string.export_title, Res.string.zk_export_title),
     EXPORT_PRUH(Res.string.export_playground_banner, Res.string.zk_export_banner),
     EXPORT_OSOBNI(Res.string.export_dialog_personal, Res.string.zk_export_personal),
+    EXPORT_UZAVERKY(Res.string.export_dialog_closures, Res.string.zk_export_closures),
     EXPORT_STAV_ROKU(Res.string.export_state_running, Res.string.zk_export_incomplete_only),
     EXPORT_NEPOTVRZENE(Res.string.export_block_unconfirmed, Res.string.zk_export_unconfirmed),
 
