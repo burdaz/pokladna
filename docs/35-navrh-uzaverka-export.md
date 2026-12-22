@@ -285,7 +285,7 @@ CREATE TABLE prodejce (
 ```
 
 - Ořez, řídicí znaky a Unicode Cf hlídá API.
-- `uctenka.eic` (výchozí 0, [U18]) je klíč v `nastaveni`, bez DDL. `core` přijme jen `0`/`1`, jinak 0 (EIČ se netiskne).
+- `uctenka.eic` ([U18]) **zrušeno** (`51` UV0): EIČ se na účtenku netiskne nikdy, klíč se nečte.
 
 ### 3.5 `Uzaverka.sq` a rozpad platby
 
@@ -900,9 +900,9 @@ internal class EvidenceUctenekDb(private val zapis: ZapisDb, private val brana: 
 | P7 | > 9999 vydání | `VysledekUctenky.LimitVydani` (`34`) |
 | P8 | počet vydání v CSV | ne v úplném ročním exportu (determinismus); v průběžném nepovinně |
 | P9 | záloha | vydání po tržbách v pořadí `trzba_id`, `poradi` |
-| P10 | kontrakt nad DB | abstraktní fixture `34`: tržby s položkami / bez položek / storno / kombinovaná-QR; prodejce nastaven i ne; `uctenka.eic` 0, 1 i chybí; volitelně QR po restartu; náprava vypnuta `podporujeNapravu = false`. `35` fixture poskytne nad DB |
+| P10 | kontrakt nad DB | abstraktní fixture `34`: tržby s položkami / bez položek / storno / kombinovaná-QR; prodejce nastaven i ne; volitelně QR po restartu; náprava vypnuta `podporujeNapravu = false`. `35` fixture poskytne nad DB |
 | P11 | pořadí PR | A (`35`) → port, fake a kontrakt (`34`) → B (`35`) |
-| P12 | `uctenka.eic` | jen `0`/`1`, jinak 0 |
+| P12 | `uctenka.eic` | zrušeno, EIČ se netiskne nikdy (`51` UV0) |
 
 ---
 

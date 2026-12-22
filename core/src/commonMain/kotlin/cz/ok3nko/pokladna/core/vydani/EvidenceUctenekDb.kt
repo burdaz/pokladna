@@ -46,12 +46,11 @@ internal class EvidenceUctenekDb(
         val doklad: DokladUctenky,
         val polozky: List<PolozkaUctenky>,
         val prodejce: ProdejceUctenky,
-        val zobrazitEic: Boolean,
         val poradi: Long,
         val jeKopie: Boolean,
         val popisPrvniho: String?,
     ) {
-        fun vydani(popis: String?) = Vydani(poradi.toInt(), jeKopie, doklad, polozky, prodejce, popis, zobrazitEic)
+        fun vydani(popis: String?) = Vydani(poradi.toInt(), jeKopie, doklad, polozky, prodejce, popis)
     }
 
     override suspend fun zaznamenejVydani(
@@ -143,8 +142,6 @@ internal class EvidenceUctenekDb(
                 doklad = doklad,
                 polozky = polozky,
                 prodejce = prodejce,
-                // P12: jen 0/1, jakákoli jiná hodnota nebo chybějící klíč = 0 (EIČ se netiskne)
-                zobrazitEic = konfiguraceQueries.nastaveni(KLIC_EIC).executeAsOneOrNull() == "1",
                 poradi = vydanaUctenkaQueries.dalsiPoradi(id).executeAsOne(),
                 jeKopie = vydanaUctenkaQueries.existujeVydaniKopie(id).executeAsOne(),
                 popisPrvniho = vydanaUctenkaQueries.popisPrvniho(id).executeAsOneOrNull()?.popis_sortimentu,
@@ -176,7 +173,6 @@ internal class EvidenceUctenekDb(
     internal companion object {
         const val MAX_PORADI = 9_999L
         const val MAX_PRICIN = 16
-        const val KLIC_EIC = "uctenka.eic"
 
         /** `JEN_OVERENI` (R22): vydání se nezapisuje; `Chyba` spustí nouzové vydání bez záznamu (U17). */
         const val TYP_JEN_OVERENI = "JenOvereni"

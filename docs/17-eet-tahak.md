@@ -90,4 +90,4 @@ Stav 14. 12. 2026. **Rejstřík, ne zdroj pravdy.** Výklad nejasností a rozhod
 - ZoET náležitosti účtenky neupravuje; vydává se na žádost podle ZOS § 16 → `04` kap. 3.6, `03` kap. 3.5
 - Povinné: datum, zboží, cena, jméno nebo obchodní firma a IČO prodávajícího (ZOS § 16 odst. 1); sídlo a zápis v rejstříku nebo evidenci podle OZ § 435, je-li účtenka obchodní listinou (sporné) → `51` kap. 2
 - [naše] IČO je povinné ve formuláři údajů prodejce; bez něj se účtenka vydá a obrazovka jen upozorní (ve zkoušce ne) → `51` kap. 8.3
-- [naše] POK je na účtence jen informativně → `34` kap. 6.2
+- [naše] EIČ se netiskne nikdy (může obsahovat rodné číslo), POK jen informativně → `34` kap. 6.2, 9.3

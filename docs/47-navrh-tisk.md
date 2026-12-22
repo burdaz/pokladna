@@ -671,7 +671,7 @@ Platí i pro kopii `shared/.../files/zasady.md` (shodu hlídá `PribaleneTextyTe
 | zápis do DFU/OTA charakteristiky (rozbití cizího zařízení) | deny-list a přednost vzoru UART (kap. 5.1); test s DFU službou |
 | škodlivý název BLE zařízení | očištění (Cc, Cf, bidi, surogáty), 40 kódových bodů; nikdy do logu |
 | SPP „insecure“, BLE bez šifrování | obsah účtenky není tajný; do logu jen příznak; přijaté riziko |
-| EIČ po Bluetooth | EIČ se na účtenku netiskne (`34` kap. 9.3, volba `uctenka.eic` v UI není); kdyby se volba někdy zapnula, jde o totéž, co je na papíře – přijaté |
+| EIČ po Bluetooth | EIČ se na účtenku netiskne nikdy (`34` kap. 9.3, volba odstraněna v `51` UV0) |
 | poloha z BT skenu | `neverForLocation`, žádné oprávnění k poloze, M8b |
 | poškozený nebo podvržený `tiskarna.cfg` | 4 KiB, regexy, pevné výčty, rozsahy, `null` při chybě |
 | vstup z tiskárny (přetečení, parser) | v1 nic nečte (žádné notifikace GATT ani `InputStream`) |

@@ -800,7 +800,6 @@ fun testTextyUctenky() = TextyUctenky(
     eetCeka = "EET: čeká na potvrzení",
     ej = "EJ",
     pokladna = "pokladna",
-    eic = "EIČ",
     vraceniKDokladu = "Vrácení k dokladu č.",
     vraceni = "Vrácení",
     zbozi = "Zboží",

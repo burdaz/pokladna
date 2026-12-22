@@ -19,7 +19,6 @@
     <string name="receipt_eet_pending">EET: čeká na potvrzení</string>
     <string name="receipt_unit">EJ</string>
     <string name="receipt_register">pokladna</string>
-    <string name="receipt_taxpayer_id">EIČ</string>
     <string name="receipt_refund_to_document">Vrácení k dokladu č.</string>
     <string name="receipt_refund">Vrácení</string>
     <string name="receipt_goods">Zboží</string>

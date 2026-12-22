@@ -3,7 +3,6 @@ package cz.ok3nko.pokladna.core.db
 import cz.ok3nko.pokladna.core.export.ExportDb
 import cz.ok3nko.pokladna.core.nastaveni.NastaveniVratky
 import cz.ok3nko.pokladna.core.qr.NastaveniQr
-import cz.ok3nko.pokladna.core.vydani.EvidenceUctenekDb
 
 /**
  * Klíče tabulky `nastaveni`, které `core` zná (docs/43 kap. 2.4, řádek 1): **jediné místo**. Při obnově ze zálohy se
@@ -13,7 +12,6 @@ import cz.ok3nko.pokladna.core.vydani.EvidenceUctenekDb
 internal object ZnameKliceNastaveni {
     /** Přesné klíče. */
     val PRESNE: Set<String> = setOf(
-        EvidenceUctenekDb.KLIC_EIC,
         NastaveniQr.KLIC_OKAMZITA,
         NastaveniVratky.KLIC_LIMIT,
         ZalozeniDb.KONTROLA_PO_MIGRACI,
