@@ -397,6 +397,16 @@ ocekavej 1 "Z16 .transaction{ v prodej/" "$(vzorekCesta $K/prodej/A.kt 'db.trans
 ocekavej 1 "Z16 transactionWithResult (" "$(vzorekCesta shared/src/commonMain/kotlin/A.kt 'db.transactionWithResult (false) { x() }')"
 ocekavej 0 "Z16 BranaDb"                 "$(vzorekCesta $K/db/BranaDb.kt 'db.transactionWithResult { x() }')"
 ocekavej 0 "Z16 SpravaSchematu"          "$(vzorekCesta $K/db/SpravaSchematu.kt 'x.transactionWithResult { blok() }')"
+# Dočasná výjimka: v ovladači pro Android jen deklarace (odstranit s vlastním řešením, docs/12)
+ADF=core/src/androidMain/kotlin/cz/ok3nko/pokladna/core/db/AndroidDriverFactory.kt
+NT='override fun newTransaction(): QueryResult<Transacter.Transaction>'
+ocekavej 0 "Z16 deklarace newTransaction v AndroidDriverFactory" "$(vzorekCesta $ADF "$NT {")"
+ocekavej 1 "Z16 volání newTransaction() v AndroidDriverFactory" "$(vzorekCesta $ADF 'val t = newTransaction()')"
+ocekavej 1 "Z16 transaction { } v AndroidDriverFactory" "$(vzorekCesta $ADF 'db.transaction { x() }')"
+ocekavej 1 "Z16 ::transaction v AndroidDriverFactory" "$(vzorekCesta $ADF 'val f = db::transaction')"
+ocekavej 1 "Z16 deklarace a volání na jednom řádku" "$(vzorekCesta $ADF "$NT = d.newTransaction()")"
+ocekavej 1 "Z16 deklarace newTransaction v jiném souboru db/" "$(vzorekCesta $K/db/A.kt "$NT {")"
+ocekavej 1 "Z16 deklarace v AndroidDriverFactory mimo androidMain" "$(vzorekCesta $K/db/AndroidDriverFactory.kt "$NT {")"
 # Tester 5a: další tvary, které Z15c/Z15d/Z16 chytají (regrese)
 ocekavej 1 "Z15c identifikátor v uvozovkách" "$(vzorekCesta $K/prodej/A.kt 'val s = "UPDATE \"ciselna_rada\" SET posledni = 0"')"
 ocekavej 1 "Z15c main.tabulka"           "$(vzorekCesta $K/prodej/A.kt 'val s = "UPDATE main.ciselna_rada SET posledni = 0"')"

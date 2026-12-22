@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
+import app.cash.sqldelight.Transacter
+import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import java.io.File
@@ -140,5 +142,57 @@ internal class AndroidDriverFactory(private val context: Context, private val ad
     }
 }
 
-/** Driver nad helperem; helper je potřeba pro [AndroidDriverFactory.obnovPragmy]. */
-internal class AndroidDriverSHelperem(val helper: SupportSQLiteOpenHelper) : SqlDriver by AndroidSqliteDriver(helper)
+/**
+ * Driver nad helperem; helper je potřeba pro [AndroidDriverFactory.obnovPragmy].
+ *
+ * **Vlastní správa aktuální transakce:** `AndroidSqliteDriver` 2.4.1 nastaví odkaz na transakci ještě před `BEGIN`
+ * a maže ho až po úspěšném `endTransaction()`. Po plném disku (SQLite transakci vrátí sám a `ROLLBACK` selže) i po
+ * chybě `BEGIN` nebo `COMMIT` tak odkaz na vlákně zůstane a každý další zápis na něm odmítne kontrola vnořené
+ * transakce v [ZapisDb]. Odpovídá opravám https://github.com/sqldelight/sqldelight/pull/6387
+ * a https://github.com/sqldelight/sqldelight/pull/6406. Odstranit po vydání verze SQLDelight, která je obsahuje.
+ *
+ * `execute` a `executeQuery` ovladače jeho vlastní odkaz na transakci nečtou (ověřeno ve zdroji 2.4.1), transakci
+ * drží spojení vlákna ve frameworku.
+ */
+internal class AndroidDriverSHelperem(val helper: SupportSQLiteOpenHelper) : SqlDriver by AndroidSqliteDriver(helper) {
+    private val transakce = ThreadLocal<Transacter.Transaction?>()
+
+    /** Jednou získaná DB jako v ovladači: po zavření se helper znovu neotevře. */
+    private val database by lazy { helper.writableDatabase }
+
+    override fun currentTransaction(): Transacter.Transaction? = transakce.get()
+
+    override fun newTransaction(): QueryResult<Transacter.Transaction> {
+        val vnejsi = transakce.get()
+        if (vnejsi == null) database.beginTransactionNonExclusive() // chyba BEGIN nesmí nechat odkaz (#6406)
+        return QueryResult.Value(Transakce(vnejsi).also { transakce.set(it) })
+    }
+
+    private inner class Transakce(override val enclosingTransaction: Transacter.Transaction?) :
+        Transacter.Transaction() {
+        override fun endTransaction(successful: Boolean): QueryResult<Unit> {
+            try {
+                if (enclosingTransaction == null) ukonci(successful)
+            } finally {
+                transakce.set(enclosingTransaction) // i po chybě COMMIT nebo ROLLBACK (#6387)
+            }
+            return QueryResult.Unit
+        }
+
+        /**
+         * Odchylka od #6387: `endTransaction()` se volá i po selhání `setTransactionSuccessful()` (jinak by transakce
+         * a spojení vlákna zůstaly otevřené a neuložila by se žádná další tržba); bez označení úspěchu se vrátí.
+         * Ven jde vždy první výjimka, druhá je potlačená.
+         */
+        private fun ukonci(successful: Boolean) {
+            val chyba = if (successful) runCatching { database.setTransactionSuccessful() }.exceptionOrNull() else null
+            try {
+                database.endTransaction()
+            } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
+                if (chyba == null) throw t
+                chyba.addSuppressed(t)
+            }
+            chyba?.let { throw it }
+        }
+    }
+}

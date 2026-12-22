@@ -256,8 +256,16 @@ my @ZAKAZY = (
       povoleno => sub { relativni($_[0]) =~ m{^(?:$DB_KT|$CORE/(?:PokladnaCore|rada/PrideleniCisla)\.kt|$CTENI_ZARIZENI)$} } },
     # Z16: transakce jen v db/BranaDb.kt (ZapisDb) a db/SpravaSchematu.kt (migrace, oponent 12); i s typovým
     #      argumentem, newTransaction() a reference ::transaction (bezpecak 1)
+    #      Dočasně (autor 22. 12. 2026) v androidMain db/AndroidDriverFactory.kt jen deklarace „override fun
+    #      newTransaction“ (vlastní správa transakce ovladače); volání tam zůstává zakázané. Odstranit spolu
+    #      s vlastním řešením po vydání SQLDelight s #6387 a #6406 (docs/12)
     { id => 'Z16', jen_kt => 1, re => qr/\btransaction(?:WithResult)?\s*(?:<[^>{}]*>\s*)?[({]|\bnewTransaction\b|::\s*transaction(?:WithResult)?\b/,
-      povoleno => sub { relativni($_[0]) =~ m{^$CORE/db/(?:BranaDb|SpravaSchematu)\.kt$} } },
+      povoleno => sub {
+          my ($f, $m) = @_; my $r = relativni($f);
+          $r =~ m{^$CORE/db/(?:BranaDb|SpravaSchematu)\.kt$}
+              || ($r =~ m{^core/src/androidMain/\Q$BALICEK\E/db/AndroidDriverFactory\.kt$} && $m eq 'newTransaction'
+                  && substr($aktualni_text, 0, $aktualni_pozice) =~ /\boverride\s+fun\s+\z/);
+      } },
     # Z17 (bezpecak 2): audit funguje jako oprávnění (potvrzení času, audit změny Z) → zápis udalost jen
     #      na určených místech; prefix „potvrzeno;“ jen v AuditProdeje.kt
     { id => 'Z17', jen_kt => 1, re => qr/\budalostQueries\s*\.\s*zapsat\b|::\s*zapsat\b/,

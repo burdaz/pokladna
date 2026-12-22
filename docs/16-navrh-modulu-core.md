@@ -1493,6 +1493,7 @@ suspend fun odesliJednu(t: TrzbaKOdeslani, spoustec: Spoustec, timeoutMs: Long, 
 - Přijal-li FS přerušenou zprávu, jde o případ z PP str. 5 a FS pozná tutéž tržbu podle klíče z `01` kap. 3.
 - **POK:** zapisuje se v `NonCancellable`. Při chybě zápisu se v `finally` zkusí znovu (T5r). Kdyby i to selhalo, pokus je `PRERUSENO`, tržba `CEKA` a příští pokus dostane POK díky deduplikaci FS. Pozdní zápis do ukončeného pokusu proto není potřeba (N15).
 - Transport neopakuje POST ani nenásleduje přesměrování (E6).
+- **Plné úložiště (22. 12. 2026):** zápis skončí `SQLITE_FULL` (13), nic se neuloží a číslo dokladu se nespotřebuje. SQLite přitom transakci vrátí sám a `ROLLBACK` ohlásí „cannot rollback“; `ZapisDb` proto pouští ven původní výjimku a chybu ukončení jen jako potlačenou (poškození DB se hledá v obou). Po uvolnění místa se prodává dál bez restartu. Na Androidu to zajišťuje vlastní správa transakce v `AndroidDriverSHelperem`: ovladač SQLDelight 2.4.1 nechal po chybě `BEGIN`/`COMMIT`/`ROLLBACK` na vlákně odkaz na transakci a každý další zápis skončil „Vnořená zápisová transakce“ (odstranění viz `12`, údržba).
 
 ### 5.8 Backoff a spouštěče
 
