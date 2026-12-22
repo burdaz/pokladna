@@ -1,6 +1,6 @@
 # 50 – Návrh: kombinovaná platba hotově + QR (REQ 22)
 
-Stav: **návrh po dvou kolech recenzí, čeká na schválení autorem** (22. 12. 2026, nad `main` c512e44c). Navazuje na `06` kap. 5.1–5.2, `25` kap. 5.1–5.4, `36` kap. 2.6, 5.3, 5.4 a 10.1, `43` kap. 2.4.
+Stav: **schváleno autorem 22. 12. 2026, všude varianta A** včetně rizika z kap. 2.5; v realizaci (návrh nad `main` c512e44c). Navazuje na `06` kap. 5.1–5.2, `25` kap. 5.1–5.4, `36` kap. 2.6, 5.3, 5.4 a 10.1, `43` kap. 2.4.
 
 ## 0. Shrnutí
 
@@ -8,7 +8,7 @@ Stav: **návrh po dvou kolech recenzí, čeká na schválení autorem** (22. 12.
 - **Core kombinaci už umí.** Chybí jen případ „hotovost jsem převzal, QR nepřišlo“.
 - **Chybí UI:** zadání hotové části, rozpad na QR obrazovce a kartách, dialogy s hotovostí.
 - **Schéma DB se nemění**, nová závislost žádná.
-- Schválením autor přijímá i **riziko pozdějšího času tržby** (kap. 2.5). Otázky jsou v kap. 9.
+- Autor schválením přijal i **riziko pozdějšího času tržby** (kap. 2.5). Rozhodnutí jsou v kap. 9.
 
 ## 1. Audit
 
@@ -102,7 +102,7 @@ transakce(poCommitu = poRezervaci / prepocitejPropadleQr) {
 - Na QR obrazovce jde o minuty. U Nedokončené QR po restartu aplikace a u propadlé QR mohou jít hodiny i dny.
 - **Nejednotnost:** pozdě zaevidovaná QR po restartu řady nese čas stisku Zaplaceno, hotovost ne. U hotovosti žádný okamžik převzetí zapsaný není; sjednocení by znamenalo změnu schématu.
 - Dialog na kartách proto ukáže čas přidělení čísla a větu „Tržba se zapíše s dnešním časem“.
-- **Schválením návrhu autor toto riziko výslovně přijímá.**
+- **Autor toto riziko 22. 12. 2026 výslovně přijal** s tím, že aplikace na pozdní evidenci upozorní.
 
 **Jedna zpráva u kombinace** platí pro platbu provedenou současně (PP str. 11); postupné platby jsou samostatné tržby (PP str. 10, `03` kap. 1.3). Nedokončenou QR po hodinách necháváme dokončit jako jednu tržbu a karta jen vyzve k okamžitému vyřešení [náš výklad].
 
@@ -251,7 +251,7 @@ Celkem asi 750 řádků kódu a 800 řádků testů. `Otevreni.kt`, `PokladnaCor
 - **Storno celé kombinace vrácené hotově** UI nedovolí (`PREVYSUJE_CAST`, `StornoViewModel.kt:494`): každá část se vrací svým způsobem.
 - **Zaokrouhlení hotovosti** v prodeji (U9) není hotové. Dnes se týká jen předvoleb se starší haléřovou cenou, jinak UI haléře zadat nedovolí.
 
-## 9. Otázky pro autora
+## 9. Rozhodnutí autora (22. 12. 2026: všude A)
 
 1. **Zákazník místo QR doplatí zbytek hotově. Jak to má jít?**
    - **A (doporučeno):** „Jen zrušit QR“, košík zůstane, běžné Hotově na celou částku. Bez další funkce v core, s položkami.
