@@ -475,6 +475,18 @@ class RozhodnutiZarizeniViewModelTest {
         assertTrue(s.j.zarizeni.zvolenoZ.last().odpovedi.potvrzeniNeuplne)
     }
 
+    /** docs/50 kap. 4.4: „originál prodává dál“ načte otevřenou rezervaci kvůli upozornění na hotovost. */
+    @Test
+    fun klonSOriginalemKteryProdavaNactiKombinovanouRezervaci() = testVm {
+        val s = sestav()
+        s.j.prodej.rezervace = rezervace(castkaQr = 6_000, celkem = 10_000)
+        s.nastav(rozhodnuti(DuvodRozhodnuti.JINA_INSTALACE))
+        assertNull(s.dialog?.qr)
+        s.vm.odpovedPuvodniProdava(true)
+        assertEquals(Halere(4_000), s.dialog?.qr?.castHotove)
+        assertEquals(FazeDialogu.VOLBA, s.dialog?.faze)
+    }
+
     @Test
     fun k1JenProRestartRady() = testVm {
         val s = sestav()

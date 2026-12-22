@@ -340,7 +340,7 @@ zahaj(prikaz, cil) → PotvrditUdaje ─Zrušit→ Klid
 ## 5. Roční připomenutí (EX1b, `35` kap. 9)
 
 - **Zdroj:** `export.pripominky()` při `ON_RESUME` Prodeje a po návratu z Exportu; čas z hodin `core`. Malý `PripominkaExportuViewModel` [D].
-- **Pruh** (informační, neutrální) jen bez kritické karty či pruhu (blokace fronty, tržby přes 48 h nebo opakovaný kód 8, čas, poškozená DB, trezor nedostupný déle než 72 h, chybějící klíč, certifikát končící do 7 dnů (`49`), klon, karta výsledku prodeje) a jen s prázdným košíkem. **Odmítnuté tržby, odložené DB ani certifikát končící do 30 dnů ho neskrývají** (stav v praxi trvá, pruh by zmizel navždy; u odložených DB změna proti schválenému návrhu, autor 22. 12. 2026). Při více rocích nejstarší rok.
+- **Pruh** (informační, neutrální) jen bez kritické karty či pruhu (blokace fronty, tržby přes 48 h nebo opakovaný kód 8, čas, poškozená DB, trezor nedostupný déle než 72 h, chybějící klíč, certifikát končící do 7 dnů (`49`), klon, karta výsledku prodeje, připomínka převzaté hotovosti (`50`)) a jen s prázdným košíkem. **Odmítnuté tržby, odložené DB ani certifikát končící do 30 dnů ho neskrývají** (stav v praxi trvá, pruh by zmizel navždy; u odložených DB změna proti schválenému návrhu, autor 22. 12. 2026). Při více rocích nejstarší rok.
 - **Obnovení** také po otevření jádra, při změně počtů fronty a po dokončení zápisu nebo potvrzení exportu.
 - **„Za 14 dní“:** během zápisu jsou akce vypnuté; po úspěchu pruh zmizí a další rok se ukáže až po dalším `ON_RESUME`; neúspěch ohlásí krátká věta místo textu pruhu (na dalším řádku by při písmu 1,3 nebyla vidět).
   - `nepotvrzene = 0`: „Uložte export tržeb za rok {rok} mimo telefon.“ [Exportovat] → `Export(rok)` · [Za 14 dní] → `odloz(rok)`.
