@@ -63,14 +63,15 @@ import cz.ok3nko.pokladna.resources.delete_err_not_saved
 import cz.ok3nko.pokladna.resources.delete_err_nothing
 import cz.ok3nko.pokladna.resources.delete_err_space
 import cz.ok3nko.pokladna.resources.delete_err_time
+import cz.ok3nko.pokladna.resources.delete_err_unknown
 import cz.ok3nko.pokladna.resources.delete_err_verify_only
 import cz.ok3nko.pokladna.resources.delete_err_year
 import cz.ok3nko.pokladna.resources.delete_loading
 import cz.ok3nko.pokladna.resources.delete_screen_title
 import cz.ok3nko.pokladna.resources.delete_summary_amount
-import cz.ok3nko.pokladna.resources.delete_summary_amount_unknown
 import cz.ok3nko.pokladna.resources.delete_summary_checked
 import cz.ok3nko.pokladna.resources.delete_summary_file
+import cz.ok3nko.pokladna.resources.delete_summary_name
 import cz.ok3nko.pokladna.resources.delete_summary_remains
 import cz.ok3nko.pokladna.resources.delete_traces
 import cz.ok3nko.pokladna.resources.delete_year_action
@@ -262,6 +263,7 @@ private fun textProblemu(rok: Int, p: ProblemMazani): String = when (p) {
     ProblemMazani.RokNeopsan -> stringResource(Res.string.delete_err_year)
     is ProblemMazani.StarsiExport -> stringResource(Res.string.delete_block_older_export, rok, p.nazev)
     ProblemMazani.Prerusene -> stringResource(Res.string.delete_err_interrupted)
+    ProblemMazani.Neovereno -> stringResource(Res.string.delete_err_unknown)
     ProblemMazani.Neulozeno -> stringResource(Res.string.delete_err_not_saved)
     is ProblemMazani.Ulozeni -> textChyby(p.chyba, DruhTextuExportu.ROCNI)
 }
@@ -269,7 +271,7 @@ private fun textProblemu(rok: Int, p: ProblemMazani): String = when (p) {
 /** Texty, které „Nic se nesmazalo“ samy neříkají, ho dostanou navíc. */
 private fun rikaNicSeNesmazalo(p: ProblemMazani): Boolean = when (p) {
     ProblemMazani.NovyExport, ProblemMazani.Db, ProblemMazani.Selhalo, ProblemMazani.Prerusene,
-    ProblemMazani.JenOvereni,
+    ProblemMazani.JenOvereni, ProblemMazani.Neovereno,
     -> true
 
     else -> false
@@ -299,6 +301,11 @@ private fun Kopie(prehled: PrehledMazani, problem: ProblemMazani?, tok: StavToku
     Text16(stringResource(Res.string.delete_year_counts, prehled.pocetTrzeb, prehled.pocetCisel))
     Text16(stringResource(Res.string.delete_year_copy_first))
     OdlozeneDb(prehled.odlozeneDb)
+    // ještě před kopií: po uzavření směny by v ní nebyl stejný obsah
+    if (prehled.mimoUzaverku > 0) {
+        StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.delete_year_no_closure, prehled.mimoUzaverku))
+    }
+    if (prehled.poObnove) StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.delete_year_restored))
     val popisek = if (problem == ProblemMazani.NovyExport) {
         Res.string.export_action_new
     } else {
@@ -322,11 +329,9 @@ private fun Souhrn(rok: Int, f: FazeMazani.Souhrn, akce: MazaniAkce) {
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
     )
-    Text16(
-        f.castka?.let { stringResource(Res.string.delete_summary_amount, rok, formatKc(it)) }
-            ?: stringResource(Res.string.delete_summary_amount_unknown),
-    )
+    Text16(stringResource(Res.string.delete_summary_amount, formatKc(p.castka)))
     Text16(stringResource(Res.string.delete_summary_file, f.navrh.nazevSouboru, datumACas(f.navrh.kontrolovano)))
+    Text16(stringResource(Res.string.delete_summary_name))
     Text16(stringResource(Res.string.delete_summary_remains))
     Text16(stringResource(Res.string.delete_traces))
     SekundarniAkce(stringResource(Res.string.delete_year_action, rok), akce.onSmazatDialog)

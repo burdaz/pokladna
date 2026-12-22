@@ -7,8 +7,10 @@ import co.touchlab.kermit.Logger
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.export.ExportVysledek
+import cz.ok3nko.pokladna.core.export.PrekazkaUplnosti
 import cz.ok3nko.pokladna.core.export.RokEvidence
 import cz.ok3nko.pokladna.core.mazani.MazaniVysledek
+import cz.ok3nko.pokladna.core.mazani.PrekazkaMazani
 import cz.ok3nko.pokladna.core.mazani.SmazanyRok
 import cz.ok3nko.pokladna.core.uzaverka.UzaverkaVysledek
 import cz.ok3nko.pokladna.jadro.Jadro
@@ -51,6 +53,8 @@ data class ExportUiState(
     val bezUzaverek: Boolean = false,
     /** Roky smazané z aplikace (docs/48), vzestupně. */
     val smazane: List<SmazanyRok> = emptyList(),
+    /** Trvalá překážka nejstaršího roku, je-li za ním další ukončený. */
+    val uvaznuti: UvaznutiRoku? = null,
 )
 
 /**
@@ -135,6 +139,7 @@ class ExportViewModel(
         val zaloha = nactiPrehledZalohy(j, logger)
         val bezUzaverek = bezUzaverek(j)
         val smazane = smazaneRoky(j)
+        val uvaznuti = (v as? ExportVysledek.Ok)?.let { uvaznuti(j, it.hodnota) }
         stav.value = when (v) {
             is ExportVysledek.Ok -> {
                 val roky = v.hodnota.sortedByDescending { it.rok }
@@ -146,6 +151,7 @@ class ExportViewModel(
                     zaloha = zaloha,
                     bezUzaverek = bezUzaverek,
                     smazane = smazane,
+                    uvaznuti = uvaznuti,
                 )
             }
 
@@ -162,8 +168,28 @@ class ExportViewModel(
                     zaloha = zaloha,
                     bezUzaverek = bezUzaverek,
                     smazane = smazane,
+                    uvaznuti = uvaznuti,
                 )
             }
+        }
+    }
+
+    /** Jen text na mladších kartách: proč nejstarší rok smazat nejde. Chyba čtení = obecné „nejdřív starší“. */
+    private suspend fun uvaznuti(j: Jadro, roky: List<RokEvidence>): UvaznutiRoku? {
+        val ukoncene = roky.filter { PrekazkaUplnosti.ROK_NEUKONCEN !in it.prekazkyUplnosti }
+        if (ukoncene.size < 2) return null
+        val prekazky = try {
+            (j.mazani.prehled(ukoncene.minOf { it.rok }) as? MazaniVysledek.Ok)?.hodnota?.prekazky
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            logger?.w { "export uvaznuti vyjimka=${e::class.simpleName}" }
+            null
+        }.orEmpty()
+        return when {
+            PrekazkaMazani.ODMITNUTE_TRZBY in prekazky -> UvaznutiRoku.ODMITNUTE_TRZBY
+            PrekazkaMazani.STORNO_K_POZDEJSIMU_PRODEJI in prekazky -> UvaznutiRoku.STORNO
+            else -> null
         }
     }
 

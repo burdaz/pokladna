@@ -11,7 +11,6 @@ import cz.ok3nko.pokladna.core.mazani.PrekazkaMazani
 import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.core.testovani.JenProTesty
 import cz.ok3nko.pokladna.core.testovani.TestovaciTovarny
-import cz.ok3nko.pokladna.core.uzaverka.UzaverkaVysledek
 import cz.ok3nko.pokladna.export.BeziciExporty
 import cz.ok3nko.pokladna.export.ChybaToku
 import cz.ok3nko.pokladna.export.CteniSouboru
@@ -31,6 +30,7 @@ import cz.ok3nko.pokladna.jadro.testVm
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -101,15 +101,12 @@ class MazaniViewModelTest {
     fun uspesnyTokAzKeSmazani() = testVm {
         val p = prostredi {
             roky(e(5, overeno = 1), dalsiRok = false)
-            j.uzaverky.dnes = UzaverkaVysledek.Ok(
-                TestovaciTovarny.souhrnTrzeb(prodejHotove = Halere(10_000), stornoHotove = Halere(-1_000)),
-            )
         }
         val vm = p.vm()
         assertIs<FazeMazani.Kopie>(vm.faze)
         vm.ulozAZkontroluj()
         val souhrn = assertIs<FazeMazani.Souhrn>(vm.faze)
-        assertEquals(Halere(9_000), souhrn.castka)
+        assertEquals(Halere(250_000), souhrn.navrh.prehled.castka)
         // nejnovější ověřený export se uloží znovu, nezakládá se
         assertEquals(listOf("zapisRocni:5"), p.j.export.volani.filter { it.startsWith("zapis") })
         assertTrue(p.j.export.volani.none { it.startsWith("zalozRocni") })
@@ -221,7 +218,7 @@ class MazaniViewModelTest {
         val vm = p.vm()
         vm.ulozAZkontroluj()
         p.j.mazani.navrhVysledek = null
-        vm.novyExport()
+        vm.ulozKopii()
         vm.tok.pokracuj()
         vm.tok.launcherSpusten()
         vm.tok.umisteniVybrano(TestoveUmisteni)
@@ -474,6 +471,79 @@ class MazaniViewModelTest {
     }
 
     /** Chyba až po zapsané transakci: rozhoduje evidence, netvrdí se „nic se nesmazalo“. */
+    @Test
+    fun neznamyVysledekNetvrdiZeSeNicNesmazalo() = testVm {
+        listOf(MazaniVysledek.Chyba("X"), MazaniVysledek.DbNedostupna(ZdraviDb.ZAVRENA)).forEach { v ->
+            val handle = SavedStateHandle()
+            val p = prostredi { j.mazani.smazVysledek = v }
+            val vm = p.vm(handle)
+            vm.ulozAZkontroluj()
+            p.j.mazani.smazaneVysledek = MazaniVysledek.DbNedostupna(ZdraviDb.ZAVRENA)
+            vm.potvrdSmazani()
+            assertEquals(FazeMazani.Nenacteno, vm.faze, "$v")
+            assertEquals(ProblemMazani.Neovereno, vm.problem, "$v")
+            assertEquals("1", handle.get<String>("mazani.maze"))
+            // evidence jde přečíst a rok v ní je nesmazaný: teprve teď „nic se nesmazalo“
+            p.j.mazani.smazaneVysledek = null
+            vm.nactiZnovu()
+            assertEquals(ProblemMazani.Prerusene, vm.problem)
+            assertNull(handle.get<String>("mazani.maze"))
+        }
+    }
+
+    @Test
+    fun zanikProcesuSNecitelnouEvidenci() = testVm {
+        val handle = SavedStateHandle(mapOf("mazani.maze" to "1"))
+        val p = prostredi { j.mazani.smazaneVysledek = MazaniVysledek.Chyba("X") }
+        val vm = p.vm(handle)
+        assertEquals(ProblemMazani.Neovereno, vm.problem)
+        assertEquals("1", handle.get<String>("mazani.maze"))
+        p.j.mazani.smazaneVysledek = null
+        p.j.mazani.smazaneRoky += smazanyRok()
+        vm.nactiZnovu()
+        assertIs<FazeMazani.Hotovo>(vm.faze)
+    }
+
+    @Test
+    fun zruseneMazaniNeuvizne() = testVm {
+        val p = prostredi { j.mazani.smazVyjimka = CancellationException("zrušeno") }
+        val vm = p.vm()
+        vm.ulozAZkontroluj()
+        vm.potvrdSmazani()
+        assertIs<FazeMazani.Kopie>(vm.faze)
+        assertEquals(ProblemMazani.Prerusene, vm.problem)
+    }
+
+    /** Zrušený výběr umístění po „novém exportu“ nezaloží při dalším pokusu další. */
+    @Test
+    fun zrusenyVyberNezakladaDalsiExport() = testVm {
+        val p = prostredi { j.mazani.navrhVysledek = MazaniVysledek.JinaVerzeFormatu }
+        val vm = p.vm()
+        vm.ulozAZkontroluj()
+        repeat(2) {
+            vm.ulozKopii()
+            vm.tok.pokracuj()
+            vm.tok.launcherSpusten()
+            vm.tok.umisteniVybrano(null)
+            assertEquals(ProblemMazani.Neulozeno, vm.problem)
+        }
+        assertEquals(1, p.j.export.volani.count { it.startsWith("zalozRocni") })
+    }
+
+    /** Důvod staršího roku nejde přečíst: neutrální věta, odmítnutí FS se netvrdí. */
+    @Test
+    fun starsiRokBezPrehledu() = testVm {
+        val p = prostredi {
+            j.export.rokyVysledek = ExportVysledek.Ok(
+                listOf(TestovaciTovarny.rokEvidence(rok = ROK - 1), TestovaciTovarny.rokEvidence(rok = ROK)),
+            )
+            j.mazani.prehledy[ROK] =
+                MazaniVysledek.Ok(prehledMazani(prekazky = setOf(PrekazkaMazani.STARSI_ROK_NEJDE)))
+            j.mazani.prehledy[ROK - 1] = MazaniVysledek.Chyba("X")
+        }
+        assertEquals(listOf(DuvodNelze.NejdrivStarsi(ROK - 1)), assertIs<FazeMazani.Nelze>(p.vm().faze).duvody)
+    }
+
     @Test
     fun chybaPoProslemMazaniUkazeHotovo() = testVm {
         val p = prostredi {

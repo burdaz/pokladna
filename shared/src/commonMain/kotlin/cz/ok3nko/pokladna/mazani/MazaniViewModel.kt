@@ -12,8 +12,6 @@ import cz.ok3nko.pokladna.core.mazani.MazaniVysledek
 import cz.ok3nko.pokladna.core.mazani.PrehledMazani
 import cz.ok3nko.pokladna.core.mazani.PrekazkaMazani
 import cz.ok3nko.pokladna.core.mazani.SmazanyRok
-import cz.ok3nko.pokladna.core.model.Halere
-import cz.ok3nko.pokladna.core.uzaverka.UzaverkaVysledek
 import cz.ok3nko.pokladna.export.BeziciExporty
 import cz.ok3nko.pokladna.export.ChybaToku
 import cz.ok3nko.pokladna.export.CilAkce
@@ -28,7 +26,6 @@ import cz.ok3nko.pokladna.jadro.NavrhRoku
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
 import cz.ok3nko.pokladna.jadro.neuspech
-import cz.ok3nko.pokladna.uzaverka.celkem
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +40,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.time.Instant
 
 private const val KLIC_MAZE = "mazani.maze"
 private const val BAJTU_V_MB = 1024L * 1024
@@ -111,6 +107,8 @@ class MazaniViewModel(
             tok.neulozeno.collect {
                 if (it) {
                     pockejNaNacteni()
+                    // export založený před zrušeným výběrem se použije znovu, ať nevzniká další
+                    (tok.posledniPrikaz as? PrikazExportu.KopiePredMazanim)?.exportId?.let { id -> exportId = id }
                     ukazProblem(ProblemMazani.Neulozeno)
                 }
             }
@@ -132,15 +130,21 @@ class MazaniViewModel(
 
     private suspend fun nacti(j: Jadro, problem: ProblemMazani? = null) {
         stav.value = MazaniUiState(rok, FazeMazani.Nacita, problem)
+        // přerušené mazání: dokud doklad nejde přečíst, netvrdí se nic a příznak zůstává
+        val maze = handle.get<String>(KLIC_MAZE) != null
         val smazane = volej { j.mazani.smazane() }
+        if (maze && smazane !is MazaniVysledek.Ok) {
+            stav.value = MazaniUiState(rok, FazeMazani.Nenacteno, ProblemMazani.Neovereno)
+            return
+        }
+        handle.remove<String>(KLIC_MAZE)
         val smazany = (smazane as? MazaniVysledek.Ok)?.hodnota?.firstOrNull { it.rok == rok }
         val roky = roky(j)
-        val prerusene = handle.remove<String>(KLIC_MAZE) != null
         if (smazany != null) {
             hotovo(smazany, roky)
             return
         }
-        val p = problem ?: ProblemMazani.Prerusene.takeIf { prerusene }
+        val p = if (maze) ProblemMazani.Prerusene else problem
         when (val v = volej { j.mazani.prehled(rok) }) {
             is MazaniVysledek.Ok -> podlePrehledu(j, v.hodnota, v.hodnota.prekazky, roky, p)
             else -> stav.value = MazaniUiState(rok, FazeMazani.Nenacteno, naProblem(v.neuspech()))
@@ -206,8 +210,16 @@ class MazaniViewModel(
     private suspend fun uvizlyStarsi(j: Jadro, nejstarsi: Int?): DuvodNelze {
         val starsi = nejstarsi?.takeIf { it < rok } ?: return DuvodNelze.NeniVEvidenci
         val prehled = (volej { j.mazani.prehled(starsi) } as? MazaniVysledek.Ok)?.hodnota
-        val odmitnute = prehled == null || PrekazkaMazani.ODMITNUTE_TRZBY in prehled.prekazky
-        return DuvodNelze.StarsiUvizl(starsi, odmitnute)
+        val prekazky = prehled?.prekazky.orEmpty()
+        // bez přečteného důvodu jen neutrální „nejdřív starší rok“, odmítnutí FS se netvrdí
+        return when {
+            PrekazkaMazani.ODMITNUTE_TRZBY in prekazky -> DuvodNelze.StarsiUvizl(starsi, odmitnute = true)
+
+            PrekazkaMazani.STORNO_K_POZDEJSIMU_PRODEJI in prekazky ->
+                DuvodNelze.StarsiUvizl(starsi, odmitnute = false)
+
+            else -> DuvodNelze.NejdrivStarsi(starsi)
+        }
     }
 
     private fun nejnovejsiOvereny(r: RokEvidence): ExportInfo? =
@@ -242,12 +254,6 @@ class MazaniViewModel(
         tok.zahaj(PrikazExportu.KopiePredMazanim(rok, exportId), CilAkce.ULOZIT, odlozeneDb)
     }
 
-    /** „Vytvořit nový export“: kopie vznikne z nově založeného exportu. */
-    fun novyExport() {
-        exportId = null
-        ulozKopii()
-    }
-
     private suspend fun prevezmiTok(s: StavToku) {
         when (s) {
             is StavToku.Hotovo -> {
@@ -272,25 +278,9 @@ class MazaniViewModel(
         uiState.first { it.faze != FazeMazani.Nacita }
     }
 
-    private suspend fun souhrn(navrh: NavrhRoku) {
-        if (navrh.prehled.rok != rok) return
-        val j = jadro() ?: return
-        val castka = castka(j)
-        stav.value = MazaniUiState(rok, FazeMazani.Souhrn(navrh, castka))
+    private fun souhrn(navrh: NavrhRoku) {
+        if (navrh.prehled.rok == rok) stav.value = MazaniUiState(rok, FazeMazani.Souhrn(navrh))
     }
-
-    /** Součet tržeb s datem v roce (po odečtení storen) z přehledu uzávěrek; jen údaj do souhrnu. */
-    private suspend fun castka(j: Jadro): Halere? = try {
-        (j.uzaverky.prehled(zacatekRoku(rok), zacatekRoku(rok + 1)) as? UzaverkaVysledek.Ok)?.hodnota?.celkem()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        logger?.w { "mazani castka vyjimka=${e::class.simpleName}" }
-        null
-    }
-
-    /** 1. 1. 00:00 v Praze je vždy zimní čas. */
-    private fun zacatekRoku(r: Int): Long = Instant.parse("$r-01-01T00:00:00+01:00").epochSeconds
 
     private suspend fun chybaKopie(chyba: ChybaToku, pouzity: Long?) {
         // id exportu založeného před chybou se použije znovu (opakování nezaloží další)
@@ -361,37 +351,49 @@ class MazaniViewModel(
         sleduj(beh, faze, j)
         val opsano = s.opsano
         aplikace.launch(hlavni) {
-            val v = overVysledek(j, volej { j.mazani.smaz(faze.navrh, opsano) })
-            beh.value = v
-            if (v is MazaniVysledek.Ok) bezici.oznamZmenu()
+            var konec: KonecMazani = KonecMazani.Neovereny
+            try {
+                konec = overVysledek(j, volej { j.mazani.smaz(faze.navrh, opsano) })
+            } finally {
+                // i zrušená korutina mazání uzavře: obrazovka „Mažu“ nesmí uvíznout
+                beh.value = konec
+                bezici.oznamZmenu()
+            }
         }
     }
 
-    /** Po nečekané chybě rozhoduje evidence: transakce mohla projít. */
-    private suspend fun overVysledek(j: Jadro, v: MazaniVysledek<SmazanyRok>): MazaniVysledek<SmazanyRok> {
-        if (v !is MazaniVysledek.Chyba && v !is MazaniVysledek.DbNedostupna) return v
+    /** Po nečekané chybě rozhoduje evidence: transakce mohla projít. Bez jejího přečtení výsledek neznáme. */
+    private suspend fun overVysledek(j: Jadro, v: MazaniVysledek<SmazanyRok>): KonecMazani {
+        if (v !is MazaniVysledek.Chyba && v !is MazaniVysledek.DbNedostupna) return KonecMazani.Vysledek(v)
         val smazane = volej { j.mazani.smazane() } as? MazaniVysledek.Ok
-        return smazane?.hodnota?.firstOrNull { it.rok == rok }?.let { MazaniVysledek.Ok(it) } ?: v
+        val doklad = smazane?.hodnota?.firstOrNull { it.rok == rok }
+        return when {
+            smazane == null -> KonecMazani.Neovereny
+            doklad != null -> KonecMazani.Vysledek(MazaniVysledek.Ok(doklad))
+            else -> KonecMazani.Vysledek(v)
+        }
     }
 
     /** Převezme výsledek; [souhrn] a [jadroBehu] chybí u obrazovky, která se jen připojila k běžícímu mazání. */
-    private fun sleduj(
-        beh: StateFlow<MazaniVysledek<SmazanyRok>?>,
-        souhrn: FazeMazani.Souhrn? = null,
-        jadroBehu: Jadro? = null,
-    ) {
+    private fun sleduj(beh: StateFlow<KonecMazani?>, souhrn: FazeMazani.Souhrn? = null, jadroBehu: Jadro? = null) {
         viewModelScope.launch(hlavni) {
-            val v = beh.filterNotNull().first()
+            val konec = beh.filterNotNull().first()
             beziciMazani.odeber(rok)
-            handle.remove<String>(KLIC_MAZE)
             val j = jadroBehu ?: jadro()
+            val v = (konec as? KonecMazani.Vysledek)?.vysledek
+            // bez výsledku zůstává KLIC_MAZE: doklad přečte až `nacti`
+            if (v != null) handle.remove<String>(KLIC_MAZE)
             when {
                 v is MazaniVysledek.Ok -> hotovo(v.hodnota, j?.let { roky(it) })
-                j == null -> stav.value = MazaniUiState(rok, FazeMazani.Nenacteno, naProblem(v.neuspech()))
+                j == null -> stav.value = MazaniUiState(rok, FazeMazani.Nenacteno, naProblemBehu(v))
+                v == null -> nacti(j)
                 else -> poNeuspechu(j, v.neuspech(), souhrn)
             }
         }
     }
+
+    private fun naProblemBehu(v: MazaniVysledek<SmazanyRok>?) =
+        v?.let { naProblem(it.neuspech()) } ?: ProblemMazani.Neovereno
 
     private suspend fun poNeuspechu(j: Jadro, v: MazaniVysledek<Nothing>, souhrn: FazeMazani.Souhrn?) {
         val problem = naProblem(v)

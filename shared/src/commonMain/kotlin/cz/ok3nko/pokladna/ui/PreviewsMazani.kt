@@ -77,25 +77,25 @@ private fun MazaniKopieUzkaPreview() = Obal(tmave = true, pismo = 1.3f) {
 @Preview(widthDp = 360, heightDp = 800)
 @Composable
 private fun MazaniSouhrnPreview() = Obal {
-    Obrazovka(MazaniUiState(2027, FazeMazani.Souhrn(navrh, Halere(123_456_700))))
+    Obrazovka(MazaniUiState(2027, FazeMazani.Souhrn(navrh)))
 }
 
 @Preview(widthDp = 320, heightDp = 640)
 @Composable
 private fun MazaniSouhrnUzkyPreview() = Obal(pismo = 1.3f) {
-    Obrazovka(MazaniUiState(2027, FazeMazani.Souhrn(navrh, null), ProblemMazani.MaloMista(24)))
+    Obrazovka(MazaniUiState(2027, FazeMazani.Souhrn(navrh), ProblemMazani.MaloMista(24)))
 }
 
 @Preview(widthDp = 360, heightDp = 800)
 @Composable
 private fun MazaniDialogPreview() = Obal {
-    Obrazovka(MazaniUiState(2027, FazeMazani.Souhrn(navrh, Halere(123_456_700)), dialog = true, opsano = "202"))
+    Obrazovka(MazaniUiState(2027, FazeMazani.Souhrn(navrh), dialog = true, opsano = "202"))
 }
 
 @Preview(widthDp = 320, heightDp = 640)
 @Composable
 private fun MazaniDialogUzkyPreview() = Obal(tmave = true, pismo = 1.3f) {
-    Obrazovka(MazaniUiState(2027, FazeMazani.Souhrn(navrh, Halere(0)), dialog = true, opsano = "2027"))
+    Obrazovka(MazaniUiState(2027, FazeMazani.Souhrn(navrh), dialog = true, opsano = "2027"))
 }
 
 @Preview(widthDp = 320, heightDp = 640)

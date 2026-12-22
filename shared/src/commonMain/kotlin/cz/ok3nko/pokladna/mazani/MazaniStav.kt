@@ -2,7 +2,6 @@ package cz.ok3nko.pokladna.mazani
 
 import cz.ok3nko.pokladna.core.mazani.PrehledMazani
 import cz.ok3nko.pokladna.core.mazani.SmazanyRok
-import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.export.ChybaToku
 import cz.ok3nko.pokladna.jadro.NavrhRoku
 
@@ -58,6 +57,9 @@ sealed interface ProblemMazani {
     /** Rok má novější ověřený export [nazev]; kopie se uloží z něj. */
     data class StarsiExport(val nazev: String) : ProblemMazani
 
+    /** Mazání běželo, ale doklad nejde přečíst: netvrdí se, že se nic nesmazalo. */
+    data object Neovereno : ProblemMazani
+
     /** Aplikace zanikla během mazání; transakce se vrátila. */
     data object Prerusene : ProblemMazani
 
@@ -80,8 +82,8 @@ sealed interface FazeMazani {
     /** Nabídka uložit čerstvou kopii (a během ukládání její průběh). */
     data class Kopie(val prehled: PrehledMazani) : FazeMazani
 
-    /** Kopie je zkontrolovaná; [castka] = tržby s datem v roce po odečtení storen, `null` = nezjištěno. */
-    data class Souhrn(val navrh: NavrhRoku, val castka: Halere?) : FazeMazani
+    /** Kopie je zkontrolovaná. */
+    data class Souhrn(val navrh: NavrhRoku) : FazeMazani
 
     data object Maze : FazeMazani
 

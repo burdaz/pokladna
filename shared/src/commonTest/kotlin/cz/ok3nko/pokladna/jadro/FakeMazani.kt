@@ -30,6 +30,12 @@ class FakeMazani : MazaniPristup {
     var smazProslo = false
     var po: () -> Unit = {}
 
+    /** Výjimka z `smaz` (i zrušení korutiny). */
+    var smazVyjimka: Throwable? = null
+
+    /** Vynucený výsledek `smazane` (nečitelná evidence). */
+    var smazaneVysledek: MazaniVysledek<List<SmazanyRok>>? = null
+
     /** Je-li nastaveno, `prehled` čeká (pomalé čtení DB). */
     var branaPrehled: CompletableDeferred<Unit>? = null
 
@@ -52,6 +58,7 @@ class FakeMazani : MazaniPristup {
     override suspend fun smaz(navrh: NavrhRoku, opsanyRok: String): MazaniVysledek<SmazanyRok> {
         volani += "smaz:$opsanyRok"
         brana?.await()
+        smazVyjimka?.let { throw it }
         val v = smazVysledek ?: MazaniVysledek.Ok(smazanyRok(navrh.prehled.rok))
         if (v is MazaniVysledek.Ok || smazProslo) {
             smazaneRoky += smazanyRok(navrh.prehled.rok)
@@ -60,5 +67,6 @@ class FakeMazani : MazaniPristup {
         return v
     }
 
-    override suspend fun smazane(): MazaniVysledek<List<SmazanyRok>> = MazaniVysledek.Ok(smazaneRoky.toList())
+    override suspend fun smazane(): MazaniVysledek<List<SmazanyRok>> =
+        smazaneVysledek ?: MazaniVysledek.Ok(smazaneRoky.toList())
 }

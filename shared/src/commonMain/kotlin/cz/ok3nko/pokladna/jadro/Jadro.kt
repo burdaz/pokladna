@@ -291,7 +291,7 @@ class JadroCore(
     override val historie: HistoriePristup = HistorieCore(core.historie, frontaUi)
     override val uzaverky: Uzaverky get() = core.uzaverky
     override val export: Export get() = core.export
-    override val mazani: MazaniPristup = if (zkusebni) MazaniVypnute else MazaniCore(core.mazani)
+    override val mazani: MazaniPristup = mazaniProUi(zkusebni, core.mazani)
     override val zaloha: Zaloha = zalohaProUi(zkusebni, core.zaloha)
     override val uctenky: UctenkyService get() = core.uctenky
 

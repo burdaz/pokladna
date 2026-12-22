@@ -10,10 +10,13 @@ import cz.ok3nko.pokladna.core.export.ExportInfo
 import cz.ok3nko.pokladna.core.export.ExportVysledek
 import cz.ok3nko.pokladna.core.export.PrekazkaUplnosti
 import cz.ok3nko.pokladna.core.export.RokEvidence
+import cz.ok3nko.pokladna.core.mazani.MazaniVysledek
+import cz.ok3nko.pokladna.core.mazani.PrekazkaMazani
 import cz.ok3nko.pokladna.core.testovani.JenProTesty
 import cz.ok3nko.pokladna.core.testovani.TestovaciTovarny
 import cz.ok3nko.pokladna.jadro.FakeJadro
 import cz.ok3nko.pokladna.jadro.FakeZdroj
+import cz.ok3nko.pokladna.jadro.prehledMazani
 import cz.ok3nko.pokladna.jadro.smazanyRok
 import cz.ok3nko.pokladna.jadro.testVm
 import cz.ok3nko.pokladna.prostredi.ZachytLogu
@@ -86,6 +89,20 @@ class ExportViewModelTest {
         s.vm.obnov()
         assertTrue(s.vm.uiState.value.karty.isEmpty())
         assertEquals(listOf(2027), s.vm.uiState.value.smazane.map { it.rok })
+    }
+
+    @Test
+    fun uvaznutiNejstarsihoRokuProMladsiKarty() = testVm {
+        val dva = arrayOf(TestovaciTovarny.rokEvidence(rok = 2027), TestovaciTovarny.rokEvidence(rok = 2028))
+        val s = sestav {
+            export.rokyVysledek = roky(*dva)
+            mazani.prehledy[2027] =
+                MazaniVysledek.Ok(prehledMazani(prekazky = setOf(PrekazkaMazani.ODMITNUTE_TRZBY)))
+        }
+        assertEquals(UvaznutiRoku.ODMITNUTE_TRZBY, s.vm.uiState.value.uvaznuti)
+        // jediný rok se na překážky neptá
+        val jeden = sestav { export.rokyVysledek = roky(dva[0]) }
+        assertTrue(jeden.j.mazani.volani.none { it.startsWith("prehled") })
     }
 
     @Test

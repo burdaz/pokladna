@@ -45,7 +45,12 @@ import cz.ok3nko.pokladna.resources.backup_progress_writing
 import cz.ok3nko.pokladna.resources.common_cancel
 import cz.ok3nko.pokladna.resources.common_continue
 import cz.ok3nko.pokladna.resources.common_try_again
+import cz.ok3nko.pokladna.resources.delete_block_oldest
+import cz.ok3nko.pokladna.resources.delete_block_oldest_stuck
+import cz.ok3nko.pokladna.resources.delete_block_oldest_stuck_refund
+import cz.ok3nko.pokladna.resources.delete_entry_blocked
 import cz.ok3nko.pokladna.resources.delete_entry_needs_copy
+import cz.ok3nko.pokladna.resources.delete_entry_unconfirmed
 import cz.ok3nko.pokladna.resources.delete_year_action
 import cz.ok3nko.pokladna.resources.delete_year_history
 import cz.ok3nko.pokladna.resources.export_action_choose
@@ -272,13 +277,19 @@ private fun LazyListScope.kartyRoku(uiState: ExportUiState, bezi: Boolean, akce:
         }
 
         else -> items(uiState.karty, key = { it.rok }) {
-            KartaRokuObsah(it, bezi, akce, nejstarsi = it.rok == uiState.karty.minOf { k -> k.rok })
+            KartaRokuObsah(it, bezi, akce, uiState.karty.minOf { k -> k.rok }, uiState.uvaznuti)
         }
     }
 }
 
 @Composable
-private fun KartaRokuObsah(karta: KartaRoku, bezi: Boolean, akce: ExportAkce, nejstarsi: Boolean) {
+private fun KartaRokuObsah(
+    karta: KartaRoku,
+    bezi: Boolean,
+    akce: ExportAkce,
+    nejstarsiRok: Int,
+    uvaznuti: UvaznutiRoku?,
+) {
     val rozmery = PokladnaTheme.rozmery
     val e = karta.evidence
     OutlinedCard(modifier = Modifier.fillMaxWidth()) {
@@ -296,8 +307,7 @@ private fun KartaRokuObsah(karta: KartaRoku, bezi: Boolean, akce: ExportAkce, ne
             }
             Prekazky(karta, akce)
             AkceKarty(karta, bezi, akce)
-            // zkouška mazání nemá (docs/48 kap. 10)
-            if (nejstarsi && !LocalZkusebni.current) VstupMazani(karta, bezi, akce)
+            VstupMazani(karta, vstupMazani(karta, nejstarsiRok, uvaznuti, LocalZkusebni.current), bezi, akce)
         }
     }
 }
@@ -399,26 +409,38 @@ private fun UlozitASdilet(text: StringResource, rok: Int, povolit: Boolean, akce
     SekundarniAkce(stringResource(Res.string.export_action_share), { akce.onSdilet(rok) }, enabled = povolit)
 }
 
-/**
- * Smazání nejstaršího ukončeného roku: tlačítko jen po ověřeném uložení (docs/48 kap. 11.1), jinak věta, co musí
- * nejdřív být. Ostatní překážky ukáže obrazovka mazání.
- */
+/** Smazání roku na kartě: tlačítko jen u nejstaršího ověřeného, jinak věta, co tomu brání (docs/48 kap. 11.1). */
 @Composable
-private fun VstupMazani(karta: KartaRoku, bezi: Boolean, akce: ExportAkce) {
-    when (karta.stav) {
-        StavRoku.Probiha -> Unit
+private fun VstupMazani(karta: KartaRoku, vstup: VstupMazaniRoku, bezi: Boolean, akce: ExportAkce) {
+    val veta = when (vstup) {
+        VstupMazaniRoku.Zadny -> null
 
-        is StavRoku.Overeno -> SekundarniAkce(
-            stringResource(Res.string.delete_year_action, karta.rok),
-            { akce.onSmazat(karta.rok) },
-            enabled = !bezi,
-        )
+        VstupMazaniRoku.Tlacitko -> {
+            SekundarniAkce(
+                stringResource(Res.string.delete_year_action, karta.rok),
+                { akce.onSmazat(karta.rok) },
+                enabled = !bezi,
+            )
+            null
+        }
 
-        else -> Text(
-            stringResource(Res.string.delete_entry_needs_copy, karta.rok),
-            style = MaterialTheme.typography.bodyMedium,
+        VstupMazaniRoku.PoOverenemExportu -> stringResource(Res.string.delete_entry_needs_copy, karta.rok)
+
+        VstupMazaniRoku.Nepotvrzene -> stringResource(Res.string.delete_entry_unconfirmed, karta.rok)
+
+        VstupMazaniRoku.BezUplnehoExportu -> stringResource(Res.string.delete_entry_blocked, karta.rok)
+
+        is VstupMazaniRoku.NejdrivStarsi -> stringResource(Res.string.delete_block_oldest, vstup.rok)
+
+        is VstupMazaniRoku.StarsiUvizl -> stringResource(
+            when (vstup.duvod) {
+                UvaznutiRoku.ODMITNUTE_TRZBY -> Res.string.delete_block_oldest_stuck
+                UvaznutiRoku.STORNO -> Res.string.delete_block_oldest_stuck_refund
+            },
+            vstup.rok,
         )
     }
+    if (veta != null) Text(veta, style = MaterialTheme.typography.bodyMedium)
 }
 
 /** Doklad o smazaných rocích (docs/48 kap. 7); zůstává i bez karet roků. */

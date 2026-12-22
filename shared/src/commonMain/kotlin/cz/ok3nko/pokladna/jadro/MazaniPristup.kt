@@ -64,3 +64,7 @@ object MazaniVypnute : MazaniPristup {
 
     override suspend fun smazane() = MazaniVysledek.Ok(emptyList<SmazanyRok>())
 }
+
+/** Mazání pro UI podle režimu: ve zkoušce [MazaniVypnute], jinak skutečné mazání `core` (docs/48 kap. 10). */
+internal fun mazaniProUi(zkusebni: Boolean, skutecne: RocniMazani): MazaniPristup =
+    if (zkusebni) MazaniVypnute else MazaniCore(skutecne)
