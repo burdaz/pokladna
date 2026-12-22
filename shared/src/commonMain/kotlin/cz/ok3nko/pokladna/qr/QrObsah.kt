@@ -99,8 +99,8 @@ import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import cz.ok3nko.pokladna.zkouska.LocalZkusebni
 import cz.ok3nko.pokladna.zkouska.MistoZkousky
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -159,7 +159,9 @@ private fun Vysledek(stav: QrUiState, akce: QrAkce, posun: ScrollState) {
     // poloha v posouvaném sloupci, známá až po rozložení
     var zacatek by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(stav.hlaska, stav.nejasny, stav.probiha) {
-        if (!stav.probiha) posun.animateScrollTo(snapshotFlow { zacatek }.filterNotNull().first())
+        // Po operaci se rezervace načítá znovu a QR se na okamžik schová. Karta se pak posune o jeho výšku, takže
+        // nestačí první poloha: posun ji sleduje, dokud se obsah nad kartou neustálí.
+        if (!stav.probiha) snapshotFlow { zacatek }.filterNotNull().collectLatest { posun.animateScrollTo(it) }
     }
     Column(
         modifier = Modifier.onPlaced { zacatek = it.positionInParent().y.roundToInt() },
