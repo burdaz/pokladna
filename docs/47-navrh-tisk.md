@@ -813,6 +813,20 @@ Kde se kód liší od kap. 4–8, platí toto:
 - **`awaitBluetooth`** (starý `BlePrinter`) zůstává do PT2b, tisk používá `StavBluetoothAndroid` nad `BluetoothManager`.
 - **Chybí do dalších PR:** odkaz na návod (12.2) a na systémový tisk po „nic nepomůže“ (PT4), přepínač BLE zápisu s odezvou v Pokročilých (PT2b).
 
+### 13.3 Upřesnění při realizaci PT3
+
+- **`StavTisku.Hotovo` a `Chyba`** nesou i vydanou účtenku (`vydana`). Obrazovka po tisku ukazuje to, co šlo na papír, stejně jako po PDF, a nouzové vydání hlásí i po přerušeném tisku.
+- **Po odstranění potíže s Bluetooth** (povolené oprávnění, zapnutý Bluetooth) a po ověření tiskárny v Nastavení se příslušná chyba zavře sama. Tisk se sám nespustí.
+- **„Zkusit znovu“** nahrazuje „Vytisknout“ jen u chyb, které může spravit nový pokus. U `LIMIT`, `PRILIS_DLOUHA`, `BT_NEPODPOROVAN` a `NEPODPOROVANO_PLATFORMOU` zůstává „Vytisknout“; `NEKOMPATIBILNI` nabízí i „Nastavit tiskárnu“.
+- **Průběh, „Zrušit“ a chyby** jsou v rolované části nad náhledem a při změně fáze se k nim obrazovka přiroluje. Spodní tlačítka jsou během tisku vypnutá.
+- **„Bude označeno KOPIE“** se neukazuje během tisku (může vyjíždět originál) ani vedle chyby, která totéž už říká.
+- **PDF a tisk téže účtenky** neběží z jedné obrazovky současně.
+- **Tiskárna se po návratu na obrazovku čte dvakrát** (hned a po 0,5 s), není-li ověřená: Nastavení › Tiskárna vrací nepotvrzené zrychlení až po svém zavření.
+- **Zkouška:** věty o vydání a o cizí úloze mají zkušební znění, i v Nastavení › Tiskárna.
+- **Vědomě ponecháno:** koncový stav se páruje podle `trzba.id`. Kdyby ho nikdo nezavřel a v témže procesu se obnovila starší záloha, mohla by nová tržba se stejným `id` ukázat starý výsledek. Na výtisk ani evidenci to vliv nemá, o KOPII rozhoduje DB.
+- **EIČ:** obnovená, ručně upravená záloha s `uctenka.eic=1` by EIČ na účtenku dostala; volbu ruší #151, které proto musí být ve stejném vydání jako tisk.
+- **Chybí do dalších PR:** „Vytisknout přes systém…“ (PT4).
+
 ## 14. Rozhodnutí (TI) – shrnutí
 
 | # | Rozhodnutí | Stav |
