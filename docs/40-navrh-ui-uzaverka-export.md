@@ -342,7 +342,7 @@ zahaj(prikaz, cil) → PotvrditUdaje ─Zrušit→ Klid
 - **Zdroj:** `export.pripominky()` při `ON_RESUME` Prodeje a po návratu z Exportu; čas z hodin `core`. Malý `PripominkaExportuViewModel` [D].
 - **Pruh** (informační, neutrální) jen bez kritické karty či pruhu (blokace fronty, tržby přes 48 h nebo opakovaný kód 8, čas, odložené a poškozené DB, chybějící klíč, klon, karta výsledku prodeje) a jen s prázdným košíkem. **Odmítnuté tržby ho neskrývají** (stav v praxi trvá, pruh by zmizel navždy). Při více rocích nejstarší rok.
 - **Obnovení** také po otevření jádra, při změně počtů fronty a po dokončení zápisu nebo potvrzení exportu.
-- **„Za 14 dní“:** během zápisu jsou akce vypnuté; po úspěchu pruh zmizí a další rok se ukáže až po dalším `ON_RESUME`; neúspěch ohlásí krátká věta v pruhu.
+- **„Za 14 dní“:** během zápisu jsou akce vypnuté; po úspěchu pruh zmizí a další rok se ukáže až po dalším `ON_RESUME`; neúspěch ohlásí krátká věta místo textu pruhu (na dalším řádku by při písmu 1,3 nebyla vidět).
   - `nepotvrzene = 0`: „Uložte export tržeb za rok {rok} mimo telefon.“ [Exportovat] → `Export(rok)` · [Za 14 dní] → `odloz(rok)`.
   - `nepotvrzene > 0`: „Úplný export roku {rok} zatím nejde: {n} tržeb bez potvrzení FS.“ [Stav EET] · [Za 14 dní].
 - **Zmizí** po `odloz`, po ověřeném uložení (`overeno`, kamkoli) nebo po „Ano“ na kartě sdílení (`potvrzeno`). Chyba `pripominky()` pruh skryje a jde jen do logu.

@@ -139,21 +139,18 @@ fun PripominkaExportuObsah(
                     Akce(stringResource(Res.string.reminder_export_action), povoleno, onExport)
                 }
             }
+            // Chyba odložení nahrazuje text: na dalším řádku by při větším písmu skončila pod okrajem nad částkou.
+            val chyba = pripominka.chybaOdlozeni
+            val zprava = if (chyba) "⚠ " + stringResource(Res.string.reminder_export_snooze_failed) else "ℹ $text"
+            val rez = if (chyba) FontWeight.Bold else null
             if (LocalDensity.current.fontScale <= FONT_VEDLE_SEBE) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("ℹ $text", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    Text(zprava, Modifier.weight(1f), fontWeight = rez, style = MaterialTheme.typography.bodySmall)
                     akce()
                 }
             } else {
-                Text("ℹ $text", style = MaterialTheme.typography.bodySmall)
+                Text(zprava, fontWeight = rez, style = MaterialTheme.typography.bodySmall)
                 FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { akce() }
-            }
-            if (pripominka.chybaOdlozeni) {
-                Text(
-                    text = "⚠ " + stringResource(Res.string.reminder_export_snooze_failed),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Bold,
-                )
             }
         }
     }
