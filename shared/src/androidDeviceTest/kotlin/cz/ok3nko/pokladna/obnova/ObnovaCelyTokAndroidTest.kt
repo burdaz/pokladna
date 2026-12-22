@@ -194,7 +194,7 @@ class ObnovaCelyTokAndroidTest {
 
     private companion object {
         const val VERZE = 1
-        const val EIC = "CZ12345678"
+        const val EIC = "CZ00000019"
         const val MS = 1000L
         const val NS_NA_MS = 1_000_000L
         const val POLL_MS = 50L
