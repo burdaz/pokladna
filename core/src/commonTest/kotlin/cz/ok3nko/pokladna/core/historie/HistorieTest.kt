@@ -342,10 +342,7 @@ class HistorieTest {
         val s = c.prodej.storno(p.id, h(600), ZpusobVraceni.HOTOVE).ok()
         val rokProdeje = c.driver.dotazString("SELECT rok FROM cislo_dokladu WHERE porad_cis = '${p.poradCis}'")
         c.zapis.zapis {
-            c.driver.exec(
-                "INSERT INTO udalost (cas, typ, detail) " +
-                    "VALUES (1, 'ROCNI_MAZANI', 'rok=$rokProdeje;trzba_max=${s.id.hodnota}')",
-            )
+            TestDb(c.driver, c.prostredi).podvrzeneMazani("rok=$rokProdeje;trzba_max=${s.id.hodnota}")
             c.driver.exec(
                 "UPDATE trzba SET puvodni_trzba_id = NULL, duvod_bez_vazby = 'PRODEJ_NEDOSTUPNY' " +
                     "WHERE id = ${s.id.hodnota}",

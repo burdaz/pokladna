@@ -147,6 +147,26 @@ class ObnovaStarsiVerzeTest {
         return a
     }
 
+    /** Zlatá záloha v1 se **skutečnou** v2 (produkční `SchemaKodu`): stráže mazání jsou nové, prodej pokračuje. */
+    @Test
+    fun zlataZalohaV1SeObnoviDoV2() = sCore { a ->
+        if (!podporovano(a)) return@sCore
+        val o = obnova(a, SchemaKodu())
+        val n = o.nahled(zlata())
+        assertEquals(1L, n.schema)
+        val v = o.obnov(n.token)
+        assertIs<ObnovaVysledek.Ok<VysledekObnovy>>(v, kodVysledku(v))
+        assertEquals(listOf("2"), dotaz(a, "PRAGMA user_version"))
+        assertEquals(listOf("z=1;na=2;snimek=zaloha"), dotaz(a, "SELECT detail FROM udalost WHERE typ = 'MIGRACE'"))
+        val r = Otevirac(a, FakeHodiny(CAS_ZALOHY)).otevri(zalozeni = Zalozeni.NEZAKLADAT)
+        val c = assertIs<OtevreniVysledek.Ok>(r).core
+        assertEquals(4L, c.driver.dotazLong("SELECT count(*) FROM trzba"))
+        val triggery = "SELECT count(*) FROM sqlite_master WHERE name IN ('udalost_rocni_mazani', 'rada_smazany_rok')"
+        assertEquals(2L, c.driver.dotazLong(triggery))
+        c.prodejPoPotvrzeni("po obnově v1")
+        c.zavri()
+    }
+
     @Test
     fun zlataZalohaV1SeObnoviDoNovejsiVerze() = sCore { a ->
         if (!podporovano(a)) return@sCore
@@ -289,7 +309,11 @@ class ObnovaStarsiVerzeTest {
             migruj(d, z)
             error("migrace selhala")
         }
-        val jineSchema = SchemaKodu(FALESNA_VERZE, otisky) { d, _, _ -> d.exec(tabulka) }
+        // skutečné kroky migrace proběhnou, falešný jen zčásti: bez vyměněného triggeru
+        val jineSchema = SchemaKodu(FALESNA_VERZE, otisky) { d, z, _ ->
+            PokladnaDb.Schema.migrate(d, z, VERZE_KODU).value
+            d.exec(tabulka)
+        }
         fun hak(krok: String): (String) -> Unit = { if (it == krok) error("pád $krok") }
         val ise = "IllegalStateException"
         val kontrola = "KontrolaZalohyException"

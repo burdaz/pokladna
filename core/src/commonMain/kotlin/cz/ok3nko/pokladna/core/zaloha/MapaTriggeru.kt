@@ -9,8 +9,8 @@ internal sealed interface RadekMapy {
 }
 
 /**
- * Tabulka triggerů schématu v1 (docs/43 kap. 2.7): každý z 87 triggerů má řádek. `MapaTriggeruTest` selže, když ve
- * schématu (čerstvá DB i `1.db`) trigger bez řádku vznikne, nebo řádek odkazuje na neexistující trigger. Nový trigger
+ * Tabulka triggerů aktuálního schématu (docs/43 kap. 2.7): každý z 89 triggerů má řádek. `MapaTriggeruTest` selže,
+ * když ve schématu trigger bez řádku vznikne, nebo řádek odkazuje na neexistující trigger. Nový trigger
  * tak nelze přidat, aniž by se rozhodlo, jak ho validátor pokryje.
  */
 internal object MapaTriggeru {
@@ -90,6 +90,7 @@ internal object MapaTriggeru {
         "rada_nemazat" to v(NEMENNOST),
         "rada_od_nuly" to p(PravidloValidatoru.RADA_BEZ_MEZER),
         "rada_po_jedne" to p(PravidloValidatoru.RADA_BEZ_MEZER),
+        "rada_smazany_rok" to p(PravidloValidatoru.ROCNI_MAZANI),
         "rada_z_prostredi" to p(PravidloValidatoru.Z_RADY),
         "rezervace_polozka_kontrola" to p(PravidloValidatoru.REZERVACE_POLOZKY),
         "rezervace_polozka_nemazat" to v(NEMENNOST),
@@ -130,6 +131,7 @@ internal object MapaTriggeru {
         "udalost_certifikat_detail" to v(DETAIL_CERT),
         "udalost_certifikat_rez" to p(PravidloValidatoru.UDALOST_CERT_REZ),
         "udalost_overeni_spojeni" to v(DETAIL_SPOJENI),
+        "udalost_rocni_mazani" to p(PravidloValidatoru.ROCNI_MAZANI),
         "udalost_typ_i" to p(PravidloValidatoru.UDALOST_TYP, PravidloValidatoru.NEVEROHODNY_CAS_ID),
         "udalost_typ_u" to p(PravidloValidatoru.UDALOST_TYP),
         "uzaverka_navaznost" to p(PravidloValidatoru.UZAVERKA_NAVAZNOST),

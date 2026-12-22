@@ -17,8 +17,8 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /** Názvy souborů exportů (docs/35 kap. 7.2); `PROD` / `TEST` podle prostředí, verze formátu v názvu. */
 object NazvyExportu {
-    fun rocni(prostredi: EetEnvironment, rok: Int, exportId: Long) =
-        "pokladna_${znacka(prostredi)}_${rok}_e${exportId}_v${Sloupec.VERZE}.csv"
+    fun rocni(prostredi: EetEnvironment, rok: Int, exportId: Long, verzeFormatu: Long = Sloupec.VERZE.toLong()) =
+        "pokladna_${znacka(prostredi)}_${rok}_e${exportId}_v$verzeFormatu.csv"
 
     /** Neúplný roční export (bez záznamu): `pokladna_<PROD|TEST>_<rok>_neuplny_v1.csv`. */
     fun rocniNeuplny(prostredi: EetEnvironment, rok: Int) =
@@ -57,6 +57,28 @@ object NazvyExportu {
 }
 
 /**
+ * Odvozená zastaralost exportu (docs/35 kap. 7.6 (a)–(c)); čte DB, volá se ve čtení nebo v zápisové transakci. Jiná
+ * verze formátu zastaralost není: po aktualizaci by se znovu připomínaly roky, které obsluha už uložila.
+ */
+internal fun PokladnaDb.zastaraly(e: Export_dat): Boolean =
+    udalostQueries.zastaralostExportu(e.udalost_max).executeAsOne() ||
+        ciselnaRadaQueries.pocetCiselRoku(e.rok).executeAsOne() != e.pocet_cisel ||
+        trzbaQueries.pocetTrzebRoku(e.rok).executeAsOne() != e.pocet_trzeb ||
+        trzbaQueries.maxIdRoku(e.rok).executeAsOne() > e.trzba_max
+
+/** Rok z prvních dvou číslic čísla dokladu `RR…` (2026–2099). */
+private const val ROK_ZAKLAD = 2000
+
+/**
+ * Rok [rok] má QR, o které obsluha ještě nerozhodla: zaplacená před restartem řady, nebo zaplacená před restartem
+ * a propadlá obnovou (`obnova.zaplacene_qr`; rok je v čísle `RR…`).
+ */
+internal fun PokladnaDb.nevyrizenaQr(rok: Int): Boolean =
+    ciselnaRadaQueries.qrCekajiciVRoce(rok.toLong()).executeAsList().isNotEmpty() ||
+        ZaplacenaQr.parsuj(konfiguraceQueries.nastaveni(ZaplacenaQr.KLIC).executeAsOneOrNull())
+            .any { ROK_ZAKLAD + it.poradCis.substring(0, 2).toInt() == rok }
+
+/**
  * Implementace [Export] nad DB (docs/35 kap. 7). Zápisové labely `exportQueries` (`vlozit`, `doplnitOtisk`, `potvrdit`,
  * `overit`) jen tady (Z20). Čtení běží po stránkách přes dispečer zápisů a bránu ([CteniDb]), ne v jedné dlouhé
  * transakci; konzistenci drží meze snímku (`trzba_max`, `udalost_max`, `rowid`) a konečnost čtených řádků (kap. 7.6).
@@ -65,8 +87,11 @@ object NazvyExportu {
 internal class ExportDb(private val core: PokladnaCore) :
     Export,
     CteniDb {
-    override suspend fun <T> cti(blok: PokladnaDb.() -> T): T =
-        withContext(core.zapis.dispatcher) { core.brana.operace { core.brana.hlidej { core.db.blok() } } }
+    override suspend fun <T> cti(blok: PokladnaDb.() -> T): T {
+        val v = withContext(core.zapis.dispatcher) { core.brana.operace { core.brana.hlidej { core.db.blok() } } }
+        poCteni?.invoke()
+        return v
+    }
 
     // --- přehled ---
 
@@ -129,6 +154,8 @@ internal class ExportDb(private val core: PokladnaCore) :
         if (core.rezim == RezimDb.JEN_OVERENI) return@osetri ExportVysledek.JenOvereni
         val e = cti { exportQueries.podleId(id).executeAsOneOrNull() } ?: return@osetri ExportVysledek.Neexistuje
         if (cti { zastaraly(e) }) return@osetri ExportVysledek.Zastaraly
+        // generátor píše jen svou verzi formátu; záznam dřívější verze by nikdy nedal týž otisk (docs/48 kap. 5)
+        if (e.verze_formatu != Sloupec.VERZE.toLong()) return@osetri ExportVysledek.JinaVerzeFormatu
         val rok = e.rok.toInt()
         val rozsah = RozsahExportu(
             rokOd = rok,
@@ -290,11 +317,15 @@ internal class ExportDb(private val core: PokladnaCore) :
     }
 
     private suspend fun zapisBezZaznamu(rozsah: RozsahExportu, cil: CilExportu): ExportVysledek<Unit> {
-        val g = when (val v = generuj(rozsah)) {
-            is ExportVysledek.Ok -> v.hodnota
-            else -> return v.bezHodnoty()
+        val v = generuj(rozsah)
+        // čte se po stránkách: smazání roku mezi nimi by dalo soubor s částí dat, který vypadá v pořádku
+        val zastaraly = cti { udalostQueries.zastaralostExportu(rozsah.udalostMax).executeAsOne() }
+        return when {
+            zastaraly -> ExportVysledek.Zastaraly
+            v !is ExportVysledek.Ok -> v.bezHodnoty()
+            zapisDoCile(v.hodnota.bajty, cil) -> ExportVysledek.Ok(Unit)
+            else -> ExportVysledek.ChybaZapisu
         }
-        return if (zapisDoCile(g.bajty, cil)) ExportVysledek.Ok(Unit) else ExportVysledek.ChybaZapisu
     }
 
     // --- pomocné ---
@@ -304,6 +335,9 @@ internal class ExportDb(private val core: PokladnaCore) :
 
     /** Jen pro testy: běží po první kontrole zastaralosti a před zápisovou transakcí `potvrd` / `overUlozeny`. */
     internal var predZapisem: (suspend () -> Unit)? = null
+
+    /** Jen pro testy: běží po každém čtení DB (mezi stránkami), mimo dispečer zápisů. */
+    internal var poCteni: (suspend () -> Unit)? = null
 
     private class Snimek(val trzbaMax: Long, val udalostMax: Long, val ridMax: Long)
 
@@ -355,25 +389,11 @@ internal class ExportDb(private val core: PokladnaCore) :
     private suspend fun generuj(rozsah: RozsahExportu): ExportVysledek<Vygenerovano> =
         withContext(Dispatchers.Default) { ExportGenerator(this@ExportDb, rozsah, limitBajtu).generuj() }
 
-    /** Odvozená zastaralost (kap. 7.6 (a)–(c)); čte DB, volá se v [cti] nebo v zápisové transakci. */
-    private fun PokladnaDb.zastaraly(e: Export_dat): Boolean =
-        udalostQueries.zastaralostExportu(e.udalost_max).executeAsOne() ||
-            ciselnaRadaQueries.pocetCiselRoku(e.rok).executeAsOne() != e.pocet_cisel ||
-            trzbaQueries.pocetTrzebRoku(e.rok).executeAsOne() != e.pocet_trzeb ||
-            trzbaQueries.maxIdRoku(e.rok).executeAsOne() > e.trzba_max
-
     private fun PokladnaDb.prekazky(rok: Int, aktualniRok: Int, nepotvrzene: Long): Set<PrekazkaUplnosti> = buildSet {
         if (rok >= aktualniRok) add(PrekazkaUplnosti.ROK_NEUKONCEN)
         if (nepotvrzene > 0) add(PrekazkaUplnosti.NEPOTVRZENE_TRZBY)
         if (ciselnaRadaQueries.rezervovanoVRoce(rok.toLong()).executeAsOne()) add(PrekazkaUplnosti.OTEVRENA_REZERVACE)
-        if (ciselnaRadaQueries.qrCekajiciVRoce(rok.toLong()).executeAsList().isNotEmpty()) {
-            add(PrekazkaUplnosti.NEVYRIZENA_QR)
-        }
-        // QR zaplacená před restartem řady a propadlá obnovou (`obnova.zaplacene_qr`): rok je v čísle `RR…`
-        val zaplacene = ZaplacenaQr.parsuj(konfiguraceQueries.nastaveni(ZaplacenaQr.KLIC).executeAsOneOrNull())
-        if (zaplacene.any { ROK_ZAKLAD + it.poradCis.substring(0, 2).toInt() == rok }) {
-            add(PrekazkaUplnosti.NEVYRIZENA_QR)
-        }
+        if (nevyrizenaQr(rok)) add(PrekazkaUplnosti.NEVYRIZENA_QR)
     }
 
     private fun info(e: Export_dat, zastaraly: Boolean) = ExportInfo(
@@ -384,7 +404,7 @@ internal class ExportDb(private val core: PokladnaCore) :
         overeno = e.overeno,
         otisk = e.otisk_sha256,
         zastaraly = zastaraly,
-        nazevSouboru = NazvyExportu.rocni(core.prostredi, e.rok.toInt(), e.id),
+        nazevSouboru = NazvyExportu.rocni(core.prostredi, e.rok.toInt(), e.id, e.verze_formatu),
         pocetTrzeb = e.pocet_trzeb.toInt(),
         pocetCisel = e.pocet_cisel.toInt(),
     )
@@ -414,8 +434,6 @@ internal class ExportDb(private val core: PokladnaCore) :
         private const val CHUNK = 64 * 1024
         internal const val KLIC_PRIPOMINKY = "pripominka_exportu."
 
-        /** Rok z prvních dvou číslic čísla dokladu `RR…` (2026–2099). */
-        private const val ROK_ZAKLAD = 2000
         private const val ODLOZENI_PRIPOMINKY_S = 14 * 86_400L
 
         /** 1. 1. [rok] 00:00 v Praze (leden = SEČ, UTC+1), epoch s. */

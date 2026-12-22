@@ -3,8 +3,10 @@
 #   vymenitelny<TAB>objekt<TAB>důvod                      – objekt, který smí .sqm vyměnit (jinak DROP nikdy);
 #   cesta/k/souboru.sqm<TAB>objekt<TAB>důvod<TAB>review   – v tomto .sqm DROP objektu s CREATE téhož typu a názvu.
 # Evidence se nepřestavuje (jen ADD COLUMN, Q3 A). Nevyměnitelné jsou zejména trzba_data_nemenna (neměnnost Dat),
-# trzba_potvrzeni a trzba_potvrzeni_podpis (pojistka B-2, Q-d A, autor 15. 12. 2026), trzba_vznik, trzba_nemazat
-# a ostatní stráže evidence – řádek .sqm pro ně kontrola odmítne jako chybný seznam.
+# trzba_potvrzeni a trzba_potvrzeni_podpis (pojistka B-2, Q-d A, autor 15. 12. 2026), trzba_vznik, udalost_rocni_mazani
+# (oprávnění mazat) a ostatní stráže evidence – řádek .sqm pro ně kontrola odmítne jako chybný seznam.
+# Čtyři stráže mazání (trzba_nemazat, rezervace_qr_nemazat, cislo_nemazat, rada_nemazat) autor povolil vyměnit kvůli
+# ročnímu mazání (docs/48 Q2 A); každá další jejich změna potřebuje nový řádek pro svou .sqm a review.
 #
 # Vyměnitelné objekty (O11 [F2], docs/28 kap. 3.3; schémový PR před zmrazením v1): výčty a konzistence, které se mění,
 # nejsou v CHECK tabulek evidence, ale v triggerech (dvojice _i/_u se vyměňují spolu, fail-closed NOT IN).
@@ -26,3 +28,11 @@ vymenitelny	uzaverka_navaznost	docs/35 kap. 3.5: navázání a horní mez uzáv�
 vymenitelny	export_dat_vznik	docs/35 kap. 3.6: podmínky úplného ročního exportu (počty, stavy, QRC)
 vymenitelny	vydana_uctenka_popis_prvni	docs/35 kap. 3.4: popis sortimentu jen u prvního vydání
 vymenitelny	vydana_uctenka_popis_povinny	docs/35 kap. 3.4: popis povinný u tržby bez položek
+vymenitelny	trzba_nemazat	roční mazání, schválil autor 22. 12. 2026 (docs/48 Q2 A)
+vymenitelny	rezervace_qr_nemazat	roční mazání, schválil autor 22. 12. 2026 (docs/48 Q2 A)
+vymenitelny	cislo_nemazat	roční mazání, schválil autor 22. 12. 2026 (docs/48 Q2 A)
+vymenitelny	rada_nemazat	roční mazání, schválil autor 22. 12. 2026 (docs/48 Q2 A)
+core/src/commonMain/sqldelight/migrations/1.sqm	trzba_nemazat	stráž s výjimkou pro roční mazání, schválil autor 22. 12. 2026 (docs/48 Q2 A)	review
+core/src/commonMain/sqldelight/migrations/1.sqm	rezervace_qr_nemazat	stráž s výjimkou pro roční mazání, schválil autor 22. 12. 2026 (docs/48 Q2 A)	review
+core/src/commonMain/sqldelight/migrations/1.sqm	cislo_nemazat	stráž s výjimkou pro roční mazání, schválil autor 22. 12. 2026 (docs/48 Q2 A)	review
+core/src/commonMain/sqldelight/migrations/1.sqm	rada_nemazat	stráž s výjimkou pro roční mazání, schválil autor 22. 12. 2026 (docs/48 Q2 A)	review

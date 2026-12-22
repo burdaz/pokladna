@@ -39,7 +39,7 @@ class OtiskSchematuTest {
             val klice = OtiskSchematu.spocti(d).keys
             // `sqlite_sequence` a autoindexy (`sql IS NULL`) jsou deterministické a do otisku patří
             val interni = klice.filter { it.split(':')[1].startsWith("sqlite_") }.toSet()
-            assertEquals(ZLATY_SEZNAM_V1.toSet(), klice - interni)
+            assertEquals(ZLATY_SEZNAM.toSet(), klice - interni)
             val sekvence = "table:sqlite_sequence:sqlite_sequence"
             assertTrue(interni.all { it == sekvence || "index:sqlite_autoindex_" in it }, "$interni")
         }
@@ -98,7 +98,7 @@ class OtiskSchematuTest {
         otevriDb(platforma.tovarna(adresar), parametry()).pouzij { d ->
             val n = assertNotNull(OtiskSchematu.over(d, 99, OTISKY))
             assertEquals(OtiskSchematu.spocti(d).keys.sorted(), n.navic)
-            assertTrue(n.navic.containsAll(ZLATY_SEZNAM_V1))
+            assertTrue(n.navic.containsAll(ZLATY_SEZNAM))
         }
     }
 

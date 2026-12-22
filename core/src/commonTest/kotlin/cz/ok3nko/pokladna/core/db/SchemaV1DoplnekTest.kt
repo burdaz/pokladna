@@ -32,8 +32,7 @@ class SchemaV1DoplnekTest {
     private fun TestDb.stav(id: Long) = d.dotazString("SELECT stav_eet FROM trzba WHERE id = $id")
 
     /** Audit ročního mazání (oprávnění N11): 'rok=<Y>;trzba_max=<max id tržby>'. */
-    private fun TestDb.rocniMazani(rok: Int) =
-        db.udalostQueries.zapsat(cas, TypUdalosti.ROCNI_MAZANI, "rok=$rok;trzba_max=${maxId("trzba")}")
+    private fun TestDb.rocniMazani(rok: Int) = podvrzeneMazani("rok=$rok;trzba_max=${maxId("trzba")}")
 
     /** Storno s vazbou na [prodej] a s jeho číslem v puvodni_porad_cis (předpoklad N11). */
     private fun TestDb.stornoSCislem(prodej: Long, castka: Long = -10, rok: Int = ROK): Long {
@@ -250,11 +249,11 @@ class SchemaV1DoplnekTest {
             "rok=$STARSI$m ",
             "rok=$STARSI;TRZBA_MAX=${t.maxId("trzba")}",
         )) {
-            t.db.udalostQueries.zapsat(t.cas, TypUdalosti.ROCNI_MAZANI, detail)
+            t.podvrzeneMazani(detail)
             t.odmitneSql(nemenna, "UPDATE trzba SET $prevod WHERE id = $s", "trzba")
         }
         // audit bez detailu
-        t.db.udalostQueries.zapsat(t.cas, TypUdalosti.ROCNI_MAZANI, null)
+        t.podvrzeneMazani(null)
         t.odmitneSql(nemenna, "UPDATE trzba SET $prevod WHERE id = $s", "trzba")
 
         // storno ze staršího roku než prodej (cs.rok < cp.rok) ani s auditem roku prodeje

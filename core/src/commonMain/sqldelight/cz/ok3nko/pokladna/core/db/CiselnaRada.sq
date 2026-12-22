@@ -2,9 +2,9 @@ import cz.ok3nko.pokladna.core.model.DuvodPropadnuti;
 import cz.ok3nko.pokladna.core.model.StavCisla;
 import cz.ok3nko.pokladna.core.model.UcelCisla;
 
--- Číselná řada RRZNNNNNNN (docs/16 kap. 4.3, 6; R8). Evidence: ve fázi 2 se nemaže vůbec (D1, Q1 a);
--- roční mazání s exportem přidá fáze 4 změnou .sq. Pořadí ročního mazání (fáze 4):
--- rezervace_polozka → rezervace_qr → trzba → cislo_dokladu → ciselna_rada.
+-- Číselná řada RRZNNNNNNN (docs/16 kap. 4.3, 6; R8). Evidence: maže se jen celý ukončený rok s ověřeným exportem
+-- (roční mazání, v2, docs/48) v pořadí: audit 'rok=…' → rezervace_qr (kaskádou rezervace_polozka) → trzba →
+-- cislo_dokladu → audit 'hotovo;…' → ciselna_rada.
 
 CREATE TABLE ciselna_rada (
   rok INTEGER NOT NULL CHECK (rok BETWEEN 2026 AND 2099),
@@ -26,9 +26,21 @@ CREATE TRIGGER rada_z_prostredi BEFORE INSERT ON ciselna_rada
 WHEN NOT EXISTS (SELECT 1 FROM db_info WHERE id = 1 AND (prostredi = 'PLAYGROUND') = (new.zarizeni = 0))
 BEGIN SELECT RAISE(ABORT, 'rada neodpovida prostredi'); END;
 
--- D1: bez výjimky pro starší roky (uzavírá REPLACE i chybu max(rok), N12)
+-- v2 (docs/48 kap. 3.2): řadu jde smazat jen hned po auditu ROCNI_MAZANI 'hotovo' téhož roku (konce řad jsou už
+-- zapsané) a s ověřeným exportem roku. Nevyměnitelný, smí se jen zpřísnit novým triggerem.
 CREATE TRIGGER rada_nemazat BEFORE DELETE ON ciselna_rada
+WHEN NOT coalesce(
+  EXISTS (SELECT 1 FROM udalost u WHERE u.id = (SELECT max(id) FROM udalost) AND u.typ = 'ROCNI_MAZANI'
+          AND substr(u.detail, 1, 16) = 'hotovo;rok=' || old.rok || ';')
+  AND EXISTS (SELECT 1 FROM export_dat e WHERE e.rok = old.rok AND e.overeno IS NOT NULL), 0)
 BEGIN SELECT RAISE(ABORT, 'radu nelze smazat'); END;
+
+-- v2 (docs/48 kap. 3.2): číslo smazaného roku nevznikne znovu. Maže se vzestupně, proto >= (nesmí vzniknout ani
+-- starší rok). Nevyměnitelný.
+CREATE TRIGGER rada_smazany_rok BEFORE INSERT ON ciselna_rada
+WHEN EXISTS (SELECT 1 FROM udalost WHERE typ = 'ROCNI_MAZANI' AND substr(detail, 1, 11) = 'hotovo;rok='
+             AND CAST(substr(detail, 12, 4) AS INTEGER) >= new.rok)
+BEGIN SELECT RAISE(ABORT, 'rok byl smazan'); END;
 
 CREATE TABLE cislo_dokladu (
   porad_cis TEXT NOT NULL PRIMARY KEY,
@@ -68,8 +80,13 @@ CREATE TRIGGER cislo_konecny_stav BEFORE UPDATE OF stav, uzavren, duvod_propadnu
 WHEN old.stav IS NOT 'REZERVOVANO'
 BEGIN SELECT RAISE(ABORT, 'cislo dokladu je uzavrene'); END;
 
--- D1: bez výjimky (ani REZERVOVANO, ani starší rok)
+-- v2 (docs/48 kap. 3.2): číslo jde smazat jen hned po auditu ROCNI_MAZANI 'rok=<Y>;trzba_max=<n>' roku čísla, nikdy
+-- REZERVOVANO ani nejvyšší rowid (snímek idC, docs/25 kap. 4.5). Nevyměnitelný.
 CREATE TRIGGER cislo_nemazat BEFORE DELETE ON cislo_dokladu
+WHEN NOT coalesce(old.stav IS NOT 'REZERVOVANO'
+  AND old.porad_cis IS NOT (SELECT porad_cis FROM cislo_dokladu WHERE rowid = (SELECT max(rowid) FROM cislo_dokladu))
+  AND EXISTS (SELECT 1 FROM udalost u WHERE u.id = (SELECT max(id) FROM udalost) AND u.typ = 'ROCNI_MAZANI'
+              AND substr(u.detail, 1, 19) = 'rok=' || old.rok || ';trzba_max='), 0)
 BEGIN SELECT RAISE(ABORT, 'cislo nelze smazat'); END;
 
 -- QR rezervace (R-c, N3): castka_qr = částka v QR (jen část převodem), celkem = celá tržba
@@ -89,8 +106,12 @@ BEGIN SELECT RAISE(ABORT, 'rezervace jen k rezervovanemu cislu QR'); END;
 CREATE TRIGGER rezervace_qr_nemenna BEFORE UPDATE ON rezervace_qr
 BEGIN SELECT RAISE(ABORT, 'rezervace je nemenna'); END;
 
--- D1
+-- v2 (docs/48 kap. 3.2): jen hned po auditu ROCNI_MAZANI roku čísla a jen k uzavřenému číslu. Nevyměnitelný.
 CREATE TRIGGER rezervace_qr_nemazat BEFORE DELETE ON rezervace_qr
+WHEN NOT coalesce(EXISTS (
+  SELECT 1 FROM cislo_dokladu c JOIN udalost u ON u.id = (SELECT max(id) FROM udalost)
+  WHERE c.porad_cis = old.porad_cis AND c.stav IS NOT 'REZERVOVANO' AND u.typ = 'ROCNI_MAZANI'
+    AND substr(u.detail, 1, 19) = 'rok=' || c.rok || ';trzba_max='), 0)
 BEGIN SELECT RAISE(ABORT, 'rezervaci nelze smazat'); END;
 
 CREATE TABLE rezervace_polozka (
@@ -376,3 +397,13 @@ SELECT count(*) FROM cislo_dokladu WHERE stav = 'PROPADLO' AND uzavren >= :od AN
 -- Přehled za období (docs/35 kap. 6.1)
 pocetPropadlychVObdobi:
 SELECT count(*) FROM cislo_dokladu WHERE stav = 'PROPADLO' AND uzavren >= :od AND uzavren < :doExkl;
+
+-- Roční mazání (docs/48 kap. 8): volá jen mazani/, v pořadí rezervace → tržby (Trzba.sq) → čísla → audit → řady
+smazatRezervaceMazani:
+DELETE FROM rezervace_qr WHERE porad_cis IN (SELECT c.porad_cis FROM cislo_dokladu c WHERE c.rok = :rok);
+
+smazatCislaMazani:
+DELETE FROM cislo_dokladu WHERE rok = :rok;
+
+smazatRadyMazani:
+DELETE FROM ciselna_rada WHERE rok = :rok;

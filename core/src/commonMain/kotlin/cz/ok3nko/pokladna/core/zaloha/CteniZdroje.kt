@@ -56,6 +56,12 @@ internal enum class PravidloValidatoru(val kod: String) {
     STORNO_TVAR("storno_tvar"),
     UDALOST_CERT_REZ("udalost_cert_rez"),
     QR_RESTART_VAZBA("qr_restart_vazba"),
+    ROCNI_MAZANI("rocni_mazani"),
+}
+
+/** Záznam `ROCNI_MAZANI` ze zálohy (docs/48 kap. 3.2). */
+internal class AuditMazaniZdroje(val id: Long, val cas: Long, val detail: String) {
+    override fun toString(): String = "AuditMazaniZdroje($id)"
 }
 
 /** Řádek `trzba` pro znovusestavení Dat (kap. 2.7); hodnoty prošly pravidly `typeof_*`. */
@@ -356,8 +362,7 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
 
             PravidloValidatoru.TRZBA_ID -> c.dotaz("SELECT count(*) FROM trzba WHERE id < 1")
 
-            // Roční mazání tržeb (docs/35 PR D) dnes neexistuje; až vznikne, musí toto pravidlo (číslo bez tržby)
-            // i `neverohodny_cas_id` (idT nad max(id)) upravit spolu se zlatou zálohou (docs/43 kap. 7, R13).
+            // platí i po ročním mazání: tržby se mažou s čísly, nejvyšší id zůstává (docs/48 kap. 2 bod 3 a 4)
             PravidloValidatoru.CISLO_BEZ_TRZBY -> c.dotaz(
                 "SELECT count(*) FROM cislo_dokladu c WHERE c.stav = 'POUZITO' " +
                     "AND NOT EXISTS (SELECT 1 FROM trzba t WHERE t.porad_cis = c.porad_cis)",
@@ -537,38 +542,47 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
     /**
      * Audit QR po restartu řady: každý záznam tohoto typu má jeden ze tří tvarů s vazbou na čísla a nejvýš jeden závěr
      * (`porad=…;puvodni=…` nebo `odmitnuto;…`) na původní číslo. Dotaz je bez typu (strana po `id`); typ porovnává
-     * Kotlin s [KOD_TYPU_QR_RESTART]. Vrací počet porušení.
+     * Kotlin s [KOD_TYPU_QR_RESTART]. U čísel s rokem do posledního smazaného roku ([smazanyRok]) se existence
+     * nevyžaduje (docs/48 kap. 4.2), tvar a jediný závěr ano. Vrací počet porušení.
      */
     private fun qrRestartPorusena(): Long {
         var vadne = 0L
         val zavery = HashMap<String, Int>()
         var po = 0L
-        val nula = 0L // druhý parametr dotazu je jen formální (kontrola SQL Z14a: parametry jen identifikátory)
+        val smazany = smazanyRok()
         do {
             val strana = c.dotaz(
-                "SELECT u.id, u.typ, substr(u.detail, 1, 40), coalesce(" +
+                "WITH lim(smazany) AS (SELECT CAST(? AS INTEGER)) " +
+                    // length(), substr() i GLOB končí na NUL: délka v bajtech odmítne text za ním
+                    "SELECT u.id, u.typ, substr(u.detail, 1, 40), coalesce(" +
+                    "length(CAST(u.detail AS BLOB)) = length(u.detail) AND (" +
                     // zaplaceno;porad=<10 číslic>: číslo existuje a je QR
                     "(length(u.detail) = 26 AND u.detail GLOB 'zaplaceno;porad=' || '[0-9][0-9][0-9][0-9][0-9]" +
-                    "[0-9][0-9][0-9][0-9][0-9]' AND EXISTS (SELECT 1 FROM cislo_dokladu c " +
-                    "WHERE c.porad_cis = substr(u.detail, 17) AND c.ucel = 'QR')) " +
+                    "[0-9][0-9][0-9][0-9][0-9]' " +
+                    "AND (2000 + CAST(substr(u.detail, 17, 2) AS INTEGER) <= (SELECT smazany FROM lim) " +
+                    "OR EXISTS (SELECT 1 FROM cislo_dokladu c " +
+                    "WHERE c.porad_cis = substr(u.detail, 17) AND c.ucel = 'QR'))) " +
                     // porad=<10>;puvodni=<10>: porad je POUZITO s tržbou, puvodni je propadlé QR (NEDOKONCENO)
                     "OR (length(u.detail) = 35 AND u.detail GLOB 'porad=' || '[0-9][0-9][0-9][0-9][0-9]" +
                     "[0-9][0-9][0-9][0-9][0-9]' || ';puvodni=' || " +
                     "'[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]' " +
-                    "AND EXISTS (SELECT 1 FROM cislo_dokladu c WHERE c.porad_cis = substr(u.detail, 7, 10) " +
+                    "AND (2000 + CAST(substr(u.detail, 7, 2) AS INTEGER) <= (SELECT smazany FROM lim) " +
+                    "OR (EXISTS (SELECT 1 FROM cislo_dokladu c WHERE c.porad_cis = substr(u.detail, 7, 10) " +
                     "AND c.stav = 'POUZITO') " +
-                    "AND EXISTS (SELECT 1 FROM trzba t WHERE t.porad_cis = substr(u.detail, 7, 10)) " +
-                    "AND EXISTS (SELECT 1 FROM cislo_dokladu c WHERE c.porad_cis = substr(u.detail, -10) " +
-                    "AND c.ucel = 'QR' AND c.stav = 'PROPADLO' AND c.duvod_propadnuti = 'NEDOKONCENO')) " +
+                    "AND EXISTS (SELECT 1 FROM trzba t WHERE t.porad_cis = substr(u.detail, 7, 10)))) " +
+                    "AND (2000 + CAST(substr(u.detail, -10, 2) AS INTEGER) <= (SELECT smazany FROM lim) " +
+                    "OR EXISTS (SELECT 1 FROM cislo_dokladu c WHERE c.porad_cis = substr(u.detail, -10) " +
+                    "AND c.ucel = 'QR' AND c.stav = 'PROPADLO' AND c.duvod_propadnuti = 'NEDOKONCENO'))) " +
                     // odmitnuto;puvodni=<10>
                     "OR (length(u.detail) = 28 AND u.detail GLOB 'odmitnuto;puvodni=' || '[0-9][0-9][0-9][0-9][0-9]" +
-                    "[0-9][0-9][0-9][0-9][0-9]' AND EXISTS (SELECT 1 FROM cislo_dokladu c " +
+                    "[0-9][0-9][0-9][0-9][0-9]' " +
+                    "AND (2000 + CAST(substr(u.detail, -10, 2) AS INTEGER) <= (SELECT smazany FROM lim) " +
+                    "OR EXISTS (SELECT 1 FROM cislo_dokladu c " +
                     "WHERE c.porad_cis = substr(u.detail, -10) AND c.ucel = 'QR' AND c.stav = 'PROPADLO' " +
-                    "AND c.duvod_propadnuti = 'NEDOKONCENO')), 0) " +
-                    "FROM udalost u WHERE u.id > CAST(? AS INTEGER) AND CAST(? AS INTEGER) = 0 " +
-                    "ORDER BY u.id LIMIT 2000",
+                    "AND c.duvod_propadnuti = 'NEDOKONCENO')))), 0) " +
+                    "FROM udalost u WHERE u.id > CAST(? AS INTEGER) ORDER BY u.id LIMIT 2000",
+                smazany,
                 po,
-                nula,
             )
             for (r in strana) {
                 val (id, typ, kratky) = r
@@ -584,6 +598,44 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
         } while (strana.isNotEmpty())
         return vadne + zavery.values.count { it > 1 }
     }
+
+    /** Poslední rok smazaný podle auditu zdroje (0 = nemazalo se); platnost auditu ověřuje `ROCNI_MAZANI`. */
+    private fun smazanyRok(): Long = c.dotaz(
+        "SELECT coalesce(max(CAST(substr(detail, 12, 4) AS INTEGER)), 0) FROM udalost " +
+            "WHERE typ = 'ROCNI_MAZANI' AND substr(detail, 1, 11) = 'hotovo;rok='",
+    ).single().single()!!.toLong()
+
+    /** Audity ročního mazání podle `id`; `null` = nečitelné, příliš dlouhé nebo víc než 200. */
+    fun audityMazani(): List<AuditMazaniZdroje>? {
+        val r = c.dotaz(
+            "SELECT id, cas, substr(detail, 1, 200), coalesce(typeof(detail) = 'text' AND length(detail) <= 200 " +
+                "AND length(CAST(detail AS BLOB)) = length(detail), 0) " +
+                "FROM udalost WHERE typ = 'ROCNI_MAZANI' ORDER BY id LIMIT 201",
+        )
+        if (r.size > MAX_AUDITU_MAZANI || r.any { it.last() != "1" }) return null
+        return r.map { v ->
+            val (id, cas, detail) = v
+            AuditMazaniZdroje(id!!.toLong(), cas!!.toLong(), detail!!)
+        }
+    }
+
+    /**
+     * Stav evidence po smazání roků do [rok] (docs/48 kap. 4.2, body 5 a 6): žádná řada ani číslo s rokem ≤ [rok],
+     * existuje řada s vyšším rokem a FS přijala tržbu pozdějšího roku s `dat_prij` ≥ [od] (začátek roku po [rok]);
+     * v ostrém prostředí s ověřeným podpisem.
+     */
+    fun poMazaniSedi(rok: Long, od: Long): Boolean = c.dotaz(
+        "WITH lim(rok, od) AS (SELECT CAST(? AS INTEGER), CAST(? AS INTEGER)) SELECT coalesce(" +
+            "NOT EXISTS (SELECT 1 FROM ciselna_rada r, lim WHERE r.rok <= lim.rok) " +
+            "AND NOT EXISTS (SELECT 1 FROM cislo_dokladu c, lim WHERE c.rok <= lim.rok) " +
+            "AND EXISTS (SELECT 1 FROM ciselna_rada r, lim WHERE r.rok > lim.rok) " +
+            "AND EXISTS (SELECT 1 FROM lim, pokus_odeslani p JOIN trzba t ON t.id = p.trzba_id " +
+            "JOIN cislo_dokladu c ON c.porad_cis = t.porad_cis " +
+            "WHERE p.stav = 'PRIJATO' AND c.rok > lim.rok AND p.dat_prij >= lim.od " +
+            "AND (p.podpis_overen IS 1 OR (SELECT prostredi FROM db_info WHERE id = 1) = 'PLAYGROUND')), 0)",
+        rok,
+        od,
+    ).single().single() == "1"
 
     /** Různé důvody propadnutí čísel (nejvýš 20); `null` = nečitelné. */
     fun duvodyPropadnuti(): List<String>? = c.dotaz(
@@ -692,8 +744,11 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
     }
 
     companion object {
-        /** Nejvýš tolik objektů schématu (dnes 18 tabulek, 16 indexů, 87 triggerů a automatické indexy). */
+        /** Nejvýš tolik objektů schématu (dnes 18 tabulek, 16 indexů, 89 triggerů a automatické indexy). */
         const val MAX_OBJEKTU = 500
+
+        /** Nejvýš tolik auditů ročního mazání (dva na rok, roky 2026–2099). */
+        private const val MAX_AUDITU_MAZANI = 200
 
         /** Velikost stránky čtení tržeb (rozsah id). */
         const val STRANKA = 2_000L

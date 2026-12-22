@@ -475,6 +475,13 @@ internal class FrontaEet(
         )
     }
 
+    /** Blokace čtené v probíhající transakci: roční mazání je porovná před a po (docs/48 kap. 2 bod 11). Jen čtení. */
+    internal fun PokladnaDb.blokaceVTransakci(ted: Long): StavBlokaci {
+        val datPrij = pokusQueries.datPrijOvereny(VypocetCasu.MEZ_DB_S).executeAsOneOrNull()?.dat_prij
+        val ref = Lhuty.tedRef(ted, casFs(), datPrij)
+        return VyhodnoceniBlokaci.vyhodnot(with(repo) { snimek(politika()) }, ted, ref, verze)
+    }
+
     /** Blokace z DB (kap. 5.1); `tedRef` z ověřeného času. */
     internal suspend fun blokace(): StavBlokaci {
         val (s, datPrij) = repo.cti {

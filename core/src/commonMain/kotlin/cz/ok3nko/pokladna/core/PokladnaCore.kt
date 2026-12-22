@@ -46,6 +46,8 @@ import cz.ok3nko.pokladna.core.konfigurace.SpravaCertifikatuImpl
 import cz.ok3nko.pokladna.core.konfigurace.StavKlice
 import cz.ok3nko.pokladna.core.konfigurace.ZmenaCertifikatu
 import cz.ok3nko.pokladna.core.log.Tagy
+import cz.ok3nko.pokladna.core.mazani.RocniMazani
+import cz.ok3nko.pokladna.core.mazani.RocniMazaniDb
 import cz.ok3nko.pokladna.core.model.Pokladna
 import cz.ok3nko.pokladna.core.model.TypUdalosti
 import cz.ok3nko.pokladna.core.nastaveni.NastaveniPokladny
@@ -685,6 +687,9 @@ class PokladnaCore internal constructor(
 
     /** Export CSV (docs/35 kap. 7): roční úplný se záznamem a otiskem, neúplný a průběžný bez nich. */
     val export: Export = ExportDb(this)
+
+    /** Roční mazání tržeb (docs/48): nejstarší ukončený rok po čerstvě ověřeném exportu a opsání roku. */
+    val mazani: RocniMazani = RocniMazaniDb(this)
 
     /** Snímek DB pro zálohu (docs/41 kap. 3.1; `VACUUM INTO` a kontroly jen v `db/`, Z15d, Z21). */
     internal val snimekZalohy = SnimekZalohy(driver, zapis, brana, uloziste, SouborDb(prostredi), prostredi, rezim, ted)

@@ -159,10 +159,7 @@ class StornoTest {
         val rokStorna = c.driver.dotazString("SELECT rok FROM cislo_dokladu WHERE porad_cis = '${s.poradCis}'")
         assertEquals(rokProdeje!!.toInt() + 1, rokStorna!!.toInt())
         c.zapis.zapis {
-            c.driver.exec(
-                "INSERT INTO udalost (cas, typ, detail) " +
-                    "VALUES (1, 'ROCNI_MAZANI', 'rok=$rokProdeje;trzba_max=${s.id.hodnota}')",
-            )
+            TestDb(c.driver, c.prostredi).podvrzeneMazani("rok=$rokProdeje;trzba_max=${s.id.hodnota}")
             c.driver.exec(
                 "UPDATE trzba SET puvodni_trzba_id = NULL, duvod_bez_vazby = 'PRODEJ_NEDOSTUPNY' " +
                     "WHERE id = ${s.id.hodnota}",

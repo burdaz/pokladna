@@ -281,7 +281,7 @@ internal class ObnovaZalohyDb(
         overIntegritu(cteni, rozpocet, manifest, verze)
         val overena = OverenaZaloha(manifest, soubor.obnovaTmp, casDoUvahy)
         val nahled = cteni.otevri(soubor.obnovaTmp, immutable = true, rozpocetMs = rozpocet) { z ->
-            validuj(z, manifest, TokenObnovy(overena), casTelefonu, casDoUvahy)
+            validuj(z, manifest, verze, TokenObnovy(overena), CasTelefonu(casTelefonu, casDoUvahy))
         }
         stav.overena = overena
         return ObnovaVysledek.Ok(nahled)
@@ -355,16 +355,16 @@ internal class ObnovaZalohyDb(
         }
     }
 
+    /** [verze] = verze ověřená [overSchema]. */
     private fun validuj(
         z: ZdrojDb,
         manifest: ManifestZalohy,
+        verze: Long,
         token: TokenObnovy,
-        casTelefonu: Long,
-        casDoUvahy: Boolean,
+        telefon: CasTelefonu,
     ): NahledObnovy {
-        val v = ValidatorEvidence.over(z, KontextValidace(prostredi, manifest.vytvoreno))
+        val v = ValidatorEvidence.over(z, KontextValidace(prostredi, manifest.vytvoreno, verze))
         v.odmitnuti?.let { konec(ObnovaVysledek.KontrolaSelhala("validator_$it")) }
-        val telefon = CasTelefonu(casTelefonu, casDoUvahy)
         val udaje = z.udaje()
         // záloha bez nakonfigurované pokladny nenese evidenci: obnova se odmítne, žádný nový onboarding
         if (udaje.pokladna == null) konec(ObnovaVysledek.BezPokladny)

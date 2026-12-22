@@ -95,6 +95,8 @@ internal class UzaverkyDb(private val core: PokladnaCore) : Uzaverky {
                 val od = posledni?.vytvoreno ?: 0
                 val propadlych = ciselnaRadaQueries.pocetPropadlychOd(od, ted).executeAsOne().toInt()
                 val s = trzbaQueries.souhrnRozsahu(rozsah.first, rozsah.second, ::souhrn).executeAsOne()(propadlych)
+                // stejný rozsah, jiná data (roční mazání po návrhu): neuzavírat součty, které obsluha neviděla
+                if (soucty(s) != soucty(navrh.souhrn)) return@zapis UzaverkaVysledek.Neaktualni
                 val fronta = with(core.frontaImpl) { podkladyUzaverky(ted) }
                 // křížová kontrola eet × fronta: jen log (náprava D1 nebo souběh smí rozdíl způsobit, CHECK není)
                 if (s.eetCeka > fronta.ceka || s.eetOdmitnuto > fronta.odmitnuto) {
@@ -142,6 +144,18 @@ internal class UzaverkyDb(private val core: PokladnaCore) : Uzaverky {
 
     private fun PokladnaDb.otevrenaRezervace(): String? =
         ciselnaRadaQueries.otevrenaRezervace().executeAsList().firstOrNull()?.porad_cis
+
+    /** Počty a částky k porovnání s návrhem; stavy EET ne, ty mezitím mění fronta. */
+    private fun soucty(s: SouhrnTrzeb): List<Long> = listOf(
+        s.pocetProdeju.toLong(),
+        s.pocetStoren.toLong(),
+        s.pocetPropadlych.toLong(),
+        s.prodejHotove.hodnota,
+        s.prodejQr.hodnota,
+        s.stornoHotove.hodnota,
+        s.stornoPrevod.hodnota,
+        s.vratkyBezVazby.hodnota,
+    )
 
     private fun hotovostOk(h: Halere?) = h == null || h.hodnota in 0..MAX_HOTOVOST
 

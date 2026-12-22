@@ -3,6 +3,7 @@ package cz.ok3nko.pokladna.core.zaloha
 import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.eet.crypto.Sha256
 import cz.ok3nko.eet.format.PragueTime
+import cz.ok3nko.pokladna.core.export.ExportDb
 import cz.ok3nko.pokladna.core.fronta.PolitikaProstredi
 import cz.ok3nko.pokladna.core.model.DuvodPropadnuti
 import cz.ok3nko.pokladna.core.model.Pokladna
@@ -12,8 +13,9 @@ import cz.ok3nko.pokladna.core.prodej.DataTrzby
 /**
  * Kontext validace (docs/43 kap. 2.7): [prostredi] očekávané prostředí, [vytvorenoZalohy] čas z manifestu. **Čas nového
  * telefonu do kontrol obsahu nevstupuje** (špatné hodiny obnovu nezastaví); [mezCasu] jen určuje, od kdy časy varují.
+ * [verzeSchematu] = verze zdroje **ověřená otiskem schématu**, ne hodnota jen z manifestu (docs/48 kap. 4.2).
  */
-internal class KontextValidace(val prostredi: EetEnvironment, val vytvorenoZalohy: Long) {
+internal class KontextValidace(val prostredi: EetEnvironment, val vytvorenoZalohy: Long, val verzeSchematu: Long) {
     /** Čas záznamu pozdější než záloha + 5 min = varování (kap. 2.7). */
     val mezCasu: Long get() = vytvorenoZalohy + TOLERANCE_S
 
@@ -84,6 +86,7 @@ internal object ValidatorEvidence {
     fun over(z: ZdrojDb, k: KontextValidace): VysledekValidace {
         val porusene = POCTY.firstOrNull { z.porusena(it) != 0L }?.kod
             ?: vyctyADer(z, k.prostredi)
+            ?: PravidloValidatoru.ROCNI_MAZANI.kod.takeIf { !mazaniOk(z, k.verzeSchematu) }
             ?: dataTrzeb(z, k.prostredi)
         return VysledekValidace(porusene, if (porusene == null) z.casyPoZaloze(k.mezCasu) else null)
     }
@@ -109,6 +112,39 @@ internal object ValidatorEvidence {
 
     private fun typyOk(z: ZdrojDb): Boolean =
         z.typyUdalosti()?.all { t -> TypUdalosti.entries.any { it.kod == t } } == true
+
+    /**
+     * Audity ročního mazání (docs/48 kap. 4.2): podvržené `hotovo;rok=2099` by po obnově natrvalo zablokovalo prodej.
+     * Schéma v1 mazat neumělo, žádný záznam v něm být nesmí. Od v2 jen dvojice přesných tvarů s následujícím `id`,
+     * roky ostře vzestupně a před rokem auditu; evidence musí smazání odpovídat a FS pozdější rok potvrdit.
+     */
+    private fun mazaniOk(z: ZdrojDb, verzeSchematu: Long): Boolean {
+        val audity = z.audityMazani()
+        return when {
+            audity == null -> false
+            audity.isEmpty() -> true
+            verzeSchematu < SCHEMA_S_MAZANIM -> false
+            else -> dvojiceOk(z, audity)
+        }
+    }
+
+    private fun dvojiceOk(z: ZdrojDb, audity: List<AuditMazaniZdroje>): Boolean {
+        val roky = audity.chunked(2) { dvojice -> rokDvojice(dvojice) }
+        val vzestupne = roky.zipWithNext().all { (a, b) -> a != null && b != null && a < b }
+        val posledni = roky.last()
+        return vzestupne && posledni != null && z.poMazaniSedi(posledni.toLong(), ExportDb.zacatekRoku(posledni + 1))
+    }
+
+    /** Rok platné dvojice oprávnění a `hotovo`, jinak `null`. */
+    private fun rokDvojice(d: List<AuditMazaniZdroje>): Int? {
+        if (d.size != 2) return null
+        val (opravneni, hotovo) = d
+        val rok = MAZANI_OPRAVNENI.matchEntire(opravneni.detail)?.groupValues?.get(1)?.toInt()
+        val rokHotovo = MAZANI_HOTOVO.matchEntire(hotovo.detail)?.groupValues?.get(1)?.toInt()
+        // čas mimo rozsah let se nepřevádí (cizí hodnota)
+        val casyOk = d.all { it.cas in CASY_AUDITU && rok != null && rok < PragueTime.rok(it.cas) }
+        return rok?.takeIf { it == rokHotovo && hotovo.id == opravneni.id + 1 && casyOk }
+    }
 
     /** Kód porušeného pravidla certifikátů (DER, alias), jinak `null`. */
     private fun certifikatyOk(z: ZdrojDb, prostredi: EetEnvironment): String? {
@@ -185,4 +221,14 @@ internal object ValidatorEvidence {
     private const val MAX_BAJTU_DELKY = 2
     private const val HEX = 16
     private const val MEZNI_DOBA_MS = 2000L
+
+    /** První verze schématu s ročním mazáním. */
+    private const val SCHEMA_S_MAZANIM = 2L
+
+    /** Časy auditu mazání 2026-01-01 až 2099-12-31 UTC (stejně jako `casy_rok`). */
+    private val CASY_AUDITU = 1_767_225_600L..4_102_444_799L
+    private const val POCET = "(?:0|[1-9][0-9]{0,18})"
+    private val MAZANI_OPRAVNENI = Regex("rok=([0-9]{4});trzba_max=$POCET")
+    private val MAZANI_HOTOVO =
+        Regex("hotovo;rok=([0-9]{4});trzeb=$POCET;cisel=$POCET;rady=[0-9]:$POCET(?:,[0-9]:$POCET)*")
 }

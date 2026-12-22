@@ -103,4 +103,13 @@ tasks.named<Test>("jvmTest") {
     inputs.file(dumpyData).withPropertyName("dumpyData").withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("pokladna.dumpyData", dumpyData.asFile.absolutePath)
     inputs.property("otiskZapis", providers.environmentVariable("POKLADNA_OTISK_ZAPIS").orElse(""))
+    // MazaniJenVBalikuJvmTest čte produkční zdroje core i shared: změna kteréhokoli = nový běh testu
+    inputs.files(
+        listOf("src", "../shared/src").map { zdroje ->
+            layout.projectDirectory.dir(zdroje).asFileTree.matching {
+                include("**/*.kt")
+                exclude("*Test*/**")
+            }
+        },
+    ).withPropertyName("produkcniZdroje").withPathSensitivity(PathSensitivity.RELATIVE)
 }
