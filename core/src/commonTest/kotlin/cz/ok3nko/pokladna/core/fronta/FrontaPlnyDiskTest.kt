@@ -6,6 +6,7 @@ import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlCursor
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlPreparedStatement
+import cz.ok3nko.eet.epochSecondsNow
 import cz.ok3nko.pokladna.core.db.DriverFactory
 import cz.ok3nko.pokladna.core.db.KodSqlite
 import cz.ok3nko.pokladna.core.db.SouborDb
@@ -34,7 +35,9 @@ class FrontaPlnyDiskTest {
     @Test
     fun plnyDiskPriZapisuOdpovedi() = sCore { a ->
         val f = FrontaTest(a)
-        val c = f.otevri(trzeb = 1)
+        // dat_odesl jde z reálných hodin a zpráva smí být stará nejvýš 50 s: první pokus o 30 s dřív
+        var posun = -30L
+        val c = f.otevri(trzeb = 1, nastaveni = NastaveniFronty(realnyCas = { epochSecondsNow() + posun }))
         c.driver.pripravPlnyDisk()
         c.frontaImpl.repo.hak = { if (it == RepozitarFronty.FazeHaku.T5) c.driver.zaplnDisk() }
         assertEquals(VysledekDavky.Chyba("ZapisSelhal"), realne { c.fronta.zpracuj(Spoustec.RUCNE) })
@@ -45,15 +48,14 @@ class FrontaPlnyDiskTest {
 
         c.frontaImpl.repo.hak = null
         c.uvolniDisk()
-        f.hodiny.cas += 60
+        posun = 0
         assertEquals(VysledekDavky.Hotovo, realne { c.fronta.zpracuj(Spoustec.PLAN) })
         assertEquals(listOf("PRERUSENO|||1", "PRIJATO|||0"), c.pokusy())
         assertEquals(listOf("POTVRZENA"), c.stavyTrzeb())
         assertEquals(1L, c.pocet("SELECT count(*) FROM trzba WHERE pok IS NOT NULL"))
         val (prvni, druhy) = f.odesilac.odeslane.load()
         assertNotEquals(prvni.uuidZpravy, druhy.uuidZpravy)
-        assertEquals(f.hodiny.cas, druhy.datOdesl)
-        assertEquals(prvni.datOdesl + 60, druhy.datOdesl)
+        assertTrue(druhy.datOdesl >= prvni.datOdesl + 30, "nový dat_odesl")
         assertEquals(listOf(true, false), listOf(prvni.prvniZaslani, druhy.prvniZaslani))
         val data = f.odesilac.pripravene.load().map { it.second }
         assertEquals(2, data.size)

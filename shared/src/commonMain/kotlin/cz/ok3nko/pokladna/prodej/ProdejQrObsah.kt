@@ -205,8 +205,9 @@ internal fun textHlasky(h: HlaskaQr): StringResource = when (h) {
     HlaskaQr.RezervaceExistuje -> Res.string.qr_msg_exists
     HlaskaQr.Obsazeno -> Res.string.qr_msg_busy
     HlaskaQr.NedostupnaVProdukci -> Res.string.qr_production_unavailable
-    is HlaskaQr.ZruseniSelhalo ->
-        if (h.plneUloziste) Res.string.qr_cancel_failed_storage_full else Res.string.qr_cancel_failed
-
+    is HlaskaQr.ZruseniSelhalo -> textZruseni(h.plneUloziste)
     is HlaskaQr.Chyba -> textChybyRes(h.chyba)
 }
+
+private fun textZruseni(plneUloziste: Boolean): StringResource =
+    if (plneUloziste) Res.string.qr_cancel_failed_storage_full else Res.string.qr_cancel_failed
