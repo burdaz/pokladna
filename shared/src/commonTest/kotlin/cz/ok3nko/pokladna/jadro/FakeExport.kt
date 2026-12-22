@@ -99,10 +99,34 @@ class FakeExport : Export {
         return uzaverkyVysledek
     }
 
-    override suspend fun pripominky(): ExportVysledek<List<RocniExport>> = pripominkyVysledek
+    /** Je-li nastaveno, `pripominky` po přečtení výsledku čeká (pomalé čtení vrátí starý stav). */
+    var branaPripominky: CompletableDeferred<Unit>? = null
+
+    /** Je-li nastaveno, `odloz` před zápisem čeká. */
+    var branaOdloz: CompletableDeferred<Unit>? = null
+
+    /** Výjimka z `odloz` (po zaznamenání volání). */
+    var vyjimkaOdloz: Throwable? = null
+
+    override suspend fun pripominky(): ExportVysledek<List<RocniExport>> {
+        volani += "pripominky"
+        vyjimka?.let { throw it }
+        val vysledek = pripominkyVysledek
+        branaPripominky?.await()
+        return vysledek
+    }
+
+    /** Úspěšné odložení rok z [pripominkyVysledek] odebere (jako `core`). */
+    var odlozVysledek: ExportVysledek<Unit> = ExportVysledek.Ok(Unit)
 
     override suspend fun odloz(rok: Int): ExportVysledek<Unit> {
         volani += "odloz:$rok"
-        return ExportVysledek.Ok(Unit)
+        branaOdloz?.await()
+        vyjimkaOdloz?.let { throw it }
+        val p = pripominkyVysledek
+        if (odlozVysledek is ExportVysledek.Ok && p is ExportVysledek.Ok) {
+            pripominkyVysledek = ExportVysledek.Ok(p.hodnota.filter { it.rok != rok })
+        }
+        return odlozVysledek
     }
 }

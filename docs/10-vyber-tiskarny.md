@@ -15,7 +15,7 @@ Stav 11. 12. 2026. Cíl: levná 58mm termotiskárna, která tiskne z **Androidu 
 
 ## Čemu se vyhnout
 
-- Modely „jen Android“ (např. [Dotykačka Mobilní Bluetooth 58 mm](https://dotykacka.cz/e-shop/mobilni-bluetooth-tiskarna-58-mm/)), MUNBYN IMP006 a další, kde je výslovně „not compatible with iOS“. Mají jen klasický SPP.
+- Modely „jen Android“ (např. [Dotykačka Mobilní Bluetooth 58 mm](https://dotykacka.cz/e-shop/mobilni-bluetooth-tiskarna-58-mm/)), MUNBYN IMP006 a další, kde je výslovně „not compatible with iOS“. Mají jen klasický SPP: na Androidu použitelné přes SPP (`47`), na iPhonu ne.
 - Rongta RPP02/RPP02N: prodejci uvádějí jen Android/Windows, BLE neověřeno.
 - „Cat printers“ / PUQU Q00/Q20: BLE, ale proprietární protokol místo ESC/POS. S knihovnami nefungují ([#82](https://github.com/KevinGong2013/Printer/issues/82)).
 - Levné listingy na Kauflandu a Allegru typu „Aibecy 58mm, kompatibilní s iOS“: bez modelového označení nejde ověřit, zda je to BLE.
@@ -42,8 +42,20 @@ Zdroj: [KevinGong2013/Printer #82](https://github.com/KevinGong2013/Printer/issu
 - `BlePrinter`: pořadí známých služeb podle tabulky výše (`E7810A71…` → ISSC → `18F0` → `FFE0` → `FF00`).
 - Výchozí velikost BLE paketu **20 B** (bezpečná pro všechny; Gprinter s většími pakety tiskne nesmysly). Větší bloky jen jako volitelná optimalizace po ověření konkrétní tiskárny.
 
+- Zápis s odezvou má přednost před zápisem bez odezvy; deny-list služeb DFU/OTA při výběru charakteristiky; propustnost (B/s) se měří při zkušebním tisku (`47`).
+
+## Referenční tiskárna: Cashino PTP-II DUAL BT (self-test 22. 12. 2026)
+
+Zdroj: self-test tiskárny (autor), bez MAC adresy a sériového čísla kusu. Návrh využití: `47`.
+
+- Systém `PTP-II/BT24`, FW `V5.15 20200305`; sekce `[BT_SPP + BLE]` (dual mode: SPP i BLE), název `PTP-II`, PIN `0000`.
+- Výchozí písmo 12×24 (32 znaků na řádek při 384 bodech), výchozí kódová stránka **CP437**, takže čeština textem nejde a účtenka se tiskne rastrem.
+- **UART 9600 8N1 s HW flow control**: je-li to rozhraní vnitřního BT modulu, strop asi 960 B/s pro SPP i BLE.
+- Idle 60 s, automatické vypnutí po 120 min.
+- **Výsledky S5 zatím nejsou** (SPP, BLE, GATT UUID, paket, B/s, `GS v 0`, doba rastru); doplní se do tabulky níže a do `09`.
+
 ## Výsledky testů (doplnit)
 
-| Tiskárna | FW / název BLE | Služba / charakteristika | Paket | Android | iOS | CP852 | Rastr | Pozn. |
-|---|---|---|---|---|---|---|---|---|
-| | | | | | | | | |
+| Tiskárna | FW / název BLE | Služba / charakteristika | Paket | B/s | Android | iOS | CP852 | Rastr | Pozn. |
+|---|---|---|---|---|---|---|---|---|---|
+| Cashino PTP-II (BT24, V5.15) | `PTP-II` | S5 zatím neověřeno | | | | | | | self-test viz výše |

@@ -168,6 +168,8 @@ fun ProdejObsah(
     modifier: Modifier = Modifier,
     /** Karty QR plateb zaplacených před obnovou ze zálohy (docs/43); ve výchozím stavu prázdné. */
     zaplaceneQr: @Composable () -> Unit = {},
+    /** Informační připomenutí ročního exportu (docs/40 kap. 5): pod pruhy a kartami, které chtějí zásah. */
+    pripominka: @Composable () -> Unit = {},
 ) {
     val rozmery = PokladnaTheme.rozmery
     var menu by rememberSaveable { mutableStateOf(false) }
@@ -196,6 +198,7 @@ fun ProdejObsah(
             Pruhy(uiState, akce)
             zaplaceneQr()
             QrKarty(uiState, akce.qr)
+            pripominka()
             PosledniTrzba(uiState, akce)
             if (povoleno) Kosik(uiState, akce)
         }

@@ -320,4 +320,6 @@ Odchylky a doplnění proti kap. 1–8:
 - Stav EET a Nastavení (platný a prošlý certifikát) prošly před zrušením tlačítka.
 - **Neověřeno:** opakovaná chyba 8 (pruh, karta, odstavec v Detailu a cíle ťuknutí; playground ji neumí vyvolat, autor to přijal), souběh prošlého certifikátu s chybějícím klíčem, červený stav ve Stavu EET a v Nastavení, čtečka obrazovky.
 
+**Vztah k připomenutí ročního exportu** (`40` kap. 5, #144, doplněno při sloučení s `main`): pruh `VELMI_BRZY` připomenutí skryje, `BRZY` ne. Prošlý certifikát a kód 4 ho skrývají jako blokace.
+
 Známé omezení: Detail může na kartu ve Stavu EET odkázat až o hodinu dřív, než se tam karta objeví.

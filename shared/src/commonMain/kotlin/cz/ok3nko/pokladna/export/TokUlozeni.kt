@@ -77,6 +77,15 @@ private class DrzakBajtu {
  */
 class BeziciExporty {
     private val operace = mutableMapOf<String, MutableStateFlow<StavToku>>()
+    private val zmenyFlow = MutableStateFlow(0)
+
+    /** Počitadlo dokončených zápisů a potvrzení sdílení: kdo ukazuje stav exportů, načte ho znovu. */
+    val zmeny: StateFlow<Int> = zmenyFlow.asStateFlow()
+
+    /** Zápis (s ověřením) nebo potvrzení sdílení skončilo; v `core` se mohl změnit stav exportu. */
+    fun oznamZmenu() {
+        zmenyFlow.update { it + 1 }
+    }
 
     /** Běžící nebo skončená (dosud nepřevzatá) operace příkazu [klic]. */
     fun najdi(klic: String): MutableStateFlow<StavToku>? = operace[klic]
@@ -342,6 +351,7 @@ class TokUlozeni(
             val stavP = stavPripravy
             aplikace.launch(hlavni) {
                 val ch = operace.potvrdSdileni(p, stavP)
+                bezici.oznamZmenu()
                 if (ch == null) {
                     zahodStav()
                     stavFlow.value = StavToku.Klid
@@ -401,7 +411,10 @@ class TokUlozeni(
         }
         uloz(Faze.ZAPISUJE)
         zrcadli(beh, aplikace)
-        aplikace.launch(hlavni) { zapisAOver(soubor, p, beh) }
+        aplikace.launch(hlavni) {
+            zapisAOver(soubor, p, beh)
+            bezici.oznamZmenu()
+        }
     }
 
     /**

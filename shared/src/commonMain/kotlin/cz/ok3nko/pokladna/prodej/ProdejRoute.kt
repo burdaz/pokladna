@@ -9,7 +9,12 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.ok3nko.pokladna.cas.AkceCasu
 import cz.ok3nko.pokladna.cas.platformniKontext
+import cz.ok3nko.pokladna.certifikat.KlicCertifikatuViewModel
 import cz.ok3nko.pokladna.certifikat.PruhKlicCertifikatu
+import cz.ok3nko.pokladna.export.PripominkaExportuPruh
+import cz.ok3nko.pokladna.export.exportDatDostupny
+import cz.ok3nko.pokladna.export.pripominkaNabizena
+import cz.ok3nko.pokladna.export.pripominkaNerusi
 import cz.ok3nko.pokladna.obnova.ZaplaceneQrKarty
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.zkouska.LocalZkusebni
@@ -33,6 +38,7 @@ fun ProdejRoute(
     onExport: () -> Unit,
     onDetailPosledni: (Long) -> Unit,
     onImportovatCertifikat: () -> Unit,
+    onExportRoku: (rok: Int) -> Unit,
     viewModel: ProdejViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -110,6 +116,17 @@ fun ProdejRoute(
             if (!zkusebni) {
                 PruhKlicCertifikatu(onImportovatCertifikat)
                 ZaplaceneQrKarty()
+            }
+        },
+        pripominka = {
+            // zkouška nemá ostré tržby a iOS zatím export neumí: připomínka se ani neskládá
+            if (pripominkaNabizena(zkusebni, exportDatDostupny())) {
+                val klic by koinViewModel<KlicCertifikatuViewModel>().pruh.collectAsStateWithLifecycle()
+                PripominkaExportuPruh(
+                    zobrazit = pripominkaNerusi(uiState, klic),
+                    onExport = onExportRoku,
+                    onStavEet = onStavEet,
+                )
             }
         },
     )
