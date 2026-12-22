@@ -7,6 +7,7 @@ import cz.ok3nko.pokladna.export.ExportViewModel
 import cz.ok3nko.pokladna.export.NabidkaZalohyViewModel
 import cz.ok3nko.pokladna.export.OperaceExportu
 import cz.ok3nko.pokladna.export.OperaceExportuCore
+import cz.ok3nko.pokladna.export.PripominkaExportuViewModel
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
@@ -19,6 +20,7 @@ internal val exportModul = module {
     single<OperaceExportu> { OperaceExportuCore(get(), getOrNull<Logger>()) }
     // běžící zápisy a ověření (jedna operace téhož příkazu na proces; přežije zánik obrazovky)
     single { BeziciExporty() }
+    viewModel { PripominkaExportuViewModel(get(), getOrNull<Logger>()) }
     viewModel { params ->
         NabidkaZalohyViewModel(
             nova = params.get<Boolean>(),

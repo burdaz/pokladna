@@ -99,10 +99,21 @@ class FakeExport : Export {
         return uzaverkyVysledek
     }
 
-    override suspend fun pripominky(): ExportVysledek<List<RocniExport>> = pripominkyVysledek
+    override suspend fun pripominky(): ExportVysledek<List<RocniExport>> {
+        volani += "pripominky"
+        vyjimka?.let { throw it }
+        return pripominkyVysledek
+    }
+
+    /** Úspěšné odložení rok z [pripominkyVysledek] odebere (jako `core`). */
+    var odlozVysledek: ExportVysledek<Unit> = ExportVysledek.Ok(Unit)
 
     override suspend fun odloz(rok: Int): ExportVysledek<Unit> {
         volani += "odloz:$rok"
-        return ExportVysledek.Ok(Unit)
+        val p = pripominkyVysledek
+        if (odlozVysledek is ExportVysledek.Ok && p is ExportVysledek.Ok) {
+            pripominkyVysledek = ExportVysledek.Ok(p.hodnota.filter { it.rok != rok })
+        }
+        return odlozVysledek
     }
 }

@@ -46,6 +46,8 @@ import cz.ok3nko.pokladna.resources.common_cancel
 import cz.ok3nko.pokladna.resources.common_continue
 import cz.ok3nko.pokladna.resources.common_try_again
 import cz.ok3nko.pokladna.resources.export_action_choose
+import cz.ok3nko.pokladna.resources.export_action_closures
+import cz.ok3nko.pokladna.resources.export_action_closures_share
 import cz.ok3nko.pokladna.resources.export_action_incomplete
 import cz.ok3nko.pokladna.resources.export_action_incomplete_share
 import cz.ok3nko.pokladna.resources.export_action_new
@@ -56,12 +58,14 @@ import cz.ok3nko.pokladna.resources.export_action_share
 import cz.ok3nko.pokladna.resources.export_block_qr
 import cz.ok3nko.pokladna.resources.export_block_reservation
 import cz.ok3nko.pokladna.resources.export_close
+import cz.ok3nko.pokladna.resources.export_closures_empty
 import cz.ok3nko.pokladna.resources.export_deferred_db
 import cz.ok3nko.pokladna.resources.export_deferred_unknown
 import cz.ok3nko.pokladna.resources.export_dialog_closures
 import cz.ok3nko.pokladna.resources.export_dialog_deferred_db
 import cz.ok3nko.pokladna.resources.export_dialog_downloads
 import cz.ok3nko.pokladna.resources.export_dialog_incomplete
+import cz.ok3nko.pokladna.resources.export_dialog_incomplete_reminder
 import cz.ok3nko.pokladna.resources.export_dialog_title
 import cz.ok3nko.pokladna.resources.export_dialog_title_closures
 import cz.ok3nko.pokladna.resources.export_dialog_title_incomplete
@@ -125,6 +129,8 @@ class ExportAkce(
     val onUlozitZalohu: () -> Unit = {},
     val onPoslatZalohu: () -> Unit = {},
     val onObnovit: () -> Unit = {},
+    val onUlozitUzaverky: () -> Unit = {},
+    val onPoslatUzaverky: () -> Unit = {},
 ) {
     companion object {
         val Zadne = ExportAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
@@ -146,10 +152,7 @@ fun ExportObsah(
     val bezi = tok is StavToku.Pripravuje || tok is StavToku.Zapisuje || tok is StavToku.Overuje
     val seznam = rememberLazyListState()
     // pevná je jen hlavička; vše ostatní je v jednom seznamu, aby se při velkém písmu nic neoříznulo.
-    // Položky před průběhem: pruh prostředí, odložené DB, karta zálohy (pořadí musí sedět s `LazyColumn` níže)
-    val predPrubehem = (if (uiState.playground) 1 else 0) +
-        (if (uiState.odlozeneDb != 0) 1 else 0) +
-        (if (uiState.zaloha != PrehledZalohyUi.Skryto) 1 else 0)
+    val predPrubehem = polozekPredPrubehem(uiState)
     // po spuštění akce a po výsledku odrolovat na průběh, ať je vidět
     LaunchedEffect(tok::class) {
         if (tok !is StavToku.Klid && tok !is StavToku.PotvrditUdaje) seznam.animateScrollToItem(predPrubehem)
@@ -174,6 +177,7 @@ fun ExportObsah(
                 item { StavovyPruh(UrovenStavu.INFO, MistoZkousky.EXPORT_PRUH.text()) }
             }
             if (uiState.odlozeneDb != 0) item { OdlozeneDb(uiState.odlozeneDb) }
+            if (uzaverkyVidet(uiState)) item { Uzaverky(uiState.bezUzaverek, bezi, akce) }
             if (uiState.zaloha != PrehledZalohyUi.Skryto) {
                 item {
                     // jakákoli tržba v telefonu = obnova by ji nahradila; autoritou je `core` (obnov vrátí důvod)
@@ -192,10 +196,37 @@ fun ExportObsah(
     if (tok is StavToku.PotvrditUdaje) DialogUpozorneni(tok, akce)
 }
 
+private fun uzaverkyVidet(uiState: ExportUiState) = !uiState.nacita && uiState.chyba == null
+
+/** Položky před průběhem: pruh prostředí, odložené DB, uzávěrky, karta zálohy (pořadí jako v `LazyColumn`). */
+private fun polozekPredPrubehem(uiState: ExportUiState): Int = listOf(
+    uiState.playground,
+    uiState.odlozeneDb != 0,
+    uzaverkyVidet(uiState),
+    uiState.zaloha != PrehledZalohyUi.Skryto,
+).count { it }
+
 @Composable
 private fun OdlozeneDb(n: Int) {
     if (n > 0) StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.export_deferred_db, n))
     if (n < 0) StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.export_deferred_unknown))
+}
+
+/** Export všech uzávěrek (docs/40 kap. 4.4); bez uzávěrek jsou tlačítka vypnutá a je řečeno proč. */
+@Composable
+private fun Uzaverky(bezUzaverek: Boolean, bezi: Boolean, akce: ExportAkce) {
+    val povolit = !bezi && !bezUzaverek
+    Column(verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera)) {
+        SekundarniAkce(stringResource(Res.string.export_action_closures), akce.onUlozitUzaverky, enabled = povolit)
+        SekundarniAkce(
+            stringResource(Res.string.export_action_closures_share),
+            akce.onPoslatUzaverky,
+            enabled = povolit,
+        )
+        if (bezUzaverek) {
+            Text(stringResource(Res.string.export_closures_empty), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
 }
 
 /** Roky (nebo hláška o jejich načítání) jako položky seznamu; vždy právě jedna skupina položek. */
@@ -500,7 +531,11 @@ internal fun DialogUpozorneni(s: StavToku.PotvrditUdaje, akce: ExportAkce) {
 
                     else -> Text(MistoZkousky.EXPORT_OSOBNI.text())
                 }
-                if (druh == DruhTextuExportu.NEUPLNY) Text(stringResource(Res.string.export_dialog_incomplete))
+                if (druh == DruhTextuExportu.NEUPLNY) {
+                    Text(stringResource(Res.string.export_dialog_incomplete))
+                    // zkouška připomenutí nemá
+                    if (!LocalZkusebni.current) Text(stringResource(Res.string.export_dialog_incomplete_reminder))
+                }
                 if (druh != DruhTextuExportu.ZALOHA) Text(stringResource(Res.string.export_dialog_downloads))
                 // věta „soubor to neuvádí“ platí jen pro úplný roční export (ostatní soubory odložené DB neuvádějí)
                 if (s.odlozeneDb > 0) {
