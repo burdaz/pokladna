@@ -295,7 +295,7 @@ object SestaveniUctenky { fun sestav(v: Vydani, t: TextyUctenky): Uctenka }   //
 - množství `1`, `1,5`, `0,25`;
 - datum přeskládané z `PragueTime.format`.
 
-**[R-A] Náležitosti:** podle ZOS § 16 musí účtenka obsahovat datum, označení zboží, cenu a údaje o prodávajícím **[ověřit v konsolidovaném znění – zda IČO]**. FIK, BKP ani PKP nejsou (pojmy EET 1.0; `04` kap. 3.6, `03` kap. 3.5).
+**[R-A] Náležitosti:** podle ZOS § 16 musí účtenka obsahovat datum, označení zboží, cenu a údaje o prodávajícím včetně IČO (citace `51` kap. 2; ve formuláři údajů prodejce je IČO povinné, `51` UV0). Znění od 1. 1. 2027 ověřit před ostrým provozem. FIK, BKP ani PKP nejsou (pojmy EET 1.0; `04` kap. 3.6, `03` kap. 3.5).
 
 ---
 

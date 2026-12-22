@@ -85,3 +85,9 @@ Stav 14. 12. 2026. **Rejstřík, ne zdroj pravdy.** Výklad nejasností a rozhod
 - Zrušení kombinované platby po převzetí hotovosti → hotovostní část evidovat jako novou tržbu, nebo ji vrátit. Přijatá QR platba při `RESTART_RADY` → po volbě nového Z zaevidovat pod novým číslem, `dat_trzby` = čas stisku „Zaplaceno“ (návrh 5b) [naše, Q3]; restart zjištěný při otevření DB se řeší stejně: `zaplacenoQr` zapíše záznam stisku i při trvajícím `RESTART_RADY` (Q7 A, `25` kap. 0.9; `stiskPriRestartu`, `36` kap. 2.5) → `25` kap. 5.3, 5.4, 0.9, `26` D5, `03` kap. 2.2, `04` kap. 2.5 (§ 16 odst. 2)
 - **Platba dorazí po zrušení QR (bez restartu řady):** číslo zrušené rezervace je propadlé a k původnímu číslu ji aplikace zaevidovat neumí. Postup: bezodkladně nový QR prodej na stejnou částku, kód zákazníkovi neukazovat, hned „Zaplaceno“. VS v bance se bude lišit od čísla tržby, vazbu si prodejce poznamená. Hotově jen u celých Kč (QR na celou částku nemá hotovostní část) → `26` D5
 - [naše] „Zaplaceno“ podléhá kontrole hodin včetně pravidla 2a (PR 8, O-C7 A; 2a a „před posledním záznamem“ lze potvrdit PINem, „před ověřeným časem FS“ ne). Blokace po přijaté platbě posouvá evidenci za okamžik uskutečnění – nejde o překročení mezní doby, § 20 se nepoužije, hrozí § 24 → UI musí blokaci ukázat už před zobrazením QR → `29` kap. 4.3, `04` kap. 3.5
+
+## 9. Účtenka
+- ZoET náležitosti účtenky neupravuje; vydává se na žádost podle ZOS § 16 → `04` kap. 3.6, `03` kap. 3.5
+- Povinné: datum, zboží, cena, jméno nebo obchodní firma a IČO prodávajícího (ZOS § 16 odst. 1); sídlo a zápis v rejstříku nebo evidenci podle OZ § 435, je-li účtenka obchodní listinou (sporné) → `51` kap. 2
+- [naše] IČO je povinné ve formuláři údajů prodejce; bez něj se účtenka vydá a obrazovka jen upozorní (ve zkoušce ne) → `51` kap. 8.3
+- [naše] POK je na účtence jen informativně → `34` kap. 6.2
