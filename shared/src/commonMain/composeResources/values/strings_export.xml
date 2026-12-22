@@ -37,13 +37,31 @@
     <string name="export_action_incomplete_share">Poslat neúplný export</string>
     <string name="export_action_new">Vytvořit nový export</string>
 
+    <!-- Export uzávěrek (EX1b) -->
+    <string name="export_action_closures">Exportovat uzávěrky</string>
+    <string name="export_action_closures_share">Poslat uzávěrky</string>
+    <string name="export_closures_empty">Zatím není žádná uzávěrka k exportu.</string>
+
+    <!-- Roční připomenutí na Prodeji (EX1b, docs/40 kap. 5) -->
+    <string name="reminder_export_text">Uložte export tržeb za rok %1$d mimo telefon.</string>
+    <plurals name="reminder_export_unconfirmed">
+        <item quantity="one">Úplný export roku %1$d zatím nejde: %2$d tržba bez potvrzení FS.</item>
+        <item quantity="few">Úplný export roku %1$d zatím nejde: %2$d tržby bez potvrzení FS.</item>
+        <item quantity="many">Úplný export roku %1$d zatím nejde: %2$d tržeb bez potvrzení FS.</item>
+        <item quantity="other">Úplný export roku %1$d zatím nejde: %2$d tržeb bez potvrzení FS.</item>
+    </plurals>
+    <string name="reminder_export_action">Exportovat</string>
+    <string name="reminder_export_snooze">Za 14 dní</string>
+    <string name="reminder_export_snooze_failed">Odložení se neuložilo, zkuste to znovu.</string>
+
     <!-- Dialog s upozorněním -->
     <string name="export_dialog_title">Export obsahuje osobní údaje</string>
     <string name="export_dialog_title_incomplete">Neúplný export obsahuje osobní údaje</string>
     <string name="export_dialog_title_closures">Export uzávěrek</string>
     <string name="export_dialog_personal">EIČ (u fyzické osoby často rodné číslo), položky, částky a časy prodejů a identifikátory zpráv EET. Ukládejte a posílejte ho jen tam, kam nemají přístup cizí lidé.</string>
     <string name="export_dialog_incomplete">Neúplný export není doklad celého roku.</string>
-    <string name="export_dialog_closures">Soubor obsahuje součty tržeb – ukládejte ho jen tam, kam nemají přístup cizí lidé.</string>
+    <string name="export_dialog_incomplete_reminder">Připomenutí ročního exportu tím nevypnete.</string>
+    <string name="export_dialog_closures">Soubor obsahuje součty tržeb a hotovost. Ukládejte a posílejte ho jen tam, kam nemají přístup cizí lidé.</string>
     <string name="export_dialog_downloads">Soubor ve složce Stažené (Downloads) zůstává v telefonu – při ztrátě telefonu přijdete i o export. Uložte ho mimo telefon: Disk, e-mail, počítač.</string>
 
     <!-- Průběh a výsledek -->

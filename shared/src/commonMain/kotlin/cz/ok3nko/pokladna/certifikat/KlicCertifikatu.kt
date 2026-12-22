@@ -97,6 +97,8 @@ fun PruhKlicCertifikatu(onImportovat: () -> Unit, viewModel: KlicCertifikatuView
 /** Bezstavový obsah pruhu (testy, ukázky). */
 @Composable
 fun PruhKlicObsah(pruh: PruhKlice, onImportovat: () -> Unit) {
+    // bez pruhu nic nevykreslit: i prázdný uzel by v Prodeji přidal mezeru a ubral místo nad částkou
+    if (pruh == PruhKlice.SKRYTO) return
     val akce = stringResource(Res.string.key_strip_action)
     Column {
         when (pruh) {
