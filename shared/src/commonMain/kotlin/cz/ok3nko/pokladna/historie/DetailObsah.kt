@@ -116,6 +116,7 @@ import cz.ok3nko.pokladna.resources.detail_transaction_id
 import cz.ok3nko.pokladna.resources.detail_vratka_label
 import cz.ok3nko.pokladna.resources.history_waiting_db
 import cz.ok3nko.pokladna.resources.queue_blocked_note
+import cz.ok3nko.pokladna.resources.repeated8_detail
 import cz.ok3nko.pokladna.resources.storno_rejected_title
 import cz.ok3nko.pokladna.ui.components.CastkaText
 import cz.ok3nko.pokladna.ui.components.KartaBlokace
@@ -436,7 +437,12 @@ private fun CekaKarta(
                 ?: stringResource(Res.string.detail_eet_waiting)
             )
     }
-    KartaBlokace(titulek, text, uroven = uroven)
+    KartaBlokace(titulek, text, uroven = uroven) {
+        // odkaz na pokus s kódem 8 níže; kód a ID posledního pokusu patří jinam (docs/49 kap. 3.2)
+        if (s.opakovana8 && !stoji) {
+            Text(stringResource(Res.string.repeated8_detail), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
 }
 
 @Composable

@@ -8,6 +8,8 @@ import cz.ok3nko.pokladna.cas.NastaveniCasuUi
 import cz.ok3nko.pokladna.cas.NavodCasu
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.fronta.Blokace
+import cz.ok3nko.pokladna.core.fronta.KonecCertifikatu
+import cz.ok3nko.pokladna.core.fronta.PasmoCertifikatu
 import cz.ok3nko.pokladna.jadro.KartaProdeje
 import cz.ok3nko.pokladna.jadro.NapovedaCasu
 import cz.ok3nko.pokladna.jadro.PruhProdeje
@@ -37,6 +39,11 @@ import cz.ok3nko.pokladna.resources.card_tag_text
 import cz.ok3nko.pokladna.resources.card_tag_title
 import cz.ok3nko.pokladna.resources.card_time_text
 import cz.ok3nko.pokladna.resources.card_time_title
+import cz.ok3nko.pokladna.resources.cert_end_action
+import cz.ok3nko.pokladna.resources.cert_end_soon
+import cz.ok3nko.pokladna.resources.cert_end_unusable
+import cz.ok3nko.pokladna.resources.cert_end_very_soon
+import cz.ok3nko.pokladna.resources.cert_import_action
 import cz.ok3nko.pokladna.resources.common_understood
 import cz.ok3nko.pokladna.resources.notice_damage_repeated
 import cz.ok3nko.pokladna.resources.notice_damage_unconfirmed
@@ -51,7 +58,8 @@ import cz.ok3nko.pokladna.resources.queue_over_24h
 import cz.ok3nko.pokladna.resources.queue_over_48h
 import cz.ok3nko.pokladna.resources.queue_over_48h_blocked
 import cz.ok3nko.pokladna.resources.queue_rejected
-import cz.ok3nko.pokladna.resources.queue_repeated_8
+import cz.ok3nko.pokladna.resources.repeated8_action
+import cz.ok3nko.pokladna.resources.repeated8_strip
 import cz.ok3nko.pokladna.resources.time_confirmed
 import cz.ok3nko.pokladna.resources.time_critical
 import cz.ok3nko.pokladna.resources.time_guide_android
@@ -65,6 +73,7 @@ import cz.ok3nko.pokladna.resources.time_warning
 import cz.ok3nko.pokladna.ui.components.StavovyPruh
 import cz.ok3nko.pokladna.ui.components.UrovenStavu
 import cz.ok3nko.pokladna.ui.formaty.formatCas
+import cz.ok3nko.pokladna.ui.formaty.formatDatum
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import cz.ok3nko.pokladna.zkouska.LocalZkusebni
 import org.jetbrains.compose.resources.StringResource
@@ -79,11 +88,16 @@ internal fun ProdejPruhy(
     modifier: Modifier = Modifier,
     nastaveniCasu: NastaveniCasuUi = NastaveniCasuUi.Zadne,
     onNastavitCas: () -> Unit = {},
+    onCertifikat: () -> Unit = {},
+    onStavEet: () -> Unit = {},
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2)) {
         pruhy.forEach { p ->
             when (p) {
-                is PruhProdeje.Fronta -> PruhFronty(p)
+                is PruhProdeje.Fronta -> PruhFronty(p, onCertifikat, onStavEet)
+
+                // zkouška certifikát nemá (docs/49 kap. 4)
+                is PruhProdeje.Certifikat -> if (!LocalZkusebni.current) PruhCertifikatu(p.konec, onCertifikat)
 
                 is PruhProdeje.CasVarovani -> PruhCasuSAkci(
                     textCasu(Res.string.time_warning, p.odchylkaS, p.napoveda),
@@ -135,10 +149,35 @@ internal fun textNavoduCasu(n: NavodCasu): StringResource = when (n) {
     NavodCasu.IOS -> Res.string.time_guide_ios
 }
 
+/** Blížící se konec certifikátu s akcí „Vyměnit certifikát“; Prodej i Stav EET (docs/49 kap. 2.2). */
 @Composable
-private fun PruhFronty(p: PruhProdeje.Fronta) {
+internal fun PruhCertifikatu(konec: KonecCertifikatu, onVymenit: () -> Unit) {
+    val velmiBrzy = konec.pasmo == PasmoCertifikatu.VELMI_BRZY
+    StavovyPruh(
+        if (velmiBrzy) UrovenStavu.CHYBA else UrovenStavu.VAROVANI,
+        if (velmiBrzy) {
+            stringResource(Res.string.cert_end_very_soon, datumACas(konec.platnyDo))
+        } else {
+            stringResource(Res.string.cert_end_soon, formatDatum(konec.platnyDo))
+        },
+        akce = stringResource(Res.string.cert_end_action),
+        onAkce = onVymenit,
+    )
+}
+
+internal fun datumACas(epochS: Long): String = formatDatum(epochS) + " " + formatCas(epochS)
+
+@Composable
+private fun PruhFronty(p: PruhProdeje.Fronta, onCertifikat: () -> Unit, onStavEet: () -> Unit) {
     if (p.blokace != null) {
-        StavovyPruh(UrovenStavu.CHYBA, textBlokaceSPoznamkou(p.blokace, p.podpisAutomatPo))
+        val importovat = !LocalZkusebni.current &&
+            (p.blokace == Blokace.CERT_NEPOUZITELNY || p.blokace == Blokace.CERTIFIKAT_ODMITNUT)
+        StavovyPruh(
+            UrovenStavu.CHYBA,
+            textBlokaceSPoznamkou(p.blokace, p.podpisAutomatPo, p.konecCertifikatu),
+            akce = if (importovat) stringResource(Res.string.cert_import_action) else null,
+            onAkce = if (importovat) onCertifikat else null,
+        )
     }
     if (p.odmitnute > 0) {
         StavovyPruh(UrovenStavu.CHYBA, stringResource(Res.string.queue_rejected, p.odmitnute))
@@ -151,7 +190,13 @@ private fun PruhFronty(p: PruhProdeje.Fronta) {
         StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.queue_over_24h, p.po24h))
     }
     if (p.opakovana8 > 0) {
-        StavovyPruh(UrovenStavu.VAROVANI, stringResource(Res.string.queue_repeated_8, p.opakovana8))
+        val akce = !LocalZkusebni.current
+        StavovyPruh(
+            UrovenStavu.VAROVANI,
+            stringResource(Res.string.repeated8_strip, p.opakovana8),
+            akce = if (akce) stringResource(Res.string.repeated8_action) else null,
+            onAkce = if (akce) onStavEet else null,
+        )
     }
     if (p.vBudoucnosti > 0) {
         StavovyPruh(
@@ -231,9 +276,19 @@ private fun PruhUpozorneni(u: UpozorneniPriOtevreni, onZavri: (UpozorneniPriOtev
     }
 }
 
-/** Text blokace + věta, co se stane s novou tržbou (docs/33 kap. 2.5: první pokus se vynechá u 3 blokací). */
+/**
+ * Text blokace + věta, co se stane s novou tržbou (docs/33 kap. 2.5: první pokus se vynechá u 3 blokací). [konec]
+ * předává jen Prodej a Stav EET: prošlý certifikát má vlastní celý text (docs/49 kap. 5); jinde obecný.
+ */
 @Composable
-internal fun textBlokaceSPoznamkou(b: Blokace, podpisAutomatPo: Long? = null): String {
+internal fun textBlokaceSPoznamkou(
+    b: Blokace,
+    podpisAutomatPo: Long? = null,
+    konec: KonecCertifikatu? = null,
+): String {
+    if (b == Blokace.CERT_NEPOUZITELNY && konec?.pasmo == PasmoCertifikatu.NEPOUZITELNY) {
+        return stringResource(Res.string.cert_end_unusable, datumACas(konec.platnyDo))
+    }
     val retry = if (b == Blokace.PODPIS && podpisAutomatPo != null) {
         " " + stringResource(Res.string.block_signature_retry, formatCas(podpisAutomatPo))
     } else {
