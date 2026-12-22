@@ -8,6 +8,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import cz.ok3nko.pokladna.core.model.Halere
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_back
 import cz.ok3nko.pokladna.resources.common_understood
@@ -64,6 +65,8 @@ class ProdejQrAkce(
     val onPropadlaNeprisla: (PropadlaQrKarta) -> Unit,
     val onPotvrditNeprislou: () -> Unit,
     val onZavritNeprislou: () -> Unit,
+    /** „Část hotově“: QR na zbytek po zadané hotové části (docs/50 kap. 3). */
+    val onQrSCasti: (Halere) -> Unit = {},
 ) {
     companion object {
         val Zadne = ProdejQrAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})

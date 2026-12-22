@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kombinovaná platba hotově + QR (docs/50). Zkušební varianty mají klíče zk_komb_*. -->
+<resources>
+    <!-- zadání rozpadu (kap. 3) -->
+    <string name="komb_part_button">Část hotově</string>
+    <string name="komb_part_total">Celkem %1$s</string>
+    <string name="komb_part_cash">Hotově %1$s</string>
+    <string name="komb_part_rest">Zbytek QR %1$s</string>
+    <string name="komb_part_empty">Zadejte hotovou část v celých korunách.</string>
+    <string name="komb_part_too_high">Hotová část musí být menší než celkem.</string>
+    <string name="komb_part_over_limit">Zbytek přes QR je nad 9 999 999,99 Kč. Zadejte vyšší hotovou část.</string>
+    <string name="komb_part_show_qr">Zobrazit QR na %1$s</string>
+    <string name="komb_part_show_qr_disabled">Zobrazit QR</string>
+</resources>

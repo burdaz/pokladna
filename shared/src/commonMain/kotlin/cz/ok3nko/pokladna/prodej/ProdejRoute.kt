@@ -77,6 +77,7 @@ fun ProdejRoute(
             onPridatPredvolby = onPredvolby,
             qr = ProdejQrAkce(
                 onQr = { brana.pust(viewModel::qr) },
+                onQrSCasti = { hotove -> brana.pust { viewModel.qr(hotove) } },
                 onZavriHlasku = viewModel::zavriHlaskuQr,
                 onNastaveniProdejce = onNastaveniProdejce,
                 onDokoncit = { cislo -> brana.pust { viewModel.dokonciQr(cislo) } },

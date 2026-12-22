@@ -212,6 +212,7 @@ fun ProdejObsah(
                 Cislovnik(uiState.prodejDostupny, akce)
             }
             HlavniAkce(uiState, akce)
+            CastHotove(uiState, akce.qr)
         }
     }
     if (menu) {

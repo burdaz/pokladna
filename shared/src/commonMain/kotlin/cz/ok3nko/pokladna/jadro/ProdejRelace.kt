@@ -45,13 +45,26 @@ enum class TypOperace {
 
     /** Vratka bez vazby na prodej (C3-REQ23): vytváří zápornou tržbu; vlastní typ (Storno obrazovka ji nepřevezme). */
     VRATKA,
+
+    /**
+     * Kombinovaná platba, QR nepřišla: zrušení (nebo odmítnutí) QR a prodej převzaté hotovosti (docs/50). Spouští ji
+     * QR obrazovka i Prodej, proto ji nese i [HotovostZaQr].
+     */
+    QR_PRODEJ_HOTOVE,
 }
+
+/** Kdo spustil prodej převzaté hotovosti (docs/50 kap. 5); rozhoduje o navigaci a převzetí `Selhal`. */
+enum class VlastnikVysledku { QR, PRODEJ }
+
+/** Údaje operace [TypOperace.QR_PRODEJ_HOTOVE]: původní číslo QR a vlastník výsledku. */
+data class HotovostZaQr(val poradCis: String, val vlastnik: VlastnikVysledku)
 
 /** Stav operace s tržbou nezávislý na obrazovce (docs/33 kap. 3.3, docs/36 kap. 2.7). */
 sealed interface StavProdeje {
     data object Volny : StavProdeje
 
-    data class Probiha(val typ: TypOperace = TypOperace.PRODEJ_HOTOVE) : StavProdeje
+    data class Probiha(val typ: TypOperace = TypOperace.PRODEJ_HOTOVE, val hotovost: HotovostZaQr? = null) :
+        StavProdeje
 
     /**
      * [dohledana]: tržba se našla až dodatečným čtením (po `Chyba`/`DbNedostupna`), varování nejsou k dispozici.
@@ -62,14 +75,19 @@ sealed interface StavProdeje {
         val dohledana: Boolean,
         val celkem: Halere? = null,
         val typ: TypOperace = TypOperace.PRODEJ_HOTOVE,
+        val hotovost: HotovostZaQr? = null,
     ) : StavProdeje
 
     /** Tržba nevznikla; košík zůstává. */
-    data class Selhal(val vysledek: ProdejVysledek<Any?>, val typ: TypOperace = TypOperace.PRODEJ_HOTOVE) :
-        StavProdeje
+    data class Selhal(
+        val vysledek: ProdejVysledek<Any?>,
+        val typ: TypOperace = TypOperace.PRODEJ_HOTOVE,
+        val hotovost: HotovostZaQr? = null,
+    ) : StavProdeje
 
     /** Nejde ověřit, zda se operace provedla; nová operace je zakázána, nabízí se [ProdejRelace.overZnovu]. */
-    data class Nejasny(val typ: TypOperace = TypOperace.PRODEJ_HOTOVE) : StavProdeje
+    data class Nejasny(val typ: TypOperace = TypOperace.PRODEJ_HOTOVE, val hotovost: HotovostZaQr? = null) :
+        StavProdeje
 }
 
 /** Odpověď operace, která nevytváří tržbu (rezervace, zrušení, odmítnutí): výsledek, nebo „obsazeno“. */
@@ -239,34 +257,68 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
     }
 
     /**
-     * T2: přidělí číslo a rezervuje QR na [celkem] (kombinovaná platba není, `castHotove = 0`). Ihned po rezervaci se
-     * sestaví QR; selže-li to, rezervace se v téže operaci zruší (docs/36 kap. 5.1).
+     * T2: přidělí číslo a rezervuje QR na [celkem] - [castHotove] (kombinovaná platba: [castHotove] > 0, docs/50).
+     * Ihned po rezervaci se sestaví QR; selže-li to, rezervace se v téže operaci zruší (docs/36 kap. 5.1).
      */
-    suspend fun rezervujQr(polozky: List<NovaPolozka>, celkem: Halere, ucet: ParametryQr): Odpoved<VysledekRezervace> =
-        behRezervace(TypOperace.QR_REZERVACE, VysledekRezervace.Nejasna) { p ->
-            when (val v = p.rezervujQr(polozky, celkem, Halere(0))) {
-                is ProdejVysledek.Ok -> sestavNeboZrus(p, v.hodnota, ucet)
+    suspend fun rezervujQr(
+        polozky: List<NovaPolozka>,
+        celkem: Halere,
+        ucet: ParametryQr,
+        castHotove: Halere = Halere(0),
+    ): Odpoved<VysledekRezervace> = behRezervace(TypOperace.QR_REZERVACE, VysledekRezervace.Nejasna) { p ->
+        when (val v = p.rezervujQr(polozky, celkem, castHotove)) {
+            is ProdejVysledek.Ok -> sestavNeboZrus(p, v.hodnota, ucet)
 
-                // rollback nebo ztracený výsledek: rezervace mohla vzniknout → ověřit čtením
-                is ProdejVysledek.Chyba, is ProdejVysledek.DbNedostupna -> when (val o = p.otevrenaRezervace()) {
-                    is ProdejVysledek.Ok -> dohledana(o.hodnota, celkem, v)
-                    else -> VysledekRezervace.Nejasna
-                }
-
-                else -> VysledekRezervace.Selhala(v)
+            // rollback nebo ztracený výsledek: rezervace mohla vzniknout → ověřit čtením
+            is ProdejVysledek.Chyba, is ProdejVysledek.DbNedostupna -> when (val o = p.otevrenaRezervace()) {
+                is ProdejVysledek.Ok -> dohledana(o.hodnota, celkem, castHotove, v)
+                else -> VysledekRezervace.Nejasna
             }
+
+            else -> VysledekRezervace.Selhala(v)
         }
+    }
 
     /**
-     * Rezervace nalezená po nejasném `rezervujQr` patří tomuto pokusu jen při shodné částce (`celkem` a bez hotovostní
-     * části). Jiná otevřená rezervace (např. z dřívějška) se nepřivlastní: je to `RezervaceExistuje` a převezme ji
+     * Rezervace nalezená po nejasném `rezervujQr` patří tomuto pokusu jen při shodném rozpadu (`celkem` a hotovostní
+     * část). Jiná otevřená rezervace (např. z dřívějška) se nepřivlastní: je to `RezervaceExistuje` a převezme ji
      * karta „Nedokončená QR“.
      */
-    private fun dohledana(r: QrRezervace?, celkem: Halere, puvodni: ProdejVysledek<Any?>): VysledekRezervace = when {
+    private fun dohledana(
+        r: QrRezervace?,
+        celkem: Halere,
+        castHotove: Halere,
+        puvodni: ProdejVysledek<Any?>,
+    ): VysledekRezervace = when {
         r == null -> VysledekRezervace.Selhala(puvodni)
-        r.celkem == celkem && r.castHotove.hodnota == 0L -> VysledekRezervace.Ok(r, dohledana = true)
+        r.celkem == celkem && r.castHotove == castHotove -> VysledekRezervace.Ok(r, dohledana = true)
         else -> VysledekRezervace.Selhala(ProdejVysledek.RezervaceExistuje(r.poradCis))
     }
+
+    /**
+     * Kombinovaná platba, QR nepřišla (docs/50 kap. 2): zruší otevřenou rezervaci [poradCis] a zaeviduje [castHotove]
+     * jako hotovostní tržbu. Částku do `core` neposílá (bere ji z rezervace), tady slouží jen k dohledání po nejasném
+     * výsledku. Stav nese [HotovostZaQr] s [vlastnik]em; `false` = operace se nespustila.
+     */
+    fun zrusQrProdejHotove(poradCis: String, castHotove: Halere, vlastnik: VlastnikVysledku): Boolean =
+        spustHotovostZaQr(poradCis, castHotove, vlastnik) { p -> p.zrusQrProdejHotove(poradCis) }
+
+    /** Jako [zrusQrProdejHotove] pro QR propadlou po restartu řady (platba nepřišla). */
+    fun odmitniPropadlouQrProdejHotove(poradCis: String, castHotove: Halere, vlastnik: VlastnikVysledku): Boolean =
+        spustHotovostZaQr(poradCis, castHotove, vlastnik) { p -> p.odmitniPropadlouQrProdejHotove(poradCis) }
+
+    private fun spustHotovostZaQr(
+        poradCis: String,
+        castHotove: Halere,
+        vlastnik: VlastnikVysledku,
+        volani: suspend (ProdejPristup) -> ProdejVysledek<HotovaTrzba>,
+    ): Boolean = spustTrzbu(
+        TypOperace.QR_PRODEJ_HOTOVE,
+        castHotove,
+        { it.typ == TypTrzby.PRODEJ && it.celkem == castHotove },
+        hotovost = HotovostZaQr(poradCis, vlastnik),
+        volani = volani,
+    )
 
     private suspend fun sestavNeboZrus(p: ProdejPristup, r: QrRezervace, ucet: ParametryQr): VysledekRezervace {
         val q = p.sestavQr(r, ucet.iban, ucet.zprava, ucet.okamzita)
@@ -373,7 +425,7 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
     /** Znovu ověří nejasnou operaci (jen po [StavProdeje.Nejasny]). */
     fun overZnovu() {
         val s = _stav.value as? StavProdeje.Nejasny ?: return
-        if (!_stav.compareAndSet(s, StavProdeje.Probiha(s.typ))) return
+        if (!_stav.compareAndSet(s, StavProdeje.Probiha(s.typ, s.hotovost))) return
         val z = zaklad
         val shoda = shodaZnovu
         scope.launch {
@@ -386,7 +438,7 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
                 } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
                     Konec.Nejasny(z, s.typ, shoda)
                 }
-                pouzij(konec)
+                pouzij(konec, s.hotovost)
             } else {
                 // operace nad rezervací: stačí, že se rezervace dá přečíst; kartu „Nedokončená QR“ odvodí obrazovka
                 val cteni = nactiRezervaci()
@@ -433,11 +485,11 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
         _zmenaRezervace.update { it + 1 }
     }
 
-    private fun zahaj(typ: TypOperace): Boolean {
+    private fun zahaj(typ: TypOperace, hotovost: HotovostZaQr? = null): Boolean {
         while (true) {
             val s = _stav.value
             if (s !is StavProdeje.Volny && s !is StavProdeje.Selhal) return false
-            if (_stav.compareAndSet(s, StavProdeje.Probiha(typ))) return true
+            if (_stav.compareAndSet(s, StavProdeje.Probiha(typ, hotovost))) return true
         }
     }
 
@@ -447,9 +499,10 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
         celkem: Halere,
         shoda: (HotovaTrzba) -> Boolean,
         vysledek: CompletableDeferred<VysledekZaevidovani>? = null,
+        hotovost: HotovostZaQr? = null,
         volani: suspend (ProdejPristup) -> ProdejVysledek<HotovaTrzba>,
     ): Boolean {
-        if (!zahaj(typ)) return false
+        if (!zahaj(typ, hotovost)) return false
         rozpracovany = null
         scope.launch {
             val konec = try {
@@ -462,7 +515,7 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
                 // nečekaná výjimka: po přečtení základu nevíme, zda se operace uložila → ověří obsluha
                 nejistyNeboSelhal(typ, shoda)
             }
-            pouzij(konec)
+            pouzij(konec, hotovost)
             vysledek?.complete(konec.naVysledek())
             if (typ.meniRezervaci) zmenaRezervace()
         }
@@ -502,16 +555,16 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
         rozpracovany?.let { Konec.Nejasny(it, typ, shoda) }
             ?: Konec.Selhal(ProdejVysledek.Chyba("Vyjimka"), typ)
 
-    private fun pouzij(k: Konec) {
+    private fun pouzij(k: Konec, hotovost: HotovostZaQr?) {
         _stav.value = when (k) {
-            is Konec.Hotovo -> StavProdeje.Hotovo(k.trzba, k.dohledana, k.celkem, k.typ)
+            is Konec.Hotovo -> StavProdeje.Hotovo(k.trzba, k.dohledana, k.celkem, k.typ, hotovost)
 
-            is Konec.Selhal -> StavProdeje.Selhal(k.vysledek, k.typ)
+            is Konec.Selhal -> StavProdeje.Selhal(k.vysledek, k.typ, hotovost)
 
             is Konec.Nejasny -> {
                 zaklad = k.zaklad
                 shodaZnovu = k.shoda
-                StavProdeje.Nejasny(k.typ)
+                StavProdeje.Nejasny(k.typ, hotovost)
             }
         }
     }
@@ -571,7 +624,7 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
 private val TypOperace.vytvariTrzbu: Boolean
     get() = this == TypOperace.PRODEJ_HOTOVE || this == TypOperace.QR_ZAPLACENO ||
         this == TypOperace.PROPADLA_ZAEVIDOVANA || this == TypOperace.QR_PO_OBNOVE_ZAEVIDOVANA ||
-        this == TypOperace.STORNO || this == TypOperace.VRATKA
+        this == TypOperace.STORNO || this == TypOperace.VRATKA || this == TypOperace.QR_PRODEJ_HOTOVE
 
 /** Operace, po které se znovu čte otevřená rezervace (ne prodej hotově, storno ani vratka). */
 private val TypOperace.meniRezervaci: Boolean
