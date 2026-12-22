@@ -1,6 +1,6 @@
 # 49 – Návrh: upozornění obsluze (opakovaná chyba 8, konec certifikátu)
 
-Stav 22. 12. 2026: **v2 schválena autorem 22. 12. 2026** (Q1 A, Q2 A, Q3 A). Větev `feat/upozorneni-obsluze`. Navazuje na `26` (D3, D9), `28` (stav fronty), `29` (čas), `44` (výměna certifikátu).
+Stav 22. 12. 2026: **v2 schválena autorem 22. 12. 2026** (Q1 A, Q2 A, Q3 A), **realizováno ve větvi** `feat/upozorneni-obsluze` (nesloučeno, odchylky v kap. 12). Navazuje na `26` (D3, D9), `28` (stav fronty), `29` (čas), `44` (výměna certifikátu).
 
 **Rozhodnuto (autor, 22. 12. 2026):** automatická obnova certifikátu přes API CA EET se nedělá.
 
@@ -296,3 +296,19 @@ Oponent (O) a kontrolor EET (K), 22. 12. 2026, bez nálezu [BLOKUJE]. Oponent so
 | K11 návod | převzato; navíc oprava ř. 165, který by s tím byl v rozporu (kap. 5.1) |
 | K12 ruční obnova | převzato, kap. 10 |
 | K13 další dokumenty | převzato, kap. 8 |
+
+## 12. Realizace
+
+22. 12. 2026, větev `feat/upozorneni-obsluze`, nesloučeno. `core` `fe7716c2`, `shared` `4616b709`, testy `65050d8b`, opravy `d7857fe9`, `12306a73`, návod `92adeed6`, `95cbcecc`, `6ce2b80e`.
+
+Odchylky a doplnění proti kap. 1–8:
+
+- **Compose testy (kap. 7) nejsou:** projekt na ně nemá infrastrukturu a nová závislost se nepřidává. Nahrazuje je ruční průchod na emulátoru, **zatím neproveden**.
+- **Tlačítko pruhu je pod textem**, kvůli displeji 360 dp.
+- **Odstavec v Detailu** se ukáže jen při běžící a přepočtené frontě (`odesilaniBezi`), tedy přísněji než `!odesilaniStoji()` z kap. 3.2.
+- **`VELMI_BRZY` je červeně i na obrazovce Certifikát.**
+- **Chybějící klíč v Nastavení** je červeně.
+- **Návod (`web/navod.html`)** má navíc postup k chipu „Odesílání vypnuto“: restartovat telefon (jádro žije po dobu procesu) a do té doby neprodávat. Doplněný je i význam „Zásah nutný“ a chybějící tlačítko „Odeslat nyní“ (liší se od kap. 5.1).
+- **`test_err_cert_unusable`** je přesnější („vypršel nebo vyprší do 10 minut“).
+
+Známé omezení: Detail může na kartu ve Stavu EET odkázat až o hodinu dřív, než se tam karta objeví.

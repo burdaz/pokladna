@@ -55,7 +55,7 @@ Jednoduchá, rychlá, open-source Android pokladna pro prodejce ve stánku. Umí
 
 | Verze | Funkce |
 |---|---|
-| v1.x | lokální katalog zboží (kategorie, oblíbené); přímé odeslání e-mailu přes SMTP (vlastní účet prodejce); obnova certifikátu přes API CA EET |
+| v1.x | lokální katalog zboží (kategorie, oblíbené); přímé odeslání e-mailu přes SMTP (vlastní účet prodejce) |
 | v2 | WooCommerce: synchronizace katalogu, prodej zboží z e-shopu, zápis prodeje zpět (sklad) |
 | v2 | Air Bank: automatické párování QR plateb, primárně čtením notifikací aplikace My Air na stejném telefonu |
 | později | více zařízení na provozovnu, karetní platby (SoftPOS), podpora plátců DPH |
@@ -289,7 +289,7 @@ Zbývá:
 
 6. Obsah předvoleb položek (pro konkrétní stánek).
 7. Obsah notifikace My Air (pro v2).
-8. ~~Dotazy na FS z `00-README.md`~~ – rozhodnuto v `26` (výklad nejasností, 14. 12. 2026); obnovu certifikátu na testu ověříme sami ve fázi 5 (`26` D9).
+8. ~~Dotazy na FS z `00-README.md`~~ – rozhodnuto v `26` (výklad nejasností, 14. 12. 2026); obnova certifikátu přes API se nedělá (autor 22. 12. 2026, `26` D9).
 
 ## 17. Akceptační kritéria MVP (výběr)
 

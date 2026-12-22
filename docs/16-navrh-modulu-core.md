@@ -1515,6 +1515,7 @@ Od `dat_trzby`: `< 24 h` OK, `24–48 h` VAROVÁNÍ, `≥ 48 h` KRITICKÉ, posí
 data class StavFronty(
     val cekajici: Int, val po24h: Int, val po48h: Int, val odmitnute: Int,
     val nejstarsiBezPok: Long?, val blokace: Blokace?, val posledniPrijeti: Long?,   // v3.10: bez odchylkaCasuS (29 O-C6)
+    val konecCertifikatu: KonecCertifikatu? = null,   // pásmo konce platnosti (49 kap. 2.1, 6)
 )
 ```
 

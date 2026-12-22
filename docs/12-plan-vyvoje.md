@@ -113,7 +113,8 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 - [ ] Prodej: částka a položky, předvolby, Hotově (vrácení). **Požadavky z `25` kap. 17:** UI volá prodej ve scope nezávislém na obrazovce a po zrušeném nebo nejasném výsledku načte `posledniTrzba()` (jinak hrozí dvojí prodej); dialog klonu; potvrzení času za PINem (zobrazit čas posledního záznamu, obsluha opíše dnešní datum); export propadlých čísel
 - [ ] QR platba (SPAYD, VS = číslo dokladu), Zaplaceno / Zrušit; zrušení kombinované platby po převzetí hotovosti: upozornit a nabídnout prodej hotově na hotovostní část nebo vrácení hotovosti (`25` kap. 5.3 T2b)
 - [ ] Potvrzovací obrazovka se živým stavem EET, indikátor fronty
-- [ ] Historie, detail, storno (PIN); ruční i hromadné zařazení odmítnutých tržeb zpět do fronty (`znovuZaraditVse`, R29, `16` kap. 5.3); upozornění „FS tržbu opakovaně nezpracoval“ u opakované chyby 8 s nabídkou postupu podle `26` D1 (D3)
+- [ ] Historie, detail, storno (PIN); ruční i hromadné zařazení odmítnutých tržeb zpět do fronty (`znovuZaraditVse`, R29, `16` kap. 5.3)
+- [x] Upozornění „FS tržbu opakovaně nezpracovala“ u opakované chyby 8 s postupem pro obsluhu (`26` D3, `49`) – hotovo ve větvi `feat/upozorneni-obsluze` (22. 12. 2026, `4616b709`), nesloučeno
 - [ ] S tiskem vrátit oprávnění Bluetooth (odebrané 19. 12. 2026, `42` B-D6): manifest (`BLUETOOTH_SCAN` s `neverForLocation`, `BLUETOOTH_CONNECT`, `uses-feature bluetooth_le required=false`), žádost za běhu, M8 v `tools/ci/kontrola-manifestu.py` **včetně kontroly `neverForLocation` a samotestu**, zkouška tisku v Diagnostice (`09`, `10`); vše obnovit z commitu „odebrání oprávnění Bluetooth“. Doplnit tiskárnu do `PRIVACY.md` (cs i en, web, `zasady.md`) a do `42` (řádek Oprávnění)
 - [ ] Účtenka na žádost: model, renderer rastr (tisk BLE) + PDF (sdílení/e-mail) + zobrazení na displeji, výchozí popis sortimentu, kopie
 - [x] Uzávěrka (UZ1, 19. 12. 2026)
@@ -128,11 +129,11 @@ Rozhodnutí jsou v `13-zakladni-rozhodnuti.md` (11. 12. 2026). Úkolem fáze je 
 
 - [ ] iOS: trvalé uložení klíče do Keychain (`AfterFirstUnlockThisDeviceOnly`; kód v PR 4, E9) – ověřit na zařízení (`09` S8)
 - [ ] Ověření podpisu potvrzovacích zpráv FS (certifikát GFŘ / I.CA), `podpis_overen` (`16` kap. 13 O7) = **brána ostrého provozu** (přepne `OVERENI_PODPISU_ODPOVEDI`, B-2, `19`, `20`). Požadavky (B-4, `19` kap. 4): 1) kotva = vložený kořen I.CA (Public CA/RSA 06/2022) se `SecTrustSetAnchorCertificatesOnly(true)`, případně vlastní ověření řetězce, ne systémové úložiště; 2) subjekt `O=GFŘ` a CN podle prostředí: PG `NEOSTRE - playground prostredi EET`, produkce `Spolecne technicke zarizeni spravce dane EET` (`02` kap. 1.1); 3) keyUsage podpisu, platnost certifikátu k `dat_prij`; 4) ochrana proti XML Signature Wrapping (podepsaný prvek = ten, ze kterého se čte); 5) podpis kryje `uuid_zpravy`, `pok`, `test` a `dat_prij` (čtené z podepsaného uzlu; `29` kap. 1.5). **Návrh `37` schválen 16. 12. 2026 (Q1 A PROD čeká a PG jen zapíše, Q2 A ověřovací zprávy až s přepnutím B-2, Q3 A vektory PG v repu); PR 1a hotovo (#101: věrný strom `MiniXml` a exc-c14n), PR 1b a PR 2 (ověření, napojení do `core`) běží.** Fáze 5 přepíná obě konstanty B-2 a dodá jiný než výchozí `ZdrojOvereniPodpisu` (tripwire `BranaB2VazbaTest`, `28` F6). Ověření první produkční odpovědi a testu spojení v onboardingu je možné až po přepnutí brány
-- [ ] Automatická obnova pokladního certifikátu přes API CA EET (`02`, kap. 3), upozornění na expiraci
+- [x] Upozornění na konec platnosti certifikátu (30 a 7 dní, `49`) – hotovo ve větvi `feat/upozorneni-obsluze` (22. 12. 2026, `fe7716c2`, `4616b709`), nesloučeno. ~~Automatická obnova pokladního certifikátu přes API CA EET~~ – vyřazeno, rozhodnutí autora 22. 12. 2026
 - [ ] Čitelnost venku (kontrast, velikosti), ovládání jednou rukou
 - [ ] Odolnost: pád aplikace, restart, vybitá baterie, výpadek sítě uprostřed odeslání (duplicitní doručení)
 - [x] (14. 12. 2026, větev `docs/dotaz-fs`) Výklad nejasností EET – naše rozhodnutí místo dotazu na FS (`26`; autor 14. 12. 2026: FS se neptáme, pokud umíme rozhodnout sami)
-- [ ] Ověřit obnovu certifikátu na testovacím serveru CA EET (`26` D9) – s automatickou obnovou
+- ~~Ověřit obnovu certifikátu na testovacím serveru CA EET (`26` D9)~~ – vyřazeno s automatickou obnovou, rozhodnutí autora 22. 12. 2026
 - [ ] V návrhu ověření podpisu odpovědi rozhodnout kontrolu CN a reakci na neověřený podpis (neplatná odpověď, tržba `CEKA`; `26` D11)
 
 ## Fáze „iOS release“ (autor 15. 12. 2026: až po Androidu)
