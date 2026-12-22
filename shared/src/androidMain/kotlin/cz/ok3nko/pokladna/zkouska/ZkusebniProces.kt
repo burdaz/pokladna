@@ -27,7 +27,8 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 /**
  * Android část zkušebního procesu (docs/45 kap. 3.2, 3.5) pro `ZkusebniActivity` (`androidApp`): inicializace knihoven,
  * pravidlo spuštění, značka, úklid a stav popředí. Žádná doménová logika: pravidla jsou v [rozhodniSpusteni],
- * [rozhodniNavrat] a [UklidZkousky]. Vstup do zkoušky z UI zatím nevzniká (T3).
+ * [rozhodniNavrat] a [UklidZkousky]. Zkoušku otevírá
+ * [PrepinacZkousky]; stranu hlavního procesu má [NavratZeZkousky].
  */
 object ZkusebniProces {
     /** Extra intentu: `SystemClock.elapsedRealtime()` spuštění z hlavního procesu (`Long`). */
@@ -35,6 +36,9 @@ object ZkusebniProces {
 
     /** Extra intentu: `true` = nová zkouška (smazat zkušební data), `false` = pokračovat; chybí = nemazat. */
     const val EXTRA_NOVA: String = "cz.ok3nko.pokladna.zkouska.NOVA"
+
+    /** Extra intentu zpět do hlavní Activity: zkouška se vůbec neotevřela. */
+    const val EXTRA_NEZACALA: String = "cz.ok3nko.pokladna.zkouska.NEZACALA"
 
     internal val stavDb = StavDbZkousky()
     private val prijato = AtomicBoolean(false)
@@ -59,6 +63,9 @@ object ZkusebniProces {
 
     /** Je tento proces zkušební (graf Povoleno s provozem [Provoz.ZKUSEBNI])? Fail-closed: bez grafu `false`. */
     fun jeZkusebniProces(): Boolean = provozGrafu() == Provoz.ZKUSEBNI
+
+    /** Řádný konec zkoušky potvrzený obsluhou; jen ve zkušebním procesu. */
+    fun konec(): KonecZkousky? = KoinPlatform.getKoinOrNull()?.getOrNull<KonecZkousky>()
 
     private fun provozGrafu(): Provoz? =
         (KoinPlatform.getKoinOrNull()?.getOrNull<StavStartu>() as? StavStartu.Povoleno)?.overene?.provoz

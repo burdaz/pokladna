@@ -416,7 +416,7 @@ Mapování je čistá funkce v `commonMain` s parametrem `jeIos`. Tabulkový tes
 - **Druhé otevření** vrátí tutéž zdravou instanci, pokud souhlasí režim; jinak `NesouladRezimu`. Odvozená upozornění se přepočítají. Nezdravou instanci zavře a otevře znovu (kap. 3.1).
 - **Zámek není reentrantní** (`op` N9; sjednoceno podle `op` N4 2. kola): `otevri` i `zavri` zamykají jen přes jeden pomocník `Zaznam.zamkni { }`. Ten přidá do kontextu korutiny prvek `DrzitelZamku(klic)` a před zamčením zkontroluje, že tentýž klíč v kontextu není. Jinak hodí `IllegalStateException`, v testech to selže. `Mutex.withLock(owner)` se nepoužívá: se společným vlastníkem by souběžný volající místo čekání spadl.
 - **Zrušení volajícího:** čekání na zámek je zrušitelné. Samotné otevírání běží v `NonCancellable` (blokující I/O se přerušit nedá, přesuny se nesmí zastavit v půli). Instance registrovaná po zrušení volajícího zůstane v registru a další `otevri` ji dostane (test).
-- **Mezi procesy** neřešeno, **předpoklad je jeden proces**. Kontrolu hlavního procesu (`Application.getProcessName()`) přidá PR 7 (`bz` N-k).
+- **Mezi procesy** neřešeno, **předpoklad je jeden proces na adresář DB**: ostrou DB otevírá jen hlavní proces, zkušební proces (`:zkouska`, `45`) má vlastní adresář a vlastní registr. Kontrola hlavního procesu je hotová (`vyzadujHlavniProces`, `32` kap. 7.7).
 
 ### 5.2 Testy a registr
 
@@ -846,7 +846,7 @@ iOS ochranu dat simulátor neumí. Pokrývají ji fake a S-test na zařízení s
 - B: příznak = vždy odložit bez kontroly.
 - C: jako A, ale jen `quick_check` (rychlejší, nesoulad indexů nenajde).
 
-**Q2 – Kontrola režimu DB (`PLNY`/`JEN_OVERENI`) při otevření?** Soubor playgroundu je v debug buildu `PLNY` a v release ve vývojářském režimu `JEN_OVERENI`. Záměna by v release dovolila prodej na playgroundu (R22).
+**Q2 – Kontrola režimu DB (`PLNY`/`JEN_OVERENI`) při otevření?** Soubor playgroundu je v debug buildu `PLNY` (a ve zkušebním procesu release také `PLNY`; vývojářský režim `JEN_OVERENI` byl zrušen, `45`). Záměna by v release dovolila prodej na playgroundu (R22).
 
 - **A (doporučeno, všichni tři):** plná shoda v obou směrech, ověřená před migrací i u instance z registru; jinak `NesouladRezimu` bez zápisu.
 - B: odmítnout jen nebezpečný směr (v DB `PLNY`, čekáno `JEN_OVERENI`).

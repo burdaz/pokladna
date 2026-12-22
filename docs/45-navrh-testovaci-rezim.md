@@ -53,7 +53,7 @@ Nová `ZkusebniActivity` (neexportovaná, `android:process=":zkouska"`). `Poklad
 
 - `Provoz` vzniká dál jen ve `vyhodnot`; `VstupyPojistky` přibude druh procesu. `MainActivity` při `ZKUSEBNI` a `ZkusebniActivity` při čemkoli jiném se hned ukončí.
 - Dnešní pravidlo jednoho procesu chrání ostrou DB, trezor a frontu, které mají zámky v paměti (`32` kap. 7.7). Zkušební proces je **neotevírá**, pravidlo pro ně platí dál. Kontrola za běhu dnes chybí (jen `PokladnaApplication.kt:20`), T1 ji musí přidat: trezor a `workManagerConfiguration` mimo hlavní proces odmítnou, PRODUKCI otevře jen `OSTRY`.
-- **Vlastní adresáře zkoušky:** DB v `noBackupFilesDir/zkouska` (ne v `pokladna` vedle ostré evidence), logy v `logs-zkouska`, úklid exportů logu se nespouští. Zkušební proces tak v adresáři ostré evidence nic nečte, nezakládá ani nemaže.
+- **Vlastní adresáře zkoušky:** DB v `noBackupFilesDir/zkouska` (ne v `pokladna` vedle ostré evidence), logy v `logs-zkouska`, úklid exportů logu se při startu nespouští (kopie starší 24 h ve společném `cacheDir` maže až otevření Exportu nebo sdílení logu v kterémkoli procesu, stejně jako v ostrém). Zkušební proces tak v adresáři ostré evidence nic nečte, nezakládá ani nemaže.
 - `ZkusebniActivity` běží **ve stejné úloze** nad `MainActivity`, bez vlastní `taskAffinity`, `launchMode` a `NEW_TASK`. Na tom stojí návrat po pádu, restartu telefonu i z oznámení.
 
 **Opravit jako první:** `jeLadici` dnes znamená „prostředí je PLAYGROUND“ (`OvereneProstredi.kt:40`). Zkouška by tak v release zapnula ladicí logy (`Start.kt:37`) a diagnostiku, která posílá na playground (`PokladnaNavHost.kt:283`). Nově `jeLadici = provoz == VYVOJ`, k tomu `jeZkusebni` a `jeTest` (= ne `OSTRY`).
@@ -146,10 +146,10 @@ Podmínka autora: musí to být **opravdu dobře vidět na displeji**.
 
 | Nečekaný konec | Co nastane |
 |---|---|
-| zabití procesu na pozadí, pád | Android vrátí ostrou `MainActivity`, nebo znovu vytvoří `ZkusebniActivity` v čerstvém procesu; ta podle pravidla výše hned otevře ostrou část [neověřeno] |
+| zabití procesu na pozadí, pád | Android vrátí ostrou `MainActivity`, nebo znovu vytvoří `ZkusebniActivity` v čerstvém procesu; ta podle pravidla výše hned otevře ostrou část (ověřeno 20. 12. 2026) |
 | restart telefonu, aktualizace, zavření z přehledu | nové spuštění otevře `MainActivity` v hlavním procesu, tedy ostrý provoz |
 | Domů a zpět přes ikonu | aplikace nebyla vypnutá: do 30 minut zkouška pokračuje, déle skončí |
-| klepnutí na oznámení o ostrých tržbách | ukončí zkoušku a otevře ostrou část (`FLAG_ACTIVITY_CLEAR_TOP`, dnes v `NotifikaceEvidence.kt` chybí) [neověřeno] |
+| klepnutí na oznámení o ostrých tržbách | ukončí zkoušku a otevře ostrou část (`FLAG_ACTIVITY_CLEAR_TOP` a `SINGLE_TOP` v `NotifikaceEvidence.kt`, ověřeno 20. 12. 2026) |
 
 **Návrat do ostrého provozu.** Opačné riziko: obsluha si myslí, že dál zkouší, a její další prodej je skutečný. Dokud značka existuje, kořen `PokladnaApp` **ostrou navigaci vůbec nesloží a místo ní ukáže přechodovou obrazovku** (překryv by nezakryl dialogy, ty mají vlastní okno). Vyhodnotí se při startu a synchronně v `onStart` Activity, ne přes `StavPopredi`, který má prodlevu 700 ms; do zjištění stavu se ukazuje „Načítám“:
 
@@ -167,6 +167,14 @@ Podmínka autora: musí to být **opravdu dobře vidět na displeji**.
 **Ukázková data** vzniknou uvnitř otevření DB (`otevriCore`, `ModulyProstredi.kt`) ještě před vrácením `Ok`, jinak by `StartViewModel.kt:56` odskočil do prvního nastavení: pokladna `UKAZKA` (EIČ `CZ00000019` jen jako technická hodnota, nikde se neukazuje), prodejce, ukázkový účet a tři předvolby. Pokladna se zapisuje poslední, předvolby jen do prázdné tabulky, takže přerušení se dokončí příště.
 
 V ostrém prvním nastavení se u otázky „Používali jste aplikaci dříve?“ doplní „Zkušební režim se nepočítá.“
+
+**Odchylky implementace T3 (20. 12. 2026):**
+
+- **[Uložit seznam]** otevře obrazovku Export (neúplný roční export, `40`), ne přímé uložení; k dotazu se obsluha vrátí sama přes [Ukončit] v pruhu.
+- **Ostrá pokladna není založená:** místo přechodové obrazovky „ZKOUŠKA SKONČILA“ se ukáže obrazovka s volbami [Pokračovat ve zkoušce] / [Ukončit zkoušku a nastavit ostrou pokladnu]; dotaz na skutečné peníze je v jejím textu.
+- **ViewModely ostré části** se po zkoušce zahodí (`DrzakOstreCasti`), aby ostrá část po návratu nezačala se stavem z doby před zkouškou.
+- **Oznámení evidence** otevírají ostrou část s `FLAG_ACTIVITY_CLEAR_TOP or FLAG_ACTIVITY_SINGLE_TOP` (`NotifikaceEvidence.kt`); ověřeno na emulátoru 20. 12. 2026. Vědomá změna i mimo zkoušku: klepnutí zavře Activity nad ostrou částí ve stejné úloze (výběr `.p12`, sdílení), jejich výsledek se zruší, data ne.
+- **Vstup** posuzuje ostrou evidenci stejně jako karty a pruhy ostrého Prodeje (`pripravenostProdeje`): co zastaví prodej, zakáže zkoušku; zavřená nebo chybná fronta také; varuje se i před tržbami čekajícími přes 24 h, opakovaným kódem 8 a odloženou DB v PRODUKCI.
 
 ### 3.6 QR
 
@@ -213,7 +221,7 @@ Vstup do režimu se otevře až v posledním PR; vydání mezi nimi nic nezměn�
 |---|---|---|---|
 | **T1** základ (M) | nejdřív ověření druhého procesu na emulátoru; `core`: úklid, `bezOdesilani`, `QrPlatba.ukazka`; `shared`: `Provoz`, oprava `jeLadici`, dva grafy; `ZkusebniActivity`; CI M2, P1, P3 | nic; UZ1 (#121), QR (#117) a výměna certifikátu (#123) jsou v `main` | koder sonnet, **tester opus**, oponent, **bezpecak**, kontrolor-eet |
 | **T2** vzhled a texty (M) | paleta, pruh, popisky, všechna místa z 3.3 včetně uzávěrky a exportu, QR, vypnuté trasy | T1, EX1a | designer, tester, oponent, **kontrolor-eet** |
-| **T3** vstup, konec, návrat (M) | rozcestník, Nastavení, přechodová obrazovka, dialogy, ukázková data, průchod na emulátoru, návod, dokumenty | T2, obnova UI (`43` Z3c), oznámení (`44` PR B) | designer, **tester opus**, oponent, **bezpecak**, kontrolor-eet, dokumentarista |
+| **T3** vstup, konec, návrat (M, hotovo 20. 12. 2026) | rozcestník, Nastavení, přechodová obrazovka, dialogy, ukázková data, průchod na emulátoru, návod, dokumenty | T2, obnova UI (`43` Z3c), oznámení (`44` PR B) | designer, **tester opus**, oponent, **bezpecak**, kontrolor-eet, dokumentarista |
 
 - **Souběh (rozhodnutí 19. 12. 2026):** programuje se zároveň s obnovou a výměnou certifikátu. T1 je bez UI, střety jen v `core`, DI a CI. Prvního nastavení se dotkne až T3.
 - Hotovo musí být před uzavřeným testem v Google Play (`42` kap. 9); vlastní provoz autora na režimu nezávisí.
@@ -222,15 +230,25 @@ Vstup do režimu se otevře až v posledním PR; vydání mezi nimi nic nezměn�
 - **Aktualizace z v0.1.0 ověřena tamtéž** (obě verze podepsané ladicím klíčem): ladicí sestavení – tržba uložená bez sítě ve v0.1.0 po aktualizaci zůstala a odeslala ji práce na pozadí; vydané sestavení – ostrá DB založená ve v0.1.0 se otevřela bez upozornění i s běžící zkouškou vedle.
 - **Pro T2:** `UzaverkaSoucty.kt:185` má natvrdo `test = false`, ve zkoušce by ukázal ostrý text fronty. Ve zkoušce skrýt i kartu a nabídku zálohy (#128) a řádek a žádost o oznámení (#127); zkušební proces má jen vlastní DB, k ostré se nedostane ani přes ně.
 - **T2 hotové 20. 12. 2026** (větev `feat/zkouska-t2`, nad `main` po #139): vzhled a texty, navíc zkušební výtisk místo účtenky, obnova a údaje prodejce nedostupné. Průchod na emulátoru včetně písma 200 % proběhl 19. 12. 2026 ještě bez účtenky, ta a obnova se projdou v T3 (dřív se do zkoušky nejde dostat). Název „ZKOUŠKA – Pokladna“ v přehledu aplikací je nastavený, ale spouštěč ho viditelně ukazovat nemusí; zkoušku pozná oranžový náhled.
-- **Pro T3 (review T2):** na vstupu doplnit „Ve zkoušce nezadávejte skutečné údaje.“ (předvolby a popisy zboží zůstanou v telefonu do další nové zkoušky), uvést v `PRIVACY.md`. PDF výtisku se ukládá do společné cache `uctenky/` jako `uctenka-test-…`, maže ho úklid po 24 h; projít na emulátoru výtisk, PDF a sdílení.
-- **Pro T3 (review T1):** `onDestroy` může přijít se zpožděním, hlavní proces proto musí před novým spuštěním **počkat na konec** starého zkušebního procesu; jeho hledání podle názvu patří do adaptéru pojistky (P1). Hláška při nepovedeném úklidu nesmí radit smazat data aplikace, přišlo by se o ostrou evidenci.
-- **Dokumenty:** `13` bod 3, `16` kap. 7, `17` kap. 6 a poznámky v `12`, `27` a `32` jsou hotové v T1. Zbývá v T3: `22` kap. 5, celý přepis `27`, `32` kap. 6.2 (M2) a 7.7, `06` F-12, `11`, `20` kap. 3.5, `25` kap. 9, `00`, `PRIVACY.md` (místní log a uložené soubory konec zkoušky nesmaže).
+- **Pro T3 (review T2):** ~~na vstupu doplnit „Ve zkoušce nezadávejte skutečné údaje.“ (předvolby a popisy zboží zůstanou v telefonu do další nové zkoušky), uvést v `PRIVACY.md`~~ **hotovo** (věta je na vstupu, `PRIVACY.md` doplněno). PDF výtisku se ukládá do společné cache `uctenky/` jako `uctenka-test-…`, maže ho úklid po 24 h; projít na emulátoru výtisk, PDF a sdílení.
+- **Pro T3 (review T1) – hotovo** (`OperaceZkouskyAndroid.ukonciProces`, `PrepinacZkouskyOstry`; texty `zk_entry_err_*`, `zk_back_not_started`): `onDestroy` může přijít se zpožděním, hlavní proces proto musí před novým spuštěním **počkat na konec** starého zkušebního procesu; jeho hledání podle názvu patří do adaptéru pojistky (P1). Hláška při nepovedeném úklidu nesmí radit smazat data aplikace, přišlo by se o ostrou evidenci.
+- **T3 hotové 20. 12. 2026** (větev `feat/zkouska-vstup`, bez merge): rozcestník, krok Certifikát, Nastavení, vstupní obrazovka s kontrolou ostré evidence, konec zkoušky, přechodová obrazovka a ukázková data, kritické testy (opus). **Průchod na emulátoru 20. 12. 2026** (Android 17, vydané sestavení podepsané ladicím klíčem, bez ostrého certifikátu):
+  - rozcestník → vstup (bez zaškrtnutí nejde spustit) → zkouška ve vlastním procesu, připomínka před prvním prodejem, prodej hotově, zkušební výtisk a jeho PDF (`uctenka-test-…`) a sdílení, QR s nápisem „UKÁZKA – NELZE ZAPLATIT“ a „Zaplaceno“;
+  - konec přes pruh i tlačítkem Zpět (dialog s počtem, součtem a obdobím; „Uložit seznam“ → Export) → zkušební proces skončí, ostrá část ukáže „ZKOUŠKA SKONČILA“ a Zpět ji neopustí; pokračování se stejnými daty, nová zkouška z kroku Certifikát s čistými daty;
+  - Domů → ikona: zkouška pokračuje; zabití obou procesů, zabití na pozadí, aktualizace aplikace i intent oznámení (`CLEAR_TOP|SINGLE_TOP`) → vždy ostrá část s přechodovou obrazovkou, zkouška se sama neobnoví; spuštění bez kategorie LAUNCHER (druhá `MainActivity` nad zkouškou) → přechodová obrazovka;
+  - počítadla sítě aplikace (`netstats`, oba procesy mají jedno UID) nulová.
+  - **Neověřeno:** přechodová obrazovka nad **založenou** ostrou pokladnou, varování vstupu při čekajících a neodesílaných ostrých tržbách a řádek v Nastavení. Vyžadují ostrý certifikát, na emulátoru ho není jak získat a Motorola se nepoužije; pokrývají je testy (`BranaNavratuTest`, `VstupZkouskyTest`). Restart telefonu a zavření z přehledu ověřilo T1, chování je stejné jako po zabití procesů. Odchylky od návrhu v kap. 3.5. Nálezy cíleného ověření (odložená PRODUKČNÍ DB bez založené pokladny na vstupu nevarovala; napojení brány bez testu) jsou opravené a pokryté testy.
+- **Stav T3 k 20. 12. 2026 večer (větev `feat/zkouska-vstup`, nepushnutá, přenesená na `main` 941d7a62 po #141):**
+  - hotovo: kód, kritické testy (tester opus), průchod na emulátoru, dokumenty; recenze nad T3 (oponent, kontrolor-eet) a nad celým zkušebním režimem T1–T3 (bezpecak) proběhly a nálezy jsou opravené v posledním commitu (oponent [BLOKUJE]: přechod nad už založenou pokladnou ukazoval „pokladna není nastavená“ – teď se stav pokladny čte znovu při každém návratu; vstup posuzuje evidenci jako ostrý Prodej; texty podle kontrolora-eet; extra z cizího intentu v `try`);
+  - **zbývá:** po přenosu na `main` pustit znovu všechny testy (JVM, Android host, iOS, obě sestavení, lint, `tools/ci`, kontroly APK a manifestu), jedno cílené ověření opravy [BLOKUJE] oponentem nad posledním commitem, případně krátký průchod opravené brány na emulátoru, pak text PR do `/tmp/pr-zkouska-t3-body.md` a ohlášení řídicí session;
+  - vědomě ponecháno (drobné): `DrzakOstreCasti` bez výchozí továrny ViewModelů (komentář v kódu), stav ostré fronty se na přechodové obrazovce neukazuje, odesílání ostré tržby během zkoušky na skutečném telefonu neověřeno (jen počítadla sítě a teorie WorkManageru).
+- **Dokumenty:** `13` bod 3, `16` kap. 7, `17` kap. 6 a poznámky v `12`, `27` a `32` jsou hotové v T1. V T3 hotové: `22` kap. 5, přepis `27` (jen místa o vývojářském režimu), `32` kap. 6.2 (M2) a 7.7, `06` F-12, `11`, `20` kap. 3.5, `25` kap. 9, `00`, `PRIVACY.md`.
 
 ## 6. Rizika
 
 | Riziko | Opatření |
 |---|---|
-| Prodejce prodává naostro ve zkoušce (§ 24); u ostré pokladny pravděpodobnější než u v2 | kap. 3.4, dočasnost; seznam prodejů umožní tržby zaevidovat dodatečně, pozdní evidenci ani riziko podle § 24 neodstraní. `dat_trzby` = čas zadání (náš výklad, obdoba `25` kap. 0.9) |
+| Prodejce prodává naostro ve zkoušce (§ 24); u ostré pokladny pravděpodobnější než u v2 | kap. 3.4, dočasnost; seznam prodejů umožní tržby zaevidovat dodatečně, pozdní evidenci ani riziko podle § 24 neodstraní. `dat_trzby` = čas zadání, protože skutečný čas aplikace zadat neumí; jde o pozdní evidenci s nepřesným údajem e), seznam slouží jako doklad skutečného času (náš výklad; obdoba `26` D5 „platba dorazí po zrušení QR“, ne `25` kap. 0.9, kde se čas stisku zná) |
 | Obsluha po návratu eviduje zkušební prodej naostro | přechodová obrazovka, bez které se ostrá navigace nesloží; omyl se opraví stornem bez zbytečného odkladu po zjištění (`03` kap. 2.3), odmítnutá tržba se nejdřív zařadí znovu |
 | Zkouška zůstane v paměti telefonu otevřená | konec po 30 minutách na pozadí, barvy a pruh, dialog před prvním prodejem každého dne |
 | Knihovny ve druhém procesu nepoběží | ověřit jako první krok T1; záloha varianta R |

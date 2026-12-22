@@ -13,6 +13,7 @@ import cz.ok3nko.pokladna.certifikat.PruhKlicCertifikatu
 import cz.ok3nko.pokladna.obnova.ZaplaceneQrKarty
 import cz.ok3nko.pokladna.prostredi.SestaveniInfo
 import cz.ok3nko.pokladna.zkouska.LocalZkusebni
+import cz.ok3nko.pokladna.zkouska.rememberBranaProdeje
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -44,7 +45,9 @@ fun ProdejRoute(
     LaunchedEffect(viewModel) { viewModel.otevreniQr.collect { onQr(it) } }
     val kontext = platformniKontext()
     val zkusebni = LocalZkusebni.current
-    val akce = remember(viewModel, kontext) {
+    // zkouška: připomínka před prvním prodejem dne (docs/45 kap. 3.4); jinde jen volá
+    val brana = rememberBranaProdeje()
+    val akce = remember(viewModel, kontext, brana) {
         ProdejAkce(
             onCislice = viewModel::cislice,
             onDveNuly = viewModel::dveNuly,
@@ -52,7 +55,7 @@ fun ProdejRoute(
             onSmazVse = viewModel::smazVse,
             onPredvolba = viewModel::pridejPredvolbu,
             onOdeberJednotku = viewModel::odeberJednotku,
-            onHotove = viewModel::hotove,
+            onHotove = { brana.pust(viewModel::hotove) },
             onZavritHotove = viewModel::zavriHotove,
             onPrijato = viewModel::nastavPrijato,
             onPotvrditHotove = viewModel::potvrditHotove,
@@ -73,10 +76,10 @@ fun ProdejRoute(
             onZavritPredvolby = viewModel::zavriPredvolby,
             onPridatPredvolby = onPredvolby,
             qr = ProdejQrAkce(
-                onQr = viewModel::qr,
+                onQr = { brana.pust(viewModel::qr) },
                 onZavriHlasku = viewModel::zavriHlaskuQr,
                 onNastaveniProdejce = onNastaveniProdejce,
-                onDokoncit = viewModel::dokonciQr,
+                onDokoncit = { cislo -> brana.pust { viewModel.dokonciQr(cislo) } },
                 onZrusit = viewModel::zeptejSeNaZruseniQr,
                 onPotvrditZruseni = viewModel::zrusQr,
                 onZavritZruseni = viewModel::zavriZruseniQr,

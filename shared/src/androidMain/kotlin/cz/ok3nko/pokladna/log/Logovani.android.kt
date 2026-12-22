@@ -52,7 +52,8 @@ internal fun inicializujLogovani(
             adresar = File(app.cacheDir, "export-logu").absolutePath,
             hlavicka = { hlavicka(app, typBinarky) },
         )
-        // zkouška (adresář logs-zkouska) exporty neuklízí: sdílený cacheDir/export-logu patří hlavnímu procesu
+        // zkouška (logs-zkouska) při startu exporty neuklízí; kopie starší 24 h maže až sdílení logu
+        // v kterémkoli procesu
         if (adresarLogu == ADRESAR_LOGU) logovani.uklidExporty(platforma.adresar)
         platformaRef.store(platforma)
         // verze je jen popis: její chyba nesmí zabránit startu

@@ -48,6 +48,8 @@ import cz.ok3nko.pokladna.resources.settings_return_limit_label
 import cz.ok3nko.pokladna.resources.settings_return_limit_save
 import cz.ok3nko.pokladna.resources.settings_return_limit_title
 import cz.ok3nko.pokladna.resources.settings_title
+import cz.ok3nko.pokladna.resources.zk_entry_title
+import cz.ok3nko.pokladna.resources.zk_settings_hint
 import cz.ok3nko.pokladna.ui.components.ObrazovkaHlavicka
 import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
 import cz.ok3nko.pokladna.ui.formaty.formatDatum
@@ -72,6 +74,8 @@ fun NastaveniObsah(
     akceTestu: AkceTestu = AkceTestu.Zadne,
     akceLimitu: AkceLimitu = AkceLimitu.Zadne,
     oznameni: @Composable () -> Unit = {},
+    /** Zkušební režim (docs/45 kap. 3.5); `null` = nenabízí se. */
+    onZkouska: (() -> Unit)? = null,
 ) {
     val rozmery = PokladnaTheme.rozmery
     val zkusebni = LocalZkusebni.current
@@ -97,6 +101,13 @@ fun NastaveniObsah(
             LimitVratky(uiState, akceLimitu)
             // test spojení ověřovacím módem (U10b): PG i PRODUKCE (tam do fáze 5 „zavřeno“)
             if (!zkusebni) TestSpojeniKarta(testSpojeni, akceTestu)
+            onZkouska?.let {
+                RadekNastaveni(
+                    titulek = stringResource(Res.string.zk_entry_title),
+                    popis = stringResource(Res.string.zk_settings_hint),
+                    onClick = it,
+                )
+            }
             RadekNastaveni(
                 titulek = stringResource(Res.string.about_title),
                 popis = stringResource(Res.string.about_row_hint),

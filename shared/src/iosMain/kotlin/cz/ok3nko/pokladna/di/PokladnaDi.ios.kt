@@ -15,6 +15,7 @@ import cz.ok3nko.pokladna.prostredi.provedStart
 import cz.ok3nko.pokladna.prostredi.vstupyPojistky
 import cz.ok3nko.pokladna.uctenka.PdfUctenky
 import cz.ok3nko.pokladna.uctenka.PdfUctenkyIos
+import cz.ok3nko.pokladna.zkouska.PrepinacNedostupny
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,4 +73,5 @@ internal fun platformaPozadi(): PlatformaPozadi = PlatformaPozadi(
     pozadi = PlanovacPozadiLog(),
     verzeAplikace = { VERZE_APLIKACE_IOS },
     produkcePovolena = false,
+    prepinacZkousky = PrepinacNedostupny,
 )

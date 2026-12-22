@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.ok3nko.pokladna.core.model.Halere
@@ -50,6 +51,7 @@ import cz.ok3nko.pokladna.resources.env_block_share_log
 import cz.ok3nko.pokladna.resources.playground_banner
 import cz.ok3nko.pokladna.resources.report_log_note
 import cz.ok3nko.pokladna.resources.zk_banner
+import cz.ok3nko.pokladna.resources.zk_banner_end
 import cz.ok3nko.pokladna.ui.formaty.formatKc
 import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
 import cz.ok3nko.pokladna.zkouska.LocalZkusebni
@@ -97,26 +99,35 @@ fun PlaygroundPruh(modifier: Modifier = Modifier) {
 
 /**
  * Velký pruh „ZKUŠEBNÍ REŽIM – tržby se neevidují“ nad celou aplikací místo pruhu playgroundu (docs/45 kap. 3.4):
- * tmavý pruh s bílým textem 20 sp tučně, může se zalomit (písmo 200 %), nejde zavřít. Tlačítko [Ukončit] přidá T3.
+ * tmavý pruh s bílým tučným textem, může se zalomit (písmo 200 %), nejde zavřít; [onUkoncit] = konec zkoušky.
  */
 @Composable
-fun ZkusebniPruh(modifier: Modifier = Modifier) {
+fun ZkusebniPruh(modifier: Modifier = Modifier, onUkoncit: () -> Unit = {}) {
     val s = PokladnaTheme.stavy
-    Box(
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .background(s.zkouska)
             .statusBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center,
+            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = stringResource(Res.string.zk_banner),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = s.naZkouska,
-            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1f),
         )
+        TextButton(onClick = onUkoncit, modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.dotykMin)) {
+            Text(
+                text = stringResource(Res.string.zk_banner_end),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = s.naZkouska,
+                textDecoration = TextDecoration.Underline,
+            )
+        }
     }
 }
 

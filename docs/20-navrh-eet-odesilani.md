@@ -453,7 +453,7 @@ KlasifikacePodpisu.ios(osStatus, chranenaDataNedostupna):
 
 - **Veřejné API klient nepřijímá** (předpoklad 3c). `shared` dodá přes Koin jen `single<EetOdesilacFactory> { ktorEetOdesilacFactory(povolena) }`:
   - `debug`: `{PLAYGROUND}`;
-  - `release`: `{PRODUKCE}`, ve vývojářském režimu navíc `{PLAYGROUND}` (R22);
+  - `release`: `{PRODUKCE}`; zkušební proces (`45`) odesílač nemá vůbec (vývojářský režim s `{PLAYGROUND}` zrušen, R22);
   - **brána B-2:** dokud platí `OVERENI_PODPISU_ODPOVEDI == false`, `vytvor(PRODUKCE)` vyhodí IAE. `shared` to v release musí ošetřit (stav „ostrý provoz zatím nepovolen“), aplikace nesmí spadnout.
 - **Jeden klient na proces** (`eetHttpClient`), sdílený oběma prostředími. **Nezavírá se**, žije s procesem. Factory je bezstavová.
 - Interní konstruktor je jen pro testy. Kontroluje `https` a `zakazanePluginy()`. `Logging` detekovat nejde, proto je v kap. 8 grep v CI.

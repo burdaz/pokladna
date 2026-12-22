@@ -57,7 +57,7 @@ Jen návrh: signatury, pseudokód, tabulky. Ostatní dokumenty se nemění, změ
 | BGTaskScheduler, `NWPathMonitor`, trezor v Keychainu, ochrana souborů (`CompleteUntilFirstUserAuthentication`, `isExcludedFromBackup`) pro DB, snímky a příznak poškození, `UIFileSharingEnabled`/`LSSupportsOpeningDocumentsInPlace`, ATS a `plutil` v CI, kontrola entitlements v `check-bundle-id.sh`, `chranenaDataDostupna` (sonda dostupnosti), S8, hodiny iOS s příznakem `true`, ověření `PRIVACY.md` na iPhonu | **[iOS release]**, kontrakt kap. 3.7 [OP-16, BZ-16] |
 | UI: „evidence neběží“, odložení DB obsluhou (`ChybaIo(cekaPriznak)`, `PoskozeniNepotvrzeno(true)`, `SchemaNeodpovida`), oprava trezoru a potvrzení 2a potvrzením obsluhou (PIN, je-li zapnutý), D8, nápověda k hodinám, žádost o `POST_NOTIFICATIONS`, ukazatel R7, texty o force-stop a baterii, banner po vynuceném ukončení | **[fáze 4]** – rozhodne autor [P7-13] |
 | H10, export, doslání z odložené DB (O14) | **[fáze 4]** |
-| scope vývojářského režimu (PG/`JEN_OVERENI` v release) | **[fáze 4]** (`27` kap. 2.2) |
+| zkušební provoz (PG/`PLNY` v druhém procesu release, bez odesílače) | hotovo, `45` kap. 3.1–3.2 (původní scope vývojářského režimu zrušen) |
 
 ### 0.4 Výchozí stav (`c3296e2`)
 
@@ -501,7 +501,7 @@ Vstup: debug i release APK z `output-metadata.json` (`aapt2 dump xmltree --file 
 | # | Pravidlo |
 |---|---|
 | M1 | `application`: `allowBackup=false`, `dataExtractionRules`, `networkSecurityConfig`; zakázáno `usesCleartextTraffic=true`, `sharedUserId`, `backupAgent`, `fullBackupOnly`, `backupInForeground`, `testOnly`; release bez `debuggable`; `property` `android.app.backup.PROPERTY_USE_RESTRICTED_BACKUP_MODE` = `true` (přesný název i hodnota) [BZ-13, BZ-17] |
-| M2 | žádné `android:process` |
+| M2 | `android:process` jen na `ZkusebniActivity` v `:zkouska` (právě jeden element, bez `multiprocess`; `45` kap. 4, `kontrola-manifestu.py`); jinak žádné |
 | M3 | žádné `directBootAware="true"`, `defaultToDeviceProtectedStorage` |
 | M4 | exportované komponenty jen jako **přesné dvojice (FQCN, `android:permission`)** včetně `enabled`: `cz.ok3nko.pokladna.MainActivity` (launcher, bez oprávnění), `androidx.profileinstaller.ProfileInstallReceiver` (`android.permission.DUMP`), od 7d2 `androidx.work.impl.background.systemjob.SystemJobService` (`android.permission.BIND_JOB_SERVICE`); cokoli jiného = chyba [BZ-2, OP-12] |
 | M5 | (od 7d2) `InitializationProvider` bez `androidx.work.WorkManagerInitializer`; `SystemForegroundService` a `DiagnosticsReceiver` chybí |
@@ -707,8 +707,8 @@ internal class DoslaniWorker(…, private val relace: RelaceDb, private val plan
 
 ### 7.7 Jeden proces (bz 13)
 
-- Manifest bez `android:process` (CI M2), bez `work-multiprocess`.
-- Za běhu `jeHlavniProces()` v `PokladnaApplication`; `RelaceDb` a `zarizeniTrezor` ho navíc ověří (fail-closed: odmítnutí + log) [D].
+- Manifest bez `android:process` mimo `ZkusebniActivity` v `:zkouska` (CI M2, `45`), bez `work-multiprocess`.
+- Za běhu `vyzadujHlavniProces` (dříve `jeHlavniProces()`; zkušební proces trezor ani WorkManager nevytvoří); `RelaceDb` a `zarizeniTrezor` ho navíc ověří (fail-closed: odmítnutí + log) [D]. Hlavní proces před spuštěním zkoušky počká na konec starého zkušebního procesu (`45` kap. 5).
 - Proč: `RegistrDb`, zámek souboru trezoru, single-flight trezoru, dávka fronty (F9) jsou v paměti procesu.
 
 ### 7.8 Notifikace (R7 a „evidence neběží“) [P7-11]
@@ -746,7 +746,7 @@ internal fun moduloveProstredi(overene: OvereneProstredi, platforma: PlatformaPo
     single { PlanovacPopredi(…, spust = { p, s -> get<RelaceDb>().zpracuj(p, s) }, cekajici = { get<RelaceDb>().ceka(it) }, platforma.pozadi) }
     single<PlanovacOdesilani> { PlanovacOdesilaniImpl(get(), platforma.pozadi) }
     single {
-        val povolene = overene.povoleneDb(vyvojarskyRezim = false)                  // scope vývojářského režimu [fáze 4]
+        val povolene = overene.povoleneDb()                                          // vývojářský režim zrušen (`45`)
         val odesilace = ktorEetOdesilacFactory(povolene.map { it.prostredi }.toSet())
         RelaceDb(overene, povolene, PRODUKCE_POVOLENA_NA_PLATFORME) { db, zalozeni ->
             OtevreniParametry(db.prostredi, db.rezim, platforma.uloziste, platforma.trezor, platforma.hodiny, zalozeni,
@@ -764,7 +764,7 @@ internal class RelaceDb(…) : RelacePokladny {                // veřejná smlo
     fun otevrena(p: EetEnvironment): PokladnaCore?          // poslední Ok se zdravím OK
     fun ceka(p: EetEnvironment): Boolean                    // stav.cekajici > 0 nebo aktivni = Bezi
     suspend fun zpracuj(p: EetEnvironment, s: Spoustec)
-    override val stav: StateFlow<StavRelace>                // aktivní PLNY DB (kap. 8a); JEN_OVERENI ve scope fáze 4
+    override val stav: StateFlow<StavRelace>                // aktivní PLNY DB (kap. 8a); JEN_OVERENI zrušeno (`45`)
     suspend fun poPrvnimPopredi()                           // viz níže
 }
 ```

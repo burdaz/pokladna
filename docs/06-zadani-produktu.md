@@ -49,7 +49,7 @@ Jednoduchá, rychlá, open-source Android pokladna pro prodejce ve stánku. Umí
 | F-09 | Export transakcí (CSV) a záloha celé DB včetně fronty (nešifrovaná, bez klíče), obnova zálohy |
 | F-10 | Onboarding: údaje prodávajícího → evidenční jednotka → certifikát → test ověřovacím módem → ostrý režim |
 | F-11 | Stavový indikátor EET (vše odesláno / N čeká / blíží se 48 h / chyba) a ruční „Odeslat nyní“ |
-| F-12 | Nastavení: mezní doba odezvy, tiskárna, texty účtenky, PIN. Prostředí určuje build (`debug` = playground, `release` = produkce); release umí playground jen v **dočasném** skrytém vývojářském režimu a jen pro ověřovací zprávy, bez prodeje (`13` bod 3, `16` kap. 7, R22) |
+| F-12 | Nastavení: mezní doba odezvy, tiskárna, texty účtenky, PIN. Prostředí určuje build (`debug` = playground, `release` = produkce); release má navíc **zkušební režim** v odděleném procesu (prodej bez certifikátu, vlastní DB, nic se neodesílá; vstup z rozcestníku a z Nastavení, `45`, `13` bod 3, `16` kap. 7, R22) |
 
 ### 4.2 Další verze
 
