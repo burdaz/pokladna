@@ -553,7 +553,9 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
         do {
             val strana = c.dotaz(
                 "WITH lim(smazany) AS (SELECT CAST(? AS INTEGER)) " +
+                    // length(), substr() i GLOB končí na NUL: délka v bajtech odmítne text za ním
                     "SELECT u.id, u.typ, substr(u.detail, 1, 40), coalesce(" +
+                    "length(CAST(u.detail AS BLOB)) = length(u.detail) AND (" +
                     // zaplaceno;porad=<10 číslic>: číslo existuje a je QR
                     "(length(u.detail) = 26 AND u.detail GLOB 'zaplaceno;porad=' || '[0-9][0-9][0-9][0-9][0-9]" +
                     "[0-9][0-9][0-9][0-9][0-9]' " +
@@ -577,7 +579,7 @@ internal class ZdrojDb(private val c: CteciSpojeni) {
                     "AND (2000 + CAST(substr(u.detail, -10, 2) AS INTEGER) <= (SELECT smazany FROM lim) " +
                     "OR EXISTS (SELECT 1 FROM cislo_dokladu c " +
                     "WHERE c.porad_cis = substr(u.detail, -10) AND c.ucel = 'QR' AND c.stav = 'PROPADLO' " +
-                    "AND c.duvod_propadnuti = 'NEDOKONCENO'))), 0) " +
+                    "AND c.duvod_propadnuti = 'NEDOKONCENO')))), 0) " +
                     "FROM udalost u WHERE u.id > CAST(? AS INTEGER) ORDER BY u.id LIMIT 2000",
                 smazany,
                 po,

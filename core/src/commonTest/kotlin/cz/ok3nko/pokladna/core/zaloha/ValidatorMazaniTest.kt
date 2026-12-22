@@ -6,12 +6,16 @@ import cz.ok3nko.pokladna.core.db.parametry
 import cz.ok3nko.pokladna.core.db.platforma
 import cz.ok3nko.pokladna.core.db.sCore
 import cz.ok3nko.pokladna.core.mazani.CAS_MAZANI
+import cz.ok3nko.pokladna.core.mazani.DEN
 import cz.ok3nko.pokladna.core.mazani.TokMazani
+import cz.ok3nko.pokladna.core.mazani.celyRok
 import cz.ok3nko.pokladna.core.mazani.dvaRoky
 import cz.ok3nko.pokladna.core.mazani.exportRoku
 import cz.ok3nko.pokladna.core.mazani.prijatyProdej
+import cz.ok3nko.pokladna.core.mazani.prodejV
 import cz.ok3nko.pokladna.core.mazani.zacatekRoku
 import cz.ok3nko.pokladna.core.mazani.zalozV1
+import cz.ok3nko.pokladna.core.model.StavPokusu
 import kotlinx.coroutines.test.TestResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -139,6 +143,51 @@ class ValidatorMazaniTest {
         }
         val dvakrat = vlozUdalost(QR, "odmitnuto;puvodni=2600000099")
         assertEquals(vadne, kod(zaklad, dvakrat, dvakrat), "dva závěry")
+        // text za NUL: length(), substr() i GLOB na něm končí
+        for (detail in listOf(
+            "odmitnuto;puvodni=2600000099",
+            "zaplaceno;porad=2600000099",
+            "porad=2600000098;puvodni=2600000099",
+        )) {
+            val vloz = vlozUdalost(QR, detail)
+            assertEquals("Ok", kod(zaklad, vloz), detail)
+            val nul = "UPDATE udalost SET detail = detail || char(0) || 'x' WHERE id = (SELECT max(id) FROM udalost)"
+            assertEquals(vadne, kod(zaklad, vloz, nul), "$detail + NUL")
+        }
+    }
+
+    /**
+     * V PRODUKCI pozdější rok doloží jen přijetí s ověřeným podpisem odpovědi FS, v playgroundu i neověřené. Tržba
+     * bez jediného ověřeného přijetí neprojde už dřívějšími pravidly, podvrh proto má dvě: ověřené posunuté do
+     * mazaného roku a neověřené z roku následujícího.
+     */
+    @Test
+    fun produkceChceOverenyPodpis() = sCore { _ ->
+        val posun = "SET dat_prij = ${zacatekRoku(2027) - 1}"
+        val overeneDoMazanehoRoku = arrayOf(
+            "UPDATE pokus_odeslani $posun WHERE stav = 'PRIJATO' AND podpis_overen = 1",
+            "UPDATE trzba $posun WHERE dat_prij IS NOT NULL",
+        )
+        for (prostredi in listOf(EetEnvironment.PLAYGROUND, EetEnvironment.PRODUKCE)) {
+            val zaklad = fixturaDb(prostredi) { t ->
+                vlozCertifikat(t)
+                t.celyRok(2026)
+                val cas = zacatekRoku(2027) + DEN
+                val id = t.prodejV(2027, cas)
+                // opakované zaslání: FS vrátí týž POK
+                val prvni = t.pokus(id)
+                val pok = t.pokProstredi(t.uuid(prvni))
+                t.ukonci(prvni, StavPokusu.PRIJATO, pok = pok, datPrij = cas, podpisOveren = null)
+                t.ukonci(t.pokus(id), StavPokusu.PRIJATO, pok = pok, datPrij = cas + 5, podpisOveren = 1)
+                t.db.trzbaQueries.potvrdit(pok, cas + 5, id)
+                t.exportRoku(2026)
+                TokMazani(t, 2026, CAS_MAZANI).cele()
+            }
+            suspend fun kod(vararg sql: String) = nactiPodvrh(zaklad, sql.toList(), prostredi, CAS_MAZANI)?.kod
+            assertEquals("Ok", kod() ?: return@sCore, "$prostredi")
+            val ceka = if (prostredi == EetEnvironment.PRODUKCE) "validator_rocni_mazani" else "Ok"
+            assertEquals(ceka, kod(*overeneDoMazanehoRoku), "$prostredi")
+        }
     }
 
     companion object {
