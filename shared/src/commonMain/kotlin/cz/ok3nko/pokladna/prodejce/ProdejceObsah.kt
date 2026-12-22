@@ -4,6 +4,7 @@ package cz.ok3nko.pokladna.prodejce
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -20,6 +23,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -146,14 +151,22 @@ fun ProdejceObsah(stav: ProdejceUiState, onboarding: Boolean, akce: ProdejceAkce
 
                 else -> Formular(stav, akce)
             }
-            stav.vysledek?.let {
-                KartaBlokace(
-                    titulek = stringResource(Res.string.seller_title),
-                    text = stringResource(textVysledku(it)),
-                )
-            }
+            stav.vysledek?.let { KartaVysledku(it) }
         }
         if (!stav.nacitam && !stav.nacteniSelhalo) HlavniAkce(stav, onboarding, akce)
+    }
+}
+
+/** Výsledek uložení na konci formuláře; odroluje se na něj, jinak by vznikl pod viditelnou částí bez povšimnutí. */
+@Composable
+private fun KartaVysledku(vysledek: VysledekUlozeni) {
+    val pozice = remember { BringIntoViewRequester() }
+    LaunchedEffect(vysledek) { pozice.bringIntoView() }
+    Box(Modifier.bringIntoViewRequester(pozice)) {
+        KartaBlokace(
+            titulek = stringResource(Res.string.seller_title),
+            text = stringResource(textVysledku(vysledek)),
+        )
     }
 }
 
