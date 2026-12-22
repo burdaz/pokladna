@@ -59,6 +59,9 @@ enum class VlastnikVysledku { QR, PRODEJ }
 /** Údaje operace [TypOperace.QR_PRODEJ_HOTOVE]: původní číslo QR a vlastník výsledku. */
 data class HotovostZaQr(val poradCis: String, val vlastnik: VlastnikVysledku)
 
+/** Po „Jen zrušit QR“ u kombinace: hotovost [castHotove] z nákupu za [celkem] může být u obsluhy (docs/50 4.2). */
+data class PripominkaHotovosti(val castHotove: Halere, val celkem: Halere)
+
 /** Stav operace s tržbou nezávislý na obrazovce (docs/33 kap. 3.3, docs/36 kap. 2.7). */
 sealed interface StavProdeje {
     data object Volny : StavProdeje
@@ -172,6 +175,19 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
     /** Zvýší se po každé operaci, která mohla změnit otevřenou rezervaci (obrazovky si ji znovu přečtou). */
     val zmenaRezervace: StateFlow<Int> = _zmenaRezervace.asStateFlow()
 
+    private val _pripominkaHotovosti = MutableStateFlow<PripominkaHotovosti?>(null)
+
+    /** Připomínka převzaté hotovosti v Prodeji po „Jen zrušit QR“; zmizí s další tržbou nebo novou QR. */
+    val pripominkaHotovosti: StateFlow<PripominkaHotovosti?> = _pripominkaHotovosti.asStateFlow()
+
+    fun pripomenHotovost(castHotove: Halere, celkem: Halere) {
+        _pripominkaHotovosti.value = PripominkaHotovosti(castHotove, celkem)
+    }
+
+    fun zapomenHotovost() {
+        _pripominkaHotovosti.value = null
+    }
+
     private val _potvrzeniCasu = MutableStateFlow(0)
 
     /** Zvýší se po každém úspěšném [potvrdCas]: přechod `Probiha → Volny` může `StateFlow` sloučit a ztratit. */
@@ -266,6 +282,7 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
         ucet: ParametryQr,
         castHotove: Halere = Halere(0),
     ): Odpoved<VysledekRezervace> = behRezervace(TypOperace.QR_REZERVACE, VysledekRezervace.Nejasna) { p ->
+        zapomenHotovost()
         when (val v = p.rezervujQr(polozky, celkem, castHotove)) {
             is ProdejVysledek.Ok -> sestavNeboZrus(p, v.hodnota, ucet)
 
@@ -556,6 +573,7 @@ class ProdejRelace(private val zdroj: ZdrojJadra, private val scope: CoroutineSc
             ?: Konec.Selhal(ProdejVysledek.Chyba("Vyjimka"), typ)
 
     private fun pouzij(k: Konec, hotovost: HotovostZaQr?) {
+        if (k is Konec.Hotovo) zapomenHotovost()
         _stav.value = when (k) {
             is Konec.Hotovo -> StavProdeje.Hotovo(k.trzba, k.dohledana, k.celkem, k.typ, hotovost)
 

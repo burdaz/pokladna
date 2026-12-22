@@ -311,6 +311,18 @@ class RozhodnutiZarizeniViewModel(
                 hlaska = null,
             )
         }
+        if (prodava && s.klon) nactiQrKlonu(s.rozhodnuti)
+    }
+
+    /**
+     * „Originál prodává dál“: otevřená rezervace tu propadne bez karty, dialog proto upozorní na převzatou hotovost
+     * (docs/50 kap. 4.4). Selhání čtení volbu nezdržuje.
+     */
+    private fun nactiQrKlonu(r: RozhodnutiZarizeni?) {
+        viewModelScope.launch {
+            val q = (relace.nactiRezervaci() as? ProdejVysledek.Ok)?.hodnota
+            upravPro(r) { it.copy(qr = q) }
+        }
     }
 
     fun zmenIdPokl(v: String) {

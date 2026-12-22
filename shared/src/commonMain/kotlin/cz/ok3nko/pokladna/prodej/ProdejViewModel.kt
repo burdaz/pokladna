@@ -24,6 +24,7 @@ import cz.ok3nko.pokladna.jadro.HotovaTrzba
 import cz.ok3nko.pokladna.jadro.Jadro
 import cz.ok3nko.pokladna.jadro.Odpoved
 import cz.ok3nko.pokladna.jadro.ParametryQr
+import cz.ok3nko.pokladna.jadro.PripominkaHotovosti
 import cz.ok3nko.pokladna.jadro.Pripravenost
 import cz.ok3nko.pokladna.jadro.ProdejRelace
 import cz.ok3nko.pokladna.jadro.QrRezervace
@@ -110,6 +111,8 @@ data class ProdejUiState(
     val dialogNeprisla: PropadlaQrKarta? = null,
     /** Číslo otevřené QR rezervace vzniklé z právě zobrazeného košíku (jinak `null`). */
     val rezervaceKosiku: String? = null,
+    /** Po „Jen zrušit QR“ u kombinace: převzatá hotovost, kterou je třeba vrátit nebo doplatit (docs/50 4.2). */
+    val pripominkaHotovosti: PripominkaHotovosti? = null,
     /** Karta času z `overCas`/prodeje a potvrzovací dialog bez PINu (docs/36 kap. 2.1, 3.2). */
     val cas: PotvrzeniCasuUi = PotvrzeniCasuUi(),
 ) {
@@ -185,6 +188,7 @@ class ProdejViewModel(
         val dialogPropadla: PropadlaQrKarta? = null,
         val dialogZrusitQr: NedokoncenaQrKarta? = null,
         val dialogNeprisla: PropadlaQrKarta? = null,
+        val pripominka: PripominkaHotovosti? = null,
         val znackaBezi: Boolean = false,
         val znackaSelhala: Boolean = false,
     )
@@ -283,6 +287,9 @@ class ProdejViewModel(
         }
         // každá operace nad rezervací (rezervace, zrušení, Zaplaceno, odmitnutí) → znovu přečíst otevřenou rezervaci
         viewModelScope.launch { relace.zmenaRezervace.collect { nactiRezervaci() } }
+        viewModelScope.launch {
+            relace.pripominkaHotovosti.collect { p -> lokalni.update { it.copy(pripominka = p) } }
+        }
     }
 
     /**
@@ -386,6 +393,7 @@ class ProdejViewModel(
             nedokoncenaQr = nedokoncena(l, e.upozorneni),
             rezervaceKosiku = vazbaPlati(l),
             dialogNeprisla = l.dialogNeprisla,
+            pripominkaHotovosti = l.pripominka,
             propadleQr = e.upozorneni.filterIsInstance<UpozorneniPriOtevreni.PropadlaQrPoRestartu>()
                 .map { PropadlaQrKarta(it.poradCis, it.pridelen, Halere(it.castkaQr), Halere(it.celkem)) },
             dialogPropadla = l.dialogPropadla,
@@ -648,11 +656,43 @@ class ProdejViewModel(
                 is Odpoved.Obsazeno -> hlaska(HlaskaQr.Obsazeno)
 
                 is Odpoved.Hotova -> when (val v = o.hodnota) {
-                    VysledekZruseni.Zruseno -> lokalni.update { it.copy(vazba = null) }
+                    VysledekZruseni.Zruseno -> {
+                        pripomen(k)
+                        lokalni.update { it.copy(vazba = null) }
+                    }
+
                     is VysledekZruseni.Selhalo -> hlaska(HlaskaQr.Chyba(v.vysledek.naChybu()))
-                    VysledekZruseni.Nejasne -> Unit
+
+                    // zrušení mohlo proběhnout: připomínka se ukáže, jen když karta QR zmizí
+                    VysledekZruseni.Nejasne -> pripomen(k)
                 }
             }
+        }
+    }
+
+    private fun pripomen(k: NedokoncenaQrKarta) {
+        val hotove = k.castHotove ?: return
+        val celkem = k.celkem ?: return
+        if (hotove.hodnota > 0) relace.pripomenHotovost(hotove, celkem)
+    }
+
+    fun zavriPripominku() = relace.zapomenHotovost()
+
+    /** QR nepřišla: z karty zrušit a zaevidovat převzatou hotovost (docs/50 kap. 4.2). */
+    fun prodatZaHotove() {
+        val k = lokalni.value.dialogZrusitQr ?: return
+        val hotove = k.castHotove?.takeIf { it.hodnota > 0 } ?: return
+        lokalni.update { it.copy(dialogZrusitQr = null) }
+        if (!relace.zrusQrProdejHotove(k.poradCis, hotove, VlastnikVysledku.PRODEJ)) hlaska(HlaskaQr.Obsazeno)
+    }
+
+    /** Totéž pro propadlou QR po restartu řady (odmítnutí a prodej hotovosti, kap. 4.3). */
+    fun prodatPropadlouZaHotove() {
+        val k = lokalni.value.dialogNeprisla ?: return
+        if (k.castHotove.hodnota <= 0) return
+        lokalni.update { it.copy(dialogNeprisla = null) }
+        if (!relace.odmitniPropadlouQrProdejHotove(k.poradCis, k.castHotove, VlastnikVysledku.PRODEJ)) {
+            hlaska(HlaskaQr.Obsazeno)
         }
     }
 

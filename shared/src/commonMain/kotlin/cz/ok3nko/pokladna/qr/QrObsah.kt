@@ -33,6 +33,7 @@ import cz.ok3nko.pokladna.cas.AkceCasu
 import cz.ok3nko.pokladna.cas.DialogPotvrzeniCasu
 import cz.ok3nko.pokladna.cas.KartaCasu
 import cz.ok3nko.pokladna.core.qr.QrMatice
+import cz.ok3nko.pokladna.prodej.KombZruseniDialog
 import cz.ok3nko.pokladna.resources.Res
 import cz.ok3nko.pokladna.resources.common_back
 import cz.ok3nko.pokladna.resources.common_try_again
@@ -42,6 +43,11 @@ import cz.ok3nko.pokladna.resources.error_environment_closed
 import cz.ok3nko.pokladna.resources.error_generic
 import cz.ok3nko.pokladna.resources.error_not_configured
 import cz.ok3nko.pokladna.resources.error_paid_before_restart
+import cz.ok3nko.pokladna.resources.komb_res_restart
+import cz.ok3nko.pokladna.resources.komb_res_title
+import cz.ok3nko.pokladna.resources.komb_time_note
+import cz.ok3nko.pokladna.resources.komb_unclear_text
+import cz.ok3nko.pokladna.resources.komb_unclear_title
 import cz.ok3nko.pokladna.resources.qr_back_to_sale
 import cz.ok3nko.pokladna.resources.qr_cancel
 import cz.ok3nko.pokladna.resources.qr_cancel_confirm
@@ -104,6 +110,8 @@ class QrAkce(
     val onNastaveniProdejce: () -> Unit,
     /** Karta času po „Zaplaceno“ a potvrzovací dialog bez PINu (docs/36 kap. 3.2). */
     val cas: AkceCasu = AkceCasu.Zadne,
+    /** „Prodat jen za X hotově“ v dialogu zrušení kombinace (docs/50 kap. 4.2). */
+    val onProdatZaHotove: () -> Unit = {},
 ) {
     companion object {
         val Zadne = QrAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
@@ -130,9 +138,12 @@ fun QrObsah(stav: QrUiState, akce: QrAkce, modifier: Modifier = Modifier) {
             Telo(stav, akce)
             stav.hlaska?.let { Hlaska(it, stav, akce) }
             if (stav.nejasny) {
+                val hotovost = stav.nejasnaHotovost
                 KartaBlokace(
-                    titulek = stringResource(Res.string.qr_unclear_title),
-                    text = stringResource(Res.string.qr_unclear_text),
+                    titulek = stringResource(
+                        if (hotovost) Res.string.komb_unclear_title else Res.string.qr_unclear_title,
+                    ),
+                    text = stringResource(if (hotovost) Res.string.komb_unclear_text else Res.string.qr_unclear_text),
                 ) {
                     PrimaryActionButton(stringResource(Res.string.qr_verify_again), akce.onOverZnovu)
                 }
@@ -155,6 +166,16 @@ private fun Telo(stav: QrUiState, akce: QrAkce) {
         qr != null -> {
             QrObraz(qr.matice, ukazka = LocalZkusebni.current)
             CastkaText(qr.castka, modifier = Modifier.fillMaxWidth(), velka = true)
+            stav.castHotove?.let { hotove ->
+                Text(
+                    text = MistoZkousky.KOMB_POD_CASTKOU.text(
+                        formatKc(hotove),
+                        formatKc(stav.rezervace?.celkem ?: hotove),
+                    ),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             Text(
                 text = stringResource(Res.string.qr_vs, qr.vs),
                 style = MaterialTheme.typography.titleLarge,
@@ -259,17 +280,30 @@ private fun Hlaska(h: HlaskaZaplaceno, stav: QrUiState, akce: QrAkce) {
             nastaveni = stav.nastaveniCasu,
             akce = akce.cas,
             zakazProdeje = false,
-            uvod = MistoZkousky.CAS_QR_POZNAMKA.text(),
+            uvod = if (stav.hlaskaHotovosti) {
+                stringResource(Res.string.komb_time_note)
+            } else {
+                MistoZkousky.CAS_QR_POZNAMKA.text()
+            },
             onZpet = akce.onZavriHlasku,
         )
         return
     }
+    val zkusebni = LocalZkusebni.current
+    val hotovost = stav.hlaskaHotovosti
     KartaBlokace(
-        titulek = stringResource(Res.string.qr_res_title),
-        text = stringResource(textHlasky(h, LocalZkusebni.current)),
+        titulek = stringResource(if (hotovost) Res.string.komb_res_title else Res.string.qr_res_title),
+        text = stringResource(if (hotovost) textHlaskyHotovosti(h, zkusebni) else textHlasky(h, zkusebni)),
     ) {
         SekundarniAkce(stringResource(Res.string.common_back), akce.onZavriHlasku)
     }
+}
+
+/** Prodej hotovosti nic neříká o potvrzené platbě ani o „Zaplaceno“ (docs/50 kap. 5). */
+private fun textHlaskyHotovosti(h: HlaskaZaplaceno, zkusebni: Boolean): StringResource = when (h) {
+    HlaskaZaplaceno.RESTART_RADY -> Res.string.komb_res_restart
+    HlaskaZaplaceno.NEVEROHODNY_CAS -> Res.string.komb_time_note
+    else -> textHlasky(h, zkusebni)
 }
 
 @Suppress("CyclomaticComplexMethod") // vyčerpávající mapování enumu na texty
@@ -315,32 +349,70 @@ private fun Akce(stav: QrUiState, akce: QrAkce) {
 }
 
 @Composable
-private fun Dialogy(dialog: DialogQr, stav: QrUiState, akce: QrAkce) {
-    val castka = stav.rezervace?.celkem?.let { formatKc(it) }.orEmpty()
-    when (dialog) {
-        DialogQr.ZAPLACENO -> AlertDialog(
-            onDismissRequest = akce.onZavriDialog,
-            title = { Text(stringResource(Res.string.qr_paid_confirm_title, castka)) },
-            text = { Text(MistoZkousky.QR_ZAPLACENO.text()) },
-            confirmButton = {
-                TextButton(onClick = akce.onPotvrdZaplaceno) { Text(stringResource(Res.string.qr_paid_confirm)) }
-            },
-            dismissButton = {
-                TextButton(onClick = akce.onZavriDialog) { Text(stringResource(Res.string.qr_paid_not_yet)) }
-            },
-        )
+private fun DialogZaplaceno(stav: QrUiState, akce: QrAkce) {
+    val hotove = stav.castHotove
+    val rezervace = stav.rezervace
+    val nadpis = if (hotove != null && rezervace != null) {
+        MistoZkousky.KOMB_ZAPLACENO_NADPIS.text(formatKc(rezervace.castkaQr), formatKc(hotove))
+    } else {
+        stringResource(Res.string.qr_paid_confirm_title, rezervace?.celkem?.let { formatKc(it) }.orEmpty())
+    }
+    AlertDialog(
+        onDismissRequest = akce.onZavriDialog,
+        title = { Text(nadpis) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2),
+            ) {
+                Text(MistoZkousky.QR_ZAPLACENO.text())
+                hotove?.let { Text(MistoZkousky.KOMB_RADA.text(formatKc(it))) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = akce.onPotvrdZaplaceno) { Text(stringResource(Res.string.qr_paid_confirm)) }
+        },
+        dismissButton = {
+            TextButton(onClick = akce.onZavriDialog) { Text(stringResource(Res.string.qr_paid_not_yet)) }
+        },
+    )
+}
 
-        DialogQr.ZRUSIT -> AlertDialog(
-            onDismissRequest = akce.onZavriDialog,
-            title = { Text(stringResource(Res.string.qr_cancel_confirm_title)) },
-            text = { Text(MistoZkousky.QR_ZRUSIT.text()) },
-            confirmButton = {
-                TextButton(onClick = akce.onZrus) { Text(stringResource(Res.string.qr_cancel_confirm)) }
-            },
-            dismissButton = {
-                TextButton(onClick = akce.onZavriDialog) { Text(stringResource(Res.string.qr_stay)) }
-            },
+@Composable
+private fun DialogZruseni(stav: QrUiState, akce: QrAkce) {
+    val hotove = stav.castHotove
+    val rezervace = stav.rezervace
+    if (hotove != null && rezervace != null) {
+        KombZruseniDialog(
+            castkaQr = rezervace.castkaQr,
+            castHotove = hotove,
+            karta = null,
+            onZrusit = akce.onZrus,
+            onProdat = akce.onProdatZaHotove,
+            onZpet = akce.onZavriDialog,
         )
+        return
+    }
+    AlertDialog(
+        onDismissRequest = akce.onZavriDialog,
+        title = { Text(stringResource(Res.string.qr_cancel_confirm_title)) },
+        text = { Text(MistoZkousky.QR_ZRUSIT.text()) },
+        confirmButton = {
+            TextButton(onClick = akce.onZrus) { Text(stringResource(Res.string.qr_cancel_confirm)) }
+        },
+        dismissButton = {
+            TextButton(onClick = akce.onZavriDialog) { Text(stringResource(Res.string.qr_stay)) }
+        },
+    )
+}
+
+@Composable
+private fun Dialogy(dialog: DialogQr, stav: QrUiState, akce: QrAkce) {
+    val hotove = stav.castHotove
+    when (dialog) {
+        DialogQr.ZAPLACENO -> DialogZaplaceno(stav, akce)
+
+        DialogQr.ZRUSIT -> DialogZruseni(stav, akce)
 
         // Zpět nezahodí rezervaci: Zaplaceno / Zrušit / Zůstat (docs/36 kap. 5.3)
         DialogQr.ZPET -> AlertDialog(
@@ -349,6 +421,12 @@ private fun Dialogy(dialog: DialogQr, stav: QrUiState, akce: QrAkce) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2)) {
                     Text(stringResource(Res.string.qr_leave_text), style = MaterialTheme.typography.bodyLarge)
+                    hotove?.let {
+                        Text(
+                            text = MistoZkousky.KOMB_ODCHOD.text(formatKc(it)),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
                     PrimaryActionButton(
                         text = stringResource(Res.string.qr_paid),
                         onClick = akce.onZaplaceno,

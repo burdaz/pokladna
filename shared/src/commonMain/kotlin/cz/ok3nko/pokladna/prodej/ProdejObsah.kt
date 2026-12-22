@@ -68,6 +68,8 @@ import cz.ok3nko.pokladna.resources.error_program
 import cz.ok3nko.pokladna.resources.error_restart_series
 import cz.ok3nko.pokladna.resources.error_time
 import cz.ok3nko.pokladna.resources.history_open
+import cz.ok3nko.pokladna.resources.komb_unclear_text
+import cz.ok3nko.pokladna.resources.komb_unclear_title
 import cz.ok3nko.pokladna.resources.qr_unclear_text
 import cz.ok3nko.pokladna.resources.sale_cash
 import cz.ok3nko.pokladna.resources.sale_confirm_cash
@@ -320,12 +322,16 @@ private fun StavovaKarta(uiState: ProdejUiState, akce: ProdejAkce) {
             )
         }
 
-        is StavProdeje.Selhal -> KartaBlokace(
-            titulek = stringResource(Res.string.sale_failed_title),
-            text = textChyby(uiState.chyba ?: ChybaProdeje.CHYBA),
-        ) {
-            SekundarniAkce(text = stringResource(Res.string.common_understood), onClick = akce.onZahodChybu)
-            if (s.vysledek is ProdejVysledek.DbNedostupna) HlaseniALog()
+        is StavProdeje.Selhal -> if (s.typ == TypOperace.QR_PRODEJ_HOTOVE) {
+            KartaSelhaniHotovosti(s.vysledek, uiState.chyba, akce.onZahodChybu)
+        } else {
+            KartaBlokace(
+                titulek = stringResource(Res.string.sale_failed_title),
+                text = textChyby(uiState.chyba ?: ChybaProdeje.CHYBA),
+            ) {
+                SekundarniAkce(text = stringResource(Res.string.common_understood), onClick = akce.onZahodChybu)
+                if (s.vysledek is ProdejVysledek.DbNedostupna) HlaseniALog()
+            }
         }
 
         else -> Unit
@@ -335,6 +341,7 @@ private fun StavovaKarta(uiState: ProdejUiState, akce: ProdejAkce) {
 private fun titulekNejasneho(typ: TypOperace) = when (typ) {
     TypOperace.STORNO -> Res.string.storno_unclear_title
     TypOperace.VRATKA -> Res.string.vratka_unclear_title
+    TypOperace.QR_PRODEJ_HOTOVE -> Res.string.komb_unclear_title
     else -> Res.string.sale_unclear_title
 }
 
@@ -354,6 +361,7 @@ private fun textNejasneho(typ: TypOperace) = when (typ) {
     TypOperace.PRODEJ_HOTOVE -> Res.string.sale_unclear_text
     TypOperace.STORNO -> Res.string.storno_unclear_text
     TypOperace.VRATKA -> Res.string.vratka_unclear_text
+    TypOperace.QR_PRODEJ_HOTOVE -> Res.string.komb_unclear_text
     else -> Res.string.qr_unclear_text
 }
 

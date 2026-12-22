@@ -1,0 +1,141 @@
+@file:Suppress("MatchingDeclarationName") // soubor = dialogy a karty kombinované platby
+
+package cz.ok3nko.pokladna.prodej
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import cz.ok3nko.pokladna.core.model.Halere
+import cz.ok3nko.pokladna.core.prodej.ProdejVysledek
+import cz.ok3nko.pokladna.jadro.PripominkaHotovosti
+import cz.ok3nko.pokladna.resources.Res
+import cz.ok3nko.pokladna.resources.common_back
+import cz.ok3nko.pokladna.resources.common_understood
+import cz.ok3nko.pokladna.resources.komb_cancel_only
+import cz.ok3nko.pokladna.resources.komb_cancel_only_note
+import cz.ok3nko.pokladna.resources.komb_cancel_title
+import cz.ok3nko.pokladna.resources.komb_lost_decline
+import cz.ok3nko.pokladna.resources.komb_reminder_title
+import cz.ok3nko.pokladna.resources.komb_res_restart
+import cz.ok3nko.pokladna.resources.komb_res_title
+import cz.ok3nko.pokladna.resources.komb_sell_cash
+import cz.ok3nko.pokladna.resources.komb_sell_note
+import cz.ok3nko.pokladna.resources.komb_today_time
+import cz.ok3nko.pokladna.resources.qr_lost_decline_title
+import cz.ok3nko.pokladna.resources.qr_lost_warning_other_copy
+import cz.ok3nko.pokladna.resources.qr_lost_warning_time
+import cz.ok3nko.pokladna.ui.components.KartaBlokace
+import cz.ok3nko.pokladna.ui.components.PrimaryActionButton
+import cz.ok3nko.pokladna.ui.components.SekundarniAkce
+import cz.ok3nko.pokladna.ui.components.UrovenStavu
+import cz.ok3nko.pokladna.ui.formaty.formatCas
+import cz.ok3nko.pokladna.ui.formaty.formatKc
+import cz.ok3nko.pokladna.ui.theme.PokladnaTheme
+import cz.ok3nko.pokladna.zkouska.MistoZkousky
+import org.jetbrains.compose.resources.stringResource
+
+/** Doplatek po „Jen zrušit QR“ lze vyčíslit jen u celku v celých korunách (Prodej hotovost nezaokrouhluje). */
+internal fun doplatek(p: PripominkaHotovosti): Halere? = Halere(p.celkem.hodnota - p.castHotove.hodnota)
+    .takeIf { p.celkem.hodnota % HALERU_V_KC == 0L }
+
+/**
+ * Zrušení kombinované QR (docs/50 kap. 4.2) na QR obrazovce i u karty. [pridelen] jen u karty: přibude čas přidělení
+ * čísla a věta, že se tržba zapíše s dnešním časem.
+ */
+@Composable
+internal fun KombZruseniDialog(
+    castkaQr: Halere,
+    castHotove: Halere,
+    karta: Pair<String, Long>?,
+    onZrusit: () -> Unit,
+    onProdat: () -> Unit,
+    onZpet: () -> Unit,
+) {
+    KombDialog(stringResource(Res.string.komb_cancel_title, formatKc(castkaQr)), onZpet) {
+        Text(MistoZkousky.KOMB_ZRUSENI.text())
+        Text(MistoZkousky.KOMB_RADA.text(formatKc(castHotove)))
+        karta?.let { (poradCis, pridelen) ->
+            Text(stringResource(Res.string.qr_lost_warning_time, poradCis, formatCas(pridelen)))
+            Text(stringResource(Res.string.komb_today_time))
+        }
+        SekundarniAkce(stringResource(Res.string.komb_cancel_only), onZrusit)
+        Poznamka(stringResource(Res.string.komb_cancel_only_note))
+        SekundarniAkce(stringResource(Res.string.komb_sell_cash, formatKc(castHotove)), onProdat)
+        Poznamka(stringResource(Res.string.komb_sell_note, formatKc(castkaQr)))
+        SekundarniAkce(stringResource(Res.string.common_back), onZpet)
+    }
+}
+
+/** „Platba nepřišla“ u propadlé kombinované QR (docs/50 kap. 4.3): nic se neruší, jen odmítá. */
+@Composable
+internal fun KombNeprislaDialog(k: PropadlaQrKarta, onOdmitnout: () -> Unit, onProdat: () -> Unit, onZpet: () -> Unit) {
+    val hotove = k.castHotove
+    KombDialog(stringResource(Res.string.qr_lost_decline_title), onZpet) {
+        Text(
+            MistoZkousky.KOMB_PROPADLA.text(k.poradCis, formatKc(k.castkaQr), formatKc(hotove), formatKc(k.celkem)),
+        )
+        Text(stringResource(Res.string.qr_lost_warning_other_copy))
+        Text(stringResource(Res.string.qr_lost_warning_time, k.poradCis, formatCas(k.pridelen)))
+        Text(stringResource(Res.string.komb_today_time))
+        SekundarniAkce(stringResource(Res.string.komb_lost_decline), onOdmitnout)
+        SekundarniAkce(stringResource(Res.string.komb_sell_cash, formatKc(hotove)), onProdat)
+        SekundarniAkce(stringResource(Res.string.common_back), onZpet)
+    }
+}
+
+@Composable
+private fun KombDialog(titulek: String, onZavrit: () -> Unit, obsah: @Composable () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onZavrit,
+        title = { Text(titulek) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera / 2),
+            ) { obsah() }
+        },
+        confirmButton = {},
+    )
+}
+
+@Composable
+private fun Poznamka(text: String) = Text(text, style = MaterialTheme.typography.bodySmall)
+
+/** Karta po „Jen zrušit QR“: hotovost vrátit, nebo doplatit tlačítkem Hotově. */
+@Composable
+internal fun KartaPripominky(p: PripominkaHotovosti, onRozumim: () -> Unit) {
+    val hotove = formatKc(p.castHotove)
+    val zbytek = doplatek(p)
+    KartaBlokace(
+        titulek = stringResource(Res.string.komb_reminder_title),
+        text = if (zbytek != null) {
+            MistoZkousky.KOMB_PRIPOMINKA.text(hotove, formatKc(zbytek))
+        } else {
+            MistoZkousky.KOMB_PRIPOMINKA_HALERE.text(hotove)
+        },
+        uroven = UrovenStavu.VAROVANI,
+    ) {
+        SekundarniAkce(stringResource(Res.string.common_understood), onRozumim)
+    }
+}
+
+/** Selhání prodeje převzaté hotovosti v Prodeji: vlastní nadpis, po restartu řady nic o potvrzené platbě. */
+@Composable
+internal fun KartaSelhaniHotovosti(vysledek: ProdejVysledek<Any?>, chyba: ChybaProdeje?, onRozumim: () -> Unit) {
+    KartaBlokace(
+        titulek = stringResource(Res.string.komb_res_title),
+        text = if (vysledek is ProdejVysledek.RestartRady) {
+            stringResource(Res.string.komb_res_restart)
+        } else {
+            textChyby(chyba ?: ChybaProdeje.CHYBA)
+        },
+    ) {
+        PrimaryActionButton(stringResource(Res.string.common_understood), onRozumim)
+    }
+}

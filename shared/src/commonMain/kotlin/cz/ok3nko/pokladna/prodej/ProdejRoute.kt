@@ -90,6 +90,9 @@ fun ProdejRoute(
                 onPropadlaNeprisla = viewModel::zeptejSeNaNeprislou,
                 onPotvrditNeprislou = viewModel::potvrdNeprislou,
                 onZavritNeprislou = viewModel::zavriNeprislou,
+                onProdatZaHotove = viewModel::prodatZaHotove,
+                onProdatPropadlouZaHotove = viewModel::prodatPropadlouZaHotove,
+                onZavritPripominku = viewModel::zavriPripominku,
             ),
             cas = AkceCasu(
                 onNastavitCas = { viewModel.nastavitCas(kontext) },
