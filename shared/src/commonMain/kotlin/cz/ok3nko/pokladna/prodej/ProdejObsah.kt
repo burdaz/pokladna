@@ -2,6 +2,7 @@
 
 package cz.ok3nko.pokladna.prodej
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -195,11 +196,8 @@ fun ProdejObsah(
         // Ukotvení ke spodku: předvolby, součet, číselník a Hotově jsou pevně dole (nehýbou se při změně košíku);
         // volné místo mezi lištou a předvolbami dostane `weight(1f)` oblast s pruhy, kartami a košíkem (vlastní
         // posuv, bez pevné minimální výšky). Při velkém písmu se posouvá jen tato horní část.
-        val posun = rememberScrollState()
-        // karta výsledku je nahoře; po volbě na kartě QR níž by byla mimo zobrazenou část
-        LaunchedEffect(uiState.stavProdeje) { if (uiState.maKartuVysledku) posun.animateScrollTo(0) }
         Column(
-            modifier = Modifier.weight(1f).verticalScroll(posun),
+            modifier = Modifier.weight(1f).verticalScroll(posunKVysledku(uiState)),
             verticalArrangement = Arrangement.spacedBy(rozmery.mezera),
         ) {
             // chybové karty (čas, výsledek prodeje, připravenost) jsou nad pruhy; čas je vždy první
@@ -248,6 +246,14 @@ fun ProdejObsah(
     if (uiState.predvolbyVse) PredvolbySheet(uiState, akce)
     uiState.cas.dialog?.let { DialogPotvrzeniCasu(it, akce.cas) }
     QrDialogy(uiState, akce.qr)
+}
+
+/** Posun horní části: karta výsledku je nahoře, po volbě na kartě QR níž by byla mimo zobrazenou část. */
+@Composable
+private fun posunKVysledku(uiState: ProdejUiState): ScrollState {
+    val posun = rememberScrollState()
+    LaunchedEffect(uiState.stavProdeje) { if (uiState.maKartuVysledku) posun.animateScrollTo(0) }
+    return posun
 }
 
 @Composable
