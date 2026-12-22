@@ -17,7 +17,7 @@
     <string name="delete_summary_amount_unknown">Součet tržeb se nepodařilo zjistit.</string>
     <string name="delete_summary_file">Soubor %1$s, zkontrolovaný %2$s. Kontrola platí 30 minut.</string>
     <string name="delete_summary_remains">Zůstanou uzávěrky, záznam událostí, nastavení a tržby dalších let.</string>
-    <string name="delete_traces">Zbytky smazaných údajů mohou zůstat ve volném místě databáze a v kopii databáze uložené před aktualizací, dokud aplikaci neodinstalujete nebo nesmažete její data.</string>
+    <string name="delete_traces">Zbytky smazaných údajů mohou zůstat ve volném místě databáze a v kopiích databáze uložených před aktualizací nebo obnovou, dokud aplikaci neodinstalujete nebo nesmažete její data.</string>
 
     <!-- Potvrzovací dialog -->
     <string name="delete_year_title">Smazat rok %1$d z aplikace?</string>

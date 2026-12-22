@@ -554,3 +554,22 @@ Ručně na emulátoru API 31: aktualizace z v0.1.0 s daty, obnova zálohy v1; pr
 **Q4. Jak má obsluha smazání roku potvrdit?**
 - (A) Opsat rok do dialogu *(doporučeno)*
 - (B) Opsat rok a navíc odemknout telefon otiskem nebo kódem; chrání před nepoctivou obsluhou, ale na telefonu bez zámku by mazat nešlo
+
+## 19. Stav PR 4 (UI, 22. 12. 2026)
+
+Hotovo ve `shared` (`S/mazani/`, `S/export/`), `core` a schéma beze změny. Kroky podle kap. 11.1; texty v `strings_mazani.xml`. Kopie jde stávajícím `TokUlozeni` s příkazem `KopiePredMazanim`, do `navrh` jdou jen bajty přečtené z cíle.
+
+**Odchylky od kap. 7 a 11.1:**
+
+| Návrh | Implementace | Důvod |
+|---|---|---|
+| překážky na kartě roku, pruh s výsledkem | vlastní obrazovka `SmazatRok`; překážky, chyby i výsledek nahoře | musí být vidět na malém displeji bez posouvání |
+| tlačítko u stavu `Overeno` | jen u nejstaršího ukončeného roku; v jiném stavu místo něj věta, že napřed musí být ověřený export | jinak rok nejde smazat a důvod by nebyl vidět |
+| souhrn obsahuje částku | součet tržeb **s datem** v roce (`uzaverky.prehled`), text to říká | `PrehledMazani` částku nemá; QR přes Silvestra v součtu chybí. Přesnou částku by musel vydat `core` |
+| „Tržby roku %1$d už v aplikaci nejsou.“ v přehledu za období | jen na obrazovce mazání | přehled za období UI nemá |
+| texty kap. 11.1 | navíc texty pro běžící rok, nevyřízenou QR, uváznutí kvůli stornu, neshodu souboru, čas, ověřovací režim, špatný rok, přerušení a zrušené uložení | každý výsledek `core` má vlastní text |
+| zbytky dat | text v dialogu i zásadách zmiňuje i kopie před obnovou | snímky `pred-obnovou-*` |
+
+iOS: Export dat se tam nenabízí (`SouboryExportuIos` je stub), mazání tedy také ne; platí až s implementací souborů na iOS. `BlokujZpet` je na iOS prázdný.
+
+**Zbývá:** review (tester, oponent), průchod na emulátoru (v playgroundu až po 1. 1. 2027, kap. 10).
