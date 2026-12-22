@@ -162,7 +162,7 @@ fun NabidkaZalohyBlok(
     Column(verticalArrangement = Arrangement.spacedBy(PokladnaTheme.rozmery.mezera)) {
         Prubeh(tok, neulozeno, akce, viewModel.tok.druhTextu)
         val dialog = tok
-        if (dialog is StavToku.PotvrditUdaje) DialogUpozorneni(dialog, akce)
+        if (dialog is StavToku.PotvrditUdaje) DialogUpozorneni(dialog, akce.onPokracovat, akce.onZrusitDialog)
         val nabidkaMozna = tok == StavToku.Klid && uiState.zaloha != PrehledZalohyUi.Skryto && !uiState.zavrena
         when {
             nabidkaMozna && uiState.zalohovano ->

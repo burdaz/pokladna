@@ -101,6 +101,10 @@ data class DetailUzaverky(val id: Long, val nova: Boolean = false)
 @Serializable
 data class Export(val rok: Int? = null)
 
+/** Smazání roku z aplikace (docs/48 kap. 11.1); vstup z karty roku v Exportu, ve zkoušce trasa není. */
+@Serializable
+data class SmazatRok(val rok: Int)
+
 /** Povinná otázka „Máte zálohu z předchozího telefonu?“ před onboardingem (docs/43 kap. 2.2); jen Android. */
 @Serializable
 data object ObnovaOtazka
@@ -135,6 +139,7 @@ internal val TRASY_BEZ_ZKOUSKY: Set<KClass<*>> =
         ObnovaOtazka::class,
         Obnova::class,
         VstupZkousky::class,
+        SmazatRok::class,
     )
 
 /** Smí být [trasa] v grafu daného provozu? Mimo zkoušku vždy (její vlastní podmínky řeší `PokladnaNavHost`). */

@@ -4,9 +4,11 @@ import co.touchlab.kermit.Logger
 import cz.ok3nko.pokladna.core.export.CilExportu
 import cz.ok3nko.pokladna.core.export.ExportVysledek
 import cz.ok3nko.pokladna.core.export.NazvyExportu
+import cz.ok3nko.pokladna.core.mazani.MazaniVysledek
 import cz.ok3nko.pokladna.jadro.Jadro
 import cz.ok3nko.pokladna.jadro.StavJadra
 import cz.ok3nko.pokladna.jadro.ZdrojJadra
+import cz.ok3nko.pokladna.jadro.neuspech
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -108,7 +110,13 @@ class OperaceExportuCore(
         ) {
             withContext(generovani) {
                 when (prikaz) {
-                    is PrikazExportu.Rocni -> pripravRocni(j, prikaz)
+                    is PrikazExportu.Rocni -> pripravRocni(j, prikaz.rok, prikaz.exportId) {
+                        PrikazExportu.Rocni(prikaz.rok, it)
+                    }
+
+                    is PrikazExportu.KopiePredMazanim -> pripravRocni(j, prikaz.rok, prikaz.exportId) {
+                        PrikazExportu.KopiePredMazanim(prikaz.rok, it)
+                    }
 
                     is PrikazExportu.RocniNeuplny -> {
                         val cil = PametovyCil()
@@ -134,13 +142,18 @@ class OperaceExportuCore(
         }
     }
 
-    private suspend fun pripravRocni(j: Jadro, prikaz: PrikazExportu.Rocni): VysledekPripravy {
-        val id = prikaz.exportId ?: when (val z = j.export.zalozRocni(prikaz.rok)) {
+    /** [sId] = tentýž příkaz s id exportu; nese ho i chyba, aby opakování nezaložilo další export. */
+    private suspend fun pripravRocni(
+        j: Jadro,
+        rok: Int,
+        exportId: Long?,
+        sId: (Long) -> PrikazExportu,
+    ): VysledekPripravy {
+        val id = exportId ?: when (val z = j.export.zalozRocni(rok)) {
             is ExportVysledek.Ok -> z.hodnota.id
             else -> return VysledekPripravy.Chyba(z.naChybu())
         }
-        // id založeného exportu nese i chyba: opakování nezaloží další export
-        val novy = PrikazExportu.Rocni(prikaz.rok, id)
+        val novy = sId(id)
         val cil = PametovyCil()
         return when (val z = j.export.zapisRocni(id, cil)) {
             is ExportVysledek.Ok -> VysledekPripravy.Ok(PripravenySoubor(z.hodnota.nazevSouboru, cil.naPole(), novy))
@@ -164,6 +177,8 @@ class OperaceExportuCore(
         stavPripravy: String?,
     ): VysledekKontroly = when (prikaz) {
         is PrikazExportu.Rocni -> kontrolaRocni(prikaz, nacteno)
+
+        is PrikazExportu.KopiePredMazanim -> kontrolaKopie(prikaz, nacteno)
 
         PrikazExportu.Zaloha -> kontrolaZalohy(nacteno, stavPripravy)
 
@@ -211,6 +226,31 @@ class OperaceExportuCore(
                     is ExportVysledek.PrilisVelky -> VysledekKontroly.Chyba(ChybaToku.PrilisVelkyPriOvereni)
 
                     else -> VysledekKontroly.Chyba(v.naChybu())
+                }
+            }
+        }
+    }
+
+    /** Bajty zpětně přečtené z cíle jdou rovnou do `navrh`; nic jiného za kontrolu kopie neplatí (docs/48 kap. 5). */
+    private suspend fun kontrolaKopie(
+        prikaz: PrikazExportu.KopiePredMazanim,
+        nacteno: ByteArray,
+    ): VysledekKontroly {
+        val id = prikaz.exportId
+        val j = jadro()
+        return when {
+            id == null -> VysledekKontroly.Chyba(ChybaToku.ChybaProgramu)
+
+            j == null -> VysledekKontroly.Chyba(ChybaToku.DbNedostupna)
+
+            else -> bezpecne(
+                "navrhMazani",
+                VysledekKontroly.Chyba(ChybaToku.Neocekavana),
+                VysledekKontroly.Chyba(ChybaToku.PrilisVelkyPriOvereni),
+            ) {
+                when (val v = j.mazani.navrh(id, nacteno)) {
+                    is MazaniVysledek.Ok -> VysledekKontroly.Ok(VysledekToku.KopieZkontrolovana(v.hodnota))
+                    else -> VysledekKontroly.Chyba(ChybaToku.KopieOdmitnuta(v.neuspech()))
                 }
             }
         }

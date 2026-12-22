@@ -1,6 +1,8 @@
 package cz.ok3nko.pokladna.export
 
 import cz.ok3nko.pokladna.core.export.PrekazkaUplnosti
+import cz.ok3nko.pokladna.core.mazani.MazaniVysledek
+import cz.ok3nko.pokladna.jadro.NavrhRoku
 
 /** Podle čeho UI vybere texty upozornění, výsledku a karty po sdílení (docs/41 E5); nový druh přidá vlastní hodnotu. */
 enum class DruhTextuExportu { ROCNI, NEUPLNY, UZAVERKY, ZALOHA }
@@ -14,6 +16,14 @@ sealed interface PrikazExportu {
 
     /** Úplný roční export; [exportId] `null` = ještě nezaložený (nebo vynucený nový). */
     data class Rocni(val rok: Int, val exportId: Long?) : PrikazExportu {
+        override val druhTextu get() = DruhTextuExportu.ROCNI
+    }
+
+    /**
+     * Čerstvá kopie úplného exportu před smazáním roku (docs/48 kap. 5): generuje se jako [Rocni], ale po zpětném
+     * přečtení z cíle ji ověřuje `RocniMazani.navrh`; vlastní klíč, aby se nepotkala s ukládáním z Exportu.
+     */
+    data class KopiePredMazanim(val rok: Int, val exportId: Long?) : PrikazExportu {
         override val druhTextu get() = DruhTextuExportu.ROCNI
     }
 
@@ -33,6 +43,7 @@ sealed interface PrikazExportu {
 
     fun zakoduj(): String = when (this) {
         is Rocni -> "R:$rok:${exportId ?: ""}"
+        is KopiePredMazanim -> "M:$rok:${exportId ?: ""}"
         is RocniNeuplny -> "N:$rok"
         Uzaverky -> "U"
         Zaloha -> "Z"
@@ -44,6 +55,7 @@ sealed interface PrikazExportu {
             val c = s?.split(':') ?: return null
             return when (c.firstOrNull()) {
                 "R" -> rocni(c)
+                "M" -> rocni(c)?.let { KopiePredMazanim(it.rok, it.exportId) }
                 "N" -> c.getOrNull(1)?.toIntOrNull()?.let { RocniNeuplny(it) }
                 "U" -> Uzaverky
                 "Z" -> Zaloha
@@ -51,7 +63,7 @@ sealed interface PrikazExportu {
             }
         }
 
-        private fun rocni(c: List<String>): PrikazExportu? {
+        private fun rocni(c: List<String>): Rocni? {
             val rok = c.getOrNull(1)?.toIntOrNull()
             val idText = c.getOrNull(2).orEmpty()
             val id = idText.toLongOrNull()
@@ -68,6 +80,9 @@ enum class CilAkce { ULOZIT, SDILET }
 sealed interface VysledekToku {
     /** Soubor je zpětně přečtený a shodný s exportem; [otisk8] = prvních 8 znaků SHA-256 (rok nese příkaz). */
     data class Overeno(val otisk8: String) : VysledekToku
+
+    /** Kopie před smazáním roku je zpětně přečtená a shodná; [navrh] smazání drží jen paměť (docs/48 kap. 5). */
+    class KopieZkontrolovana(val navrh: NavrhRoku) : VysledekToku
 
     /** Uloženo a délka souhlasí (neúplný export, uzávěrky). */
     data object Ulozeno : VysledekToku
@@ -142,6 +157,9 @@ sealed interface ChybaToku {
 
     data object SdileniSelhalo : ChybaToku
 
+    /** `RocniMazani.navrh` nad přečtenou kopií nevydal návrh; [vysledek] není `Ok`. */
+    data class KopieOdmitnuta(val vysledek: MazaniVysledek<Nothing>) : ChybaToku
+
     /** Záloha: volné místo nestačí, [mb] = kolik uvolnit alespoň (zaokrouhleno nahoru). */
     data class MaloMista(val mb: Long) : ChybaToku
 
@@ -158,6 +176,7 @@ sealed interface ChybaToku {
 /** Rok příkazu pro texty (u příkazu bez roku `null`); obecná část toku rok nezná. */
 fun PrikazExportu.rokNeboNull(): Int? = when (this) {
     is PrikazExportu.Rocni -> rok
+    is PrikazExportu.KopiePredMazanim -> rok
     is PrikazExportu.RocniNeuplny -> rok
     PrikazExportu.Uzaverky, PrikazExportu.Zaloha -> null
 }

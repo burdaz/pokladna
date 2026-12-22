@@ -23,6 +23,7 @@ import cz.ok3nko.pokladna.export.exportDatDostupny
 import cz.ok3nko.pokladna.historie.ChipHistorie
 import cz.ok3nko.pokladna.historie.DetailRoute
 import cz.ok3nko.pokladna.historie.HistorieRoute
+import cz.ok3nko.pokladna.mazani.MazaniRoute
 import cz.ok3nko.pokladna.nastaveni.NastaveniRoute
 import cz.ok3nko.pokladna.oaplikaci.DokumentRoute
 import cz.ok3nko.pokladna.oaplikaci.OAplikaciRoute
@@ -487,6 +488,15 @@ private fun PokladnaGraf(navController: NavHostController) {
                 onStavEet = { navController.navigate(StavEet) { launchSingleTop = true } },
                 onProdej = { navController.popBackStack(Prodej, inclusive = false) },
                 onObnovit = { navController.naTrasu(Obnova(zKarty = true), zkusebni) },
+                onSmazat = { rok -> navController.naTrasu(SmazatRok(rok), zkusebni) },
+            )
+        }
+        trasa<SmazatRok>(zkusebni) { entry ->
+            MazaniRoute(
+                rok = entry.toRoute<SmazatRok>().rok,
+                onZpet = { navController.popBackStack() },
+                onStavEet = { navController.navigate(StavEet) { launchSingleTop = true } },
+                onProdej = { navController.popBackStack(Prodej, inclusive = false) },
             )
         }
         composable<Predvolby> { SpravaPredvolbyRoute(onZpet = { navController.popBackStack() }) }

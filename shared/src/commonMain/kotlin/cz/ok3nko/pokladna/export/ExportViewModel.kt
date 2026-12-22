@@ -8,6 +8,8 @@ import cz.ok3nko.eet.api.EetEnvironment
 import cz.ok3nko.pokladna.core.UpozorneniPriOtevreni
 import cz.ok3nko.pokladna.core.export.ExportVysledek
 import cz.ok3nko.pokladna.core.export.RokEvidence
+import cz.ok3nko.pokladna.core.mazani.MazaniVysledek
+import cz.ok3nko.pokladna.core.mazani.SmazanyRok
 import cz.ok3nko.pokladna.core.uzaverka.UzaverkaVysledek
 import cz.ok3nko.pokladna.jadro.Jadro
 import cz.ok3nko.pokladna.jadro.StavJadra
@@ -47,6 +49,8 @@ data class ExportUiState(
     val zaloha: PrehledZalohyUi = PrehledZalohyUi.Skryto,
     /** Jistě není žádná uzávěrka (tlačítka exportu uzávěrek vypnutá); při chybě čtení `false`. */
     val bezUzaverek: Boolean = false,
+    /** Roky smazané z aplikace (docs/48), vzestupně. */
+    val smazane: List<SmazanyRok> = emptyList(),
 )
 
 /**
@@ -130,6 +134,7 @@ class ExportViewModel(
         val zUpozorneni = odlozena.sumOf { it.nazvy.size }
         val zaloha = nactiPrehledZalohy(j, logger)
         val bezUzaverek = bezUzaverek(j)
+        val smazane = smazaneRoky(j)
         stav.value = when (v) {
             is ExportVysledek.Ok -> {
                 val roky = v.hodnota.sortedByDescending { it.rok }
@@ -140,6 +145,7 @@ class ExportViewModel(
                     odlozeneDb = odlozene(roky, zUpozorneni),
                     zaloha = zaloha,
                     bezUzaverek = bezUzaverek,
+                    smazane = smazane,
                 )
             }
 
@@ -155,9 +161,20 @@ class ExportViewModel(
                     odlozeneDb = zUpozorneni,
                     zaloha = zaloha,
                     bezUzaverek = bezUzaverek,
+                    smazane = smazane,
                 )
             }
         }
+    }
+
+    /** Jen doklad na obrazovce; chyba čtení ho nechá prázdný a jde do logu. */
+    private suspend fun smazaneRoky(j: Jadro): List<SmazanyRok> = try {
+        (j.mazani.smazane() as? MazaniVysledek.Ok)?.hodnota.orEmpty()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        logger?.w { "export smazane vyjimka=${e::class.simpleName}" }
+        emptyList()
     }
 
     /** `true` jen po úspěšném přečtení prázdného seznamu; chyba export nezakazuje (tu ohlásí tok). */

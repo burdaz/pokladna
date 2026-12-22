@@ -167,6 +167,9 @@ interface Jadro {
     /** Export CSV a roční připomenutí (docs/40 kap. 6.1, docs/35 kap. 7, 9); rozhraní `core` se používá přímo. */
     val export: Export
 
+    /** Roční mazání tržeb (docs/48); ve zkoušce [MazaniVypnute]. */
+    val mazani: MazaniPristup
+
     /** Záloha dat pokladny (docs/41 kap. 6.4); rozhraní `core` se používá přímo. */
     val zaloha: Zaloha
 
@@ -288,6 +291,7 @@ class JadroCore(
     override val historie: HistoriePristup = HistorieCore(core.historie, frontaUi)
     override val uzaverky: Uzaverky get() = core.uzaverky
     override val export: Export get() = core.export
+    override val mazani: MazaniPristup = if (zkusebni) MazaniVypnute else MazaniCore(core.mazani)
     override val zaloha: Zaloha = zalohaProUi(zkusebni, core.zaloha)
     override val uctenky: UctenkyService get() = core.uctenky
 

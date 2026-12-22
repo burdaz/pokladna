@@ -19,6 +19,8 @@ import cz.ok3nko.pokladna.resources.backup_err_space
 import cz.ok3nko.pokladna.resources.backup_err_too_big
 import cz.ok3nko.pokladna.resources.backup_err_unsupported
 import cz.ok3nko.pokladna.resources.common_try_again
+import cz.ok3nko.pokladna.resources.delete_err_failed
+import cz.ok3nko.pokladna.resources.export_err_outdated_incomplete
 import cz.ok3nko.pokladna.resources.export_action_incomplete
 import cz.ok3nko.pokladna.resources.export_action_new
 import cz.ok3nko.pokladna.resources.export_close
@@ -77,6 +79,8 @@ private fun textChybyExportu(c: ChybaToku): String = when (c) {
     ChybaToku.Neexistuje -> stringResource(Res.string.export_err_not_found)
     is ChybaToku.NeniUplny -> stringResource(Res.string.export_err_not_complete)
     ChybaToku.Zastaraly -> stringResource(Res.string.export_err_outdated)
+    // kopii před smazáním mapuje obrazovka mazání na vlastní text; sem se nedostane
+    is ChybaToku.KopieOdmitnuta -> stringResource(Res.string.delete_err_failed)
     ChybaToku.ChybaProgramu -> stringResource(Res.string.export_err_program)
     ChybaToku.PrilisVelky -> stringResource(Res.string.export_err_too_big)
     ChybaToku.PrilisVelkyPriOvereni -> stringResource(Res.string.export_err_too_big_verify)
@@ -125,14 +129,25 @@ internal fun ChybaBlok(tok: StavToku.Chyba, akce: ExportAkce, modifier: Modifier
         is PrikazExportu.RocniNeuplny -> p.rok
         else -> null
     }
+    // neúplný export se nezakládá: po zastarání se opakuje tentýž (docs/48 kap. 11.1)
+    val neuplnyZastaraly = tok.prikaz is PrikazExportu.RocniNeuplny &&
+        (c == ChybaToku.Zastaraly || c == ChybaToku.ObsahSeZmenil)
     OutlinedCard(modifier = modifier) {
         Column(modifier = Modifier.padding(rozmery.okraj), verticalArrangement = Arrangement.spacedBy(rozmery.mezera)) {
             Text(
-                text = textChyby(c, tok.prikaz?.druhTextu),
+                text = if (neuplnyZastaraly) {
+                    stringResource(Res.string.export_err_outdated_incomplete)
+                } else {
+                    textChyby(c, tok.prikaz?.druhTextu)
+                },
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.error,
             )
-            AkceChyby(c, rok, akce)
+            if (neuplnyZastaraly) {
+                SekundarniAkce(stringResource(Res.string.common_try_again), akce.onZkusitZnovuTok)
+            } else {
+                AkceChyby(c, rok, akce)
+            }
             if (nabizetLog(c)) HlaseniALog()
             SekundarniAkce(stringResource(Res.string.export_close), akce.onZavritVysledek)
         }

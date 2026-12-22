@@ -45,6 +45,9 @@ import cz.ok3nko.pokladna.resources.backup_progress_writing
 import cz.ok3nko.pokladna.resources.common_cancel
 import cz.ok3nko.pokladna.resources.common_continue
 import cz.ok3nko.pokladna.resources.common_try_again
+import cz.ok3nko.pokladna.resources.delete_entry_needs_copy
+import cz.ok3nko.pokladna.resources.delete_year_action
+import cz.ok3nko.pokladna.resources.delete_year_history
 import cz.ok3nko.pokladna.resources.export_action_choose
 import cz.ok3nko.pokladna.resources.export_action_closures
 import cz.ok3nko.pokladna.resources.export_action_closures_share
@@ -130,6 +133,8 @@ class ExportAkce(
     val onObnovit: () -> Unit = {},
     val onUlozitUzaverky: () -> Unit = {},
     val onPoslatUzaverky: () -> Unit = {},
+    /** Smazání roku z aplikace (docs/48); vstup jen u nejstaršího ukončeného roku. */
+    val onSmazat: (rok: Int) -> Unit = {},
 ) {
     companion object {
         val Zadne = ExportAkce({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
@@ -190,11 +195,13 @@ fun ExportObsah(
                 }
             }
             kartyRoku(uiState, bezi, akce)
+            smazaneRoky(uiState)
         }
     }
     if (tok is StavToku.PotvrditUdaje) {
         // připomenutí ročního exportu existuje jen v ostré pokladně (ne v playgroundu ani ve zkoušce)
-        DialogUpozorneni(tok, akce, pripominkaPlati = !uiState.playground && !LocalZkusebni.current)
+        val plati = !uiState.playground && !LocalZkusebni.current
+        DialogUpozorneni(tok, akce.onPokracovat, akce.onZrusitDialog, pripominkaPlati = plati)
     }
 }
 
@@ -260,12 +267,14 @@ private fun LazyListScope.kartyRoku(uiState: ExportUiState, bezi: Boolean, akce:
             Text(stringResource(Res.string.export_empty), style = MaterialTheme.typography.bodyLarge)
         }
 
-        else -> items(uiState.karty, key = { it.rok }) { KartaRokuObsah(it, bezi, akce) }
+        else -> items(uiState.karty, key = { it.rok }) {
+            KartaRokuObsah(it, bezi, akce, nejstarsi = it.rok == uiState.karty.minOf { k -> k.rok })
+        }
     }
 }
 
 @Composable
-private fun KartaRokuObsah(karta: KartaRoku, bezi: Boolean, akce: ExportAkce) {
+private fun KartaRokuObsah(karta: KartaRoku, bezi: Boolean, akce: ExportAkce, nejstarsi: Boolean) {
     val rozmery = PokladnaTheme.rozmery
     val e = karta.evidence
     OutlinedCard(modifier = Modifier.fillMaxWidth()) {
@@ -283,6 +292,8 @@ private fun KartaRokuObsah(karta: KartaRoku, bezi: Boolean, akce: ExportAkce) {
             }
             Prekazky(karta, akce)
             AkceKarty(karta, bezi, akce)
+            // zkouška mazání nemá (docs/48 kap. 10)
+            if (nejstarsi && !LocalZkusebni.current) VstupMazani(karta, bezi, akce)
         }
     }
 }
@@ -384,6 +395,43 @@ private fun UlozitASdilet(text: StringResource, rok: Int, povolit: Boolean, akce
     SekundarniAkce(stringResource(Res.string.export_action_share), { akce.onSdilet(rok) }, enabled = povolit)
 }
 
+/**
+ * Smazání nejstaršího ukončeného roku: tlačítko jen po ověřeném uložení (docs/48 kap. 11.1), jinak věta, co musí
+ * nejdřív být. Ostatní překážky ukáže obrazovka mazání.
+ */
+@Composable
+private fun VstupMazani(karta: KartaRoku, bezi: Boolean, akce: ExportAkce) {
+    when (karta.stav) {
+        StavRoku.Probiha -> Unit
+
+        is StavRoku.Overeno -> SekundarniAkce(
+            stringResource(Res.string.delete_year_action, karta.rok),
+            { akce.onSmazat(karta.rok) },
+            enabled = !bezi,
+        )
+
+        else -> Text(
+            stringResource(Res.string.delete_entry_needs_copy, karta.rok),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+/** Doklad o smazaných rocích (docs/48 kap. 7); zůstává i bez karet roků. */
+private fun LazyListScope.smazaneRoky(uiState: ExportUiState) {
+    items(uiState.smazane, key = { "smazany-${it.rok}" }) { s ->
+        val text = stringResource(
+            Res.string.delete_year_history,
+            s.rok,
+            formatDatum(s.cas),
+            s.pocetTrzeb,
+            s.nazevSouboru,
+            s.otisk8,
+        )
+        StavovyPruh(UrovenStavu.INFO, text)
+    }
+}
+
 // --- průběh a výsledek ---
 
 @Composable
@@ -452,6 +500,9 @@ private fun HotovoBlok(tok: StavToku.Hotovo, akce: ExportAkce) {
             onAkce = akce.onZavritVysledek,
         )
 
+        // kopie před smazáním roku má vlastní obrazovku a klíč operace, sem nepřijde
+        is VysledekToku.KopieZkontrolovana -> Unit
+
         VysledekToku.Ulozeno -> StavovyPruh(
             UrovenStavu.OK,
             if (tok.prikaz?.druhTextu == DruhTextuExportu.ZALOHA) {
@@ -511,11 +562,16 @@ private fun KartaSdileni(rok: Int?, akce: ExportAkce) {
 
 /** Upozornění před každým uložením i sdílením (docs/40 kap. 4.5): výchozí fokus „Zrušit“. */
 @Composable
-internal fun DialogUpozorneni(s: StavToku.PotvrditUdaje, akce: ExportAkce, pripominkaPlati: Boolean = false) {
+internal fun DialogUpozorneni(
+    s: StavToku.PotvrditUdaje,
+    onPokracovat: () -> Unit,
+    onZrusit: () -> Unit,
+    pripominkaPlati: Boolean = false,
+) {
     val fokusZrusit = remember { FocusRequester() }
     val druh = s.prikaz.druhTextu
     AlertDialog(
-        onDismissRequest = akce.onZrusitDialog,
+        onDismissRequest = onZrusit,
         title = { Text(stringResource(nadpisDialogu(druh))) },
         text = {
             // rolování: při velkém písmu by se konec upozornění tiše ořízl
@@ -558,7 +614,7 @@ internal fun DialogUpozorneni(s: StavToku.PotvrditUdaje, akce: ExportAkce, pripo
         },
         confirmButton = {
             TextButton(
-                onClick = akce.onPokracovat,
+                onClick = onPokracovat,
                 modifier = Modifier.heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
             ) { Text(stringResource(Res.string.common_continue)) }
         },
@@ -566,7 +622,7 @@ internal fun DialogUpozorneni(s: StavToku.PotvrditUdaje, akce: ExportAkce, pripo
             // fokus se žádá až uvnitř okna dialogu, kde je `FocusRequester` už připojený
             LaunchedEffect(Unit) { fokusZrusit.requestFocus() }
             TextButton(
-                onClick = akce.onZrusitDialog,
+                onClick = onZrusit,
                 modifier = Modifier.focusRequester(fokusZrusit).heightIn(min = PokladnaTheme.rozmery.tlacitkoVyska),
             ) { Text(stringResource(Res.string.common_cancel)) }
         },
